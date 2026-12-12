@@ -146,3 +146,40 @@ test('a whole run on a small repository: each new failure is named with its comm
     assert.equal(fs.existsSync(path.join(out, 'lock')), false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('--ref: a commit of the caller\'s that is on no server yet is judged, and main\'s last whole result stays main\'s', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'main-check-'));
+  try {
+    const repo = path.join(dir, 'repo'), out = path.join(dir, 'out'), server = path.join(dir, 'server.git');
+    const env = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.invalid' };
+    const git = (...a) => { const r = spawnSync('git', ['-C', repo, ...a], { encoding: 'utf8', env }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+    const put = (f, s) => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), s); };
+    const commit = (subject, page) => { put('src/page.json', `${JSON.stringify(page, null, 1)}\n`); git('add', '-A'); git('commit', '-q', '-m', subject); return git('rev-parse', 'HEAD'); };
+    fs.mkdirSync(repo);
+    git('init', '-q', '-b', 'main');
+    put('package.json', '{"type":"module"}\n'); put('tools/check.mjs', CHECK); put('tools/build.mjs', BUILD); put('test/a.test.js', UNIT);
+    for (const f of ['tools/ratchet.mjs', 'tools/lib/ratchet.mjs']) put(f, fs.readFileSync(path.join(root, f), 'utf8'));
+    put('test/check-baseline.json', JSON.stringify({ about: '', recorded: {}, failing: [] }));
+    const good = { unit: true, sections: { 'the first': { holds: true } } };
+    const main = commit('main', good);
+    assert.equal(spawnSync('git', ['init', '-q', '--bare', server], { env }).status, 0);
+    git('remote', 'add', 'origin', server); git('push', '-q', 'origin', 'main');
+    const run = (...a) => spawnSync(process.execPath, [path.join(root, 'tools', 'main-check.mjs'), '--repo', repo, '--out', out, '--jobs', '1', ...a], { encoding: 'utf8', env });
+    const latest = () => JSON.parse(fs.readFileSync(path.join(out, 'latest.json'), 'utf8')).commit.sha;
+    assert.equal(run().status, 0);
+    assert.equal(latest(), main);
+
+    git('checkout', '-q', '-b', 'mine');
+    const mine = commit('mine, not pushed', { unit: true, sections: { 'the first': { holds: false } } });
+    for (const ref of ['mine', 'HEAD', mine.slice(0, 8)]) {
+      const r = run('--ref', ref);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout, /main at \w+: mine, not pushed/);
+      assert.match(r.stdout, /brought by `\w+` mine, not pushed/);
+    }
+    assert.equal(latest(), main, 'what was judged before the push is not main\'s');
+    assert.equal(run('--ref', 'origin/main').status, 0, 'a name under origin/ is the server\'s');
+    const none = run('--ref', 'nothing-of-the-kind');
+    assert.equal(none.status, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

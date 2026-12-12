@@ -11,7 +11,8 @@
 //   node tools/main-check.mjs --all            also the live pages' telemetry (tools/telemetry-hosts.mjs) and the stills
 //                                              (tools/contact-sheet.mjs)
 //   node tools/main-check.mjs --filter Clocks  these sections only, and no units: not kept as the last whole result
-//   node tools/main-check.mjs --ref <commit>   another commit than main's head
+//   node tools/main-check.mjs --ref <commit>   another commit than main's head, pushed or not (a branch of your own, before
+//                                              it goes to main): not kept as main's last whole result
 //   node tools/main-check.mjs --since <commit> where the search for the commit that brought a failure starts (the last
 //                                              whole result's commit, unless given; with neither, no commit is named)
 //   --jobs <n> (4)   --out <dir> (~/.cache/orbiflow-main-check)
@@ -41,7 +42,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--all') opt.all = true;
   else if (a === '--load-max') opt.loadMax = Number(argv[++i]) || 0;
   else if (a === '--repo') opt.repo = path.resolve(argv[++i] || '');   // (the repository the clone is made from: the tests give one of their own)
-  else if (a === '-h' || a === '--help') { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 24).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
+  else if (a === '-h' || a === '--help') { const l = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n'); console.log(l.slice(1, l.findIndex((s, i) => i && !s.startsWith('//'))).map((s) => s.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
   else { console.error(`unknown argument ${a} (node tools/main-check.mjs --help)`); process.exit(2); }
 }
 
@@ -95,7 +96,13 @@ try {
     if (url) git(['remote', 'set-url', 'origin', url]);
   }
   git(['fetch', '-q', 'origin']);
-  const sha = git(['rev-parse', '--verify', `${opt.ref || 'origin/main'}^{commit}`]);
+  // (--ref names a commit of the caller's, pushed or not: a branch is judged before it goes to main. A name under
+  // origin/ is the server's, which the clone has just asked)
+  const ref = opt.ref || 'origin/main', of = (cwd) => git(['rev-parse', '--verify', `${ref}^{commit}`], cwd);
+  let sha = '', no = null;
+  for (const cwd of /^origin\//.test(ref) ? [clone, opt.repo] : [opt.repo, clone]) { try { sha = of(cwd); break; } catch (e) { no ||= e; } }
+  if (!sha) throw no;
+  try { git(['cat-file', '-e', `${sha}^{commit}`]); } catch { git(['fetch', '-q', opt.repo, sha]); }
   commit = commitsOf(git(['log', '-1', LOG, sha]))[0];
 } catch (e) { stop(2, e.message); }
 
