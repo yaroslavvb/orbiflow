@@ -1273,6 +1273,9 @@ export function createIncrementalTiler() {
   let prevEpoch = 0;
   let prevFrustum = null;
   let travelDist = 0;
+  // (the number of the anchor the tiles are laid from: whoever keeps anything in its coordinates, as the scene keeps
+  // its marks (pattern.js), asks this before using them, because the walk that moved the anchor may have been another's)
+  let anchorNo = 0;
   let maxHexR = 0;
   const relView = new Float64Array(9);
   const stepMat = new Float64Array(9);
@@ -1372,6 +1375,7 @@ export function createIncrementalTiler() {
     const start = tileHere(geo) || { y: geo.st.root, par: 0, M: geo.M[geo.st.root] };
     walk(geo, start, R, max, needM, activeSet, active, uf);
     if (!geo.cam) geo.cam = I3.slice();
+    anchorNo++;
     anchorCam = geo.cam.slice();
     prevCam = anchorCam.slice();
     anchorRel = relViewIn ? relViewIn.slice() : I3.slice();
@@ -1561,6 +1565,7 @@ export function createIncrementalTiler() {
     spareSet = activeSet;
     activeSet = job.set;
     active = job.list;
+    anchorNo++;
     anchorCam = job.cam;
     RRef = job.R;
     relView.set(rel);
@@ -2001,7 +2006,7 @@ export function createIncrementalTiler() {
     return { tiles: out, rebuilt: false, swapped, reused: reusedCount, added: addedCount, evicted: evictedCount, relView };
   }
 
-  return { update, reset, fullRebuild, makeAhead, dropAhead };
+  return { update, reset, fullRebuild, makeAhead, dropAhead, get anchorNo() { return anchorNo; } };
 }
 
 /**

@@ -138,6 +138,19 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   pointer. Two more traps of the same evening: the focus a mouse's click leaves in a row is not the keyboard's; and the
   browser protocol's pencil (`Input.dispatchMouseEvent` with `pointerType: 'pen'`) moves the mouse's own place, so
   Chromium then tells of a pointer of the kind "mouse" there each time the page changes under it.
+- **A check on the list of known failures may be a true fault, and a true fault may be out of his sight.** Two checks of
+  Play's slide stood in `test/check-baseline.json` as failures `main` already had. The slide was right and the picture
+  came back, so they looked like the check's own trouble: the list of marks was the one of half-way. On 12 Dec that list
+  was followed to what uses it, and with the cutting turned on from the console the live page drew the whole pattern
+  twice, one over the other. The record then said "press Cut after a long slide and see it", which nobody could: the
+  scissors are not on the page while the pattern is, and by the way a hand takes (the Surface's tab, Cut, the Pattern's
+  tab) the list is made anew. Take a named failure to the picture before you call it the check's; and press the keys of
+  the page itself, in order, before you write what he would see.
+- **A number that two parts of the page keep in step needs an owner.** The marks are kept in the coordinates of the
+  point the tiles are laid from, and learnt that it had moved only from the walk they asked for themselves. A second
+  caller of the same walk (the page's own, at rest, added later to save a frame) moved it and kept the news. What is
+  kept in another's coordinates asks for their number each time it is used (`anchorNo`, `src/tree.js`), and does not
+  rely on who called last.
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion

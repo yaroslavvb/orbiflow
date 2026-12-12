@@ -1262,7 +1262,11 @@ export function scene(model, R, opts = null) {
     }
     tiles = res.tiles;
     rv = res.relView;
-    tilerReset = !!(res.rebuilt || res.swapped);
+    // (the marks kept below are in the coordinates of the tiles' anchor. The page walks the tiles at rest too
+    // (page-loop.js, tiler.epochSync), and where that walk moved the anchor this one says neither rebuilt nor swapped:
+    // the marks stood where the old anchor had them, until Sat 12 Dec 2026)
+    tilerReset = !!(res.rebuilt || res.swapped) || model._anchorNo !== model._tiler.anchorNo;
+    model._anchorNo = model._tiler.anchorNo;
     tilerEvicted = res.evicted || 0;
     protoStats.frames++;
     if (res.rebuilt) { protoStats.fullRebuilds++; protoStats.lastRebuildWhy = res.why || ''; }

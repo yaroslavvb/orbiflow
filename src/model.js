@@ -617,9 +617,14 @@ export function recentre(m) {
   refreshView(m);
   forgetCam(m);
 }
-/** Invalidate cached viewport tile set after a non-incremental recenter/jump. */
+/**
+ * Invalidate cached viewport tile set after a non-incremental recenter/jump. The epoch goes on by one, with no way back
+ * from it (camPrev): the next step makes the camera anew, and a list of tiles that nobody had asked for in between
+ * took that step for a step from where it last stood. (Centre and then Play in a print the GPU draws by itself, which
+ * asks for no list: the marks the page listed were those of the place before Centre. Found Sat 12 Dec 2026.)
+ */
 export function forgetCam(m) {
-  if (m.geo) { m.geo.cam = null; m.geo._expectedView = null; m.geo._expectedRoot = -1; }
+  if (m.geo) { m.geo.cam = null; m.geo.camPrev = null; m.geo.camEpoch = (m.geo.camEpoch || 0) + 1; m.geo._expectedView = null; m.geo._expectedRoot = -1; }
 }
 
 export function coneAt(m, f) {

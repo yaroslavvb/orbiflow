@@ -4222,6 +4222,24 @@ it keeps what it took, leaves its place where it was, and the page says how far 
 cannot say how much is left, it still asks for nothing. Not tried: the Intel's own job, whose next run is Sun 13 Dec,
 06:05, from its clone of `main`.
 
+**The page's list of marks stayed where a slide had begun.** Two checks had said so since Fri 11 Dec and before, and
+stood on the list of checks known to fail ("the slide goes along a closed geodesic", on `oo` and `33∗23`). A print the
+graphics card draws by itself (the Chainmail, the Scrolls, the Commas, the Pebbles) asks for no list of marks while it
+moves or rests. The page then walks the tiles at rest, so that the next motion finds them, and where that walk moved
+the point the tiles are laid from, the list went on in the coordinates of the point before (`src/pattern.js`,
+`src/tree.js`: that point now has a number, and the list asks for it). Beside it, a smaller fault of the same kind:
+Centre, on a page opened at another place by its address, left the same list behind by as much as the address was away
+(`src/model.js`, `forgetCam`). What it cost on the live page (build `18d7f19`): whatever next asked for the list got the
+old place's marks beside the new one's, 1942 of them where 966 stand. **The picture was right by every way of a hand
+that was tried**: Play, a drag or a wheel in those prints, then Cut by way of the Surface's tab, the marks shown again
+with G, or the Weave or the Clocks chosen again (on `3333`: 0.00 % of the pixels differ from the same address opened
+anew; the Clocks, whose hands go on meanwhile, were compared by eye). Only the cutting turned on from the console while the pattern is in view, where the page has no scissors, drew
+the two places' patterns one over the other. So there is nothing here for him to look at; it is a trap taken away
+before a layout with the scissors beside the pattern walks into it. The class is everything kept in those coordinates,
+on every surface: `test/scene-anchor.test.js` has twenty surfaces, three ways and lengths each, and fails on the build
+before; the new section of `tools/check.mjs` has every print on the page's list on four surfaces (on the live build
+three of the eight fail on each surface, on this one none). Not tried: his devices.
+
 ## Sat 12 Dec 2026, typed on spacesheep.dev to the session "Fenchel-Nielsen sessions overview": the collector moves here
 
 > yes, elementary [telemetry] collector should move to Orbiflow.

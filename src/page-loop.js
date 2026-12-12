@@ -332,8 +332,9 @@ export function createPageLoop(deps) {
   }
   function tilerNeedsSync() {
     const m = getModel();
-    if (!m || m !== tilerSync.model || m.kind !== 'H' || m.st.elementary || !m.geo || !m.geo.cam || !m._tiler) return false;
-    if ((m.geo.camEpoch || 0) !== tilerSync.epoch) return true;
+    if (!m || m !== tilerSync.model || m.kind !== 'H' || m.st.elementary || !m.geo || !m._tiler) return false;
+    if ((m.geo.camEpoch || 0) !== tilerSync.epoch) return true;                   // (Centre too, which lets the camera go: the list is made again at rest, before the next motion wants it)
+    if (!m.geo.cam) return false;
     const p = tilerSync.cam, c = m.geo.cam;
     if (!p) return true;
     return (p[8] * c[8] - p[6] * c[6] - p[7] * c[7]) > TILER_SYNC_COSH;
