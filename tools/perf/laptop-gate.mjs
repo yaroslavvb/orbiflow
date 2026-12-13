@@ -364,6 +364,8 @@ export async function measure({ builds, show = false, calls = false, words = [],
       const row = { id: c.id, build: b, round, n: numbersOf(a, s), err: bad ? bad.err : '', said, picture: a && a.picture, at: a && a.at, raw: { live: a && a.motions, stepped: s && s.motions } };
       log(lineOf(row, builds));
       if (show || row.err || fallsOf(row.n).length) log(`    ${stagesOf(row.raw)}`);
+      // (pictures closer together than sixty a second: how far apart each was from the one before, and the refreshes that Safari asked for)
+      if (show) for (const [m, r] of Object.entries((a && a.motions) || {})) if (r.page.fps !== undefined && ratesOf(r.t).fps > 61) log(`    ${m}: the pictures ${r.t.slice(1).map((t, i) => Math.round(t - r.t[i])).join(' ')}\n    the refreshes ${r.beats.slice(1).map((t, i) => Math.round(t - r.beats[i])).join(' ')}\n    the page's clock ${JSON.stringify(r.page)}`);
       return row;
     };
     for (let round = 1; round <= rounds; round++) for (const c of cases) for (let k = 0; k < builds.length; k++) rows.push(await once(c, (k + round - 1) % builds.length, round));      // (the other one first in every second round)
