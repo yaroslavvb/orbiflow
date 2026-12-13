@@ -99,13 +99,17 @@ test('the scene: the tile reaches the rim, its point at infinity is a marked poi
   assert.ok(HORN_MOUTH > 0 && HORN_MOUTH < 1 && HORN_BLEND > 1 && HORN_TOP === 0.05 && Math.abs(HORN_LOG - Math.log(20)) < 1e-12);
 });
 
-test('the first leg: the pillow starts on the figure, its needle round the horn; a kaleidoscope on its plate, corner on corner', () => {
+test('the first leg: the pillow starts on the figure, its needle round the horn; a kaleidoscope on its plate, corner on corner; a crown and a plate with a cone point have their own motions', () => {
+  // (those two faded until Sat 12 Dec 2026, his note of the evening before, 20:54: "I need smooth transitions for all
+  //  examples". Where their sheets start: test/unfold-starts.test.js)
+  const OTHERS = { '22*i': 'necks', '333*i': 'necks', '3*i': 'cone-plate', 'i*2': 'cone-plate' };
   for (const s of ALL) {
     const sc = sceneOf(s), fig = figureOf(s), place = placeOf(s);
-    const want = PILLOWS.includes(s) ? 'morph' : KALEIDOSCOPES.includes(s) ? 'plate' : 'fade';
+    const want = PILLOWS.includes(s) ? 'morph' : KALEIDOSCOPES.includes(s) ? 'plate' : OTHERS[s];
     assert.ok(place, s);
     assert.equal(place.kind, want, `${s}: ${place.kind}`);
-    assert.equal(leadSecondsOf(place), want === 'fade' ? 1.5 : 2.4);
+    assert.ok(place.sets, `${s}: every point has a start`);
+    assert.equal(leadSecondsOf(place), 2.4);
     // every marked point has taken a feature of the page of its order (a cusp a cusp), and no two the same
     const got = new Set();
     for (const c of sc.cones) {
@@ -115,8 +119,9 @@ test('the first leg: the pillow starts on the figure, its needle round the horn;
       assert.ok(ft && ft.order === c.order, `${s}: a point of order ${c.order} took ${ft ? ft.kind + ' ' + ft.order : 'nothing'}`);
     }
     for (const cls of new Set(sc.cones.map((c) => c.cls))) { const f = place.match.get(cls); if (!(f >= 0)) continue; assert.ok(!got.has(f), `${s}: one feature for two points`); got.add(f); }
-    if (want !== 'fade') assert.equal(got.size, new Set(sc.cones.map((c) => c.cls)).size, `${s}: every point has its feature`);
-    if (want === 'fade') { assert.equal(place.sets, null); continue; }
+    // (a match gives a mark its feature's colour. A corner at infinity has no mark, and needs none where the sheet has its own motion)
+    const need = sc.cones.filter((c) => !(OTHERS[s] && c.ideal && c.onMirror));
+    for (const c of need) assert.ok(place.match.get(c.cls) >= 0, `${s}: a point of order ${c.order} has its feature`);
     // a motion: at its end the folded surface, to the last digit
     mapLead(sc, place, 1);
     const end = Float32Array.from(sc.pos);

@@ -27,8 +27,8 @@ const finite = (a) => { for (let i = 0; i < a.length; i++) if (!Number.isFinite(
 // ---- for the page's look and the first leg (his notes of Sun 6 Dec 2026) -------------------------------------------
 /** The ball with spikes that becomes the pillow. */
 const MORPH = ['2222', '333', '442', '632'];
-/** These sheets start on their own figures (unfold-lead.js). The Klein bottle still fades in. */
-const ROLL = { '**': 'tube', '*x': 'band', o: 'handle', '22*': 'pouch', '22x': 'crosscap' };
+/** These sheets start on their own figures (unfold-lead.js), the Klein bottle too since Sat 12 Dec 2026 (his note of the evening before, 20:54: "I need smooth transitions for all examples"). */
+const ROLL = { '**': 'tube', '*x': 'band', o: 'handle', '22*': 'pouch', '22x': 'crosscap', xx: 'bottle' };
 /** The colours page.js hands the Surface's stage by day. */
 const THEME = { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] };
 /** The room the view asks round the picture on a desk (unfoldview.js, roomWanted). */
@@ -287,9 +287,9 @@ test('the first leg: The Folding\'s surface stands on the page\'s figure, corner
   assert.equal(leadSecondsOf(null), 0);
   for (const id of UNFOLD_IDS) {
     const S = sceneOf(id), fig = figureOf(id), pl = placeOf(id), one = fig.pose.pieces[0];
-    const want = MORPH.includes(id) ? 'morph' : KALEIDO.includes(id) ? 'plate' : CONE_PLATE.includes(id) ? 'cone-plate' : ROLL[id] || 'fade';
+    const want = MORPH.includes(id) ? 'morph' : KALEIDO.includes(id) ? 'plate' : CONE_PLATE.includes(id) ? 'cone-plate' : ROLL[id];
     assert.equal(pl.kind, want, id);
-    assert.equal(leadSecondsOf(pl), want === 'fade' ? FADE_SECONDS : LEAD_SECONDS, id);
+    assert.equal(leadSecondsOf(pl), LEAD_SECONDS, id);
     assert.equal(pl.id, id);
     // one similarity: there and back, its scale, a turn
     const p = [0.3, -0.2, 0.1];
@@ -310,14 +310,6 @@ test('the first leg: The Folding\'s surface stands on the page\'s figure, corner
       taken.add(f.i);
       assert.equal(f.order, c.order, `${id}: of its order`);
       assert.equal(f.kind, c.onMirror ? 'corner' : 'cone', `${id}: of its kind`);
-    }
-    if (want === 'fade') {
-      // the folded surface stands in the figure's place, a little smaller than its frame
-      assert.equal(pl.sets, null, id);
-      assert.ok(dist3(pl.toWorld(S.frame.center), pl.home.c) < 1e-9 && near(S.frame.radius * pl.sc, STAND_IN * pl.home.r, 1e-9), `${id}: in the figure's place`);
-      mapLead(S, pl, 0.3);
-      assert.equal(S.t, 1, `${id}: a stand-in is the folded surface throughout`);
-      continue;
     }
     assert.ok(pl.err < 0.1, `${id}: the corners fit the features (${pl.err})`);
     assert.ok(pl.sets && pl.sets.length >= 2 && pl.sets[0].arr === S.pos, id);
@@ -363,6 +355,18 @@ test('the first leg: The Folding\'s surface stands on the page\'s figure, corner
     let worst = 0;
     for (let i = 0; i < end.length; i++) worst = Math.max(worst, Math.abs(end[i] - S.pos[i]));
     assert.ok(worst < 1e-6, `${id}: the leg ends in the folded surface (${worst})`);
+  }
+  // a sheet on a figure that is not its own has no motion: the folded surface stands in the figure's place, a little smaller than its frame, and fades in
+  {
+    const S = sceneOf('**'), pl = placeOnFigure(S, figureOf('*x'));
+    assert.equal(pl.kind, 'fade');
+    assert.equal(leadSecondsOf(pl), FADE_SECONDS);
+    assert.equal(pl.sets, null);
+    assert.ok(dist3(pl.toWorld(S.frame.center), pl.home.c) < 1e-9 && near(S.frame.radius * pl.sc, STAND_IN * pl.home.r, 1e-9), 'in the figure\'s place');
+    mapLead(S, pl, 0.3);
+    assert.equal(S.t, 1, 'a stand-in is the folded surface throughout');
+    assert.deepEqual({ ...leadLook(pl, 0), shape: 0 }, { shape: 0, guest: 0, page: 1, tone: 1 }, 'at its start the page\'s figure alone');
+    assert.equal(leadLook(pl, 0.5).shape, 1, 'a stand-in does not move');
   }
   // a stand-in is turned so that its points stand as near the figure's features as a turn brings them
   assert.equal(placeOf('**').turn, Math.PI / 2, 'the tube stands upright, as the page\'s does');

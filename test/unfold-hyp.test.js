@@ -125,7 +125,8 @@ test('the scene has the shape of a flat surface\'s: what the view and unfold.js 
     near(sc.seenTop, kal ? 1 : 0, 0.02, `${s}: seenTop`);
     assert.equal(seenTop(sc), sc.seenTop);
   }
-  assert.equal(DENSITY, 22);
+  // (the cell's triangles: in rings, as the ball wants them: fan.js; test/unfold-ball.test.js holds how round that is)
+  assert.equal(DENSITY, 'fan');
 });
 
 test('the fold: flat in the Poincaré disc at 0, the closed surface at 1, finite between, and what the lines show of it', () => {
@@ -278,16 +279,18 @@ test('the disc that holds the pattern, worked out without the mesh, is the one t
   }
 });
 
-test('the first leg: a ball with spikes becomes the pillow, a plate of mirrors the tile, a ball with necks or a plate with a cone point the pouch, and the others fade', () => {
-  // (a ball whose mirrors have no corner: unfold-lead.js, necksPlan; a plate with one cone point on it: unfold.js,
-  //  conePlateHyp. test/unfold-lead.test.js holds where each one's sheet starts)
-  const NECKS = ['23*', '***', '2**'], CONE_PLATES = ['3*4', '2*23'];
+test('the first leg: a ball with spikes becomes the pillow, a plate of mirrors the tile, a ball with necks or crowns, a plate with a cone point or a tube the pouch, and none fades', () => {
+  // (a ball with mirrors: unfold-lead.js, necksPlan; a plate with one cone point on it: unfold.js, conePlateHyp; a tube
+  //  whose mirrors have corners: unfold-lead-hyp.js, sleevePlan. test/unfold-lead.test.js and test/unfold-starts.test.js
+  //  hold where each one's sheet starts. 33∗22, ∗22∗ and ∗3∗ faded until Sat 12 Dec 2026, his note of the evening
+  //  before, 20:54: "I need smooth transitions for all examples")
+  const NECKS = ['23*', '***', '2**', '33*22'], CONE_PLATES = ['3*4', '2*23'], TUBES = ['*22*', '*3*'];
   for (const s of ALL) {
     const sc = sceneOf(s), fig = figureOf(s), place = placeOf(s);
-    const want = PILLOWS.includes(s) ? 'morph' : KALEIDOSCOPES.includes(s) ? 'plate' : NECKS.includes(s) ? 'necks' : CONE_PLATES.includes(s) ? 'cone-plate' : 'fade';
+    const want = PILLOWS.includes(s) ? 'morph' : KALEIDOSCOPES.includes(s) ? 'plate' : NECKS.includes(s) ? 'necks' : CONE_PLATES.includes(s) ? 'cone-plate' : TUBES.includes(s) ? 'tube' : 'fade';
     assert.ok(place, s);
     assert.equal(place.kind, want, `${s}: ${place.kind}`);
-    assert.equal(leadSecondsOf(place), want === 'fade' ? 1.5 : 2.4);
+    assert.equal(leadSecondsOf(place), 2.4);
     assert.equal(place.id, sc.id);
     assert.ok(place.sc > 0 && finite(place.cw) && finite(place.cf) && place.home.r > 0);
     // every point of the surface has taken a feature of the page of its kind and order, and no two the same
@@ -304,7 +307,7 @@ test('the first leg: a ball with spikes becomes the pillow, a plate of mirrors t
     // toWorld and toFold undo each other
     const X = place.toWorld([0.1, -0.2, 0.05]), back = place.toFold(X);
     near(back[0], 0.1, 1e-9); near(back[1], -0.2, 1e-9); near(back[2], 0.05, 1e-9);
-    if (want === 'fade') { assert.equal(place.sets, null); continue; }
+    assert.ok(place.sets, `${s}: every point has a start`);
     // a motion: at its end the folded surface, to the last digit; at its start the page's own figure
     mapLead(sc, place, 1);
     const end = Float32Array.from(sc.pos);
@@ -501,9 +504,9 @@ test('a surface with funnels: its tile is what is left inside the waists, a wais
     assert.equal(t.shown, plan.copies.length);
     assert.ok(tilingLines(sc, 1, 1, look).every((l) => finite(l.points)));
     // the first leg: the page's figure, a ball whose funnels are bells, becomes the sheet, bell into collar
-    // (unfold-lead.js, necksPlan). A plate with half funnels still gives way to its sheet by a fade.
+    // (unfold-lead.js, necksPlan), and a plate with half funnels its tile, skirt into collar (unfold-lead-hyp.js, skirtsPlan)
     const pl = placeOf(s);
-    assert.ok(pl && (s === '*|*|*' ? pl.kind === 'fade' && !pl.sets : pl.kind === 'necks' && !!pl.sets), `${s}: the first leg is ${pl && pl.kind}`);
+    assert.ok(pl && pl.kind === (s === '*|*|*' ? 'plate' : 'necks') && !!pl.sets, `${s}: the first leg is ${pl && pl.kind}`);
     const L = layoutOf(sc, leadSecondsOf(pl));
     assert.deepEqual(L.stops.filter((x) => x.main).map((x) => x.label), ['surface', 'tile', 'pattern']);
     // the eye never comes nearer over the pattern

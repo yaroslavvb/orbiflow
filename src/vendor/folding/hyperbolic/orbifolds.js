@@ -106,7 +106,7 @@ function pointsRead(orders) {
  * corners at the line's two ends (2: the line ends between two corners; 2b: on a corner of the order b) and `side`
  * the corners of one side, from Q to P.
  */
-function axesOf(corners) {
+export function axesOf(corners) {
   const m = corners.length, out = [], same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   if (m === 0) return [{ q: 2, p: 2, side: [] }];
   const rot = (r) => corners.slice(r).concat(corners.slice(0, r));
@@ -230,9 +230,9 @@ export function defFor({ cones = [], corners = null } = {}) {
  * are by turns a mirror and a seam, the pair of pants cut along its three seams into two such hexagons. The cone
  * points all lie along the last stretch, after the last mirror: the order the page's ball has its ends in.
  */
-export function defForMirrors({ cones = [], mirrors = [] } = {}) {
+export function defForMirrors({ cones = [], mirrors = [], walk = null } = {}) {
   if (!Array.isArray(mirrors) || mirrors.length < 2) return null;
-  return defForRims({ cones, mirrors });
+  return defForRims({ cones, mirrors, walk });
 }
 
 /**
@@ -245,9 +245,11 @@ export function defForMirrors({ cones = [], mirrors = [] } = {}) {
  *   halves   how many HALF funnels the one mirror has (∗|∗|∗: 3): a funnel cut in half by the mirror, its half
  *            waist an open side from one stretch of mirror to the next, at right angles to both. Then no side is
  *            glued: a kaleidoscope's cell with open sides.
+ *   walk     for each rim, the funnels first, whether its line of symmetry is walked from P to Q (a surface has one
+ *            definition here: whoever asks for a walk asks for the same one every time)
  * null where the surface without its funnels has no area (ff, 22f: the waists are one line), or is not hyperbolic.
  */
-export function defForRims({ cones = [], mirrors = [], funnels = 0, halves = 0 } = {}) {
+export function defForRims({ cones = [], mirrors = [], funnels = 0, halves = 0, walk = null } = {}) {
   if (!wholeOrders(cones) || !Array.isArray(mirrors) || !mirrors.every(wholeOrders) || !Number.isInteger(funnels) || funnels < 0 || !Number.isInteger(halves) || halves < 0) return null;
   const k = mirrors.length + funnels;
   if (k < 1 || k > 12 || halves > 12) return null;
@@ -262,7 +264,7 @@ export function defForRims({ cones = [], mirrors = [], funnels = 0, halves = 0 }
   } else {
     // (the funnels first: where the page's figure has its waists, ahead of the mirrors)
     const rims = [...Array.from({ length: funnels }, () => ({ corners: [], open: 1 })), ...mirrors.map((c) => ({ corners: c, open: 0 }))];
-    const axes = rims.map((r) => axesOf(r.corners)[0] || null);
+    const axes = rims.map((r, i) => { const a = axesOf(r.corners)[0] || null; return a && walk && walk[i] ? { q: a.p, p: a.q, side: a.side.slice().reverse() } : a; });
     if (axes.some((a) => !a)) return keep(null);
     // (the cone points all along the stretch after the last rim. Going round the cell: the funnels, the mirrors, the
     //  cone points, which is the order the page's ball has its ends in (figure.js), so that the closed sheet can start

@@ -14,7 +14,9 @@ import {
   clamp01, smooth, frameOf, UNFOLD_WIDTHS, EDGE_XRAY, CREASE_GONE,
   EYE_PACE, EYE_STEPS, pushBaseEdges, finalizeEyeWay, smoothEyeWay, evalEyeFrame, handleLeadSets,
 } from './unfold-handle.js';
-import { leadPlan } from './unfold-lead.js';
+import { leadPlan, leastTurn } from './unfold-lead.js';
+import { turnAbout } from './unfold-cell.js';
+import { mirrorsStart, plateFace } from './unfold-lead-hyp.js';
 import { apply as applyH, inv as invH, boost as boostH } from './vendor/folding/hyperbolic/h2.js';
 import { homeAxes } from './round-plate.js';
 import { fadeCol } from './gl3-mesh.js';
@@ -271,6 +273,7 @@ export function mapUnfold(scene, t) {
   }
   scene.nonFinite = bad;
   scene.t = t;
+  scene.axisSeen = scene.twoTone = 1;
   return scene;
 }
 
@@ -301,7 +304,8 @@ export function unfoldLines(scene, k = 1, look = DAY_LOOK) {
     if (cs && cs.alpha > 0.004) for (const c of list) lines.push({ points: c.out, color: look.cut || CUT_RGB, width: WIDTHS.cut * cs.width * thin, alpha: cs.alpha, dashed: !!cs.dashed, xray: 0.45 });
   }
   pushBaseEdges(lines, scene, k, look, (e) => seamColour(look, e));
-  for (const p of scene.axis) lines.push({ points: p, color: ink, width: WIDTHS.axis * thin, dashed: true, xray: 0.7 });
+  const da = scene.axisSeen ?? 1;
+  if (da > 0.004) for (const p of scene.axis) lines.push({ points: p, color: ink, width: WIDTHS.axis * thin, dashed: true, xray: 0.7, ...(da < 1 ? { alpha: da } : {}) });
   return linesThrough(scene, lines);
 }
 
@@ -377,8 +381,11 @@ export function paperOf(scene, t = 1, look = null, tone = 1) {
     // lies top side out (the Moebius band, the cross-cap), stay teal. tone: how much of the print's second tone
     // shows (0 none: one colour).
     const topOut = (scene.seenTop > 0.5) !== (paperMix(scene.fold, 1) >= 0.5);
+    // (a one-sided surface that the page draws all in one colour starts its first leg so, and its sheet takes on its
+    // second side on the way: mapLead)
+    const own = scene.twoTone ?? 1, inside = own < 1 ? look.inside.map((c, i) => mix3(look.outside[i], c, own)) : look.inside;
     const q = (pair) => [pair[0], mix3(pair[0], pair[1], clamp01(tone))];
-    const top = q(topOut ? look.outside : look.inside), under = q(topOut ? look.inside : look.outside);
+    const top = q(topOut ? look.outside : inside), under = q(topOut ? inside : look.outside);
     const cols = { printFront: [mix(top[0], under[0]), mix(top[1], under[1])], printBack: [mix(under[0], top[0]), mix(under[1], top[1])] };
     // (fade: the rim of a surface that runs on without end, toward which its sheet pales as the page's figure does:
     // unfold-open.js. It goes with the colours, so a surface that has none puts the last one's down.)
@@ -596,6 +603,8 @@ const cross2 = (a, b) => a[0] * b[1] - a[1] * b[0];
 export const HORN_LOG = Math.log(20), HORN_TOP = 0.05;
 /** A pillow's needle is on the horn where it is no wider than its mouth, and comes off it by HORN_BLEND times that width. */
 export const HORN_BLEND = 2.2;
+/** How far toward its sides a leaf of the ball goes over by the map of its middle, which has no corners (the ball's start, below). */
+const MIDDLE = 0.8;
 
 /** The turn, scale and shift of the plane that best take the points a onto the points b (least squares, no mirror). */
 export function fit2(a, b) {
@@ -666,6 +675,27 @@ function sidesOf(scene) {
   return side;
 }
 /**
+ * A sheet that is a grid in its plane (the Klein bottle's) stands sheared on the page's figure, and a square of it cut by
+ * the diagonal that is the long one there bends over the figure in a ridge. So each square takes the diagonal that is
+ * the shorter where the sheet starts (from: its points there); in the plane and rolled up the squares stand upright, and
+ * either will do.
+ */
+function cutSquares(scene, from) {
+  const { xy, cell } = scene.M, tri = Uint32Array.from(scene.M.tri), seen = new Map(), n = scene.n;
+  const flat = (a, b) => (xy[2 * a] - xy[2 * b]) ** 2 + (xy[2 * a + 1] - xy[2 * b + 1]) ** 2;
+  const there = (a, b) => (from[3 * a] - from[3 * b]) ** 2 + (from[3 * a + 1] - from[3 * b + 1]) ** 2 + (from[3 * a + 2] - from[3 * b + 2]) ** 2;
+  for (let j = 0; j < tri.length; j += 3) {
+    const l = [0, 1, 2].map((e) => flat(tri[j + e], tri[j + ((e + 1) % 3)])), most = Math.max(...l), e = l.indexOf(most);
+    if (Math.abs(2 * most - l[0] - l[1] - l[2]) > 1e-3 * most) continue;      // (no right angle: not half a square)
+    const a = tri[j + e], b = tri[j + ((e + 1) % 3)], c = tri[j + ((e + 2) % 3)], k = a < b ? a * n + b : b * n + a, o = seen.get(k);
+    if (o === undefined) { seen.set(k, [j, c]); continue; }
+    const [i, d] = o;
+    if (cell[a] !== cell[b] || cell[c] !== cell[d] || cell[a] !== cell[c] || !(there(c, d) < there(a, b))) continue;
+    tri[j] = a; tri[j + 1] = d; tri[j + 2] = c; tri[i] = d; tri[i + 1] = b; tri[i + 2] = c;
+  }
+  scene.M.tri = tri;
+}
+/**
  * A polygon by its corners (in the order given, about their mean, which must lie inside): for a point, the sector
  * it is in (between corner k and the next) and its weights there: point = mean + al (P_k - mean) + be (P_k+1 - mean).
  * al + be is 1 on the rim.
@@ -700,7 +730,10 @@ function sectorsOf(pts) {
  * -> null with no figure; else {
  *      kind    'morph': a ball whose ends are the cone points becomes the pillow, corner on spike;
  *              'plate': a plate of mirrors becomes the tile, corner on corner;
- *              'fade': the folded surface stands in the figure's place and the view fades between them
+ *              'cone-plate': a plate with a cone point on it closes like a book;
+ *              'tube', 'band', 'handle', 'pouch', 'crosscap', 'bottle', 'necks', 'spindle': unfold-lead.js's plans;
+ *              'fade': the folded surface stands in the figure's place and the view fades between them (with `exact`
+ *              it is the figure itself; with `sets` its points start on the figure after all, as the handles' do)
  *      sc, turn, cf, cw    a point p of The Folding is the world's cw + sc Q (p - cf), Q: x, y, z to U, V, N turned
  *                          by `turn` in the plane
  *      q       Q as a quaternion; toWorld(p, out), toFold(X, out)
@@ -768,22 +801,37 @@ export function placeOnFigure(scene, fig) {
     const own = scene.hyp.placeOn(scene, pose, feats, { home, makeXform, U: PLANE_U, V: PLANE_V, N: PLANE_N });
     if (own) return own;
   }
-  const makeStartSets = (startFn) => {
+  // (flat: the start asks for a point's place on the flat tile too. The double line is a line of the closed shape and
+  //  has none: it stays where it is, and shows at the end of the leg. past: whether a point of a line is at
+  //  its end at a corner at infinity, unfold-cell.js, pastEnd. round: the axles that points start turned round, and how
+  //  far, unfold-cell.js, TURN_MOST, in The Folding's coordinates: such a point's start is kept as it stands unturned,
+  //  with its turn beside it)
+  const makeStartSets = (startFn, flat = false, past = null, round = null) => {
     const side = sidesOf(scene), sideOf = (cell, z) => (side.has(cell) ? side.get(cell) : z >= 0 ? 1 : -1), tmp = [0, 0, 0];
-    const pair = (arr, cellAt) => {
-      const to = Float32Array.from(arr), from = new Float32Array(arr.length);
+    const pair = (arr, cellAt, xy = null, line = false) => {
+      const to = Float32Array.from(arr), from = new Float32Array(arr.length), spin = round ? new Float32Array(arr.length / 3) : null, axle = round ? new Uint8Array(arr.length / 3) : null;
       for (let k = 0, i = 0; k < arr.length; k += 3, i++) {
-        startFn(arr[k], arr[k + 1], sideOf(cellAt(i), arr[k + 2]), tmp, arr[k + 2]);
+        if (flat) startFn(arr[k], arr[k + 1], sideOf(cellAt(i), arr[k + 2]), tmp, arr[k + 2], xy[2 * i], xy[2 * i + 1]);
+        else startFn(arr[k], arr[k + 1], sideOf(cellAt(i), arr[k + 2]), tmp, arr[k + 2]);
+        if (round) { axle[i] = round.at.i; spin[i] = round.at.by; turnAbout(round.axles[axle[i]], -spin[i], tmp); }
         from[k] = tmp[0]; from[k + 1] = tmp[1]; from[k + 2] = tmp[2];
       }
-      return { arr, from, to };
+      // (a line that runs to a corner at infinity goes over to the corner itself at its end. At the start that end is open,
+      //  its two mirrors apart: the line stops on its own side of it)
+      if (line && past) for (const way of [1, -1]) {
+        const n = arr.length / 3, at = (i) => 3 * (way > 0 ? i : n - 1 - i);
+        let m = 0;
+        while (m < n && past(arr[at(m)], arr[at(m) + 1], arr[at(m) + 2])) m++;
+        if (m < n) for (let i = 0; i < m; i++) { for (let j = 0; j < 3; j++) from[at(i) + j] = from[at(m) + j]; if (round) { spin[at(i) / 3] = spin[at(m) / 3]; axle[at(i) / 3] = axle[at(m) / 3]; } }
+      }
+      return round ? { arr, from, to, spin, axle } : { arr, from, to };
     };
-    const sets = [pair(scene.pos, (v) => scene.M.cell[v])];
-    for (const e of scene.edges) sets.push(pair(e.out, (i) => (e.cells ? e.cells[i] : -1)));
-    for (const c of scene.creases) sets.push(pair(c.out, () => c.cell));
-    for (const c of scene.cuts) sets.push(pair(c.out, (i) => (c.cells ? c.cells[i] : -1)));
-    for (const c of scene.cones) sets.push(pair(c.p, () => c.cell));
-    for (const a of scene.axis || []) sets.push(pair(a, () => -1));
+    const sets = [pair(scene.pos, (v) => scene.M.cell[v], scene.M.xy)];
+    for (const e of scene.edges) sets.push(pair(e.out, (i) => (e.cells ? e.cells[i] : -1), e.pts, true));
+    for (const c of scene.creases) sets.push(pair(c.out, () => c.cell, c.xy));
+    for (const c of scene.cuts) sets.push(pair(c.out, (i) => (c.cells ? c.cells[i] : -1), c.pts));
+    for (const c of scene.cones) sets.push(pair(c.p, () => c.cell, [c.x, c.y]));
+    if (!flat) for (const a of scene.axis || []) sets.push(pair(a, () => -1));
     return sets;
   };
   const worldFromPlate = (baseC, u, v, h, out = [0, 0, 0]) => {
@@ -1009,8 +1057,7 @@ export function placeOnFigure(scene, fig) {
   const conePlateHyp = () => {
     const pl = one.plate, cps = pl.cornerPts || [], ics = pl.interiorCones || [], contour = pl.contour;
     const Oh = scene.hyp.O, Kh = Oh.K, k = Kh ? Kh.k : 0, TAU = 2 * Math.PI;
-    // (a corner at infinity, 3∗∞: not yet. The sheet's needle stops short of the rim, and laid on the plate it would
-    //  leave the plate's tail bare and end square: QUEUE.md, item 14)
+    // (with a corner at infinity, 3∗∞, a needle of the sheet goes up a horn of the plate: unfold-lead-hyp.js, conedPlan)
     if (k < 3 || ics.length !== 1 || !cps.length || cps.some((cp) => cp.ideal) || !contour || contour.length < 3 || pl.round) return null;
     // the cone point: the corner of T whose two sides are glued, every other side a mirror
     let iC = -1;
@@ -1155,10 +1202,20 @@ export function placeOnFigure(scene, fig) {
       if (bl > 0.9 && Math.hypot(w[0], w[1]) > 1e-9) { const a = Math.atan2(w[1], w[0]) - Math.atan2(by, bx); turn = Math.atan2(Math.sin(a), Math.cos(a)); }
     }
     if (plan.match) for (const [cls, ft] of plan.match) match.set(cls, ft);
+    if (plan.least) {
+      // (a start that stays where it is, and asks the closed sheet to turn to where its points have the least way to go;
+      //  a point that goes round an axle, from where it stands unturned)
+      const still = similarity(plan.kind, base.sc, 0, base.cf, base.cw), at = plan.make(still), r = at && at.round;
+      if (at) turn = -leastTurn(scene, still, base.cw, { U: PLANE_U, V: PLANE_V }, r ? (x, y, z, sd, out) => turnAbout(r.axles[r.at.i], -r.at.by, at(x, y, z, sd, out)) : at);
+    }
     const sim = similarity(plan.kind, base.sc, turn, base.cf, base.cw), startW = plan.make(sim);
     if (!startW) return base;
     const W0 = [0, 0, 0];
-    sim.sets = makeStartSets((x, y, sd, out, z) => sim.toFold(startW(x, y, z, sd, W0), out));
+    const round = startW.round ? { at: startW.round.at, axles: startW.round.axles.map(({ o, d }) => { const a = sim.toFold(o), b = sim.toFold([o[0] + d[0], o[1] + d[1], o[2] + d[2]]); return { o: a, d: [0, 1, 2].map((i) => (b[i] - a[i]) * sim.sc) }; }) } : null;
+    sim.sets = makeStartSets((x, y, sd, out, z, fx, fy) => sim.toFold(startW(x, y, z, sd, W0, fx, fy), out), !!plan.flat, startW.past, round);
+    if (round) sim.axles = round.axles;
+    sim.oneSided = !!plan.flat;
+    if (plan.flat) cutSquares(scene, sim.sets[0].from);
     // mapUnfold builds new double lines at every t. Keep the ones paired with the first leg for a scrub back.
     if (scene.axis?.length) sim.axis = scene.axis;
     return sim;
@@ -1168,14 +1225,34 @@ export function placeOnFigure(scene, fig) {
   const place = similarity(kind, f.s, f.turn, [f.ca[0], f.ca[1], 0], [o[0] + f.cb[0] * PLANE_U[0] + f.cb[1] * PLANE_V[0], o[1] + f.cb[0] * PLANE_U[1] + f.cb[1] * PLANE_V[1], o[2] + f.cb[0] * PLANE_U[2] + f.cb[1] * PLANE_V[2]]);
   const toFold = place.toFold;
 
-  const src = sectorsOf(corners.map((c) => c.xy)), at = { k: 0, al: 0, be: 0 };
+  // The sectors are read where the sides of the folded sheet are straight, as they are in the plane: a hyperbolic
+  // cell's in its Klein disc, a round one's on the globe seen from its middle. (Read in the paper's own picture, whose
+  // sides bow in or out, the two leaves stopped short of the ball's rim or stood past it, and the ball that he turned
+  // was cut off flat between its spikes: his note of Fri 11 Dec 2026, 20:35, on 532: "When I spin the sphere, I see
+  // the unevenness".)
+  const eyeIn = round && scene.hyp.globe ? scene.hyp.globe.centre : null;
+  const straight = !ball || !scene.hyp ? (x, y) => [x, y]
+    : eyeIn ? (x, y, z) => { const k = 1 / Math.max(1e-6, z - eyeIn[2]); return [(x - eyeIn[0]) * k, (y - eyeIn[1]) * k]; }
+    : (x, y, z) => { const k = 2 / (1 + x * x + y * y + z * z); return [k * x, k * y]; };
+  const pts = corners.map((c) => straight(c.xy[0], c.xy[1], c.z)), src = sectorsOf(pts), at = { k: 0, al: 0, be: 0 };
   if (!src.convex) return standIn();
   const W = [0, 0, 0], tgt = src.order.map((i) => dst[M.perm[i]]);
-  let start;
+  let start, past = null;
   if (ball) {
     const psi = tgt.map((d) => Math.atan2(d.end.dir[0] * PLANE_V[0] + d.end.dir[1] * PLANE_V[1] + d.end.dir[2] * PLANE_V[2], d.end.dir[0] * PLANE_U[0] + d.end.dir[1] * PLANE_U[1] + d.end.dir[2] * PLANE_U[2]));
     const dpsi = psi.map((p, k) => { let d = psi[(k + 1) % psi.length] - p; while (d <= 0) d += 2 * Math.PI; return d; });
     if (Math.abs(dpsi.reduce((s, d) => s + d, 0) - 2 * Math.PI) > 1e-6) return standIn();
+    // The middle of a leaf. The sectors' rings are polygons, and beside the middle, where a ring is small, a line of the
+    // sheet broke where it went from one sector to the next: a notch in 532's seam, in the middle of the ball. So the
+    // middle goes over by one linear map, the one that brings the corners nearest to their places, and gives way to the
+    // sectors on the way to the sides. (Its scale stands between the polygon's corners and the middles of its sides.)
+    const E = [0, 0, 0, 0], D = [0, 0, 0];
+    src.order.forEach((i, k) => {
+      const x = pts[i][0] - src.c[0], y = pts[i][1] - src.c[1], ca = Math.cos(psi[k]), sa = Math.sin(psi[k]);
+      E[0] += ca * x; E[1] += ca * y; E[2] += sa * x; E[3] += sa * y; D[0] += x * x; D[1] += x * y; D[2] += y * y;
+    });
+    const wide = 1 / Math.sqrt(Math.cos(Math.PI / psi.length)) / (D[0] * D[2] - D[1] * D[1]);
+    const L = [(E[0] * D[2] - E[1] * D[1]) * wide, (E[1] * D[0] - E[0] * D[1]) * wide, (E[2] * D[2] - E[3] * D[1]) * wide, (E[3] * D[0] - E[2] * D[1]) * wide];
     // (a cusp's end is a horn, gl3.js hornRings: at the angle g from its axis it stands h s^1.5 high, s = ln(th0 / g) / ln 20, 1 at most)
     const spikes = ball.ends.map((e) => ({ dir: e.dir, th0: e.th0, h: e.h, cusp: !!e.cusp }));
     // A cusp. The pillow has a needle there, two leaves of it, that runs to the rim of its world and is thinner
@@ -1195,10 +1272,12 @@ export function placeOnFigure(scene, fig) {
       horns.push({ n1: cu.n1, n2: cu.n2, mouth: cu.mouth, A: e.dir, B: [B[0] / lb, B[1] / lb, B[2] / lb], th0: e.th0 });
     }
     start = (x, y, sd, out, z = 0) => {
-      src.at(x, y, at);
-      const u = Math.min(1, at.al + at.be), tau = at.al + at.be > 1e-12 ? at.be / (at.al + at.be) : 0;
-      const az2 = psi[at.k] + tau * dpsi[at.k], th = (u * Math.PI) / 2, sn = Math.sin(th), cs = Math.cos(th) * (sd < 0 ? -1 : 1);
-      const ca = Math.cos(az2), sa = Math.sin(az2);
+      const st = straight(x, y, z);
+      src.at(st[0], st[1], at);
+      const u0 = Math.min(1, at.al + at.be), tau = at.al + at.be > 1e-12 ? at.be / (at.al + at.be) : 0, az2 = psi[at.k] + tau * dpsi[at.k];
+      const dx = st[0] - src.c[0], dy = st[1] - src.c[1], lx = L[0] * dx + L[1] * dy, ly = L[2] * dx + L[3] * dy, part = smooth(u0 / MIDDLE);
+      const px = lx + part * (u0 * Math.cos(az2) - lx), py = ly + part * (u0 * Math.sin(az2) - ly), u = Math.min(1, Math.hypot(px, py));
+      const th = (u * Math.PI) / 2, sn = Math.sin(th), cs = Math.cos(th) * (sd < 0 ? -1 : 1), ca = u > 1e-12 ? px / u : 1, sa = u > 1e-12 ? py / u : 0;
       const d = [cs * PLANE_N[0] + sn * (ca * PLANE_U[0] + sa * PLANE_V[0]), cs * PLANE_N[1] + sn * (ca * PLANE_U[1] + sa * PLANE_V[1]), cs * PLANE_N[2] + sn * (ca * PLANE_U[2] + sa * PLANE_V[2])];
       if (horns.length) {
         // (the point of the paper under this point of the ball's picture, up to a factor: the two forms' ratio and their sum are all that is read)
@@ -1226,15 +1305,19 @@ export function placeOnFigure(scene, fig) {
   } else {
     const T = tgt.map((d) => d.xy), tc = [0, 0];
     for (const p of T) { tc[0] += p[0] / T.length; tc[1] += p[1] / T.length; }
-    const dome = Number.isFinite(plate.plate.dome) ? plate.plate.dome : 0;
-    start = (x, y, sd, out) => {
+    // (as high as the page's plate stands there. In the hyperbolic plane a plate's mirrors are bowed, and one may run
+    //  on up a horn, ∗∞∞∞: the sheet's go along them)
+    const frame = { U: PLANE_U, V: PLANE_V, N: PLANE_N }, face = plateFace(pose, plate, frame);
+    const up = scene.hyp ? mirrorsStart(scene, pose, face, frame, (cls) => M.perm[corners.findIndex((c) => c.cls === cls)], place.toWorld) : null;
+    past = up ? up.past : null;
+    start = up ? (x, y, sd, out, z = 0) => toFold(up(x, y, z, sd, W), out) : (x, y, sd, out) => {
       src.at(x, y, at);
-      const P = T[at.k], Q = T[(at.k + 1) % T.length], u = Math.min(1, at.al + at.be);
+      const P = T[at.k], Q = T[(at.k + 1) % T.length];
       const px = tc[0] + at.al * (P[0] - tc[0]) + at.be * (Q[0] - tc[0]), py = tc[1] + at.al * (P[1] - tc[1]) + at.be * (Q[1] - tc[1]);
-      return toFold(worldFromPlate(plate.c, px, py, dome * (1 - u * u), W), out);
+      return toFold(worldFromPlate(plate.c, px, py, face.lift(px, py), W), out);
     };
   }
-  place.sets = makeStartSets(start);
+  place.sets = makeStartSets(start, false, past);
   return place;
 }
 
@@ -1263,9 +1346,13 @@ export function mapLead(scene, place, w) {
   if (!place || !place.sets) return scene;
   if (place.axis) scene.axis = place.axis;
   const s = leadLook(place, w).shape;
+  // (the Klein bottle: on the page a ball of one colour, with no line where the bottle will pass through itself)
+  if (place.oneSided) { scene.twoTone = smooth((s - 0.1) / 0.6); scene.axisSeen = smooth((s - 0.92) / 0.08); }
   for (const set of place.sets) {
-    const { arr, from, to } = set;
+    const { arr, from, to, spin, axle } = set;
     for (let k = 0; k < arr.length; k++) arr[k] = from[k] + (to[k] - from[k]) * s;
+    // (an end that starts turned far round its axle goes round it as it goes over)
+    if (spin && s < 1) for (let i = 0; i < spin.length; i++) if (spin[i]) turnAbout(place.axles[axle[i]], spin[i] * (1 - s), arr, 3 * i);
   }
   scene.frame = frameOf(scene.pos, scene.n, scene.size);
   return scene;

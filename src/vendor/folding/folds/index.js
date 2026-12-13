@@ -40,8 +40,9 @@
 //
 // The mesh density. A rolled tube of 25 flat facets looks faceted (and the bottle's neck is narrow), so the roll
 // folds and the bottle ask for a finer grid than the default of mesh.js (rollDensity: o 88, ** 60, *x 80, xx 104 steps across
-// the tile's longer side). foldMeshOptions hands that to buildMesh, so nothing is built twice. A kaleidoscope's tile
-// stays flat: a coarse mesh is all it needs (DISC_DENSITY).
+// the tile's longer side). foldMeshOptions hands that to buildMesh, so nothing is built twice. Every other tile has the
+// rings of fan.js: a pillow starts as the page's ball, and a kaleidoscope's tile, flat as it stays, as the page's domed
+// plate (until Sat 12 Dec 2026 it had 36 triangles, and the dome's light broke up on them).
 
 import { buildMesh } from '../mesh.js';
 import createHinge from './hinge.js';
@@ -60,8 +61,6 @@ const MAKERS = {
   crosscap: createCrosscap,
   disc: createDisc,
 };
-/** A kaleidoscope's tile is drawn flat: this many steps of mesh.js's fine triangulation are plenty. */
-export const DISC_DENSITY = 6;
 const ROLLS = new Set(['torus', 'cylinder', 'mobius', 'klein']);
 
 /** The values group.fold can take. */
@@ -69,9 +68,10 @@ export const FOLD_TYPES = Object.keys(MAKERS);
 
 /** Options for buildMesh(group, domain, options) that suit this group's fold ({} = the defaults of mesh.js). */
 export function foldMeshOptions(group) {
-  if (group.fold === 'disc') return { density: DISC_DENSITY };
-  if (group.id === '22*') return { density: 52 };
-  return ROLLS.has(group.fold) ? { density: rollDensity(group) } : {};
+  // (the bottle starts on the page's ball with two pinched caps, its tile's narrow side, x, once round the ball over
+  // both: finer that way than its tube asks, and its rim's lines finer too)
+  if (group.fold === 'klein') return { density: rollDensity(group), aspect: 1.5, boundaryStep: Math.sqrt(group.domainArea) / 160 };
+  return ROLLS.has(group.fold) ? { density: rollDensity(group) } : { density: 'fan' };
 }
 
 /**

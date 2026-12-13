@@ -1,6 +1,6 @@
-// The first leg of the tube, the band, the ball with a handle and the pouch (his words of Thu 10 Dec 2026: "Some of
-// the wallpaper groups: the transition is a little clunky. Make the transition better."): each sheet starts on the
-// page's own figure, point for point, and travels to The Folding's surface. src/unfold-lead.js makes the plans.
+// The first leg of the tube, the band, the ball with a handle, the pouch and the bottle (his words of Thu 10 Dec 2026:
+// "Some of the wallpaper groups: the transition is a little clunky. Make the transition better."): each sheet starts on
+// the page's own figure, point for point, and travels to The Folding's surface. src/unfold-lead.js makes the plans.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildUnfold, mapUnfold, placeOnFigure, mapLead, leadLook, leadSecondsOf, rimAlong, LEAD_SECONDS, HORN_LOG, HORN_TOP, HORN_BLEND } from '../src/unfold.js';
@@ -11,7 +11,7 @@ import { rangeEuclid, setLengthEuclid } from '../src/euclidean.js';
 import { build, pose } from '../src/figure.js';
 import { FAMOUS } from '../src/famous-data.js';
 
-const KIND = { '**': 'tube', '*x': 'band', o: 'handle', '22*': 'pouch', '22x': 'crosscap' };
+const KIND = { '**': 'tube', '*x': 'band', o: 'handle', '22*': 'pouch', '22x': 'crosscap', xx: 'bottle' };
 const cache = new Map();
 /** A flat surface's scene, the page's figure of it and its place on that figure. */
 const of = (id) => {
@@ -73,7 +73,7 @@ test('a neck\'s profile: the ball\'s radius at its foot, the rim at its rim, and
   assert.equal(ballReach(of('22x').fig.pose.pieces[0]), null, 'a cross-cap');
 });
 
-test('the tube, band, handle, pouch and cross-cap move, the Klein bottle fades', () => {
+test('the tube, band, handle, pouch, cross-cap and bottle move', () => {
   for (const [id, kind] of Object.entries(KIND)) {
     const { S, pl } = of(id);
     assert.equal(pl.kind, kind, id);
@@ -81,7 +81,6 @@ test('the tube, band, handle, pouch and cross-cap move, the Klein bottle fades',
     assert.ok(pl.sets && pl.sets[0].arr === S.pos && pl.sets.every((s) => s.from.length === s.to.length && s.from.every(Number.isFinite)), `${id}: every point has a start`);
     assert.equal(leadLook(pl, 0).shape, 0, id); assert.equal(leadLook(pl, 1).shape, 1, id);
   }
-  assert.equal(of('xx').pl.kind, 'fade');
   // (no plan for a figure that is not the one a plan knows)
   assert.equal(leadPlan(of('**').S, of('*x').fig.pose, []), null, 'a tube\'s sheet and a band');
   assert.equal(leadPlan(of('o').S, of('**').fig.pose, []), null, 'a torus\'s sheet and a tube');
@@ -256,9 +255,10 @@ test('22× starts on both spikes and the whole pinched seam, including when drag
 
 /**
  * On the way no part of a sheet turns over, the way is shorter than the figure is wide, and the leg ends in the
- * folded surface. meanMost: the most the mean way may be, in the figure's radius.
+ * folded surface. meanMost, farMost: the most the mean way and the longest may be, in the figure's radius; overMost: the
+ * share of the triangles that may turn over in a step.
  */
-const wayHolds = (id, { S, fig, pl }, meanMost = 0.36) => {
+const wayHolds = (id, { S, fig, pl }, meanMost = 0.36, farMost = 0.8, overMost = 0.004) => {
   {
     const tri = S.M.tri, nT = tri.length / 3;
     const normals = (w) => {
@@ -278,11 +278,11 @@ const wayHolds = (id, { S, fig, pl }, meanMost = 0.36) => {
       for (let t = 0; t < nT; t++) if (last[3 * t] * now[3 * t] + last[3 * t + 1] * now[3 * t + 1] + last[3 * t + 2] * now[3 * t + 2] < 0) over++;
       last = now;
     }
-    assert.ok(over <= 0.004 * nT * 11, `${id}: ${over} of ${nT} triangles turned over between two steps`);
+    assert.ok(over <= overMost * nT * 11, `${id}: ${over} of ${nT} triangles turned over between two steps`);
     const set = pl.sets[0];
     let worst = 0, sum = 0;
     for (let k = 0; k < set.from.length; k += 3) { const d = dist3(pl.toWorld([set.from[k], set.from[k + 1], set.from[k + 2]]), pl.toWorld([set.to[k], set.to[k + 1], set.to[k + 2]])); worst = Math.max(worst, d); sum += d; }
-    assert.ok(worst < 0.8 * fig.pose.radius && sum / S.n < meanMost * fig.pose.radius, `${id}: the longest way ${worst}, the mean ${sum / S.n}, the figure's radius ${fig.pose.radius}`);
+    assert.ok(worst < farMost * fig.pose.radius && sum / S.n < meanMost * fig.pose.radius, `${id}: the longest way ${worst}, the mean ${sum / S.n}, the figure's radius ${fig.pose.radius}`);
     mapLead(S, pl, 1);
     const end = Float32Array.from(S.pos);
     mapUnfold(S, 1);
@@ -293,7 +293,9 @@ const wayHolds = (id, { S, fig, pl }, meanMost = 0.36) => {
 };
 
 test('on the way no part of a sheet turns over, and the way is shorter than the figure is wide', () => {
-  for (const id of Object.keys(KIND)) wayHolds(id, of(id));
+  // (the Klein bottle's tube goes through its own wall, and the page's ball has a pinched cap at either end: a ring of the
+  //  tube is a great circle of the ball, so its points come from farther, and where a cap's pinch opens a little of it turns over)
+  for (const id of Object.keys(KIND)) if (id === 'xx') wayHolds(id, of(id), 0.55, 1.2, 0.012); else wayHolds(id, of(id));
 });
 
 // ---- a ball with necks, of the hyperbolic plane -------------------------------------------------------------------------
@@ -330,7 +332,7 @@ const TYPED = ['2**', '22**', '23ff', '22f*', '33f', '27f', '2ff', 'ff*', 'f**',
 const NECK_BALLS = [...new Set([...FROM_CATALOGUE, ...TYPED])];
 const scale3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k], len3 = (a) => Math.hypot(a[0], a[1], a[2]);
 
-test('a ball with necks: every such surface of the catalogue, and typed ones, begins with a motion; a crown and a plate still fade', () => {
+test('a ball with necks: every such surface of the catalogue, and typed ones, begins with a motion', () => {
   for (const sig of ['fff', '***', 'ffi', 'fii', '23f', '222f', 'ffff', '2f*', '23*']) assert.ok(FROM_CATALOGUE.includes(sig), `the catalogue's ${sig} is a ball with necks (found: ${FROM_CATALOGUE.join(' ')})`);
   for (const sig of NECK_BALLS) {
     const { S, pl } = ofSig(sig);
@@ -339,10 +341,11 @@ test('a ball with necks: every such surface of the catalogue, and typed ones, be
     assert.ok(pl.sets && pl.sets[0].arr === S.pos && pl.sets.every((s) => s.from.length === s.to.length && s.from.every(Number.isFinite)), `${sig}: every point has a start`);
     assert.equal(leadLook(pl, 0).shape, 0, sig); assert.equal(leadLook(pl, 1).shape, 1, sig);
   }
-  // not this plan's: a mirror with corners (the page draws a crown or a plate), a plate with half funnels, a corner
-  // at infinity; a ball of cone points alone keeps the pillow's own motion, and a plate with one cone point has its
-  // own (below)
-  for (const sig of ['*22*', '33*22', '*|*|*', '22*i']) assert.equal(ofSig(sig).pl.kind, 'fade', sig);
+  // a mirror with corners on the ball is a crown: this plan's too. A tube between two mirrors, a plate with half funnels
+  // and a corner at infinity on a plate have their own (test/unfold-starts.test.js holds where each starts); all of them
+  // faded until Sat 12 Dec 2026 (his note of the evening before, 20:54: "I need smooth transitions for all examples").
+  // A ball of cone points alone keeps the pillow's own motion, and a plate with one cone point has its own (below)
+  for (const [sig, kind] of Object.entries({ '33*22': 'necks', '22*i': 'necks', '*22*': 'tube', '*|*|*': 'plate' })) assert.equal(ofSig(sig).pl.kind, kind, sig);
   assert.equal(ofSig('237').pl.kind, 'morph');
   assert.equal(ofSig('3*4').pl.kind, 'cone-plate');
   // a sheet and a ball that is not its own: no plan. Nor without the picture's plane.
@@ -472,7 +475,7 @@ const onPlate = ({ S, fig, pl }, set = pl.sets[0]) => {
   return out;
 };
 
-test('a plate with a cone point: every such surface of the catalogue, and typed ones, begins with a motion; a corner at infinity still fades', () => {
+test('a plate with a cone point: every such surface of the catalogue, and typed ones, begins with a motion', () => {
   for (const sig of ['2*32', '3*4', '4*3']) assert.ok(PLATES_FROM_CATALOGUE.includes(sig), `the catalogue's ${sig} is a plate with a cone point (found: ${PLATES_FROM_CATALOGUE.join(' ')})`);
   for (const sig of CONE_PLATES) {
     const { S, pl } = ofSig(sig);
@@ -481,8 +484,9 @@ test('a plate with a cone point: every such surface of the catalogue, and typed 
     assert.ok(pl.sets && pl.sets[0].arr === S.pos && pl.sets.every((s) => s.from.length === s.to.length && s.from.every(Number.isFinite)), `${sig}: every point has a start`);
     assert.equal(leadLook(pl, 0).shape, 0, sig); assert.equal(leadLook(pl, 1).shape, 1, sig);
   }
-  // not yet: a corner at infinity (the sheet's needle stops short of the plate's tail). Nor another figure's sheet.
-  for (const sig of ['3*i', '2*ii', '2*3i']) assert.equal(ofSig(sig).pl.kind, 'fade', sig);
+  // (a corner at infinity, or a cusp for the cone point: the same motion by another plan, unfold-lead-hyp.js's conedPlan,
+  // since Sat 12 Dec 2026: test/unfold-starts.test.js.) No motion for another figure's sheet.
+  for (const sig of ['3*i', '2*ii', '2*3i', 'i*2']) assert.equal(ofSig(sig).pl.kind, 'cone-plate', sig);
   const a = ofSig('3*4'), b = ofSig('4*3'), c = ofSig('2*33');
   assert.equal(placeOnFigure(a.S, b.fig).kind, 'fade', 'a cone point of another order');
   assert.equal(placeOnFigure(a.S, c.fig).kind, 'fade', 'a plate with other corners');

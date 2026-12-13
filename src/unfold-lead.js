@@ -1,20 +1,29 @@
-// unfold-lead.js — where a point of The Folding's closed surface starts on the page's figure, for the five flat
-// surfaces whose figure is not a ball of cone points or a plate: the tube (**), the Möbius band (*x), the ball with a
-// handle (o) and the balls with two cone points and a mirror's neck (22*) or cross-cap (22x). Pure: no DOM, no WebGL.
+// unfold-lead.js — where a point of The Folding's closed surface starts on the page's figure, for the figures that
+// unfold.js does not know itself (it has the ball whose ends are all cone points, and the plates of mirrors). Of the
+// plane: the tube (**), the Möbius band (*x), the ball with a handle (o), the balls with two cone points and a mirror's
+// neck (22*) or cross-cap (22x), and the Klein bottle (xx). Of the sphere: the ball with two spikes (22, 33) and the
+// round plate with a cone point (2*). Of the hyperbolic plane: the ball with necks, bells and crowns; its tubes and
+// plates are in unfold-lead-hyp.js. Pure: no DOM, no WebGL.
 //
 // His words, 10 Dec 2026: "Some of the wallpaper groups: the transition is a little clunky. Make the transition
-// better." Until then the first four went from the page's figure to The Folding's by a fade: two different shapes, one
-// through the other, for a second and a half. Here each gets a motion, as the pillows and the plates have: every
-// point of the sheet starts on the page's own figure and travels straight to where The Folding has it.
+// better"; and Fri 11 Dec 2026, 20:54, on ∗642: "The transition is clunky. I need smooth transitions for all examples".
+// Until then these went from the page's figure to The Folding's by a fade: two different shapes, one through the other,
+// for a second and a half. Here each gets a motion, as the pillows and the plates have: every point of the sheet
+// starts on the page's own figure and travels straight to where The Folding has it.
 //
 // Each plan answers, for unfold.js's placeOnFigure:
-//   kind    the name of the motion ('tube', 'band', 'handle', 'pouch', 'crosscap')
+//   kind    the name of the motion ('tube', 'band', 'handle', 'pouch', 'crosscap', 'bottle', 'necks', 'spindle',
+//           'cone-plate', 'plate')
 //   turn    how The Folding's world is to stand in the picture's plane for this figure (radians), or undefined to
-//           keep the stand-in's
+//           keep the stand-in's; marks, waist: what unfold.js is to find the turn by; least: true where the start stays
+//           as it is and the closed sheet turns to where its points have the least way to go, all of them together
 //   match   Map: a class of marked points -> the page's feature it is, where the plan decides it (the pouch)
-//   make(sim) -> start(x, y, z, sd, out): for a point of the closed surface (The Folding's coordinates; sd: +1 the
-//           leaf toward the eye, -1 the other), where it starts, in the WORLD. sim is the place (toWorld, sc).
-// A plan is null where the figure is not the one it knows: the caller then fades, as before.
+//   flat    true where the start asks for a point's place on the flat tile too (the bottle: its sheet passes through itself)
+//   make(sim) -> start(x, y, z, sd, out, fx, fy): for a point of the closed surface (The Folding's coordinates; sd: +1
+//           the leaf toward the eye, -1 the other; fx, fy: its place on the flat tile), where it starts, in the WORLD.
+//           sim is the place (toWorld, sc).
+// A plan is null where the figure is not the one it knows: the caller then fades, as before. test/unfold-starts.test.js
+// holds that no surface of the catalogue comes to that.
 //
 // The page's figure, as figure.js poses it and gl3.js draws it (the world's y is toward the eye at home, z is up):
 //   **   pieces[0].tube: variant 'annulus', an upright cylinder of radius waistR and half height halfH about the
@@ -26,13 +35,18 @@
 //        (tune.twist -1), which it has always offered.
 //   o    a ball with two ports and one handle: a tube of radius rho along tubes[0].path, from rim to rim.
 //   22*  a ball with two spikes and a neck that ends in the mirror's rim.
+//   xx   a ball with a pinched cap at either end of one axis (gl3-mesh.js, crosscapPoint).
 // A neck's profile is gl3.js's neckRings (a Hermite curve from the ball to the rim), a spike's is spikeRings
-// (R + h (1 - g / th0)^1.5 at the angle g from its axis): both are repeated here, and test/unfold-lead.test.js holds
-// them to the page's own numbers.
+// (R + h (1 - g / th0)^1.5 at the angle g from its axis): both are repeated here, and test/unfold-lead.test.js holds them
+// to the page's own numbers. A mirror with corners is its crown, whose shape is the figure's own (rim.js, cupOf).
 
 import { MOBIUS_TILT, MOBIUS_FLARE, crosscapPoint, CROSSCAP_ANGLE_POWER } from './gl3-mesh.js';
-import { form, apply, footOn, dist, fromDisc, ORIGIN } from './vendor/folding/hyperbolic/h2.js';
+import { HORN_LEN, endHalf } from './open-end.js';
+import { cupOf } from './rim.js';
+import { form, footOn } from './vendor/folding/hyperbolic/h2.js';
 import { COLLAR } from './vendor/folding/hyperbolic/mesh.js';
+import { cellOf, downIn, evenWay, evenWithin, howDeep, inNeedle, paperOf, pastEnd, rayOf, ringOf, shareAt, shareOf, shareStraight, turnOnto, ON_RIM, TURN_MOST } from './unfold-cell.js';
+import { conedPlan, skirtsPlan, sleevePlan } from './unfold-lead-hyp.js';
 
 export { MOBIUS_TILT, MOBIUS_FLARE };
 
@@ -40,6 +54,10 @@ const TAU = 2 * Math.PI;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const clampNum = (x, a, b) => (x < a ? a : x > b ? b : x);
 const unit3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const wrapTau = (a) => { const r = a % TAU; return r < 0 ? r + TAU : r; };
+const wrapPi = (a) => a - TAU * Math.round(a / TAU);
+const smooth01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 /**
  * A neck's profile (gl3.js, neckRings): for the angle g from the neck's axis, how far the surface is from the ball's
@@ -450,19 +468,141 @@ function crosscapPlan(scene, pose) {
   };
 }
 
-// ---- a ball with necks, of the hyperbolic plane: a mirror's rim or a funnel beside cone points and cusps -----------------
-
-const wrapTau = (a) => { const r = a % TAU; return r < 0 ? r + TAU : r; };
-const wrapPi = (a) => a - TAU * Math.round(a / TAU);
-const smooth01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// ---- ×× : a ball with a pinched cap at either end ------------------------------------------------------------------------
 
 /**
- * A sphere with cone points, cusps, mirrors that have no corner, and funnels: 23∗, ∗∗∗, fff, 23f, 222f, 2f∗, ff∞.
+ * The Klein bottle, the last of the flat ones that faded. On the page it is a ball with a cross-cap at either end of one
+ * axis; in The Folding one tube, which hooks over and comes in through its own wall (folds/bottle.js). Both are the
+ * plane of ×× rolled up: xi across its glide axes and eta along them, where (xi, eta) is the same point of the surface
+ * as (xi + b, eta) and as (−xi, eta + A).
+ *
+ * On the ball the two kinds of glide axis, xi = 0 and xi = b / 2, are the two lines the caps are pinched along. So a
+ * ring of the tube, all the xi at one eta, is a great circle through both caps, and from one end of the tube to the
+ * other the rings turn half way round the ball's axis: that is how the tube's end meets its beginning turned over.
+ *
+ * That leaves free how evenly the rings turn (TURN) and where along each ring the caps are met (SLIP): the ways from the
+ * one picture to the other. These leave the sheet's points the least way to go to the bottle as it stands upright, all
+ * of them together, among those that cover the ball once and turn nowhere slower than half as fast as they would evenly:
+ * found by a search, and test/unfold-lead.test.js holds the way they go. (In half turns of eta, e = pi eta / A: TURN has
+ * the period of a half turn and SLIP changes its sign over one, as the surface asks.)
+ */
+const near = (x) => x * x * (2 - x);          // (slow at the pinched line, so that the sheet's points beside it stand close to it, and the cap's end is a line and no row of teeth)
+const TURN = Object.freeze({ at: 2.03, c2: 0.27, s2: -0.23, c4: 0.07, s4: 0.01 }), SLIP = Object.freeze({ c1: -0.11, s1: 0.3, c3: -0.08, s3: 0.01 }), CAP_SHARE = 0.55;
+function bottlePlan(scene, pose) {
+  const ball = pose.pieces.length === 1 ? pose.pieces[0] : null, P = (scene.fold.homeFold || scene.fold).params, caps = (ball && ball.ends) || [];
+  if (!ball || ball.shape || !P || !P.axis || !P.center || !(P.glide > 0 && P.period > 0) || caps.length !== 2 || caps.some((e) => e.kind !== 'cross' || !e.front || e.front[1] < 0.99999 || Math.abs(e.dir[1]) > 1e-6)) return null;
+  if (dot(caps[0].dir, caps[1].dir) > -1 + 1e-6 || Math.abs(caps[0].thB - caps[1].thB) > 1e-9) return null;
+  // (the cap on the picture's right, the world's −x, has the axes xi = b / 2)
+  const [right, left] = caps[0].dir[0] < caps[1].dir[0] ? caps : [caps[1], caps[0]], atRight = crosscapPoint(ball, right), atLeft = crosscapPoint(ball, left);
+  const D = right.dir, N = right.front, X = cross3(D, N), { axis, across, glide: A, period: b } = P, O = P.center, all = 2 * CAP_SHARE + Math.PI - 2 * right.thB;
+  return {
+    kind: 'bottle', turn: 0, flat: true,
+    make() {
+      return (x, y, z, sd, out, fx, fy) => {
+        const xi = (fx - O[0]) * across[0] + (fy - O[1]) * across[1], e = (Math.PI * ((fx - O[0]) * axis[0] + (fy - O[1]) * axis[1])) / A;
+        let u = xi / b - (SLIP.c1 * Math.cos(e) + SLIP.s1 * Math.sin(e) + SLIP.c3 * Math.cos(3 * e) + SLIP.s3 * Math.sin(3 * e));
+        u -= Math.round(u);
+        const th = TURN.at - e - (u < 0 ? Math.PI : 0) + TURN.c2 * Math.cos(2 * e) + TURN.s2 * Math.sin(2 * e) + TURN.c4 * Math.cos(4 * e) + TURN.s4 * Math.sin(4 * e);
+        // along the great circle: from the right cap's line, over the ball, to the left one's
+        const m = (1 - 2 * Math.abs(u)) * all;
+        if (m < CAP_SHARE) return atRight(near(m / CAP_SHARE), th, out);
+        if (all - m < CAP_SHARE) return atLeft(near((all - m) / CAP_SHARE), -th, out);
+        const al = right.thB + m - CAP_SHARE, ca = Math.cos(al), sa = Math.sin(al), cs = Math.cos(th), sn = Math.sin(th);
+        for (let i = 0; i < 3; i++) out[i] = ball.c[i] + ball.R * (ca * D[i] + sa * (cs * N[i] + sn * X[i]));
+        return out;
+      };
+    },
+  };
+}
+
+// ---- a ball with necks, of the hyperbolic plane: a mirror's rim or a funnel beside cone points and cusps -----------------
+
+/** How far a crown's points stand round its neck from where the sheet's corners would come (turnOnto). */
+const crownTurn = (a, e) => turnOnto(a.corners, e.corners.map((order, i) => ({ turn: ((i + 0.5) * TAU) / e.corners.length + Math.PI / 2 + (e.roll || 0), order })));   // (round the neck as the mouth's own angle goes: gl3.js's radAt, from `front`)
+/**
+ * The way along a crown for the points of the sheet near its mouth: a.put(d, ...) for a direction d from the ball's
+ * middle. The neck, the gap and the cup are one surface of revolution in the picture, but the cup widens, so a ray from
+ * the ball's middle meets it twice: a point goes by its way along the line from the cup's rim to the ball instead, its
+ * share of the angle from the mouth's circle to a circle on the ball short of the next end.
+ *
+ * The cup is the page's own (rim.js, cupOf): a tooth of its rim for every corner, an open end for one at infinity. There
+ * the sheet has a needle, which goes up the end by the length of both (a.up), from the needle's mouth across the end's.
+ */
+function crownWay(a, scene, ball, ends, cell, N) {
+  const e = a.to.e, R = ball.R, cup = cupOf({ ...ball, c: [0, 0, 0] }, e), { rim } = cup, prof = a.prof, turn = crownTurn(a, e);
+  const D = e.dir, ey = cross3(N, D), foot = (x) => (x.kind === 'spike' ? x.th0 : x.thB), wide = rim.wide[0];
+  // how far round the crown's axis the ball is its own
+  let far = 1.35;
+  for (const x of ends) if (x !== e) { const room = Math.acos(clampNum(dot(x.dir, D), -1, 1)) - foot(x) - foot(e); if (!(room > 0.02)) return false; far = Math.min(far, foot(e) + (x.kind === 'crown' ? 0.5 : 0.85) * room); }
+  // the neck's line, by its length from the rim: the angle from the axis at each step
+  const M = 64, len = new Float64Array(M + 1), ang = new Float64Array(M + 1);
+  for (let i = 0; i <= M; i++) {
+    ang[i] = prof.rim + ((prof.foot - prof.rim) * i) / M;
+    if (i > 0) { const r0 = prof.at(ang[i - 1]), r1 = prof.at(ang[i]); len[i] = len[i - 1] + Math.hypot(r1 * Math.cos(ang[i]) - r0 * Math.cos(ang[i - 1]), r1 * Math.sin(ang[i]) - r0 * Math.sin(ang[i - 1])); }
+  }
+  // (long: the cup's length from the gap to its rim, where no corner stands)
+  const long = Math.hypot(cup.body, rim.r - cup.rho), toNeck = long + cup.h0 - e.rimH, toBall = toNeck + len[M], all = toBall + R * (far - prof.foot);
+  /** The line at the length m down from the cup's rim, where no corner stands: [its height along the axis, its radius]. */
+  const line = (m) => {
+    if (m <= long) { const q = cup.at(1 - m / long, 0), h = dot(q, D); return [h, Math.sqrt(Math.max(0, dot(q, q) - h * h))]; }
+    if (m <= toNeck) return [e.rimH + (toNeck - m), e.rimR];
+    let g = prof.foot + (m - toBall) / R;
+    if (m < toBall) { const l = m - toNeck; let lo = 0, hi = M; while (hi - lo > 1) { const mi = (lo + hi) >> 1; if (len[mi] <= l) lo = mi; else hi = mi; } g = ang[lo] + ((ang[hi] - ang[lo]) * (l - len[lo])) / Math.max(1e-12, len[hi] - len[lo]); }
+    const q = prof.at(g);
+    return [q * Math.cos(g), q * Math.sin(g)];
+  };
+  // the turn is made on the way down, most where the neck is thin, so that the sheet is wrung least: by the cube of 1 / its radius
+  const TW = 96, wrung = new Float64Array(TW + 1);
+  for (let i = 1; i <= TW; i++) wrung[i] = wrung[i - 1] + Math.pow(line((all * (i - 0.5)) / TW)[1], -3);
+  const turnAt = (m) => { const x = clampNum(m / all, 0, 1) * TW, i = Math.min(TW - 1, Math.floor(x)); return turn * (1 - (wrung[i] + (wrung[i + 1] - wrung[i]) * (x - i)) / wrung[TW]); };
+  /** The point at the angle chi round the neck (from the neck's own across, toward the eye) and the length m down from the cup's rim; up an open end for m < 0. (a.turned: how far it is turned round the neck, if a crown is turned so far that it has to go round: TURN_MOST) */
+  a.round = Math.abs(turn) > TURN_MOST; a.turned = 0;
+  const place = (chi, m, s) => {
+    const by = turnAt(m), phi = s * chi + by, about = phi - Math.PI / 2 - (e.roll || 0);
+    if (a.round) a.turned = by;
+    if (m < 0) { const i = Math.min(rim.k - 1, Math.floor((wrapTau(about) * rim.k) / TAU)), z = -m / Math.hypot(1, cup.lean); return cup.past(i, z, wrapPi(about - rim.mid(i)) * (rim.r + cup.lean * z)); }
+    if (m <= long) return cup.at(1 - m / long, about);
+    const [h, r] = line(m), c = r * Math.cos(phi), n = r * Math.sin(phi);
+    return [0, 1, 2].map((i) => D[i] * h + ey[i] * c + N[i] * n);
+  };
+  const slope = R * (far - prof.rim);                                         // (the ball's own way, where the one meets the other)
+  a.put = (d, s, out) => {
+    const g = Math.acos(clampNum(dot(d, D), -1, 1)), x = Math.max(0, g - prof.rim) / (far - prof.rim);
+    if (!(g < far)) return false;
+    let chi = Math.atan2(s * dot(d, N), dot(d, ey));
+    if (chi < -Math.PI / 2) chi += TAU;                                       // (a point of the outline, by rounding on the other side of it)
+    const q = place(chi, slope * x + (all - slope) * x * (2 - x), s);
+    for (let i = 0; i < 3; i++) out[i] = q[i];
+    return true;
+  };
+  // the mouth's way round the neck, whose angle falls from a corner's first side to its second as the rim goes round
+  // counter-clockwise: along its side q, evenly by the length of the cup's rim (which stands steep beside an open end)
+  a.wall = Array.from({ length: a.sides }, (_, q) => {
+    const j = a.side + q, t0 = a.at[q] + (cell.ideal(j) ? wide / Math.PI : 0), t1 = a.at[q + 1] - (cell.ideal(j + 1) ? wide / Math.PI : 0), tau = (x) => t0 + (t1 - t0) * x, pace = evenWay((x) => place(Math.PI * (1 - tau(x)), 0, 1));
+    return (f) => tau(pace(f));
+  });
+  // and up its open ends
+  const needles = cell.needlesOn(a), deep = howDeep(scene, needles);
+  a.needles = needles.map((nd, i) => ({ ...nd, long: deep[i], x0: nd.q === 0 ? 0 : 1, x1: nd.q === a.sides ? 0 : -1 }));
+  /** Where the needle's point at the share w of the way across stands in the mouth, as a share of half its width. */
+  const across = (nd, w) => nd.x0 * (1 - w) + nd.x1 * w;
+  a.across = (nd, w) => a.at[nd.q] - (across(nd, w) * wide) / Math.PI;
+  a.up = (nd, t, w, s, out) => {
+    const far1 = downIn(t, nd.long), m = -HORN_LEN * far1, r = rim.r - (cup.lean * m) / Math.hypot(1, cup.lean);
+    const q = place(Math.PI * (1 - a.at[nd.q]) + (across(nd, w) * rim.half[0] * endHalf(far1)) / r, m, s);
+    for (let i = 0; i < 3; i++) out[i] = q[i];
+  };
+  return a.needles.every((nd) => nd.long > 0 && nd.long < 1);
+}
+
+/**
+ * A sphere with cone points, cusps, mirrors and funnels: 23∗, ∗∗∗, fff, 23f, 222f, 2f∗, ff∞, 22∗∞.
  * His note of Fri 11 Dec 2026, 18:27, on 22×: "the initial transition is kind of clunky; I need to make sure the
  * transitions are nice at the very beginning." These went from the page's figure to the sheet by a fade of two shapes.
  *
  * On the page: one ball whose ends lie in the picture's plane, a spike for a cone point, a horn for a cusp, a neck
- * for a mirror (it ends in the rim) or for a funnel (past the rim it flares into a bell: figure.js, BELL). In The
+ * for a mirror (it ends in the rim; with corners on it, in a crown: rim.js, cupOf) or for a funnel (past the rim it
+ * flares into a bell: figure.js, BELL). In The
  * Folding: the kaleidoscope's cell T twice over, a leaf toward the eye and a leaf behind, joined along T's glued
  * sides and open along each mirror or waist, a mouth; beyond a waist the sheet runs on in a collar
  * (hyperbolic/mesh.js, COLLAR).
@@ -474,45 +614,27 @@ const smooth01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
  * direction from T's middle, which says where on that rim its ray ends, and its share of the ray is its share of the
  * way from the half's pole to that place. A point of a collar keeps its place along the waist and its share of the
  * collar's width: the page's bell is such a collar's own shape (a surface of revolution of curvature -1), so the
- * bell only shortens. Near a cusp the needle goes by its width, as a pillow's does (unfold.js, placeOnFigure).
+ * bell only shortens. Near a cusp the needle goes by its width, as a pillow's does (unfold.js, placeOnFigure). A
+ * mirror with corners goes along its crown's rim, a corner of it to a point of the cup and one at infinity up an open
+ * end, and the sheet near it along the neck and over the gap (crownWay).
  *
  *   frame   { U, V, N, horn: { LOG, TOP, BLEND } }: the picture's plane and the horn's numbers, unfold.js's own
  */
 function necksPlan(scene, pose, feats, frame) {
-  const H = scene.hyp, O = H && H.O, K = O && O.K, mesh = H && H.mesh;
   const ball = pose.pieces.length === 1 ? pose.pieces[0] : null;
-  if (!frame || !frame.horn || !K || !O.glued || !O.features || !mesh || !mesh.pieces || H.round || H.handle || !ball || ball.shape || (pose.tubes || []).length) return null;
-  const { U, V, N, horn } = frame, ends = ball.ends || [], k = K.k, Rm = mesh.pieces[mesh.root].M;
+  if (!frame || !frame.horn || !ball || ball.shape || (pose.tubes || []).length) return null;
+  const { U, V, N, horn } = frame, ends = ball.ends || [];
   if (ends.length < 2 || ends.some((e) => !e.dir || Math.abs(dot(e.dir, N)) > 1e-6)) return null;
-  // T as the closed sheet has it, on the root's cell: its sides' normals (into T), and the way to each corner from the
-  // paper's middle, which is to be T's own (a corner at infinity: the rim's point)
-  const nrm = K.normals.map((n) => apply(Rm, n));
-  if (nrm.some((n) => !(form(ORIGIN, n) > 1e-6))) return null;
-  const ideal = (i) => !!(K.ideal && K.ideal[i]);
-  const corner = (i) => apply(Rm, ideal(i) ? K.xi[i] : K.verts[i]);
-  const angV = [];
-  for (let i = 0; i < k; i++) { const v = corner(i); angV.push(Math.atan2(v[1], v[0])); }
-  let way = 0;
-  for (let i = 0; i < k; i++) way += wrapPi(angV[(i + 1) % k] - angV[i]);
-  if (Math.abs(Math.abs(way) - TAU) > 1e-6) return null;
-  // the corners in their order round T, counter-clockwise, and the side from each to the next
-  const bv = [], bs = [];
-  for (let j = 0; j < k; j++) { const i = way > 0 ? j : k - 1 - j; bv.push(i); bs.push(way > 0 ? i : (i + k - 1) % k); }
-  // T's ends, in that order: a cone point or a cusp at a corner, a mouth along a side that is not glued
-  const tEnds = [];
+  const H = scene.hyp, cell = cellOf(H);
+  if (!cell) return null;
+  // T's ends, in their order round it: a cone point or a cusp at a corner, and a mouth
+  const { k, ang, sides } = cell, tEnds = [];
   for (let j = 0; j < k; j++) {
-    const i = bv[j], f = O.features[i], s = bs[j];
-    if (f) {
-      if (f.kind !== 'cone') return null;                                     // (a mirror's corner: the page draws a plate or a crown, not a ball)
-      tEnds.push({ type: f.ideal ? 'cusp' : 'spike', order: f.order, at: j, ang: angV[i], cls: i });
-    }
-    if (!O.glued[s]) {
-      // (a mouth is one side between two glued ones, with ends that are points of the paper)
-      if (!O.glued[bs[(j + k - 1) % k]] || !O.glued[bs[(j + 1) % k]] || ideal(i) || ideal(bv[(j + 1) % k])) return null;
-      tEnds.push({ type: 'neck', flare: !!(O.opens && O.opens[s]), side: j, ang: Math.atan2(nrm[s][1] / nrm[s][2], nrm[s][0] / nrm[s][2]) });
-    }
+    const f = cell.feature(j), a = cell.mouths.find((x) => x.side === j);
+    if (f && f.kind === 'cone') tEnds.push({ type: f.ideal ? 'cusp' : 'spike', order: f.order, at: j, ang: ang[j], cls: cell.bv[j] });
+    if (a) tEnds.push({ ...a, type: a.corners.length ? 'crown' : 'neck', ang: a.corners.length ? cell.middleOf(j, a.sides) : Math.atan2(sides[j].m[1], sides[j].m[0]) });
   }
-  if (!tEnds.some((a) => a.type === 'neck')) return null;                     // (cone points alone: a pillow, which has its own motion)
+  if (!cell.mouths.length) return null;                                       // (cone points alone: a pillow, which has its own motion)
   // the ball's ends, counter-clockwise for the eye
   const orderOf = (f) => (feats && feats[f] && Number.isFinite(feats[f].order) ? feats[f].order : 0);
   const bEnds = [];
@@ -520,13 +642,14 @@ function necksPlan(scene, pose, feats, frame) {
     const az = Math.atan2(dot(e.dir, V), dot(e.dir, U));
     if (e.kind === 'spike') bEnds.push({ type: e.cusp ? 'cusp' : 'spike', order: e.cusp ? Infinity : orderOf(e.f), az, e });
     else if (e.kind === 'mirror' && Number.isFinite(e.thB) && Number.isFinite(e.rimH) && Number.isFinite(e.rimR)) bEnds.push({ type: 'neck', flare: !!(e.flare && e.bell && e.bell.rings), az, e });
+    else if (e.kind === 'crown' && e.front && e.corners && e.corners.length && Number.isFinite(e.thB) && Number.isFinite(e.rimH) && Number.isFinite(e.rimR)) bEnds.push({ type: 'crown', corners: e.corners, az, e });
     else return null;
   }
   bEnds.sort((a, b) => a.az - b.az);
   const n = tEnds.length;
   if (n !== bEnds.length) return null;
   // like onto like, in the same order round: of the ways that fit, the one whose turn leaves the ends nearest
-  const same = (a, b) => a.type === b.type && (a.type === 'neck' ? a.flare === b.flare : a.type === 'cusp' || a.order === b.order);
+  const same = (a, b) => a.type === b.type && (a.type === 'neck' ? a.flare === b.flare : a.type === 'crown' ? crownTurn(a, b.e) !== null : a.type === 'cusp' || a.order === b.order);
   let best = null;
   for (let r = 0; r < n; r++) {
     let S = 0, C = 0, ok = true;
@@ -543,7 +666,7 @@ function necksPlan(scene, pose, feats, frame) {
   const match = new Map(), atCorner = new Map(), atSide = new Map();
   tEnds.forEach((a, j) => {
     a.to = bEnds[(j + best.r) % n];
-    if (a.type === 'neck') { a.prof = neckProfile(ball.R, a.to.e); atSide.set(a.side, a); }
+    if (a.type === 'neck' || a.type === 'crown') { a.prof = neckProfile(ball.R, a.to.e); for (let q = 0; q < a.sides; q++) atSide.set((a.side + q) % k, a); }
     else { atCorner.set(a.at, a); if (Number.isInteger(a.to.e.f)) match.set(a.cls, a.to.e.f); }
   });
   // where each corner of T stands on the great circle of the picture's plane: an end's own place, or where a neck's
@@ -554,38 +677,46 @@ function necksPlan(scene, pose, feats, frame) {
     if (a) azV[j] = a.to.az;
     else if (after && !before) azV[j] = after.to.az - after.prof.rim;
     else if (before && !after) azV[j] = before.to.az + before.prof.rim;
-    else return null;
+    else if (!after || after !== before) return null;                         // (a corner inside a mouth: its place is the mouth's own)
   }
-  const reach = ballReach(ball, horn.LOG);
+  const crowns = tEnds.filter((a) => a.type === 'crown'), reach = ballReach(crowns.length ? { R: ball.R, ends: ends.filter((e) => e.kind !== 'crown') } : ball, horn.LOG);
   if (!reach) return null;
-  const sides = [];
+  for (const a of crowns) if (!crownWay(a, scene, ball, ends, cell, N)) return null;
   let round = 0;
   for (let j = 0; j < k; j++) {
-    const nn = nrm[bs[j]], mouth = atSide.get(j) || null;
-    const sd = { n: nn, m: [nn[0] / nn[2], nn[1] / nn[2]], a0: angV[bv[j]], da: wrapTau(angV[bv[(j + 1) % k]] - angV[bv[j]]), mouth, az0: azV[j], daz: 0 };
-    if (!(sd.da > 1e-9)) return null;
+    const sd = sides[j], mouth = atSide.get(j) || null;
+    sd.mouth = mouth; sd.az0 = azV[j]; sd.daz = 0;
     if (mouth) {
       const e = mouth.to.e;
-      sd.va = corner(bv[j]); sd.vb = corner(bv[(j + 1) % k]); sd.len = dist(sd.va, sd.vb);
+      sd.wall = mouth.wall ? mouth.wall[(j - mouth.side + k) % k] : (f) => f;
       if (!(sd.len > 1e-9)) return null;
       sd.e = e; sd.ax = e.dir;
       sd.ey = [N[1] * e.dir[2] - N[2] * e.dir[1], N[2] * e.dir[0] - N[0] * e.dir[2], N[0] * e.dir[1] - N[1] * e.dir[0]];   // (across the neck, in the plane, counter-clockwise of its axis)
       sd.cg = Math.cos(mouth.prof.rim); sd.sg = Math.sin(mouth.prof.rim);
       sd.open = mouth.flare;
       if (mouth.flare) { const rings = e.bell.rings; sd.rings = rings; if (rings.length < 2) return null; }
-      round += 2 * mouth.prof.rim;
+      if (mouth.side === j) round += 2 * mouth.prof.rim;
     } else {
       sd.daz = wrapTau(azV[(j + 1) % k] - azV[j]);
       round += sd.daz;
+      if (crowns.length) {
+        // (from needle's mouth to needle's mouth where a corner is at infinity: a horn has its own width there)
+        const wide = (q) => { const a = atCorner.get(q); return a && a.type === 'cusp' ? a.to.e.th0 : 0; };
+        sd.az0 += wide(j); sd.daz -= wide(j) + wide((j + 1) % k);
+        if (!(sd.daz > 0)) return null;
+        sd.pace = evenWay((x) => {
+          const az = sd.az0 + sd.daz * x, ca = Math.cos(az), sa = Math.sin(az), d = [0, 1, 2].map((i) => ca * U[i] + sa * V[i]), o = [0, 0, 0];
+          return crowns.some((a) => a.put(d, 1, o)) ? o : d.map((c) => c * reach(d));
+        });
+      }
     }
-    sides.push(sd);
   }
   if (Math.abs(round - TAU) > 1e-6) return null;                              // (the ends do not stand in T's order round the ball)
   const cusps = (H.cusps || []).map((cu) => ({ cu, a: tEnds.find((x) => x.type === 'cusp' && x.cls === cu.cls) })).filter((x) => x.a && x.cu.mouth > 0);
   return {
     kind: 'necks', turn: best.turn, match,
     make(sim) {
-      const c0 = ball.c, P = [0, 0, 0], B = [0, 0, 0], d = [0, 0, 0], db = [0, 0, 0];
+      const c0 = ball.c, P = [0, 0, 0], d = [0, 0, 0], db = [0, 0, 0];
       // (a cusp's horn: its axis, and across it in the figure's plane toward the needle's second side, as the place carries the paper's own direction)
       const horns = [];
       for (const { cu, a } of cusps) {
@@ -593,60 +724,109 @@ function necksPlan(scene, pose, feats, frame) {
         const kA = dot(wb, e.dir), b = [wb[0] - kA * e.dir[0], wb[1] - kA * e.dir[1], wb[2] - kA * e.dir[2]], lb = Math.hypot(b[0], b[1], b[2]);
         if (lb > 1e-9) horns.push({ n1: cu.n1, n2: cu.n2, mouth: cu.mouth, A: e.dir, B: [b[0] / lb, b[1] / lb, b[2] / lb], th0: e.th0 });
       }
-      /** A mouth's share at a point of its side: 0 at the side's first corner, 1 at its second, by the way along it. */
-      const along = (sd, q) => { const a = dist(sd.va, q), b = dist(sd.vb, q); return a <= sd.len && b <= sd.len ? a / sd.len : a < b ? 0 : 1; };
-      return (x, y, z, side, out) => {
+      /** Where the mouth of the side sd is at the share tau of its way round, on the leaf s: the direction from the ball's middle. */
+      const mouthDir = (sd, tau, s) => { const cs = -Math.cos(Math.PI * tau), sn = Math.sin(Math.PI * tau) * s; for (let i = 0; i < 3; i++) db[i] = sd.cg * sd.ax[i] + sd.sg * (cs * sd.ey[i] + sn * N[i]); };
+      /** Where the rim of T goes at the share f of the side sd. */
+      const rimDir = (sd, f, s) => {
+        if (sd.mouth) mouthDir(sd, sd.wall(f), s);
+        else {
+          const az = sd.az0 + sd.daz * (sd.pace ? sd.pace(f) : f), ca = Math.cos(az), sa = Math.sin(az);
+          for (let i = 0; i < 3; i++) db[i] = ca * U[i] + sa * V[i];
+        }
+      };
+      const shareOn = (sd, dth) => (sd.mouth ? shareAt(sd, dth) : sd.pace ? shareStraight(sd, dth) : dth / sd.da);
+      // With a crown the inside of T is laid out evenly from its rim, on the half of the ball as it is seen from the
+      // pole behind it: the rays from T's middle bend at each of its corners, and a crown's neck, wrung and drawn out,
+      // showed every bend as a fold of the sheet. (A ball without one keeps its points where they have always started.)
+      const seen = (q) => { const c = 1 / (1 + dot(db, N)); q[0] = c * dot(db, U); q[1] = c * dot(db, V); };
+      const even = crowns.length ? evenWithin(ringOf(sides, (sd, dth, q) => { rimDir(sd, shareOn(sd, dth), 1); seen(q); }, crowns.flatMap((a) => a.needles), (nd, w, q) => {
+        const a = crowns.find((x) => x.needles.includes(nd));
+        mouthDir(sides[a.side], a.across(nd, w), 1); seen(q);
+      })) : null, flat = [0, 0], at = { P, Q: [0, 0, 0], f: 0 };
+      const turns = crowns.some((a) => a.round) ? { axles: crowns.map((a) => ({ o: c0, d: a.to.e.dir })), at: { i: 0, by: 0 } } : null;
+      /** A point of the crown a, told from the ball's middle: into the world, and by how far it is turned. */
+      const onCrown = (a, out) => { for (let i = 0; i < 3; i++) out[i] += c0[i]; if (turns) { turns.at.i = crowns.indexOf(a); turns.at.by = a.turned; } return out; };
+      return Object.assign((x, y, z, side, out) => {
         const s = side < 0 ? -1 : 1;
-        // the paper's point under this point of the ball's picture (hyperbolic/fold.js: the puff lifts a point off the paper at right angles)
-        const r2 = x * x + y * y + z * z, f = r2 < 1 ? 1 / (1 - r2) : 0, Q0 = 2 * x * f, Q1 = 2 * y * f, Q2 = (1 + r2) * f, l = Math.sqrt(Math.max(1e-300, Q2 * Q2 - Q0 * Q0 - Q1 * Q1));
-        P[0] = Q0 / l; P[1] = Q1 / l; P[2] = Q2 / l;
+        if (turns) turns.at.by = 0;
+        paperOf(x, y, z, at);
         // beyond a waist: the collar, on the bell
         let col = null, deep = -1e-7;
         for (const sd of sides) { if (!sd.open) continue; const v = form(P, sd.n); if (v < deep) { deep = v; col = sd; } }
         if (col) {
-          const e = col.e, rings = col.rings, last = rings.length - 1, tau = along(col, footOn(col.n, P));
+          const e = col.e, rings = col.rings, last = rings.length - 1, tau = shareOf(col, footOn(col.n, P));
           const q = clampNum(Math.asinh(-deep) / COLLAR, 0, 1) * last, i0 = Math.min(last - 1, Math.floor(q)), fr = q - i0;
           const A = rings[i0].A + (rings[i0 + 1].A - rings[i0].A) * fr, Bq = rings[i0].B + (rings[i0 + 1].B - rings[i0].B) * fr;
           const cs = -Math.cos(Math.PI * tau), sn = Math.sin(Math.PI * tau) * s, h = e.rimH + e.rimR * A, w = e.rimR * Bq;
           for (let i = 0; i < 3; i++) out[i] = c0[i] + col.ax[i] * h + w * (cs * col.ey[i] + sn * N[i]);
           return out;
         }
+        // up a crown's open end
+        for (const a of crowns) for (const nd of a.needles) { const { t, w } = inNeedle(nd, at); if (t < 1) { a.up(nd, t, w, s, out); return onCrown(a, out); } }
         // in T: the side its ray ends on, and where. (A ray through a corner belongs to either of the corner's sides:
         // the side whose span of directions it is in, or is nearest to, and there at the corner.)
-        const th = Math.atan2(P[1], P[0]), re = Math.hypot(P[0], P[1]) / (1 + P[2]);
-        let sd = sides[0], dth = 0, slack = Infinity;
-        for (let j = 0; j < k && slack > 0; j++) {
-          const q = wrapTau(th - sides[j].a0), da = sides[j].da, over = q <= da ? 0 : Math.min(q - da, TAU - q);
-          if (over < slack) { slack = over; sd = sides[j]; dth = q <= da ? q : q - da < TAU - q ? da : 0; }
-        }
-        const ct = Math.cos(sd.a0 + dth), st = Math.sin(sd.a0 + dth), em = ct * sd.m[0] + st * sd.m[1], Re = em > 1 ? em - Math.sqrt(em * em - 1) : 1;
-        const u = re > 1e-12 ? Math.min(1, re / Re) : 0;
-        if (sd.mouth) {
-          const tau = along(sd, fromDisc(Re * ct, Re * st, B)), cs = -Math.cos(Math.PI * tau), sn = Math.sin(Math.PI * tau) * s;
-          for (let i = 0; i < 3; i++) db[i] = sd.cg * sd.ax[i] + sd.sg * (cs * sd.ey[i] + sn * N[i]);
-        } else {
-          const az = sd.az0 + (sd.daz * dth) / sd.da, ca = Math.cos(az), sa = Math.sin(az);
-          for (let i = 0; i < 3; i++) db[i] = ca * U[i] + sa * V[i];
-        }
+        const { sd, dth, u } = rayOf(sides, P);
+        rimDir(sd, shareOn(sd, dth), s);
         // from the half's pole toward that place, by the point's share of its ray
         const cw = clampNum(s * dot(db, N), -1, 1), om = u * Math.acos(cw), co = Math.cos(om), so = Math.sin(om);
         let ql = 0;
         for (let i = 0; i < 3; i++) { d[i] = db[i] - cw * s * N[i]; ql += d[i] * d[i]; }
         ql = Math.sqrt(ql) || 1;
         for (let i = 0; i < 3; i++) d[i] = co * s * N[i] + (so * d[i]) / ql;
+        if (even && u < ON_RIM) {
+          even(P, flat);
+          const q = 2 / (1 + flat[0] * flat[0] + flat[1] * flat[1]);
+          for (let i = 0; i < 3; i++) d[i] = q * (flat[0] * U[i] + flat[1] * V[i]) + s * (q - 1) * N[i];
+        }
         // near a cusp: by where the point is in the needle (unfold.js, the pillow's horns)
         for (const Hn of horns) {
-          const a = Math.max(0, Q0 * Hn.n1[0] + Q1 * Hn.n1[1] - Q2 * Hn.n1[2]), b = Math.max(0, Q0 * Hn.n2[0] + Q1 * Hn.n2[1] - Q2 * Hn.n2[2]);
-          const t = f > 0 ? (a + b) / Hn.mouth : 0;
+          const { t, w } = inNeedle(Hn, at);
           if (!(t < horn.BLEND)) continue;
-          const mix = smooth01((horn.BLEND - t) / (horn.BLEND - 1)), w = a + b > 1e-300 ? a / (a + b) : 0.5;
+          const mix = smooth01((horn.BLEND - t) / (horn.BLEND - 1));
           const g = Hn.th0 * Math.max(horn.TOP, Math.min(1, t)), cg = Math.cos(g), sg = Math.sin(g), cq = -Math.cos(Math.PI * w), sq = Math.sin(Math.PI * w) * s;
           for (let i = 0; i < 3; i++) d[i] = (1 - mix) * d[i] + mix * (cg * Hn.A[i] + sg * (cq * Hn.B[i] + sq * N[i]));
           const dl = Math.hypot(d[0], d[1], d[2]) || 1;
           d[0] /= dl; d[1] /= dl; d[2] /= dl;
         }
+        // by a crown: along its neck, over the gap and up its cup
+        for (const a of crowns) if (a.put(d, s, out)) return onCrown(a, out);
         const r = reach(d);
         for (let i = 0; i < 3; i++) out[i] = c0[i] + r * d[i];
+        return out;
+      }, { past: pastEnd(crowns.flatMap((a) => a.needles)), round: turns });
+    },
+  };
+}
+
+// ---- 22, 33 and 2∗, of the sphere: two cone points, or one and a mirror ------------------------------------------------------
+
+/**
+ * The spindle, 22 and 33. The closed sheet is a lune twice over, a leaf toward the eye and a leaf behind, joined along
+ * both its sides from one cone point to the other; the page's figure is a ball with a spike at either end of one
+ * axis. So both are globes about one axis. A point keeps how far it has come from one cone point to the other, and its
+ * share of the lune's width is its share of half the way round the ball, on its leaf's side.
+ */
+function spindlePlan(scene, pose, frame) {
+  const H = scene.hyp, G = H.globe, K = H.W && H.W.K, ball = pose.pieces.length === 1 ? pose.pieces[0] : null;
+  if (!frame || !G || !K || K.k !== 2 || G.verts.length !== 2 || !ball || ball.shape || (pose.tubes || []).length) return null;
+  const { U, V, N } = frame, ends = ball.ends || [], reach = ballReach(ball), n = K.orders[0];
+  if (ends.length !== 2 || !reach || ends.some((e) => e.kind !== 'spike' || e.cusp || Math.abs(dot(e.dir, N)) > 1e-6) || dot(ends[0].dir, ends[1].dir) > -1 + 1e-9) return null;
+  // (the lune's cone points are in the paper's plane, one at either end of its middle meridian: the first goes to the
+  //  spike that asks the lesser turn)
+  const a = G.verts[0], at = Math.atan2(a[1], a[0]), turns = ends.map((e) => wrapPi(Math.atan2(dot(e.dir, V), dot(e.dir, U)) - at)), i = Math.abs(turns[0]) <= Math.abs(turns[1]) ? 0 : 1;
+  const A = ends[i].dir, X = [N[1] * A[2] - N[2] * A[1], N[2] * A[0] - N[0] * A[2], N[0] * A[1] - N[1] * A[0]], xf = [-a[1], a[0]];        // (X, and xf on the paper: across the axis, a quarter turn on from it)
+  const match = new Map(scene.cones.map((c) => [c.cls, ends[c.p[0] * a[0] + c.p[1] * a[1] > 0 ? i : 1 - i].f]));
+  return {
+    kind: 'spindle', turn: turns[i], match,
+    make() {
+      const d = [0, 0, 0];
+      return (x, y, z, side, out) => {
+        const w = [x - G.centre[0], y - G.centre[1], z - G.centre[2]], l = Math.hypot(w[0], w[1], w[2]) || 1;
+        const al = Math.acos(clampNum((w[0] * a[0] + w[1] * a[1]) / l, -1, 1)), lon = clampNum(n * Math.atan2(w[0] * xf[0] + w[1] * xf[1], w[2]), -Math.PI / 2, Math.PI / 2);
+        const ca = Math.cos(al), sa = Math.sin(al), cl = Math.cos(lon) * (side < 0 ? -1 : 1), sl = Math.sin(lon);
+        for (let k = 0; k < 3; k++) d[k] = ca * A[k] + sa * (cl * N[k] + sl * X[k]);
+        const r = reach(d);
+        for (let k = 0; k < 3; k++) out[k] = ball.c[k] + r * d[k];
         return out;
       };
     },
@@ -654,8 +834,80 @@ function necksPlan(scene, pose, feats, frame) {
 }
 
 /**
- * The plan of the first leg's motion for a flat surface that rolls shut, keeps a mouth or has a cross-cap, and for a
- * ball with necks of the hyperbolic plane.
+ * How high a plate stands at (u, v), its share r of the way from the plate's middle to its rim (gl3-mesh.js,
+ * emitPlate, for a plate with no mouth): its dome, and the cone points on it.
+ */
+export function plateLift(plate) {
+  const dome = Number.isFinite(plate.dome) ? plate.dome : 0, ics = plate.interiorCones || [];
+  let maxR2 = 0.25;
+  for (const q of plate.contour) maxR2 = Math.max(maxR2, q.u * q.u + q.v * q.v);
+  return (u, v, r) => {
+    let h = dome * Math.max(0, 1 - 0.55 * ((u * u + v * v) / maxR2)) * (1 - Math.pow(r, 3.2));
+    for (const ic of ics) { const dc = Math.hypot(u - ic.u, v - ic.v); if (dc < ic.r0) h += ic.h * Math.pow(1 - dc / ic.r0, 1.5); }
+    return h;
+  };
+}
+
+/**
+ * A cone point in a mirror that has no corner, 2∗ and 3∗. The closed sheet is a sector of half the globe twice over,
+ * joined along the two sides that meet at the cone point and open along the mirror, a quarter turn away from it; the
+ * page's figure is a round plate with the cone point in its middle. As with one corner on the mirror (4∗2, 3∗3:
+ * unfold.js), each leaf starts on half of the plate, the plate closes like a book, and a point keeps its share of the
+ * way from the cone point to the mirror. No corner says where the two leaves are to join: they join where the sheet
+ * has the least way to go.
+ */
+function bareConePlan(scene, pose, frame) {
+  const H = scene.hyp, K = H.W && H.W.K, glued = H.W && H.W.glued, p = pose.pieces.length === 1 ? pose.pieces[0] : null, pl = p && p.plate, ics = (pl && pl.interiorCones) || [];
+  if (!frame || !H.globe || !K || K.k !== 3 || !glued[0] || glued[1] || !glued[2] || K.orders[1] !== 2 || K.orders[2] !== 2) return null;
+  if (!pl || pl.round || pl.hemisphere || ics.length !== 1 || (pl.cornerPts || []).length || (pl.halfFunnels || []).length || !pl.contour || pl.contour.length < 3) return null;
+  const { U, V, N } = frame, ic = ics[0], rim = roundRim(pl.contour, ic), G = H.globe, lift = plateLift(pl);
+  if (!rim) return null;
+  // the sector as seen from the cone point: e1 along the first side that meets there, e2 across it toward the other
+  const a = K.verts[0], k1 = dot(K.verts[1], a), e1 = unit3(K.verts[1].map((x, i) => x - k1 * a[i])), k2 = dot(K.verts[2], a), k3 = dot(K.verts[2], e1), e2 = unit3(K.verts[2].map((x, i) => x - k2 * a[i] - k3 * e1[i]));
+  const span = Math.PI / K.orders[0], way = a[0] * (e1[1] * e2[2] - e1[2] * e2[1]) + a[1] * (e1[2] * e2[0] - e1[0] * e2[2]) + a[2] * (e1[0] * e2[1] - e1[1] * e2[0]) > 0 ? 1 : -1;
+  const match = new Map(scene.cones.map((c) => [c.cls, ic.f]));
+  return {
+    kind: 'cone-plate', match,
+    make(sim) {
+      let J = 0;
+      const start = (x, y, z, side, out) => {
+        const w = [x - G.centre[0], y - G.centre[1], z - G.centre[2]], l = Math.hypot(w[0], w[1], w[2]) || 1;
+        const r = clampNum(Math.acos(clampNum(dot(w, a) / l, -1, 1)) / (Math.PI / 2), 0, 1), s = clampNum(Math.atan2(dot(w, e2), dot(w, e1)) / span, 0, 1);
+        const th = J + (side < 0 ? -way : way) * Math.PI * s, u = ic.u + r * rim * Math.cos(th), v = ic.v + r * rim * Math.sin(th), h = lift(u, v, r);
+        for (let i = 0; i < 3; i++) out[i] = p.c[i] + u * U[i] + v * V[i] + h * N[i];
+        return out;
+      };
+      // where the leaves join: the turn of the plate's start that brings it nearest to the closed sheet
+      const S = leastTurn(scene, sim, p.c, frame, start);
+      J = S;
+      return start;
+    },
+  };
+}
+/** How far a rim of the figure that is a circle about a point c is from it, or 0 where it is no circle. */
+function roundRim(contour, c) {
+  let lo = Infinity, hi = 0;
+  for (const q of contour) { const d = Math.hypot(q.u - c.u, q.v - c.v); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+  return hi - lo < 0.01 * hi ? hi : 0;
+}
+/** The turn of a start about c in the picture's plane that leaves its points the least way to go to the closed sheet, all of them together. (Of the closed sheet, for a start that stays: the same, the other way.) */
+export function leastTurn(scene, sim, c, { U, V }, start) {
+  const side = scene.sides, A = [0, 0, 0], B = [0, 0, 0];
+  let sn = 0, cs = 0;
+  for (let v = 0; v < scene.n; v++) {
+    const x = scene.pos[3 * v], y = scene.pos[3 * v + 1], z = scene.pos[3 * v + 2], cell = scene.M.cell[v];
+    sim.toWorld([x, y, z], A); start(x, y, z, side && side.has(cell) ? side.get(cell) : z >= 0 ? 1 : -1, B);
+    for (let i = 0; i < 3; i++) { A[i] -= c[i]; B[i] -= c[i]; }
+    const a0 = dot(A, U), a1 = dot(A, V), b0 = dot(B, U), b1 = dot(B, V);
+    sn += b0 * a1 - b1 * a0; cs += b0 * a0 + b1 * a1;
+  }
+  return Math.hypot(sn, cs) > 1e-9 ? Math.atan2(sn, cs) : 0;
+}
+
+/**
+ * The plan of the first leg's motion for a flat surface that rolls shut, keeps a mouth or has a cross-cap, for the
+ * sphere's with two cone points or with one in a bare mirror, and of the hyperbolic plane for a ball with necks and for
+ * the tubes and plates of unfold-lead-hyp.js.
  *   scene  unfold.js's scene, mapped closed (t = 1);   pose, feats   the page's figure
  *   frame  the picture's plane and the horn's numbers (necksPlan); without it a hyperbolic scene has no plan
  */
@@ -663,13 +915,18 @@ export function leadPlan(scene, pose, feats, frame = null) {
   if (!scene || !scene.group || !pose || !pose.pieces) return null;
   const fold = scene.group.fold;
   if (scene.hyp) {
-    try { return fold === 'hinge' ? necksPlan(scene, pose, feats, frame) : null; } catch { return null; }
+    try {
+      if (frame && fold === 'disc') return scene.hyp.round ? null : skirtsPlan(scene, pose, frame);
+      if (fold !== 'hinge' || !frame) return null;
+      return scene.hyp.round ? spindlePlan(scene, pose, frame) || bareConePlan(scene, pose, frame) : necksPlan(scene, pose, feats, frame) || sleevePlan(scene, pose, frame) || conedPlan(scene, pose, frame);
+    } catch { return null; }
   }
   try {
     if (fold === 'cylinder') return tubePlan(scene, pose);
     if (fold === 'mobius') return bandPlan(scene, pose);
     if (fold === 'torus') return handlePlan(scene, pose);
     if (fold === 'crosscap') return crosscapPlan(scene, pose);
+    if (fold === 'klein') return bottlePlan(scene, pose);
     if (fold === 'hinge') return pouchPlan(scene, pose, feats);
   } catch { /* a figure this was not written for: no motion */ }
   return null;

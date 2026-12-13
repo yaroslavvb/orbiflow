@@ -304,11 +304,13 @@ test('what kind of motion an isometry of the sphere is', () => {
   for (let i = 0; i < 9; i++) near(back[i], was[i], 1e-9, 'the turn-and-mirror');
 });
 
-test('the first leg: a ball with three spikes becomes its pillow by a motion, a plate with a cone point its pouch; a kaleidoscope\'s tile stands exactly on the page\'s piece of a sphere; two cone points fade', () => {
+test('the first leg: a ball with three spikes becomes its pillow by a motion, a plate with a cone point its pouch; a kaleidoscope\'s tile stands exactly on the page\'s piece of a sphere; a ball with two spikes becomes its spindle', () => {
+  // (his note of Fri 11 Dec 2026, 20:54: "I need smooth transitions for all examples": until Sat 12 Dec two cone points,
+  // and one in a bare mirror, went to their sheet by a fade of two shapes)
   const KIND = {
-    532: 'morph', 432: 'morph', 332: 'morph', 222: 'morph', 225: 'morph', 22: 'fade', 33: 'fade', 77: 'fade',
+    532: 'morph', 432: 'morph', 332: 'morph', 222: 'morph', 225: 'morph', 22: 'spindle', 33: 'spindle', 77: 'spindle',
     '*532': 'fade', '*432': 'fade', '*332': 'fade', '*222': 'fade', '*226': 'fade', '*22': 'fade', '*33': 'fade', '*': 'fade',
-    '3*2': 'cone-plate', '2*2': 'cone-plate', '2*3': 'cone-plate', '2*': 'fade', '3*': 'fade', '5*': 'fade',
+    '3*2': 'cone-plate', '2*2': 'cone-plate', '2*3': 'cone-plate', '2*': 'cone-plate', '3*': 'cone-plate', '5*': 'cone-plate',
   };
   for (const s of ALL) {
     const sc = sceneOf(s), fig = figureOf(s), place = placeOf(s);
@@ -349,7 +351,7 @@ test('the first leg: a ball with three spikes becomes its pillow by a motion, a 
       for (let k = 0; k < closed.length; k++) moved = Math.max(moved, Math.abs(closed[k] - at0[k]));
       assert.ok(moved > 0.05 * sc.size, `${s}: and it is a motion (${moved})`);
       assert.ok(leadLook(place, 0.5).shape > 0 && leadLook(place, 0.5).shape < 1);
-      if (place.kind === 'morph') {
+      if (place.kind === 'morph' || place.kind === 'spindle') {
         // on the ball the flaps are the half toward the eye and T the half behind, however far round the globe a flap
         // reaches (a flap of 222 lies mostly below the height of the tile's middle: the surface says which leaf it is)
         const mid = place.toFold(fig.pose.pieces[0].c);
@@ -454,7 +456,16 @@ test('the journey and the eye: three places, the tile in the middle; over the pa
 
 test('the numbers the look hangs on', () => {
   assert.ok(SPH.plump > 0.3 && SPH.plump < 0.8, 'the pillow is plump, and not a ball');
-  assert.ok(SPH.step <= 0.1 && SPH.copyStep <= 0.2 && SPH.hullStep <= 0.3, 'no long chords on a globe');
+  assert.ok(SPH.edgeStep <= 0.1 && SPH.copyStep <= 0.2 && SPH.hullStep <= 0.3, 'no long chords on a globe');
+  // (the tile that folds has rings of triangles instead of a step of its own: none of its edges is longer on the globe
+  //  than a copy's, though a tile of 222 goes a quarter of the way round)
+  for (const s of ALL) {
+    const sc = sceneOf(s), { tri } = sc.M, G = sc.hyp.globe;
+    mapUnfold(sc, 1);
+    let long = 0;
+    for (let j = 0; j < tri.length; j++) { const a = 3 * tri[j], b = 3 * tri[j % 3 === 2 ? j - 2 : j + 1]; long = Math.max(long, Math.hypot(sc.pos[a] - sc.pos[b], sc.pos[a + 1] - sc.pos[b + 1], sc.pos[a + 2] - sc.pos[b + 2])); }
+    assert.ok(G && long < 0.2, `${s}: closed, an edge ${long.toFixed(3)} long`);
+  }
   assert.ok(SPH.over > 0 && SPH.over < 0.05, 'a turning copy rides a hair over the paper');
   assert.equal(SPH.seconds, 6);
   assert.ok(SPH.domeComma > 0.6 && SPH.domeComma < 1.2, 'the dome\'s comma: off its top, short of its rim');

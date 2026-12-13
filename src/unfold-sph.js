@@ -28,6 +28,7 @@ import { hingeSchedule } from './vendor/folding/folds/hinge.js';
 import { SHAPE } from './vendor/folding/hyperbolic/print.js';
 import { TIMING, START_S } from './vendor/folding/hyperbolic/tiling.js';
 import { classColor, hexToRgb, CREASE_COLOR } from './vendor/folding/palette.js';
+import { fanOf, ringsFor, along } from './vendor/folding/fan.js';
 import {
   clamp01, smooth, frameOf, PRINT_SIZE, UNFOLD_WIDTHS, CREASE_GONE, EYE_STEPS,
   initHypScene, pushBaseEdges, smoothEyeWay, evalEyeFrame, bakeDiscs,
@@ -35,14 +36,15 @@ import {
 
 /**
  * orderMost: the highest order of a point. plump: the pillow's height in inradii of T (fold.js PLUMP). seconds: the
- * fold's length. step, copyStep, edgeStep: the longest chord of the tile's mesh, of a copy's, of a line's (radians).
- * hullStep: the same for the points a copy is framed by. room, sigmaMost, headMost: the comma lies within `room`
- * inradii of T's middle, its head no larger than `sigmaMost` inradii, nor than headMost (radians).
- * over: how high a copy that turns rides over the paper, in tile sizes (tiling.js OVER). domeComma: how far from
- * its middle half the sphere has its comma (radians): the page shows that tile as a dome from the side, its middle
- * on top and out of sight.
+ * fold's length. copyStep, edgeStep: the longest chord of a copy's mesh, of a line's (radians). lineShare: a line of
+ * the tile that folds takes no longer step than this share of the tile's size (at the start it lies on the page's
+ * ball, however small the tile is on the globe). hullStep: the longest chord between the points a copy is framed by.
+ * room, sigmaMost, headMost: the comma lies within `room` inradii of T's middle, its head no larger than `sigmaMost`
+ * inradii, nor than headMost (radians). over: how high a copy that turns rides over the paper, in tile sizes
+ * (tiling.js OVER). domeComma: how far from its middle half the sphere has its comma (radians): the page shows that
+ * tile as a dome from the side, its middle on top and out of sight.
  */
-export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, step: 0.075, copyStep: 0.13, edgeStep: 0.035, hullStep: 0.22, room: 0.8, sigmaMost: 0.42, headMost: 0.3, over: 0.012, overStep: 0.22, domeComma: 0.95 });
+export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, copyStep: 0.13, edgeStep: 0.035, lineShare: 1 / 80, hullStep: 0.22, room: 0.8, sigmaMost: 0.42, headMost: 0.3, over: 0.012, overStep: 0.22, domeComma: 0.95 });
 
 // ---- vectors and turns -----------------------------------------------------------------------------------------------
 const PI = Math.PI, EPS = 1e-10;
@@ -343,8 +345,53 @@ function meshOf(pieces, step) {
   for (let v = 0; v < n; v++) chart([X[3 * v], X[3 * v + 1], X[3 * v + 2]], uv, 2 * v);
   return { n, X: Float64Array.from(X), piece: Int32Array.from(pc), tri: Uint32Array.from(tri), uv };
 }
+/**
+ * The mesh of the tile that folds: one triangulation of the cell T, in rings about its middle (vendor/folding/fan.js:
+ * as fine as the ball it stands on at the start asks), carried to each piece by the piece's element and cut by the
+ * tile's sides, as the flat and the hyperbolic tiles' are. So the pieces meet point on point along a crease, and
+ * share its points, and the two sides of a seam have the same points: with a mesh of its own for each piece there were
+ * cracks along them where he turned the ball (his note of Fri 11 Dec 2026, 20:35).
+ */
+function foldingMesh(K, pieces, P) {
+  const corners = K.poly.map((v) => v.p), { density, parts } = ringsFor(corners.length);
+  // (read where great circles are straight lines, on the plane that touches the globe at T's middle; a lune's two corners have no place there)
+  const low = corners.every((p) => p[2] > 0.05), V = low ? corners.map((p) => [p[0] / p[2], p[1] / p[2], 1]) : corners;
+  const F = fanOf(V, density, parts, low ? null : [0, 0, 1]);
+  const halves = P.map((v, j) => unit(cross(v.p, P[(j + 1) % P.length].p)));
+  const X = [], pc = [], tri = [], index = new Map();
+  const add = (p, piece) => {
+    const key = Math.round(p[0] * 1e8) + ',' + Math.round(p[1] * 1e8) + ',' + Math.round(p[2] * 1e8);
+    let i = index.get(key);
+    if (i === undefined) { i = pc.length; index.set(key, i); X.push(p[0], p[1], p[2]); pc.push(piece); }
+    return i;
+  };
+  for (const piece of pieces) {
+    const W = F.P.map((p) => unit(app3(piece.M, p))), turned = det3(piece.M) < 0;
+    for (const t of F.tri) {
+      let q = turned ? [W[t[0]], W[t[2]], W[t[1]]] : [W[t[0]], W[t[1]], W[t[2]]];
+      for (const m of halves) {
+        const d = q.map((p) => dot(p, m));
+        if (d.every((x) => x >= -1e-9)) continue;
+        const kept = [];
+        for (let i = 0; i < q.length; i++) {
+          const j = (i + 1) % q.length;
+          if (d[i] >= -1e-9) kept.push(q[i]);
+          if ((d[i] > 1e-9 && d[j] < -1e-9) || (d[i] < -1e-9 && d[j] > 1e-9)) kept.push(unit([0, 1, 2].map((e) => (q[i][e] * d[j] - q[j][e] * d[i]) / (d[j] - d[i]))));
+        }
+        q = kept;
+        if (q.length < 3) break;
+      }
+      if (q.length < 3) continue;
+      const ids = q.map((p) => add(p, piece.index));
+      for (let i = 1; i + 1 < ids.length; i++) if (ids[0] !== ids[i] && ids[i] !== ids[i + 1] && ids[0] !== ids[i + 1]) tri.push(ids[0], ids[i], ids[i + 1]);
+    }
+  }
+  const n = pc.length, uv = new Float32Array(2 * n);
+  for (let v = 0; v < n; v++) chart([X[3 * v], X[3 * v + 1], X[3 * v + 2]], uv, 2 * v);
+  return { n, X: Float64Array.from(X), piece: Int32Array.from(pc), tri: Uint32Array.from(tri), uv };
+}
 /** The tile's rim (one run for each of its edges on each piece) and its creases, as lines of points on the paper. */
-function linesOf(pieces, G, step) {
+function linesOf(pieces, G, step, pace = (x) => x) {
   const rims = [], creases = [];
   for (const pc of pieces) {
     const k = pc.poly.length;
@@ -352,7 +399,7 @@ function linesOf(pieces, G, step) {
       const a = pc.poly[j], b = pc.poly[(j + 1) % k], rim = a.tag.rim !== undefined, hinge = !rim && pc.parent >= 0 && a.tag.side === pc.side;
       if (!rim && !hinge) continue;
       const m = Math.max(2, Math.ceil(angle(a.p, b.p) / step) + 1), X = new Float64Array(3 * m);
-      for (let i = 0; i < m; i++) X.set(mix(a.p, b.p, i / (m - 1)), 3 * i);
+      for (let i = 0; i < m; i++) X.set(mix(a.p, b.p, pace(i / (m - 1))), 3 * i);
       if (hinge) creases.push({ X, piece: pc.index });
       else rims.push({ X, piece: pc.index, g: a.tag.rim });
     }
@@ -529,7 +576,7 @@ export function sphWorld(key) {
       const K = def.cell[0] === 'lune' ? luneCell(def.cell[1]) : triangleCell(def.cell[1], def.cell[2], def.cell[3]);
       const glued = def.glued.map(Boolean), G = groupOf(K, glued), P = tileOf(G);
       if (!P || P.length < 3) throw new Error('unfold-sph: no tile');
-      const pieces = piecesOf(K, G, P), mesh = meshOf(pieces, SPH.step), lines = linesOf(pieces, G, SPH.edgeStep), fold = foldOf(K, glued, pieces, mesh);
+      const pieces = piecesOf(K, G, P), mesh = foldingMesh(K, pieces, P), lines = linesOf(pieces, G, Math.min(SPH.edgeStep, SPH.lineShare * Math.sqrt(areaOf(P))), along), fold = foldOf(K, glued, pieces, mesh);
       const features = [];
       for (let i = 0; i < K.k; i++) {
         const a = glued[(i + K.k - 1) % K.k], b = glued[i], m = K.orders[i];
@@ -711,10 +758,10 @@ export function tilingOfSph(scene) {
     o += L.tri.length;
   }
   // the outlines: every copy's edges; one that two copies share is drawn by the earlier of the two once both lie
-  const outlines = [];
+  const outlines = [], rims = linesOf(W.pieces, W.G, SPH.edgeStep).rims;
   for (const c of copies) {
     if (!c.index) continue;
-    for (const b of W.lines.rims) {
+    for (const b of rims) {
       const nb = plan.at.get(W.G.find(mul3(c.M, W.G.els[b.g].M)));
       outlines.push({ copy: c.index, edge: b.edge, kind: b.kind, cls: b.cls, X: b.X, out: new Float32Array(b.X.length), shown: false, moving: false, under: false, alpha: 1, dup: nb !== undefined && nb < c.index ? nb : -1, first: c.depth === 1, state: -1 });
     }

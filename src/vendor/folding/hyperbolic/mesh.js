@@ -7,7 +7,7 @@
 // side); every cell is that triangulation carried there by the cell's element, so pieces match along a crease vertex
 // for vertex, and copies of the tile match along a zipper.
 //
-//   buildMesh(O, D, { density }) -> M = {
+//   buildMesh(O, D, { density }) -> M = {          (density: a number, or 'fan': fineCell)
 //     n, X: Float64Array(3n)       the vertices on the hyperboloid (the flat tile)
 //     U: Float64Array(3n)          each vertex in T's own frame: U = (its piece's element)⁻¹ X
 //     uv: Float32Array(2n)         the vertices in the Poincaré disc: the paper's coordinates the print is read at
@@ -32,6 +32,7 @@
 
 import { form, onSheet, apply, inv, fromKlein, toKlein, toDisc, dist } from './h2.js';
 import { PointIndex, towardRim } from './kaleido.js';
+import { fanOf, ringsFor, along } from '../fan.js';
 
 /**
  * A cell with a corner at infinity has a NEEDLE there, and the needle has rows: lines across it, NEEDLE_STEP apart
@@ -41,7 +42,9 @@ import { PointIndex, towardRim } from './kaleido.js';
  * the copies it is what is drawn wrong.) A row has as many points as keep them NEEDLE_APART (the mouth's number at
  * most, two at least): the closed pillow's needle is round near its mouth, and a row is half its girth; and a
  * triangle much longer than it is wide comes out turned over where the picture bends (a chord of the length L
- * strays from its arc by L² / 8 at most, in the plane's own measure, wherever it is drawn).
+ * strays from its arc by L² / 8 at most, in the plane's own measure, wherever it is drawn). In the tile that folds
+ * (density 'fan') a row has three at least: that tile starts on the page's figure, whose end there is wide and bowed
+ * out to its tip, and a row of two lay flat across it, with a crease where the flat part began.
  *
  * Why: in the tile itself a needle runs straight to the rim and is thinner than a line long before it. But round a
  * point of the rim the copies stand in a row without end (tiling.js, NEEDLE), and the k-th of them is a sliver bent
@@ -60,7 +63,10 @@ export const NEEDLE_STEP = 0.35, NEEDLE_DEEP = 6.6, NEEDLE_APART = 0.035;
  */
 export const COLLAR = 0.42, COLLAR_ROWS = 5;
 
-/** The fine triangulation of T, in T's frame: { P: [[kx, ky], …] Klein points, tri: [[i, j, k], …] counter-clockwise }. */
+/**
+ * The fine triangulation of T, in T's frame: { P: [[kx, ky], …] Klein points, tri: [[i, j, k], …] counter-clockwise }.
+ * density 'fan': in rings about T's middle (../fan.js), for the tile that folds, which is a ball or a plate before it is cut.
+ */
 const fineCache = new WeakMap();
 export function fineCell(K, density) {
   let per = fineCache.get(K);
@@ -70,8 +76,12 @@ export function fineCell(K, density) {
   // (a cell with two corners at infinity, or with four corners and more: three steps at least, so that the triangles
   // at one corner at infinity do not reach another: needleRows)
   const few = K.cusped && (K.k > 3 || K.ideal.filter(Boolean).length > 1) ? 3 : 1;
-  const N = Math.max(few, Math.round(density)), V = K.verts.map((v, i) => (K.cusped && K.ideal[i] ? [K.xi[i][0], K.xi[i][1]] : toKlein(v))), P = [], tri = [];
-  if (K.k === 3) {
+  const fan = density === 'fan' ? ringsFor(K.k) : null, N = Math.max(few, fan ? fan.density : Math.round(density)), V = K.verts.map((v, i) => (K.cusped && K.ideal[i] ? [K.xi[i][0], K.xi[i][1]] : toKlein(v))), P = [], tri = [];
+  if (fan) {
+    const F = fanOf(V, N, fan.parts);
+    for (const q of F.P) P.push(q);
+    for (const t of F.tri) tri.push(t);
+  } else if (K.k === 3) {
     const id = (i, j) => (i * (2 * N + 3 - i)) / 2 + j;          // i + j <= N
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) {
       const k = N - i - j;
@@ -113,7 +123,7 @@ export function fineCell(K, density) {
     }
   }
   if (K.cusped) {
-    needleRows(K, P, tri, N);
+    needleRows(K, P, tri, N, fan ? 3 : 2);
     // the vertex on the rim: the point that stands for that corner
     for (const q of P) {
       if (q[0] * q[0] + q[1] * q[1] < 1 - 1e-12) continue;
@@ -140,9 +150,9 @@ export function fineCell(K, density) {
  * vertices across the needle. Beyond the mouth, rows are set NEEDLE_STEP apart, their points on the geodesics from
  * the mouth to the rim's point (the ends stay on the cell's sides, which are such geodesics: a cell and its mirror
  * image still match: a mirror keeps its own points), each joined to the last. The corner's own vertex is left
- * without a triangle.
+ * without a triangle. fewest: the points a row has at least.
  */
-function needleRows(K, P, tri, N) {
+function needleRows(K, P, tri, N, fewest = 2) {
   const deep = (K.rho > 0 ? K.rho : K.inradius) + NEEDLE_DEEP;
   for (let c = 0; c < K.k; c++) {
     if (!K.ideal[c]) continue;
@@ -230,7 +240,7 @@ function needleRows(K, P, tri, N) {
       const level = top + r * NEEDLE_STEP, A = down(all[0], level), B = down(all[n0 - 1], level), wide = dist(A, B);
       // (the first row has the mouth's own number, point under point: the mouth is no level line, and only so is the
       // piece between them cut safely; from then on a row has as many as keep apart, and never more than the last)
-      const n = r === 0 ? n0 : Math.max(2, Math.min(last.length, 1 + Math.floor(wide / NEEDLE_APART))), row = [];
+      const n = r === 0 ? n0 : Math.max(fewest, Math.min(last.length, 1 + Math.floor(wide / NEEDLE_APART))), row = [];
       for (let i = 0; i < n; i++) { const k = toKlein(i === 0 ? A : i === n - 1 ? B : down(n === n0 ? all[i] : across(i / (n - 1)), level)); P.push([k[0], k[1]]); row.push(P.length - 1); }
       zip(last, row);
       last = row;
@@ -440,7 +450,7 @@ export function buildMesh(O, D, opts = {}) {
     } else for (const p of kept) {
       const m = Math.max(2, Math.ceil(((p.t1 - p.t0) * len) / step) + 1);
       for (let j = 0; j < m; j++) {
-        const t = p.t0 + ((p.t1 - p.t0) * j) / (m - 1), q = fromKlein(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
+        const x = j / (m - 1), t = p.t0 + (p.t1 - p.t0) * (density === 'fan' ? along(x) : x), q = fromKlein(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
         xs.push(q[0], q[1], q[2]); ps.push(p.piece);
       }
     }

@@ -1,7 +1,7 @@
 // unfold-hyp.js — Unfold for hyperbolic surfaces (doubled kaleidoscope cells and handle surfaces via unfold-handle.js). Pure: no DOM, no WebGL.
 // The surfaces of the sphere come through the same doors (unfold-sph.js: a scene whose scene.hyp.own holds its own pattern).
 
-import { defFor, defForMirrors, defForRims, buildOrbifold } from './vendor/folding/hyperbolic/orbifolds.js';
+import { axesOf, defFor, defForMirrors, defForRims, buildOrbifold } from './vendor/folding/hyperbolic/orbifolds.js';
 import { buildDomain, tilePoints } from './vendor/folding/hyperbolic/domain.js';
 import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
 import { createFold } from './vendor/folding/hyperbolic/fold.js';
@@ -14,13 +14,17 @@ import {
   clamp01, smooth, frameOf, PRINT_SIZE, UNFOLD_WIDTHS, CREASE_GONE,
   EYE_STEPS, bakeDiscSize, initHypScene, pushBaseEdges, finalizeEyeWay, smoothEyeWay, evalEyeFrame,
 } from './unfold-handle.js';
+import { mouthCorners, ontoRims } from './unfold-cell.js';
+import { tubeRims } from './rim.js';
 import { canUnfoldSph, buildUnfoldSph } from './unfold-sph.js';
 import { canUnfoldOpen, buildUnfoldOpen } from './unfold-open.js';
 
 export { PRINT_SIZE };
 
-/** Mesh density of the tile that folds (The Folding: hyperbolic's DENSITY). */
-export const DENSITY = 22;
+/** The mesh of the tile that folds: in rings about the cell's middle, as fine as the ball it is at the start asks (vendor/folding/fan.js). */
+export const DENSITY = 'fan';
+/** A line of that tile takes at least this many steps to the tile's size (its area's root). */
+const LINE_STEPS = 80;
 /** How far a funnel's collar pales, into the gray the page's own figures pale into (gl3.js: 0.72). */
 export const FUNNEL_FADE = 0.72;
 /** A cusp's needle counts as begun where it is this share as wide as at the middle of the cell (the first leg: unfold.js). */
@@ -41,12 +45,37 @@ function partsOf(key) {
   const mirrors = m[2] ? m[2].slice(1).split('*').map(listOf) : [];
   return { cones: listOf(m[1]), corners: mirrors.length === 1 ? mirrors[0] : null, mirrors, funnels: m[3].length, halves: m[4].length };
 }
+/**
+ * Two rims and no cone point, ∗2∗2 or f∗2: on the page a tube, with the corners of each mirror where rim.js, tubeRims, has
+ * them round it. Each rim of the cell lies about a line of the surface's symmetry, and which end of that line is on which
+ * side of the cell is free. The ends are put where the closed sheet has the least to turn to start on that tube
+ * (unfold-lead-hyp.js, sleevePlan): a quarter turn at the most. Walked the same way round, the two rims of ∗2∗2 had their
+ * corners on opposite sides, and the sheet could not start on the page's tube without being wrung through itself.
+ * -> for each rim, whether its line is walked from its other end; null for any other surface.
+ */
+function walkOnTube({ cones, mirrors, funnels, halves }) {
+  const rims = [...Array.from({ length: funnels }, () => []), ...mirrors], lines = rims.map((c) => axesOf(c)[0]);
+  if (cones.length || halves || rims.length !== 2 || !mirrors.some((c) => c.length) || lines.some((x) => !x)) return null;
+  const tube = tubeRims({ variant: 'annulus', style: funnels ? 'funnel' : 'crown', corners: mirrors[0], corners2: mirrors[1] || [], waistR: 1, halfH: 1, body: 0 });
+  const cornersOn = ({ q, p, side }, other) => {
+    const at = (m) => (m > 2 ? { order: m / 2 } : null), on = [at(q), ...side.map((order) => ({ order })), at(p)];
+    return mouthCorners({ sides: on.length - 1 }, other ? on.reverse() : on).corners;
+  };
+  let best = null;
+  for (const walk of [[false, true], [false, false], [true, true], [true, false]]) {
+    const t = ontoRims(...lines.map((x, i) => cornersOn(x, walk[i])), tube.find((r) => r.way > 0), tube.find((r) => r.way < 0));
+    if (!t) continue;
+    const wrung = Math.abs(t.up - t.low);
+    if (!best || t.most < best.most - 1e-9 || (t.most < best.most + 1e-9 && wrung < best.wrung - 1e-9)) best = { walk, most: t.most, wrung };
+  }
+  return best && best.walk;
+}
 const defs = new Map();
 function defOf(key) {
   if (defs.has(key)) return defs.get(key);
   const parts = partsOf(key);
   let def = null;
-  try { def = !parts ? null : parts.funnels || parts.halves ? defForRims(parts) : parts.mirrors.length > 1 ? defForMirrors(parts) : defFor(parts); } catch { def = null; }
+  try { const all = parts && { ...parts, walk: walkOnTube(parts) }; def = !parts ? null : parts.funnels || parts.halves ? defForRims(all) : parts.mirrors.length > 1 ? defForMirrors(all) : defFor(parts); } catch { def = null; }
   defs.set(key, def);
   return def;
 }
@@ -74,7 +103,8 @@ export function buildUnfoldHyp(key) {
   try {
     O = buildOrbifold(def);
     D = buildDomain(O, O.seedOf(def.presets[0]));
-    mesh = buildMesh(O, D, { density: DENSITY });
+    // (its lines as fine for its size as the flat tiles' are: at the start they lie on the page's ball, however small the tile)
+    mesh = buildMesh(O, D, { density: DENSITY, edgeStep: Math.min(0.02, Math.sqrt(O.area) / LINE_STEPS) });
     fold = createFold(O, D, mesh);
   } catch { return null; }
   const K = O.K, n = mesh.n;
@@ -100,16 +130,18 @@ export function buildUnfoldHyp(key) {
   // on the root's cell. xi: the rim's point; n1, n2: the two sides of the needle (their normals, into the cell);
   // mouth: the needle's width (the sum of the two forms) where it counts as begun, HORN_MOUTH of its width at the
   // cell's middle; across: the direction of the paper from the first side to the second there.
-  const cusps = [];
-  if (K.cusped && !O.kaleidoscope) {
+  // tips: the same of a corner at infinity on a mirror, a needle with one side glued, or none (a plate of mirrors too,
+  // which is the cell itself: unfold-lead-hyp.js, mirrorsStart).
+  const cusps = [], tips = [];
+  if (K.cusped) {
     const R = mesh.pieces[mesh.root].M;
     for (let i = 0; i < K.k; i++) {
       const f = O.features[i];
-      if (!f || !f.ideal || f.kind !== 'cone') continue;
+      if (!f || !f.ideal) continue;
       const xr = apply(R, K.xi[i]), xi = [xr[0] / xr[2], xr[1] / xr[2], 1], n1 = apply(R, K.normals[(i + K.k - 1) % K.k]), n2 = apply(R, K.normals[i]), mid = apply(R, [0, 0, 1]);
       // (across: at right angles to the way to the rim's point, on the side where the second side's form falls)
       const ax = -xi[1], ay = xi[0], side = ax * n2[0] + ay * n2[1] < 0 ? 1 : -1;
-      cusps.push({ cls: i, xi, n1, n2, mouth: HORN_MOUTH * (form(mid, n1) + form(mid, n2)), across: [side * ax, side * ay] });
+      (f.kind === 'cone' ? cusps : tips).push({ cls: i, xi, n1, n2, mouth: HORN_MOUTH * (form(mid, n1) + form(mid, n2)), across: [side * ax, side * ay] });
     }
   }
   let print = null;
@@ -129,7 +161,7 @@ export function buildUnfoldHyp(key) {
     // (a funnel: beyond its waist the sheet runs on in a collar and pales, vertex by vertex: mesh.js COLLAR; the
     // renderer's fade of mode 3, as far as the page's own figures pale: gl3.js)
     fade: mesh.fade ? { mode: 3, p: [0, 0, 0], q: [0, 0, 0], k: [0, 1, FUNNEL_FADE] } : null,
-    hyp: { O, D, mesh, fold, def, flat: null, cusps, funnels: O.opened },
+    hyp: { O, D, mesh, fold, def, flat: null, cusps, tips, funnels: O.opened },
   };
   return initHypScene(scene, mapUnfoldHyp);
 }

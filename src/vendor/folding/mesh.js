@@ -1,9 +1,12 @@
 // mesh.js — triangle mesh of the (warped) tile, cut along the kaleidoscope's mirror lines into rigid "pieces"
-// that form a tree of hinges.  SPEC 5.2.  Plain ES module; depends only on geom.js and groups.js.
+// that form a tree of hinges.  SPEC 5.2.  Plain ES module; depends only on geom.js, groups.js and fan.js.
 //
-//   buildMesh(group, domain, { density, boundaryStep, draft } = {}) -> Mesh
+//   buildMesh(group, domain, { density, aspect, boundaryStep, draft } = {}) -> Mesh
 //     density       N of the fine triangulation of a kaleidoscope cell (default 22), or the number of grid steps
-//                   across the longer side of the bounding box for the roll groups (default 56)
+//                   across the longer side of the bounding box for the roll groups (default 56). 'fan': a
+//                   kaleidoscope cell in rings about its middle (fan.js), for a sheet that stands on the page's ball
+//                   before it is cut (folds/index.js, foldMeshOptions)
+//     aspect        of a roll group's grid: how much finer it is across x than across y (default 1: squares)
 //     boundaryStep  largest step of the boundary samples, straight coordinates (default sqrt(domainArea) / 40)
 //     draft         true: a quick mesh for the frames of a drag (finding #12): DRAFT_DENSITY of the density it would
 //                   have (about 0.42 of the triangles, 2-2.5 times as fast); the same structure (a disc, pieces, tree,
@@ -50,6 +53,7 @@
 
 import { IDENT, apply, det } from './geom.js';
 import { elementsNear } from './groups.js';
+import { fanOf, ringsFor } from './fan.js';
 
 const S_EPS = 1e-10;          // a vertex this close (straight coordinates) to a tile edge line counts as ON it
 const WELD = 1e-9;            // vertices of adjacent cells closer than this are one vertex
@@ -86,7 +90,12 @@ function fineTemplate(kaleido, N) {
   if (tpl) return tpl;
   const T = kaleido.cell;
   const uv = [], tri = [], border = [];
-  if (T.length === 3) {
+  if (N === 'fan') {
+    const how = ringsFor(T.length), F = fanOf(T, how.density, how.parts);
+    for (const p of F.P) uv.push(p[0], p[1]);
+    for (const b of F.rim) border.push(b);
+    for (const t of F.tri) tri.push(t[0], t[1], t[2]);
+  } else if (T.length === 3) {
     // barycentric grid (N - i - j, i, j) / N, mapped by lambda -> lambda^2 / sum(lambda^2): spacing shrinks quadratically at the sides
     const id = (i, j) => (i * (2 * N + 3 - i)) / 2 + j;
     for (let i = 0; i <= N; i++) {
@@ -292,7 +301,7 @@ function estimateBend(warp, x0, y0, x1, y1, size) {
 /** The density factor of a draft mesh (see the header). */
 export const DRAFT_DENSITY = 0.65;
 
-export function buildMesh(group, domain, { density, boundaryStep, draft = false } = {}) {
+export function buildMesh(group, domain, { density, aspect = 1, boundaryStep, draft = false } = {}) {
   const thin = draft ? DRAFT_DENSITY : 1;
   const warp = domain.warp, ident = warp.amp === 0;
   const E = domain.edges, H = E.length;
@@ -780,7 +789,7 @@ export function buildMesh(group, domain, { density, boundaryStep, draft = false 
   const kal = group.kaleido;
   const cellList = [];        // {g, poly, cen}
   if (kal) {
-    const N = Math.max(2, Math.round(thin * (density || 22)));
+    const N = density === 'fan' ? density : Math.max(2, Math.round(thin * (density || 22)));
     const tpl = fineTemplate(kal, N);
     const T = kal.cell;
     nearD = (bend * tpl.maxEdge * tpl.maxEdge) / 2;    // an edge with an end further inside a cut than this cannot cross it twice
@@ -829,7 +838,7 @@ export function buildMesh(group, domain, { density, boundaryStep, draft = false 
     // one pseudo-cell: a regular grid over the bounding box, ~56 steps across the longer side
     const steps = Math.max(2, Math.round(thin * (density || 56)));
     const w = bx1 - bx0, hgt = by1 - by0, step = Math.max(w, hgt) / steps;
-    const gx = Math.max(1, Math.ceil(w / step - 1e-9)), gy = Math.max(1, Math.ceil(hgt / step - 1e-9));
+    const gx = Math.max(1, Math.ceil((aspect * w) / step - 1e-9)), gy = Math.max(1, Math.ceil(hgt / step - 1e-9));
     cellList.push({ g: { ...IDENT }, poly: null, cen: [(bx0 + bx1) / 2, (by0 + by1) / 2] });
     for (let j = 0; j <= gy; j++) for (let i = 0; i <= gx; i++) addVertex(bx0 + (i * w) / gx, by0 + (j * hgt) / gy);
     const id = (i, j) => j * (gx + 1) + i;
