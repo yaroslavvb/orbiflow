@@ -19,6 +19,7 @@
 //   … --only scrolls,∗532                      the views whose name has one of these in it
 //   … --builds <rev|file|here>,…               two builds or more in turn, case by case, and their numbers side by side
 //   … --keep                                   a run in which all pass becomes the record
+//   … --show                                   where each view's script goes, and what its long frames were doing
 //   … --list                                   the views, without a run
 //
 // Exit 0: all passed. 1: a view fell below. 3: not judged (no laptop answers, Safari refuses to be driven, somebody is at
@@ -121,6 +122,7 @@ const [cfg, done] = arguments;
       const frames = O.perf.ring(590).filter((f) => f.tRaf >= t0 - 1 && f.tRaf <= t1 + 1), sync = O.sync.get();
       out[motion] = {
         t: frames.map((f) => +(f.tRaf - t0).toFixed(2)), script: frames.map((f) => +f.scriptTotalMs.toFixed(2)), beats: beats.filter((t) => t >= t0 - 1).map((t) => +(t - t0).toFixed(2)),
+        long: frames.map((f, i) => ({ at: Math.round(f.tRaf - t0), stood: i ? +(f.tRaf - frames[i - 1].tRaf).toFixed(0) : 0, by: i ? [frames[i - 1], f].map((g) => +g.scriptTotalMs.toFixed(0) + ' ms ' + Object.entries(g.stages).filter((s) => s[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map((s) => s[0] + ' ' + s[1].toFixed(0)).join(', ')) : [] })).filter((f) => f.stood >= 25).slice(0, 5),
         page: { skips: sync.skips, fps: sync.fpsLine, clockHz: sync.clockHz, every: sync.every, by: sync.by },
         stages: Object.entries(O.perf.summary(frames.length).stages).filter((s) => s[1].p95 > 0.3).sort((a, b) => b[1].p95 - a[1].p95).slice(0, 4).map(([k, s]) => [k, +s.p50.toFixed(2), +s.p95.toFixed(2)]),
       };
@@ -266,7 +268,7 @@ export class NotJudged extends Error {}
  * The views in Safari, build by build in turn. `opts`: { builds: [{ name, html }], words, window, ms, rounds, live, stepped, log }.
  * Gives { rows: [{ id, build, round, n }], machine: { lost, loadMs }, screen }. Throws NotJudged where Safari cannot be had.
  */
-export async function measure({ builds, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, retry = false, driver: driverPath = '' } = {}) {
+export async function measure({ builds, show = false, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, retry = false, driver: driverPath = '' } = {}) {
   if (process.platform !== 'darwin') throw new NotJudged('this is no Mac: there is no Safari here');
   const srv = await serve(builds), safari = new SafariDriverClient(resolveSafariDriverBin(driverPath));
   const rows = [], machine = { lost: [], loadMs: [] };
@@ -317,7 +319,7 @@ export async function measure({ builds, words = [], window: win = WINDOW, ms = 1
           const row = { id: c.id, build: b, round, n: numbersOf(a, s), err: bad ? bad.err : '', said, picture: a && a.picture, at: a && a.at, raw: { live: a && a.motions, stepped: s && s.motions } };
           rows.push(row);
           log(lineOf(row, builds));
-          if (fallsOf(row.n).length) log(`    ${stagesOf(row.raw)}`);
+          if (show || fallsOf(row.n).length) log(`    ${stagesOf(row.raw)}`);
         }
       }
     }
@@ -333,7 +335,7 @@ export async function measure({ builds, words = [], window: win = WINDOW, ms = 1
 
 const pad = (x, n) => String(x ?? '-').padStart(n);
 /** Where the script of a slow view goes, by the page's own stages. */
-const stagesOf = (raw) => Object.entries({ ...((raw && raw.live) || {}) }).map(([m, r]) => `${m} live ${r.stages.map((s) => s.join(' ')).join(', ')}`).concat(Object.entries((raw && raw.stepped) || {}).map(([m, r]) => `${m} stepped ${r.stages.map((s) => s.join(' ')).join(', ')}`)).join(' | ');
+const stagesOf = (raw) => Object.entries({ ...((raw && raw.live) || {}) }).map(([m, r]) => `${m} live ${r.stages.map((s) => s.join(' ')).join(', ')}${(r.long || []).map((l) => `; at ${l.at} ms one stood ${l.stood} ms: ${l.by.join(' then ')}`).join('')}`).concat(Object.entries((raw && raw.stepped) || {}).map(([m, r]) => `${m} stepped ${r.stages.map((s) => s.join(' ')).join(', ')}`)).join(' | ');
 export function lineOf(row, builds) {
   const n = row.n, parts = Object.entries(n.by).map(([m, v]) => `${m} ${pad(v.fps, 5)} fps ${pad(v.per1000, 5)}/1000 lost, longest ${pad(v.longest, 5)}, script ${pad(v.scriptMs, 5)}/${pad(v.script95, 5)}, card ${pad(v.gpuMs, 5)}/${pad(v.gpu95, 5)} (page: ${pad(v.pageSkips, 2)} skips)`);
   return `${row.id.padEnd(20)} ${builds.length > 1 ? `${builds[row.build].name.slice(0, 10).padEnd(10)} ` : ''}${row.err ? `ERROR ${row.err}` : parts.join(' | ')}${row.said && row.said.length ? ` SAID ${row.said[0].slice(0, 160)}` : ''}`;
@@ -349,7 +351,7 @@ export function middle(rows) {
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
-  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: '', keep: false, list: false, live: true, stepped: true, out: '', record: RECORD, help: false };
+  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: '', keep: false, list: false, show: false, live: true, stepped: true, out: '', record: RECORD, help: false };
   const list = (t) => String(t || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -365,6 +367,7 @@ export function parseArgs(argv) {
     else if (a === '--record') o.record = path.resolve(argv[++i] || '');
     else if (a === '--keep') o.keep = true;
     else if (a === '--list') o.list = true;
+    else if (a === '--show') o.show = true;
     else if (a === '--no-live') o.live = false;
     else if (a === '--no-stepped') o.stepped = false;
     else throw new Error(`unknown argument ${a} (npm run gate:laptop -- --help)`);
@@ -380,7 +383,7 @@ export async function main(argv) {
   const t0 = Date.now();
   let r;
   try {
-    r = await measure({ builds, words: o.words, window: o.window, ms: o.ms, rounds: o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l) });
+    r = await measure({ builds, show: o.show, words: o.words, window: o.window, ms: o.ms, rounds: o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l) });
   } catch (e) {
     if (e instanceof NotJudged) { console.log(`NOT JUDGED: ${e.message}`); return 3; }
     throw e;
