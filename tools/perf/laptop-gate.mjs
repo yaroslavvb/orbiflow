@@ -124,7 +124,7 @@ const [cfg, done] = arguments;
       out[motion] = {
         t: frames.map((f) => +(f.tRaf - t0).toFixed(2)), script: frames.map((f) => +f.scriptTotalMs.toFixed(2)), beats: beats.filter((t) => t >= t0 - 1).map((t) => +(t - t0).toFixed(2)),
         long: frames.map((f, i) => ({ at: Math.round(f.tRaf - t0), stood: i ? +(f.tRaf - frames[i - 1].tRaf).toFixed(0) : 0, by: i ? [frames[i - 1], f].map((g) => +g.scriptTotalMs.toFixed(0) + ' ms ' + Object.entries(g.stages).filter((s) => s[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map((s) => s[0] + ' ' + s[1].toFixed(0)).join(', ')) : [] })).filter((f) => f.stood >= 25).slice(0, 5),
-        calls: (window.__calls || []).filter((c) => c[0] >= t0 - 1 && c[0] <= t1 + 1).slice(0, 8).map((c) => Math.round(c[0] - t0) + ' ms ' + c[1] + ' ' + Math.round(c[2]) + ' ms [' + c[3].slice(0, 150) + ']'),
+        calls: (window.__calls || []).filter((c) => c[0] >= t0 - 1 && c[0] <= t1 + 1).slice(0, 8).map((c) => Math.round(c[0] - t0) + ' ms ' + c[1] + ' ' + Math.round(c[2]) + ' ms [' + c[3].slice(0, 90) + '] ' + c[4]),
         page: { skips: sync.skips, fps: sync.fpsLine, clockHz: sync.clockHz, every: sync.every, by: sync.by },
         stages: Object.entries(O.perf.summary(frames.length).stages).filter((s) => s[1].p95 > 0.3).sort((a, b) => b[1].p95 - a[1].p95).slice(0, 4).map(([k, s]) => [k, +s.p50.toFixed(2), +s.p95.toFixed(2)]),
       };
@@ -171,8 +171,10 @@ const [cfg, done] = arguments;
 
 // --calls: every call of WebGL and of a 2D canvas timed, to name the one a long frame waits in (it slows the page a little).
 const CALLS = `(() => {
-  const L = (window.__calls = []), now = window.__perfRealNow;
-  const wrap = (P, tag) => { for (const name of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, name); if (typeof d.value !== 'function' || name === 'constructor') continue; P[name] = function (...a) { const t = now(), r = d.value.apply(this, a), ms = now() - t; if (ms >= 3) { L.push([performance.now(), tag + name, ms, (new Error().stack || '').split('\\n').slice(1, 8).map((x) => x.replace(/@.*$/, '')).join(' < ')]); if (L.length > 400) L.shift(); } return r; }; } };
+  const L = (window.__calls = []), now = window.__perfRealNow, MAKES = /^(createTexture|texImage2D|texStorage2D|generateMipmap|createFramebuffer|linkProgram|readPixels|getBufferSubData|renderbufferStorageMultisample|blitFramebuffer|invalidateFramebuffer|copyTex|deleteTexture|clear$|drawA)/;
+  let made = {}, was = {};                                 // (what the card was asked to make since the last call that waited, and over the frame before it)
+  const raf = window.requestAnimationFrame.bind(window); raf(function turn() { was = made; made = {}; raf(turn); });
+  const wrap = (P, tag) => { for (const name of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, name); if (typeof d.value !== 'function' || name === 'constructor') continue; P[name] = function (...a) { if (MAKES.test(name)) { const k = name === 'texImage2D' && a.length < 9 ? 'texImage2D of a canvas' : name; made[k] = (made[k] || 0) + 1; } const t = now(), r = d.value.apply(this, a), ms = now() - t; if (ms >= 3) { L.push([performance.now(), tag + name, ms, (new Error().stack || '').split('\\n').slice(1, 8).map((x) => x.replace(/@.*$/, '')).join(' < '), Object.entries(made).map((e) => e[0] + ' ' + e[1]).join(', ') + ' (the frame before: ' + Object.entries(was).map((e) => e[0] + ' ' + e[1]).join(', ') + ')']); if (L.length > 400) L.shift(); } return r; }; } };
   wrap(WebGL2RenderingContext.prototype, 'gl.'); wrap(CanvasRenderingContext2D.prototype, '2d.');
 })();`;
 
