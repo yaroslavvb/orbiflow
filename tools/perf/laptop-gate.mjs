@@ -23,6 +23,7 @@
 //   … --keep                                   a run in which all pass becomes the record; two rounds, for the noise
 //   … --show                                   where each view's script goes, and what its long frames were doing
 //   … --calls                                  the same, and which call of the graphics each of them waited in
+//   … --window <w>x<h>, --at <x>,<y>           another size, and where the window stands (a second display)
 //   … --now                                    though somebody was at the machine in the last ten minutes
 //
 // Exit 0: all passed. 1: a view fell below. 2: a wrong call. 3: NOT JUDGED (no laptop answers, Safari refuses to be
@@ -316,7 +317,7 @@ const LOST_BLANK = 3;                // pictures that Safari may lose of 72 with
  * The views in Safari, build by build in turn. `opts`: { builds: [{ name, html }], words, window, ms, rounds, live, stepped, log }.
  * Gives { rows: [{ id, build, round, n }], machine: { lost, loadMs }, screen }. Throws NotJudged where Safari cannot be had.
  */
-export async function measure({ builds, show = false, calls = false, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, judge = null, driver: driverPath = '' } = {}) {
+export async function measure({ builds, show = false, calls = false, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, judge = null, at: at0 = null, driver: driverPath = '' } = {}) {
   if (process.platform !== 'darwin') throw new NotJudged('this is no Mac: there is no Safari here');
   const srv = await serve(builds, calls), safari = new SafariDriverClient(resolveSafariDriverBin(driverPath));
   const rows = [], machine = { lost: [], loadMs: [] };
@@ -330,6 +331,7 @@ export async function measure({ builds, show = false, calls = false, words = [],
     const ask = async (script, cfg) => { const r = await safari.execAsync(script, [cfg]); return typeof r === 'string' ? JSON.parse(r) : r; };
     await safari.navigate(`${srv.url}/blank.html?first`);
     const got = await safari.setViewport(win.width, win.height);
+    if (at0) { const r = await safari.getWindowRect(); await safari.setWindowRect({ ...r, x: at0[0], y: at0[1] }); }
     const blank = async () => {
       await safari.navigate(`${srv.url}/blank.html?${crypto.randomBytes(3).toString('hex')}`);
       activateSafariMac();
@@ -417,7 +419,7 @@ export function verdictOf(rows, build, record = null) {
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
-  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', now: false, keep: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
+  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', at: null, now: false, keep: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
   const list = (t) => String(t || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -429,6 +431,7 @@ export function parseArgs(argv) {
     else if (a === '--ms') o.ms = Math.max(300, Number(argv[++i]) || 1500);
     else if (a === '--window') { const m = /^(\d+)x(\d+)$/.exec(argv[++i] || ''); if (!m) throw new Error('--window is WIDTHxHEIGHT'); o.window = { width: +m[1], height: +m[2] }; }
     else if (a === '--via') o.via = argv[++i] || '';
+    else if (a === '--at') { const m = /^(-?\d+),(-?\d+)$/.exec(argv[++i] || ''); if (!m) throw new Error('--at is X,Y'); o.at = [+m[1], +m[2]]; }
     else if (a === '--out') o.out = path.resolve(argv[++i] || '');
     else if (a === '--record') o.record = path.resolve(argv[++i] || '');
     else if (a === '--keep') o.keep = true;
@@ -489,13 +492,13 @@ export async function main(argv, { laptop = isLaptop, idle = idleSeconds } = {})
   const record = fs.existsSync(o.record) ? JSON.parse(fs.readFileSync(o.record, 'utf8')) : null, t0 = Date.now(), last = builds.length - 1;
   let r;
   try {
-    r = await measure({ builds, show: o.show, calls: o.calls, words: o.words, window: o.window, ms: o.ms, rounds: o.keep ? Math.max(2, o.rounds) : o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l), judge: (rows) => verdictOf(rows, last, record).falls });
+    r = await measure({ builds, show: o.show, calls: o.calls, words: o.words, window: o.window, at: o.at, ms: o.ms, rounds: o.keep ? Math.max(2, o.rounds) : o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l), judge: (rows) => verdictOf(rows, last, record).falls });
   } catch (e) {
     if (e instanceof NotJudged) { console.log(`NOT JUDGED: ${e.message}`); return 3; }
     throw e;
   }
   const { machine, screen } = r, secs = Math.round((Date.now() - t0) / 1000);
-  console.log(`the machine: ${machine.lost.join(' and ')} refreshes lost with nothing on the page, its drawing ${machine.loadMs.join(' and ')} ms; window ${screen.width}×${screen.height}@${screen.dpr}, a refresh every ${screen.beatMs} ms; ${secs} s`);
+  console.log(`the machine: ${machine.lost.join(' and ')} refreshes lost with nothing on the page, its drawing ${machine.loadMs.join(' and ')} ms; window ${screen.width}×${screen.height}@${screen.dpr} on a display of ${screen.display.join('×')}, a refresh every ${screen.beatMs} ms; its load ${os.loadavg()[0].toFixed(1)} on ${os.cpus().length} cores; ${secs} s`);
   if (o.out) { fs.mkdirSync(path.dirname(o.out), { recursive: true }); fs.writeFileSync(o.out, JSON.stringify({ builds: builds.map((b) => ({ name: b.name, stamp: stampOf(b.html) })), ...r }, null, 1)); }
   if (!r.rows.length) { console.log(`no view has ${o.words.join(' or ')} in its name`); return 2; }
   if (Math.min(...machine.lost) > LOST_BLANK) { console.log('NOT JUDGED: Safari loses pictures here with nothing on the page: something else is at work on this machine.'); return 3; }
