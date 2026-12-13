@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildCommaMeshData, earClip2D, ladderTris, ID3 } from '../src/chain-gl-geom.js';
-import { lone, figure, kaleido, lift, buildCommaPoly, like } from '../src/motifs.js';
+import { buildCommaMeshData, earClip2D, evenTris, cutFill, ladderTris, ID3 } from '../src/chain-gl-geom.js';
+import { MOTIFS, lone, figure, kaleido, lift, buildCommaPoly, like } from '../src/motifs.js';
 import { commaPolys, figuresFor } from '../src/commas.js';
 import { makeModel } from '../src/model.js';
 
@@ -141,3 +141,96 @@ test('a comma is its triangles in every chart, wherever a copy stands: none is t
   assert.ok(worstOld > 2e-3, `cut by its corners alone, a comma had triangles turned over in the half plane: ${(100 * worstOld).toFixed(2)} % of it at worst`);
 });
 
+// His note of Fri 11 Dec 2026, 22:04, of oo in the Scrolls, in the disc at one and a half times: "my current, twist,
+// twisty thingy, it's rendered, unevenly. … If I zoom out, the, the, the outline of the thing just appears and
+// disappears". The Commas had been mended that evening and the Scrolls and the Pinwheels had not: a scroll's band was
+// cut by its corners, and the long triangles of its dark under-figure stood across the coil wherever a copy was.
+
+/** The circle through three points of the disc: how far its farthest point is from the disc's middle. */
+const reachOfCircle = (a, b, c) => {
+  const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1])), A = a[0] ** 2 + a[1] ** 2, B = b[0] ** 2 + b[1] ** 2, C = c[0] ** 2 + c[1] ** 2;
+  const x = (A * (b[1] - c[1]) + B * (c[1] - a[1]) + C * (a[1] - b[1])) / d, y = (A * (c[0] - b[0]) + B * (a[0] - c[0]) + C * (b[0] - a[0])) / d;
+  return Math.hypot(x, y) + Math.hypot(a[0] - x, a[1] - y);
+};
+const inDisc = (poly) => {
+  const pts = poly.map(CHARTS.disc), one = pts.filter((q, i) => Math.hypot(q[0] - pts[(i + 1) % pts.length][0], q[1] - pts[(i + 1) % pts.length][1]) > 1e-7);
+  let area = 0; one.forEach((q, i) => { const r = one[(i + 1) % one.length]; area += q[0] * r[1] - r[0] * q[1]; });
+  if (area < 0) one.reverse();
+  return { xs: one.map((q) => q[0]), ys: one.map((q) => q[1]), area: Math.abs(area) / 2 };
+};
+
+test('every figure print is its triangles in every chart, wherever a copy stands: the Scrolls, the Pinwheels and the Commas, alone, round a cone point of order 1 to 12 and at a corner of order 1 to 8, the fill and its dark edge, as a curve and with straight sides', () => {
+  let figures = 0, worstOld = 0, oldOver = 0;
+  for (const style of MOTIFS) {
+    const list = [['alone', lone(style, 0.55)], ['alone and large', lone(style, 1.1)]];
+    for (let p = 1; p <= 12; p++) list.push([`round a cone point of order ${p}`, figure(style, p, 0.9)]);
+    for (let p = 1; p <= 8; p++) list.push([`at a corner of order ${p}`, kaleido(style, p, 0.8)]);
+    for (const [name, got] of list) for (const flat of [got.fill, got.edge]) {
+      figures++;
+      const polys = flat.map((poly) => lift(poly, 'H'));
+      for (const smooth of [true, false]) {
+        const tris = innerTris(buildCommaMeshData(polys, ID3, true, smooth));
+        // (one rule holds for all the places and all the charts at once: a chart takes a circle to a circle, so a
+        // triangle whose circle lies inside the disc keeps its sense. And the places themselves, for three of the list.)
+        let wrong = 0, all = 0, folded = 0;
+        for (const t of tris) {
+          const q = t.map(CHARTS.disc), s = signed(...q);
+          all += Math.abs(s); if (s < 0) { wrong -= s; folded++; }
+          if (s < 1e-9) continue;                                                  // (a comma's tip is one point twice)
+          assert.ok(reachOfCircle(...q) < 0.97, `${style}, ${name}, ${smooth ? 'as a curve' : 'with straight sides'}: a triangle's circle reaches ${reachOfCircle(...q).toFixed(2)}, the rim is at 1`);
+        }
+        // (at a corner of order 7 and 8 a few slivers at the tip of a comma's dark edge fold over: under a fifth of a
+        // hundredth of it, no pixel of any picture)
+        assert.ok(wrong <= 2e-3 * all, `${style}, ${name}: the triangles lie the way their outline runs (${(100 * wrong / all).toFixed(3)} % the other way)`);
+        for (const chart of Object.keys(CHARTS)) for (const M of MOTIONS) {
+          const bad = turnedOver(tris, chart, M);
+          assert.ok(bad.count <= folded, `${style}, ${name}, in the ${chart}: ${bad.count} triangles turned over, ${(100 * bad.share).toFixed(2)} % of the figure`);
+        }
+      }
+      // (the same outlines cut by their corners alone: the check can fail)
+      const { xs, ys } = inDisc(polys[0]), T = earClip2D(xs, ys), old = [];
+      for (let t = 0; t < T.length; t += 3) old.push([T[t], T[t + 1], T[t + 2]].map((i) => { const z = 1 - xs[i] ** 2 - ys[i] ** 2; return [2 * xs[i] / z, 2 * ys[i] / z, (2 - z) / z]; }));
+      let share = 0; for (const M of MOTIONS) for (const chart of ['disc', 'uhp']) share = Math.max(share, turnedOver(old, chart, M).share);
+      if (share > 1e-3) oldOver++;
+      worstOld = Math.max(worstOld, share);
+    }
+  }
+  assert.equal(figures, MOTIFS.length * 22 * 2);
+  assert.ok(oldOver > figures / 3 && worstOld > 0.1, `cut by its corners alone, ${oldOver} of ${figures} were wrong somewhere, ${(100 * worstOld).toFixed(0)} % of one at worst`);
+});
+
+test('evening out a polygon\'s triangles changes none of its sides and leaves no corner inside a neighbour\'s circle; a copy of a figure turned about its point takes the triangles of the one before', () => {
+  // (a spiral band, a comb, a star: polygons whose corners cut into long thin pieces)
+  const spiral = (() => { const L = [], R = []; for (let i = 0; i <= 60; i++) { const a = i * 0.12, r = 0.08 + 0.004 * i; L.push([(r + 0.02) * Math.cos(a), (r + 0.02) * Math.sin(a)]); R.push([(r - 0.02) * Math.cos(a), (r - 0.02) * Math.sin(a)]); } return L.concat(R.reverse()); })();
+  const comb = (() => { const q = []; for (let i = 0; i < 9; i++) q.push([0.05 * i, 0.3 * (i % 2)]); q.push([0.4, -0.1], [0, -0.1]); return q.reverse(); })();
+  const star = Array.from({ length: 24 }, (_, i) => { const a = (Math.PI * i) / 12, r = i % 2 ? 0.1 : 0.4; return [r * Math.cos(a), r * Math.sin(a)]; });
+  for (const [name, poly] of [['a spiral band', spiral], ['a comb', comb], ['a star', star]]) {
+    const n = poly.length, xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]), at = (i) => poly[i];
+    const T = evenTris(earClip2D(xs, ys), xs, ys), area = 0.5 * poly.reduce((s, q, i) => { const r = poly[(i + 1) % n]; return s + q[0] * r[1] - r[0] * q[1]; }, 0);
+    assert.equal(T.length, 3 * (n - 2), name);
+    let sum = 0; const sides = new Map();
+    for (let t = 0; t < T.length; t += 3) {
+      const s = signed(at(T[t]), at(T[t + 1]), at(T[t + 2])); assert.ok(s > 0, `${name}: a triangle turned over`); sum += s;
+      for (let e = 0; e < 3; e++) { const a = T[t + e], b = T[t + (e + 1) % 3], c = T[t + (e + 2) % 3], key = Math.min(a, b) + ' ' + Math.max(a, b); if (!sides.has(key)) sides.set(key, []); sides.get(key).push([a, b, c]); }
+    }
+    assert.ok(Math.abs(sum - area) < 1e-12, `${name}: the triangles cover it once`);
+    for (const [key, two] of sides) {
+      const [a, b] = key.split(' ').map(Number), rim = b - a === 1 || b - a === n - 1;
+      assert.equal(two.length, rim ? 1 : 2, `${name}: the side ${key}`);
+      if (rim) continue;
+      // (the corner across the side lies outside the circle of the triangle on this side of it)
+      const [p, q, r] = two[0].map(at), w = at(two[1][2]), d = 2 * (p[0] * (q[1] - r[1]) + q[0] * (r[1] - p[1]) + r[0] * (p[1] - q[1]));
+      const P = p[0] ** 2 + p[1] ** 2, Q = q[0] ** 2 + q[1] ** 2, R = r[0] ** 2 + r[1] ** 2, x = (P * (q[1] - r[1]) + Q * (r[1] - p[1]) + R * (p[1] - q[1])) / d, y = (P * (r[0] - q[0]) + Q * (p[0] - r[0]) + R * (q[0] - p[0])) / d;
+      assert.ok(Math.hypot(w[0] - x, w[1] - y) >= Math.hypot(p[0] - x, p[1] - y) - 1e-9, `${name}: a corner inside the circle across the side ${key}`);
+    }
+  }
+  // turned about the origin, and turned over: the triangles of each are right for it, whichever was cut before it
+  const base = spiral.map((q) => q.slice()), copies = [];
+  for (let k = 0; k < 7; k++) { const c = Math.cos(k * 0.9), s = Math.sin(k * 0.9), q = base.map(([x, y]) => [c * x - s * y, s * x + c * y]); copies.push(q, q.map(([x, y]) => [x, -y]).reverse()); }
+  copies.push(star);
+  for (const q of copies.concat(copies.slice().reverse())) {
+    const xs = q.map((w) => w[0]), ys = q.map((w) => w[1]), T = cutFill(xs, ys), area = 0.5 * q.reduce((s, w, i) => { const r = q[(i + 1) % q.length]; return s + w[0] * r[1] - r[0] * w[1]; }, 0);
+    let sum = 0; for (let t = 0; t < T.length; t += 3) { const s = signed(q[T[t]], q[T[t + 1]], q[T[t + 2]]); assert.ok(s > 0); sum += s; }
+    assert.ok(T.length === 3 * (q.length - 2) && Math.abs(sum - area) < 1e-12);
+  }
+});

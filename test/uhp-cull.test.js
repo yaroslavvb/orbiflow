@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, shift, fence, settle } from '../src/model.js';
+import { makeModel, parseSignature, shift, fence, settle, featuresOf } from '../src/model.js';
 import { tilesWithin, tilesNear, tilesAroundPoint, createIncrementalTiler, tileHere } from '../src/tree.js';
-import { scene, playableNearH, setUhpViewport, setUhpCollarForTiles, rims } from '../src/pattern.js';
+import { scene, playableNearH, setUhpViewport, setUhpCollarForTiles, rims, protoStats } from '../src/pattern.js';
 import { chartGeom, defaultUhpAngle, viewRadius, uhpBorelMotion, projectInto, projectIdeal } from '../src/chart.js';
 import { tx, rot, mul, apply, mdot, dist, horoDist } from '../src/hyp.js';
 import { flag, setFlags } from '../src/flags.js';
+import { rimsMapToCollar } from '../src/page-scene.js';
+import { pick } from '../tools/lib/devices.mjs';
 
 function tileKey(t) {
   const cx = t.Mc ? t.Mc[2] : (t.cx || 0);
@@ -215,6 +217,32 @@ test('scene() with UHP viewport / collar radii prunes off-screen elements withou
   setUhpViewport(null);
 });
 
+test('the first still picture of the half-plane has every band that comes into it, however far its bands reach', () => {
+  // (the first scene of a surface is walked before anything was measured on the screen: what it lacks stays away until
+  // the next one. ooooooo has the farthest bands of the gallery, 3.2. A band is in the picture where a point of it is in
+  // the pane and the plane has it 3 px wide there)
+  const { viewport } = pick('ipad-chrome')[0], at = [0, 0, 0];
+  for (const sig of ['ooooooo', 'oooo', '3333']) {
+    const missing = []; let seen = 0, reach = 0;
+    for (let k = 0; k < 8; k++) {
+      const there = () => { const m = makeModel(parseSignature(sig)); shift(m, mul(rot(0.7 * k), tx(0.35 * k))); fence(m); return m; };
+      const m = there(), feats = featuresOf(m), collar = rimsMapToCollar(rims(m, Object.fromEntries(feats.map((f) => [f.key, 0]))), feats), of = new Map(feats.map((f, i) => [f.key, i]));
+      const G = chartGeom('uhp', viewport.width / 2, viewport.height, defaultUhpAngle(m)), R = viewRadius(G); reach = Math.max(...collar.map((c) => (c && c.reach) || 0)); const er = Math.exp(reach + 0.6);
+      const copies = (sc) => [...sc.cones.map((c) => [c.f, c.T]), ...sc.rows.map((r) => [of.get('c' + r.c + (r.s === 0 ? '-' : r.s === 1 ? '+' : '')), r.F])].filter(([f, T]) => T && collar[f]), key = ([f, T]) => f + '|' + T.map((v) => Math.round(v * 100)).join();
+      const shows = ([f, T]) => collar[f].some((q, i) => { if (i % 2) return false; projectInto(G, apply(T, q), at); return at[0] > 4 && at[0] < G.W - 4 && at[1] > 4 && at[1] < G.y0 - 4 && 2 * (collar[f].rib || 0.075) * at[2] >= 3; });
+      setUhpViewport(null);
+      const inIt = copies(scene(there(), Math.min(R, 5.5), { cache: false })).filter(shows);
+      setUhpViewport({ W: G.W, H: G.H, cx: G.cx, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA });
+      try {
+        const have = new Set(copies(scene(m, R, { uhpCull: { cosA: G.cosA, sinA: G.sinA, maxDen: Math.max(10, G.S * er), uMax: G.W / (2 * G.S) + er * 0.65 + 1.5 } })).map(key));
+        seen += inIt.length; for (const c of inIt) if (!have.has(key(c))) missing.push(k);
+      } finally { setUhpViewport(null); }
+    }
+    assert.ok(seen > 150, `${sig}: ${seen} bands in eight views`);
+    assert.equal(missing.length, 0, `${sig}, whose bands reach ${reach.toFixed(1)}: ${missing.length} of the ${seen} bands in eight views are not in the scene (views ${missing.join(', ')})`);
+  }
+});
+
 test('UHP frustum pruning preserves the full central core (r < 2.6) under 30° rotation on 23i', () => {
   const m = makeModel(parseSignature('23i'));
   const G = chartGeom('uhp', 798, 725, defaultUhpAngle(m));
@@ -296,6 +324,34 @@ test('uhpCull.marksOnly prunes sub-pixel UHP dust on *642 while keeping all visi
     assert.ok(checked >= 15, `expected >=15 visible corners checked, got ${checked}`);
   } finally {
     setUhpViewport(null);
+  }
+});
+
+test('a walk for the marks alone, over another painter\'s moving half-plane, has every mark that shows and throws out none of the whole picture\'s copies', () => {
+  // (page-scene.js, marksAlone: without a set of its own the first frame of a drag over 237 threw out thousands of copies
+  // one by one, and the picture that stood when the hand let go walked them all again)
+  const { viewport } = pick('ipad-chrome')[0], at = [0, 0, 0];
+  for (const sig of ['237', '*237', '3333', '23i']) {
+    const m = makeModel(parseSignature(sig)), G = chartGeom('uhp', viewport.width / 2, viewport.height, defaultUhpAngle(m)), R = viewRadius(G);
+    const cull = (reach, over, more) => { const er = Math.exp(reach); return { uhpCull: { cosA: G.cosA, sinA: G.sinA, maxDen: Math.max(10, (G.S * er) / over), uMax: G.W / (2 * G.S) + er * 0.65 + 1.5, ...more } }; };
+    const whole = () => scene(m, R, cull(2.2, 1)), marks = () => scene(m, R, cull(0.27, 8, { marksOnly: true, apart: true })), spent = (f) => { const was = { ...protoStats }, sc = f(); return { sc, out: protoStats.evictedTiles - was.evictedTiles, again: protoStats.reusedTiles - was.reusedTiles, anew: protoStats.fullRebuilds - was.fullRebuilds }; };
+    setUhpViewport({ W: G.W, H: G.H, cx: G.cx, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA });
+    try {
+      const all = whole().tiles.length, first = spent(marks);
+      assert.equal(first.out, 0, `${sig}: ${first.out} of ${all} copies thrown out by the first walk for the marks`);
+      assert.ok(first.sc.tiles.length < all * 0.5, `${sig}: ${first.sc.tiles.length} copies walked for the marks, ${all} for the picture`);
+      for (let i = 0; i < 10; i++) { shift(m, tx(0.02)); const step = spent(marks); assert.equal(step.anew, 0, `${sig}: frame ${i} walks them afresh`); }
+      const got = marks(), back = spent(whole);
+      assert.equal(back.anew, 0, `${sig}: the picture that stands again is walked from nothing`);
+      assert.ok(back.again > all * 0.6, `${sig}: ${back.again} of its ${all} copies were still there`);
+      let seen = 0;
+      for (const [name, same] of [['cones', (a, b) => a.f === b.f], ['corners', (a, b) => a.k === b.k]]) for (const c of back.sc[name]) {
+        projectInto(G, c.p, at);
+        if (!(at[2] >= 11.25 && at[0] >= 0 && at[0] <= G.W && at[1] >= 0 && at[1] <= G.y0)) continue;
+        seen++; assert.ok(got[name].some((q) => same(q, c) && dist(q.p, c.p) < 1e-4), `${sig}: a mark at (${at[0].toFixed(0)}, ${at[1].toFixed(0)}) is missing`);
+      }
+      assert.ok(seen >= 20, `${sig}: ${seen} marks in sight`);
+    } finally { setUhpViewport(null); }
   }
 });
 

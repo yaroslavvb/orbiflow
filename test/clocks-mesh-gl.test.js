@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCROLLS, fillPoly, fillRungs, fillShare } from '../src/clocks.js';
+import { SCROLLS, fillPoly, fillRungs, fillShare, clockBody, clockEdge, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED } from '../src/clocks.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
 
 const paint = (phase, ink = [0.2, 0.4, 0.6]) => ({
@@ -43,7 +43,7 @@ function polygonArea(poly) {
 test('each scroll resolution follows both moving fill fronts and the full outline', () => {
   const mesh = createClockMesh();
   for (const [lod, m] of SCROLLS.entries()) {
-    const scene = layout([{ lod, px: 5, pts: Float32Array.from(m.poly.flat()) }]);
+    const scene = layout([{ lod, px: CLOCK_WHOLE, pts: Float32Array.from(m.poly.flat()) }]);
     for (const phase of [0, 0.0001, 0.213, 0.5, 0.781, 0.9999, 1]) {
       const v = vertices(mesh.build(scene, [paint(phase)], true));
       const tris = triangles(v);
@@ -81,16 +81,34 @@ test('affine and projected copies agree, with no triangles spanning distant copi
   }
 });
 
-test('outlines stay centred at the CSS size thresholds and stop at the hidden limb', () => {
+// His note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the, the outline of the thing just appears and disappears".
+// (Until then the outline came at 6 px, 0.75 wide and 0.26 strong, and was 1 wide and 0.42 strong from 8 px on.)
+test('a scroll\'s body and its outline come and go with its size, by no step', () => {
+  assert.deepEqual([0, CLOCK_DOT, CLOCK_WHOLE, 200].map(clockBody), [0, 0, 1, 1]);
+  assert.deepEqual([0, CLOCK_EDGE, CLOCK_EDGED, 200].map(clockEdge), [0, 0, 1, 1]);
+  for (let px = 2; px < 20; px *= 1.01) for (const f of [clockBody, clockEdge]) {
+    const step = f(px * 1.01) - f(px);
+    assert.ok(step >= 0 && step < 0.034, `${f.name} at ${px.toFixed(2)} px: a hundredth of zoom moves it by ${step.toFixed(3)}`);
+  }
+  // (the mesh draws a scroll that is not all there yet in that strength, tint and colour alike; a globe's outline goes with its body)
+  const mesh = createClockMesh(), lod = 4, m = SCROLLS[lod], pts = Float32Array.from(m.poly.flat().map((x) => 5 * x));
+  const inks = (px, limb) => new Set(triangles(vertices(mesh.build(layout([{ lod, px, pts, limb }]), [paint(0.5)], true))).map((t) => t.rgba & 255));
+  const shown = (set) => [...set].sort((x, y) => x - y), strong = (...list) => list.map((x) => Math.round(255 * x)).sort((x, y) => x - y);
+  assert.deepEqual(shown(inks(4.65)), strong(0.10 * clockBody(4.65), clockBody(4.65)));
+  assert.deepEqual(shown(inks(5.5)), strong(0.10 * clockBody(5.5), 0.42 * clockEdge(5.5), clockBody(5.5)));
+  assert.deepEqual(shown(inks(5.1, { cx: 0, cy: 0, R: 50 })), strong(0.10 * clockBody(5.1), 0.42 * clockBody(5.1), clockBody(5.1)));
+});
+
+test('outlines stay centred at every CSS size and stop at the hidden limb', () => {
   const mesh = createClockMesh(), lod = 4, n = SCROLLS[lod].n;
   const pts = Float32Array.from(SCROLLS[lod].poly.flat().map(x => x * 10));
   function edge(px, dark, back) {
     const tris = triangles(vertices(mesh.build(layout([{ lod, pts, px, back }]), [paint(0)], dark)));
     return tris.filter(t => t.rgba !== (dark ? 0xffffff1a : 0x141e2d17));
   }
-  assert.equal(edge(5.99, true).length, 0);
-  for (const [px, dark, rgba, width] of [[6, true, 0xffffff42, 0.75], [7.99, false, 0x141e2d52, 0.75],
-    [8, true, 0xffffff6b, 1], [12, false, 0x141e2d80, 1]]) {
+  const strength = (px, most) => Math.round(255 * most * clockEdge(px)), wide = (px) => 0.75 + 0.25 * clockEdge(px);
+  for (const [px, dark, rgba, width] of [[6, true, 0xffffff00 + strength(6, 0.42), wide(6)], [7.99, false, 0x141e2d00 + strength(7.99, 0.5), wide(7.99)],
+    [8.5, true, 0xffffff6b, 1], [12, false, 0x141e2d80, 1]]) {
     const stroke = edge(px, dark);
     assert.equal(stroke.length, 2 * n);
     for (let i = 0; i < n; ++i) {

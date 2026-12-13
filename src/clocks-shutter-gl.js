@@ -298,5 +298,7 @@ export function createClocksShutter(under) {
     if (shown || !prepare(w, h, mesh)) return false;
     return !mesh || warmClockMesh(gl, target, w, h);
   }
-  return { blur, warm, hide, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+  /** The moving picture once, onto the shutter's own source, while nothing of it shows. */
+  const rehearse = (w, h, paintMesh) => !shown && prepare(w, h, true) && paintMesh(gl, target, w, h);
+  return { blur, warm, rehearse, hide, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
 }

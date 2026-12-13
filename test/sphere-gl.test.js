@@ -166,6 +166,49 @@ test('sphere-gl: chooseSphereBlurPlan always produces coprime 2-pass tap pairs (
   assert.equal(chooseSphereBlurPlan(30, { lowTier: true }).effective, 56);
 });
 
+// His note of Fri 11 Dec 2026, 11:24, of ∗532 on the iPad: "I rotated and there was some jitteriness in the beginning".
+// The first pass painted a stereographic map, four times as fine at the rim as in the middle, into a texture made anew
+// at each frame's own size. The map keeps areas now, and the texture is kept.
+test('sphere-gl: the moving globe\'s map holds every point the view shows and where it was a step before, as fine as the screen in the middle of the ball, and takes under half the points it took', async () => {
+  const { globeMapWindow } = await import('../src/sphere-gl.js');
+  const at = (x, y, z) => { const m = Math.sqrt(2 / (1 + z)); return [x * m, y * m]; };
+  const R = 400, dpr = 2;
+  let views = 0;
+  for (const z of [0.4, 0.7, 1, 1.5, 2.5, 4, 8]) for (const [ox, oy] of [[0, 0], [0.4, -0.2], [-0.9, 0.5]]) for (const turn of [0, 0.02, 0.08, 0.25]) {
+    const W = 1376, H = 894, Rpx = R * z, cx = W / 2 + ox * Rpx, cy = H / 2 + oy * Rpx;
+    const v = { qx0: Math.max(-1, -cx / Rpx), qx1: Math.min(1, (W - cx) / Rpx), qy0: Math.max(-1, -cy / Rpx), qy1: Math.min(1, (H - cy) / Rpx) };
+    const across = Math.max(1536, 2 * Rpx * dpr), w = globeMapWindow({ ...v, turn, across, most: 4096 });
+    views++;
+    assert.ok(w.side <= 4096 && w.side >= 384 && w.half > 0, `zoom ${z}: a side of ${w.side}`);
+    for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+      const x = v.qx0 + (v.qx1 - v.qx0) * i / 24, y = v.qy0 + (v.qy1 - v.qy0) * j / 24, r2 = x * x + y * y;
+      if (r2 > 1) continue;
+      const p = [x, y, Math.sqrt(1 - r2)], s = at(...p), name = `zoom ${z}, at ${x.toFixed(2)}, ${y.toFixed(2)}`;
+      assert.ok(Math.abs(s[0] - w.x) <= w.half + 1e-9 && Math.abs(s[1] - w.y) <= w.half + 1e-9, `${name}: in the window`);
+      // (the last of the second pass's moments is short of a whole step back, at most 11/12 of it; turned four ways)
+      for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const R3 = rodriguesSO3(ax * turn * 11 / 12, ay * turn * 11 / 12, 0), q = [0, 1, 2].map((k) => R3[3 * k] * p[0] + R3[3 * k + 1] * p[1] + R3[3 * k + 2] * p[2]);
+        if (q[2] < -0.44) continue;
+        const t = at(...q);
+        assert.ok(Math.hypot(...t) <= w.reach + 1e-9, `${name}: the first pass works out what the second one reads`);
+        if (w.half < 1.6) assert.ok(Math.abs(t[0] - w.x) <= w.half + 1e-9 && Math.abs(t[1] - w.y) <= w.half + 1e-9, `${name}: in the window a step of ${turn} before`);
+      }
+    }
+    // as fine as the screen: texels to a pixel in the middle of the ball, where the map is as large as the ball
+    const fine = w.side / (2 * w.half) / (Rpx * dpr);
+    if (w.side < 4096 && w.side > 384) assert.ok(fine >= 1.1, `zoom ${z}: ${fine.toFixed(2)} texels to a pixel in the middle`);
+  }
+  assert.equal(views, 7 * 3 * 4);
+  // (the whole ball, turning: the square the map took, and what of it was worked out)
+  const now = globeMapWindow({ qx0: -1, qx1: 1, qy0: -1, qy1: 1, turn: 0.04, across: 1600, most: 4096 }), was = 2 * (1 + 0.7 * 0.04 + 0.03) * 1600 * 1.12;
+  const share = Math.PI * (now.reach / now.half * now.side / 2) ** 2 / was ** 2;
+  assert.ok(share < 0.45, `the first pass works out ${(100 * share).toFixed(0)} % of the points it worked out`);
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/sphere-gl.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('vec3 pScreen = vec3(s * sqrt(max(0.0, 1.0 - 0.25 * r2)), 1.0 - 0.5 * r2);'), 'pass 1 reads the map back to the ball');
+  assert.ok(src.includes('vec2 s = pj.xy * sqrt(2.0 / den);'), 'and pass 2 the ball to the same map');
+});
+
 test('sphere-gl: straddling cubemap ribbons never clobber scratch buffers and preserve winding under reflections', () => {
   // Record polygons traced onto cubemap faces and verify finite vertices, no wild diagonal spikes,
   // and identical winding sign for proper vs improper O(3) reflections (det < 0).
@@ -291,7 +334,8 @@ test('sphere-gl: non-phone keeps >= 1024/1536 cubemap on lowTier, tmpFbo allows 
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/sphere-gl.js', import.meta.url), 'utf8');
   assert.ok(src.includes('const s = Math.max(64, Math.min(Math.min(4096, maxTexSize), Math.round(side)));'), 'ensureTmpFbo raises cap to 4096');
-  assert.ok(src.includes('const wantFace = isPhone ? 512 : ((2 * Rpx * dpr > 960) ? 1536 : 1024);'), 'non-phone cubemap ignores lowTier 512 collapse and uses 1536 above 960px');
+  // (above 960 px across on the screen or at zoom 1, whichever is more: a zoom out bakes nothing in the gesture)
+  assert.ok(src.includes('const wantFace = isPhone ? 512 : ((2 * Math.max(Rpx, refBase) * dpr > 960) ? 1536 : 1024);'), 'non-phone cubemap ignores lowTier 512 collapse and uses 1536 above 960px');
   assert.ok(src.includes('const wantZoomPatch = !!(chartId === 0 && zoomPatchP && pxDiam > 1.05 * faceSize && tanCorner < 1.15);'), 'zoomPatch gated to globe (chartId === 0) so peirce/stereo report honest ppt');
   assert.ok(src.includes('isPhone\n      ? Math.min(1536, maxTexSize)\n      : (lowTier ? Math.min(3072, maxTexSize) : Math.min(4096, maxTexSize))'), 'tmpFbo blur ceiling scales to 3072/4096 on non-phones');
   assert.ok(src.includes('for (const cxQ of [qx0, qx1]) {') && src.includes('for (const cyQ of [qy0, qy1]) {'), '4-corner gnomonic projection bound checks exact minDot');

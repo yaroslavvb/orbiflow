@@ -124,6 +124,18 @@ function scrollOf(K, cap, ref = null) {
  * rest of the outline with it. The seventh says whether it may: where that map puts it is compared with where the
  * chart does (clocks-view.js).
  */
+/**
+ * How much of a scroll there is at its size on the screen (its reach, css pixels): `clockBody`, the scroll itself, 0 a
+ * round dot alone and 1 the scroll alone, the dot going as the scroll comes; and `clockEdge`, its outline, from nothing
+ * to as wide and as strong as any. Both go with the size and neither has a step: his note of Fri 11 Dec 2026, 22:04,
+ * "If I zoom out, the, the, the outline of the thing just appears and disappears". (Until then a scroll turned from a
+ * dot into itself in the one frame that brought it past 4.2 px, and its outline came at 6 px and was whole at 8.)
+ */
+export const CLOCK_DOT = 4.2, CLOCK_WHOLE = 6, CLOCK_EDGE = 5, CLOCK_EDGED = 8.5;
+const between = (px, a, b) => Math.max(0, Math.min(1, (px - a) / (b - a)));
+export const clockBody = (px) => between(px, CLOCK_DOT, CLOCK_WHOLE);
+export const clockEdge = (px) => between(px, CLOCK_EDGE, CLOCK_EDGED);
+
 export const CLOCK_NODES = Object.freeze([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.75, -0.55]]);
 /**
  * The scroll: 72 points along its line. And the finer and the coarser ones the picture draws by a scroll's size on

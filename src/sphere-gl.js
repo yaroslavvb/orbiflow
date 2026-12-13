@@ -22,7 +22,10 @@ import { earClip2D, exposureSpan } from './chain-gl-geom.js';
 
 const TAU = 2 * Math.PI;
 const EDGE_MIN = 0.85;
-const STEREO_RMAX = 1.65; // stereographic radius covering z >= -0.46 (~27.5 deg past equator)
+// The map the moving globe's first pass paints into keeps areas (Lambert's: a point at the angle t from the middle of
+// the view stands 2 sin(t / 2) from the map's middle), so that the whole near half of the ball has the middle's own
+// sharpness and no more. GLOBE_MAP_RMAX is how far the map may reach: 107 degrees, 17 past the rim.
+const GLOBE_MAP_RMAX = 1.61;
 const I3_F32 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
 // ---- Pure SO(3) & Shutter Helpers (exported for unit tests) ----
@@ -135,6 +138,31 @@ export function directSphereRotations(viewS, viewT, omega, T, taps, turn = atAng
   const first = [mulSO3(viewT, turn(1, omega, 0.5 * dt))];
   for (let i = 1; i < 4; i++) first.push(mulSO3(first[i - 1], pitch));
   return { first, stride: mulSO3(mulSO3(viewT, turn(2, omega, 4 * dt)), viewS) };
+}
+
+/**
+ * The window of the first pass's map (GLOBE_MAP_RMAX) that a view needs, and how finely it is painted. The view shows
+ * the part of the ball between qx0 and qx1 across and qy0 and qy1 up, in radii from its middle; `turn` is the angle of
+ * the step (radians). The window is what that part takes in the map and the way a point at its edge goes in the step;
+ * `side` is its side in texels, 1.12 to a pixel of the screen in the middle of the ball, `across` pixels across.
+ * `reach`: the farthest from the map's middle that the second pass reads.
+ */
+export function globeMapWindow({ qx0, qx1, qy0, qy1, turn, across, most }) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, low = 1;
+  const see = (qx, qy) => {
+    const z = Math.sqrt(Math.max(0, 1 - qx * qx - qy * qy)), m = Math.sqrt(2 / (1 + z));
+    x0 = Math.min(x0, qx * m); x1 = Math.max(x1, qx * m); y0 = Math.min(y0, qy * m); y1 = Math.max(y1, qy * m); low = Math.min(low, z);
+  };
+  // (along an edge of the view the map is widest at the edge's end, or where the edge leaves the ball)
+  const cut = (q, across) => Math.sign(q) * Math.min(Math.abs(q), Math.sqrt(Math.max(0, 1 - across * across)));
+  for (const qx of [qx0, qx1]) for (const qy of [qy0, qy1]) { see(cut(qx, qy), qy); see(qx, cut(qy, qx)); }
+  see(qx0, 0); see(qx1, 0); see(0, qy0); see(0, qy1); see(0, 0);
+  // (at the angle t from the middle the map moves cos(t / 2) for a turn of one)
+  const a = Math.max(0, turn), pad = Math.min(0.45, a * Math.sqrt(0.5 * (1 + low)) + 0.03);
+  const half = Math.min(GLOBE_MAP_RMAX, Math.max(0.04, Math.max(0.5 * (x1 - x0), 0.5 * (y1 - y0)) + pad));
+  const side = Math.min(most, Math.max(384, Math.round(half * across * 1.12)));
+  const far = Math.min(Math.PI, Math.acos(low) + a);
+  return { x: 0.5 * (x0 + x1), y: 0.5 * (y0 + y1), half, side, reach: 2 * Math.sin(0.5 * far) + 6 * half / side };
 }
 
 /**
@@ -1245,28 +1273,32 @@ void main() {
 }`;
 
 // 2-pass shutter over the step [0, T] — Pass 1: integrate uCube / uZoomTex over one pass-2 pitch (T / n2, centred)
-// into the stereographic-padded FBO. (It was the whole of T, half of it ahead of the pose: with pass 2 a tent over
-// [-0.5T, 1.5T] whose two ends were clusters of moments, a comb at speed.)
+// into the map of the near half of the ball and a little past its rim. (It was the whole of T, half of it ahead of the
+// pose: with pass 2 a tent over [-0.5T, 1.5T] whose two ends were clusters of moments, a comb at speed.)
+// The map was stereographic until Sat 12 Dec 2026: four times as fine at the rim as in the middle, where the screen has
+// the least to show, so that this pass worked out five points for each one of the globe's on the screen, with up to 11
+// readings each: most of what a turn of the globe cost.
 const SPHERE_TENT_PASS1_FS = `${GLSL_HEAD}uniform samplerCube uCube;
 uniform mat3 uStartCan;    // V^T * exp(tau0 * omega), tau0 the first moment
 uniform mat3 uStepCan;     // V^T * exp(dt * omega) * V
 uniform int uTaps;
 uniform vec2 uDstInv;
 uniform float uDstSrgb;    // 1.0 when target is SRGB8_ALPHA8 (hardware encodes), 0.0 for RGBA8 fallback
-uniform float uRmax;       // stereographic half-width covered by tmpFbo (1.35 globe, 1.65 stereo)
-uniform vec4 uBox;         // view-centered stereographic window (sCx, sCy, sHalfX, sHalfY)
+uniform float uRmax;       // how far the map reaches from its middle, where uBox names no window
+uniform vec4 uBox;         // the window of the map that this view needs (middle x, y, half width, half height)
+uniform float uReach;      // the farthest from the map's middle that pass 2 reads: nothing past it is worked out
 out vec4 o;
 ${SRGB_GLSL}
 ${SPHERE_SAMPLE_GLSL}
 
 void main() {
   vec2 uv = gl_FragCoord.xy * uDstInv;
-  float rMax = uRmax > 0.01 ? uRmax : ${STEREO_RMAX.toFixed(4)};
+  float rMax = uRmax > 0.01 ? uRmax : ${GLOBE_MAP_RMAX.toFixed(4)};
   vec2 boxHalf = uBox.z > 1e-4 ? uBox.zw : vec2(rMax);
   vec2 s = uBox.xy + (uv * 2.0 - 1.0) * boxHalf;
   float r2 = dot(s, s);
-  float inv1 = 1.0 / (1.0 + r2);
-  vec3 pScreen = vec3(2.0 * s * inv1, (1.0 - r2) * inv1);
+  if (r2 > uReach * uReach) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  vec3 pScreen = vec3(s * sqrt(max(0.0, 1.0 - 0.25 * r2)), 1.0 - 0.5 * r2);
 
   vec3 q = uStartCan * pScreen;
   vec3 acc = vec3(0.0);
@@ -1298,7 +1330,8 @@ uniform float uDark;
 uniform vec3 uHiTintLin;
 uniform vec3 uRimColLin;
 uniform float uInvSpan;
-uniform vec4 uInvBox;      // (sCx, sCy, 0.5 / sHalfX, 0.5 / sHalfY)
+uniform vec4 uInvBox;      // the map's window: (middle x, y, 0.5 / half width, 0.5 / half height)
+uniform float uMapPart;    // how much of the texture's side the map takes: it stands in the texture's corner
 out vec4 o;
 ${GLOBE_SHADE_GLSL}
 ${SPHERE_SAMPLE_GLSL}
@@ -1314,16 +1347,16 @@ void main() {${GLOBE_RIM_COV_GLSL}
   vec3 pScreen = vec3(q.x, q.y, sqrt(max(0.0, 1.0 - r2)));
   vec3 pj = uStartRot * pScreen;
   vec3 acc = vec3(0.0);
-  float invSpan = uInvSpan > 0.001 ? uInvSpan : ${(0.5 / STEREO_RMAX).toFixed(8)};
+  float invSpan = uInvSpan > 0.001 ? uInvSpan : ${(0.5 / GLOBE_MAP_RMAX).toFixed(8)};
   vec2 invHalf = uInvBox.z > 1e-4 ? uInvBox.zw : vec2(invSpan);
   for (int j = 0; j < 12; j++) {
     if (j >= uTaps) break;
     float den = 1.0 + pj.z;
     if (den > 0.56) {
-      vec2 s = pj.xy / den;
+      vec2 s = pj.xy * sqrt(2.0 / den);
       vec2 uv = 0.5 + (s - uInvBox.xy) * invHalf;
       if (uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998) {
-        vec3 tCol = texture(uTmp, uv).rgb;
+        vec3 tCol = texture(uTmp, uv * uMapPart).rgb;
         acc += uSrcSrgb > 0.5 ? tCol : srgbToLin(tCol);
       } else {
         acc += sampleSphere(uViewT * pj);
@@ -1621,11 +1654,13 @@ export function createSphereCubemapPass(gl, emptyVao) {
 
   let tmpFbo = null;
   let tmpTex = null;
-  let tmpSide = 0;
+  let tmpSide = 0;             // the texture's side, and how much of it this frame's map takes
+  let tmpUse = 0;
   let tmpSrgb = true;
   let srgbFboCap = null;
   let warmed = false;
   const turn = sphereTurnBank();
+  let patchMarksR = 0;
 
   let faceCanvas = null;
   let faceCtx = null;
@@ -1642,13 +1677,23 @@ export function createSphereCubemapPass(gl, emptyVao) {
   const pass2StartMat = new Float32Array(9);
   const pass2StepMat = new Float32Array(9);
 
+  // The texture of the first pass is kept, and a frame paints the corner of it that its map needs (tmpUse). The map's
+  // side follows the turning speed, so it is another one on every frame of a turn; until Sat 12 Dec 2026 the texture
+  // was made to that very size, and each frame of a turn threw one of 3800 x 3800 away and asked for the next, 55 MB
+  // of it (his note of Fri 11 Dec 2026, 11:24, of ∗532 on the iPad: "I rotated and there was some jitteriness in the
+  // beginning"). It grows by a quarter at least, so that a zoom does not make one a frame either; it is made small
+  // again only where a map needs less than a quarter of it.
   function ensureTmpFbo(side) {
+    const most = Math.min(4096, maxTexSize);
     const s = Math.max(64, Math.min(Math.min(4096, maxTexSize), Math.round(side)));
-    if (tmpFbo && tmpSide === s) return;
+    tmpUse = s;
+    if (tmpFbo && tmpSide >= s && tmpSide <= Math.max(1024, 4 * s)) return;
+    const grown = tmpFbo && tmpSide < s ? 1.25 * tmpSide : 0;
+    const made = Math.min(most, Math.ceil(Math.max(s, grown) / 128) * 128);
     if (tmpFbo) { gl.deleteFramebuffer(tmpFbo); tmpFbo = null; }
     if (tmpTex) { gl.deleteTexture(tmpTex); tmpTex = null; }
     const wantSrgb = srgbFboCap !== false;
-    tmpTex = createTex2D(gl, s, s, wantSrgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+    tmpTex = createTex2D(gl, made, made, wantSrgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
     tmpFbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, tmpFbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tmpTex, 0);
@@ -1660,13 +1705,18 @@ export function createSphereCubemapPass(gl, emptyVao) {
     } else {
       if (wantSrgb) {
         gl.bindTexture(gl.TEXTURE_2D, tmpTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, s, s, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, made, made, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
       tmpSrgb = false;
     }
+    // (painted over once, now: a driver gives a texture its memory when it is first painted, and that would be the
+    // first frame of the turn)
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    tmpSide = s;
+    tmpSide = made;
   }
 
   function ensureZoomFbo(wantSize) {
@@ -1868,9 +1918,11 @@ export function createSphereCubemapPass(gl, emptyVao) {
     return true;
   }
 
-  function submitPass1(cubeTex, sMat, tMat, taps, rMax, boxX = 0, boxY = 0, boxHalf = 0) {
+  function submitPass1(cubeTex, sMat, tMat, taps, rMax, boxX = 0, boxY = 0, boxHalf = 0, reach = 2) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, tmpFbo);
-    gl.viewport(0, 0, tmpSide, tmpSide);
+    gl.viewport(0, 0, tmpUse, tmpUse);
+    // (nothing of the frame before is wanted: a tile-based GPU need not fetch it back)
+    if (typeof gl.invalidateFramebuffer === 'function') gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
     gl.useProgram(pass1P.prog);
     bindZoomUniforms(pass1P.u);
     gl.activeTexture(gl.TEXTURE0);
@@ -1879,7 +1931,8 @@ export function createSphereCubemapPass(gl, emptyVao) {
     gl.uniformMatrix3fv(pass1P.u.uStartCan, false, sMat);
     gl.uniformMatrix3fv(pass1P.u.uStepCan, false, tMat);
     gl.uniform1i(pass1P.u.uTaps, taps);
-    gl.uniform2f(pass1P.u.uDstInv, 1 / tmpSide, 1 / tmpSide);
+    gl.uniform2f(pass1P.u.uDstInv, 1 / tmpUse, 1 / tmpUse);
+    if (pass1P.u.uReach !== undefined && pass1P.u.uReach !== null) gl.uniform1f(pass1P.u.uReach, reach);
     gl.uniform1f(pass1P.u.uDstSrgb, tmpSrgb ? 1.0 : 0.0);
     if (pass1P.u.uRmax !== undefined && pass1P.u.uRmax !== null) gl.uniform1f(pass1P.u.uRmax, rMax);
     if (pass1P.u.uBox !== undefined && pass1P.u.uBox !== null) gl.uniform4f(pass1P.u.uBox, boxX, boxY, boxHalf, boxHalf);
@@ -1917,6 +1970,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
     gl.uniform3f(pass2P.u.uRimColLin, rimColLin[0], rimColLin[1], rimColLin[2]);
     if (pass2P.u.uInvSpan !== undefined && pass2P.u.uInvSpan !== null) gl.uniform1f(pass2P.u.uInvSpan, invSpan);
     if (pass2P.u.uInvBox !== undefined && pass2P.u.uInvBox !== null) gl.uniform4f(pass2P.u.uInvBox, boxX, boxY, invHalf, invHalf);
+    if (pass2P.u.uMapPart !== undefined && pass2P.u.uMapPart !== null) gl.uniform1f(pass2P.u.uMapPart, tmpUse / Math.max(1, tmpSide));
     gl.drawArrays(gl.TRIANGLES, 0, useMesh ? 30 : 3);
     unbindZoomTex();
     gl.activeTexture(gl.TEXTURE1);
@@ -1936,8 +1990,8 @@ export function createSphereCubemapPass(gl, emptyVao) {
     gl.enable(gl.SCISSOR_TEST);
     gl.bindVertexArray(emptyVao);
     gl.scissor(0, 0, 1, 1);
-    submitPass1(cubeTex, I3_F32, I3_F32, 1, 1.35);
-    submitPass2(cubeTex, wPx, hPx, 0, Rpx + 4, I3_F32, I3_F32, I3_F32, 1, cx, cyUp, Rpx, W, H, dpr, 0, [0.9, 0.9, 0.9], [0.5, 0.5, 0.5], 0.5 / 1.35);
+    submitPass1(cubeTex, I3_F32, I3_F32, 1, GLOBE_MAP_RMAX);
+    submitPass2(cubeTex, wPx, hPx, 0, Rpx + 4, I3_F32, I3_F32, I3_F32, 1, cx, cyUp, Rpx, W, H, dpr, 0, [0.9, 0.9, 0.9], [0.5, 0.5, 0.5], 0.5 / GLOBE_MAP_RMAX);
     warmed = true;
     gl.disable(gl.SCISSOR_TEST);
   }
@@ -2519,9 +2573,11 @@ export function createSphereCubemapPass(gl, emptyVao) {
 
   function resolveCubeTarget(o, canonScene, W, H, dpr, Rpx, RpxBase, sphereChart, peircePan, zoom, lowTier, isPhone, marksInTex) {
     const G = sphereChartGeom(sphereChart, W, H, peircePan, zoom);
-    const wantFace = isPhone ? 512 : ((2 * Rpx * dpr > 960) ? 1536 : 1024);
-    const faceSize = Math.max(512, Math.min(maxTexSize, wantFace));
     const refBase = RpxBase > 0 ? RpxBase : G.RpxBase;
+    // (by the ball's size at zoom 1 where the view is zoomed out: by its size on the screen alone, a zoom out painted
+    // the six faces again, smaller, in the middle of the gesture, 30 ms of it, and again at the stop for the marks)
+    const wantFace = isPhone ? 512 : ((2 * Math.max(Rpx, refBase) * dpr > 960) ? 1536 : 1024);
+    const faceSize = Math.max(512, Math.min(maxTexSize, wantFace));
     const rBucket = Math.max(80, Math.round(refBase / 24) * 24);
     const key = buildBakeKey(o, canonScene, faceSize, rBucket, marksInTex);
     const maxCache = isPhone ? 3 : 6;
@@ -2640,6 +2696,9 @@ export function createSphereCubemapPass(gl, emptyVao) {
     // chart. A cached bare sphere then left a separate sharp layer over
     // every moving frame. Use the marked texture from the first exposure.
     const marksInTex = o.marks !== false && blurActiveNow;
+    // (what the next turn of this view will want its marks' triangles for: warmMarks, at rest)
+    const zMarkBucket = Math.max(1, Math.round(zoom * 2) / 2);
+    patchMarksR = wantZoomPatch && o.marks !== false ? (RpxBase > 0 ? RpxBase : G.RpxBase) * zMarkBucket : 0;
     const key = marksInTex && !wantZoomPatch
       ? buildBakeKey(o, canonScene, faceSize, rBucket, true) : m0Key;
     const acq = acquireCubeTex(key, faceSize, maxCache);
@@ -2668,7 +2727,6 @@ export function createSphereCubemapPass(gl, emptyVao) {
       const Fnow = norm3(xform3(viewT, pCenterSc));
       const maxTanForSharp = Math.max(tanCorner * 1.06, (0.94 * wantZoomSize) / Math.max(1, pxDiam));
       const targetTan = Math.min(1.20, Math.max(0.025, Math.min(maxTanForSharp, tanCorner * 1.28)));
-      const zMarkBucket = Math.max(1, Math.round(zoom * 2) / 2);
       const wantZoomMarks = marksInTex && o.marks !== false;
       const angShift = zoomValid ? Math.acos(Math.max(-1, Math.min(1, dot3(Fnow, zoomCenterF)))) : Math.PI;
       const edgeReach = Math.tan(Math.min(1.42, Math.atan(tanCorner) + angShift));
@@ -2709,17 +2767,18 @@ export function createSphereCubemapPass(gl, emptyVao) {
     const dark = !!o.dark;
     const hiTintLin = rgbToLin(parseHexRgb(dark ? '#20302d' : '#fbfefd'));
     const rimColLin = rgbToLin(parseHexRgb(dark ? '#5d6b68' : '#7d8a87'));
-    const rMax = 1.35;
+    const rMax = GLOBE_MAP_RMAX;
     const maxTmpSide = isPhone
       ? Math.min(1536, maxTexSize)
       : (lowTier ? Math.min(3072, maxTexSize) : Math.min(4096, maxTexSize));
+    const mapWindow = (turn) => {
+      const r = Math.max(1, Rpx);
+      return globeMapWindow({ qx0: Math.max(-1, -cx / r), qx1: Math.min(1, (W - cx) / r), qy0: Math.max(-1, -cyUp / r), qy1: Math.min(1, (H - cyUp) / r), turn, across: Math.max(effectiveFaceSize, pxDiam), most: maxTmpSide });
+    };
 
-    // Pre-warm motion PSOs & tmpFbo once on first static sphere load to eliminate 50+ ms first-drag stall on Metal.
-    if (!warmed) {
-      // Only a single pixel is touched. Allocate the real target on the
-      // first long turn, when its required size is known.
-      warmMotionPipelines(64, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr);
-    }
+    // Pre-warm motion PSOs & tmpFbo once on first static sphere load to eliminate 50+ ms first-drag stall on Metal:
+    // the texture as large as a fast turn of this view asks for (a quarter of a radian a frame).
+    if (!warmed) warmMotionPipelines(chartId === 0 ? mapWindow(0.25).side : 384, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr);
 
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -2737,27 +2796,9 @@ export function createSphereCubemapPass(gl, emptyVao) {
       const taps = directSphereTaps(globeTravelPx, dpr);
       if (plan.passes === 2 && !taps) {
         const T = effTentT;
-        // View-centered stereographic box so deep zoom (z = 2..8) uses full 2048x2048 tmpFbo density
-        // across the visible viewport instead of wasting 99% of tmpFbo outside the screen!
-        const qx0 = Math.max(-1, -cx / Math.max(1, Rpx)), qx1 = Math.min(1, (W - cx) / Math.max(1, Rpx));
-        const qy0 = Math.max(-1, -cyUp / Math.max(1, Rpx)), qy1 = Math.min(1, (H - cyUp) / Math.max(1, Rpx));
-        let sxMin = Infinity, sxMax = -Infinity, syMin = Infinity, syMax = -Infinity;
-        const probeS = (qx, qy) => {
-          let x = qx, y = qy, r2 = x * x + y * y;
-          if (r2 > 1) { const k = 1 / Math.sqrt(r2); x *= k; y *= k; r2 = 1; }
-          const den = 1 + Math.sqrt(Math.max(0, 1 - r2));
-          const sx = x / den, sy = y / den;
-          if (sx < sxMin) sxMin = sx; if (sx > sxMax) sxMax = sx;
-          if (sy < syMin) syMin = sy; if (sy > syMax) syMax = sy;
-        };
-        probeS(qx0, qy0); probeS(qx1, qy0); probeS(qx0, qy1); probeS(qx1, qy1);
-        probeS(qx0, 0); probeS(qx1, 0); probeS(0, qy0); probeS(0, qy1); probeS(0, 0);
-        const padS = Math.min(0.45, 0.70 * omega.radPerSec * T + 0.03);
-        const boxX = 0.5 * (sxMin + sxMax);
-        const boxY = 0.5 * (syMin + syMax);
-        const boxHalf = Math.min(rMax, Math.max(0.04, Math.max(0.5 * (sxMax - sxMin), 0.5 * (syMax - syMin)) + padS));
-        const targetTexEq = Math.max(effectiveFaceSize, pxDiam);
-        const side = Math.min(maxTmpSide, Math.max(384, Math.round(2 * boxHalf * targetTexEq * 1.12)));
+        // (a window of the map about what the view shows, so that a deep zoom has the map's whole sharpness where the
+        // screen is instead of spending it all round)
+        const { x: boxX, y: boxY, half: boxHalf, side, reach } = mapWindow(omega.radPerSec * T);
         ensureTmpFbo(side);
 
         // One step's way, evenly: n1 * n2 moments at equal distances over exactly [0, T] looking back
@@ -2770,7 +2811,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
         toColMajor3(startCan1, startMat);
         toColMajor3(stepCan1, stepMat);
 
-        submitPass1(cubeTex, startMat, stepMat, plan.n1, rMax, boxX, boxY, boxHalf);
+        submitPass1(cubeTex, startMat, stepMat, plan.n1, rMax, boxX, boxY, boxHalf, reach);
 
         const Rstart2 = turn(2, omega, tau0_2), Rstep2 = turn(3, omega, dt2);
         toColMajor3(Rstart2, pass2StartMat);
@@ -2779,7 +2820,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
         submitPass2(cubeTex, wPx, hPx, useMesh, meshR, viewTMat, pass2StartMat, pass2StepMat, plan.n2, cx, cyUp, Rpx, W, H, dpr, dark, hiTintLin, rimColLin, 0.5 / rMax, boxX, boxY, 0.5 / boxHalf);
         gl.bindVertexArray(null);
 
-        const tmpFaceEq = Math.round(side / Math.max(1e-4, 2 * boxHalf));
+        const tmpFaceEq = Math.round(side / Math.max(1e-4, boxHalf));
         const blurEffFace = Math.min(effectiveFaceSize, tmpFaceEq);
         lastFaceSize = blurEffFace;
         return {
@@ -2799,6 +2840,9 @@ export function createSphereCubemapPass(gl, emptyVao) {
         };
       }
 
+      // (a still globe has the texture of its next turn ready, at the size this view asks for: after a zoom, or a
+      // change of the picture's size, the first frame of the turn would make it)
+      if (!hasMotion) ensureTmpFbo(mapWindow(0.25).side);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, wPx, hPx);
       gl.clearColor(0, 0, 0, 0);
@@ -2904,6 +2948,13 @@ export function createSphereCubemapPass(gl, emptyVao) {
     lowTier = false, isPhone = false,
   } = {}) {
     if (!o || !canonScene || o.marks === false) return false;
+    // A deep zoom has its marks from triangles of their own, cut for the zoom: up to 14 ms of work, and it stood in
+    // the first frame of the turn.
+    if (patchMarksR > 0) {
+      const dark = !!o.dark;
+      ensureMarksZoomVbo(o, canonScene, patchMarksR, dark, o.ink || (dark ? '#eef7f4' : '#0f1c19'), o.ground || (dark ? '#172220' : '#f4fbf9'));
+      return true;
+    }
     const { faceSize, rBucket, key, maxCache } = resolveCubeTarget(
       o, canonScene, W, H, dpr, Rpx, RpxBase, sphereChart, peircePan, zoom, lowTier, isPhone, true,
     );

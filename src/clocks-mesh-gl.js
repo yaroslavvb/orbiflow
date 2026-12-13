@@ -1,7 +1,7 @@
 // Draw the same projected ladders as clocks-view straight into the shutter's
 // source. Uploading a whole 2D canvas forces WebKit to finish all its paths
 // synchronously. Here only positions and colours cross that boundary.
-import { SCROLLS } from './clocks.js';
+import { SCROLLS, clockBody, clockEdge } from './clocks.js';
 
 const contexts = new WeakMap();
 // A separate draw repays its submission cost in a dense rim. At 256 dots
@@ -462,16 +462,23 @@ export function createClockMesh() {
     const emptyFirst = !!opts?.emptyFirst;
     const stages = emptyFirst ? ['empty', 'rest'] : [pass];
     const tint = (a) => dark ? pack(255, 255, 255, a) : pack(20, 30, 45, a);
-    const empty = opts?.emptyColor || tint(dark ? 0.10 : 0.09), line = tint(dark ? 0.42 : 0.50), fine = tint(dark ? 0.26 : 0.32);
+    const emptyA = dark ? 0.10 : 0.09, lineA = dark ? 0.42 : 0.50, line0 = tint(lineA), ground = opts?.emptyColor;
+    // (the empty scroll's tint: laid over what is there, or, where the ground is given, that tint on the ground, whole)
+    const emptyOf = (k) => (ground === undefined ? tint(emptyA * k) : k < 1 ? ((ground & 0xffffff) | (Math.round(255 * k) << 24)) >>> 0 : ground);
+    const empty0 = emptyOf(1);
     for (const stage of stages) {
       const doEmpty = stage !== 'rest', doRest = stage !== 'empty';
       for (let v = 0; v < cls.length; ++v) {
         if (phase >= 0 && phase !== v) continue;
         const { part, span, ink } = cls[v];
         const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
-        const fill = pack(r, g, b, 1);
+        const fill0 = pack(r, g, b, 1);
         for (const list of [layout.items[v], layout.flats[v], layout.slid[v]]) for (const it of list) {
           const M = SCROLLS[it.lod], range = span[it.lod];
+          // (how much of the scroll there is at its size, and of its outline: clocks.js. A globe's outline is whole at any size)
+          const body = it.px === undefined ? 1 : clockBody(it.px), drawn = it.px === undefined ? 1 : it.limb ? body : clockEdge(it.px);
+          const empty = body < 1 ? emptyOf(body) : empty0, fill = body < 1 ? pack(r, g, b, body) : fill0;
+          const line = drawn < 1 ? tint(lineA * drawn) : line0, half = 0.375 + 0.125 * drawn;
           if (it.cells) {
             const cs = it.cells;
             if (doEmpty) {
@@ -493,12 +500,11 @@ export function createClockMesh() {
                 vertex(dx + fb * (cx - dx), dy + fb * (cy - dy), fill);
               }
             }
-            if (doRest && (it.px === undefined || it.px >= 6)) {
-              const small = it.px !== undefined && it.px < 8, half = small ? 0.375 : 0.5, ec = small ? fine : line;
+            if (doRest && drawn > 0) {
               for (let q = 0; q < cs.length; q += 12) {
                 if (!(cs[q + 9] > cs[q + 8])) continue;
-                if (cs[q + 10]) strokeSeg(cs[q], cs[q + 1], cs[q + 2], cs[q + 3], half, ec);
-                if (cs[q + 11]) strokeSeg(cs[q + 6], cs[q + 7], cs[q + 4], cs[q + 5], half, ec);
+                if (cs[q + 10]) strokeSeg(cs[q], cs[q + 1], cs[q + 2], cs[q + 3], half, line);
+                if (cs[q + 11]) strokeSeg(cs[q + 6], cs[q + 7], cs[q + 4], cs[q + 5], half, line);
               }
             }
             continue;
@@ -508,9 +514,7 @@ export function createClockMesh() {
             const last = M.rl.length - 1;
             if (doEmpty) band3D(it.pts3, M, 0, last, empty, it.limb, cols);
             if (doRest && range) band3D(it.pts3, M, range[0], range[1], fill, it.limb, cols);
-            if (!doRest || (!it.limb && it.px < 6)) continue;
-            const small = !it.limb && it.px < 8;
-            edge3D(it.pts3, M.n, small ? 0.375 : 0.5, small ? fine : line, it.limb, it.px || 0);
+            if (doRest && drawn > 0) edge3D(it.pts3, M.n, half, line, it.limb, it.px || 0);
             continue;
           }
           const pts = it.pts || own;
@@ -528,15 +532,11 @@ export function createClockMesh() {
               const lo = Math.max(range[0], runs[r0]), hi = Math.min(range[1], runs[r0 + 1]);
               if (hi > lo) band(pts, M.n, M.tip, lo, hi, fill, it.back);
             }
-            if (!doRest || (!it.limb && it.px < 6)) continue;
-            const small = !it.limb && it.px < 8;
-            edgeRuns(pts, M.n, M.tip, M.rl.length - 1, runs, it.back, small ? 0.375 : 0.5, small ? fine : line);
+            if (doRest && drawn > 0) edgeRuns(pts, M.n, M.tip, M.rl.length - 1, runs, it.back, half, line);
           } else {
             if (doEmpty) band(pts, M.n, M.tip, 0, M.rl.length - 1, empty, it.back);
             if (doRest && range) band(pts, M.n, M.tip, range[0], range[1], fill, it.back);
-            if (!doRest || (!it.limb && it.px < 6)) continue;
-            const small = !it.limb && it.px < 8;
-            edge(pts, M.n, it.back, small ? 0.375 : 0.5, small ? fine : line);
+            if (doRest && drawn > 0) edge(pts, M.n, it.back, half, line);
           }
         }
         if (doRest && !opts?.separateDots) {

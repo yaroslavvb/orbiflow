@@ -1196,7 +1196,10 @@ export function scene(model, R, opts = null) {
           uTileMaxDen = (S / kMin) * Math.exp(tileSlackR);
           uTileSh = Math.sinh(tileSlackR);
         } else {
-          const estReach = Math.max(0.8, Math.min(2.2, Math.log(Math.max(1, uhpCull.maxDen / Math.max(1, S))) - 0.5));
+          // (the reach the page asked by, page-scene.js: the farthest band's, or 1.6 for a print without bands. It ended at
+          // 2.2, and on the surface of seven handles, whose bands reach 3.2, the first still picture went without those
+          // that come in from outside it, until something had it drawn again)
+          const estReach = Math.max(0.8, Math.min(3.6, Math.log(Math.max(1, uhpCull.maxDen / Math.max(1, S))) - 0.5));
           const kMin = 0.92, featPad = 0.12;
           uMaxDen = Math.min(uhpCull.maxDen, (S / kMin) * Math.exp(estReach + featPad));
           uFeatSh = Math.sinh(estReach + featPad);
@@ -1250,14 +1253,18 @@ export function scene(model, R, opts = null) {
   const shmax = Math.sinh(rSegEff);
   const useCache = !opts || opts.cache !== false;
   let tiles, rv, tilerReset = false, tilerEvicted = 0;
+  // (the copies walked and what was found in them are kept from frame to frame. A walk for the marks alone over another
+  // painter's moving picture, page-scene.js, keeps its few apart: narrowed to them, the whole picture's thousands were
+  // thrown out one by one in the first frame of a drag, and walked again when it stopped)
+  const kept = uhpCull && uhpCull.apart ? (model._apart || (model._apart = {})) : model;
   if (useCache) {
-    if (!model._tiler) model._tiler = createIncrementalTiler();
+    if (!kept._tiler) kept._tiler = createIncrementalTiler();
     // Keep tiler cached at stable base R so velocity/LOD ramps preserve 96%+ tile reuse.
     TILER_OPTS.uhpFrustum = tileFrustum;
     TILER_OPTS.warm = onlyLines ? null : defaultWarmTile;
     let res;
     try {
-      res = model._tiler.update(geo, rWalk, null, null, TILER_OPTS);
+      res = kept._tiler.update(geo, rWalk, null, null, TILER_OPTS);
     } finally {
       TILER_OPTS.uhpFrustum = null;
       TILER_OPTS.warm = defaultWarmTile;
@@ -1277,11 +1284,11 @@ export function scene(model, R, opts = null) {
     protoStats.addedTiles += res.added;
     protoStats.evictedTiles += tilerEvicted;
     if (tilerReset) {
-      if (model._featCache) model._featCache.needsCompact = true;
-      if (model._lineCache) model._lineCache.needsCompact = true;
+      if (kept._featCache) kept._featCache.needsCompact = true;
+      if (kept._lineCache) kept._lineCache.needsCompact = true;
     } else if (tilerEvicted > 0) {
-      if (model._featCache) model._featCache.evictedSinceCompact += tilerEvicted;
-      if (model._lineCache) model._lineCache.evictedSinceCompact += tilerEvicted;
+      if (kept._featCache) kept._featCache.evictedSinceCompact += tilerEvicted;
+      if (kept._lineCache) kept._lineCache.evictedSinceCompact += tilerEvicted;
     }
   } else {
     tiles = tilesNear(geo, rWalk, { from: tileHere(geo) || undefined, dirCull, uhpFrustum: tileFrustum });
@@ -1492,8 +1499,8 @@ export function scene(model, R, opts = null) {
       _scenePool.push(sc);
     }
   } else {
-    let fc = model._featCache;
-    if (!fc) fc = model._featCache = createAnchorFeatureCache();
+    let fc = kept._featCache;
+    if (!fc) fc = kept._featCache = createAnchorFeatureCache();
     const evictLimit = Math.max(256, tiles.length * 2);
     if (tilerReset || fc.geo !== geo || fc.needsCompact || rWalk < fc.lastR || (fc.evictedSinceCompact >= evictLimit)) {
       resetAnchorFeatureCache(fc, geo, rWalk);

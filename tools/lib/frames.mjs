@@ -1,0 +1,190 @@
+// frames.mjs — a page read frame by frame: a clock that a check turns itself, the light of every cell of the picture,
+// and what each frame made and cost. Used by the sections of tools/check.mjs about pops and first gestures.
+//
+// Why pixels, and not the page's own pop counter: his notes of Fri 11 Dec 2026 (22:04, "the outline of the thing just
+// appears and disappears"; 10:14, "I'm scrolling Pebbles at 632, and I … have some jerks") named flickers for which the
+// counter reads 0 when they are replayed. And why a clock of its own: a frame here is 1/60 s whatever else the machine
+// does, so the same strokes give the same pictures on every run.
+//
+// The three functions below run in the page. `steppedClock` and `frameInk` go in by addInitScript, before the page's own
+// scripts; `frameDrives` after them (it only adds names). Nothing here waits for a person or a real frame.
+
+/**
+ * The clock: performance.now, Date.now, requestAnimationFrame, the timers and the CSS animations stand until
+ * `__step.frame(act)` moves them on by 1/60 s. It resolves to the milliseconds the page's scripts took, the tasks they
+ * left behind them included (ahead.js paints the next frame in one).
+ */
+export function steppedClock() {
+  const real = performance.now.bind(performance), RawChannel = window.MessageChannel, S = (window.__step = { real, gls: [] });
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, o, ...rest) {   // (the card's pictures are kept, to be read)
+    const gl = /webgl/i.test(String(kind)), c = getContext.call(this, kind, gl ? { ...(o || {}), preserveDrawingBuffer: true } : o, ...rest);
+    if (c && gl && !S.gls.includes(c)) S.gls.push(c);
+    return c;
+  };
+  let after = 0, now = 0, next = 1, rafs = [];
+  const timed = (fn, self, args) => { const a = real(); try { return fn.apply(self, args); } finally { after += real() - a; } };
+  const port = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage');
+  window.MessageChannel = function () {
+    const ch = new RawChannel(), p1 = ch.port1;
+    Object.defineProperty(p1, 'onmessage', { configurable: true, get: () => port.get.call(p1), set: (fn) => port.set.call(p1, typeof fn === 'function' ? function (...a) { return timed(fn, this, a); } : fn) });
+    return ch;
+  };
+  if (window.scheduler && scheduler.postTask) { const post = scheduler.postTask.bind(scheduler); scheduler.postTask = (fn, o) => post(() => timed(fn, undefined, []), o); }
+  const timers = new Map(), anims = new Map(), day = Date.UTC(2026, 11, 12, 18);   // (one day for every run)
+  performance.now = () => now; Date.now = () => day + now;
+  window.requestAnimationFrame = (cb) => { const id = next++; rafs.push({ id, cb }); return id; };
+  window.cancelAnimationFrame = (id) => { rafs = rafs.filter((r) => r.id !== id); };
+  window.setTimeout = (cb, ms, ...a) => { const id = next++; timers.set(id, { at: now + Math.max(0, Number(ms) || 0), cb, a }); return id; };
+  window.setInterval = (cb, ms, ...a) => { const id = next++, every = Math.max(1, Number(ms) || 0); timers.set(id, { at: now + every, cb, a, every }); return id; };
+  window.clearTimeout = window.clearInterval = (id) => { timers.delete(id); };
+  window.requestIdleCallback = (cb) => window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 8 }), 1);
+  window.cancelIdleCallback = (id) => window.clearTimeout(id);
+  const run = (fn, ...a) => { try { if (typeof fn === 'function') fn(...a); } catch (e) { console.error('stepped clock: ' + ((e && e.stack) || e)); } };
+  const advance = (ms) => {
+    const end = now + ms;
+    for (let guard = 0; guard < 10000; guard++) {
+      let id = null, t = null; for (const [k, v] of timers) if (v.at <= end && (!t || v.at < t.at)) { id = k; t = v; }
+      if (!t) break;
+      now = Math.max(now, Math.min(end, t.at)); if (t.every) t.at += t.every; else timers.delete(id);
+      run(t.cb, ...t.a);
+    }
+    now = end; const due = rafs; rafs = []; for (const r of due) run(r.cb, now);
+    for (const a of document.getAnimations()) { if (!anims.has(a)) anims.set(a, now); try { a.pause(); a.currentTime = now - anims.get(a); } catch { /* one that has gone */ } }
+  };
+  const mine = new RawChannel(); let waiting = null; mine.port1.onmessage = () => { const w = waiting; waiting = null; if (w) w(); };
+  S.tick = () => new Promise((r) => { waiting = r; mine.port2.postMessage(0); });
+  S.now = () => now;
+  S.frame = async (act = null) => { after = 0; const a = real(); if (act) act(); advance(1000 / 60); const d = real() - a; await S.tick(); await S.tick(); return d + after; };
+  S.frames = async (n) => { for (let i = 0; i < n; i++) await S.frame(); };
+  // (a change of address is told by the browser in a task of its own, and a worker answers in one)
+  S.breathe = async (n = 20) => { for (let i = 0; i < n; i++) await S.tick(); };
+}
+
+/** The light of the picture: every canvas of the Pattern pane laid on one, in linear light, and two frames compared. */
+export function frameInk() {
+  const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  let cv = null, cx = null; const K = (window.__ink = {});
+  K.grab = (k = 1) => {
+    const st = document.getElementById('stage2'), box = st.getBoundingClientRect(), w = Math.round(box.width * k), h = Math.round(box.height * k);
+    if (!cv || cv.width !== w || cv.height !== h) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; cx = cv.getContext('2d', { willReadFrequently: true }); }
+    cx.globalAlpha = 1; cx.fillStyle = getComputedStyle(document.body).backgroundColor; cx.fillRect(0, 0, w, h);
+    for (const c of st.querySelectorAll('canvas')) {
+      const cs = getComputedStyle(c), r = c.getBoundingClientRect(); if (cs.visibility === 'hidden' || cs.display === 'none' || !c.width || !c.height || r.width < 40) continue;
+      cx.globalAlpha = Number(cs.opacity) || 0; cx.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k);
+    }
+    cx.globalAlpha = 1; const d = cx.getImageData(0, 0, w, h).data, o = new Float32Array(3 * w * h);
+    for (let p = 0, q = 0; p < d.length; p += 4, q += 3) { o[q] = LIN[d[p]]; o[q + 1] = LIN[d[p + 1]]; o[q + 2] = LIN[d[p + 2]]; }
+    return { w, h, k, o };
+  };
+  K.png = () => cv.toDataURL('image/png');
+  /**
+   * What is in B that is not A magnified r times about (cX, cY), or A moved by (dx, dy): the mean change of light of each
+   * cell of 8 px, as a share of white. { max: the worst cell, x, y: where it is, over: how many change by more than 5 % }
+   */
+  K.beyond = (A, B, { r = 1, cX = 0, cY = 0, dx = 0, dy = 0, cell = 8 } = {}) => {
+    const { w, h } = B, a = A.o, b = B.o, gw = Math.ceil(w / cell), gh = Math.ceil(h / cell), s = new Float32Array(3 * gw * gh), cnt = new Uint16Array(gw * gh);
+    for (let y = 0; y < h; y++) {
+      const sy = cY + (y - cY) / r - dy, y0 = Math.floor(sy), fy = sy - y0; if (y0 < 0 || y0 + 1 >= h) continue;
+      for (let x = 0; x < w; x++) {
+        const sx = cX + (x - cX) / r - dx, x0 = Math.floor(sx), fx = sx - x0; if (x0 < 0 || x0 + 1 >= w) continue;
+        const i = 3 * (y0 * w + x0), j = i + 3 * w, q = 3 * (y * w + x), g = ((y / cell) | 0) * gw + ((x / cell) | 0), p00 = (1 - fx) * (1 - fy), p01 = fx * (1 - fy), p10 = (1 - fx) * fy, p11 = fx * fy;
+        for (let c = 0; c < 3; c++) s[3 * g + c] += b[q + c] - (a[i + c] * p00 + a[i + 3 + c] * p01 + a[j + c] * p10 + a[j + 3 + c] * p11);
+        cnt[g]++;
+      }
+    }
+    let max = 0, at = 0, over = 0;
+    for (let g = 0; g < gw * gh; g++) {
+      const gx = g % gw, gy = (g / gw) | 0; if (cnt[g] < 0.6 * cell * cell || !gx || !gy || gx === gw - 1 || gy === gh - 1) continue;   // (a cell half out of the picture, and the picture's own edge, whose last pixel is half the page's ground)
+      const v = (Math.abs(s[3 * g]) + Math.abs(s[3 * g + 1]) + Math.abs(s[3 * g + 2])) / (3 * cnt[g]); if (v > max) { max = v; at = g; } if (v > 0.05) over++;
+    }
+    return { max, x: Math.round((at % gw + 0.5) * cell), y: Math.round((((at / gw) | 0) + 0.5) * cell), over };
+  };
+}
+
+/** What the page makes on the card, frame by frame: `__made.take()` gives it and starts the count again. */
+export function cardLog() {
+  const P = WebGL2RenderingContext.prototype, M = (window.__made = {}), none = () => ({ textures: 0, mb: 0, programs: 0, sent: 0 }); let cur = none();
+  const on = (name, see) => { const was = P[name]; P[name] = function (...a) { see.call(this, a); return was.apply(this, a); }; };
+  const bytes = (f) => ({ [P.RGBA32F]: 16, [P.RGBA16F]: 8, [P.RG32F]: 8, [P.RG16F]: 4, [P.R32F]: 4, [P.R16F]: 2, [P.R8]: 1 })[f] || 4;
+  on('createTexture', () => { cur.textures++; }); on('linkProgram', () => { cur.programs++; });
+  on('texImage2D', (a) => { const s = a[5], [w, h] = a.length >= 9 ? [a[3], a[4]] : [(s && s.width) || 0, (s && s.height) || 0]; cur.mb += (w * h * bytes(a[2])) / 1048576; });
+  on('texStorage2D', (a) => { cur.mb += (a[3] * a[4] * bytes(a[2]) * (a[1] > 1 ? 4 / 3 : 1)) / 1048576; });
+  on('renderbufferStorageMultisample', (a) => { cur.mb += (a[1] * a[3] * a[4] * 4) / 1048576; });
+  on('bufferData', (a) => { if (typeof a[1] !== 'number' && a[1]) cur.sent += a[1].byteLength / 1048576; });
+  M.take = () => { const c = cur; cur = none(); return c; };
+}
+
+/** The hands: a pinch one hundredth a frame, a drag at an even pace, a turn of sixteen frames that gathers speed. */
+export function frameDrives() {
+  const S = window.__step, K = window.__ink, D = (window.__drive = {}), fn = () => window.orbiflow;
+  const pane = () => document.getElementById(document.getElementById('stage2').dataset.pane === '1' ? 'p2' : 'c2');
+  // (what stays where it is as a zoom grows: the middle of the picture, and in the half-plane the point one unit over its rim)
+  const centre = () => { const c = document.getElementById('c2').getBoundingClientRect(), v = fn().paintView(), g = v && v.geom; return fn().state().chart === 'uhp' ? { x: g.cx, y: g.y0 - g.S } : { x: v && v.cx !== undefined ? v.cx : c.width / 2, y: v && v.cy !== undefined ? v.cy : c.height / 2 }; };
+  const hand = (type, x, y, down) => pane().dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: down, pressure: down ? 0.5 : 0 }));
+  const pinch = (way) => { const c = document.getElementById('c2'), r = c.getBoundingClientRect(), o = centre(); c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -way, deltaMode: 0, ctrlKey: true, clientX: r.left + o.x, clientY: r.top + Math.min(r.height - 2, Math.max(2, o.y)) })); };
+  const worst = (w, d, note) => { w.over += d.over; w.frames++; if (d.max > w.max) Object.assign(w, { max: d.max, x: d.x, y: d.y, ...note() }); return w; };
+
+  /**
+   * From one zoom to another by hundredths: the worst change of a cell beyond the zoom itself, and the painters met. The
+   * first `skip` frames are not counted: in a large picture the shutter comes on in them, where a pinch begins at once.
+   */
+  D.zoom = async (from, to, rest = 24, skip = 0) => {
+    // (a pinch before this one still coasts when the zoom is set: it is set again once that has run out)
+    for (let k = 0; k < 2; k++) { fn().setZoom(from, true); await S.frames(rest); }
+    const o = centre(), w = { max: 0, over: 0, frames: 0 }, way = to > from ? 1 : -1, painters = new Set();
+    let A = K.grab(), z = fn().state().zoom, p = fn().disc.renderPath();
+    for (let i = 0; i < 600 && (way > 0 ? z < to : z > to); i++) {
+      await S.frame(() => pinch(way)); const B = K.grab(), z2 = fn().state().zoom, p2 = fn().disc.renderPath();
+      if (z2 === z && i > 8) break;   // (the chart's own end of the zoom)
+      if (i >= skip) worst(w, K.beyond(A, B, { r: z2 / z, cX: o.x, cY: o.y }), () => ({ at: +z2.toFixed(3), was: p, is: p2 })); painters.add(p2); A = B; z = z2; p = p2;
+    }
+    return { ...w, end: +z.toFixed(3), painters: [...painters] };
+  };
+
+  /** A drag of `pace` px a frame over the plane: the worst change of a cell beyond the shift itself. */
+  D.drag = async (frames, pace = 1) => {
+    const r = pane().getBoundingClientRect(), y = r.top + r.height * 0.5; let x = r.left + r.width * 0.3; const w = { max: 0, over: 0, frames: 0 };
+    await S.frame(() => hand('pointerdown', x, y, 1)); for (let i = 0; i < 12; i++) { x += pace; await S.frame(() => hand('pointermove', x, y, 1)); }
+    let A = K.grab();
+    for (let i = 0; i < frames; i++) { x += pace; await S.frame(() => hand('pointermove', x, y, 1)); const B = K.grab(); worst(w, K.beyond(A, B, { dx: pace }), () => ({ at: 'drag ' + i })); A = B; }
+    await S.frame(() => hand('pointerup', x, y, 0)); await S.frames(40);
+    return w;
+  };
+
+  /**
+   * The end of a drag: the hand stops, stays, and lets go, and the picture stands where it is. What changes from here on
+   * is the page's own doing (the painter of motion gives way to the painter of rest): the worst change of a cell in a frame.
+   */
+  D.stop = async (pace = 2) => {
+    const r = pane().getBoundingClientRect(), y = r.top + r.height * 0.5; let x = r.left + r.width * 0.4; const w = { max: 0, over: 0, frames: 0 };
+    await S.frame(() => hand('pointerdown', x, y, 1)); for (let i = 0; i < 14; i++) { x += pace; await S.frame(() => hand('pointermove', x, y, 1)); }
+    for (let i = 0; i < 24; i++) await S.frame(() => hand('pointermove', x, y, 1));   // (the pace's last, and the shutter's, gone by now)
+    let A = K.grab(), p = fn().disc.renderPath();
+    for (let i = 0; i < 40; i++) { await S.frame(i === 12 ? () => hand('pointerup', x, y, 0) : null); const B = K.grab(), p2 = fn().disc.renderPath(); worst(w, K.beyond(A, B, {}), () => ({ at: i, was: p, is: p2 })); A = B; p = p2; }
+    return w;
+  };
+
+  /** A turn of the pattern as a hand makes one, a frame at a time, 0 to 27: down, sixteen moves that gather speed, up, the glide. */
+  let at = null;
+  D.turn = (i) => {
+    if (i === 0) { const r = pane().getBoundingClientRect(); at = { x: r.left + r.width * 0.42, y: r.top + r.height * 0.55 }; return S.frame(() => hand('pointerdown', at.x, at.y, 1)); }
+    if (i > 17) return S.frame();
+    if (i === 17) return S.frame(() => hand('pointerup', at.x, at.y, 0));
+    const v = 9 * Math.min(1, i / 8) * (1 + 0.35 * Math.sin(0.9 * i)); at.x += v; at.y += 0.35 * v;
+    return S.frame(() => hand('pointermove', at.x, at.y, 1));
+  };
+}
+
+/**
+ * One turn, read from outside the page: the scripts' milliseconds of each frame in the thread's own time (what other
+ * work on the machine takes is not in them, nor a wait for the card), and what the turn made on the card. `cdp`: a
+ * session of the page's, its Performance domain enabled with timeDomain 'threadTicks'.
+ */
+export async function turnRead(page, cdp) {
+  const spent = async () => 1000 * (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ScriptDuration').value;
+  await page.evaluate(() => { window.__made.take(); });
+  const ms = []; let was = await spent();
+  for (let i = 0; i < 28; i++) { await page.evaluate((i) => window.__drive.turn(i), i); const is = await spent(); ms.push(is - was); was = is; }
+  return { ms, ...(await page.evaluate(() => window.__made.take())) };
+}

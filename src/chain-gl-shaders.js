@@ -216,6 +216,74 @@ void main() {
 
 export const DOT_FS = ribbonOrDotFS('in vec2 vLocalPx;', 'length(vLocalPx)');
 
+// ---- The bands' field (domain-gl.js, bakeField): for a picture of the disc, how far each place lies from the middle
+// line of a band, in the plane's own unit. The strips are the ribbons' own, as wide as the field is wanted (uReach);
+// the nearest of them is kept by blending with MIN, and each feature writes one channel (the colour mask). What the
+// distance is measured to is the piece of the line the strip was laid along, from vA to vB (the last corner of a
+// triangle says which), and not a place carried across the strip: in a bend the two triangles of a piece carry it
+// differently, and a thin band came out in beads.
+const bandFieldVS = (inputs, main) => `${GLSL_HEAD}${inputs}uniform vec2 uSize;
+${CHART_RIM_UNIFORMS}uniform float uReach;
+out vec2 vAt;
+flat out vec2 vA;
+flat out vec2 vB;
+${PROJ_GLSL}${NDC_GLSL}
+void lay(vec2 pos, vec2 a, vec2 b) {
+  vAt = (pos - uCenter) / uRpx;
+  vA = (a - uCenter) / uRpx;
+  vB = (b - uCenter) / uRpx;
+  gl_Position = toNdc(pos, uSize);
+}
+// (half as much again and two pixels: towards the middle of the disc the unit is larger)
+float wideAt(float k) { return 1.5 * uReach * k + 2.0; }
+void main() {
+${main}}`;
+
+export const BAND_FIELD_VS = bandFieldVS(`layout(location=0) in vec3 aPrev;
+layout(location=1) in vec3 aCurr;
+layout(location=2) in vec3 aNext;
+layout(location=3) in vec3 aMeta;
+layout(location=4) in vec3 aT0;
+layout(location=5) in vec3 aT1;
+layout(location=6) in vec3 aT2;
+`, `  mat3 T = mat3(aT0, aT1, aT2);
+  float kPrev, kCurr, kNext;
+  vec2 PPrev = proj(T * aPrev, kPrev), PCurr = proj(T * aCurr, kCurr), PNext = proj(T * aNext, kNext);
+  vec2 d1 = PCurr - PPrev, d2 = PNext - PCurr;
+  float l1 = length(d1), l2 = length(d2);
+  vec2 u1 = l1 > 1e-4 ? d1 / l1 : (l2 > 1e-4 ? d2 / l2 : vec2(1.0, 0.0));
+  vec2 u2 = l2 > 1e-4 ? d2 / l2 : u1;
+  if (aMeta.y < -0.5) u1 = u2;
+  else if (aMeta.y > 0.5) u2 = u1;
+  vec2 n1 = vec2(-u1.y, u1.x), sumN = n1 + vec2(-u2.y, u2.x);
+  float ln = length(sumN);
+  vec2 bn = ln > 1e-4 ? sumN / ln : n1;
+  float miter = min(1.8, 1.0 / max(0.35, dot(bn, n1)));
+  lay(PCurr + (bn * (aMeta.x * miter) + (aMeta.y > 0.5 ? u2 : u1) * aMeta.z) * wideAt(kCurr), PPrev, PCurr);
+`);
+
+export const BAND_FIELD_DOT_VS = bandFieldVS(`layout(location=0) in vec2 aCorner;
+layout(location=1) in vec3 aT0;
+layout(location=2) in vec3 aT1;
+layout(location=3) in vec3 aT2;
+uniform vec3 uPt;
+`, `  float k;
+  vec2 P = proj(mat3(aT0, aT1, aT2) * uPt, k);
+  lay(P + aCorner * wideAt(k), P, P);
+`);
+
+export const BAND_FIELD_FS = `${GLSL_HEAD}in vec2 vAt;
+flat in vec2 vA;
+flat in vec2 vB;
+out vec4 o;
+void main() {
+  vec2 ab = vB - vA;
+  vec2 foot = vA + ab * clamp(dot(vAt - vA, ab) / max(1e-12, dot(ab, ab)), 0.0, 1.0);
+  float r2 = (1.0 - dot(vAt, vAt)) * (1.0 - dot(foot, foot));
+  if (r2 <= 1e-9) discard;
+  o = vec4(2.0 * asinh(length(vAt - foot) / sqrt(r2)));
+}`;
+
 export const CONE_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aDot;
 layout(location=2) in vec4 aFill;

@@ -397,6 +397,75 @@ export function earClip2D(xs, ys) {
   return tris;
 }
 
+/**
+ * The triangles of a polygon, cut again so that none of them is long and thin: the side between two of them is laid
+ * along the other diagonal of the two, as long as a corner of the one lies inside the circle through the three of
+ * the other (Delaunay's rule, by Lawson's turns). T: the corners' numbers, three to a triangle, in place. The
+ * polygon's own sides are never touched, so the figure is the same; only its inside is cut another way.
+ *
+ * Why this rule: the points lie in the disc round the figure's own middle, and a chart draws every copy with
+ * straight sides. The charts and the motions take circles to circles. A triangle whose circle lies inside the disc
+ * keeps its sense under all of them, wherever the copy stands; one whose circle reaches past the rim is turned over
+ * somewhere, and there it lies outside the figure. A band has rungs of its own width under this rule, and each rung's
+ * circle is as small as the band.
+ */
+export function evenTris(T, xs, ys) {
+  const n = xs.length, E = T.length, nb = new Int32Array(E).fill(-1), seen = new Map();
+  const nextOf = (e) => (e % 3 === 2 ? e - 2 : e + 1);
+  for (let e = 0; e < E; e++) {
+    const a = T[e], b = T[nextOf(e)], key = a < b ? a * n + b : b * n + a, f = seen.get(key);
+    if (f === undefined) seen.set(key, e);
+    else { nb[e] = f; nb[f] = e; }
+  }
+  const todo = [];
+  for (let e = 0; e < E; e++) if (nb[e] > e) todo.push(e);
+  const join = (e, f) => { nb[e] = f; if (f >= 0) nb[f] = e; };
+  for (let guard = 64 * E + 64; todo.length && guard > 0; guard--) {
+    const e = todo.pop(), f = nb[e];
+    if (f < 0) continue;
+    const e1 = nextOf(e), e2 = nextOf(e1), f1 = nextOf(f), f2 = nextOf(f1);
+    const a = T[e], b = T[e1], c = T[e2], d = T[f2];
+    if (T[f] !== b || T[f1] !== a) continue;
+    const ax = xs[a] - xs[d], ay = ys[a] - ys[d], bx = xs[b] - xs[d], by = ys[b] - ys[d], cx = xs[c] - xs[d], cy = ys[c] - ys[d];
+    const aa = ax * ax + ay * ay, bb = bx * bx + by * by, cc = cx * cx + cy * cy;
+    const in1 = aa * (bx * cy - cx * by), in2 = bb * (cx * ay - ax * cy), in3 = cc * (ax * by - bx * ay);
+    if (!(in1 + in2 + in3 > 1e-9 * (Math.abs(in1) + Math.abs(in2) + Math.abs(in3)))) continue;
+    // (the two triangles abc and bad become adc and bcd)
+    const nf1 = nb[f1], ne2 = nb[e2], ne1 = nb[e1], nf2 = nb[f2];
+    const t = e - (e % 3), u = f - (f % 3);
+    T[t] = a; T[t + 1] = d; T[t + 2] = c;
+    T[u] = b; T[u + 1] = c; T[u + 2] = d;
+    join(t, nf1); join(t + 1, u + 1); join(t + 2, ne2); join(u, ne1); join(u + 2, nf2);
+    todo.push(t, t + 2, u, u + 2);
+  }
+  return T;
+}
+
+// (the last few polygons' triangles: the copies of one figure round its point, turned, lie alike, and the next one's
+// triangles are then known)
+const CUT_KEPT = 4;
+const cutKept = [];
+
+/** The triangles of any polygon run anticlockwise, for a chart that bends it: cut by its corners, then evened out. */
+export function cutFill(xs, ys) {
+  const n = xs.length;
+  for (let k = 0; k < cutKept.length; k++) {
+    const T = cutKept[k];
+    if (T.length !== 3 * (n - 2)) continue;
+    let lies = true;
+    for (let t = 0; t < T.length && lies; t += 3) {
+      const a = T[t], b = T[t + 1], c = T[t + 2];
+      lies = (xs[b] - xs[a]) * (ys[c] - ys[a]) - (ys[b] - ys[a]) * (xs[c] - xs[a]) > 1e-12;
+    }
+    if (!lies) continue;
+    if (k) { cutKept.splice(k, 1); cutKept.unshift(T); }
+    return evenTris(T.slice(), xs, ys);
+  }
+  const T = evenTris(earClip2D(xs, ys), xs, ys);
+  if (T.length === 3 * (n - 2)) { cutKept.unshift(T); if (cutKept.length > CUT_KEPT) cutKept.pop(); }
+  return T;
+}
+
 export const ID3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 function hypDist3(a, b) {
@@ -630,7 +699,7 @@ export function buildHypFillMeshData(poly) {
       for (let j = start; j < end; j++) tri(j < mid ? a : b, ring[j], ring[(j + 1) % N]);
     }
   } else {
-    const tris = earClip2D(xs, ys);
+    const tris = cutFill(xs, ys);
     for (let t = 0; t < tris.length; t += 3) {
       const a = ring[tris[t]], b = ring[tris[t + 1]], c = ring[tris[t + 2]];
       pushV(a, a, 0, 1); pushV(b, b, 0, 1); pushV(c, c, 0, 1);
@@ -700,11 +769,17 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
     if (!poly || poly.length < 3) continue;
     // A LADDER (motifs.js, buildCommaPoly): the outline's point k stands across the figure from its point n - 1 - k.
     // Such a figure is cut into triangles rung by rung, and no triangle has a side longer than the figure is wide.
-    // Any other is cut by its corners (earClip2D), as they lie in the disc round its own middle; a comma, which is
-    // no star, then had triangles with a side as long as itself, and such a triangle is not that triangle in the
-    // half plane or far from the middle: a straight facet stood across the comma's hollow side, the larger the
-    // closer he looked (his note of Fri 11 Dec 2026, 15:38, of 23∞ in the half plane at five times: "I just zoomed
-    // in on the commas visualization and it looks a little blocky").
+    // Cut by its corners alone (earClip2D), as they lie in the disc round its own middle, a comma, which is no
+    // star, had triangles with a side as long as itself, and such a triangle is not that triangle in the half plane
+    // or far from the middle: a straight facet stood across the comma's hollow side, the larger the closer he
+    // looked (his note of Fri 11 Dec 2026, 15:38, of 23∞ in the half plane at five times: "I just zoomed in on the
+    // commas visualization and it looks a little blocky").
+    // ANY OTHER (a scroll, a plank) is cut by its corners and then evened out (cutFill), so that no chart and no
+    // motion turns a triangle over. Until Sat 12 Dec 2026 it was cut by its corners alone: a facet of the dark
+    // under-figure stood across a scroll's coil, another one in every copy and another at every place, so that it
+    // came and went as the picture was zoomed or moved (his note of Fri 11 Dec 2026, 22:04, of oo in the Scrolls:
+    // "my current, twist, twisty thingy, it's rendered, unevenly. … If I zoom out, the, the, the outline of the
+    // thing just appears and disappears").
     const ladder = poly.half > 0 && poly.length === 2 * poly.half;
     // (a ladder keeps all its points, so that they stay in pairs; its curve has half as many pieces a point)
     const keep = smooth && !ladder ? commaRoundKeep(poly, isHyp) : null;
@@ -770,7 +845,7 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true) {
       if (nl > 1e-5) { nx /= nl; ny /= nl; } else { nx = enx[i]; ny = eny[i]; }
       out3[i] = liftPt(xs[i] + eps * nx, ys[i] + eps * ny);
     }
-    const tris = ladder ? ladderTris(N, smooth && m >= 3, turned) : earClip2D(xs, ys);
+    const tris = ladder ? ladderTris(N, smooth && m >= 3, turned) : cutFill(xs, ys);
     for (let t = 0; t < tris.length; t += 3) {
       const a = tris[t], b = tris[t + 1], c = tris[t + 2];
       pushV(pts3[a], pts3[a], 0, 1);
@@ -895,11 +970,6 @@ export function blurOnsetRamp(travelPx, minPx = 1.5, spanPx = 1.75) {
   const r = Math.min(1, Math.max(0, (travelPx - minPx) / spanPx));
   return r * r * (3 - 2 * r);
 }
-
-/** Scale uWmax into canonical Euclidean bake pixels so baked ribbons retain screen CSS thickness (e.g. o chain/plane on Play). */
-export const euclidBakeZoomOf = (zoom, scaleE, srgb, clear, baseScale = 180) => (
-  srgb && clear !== false ? Math.max(zoom, scaleE / baseScale) : zoom
-);
 
 /**
  * The scale of tier i (0, 1, 2) on a canvas of `dpr` device pixels to the CSS pixel, on top of `cap` (the blur's own

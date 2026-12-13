@@ -27,7 +27,7 @@ import { projectInto } from './chart.js';
 import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
 import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
-import { buildClocks, clockCopies, clockPhase, clockColour, fillRungs, fillShare, SCROLLS, CLOCK_NODES, CLOCK_PERIOD } from './clocks.js';
+import { buildClocks, clockCopies, clockPhase, clockColour, fillRungs, fillShare, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge } from './clocks.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
@@ -36,17 +36,17 @@ import { exposureSpan } from './chain-gl-geom.js';
 // picture stands or moves: his note of Fri 11 Dec 2026, 11:54, "when I'm scrolling things are appearing and
 // disappearing", was also the copies that the first version left out while the picture moved.
 const MOST = 2400;          // copies drawn at most
-const DOT_PX = 4.2;         // a scroll smaller than this is a round dot
+// (a scroll smaller than CLOCK_DOT, 4.2 px, is a round dot, one of CLOCK_WHOLE, 6 px, or more the scroll alone; its
+// outline grows from nothing at 5 px to its whole strength at CLOCK_EDGED, 8.5 px: clocks.js, clockBody and clockEdge)
 const DOT_FULL = 1.7;       // a dot is at its full strength from this size on, and fades away below it
 const LEAST_PX = 0.5;       // nothing smaller than this is drawn, nor walked beyond: a dot is gone by here
-const SMALL_PX = 8;         // a scroll smaller than this has a fainter outline
-const TINY_PX = 6;          // ... and one smaller than this, none: its tint and its colour alone
+const SIZES = 24;           // a canvas fills a path in one strength: the scrolls from CLOCK_DOT to CLOCK_EDGED are laid by size, in this many steps
 const FLAT_PX = 14;         // a scroll smaller than this is drawn with straight sides: its points are under a pixel and a half apart
 const FIT_PX = 48;          // a scroll smaller than this may be carried to the screen by six of its places (see `fit`)
 const FIT_TOL = 0.3;        // ... where that puts a seventh place within this many pixels of where the chart does
 const SLID_PX = 9;          // a scroll smaller than this, which that map bends by less than SLID_BEND of its reach, is laid as the
 const SLID_BEND = 0.1;      // scroll's own outline, stretched and slid (under a pixel off at its tips, on a figure 18 pixels across at most)
-const FADES = 6;            // how many strengths a dot can have
+const FADES = 16;           // how many strengths a dot can have
 const WALK_PAD = 140;       // the copies are walked this far beyond the picture's edge, and down to WALK_LEAST of the least
 const WALK_LEAST = 0.7;     // size drawn, so that the walk need not be made again until the picture has moved by REWALK_PX
 const REWALK_PX = WALK_PAD / 2;
@@ -63,7 +63,10 @@ const onH = (q) => [q[0], q[1], Math.sqrt(1 + q[0] * q[0] + q[1] * q[1])];
 const fix0 = (kind, q) => (kind === 'H' ? onH(q) : q);
 
 /** Which of the scroll's outlines a scroll of this reach (css pixels) is drawn with: SCROLLS[1] (72 points along its line) down to SCROLLS[4] (12). */
-const lodOf = (px) => (px > 48 ? 1 : px >= 9 ? 2 : px >= TINY_PX ? 3 : 4);
+const lodOf = (px) => (px > 48 ? 1 : px >= 9 ? 2 : px >= CLOCK_WHOLE ? 3 : 4);
+/** Which of the SIZES steps a scroll of this reach is laid in, and the reach that stands for the step. */
+const sizeOf = (px) => Math.max(0, Math.min(SIZES - 1, Math.floor((SIZES * (px - CLOCK_DOT)) / (CLOCK_EDGED - CLOCK_DOT))));
+const sizePx = (b) => CLOCK_DOT + ((b + 0.5) * (CLOCK_EDGED - CLOCK_DOT)) / SIZES;
 
 /**
  * How a point of the picture's model goes to the screen, with nothing made on the way.
@@ -77,20 +80,31 @@ const lodOf = (px) => (px > 48 ? 1 : px >= 9 ? 2 : px >= TINY_PX ? 3 : 4);
  *   limb             { cx, cy, R }: the circle a globe ends at, or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
  *   period           where the chart shows the plane over and over along x (the unrolled rosette), that step in pixels; else 0
+ *   reach(P, x, r, k) how far from its own place P x a scroll may reach on the screen, at most, where it reaches r in
+ *                    the model and the chart has k pixels to a unit there. More than r k where the chart shows things
+ *                    larger towards the middle: a scroll whose middle is r k outside the picture may still stand in it
+ *                    with a good part of itself, and went out (and came in) in one frame while he zoomed (his note of
+ *                    Fri 11 Dec 2026, 22:04: it "just appears and disappears").
  * The pane's own projections (chart.js, sphere-chart.js, euclid-chart.js), read once for the frame. null where the
  * pane has none of them.
  */
-function carrier(disc, kind) {
+export function carrier(disc, kind) {
   const fine = (out) => Number.isFinite(out[0]) && Number.isFinite(out[1]) && Math.abs(out[0]) < 1e5 && Math.abs(out[1]) < 1e5;
   const t = [0, 0, 0];
   const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
   const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
-  const base = { put: null, space, pieces: false, limb: null, peirce: null, period: 0 };
+  const base = { put: null, space, pieces: false, limb: null, peirce: null, period: 0, reach: (P, x, r, k) => r * k };
   // (a point behind a limb: the point of the limb it is hidden behind)
   const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
   if (kind === 'H' && typeof disc.hypGeom === 'function') {
     const G = disc.hypGeom();
-    return { ...base, put: (P, x, out) => { at(P, x); t[2] = Math.sqrt(1 + t[0] * t[0] + t[1] * t[1]); projectInto(G, t, out); out[3] = 1; return fine(out) ? 1 : 0; } };
+    // (a step s towards the middle makes things e^s larger at most: in the disc, in the half-plane, and, for the
+    // larger of its two scales, which is k √z at the height z, in Klein's chart)
+    const reach = (P, x, r, k) => {
+      const far = k * (Math.exp(r) - 1);
+      return G.chartId === 2 ? far * Math.sqrt(Math.max(1, P[6] * x[0] + P[7] * x[1] + P[8] * x[2])) : far;
+    };
+    return { ...base, reach, put: (P, x, out) => { at(P, x); t[2] = Math.sqrt(1 + t[0] * t[0] + t[1] * t[1]); projectInto(G, t, out); out[3] = 1; return fine(out) ? 1 : 0; } };
   }
   if (kind === 'S' && typeof disc.sphereGeom === 'function') {
     const G = disc.sphereGeom(), chart = disc.sphereChart;
@@ -152,7 +166,12 @@ function carrier(disc, kind) {
       };
     }
     const period = G.chartId === 4 ? TAU * G.lpScale : 0;
-    return { ...base, period, put: (P, x, out) => { at(P, x); projectEuclidInto(G, t, out); out[3] = 1; return fine(out) && out[2] > 0 ? 1 : 0; } };
+    // (the plane as a disc: its larger scale, across the way to the middle, at the nearest place the scroll reaches)
+    const reach = G.chartId === 1 ? (P, x, r) => {
+      at(P, x);
+      return (r * G.Rpx) / Math.hypot(G.projR, Math.max(0, Math.hypot(t[0], t[1]) - r));
+    } : base.reach;
+    return { ...base, period, reach, put: (P, x, out) => { at(P, x); projectEuclidInto(G, t, out); out[3] = 1; return fine(out) && out[2] > 0 ? 1 : 0; } };
   }
   if (kind === 'E') {
     // (the plane as it lies: a place and a scale, read off two points)
@@ -399,6 +418,16 @@ export function createClocksView(deps) {
     return { toPicM: V, toPieceM: Vi, toPic: (x) => apply3(V, x), toPiece: (p) => apply3(Vi, p) };
   }
 
+  /** The arrays of points of a layout that is done with, for the next one to use. */
+  function giveBack(L) {
+    if (L) for (const lists of [L.items, L.flats, ...L.faint]) for (const list of lists) for (const it of list || []) for (const a of [it.pts, it.pts3]) {
+      if (!a) continue;
+      let b = spare.get(a.length);
+      if (!b) spare.set(a.length, (b = []));
+      if (b.length < 4000) b.push(a);
+    }
+  }
+
   /**
    * The copies and their places on the screen for the picture as it is now: { W, H, dark, kind } with `laid` set,
    * or null where there is nothing to draw. The places are worked out once for a view and kept while it stands;
@@ -517,7 +546,9 @@ export function createClocksView(deps) {
         }
         const was = walked, list = clockCopies(set, wanted, seed, MOST, kind === 'H' ? neighbourhood : null);
         const cam = kind === 'H' && deps.cameraMark ? deps.cameraMark() : null;
-        walked = { stand, set, ref, list, chartKey, cut: list.cut ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
+        // (on the plane as it lies every copy is one size, and a size to go by would leave out all of them at once: in a
+        // picture under 370 px the finest wallpapers had no scroll at all at the least zoom. The walk stops at the farthest there)
+        walked = { stand, set, ref, list, chartKey, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
         if (kind === 'H' && disc.chart === 'uhp') {
           // The horizon itself has no finite inverse. Step just inside
           // the chart, past the v = .004 numerical limit of unproject.
@@ -592,15 +623,14 @@ export function createClocksView(deps) {
       laidKey = key; laidSet = set;
       // (the last layout's arrays of points are used again: while the picture is dragged a layout is made at every
       // frame, and hundreds of new arrays a frame are work for the browser's own housekeeping)
-      if (laid) for (const lists of [laid.items, laid.flats]) for (const list of lists) for (const it of list) {
-        if (it.pts) { const k = it.pts.length; let b = spare.get(k); if (!b) spare.set(k, (b = [])); if (b.length < 4000) b.push(it.pts); }
-        if (it.pts3) { const k = it.pts3.length; let b = spare.get(k); if (!b) spare.set(k, (b = [])); if (b.length < 4000) b.push(it.pts3); }
-      }
+      giveBack(laid);
       const N0 = set.N, rim = Math.max(W, H), P2 = !mesh && typeof Path2D === 'function';
       const mk = () => (P2 ? new Path2D() : null);
       laid = {
-        // (both: scrolls drawn whole, filled and stroked; small: the same, smaller than SMALL_PX; fill and edge: the pieces of scrolls drawn in pieces)
-        both: mk(), small: mk(), tiny: mk(), fill: mk(), edge: mk(), pole: mk(), poled: false, items: Array.from({ length: N0 }, () => []),
+        // (both: scrolls drawn whole, filled and stroked; fill and edge: the pieces of scrolls drawn in pieces; sizes: the
+        // same three for the scrolls smaller than CLOCK_EDGED, one set for each step of their size; faint: for each kind
+        // of copy, the scrolls drawn in pieces that are not all there yet, by that step)
+        both: mk(), sizes: [], fill: mk(), edge: mk(), pole: mk(), poled: false, items: Array.from({ length: N0 }, () => []), faint: Array.from({ length: N0 }, () => []),
         // (the scrolls drawn with straight sides, by kind of copy: their full parts change by a fraction of a pixel
         // from frame to frame, and are kept as one path for each kind while that fraction is small: see paint)
         flats: Array.from({ length: N0 }, () => []), flatKept: Array.from({ length: N0 }, () => null),
@@ -608,7 +638,7 @@ export function createClocksView(deps) {
         slid: Array.from({ length: N0 }, () => []),
         instances: mesh && C.rigid ? Array.from({ length: N0 }, () => []) : null,
         mesh, dotList: mesh ? Array.from({ length: N0 }, () => []) : null,
-        dots: Array.from({ length: N0 }, () => Array.from({ length: FADES }, mk)), drawn: 0, dotted: 0, fitted: 0, parts: 0,
+        dots: Array.from({ length: N0 }, () => []), drawn: 0, dotted: 0, fitted: 0, parts: 0,
         frames: 0, stamp: ++stamps, leastPx,
       };
       const f = new Float64Array(14), o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0], canon = canonPaths(), co = new Float64Array(12);
@@ -616,10 +646,19 @@ export function createClocksView(deps) {
       // (Peirce's square: the outlines in the square's own plane stay while the sphere is not turned; a drag there slides the tiles)
       const liftKey = peirce ? F.toPicM.map((x) => x.toFixed(6)).join(',') : '';
       if (peirce && (!lifts || lifts.key !== liftKey || lifts.set !== set)) lifts = { key: liftKey, set, of: new Map() };
-      const dotAt = (vi, sx, sy, px) => {
-        // (a round dot, half the scroll's reach across at least; under dotFull it fades, in FADES steps, and is gone at leastPx)
-        const fade = Math.max(0, Math.min(FADES - 1, Math.floor((FADES * (px - leastPx)) / (dotFull - leastPx))));
-        const path = laid.dots[vi][fade], r = Math.max(0.6, 0.5 * px);
+      // (where a scroll of this size is laid: with all the others, or with those of its own step)
+      const laidIn = (px) => {
+        if (px >= CLOCK_EDGED || mesh) return laid;
+        const b = sizeOf(px);
+        return laid.sizes[b] || (laid.sizes[b] = { both: mk(), fill: mk(), edge: mk(), body: clockBody(sizePx(b)), line: limb ? clockBody(sizePx(b)) : clockEdge(sizePx(b)) });
+      };
+      // (a scroll drawn in pieces that is not all there yet has its full part filled in its own strength)
+      const itemsOf = (vi, px) => { if (mesh || px >= CLOCK_WHOLE) return laid.items[vi]; const b = sizeOf(px), kind = laid.faint[vi]; return kind[b] || (kind[b] = []); };
+      const dotR = (px) => Math.max(0.6, 0.5 * px);
+      const dotAt = (vi, sx, sy, px, strength) => {
+        // (a round dot, half the scroll's reach across at least, in one of FADES strengths)
+        const fade = Math.max(0, Math.min(FADES - 1, Math.ceil(FADES * strength) - 1)), kind = laid.dots[vi];
+        const path = kind[fade] || (kind[fade] = mk()), r = dotR(px);
         if (mesh) laid.dotList[vi].push(sx, sy, r, (fade + 1) / FADES);
         if (path) { path.moveTo(sx + r, sy); path.arc(sx, sy, r, 0, TAU); }
         laid.dotted++;
@@ -634,21 +673,25 @@ export function createClocksView(deps) {
         if (!st0 || o4[3] < behind) continue;
         const sx = o4[0], sy = o4[1], px = set.r * o4[2];
         if (!(px >= leastPx)) continue;
-        if (!C.pieces && !C.period && (sx < -px || sx > W + px || sy < -px || sy > H + px)) continue;
-        if (px < DOT_PX) {
-          if (st0 !== 1) continue;
+        if (!C.pieces && !C.period && (sx < 0 || sx > W || sy < 0 || sy > H)) {
+          const far = C.reach(T, c.p, set.r, o4[2]);
+          if (sx < -far || sx > W + far || sy < -far || sy > H + far) continue;
+        }
+        // (a dot alone under CLOCK_DOT, and gone at leastPx; from there to CLOCK_WHOLE it goes as its scroll comes)
+        const body = clockBody(px), dot = body < 1 && st0 === 1 ? (1 - body) * Math.min(1, (px - leastPx) / (dotFull - leastPx)) : 0;
+        if (dot > 0 && !(laid.instances && body > 0)) {
           if (peirce) {
             // (a dot in every tile that shows it: the tiles of one kind are slid copies, those of the other turned half round)
             peirceOf((C.space(T, c.p, q3), q3), zb);
             for (const tl of tiles) {
               const x = peirce.cx + peirce.S * ((tl.even ? tl.m * PEIRCE_TILE + zb[0] : tl.m * PEIRCE_TILE - zb[0]) + peirce.ox), y = peirce.cy - peirce.S * ((tl.even ? tl.n * PEIRCE_TILE + zb[1] : tl.n * PEIRCE_TILE - zb[1]) + peirce.oy);
-              if (x > -px && x < W + px && y > -px && y < H + px) dotAt(c.vi, x, y, px);
+              if (x > -px && x < W + px && y > -px && y < H + px) dotAt(c.vi, x, y, px, dot);
             }
           } else if (C.period) {
-            for (let x = sx - Math.ceil((sx + px) / C.period) * C.period; x < W + px; x += C.period) if (x > -px) dotAt(c.vi, x, sy, px);
-          } else dotAt(c.vi, sx, sy, px);
-          continue;
+            for (let x = sx - Math.ceil((sx + px) / C.period) * C.period; x < W + px; x += C.period) if (x > -px) dotAt(c.vi, x, sy, px, dot);
+          } else dotAt(c.vi, sx, sy, px, dot);
         }
+        if (!(body > 0)) continue;
         const P = inPic(c.M);
         if (laid.instances) {
           // On the ordinary plane, each copy of a given phase is an
@@ -660,6 +703,7 @@ export function createClocksView(deps) {
           if (!copies.length) {
             const mat = { a: px, b: 0, c: 0, d: px, e: 0, f: 0 };
             laid.slid[c.vi].push({ lod: px > 240 ? 0 : lodOf(px), px, mat });
+            if (dot > 0) laid.dotList[c.vi].push(0, 0, dotR(px), dot);
           }
           copies.push(a, (o4[0] - sx) / px, sx, b, (o4[1] - sy) / px, sy);
           laid.drawn++; laid.fitted++;
@@ -693,7 +737,7 @@ export function createClocksView(deps) {
               // a frame.
               if (miss <= FIT_TOL && px < SLID_PX && canon && Math.abs(co[3]) + Math.abs(co[4]) + Math.abs(co[5]) < SLID_BEND * px && Math.abs(co[9]) + Math.abs(co[10]) + Math.abs(co[11]) < SLID_BEND * px) {
                 const mat = { a: co[1], b: co[7], c: co[2], d: co[8], e: co[0], f: co[6] };
-                const path = px < TINY_PX ? laid.tiny : px < SMALL_PX ? laid.small : laid.both;
+                const path = laidIn(px).both;
                 if (path) path.addPath(canon[lod], mat);
                 laid.slid[c.vi].push({ lod, mat, px });
                 laid.drawn++; laid.fitted++;
@@ -724,7 +768,7 @@ export function createClocksView(deps) {
           if (!ok) { const b = spare.get(2 * n); if (b) b.push(pts); else spare.set(2 * n, [pts]); continue; }
           const flat = px < FLAT_PX;
           const lay = (q) => {
-            const path = px < TINY_PX ? laid.tiny : px < SMALL_PX ? laid.small : laid.both;
+            const path = laidIn(px).both;
             if (path) { if (flat) flatAll(path, q, n); else smoothAll(path, q, n); }
             (flat ? laid.flats : laid.items)[c.vi].push({ lod, px, pts: q, runs: [0, SCROLLS[lod].rl.length - 1], flat });
             laid.drawn++;
@@ -861,13 +905,13 @@ export function createClocksView(deps) {
             if (Math.max(xa, xb) < 0 || Math.min(xa, xb) > W || Math.max(ya, yb) < 0 || Math.min(ya, yb) > H) continue;
             const pts = take(2 * n);
             for (let i = 0; i < n; i++) { pts[2 * i] = bx + kx * L[2 * i]; pts[2 * i + 1] = by + ky * L[2 * i + 1]; }
-            const runs = layPieces(laid, M, pts, null, far, LL.near);
+            const runs = layPieces(laidIn(px), M, pts, null, far, LL.near);
             if (!runs.length) continue;
-            laid.items[c.vi].push({ lod, px, pts, runs });
+            itemsOf(c.vi, px).push({ lod, px, pts, runs });
             laid.drawn++;
           }
           if (cellsOn.length) {
-            const cs = Float32Array.from(cellsOn), g = laid.fill, e = laid.edge;
+            const cs = Float32Array.from(cellsOn), { fill: g, edge: e } = laidIn(px);
             for (let q = 0; q < cs.length; q += 12) {
               if (Math.abs(cs[q] - cs[q + 4]) + Math.abs(cs[q + 1] - cs[q + 5]) > far) { cs[q + 8] = cs[q + 9] = -1; continue; }   // (a cell the chart tears: left out)
               if (e && cs[q + 10]) { e.moveTo(cs[q], cs[q + 1]); e.lineTo(cs[q + 2], cs[q + 3]); }
@@ -878,7 +922,7 @@ export function createClocksView(deps) {
               for (let v = 0; v < 8; v += 2) { const dx = cs[q + v] - mx, dy = cs[q + v + 1] - my, l = Math.sqrt(dx * dx + dy * dy) || 1; cs[q + v] += (0.8 * dx) / l; cs[q + v + 1] += (0.8 * dy) / l; }
               if (g) { g.moveTo(cs[q], cs[q + 1]); g.lineTo(cs[q + 2], cs[q + 3]); g.lineTo(cs[q + 4], cs[q + 5]); g.lineTo(cs[q + 6], cs[q + 7]); }
             }
-            laid.items[c.vi].push({ lod, px, cells: cs, kept: null });
+            itemsOf(c.vi, px).push({ lod, px, cells: cs, kept: null });
           }
           continue;
         }
@@ -903,22 +947,23 @@ export function createClocksView(deps) {
           const use3d = !!(pts3 && (!whole || set.r >= 0.45));
           if (pts3 && !use3d) { const b3 = spare.get(3 * n); if (b3) b3.push(pts3); else spare.set(3 * n, [pts3]); }
           const it = { lod, px, pts, pts3: use3d ? pts3 : null, runs: [0, M.rl.length - 1], back: whole ? null : back, limb };
-          if (!mesh && !whole) layLimb(laid, M, it);
-          if (whole && laid.fill) {
+          const L = laidIn(px);
+          if (!mesh && !whole) layLimb(L, M, it);
+          if (whole && L.fill) {
             // A fully visible globe scroll has the same cubic outline for its empty band and its edge.
             // Start at the same tip and keep each in drawing order so translucent neighbours blend once.
             const path = new Path2D();
             smoothRun(path, pts, n, M.tip, M.tip + n, true);
-            laid.fill.addPath(path);
-            laid.edge.addPath(path);
+            L.fill.addPath(path);
+            L.edge.addPath(path);
           }
-          laid.items[c.vi].push(it);
+          itemsOf(c.vi, px).push(it);
           laid.drawn++;
           continue;
         }
-        const runs = layPieces(laid, M, pts, back, chart === 'lambert' ? 0.65 * limb.R : 4 * rim);
+        const runs = layPieces(laidIn(px), M, pts, back, chart === 'lambert' ? 0.65 * limb.R : 4 * rim);
         if (!runs.length) continue;
-        laid.items[c.vi].push({ lod, px, pts, runs });
+        itemsOf(c.vi, px).push({ lod, px, pts, runs });
         laid.drawn++;
       }
     }
@@ -1050,16 +1095,27 @@ export function createClocksView(deps) {
     // sixty times a second: his note of Fri 11 Dec 2026, 11:48, the Clocks jerking on his phone). While it moves
     // they are drawn straight, since the next frame has other places.
     g.lineJoin = 'round'; g.lineCap = 'round';
-    const emptyInk = dark ? 'rgba(255,255,255,0.10)' : 'rgba(20,30,45,0.09)';
+    const tint = (a) => (dark ? `rgba(255,255,255,${a})` : `rgba(20,30,45,${a})`), emptyA = dark ? 0.10 : 0.09, lineA = dark ? 0.42 : 0.5;
     const edges = (h) => {
-      h.lineJoin = 'round'; h.lineCap = 'round'; h.lineWidth = 1;
-      h.strokeStyle = dark ? 'rgba(255,255,255,0.42)' : 'rgba(20,30,45,0.5)';
-      if (laid.both) h.stroke(laid.both);
-      if (laid.edge) h.stroke(laid.edge);
-      if (laid.small) { h.strokeStyle = dark ? 'rgba(255,255,255,0.26)' : 'rgba(20,30,45,0.32)'; h.lineWidth = 0.75; h.stroke(laid.small); }
+      h.lineJoin = 'round'; h.lineCap = 'round';
+      for (const s of [laid, ...laid.sizes]) {
+        const line = s === laid ? 1 : s ? s.line : 0;
+        if (!(line > 0)) continue;
+        h.strokeStyle = tint(lineA * line); h.lineWidth = 0.75 + 0.25 * line;
+        if (s.both) h.stroke(s.both);
+        if (s.edge) h.stroke(s.edge);
+      }
     };
     // (laid.pole: a scroll that lies over a globe's far point, drawn inside out; see layLimb)
-    const empties = (h) => { h.fillStyle = emptyInk; if (laid.both) h.fill(laid.both); if (laid.small) h.fill(laid.small); if (laid.tiny) h.fill(laid.tiny); if (laid.fill) h.fill(laid.fill); if (laid.poled) h.fill(laid.pole, 'evenodd'); };
+    const empties = (h) => {
+      for (const s of [laid, ...laid.sizes]) {
+        if (!s) continue;
+        h.fillStyle = tint(emptyA * (s === laid ? 1 : s.body));
+        if (s.both) h.fill(s.both);
+        if (s.fill) h.fill(s.fill);
+        if (s.poled) h.fill(s.pole, 'evenodd');
+      }
+    };
     let kept = false;
     if (!still && layers && laid.frames > 0 && laid.both && (under || (under = layer())) && (over || (over = layer()))) {
       const dpr = canvas.width / Math.max(1, W), keepKey = laid.stamp + '|' + (dark ? 1 : 0) + '|' + canvas.width + 'x' + canvas.height;
@@ -1083,31 +1139,33 @@ export function createClocksView(deps) {
     }
     if (kept) g.drawImage(under, 0, 0, W, H); else empties(g);
     for (let v = 0; v < N; v++) {
-      const k = cls[v], items = laid.items[v] || [], dotsV = laid.dots[v], flats = laid.flats[v] || [], slid = laid.slid[v] || [];
+      const k = cls[v], dotsV = laid.dots[v], flats = laid.flats[v] || [], slid = laid.slid[v] || [];
       if ((flats.length || slid.length) && typeof Path2D === 'function') {
         // The small scrolls of this kind, drawn with straight sides. Their fronts move a fraction of a pixel a
         // frame (the largest of them is FLAT_PX in reach, some fifty pixels of band, which the colour runs along in
         // three seconds), so their full parts are worked out once for each hundred-and-twentieth of the period
         // and filled from one kept path until the next: while the picture stands, one frame in three.
+        // (one path for the scrolls that are all there, the last, and one for each step of size below them)
         const stepKey = Math.floor(120 * k.ph);
         let kp = laid.flatKept[v];
         if (!kp || kp.step !== stepKey) {
-          const path = new Path2D();
+          const paths = [], into = (px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
           for (const it of flats) {
             const span = k.span[it.lod];
-            if (span && span[1] > span[0] + 1e-9) band(path, it, SCROLLS[it.lod], span[0], span[1], 0, SCROLLS[it.lod].rl.length - 1);
+            if (span && span[1] > span[0] + 1e-9) band(into(it.px), it, SCROLLS[it.lod], span[0], span[1], 0, SCROLLS[it.lod].rl.length - 1);
           }
           if (slid.length) {
             // (the full part of the scroll's own outline, once for each fineness, then stretched and slid to every such scroll)
             const own = SCROLLS.map((M, lod) => { const span = k.span[lod]; if (!span || !(span[1] > span[0] + 1e-9)) return null; const q = new Path2D(); band(q, { pts: canonPoints()[lod], flat: true }, M, span[0], span[1], 0, M.rl.length - 1); return q; });
-            for (const it of slid) if (own[it.lod]) path.addPath(own[it.lod], it.mat);
+            for (const it of slid) if (own[it.lod]) into(it.px).addPath(own[it.lod], it.mat);
           }
-          kp = laid.flatKept[v] = { step: stepKey, path };
+          kp = laid.flatKept[v] = { step: stepKey, paths };
         }
-        g.fillStyle = css(k.ink, 1);
-        g.fill(kp.path);
+        for (let b = 0; b <= SIZES; b++) if (kp.paths[b]) { g.fillStyle = css(k.ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(kp.paths[b]); }
       }
-      if (items.length) {
+      for (let b = -1; b < laid.faint[v].length; b++) {
+        const items = b < 0 ? laid.items[v] : laid.faint[v][b], ink = css(k.ink, b < 0 ? 1 : clockBody(sizePx(b)));
+        if (!items || !items.length) continue;
         let over0 = null, kept0 = null;
         g.beginPath();
         for (const it of items) {
@@ -1153,7 +1211,7 @@ export function createClocksView(deps) {
             band(g, it, M, lo, hi, runs[r], runs[r + 1]);
           }
         }
-        g.fillStyle = css(k.ink, 1);
+        g.fillStyle = ink;
         g.fill();
         if (kept0) for (const path of kept0) g.fill(path);
         for (let q = 0; over0 && q < over0.length; q += 4) {
@@ -1187,7 +1245,7 @@ export function createClocksView(deps) {
       ...last, mesh: laid.mesh, copies: pr.copies, drawn: laid.drawn, dots: laid.dotted, fitted: laid.fitted, ms: now() - pr.t1, kind, problem: '', t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r,
       least: laid.leastPx, cut: walked ? walked.cut : 0, pops, popLast, lost, baked: baked > 0, kept,
       // (how the scrolls were laid: stretched copies of the one outline, straight-sided point by point, curved)
-      laidAs: [laid.slid.reduce((a, l) => a + l.length, 0), laid.flats.reduce((a, l) => a + l.length, 0), laid.items.reduce((a, l) => a + l.length, 0)],
+      laidAs: [laid.slid, laid.flats, [...laid.items, ...laid.faint.flat()]].map((lists) => lists.reduce((a, l) => a + (l ? l.length : 0), 0)),
       // (where a frame's time goes: finding the copies, their places on the screen, the drawing)
       parts: [pr.tWalk - pr.t1, pr.tLay - pr.tWalk, now() - tLay],
       classes: cls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ink: k.ink.map((x) => Math.round(255 * x)) })),
@@ -1212,13 +1270,16 @@ export function createClocksView(deps) {
   }
   // A native source has the same opaque stage and full resolution as
   // paintInto. Canvas remains the fallback for other charts and contexts.
-  function paintMesh(gl, dst, w, h, flip = false) {
+  function meshOnto(size, gl, dst, w, h, flip) {
     if (!on || !gl.createVertexArray) return false;
-    const size = paneSize();
     const pr = prepare(size, true);
     if (!pr) return false;
     const bg = groundBehind(pr.dark).match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
-    if (!bg || !paint(null, pr, false, { gl, dst, w, h, flip, bg: bg.slice(1).map(Number) })) return false;
+    return !!bg && paint(null, pr, false, { gl, dst, w, h, flip, bg: bg.slice(1).map(Number) });
+  }
+  function paintMesh(gl, dst, w, h, flip = false) {
+    const size = paneSize();
+    if (!meshOnto(size, gl, dst, w, h, flip)) return false;
     clear(size, true);
     if (!flip) {
       shutter.hide();
@@ -1323,8 +1384,19 @@ export function createClocksView(deps) {
 
   // On WebKit, linking both programs and checking the multisample target
   // on the first drag can cost two frames. Prepare them in separate idle
-  // turns, without changing clock time or revealing either canvas.
-  let warmTimer = 0;
+  // turns, without changing clock time or revealing either canvas. And in a
+  // third the moving picture itself, once for a surface, a chart and a size:
+  // its first laying took 10 to 15 ms more than the next ones (new arrays,
+  // code not run before), and it was the first turn that paid them (his note
+  // of Fri 11 Dec 2026, 11:24: "I rotated and there was some jitteriness in
+  // the beginning").
+  let warmTimer = 0, rehearsed = {};
+  /** The mesh of the picture as it stands, onto a picture nobody sees. What stands on the canvases, and its layout, stay. */
+  function rehearse(gl, dst, w, h) {
+    const keep = [laid, laidKey, laidSet, last];
+    laid = null;
+    try { return meshOnto(paneSize(), gl, dst, w, h, false); } finally { giveBack(laid); [laid, laidKey, laidSet, last] = keep; }
+  }
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
   }
@@ -1338,22 +1410,28 @@ export function createClocksView(deps) {
     const source = sphere ? canvas : disc.canvas;
     const { width, height } = source;
     const mesh = !sphere || width * height >= 1_000_000;
-    function warm(second) {
+    const scene = [width, height, disc.chart, disc.sphereChart, disc.euclidChart].join('|');
+    function warm(step) {
       warmTimer = 0;
       if (!on || baked || !chain.isReady() || disc.moving() || disc.holding() ||
           width !== source.width || height !== source.height || canvas.checkVisibility?.() === false) return;
       try {
-        if (!second) groundBehind(deps.dark ? !!deps.dark() : true);
+        if (step === 2) {
+          rehearsed = { set, scene };
+          if (sphere) shutter.rehearse(width, height, rehearse); else chain.prepareMeshTarget(width, height, rehearse);
+          return;
+        }
+        if (!step) groundBehind(deps.dark ? !!deps.dark() : true);
         if (sphere) {
-          if (!shutter.warm(width, height, second)) return;
+          if (!shutter.warm(width, height, step > 0) && !step) return;
         } else {
           const warmDots = set.N === 1 && last.dots >= CLOCK_DOT_BATCH;
-          chain.prepareMeshTarget(width, height, second ? (gl, target, w, h) => warmClockMesh(gl, target, w, h, warmDots) : null);
+          chain.prepareMeshTarget(width, height, step ? (gl, target, w, h) => warmClockMesh(gl, target, w, h, warmDots) : null);
         }
-        if (mesh && !second) warmTimer = setTimeout(() => warm(true), 32);
+        if (mesh && (!step || rehearsed.set !== set || rehearsed.scene !== scene)) warmTimer = setTimeout(() => warm(step + 1), 32);
       } catch { /* An unavailable target keeps the normal draw-time fallback. */ }
     }
-    warmTimer = setTimeout(() => warm(false), 48);
+    warmTimer = setTimeout(() => warm(0), 48);
   }
 
   // (while the picture moves the pane draws at every frame and the scrolls are drawn with it, in sync(): the frame's

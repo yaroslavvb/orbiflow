@@ -290,6 +290,13 @@ export function markAngleChart(chart, uhpAngle, T, C, p) {
   return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
 }
 
+/** How far the picture's farthest corner lies from the middle, on the disc and on Klein's chart: Infinity where it lies outside them. */
+export function cornerRadius(G) {
+  if (G.chartId === 1) return Infinity;
+  const r = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
+  return r < 0.99 ? (G.chartId === 2 ? 1 : 2) * Math.atanh(r) : Infinity;
+}
+
 /**
  * Hyperbolic scene radius needed to cover the chart viewport.
  */

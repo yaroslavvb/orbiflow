@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { createDisc } from '../src/disc.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
-import { chartGeom, defaultUhpAngle, uhpBorelMotion } from '../src/chart.js';
-import { createSceneHelper } from '../src/page-scene.js';
+import { chartGeom, cornerRadius, defaultUhpAngle, projectInto, uhpBorelMotion, viewRadius } from '../src/chart.js';
+import { createSceneHelper, rimsMapToCollar } from '../src/page-scene.js';
 import { decByDefault } from '../src/page-address.js';
-import { decode, featuresOf, makeModel, parseSignature, shift } from '../src/model.js';
-import { tx } from '../src/hyp.js';
+import { decode, featuresOf, fence, makeModel, parseSignature, shift } from '../src/model.js';
+import { rims, scene } from '../src/pattern.js';
+import { apply, mul, rot, tx } from '../src/hyp.js';
+import { pick } from '../tools/lib/devices.mjs';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { resetFlags } from '../src/flags.js';
 
@@ -569,4 +571,36 @@ test('222× UHP Clocks carries the same visible labels as the full walk, even on
   assert.equal(fast.canCarryNames(), false);
   draw();
   assert.ok(fast.names().some((tag) => tag.seen));
+});
+
+// His note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears". Zoomed in
+// until the picture's corners lie inside the disc, the edge of the scene, where copies fade (chain-gl-layers.js,
+// setFadeZUniform: the last 0.65 of a scene wider than 2.5), lay inside the picture: on 3333 at zoom 2.5 6 of the 82 bands
+// in sight were gone and 28 pale.
+test('zoomed in on the disc and on Klein\'s chart, every band in sight is in the scene and none of it in the fade at its edge', () => {
+  const none = () => null, no = () => false, at = [0, 0, 0];
+  for (const { id, viewport: v } of pick('ipad-chrome,pixel-10')) for (const chart of ['disc', 'klein']) for (const sig of ['oo', '3333', '22222', '288', 'o33']) {
+    let seen = 0; const lacking = [];
+    for (const zoom of [2.5, 3, 4]) for (let k = 0; k < 4; k++) {
+      const m = makeModel(parseSignature(sig)); shift(m, mul(rot(0.7 * k), tx(0.23 * k))); fence(m);
+      const feats = featuresOf(m), collar = rimsMapToCollar(rims(m, Object.fromEntries(feats.map((f) => [f.key, 0]))), feats), of = new Map(feats.map((f, i) => [f.key, i])), reach = Math.max(...collar.map((c) => (c && c.reach) || 0));
+      const G = chartGeom(chart, v.width > 900 ? v.width / 2 : v.width, v.height, 0, zoom), disc = { radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), hasChainGL: () => true };
+      const { sceneRadius } = createSceneHelper({ getModel: () => m, getDisc: () => disc, getPrint: () => ({ kind: 'chain', size: [], cornerSize: [] }), getCollar: () => collar, getChartKind: () => chart, strandy: () => true, figured: no, getFeats: () => feats, getGovernor: none });
+      const R = sceneRadius(), whole = R > 2.5 ? Math.cosh(R - 0.65) : Infinity, corner = cornerRadius(G); if (!Number.isFinite(corner)) continue;
+      const copies = (r) => { const sc = scene(m, r, { cache: false }); return [...sc.cones.map((c) => [c.f, c.T]), ...sc.rows.map((r) => [of.get('c' + r.c + (r.s === 0 ? '-' : r.s === 1 ? '+' : '')), r.F])].filter(([f, T]) => T && collar[f]); };
+      const key = ([f, T]) => f + '|' + T.map((v) => Math.round(v * 50)).join(), have = new Set(copies(R).map(key));
+      // (the fade goes by the middle of the band itself, chain-gl.js, centerPt; a band that does not close has none)
+      const mid = collar.map((c) => { if (!c || c.open) return null; const t = [0, 1, 2].map((i) => c.reduce((a, q) => a + q[i], 0)), n = Math.sqrt(t[2] * t[2] - t[0] * t[0] - t[1] * t[1]); return t.map((v) => v / n); });
+      for (const [f, T] of copies(Math.min(7.4, corner + reach + 0.8))) {
+        if (!collar[f].some((q) => { projectInto(G, apply(T, q), at); return at[0] > 0 && at[0] < G.W && at[1] > 0 && at[1] < G.H && 2 * (collar[f].rib || 0.075) * at[2] >= 1.5; })) continue;
+        seen++; if (!have.has(key([f, T])) || (mid[f] && apply(T, mid[f])[2] > whole)) lacking.push(`zoom ${zoom}, view ${k}, feature ${f}`);
+      }
+    }
+    assert.ok(seen > 15, `${id}, ${chart}, ${sig}: ${seen} bands in sight`);
+    assert.equal(lacking.length, 0, `${id}, ${chart}, ${sig}: ${lacking.length} of the ${seen} bands in sight are gone or pale (${lacking.slice(0, 4).join('; ')})`);
+  }
+  // (a figure reaches 0.83 of its size from its place, and the prints that draw neither keep the scene they had)
+  const G = chartGeom('disc', 688, 894, 0, 3), helper = (over) => createSceneHelper({ getModel: () => ({ kind: 'H' }), getDisc: () => ({ radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), hasChainGL: () => true }), getPrint: () => ({ kind: 'commas', size: [0.4, 1], cornerSize: [0.3] }), getCollar: () => [], getChartKind: () => 'disc', strandy: no, figured: no, getGovernor: none, ...over }).sceneRadius();
+  assert.ok(Math.abs(helper({ figured: () => true }) - (cornerRadius(G) + 0.83 + 0.65)) < 1e-9);
+  assert.equal(helper({}), viewRadius(G));
 });

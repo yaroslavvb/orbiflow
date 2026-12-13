@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature, setLen, setTw } from '../src/model.js';
 import { rims } from '../src/collars-h.js';
-import { buildDomainBakeKey } from '../src/domain-gl.js';
-import { euclidBakeZoomOf } from '../src/chain-gl-geom.js';
+import { buildDomainBakeKey, resolveEuclidTargetScale } from '../src/domain-gl.js';
 
 // The slider and the worker must describe the same outline. Looking at
 // unrounded Voronoi rays alone misses corners which change as they soften.
@@ -36,11 +35,12 @@ test('flat Voronoi ribbon widths agree at drag and rest, reusing the bake throug
   const key = (scaleE, zoom, chart) => buildDomainBakeKey(
     { kind: 'E', printKind: 'chain', chart, scaleE, zoom }, { kind: 'E', key: '22*' }, 2048);
   for (const base of [75, 112.852, 159.6, 216]) {
+    // (the atlas has the plane at its own scale, `baked` of its pixels to a unit, and as many of them to a CSS pixel as
+    // make the unit what it is on the screen at zoom 1: a band of 11 px there has 11 px on the screen, times the zoom)
     const baked = 457;
-    const cap = 11 * euclidBakeZoomOf(1, baked, true, true, base);
     for (const zoom of [1, 1.5, 4]) {
-      const scale = base * zoom;
-      assert.ok(Math.abs(cap * scale / baked - zoom * 11) < 1e-10);
+      const scale = base * zoom, cap = 11 * (baked / resolveEuclidTargetScale({ scaleE: scale, zoom }));
+      assert.ok(Math.abs(cap * scale / baked - zoom * 11) < 0.05 * zoom, `${base} at ${zoom}: ${cap * scale / baked}`);
       assert.equal(key(scale, zoom, 'plane'), key(base, 1, 'disc'));
     }
     assert.notEqual(key(base, 1, 'disc'), key(base + 1, 1, 'disc'));

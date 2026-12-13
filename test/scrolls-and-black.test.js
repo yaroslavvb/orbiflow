@@ -9,11 +9,11 @@ import {
   BLUR_MAX_SIDE,
   blurCapOf,
   tier0BlurCapOf,
-  euclidBakeZoomOf,
   tierScaleOf,
   createChainGL,
   resolveBlurPlan,
 } from '../src/chain-gl.js';
+import { resolveEuclidTargetScale } from '../src/domain-gl.js';
 import { resetFlags } from '../src/flags.js';
 import { createDisc } from '../src/disc.js';
 import { createFidelityTracker } from '../src/fidelity.js';
@@ -41,12 +41,13 @@ test('tier0BlurCapOf keeps desktop/Retina blur FBO near native density while pre
   }
 });
 
-test('euclidBakeZoomOf scales uWmax for canonical Euclidean bakes so o chain/plane keeps CSS thickness on Play', () => {
-  assert.ok(euclidBakeZoomOf(1, 646.5, true, true) > 3.5);
-  assert.equal(euclidBakeZoomOf(1, 180, true, true), 1);
-  assert.equal(euclidBakeZoomOf(2, 180, true, true), 2);
-  assert.equal(euclidBakeZoomOf(1, 646.5, false, true), 1);
-  assert.equal(euclidBakeZoomOf(1, 646.5, true, false), 1);
+test('the plane is baked at the screen\'s own scale, at every zoom and for every wallpaper, so a band keeps its CSS thickness on Play', () => {
+  // (his word for `o` on Mon 7 Dec 2026, when Play drew its bands thin. Until Sat 12 Dec the mend was one number, 180: the
+  // scale of `o` on the laptop. Every other wallpaper went on changing its bands where a zoom changed the painter: his
+  // note of Fri 11 Dec 2026, 22:04, "If I zoom out, the outline of the thing just appears and disappears")
+  for (const unit of [60, 108.5, 150, 180, 314]) for (const zoom of [0.4, 0.6, 1, 2.1, 4]) assert.equal(resolveEuclidTargetScale({ scaleE: unit * zoom, zoom }), unit, `${unit} px to the unit, at zoom ${zoom}`);
+  assert.equal(resolveEuclidTargetScale({ scaleE: 140 }), 140, 'no zoom said: 1');
+  for (const none of [null, {}, { scaleE: 0 }, { scaleE: NaN, zoom: 1 }]) assert.equal(resolveEuclidTargetScale(none), 0, 'not known: the atlas keeps a scale of its own');
 });
 
 test('disc suppresses ff waist rungs on scrolls and marks=false while keeping them on chain with marks=true', () => {

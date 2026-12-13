@@ -134,6 +134,29 @@ for (const chart of ['disc', 'klein', 'uhp']) {
   });
 }
 
+// His note of Fri 11 Dec 2026, 11:24, from the iPad: "I rotated and there was some jitteriness in the beginning". The
+// first laying of the moving picture took 10 to 15 ms more than the next ones: it is made in an idle turn, unseen.
+for (const [sig, chart] of [['222x', 'disc'], ['222x', 'klein'], ['222x', 'uhp'], ['*442', 'plane'], ['532', 'globe'], ['532', 'stereo'], ['332', 'peirce']]) {
+  test(`Clocks ${sig} ${chart} rehearses its moving picture once, in a third idle turn, and nothing of what stands changes`, t => {
+    const { gl, sphere, disc, view, sync, run } = setup(t, sig, chart), on = ['globe', 'stereo', 'peirce'].includes(chart) ? sphere : gl;
+    sync();
+    const still = view.state();
+    run(); run();
+    const before = on.calls.draws;
+    run();
+    const after = on.calls.draws;
+    assert.ok(after > before, 'the third turn draws the picture itself');
+    assert.deepEqual(view.state(), still);
+    if (on === sphere) assert.equal(sphere.canvas.hidden, true, 'the shutter shows nothing of it');
+    run(); sync(); run(); run(); run();
+    assert.equal(on.calls.draws, after, 'once for a surface, a chart and a size');
+    // (a change of size is a new picture to lay; the mesh is warmed for it and then rehearsed)
+    const r = disc.rect(); disc.rect = () => ({ width: r.width - 4, height: r.height }); disc.canvas.width -= 8;
+    sync(); run(); run(); run();
+    assert.ok(on.calls.draws > after, 'and again for another size');
+  });
+}
+
 test('Clocks cancels idle work for an overlay, new gesture, resize or print change', t => {
   const { gl, disc, prepareMeshTarget, sync, view, run } = setup(t, '*442', 'plane');
   for (const opts of [{ marks: true }, { preview: {} }, { names: ['x'] }, { over: true }, { rest: false },
