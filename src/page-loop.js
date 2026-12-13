@@ -841,10 +841,13 @@ export function createPageLoop(deps) {
     // and every drag. It costs no more there (the copies are walked at each frame for their names), but for the prints
     // with figures on the few smallest mirror surfaces (*2223, 2*23 and their like), where it draws so many that the
     // folding one keeps them, in the charts where that one draws the rest too.
+    // And except where the cell is so large that its picture is coarse at the cell's ends (domain-gl.js, farTexels): the
+    // other painter draws such a surface always. It has few copies in the picture.
+    const cellTooLarge = !!(domainGLSupported && m.kind === 'H' && !symPainted && disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts));
     const manyFigures = () => { const area = figured(print.kind) && chartNow !== 'uhp' ? areaOfState(m.st) : 0; return area > 0 && area < 1; };
-    const strandsOnly = decomposing && (m.kind === 'E'
+    const strandsOnly = cellTooLarge || (decomposing && (m.kind === 'E'
       ? isWallpaper && activeEuclidChart() === 'plane'
-      : m.kind === 'H' && !symPainted && !!m.st.cuts && Object.keys(m.st.cuts).length > 0 && !manyFigures());
+      : m.kind === 'H' && !symPainted && !!m.st.cuts && Object.keys(m.st.cuts).length > 0 && !manyFigures()));
     const useDomainGLNow = domainGLSupported && !strandsOnly && (
       (!rest && !zoomStretchedDom)
       || (movingOverlay && !zoomStretchedDom)

@@ -1084,15 +1084,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     ensureDomainGLPass();
     return !!(domainGLPass && domainGLPass.canRender && domainGLPass.canRender(opts));
   };
-  D.isDomainGLCrisp = (opts) => {
+  const askDomainGL = (what, opts) => {
     ensureDomainGLPass();
-    if (!domainGLPass || !domainGLPass.isCrisp || !opts) return false;
+    if (!domainGLPass || !domainGLPass[what] || !opts) return false;
     ensureSize();
-    return !!domainGLPass.isCrisp({
+    return !!domainGLPass[what]({
       W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, uhpAngle: D.uhpAngle,
       ...opts,
     });
   };
+  D.isDomainGLCrisp = (opts) => askDomainGL('isCrisp', opts);
+  D.isDomainGLCoarse = (opts) => askDomainGL('isCoarse', opts);
   D.warmDomainGL = (o) => {
     ensureDomainGLPass();
     if (!o || !domainGLPass || !domainGLPass.warm) return false;

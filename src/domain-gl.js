@@ -464,6 +464,20 @@ function computeHypBakeZoom(domain) {
   return Math.round(Math.min(5.5, Math.max(1.0, 0.94 / r)) * 4) / 4;
 }
 
+/** The fewest pixels the cell's picture may have for one of the screen's at the far end of the cell (farTexels). */
+export const FAR_TEXELS = 0.6;
+/**
+ * How many pixels of the cell's picture stand for one of the screen's at the cell's farthest finite corner, with that
+ * corner in the middle of the screen. The picture is the disc about the cell's own middle, and a disc makes things small
+ * toward its rim, by 1 − r². So a large cell is sharp about its middle and coarse at its ends: on seventeen 2s a
+ * sixteenth of a pixel, and the bands in the middle of his iPad were blocks and blurs (his note and picture of Sat 12 Dec
+ * 2026, 17:49: "The Voronoi diagram is super pixelated right now in the middle"). physRpx: the disc's radius, device px.
+ */
+export function farTexels(domain, bakeSize, physRpx) {
+  const r = domain && Number.isFinite(domain.rMaxP) ? Math.min(0.9999, Math.max(0, domain.rMaxP)) : 0;
+  return (0.5 * bakeSize * computeHypBakeZoom(domain) * (1 - r * r)) / Math.max(1, physRpx);
+}
+
 function resolveHypTargetRpx(opts, domain = null) {
   const hasColorSym = Boolean(
     (domain && domain.colorSym)
@@ -1388,7 +1402,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
       const dom = resolveDomain(opts);
       const bz = computeHypBakeZoom(dom);
       const physRpx = G.Rpx * dpr;
-      return 0.5 * bakeSize * bz >= 0.94 * physRpx;
+      return 0.5 * bakeSize * bz >= 0.94 * physRpx && farTexels(dom, bakeSize, physRpx) >= FAR_TEXELS;
     }
     if (opts.kind === 'E') {
       const dom = resolveDomain(opts);
@@ -1398,6 +1412,14 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
       return bakeScaleE >= 0.94 * scaleE * dpr;
     }
     return true;
+  }
+
+  /** Whether the cell is so large that its picture is too coarse at its ends already at zoom 1, in any chart. */
+  function isCoarse(opts) {
+    if (!opts || opts.kind !== 'H' || !(opts.Rpx > 0)) return false;
+    const dpr = opts.dpr || (typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1);
+    const z = Number.isFinite(opts.zoom) && opts.zoom > 0 ? opts.zoom : 1, dom = resolveDomain(opts);
+    return !!dom && farTexels(dom, resolvedBakeSize(opts), (opts.Rpx / z) * dpr) < FAR_TEXELS;
   }
 
   function beginDomainDrawState(fbo, w, h, clearTarget, tex) {
@@ -1825,6 +1847,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
     isReady: () => ready && !lost,
     canRender,
     isCrisp,
+    isCoarse,
     warm,
     render,
     invalidateCache: () => { cache.clear(); domainMemo.clear(); wallDomain = null; },
