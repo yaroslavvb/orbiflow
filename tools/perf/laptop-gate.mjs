@@ -20,6 +20,7 @@
 //   … --builds <rev|file|here>,…               two builds or more in turn, case by case, and their numbers side by side
 //   … --keep                                   a run in which all pass becomes the record
 //   … --show                                   where each view's script goes, and what its long frames were doing
+//   … --calls                                  the same, and which call of the graphics each of them waited in
 //   … --list                                   the views, without a run
 //
 // Exit 0: all passed. 1: a view fell below. 3: not judged (no laptop answers, Safari refuses to be driven, somebody is at
@@ -123,6 +124,7 @@ const [cfg, done] = arguments;
       out[motion] = {
         t: frames.map((f) => +(f.tRaf - t0).toFixed(2)), script: frames.map((f) => +f.scriptTotalMs.toFixed(2)), beats: beats.filter((t) => t >= t0 - 1).map((t) => +(t - t0).toFixed(2)),
         long: frames.map((f, i) => ({ at: Math.round(f.tRaf - t0), stood: i ? +(f.tRaf - frames[i - 1].tRaf).toFixed(0) : 0, by: i ? [frames[i - 1], f].map((g) => +g.scriptTotalMs.toFixed(0) + ' ms ' + Object.entries(g.stages).filter((s) => s[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map((s) => s[0] + ' ' + s[1].toFixed(0)).join(', ')) : [] })).filter((f) => f.stood >= 25).slice(0, 5),
+        calls: (window.__calls || []).filter((c) => c[0] >= t0 - 1 && c[0] <= t1 + 1).slice(0, 8).map((c) => Math.round(c[0] - t0) + ' ms ' + c[1] + ' ' + Math.round(c[2]) + ' ms [' + c[3].slice(0, 150) + ']'),
         page: { skips: sync.skips, fps: sync.fpsLine, clockHz: sync.clockHz, every: sync.every, by: sync.by },
         stages: Object.entries(O.perf.summary(frames.length).stages).filter((s) => s[1].p95 > 0.3).sort((a, b) => b[1].p95 - a[1].p95).slice(0, 4).map(([k, s]) => [k, +s.p50.toFixed(2), +s.p95.toFixed(2)]),
       };
@@ -166,6 +168,13 @@ const [cfg, done] = arguments;
   } catch (e) { return say({ ok: false, err: String((e && e.stack) || e).slice(0, 400) }); }
 })();
 `;
+
+// --calls: every call of WebGL and of a 2D canvas timed, to name the one a long frame waits in (it slows the page a little).
+const CALLS = `(() => {
+  const L = (window.__calls = []), now = window.__perfRealNow;
+  const wrap = (P, tag) => { for (const name of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, name); if (typeof d.value !== 'function' || name === 'constructor') continue; P[name] = function (...a) { const t = now(), r = d.value.apply(this, a), ms = now() - t; if (ms >= 3) { L.push([performance.now(), tag + name, ms, (new Error().stack || '').split('\\n').slice(1, 8).map((x) => x.replace(/@.*$/, '')).join(' < ')]); if (L.length > 400) L.shift(); } return r; }; } };
+  wrap(WebGL2RenderingContext.prototype, 'gl.'); wrap(CanvasRenderingContext2D.prototype, '2d.');
+})();`;
 
 // A page with nothing of ours on it: one drawing of a known size in every frame. What Safari loses here the machine loses,
 // and how long the drawing takes is how fast the graphics chip is at this moment.
@@ -248,9 +257,9 @@ export function buildOf(spec, root = ROOT) {
 export const stampOf = (html) => (/__ORBIFLOW_BUILD__\s*=\s*["']([^"']+)["']/.exec(html) || [])[1] || '';
 
 /** /b0/ … the builds as GitHub Pages serves them (a clock of whole milliseconds); /i0/ … alone in their window, with a fine clock, and the tool's script for the stepped look. */
-function serve(builds) {
+function serve(builds, calls = false) {
   const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' };
-  const withInit = (html, stepped) => html.replace(/<head([^>]*)>/i, (m) => `${m}\n<script>${buildSafariInitScript({ stepped }).replace(/<\/script/gi, '<\\/script')}</script>\n`);
+  const withInit = (html, stepped) => html.replace(/<head([^>]*)>/i, (m) => `${m}\n<script>${buildSafariInitScript({ stepped }).replace(/<\/script/gi, '<\\/script')}${calls ? CALLS : ''}</script>\n`);
   const pages = new Map([['/blank.html', [BLANK, isolated]]]);
   builds.forEach((b, i) => { pages.set(`/b${i}/`, [withInit(b.html, false), {}]); pages.set(`/i${i}/`, [withInit(b.html, true), isolated]); });
   const server = http.createServer((req, res) => {
@@ -268,9 +277,9 @@ export class NotJudged extends Error {}
  * The views in Safari, build by build in turn. `opts`: { builds: [{ name, html }], words, window, ms, rounds, live, stepped, log }.
  * Gives { rows: [{ id, build, round, n }], machine: { lost, loadMs }, screen }. Throws NotJudged where Safari cannot be had.
  */
-export async function measure({ builds, show = false, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, retry = false, driver: driverPath = '' } = {}) {
+export async function measure({ builds, show = false, calls = false, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, retry = false, driver: driverPath = '' } = {}) {
   if (process.platform !== 'darwin') throw new NotJudged('this is no Mac: there is no Safari here');
-  const srv = await serve(builds), safari = new SafariDriverClient(resolveSafariDriverBin(driverPath));
+  const srv = await serve(builds, calls), safari = new SafariDriverClient(resolveSafariDriverBin(driverPath));
   const rows = [], machine = { lost: [], loadMs: [] };
   let screen = null, listed = null;
   const stop = async () => { await safari.close(); srv.close(); };
@@ -335,7 +344,7 @@ export async function measure({ builds, show = false, words = [], window: win = 
 
 const pad = (x, n) => String(x ?? '-').padStart(n);
 /** Where the script of a slow view goes, by the page's own stages. */
-const stagesOf = (raw) => Object.entries({ ...((raw && raw.live) || {}) }).map(([m, r]) => `${m} live ${r.stages.map((s) => s.join(' ')).join(', ')}${(r.long || []).map((l) => `; at ${l.at} ms one stood ${l.stood} ms: ${l.by.join(' then ')}`).join('')}`).concat(Object.entries((raw && raw.stepped) || {}).map(([m, r]) => `${m} stepped ${r.stages.map((s) => s.join(' ')).join(', ')}`)).join(' | ');
+const stagesOf = (raw) => Object.entries({ ...((raw && raw.live) || {}) }).map(([m, r]) => `${m} live ${r.stages.map((s) => s.join(' ')).join(', ')}${(r.long || []).map((l) => `; at ${l.at} ms one stood ${l.stood} ms: ${l.by.join(' then ')}`).join('')}${(r.calls || []).length ? `\n      ${r.calls.join('\n      ')}` : ''}`).concat(Object.entries((raw && raw.stepped) || {}).map(([m, r]) => `${m} stepped ${r.stages.map((s) => s.join(' ')).join(', ')}`)).join(' | ');
 export function lineOf(row, builds) {
   const n = row.n, parts = Object.entries(n.by).map(([m, v]) => `${m} ${pad(v.fps, 5)} fps ${pad(v.per1000, 5)}/1000 lost, longest ${pad(v.longest, 5)}, script ${pad(v.scriptMs, 5)}/${pad(v.script95, 5)}, card ${pad(v.gpuMs, 5)}/${pad(v.gpu95, 5)} (page: ${pad(v.pageSkips, 2)} skips)`);
   return `${row.id.padEnd(20)} ${builds.length > 1 ? `${builds[row.build].name.slice(0, 10).padEnd(10)} ` : ''}${row.err ? `ERROR ${row.err}` : parts.join(' | ')}${row.said && row.said.length ? ` SAID ${row.said[0].slice(0, 160)}` : ''}`;
@@ -351,7 +360,7 @@ export function middle(rows) {
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
-  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: '', keep: false, list: false, show: false, live: true, stepped: true, out: '', record: RECORD, help: false };
+  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: '', keep: false, list: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
   const list = (t) => String(t || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -368,6 +377,7 @@ export function parseArgs(argv) {
     else if (a === '--keep') o.keep = true;
     else if (a === '--list') o.list = true;
     else if (a === '--show') o.show = true;
+    else if (a === '--calls') o.calls = o.show = true;
     else if (a === '--no-live') o.live = false;
     else if (a === '--no-stepped') o.stepped = false;
     else throw new Error(`unknown argument ${a} (npm run gate:laptop -- --help)`);
@@ -383,7 +393,7 @@ export async function main(argv) {
   const t0 = Date.now();
   let r;
   try {
-    r = await measure({ builds, show: o.show, words: o.words, window: o.window, ms: o.ms, rounds: o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l) });
+    r = await measure({ builds, show: o.show, calls: o.calls, words: o.words, window: o.window, ms: o.ms, rounds: o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l) });
   } catch (e) {
     if (e instanceof NotJudged) { console.log(`NOT JUDGED: ${e.message}`); return 3; }
     throw e;
