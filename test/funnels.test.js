@@ -271,12 +271,24 @@ test('an address with funnels brings the same surface back: shape, cuts, and the
   assert.ok(cutsOf(m)[0].open && checkState(m.st) === null);
 });
 
-/** A rim as points of the picture: laid at the copy of its feature nearest the middle (the copy of a cuff: the one whose frame is no mirror image). */
-function laid(m, key, rim, sc) {
-  const nearest = (list, ok) => { let b = null; for (const r of list) if (ok(r) && (!b || r.p[2] < b.p[2])) b = r; return b; };
-  const T = key[0] === 'f' ? nearest(sc.cones, (c) => 'f' + c.f === key).T : /[-+]$/.test(key) ? nearest(sc.rows, (r) => 'c' + r.c + (r.s ? '+' : '-') === key).F : nearest(sc.edges, (r) => 'c' + r.c === key && det(r.F) > 0).F;
+/**
+ * A rim as points of the picture: laid at the copy of its feature nearest the middle (the copy of a cuff: the one whose
+ * frame is no mirror image). Given `was`, the rim as laid before a change, it is laid at the copy that stands where that
+ * one stood instead: a cone point's copy nearest its place, a cuff's nearest its line (along which its frame may have
+ * moved). (`out.at` is where the copy stands, `out.line` the line of a cuff's.)
+ */
+function laid(m, key, rim, sc, was = null) {
+  const cone = key[0] === 'f';
+  // (a cuff's copies on its old line, and of those the one whose frame stands nearest where its frame stood: the rim
+  // runs one turn of the cuff from its frame)
+  const far = !was ? (r) => r.p[2] : cone ? (r) => dist(r.p, was.at) : (r) => (Math.abs(mdot(r.p, was.line)) > 1e-6 ? 1e6 : 0) + dist(r.p, was.at);
+  const nearest = (list, ok) => { let b = null; for (const r of list) if (ok(r) && (!b || far(r) < far(b))) b = r; return b; };
+  const hit = cone ? nearest(sc.cones, (c) => 'f' + c.f === key) : /[-+]$/.test(key) ? nearest(sc.rows, (r) => 'c' + r.c + (r.s ? '+' : '-') === key) : nearest(sc.edges, (r) => 'c' + r.c === key && det(r.F) > 0);
+  const T = cone ? hit.T : hit.F;
   const out = rim.pts.map((q) => apply(T, q));
   out.T = T;
+  out.at = hit.p;
+  out.line = cone ? null : [T[1], T[4], T[7]];
   return out;
 }
 /** How far everything stands from the point y of the picture, as the cells count it: a cone point by the distance, a funnel from the curve FUNNEL_DEEP beyond its cuff. Sorted. */
@@ -361,7 +373,10 @@ test('a Cut does not move the cells of a surface with funnels: every rim is the 
     doCut(m, open.ends[fi], open.ends[(fi + 1) % open.ends.length]);
     const after = rims(m), sc1 = scene(m, 7.2);
     for (const x of F) {
-      const now = laid(m, x.key, after[x.key], sc1), was = lines0[x.key];
+      // (a rim after the cut is laid at the copy that stands where its copy did before: on 2222f two copies of P2
+      // stand 3.6 apart at one distance from the middle, the same to 3e-14, and so do two of the funnel's cuff; which
+      // of them came out the nearer after the cut was a matter of the last digits of the new view)
+      const was = lines0[x.key], now = laid(m, x.key, after[x.key], sc1, was);
       let worst = 0, tried = 0;
       // (a cuff's rim is counted from another point of its cuff after the cut: the same curve, other corners; a turn on or back it is the same)
       for (let i = 0; i < now.length; i += 2) { const d = off(now[i], was); if (x.kind !== 'cone' && d > 0.1) continue; worst = Math.max(worst, d); tried++; }

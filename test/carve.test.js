@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, dist, mdot } from '../src/hyp.js';
 import { defaultState, geometry, tilesWithin, checkState, pieces, partOf, cloneState, setTwist, setLength } from '../src/tree.js';
-import { cut, join, canCut, findArc } from '../src/carve.js';
+import { cut, join, canCut, findArc, SLIP_MAX } from '../src/carve.js';
+import { decode } from '../src/model.js';
 import { rng, SIGS, randomState } from './support.js';
 
 /** Every copy of every cone point within the distance R of the centre: [[points of feature 0], ...]. */
@@ -152,4 +153,38 @@ test('extreme shapes: a cut is made exactly or refused, never made with the patt
     }
   }
   assert.ok(made > 30, `made ${made}, refused ${refused}`);
+});
+
+test('every cut of a shape with a long chain is made, whatever the last digits of its lengths', { timeout: 300000 }, () => {
+  // His note of Sat 12 Dec 2026, 17:54: on twelve cone points of order 2, "when I did Z2 and P2 and I press cut and
+  // nothing is happening. Oh, it says the cut cannot be made exactly here. The shape is too stretched. I don't see why
+  // it would be too stretched." Which cuts were refused there turned on the last digit of the lengths (here three of
+  // its 28, his iPad another): each pair of pants of the chain that cuts the piece afresh was built on a place of the
+  // cut before, found up to 8 along it, where that cut was known 1500 times less well than at its start; and the new
+  // picture was laid on the old by a frame built on points off the plane. The class: every pair of cone points in one
+  // piece of the shapes with the longest chains, his as it was and the defaults, with the lengths as they are and
+  // moved in their last digits; each cut made, and the pattern not moved by a tenth of what is refused (the worst
+  // here, P2+X2 of his with the lengths 3e-14 longer, moves it by 1.2e-6: a margin of 80 for another device's digits).
+  const shapes = [
+    ['his twelve 2s', decode('#k=222222222222&p=f6-f7-c1.f8-f9-c2.f10-f11-c3.c2-c3-c4.f4-f3-c5.f5-c5-c6.c1-c6-c7.c4-c7-c8.f2-f1-c9.c8-c9-f0&c=3.32577_0.5_0/3.32577_0_0/3.32577_0_0/6.02549_0.5_0/3.32577_0_1/5.10675_0_0/6.50212_0_0/5.10675_0_0/3.32577_0_2&v=7_0.5482088905_1.6649940405_-1.6380763713').st, [0, -2, 1]],
+    ['twelve 2s', defaultState(Array(12).fill(2)), [0]],
+    ['five 2s and five 3s', defaultState([2, 2, 2, 2, 2, 3, 3, 3, 3, 3]), [0]],
+  ];
+  const refused = [];
+  let made = 0, worst = 0;
+  for (const [name, st0, nudges] of shapes) for (const k of nudges) {
+    const st = cloneState(st0);
+    for (const c of Object.values(st.cuts)) c.len *= 1 + k * 3e-14;
+    for (let a = 0; a < st.orders.length; a++) for (let b = a + 1; b < st.orders.length; b++) {
+      if (!canCut(st, { f: a }, { f: b }).ok) continue;
+      let r;
+      try { r = cut(st, { f: a }, { f: b }); } catch (e) { refused.push(`${name}${k ? ` x(1${k > 0 ? '+' : ''}${k * 3}e-14)` : ''} ${a}+${b}: ${e.message}`); continue; }
+      assert.equal(checkState(r.st), null);
+      if (r.fresh) worst = Math.max(worst, r.slip);
+      made++;
+    }
+  }
+  assert.deepEqual(refused, []);
+  assert.ok(worst < SLIP_MAX / 10, `the pattern slipped by ${worst.toExponential(1)}`);
+  assert.ok(made > 180, `made ${made}`);
 });

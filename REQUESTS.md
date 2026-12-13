@@ -6997,6 +6997,117 @@ away from it.
 
 **Build 997fa4d.** M1 and M4 iPads, Pencil, the Pixel 10 and M5 Safari were unavailable. Used a physical Pixel 9 Pro XL, Chromium at the recorded sizes and desktop WebKit. The full local run passed 2,433 units with one skipped. Across 167 browser sections, 2,331 of 2,401 checks passed. All 70 failures were already in the baseline. No baseline changes. All 30 virtual 120 Hz checks passed. Inspected 162 Chromium stills at nine sizes in both themes with no horizontal overflow. No timing claim for his other devices. The collector had no matching use of the preceding build 0deedb0 at release time.
 
+## Sat 12 Dec 2026, 17:54, spoken · n-1212-175402 · Cutting Z2 and P2 on twelve 2s is refused as too stretched
+
+> Feedback to Orbiflow. I just did on this, one with two, two, [twos.|∅|2's.] I selected T2 and S2 and did a cut
+> and it worked. Then R2 and Q2 did a cut and it worked. And when I did Z2 and P2 and I press cut and nothing is
+> happening. Oh, it says the cut cannot be made exactly here. The shape is too stretched. I don't see why it would be
+> too stretched. It seems like it should be fine. So try to fix this.
+
+**Telemetry**, 17:50 to 17:59 (31 episodes):
+
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `222222222222` · pebbles · uhp, zoom 1,
+  picture 796x656; 8 episodes, 20 skips, 5 pops, ghost 0.9; surface-turn, slide, noop-click
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222` · pebbles · uhp, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; tab
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `×` · clocks · peirce, zoom 1, picture
+  2752x2064 and 1872x1728; 3 episodes, 46 skips, 7 pops, ghost 1.01; surface-drag, info
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `2222` · pebbles · plane, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; tab
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `2` · pebbles · uhp, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; catalog
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · pebbles · uhp, zoom 1,
+  picture 1872x1728; 4 episodes, 10 skips, 24 pops, ghost 0.91, soft; drag, tab-return-reload, views-note
+- and 9 more views
+- nearest to the note: episode 13475 on iPad · Chrome 159 · GPU, ended 17:54:38, `222222222222` · pebbles · uhp, 0
+  skips and 0 pops in 90 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=222222222222&p=f6-f7-c1.f8-f9-c2.f10-f11-c3.c2-c3-c4.f4-f3-c5.f5-c5-c6.c1-c6-c7.c4-c7-c8.f2-f1-c9.c8-c9-f0&c=3.32577_0.5_0/3.32577_0_0/3.32577_0_0/6.02549_0.5_0/3.32577_0_1/5.10675_0_0/6.50212_0_0/5.10675_0_0/3.32577_0_2&chart=uhp&print=pebbles&marks=0&a=-1.5708_1.5708_-1.5708_-1.5708_-1.5708_0_0_0_0_0_0_0&v=7_0.5482088905_1.6649940405_-1.6380763713&eye=-0.681_-0.512_1_1.221&g=056789ZYei-x-u8mmywr5v8vf36dr6q4youjir004yocjir009o6kq2r00f6nfxor00ktck2cr00qbtf9yr00hr9zzkr00tfe
+  . Replay: `node tools/repro-episode.mjs 13475`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797126600000&bucketTo=1797127140000&compact=1&limit=200`
+
+**The class.** Every pair of cone points the Surface tab lets him cut, on the surfaces where a cut has to cut the
+rest of its piece afresh as a chain of hidden cuts: many cone points, of order 2, 3 or both. Try his view and the
+default view. Also change the lengths in their last digits, because that is all that differs between his iPad and
+the machines here.
+
+**Picked up** on Sat 12 Dec at his typed request to take one of the available requests on the board, claim it and
+start working on it. Claimed in the hub's Discussion, topic 8.
+
+**Reproduced.**
+- His telemetry counts his presses of Cut on this state as presses that changed nothing.
+- The machines here made Z2 and P2 but refused other pairs of the same state, with the same words. Node (V8)
+  refused U2+Z2, V2+A2 and W2+A2. JavaScriptCore on macOS refused P2+V2, P2+X2 and U2+Z2. With the lengths
+  changed by 3 in 10^14, two to five pairs were refused.
+- In Chromium at his iPad's size, main's build (`016a8f9`) refused 5 of the 28 pairs when Cut was pressed: P2+X2,
+  U2+Z2, V2+Z2, V2+A2 and W2+A2.
+- So which pair is refused turns on the last digits of the arithmetic, and his iPad has last digits of its own.
+- On the default shapes, the code before refused 4 of the 66 pairs of twelve 2s, 3 of the 45 of `2222233333` and
+  15 of the 66 of twelve 3s.
+
+**Why.**
+- When a cut leaves the rest of its piece to be cut afresh, each hidden cut is built on the one before.
+- Each hidden cut was carried as a frame at its start. The next pair of pants was built where the next cone point
+  is nearest, up to 8 or 10 along the cut, where an error in the line has grown by the sinh of that distance (about
+  1500 times at 8).
+- The errors compound along the chain. The last pair of pants then does not close, or the new picture slips by
+  more than the page allows (1e-4), and the cut is refused as too stretched.
+- The new picture is laid on the old one by matching cone points. Two things made that alignment worse:
+  - The points came out up to 2e-7 off the plane. A motion built on them was not quite a motion, and it swung the
+    centre by up to a hundredth.
+  - The alignment used the first pair of points found, and that multiplied the pictures' own noise about 20 times.
+
+**Built.**
+- In `src/carve.js`, each hidden cut is held to the pattern's own line (`anchor`).
+  - The cut's turn is read from the pattern itself: the motion that takes a tile to its twin one turn along the cut.
+  - That motion gives the cut's line (its normal, read off g − g⁻¹), its length (from the trace) and the frame on it,
+    near the centre of the picture.
+  - The next pair of pants is built on that line.
+- `snapView` puts the points back on the plane first. It then lays the new picture on the old one by the pair of
+  points that leaves the others nearest their twins.
+- A test in `test/carve.test.js` cuts every pair of his state, with three settings of the lengths' last digits. It
+  also cuts every pair of twelve 2s and of `2222233333`. No cut may be refused, and none may move the pattern by a
+  tenth of what the page refuses.
+- In `test/funnels.test.js`, a rim after a cut is laid at the copy standing where its copy stood before. For a
+  cuff, that is the copy on its old line, nearest its old frame. On `2222f` two copies of P2, and two of the
+  funnel's cuff, stand at the same distance from the middle, to 3e-14. The new view's last digits chose the other
+  copy: a move of 3.6 that was no move. The mended test passes on main's code as well.
+
+**Checked.**
+- His state, all 28 pairs: none refused, in his view, in the default view, and with the lengths changed in the
+  14th digit four ways (the code before refused two to five). The worst slip of a cut was 1.2e-6.
+- In JavaScriptCore on macOS (the engine of Chrome on the iPad) none of the 28 was refused. Z2 and P2 slipped by
+  1.8e-10.
+- Pressing Cut on each of the 28 pairs in Chromium at his iPad's size: this build made all 28; main's refused 5.
+- Every pair of 13 default shapes, from `2345` to twelve 3s:
+  - Twelve 2s: 66 of 66 made (62 before). `2222233333`: 45 of 45 (42 before). The other ten refused none, before
+    or after.
+  - The worst slip of a cut made went from 3.7e-5 to 1.2e-7.
+  - Twelve 3s: 64 of 66 made (51 before). The two still refused as too stretched, 2+9 and 5+10, are mirror images.
+    Their hidden cuts are 12.5 and 13.2 long, longer than the 12 this page allows a cut it draws.
+- The new test fails on the code before (16 refusals) and passes with the change.
+- Time per cut: about the same or less. Twelve 2s took 28 ms of CPU a cut, against 44 before; `2222233333` took 19
+  against 18. The longest cut on twelve 3s takes 3 s; before, it took 0.1 s to refuse.
+- Every unit test, on this change over main `016a8f9`: 2397 of 2408 passed. Two of the failures were tests this
+  change made fail, and both are mended: the new test's own bound and the funnels' rim test. The other eight are
+  timing tests. They fail the same on main under this machine's load of 100 to 200 (a collector request under
+  10 ms, the weave's search times), or they load no cut code. On main `579b9ad`, the cut and funnels tests:
+  27 of 27.
+- Every browser check, on the page built from this change over main `579b9ad`, in two halves: 2399 of 2506
+  passed, with 28 failures the baseline does not name. Main's own build fails 18 of them in the same hour. The
+  other 10 (gestures, the Clocks' shutter at one size, delayed strokes, the sync mark) passed when run again on
+  this build.
+
+**Not tried.**
+- His iPad. Chrome on the iPad runs JavaScriptCore on iPadOS, whose last digits differ from both engines here. The
+  test changes the lengths' last digits to stand in for it.
+- The two refusals left on twelve 3s.
+- Making the longest cuts on twelve 3s quicker: up to 3 s here.
+
+**Waiting for his look** on the iPad in Chrome, in
+[his view of twelve 2s](https://yaroslavvb.github.io/orbiflow/#k=222222222222&p=f6-f7-c1.f8-f9-c2.f10-f11-c3.c2-c3-c4.f4-f3-c5.f5-c5-c6.c1-c6-c7.c4-c7-c8.f2-f1-c9.c8-c9-f0&c=3.32577_0.5_0/3.32577_0_0/3.32577_0_0/6.02549_0.5_0/3.32577_0_1/5.10675_0_0/6.50212_0_0/5.10675_0_0/3.32577_0_2&chart=uhp&print=pebbles&marks=0&a=-1.5708_1.5708_-1.5708_-1.5708_-1.5708_0_0_0_0_0_0_0&v=7_0.5482088905_1.6649940405_-1.6380763713&eye=-0.681_-0.512_1_1.221&g=056789ZYei-x-u8mmywr5v8vf36dr6q4youjir004yocjir009o6kq2r00f6nfxor00ktck2cr00qbtf9yr00hr9zzkr00tfe).
+On the Surface tab, select Z2 and P2 and press Cut. The cut should be made and the pattern should stand still.
+
 ## Sat 12 Dec 2026, his notes of Fri 11 Dec, 16:38 and 18:24, again · n-1211-163853 · The whole window is the layout of every wide screen, the laptop's too
 
 The entry of these two notes above built the layout as an option, `opt=layout.bleed`. He had asked for it twice in plain words, so it is the page's layout now, and `opt=layout.bleed:0` gives the old one back. The notes' telemetry is in that entry. He asked for it again on Sat 12 Dec, 16:13 and 16:20, before it was live.

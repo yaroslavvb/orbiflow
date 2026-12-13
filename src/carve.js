@@ -29,7 +29,7 @@
 // coordinates to the picture's. What comes out of a walk is a handful of plain numbers (lengths, twists) and one
 // motion for the view, each a product taken outward.
 
-import { I3, mul, mulAll, apply, inv, tx, mdot, unitPt, dist, footOn, meet, commonPerp, frameToward, posOf, leftOf, reflect, tidy, toOrigin, ROT_PI, ORIGIN, horo, horoDist, horoFoot, horoFootTo, horoNearOn } from './hyp.js';
+import { I3, mul, mulAll, apply, inv, tx, mdot, mcross, unitPt, unitLn, neg, dist, footOn, meet, commonPerp, frameAt, frameToward, posOf, headOf, leftOf, reflect, tidy, toOrigin, ROT_PI, ORIGIN, horo, horoDist, horoFoot, horoFootTo, horoNearOn } from './hyp.js';
 import { hexagon, thirdFrom, seamLength } from './pants.js';
 import { geometry, pieces, endSpec, TileSet, evenAt, locate, reroot, cloneState, wrapTw, checkState, tilesWithin, keyOf, isWaist, isMirror, isCross, isArc } from './tree.js';
 
@@ -260,6 +260,49 @@ function alongTurn(st, geo, fr, K, len, allowed, accept, visit, tol = 1e-9) {
 }
 
 /**
+ * A cut held to the pattern's own line. A cut is made as the frame K at its start, from the pair of pants it bounds,
+ * and a place s along it is known only as well as that frame's heading, magnified by sinh s: 1500 times at 8 along.
+ * The next pair of pants is built where the next end is nearest, which can be anywhere along the cut, and the cut after
+ * it is built on that: a chain of three or four then missed by a ten-thousandth where it had to close, and whether it
+ * missed turned on the last digit (the twelve cone points of order 2: a cut refused on one device, made on another).
+ * But a cut is a closed curve of the surface, and one turn of it is a motion of the pattern, the one that carries a
+ * tile at one end of the turn onto its twin at the other: a product of the tiles' own motions, good to the last digits
+ * near the centre. Its axis is the cut's line. So K is put back on that axis, at the foot of where it stood (a twist
+ * read from it keeps its origin). Returns { K, n }, or null (K stays as it was) if the twin is not found, or the motion
+ * is not a slide of about the cut's length along about its line.
+ */
+function anchor(geo, fr, K, len, accept, cross) {
+  // (the turn centred on the foot of the walk's centre, from a frame there: K itself can stand 10 away once the walk
+  // has moved along a long cut, and a frame that far is good to no more than eps e^20, a slide built on it to nothing)
+  const F = nearFrame(leftOf(K));
+  const t1 = locate(geo, apply(F, [-Math.sinh(len / 2), 0, Math.cosh(len / 2)]), fr.from, TWIN_MAX, accept, 1e-7, false, cross);
+  if (!t1) return null;
+  const c2 = apply(mulAll(F, tx(len), inv(F), t1.M), geo.hex[t1.y].centre);
+  const t2 = locate(geo, c2, fr.from, TWIN_MAX, (q) => q.y === t1.y && q.par === t1.par && (!accept || accept(q)), 1e-7, false, cross);
+  if (!t2 || !(dist(apply(t2.M, geo.hex[t2.y].centre), c2) < 1e-3)) return null;
+  // (g - g^-1 is 2 sinh(len) times the slide's generator, v -> n x v, so the line's normal n is read off it whole)
+  const g = mul(t2.M, inv(t1.M)), h = inv(g);
+  const n = unitLn([-(g[5] - h[5] + g[7] - h[7]), g[2] - h[2] + g[6] - h[6], g[3] - h[3] - g[1] + h[1]]);
+  const L = 2 * Math.asinh(Math.sqrt(Math.max(0, (g[0] + g[4] + g[8] - 3) / 4)));
+  if (!(Math.abs(L - len) < 1e-5 * (1 + len)) || !(mdot(n, leftOf(K)) > 0.5)) return null;
+  const K2 = onLine(K, n);
+  return dist(posOf(K), posOf(K2)) < 1e-4 && mdot(headOf(K), headOf(K2)) > 0 ? { K: K2, n } : null;
+}
+/** The twin of a tile one turn along a cut lies within a few hundred tiles of the walk's centre: a search that has not found it in this many will not. */
+const TWIN_MAX = 4000;
+/** The frame on the line n at the foot of the walk's centre, heading the way that has n on its left. */
+function nearFrame(n) { const m = unitLn(n), p = footOn(ORIGIN, m); return frameAt(p, unitLn(mcross(m, p))); }
+/**
+ * The frame F put on the line n (or -n, whichever its left lies along), at the place of F's origin along it, heading
+ * along it. Built from the frame at the foot of the centre and a slide: F may stand many lengths away, where its own
+ * columns no longer make a motion to the last digits, but where it stands along the line is read by the sinh.
+ */
+function onLine(F, n) {
+  const N = nearFrame(mdot(leftOf(F), n) < 0 ? neg(n) : n), y = apply(inv(N), posOf(F));
+  return mul(N, tx(Math.asinh(y[0] / Math.sqrt(1 + y[1] * y[1]))));
+}
+
+/**
  * The same arc, measured again from close by: the coordinates are moved onto the arc's foot on the start, and the
  * copy of the end it reaches is found again from there (a motion known 8 away is only good to 1e-9 or so; one known
  * 12 away to 1e-6). Returns { start, hit, Li } in the new coordinates (Li re-expresses anything else), or null.
@@ -419,18 +462,29 @@ function cutRaw(st, x, y) {
   out.cuts[idCut] = { len: P0.len, tw: 0, vis: born };
   let cur = { id: idCut, K: P0.K, len: P0.len, alt: P0.H.flat ? mulAll(P0.N, P0.H.gen[1], P0.H.end[2].K) : null };
   const carry = (Li) => { if (Li) cur = { ...cur, K: mul(Li, cur.K), alt: cur.alt ? mul(Li, cur.alt) : null }; };
+  // `cur` held to its own line in the coordinates it is now used in (anchor)
+  const hold = () => {
+    const a = anchor(geo, fr, cur.K, cur.len, inZt, within);
+    if (a) cur = { ...cur, K: a.K, alt: cur.alt ? onLine(cur.alt, a.n) : null };
+    return !!a;
+  };
   // the cut `cur` as a start, in coordinates whose centre lies at its middle
   const curStart = () => {
     carry(restand(geo, fr, apply(cur.K, [Math.sinh(cur.len / 2), 0, Math.cosh(cur.len / 2)]), inZt, within));
+    hold();
     return segStart(cur.K, cur.len);
   };
-  // the nearest free end beyond `cur`, measured from close by
+  // the nearest free end beyond `cur`, measured from close by (and from the line held again there)
   const next = () => {
     const s = curStart();
     let h = nearest(st, geo, s, free, within, fr.from, CHAIN_REACH);
     if (!h) return null;
     const r = refine(st, geo, fr, s, h, inZt, within);
-    if (r) { carry(r.Li); h = r.hit; }
+    if (r) {
+      carry(r.Li);
+      h = r.hit;
+      if (hold()) h = { ...reach(segStart(cur.K, cur.len), targetOf(geo.hex[h.tile.y].end[h.i], h.tile.M), true), tile: h.tile, i: h.i, end: h.end };
+    }
     return h;
   };
   // one more pair of pants on the cut `cur`, with the end found at `h`; of its two hexagons the one that keeps cur's twist within a quarter turn
@@ -528,8 +582,9 @@ function cutRaw(st, x, y) {
 /**
  * The new tree stands where its first pants were found, and that can be far from the picture's centre, where a
  * rounding error is a small turn that swings the centre by much more. So the new picture is laid exactly on the old
- * one: two cone points near the centre are looked up in both, and the view is moved by the motion that carries the new
- * pair onto the old. Then the two pictures are compared at the other cone points near the centre: the largest
+ * one: the cone points near the centre are looked up in both, and the view is moved by the motion that carries one
+ * new point onto its old twin and the line to a second onto its old line, of all such pairs the one that leaves the
+ * others nearest their twins. Then the two pictures are compared at the cone points near the centre: the largest
  * distance between a point and its twin is returned (the pattern must not have moved; a cut that cannot be made
  * exactly, in a shape too stretched for the arithmetic, is refused by the caller).
  */
@@ -539,15 +594,24 @@ function snapView(st, geo, out) {
   olds = olds.slice(0, 14);
   const twin = (news, o, tol) => { let best = null; for (const q of news) if (q.tag === o.tag) { const d = dist(o.p, q.p); if (d < tol && (!best || d < best.d)) best = { d, q }; } return best; };
   let news = landmarks(out, geometry(out), R + 0.5, 4.5);
-  const pairs = [];
-  for (const o of olds) {
-    const b = twin(news, o, 3e-2);
-    if (!b) continue;
-    if (pairs.length === 0) pairs.push([o.p, b.q.p]);
-    else if (dist(pairs[0][0], o.p) > 0.3) { pairs.push([o.p, b.q.p]); break; }
+  // (each point put back on the plane: the new picture's are reached through its root, which can stand 4 away, and
+  // come out up to a ten-millionth off it; a frame built on such a point is no motion, and the view it moved, made one
+  // again by tidy where its root stands, swung the centre by a hundredth. And of the pairs, the best: either picture
+  // holds its points only to about a ten-millionth, and a pair taken as it came, one of them at that error and the two
+  // close together, turned the rest by twenty times as much. A cut of twelve cone points of order 2 was refused for
+  // the one, and slipped by 2e-6 for the other.)
+  const tw = [];
+  for (const o of olds) { const b = twin(news, o, 3e-2); if (b) tw.push([unitPt(o.p), unitPt(b.q.p)]); }
+  let lay = null;
+  for (const [o0, n0] of tw) for (const [o1, n1] of tw) {
+    if (!(dist(o0, o1) > 0.3)) continue;
+    const A = mul(frameToward(o0, o1), inv(frameToward(n0, n1)));
+    let w = 0;
+    for (const [o, n] of tw) w = Math.max(w, dist(o, apply(A, n)));
+    if (!lay || w < lay.w) lay = { A, w };
   }
-  if (pairs.length < 2) return Infinity;
-  out.view = tidy(mul(mul(frameToward(pairs[0][0], pairs[1][0]), inv(frameToward(pairs[0][1], pairs[1][1]))), out.view));
+  if (!lay) return Infinity;
+  out.view = tidy(mul(lay.A, out.view));
   news = landmarks(out, geometry(out), R + 0.5, 4.5);
   let worst = 0;
   for (const o of olds) { const b = twin(news, o, Infinity); worst = Math.max(worst, b ? b.d : Infinity); }
