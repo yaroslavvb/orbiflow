@@ -406,9 +406,7 @@ export function installSigFieldAndPad({ $, getModel, load, surfaceForBad, playCt
     if (passing) return;
     if (pad && !pad.hidden && performance.now() - padDown < 600 && (!ev.relatedTarget || pad.contains(ev.relatedTarget))) { setTimeout(() => { if (!pad.hidden && document.activeElement !== field) refocus(); }, 0); return; }
     fresh = false;
-    if (pad) endPad();
     if (pad) { if (padWaits) padOwed = true; else endPad(); }
-    playCtrl.setPausedForBad(false);
     if (typed) { typed = false; surfaceForBad(); }
     const m = getModel();
     if (field.value.trim() || !m) return;

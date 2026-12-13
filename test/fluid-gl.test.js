@@ -12,7 +12,6 @@ import {
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
-import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats, unimodularLatticeRemap, viewSplatRadius, tcSigOf } from '../src/fluid-domain.js';
 import { buildFluidDomain, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
 import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
@@ -21,9 +20,7 @@ import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
 import { INK_H_FS, INK_TILE } from '../src/fluid-gl-ink.js';
-import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
-import { makeModel, parseSignature, cutsOf, setLen, refresh } from '../src/model.js';
 import { makeModel, parseSignature, cutsOf, setLen, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
