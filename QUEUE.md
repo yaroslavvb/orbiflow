@@ -33,6 +33,10 @@ still asks for the page as it was (bring the check to his later word, and cite t
 (mend the page). Do not delete a check to make the count fall: a check that asks for something he no longer
 wants is rewritten to what he wants now.
 
+*Sat 12 Dec 2026:* 96 became 38 names. The key of the views and the charts' switchers, the famous ones, the rows of the
+views' list, the chainmail's drags and sliders are mended or brought to his later word. What is left is the prints
+(the Kagome and the Weave on mirrors, the commas drawn round, the funnels' tint, the Jets' strokes and specks).
+
 **Done when** `node tools/ratchet.mjs --jobs 4` ends with "0 fail" and `test/check-baseline.json` names
 nothing. After each group: `node tools/ratchet.mjs --filter '<section>' --tighten`.
 
@@ -61,20 +65,6 @@ commit behind each new failure: it halves the commits since its last whole resul
 because the browser checks open the built page. It leaves `~/.cache/orbiflow-main-check/latest.md`. Still open: the
 clock that calls it after a push (`--if-moved --load-max 8` is the form for one; which machine, and when, is his),
 and the daily page reading its result.
-
-### 3. A build says when it was made, and an old tab says that it is old ((a)1)
-
-56 or 57 of 150 of his notes were spoken at a build that was missing commits already live elsewhere; one phone
-ran builds superseded more than an hour before in 59 % of its episodes, from two tabs left open. The build's
-time is stamped into the page (`__ORBIFLOW_BUILD_TS__`) and is now sent as `buildTs` in episode payloads, while
-nothing yet marks a build made from uncommitted changes or off main, and nothing tells an open tab that a newer
-build is live.
-
-**Done when** every episode carries the build's time (`buildTs` wired); `tools/build.mjs` marks a build from a
-tree with uncommitted changes, or from a commit that is not on `origin/main`; and a tab open on an old build
-shows a quiet line within a minute of a newer one going live, held by a browser check. The line's words and its
-place are his to judge (principle 9: a name, not a sentence): build it, and say in the report that he has not
-seen it.
 
 ### 4. Every check stands at one of his screens ((b)2)
 
@@ -145,8 +135,7 @@ unfolding animations to the missing categories". That day 99 of the catalogue's 
 brought it to 131 (`REQUESTS.md`, "unfolding animations for the categories that had none"). Eleven are left
 that can have one, and their key is gray and says "No unfolding yet":
 
-- the sphere's cross-caps `×`, `2×`, `3×` (the audit: a hemisphere whose rim is zipped to its opposite; the
-  group's elements are in `src/unfold-sph.js` already);
+- (the sphere's cross-caps `×`, `2×`, `3×` have theirs since the evening of Sat 12 Dec: `src/unfold-projective.js`);
 - a handle beside a cusp or a mirror, `o∞`, `o∞∞`, `o∗∞` (`src/unfold-handle.js` takes finite cone points only);
 - a handle beside a funnel, `of`, `oof`, `off` (the same engine, with an open side for the funnel's waist, as
   `src/vendor/folding/hyperbolic/kaleido.js` has one since that day);
@@ -158,53 +147,11 @@ Four cannot (`1`, `•`, `ff`, `22f`), and say why. The sliders are followed by 
 not change the unfolded tile.
 
 **Done when** `orbiflow.state().unfold` names a key on every entry of the catalogue but those four and the bad
-orbifolds; each new kind is in the lists the unit tests and the browser section of that ask read (they take
+orbifolds; each new kind begins on its figure (`test/unfold-starts.test.js` takes the catalogue, so a new unfolding
+is held from its first day) and is in the lists the unit tests and the browser section of that ask read (they take
 theirs from `src/famous-data.js`); and the audit's page is made again from the page as it is.
 
 [unfolding]: https://spacesheep.dev/@yaroslavvb/the-state-of-unfolding
-
-### 14. No unfolding begins with a fade of two shapes
-
-His words, twice: 10 Dec 2026, *"Some of the wallpaper groups: the transition is a little clunky. Make the
-transition better"*, and 11 Dec 18:27, on `22×`: *"the initial transition is kind of clunky; I need to make
-sure the transitions are nice at the very beginning."* Each time the surface he named got a motion (every point
-of the sheet starts on the page's own figure, `src/unfold-lead.js`), and the others of its kind were left. On
-Fri 11 Dec 2026, in the page's own words (`orbiflow.unfold.state().lead` at `unf=0`, over the catalogue), 22
-unfoldings began with `fade` and no motion: the page's figure fades out as another shape fades in.
-
-Nine of them got their motion that evening, in one plan (`necksPlan`): what the page draws as a ball with
-necks, a mirror's rim with no corner or a funnel beside cone points and cusps (`fff`, `ff∞`, `f∞∞`, `23f`,
-`222f`, `ffff`, `2f∗`, `∗∗∗`, `23∗`, and every such surface that is typed). The sheet comes up on the ball and
-the ball becomes the sheet, bell into collar: with the figure out of sight the sheet inks 98.6 to 99.6 % of what
-the two ink between them, where the fade's sheet shared 26 to 77 %.
-
-Five more got theirs later that evening, after his third word on it (20:54, on `∗642`: *"The transition is
-clunky. I need smooth transitions for all examples"*). `642` and `∗642` were their figure's mirror image, which
-no motion reaches: a triangle is now cut the way round its signature goes, and they begin as the other pillows
-and kaleidoscopes do (`defFor`, `src/vendor/folding/hyperbolic/orbifolds.js`). The hyperbolic plates with a cone
-point, `2∗32`, `3∗4`, `4∗3`, start on the plate, a leaf on each half, and the plate closes like a book
-(`conePlateHyp`, `src/unfold.js`; typed ones with more corners too, `2∗33`, `2∗2222`): the sheet inks 91.9 to
-95.2 % of what the two ink between them and nothing beyond the plate, where the fade's shared 50 to 71 %.
-
-Eight are left, each a figure of another kind, so each kind wants a plan of its own:
-
-- a ball whose mirror has a corner at infinity, `22∗∞`, `333∗∞` (`necksPlan` takes a round rim only);
-- the sphere's balls with two ends, `22` and `33`, and its `2∗`;
-- a tube with a crown, `∗22∗`; a plate with half funnels, `∗|∗|∗`; the Klein bottle, `××`.
-
-And one that is typed: a plate with a cone point and a corner at infinity (`3∗∞`, `2∗∞∞`). Laid on the plate,
-the sheet left the plate's tail bare and ended square, because its needle stops short of the rim; so it still
-fades (`conePlateHyp` refuses a corner at infinity).
-
-The seven with handles fade too, with a motion under the fade (`handleLeadSets`). The rosettes, the friezes and
-the kaleidoscopes of the sphere begin on the figure itself (`fade exact`): nothing to mend there.
-
-**Done when** no entry of the catalogue begins with a plain fade (`lead: 'fade'`, not `leadExact`, and
-`leadSeconds` the fade's own 1.5), and a browser check over the catalogue holds it. The checks for the balls
-with necks and for the plates with a cone point are the pattern (`tools/check.mjs`, "no ball with necks begins
-with a fade of two shapes" and "no plate with a cone point begins with a fade of two shapes": the class from the
-page's own figure, the sheet's ink against the figure's), and `test/unfold-lead.test.js` holds each start to
-the figure's own numbers.
 
 ### 16. The night reads the frames of every shutter
 
@@ -314,6 +261,51 @@ eye's sensitivity; the motion between two snapshots is filled in along each plac
 still is left sharp; and his verdicts on the views of the entry of 20:30 are set beside the scores (principle
 10: a meter is tried against his eye).
 
+### 20. The line that stands for a cut on a mirror polygon's plate grows with the cut
+
+It does for four unlike corners (`∗2223`) and goes the other way for four like ones and for five or more: `∗3333`'s is
+1.66 long at the Length 1 and 1.01 at 4, `∗22222`'s 1.56 at 0.6 and 1.25 at 7. The polygons with a corner at infinity were
+mended on 12 Dec (`openLayout`, `src/open-end.js`). For the rest, in `buildPlatePose` (`src/figure.js`): drop the special
+layout for four like corners, put that stretch in place of the `shift` for five or more, measure from the polygon's own
+home Length and not from 2.4, and from nine corners on take the cuts from `arcSides`.
+
+**Done when** the test "a polygon's cuts" of `test/open-end.test.js` holds for every polygon (it leaves the finite ones
+out at `if (!open) return`).
+
+### 21. The daily page says where the count of skips changed
+
+From the first build that has `src/skip-account.js`, an episode's `skips` is the pictures left out; before it, runs of
+late frames. On his iPad the same motion reads 2.5 to 4 times higher. And `tailSkipsOf`
+(`tools/jerk-daily/lib/telemetry.mjs`), which sets apart the skips of the second in which he puts the tab away, counts
+entries: it has to add their `n`.
+
+**Done when** jerk-daily marks that build, reads `skipRuns` for the old series and adds `n` in the tail. Its device code
+needs his approval again for it.
+
+### 22. Time + Color where the piece is too large for the fluid's one grid
+
+Most settings refused on surfaces with a cusp or a funnel are refused for this: thirds on most of `fff`, fifths on most
+large ones, all of `oof`. Their pieces reach 0.947 to 0.999 of the disc's radius round the best middle, and the grid holds
+0.945 (cusps) and 0.957 (funnels). It takes a second grid or a finer one. And 115 of 821 small typed signatures with two
+cone points or more beside a mirror with two or more corners at infinity (`23∗∞∞∞`) have a plain piece with a stretch of
+the rim open: `openKernelPiece` (`src/fluid-domain.js`) finds such walls and could make the plain piece too.
+
+### 23. Small ones, found on the way
+
+- The Ripples are drawn at 0.8 of their size at the second quality and 0.62 at the third (`src/waves-gl.js`): the class of
+  his note of Fri 11 Dec, 17:57. The tablet's third quality halves the Jets' pixels in one frame
+  (`resolveMaxRenderArea`). On a phone the globe's flow takes every second step at the second quality.
+- A cusp's own ink and the globe's are still laid by passes over the whole picture, not by tiles (`src/fluid-gl-ink.js`).
+- The Jets' window of finer ink follows the screen, not the picture's width: on the whole window its grain is coarser.
+  It and the tablet's limit of 3.25 million pixels should be written in pixels to the CSS pixel.
+- One drawer for both lists of the phone: `src/page-views.js` has its own beside `createDrawer` in `src/float-place.js`.
+- `src/gl3.js`: the stand-in for a browser with no WebGL2 has no `S.setCuff`, so the page throws there when the Surface
+  is in front or the scissors are on.
+- The sheet's collar pales to gray where its funnel is a bell in its own colour (`FUNNEL_FADE`, `src/unfold-hyp.js`), so
+  the colour changes at the start of `fff`, `f∗` and `∗|∗|∗`.
+- `2∗|∗`, `3∗|∗`, `22∗|∗` throw in `conePoint` (`src/tree.js`); `f∗|∗` is made without its funnel; `o∗|∗|∗` is drawn
+  as a plate with no handle.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the
@@ -350,6 +342,13 @@ still is left sharp; and his verdicts on the views of the entry of 20:30 are set
 
 ## Done
 
+- **A build says when it was made, and an old tab says that it is old** (item 3, 12 Dec): `tools/build.mjs` names a build
+  by the tree it came from, `abc1234@dirty` (something it reads is in no commit) and `@behind` (origin/main has commits
+  to the page that it lacks); `unpushed` is told beside the name. An episode carries both. A tab on an older build shows
+  "New version" within a minute (`src/build-watch.js`; the section "an old tab says that it is old"). He has not seen its
+  words and its place.
+- **No unfolding begins with a fade of two shapes** (item 14, 12 Dec): the catalogue's, the typed ones of each kind, and
+  under the Twist and the Length of a cut (`test/unfold-starts.test.js`, and a section of `tools/check.mjs`).
 - **The collector's source moved here** (`collector/`), at his word of Sat 12 Dec 2026.
 - **The presses that did nothing are read** (`QUEUE.md`, item 6): fixed `#famous-key` and `ev.defaultPrevented` false alarms in `src/skip-log-capture.js` and added `tools/dead-presses.mjs` + `test/dead-presses.test.js`.
 - **The lab does what he does** (`QUEUE.md`, item 7): `tools/perf/traces.mjs` and `tools/perf/eval-fleet.mjs` now pull attended `?app=orbiflow` hotspots and run 30s Play, 60s two-window, zoomed `z=2.28`/`27.7`, viscosity fling-to-rest, and 4× Play ghosting suites.

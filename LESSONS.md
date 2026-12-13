@@ -53,8 +53,17 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   he asked that a cut's slider no longer slide the pattern to the cut. The check that held the slide said why it
   was there: at first the page had only said that the slider's effect was out of sight, and on 30 Nov he read the
   still picture as a fault (*"moving the 2 controls doesn't seem to do anything"*). Taking the slide out alone
-  would have brought that note back. The pattern now stays, the page says where the cut is, and the target on its
-  card is lit and flashes. Before you reverse a behaviour, read the comment of the check that holds it.
+  would have brought that note back. The pattern now stays, and the target on its card is lit and flashes. Before you reverse a behaviour, read the comment of the check that holds it.
+- **Read the note after it.** A thought of his often runs over two clips. On 11 Dec, 21:59 and 22:00 were one ask: leave
+  the pattern where it is, and so the message can go. The second had no entry in `REQUESTS.md`, and the first was built
+  with a longer message in place of the one he wanted gone. Read the notes within two minutes of the one you build, and
+  give each its entry.
+- **His earlier word on a thing may stand under another name.** On 12 Dec the corners' signs went on the shape at 18 px in
+  full colour, after a search of the record for labels, signs and marks. His word had been there since 3 Dec under
+  "crystallographic generator symbols … too prominent", said of 16 px. Search his quoted words by every name the thing has
+  had, and read the commit that answered him for the numbers he settled on.
+- **A misheard name makes another surface.** On 11 Dec, 23:00, "the OFF" was read as `ff`; the episode of that minute had
+  `off` in front. Take the surface from the episode, and where two recognizers differ read both.
 
 ## 2. Checking a change
 
@@ -168,6 +177,30 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **Before you move a frame from one painter to another for speed, time it in the state you move.** The scissors' frames
   were given to the folding painter because it is ten times cheaper. With the scissors on it is not: the copies are walked
   anyway for the names. The cost was the same before and after, and the picture was not.
+- **Run the old checks on the new page.** The check file as it was before a change, run on the page after it, lists every
+  earlier word of his that the change touches. On 12 Dec that was about ten checks, each brought to a later note or kept.
+- **A cap in pixels or in texels is a rule about one size of picture.** When the picture went from 798 to 1705 CSS px wide,
+  four of them changed how it looked: 800 px for a blurred frame, 1200 px for a painted one, 6 million pixels for the
+  Jets' glow, 1280 texels for the zoomed ink. Look for them before a picture changes its size, and write new ones in pixels
+  to the CSS pixel. A check's hand moves in CSS pixels too, not in parts of the picture.
+- **The page is dark by itself.** A still or a check of the light page needs `theme=light` in its address; a browser set to a
+  light scheme changes nothing. And what is asked for after the # can be lost between a `goto` and a `reload`, because the
+  page writes it anew: open from `about:blank`.
+- **A start is judged both ways**: how far the sheet is off the figure, and how much of the figure the sheet leaves bare.
+  `∗∞∞∞` passed as "a motion" by its name with half of its figure bare. And the sliders are part of a class: a start that
+  was right at home faded at a Twist of .37.
+- **A figure that follows a number needs a check of the direction.** A new layout of the plates was right at home on 77
+  surfaces, and drew `∗2∞2∞` out across its cut, so the cut's line got shorter as its Length grew.
+- **A picture that is laid out as a disc is coarse toward its rim, by 1 − r².** The rule "sharp enough" looked at the cell's
+  middle, and seventeen 2s stood in blocks at his middle (12 Dec, 17:49). Ask at the worst place, with that place in view.
+- **Before you keep a measure as a check, spoil the build on purpose.** A measure that cannot tell the spoiled build is left
+  out.
+- **The iPad's engine can be tried without his devices.** `tools/webkit-sweep.mjs` and `tools/contact-sheet.mjs --engine
+  webkit` draw the page in macOS's own WebKit, off the screen (`tools/webkit/view.swift`, `tools/lib/webkit.mjs`). It shows
+  what is drawn and what throws; it is not the iPad's graphics chip and gives no time worth reading.
+- **After a join, open the page before you check it.** On 12 Dec a merge left one name undefined at the page's start: the
+  whole browser suite then ran for a quarter of an hour on a page that never opened, and every section threw. A build, one
+  load at six addresses and no error on the page come first.
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion
@@ -251,6 +284,17 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   score over the sliding patches on a line of its own.
 - **A blurred frame looks wrong to an eye that reads it as a still.** A smeared stroke was first taken for a
   double image. Judge it beside the reference, through the measure, or enlarged enough to see the taps.
+- **Two numbers of one thing are made from one account.** The rate and the skips had a source each, and each was right by
+  its own rule. Where two readings stand side by side, one is worked out from the other.
+- **A meter is tried against a screen that knows the truth.** On 12 Dec the account's units gave it one lateness at a time
+  and all passed. A simulated panel, browser and page, with 24 steady and uneven loads, showed in a minute that 17 ms of
+  script in every picture read 48 where 57 came. Two numbers that agree with each other can both be wrong.
+- **WebKit's time of a frame is when the browser began with it; Chrome's is the screen's.** A picture that stood 25 ms reads
+  22 to 23 on his iPad. And a page that its GPU holds back to 20 ms a picture beats there as evenly as a screen of 50 Hz.
+- **Late pictures at an even spacing are a steady load.** One refresh of 120 Hz lost in every seven pictures is a picture of
+  17.9 ms, one after another: there is no spike to look for, there is 1.2 ms a picture to save.
+- **Chrome's `gl.finish()` is only a flush.** A graphics time not ended by reading a pixel back measures nothing. On a shared
+  machine take each frame of a stepped hand's round at its best over ten rounds (`tools/perf/frame-passes.mjs`).
 
 ## 4. Numbers on the hyperbolic plane
 
@@ -276,6 +320,10 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   counter-clockwise" hid a fold, and flat triangles inscribed in a sphere can be larger than their spherical ones.
 - A tile with handles is large (its far corner is 5.4 from the middle on seven handles), and products of its
   side pairings lose digits fast. Collect only the copies that reach the shown disc, and carry an error bound.
+- **Do not tidy the far walls of a copied piece**: rounding grows as the fourth power of the distance where a plain
+  product's grows as the square. A far symmetry is made again from the walls of the surface's own piece.
+- **A copied piece may have a middle of its own** (`domain.mid`, `midInv`). Whatever is told in the surface's frame (nozzles,
+  copies, generators, the view) goes through it.
 
 ## 5. Adding a print
 
@@ -348,6 +396,12 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - What worked under four pushes in forty minutes (8 Dec): a local commit without the built files, a rebase onto
   `origin/main`, the built files made again (never merged by hand), the affected sections and the unit suite,
   then the push at once.
+- **On a busy machine the suite does not end.** On 12 Dec, with three swarms on the mini (a load of 140), the units took 75
+  minutes and the browser checks over two hours; on the laptop, idle at night and on its charger, the same took 2 and 15. Ask
+  the laptop first (`pmset -g batt`, the idle time, the load), work there in a clone of your own under `~/Library/Caches`,
+  and take it away afterwards.
+- **A large change is landed early.** A branch of eight builders waited a day for its reviews while another swarm released
+  every twenty minutes; each release cost a join by hand in the same files. Land what is reviewed, and let the rest follow.
 - Tell him when `main` itself was broken. He may not have seen it.
 
 ## 7. What stayed in the old repository

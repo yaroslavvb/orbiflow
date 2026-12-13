@@ -390,7 +390,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   let glRenderer = (opts && typeof opts.renderer === 'string') ? opts.renderer : '';
   const isPowerVrD = (r = glRenderer) => POWERVR_D_RE.test(r || '');
   let parallelExt = null, hasParallelCompile = false;
-  let lazyPending = [], lazyWarmQueued = false, corePending = [], lazyFlowPlanePending = null;
+  let lazyPending = [], corePending = [], lazyFlowPlanePending = null;
+  const lazyBegun = new Set();
   Object.assign(ctx, { uvCache, sparks, gpuMonitor });
 
   const stageProgramSpec = (spec) => stageProgramSpecGl(gl, spec);
@@ -419,7 +420,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   }
 
   const holdProgs = { flat: null, table: null, plane: null };
-  const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H' && !(d.cusps && d.cusps.length));
+  const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H');      // (a piece with cusps takes an offset too since Sat 12 Dec 2026)
   const holdEntry = (key, when) => ({
     key: 'hold.' + key, spec: HOLD_PROGRAMS[key], when, get: () => holdProgs[key], assign: (p) => { holdProgs[key] = p; },
   });
@@ -550,15 +551,10 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   function warmLazyProgramsStep() {
     if (!gl || !ready || lost) return;
     if (hasParallelCompile) {
-      if (!lazyWarmQueued) {
-        lazyWarmQueued = true;
-        for (let i = 0; i < LAZY_WARM_LIST.length; i++) {
-          const entry = LAZY_WARM_LIST[i];
-          if (entry.get() || notNow(entry) || lazyPending.some((it) => it.entry === entry) || corePending.some((it) => it.key === entry.key)) continue;
-          lazyPending.push({ entry, st: stageProgramSpec(entry.spec) });
-        }
-        return;
-      }
+      // (one is begun in a step, and not all of them at once: where the surface had just been changed under Play, a frame
+      //  had ten to begin. One that failed is not begun again)
+      const next = LAZY_WARM_LIST.find((entry) => !lazyBegun.has(entry) && !entry.get() && !notNow(entry) && !lazyPending.some((it) => it.entry === entry) && !corePending.some((it) => it.key === entry.key));
+      if (next) { lazyBegun.add(next); lazyPending.push({ entry: next, st: stageProgramSpec(next.spec) }); return; }
       if (lazyPending.length === 0) return;
       const item = lazyPending[0];
       if (!gl.getProgramParameter(item.st.prog, parallelExt.COMPLETION_STATUS_KHR)) return;
@@ -1001,7 +997,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       cleanupStagedPrograms([lazyFlowPlanePending]);
       lazyFlowPlanePending = null;
     }
-    lazyWarmQueued = false;
+    lazyBegun.clear();
   }
 
   function initResources() {

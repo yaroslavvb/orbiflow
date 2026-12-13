@@ -197,7 +197,8 @@ The number is the principle that asks for it.
 |---|---|
 | a print | every chart it is listed for, at rest and in every motion (1); the shutter, its exposure fitted from frames (3: `tools/perf/motion-naturalness.mjs --fingerprint`); sizes and speeds in screen units (4); its key in the address (5); the controls that apply to it and no others (6); no pop at any slider or quality threshold (7); a frame count from his phone (8); a name, no description (9); every meter wired (10) |
 | a chart | every print listed there across every surface in its matching subclass (1, filtered by its shared subclass predicate when predicated); the gestures of the other charts (2); a canonical first view and room to scroll (4); one quality over the whole chart, its edges too (7); a name only (9) |
-| a kind of surface, or a catalogue entry | a default print and chart; a first view (4); every print listed or gray with a reason, and Cut, Unfold and Zip it up likewise (6) |
+| a kind of surface, or a catalogue entry | a default print and chart; a first view (4); every print listed or gray with a reason, and Cut, Unfold and Zip it up likewise (6); an unfolding that begins on its figure, the sheet over all of it and no fade of two shapes (7) |
+| a new shape of a figure (`src/figure.js`, `src/rim.js`, `src/open-end.js`) | a start for Unfold's sheet: the shape given as a function that others can read, and `test/unfold-starts.test.js` run (7) |
 | a pane or a sheet | the whole hand: every pointer, inertia, tap outside, pull, Escape, arrows (2); its place in the address (5) and in the telemetry (10) |
 | a control | one predicate with a reason (6); an icon or a name (9); a key; a state key (5); room on his phone (9) |
 | a gesture | all panes and all pointers, in the same commit (2) |
@@ -470,6 +471,11 @@ black first view of `o` (7 Dec 09:39, principle 4).
 - Today: the address is written in one function, `fullAddress` in `src/page-address.js`: the surface (`k`, with
   `p` and `c`, or `e`), then `chart print marks jets visc tc inks a v z eye g s tab dec info toy zip unf`, Play's
   path (`rate`, `dir`) and `play`. `tools/check.mjs` round-trips many of them, a section a note.
+- Since 12 Dec Play waits while the pattern is out of sight and goes on when it is back (`held`, `seen`,
+  `sightChanged` in `src/play-controller.js`). Its key stays pressed and the address keeps `play=1`. What stops it:
+  its key, Space, the round arrow over the pattern, a cut's target, the scissors. A new pane or sheet that hides the
+  pattern calls `playCtrl.sightChanged()` and gets a row in the sweep of twelve ways (`tools/check.mjs`, "his notes
+  on Play").
 - Not built: a table of state (key, owner, default, in the address or not, what may change it), and a test that
   performs every action along every axis and fails when a key the action does not own has changed. A new key or
   a new action is then one row.
@@ -499,14 +505,17 @@ not asked of the model. (A few are new asks: a switch for the marks, 4 Dec 14:45
 - Today: four places do it, each in its own way. The Kagome's print answers `{ ok, reason }` (`kagomeOk` and
   `kagomeReason` in `orbiflow.state()`). The scissors are gray on a surface with nothing to cut or adjust, and a
   press says "No adjustable parameters" (`RIGID_SAYS` in `src/page.js`, for his note of 10 Dec 17:28). A period of
-  Time + Color with no setting is gray and says why (`src/tc-ui.js`, 11 Dec). Unfold's key has all three states:
+  Time + Color with no setting is gray and says why (`src/tc-ui.js`, 11 Dec), and so is a count of colors with no
+  coloring; a half on which no offset can be set says "No offsets here" and shows no control but, under Color, the
+  subgroups (`openingOf`, `plainHalf`, 12 Dec). Unfold's key has all three states:
   it acts; where the surface's unfolding is not made yet it is gray and a press says so; where the surface can
   never be unfolded (no symmetry, all funnel, a bad orbifold) it is absent (`unfoldWhy` and `UNFOLD_NEVER` in
   `src/page.js`, one predicate for the key, its press and `orbiflow.state().unfoldWhy`; 11 Dec, with his ask for
   the missing unfoldings, when the key was gray on all of them, and his note of 20:38 that evening on `•`: *"In
   such cases, you can just hide the folding button"*). A slider of a cut whose line is at the rim of the pattern
-  shows nothing there: the page says so, and the target on that cut's card is lit and flashes (`hint` and
-  `syncFar` in `src/page.js`; until 11 Dec the pattern slid to the cut by itself, see "Settled by a later note").
+  shows nothing there: the target on that cut's card is lit and flashes, and nothing is said (`hint` and
+  `syncFar` in `src/page.js`; until 11 Dec the pattern slid to the cut by itself, and for that night a sentence
+  said where the cut was: see "Settled by a later note").
   In Time + Color, a permutation set for one generator that the group does not allow moves the others with it
   where some coloring has it, and the card says who followed; where no coloring of the surface has it, it is not
   taken, the card says so for a moment, and the press is told once as one that changed nothing (`tcMend` in
@@ -614,6 +623,8 @@ of the 19; the rest are his choices of where a thing goes).
   the page's sizes in Spacesheep's frame), and `tools/contact-sheet.mjs` makes a still of every print at each of
   them, in both themes, and fails on a page that runs off the side. The checks of `tools/check.mjs` still have
   sizes of their own (`QUEUE.md`, item 4).
+- A view's name has a capital for its first letter and for a person's name, and no other
+  (`test/views-note.test.js`, 12 Dec).
 - Not built: a check that walks every pane and sheet in every state (a cut open, Unfold open, each picker open)
   at his sizes (that table) and fails on a visible sentence outside the ⓘ cards, on a target under 44 px, on a
   control out of sight, and on a control that moved when the pane changed.
@@ -645,6 +656,11 @@ before the top line was trusted; and the notes on each new layer.
 
 **How to hold it.**
 
+- The two numbers of the line are one account (`src/skip-account.js`, 12 Dec): the rate is the page's own less the skips
+  of the last second. A new witness of a late picture books its loss there, through `lose()` in `src/vsync.js`, and
+  never keeps a count of its own. A witness that says only that there was much to do (the GPU's work, the script's)
+  adds nothing to what the clock and the handovers have timed. The section "one account" sweeps screens, engines and
+  motions.
 - Today: a note has a time, and the page's telemetry has the episodes around it (device, picture size, zoom,
   build). `tools/notes-telemetry.mjs` sets each of a day's notes beside them, at his word of 11 Dec: *"the voice
   notes need to be linked with telemetry"* (`AGENTS.md`, "His notes and the telemetry"). `tools/repro-episode.mjs`
@@ -737,9 +753,17 @@ One more came with the notes, and is kept here because it is a rule of the pictu
   has internal surfaces like Klein bottle, but generally make it, solid, no transparency."* So: an unfolding's
   sheet has opacity 1 and nothing is drawn behind the nearest sheet, no line shows through it and no mark
   (`sheetIsSolid` in `src/unfold.js`; `hiddenBehind` in `src/vendor/zipper/render3d.js`); the Surface's labels
-  are not drawn behind a ball or a handle's tube (`labelCovered` in `src/gl3.js`). The shapes that pass through
+  are not drawn behind a ball or a handle's tube or, since 12 Dec, a plate, a tube, a cup or a bell (`labelCovered` and
+  `hiddenBehind` in `src/gl3.js`). The shapes that pass through
   themselves, the Klein bottle and the cross-cap, keep a clear sheet. A new figure, mark or label on a figure
   is held to this (`test/behind.test.js`).
+
+- **A corner at infinity is left open.** 11 Dec 20:43, on `∗∞∞∞`: *"instead of, drawing a point, it should, just
+  leave them unmet, so we have a … this asymptotic thing."* On every figure its two mirrors run on side by side,
+  alike, and fade out apart (`src/open-end.js`; `test/open-end.test.js`).
+- **What the shape marks.** Every cone point and every mirror's corner that one sees has the sign of its order, 13 px,
+  in its feature's colour (3 Dec, on the signs: *"too prominent, maybe make them a little smaller or faded"*); an open
+  funnel is in its feature's colour out to its lip. Names only while the scissors are on (3 Dec).
 
 ## His to decide
 
@@ -764,6 +788,18 @@ stands and say so.
   the tails point the way the generator turns, whatever its offsets. His catalogue of polar groups draws n with m
   below it: no tails for a turn with no rise, the mirrored mark past half. (`REQUESTS.md`, the entry of 18:26.)
 
+- **Play over the shape.** 11 Dec 16:40: *"The pattern visualization has a play, reload, and full screen. I think I
+  should still have the same, three buttons. the reload one just puts it in the standard location."* The reload and
+  the whole screen's key are there since 12 Dec. Whether Play should turn the shape or not be there he has not said:
+  it is not there, and its place is kept.
+- **The key back of Zip it up.** 11 Dec 18:26 and on: no key back for Unfold. Zip it up has one still.
+- **The horn of a cusp with no mirror** (`23∞`, `∞∞∞`): closed to a hair, as it was, or open like a mirror's corner
+  (11 Dec 20:43 was about the mirrors')?
+- **The rate at rest.** Built: the line goes back to 60, because nothing is missing. It used to keep the last motion's
+  number, which is most likely the 53 he read on 11 Dec, 22:04.
+- **One long stall.** Built by his "fifty-three is seven": it counts every picture it cost, so 160 ms is nine skips. A
+  stall over a second counts nothing, as before.
+- **"New version"**, the button of an old tab: its words, and its place at the end of the title's line.
 - **A name on the far side of its own ball.** Until 11 Dec such a label was drawn faint, through the ball, and
   could be pressed there. His note of 22:03 is about names behind the handles: *"if they're behind, I shouldn't
   be able to see them."* Built by those words as they stand: behind anything, its own ball too, a label is not
@@ -823,8 +859,9 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - A cut at the rim of the pattern, under its slider: 30 Nov, *"moving the 2 controls doesn't seem to do
   anything"*, after which the pattern slid to the cut by itself while its slider moved; 11 Dec 21:59: *"don't
   do it automatically. I already have a centering button in there. So I want to be able to twist different
-  handles without moving the pattern location."* The pattern stays; the page says where the cut is and lights
-  the target on its card.
+  handles without moving the pattern location."* And 22:00: *"this is, also removed. They the need to have
+  this message … so we can get rid of that message."* The pattern stays, nothing is said, and the target on its card
+  is lit.
 - Play's card: 6 Dec 18:41 asked for the path under the key held, *"… share it with people"*, and it had a
   pace, a key "The other way", a dial and a link to copy; 11 Dec 20:22 and 20:42: *"I just need the speed …
   keep that selector. maybe get rid of the other way … it's too wordy."* It is a pace and the dial. The address

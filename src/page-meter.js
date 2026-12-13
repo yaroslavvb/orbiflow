@@ -70,7 +70,7 @@ export function resolveToplineDefault({
 
 const APPLE_KEYS = /Mac|iPhone|iPad|iPod/.test((typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '');
 const TOPLINE_HINT = ` ${APPLE_KEYS ? '\u2318D' : 'Ctrl+D'} puts this line away, and brings it back.`;
-const FPS_W = 412, FPS_H = 16;
+const FPS_W = 412, FPS_H = 16, SCOPE_ROOM = 330;
 const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
 const QUALITY_NAMES = ['high', 'medium', 'low'];
 const FIDELITY_POLL_MIN_MS = 120;
@@ -806,11 +806,12 @@ export function createPageMeter(deps) {
     /** The line's parts: with the word of the sharpness or without it, the counts in their slots or as wide as they are. */
     const partsOf = (withGrade, withSlots) => {
       const digits = withSlots ? COUNT_DIGITS : 0;
-      // At phone widths reserve the same gaps at zero and at 999.
-      // Use hair spaces around the dots before giving up a number slot.
-      const separator = f.scope && !sm.ring && !f.screens && fpsW < 380 ? '\u200a·\u200a' : ' · ';
+      // At phone widths, and on the card over a wide picture, reserve the same gaps at zero and at 999.
+      // Use hair spaces around the dots before giving up a number slot. Both go by the width alone,
+      // so that nothing in the line moves when a count or a word in it changes.
+      const separator = !sm.ring && !f.screens && fpsW < 380 ? '\u200a·\u200a' : ' · ';
       const list = [[f.fps, 1, meterPal[f.fpsTone], 3], [' fps', 0, mu], [separator, 0, mu], [f.hz, 1, meterPal[f.hzTone], 3], [' Hz', 0, mu], [separator, 0, mu], [skipN, 1, meterPal[f.skipTone], digits], [skipWord, 1, meterPal[f.skipTone]]];
-      if (f.scope && !sm.ring) list.push([f.scope, 0, mu]);
+      if (f.scope && !sm.ring && fpsW >= SCOPE_ROOM) list.push([f.scope, 0, mu]);     // (without the room its note says it alone)
       if (f.screens) list.push([', ', 0, mu], [f.screens, 0, meterPal.screen]);
       list.push([separator, 0, mu], [popN, 1, popPaint, digits], [popWord, 1, popPaint]);
       if (withGrade) list.push([separator, 0, mu], [f.grade, 0, meterPal[f.gradeTone || 'muted'], ['sharp', 'soft', 'blurry']]);
