@@ -370,7 +370,10 @@ export function createMotionPacer(initialCfg = {}) {
         } else if (est > hz * 1.08 && snapped && iqr <= 2.2 && ring.length >= 24) {
           hz = near;
           nominalMs = 1000 / hz;
-        } else if (est < hz * 0.92 && near <= 60 && snapped && iqr <= 1.0 && ring.length >= 48) {
+        } else if (est < hz * 0.92 && (near <= 60 || hz > 120 && near >= 100) && snapped && iqr <= 1.01 && ring.length >= 48) {
+          // (down to 60, and from 144 or more to 120 or 100: half of the steps as long as that and alike are no 144 Hz with
+          // refreshes lost. In Safari on his laptop the first beats of a busy load read as 144, and the page stayed there:
+          // pictures 17, 17 and 8 ms apart, in one load of twelve)
           hz = near;
           nominalMs = 1000 / hz;
         }

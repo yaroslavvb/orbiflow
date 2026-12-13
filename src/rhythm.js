@@ -16,7 +16,9 @@
 
 const EARLY = 0.1;         // of a refresh: so much sooner than the rhythm has it a beat may come and still be that refresh's
 const FOLLOW = 0.05;       // of how late it was: so much the rhythm gives way to each late beat, and so follows a clock that has moved for good
-const OWN_TIME = 0.1;      // of a refresh: so far from whole refreshes, beat after beat (four times the same within 1 ms), and the clock keeps another time
+const OWN_TIME = 0.1;      // of a refresh: so far from whole refreshes, beat after beat (four times the same), and the clock keeps another time
+const SAME = 1.01;         // ms: two steps this near are the same. Safari on a Mac gives whole milliseconds, 8, 9, 8 at 120 Hz, and those are: with 1 as
+                           // the limit a page that took that clock for one of 144 Hz went by its own wrong grid for good (Sun 13 Dec 2026, his laptop)
 const REST_MS = 250;       // no beat for so long: a rest, and the rhythm begins anew
 
 /** Whether this browser gives a frame the moment it began with it (WebKit: every browser on an iPad), and not its refresh's time. */
@@ -34,7 +36,7 @@ export function createRhythm({ late = begunLate() } = {}) {
     if (t === of) return at;
     const was = step, d = t - at, n = Math.floor(d / P + EARLY), over = d - n * P;
     step = t - of;
-    own = Math.abs(step - was) < 1 && Math.abs(step / P - Math.round(step / P)) > OWN_TIME ? own + 1 : 0;
+    own = Math.abs(step - was) < SAME && Math.abs(step / P - Math.round(step / P)) > OWN_TIME ? own + 1 : 0;
     at = late && at > 0 && d <= REST_MS && n >= 1 && over > 0 && own < 3 ? at + n * P + FOLLOW * over : t;
     of = t;
     return at;

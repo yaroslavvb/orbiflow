@@ -85,6 +85,30 @@ test('whatever holds a frame up in WebKit: rates, lateness, work and lost refres
   for (const [hz, { lost, could }] of Object.entries(sums)) assert.ok(lost <= (hz === '120' ? 1.2 : 1.02) * could, `${hz} Hz, over 40 rows: ${lost.toFixed(0)} pictures lost, ${could.toFixed(0)} by one that knows`);
 });
 
+// His laptop's own screen in Safari, Sun 13 Dec 2026: 120 Hz, times in whole milliseconds (8, 9, 8), and no limit of 120 Hz as
+// an iPad has. The first beats come while the page loads, some of them late, and in one load of twelve they read as 144 Hz;
+// the page then went by its own wrong grid for good, and drew pictures 17, 17 and 8 ms apart: 68 a second, uneven.
+test('a screen is known for what it is whatever its first beats looked like: from a busy load on, in every step of the clock', () => {
+  let loads = 0;
+  for (const hz of [60, 120, 144]) for (const round of [0, 0.02, 1]) for (const [busy, calm] of [[0.5, 0.5], [6, 0.6], ...(round === 1 && hz === 120 ? [[6, 2]] : [])]) for (let seed = 1; seed <= 150; seed++) {
+    const rnd = dice(seed * 7919), P = 1000 / hz, at = (x) => (round ? Math.round(x / round) * round : x), p = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', late: true }), { maxClockHz: Infinity });
+    let r = 1000 + P * rnd(), last = 0, odd = 0;
+    for (let k = 0; k < 14; k++) { r += P * (rnd() < 0.2 ? 2 : 1); p.observeTs(at(r + busy * rnd() ** 3)); }      // (the page's probe of its first frames)
+    p.resetCadence(); r += 600;
+    for (let k = 0; k < 240; k++) {
+      r += P;
+      if (!p.step(at(r + (rnd() < 0.05 ? calm + 3 * rnd() : calm * rnd()))).draw) continue;
+      if (last && k > 120 && Math.round((r - last) / P) !== pictureEvery(hz)) odd++;
+      last = r;
+    }
+    const title = `${hz} Hz, times of ${round} ms, load ${seed}`;
+    assert.equal(p.hz(), hz, title);
+    assert.equal(odd, 0, `${title}: pictures that stood another time than ${pictureEvery(hz)} refreshes, after the first second`);
+    loads++;
+  }
+  assert.equal(loads, 2850);
+});
+
 test('a finger on an Android phone: 60 to 120 Hz and back, never two pictures at 120, whatever the change does to the rhythm', () => {
   let bursts = 0;
   for (let seed = 1; seed <= 60; seed++) {
