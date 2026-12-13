@@ -102,13 +102,14 @@ function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0 } = {}) {
   for (let i = k - 1; i >= 0; i--) if (offsetsOpen(rows, k, m, i).length > 1) { time = offsetsWith(rows, time, m, i, 1); break; }
   assert.ok((n === 1 || col.some((x) => x)) && time.some((x) => x), `${sig}: a colouring and a timing fit`);
   tcSet({ sig: tcSigOf(mdl), set: 0, n, generic: false, col, perms: [], m, time });
-  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0, moved: 0, far: 0 };
+  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0, moved: 0, far: 0, grew: 0 };
   let d0 = null, p0 = null, text = tcText();
   for (let s = 0; s <= steps; s++) {
     at(s / steps);
     const d = buildFluidDomain(mdl);
     assert.ok(d && d.tc, `${sig} at ${(s / steps).toFixed(3)}: the fluid's piece is made (${tcInfo().problem})`);
     out.planned++; out.index = d.tc.N; if (d.mid) out.moved++;
+    if (d0 && d.hasFunnel) out.grew = Math.max(out.grew, d.flare - d0.flare);
     if (tcText() !== text) { out.rewrites++; text = tcText(); }
     // what the offsets say of each generator is what the piece's own walls say of it
     const a = tcGet(), gens = tcGens(d.tc.base, a.set), images = tcImages(a, gens.length);
@@ -159,6 +160,9 @@ test('a slider on the surfaces with a cusp or a funnel: the jets keep their colo
     assert.equal(r.missed, 0, `${label}: every jet stood on the last piece too`);
     assert.equal(r.wrong, 0, `${label}: no jet changed its colour or its time`);
     assert.ok(r.far < 0.2 * r.jets * r.steps, `${label}: nearly all were looked up (${r.far} of ${r.jets * r.steps} not)`);
+    // (round another middle the grid reaches farther at once, and the ink in every funnel went out by half as much again
+    // in one step: a band lit up that no hand had touched)
+    assert.ok(r.grew < 0.051, `${label}: the ink goes out in the funnels by little at a step (${r.grew.toFixed(3)})`);
     moved += r.moved; if (r.moved > 0 && r.moved < r.planned) came++;
   }
   // (the test means something only where a piece had a middle of its own, and where that came or went on the way)

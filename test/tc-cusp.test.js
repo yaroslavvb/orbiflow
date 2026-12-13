@@ -174,6 +174,26 @@ test('every surface with a cusp or a funnel, under parts of the period and cycle
   assert.ok(none.every((sig) => ['ffff', 'oof', 'off'].includes(sig)), `no other surface is left with none (${none.join(' ')})`);
 });
 
+test('a count of parts that is too many for the fluid is refused in a moment, also in eighths and twelfths on a surface with a handle', () => {
+  // (processor time, which a busy machine lengthens little: on o∞ and o with a funnel a press on twelfths took 340 to 540
+  // ms of it to say "too large", and a slider asks again every third of a second. LESSONS.md, section 5: a third of a
+  // second is too long)
+  const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+  for (const [sig, q] of [['oi', 8], ['oi', 12], ['of', 12], ['oii', 12]]) {
+    const m = makeModel(sig); tcClear();
+    const k = tcGens(buildFluidDomain(m), 0).length, took = [];
+    for (let i = 0; i < 4; i++) {
+      tcSet({ sig: tcSigOf(m), set: 0, n: 1, generic: false, col: [], perms: [], m: q, time: Array.from({ length: k }, (_, g) => (g ? 0 : 1)) });
+      const t0 = cpu(), d = buildFluidDomain(m);
+      took.push(cpu() - t0);
+      assert.ok(!d.tc && /too large for the fluid/.test(tcInfo().problem), `${sig} in ${q} parts is refused (${tcInfo().problem})`);
+    }
+    const least = Math.min(...took);
+    assert.ok(least < 200, `${sig} in ${q} parts: refused in ${least.toFixed(0)} ms of processor time`);
+  }
+  tcClear();
+});
+
 /** The surfaces of the class, each with its model and its own piece. */
 function* theClass() {
   for (const sig of [...precoded(), ...TYPED]) {

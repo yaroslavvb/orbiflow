@@ -694,6 +694,13 @@ const CORE_S_MAX = 1.25;
 const KERNEL_FLARE_RMAX = 0.957, FLARE_MIN = 1, FLARE_MAX = 3;
 
 /**
+ * ... and how much farther out it may be seen on a piece than on the one before it, while a slider reshapes the surface.
+ * Where a piece takes another middle the grid reaches farther at once: on fff, half a period on one cuff, the ink went
+ * from 1.0 to 1.5 beyond every cuff in one step of a Length, a band that lit up by 50 of 255.
+ */
+const FLARE_STEP = 0.05;
+
+/**
  * The sides of a piece, each by its length from the wall's foot (the point of the wall nearest to the piece's own):
  * at(t) = foot cosh t + dir sinh t for t from a to b. A side that runs out to a tip is cut off at `most`.
  */
@@ -798,14 +805,14 @@ function ownCuffs(walls) {
 /**
  * Where the ink ends on a copied piece with cusps or funnels, and the box of the fluid's grid for it. `tips`, `cuffs`:
  * the rows of fluid-veil.js. In a cusp the ink ends at the height at which it ends on the surface's own piece. In a
- * funnel it goes as far out as the grid can hold on the farthest copy, FLARE_MAX at most: up to the distance `flare`
+ * funnel it goes as far out as the grid can hold on the farthest copy, `most` at most: up to the distance `flare`
  * from the cuff. The box holds all of it. `z`, `at`: how far out the grid has to reach for what must be seen, the body
  * and FLARE_MIN beyond the cuffs, and the place there. Where it cannot, that is all (`holds` false).
  */
-function inkEnds(domain, sides, tips, cuffs) {
+function inkEnds(domain, sides, tips, cuffs, most) {
   const gone = Math.exp(-TIP_INK[1]), end = Math.exp(-CORE_S_MAX), rMax = cuffs.length ? KERNEL_FLARE_RMAX : KERNEL_CORE_RMAX;
   const zMax = (1 + rMax * rMax) / (1 - rMax * rMax), far = (l, p) => Math.asinh(-rowAt(l, p)), seen = [];
-  let flare = FLARE_MAX, at = ORIGIN;
+  let flare = most, at = ORIGIN;
   const look = (p) => {
     let least = Infinity, out = -Infinity;
     for (const l of tips) least = Math.min(least, rowAt(l, p));
@@ -871,8 +878,11 @@ function kernelDomainH(base, plan) {
 /** How many other middles are tried for a piece that the grid does not hold round the surface's own point. */
 const MIDDLE_TRIES = 12;
 
-/** The middle that the last such piece has: on the same surface reshaped by a slider it is tried first. { sig, uid, S } */
-let lastMiddle = null;
+/**
+ * What the last such piece had, for the same surface reshaped by a slider: its middle `S`, which is tried first (null: the
+ * surface's own point), and how far the ink went in its funnels. { sig, uid, S, flare }
+ */
+let lastOpen = null;
 
 /**
  * The same for a surface with a cusp or a funnel. The fluid's grid is a disc about the middle of the piece, and round
@@ -883,15 +893,16 @@ let lastMiddle = null;
  * this one, and `midInv`, the way back.
  */
 function openDomainH(base, tc, copies) {
-  const gens = kernelGens(tc), was = lastMiddle && lastMiddle.sig === tc.sig && lastMiddle.uid === tc.uid ? lastMiddle.S : null;
-  let best = openPieceAt(base, tc, gens, was, null);
-  if (was && !best.at) best = openPieceAt(base, tc, gens, null, null);
+  const gens = kernelGens(tc), was = lastOpen && lastOpen.sig === tc.sig && lastOpen.uid === tc.uid ? lastOpen : null;
+  const most = was ? Math.min(FLARE_MAX, was.flare + FLARE_STEP) : FLARE_MAX;
+  let best = openPieceAt(base, tc, gens, was && was.S, null, most);
+  if (best.S && !best.at) best = openPieceAt(base, tc, gens, null, null, most);
   for (let k = 0, step = 0.5; !best.out && best.at && k < MIDDLE_TRIES; k++) {
     const [x, y] = best.at, sh = Math.sinh(step) / Math.max(1e-9, Math.hypot(x, y)), to = toOrigin([x * sh, y * sh, Math.cosh(step)]);
-    const next = openPieceAt(base, tc, gens, best.S ? tidy(mul(to, best.S)) : to, best.sides);
+    const next = openPieceAt(base, tc, gens, best.S ? tidy(mul(to, best.S)) : to, best.sides, most);
     if (next.out || next.z < best.z) best = next; else step *= 0.6;
   }
-  lastMiddle = best.out && best.S ? { sig: tc.sig, uid: tc.uid, S: best.S } : null;
+  lastOpen = best.out ? { sig: tc.sig, uid: tc.uid, S: best.S, flare: best.out.flare } : null;
   if (!best.out) return copies + best.why;
   if (best.S && tc.hold) tc.hold = tcHoldMoved(tc.hold, best.S, best.out.midInv);
   return best.out;
@@ -900,9 +911,10 @@ function openDomainH(base, tc, copies) {
 /**
  * That piece round the point which S brings to the middle (null: the surface's own). { S, z, at, sides, out } or, where
  * the grid does not hold it, { S, z, at, sides, why }: how far out it must reach, and the place there (null where the
- * piece was not found); `sides`: the symmetries across its sides, to start from round another middle.
+ * piece was not found); `sides`: the symmetries across its sides, to start from round another middle. `most`: how far the
+ * ink may go in a funnel.
  */
-function openPieceAt(base, tc, gens, S, more) {
+function openPieceAt(base, tc, gens, S, more, most) {
   const large = ' is too large for the fluid.', found = openKernelPiece(tc, gens, (base.bend || 0) * tc.N, !!base.hasFunnel, S, more);
   if (!found || found.far) return { S, z: Infinity, at: null, sides: null, why: found ? large : ' did not close.' };
   const { els, poly } = found, midInv = S ? inv(S) : null, own = [...new Set(poly.own)].filter((i) => i >= 0).map((i) => els[i].g);
@@ -928,7 +940,7 @@ function openPieceAt(base, tc, gens, S, more) {
   const cuffs = pieceRows(seeds, walls, sides, -Math.sinh(FLARE_MIN - FLARE_FADE - 0.15)), far = tips.far || cuffs.far;
   if (far) return { S, z: far[2], at: far, sides: sidesOf, why: large };
   out.tips = tips.rows; out.cuffs = cuffs.rows;
-  const ink = inkEnds(out, sides, out.tips, out.cuffs), here = { S, z: ink.z, at: ink.at, sides: sidesOf };
+  const ink = inkEnds(out, sides, out.tips, out.cuffs, most), here = { S, z: ink.z, at: ink.at, sides: sidesOf };
   if (!ink.holds) return { ...here, why: large };
   if (!few) return { ...here, why: ' has more than ' + MAX_FLUID_WALLS + ' walls.' };
   out.flare = ink.flare; out.domCenter = ink.domCenter; out.domHalf = ink.domHalf;
@@ -1087,20 +1099,31 @@ function sideEnds(w, a, b) {
 /** For each value, the symmetry of that value that carries the piece's own point the least way. */
 function nearOfValues(tc) {
   const N = tc.N, out = new Array(N).fill(null), seen = acquireSeen(2e-3, 1024);
-  const heap = [{ g: [1, 0, 0, 0, 1, 0, 0, 0, 1], vi: 0, flip: false }];
+  // (a heap, the nearest element on top. Looked for along a list, it took half a second on a surface with a handle whose
+  // period is cut in twelfths: some values lie beyond all the 4000 elements, and tens of thousands wait by then)
+  const heap = [{ g: [1, 0, 0, 0, 1, 0, 0, 0, 1], vi: 0 }];
+  const put = (e) => {
+    let i = heap.length;
+    for (heap.push(e); i > 0; ) { const up = (i - 1) >> 1; if (!(e.g[8] < heap[up].g[8])) break; heap[i] = heap[up]; i = up; }
+    heap[i] = e;
+  };
+  const take = () => {
+    const top = heap[0], e = heap.pop(), n = heap.length;
+    if (!n) return top;
+    let i = 0;
+    for (let c = 1; c < n; c = 2 * i + 1) { if (c + 1 < n && heap[c + 1].g[8] < heap[c].g[8]) c++; if (!(heap[c].g[8] < e.g[8])) break; heap[i] = heap[c]; i = c; }
+    heap[i] = e;
+    return top;
+  };
   let left = N;
   try {
     seen.addXYZ(0, 0, 1, false);
     for (let taken = 0; heap.length && taken < 4000 && left > 0; taken++) {
-      let bi = 0;
-      for (let i = 1; i < heap.length; i++) if (heap[i].g[8] < heap[bi].g[8]) bi = i;
-      const a = heap[bi];
-      heap[bi] = heap[heap.length - 1];
-      heap.pop();
+      const a = take();
       if (!out[a.vi]) { out[a.vi] = a.g; left--; }
       for (const wl of tc.walls) {
-        const g = neat(mul(a.g, wl.g)), flip = det(g) < 0;
-        if (g[8] <= Z_FAR && seen.addXYZ(g[2], g[5], g[8], flip)) heap.push({ g, vi: tc.mul[a.vi * N + wl.vi], flip });
+        const g = neat(mul(a.g, wl.g));
+        if (g[8] <= Z_FAR && seen.addXYZ(g[2], g[5], g[8], det(g) < 0)) put({ g, vi: tc.mul[a.vi * N + wl.vi] });
       }
     }
   } finally {
