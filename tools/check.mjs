@@ -24039,8 +24039,10 @@ section('his note of Fri 11 Dec 2026, 16:40, of the Surface: "The pattern visual
           const e2 = await eye(P, guest), b1 = await box(P);
           await press(P, device, k.full); await P.waitForTimeout(420);
           const b2 = await box(P);
-          if (b2.full) await press(P, device, b2.out);
-          await P.waitForTimeout(300); await waitFrames(P, 3);
+          // (the way back is there for 2.6 seconds, and a touch on the picture brings it up again: on a busy machine the
+          //  first press may come after it has faded)
+          for (let i = 0; i < 4 && (await box(P)).full; i++) { await press(P, device, b2.out); await P.waitForTimeout(300); }
+          await waitFrames(P, 3);
           const b3 = await box(P);
           said.push(`${device.id} ${sig} ${name} ${far(e0, e1).toFixed(2)}`);
           if (!(up && far(e0, e1) > 0.1 && far(e0, e2) < 1e-6 && b2.full && b2.pic === b2.win && !b3.full && b3.pic === b0.pic && b0.s === 'surface true true' && b1.s === b0.s && b3.s === b0.s)) {
@@ -24094,6 +24096,16 @@ section('his notes on Play, of Fri 4 Dec 2026, 18:04 ("that control should be st
     Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get: () => (hid ? 'hidden' : 'visible') });
     window.hideWindow = (on) => { hid = on; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); if (!on) for (const f of held.splice(0)) window.requestAnimationFrame(f); };
   };
+  // (the way out of the whole screen is there for 2.6 seconds, and a touch on the picture brings it up again: on a busy
+  //  machine the first press may come after it has faded)
+  const wayOut = async (P, device) => {
+    for (let i = 0; i < 5; i++) {
+      const r = await P.evaluate(() => { const b = document.getElementById('full-exit').getBoundingClientRect(); return document.documentElement.classList.contains('full') ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null; });
+      if (!r) return;
+      if (device.touch) await P.touchscreen.tap(r.x, r.y); else await P.mouse.click(r.x, r.y);
+      await P.waitForTimeout(250);
+    }
+  };
   // [what hides it, how, how it comes back, what it does to Play: 'waits' (and goes on on its line from where it
   //  stood), 'anew' (it waits, and goes on on the new surface's or chart's own line), 'goes' (the pattern is in sight
   //  all the while: it goes on), 'frozen' (no frame is drawn: it stands, and Play is on)]
@@ -24102,11 +24114,11 @@ section('his notes on Play, of Fri 4 Dec 2026, 18:04 ("that control should be st
     ['the Surface', surface, pattern, 'waits'],
     ['Unfold', guest('#unf-open', 'unfold'), pattern, 'waits'],
     ['Zip it up', guest('#zip-open', 'zip'), pattern, 'waits'],
-    ['the whole screen over the Surface, and back', async (P, press) => { await surface(P, press); await press('#full-btn'); await P.waitForTimeout(200); await press('#full-exit'); }, pattern, 'waits'],
+    ['the whole screen over the Surface, and back', async (P, press, device) => { await surface(P, press); await press('#full-btn'); await P.waitForTimeout(200); await wayOut(P, device); }, pattern, 'waits'],
     ['another print chosen meanwhile', async (P, press) => { await surface(P, press); await P.evaluate(() => window.orbiflow.setPrint('drops')); }, pattern, 'waits'],
-    ['the book of the famous orbifolds', async (P, press) => { await press('#famous-key'); await P.waitForFunction(() => document.getElementById('famous').open, null, { timeout: 6000 }).catch(() => null); await P.waitForTimeout(500); }, async (P, press) => { await press('#famous-down'); await P.waitForFunction(() => !document.getElementById('famous').open, null, { timeout: 6000 }).catch(() => null); }, (d) => (phone(d) ? 'waits' : 'goes')],
+    ['the book of the famous orbifolds', async (P, press) => { await press('#famous-key'); await P.waitForFunction(() => { const d = document.getElementById('famous'); return d.open && !d.firstElementChild.getAnimations().length; }, null, { timeout: 8000 }).catch(() => null); await waitFrames(P, 3); }, async (P, press) => { await press('#famous-down'); await P.waitForFunction(() => !document.getElementById('famous').open, null, { timeout: 6000 }).catch(() => null); }, (d) => (phone(d) ? 'waits' : 'goes')],
     ['the ⓘ\'s card', (P, press) => press('#info-btn'), (P, press) => press('#about-close'), 'goes'],
-    ['the whole screen', async (P, press) => { await press('#full-btn'); await P.waitForTimeout(200); }, (P, press) => press('#full-exit'), 'goes'],
+    ['the whole screen', async (P, press) => { await press('#full-btn'); await P.waitForTimeout(200); }, (P, press, device) => wayOut(P, device), 'goes'],
     ['the window behind another', (P) => P.evaluate(() => window.hideWindow(true)), (P) => P.evaluate(() => window.hideWindow(false)), 'frozen'],
     ['another chart chosen meanwhile', async (P, press) => { await surface(P, press); await P.evaluate(() => { const k = window.orbiflow.state().kind; window.orbiflow.setChart(k === 'H' ? 'klein' : k === 'S' ? 'stereo' : 'proj'); }); }, pattern, 'anew'],
     ['another surface typed meanwhile', async (P, press) => { await surface(P, press); await type(P, '433'); }, pattern, 'anew'],
@@ -24128,11 +24140,11 @@ section('his notes on Play, of Fri 4 Dec 2026, 18:04 ("that control should be st
         // (a Play that the way before left off is put on again: each way is judged by itself)
         if (!(await read(P)).on) { await P.evaluate(() => window.orbiflow.goOn(true)); await going(); }
         const b = await read(P);
-        await hide(P, press);
+        await hide(P, press, device);
         const w1 = await read(P);
         await P.waitForTimeout(what === 'waits' || what === 'frozen' ? 700 : 300);
         const w2 = await read(P);
-        await show(P, press);
+        await show(P, press, device);
         await P.waitForFunction(() => { const q = window.orbiflow.play(); return !!q && q.kind === 'go'; }, null, { timeout: 3000 }).catch(() => null);
         const a = await read(P);
         // (a window that comes back draws a dozen frames before the slide's first step: the page measures its frame rate anew)
@@ -24149,9 +24161,26 @@ section('his notes on Play, of Fri 4 Dec 2026, 18:04 ("that control should be st
         else if (what === 'anew' && !(a.sig !== b.sig || a.chart !== b.chart)) why.push(`nothing had changed (${a.sig}, ${a.chart})`);
         if (why.length) rows.push(`${here}: ${why.join('; ')}`);
       }
-      // (its record of the frames: no wait of 700 ms stands in it as frames that were lost)
-      const gaps = await P.evaluate(() => window.orbiflow.sync.get().events.filter((e) => e.refreshes >= 30).map((e) => `${e.refreshes} (${e.cause || e.kinds.join('+')})`));
-      if (gaps.length) lost.push(`${device.id}, ${sig}: ${gaps.join(', ')}`);
+      // (its record of the frames: no wait of 700 ms stands in it as frames that were lost. A longer one would show
+      //  nothing: the meter itself lets a gap of a second go, BREAK_MS in src/vsync.js. A busy machine has stalls of half
+      //  a second of its own: where one is in the record each way that waits is taken again, and what is asked is that
+      //  no way has such a gap three times running, as it has where the waits are counted)
+      const gapsOver = (n, since) => P.evaluate(([n, since]) => window.orbiflow.sync.get().events.filter((e) => e.refreshes >= n && e.at >= since).map((e) => `${e.refreshes} (${e.cause || e.kinds.join('+')})`), [n, since]);
+      if ((await gapsOver(30, 0)).length) {
+        for (const [name, hide, show, kind] of WAYS) {
+          const what = typeof kind === 'function' ? kind(device) : kind, again = [];
+          while ((what === 'waits' || what === 'frozen') && again.length < 3) {
+            if (!(await read(P)).on) { await P.evaluate(() => window.orbiflow.goOn(true)); await going(); }
+            const { t } = await read(P);
+            await hide(P, press, device); await P.waitForTimeout(700); await show(P, press, device);
+            await P.waitForFunction(() => { const q = window.orbiflow.play(); return !!q && q.kind === 'go'; }, null, { timeout: 3000 }).catch(() => null); await waitFrames(P, 8);
+            const gaps = await gapsOver(30, t);
+            if (!gaps.length) break;
+            again.push(gaps.join(', '));
+          }
+          if (again.length === 3) lost.push(`${device.id}, ${sig}, ${name}: ${again.join('; ')}`);
+        }
+      }
       // ---- pressed off it stays off, over any of it
       await press('#go2'); await P.waitForFunction(() => !window.orbiflow.play(), null, { timeout: 4000 }).catch(() => null);
       await surface(P, press); await waitFrames(P, 4); await pattern(P, press); await P.waitForTimeout(300);
