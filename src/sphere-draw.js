@@ -10,6 +10,7 @@ import {
 import { markShape, markRadius, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_BADGE_R } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
 import { mixHex, drawNamePill, recordMarkStat, EDGE_MIN } from './disc-paint-2d.js';
+import { pathOn } from './ink-pen.js';
 
 /**
  * The colour a figure of the sphere's commas is painted in: its own, or darkened towards the theme's edge colour.
@@ -728,17 +729,17 @@ function drawStereo(ctx, G, o, helpers) {
   if (!marksOff && scS) {
     const mirrorList = (scS.mirrors && scS.mirrors.length) ? scS.mirrors : null;
     if (mirrorList) {
-      const mp = new Path2D();
+      const mp = pathOn(ctx);
       for (const mObj of mirrorList) if (mObj && mObj.pts && mObj.pts.length >= 2) traceStereoStroke(mp, mObj.pts, true);
       ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = isFluid ? 1.1 : 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore();
     } else if (scS.segs && scS.segs.length) {
-      const mp = new Path2D();
+      const mp = pathOn(ctx);
       for (const seg of scS.segs) if (Array.isArray(seg) && seg.length >= 2) traceStereoStroke(mp, seg, false);
       ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = isFluid ? 1.1 : 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore();
     }
   }
   if (!marksOff && scS && scS.glides && scS.glides.length) {
-    const gp = new Path2D();
+    const gp = pathOn(ctx);
     for (const g of scS.glides) {
       const pts = g.pts || g;
       if (Array.isArray(pts) && pts.length >= 2) traceStereoStroke(gp, pts, true);

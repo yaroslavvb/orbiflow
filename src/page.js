@@ -1987,10 +1987,15 @@ function clocksSync() {
       o.underPaint = under;
       o.underMesh = clocksView.paintMesh;
     }
+    const pen = o?.underPaint ? clocksView.marksPen(o) : null;
+    if (pen) o.marksPen = pen;
     const r = paneDraw.call(disc, o);
     // The sphere's canvas above the scrolls contains only the transparent
-    // marks, names and rim. Expose them along with the scrolls.
-    if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
+    // marks, names and rim. Expose them along with the scrolls. (While the sphere moves they are told to a pen and go
+    // in as triangles: a whole canvas made a texture takes WebKit 14 ms. With letters among them they are painted.)
+    if (pen && !pen.empty() && pen.plain()) o.sphereMarks = pen;
+    else if (pen && !pen.empty()) o.sphereOverlay = disc.paintMarks(pen);
+    else if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
     clocksSync(); clocksView.sync(o);
     return r;
   };
@@ -2004,6 +2009,14 @@ function clocksSync() {
     return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: taps, blurPasses: clocksView.shutterPasses(), marksInTex: marked, drewCones: marked };
   };
   disc.renderPath = () => (clocksView.shuttered() ? '2d-blur' : way.call(disc));
+  // (and the meters look at that canvas by way of the card, as they do at the pane's own: through a 2D canvas the page
+  // waits for the card, in every sixth frame of a turn)
+  const thumb = clocksView.shutterProbe, [active, kick, poll, pending, cost] = ['isGlActive', 'kickGlProbe', 'pollGlProbe', 'hasGlProbePending', 'getGpuMetrics'].map((k) => disc[k].bind(disc));
+  disc.isGlActive = () => clocksView.shuttered() > 0 || active();
+  disc.getGpuMetrics = () => (clocksView.shuttered() > 0 ? null : cost());             // (that is the pane's renderer's, which draws nothing now)
+  disc.kickGlProbe = (meta) => (clocksView.shuttered() > 0 ? thumb.take(meta) : kick(meta));
+  disc.pollGlProbe = () => { const got = thumb ? thumb.poll() : []; return got.length ? { results: got, pending: thumb.pending() } : poll(); };
+  disc.hasGlProbePending = () => !!(thumb && thumb.pending()) || pending();
 }
 // (a change of the assignment is a new piece of surface for the fluid, which the loop takes up at its next frame, and
 // a new address; the key in the list of prints says what is on)

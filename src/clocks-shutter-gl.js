@@ -19,6 +19,7 @@
 // elliptic integral, which this pass does not have.)
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
+import { createGlProbe } from './gl-probe.js';
 
 const VERT = `
 attribute vec2 aPos;
@@ -153,6 +154,7 @@ export function globeExposure(taps) {
 export function createClocksShutter(under) {
   let cv = null, gl = null, prog = null, tex = null, loc = null, dead = false, shown = false;
   let overlayTex = null;
+  let thumb = null;                                      // (the meters' small copy of the picture: gl-probe.js)
   let target = null, targetW = 0, targetH = 0;
   let shortTex = null, shortTarget = null, shortW = 0, shortH = 0, passes = 1, moments = 0;
   function init() {
@@ -189,7 +191,7 @@ export function createClocksShutter(under) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     loc = {};
     for (const name of ['uTex', 'uSize', 'uGeom', 'uMode', 'uAxis', 'uAngle', 'uSlide', 'uTaps', 'uPixels', 'uPass']) loc[name] = gl.getUniformLocation(prog, name);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; });
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; thumb = null; shown = false; cv.hidden = true; });
     return true;
   }
   const hide = () => { if (cv && shown) { cv.hidden = true; shown = false; } };
@@ -300,5 +302,11 @@ export function createClocksShutter(under) {
   }
   /** The moving picture once, onto the shutter's own source, while nothing of it shows. */
   const rehearse = (w, h, paintMesh) => !shown && prepare(w, h, true) && paintMesh(gl, target, w, h);
-  return { blur, warm, rehearse, hide, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+  /** The meters' small copy of the picture that is up: the whole of it, for this canvas has the ground, the scrolls and the marks. */
+  const probe = {
+    take: (meta) => { if (!gl || !shown) return false; if (!thumb) thumb = createGlProbe(gl); return thumb.take(cv.width, cv.height, meta); },
+    poll: () => (gl && thumb ? thumb.poll() : []),
+    pending: () => !!gl && !!thumb && thumb.pending(),
+  };
+  return { blur, warm, rehearse, hide, probe, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
 }

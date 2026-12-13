@@ -30,6 +30,7 @@ import { projectEuclidInto } from './euclid-chart.js';
 import { buildClocks, clockCopies, clockPhase, clockColour, fillRungs, fillShare, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge } from './clocks.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
+import { createInkPen } from './ink-pen.js';
 import { exposureSpan } from './chain-gl-geom.js';
 
 // What is drawn of a copy goes by its size on the screen alone (its reach, in css pixels), the same whether the
@@ -377,7 +378,7 @@ function flatAll(g, pts, n) {
  */
 export function createClocksView(deps) {
   const canvas = deps.canvas;
-  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }) };
+  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, marksPen: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }) };
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d');
   let on = false, still = false, raf = 0, t0 = 0, held = null;
@@ -391,6 +392,7 @@ export function createClocksView(deps) {
   let baked = 0, bakedNow = false;                       // (the time of the last picture the pane took through its shutter; 0: the canvas here has the picture)
   // (the sphere's shutter, which is the Clocks' own, and the picture it is given: clocks-shutter-gl.js)
   const shutter = createClocksShutter(canvas);
+  const pen = createInkPen();                              // (the marks over the scrolls, for the mesh: ink-pen.js)
   let own = false, ownMarks = false, srcCv = null, why = '', ownTaps = 0;  // (own: the picture is on the shutter's canvas; why: why the last frame was not put there)
   // (what does not change while the picture stands, kept as two pictures: the empty scrolls under the colour, their outlines over it)
   const layer = () => (typeof document !== 'undefined' ? document.createElement('canvas') : null);
@@ -1270,16 +1272,17 @@ export function createClocksView(deps) {
   }
   // A native source has the same opaque stage and full resolution as
   // paintInto. Canvas remains the fallback for other charts and contexts.
-  function meshOnto(size, gl, dst, w, h, flip) {
+  function meshOnto(size, gl, dst, w, h, flip, marks = null) {
     if (!on || !gl.createVertexArray) return false;
     const pr = prepare(size, true);
     if (!pr) return false;
+    pr.marks = marks;
     const bg = groundBehind(pr.dark).match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
     return !!bg && paint(null, pr, false, { gl, dst, w, h, flip, bg: bg.slice(1).map(Number) });
   }
-  function paintMesh(gl, dst, w, h, flip = false) {
+  function paintMesh(gl, dst, w, h, flip = false, marks = null) {
     const size = paneSize();
-    if (!meshOnto(size, gl, dst, w, h, flip)) return false;
+    if (!meshOnto(size, gl, dst, w, h, flip, marks)) return false;
     clear(size, true);
     if (!flip) {
       shutter.hide();
@@ -1321,7 +1324,7 @@ export function createClocksView(deps) {
    * omega: the turn a second, as a vector in the picture's frame; peirceVel: the square's slide a second; open: for
    * how long the shutter stands open, seconds }). true if the frame was drawn that way.
    */
-  function sphereShutter(motion, overlay) {
+  function sphereShutter(motion, overlay, marks = null) {
     why = !motion ? 'no motion' : motion.kind !== 'S' ? 'not a sphere\'s motion' : !(motion.open > 0) ? 'shutter shut' : '';
     if (why) return false;
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
@@ -1362,8 +1365,8 @@ export function createClocksView(deps) {
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
     if (canvas.width * canvas.height >= 1_000_000 &&
-        shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) {
-      baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments();
+        shutter.blur({ ...opts, src: canvas, paintMesh: (gl, dst, w, h, flip) => paintMesh(gl, dst, w, h, flip, marks), overlay })) {
+      baked = now(); own = true; ownMarks = !!(overlay || marks); why = ''; ownTaps = shutter.moments();
       return true;
     }
     const pr = prepare(size);
@@ -1375,10 +1378,10 @@ export function createClocksView(deps) {
     const bg = groundBehind(pr.dark);
     if (bg) { g.fillStyle = bg; g.fillRect(0, 0, pr.W, pr.H); } else g.clearRect(0, 0, pr.W, pr.H);
     paint(g, pr, false);
-    if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H);
+    if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H); else if (marks) marks.replay(g);
     const done = shutter.blur({ ...opts, src: srcCv });
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
-    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments();
+    baked = now(); own = true; ownMarks = !!(overlay || marks); why = ''; ownTaps = shutter.moments();
     return true;
   }
 
@@ -1487,7 +1490,7 @@ export function createClocksView(deps) {
       // A static print needs only the sharp-frame recovery after a shutter.
       if (still && !raf && (bakedNow || o?.motion)) raf = requestAnimationFrame(tick);
       if (baked > 0 && bakedNow) { bakedNow = false; return; }              // (they are in the pane's own picture)
-      if (o && o.kind === 'S' && sphereShutter(o.motion, o.sphereOverlay)) {
+      if (o && o.kind === 'S' && sphereShutter(o.motion, o.sphereOverlay, o.sphereMarks)) {
         // Leave the sharp layer intact when the shutter cannot draw.
         if (o.sphereOverlay) {
           const cv = o.sphereOverlay, ctx = cv.getContext('2d');
@@ -1495,12 +1498,21 @@ export function createClocksView(deps) {
         }
         return;
       }           // (or through the sphere's shutter)
+      if (o && o.sphereMarks) deps.getDisc().paintMarks(o.sphereMarks);     // (which did not take them: they stand sharp over the sharp scrolls)
       draw();
       warmAtRest(o);
     },
+    /**
+     * A pen for the pane's painter of the marks, where this frame's marks go through the sphere's shutter with the
+     * scrolls, or null: then they are painted on the pane's canvas. (Not for a small picture, which goes through the
+     * shutter as a painted one, nor in Peirce's square, whose marks are a picture laid again and again.)
+     */
+    marksPen: (o) => (on && o.kind === 'S' && o.marks !== false && o.motion && o.motion.open > 0 && canvas.width * canvas.height >= 1_000_000 && deps.getDisc()?.sphereChart !== 'peirce' ? pen.start() : null),
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
     shutterPasses: shutter.passes,
+    /** The meters' small copy of the shutter's picture, made by the card (gl-probe.js). */
+    shutterProbe: shutter.probe,
     exposedMarks: () => on && own && baked > 0 && ownMarks,
     /**
      * The scrolls onto the pane's own canvas g (its transform set for css pixels), for the pane to blur with the

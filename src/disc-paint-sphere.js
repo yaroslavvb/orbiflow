@@ -5,6 +5,7 @@ import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_
 import { createSphereDrawer, xform3, xformMat3, norm3, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat } from './sphere-draw.js';
 import { markRadius, marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_BADGE_R, mirrorInk } from './marks.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
+import { pathOn } from './ink-pen.js';
 import { roundOutline, mixHex, drawNamePill, recordMarkStat, EDGE_MIN } from './disc-paint-2d.js';
 
 export { drawSphereDiscRim };
@@ -612,14 +613,14 @@ export function createSpherePainter() {
     // 4. Spherical mirror arcs & antipodal glides
     const mInkS = o.mirrorInk || mirrorInk(dark, isFluid);
     if (!marksOff && scS && scS.segs && scS.segs.length) {
-      const mp = new Path2D();
+      const mp = pathOn(ctx);
       for (const seg of scS.segs) {
         if (Array.isArray(seg) && seg.length >= 2) traceS2(mp, seg, null, false, false);
       }
       ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = isFluid ? 1.1 : 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore();
     }
     if (!marksOff && scS && scS.glides && scS.glides.length) {
-      const gp = new Path2D();
+      const gp = pathOn(ctx);
       for (const g of scS.glides) {
         const pts = g.pts || g;
         if (Array.isArray(pts) && pts.length >= 2) traceS2(gp, pts, null, false, false);

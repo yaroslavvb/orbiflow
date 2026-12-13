@@ -621,19 +621,22 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const rimKey = isDiscRimChart && isFluid && !o.fluidOverlaySkip && marksOff && !o.names?.some(Boolean)
         ? `${D.sphereChart}|${W}|${H}|${dpr}|${Rpx}|${dark}` : '';
       if (rimKey && c2RimKey === rimKey) { setSphereShown(scS); return; }
+      // (marks that go through the Clocks' shutter with the scrolls are told to its pen, ink-pen.js, and this canvas stays empty)
+      const pen = isFluid && o.marksPen ? o.marksPen : null, blank = `pen|${W}|${H}|${dpr}`;
+      if (!pen || c2RimKey !== blank) resetBaseCtx();
       c2RimKey = '';
-      resetBaseCtx();
       ctx = baseCtx;
+      const on = pen || baseCtx, after = pen ? blank : rimKey;
       if (D.sphereChart !== 'globe') {
         setSphereShown(scS);
-        spherePainter.paintSphereProjected(ctx, sphereGeom(), o, { ground, edge, ink, dark, isFluid, marksOff, commaStats, markStats });
-        c2RimKey = rimKey;
+        spherePainter.paintSphereProjected(on, sphereGeom(), o, { ground, edge, ink, dark, isFluid, marksOff, commaStats, markStats });
+        c2RimKey = after;
         return;
       }
       if (isFluid && o.fluidOverlaySkip) return;
       setSphereShown(scS);
-      spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, commaStats, markStats });
-      c2RimKey = rimKey;
+      spherePainter.paintSphereGlobe(on, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, commaStats, markStats });
+      c2RimKey = after;
       return;
     }
 
@@ -1260,6 +1263,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   D.renderPath = () => lastRenderPath;
   D.kickGlProbe = (meta = null) => (chainGL && typeof chainGL.kickPixelProbe === 'function' ? chainGL.kickPixelProbe(meta) : false);
+  /** Marks that a pen was told, on this canvas after all: the shutter did not take the frame, or the pen has letters. */
+  D.paintMarks = (pen) => { resetBaseCtx(); c2RimKey = ''; pen.replay(baseCtx); return baseCtx.canvas; };
   D.clearGlFrameDrawn = () => { if (chainGL && typeof chainGL.clearDefaultFboDrawn === 'function') chainGL.clearDefaultFboDrawn(); };
   D.pollGlProbe = () => (chainGL && typeof chainGL.pollPixelProbe === 'function' ? chainGL.pollPixelProbe() : null);
   D.hasGlProbePending = () => !!(chainGL && typeof chainGL.hasPixelProbePending === 'function' && chainGL.hasPixelProbePending());

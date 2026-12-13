@@ -155,6 +155,19 @@ function makeRenderer(gl) {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, bytes.byteLength / 12, poses.length / 6);
     }
     if (separateDots || warmDots) drawDots(layout.dotList[0], classes[0]);
+    // (the marks over the scrolls, where the page's painter has told them to a pen: ink-pen.js)
+    if (pr.marks) {
+      const bytes = mesh.strokes(pr.marks);
+      if (!bytes) { gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return false; }
+      if (bytes.byteLength) {
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, transforms);
+        gl.bufferData(gl.ARRAY_BUFFER, identity, gl.STREAM_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STREAM_DRAW);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, bytes.byteLength / 12, 1);
+      }
+    }
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dst);
@@ -554,5 +567,7 @@ export function createClockMesh() {
     }
     return rgba.subarray(0, used);
   };
-  return { build };
+  /** What a pen was told (ink-pen.js), as one strip; null where it could not be said so. */
+  const strokes = (pen) => { used = 0; return pen.strips({ begin, vertex }) ? rgba.subarray(0, used) : null; };
+  return { build, strokes };
 }
