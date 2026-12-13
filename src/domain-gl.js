@@ -595,6 +595,13 @@ export function symCollarColors(domain, opts) {
   });
 }
 
+/**
+ * The chosen features whose bands have the yellow line round them, or null: where the picture has bands, the line lies
+ * under them (chain-gl-layers.js, drawRibbonsLayer), so it is painted into the picture of one cell with them. What else
+ * shows that a feature is chosen (its point, its cuff, its line) lies on top and is the pane's (disc-paint-2d.js).
+ */
+export const litBandsOf = (opts) => (opts && opts.collar && opts.collar.length && opts.selC && opts.selC.size ? opts.selC : null);
+
 export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
   const domKey = (domain && domain.key)
     || opts.domainKey
@@ -603,13 +610,14 @@ export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
   const orders = Array.isArray(opts.orders) ? opts.orders.map((v) => (Number.isFinite(v) ? v : 'inf')).join(',') : '';
   const markSet = opts.mark && opts.mark.size ? Array.from(opts.mark).sort((a, b) => a - b).join(',') : '';
   const markUnits = Array.isArray(opts.markUnit) ? opts.markUnit.map((v) => Number(v).toFixed(3)).join(',') : '';
+  const litBands = litBandsOf(opts), litTag = litBands ? '|lit=' + Array.from(litBands).sort((a, b) => a - b).join(',') : '';
   const theme = `${opts.dark ? 1 : 0}|${opts.ground || ''}|${opts.edge || ''}|${opts.ink || ''}|${opts.mirrorInk || ''}|${opts.marks === false ? 0 : 1}`;
   const pat = patternFingerprint(opts);
   const canonTag = opts.canonicalKey ? '|' + opts.canonicalKey : '';
   const rTag = ((opts.kind || 'H') === 'H' && opts && Number.isFinite(opts.Rpx) && opts.Rpx > 0)
     ? '|r=' + resolveHypTargetRpx(opts, domain)
     : '';
-  return `${domKey}|${opts.kind || 'H'}|sz=${bakeSize}|z=${Number(bakeZoom).toFixed(3)}|${theme}|c=${colors}|o=${orders}|m=${markSet}|mu=${markUnits}|${pat}${canonTag}${rTag}`;
+  return `${domKey}|${opts.kind || 'H'}|sz=${bakeSize}|z=${Number(bakeZoom).toFixed(3)}|${theme}|c=${colors}|o=${orders}|m=${markSet}|mu=${markUnits}${litTag}|${pat}${canonTag}${rTag}`;
 }
 
 /**
@@ -928,6 +936,7 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
       woven: false,
       selC: new Set(),
       selK: new Set(),
+      litBands: litBandsOf(opts),
       cones: opts.marks === false ? [] : raw.cones,
       lines: opts.marks === false ? [] : raw.lines,
       segs: opts.marks === false ? [] : raw.segs,
@@ -1080,6 +1089,7 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
     woven: false,
     selC: new Set(),
     selK: new Set(),
+    litBands: litBandsOf(opts),
     cones: conesShown,
     lines: linesShown,
     segs: segsShown,

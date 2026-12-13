@@ -937,7 +937,7 @@ function runRibbonPassList(ctx, frame, batches, wantLook, minAdd, mulAdd, r, g, 
 }
 
 export function drawRibbonsLayer(ctx, frame) {
-  const { collar, n, byF, rimByF, isEuclid, lod, useBlur, colors, sharpLinear, edgeRgb, selC, hiCol } = frame;
+  const { collar, n, byF, rimByF, isEuclid, lod, useBlur, colors, sharpLinear, edgeRgb, selC, litBands = selC, hiCol } = frame;
   if (!collar || !collar.length) return;
   const { gl, instVbo, loInstVbo, midInstVbo, tinyInstVbo, _strandCounts } = ctx;
   const cullPxMin = 0.9, hiPxMin = 1.8 + 2.4 * lod, allowStripLod = !isEuclid && (useBlur || lod > 0);
@@ -1014,7 +1014,7 @@ export function drawRibbonsLayer(ctx, frame) {
         uploadSubBuf(gl, tierVbos[t], bufs[t], tierTotals[t] * 9);
         for (let bi = 0; bi < tierBatches[t].length; bi++) batches.push(tierBatches[t][bi]);
       }
-      if (selC.has(f)) {
+      if (litBands.has(f)) {
         runRibbonPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
         runRibbonPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
         runRibbonPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
@@ -1339,7 +1339,7 @@ export function renderSceneContent(ctx, params) {
     chartScale: isEuclid ? scaleE : (G.chartId === 1 ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
     gRgb, gCol, edgeRgb, hiCol, inkRgb, inkLin, rimByF,
     dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF,
-    colors: params.colors, selC: params.selC, selK: params.selK, n,
+    colors: params.colors, selC: params.selC, selK: params.selK, litBands: params.litBands || params.selC, n,
     cones: params.cones, mark: params.mark, mirrorInk: params.mirrorInk,
     funnels: params.funnels, orders: params.orders, frames: params.frames, markUnit: params.markUnit,
     lines: params.lines, segs: params.segs, glides: params.glides, ideal: params.ideal,

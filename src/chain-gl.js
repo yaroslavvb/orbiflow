@@ -1260,7 +1260,7 @@ export function createChainGL(overlayCanvas) {
     const fboDpr = dpr * (targetW / wPx), chartRpx = isEuclid ? scaleE : G.Rpx;
     Object.assign(sceneParams, {
       W, H, targetW, targetH, fboDpr, G, isEuclid, sharpLinear: false,
-      ground, edge, dark, ribbon, collar, byF, rims, colors, selC, selK, n,
+      ground, edge, dark, ribbon, collar, byF, rims, colors, selC, selK, litBands: null, n,
       cones, mark, ink, mirrorInk, funnels, orders, frames, markUnit,
       lines, segs, glides, ideal, weave, woven, gap, levelGap, commas,
       scaleE, zoom, lod, sceneR, useBlur, travel,
@@ -1360,7 +1360,7 @@ export function createChainGL(overlayCanvas) {
       edge: opts.edge || (opts.dark ? '#111817' : '#1d1d24'),
       dark: !!opts.dark, ribbon: opts.ribbon || 0.075, collar, byF,
       rims: opts.rims !== undefined ? opts.rims : (scOpt && scOpt.rims) || null,
-      colors, selC: opts.selC || EMPTY_SET, selK: opts.selK || null, n,
+      colors, selC: opts.selC || EMPTY_SET, selK: opts.selK || null, litBands: opts.litBands || null, n,
       cones: opts.cones !== undefined ? opts.cones : (scOpt && scOpt.cones) || null,
       mark: opts.mark || null, ink: opts.ink || null, mirrorInk: opts.mirrorInk || null,
       funnels: opts.funnels !== undefined ? opts.funnels : (scOpt && scOpt.funnels) || null,

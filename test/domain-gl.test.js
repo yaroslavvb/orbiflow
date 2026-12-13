@@ -16,6 +16,7 @@ import {
   DOMAIN_E_FS,
   DomainBakeCache,
   buildDomainBakeKey,
+  litBandsOf,
   packDomainWalls,
   computeEuclidBakeMetrics,
   computeHypSampleAndJacobian,
@@ -316,6 +317,21 @@ test('DomainBakeCache enforces 8-slot LRU eviction and cleanup callbacks', () =>
   cache.clear();
   assert.equal(cache.size, 0);
   assert.equal(evicted.length, 9);
+});
+
+// (the yellow line round a chosen feature's bands lies under them, so the folding painter has it in its picture of one
+// cell: until Sat 12 Dec 2026 it was left out there, and went as the picture began to move)
+test('the line round the chosen bands is in the picture of one cell, and a choice without bands makes no new one', () => {
+  const m = makeModel(parseSignature('237')), dom = buildFluidDomain(m), bands = [[1], [1], [1]];
+  const key = (more) => buildDomainBakeKey({ kind: 'H', model: m, dark: true, colors: ['#111', '#222', '#333'], marks: true, ...more }, dom, 1024, 1.0);
+  assert.equal(litBandsOf({ collar: bands, selC: new Set([2]) }).has(2), true);
+  for (const none of [{}, { collar: bands }, { collar: bands, selC: new Set() }, { collar: [], selC: new Set([2]) }, null]) assert.equal(litBandsOf(none), null);
+  const plain = key({ collar: bands });
+  assert.equal(key({ collar: bands, selC: new Set() }), plain, 'nothing chosen: the picture there is');
+  assert.notEqual(key({ collar: bands, selC: new Set([0]) }), plain, 'one chosen: another picture');
+  assert.notEqual(key({ collar: bands, selC: new Set([0]) }), key({ collar: bands, selC: new Set([1]) }), 'another one chosen: another again');
+  assert.equal(key({ collar: bands, selC: new Set([1, 0]) }), key({ collar: bands, selC: new Set([0, 1]) }), 'in whichever order');
+  assert.equal(key({ collar: [], selC: new Set([0]) }), key({ collar: [] }), 'a print without bands has no such line');
 });
 
 test('buildDomainBakeKey is view-invariant across pan/chart/zoom but tracks theme and parameters', () => {

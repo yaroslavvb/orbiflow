@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mul, mulAll, mulInto, apply, applyInto, inv, I3, matDiff, dist, turnAbout, mdot, fromDisc, det, ORIGIN, TAU, rot, tx } from '../src/hyp.js';
 import { hexagon, glue, seamLength, thirdFrom } from '../src/pants.js';
-import { defaultState, geometry, tilesWithin, tilesNear, tilesIncremental, createIncrementalTiler, coshGap, TileSet, conePoint, checkState, pieces, areaOf, locate, reroot, setLength, setTwist, partOf } from '../src/tree.js';
+import { defaultState, geometry, tilesWithin, tilesNear, tilesIncremental, createIncrementalTiler, coshGap, TileSet, conePoint, checkState, pieces, areaOf, areaOfState, locate, reroot, setLength, setTwist, partOf } from '../src/tree.js';
 import { makeModel, parseSignature, shift, settle, fence } from '../src/model.js';
 import { scene, protoStats, setSceneDefer } from '../src/pattern.js';
 import { rng, SIGS, randomState, randomTree } from './support.js';
@@ -361,5 +361,14 @@ test('incremental tiler handles zoom-in hysteresis, incremental radial growth, a
     assert.equal(res.added, 0, `pure rotation step ${k} must add 0 tiles`);
     assert.equal(res.evicted, 0, `pure rotation step ${k} must evict 0 tiles`);
     if (k === 11) parityCheck(res.tiles, 5.0, 'pure rotation after 12 steps');
+  }
+});
+
+// (page-loop.js, which painter draws the cutting's pattern: the prints with figures stay with the folding one where a
+// copy is under 1, the few mirror surfaces whose copies are the smallest of those with a cut)
+test('the area of one copy, from the surface as the page holds it: the orders, the mirrors and their corners, the handles', () => {
+  const area = (k) => areaOfState(makeModel(parseSignature(k)).st), pi = Math.PI;
+  for (const [k, want] of [['237', pi / 21], ['*237', pi / 42], ['2223', pi / 3], ['*2223', pi / 6], ['2*23', pi / 6], ['*2225', 3 * pi / 10], ['*2226', pi / 3], ['22*2', pi / 2], ['3333', 4 * pi / 3], ['oo', 4 * pi], ['*iiii', 2 * pi], ['23i', pi / 3]]) {
+    assert.ok(near(area(k), want, 1e-9), `${k}: ${area(k)}, and it is ${want}`);
   }
 });

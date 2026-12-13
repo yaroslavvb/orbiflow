@@ -4260,6 +4260,36 @@ as far apart. It now asks at that speed and at twice it. (3) "A blurred frame is
 every tier" was the rule of Thu 3 Dec; since Mon 7 Dec the slowest tier has the screen's own pixels, so that a line
 is as thick and as bright in motion as at rest, and the check asks for that. Nothing on the page was changed for these.
 
+**With the scissors on, the picture no longer changes when a hand comes down or lets go.** The pattern has two painters.
+One walks the copies of the surface and draws each (the still painter); the other draws one cell once and folds every
+pixel into it (the folding one, about ten times less work for the processor). They do not draw one thickness: the first
+holds a band to 11 pixels on the screen, the second in the cell's own picture. Since Thu 10 Dec, 18:07, every motion was
+the folding one's, and the rest with the scissors on stayed the other's. So each start and each stop changed 4 to 28 % of
+the picture (bands half as wide again, the marks another size, the outlines of the Drops and Scrolls), and the yellow line
+round the chosen features' bands went out while it moved. With the scissors off the same happened where an order is 10 or
+more (5 to 10 %) and, a little, on `ff` and `f∗`. Seven checks had said so since then and stood on the list of known
+failures: a drag round a circle and a scroll down and back up on the chainmail, and five of the sliders of `oo33`.
+
+*Built* (`src/page-loop.js`, "ONE PAINTER"; `src/domain-gl.js`, `litBandsOf`): the folding painter draws the rest wherever
+it draws the motion; the numbers in the rings and the ticks across a waist are laid over it as before. With the scissors
+on, a surface that has a cut is the still painter's throughout, because a slider makes a new surface at every step and an
+atlas cannot follow: so the rest, a drag and a slider are one picture. On the plane too. That costs nothing: with the
+scissors on the copies are walked at each frame anyway, for the names (a frame's script with the scissors on, before and
+after, on the mini under load: 3333 1.6 and 1.6 ms, 2223 2.7 and 3.0, ∗2223 4.3 and 3.8). The line round the chosen bands
+is now in the cell's picture as well, for the surfaces with nothing to slide.
+
+*The class*: every state in which one painter can take over from the other: surfaces (with and without a cut, the smallest
+mirror quadrilateral, two ends, an order of 12, the plane) × the prints both painters have × the three charts × the
+scissors on and off × something chosen × a slider's first touch. Swept: 204 cases, each photographed at rest, as a motion
+ended at the same place, and at rest again: 0 to 0.8 % differ (the numbers in the rings go out while it moves, as they
+did), and nothing once it rests. Left: the triangle groups in the half-plane with the scissors on (6 to 11 %), which the
+half-plane's own change of today covers; a zoom past the sharpness of the cell's picture, where the still painter takes
+over as it did; and, for the Drops and Scrolls on six small mirror surfaces (∗2223, 2∗23 and their like), a slider, where
+the still painter would cost the graphics card 10 ms a frame in every drag.
+
+**Waiting for his look**, on the iPad: https://yaroslavvb.github.io/orbiflow/#k=2345&print=chain&dec=1 : tap P2, then drag
+the pattern. The bands keep their width and the yellow line stays. Not tried: his devices.
+
 ## Sat 12 Dec 2026, typed on spacesheep.dev to the session "Fenchel-Nielsen sessions overview": the collector moves here
 
 > yes, elementary [telemetry] collector should move to Orbiflow.

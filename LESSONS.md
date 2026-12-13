@@ -159,6 +159,15 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   behind every pointer, a mouse as much as a finger (`src/pattern-gestures.js`, `stepWheel` and `stepHardDrag`). A
   turn, a throw or a pinch reckoned at the pointer's own place is right only when the hand is slow. `D.hand()` is the
   one place to ask.
+- **Two painters of one picture must be held to each other, not each to itself.** The pattern's two painters had each
+  been checked: sharp, fast, right at rest, right in motion. Nothing compared the last frame of a motion with the first
+  at rest, so a commit that gave motion to the other painter (10 Dec, "smooth drag") changed up to 28 % of the picture at
+  every start and stop with the scissors on. The checks that did notice were about something else (a pattern that comes
+  back, a slider's even steps) and were filed as failures of `main`. Photograph the same place at rest, as a motion ends,
+  and at rest again; the section "the picture at rest and in motion is one picture" does it over the lists.
+- **Before you move a frame from one painter to another for speed, time it in the state you move.** The scissors' frames
+  were given to the folding painter because it is ten times cheaper. With the scissors on it is not: the copies are walked
+  anyway for the names. The cost was the same before and after, and the picture was not.
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion
