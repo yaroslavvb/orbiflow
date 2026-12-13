@@ -101,41 +101,64 @@ test('a parked measurement cannot mix new pixels with a previous view or reset',
   assert.equal(reads, 1);
 });
 
-test('the first picture of a motion is not asked back from a 2D canvas: the next is looked at, and is told that the motion began', async (t) => {
-  // (his note of Sat 12 Dec 2026, 19:52, from Safari on the laptop: WebKit waits for such a copy, 12 to 14 ms in the first
-  // frame of every Play. What stands there then is the still picture, which the meter has seen)
+test('the first pictures of a motion are not asked back from a 2D canvas: the card is looked at when it has the picture, and is told how the motion began', async (t) => {
+  // (his note of Sat 12 Dec 2026, 19:52, from Safari on the laptop: WebKit waits for such a copy, 12 to 14 ms as every Play
+  // began. What stands there in its first frames is the still picture, a pixel further, and the meter has seen that)
   const { createPageMeter } = await import('../src/page-meter.js');
   t.mock.method(globalThis, 'setTimeout', () => 0);
-  const told = { renderPathChanged: false, blurChanged: true, drsChanged: false, lodChanged: true, causeHint: 'drs-snap' };
-  for (const byCard of [true, false]) {
-    let onCard = false, reads = 0; const kicked = [];
-    const meter = createPageMeter({
+  const told = { renderPathChanged: false, blurChanged: true, drsChanged: false, lodChanged: true, causeHint: 'drs-snap' }, F = 1000 / 60;
+  const metered = (card) => {
+    const m = { reads: 0, kicked: [] };
+    m.meter = createPageMeter({
       rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0,
       getModel: () => ({ kind: 'S' }), getPrint: () => ({ kind: 'clocks' }), getFluid: () => null,
-      getDisc: () => ({ isGlActive: () => onCard, kickGlProbe: (m) => kicked.push(m), hasGlProbePending: () => false }),
-      isShown2: () => true, isInTick: () => false, activeChart: () => 'globe', fluidy: () => false,
-      getC2El: () => { reads++; return null; },
+      getDisc: () => ({ isGlActive: card, kickGlProbe: (meta) => m.kicked.push(meta), hasGlProbePending: () => false }),
+      isShown2: () => true, isInTick: () => false, activeChart: () => 'globe', fluidy: () => false, getC2El: () => { m.reads++; return null; },
     });
-    meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true, motionOnset: true, ...told });
-    meter.runNonFluidProbe();
-    assert.deepEqual([reads, kicked.length], [0, 0], 'the still picture is not copied again as the motion begins');
-    onCard = byCard;
-    meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true });
-    meter.runNonFluidProbe();
-    if (byCard) {
-      assert.deepEqual([reads, kicked.length], [0, 1], 'the next picture is looked at on the card');
-      assert.deepEqual([kicked[0].motionOnset, kicked[0].blurChanged, kicked[0].lodChanged, kicked[0].drsChanged, kicked[0].causeHint], [true, true, true, false, 'drs-snap']);
-      meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true, force: true });
-      assert.deepEqual([kicked.length, kicked[1].motionOnset, kicked[1].causeHint], [2, false, ''], 'and only that one is told');
-    } else assert.equal(reads, 1, 'a page with no card looks at it the way it is drawn');
-  }
-  // (a look that is asked for is taken, whatever moves)
+    m.frame = (f, o) => { m.meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true, t: 1000 + f * F, ...o }); m.meter.runNonFluidProbe(); return [m.reads, m.kicked.length]; };
+    return m;
+  };
+  let f = 0; const m = metered(() => f >= 4);                     // (the card has the fifth picture of a Play)
+  for (; f < 4; f++) assert.deepEqual(m.frame(f, f === 1 ? { motionOnset: true, ...told } : {}), [0, 0], `picture ${f + 1}: the still one is not copied again`);
+  assert.deepEqual(m.frame(4), [0, 1], 'the fifth is looked at on the card');
+  assert.deepEqual([m.kicked[0].motionOnset, m.kicked[0].blurChanged, m.kicked[0].lodChanged, m.kicked[0].drsChanged, m.kicked[0].causeHint], [true, true, true, false, 'drs-snap']);
+  m.frame(5, { force: true });
+  assert.deepEqual([m.kicked.length, m.kicked[1].motionOnset, m.kicked[1].causeHint], [2, false, ''], 'and only that look is told');
+  // (Play pressed while the picture still goes on from a hand: the card had it last, and has it again in a moment)
+  let g = 0; const mid = metered(() => g < 3 || g > 8);
+  for (; g < 12; g++) mid.frame(g, { drsChanged: g > 2 && g < 9 });
+  assert.equal(mid.reads, 0, 'nor between two pictures of the card');
+  // a page with no card looks the way it draws, a quarter of a second later, and then as often as ever; at rest, and where it is asked to, at once
+  const bare = metered(() => false), reads = [];
+  for (let i = 0; i < 18; i++) reads.push(bare.frame(i, i ? {} : { motionOnset: true })[0]);
+  assert.equal(reads.indexOf(1), 15, 'the sixteenth picture, a quarter of a second on');
+  assert.deepEqual(metered(() => false).frame(0, { moving: false, force: true }), [1, 0]);
+  assert.deepEqual(metered(() => false).frame(0, { force: true }), [1, 0]);
+});
+
+test('in WebKit, which waits for a 2D canvas, the meter looks at one twice a second while it moves; elsewhere, and at the card, eleven times', async (t) => {
+  // (a slow Play of the Clocks or the Scrolls is drawn on a 2D canvas, under a pixel and a half a frame)
+  const { createPageMeter } = await import('../src/page-meter.js');
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator'); t.after(() => Object.defineProperty(globalThis, 'navigator', old));
+  let now = 5000; t.mock.method(performance, 'now', () => now);
+  const px = new Uint8ClampedArray(4096).fill(120), cv = { width: 640, height: 480, parentElement: null };
+  const g = { clearRect() {}, fillRect() {}, drawImage() {}, getImageData: () => { reads++; return { data: px }; } };
+  globalThis.document = { createElement: () => ({ getContext: () => g }) }; t.after(() => { delete globalThis.document; });
   let reads = 0;
-  const meter = createPageMeter({
-    rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0, getModel: () => ({ kind: 'S' }), getPrint: () => ({ kind: 'clocks' }), getFluid: () => null,
-    getDisc: () => ({ isGlActive: () => false }), isShown2: () => true, isInTick: () => false, activeChart: () => 'globe', fluidy: () => false, getC2El: () => { reads++; return null; },
-  });
-  meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true, motionOnset: true, force: true });
-  meter.runNonFluidProbe();
-  assert.equal(reads, 1);
+  const looks = (vendor, card) => {
+    Object.defineProperty(globalThis, 'navigator', { value: { vendor, userAgent: '' }, configurable: true });
+    let kicks = 0, told = false; reads = 0;
+    const meter = createPageMeter({
+      rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0, getModel: () => ({ kind: 'S' }), getPrint: () => ({ kind: 'scrolls' }), getFluid: () => null,
+      getDisc: () => ({ isGlActive: () => card, kickGlProbe: () => { kicks++; told = true; }, pollGlProbe: () => { const r = told ? { buf: px, w: 32, h: 32 } : null; told = false; return r; }, hasGlProbePending: () => false }),
+      isShown2: () => true, isInTick: () => false, activeChart: () => 'globe', fluidy: () => false, getC2El: () => cv,
+    });
+    for (let f = 0; f < 180; f++) { now += 1000 / 60; meter.maybeScheduleNonFluidProbe({ source: 'scrolls', moving: true, renderPath: card ? 'card' : '2d', t: now }); meter.runNonFluidProbe(); }
+    return card ? kicks : reads;
+  };
+  const inWebkit = looks('Apple Computer, Inc.', false), inChrome = looks('Google Inc.', false), onCard = looks('Apple Computer, Inc.', true);
+  assert.ok(inWebkit >= 4 && inWebkit <= 7, `${inWebkit} looks in three seconds`);
+  assert.ok(inChrome >= 24, `${inChrome} looks in three seconds`);
+  assert.ok(onCard >= 24, `${onCard} looks in three seconds`);
 });

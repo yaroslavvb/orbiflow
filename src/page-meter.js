@@ -10,6 +10,7 @@ import { createProbeReader } from './canvas-probe.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
 import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
 import { createScreenLink } from './screen.js';
+import { begunLate } from './rhythm.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam } from './skip-log-format.js';
 
@@ -375,16 +376,21 @@ export function createPageMeter(deps) {
   const isMobileDevice = () => (typeof deps.getIsMobile === 'function' ? !!deps.getIsMobile() : SYNC_ANDROID);
   const isSteadyIdle = () => (typeof deps.isFidelitySteadyIdle === 'function' ? !!deps.isFidelitySteadyIdle() : false);
 
+  // (WebKit waits for the pixels of a 2D canvas, 12 to 14 ms on his laptop. A slow Play of the Clocks or the Scrolls is
+  // drawn on one, under a pixel and a half a frame: there the meter looks twice a second, as it does on a phone)
+  const WAITED_FOR = begunLate();
   // (what a look not taken was told: the next one says it too)
   const SAID = ['renderPathChanged', 'motionOnset', 'restSnap', 'blurChanged', 'drsChanged', 'lodChanged', 'zoomSettled'];
-  let owed = null;
+  let owed = null, movedAt = -Infinity, beganAt = -Infinity;
 
   function maybeScheduleNonFluidProbe(ctx = {}) {
     if (!deps.isShown2()) return false;
     const disc = deps.getDisc();
     const nowMs = performance.now();
+    const onCard = !!(disc.isGlActive && disc.isGlActive() && disc.kickGlProbe), t = Number.isFinite(ctx.t) ? ctx.t : nowMs;
+    if (ctx.moving) { if (onCard || !(Math.abs(t - movedAt) < 100)) beganAt = t; movedAt = t; }   // (or since the card had the picture last)
     const probeMinMs = ctx.moving
-      ? (isMobileDevice() ? 500 : 90)
+      ? (isMobileDevice() || (WAITED_FOR && !onCard) ? 500 : 90)
       : ((isMobileDevice() && isSteadyIdle()) ? FIDELITY_IDLE_NONFLUID_PROBE_MS : 480);
     const triggerNow = Boolean(
       wantNonFluidProbe || ctx.force || ctx.renderPathChanged || ctx.motionOnset || ctx.restSnap
@@ -404,17 +410,18 @@ export function createPageMeter(deps) {
         isUhPlane: !!ctx.isUhPlane, isCircularOrRosette: !!ctx.isCircularOrRosette,
         stepPx: Number.isFinite(ctx.stepPx) ? ctx.stepPx : 0,
         zooming: !!ctx.zooming, sliding: !!ctx.sliding,
-        flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
+        flush: !loop.isActive(), t,
       };
       wantNonFluidProbe = false;
-      const onCard = !!(disc.isGlActive && disc.isGlActive() && disc.kickGlProbe);
-      // While the picture moves a look that would be a 2D canvas's is put off by one picture. The first picture of a motion
-      // is the still one, which was looked at when it came to rest, and the card has the next. To look again is to ask that
-      // canvas for its pixels, and WebKit waits for them: 12 to 14 ms on his laptop in the first frame of every Play of the
-      // Clocks and the Scrolls (his note of Sat 12 Dec 2026, 19:52, "I'm seeing lots of skips"). The next look is told what
-      // this one was; where no card draws it is the 2D canvas's after all.
-      if (!onCard && probeMeta.moving && !owed && !ctx.force) { owed = probeMeta; wantNonFluidProbe = true; return false; }
-      if (owed) { for (const k of SAID) probeMeta[k] = probeMeta[k] || owed[k]; probeMeta.causeHint = probeMeta.causeHint || owed.causeHint; owed = null; }
+      // As a motion begins a look that would be a 2D canvas's is put off, by a quarter of a second at most, and so it is
+      // between two pictures of the card's. The first pictures of a Play that gathers speed are the still one, a pixel
+      // further, and that was looked at when it came to rest; the card has the fifth. To look again is to ask that canvas
+      // for its pixels, and WebKit waits for them: 12 to 14 ms on his laptop as every Play of the Clocks and the Scrolls
+      // began (his note of Sat 12 Dec 2026, 19:52, "I'm seeing lots of skips"). The look taken is told what the ones put
+      // off were; where no card draws it is the 2D canvas's after all.
+      if (owed) { for (const k of SAID) probeMeta[k] = probeMeta[k] || owed[k]; probeMeta.causeHint = probeMeta.causeHint || owed.causeHint; }
+      owed = null;
+      if (!onCard && probeMeta.moving && !ctx.force && t - beganAt < 250) { owed = probeMeta; wantNonFluidProbe = true; return false; }
       if (onCard) {
         disc.kickGlProbe(probeMeta);
         if (typeof disc.clearGlFrameDrawn === 'function') disc.clearGlFrameDrawn();

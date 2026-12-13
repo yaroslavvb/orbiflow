@@ -26798,7 +26798,7 @@ section('his note of Sat 12 Dec 2026, 19:52, from the laptop in Safari ("I\'m sc
   const HIS = ['*532&print=scrolls&marks=0&v=-0.1662525_-0.8014687_0.552114_0.1586761&z=0.92', '*532&print=jets&v=0.7782301_-0.0131082_0.2933106_0.5551171&z=0.92', '*532&print=chain&marks=0&v=-0.3083469_0.8248756_0.0883686_0.4655034&z=0.92'];
   for (const size of ['laptop', 'ipad-chrome']) {
     const ctx = await browser.newContext(contextOf(pickDevices(size)[0]));
-    for (const f of [FRAMES.steppedClock, FRAMES.waitLog]) await ctx.addInitScript(f);
+    for (const f of [FRAMES.steppedClock, FRAMES.waitLog, () => Object.defineProperty(Navigator.prototype, 'vendor', { get: () => 'Apple Computer, Inc.' })]) await ctx.addInitScript(f);   // (what the page asks of a WebKit)
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     const look = async (hash) => {
@@ -26814,8 +26814,8 @@ section('his note of Sat 12 Dec 2026, 19:52, from the laptop in Safari ("I\'m sc
           if (how === 'Play') O.goOn(true); else hand('pointerdown', at(0), 1);
           for (let f = 1; f <= 40; f++) await S.frame(() => { if (how === 'drag') hand('pointermove', at(f), 1); });
           out[how] = window.__waits.take();
-          if (how === 'Play') O.goOn(false); else hand('pointerup', at(40), 0);
-          await S.frames(50);
+          if (how === 'Play') break;
+          await S.frames(10); hand('pointerup', at(40), 0); await S.frames(24);     // (the hand rests before it lets go, so that Play begins from a still picture)
         }
         const st = O.state(); return { out, listed: st.listed, name: `${st.sig} ${st.print} ${st.chart}`, marks: st.marksOn };
       });
@@ -26827,6 +26827,10 @@ section('his note of Sat 12 Dec 2026, 19:52, from the laptop in Safari ("I\'m sc
       const r = await look(`k=${v}&rate=8`);
       for (const [how, list] of Object.entries(r.out)) {
         said.push(`${r.name} ${how}`);
+        // (the Clocks and the Scrolls in the two charts that hold the whole plane are drawn on a 2D canvas while they move, and
+        // the meter looks at that twice a second: once in these 40 frames)
+        const own = /^632 (scrolls|clocks) (riemann|proj)$/.test(r.name), k0 = own ? list.findIndex(([what, more]) => what === 'back' && /32x32/.test(more)) : -1;
+        if (k0 >= 0) list.splice(k0, 1);
         const by = new Map(); for (const [what, more] of list) { const k = `${WAITS[what]} (${more})`; by.set(k, (by.get(k) || 0) + 1); }
         if (by.size) rows.push(`${size}, ${r.name}${r.marks ? ' with its marks' : ''}, ${how}: ${[...by].map(([k, n]) => `${k} ${n} times`).join(', ')}`);
       }
