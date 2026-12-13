@@ -1,0 +1,155 @@
+// rim.test.js — the mirror that goes round a cup, a tube or a Möbius band (rim.js): its teeth, its open ends at infinity;
+// every corner of every mirror on the page's figures, with the sign and the colour it is told by; and what hides a label.
+//
+// His note of Fri 11 Dec 2026, 20:43: a corner at infinity is left unmet (open-end.test.js has the plates). And from the
+// survey of that day: on the shape of ∗642 three corners were three red balls alike, with nothing to tell the 6 from the 4.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build, pose } from '../src/figure.js';
+import { buildExtendedMesh, CORNER_BEAD } from '../src/gl3-mesh.js';
+import { HORN_LEN, HORN_SLOPE, HORN_GAP } from '../src/open-end.js';
+import { CUP_TOOTH, TUBE_TOOTH, BAND_TOOTH, rimOf, endRows, cupOf, tubeRims, tubeTips, bandRim, bandPoint, columnsFor, cornerSpots, cornerFeats } from '../src/rim.js';
+import { makeModel, parseSignature, cutsOf, piecesOf, featuresOf } from '../src/model.js';
+import { hiddenBehind } from '../src/vendor/zipper/render3d.js';
+import { precoded } from '../tools/jets-list.mjs';
+
+const INF = Infinity, TAU = 2 * Math.PI;
+const figureOf = (text) => {
+  const m = makeModel(text), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, feats = new Map(featuresOf(m).map((x) => [x.key, x]));
+  // (what the page answers by a feature's key: page-loop.js, draw3)
+  const port = (key) => { const x = feats.get(key); return x ? { name: x.name, color: x.color, order: x.order } : null; };
+  return { P: pose(build(v), v), port, feats };
+};
+/** Every surface with a mirror: the catalogue's, the chips', and the ones he can type that are drawn in some way of their own. */
+const MIRRORS = [...new Set([...precoded(), '*iiii', '*24i', '*2ii', '*i', '*2i', '3*i', '2*3i', '4*2i', '*23i4', '*2i2i', '*22ii', '*222i', '*iiiii', '2*ii', '22*23i', '222*234', 'o*23', '*i*i', '*2i*3', '*23*i', '*23*4', '*23*22', '*22*22', '*3*', '*ix', '*23x', '*2345', '*234567', 'f*', 'f*2', 'f*23', 'f*2i'])].filter((s) => s.includes('*'));
+
+test('a rim comes up to a corner at infinity alike on both sides, all the way to the mouth, and goes in there as the open end goes on', () => {
+  for (const [orders, r, high] of [[[INF], 0.6, TUBE_TOOTH], [[2, INF], 0.45, CUP_TOOTH], [[INF, INF], 0.9, TUBE_TOOTH], [[2, 3, INF], 0.4, CUP_TOOTH], [[2, INF, 3, INF, INF], 0.5, CUP_TOOTH]]) {
+    const rim = rimOf(orders, r, high, 0.3), X = Math.PI / orders.length;
+    orders.forEach((o, i) => {
+      const at = `[${orders}] of radius ${r}, corner ${i}`, c = rim.mid(i);
+      for (let j = 0; j <= 40; j++) assert.ok(Math.abs(rim.highAt(c + (j * X) / 41) - rim.highAt(c - (j * X) / 41)) < 1e-9, `${at}: the two sides differ ${j} of 41 of the way to the next`);
+      assert.ok(Math.abs(rim.highAt(c) - high) < 1e-9 && rim.highAt(c + 0.999 * X) < 0.02 * high + 1e-9, `${at}: as high as every corner, and down to the rim halfway to the next`);
+      if (o !== INF) return;
+      const w = rim.wide[i], h = 1e-3;
+      assert.ok(Math.abs(rim.half[i] - w * r) < 1e-12 && rim.half[i] > 0.02, at);
+      assert.ok(Math.abs(rim.highAt(c + w) - high) < 1e-9 && rim.highAt(c + w + h) < high, `${at}: at the mouth it stands as high as the mouth`);
+      // (how fast it goes outward there for each unit of height: the end's own mirror closes as fast)
+      const out = (h * r) / (high - rim.highAt(c + w + h)), want = (HORN_SLOPE * rim.half[i]) / 0.075;
+      assert.ok(Math.abs(Math.atan(out) - Math.atan(want)) < 0.09, `${at}: it arrives ${((180 / Math.PI) * Math.abs(Math.atan(out) - Math.atan(want))).toFixed(1)} degrees off the end's own mirror`);
+    });
+  }
+  for (const half of [0.03, 0.075]) { const rows = endRows(half); assert.ok(rows.every((w, k) => !k || w.half < rows[k - 1].half) && rows[rows.length - 1].half > HORN_GAP * half && rows[rows.length - 1].up === HORN_LEN && rows[rows.length - 1].left === 0, 'the end closes all the way, is open at its tip, and has nothing left to see there'); }
+});
+
+test('on a cup, a tube and a band the open end is its own mirror image about the corner\'s axis', () => {
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const s of ['22*i', '333*i', 'o*i', '22*23i']) {
+    const p = figureOf(s).P.pieces.find((q) => q.ends.some((e) => e.kind === 'crown')), e = p.ends.find((q) => q.kind === 'crown'), cup = cupOf(p, e);
+    e.corners.forEach((o, i) => {
+      if (o !== INF) return;
+      for (const z of [0, 0.3, 0.6]) {
+        const mid = cup.past(i, z, 0), a = cup.past(i, z, 0.05), b = cup.past(i, z, -0.05), next = cup.past(i, z + 0.1, 0);
+        assert.ok(Math.abs(dist(a, mid) - dist(b, mid)) < 1e-9 && Math.abs(dist(a, next) - dist(b, next)) < 1e-9, `${s}: ${z} up the end`);
+      }
+      // (and it stands on the cup's rim, at the corners' height)
+      assert.ok(dist(cup.past(i, 0, 0), cup.at(1, cup.rim.mid(i))) < 1e-9, s);
+    });
+  }
+  for (const s of ['*i*i', '*2i*3', '*23*i', 'f*2i']) {
+    const p = figureOf(s).P.pieces[0], rims = tubeRims(p.tube), far = rims.flatMap(({ rim }) => rim.far).filter(Boolean).length;
+    assert.ok(far >= 1 && tubeTips(p).length === far, s);
+    // (its first end at infinity is to the front, where its two mirrors are seen side by side)
+    const first = rims.find(({ rim }) => rim.far.includes(true)).rim;
+    assert.ok(Math.cos(first.mid(first.far.indexOf(true)) - TAU / 4) > 1 - 1e-9, s);
+  }
+  for (const s of ['*ix', '*2ix']) {
+    const tb = figureOf(s).P.pieces[0].tube, rim = bandRim(tb), P = bandPoint(tb), i = rim.far.indexOf(true), c = 2 * rim.mid(i), top = 1 + rim.high / tb.halfH;
+    const R = (u) => { const q = P(u, top); return Math.hypot(...q); };
+    assert.ok(R(c) > R(c + 1) && R(c) > R(c - 1), s + ': where the edge is furthest out');
+    for (const d of [0.05, 0.2]) assert.ok(Math.abs(rim.highAt(rim.mid(i) + d) - rim.highAt(rim.mid(i) - d)) < 1e-9, s);
+  }
+});
+
+test('a grid that goes round has a column wherever its rims need one, in turn and none twice', () => {
+  const rim = rimOf([2, INF], 0.5, 0.3), phis = columnsFor(40, [rim]);
+  for (let j = 1; j < phis.length; j++) assert.ok(phis[j] > phis[j - 1] + 1e-8);
+  assert.ok(phis[0] >= 0 && phis[phis.length - 1] < TAU);
+  for (const a of rim.cols) { const w = ((a % TAU) + TAU) % TAU; assert.ok(phis.some((x) => Math.min(Math.abs(x - w), TAU - Math.abs(x - w)) < 1e-6), `${a}`); }
+});
+
+test('every corner of every mirror that one can reach stands on the figure, once, with its own order and its own feature\'s colour', () => {
+  let corners = 0, surfaces = 0;
+  for (const s of MIRRORS) {
+    const { P, port, feats } = figureOf(s), want = parseSignature(s).mirrors.flat().filter(Number.isFinite).sort((a, b) => a - b), got = [], keys = [];
+    for (const p of P.pieces) {
+      const spots = cornerSpots(p), who = cornerFeats(spots, port);
+      assert.equal(who.length, spots.length);
+      spots.forEach((q, i) => {
+        got.push(q.order);
+        assert.ok([...q.at, ...q.out].every(Number.isFinite) && Math.abs(Math.hypot(...q.out) - 1) < 1e-9, `${s}: a place and a way out of it`);
+        assert.ok(who[i] && /^#[0-9A-F]{6}$/i.test(who[i].color), `${s}: the corner of order ${q.order} has a feature, and its colour`);
+        if (q.e) { assert.equal(who[i].key, q.e.key, `${s}: a crown's corners are the crown's`); assert.ok(feats.get(q.e.key).kind === 'crown', s); }
+        else { assert.equal(who[i].order, q.order, `${s}: the corner of order ${q.order} is told as one of order ${who[i].order}`); assert.ok(!keys.includes(who[i].key), `${s}: ${who[i].key} is told twice`); keys.push(who[i].key); }
+      });
+      // (and its bead, in the same colour, is the mesh's own)
+      const mesh = buildExtendedMesh({ pieces: [p] }, { port });
+      spots.forEach((q, i) => assert.equal(mesh.beads.filter((b) => b.r === CORNER_BEAD && Math.hypot(b.c[0] - q.at[0], b.c[1] - q.at[1], b.c[2] - q.at[2]) < 1e-9 && b.col === who[i].color).length, 1, `${s}: one bead at the corner of order ${q.order}`));
+    }
+    assert.deepEqual(got.sort((a, b) => a - b), want, `${s}: the corners of its mirrors`);
+    if (want.length) { surfaces++; corners += want.length; }
+  }
+  assert.ok(surfaces >= 60 && corners >= 170, `${corners} corners on ${surfaces} surfaces`);
+});
+
+test('a corner at infinity that is a feature of its own is told once, where its open end runs out, and as no corner one can reach', () => {
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let ends = 0, surfaces = 0;
+  for (const s of MIRRORS) {
+    const { P, port, feats } = figureOf(s), want = [...feats.values()].filter((x) => x.kind === 'ideal-corner').map((x) => x.key).sort(), got = [];
+    for (const p of P.pieces) {
+      const all = cornerSpots(p, true), who = cornerFeats(all, port), far = all.filter((q) => q.end);
+      assert.deepEqual(all.filter((q) => !q.end), cornerSpots(p), `${s}: the corners one can reach are the same with them and without`);
+      // (the tips the figure is given room for: on a plate its horns' own)
+      const tips = p.plate ? (p.plate.cornerPts || []).filter((c) => c.ideal).map((c) => c.tip.map((x, k) => x + p.c[k])) : p.tube ? tubeTips(p) : [];
+      assert.equal(far.length, tips.length, `${s}: ${far.length} of ${tips.length} open ends`);
+      all.forEach((q, i) => {
+        if (!q.end) return;
+        assert.ok(tips.some((t) => dist(t, q.at) < 1e-9) && Math.abs(Math.hypot(...q.out) - 1) < 1e-9 && q.order === INF, `${s}: an end's tip`);
+        assert.ok(who[i] && who[i].order === INF, `${s}: an end with no feature`); got.push(who[i].key);
+      });
+    }
+    // (a corner at infinity of a frieze, ∗22∞, is an end of the strip: it is no feature of its own there)
+    if (P.pieces.some((p) => p.plate || (p.tube && p.tube.style !== 'strip'))) assert.deepEqual(got.sort(), want, `${s}: the corners at infinity`);
+    if (got.length) { surfaces++; ends += got.length; }
+  }
+  assert.ok(surfaces >= 20 && ends >= 34, `${ends} ends on ${surfaces} surfaces`);
+});
+
+/** A camera at `eye` that looks at the middle: the matrix hiddenBehind takes, columns first. */
+const viewFrom = (eye) => {
+  const len = Math.hypot(...eye), f = eye.map((x) => -x / len), up = [0, 0, 1], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let r = cr(f, up); const rl = Math.hypot(...r); r = r.map((x) => x / rl);
+  const u = cr(r, f), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / Math.tan(0.25);
+  return [k * r[0], k * u[0], f[0], f[0], k * r[1], k * u[1], f[1], f[1], k * r[2], k * u[2], f[2], f[2], -k * dot(r, eye), -k * dot(u, eye), -dot(f, eye) - 0.2, -dot(f, eye)];
+};
+
+test('what stands behind a sheet of the figure is hidden, and what stands before it, beside it or on its edge is not (shadeOf)', () => {
+  const ask = (s, eye) => { const { P, port } = figureOf(s), p = P.pieces[0], m = buildExtendedMesh(P, { port }).shade, spots = cornerSpots(p); return { m, spots, hid: hiddenBehind(m.pos, m.n, m.tri, m.m, viewFrom(eye), spots.map((q) => q.at), CORNER_BEAD, null, [0.02, 0.02]) }; };
+  // ∗23∗4, a tube with its axis upright (z), seen from the front (y) and from behind: the corners of the rim above are in
+  // sight through its mouth, and of the rim below the one at the side the eye is on
+  for (const way of [1, -1]) {
+    const { m, spots, hid } = ask('*23*22', [0, 6 * way, 1.6]);
+    assert.ok(m.m > 100 && m.m < 2000, `a coarse sheet (${m.m} triangles)`);
+    spots.forEach((q, i) => assert.equal(hid[i], q.out[2] < 0 && q.at[1] * way < 0, `seen from ${way > 0 ? 'the front' : 'behind'}: the corner at ${q.at.map((x) => x.toFixed(2))}`));
+  }
+  // a plate hides none of its corners from either side, and hides a point behind its middle
+  for (const s of ['*642', '*iii', '*2222', '3*3', '*532']) for (const y of [6, -6]) {
+    const { P } = figureOf(s), { m, hid } = ask(s, [0.8, y, 1]);
+    assert.ok(hid.every((h) => !h), `${s}: a corner is hidden`);
+    const c = P.pieces[0].c, far = hiddenBehind(m.pos, m.n, m.tri, m.m, viewFrom([0, y, 0]), [[c[0], c[1] - Math.sign(y) * 1.5, c[2]]], CORNER_BEAD, null, [0.02, 0.02]);
+    assert.deepEqual(far, [true], `${s}: a point behind it`);
+  }
+  // a ball alone has no sheet, and hides by itself (gl3.js, labelCovered)
+  assert.equal(buildExtendedMesh(figureOf('532').P).shade, null);
+});

@@ -1,9 +1,13 @@
-// horn.test.js — a corner at infinity of a plate ends in a horn (his note, Sat 5 Dec 2026, 23:40: "the Star 2.3
-// Infinity. The 3D shape is kind of ugly, so I need a better rendering of the infinity tip ... in this kind of shape.
-// So update it everywhere else as well"). It was a tongue cut off square. figure.js, hornsOf.
+// horn.test.js — the open end of a plate at a corner at infinity, mouth, sides and length (open-end.js, hornsOf). It was
+// a tongue cut off square; then, by his note of Sat 5 Dec 2026, 23:40 ("the Star 2.3 Infinity. The 3D shape is kind of
+// ugly, so I need a better rendering of the infinity tip ... in this kind of shape. So update it everywhere else as
+// well"), a horn that narrowed to a hair; and since his note of Fri 11 Dec 2026, 20:43 ("Maybe the infinity, instead of,
+// drawing a point, it should, just leave them unmet"), two mirrors that come toward each other and never meet.
+// What holds over every surface with such a corner (the symmetry, the corners that are alike): test/open-end.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build, pose, hornsOf, MOUTH_HALF, HORN_LEN, HORN_HAIR, HORN_STEPS } from '../src/figure.js';
+import { HORN_GAP } from '../src/open-end.js';
 import { makeModel, parseSignature, cutsOf, piecesOf } from '../src/model.js';
 
 const viewOf = (mm) => ({ orders: mm.st.orders, pieces: piecesOf(mm), cuts: cutsOf(mm) });
@@ -19,7 +23,7 @@ test('every corner at infinity of a plate has one horn, and a plate with none ha
   }
 });
 
-test('a horn stands on its mouth, runs on as the two edges came in, and narrows all the way to a hair', () => {
+test('a horn stands on its mouth, runs on as the two edges came in, and narrows all the way without ever closing', () => {
   for (const text of ['*23i', '*2ii', '*iii', '*i', '*22ii']) {
     const pl = plateOf(text), N = pl.contour.length;
     for (const hn of pl.horns) {
@@ -37,15 +41,17 @@ test('a horn stands on its mouth, runs on as the two edges came in, and narrows 
         // (5 degrees: an edge that reaches its mouth still opening a little is not followed outward)
         assert.ok(bend < 0.09, `${at}: side ${side} bends by ${bend.toFixed(3)} at the mouth`);
       }
-      // narrower at every step, a hair at the end; the mirrors thin to HORN_HAIR; the sheet curls from flat to half a pipe
+      // narrower at every step, and never shut: at the end more than HORN_GAP of the mouth is left between the two, and
+      // it is closing there more slowly than anywhere before; the mirrors thin to HORN_HAIR, and fade to nothing
       for (let k = 1; k < rows.length; k++) {
         assert.ok(rows[k].half < rows[k - 1].half, `${at}: narrower at step ${k}`);
-        assert.ok(rows[k].thin <= rows[k - 1].thin && rows[k].curl >= rows[k - 1].curl, `${at}: step ${k}`);
+        assert.ok(rows[k].thin <= rows[k - 1].thin && rows[k].left <= rows[k - 1].left, `${at}: step ${k}`);
+        assert.ok(k < 2 || rows[k - 1].half - rows[k].half < rows[k - 2].half - rows[k - 1].half, `${at}: more slowly at step ${k}`);
         assert.ok(Math.abs(Math.hypot(rows[k].a[0] - rows[k].b[0], rows[k].a[1] - rows[k].b[1]) - 2 * rows[k].half) < 1e-9);
       }
       const last = rows[rows.length - 1];
-      assert.ok(last.half < 0.02 * hn.half, `${at}: a hair at the end (${(last.half / hn.half).toFixed(4)} of the mouth)`);
-      assert.ok(Math.abs(last.thin - HORN_HAIR) < 1e-9 && rows[0].thin === 1 && rows[0].curl === 0 && last.curl === 1, at);
+      assert.ok(last.half > HORN_GAP * hn.half && last.half < 0.5 * hn.half, `${at}: open at the end (${(last.half / hn.half).toFixed(4)} of the mouth)`);
+      assert.ok(Math.abs(last.thin - HORN_HAIR) < 1e-9 && rows[0].thin === 1 && rows[0].left === 1 && last.left === 0, at);
       assert.ok(Math.abs(Math.hypot(hn.tip[0] - hn.mouth[0], hn.tip[1] - hn.mouth[1]) - HORN_LEN) < 1e-9, at + ': as long as HORN_LEN');
       // the figure's bound holds the tip
       assert.ok(pl.boundR >= Math.hypot(hn.tip[0], hn.tip[1]) - 1e-9, at + ': inside the plate\'s bound');

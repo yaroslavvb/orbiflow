@@ -1,0 +1,234 @@
+// rim.js — the rim of a cup or of a tube on the page's figure: a mirror that goes round, with its corners. And where
+// every corner of a figure's mirrors stands: for its bead (gl3-mesh.js) and for the sign of its order (gl3.js).
+//
+// A corner one can reach is a tooth of the rim, with a point. At a corner at infinity the rim comes up on both sides of
+// the corner's axis to the mouth of an open end (open-end.js), which stands on it and runs on: the two never meet.
+
+import { MOUTH_HALF, HORN_LEN, HORN_SLOPE, HORN_STEPS, endHalf, endThin, endLeft } from './open-end.js';
+import { HOME_EYE } from './round-plate.js';
+
+const TAU = 2 * Math.PI;
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+
+/** How far a corner stands above the rim's lowest place: of a cup on a ball, of a tube, and of a Möbius band. */
+export const CUP_TOOTH = 0.3, TUBE_TOOTH = 0.36, BAND_TOOTH = 0.2;
+
+/**
+ * The Möbius band of the page's figure (gl3-mesh.js, emitTube): how far back it is tipped about the world's x, and, with
+ * a flare, how much wider it is at its edge (w (1 + MOBIUS_FLARE s^2)). Unfold's sheet starts on this band, point for
+ * point (unfold-lead.js), so it reads the two from here.
+ */
+export const MOBIUS_TILT = 62 * (Math.PI / 180), MOBIUS_FLARE = 0.36;
+/** The band's point u round it and s across it (±1 its edge; further out the band runs straight on). */
+export function bandPoint(tb) {
+  const ct = Math.cos(MOBIUS_TILT), st = Math.sin(MOBIUS_TILT);
+  return (u, s) => {
+    const thA = u / 2, w0 = s * tb.halfH, w = tb.flare[0] ? w0 * (1 + MOBIUS_FLARE * s * s) : w0;
+    const rad = tb.waistR + w * Math.cos(thA), lx = rad * Math.cos(u), ly = rad * Math.sin(u), lz = w * Math.sin(thA);
+    return [lx, ly * ct - lz * st, ly * st + lz * ct];
+  };
+}
+/** Its one edge goes round twice, and so does its rim: at u (0 to 4 pi) the rim's angle is u / 2, and it stands at the
+ *  share 1 + highAt(u / 2) / halfH across. Its first corner at infinity (or its first) is where the edge is furthest out
+ *  (u = 0); there the edge is longer, for each unit of the angle, than where it passes through the band's hole. */
+export function bandRim(tb) {
+  const C = tb.corners || [], P = bandPoint(tb), long = (phi) => { const s = 1 + BAND_TOOTH / tb.halfH, a = P(2 * phi - 0.02, s), b = P(2 * phi + 0.02, s); return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.02; };
+  return rimOf(C, 2 * tb.waistR, BAND_TOOTH, C.length ? -((Math.max(0, C.indexOf(Infinity)) + 0.5) * TAU) / C.length : 0, long);
+}
+
+/** The rim beside a corner at infinity, from its mouth (half of it `half` wide) to halfway to the next corner, `far`
+ *  along the rim: how high it stands, 0 there and `high` at the mouth. It leaves the rim level and comes in at the
+ *  mouth the way the end's own mirror goes on. A table, finest at the mouth; between its places straight. */
+function riseOf(half, far, high) {
+  const room = far - half, slope = (HORN_SLOPE * half) / MOUTH_HALF, b = Math.min(0.8 * high, (0.4 * room) / slope), a = 0.55 * room, n = 18, xs = [], zs = [];
+  for (let j = 0; j <= n; j++) {
+    const t = Math.pow(j / n, 1.5), u = 1 - t, k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
+    xs.push(k0 * half + k1 * (half + b * slope) + k2 * (far - a) + k3 * far);
+    zs.push(k0 * high + k1 * (high - b));
+  }
+  const at = (x) => {
+    if (x <= xs[0]) return high;
+    let j = 1;
+    while (j < n && xs[j] < x) j++;
+    return zs[j - 1] + (zs[j] - zs[j - 1]) * Math.min(1, (x - xs[j - 1]) / Math.max(1e-9, xs[j] - xs[j - 1]));
+  };
+  return { xs, zs, at };
+}
+
+/** The rows of an open end that stands on a rim: { t, up (how far on), half, thin, left } (open-end.js). */
+export const endRows = (half) => Array.from({ length: HORN_STEPS + 1 }, (_, k) => { const t = k / HORN_STEPS; return { t, up: HORN_LEN * t, half: half * endHalf(t), thin: endThin(t), left: endLeft(t) }; });
+
+/**
+ * A rim: the orders of its corners in turn (none: it is level), its radius, how high a corner stands above its lowest
+ * place, and the angle it is turned by; `long(phi)`: how long it is there for each unit of the angle, where that is not
+ * its radius. highAt(phi): how high it stands there. half[i]: half the mouth of a corner i at infinity, and wide[i] the
+ * same as an angle. cols: the angles at which a grid needs a column for such a corner.
+ */
+export function rimOf(orders, r, high, turn = 0, long = () => r) {
+  const k = orders.length, X = Math.PI / Math.max(1, k), far = orders.map((o) => o === Infinity), mid = (i) => ((i + 0.5) * TAU) / k + turn;
+  const per = far.map((f, i) => (f ? long(mid(i)) : r)), half = per.map((l) => Math.min(MOUTH_HALF, 0.3 * X * l)), wide = per.map((l, i) => half[i] / l);
+  const rise = per.map((l, i) => (far[i] ? riseOf(half[i], X * l, high) : null));
+  const off = (phi) => { const w = (((phi - turn) % TAU) + TAU) % TAU, i = Math.min(k - 1, Math.floor((w * k) / TAU)); return [i, w - ((i + 0.5) * TAU) / k]; };
+  const highAt = (phi) => { if (!k) return 0; const [i, d] = off(phi); return far[i] ? rise[i].at(Math.abs(d) * per[i]) : high * (1 - Math.abs(d) / X); };
+  const cols = [];
+  for (let i = 0; i < k; i++) {
+    if (!far[i]) { if (far.includes(true)) cols.push(mid(i), mid(i) + X); continue; }
+    for (let j = -4; j <= 4; j++) cols.push(mid(i) + (j * wide[i]) / 4);
+    for (const x of rise[i].xs) if (x > half[i]) cols.push(mid(i) - x / per[i], mid(i) + x / per[i]);
+  }
+  return { orders, k, r, high, half, wide, far, rise, mid, off, highAt, cols };
+}
+
+/** The angles of a grid that goes round: `even` of them evenly, and those its rims need; in turn, none twice. */
+export function columnsFor(even, rims) {
+  const all = Array.from({ length: even }, (_, j) => (TAU * j) / even);
+  for (const rim of rims) for (const a of rim.cols) all.push(((a % TAU) + TAU) % TAU);
+  all.sort((a, b) => a - b);
+  return all.filter((a, j) => (j === 0 || a - all[j - 1] > 1e-7) && (j === 0 || a < TAU - 1e-7));
+}
+
+/**
+ * The cup of a crown (figure.js: an end of the ball p, of kind 'crown'): beyond the gap of its neck it widens to its rim,
+ * and turns about the neck with the twist. at(u, phi): its point, u from 0 at the gap to 1 at the rim. past(i, z, s): the
+ * point of the end that stands at the corner i, z beyond the corners' height along the neck's axis and s off the
+ * corner's own axis: the cup's wall, straight on as it stands there (lean: how far out for each unit along the axis).
+ */
+export function cupOf(p, e) {
+  const rho = e.rimR, h0 = e.rimH + 0.17, body = 0.3, d = e.dir, f0 = e.front, b0 = cross(d, f0), ca = Math.cos(e.roll || 0), sa = Math.sin(e.roll || 0);
+  const e1 = [f0[0] * ca + b0[0] * sa, f0[1] * ca + b0[1] * sa, f0[2] * ca + b0[2] * sa], e2 = cross(d, e1);
+  const rim = rimOf(e.corners, 1.42 * rho, CUP_TOOTH), lean = (0.63 * rho) / (body + CUP_TOOTH);
+  const out = (phi) => { const cs = Math.cos(phi), sn = Math.sin(phi); return [e1[0] * cs + e2[0] * sn, e1[1] * cs + e2[1] * sn, e1[2] * cs + e2[2] * sn]; };
+  const put = (h, r, w) => [p.c[0] + d[0] * h + w[0] * r, p.c[1] + d[1] * h + w[1] * r, p.c[2] + d[2] * h + w[2] * r];
+  const topAt = (phi) => body + rim.highAt(phi);
+  const at = (u, phi) => put(h0 + topAt(phi) * u, rho * (1 + 0.42 * Math.pow(u, 1.5)), out(phi));
+  const past = (i, z, s) => { const r = rim.r + lean * z; return put(h0 + body + CUP_TOOTH + z, r, out(rim.mid(i) + s / r)); };
+  return { rho, h0, body, rim, lean, e1, out, topAt, at, past, axis: (h) => put(h, 0, d) };
+}
+
+/**
+ * Where a tube's own points (its axis along z) stand in the world: { turn (a direction), put (a point) }. A tube with a
+ * funnel has its middle at the height `mid` of its own, and leans by `lean` straight towards the eye at home: on the
+ * picture it stands upright, and one sees into its mouth. Every other tube stands as it is.
+ */
+export function tubePlace(p) {
+  const { lean = 0, mid = 0 } = p.tube, cs = Math.cos(lean), sn = Math.sin(lean), ex = -Math.sin(HOME_EYE.az), ey = Math.cos(HOME_EYE.az);
+  const turn = lean ? ([x, y, z]) => { const f = x * ex + y * ey, d = f * cs + z * sn - f; return [x + d * ex, y + d * ey, z * cs - f * sn]; } : (q) => q;
+  return { turn, put: (q) => add(p.c, turn([q[0], q[1], q[2] - mid])) };
+}
+
+/**
+ * The open funnels of a piece that is no ball (a tube's bells, a plate's half funnels): [{ key (the feature's), end (as
+ * a tap gives it), axis (the way out of it), rings: [{ at, wide }] (the bell, from its cuff to its lip: the middle of
+ * each ring of it, and half its width), side (a half funnel's skirt is no bell but a strip, as wide as its rings this way
+ * and back), name: { at, axis, wide } (the ring its name stands beyond, and on which side) }].
+ * The name stands past the lip; f∗ is named for its mirror, the narrow end of its bell, and has it past that. f×: the
+ * band has no mouth, and is taken as a disc before the eye (no `axis`) with its name in the hole.
+ */
+export function funnelSpots(p) {
+  const out = [], tb = p.tube;
+  const tell = (key, axis, rings, name, side = null) => { const [, c, s] = /^c(\d+)([-+]?)/.exec(key) || [0, 0, '']; out.push({ key, end: { key, kind: 'mirror', c: Number(c), ...(s ? { s: s === '+' ? 1 : 0 } : {}) }, axis, rings, side, name }); };
+  if (tb && tb.funnels) {
+    const { turn, put } = tubePlace(p);
+    for (const f of tb.funnels) {
+      if (!f.way) { tell(f.key, null, [{ at: p.c, wide: 0 }, { at: p.c, wide: tb.waistR + tb.halfH }], { at: p.c, axis: [0, 0, 1], wide: 0 }); continue; }
+      const axis = turn([0, 0, f.way]), rings = tb.bell.rings.filter((_, i, all) => i % 3 === 0 || i === all.length - 1).map((q) => ({ at: put([0, 0, f.way * tb.waistR * q.A]), wide: tb.waistR * q.B }));
+      tell(f.key, axis, rings, tb.style === 'funnel' && !tb.body ? { ...rings[0], axis: turn([0, 0, -f.way]) } : { ...rings[rings.length - 1], axis });
+    }
+  }
+  for (const hf of (p.plate && p.plate.halfFunnels) || []) {
+    const skirt = skirtOf(hf), axis = [-hf.rHat[0], 0, hf.rHat[1]], rings = [0, 0.25, 0.5, 0.75, 1].map((t) => ({ at: add(p.c, axis, hf.R_hf + skirt.long * t), wide: skirt.at(t) }));
+    tell(hf.key, axis, rings, { at: rings[4].at, axis, wide: 0 }, [-hf.tHat[0], 0, hf.tHat[1]]);
+  }
+  return out;
+}
+/** A half funnel's skirt beyond its mouth on a plate: how far it runs on, and half its width a part `t` of the way. */
+export const skirtOf = (hf) => ({ long: 1.55 * Math.max(0.14, 0.44 * hf.hw), at: (t) => hf.hw * (1 + 0.55 * (Math.cosh(1.15 * t) - 1)) });
+
+/** The mirrors' rims of a tube (figure.js, buildTubePose) that go round it level: [{ rim, way: 1 up, -1 down, foot (how
+ *  far that way from the middle the rim stands) }]. A tube with a corner at infinity stands with the first of them to the
+ *  front, where its open end is seen across. */
+export function tubeRims(tb) {
+  if (tb.variant !== 'annulus') return [];
+  const A = tb.corners || [], B = tb.corners2 || [], first = (list) => ((list.indexOf(Infinity) + 0.5) * TAU) / list.length;
+  const front = A.includes(Infinity) ? TAU / 4 - first(A) : B.includes(Infinity) ? TAU / 4 - first(B) : 0;
+  const at = (way, orders, turn, foot = tb.halfH) => ({ rim: rimOf(orders, tb.waistR, TUBE_TOOTH, front + turn), way, foot });
+  return tb.style === 'funnel' ? [at(-1, A, 0, tb.body)] : [at(1, A, 0), at(-1, B, TAU * (tb.tw || 0))];
+}
+
+/** Where the open ends of a tube or a band run out: the figure is given room for them (figure.js, poseFrameInput). */
+export function tubeTips(p) {
+  const tb = p.tube, tips = [];
+  const { put } = tubePlace(p);
+  for (const { rim, way, foot } of tubeRims(tb)) rim.far.forEach((far, i) => { const a = rim.mid(i); if (far) tips.push(put([tb.waistR * Math.cos(a), tb.waistR * Math.sin(a), way * (foot + rim.high + HORN_LEN)])); });
+  if (tb.variant === 'mobius') { const rim = bandRim(tb), P = bandPoint(tb); rim.far.forEach((far, i) => { if (far) tips.push(add(p.c, P(2 * rim.mid(i), 1 + (rim.high + HORN_LEN) / tb.halfH))); }); }
+  return tips;
+}
+
+/**
+ * Every corner one can reach of the mirrors of a piece of the figure: [{ idx, order, at, out, from, e? }]: which of the
+ * mirror's corners it is, the point, the way out of it, past the corner, along its own axis, and the way to it from the
+ * middle of what it is a corner of (a plate, a rim). e: the crown it is a corner of, where the crown is the feature;
+ * elsewhere each corner is one. `ends`: and those at infinity that are features of their own ({ ..., end: true }): the
+ * place where the open end runs out, and the way it runs.
+ */
+export function cornerSpots(p, ends = false) {
+  const spots = [], put = (idx, order, at, out, mid = p.c, e = null) => { if (Number.isFinite(order)) spots.push({ idx, order, at, out: unit(out), from: unit(add(at, mid, -1)), ...(e ? { e } : {}) }); };
+  const putEnd = (idx, at, way) => { if (ends) spots.push({ idx, order: Infinity, at, out: unit(way), from: unit(way), end: true }); };
+  if (p.plate) {
+    const C = p.plate.contour, N = C.length, at3 = (j) => { const q = C[((j % N) + N) % N]; return [-q.u, q.h || 0, q.v]; };
+    for (const cp of p.plate.cornerPts || []) {
+      if (cp.ideal) { if (cp.tip) putEnd(cp.idx, add(p.c, cp.tip), add(cp.tip, [-cp.u, 0, cp.v], -1)); continue; }
+      const a = [-cp.u, cp.h || 0, cp.v], d1 = unit(add(at3(cp.contourIdx + 2), a, -1)), d2 = unit(add(at3(cp.contourIdx - 2), a, -1)), s = add(d1, d2);
+      put(cp.idx, cp.order, add(p.c, a), Math.hypot(...s) > 0.05 ? [-s[0], -s[1], -s[2]] : a);
+    }
+    return spots;
+  }
+  const tb = p.tube;
+  if (tb) {
+    if (tb.variant === 'mobius') {
+      const rim = bandRim(tb), P = bandPoint(tb), top = 1 + rim.high / tb.halfH;
+      rim.orders.forEach((o, i) => { const u = 2 * rim.mid(i), a = P(u, top), b = P(u, top + HORN_LEN / tb.halfH); if (rim.far[i]) putEnd(i, add(p.c, b), add(b, a, -1)); else put(i, o, add(p.c, a), add(P(u, top + 0.2), a, -1)); });
+      return spots;
+    }
+    if (tb.style === 'wedge') { put(0, tb.n, add(p.c, tb.apex), [0, 0, -1]); return spots; }
+    if (tb.style === 'corner-strip') { (tb.corners || []).slice(0, 2).forEach((o, i) => { const w = i ? 1 : -1; put(i, o, add(p.c, [0.85 * tb.halfH, 0, w * tb.waistR]), [1, 0, w]); }); return spots; }
+    const place = tubePlace(p);
+    let base = 0;
+    for (const { rim, way, foot } of tubeRims(tb)) {
+      const z = way * (foot + rim.high);
+      rim.orders.forEach((o, i) => {
+        const a = rim.mid(i), x = tb.waistR * Math.cos(a), y = tb.waistR * Math.sin(a);
+        if (rim.far[i]) putEnd(base + i, place.put([x, y, z + way * HORN_LEN]), place.turn([0, 0, way]));
+        else put(base + i, o, place.put([x, y, z]), place.turn([0.6 * Math.cos(a), 0.6 * Math.sin(a), way]), place.put([0, 0, z]));
+      });
+      base += rim.k;
+    }
+    return spots;
+  }
+  for (const e of p.ends || []) {
+    if (e.kind !== 'crown') continue;
+    const cup = cupOf(p, e);
+    e.corners.forEach((o, i) => { const w = cup.out(cup.rim.mid(i)); put(i, o, cup.at(1, cup.rim.mid(i)), [e.dir[0] + cup.lean * w[0], e.dir[1] + cup.lean * w[1], e.dir[2] + cup.lean * w[2]], cup.axis(cup.h0 + cup.body + cup.rim.high), e); });
+  }
+  return spots;
+}
+
+/**
+ * What the page knows of the corners of a piece (`spots`, cornerSpots): for each of them the answer of `port`, the page's
+ * { name, color, order } by a feature's key, or null. A crown is one feature with all its corners. Elsewhere each corner
+ * is one (k0, k1, ...), and is told by its order: the corner feature of its own number if that has its order, and else
+ * the first of its order that no other point has (a kaleidoscope of the sphere lists the corners of ∗22N as 2, 2, N on
+ * its plate and as N, 2, 2 among its features: cornerFeatsOf in unfold.js tells them the same way).
+ */
+export function cornerFeats(spots, port) {
+  const own = spots.some((q) => !q.e), list = [], taken = new Set();
+  for (let j = 0; own && port && j < 64; j++) { const x = port('k' + j); if (!x) break; list.push({ key: 'k' + j, ...x }); }
+  const take = (x) => { taken.add(x); return x; }, out = spots.map((q) => {
+    if (q.e) { const x = port ? port(q.e.key) : null; return x ? { key: q.e.key, ...x } : null; }
+    const x = list[q.idx];
+    return x && (x.order === undefined || x.order === q.order) ? take(x) : null;
+  });
+  return out.map((x, i) => x || (spots[i].e ? null : take(list.find((y) => y.order === spots[i].order && !taken.has(y)) || null)));
+}

@@ -398,8 +398,8 @@ html.no-topline .fps-row { display: none; }
 @media (pointer: coarse) { .btn-icon.on-stage.draw-toggle { width: 36px; height: 36px; } }
 .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; -webkit-user-select: none; user-select: none; }
 .fig-label { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 13.5px; line-height: 1; font-weight: 700; letter-spacing: 0.01em; text-shadow: 0 0 3px var(--ground), 0 0 6px var(--ground); transition: opacity 0.15s; will-change: transform; contain: layout style; }
-.fig-mark { flex: none; display: block; fill: var(--ink); opacity: .5; }
-.fig-label.is-on .fig-mark { fill: #1a1a1f; opacity: 1; }
+.fig-mark { flex: none; display: block; overflow: visible; fill: currentColor; stroke: var(--ground); stroke-width: 1.4; paint-order: stroke; stroke-linejoin: round; }
+.fig-label.is-on .fig-mark { fill: #1a1a1f; stroke: none; }
 .fig-label.is-on { padding: 3px 6px; margin: -3px -6px; border-radius: 6px; background: var(--hi); color: #1a1a1f !important; text-shadow: none; }
 .fig-label.is-cut { min-width: 19px; height: 19px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 999px; background: var(--ink); color: var(--ground); font-size: 12px; text-shadow: none; }
 .fig-label.is-cut.is-on { background: var(--hi); color: #1a1a1f !important; margin: 0; }

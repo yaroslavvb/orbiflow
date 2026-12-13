@@ -428,13 +428,13 @@ test('the middle of the picture goes no deeper into a corner at infinity than in
   assert.equal(t2.k, 1, 'of 33*2∞ the corner at infinity is the second');
 });
 
-test('on the figure a corner at infinity is a tongue on the crown\'s cup: the crown\'s end says which corners, and there is room for it', () => {
+test('on the figure a corner at infinity is an open end of the crown\'s cup (his note of Fri 11 Dec 2026, 20:43): the crown\'s end says which corners, and there is room for it', () => {
   const viewOf = (mm) => ({ orders: mm.st.orders, pieces: piecesOf(mm), cuts: cutsOf(mm) });
   const crownOf = (text) => { const mm = makeModel(parseSignature(text)), P = pose(build(viewOf(mm)), viewOf(mm)); return { P, e: P.pieces.flatMap((p) => p.ends).find((q) => q.kind === 'crown') }; };
   assert.deepEqual(crownOf('22*∞').e.corners, [INF]);
   assert.deepEqual(crownOf('33*2∞').e.corners, [2, INF]);
   assert.deepEqual(crownOf('o*∞∞').e.corners, [INF, INF]);
-  // the tongue stands 0.75 above the cup's rim: the figure is given the room
-  assert.ok(crownOf('22*∞').P.radius > crownOf('22*3').P.radius + 0.05, 'the picture is drawn a little smaller, so that the tongue is in it');
+  // the open end runs on past the cup's rim: the figure is given the room
+  assert.ok(crownOf('22*∞').P.radius > crownOf('22*3').P.radius + 0.05, 'the picture is drawn a little smaller, so that the open end is in it');
   assert.ok(Math.abs(crownOf('22*3').P.radius - crownOf('22*4').P.radius) < 1e-9, 'a corner one can reach asks for none');
 });

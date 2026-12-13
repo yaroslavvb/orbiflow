@@ -1164,7 +1164,7 @@ export function createPageLoop(deps) {
       }
       const F = getFeats(), FA = getFeatAt(), decomposing = isDecomposing(), now3 = getNow3();
       stage.setCuff(decomposing, still || !getCuffSet()); setCuffSet(true);
-      stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length] } : null; }, twisting: getTwisting(), selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!getGuestFrame() }, { defer: true });
+      stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: getTwisting(), selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!getGuestFrame() }, { defer: true });
       const guestFrame = getGuestFrame();
       if (guestFrame) stage.frame(guestFrame.c, guestFrame.r, true, { defer: true, cut: true });
       else stage.frame(P.centre, P.radius, draw3First, { defer: true });

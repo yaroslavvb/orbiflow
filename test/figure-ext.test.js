@@ -183,7 +183,9 @@ test('crosscap caps build finite Roman-cap meshes, scale live with rhoOf(len), a
     const xs = P.pieces[0].ends.filter((e) => e.kind === 'cross');
     assert.equal(xs.length, tc.crossCount, `${tc.name}: crosscap end count`);
     const mesh = assertValidMesh(P, tc.name);
-    assert.equal(mesh.beads.length, 2 * tc.crossCount, `${tc.name}: 2 Whitney pinch beads per crosscap`);
+    // (a crown, 333*2×, has beads of its own: one at its gap, and one at each corner one can reach)
+    const crowned = P.pieces[0].ends.filter((e) => e.kind === 'crown').reduce((n, e) => n + 1 + e.corners.filter(Number.isFinite).length, 0);
+    assert.equal(mesh.beads.length - crowned, 2 * tc.crossCount, `${tc.name}: 2 Whitney pinch beads per crosscap`);
     // Pairwise foot separation
     const es = P.pieces[0].ends;
     for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) {

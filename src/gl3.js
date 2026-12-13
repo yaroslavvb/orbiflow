@@ -1,7 +1,7 @@
 // gl3.js — draws a pose of the figure (figure.js) with WebGL2: balls with holes, spikes, open necks; picks; labels.
 //
 //   const S = createStage3(canvas, labelLayer, { onTap(key | null), onChange() });
-//   S.setPose(pose, deco)     deco: { color(f) -> [r,g,b], name(f), order(f) (a cone point's, for its mark), port(key) -> { name, color } (an end of a handle), selected: Set(keys), cutNo(c) -> text, cutSide(c) -> piece id,
+//   S.setPose(pose, deco)     deco: { color(f) -> [r,g,b], name(f), order(f) (a cone point's, for its mark), port(key) -> { name, color, order } (an end of a handle, a crown, a mirror's corner), selected: Set(keys), cutNo(c) -> text, cutSide(c) -> piece id,
 //                                     loop: { piece, a, b, n, total, cap: [x, y, z, angle] | null } | null }   (the arc from a to b in the plane across n; the loop Cut will pinch)
 //   S.eye()                   the direction from the figure to the eye
 //   S.view                    where the eye is, in the numbers the page's address holds: { az, el, zoom, roll } (read whole, or set whole)
@@ -24,7 +24,9 @@ import { onPacerReset, attachFastStepUpPacer } from './loop.js';
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
-import { icosphere, add, sub, scale, dot, cross, norm, mirrorCol, sectorTable, emitCrosscap, emitPlate, emitTube, buildExtendedMesh } from './gl3-mesh.js';
+import { icosphere, add, sub, scale, dot, cross, norm, mirrorCol, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, buildExtendedMesh, shadeOf, BELL_IN, CORNER_BEAD, BEAD_SEEN } from './gl3-mesh.js';
+import { cornerFeats, cornerSpots, funnelSpots } from './rim.js';
+import { hiddenBehind } from './vendor/zipper/render3d.js';
 import { stampOf } from './release.js';
 import { createWheelKind, wheelZoom } from './wheel-kind.js';
 import { createWheelRoute, wheelIsPinch, ctrlHeld, wheelModHeld } from './wheel-route.js';
@@ -107,17 +109,21 @@ void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 base = gl_FrontFacing ? uFront : uBack;
-  // vT.x: 0 at the tip of a spike or the rim of a neck, 1 at the foot; vT.y: 0 a spike, 1 a neck, 2 faded open rim, 3 solid colour
+  // vT.x: 0 at the tip of a spike or the rim of a neck, 1 at the foot; vT.y: 0 a spike, 1 a neck, 2 faded open rim, 3 solid colour,
+  // 4 the surface itself where an end of it runs on for ever and fades (vT.x: how much of it is left; a solid colour's is vCol.a),
+  // 5 the same of a crown's cup, whose edge is told as a neck's rim is (vCol.a: how much of it is left)
   float w = fwidth(vT.x) * 1.2;
   if (vT.y < 0.5) base = mix(base, vCol.rgb, smoothstep(0.36 + w, 0.24, vT.x) * vCol.a);
-  else if (vT.y > 2.5) { base = vCol.rgb; n = normalize(vN); if (dot(n, normalize(uEye - vWorld)) < 0.0) n = -n; }      // a pane of glass or solid rim/seam: its own colour, lit from whichever side it is seen
+  else if (vT.y > 4.5) { o = vec4(shade(mix(base, vCol.rgb, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55)), n, vWorld) * vCol.a, vCol.a); return; }
+  else if (vT.y > 3.5) { o = vec4(shade(base, n, vWorld) * vT.x, vT.x); return; }
+  else if (vT.y > 2.5) { base = vCol.rgb; n = normalize(vN); if (dot(n, normalize(uEye - vWorld)) < 0.0) n = -n; o = vec4(shade(base, n, vWorld) * vCol.a, vCol.a); return; }      // a pane of glass or solid rim/seam: its own colour, lit from whichever side it is seen
   else if (vT.y > 1.5) {
     float fade = smoothstep(0.34, 0.0, vT.x) * vCol.a;
     vec3 lit = shade(base, n, vWorld);
     o = vec4(mix(lit, vCol.rgb, fade * 0.72), 1.0);
     return;
   }
-  else base = mix(base, vCol.rgb, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55) * vCol.a);
+  else base = mix(base, vCol.rgb, min(1.0, smoothstep(0.17 + w, 0.17, vT.x) * (gl_FrontFacing ? 1.0 : 0.55) * vCol.a));      // (a bell's vCol.a is above 1: gl3-mesh.js, BELL_IN)
   o = vec4(shade(base, n, vWorld), 1.0);
 }`;
 const VS_BEAD = `${GLSL_HEAD}layout(location=0) in vec3 aPos;
@@ -135,6 +141,12 @@ const hex3 = (h) => { const n = parseInt(h.slice(1), 16); return [((n >> 16) & 2
 /** How long a handle's cuffs take to come or go, ms (createStage3, S.setCuff). */
 export const CUFF_MS = 360;
 export const MARK_SMEAR_MIN = 1.5, MARK_SIZE = 13, MARK_FAINTEST = 0.16;
+/** A mark's radius in its box (of 18 to MARK_SIZE px). Of marks of 16 px in the ink's full strength he said, Thu 3 Dec 2026:
+ *  "crystallographic generator symbols right now are too prominent, maybe make them a little smaller or faded". They have
+ *  been of 13 px since, in a gray of half strength, and since Sat 12 Dec in their features' colours (page.css, .fig-mark),
+ *  which stand out from the ground about as much as that gray did: 2.3 to 7.8 to 1 by day, where it had 3.3, and 2.4 to
+ *  8.2 by night, where it had 4.7. */
+const MARK_R = 6;
 
 export function computeMeshSanity(verts, vertCount, idx, idxCount, pose = null) {
   let nonFiniteVerts = 0;
@@ -296,6 +308,7 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
     return hit > 0 && hit < far - 0.02;
   };
   const seg = (a, b) => { const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / l2)); return Math.hypot(x - a.x - t * vx, y - a.y - t * vy); };
+  const turns = (a, b) => (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x), inFace = (a, b, c) => { const p = turns(a, b), q = turns(b, c), r = turns(c, a); return (p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0); };
   let best = null;
   const offer = (key, end, depth, dist, tier) => {
     if (!end) return;
@@ -329,6 +342,21 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
         const rawD = seg(a, b);
         if (rawD <= spikeR) offer(ic.key, { key: ic.key, f: ic.f, kind: 'spike' }, b.w, rawD, rawD <= corePx ? 0 : 2);
       }
+      // (an open funnel of a tube or a plate: anywhere on it as the eye sees it, which is on a face between two of its
+      // rings, or beside one by a finger's slack. Where two bells lie one behind the other, the one in front)
+      let near = null;
+      for (const f of funnelSpots(p)) {
+        const ax = f.axis || cam.f, e = norm(cross(ax, Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), s = cross(ax, e);
+        const ways = f.side ? [scale(f.side, -1), f.side] : Array.from({ length: 17 }, (_, j) => add(scale(e, Math.cos((j * Math.PI) / 8)), scale(s, Math.sin((j * Math.PI) / 8))));
+        const rows = f.rings.map((q) => ways.map((d) => project(add(q.at, scale(d, q.wide)))));
+        for (let i = 1; i < rows.length; i++) for (let j = 1; j < ways.length; j++) {
+          const q = [rows[i - 1][j - 1], rows[i - 1][j], rows[i][j], rows[i][j - 1]];
+          if (!q.every(Boolean)) continue;
+          const dist = inFace(q[0], q[1], q[2]) || inFace(q[0], q[2], q[3]) ? 0 : Math.min(...q.map((g, k) => seg(g, q[(k + 1) % 4]))), w = (q[0].w + q[1].w + q[2].w + q[3].w) / 4;
+          if (!near || dist < near.dist || (dist === near.dist && w < near.w)) near = { f, dist, w };
+        }
+      }
+      if (near && near.dist <= neckPad) offer(near.f.key, near.f.end, near.w, near.dist, near.dist <= corePx ? 0 : 2);
       continue;
     }
     const toEye = norm([cam.eye[0] - p.c[0], cam.eye[1] - p.c[1], cam.eye[2] - p.c[2]]);
@@ -480,7 +508,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   gl.bindBuffer(gl.ARRAY_BUFFER, prevPvb);
   gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 12, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
-  let pverts = new Float32Array(12 * 4096), prevPverts = new Float32Array(3 * 4096), pidx = new Uint32Array(6 * 4096), pn = 0, pi = 0;
+  let pverts = new Float32Array(12 * 4096), prevPverts = new Float32Array(3 * 4096), pidx = new Uint32Array(6 * 4096), pn = 0, pi = 0, piSolid = 0;
+  // What fades where an end runs on for ever is drawn after the rest of the figure (paint): its triangles are the last
+  // of pidx, from piSolid on, one end after another; faintEnds: [where each stands, its first index, how many].
+  let faint = [], faintEnds = [], faintOn = false;
   let pvbCap = 0, prevPvbCap = 0, pibCap = 0;
   let prevPn = 0, prevPi = 0, prevTopo = 0, topoMatches = false;
   let prevBalls = [], prevBeads = [];
@@ -687,82 +718,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     t.nearA = at(Math.min(0.45, mid * 0.5)); t.nearB = at(total - Math.min(0.45, mid * 0.5));
   }
 
-  /**
-   * A crown: beyond the gap of its neck, a cup that widens to a rim with a point for every corner. The rim is the
-   * mirror (drawn like glass); the cup turns about the neck with the twist.
-   *
-   * A corner AT INFINITY has no point: there the two edges of the mirror run on side by side for ever, ever nearer.
-   * The cup has a TONGUE in its place, standing on the rim: a strip of the cup's own sheet that narrows as a cusp's
-   * horn does (its half width falls as e^(-s) while its height rises as s^1.5, down to a twentieth of its foot's)
-   * and ends open, a hair. As it rises it curls from the cup's own round into half a pipe: half of that horn, cut
-   * along its length, as a corner at infinity is half of a cusp. (Left flat it was a line when seen on edge.)
-   */
-  function crown(p, e, deco, th, beads, sel) {
-    const k = e.corners.length, K = 7, rho = e.rimR, h0 = e.rimH + 0.17, body = 0.3, amp = 0.3;
-    const f0 = e.front, b0 = cross(e.dir, f0), ca = Math.cos(e.roll || 0), sa = Math.sin(e.roll || 0);
-    const e1 = [f0[0] * ca + b0[0] * sa, f0[1] * ca + b0[1] * sa, f0[2] * ca + b0[2] * sa], e2 = cross(e.dir, e1);
-    const TAU2 = 2 * Math.PI, far = e.corners.map((o) => o === Infinity), mid = (i) => ((i + 0.5) * TAU2) / k, rimR = 1.42 * rho;
-    // (the tongue: `half` is half of its foot along the rim, as an angle: 0.16 at the rim, less where the corners stand close)
-    const TG = { half: Math.min(0.16 / rimR, (0.8 * Math.PI) / k), H: 0.75, L: Math.log(20), m: 10, rows: 12 };
-    const sOf = (d) => (Math.abs(d) >= TG.half ? 0 : Math.min(1, Math.log(TG.half / Math.max(1e-9, Math.abs(d))) / TG.L)), zTop = (d) => TG.H * Math.pow(sOf(d), 1.5);
-    const sectorOf = (phi) => Math.min(k - 1, Math.max(0, Math.floor((phi * k) / TAU2)));
-    // the rim's height over the body: a point for a corner; where a tongue stands the rim itself is level
-    const tooth = (phi) => { if (far[sectorOf(phi)]) return 0; const x = ((phi * k) / TAU2) % 1; return 1 - 2 * Math.abs(x - 0.5); };
-    // (how far above a point of the rim the sheet's edge is, where a tongue stands on it: the glass follows the edge up the tongue)
-    const over = (phi) => { const i = sectorOf(phi); return far[i] ? zTop(phi - mid(i)) : 0; };
-    const radAt = (phi) => { const cs = Math.cos(phi), sn = Math.sin(phi); return [e1[0] * cs + e2[0] * sn, e1[1] * cs + e2[1] * sn, e1[2] * cs + e2[2] * sn]; };
-    const pt = (u, phi) => { const top = body + amp * tooth(phi), h = h0 + top * u, r = rho * (1 + 0.42 * Math.pow(u, 1.5)), rad = radAt(phi); return { p: [p.c[0] + e.dir[0] * h + rad[0] * r, p.c[1] + e.dir[1] * h + rad[1] * r, p.c[2] + e.dir[2] * h + rad[2] * r], n: rad, top }; };
-    // the angles the cup is made at: evenly round, and finer where a tongue stands (its own columns stand on these)
-    let phis = [];
-    for (let j = 0, n = 2 * k * Math.max(2, Math.ceil(20 / k)); j < n; j++) phis.push((TAU2 * j) / n);
-    for (let i = 0; i < k; i++) if (far[i]) { phis.push(mid(i)); for (let j = 0; j <= TG.m; j++) { const d = TG.half * Math.exp((-TG.L * j) / TG.m); phis.push(mid(i) - d, mid(i) + d); } }
-    phis.sort((a, b) => a - b);
-    phis = phis.filter((a, j) => j === 0 || a - phis[j - 1] > 1e-9);
-    const SECT = phis.length;
-    const g = th.glass || [0.8, 0.86, 0.92], ink = sel ? th.hi : th.ink;
-    // two bands: the lower inked at the gap (like the far rim of any cut), the upper edged in glass
-    for (const [u0, u1, col, rimAt] of [[0, 0.5, ink, 0], [0.5, 1, g, 1]]) {
-      room((K + 1) * SECT, K * SECT * 6);
-      const base = pn;
-      for (let r = 0; r <= K; r++) for (let j = 0; j < SECT; j++) { const u = u0 + ((u1 - u0) * r) / K, q = pt(u, phis[j]); put(q.p, q.n, [col[0], col[1], col[2], 1], Math.min(1, rimAt ? ((1 - u) + over(phis[j]) / q.top) * 2.4 : u * 2.4), 1); }
-      for (let r = 0; r < K; r++) for (let j = 0; j < SECT; j++) { const p0 = base + r * SECT + j, p1 = base + r * SECT + ((j + 1) % SECT), q0 = p0 + SECT, q1 = p1 + SECT; pidx[pi++] = p0; pidx[pi++] = p1; pidx[pi++] = q0; pidx[pi++] = p1; pidx[pi++] = q1; pidx[pi++] = q0; }
-    }
-    // the tongues: each on the cup's own points of the rim under it, column by column up to its edge
-    for (let i = 0; i < k; i++) {
-      if (!far[i]) continue;
-      const cols = phis.filter((a) => Math.abs(a - mid(i)) <= TG.half + 1e-9), nc = cols.length, R = TG.rows;
-      room(nc * (R + 1), (nc - 1) * R * 6);
-      const base = pn;
-      const rm = radAt(mid(i)), tm = cross(e.dir, rm), bend0 = 2 * TG.half;
-      for (const a of cols) {
-        const d = a - mid(i), zt = zTop(d);
-        for (let r = 0; r <= R; r++) {
-          // (the sheet goes on as the cup ends: outward at the cup's own slope at first, then straight up)
-          const z = (zt * r) / R, h = h0 + body + z, rr = rimR + 2.1 * rho * 0.12 * (1 - Math.exp(-z / 0.12));
-          // Across, at this height: an arc of a circle as long as the tongue is wide there. On the rim it is the
-          // cup's own (it turns by 2 half); a third of the way up the horn's own measure it turns by pi, half a pipe.
-          const sz = Math.pow(Math.min(1, z / TG.H), 2 / 3), w = TG.half * Math.exp(-TG.L * sz), q = Math.min(1, sz / 0.35), bend = bend0 + (Math.PI - bend0) * q * q * (3 - 2 * q);
-          const rc = (2 * w * rr) / bend, al = (d * rr) / rc, sn = Math.sin(al), cs = Math.cos(al);
-          // how far the edge is: above, or to the side
-          const edge = Math.max(0, Math.min(zt - z, (w - Math.abs(d)) * rr));
-          put([p.c[0] + e.dir[0] * h + rm[0] * (rr - rc * (1 - cs)) + tm[0] * rc * sn, p.c[1] + e.dir[1] * h + rm[1] * (rr - rc * (1 - cs)) + tm[1] * rc * sn, p.c[2] + e.dir[2] * h + rm[2] * (rr - rc * (1 - cs)) + tm[2] * rc * sn],
-            [rm[0] * cs + tm[0] * sn, rm[1] * cs + tm[1] * sn, rm[2] * cs + tm[2] * sn], [g[0], g[1], g[2], 1], Math.min(1, (edge / body) * 2.4), 1);
-        }
-      }
-      for (let c = 0; c + 1 < nc; c++) for (let r = 0; r < R; r++) { const p0 = base + c * (R + 1) + r, p1 = p0 + (R + 1), q0 = p0 + 1, q1 = p1 + 1; pidx[pi++] = p0; pidx[pi++] = p1; pidx[pi++] = q0; pidx[pi++] = p1; pidx[pi++] = q1; pidx[pi++] = q0; }
-    }
-    // the bead on the cup's side of the gap (it faces the neck's own bead when the twist is 0), and one at every point
-    // (a corner at infinity has no point to put one at)
-    beads.push({ c: [p.c[0] + e.dir[0] * h0 + e1[0] * rho, p.c[1] + e.dir[1] * h0 + e1[1] * rho, p.c[2] + e.dir[2] * h0 + e1[2] * rho], r: 0.036, col: ink });
-    const who = deco.port ? deco.port(e.key) : null, cc = who && who.color ? who.color : th.ink;
-    for (let i = 0; i < k; i++) if (!far[i]) beads.push({ c: pt(1, mid(i)).p, r: 0.05, col: cc });
-    e.top = [p.c[0] + e.dir[0] * (h0 + body + amp + 0.22), p.c[1] + e.dir[1] * (h0 + body + amp + 0.22), p.c[2] + e.dir[2] * (h0 + body + amp + 0.22)];
-  }
-
   // ---- camera, cached bounds, cached mesh, and 120 Hz wheel smoother
   let target = [0, 0, 0], radius = 2, goal = { c: [0, 0, 0], r: 2 }, dirty = true, raf = 0;
   let rectLeft = 0, rectTop = 0, rectW = 2, rectH = 2, sizeDirty = true, rectDirty = true;
   let meshDirty = true, cachedBallDraws = [], cachedBeads = [];
+  // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
+  // more than a corner's bead stands out of its own sheet.
+  let grids = [], shade = null;
   // A handle's cuffs (the cut at its waist: the gap, the two inked rims, the two beads) are there only while the
   // scissors are on; without them a handle is a smooth tube. His note, Sat 5 Dec 2026, 00:02: "the handles should
   // only have cuff rotators only when cut mode is activated. When cut mode is not active, they should just be smooth
@@ -895,6 +857,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const projectStart = (px, py, pz, out) => projMat4(smearVP, px, py, pz, out);
   const LABEL_BLACK = [0, 0, 0];
   const projectInto = (px, py, pz, out) => projMat4(cam.VP, px, py, pz, out);
+  // The corners of the figure's mirrors (rim.js): where each stands, the way out of it, and what the page knows of it;
+  // and the open funnels of its tubes and plates
+  let spots = [], bells = [], spotsOf = null, spotsBy = null;
+  const cornersNow = () => {
+    if (spotsOf !== S.pose || spotsBy !== S.deco) {
+      spotsOf = S.pose; spotsBy = S.deco;
+      bells = S.pose.pieces.map(funnelSpots);
+      spots = S.pose.pieces.map((p) => { const list = cornerSpots(p, true), who = cornerFeats(list, S.deco && S.deco.port); return list.map((q, i) => ({ ...q, who: who[i], key: q.e ? q.e.key + ':' + q.idx : who[i] ? who[i].key : 'corner' + p.id + ':' + q.idx })); });
+    }
+    return spots;
+  };
   function placeLabels(keepHidden = false) {
     if (!labelLayer || !S.pose) return;
     smearedMarks = 0; longestMark = 0;
@@ -907,7 +880,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // crystallographic symbols ... to mark the location of those features")
     const show = (key, text, px, py, pz, cls, rgb, away, sym = 0, pickEnd = null) => {
       const n = marked(sym) ? sym : 0;
-      if (!text && !n) return;                                             // (the page names nothing just now)
       const q = projectInto(px, py, pz, _projScratch);
       if (!q) return;
       wantLabels.add(key);
@@ -923,7 +895,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       c.depth = q.w;
       c.away = !!away;
       c.end = pickEnd;
-      c.estW = (n ? 16 : 0) + (text ? 8.5 * text.length + 8 : 0);
+      c.estW = (n ? MARK_SIZE + 3 : 0) + (text ? 8.5 * text.length + 8 : 0);
       c.estH = 18;
       if (c.vis === false) {
         c.vis = true;
@@ -932,7 +904,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (c.text !== text || c.sym !== n) {
         c.text = text; c.sym = n;
         el.textContent = text;
-        if (n) el.insertAdjacentHTML('afterbegin', `<svg class="fig-mark" viewBox="-9 -9 18 18" width="13" height="13" aria-hidden="true" focusable="false"><path d="${markPath(n, 6)}"/></svg>`);
+        if (n) el.insertAdjacentHTML('afterbegin', `<svg class="fig-mark" viewBox="-9 -9 18 18" width="${MARK_SIZE}" height="${MARK_SIZE}" aria-hidden="true" focusable="false"><path d="${markPath(n, MARK_R)}"/></svg>`);
       }
       const fullCls = cls ? 'fig-label ' + cls : 'fig-label';
       if (c.cls !== fullCls) { c.cls = fullCls; el.className = fullCls; }
@@ -972,17 +944,67 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // behind the handles. I think they should be more physical looking, so if they're behind, I shouldn't be able
     // to see them"): behind its own piece's ball, when it stands on the far side of it, and behind a handle's tube.
     // (selfTube: the tube a label stands in the middle of, a cut's number, which that tube does not hide.)
+    // And behind a sheet of the figure that is no ball (a plate, a tube, a crown's cup, a bell: `shade`). A mark is there
+    // when the point it marks is seen; a name with no point of its own, when its own place is.
     const tubesNow = S.pose.tubes || [];
     const covered = (px, py, pz, self, selfTube = -1) => labelCovered(ex, ey, ez, px, py, pz, pieces, tubesNow, self, selfTube);
+    const told = [], points = [];
+    const tell = (point, ...args) => {
+      if (!args[1] && !marked(args[8])) return;                            // (no sign, and the page names nothing just now)
+      told.push(args); points.push(point || [args[2], args[3], args[4]]);
+    };
+    const corners = cornersNow();
+    // The sign of every corner of a mirror (his rule for the marks, Thu 3 Dec 2026, "use crystallographic symbols ... to
+    // mark the location of those features": the figure had them at its cone points alone, and the three corners of ∗642
+    // were three beads alike). It stands clear of the corner's bead, by the same few px at any size of the picture, on
+    // the side the corner points to as the eye sees it; and the more the corner points along the line of sight, the more
+    // on the side away from the middle of its plate or its rim. A corner at infinity has none: its open end says it, and
+    // its name, while the page names things, stands past the end.
+    const cornerSigns = (pi0) => {
+      for (const q of corners[pi0]) {
+        const text = q.e || !q.who ? '' : q.who.name;
+        if (q.end && !text) continue;
+        const a = projectInto(q.at[0], q.at[1], q.at[2], _projStart);
+        if (!a || (q.e && covered(q.at[0], q.at[1], q.at[2], pieces[pi0].id))) continue;
+        const key = q.e ? q.e.key : q.key, or = dot(q.out, cam.r), ou = dot(q.out, cam.u), ow = 1 - Math.hypot(or, ou);
+        const sr = or + ow * dot(q.from, cam.r), su = ou + ow * dot(q.from, cam.u), sl = Math.hypot(sr, su);
+        const d = ((q.end ? 0 : CORNER_BEAD) + ((2 * a.w * Math.tan(FOV / 2)) / Math.max(1, rectH)) * (MARK_SIZE / 2 + 3 + (text && sl > 1e-6 ? (Math.abs(sr) / sl) * (4.5 * text.length + 2) : 0))) / Math.max(0.25, sl);
+        tell(q.end ? null : q.at, q.key, text, q.at[0] + d * (sr * cam.r[0] + su * cam.u[0]), q.at[1] + d * (sr * cam.r[1] + su * cam.u[1]), q.at[2] + d * (sr * cam.r[2] + su * cam.u[2]),
+          deco.selected && deco.selected.has(key) ? 'is-on' : '', q.who && q.who.color ? q.who.color : null, false, q.order, q.e || (q.who ? { key, k: Number(key.slice(1)), kind: 'corner' } : null));
+      }
+    };
+    // Where the name `text` of an open funnel stands, whose lip is a ring about `at`, `wide` across its middle, opening
+    // along `axis`: past the lip, on the side it opens to as the eye sees it, by the same few px however it is turned. A
+    // bell that looks straight at the eye has it in the middle of its mouth.
+    const pastLip = ({ at, axis, wide }, text) => {
+      const or = dot(axis, cam.r), ou = dot(axis, cam.u), ol = Math.hypot(or, ou), on = dot(axis, cam.f), a = ol > 1e-6 ? projectInto(at[0], at[1], at[2], _projStart) : null;
+      if (!a) return at;
+      // (how far the lip reaches out that way, px: of all its ring the point nearest to the eye reaches furthest, or the
+      // one furthest from it. Which of the two, the eye's nearness says as well as the lean)
+      const ax = a.x, ay = a.y, aw = a.w, e = norm([cam.f[0] - on * axis[0], cam.f[1] - on * axis[1], cam.f[2] - on * axis[2]]);
+      let out = 0;
+      for (const t of [-wide, wide]) { const q = projectInto(at[0] + t * e[0], at[1] + t * e[1], at[2] + t * e[2], _projStart); if (q) out = Math.max(out, ((q.x - ax) * or - (q.y - ay) * ou) / ol); }
+      const d = (Math.min(1, ol / 0.3) * (out + 4 + (Math.abs(ou) / ol) * 9 + (Math.abs(or) / ol) * (4.5 * text.length + 2)) * ((2 * aw * Math.tan(FOV / 2)) / Math.max(1, rectH))) / ol;
+      return [0, 1, 2].map((i) => at[i] + d * (or * cam.r[i] + ou * cam.u[i]));
+    };
+    // (those of a tube and of a plate: rim.js, funnelSpots)
+    const bellNames = (pi0) => {
+      for (const f of bells[pi0]) {
+        const who = deco.port ? deco.port(f.key) : null;
+        if (who && who.name) tell(null, f.key, who.name, ...pastLip(f.name, who.name), deco.selected && deco.selected.has(f.key) ? 'is-on' : '', who.color || LABEL_BLACK, false, 0, f.end);
+      }
+    };
     for (let pi0 = 0; pi0 < pieces.length; pi0++) {
       const p = pieces[pi0];
+      cornerSigns(pi0);
+      bellNames(pi0);
       const pieceCones = p.shape === 'plate' && p.plate ? p.plate.interiorCones : p.shape === 'tube' && p.tube ? p.tube.cones : null;
       if (pieceCones) {
         for (let ci = 0; ci < pieceCones.length; ci++) {
           const ic = pieceCones[ci];
           const c = ic.f !== undefined && deco.color ? deco.color(ic.f) : LABEL_BLACK;
           const txt = ic.f !== undefined && deco.name ? deco.name(ic.f) : '';
-          show(ic.key, txt, p.c[0] + ic.tip[0] + ic.dir[0] * 0.16, p.c[1] + ic.tip[1] + ic.dir[1] * 0.16, p.c[2] + ic.tip[2] + ic.dir[2] * 0.16, deco.selected && deco.selected.has(ic.key) ? 'is-on' : '', c, false, ic.order || (ic.f !== undefined && deco.order ? deco.order(ic.f) : 0), { key: ic.key, f: ic.f, kind: 'spike' });
+          tell([p.c[0] + ic.tip[0], p.c[1] + ic.tip[1], p.c[2] + ic.tip[2]], ic.key, txt, p.c[0] + ic.tip[0] + ic.dir[0] * 0.16, p.c[1] + ic.tip[1] + ic.dir[1] * 0.16, p.c[2] + ic.tip[2] + ic.dir[2] * 0.16, deco.selected && deco.selected.has(ic.key) ? 'is-on' : '', c, false, ic.order || (ic.f !== undefined && deco.order ? deco.order(ic.f) : 0), { key: ic.key, f: ic.f, kind: 'spike' });
         }
         continue;
       }
@@ -997,21 +1019,21 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           if (covered(e.tip[0], e.tip[1], e.tip[2], p.id)) continue;
           const c = deco.color ? deco.color(e.f) : LABEL_BLACK;
           const off = 0.2 * radius * 0.16 + 0.13;
-          show(e.key, deco.name ? deco.name(e.f) : '', e.tip[0] + e.dir[0] * off, e.tip[1] + e.dir[1] * off, e.tip[2] + e.dir[2] * off, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', c, facing < -0.25, deco.order ? deco.order(e.f) : 0, e);
+          tell(e.tip, e.key, deco.name ? deco.name(e.f) : '', e.tip[0] + e.dir[0] * off, e.tip[1] + e.dir[1] * off, e.tip[2] + e.dir[2] * off, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', c, facing < -0.25, deco.order ? deco.order(e.f) : 0, e);
         } else if (e.kind === 'cross') {
           const who = deco.port ? deco.port(e.key) : null;
           if (!who) continue;
           const src = e.top || e.rimC;
           const ax = src[0] + e.dir[0] * 0.16, ay = src[1] + e.dir[1] * 0.16, az = src[2] + e.dir[2] * 0.16;
-          if (!covered(ax, ay, az, p.id)) show(e.key, who.name, ax, ay, az, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, facing < -0.25, 0, e);
+          if (!covered(ax, ay, az, p.id)) tell(null, e.key, who.name, ax, ay, az, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, facing < -0.25, 0, e);
         } else if (e.kind === 'mirror' || e.kind === 'crown') {
-          // (an open funnel's name stands clear of its bell)
           const who = deco.port ? deco.port(e.key) : null;
           if (!who) continue;
           let ax, ay, az;
           if (e.kind === 'crown' && e.top) { ax = e.top[0]; ay = e.top[1]; az = e.top[2]; }
-          else { const d0 = e.flare && e.bell ? e.bell.len * e.rimR + 0.2 : 0.2; ax = e.rimC[0] + e.dir[0] * d0; ay = e.rimC[1] + e.dir[1] * d0; az = e.rimC[2] + e.dir[2] * d0; }
-          if (!covered(ax, ay, az, p.id)) show(e.key, who.name, ax, ay, az, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, facing < -0.25, 0, e);
+          else if (e.flare && e.bell) [ax, ay, az] = pastLip({ at: add(e.rimC, scale(e.dir, e.bell.len * e.rimR)), axis: e.dir, wide: e.bell.wide * e.rimR }, who.name);
+          else { ax = e.rimC[0] + e.dir[0] * 0.2; ay = e.rimC[1] + e.dir[1] * 0.2; az = e.rimC[2] + e.dir[2] * 0.2; }
+          if (!covered(ax, ay, az, p.id)) tell(null, e.key, who.name, ax, ay, az, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, facing < -0.25, 0, e);
         } else if (e.kind !== 'port' && deco.cutNo && e.open > 0.6 && S.pose.byId && p.id === (deco.cutSide ? deco.cutSide(e.c) : p.id)) {
           // on the side of the rim that faces the eye (seen from the side, that is the middle of the gap)
           const rx = ex - e.rimC[0], ry = ey - e.rimC[1], rz = ez - e.rimC[2];
@@ -1025,7 +1047,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           const ay = e.rimC[1] + e.dir[1] * 0.085 + oy * sc;
           const az = e.rimC[2] + e.dir[2] * 0.085 + oz * sc;
           if (covered(ax, ay, az, p.id)) continue;
-          show(e.key, deco.cutNo(e.c), ax, ay, az, 'is-cut' + (deco.selected && deco.selected.has(e.key) ? ' is-on' : ''), null, false, 0, e);
+          tell(null, e.key, deco.cutNo(e.c), ax, ay, az, 'is-cut' + (deco.selected && deco.selected.has(e.key) ? ' is-on' : ''), null, false, 0, e);
         }
       }
     }
@@ -1042,10 +1064,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         const portEnd = (pieceObj && pieceObj.ends && pieceObj.ends.find((q) => q.key === e.key)) || e;
         const hx = f.c[0] + f.nv[0] * off, hy = f.c[1] + f.nv[1] * off, hz = f.c[2] + f.nv[2] * off;
         if (covered(hx, hy, hz, -1)) continue;
-        show(e.key, who.name, hx, hy, hz, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, false, 0, portEnd);
+        tell(null, e.key, who.name, hx, hy, hz, deco.selected && deco.selected.has(e.key) ? 'is-on' : '', who.color || LABEL_BLACK, false, 0, portEnd);
       }
-      if (deco.cutNo && !covered(t.mid[0], t.mid[1], t.mid[2], -1, ti)) show('w' + t.c, deco.cutNo(t.c), t.mid[0], t.mid[1], t.mid[2], 'is-cut', null, false);
+      if (deco.cutNo && !covered(t.mid[0], t.mid[1], t.mid[2], -1, ti)) tell(null, 'w' + t.c, deco.cutNo(t.c), t.mid[0], t.mid[1], t.mid[2], 'is-cut', null, false);
     }
+    const behind = shade && told.length ? hiddenBehind(shade.pos, shade.n, shade.tri, shade.m, cam.VP, points, CORNER_BEAD, shade.scratch || (shade.scratch = new Float32Array(3 * shade.n)), [(BEAD_SEEN * cam.P[0]) / cam.dist, (BEAD_SEEN * cam.P[5]) / cam.dist]) : null;
+    for (let i = 0; i < told.length; i++) if (!behind || !behind[i]) show(...told[i]);
     for (const [k, el] of labels) {
       if (!wantLabels.has(k)) {
         if (keepHidden) {
@@ -1144,7 +1168,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       prevTopo = 0; prevPn = 0; prevPi = 0;
       prevBalls = []; prevBeads = [];
     }
-    pn = 0; pi = 0;
+    pn = 0; pi = 0; faint.length = 0; faintEnds.length = 0; faintOn = false; grids.length = 0; shade = null;
     cachedBallDraws.length = 0;
     cachedBeads.length = 0;
     if (S.tubeLines) S.tubeLines.length = 0; else S.tubeLines = [];
@@ -1155,7 +1179,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const spikeSect = coarseMesh ? 24 : 40;
     const neckSect = coarseMesh ? 24 : 48;
     const glassSect = coarseMesh ? 20 : 40;
-    const G = { room, pn: () => pn, put, tri(a, b, c) { pidx[pi++] = a; pidx[pi++] = b; pidx[pi++] = c; } };
+    const G = { room, pn: () => pn, put, tri(a, b, c) { if (faintOn) faint.push(a, b, c); else { pidx[pi++] = a; pidx[pi++] = b; pidx[pi++] = c; } }, faint(at) { faintOn = !!at; if (at) faintEnds.push({ at, from: faint.length, n: 0 }); else if (faintEnds.length) { const f = faintEnds[faintEnds.length - 1]; f.n = faint.length - f.from; } }, sheet(...grid) { grids.push(grid); } };
     let bdIdx = 0;
     for (const p of S.pose.pieces) {
       if (p.shape === 'plate') { emitPlate(G, p, deco, th, cachedBeads); continue; }
@@ -1193,7 +1217,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
             // an open funnel: no pane of glass. Beyond the rim the surface flares into a bell (figure.js, BELL), in the
             // funnel's own colour, and is left open
             const who = deco.port ? deco.port(e.key) : null, fc = (who && who.color) || th.ink;
-            _col4[0] = fc[0]; _col4[1] = fc[1]; _col4[2] = fc[2]; _col4[3] = 1;
+            _col4[0] = fc[0]; _col4[1] = fc[1]; _col4[2] = fc[2]; _col4[3] = BELL_IN;
+            G.sheet(pn, e.bell.rings.length, neckSect, false, true);
             revolve(p.c, e.dir, e.bell.rings, _col4, 1, neckSect, true, e.rimH, e.rimR, 0);
           } else if (mirror) {
             const g = th.glass || [0.8, 0.86, 0.92];
@@ -1203,14 +1228,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
             revolve(p.c, e.dir, _glassBuf, _col4, 3, glassSect);
           }
           if (!port && !mirror && e.open > 0.05) cachedBeads.push({ c: e.mark, r: 0.036 * e.open, col: sel ? th.hi : th.ink });
-          if (e.kind === 'crown') crown(p, e, deco, th, cachedBeads, sel);
+          if (e.kind === 'crown') emitCrown(G, p, e, deco, th, cachedBeads, sel);
         }
       }
+      emitCornerBeads(p, deco, th.ink, cachedBeads);
       bd.c = p.c; bd.R = p.R; bd.n = n;
       bd.lp = deco.loop && deco.loop.piece === p.id ? deco.loop : null;
       cachedBallDraws.push(bd);
     }
     for (const t of S.pose.tubes || []) tube(t, deco, th, cachedBeads, coarseMesh, neckSect);
+    piSolid = pi;
+    if (faint.length) { room(0, faint.length); pidx.set(faint, pi); pi += faint.length; }
+    shade = shadeOf(grids, pverts);
     // (a number for the figure's own shape, whatever its colours: for as long as it stays, only the eye has moved)
     let sig = pn * 31 + pi + 7 * cachedBeads.length;
     for (const bd of cachedBallDraws) sig = sig * 1.37 + bd.c[0] + 2 * bd.c[1] + 3 * bd.c[2] + 5 * bd.R;
@@ -1374,11 +1403,25 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (pi > 0) {
       gl.useProgram(patch.p); common(patch);
       gl.bindVertexArray(pvao);
-      gl.drawElements(gl.TRIANGLES, pi, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, piSolid, gl.UNSIGNED_INT, 0);
     }
     // a bead on each rim
     gl.useProgram(bead.p); common(bead); gl.bindVertexArray(beadMesh.vao);
     for (const b of cachedBeads) { gl.uniform3fv(bead.u.uC, b.c); gl.uniform1f(bead.u.uR, b.r); gl.uniform3fv(bead.u.uCol, b.col); gl.drawElements(gl.TRIANGLES, beadMesh.n, gl.UNSIGNED_INT, 0); }
+    // What fades where an end runs on for ever, over all that stands behind it: the furthest end first, and of each end
+    // only what is nearest the eye (its depth is laid first), so that it is as clear through its mirrors as through its
+    // sheet.
+    if (pi > piSolid) {
+      const off = (f) => (f.at[0] - c.eye[0]) * c.f[0] + (f.at[1] - c.eye[1]) * c.f[1] + (f.at[2] - c.eye[2]) * c.f[2];
+      gl.useProgram(patch.p); common(patch); gl.bindVertexArray(pvao);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
+      for (const f of faintEnds.length > 1 ? faintEnds.slice().sort((a, b) => off(b) - off(a)) : faintEnds) {
+        const at = 4 * (piSolid + f.from);
+        gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at); gl.colorMask(true, true, true, true);
+        gl.enable(gl.BLEND); gl.drawElements(gl.TRIANGLES, f.n, gl.UNSIGNED_INT, at); gl.disable(gl.BLEND);
+      }
+      gl.depthFunc(gl.LESS);
+    }
     gl.bindVertexArray(null);
   }
   /** One exposure, from the eye `start` to the eye `cam`: K moments of it drawn (small, or the one as fine as the canvas) and added up, and joined along each point's way. */
@@ -1426,6 +1469,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** The marks at the latest frame (for the checks): how many were drawn as a smear, and the longest way, css px. */
   S.markInfo = () => ({ smeared: smearedMarks, longest: longestMark, min: MARK_SMEAR_MIN, size: MARK_SIZE, faintest: MARK_FAINTEST });
   S.expose = (to, from = null) => { S.view = to; probe = from; S.render(performance.now()); };
+  /** The corners of the figure's mirrors (for the checks): the order of each, its colour, where it stands, and how large its bead is. */
+  S.cornersAt = () => cornersNow().flat().filter((q) => !q.end).map((q) => ({ order: q.order, rgb: q.who && q.who.color ? q.who.color.map((v) => Math.round(255 * v)) : null, at: q.at, r: CORNER_BEAD }));
   S.viewBetween = (a, b, s) => {
     const qa = viewOf(a.az, a.el, a.roll || 0), qb = viewOf(b.az, b.el, b.roll || 0);
     return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s) };

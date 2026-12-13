@@ -6,7 +6,9 @@
 //   end: { key, f | c (, s), d, h, fr, hf }
 //   roll = base - 2*pi*twist; sep in [0, 1] (1 = open, < 1 = pinching).
 
-import { layRound } from './round-plate.js';
+import { HOME_EYE, layRound } from './round-plate.js';
+import { MOUTH_AT, MOUTH_HALF, HORN_SLOPE, arcSides, hornsOf, openLayout, plateSheet, roundAbout } from './open-end.js';
+import { BAND_TOOTH, tubeTips } from './rim.js';
 
 export const Q2 = 0.5, GAP = 0.17;
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
@@ -18,44 +20,7 @@ const PAD = 5 * DEG, CAP_IN = 3 * DEG, CAP_OUT = 5 * DEG;
 const ALPHA_MAX = 86 * DEG;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-// Ideal corner horn parameters: mouth opens at MOUTH_AT with MOUTH_HALF width, then narrows/curls over HORN_LEN.
-export const MOUTH_AT = 1.04, MOUTH_HALF = 0.075, HORN_LEN = 0.74, HORN_FALL = 2.6, HORN_FALL_MAX = 7, HORN_PINCH = 0.8, HORN_CURL = 0.3, HORN_HAIR = 0.22, HORN_STEPS = 22;
-
-/** The horns of a plate's contour: for every open mouth at a corner at infinity { gap, mouth, tip, dir, rows }, a
- *  row being { t, a, b, mid, half, curl, thin }: the two edges' points, the middle, the half width, how far the
- *  sheet is curled (0 flat, 1 half a pipe) and how thick the mirrors are there (1 as on the plate). */
-export function hornsOf(contour) {
-  const N = contour.length, out = [];
-  const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
-  for (let g = 0; g < N; g++) {
-    const a = contour[g], b = contour[(g + 1) % N];
-    if (a.mirror || !a.ideal || !b.ideal) continue;
-    const pa = contour[(g + N - 1) % N], nb = contour[(g + 2) % N];
-    const mid = [(a.u + b.u) / 2, (a.v + b.v) / 2], half = Math.hypot(b.u - a.u, b.v - a.v) / 2;
-    if (!(half > 1e-6)) continue;
-    const side = [(a.u - mid[0]) / half, (a.v - mid[1]) / half];
-    const dA = unit(a.u - pa.u, a.v - pa.v), dB = unit(b.u - nb.u, b.v - nb.v);
-    let dir = unit(dA[0] + dB[0], dA[1] + dB[1]);
-    // (straight out from between the two points, if the edges' own directions do not say: it must not lean back)
-    const outward = [-side[1], side[0]], sgn = outward[0] * mid[0] + outward[1] * mid[1] >= 0 ? 1 : -1;
-    const o = [outward[0] * sgn, outward[1] * sgn];
-    if (dir[0] * o[0] + dir[1] * o[1] < 0.5) dir = o;
-    // (how fast it narrows at the mouth: as the two edges were closing when they reached it, not at all where they
-    // came in side by side, so that each mirror runs on into its side of the horn with no bend, each side by its own
-    // edge. Further out it narrows faster and faster, to a hair)
-    const fallOf = (d, sgn) => clamp((HORN_LEN * Math.max(0, -sgn * (d[0] * side[0] + d[1] * side[1]))) / (Math.max(0.2, d[0] * dir[0] + d[1] * dir[1]) * half), 0, HORN_FALL_MAX);
-    const fallA = fallOf(dA, 1), fallB = fallOf(dB, -1), fall = (fallA + fallB) / 2;
-    const rows = [];
-    for (let k = 0; k <= HORN_STEPS; k++) {
-      const t = k / HORN_STEPS, late = Math.exp(-HORN_FALL * t * t) * (1 - HORN_PINCH * t * t), c = Math.min(1, t / HORN_CURL);
-      const wa = half * Math.exp(-fallA * t) * late, wb = half * Math.exp(-fallB * t) * late, m = [mid[0] + dir[0] * HORN_LEN * t, mid[1] + dir[1] * HORN_LEN * t];
-      const pa = [m[0] + side[0] * wa, m[1] + side[1] * wa], pb = [m[0] - side[0] * wb, m[1] - side[1] * wb];
-      rows.push({ t, mid: [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2], half: (wa + wb) / 2, a: pa, b: pb, curl: c * c * (3 - 2 * c), thin: 1 - (1 - HORN_HAIR) * Math.pow(t, 0.7) });
-    }
-    out.push({ gap: g, mouth: mid, half, dir, side, fall, tip: [mid[0] + dir[0] * HORN_LEN, mid[1] + dir[1] * HORN_LEN], rows });
-  }
-  return out;
-}
+export { MOUTH_HALF, HORN_LEN, HORN_HAIR, HORN_STEPS, hornsOf } from './open-end.js';
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const wrapPi = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -74,19 +39,41 @@ const keyOf = (e) => {
 export const PILLOW_SEAM_AT = 0.85, PILLOW_SEAM_HALF = 0.92, EAR_LEN = 0.2, EAR_DIR = Object.freeze([0.6, 0.8]), EAR_REACH = 0.36, EAR_TINT = 0.34;
 export const bodyR = (k) => (k < 3 ? 0.94 : k <= 10 ? 0.64 + 0.1 * k : 1.64 + 0.18 * (k - 10));
 export const rhoOf = (len) => clamp(0.19 + 0.042 * len, 0.2, 0.5);
-/** Flared open-funnel bell profile (surface of revolution of constant K = -1 up to sinh(rho) = 1/BELL_A). */
-export const BELL_A = 0.62;
-export const BELL = (() => {
-  const a = BELL_A, top = Math.asinh(1 / a), m = 20, rings = [], w = (t) => Math.sqrt(Math.max(0, 1 - (a * Math.sinh(t)) ** 2));
+/**
+ * An open funnel's bell: ff on one side of its waist, a surface of revolution of constant curvature -1 whose waist has
+ * the radius `a` (its cuff is 2 pi a long). Space holds it as far as sinh(rho) = 1 / a, where its lip lies flat: the
+ * shorter the cuff, the thinner the waist and the longer the bell. { rings, len, wide }, in shares of the waist's
+ * radius. `close`: the rings closer and closer towards the lip, where the bell turns fastest.
+ */
+export function bellOf(a, m = 20, close = false) {
+  const top = Math.asinh(1 / a), rings = [], w = (t) => Math.sqrt(Math.max(0, 1 - (a * Math.sinh(t)) ** 2)), at = (i) => (close ? top * Math.sin((Math.PI * i) / (2 * m)) : (top * i) / m);
   let A = 0;
   for (let i = 0; i <= m; i++) {
-    const rho = (top * i) / m;
+    const rho = at(i);
     // (the way along the axis: the integral of w, by Simpson's rule over eight parts of each step)
-    if (i) { const r0 = (top * (i - 1)) / m, h = (rho - r0) / 8; let s = w(r0) + w(rho); for (let j = 1; j < 8; j++) s += (j % 2 ? 4 : 2) * w(r0 + j * h); A += (s * h) / 3; }
+    if (i) { const r0 = at(i - 1), h = (rho - r0) / 8; let s = w(r0) + w(rho); for (let j = 1; j < 8; j++) s += (j % 2 ? 4 : 2) * w(r0 + j * h); A += (s * h) / 3; }
     rings.push({ A: A / a, B: Math.cosh(rho), nA: -a * Math.sinh(rho), nB: w(rho) });
   }
   return { rings, len: A / a, wide: Math.cosh(top) };
-})();
+}
+/** The bell a ball's rim wears, whatever its size, and a tube's that has a body below it (f∗23). */
+export const BELL_A = 0.62, BELL = bellOf(BELL_A);
+/**
+ * A surface that is all funnel and nothing else (ff, its two ends; f∗, the one half of it) is drawn as itself, at the
+ * length of its own cuff. His note of Fri 11 Dec 2026, 22:59: "on the FF surface is kind of weird looking": it was a
+ * spool, as wide as it is high and the same at every Length, seen edge on, its lips paled to the gray of something that
+ * is cut off. It fills the same room at every length (TUBE_REACH, from its middle), and stands leaned towards the eye
+ * at home (TUBE_LEAN: rim.js, tubePlace), so that one sees into its mouth.
+ */
+export const TUBE_REACH = 1.55, TUBE_LEAN = 20 * DEG;
+const TUBE_ROOM = 0.22;                                                            // (round it, for its ends' names)
+const cuffA = (len) => clamp(len / TAU, 0.04, 1.4);
+/** A bell on a body that reaches `down` below its waist (of radius r): the height on its axis that is in the middle of the
+ *  picture at home, where both its ends are seen as rings, and how far the figure reaches from there. */
+function bellMid(bell, r, down) {
+  const lip = r * bell.wide, top = r * bell.len, z = Math.min(top, (top - down) / 2 + ((lip - r) / 2) * Math.tan(TUBE_LEAN + HOME_EYE.el));
+  return { z, reach: Math.max(Math.hypot(lip, top - z), Math.hypot(r, down + z)) };
+}
 /** A cone point's spike on a ball of radius R: its foot's angular radius and its height (the tip is the cone of angle 2 pi / order). */
 export function spikeOf(order, R) {
   // Cusp (order === Infinity): open pseudosphere horn rather than a closed cone tip.
@@ -815,6 +802,11 @@ function rayRadius(contour, th) {
   return best > 1e-6 ? best : 1;
 }
 
+/** A plate's sides at a corner at infinity: how far in, in shares of the side, each keeps to the way of the end's own
+ *  mirror. And '2*∞∞', whose two corners are both at infinity: how far its sides stand from the cone point between
+ *  them, and how far they keep to the two ends' way and to the level at the middle, in shares of half its length. */
+const END_HOLD = 0.42, EYE_HALF = 0.46, EYE_IN = 0.5, EYE_TOP = 0.42;
+
 /** Build the resolved 3D geometry descriptor for a mirror plate piece (piece.shape === 'plate'). */
 function buildPlatePose(p, view, L) {
   const cfg = p.spec || {}, cm = cutMap(view), vcuts = (view && view.cuts) || [], orders = (view && view.orders) || [];
@@ -876,10 +868,12 @@ function buildPlatePose(p, view, L) {
     const nArc = Math.max(1, slots.length - 3);
     for (let j = 0; j < nArc; j++) rawArcs.push({ id: vcuts[j] ? vcuts[j].id : undefined, key: vcuts[j] ? 'c' + vcuts[j].id : 'a' + j, len: vcuts[j] ? liveLen(vcuts[j], 2.4) : 2.4 });
   }
+  // (a polygon with a corner at infinity is laid out as it opens, and drawn out from there: open-end.js, openLayout)
+  const orderOf = slots.map((sl) => sl.order), openK = slots.length >= 3 && orderOf.includes(Infinity) && slots.every((sl) => sl.kind === 'corner');
   // Effective aspect ratio (live from cfg.aspect or arc/cut length)
   let aspect = Number.isFinite(cfg.aspect) && cfg.aspect > 0 ? cfg.aspect : 0;
   if (!aspect) {
-    if (slots.length === 4 && rawArcs.length >= 1) aspect = Math.exp(0.28 * ((rawArcs[0].len ?? 2.4) - 2.4));
+    if (slots.length === 4 && rawArcs.length >= 1 && !openK) aspect = Math.exp(0.28 * ((rawArcs[0].len ?? 2.4) - 2.4));
     else if (slots.length === 2 && (rawArcs.length >= 1 || vcuts.length === 1)) aspect = Math.exp(0.26 * ((((rawArcs[0] || vcuts[0]).len) ?? 2.4) - 2.4));
     else aspect = 1;
   }
@@ -917,9 +911,9 @@ function buildPlatePose(p, view, L) {
       edgeRanges.push([e0, contour.length - 1]);
       hfInfo.push({ idx: 0, id: s0.id, key: s0.key, len: s0.len, width: 2 * hw, hw, R_hf: R0 * Math.cos(aOpen), rHat: [1, 0], tHat: [0, 1], start: pMinus, end: pPlus, mouthStart: m0, mouthEnd: m0 + 8 });
     } else if (s0.order === Infinity) {
-      // Ideal teardrop '*∞': tapered open tongue on +u
-      const tipU = 1.24 * MOUTH_AT / 1.15, tipV = MOUTH_HALF, backU = -0.78, N = 44;
-      const P0 = [tipU, tipV], P1 = [0.22, 0.06], P2 = [backU, 0.78], P3 = [backU, 0];
+      // Ideal teardrop '*∞': its two sides come in to the open end on +u
+      const tipU = 1.24 * MOUTH_AT / 1.15, tipV = MOUTH_HALF, backU = -0.78, N = 44, d0 = tipU - 0.22;
+      const P0 = [tipU, tipV], P1 = [tipU - d0, tipV + d0 * HORN_SLOPE], P2 = [backU, 0.78], P3 = [backU, 0];
       const upper = [], lower = [];
       for (let j = 0; j <= N; j++) upper.push(cubic2(P0, P1, P2, P3, j / N));
       for (let j = 1; j <= N; j++) { const q = cubic2(P0, P1, P2, P3, 1 - j / N); lower.push([q[0], -q[1]]); }
@@ -946,22 +940,28 @@ function buildPlatePose(p, view, L) {
     // Mirror spindle / lens ('*23', '*pq', '*nn', '2*32', '2*22', '*2∞', '*∞∞')
     const m0 = slots[0].order, m1 = slots[1].order, a = 1.02 * sx, d = 0.78 * a, N = 48;
     const inf0 = m0 === Infinity, inf1 = m1 === Infinity;
-    const b0 = inf0 ? 0.02 : clamp(Math.PI / (2 * m0), 0.04, Math.PI / 2 - 0.04);
-    const b1 = inf1 ? 0.02 : clamp(Math.PI / (2 * m1), 0.04, Math.PI / 2 - 0.04);
+    // (at a corner at infinity the sides come in as its open end goes on: open-end.js)
+    const bOpen = Math.atan(HORN_SLOPE / sy), b0 = inf0 ? bOpen : clamp(Math.PI / (2 * m0), 0.04, Math.PI / 2 - 0.04);
+    const b1 = inf1 ? bOpen : clamp(Math.PI / (2 * m1), 0.04, Math.PI / 2 - 0.04);
     const r0 = inf0 ? a * MOUTH_AT : a, r1 = inf1 ? a * MOUTH_AT : a;
     const v0 = inf0 ? MOUTH_HALF : 0, v1 = inf1 ? MOUTH_HALF : 0;
     const P0 = [r0, v0], P1 = [r0 - d * Math.cos(b0), v0 + d * Math.sin(b0) * sy];
     const P2 = [-r1 + d * Math.cos(b1), v1 + d * Math.sin(b1) * sy], P3 = [-r1, v1];
+    // (both at infinity, '2*∞∞': an eye, its sides round about the cone point in its middle)
+    const eye = inf0 && inf1 ? EYE_HALF * sy : 0, e1 = EYE_IN * a, top = [0, eye];
+    const sideAt = (t) => (!eye ? cubic2(P0, P1, P2, P3, t)
+      : t <= 0.5 ? cubic2(P0, [r0 - e1, v0 + e1 * HORN_SLOPE], [EYE_TOP * a, eye], top, 2 * t)
+        : cubic2(top, [-EYE_TOP * a, eye], [-r1 + e1, v1 + e1 * HORN_SLOPE], P3, 2 * t - 1));
     const c0Idx = 0;
     for (let j = 0; j <= N; j++) {
-      const q = cubic2(P0, P1, P2, P3, j / N);
+      const q = sideAt(j / N);
       contour.push({ u: q[0], v: q[1], mirror: j < N || !inf1, ...(j === 0 && !inf0 ? { corner: m0, cornerIdx: 0 } : {}), ...(j === N && !inf1 ? { corner: m1, cornerIdx: 1 } : {}), ...(j === 0 && inf0 ? { ideal: true } : {}), ...(j === N && inf1 ? { ideal: true } : {}) });
     }
     edgeRanges.push([0, N]);
     const c1Idx = N;
     const lowStart = contour.length;
     for (let j = inf1 ? 0 : 1; j < (inf0 ? N + 1 : N); j++) {
-      const q = cubic2(P0, P1, P2, P3, 1 - j / N);
+      const q = sideAt(1 - j / N);
       const isLast = j === N;
       contour.push({ u: q[0], v: -q[1], mirror: !(isLast && inf0), ...(j === 0 && inf1 ? { ideal: true } : {}), ...(isLast && inf0 ? { ideal: true } : {}) });
     }
@@ -972,9 +972,13 @@ function buildPlatePose(p, view, L) {
     // General K >= 3 polygon (pure corners OR half-funnels OR mixed!)
     const verts = []; // { u, v, want, kind, order?, cornerIdx?, ideal?, hf?, hfSide? }
     if (!hasHF) {
-      let baseV = [];
+      let baseV = [], axes = null;
       const wants = slots.map((s) => (s.order === Infinity ? 0 : Math.PI / s.order));
-      if (K === 3) {
+      if (openK) {
+        const at = openLayout(orderOf, rawArcs.map((a) => a.len));
+        baseV = at.map((q) => [q.u, q.v]);
+        axes = at.map((q) => q.ax);
+      } else if (K === 3) {
         const w = wants.map((x) => Math.max(0.55, x)), W = w[0] + w[1] + w[2];
         const e = w.map((x) => (Math.PI * x) / W);
         const s1 = Math.sin(e[1]), s2 = Math.sin(e[2]);
@@ -990,7 +994,7 @@ function buildPlatePose(p, view, L) {
         }
       }
       // Live arc deformation for K >= 5 (K=4 already deformed via sx/sy aspect)
-      if (K >= 5 && rawArcs.length) {
+      if (K >= 5 && rawArcs.length && !openK) {
         for (let j = 0; j < Math.min(rawArcs.length, K - 3); j++) {
           const shift = clamp(0.16 * ((rawArcs[j].len ?? 2.4) - 2.4), -0.32, 0.36);
           if (Math.abs(shift) < 1e-6) continue;
@@ -1004,13 +1008,13 @@ function buildPlatePose(p, view, L) {
       }
       // Center and normalize circumradius to 1.06
       let cu = 0, cv = 0;
-      for (const q of baseV) { cu += q[0] / K; cv += q[1] / K; }
+      if (!openK) for (const q of baseV) { cu += q[0] / K; cv += q[1] / K; }
       let maxR = 0;
       for (const q of baseV) { q[0] -= cu; q[1] -= cv; maxR = Math.max(maxR, Math.hypot(q[0], q[1])); }
       const sc = 1.06 / Math.max(1e-6, maxR);
       for (let i = 0; i < K; i++) {
         const u = baseV[i][0] * sc, v = baseV[i][1] * sc, m = slots[i].order;
-        verts.push({ u, v, want: m === Infinity ? 0 : Math.PI / m, kind: 'corner', order: m, cornerIdx: slots[i].idx, ideal: m === Infinity });
+        verts.push({ u, v, want: m === Infinity ? 0 : Math.PI / m, kind: 'corner', order: m, cornerIdx: slots[i].idx, ideal: m === Infinity, ax: axes && m === Infinity ? axes[i] : null });
       }
     } else {
       // Half-funnel polygon (e.g. '*|*|*', '*|*|*|*', '*2|*|*')
@@ -1036,12 +1040,34 @@ function buildPlatePose(p, view, L) {
       }
     }
     const NV = verts.length;
+    // A corner at infinity: its mouth square to its axis, a little beyond where the corner stands, and the way each of
+    // its two mirrors goes there, outward. (out: where the mirror that leaves the corner begins; in: where the mirror
+    // that comes to it ends. At every other corner both are the corner)
+    for (let i = 0; i < NV; i++) {
+      const cur = verts[i];
+      cur.in = cur.out = [cur.u, cur.v];
+      if (!cur.ideal) continue;
+      let ax = cur.ax;
+      if (!ax) {
+        // (beside half-funnels: halfway between the ways to its two neighbours)
+        const p = verts[(i + NV - 1) % NV], q = verts[(i + 1) % NV], lp = Math.hypot(p.u - cur.u, p.v - cur.v) || 1, lq = Math.hypot(q.u - cur.u, q.v - cur.v) || 1;
+        const x = (cur.u - p.u) / lp + (cur.u - q.u) / lq, y = (cur.v - p.v) / lp + (cur.v - q.v) / lq, l = Math.hypot(x, y);
+        const r = Math.hypot(cur.u, cur.v) || 1;
+        ax = l > 1e-6 ? [x / l, y / l] : [cur.u / r, cur.v / r];
+      }
+      const beyond = (MOUTH_AT - 1) * Math.hypot(cur.u, cur.v), m = [cur.u + ax[0] * beyond, cur.v + ax[1] * beyond], cs = 1 / Math.hypot(1, HORN_SLOPE), sn = HORN_SLOPE * cs;
+      cur.mouth = m;
+      cur.out = [m[0] - ax[1] * MOUTH_HALF, m[1] + ax[0] * MOUTH_HALF];
+      cur.in = [m[0] + ax[1] * MOUTH_HALF, m[1] - ax[0] * MOUTH_HALF];
+      cur.wayOut = [ax[0] * cs + ax[1] * sn, ax[1] * cs - ax[0] * sn];
+      cur.wayIn = [ax[0] * cs - ax[1] * sn, ax[1] * cs + ax[0] * sn];
+    }
     // Compute straight-chord interior angles & per-vertex Bézier deflections
     const deltas = new Array(NV).fill(0);
     for (let i = 0; i < NV; i++) {
-      const prev = verts[(i + NV - 1) % NV], cur = verts[i], next = verts[(i + 1) % NV];
-      const angOut = Math.atan2(next.v - cur.v, next.u - cur.u);
-      const angIn = Math.atan2(prev.v - cur.v, prev.u - cur.u);
+      const prev = verts[(i + NV - 1) % NV].out, cur = verts[i], next = verts[(i + 1) % NV].in;
+      const angOut = Math.atan2(next[1] - cur.v, next[0] - cur.u);
+      const angIn = Math.atan2(prev[1] - cur.v, prev[0] - cur.u);
       const chordAng = wrap2pi(angIn - angOut);
       // On half-funnel endpoints, only the mirror side curves (the open mouth is straight), so put full deflection on the mirror side
       const isHF = cur.kind === 'hfStart' || cur.kind === 'hfEnd';
@@ -1063,24 +1089,19 @@ function buildPlatePose(p, view, L) {
       }
       // Mirror edge from cur -> next
       const startIdx = contour.length;
-      let A = [cur.u, cur.v], B = [next.u, next.v];
-      if (cur.ideal) {
-        const rl = Math.hypot(cur.u, cur.v) || 1, rHat = [cur.u / rl, cur.v / rl], tHat = [-rHat[1], rHat[0]];
-        A = [cur.u * MOUTH_AT + tHat[0] * MOUTH_HALF, cur.v * MOUTH_AT + tHat[1] * MOUTH_HALF];
-        // Open ideal cusp tip bridge (from previous edge end to this edge start)
-        if (contour.length) contour[contour.length - 1].mirror = false;
-      }
-      if (next.ideal) {
-        const rl = Math.hypot(next.u, next.v) || 1, rHat = [next.u / rl, next.v / rl], tHat = [-rHat[1], rHat[0]];
-        B = [next.u * MOUTH_AT - tHat[0] * MOUTH_HALF, next.v * MOUTH_AT - tHat[1] * MOUTH_HALF];
-      }
+      const A = cur.out, B = next.in;
+      // Open ideal cusp tip bridge (from previous edge end to this edge start)
+      if (cur.ideal && contour.length) contour[contour.length - 1].mirror = false;
       const dx = B[0] - A[0], dy = B[1] - A[1], Ledge = Math.hypot(dx, dy) || 1, T = [dx / Ledge, dy / Ledge];
       const dStart = cur.kind === 'hfStart' ? 0 : deltas[i];
       const dEnd = next.kind === 'hfEnd' ? 0 : deltas[(i + 1) % NV];
-      const C1 = [A[0] + 0.32 * Ledge * rot2(T, -dStart)[0], A[1] + 0.32 * Ledge * rot2(T, -dStart)[1]];
-      const C2 = [B[0] - 0.32 * Ledge * rot2(T, dEnd)[0], B[1] - 0.32 * Ledge * rot2(T, dEnd)[1]];
+      // (a corner at infinity: along its own mirror, and further in, so that the side bends in the body and comes out straight)
+      const tA = cur.ideal ? [-END_HOLD * cur.wayOut[0], -END_HOLD * cur.wayOut[1]] : rot2([0.32 * T[0], 0.32 * T[1]], -dStart);
+      const tB = next.ideal ? [END_HOLD * next.wayIn[0], END_HOLD * next.wayIn[1]] : rot2([0.32 * T[0], 0.32 * T[1]], dEnd);
+      const C1 = [A[0] + Ledge * tA[0], A[1] + Ledge * tA[1]];
+      const C2 = [B[0] - Ledge * tB[0], B[1] - Ledge * tB[1]];
       if (cur.kind === 'corner') {
-        const cuPos = cur.ideal ? [cur.u * MOUTH_AT, cur.v * MOUTH_AT] : [cur.u, cur.v];
+        const cuPos = cur.ideal ? cur.mouth : [cur.u, cur.v];
         cornerPts.push({ order: cur.order, idx: cur.cornerIdx, u: cuPos[0], v: cuPos[1], p: plateToWorld(cuPos[0], cuPos[1], 0), ideal: !!cur.ideal, angle: cur.want, contourIdx: startIdx });
       }
       for (let j = 0; j < S_EDGE; j++) {
@@ -1107,7 +1128,9 @@ function buildPlatePose(p, view, L) {
   }
 
   // Dome height helper at any interior (u, v)
+  const sheet = horns.length || hasHF ? plateSheet({ contour, horns, dome }) : null;
   const domeZ = (u, v) => {
+    if (sheet) return sheet(u, v);
     const rr = Math.hypot(u, v);
     if (rr < 1e-9) return dome;
     const rb = rayRadius(contour, Math.atan2(v, u));
@@ -1143,9 +1166,14 @@ function buildPlatePose(p, view, L) {
     const idx = Math.round(lerp(r[0], r[1], clamp(frac, 0.1, 0.9))) % contour.length;
     return [contour[idx].u, contour[idx].v];
   };
+  // (from nine corners on the cuts are a tree: those that end on one side stand along it in the order that keeps them
+  // from crossing)
+  const tree = !hasHF && K > 8 ? arcSides(K) : null, round = (s, o) => (o - s + K) % K, ends = tree ? tree.flatMap(([a, b]) => [[a, b], [b, a]]) : [];
+  const along = (s, o) => { const on = ends.filter((q) => q[0] === s).map((q) => round(s, q[1])).sort((x, y) => y - x); return (on.indexOf(round(s, o)) + 1) / (on.length + 1); };
   const arcs = rawArcs.map((a, j) => {
     let A, B;
     if (Array.isArray(a.from) && Array.isArray(a.to)) { A = a.from; B = a.to; }
+    else if (tree && tree[j]) { const [s, o] = tree[j]; A = sampleEdge(s, along(s, o)); B = sampleEdge(o, along(o, s)); }
     else if (edgeRanges.length >= 4) {
       const eA = (j + 1) % edgeRanges.length, eB = edgeRanges.length - 1;
       A = sampleEdge(eA, 0.5);
@@ -1188,25 +1216,28 @@ function buildTubePose(p, view, L) {
   const effTw = linked && Number.isFinite(linked.roll) ? -(linked.roll - (linked.base || 0)) / TAU : (Number.isFinite(cfg.tw) ? cfg.tw : 0);
   const corners = Array.isArray(cfg.corners) ? cfg.corners.slice() : [];
   const corners2 = Array.isArray(cfg.corners2) ? cfg.corners2.slice() : [];
+  const cuff = 'c' + (cfg.cutId ?? (vcuts[0] ? vcuts[0].id : 1));                   // (the curve a funnel begins at, as the features name it)
   const endCones = (p.ends || []).filter((e) => e.f !== undefined);
   const rawCones = mapPieceCones(endCones, cfg.cones, orders, 'tc');
 
   if (variant === 'hyperboloid') {
     const isCyl = !!(cfg.cylinder || cfg.flat || cfg.frieze || cfg.sub === 'ii' || cfg.flare === false);
-    const waistR = isCyl ? 0.56 : clamp(0.24 + 0.095 * effLen, 0.24, 0.72);
-    const halfH = isCyl ? 0.92 : waistR * BELL.len;
-    const boundR = isCyl ? Math.hypot(waistR, halfH) + 0.16 : Math.hypot(waistR * BELL.wide, halfH) + 0.16;
-    return { variant, style: isCyl ? 'cylinder' : 'hyperboloid', len: effLen, waistR, halfH, flare: isCyl ? [false, false] : [true, true], mirrors: [false, false], openEnds: [true, true], corners: [], cones: [], bell: BELL, boundR };
+    if (isCyl) return { variant, style: 'cylinder', len: effLen, waistR: 0.56, halfH: 0.92, flare: [false, false], mirrors: [false, false], openEnds: [true, true], corners: [], cones: [], bell: BELL, boundR: Math.hypot(0.56, 0.92) + 0.16 };
+    const bell = bellOf(cuffA(effLen), 26, true), waistR = TUBE_REACH / Math.hypot(bell.wide, bell.len);
+    return { variant, style: 'hyperboloid', len: effLen, waistR, halfH: waistR * bell.len, flare: [true, true], mirrors: [false, false], openEnds: [true, true], corners: [], cones: [], bell, funnels: [{ key: cuff + '-', way: -1 }, { key: cuff + '+', way: 1 }], lean: TUBE_LEAN, mid: 0, boundR: TUBE_REACH + TUBE_ROOM };
   }
   if (variant === 'annulus') {
-    const isFunnel = !!(cfg.flare || cfg.funnel || cfg.mirrors === 1);
-    const waistR = clamp(0.36 + 0.18 * effLen, 0.40, 1.02);
-    const halfH = isFunnel ? clamp(0.45 + 0.08 * effLen, 0.42, 0.72) : clamp(0.56 / Math.max(0.42, waistR), 0.24, 0.78);
-    const style = isFunnel ? 'funnel' : (corners.length || corners2.length) ? 'crown' : 'annulus';
-    const topMax = isFunnel ? waistR * BELL.len : halfH + ((corners.length || corners2.length) ? 0.38 : 0);
-    const maxRad = isFunnel ? waistR * BELL.wide : waistR;
-    const boundR = Math.hypot(maxRad, Math.max(topMax, halfH)) + 0.18;
-    return { variant, style, len: effLen, tw: effTw, waistR, halfH, flare: isFunnel ? [true, false] : [false, false], mirrors: isFunnel ? [false, true] : [true, true], openEnds: isFunnel ? [true, false] : [false, false], corners, corners2, cones: [], bell: BELL, boundR };
+    if (cfg.flare || cfg.funnel || cfg.mirrors === 1) {
+      // One end a mirror, the other a funnel. f∗: the mirror is the funnel's own cuff, so it is all bell. With corners on
+      // the mirror (f∗23) there is a body between the mirror and the cuff, and the bell is the one a ball's funnel has.
+      const body = corners.length > 0, bell = body ? BELL : bellOf(cuffA(effLen), 26, true);
+      const waistR = body ? clamp(0.36 + 0.18 * effLen, 0.40, 1.02) : TUBE_REACH / bellMid(bell, 1, 0).reach, halfH = body ? clamp(0.45 + 0.08 * effLen, 0.42, 0.72) : waistR * bell.len;
+      const { z, reach } = bellMid(bell, waistR, body ? halfH + 0.38 : 0);
+      return { variant, style: 'funnel', len: effLen, tw: effTw, waistR, halfH, body: body ? halfH : 0, flare: [true, false], mirrors: [false, true], openEnds: [true, false], corners, corners2, cones: [], bell, funnels: [{ key: cuff, way: 1 }], lean: TUBE_LEAN, mid: z, boundR: reach + TUBE_ROOM };
+    }
+    const waistR = clamp(0.36 + 0.18 * effLen, 0.40, 1.02), halfH = clamp(0.56 / Math.max(0.42, waistR), 0.24, 0.78), toothed = corners.length || corners2.length;
+    const boundR = Math.hypot(waistR, halfH + (toothed ? 0.38 : 0)) + 0.18;
+    return { variant, style: toothed ? 'crown' : 'annulus', len: effLen, tw: effTw, waistR, halfH, flare: [false, false], mirrors: [true, true], openEnds: [false, false], corners, corners2, cones: [], bell: BELL, boundR };
   }
   if (variant === 'mobius') {
     const hasMirror = cfg.mirror === true || (typeof cfg.mirrors === 'number' && cfg.mirrors > 0) || cfg.mirrors === true;
@@ -1214,8 +1245,8 @@ function buildTubePose(p, view, L) {
     const style = hasMirror ? 'mirror' : isFlare ? 'funnel' : 'open';
     const waistR = clamp(0.58 + 0.14 * effLen, 0.62, 1.05);
     const halfH = clamp(0.30 / Math.max(0.62, waistR), 0.22, 0.42);
-    const boundR = waistR + halfH * (isFlare ? 1.45 : 1.15) + 0.18;
-    return { variant, style, len: effLen, waistR, halfH, flare: [isFlare, isFlare], mirrors: [hasMirror, hasMirror], openEnds: [!hasMirror, !hasMirror], corners: [], cones: [], bell: BELL, boundR };
+    const boundR = waistR + halfH * (isFlare ? 1.45 : 1.15) + 0.18 + (hasMirror && corners.length ? BAND_TOOTH : 0);
+    return { variant, style, len: effLen, waistR, halfH, flare: [isFlare, isFlare], mirrors: [hasMirror, hasMirror], openEnds: [!hasMirror, !hasMirror], corners: hasMirror ? corners : [], cones: [], bell: BELL, ...(style === 'funnel' ? { funnels: [{ key: cuff, way: 0 }] } : {}), boundR };
   }
   if (variant === 'rosette') {
     // Rosette cone (sin a = 1/n), mirror wedge (pi/n), or open/half plane fading at rim `reach`.
@@ -1415,6 +1446,9 @@ export function poseFrameInput(L, view) {
   const blobs = [];
   for (const p of out) {
     if (p.shape === 'plate' && p.plate) {
+      // (a plate with a corner at infinity reaches further one way than another: framed by what there is of it)
+      const pl = p.plate, rd = pl.horns.length ? roundAbout([...pl.horns.map((h) => [...h.tip, 0.1]), ...pl.cornerPts.map((q) => [q.u, q.v, 0.16]), ...pl.contour.filter((q, i) => i % 4 === 0).map((q) => [q.u, q.v, 0.12])]) : null;
+      if (rd) { blobs.push([V.add(p.c, plateToWorld(rd.u, rd.v)), rd.r, p.id]); for (const ic of pl.interiorCones) blobs.push([ic.tip, 0.24, p.id]); continue; }
       blobs.push([p.c, p.R + 0.12, p.id]);
       for (const ic of p.plate.interiorCones) blobs.push([ic.tip, 0.24, p.id]);
       for (const cp of p.plate.cornerPts) { blobs.push([cp.p, 0.16, p.id]); if (cp.tip) blobs.push([cp.tip, 0.1, p.id]); }
@@ -1423,6 +1457,7 @@ export function poseFrameInput(L, view) {
     if (p.shape === 'tube' && p.tube) {
       blobs.push([p.c, p.R + 0.1, p.id]);
       for (const ic of p.tube.cones) blobs.push([ic.tip, 0.22, p.id]);
+      for (const tip of tubeTips(p)) blobs.push([tip, 0.1, p.id]);
       continue;
     }
     blobs.push([p.c, p.R + 0.1, p.id]);
@@ -1431,7 +1466,7 @@ export function poseFrameInput(L, view) {
       else if (e.kind === 'cross' && e.top) blobs.push([e.top, e.rc + 0.14, p.id]);
       else if (e.kind === 'crown') {
         blobs.push([V.add(p.c, V.scale(e.dir, e.rimH + 0.77)), 1.42 * e.rimR + 0.3, p.id]);
-        // (a corner at infinity: its tongue stands 0.75 above the cup's rim, a little outside it: gl3.js, crown)
+        // (a corner at infinity: its open end runs on past the cup's rim, leaning out as the cup's wall does: rim.js, cupOf)
         if (e.corners.includes(Infinity)) blobs.push([V.add(p.c, V.scale(e.dir, e.rimH + 0.85)), 1.67 * e.rimR + 0.5, p.id]);
       }
       // (an open funnel's bell reaches BELL.len past its rim and widens to BELL.wide of it)

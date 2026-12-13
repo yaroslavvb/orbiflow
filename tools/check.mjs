@@ -12081,9 +12081,13 @@ section('his note of Sat 5 Dec 2026, 16:25: a mirror group of the sphere is draw
       if (k === 'red') { red.x0 = Math.min(red.x0, x); red.x1 = Math.max(red.x1, x); red.y0 = Math.min(red.y0, y); red.y1 = Math.max(red.y1, y); }
       if (sum[k]) { sum[k][0] += x; sum[k][1] += y; }
     }
-    const lit = n.red + n.teal + n.cream + n.other, pct = (k) => (100 * n[k]) / Math.min(W, H) ** 2;   // (in hundredths of the square the figure is fitted to: the picture is as wide as the window since his notes of Fri 11 Dec 2026, 16:38 and 18:24)
-    // (a place counts as the mirror's where any point within 3 of it is red: a bead is 5 across at this size)
-    const near = at.map(([fx, fy]) => { const X = Math.round(fx * W), Y = Math.round(fy * H); for (let y = Y - 3; y <= Y + 3; y++) for (let x = X - 3; x <= X + 3; x++) if (x >= 0 && y >= 0 && x < W && y < H && kind(4 * (y * W + x)) === 'red') return true; return false; });
+    const lit = n.red + n.teal + n.cream + n.other, pct = (k) => (100 * n[k]) / Math.min(W, H) ** 2;
+    // (a corner is seen where its bead is, within 3 of its place: a bead is 5 across at this size. The bead was the
+    // mirror's red; since Sat 12 Dec 2026 it has its feature's colour, as its sign has, told here by its shares of red,
+    // green and blue)
+    const inks = ['#0072B2', '#D55E00', '#009E73', '#882E72', '#E69F00'].map((h) => { const c = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)), s = c[0] + c[1] + c[2]; return c.map((v) => v / s); });
+    const bead = (i) => { const s = d[i] + d[i + 1] + d[i + 2]; return d[i + 3] >= 60 && s > 0 && inks.some((c) => Math.abs(d[i] / s - c[0]) + Math.abs(d[i + 1] / s - c[1]) + Math.abs(d[i + 2] / s - c[2]) < 0.2); };
+    const near = at.map(([fx, fy]) => { const X = Math.round(fx * W), Y = Math.round(fy * H); for (let y = Y - 3; y <= Y + 3; y++) for (let x = X - 3; x <= X + 3; x++) if (x >= 0 && y >= 0 && x < W && y < H && (kind(4 * (y * W + x)) === 'red' || bead(4 * (y * W + x)))) return true; return false; });
     return { lit: (100 * lit) / Math.min(W, H) ** 2, red: pct('red'), teal: pct('teal'), cream: pct('cream'), box: lit ? [box.x0 / W, box.y0 / H, (box.x1 + 1) / W, (box.y1 + 1) / H] : null, redBox: n.red ? [red.x0 / W, red.y0 / H, (red.x1 + 1) / W, (red.y1 + 1) / H] : null,
       wide: lit ? ((box.x1 + 1 - box.x0) * c.width) / W : 0, tall: lit ? ((box.y1 + 1 - box.y0) * c.height) / H : 0, tealY: n.teal ? sum.teal[1] / n.teal / H : -1, creamY: n.cream ? sum.cream[1] / n.cream / H : -1, near };
   }, at);
@@ -14466,8 +14470,10 @@ section('his note of Sun 6 Dec 2026, 07:03: on a turn of the 3D figure its marks
   }
 }, 8);
 
-// ---- a corner at infinity of the 3D figure ends in a horn (his note of Sat 5 Dec 2026, 23:40)
-section('his note of Sat 5 Dec 2026, 23:40: on the 3D figure a corner at infinity ends in a horn that narrows to a hair, not in a tongue cut off square', async () => {
+// ---- a corner at infinity of the 3D figure: its two mirrors never meet, and fade out apart. (His note of Sat 5 Dec 2026,
+// 23:40, made of the tongue cut off square a horn that narrowed to a hair; his note of Fri 11 Dec 2026, 20:43, leaves the
+// two "unmet, so we have a ... this asymptotic thing")
+section('his notes of Sat 5 Dec 2026, 23:40, and Fri 11 Dec 2026, 20:43: on the 3D figure the two mirrors of a corner at infinity come toward each other, never meet and fade out: neither a point nor a tongue cut off square', async () => {
   for (const [sig, want] of [['*23i', 1], ['*2ii', 2], ['*iii', 3], ['*i', 1], ['3*i', 1]]) {
     for (const scheme of sig === '*23i' ? ['light', 'dark'] : ['light']) {
       const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 }, colorScheme: scheme }, 'k=' + encodeURIComponent(sig) + '&tab=surface', true, true);
@@ -14495,15 +14501,17 @@ section('his note of Sat 5 Dec 2026, 23:40: on the 3D figure a corner at infinit
             const row = (t) => hn.rows[Math.round(t * (hn.rows.length - 1))], along = (f) => W(hn.mouth[0] + hn.dir[0] * f, hn.mouth[1] + hn.dir[1] * f), len = Math.hypot(hn.tip[0] - hn.mouth[0], hn.tip[1] - hn.mouth[1]);
             const a = S.project(W(...hn.mouth)), b = S.project(W(...hn.tip));
             out.push({ px: a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0, inside: !!b && b.x > 2 && b.y > 2 && b.x < c.getBoundingClientRect().width - 2 && b.y < c.getBoundingClientRect().height - 2,
-              sheet: ink(W(...row(0.25).mid), 1), mid: ink(W(...row(0.5).mid), 2), sideA: ink(W(...row(0.5).a), 2), late: ink(W(...row(0.9).mid), 2), past: ink(along(len * 1.12), 3), beside: ink(W(row(0.9).mid[0] + hn.side[0] * hn.half, row(0.9).mid[1] + hn.side[1] * hn.half), 1),
-              last: hn.rows[hn.rows.length - 1].half / hn.half });
+              sheet: ink(W(...row(0.25).mid), 1), mid: ink(W(...row(0.45).mid), 1), sideA: ink(W(...row(0.45).a), 2), sideB: ink(W(...row(0.45).b), 2), late: ink(W(...row(0.8).mid), 1), lateA: ink(W(...row(0.8).a), 2), lateB: ink(W(...row(0.8).b), 2), past: ink(along(len * 1.06), 3),
+              beside: ink(W(row(0.9).mid[0] + hn.side[0] * hn.half * 1.5, row(0.9).mid[1] + hn.side[1] * hn.half * 1.5), 1), last: hn.rows[hn.rows.length - 1].half / hn.half });
           }
         }
         return { out, err: S.gl ? S.gl.getError() : 0 };
       });
-      ok(r.out.length === want && r.err === 0 && r.out.every((h) => h.inside && h.px > 60 && h.mid && h.sheet.far > 60 && h.sheet.red < 40 && h.mid.far > 90 && h.sideA.red > 60 && h.late.far > 60 && h.late.red > 40 && h.past.far < 24 && h.beside.far < 24 && h.last < 0.02),
-        `${sig}${scheme === 'dark' ? ', by night' : ''}: ${want === 1 ? 'its corner at infinity has a horn' : 'each of its ' + want + ' corners at infinity has a horn'}, drawn to its end inside the view (the sheet between two mirrors half way, a hair of mirror near the end, the ground past the end and beside it)`,
-        `(${r.out.map((h) => `${h.px.toFixed(0)} px long; the sheet ${h.sheet.far} (red ${h.sheet.red}) a quarter of the way; ink ${h.mid ? h.mid.far : '-'} half way, ${h.late.far} near the end, ${h.past.far} past it, ${h.beside.far} beside it`).join('; ')})`);
+      // (red: the mirror; far: how far the colour is from the ground's)
+      ok(r.out.length === want && r.err === 0 && r.out.every((h) => h.inside && h.px > 60 && h.mid && h.sheet.far > 60 && h.sheet.red < 40 && h.mid.far > 60 && h.mid.red < 40 && h.sideA.red > 60 && h.sideB.red > 60
+        && h.late.red < 40 && h.late.far < 0.6 * h.mid.far && Math.min(h.lateA.red, h.lateB.red) > 8 && Math.max(h.lateA.red, h.lateB.red) < 0.6 * Math.max(h.sideA.red, h.sideB.red) && h.past.far < 24 && h.beside.far < 24 && h.last > 0.3 && h.last < 0.6),
+        `${sig}${scheme === 'dark' ? ', by night' : ''}: ${want === 1 ? 'its corner at infinity ends open' : 'each of its ' + want + ' corners at infinity ends open'}, inside the view (the sheet between two mirrors half way; further out the two still apart, with the sheet between them, and paler; the ground past the end and beside it)`,
+        `(${r.out.map((h) => `${h.px.toFixed(0)} px long; the sheet ${h.sheet.far} (red ${h.sheet.red}) a quarter of the way; between the mirrors ${h.mid ? h.mid.far : '-'} (red ${h.mid ? h.mid.red : '-'}) half way and ${h.late.far} (red ${h.late.red}) further out; the mirrors' red ${h.sideA.red} and ${h.sideB.red}, then ${h.lateA.red} and ${h.lateB.red}; ink ${h.past.far} past it, ${h.beside.far} beside it; ${h.last.toFixed(2)} of the mouth left`).join('; ')})`);
       await ctx.close();
     }
   }
@@ -15164,10 +15172,13 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
       // the picture's ink is then, against the figure's own a moment before: a sheet that began as a disc wider than
       // the plate, as 2∗22's did until Wed 9 Dec 2026, is seen here)
       const span = async (alone = false) => {
-        // (alone: the sheet with the page's figure put out of sight under it, which else fills what the sheet leaves bare)
-        if (alone) await P.evaluate(() => { for (const id of ['c3', 'labels3']) { const el = document.getElementById(id); el.dataset.was = el.style.visibility; el.style.visibility = 'hidden'; } });
+        // (alone: the sheet with the page's figure put out of sight under it, which else fills what the sheet leaves bare.
+        // The page's marks are out of sight both times: each stands a little beyond its point, outside the outline that is
+        // measured here, and since Sat 12 Dec 2026 it has its feature's colour, where it was a gray and so no ink)
+        const away = alone ? ['c3', 'labels3'] : ['labels3'];
+        await P.evaluate((ids) => { for (const id of ids) { const el = document.getElementById(id); el.dataset.was = el.style.visibility; el.style.visibility = 'hidden'; for (const c of id === 'labels3' ? el.children : []) { c.dataset.was = c.style.visibility; c.style.visibility = 'hidden'; } } }, away);
         const shot = (await P.locator('#stage3').screenshot()).toString('base64');
-        if (alone) await P.evaluate(() => { for (const id of ['c3', 'labels3']) { const el = document.getElementById(id); el.style.visibility = el.dataset.was || ''; delete el.dataset.was; } });
+        await P.evaluate((ids) => { for (const id of ids) { const el = document.getElementById(id); for (const c of [el, ...(id === 'labels3' ? el.children : [])]) { c.style.visibility = c.dataset.was || ''; delete c.dataset.was; } } }, away);
         return P.evaluate(async (b64) => {
           const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
           const W = img.width, H = img.height, o = document.createElement('canvas'); o.width = W; o.height = H;
@@ -15216,8 +15227,8 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
       const tol = 0.012 * seat.px + 1;
       seatSaid.push(`${sig} ${Math.max(seat.far, seat.lone).toFixed(1)}`);
       if (!(seat.pts >= 3 && seat.pts === seat.marks && seat.far < tol && seat.lone < tol && !seat.moving)) seats.push(`${sig}: ${seat.marks} marks for ${seat.pts} points of the figure, a mark ${seat.far.toFixed(1)} px from the nearest and a point ${seat.lone.toFixed(1)} px from the nearest mark, ${tol.toFixed(1)} allowed`);
-      // (a ball's spikes have the page's own marks, each a little beyond its tip and in its feature's colour; a plate's corners have none)
-      if (!kal) { beyondSaid.push(`${sig} ${seat.worst.toFixed(0)}`); if (!(seat.n === seat.marks && seat.labs === seat.marks && seat.worst > 8 && seat.worst < 0.1 * seat.px)) beyond.push(`${sig}: ${seat.n} of ${seat.marks} marks have a mark of the page in their colour (${seat.labs} on the page), the farthest ${seat.worst.toFixed(0)} px from it in a box of ${seat.px}`); }
+      // (a ball's spikes and, since Sat 12 Dec 2026, a plate's corners have the page's own marks, each a little beyond its point and in its feature's colour)
+      { beyondSaid.push(`${sig} ${seat.worst.toFixed(0)}`); if (!(seat.n === seat.marks && seat.labs === seat.marks && seat.worst > 8 && seat.worst < 0.1 * seat.px)) beyond.push(`${sig}: ${seat.n} of ${seat.marks} marks have a mark of the page in their colour (${seat.labs} on the page), the farthest ${seat.worst.toFixed(0)} px from it in a box of ${seat.px}`); }
     }
     if (want === 'pouch' || want === 'crosscap') {
       // (the two cone points of the pouch and cross-cap on the tips of the ball's two spikes)
@@ -15243,7 +15254,7 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   ok(seats.length === 0 && seatSaid.length === 8, 'on its figure, a sheet that moves there is laid on it point for point: each marked point of the four pillows and triangles stands on the tip of a spike as the Surface\'s own camera sees it, each corner of the four kaleidoscopes on a corner of the plate, and no tip or corner is left without one', seats.length ? seats.join('; ') : `(px apart at most: ${seatSaid.join(', ')})`);
   ok(coneSeats.length === 0 && coneSaid.length === 3, 'a plate with a cone on it (2∗22, 3∗3, 4∗2) is laid point for point too: the sheet\'s cone stands on the tip of the plate\'s cone and each of its corners on a corner of the plate, as the Surface\'s own camera sees them', coneSeats.length ? coneSeats.join('; ') : `(px apart at most: ${coneSaid.join(', ')})`);
   ok(coneWide.length === 0 && coneWideSaid.length === 3, 'and as that sheet comes up over the figure, before it moves, it is the plate\'s own outline and shows the side the figure shows: seen alone it is as wide and as tall as the figure was, within a twenty-fifth, covers as much within a fifth, and none of it is the sand of the sheet\'s other side (his notes of Tue 8 Dec 2026, 13:57 on 2∗22 and 14:30 on 4∗2: "the morphing from that surface to when I start folding, the morphing is kind of bad")', coneWide.length ? coneWide.join('; ') : `(px of the picture: ${coneWideSaid.join('; ')})`);
-  ok(beyond.length === 0 && beyondSaid.length === 4, 'and each of those marked points wears the colour of the page\'s own mark of that feature, which the page sets a little beyond the tip', beyond.length ? beyond.join('; ') : `(px from the page's mark, at most: ${beyondSaid.join(', ')})`);
+  ok(beyond.length === 0 && beyondSaid.length === 8, 'and each of those marked points wears the colour of the page\'s own mark of that feature, which the page sets a little beyond the tip', beyond.length ? beyond.join('; ') : `(px from the page's mark, at most: ${beyondSaid.join(', ')})`);
   const none = [];
   // (237 and 2223 stood in this list until Tue 8 Dec 2026: a hyperbolic pillow unfolds now, the section after this one;
   // and ∗532 until Thu 10 Dec 2026: a kaleidoscope of the sphere unfolds on a globe now, the section of that day;
@@ -19978,9 +19989,12 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
   // page's keys, which are grays. How wide and how tall it is, and how much of the box above the view's strip.
   // alone: the sheet with the page's figure put out of sight under it.)
   const inkOf = async (alone = false) => {
-    if (alone) await P.evaluate(() => { for (const id of ['c3', 'labels3']) { const el = document.getElementById(id); el.dataset.was = el.style.visibility; el.style.visibility = 'hidden'; } });
+    // (the page's marks are out of sight both times: each stands a little beyond its point, outside the outline that is
+    // measured here, and since Sat 12 Dec 2026 it has its feature's colour, where it was a gray and so no ink)
+    const away = alone ? ['c3', 'labels3'] : ['labels3'];
+    await P.evaluate((ids) => { for (const id of ids) { const el = document.getElementById(id); el.dataset.was = el.style.visibility; el.style.visibility = 'hidden'; for (const c of id === 'labels3' ? el.children : []) { c.dataset.was = c.style.visibility; c.style.visibility = 'hidden'; } } }, away);
     const shot = (await P.locator('#stage3').screenshot()).toString('base64');
-    if (alone) await P.evaluate(() => { for (const id of ['c3', 'labels3']) { const el = document.getElementById(id); el.style.visibility = el.dataset.was || ''; delete el.dataset.was; } });
+    await P.evaluate((ids) => { for (const id of ids) { const el = document.getElementById(id); for (const c of [el, ...(id === 'labels3' ? el.children : [])]) { c.style.visibility = c.dataset.was || ''; delete c.dataset.was; } } }, away);
     return P.evaluate(async (b64) => {
       const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
       const W = img.width, H = img.height, o = document.createElement('canvas'); o.width = W; o.height = H;
@@ -20260,9 +20274,12 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   let worstJump = 0, worstStep = 0;
   // (the picture's ink: what has a colour. alone: the sheet with the page's figure put out of sight under it.)
   const inkOf = async (alone = false) => {
-    if (alone) await P.evaluate(() => { for (const id of ['c3', 'labels3']) { const el = document.getElementById(id); el.dataset.was = el.style.visibility; el.style.visibility = 'hidden'; } });
+    // (the page's marks are out of sight both times: each stands a little beyond its point, outside the outline that is
+    // measured here, and since Sat 12 Dec 2026 it has its feature's colour, where it was a gray and so no ink)
+    const away = alone ? ['c3', 'labels3'] : ['labels3'];
+    await P.evaluate((ids) => { for (const id of ids) { const el = document.getElementById(id); el.dataset.was = el.style.visibility; el.style.visibility = 'hidden'; for (const c of id === 'labels3' ? el.children : []) { c.dataset.was = c.style.visibility; c.style.visibility = 'hidden'; } } }, away);
     const shot = (await P.locator('#stage3').screenshot()).toString('base64');
-    if (alone) await P.evaluate(() => { for (const id of ['c3', 'labels3']) { const el = document.getElementById(id); el.style.visibility = el.dataset.was || ''; delete el.dataset.was; } });
+    await P.evaluate((ids) => { for (const id of ids) { const el = document.getElementById(id); for (const c of [el, ...(id === 'labels3' ? el.children : [])]) { c.style.visibility = c.dataset.was || ''; delete c.dataset.was; } } }, away);
     return P.evaluate(async (b64) => {
       const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
       const W = img.width, H = img.height, o = document.createElement('canvas'); o.width = W; o.height = H;
@@ -24913,6 +24930,200 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 5);
+
+// (the Surface of one figure after another on a page that is open: by the address, as a step to the next surface goes)
+const toFigure = async (P, sig, more = '') => {
+  await P.evaluate((h) => { window.__figure = window.orbiflow.stage.pose; location.hash = h; }, `k=${encodeURIComponent(sig)}${more}&tab=surface&print=commas`);
+  await P.waitForFunction(() => window.orbiflow.stage.pose && window.orbiflow.stage.pose !== window.__figure, null, { timeout: 30000 });
+  await rest(P);
+};
+
+// ---- the corners of a mirror on the shape, each with the sign of its order. (∗642's three corners were three red balls
+// alike, one could not tell the 6 from the 4, and 532 had a sign at each point. His rule for the marks, Thu 3 Dec 2026:
+// "use crystallographic symbols ... to mark the location of those features"; and of Fri 11 Dec, 22:03: "if they're
+// behind, I shouldn't be able to see them")
+section('on the shape every corner of a mirror that one sees has the sign of its order beside it, in its feature\'s colour, and one behind the figure has none; a corner at infinity has none: plates, cups, tubes, bands, wedges and strips', async () => {
+  const err0 = errors.length, ipad = pickDevices('ipad-chrome')[0];
+  const { markPath } = await import(path.join(here, '..', 'src', 'marks.js')), { featuresOf, makeModel, parseSignature } = await import(path.join(here, '..', 'src', 'model.js')), { precoded } = await import(path.join(here, 'jets-list.mjs'));
+  const cornersOf = (s) => parseSignature(s).mirrors.flat().filter(Number.isFinite).sort((a, b) => a - b), cones = (s) => parseSignature(s).orders.filter(Number.isFinite).length;
+  // The class: every surface of the catalogue and of the chips with such a corner, and those he can type whose corners
+  // stand on a figure of another kind (two mirrors, a cup with several corners or on a handle, a band, a funnel)
+  const LIST = [...new Set([...precoded(), '*23*4', '*23*22', '*2i*3', '*23*i', '*23x', '*2ix', 'f*23', 'f*2i', '22*23i', '222*234', 'o*23', '*2345', '*234567', '*23i4', '*22ii', '*2i2i', '*222i', '*2i', '2*3i', '4*2i'])].filter((s) => cornersOf(s).length);
+  const shapes = Object.fromEntries([...new Set(LIST.flatMap(cornersOf))].map((n) => [n, markPath(n, 6)]));
+  // The eyes: as the page opens, from the side, from behind, from below, and as he held ∗∞∞∞
+  const EYES = { home: null, side: { az: 1.2, el: 0.15, zoom: 1, roll: 0 }, behind: { az: 2.75, el: 0.2, zoom: 1, roll: 0 }, below: { az: 0.5, el: -0.6, zoom: 1, roll: 0 }, his: { az: 1.267, el: 0.249, zoom: 1, roll: 1.346 } };
+  /**
+   * In the page: the figure drawn for each eye, and for each corner what the picture shows at its place (seen: the share of
+   * its bead that has its feature's colour, told by the shares of red, green and blue; edge: the figure ends so near it,
+   * a bead and a mirror's rail away) and the sign that stands for it: the nearest one of its order's shape in that
+   * colour, each sign once. over: the signs that are left.
+   */
+  const read = (P, eyes) => P.evaluate(([eyes, shapes]) => {
+    const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true }), home = { ...S.view }, out = {};
+    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), share = (d, i) => { const s = d[i] + d[i + 1] + d[i + 2] || 1; return [d[i] / s, d[i + 1] / s, d[i + 2] / s]; };
+    for (const [name, eye] of Object.entries(eyes)) {
+      S.expose(eye || home);
+      const box = c.getBoundingClientRect(), k = c.width / box.width;
+      o.width = c.width; o.height = c.height; g.drawImage(c, 0, 0);               // (the picture, once)
+      const signs = [...document.querySelectorAll('#labels3 .fig-label')].filter((el) => el.style.visibility !== 'hidden' && el.querySelector('svg')).map((el) => { const q = el.querySelector('svg').getBoundingClientRect(), l = el.getBoundingClientRect(); return { d: el.querySelector('path').getAttribute('d'), rgb: getComputedStyle(el.querySelector('svg')).fill.match(/[\d.]+/g).slice(0, 3).map(Number), at: [q.x + q.width / 2 - box.x, q.y + q.height / 2 - box.y], px: Math.min(q.width, q.height), name: el.textContent, inside: l.left >= box.left - 1 && l.right <= box.right + 1 && l.top >= box.top - 1 && l.bottom <= box.bottom + 1 }; });
+      const spots = S.cornersAt ? S.cornersAt().map((w) => {
+        const q = S.project(w.at), r = Math.max(...[[w.r, 0, 0], [0, w.r, 0], [0, 0, w.r]].map((v) => { const p = S.project([w.at[0] + v[0], w.at[1] + v[1], w.at[2] + v[2]]); return far([p.x, p.y], [q.x, q.y]); }));
+        const n = Math.max(1, Math.round(0.9 * r * k)), x0 = Math.round(q.x * k), y0 = Math.round(q.y * k), want = share(w.rgb || [0, 0, 0], 0);
+        const d = g.getImageData(x0 - n, y0 - n, 2 * n + 1, 2 * n + 1).data; let all = 0, mine = 0;
+        for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) { if (x * x + y * y > n * n) continue; all++; const i = 4 * ((y + n) * (2 * n + 1) + x + n), s = share(d, i); if (d[i + 3] > 60 && Math.abs(s[0] - want[0]) + Math.abs(s[1] - want[1]) + Math.abs(s[2] - want[2]) < 0.25) mine++; }
+        let edge = false;
+        for (let a = 0; a < 16 && !edge; a++) edge = g.getImageData(Math.round(x0 + 1.6 * r * k * Math.cos((a * Math.PI) / 8)), Math.round(y0 + 1.6 * r * k * Math.sin((a * Math.PI) / 8)), 1, 1).data[3] < 60;
+        return { order: w.order, rgb: w.rgb, at: [q.x, q.y], r, seen: mine / all, edge, sign: null };
+      }) : [];
+      const pairs = spots.flatMap((w, i) => signs.map((m, j) => ({ i, j, d: far(w.at, m.at), like: m.d === shapes[w.order] && !!w.rgb && m.rgb.every((v, e) => Math.abs(v - w.rgb[e]) <= 1) }))).filter((p) => p.like).sort((a, b) => a.d - b.d), used = new Set();
+      for (const p of pairs) if (!spots[p.i].sign && !used.has(p.j) && p.d < 70) { used.add(p.j); spots[p.i].sign = { d: p.d, px: signs[p.j].px, inside: signs[p.j].inside, name: signs[p.j].name }; }
+      out[name] = { spots, signs: signs.length, over: signs.length - used.size };
+    }
+    S.expose(home);
+    return out;
+  }, [eyes, shapes]);
+  // (a bead half behind an edge, or just behind the figure's own, is judged neither way)
+  const IN = 0.6, OUT = 0.02;
+  const judge = (sig, eye, r, bad, tally) => {
+    const want = cornersOf(sig), got = r.spots.map((w) => w.order).sort((a, b) => a - b);
+    if (String(want) !== String(got)) { bad.push(`${sig} (${eye}): ${got.length ? 'corners of orders ' + got : 'no corner'} told for ${want}, and ${r.signs} signs on the figure`); return; }
+    for (const w of r.spots) {
+      const say = `${sig} (${eye}): the ${w.order} at ${w.at.map(Math.round)}`;
+      if (w.seen >= IN) { tally.seen++; if (!w.sign) bad.push(`${say} is in sight and has no sign`); else { tally.far = Math.max(tally.far, w.sign.d - w.r); if (!(Math.abs(w.sign.px - 13) < 0.6 && w.sign.inside && w.sign.d < w.r + 24 + 9 * w.sign.name.length)) bad.push(`${say}: its sign is ${w.sign.px.toFixed(0)} px, ${w.sign.d.toFixed(0)} px from it${w.sign.inside ? '' : ', cut off by the box'}`); } }
+      else if (w.seen <= OUT && !w.edge) { tally.hid++; if (w.sign) bad.push(`${say} is behind the figure and has a sign ${w.sign.d.toFixed(0)} px from it`); }
+      else tally.half++;
+    }
+    if (r.over > cones(sig)) bad.push(`${sig} (${eye}): ${r.over} signs more than its corners, and it has ${cones(sig)} cone points`);
+  };
+  // And the names (his rule of Thu 3 Dec 2026: names only while cutting; the figure named its cone points and its cups then
+  // and no other corner). One at infinity has its name past the end that runs out there. As the page opens a plate shows all
+  // of its corners; on a tube or a band one may stand behind.
+  const names = async (P, sig, bad, tally) => {
+    const want = featuresOf(makeModel(sig)).filter((x) => x.kind === 'corner' || x.kind === 'ideal-corner');
+    if (!want.length) return;
+    const read = async (cutting) => { await P.evaluate((on) => window.orbiflow.setDecompose(on), cutting); await waitFrames(P, 3); return P.evaluate(() => {
+      const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
+      S.expose({ ...S.view });
+      const box = c.getBoundingClientRect(), k = c.width / box.width;
+      o.width = c.width; o.height = c.height; g.drawImage(c, 0, 0);
+      return { plate: S.pose.pieces.every((p) => p.plate), names: [...document.querySelectorAll('#labels3 .fig-label')].filter((el) => el.style.visibility !== 'hidden' && el.textContent.trim()).map((el) => {
+        const q = el.getBoundingClientRect(), w = Math.max(1, Math.round(q.width * k)), h = Math.max(1, Math.round(q.height * k)), d = g.getImageData(Math.round((q.left - box.left) * k), Math.round((q.top - box.top) * k), w, h).data; let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) on++;
+        return { text: el.textContent.trim(), rgb: getComputedStyle(el).color.match(/[\d.]+/g).slice(0, 3).map(Number), on: on / (w * h), inside: q.left >= box.left - 1 && q.right <= box.right + 1 && q.top >= box.top - 1 && q.bottom <= box.bottom + 1 };
+      }) };
+    }); };
+    const off = await read(false), on = await read(true);
+    if (off.names.length) bad.push(`${sig}: ${off.names.length} names with the scissors off`);
+    for (const x of want) {
+      const rgb = x.color.slice(1).match(/../g).map((h) => parseInt(h, 16)), own = on.names.filter((n) => n.text === x.name && n.rgb.every((v, e) => Math.abs(v - rgb[e]) <= 1));
+      if (own.length > 1 || (!own.length && on.plate)) bad.push(`${sig}: ${own.length} names ${x.name} (${x.key}) on the figure`);
+      if (own.length !== 1) { tally.behind++; continue; }
+      tally.names++;
+      if (!own[0].inside) bad.push(`${sig}: ${x.name} (${x.key}) is cut off by the box`);
+      if (x.kind === 'ideal-corner') { tally.ends++; if (own[0].on > 0.1) bad.push(`${sig}: ${x.name} (${x.key}) stands ${(100 * own[0].on).toFixed(0)} % on the figure`); }
+    }
+  };
+  {
+    const { ctx: xc, page: P } = await open({ ...contextOf(ipad), colorScheme: 'dark' }, 'k=532&tab=surface&print=commas', true, true);
+    const bad = [], tally = { seen: 0, hid: 0, half: 0, far: 0 }, wrong = [], named = { names: 0, ends: 0, behind: 0 };
+    let done = 0;
+    for (const sig of [...LIST, '*iii', '*iiii', '*iiiii', '*i*i', '*ix', '3*i', '2*ii', '*i|*', '*2|*i|*']) {
+      await toFigure(P, sig);
+      if (LIST.includes(sig)) { for (const [eye, x] of Object.entries(await read(P, EYES))) judge(sig, eye, x, bad, tally); done++; }
+      await names(P, sig, wrong, named);
+    }
+    ok(bad.length === 0 && done >= 60 && tally.seen > 600 && tally.hid > 20, `at the iPad's size, from five sides, on each of the ${LIST.length} surfaces with such a corner: one that is seen has the sign of its order, in its colour, as small as the cone points' (13 px, since he said of 16 that they were "too prominent", Thu 3 Dec 2026), within 24 of its bead (and the width of its name, where the scissors give it one), whole in the picture; one that the figure hides has none; and no sign stands for anything else`, bad.length ? `${bad.length} wrong: ${bad.slice(0, 6).join('; ')}` : `(${tally.seen} corners seen, ${tally.hid} hidden, ${tally.half} half behind an edge; a sign ${tally.far.toFixed(0)} px from its bead at most)`);
+    ok(wrong.length === 0 && named.names > 150 && named.ends > 30, 'while the scissors are on, and only then, every such corner has its feature\'s name too, in its colour, and a corner at infinity has its name past the end that runs out there', wrong.length ? `${wrong.length} wrong: ${wrong.slice(0, 6).join('; ')}` : `(${named.names} names, ${named.ends} of them at infinity; ${named.behind} behind a tube or a band)`);
+    await xc.close();
+  }
+  {
+    // (one of each kind of figure, at his devices' sizes, by day and by night)
+    const bad = [], said = [], tally = { seen: 0, hid: 0, half: 0, far: 0 };
+    for (const device of pickDevices('ipad-chrome,laptop,pixel-10')) for (const colorScheme of ['light', 'dark']) {
+      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas', true, true);
+      for (const sig of ['*642', '*532', '*22', '3*3', '33*23', '*23*4', '*23x', '*5.', '*22i', 'f*23', '*23i']) {
+        await toFigure(P, sig);
+        judge(sig, `${device.name}, ${colorScheme}`, (await read(P, { home: null })).home, bad, tally);
+      }
+      await xc.close();
+    }
+    ok(bad.length === 0 && tally.seen > 100, 'and so as the page opens at the iPad\'s size, the laptop\'s and the Pixel 10\'s, by day and by night, on one figure of each kind', bad.length ? `${bad.length} wrong: ${bad.slice(0, 6).join('; ')}` : `(${tally.seen} corners seen, ${tally.hid} hidden, ${tally.half} half behind an edge; a sign ${tally.far.toFixed(0)} px from its bead at most)`);
+  }
+  ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
+}, 50);
+
+// ---- an open funnel on the shape: a bell in its own colour. (His note of Fri 11 Dec 2026, 22:59: "on the FF surface is
+// kind of weird looking": a gray-lipped spool, the same at every Length, where fff's funnels were bells in their colours.
+// So were f∗, f∗23 and the half funnels of ∗|∗|∗; and fff's own names stood on its bells, orange on orange.)
+section('an open funnel is a bell in its own colour on every figure, with its name beside it while cutting, clear of it; ff is two of them, and its shape follows the Length', async () => {
+  const err0 = errors.length, ipad = pickDevices('ipad-chrome')[0];
+  const { featuresOf, makeModel, parseSignature } = await import(path.join(here, '..', 'src', 'model.js')), { precoded } = await import(path.join(here, 'jets-list.mjs'));
+  // The class: every surface of the catalogue with a funnel or a half funnel, and one he can type for each way they are drawn
+  const LIST = [...new Set([...precoded(), 'f*', 'fx', 'f*2', 'f*23', 'f*2i', 'f*2345', '*22|*', '*2|*|*', '*237|*', '*i|*|*', '*2i|*', '*|*|*|*', '22ff', 'of*', 'ofx', 'f2*3'])].filter((s) => { const g = parseSignature(s); return (g.funnels || 0) + (g.halfFunnels || 0) > 0; });
+  const funnelsOf = (s) => featuresOf(makeModel(s)).filter((x) => x.kind === 'funnel' || x.kind === 'halfFunnel' || x.funnelToo).map((x) => ({ key: x.key, name: x.name, rgb: x.color.slice(1).match(/../g).map((h) => parseInt(h, 16)) }));
+  // In the page: how much of the picture (css px) is in each funnel's colour, told by the shares of red, green and blue; the
+  // box of the figure; and each name, with the part of the ground under it that is in its own colour
+  const read = (P, want) => P.evaluate((want) => {
+    const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
+    S.expose({ ...S.view });
+    const box = c.getBoundingClientRect(), k = c.width / box.width, W = (o.width = c.width), H = (o.height = c.height);
+    g.drawImage(c, 0, 0);
+    const d = g.getImageData(0, 0, W, H).data, share = (a, i) => { const s = a[i] + a[i + 1] + a[i + 2] || 1; return [a[i] / s, a[i + 1] / s, a[i + 2] / s]; };
+    const like = (i, w) => { if (d[i + 3] < 200) return false; const s = share(d, i); return Math.abs(s[0] - w[0]) + Math.abs(s[1] - w[1]) + Math.abs(s[2] - w[2]) < 0.2; };
+    const shares = want.map((f) => share(f.rgb, 0)), px = want.map(() => 0), fig = [W, H, 0, 0];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = 4 * (y * W + x); if (d[i + 3] < 200) continue; if (x < fig[0]) fig[0] = x; if (x > fig[2]) fig[2] = x; if (y < fig[1]) fig[1] = y; if (y > fig[3]) fig[3] = y; for (let j = 0; j < want.length; j++) if (like(i, shares[j])) px[j]++; }
+    const names = [...document.querySelectorAll('#labels3 .fig-label')].filter((el) => el.style.visibility !== 'hidden' && el.textContent.trim()).map((el) => {
+      const q = el.getBoundingClientRect(), w = getComputedStyle(el).color.match(/[\d.]+/g).slice(0, 3).map(Number), s = share(w, 0); let all = 0, on = 0;
+      for (let y = Math.round((q.top - box.top) * k); y < (q.bottom - box.top) * k; y += 2) for (let x = Math.round((q.left - box.left) * k); x < (q.right - box.left) * k; x += 2) { if (x < 0 || y < 0 || x >= W || y >= H) continue; all++; if (like(4 * (y * W + x), s)) on++; }
+      return { text: el.textContent.trim(), rgb: w, on: all ? on / all : 1, inside: q.left >= box.left - 1 && q.right <= box.right + 1 && q.top >= box.top - 1 && q.bottom <= box.bottom + 1 };
+    });
+    return { px: px.map((n) => n / k / k), fig: fig.map((v) => v / k), names };
+  }, want);
+  const judge = (sig, r, want, bad, tally) => {
+    want.forEach((f, i) => {
+      tally.n++;
+      if (r.px[i] < 150) bad.push(`${sig}: ${r.px[i].toFixed(0)} px of ${f.name} (${f.key}) in its colour`);
+      const own = r.names.filter((n) => n.text === f.name && n.rgb.every((v, e) => Math.abs(v - f.rgb[e]) <= 1));
+      if (own.length !== 1) bad.push(`${sig}: ${own.length} names ${f.name} on the figure`);
+      else if (own[0].on > 0.12 || !own[0].inside) bad.push(`${sig}: ${f.name} stands ${own[0].inside ? (100 * own[0].on).toFixed(0) + ' % on what is in its own colour' : 'out of the picture'}`);
+    });
+  };
+  {
+    const { ctx: xc, page: P } = await open({ ...contextOf(ipad), colorScheme: 'dark' }, 'k=532&tab=surface&print=commas', true, true);
+    const bad = [], tally = { n: 0 };
+    for (const sig of LIST) {
+      await toFigure(P, sig);
+      await P.evaluate(() => window.orbiflow.setDecompose(true)); await rest(P);
+      judge(sig, await read(P, funnelsOf(sig)), funnelsOf(sig), bad, tally);
+    }
+    ok(bad.length === 0 && LIST.length >= 28 && tally.n >= 50, `at the iPad's size, on each of the ${LIST.length} surfaces with a funnel or a half funnel: every one of them is there in its feature's colour, and while the scissors are on its name stands beside it, in that colour and not on it`, bad.length ? `${bad.length} faults on ${tally.n} funnels: ${bad.slice(0, 8).join('; ')}` : `(${tally.n} funnels)`);
+    // (the Length: a thin waist between two trumpets, and a wide hoop. The picture holds still while it changes)
+    const tall = {};
+    for (const sig of ['ff', 'f*']) for (const L of [0.6, 2.4, 7]) { await toFigure(P, sig, `&c=${L}_0_1`); const { fig } = await read(P, []); tall[sig + L] = { h: fig[3] - fig[1], w: fig[2] - fig[0] }; }
+    const way = (s, L) => tall[s + L].h / tall[s + L].w, big = (s, L) => Math.hypot(tall[s + L].h, tall[s + L].w), say = Object.entries(tall).map(([k, v]) => `${k}: ${v.w.toFixed(0)} x ${v.h.toFixed(0)}`).join(', ');
+    ok(['ff', 'f*'].every((s) => way(s, 0.6) > 1.2 * way(s, 2.4) && way(s, 2.4) > 1.2 * way(s, 7)) && way('ff', 0.6) > 2 && way('ff', 7) < 1, 'ff is the surface at its own Length: the shorter its cut, the thinner its waist and the longer its two bells; and f∗ is the one half of it', `(${say})`);
+    ok(['ff', 'f*'].every((s) => [0.6, 7].every((L) => big(s, L) > 0.72 * big(s, 2.4) && big(s, L) < 1.3 * big(s, 2.4))), 'and it fills the picture alike at each of them', `(${say})`);
+    // (a tap, with the scissors on, on a bell; the middle of what is in its colour lies on it)
+    const took = [];
+    for (const [sig, key, at] of [['ff', 'c1+', [0.5, 0.12]], ['ff', 'c1-', [0.5, 0.85]], ['fx', 'c1', [0.15, 0.5]], ['*|*|*', 'c1', [0.5, 0.03]]]) {
+      await toFigure(P, sig); await P.evaluate(() => window.orbiflow.setDecompose(true)); await rest(P);
+      const { fig } = await read(P, []), b = await P.locator('#c3').boundingBox();
+      await P.mouse.click(b.x + fig[0] + at[0] * (fig[2] - fig[0]), b.y + fig[1] + at[1] * (fig[3] - fig[1])); await waitFrames(P, 3);
+      const { sel } = await state(P); if (String(sel) !== key) took.push(`${sig}: ${sel || 'nothing'} for ${key}`);
+    }
+    ok(took.length === 0, 'a tap on a bell of a tube, on the band of f× or on the skirt of a half funnel chooses it, as a tap on a ball\'s bell does', took.join('; '));
+    await xc.close();
+  }
+  {
+    const bad = [], tally = { n: 0 };
+    for (const device of pickDevices('ipad-chrome,laptop,pixel-10')) for (const colorScheme of ['light', 'dark']) {
+      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas', true, true);
+      for (const sig of ['ff', 'f*', 'fx', 'f*23', '*|*|*', 'fff']) { await toFigure(P, sig); await P.evaluate(() => window.orbiflow.setDecompose(true)); await rest(P); judge(`${device.name}, ${colorScheme}: ${sig}`, await read(P, funnelsOf(sig)), funnelsOf(sig), bad, tally); }
+      await xc.close();
+    }
+    ok(bad.length === 0 && tally.n === 66, 'and so at the iPad\'s size, the laptop\'s and the Pixel 10\'s, by day and by night, on one figure of each kind', bad.length ? `${bad.length} faults on ${tally.n} funnels: ${bad.slice(0, 6).join('; ')}` : `(${tally.n} funnels)`);
+  }
+  ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
+}, 20);
 
 section('dark', async () => {
   const { ctx, page } = await open({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=2345');
