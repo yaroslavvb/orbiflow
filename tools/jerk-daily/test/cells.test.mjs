@@ -377,11 +377,14 @@ test('used cells: the window is the 7 days to toMs; with no mark on any episode 
   const s1 = TO - 30 * HOUR;
   const eps = [
     { id: 1, ts: s1, devKey: 'm5', sess: 'a', host: 'github-pages', app: 'orbiflow', sig: '3333', print: 'jets', chart: 'disc', act: 'drag', frames: 100, url: 'k=3333&print=jets&chart=disc' },
-    { id: 2, ts: s1 + 60_000, devKey: 'm5', sess: 'a', host: 'github-pages', app: 'orbiflow', sig: '3333', print: 'jets', chart: 'disc', act: 'ambient', frames: 5000, url: 'k=3333&print=jets&chart=disc&z=2' },
-    { id: 3, ts: s1 + 60_000, devKey: 'm5', sess: 'b', host: 'github-pages', app: 'orbiflow', sig: '4*2', print: 'jets', chart: 'plane', act: 'ambient', frames: 9000, url: 'k=4*2&print=jets&chart=plane' },
+    { id: 2, ts: s1 + 59_999, devKey: 'm5', sess: 'a', host: 'github-pages', app: 'orbiflow', sig: '3333', print: 'jets', chart: 'disc', act: 'ambient', frames: 5000, url: 'k=3333&print=jets&chart=disc&z=2' },
+    { id: 3, ts: s1 + 59_999, devKey: 'm5', sess: 'b', host: 'github-pages', app: 'orbiflow', sig: '4*2', print: 'jets', chart: 'plane', act: 'ambient', frames: 9000, url: 'k=4*2&print=jets&chart=plane' },
   ];
   const { cells, out } = C.usedCells({ episodes: eps, config: BASE, toMs: TO });
   assert.equal(out.unattended, 1, 'a session with no hand on it');
+  const boundary = C.usedCells({ episodes: [eps[0], { ...eps[1], ts: s1 + 60_000 }], config: BASE, toMs: TO });
+  assert.equal(boundary.out.unattended, 1, 'a full minute after the last interaction is unattended');
+  assert.equal(boundary.cells[0].frames, 100);
   assert.deepEqual(cells.map((c) => c.cell), ['hyperbolic · jets · disc · play@4']);
   assert.equal(cells[0].frames, 5100);
   assert.equal(cells[0].hash, 'k=3333&print=jets&chart=disc&z=2&rate=4&play=1', 'the longest attended episode\'s address');

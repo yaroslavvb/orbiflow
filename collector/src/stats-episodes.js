@@ -195,6 +195,9 @@ export function rowToEpisode(row, deviceMap = null, { compact = false, geoMap = 
     totalPops: Number(row.total_pops || 0),
     popReadbacks: Number(row.pop_readbacks ?? parsedFidelity.readbacks ?? 0),
     maxPopScore: Number(row.max_pop_score ?? parsedFidelity.maxScore ?? 0),
+    // Ingest historically wrote “sharp” into the JSON even when neither grade was sent.
+    // Preserve legacy fields while distinguishing that default from a measured grade.
+    ...(!row.fid_grade && !row.fid_worst_grade ? { fidGradeReported: false } : {}),
     fidGrade: row.fid_grade || parsedFidelity.grade || '',
     fidWorstGrade: row.fid_worst_grade || parsedFidelity.worstGrade || row.fid_grade || '',
     fidPpt,

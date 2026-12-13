@@ -8,8 +8,8 @@
 //   2. Caches up to 6 baked cubemaps (3 on phones) in an LRU texture pool keyed by orbifold/print/theme
 //      (independent of chart & zoom), making globe <-> stereo <-> peirce switches and orbifold revisits 0.0 ms.
 //   3. Renders ALL 3 spherical charts (globe, stereo, peirce) directly on the GPU from the same cubemap:
-//      4x RGSSAA at rest, a 2-pass SO(3) shutter on 3D Globe (30..132 moments, evenly along the step from the
-//      pose of the frame before to this one; tight 12-gon mesh), and a single-pass shutter over the same step on
+//      4x RGSSAA at rest. On the globe sample the turn directly, in the visible 12-gon, using the 2-pass SO(3)
+//      shutter for long turns (30..132 moments, evenly along the previous step). Single-pass over the same step on
 //      Stereographic & Peirce Quincuncial.
 //   4. Parallel 2-pass shader compilation + 1x1 scissor PSO pre-warm at rest eliminate first-drag stalls.
 
@@ -98,6 +98,26 @@ export function chooseSphereBlurPlan(travelPx, { lowTier = false } = {}) {
   if (travelPx >= 9) return { passes: 2, n1: 9, n2: 10, effective: 90 };
   if (travelPx >= 4) return { passes: 2, n1: 7, n2: 8, effective: 56 };
   return { passes: 2, n1: 5, n2: 6, effective: 30 };
+}
+
+// A short turn fits into one native-resolution pass at a pitch of at
+// most half a backing pixel, including on a high-DPR panel. Longer turns
+// use the factored plan above so the moments never grow widely spaced.
+export function directSphereTaps(travelPx, dpr) {
+  const pixels = travelPx * dpr;
+  return travelPx >= 0.75 && pixels <= 12 ? Math.max(8, 4 * Math.ceil(0.5 * pixels)) : 0;
+}
+
+// The four spatial samples of the sharp image take consecutive moments
+// of the turn. Each then advances by four moments in canonical space.
+// Compute these rotations once a frame, independently of its pixel count.
+export function directSphereRotations(viewS, viewT, omega, T, taps) {
+  const dt = T / taps;
+  const turn = t => rodriguesSO3(omega.wx * t, omega.wy * t, omega.wz * t);
+  const pitch = turn(dt);
+  const first = [mulSO3(viewT, turn(0.5 * dt))];
+  for (let i = 1; i < 4; i++) first.push(mulSO3(first[i - 1], pitch));
+  return { first, stride: mulSO3(mulSO3(viewT, turn(4 * dt)), viewS) };
 }
 
 /**
@@ -1082,10 +1102,13 @@ const GLOBE_COMPOSITE_GLSL = `
   outC = vec4(rimSrgb * rimLine, rimLine) + outC * (1.0 - rimLine);
   o = outC;`;
 
-// Pure 3D Globe Rest / Sharp shader: 4-tap RGSSAA directly from mipmapped SRGB8_ALPHA8 cubemap.
+// 3D Globe: 4-tap RGSSAA at rest or the shutter directly from the mipmapped SRGB8_ALPHA8 cubemap.
 // Kept separate from PEIRCE_GLSL so initial 3D Globe load compiles in < 5 ms (no Jacobi theta trig loops!).
 const SPHERE_REST_FS = `${GLSL_HEAD}uniform samplerCube uCube;
 uniform mat3 uViewT;       // V^T: screen S^2 -> canonical S^2
+uniform mat3 uFirstCan[4];
+uniform mat3 uStrideCan;
+uniform int uTaps;
 uniform vec2 uCenter;      // (cx, H - cy) Y-up CSS px
 uniform float uRpx;
 uniform vec2 uCssSize;
@@ -1099,7 +1122,7 @@ out vec4 o;
 ${GLOBE_SHADE_GLSL}
 ${SPHERE_SAMPLE_GLSL}
 
-vec3 sampleGlobeAt(vec2 cssPos) {
+vec3 globePoint(vec2 cssPos) {
   vec2 q = (cssPos - uCenter) / uRpx;
   float r2 = dot(q, q);
   if (r2 >= 0.9999) {
@@ -1107,12 +1130,30 @@ vec3 sampleGlobeAt(vec2 cssPos) {
     r2 = dot(q, q);
   }
   vec3 p = vec3(q.x, q.y, sqrt(max(0.0, 1.0 - r2)));
-  return sampleSphere(uViewT * p);
+  return p;
 }
+
+vec3 sampleGlobeAt(vec2 cssPos) { return sampleSphere(uViewT * globePoint(cssPos)); }
 
 void main() {${GLOBE_RIM_COV_GLSL}
   float px = 1.0 / max(1.0, uDpr);
-  vec3 rgbLin = ${rgss4('sampleGlobeAt')};
+  vec3 rgbLin;
+  if (uTaps > 0) {
+    const vec2 offset[4] = vec2[4](vec2(0.375, 0.125), vec2(-0.375, -0.125),
+                                   vec2(-0.125, 0.375), vec2(0.125, -0.375));
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec3 q = uFirstCan[i] * globePoint(cssPos + offset[i] * px);
+      for (int j = 0; j < 24; j += 4) {
+        if (j >= uTaps) break;
+        acc += sampleSphere(q);
+        q = uStrideCan * q;
+      }
+    }
+    rgbLin = acc / float(uTaps);
+  } else {
+    rgbLin = ${rgss4('sampleGlobeAt')};
+  }
   rgbLin = applyGlobeLighting(rgbLin, cssPos, uCenter, uRpx, uHiTintLin, uDark);${GLOBE_COMPOSITE_GLSL}
 }`;
 
@@ -1576,6 +1617,8 @@ export function createSphereCubemapPass(gl, emptyVao) {
   let blurTurn = 0;
 
   const viewTMat = new Float32Array(9);
+  const firstMats = new Float32Array(4 * 9);
+  const firstViews = Array.from({ length: 4 }, (_, i) => firstMats.subarray(i * 9, i * 9 + 9));
   const startMat = new Float32Array(9);
   const stepMat = new Float32Array(9);
   const pass2StartMat = new Float32Array(9);
@@ -2655,8 +2698,9 @@ export function createSphereCubemapPass(gl, emptyVao) {
 
     // Pre-warm motion PSOs & tmpFbo once on first static sphere load to eliminate 50+ ms first-drag stall on Metal.
     if (!warmed) {
-      const sideWarm = Math.min(Math.min(2048, maxTmpSide), Math.max(384, Math.round(2 * Rpx * dpr * rMax)));
-      warmMotionPipelines(sideWarm, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr);
+      // Only a single pixel is touched. Allocate the real target on the
+      // first long turn, when its required size is known.
+      warmMotionPipelines(64, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr);
     }
 
     gl.disable(gl.DEPTH_TEST);
@@ -2665,14 +2709,15 @@ export function createSphereCubemapPass(gl, emptyVao) {
     gl.disable(gl.BLEND);
     gl.bindVertexArray(emptyVao);
 
-    // 3D Globe (chartId === 0): 2-pass SO(3) shutter over the step when moving, else 4x RGSSAA with tight 12-gon mesh
+    // 3D Globe (chartId === 0): SO(3) shutter or 4x RGSSAA at rest.
     if (chartId === 0) {
       const plan = globePlan;
       // Circumscribed regular 12-gon radius: R / cos(pi/12) + 3 px AA margin
       const meshR = (Rpx + 3.0) * 1.036;
       const useMesh = meshR < 0.88 * Math.hypot(W, H) ? 1 : 0;
 
-      if (plan.passes === 2) {
+      const taps = directSphereTaps(globeTravelPx, dpr);
+      if (plan.passes === 2 && !taps) {
         const T = effTentT;
         // View-centered stereographic box so deep zoom (z = 2..8) uses full 2048x2048 tmpFbo density
         // across the visible viewport instead of wasting 99% of tmpFbo outside the screen!
@@ -2749,7 +2794,13 @@ export function createSphereCubemapPass(gl, emptyVao) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, cubeTex);
       gl.uniform1i(restP.u.uCube, 0);
-      gl.uniformMatrix3fv(restP.u.uViewT, false, viewTMat);
+      gl.uniform1i(restP.u.uTaps, taps);
+      if (taps) {
+        const { first, stride } = directSphereRotations(viewS, viewT, omega, effTentT, taps);
+        for (let i = 0; i < 4; i++) toColMajor3(first[i], firstViews[i]);
+        gl.uniformMatrix3fv(restP.u.uFirstCan, false, firstMats);
+        gl.uniformMatrix3fv(restP.u.uStrideCan, false, toColMajor3(stride, stepMat));
+      } else gl.uniformMatrix3fv(restP.u.uViewT, false, viewTMat);
       gl.uniform2f(restP.u.uCenter, cx, cyUp);
       gl.uniform1f(restP.u.uRpx, Rpx);
       gl.uniform2f(restP.u.uCssSize, W, H);
@@ -2765,10 +2816,10 @@ export function createSphereCubemapPass(gl, emptyVao) {
       gl.bindVertexArray(null);
 
       return {
-        blurActive: false,
-        blurPasses: 0,
-        blurTaps: 0,
-        effectiveTaps: 4,
+        blurActive: taps > 0,
+        blurPasses: taps ? 1 : 0,
+        blurTaps: taps,
+        effectiveTaps: taps || 4,
         blurJitter: false,
         marksInTex,
         bakeCount,

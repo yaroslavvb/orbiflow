@@ -43,6 +43,22 @@ decision of the same day (*"The API should keep addresses and locations"*).
 - `DELETE /api/episodes?confirm=1` — delete all or filtered (`id`, `device`, `deviceName`, `beforeTs`) episodes and prune orphaned devices; takes the key (below)
 
 
+## During use
+
+The dashboard and the agent brief lead with `kpis.interaction`. The existing totals and tables keep every
+matching episode. The collector applies the selected filters first. An episode qualifies if it contains input
+or ends less than 60 seconds after an input episode on the same device, app and session. Without a session ID,
+episodes on the same device and app share a window. An episode's end time approximates the time of the input.
+Play and ambient activity alone never renew the minute. An unfocused page qualifies only when framed or being
+hidden. Missing focus counts as before. Sleeping pages are excluded.
+
+`skipRatePer1kFrames` uses the selected episodes' reported skips and frames. `blurryPct` uses the worst
+reported grade per episode with frames and a known grade. Soft episodes are listed separately. Rates are null
+when their denominator is zero. In exports, `fidGradeReported: false` distinguishes a missing grade from
+the legacy JSON default of “sharp”. Old exports without this distinction cannot be corrected from JSON alone.
+The daily report uses the same interaction rule, carries the previous minute
+across the day boundary, and keeps its device-specific skip basis and exclusions.
+
 ## What a read costs
 
 The store counts every row a question looks at, not the rows it answers with, against 5 million a day (the day turns

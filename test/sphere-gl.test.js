@@ -8,6 +8,8 @@ import {
   logSO3,
   sphereDeltaOmega,
   chooseSphereBlurPlan,
+  directSphereTaps,
+  directSphereRotations,
   traceSphereRibbonOnFace,
   buildDashedRibbons,
 } from '../src/sphere-gl.js';
@@ -95,6 +97,30 @@ test('sphere-gl: the moving globe\'s two passes lay n1 * n2 moments at equal dis
   // the stereographic and Peirce views' one pass: a moment in each of uTaps equal parts of the step, none ahead of it
   assert.ok(src.includes('float u = (float(j) + ph) * invT;'), 'the one-pass views lay their moments over [0, 1] of the step');
   assert.ok(!src.includes('float u = -0.5 + 2.0 * s;') && !src.includes('1.0 - abs(u - 0.5)'), 'and no longer a tent over [-0.5, 1.5]');
+});
+
+test('sphere-gl: a direct turn covers the step at half-pixel pitch with all four spatial samples', () => {
+  const view = rodriguesSO3(0.71, -0.62, 0.1), viewT = transpSO3(view);
+  const omega = { wx: -1.1, wy: 0.77, wz: -0.19 };
+  for (const dpr of [1, 2, 2.25, 2.44, 3]) {
+    assert.equal(directSphereTaps(0.749, dpr), 0);
+    assert.equal(directSphereTaps(12.01 / dpr, dpr), 0);
+    for (const travel of [0.75, 1.2, 3.0879, 4.01 / dpr, 7 / dpr, 10 / dpr, 12 / dpr]) {
+      const taps = directSphereTaps(travel, dpr);
+      assert.ok(taps >= 8 && taps <= 24 && taps % 4 === 0);
+      assert.ok(travel * dpr / taps <= 0.5);
+      for (const T of [0, 1 / 120, 1 / 60, 2 / 60]) {
+        const { first, stride } = directSphereRotations(view, viewT, omega, T, taps);
+        for (let i = 0; i < taps; i++) {
+          const t = (i + 0.5) * T / taps;
+          const exact = mulSO3(viewT, rodriguesSO3(omega.wx * t, omega.wy * t, omega.wz * t));
+          const j = i % 4;
+          assert.ok(exact.every((x, k) => Math.abs(first[j][k] - x) < 1e-12));
+          first[j] = mulSO3(stride, first[j]);
+        }
+      }
+    }
+  }
 });
 
 test('sphere-gl: chooseSphereBlurPlan always produces coprime 2-pass tap pairs (n1, n1 + 1) with 30..132 effective moments', () => {

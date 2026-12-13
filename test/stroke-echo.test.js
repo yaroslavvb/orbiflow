@@ -146,9 +146,9 @@ test('the loop lays them by the Jets\' clock: the engine is wired', async () => 
   const fs = await import('node:fs'), path = await import('node:path'), url = await import('node:url');
   const src = fs.readFileSync(path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..', 'src', 'fluid-loop.js'), 'utf8');
   assert.ok(src.includes('echoBrushSplats(splats, stroke);') && src.includes('strokeEchoes(fluidDomain, splats)'), 'a stroke\'s splats are planned as they are laid');
-  assert.ok(src.includes('strokeRound.add(splats, plan, jetClock, strokePeriod(tc), stroke,') && src.includes('strokeRound.feed(jetClock, (s) => fluidGL.queueSplat(s))'), 'and fall due by the Jets\' own clock, which the period is counted on');
-  assert.ok(ECHO_STEP <= 16, 'a few a step, so that the engine\'s 64 splats a step are never overrun by a stroke\'s copies');
-  assert.ok(/jetClock \+= dt;\s*feedBrushEchoes\(\);/.test(src), 'fed at every step of that clock');
+  assert.ok(src.includes('strokeRound.add(splats, plan, jetClock, strokePeriod(tc), stroke,') && src.includes('strokeRound.feed(jetClock, (s) => fluidGL.queueSplat(s), dt)'), 'and fall due by the Jets\' own clock, which the period is counted on');
+  assert.ok(ECHO_STEP <= 16, 'a bounded ordinary step at 60 Hz');
+  assert.ok(/feedBrushEchoes\(dt\);\s*jetClock \+= dt;/.test(src), 'fed at every step of that clock');
   assert.equal(src.split('strokeRound.clear();').length - 1, 2, 'dropped when the piece they were laid out in goes, and when its clock begins again');
   assert.ok(src.includes('strokeRound.hand(slot - Math.max(0, SPARK_EMITTERS - BRUSH_SLOTS), laid, jetClock);'), 'the hand\'s own sparks are known to what picks a copy\'s emitter');
   assert.ok(!/delete echo\.spark/.test(src), 'a copy keeps the sparks of its stroke');

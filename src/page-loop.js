@@ -15,6 +15,7 @@ import { I3, apply } from './hyp.js';
 import { keyOf, areaOfState } from './tree.js';
 import { genLog, genIsZero, psuMaxTravel, buildPlaneLattice, eI, eMul, eLog, eIsId } from './vendor/motion/motion-60hz.js';
 import { psuI, psuMul, psuInv } from './vendor/psu.js';
+import { rampedMotion } from './chain-gl-geom.js';
 import { modelOf } from './flat.js';
 import { modelOfEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
@@ -213,6 +214,9 @@ export function createPageLoop(deps) {
   let bareFluidRimKey = '';
   let lastFrameReproj = false;
   let lastFrameBlurred = false;
+  // A paused view stays fixed. For Voronoi, shorten the last actual
+  // exposure over a few draws instead of sharpening every line at once.
+  let playExposure = null;
   let frameDrawCount = 0;
   let blurredDrawCount = 0;
   let slideSettleFrames = 0;
@@ -849,13 +853,18 @@ export function createPageLoop(deps) {
     const strandsOnly = cellTooLarge || (decomposing && (m.kind === 'E'
       ? isWallpaper && activeEuclidChart() === 'plane'
       : m.kind === 'H' && !symPainted && !!m.st.cuts && Object.keys(m.st.cuts).length > 0 && !manyFigures()));
-    const useDomainGLNow = domainGLSupported && !strandsOnly && (
-      (!rest && !zoomStretchedDom)
+    // The Voronoi of the hyperbolic plane and of the flat one goes by one rule under Play, in its last exposure and at
+    // rest (n-1208-141348: "3333's Voronoi animation pops when paused"). On the half-plane the folding painter magnifies
+    // the lines near the top, where the other one caps them at a fixed width on the screen, and it has no marks there: so
+    // it draws the half-plane without marks, and the other one the half-plane with them.
+    const steadyVoronoi = print.kind === 'chain' && (m.kind === 'H' || chartNow === 'plane');
+    const useDomainGLNow = domainGLSupported && !strandsOnly && (symPainted || (steadyVoronoi
+      ? isDomainGLCrisp || (chartNow === 'uhp' && !marksOn())
+      : (!rest && !zoomStretchedDom)
       || (movingOverlay && !zoomStretchedDom)
       || (allowFiguredRest && isDomainGLCrisp)
-      || symPainted
       || (m.kind === 'E' && activeEuclidChart() !== 'plane')
-    );
+    ));
     const sharpAnchor = getSharpAnchor();
     if (
       !useDomainGLNow &&
@@ -1323,6 +1332,10 @@ export function createPageLoop(deps) {
       if (skipLog && typeof skipLog.noteFrameRendered === 'function') skipLog.noteFrameRendered();
       if (blurNow) blurredDrawCount++;
       lastFrameBlurred = blurNow || fstate.fluidShutNow;
+      if (!blurNow) playExposure = null;
+      else if (!still && shown2() && playCtrl.getPlay()?.kind === 'go' && getPrint().kind === 'chain' && fstate.motion) {
+        playExposure = { model: getModel(), chart: activeChart(), motion: fstate.motion, t };
+      }
 
       const fluidActiveNow = fluid.isRunning();
       const activeDraw = fstate.didMove || fstate.zoomChanged || (shown2() && (fstate.hadSlide || fstate.hadPhase)) || (shown2() && (fstate.restSnap || lodGov.justRestored)) || fstate.fluidRunning;
@@ -1450,6 +1463,14 @@ export function createPageLoop(deps) {
     const heldGrace = disc.holding() && (performance.now() - getMovedAt() < 48);
     fstate.restSnap = !didMove && !fstate.zoomChanged && !heldGrace && (lastFrameBlurred || lastFrameReproj || lodGov.justRestored);
     if (fstate.restSnap) resetLodGov();
+    if (playExposure && !playing) {
+      const age = (t - playExposure.t) / 100;
+      if (age > 0 && age < 1 && fstate.restSnap && lastFrameBlurred && !swiping && !gliding &&
+          !disc.hasHand() && !fstate.hadSlide && !fstate.hadPhase && shown2() && getPrint().kind === 'chain' &&
+          playExposure.model === m && playExposure.chart === activeChart()) {
+        fstate.motion = rampedMotion(playExposure.motion, (1 - age) ** 2 * (1 + 2 * age));
+      } else playExposure = null;
+    }
   }, { order: 10, perfSpan: false });
 
   loop.registerStage('pane.sync', (ctx) => {

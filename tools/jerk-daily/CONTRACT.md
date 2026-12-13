@@ -103,9 +103,11 @@ disk, not from the worker, whose daily read budget other sessions share.
   viewport's two numbers is in the list).
 - `viewKey(ep) -> string`: `"<sig> · <print> · <chart>"`, missing parts left out (`"23∞ · chain · disc"`).
 - `annotateAttended(slimEpisodes, config) -> the same array`, with `ep.attended` and `ep.hand` set.
-  - Attended means a hand action in the episode, or in an episode of the same page session that ended at most 5
-    minutes before it (`ATTENDED_WINDOW_MS`), and the page watched when it flushed.
-  - Annotate a day together with the 5 minutes before it.
+  - Attended means a hand action in the episode, or in an episode of the same page session that ended less than 60
+    seconds before it (`ATTENDED_WINDOW_MS`), and the page watched when it flushed.
+  - Annotate a day together with the minute before it.
+  - Each device’s `attendedQuality` holds `gradedEpisodes`, `blurryEpisodes` and `softEpisodes` on its scored basis.
+    Use the worst known grade per attended episode with frames. Missing grades contribute to none of these counts.
 - `basisOf(ep) -> 'handover'|'shown'`: how the page counted the episode's skips.
 - `hostClass(ep) -> 'pages'|'spacesheep'|'other'`:
   - from `ep.host` (`github-pages`, `spacesheep`) or the page address;
@@ -379,7 +381,9 @@ Play at ×4 in headless Chrome, read on the page's own meters (DESIGN-v3 §6c, �
 - `fixQueue(summary, config) -> FixItem[]`: `{rank, title, devKey, view, evidence, prompt}`. The `prompt` is a
   paste-ready instruction for an agent session: what, where, the exact page address, the evidence, how to verify on
   the device, and a link back to the note it answers.
-- `rollHistory(history, summary) -> history` (keep 60 days).
+- `rollHistory(history, summary) -> history` (keep 60 days). The aggregate, summary and history day carry
+  `attendedWindowMs`. Live trends and regressions compare days with the same window. Unstamped attended
+  days used five minutes. Older results remain in the daily table.
 
 Summary: `{date, generatedAt, episodes, builds, devices: {<devKey>: DeviceSummary}, views, notes, blindSpots, regressions, fixQueue, excluded, pages, labs, labPrev, recheck, live, main, cells, requests, play4x, leak, telemetry, run}` (v3 adds `pages`, `requests`, `play4x` and `leak`).
 - `builds`: `{live, tested, resolved, staleHours, stale: {<devKey>: share}, offMain, staleNotes, staleRef: 'newest'|'main'}`.

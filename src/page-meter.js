@@ -8,7 +8,7 @@ import { protoStats as sceneStats } from './pattern.js';
 import { QUALITY_MARKS, COUNT_DIGITS, countParts, placeLine } from './meter-line.js';
 import { createProbeReader } from './canvas-probe.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
-import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, screenRateNote, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
+import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
 import { createScreenLink } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam } from './skip-log-format.js';
@@ -640,7 +640,7 @@ export function createPageMeter(deps) {
   syncMon.setTrust(syncByShown());
 
   const screenLink = createScreenLink({
-    onHeld: (t, n, how) => { const counted = syncMon.screen(t, n, how); if (counted) syncChanged(); return counted; },
+    onHeld: (t, n, how, hz) => { const counted = syncMon.screen(t, n, how, hz); if (counted) syncChanged(); return counted; },
     onChange: () => { metaDirty = true; paintLatency(true); syncLatencyMeta(); },
   });
 
@@ -750,6 +750,9 @@ export function createPageMeter(deps) {
     const fps = fmtFps(rate);
     const fpsTone = st.n === 0 ? 'faint' : rate < 0.45 * full ? 'bad' : rate < 0.85 * full ? 'warn' : 'ink';
     const sm = syncMark(synced, now);
+    // Label the evidence beside the count, even when it is zero. If screen
+    // misses were already recorded, retain them and say observation stopped.
+    const scope = pageTimingOnly(synced) ? (synced.screenSkips > 0 ? ' (screen off)' : ' (page)') : '';
     const skips = sm.skips || '0 skips', skipTone = sm.skips ? sm.skipTone : st.n === 0 ? 'faint' : 'muted';
     const scr = screenHz(), hz = String(Math.round(scr.hz)), hzTone = scr.sure ? 'muted' : 'faint';
     const fidSt = fidelity.get();
@@ -759,12 +762,12 @@ export function createPageMeter(deps) {
     const ghost = fm.ghostText || '', ghostTone = ghost ? fm.ghostTone : 'muted';
     const quality = qualityName(), qualityTone = qualityNow && qualityNow.tier > 0 ? 'ink' : 'muted';
     return {
-      fps, fpsTone, hz, hzTone, screenHz: scr.hz, skips, skipTone, screens: sm.skips ? sm.screens : '', sm,
+      fps, fpsTone, hz, hzTone, screenHz: scr.hz, skips, skipTone, scope, screens: sm.skips ? sm.screens : '', sm,
       pops, popTone, grade, gradeTone,
       ghostFrames: fm.ghostFrames, ghost, ghostTone,
       ghostGrade: fm.ghostGrade, ghostScore: fm.ghostScore, ghostMax: fm.ghostMax, lastGhostAt: fm.lastGhostAt,
       quality, qualityTone,
-      text: `${fps} fps · ${hz} Hz · ${skips}${sm.skips && sm.screens ? `, ${sm.screens}` : ''} · ${pops} · ${grade}${ghost ? ` · ${ghost}` : ''}${quality ? ` · ${QUALITY_MARKS[quality] || quality}` : ''}`,
+      text: `${fps} fps · ${hz} Hz · ${skips}${scope}${sm.skips && sm.screens ? `, ${sm.screens}` : ''} · ${pops} · ${grade}${ghost ? ` · ${ghost}` : ''}${quality ? ` · ${QUALITY_MARKS[quality] || quality}` : ''}`,
     };
   }
 
@@ -775,7 +778,7 @@ export function createPageMeter(deps) {
     let f = meterFace(performance.now());
     if (as) f = { ...f, ...as, sm: { ...f.sm, ...(as.sm || {}) } };
     const sm = f.sm;
-    const key = `${f.fps}|${f.fpsTone}|${f.hz}|${f.hzTone}|${f.skips}|${f.skipTone}|${f.screens}|${f.pops}|${f.popTone}|${f.grade}|${f.gradeTone}|${f.ghost || ''}|${f.ghostTone || ''}|${f.quality}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
+    const key = `${f.fps}|${f.fpsTone}|${f.hz}|${f.hzTone}|${f.skips}|${f.scope}|${f.skipTone}|${f.screens}|${f.pops}|${f.popTone}|${f.grade}|${f.gradeTone}|${f.ghost || ''}|${f.ghostTone || ''}|${f.quality}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
     lastMeterPaint = now;
     if (!force && key === lastMeterKey) return;
     lastMeterKey = key;
@@ -803,15 +806,19 @@ export function createPageMeter(deps) {
     /** The line's parts: with the word of the sharpness or without it, the counts in their slots or as wide as they are. */
     const partsOf = (withGrade, withSlots) => {
       const digits = withSlots ? COUNT_DIGITS : 0;
-      const list = [[f.fps, 1, meterPal[f.fpsTone], 3], [' fps', 0, mu], [' · ', 0, mu], [f.hz, 1, meterPal[f.hzTone], 3], [' Hz', 0, mu], [' · ', 0, mu], [skipN, 1, meterPal[f.skipTone], digits], [skipWord, 1, meterPal[f.skipTone]]];
+      // At phone widths reserve the same gaps at zero and at 999.
+      // Use hair spaces around the dots before giving up a number slot.
+      const separator = f.scope && !sm.ring && !f.screens && fpsW < 380 ? '\u200a·\u200a' : ' · ';
+      const list = [[f.fps, 1, meterPal[f.fpsTone], 3], [' fps', 0, mu], [separator, 0, mu], [f.hz, 1, meterPal[f.hzTone], 3], [' Hz', 0, mu], [separator, 0, mu], [skipN, 1, meterPal[f.skipTone], digits], [skipWord, 1, meterPal[f.skipTone]]];
+      if (f.scope && !sm.ring) list.push([f.scope, 0, mu]);
       if (f.screens) list.push([', ', 0, mu], [f.screens, 0, meterPal.screen]);
-      list.push([' · ', 0, mu], [popN, 1, popPaint, digits], [popWord, 1, popPaint]);
-      if (withGrade) list.push([' · ', 0, mu], [f.grade, 0, meterPal[f.gradeTone || 'muted'], ['sharp', 'soft', 'blurry']]);
+      list.push([separator, 0, mu], [popN, 1, popPaint, digits], [popWord, 1, popPaint]);
+      if (withGrade) list.push([separator, 0, mu], [f.grade, 0, meterPal[f.gradeTone || 'muted'], ['sharp', 'soft', 'blurry']]);
       if (ghostParts) {
-        if (ghostParts[1]) list.push([' · ', 0, mu], [ghostParts[0], 1, ghostPaint, digits], [ghostParts[1], 1, ghostPaint]);
-        else list.push([' · ', 0, mu], [f.ghost, 0, ghostPaint]);
+        if (ghostParts[1]) list.push([separator, 0, mu], [ghostParts[0], 1, ghostPaint, digits], [ghostParts[1], 1, ghostPaint]);
+        else list.push([separator, 0, mu], [f.ghost, 0, ghostPaint]);
       }
-      if (f.quality) list.push([' · ', 0, mu], [QUALITY_MARKS[f.quality] || f.quality, 1, meterPal[f.qualityTone]]);
+      if (f.quality) list.push([separator, 0, mu], [QUALITY_MARKS[f.quality] || f.quality, 1, meterPal[f.qualityTone]]);
       return list;
     };
     const fontOf = (kind, px) => (kind ? `650 ${px}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` : `500 ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`);
@@ -883,15 +890,18 @@ export function createPageMeter(deps) {
     const syncTxt = syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + ' ' + fidelityTitle(fidelity.get());
     // (the Hertz in the line: the screen's rate by the frame clock, and how the page's pacer stands to it)
     const scr = screenHz();
+    const scopeNote = pageTimingOnly(synced)
+      ? (typeof screen !== 'undefined' && screen.isExtended ? 'Page timing only. Multiple displays are connected. ' : 'Page timing only. ')
+      : '';
     const screenTxt = screenRateNote(scr.hz, { paceHz: scr.paceHz, every: scr.every, phone: SYNC_ANDROID });
     if (st.n === 0) {
-      fpsBtn.title = `Frames a second while the pattern or the surface moves, then the screen's refresh rate, then the skips. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
-      fpsBtn.setAttribute('aria-label', `Frames a second: nothing has moved yet. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`);
+      fpsBtn.title = `${scopeNote}Frames a second while the pattern or the surface moves, then the screen's refresh rate, then the skips. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
+      fpsBtn.setAttribute('aria-label', `${scopeNote}Frames a second: nothing has moved yet. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`);
       return;
     }
     // ("came late", not "skips": the note has one count of skips, the sync mark's. This one is the frame clock's part of
     // it within the last frames timed, and stays 0 for a picture handed over late in a frame that came on time.)
-    const msg = `${fmtFps(synced.fpsLine)} frames a second over the last ${synced.fpsFrames} frames of motion (pattern & surface): ${Math.round(synced.fpsFull)} less the pictures left out in that time. Of the last ${st.n} (${st.skips} of them came late): worst ${fmtFps(st.worstFps)} fps (${fmtMs(st.worstMs)}), 1% ${fmtFps(st.p99Fps)} fps (${fmtMs(st.p99Ms)}), 5% ${fmtFps(st.p95Fps)} fps (${fmtMs(st.p95Ms)}), median ${fmtFps(st.medianFps)} fps (${fmtMs(st.medianMs)}). ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
+    const msg = `${fmtFps(synced.fpsLine)} frames a second over the last ${synced.fpsFrames} frames of motion (pattern & surface): ${Math.round(synced.fpsFull)} less the pictures left out in that time. ${scopeNote}Of the last ${st.n} (${st.skips} of them came late): worst ${fmtFps(st.worstFps)} fps (${fmtMs(st.worstMs)}), 1% ${fmtFps(st.p99Fps)} fps (${fmtMs(st.p99Ms)}), 5% ${fmtFps(st.p95Fps)} fps (${fmtMs(st.p95Ms)}), median ${fmtFps(st.medianFps)} fps (${fmtMs(st.medianMs)}). ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
     fpsBtn.title = msg;
     fpsBtn.setAttribute('aria-label', msg);
   }

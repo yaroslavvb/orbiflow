@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   makeModel,
+  applyView,
   parseSignature,
   encode,
   shift,
@@ -18,6 +19,9 @@ import { scene } from '../src/pattern.js';
 import { weave, cuspReach } from '../src/weave.js';
 import { WEAVE, looseWeave } from '../src/page-scene.js';
 import { UPRIGHT } from '../src/play-line.js';
+import { createPlayMotion } from '../src/play-motion.js';
+import { defaultUhpAngle } from '../src/chart.js';
+import { FAMOUS } from '../src/famous-data.js';
 import {
   PLAY,
   verticalPeriodAtOrigin,
@@ -266,7 +270,7 @@ test('goSpeed scales Peirce fluidy and flat ink prints per PLAY constants', () =
   assert.ok(Math.abs(cFlat.goSpeed() - PLAY.V * PLAY.INK_FLAT) < 1e-12);
 });
 
-function makePageRig(sig, { chartKind = 'disc', euclidChart = 'plane', weaveOverride = null, onPlayDirFlip = null } = {}) {
+function makePageRig(sig, { chartKind = 'disc', euclidChart = 'plane', weaveOverride = null, onPlayDirFlip = null, skipLog = null, angle = 0 } = {}) {
   const m = makeModel(parseSignature(sig));
   let gone = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   let hand = false;
@@ -293,7 +297,7 @@ function makePageRig(sig, { chartKind = 'disc', euclidChart = 'plane', weaveOver
     gone = tidy(mul(St, gone));
     if (!standing()) {
       back();
-    } else if (cuspDepth(m) > Math.max(CUSP_DEPTH_MAX, was.depth) + 1e-9) {
+    } else if (cuspDepth(m) > Math.max(chartKind === 'uhp' ? CUSP_DEPTH_MAX_UHP : CUSP_DEPTH_MAX, was.depth) + 1e-9) {
       back();
       if (halved < 3 && step.F) {
         moveStep(partStep(step, step.d / 2), halved + 1);
@@ -307,7 +311,7 @@ function makePageRig(sig, { chartKind = 'disc', euclidChart = 'plane', weaveOver
     getModel: () => m,
     getChartKind: () => chartKind,
     getSphereChart: () => 'globe',
-    getUhpAngle: () => 0,
+    getUhpAngle: () => angle,
     getWeave: () => (weaveOverride ? weaveOverride(m) : null),
     getWeaveOpts: () => WEAVE,
     isFluidy: () => false,
@@ -324,7 +328,7 @@ function makePageRig(sig, { chartKind = 'disc', euclidChart = 'plane', weaveOver
     getGone: () => gone,
     resetGone: () => { gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; },
     resetHome: () => {},
-    getSkipLog: () => null,
+    getSkipLog: () => skipLog,
     getGoBtn: () => null,
     orderAt: (f) => (m.st && m.st.orders && m.st.orders[f]) || 0,
     playable: () => null,
@@ -353,6 +357,124 @@ function makePageRig(sig, { chartKind = 'disc', euclidChart = 'plane', weaveOver
     popLastS: () => { const s = lastS; lastS = null; return s; },
   };
 }
+
+test('Play motion catches a sideways reversal even when the cadence and stride never change', () => {
+  const m = createPlayMotion('start', 1);
+  m.sample(20, true, tx(0.02));
+  m.sample(20, true, tx(0.02));
+  m.sample(20, true, tx(-0.02));
+  assert.ok(Math.abs(m.summary().maxSide - 1) < 1e-8);
+  assert.ok(Math.abs(m.summary().maxAccel - 100) < 1e-8);
+  assert.ok(Math.abs(m.summary().maxJerk - 5000) < 1e-8);
+  const steady = createPlayMotion('hand', 1, Math.PI / 2, { x: -1 });
+  for (const dt of [17, 8, 24, 10]) steady.sample(dt, false, tx(-dt / 1000));
+  assert.ok(steady.summary().maxSide < 1e-12 && steady.summary().maxJerk < 1e-8);
+});
+
+const uhpStarts = ['0_-0.458851268_2.4039744378_-1.1364214931', '0_1.3780400638_2.0027815196_-1.1368390351'];
+test('24∞ half-plane Play measures the approach, the join and the next approach after a hand', () => {
+  for (const view of uhpStarts) {
+    const log = [];
+    const rig = makePageRig('24i', { chartKind: 'uhp', skipLog: { recordEvent() {}, recordPlayMotion: (detail) => log.push(detail) } });
+    assert.ok(applyView(rig.m, view));
+    rig.ctrl.goOn();
+    let peak = 0;
+    for (let i = 0; i < 600; i++) {
+      if (i === 250) {
+        rig.setHand(true); rig.ctrl.handOnPlay(); rig.moveStep({ S: tx(0.42) }); rig.popLastS();
+      }
+      if (i === 256) rig.setHand(false);
+      assert.ok(rig.ctrl.stepPlay(i * 1000 / 60, 1000 / 60));
+      const S = rig.popLastS();
+      if (i < 250) {
+        const r = Math.hypot(S[2], S[5]);
+        peak = Math.max(peak, 60 * Math.abs(S[2]) * Math.asinh(r) / r);
+      }
+    }
+    assert.deepEqual(log.map(s => s.kind), ['start', 'hand']);
+    assert.deepEqual(log[1], rig.ctrl.playSummary().motion);
+    assert.ok(Math.abs(log[0].maxSide - peak) < 1e-8);
+    // Before the change these peaked at 2.745 and 1.739 sideways and 877 and 756 units/s³.
+    assert.ok(peak > 0 && log.every(s => s.maxSide < 0.85 && s.maxAccel < 3 && s.maxJerk < 25), JSON.stringify(log));
+    assert.ok(rig.ctrl.getPlay().lap && cuspDepth(rig.m) < UPRIGHT.DEEP);
+  }
+});
+
+test('a hand during an approach steers out of the old plan, then takes a fresh line even on a very short drag', () => {
+  for (const view of uhpStarts) for (const hold of [0, 5, 26]) {
+    const rig = makePageRig('24i', { chartKind: 'uhp' });
+    assert.ok(applyView(rig.m, view));
+    rig.ctrl.goOn();
+    const q = rig.ctrl.getPlay(), dt = 1000 / 60, touch = Math.round(q.lead.ms * 0.42 / dt);
+    const meter = createPlayMotion('start', q.v);
+    for (let i = 0; i < 450; i++) {
+      if (i === touch) rig.setHand(true);
+      if (i >= touch && i <= touch + hold) {
+        rig.ctrl.handOnPlay();
+        rig.moveStep({ S: tx(-0.2 / (hold + 1)) });
+        rig.popLastS();
+        assert.ok(!q.lead && q.resync);
+      }
+      if (i === touch + hold) rig.setHand(false);
+      assert.ok(rig.ctrl.stepPlay(i * dt, dt) && !q.blocked);
+      meter.sample(dt, !!q.lead, rig.popLastS());
+    }
+    assert.ok(q.lap && !q.lead && q.anew === 1);
+    assert.ok(meter.summary().maxJerk < 65, JSON.stringify(meter.summary()));
+  }
+});
+
+test('every Play slide, spin and turn eases from the current picture to the requested pace, even at uneven frame intervals', () => {
+  for (const entry of FAMOUS.entries) {
+    const sig = entry.ascii || entry.id || entry.sig, m = makeModel(parseSignature(sig));
+    if (m.kind === 'B') continue;
+    for (const chartKind of m.kind === 'H' ? ['disc', 'klein', 'uhp'] : ['disc']) {
+      const { ctrl } = makePageRig(sig, { chartKind, angle: defaultUhpAngle(m) });
+      ctrl.goOn(true);
+      const q = ctrl.getPlay(), msg = sig + ' ' + chartKind;
+      let t = 0;
+      while (q.lead && t < 12000) {
+        t += 1000 / 60;
+        assert.ok(ctrl.stepPlay(t, 1000 / 60) && q.done === 0, msg);
+      }
+      assert.ok(!q.lead, msg);
+      let last = 0;
+      for (let i = 0; i < 36; i++) {
+        const dt = [1000 / 120, 21, 11, 1000 / 60, 24][i % 5], before = q.done;
+        t += dt;
+        assert.ok(ctrl.stepPlay(t, dt), msg);
+        const speed = (q.done - before) * 1000 / dt / q.v;
+        assert.ok(speed > 0 && speed >= last - 1e-9 && speed <= 1 + 1e-9, msg);
+        if (!i) assert.ok(speed < 0.01, msg);
+        last = speed;
+      }
+      assert.ok(Math.abs(last - 1) < 1e-9, msg);
+    }
+  }
+});
+
+test('a high half-plane cusp descends first and rejoins a circuit, from either side or head-on', () => {
+  for (const sig of ['23i', '2ii', 'iii', '24i', '25i', '*23i']) for (const side of [-0.3, 0, 0.3]) for (const rate of [1, 4]) {
+    const angle = defaultUhpAngle(makeModel(parseSignature(sig)));
+    const { ctrl, m } = makePageRig(sig, { chartKind: 'uhp', angle });
+    const F = frameAt(ORIGIN, [-Math.sin(angle), -Math.cos(angle), 0]);
+    for (let k = 0; k < 16; k++) { shift(m, mul(F, mul(tx(0.25), inv(F)))); settle(m); }
+    shift(m, tx(side)); settle(m);
+    const depth = cuspDepth(m), msg = sig + ' ' + side + ' ×' + rate;
+    ctrl.setPath({ rate }); ctrl.goOn(true);
+    const q = ctrl.getPlay();
+    assert.ok(depth > CUSP_DEPTH_MAX && q.descent, msg);
+    let t = 0;
+    for (let i = 0; i < 1400 && (!q.len || q.lead || q.measuring); i++) {
+      const dt = [1000 / 120, 11, 21, 1000 / 60, 24][i % 5];
+      t += dt;
+      assert.ok(ctrl.stepPlay(t, dt) && !q.blocked && cuspDepth(m) <= depth + 1e-8, msg);
+    }
+    const s = ctrl.playSummary().motion;
+    assert.ok(q.lap && !q.lead && !q.measuring && cuspDepth(m) < UPRIGHT.DEEP, msg);
+    assert.ok(s.kind === 'descent' && s.maxSide < 1.2 && s.maxJerk < 90, msg + JSON.stringify(s));
+  }
+});
 
 test('goLine Disc & Klein filters candidate closed geodesics by cuspReach <= UPRIGHT.DEEP and falls back only when none qualify', () => {
   // Build a wider weave on 24i containing both deep (reach > 1.5) and safe (reach <= 1.5) classes

@@ -16,6 +16,8 @@ import {
   sizesFor, cornerSizes, placesFor, figuresFor, figureDiscs, discsMeeting, framesOf, polysFor, commasEuclid, commasSphere,
 } from '../src/commas.js';
 import { makeModel, parseSignature, featuresOf } from '../src/model.js';
+import { BY_ID } from '../src/vendor/folding/groups.js';
+import { find, glyph } from '../src/vendor/folding/patterns/paisley.js';
 import { FAMOUS } from '../src/famous-data.js';
 
 const TAU = 2 * Math.PI;
@@ -161,7 +163,31 @@ test('the edge is the figure a little larger: it holds the figure, point for poi
   assert.ok(figure('pinwheels', 4, 0.7).fill.every((poly) => doubled(poly) === 4), 'a plank has four corners, each given twice');
   assert.ok(figure('pinwheels', 1, 0.7).fill.length === 2 && figure('pinwheels', 2, 0.7).fill.length === 2, 'alone, a pinwheel is an L of two planks; round a point of order 2, two planks');
   assert.ok(figure('scrolls', 3, 0.7).fill.every((poly) => doubled(poly) === 0) && figure('scrolls', 1, 0.7).fill.every((poly) => doubled(poly) === 0), 'a scroll is round all over: no corner');
-  assert.ok(figure('drops', 3, 0.7).fill.every((poly) => doubled(poly) === 1) && figure('drops', 1, 0.7).fill.every((poly) => doubled(poly) === 1), 'a comma has one: the tip of its tail');
+  for (const p of ORDERS) assert.ok(figure('drops', p, 0.7).fill.every(poly => doubled(poly) === 0), 'the Unfold paisley has a round tip');
+});
+
+test('Commas reuse the large *× Unfold paisley without warping it, including at corners and on a lone site', () => {
+  const [, , , , curl, cut, tip] = find(BY_ID['*x']).info.grown[0];
+  const { pts } = glyph(curl / 16, cut, tip);
+  // Undo just translation, rotation and scale using a head point and a tip point.
+  // Every other sample must then lie on the Unfold outline, in the same order.
+  const n = pts.length / 2;
+  const at = i => [pts[2 * i], pts[2 * i + 1]];
+  const ref = at(65), end = at(489);
+  const dx = end[0] - ref[0], dy = end[1] - ref[1];
+  const marks = [...ORDERS.map(p => figure('drops', p, 0.7)), ...CORNERS.map(p => kaleido('drops', p, 0.4))];
+  for (const { fill: [poly] } of marks) {
+    const [x, y] = poly[0], [ex, ey] = poly[poly.half - 1];
+    const u = ex - x, v = ey - y, d = u * u + v * v;
+    const a = (dx * u + dy * v) / d, b = (dy * u - dx * v) / d;
+    let i = 0;
+    for (const [px, py] of poly) {
+      const fx = ref[0] + a * (px - x) - b * (py - y);
+      const fy = ref[1] + b * (px - x) + a * (py - y);
+      while (i < n + 65 && Math.hypot(at(i % n)[0] - fx, at(i % n)[1] - fy) > 1e-8) i++;
+      assert.ok(i++ < n + 65, 'every sample follows the same side of the same curl');
+    }
+  }
 });
 
 test('a plank of a pinwheel ends against the side of the plank before it, a gap away, and runs out free at the other end', () => {

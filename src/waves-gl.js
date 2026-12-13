@@ -659,10 +659,33 @@ void main() {
     }
     ${SAMPLE_SHUT_ACC_GLSL}
   }
-  vec3 acc = wSum > 0.0 ? linToSrgb(accLin / wSum) : baseCol;
+  vec3 linear = accLin / max(1.0, wSum);
+  vec3 acc = linToSrgb(linear);
+  // The fast cubic on the way in is not the inverse of pow(1/2.2).
+  // Refine its inverse so a switch between one and two passes does
+  // not brighten the dark water by several byte levels.
+  if (uSphereChart == 0) {
+    vec3 slope = acc * (0.915918033 * acc + 1.364342222) + 0.012522878;
+    acc -= (srgbToLin(acc) - linear) / slope;
+  }
+  if (wSum <= 0.0) acc = baseCol;
   wSum = 1.0;
   o = vec4((acc / max(1.0, wSum)) * base.a, base.a);
 }`;
+
+// h = 1 - dot(source, point). A source at depth z reaches a dot of
+// sqrt(1-z²) at the horizon, and ±1 only on its own (or opposite) side.
+// Allow for the last bits of the packed positions at a pole.
+export function behindGlobe(z, lo, hi) {
+  const rim = Math.sqrt(Math.max(0, 1 - z * z)) + 0.001;
+  return z < 0 ? hi < 1 - rim : lo > 1 + rim;
+}
+
+// One exposure sample per 2/3 of a source pixel suffices on a short
+// orthographic turn. Keep long and non-uniform projections in two passes.
+export function shortGlobeTaps(step) {
+  return step > 0 && step <= 6 ? Math.max(4, Math.ceil(1.5 * step)) : 0;
+}
 
 const SOURCES = { H: FS_H, E: FS_E, S: FS_S };
 const BLUR_SOURCES = { H: BLUR_H, E: BLUR_E, S: BLUR_S };
@@ -936,14 +959,24 @@ export function createWavesGL(overlayCanvas) {
       gl.useProgram(p.prog);
 
       // ---- this moment's rings
-      const count = packWaves(set, args.t === undefined ? null : args.t, A, B, C, D);
-      for (let i = 0; i < count; i++) {
-        const o = 4 * i;
-        src[o] = A[o]; src[o + 1] = A[o + 1]; src[o + 2] = A[o + 2]; src[o + 3] = A[o + 3];
+      const packed = packWaves(set, args.t === undefined ? null : args.t, A, B, C, D);
+      // On a globe only the front hemisphere enters the source texture.
+      // Even a shutter sample near the rim reads that same texture. Cull an
+      // annulus only when its entire padded support lies on the far side.
+      const globeView = K === 'S' && view.sphereGeom.chartId === 0 ? picToDom.view : null;
+      let count = 0;
+      for (let i = 0; i < packed; i++) {
+        const j = 4 * i;
+        if (globeView) {
+          const z = globeView[6] * A[j] + globeView[7] * A[j + 1] + globeView[8] * A[j + 2];
+          if (behindGlobe(z, B[j], B[j + 1])) continue;
+        }
+        const o = 4 * count++;
+        src[o] = A[j]; src[o + 1] = A[j + 1]; src[o + 2] = A[j + 2]; src[o + 3] = A[j + 3];
         const b = 4 * WAVE_ROOM + o;
-        src[b] = B[o]; src[b + 1] = B[o + 1]; src[b + 2] = B[o + 2]; src[b + 3] = B[o + 3];
-        srcFrame[o] = C[o]; srcFrame[o + 1] = C[o + 1]; srcFrame[o + 2] = C[o + 2]; srcFrame[o + 3] = C[o + 3];
-        srcFrame[b] = D[o]; srcFrame[b + 1] = D[o + 1]; srcFrame[b + 2] = D[o + 2]; srcFrame[b + 3] = D[o + 3];
+        src[b] = B[j]; src[b + 1] = B[j + 1]; src[b + 2] = B[j + 2]; src[b + 3] = B[j + 3];
+        srcFrame[o] = C[j]; srcFrame[o + 1] = C[j + 1]; srcFrame[o + 2] = C[j + 2]; srcFrame[o + 3] = C[j + 3];
+        srcFrame[b] = D[j]; srcFrame[b + 1] = D[j + 1]; srcFrame[b + 2] = D[j + 2]; srcFrame[b + 3] = D[j + 3];
       }
       if (count > 0) {
         const n4 = 4 * count, halfOff = 4 * WAVE_ROOM;
@@ -1088,7 +1121,8 @@ export function createWavesGL(overlayCanvas) {
         }
 
         const effTravel = Math.max(travelPx, (shut.taps || 0) * 2.0);
-        const useTwoPass = !!shutTmpFbo;
+        const shortTaps = globeView ? shortGlobeTaps(travelPx * drawDpr) : 0;
+        const useTwoPass = !shortTaps && !!shutTmpFbo;
         let n1, n2;
         if (useTwoPass) {
           if (tier >= 2) {
@@ -1100,7 +1134,7 @@ export function createWavesGL(overlayCanvas) {
           else n1 = 13;
           n2 = n1 + 1;
         } else {
-          n1 = Math.max(2, Math.min(16, Math.ceil(effTravel / 2)));
+          n1 = shortTaps || Math.max(2, Math.min(16, Math.ceil(effTravel / 2)));
           n2 = 0;
         }
         // One frame's way, evenly: the first pass lays n1 moments along the step, a pitch of step / n1 apart, and the
@@ -1132,8 +1166,8 @@ export function createWavesGL(overlayCanvas) {
           runBlurDraw(shutTmpFbo.tex, null, wPx, hPx, open2, n2, 0);
           shutTaps = n1 * n2; shutN1 = n1; shutN2 = n2; blurPasses = 2; blurJitter = false;
         } else {
-          runBlurDraw(fbo.tex, null, wPx, hPx, open1, n1, 1);
-          shutTaps = n1; shutN1 = n1; shutN2 = 0; blurPasses = 1; blurJitter = true;
+          runBlurDraw(fbo.tex, null, wPx, hPx, open1, n1, shortTaps ? 0 : 1);
+          shutTaps = n1; shutN1 = n1; shutN2 = 0; blurPasses = 1; blurJitter = !shortTaps;
         }
       } else {
         scheduleWarm(K, bwPx, bhPx);
@@ -1142,7 +1176,7 @@ export function createWavesGL(overlayCanvas) {
       // (for measuring: a pixel read back makes the frame's time the time the graphics card took over it)
       if (WAVE_TUNE.time) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePx);
       const fullW = Math.max(1, W * dpr);
-      log.frames++; log.count = count; log.w = wPx; log.h = hPx; log.kind = K; log.chart = chart;
+      log.frames++; log.count = count; log.culled = packed - count; log.w = wPx; log.h = hPx; log.kind = K; log.chart = chart;
       log.scale = +(wPx / fullW).toFixed(3);
       log.ppt = +(fullW / Math.max(1, wPx)).toFixed(3);
       log.ms = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { interactionFromEpisodes } from '../src/interaction.js';
+import { pick } from '../../tools/lib/devices.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -301,6 +303,7 @@ function makeMockStore() {
       startUrlHash: 'k=*432&print=kagome&chart=disc',
       urlHash: 'k=*432&print=kagome&chart=disc',
       frames: 492,
+      fidGrade: 'sharp',
       skips: 0,
       totalSkips: 0,
       by: 'handover',
@@ -370,6 +373,7 @@ function makeMockStore() {
       startUrlHash: '#k=2*2&print=ripples&chart=globe',
       urlHash: '#k=2*2&print=ripples&chart=globe',
       frames: 306,
+      fidGrade: 'sharp', fidWorstGrade: 'blurry',
       skips: 2,
       totalSkips: 2,
       by: 'handover',
@@ -804,6 +808,7 @@ function makeMockStore() {
     return {
       window: qs.get('window') || '7d',
       kpis: {
+        interaction: interactionFromEpisodes(list),
         totalEpisodes,
         skippedEpisodes,
         smoothEpisodes,
@@ -1105,7 +1110,8 @@ async function run() {
   const pageErrors = [];
 
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const [laptop, phone] = pick('laptop,pixel-9');
+    const context = await browser.newContext({ viewport: laptop.viewport });
     const page = await context.newPage();
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
@@ -1131,6 +1137,23 @@ async function run() {
     assert.ok((await page.textContent('#tab-panel-operations')).includes('Portland, OR, US'), 'Operations table must display approx location');
     assert.ok((await page.textContent('#tab-panel-operations')).includes('23.93.89.85'), 'Operations table must display client IP');
 
+    assert.equal(await page.textContent('#during-skips'), '2.51'); // Play with a slide counts, Play alone does not.
+    assert.equal(await page.textContent('#during-blur'), '50.0%');
+    assert.match(await page.textContent('#during-rule'), /2 of 4 episodes.+60 seconds/);
+    assert.match(await page.textContent('#during-blur-sub'), /1 blurry .+ out of 2 graded/);
+    for (const profile of pick('all')) {
+      await page.setViewportSize(profile.viewport);
+      for (const theme of ['dark', 'light']) {
+        if (await page.getAttribute('html', 'data-theme') !== theme) await page.click('#theme-btn');
+        const use = page.locator('#during-use');
+        assert.ok(await use.evaluate(el => el.scrollWidth <= el.clientWidth), `During use fits ${profile.id} · ${theme}`);
+        if (profile.id === phone.id || profile.id === laptop.id) {
+          await use.screenshot({ path: path.join(SCREENSHOT_DIR, `during-use-${profile.id}-${theme}.png`) });
+        }
+      }
+    }
+    await page.setViewportSize(laptop.viewport);
+    await page.click('#theme-btn');
     assert.equal(await page.textContent('#kpi-pops'), '1');
     assert.equal(await page.textContent('#kpi-quality'), '1 shifts');
     assert.equal(await page.textContent('#kpi-ops'), '4');
@@ -1324,6 +1347,8 @@ async function run() {
     // 6. Verify Device dropdown filter above table, clear chip, and inline rename PATCH in Breakdowns
     await page.selectOption('#filter-device', 'dev_pixel9');
     await page.waitForFunction(() => document.getElementById('kpi-skips')?.textContent?.trim() === '7');
+    assert.equal(await page.textContent('#during-skips'), '—', 'a sleeping page and unattended Play have no sample');
+    assert.equal(await page.textContent('#during-blur'), '—');
     await page.waitForSelector('[data-clear-chip="device"]');
 
     await page.click('[data-tab="breakdowns"]');
@@ -1398,8 +1423,8 @@ async function run() {
     assert.equal(await page.getAttribute('#app-pills [data-app="orbiflow"]', 'data-active'), 'false');
     assert.equal((await page.textContent('#kpi-ops')).trim(), '4');
 
-    // 10. Mobile 390x844 check: zero horizontal overflow across tabs + screenshot
-    await page.setViewportSize({ width: 390, height: 844 });
+    // 10. Mobile check: zero horizontal overflow across tabs + screenshot
+    await page.setViewportSize(phone.viewport);
     for (const tabName of ['operations', 'breakdowns', 'hotspots']) {
       await page.click(`[data-tab="${tabName}"]`);
       await page.waitForTimeout(80);
@@ -1447,9 +1472,9 @@ async function run() {
     assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join('; ')}`);
 
     console.log('PASS: all dashboard checks passed (0 console errors, 0 page errors, mobile scrollWidth <= innerWidth)');
-    console.log(`Screenshot: ${desktopShot} | Desktop 1440x900 telemetry dashboard`);
-    console.log(`Screenshot: ${inspectorShot} | Desktop 1440x900 episode inspector with GH & Spacesheep repro links`);
-    console.log(`Screenshot: ${mobileShot} | Mobile 390x844 responsive telemetry dashboard`);
+    console.log(`Screenshot: ${desktopShot} | Desktop ${laptop.viewport.width}x${laptop.viewport.height} telemetry dashboard`);
+    console.log(`Screenshot: ${inspectorShot} | Desktop ${laptop.viewport.width}x${laptop.viewport.height} episode inspector with GH & Spacesheep repro links`);
+    console.log(`Screenshot: ${mobileShot} | Mobile ${phone.viewport.width}x${phone.viewport.height} responsive telemetry dashboard`);
   } finally {
     await browser.close();
     server.close();

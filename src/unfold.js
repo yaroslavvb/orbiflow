@@ -359,7 +359,7 @@ export function paperMix(fold, t = 1) {
  * transparency." Not so a shape that passes through itself, The Folding's Klein bottle and its cross-cap: such a
  * sheet stays a little clear as it was, and its lines show through it, the double line among them.
  */
-export const sheetIsSolid = (scene) => !!scene && !(scene.group && (scene.group.fold === 'klein' || scene.group.fold === 'crosscap'));
+export const sheetIsSolid = (scene) => !!scene && !(scene.group && (scene.group.fold === 'klein' || scene.group.fold === 'crosscap' || scene.group.fold === 'projective'));
 /** The lines as the sheet shows them: through a solid one, none. */
 export function linesThrough(scene, lines) {
   if (sheetIsSolid(scene)) for (const l of lines) l.xray = 0;

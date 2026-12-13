@@ -178,6 +178,7 @@ export function normalizeCause(ev, by = '') {
   if (!ev || typeof ev !== 'object') return 'skip';
   const kinds = Array.isArray(ev.kinds) ? ev.kinds : null;
   const rawCause = String(ev.cause || ev.why || ev.kind || '').trim();
+  const motion = /^((?:wheel|zoom|play|coast)-cadence)\b/.exec(rawCause);
   if (kinds?.length) {
     if (kinds.includes('lost')) return 'shown-lost';
     if (kinds.includes('held')) return 'shown-held';
@@ -188,8 +189,9 @@ export function normalizeCause(ev, by = '') {
       if ((Number(ev.clockMs) > 0) || /clock/i.test(rawCause)) return 'clock';
       return by === 'clock' ? 'clock' : 'handover';
     }
-    if (kinds.includes('cadence') || kinds.includes('drag-cadence')) return 'drag-cadence';
+    if (kinds.includes('cadence') || kinds.includes('drag-cadence')) return motion?.[1] || 'drag-cadence';
   }
+  if (motion) return motion[1];
   const low = rawCause.toLowerCase();
   if (low === 'gpu' || /^gpu\b/.test(low)) return 'gpu';
   if (low === 'cadence' || low === 'drag-cadence' || low.startsWith('drag-cadence') || low.includes('below 60 hz cadence')) return 'drag-cadence';

@@ -1709,6 +1709,55 @@ test('SQL pushdown matches JS reference aggregation across summary, swipes, corp
   assert.equal(pxEp.fidelity, undefined);
 });
 
+test('During use counts input and the next minute on that page, preserving all frames and grades elsewhere', async () => {
+  const { worker, env, now, sqlite } = makeTestEnv();
+  const start = now - 12 * 3600000;
+  const row = (ms, extra = {}) => ({
+    ts: start + ms, deviceId: 'fixture_phone', sessionId: 'fixture_session', app: 'orbiflow',
+    sig: 'iif', print: 'jets', chart: 'disc', host: 'github-pages', frames: 100, skips: 1,
+    actions: ['ambient'], ...extra,
+  });
+  const episodes = [
+    row(-1, { fidGrade: 'blurry' }), // nothing reaches back before the pan
+    row(0, { actions: ['pan'], skips: 19, frames: 162, fidGrade: 'sharp', fidWorstGrade: 'blurry' }),
+    row(10, { deviceId: 'fixture_laptop' }), row(20, { app: 'cut' }), row(30, { sessionId: 'other' }),
+    row(40, { diagnostics: { ui: { focused: false } } }),
+    row(50, { diagnostics: { ui: { idleSleep: true } } }),
+    row(60, { frames: 0, skips: 0, fidGrade: 'blurry' }),
+    row(70, { diagnostics: { ui: { focused: false, framed: true } }, fidGrade: 'soft' }),
+    row(80, { diagnostics: { ui: { focused: false } }, reason: 'pagehide' }),
+    row(59999, { actions: ['play'], fidGrade: 'sharp' }),
+    row(60000, { actions: ['play'], fidGrade: 'blurry' }),
+    row(90000, { actions: ['play', 'zoom'], fidGrade: 'sharp' }),
+    row(140000, { actions: ['play-gen'] }),
+    row(8 * 3600000, { actions: ['play'], skips: 900, frames: 90000, fidGrade: 'blurry' }),
+  ];
+  const res = await callApi(worker, env, '/api/ingest', { method: 'POST', body: JSON.stringify({ episodes: [...episodes].reverse() }) });
+  assert.ok(res.ok);
+  const { kpis } = await (await callApi(worker, env, '/api/summary')).json();
+  assert.deepEqual(kpis.interaction, {
+    windowMs: 60000, episodes: 7, skips: 24, frames: 662, skipRatePer1kFrames: 36.25,
+    gradedEpisodes: 4, softEpisodes: 1, blurryEpisodes: 1, blurryPct: 25,
+  });
+  assert.equal(kpis.totalEpisodes, episodes.length);
+  assert.equal(kpis.totalSkips, episodes.reduce((a, ep) => a + ep.skips, 0));
+  assert.equal(kpis.totalFrames, episodes.reduce((a, ep) => a + ep.frames, 0));
+  const rows = sqlite.prepare('SELECT * FROM episodes ORDER BY ts DESC').all();
+  assert.deepEqual(kpis.interaction, buildSummary({ episodeRows: rows, window: '7d', windowStartTs: start - 1, windowEndTs: now }).kpis.interaction);
+  assert.deepEqual(kpis.interaction, (await (await callApi(worker, env, '/agent.json')).json()).kpis.interaction);
+  assert.match(await (await callApi(worker, env, '/agent.md')).text(), /During use.+36.25 skips.+1 blurry.+4 graded/);
+
+  const onlyOtherDevice = await (await callApi(worker, env, '/api/summary?device=fixture_laptop')).json();
+  assert.equal(onlyOtherDevice.kpis.totalEpisodes, 1);
+  assert.equal(onlyOtherDevice.kpis.interaction.skipRatePer1kFrames, null);
+  assert.equal(onlyOtherDevice.kpis.interaction.blurryPct, null);
+  const cropped = await (await callApi(worker, env, '/api/summary?bucketFrom=' + (start + 70) + '&bucketTo=' + (start + 60000))).json();
+  assert.equal(cropped.kpis.interaction.episodes, 0, 'input outside the filters cannot qualify episodes');
+  const { episodes: exported } = await (await callApi(worker, env, '/api/export?format=json')).json();
+  assert.equal(exported.find((ep) => ep.ts === start + 80).fidGradeReported, false, 'no measured grade in this row');
+  sqlite.close();
+});
+
 test('3,000-episode + 3,000-swipe scale test: zero truncation and sub-10ms Worker JS CPU per request', async () => {
   const now = 1796600000000;
   const sqlite = new DatabaseSync(':memory:');

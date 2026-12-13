@@ -35,6 +35,8 @@ uniform vec3 uAxis;      // the turn's axis
 uniform float uAngle;    // the turn the picture made since the frame before (radians): the shutter's whole way
 uniform vec2 uSlide;     // the slide over that time (css pixels)
 uniform float uTaps;
+uniform int uPass;       // 0 direct, 1 short exposure, 2 collect the short exposures
+uniform vec2 uPixels;    // native backing pixels
 varying vec2 vUv;
 vec3 turned(vec3 p, float a) { float c = cos(a), s = sin(a); return p * c + cross(uAxis, p) * s + uAxis * dot(uAxis, p) * (1.0 - c); }
 // (light for the average, and back: fast IEC polynomial inside the loop, exact gamma once on output)
@@ -50,7 +52,10 @@ void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
   if (uMode == -1) { gl_FragColor = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)); return; }
-  vec2 s = vUv * uSize;
+  // Texture row zero is the top of the picture. A short exposure is drawn
+  // into another texture, so its output must have that same orientation.
+  vec2 uv = uPass == 1 ? vec2(vUv.x, 1.0 - vUv.y) : vUv;
+  vec2 s = uv * uSize;
   vec4 acc = vec4(0.0);
   float n = 0.0;
   if (uMode == 2) {
@@ -66,7 +71,7 @@ void main() {
   float r2 = dot(q, q);
   vec3 p;
   if (uMode == 0 || uMode == 3 || uMode == 4) {
-    if (r2 >= 1.0) { gl_FragColor = texture2D(uTex, vUv); return; }
+    if (r2 >= 1.0) { gl_FragColor = texture2D(uTex, uv); return; }
   }
   if (uMode == 0) {
     p = vec3(q, sqrt(1.0 - r2));
@@ -80,20 +85,30 @@ void main() {
   float scaleAtP = uMode == 0 ? uGeom.z
     : uMode == 4 ? 0.5 * uGeom.z
     : uGeom.z / max(uMode == 3 ? 0.05 : 0.02, 1.0 + p.z);
-  float here = uAngle * length(cross(uAxis, p)) * scaleAtP;
-  float taps = clamp(ceil(here / 0.75), 4.0, uTaps);
+  vec3 velocity = cross(uAxis, p);
+  float speed = length(velocity);
+  if (uMode == 0) speed = min(speed, length(velocity.xy) + speed * uAngle);
+  float here = uAngle * speed * scaleAtP;
+  float taps = uPass == 0 ? clamp(ceil(here / 0.75), 4.0, uTaps) : uTaps;
   float dA = uAngle / taps;
   float cStep = cos(dA), sStep = sin(dA), oneMc = 1.0 - cStep;
   // (from the frame's own moment back to the frame before: step w incrementally so zero trig executes inside the loop)
-  vec3 w = turned(p, 0.5 * dA);
+  vec3 w = uPass == 2 ? p : turned(p, 0.5 * dA);
   for (int j = 0; j < 96; j++) {
     if (float(j) >= taps) break;
     vec2 o;
     if (uMode == 0) {
       if (w.z >= 0.0) {
         o = uGeom.xy + uGeom.z * vec2(w.x, -w.y);
-        acc += light(texture2D(uTex, o / uSize));
-        n += 1.0;
+        // The source edges have already had pixel coverage applied (4x MSAA
+        // or canvas). Narrow the linear sampler's second tent at each texel
+        // centre, leaving the weights positive, symmetric and summing to one.
+        vec2 pixel = o * (uPixels / uSize) - 0.5;
+        vec2 at = floor(pixel) + 0.5 + smoothstep(vec2(0.1), vec2(0.9), fract(pixel));
+        vec4 sampleLight = light(texture2D(uTex, at / uPixels));
+        float weight = uPass == 2 ? sampleLight.a : 1.0;
+        acc += weight * sampleLight;
+        n += weight;
       }
     } else if (uMode == 3) {
       vec3 wa = w.z < 0.0 ? -w : w;
@@ -114,8 +129,19 @@ void main() {
     }
     w = w * cStep + cross(uAxis, w) * sStep + uAxis * (dot(uAxis, w) * oneMc);
   }
-  gl_FragColor = n > 0.0 ? stored(acc / n) : texture2D(uTex, vUv);
+  gl_FragColor = n > 0.0 ? stored(acc / n) : texture2D(uTex, uv);
+  // A short exposure straddling the limb contributes only its visible part.
+  gl_FragColor.a = uPass == 1 ? n / taps : 1.0;
 }`;
+
+// A long sweep uses the group law of a turn. A short exposure of A moments
+// over 1/B of a frame, sampled B times starting at 0, has the same sample
+// times (j*A + i + 1/2)/(A*B) as one long trailing exposure.
+export function globeExposure(taps) {
+  // Keep even the longest requested exposure within 96 moments (8 x 12).
+  const groups = Math.min(8, Math.floor(Math.sqrt(taps)));
+  return { groups, inner: Math.ceil(taps / groups) };
+}
 
 /**
  * `under`: the Clocks' own canvas; the shutter's canvas is laid right over it, and shown only while a blurred
@@ -128,6 +154,7 @@ export function createClocksShutter(under) {
   let cv = null, gl = null, prog = null, tex = null, loc = null, dead = false, shown = false;
   let overlayTex = null;
   let target = null, targetW = 0, targetH = 0;
+  let shortTex = null, shortTarget = null, shortW = 0, shortH = 0, passes = 1, moments = 0;
   function init() {
     if (gl || dead) return !!gl;
     if (typeof document === 'undefined' || !under || !under.parentElement) { dead = true; return false; }
@@ -161,7 +188,7 @@ export function createClocksShutter(under) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     loc = {};
-    for (const name of ['uTex', 'uSize', 'uGeom', 'uMode', 'uAxis', 'uAngle', 'uSlide', 'uTaps']) loc[name] = gl.getUniformLocation(prog, name);
+    for (const name of ['uTex', 'uSize', 'uGeom', 'uMode', 'uAxis', 'uAngle', 'uSlide', 'uTaps', 'uPixels', 'uPass']) loc[name] = gl.getUniformLocation(prog, name);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; gl = null; shown = false; cv.hidden = true; });
     return true;
   }
@@ -184,6 +211,26 @@ export function createClocksShutter(under) {
       }
     }
     return true;
+  }
+  function prepareShort(w, h) {
+    if (!gl.createVertexArray) return false;
+    if (shortW === w && shortH === h) return true;
+    if (!shortTex) shortTex = gl.createTexture();
+    if (!shortTarget) shortTarget = gl.createFramebuffer();
+    if (!shortTex || !shortTarget) return false;
+    gl.bindTexture(gl.TEXTURE_2D, shortTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shortTarget);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shortTex, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (ok) { shortW = w; shortH = h; }
+    return ok;
   }
   function blur(o) {
     if (!o || !o.src || !(o.W > 2) || !(o.H > 2)) return false;
@@ -221,14 +268,29 @@ export function createClocksShutter(under) {
     }
     gl.uniform1i(loc.uTex, 0);
     gl.uniform2f(loc.uSize, o.W, o.H);
+    gl.uniform2f(loc.uPixels, w, h);
     gl.uniform3f(loc.uGeom, o.geom[0], o.geom[1], o.geom[2]);
     gl.uniform1i(loc.uMode, o.mode);
     const ax = o.axis || [0, 0, 1];
     gl.uniform3f(loc.uAxis, ax[0], ax[1], ax[2]);
-    gl.uniform1f(loc.uAngle, o.angle || 0);
     gl.uniform2f(loc.uSlide, o.slide ? o.slide[0] : 0, o.slide ? o.slide[1] : 0);
-    gl.uniform1f(loc.uTaps, Math.max(1, Math.min(96, Math.round(o.taps || 8))));
+    const taps = Math.max(1, Math.min(96, Math.round(o.taps || 8)));
+    const split = o.mode === 0 && taps >= 24 && prepareShort(w, h) ? globeExposure(taps) : null;
+    if (split) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shortTarget);
+      gl.uniform1i(loc.uPass, 1);
+      gl.uniform1f(loc.uAngle, o.angle / split.groups);
+      gl.uniform1f(loc.uTaps, split.inner);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, shortTex);
+    }
+    gl.uniform1i(loc.uPass, split ? 2 : 0);
+    gl.uniform1f(loc.uAngle, o.angle || 0);
+    gl.uniform1f(loc.uTaps, split ? split.groups : taps);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    passes = split ? 2 : 1;
+    moments = split ? split.groups * split.inner : taps;
     if (!shown) { cv.hidden = false; shown = true; }
     return true;
   }
@@ -236,5 +298,5 @@ export function createClocksShutter(under) {
     if (shown || !prepare(w, h, mesh)) return false;
     return !mesh || warmClockMesh(gl, target, w, h);
   }
-  return { blur, warm, hide, isShown: () => shown, canvas: () => cv };
+  return { blur, warm, hide, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
 }

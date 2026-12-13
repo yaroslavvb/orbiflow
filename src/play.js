@@ -5,6 +5,31 @@ import { ORIGIN, apply, mul, inv, tx, ty, rot, mdot, tangentToward, frameAt } fr
 /** An angle, brought into (-pi, pi]. */
 const wrap = (a) => { const w = Math.atan2(Math.sin(a), Math.cos(a)); return w <= -Math.PI ? Math.PI : w; };
 
+// The integral of 10u³ − 15u⁴ + 6u⁵, the least squared-jerk curve with flat ends.
+// Used for speed, it joins rest to a steady pace with zero acceleration and jerk at both
+// ends. Difference it at the frame boundaries so 60 and 120 Hz travel the same distance.
+export const PLAY_RISE_MS = 320;
+export function slideTime(ms) {
+  if (ms >= PLAY_RISE_MS) return ms - PLAY_RISE_MS / 2;
+  const u = ms / PLAY_RISE_MS;
+  return PLAY_RISE_MS * u ** 4 * (2.5 - 3 * u + u * u);
+}
+
+// A wide approach needs more time. At 24∞ a lead almost a unit across used to fit into
+// half a second, up to fourteen times the pace that followed. The peak derivative of the
+// seventh-degree curve below is 35/16. Allow ¾ unit/s at the usual pace, and extra time
+// for short moves (jerk scales as distance / duration³).
+export function approachTime(lead, rate) {
+  const travel = Math.hypot(lead.h, lead.turn * 0.5);
+  const speed = 0.75 * Math.sqrt(Math.max(1, rate));
+  return Math.max(lead.ms, 950 * Math.cbrt(travel), (1000 * 35 / 16) * travel / speed);
+}
+
+// The foot and the turn arrive together with velocity, acceleration and jerk all zero.
+export function approachFraction(u) {
+  return u >= 1 ? 1 : u ** 4 * (35 + u * (-84 + u * (70 - 20 * u)));
+}
+
 /** Bring frame F upright through origin along `up` via screen pan/zoom plus minimal rotation `turn`. */
 export function leadUpright(F, up) {
   const o = apply(inv(F), ORIGIN);                                         // (the middle as the frame sees it: the line is its x-axis)

@@ -2,6 +2,8 @@
 //   figure(style, order, size), kaleido(style, order, size), lone(style, radius) -> { fill, edge }
 //   lift(polygon, kind) -> [x, y, z] on H^2, S^2, or R^2; sharp corners are duplicated for roundKeep rounding.
 
+import { glyph } from './vendor/folding/patterns/paisley.js';
+
 const TAU = 2 * Math.PI;
 
 /** The prints of this family, in the list's order; the first is the one that stands where the commas stood. */
@@ -147,10 +149,62 @@ export function buildCommaPoly(N, headSteps, rh, a, sweep, hand, at, base = 0) {
   return poly;
 }
 
-/** The comma of commas.js (commaPolys), the head on the x axis at the distance rh, the tail curling on anticlockwise. */
-function commaIn(p, rh, a, sweep, phi0 = 0) {
-  const N = p > 18 ? 7 : p > 9 ? 11 : 16;
-  return buildCommaPoly(N, 10, rh, a, sweep, 1, (r, phi) => [r * Math.cos(phi0 + phi), r * Math.sin(phi0 + phi)]);
+/**
+ * The large mark in the *× Unfold tile (Paisley's pinned curl, cut and tip).
+ * Sample the two sides of its envelope at matching stations. The round ends
+ * have no duplicate point. Keeping the opposite samples paired lets even a
+ * cusp in the half plane use short triangles instead of chords across the curl.
+ */
+function paisleyOutline() {
+  const { pts } = glyph(10 / 16, 0, 1);
+  // In shapeOf: 120 steps round the head, 360 up each side, 22 round the tip.
+  const point = i => [pts[2 * i], pts[2 * i + 1]];
+  const side = [65, 76, 87, 98, 109];
+  for (let i = 0; i <= 16; i++) side.push(120 + Math.round(i * 360 / 16));
+  side.push(484, 489);
+  const poly = side.map(point).concat(side.map(i => point((120 - i + pts.length / 2) % (pts.length / 2))).reverse());
+  poly.half = side.length;
+  return poly;
+}
+
+// A single unwarped mark per old Commas site. In a wedge, try turns of
+// the same mark, sliding it up to both walls and leaving room for its edge.
+// Only the order matters, so all sizes and both mirror hands share this fit.
+const paisleys = new Map();
+function paisleyIn(count, R) {
+  let unit = paisleys.get(count);
+  if (!unit) {
+    const raw = paisleyOutline();
+    if (count === 1) unit = raw;
+    else {
+      const s = Math.sin(Math.PI / count), c = Math.cos(Math.PI / count);
+      const centre = roundOf([raw]).c;
+      let best = 0;
+      for (let j = 0; j < 36; j++) {
+        const turned = raw.map(([x, y]) => rot2([x - centre[0], y - centre[1]], j * TAU / 36));
+        let a = Infinity, b = Infinity;
+        for (const [x, y] of turned) {
+          a = Math.min(a, s * x + c * y);
+          b = Math.min(b, s * x - c * y);
+        }
+        const dx = -(a + b) / (2 * s), dy = count === 2 ? 0 : (b - a) / (2 * c);
+        const off = Math.min(0.9, 1.6 * EDGE / s), radius = 1 - EDGE;
+        // Largest scale k with |(off,0) + k (x+dx,y+dy)| <= radius for every point.
+        let k = Infinity;
+        for (const [x, y] of turned) {
+          const u = x + dx, v = y + dy, q = radius * radius - off * off;
+          k = Math.min(k, q / (off * u + Math.sqrt(radius * radius * u * u + q * v * v)));
+        }
+        if (k > best) {
+          best = k;
+          unit = like(raw, turned.map(([x, y]) => [off + k * (x + dx), k * (y + dy)]));
+        }
+      }
+    }
+    if (paisleys.size >= 128) paisleys.clear();
+    paisleys.set(count, unit);
+  }
+  return like(unit, unit.map(([x, y]) => [R * x, R * y]));
 }
 
 /** How many times a scroll's band goes round its eye, and how much nearer the eye it ends than it began. */
@@ -245,8 +299,7 @@ function loneIn(style, R) {
     const half = Math.sqrt(Math.max(0, (R - h) * (R - h) - y0 * y0)) - 0.6 * h, top = Math.sqrt(Math.max(0, (R - h) * (R - h) - x1 * x1)) - 0.3 * h;
     return [plank([-half, y0], [half, y0], h), plank([x1, y0 + h + g], [x1, top], h)];
   }
-  const rh = R / 1.38;
-  return [commaIn(1, rh, 0.38 * rh, 2.0)];
+  return [paisleyIn(1, R)];
 }
 
 const farOf = (polys) => { let far = 0; for (const poly of polys) for (const q of poly) { const r = Math.hypot(q[0], q[1]); if (r > far) far = r; } return far; };
@@ -294,7 +347,7 @@ export function figure(style, order, size) {
   let one, lead = 0;
   if (style === 'scrolls') { one = scrollIn(W, R - e); lead = W / 2; }     // (made about its wedge's middle line)
   else if (style === 'pinwheels') one = planksIn(p, R - e);
-  else { const rh = (R - e) / (1 + Math.min(0.38, 1.9 / p)); one = [commaIn(p, rh, Math.min(0.38 * rh, (1.9 * rh) / p), Math.min(2.0, (0.94 * TAU) / p - (3.2 * e) / rh))]; }   // (a tail ends an edge and a gap short of the next head)
+  else { one = [paisleyIn(p, R)]; lead = W / 2; }
   const fill = [];
   for (let k = 0; k < p; k++) for (const poly of one) fill.push(like(poly, poly.map((q) => rot2(q, lead + k * W))));
   return edged(fill, e, R);
@@ -316,8 +369,9 @@ export function kaleido(style, order, size) {
     if (style === 'scrolls') got = scrollIn(keep * w, R - e, { half: w / 2, clear: 1.6 * e }).map((poly) => poly.map((q) => rot2(q, w / 2)));
     else if (style === 'pinwheels') got = slantIn(w, R - e, (1.5 + 5 * (WEDGE_KEEP - keep)) * e);
     else {
-      const rh = (R - e) / (1 + Math.min(0.34, 0.22 * w)), a = Math.min(0.34 * rh, 0.22 * rh * w) * (keep / WEDGE_KEEP), phi0 = 1.25 * (a / rh) + (1.5 * e) / rh;
-      got = [commaIn(1, rh, a, Math.max(0.05, w - 2 * phi0), phi0)];
+      const mark = paisleyIn(2 * p, R);
+      one = [like(mark, mark.map(q => rot2(q, w / 2)))];
+      break;
     }
     if (inWedge(got.map((poly) => outset(poly, e)), w, 0.3 * e) || keep - 0.1 <= 0.2) one = got;
   }

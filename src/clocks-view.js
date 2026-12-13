@@ -1268,7 +1268,7 @@ export function createClocksView(deps) {
     // iPads benefit from avoiding the full image transfer above 1 MP.
     if (canvas.width * canvas.height >= 1_000_000 &&
         shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) {
-      baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = taps;
+      baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments();
       return true;
     }
     const pr = prepare(size);
@@ -1283,7 +1283,7 @@ export function createClocksView(deps) {
     if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H);
     const done = shutter.blur({ ...opts, src: srcCv });
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
-    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = taps;
+    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments();
     return true;
   }
 
@@ -1388,6 +1388,7 @@ export function createClocksView(deps) {
     },
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
+    shutterPasses: shutter.passes,
     exposedMarks: () => on && own && baked > 0 && ownMarks,
     /**
      * The scrolls onto the pane's own canvas g (its transform set for css pixels), for the pane to blur with the

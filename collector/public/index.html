@@ -638,6 +638,20 @@
       line-height: 1;
     }
 
+    /* During use leads. Keep the unfiltered totals together immediately below it. */
+    .during-use:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+    .during-use .panel-title { margin-bottom: 4px; }
+    .during-use .kpi-val { margin: 3px 0; }
+    @media (max-width: 960px) {
+      .during-use:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .during-use > header { grid-column: 1 / -1; }
+    }
+
     /* KPI Grid */
     .kpi-grid {
       display: grid;
@@ -1566,6 +1580,23 @@
       <div id="active-chips" class="active-chips"></div>
     </section>
 
+    <section id="during-use" class="panel during-use" aria-labelledby="during-title" hidden>
+      <header>
+        <h2 id="during-title" class="panel-title">During use</h2>
+        <div class="kpi-sub" id="during-rule"></div>
+      </header>
+      <div>
+        <div class="kpi-label">Skips per 1,000 frames</div>
+        <div class="kpi-val num" id="during-skips">—</div>
+        <div class="kpi-sub" id="during-skips-sub"></div>
+      </div>
+      <div>
+        <div class="kpi-label">Blurry episodes</div>
+        <div class="kpi-val num" id="during-blur">—</div>
+        <div class="kpi-sub" id="during-blur-sub"></div>
+      </div>
+    </section>
+    <h2 class="panel-title">All matching episodes</h2>
     <section id="kpi-grid" class="kpi-grid" aria-label="Key Performance Indicators">
       <div class="kpi-card">
         <div class="kpi-label">Total Skips</div>
@@ -2539,6 +2570,17 @@
 
     function renderKpis() {
       const k = state.summary?.kpis || {};
+      const use = k.interaction;
+      $('during-use').hidden = !use;
+      if (use) {
+        $('during-rule').textContent = `${fmtNum(use.episodes)} of ${fmtNum(k.totalEpisodes)} episodes. Includes input in this selection and episodes ending under ${num(use.windowMs) / 1000} seconds later in the same session. Play alone does not extend the window. Unfocused pages count only when framed or closing.`;
+        $('during-skips').textContent = Number.isFinite(use.skipRatePer1kFrames) ? use.skipRatePer1kFrames.toFixed(2) : '—';
+        $('during-skips-sub').textContent = `${fmtNum(use.skips)} skips · ${fmtNum(use.frames)} frames`;
+        $('during-blur').textContent = Number.isFinite(use.blurryPct) ? `${use.blurryPct.toFixed(1)}%` : '—';
+        $('during-blur-sub').textContent = use.gradedEpisodes
+          ? `${fmtNum(use.blurryEpisodes)} blurry · ${fmtNum(use.softEpisodes)} soft out of ${fmtNum(use.gradedEpisodes)} graded episodes, by worst grade`
+          : 'No graded episodes with frames';
+      }
       const totalSkips = num(k.totalSkips);
       const totalEps = num(k.totalEpisodes);
       const skippedEps = num(k.skippedEpisodes);

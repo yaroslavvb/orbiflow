@@ -1,5 +1,6 @@
 // stats-reports.js — summary aggregation, CSV/Markdown exports, and AI agent reports.
 
+import { interactionFromEpisodes } from './interaction.js';
 import { round1, round2, round3 } from './stats-ingest.js';
 import { lookupApproxLocation } from './stats-geo.js';
 import {
@@ -960,6 +961,7 @@ export function buildSummary({
     windowStartTs,
     windowEndTs,
     kpis: {
+      interaction: interactionFromEpisodes(decodedByRow.values()),
       totalEpisodes,
       skippedEpisodes,
       smoothEpisodes,
@@ -1467,6 +1469,7 @@ export function buildAgentReport({
       recent: recentN,
     },
     kpis: {
+      interaction: k.interaction,
       totalEpisodes: k.totalEpisodes || 0,
       skippedEpisodes: k.skippedEpisodes || 0,
       smoothEpisodes: k.smoothEpisodes || 0,
@@ -1642,6 +1645,7 @@ export function buildAgentReport({
 export function buildAgentMarkdown(report) {
   const k = report.kpis || {};
   const f = report.filters || {};
+  const near = k.interaction;
   const anomKindStr = Object.entries(k.anomalyKinds || {}).map(([ak, av]) => `${ak}:${av}`).join(', ');
   const lines = [
     '# Fenchel–Nielsen Agent Performance Report',
@@ -1649,6 +1653,7 @@ export function buildAgentMarkdown(report) {
     `- **Machine JSON:** ${report.service.endpoints.agentJson}`,
     `- **Dashboard:** ${report.service.dashboardUrl}`,
     `- **Generated:** \`${report.generatedAt}\` | **Window:** \`${f.window || '7d'}\`${f.buildId ? ` | **buildId:** \`${f.buildId}\`` : ''}${f.hz ? ` | **hz:** \`${f.hz}\`` : ''}${f.deviceMatch ? ` | **deviceMatch:** \`${f.deviceMatch}\`` : ''}${f.device ? ` | **device:** \`${f.device}\`` : ''}${f.sig ? ` | **sig:** \`${f.sig}\`` : ''}${f.print ? ` | **print:** \`${f.print}\`` : ''}`,
+    ...(near ? [`- **During use** (input in this selection or under ${near.windowMs / 1000} s after it in the same session) · ${near.skips} skips / ${near.frames} frames (${near.skipRatePer1kFrames ?? '—'} skips/1k) · ${near.blurryEpisodes} blurry and ${near.softEpisodes} soft out of ${near.gradedEpisodes} graded episodes`] : []),
     `- **Totals:** ${k.totalEpisodes} ops (${k.skippedEpisodes} skipped / ${k.skippedPct}%, ${k.smoothEpisodes} smooth; ${k.hz60Episodes || 0}@60Hz / ${k.hz120Episodes || 0}@120Hz${k.hzOtherEpisodes ? ` / ${k.hzOtherEpisodes}@other` : ''}), **${k.totalSkips} skips** / ${k.totalFrames} frames (**${k.skipRatePer1kFrames} skips/1k**)`,
     ...(report.skipBreakdown ? [`- **Skip Breakdown:** ${Object.entries(report.skipBreakdown).filter(([, v]) => v > 0).map(([bk, bv]) => `${bk}=${bv}`).join(', ') || 'none'}`] : []),
     `- **Pops & Quality:** **${k.totalPops || 0} pops** (${k.poppedEpisodes || 0} ops, maxScore=${k.maxPopScore || 0}), ${k.totalTierChanges || 0} tier shifts (${k.tierChangedEpisodes || 0} ops), ${k.softEpisodes || 0} soft / ${k.blurryEpisodes || 0} blurry ops`,

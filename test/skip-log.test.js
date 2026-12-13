@@ -151,11 +151,14 @@ test('skip-log: zero-skip fast path writes nothing, non-zero skips record deltas
     skips: 5,
     events: [...syncState.events, { cause: 'handover', handoverMs: 9.5 }, { cause: 'handover', handoverMs: 11.0 }],
   };
+  logger.recordPlayMotion({ kind: 'start', v: 0.2025, ms: 1040, frames: 62, maxSide: 2.745, maxSpeed: 2.99, maxAccel: 25, maxJerk: 877.354 });
   const r1 = logger.flush('manual');
   assert.equal(r1.sig, '*iii');
   assert.equal(r1.chart, 'klein');
   assert.equal(r1.skips, 2);
   assert.ok(r1.actions.includes('play'));
+  assert.ok(!r1.actions.includes('play-motion'));
+  assert.equal(r1.trace.find(s => s.op === 'play-motion').maxJerk, 877.354);
 
   const sum = logger.summary();
   assert.equal(sum.totalSkips, 5);

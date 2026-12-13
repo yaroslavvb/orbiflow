@@ -2,8 +2,9 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
-import { createSphereDrawer, xform3, xformMat3, norm3, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, markAngleSphereCompat } from './sphere-draw.js';
-import { markShape, markRadius, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_BADGE_R, mirrorInk } from './marks.js';
+import { createSphereDrawer, xform3, xformMat3, norm3, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat } from './sphere-draw.js';
+import { markRadius, marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_BADGE_R, mirrorInk } from './marks.js';
+import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
 import { roundOutline, mixHex, drawNamePill, recordMarkStat, EDGE_MIN } from './disc-paint-2d.js';
 
 export { drawSphereDiscRim };
@@ -168,21 +169,37 @@ export function createSpherePainter() {
   let s2x = new Float64Array(64), s2y = new Float64Array(64);
   const _outP = [0, 0, 0], _pq = [0, 0];
 
-  function recordSphereMark(markStats, ctx, ringBadges, c, ord, px, py, r, angFn) {
+  function recordSphereMark(markStats, ctx, ringBadges, c, ord, px, py, r, axes, area = 1) {
+    const ang = axes ? Math.atan2(axes[1], axes[0]) : 0;
+    // The largest visible mark is the one with the greatest projected
+    // area. Use its equal-area radius for the meter and the tap probes.
+    const displayedR = r * Math.sqrt(area);
     if (isRingOrder(ord) && r >= MARK_BADGE_R) {
-      if (ringBadges) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f });
-      if (markStats) recordMarkStat(markStats, ord, px, py, r, 0, c.corner);
+      if (ringBadges) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f, axes });
+      if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
       return false;
     }
     if (marked(ord) && r >= 1.6) {
-      const ang = angFn ? angFn() : 0;
-      if (markStats) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
-      if (ctx) markShape(ctx, ord, px, py, r, ang);
+      if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
     } else {
       if (markStats) markStats.dots++;
-      if (ctx) { ctx.moveTo(px + r, py); ctx.arc(px, py, r, 0, TAU); }
     }
+    if (ctx) appendSphereMark(ctx, ord, px, py, r, axes);
     return true;
+  }
+
+  function globeMarks(sc, view, orders, cx, cy, Rpx, stats, ctx, badges) {
+    let any = false;
+    const r = globeMarkRadius(Rpx);
+    for (const c of sc?.cones || []) {
+      if (!c.p) continue;
+      const p = view ? xform3(view, c.p) : c.p;
+      if (p[2] <= 0) continue;
+      const T = view && c.T ? xformMat3(view, c.T) : c.T;
+      const ord = orders ? orders[c.f] : (c.order || 0);
+      if (recordSphereMark(stats, ctx, badges, c, ord, cx + Rpx * p[0], cy - Rpx * p[1], r, sphereMarkAxes(null, T, p), p[2])) any = true;
+    }
+    return any;
   }
 
   /**
@@ -192,18 +209,7 @@ export function createSpherePainter() {
     if (marksOff || o.motion || !refSc.cones) return;
     const ordsS = o.orders || null;
     if (sphereChart === 'globe') {
-      for (const c of refSc.cones) {
-        if (!c.p) continue;
-        const p = useViewOnRef ? xform3(viewS, c.p) : c.p;
-        if (p[2] < 0.02) continue;
-        const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-        const px = cx + Rpx * p[0], py = cy - Rpx * p[1];
-        const r = Math.max(3.0, Math.min(7.5, markRadius(Rpx * 0.72, MARK_UNIT) * (0.82 + 0.18 * p[2])));
-        recordSphereMark(markStats, null, null, c, ord, px, py, r, () => {
-          const t0 = c.T ? (useViewOnRef ? xform3(viewS, [c.T[0], c.T[3], c.T[6]]) : [c.T[0], c.T[3], c.T[6]]) : [1, 0, 0];
-          return Math.atan2(-t0[1], t0[0]);
-        });
-      }
+      globeMarks(refSc, useViewOnRef ? viewS : null, ordsS, cx, cy, Rpx, markStats);
     } else if (sphereChart === 'stereo' || sphereChart === 'projdisc' || sphereChart === 'lambert') {
       const zLim = sphereChart === 'projdisc' ? -0.02 : (sphereChart === 'lambert' ? -0.995 : G.zCut);
       for (const c of refSc.cones) {
@@ -215,10 +221,8 @@ export function createSpherePainter() {
         if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
         const ord = ordsS ? ordsS[c.f] : (c.order || 0);
         const r = Math.max(1.8, Math.min(9.5, markRadius(k * 0.72, MARK_UNIT)));
-        recordSphereMark(markStats, null, null, c, ord, px, py, r, () => {
-          const T = c.T && useViewOnRef ? xformMat3(viewS, [c.T[0], 0, 0, c.T[3], 0, 0, c.T[6], 0, 0]) : c.T;
-          return markAngleSphereCompat(G, T, p);
-        });
+        const T = c.T && useViewOnRef ? xformMat3(viewS, c.T) : c.T;
+        recordSphereMark(markStats, null, null, c, ord, px, py, r, sphereMarkAxes(G, T, p));
       }
     } else {
       const markTiles = peirceVisibleTiles(G, 1.2 * PEIRCE_K);
@@ -285,21 +289,9 @@ export function createSpherePainter() {
           if (hasG) { ctx.save(); ctx.setLineDash([3, 4]); ctx.lineWidth = 1.25; ctx.strokeStyle = dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)'; ctx.stroke(gp); ctx.restore(); }
         }
         if (refSc.cones && refSc.cones.length) {
-          const ordsS = o.orders || null, ringBadgesS = [];
+          const ringBadgesS = [];
           ctx.beginPath();
-          let hasDotsS = false;
-          for (const c of refSc.cones) {
-            if (!c.p) continue;
-            const p = useViewOnRef ? xform3(viewS, c.p) : c.p;
-            if (p[2] < 0.02) continue;
-            const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-            const px = cx + Rpx * p[0], py = cy - Rpx * p[1];
-            const r = Math.max(3.0, Math.min(7.5, markRadius(Rpx * 0.72, MARK_UNIT) * (0.82 + 0.18 * p[2])));
-            if (recordSphereMark(null, ctx, ringBadgesS, c, ord, px, py, r, () => {
-              const t0 = c.T ? (useViewOnRef ? xform3(viewS, [c.T[0], c.T[3], c.T[6]]) : [c.T[0], c.T[3], c.T[6]]) : [1, 0, 0];
-              return Math.atan2(-t0[1], t0[0]);
-            })) hasDotsS = true;
-          }
+          const hasDotsS = globeMarks(refSc, useViewOnRef ? viewS : null, o.orders, cx, cy, Rpx, null, ctx, ringBadgesS);
           paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: MARK_FADE });
         }
         ctx.restore();
@@ -638,18 +630,9 @@ export function createSpherePainter() {
     }
 
     // 5. Spherical cone & corner marks (front hemisphere)
-    const ordsS = o.orders || null, ringBadgesS = [];
+    const ringBadgesS = [];
     ctx.beginPath();
-    let hasDotsS = false;
-    for (const c of (!marksOff && scS && scS.cones) || []) {
-      if (!c.p || c.p[2] < 0.02) continue;
-      const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-      const px = cx + Rpx * c.p[0], py = cy - Rpx * c.p[1];
-      const r = Math.max(3.0, Math.min(7.5, markRadius(Rpx * 0.72, MARK_UNIT) * (0.82 + 0.18 * c.p[2])));
-      if (recordSphereMark(markStats, ctx, ringBadgesS, c, ord, px, py, r, () => Math.atan2(c.T ? -c.T[3] : 0, c.T ? c.T[0] : 1))) {
-        hasDotsS = true;
-      }
-    }
+    const hasDotsS = !marksOff && globeMarks(scS, null, o.orders, cx, cy, Rpx, markStats, ctx, ringBadgesS);
     paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
 
     // Selected cones & feature name pills on front hemisphere when decomposing

@@ -636,7 +636,7 @@ export function tcPlanOn(model, base) {
   const sig = tcSigOf(model);
   if (!tcApplies(sig)) return null;
   if (model.st && model.st.colorSym) { tcSetInfo({ sig, problem: 'This surface has a colouring of its own.', index: 1 }); return null; }
-  try { return tcPlan(base, sig, tcLinkOf(model)); } catch (err) { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
+  try { return tcPlan(base, sig, tcLinkOf(model), true); } catch (err) { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
 }
 
 /**

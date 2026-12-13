@@ -463,12 +463,12 @@ test("joinNotes: only episodes he was there for (telemetry's attended) choose th
   assert.equal(alone.why, 'no episode he was there for on the M5 then, so on its 1 episode all the same: 90 skips in 3600 frames of drag (25 per 1000) in 3333 · jets · disc, over the usual 10');
 });
 
-test('joinNotes: episodes without `attended` are annotated by lib/telemetry.mjs (a hand action in the page session within 5 minutes, the page in front of him)', () => {
+test('joinNotes: episodes without `attended` are annotated by lib/telemetry.mjs (a hand action in the page session under a minute before, the page in front of him)', () => {
   const t = T(12, 0);
   const bare = (e) => { const { attended, ...rest } = e; return rest; };
-  const hand = bare(ep('m5', t - 3 * MIN, { id: 'hand', act: 'drag', sess: 's-1' }));
+  const hand = bare(ep('m5', t - MIN / 2, { id: 'hand', act: 'drag', sess: 's-1' }));
   const after = bare(ep('m5', t, { id: 'after', sess: 's-1', counted: 9, skips: 9 }));
-  const unfocused = bare(ep('m5', t - MIN, { id: 'unfocused', sess: 's-1', focused: false, counted: 50, skips: 50 }));
+  const unfocused = bare(ep('m5', t - MIN / 4, { id: 'unfocused', sess: 's-1', focused: false, counted: 50, skips: 50 }));
   const played = bare(ep('pixel9', t, { id: 'played', act: 'play', sess: 's-3', frames: 7200 }));
   const seen = [];
   const spy = (eps) => { seen.push(eps.map((e) => e.id).sort()); return { caught: 'partly', why: 'spy' }; };

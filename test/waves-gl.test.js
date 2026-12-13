@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createWavesGL } from '../src/waves-gl.js';
+import { pick } from '../tools/lib/devices.mjs';
+import { createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -227,4 +228,66 @@ test('waves-gl fast srgbToLin polynomial matches IEC sRGB and pow(x, 2.2) across
     assert.ok(errIec < 0.002, `srgbToLin vs IEC error at x=${x}: ${errIec}`);
     assert.ok(errPow < 0.01, `srgbToLin vs pow(2.2) error at x=${x}: ${errPow}`);
   }
+});
+
+test('Ripples cull only sources with no supported point on the visible hemisphere, including the rim', () => {
+  assert.ok(behindGlobe(-1, 0, 0.9));
+  assert.ok(behindGlobe(1, 1.1, 2));
+  assert.ok(!behindGlobe(-1, 0, 1));
+  let omitted = 0;
+  for (let i = -50; i <= 50; i++) {
+    const z = i / 50, r = Math.sqrt(1 - z * z);
+    for (let j = 0; j <= 40; j++) {
+      const lo = j / 20, hi = lo + 0.15;
+      if (!behindGlobe(z, lo, hi)) continue;
+      omitted++;
+      for (let k = 0; k <= 50; k++) {
+        const v = k / 50, u = Math.sqrt(1 - v * v);
+        // At this latitude the closest and farthest points lie on
+        // the meridian through the source and its opposite.
+        assert.ok(1 - v*z - u*r > hi || 1 - v*z + u*r < lo);
+      }
+    }
+  }
+  assert.ok(omitted > 100);
+});
+
+test('short globe exposures sample every two thirds of a pixel or less and preserve flat water through pass changes', () => {
+  for (let i = 1; i <= 600; i++) {
+    const step = i / 100, taps = shortGlobeTaps(step);
+    assert.ok(taps >= 4 && taps <= 9 && step / taps <= 2/3 + 1e-10);
+  }
+  for (const step of [0, 6.01, 16, 100, NaN]) assert.equal(shortGlobeTaps(step), 0);
+  for (let code = 0; code <= 255; code++) {
+    const linear = x => x * (x * (0.305306011*x + 0.682171111) + 0.012522878);
+    const lum = linear(code / 255), y = Math.pow(lum, 1/2.2);
+    const corrected = y - (linear(y) - lum) / (y * (0.915918033*y + 1.364342222) + 0.012522878);
+    assert.ok(Math.abs(255*corrected - code) < 1);
+  }
+});
+
+test('only short turns on an orthographic globe take one unjittered pass, without resizing or recompiling', () => {
+  const { viewport: {width: W, height: H}, dpr } = pick('ipad-chrome')[0];
+  const env = makeMockGLCanvasEnv();
+  try {
+    const wgl = createWavesGL(env.overlay);
+    wgl.setVisible(true);
+    for (const sig of ['22', '532', '*432', '222', 'x', '3x']) {
+      const model = makeModel(parseSignature(sig)), domain = buildFluidDomain(model);
+      const set = buildWaves(model, domain);
+      const Rpx = H / 2, picToDom = {kind: 'S', view: [1,0,0,0,1,0,0,0,1]};
+      const view = {sphereGeom:{chartId:0, cx:W/2, cy:H/2, Rpx, S:Rpx, ox:0, oy:0}};
+      for (const chartId of [0,1,2,3,4]) for (const step of [1,20,2,50]) {
+        const theta = step/Rpx, c = Math.cos(theta), s = Math.sin(theta);
+        const shut = {open:1, exposed:1, taps:16, before:{view:[c,0,s,0,1,0,-s,0,c]}};
+        view.sphereGeom.chartId = chartId;
+        assert.equal(wgl.render({ W,H,dpr, dark:true, set,domain,picToDom,view,shut,tier:0 }), true);
+        const log = wgl.stats();
+        assert.equal(log.blurPasses, chartId === 0 && step <= 2 ? 1 : 2);
+        assert.equal(log.blurJitter,false);
+        if (chartId) assert.equal(log.culled,0);
+        if (step !== 1) assert.equal(log.compiles + log.fboAllocs,0);
+      }
+    }
+  } finally { env.restore(); }
 });

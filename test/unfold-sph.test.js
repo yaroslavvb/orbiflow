@@ -16,6 +16,8 @@ import { SPH, sphUnfoldKey, canUnfoldSph, buildUnfoldSph, sphWorld, sphPlan, sph
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { build, pose } from '../src/figure.js';
 import { homeAxes, DOME_TIP } from '../src/round-plate.js';
+import { FAMOUS } from '../src/famous-data.js';
+import { crosscapPoint } from '../src/gl3-mesh.js';
 
 const THEME = { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] };
 const ROOM = 1.16, PI = Math.PI;
@@ -44,23 +46,27 @@ const fromGlobe = (p, o = 0) => Math.hypot(p[o], p[o + 1], p[o + 2] + 1);
 /** A pillow: every side of the cell glued. A kaleidoscope: none. A pouch: a cone point inside one mirror. */
 const PILLOWS = ['532', '432', '332', '222', '225', '22', '33', '77'], KALEIDOSCOPES = ['*532', '*432', '*332', '*222', '*226', '*22', '*33', '*'], POUCHES = ['3*2', '2*2', '2*3', '2*', '3*', '5*'];
 const ALL = [...PILLOWS, ...KALEIDOSCOPES, ...POUCHES];
+const CAPS = [...FAMOUS.entries.filter((e) => e.cat === 'spherical' && e.ascii.endsWith('x')).map((e) => e.ascii), '5x', '(12)x', '(60)x'];
 /** The order of the group: how many tiles cover the globe. */
 const ORDER = { 532: 60, 432: 24, 332: 12, 222: 4, 225: 10, 22: 2, 33: 3, 77: 7, '*532': 120, '*432': 48, '*332': 24, '*222': 8, '*226': 24, '*22': 4, '*33': 6, '*': 2, '3*2': 24, '2*2': 8, '2*3': 12, '2*': 4, '3*': 6, '5*': 10 };
 
-test('the key: a surface of the sphere that is a kaleidoscope\'s cell doubled has one, by its signature in the page\'s own order, and no other surface', () => {
+for (const s of CAPS) ORDER[s] = 2 * (modelOf(s).st.orders[0] || 1);
+
+test('the key: doubled cells and spherical cross-caps have one, by the signature in the page’s own order', () => {
   const want = {
     532: 's:5.3.2', 432: 's:4.3.2', 332: 's:3.3.2', 222: 's:2.2.2', 225: 's:2.2.5', 22: 's:2.2', 33: 's:3.3', 77: 's:7.7',
     '*532': 's:*5.3.2', '*432': 's:*4.3.2', '*332': 's:*3.3.2', '*222': 's:*2.2.2', '*226': 's:*2.2.6', '*22': 's:*2.2', '*33': 's:*3.3', '*': 's:*',
     '3*2': 's:3*2', '2*2': 's:2*2', '2*3': 's:2*3', '2*': 's:2*', '3*': 's:3*', '5*': 's:5*',
   };
+  for (const s of CAPS) want[s] = 's:' + s.replace(/[()]/g, '');
   for (const [s, key] of Object.entries(want)) {
     assert.equal(modelOf(s).kind, 'S', `${s} is the page's sphere`);
     assert.equal(keyOf(s), key, s);
     assert.ok(canUnfoldSph(key) && canUnfoldHyp(key) && canUnfold(key), `${key} can be unfolded`);
     assert.equal(sphErrors.get(key), undefined, `${key}: made without an error`);
   }
-  // no key: the bare sphere (its tile is all of the globe), a cross-cap, a surface the sphere does not hold
-  for (const s of ['1', 'x', '2x', '3x', '23', '3', '*3', '*23']) assert.equal(keyOf(s), null, s);
+  // no key: the bare sphere, or a surface the sphere does not hold
+  for (const s of ['1', '22x', 'xx', '23x', '*x', '23', '3', '*3', '*23']) assert.equal(keyOf(s), null, s);
   // nor a flat surface, a hyperbolic one, one with a handle (the page asks only for a sphere's; the answer is no all the same)
   for (const sig of [
     { orders: [2, 2, 2, 2], handles: 0, mirrors: [] }, { orders: [2, 3, 6], handles: 0, mirrors: [] }, { orders: [2, 3, 7], handles: 0, mirrors: [] },
@@ -70,7 +76,7 @@ test('the key: a surface of the sphere that is a kaleidoscope\'s cell doubled ha
     { orders: [], handles: 0, mirrors: [], trivial: true }, { orders: [], handles: 0, mirrors: [] }, { orders: [2, 2, Infinity], handles: 0, mirrors: [] }, null, undefined,
   ]) assert.equal(sphUnfoldKey(sig), null, JSON.stringify(sig));
   // what is no key
-  for (const k of ['532', 's:', 's:2.3.6', 's:2.3.7', 's:2..3', 's:x', 's:2.3.5 ', 'S:2.3.5', 's:2.3', 's:5*2', 's:2.3.5*2', 's:1.1', 's:*1.1', 's:2.2.61', 'h:2.3.5', '', null, undefined, 7, 'toString']) {
+  for (const k of ['532', 's:', 's:2.3.6', 's:2.3.7', 's:2..3', 's:1x', 's:xx', 's:2.2x', 's:61x', 's:2.3.5 ', 'S:2.3.5', 's:2.3', 's:5*2', 's:2.3.5*2', 's:1.1', 's:*1.1', 's:2.2.61', 'h:2.3.5', '', null, undefined, 7, 'toString']) {
     assert.equal(canUnfoldSph(k), false, String(k));
     assert.equal(buildUnfoldSph(k), null, String(k));
     assert.equal(canUnfold(k), false, String(k));
@@ -218,7 +224,7 @@ test('the scene has the shape of a flat surface\'s: what the view and unfold.js 
 });
 
 test('the pattern: the copies of the tile cover the globe once; a copy sets out from the one before it and ends where it lies; a turn rides over the paper, a mirror\'s copy goes through the inside of the globe', () => {
-  for (const s of ALL) {
+  for (const s of [...ALL, ...CAPS]) {
     const sc = sceneOf(s), W = sc.hyp.W, T = tilingOf(sc), plan = sphPlan(W);
     assert.equal(T.copies.length, ORDER[s], `${s}: as many copies as the group's order`);
     assert.equal(T.layers, plan.layers);
@@ -418,7 +424,7 @@ test('the first leg: a ball with three spikes becomes its pillow by a motion, a 
 });
 
 test('the journey and the eye: three places, the tile in the middle; over the pattern the eye backs away, never forward, and at the end its frame is the globe\'s own, about the globe\'s middle', () => {
-  for (const s of ALL) {
+  for (const s of [...ALL, ...CAPS]) {
     const sc = sceneOf(s), place = placeOf(s), L = layoutOf(sc, leadSecondsOf(place));
     near(L.lay.a, 0.5, 1e-9, `${s}: the tile in the middle`);
     assert.deepEqual(L.stops.filter((x) => x.main).map((x) => x.label), ['surface', 'tile', 'pattern']);
@@ -469,4 +475,80 @@ test('the numbers the look hangs on', () => {
   assert.ok(SPH.over > 0 && SPH.over < 0.05, 'a turning copy rides a hair over the paper');
   assert.equal(SPH.seconds, 6);
   assert.ok(SPH.domeComma > 0.6 && SPH.domeComma < 1.2, 'the dome\'s comma: off its top, short of its rim');
+});
+
+test('spherical cross-caps start on the posed cap and spike, and keep opposite rim points together until the cut', () => {
+  for (const s of CAPS) {
+    const sc = sceneOf(s), pl = placeOf(s), ball = figureOf(s).pose.pieces[0];
+    const cap = ball.ends.find((e) => e.kind === 'cross'), spike = ball.ends.find((e) => e.kind === 'spike');
+    const at = crosscapPoint(ball, cap), { cols, rows } = sc.hyp.W.mesh;
+    assert.equal(pl.kind, 'projective', s);
+    assert.ok(pl.sets && pl.sets[0].arr === sc.pos);
+    mapLead(sc, pl, 0);
+    const on = (i) => pl.toWorld(sc.pos.subarray(3 * i, 3 * i + 3));
+    const distance = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
+    if (spike) {
+      near(distance(on(0), spike.tip), 0, 1e-6, s);
+      near(distance(pl.toWorld(sc.cones[0].p), spike.tip), 0, 1e-6, s);
+      assert.equal(pl.match.get(sc.cones[0].cls), spike.f);
+    }
+    for (let j = 0; j <= cols; j++) {
+      const v = 1 + (rows - 1) * (cols + 1) + j;
+      near(distance(on(v), at(0, PI * (1 - 2 * j / cols))), 0, 1e-6, s + ' on the double line');
+      const eq = on(v - rows / 2 * (cols + 1));
+      near(distance(eq, ball.c), ball.R, 1e-6, s + ' on the ball');
+    }
+    for (const w of [0, 0.25, 0.5, 0.9, 1]) {
+      mapLead(sc, pl, w);
+      assert.ok(finite(sc.pos));
+      for (let i = 0; i < 2; i++) {
+        const a = sc.edges[i], b = sc.edges[i + 2];
+        for (let j = 0; j < a.out.length; j++) near(a.out[j], b.out[j], 1e-6, s + ' the two rims are still zipped');
+        assert.equal(a.seam, b.seam);
+      }
+    }
+    const end = sc.pos.slice();
+    mapUnfold(sc, 1);
+    for (let i = 0; i < end.length; i++) near(sc.pos[i], end[i], 1e-7, s + ' same sheet at the handover');
+  }
+});
+
+test('one projective rim opens into two matching directed halves, then the meridians part at the cone', () => {
+  for (const s of CAPS) {
+    const sc = sceneOf(s), W = sc.hyp.W, n = ORDER[s] / 2;
+    assert.equal(W.order, 2 * n);
+    assert.equal(sc.edges.length, n > 1 ? 6 : 4);
+    assert.notEqual(sc.edges[0].seam, sc.edges[1].seam);
+    const open = n === 1 ? 0 : sc.stops.find((p) => p.label === 'hemisphere').t;
+    let gap = -1;
+    for (let k = 0; k <= 24; k++) {
+      mapUnfold(sc, 1 - (1 - open) * k / 24);
+      assert.ok(finite(sc.pos) && sc.nonFinite === 0);
+      const [a, b, c, d, left, right] = sc.edges.map((e) => e.out);
+      const dist = Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
+      assert.ok(dist > gap, s + ' each pair separates gradually');
+      gap = dist;
+      for (const [x, y] of [[a, c], [b, d]]) for (let j = 0; j < x.length; j += 3)
+        near(Math.hypot(x[j] - y[j], x[j + 1] - y[j + 1], x[j + 2] - y[j + 2]), gap, 1e-6, s);
+      if (n > 1) for (let j = 0; j < left.length; j++) near(left[j], right[j], 1e-6, s + ' meridian stays shut');
+    }
+    near(gap, 2, 1e-6, s + ' opposite points of a hemisphere');
+    const half = sc.pos.slice();
+    mapUnfold(sc, 0);
+    for (const [i, e] of sc.edges.entries()) {
+      const mate = sc.edges[i < 4 ? (i + 2) % 4 : 9 - i];
+      const M = W.G.els[W.lines.rims[i].g].M;
+      for (let j = 0; j < e.X.length; j += 3) for (let h = 0; h < 3; h++) {
+        const u = mate.X;
+        near(e.X[j + h], M[3 * h] * u[j] + M[3 * h + 1] * u[j + 1] + M[3 * h + 2] * u[j + 2], 1e-9, s + ' a matched edge goes to its mate');
+      }
+      if (i < 4) assert.ok(e.arrowAlpha === 1 && finite(e.arrow));
+    }
+    assert.match(wordsAt(sc, { t: 0.75, tile: 0 }), /opposite points/);
+    const tile = sc.pos.slice();
+    mapTiling(sc, 0.4);
+    assert.deepEqual(tilingOf(sc).pos.slice(0, tile.length), tile, s + ' same tile as the copies move out');
+    mapUnfold(sc, open);
+    assert.deepEqual(sc.pos, half, s + ' the return journey retraces the sheet');
+  }
 });

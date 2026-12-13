@@ -1,5 +1,5 @@
 // The day's verdicts (CONTRACT.md, "lib/score.mjs", and DESIGN-v2): each of his devices scored on its attended rate
-// (the frames he was there for: a hand action within the 5 minutes before, the window focused) against its target, the
+// (the frames he was there for: a hand action less than a minute before, the window focused) against its target, the
 // rate of what was only left running reported apart; the builds each device ran, most counted skips first, each marked
 // when it is not on main or more than 2 hours behind it; trends and regressions against the median of the 7 days
 // before, like against like; the notes the instruments missed; what waits for his look (the re-check queue); the live
@@ -617,7 +617,8 @@ function scoreDevice(dev, { agg, notes, lab, prior, config, resolved, S, scopeTo
     offMain: offMainOf(builds, S),
     labMode: mode,
     labCost: cost,
-    trend: trendOf(dev.key, per1k, { source, scope: source === 'live' ? scope : scopeToday, basis }, prior, dayFloor(S)),
+    trend: trendOf(dev.key, per1k, { source, scope: source === 'live' ? scope : scopeToday, basis },
+      rateHistory(prior, source, agg?.attendedWindowMs), dayFloor(S)),
   };
 }
 
@@ -632,6 +633,13 @@ function comparable(x, want, minFrames = 1) {
   if (want.source === 'live' && scopeOf(x) !== (want.scope ?? 'all')) return false;
   const b = countBasisOf(x);
   return !(want.basis && b && b !== want.basis);
+}
+
+// Older attended scores used a five-minute window and carry no stamp. Compare them
+// only with one another. Lab results and days counting every episode have no window.
+function rateHistory(prior, source, windowMs) {
+  if (source === 'lab') return prior;
+  return prior.filter((day) => day.attendedWindowMs === windowMs);
 }
 
 // The frames a day of a device needs to count in its 7-day median: a minute of watched drawing at 60 Hz
@@ -673,14 +681,14 @@ function isRise(from, to, green, S) {
 const dayScope = (devices) => (Object.values(devices ?? {}).some((d) => d?.scope === 'attended') ? 'attended' : 'all');
 
 // Regressions against the 7-day median: per device (like against like) and per view on each device.
-function findRegressions({ date, devices, views, history, config, S }) {
-  const prior = priorDays(history, date, 7, config);
+function findRegressions({ devices, views, prior, attendedWindowMs, config, S }) {
+  const livePrior = rateHistory(prior, 'live', attendedWindowMs);
   const out = [];
   for (const dev of config.devices ?? []) {
     const d = devices[dev.key];
     if (!d || d.per1k == null || d.frames < S.minFrames) continue;
     const want = { source: d.source, scope: d.scope, basis: d.basis };
-    const xs = prior.map((h) => h.devices?.[dev.key]).filter((x) => comparable(x, want, d.source === 'live' ? dayFloor(S) : S.minFrames)).map((x) => x.per1k);
+    const xs = (d.source === 'lab' ? prior : livePrior).map((h) => h.devices?.[dev.key]).filter((x) => comparable(x, want, d.source === 'live' ? dayFloor(S) : S.minFrames)).map((x) => x.per1k);
     if (xs.length < S.regressionDays) continue;
     const from = round2(median(xs));
     if (!isRise(from, d.per1k, d.target.greenPer1k, S)) continue;
@@ -694,7 +702,7 @@ function findRegressions({ date, devices, views, history, config, S }) {
     for (const dev of config.devices ?? []) {
       const c = v.perDevice?.[dev.key];
       if (!c || !Number.isFinite(c.per1k) || (c.frames ?? 0) < S.minFrames) continue;
-      const xs = prior.filter((h) => (h.scope ?? 'all') === scope).map((h) => h.views?.[v.view]?.[dev.key])
+      const xs = livePrior.filter((h) => (h.scope ?? 'all') === scope).map((h) => h.views?.[v.view]?.[dev.key])
         .filter((x) => x && Number.isFinite(x.per1k) && (x.frames ?? 0) >= S.minFrames)
         .map((x) => x.per1k);
       if (xs.length < S.regressionDaysView) continue;
@@ -919,6 +927,7 @@ export function score({ date, agg, notes, labs, history, config, now = Date.now,
     generatedAt: new Date(Number.isFinite(t) ? t : Date.now()).toISOString(),
     headlinePage,
     episodes: agg?.episodes ?? null,
+    ...(agg?.attendedWindowMs ? { attendedWindowMs: agg.attendedWindowMs } : {}),
     builds: { live: liveBuilds, tested: testedBuild, resolved, staleHours: S.staleHours, stale, offMain, staleNotes, staleRef: useTable ? 'newest' : 'main' },
     devices,
     views,
@@ -929,7 +938,7 @@ export function score({ date, agg, notes, labs, history, config, now = Date.now,
       // each note with how far its build was behind the newest live build when he spoke (`useLag`), when measured
       items: useTable ? items.map((n) => { const u = noteUse(useTable, resolved, n); return u ? { ...n, useLag: u } : n; }) : items },
     blindSpots,
-    regressions: findRegressions({ date, devices, views, history, config, S }),
+    regressions: findRegressions({ devices, views, prior, attendedWindowMs: agg?.attendedWindowMs, config, S }),
     fixQueue: [],
     excluded: agg?.excluded ?? {},
     // which page each episode of the day was (lib/pages.mjs): {split, head, census: {<page key>: n, unknown: n}}
@@ -1722,6 +1731,7 @@ function historyEntry(summary) {
   const n = summary.notes ?? {};
   const day = { date: summary.date, ...(page ? { page, split: summary.headlinePage?.split ?? null } : {}), scope: dayScope(summary.devices), devices,
     notes: { count: n.count ?? 0, missed: n.missed ?? (n.items ?? []).filter(isMissed).length }, views };
+  if (summary.attendedWindowMs) day.attendedWindowMs = summary.attendedWindowMs;
   const m = summary.main;
   if (m && Number.isFinite(m.failing)) {
     day.main = { failing: m.failing, total: m.total ?? null, build: m.build ?? null, ...(page ? { page } : {}), ...(Array.isArray(m.failingNames) ? { names: m.failingNames.slice(0, HISTORY_NAMES_MAX) } : {}) };

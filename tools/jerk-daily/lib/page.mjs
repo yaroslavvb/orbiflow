@@ -358,7 +358,11 @@ function tile(o, summary, history, config) {
   // "of these frames": the frames the tile counts (its attended ones when it scores attended frames)
   const ow = otherWindowText(d.scope === 'attended' ? (d.otherWindow?.attended ?? d.otherWindow) : d.otherWindow);
   const needs = needsOf(key, d);
-  const facts = [trendText(d, summary), esc(frames), ow && esc(ow), labState(d, summary, key),
+  const q = d.scope === 'attended' && d.source === 'live' && live?.attendedQuality;
+  const quality = q && (q.gradedEpisodes
+    ? `${fmtInt(q.blurryEpisodes)} blurry · ${fmtInt(q.softEpisodes)} soft out of ${plural(q.gradedEpisodes, 'graded episode')} during use`
+    : 'No sharpness grades during use');
+  const facts = [trendText(d, summary), esc(frames), quality && esc(quality), ow && esc(ow), labState(d, summary, key),
     needs?.set ? `<b>What you could set:</b> ${esc(needs.set)}` : null,
     esc(lastSeenText(key, d, summary, history, config))].filter(Boolean);
   return `<article class="tile v-${v}" data-ss-id="tile-${safeId(key)}" aria-label="${esc(`${label}: ${VERDICT_WORD[v]}`)}">
@@ -946,10 +950,13 @@ function pointsFor(key, summary, history, dates) {
       const d = summary.devices?.[key];
       return d ? { per1k: Number.isFinite(d.per1k) ? d.per1k : null, frames: d.frames ?? 0, verdict: d.verdict, source: d.source, scope: d.scope } : null;
     }
-    const x = byDate.get(date)?.devices?.[key];
+    const day = byDate.get(date);
+    const x = day?.devices?.[key];
     if (!x) return null;
     const source = x.source ?? (x.basis === 'lab' || x.basis === 'live' ? x.basis : null);
-    return { per1k: Number.isFinite(x.per1k) ? x.per1k : null, frames: x.frames ?? 0, verdict: x.verdict ?? 'gray', source, scope: x.scope ?? (source === 'live' ? 'all' : null) };
+    const oldWindow = x.scope === 'attended' && day.attendedWindowMs !== summary.attendedWindowMs
+      ? (day.attendedWindowMs ?? 300000) / 1000 : null;
+    return { per1k: Number.isFinite(x.per1k) ? x.per1k : null, frames: x.frames ?? 0, verdict: x.verdict ?? 'gray', source, oldWindow, scope: x.scope ?? (source === 'live' ? 'all' : null) };
   });
 }
 
@@ -995,7 +1002,7 @@ function trendSection(summary, history, config) {
   const devs = deviceOrder(summary, config);
   const dates = Array.from({ length: DAYS }, (_, i) => addDays(summary.date, i - (DAYS - 1)));
   const rows = devs.map((o) => {
-    const pts = pointsFor(o.key, summary, history, dates);
+    const pts = pointsFor(o.key, summary, history, dates).map((p) => p?.oldWindow ? null : p);
     const d = o.d;
     return `<div class="trow" data-ss-id="trend-${safeId(o.key)}">
 <div class="tname"><b>${esc(o.short)}</b><span>target ${esc(o.target.greenPer1k)} · red above ${esc(o.target.redPer1k)}</span></div>
@@ -1007,11 +1014,11 @@ ${spark(pts, dates, o.target, o.short)}
     dates.slice().reverse().map((date) => `<tr><th scope="row">${esc(shortDate(date))}</th>${devs.map((o) => {
       const p = pointsFor(o.key, summary, history, [date])[0];
       if (!Number.isFinite(p?.per1k)) return '<td class="c-none">no data</td>';
-      const tag = p.source === 'lab' ? ' <span class="few">lab</span>' : p.scope === 'all' ? ' <span class="few">every episode</span>' : '';
+      const tag = p.oldWindow ? ` <span class="few">${esc(p.oldWindow)} s window</span>` : p.source === 'lab' ? ' <span class="few">lab</span>' : p.scope === 'all' ? ' <span class="few">every episode</span>' : '';
       return `<td class="c-${p.verdict ?? 'gray'}">${icon(p.verdict ?? 'gray', 11)}${fmtRate(p.per1k)}${tag}</td>`;
     }).join('')}</tr>`).join('')
   }</tbody></table></div></details>`;
-  return `<p class="lede">Skips per 1000 frames each day for the last ${DAYS} days, while you used the device; the dashed line is the device's target and the dot is today, marked as on the tiles. Days before the attended split counted every episode and say so; the 7-day median compares like with like, and leaves out a day of less than a minute of drawing you watched. Hover a day for its numbers, or open the table.</p>
+  return `<p class="lede">Skips per 1000 frames each day for the last ${DAYS} days, while you used the device; the dashed line is the device's target and the dot is today, marked as on the tiles. The table labels days that counted every episode. Earlier interaction windows appear only in the table. The 7-day median also leaves out days with less than a minute of drawing during use. Hover a day for its numbers, or open the table.</p>
 <div class="trend">${rows}</div>${table}`;
 }
 
@@ -1298,7 +1305,7 @@ ${section('lab', 'Lab', labSection(summary, config))}
 ${section('trend', 'Trend', trendSection(summary, history, config))}
 ${section('unseen', 'What it could not see today', unseenSection(summary, config))}
 <footer data-ss-id="about">
-<p><b>How to read it.</b> Each device is scored on the frames you were there for: an episode counts when the same page had a hand action of yours (a drag, turn, zoom, paint, wheel or slide) in the 5 minutes before it ended and its window had the focus. What was only left running is said apart and is not in the score. A device is green when those skips per 1000 frames are at or under its target and no note of yours that day says it jerked; red when it is over its red line, or when a note of yours says it jerked and the instruments missed it; amber otherwise; no data when neither your use nor the lab saw it. The desktop and the iPad count a skip at the page's hand-over of a frame, the Pixels as the browser says it was shown on screen: read each device against its own target. A build is not on main when main does not hold its commit, and stale when it is more than ${esc(summary.builds?.staleHours ?? 2)} hours behind ${esc(staleAgainst(summary))}. Skips the page marks as not shown to you, hidden tabs and other artifacts are set aside and listed above, never dropped.</p>
+<p><b>How to read it.</b> Each device is scored on the frames you were there for: an episode counts if you interacted with the page or if it ended less than a minute after one where you did. Play alone does not extend that minute. Unfocused windows count only when framed or closing. Older builds may lack focus data. Sharpness uses the worst reported grade per episode with frames during use. The time left running is shown separately. A device is green when those skips per 1000 frames are at or under its target and no note of yours that day says it jerked; red when it is over its red line, or when a note of yours says it jerked and the instruments missed it; amber otherwise; no data when neither your use nor the lab saw it. The desktop and the iPad count a skip at the page's hand-over of a frame, the Pixels as the browser says it was shown on screen: read each device against its own target. A build is not on main when main does not hold its commit, and stale when it is more than ${esc(summary.builds?.staleHours ?? 2)} hours behind ${esc(staleAgainst(summary))}. Skips the page marks as not shown to you, hidden tabs and other artifacts are set aside and listed above, never dropped.</p>
 <p>Targets: ${targets}.</p>
 <p>Made from the telemetry of ${madeFrom.length > 1 ? `${listWords(madeFrom)}, and from` : `${madeFrom[0] ?? esc(app.name ?? 'the page')} and`} your voice notes, which are the ground truth${made ? `, at ${esc(made)}` : ''}.</p>
 </footer>

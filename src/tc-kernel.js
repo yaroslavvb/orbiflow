@@ -19,6 +19,10 @@ import { tcGet, tcImages, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite
 
 /** At most this many values of φ (copies of the surface's piece in the fluid's). */
 export const TC_MAX_INDEX = 24;
+// Clocks count copies without simulating the fluid on each one. Allow
+// the 60 rotations of 532 and the order-168 action of 237 on seven
+// colours, while bounding the square multiplication table.
+export const CLOCK_MAX_INDEX = 192;
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
 const slideE = (x, y) => [1, 0, x, 0, 1, y, 0, 0, 1];
@@ -170,7 +174,7 @@ export function tcGens(base, set = 0) {
 }
 
 /** The relations that single generators and pairs of them show by what they are: a turn by 1/n, n times, is nothing. As words with a count. */
-function orderWords(kind, gens) {
+export function orderWords(kind, gens) {
   const out = [], k = gens.length;
   const take = (M, w) => {
     const d = describeIso(kind, M);
@@ -230,28 +234,37 @@ export function valueOfWord(word, images, m) {
  * { ok, bad, std }: `bad` says what fails; `std` the values of the standard generators that they give.
  */
 export function tcCheck(base, set, images, m) {
+  return tcChecker(base, set)(images, m);
+}
+
+// Keep the validation ball only for the duration of a batch of colourings.
+export function tcChecker(base, set) {
   const grp = tcGroup(base), gens = tcGens(base, set);
-  if (!grp || !gens || images.length !== gens.length) return { ok: false, bad: 'the generators are not these', std: null };
-  const mats = grp.std.map((g) => g.M), n = images.length ? images[0].p.length : 1;
-  let std = images;
-  if (set) {
-    // (a smaller set: each standard generator is a word in it, and has that word's value; the set's own members,
-    // words in the standard ones, must then come out with the values they were given)
-    const small = smallOf(base, grp)[set - 1];
-    std = small.back.map((w) => valueOfWord(w, images, m));
-    for (let i = 0; i < images.length; i++) {
-      if (valKey(valueOfWord(small.words[i], std, m)) !== valKey(images[i])) return { ok: false, bad: LETTERS[i] + ' does not come out with its own value', std: null };
+  const mats = grp ? grp.std.map(g => g.M) : [], orders = grp ? orderWords(grp.kind, mats) : [];
+  let ball;
+  return (images, m) => {
+    if (!grp || !gens || images.length !== gens.length) return { ok: false, bad: 'the generators are not these', std: null };
+    const n = images.length ? images[0].p.length : 1;
+    let std = images;
+    if (set) {
+      // (a smaller set: each standard generator is a word in it, and has that word's value; the set's own members,
+      // words in the standard ones, must then come out with the values they were given)
+      const small = smallOf(base, grp)[set - 1];
+      std = small.back.map((w) => valueOfWord(w, images, m));
+      for (let i = 0; i < images.length; i++) {
+        if (valKey(valueOfWord(small.words[i], std, m)) !== valKey(images[i])) return { ok: false, bad: LETTERS[i] + ' does not come out with its own value', std: null };
+      }
     }
-  }
-  // what the generators and their products are
-  const pow = (v, e) => { let out = { p: permId(n), t: 0 }; for (let i = 0; i < e; i++) out = valMul(out, v, m); return out; };
-  const said = (w) => (set ? 'in the standard generators, ' : '') + wordText(w);
-  for (const { w, n: ord } of orderWords(grp.kind, mats)) {
-    if (!valIsId(pow(valueOfWord(w, std, m), ord))) return { ok: false, bad: said(Array.from({ length: ord }, () => w).flat()) + ' would not come back to where it began', std: null };
-  }
-  const ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 8, maxCount: 5000, reach: grp.reach, scale: grp.scale });
-  const r = mapBall(ball, std, m);
-  return r.ok ? { ok: true, bad: '', std } : { ok: false, bad: said(reduceWord(r.bad, ball)) + ' would not come back to where it began', std: null };
+    // what the generators and their products are
+    const pow = (v, e) => { let out = { p: permId(n), t: 0 }; for (let i = 0; i < e; i++) out = valMul(out, v, m); return out; };
+    const said = (w) => (set ? 'in the standard generators, ' : '') + wordText(w);
+    for (const { w, n: ord } of orders) {
+      if (!valIsId(pow(valueOfWord(w, std, m), ord))) return { ok: false, bad: said(Array.from({ length: ord }, () => w).flat()) + ' would not come back to where it began', std: null };
+    }
+    ball ??= cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 8, maxCount: 5000, reach: grp.reach, scale: grp.scale });
+    const r = mapBall(ball, std, m);
+    return r.ok ? { ok: true, bad: '', std } : { ok: false, bad: said(reduceWord(r.bad, ball)) + ' would not come back to where it began', std: null };
+  };
 }
 
 /**
@@ -494,13 +507,13 @@ function expressIn(base, a, stdVals) {
  *   uid, prev      the assignment's number, and where the piece is the last one reshaped: { tc, A, Ai } (see linkOf)
  * `link`: what fluid-domain.js knows of how the surface stands (hyperbolic surfaces: { frames, pantsKey }).
  */
-export function tcPlan(base, sig, link = null) {
-  const plan = planOf(base, sig, link);
+export function tcPlan(base, sig, link = null, clocks = false) {
+  const plan = planOf(base, sig, link, clocks);
   if (plan && plan.tc) last = { sig, uid: plan.tc.uid, tc: plan.tc };
   return plan;
 }
 
-function planOf(base, sig, link) {
+function planOf(base, sig, link, clocks) {
   let a = tcGet();
   if (!a.sig || a.sig !== sig) return null;
   if (tcIsPlain(a)) { tcSetInfo({ sig, problem: '', index: 1 }); return null; }
@@ -525,7 +538,8 @@ function planOf(base, sig, link) {
   let ok = checked.get(ck);
   if (!ok) { ok = tcCheck(base, a.set, images, m); checked.set(ck, ok); if (checked.size > 200) checked.delete(checked.keys().next().value); }
   if (!ok.ok) return fail('These offsets do not fit the group: ' + ok.bad + '.');
-  const Q = imageOf(images, m, TC_MAX_INDEX);
+  const Q = imageOf(images, m, clocks ? CLOCK_MAX_INDEX : TC_MAX_INDEX);
+  if (!Q && clocks) return fail('More than ' + CLOCK_MAX_INDEX + ' different copies for the Clocks.');
   if (!Q) return fail('Too many different copies (more than ' + TC_MAX_INDEX + ') for the fluid to keep.');
   const N = Q.list.length, mulTab = new Int16Array(N * N), invTab = new Int16Array(N);
   for (let x = 0; x < N; x++) {

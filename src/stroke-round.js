@@ -32,8 +32,7 @@ export const ECHO_MOST = 6000;
  */
 export const ROUND_MOST = 2400;
 /**
- * Copies laid in one step of the fluid at most. The engine keeps 64 splats between two of its steps and lets the
- * oldest go beyond that (fluid-gl.js, queueSplat); the jets lay up to 40 or so a step and the hand eight. A
+ * Copies laid per 60 Hz step. A longer step takes more to keep up with the clock. A
  * stroke's copies in many colours at once would push the jets' own out: they are let in a few steps later instead,
  * which is not seen.
  */
@@ -61,6 +60,12 @@ export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, st
    */
   const q = [];
   let head = 0, laid = 0, lost = 0, rounds = 0, letGo = 0, going = 0, sparked = 0;
+  // A timed drawing shares the advected ink field with the jets. In Glow the
+  // ordinary 0.9955 per tick leaves just 44% before a half-period copy.
+  // Give the ink a half-life of at least one cycle while the drawing is
+  // circulating. Fill already retains all the ink. No field is replaced.
+  let cycle = 0;
+  const dyeFade = base => cycle > 0 ? Math.max(base, Math.pow(0.5, 1 / (60 * cycle))) : base;
   const slotTint = new Array(BRUSH_SLOTS).fill(null), slotAt = new Array(BRUSH_SLOTS).fill(-Infinity);
   const again = [];
 
@@ -139,17 +144,23 @@ export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, st
       }
       q.length = w;
     }
+    if (round && n) cycle = round;
     return n;
   }
 
   /**
-   * What has fallen due by `now` is laid (`lay(splat)`), `step` of them at most; what goes round is set waiting
+   * What has fallen due by `now` is laid (`lay(splat)`). What goes round is set waiting
    * again a period after it was due, so a splat laid a few steps late is not late the next time. Returns how many.
    */
-  function feed(now, lay) {
+  function feed(now, lay, dt = 1 / 60) {
+    // At half rate 12 splats per step would replay only 2160 of 2400
+    // each period. An uninterrupted stroke can itself exceed ROUND_MOST.
+    // Make room for one full round, up to the solver's maximum step of 50 ms.
+    const span = Math.min(1 / 20, dt);
+    const budget = cycle > 0 ? Math.max(step, Math.round(step * 60 * span), Math.ceil(going * span / cycle)) : step;
     let n = 0;
     again.length = 0;
-    while (head < q.length && n < step && q[head].due <= now) {
+    while (head < q.length && n < budget && q[head].due <= now + 1e-9) {
       const e = q[head++], s = e.s;
       n++;
       if (e.round) going--;
@@ -167,7 +178,7 @@ export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, st
   }
 
   /** All of them are let go (the fluid's piece changed, or its clock began again). */
-  function clear() { q.length = 0; head = 0; going = 0; slotTint.fill(null); slotAt.fill(-Infinity); }
+  function clear() { q.length = 0; head = 0; going = 0; cycle = 0; slotTint.fill(null); slotAt.fill(-Infinity); }
 
   /**
    * waiting: splats that wait; going: those of them that come round; rounds: how often a splat was laid again
@@ -177,5 +188,5 @@ export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, st
    */
   const stats = () => ({ waiting: q.length - head, going, rounds, laid, sparked, lost, let: letGo, next: head < q.length ? q[head].due : null });
 
-  return { hand, add, feed, clear, stats, slotFor, waiting: () => (compact(), q) };
+  return { hand, add, feed, clear, stats, slotFor, dyeFade, get cycle() { return cycle; }, waiting: () => (compact(), q) };
 }

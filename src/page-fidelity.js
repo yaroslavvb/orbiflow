@@ -470,7 +470,7 @@ export function createPageFidelity(deps) {
     }, 1.5);
   }
 
-  function sampleWavesFidelity() {
+  function sampleWavesFidelity(exposurePx = 0) {
     const fluid = getFluid(), print = getPrint();
     const wGl = fluid?.apiSlice?.()?.waves?.()?.gl || null;
     const wScale = Number.isFinite(wGl?.scale) && wGl.scale > 0
@@ -481,12 +481,12 @@ export function createPageFidelity(deps) {
     fidelity.sampleMetrics({
       ppt: wPpt, simPpt: wPpt, drsScale: wScale, source: print ? print.kind : 'waves',
       canvasW: wGl?.w || c2El?.width || 0, canvasH: wGl?.h || c2El?.height || 0,
-    });
+    }, exposurePx);
     if (fidelity.grade() !== gradeBefore) { meter.markMetaDirty(); schedulePaintLatency(true); }
     return { ppt: wPpt, simPpt: wPpt, drsScale: wScale };
   }
 
-  function sampleNonFluidFidelity({ slidingNow = false } = {}) {
+  function sampleNonFluidFidelity({ slidingNow = false, exposurePx = 0 } = {}) {
     const disc = getDisc(), m = getModel(), print = getPrint(), fstate = getFstate(), lodGov = getLodGov();
     const ls = disc?.lodState ? disc.lodState() : null;
     const li = disc?.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
@@ -515,7 +515,7 @@ export function createPageFidelity(deps) {
     fidelity.sampleMetrics({
       ppt, simPpt, drsScale: sc, source: pKind,
       canvasW: c2El?.width || 0, canvasH: c2El?.height || 0, dyeRes: faceSz,
-    });
+    }, exposurePx);
     if (fidelity.grade() !== gradeBefore) { meter.markMetaDirty(); schedulePaintLatency(true); }
 
     const fastCollarNow = Boolean(ls?.coarseCollar || fstate?.fastCollar);
@@ -595,7 +595,7 @@ export function createPageFidelity(deps) {
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const fidSnap = camAcc.fid;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < getSlideUntil() || getSlideSettleFrames() > 0);
-    let camMotion = null;
+    let camMotion = null, exposurePx = 0;
     if (isFluidNow || activeDraw) {
       camMotion = computeCameraFidelityMotion({
         kind: m ? m.kind : 'H', chart: activeChart(),
@@ -619,6 +619,9 @@ export function createPageFidelity(deps) {
         const fluidPasses = flStats ? (flStats.flowTaps?.passes || (flStats.flowTaps ? 2 : 1)) : (wBlur ? (wBlur.blurPasses || 0) : (fstate.fluidShutNow ? 1 : 0));
         const fluidJitter = flStats ? (flStats.flowTaps ? !!flStats.flowTaps.jitter : fstate.fluidShutNow) : (wBlur ? !!wBlur.blurJitter : fstate.fluidShutNow);
         const blurActiveNow = Boolean(blurNow || (isWavesFrame ? (wBlur?.blurActive || wStats?.blurActive) : fstate.fluidShutNow));
+        // Use travel in the displayed frame only if its shutter actually
+        // ran. Never reuse the previous moving frame's ghost measurement.
+        if (shown2Now && m?.kind === 'S' && activeChart() === 'globe' && blurActiveNow) exposurePx = ghostStepPx;
         const uiSnap = getUiFlagsFn ? getUiFlagsFn() : null;
         const mShown = disc.marksShown?.() || null;
         const marksVisibleNow = mShown
@@ -702,6 +705,7 @@ export function createPageFidelity(deps) {
         drew: !!activeDraw,
         stepPx: camMotion ? stepPxCombined : null,
         jerk: !!dragCadRes?.jerk,
+        stall: dragCadRes?.stall,
       });
     }
 
@@ -721,9 +725,9 @@ export function createPageFidelity(deps) {
       if (!isWavesNow) ensureFidelityGlAttached(fluid);
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
       const fm = !isWavesNow ? fluid.getFidelityMetrics() : null;
-      if (fm) fidelity.sampleMetrics(fm);
-      else if (isWavesNow) sampleWavesFidelity();
-      else sampleNonFluidFidelity({ slidingNow });
+      if (fm) fidelity.sampleMetrics(fm, exposurePx);
+      else if (isWavesNow) sampleWavesFidelity(exposurePx);
+      else sampleNonFluidFidelity({ slidingNow, exposurePx });
       let hadQualityTransition = false;
       for (const tr of fluid.consumeTransitions()) {
         if (!slidingNow || tr.abrupt || tr.kind !== 'init') fidelity.noteTransition(tr.kind, tr);
@@ -781,7 +785,7 @@ export function createPageFidelity(deps) {
       schedulePaintLatency(false);
     } else if (shown2Now && (activeDraw || fstate.drewNonFluid2)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-      sampleNonFluidFidelity({ slidingNow });
+      sampleNonFluidFidelity({ slidingNow, exposurePx });
       schedulePaintLatency(false);
     } else if (shown3Now && !shown2Now && (activeDraw || fstate.drewSurface3 || fidelity.ppt() === null)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);

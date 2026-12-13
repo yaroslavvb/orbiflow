@@ -379,9 +379,11 @@ export function createFluidLoop(deps) {
    * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
    * that edge and draw it as a line.
    */
-  const jetEngineFor = (domain) => (domain && (domain.rosette || domain.hasFunnel)
-    ? { ...JET_ENGINE, viscosity: jetsViscosity, multiscale: jetsMultiscale, seep: 0, dyeOnly: false }
-    : { ...JET_ENGINE, viscosity: jetsViscosity, multiscale: jetsMultiscale, dyeOnly: false });
+  const jetEngineFor = (domain) => ({
+    ...JET_ENGINE, viscosity: jetsViscosity, multiscale: jetsMultiscale, dyeOnly: false,
+    seep: domain && (domain.rosette || domain.hasFunnel) ? 0 : JET_ENGINE.seep,
+    dyeFade: strokeRound.dyeFade(JET_ENGINE.dyeFade),
+  });
   /** What the Fluid print is told beyond its own numbers: the two things the list of prints sets for every ink. */
   const fluidTuning = () => ({ viscosity: jetsViscosity, multiscale: jetsMultiscale, dyeOnly: false });
 
@@ -538,10 +540,12 @@ export function createFluidLoop(deps) {
     let plan = null;
     try { plan = strokeEchoes(fluidDomain, splats); } catch (e) { plan = null; }
     if (!plan) return;
+    const was = strokeRound.cycle;
     strokeRound.add(splats, plan, jetClock, strokePeriod(tc), stroke, (rgb, perm) => tcRecolour(tc.n, rgb, perm));
+    if (strokeRound.cycle !== was) fluidGL.setTuning(jetEngineFor(fluidDomain));
   }
   /** The copies and the returns of strokes that fall due by the Jets' clock are laid now (a few a step: stroke-round.js). */
-  const feedBrushEchoes = () => strokeRound.feed(jetClock, (s) => fluidGL.queueSplat(s));
+  const feedBrushEchoes = dt => strokeRound.feed(jetClock, (s) => fluidGL.queueSplat(s), dt);
 
   /** Two pieces of one surface in one shape, whatever assignment each is for (domainShapeKey has the assignment's number in it). */
   const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && String(a.key).replace(/#tc\d+/, '') === String(b.key).replace(/#tc\d+/, ''));
@@ -801,8 +805,9 @@ export function createFluidLoop(deps) {
     if (!isJetsOn()) return;
     perf.startSpan(spanJetsFeed);
     try {
+      // As with the pencil itself, lay a copy at the start of the step.
+      feedBrushEchoes(dt);
       jetClock += dt;
-      feedBrushEchoes();
       easeJets(jetSet, dt);
       const onLight = !!(deps.isDark && !deps.isDark());
       JET_TUNE.hot = onLight ? 0 : JET_HOT;            // (white ink would be the colour of a light ground)
@@ -1649,7 +1654,11 @@ export function createFluidLoop(deps) {
     sparked: paintSparked,
   });
   /** What the pencil's strokes are doing under "Time + Color" (stroke-round.js, stats; `next` in seconds from now). */
-  const strokeEchoStats = () => { const st = strokeRound.stats(); return { ...st, next: st.next === null ? null : st.next - jetClock }; };
+  const strokeEchoStats = () => {
+    const st = strokeRound.stats();
+    return { ...st, next: st.next === null ? null : st.next - jetClock,
+      cycle: strokeRound.cycle, dyeFade: strokeRound.dyeFade(JET_ENGINE.dyeFade) };
+  };
   const engineStats = () => ({ ...fluidGL.stats(), slackSlices, slackTotalMs, slackMaxMs, echoes: strokeEchoStats() });
   const glCall = (name, fb = null) => (typeof fluidGL[name] === 'function' ? fluidGL[name]() : fb);
   const readShutLog = () => ({ ...fluidShutLog });

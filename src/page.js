@@ -1991,7 +1991,7 @@ function clocksSync() {
     const b = info.call(disc), taps = clocksView.shuttered();
     if (!taps) return b;
     const marked = clocksView.exposedMarks();
-    return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: taps, blurPasses: 1, marksInTex: marked, drewCones: marked };
+    return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: taps, blurPasses: clocksView.shutterPasses(), marksInTex: marked, drewCones: marked };
   };
   disc.renderPath = () => (clocksView.shuttered() ? '2d-blur' : way.call(disc));
 }

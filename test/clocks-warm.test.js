@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClocksView } from '../src/clocks-view.js';
+import { globeExposure } from '../src/clocks-shutter-gl.js';
 import { warmClockMesh } from '../src/clocks-mesh-gl.js';
 import { createSphereDrawer } from '../src/sphere-draw.js';
 import { drawSphereDiscRim, createSpherePainter } from '../src/disc-paint-sphere.js';
@@ -32,7 +33,7 @@ function graphics() {
     uniform2f(k, a, b) { if (k) uniforms[k] = [a, b]; },
     uniform3f(k, a, b, c) { if (k) uniforms[k] = [a, b, c]; },
     viewport() {}, activeTexture() {},
-    pixelStorei() {}, enable() {}, disable() {}, clearColor() {}, clear() {}, blendFuncSeparate() {}, invalidateFramebuffer() {},
+    pixelStorei() {}, enable() {}, disable() {}, clearColor() {}, clear() {}, blendFunc() {}, blendFuncSeparate() {}, invalidateFramebuffer() {},
     blitFramebuffer() { assert.ok(dst); }, drawArraysInstanced() { assert.ok(dst); calls.draws++; }, drawArrays() { calls.draws++; },
   };
   return gl;
@@ -160,6 +161,50 @@ test('the sphere shutter stays hidden while warming and reuses its context and t
   assert.equal(sphere.canvas.hidden, false);
   assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 3, uploads: 1 });
   assert.equal(lenses.length, 1);
+});
+
+test('each long globe shutter spans the whole frame in evenly spaced midpoint samples', () => {
+  let previous = 0;
+  for (let taps = 24; taps <= 96; taps++) {
+    const { groups, inner } = globeExposure(taps);
+    const moments = groups * inner;
+    assert.ok(groups + inner <= 20);
+    assert.ok(moments >= previous && moments >= taps && moments <= 96);
+    previous = moments;
+    for (let j = 0; j < groups; j++) for (let i = 0; i < inner; i++) {
+      const t = (j + (i + 0.5) / inner) / groups;
+      assert.ok(Math.abs(t - (j * inner + i + 0.5) / moments) < 1e-12);
+    }
+  }
+});
+
+test('short and long generator turns expose the same overlay and reuse the intermediate target', t => {
+  const { sphere, view, sync, run, width, height, sg } = setup(t, '*532', 'globe', 'ipad-chrome');
+  sync(); run(); run();
+  const ctx = { save() {}, resetTransform() {}, clearRect: t.mock.fn(), restore() {} };
+  const sphereOverlay = { width, height, getContext: () => ctx };
+  const turn = wx => sync({ marks: true, rest: false, sphereOverlay,
+    motion: { kind: 'S', open: 1/60, omega: { wx, wy: 0, wz: 0, radPerSec: wx } } });
+  const calls = sphere.calls;
+  const { groups, inner } = globeExposure(Math.min(96, Math.ceil(0.12 * sg.Rpx / 0.75)));
+  turn(7.2);
+  assert.equal(view.shutterPasses(), 2);
+  assert.equal(view.shuttered(), groups * inner);
+  assert.equal(view.exposedMarks(), true);
+  assert.equal(sphere.uniforms.uPass, 2);
+  assert.equal(sphere.uniforms.uTaps, groups);
+  assert.ok(Math.abs(sphere.uniforms.uAngle - 0.12) < 1e-12);
+  assert.equal(calls.uploads, 3, 'mesh target, overlay and short exposure target');
+  assert.equal(calls.draws, 5, 'warm mesh, mesh, overlay and both shutter passes');
+  turn(7.2);
+  assert.equal(calls.uploads, 4, 'only the overlay is uploaded again');
+  assert.equal(calls.draws, 9);
+  turn(1);
+  assert.equal(view.shutterPasses(), 1);
+  assert.equal(sphere.uniforms.uPass, 0);
+  assert.equal(view.exposedMarks(), true);
+  assert.equal(calls.draws, 12);
+  assert.equal(ctx.clearRect.mock.callCount(), 3, 'no second sharp copy on any frame');
 });
 
 for (const [sig, chart, size] of [['532', 'globe', 'pixel-9'], ['2*', 'globe', 'pixel-9'], ['532', 'stereo', 'pixel-9'], ['332', 'peirce', 'pixel-9']]) {

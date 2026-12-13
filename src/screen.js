@@ -39,24 +39,31 @@ export function createClockMap(keep = 40) {
 const middleOfWindow = () => (typeof window === 'undefined' ? [0, 0] : [window.screenX + window.outerWidth / 2, window.screenY + window.outerHeight / 2]);
 
 /**
- * The link to the helper. onHeld(t, n, how) is called for each refresh at which the page's display did not show the
+ * The link to the helper. onHeld(t, n, how, displayHz) is called for each refresh at which the page's display did not show the
  * frame that was due (t on the page's clock; how: 'held' or 'lost') and answers whether the page counted it;
  * onChange() when the state changes. Nothing happens until set(true).
  */
 export function createScreenLink({ onHeld = () => false, onChange = () => {}, now = () => performance.now(), where = middleOfWindow, Source = typeof EventSource === 'function' ? EventSource : null, timers = globalThis, log = 40 } = {}) {
   let url = SCREEN_URL, asked = false, paused = false, es = null, open = false, everOpen = false, tries = 0, retry = 0, watch = 0;
   let displays = [], mine = null, of = 0, beatAt = -1e9, said = 'off';
-  const clock = createClockMap();
+  const clock = createClockMap(), beats = new Map();
+  let announced = null;
   let tally = { told: 0, counted: 0, atRest: 0, alone: 0, elsewhere: 0 }, events = [];
 
   // (watching only once a beat has set the helper's clock against the page's: a skip told before that could not be placed)
   const state = () => (!asked ? 'off' : !Source ? 'absent' : open ? (clock.offset === null ? 'asking' : mine && of > 0 && now() - beatAt < BEAT_MS ? 'watching' : 'blind') : everOpen || tries > 0 ? 'absent' : 'asking');
-  function changed() { const s = state(); if (s !== said) { said = s; onChange(s); } }
+  function changed() {
+    const s = state();
+    if (s !== said || announced !== mine) { said = s; announced = mine; onChange(s); }
+  }
   function place() {
     const [cx, cy] = where();
-    const d = pickDisplay(displays, cx, cy);
-    if ((d && d.id) !== (mine && mine.id)) { of = d ? d.of || 0 : 0; beatAt = d && d.of ? now() : -1e9; }
-    mine = d;
+    mine = pickDisplay(displays, cx, cy);
+    // A monitor listed at startup may no longer be judging. Only an
+    // actual heartbeat on this display can light its ring.
+    const beat = mine && beats.get(mine.id);
+    of = beat ? beat.of : 0;
+    beatAt = beat ? beat.at : -1e9;
   }
   function onMessage(ev) {
     let m;
@@ -64,22 +71,25 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     const t = now();
     if (m.t === 'hello' || m.t === 'displays') {
       displays = Array.isArray(m.displays) ? m.displays : [];
-      mine = null;
+      beats.clear();
       place();
     } else if (m.t === 'beat') {
       clock.note(m.nowMs, t);
+      if (m.nowMs > 0 && displays.some(d => d.id === m.display)) {
+        beats.set(m.display, { at: t, of: m.watching === false ? 0 : m.of || 0 });
+      }
       place();
-      if (mine && m.display === mine.id) { of = m.of || 0; beatAt = t; }
     } else if (m.t === 'skip') {
       place();
+      changed();
       if (!mine || m.display !== mine.id) { tally.elsewhere++; return; }
       const off = clock.offset;
-      if (off === null || !(m.atMs > 0)) return;
+      if (state() !== 'watching' || !(m.atMs > 0)) return;
       const at = m.atMs + off, n = Math.max(1, Math.round(m.n) || 1), how = m.how === 'lost' ? 'lost' : 'held', all = m.seen >= m.of && m.of > 0;
       tally.told++;
       let counted = false;
       if (!all) tally.alone++;
-      else { counted = !!onHeld(at, n, how); if (counted) tally.counted++; else tally.atRest++; }
+      else { counted = !!onHeld(at, n, how, mine.hz || 0); if (counted) tally.counted++; else tally.atRest++; }
       events.push({ at, n, how, seen: m.seen, of: m.of, counted, heardAt: t });
       if (events.length > log) events.shift();
     }
@@ -88,6 +98,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
   function close() {
     if (es) { es.onopen = es.onmessage = es.onerror = null; try { es.close(); } catch { /* gone */ } es = null; }
     open = false;
+    displays = []; mine = null; of = 0; beats.clear(); clock.reset();
   }
   function connect() {
     timers.clearTimeout(retry); retry = 0;
@@ -101,7 +112,6 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     // (the browser would ask again by itself every few seconds for ever, each time with a line in the console: this asks, less and less often)
     src.onerror = () => {
       close();
-      displays = []; mine = null; of = 0; clock.reset();
       const wait = RETRY_MS[Math.min(tries, RETRY_MS.length - 1)];
       tries++;
       if (asked && !paused) retry = timers.setTimeout(connect, wait);
@@ -120,7 +130,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
       watch = timers.setInterval(() => { if (open) { place(); changed(); } }, 1000);
       if (watch && typeof watch.unref === 'function') watch.unref();
       connect();
-    } else { timers.clearTimeout(retry); retry = 0; close(); displays = []; mine = null; of = 0; clock.reset(); everOpen = false; }
+    } else { timers.clearTimeout(retry); retry = 0; close(); everOpen = false; }
     changed();
     return true;
   }

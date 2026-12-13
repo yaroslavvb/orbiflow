@@ -7,6 +7,7 @@ import { AREA } from './flat.js';
 import { COLORS } from './signature.js';
 import { modelOfEuclid, rippleStepEuclid } from './euclidean.js';
 import { rippleStepSphere, sceneSphere } from './sphere.js';
+import { spherePebbles, bandPebbles } from './pebbles.js';
 import { det } from './vendor/sym/geom.js';
 
 /** How far a pebble comes towards its cell's walls (1: all the way; the mail goes 1.08 of it). */
@@ -302,7 +303,13 @@ export function printOf(model, starts, kind) {
   const run = (overlap, opts) => (model.kind === 'H' ? rims(model, starts, overlap, opts) : collars(model, overlap, starts, opts));
   if (kind === 'rings') return run(OVERLAP, { raw: true, make: ringOf });
   if (kind === 'pebbles') {
-    const out = run(PEBBLE, { own: PEBBLE, make: info => pebbleOf(info, model.kind === 'H') });
+    const sparse = model.kind === 'S' && spherePebbles(model.st, PEBBLE);
+    const out = sparse || run(PEBBLE, { own: PEBBLE, make: info => {
+      if (info.kind === 'band' && (model.kind === 'E' || model.st.elementary)) {
+        return bandPebbles(info, model.st.key === 'ii' ? 2 : 4);
+      }
+      return pebbleOf(info, model.kind === 'H');
+    } });
     if (model.kind === 'E' && model.euclid && Array.isArray(out)) {
       tagEuclidPebbleFlipColors(model, out);
     } else if (model.kind === 'S' && Array.isArray(out)) {

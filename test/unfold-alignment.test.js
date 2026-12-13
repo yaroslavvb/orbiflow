@@ -17,7 +17,7 @@ import { viewOf, qrot, qangle, qmul, swing } from '../src/turn.js';
 const home = viewOf(HOME_EYE.az, HOME_EYE.el), hand = swing(0.45, -0.1);
 const renderer = { fovY: 28 * Math.PI / 180, margin: 1.1, zoomMin: 0.4, zoomMax: 6 };
 const open = FAMOUS.entries.filter(e => e.cat === 'friezes' || (e.cat === 'rosettes' && e.ascii !== '.')).map(e => e.ascii);
-const discs = ['237', '*237', '23i', 'oo'], globes = ['532', '*532', '3*2'];
+const discs = ['237', '*237', '23i', 'oo'], globes = ['532', '*532', '3*2', 'x', '2x', '3x'];
 
 for (const sig of [...open, ...UNFOLD_IDS, ...discs, ...globes]) test('Unfold faces Pattern at home and follows the hand throughout: ' + sig, () => {
   const m = makeModel(parseSignature(sig)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) };

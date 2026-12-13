@@ -296,7 +296,7 @@ const world = () => {
     ep('ipad', T(THU, 13, 0), short('f2'), '2223 · chain', { act: 'ambient' }),         // B: seen, but nobody at it
     ep('pixel10', T(THU, 13, 30), short('f2'), '237 · jets'),                           // C seen, then reopened by D
     ep('pixel10', T(THU, 17, 10), short('b5'), 'o2 · scrolls'),                         // J re-seen on the build before its rebase
-    ep('m5', T(THU, 18, 0), short('f6'), '2222 · jets', { sess: 's-k' }),               // a hand action in session s-k ...
+    ep('m5', T(THU, 18, 3) - 30000, short('f6'), '2222 · jets', { sess: 's-k' }),               // a hand action in session s-k ...
     ep('m5', T(THU, 18, 3), short('f6'), '*632 · kagome', { act: 'ambient', sess: 's-k' }), // ... keeps K's view attended
     ep('m5', T(THU, 18, 30), 'fb5c68f', '3333 · jets'),                                  // a build git does not know
     ep('m5', T(FRI, 19, 45), short('f4'), '3333 · jets', { host: 'local' }),             // a lab copy: never makes a fix live
@@ -377,7 +377,7 @@ test('recheckQueue: waiting, reopened and re-seen, in that order, each with its 
 
   const k = by[N.K.id];
   assert.equal(k.sig, '∗632');
-  assert.equal(k.reSeenTs, T(THU, 18, 3), 'attended by the hand action 3 minutes before, in its page session');
+  assert.equal(k.reSeenTs, T(THU, 18, 3), 'attended by the hand action 30 seconds before, in its page session');
   assert.equal(k.link, `${pageUrl}#k=*632&print=kagome`);
 
   // the notes that could not be placed, and the counts

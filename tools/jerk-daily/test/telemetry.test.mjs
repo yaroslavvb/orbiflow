@@ -324,6 +324,7 @@ test('slim: old cause texts are put in the page\'s words; worst sharpness; unkno
   assert.equal(p.url, 'k=24i&p=01a&c=1.2_0_0&print=jets&ch=uhp', 'the address of the view being left, not the new print');
   const ipad = slim(rawById(900115), config);
   assert.equal(ipad.fid, 'soft', 'fidWorstGrade over fidGrade');
+  assert.equal(slim({ fidGradeReported: false, fidWorstGrade: 'sharp' }, config).fid, '', 'ignore the legacy JSON default');
   assert.deepEqual(ipad.anom, ['severe-ghosting']);
   assert.deepEqual(ipad.popKinds, { 'flicker-pop': 1, 'visual-jump': 1 });
   assert.equal(slim(rawById(900106), config).focused, null, 'a build that sent no ui');
@@ -393,44 +394,44 @@ function mk(o = {}) {
 }
 const flags = (eps) => Object.fromEntries(eps.map((e) => [e.id, e.attended]));
 
-test('annotateAttended: a hand action keeps its page session attended for 5 minutes', () => {
+test('annotateAttended: a hand action keeps its page session attended for under a minute', () => {
   const eps = [
     mk({ id: 1, min: 0, act: 'drag' }),
-    mk({ id: 2, min: 3, act: 'play' }),
-    mk({ id: 3, min: 5, act: 'ambient' }), // 5 minutes after the drag's flush: still attended
-    mk({ id: 4, min: 5 + 1 / 60, act: 'ambient' }), // one second more: not
-    mk({ id: 5, min: 2, act: 'ambient', sess: 'sB' }), // another window of the page: its own session, no hand of its own
+    mk({ id: 2, min: 0.5, act: 'play' }),
+    mk({ id: 3, min: 59 / 60, act: 'ambient' }), // 59 seconds after the drag's flush: still attended
+    mk({ id: 4, min: 1, act: 'ambient' }), // one second more: not
+    mk({ id: 5, min: 0.25, act: 'ambient', sess: 'sB' }), // another window of the page: its own session, no hand of its own
     mk({ id: 6, min: 9, act: 'zoom' }),
-    mk({ id: 7, min: 10, act: '' }),
+    mk({ id: 7, min: 9.5, act: '' }),
   ];
   const out = annotateAttended(eps, config);
   assert.equal(out, eps, 'the same array, the same objects');
   assert.deepEqual(eps.map((e) => [e.id, e.hand, e.attended]),
     [[1, true, true], [2, false, true], [3, false, true], [4, false, false], [5, false, false], [6, true, true], [7, false, true]]);
-  assert.equal(ATTENDED_WINDOW_MS, 300000);
+  assert.equal(ATTENDED_WINDOW_MS, 60000);
 });
 
 test('annotateAttended: order does not matter, a later hand action does not reach back; windowMs', () => {
-  const make = () => [mk({ id: 1, min: 0, act: 'ambient' }), mk({ id: 2, min: 1, act: 'drag' }), mk({ id: 3, min: 4, act: 'play' })];
+  const make = () => [mk({ id: 1, min: 0, act: 'ambient' }), mk({ id: 2, min: 1, act: 'drag' }), mk({ id: 3, min: 1.5, act: 'play' })];
   const inOrder = annotateAttended(make());
   const reversed = annotateAttended(make().reverse());
   assert.deepEqual(flags(inOrder), { 1: false, 2: true, 3: true });
   assert.deepEqual(flags(reversed), flags(inOrder));
-  assert.deepEqual(flags(annotateAttended(make(), null, { windowMs: 2 * 60000 })), { 1: false, 2: true, 3: false });
+  assert.deepEqual(flags(annotateAttended(make(), null, { windowMs: 20000 })), { 1: false, 2: true, 3: false });
   assert.deepEqual(annotateAttended([]), []);
   assert.deepEqual(annotateAttended(null), []);
 });
 
 test('annotateAttended: a session\'s hand action carries across 03:00 when the minutes before the day are passed too', () => {
   const { fromMs } = dayBounds(DATE, config);
-  const before = { ...mk({ id: 1, act: 'drag' }), ts: fromMs - 2 * 60000 };
-  const after = { ...mk({ id: 2, act: 'ambient' }), ts: fromMs + 60000 };
+  const before = { ...mk({ id: 1, act: 'drag' }), ts: fromMs - 20000 };
+  const after = { ...mk({ id: 2, act: 'ambient' }), ts: fromMs + 20000 };
   const day = annotateAttended([before, after]).filter((e) => e.ts >= fromMs);
   assert.deepEqual(flags(day), { 2: true });
   const agg = aggregate(day, config, { date: DATE });
   assert.equal(agg.devices.m5.attended.episodes, 1, 'aggregate keeps the flags it is given');
   assert.equal(aggregate([{ ...after }].map(({ attended, hand, ...e }) => e), config, { date: DATE }).devices.m5.attended.episodes, 0,
-    'annotated alone, the 03:01 episode has no hand action before it');
+    'annotated alone, the 03:00:20 episode has no hand action before it');
 });
 
 test('hand actions: in the episode\'s act or its acts list; the page\'s own acts are not', () => {
@@ -446,7 +447,7 @@ test('hand actions: in the episode\'s act or its acts list; the page\'s own acts
   assert.equal(hasHand({ act: 'ambient', acts: ['ambient', 'print-menu'] }), true);
   assert.equal(hasHand({ act: 'play', acts: ['play'] }), false);
   assert.equal(hasHand({}), false);
-  const eps = annotateAttended([mk({ id: 1, act: 'play', acts: ['play', 'drag'] }), mk({ id: 2, min: 1, act: 'play' })]);
+  const eps = annotateAttended([mk({ id: 1, act: 'play', acts: ['play', 'drag'] }), mk({ id: 2, min: 0.1, act: 'play' })]);
   assert.deepEqual(eps.map((e) => [e.hand, e.attended]), [[true, true], [false, true]]);
 });
 
@@ -461,10 +462,10 @@ test('watched: an unfocused page counts when framed in spacesheep or flushed on 
   assert.equal(watched({ focused: false, reason: 'hidden' }), true);
   const eps = annotateAttended([
     mk({ id: 1, min: 0, act: 'drag', focused: false }),
-    mk({ id: 2, min: 1, act: 'ambient', focused: false, framed: true }),
-    mk({ id: 3, min: 2, act: 'ambient', focused: false, hidden: true, reason: 'hidden' }),
-    mk({ id: 4, min: 3, act: 'ambient', focused: false }),
-    mk({ id: 5, min: 4, act: 'ambient', focused: null }),
+    mk({ id: 2, min: 0.1, act: 'ambient', focused: false, framed: true }),
+    mk({ id: 3, min: 0.2, act: 'ambient', focused: false, hidden: true, reason: 'hidden' }),
+    mk({ id: 4, min: 0.3, act: 'ambient', focused: false }),
+    mk({ id: 5, min: 0.4, act: 'ambient', focused: null }),
   ]);
   assert.deepEqual(flags(eps), { 1: false, 2: true, 3: true, 4: false, 5: true }, 'the unfocused drag still opens the window');
 });
@@ -482,7 +483,7 @@ test('sessionKey groups by the session key, else the raw id, else the device; se
   assert.equal(sessionKey({ devId: 'dev_fixture_1', devKey: 'm5' }), 'dev:dev_fixture_1');
   assert.equal(sessionKey({ devKey: 'm5' }), 'dev:m5');
   // episodes without a session on one device share a window
-  const eps = annotateAttended([{ ...mk({ id: 1, act: 'drag' }), sess: '' }, { ...mk({ id: 2, min: 1 }), sess: '' }]);
+  const eps = annotateAttended([{ ...mk({ id: 1, act: 'drag' }), sess: '' }, { ...mk({ id: 2, min: 0.1 }), sess: '' }]);
   assert.deepEqual(flags(eps), { 1: true, 2: true });
 });
 
@@ -501,7 +502,7 @@ test('basisOf: shown when the browser said what reached the screen, else handove
 test('aggregate: the score is the attended rate; unattended apart; allPer1k has everything counted', () => {
   const eps = [
     mk({ id: 1, min: 0, act: 'drag', frames: 1000, skips: 10 }),
-    mk({ id: 2, min: 2, act: 'play', frames: 1000, skips: 0 }),
+    mk({ id: 2, min: 0.5, act: 'play', frames: 1000, skips: 0 }),
     mk({ id: 3, min: 30, act: 'play', frames: 8000, skips: 4 }), // left playing
   ];
   const d = aggregate(eps, config, { date: DATE }).devices.m5;
@@ -517,6 +518,31 @@ test('aggregate: the score is the attended rate; unattended apart; allPer1k has 
     other: { episodes: 0, frames: 0, skips: 0, per1k: null },
   }, 'under his hand apart from Play');
   assert.equal(eps[0].attended, undefined, 'aggregate annotates copies, not its input');
+});
+
+test('the same session id cannot carry activity across devices or pages, or count sleep', () => {
+  const eps = [
+    mk({ id: 1, act: 'pan' }),
+    mk({ id: 2, min: 0.25, devId: 'other-fixture' }),
+    { ...mk({ id: 3, min: 0.25 }), app: 'orbiflow' },
+    { ...mk({ id: 4, min: 0.25 }), sleep: true },
+  ];
+  assert.deepEqual(flags(annotateAttended(eps)), { 1: true, 2: false, 3: false, 4: false });
+});
+
+test('during use only, count blur by drawn episodes with a grade and on the scored basis', () => {
+  const eps = [
+    { ...mk({ act: 'pan', frames: 162, skips: 19 }), fid: 'blurry' },
+    { ...mk({ min: 0.25, act: 'play' }), fid: 'soft' },
+    { ...mk({ min: 0.5 }), fid: 'sharp' },
+    { ...mk({ min: 0.6 }), fid: 'unknown' },
+    { ...mk({ min: 0.7, frames: 0 }), fid: 'blurry' },
+    { ...mk({ min: 0.75, by: 'shown', frames: 2 }), fid: 'blurry' },
+    { ...mk({ min: 1, act: 'play', frames: 10000 }), fid: 'blurry' },
+  ];
+  const d = aggregate(eps, config, { date: DATE }).devices.m5;
+  assert.deepEqual(d.attendedQuality, { gradedEpisodes: 3, blurryEpisodes: 1, softEpisodes: 1 });
+  assert.equal(d.unattended.frames, 10000);
 });
 
 test('attendedPart: under his hand, Play, or the rest', () => {
@@ -682,9 +708,10 @@ test('aggregate: the day\'s totals and what was left out, with reasons', () => {
   const agg = aggregate(slims(), config, { date: DATE });
   assert.equal(agg.date, DATE);
   assert.equal(agg.episodes, 28);
+  assert.equal(agg.attendedWindowMs, 60000);
   assert.deepEqual(agg.totals, {
     episodes: 28, frames: 31158, skips: 72, counted: 60, apart: 12,
-    attended: { episodes: 7, frames: 10752, skips: 36 }, unattended: { episodes: 18, frames: 16086, skips: 24 },
+    attended: { episodes: 4, frames: 3912, skips: 27 }, unattended: { episodes: 21, frames: 22926, skips: 33 },
   });
   assert.deepEqual(agg.builds, { b1d0a11: 23, b1d0a07: 2 });
   assert.deepEqual(Object.keys(agg.excluded).sort(), ['asleep', 'hiding', 'local', 'other-app']);
@@ -706,19 +733,18 @@ test('aggregate: per device, the attended rate, its halves, smooth share, worst 
   assert.deepEqual(Object.keys(devices), ['m5', 'mini', 'ipad', 'pixel10', 'pixel9', 'other'], 'config order, then other');
   const m5 = devices.m5;
   assert.equal(m5.label, 'M5 Max laptop');
-  // attended: the 08:41 drag, the Play two minutes after it and the 08:44 drag; the rest is ambient flow and Play
-  // more than 5 minutes after his last hand action
-  assert.deepEqual([m5.episodes, m5.frames, m5.skips, m5.allSkips, m5.per1k, m5.allPer1k], [9, 10658, 6, 7, 0.78, 0.56]);
-  assert.deepEqual(m5.attended, { episodes: 3, frames: 5152, skips: 4, per1k: 0.78 });
-  assert.deepEqual(m5.unattended, { episodes: 6, frames: 5506, skips: 2, per1k: 0.36 });
+  // attended: the 08:41 and 08:44 drags. Play two minutes after the first is now outside the window.
+  assert.deepEqual([m5.episodes, m5.frames, m5.skips, m5.allSkips, m5.per1k, m5.allPer1k], [9, 10658, 6, 7, 2.48, 0.56]);
+  assert.deepEqual(m5.attended, { episodes: 2, frames: 1612, skips: 4, per1k: 2.48 });
+  assert.deepEqual(m5.unattended, { episodes: 7, frames: 9046, skips: 2, per1k: 0.22 });
   assert.deepEqual([m5.basis, m5.otherBasis], ['handover', null]);
-  assert.deepEqual([m5.pops, m5.popsPer1k, m5.smoothPct], [1, 0.09, 33.3]);
+  assert.deepEqual([m5.pops, m5.popsPer1k, m5.smoothPct], [1, 0.09, 0]);
   assert.deepEqual(m5.culprits, { cpuJs: 2, gpuBackpressure: 3, inputCadence: 1 }, 'a cadence anomaly without a skip is not a culprit');
   assert.deepEqual(m5.causes, { gpu: 3, handover: 2, 'drag-cadence': 1 });
   assert.deepEqual(m5.apart, { hiding: 1 });
-  assert.deepEqual(m5.worstViews.map((v) => [v.view, v.frames, v.skips, v.per1k]), [['3333 · jets · disc', 5152, 4, 0.78]]);
+  assert.deepEqual(m5.worstViews.map((v) => [v.view, v.frames, v.skips, v.per1k]), [['3333 · jets · disc', 1612, 4, 2.48]]);
   assert.equal(m5.worstViews[0].url, 'k=3333&p=01a.a23&c=2.5_0_0&print=jets&z=1.05');
-  assert.deepEqual(m5.buildsBySkips, [{ build: 'b1d0a11', episodes: 3, frames: 5152, skips: 4, per1k: 0.78 }]);
+  assert.deepEqual(m5.buildsBySkips, [{ build: 'b1d0a11', episodes: 2, frames: 1612, skips: 4, per1k: 2.48 }]);
   assert.deepEqual(m5.otherWindow.share, 0);
   assert.deepEqual(m5.hosts, { 'github-pages': 8, spacesheep: 1 });
   assert.deepEqual(m5.builds, { b1d0a11: 8, b1d0a07: 1 });
@@ -727,13 +753,13 @@ test('aggregate: per device, the attended rate, its halves, smooth share, worst 
   assert.equal(m5.lastSeen, '2026-12-11 01:30');
   assert.equal(m5.lastBuild, 'b1d0a11');
   const ipad = devices.ipad;
-  assert.deepEqual([ipad.episodes, ipad.frames, ipad.skips, ipad.per1k, ipad.allPer1k, ipad.smoothPct], [5, 6130, 15, 3.24, 2.45, 0]);
-  assert.deepEqual(ipad.attended, { episodes: 2, frames: 3700, skips: 12, per1k: 3.24 });
+  assert.deepEqual([ipad.episodes, ipad.frames, ipad.skips, ipad.per1k, ipad.allPer1k, ipad.smoothPct], [5, 6130, 15, 6, 2.45, 0]);
+  assert.deepEqual(ipad.attended, { episodes: 1, frames: 1500, skips: 9, per1k: 6 });
   assert.deepEqual(ipad.culprits, { cpuJs: 3, gpuBackpressure: 8, unattributed: 4 });
   assert.deepEqual(ipad.seenAs, { 'iPad · Chrome 158 · GPU': 4, 'iPad · Safari 27.2 · GPU': 1 });
   const p10 = devices.pixel10;
-  assert.deepEqual([p10.skips, p10.per1k, p10.allPer1k, p10.basis, p10.apart], [23, 10.53, 7.85, 'shown', { hiding: 2 }]);
-  assert.deepEqual(p10.unattended, { episodes: 2, frames: 1030, skips: 3, per1k: 2.91 });
+  assert.deepEqual([p10.skips, p10.per1k, p10.allPer1k, p10.basis, p10.apart], [23, 17.5, 7.85, 'shown', { hiding: 2 }]);
+  assert.deepEqual(p10.unattended, { episodes: 3, frames: 2130, skips: 9, per1k: 4.23 });
   const p9 = devices.pixel9;
   assert.deepEqual([p9.skips, p9.per1k, p9.allPer1k, p9.basis], [6, null, 1.6, 'shown'], 'Play only: no score');
   assert.deepEqual(p9.unattended, { episodes: 3, frames: 3750, skips: 6, per1k: 1.6 });
@@ -748,18 +774,18 @@ test('aggregate: per device, the attended rate, its halves, smooth share, worst 
 test('aggregate: views by attended frames on his devices, each needing minFrames on one of them, top N', () => {
   const agg = aggregate(slims(), config, { date: DATE });
   assert.deepEqual(agg.views.map((v) => [v.view, v.frames]), [
-    ['3333 · jets · disc', 5152], ['4*2 · jets · plane', 3700], ['22∞ · jets · ring', 1900],
+    ['3333 · jets · disc', 1612], ['4*2 · jets · plane', 1500], ['22∞ · jets · ring', 800],
   ], 'views drawn only unwatched (the flow left on, Play alone) are not ranked');
   const v = agg.views[0];
   assert.deepEqual(Object.keys(v.perDevice), ['m5']);
   assert.deepEqual(v.perDevice.m5, {
-    episodes: 3, frames: 5152, skips: 4, per1k: 0.78, pops: 1, popsPer1k: 0.19, url: 'k=3333&p=01a.a23&c=2.5_0_0&print=jets&z=1.05',
-    basis: 'handover', unattended: { episodes: 3, frames: 2996, skips: 0, per1k: 0 },
+    episodes: 2, frames: 1612, skips: 4, per1k: 2.48, pops: 1, popsPer1k: 0.62, url: 'k=3333&p=01a.a23&c=2.5_0_0&print=jets&z=1.05',
+    basis: 'handover', unattended: { episodes: 4, frames: 6536, skips: 0, per1k: 0 },
   });
   assert.equal(agg.views[2].perDevice.pixel10.basis, 'shown');
   const two = aggregate(slims(), { ...config, views: { minFrames: 600, top: 2 } }, { date: DATE });
   assert.deepEqual(two.views.map((x) => x.view), ['3333 · jets · disc', '4*2 · jets · plane']);
-  const strict = aggregate(slims(), { ...config, views: { minFrames: 2000, top: 24 } }, { date: DATE });
+  const strict = aggregate(slims(), { ...config, views: { minFrames: 1500, top: 24 } }, { date: DATE });
   assert.deepEqual(strict.views.map((x) => x.view), ['3333 · jets · disc', '4*2 · jets · plane']);
 });
 

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { pick } from '../tools/lib/devices.mjs';
+import { precoded } from '../tools/jets-list.mjs';
 import {
   createFluidGL,
   MAX_FLUID_WALLS,
@@ -14,6 +16,8 @@ import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
 import { buildFluidDomain, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
+import { flatFit, modelOfEuclid } from '../src/euclidean.js';
+import { euclidSubtype } from '../src/euclid-chart.js';
 import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { readCuspCadence } from '../src/fluid-gl-cusps.js';
@@ -2988,6 +2992,44 @@ test('phone staggered hypZoomGL warms splat shaders to ready even during zooming
   }
 });
 
+test('full desktop disc refines soft parent grids once and holds detail on an idle camera', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    const { viewport, dpr } = pick('laptop-frame-wide')[0];
+    const covered = [];
+    for (const sig of precoded()) {
+      const model = makeModel(parseSignature(sig));
+      if (model.kind !== 'H') continue;
+      const domain = buildFluidDomain(model);
+      if (!domain || domain.walls.length >= 12) continue;
+      const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' });
+      f.setVisible(true);
+      f.setDomain(domain, { preserve: false, burst: false });
+      // The mock has no page chrome. At 0.8x the full viewport puts 3333 in the same
+      // 1.65–2.15 px/texel gap as the page's default disc inside the wide frame.
+      const view = { W: viewport.width, H: viewport.height, dpr, chart: 'disc', zoom: 0.8,
+        picToDom: picToDomMatrix(model, domain), tier: 0 };
+      f.render(view);
+      const { parentWorstPpt, dyeRes } = f.getFidelityMetrics();
+      if (dyeRes !== 512 || parentWorstPpt > 2.15) continue;
+      const refine = parentWorstPpt > 1.65;
+      if (refine) covered.push(sig);
+      for (let i = 0; i < 90; i++) {
+        f.step(1 / 60);
+        f.render(view);
+        if (i < 40) continue;
+        const frame = f.getFidelityMetrics();
+        assert.equal(frame.childActive, refine, sig + ' idle solver');
+        assert.equal(frame.dyeRes, dyeRes, sig + ' stable parent');
+        assert.ok(frame.worstPpt <= 1.65, sig + ' px/texel ' + frame.worstPpt);
+      }
+    }
+    assert.ok(covered.includes('3333') && covered.length > 1, covered.join(', '));
+  } finally {
+    env.restore();
+  }
+});
+
 test('tablet (M1 iPad 1366x950@2x) upgrades wide H disc (o33/3333) main dyeRes to 1024 without activating hypZoomGL at z=1', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   const prevWindow = globalThis.window;
@@ -3861,6 +3903,50 @@ test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dye
   }
 });
 
+test('iPad wallpapers keep the full dye grid and sharp coverage during a one-finger pan', () => {
+  const { viewport, dpr } = pick('ipad-chrome')[0];
+  const { width: W, height: H } = viewport;
+  const env = createMockWebGL2Env();
+  const prevWindow = globalThis.window, prevScreen = globalThis.screen;
+  try {
+    globalThis.screen = viewport;
+    globalThis.window = { innerWidth: W, innerHeight: H, matchMedia: q => ({ matches: q === '(pointer: coarse)' }) };
+    env.overlayCanvas.width = W * dpr;
+    env.overlayCanvas.height = H * dpr;
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high' });
+    f.setVisible(true);
+    const covered = [];
+    for (const sig of precoded()) {
+      const model = makeModel(parseSignature(sig));
+      if (euclidSubtype(model) !== 'wallpaper') continue;
+      const domain = buildFluidDomain(model);
+      covered.push(sig);
+      f.setDomain(domain, { preserve: false, burst: false, chart: 'plane' });
+      const det = model.euclid ? modelOfEuclid(model.st).det : 4;
+      const scaleE = flatFit(W, H, { cellScale: det > 4.01 ? 2 / Math.sqrt(det) : 1 });
+      const start = picToDomMatrix(model, domain);
+      for (const movingTouch of [false, true]) {
+        const picToDom = { ...start, Vi: start.Vi.slice() };
+        if (movingTouch) picToDom.Vi[2] += 7 / scaleE;
+        f.step(1 / 60, { tier: 0, movingTouch });
+        f.render({ W, H, dpr, chart: 'plane', scaleE, picToDom, tier: 0, movingTouch,
+          ...(movingTouch ? { before: start, open: 1, taps: 6 } : {}) });
+        const frame = f.getFidelityMetrics();
+        assert.equal(!!f.stats().shut, movingTouch, sig + ' shutter');
+        assert.equal(frame.dyeRes, 1024, sig + ' dye');
+        assert.equal(frame.simRes, 224, sig + ' velocity');
+        assert.ok(frame.worstPpt <= 1.45, sig + ' px/texel ' + frame.worstPpt);
+        assert.ok(f.getGpuMetrics().fboPasses <= 32, sig + ' pass budget');
+      }
+    }
+    assert.ok(covered.includes('22x') && covered.length >= 17, covered.join(', '));
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
 test('iPad tablet_high 4*2 plane keeps fboPasses <= 32 across 1x, shutter pan, and child zoom, avoids Frame-1 FBO resize, and warms 2D shutter PSOs', () => {
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
@@ -4723,4 +4809,27 @@ test('the step from tier 0 to tier 1 and back leaves the grids of the fluid as t
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
   }
+});
+
+test('only a timed drawing keeps its first splat when the jets fill the input queue', () => {
+  const env = createMockWebGL2Env();
+  try {
+    const f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+    for (const [m, brush] of [[1, true], [2, false], [2, true]]) {
+      const d = buildFluidDomain(makeModel('632'));
+      d.tc = { m, period: 6 };
+      f.setDomain(d, { preserve: false, burst: false });
+      const pk = { kind: 'E', uv: [0.3, 0.6], v: [1, 0], color: [1, 0, 0], radius: 0.08 };
+      f.queueSplat({ ...pk, isBrush: brush, sparks: 5, sparkFrom: 0, sparkKick: 1 });
+      for (let i = 1; i < 150; i++) f.queueSplat(pk);
+      const timed = m > 1 && brush;
+      assert.equal(f.stats().queueLen, timed ? 150 : 64);
+      f.step(1 / 20);
+      assert.equal(f.stats().sparks.alive, timed ? 5 : 0);
+      assert.equal(f.stats().queueLen, 0);
+    }
+    for (let i = 0; i < 200; i++) f.queueSplat({ isBrush: true });
+    assert.equal(f.stats().queueLen, 160);
+  } finally { env.restore(); }
 });

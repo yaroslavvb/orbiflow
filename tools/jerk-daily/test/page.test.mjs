@@ -232,6 +232,15 @@ test('the fixes waiting for your look count only live ones; those not live yet h
   has(text(sec), ['5 waiting', '1 not live yet', 'Fixes of the last 14 days'], 'the chips');
 });
 
+test('the live tile gives graded episodes as the denominator and distinguishes unreported sharpness', () => {
+  const s = clone(sample);
+  const tile = () => tileOf(renderPage({ summary: s, history: sampleHistory, config }), 'm5').text;
+  s.devices.m5.live.attendedQuality = { gradedEpisodes: 4, softEpisodes: 2, blurryEpisodes: 1 };
+  assert.ok(tile().includes('1 blurry · 2 soft out of 4 graded episodes during use'));
+  s.devices.m5.live.attendedQuality = { gradedEpisodes: 0, softEpisodes: 0, blurryEpisodes: 0 };
+  assert.ok(tile().includes('No sharpness grades during use'));
+});
+
 test('five tiles: the verdict as colour, shape and word; the attended rate against the target; basis; left running; builds', () => {
   const tiles = [...html.matchAll(/<article class="tile v-(\w+)" data-ss-id="tile-(\w+)"/g)].map((m) => [m[2], m[1]]);
   assert.deepEqual(tiles, [['m5', 'red'], ['mini', 'gray'], ['ipad', 'red'], ['pixel10', 'red'], ['pixel9', 'amber']]);
@@ -668,6 +677,13 @@ test('trend: a sparkline a device over 14 days, with its target line, today mark
   const body = table.match(/<tbody>[\s\S]*<\/tbody>/)[0];
   assert.equal(count(body, /<tr>/g), 14);
   assert.equal(count(body, /every episode<\/span>/g), 9 * 4); // 9 days before the split, the four devices with telemetry
+});
+
+test('a new interaction window keeps older rates labeled in the table and out of the chart', () => {
+  const h = renderPage({ summary: { ...sample, attendedWindowMs: 60000 }, history: sampleHistory, config });
+  const trend = sectionOf(h, 'trend');
+  assert.match(trend, /300 s window/);
+  assert.doesNotMatch(trend, /<title>Wed 9 Dec: [0-9.]+ skips per 1000 frames over [0-9,]+ frames while you used it/);
 });
 
 test('what it could not see today: devices not scored from his use, notes without telemetry, labs not reached, what was set aside', () => {

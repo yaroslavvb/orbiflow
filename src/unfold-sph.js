@@ -29,6 +29,7 @@ import { SHAPE } from './vendor/folding/hyperbolic/print.js';
 import { TIMING, START_S } from './vendor/folding/hyperbolic/tiling.js';
 import { classColor, hexToRgb, CREASE_COLOR } from './vendor/folding/palette.js';
 import { fanOf, ringsFor, along } from './vendor/folding/fan.js';
+import { projectiveWorld, placeProjective, MERIDIAN_CUT } from './unfold-projective.js';
 import {
   clamp01, smooth, frameOf, PRINT_SIZE, UNFOLD_WIDTHS, CREASE_GONE, EYE_STEPS,
   initHypScene, pushBaseEdges, smoothEyeWay, evalEyeFrame, bakeDiscs,
@@ -149,6 +150,14 @@ const defs = new Map();
 /** The definition of a key: { id, cell: ['triangle', a, b, c] | ['lune', n], glued, shape }, or null. */
 function defOf(key) {
   if (defs.has(key)) return defs.get(key);
+  const cap = /^s:([1-9]\d*)?x$/.exec(key);
+  if (cap) {
+    const n = cap[1] ? Number(cap[1]) : 1;
+    if (n > SPH.orderMost || cap[1] === '1') return null;
+    const def = { id: key, cross: n, shape: 'cross-cap' };
+    defs.set(key, def);
+    return def;
+  }
   const parts = partsOf(key);
   let def = null;
   if (parts) {
@@ -174,16 +183,16 @@ function defOf(key) {
   return def;
 }
 /**
- * The key of the surface with the signature `sig` (model.js, sigOf), or null: not a sphere's, or not a kaleidoscope's
- * cell doubled (a cross-cap; the bare sphere, whose tile is all of the globe).
+ * The key of a doubled cell or a projective disc. The bare sphere has no key.
  */
 export function sphUnfoldKey(sig) {
-  if (!sig || sig.bad || sig.trivial || sig.handles || sig.cross || sig.funnels || sig.halfFunnels || sig.frieze || sig.rosette) return null;
+  if (!sig || sig.bad || sig.trivial || sig.handles || sig.funnels || sig.halfFunnels || sig.frieze || sig.rosette) return null;
   const whole = (list) => Array.isArray(list) && list.every((x) => Number.isInteger(x) && x >= 2);
   const orders = sig.orders || [], mirrors = sig.mirrors || [];
   if (!whole(orders) || mirrors.length > 1 || (mirrors.length && !whole(mirrors[0]))) return null;
   // (the points in the page's own order: its figure's spikes and corners stand in it, and the cell's go the same way round)
-  const key = 's:' + orders.join('.') + (mirrors.length ? '*' + mirrors[0].join('.') : '');
+  if (sig.cross && (sig.cross !== 1 || orders.length > 1 || mirrors.length)) return null;
+  const key = 's:' + orders.join('.') + (mirrors.length ? '*' + mirrors[0].join('.') : sig.cross ? 'x' : '');
   return defOf(key) ? key : null;
 }
 export const canUnfoldSph = (key) => typeof key === 'string' && key.charCodeAt(0) === 115 && key.charCodeAt(1) === 58 && !!defOf(key) && !!sphWorld(key);
@@ -543,7 +552,10 @@ function printOf(W) {
   // flank, `commaAt` from the middle toward −y, the side unfold.js turns to the eye)
   const at = W.def.commaAt || 0, room = K.inradius - at;
   let marks = commaIn(SPH.room * room, Math.min(SPH.sigmaMost * room, SPH.headMost), 0.6, 0.75);
-  if (at) { const A = rot3([1, 0, 0], at); marks = marks.map((d) => ({ c: app3(A, d.c), R: d.R })); }
+  if (at || W.def.cross) {
+    const A = W.def.cross ? rot3([0, 1, 0], W.def.cross === 1 ? -0.46 : 0.82) : rot3([1, 0, 0], at);
+    marks = marks.map((d) => ({ c: app3(A, d.c), R: d.R }));
+  }
   // (a head of few texels would be a blot: a tile whose cell is small beside it takes the larger texture)
   const size = marks[0].R * 0.5 < 9 * (side / PRINT_SIZE.small) ? PRINT_SIZE.large : PRINT_SIZE.small;
   const cx = box[0] + side / 2, cy = box[1] + side / 2, half = side / 2 + 6 * (side / size), discs = [], c = [0, 0, 0];
@@ -571,7 +583,8 @@ export function sphWorld(key) {
   if (worlds.has(key)) return worlds.get(key);
   const def = defOf(key);
   let W = null;
-  if (def) {
+  if (def?.cross) W = projectiveWorld(def);
+  else if (def) {
     try {
       const K = def.cell[0] === 'lune' ? luneCell(def.cell[1]) : triangleCell(def.cell[1], def.cell[2], def.cell[3]);
       const glued = def.glued.map(Boolean), G = groupOf(K, glued), P = tileOf(G);
@@ -614,7 +627,7 @@ export function buildUnfoldSph(key) {
   try { print = printOf(W); } catch { print = null; }
   const scene = {
     id: key,
-    group: { id: key, fold: fold.still ? 'disc' : 'hinge', shape: def.shape },
+    group: { id: key, fold: def.cross ? 'projective' : fold.still ? 'disc' : 'hinge', shape: def.shape },
     domain: null, fold: { still: fold.still, stops: fold.stops, duration: fold.duration },
     M: { tri: mesh.tri, xy: mesh.uv, cell: mesh.piece }, n, size: 1, print, printU: print, anchor: null, seamOf,
     pos: new Float32Array(3 * n), edges, creases, cuts: [], cutsFlat: [], cones,
@@ -625,6 +638,7 @@ export function buildUnfoldSph(key) {
     // (globe: where the tile's sphere is, with its corners in the key's order, for a figure that is that piece of a sphere: unfold.js)
     hyp: { geo: 's', round: true, globe: { centre: [0, 0, -1], radius: 1, mid: [0, 0, 1], verts: K.verts.filter((v, i) => K.orders[i] >= 2) }, W, flat: null, map: mapUnfoldSph, own: { tilingOf: tilingOfSph, mapTiling: mapTilingSph, tilingLines: tilingLinesSph, wordsAt: wordsAtSph, frameOverPattern: frameOverPatternSph } },
   };
+  if (def.cross) { scene.hyp.placeOn = placeProjective; scene.seenTop = 1; }
   return initHypScene(scene, mapUnfoldSph);
 }
 
@@ -643,6 +657,7 @@ export function mapUnfoldSph(scene, t) {
     if (!Number.isFinite(out[o] + out[o + 1] + out[o + 2])) { bad++; out[o] = out[o + 1] = out[o + 2] = 0; }
   };
   for (const e of scene.edges) for (let i = 0, k = e.h.length; i < k; i++) put(e.X, i, e.cells[i], e.h[i], e.out, 3 * i);
+  if (fold.arrows) fold.arrows(t, scene.edges);
   for (const c of scene.creases) for (let i = 0, k = c.X.length / 3; i < k; i++) put(c.X, i, c.cell, 0, c.out, 3 * i);
   for (const c of scene.cones) { pose(c.q, c.cell, c.h, c.p, 0); if (!Number.isFinite(c.p[0] + c.p[1] + c.p[2])) { bad++; c.p[0] = c.p[1] = c.p[2] = 0; } }
   scene.axis = [];
@@ -664,10 +679,14 @@ export function sphPlan(W) {
   const pairs = lines.gs.map((g) => {
     const motion = motionOf(G.els[g].M), cls = lines.rims.find((r) => r.g === g).cls;
     // (a mirror's normal points into the tile, so that the tile's side goes under)
-    if (motion.normal && motion.normal[2] < 0) motion.normal = motion.normal.map((v) => -v);
+    if (motion.normal && motion.normal[2] < 0) {
+      motion.normal = motion.normal.map((v) => -v);
+      if (motion.twist) motion.twist = -motion.twist;
+    }
     return { g, motion, key: cls < 0 ? 'm' + g : 'z' + cls };
   });
-  const copies = [{ index: 0, g: 0, M: ident3(), parent: -1, depth: 0, pair: -1, centre: [0, 0, 1], flip: 0 }], at = new Map([[0, 0]]);
+  const centre = W.centre || [0, 0, 1]; // a projective sector has the pole on its boundary
+  const copies = [{ index: 0, g: 0, M: ident3(), parent: -1, depth: 0, pair: -1, centre, flip: 0 }], at = new Map([[0, 0]]);
   for (let layer = [0]; layer.length;) {
     const found = new Map();
     for (const a of layer) {
@@ -684,7 +703,7 @@ export function sphPlan(W) {
     for (const [el, f] of found) {
       const M = G.els[el].M, id = copies.length;
       at.set(el, id);
-      copies.push({ index: id, g: el, M, parent: f.parent, depth: copies[f.parent].depth + 1, pair: f.pair, centre: [M[2], M[5], M[8]], flip: det3(M) < 0 ? 1 : 0 });
+      copies.push({ index: id, g: el, M, parent: f.parent, depth: copies[f.parent].depth + 1, pair: f.pair, centre: app3(M, centre), flip: det3(M) < 0 ? 1 : 0 });
       next.push(id);
     }
     layer = next;
@@ -745,7 +764,8 @@ const progress = (c, tau) => (c.index === 0 ? 1 : tau <= c.t0 ? 0 : tau < c.t1 ?
 export function tilingOfSph(scene) {
   if (scene.tiling) return scene.tiling;
   const W = scene.hyp.W, plan = sphPlan(W), copies = plan.copies, K = copies.length;
-  const own = W.mesh, low = meshOf(W.pieces, SPH.copyStep);
+  const meshAt = W.coarse || ((step) => meshOf(W.pieces, step));
+  const own = W.mesh, low = meshAt(SPH.copyStep);
   // the tile keeps the mesh it is folded with, so nothing moves where the fold hands over to the pattern
   const off = new Uint32Array(K + 1);
   for (let k = 0; k < K; k++) off[k + 1] = off[k] + (k ? low.n : own.n);
@@ -767,7 +787,7 @@ export function tilingOfSph(scene) {
     }
   }
   // the points a copy is framed by: of its rim and of its inside, none further than SPH.hullStep from the next
-  const hull = [], hx = meshOf(W.pieces, SPH.hullStep).X;
+  const hull = [], hx = meshAt(SPH.hullStep).X;
   for (let i = 0; i < hx.length; i += 3) hull.push([hx[i], hx[i + 1], hx[i + 2]]);
   const T = {
     W, plan, copies, layers: plan.layers, own, low, off, n, pos, tri, uv, outlines, hull, state: new Int8Array(K).fill(-1), sOf: new Float32Array(K),
@@ -841,6 +861,8 @@ export function tilingLinesSph(scene, u, k = 1, look = {}) {
 
 /** The words for what acts (tiling.js planCaption). */
 export function wordsAtSph(scene, st) {
+  const n = scene?.hyp.W.def.cross;
+  if (n && st?.t > 0 && st.t < 1) return n > 1 && st.t < MERIDIAN_CUT ? 'A sector opens at the cone point.' : 'Matching arrows mark opposite points of the same seam.';
   if (!scene || !st || st.t > 0 || !(st.tile > 1e-4 && st.tile < 1 - 1e-4)) return '';
   const plan = sphPlan(scene.hyp.W), tau = clamp01(st.tile) * plan.T, ph = plan.phases.find((p) => tau > p.t0 && tau <= p.t1);
   if (!ph) return '';
@@ -850,6 +872,7 @@ export function wordsAtSph(scene, st) {
     const order = Math.round((2 * PI) / Math.abs(m.angle));
     return order === 2 ? 'a half-turn about the cone point 2' : `turns by ±2π/${order} about the cone point ${order}`;
   }
+  if (n) return n === 1 ? 'Every point goes to its opposite on the globe.' : 'A turn by π/' + n + ' across the equator.';
   return m.kind === 'reflection' ? 'turns over its mirror, under the paper' : 'turns over its mirror while it turns about a point';
 }
 

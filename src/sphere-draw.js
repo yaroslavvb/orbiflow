@@ -8,6 +8,7 @@ import {
   projectSphereInto, sphereScaleAt, markAngleSphere,
 } from './sphere-chart.js';
 import { markShape, markRadius, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_BADGE_R } from './marks.js';
+import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
 import { mixHex, drawNamePill, recordMarkStat, EDGE_MIN } from './disc-paint-2d.js';
 
 /**
@@ -168,7 +169,12 @@ export function forEachSphereKagomePatch(bands, crossings, viewS, { bothHemisphe
 
 export function paintSphereMarksFlush(ctx, { hasDots, ringBadges, ink, ground, alpha, colors }) {
   if (hasDots) { ctx.fillStyle = ink; ctx.globalAlpha = alpha; ctx.fill(); ctx.globalAlpha = 1; }
-  for (const b of ringBadges) markBadge(ctx, b.n, b.x, b.y, b.r, colors ? (colors[b.f] || ink) : ink, ground);
+  for (const b of ringBadges) {
+    ctx.save();
+    ctx.transform(...b.axes, b.x, b.y);
+    markBadge(ctx, b.n, 0, 0, b.r, colors ? (colors[b.f] || ink) : ink, ground);
+    ctx.restore();
+  }
 }
 
 /**
@@ -753,19 +759,16 @@ function drawStereo(ctx, G, o, helpers) {
     if (px < -24 || px > W + 24 || py < -24 || py > H + 24) continue;
     const ord = ordsS ? ordsS[c.f] : (c.order || 0);
     const r = Math.max(1.8, Math.min(10.5, markRadius(k * 0.72, MARK_UNIT)));
+    const axes = sphereMarkAxes(G, c.T, c.p), ang = Math.atan2(axes[1], axes[0]);
     if (isRingOrder(ord) && r >= MARK_BADGE_R) {
-      ringBadgesS.push({ n: ord, x: px, y: py, r, f: c.f });
-      recordMarkStat(markStats, ord, px, py, r, 0, c.corner);
+      ringBadgesS.push({ n: ord, x: px, y: py, r, f: c.f, axes });
+      recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
       continue;
     }
     if (marked(ord) && r >= 1.6) {
-      const ang = markAngleSphereCompat(G, c.T, c.p);
       recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
-      markShape(ctx, ord, px, py, r, ang);
-    } else {
-      markStats.dots++;
-      ctx.moveTo(px + r, py); ctx.arc(px, py, r, 0, TAU);
-    }
+    } else markStats.dots++;
+    appendSphereMark(ctx, ord, px, py, r, axes);
     hasDotsS = true;
   }
   paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
@@ -1164,13 +1167,13 @@ function drawPeirce(ctx, G, o, helpers, cache) {
         if (px < -pad || px > tG.W + pad || py < -pad || py > tG.H + pad) continue;
         const ord = ordsS ? ordsS[c.f] : c.order;
         const r = Math.max(1.8, Math.min(9.5, markRadius(S * c.kScale * 0.72, MARK_UNIT)));
+        const ang = tile.even ? c.ang : c.ang + Math.PI;
         if (isRingOrder(ord) && r >= MARK_BADGE_R) {
-          if (doDraw) badges.push({ n: ord, x: px, y: py, r, f: c.f });
-          if (doStats) recordMarkStat(markStats, ord, px, py, r, 0, c.corner);
+          if (doDraw) badges.push({ n: ord, x: px, y: py, r, f: c.f, axes: rotatedAxes(ang) });
+          if (doStats) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
           continue;
         }
         if (marked(ord) && r >= 1.6) {
-          const ang = tile.even ? c.ang : c.ang + Math.PI;
           if (doStats) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
           if (doDraw) markShape(targetCtx, ord, px, py, r, ang);
         } else {

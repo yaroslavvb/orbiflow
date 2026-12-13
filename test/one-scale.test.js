@@ -63,7 +63,10 @@ test('the page has no Multiscale box: the Jets are at one scale, and the fluid c
   // the loop hands it on with every tuning it gives the fluid
   assert.ok(loop.includes('let jetsMultiscale = MULTISCALE_DEFAULT;'));
   assert.ok(loop.includes("jetsMultiscale = typeof on === 'boolean' ? on : MULTISCALE_DEFAULT;"), 'told nothing, the loop is as the page opens');
-  assert.equal((loop.match(/multiscale: jetsMultiscale/g) || []).length, 4, 'the Jets\' engine twice (a rosette, any other), the Fluid print, the state');
+  const jets = loop.slice(loop.indexOf('const jetEngineFor ='), loop.indexOf('const fluidTuning ='));
+  assert.match(jets, /multiscale: jetsMultiscale/, 'all domains share the engine setting');
+  assert.match(jets, /domain.rosette \|\| domain.hasFunnel/, 'rosettes and funnels only override seep');
+  assert.equal((loop.match(/multiscale: jetsMultiscale/g) || []).length, 3, 'the shared Jets engine, Fluid print and state');
   assert.doesNotMatch(loop, /setTuning\([^)]*\{ viscosity: jetsViscosity \}\)/, 'no tuning leaves the choice out');
 });
 

@@ -760,6 +760,9 @@ uniform int uUsePeirceLut;
 uniform vec2 uPeircePan;
 uniform vec2 uPeircePanPrev;
 uniform mat3 uPicToDomPrev;
+uniform int uDirect;
+uniform mat3 uStartRot;
+uniform mat3 uStepRot;
 uniform float uOpen;
 uniform float uTurn;
 uniform float uDyeFaceRes;
@@ -830,7 +833,19 @@ ${SPHERE_TENT_SCREEN_SETUP_GLSL}
 ` + SPHERE_LAMBERT_SETUP_GLSL + `
   }
     vec3 pWorld = normalize(uPicToDom * pScreen);
-    if (taps > 1) {
+    if (uDirect != 0) {
+      vec3 q = uStartRot * pScreen;
+      vec3 groundS = ground * globeShade;
+      for (int j = 0; j < 8; j++) {
+        if (j >= taps) break;
+        vec4 d = textureLod(uDyeCube, q, 0.0);
+        dye += d;
+        if (lit) light += sphereInkLight(d, groundS);
+        q = uStepRot * q;
+      }
+      dye /= float(taps);
+      light /= float(taps);
+    } else if (taps > 1) {
       vec3 pBefore = normalize(uPicToDomPrev * pScreen);
       float cTh = clamp(dot(pWorld, pBefore), -1.0, 1.0);
       vec3 dVec = pBefore - cTh * pWorld;
@@ -911,14 +926,22 @@ uniform mat3 uStepCan;
 uniform int uTaps;
 uniform vec2 uDstInv;
 uniform float uRmax;
+uniform int uGlobe;
 out vec4 o;
 void main() {
   vec2 uv = gl_FragCoord.xy * uDstInv;
   float rMax = uRmax > 0.01 ? uRmax : 2.0;
   vec2 s = (uv * 2.0 - 1.0) * rMax;
   float r2 = dot(s, s);
-  float inv1 = 1.0 / (1.0 + r2);
-  vec3 pScreen = vec3(2.0 * s * inv1, (1.0 - r2) * inv1);
+  vec3 pScreen;
+  if (uGlobe != 0) {
+    // Lambert equal-area, scaled so the equator has unit radius.
+    // The shutter never reaches the corners beyond this disc.
+    if (r2 > rMax * rMax) discard;
+    pScreen = vec3(s * sqrt(max(0.0, 2.0 - r2)), 1.0 - r2);
+  } else {
+    pScreen = vec3(2.0 * s, 1.0 - r2) / (1.0 + r2);
+  }
   vec3 q = uStartCan * pScreen;
   vec4 acc = vec4(0.0);
   for (int j = 0; j < 14; j++) {
@@ -960,7 +983,7 @@ ${SPHERE_CHART_SCREEN_GLSL}
     //  stereographic view, where the far side travels three times as far a frame, a quarter of the picture had n2
     //  moments in place of n1 * n2.)
     if (den > 0.02) {
-      vec2 uvTmp = 0.5 + (pj.xy / den) * invSpan;
+      vec2 uvTmp = 0.5 + pj.xy * (uSphereChart == 0 ? inversesqrt(den) : 1.0 / den) * invSpan;
       d = (uvTmp.x >= 0.002 && uvTmp.x <= 0.998 && uvTmp.y >= 0.002 && uvTmp.y <= 0.998)
         ? textureLod(uTmp, uvTmp, 0.0)
         : textureLod(uDyeCube, uPicToDom * pj, 0.0);

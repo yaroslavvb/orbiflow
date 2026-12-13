@@ -103,10 +103,10 @@ test('computeBaselines leaves out the unattended, short episodes, episodes set a
 });
 
 test('computeBaselines annotates who was watching when the episodes do not say, on copies', () => {
-  const eps = [mk({ id: 1, act: 'drag', skips: 4, frames: 1000, min: 0 }), mk({ id: 2, act: 'play', skips: 8, frames: 1000, min: 2 }),
+  const eps = [mk({ id: 1, act: 'drag', skips: 4, frames: 1000, min: 0 }), mk({ id: 2, act: 'play', skips: 8, frames: 1000, min: 0.5 }),
     mk({ id: 3, act: 'play', skips: 30, frames: 1000, min: 30 })];
   const b = computeBaselines(eps, config);
-  assert.deepEqual(b.m5.all, { p50: 8, p75: 8, n: 2, basis: 'handover' }, 'the drag and the Play two minutes after it; not the Play half an hour on');
+  assert.deepEqual(b.m5.all, { p50: 8, p75: 8, n: 2, basis: 'handover' }, 'the drag and the Play half a minute after it; not the Play half an hour on');
   assert.equal(eps[0].attended, undefined, 'its input untouched');
   const given = computeBaselines(eps.map((e) => ({ ...e, attended: true })), config);
   assert.equal(given.m5.all.n, 3, 'flags it is given are kept');

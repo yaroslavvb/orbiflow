@@ -61,7 +61,11 @@ export function pushBaseEdges(lines, scene, k, look, seamColour) {
   // waist is such an edge and a line of the surface too, the shortest way round the funnel: a thin line in ink,
   // as the page's own figure draws a waist: unfold-hyp.js.)
   for (const e of scene.edges) if (e.open && e.waist) lines.push({ points: e.out, color: ink, width: UNFOLD_WIDTHS.waist * Math.max(k, 0.85), alpha: 0.8, xray: EDGE_XRAY });
-  for (const e of scene.edges) if (!e.mirror && !e.open) lines.push({ points: e.out, color: seamColour(e), width: UNFOLD_WIDTHS.edge * k, xray: EDGE_XRAY });
+  for (const e of scene.edges) if (!e.mirror && !e.open) {
+    const color = seamColour(e), width = UNFOLD_WIDTHS.edge * k;
+    lines.push({ points: e.out, color, width, xray: EDGE_XRAY });
+    if (e.arrowAlpha > 0) lines.push({ points: e.arrow, color, width, alpha: e.arrowAlpha, xray: EDGE_XRAY });
+  }
   for (const e of scene.edges) if (e.mirror) lines.push({ points: e.out, color: look.mirror || ink, width: UNFOLD_WIDTHS.edge * k, xray: mx });
 }
 

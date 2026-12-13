@@ -88,6 +88,14 @@ function chooseSphereFluidTentPlan(travelPx, lowBlur = false) {
   return { n1, n2: n1 + 1, effective: n1 * (n1 + 1) };
 }
 
+// A point that began on the visible hemisphere can reach at most
+// z = -sin(angle) during a turn of less than a quarter revolution.
+// The equal-area sheet has radius sqrt(1-z). Allow for filtering at
+// its edge even on the smallest (512 px) temporary target.
+export function globeSheetRadius(angle) {
+  return Math.sqrt(1 + Math.sin(Math.min(Math.PI / 2, angle))) + 0.012;
+}
+
 export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null } = {}) {
   const BASE_SIM_RES = isPhone ? SPHERE_SIM_RES_PHONE : SPHERE_SIM_RES_DESKTOP;
   let SIM_RES = BASE_SIM_RES;
@@ -1528,6 +1536,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       // 2-pass SO(3) shutter on Globe/Stereo (and Peirce rotation when peircePan is stationary):
       // the even average of the dye along the step, from the view of the frame before to this one (30..90 moments)
       lastBlurStats = null;
+      let directTaps = 0, directStart, directStep;
       let travelPx = 0;
       let peirceTravelPx = 0;
       let peircePanDelta = 0;
@@ -1550,9 +1559,20 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         }
         const canTentChart = Gs.chartId === 0 || Gs.chartId === 1 || Gs.chartId === 3 || Gs.chartId === 4 || (Gs.chartId === 2 && peircePanDelta < 0.25);
         const plan = canTentChart ? chooseSphereFluidTentPlan(travelPx, isPhone || tier >= 1) : null;
-        const rMax = (Gs.chartId === 0 || Gs.chartId === 3) ? 1.35 : ((Gs.chartId === 2 || Gs.chartId === 4) ? 2.5 : 2.0);
+        const globe = Gs.chartId === 0;
+        const rMax = globe ? globeSheetRadius(th * tentT)
+          : Gs.chartId === 3 ? 1.35 : (Gs.chartId === 2 || Gs.chartId === 4 ? 2.5 : 2.0);
         const tmpSide = isPhone ? 512 : 1024;
-        if (plan && sLen > 1e-6 && ensureTentResources(tmpSide)) {
+        // The display program is already available on the first drag.
+        // A short turn fits into it at <= 0.75 CSS px between moments,
+        // with no resampling through a lower-resolution intermediate.
+        if (plan && sLen > 1e-6 && globe && travelPx <= 6) {
+          directTaps = Math.max(4, Math.ceil(travelPx / 0.75));
+          const dt = th * tentT / directTaps;
+          const x = sx / sLen, y = sy / sLen, z = sz / sLen;
+          directStart = mul3(Vt, expSO3(x, y, z, 0.5 * dt));
+          directStep = mul3(mul3(Vt, expSO3(x, y, z, dt)), V);
+        } else if (plan && sLen > 1e-6 && ensureTentResources(tmpSide)) {
           const ux = sx / sLen, uy = sy / sLen, uz = sz / sLen;
           // One step's way, evenly (tentT, in steps: 1 is the whole way back to `before`). Pass 2 lays n2 moments over
           // [0, tentT] looking back, at the middles of n2 equal parts; pass 1 fills one such part (span1, centred on
@@ -1574,7 +1594,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
           gl.uniform1i(tentPass1P.u.uTaps, plan.n1);
           gl.uniform2f(tentPass1P.u.uDstInv, 1 / tmpSide, 1 / tmpSide);
           if (tentPass1P.u.uRmax) gl.uniform1f(tentPass1P.u.uRmax, rMax);
-          gl.bindVertexArray(ownedVao);
+          gl.uniform1i(tentPass1P.u.uGlobe, globe ? 1 : 0);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           countPass();
 
@@ -1605,8 +1625,8 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
           return true;
         }
       }
-      let dispTaps = nTaps;
-      let dispNoJit = false;
+      let dispTaps = directTaps || nTaps;
+      let dispNoJit = directTaps > 0;
       if (nTaps > 1 && open > 0 && before) {
         if (Gs.chartId === 2 && peirceTravelPx > 0.35) {
           const cap = isPhone ? 24 : 64;
@@ -1636,7 +1656,11 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       if (displayP.u.uDyeFaceRes != null) gl.uniform1f(displayP.u.uDyeFaceRes, DYE_RES);
       if (displayP.u.uFilter != null) gl.uniform1i(displayP.u.uFilter, filter ? 1 : 0);
       if (displayP.u.uSimTime != null) gl.uniform1f(displayP.u.uSimTime, simTime);
-      if (nTaps > 1 && before && before.view) {
+      gl.uniform1i(displayP.u.uDirect, directTaps ? 1 : 0);
+      if (directTaps) {
+        gl.uniformMatrix3fv(displayP.u.uStartRot, false, toColMajor3(directStart, mat3Scratch));
+        gl.uniformMatrix3fv(displayP.u.uStepRot, false, toColMajor3(directStep, mat3Scratch));
+      } else if (nTaps > 1 && before && before.view) {
         gl.uniformMatrix3fv(displayP.u.uPicToDomPrev, false, transposeToCol3(before.view));
         const bp = before.peircePan || [Gs.ox, Gs.oy];
         let dux = bp[0] - Gs.ox, duy = bp[1] - Gs.oy;

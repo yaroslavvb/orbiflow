@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createSphereFluidGL,
+  globeSheetRadius,
   SPHERE_FLUID_SHADERS,
   buildSphereMrtShader,
   MAX_SPHERE_SPLAT_COPIES,
@@ -997,7 +998,7 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
     sTouch.destroy();
   }
 
-  // tablet_high gets 768 Globe dye resolution (even on G=4 222) and tight uRmax=1.35 + >=1024 tentTmpFbo
+  // tablet_high gets 768 Globe dye resolution (even on G=4 222) and a 1024 px equal-area sheet
   {
     const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
     assert.ok(TENT_PASS1_FS.includes('uniform float uRmax;'), 'TENT_PASS1_FS exposes dynamic uRmax');
@@ -1150,6 +1151,59 @@ test('the moving sphere: the two passes together lay n1 * n2 moments at equal di
   }
 });
 
+test('short turns sample dye in one pass at the midpoints of the actual turn', () => {
+  for (const sig of ['2*2', '*532', '222']) for (const phone of [false, true]) {
+    const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
+    const uniforms = {};
+    gl.uniformMatrix3fv = (loc, _transpose, m) => { uniforms[loc.name] = Array.from(m); };
+    gl.uniform1i = (loc, v) => { uniforms[loc.name] = v; };
+    const solver = createSphereFluidGL(gl, { isPhone: phone, isTouch: true });
+    solver.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false });
+    const yaw = t => [Math.cos(t), 0, Math.sin(t), 0, 1, 0, -Math.sin(t), 0, Math.cos(t)];
+    const r = 400, start = 0.28;
+    for (const px of [0.1, 0.5, 3.0879, 4.99, 5.99, 6.01, 20, 49.4064]) for (const exposed of [0.6, 1]) {
+      const diff = px / r;
+      stats.drawsByProgram.clear();
+      assert.ok(solver.render({ W: 920, H: 880, wPx: 1840, hPx: 1760, Rpx: r, cx: 460, cy: 440,
+        chart: 'globe', picToDom: { view: yaw(start) }, before: { view: yaw(start - diff) },
+        nTaps: 6, open: 2, exposed }));
+      const info = solver.lastBlurStats();
+      if (px * exposed < 0.35) continue;
+      if (px * exposed > 6) {
+        assert.equal(stats.drawsByProgram.get('unknown'), 2);
+        assert.equal(uniforms.uGlobe, 1);
+        assert.equal(info.passes, 2);
+        assert.ok(info.effective >= px * exposed);
+        continue;
+      }
+      assert.equal(uniforms.uDirect, 1);
+      assert.equal([...stats.drawsByProgram.values()].reduce((a, b) => a + b), 1);
+      assert.equal(info.passes, 1);
+      assert.equal(info.effective, uniforms.uTaps);
+      assert.ok(info.effective <= 8 && (px * exposed) / info.effective <= 0.75);
+      const pitch = diff * exposed / info.effective;
+      // The shader's arrays arrive in column order: transpose of yaw(-a) is yaw(a).
+      assert.ok(yaw(start - pitch * 0.5).every((x, i) => Math.abs(uniforms.uStartRot[i] - x) < 1e-6));
+      assert.ok(yaw(-pitch).every((x, i) => Math.abs(uniforms.uStepRot[i] - x) < 1e-6));
+    }
+    solver.destroy();
+  }
+});
+
+test('the long-turn sheet covers the limb and its bilinear footprint without a gap', () => {
+  for (const turn of [0.02, 0.12, 0.4, 0.8, 1.2, 1.6, 3.1]) {
+    const r = globeSheetRadius(turn);
+    for (let a = 0; a < Math.PI / 2 + turn; a += 0.004) {
+      const x = Math.sin(a), z = Math.cos(a);
+      if (1 + z <= 0.02) continue; // direct dye fallback near the opposite pole
+      const u = x / Math.sqrt(1 + z);
+      assert.ok(Math.abs(u) + Math.SQRT2 * 2 * r / 512 < r);
+      assert.ok(Math.abs(u * Math.sqrt(2 - u * u) - x) < 1e-10);
+      assert.ok(Math.abs(1 - u * u - z) < 1e-10);
+    }
+  }
+});
+
 test('the moving sphere: the second pass reads the first pass\'s sheet to the edge of its square, not inside a circle of it', () => {
   // Outside the sheet a moment is one point of the dye, so a pixel there has n2 moments in place of n1 * n2. The
   // sheet was read only inside a circle (1 + z > 0.56: 1.6 of the sphere's scale from the middle), which in the
@@ -1261,5 +1315,5 @@ test('fluid-sphere shaders, zoom composite, and fluid-sphere-gl support projdisc
 
   assert.ok(glSrc.includes('(Gs.chartId === 0 || Gs.chartId === 3 || Gs.chartId === 4) && !outFbo'), 'fluid-sphere-gl clears FBO for disc charts 0, 3, 4');
   assert.ok(glSrc.includes('Gs.chartId === 0 || Gs.chartId === 1 || Gs.chartId === 3 || Gs.chartId === 4'), 'canTentChart includes projdisc (3) and lambert (4)');
-  assert.ok(glSrc.includes('(Gs.chartId === 0 || Gs.chartId === 3) ? 1.35 : ((Gs.chartId === 2 || Gs.chartId === 4) ? 2.5 : 2.0)'), 'rMax uses 1.35 for globe/projdisc and 2.5 for peirce/lambert');
+  assert.ok(glSrc.replace(/\s+/g, ' ').includes('globe ? globeSheetRadius(th * tentT) : Gs.chartId === 3 ? 1.35 : (Gs.chartId === 2 || Gs.chartId === 4 ? 2.5 : 2.0)'), 'only the globe narrows its sheet to the turn');
 });

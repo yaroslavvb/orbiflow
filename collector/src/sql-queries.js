@@ -22,6 +22,8 @@ import {
 import { buildReproUrls } from './stats-episodes.js';
 import { lookupApproxLocation } from './stats-geo.js';
 import { rowToSwipe } from './stats-swipes.js';
+import { interactionFromSessions } from './interaction.js';
+import { ATTENDED_WINDOW_MS, NOT_HAND } from '../../tools/jerk-daily/lib/interaction.mjs';
 import { countRows } from './kept-count.js';
 
 const SEP = '\x1f';
@@ -539,10 +541,12 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     GROUP BY sig, print, chart, mode, primary_action, device_id, build_id, actions_key, hz_bucket
   `;
 
-  // Lightweight sessions summary (NO MATERIALIZED CTE, NO json_extract).
-  const sessionsSql = includeSessions
-    ? `
-      SELECT
+  // Reuse the sessions scan for attendance. Order only narrow rows, keeping diagnostics
+  // and traces out of the window sort. Only mixed action lists need a json_each walk.
+  const literals = (xs) => xs.map((x) => `'${x.replaceAll("'", "''")}'`).join(', ');
+  const autoActs = literals([...NOT_HAND]);
+  const autoLists = literals([...NOT_HAND].map((act) => JSON.stringify([act])));
+  const sessionFields = includeSessions ? `
         ${E_SES_KEY} AS ses_key,
         MAX(CASE WHEN COALESCE(e.session_id, '') != '' THEN 1 ELSE 0 END) AS has_real_ses,
         MIN(e.ts) AS start_ts,
@@ -551,19 +555,48 @@ export async function querySummaryFromDb(db, filters, options = {}) {
         SUM(CASE WHEN COALESCE(e.skips, 0) > 0 THEN 1 ELSE 0 END) AS skipped_ep,
         SUM(COALESCE(e.skips, 0)) AS skips,
         SUM(COALESCE(e.frames, 0)) AS frames,
-        MAX(${E_MAX_DELAY}) AS max_delay,
+        MAX(e.delay) AS max_delay,
         MIN(printf('%016d' || char(31) || '%010d' || char(31) || '%s' || char(31) || '%s' || char(31) || '%s' || char(31) || '%s',
           e.ts, e.id, ${eHost}, ${eApp}, COALESCE(e.device_id, ''), ${eDevName})) AS fs
-      FROM episodes e
-      ${whereSql}
-      GROUP BY ses_key
-      ORDER BY end_ts DESC, ses_key ASC
-    `
-    : `
-      SELECT COUNT(DISTINCT CASE WHEN COALESCE(e.session_id, '') != '' THEN e.session_id END) AS active_sessions
-      FROM episodes e
-      ${whereSql}
-    `;
+    ` : "COUNT(DISTINCT NULLIF(e.session_id, '')) AS active_sessions";
+  const sessionsSql = `
+    WITH activity AS (
+      SELECT e.id, e.ts, e.session_id, e.device_id, e.frames, e.skips,
+        ${includeSessions ? `e.device_name, e.host, e.app, ${E_MAX_DELAY} AS delay,` : ''}
+        COALESCE(NULLIF(e.fid_worst_grade, ''), e.fid_grade) AS grade,
+        CASE
+          WHEN e.reason = 'idle-sleep' THEN 0
+          WHEN e.diagnostics_json LIKE '%"ui"%' AND json_valid(e.diagnostics_json) THEN
+            NOT COALESCE(json_extract(e.diagnostics_json, '$.ui.idleSleep'), 0)
+            AND (COALESCE(json_extract(e.diagnostics_json, '$.ui.focused'), 1)
+              OR json_extract(e.diagnostics_json, '$.ui.framed')
+              OR json_extract(e.diagnostics_json, '$.ui.hidden')
+              OR e.reason IN ('hidden','pagehide'))
+          ELSE 1
+        END AS watched,
+        MAX(CASE
+          WHEN TRIM(COALESCE(e.primary_action, '')) NOT IN (${autoActs}) THEN e.ts
+          WHEN LENGTH(e.actions_json) > 2 AND e.actions_json NOT IN (${autoLists}) AND json_valid(e.actions_json)
+            THEN CASE WHEN EXISTS (SELECT 1 FROM json_each(e.actions_json) WHERE TRIM(value) NOT IN (${autoActs})) THEN e.ts END
+        END) OVER (
+          PARTITION BY COALESCE(e.device_id, ''), ${eApp}, COALESCE(e.session_id, '')
+          ORDER BY e.ts, e.id ROWS UNBOUNDED PRECEDING
+        ) AS last_hand
+      FROM episodes e ${whereSql}
+    ), marked AS (
+      SELECT *, watched AND ts - last_hand < ${ATTENDED_WINDOW_MS} AS near_input FROM activity
+    )
+    SELECT
+      COUNT(*) FILTER (WHERE near_input) AS input_episodes,
+      SUM(skips) FILTER (WHERE near_input) AS input_skips,
+      SUM(frames) FILTER (WHERE near_input) AS input_frames,
+      COUNT(*) FILTER (WHERE near_input AND frames > 0 AND grade IN ('sharp','soft','blurry')) AS input_graded,
+      COUNT(*) FILTER (WHERE near_input AND frames > 0 AND grade = 'soft') AS input_soft,
+      COUNT(*) FILTER (WHERE near_input AND frames > 0 AND grade = 'blurry') AS input_blurry,
+      ${sessionFields}
+    FROM marked e
+    ${includeSessions ? 'GROUP BY ses_key ORDER BY end_ts DESC, ses_key ASC' : ''}
+  `;
 
   // Optional Query: devices window stats when filters.device is active (single-pass, NO MATERIALIZED CTE)
   const noDeviceSql = `
@@ -1490,6 +1523,7 @@ export async function querySummaryFromDb(db, filters, options = {}) {
     windowStartTs: filters.windowStartTs,
     windowEndTs: filters.windowEndTs,
     kpis: {
+      interaction: interactionFromSessions(includeSessions ? sessionsRes?.results || [] : [sessionsRes]),
       totalEpisodes,
       skippedEpisodes,
       smoothEpisodes: kpiAcc.smoothEpisodes,

@@ -73,17 +73,22 @@ export function createChainGL(overlayCanvas) {
   let lost = false, active = false, ready = false, programsWarmed = false;
   let srgbFboCap = null, lastArgs = null;
 
-  // Lightweight async 32x32 default-FBO pixel probe via 4-stage box-filter pyramid.
-  const PROBE_MIP_SIZES = [256, 128, 64];
-  const PROBE_SIZE = 32;
-  const PROBE_BYTES = PROBE_SIZE * PROBE_SIZE * 4;
-  const probeMipTex = [null, null, null];
-  const probeMipFbo = [null, null, null];
+  // A 32-square grid aliases the repeating lines of fast Voronoi into
+  // apparent changes in thickness (442, episode 13133). Read the existing
+  // 64-square stage for that print, keeping the ordinary 32-square probe
+  // and the same detector thresholds for all the others.
+  const PROBE_SIZE = 32, LINE_PROBE_SIZE = 64;
+  const PROBE_MIP_SIZES = [256, 128, LINE_PROBE_SIZE];
+  const PROBE_BYTES = LINE_PROBE_SIZE * LINE_PROBE_SIZE * 4;
+  const probeMipTex = PROBE_MIP_SIZES.map(() => null);
+  const probeMipFbo = PROBE_MIP_SIZES.map(() => null);
   let probeFbo = null, probeTex = null;
   const probePbos = [null, null], probeSyncs = [null, null];
   const probePending = [false, false], probeMeta = [null, null], probeSeq = [0, 0];
   let nextProbeSeq = 1, probeWriteSlot = 0, probeFailed = false, drewDefaultFboThisFrame = false;
-  const probeBufs = [new Uint8Array(PROBE_BYTES), new Uint8Array(PROBE_BYTES)];
+  const lineBufs = [new Uint8Array(PROBE_BYTES), new Uint8Array(PROBE_BYTES)];
+  const probeBufs = lineBufs.map(buf => buf.subarray(0, PROBE_SIZE * PROBE_SIZE * 4));
+  const probeSize = meta => meta?.source === 'chain' ? LINE_PROBE_SIZE : PROBE_SIZE;
 
   const safeDel = (fn, obj) => { if (obj && gl) { try { gl[fn](obj); } catch {} } };
 
@@ -175,13 +180,15 @@ export function createChainGL(overlayCanvas) {
   function kickPixelProbe(meta = null) {
     if (!ready || lost || !active || probeFailed || !drewDefaultFboThisFrame) return false;
     const w = glCanvas.width, h = glCanvas.height;
-    if (!(w >= PROBE_SIZE && h >= PROBE_SIZE) || !ensurePixelProbe()) return false;
+    const size = probeSize(meta);
+    if (!(w >= size && h >= size) || !ensurePixelProbe()) return false;
     const slot = probeWriteSlot;
     if (probePending[slot]) return false;
     try {
       let readFbo = null, rw = w, rh = h;
       for (let i = 0; i < PROBE_MIP_SIZES.length; i++) {
         const sz = PROBE_MIP_SIZES[i];
+        if (sz === size) break;
         if (rw > sz || rh > sz) {
           gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readFbo);
           gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, probeMipFbo[i]);
@@ -192,12 +199,13 @@ export function createChainGL(overlayCanvas) {
         }
       }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, readFbo);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, probeFbo);
-      gl.blitFramebuffer(0, 0, rw, rh, 0, 0, PROBE_SIZE, PROBE_SIZE, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      const target = size === LINE_PROBE_SIZE ? probeMipFbo[probeMipFbo.length - 1] : probeFbo;
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);
+      gl.blitFramebuffer(0, 0, rw, rh, 0, 0, size, size, gl.COLOR_BUFFER_BIT, gl.LINEAR);
       if (readFbo === null) drewDefaultFboThisFrame = false;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, probeFbo);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, probePbos[slot]);
-      gl.readPixels(0, 0, PROBE_SIZE, PROBE_SIZE, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, 0);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       probeSyncs[slot] = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -231,9 +239,10 @@ export function createChainGL(overlayCanvas) {
       if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) {
         try {
           gl.bindBuffer(gl.PIXEL_PACK_BUFFER, probePbos[slot]);
-          gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, probeBufs[slot]);
+          const size = probeSize(slotMeta), buf = size === LINE_PROBE_SIZE ? lineBufs[slot] : probeBufs[slot];
+          gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf);
           gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-          results.push({ buf: probeBufs[slot], w: PROBE_SIZE, h: PROBE_SIZE, meta: slotMeta });
+          results.push({ buf, w: size, h: size, meta: slotMeta });
         } catch {
           try { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } catch {}
         }
@@ -241,7 +250,7 @@ export function createChainGL(overlayCanvas) {
     }
     const last = results.length > 0 ? results[results.length - 1] : null;
     return {
-      buf: last ? last.buf : null, w: PROBE_SIZE, h: PROBE_SIZE,
+      buf: last ? last.buf : null, w: last?.w || PROBE_SIZE, h: last?.h || PROBE_SIZE,
       pending: Boolean(probePending[0] || probePending[1]),
       meta: last ? last.meta : null, results,
     };

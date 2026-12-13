@@ -100,7 +100,7 @@ export function createFidelityTracker({
 
   const cadSteps = new Float32Array(CADENCE_WIN), kinSteps = new Float32Array(CADENCE_WIN);
   let cadHead = 0, cadCount = 0, cadStreak = 0, cadStillMs = 0, cadLastT = -Infinity, cadJerks = 0, cadWorstCv = 0, cadWorstZeroFrac = 0;
-  let kinHead = 0, kinCount = 0, kinStreak = 0, kinStillMs = 0, kinLastT = -Infinity;
+  let kinHead = 0, kinCount = 0, kinStreak = 0, kinStillMs = 0, kinLastT = -Infinity, kinMovedAt = -Infinity;
   let kinMode = '', kinEma = 0, kinWarmFrames = 0, kinZeroRun = 0, prevKinStep = 0, kinPendingImpulse = null;
   let canvasGeneration = 0;
   let suppressUntil = -Infinity, suppressEpoch = 0, keepBlankWatchActive = false, pendingHint = '', pendingHintFrames = 0;
@@ -200,7 +200,15 @@ export function createFidelityTracker({
     onStatsBytes: (bytes, nowT, meta) => ingestSpatialStatsBytes(bytes, nowT, meta),
   });
 
-  const effectiveGrade = () => (!empiricalBlurGrade || (GRADE_RANK[empiricalBlurGrade] || 0) <= (GRADE_RANK[grade] || 0)) ? grade : empiricalBlurGrade;
+  // Globe Play on *532, 532 and *225 retained only 59–61% of the
+  // control's edge detail at 2.81 CSS px of exposure, even below 1 px
+  // per texel (tools/globe-detail.mjs). Keep the grid grade independent:
+  // motion can soften the picture without changing its sampling density.
+  let exposurePx = 0, motionSoft = false;
+  const effectiveGrade = () => {
+    if (GRADE_RANK[empiricalBlurGrade] > GRADE_RANK[grade]) return empiricalBlurGrade;
+    return motionSoft && grade === 'sharp' ? 'soft' : grade;
+  };
 
   function evaluateVisualAnomalies(st, nowT, opts = {}, meta = null) {
     const srcOut = opts.source || source;
@@ -585,7 +593,9 @@ export function createFidelityTracker({
     source: src = '', simRes: sRes = 0, dyeRes: dRes = 0, drsScale: dScale = 1, canvasW: cW = 0, canvasH: cH = 0,
     displayFilter: dFilter = '', bloomLevels: bLevels = 0, childActive: cActive = false, childSpan: cSpan = 0,
     childBlend: cBlend = 0, filamentSharpness: filSharp = null,
-  } = {}) {
+  } = {}, exposedStep = 0) {
+    exposurePx = Number.isFinite(exposedStep) ? Math.max(0, exposedStep) : 0;
+    motionSoft = exposurePx >= (motionSoft ? 2 : 2.5);
     const nextSrc = String(src || '');
     if (nextSrc !== source) { prevApp = null; prevApp2 = null; lastAppPop = null; }
     source = nextSrc;
@@ -741,7 +751,7 @@ export function createFidelityTracker({
 
   function resetDragCadenceWindow() { cadHead = 0; cadCount = 0; cadStreak = 0; cadStillMs = 0; cadLastT = -Infinity; }
   function resetKinCadenceWindow() {
-    kinHead = 0; kinCount = 0; kinStreak = 0; kinStillMs = 0; kinLastT = -Infinity;
+    kinHead = 0; kinCount = 0; kinStreak = 0; kinStillMs = 0; kinLastT = -Infinity; kinMovedAt = -Infinity;
     kinMode = ''; kinEma = 0; kinWarmFrames = 0; kinZeroRun = 0; prevKinStep = 0; kinPendingImpulse = null;
   }
 
@@ -761,7 +771,9 @@ export function createFidelityTracker({
     if (!holding) {
       resetDragCadenceWindow();
       const discreteMouseWheel = wheeling && wheelKind === 'mouse';
-      const nextMode = zooming ? (discreteMouseWheel ? '' : 'zoom') : (wheeling ? 'wheel' : (playing ? 'play' : (coasting ? 'coast' : (sliding ? 'slide' : ''))));
+      // A frozen zoom has no zoom delta. Keep the gesture through those beats.
+      const zoomHeld = kinMode === 'zoom' && wheeling && step < CADENCE_ZERO_PX;
+      const nextMode = (zooming || zoomHeld) ? (discreteMouseWheel ? '' : 'zoom') : (wheeling ? 'wheel' : (playing ? 'play' : (coasting ? 'coast' : (sliding ? 'slide' : ''))));
       if (!nextMode) { resetKinCadenceWindow(); return IDLE_CADENCE; }
       if (nextMode !== kinMode || (kinLastT > -1e8 && nowT - kinLastT > CADENCE_PAUSE_MS) || dt > CADENCE_PAUSE_MS) { resetKinCadenceWindow(); kinMode = nextMode; }
       kinLastT = nowT;
@@ -771,6 +783,23 @@ export function createFidelityTracker({
         if (kinStillMs > CADENCE_PAUSE_MS) { resetKinCadenceWindow(); return IDLE_CADENCE; }
       } else kinStillMs = 0;
 
+      // A jump alone can be a deliberate acceleration. Count a missed camera
+      // step only after steady travel, one to three stationary samples, then
+      // a single step that covers the missing travel at the preceding speed.
+      let stall = null;
+      if (step >= CADENCE_ZERO_PX) {
+        if (kinZeroRun >= 1 && kinZeroRun <= 3 && kinWarmFrames >= 8 && kinEma >= 2.5 &&
+            !discreteMouseWheel && kinMode !== 'slide' && nowT >= suppressUntil) {
+          const expected = kinEma * (kinZeroRun + 1);
+          let steady = step >= 8 && Math.abs(step - expected) <= 0.2 * expected;
+          for (let i = 1; steady && i <= 4; i++) {
+            const prev = kinSteps[(kinHead + CADENCE_WIN - kinZeroRun - i) % CADENCE_WIN];
+            steady = Math.abs(prev - kinEma) <= 0.2 * kinEma;
+          }
+          if (steady) stall = { mode: kinMode, gapMs: nowT - kinMovedAt };
+        }
+        kinMovedAt = nowT;
+      }
       kinSteps[kinHead] = step; kinHead = (kinHead + 1) % CADENCE_WIN;
       if (kinCount < CADENCE_WIN) kinCount += 1;
       const { mean: kMean, zeroFrac: kZeroFrac, cv: kCv, max: kMax } = summarizeStepWindow(kinSteps, kinCount);
@@ -810,7 +839,7 @@ export function createFidelityTracker({
             recordPop({ t: nowT, kind: popKind, mode: kinMode, score: clampVal((wheelFreeze || wheelImp) ? logStep / Math.max(1, logEma) : kCv, 0.5, 3.0), thresh: wheelImp ? 2.4 : (wheelFreeze ? 2.2 : (sawtoothStutter && !zeroWheelStutter ? 0.65 : 0.80)), speedPx: Math.max(logStep, kMax), cv: kCv, zeroFrac: kZeroFrac, ppt });
           }
         }
-        return { active: true, jerk: wheelJerk, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
+        return { active: true, jerk: wheelJerk, stall, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
       }
 
       const freezeJump = kinWarmFrames >= 8 && kinEma >= 2.5 && kinZeroRun >= 1 && kinZeroRun <= 3 && step >= Math.max(8, 2.2 * kinEma);
@@ -822,7 +851,7 @@ export function createFidelityTracker({
         recordAnomaly('motion-cadence-jerk', { t: nowT, mode: kinMode, freezeJump, impulseJump, stepPx: +step.toFixed(2), prevStepPx: +prevStepForLog.toFixed(2), emaPx: +kinEma.toFixed(2), cv: +kCv.toFixed(3), zeroFrac: +kZeroFrac.toFixed(3), maxStepPx: +kMax.toFixed(2) });
         if (nowT - lastPopAt >= REFRACTORY_MS) recordPop({ t: nowT, kind: 'cadence-jerk-pop', score: clampVal(step / Math.max(1, kinEma), 1.0, 4.0), thresh: freezeJump ? 2.2 : 2.8, speedPx: step, mode: kinMode, cv: kCv, zeroFrac: kZeroFrac, ppt });
       }
-      return { active: true, jerk: motionJerk, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
+      return { active: true, jerk: motionJerk, stall, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
     }
 
     resetKinCadenceWindow();
@@ -950,6 +979,7 @@ export function createFidelityTracker({
     canvasGeneration++;
     ppt = pptEma = worstPpt = curWorstPpt = simPpt = empiricalBlurGrade = null;
     grade = 'sharp'; hadValidPpt = hadValidFrame = false;
+    exposurePx = 0; motionSoft = false;
     centerBlurStreak = partialBlankStreak = uhpTopBlurStreak = prevValidLumaStd = fineHistCount = 0;
     fineHist[0] = fineHist[1] = fineHist[2] = 0;
     Object.assign(spatial, makeDefaultSpatial());
@@ -959,7 +989,7 @@ export function createFidelityTracker({
 
   function get() {
     return {
-      pops, recentPops, grade: effectiveGrade(), ppt, pptEma, worstPpt, simPpt,
+      pops, recentPops, grade: effectiveGrade(), ppt, pptEma, worstPpt, simPpt, exposurePx, motionSoft,
       canvasUpscale, simRes, dyeRes, drsScale, canvasW, canvasH, displayFilter, bloomLevels,
       childActive, childSpan, childBlend, filamentSharpness, source, readbacks,
       lastScore, maxScore, maxDL, maxDHF, maxDFine,
@@ -1028,6 +1058,7 @@ export function fidelityTitle(st) {
     sharpPart += ` (${st.ppt.toFixed(2)} px/texel${Number.isFinite(st.worstPpt) && st.worstPpt > st.ppt + 0.05 ? `, worst ${st.worstPpt.toFixed(2)}` : ''})`;
   } else if (st.source) sharpPart += ` (${st.source})`;
 
+  if (st.motionSoft) sharpPart += `, softened by motion over ${st.exposurePx.toFixed(1)} CSS px`;
   const parts = [`Fidelity: ${popPart}`, sharpPart];
   const childStr = st.childActive ? (Number.isFinite(st.childSpan) && st.childSpan > 0 ? `child (span ${st.childSpan.toFixed(2)})` : 'child') : '';
   if (st.simRes > 0 || st.dyeRes > 0) parts.push(`sim ${st.simRes || '?'} / dye ${st.dyeRes || '?'}${childStr ? ` + ${childStr}` : ''}`);

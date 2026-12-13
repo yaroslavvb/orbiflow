@@ -490,7 +490,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const collarFast = !!(o.collar && (o.collar.fast || (Array.isArray(o.collar) && o.collar.some((c) => c && c.fast))));
     lastLod = lod;
     lastDrsTier = drsTier;
-    lastCoarseCollar = fastLod || collarFast || !!o.coarseCollar;
+    lastCoarseCollar = collarFast || !!o.coarseCollar;
     const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isKlein = chart === 'klein', isDisc = !isUhp && !isKlein;
     const { dark, ground, ink, edge } = themePalette(o);
     const isFluid = !!o.fluid;
@@ -1216,12 +1216,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const scale = +Math.min(1, Math.max(0.05, Math.min(drsScale, ppt > 1 ? 1 / ppt : 1))).toFixed(3);
     const domainStretched = path === 'domain-gl' && ppt > 1.15;
     const sphereStretched = path === 'sphere-gl' && ppt > 1.15;
-    const drsActive = lastDrsTier > 0 || drsScale < 0.985 || lastLod >= 0.25;
+    // The domain painter bakes the original curves once. A speed hint
+    // alone changes neither its sampling nor the resolution of its target.
+    const drsActive = drsScale < 0.985 || (path !== 'domain-gl' && (lastDrsTier > 0 || lastLod >= 0.25));
     const poolReduced = (path === '2d-blur' || path === '2d') && lastPatScale < 0.985;
     const causes = [];
     if (drsActive && !poolReduced) causes.push('drs');
     if (poolReduced) causes.push('2d-pool');
-    if (lastCoarseCollar) causes.push('coarse-collar');
+    const coarseCollar = lastCoarseCollar || (path !== 'domain-gl' && lastLod >= 0.25);
+    if (coarseCollar) causes.push('coarse-collar');
     if (domainStretched) causes.push('domain-stretch');
     if (sphereStretched) causes.push('sphere-tex');
     if (reprojected) causes.push('reproj');
@@ -1231,7 +1234,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scale,
       ppt,
       drsTier: lastDrsTier | 0,
-      coarseCollar: !!lastCoarseCollar,
+      coarseCollar,
       domainStretched,
       reprojected,
       renderPath: path,

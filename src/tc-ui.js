@@ -17,6 +17,7 @@
 import { tcGet, tcSet, tcClear, tcListen, tcImages, tcIsPlain, tcInfo, TC_PERIOD } from './tc-store.js';
 import { tcGroup, tcGenSets, tcRows, tcCheck, tcMend, valueOfWord } from './tc-kernel.js';
 import { offsetsWith, offsetsOpen, offsetsFit, countOpen, permId, permShift, permCycles, wordText, gcd } from './tc-group.js';
+import { subgroupSearch, cosetOrder, paletteOrders, recolor, subgroupWords } from './tc-subgroups.js';
 import { tcSigOf } from './fluid-domain.js';
 import { sigText } from './model.js';
 import { tcInk } from './jets.js';
@@ -231,6 +232,80 @@ export function createTcDialog(deps) {
     return s + '</svg>';
   }
 
+  // The selected surface supplies the group. Only search when asked. The
+  // chosen colouring lives in the usual generator fields and in the URL.
+  let catalog = null;
+  const groupKey = v => JSON.stringify([v.sig, v.set, v.gens.map(g => [g.word, g.what.type, g.what.order]), noFluid(),
+    v.a.time.some(t => t % v.a.m) ? [v.a.m, v.a.time] : null]);
+
+  function findSubgroups() {
+    const v = view;
+    if (!v || v.off || v.wait) return;
+    const query = subgroupSearch(v.base, v.set, { time: v.a.time, m: v.a.m, fluid: !noFluid() });
+    const job = catalog = { key: groupKey(v), busy: true };
+    render(true);
+    function batch() {
+      if (job !== catalog) return;
+      if (!open || tab !== 'color') { catalog = null; return; }
+      const start = performance.now();
+      do {
+        const step = query.next();
+        if (!step.done) continue;
+        const names = v.gens.map(g => nameOf(g, v.set));
+        job.items = step.value.list.map(({ n, perms }) => ({ n, perms, words: subgroupWords(perms, names) }));
+        job.limited = step.value.limited;
+        job.busy = false;
+        render(true);
+        return;
+      } while (performance.now() - start < 5);
+      setTimeout(batch, 0);
+    }
+    setTimeout(batch, 0);
+  }
+
+  function subgroupHtml(v) {
+    const group = esc(sigText(deps.getModel()));
+    if (catalog && catalog.key !== groupKey(v)) catalog = null;
+    if (!catalog || catalog.busy) {
+      return `<div class="tc-row"><span class="tc-lab">Group</span><button type="button" class="tc-key tc-find" id="tc-find" data-act="find"${catalog ? ' aria-busy="true" disabled' : ''}>${catalog ? 'Finding subgroups…' : 'Subgroups of ' + group + '…'}</button></div>`;
+    }
+    if (!catalog.items.length) {
+      const reason = noFluid() ? 'No subgroup found with 2–8 colors.' : 'No match with 2–8 colors and up to 24 copies. Try Clocks.';
+      return `<p class="tc-note" role="status">${group} · ${reason}</p>`;
+    }
+    const active = tcImages(v.a, v.k).map(x => x.p);
+    let chosen = null, order = null;
+    const options = catalog.items.map((item, i) => {
+      const found = !draft && cosetOrder(item.perms, active);
+      if (found) { chosen = item; order = found; }
+      const words = item.words.slice(0, 3).join(', ') + (item.words.length > 3 ? ', …' : '');
+      return `<option value="${i}"${found ? ' selected' : ''}>${item.n} cosets · H${i + 1} · ⟨${esc(words)}⟩</option>`;
+    }).join('');
+    const title = chosen ? 'Words fixing color 1 · ⟨' + chosen.words.join(', ') + '⟩' : 'Each coset gets a color';
+    let h = `<label class="tc-row"><span class="tc-lab">Subgroup</span><select class="tc-choice" id="tc-subgroup" data-act="subgroup" title="${esc(title)}"><option value="" disabled${chosen ? '' : ' selected'}>Choose in ${group}…</option>${options}</select></label>`;
+    if (catalog.limited) h += '<div class="tc-limit">Partial list · 2–8 colors</div>';
+    if (!chosen) return h;
+    const orders = paletteOrders(chosen.n, order);
+    const colors = order.map(c => `<i style="background:${inkCss(chosen.n, c)}"></i>`).join('');
+    const entries = orders.map(a => `<option value="${a.join('')}"${a.join() === order.join() ? ' selected' : ''}>${a.map(c => c + 1).join(' · ')}</option>`).join('');
+    return h + `<label class="tc-row"><span class="tc-lab">Coloring</span><select class="tc-choice" id="tc-coloring" data-act="coloring" title="Color of each coset"${orders.length === 1 ? ' disabled' : ''}>${entries}</select><span aria-hidden="true" class="tc-swatches">${colors}</span></label>`;
+  }
+
+  function chooseSubgroup() {
+    if (!catalog || catalog.busy || !view || catalog.key !== groupKey(view)) return;
+    const field = pop.querySelector('#tc-subgroup');
+    if (!field || !field.value) return;
+    const item = catalog.items[Number(field.value)];
+    if (!item) return;
+    const palette = pop.querySelector('#tc-coloring');
+    const perms = palette && palette.value.length === item.n ? recolor(item.perms, Array.from(palette.value, Number)) : item.perms;
+    const col = perms.map(p => p[0]);
+    const generic = perms.some(p => p.some((c, i) => c !== (i + p[0]) % item.n));
+    draft = armed = keptPerms = null;
+    put({ n: item.n, col, generic, perms: generic ? perms : [] });
+    render(true);
+  }
+
   function render(force = false) {
     if (!open) return;
     // (the card is written anew whole: not under a finger that is down in it, which would lose its press, nor under a
@@ -238,7 +313,7 @@ export function createTcDialog(deps) {
     // the fluid waits)
     if (!force) {
       const ae = document.activeElement;
-      if (pressing || (ae instanceof Element && pop.contains(ae) && ae.classList.contains('tc-cyc'))) { owed = true; return; }
+      if (pressing || (ae instanceof Element && pop.contains(ae) && ae.matches('.tc-cyc, .tc-choice'))) { owed = true; return; }
     }
     owed = false;
     view = look();
@@ -272,6 +347,7 @@ export function createTcDialog(deps) {
       const list = dis || !v.parts.length ? TIME_PARTS : v.parts, parts = list.includes(m) ? list : list.concat([m]).sort((x, y) => x - y);
       h += `<div class="tc-row"><span class="tc-lab" id="tc-m-lab">Period ÷</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-m-lab">${chipsHtml('m', -1, parts, m, String, (x) => `Offsets in ${partWord(x)} of the period`, dis, null, (x) => (hasSet(x) ? '' : `No offsets in ${partWord(x)} of the period on this surface`))}</span></div>`;
     } else {
+      if (!dis) h += subgroupHtml(v);
       // (a count that no generator can turn on by an offset can still be set with "Any permutation"; one that has no
       //  coloring of either sort, as two colors have none on 333, is gray, as a part of the period is that no offset fits)
       h += `<div class="tc-row"><span class="tc-lab" id="tc-n-lab">Colors</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-n-lab">${chipsHtml('n', -1, COLOR_COUNTS, n, String, (x) => `${x} colors`, dis, null, (x) => (v.empty.includes(x) ? `No coloring of this surface in ${x} colors` : ''))}</span></div>`;
@@ -483,6 +559,7 @@ export function createTcDialog(deps) {
     const actName = t.dataset.act, val = Number(t.dataset.val), gen = Number(t.dataset.gen);
     if (actName === 'close') { close(true); return; }
     if (actName === 'tab') { tab = t.dataset.tab === 'color' ? 'color' : 'time'; armed = null; render(true); const el = pop.querySelector('#tc-tab-' + tab); if (el) el.focus({ preventScroll: true }); return; }
+    if (actName === 'find') { findSubgroups(); return; }
     if (actName === 'set') setSet(val);
     else if (actName === 'n' || actName === 'm') setCount(actName, val);
     else if (actName === 'col' || actName === 'time') setOffset(actName, gen, val);
@@ -495,6 +572,7 @@ export function createTcDialog(deps) {
   pop.addEventListener('change', (ev) => {
     const t = ev.target;
     if (!(t instanceof Element)) return;
+    if (t.dataset.act === 'subgroup' || t.dataset.act === 'coloring') { chooseSubgroup(); return; }
     if (t.dataset.act === 'generic') { setGeneric(!!t.checked); render(true); }
     else if (t.dataset.act === 'cyc') {
       const gen = Number(t.dataset.gen), p = parseCycles(t.value, view.n);
@@ -538,7 +616,7 @@ export function createTcDialog(deps) {
   pop.addEventListener('pointerdown', () => { pressing = true; }, true);
   const letGo = () => { if (!pressing) return; pressing = false; if (owed) setTimeout(() => render(), 0); };
   if (typeof window !== 'undefined') { window.addEventListener('pointerup', letGo, true); window.addEventListener('pointercancel', letGo, true); }
-  pop.addEventListener('focusout', (ev) => { if (owed && ev.target instanceof Element && ev.target.classList.contains('tc-cyc')) setTimeout(() => render(), 0); });
+  pop.addEventListener('focusout', (ev) => { if (owed && ev.target instanceof Element && ev.target.matches('.tc-cyc, .tc-choice')) setTimeout(() => render(), 0); });
   // (until a hand moves it the card stands under the bar of keys, and over none of them: it stood 84 px from the top
   //  whatever was there, which was that bar wherever the bar is at the top. A narrow screen has it as a sheet at its
   //  foot, by its styles.)

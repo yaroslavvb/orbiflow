@@ -332,7 +332,7 @@ export function createSkipLogger(deps = {}) {
     for (let i = episodeTrace.length - 1; i >= 0; i--) {
       const st = episodeTrace[i];
       const op = st?.op;
-      if (op && !entryTraceSteps.has(st) && !seen.has(op)) { seen.add(op); out.push(op); }
+      if (op && op !== 'play-motion' && !entryTraceSteps.has(st) && !seen.has(op)) { seen.add(op); out.push(op); }
     }
     if (view?.playing && !seen.has('play')) out.push('play');
     return out;
@@ -1061,6 +1061,13 @@ export function createSkipLogger(deps = {}) {
     if (op === 'dead-click') scheduleFlush();
     scheduleIdleFlush();
   }
+  // A diagnostic next to the gesture. It mustn't count as another gesture, affect dead-click
+  // detection, or replace Play/drag as the action that started this episode.
+  function recordPlayMotion({ kind, v, ms, frames, maxSide, maxSpeed, maxAccel, maxJerk }) {
+    if (episodeTrace.length >= MAX_TRACE_STEPS) return;
+    episodeTrace.push({ op: 'play-motion', kind, t: Math.max(0, Math.round(now() - episodeStartMs)), dt: Math.round(ms),
+      frames, v: round3(v), maxSide: round3(maxSide), maxSpeed: round3(maxSpeed), maxAccel: round3(maxAccel), maxJerk: round3(maxJerk) });
+  }
   function recordZoom(zoomVal, x = null, y = null) {
     const z = Number(zoomVal);
     if (!Number.isFinite(z) || z <= 0) return;
@@ -1245,7 +1252,7 @@ export function createSkipLogger(deps = {}) {
   const getDeviceName = () => deviceName, getDeviceId = () => deviceId, getSessionId = () => sessionId;
 
   return {
-    recordAction, recordEvent, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onPopsChanged, onAnomalyChanged,
+    recordAction, recordEvent, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onPopsChanged, onAnomalyChanged,
     recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, onMotionEnd, onViewChange, onSyncReset,
     refreshDevice, tick, sampleGpuMetrics, noteFrameRendered: (gm = null) => { samplePendingLatencies(); if (gm) sampleGpuMetrics(gm); }, flush, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,

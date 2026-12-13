@@ -3,7 +3,8 @@
 
 import { PEIRCE_PERIOD } from './sphere-chart.js';
 import { RING_KAPPA } from './euclid-chart.js';
-import { leadUpright, lapOf } from './play.js';
+import { leadUpright, lapOf, PLAY_RISE_MS, slideTime, approachTime, approachFraction } from './play.js';
+import { createPlayMotion } from './play-motion.js';
 import { uprightLine, UPRIGHT, frameOn } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { PATH0, normPath, isOwnPath, pathCan, applyPath, dirTicks } from './play-path.js';
@@ -137,6 +138,16 @@ function blendStepMatrix(B, e, by) {
   const M = new Array(9);
   for (let i = 0; i < 9; i++) M[i] = by * A[i];
   return expmSO21(M);
+}
+
+// The last accepted step belongs to Play alone, however far a hand moved the picture
+// on the same frame. Continue its instantaneous motion while choosing a new approach.
+// For S = exp(A dt), (S − S⁻¹) / (2 dt) is A to second order for a short step.
+function coasting(q) {
+  if (!q.lastS || !(q.lastMs > 0)) return null;
+  const Si = inv(q.lastS);
+  const A = q.lastS.map((x, i) => (x - Si[i]) / (2 * q.lastMs));
+  return (t) => expmSO21(A.map(x => x * (t - slideTime(t))));
 }
 
 function snapGeoPose(m) {
@@ -588,6 +599,12 @@ export function createPlayController(deps) {
       return cacheRet({ axis: [sg * a[0], sg * a[1], sg * a[2]], len: (2 * Math.PI) / (top ? top.n : 1) });
     }
     if (m.kind === 'H' && chartKind === 'uhp') {
+      // High in the pointed end even the closest closed line can be several units
+      // sideways. Come back down the cusp first, then look for the upright circuit.
+      if (cusped(m.st) && cuspDepth(m) > CUSP_DEPTH_MAX) {
+        const descent = uhpHighCuspLine(m, uhpAngle);
+        if (descent) return cacheRet(descent);
+      }
       const vLen = verticalPeriodAtOrigin(m, uhpAngle);
       if (vLen > 0) {
         const F = frameAt(ORIGIN, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0]);
@@ -684,23 +701,45 @@ export function createPlayController(deps) {
     }
   }
 
+  function watchMotion(q, kind, angle, previous = null) {
+    q.motion = createPlayMotion(kind, q.v, angle, previous);
+    q.measuring = true;
+  }
+
+  function finishMotion(q) {
+    if (!q.measuring) return;
+    q.measuring = false;
+    const motion = q.motion.summary();
+    if (motion.frames) deps.getSkipLog()?.recordPlayMotion?.(motion);
+  }
+
+  function measureMotion(q, dt, leading, by = 0) {
+    if (!q.measuring) return;
+    const enough = q.motion.sample(dt, leading, q.motionStep, by);
+    q.motionStep = null;
+    if (enough) finishMotion(q);
+  }
+
   function stepLead(q, dt) {
     const L = q.lead;
     L.t += dt;
     const u = Math.min(1, L.t / L.ms);
-    const e = u >= 1 ? 1 : u * u * (3 - 2 * u);
+    const e = approachFraction(u);
     if (e > L.e) {
+      let frame = L.frame(e);
+      if (L.coast && L.t < PLAY_RISE_MS) frame = mul(L.coast(L.t), mul(L.endInv, frame));
       const before = deps.getGone();
-      ownStep({ S: L.step(L.e, e) });
+      ownStep({ S: mul(frame, inv(L.prev)) });
       deps.resetHome();
       if (deps.getGone() === before) {
-        q.F = L.frame(L.e);
+        q.F = L.prev;
         q.Fi = inv(q.F);
         q.lead = null;
         lapFrom(q);
         return;
       }
       L.e = e;
+      L.prev = frame;
     }
     if (u >= 1) {
       q.F = L.F1;
@@ -732,13 +771,16 @@ export function createPlayController(deps) {
       return true;
     }
     const before = deps.getGone();
-    ownStep({
-      S: q.kind === 'turn'
-        ? turnAbout(q.p, by)
-        : q.kind === 'round'
-          ? slideRound(q.X, by)
-          : mul(q.F, mul(tx(by), q.Fi)),
-    });
+    let S = q.kind === 'turn'
+      ? turnAbout(q.p, by)
+      : q.kind === 'round'
+        ? slideRound(q.X, by)
+        : mul(q.F, mul(tx(by), q.Fi));
+    if (q.coast) {
+      S = mul(q.coast(q.rise), mul(inv(q.coast(q.rise - q.lastMs)), S));
+      if (q.rise >= PLAY_RISE_MS) q.coast = null;
+    }
+    ownStep({ S });
     deps.resetHome();
     return deps.getGone() !== before;
   }
@@ -762,6 +804,7 @@ export function createPlayController(deps) {
     if (held) { play = held.q; held = null; if (!play) { deps.address(); syncGo(); return; } }
     if (!play) return;
     const prevPlay = play;
+    finishMotion(prevPlay);
     const m = deps.getModel();
     play = null;
     if (m && m.kind === 'E' && m.euclid) deps.fenceFlat();
@@ -787,8 +830,8 @@ export function createPlayController(deps) {
         lastStoppedLine = {
           viewKey: vk,
           gone: deps.getGone().slice(),
-          F: prevPlay.F.slice(),
-          Fi: (prevPlay.Fi || inv(prevPlay.F)).slice(),
+          F: (prevPlay.lead?.prev || prevPlay.F).slice(),
+          Fi: inv(prevPlay.lead?.prev || prevPlay.F),
           len: prevPlay.len || 0,
         };
       } else {
@@ -816,6 +859,14 @@ export function createPlayController(deps) {
     if (m && m.kind === 'H') {
       // (the hand finds the slide on a line this far from the middle: ride asks, at each step the hand makes)
       if (!play.resync) { play.why = 'hand'; play.farWas = play.F && !play.lead ? lineAt(play.F, play.Fi).d : 0; }
+      // The old target has moved. Drift out of its approach into the chart's own
+      // upright slide while the hand is down. Release will choose from the new pose.
+      if (play.lead && deps.getChartKind() === 'uhp') {
+        play.coast = coasting(play);
+        play.rise = 0;
+        play.F = play.lead.F1; play.Fi = inv(play.F);
+        play.lead = null;
+      }
       play.blend = null;
       play._probeSkip = 0;
       play.lap = null;
@@ -873,18 +924,37 @@ export function createPlayController(deps) {
     return maxD;
   }
 
-  function applyUhpLeadToPlay(q, lineF, len, chartKind, uhpAngle) {
-    const lead = chartKind === 'uhp' && len > 0
-      ? leadUpright(lineF, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0])
-      : null;
+  function applyUhpLeadToPlay(q, lineF, len, chartKind, uhpAngle, moving = false) {
+    const up = [Math.sin(uhpAngle), Math.cos(uhpAngle), 0];
+    const m = deps.getModel();
+    let lead = chartKind === 'uhp' && len > 0 ? leadUpright(lineF, up) : null;
+    q.coast = null;
+    q.descent = false;
     if (lead && lead.ms > 0) {
-      q.F = lead.F0; q.Fi = inv(lead.F0); q.lead = { ...lead, e: 0, t: 0 }; q.lap = null;
+      // Plan on the same closed line at the place it will reach as the incoming motion
+      // dies away. Pull the plan back by just the coast still to come at each frame.
+      const coast = moving ? coasting(q) : null;
+      let endInv = null;
+      if (coast) {
+        const end = coast(PLAY_RISE_MS);
+        lead = leadUpright(mul(end, lineF), up);
+        endInv = inv(end);
+      }
+      const F0 = coast ? mul(endInv, lead.F0) : lead.F0;
+      const ms = Math.max(PLAY_RISE_MS, approachTime(lead, q.v / (PLAY.V * PLAY.UHP)));
+      q.F = F0; q.Fi = inv(F0); q.lead = { ...lead, F0, ms, prev: F0, coast, endInv, e: 0, t: 0 };
+      q.rise = 0;
+      q.lap = null;
     } else {
       if (lead) { q.F = lead.F1; q.Fi = inv(lead.F1); }
+      if (!len && chartKind === 'uhp' && cusped(m.st) && cuspDepth(m) > UPRIGHT.DEEP) {
+        q.descent = true;
+        if (moving) { q.coast = coasting(q); q.rise = 0; }
+      }
       q.lead = null;
       lapFrom(q);
     }
-    q.led = lead ? { turn: lead.turn, h: lead.h, ms: lead.ms } : null;
+    q.led = lead ? { turn: lead.turn, h: lead.h, ms: q.lead?.ms || 0 } : null;
   }
 
   function needsCuspRedirect(probe, lineDist, dNow = probe.d0) {
@@ -1075,6 +1145,8 @@ export function createPlayController(deps) {
    */
   function ride(S) {
     const q = play;
+    if (own && q?.measuring) q.motionStep = S;
+    if (own && q?.kind === 'go') q.lastS = S;
     if (own || !q || q.kind !== 'go' || !q.F || q.lead || !(q.len > 0) || q.why !== 'hand' || q.slipped || !S) return;
     const m = deps.getModel();
     if (!m || m.kind !== 'H' || deps.getChartKind() === 'uhp') return;
@@ -1240,6 +1312,7 @@ export function createPlayController(deps) {
       len: line.len,
       done: 0,
       until: until > 0 ? until : Infinity,
+      rise: 0,
       v: customV ? speed : goSpeed(),
       customV,
       at: encode(m),
@@ -1251,6 +1324,7 @@ export function createPlayController(deps) {
       blocked: 0,
     };
     if (m.kind === 'H') applyUhpLeadToPlay(play, line.F, line.len, chartKind, uhpAngle);
+    watchMotion(play, 'start', chartKind === 'uhp' ? uhpAngle : 0);
     const dirDeg = computePlayDirDeg(play, m.kind);
     play.dirDeg = dirDeg;
     const nextViewKey = playViewKey(m);
@@ -1325,9 +1399,15 @@ export function createPlayController(deps) {
         q.resync = true;
         q.why = 'numbers';                                                   // (another surface: its lines are other lines)
       }
-      if (q.resync && !(deps.getSlideUntil() > performance.now()) && !(disc && disc.hasHand()) && !(disc && disc.moving())) {
+      // A short drag can finish while the old approach is still braking. Finish
+      // that change of velocity before starting another from the new location.
+      if (q.resync && !(q.coast && q.why === 'hand') && !(deps.getSlideUntil() > performance.now()) && !(disc && disc.hasHand()) && !(disc && disc.moving())) {
         q.resync = false;
         const why = q.why || 'numbers';
+        if (why === 'hand' || why === 'descent') {
+          finishMotion(q);
+          watchMotion(q, why, chartKind === 'uhp' ? uhpAngle : 0, q.motion.last());
+        }
         q.why = null;
         q.blend = null;
         // His note of Mon 7 Dec 2026, 19:46: "the thing was rotating, but I just zoomed in, zoomed out, and then
@@ -1342,8 +1422,9 @@ export function createPlayController(deps) {
         q.slipped = false;
         let line = kept ? null : lineNow();
         // (a line chosen anew goes the way the picture was going; one the path has just turned about goes as the
-        // path says. In the half-plane this changes nothing: the lead heads a line upward whichever way it is given)
-        if (why !== 'path') line = inSenseOf(line, q.F);
+        // path says. In the half-plane the lead heads a closed line upward, and an open
+        // descent must come down the cusp even if the picture had been heading up it)
+        if (why !== 'path' && chartKind !== 'uhp') line = inSenseOf(line, q.F);
         const cand = kept ? { F: kept.F, Fi: kept.Fi, len: q.len } : line;
         let blended = false;
         if (flat && !q.lead && cusped(m.st) && cand && cand.F) {
@@ -1377,15 +1458,21 @@ export function createPlayController(deps) {
         } else if (!blended && line) {
           q.anew = (q.anew || 0) + 1;
           q.F = line.F; q.Fi = line.Fi; q.t = line.t; q.axis = line.axis; q.spin = !!line.spin; q.pan = !!line.pan; q.len = line.len;
-          if (m.kind === 'H') applyUhpLeadToPlay(q, line.F, line.len, chartKind, uhpAngle);
+          if (m.kind === 'H') applyUhpLeadToPlay(q, line.F, line.len, chartKind, uhpAngle, why === 'hand' || why === 'descent');
         }
       }
     }
     const dt = Number.isFinite(dtMs) && dtMs > 0 ? Math.min(dtMs, 100) : 1000 / 60;
     if (q.kind === 'go') {
       carryPlay(q);
-      if (q.lead) { stepLead(q, dt); return true; }
-      const by = Math.min((q.v * dt) / 1000, q.until - q.done);
+      q.lastMs = dt;
+      if (q.lead) { stepLead(q, dt); measureMotion(q, dt, true); return true; }
+      let stride = dt;
+      if (q.rise < PLAY_RISE_MS) {
+        stride = slideTime(q.rise + dt) - slideTime(q.rise);
+        q.rise += dt;
+      }
+      const by = Math.min((q.v * stride) / 1000, q.until - q.done);
       if (!(by > 0)) { stopPlay(); return false; }
       if (m.kind === 'H' && chartKind !== 'uhp' && !q.blend && q.F && cusped(m.st)) {
         const dNow = cuspDepth(m);
@@ -1440,7 +1527,13 @@ export function createPlayController(deps) {
       } else {
         q.blocked = 0;
       }
+      measureMotion(q, dt, false, m.kind === 'H' ? 0 : by);
       q.done += by;
+      if (q.descent && !q.resync && cuspDepth(m) <= UPRIGHT.DEEP - 0.25) {
+        q.descent = false;
+        q.resync = true;
+        q.why = 'descent';
+      }
       if (q.lap) relap(q, by);
       if (m.kind === 'S' && q.len > 0 && q.done >= (q.laps + 1) * q.len) {
         q.laps = Math.floor(q.done / q.len);
@@ -1455,8 +1548,11 @@ export function createPlayController(deps) {
       } else if (m.kind === 'E' && q.len > 0 && q.t) {
         const vx = m.st.view[2];
         const vy = m.st.view[5];
-        if (Math.hypot(vx, vy) > 32) {
-          const proj = vx * q.t[0] + vy * q.t[1];
+        // A whole lap can only shorten the offset along this heading.
+        // A large perpendicular offset survives every lap. Counting it
+        // made 442 hop between equivalent copies on every single frame.
+        const proj = vx * q.t[0] + vy * q.t[1];
+        if (Math.abs(proj) > 32) {
           const stepLaps = Math.max(Math.ceil(4 / q.len), Math.floor(Math.abs(proj) / q.len));
           const d = (proj >= 0 ? -1 : 1) * stepLaps * q.len;
           pan(m, [0, 0], [q.t[0] * d, q.t[1] * d]);
@@ -1505,6 +1601,7 @@ export function createPlayController(deps) {
       len: play.len || 0,
       laps: play.laps || 0,
       lead: !!play.lead,
+      motion: play.motion?.summary() ?? null,
       // (the half-plane's lead before the slide as it now goes: the turn the screen showed, how far the line's foot
       // was from the middle, how long it took; null on another chart)
       led: play.led ? { turn: play.led.turn, h: play.led.h, ms: play.led.ms } : null,

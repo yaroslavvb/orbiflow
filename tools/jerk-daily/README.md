@@ -324,8 +324,9 @@ The headline at the top is the day in one line, for example
   - the build lag, and when the device was last seen.
 
   What the rate counts:
-  - *Attended* means an episode with a hand action (a drag, a wheel, a pinch, a key, a slider …) within 5 minutes
-    before it in the same session of the page. A device left playing on its own is *unattended*. Its skips are shown
+  - *Attended* means an episode with a hand action (a drag, a wheel, a pinch, a key, a slider …) or one ending less than a
+    minute after such an episode in the same session of the page. The tile reports the worst sharpness grade
+    per attended episode with frames, leaving episodes without grades out of the denominator. A device left playing on its own is *unattended*. Its skips are shown
     apart and never scored: a Pixel left playing all afternoon would otherwise set the Pixel's number.
   - Each device's skips are counted one way, its majority *basis*: handed over to the compositor, or shown on the
     screen, as the page reports for that device. The tile says which.

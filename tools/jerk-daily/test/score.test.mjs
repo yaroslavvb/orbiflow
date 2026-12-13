@@ -387,6 +387,20 @@ test('trend: median of the 7 days before, like against like (source, attended or
   assert.deepEqual(run({ devices: { m5: live(1) }, history: tiny, cfg: lower }).devices.m5.trend, { median7: 21.5, delta: -20.5, days: 4 });
 });
 
+test('history records the window and excludes five-minute days from one-minute comparisons', () => {
+  const sample = { per1k: 0.5, frames: 5000, verdict: 'amber', source: 'live', basis: 'handover', scope: 'attended' };
+  const history = daysBefore(5, () => ({ scope: 'attended', devices: { m5: sample }, views: { v1: { m5: sample } } }));
+  const agg = { attendedWindowMs: 60000, devices: { m5: live(3) }, views: [{ view: 'v1', perDevice: { m5: { per1k: 3, frames: 5000 } } }] };
+  const s = run({ agg, history });
+  assert.deepEqual(s.devices.m5.trend, { median7: null, delta: null, days: 0 });
+  assert.deepEqual(s.regressions, []);
+  assert.equal(rollHistory(history, s).days.at(-1).attendedWindowMs, 60000);
+  const matching = { days: history.days.map((d) => ({ ...d, attendedWindowMs: 60000 })) };
+  const next = run({ agg, history: matching });
+  assert.deepEqual(next.devices.m5.trend, { median7: 0.5, delta: 2.5, days: 5 });
+  assert.deepEqual(next.regressions.map((r) => r.view), [null, 'v1']);
+});
+
 test('regressions: per device and per view, like against like, only when clearly worse and above the target', () => {
   const dv = (per1k) => ({ per1k, frames: 50000, verdict: 'amber', source: 'live', basis: 'handover', scope: 'attended' });
   const flat = (v, n = 5) => daysBefore(n, () => ({ scope: 'attended', devices: { m5: dv(v), ipad: dv(0.5) } }));
