@@ -195,6 +195,12 @@ export const at = (xs, p) => { const s = sorted(xs); return s.length ? s[Math.ma
 export const median = (xs) => at(xs, 0.5);
 const round = (x, k = 10) => (Number.isFinite(x) ? Math.round(x * k) / k : null);
 
+/** The time between two refreshes, of the rates that screens have the one nearest to the middle gap (Safari rounds its times to whole milliseconds). */
+export function beatOf(beats) {
+  const gap = median(beats.slice(1).map((t, i) => t - beats[i]));
+  return 1000 / [48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240].reduce((a, b) => (Math.abs(1000 / b - gap) < Math.abs(1000 / a - gap) ? b : a));
+}
+
 /**
  * The pictures of a stretch by the times of their frames: the rate, and the pictures lost of the sixty a second that were
  * due (a picture that stood 25 ms has lost half of one). Both come from the first picture to the last, so it does not
@@ -277,7 +283,7 @@ export async function measure({ builds, words = [], window: win = WINDOW, ms = 1
     const blank = async () => {
       await safari.navigate(`${srv.url}/blank.html?${crypto.randomBytes(3).toString('hex')}`);
       activateSafariMac();
-      const r = await ask(BLANK_RUN, { ms: 1200 }), span = r.beats[r.beats.length - 1], beat = median(r.beats.slice(1).map((t, i) => t - r.beats[i]));
+      const r = await ask(BLANK_RUN, { ms: 1200 }), span = r.beats[r.beats.length - 1], beat = beatOf(r.beats);
       machine.lost.push(round(Math.max(0, span / beat - (r.beats.length - 1)), 10)); machine.loadMs.push(round(median(r.load), 100));
       screen = { width: r.size[0], height: r.size[1], dpr: r.dpr, display: r.screen, beatMs: round(beat, 100) };
       return r;
@@ -311,6 +317,7 @@ export async function measure({ builds, words = [], window: win = WINDOW, ms = 1
           const row = { id: c.id, build: b, round, n: numbersOf(a, s), err: bad ? bad.err : '', said, picture: a && a.picture, at: a && a.at, raw: { live: a && a.motions, stepped: s && s.motions } };
           rows.push(row);
           log(lineOf(row, builds));
+          if (fallsOf(row.n).length) log(`    ${stagesOf(row.raw)}`);
         }
       }
     }
@@ -325,6 +332,8 @@ export async function measure({ builds, words = [], window: win = WINDOW, ms = 1
 }
 
 const pad = (x, n) => String(x ?? '-').padStart(n);
+/** Where the script of a slow view goes, by the page's own stages. */
+const stagesOf = (raw) => Object.entries({ ...((raw && raw.live) || {}) }).map(([m, r]) => `${m} live ${r.stages.map((s) => s.join(' ')).join(', ')}`).concat(Object.entries((raw && raw.stepped) || {}).map(([m, r]) => `${m} stepped ${r.stages.map((s) => s.join(' ')).join(', ')}`)).join(' | ');
 export function lineOf(row, builds) {
   const n = row.n, parts = Object.entries(n.by).map(([m, v]) => `${m} ${pad(v.fps, 5)} fps ${pad(v.per1000, 5)}/1000 lost, longest ${pad(v.longest, 5)}, script ${pad(v.scriptMs, 5)}/${pad(v.script95, 5)}, card ${pad(v.gpuMs, 5)}/${pad(v.gpu95, 5)} (page: ${pad(v.pageSkips, 2)} skips)`);
   return `${row.id.padEnd(20)} ${builds.length > 1 ? `${builds[row.build].name.slice(0, 10).padEnd(10)} ` : ''}${row.err ? `ERROR ${row.err}` : parts.join(' | ')}${row.said && row.said.length ? ` SAID ${row.said[0].slice(0, 160)}` : ''}`;
