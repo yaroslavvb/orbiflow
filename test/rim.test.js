@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { build, pose } from '../src/figure.js';
 import { buildExtendedMesh, CORNER_BEAD } from '../src/gl3-mesh.js';
 import { HORN_LEN, HORN_SLOPE, HORN_GAP } from '../src/open-end.js';
-import { CUP_TOOTH, TUBE_TOOTH, BAND_TOOTH, rimOf, endRows, cupOf, tubeRims, tubeTips, bandRim, bandPoint, columnsFor, cornerSpots, cornerFeats } from '../src/rim.js';
+import { CUP_TOOTH, TUBE_TOOTH, BAND_TOOTH, rimOf, endRows, cupOf, tubeRims, tubeTips, tubePlace, bandRim, bandPoint, columnsFor, cornerSpots, cornerFeats } from '../src/rim.js';
 import { makeModel, parseSignature, cutsOf, piecesOf, featuresOf } from '../src/model.js';
 import { hiddenBehind } from '../src/vendor/zipper/render3d.js';
 import { precoded } from '../tools/jets-list.mjs';
@@ -40,6 +40,44 @@ test('a rim comes up to a corner at infinity alike on both sides, all the way to
     });
   }
   for (const half of [0.03, 0.075]) { const rows = endRows(half); assert.ok(rows.every((w, k) => !k || w.half < rows[k - 1].half) && rows[rows.length - 1].half > HORN_GAP * half && rows[rows.length - 1].up === HORN_LEN && rows[rows.length - 1].left === 0, 'the end closes all the way, is open at its tip, and has nothing left to see there'); }
+});
+
+/** The rims of every cup, tube and band of a surface with a corner at infinity, at the Length L of its cuts (or as it opens). */
+const OPEN_RIMS = ['22*i', '333*i', 'o*i', '22*23i', '*i*i', '*2i*3', '*23*i', 'f*2i', '*ix', '*2ix'];
+const rimsAt = (s, L) => {
+  const m = makeModel(s), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m).map((c) => (L === undefined ? c : { ...c, len: L })) };
+  return pose(build(v), v).pieces.flatMap((p) => (!p.tube ? p.ends.filter((e) => e.kind === 'crown').map((e) => cupOf(p, e).rim) : p.tube.variant === 'mobius' ? [bandRim(p.tube)] : tubeRims(p.tube).map((q) => q.rim)));
+};
+
+test('a mirror goes round into an open end: nowhere beside a mouth does it turn at a stroke, on a small rim or a long one, at any Length', () => {
+  // (on a Möbius band, whose rim is the longest, it turned by 70 degrees within 0.08 of its way)
+  let ends = 0;
+  for (const s of OPEN_RIMS) for (const L of [0.6, undefined, 7]) for (const rim of rimsAt(s, L)) rim.far.forEach((far, i) => {
+    if (!far) return;
+    ends++;
+    const { xs, zs } = rim.rise[i], on = [[xs[0] - 0.02 * HORN_SLOPE, zs[0] + 0.02], ...xs.map((x, j) => [x, zs[j]])], part = [];
+    let way = 0;
+    for (let j = 1; j < on.length; j++) { const dx = on[j][0] - on[j - 1][0], dz = on[j][1] - on[j - 1][1], l = Math.hypot(dx, dz); part.push({ from: way, to: way + l, turn: Math.atan2(dz, dx) }); way += l; }
+    const most = Math.max(...part.flatMap((a, j) => part.slice(j + 1).filter((b) => b.from - a.to < 0.08).map((b) => Math.abs(b.turn - a.turn))));
+    assert.ok(most < 0.79, `${s} at the Length ${L === undefined ? 'it opens with' : L}: beside corner ${i} its mirror turns by ${((180 / Math.PI) * most).toFixed(0)} degrees within 0.08`);
+  });
+  assert.ok(ends >= 33, `${ends} ends`);
+});
+
+test('a tube\'s wall is lit as the round thing it is, wherever its columns stand', () => {
+  // (its columns stand closer beside a corner at infinity, and a normal read off a point's neighbours leans to the nearer: bands down the wall of ∗∞∗∞)
+  for (const s of ['**', '*2*3', '*23*4', '*i*i', '*2i*3', '*23*i', 'f*23', 'f*2i']) {
+    const p = figureOf(s).P.pieces[0], V = buildExtendedMesh({ pieces: [p] }).verts, place = tubePlace(p);
+    let seen = 0;
+    for (let k = 0; k < V.length / 12; k++) {
+      if (V[12 * k + 11] !== 0 && V[12 * k + 11] !== 4) continue;         // (its wall, and the ends' sheets)
+      seen++;
+      const at = Array.from(V.slice(12 * k, 12 * k + 3)), n = Array.from(V.slice(12 * k + 3, 12 * k + 6)), axis = place.turn([0, 0, 1]), mid = place.put([0, 0, 0]);
+      const d = at.map((x, j) => x - mid[j]), h = d.reduce((t, x, j) => t + x * axis[j], 0), out = d.map((x, j) => x - h * axis[j]), l = Math.hypot(...out);
+      assert.ok(out.reduce((t, x, j) => t + (x / l) * n[j], 0) > 1 - 1e-6, `${s}: the normal at ${at.map((x) => x.toFixed(2))}`);
+    }
+    assert.ok(seen > 300, `${s}: ${seen} points`);
+  }
 });
 
 test('on a cup, a tube and a band the open end is its own mirror image about the corner\'s axis', () => {

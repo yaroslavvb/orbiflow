@@ -19,6 +19,9 @@ export const MOUTH_AT = 1.04, MOUTH_HALF = 0.075, HORN_LEN = 0.74;
 /** The law: how fast the two mirrors close (in shares of the end's length), the share of the mouth that is left
  *  between them however far out, how thin they grow (1: as on the plate), and from where on they fade. */
 export const HORN_FALL = 2.6, HORN_GAP = 0.4, HORN_HAIR = 0.55, HORN_FADE = 0.35, HORN_STEPS = 22;
+/** Into how many parts an end's sheet is cut from the one mirror to the other. The figure's own sheet has as many across
+ *  the mouth, at the same places, so that the two share their points there and nothing shows between them. */
+export const END_COLS = 8;
 
 /** Half the room between the two mirrors a part `t` of the way out, in shares of the mouth's. */
 export const endHalf = (t) => HORN_GAP + (1 - HORN_GAP) * Math.exp(-HORN_FALL * t);

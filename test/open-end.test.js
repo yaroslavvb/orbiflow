@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { build, pose } from '../src/figure.js';
 import { buildExtendedMesh } from '../src/gl3-mesh.js';
 import { computeMeshSanity } from '../src/gl3.js';
+import { END_COLS, plateSheet } from '../src/open-end.js';
+import { bandPoint, bandRim, cupOf, tubePlace, tubeRims } from '../src/rim.js';
 import { makeModel, parseSignature, cutsOf, piecesOf } from '../src/model.js';
 import { tangential } from '../src/tree.js';
 import { precoded } from '../tools/jets-list.mjs';
@@ -147,6 +149,43 @@ test('a polygon\'s cuts: the line that stands for each runs between the two side
     }
   }
   assert.ok(lines >= 60, `${lines} cuts were looked at`);
+});
+
+/** The mouths of a piece's open ends, in the world: each the points across it from the one mirror to the other. */
+const mouthsOf = (p) => {
+  const X = Array.from({ length: END_COLS + 1 }, (_, i) => 1 - (2 * i) / END_COLS), add = (q) => q.map((x, k) => x + p.c[k]);
+  if (p.plate) { const sheet = plateSheet(p.plate); return p.plate.horns.map((h) => X.map((x) => { const u = h.mouth[0] + h.side[0] * h.half * x, v = h.mouth[1] + h.side[1] * h.half * x; return add([-u, sheet(u, v), v]); })); }
+  if (p.tube) {
+    const tb = p.tube, R = tb.waistR;
+    if (tb.variant === 'mobius') { const rim = bandRim(tb), P = bandPoint(tb); return rim.far.flatMap((far, i) => (far ? [X.map((x) => add(P(2 * (rim.mid(i) + x * rim.wide[i]), 1 + rim.high / tb.halfH)))] : [])); }
+    const { put } = tubePlace(p);
+    return tubeRims(tb).flatMap(({ rim, way, foot }) => rim.far.flatMap((far, i) => (far ? [X.map((x) => { const a = rim.mid(i) + x * rim.wide[i]; return put([R * Math.cos(a), R * Math.sin(a), way * (foot + rim.high)]); })] : [])));
+  }
+  return (p.ends || []).filter((e) => e.kind === 'crown').flatMap((e) => { const cup = cupOf(p, e); return cup.rim.far.flatMap((far, i) => (far ? [X.map((x) => cup.past(i, 0, x * cup.rim.half[i]))] : [])); });
+};
+
+test('an end and the figure it runs out of are one sheet: across the mouth the two share their points, with no crack between them, and their light', () => {
+  // (at the iPad's size the ground showed through as a dark dashed line across every mouth of ∗∞∞∞, where the plate had
+  // four parts and the end eight; and the cup of 22∗∞ was darker than the end that stands on it)
+  let mouths = 0;
+  for (const s of CLASS) {
+    const P = poseOf(s);
+    if (P.pieces.some((p) => p.tube && p.tube.variant === 'strip')) continue;
+    const V = buildExtendedMesh(P).verts, n = V.length / 12, all = P.pieces.flatMap(mouthsOf);
+    assert.equal(all.length, parseSignature(s).mirrors.flat().filter((o) => o === INF).length, `${s}: its mouths`);
+    for (const mouth of all) {
+      mouths++;
+      mouth.forEach((q, i) => {
+        const here = [];
+        for (let k = 0; k < n; k++) if (Math.abs(V[12 * k] - q[0]) < 1e-7 && Math.abs(V[12 * k + 1] - q[1]) < 1e-7 && Math.abs(V[12 * k + 2] - q[2]) < 1e-7) here.push(k);
+        // (a Möbius band has no front and no back: its sheet is lit from whichever side it is seen, and is told by that)
+        const dots = here.map((k) => { const d = [0, 1, 2].reduce((t, j) => t + V[12 * k + 3 + j] * V[12 * here[0] + 3 + j], 0); return V[12 * k + 11] === 3 ? Math.abs(d) : d; });
+        assert.ok(here.length >= 2, `${s}: at ${i} of ${END_COLS} across a mouth ${here.length} sheet has a point`);
+        assert.ok(Math.min(...dots) > 0.99999, `${s}: at ${i} of ${END_COLS} across a mouth the two are lit ${((180 / Math.PI) * Math.acos(Math.min(1, Math.min(...dots)))).toFixed(1)} degrees apart`);
+      });
+    }
+  }
+  assert.ok(mouths >= 100, `${mouths} mouths`);
 });
 
 test('in the mesh the end fades and has nothing at its tip: every figure of the class is whole, and something of it fades; a figure with no such corner has nothing that fades', () => {

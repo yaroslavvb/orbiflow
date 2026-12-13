@@ -14508,7 +14508,8 @@ section('his note of Sun 6 Dec 2026, 07:03: on a turn of the 3D figure its marks
 section('his notes of Sat 5 Dec 2026, 23:40, and Fri 11 Dec 2026, 20:43: on the 3D figure the two mirrors of a corner at infinity come toward each other, never meet and fade out: neither a point nor a tongue cut off square', async () => {
   for (const [sig, want] of [['*23i', 1], ['*2ii', 2], ['*iii', 3], ['*i', 1], ['3*i', 1]]) {
     for (const scheme of sig === '*23i' ? ['light', 'dark'] : ['light']) {
-      const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 }, colorScheme: scheme }, 'k=' + encodeURIComponent(sig) + '&tab=surface', true, true);
+      // (the page opens dark on a light device too: the light look is asked for by its name)
+      const { ctx, page: R } = await open({ viewport: { width: 1000, height: 800 }, colorScheme: scheme }, 'k=' + encodeURIComponent(sig) + '&tab=surface&theme=' + scheme, true, true);
       await rest(R);
       const r = await R.evaluate(() => {
         const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas');
@@ -14537,10 +14538,10 @@ section('his notes of Sat 5 Dec 2026, 23:40, and Fri 11 Dec 2026, 20:43: on the 
               beside: ink(W(row(0.9).mid[0] + hn.side[0] * hn.half * 1.5, row(0.9).mid[1] + hn.side[1] * hn.half * 1.5), 1), last: hn.rows[hn.rows.length - 1].half / hn.half });
           }
         }
-        return { out, err: S.gl ? S.gl.getError() : 0 };
+        return { out, err: S.gl ? S.gl.getError() : 0, dark: window.orbiflow.state().dark };
       });
       // (red: the mirror; far: how far the colour is from the ground's)
-      ok(r.out.length === want && r.err === 0 && r.out.every((h) => h.inside && h.px > 60 && h.mid && h.sheet.far > 60 && h.sheet.red < 40 && h.mid.far > 60 && h.mid.red < 40 && h.sideA.red > 60 && h.sideB.red > 60
+      ok(r.out.length === want && r.err === 0 && r.dark === (scheme === 'dark') && r.out.every((h) => h.inside && h.px > 60 && h.mid && h.sheet.far > 60 && h.sheet.red < 40 && h.mid.far > 60 && h.mid.red < 40 && h.sideA.red > 60 && h.sideB.red > 60
         && h.late.red < 40 && h.late.far < 0.6 * h.mid.far && Math.min(h.lateA.red, h.lateB.red) > 8 && Math.max(h.lateA.red, h.lateB.red) < 0.6 * Math.max(h.sideA.red, h.sideB.red) && h.past.far < 24 && h.beside.far < 24 && h.last > 0.3 && h.last < 0.6),
         `${sig}${scheme === 'dark' ? ', by night' : ''}: ${want === 1 ? 'its corner at infinity ends open' : 'each of its ' + want + ' corners at infinity ends open'}, inside the view (the sheet between two mirrors half way; further out the two still apart, with the sheet between them, and paler; the ground past the end and beside it)`,
         `(${r.out.map((h) => `${h.px.toFixed(0)} px long; the sheet ${h.sheet.far} (red ${h.sheet.red}) a quarter of the way; between the mirrors ${h.mid ? h.mid.far : '-'} (red ${h.mid ? h.mid.red : '-'}) half way and ${h.late.far} (red ${h.late.red}) further out; the mirrors' red ${h.sideA.red} and ${h.sideB.red}, then ${h.lateA.red} and ${h.lateB.red}; ink ${h.past.far} past it, ${h.beside.far} beside it; ${h.last.toFixed(2)} of the mouth left`).join('; ')})`);
@@ -25434,7 +25435,8 @@ section('on the shape every corner of a mirror that one sees has the sign of its
     // (one of each kind of figure, at his devices' sizes, by day and by night)
     const bad = [], said = [], tally = { seen: 0, hid: 0, half: 0, far: 0 };
     for (const device of pickDevices('ipad-chrome,laptop,pixel-10')) for (const colorScheme of ['light', 'dark']) {
-      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas', true, true);
+      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas&theme=' + colorScheme, true, true);
+      if ((await state(P)).dark !== (colorScheme === 'dark')) bad.push(`${device.name}: the page is not in its ${colorScheme} look`);
       for (const sig of ['*642', '*532', '*22', '3*3', '33*23', '*23*4', '*23x', '*5.', '*22i', 'f*23', '*23i']) {
         await toFigure(P, sig);
         judge(sig, `${device.name}, ${colorScheme}`, (await read(P, { home: null })).home, bad, tally);
@@ -25511,7 +25513,8 @@ section('an open funnel is a bell in its own colour on every figure, with its na
   {
     const bad = [], tally = { n: 0 };
     for (const device of pickDevices('ipad-chrome,laptop,pixel-10')) for (const colorScheme of ['light', 'dark']) {
-      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas', true, true);
+      const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas&theme=' + colorScheme, true, true);
+      if ((await state(P)).dark !== (colorScheme === 'dark')) bad.push(`${device.name}: the page is not in its ${colorScheme} look`);
       for (const sig of ['ff', 'f*', 'fx', 'f*23', '*|*|*', 'fff']) { await toFigure(P, sig); await P.evaluate(() => window.orbiflow.setDecompose(true)); await rest(P); judge(`${device.name}, ${colorScheme}: ${sig}`, await read(P, funnelsOf(sig)), funnelsOf(sig), bad, tally); }
       await xc.close();
     }
@@ -25743,6 +25746,58 @@ section('no press is lost (principle 6) where what it shuts stands in the page: 
   ok(forms.length === 2 * phones().length && forms.every((f) => f[1] === 'list'), 'the views are one under another at each of his phones\' sizes ("I think they can all fit vertically", his note of Tue 8 Dec 2026, 14:53), in Spacesheep\'s frame too, and so after the prints\' list as by themselves', `(${forms.map((f) => `${f[0]}: ${f[1]}`).join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
+
+// ---- an open end and the figure it runs out of are one sheet. (The second look at his note of Fri 11 Dec 2026, 20:43: at
+// the iPad's size the ground showed through as a dark dashed line across the mouths of ∗∞∞∞, and the end on the cup of 22∗∞
+// was lighter than the cup, an edge across its neck.)
+section('on the shape an open end is one piece with the figure it runs out of: no line across its mouth, neither of the ground nor of the light, on a plate, a cup, a tube and a band', async () => {
+  const err0 = errors.length, src = (f) => import(path.join(here, '..', 'src', f));
+  const { build, pose } = await src('figure.js'), { makeModel, cutsOf, piecesOf } = await src('model.js'), { plateSheet, HORN_LEN } = await src('open-end.js'), { bandPoint, bandRim, cupOf, tubePlace, tubeRims } = await src('rim.js');
+  // For every end of a figure the lines along its sheet, in the world: from 0.1 before the mouth to where it begins to fade,
+  // in its middle and a fifth of the way to either mirror (nearer to one, at the phone's size, its edge is in the pixel too)
+  const linesOf = (sig) => {
+    const m = makeModel(sig), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, out = [];
+    const line = (f) => { for (const x of [-0.2, 0, 0.2]) out.push(Array.from({ length: 141 }, (_, k) => f(-0.1 + ((0.1 + 0.3 * HORN_LEN) * k) / 140, x))); };
+    for (const p of pose(build(v), v).pieces) {
+      const add = (q) => q.map((x, k) => x + p.c[k]);
+      if (p.plate) { const sheet = plateSheet(p.plate); for (const h of p.plate.horns) line((z, x) => { const u = h.mouth[0] + h.dir[0] * z + h.side[0] * h.half * x, w = h.mouth[1] + h.dir[1] * z + h.side[1] * h.half * x; return add([-u, sheet(u, w), w]); }); }
+      else if (p.tube && p.tube.variant === 'mobius') { const rim = bandRim(p.tube), P = bandPoint(p.tube); rim.far.forEach((far, i) => { if (far) line((z, x) => add(P(2 * (rim.mid(i) + x * rim.wide[i]), 1 + (rim.high + z) / p.tube.halfH))); }); }
+      else if (p.tube) { const { put } = tubePlace(p), R = p.tube.waistR; for (const { rim, way, foot } of tubeRims(p.tube)) rim.far.forEach((far, i) => { if (far) line((z, x) => { const a = rim.mid(i) + x * rim.wide[i]; return put([R * Math.cos(a), R * Math.sin(a), way * (foot + rim.high + z)]); }); }); }
+      else for (const e of p.ends) { if (e.kind !== 'crown') continue; const cup = cupOf(p, e), top = cup.body + cup.rim.high; cup.rim.far.forEach((far, i) => { if (far) line((z, x) => (z < 0 ? cup.at(1 + z / top, cup.rim.mid(i) + x * cup.rim.wide[i]) : cup.past(i, z, x * cup.rim.half[i]))); }); }
+    }
+    return out;
+  };
+  // In the page: the colours along a line, one for each pixel it goes through
+  const read = (P, lines) => P.evaluate((lines) => {
+    const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
+    S.expose({ ...S.view });
+    o.width = c.width; o.height = c.height; g.drawImage(c, 0, 0);
+    const k = c.width / c.getBoundingClientRect().width, d = g.getImageData(0, 0, o.width, o.height).data;
+    return lines.map((l) => { const out = []; let was = -1; for (const w of l) { const q = S.project(w), i = 4 * (Math.floor(q.y * k) * o.width + Math.floor(q.x * k)); if (i === was) continue; was = i; out.push([d[i], d[i + 1], d[i + 2], d[i + 3]]); } return out; });
+  }, lines);
+  const off = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]), mean = (l) => [0, 1, 2].map((k) => l.reduce((t, q) => t + q[k], 0) / l.length);
+  const LIST = ['*iii', '*iiii', '*iiiii', '*23i', '*2ii', '*i', '3*i', '2*ii', '*i|*|*', '22*i', '333*i', 'o*i', '*i*i', 'f*2i', '*ix'], bad = [], say = { line: 0, step: 0, n: 0 };
+  for (const device of pickDevices('ipad-chrome,laptop,pixel-10')) for (const colorScheme of ['light', 'dark']) {
+    const { ctx: xc, page: P } = await open({ ...contextOf(device), colorScheme }, 'k=532&tab=surface&print=commas&theme=' + colorScheme, true, true);
+    if ((await state(P)).dark !== (colorScheme === 'dark')) bad.push(`${device.name}: the page is not in its ${colorScheme} look`);
+    for (const sig of LIST) {
+      await toFigure(P, sig);
+      for (const px of await read(P, linesOf(sig))) {
+        say.n++;
+        // (a line of the ground: a pixel unlike the ones two before it and two after it. A line of the light: four pixels
+        // unlike the four after them by more than the sheet is shaded there)
+        let line = 0, step = 0;
+        for (let i = 2; i + 2 < px.length; i++) line = Math.max(line, px[i][3] < 250 ? 765 : off(px[i], mean([px[i - 2], px[i + 2]])));
+        for (let i = 4; i + 5 < px.length; i++) step = Math.max(step, off(mean(px.slice(i - 4, i)), mean(px.slice(i + 1, i + 5))));
+        if (line > 40 || step > 24 || px.length < 12) bad.push(`${device.name}, ${colorScheme}: ${sig}: ${px.length < 12 ? px.length + ' pixels read' : line > 40 ? `a line across an end, ${line.toFixed(0)} of 765 off its sheet` : `a step of ${step.toFixed(0)} in its light`}`);
+        say.line = Math.max(say.line, line); say.step = Math.max(say.step, step);
+      }
+    }
+    await xc.close();
+  }
+  ok(bad.length === 0 && say.n > 400, `from the figure through the mouth to where the end fades its sheet is whole and shaded as one, at the iPad's size, the laptop's and the Pixel 10's, by day and by night, on ${LIST.length} surfaces, each kind of figure`, bad.length ? `${bad.length} of ${say.n} lines: ${[...new Set(bad)].slice(0, 6).join('; ')}` : `(${say.n} lines along an end read; a pixel at most ${say.line.toFixed(0)} of 765 off the ones beside it, the light by ${say.step.toFixed(0)} over eight)`);
+  ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
+}, 8);
 
 section('dark', async () => {
   const { ctx, page } = await open({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=2345');

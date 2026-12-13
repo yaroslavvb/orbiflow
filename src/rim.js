@@ -4,7 +4,7 @@
 // A corner one can reach is a tooth of the rim, with a point. At a corner at infinity the rim comes up on both sides of
 // the corner's axis to the mouth of an open end (open-end.js), which stands on it and runs on: the two never meet.
 
-import { MOUTH_HALF, HORN_LEN, HORN_SLOPE, HORN_STEPS, endHalf, endThin, endLeft } from './open-end.js';
+import { END_COLS, MOUTH_HALF, HORN_LEN, HORN_SLOPE, HORN_STEPS, endHalf, endThin, endLeft } from './open-end.js';
 import { HOME_EYE } from './round-plate.js';
 
 const TAU = 2 * Math.PI;
@@ -40,18 +40,22 @@ export function bandRim(tb) {
 
 /** The rim beside a corner at infinity, from its mouth (half of it `half` wide) to halfway to the next corner, `far`
  *  along the rim: how high it stands, 0 there and `high` at the mouth. It leaves the rim level and comes in at the
- *  mouth the way the end's own mirror goes on. A table, finest at the mouth; between its places straight. */
+ *  mouth the way the end's own mirror goes on, SHOULDER times as far along as it is high, so that it goes round the
+ *  mouth's two corners alike on a small rim and a long one (on a band's, the longest, it turned there at a stroke).
+ *  A table, finest at the mouth; between its places straight. */
+const SHOULDER = 4.5;
 function riseOf(half, far, high) {
-  const room = far - half, slope = (HORN_SLOPE * half) / MOUTH_HALF, b = Math.min(0.8 * high, (0.4 * room) / slope), a = 0.55 * room, n = 18, xs = [], zs = [];
+  const room = Math.min(far - half, SHOULDER * high), slope = (HORN_SLOPE * half) / MOUTH_HALF, b = Math.min(0.8 * high, (0.4 * room) / slope), n = 18, xs = [], zs = [];
   for (let j = 0; j <= n; j++) {
     const t = Math.pow(j / n, 1.5), u = 1 - t, k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
-    xs.push(k0 * half + k1 * (half + b * slope) + k2 * (far - a) + k3 * far);
+    xs.push(k0 * half + k1 * (half + b * slope) + k2 * (half + 0.45 * room) + k3 * (half + room));
     zs.push(k0 * high + k1 * (high - b));
   }
+  if (half + room < far) { xs.push(far); zs.push(0); }
   const at = (x) => {
     if (x <= xs[0]) return high;
     let j = 1;
-    while (j < n && xs[j] < x) j++;
+    while (j < xs.length - 1 && xs[j] < x) j++;
     return zs[j - 1] + (zs[j] - zs[j - 1]) * Math.min(1, (x - xs[j - 1]) / Math.max(1e-9, xs[j] - xs[j - 1]));
   };
   return { xs, zs, at };
@@ -75,7 +79,7 @@ export function rimOf(orders, r, high, turn = 0, long = () => r) {
   const cols = [];
   for (let i = 0; i < k; i++) {
     if (!far[i]) { if (far.includes(true)) cols.push(mid(i), mid(i) + X); continue; }
-    for (let j = -4; j <= 4; j++) cols.push(mid(i) + (j * wide[i]) / 4);
+    for (let j = 0; j <= END_COLS; j++) cols.push(mid(i) + wide[i] * ((2 * j) / END_COLS - 1));
     for (const x of rise[i].xs) if (x > half[i]) cols.push(mid(i) - x / per[i], mid(i) + x / per[i]);
   }
   return { orders, k, r, high, half, wide, far, rise, mid, off, highAt, cols };
@@ -94,6 +98,7 @@ export function columnsFor(even, rims) {
  * and turns about the neck with the twist. at(u, phi): its point, u from 0 at the gap to 1 at the rim. past(i, z, s): the
  * point of the end that stands at the corner i, z beyond the corners' height along the neck's axis and s off the
  * corner's own axis: the cup's wall, straight on as it stands there (lean: how far out for each unit along the axis).
+ * out(phi), outPast(i, z, s): the way out from the neck's axis there, which the cup and its ends are lit by.
  */
 export function cupOf(p, e) {
   const rho = e.rimR, h0 = e.rimH + 0.17, body = 0.3, d = e.dir, f0 = e.front, b0 = cross(d, f0), ca = Math.cos(e.roll || 0), sa = Math.sin(e.roll || 0);
@@ -103,8 +108,9 @@ export function cupOf(p, e) {
   const put = (h, r, w) => [p.c[0] + d[0] * h + w[0] * r, p.c[1] + d[1] * h + w[1] * r, p.c[2] + d[2] * h + w[2] * r];
   const topAt = (phi) => body + rim.highAt(phi);
   const at = (u, phi) => put(h0 + topAt(phi) * u, rho * (1 + 0.42 * Math.pow(u, 1.5)), out(phi));
-  const past = (i, z, s) => { const r = rim.r + lean * z; return put(h0 + body + CUP_TOOTH + z, r, out(rim.mid(i) + s / r)); };
-  return { rho, h0, body, rim, lean, e1, out, topAt, at, past, axis: (h) => put(h, 0, d) };
+  const outPast = (i, z, s) => out(rim.mid(i) + s / (rim.r + lean * z));
+  const past = (i, z, s) => put(h0 + body + CUP_TOOTH + z, rim.r + lean * z, outPast(i, z, s));
+  return { rho, h0, body, rim, lean, e1, out, outPast, topAt, at, past, axis: (h) => put(h, 0, d) };
 }
 
 /**
