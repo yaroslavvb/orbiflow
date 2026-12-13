@@ -3693,6 +3693,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
   // (ahead of the process's own clock, which the page's pauses after a change of view are told by: on a busy machine
   // this file's first five seconds were over before this test began, and every frame below fell in such a pause)
   let t = performance.now() + 5000;
+  let t = performance.now() + 5000;                                       // (ahead of the meter's own clock, however long the process has run)
   // Unfold guest spin (#unfc) with guestOpaque=false (independent unf camera)
   unfOpen = true;
   guestOpaque = false;

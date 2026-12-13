@@ -85,7 +85,7 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
     getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }),
     fitMain: () => {}, request: () => {},
   });
-  let t = 5000;
+  let t = performance.now() + 5000;                                       // (ahead of the meter's own clock, however long the process has run)
   const half = 0.5 * stepPx / RADIUS;       // half the turn of one frame, rad
   for (let i = 0; i <= frames; i++) {
     t += 1000 / 60;
