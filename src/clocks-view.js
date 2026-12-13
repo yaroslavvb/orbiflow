@@ -1245,6 +1245,7 @@ export function createClocksView(deps) {
 
   /** One frame on the canvas here. */
   function draw() {
+    lastDrawAt = clock();
     const size = paneSize();
     clear(size);
     baked = 0; own = false;

@@ -38,7 +38,7 @@ export function createSkipAccount({ ring = 512 } = {}) {
   const till = new Float64Array(ring);                                // when what was lost there was over: its time, or the end of a late handover
   let T = SIXTIETH, place = SIXTIETH, q = SIXTIETH / 2, slack = LATE_SHARE * SIXTIETH, coarse = 0, inStep = true;
   let last = -1, gridT = 0, drift = 0, stillT = 0, nextT = 0, nextLate = 0;
-  let skips = 0, places = 0, room = 0, openedAt = -Infinity, toldLeft = 0, toldTo = -1, timedAt = -Infinity;
+  let skips = 0, places = 0, room = 0, openedAt = -Infinity, toldLeft = 0, toldTo = -1, timedAt = -Infinity, loadAt = -Infinity;
   const stood = new Float64Array(5);                                  // pictures by the refreshes they stood: 0 (never on the screen), 1, 2, 3, 4 and more
   let movedMs = 0;
   const has = (s) => s >= 0 && s <= last && s > last - ring;
@@ -163,10 +163,16 @@ export function createSkipAccount({ ring = 512 } = {}) {
    * over it, a helper that watches the screen): `ms` of lost time, unless it has been timed near that picture, or is timed
    * there yet. `load`: it speaks of how much there was to do, the GPU's work or the script's. Where that is a little too
    * much in every picture (18 ms, where 16.7 are there) the browser holds its frames back, and the clock times what is
-   * lost: one picture in twelve. The word itself comes with each of them, and adds nothing to what is timed.
+   * lost: one picture in twelve. The word itself comes with each of them, and adds nothing to what is timed. (A load that
+   * goes on: the word came for one of the pictures just before too. One long drawing in every thirty is each time a loss.)
    */
   function told(s, ms, load = false) {
-    if (!has(s) || !(ms > 0) || (load && s - timedAt <= STEADY)) return 0;
+    if (!has(s) || !(ms > 0)) return 0;
+    if (load) {
+      const goesOn = s - loadAt <= NEAR;
+      loadAt = s;
+      if (goesOn && s - timedAt <= STEADY) return 0;
+    }
     let near = 0;
     for (let b = s - NEAR; b <= s + NEAR; b++) if (has(b)) near += lost[b % ring];
     const k = ms / place - near;
@@ -204,7 +210,7 @@ export function createSkipAccount({ ring = 512 } = {}) {
   function stand(ms) { stood[Math.max(0, Math.min(4, Math.round(ms / q)))]++; movedMs += ms; }
 
   function reset() {
-    skips = 0; places = 0; room = 0; openedAt = -Infinity; toldLeft = 0; toldTo = -1; timedAt = -Infinity; movedMs = 0;
+    skips = 0; places = 0; room = 0; openedAt = -Infinity; toldLeft = 0; toldTo = -1; timedAt = loadAt = -Infinity; movedMs = 0;
     lost.fill(0); stood.fill(0);
   }
 
