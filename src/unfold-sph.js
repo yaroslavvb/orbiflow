@@ -37,7 +37,8 @@ import {
 
 /**
  * orderMost: the highest order of a point. plump: the pillow's height in inradii of T (fold.js PLUMP). seconds: the
- * fold's length. copyStep, edgeStep: the longest chord of a copy's mesh, of a line's (radians). lineShare: a line of
+ * fold's length. copyStep, edgeStep: the longest chord of a copy's mesh, of a line's (radians): the outline of the globe
+ * of copies lies under the round one by copyStep²/8 of its radius, half a pixel of his iPad's. lineShare: a line of
  * the tile that folds takes no longer step than this share of the tile's size (at the start it lies on the page's
  * ball, however small the tile is on the globe). hullStep: the longest chord between the points a copy is framed by.
  * room, sigmaMost, headMost: the comma lies within `room` inradii of T's middle, its head no larger than `sigmaMost`
@@ -45,7 +46,7 @@ import {
  * (tiling.js OVER). domeComma: how far from its middle half the sphere has its comma (radians): the page shows that
  * tile as a dome from the side, its middle on top and out of sight.
  */
-export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, copyStep: 0.13, edgeStep: 0.035, lineShare: 1 / 80, hullStep: 0.22, room: 0.8, sigmaMost: 0.42, headMost: 0.3, over: 0.012, overStep: 0.22, domeComma: 0.95 });
+export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, copyStep: 0.09, edgeStep: 0.035, lineShare: 1 / 80, hullStep: 0.22, room: 0.8, sigmaMost: 0.42, headMost: 0.3, over: 0.012, overStep: 0.22, domeComma: 0.95 });
 
 // ---- vectors and turns -----------------------------------------------------------------------------------------------
 const PI = Math.PI, EPS = 1e-10;
@@ -354,18 +355,26 @@ function meshOf(pieces, step) {
   for (let v = 0; v < n; v++) chart([X[3 * v], X[3 * v + 1], X[3 * v + 2]], uv, 2 * v);
   return { n, X: Float64Array.from(X), piece: Int32Array.from(pc), tri: Uint32Array.from(tri), uv };
 }
+/** A polygon's fan on the globe, its rings even there and of as few triangles as leave no chord longer than `step`. (A chord is as long as one over the rings, so the number is worked out from a coarse fan.) */
+function evenFan(corners, step) {
+  const at = (N, parts) => fanOf(corners, N, parts, [0, 0, 1], true), chord = ({ P, tri }) => { const U = P.map(unit); let d = 0; for (const t of tri) for (let i = 0; i < 3; i++) d = Math.max(d, angle(U[t[i]], U[t[(i + 1) % 3]])); return d; };
+  const least = [1, 2].map((parts) => { let N = Math.max(1, Math.floor((6 * chord(at(6, parts))) / step)), F = at(N, parts); while (chord(F) > step) F = at(++N, parts); return F; });
+  return least[0].tri.length <= least[1].tri.length ? least[0] : least[1];
+}
 /**
  * The mesh of the tile that folds: one triangulation of the cell T, in rings about its middle (vendor/folding/fan.js:
  * as fine as the ball it stands on at the start asks), carried to each piece by the piece's element and cut by the
  * tile's sides, as the flat and the hyperbolic tiles' are. So the pieces meet point on point along a crease, and
  * share its points, and the two sides of a seam have the same points: with a mesh of its own for each piece there were
  * cracks along them where he turned the ball (his note of Fri 11 Dec 2026, 20:35).
+ * step: for a copy, which has only to lie on the globe: rings evenly spaced there, of as few triangles as leave no chord
+ * longer than this. The globe of the copies is one triangulation of T carried by the group, whole from copy to copy too.
  */
-function foldingMesh(K, pieces, P) {
+function foldingMesh(K, pieces, P, step = 0) {
   const corners = K.poly.map((v) => v.p), { density, parts } = ringsFor(corners.length);
   // (read where great circles are straight lines, on the plane that touches the globe at T's middle; a lune's two corners have no place there)
   const low = corners.every((p) => p[2] > 0.05), V = low ? corners.map((p) => [p[0] / p[2], p[1] / p[2], 1]) : corners;
-  const F = fanOf(V, density, parts, low ? null : [0, 0, 1]);
+  const F = step > 0 ? evenFan(corners, step) : fanOf(V, density, parts, low ? null : [0, 0, 1]);
   const halves = P.map((v, j) => unit(cross(v.p, P[(j + 1) % P.length].p)));
   const X = [], pc = [], tri = [], index = new Map();
   const add = (p, piece) => {
@@ -399,6 +408,8 @@ function foldingMesh(K, pieces, P) {
   for (let v = 0; v < n; v++) chart([X[3 * v], X[3 * v + 1], X[3 * v + 2]], uv, 2 * v);
   return { n, X: Float64Array.from(X), piece: Int32Array.from(pc), tri: Uint32Array.from(tri), uv };
 }
+/** The mesh of a copy of the tile at rest on the globe. */
+const copyMesh = (W) => foldingMesh(W.K, W.pieces, W.P, SPH.copyStep);
 /** The tile's rim (one run for each of its edges on each piece) and its creases, as lines of points on the paper. */
 function linesOf(pieces, G, step, pace = (x) => x) {
   const rims = [], creases = [];
@@ -766,6 +777,7 @@ export function tilingOfSph(scene) {
   const W = scene.hyp.W, plan = sphPlan(W), copies = plan.copies, K = copies.length;
   const meshAt = W.coarse || ((step) => meshOf(W.pieces, step));
   const own = W.mesh, low = meshAt(SPH.copyStep);
+  const own = W.mesh, low = copyMesh(W);
   // the tile keeps the mesh it is folded with, so nothing moves where the fold hands over to the pattern
   const off = new Uint32Array(K + 1);
   for (let k = 0; k < K; k++) off[k + 1] = off[k] + (k ? low.n : own.n);
@@ -791,6 +803,8 @@ export function tilingOfSph(scene) {
   for (let i = 0; i < hx.length; i += 3) hull.push([hx[i], hx[i + 1], hx[i + 2]]);
   const T = {
     W, plan, copies, layers: plan.layers, own, low, off, n, pos, tri, uv, outlines, hull, state: new Int8Array(K).fill(-1), sOf: new Float32Array(K),
+    // (a copy that lies on the globe, or rides over it on its way round a point, is shaded as the globe is: render3d.js, roundNormals)
+    round: { of: new Uint8Array(n), c: [scene.hyp.globe.centre] },
     frame: null, radius: scene.hyp.flat ? scene.hyp.flat.radius : 1, shown: 0, u: -1, size: Math.sqrt(W.area),
   };
   scene.tiling = T;
@@ -815,6 +829,7 @@ export function mapTilingSph(scene, u) {
     state[k] = code;
     const L = k ? T.low : T.own, X = L.X, nv = L.n;
     let o = 3 * off[k];
+    T.round.of.fill(code === 2 || (code === 1 && plan.pairs[c.pair].motion.kind === 'rotation') ? 1 : 0, off[k], off[k + 1]);
     if (code === 0) { for (let v = 0; v < nv; v++, o += 3) { pos[o] = 0; pos[o + 1] = 0; pos[o + 2] = 0; } continue; }
     const f = fns[k];
     for (let v = 0; v < nv; v++, o += 3) f(X[3 * v], X[3 * v + 1], X[3 * v + 2], pos, o);
@@ -926,3 +941,5 @@ function eyeOverPatternSph(scene, place, pad, frameIn) {
   return smoothEyeWay(eye);
 }
 export const frameOverPatternSph = (scene, place, pad, u, frameIn) => evalEyeFrame(eyeOverPatternSph(scene, place, pad, frameIn), place, u);
+
+export const __test = { copyMesh };

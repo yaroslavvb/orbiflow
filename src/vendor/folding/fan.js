@@ -9,11 +9,12 @@
 // I need a better rendering of the sphere there"). A ring of the fan is a circle of the ball, and the rings are as
 // far from one another as their points are.
 //
-//   fanOf(V, N, parts, c) -> { P, tri, rim }
+//   fanOf(V, N, parts, c, even) -> { P, tri, rim }
 //     V      the polygon's corners in order, points of the plane or of space
 //     N      the rings. Ring j has `parts` times j steps along each side, so the polygon has k parts N² triangles
 //     parts  1, or 2 for a triangle, whose sides are each a third of the way round the ball
 //     c      the middle (the mean of the corners, if none is given: the middle the first leg takes)
+//     even   the rings and the steps evenly spaced: for a copy of the sheet that has only to lie on its globe
 //     P      the points, the middle first;  tri  [[a, b, c], …]
 //     rim    for each point, 1 on the polygon's sides
 //   ringsFor(k) -> { density, parts }   for a polygon of k corners
@@ -35,14 +36,14 @@ export const ringsFor = (k) => (k <= 3 ? { density: 28, parts: 2 } : { density: 
 // (the same from either end of the side: two polygons that share it have the same points on it)
 export const along = (x) => EVEN * x + (1 - EVEN) * (1 - Math.cos(Math.PI * x)) / 2;
 
-export function fanOf(V, N, parts = 1, c = null) {
+export function fanOf(V, N, parts = 1, c = null, even = false) {
   const n = V.length, k = n * parts, P = [], tri = [], rim = [];
   if (!c) c = V[0].map((_, d) => V.reduce((sum, v) => sum + v[d], 0) / n);
-  const out = (j) => 1 - Math.pow(1 - j / N, CROWD);
+  const out = even ? (j) => j / N : (j) => 1 - Math.pow(1 - j / N, CROWD), pace = even ? (x) => x : along;
   const id = (j, i, m) => (j === 0 ? 0 : 1 + (k * j * (j - 1)) / 2 + ((i * j + m) % (k * j)));
   P.push(c.slice()); rim.push(0);
   for (let j = 1; j <= N; j++) for (let i = 0; i < k; i++) for (let m = 0; m < j; m++) {
-    const side = Math.floor(i / parts), s = along((i - side * parts + m / j) / parts), a = V[side], b = V[(side + 1) % n], r = out(j);
+    const side = Math.floor(i / parts), s = pace((i - side * parts + m / j) / parts), a = V[side], b = V[(side + 1) % n], r = out(j);
     // (a point of the side itself to the last digit)
     P.push(a.map((x, d) => { const q = x + s * (b[d] - x); return j === N ? q : c[d] + r * (q - c[d]); })); rim.push(j === N ? 1 : 0);
   }

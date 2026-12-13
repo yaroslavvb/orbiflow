@@ -19,6 +19,7 @@
 //           as it is and the closed sheet turns to where its points have the least way to go, all of them together
 //   match   Map: a class of marked points -> the page's feature it is, where the plan decides it (the pouch)
 //   flat    true where the start asks for a point's place on the flat tile too (the bottle: its sheet passes through itself)
+//   oneSided   true for a figure that the page draws in one colour, having one side: the bottle and the band (unfold.js, mapLead)
 //   make(sim) -> start(x, y, z, sd, out, fx, fy): for a point of the closed surface (The Folding's coordinates; sd: +1
 //           the leaf toward the eye, -1 the other; fx, fy: its place on the flat tile), where it starts, in the WORLD.
 //           sim is the place (toWorld, sc).
@@ -172,7 +173,7 @@ function bandPlan(scene, pose) {
   const n = P.across, d = P.along, C = P.center, chi = P.twist / 2, flare = !!(tb.flare && tb.flare[0]);
   const ct = Math.cos(MOBIUS_TILT), st = Math.sin(MOBIUS_TILT);
   return {
-    kind: 'band',
+    kind: 'band', oneSided: true,
     // (n, the way the band lies flat, to the world's +x, where the page's does. The Folding's x, y stand on U, V
     // turned by `turn`, and U is the world's -x: a direction at the angle a of The Folding's plane is seen at
     // a + turn, and the world's +x at pi)
@@ -496,7 +497,7 @@ function bottlePlan(scene, pose) {
   const [right, left] = caps[0].dir[0] < caps[1].dir[0] ? caps : [caps[1], caps[0]], atRight = crosscapPoint(ball, right), atLeft = crosscapPoint(ball, left);
   const D = right.dir, N = right.front, X = cross3(D, N), { axis, across, glide: A, period: b } = P, O = P.center, all = 2 * CAP_SHARE + Math.PI - 2 * right.thB;
   return {
-    kind: 'bottle', turn: 0, flat: true,
+    kind: 'bottle', turn: 0, flat: true, oneSided: true,
     make() {
       return (x, y, z, sd, out, fx, fy) => {
         const xi = (fx - O[0]) * across[0] + (fy - O[1]) * across[1], e = (Math.PI * ((fx - O[0]) * axis[0] + (fy - O[1]) * axis[1])) / A;

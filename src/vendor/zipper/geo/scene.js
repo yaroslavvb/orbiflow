@@ -6,7 +6,7 @@
 //
 //   const S = new Scene();
 //   const cell = addCell(S, {...});  addTubeHalf(S, {...});  addCrosscap(S, {...});
-//   const { positions, indices } = S.finish();      // first full update, boundary welds applied
+//   const { positions, indices, round } = S.finish();   // first full update, boundary welds applied; round: what stands on a ball
 //   S.update()  -> positions                        // every animation frame
 //   S.lines()   -> line specs for R.setLines        // built from the CURRENT positions, so rims ride the mesh
 //
@@ -24,6 +24,7 @@ export class Scene {
     this.lineFns = [];
     this.markerFns = [];
     this.weldRings = [];        // vertex indices to weld by position after the first update
+    this.balls = [];            // { from, to, c }: the vertices that stay on a ball, and its middle (onBall)
     this.positions = null;
     this.indices = null;
   }
@@ -34,6 +35,8 @@ export class Scene {
   addLines(fn) { this.lineFns.push(fn); }
   addMarkers(fn) { this.markerFns.push(fn); }
   weld(indices) { for (const i of indices) this.weldRings.push(i); }
+  /** The vertices from .. to - 1 stay on the ball about c whatever moves: they are shaded as the ball is (render3d.js, roundNormals). */
+  onBall(from, to, c) { this.balls.push({ from, to, c }); }
 
   finish() {
     this.positions = new Float32Array(3 * this.count);
@@ -49,7 +52,18 @@ export class Scene {
       if (map.size) for (let k = 0; k < idx.length; k++) { const m = map.get(idx[k]); if (m !== undefined) idx[k] = m; }
     }
     this.indices = idx;
-    return { positions: this.positions, indices: this.indices };
+    // (the balls of a picture: five components at the most have one each)
+    let round = null;
+    if (this.balls.length) {
+      const c = [];
+      round = { of: new Uint8Array(this.count), c };
+      for (const b of this.balls) {
+        let k = c.findIndex((x) => x[0] === b.c[0] && x[1] === b.c[1] && x[2] === b.c[2]);
+        if (k < 0) k = c.push(b.c) - 1;
+        round.of.fill(k + 1, b.from, b.to);
+      }
+    }
+    return { positions: this.positions, indices: this.indices, round };
   }
   update() {
     const P = this.positions;
@@ -75,6 +89,7 @@ export function addCell(scene, { site, boundary, Rs, ni = 4, no = 3, hole }) {
   const idx = (i, j) => base + i * n + mod(j, n);
   for (let i = 0; i < rings - 1; i++) for (let j = 0; j < n; j++) scene.quad(idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1));
   const h = [0, 0];
+  if (site.kind === 'sphere') scene.onBall(base, base + rings * n, site.c);
   scene.onUpdate((P) => {
     for (let j = 0; j < n; j++) {
       const th = (TAU * j) / n, fx = Rs * Math.cos(th), fy = Rs * Math.sin(th);

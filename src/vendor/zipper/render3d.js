@@ -2,7 +2,8 @@
 // interior stay readable, with bold edge lines that shine through it. WebGL2, no libraries.
 //
 //   const R = createRenderer(canvas, { labelLayer });
-//   R.setSurface({ positions: Float32Array(3n), indices: Uint32Array(3m), tint?: Uint8Array(n), uv?: Float32Array(2n), fade?: Float32Array(n) })
+//   R.setSurface({ positions: Float32Array(3n), indices: Uint32Array(3m), tint?: Uint8Array(n), uv?: Float32Array(2n), fade?: Float32Array(n),
+//                  round?: { of: Uint8Array(n), c: [[x, y, z], ...] } })      round: which points stand on a ball, and the balls' middles (roundNormals)
 //   R.updatePositions(Float32Array(3n))        same topology, new positions (every animation frame)
 //   R.setLines([{ points: Float32Array(3k), color: [r,g,b], width /*css px*/, alpha = 1, dashed = false, xray = 0.35, loop = false }])
 //   R.setMarkers([{ p: [x,y,z], color: [r,g,b], size /*css px*/, shape: 'dot'|'ring'|'square', label? }])
@@ -61,8 +62,9 @@
 // and a zoom factor (1 = the frame sphere just fits; 0.5 … 3.2). Nothing but resetView() / setView() and the person's
 // own dragging changes them: setSurface, updatePositions, setFrame and resize never touch the orientation.
 //
-// Calling pattern. The data setters copy what they are given (the arrays can be reused at once; the one exception is
-// the data array of a shape print's texture, kept by reference: see above) and never draw;
+// Calling pattern. The data setters copy what they are given (the arrays can be reused at once; the two exceptions are
+// the data array of a shape print's texture, kept by reference: see above, and `round`, which is read at every
+// updatePositions: a part of a surface that comes to lie on a ball says so then) and never draw;
 // call R.render() after them — once per animation frame. If nobody does, the renderer draws by itself on the next
 // frame, and it always redraws by itself while the camera moves (drag, momentum, zoom, eased frame, reset glide).
 // The canvas is sized from its CSS box (a ResizeObserver watches it). devicePixelRatio is capped at 2, and a
@@ -503,6 +505,23 @@ function accumulateNormals(pos, tri, m, nrm) {
     nrm[a] += nx; nrm[a + 1] += ny; nrm[a + 2] += nz;
     nrm[b] += nx; nrm[b + 1] += ny; nrm[b + 2] += nz;
     nrm[c] += nx; nrm[c + 1] += ny; nrm[c + 2] += nz;
+  }
+  return nrm;
+}
+
+/**
+ * The normals of the points that stand on a ball: straight out from its middle (or straight in, where their triangles
+ * face that way). round: { of, c }: of[v] is 0 for a point on none, else k, and c[k - 1] is the middle of its ball. A mean of
+ * flat triangles is off the ball's own normal by what the triangles are, so the light broke in lines where a mesh changes,
+ * or where two parts of it meet with points of their own, and the lines turned with the ball (his note of Fri 11 Dec 2026,
+ * 20:35, on 532: "When I spin the sphere, I see the unevenness, so I need a better rendering of the sphere there").
+ */
+function roundNormals(pos, n, nrm, { of, c }) {
+  for (let v = 0, j = 0; v < n; v++, j += 3) {
+    const o = of[v] ? c[of[v] - 1] : null;
+    if (!o) continue;
+    const x = pos[j] - o[0], y = pos[j + 1] - o[1], z = pos[j + 2] - o[2], s = nrm[j] * x + nrm[j + 1] * y + nrm[j + 2] * z < 0 ? -1 : 1;
+    nrm[j] = s * x; nrm[j + 1] = s * y; nrm[j + 2] = s * z;
   }
   return nrm;
 }
@@ -1448,7 +1467,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, reduce
   style.fade = null;
   style.palF = new Float32Array(48); style.palB = new Float32Array(48);
   const surf = { n: 0, m: 0, pos: new Float32Array(0), nrm: new Float32Array(0), tri: new Uint32Array(0), sorted: new Uint32Array(0),
-    tint: null, uv: null, fade: null, scratch: null, probe: null, posDirty: false, sortDirty: false, topoDirty: false,
+    tint: null, uv: null, fade: null, round: null, scratch: null, probe: null, posDirty: false, sortDirty: false, topoDirty: false,
     solid: false, order: '' };       // solid: drawn as the nearest sheet alone; order: which order of the triangles the GPU holds ('own', 'sorted')
   const lineState = { data: new Float32Array(0), pts: new Float32Array(0), cum: new Float32Array(1), count: 0, dirty: false };
   const markState = { data: new Float32Array(0), count: 0, dirty: false, list: [] };
@@ -1773,6 +1792,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, reduce
         if (surf.posDirty) {
           const a = performance.now();
           accumulateNormals(surf.pos, surf.tri, m, surf.nrm);
+          if (surf.round) roundNormals(surf.pos, n, surf.nrm, surf.round);
           tn = performance.now() - a;
           upload(gl.ARRAY_BUFFER, G.posBuf, surf.pos, 3 * n);
           upload(gl.ARRAY_BUFFER, G.nrmBuf, surf.nrm, 3 * n);
@@ -2342,7 +2362,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, reduce
     const positions = s && s.positions, indices = s && s.indices;
     const n = positions ? (positions.length / 3) | 0 : 0, m = indices ? (indices.length / 3) | 0 : 0;
     content++;
-    if (!n || !m) { surf.n = surf.m = 0; surf.tint = null; surf.uv = null; surf.fade = null; invalidate(); return; }
+    if (!n || !m) { surf.n = surf.m = 0; surf.tint = null; surf.uv = null; surf.fade = null; surf.round = null; invalidate(); return; }
     if (surf.pos.length !== 3 * n) { surf.pos = new Float32Array(3 * n); surf.nrm = new Float32Array(3 * n); }
     surf.pos.set(positions.length === 3 * n ? positions : positions.subarray(0, 3 * n));
     if (surf.tri.length !== 3 * m) { surf.tri = new Uint32Array(3 * m); surf.sorted = new Uint32Array(3 * m); }
@@ -2355,6 +2375,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, reduce
     // how far each vertex has paled toward a rim that runs on (0 .. 1), for a style whose fade is of mode 3
     surf.fade = null;
     if (s.fade && s.fade.length >= n) { const f = new Uint8Array(n); for (let i = 0; i < n; i++) { const v = s.fade[i]; f[i] = v > 0 ? (v < 1 ? Math.round(255 * v) : 255) : 0; } surf.fade = f; }
+    surf.round = s.round && s.round.c && s.round.of && s.round.of.length >= n ? s.round : null;
     // the paper coordinates of the vertices (the print is evaluated there); non-finite ones would poison a triangle
     surf.uv = null;
     if (s.uv && s.uv.length >= 2 * n) {
@@ -2817,7 +2838,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, reduce
   };
 }
 
-export const __test = { qMul, qAxisAngle, qNormalize, qSlerp, qToMat3, cameraMatrices, makeCamera, accumulateNormals, makeSortScratch,
+export const __test = { qMul, qAxisAngle, qNormalize, qSlerp, qToMat3, cameraMatrices, makeCamera, accumulateNormals, roundNormals, makeSortScratch,
   makeProbeScratch, probeSheets, PROBE, LINE_VS, LINE_FS, SURF_VS, SURF_FS, shapePrint, MAX_ANISO,
   sortTriangles, softLimit, packLines, LINE_STRIDE, FOV_Y, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX,
   labelBox, clipLength, lineCover, projectSegments, chooseLabelSpots, makeLabelScratch, LABEL_GAP, LABEL_PAD, LABEL_CLEAR, LABEL_MARGIN, LABEL_W, LABEL_SPOTS, LABEL_WAIT,

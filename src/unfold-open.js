@@ -593,7 +593,7 @@ function placeOpen(scene, pose, feats, H) {
     match.set(c.cls, k >= 0 ? left[k].i : -1);
     if (k >= 0) left[k] = null;
   }
-  const place = { kind: 'fade', exact: true, sc: 1, turn: 0, cf, cw, ...H.makeXform(1, H.U.slice(), H.V.slice(), cf, cw), home: H.home, match, id: scene.id, err: 0, sets: null };
+  const place = { kind: 'fade', exact: true, sc: 1, turn: 0, cf, cw, ...H.makeXform(1, H.U.slice(), H.V.slice(), cf, cw), home: H.home, match, id: scene.id, err: 0, sets: null, oneSided: W.fold === 'band' };
   if (W.still && W.swell) {
     mapUnfoldOpen(scene, 1);
     const pair = (arr, at) => {

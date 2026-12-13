@@ -67,6 +67,8 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          under: the Surface's own canvas and its labels, which fade as the sheet comes up
  *   opts   { isDark(), host, onChange(), onFrame(at), onStill(at), onIdle() }
  *   host   what the page lends: figure() -> { pose, feats } (the figure in the stage, and the surface's features);
+ *          gather() -> how a figure that was cut comes together, or null (unfold-gather.js); figureAt(g | null) the stage
+ *          shows the figure at a place of that way, or its own again;
  *          camera() -> the stage's camera now (gl3.js, S.camera); frame(sphere | null, shown) the stage holds this
  *          frame while the view is open (null: its own again; shown: the page's figure is in sight and is to be
  *          drawn with it); theme() -> the figure's colours; zoomBy(f), resetView(): the stage's own
@@ -74,7 +76,9 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  */
 export function createUnfoldView(els, { isDark = () => false, host = {}, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   let R = null, timeline = null, scene = null, L = null, lay = null, place = null, id = '', open = false, back = null, help = null;
-  const state = { t: 1, tile: 0, w: 1 };
+  // gather: the first leg's part before the sheet, of a figure in pieces (open, below); state.g: how far it has come
+  let gather = null;
+  const state = { t: 1, tile: 0, w: 1, g: 1 };
   let going = null;                 // the end the play under way is headed for: 'surface' | 'pattern' | null
   let lead = 'pattern';             // the way the last play went
   let route = [], leg = null;       // the legs still ahead of the play under way, and where the leg under way ends
@@ -244,12 +248,23 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const { w, h } = boxOf(), k = lineScale(w, h), look = lookNow(), ll = leadLook(place, state.w);
     const zip = place && place.carry ? smooth((state.w - 0.24) / 0.26) : 1;
     try {
+      const figure = gather ? gather.at(state.g) : null;
+      if (figure) host.figureAt(figure);
+      if (figure && state.g < 1) {
+        // (the pieces run together: the page's own figure alone)
+        points = [];
+        shownFrame = figure.frame;
+        host.frame(shownFrame, true);
+        setAlpha(0, 1);
+        placeMarks();
+        return;
+      }
       let pos, n, own, pattern = false;
       if (state.t === 0 && state.tile > 0 && R.ok !== false) {
         pattern = true;
         const T = mapTiling(scene, state.tile);
         setPaper(0, look, 1);
-        if (loaded !== T) { R.setSurface({ positions: T.pos, indices: T.tri, uv: T.uv, fade: T.fade || null }); loaded = T; } else R.updatePositions(T.pos);
+        if (loaded !== T) { R.setSurface({ positions: T.pos, indices: T.tri, uv: T.uv, fade: T.fade || null, round: T.round || null }); loaded = T; } else R.updatePositions(T.pos);
         R.setLines(tilingLines(scene, state.tile, k, look));
         pos = T.pos; n = T.pos.length / 3; own = T.frame;
       } else {
@@ -325,8 +340,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     els.root.dataset.stop = stopOf(lay, j) || '';
   }
   function applyJourney(j) {
-    const now = stateWithLead(L, j);
-    state.t = now.t; state.tile = now.tile; state.w = now.w;
+    const now = stateWithLead(L, j), part = gather ? gather.seconds / (gather.seconds + leadSecondsOf(place)) : 0;
+    state.t = now.t; state.tile = now.tile;
+    state.g = part > 0 ? Math.min(1, now.w / part) : 1; state.w = part > 0 ? Math.max(0, (now.w - part) / (1 - part)) : now.w;
     draw();
     syncTransport();
   }
@@ -602,10 +618,16 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       closing = false; delete els.root.dataset.closing;
       scene = next; id = key; back = from;
       // where The Folding's coordinates lie on the figure in the stage (none: a device whose stage draws nothing)
-      const fig = host.figure ? host.figure() : null;
+      if (gather) { gather = null; host.figureAt(null); }
+      const fig = host.figure ? host.figure() : null, fades = (p) => p.kind === 'fade' && !p.sets && !p.exact;
       feats = (fig && fig.feats) || [];
       place = fig && fig.pose && host.camera && host.camera() ? placeOnFigure(scene, fig) : null;
-      L = layoutOf(scene, leadSecondsOf(place));
+      // (a figure that no motion takes to the sheet, in pieces or with its points where a cut left them, comes together first)
+      if (place && fades(place) && host.gather) {
+        const g = host.gather(), whole = g ? placeOnFigure(scene, { pose: g.pose, feats }) : null;
+        if (whole && !fades(whole)) { place = whole; gather = g; }
+      }
+      L = layoutOf(scene, leadSecondsOf(place) + (gather ? gather.seconds : 0));
       lay = L.lay;
       timeline.setStops(L.stops);
       els.scrub.style.setProperty('--a', String(lay.a));
@@ -649,6 +671,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
       giveBack(now);
       shownFrame = null;
+      if (gather) { gather = null; host.figureAt(null); }
       if (host.frame) host.frame(null, true);
       onChange();
       if (focus) focusQuiet(back);
@@ -677,7 +700,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         open, id, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, lam: L.lam, lead: place ? place.kind : 'none', fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!holdTimer, resting, through: !!flag('unfold.through'), going, plays, draws,
         fold: els.fold ? word(els.fold.dataset.state) : '', next: word(els.next.dataset.state),
         foldOff: els.fold ? !!els.fold.disabled : true, foldQuiet: els.fold ? els.fold.hasAttribute('data-quiet') : true, nextQuiet: els.next.hasAttribute('data-quiet'),
-        shape: scene.group.shape, foldType: scene.group.fold, seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsOf(place), leadExact: !!(place && place.exact),
+        shape: scene.group.shape, foldType: scene.group.fold, seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsOf(place), leadExact: !!(place && place.exact), gather: gather ? state.g : 1, gatherSeconds: gather ? gather.seconds : 0,
         print: scene.print ? scene.print.kind : '', nonFinite: scene.nonFinite, vertices: scene.n,
         edges: scene.edges.length, mirrors: scene.edges.filter((e) => e.mirror).length, cones: scene.cones.length,
         copies: T ? T.copies.length : 0, shown: T && state.t === 0 && state.tile > 0 ? T.shown : 0, layers: T ? T.layers : 0,

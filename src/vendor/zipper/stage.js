@@ -46,8 +46,8 @@ export function createStage(canvas, labelLayer) {
   stage.setScene = (scene, frame, immediate = true) => {
     stage.scene = scene;
     R.setStyle(sides());
-    const { positions, indices } = scene.finish();
-    R.setSurface({ positions, indices, tint: scene.tint ? scene.tint() : undefined });
+    const { positions, indices, round } = scene.finish();
+    R.setSurface({ positions, indices, round, tint: scene.tint ? scene.tint() : undefined });
     if (frame) R.setFrame(frame, immediate);
     stage.decorate();
     R.render();
