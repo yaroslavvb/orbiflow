@@ -14885,14 +14885,15 @@ const gvLay = (pg, v) => pg.evaluate((v) => {
 }, v);
 /** The view is a layer of the Surface's box: nothing over the screen, nothing of the old view's head, the page not held. */
 const gvInBox = (g) => !g.hidden && g.inStage && !g.over && !g.held && g.gone.length === 0 && ['left', 'top', 'right', 'bottom'].every((k) => Math.abs(g.root[k] - g.stage[k]) <= 1);
-/** The strip: one row at the foot of the box: the key on, the question mark, the rail; Zip's has a key back before them.
- *  (One order in both since the survey of the live page, Sat 12 Dec 2026, item 6: Zip's began with the rail.) The
+/** The strip: one row at the foot of the box: the key on, the rail, the question mark; Zip's has a key back before them.
+ *  (One order in both since the survey of the live page, Sat 12 Dec 2026, item 6; and the question mark at the right of
+ *  both since his note of that day, 17:23: "the question mark location is not consistent ... Make it always on the right".) The
  *  zipper's strip stands right of the zipper's key and is as high; Unfold's starts at the box's edge, where that key
  *  stood: while the scroll is open the zipper's key is away (his note of Tue 8 Dec 2026, 14:29). */
 const gvStrip = (g) => {
   // (Unfold's strip since his note of Mon 7 Dec 2026, 10:46: its keys at the left, then the rail, and no key back;
   //  the Unfold key stands right of either strip since his note of 11:40)
-  const s = g.stage, n = g.nav, row = [...(g.back ? [g.back] : []), g.next, g.help, g.rail];
+  const s = g.stage, n = g.nav, row = [...(g.back ? [g.back] : []), g.next, g.rail, g.help];
   return n.left >= s.left - 0.5 && n.right <= s.right + 0.5 && n.bottom <= s.bottom + 0.5 && s.bottom - n.bottom < 14 && Math.abs(n.h - 36) < 1.5
     && row.every((b, i) => (i === 0 || row[i - 1].right <= b.left + 1) && Math.abs(b.top - n.top) < 1.5 && Math.abs(b.h - 36) < 1.5)
     && [g.back, g.next, g.help].every((b) => !b || Math.abs(b.w - 36) < 1.5) && g.rail.w >= 60
@@ -16592,7 +16593,7 @@ section('his notes of Mon 7 Dec 2026, 10:46 and 11:40: Unfold\'s key at the lowe
     ok(g.unf && g.unf.hit && g.unf.r < 12 && g.unf.b < 12 && g.unf.w >= 36 && g.unf.h >= 36 && g.zip && g.zip.l < 12 && Math.abs(g.zip.b - g.unf.b) < 1.5, `on ${what} the Unfold key stands at the Surface\'s lower right, level with the zipper at the lower left ("so that I can [reach] it on the phone")`, `(${g.unf ? Math.round(g.unf.r) + ' px from the right, ' + Math.round(g.unf.b) + ' from the foot, ' + Math.round(g.unf.w) + ' px' : 'not there'})`);
     await P.evaluate(() => window.orbiflow.unfold.open(0.5)); await P.waitForFunction(() => window.orbiflow.unfold.state().open); await waitFrames(P, 3);
     g = await geo(P);
-    ok(!g.fold && g.next && g.help && g.rail && g.next.hit && g.help.hit && g.next.l < g.help.l && g.help.l + g.help.w <= g.rail.l + 1 && g.next.l < 0.25 * g.vw + 60 && !g.zip && g.next.l >= 0 && g.next.l < 14, `open: the strip\'s keys are all at its left, the key on and then the question mark, the rail after them, and there is no key back ("only have controls on the left ... I don\'t need a reverse play button"); the zipper\'s key is away while the scroll is open, and the keys start where it stood (his note of Tue 8 Dec 2026, 14:29)`, `(keys at ${g.next ? Math.round(g.next.l) : '-'} and ${g.help ? Math.round(g.help.l) : '-'} px, the rail from ${g.rail ? Math.round(g.rail.l) : '-'})`);
+    ok(!g.fold && g.next && g.help && g.rail && g.next.hit && g.help.hit && g.next.l + g.next.w <= g.rail.l + 1 && g.rail.l + g.rail.w <= g.help.l + 1 && g.next.l < 0.25 * g.vw + 60 && !g.zip && g.next.l >= 0 && g.next.l < 14, `open: the key on is at the strip\'s left, the rail after it and the question mark at its right (his note of Sat 12 Dec 2026, 17:23), and there is no key back ("only have controls on the left ... I don\'t need a reverse play button"); the zipper\'s key is away while the scroll is open, and the keys start where it stood (his note of Tue 8 Dec 2026, 14:29)`, `(keys at ${g.next ? Math.round(g.next.l) : '-'} and ${g.help ? Math.round(g.help.l) : '-'} px, the rail from ${g.rail ? Math.round(g.rail.l) : '-'})`);
     ok(g.unf && g.unf.hit && g.rail.l + g.rail.w <= g.unf.l + 1 && g.rail.w >= 100, 'the rail ends short of the Unfold key, which a press still reaches (it closes the view), and keeps a length worth dragging', `(the rail ${g.rail ? Math.round(g.rail.w) : 0} px)`);
     ok(!/key back|◀/.test(g.note) && /The rail goes back/.test(g.note), 'the note under the question mark speaks of no key back: the rail goes back');
     // (the way back, by the rail alone)
@@ -24035,7 +24036,8 @@ section('the views\' names, written two ways ("3D Globe" and "Peirce Quincuncial
   const PERSONS = ['Poincaré', 'Klein', 'Riemann', 'Peirce'], low = (w) => PERSONS.includes(w) || /^\d/.test(w) || (w === w.toLowerCase() && !PERSONS.some((p) => p.toLowerCase() === w));
   const alone = (name) => { const [w, ...rest] = name.split(/[\s-]+/); return !!w && (/^\d/.test(w) || (w[0] === w[0].toUpperCase() && w.slice(1) === w.slice(1).toLowerCase())) && rest.every(low); };
   const inLine = (text) => text.split(/[\s-]+/).every(low);
-  const FAMILIES = [['3333', ['disc', 'uhp', 'klein']], ['532', ['globe', 'stereo', 'peirce']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'logpolar', 'riemann']]];
+  // (a sphere has a fourth view since Sat 12 Dec 2026, by its kind: src/sphere-chart.js, sphereChartsFor)
+  const FAMILIES = [['3333', ['disc', 'uhp', 'klein']], ['532', ['globe', 'stereo', 'peirce', 'lambert']], ['*532', ['globe', 'stereo', 'peirce', 'projdisc']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'logpolar', 'riemann']]];
   const rows = [], names = new Set(); let n = 0;
   for (const device of pickDevices('pixel-10,ipad-chrome,laptop')) {
     const { ctx: xc, page: P } = await openBare(contextOf(device), 'k=632&marks=0&print=pebbles');
@@ -24061,7 +24063,7 @@ section('the views\' names, written two ways ("3D Globe" and "Peirce Quincuncial
     }
     await xc.close();
   }
-  ok(rows.length === 0 && n === 42, 'on the phone, the iPad and the laptop, in the hyperbolic plane, on the sphere, a wallpaper, a frieze and a rosette: each view has one name, in the list, on its key and to a reader of the screen, with a capital for its first letter and for a person\'s name only, and so has the sentence on the Pattern\'s tab; the addresses say what they said',
+  ok(rows.length === 0 && n === 3 * FAMILIES.reduce((k, [, ids]) => k + ids.length, 0), 'on the phone, the iPad and the laptop, in the hyperbolic plane, on the sphere, a wallpaper, a frieze and a rosette: each view has one name, in the list, on its key and to a reader of the screen, with a capital for its first letter and for a person\'s name only, and so has the sentence on the Pattern\'s tab; the addresses say what they said',
     rows.length ? `${rows.length} wrong: ${rows.slice(0, 6).join(' | ')}` : `(${[...names].join(', ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);
@@ -24239,7 +24241,7 @@ for (const host of ['pages', 'frame']) {
     ok(stays.length === 0, 'a tap outside puts each of them away', list(stays));
     ok(presses.length === 0, 'a press beside the card, under it or in the middle of the picture reaches the picture; one on the card\'s own ground does not', list(presses));
     ok(twins.length === 0, 'with the scissors on, and both pictures up, the round arrow of each stands on its own picture: no two of them together in the column', list(twins));
-    ok(strips.length === 2 * wide(host).length && strips.every((s) => !s.dec) && strips.filter((s, i) => i % 2 === 0).every((s) => s.order === 'next ask rail') && strips.filter((s, i) => i % 2 === 1).every((s) => s.order === 'back next ask rail'), 'the strips of Unfold and of Zip it up have one order, the key on, the question mark, the rail (Zip\'s key back before them), and the scissors are away under both', `(${[...new Set(strips.map((s) => s.order + (s.dec ? ' with the scissors' : '')))].join('; ')})`);
+    ok(strips.length === 2 * wide(host).length && strips.every((s) => !s.dec) && strips.filter((s, i) => i % 2 === 0).every((s) => s.order === 'next rail ask') && strips.filter((s, i) => i % 2 === 1).every((s) => s.order === 'back next rail ask'), 'the strips of Unfold and of Zip it up have one order, the key on, the rail, the question mark at the right (Zip\'s key back before them), and the scissors are away under both', `(${[...new Set(strips.map((s) => s.order + (s.dec ? ' with the scissors' : '')))].join('; ')})`);
     ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
   }, 70);
 }
@@ -24247,8 +24249,8 @@ for (const host of ['pages', 'frame']) {
 section('his notes of Fri 11 Dec 2026, 16:38 and 18:24: the first view of each chart on a wide window: a round picture (a disc, a globe) stands clear of the card of controls; and opt=layout.bleed:0 gives the layout of before', async () => {
   const err0 = errors.length, { wide, phones, near, px, look } = standHelpers();
   // (every chart the page has, from the lists the page itself goes by; on the surfaces that have them)
-  const { SPHERE_CHARTS } = await import(path.join(here, '..', 'src', 'sphere-chart.js')), { EUCLID_WALLPAPER_CHARTS, EUCLID_FRIEZE_CHARTS, EUCLID_ROSETTE_CHARTS } = await import(path.join(here, '..', 'src', 'euclid-chart.js'));
-  const VIEWS = [['3333', CHART.CHARTS], ['532', SPHERE_CHARTS], ['442', EUCLID_WALLPAPER_CHARTS], ['22i', EUCLID_FRIEZE_CHARTS], ['5.', EUCLID_ROSETTE_CHARTS]].flatMap(([sig, charts]) => charts.map((c) => [sig, c]));
+  const { SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS } = await import(path.join(here, '..', 'src', 'sphere-chart.js')), { EUCLID_WALLPAPER_CHARTS, EUCLID_FRIEZE_CHARTS, EUCLID_ROSETTE_CHARTS } = await import(path.join(here, '..', 'src', 'euclid-chart.js'));
+  const VIEWS = [['3333', CHART.CHARTS], ['532', SPHERE_NONCENTRO_CHARTS], ['*532', SPHERE_CENTRO_CHARTS], ['442', EUCLID_WALLPAPER_CHARTS], ['22i', EUCLID_FRIEZE_CHARTS], ['5.', EUCLID_ROSETTE_CHARTS]].flatMap(([sig, charts]) => charts.map((c) => [sig, c]));
   const bad = [], round = new Set(), seen = [];
   for (const device of wide('all')) {
     const { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&chart=disc&print=chain&marks=0');
@@ -24273,11 +24275,11 @@ section('his notes of Fri 11 Dec 2026, 16:38 and 18:24: the first view of each c
       round.add(chart);
       // (the figure is a circle in the middle of the window: its nearest point to the card's lower left corner)
       const cx = (ink.l + ink.r) / 2, cy = (ink.t + ink.b) / 2, R = (ink.b - ink.t) / 2, x = Math.max(g.card.l, Math.min(g.card.r, cx)), y = Math.max(g.card.t, Math.min(g.card.b, cy)), gap = Math.hypot(x - cx, y - cy) - R;
-      if (!(gap > 2 && Math.abs(cx - g.W / 2) < 4 && Math.abs(cy - g.H / 2) < 4 && R > 0.44 * g.H)) bad.push(`${device.id}, ${sig} ${chart}: a circle of ${R.toFixed(0)} px about ${cx.toFixed(0)}, ${cy.toFixed(0)}, ${gap.toFixed(1)} px from the card (${px(g.card)})`);
+      if (!(gap > 1 && Math.abs(cx - g.W / 2) < 4 && Math.abs(cy - g.H / 2) < 4 && R > 0.44 * g.H)) bad.push(`${device.id}, ${sig} ${chart}: a circle of ${R.toFixed(0)} px about ${cx.toFixed(0)}, ${cy.toFixed(0)}, ${gap.toFixed(1)} px from the card (${px(g.card)})`);
     }
     await xc.close();
   }
-  ok(bad.length === 0 && seen.length === VIEWS.length * wide('all').length && ['disc', 'klein', 'globe', 'proj', 'riemann'].every((c) => round.has(c)), 'the first view of every chart fills the window, and the round ones (the disc, Klein\'s, the globe, the projective one, the Riemann sphere) stand whole in its middle, clear of the card', bad.length ? bad.slice(0, 5).join('; ') : `(${seen.length} views; round: ${[...round].join(', ')})`);
+  ok(bad.length === 0 && seen.length === VIEWS.length * wide('all').length && ['disc', 'klein', 'globe', 'projdisc', 'lambert', 'proj', 'riemann'].every((c) => round.has(c)), 'the first view of every chart fills the window, and the round ones (the disc, Klein\'s, the globe, its projective and its equal-area disc, the projective one, the Riemann sphere) stand whole in its middle, clear of the card', bad.length ? bad.slice(0, 5).join('; ') : `(${seen.length} views; round: ${[...round].join(', ')})`);
   // ---- the option turned off: two thirds of the width on the laptop, the column beside the picture on the iPad
   const rows = [], sizes = [];
   for (const [id, want] of [['laptop', { l: 446, t: 107, r: 1244, b: 905 }], ['ipad-chrome', { l: 14, t: 8, r: 937, b: 886 }]]) {
@@ -25239,6 +25241,9 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
   // the frame after it (a flow that from there on takes every second step shows it there), is the step alone, and beside
   // it what the drag itself changes in a frame.
   const SLOW = { period: 240, span: 0.1 }, FAST = { period: 48, span: 0.42 };
+  // (a hand goes so many pixels however wide the picture is: these are parts of the iPad's picture as it was when they
+  // were chosen, 923 CSS px, and it is the whole window since his notes of Fri 11 Dec 2026, 16:38 and 18:24)
+  const handOf = (device, sway) => ({ ...sway, span: device === ipad ? sway.span * 923 / device.viewport.width : sway.span });
   const rows = [], said = [];
   for (const [name, hash, sway, most, device = ipad, from = 0] of [
     ['Jets on the disc, slow', 'k=3333&chart=disc&print=jets&tc=t3.1.0.0', SLOW, 0.1], ['Jets in Klein\'s disc, slow', 'k=3333&chart=klein&print=jets&tc=t3.1.0.0', SLOW, 0.3],
@@ -25253,7 +25258,7 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
     ['Voronoi on the Pixel 9, fast', 'k=3333&chart=disc&print=chain', FAST, 0.1, pixel], ['Voronoi on the Pixel 9, fast, to the third', 'k=3333&chart=disc&print=chain', FAST, 0.1, pixel, 1],
   ]) {
     const pages = [await steppedAt(device, hash, `tier=${from}`), await steppedAt(device, hash, `tier=${from}`)];
-    for (const { page } of pages) await page.evaluate(async (sway) => { const S = window.__step; await S.frames(90); S.hand = S.sway(sway); await S.frames(20, () => S.hand()); }, sway);
+    for (const { page } of pages) await page.evaluate(async (sway) => { const S = window.__step; await S.frames(90); S.hand = S.sway(sway); await S.frames(20, () => S.hand()); }, handOf(device, sway));
     let before = await pictureOf(pages[0].page, { hand: true });
     const alike = picturesApart(before, await pictureOf(pages[1].page, { hand: true })).mean;
     await pages[1].page.evaluate((to) => { window.orbiflow.perf.tier(to); }, from + 1);

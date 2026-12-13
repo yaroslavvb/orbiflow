@@ -1098,7 +1098,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .slot-main > .stage > .btn-zip, html.bleed:not(.toy) .app .slot-main > .stage > .btn-unf, html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jbar { bottom: calc(8px + var(--lift)); }
   html.bleed:not(.toy) .app .slot-main > .stage > .draw-toggle { right: 8px; bottom: calc(8px + var(--lift)); }
   html.bleed:not(.toy) .app .slot-main > .stage > #cut, html.bleed:not(.toy) .app .slot-main > .stage > .hint { bottom: calc(10px + var(--lift)); }
-  html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jpop { left: 8px; right: auto; bottom: calc(50px + var(--lift)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jpop { bottom: calc(50px + var(--lift)); }
 
   /* the keys, and the lists under them: over the picture, and with the scissors on beside the column, never over it */
   html.bleed:not(.toy) .app > .ctrl-bar { margin-bottom: 8px; }
