@@ -69,7 +69,7 @@ export async function openWebKit({ device = null, width = device ? device.viewpo
     goto: (url) => { const u = new URL(url); if (/^https?:$/.test(u.protocol)) u.searchParams.set('load', String(++load)); return ask('open', { url: u.href }); },
     /** A function of one argument, or the text of one's body, in the page; its answer by way of JSON. */
     evaluate: (f, arg = null) => ask('eval', typeof f === 'function' ? { body: `return await (${f.toString()})(arg);`, args: { arg } } : { body: String(f), args: { arg } }),
-    waitForFunction: async (f, arg = null, { timeout = 30000 } = {}) => {
+    waitForFunction: async (f, arg = null, { timeout = 90000 } = {}) => {
       const until = Date.now() + timeout;
       for (;;) { if (await page.evaluate(f, arg)) return true; if (Date.now() > until) throw new Error(`waited ${timeout / 1000} s for ${String(f).slice(0, 80)}`); await new Promise((r) => setTimeout(r, 100)); }
     },

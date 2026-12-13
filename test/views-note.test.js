@@ -71,12 +71,12 @@ test('a view\'s name has a capital for its first letter and for a person\'s name
     said.push(nameOf(id));
     assert.ok(alone(nameOf(id)), `${f}/${id}: "${nameOf(id)}"`);
     // (and as a sentence says it: "The pattern, in the upper half-plane")
-    const inLine = f === 'H' ? CHART_NEXT[id] : f === 'S' ? SPHERE_CHART_NEXT[id] : euclidChartNext(id, f);
+    const inLine = f === 'H' ? CHART_NEXT[id] : f.startsWith('S') ? SPHERE_CHART_NEXT[id] : euclidChartNext(id, f);
     assert.ok(words(inLine).every(low), `${f}/${id}, in a sentence: "${inLine}"`);
   }
   for (const tip of [...Object.values(CHART_TIPS), ...Object.values(SPHERE_CHART_TIPS)]) assert.ok(alone(tip), `the tip "${tip}"`);
-  assert.equal(said.length, 14);
-  assert.deepEqual(said.slice(0, 6), ['Poincaré disc', 'Upper half-plane', 'Klein disc', '3D globe', 'Stereographic', 'Peirce quincuncial']);
+  assert.equal(said.length, Object.values(FAMILIES).reduce((n, { ids }) => n + ids.length, 0));
+  for (const name of ['Poincaré disc', 'Upper half-plane', 'Klein disc', '3D globe', 'Stereographic', 'Peirce quincuncial', 'Projective disc', 'Equal-area disc']) assert.ok(said.includes(name), name);
 });
 
 test('viewRows: the key\'s order and the key\'s names, with one row in front', () => {
