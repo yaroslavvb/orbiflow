@@ -4474,6 +4474,31 @@ hyperbolic charts since Sat 12 Dec (`b42b3a3`). Left: the Jets, the Fluid and th
 **Not built yet.** Taken on Sat 12 Dec 2026 by the session of that day's 12:32 entry. With it: whether a mark ever goes
 out while the globe is turned, which the first recognizer's "the generators turn off" may mean.
 
+**Later that evening, typed:** *"Look at the recent voice notes and sessions, and update the current state of the
+request hub. Also, make sure that the requests hub has instructions for agents where I can just tell a new agent to
+update the requests, and it'll figure everything else."* And: *"Launch an automated workflow which will check for new
+requests a couple of times a day and update the requests hub state."*
+
+**Built.**
+- **"Update the requests" for a new agent**: the README beside `board.py` opens with the whole pass in six steps,
+  `AGENTS.md` names the phrase and points there (8eb36f3), and the foot of the Requests tab says the same. An agent
+  started cold and told only "update the requests" found the steps from `AGENTS.md` and ran the pass on a copy of the
+  ledger. Its findings went into the README: the check for another session's edits compares the files with the last
+  commit, because `git status` misleads after the Intel's commits; where Playwright is found; what to do with a note
+  that holds two asks.
+- **The second pass** (Sat 23:16) read his 21 notes of 19:41 to 21:55 with their telemetry: 12 new rows and 8 joined.
+  60 rows changed status from the Discussion, 52 of them closed as built by Codex on the M5 and live in 997fa4d. His
+  word stands over a claim: a row he closed stays closed, and one his later note reopened stays open
+  (`board.py claims --apply`).
+- **The scheduled pass**: twice a day, at 11:43 and 23:43 Pacific, a fresh session on the mini runs the same steps from
+  a prompt file in his gyroscope repository. Its first run, Sat 23:45, took ten minutes: it read his notes of 21:57 to
+  22:03 into five rows, published the hub and committed.
+
+**Tried since:** claims by other agents (72 topics in the hub's Discussion by Sat 23:50: Codex, Antigravity and Claude
+sessions), and passes by sessions that did not write the board (the scheduled run, the cold rehearsal).
+
+**Not tried.** The tab on his iPad and phone.
+
 ## Sat 12 Dec 2026, 18:15, spoken · n-1212-181541 · Pencil and mouse hover in Time + Color
 
 > [Getting|Okay,|Going] back to [RB|RBF model.|OrbiFlow.] the hover of the pencil should highlight the generator in
