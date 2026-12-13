@@ -743,11 +743,12 @@ const rowSays = {};
 function rowKeys() {
   const keys = $('pat-keys'), back = $('reset2'), own = $('reset3'), fig = figureAlone();
   if (!keys || !back || !own) return;
-  if (!rowSays.pattern) { rowSays.pattern = [back.getAttribute('aria-label'), back.title]; rowSays.surface = [own.getAttribute('aria-label'), own.title]; }
+  if (!rowSays.pattern) { rowSays.pattern = [back.getAttribute('aria-label'), back.title, keys.getAttribute('aria-label')]; rowSays.surface = [own.getAttribute('aria-label'), own.title, 'The surface']; }
   keys.style.display = fig ? 'inline-flex' : ''; keys.style.visibility = fig ? 'hidden' : '';
   back.style.visibility = fig ? 'visible' : '';
-  const [label, title] = rowSays[fig ? 'surface' : 'pattern'];
+  const [label, title, group] = rowSays[fig ? 'surface' : 'pattern'];
   back.setAttribute('aria-label', label); back.title = title;
+  keys.setAttribute('aria-label', group);                                    // (the keys' group, as a reader of the screen is told it)
   own.hidden = !both();
 }
 

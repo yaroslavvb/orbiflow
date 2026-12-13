@@ -23679,7 +23679,7 @@ section('his note of Fri 11 Dec 2026, 16:40, of the Surface: "The pattern visual
       const e = document.getElementById(id), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = r.width > 0 ? document.elementFromPoint(x, y) : null;
       return { x, y, w: r.width, h: r.height, shown: r.width > 0 && getComputedStyle(e).visibility === 'visible', hit: !!at && (at === e || e.contains(at)), name: e.title };
     };
-    return { play: key('go2'), back: key('reset2'), full: key('full-btn'), own: key('reset3'), main: window.orbiflow.state().main, guest: document.getElementById('stage3').dataset.guest || '', sideways: document.documentElement.scrollWidth - window.innerWidth };
+    return { play: key('go2'), back: key('reset2'), full: key('full-btn'), own: key('reset3'), main: window.orbiflow.state().main, guest: document.getElementById('stage3').dataset.guest || '', group: document.getElementById('pat-keys').getAttribute('aria-label'), sideways: document.documentElement.scrollWidth - window.innerWidth };
   });
   const same = (a, b) => Math.abs(a.x - b.x) < 0.6 && Math.abs(a.y - b.y) < 0.6 && Math.abs(a.w - b.w) < 0.6 && Math.abs(a.h - b.h) < 0.6;
   const at = (k) => `${k.shown ? '' : 'not shown, '}${Math.round(k.x)}, ${Math.round(k.y)}${k.hit ? '' : ' (out of reach)'}`;
@@ -23696,28 +23696,33 @@ section('his note of Fri 11 Dec 2026, 16:40, of the Surface: "The pattern visual
     return P.evaluate((g) => (g === 'unf' ? window.orbiflow.unfold : window.orbiflow.zip).state().open, guest);
   };
   const away = async (P, guest) => { if (guest) { await P.evaluate((g) => (g === 'unf' ? window.orbiflow.unfold : window.orbiflow.zip).close(), guest); await P.waitForFunction((g) => document.getElementById(g + 'view').hidden, guest, { timeout: 6000 }).catch(() => null); } };
-  // ---- the places: at each of his screens, and in Spacesheep's frame
+  // ---- the places: at each of his screens, in Spacesheep's frame, and with the iPad upright and the phone on its side
   {
-    const rows = [], said = [];
-    for (const device of pickDevices('all')) {
-      const { ctx: xc, page: P } = await openBare(contextOf(device), 'k=632&print=pebbles&marks=0');
+    const rows = [], said = [], turned = (d) => ({ ...d, id: d.id + ' turned', ctx: { ...contextOf(d), viewport: { width: d.viewport.height, height: d.viewport.width } } });
+    for (const device of [...pickDevices('all'), ...pickDevices('ipad-chrome,pixel-10').map(turned)]) {
+      const { ctx: xc, page: P } = await openBare(device.ctx || contextOf(device), 'k=632&print=pebbles&marks=0');
       await rest(P);
       const p = await row(P);
       await mainTab(P, 'surface'); await rest(P);
       for (const [name, guest] of OVER) {
         const up = await putUp(P, device, guest), r = await row(P);
-        if (!(up && r.main === 'surface' && r.guest === (guest || '') && r.back.shown && r.back.hit && same(r.back, p.back) && r.full.shown && r.full.hit && same(r.full, p.full) && !r.play.shown && !r.own.shown && r.back.name === 'Reset view' && p.back.name === 'Centre the pattern' && r.sideways <= 0)) {
-          rows.push(`${device.id}, ${name}${up ? '' : ' (did not open)'}: the arrow at ${at(r.back)} ("${r.back.name}") where the pattern's is at ${at(p.back)}; the whole screen's key at ${at(r.full)} where it is at ${at(p.full)}; Play ${r.play.shown ? 'shown' : 'away'}; an arrow in the corner ${r.own.shown ? 'too' : 'not'}; ${r.sideways} px too wide`);
+        if (!(up && r.main === 'surface' && r.guest === (guest || '') && r.back.shown && r.back.hit && same(r.back, p.back) && r.full.shown && r.full.hit && same(r.full, p.full) && !r.play.shown && !r.own.shown && r.back.name === 'Reset view' && p.back.name === 'Centre the pattern' && r.group === 'The surface' && p.group === 'The pattern' && r.sideways <= 0)) {
+          rows.push(`${device.id}, ${name}${up ? '' : ' (did not open)'}: the arrow at ${at(r.back)} ("${r.back.name}") where the pattern's is at ${at(p.back)}; the whole screen's key at ${at(r.full)} where it is at ${at(p.full)}; Play ${r.play.shown ? 'shown' : 'away'}; an arrow in the corner ${r.own.shown ? 'too' : 'not'}; the keys' group is "${r.group}"; ${r.sideways} px too wide`);
         }
         await away(P, guest);
       }
       await mainTab(P, 'pattern'); await waitFrames(P, 3);
       const q = await row(P);
       if (!(q.play.shown && same(q.back, p.back) && same(q.full, p.full) && q.back.name === 'Centre the pattern' && !q.own.shown)) rows.push(`${device.id}, the pattern again: Play ${q.play.shown ? 'shown' : 'AWAY'}, the arrow at ${at(q.back)} ("${q.back.name}")`);
+      // (a bad orbifold has its figure and its diagram, and Play over neither)
+      await P.evaluate(() => { window.orbiflow.setMain('surface'); }); await P.fill('#custom-in', '23'); await P.evaluate(() => document.getElementById('custom-in').blur());
+      await P.waitForFunction(() => window.orbiflow.state().sig === '23', null, { timeout: 6000 }).catch(() => null); await rest(P);
+      const b = await row(P); await mainTab(P, 'pattern'); await waitFrames(P, 3); const c = await row(P);
+      if (!(b.main === 'surface' && c.main === 'pattern' && b.back.shown && b.back.hit && same(b.back, c.back) && b.full.shown && b.full.hit && same(b.full, c.full) && !b.play.shown && !c.play.shown && !b.own.shown && b.back.name === 'Reset view')) rows.push(`${device.id}, the bad orbifold 23: the arrow at ${at(b.back)} ("${b.back.name}") and the whole screen's key at ${at(b.full)} over its figure, ${at(c.back)} and ${at(c.full)} over its diagram; Play ${b.play.shown || c.play.shown ? 'SHOWN' : 'away'}`);
       said.push(`${device.id} ${Math.round(p.back.x)} and ${Math.round(p.full.x)}`);
       await xc.close();
     }
-    ok(rows.length === 0 && said.length === 9, 'the places: over the figure, Unfold and Zip it up the round arrow and the whole screen\'s key stand to the pixel where they stand over the pattern, shown and in reach, at each of his screens and in Spacesheep\'s frame; the corner of the picture has no arrow of its own there, Play is not shown and its place is kept; over the pattern again all is as it was',
+    ok(rows.length === 0 && said.length === 11, 'the places: over the figure, Unfold and Zip it up the round arrow and the whole screen\'s key stand to the pixel where they stand over the pattern, shown and in reach, at each of his screens, in Spacesheep\'s frame, with the iPad upright and the phone on its side, and on a bad orbifold; the corner of the picture has no arrow of its own there, Play is not shown and its place is kept; over the pattern again all is as it was',
       rows.length ? rows.slice(0, 6).join('; ') : `(the middles of the two keys, px from the left: ${said.join('; ')})`);
   }
   // ---- the presses: a hand turns the picture and brings it nearer, the arrow puts it as it stood when it was
@@ -23871,6 +23876,25 @@ section('his notes on Play, of Fri 4 Dec 2026, 18:04 ("that control should be st
     rows.length ? `${rows.length} of ${judged}: ${rows.slice(0, 8).join(' | ')}` : `(${judged} in all)`);
   ok(lost.length === 0 && said.length === 9, 'the page\'s count of lost frames has none of those waits in it', lost.join('; '));
   ok(off.length === 0 && said.length === 9, 'pressed off it stays off: the Surface opened and the pattern taken up again start nothing', off.join('; '));
+  // ---- the lists: every print, on the three kinds of surface by turns, and every view of each family at four times the
+  // pace. A look at the Surface and back, on the phone
+  {
+    const { ctx: xc, page: P } = await openBare(contextOf(pickDevices('pixel-10')[0]), 'k=3333&print=pebbles&marks=0'), bad = [];
+    await rest(P);
+    const FAMILIES = [['3333', ['disc', 'uhp', 'klein']], ['532', ['globe', 'stereo', 'peirce']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'logpolar', 'riemann']]];
+    const LOOKS = [...(await state(P)).prints.map((print, i) => `k=${['3333', '632', '532'][i % 3]}&print=${print}`), ...FAMILIES.flatMap(([sig, views]) => views.map((v) => `k=${sig}&chart=${v}&print=clocks&rate=4`))];
+    for (const look of LOOKS) {
+      await P.evaluate((h) => { location.hash = h; }, look + '&marks=0&play=1');
+      const went = await P.waitForFunction((look) => { const q = window.orbiflow.play(); return window.orbiflow.state().address.startsWith(look.split('&')[0] + '&') && !!q && q.kind === 'go' && q.done > 0.03; }, look, { timeout: 12000 }).then(() => true, () => false);
+      await P.tap('#tab-surface'); await waitFrames(P, 3); const w1 = await read(P); await P.waitForTimeout(150); const w2 = await read(P);
+      await P.tap('#tab-pattern'); await waitFrames(P, 2); const a = await read(P);
+      await P.waitForFunction((d) => { const q = window.orbiflow.play(); return !!q && q.done > d; }, a.done, { timeout: 3000 }).catch(() => null);
+      const z = await read(P), why = [!went && 'Play did not go', !(w1.waits && w2.waits && w1.addr) && `meanwhile it ${w2.waits ? 'waits' : 'is OFF'}, play=1 ${w1.addr ? 'in' : 'NOT IN'} the address`, w1.gone !== w2.gone && 'the picture moved meanwhile', !(a.on && z.on && z.done > a.done && z.v === a.v && z.line === a.line) && `after it, it is ${z.on ? 'on, at another pace or on another line, or stands' : 'OFF'}`].filter(Boolean);
+      if (why.length) bad.push(`${look}: ${why.join('; ')}`);
+    }
+    ok(bad.length === 0 && LOOKS.length >= 26, 'and so in every print and in every view of each kind of surface: a look at the Surface and back, and Play goes on', bad.length ? `${bad.length} of ${LOOKS.length}: ${bad.slice(0, 5).join(' | ')}` : `(${LOOKS.length} of them)`);
+    await xc.close();
+  }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 80);
 
@@ -23938,6 +23962,46 @@ section('his words of Fri 11 Dec 2026, 22:00, of the sentence on a waist at the 
   }
   ok(rows.length === 0 && said.length === 15 && lits >= 6 && near >= 6, 'the Length and the Twist of every cut of oo, ooo, 3333 cut once and 33333 cut twice, dragged by the knob, where the page opens and with the pattern slid aside, on the iPad, the Pixel 10 and the laptop: the page says what it said before, word for word, while the knob moves and after it; the pattern stays where it is; and where the cut is at the rim the target on its own card is lit, and no other. 23∞ has no slider',
     rows.length ? `${rows.length}: ${rows.slice(0, 6).join(' | ')}` : `(${slides} drags, ${lits} with the cut at the rim; ${said.join('; ')})`);
+  // ---- and each kind of cut there is: the sentence had a name for every one (cutName in src/page.js), and those above
+  // are waists and plain cuts. Each slider from end to end, as the page opens and with the pattern slid aside
+  {
+    const KINDS = [['o33', 'o'], ['xxx', 'cross'], ['33*23', 'crown'], ['***', 'mir'], ['fff', 'open'], ['*2223', 'arc'], ['*|*|*', 'halfFunnel'], ['*2222', 'flat'], ['o', 'flat']];
+    const { ctx: xc, page: P } = await openBare(contextOf(pickDevices('ipad-chrome')[0]), 'k=3333&print=pebbles&marks=0&dec=1', false), rows = [], said = [];
+    for (const [sig, kind] of KINDS) {
+      const was = (await state(P)).sig;
+      await P.fill('#custom-in', sig); await P.evaluate(() => document.getElementById('custom-in').blur());
+      await P.waitForFunction((was) => window.orbiflow.state().sig !== was, was, { timeout: 6000 }).catch(() => null); await rest(P);
+      const s = await state(P), has = kind === 'flat' ? s.kind === 'E' && s.cuts.length > 0 : s.cuts.some((c) => c[kind] !== undefined && c[kind] !== false);
+      let n = 0;
+      for (const aside of [false, true]) {
+        if (aside) {
+          const c = await P.evaluate(() => { const r = document.getElementById('stage2').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
+          for (let k = 0; k < 2; k++) { await P.mouse.move(c[0], c[1]); await P.mouse.down(); await P.mouse.move(c[0] + 0.24 * c[2], c[1] - 0.12 * c[2], { steps: 6 }); await P.waitForTimeout(150); await P.mouse.up(); await rest(P); }
+        }
+        const bad = await P.evaluate(async () => {
+          const o = window.orbiflow, frames = (k) => new Promise((r) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+          const words = () => ['sub3', 'status'].map((e) => (document.getElementById(e).textContent || '').replace(/\s+/g, ' ').trim()).join(' / ');
+          const out = { n: 0, bad: [] };
+          for (const id of [...document.querySelectorAll('#cards .card input[type="range"]')].map((e) => e.id)) {
+            const el = document.getElementById(id), v0 = el.value, w0 = words(), put = (v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+            let told = '';
+            for (const t of [0, 0.5, 1]) { put(Number(el.min) + t * (Number(el.max) - Number(el.min))); await frames(2); told = told || (words() === w0 ? '' : words()); if (o.state().gliding != null) told = told || 'the pattern slides to the cut'; }
+            put(v0); el.dispatchEvent(new Event('change', { bubbles: true }));
+            for (let k = 0; k < 120 && o.state().moving; k++) await frames(1);
+            await frames(2); told = told || (words() === w0 ? '' : words());
+            out.n++; if (told) out.bad.push(`${id}: "${told.slice(0, 150)}" where it said "${w0.slice(0, 80)}"`);
+          }
+          return out;
+        });
+        n += bad.n; for (const b of bad.bad) rows.push(`${sig}${aside ? ', slid aside' : ''}, ${b}`);
+      }
+      if (!has || n < 2) rows.push(`${sig}: ${has ? '' : `no cut of the kind ${kind}, `}${n} sliders moved`);
+      said.push(`${sig} ${n}`);
+    }
+    ok(rows.length === 0 && said.length === KINDS.length, 'and a surface for each kind of cut (a waist, a crosscap, a crown\'s neck, a mirror, a funnel\'s cuff, an arc, a half-funnel, and two flat ones), each slider moved from end to end on the iPad, where the page opens and with the pattern slid aside: no words and no slide',
+      rows.length ? `${rows.length}: ${rows.slice(0, 5).join(' | ')}` : `(sliders moved: ${said.join('; ')})`);
+    await xc.close();
+  }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
 
