@@ -28,6 +28,9 @@
 //   … --show                                   where each view's script goes, and what its long frames were doing
 //   … --calls                                  the same, and which call of the graphics each of them waited in
 //   … --window <w>x<h>, --at <x>,<y>           another size, and where the window stands (a second display)
+//   … --screen <w>x<h>                         the views of his notes on a screen that is not plugged in (his second one is
+//                                              2560x1440): what a picture costs there, in this Mac's own WebKit off the
+//                                              screen; no rate, for nothing shows it
 //   … --now                                    though somebody was at the machine in the last ten minutes
 //
 // Exit 0: all passed. 1: a view fell below. 2: a wrong call. 3: NOT JUDGED (no laptop answers, Safari refuses to be
@@ -39,6 +42,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openWebKit } from '../lib/webkit.mjs';
 import { SafariDriverClient, activateSafariMac, buildSafariInitScript, resolveSafariDriverBin } from './bench-safari.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..');
@@ -184,9 +188,9 @@ const [cfg, done] = arguments;
       out[motion] = { script, gpu, stages: Object.entries(O.perf.summary(cfg.frames).stages).filter((s) => s[1].p95 > 0.3).sort((a, b) => b[1].p95 - a[1].p95).slice(0, 5).map(([k, s]) => [k, +s.p50.toFixed(2), +s.p95.toFixed(2)]) };
       for (let i = 0; i < cfg.rest; i++) await W.frame(null);
     }
-    const cards = W.gls.length;
+    const cards = W.gls.length, big = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
     for (const gl of W.gls) { try { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch {} }
-    return say({ ok: true, motions: out, still, cards, build: String(window.__ORBIFLOW_BUILD__ || '') });
+    return say({ ok: true, motions: out, still, cards, picture: big ? big.width + 'x' + big.height : '', build: String(window.__ORBIFLOW_BUILD__ || '') });
   } catch (e) { return say({ ok: false, err: String((e && e.stack) || e).slice(0, 400) }); }
 })();
 `;
@@ -407,6 +411,23 @@ export async function measure({ builds, show = false, calls = false, words = [],
   return { rows, machine, screen, listed };
 }
 
+/** What a picture costs on a screen that is not plugged in: the stepped look alone, in a WebKit window off the screen, the builds in turn. */
+export async function measureOff({ builds, cases, window: win, rounds = 1, log = () => {}, open = openWebKit }) {
+  const srv = await serve(builds), rows = [];
+  try {
+    for (let round = 1; round <= rounds; round++) for (const c of cases) for (let k = 0; k < builds.length; k++) {
+      const build = (k + round - 1) % builds.length, page = await open({ width: win.width, height: win.height, dpr: 2 });
+      try {
+        await page.goto(`${srv.url}/i${build}/#${c.hash}`);
+        const r = JSON.parse(await page.evaluate(`return await new Promise((done) => { (function () { ${STEPPED} })(arg, done); });`, { motions: c.motions, warm: 60, lead: 12, frames: 60, rest: 6 }));
+        const row = { id: c.id, build, round, n: numbersOf(null, r.ok ? r : null), err: r.ok ? '' : r.err, said: r.said || [], raw: { stepped: r.motions } };
+        rows.push(row); log(`${lineOf(row, builds)}${r.picture ? ` ${r.picture}` : ''}`);
+      } finally { await page.close(); }
+    }
+  } finally { srv.close(); }
+  return rows;
+}
+
 const pad = (x, n) => String(x ?? '-').padStart(n);
 /** Where the script of a slow view goes, by the page's own stages. */
 const stagesOf = (raw) => Object.entries({ ...((raw && raw.live) || {}) }).map(([m, r]) => `${m} live ${r.stages.map((s) => s.join(' ')).join(', ')}${(r.long || []).map((l) => `; at ${l.at} ms one stood ${l.stood} ms: ${l.by.join(' then ')}`).join('')}${(r.calls || []).length ? `\n      ${r.calls.join('\n      ')}` : ''}`).concat(Object.entries((raw && raw.stepped) || {}).map(([m, r]) => `${m} stepped ${r.stages.map((s) => s.join(' ')).join(', ')}`)).join(' | ');
@@ -448,7 +469,7 @@ export const recordText = ({ views, ...top }) => `${JSON.stringify(top, null, 1)
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
-  const o = { builds: [], words: [], views: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', at: null, now: false, keep: false, last: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
+  const o = { builds: [], words: [], views: [], rounds: 1, window: WINDOW, screen: null, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', at: null, now: false, keep: false, last: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
   const list = (t) => String(t || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -460,6 +481,7 @@ export function parseArgs(argv) {
     else if (a === '--rounds') o.rounds = Math.max(1, Number(argv[++i]) || 1);
     else if (a === '--ms') o.ms = Math.max(300, Number(argv[++i]) || 1500);
     else if (a === '--window') { const m = /^(\d+)x(\d+)$/.exec(argv[++i] || ''); if (!m) throw new Error('--window is WIDTHxHEIGHT'); o.window = { width: +m[1], height: +m[2] }; }
+    else if (a === '--screen') { const m = /^(\d+)x(\d+)$/.exec(argv[++i] || ''); if (!m) throw new Error('--screen is WIDTHxHEIGHT'); o.screen = { width: +m[1], height: +m[2] }; }
     else if (a === '--via') o.via = argv[++i] || '';
     else if (a === '--at') { const m = /^(-?\d+),(-?\d+)$/.exec(argv[++i] || ''); if (!m) throw new Error('--at is X,Y'); o.at = [+m[1], +m[2]]; }
     else if (a === '--out') o.out = path.resolve(argv[++i] || '');
@@ -489,7 +511,7 @@ export function runVia(name, argv, { builds, record = RECORD, ssh = 'ssh', say =
     if (spawnSync(ssh, [...opts, name, `mkdir -p ${there}`], { stdio: 'ignore', timeout: 30000 }).status !== 0) { say('NOT JUDGED: the laptop does not answer'); return 3; }
     for (const d of ['tools/perf', 'tools/lib', 'src', 'docs', 'test']) fs.mkdirSync(path.join(here, d), { recursive: true });
     for (const d of ['tools/perf', 'tools/lib']) for (const f of fs.readdirSync(path.join(root, d))) if (f.endsWith('.mjs')) fs.copyFileSync(path.join(root, d, f), path.join(here, d, f));
-    fs.copyFileSync(path.join(root, 'package.json'), path.join(here, 'package.json'));
+    for (const f of ['tools/webkit/view.swift', 'package.json']) { fs.mkdirSync(path.dirname(path.join(here, f)), { recursive: true }); if (fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(here, f)); }
     fs.copyFileSync(path.join(root, 'src/perf.js'), path.join(here, 'src/perf.js'));
     if (fs.existsSync(record)) fs.copyFileSync(record, path.join(here, 'test/laptop-record.json'));
     const names = builds.map((b, i) => { const f = `${i}-${b.name.replace(/[^A-Za-z0-9]+/g, '-')}.html`; fs.writeFileSync(path.join(here, f), b.html); return f; });
@@ -522,6 +544,12 @@ export async function main(argv, { laptop = isLaptop, idle = idleSeconds } = {})
   const quiet = idle();
   if (!o.now && quiet < 600) { console.log(`NOT JUDGED: somebody was at this laptop ${Math.round(quiet)} s ago (--now runs it all the same: a Safari window comes to the front for some minutes).`); return 3; }
   const record = fs.existsSync(o.record) ? JSON.parse(fs.readFileSync(o.record, 'utf8')) : null, t0 = Date.now(), last = builds.length - 1;
+  if (o.screen) {
+    const rows = await measureOff({ builds, cases: only(HIS, o.words), window: o.screen, rounds: o.rounds, log: (l) => console.log(l) }), v = verdictOf(rows, last);
+    for (const f of v.falls) console.log(`FELL ${f.id}: ${f.why.join('; ')}`);
+    console.log(`${v.falls.length ? `${v.falls.length} of ${Object.keys(v.views).length} views cost too much` : `${Object.keys(v.views).length} views keep their budgets`} on a screen of ${o.screen.width}×${o.screen.height}@2 (what a picture costs alone: no rate was seen)`);
+    return v.falls.length ? 1 : 0;
+  }
   let r;
   try {
     r = await measure({ builds, cases: o.views.length ? o.views.map((hash) => ({ id: hash.replace(/&?(v|eye|z)=[^&]*/g, ''), motions: ['play', 'drag'], hash })) : null, show: o.show, calls: o.calls, words: o.words, window: o.window, at: o.at, ms: o.ms, rounds: o.keep ? Math.max(2, o.rounds) : o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l), judge: (rows) => verdictOf(rows, last, record).falls });

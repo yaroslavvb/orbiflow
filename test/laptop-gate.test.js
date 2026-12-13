@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  FLOOR, GROUNDS, HELD, HIS, IN_EVERY_CHART, MOST, RECORD, beatOf, casesOf, fallsOf, idleSeconds, isLaptop, main, middle, noiseOf, numbersOf, only, outOf, parseArgs, ratesOf, runVia, slowerOf, stampOf, verdictOf,
+  FLOOR, GROUNDS, HELD, HIS, IN_EVERY_CHART, MOST, RECORD, beatOf, casesOf, fallsOf, idleSeconds, isLaptop, main, measureOff, middle, noiseOf, numbersOf, only, outOf, parseArgs, ratesOf, runVia, slowerOf, stampOf, verdictOf,
 } from '../tools/perf/laptop-gate.mjs';
 
 const F = 1000 / 60;
@@ -152,6 +152,17 @@ test('what could not be looked at is NOT JUDGED and exits 3, never 0: no laptop,
   assert.equal(idleSeconds(() => '  | "HIDIdleTime" = 90000000000'), 90);
   assert.equal(idleSeconds(() => { throw new Error('no ioreg'); }), Infinity);
   if (process.platform === 'darwin' && process.arch === 'arm64') { assert.equal(isLaptop(() => 'Now drawing from AC Power\n -InternalBattery-0 (id=1) 80%'), true); assert.equal(isLaptop(() => 'Now drawing from AC Power'), false); }
+});
+
+test('on a screen that is not plugged in only what a picture costs is judged: no rate is seen, and none is said', async () => {
+  // (his second screen, 4619x2598 of picture, Sat 12 Dec 2026, 19:44; the window here is a stand-in)
+  const asked = [], open = async (o) => ({ goto: async (u) => { asked.push([o.width, o.height, o.dpr, u.replace(/^.*#/, '')]); }, evaluate: async () => JSON.stringify({ ok: true, still: [1], motions: { play: { script: [1, 2, 9], gpu: [3, 4, 5], stages: [] } }, said: [] }), close: async () => {} });
+  const rows = await measureOff({ builds: [{ name: 'a', html: '<head></head>' }, { name: 'b', html: '<head></head>' }], cases: HIS.slice(3), window: { width: 2560, height: 1440 }, rounds: 2, open });
+  assert.equal(rows.length, 8); assert.deepEqual(asked[0], [2560, 1440, 2, HIS[3].hash]);
+  assert.deepEqual(rows.map((r) => r.build), [0, 1, 0, 1, 1, 0, 1, 0], 'the builds in turn, the other one first in the second round');
+  assert.deepEqual([rows[0].n.fps, rows[0].n.scriptMs, rows[0].n.gpuMs], [null, 2, 3]);
+  assert.deepEqual(verdictOf(rows, 1).falls, []);
+  assert.deepEqual(parseArgs(['--screen', '2560x1440']).screen, { width: 2560, height: 1440 });
 });
 
 test('from another machine: the pages, the tool and the record go there, its exit code comes back, its folder goes; no answer is NOT JUDGED', async (t) => {
