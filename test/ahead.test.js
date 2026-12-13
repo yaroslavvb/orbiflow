@@ -178,9 +178,11 @@ test('onClock is told how long no loop had waited for a frame: a rest is told fr
   onClock((t, rested) => told.push([t, rested]));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   requestFrame(() => {});
+  const began = performance.now();
   frame(6000);
   await task();
   await wait(60);                        // nobody waits for a frame: the page rests
+  const slept = performance.now() - began;   // (what that came to: a busy machine makes more of 60 ms)
   requestFrame(() => { requestFrame(() => {}); });
   await wait(60);                        // the browser is slow to call it, and that is no rest
   frame(6130);
@@ -189,7 +191,7 @@ test('onClock is told how long no loop had waited for a frame: a rest is told fr
   frame(6200);
   await task();
   assert.deepEqual(told.map(([t]) => t), [6000, 6130, 6200]);
-  assert.ok(told[1][1] >= 55 && told[1][1] < 115, `${told[1][1]} ms of rest before the second`);
+  assert.ok(told[1][1] >= 55 && told[1][1] < slept + 30, `${told[1][1]} ms of rest before the second, of the ${slept} slept: the browser's own 60 ms are not in it`);
   assert.equal(told[2][1], 0);
   // a frame asked for and taken back is a rest from then on
   const id = requestFrame(() => {});
