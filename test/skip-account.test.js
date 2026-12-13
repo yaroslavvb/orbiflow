@@ -14,7 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSkipAccount, wholeRate } from '../src/skip-account.js';
-import { createSyncMonitor } from '../src/vsync.js';
+import { createSyncMonitor, defaultSlowScreens } from '../src/vsync.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { attachFastStepUpPacer } from '../src/loop.js';
 
@@ -40,8 +40,8 @@ function onScreen(stood, begun = () => 0) {
  * before it, the next picture. `draw`: the pacer draws in this beat; `still`: the loop found that nothing had moved.
  * `seconds` gets, for each second of motion, the rate on the line and the skips counted in it.
  */
-function meter({ hz = 60, every = 1, native = false, trust = false, maxClockHz = 240 } = {}) {
-  const mon = createSyncMonitor({ targetHz: native ? 0 : 60, trust, maxClockHz }), seconds = [];
+function meter({ hz = 60, every = 1, native = false, trust = false, maxClockHz = 240, slowScreens = true } = {}) {
+  const mon = createSyncMonitor({ targetHz: native ? 0 : 60, trust, maxClockHz, slowScreens }), seconds = [];
   let from = 0, was = 0, serial = -1, last = 0;
   return {
     mon, seconds,
@@ -239,6 +239,29 @@ test('a frame a little late for a time, one after the other, loses pictures thou
   assert.ok(m.seconds.slice(1).every(([fps]) => fps >= 51 && fps <= 54), m.seconds.map((s) => s.join('+')).join(' '));
 });
 
+test('a page held back to a steady 46 to 50 pictures a second from its first frame on is slow, and no screen of 48 or 50 Hz', () => {
+  // "It's like showing at 50-45 frames per second on my Chrome iPad" (Sat 12 Dec 2026, 08:30). A link opens on a heavy view
+  // with no calm stretch before it, and in WebKit, where a frame's time is when the browser began with it, the beat of a
+  // page that its GPU holds back is as even as a screen's: the line said "50 fps, 0 skips" of it
+  const ios = 'AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0 Mobile/15E148 Safari/604.1';
+  for (const [name, nav, can] of [
+    ['the iPad, Chrome', { userAgent: `Mozilla/5.0 (iPad; CPU OS 26_2 like Mac OS X) ${ios}`, vendor: 'Apple Computer, Inc.' }, false],
+    ['the iPad that asks for the desktop page', { userAgent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${ios}`, vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 }, false],
+    ['the laptop, Safari', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15', vendor: 'Apple Computer, Inc.' }, false],
+    ['the phone', { userAgent: 'Mozilla/5.0 (Linux; Android 17; Pixel 9 Pro XL) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36', vendor: 'Google Inc.' }, false],
+    ['the laptop, Chrome', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', vendor: 'Google Inc.' }, true],
+  ]) assert.equal(defaultSlowScreens(nav), can, name);
+  for (const [hz, every] of [[60, 1], [120, 2]]) for (const ms of [19.9, 20, 20.3, 20.8, 21, 21.5, 22]) {
+    const d = dice(5), m = meter({ hz, every, maxClockHz: 120, slowScreens: false });
+    let t = 1000;
+    for (let i = 0; i < 500; i++) m.beat((t += ms + 0.5 * (d.rnd() - 0.5)), { late: 1.3 });      // (the browser asks for no frame but the ones it can take)
+    const seen = m.seconds.slice(1);
+    agree(seen);
+    assert.ok(Math.abs(mean(seen.map((s) => s[0])) - 1000 / ms) <= 1, `${hz}/${every}, a picture every ${ms} ms: ${seen.map((s) => s.join('+')).join(' ')}`);
+    assert.equal(m.mon.stats().fpsFull, 60);
+  }
+});
+
 test('every screen, by the page\'s own pacer: what it draws of a second and what it left out are told together', () => {
   for (const rate of ['60hz', 'native']) for (const hz of [48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240]) {
     const pacer = attachFastStepUpPacer(createMotionPacer({ rate }), { maxClockHz: 240 });
@@ -402,6 +425,49 @@ test('one lateness told by several witnesses is lost once', () => {
   let t = m.play(times(60, () => T));
   assert.ok(m.mon.noteGpuOverrun(t, 48, T));
   assert.deepEqual([m.mon.skips(), m.mon.stats().lostPictures], [1, 1]);
+});
+
+/**
+ * Chrome on a screen of 60 Hz, where each picture takes some time that the next one has to wait for: `script(i)` ms of the
+ * page's own, drawn ahead, or `gpu(i)` ms of the GPU's, whose last two pictures the browser waits for. A frame that cannot
+ * begin when it is due keeps its time and is handed over late, and one that waits for longer than a refresh takes the place
+ * of the next. Gives the seconds (rate and skips) and how many pictures came in each, which is what the screen showed.
+ */
+function loaded({ script = () => 3, gpu = () => 0, secs = 10 }) {
+  const m = meter(), came = [], done = [];
+  let tick = 60, free = 0, gpuFree = 0, n = 0;
+  for (let i = 0; tick < 60 + secs * 60; i++) {
+    const t = tick * T, begun = Math.max(t, free, done.length > 1 ? done[done.length - 2] : 0);
+    const s = m.beat(t, { late: begun + 0.6 - t });
+    free = begun + 0.6 + script(i);
+    m.mon.ended(s, free);
+    if (gpu(i) > 0) { if (i > 1) m.mon.noteGpuOverrun(t, gpu(i - 2), T); gpuFree = Math.max(gpuFree, free) + gpu(i); done.push(gpuFree); }
+    tick = begun >= t + T ? Math.floor(begun / T + 1e-6) + 1 : tick + 1;
+    n++;
+    if (m.seconds.length > came.length) { came.push(n); n = 0; }
+  }
+  return { mon: m.mon, seconds: m.seconds.slice(1), came: came.slice(1) };
+}
+
+test('a load a little over a picture\'s time, the script\'s or the GPU\'s: the line reads the rate at which the pictures come', () => {
+  // 18 ms in every picture where 16.7 are there loses one in twelve. Each of them says that it was too much, and the rate
+  // read 48 of 57 for it: what the clock and the handovers have timed is the whole of it
+  for (const [what, o] of [['script', (ms) => ({ script: () => ms })], ['GPU', (ms) => ({ gpu: () => ms })]]) for (const ms of [12, 15, 17, 17.6, 18, 19, 20, 22, 25, 30]) {
+    const { seconds, came } = loaded(o(ms)), said = `${ms} ms of ${what} a picture: ${seconds.map((s) => s.join('+')).join(' ')}, ${came.join(' ')} came`;
+    agree(seconds, 60, 2);
+    // (the line writes whole numbers and never one too many, so it is half a picture low in the mean)
+    assert.ok(Math.abs(mean(seconds.map((s) => s[0])) + 0.5 - mean(came)) <= 1, said);
+  }
+  // one long drawing in thirty: 20 ms of it are handed over 5 ms late, which is in time for its refresh, and 35 ms are not
+  for (const [ms, lost] of [[18, 0], [20, 0], [35, 2]]) {
+    const { seconds } = loaded({ script: (i) => (i % 30 === 17 ? ms : 3) });
+    agree(seconds);
+    assert.ok(Math.abs(mean(seconds.map((s) => s[1])) - lost) <= 0.35, `${ms} ms twice a second: ${seconds.map((s) => s.join('+')).join(' ')}`);
+  }
+  // drawn inside the browser's call (sync=direct) there is no handover to say so, and the work's own word is the count
+  const m = createSyncMonitor({ targetHz: 60 });
+  for (let i = 0, t = 1000; i < 60; i++, t += T) { m.clock(t); m.ended(m.frame('pattern', t, 60, 1), t + (i === 40 ? 21 : 3)); }
+  assert.equal(m.skips(), 1);
 });
 
 test('whatever comes, the two numbers agree second by second, and no count goes back', () => {

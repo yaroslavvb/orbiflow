@@ -42,8 +42,18 @@ export function defaultMaxClockHz(nav = typeof navigator !== 'undefined' ? navig
   return Infinity;
 }
 
+/**
+ * Can this browser's clock say that the screen is one of 48 or 50 Hz? No phone or iPad has such a screen. And in WebKit a
+ * frame's time is when the browser began with it, so a page that its GPU holds back to 20 ms a picture beats as evenly as
+ * a screen of 50 Hz: "It's like showing at 50-45 frames per second on my Chrome iPad" (Sat 12 Dec 2026, 08:30) is a slow
+ * page. Chrome and Firefox on a computer give the screen's own time.
+ */
+export function defaultSlowScreens(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  return !nav || !(defaultMaxClockHz(nav) < Infinity || /Android/i.test(String(nav.userAgent || '')) || /Apple/.test(String(nav.vendor || '')));
+}
+
 /** Monitor frames drawn on rAF: handover lateness, presentation timing, clock beat, screen helper, GPU overruns. */
-export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false, absSlowShare = 0, maxClockHz, targetHz: targetHz0 = 0, onColdStartHitch = null } = {}) {
+export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false, absSlowShare = 0, maxClockHz, targetHz: targetHz0 = 0, slowScreens = defaultSlowScreens(), onColdStartHitch = null } = {}) {
   const tRaf = new Float64Array(ring), tPres = new Float64Array(ring), work = new Float64Array(ring), beat = new Float64Array(ring), due = new Float64Array(ring);
   const handMs = new Float32Array(ring).fill(-1);
   const linked = new Uint8Array(ring), judged = new Uint8Array(ring), heavy = new Uint8Array(ring), pos = new Uint8Array(ring);
@@ -260,12 +270,13 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   /**
    * Time lost at picture `s` by the word of one witness: into the account (skip-account.js), and down in the log, with
    * the run it belongs to or as an entry of its own. `timed`: the witness says how long the old picture stood; the
-   * others say only that one was late, and are taken at their word unless it has been timed.
+   * others say only that one was late, or that there was too much to do (the GPU's work, the script's), and are taken at
+   * their word unless it has been timed.
    */
   function lose(kind, s, ms, info = null, timed = true) {
     if (!(ms > 0) || !has(s) || !linked[s % ring] || pos[s % ring] <= GRACE_FRAMES || s - stretchFrom <= GRACE_FRAMES) return false;
     if (kind === 'late' && trusted()) { if (timed) wait[s % ring] += ms; return false; }      // (the browser's own times are the count)
-    const was = acc.places(), begun = timed ? acc.take(s, ms) : acc.told(s, ms), more = acc.places() - was;
+    const was = acc.places(), begun = timed ? acc.take(s, ms) : acc.told(s, ms, kind === 'gpu' || kind === 'late'), more = acc.places() - was;
     if (!(more > 0)) return false;
     let e = find(events, s);
     if (!e) {
@@ -525,9 +536,10 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const got = snapClockHz(est, hasFastBeats);
     if (got < tickHz && fastUpHold > 0) return false;
     // (a screen of 48 or 50 Hz draws all that it can show: its refresh is a picture's time. Told from a page that is slow
-    // by the steadiness of its beat, and only while no beat of 58 Hz or more was ever seen: phones and iPads have none)
+    // by the steadiness of its beat, only while no beat of 58 Hz or more was ever seen, and only where the browser's
+    // time of a frame is the screen's: defaultSlowScreens)
     if (got >= 58) met60 = true;
-    else if (SLOW_SCREENS.includes(got) && s[Math.floor(0.75 * (tickN - 1))] - s[Math.floor(0.25 * (tickN - 1))] <= 1) { if (!met60 && !slowHz) reopen(); slowHz = got; }
+    else if (slowScreens && SLOW_SCREENS.includes(got) && s[Math.floor(0.75 * (tickN - 1))] - s[Math.floor(0.25 * (tickN - 1))] <= 1) { if (!met60 && !slowHz) reopen(); slowHz = got; }
     else slowHz = 0;
     if (got === tickHz) return false;
     tickHz = got;
@@ -732,7 +744,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       if (what && !notes.has(s)) notes.set(s, what);
       const info = { why: `frame work took ${w.toFixed(1)} ms (budget ${beatBudget.toFixed(1)} ms)` };
       slip('late', s, Math.max(1, Math.floor(w / beatBudget)), info);
-      lose('late', s, acc.over(w), info, false);
+      // (drawn ahead, the next frame's handover says whether the work ran on too long, and by how much: 20 ms of it are
+      // handed over 4 ms late, which is in time. `w` goes from the frame's time, so a frame that began late has that in it too)
+      if (serial - lastHanded > 90) lose('late', s, acc.over(w), info, false);
     }
     usualBuf[usualHead] = w; usualHead = (usualHead + 1) % usualBuf.length; if (usualN < usualBuf.length) usualN++;
     usualSort.set(usualBuf);
@@ -770,7 +784,12 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const medianOf = (buf, sortBuf, len) => { sortBuf.set(buf); return sortBuf.subarray(0, len).sort()[len >> 1]; };
   const told = (e) => {
     const o = { at: e.at, first: e.first, last: e.last, kinds: e.kinds.slice(), refreshes: e.refreshes, n: e.n, lost: Math.round(100 * e.lost) / 100, cause: e.cause };
-    for (const k of ['handedMs', 'shownMs', 'clockMs', 'gpuMs', 'gpuQueueMs']) if (e[k] > 0) o[k] = e[k];
+    // (each by its name: the telemetry reads the whole log at every skip, and a loop over the names took three times as long)
+    if (e.handedMs > 0) o.handedMs = e.handedMs;
+    if (e.shownMs > 0) o.shownMs = e.shownMs;
+    if (e.clockMs > 0) o.clockMs = e.clockMs;
+    if (e.gpuMs > 0) o.gpuMs = e.gpuMs;
+    if (e.gpuQueueMs > 0) o.gpuQueueMs = e.gpuQueueMs;
     return o;
   };
 

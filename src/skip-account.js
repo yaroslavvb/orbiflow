@@ -29,6 +29,7 @@ const FOLLOW = 0.3;                  // how fast the grid follows the clock's ph
 const RATE_SLACK = 0.01;             // a screen's own rate is within a hundredth of the rate the page has for it (59.94 for 60)
 const SHORTEST_MS = 13;              // the pacer draws no two pictures closer than this, so a picture's time is no shorter
 const NEAR = 4;                      // frames: a witness that cannot time a loss speaks of the one timed this near to it
+const STEADY = 30;                   // pictures, half a second: a load that goes on has had losses of its own timed this near
 const EPS = 1e-3;
 
 export function createSkipAccount({ ring = 512 } = {}) {
@@ -37,7 +38,7 @@ export function createSkipAccount({ ring = 512 } = {}) {
   const till = new Float64Array(ring);                                // when what was lost there was over: its time, or the end of a late handover
   let T = SIXTIETH, place = SIXTIETH, q = SIXTIETH / 2, slack = LATE_SHARE * SIXTIETH, coarse = 0, inStep = true;
   let last = -1, gridT = 0, drift = 0, stillT = 0, nextT = 0, nextLate = 0;
-  let skips = 0, places = 0, room = 0, openedAt = -Infinity, toldLeft = 0, toldTo = -1;
+  let skips = 0, places = 0, room = 0, openedAt = -Infinity, toldLeft = 0, toldTo = -1, timedAt = -Infinity;
   const stood = new Float64Array(5);                                  // pictures by the refreshes they stood: 0 (never on the screen), 1, 2, 3, 4 and more
   let movedMs = 0;
   const has = (s) => s >= 0 && s <= last && s > last - ring;
@@ -136,9 +137,13 @@ export function createSkipAccount({ ring = 512 } = {}) {
     return Math.max(0, ahead + nextLate) - Math.max(0, ahead + had);
   }
 
-  /** `ms` of lost time, found at picture `s`: kept, and counted as skips. Says how many skips that began. */
+  /** `ms` of lost time, timed at picture `s`: kept, and counted as skips. Says how many skips that began. */
   function take(s, ms) {
     if (!(ms > EPS) || !has(s)) return 0;
+    timedAt = Math.max(timedAt, s);
+    return book(s, ms);
+  }
+  function book(s, ms) {
     let k = ms / place, begun = 0;
     if (toldLeft > 0 && s <= toldTo) { const same = Math.min(toldLeft, k); toldLeft -= same; k -= same; }
     if (!(k > EPS)) return 0;
@@ -156,16 +161,18 @@ export function createSkipAccount({ ring = 512 } = {}) {
   /**
    * A witness that says a picture was late and cannot say at which refresh (the GPU over its time, the frame's own work
    * over it, a helper that watches the screen): `ms` of lost time, unless it has been timed near that picture, or is timed
-   * there yet.
+   * there yet. `load`: it speaks of how much there was to do, the GPU's work or the script's. Where that is a little too
+   * much in every picture (18 ms, where 16.7 are there) the browser holds its frames back, and the clock times what is
+   * lost: one picture in twelve. The word itself comes with each of them, and adds nothing to what is timed.
    */
-  function told(s, ms) {
-    if (!has(s) || !(ms > 0)) return 0;
+  function told(s, ms, load = false) {
+    if (!has(s) || !(ms > 0) || (load && s - timedAt <= STEADY)) return 0;
     let near = 0;
     for (let b = s - NEAR; b <= s + NEAR; b++) if (has(b)) near += lost[b % ring];
     const k = ms / place - near;
     if (!(k > EPS)) return 0;
     toldLeft = 0;
-    const begun = take(s, k * place);
+    const begun = book(s, k * place);
     toldLeft = k; toldTo = s + NEAR;
     return begun;
   }
@@ -197,7 +204,7 @@ export function createSkipAccount({ ring = 512 } = {}) {
   function stand(ms) { stood[Math.max(0, Math.min(4, Math.round(ms / q)))]++; movedMs += ms; }
 
   function reset() {
-    skips = 0; places = 0; room = 0; openedAt = -Infinity; toldLeft = 0; toldTo = -1; movedMs = 0;
+    skips = 0; places = 0; room = 0; openedAt = -Infinity; toldLeft = 0; toldTo = -1; timedAt = -Infinity; movedMs = 0;
     lost.fill(0); stood.fill(0);
   }
 
