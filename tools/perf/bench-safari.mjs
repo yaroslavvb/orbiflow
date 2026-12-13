@@ -1487,10 +1487,10 @@ const isMain = (() => {
 })();
 
 if (isMain && process.argv.includes('--gate')) {
-  // (the views of laptop-gate.mjs in the same Safari: the laptop's runner knows this file alone)
-  process.exit(await (await import('./laptop-gate.mjs')).main(process.argv.slice(2)));
-}
-if (isMain) {
+  // (the views of laptop-gate.mjs in the same Safari: the laptop's runner knows this file alone. No await here: that file
+  // takes this one's driver, and waits until this one has run to its end)
+  import('./laptop-gate.mjs').then((m) => m.main(process.argv.slice(2))).then((code) => process.exit(code), (e) => { console.error(e); process.exit(2); });
+} else if (isMain) {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.help) {
     printUsage();
