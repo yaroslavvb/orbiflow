@@ -34,6 +34,7 @@ orbiflow/
 │   ├── check.mjs             # Full headless Chrome end-to-end verification suite
 │   ├── ratchet.mjs           # The same, held: a failure that test/check-baseline.json does not name is refused
 │   ├── contact-sheet.mjs     # A still of every print at each of his screens (tools/lib/devices.mjs), both themes
+│   ├── webkit-sweep.mjs      # Every print in this Mac's own WebKit at the iPad's size: does it draw, does it throw
 │   ├── jitter-120hz-check.mjs
 │   ├── perceptual-audit.mjs
 │   ├── jets-sweep.mjs        # Every slider of every surface, end to end: does a jet jump? (no browser)

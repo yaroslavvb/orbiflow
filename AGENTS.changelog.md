@@ -1,0 +1,7 @@
+# Older entries of AGENTS.md's changelog
+
+Moved here verbatim, newest first, when the list in [`AGENTS.md`](AGENTS.md) passed fifteen.
+
+- **2026-12-11 (Fri, week 50)** — Added `# Before you change the page` at the head: read `DESIGN_PRINCIPLES.md` (brought from `animated-groups-fable`, every statement about the code read again in this tree) and give one line per principle in the report; read `LESSONS.md` (new: what the work on the old page taught, taken from the old `AGENTS.md`, its README and the notes of the sessions that built it); record each ask in `REQUESTS.md` (new, with a link to the record before the move); where the history is. Added `CLAUDE.md`, a link to this file. *Why:* preference — his ask typed Fri 11 Dec 2026: "We're moving the Fenchel–Nielsen to Orbiflow. … port these high-level lessons into that repo so that agents working on orbiflow repo know how to work with things (especially the design principles)"; constraint — a Claude Code session started in the old repository, which has no `CLAUDE.md`, was given nothing of that repository's `AGENTS.md` (its context held only the global `CLAUDE.md` files), and his gyroscope and spacesheep repositories link `CLAUDE.md` to `AGENTS.md`; re-check: start a Claude Code session here and see whether this file is in its context. He had not read `LESSONS.md` or the section added to the principles when this went in; deleting the section and the link undoes it.
+
+Older entries are in [`AGENTS_CHANGELOG_ARCHIVE.md`](AGENTS_CHANGELOG_ARCHIVE.md).
