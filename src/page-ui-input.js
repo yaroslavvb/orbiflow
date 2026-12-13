@@ -280,14 +280,20 @@ export function installSigFieldAndPad({ $, getModel, load, surfaceForBad, playCt
   };
 
   const pad = $('sig-pad'), coarse = typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
-  let armed = false, sysKeys = false, passing = false, padDown = 0;
+  let armed = false, sysKeys = false, passing = false, padDown = -Infinity;
   const touchy = () => !!pad && !!coarse && coarse.matches;
   const setArmed = (on) => { armed = !!on; if (armed) field.dataset.armed = '1'; else delete field.dataset.armed; };
   const syncKeys = () => { if (pad) field.setAttribute('inputmode', touchy() && !sysKeys ? 'none' : 'text'); };
   const showPad = (on) => { if (!pad || pad.hidden === !on) return; if (on) hostFoot(); pad.hidden = !on; };
   const refocus = () => { passing = true; try { field.focus({ preventScroll: true }); } catch { field.focus(); } passing = false; };
   const endPad = () => { showPad(false); setArmed(false); if (sysKeys) { sysKeys = false; syncKeys(); } };
-  const leaveField = () => { padDown = 0; if (document.activeElement === field) field.blur(); else endPad(); };
+  const leaveField = () => { padDown = -Infinity; if (document.activeElement === field) field.blur(); else endPad(); };
+  // Where the pad stands in the column the bar of tabs is under it, and goes up by the pad's height as the pad shuts. So
+  // a press that shuts it is let reach its key first: shut as the finger lifted, the pad took the tabs, the prints and
+  // the (i) from under it, and the press was lost. (`padWaits`: such a press is on its way; `padOwed`: the pad is to shut
+  // at its end.)
+  let padWaits = 0, padOwed = false;
+  const padGoes = () => { clearTimeout(padWaits); padWaits = 0; if (padOwed) { padOwed = false; leaveField(); } };
 
   if (pad) {
     const svg = (d) => `<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -335,12 +341,17 @@ export function installSigFieldAndPad({ $, getModel, load, surfaceForBad, playCt
       if (pad.hidden || !(ev.target instanceof Element)) return;
       if (ev.target.closest('#sig-pad') || ev.target.closest('.custom-field')) return;
       padTap = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+      if (getComputedStyle(pad).position === 'static') { clearTimeout(padWaits); padWaits = setTimeout(padGoes, 4000); }
     }, true);
     document.addEventListener('pointerup', (ev) => {
       const t = padTap; padTap = null;
-      if (t && !pad.hidden && ev.pointerId === t.id && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < 8) leaveField();
+      const tap = !!t && !pad.hidden && ev.pointerId === t.id && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < 8;
+      if (tap) padOwed = true;
+      if (!padWaits) { if (tap) padGoes(); return; }
+      clearTimeout(padWaits); padWaits = setTimeout(padGoes, 400);   // (its click comes after this, and may not come)
     }, true);
-    document.addEventListener('pointercancel', () => { padTap = null; }, true);
+    document.addEventListener('click', () => { if (padWaits) { clearTimeout(padWaits); padWaits = setTimeout(padGoes, 0); } }, true);
+    document.addEventListener('pointercancel', () => { padTap = null; if (padWaits) padGoes(); }, true);
     if (coarse) { try { coarse.addEventListener('change', () => { if (!touchy()) { showPad(false); setArmed(false); } syncKeys(); }); } catch { /* an older browser */ } }
     syncKeys();
   }
@@ -396,6 +407,8 @@ export function installSigFieldAndPad({ $, getModel, load, surfaceForBad, playCt
     if (pad && !pad.hidden && performance.now() - padDown < 600 && (!ev.relatedTarget || pad.contains(ev.relatedTarget))) { setTimeout(() => { if (!pad.hidden && document.activeElement !== field) refocus(); }, 0); return; }
     fresh = false;
     if (pad) endPad();
+    if (pad) { if (padWaits) padOwed = true; else endPad(); }
+    playCtrl.setPausedForBad(false);
     if (typed) { typed = false; surfaceForBad(); }
     const m = getModel();
     if (field.value.trim() || !m) return;
@@ -983,10 +996,25 @@ export function createPrintMenuUI(deps) {
       viscRangeEl.addEventListener('change', () => onVisc(true));
     }
   }
+  // (a press anywhere else puts the list away. Where the list floats it goes as the press comes down. Where it is a
+  //  drawer of the page it goes as a tap comes up, as the views' does (page-views.js), and a drag leaves it: the page
+  //  moves as the drawer shuts, by 100 px in Spacesheep's frame on the phone, and a key pressed there must still be
+  //  under the finger when the finger leaves: the Surface's tab, the views and the (i) lost their press.)
+  let listTap = null;
   document.addEventListener('pointerdown', (ev) => {
-    if (!(ev.target instanceof Element)) return;
-    if (printMenuOpen && !ev.target.closest('#print-menu') && !ev.target.closest('#print-pick')) closePrintMenu(false);
+    listTap = null;
+    if (!printMenuOpen || !(ev.target instanceof Element) || ev.target.closest('#print-menu') || ev.target.closest('#print-pick')) return;
+    if (printDrawer.inPage()) listTap = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    else closePrintMenu(false);
   }, true);
+  const listTapEnd = (ev) => {
+    const t = listTap;
+    if (!t || ev.pointerId !== t.id) return;
+    listTap = null;
+    if (ev.type === 'pointerup' && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < 8) closePrintMenu(false);
+  };
+  document.addEventListener('pointerup', listTapEnd, true);
+  document.addEventListener('pointercancel', listTapEnd, true);
   if (typeof window !== 'undefined') window.addEventListener('resize', placePrintMenu, { passive: true });
 
   return {

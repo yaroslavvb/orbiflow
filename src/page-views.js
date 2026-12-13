@@ -115,9 +115,14 @@ export function createViewsUI(deps) {
     if (viewsFlip() !== 'flow') return;
     viewsNote.dataset.form = 'list';
     viewsNote.style.transition = 'none'; viewsNote.style.maxHeight = ''; viewsNote.style.marginBottom = '';
+    // (what a viewer lays over the window's foot, measured with the list in the page: the line that Spacesheep adds
+    //  stands right after a page that is shorter than the window, and was taken for a band of 110 px in place of its 50)
+    deps.hostFoot();
     const pic = document.getElementById('slot-main'), n = viewsNote.getBoundingClientRect();
     const top = (pic || viewsNote.parentElement).getBoundingClientRect().top;
-    if (n.bottom - top + 6 > window.innerHeight - hostFoot()) viewsNote.removeAttribute('data-form');
+    // (the prints' list is a drawer over this one in the page, and may be on its way out yet: its room is not counted)
+    const going = document.getElementById('print-menu'), room = going && getComputedStyle(going).position === 'static' ? going.getBoundingClientRect().height : 0;
+    if (n.bottom - room - top + 6 > window.innerHeight - hostFoot()) viewsNote.removeAttribute('data-form');
   }
 
   function viewsIntoSight() {

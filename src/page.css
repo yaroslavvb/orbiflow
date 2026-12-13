@@ -1088,6 +1088,10 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app > .top, html.bleed:not(.toy) .app > .ctrl-bar, html.bleed:not(.toy) .app .work > .win > .bench, html.bleed:not(.toy) .app .work > .side { position: relative; z-index: 3; }
   html.bleed:not(.toy) .app:has(> .work[data-dec="0"])::after { content: ''; position: absolute; inset: var(--crest) var(--edge) 0 0; z-index: 2; border-radius: 14px; background: var(--ground); opacity: 0.88; box-shadow: 0 0 0 1px var(--hairline), 0 8px 28px rgba(0,0,0,0.16); }
   html.bleed:not(.toy) .app:has(> .work[data-dec="1"]) { padding-bottom: calc(12px + max(var(--host-foot, 0px), env(safe-area-inset-bottom, 0px))); }
+  /* (the line of figures has the card for its ground, and goes where the card goes. Its own ground, which hides a page
+     that scrolls under it, lay on the card as a strip of another shade wherever the picture showed through) */
+  html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) > .fps-row { position: relative; top: auto; }
+  html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) > .fps-row .fps-meter, html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) > .fps-row .fps-hide { background: none; }
 
   /* the picture */
   html.bleed:not(.toy):not(.full) .app .slot-main { position: fixed; left: 0; top: 0; right: 0; bottom: var(--host-foot, 0px); z-index: 0; width: auto; height: auto; max-height: none; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--ground); }
@@ -1125,7 +1129,9 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app > .work[data-dec="1"] > .win, html.bleed:not(.toy):not(.unf-open) .app > .work[data-dec="1"] > .win > .bench { display: contents; }
   html.bleed:not(.toy) .app .work[data-dec="1"] > .side { order: 1; margin-top: 6px; }
   html.bleed:not(.toy) .app .work[data-dec="1"] .status-row { order: 2; margin-top: 6px; }
-  html.bleed:not(.toy) .app .work[data-dec="1"] .feat-bar { margin-top: 8px; }
+  html.bleed:not(.toy) .app .work[data-dec="1"] .feat-bar { margin-top: 8px; padding-right: 0; }
+  /* (the features, what to do next and the page's line begin where all else in the column does: they stood 10 px in) */
+  html.bleed:not(.toy) .app .feat-bar .feat-row, html.bleed:not(.toy) .app .feat-bar .pane-sub, html.bleed:not(.toy) .app .win .status-row { padding-left: 0; padding-right: 0; }
   html.bleed:not(.toy) .app .work[data-dec="1"] .pane-sub { min-height: 21px; }
   /* (the (i)'s card: in the middle of what the column leaves, where that is wide enough for it, and over no key) */
   html.bleed:not(.toy) .about { padding-right: max(env(safe-area-inset-right, 0px), min(var(--col), 100vw - 980px)); }

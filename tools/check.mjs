@@ -24313,6 +24313,16 @@ function standHelpers() {
       beside: card ? [at(card.l - 12, (card.t + card.b) / 2), at((card.l + card.r) / 2, card.b + 14), at(p.l + (p.r - p.l) * 0.3, p.t + (p.b - p.t) * 0.6)] : null, onCard: card ? at(card.r - 14, box(q('.top h1')).t + 12) : null,
       sideways: document.documentElement.scrollWidth - W, down: document.documentElement.scrollHeight - H - (line ? box(line).b - box(line).t : 0) };
   }, FLOATS);
+  /** How the column stands, in a few words where something is out of line: with the scissors on all of it begins at one
+   *  edge and ends at one, and over the picture the line of figures has the card for its ground and none of its own. */
+  const outOfLine = (pg) => pg.evaluate(() => {
+    const r = (q) => { const e = document.querySelector(q); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, said = [];
+    const spread = (side, list) => { const at = list.map(([n, q]) => [n, r(q)]).filter((x) => x[1]).map(([n, b]) => [n, b[side]]), v = at.map((x) => x[1]); if (Math.max(...v) - Math.min(...v) > 1.5) said.push(at.map(([n, x]) => `${n} at ${Math.round(x)}`).join(', ')); };
+    spread('left', [['the title', '.top h1'], ['the field', '.custom-field'], ['the tabs', '.win-bar .tabs'], ['the first feature', '#feats .feat'], ['what to do next', '#sub3'], ['the other picture', '.work[data-dec="1"] #slot-small'], ['the cards', '#cards'], ['the page\'s line', '#status']]);
+    spread('right', [['the full-screen key', '#full-btn'], ['the other picture', '.work[data-dec="1"] #slot-small'], ['the cards', '#cards'], ['Start over', '#startover']]);
+    if (document.getElementById('work').dataset.dec === '0') for (const q of ['#fps-meter', '#fps-hide']) { const c = getComputedStyle(document.querySelector(q)); if (c.backgroundImage !== 'none' || !/rgba\(.*, 0\)|transparent/.test(c.backgroundColor)) said.push(`${q} has a ground of its own`); }
+    return said.join('; ');
+  });
   // (with both pictures up, each one's round arrow stands on that picture)
   const strayed = (g) => (g.resets.length === 2 && g.resets.every((r) => r.l >= r.own.l && r.r <= r.own.r && r.t >= r.own.t && r.b <= r.own.b) ? '' : g.resets.map((r) => `${px(r)}, its picture ${px(r.own)}`).join(' and '));
   const pressWith = (pg, touch) => (sel, o = {}) => (touch ? pg.tap(sel, o) : pg.click(sel, o));
@@ -24341,13 +24351,13 @@ function standHelpers() {
   ];
   // (three cuts, as a link has them)
   const THREE = 'k=333333&p=12a.34b.05c.acb&c=3.84969_-0.468_1/3.84969_0.369_2/3.84969_0_3&chart=klein&print=jets';
-  return { wide, phones, near, strayed, px, addLine, look, pressWith, hold, still, OPENS, PANES, THREE, up, guest };
+  return { wide, phones, near, outOfLine, strayed, px, addLine, look, pressWith, hold, still, OPENS, PANES, THREE, up, guest };
 }
 
 for (const host of ['pages', 'frame']) {
   section(`his notes of Fri 11 Dec 2026, 16:38 and 18:24: on a wide window the picture is all of it and the controls stand on a card over its top right corner ("use the whole space ... the OrbiFlow control can be on the top right"); ${host === 'pages' ? 'the laptop and the iPad' : 'the same in Spacesheep\'s frame'}: every pane, with everything that opens over it`, async () => {
-    const err0 = errors.length, { wide, near, strayed, px, addLine, look, pressWith, still, OPENS, PANES, THREE, up } = standHelpers();
-    const whole = [], moved = [], covers = [], stays = [], presses = [], twins = [], strips = [], said = [];
+    const err0 = errors.length, { wide, near, outOfLine, strayed, px, addLine, look, pressWith, still, OPENS, PANES, THREE, up } = standHelpers();
+    const whole = [], moved = [], covers = [], stays = [], presses = [], twins = [], strips = [], crooked = [], said = [];
     let looked = 0, opened = 0;
     for (const device of wide(host)) {
       const touch = device.touch, { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&chart=uhp&print=jets');
@@ -24365,6 +24375,7 @@ for (const host of ['pages', 'frame']) {
         for (const u of g.under) covers.push(`${at}: ${u}`);
         if (!dec && !(g.card && g.beside.every((b) => b === 'picture') && g.onCard !== 'picture')) presses.push(`${at}: ${g.card ? `left of the card, under it and in the middle of the picture a press lands on ${g.beside.join(', ')}; on the card's own ground on ${g.onCard}` : 'no card'}`);
         if (dec && strayed(g)) twins.push(`${at}: ${strayed(g)}`);
+        { const o = await outOfLine(P); if (o) crooked.push(`${at}: ${o}`); }
         return g;
       };
       const opens = async (name, only = null) => {
@@ -24415,6 +24426,7 @@ for (const host of ['pages', 'frame']) {
       if (!(near(g3.full, first.full) && near(g3.field, first.field))) moved.push(`${device.id}, three cuts: the full-screen key ${px(g3.full)}, the field ${px(g3.field)}`);
       for (const u of g3.under) covers.push(`${device.id}, three cuts: ${u}`);
       if (strayed(g3)) twins.push(`${device.id}, three cuts: ${strayed(g3)}`);
+      { const o = await outOfLine(T); if (o) crooked.push(`${device.id}, three cuts: ${o}`); }
       for (const [what, , how, sel] of OPENS.filter((o) => /prints|views|Color/.test(o[0]))) {
         await how(T, press3); await T.waitForTimeout(240); await still(T);
         const g = await look(T), f = g.floats;
@@ -24433,6 +24445,8 @@ for (const host of ['pages', 'frame']) {
     ok(presses.length === 0, 'a press beside the card, under it or in the middle of the picture reaches the picture; one on the card\'s own ground does not', list(presses));
     ok(twins.length === 0, 'with the scissors on, and both pictures up, the round arrow of each stands on its own picture: no two of them together in the column', list(twins));
     ok(strips.length === 2 * wide(host).length && strips.every((s) => !s.dec) && strips.filter((s, i) => i % 2 === 0).every((s) => s.order === 'next rail ask') && strips.filter((s, i) => i % 2 === 1).every((s) => s.order === 'back next rail ask'), 'the strips of Unfold and of Zip it up have one order, the key on, the rail, the question mark at the right (Zip\'s key back before them), and the scissors are away under both', `(${[...new Set(strips.map((s) => s.order + (s.dec ? ' with the scissors' : '')))].join('; ')})`);
+    ok(crooked.length === 0, 'all that stands in the column begins at one edge, and with the scissors on ends at one; over the picture the line of figures has the card for its ground and no strip of another shade', list(crooked));
+    ok(strips.length === 2 * wide(host).length && strips.every((s) => !s.dec) && strips.filter((s, i) => i % 2 === 0).every((s) => s.order === 'next ask rail') && strips.filter((s, i) => i % 2 === 1).every((s) => s.order === 'back next ask rail'), 'the strips of Unfold and of Zip it up have one order, the key on, the question mark, the rail (Zip\'s key back before them), and the scissors are away under both', `(${[...new Set(strips.map((s) => s.order + (s.dec ? ' with the scissors' : '')))].join('; ')})`);
     ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
   }, 70);
 }
@@ -25680,6 +25694,55 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
   ok(ends.length === 0 && heard.length === 6, 'and a drag that slows to a stand gives its picture back a little at a time: no frame is a tenth sharper than the one before it', ends.length ? ends.join('; ') : `(the sharpest step: ${heard.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 12);
+
+section('no press is lost (principle 6) where what it shuts stands in the page: on his phones with a list up under the bar, on his iPad with a list, a card or the pad of signs up, a finger on any key in sight does what the key does', async () => {
+  const err0 = errors.length, { phones, wide, addLine, still, up } = standHelpers();
+  // (the prints' list on a phone, a drawer of the page since the survey of Sat 12 Dec 2026, item 5, shut as the finger
+  // came down, and in Spacesheep's frame the page went 100 px down from under it: the key pressed got nothing. The pad
+  // of signs on the iPad shut as the finger lifted, before the click, and the bar under it went up by 142 px)
+  const KEYS = [['#tab-surface', () => window.orbiflow.state().main === 'surface'], ['#print-pick', () => !document.getElementById('print-menu').hidden], ['#views-key', () => window.orbiflow.views().open],
+    ['#info-btn', () => !!window.orbiflow.state().info], ['#go2', () => !!window.orbiflow.play()], ['#full-btn', () => !!window.orbiflow.state().full]];
+  const UPS = [['the prints', '#print-pick', '#print-menu'], ['the views', '#views-key', '#views-note'], ['Time + Color', '#print-tc', '#tc-pop'], ['the pad of signs', '#custom-in', '#sig-pad']];
+  const lost = [], stays = [], forms = [];
+  let n = 0;
+  for (const device of [...phones(), ...wide('all').filter((d) => d.touch)]) {
+    const { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&chart=uhp&print=jets');
+    const phone = device.viewport.width < 600, cdp = await P.context().newCDPSession(P), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    if (device.host === 'frame') await addLine(P);
+    // (a finger is on the glass for a tenth of a second, as a hand's is)
+    const finger = async (sel) => { const b = await P.locator(sel).boundingBox(), p = [{ x: b.x + b.width / 2, y: b.y + b.height / 2, id: 1 }]; await touch('touchStart', p); await P.waitForTimeout(110); await touch('touchEnd', []); };
+    const calm = async () => { await P.waitForTimeout(260); await still(P); if (!(await P.evaluate(() => !!window.orbiflow.play()))) await rest(P); };
+    const inSight = (sel) => P.evaluate((s) => { const e = document.querySelector(s); if (!e || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false; const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 3 && !!h && (h === e || e.contains(h)); }, sel);
+    for (const [what, opener, sel] of UPS) {
+      if (phone && (what === 'the pad of signs' || what === 'Time + Color')) continue;   // (over the page's foot there, and fixed to the window: nothing moves)
+      for (const [key, did] of KEYS) {
+        if (key === opener || (what === 'Time + Color' && key === '#print-pick')) continue;
+        if (what === 'Time + Color') { await P.tap('#print-pick'); await calm(); }
+        await P.tap(opener); await P.waitForFunction((s) => !document.querySelector(s).hidden, sel, { timeout: 5000 }).catch(() => null); await calm();
+        if (!(await up(P, sel))) { lost.push(`${device.id}: ${what} did not open`); continue; }
+        if (await inSight(key)) {
+          n++;
+          await finger(key);
+          const acted = await P.waitForFunction(did, null, { timeout: 2500 }).then(() => true, () => false);
+          if (!acted) lost.push(`${device.id}, ${what} up: ${key}`);
+          await calm();
+          if (await up(P, sel)) stays.push(`${device.id}, ${what} after ${key}`);
+          if (key === '#views-key' && phone) forms.push([`${device.id} after ${what}`, await P.evaluate(() => window.orbiflow.views().form || 'strip')]);
+        }
+        // (the page as it was opened)
+        for (const s of ['#info-btn', '#full-btn', '#views-key', '#print-pick']) if (await P.evaluate(KEYS.find((k) => k[0] === s)[1])) { await P.keyboard.press('Escape'); await calm(); }
+        await P.evaluate(() => { if (window.orbiflow.play()) document.getElementById('go2').click(); window.orbiflow.setMain('pattern'); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); window.scrollTo(0, 0); });
+        await calm();
+      }
+    }
+    if (phone) { await P.tap('#views-key'); await calm(); forms.push([`${device.id} alone`, await P.evaluate(() => window.orbiflow.views().form || 'strip')]); }
+    await xc.close();
+  }
+  ok(lost.length === 0 && n >= 70, 'each key in sight beside each of them does what it does when it is pressed alone', lost.length ? `${lost.length} of ${n} lost: ${lost.slice(0, 8).join('; ')}` : `(${n} presses)`);
+  ok(stays.length === 0, 'and what was up is put away by the press', stays.slice(0, 6).join('; '));
+  ok(forms.length === 2 * phones().length && forms.every((f) => f[1] === 'list'), 'the views are one under another at each of his phones\' sizes ("I think they can all fit vertically", his note of Tue 8 Dec 2026, 14:53), in Spacesheep\'s frame too, and so after the prints\' list as by themselves', `(${forms.map((f) => `${f[0]}: ${f[1]}`).join('; ')})`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 60);
 
 section('dark', async () => {
   const { ctx, page } = await open({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=2345');
