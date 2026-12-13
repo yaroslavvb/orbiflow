@@ -784,7 +784,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const medianOf = (buf, sortBuf, len) => { sortBuf.set(buf); return sortBuf.subarray(0, len).sort()[len >> 1]; };
   const told = (e) => {
     const o = { at: e.at, first: e.first, last: e.last, kinds: e.kinds.slice(), refreshes: e.refreshes, n: e.n, lost: Math.round(100 * e.lost) / 100, cause: e.cause };
-    // (each by its name: the telemetry reads the whole log at every skip, and a loop over the names took three times as long)
+    // (each by its name: the telemetry reads the whole log at every skip, and a loop over the names took twice as long)
     if (e.handedMs > 0) o.handedMs = e.handedMs;
     if (e.shownMs > 0) o.shownMs = e.shownMs;
     if (e.clockMs > 0) o.clockMs = e.clockMs;
