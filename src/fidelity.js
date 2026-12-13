@@ -24,6 +24,8 @@ const CADENCE_PAUSE_MS = 180;
 const CADENCE_ZERO_PX = 0.25;
 const GHOST_RING = 1024;
 const GRADE_RANK = { sharp: 0, soft: 1, blurry: 2 };
+/** The height of the picture, in device pixels, that the limit on how fine its finest steps are was set at. */
+const FINE_AT_PX = 1600;
 const IDLE_CADENCE = Object.freeze({ active: false, jerk: false, cv: 0, zeroFrac: 0, meanStepPx: 0, maxStepPx: 0, streak: 0 });
 
 const SPATIAL_NUMERIC_KEYS = [
@@ -256,10 +258,15 @@ export function createFidelityTracker({
     const isSphereSrcNow = srcName === 'fluid-s';
     const physPpt = Number.isFinite(meta?.worstPpt) ? meta.worstPpt : (Number.isFinite(meta?.ppt) ? meta.ppt : (curWorstPpt !== null ? curWorstPpt : ppt));
     const childCoveredSharp = childActive && (physPpt === null || physPpt <= 1.25);
+    // (how fine the picture's finest steps are beside its coarse ones is read one device pixel apart, so the same picture
+    // drawn larger reads softer by as much. The limit was set where the laptop's picture was 1596 px high. Over the whole
+    // of its window, 2164 px since his notes of Fri 11 Dec 2026, 16:38 and 18:24, every globe of the Jets fell under it
+    // and was called blurry, at 1.3 px to a texel of its ink)
+    const larger = Math.max(1, Math.min(canvasW, canvasH) / FINE_AT_PX);
     const catmullDyeSharp = displayFilter === 'catmull'
       && physPpt !== null && physPpt <= SHARP_MAX
       && (simPpt === null || simPpt <= 9.5)
-      && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness < 0.11);
+      && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * larger < 0.11);
     const simRefined = childCoveredSharp || catmullDyeSharp;
     const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && grade !== 'blurry';
     const physMismatch = physPpt !== null && physPpt > SOFT_MAX + GRADE_HYST && grade !== 'blurry';

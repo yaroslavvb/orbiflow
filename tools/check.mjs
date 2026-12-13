@@ -24849,8 +24849,25 @@ section('his notes of Fri 11 Dec 2026, 16:38 and 18:24: the Jets have the same l
     }
     await xc.close();
   }
+  // (and what the top line says of the Jets at rest. Over the whole of the laptop's window it said "blurry" of every globe
+  // and of every rosette, where it had said "sharp": a limit of the meter's, and a grain of the rosette's ink, that were
+  // set for a picture 1596 device px high)
+  const words = [], blurry = [];
+  for (const device of wide('all').filter((d) => !d.touch && d.viewport.width >= 1700)) {
+    const { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=442&print=jets');
+    for (const sig of ['442', '3333', '532', '432', '5.', '*5.']) {
+      await P.evaluate((h) => { location.hash = h; }, `k=${sig}&print=jets&dec=0`);
+      await P.waitForFunction((s) => window.orbiflow.state().address.startsWith('k=' + s + '&') || window.orbiflow.state().address === 'k=' + s, sig, { timeout: 15000 }).catch(() => null);
+      await ready(P); await P.waitForTimeout(800);
+      const c = await P.evaluate(() => new Promise((done) => { const c = { sharp: 0, soft: 0, blurry: 0 }; let n = 0; const id = setInterval(() => { c[window.orbiflow.fidelity.get().grade] += 1; if (++n >= 24) { clearInterval(id); done({ sig: window.orbiflow.state().sig, ...c }); } }, 200); }));
+      words.push(`${device.id} ${c.sig}: ${c.sharp} of 24`);
+      if (!(c.sharp >= 16)) blurry.push(`${device.id}, ${c.sig}: sharp ${c.sharp} times, soft ${c.soft}, blurry ${c.blurry}`);
+    }
+    await xc.close();
+  }
   ok(dim.length === 0 && lit.length === wide('all').length, 'the light about the jets is there at each of his wide screens, the same with the scissors off and on', dim.length ? dim.join('; ') : `(its levels: ${lit.join('; ')})`);
   ok(coarse.length === 0 && fine.length >= 6, 'zoomed in four times at the laptop\'s screens, a wallpaper and a frieze have a window of finer ink, a texel of it 1.65 CSS px or less', coarse.length ? coarse.join('; ') : `(${fine.join('; ')})`);
+  ok(blurry.length === 0 && words.length === 12, 'the top line says "sharp" of the Jets at rest over the whole of the laptop\'s window, as it did of them in the square of before: on a wallpaper, the disc, a globe and a rosette', blurry.length ? blurry.join('; ') : `(looks at which it said so: ${words.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 40);
 
@@ -26020,9 +26037,10 @@ section('no press is lost (principle 6) where what it shuts stands in the page: 
   // came down, and in Spacesheep's frame the page went 100 px down from under it: the key pressed got nothing. The pad
   // of signs on the iPad shut as the finger lifted, before the click, and the bar under it went up by 142 px)
   const KEYS = [['#tab-surface', () => window.orbiflow.state().main === 'surface'], ['#print-pick', () => !document.getElementById('print-menu').hidden], ['#views-key', () => window.orbiflow.views().open],
-    ['#info-btn', () => !!window.orbiflow.state().info], ['#go2', () => !!window.orbiflow.play()], ['#full-btn', () => !!window.orbiflow.state().full]];
+    // (Play, or its card where a slow machine held the finger down for longer than a press is: the key was pressed)
+    ['#info-btn', () => !!window.orbiflow.state().info], ['#go2', () => !!window.orbiflow.play() || !document.getElementById('path-pop').hidden], ['#full-btn', () => !!window.orbiflow.state().full]];
   const UPS = [['the prints', '#print-pick', '#print-menu'], ['the views', '#views-key', '#views-note'], ['Time + Color', '#print-tc', '#tc-pop'], ['the pad of signs', '#custom-in', '#sig-pad']];
-  const lost = [], stays = [], forms = [];
+  const lost = [], stays = [], forms = [], turns = [], leaps = [];
   let n = 0;
   for (const device of [...phones(), ...wide('all').filter((d) => d.touch)]) {
     const { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&chart=uhp&print=jets');
@@ -26050,15 +26068,38 @@ section('no press is lost (principle 6) where what it shuts stands in the page: 
         }
         // (the page as it was opened)
         for (const s of ['#info-btn', '#full-btn', '#views-key', '#print-pick']) if (await P.evaluate(KEYS.find((k) => k[0] === s)[1])) { await P.keyboard.press('Escape'); await calm(); }
+        if (await up(P, '#path-pop')) { await P.keyboard.press('Escape'); await calm(); }
         await P.evaluate(() => { if (window.orbiflow.play()) document.getElementById('go2').click(); window.orbiflow.setMain('pattern'); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); window.scrollTo(0, 0); });
         await calm();
       }
     }
-    if (phone) { await P.tap('#views-key'); await calm(); forms.push([`${device.id} alone`, await P.evaluate(() => window.orbiflow.views().form || 'strip')]); }
+    if (phone) {
+      await P.tap('#views-key'); await calm(); forms.push([`${device.id} alone`, await P.evaluate(() => window.orbiflow.views().form || 'strip')]); await P.tap('#views-key'); await calm();
+      // (its key pressed again while the list is on its way: it turns back from where it stands)
+      const turn = (first) => P.evaluate((first) => new Promise((done) => {
+        const key = document.getElementById('print-pick'), list = document.getElementById('print-menu'), tall = () => (list.hidden ? 0 : list.getBoundingClientRect().height);
+        key.click();
+        let at = -1, whole = 0, far = 0, n = 0;
+        const look = () => {
+          const h = tall(); n++;
+          if (at < 0) { whole = Math.max(whole, h); if (first === 'open' ? h > 40 : h < 130) { at = h; key.click(); far = tall(); } } else far = first === 'open' ? Math.max(far, h) : Math.min(far, h);
+          if (n < 60) requestAnimationFrame(look); else done({ at, far });
+        };
+        requestAnimationFrame(look);
+      }), first);
+      const a = await turn('open'); await calm();
+      const shut = await P.evaluate(() => document.getElementById('print-menu').hidden);
+      await P.tap('#print-pick'); await calm();
+      const b = await turn('shut'); await calm();
+      const open = await P.evaluate(() => !document.getElementById('print-menu').hidden);
+      turns.push(`${device.id}: at ${Math.round(a.at)} px it went on to ${Math.round(a.far)} and shut, at ${Math.round(b.at)} back to ${Math.round(b.far)} and open`);
+      if (!(shut && open && a.at > 0 && a.far <= a.at + 4 && b.at > 0 && b.far >= b.at - 4)) leaps.push(turns[turns.length - 1] + (shut ? '' : ' (it stayed open)') + (open ? '' : ' (it stayed shut)'));
+    }
     await xc.close();
   }
   ok(lost.length === 0 && n >= 70, 'each key in sight beside each of them does what it does when it is pressed alone', lost.length ? `${lost.length} of ${n} lost: ${lost.slice(0, 8).join('; ')}` : `(${n} presses)`);
   ok(stays.length === 0, 'and what was up is put away by the press', stays.slice(0, 6).join('; '));
+  ok(leaps.length === 0 && turns.length === phones().length, 'the key of the prints pressed twice quickly on a phone turns the list back from where it stands, with no leap to its whole height or to none', leaps.length ? leaps.join('; ') : `(${turns.join('; ')})`);
   ok(forms.length === 2 * phones().length && forms.every((f) => f[1] === 'list'), 'the views are one under another at each of his phones\' sizes ("I think they can all fit vertically", his note of Tue 8 Dec 2026, 14:53), in Spacesheep\'s frame too, and so after the prints\' list as by themselves', `(${forms.map((f) => `${f[0]}: ${f[1]}`).join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

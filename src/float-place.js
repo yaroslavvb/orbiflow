@@ -100,6 +100,9 @@ export function createDrawer(el) {
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let timer = 0;
   const plain = () => { clearTimeout(timer); timer = 0; el.style.transition = ''; el.style.maxHeight = ''; };
+  /** How tall it stands on its way open or shut; 0 where it is on no way. (Its key pressed twice quickly turns it back
+   *  from there: shut again at a third of its height, it stood whole for a frame first.) */
+  const onWay = () => (timer ? el.getBoundingClientRect().height : 0);
   const intoSight = () => {
     const over = el.getBoundingClientRect().bottom + 6 - roomOf(el.ownerDocument).b;
     const by = Math.round(Math.min(over, el.parentElement.getBoundingClientRect().top - 4));
@@ -108,9 +111,10 @@ export function createDrawer(el) {
     if (by > room) el.style.marginBottom = Math.ceil(by - room) + 'px';
     window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
   };
-  const slide = (open) => {
+  const slide = (open, begun = 0) => {
+    const was = open ? begun : onWay();
     plain();
-    const tall = el.getBoundingClientRect().height, from = open ? 0 : tall, to = open ? tall : 0, ms = open ? 180 : 150;
+    const tall = el.getBoundingClientRect().height, from = open ? Math.min(was, tall) : was || tall, to = open ? tall : 0, ms = open ? 180 : 150;
     const done = () => { plain(); if (open) intoSight(); else { el.hidden = true; el.style.marginBottom = ''; } };
     if (still || !(tall > 1)) { done(); return; }
     el.style.transition = 'none'; el.style.maxHeight = from + 'px';
@@ -120,5 +124,5 @@ export function createDrawer(el) {
     if (!open) el.style.marginBottom = '0px';
     timer = setTimeout(done, ms + 30);
   };
-  return { inPage: () => getComputedStyle(el).position === 'static', open: () => slide(true), shut: () => slide(false), plain };
+  return { inPage: () => getComputedStyle(el).position === 'static', open: (begun = 0) => slide(true, begun), shut: () => slide(false), onWay, plain };
 }

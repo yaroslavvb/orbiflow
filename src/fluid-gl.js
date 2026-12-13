@@ -875,6 +875,13 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       dyeResFlat: DYE_RES_FLAT, currentDyeRes: DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnly: dyeOnlyNow,
     });
     if (!domain || displayFilter === 'bilinear' || stepRate === 2) return base;
+    // (a rosette's one cell is 6.4 units wide, and the picture shows 3.2 of them from the point to its nearer side: 1024
+    // texels were 1.5 device px to a texel in the laptop's picture of before, and 2.1 over the whole of its window since
+    // his notes of Fri 11 Dec 2026, 16:38 and 18:24, where the top line says "blurry")
+    if (
+      domain.rosette && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
+      && Math.min(lastCanvasW, lastCanvasH) >= 1800
+    ) return Math.max(1536, base);
     if (
       domain.kind === 'H' && domain.colorSym
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')

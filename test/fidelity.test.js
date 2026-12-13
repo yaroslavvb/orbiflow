@@ -3096,6 +3096,38 @@ test('fidGrade vs fidPpt reconciliation: Catmull dye ppt<=1.25 stays sharp witho
   assert.equal(tDeepZoom.get().anomalies.some((a) => a.kind === 'center-pixelated'), true);
 });
 
+test('a globe of the Jets drawn larger is the same picture to the meter: the limit on how fine its finest steps are goes by its height', () => {
+  // (the laptop's picture was 1596 device px high and is 2164 over the whole of a wide window, his notes of Fri 11 Dec
+  // 2026, 16:38 and 18:24. The finest steps are read a pixel apart: 532 read 0.150 of the coarse ones there and 0.106
+  // here, under the limit of 0.11, and the top line said "blurry" at 1.32 px to a texel)
+  const stats = (f) => { const a = new Uint8Array(64); for (let i = 0; i < 16; i++) { const o = i * 4; a[o] = ((i & 3) + (i >> 2)) & 1 ? 175 : 95; a[o + 1] = 100; a[o + 2] = f; a[o + 3] = 120; } return a; };
+  const gradeOf = ({ ppt = 1.32, simPpt = 4.9, W, H, f }) => {
+    let now = 50_000;
+    const t = createFidelityTracker({ nowFn: () => now, spatialStats: true }), gl = createMockWebGL2(), tex = { id: 71 };
+    assert.equal(t.attachGL(gl, { id: 1 }), true);
+    for (let i = 0; i < 5; i++) {
+      t.sampleMetrics({ ppt, worstPpt: ppt, simPpt, displayFilter: 'catmull', source: 'fluid-s', canvasW: W, canvasH: H });
+      now += 120;
+      gl.pushPboPayload(makeFakePboBytes({ l: 0, hf: 0, c: 0 }));
+      gl.pushPboPayload(stats(f));
+      t.sampleFrame(tex, W, H, { aspect: W / H, speedPx: 0 });
+      now += 16;
+      t.pollReadback(now);
+    }
+    assert.equal(t.hasValidSpatial(), true);
+    return { grade: t.get().grade, fine: t.get().spatial.imgSharpness };
+  };
+  const before = gradeOf({ ppt: 0.98, simPpt: 3.6, W: 1596, H: 1596, f: 15 }), now = gradeOf({ W: 3410, H: 2164, f: 11 });
+  assert.ok(before.fine > 0.12 && now.fine > 0.08 && now.fine < 0.11, `the two readings: ${before.fine.toFixed(3)} and ${now.fine.toFixed(3)}`);
+  assert.equal(before.grade, 'sharp');
+  assert.equal(now.grade, 'sharp', 'the same picture, 1.36 times as large');
+  // (what is soft is still called so: that reading on the picture it was set for; a reading far under it on the large
+  //  one; and an ink of two pixels to a texel at any size)
+  assert.equal(gradeOf({ W: 1596, H: 1596, f: 11 }).grade, 'blurry');
+  assert.equal(gradeOf({ W: 3410, H: 2164, f: 6 }).grade, 'blurry');
+  assert.notEqual(gradeOf({ ppt: 2.11, W: 3410, H: 2164, f: 15 }).grade, 'sharp');
+});
+
 test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosting source, and tablet_high 24-frame PBO throttling', async (t) => {
   const w = 32, h = 32;
   const sharpVoronoi = new Uint8Array(w * h * 4);

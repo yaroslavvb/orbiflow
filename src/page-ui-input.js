@@ -888,12 +888,13 @@ export function createPrintMenuUI(deps) {
     listed(getPrint().kind);
     syncPrintUI();
     printMenuOpen = true;
+    const begun = printDrawer.onWay();
     printMenuEl.hidden = false;
     // Clamp an upward-opening list at the top edge and a downward-opening one at the bottom edge (2 columns when tight,
     // so the entries at the foot are never clipped).
     printDrawer.plain(); printMenuEl.style.marginBottom = '';
     placePrintMenu();
-    if (printDrawer.inPage()) printDrawer.open();
+    if (printDrawer.inPage()) printDrawer.open(begun);
     printPickBtn.setAttribute('aria-expanded', 'true');
     const skipLog = getSkipLog();
     if (skipLog) skipLog.recordEvent('print-menu', { to: 'open' });
