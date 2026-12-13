@@ -161,6 +161,18 @@ export function parseAndroidForeground(windowOut = '', displayOut = '') {
   };
 }
 
+/** A target's short name as a pattern for adb's own strings: 'pixel9' finds 'model:Pixel_9_Pro_XL' and not a Pixel 10;
+ *  null for 'android', which is any phone. */
+export function targetPattern(hint) {
+  const parts = /^android$/i.test(hint || '') ? null : String(hint || '').match(/[a-z]+|[0-9]+/gi);
+  return parts ? new RegExp(`${parts.join('[_\\s-]*')}(?![0-9])`, 'i') : null;
+}
+
+/** The shell line that names adb: on the PATH, else where Android's SDK puts it. A command over ssh and a launchd job get
+ *  a bare PATH, so a host with the phone on its USB used to answer "adb binary not found". */
+export const FIND_ADB = 'command -v adb || for d in "$ANDROID_HOME" "$ANDROID_SDK_ROOT" "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; '
+  + 'do if [ -n "$d" ] && [ -x "$d/platform-tools/adb" ]; then echo "$d/platform-tools/adb"; break; fi; done';
+
 /**
  * Pure classifier for read-only Android preflight output.
  * Distinguishes: no-adb, server-down, absent, other-device-only, offline, unauthorized, locked, unverified-lock, ready.
@@ -188,9 +200,7 @@ export function classifyAndroidPreflight({
     .map((l) => l.trim())
     .filter((l) => l && !/^List of discovered mdns services/i.test(l));
 
-  const hintRx = targetHint && !/^android$/i.test(targetHint)
-    ? new RegExp(targetHint.replace(/[^a-z0-9]+/gi, '[_\\s-]*'), 'i')
-    : null;
+  const hintRx = targetPattern(targetHint);
 
   const maskedDevices = parsed.map((d, idx) => {
     const modelMatch = /model:([^\s]+)/.exec(d.raw);
@@ -261,7 +271,7 @@ export function classifyAndroidPreflight({
 
 /** Read-only Android probe (local or over SSH). Never starts adb, never wakes/unlocks, never lists tabs. */
 export function probeAndroidTarget({ sshHost = '', targetHint = 'pixel9', execFn = defaultExec } = {}) {
-  const which = runCmd('sh', ['-c', 'command -v adb'], { sshHost, execFn, timeout: 6000 });
+  const which = runCmd('sh', ['-c', FIND_ADB], { sshHost, execFn, timeout: 6000 });
   if (!which.ok || !which.stdout.trim()) {
     return classifyAndroidPreflight({ adbFound: false, targetHint });
   }
@@ -275,9 +285,7 @@ export function probeAndroidTarget({ sshHost = '', targetHint = 'pixel9', execFn
   const parsed = parseAdbDevices(devRes.stdout);
   const lockBySerial = {};
   const fgBySerial = {};
-  const hintRx = targetHint && !/^android$/i.test(targetHint)
-    ? new RegExp(targetHint.replace(/[^a-z0-9]+/gi, '[_\\s-]*'), 'i')
-    : null;
+  const hintRx = targetPattern(targetHint);
 
   for (const d of parsed) {
     if (d.state !== 'device') continue;

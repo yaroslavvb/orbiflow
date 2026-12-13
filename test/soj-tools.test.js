@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,6 +26,7 @@ import {
   summarizeSojEval,
 } from '../tools/perf/soj-schema.mjs';
 import {
+  FIND_ADB,
   classifyAndroidPreflight,
   classifyIosPreflight,
   parseAndroidForeground,
@@ -344,6 +346,65 @@ test('preflight.mjs classifies display Hz, all Android states, and iPad transpor
     displayInfo: { checked: true, active: false },
   });
   assert.equal(iosAsleep.status, 'asleep');
+});
+
+test('preflight.mjs finds adb where the SDK keeps it, here and over ssh, and knows each phone by its short name', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orbiflow-adb-'));
+  try {
+    // (a PATH with a shell and no adb, as a command over ssh has it; never the host's own, which may hold a real adb)
+    const bin = path.join(home, 'bin');
+    fs.mkdirSync(bin);
+    fs.symlinkSync('/bin/sh', path.join(bin, 'sh'));
+    const put = (dir) => {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'adb'), '#!/bin/sh\n', { mode: 0o755 });
+      return path.join(dir, 'adb');
+    };
+    const find = (line, env = {}) => execFileSync('/bin/sh', ['-c', line], { encoding: 'utf8', env: { HOME: home, PATH: bin, ...env } }).trim();
+
+    assert.equal(find(FIND_ADB), '', 'no adb anywhere');
+    // one place after another is added, each ahead of those before it
+    const env = {};
+    for (const [dir, name] of [['Android/Sdk'], ['Library/Android/sdk'], ['root sdk', 'ANDROID_SDK_ROOT'], ['home sdk', 'ANDROID_HOME']]) {
+      const adb = put(path.join(home, dir, 'platform-tools'));
+      if (name) env[name] = path.join(home, dir);
+      assert.equal(find(FIND_ADB, env), adb, dir);
+    }
+    const onPath = put(path.join(home, 'on path'));
+    assert.equal(find(FIND_ADB, { ...env, PATH: `${path.dirname(onPath)}:${bin}` }), onPath, 'the PATH comes first');
+
+    // each short name against each phone, over ssh: the lookup runs in a shell, every other command is answered here
+    const phones = { pixel9: 'product:komodo model:Pixel_9_Pro_XL device:komodo', pixel10: 'product:mustang model:Pixel_10_Pro_XL device:mustang' };
+    const names = { pixel9: 'pixel9', 'pixel-9': 'pixel9', pixel_9_pro_xl: 'pixel9', pixel10: 'pixel10', 'pixel 10': 'pixel10', pixel1: null, android: 'any' };
+    for (const [name, is] of Object.entries(names)) {
+      for (const [phone, row] of Object.entries(phones)) {
+        const asked = [];
+        const got = probeAndroidTarget({
+          sshHost: 'a-host',
+          targetHint: name,
+          execFn: (cmd, args) => {
+            assert.equal(cmd, 'ssh');
+            const line = args.at(-1).replace(/^PATH="[^"]*" /, '');
+            if (line.includes('command -v adb')) return find(line);
+            asked.push(line);
+            if (line.startsWith("'pgrep'")) return '1313\n';
+            assert.ok(line.startsWith(`'${path.join(home, 'Library/Android/sdk/platform-tools/adb')}' `), line);
+            if (line.endsWith("'devices' '-l'")) return `List of devices attached\n${FAKE_SERIAL} device ${row}\n`;
+            if (line.includes('dumpsys trust')) return 'deviceLocked=0\n';
+            if (line.includes('dumpsys window policy')) return 'showing=false\n';
+            if (line.includes('Display State')) return 'Display State=ON\n';
+            return '';
+          },
+        });
+        const mine = is === 'any' || is === phone;
+        assert.equal(got.status, mine ? 'ready' : 'other-device-only', `${name} with ${phone} attached`);
+        assert.equal(asked.some((l) => l.includes('dumpsys')), mine, `${name}: another phone is left alone`);
+        assert.ok(!JSON.stringify(got).includes(FAKE_SERIAL));
+      }
+    }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('soj-report.mjs renders publication-ready HTML and enforces mandatory privacy gate', () => {

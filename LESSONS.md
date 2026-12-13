@@ -369,6 +369,12 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   list of his tabs, change no setting, and never unlock it: if it is locked, stop and ask.
 - A test on his laptop's own screen needs the screen unlocked and him told. Say when windows will appear, and
   close what a script opened.
+- His devices answer through the Intel since Sat 12 Dec 2026 (`AGENTS.md`, "His devices, through the Intel", has
+  the commands and which ones do). Three things cost a round that evening, and `tools/perf/with-phone.mjs` minds
+  them. A script given to `ssh` on its standard input ends at its first `adb shell`, which reads the rest of it, and
+  nothing says so: give each `adb shell` its own `</dev/null`. A command run over ssh has no `adb` on its path, and
+  the probe said there was none. And the phone's cable was gone within the hour: a computer the phone once allowed by
+  cable reaches it over its wireless debugging too, with no pairing.
 
 ## Keeping this file
 

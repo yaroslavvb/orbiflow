@@ -6257,3 +6257,36 @@ away from it.
 - 9. Inspected the picker on narrow and framed layouts and checked overflow.
 - 10. Compared the moving edge measure to a matched still, including regressions.
 - 11. The original addresses and reported devices are above. Waiting for his look.
+
+## Sat 12 Dec 2026, 20:18, typed in a session: his devices are debugged through the Intel
+
+*"Update: I'm plugging my M5, but my Intel is available, so all the devices should be testable there. Maybe update
+something around Orbiflow so all the sessions know that they can do debugging through the Intel device."*
+
+**The class.** Not about the picture: where a check on a device runs (principle 11). The list is his devices: the
+Pixel 9, the Pixel 10, the iPads (M4, M1), and Safari on the laptop. "Plugging" is read as unplugging: the laptop was
+on its battery that hour.
+
+**Found.** The Intel reaches one of them today, the Pixel 9: on its USB at 20:45, and with no cable an hour later, when
+the cable was gone, over the phone's wireless debugging. The iPads do not answer there: the two iPad tools ask `xcrun
+devicectl`, which comes with Xcode, the Intel has the command line tools alone, and the iPads are paired with the M5
+only. The Pixel 10 has never been attached to it. The probe that came with the State of Jerk tools that evening
+(`tools/perf/preflight.mjs --via`) said of the Intel, with the phone on it, "adb binary not found", and its own target
+`pixel9` matched no phone, for adb writes `Pixel_9_Pro_XL`.
+
+**Tried on the Pixel 9, through the Intel**, by `tools/sync-android.mjs`. On the USB, `main`'s build `cdc6781`: Play for
+9.5 s, 568 frames, 8 skips, and a swipe for 9.0 s, 537 frames, 6 skips, 60 fps in both. With no cable, build `cb54c99`:
+a swipe for 8.9 s, 534 frames, 10 skips, 60 fps. The page had counted every late picture in Android's own record: 7 of 7, 6 of 6 and 10 of 10.
+
+**Built.** `AGENTS.md`, "His devices, through the Intel": which device answers and which does not, the probe to run
+first, the two commands, one run at a time, and no other work on that machine, which runs hot. Three lines there, and
+one of `DESIGN_PRINCIPLES.md`, sent device tests to the M5 as if it were always at home. `tools/perf/with-phone.mjs`
+runs a command on a phone told by its short name: the USB first, then the phone's own wireless debugging, never a phone
+he did not name in that machine's private file, and not while another run has its ports. The probe looks for adb where
+Android's SDK keeps it and knows `pixel9` and `pixel10`. `LESSONS.md`, section 8, has the three pitfalls.
+
+**Waits on him.** An iPad without the laptop takes Xcode on a machine that stays at home, and each iPad plugged into it
+once and trusted (`QUEUE.md`, "Waits on his word").
+
+**Not tried.** The iPads; the Pixel 10; Safari on the mini, whose driver answered but opened no window in time at a
+load of 124. `tools/jerk-daily` is as it was: its night rounds still look for the Pixel 9 on the M5.

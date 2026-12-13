@@ -330,6 +330,13 @@ still is left sharp; and his verdicts on the views of the entry of 20:30 are set
     and the Pixel 9 with it); the Pixel 10 at night (`labs.pixel10: "night"` in his private file; on demand
     otherwise); the iPad (Auto-Lock Never and his OK for a run to open a browser on it, and no iPad lab before a
     lock check that fails closed); and which machine runs item 2 after every push.
+- **An iPad without the laptop** (his typed ask of Sat 12 Dec 2026, 20:18: *"all the devices should be testable
+  there"*, on the Intel). The iPad tools need Xcode (`devicectl` comes with it), on a machine that stays at home, and
+  each iPad plugged into it once and trusted. Xcode 27 runs on Apple silicon only. The mini could take it, with more
+  room than the 6 GB its disk had free that evening; the Intel has 116 GB free, and can take Xcode 26 at most. Until
+  then an iPad answers the M5 only. His too: whether the night rounds of `tools/jerk-daily` look for the Pixel 9
+  through the Intel and not the laptop; that changes the lab's device code, which runs on no device before he
+  approves it.
 - **A display for the lab machine** (decision 3): its runs are headless.
 - **The pop meter's easing** while the picture slides under his hand: undo it, or count those pops apart
   ((a)4).

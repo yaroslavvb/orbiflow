@@ -684,9 +684,10 @@ work), and the repeats that are one device's.
 **How to hold it.**
 
 - Today: his phone answers over adb, with swipes that come through Android's own input
-  (`tools/sync-android.mjs`). His iPads open the built page and run its scripted scenarios (`npm run perf:ios`).
-  Safari runs on the M5 (`npm run perf:safari`) and Chrome on the mini. A finger on the iPad and the Pencil are
-  moved by nothing here: say so in the first line of the report, not the last.
+  (`tools/sync-android.mjs`), on the Intel since Sat 12 Dec 2026 (`AGENTS.md`, "His devices, through the Intel").
+  His iPads open the built page and run its scripted scenarios (`npm run perf:ios`), and Safari runs
+  (`npm run perf:safari`), from the M5 alone, so only while it is at home. Chrome runs on the mini. A finger on the
+  iPad and the Pencil are moved by nothing here: say so in the first line of the report, not the last.
 - An approval is the cheapest test he will ever hand over. Pin it in `test/` or as a section of
   `tools/check.mjs` the day he says it, with his words and the date beside it.
 - Today, since 11 Dec: `tools/ratchet.mjs` holds every browser check, the pins among them: a failure that
