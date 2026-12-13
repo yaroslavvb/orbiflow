@@ -358,7 +358,19 @@ function cloneCachedPlayLine(c) {
  */
 export function createPlayController(deps) {
   let play = null;
-  let playPausedForBad = false;
+  // Play while the pattern is out of sight waits. Its control is sticky: his notes of Fri 4 Dec 2026, 18:04 ("if I
+  // start the play animation, that control should be sticky ... even, switching to different [orbifolds], should not
+  // turn it off"), and Sun 6 Dec 2026, 18:40 ("the play should continue playing even if I interact with it"). Until
+  // Sat 12 Dec 2026 the first frame drawn without the pattern stopped it for good: a look at the Surface and back, and
+  // Play was off, though nobody had stopped it; and so was a bad orbifold between two surfaces (its picture is a
+  // diagram, with nothing to slide). Now the slide is set aside as it stands, { q, until, speed }, and taken up from
+  // there: the same line, the same pace, the same place. `q` is null where the slide it would go on with is not made
+  // yet (the surface or the chart changed meanwhile, an address opened on the Surface): its line is chosen when the
+  // pattern is there. While it waits nothing moves, so nothing that reads `play` (the loop, the meters, the telemetry)
+  // sees a motion; the key and the address, which say what was asked for, say that Play is on (isOn).
+  let held = null;
+  const isOn = () => !!held || (!!play && play.kind === 'go');
+  const seen = () => { const m = deps.getModel(); return !!m && m.kind !== 'B' && deps.isShown2() && !deps.isDecomposing() && !(deps.isCovered && deps.isCovered()); };
   let lastPlayHeading = null;
   let lastStoppedLine = null;
   const playViewKey = (m) => {
@@ -499,22 +511,23 @@ export function createPlayController(deps) {
     if (lastStoppedLine && turned) lastStoppedLine = { ...lastStoppedLine, ...turnedRound(lastStoppedLine) };
     // (a heading the visitor has changed himself is no flip for the record of Play's headings)
     if (lastPlayHeading && (turned || aimed)) lastPlayHeading.dirDeg = null;
-    if (play && play.kind === 'go') {
-      if (!play.customV) play.v = goSpeed();
+    const q = play && play.kind === 'go' ? play : held ? held.q : null;       // (a slide that waits takes it too)
+    if (q) {
+      if (!q.customV) q.v = goSpeed();
       const m = deps.getModel();
-      if (m && m.kind === 'H' && play.F && play.len > 0 && !play.lead && !play.blend && !play.resync) {
+      if (m && m.kind === 'H' && q.F && q.len > 0 && !q.lead && !q.blend && !q.resync) {
         // (a hyperbolic slide that goes on keeps its line too: it looked for one anew at every change, which on 433
         // was another line as soon as a stop had told the picture from another tile)
         if (turned) {
-          const r = turnedRound(play);
-          play.F = r.F; play.Fi = r.Fi;
-          play.dirDeg = computePlayDirDeg(play, m.kind);
-          lapFrom(play);
+          const r = turnedRound(q);
+          q.F = r.F; q.Fi = r.Fi;
+          q.dirDeg = computePlayDirDeg(q, m.kind);
+          lapFrom(q);
         }
       } else {
-        play.lap = null;
-        play.resync = true;
-        play.why = 'path';                                                   // (the line as the path now has it, whichever way the slide was going)
+        q.lap = null;
+        q.resync = true;
+        q.why = 'path';                                                      // (the line as the path now has it, whichever way the slide was going)
       }
     }
     if (!quiet) { deps.address(); deps.request(); }
@@ -734,7 +747,7 @@ export function createPlayController(deps) {
     if (!b) return;
     const m = deps.getModel();
     const sphereChart = deps.getSphereChart();
-    const on = !!play && play.kind === 'go';
+    const on = isOn();
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     const globe = !!m && m.kind === 'S';
     const rosette = deps.isRosette(m);
@@ -744,7 +757,8 @@ export function createPlayController(deps) {
   }
 
   function stopPlay() {
-    playPausedForBad = false;
+    // (a slide that waits stops as one that goes does: its line is kept for the next press)
+    if (held) { play = held.q; held = null; if (!play) { deps.address(); syncGo(); return; } }
     if (!play) return;
     const prevPlay = play;
     const m = deps.getModel();
@@ -1101,10 +1115,46 @@ export function createPlayController(deps) {
     }
   }
 
-  function goOn(on = !(play && play.kind === 'go'), until = Infinity, speed = 0) {
+  /** What was asked of Play, while it goes or waits: how far and how fast, where either was said. Null while it is off. */
+  function asked() {
+    const q = play && play.kind === 'go' ? play : held ? held.q || held : null;
+    return q ? { until: q.until, speed: q.customV ? q.v : q.speed || 0 } : null;
+  }
+
+  /** The slide that goes on, set aside as it stands. */
+  function waitNow() {
+    held = { q: play, ...asked() };
+    play = null;
+  }
+
+  /** What is in sight may have changed (page.js: the pane in front, the book over it): Play waits while the pattern is not, and goes on when it is. */
+  function sightChanged() {
+    if (!seen()) { if (play && play.kind === 'go' && !deps.isDecomposing()) waitNow(); return; }
+    if (!held) return;
+    const h = held;
+    held = null;
+    if (!h.q) { goOn(true, h.until, h.speed); return; }
+    play = h.q;
+    syncGo();
+    deps.request();
+  }
+
+  /**
+   * Play as it was asked for (asked), taken up again after a change of the page: another surface, another chart, an
+   * address that says play=1. It goes on at once where the pattern is in sight, and waits for it where it is not.
+   * Says whether it goes.
+   */
+  function takeUp({ until = Infinity, speed = 0 } = {}) {
+    if (deps.isStill() || deps.isDecomposing() || !deps.getModel()) return false;
+    if (seen()) return goOn(true, until, speed);
+    held = { q: null, until, speed };
+    syncGo();
+    return false;
+  }
+
+  function goOn(on = !isOn(), until = Infinity, speed = 0) {
     if (!on) {
-      playPausedForBad = false;
-      if (play && play.kind === 'go') {
+      if (isOn()) {
         stopPlay();
         const slOff = deps.getSkipLog();
         if (slOff && typeof slOff.recordEvent === 'function') slOff.recordEvent('play', { to: 'off' });
@@ -1112,8 +1162,7 @@ export function createPlayController(deps) {
       return false;
     }
     const m = deps.getModel();
-    if (deps.isStill() || deps.isDecomposing() || !m || m.kind === 'B' || !deps.isShown2()) return false;
-    playPausedForBad = false;
+    if (deps.isStill() || !seen()) return false;
     stopPlay();
     deps.clearGlide();
     deps.unslide();
@@ -1235,7 +1284,7 @@ export function createPlayController(deps) {
   function stepPlay(t, dtMs = NaN) {
     const q = play;
     if (!q) return false;
-    if (!deps.isShown2() || deps.isDecomposing()) { stopPlay(); return false; }
+    if (!deps.isShown2() || deps.isDecomposing()) { if (q.kind === 'go' && !deps.isDecomposing()) waitNow(); else stopPlay(); return false; }
     const m = deps.getModel();
     const curAt = encode(m);
     const disc = deps.getDisc();
@@ -1410,11 +1459,16 @@ export function createPlayController(deps) {
 
   return {
     getPlay: () => play,
-    clearPlay: () => { play = null; lastStoppedLine = null; },
-    isPausedForBad: () => playPausedForBad,
-    setPausedForBad: (v) => { playPausedForBad = !!v; },
+    clearPlay: () => { play = null; held = null; lastStoppedLine = null; },
+    /** Play is on: it goes, or it waits for the pattern to be in sight. */
+    isOn,
+    isWaiting: () => !!held,
+    asked,
+    sightChanged,
+    takeUp,
     refreshSpeed: () => {
-      if (play && play.kind === 'go' && !play.customV) play.v = goSpeed();
+      const q = play && play.kind === 'go' ? play : held ? held.q : null;
+      if (q && !q.customV) q.v = goSpeed();
     },
     playSummary: () => (play ? {
       kind: play.kind,

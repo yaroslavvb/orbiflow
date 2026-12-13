@@ -23,6 +23,7 @@ import { tcInk } from './jets.js';
 
 const COLOR_COUNTS = [2, 3, 4, 5, 6, 7, 8], TIME_PARTS = [2, 3, 4, 5, 6, 8, 12];
 const PART_WORDS = { 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' };
+const partWord = (x) => PART_WORDS[x] || x + 'ths';
 const WHY_MS = 2600;   // (how long the card's line says why a gray count is gray, after a press on it)
 const LINE_MS = 2600;  // (how long a generator's picture stays that a finger brought up: nothing hovers on a touch screen)
 const FRACS = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/5': '⅕', '2/5': '⅖', '3/5': '⅗', '4/5': '⅘', '1/6': '⅙', '5/6': '⅚', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
@@ -54,6 +55,45 @@ export function setLabel(gens) {
   for (const g of gens) { const l = genLabel(g.what); count.set(l, (count.get(l) || 0) + 1); }
   // (a count before a label that begins with a number is said in a word: "two 2-fold rotations")
   return [...count].map(([l, c]) => (c > 1 ? `${/^\d/.test(l) && WORDS[c] ? WORDS[c] : c} ${l}s` : l)).join(' + ');
+}
+
+/**
+ * What a surface's group leaves open in the card's counts, from the relations of one set of its generators (`rows`, `k`
+ * of them; `one`: some set is a single generator). It is the same for each set, and under the sliders.
+ *   parts  the parts of the period to offer: the card's own; where none of those gives any generator an offset, with
+ *          them the least other that does (7•, whose one generator is a seventh of a turn); none where no part does
+ *   part   the least of them that does (0: none)
+ *   turn   the least count of colors that an offset turns (0: none). Where there is none nothing can be put on the
+ *          picture: a coloring by permutations alone has 60 kinds of copy at the least (the turns of 532, which permute
+ *          five cubes), and the page keeps 24 (TC_MAX_INDEX)
+ *   empty  the counts of colors that have no coloring of any sort. What moves four colors at most, or is one generator's
+ *          own, always leaves an offset behind it, so no such count under `turn` has any. From five colors on two
+ *          generators may do without, and the card does not say that there is none
+ */
+export function openingOf(rows, k, one = k < 2) {
+  const open = (x) => countOpen(rows, k, x), first = (list) => list.find(open) || 0;
+  let parts = TIME_PARTS;
+  if (!first(parts)) { const other = first([7, 9, 10, 11]); parts = other ? TIME_PARTS.concat([other]).sort((x, y) => x - y) : []; }
+  const turn = first(COLOR_COUNTS);
+  return { parts, part: first(parts), turn, empty: COLOR_COUNTS.filter((x) => x < turn && (x < 5 || one)) };
+}
+
+/**
+ * A half of the card while nothing is on there: what its line says, and whether that is all there is of it (`bare`:
+ * nothing can be set on this surface in any count). Found on 532, Sat 12 Dec 2026, whose group allows no offset at all:
+ * the card said that each generator can have one, over a row of counts that were all gray.
+ * `at`: what is open (openingOf), the count on show (`m` parts, `n` colors), whether that count gives some generator an
+ * offset (`here`), and whether the box of "Any permutation" is ticked (`generic`).
+ * (A generator, and not each of them: on 2223 the turn by a third has no offset in halves, and the other two have.)
+ */
+export function plainHalf(tab, at) {
+  const nothing = 'No offsets here';
+  if (!(tab === 'time' ? at.part : at.turn)) return { bare: true, note: nothing };
+  const say = (note) => ({ bare: false, note });
+  if (tab === 'time') return say(at.here ? 'A generator can play the picture later by a part of the period.' : `No offsets in ${partWord(at.m)} of the period on this surface.`);
+  if (at.empty.includes(at.n)) return say(`No coloring of this surface in ${at.n} colors.`);
+  if (at.generic && at.n >= at.turn) return say('A generator can permute the colors.');
+  return say(at.here ? 'A generator can move every color on by an offset.' : nothing);
 }
 
 /** A permutation typed in cycles, colours counted from 1: "(1 2)(3 4 5)", "(12)(345)", "e" or nothing. Null if it is not one of n colours. */
@@ -108,8 +148,9 @@ export function createTcDialog(deps) {
   if (!pop) return none;
   let open = false, tab = 'time', draft = null, armed = null, hover = -1, pinned = -1, lastKey = '', watch = 0, keptPerms = null, drag = null, moving = null;
   let pressing = false, owed = false, soon = [];   // (a pointer is down in the card; a look that waits for it to be let go; looks to come)
-  let view = null;      // what the card shows now: { sig, base, grp, sets, gens, rows, a, k, off (why nothing can be set, or '') }
+  let view = null;      // what the card shows now: { sig, base, grp, sets, gens, rows, a, k, off (why nothing can be set, or ''), and openingOf's }
   const openMemo = { key: '', at: new Map() };   // (which counts have anything to set, for the surface and set that are up)
+  let opening = { sig: '', of: null };           // (openingOf, kept by the surface)
   let whyNot = '', whyTimer = 0;   // (what a press on a gray count was told, for the moment the card's line says it)
 
   const mine = () => { const a = tcGet(), m = deps.getModel(); return m && a.sig && a.sig === tcSigOf(m) ? a : fresh(); };
@@ -123,18 +164,20 @@ export function createTcDialog(deps) {
     const sig = tcSigOf(m), base = deps.getBase(), a = mine();
     if (!base) return { sig, off: '', wait: true, sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m) };
     const grp = tcGroup(base);
-    if (!grp) return { sig, base, off: 'This surface has no generators to give offsets to.', sets: [], gens: [], rows: [], a, k: 0, n: 2, m: 2 };
-    const sets = tcGenSets(base), set = a.set < sets.length ? a.set : 0, gens = sets[set] || [];
     // (a surface with no symmetry at all, the sphere 1 or the rosette •, has a group of one element and nothing to set)
-    if (!gens.length) return { sig, base, off: 'This surface has no generators to give offsets to.', sets: [], gens: [], rows: [], a, k: 0, n: 2, m: 2 };
+    const bare = { sig, base, off: '', sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m), parts: [], part: 0, turn: 0, empty: [] };
+    if (!grp) return bare;
+    const sets = tcGenSets(base), set = a.set < sets.length ? a.set : 0, gens = sets[set] || [];
+    if (!gens.length) return bare;
     let off = '';
     if (m.st && m.st.colorSym) off = 'This surface has a coloring of its own.';
     // (the Jets' fluid cannot yet run on several copies of a piece that has a cusp or a funnel; the Clocks need no fluid)
     else if (!noFluid() && base.kind === 'H' && (base.hasFunnel || base.hasIdeal || (base.cusps && base.cusps.length))) off = 'Not yet on a surface with a cusp or a funnel.';
     const rows = tcRows(base, set), k = gens.length;
+    if (opening.sig !== sig) opening = { sig, of: openingOf(rows, k, sets.some((s) => s.length < 2)) };
+    const o = opening.of;
     // (the count the card shows where none is chosen yet: the least that gives some generator an offset to take)
-    const least = (list) => list.find((n) => gens.some((_, i) => offsetsOpen(rows, k, n, i).length > 1)) || list[0];
-    return { sig, base, grp, sets, set, gens, rows, a, k, off, n: a.n > 1 ? a.n : least(COLOR_COUNTS), m: a.m > 1 ? a.m : least(TIME_PARTS) };
+    return { sig, base, grp, sets, set, gens, rows, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
   }
 
   /** Put an assignment on (the fields given replace this surface's). */
@@ -214,28 +257,33 @@ export function createTcDialog(deps) {
     const setKey = v.sig + '|' + (v.set || 0);
     if (openMemo.key !== setKey) { openMemo.key = setKey; openMemo.at = new Map(); }
     const hasSet = (cnt) => { if (dis || !v.k) return true; if (!openMemo.at.has(cnt)) openMemo.at.set(cnt, countOpen(v.rows, v.k, cnt)); return openMemo.at.get(cnt); };
-    const partWord = (x) => PART_WORDS[x] || x + 'ths';
     const plainTime = !a.time.some((x) => x % a.m), plainColor = a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n);
+    // (the half that is open, while nothing is on there: a surface on which nothing can be set says so, and shows
+    //  nothing to set. What an address has put on all the same is shown as ever, and can be cleared.)
+    const plainHere = tab === 'time' ? plainTime : plainColor, waits = !!draft && tab === 'color';
+    const half = dis || !plainHere || waits ? null : plainHalf(tab, { ...v, here: hasSet(tab === 'time' ? m : n), generic: a.generic });
+    const bare = !!half && half.bare;
     let h = '';
     h += `<div class="tc-head"><span class="tc-grip" aria-hidden="true" title="Drag to move the card"></span><div class="tc-tabs" role="tablist" aria-label="Time or color">`
       + `<button type="button" class="tc-tab" role="tab" id="tc-tab-time" data-act="tab" data-tab="time" aria-selected="${tab === 'time'}" aria-controls="tc-panel" tabindex="${tab === 'time' ? 0 : -1}">Time${plainTime ? '' : '<i class="tc-on" aria-hidden="true"></i>'}</button>`
       + `<button type="button" class="tc-tab" role="tab" id="tc-tab-color" data-act="tab" data-tab="color" aria-selected="${tab === 'color'}" aria-controls="tc-panel" tabindex="${tab === 'color' ? 0 : -1}">Color${plainColor ? '' : '<i class="tc-on" aria-hidden="true"></i>'}</button></div>`
       + `<button class="btn-icon tc-shut" type="button" id="tc-close" data-act="close" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>`;
     h += `<div class="tc-panel" id="tc-panel" role="tabpanel" aria-labelledby="tc-tab-${tab}">`;
-    if (tab === 'time') {
-      const parts = TIME_PARTS.includes(m) ? TIME_PARTS : TIME_PARTS.concat([m]).sort((x, y) => x - y);
+    if (bare) { /* (no count to choose, and no generator to set) */ } else if (tab === 'time') {
+      const list = dis || !v.parts.length ? TIME_PARTS : v.parts, parts = list.includes(m) ? list : list.concat([m]).sort((x, y) => x - y);
       h += `<div class="tc-row"><span class="tc-lab" id="tc-m-lab">Period ÷</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-m-lab">${chipsHtml('m', -1, parts, m, String, (x) => `Offsets in ${partWord(x)} of the period`, dis, null, (x) => (hasSet(x) ? '' : `No offsets in ${partWord(x)} of the period on this surface`))}</span></div>`;
     } else {
-      // (no count of colours is gray: one that no generator can turn on by an offset can still be set with "Any permutation")
-      h += `<div class="tc-row"><span class="tc-lab" id="tc-n-lab">Colors</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-n-lab">${chipsHtml('n', -1, COLOR_COUNTS, n, String, (x) => `${x} colors`, dis)}</span></div>`;
+      // (a count that no generator can turn on by an offset can still be set with "Any permutation"; one that has no
+      //  coloring of either sort, as two colors have none on 333, is gray, as a part of the period is that no offset fits)
+      h += `<div class="tc-row"><span class="tc-lab" id="tc-n-lab">Colors</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-n-lab">${chipsHtml('n', -1, COLOR_COUNTS, n, String, (x) => `${x} colors`, dis, null, (x) => (v.empty.includes(x) ? `No coloring of this surface in ${x} colors` : ''))}</span></div>`;
     }
-    if (v.sets.length > 1) {
+    if (v.sets.length > 1 && !bare) {
       h += `<div class="tc-row tc-sets"><span class="tc-lab" id="tc-sets-lab">Generators</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-sets-lab">`
         + v.sets.map((s, i) => `<button type="button" class="tc-chip tc-setchip" role="radio" aria-checked="${i === v.set}" tabindex="${i === v.set ? 0 : -1}" data-act="set" data-val="${i}"${dis ? ' disabled' : ''} title="${i ? 'A smaller set that gives the same group' : 'The standard set'}">${esc(setLabel(s))}</button>`).join('')
         + `</span></div>`;
     }
-    h += `<div class="tc-gens" role="group" aria-label="The generators">`;
-    v.gens.forEach((g, i) => {
+    if (!bare) h += `<div class="tc-gens" role="group" aria-label="The generators">`;
+    if (!bare) v.gens.forEach((g, i) => {
       const name = nameOf(g, v.set), lab = genLabel(g.what);
       const head = `<span class="tc-name">${esc(name)}</span><span class="tc-what">${esc(lab)}</span>`;
       const cls = `tc-gen${i === pinned ? ' pinned' : ''}`;
@@ -250,26 +298,26 @@ export function createTcDialog(deps) {
         h += `<div class="${cls} tc-gen-perm" data-gen="${i}">${head}<input class="tc-cyc" type="text" data-act="cyc" data-gen="${i}" value="${esc(permCycles(p))}" spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="The permutation of ${esc(name)}, in cycles"${dis ? ' disabled' : ''}>${wiresHtml(i, p, n, name)}</div>`;
       }
     });
-    h += `</div>`;
-    if (tab === 'color') h += `<label class="tc-any"><input type="checkbox" id="tc-generic" data-act="generic"${a.generic ? ' checked' : ''}${dis ? ' disabled' : ''}><span>Any permutation</span></label>`;
+    if (!bare) h += `</div>`;
+    if (tab === 'color' && !bare) h += `<label class="tc-any"><input type="checkbox" id="tc-generic" data-act="generic"${a.generic ? ' checked' : ''}${dis ? ' disabled' : ''}><span>Any permutation</span></label>`;
     h += `</div>`;
     // what the card has to say: why nothing can be set; a set of permutations that does not fit yet; what the fluid's
     // builder said; and, where nothing is on, what the rows are for
     let note = '', tone = '';
-    const plainHere = tab === 'time' ? plainTime : plainColor;
     if (v.wait) note = 'One moment: the Jets are getting ready.';
     else if (v.off) { note = v.off; tone = 'warn'; }
+    else if (bare) note = half.note;
     else if (whyNot) note = whyNot + '.';   // (a gray count was pressed: why it is gray, for a moment)
     else if (draft && tab === 'color') { note = 'Not on the picture yet: ' + draft.bad + '.'; tone = 'warn'; }
     else if (info.sig === v.sig && info.problem && !tcIsPlain(a)) { note = info.problem; tone = 'warn'; }
-    else if (plainHere) note = !v.k ? '' : tab === 'time' ? 'Each generator can play the picture later by a part of the period.' : a.generic ? 'Each generator can permute the colors.' : 'Each generator can move every color on by an offset.';
+    else if (half) note = half.note;
     else if (info.sig === v.sig && info.index > 1) {
       note = noFluid()
         ? `Index ${info.index}: ${info.index} kinds of copy of the surface’s piece. One period is ${TC_PERIOD} s.`
         : `Index ${info.index}: the fluid runs on ${info.index} copies of the surface’s piece. One period is ${TC_PERIOD} s.`;
     }
     h += `<div class="tc-foot"><p class="tc-note${tone ? ' ' + tone : ''}" id="tc-note" role="status">${esc(note)}</p>`
-      + `<button type="button" class="tc-key" data-act="none"${plainHere && !(draft && tab === 'color') ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time' : 'No coloring'}">Clear</button></div>`;
+      + (bare ? '' : `<button type="button" class="tc-key" data-act="none"${plainHere && !waits ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time' : 'No coloring'}">Clear</button>`) + `</div>`;
     pop.innerHTML = h;
     if (keep) {
       let el = null;

@@ -390,7 +390,6 @@ export function installSigFieldAndPad({ $, getModel, load, surfaceForBad, playCt
     if (pad && !pad.hidden && performance.now() - padDown < 600 && (!ev.relatedTarget || pad.contains(ev.relatedTarget))) { setTimeout(() => { if (!pad.hidden && document.activeElement !== field) refocus(); }, 0); return; }
     fresh = false;
     if (pad) endPad();
-    playCtrl.setPausedForBad(false);
     if (typed) { typed = false; surfaceForBad(); }
     const m = getModel();
     if (field.value.trim() || !m) return;
@@ -594,7 +593,7 @@ export function createCatalogAndBook(deps) {
   };
 }
 
-export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, hush, goOn }) {
+export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, goOn }) {
   function shareLink() {
     const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1');
     parts.push('play=1');
@@ -612,7 +611,7 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
   if (key) {
     key.hidden = still;
     let holdTimer = 0, heldOpen = false;
-    const openPath = () => { clearTimeout(holdTimer); holdTimer = 0; if (pathPop.isOpen()) return; hush(); pathPop.open(); };
+    const openPath = () => { clearTimeout(holdTimer); holdTimer = 0; if (pathPop.isOpen()) return; pathPop.open(); };
     key.addEventListener('pointerdown', (ev) => {
       heldOpen = false;
       if (ev.button !== 0 || pathPop.isOpen()) return;
@@ -624,9 +623,10 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
     key.addEventListener('contextmenu', (ev) => { ev.preventDefault(); heldOpen = ev.button === 0 || heldOpen; openPath(); });
     key.addEventListener('click', (ev) => {
       if (heldOpen) { heldOpen = false; ev.preventDefault(); return; }
-      const wasPlaying = !!(playCtrl.getPlay && playCtrl.getPlay());
-      hush(); goOn();
-      const nowPlaying = !!(playCtrl.getPlay && playCtrl.getPlay());
+      const isPlaying = () => !!playCtrl.getPlay() || playCtrl.isOn();
+      const wasPlaying = isPlaying();
+      goOn();
+      const nowPlaying = isPlaying();
       if (!wasPlaying && !nowPlaying) {
         let sig = '';
         try {
@@ -1094,6 +1094,8 @@ export function installPageInputListeners(deps) {
     marksOn,
     load,
     centre,
+    figureAlone,
+    resetFigure,
     movePattern,
     settleAll,
     panePush,
@@ -1292,8 +1294,9 @@ export function installPageInputListeners(deps) {
     if (res === false || fullAddress() === beforeAddr) emitNoop('cut', 'cannot-cut');
   });
   $('startover').addEventListener('click', () => load(makeModel(sigOf(getModel()))));
-  $('reset3').addEventListener('click', () => { const z = getZipView(); if (z && z.isOpen()) z.resetView(); else stage.resetView(); });
-  $('reset2').addEventListener('click', centre);
+  // (the round arrow puts back what is in front: the pattern to the middle, the figure to the view it opens with)
+  $('reset3').addEventListener('click', resetFigure);
+  $('reset2').addEventListener('click', () => { if (figureAlone()) resetFigure(); else centre(); });
   if (zipOpenBtn) zipOpenBtn.addEventListener('click', () => {
     const z = getZipView();
     if (z && z.isOpen()) { z.close(); return; }
@@ -1406,7 +1409,7 @@ export function installPageInputListeners(deps) {
       else return;
       ev.preventDefault();
     } else if (ev.key === '0' || ev.key === 'Home') {
-      if (surfActive) stage.resetView();
+      if (surfActive) resetFigure();
       else if (isShown2()) centre();
       else return;
       ev.preventDefault();

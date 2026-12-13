@@ -34,6 +34,7 @@ function makeControllerFor(sig, overrides = {}) {
   let sphereChart = overrides.sphereChart || 'globe';
   const moves = [];
   const turns = [];
+  const sight = { shown: true, covered: false, cutting: false, still: false, events: [] };
   const ctrl = createPlayController({
     getModel: () => m,
     getChartKind: () => chartKind,
@@ -45,9 +46,10 @@ function makeControllerFor(sig, overrides = {}) {
     isRosette: (mod) => !!(mod && mod.st && mod.st.rosette),
     isFrieze: (mod) => !!(mod && mod.st && mod.st.frieze),
     activeEuclidChart: () => overrides.euclidChart || 'plane',
-    isShown2: () => true,
-    isDecomposing: () => false,
-    isStill: () => false,
+    isShown2: () => sight.shown,
+    isCovered: () => sight.covered,
+    isDecomposing: () => sight.cutting,
+    isStill: () => sight.still,
     isInTick: () => false,
     getDisc: () => ({ stop() {}, hasHand: () => false, moving: () => false }),
     getPaneState: () => ({ paneOn: false, paneB: null, setPaneB() {} }),
@@ -55,7 +57,7 @@ function makeControllerFor(sig, overrides = {}) {
     getGone: () => gone,
     resetGone: () => { gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; },
     resetHome: () => {},
-    getSkipLog: () => null,
+    getSkipLog: () => ({ recordEvent: (name, d) => sight.events.push([name, d.to]), recordAction() {} }),
     getGoBtn: () => null,
     orderAt: (f) => (m.st && m.st.orders && m.st.orders[f]) || 0,
     playable: () => null,
@@ -85,6 +87,8 @@ function makeControllerFor(sig, overrides = {}) {
     turns,
     setChartKind: (c) => { chartKind = c; },
     setSphereChart: (c) => { sphereChart = c; },
+    setModel: (s) => { m = makeModel(parseSignature(s)); },
+    sight,
   };
 }
 
@@ -127,6 +131,100 @@ test('handOnPlay keeps continuous go play alive and marks H resync while stoppin
   const pl = ctrl.getPlay();
   assert.ok(pl && pl.kind === 'go' && pl.resync === true);
   ctrl.stopPlay();
+});
+
+// Principle 5, a choice is sticky: "if I start the play animation, that control should be sticky" (Fri 4 Dec 2026,
+// 18:04), "the play should continue playing even if I interact with it" (Sun 6 Dec 2026, 18:40). Until Sat 12 Dec 2026
+// the first frame drawn without the pattern stopped it: a look at the Surface and back, and it was off.
+const KINDS = ['3333', '23i', '∗237', '632', 'o', '∗442', '∗∞∞', '∞∞', '5.', '532', '∗225', '1'];
+test(`Play waits while the pattern is out of sight and goes on from where it stood, on the same line, at the same pace (${KINDS.length} surfaces, two ways to hide it)`, () => {
+  for (const sig of KINDS) {
+    for (const hide of ['shown', 'covered']) {
+      const { ctrl, moves, turns, sight } = makeControllerFor(sig), away = (on) => { if (hide === 'shown') sight.shown = !on; else sight.covered = on; ctrl.sightChanged(); };
+      const t0 = 1000, ms = 1000 / 60, steps = () => moves.length + turns.length;
+      assert.equal(ctrl.goOn(true, Infinity, 0.9), true, sig);
+      for (let i = 0; i < 12; i++) ctrl.stepPlay(t0 + i * ms, ms);
+      const was = ctrl.getPlay(), at = { done: was.done, v: was.v, F: was.F, t: was.t, axis: was.axis }, n = steps();
+      assert.ok(at.done > 0 && ctrl.isOn() && !ctrl.isWaiting());
+      away(true);
+      assert.equal(ctrl.getPlay(), null, `${sig}: nothing goes while it waits`);
+      assert.equal(ctrl.isOn() && ctrl.isWaiting(), true, `${sig}: and Play is on`);
+      for (let i = 0; i < 40; i++) assert.equal(ctrl.stepPlay(t0 + 300 + i * ms, ms), false);
+      assert.equal(steps(), n, `${sig}: the pattern stands still`);
+      away(false);
+      const now = ctrl.getPlay();
+      assert.equal(now, was, `${sig}: the same slide`);
+      assert.deepEqual({ done: now.done, v: now.v, F: now.F, t: now.t, axis: now.axis }, at, `${sig}: from the same place, at the same pace`);
+      assert.equal(ctrl.isWaiting(), false);
+      ctrl.stepPlay(t0 + 4000, ms);
+      assert.ok(Math.abs(ctrl.getPlay().done - at.done - at.v / 60) < 1e-6, `${sig}: its first step is one frame's (${ctrl.getPlay().done - at.done})`);
+      // (the record of the presses knows one press and no stop)
+      assert.deepEqual(sight.events.filter((e) => e[0] === 'play'), [['play', 'on']], sig);
+    }
+  }
+});
+
+test('a frame drawn without the pattern sets Play aside too; pressed while it waits, Play is off and stays off; and the next press takes its line up again', () => {
+  const { ctrl, sight } = makeControllerFor('3333');
+  ctrl.goOn(true);
+  for (let i = 0; i < 5; i++) ctrl.stepPlay(1000 + i * 16.67, 16.67);
+  const F = ctrl.getPlay().F.slice();
+  sight.shown = false;
+  assert.equal(ctrl.stepPlay(1100, 16.67), false);
+  assert.ok(ctrl.isWaiting() && ctrl.isOn());
+  assert.equal(ctrl.goOn(), false);                                         // (the key, pressed)
+  assert.ok(!ctrl.isOn() && !ctrl.isWaiting() && ctrl.getPlay() === null);
+  assert.deepEqual(sight.events.map((e) => e.join(' ')), ['play on', 'play off']);
+  sight.shown = true;
+  ctrl.sightChanged();
+  assert.ok(!ctrl.isOn() && ctrl.getPlay() === null, 'the pattern back in front does not start it');
+  assert.equal(ctrl.goOn(), true);
+  assert.ok(ctrl.getPlay().F.every((x, i) => Math.abs(x - F[i]) < 1e-9), 'the line it stopped on');
+});
+
+test('another surface, another chart or an address meanwhile: Play goes on there, at the pace it was asked for, once the pattern is in sight', () => {
+  const rig = makeControllerFor('3333'), { ctrl, sight } = rig;
+  ctrl.goOn(true, 12, 1.8);
+  for (let i = 0; i < 5; i++) ctrl.stepPlay(1000 + i * 16.67, 16.67);
+  for (const sig of ['632', '235', '3333']) {                                // (the slide that went on, and then one that never began)
+    sight.shown = false; ctrl.sightChanged();
+    const ask = ctrl.asked();
+    assert.deepEqual(ask, { until: 12, speed: 1.8 });
+    ctrl.clearPlay();                                                       // (as the page puts another surface up)
+    rig.setModel(sig);
+    assert.equal(ctrl.takeUp(ask), false);
+    assert.ok(ctrl.isWaiting() && ctrl.isOn() && ctrl.getPlay() === null);
+    assert.deepEqual(ctrl.asked(), ask);
+    sight.shown = true; ctrl.sightChanged();
+    const q = ctrl.getPlay();
+    assert.ok(q && q.kind === 'go' && q.done === 0 && q.v === 1.8 && q.until === 12 && !ctrl.isWaiting(), sig);
+    ctrl.stepPlay(2000, 16.67);
+  }
+  // (a bad orbifold between two surfaces has no pattern to slide: it waits there too)
+  const ask = ctrl.asked();
+  ctrl.clearPlay(); rig.setModel('23');
+  assert.equal(ctrl.takeUp(ask), false);
+  assert.ok(ctrl.isWaiting());
+  const ask2 = ctrl.asked();
+  ctrl.clearPlay(); rig.setModel('433');
+  assert.equal(ctrl.takeUp(ask2), true);
+  assert.equal(ctrl.getPlay().v, 1.8);
+});
+
+test('nothing waits where Play cannot go: a reader who asks for less motion, the scissors on', () => {
+  for (const why of ['still', 'cutting']) {
+    const { ctrl, sight } = makeControllerFor('632');
+    sight[why] = true;
+    sight.shown = false;
+    assert.equal(ctrl.takeUp({}), false);
+    assert.ok(!ctrl.isOn() && !ctrl.isWaiting(), why);
+  }
+  // (and the scissors stop a slide that goes, as they always have)
+  const { ctrl, sight } = makeControllerFor('3333');
+  ctrl.goOn(true);
+  sight.cutting = true;
+  assert.equal(ctrl.stepPlay(1000, 16.67), false);
+  assert.ok(!ctrl.isOn());
 });
 
 test('carryPlay rotates flat Euclidean direction vector when pattern rotates', () => {

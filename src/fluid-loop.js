@@ -170,7 +170,7 @@ function paintPtDist(kind, a, b) {
  *   getProgramme()?   what the Jets' engine is fed while getPrintKind() says `jets`: `jets` (where there is none),
  *                     or `waves`, the Ripples print (waves.js), which has the Jets' place on the page and a renderer
  *                     of its own (waves-gl.js): the engine rests
- *   getDisc(), hush(), hitAt(p, unit), choose(item), promote(item)
+ *   getDisc(), hitAt(p, unit), choose(item), promote(item)
  *   onSetPrint(kind), onPaneOff(), request(reason?), perf?
  */
 export function createFluidLoop(deps) {
@@ -1379,7 +1379,6 @@ export function createFluidLoop(deps) {
   }
 
   function onPaintStart(at, pointerId, localXY, t) {
-    if (deps.hush) deps.hush();
     // (a stroke of this pointer whose colour has not come yet will not wait for it behind a new one)
     const before = paintHue.get(pointerId);
     if (before && before.pick) pickDone(pointerId, before, null);

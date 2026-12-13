@@ -36,10 +36,12 @@ export const SPHERE_CHART_IDS = {
 
 const SPHERE_CHART_BY_ID = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
 
+// (a view's name has a capital for its first letter and for a person's name, and no other: in chart.js and
+// euclid-chart.js as here. test/views-note.test.js)
 export const SPHERE_CHART_NAMES = {
-  globe: '3D Globe',
+  globe: '3D globe',
   stereo: 'Stereographic',
-  peirce: 'Peirce Quincuncial',
+  peirce: 'Peirce quincuncial',
   projdisc: 'Projective disc',
   lambert: 'Equal-area disc',
 };

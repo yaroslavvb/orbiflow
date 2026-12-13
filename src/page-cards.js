@@ -150,7 +150,7 @@ export function buildCards(deps) {
       ? 'No cuts: this mirror polygon is rigid.'
       : feats.length <= 3
       ? 'No cuts: a pair of pants has no shape to change.'
-      : 'No cuts yet. Each cut you make gets a card here, with its Length and its Twist.';
+      : 'No cuts yet';
     box.appendChild(p); buildFeats(deps); return;
   }
   const shownDots = new Set();

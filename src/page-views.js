@@ -314,7 +314,7 @@ export function createViewsUI(deps) {
     const tabP = deps.getTabPatternEl();
     if (tabP) {
       tabP.title = !m || m.kind === 'H'
-        ? `The pattern, in the ${CHART_NAMES[chartKind].toLowerCase()}`
+        ? `The pattern, in the ${CHART_NEXT[chartKind]}`
         : m.kind === 'S'
           ? (sphereChart === 'peirce' ? 'The pattern, on the Peirce quincuncial map' : sphereChart === 'stereo' ? 'The pattern, in stereographic projection' : sphereChart === 'projdisc' ? 'The pattern, in the projective disc' : sphereChart === 'lambert' ? 'The pattern, in the equal-area disc' : 'The pattern, on the 3D globe')
           : m.kind === 'B' ? 'Holonomy obstruction diagram'

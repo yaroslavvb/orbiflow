@@ -55,9 +55,9 @@ test('SPHERE_CHARTS, SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, normSphereCh
   assert.deepEqual(SPHERE_NONCENTRO_CHARTS, ['globe', 'stereo', 'peirce', 'lambert']);
   assert.deepEqual(SPHERE_CHARTS, ['globe', 'stereo', 'peirce', 'projdisc', 'lambert']);
   assert.deepEqual(SPHERE_CHART_IDS, { globe: 0, stereo: 1, peirce: 2, projdisc: 3, lambert: 4 });
-  assert.equal(SPHERE_CHART_NAMES.globe, '3D Globe');
+  assert.equal(SPHERE_CHART_NAMES.globe, '3D globe');
   assert.equal(SPHERE_CHART_NAMES.stereo, 'Stereographic');
-  assert.equal(SPHERE_CHART_NAMES.peirce, 'Peirce Quincuncial');
+  assert.equal(SPHERE_CHART_NAMES.peirce, 'Peirce quincuncial');
   assert.equal(SPHERE_CHART_NAMES.projdisc, 'Projective disc');
   assert.equal(SPHERE_CHART_NAMES.lambert, 'Equal-area disc');
   assert.equal(defaultSphereChart(), 'globe');

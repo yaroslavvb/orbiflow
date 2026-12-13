@@ -6,10 +6,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { VIEW_SAYS, SAYS_MOST, viewFamily, viewRows, viewsHead } from '../src/views-note.js';
-import { CHART_TIPS, CHART_SAYS, SPHERE_CHART_TIPS, SPHERE_CHART_SAYS, nextSphereChart, createViewsUI } from '../src/page-views.js';
+import { CHART_TIPS, CHART_SAYS, CHART_NEXT, SPHERE_CHART_TIPS, SPHERE_CHART_SAYS, SPHERE_CHART_NEXT, nextSphereChart, createViewsUI } from '../src/page-views.js';
 import { CHARTS, CHART_NAMES, chartGeom, project } from '../src/chart.js';
 import { SPHERE_CHARTS, SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, SPHERE_CHART_NAMES, sphereChartGeom, projectSphere, s2ToPeirce, peirceToS2, peirceConformalScale, PEIRCE_K } from '../src/sphere-chart.js';
-import { euclidChartsFor, euclidChartName, euclidChartGeom, projectEuclid, RING_KAPPA } from '../src/euclid-chart.js';
+import { euclidChartsFor, euclidChartName, euclidChartNext, euclidChartGeom, projectEuclid, RING_KAPPA } from '../src/euclid-chart.js';
 
 /** Each family's views, as the key at the top goes through them, and their names as that key says them. */
 const FAMILIES = {
@@ -58,6 +58,25 @@ test('view selector entries carry clean labels only with empty descriptions (12:
   const pageViewsSrc = fs.readFileSync(new URL('../src/page-views.js', import.meta.url), 'utf8');
   assert.ok(!pageViewsSrc.includes("mk('span', 'views-says'"), 'page-views.js must not render .views-says description paragraphs');
   assert.ok(!pageViewsSrc.includes('Tap one to put it in front'), 'page-views.js must not render verbose header subtitle');
+});
+
+// (found on Sat 12 Dec 2026: "3D Globe" and "Peirce Quincuncial" stood in one list's place and "Flat plane" in another's)
+test('a view\'s name has a capital for its first letter and for a person\'s name, and no other, in every family', () => {
+  const PERSONS = ['Poincaré', 'Klein', 'Riemann', 'Peirce'];
+  const low = (w) => PERSONS.includes(w) || /^\d/.test(w) || (w === w.toLowerCase() && !PERSONS.some((p) => p.toLowerCase() === w));
+  const words = (name) => name.split(/[\s-]+/);
+  const alone = (name) => { const [w, ...rest] = words(name); return (/^\d/.test(w) || (w[0] === w[0].toUpperCase() && w.slice(1) === w.slice(1).toLowerCase())) && rest.every(low); };
+  const said = [];
+  for (const [f, { ids, nameOf }] of Object.entries(FAMILIES)) for (const id of ids) {
+    said.push(nameOf(id));
+    assert.ok(alone(nameOf(id)), `${f}/${id}: "${nameOf(id)}"`);
+    // (and as a sentence says it: "The pattern, in the upper half-plane")
+    const inLine = f === 'H' ? CHART_NEXT[id] : f === 'S' ? SPHERE_CHART_NEXT[id] : euclidChartNext(id, f);
+    assert.ok(words(inLine).every(low), `${f}/${id}, in a sentence: "${inLine}"`);
+  }
+  for (const tip of [...Object.values(CHART_TIPS), ...Object.values(SPHERE_CHART_TIPS)]) assert.ok(alone(tip), `the tip "${tip}"`);
+  assert.equal(said.length, 14);
+  assert.deepEqual(said.slice(0, 6), ['Poincaré disc', 'Upper half-plane', 'Klein disc', '3D globe', 'Stereographic', 'Peirce quincuncial']);
 });
 
 test('viewRows: the key\'s order and the key\'s names, with one row in front', () => {
