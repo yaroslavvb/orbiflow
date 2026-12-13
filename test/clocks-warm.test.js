@@ -127,10 +127,14 @@ for (const chart of ['disc', 'klein', 'uhp', 'plane']) {
 for (const chart of ['disc', 'klein', 'uhp']) {
   test(`Clocks ${chart} also prepares the shutter beneath labels`, t => {
     const { gl, sync, run, view } = setup(t, '222x', chart);
+    // (with the marks on too: they go into the mesh's own target, so a marked picture's first drag makes the same things.
+    // Until Sun 13 Dec 2026 it was not prepared, and made them in its hand: a program, a buffer and a texture of the window)
     sync({ names: ['A'], marks: true }); run(); run();
-    assert.equal(gl.calls.draws, 0);
+    const batches = view.state().dots >= CLOCK_DOT_BATCH ? 2 : 1;
+    assert.equal(gl.calls.draws, batches);
+    assert.deepEqual([gl.calls.links, gl.calls.sizes.length], [1, 1]);
     sync({ names: ['A'] }); run(); run();
-    assert.equal(gl.calls.draws, view.state().dots >= CLOCK_DOT_BATCH ? 2 : 1);
+    assert.deepEqual([gl.calls.links, gl.calls.sizes.length], [1, 1], 'and nothing is made again for the bare one');
   });
 }
 
@@ -159,7 +163,7 @@ for (const [sig, chart] of [['222x', 'disc'], ['222x', 'klein'], ['222x', 'uhp']
 
 test('Clocks cancels idle work for an overlay, new gesture, resize or print change', t => {
   const { gl, disc, prepareMeshTarget, sync, view, run } = setup(t, '*442', 'plane');
-  for (const opts of [{ marks: true }, { preview: {} }, { names: ['x'] }, { over: true }, { rest: false },
+  for (const opts of [{ preview: {} }, { names: ['x'] }, { over: true }, { rest: false },
     { sel: { cuts: new Set([1]) } }, { scene: { funnels: [{}] } }, { motion: {} }, { chart: 'ring' }]) {
     sync(opts); run();
   }
@@ -179,11 +183,16 @@ test('the sphere shutter stays hidden while warming and reuses its context and t
   assert.deepEqual(lenses, [sphere.canvas]);
   assert.equal(sphere.canvas.hidden, true);
   assert.equal(view.state().baked, false);
-  assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 1, uploads: 1 });
+  // (two textures of the picture's size: the mesh's and the one a fast turn's second pass reads. Made in the turn, the
+  // second took Safari 25 ms on his laptop, Sun 13 Dec 2026)
+  assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 1, uploads: 2 });
   sync({ rest: false, motion: { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } } });
   assert.equal(view.state().shutter, 'own');
   assert.equal(sphere.canvas.hidden, false);
-  assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 3, uploads: 1 });
+  assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 3, uploads: 2 });
+  sync({ rest: false, motion: { kind: 'S', open: 1/60, omega: { wx: 7, wy: 0, wz: 0, radPerSec: 7 } } });
+  assert.equal(view.shutterPasses(), 2);
+  assert.equal(sphere.calls.uploads, 2, 'a fast turn makes nothing either');
   assert.equal(lenses.length, 1);
 });
 
@@ -254,11 +263,11 @@ for (const [sig, chart, motion] of [
     assert.equal(gl.calls.links, 0);
     assert.deepEqual(lenses, [sphere.canvas]);
     assert.equal(sphere.canvas.hidden, true);
-    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 1, uploads: 1 });
+    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 1, uploads: 2 });
     sync({ rest: false, motion });
     assert.equal(view.state().shutter, 'own');
     assert.equal(sphere.canvas.hidden, false);
-    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 3, uploads: 1 });
+    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 3, uploads: 2 });
   });
 }
 

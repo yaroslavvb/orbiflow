@@ -127,8 +127,10 @@ export function createInkPen() {
   const proxy = { push: (...a) => tape.push(...a) };
   wayOn(pen, proxy);
   pen.beginPath = () => { tape.push(BEGIN); };
-  pen.fill = (p = null) => { tape.push(FILL, p && p.way ? p : null, typeof p === 'string' ? p : ''); };
-  pen.stroke = (p = null) => { tape.push(STROKE, p); };
+  // (a path of the browser's own cannot be read: it goes to a canvas as it is)
+  const closed = (name, a) => { plain = false; tape.push(OTHER, name, a); };
+  pen.fill = (p = null, ...rest) => { if (p && !p.way) closed('fill', [p, ...rest]); else if (rest.length) closed('fill', [p, ...rest]); else tape.push(FILL, p); };
+  pen.stroke = (p = null) => { if (p && !p.way) closed('stroke', [p]); else tape.push(STROKE, p); };
   pen.clip = () => { tape.push(CLIP); };
   pen.save = () => { tape.push(SAVE); };
   pen.restore = () => { tape.push(RESTORE); };
@@ -136,7 +138,7 @@ export function createInkPen() {
   pen.transform = (...m) => { tape.push(TRANSFORM, m); };
   for (const name of OTHERS) pen[name] = (...a) => { plain = false; tape.push(OTHER, name, a); };
 
-  const sizes = [2, 2, 0, 6, 4, 4, 0, 2, 1, 0, 0, 0, 1, 1, 2, 2];
+  const sizes = [2, 2, 0, 6, 4, 4, 0, 1, 1, 0, 0, 0, 1, 1, 2, 2];
   pen.start = () => { tape = []; plain = true; return pen; };
   pen.empty = () => !tape.length;
   pen.plain = () => plain;
@@ -149,8 +151,7 @@ export function createInkPen() {
         if (op === SET) g[t[i]] = t[i + 1];
         else if (op === OTHER) g[t[i]](...t[i + 1]);
         else if (op === TRANSFORM) g.transform(...t[i]);
-        else if (op === FILL) { const a = []; if (t[i]) a.push(real(t[i])); if (t[i + 1]) a.push(t[i + 1]); g.fill(...a); }
-        else if (op === STROKE) { if (t[i]) g.stroke(real(t[i])); else g.stroke(); }
+        else if (op === FILL || op === STROKE) { if (t[i]) g[NAMES[op]](real(t[i])); else g[NAMES[op]](); }
         else g[NAMES[op]](...t.slice(i, i + n));
         i += n;
       }
@@ -241,7 +242,7 @@ export function createInkPen() {
         if (way[0].ring) st.clip = way[0].ring;                // (a box is the picture's own edge)
       } else if (op === FILL || op === STROKE) {
         const p = tape[i], list = p ? subpaths(p.way, st.m) : way, c = packed(op === FILL ? st.fillStyle : st.strokeStyle);
-        if (!list || c === null || (op === FILL && tape[i + 1])) return false;
+        if (!list || c === null) return false;
         if (c >>> 24) for (const s of list) if (op === FILL) { if (!face(s, c)) return false; } else stroke(s, c);
       } else return false;
       i += n;
