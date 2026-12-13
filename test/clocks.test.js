@@ -26,6 +26,8 @@ import {
   frameAt, outFrom, seenFrom, roomAt, roomiest, wallDist, pieceRays, openAngle, ROOM_RAYS, ROOM_OPEN, CLOCK_PERIOD, CLOCK_FILL, CLOCK_SPHERE_MOST, CLOCK_HYP_MOST,
 } from '../src/clocks.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
+import { attachFastStepUpPacer } from '../src/loop.js';
+import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -611,7 +613,8 @@ test('a retained neighbourhood follows the camera, keeps the phase, and leaves p
 test('autonomous Clocks follow the display setting and leave motion, hidden panes and held time alone', async (t) => {
   const { createClocksView } = await import('../src/clocks-view.js');
   const timeline = { currentTime: 100 };
-  let tick, clears = 0, rate = '60hz', moving = false, visible = true;
+  let tick, clears = 0, moving = false, visible = true;
+  const pacer = attachFastStepUpPacer(createMotionPacer({ rate: '60hz' }));
   const ctx = { save() {}, restore() {}, setTransform() {}, beginPath() {}, fill() {}, moveTo() {}, lineTo() {},
     closePath() {}, arc() {}, bezierCurveTo() {}, stroke() {}, drawImage() {}, clearRect() { clears++; } };
   const layer = () => ({ getContext: () => ({ ...ctx, clearRect() {} }) });
@@ -629,7 +632,8 @@ test('autonomous Clocks follow the display setting and leave motion, hidden pane
   };
   const view = createClocksView({
     canvas: { getContext: () => ctx }, getModel: () => m, getBase: () => base, getPlan: () => null,
-    getDisc: () => disc, isShown: () => visible, paneAnimating: () => moving, getMotionRate: () => rate,
+    // (the page's one pacer says which frames are pictures, since Sat 12 Dec 2026; until then the Clocks had a rule of their own by the rate)
+    getDisc: () => disc, isShown: () => visible, paneAnimating: () => moving, pictureDue: (at) => pacer.step(at).draw,
   });
   view.setOn(true);
   const run = (hz, n, pane = '') => {
@@ -637,7 +641,7 @@ test('autonomous Clocks follow the display setting and leave motion, hidden pane
     for (let i = 0; i < n; i++) {
       timeline.currentTime += 1000 / hz;
       if (pane === 'first' && i % 2 === 0) view.sync();
-      tick();
+      tick(timeline.currentTime);
       if (pane === 'last' && i % 2 === 0) view.sync();
     }
     return clears - before;
@@ -645,9 +649,9 @@ test('autonomous Clocks follow the display setting and leave motion, hidden pane
   assert.equal(run(120, 120), 60);
   assert.equal(run(60, 60), 60);
   assert.equal(run(30, 30), 30);
-  rate = 'native';
+  pacer.setConfig({ rate: 'native' });
   assert.equal(run(120, 120), 120);
-  rate = '60hz';
+  pacer.setConfig({ rate: '60hz' });
   moving = true;
   for (const order of ['first', 'last']) assert.equal(run(120, 120, order), 60, order);
   moving = false;

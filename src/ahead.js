@@ -86,7 +86,7 @@ export function isFrameHandoverPending() {
 /** As requestAnimationFrame(cb), for a loop that draws: cb(t) runs straight after the frame of time t, not inside it. */
 export function requestFrame(cb) {
   if (restFrom > 0) { restedMs = performance.now() - restFrom; restFrom = 0; }
-  if (!on || !canDefer()) return requestAnimationFrame(clock ? (t) => { beat(t); cb(t); } : cb);
+  if (!on || !canDefer()) return requestBeat(cb);
   bindInputRescue();
   const e = { id: nextId++, cb, raf: 0, t: 0 };
   waiting.set(e.id, e);
@@ -100,6 +100,11 @@ export function requestFrame(cb) {
   });
   return -e.id;
 }
+/**
+ * As requestAnimationFrame(cb), and cb(t) runs inside the frame: for a loop that looks on while another one draws (the
+ * hand's turn in Zip it up, drawn by the stage there). The clock is told of the beat, as of every frame a loop asks for.
+ */
+export function requestBeat(cb) { return requestAnimationFrame((t) => { beat(t); cb(t); }); }
 /** As cancelAnimationFrame(id), for an id that requestFrame gave. */
 export function cancelFrame(id) {
   if (!(id < 0)) { if (id) cancelAnimationFrame(id); return; }

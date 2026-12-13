@@ -1295,13 +1295,9 @@ export function createPageLoop(deps) {
       const st3 = shown3() ? stage.loopState(t) : null;
       const surfActive = !!(st3 && st3.wantTick && (st3.dirty || st3.animating || st3.smeared));
       const surfWant = !!(st3 && st3.wantTick);
-      const animating = patAnim || !!(st3 && st3.wantTick && st3.animating);
       const isAutonomous = !getPendingSlide() && (!!getGlide() || !!playCtrl.getPlay() || disc.isAutonomous() || (surfActive && st3.autonomous)) && !disc.hasHand();
       const hasRealWork = patAnim || patDirty || needRestSnap || surfActive;
-      const p = motionPacer.step(t, {
-        force: !animating && (dirty2 || fluidDirty || dirty3 || !!(st3 && st3.dirty)) && !needRestSnap && !(st3 && st3.smeared),
-        policy: isAutonomous ? 'step' : 'catch',
-      });
+      const p = motionPacer.step(t, { policy: isAutonomous ? 'step' : 'catch' });
       const lastActiveAt = pageFidelity.getLastActiveAt();
       if (!p.draw) {
         const patGrace = lastActiveAt > 0 && t - lastActiveAt < 45;

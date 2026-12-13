@@ -5,7 +5,7 @@ import './frame-clock.js'; // first: full-rate requestAnimationFrame inside spac
 // together and comes apart at a cut; the pattern (pattern.js, disc.js) is the surface's own chainmail, which no cut
 // and no slider breaks. A feature is chosen by a tap in either picture; the last two chosen are what Cut carves off.
 
-import { loop, request, later } from './loop.js';
+import { loop, request, later, pictureDue } from './loop.js';
 import { perf } from './perf.js';
 import { getFlags, onFlagsChange, defineFlag, flag } from './flags.js';
 import { getKnobs, onKnobsChange } from './knobs.js';
@@ -1959,7 +1959,7 @@ function scrollBase() {
   return scrollMemo.base;
 }
 const clocksView = createClocksView({
-  isShown: shown2, getMotionRate: () => motionPacer.getConfig().rate,
+  isShown: shown2, pictureDue,
   paneAnimating: () => disc.moving() || !!glide || !!playCtrl.getPlay(),
   canvas: $('clocks'), getModel: () => m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
   rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,

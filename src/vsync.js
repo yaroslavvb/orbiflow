@@ -7,6 +7,7 @@
 // are still what the governor lowers the level of detail by (governor.js), so nothing is drawn otherwise than before.
 
 import { createSkipAccount, wholeRate } from './skip-account.js';
+import { createRhythm } from './rhythm.js';
 
 const BREAK_MS = 1000;
 const MERGE_FRAMES = 4;
@@ -53,7 +54,7 @@ export function defaultSlowScreens(nav = typeof navigator !== 'undefined' ? navi
 }
 
 /** Monitor frames drawn on rAF: handover lateness, presentation timing, clock beat, screen helper, GPU overruns. */
-export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false, absSlowShare = 0, maxClockHz, targetHz: targetHz0 = 0, slowScreens = defaultSlowScreens(), onColdStartHitch = null } = {}) {
+export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false, absSlowShare = 0, maxClockHz, targetHz: targetHz0 = 0, slowScreens = defaultSlowScreens(), onColdStartHitch = null, late } = {}) {
   const tRaf = new Float64Array(ring), tPres = new Float64Array(ring), work = new Float64Array(ring), beat = new Float64Array(ring), due = new Float64Array(ring);
   const handMs = new Float32Array(ring).fill(-1);
   const linked = new Uint8Array(ring), judged = new Uint8Array(ring), heavy = new Uint8Array(ring), pos = new Uint8Array(ring);
@@ -72,8 +73,12 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, stretchFrom = 0, unasked = false;
   let met60 = false, slowHz = 0, knownHz = 0, handT = 0;      // (knownHz: the clock's rate where it is one that screens have)
   let beatA = 0, beatB = 0, stillBeat = 0;       // (the last two beats of the clock, and the last in which nothing had moved)
+  // (the refresh that the frame of time `t` is for. The account goes by it, and the clock's rate: a frame that WebKit began
+  // late and that the next one follows in its time has lost nothing, and the two are no sign of a faster clock. `late`: the
+  // kind of browser, rhythm.js; a test says which)
+  const placeOf = createRhythm(typeof late === 'boolean' ? { late } : undefined), refreshOf = (t) => placeOf(t, 1000 / hz);
   let gpuOverrunStreak = 0, gpuQueueStreak = 0, lastGpuSkipFrame = -1e9;
-  let dragLastDrawT = 0, dragLastMoveT = 0, dragActiveFrames = 0, dragZeroMoveDraws = 0, lastCadenceSkipFrame = -1e9;
+  let dragLastDrawT = 0, dragLastMoveT = 0, dragLastDrawAt = 0, dragLastMoveAt = 0, dragActiveFrames = 0, dragZeroMoveDraws = 0, lastCadenceSkipFrame = -1e9;
   let usualN = 0, usualHead = 0, usual = 0, latN = 0, latHead = 0;
   let events = [], beside = [], besideN = 0, slowFrames = [];
   let coldStartHitches = 0, coldStartEvents = [];
@@ -382,9 +387,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     hz = displayHz > 0 ? displayHz : 60; div = d;
     wait[i] = 0;
     paceAccount(T, d);
-    const fresh = !follows || unasked, lostMs = fresh ? 0 : acc.frame(serial, t);
+    const fresh = !follows || unasked, lostMs = fresh ? 0 : acc.frame(serial, refreshOf(t));
     unasked = false;
-    if (fresh) { acc.start(serial, t); stretchFrom = serial; }
+    if (fresh) { acc.start(serial, refreshOf(t)); stretchFrom = serial; }
     if (follows) {
       n++;
       const clockGap = t - seen;
@@ -421,7 +426,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function idle(t) {
     if (!(t > 0) || !inStreak) return;
     if (t > clockT) { clockPrev = clockT; clockT = t; }
-    acc.still(t); stillBeat = t;
+    acc.still(refreshOf(t)); stillBeat = t;
   }
 
   /** What became of the clock's last beat between the pictures of two times, for a picture that came late: was there one, and why was nothing drawn. */
@@ -448,14 +453,14 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (!(t > 0)) return false;
     if (t !== beatA) { beatB = beatA; beatA = t; }
     if (restedMs > REST_MS) unasked = true;      // (the Unfold rests 0.9 s between two tiles: until Sat 12 Dec 2026 a skip of 55 refreshes each time)
-    const dt = t - tickLast;
+    const at = refreshOf(t), dt = at - tickLast;
     if (!(tickLast > 0) || dt < 0 || dt > CLOCK_REST_MS) {
-      tickLast = t; tickBroken = true;
+      tickLast = at; tickBroken = true;
       fastUpStreak = 0; fastUpSum = 0; fastUpHold = 0;
       return false;
     }
     if (dt < 3.6) return false;
-    tickLast = t;
+    tickLast = at;
     tickGaps[tickHead] = dt;
     tickCont[tickHead] = tickBroken ? 0 : 1;
     tickBroken = false;
@@ -552,7 +557,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   function resetDragState() {
-    dragLastDrawT = 0; dragLastMoveT = 0; dragActiveFrames = 0; dragZeroMoveDraws = 0;
+    dragLastDrawT = 0; dragLastMoveT = 0; dragLastDrawAt = 0; dragLastMoveAt = 0; dragActiveFrames = 0; dragZeroMoveDraws = 0;
   }
 
   function rest(stream) {
@@ -584,7 +589,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (!(t > tRaf[i])) return false;
     // (the picture goes over in the first beat after it was drawn; a later one has nothing of it to hand over. More than a
     // second late is no lateness but a break, as it is for the clock: a computer that slept, a page that was stopped)
-    const first = handMs[i] < 0 || t === handT, ms = first && t - tRaf[i] <= BREAK_MS && lateMs <= BREAK_MS ? acc.handed(serial, t, lateMs) : 0;
+    const first = handMs[i] < 0 || t === handT, ms = first && t - tRaf[i] <= BREAK_MS && lateMs <= BREAK_MS ? acc.handed(serial, refreshOf(t), lateMs) : 0;
     if (first) handT = t;
     const told = () => lose('late', serial, ms, { handedMs: lateMs });
     if (t - tRaf[i] > 1.6 * effDrawBeat) return told();
@@ -632,10 +637,10 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     return commitGpuSkip(oldestAgeMs, budgetMs, { gpuQueueMs: oldestAgeMs, why: `GPU queue backed up (${inFlight} frame${inFlight === 1 ? '' : 's'}, ${oldestAgeMs.toFixed(0)} ms)` });
   }
 
-  function commitCadenceSkip(s, at, slots, info) {
+  function commitCadenceSkip(s, at, slots, info, span = info.clockMs || info.gapMs || 0) {      // (`span`: the same time by the refreshes)
     if (s < 0 || s === lastCadenceSkipFrame) return false;
     lastCadenceSkipFrame = s;
-    const lastEv = events.length > 0 ? events[events.length - 1] : null, stood = info.clockMs || info.gapMs || 0, owed = () => lose('cadence', s, acc.beyond(stood) - acc.lostSince(at - stood + 0.01), info);
+    const lastEv = events.length > 0 ? events[events.length - 1] : null, owed = () => lose('cadence', s, acc.beyond(span) - acc.lostSince(refreshOf(at) - span + 0.01), info);
     if (lastEv && lastEv.last >= s - 1) {
       if (inTimeEvent(lastEv)) inTime--;
       add(lastEv, 'cadence', s, 0, info, true);
@@ -665,23 +670,23 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const stepOk = stepPx === null || (Number.isFinite(stepPx) && stepPx >= 0.75) || jerk;
     const movedNow = Boolean(moving && stepOk);
     if (!drew) {
-      acc.still(t); stillBeat = t;      // (the hand had not moved on: nothing was due, unless the step after it says that it had)
+      acc.still(refreshOf(t)); stillBeat = t;      // (the hand had not moved on: nothing was due, unless the step after it says that it had)
       if (dragLastMoveT > 0 && t - dragLastMoveT > PAUSE_MS) resetDragState();
       return false;
     }
     if (!movedNow) {
       if (dragLastMoveT > 0 && t - dragLastMoveT > PAUSE_MS) {
         resetDragState();
-        dragLastDrawT = t;
+        dragLastDrawT = t; dragLastDrawAt = refreshOf(t);
       } else {
-        dragLastDrawT = t;
+        dragLastDrawT = t; dragLastDrawAt = refreshOf(t);
         if (dragLastMoveT > 0) dragZeroMoveDraws += 1;
       }
       return false;
     }
-    const prevDrawT = dragLastDrawT, prevMoveT = dragLastMoveT, prevActive = dragActiveFrames, zeroDraws = dragZeroMoveDraws;
-    dragLastDrawT = t;
-    dragLastMoveT = t;
+    const prevDrawT = dragLastDrawT, prevMoveT = dragLastMoveT, prevActive = dragActiveFrames, zeroDraws = dragZeroMoveDraws, spanDraw = refreshOf(t) - dragLastDrawAt, spanMove = refreshOf(t) - dragLastMoveAt;
+    dragLastDrawT = dragLastMoveT = t;
+    dragLastDrawAt = dragLastMoveAt = refreshOf(t);
     dragZeroMoveDraws = 0;
     if (!(prevMoveT > 0) || t - prevMoveT > PAUSE_MS) {
       dragActiveFrames = 1;
@@ -698,14 +703,14 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       const missed = Math.max(1, Math.round(dtDraw / effBeat) - 1);
       return commitCadenceSkip(serial, t, missed, {
         clockMs: dtDraw, beatMs: effBeat, why: `drag-cadence (${dtDraw.toFixed(1)} ms between drawn frames)`,
-      });
+      }, spanDraw);
     }
     const catchUpStall = (jerk || (zeroDraws >= 1 && zeroDraws <= 3 && Number.isFinite(stepPx) && stepPx >= 6)) && dtMove >= minGap && dtMove <= PAUSE_MS;
     if (catchUpStall) {
       const missed = Math.max(1, Math.round(dtMove / effBeat) - 1);
       return commitCadenceSkip(serial, t, missed, {
         clockMs: dtMove, beatMs: effBeat, why: `drag-cadence (${dtMove.toFixed(1)} ms between drag steps)`,
-      });
+      }, spanMove);
     }
     return false;
   }
@@ -758,9 +763,10 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       if (what && !notes.has(s)) notes.set(s, what);
       const info = { why: `frame work took ${w.toFixed(1)} ms (budget ${beatBudget.toFixed(1)} ms)` };
       slip('late', s, Math.max(1, Math.floor(w / beatBudget)), info);
-      // (drawn ahead, the next frame's handover says whether the work ran on too long, and by how much: 20 ms of it are
-      // handed over 4 ms late, which is in time. `w` goes from the frame's time, so a frame that began late has that in it too)
-      if (serial - lastHanded > 90) lose('late', s, acc.over(w), info, false);
+      // (on a screen of 60 Hz the next frame says whether this picture came late, by its handover or by when it began: a
+      // drawing of 20 ms goes over 4 ms after its refresh, and is in time. The work is asked where no handover is told, and
+      // at 120 Hz, where a frame that waited past a refresh is not the next picture's)
+      if (div > 1 || serial - lastHanded > 90) lose('late', s, acc.over(w), info, false);
     }
     usualBuf[usualHead] = w; usualHead = (usualHead + 1) % usualBuf.length; if (usualN < usualBuf.length) usualN++;
     usualSort.set(usualBuf);

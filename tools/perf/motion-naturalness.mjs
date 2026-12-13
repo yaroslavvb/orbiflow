@@ -729,6 +729,8 @@ async function capturePass(browser, baseUrl, { hash, drag, tap, device, dir, ref
     // 1.51). So the reference's last hold is begun again `sub` slots in, which makes it sub - 1 slots longer (found
     // by trial: begun again 3, 4 and 5 slots in, Play's count named slot 34, 35 and 36, and the clock names 35).
     // analyzeCapture warns whenever the two do not name one slot.
+    // (Since the night of Sat 12 Dec 2026 the pacer holds nothing while it measures: Play goes on from the first beat, by the
+    // time that has gone by. The events below do no harm, a build from before needs them, and both name slot 35.)
     if (reference) {
       const each = (T.transition / HOLDS) * sub;
       for (let k = 0; k < HOLDS; k++) {

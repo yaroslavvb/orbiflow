@@ -11,7 +11,7 @@ const frame = (t) => { const list = waiting; waiting = []; for (const w of list)
 //  about one run in three on a loaded machine, 11 Dec 2026.)
 const task = () => new Promise((r) => setTimeout(() => setImmediate(() => setTimeout(r, 0)), 5));
 
-const { requestFrame, cancelFrame, setFramesAhead, framesAhead, onHandover, onClock, isFrameHandoverPending } = await import('../src/ahead.js');
+const { requestFrame, requestBeat, cancelFrame, setFramesAhead, framesAhead, onHandover, onClock, isFrameHandoverPending } = await import('../src/ahead.js');
 
 test('a frame asked for through requestFrame is drawn in a task after the browser\'s frame, with that frame\'s time', async () => {
   assert.equal(framesAhead(), true);
@@ -109,6 +109,22 @@ test('onClock is told of every frame the browser called a loop for, once, drawn 
   frame(5033.4);
   await task();
   assert.deepEqual(told, [5000, 5016.7], 'nobody is told once the listener is gone');
+});
+
+test('requestBeat: a loop that looks on is called inside the browser\'s frame, and the clock is told of every beat of it', () => {
+  // (the hand's turn in Zip it up, drawn by the stage there: until Sat 12 Dec 2026 the meter heard of its pictures alone, every
+  // second beat of a 120 Hz screen, and took an on-time one after a late one for the refresh before)
+  const told = [], seen = [], on = (t) => { seen.push(t); requestBeat(on); };
+  onClock((t) => told.push(t));
+  const id = requestBeat(on);
+  assert.ok(id > 0, 'the browser\'s own id, which cancelAnimationFrame takes back');
+  frame(7000); frame(7008.3); frame(7016.7);
+  assert.deepEqual(seen, [7000, 7008.3, 7016.7], 'inside the frame, with its time');
+  assert.deepEqual(told, seen);
+  onClock(null);
+  frame(7025);
+  assert.deepEqual([seen.length, told.length], [4, 3], 'with nobody to tell, the loop goes on');
+  waiting = [];
 });
 
 test('scheduler.postTask user-blocking priority and trusted discrete input rescue flush queued frames', async () => {

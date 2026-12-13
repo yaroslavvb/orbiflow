@@ -1245,7 +1245,6 @@ export function createClocksView(deps) {
 
   /** One frame on the canvas here. */
   function draw() {
-    lastDrawAt = clock();
     const size = paneSize();
     clear(size);
     baked = 0; own = false;
@@ -1360,9 +1359,9 @@ export function createClocksView(deps) {
   // own turn then draws nothing more. One drawing a frame, whichever of the two comes first in it. And while the
   // pane has the scrolls in its own picture, blurred by the shutter, nothing is drawn here: the pane draws a sharp
   // picture when the motion ends, and the scrolls come back with it. Should it not, they come back by themselves.)
-  let synced = false, lastDrawAt = -Infinity;
+  let synced = false, lastDrawAt = -Infinity;      // (when the scrolls were drawn last: shown, below)
   const BAKED_MOST = 220;
-  const tick = () => {
+  const tick = (t) => {
     raf = 0;
     if (!on) return;
     if (synced) synced = false;
@@ -1371,11 +1370,10 @@ export function createClocksView(deps) {
       // sync(). They are not drawn here over the pane's blurred picture of them. Only if it does not come at all.)
       if (now() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (now() - baked > 4 * BAKED_MOST) draw(); }
     } else if (!still && held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
-      // The colour has its own animation loop while the pattern stands still.
-      // Use the same spacing as the pane on fast displays. Never gate sync(),
-      // an explicit seek, or recovery of the sharp picture above.
-      const elapsed = clock() - lastDrawAt;
-      if (elapsed < 0 || elapsed >= (1000 / 60) * 0.78 || deps.getMotionRate?.() !== '60hz') draw();
+      // The colour has its own animation loop while the pattern stands still. It draws in the frames
+      // that are pictures by the page's pacer. Never gate sync(), an explicit seek, or recovery of the
+      // sharp picture above.
+      if (!deps.pictureDue || deps.pictureDue(t)) draw();
     }
     if (!still || baked) raf = requestAnimationFrame(tick);
   };
@@ -1394,7 +1392,7 @@ export function createClocksView(deps) {
       copiesKey = laidKey = '';
       if (!still) {
         if (!t0) t0 = clock();
-        raf = requestAnimationFrame(tick);
+        if (!raf) raf = requestAnimationFrame(tick);
       }
     } else {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);

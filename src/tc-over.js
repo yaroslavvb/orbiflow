@@ -11,6 +11,7 @@
 
 import { apply3, mul3, invIso, describeIso, cellOutline } from './tc-group.js';
 import { markShape, marked, turnTails } from './marks.js';
+import { pictureDue } from './loop.js';
 
 const TAU = 2 * Math.PI;
 /** How large a turn's mark is drawn over the picture (the radius markShape takes, px): twice the pane's own marks, to be found on a busy picture. */
@@ -321,7 +322,8 @@ export function createTcOverlay(deps) {
     last = { at: o, to: e, type: shapes.what.type, t: now - t0, mark };
   }
 
-  const tick = (now) => { raf = 0; if (!shown) return; draw(now); raf = requestAnimationFrame(tick); };
+  // (in the frames that are pictures by the page's pacer, as the pattern under it)
+  const tick = (now) => { raf = 0; if (!shown) return; if (pictureDue(now)) draw(now); raf = requestAnimationFrame(tick); };
   function show(M, look = {}) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;

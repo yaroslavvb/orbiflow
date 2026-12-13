@@ -3,6 +3,7 @@
 import { createRenderer, __test as R3 } from './vendor/zipper/render3d.js';
 import { createTimeline } from './vendor/folding/timeline.js';
 import { requestFrame, cancelFrame } from './ahead.js';
+import { pictureDue } from './loop.js';
 import { markPath } from './marks.js';
 import { createHelp, fade } from './guesthelp.js';
 import { createTurner, createSpinStepper, flingVelocity, SPIN_TAU, SPIN_TURN, SPIN_CATCH, qmul, qunit } from './turn.js';
@@ -116,7 +117,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     const tick = (t) => {
       spinRaf = 0;
       if (!open || place || !R || !spin.active()) { stopSpin(true); return; }
-      if (spinLastT > 0 && t - spinLastT < 13.0) { spinRaf = requestFrame(tick); return; }
+      if (!pictureDue(t)) { spinRaf = requestFrame(tick); return; }
       const dtMs = spinLastT > 0 ? Math.min(50, Math.max(2, t - spinLastT)) : 16.6667;
       spinLastT = t;
       const st = spin.step(t, dtMs);
@@ -421,6 +422,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     // (no layer of labels for the renderer: the points carry the page's marks, set down by placeMarks)
     const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     R = createRenderer(els.canvas, { labelLayer: null, fast: coarse, shutter: pageShutter });
+    if (typeof R.setTurn === 'function') R.setTurn(pictureDue);
     // (a frame the renderer draws of its own accord, the still that follows a motion: the marks go sharp with it)
     if (typeof R.onDraw === 'function') R.onDraw(() => { if (!rendering && (open || closing)) placeMarks(); });
     const surfaceEl = (els.under || [])[0];
@@ -431,21 +433,21 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       surfaceEl.addEventListener('wheel', () => { if (open) wheelAt = performance.now(); }, { passive: true });
       if (typeof window !== 'undefined') window.addEventListener('blur', () => hands.clear());
     }
-    let paceLastT = -Infinity, paceSeq = 0;
+    let paceSeq = 0;
     const paceIds = new Map();
     timeline = createTimeline({
       slider: els.range, button: null, keyTarget: null,
-      // (the play runs at 60 Hz on the page's frame clock so 120 Hz mobile displays never overdraw unfolding frames)
+      // (the play draws in the frames that the page's pacer says are pictures: sixty a second on a screen of 120 Hz, and
+      //  the same frames as the page's own loop, which draws the figure under the sheet)
       raf: (f) => {
         const id = ++paceSeq;
         const step = (t) => {
           if (!paceIds.has(id)) return;
-          if (paceLastT > 0 && t - paceLastT < 13.0) {
+          if (!pictureDue(t)) {
             paceIds.set(id, requestFrame(step));
             return;
           }
           paceIds.delete(id);
-          paceLastT = t;
           frameT = t; inFrame = true;
           try { f(); } finally { inFrame = false; }
         };

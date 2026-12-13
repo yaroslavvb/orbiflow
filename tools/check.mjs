@@ -25153,13 +25153,13 @@ section('his notes of Fri 11 Dec 2026, 16:38 and 18:24: on a wide window why a n
  * loops of the page wait for it to. What the GPU says of its own time is this machine's, and is not asked.
  */
 const ownScreen = () => {
-  let now = 0, looks = 0, next = 1, rafs = [], drew = false, at = 0, dice = 1;
+  let now = 0, looks = 0, next = 1, rafs = [], drew = false, at = 0, dice = 1, frameT = 0;
   const S = (window.__screen = { errs: [] }), timers = new Map(), epoch = 1796000000000, RawMC = window.MessageChannel;
   const spent = () => 0.005 * Math.min(1200, looks);
   performance.now = () => { looks++; return now + spent(); };
   const go = (t) => { now = Math.max(t, now + spent()); looks = 0; };
   Date.now = () => epoch + now;
-  try { Object.defineProperty(document.timeline, 'currentTime', { get: () => at, configurable: true }); } catch { /* an engine without it */ }
+  try { Object.defineProperty(document.timeline, 'currentTime', { get: () => frameT, configurable: true }); } catch { /* an engine without it */ }
   window.requestAnimationFrame = (cb) => { rafs.push({ id: next, cb }); return next++; };
   window.cancelAnimationFrame = (id) => { rafs = rafs.filter((r) => r.id !== id); };
   window.setTimeout = (cb, ms, ...a) => { timers.set(next, { at: now + Math.max(0, Number(ms) || 0), cb, a }); return next++; };
@@ -25204,7 +25204,8 @@ const ownScreen = () => {
     drew = false;
     if (hand) run(hand, at);
     const due = rafs; rafs = [];
-    for (const r of due) run(r.cb, webkit ? begin : at);
+    frameT = webkit ? begin : at;
+    for (const r of due) run(r.cb, frameT);
     await tasks(); await tasks();
     for (const gl of gls) { try { if (!gl.isContextLost()) { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } } catch { /* a lost context */ } }
     return drew;
@@ -25217,30 +25218,33 @@ const ownScreen = () => {
   /**
    * So many ms of the screen: picture k of them stays `stay[k]` refreshes longer than its time, the browser asking for no
    * frame meanwhile, and the frame that takes it begins `late[k]` ms after its time, more than a third of a picture's, so
-   * that it misses a refresh; every frame begins up to `jitter` ms late. Says what the line reads at the end, how many skips
-   * it has more, how many pictures the canvases were given, and how many pictures' time this screen took away (`lost`).
+   * that it misses a refresh; every frame begins up to `jitter` ms late, and each `tardy[0]`-th `tardy[1]` ms. Says what
+   * the line reads at the end, how many skips it has more, how many pictures the canvases were given and at which
+   * refreshes (`at`), and how many pictures' time this screen took away (`lost`).
    */
-  S.go = async ({ P, every = 1, ms = 1000, stay = {}, late = {}, jitter = 0, webkit = false, hold = false }) => {
+  S.go = async ({ P, every = 1, ms = 1000, stay = {}, late = {}, jitter = 0, tardy = null, webkit = false, hold = false }) => {
     const read = () => { const m = /^(\S+) fps · (\d+) Hz · (\d+) skips?/.exec(window.orbiflow.sync.get().mark.face) || []; return { fps: Number(m[1]), hz: Number(m[2]), skips: Number(m[3]) }; };
     const was = read(), until = at + ms - P / 2, move = (t) => { hand.x += hand.dir * 0.36 * (t - hand.last); hand.last = t; if (Math.abs(hand.x - hand.x0) > 90) hand.dir = -Math.sign(hand.x - hand.x0); point('pointermove', hand.on, 1); };
-    let k = 0, since = 0, gone = 0;
+    let k = 0, since = 0, gone = 0, beat = 0;
+    const seen = [];
     while (at < until) {
-      const held = since + 1 === every && stay[k] ? stay[k] : 0, lag = jitter * ((dice = (dice * 48271) % 2147483647) / 2147483647);
+      const held = since + 1 === every && stay[k] ? stay[k] : 0, lag = tardy && beat++ % tardy[0] === tardy[0] - 1 ? tardy[1] : jitter * ((dice = (dice * 48271) % 2147483647) / 2147483647);
       const behind = since === 0 && late[k] ? late[k] : 0;
       gone += held + (behind ? 1 : 0);
       const drawn = await S.refresh((1 + held) * P, { late: Math.max(lag, behind), webkit, hand: hand.on && !hold ? move : null });
       if (hold) hand.last = at;
-      if (drawn) { k++; since = 0; } else since += 1 + held;
+      if (drawn) { k++; since = 0; seen.push(at); } else since += 1 + held;
     }
     const is = read();
-    return { fps: is.fps, hz: is.hz, skips: is.skips - was.skips, pictures: k, lost: gone / every, every: window.orbiflow.sync.get().every, errs: S.errs.splice(0) };
+    return { fps: is.fps, hz: is.hz, skips: is.skips - was.skips, pictures: k, at: seen, lost: gone / every, every: window.orbiflow.sync.get().every, errs: S.errs.splice(0) };
   };
 };
-async function onOwnScreen(device, hash, { hz, shipped = false, rate = '', vendor = '' }) {
+/** `webkit`: the page is told that it is in WebKit, whose frames have the time they were begun at (src/rhythm.js); `vendor`: any engine's maker. */
+async function onOwnScreen(device, hash, { hz, shipped = false, rate = '', vendor = '', webkit = false }) {
   const ctx = await browser.newContext(contextOf(device));
   await ctx.addInitScript(ownScreen);
   // (the engine's maker, where the page asks for it: a profile at the iPad's size is Chromium by its name)
-  if (vendor) await ctx.addInitScript((v) => { Object.defineProperty(navigator, 'vendor', { get: () => v }); }, vendor);
+  if (webkit || vendor) await ctx.addInitScript((v) => { Object.defineProperty(Navigator.prototype, 'vendor', { get: () => v, configurable: true }); }, vendor || 'Apple Computer, Inc.');
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -25304,8 +25308,10 @@ section('one account: at 59 frames a second there is one skip in that second, at
     { name: 'the Pixel 9, 60 Hz, the pattern under a finger', device: phone, hz: 60, hash: 'k=3333&print=jets', start: down('c2') },
   ];
   for (const r of RUNS) {
-    const full = r.full || 60, every = r.hz === 120 && !r.rate ? 2 : 1, jitter = r.webkit ? 2.5 : 0;
-    const { ctx, page, go } = await onOwnScreen(r.device, r.hash, { hz: r.hz, rate: r.rate });
+    // (WebKit's frames began up to 2.5 ms late here until Sat 12 Dec 2026, for the page itself lost a picture after one that
+    // was later still: the section "a frame that WebKit began late" has that)
+    const full = r.full || 60, every = r.hz === 120 && !r.rate ? 2 : 1, jitter = r.webkit ? 5 : 0;
+    const { ctx, page, go } = await onOwnScreen(r.device, r.hash, { hz: r.hz, rate: r.rate, webkit: !!r.webkit });
     await r.start(page);
     await go({ ms: 1200, webkit: !!r.webkit, jitter });
     const bad = [], said = [];
@@ -26429,6 +26435,66 @@ section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the
     bad.length ? `${bad.length} of ${n} wrong: ${bad.slice(0, 4).join('; ')}` : `(${n} lists; all that is told: ${[...told].join(', ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);
+
+// ---- which of the browser's frames are drawn in. His notes: "I'm seeing a lot of skips when I'm scrolling" (Fri 11 Dec 2026,
+// 10:23), "It's jerky. It's like showing at 50-45 frames per second on my Chrome iPad" (Sat 12 Dec, 08:30). WebKit gives a
+// frame the time it began with it, and after one begun 3.7 ms late or more the page let the next go by, for coming too soon:
+// one picture for two refreshes, with no work late (src/rhythm.js; the numbers of every clock: tools/pacer-beats.mjs). The
+// class: whatever draws on the page by a rule of its own for when: the pattern, the surface, the Clocks at rest, a
+// generator drawn over the pattern, Unfold, Zip it up; under Play, a hand, a throw, a step; on his iPad at 120 Hz and in
+// Spacesheep's frame at 60, and on a phone whose clock goes from 60 to 120 under a finger and back. Sixty a second in all
+// of them ("It's fine to lock to 60 Hz", Wed 9 Dec, 10:13): until then Zip it up drew 120 on such a screen, and Unfold's
+// sheet and the figure under it changed by turns.
+section('his notes of Fri 11 Dec 2026, 10:23, and Sat 12 Dec, 08:30: a frame that WebKit began late costs no picture, and every view draws in the same sixty frames a second', async () => {
+  const [ipad, ipadFrame, phone] = ['ipad-chrome', 'ipad-frame', 'pixel-9'].map((id) => pickDevices(id)[0]);
+  const HIS_JETS = 'k=3333&p=01a.a23&c=2.63392_0_0&chart=uhp&print=jets&tc=t3.1.0.0&v=1_2.3777428721_1.2552782168_-1.2252192117&eye=-1.708_0.032_1_-0.41';
+  const press = (id) => (page) => page.evaluate((id) => document.getElementById(id).click(), id);
+  const down = (id) => (page) => page.evaluate((id) => window.__screen.down(id), id);
+  const wait = (page, ms, P) => page.evaluate(async ({ ms, P }) => { for (let t = 0; t < ms; t += P) await window.__screen.refresh(P); }, { ms, P });
+  const zipOpen = async (page, P) => { await press('zip-open')(page); await wait(page, 900, P); };
+  const thrown = (id) => (page, P) => page.evaluate(async ({ id, P }) => { const S = window.__screen; S.down(id); await S.go({ P, ms: 160 }); S.up(); }, { id, P });
+  const VIEWS = [
+    { name: 'the pattern, a hand (his drag)', hash: HIS_JETS, start: down('c2') },
+    { name: 'the pattern, Play', hash: 'k=oo&print=scrolls', start: press('go2') },
+    { name: 'the pattern, thrown', hash: 'k=3333&print=chain&marks=0', start: thrown('c2'), ms: 700 },
+    { name: 'the surface, a hand', hash: 'k=3333&print=jets&tab=surface', start: down('c3') },
+    { name: 'the Clocks at rest', hash: 'k=3333&print=clocks&marks=0', start: async () => {}, line: false },
+    { name: 'a generator drawn over the pattern', hash: 'k=*632&print=clocks', start: async (page, P) => { await page.evaluate(() => window.orbiflow.tcCard('time')); await wait(page, 300, P); await page.evaluate(() => document.querySelector('.tc-gen[data-gen="0"] .tc-name').click()); }, line: false },
+    { name: 'Unfold', hash: 'k=2222&print=chain&tab=surface', start: async (page, P) => { await press('unf-open')(page); await wait(page, 700, P); } },
+    { name: 'Zip it up, a step', hash: 'k=33o&tab=surface', start: async (page, P) => { await zipOpen(page, P); await press('zip-next')(page); }, ms: 600 },
+    { name: 'Zip it up, a hand', hash: 'k=33o&tab=surface', start: async (page, P) => { await zipOpen(page, P); await down('zipc')(page); } },
+    { name: 'Zip it up, thrown', hash: 'k=33o&tab=surface', start: async (page, P) => { await zipOpen(page, P); await thrown('zipc')(page, P); }, ms: 400 },
+  ];
+  // how long each picture stood, in refreshes of `P` ms: all of them for `every`, but where nothing had moved (a hand that turns back)
+  const standsOf = (at, P) => at.slice(1).map((t, i) => Math.round((t - at[i]) / P));
+  for (const [screen, device, hz] of [['the iPad, 120 Hz', ipad, 120], ['the iPad in Spacesheep\'s frame, 60 Hz', ipadFrame, 60]]) {
+    const every = hz / 60, P = 1000 / hz, bad = [], said = [];
+    for (const v of VIEWS) {
+      const { ctx, page, go } = await onOwnScreen(device, v.hash, { hz, webkit: true });
+      await v.start(page, P);
+      const s = await go({ jitter: 5, tardy: [9, 7], ms: v.ms || 1000, webkit: true }), stood = standsOf(s.at, P), sooner = stood.filter((n) => n < every).length, longer = stood.filter((n) => n > every).length;
+      said.push(`${v.name} ${s.pictures}`);
+      if (sooner || longer > 2 || s.pictures < (v.ms || 1000) / 18 || s.skips || (v.line !== false && s.fps !== 60) || s.errs.length) bad.push(`${v.name}: ${s.pictures} pictures in ${((v.ms || 1000) / 1000).toFixed(1)} s, ${longer} stood too long and ${sooner} too short, the line reads ${s.fps} fps with ${s.skips} skips${s.errs.length ? ` (${s.errs[0]})` : ''}`);
+      await ctx.close();
+    }
+    ok(bad.length === 0, `${screen}, every frame begun 0 to 5 ms late and each ninth by 7: each view gives every picture a sixtieth of a second, and the line says 60 with no skip`, bad.length ? bad.join('; ') : `(pictures drawn: ${said.join(', ')})`);
+  }
+  // a finger on the phone: its clock is at 60 Hz, at 120 from the first beat under the finger, and at 60 again: never two pictures 8 ms apart
+  {
+    const bad = [], said = [], slow = 1000 / 60, fast = 1000 / 120;
+    for (const v of VIEWS.filter((x) => /a hand|^Unfold|a step|at rest|a generator/.test(x.name))) {
+      const { ctx, page, go } = await onOwnScreen(phone, v.hash, { hz: 60 });
+      await v.start(page, slow);
+      const at = [];
+      for (let k = 0; k < (v.ms ? 2 : 4); k++) { at.push(...(await go({ P: slow, every: 1, ms: 150 })).at); at.push(...(await go({ P: fast, every: 2, ms: 150 + fast })).at); }
+      const gaps = at.slice(1).map((t, i) => t - at[i]), near = Math.min(...gaps), long = gaps.filter((g) => g > 26).length;
+      said.push(`${v.name}: ${at.length}, the nearest ${near.toFixed(1)} ms`);
+      if (!(near >= 13) || long > 2 || at.length < (v.ms ? 30 : 60)) bad.push(`${v.name}: ${at.length} pictures, the nearest two ${near.toFixed(1)} ms apart, ${long} of more than 26 ms`);
+      await ctx.close();
+    }
+    ok(bad.length === 0, 'the Pixel 9, whose clock goes from 60 to 120 Hz under a finger and back: never two pictures nearer than 13 ms, from the first beat on', bad.length ? bad.join('; ') : `(${said.join(', ')})`);
+  }
+}, 40);
 
 section('dark', async () => {
   const { ctx, page } = await open({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=2345');

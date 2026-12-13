@@ -167,6 +167,9 @@
 //     up as they look over that ground, and the result is the least cover that shows the sum over it. The ground is
 //     style.backdrop ([r, g, b] or '#rrggbb'), or, with none set, the first background that is not clear among the
 //     canvas's ancestors (read again after setStyle and resize), or white.
+//   R.setTurn(fn)         fn(t) says whether the browser's frame of time t is one to draw in, for the frames this renderer
+//                         draws of its own accord (a hand's turn, a glide, the still after a motion): the others go by.
+//                         The page's pacer (pictureDue, src/loop.js); with none, every frame is
 //   R.setShutter(on)      true / false, a number (the page's shutter in frames: 0 is off) or a function giving one
 //                         of these, asked once a moving frame. Also createRenderer(canvas, { shutter }).
 //   R.blurInfo() -> { ok, on, blurActive, moments, travel, gap, capped, most, why, warm, draws, smears }
@@ -1438,7 +1441,7 @@ function stubRenderer(canvas, labelLayer) {
     setSurface: nop, updatePositions: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
     onChange: () => nop, onDraw: () => nop, project: () => [0, 0, false], hidden: (points) => new Array(points ? points.length : 0).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom }),
     setView: nop, resetView: nop, resize: nop, dispose: nop, reducedMotion: false, lost: false,
-    setShutter: nop, cut: nop, projectStart: () => null,
+    setShutter: nop, setTurn: nop, cut: nop, projectStart: () => null,
     blurInfo: () => ({ ok: false, on: false, blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, most: 0, why: 'none', warm: false, draws: 0, smears: 0 }),
   };
 }
@@ -1725,8 +1728,10 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, reduce
   function schedule() { if (!rafId && !lost && !disposed) rafId = requestAnimationFrame(tick); }
   function invalidate() { needsDraw = true; schedule(); }
   let ticking = false;                     // the tick under way was asked for by the tick before it: it is one frame of the screen after it
-  function tick() {
+  let turn = null;                         // setTurn: which frames of the browser's are drawn in
+  function tick(t) {
     rafId = 0;
+    if (turn && !turn(t)) { schedule(); return; }
     const now = performance.now();
     const raw = now - lastTick;
     const interval = Math.min(100, raw);               // one display frame, as this machine is delivering them
@@ -2821,6 +2826,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, reduce
     getView, setView, resetView, resize, dispose,
     // ---- the shutter (see the top of the file) ----
     setShutter(v) { expo.on = v; expo.guard.reset(); armWarm(); },
+    setTurn(fn) { turn = typeof fn === 'function' ? fn : null; },
     cut() { expo.cut = true; },
     blurInfo() {
       let I = expo.info;

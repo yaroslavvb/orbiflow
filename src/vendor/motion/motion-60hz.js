@@ -20,6 +20,7 @@
 //      next frame even out. It costs nothing: the same eight moments. The two passes are as they were.
 
 import { so21ToPSU } from '../psu.js';
+import { createRhythm } from '../../rhythm.js';
 
 export const STANDARD_HZ = [24, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
 export const PACER_LOCK_HZ = [60, 120, 144, 240];
@@ -243,9 +244,40 @@ export function parseMotionConfig(search = '', hash = '') {
   return cfg;
 }
 
+// A picture's time is a sixtieth of a second, or the refreshes nearest under it; the next picture is due when this share of
+// it has gone by. (Never more than a sixtieth: on a screen that is taken for one of 90 Hz still, and beats at 60 again,
+// every beat is a picture's.)
+const SIXTIETH = 1000 / 60;
+const SOONEST = 0.78;
+// In a run of beats that no screen makes (under 3.6 ms apart: a browser that does not keep to one, or the steps of a
+// tool) the time itself is counted, and more of it has to have gone by.
+const SOONEST_IN_A_RUN = 0.9;
+
 /**
- * Create a display-refresh-counted pacer that locks draws to a 60 Hz grid on high-refresh displays
- * (div = max(1, round(hz / 60)): every 2nd refresh on 120 Hz, every refresh on 60 Hz).
+ * Every how-manyth refresh of a screen of `hz` is drawn: the first that comes a picture's time after the picture before it,
+ * less what it may come sooner. Every one at 60, 72 and 75 Hz (and on slower screens); every second at 90, 100, 120 and
+ * 144; every third at 165, 180 and 200; every fourth at 240.
+ */
+export const pictureEvery = (hz) => Math.max(1, Math.ceil((SOONEST * hz) / 60 - 1e-6));
+
+/**
+ * The pacer: which frames of the browser's are drawn in. Sixty a second on every screen (or as near as its refreshes
+ * allow, pictureEvery), each refresh in the native rate.
+ *
+ * THE RULE: a beat is a picture's turn when a picture's time has gone by since the last picture, BOTH TAKEN AT THEIR
+ * PLACE in the screen's rhythm (rhythm.js) and not at the moment they were begun at. Until Sat 12 Dec 2026 it was the
+ * moment: a frame that WebKit began 4 ms late had the next one, which was on time, 12.7 ms after it, under the 13.0
+ * asked for, and the page let it go by and showed one picture for two refreshes (his notes of Fri 11 Dec, 10:23, "I'm
+ * seeing a lot of skips when I'm scrolling", and Sat 12 Dec, 08:30, "It's jerky. It's like showing at 50-45 frames per
+ * second on my Chrome iPad"; on that iPad two late pictures in three were of this kind). tools/pacer-beats.mjs sets it
+ * beside the clocks of every screen and engine.
+ *
+ * ONE ANSWER A BEAT: whoever asks about a beat, and however often, hears the same. So all that draws on the page draws in
+ * the same beats: the page's own loop, Unfold's, Zip it up's and the Clocks' (loop.js, pictureDue).
+ *
+ * The distance holds through a rest too: the first picture of a motion waits for the last one of the motion before. (A
+ * repaint at rest used to be drawn in whatever beat it was asked for in, step()'s `force`: at 120 Hz that was 120 a
+ * second under a hand that moves over the page. It waits its turn now, which after any rest is at once.)
  */
 export function createMotionPacer(initialCfg = {}) {
   let rate = initialCfg.rate === 'native' ? 'native' : (initialCfg.rate === 'auto120' ? 'auto120' : '60hz');
@@ -262,18 +294,18 @@ export function createMotionPacer(initialCfg = {}) {
   let sinceEst = 0;
   const ring = [];
   let tick = 0;
-  let lastDrawTick = -1e9;
-  let lastDrawTs = 0;
   let started = false;
   let lateRefreshes = 0;
   let probeRaf = 0;
+  const placeOf = createRhythm(typeof initialCfg.late === 'boolean' ? { late: initialCfg.late } : undefined);   // (`late`: the kind of browser, rhythm.js; a test says which)
+  let drawnAt = 0, drawnPlace = 0;         // the last picture: the time of its frame, and the refresh that frame was for
+  let asked = null;                        // the beat last asked about, and what it was told
 
-  // Every how-manyth refresh is drawn: the most that still gives 60 frames a second or more (1 at 60, 72, 75, 90 and
-  // 100 Hz; 2 at 120, 144 and 165; 3 at 180 and 200; 4 at 240). On the four rates known before, as before.
-  const baseDiv = () => ((rate === 'native' || (rate === 'auto120' && auto120Ready && hz >= 100)) ? 1 : Math.max(1, Math.floor(hz / 60 + 0.02)));
-  const gridIdx = (t, div) => Math.floor(t / div);
+  const native = () => rate === 'native' || (rate === 'auto120' && auto120Ready && hz >= 100);
+  const everyOf = (v) => (native() ? 1 : pictureEvery(v));
+  const baseDiv = () => everyOf(hz);
 
-  function observeTs(ts) {
+  function observeTs(ts, P = nominalMs) {
     if (!Number.isFinite(ts) || ts <= 0) return 1;
     if (!lastTs) {
       lastTs = ts;
@@ -294,9 +326,9 @@ export function createMotionPacer(initialCfg = {}) {
     if (dt < 3.6) {
       subFrameBurst = true;
       const sinceTick = ts - (lastTickTs || ts);
-      if (sinceTick < nominalMs * 0.90) return 0;
+      if (sinceTick < P * 0.90) return 0;
       lastTickTs = ts;
-      return Math.max(1, Math.min(12, Math.round(sinceTick / nominalMs)));
+      return Math.max(1, Math.min(12, Math.round(sinceTick / P)));
     }
     subFrameBurst = false;
     const effDt = lastTickTs && ts - lastTickTs > dt ? (ts - lastTickTs) : dt;
@@ -344,91 +376,60 @@ export function createMotionPacer(initialCfg = {}) {
         }
       }
     }
-    const ticks = Math.max(1, Math.min(12, Math.round(effDt / nominalMs)));
+    const ticks = Math.max(1, Math.min(12, Math.round(effDt / P)));
     if (ticks > 1 && known) lateRefreshes += ticks - 1;
     return ticks;
   }
 
-  /** Advance one rAF callback and decide whether this refresh is a draw turn on the 60 Hz grid. */
-  function step(ts, { force = false, policy = 'catch', shutterFrames = shutter } = {}) {
-    const ticks = observeTs(ts);
+  /** The beat of time `ts`, judged once: is it a picture's turn, and how many refreshes after the last picture. */
+  function judge(ts, beatHz) {
+    const P = 1000 / beatHz, div = everyOf(beatHz), valid = Number.isFinite(ts) && ts > 0;
+    const ticks = observeTs(ts, P);
     tick += ticks;
-    const div = baseDiv();
-    const frameT = (div * nominalMs) / 1000;
-    let due = !started || gridIdx(tick, div) > gridIdx(lastDrawTick, div);
-    const validTs = Number.isFinite(ts) && ts > 0;
-    if (!force && started && lastDrawTs > 0 && validTs) {
-      const elapsed = ts - lastDrawTs;
-      const targetMs = div * nominalMs;
-      if (rate === '60hz' && elapsed >= 0 && elapsed < targetMs * 0.78) {
-        due = false;
-      } else if (div >= 2) {
-        if (elapsed >= targetMs * 0.85) due = true;
-        else if (elapsed > 0 && elapsed < targetMs * 0.65) due = false;
-      } else if (subFrameBurst) {
-        if (elapsed > 0 && elapsed < targetMs * 0.85) due = false;
-        else if (elapsed >= targetMs * 0.95) due = true;
+    const place = valid ? placeOf(ts, P) : 0, since = place - drawnPlace, least = (subFrameBurst ? SOONEST_IN_A_RUN : SOONEST) * Math.min(div * P, SIXTIETH);
+    const first = !valid || !(drawnAt > 0) || ts < drawnAt;
+    const due = first || (native() && !subFrameBurst && since > 0) || since >= least;
+    let gap = 0, fresh = false;
+    if (due) {
+      // (less than one, while the rate is still being learnt: a beat that comes much sooner than a refresh as the pacer has it,
+      // on a fast screen right after a load or a return to the tab. The picture's time is what has gone by, then)
+      const sooner = !known && !first && since < 0.9 * P;
+      gap = sooner ? since / P : first || !started ? div : Math.max(1, Math.round(since / P));
+      fresh = !started || gap > FRESH_GAP_FRAMES * div;
+      started = true;
+      if (valid) { drawnAt = ts; drawnPlace = place; }
+    }
+    return { ts, due, gap, fresh, ticks, hz: beatHz, div, P };
+  }
+
+  /**
+   * Is the beat of time `ts` a picture's turn, and how far has motion gone since the last one? `told`: the clock's rate in
+   * Hz as a quicker witness has it than the ring (loop.js, attachFastStepUpPacer).
+   */
+  function step(ts, { policy = 'catch', shutterFrames = shutter, told = 0 } = {}) {
+    if (!asked || !(ts === asked.ts)) asked = judge(ts, told > 0 ? told : hz);
+    const { due, gap, fresh, ticks, hz: beatHz, div, P } = asked, frameT = ((due && gap < 1 ? gap : div) * P) / 1000;
+    let stepSec = 0, openSec = 0;
+    if (due) {
+      if (policy === 'step') {
+        // Autonomous motion (Rule 4): never jump on a late turn; always step 1 nominal frame.
+        stepSec = frameT;
+        openSec = shutterFrames > 0 ? shutterFrames * frameT : 0;
+      } else {
+        // Hand-driven motion (Rule 3 + Rule 5): catch up to where the hand is, blur >= 2 frames & cover any skip.
+        stepSec = fresh ? frameT : (gap * P) / 1000;
+        openSec = shutterFrames <= 0 ? 0 : fresh ? shutterFrames * frameT : Math.max(shutterFrames * frameT, stepSec);
       }
     }
-    if (!due && !force) {
-      return {
-        draw: false,
-        fresh: false,
-        ticks,
-        tick,
-        gap: 0,
-        div,
-        hz,
-        drawHz: hz / div,
-        nominalMs,
-        frameT,
-        stepSec: 0,
-        openSec: 0,
-        taps: 12,
-      };
-    }
-    const gap = started ? tick - lastDrawTick : div;
-    const fresh = !started || gap > FRESH_GAP_FRAMES * div;
-    let stepSec;
-    let openSec;
-    if (policy === 'step') {
-      // Autonomous motion (Rule 4): never jump on a late turn; always step 1 nominal frame.
-      stepSec = frameT;
-      openSec = shutterFrames > 0 ? shutterFrames * frameT : 0;
-    } else {
-      // Hand-driven motion (Rule 3 + Rule 5): catch up to where the hand is, blur >= 2 frames & cover any skip.
-      const movedTicks = fresh ? div : Math.max(1, gap);
-      stepSec = (movedTicks * nominalMs) / 1000;
-      if (shutterFrames <= 0) openSec = 0;
-      else if (fresh) openSec = shutterFrames * frameT;
-      else openSec = Math.max(shutterFrames * frameT, stepSec);
-    }
-    lastDrawTick = tick;
-    if (Number.isFinite(ts) && ts > 0) lastDrawTs = ts;
-    started = true;
-    const taps = openSec > 1.5 * frameT ? 12 : 8;
     return {
-      draw: true,
-      fresh,
-      ticks,
-      tick,
-      gap,
-      div,
-      hz,
-      drawHz: hz / div,
-      nominalMs,
-      frameT,
-      stepSec,
-      openSec,
-      taps,
+      draw: due, fresh, ticks, tick, gap, div, hz: beatHz, drawHz: beatHz / div, nominalMs: P, frameT, stepSec, openSec,
+      taps: !due || openSec > 1.5 * frameT ? 12 : 8,
     };
   }
 
-  /** Reset active draw cadence when motion finishes (keeps measured display refresh rate). */
+  /** Reset active draw cadence when motion finishes (keeps measured display refresh rate, and when the last picture was). */
   function resetCadence() {
     started = false;
-    lastDrawTick = -1e9;
-    lastDrawTs = 0;
     lastTs = 0;
     lastTickTs = 0;
     subFrameBurst = false;
@@ -439,8 +440,17 @@ export function createMotionPacer(initialCfg = {}) {
     ring.length = 0;
     known = false;
     sinceEst = 0;
-    lastTs = 0;
+    asked = null;
     resetCadence();
+  }
+
+  /** The clock turns out to run at another rate than the ring has: it is learnt anew from these beats, and the cadence goes on. */
+  function relearn(beats) {
+    ring.length = 0;
+    known = false;
+    sinceEst = 0;
+    lastTs = lastTickTs = 0;
+    for (const ts of beats) observeTs(ts);
   }
 
   /** Lightweight passive rAF probe on startup/resume so display Hz (60 vs 120) is known before first swipe. */
@@ -465,6 +475,8 @@ export function createMotionPacer(initialCfg = {}) {
   return {
     step,
     observeTs,
+    placeOf,
+    relearn,
     resetCadence,
     resetDisplayRate,
     probeDisplayHz,
@@ -483,6 +495,7 @@ export function createMotionPacer(initialCfg = {}) {
       else if (next.rate === 'auto120' || next.rate === 'auto') rate = 'auto120';
       if (Number.isFinite(next.shutter)) shutter = Math.max(0, Math.min(2, next.shutter));
       if (Number.isFinite(next.gate)) gate = Math.max(0, Math.min(24, next.gate));
+      asked = null;
       resetCadence();
     },
     setAuto120Ready(v) {
