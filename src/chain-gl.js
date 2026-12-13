@@ -268,7 +268,7 @@ export function createChainGL(overlayCanvas) {
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], sharpDrsSlots = [];
-  let meshCopy = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null;
+  let meshCopy = null, externalTmpSlot = null, srgbLinSlots = [], activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null;
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
   let lastBlurActive = false, lastBlurTaps = 0, lastBlurEffectiveTaps = 0, lastBlurPasses = 0, lastBlurJitter = false;
   let lastBlurSteps = 0; // the exposure's length in steps of the frame: 1 for the step's own box, up to 2 with a soft end
@@ -1021,7 +1021,7 @@ export function createChainGL(overlayCanvas) {
   glCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     lost = true; ready = false; active = false;
-    srgbLinSlot = null;
+    srgbLinSlots = [];
     clearAnchor();
     resetPixelProbe();
     gpuTimer.onContextLost();
@@ -1513,18 +1513,23 @@ export function createChainGL(overlayCanvas) {
     return true;
   }
 
+  // Two are kept, the one used last first: a motion goes between two sizes (the pane's pool and the folding painter's),
+  // and with one slot each change threw a picture of the whole window away and asked for another. In Safari on his laptop
+  // that took 25 ms, every 300 ms of the Weave of 3333 under Play (Sun 13 Dec 2026, tools/perf/laptop-gate.mjs --calls).
   function ensureSrgbLinSlot(w, h) {
     if (!isSrgbFboSupported()) return null;
     const rw = Math.max(2, w | 0), rh = Math.max(2, h | 0);
-    if (!srgbLinSlot) srgbLinSlot = { fbo: gl.createFramebuffer(), tex: null, w: 0, h: 0 };
-    if (srgbLinSlot.tex && srgbLinSlot.w === rw && srgbLinSlot.h === rh) return srgbLinSlot;
-    if (srgbLinSlot.tex) gl.deleteTexture(srgbLinSlot.tex);
-    srgbLinSlot.w = rw; srgbLinSlot.h = rh;
-    srgbLinSlot.tex = makeChartTex(rw, rh, true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, srgbLinSlot.fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, srgbLinSlot.tex, 0);
+    const at = srgbLinSlots.findIndex((s) => s.w === rw && s.h === rh);
+    if (at >= 0) { if (at) srgbLinSlots.unshift(srgbLinSlots.splice(at, 1)[0]); return srgbLinSlots[0]; }
+    const slot = srgbLinSlots.length < 2 ? { fbo: gl.createFramebuffer(), tex: null, w: 0, h: 0 } : srgbLinSlots.pop();
+    if (slot.tex) gl.deleteTexture(slot.tex);
+    slot.w = rw; slot.h = rh;
+    slot.tex = makeChartTex(rw, rh, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, slot.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, slot.tex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return srgbLinSlot;
+    srgbLinSlots.unshift(slot);
+    return slot;
   }
 
   // Convert an RGBA8 offscreen sharp texture once into an SRGB8_ALPHA8 texture so pass 1 of
@@ -1775,6 +1780,9 @@ export function createChainGL(overlayCanvas) {
     prepare2DTargets(w, h, fullW = w, fullH = h, dpr = poolDpr, patSizes = null) {
       if (!ready || lost) return;
       if (fullW >= 2 && fullH >= 2) ensureDrsPools(fullW, fullH, dpr);
+      // (and the linear copy that the first blurred frame reads, or it is made in the first frames of the first motion)
+      const first = chartSlots[0];
+      if (first && first.w > 2 && !first.sharpSrgb && !srgbLinSlots.some((s) => s.w === first.w && s.h === first.h)) ensureSrgbLinSlot(first.w, first.h);
       if (Array.isArray(patSizes) && patSizes.length) {
         if (flowBlur && flowBlur.prepareUploadSizes) flowBlur.prepareUploadSizes(patSizes);
         else if (flowBlur && flowBlur.prepareTargets && w >= 2 && h >= 2) flowBlur.prepareTargets(w, h);

@@ -298,13 +298,17 @@ export function createClocksShutter(under) {
   }
   function warm(w, h, mesh) {
     if (shown || !prepare(w, h, mesh)) return false;
+    // (what a fast turn and the meters' first look at it would make in the middle of it: a texture of the whole picture
+    // takes Safari 25 ms on his laptop)
+    if (mesh) { prepareShort(w, h); look().warm(w, h); }
     return !mesh || warmClockMesh(gl, target, w, h);
   }
   /** The moving picture once, onto the shutter's own source, while nothing of it shows. */
   const rehearse = (w, h, paintMesh) => !shown && prepare(w, h, true) && paintMesh(gl, target, w, h);
+  const look = () => thumb || (thumb = createGlProbe(gl));
   /** The meters' small copy of the picture that is up: the whole of it, for this canvas has the ground, the scrolls and the marks. */
   const probe = {
-    take: (meta) => { if (!gl || !shown) return false; if (!thumb) thumb = createGlProbe(gl); return thumb.take(cv.width, cv.height, meta); },
+    take: (meta) => !!gl && shown && look().take(cv.width, cv.height, meta),
     poll: () => (gl && thumb ? thumb.poll() : []),
     pending: () => !!gl && !!thumb && thumb.pending(),
   };

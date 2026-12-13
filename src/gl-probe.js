@@ -11,6 +11,7 @@
 
 /**
  * `gl`: the context whose canvas is looked at (no multisampled backing: antialias false). `size`: the thumbnail's side.
+ *   warm(w, h)         the pictures on the way down made ahead, at rest: each is memory the card gives in its own time
  *   take(w, h, meta)   the canvas's picture now, in the very task it was drawn in; false where two are on their way still
  *   poll()             those that have come: [{ buf, w, h, meta }], the lowest row first, the older one first
  *   pending()          whether one is on its way
@@ -53,6 +54,7 @@ export function createGlProbe(gl, size = 32) {
   }
 
   return {
+    warm: (w, h) => w >= size && h >= size && make(w, h),
     take(w, h, meta = null) {
       const slot = slots.find((s) => !s.sync);
       if (!slot || !(w >= size && h >= size) || !make(w, h) || !able()) return false;

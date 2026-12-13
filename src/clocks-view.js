@@ -1408,7 +1408,8 @@ export function createClocksView(deps) {
     const disc = deps.getDisc(), chain = disc?.getChainGL?.();
     if (!chain?.isReady()) return;
     const sphere = o.kind === 'S';
-    if (!sphere && ((o.kind !== 'H' && o.chart !== 'plane') || o.over || o.marks || o.preview ||
+    // (with the marks on too: they go into the same mesh's target, disc.js, and the first drag of a marked picture made all of this)
+    if (!sphere && ((o.kind !== 'H' && o.chart !== 'plane') || o.over || o.preview ||
         (o.kind !== 'H' && o.names?.some(Boolean)) || o.sel?.cones?.size || o.sel?.cuts?.size || o.mark?.size || o.scene?.funnels?.length)) return;
     const source = sphere ? canvas : disc.canvas;
     const { width, height } = source;
