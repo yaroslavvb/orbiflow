@@ -10,6 +10,7 @@ import { scene } from '../src/pattern.js';
 import { tilesWithin } from '../src/tree.js';
 import { lapOf } from '../src/play.js';
 import { ORIGIN, apply, mul, inv, det, footOn, mcross, frameAt, tx, tidy } from '../src/hyp.js';
+import { rosetteTurn } from '../src/euclidean.js';
 
 function makeMockCanvas() {
   const listeners = new Map();
@@ -1183,9 +1184,32 @@ test('D.hand: where the hand is that moves the picture, for a page that keeps a 
     const { canvas, D } = makeGestureRig({ kind: 'E' });
     const ev = (type, x, y) => canvas.emit(type, { type, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y, target: canvas });
     ev('pointerdown', 250, 240); near(D.hand(), 240, 220, 0, 'a mouse, down');
-    ev('pointermove', 280, 200); near(D.hand(), 270, 180, 0, 'a mouse, moved');
-    clock.now += 200; D.step(clock.now, 16);
+    ev('pointermove', 280, 200); near(D.hand(), 240, 220, 0, 'a mouse, moved, and no frame since: the picture is where it was, and so is the hand that leads it');
+    for (let i = 0; i < 12; i++) { clock.now += 16; D.step(clock.now, 16); }
+    near(D.hand(), 270, 180, 0, 'a mouse at rest');
     ev('pointerup', 280, 200); near(D.hand(), 270, 180, 0, 'a mouse, let go');
+  }
+  // a mouse that holds the picture is played out a little behind it too: at every step the hand has gone as far as the
+  // picture. So the turns about a point, each made of one step at the place the hand made it, add up to the angle the
+  // mouse went round, also where it set out near the point and went away from it fast
+  {
+    const rig = makeGestureRig({ kind: 'E' }), { canvas, D } = rig;
+    const ev = (type, x, y) => canvas.emit(type, { type, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y, target: canvas });
+    const X0 = 30, Y0 = 20, DX = 170, DY = -110, at = (f) => [210 + X0 + DX * f, 220 + Y0 + DY * f];   // (px from the picture's middle, which stands at 210, 220 on the glass)
+    ev('pointerdown', ...at(0));
+    let told = 0, turn = 0, worst = 0, lag = 0;
+    const look = (f) => {
+      const h = D.hand(), g = rig.pans.reduce((a, q) => [a[0] + (q.to[0] - q.from[0]) * 100, a[1] - (q.to[1] - q.from[1]) * 100], [0, 0]);
+      worst = Math.max(worst, Math.abs(h.x - (200 + X0 + g[0])), Math.abs(h.y - (200 + Y0 + g[1])));
+      lag = Math.max(lag, Math.hypot(h.x - (200 + X0 + DX * f), h.y - (200 + Y0 + DY * f)));
+      for (; told < rig.pans.length; told++) { const q = rig.pans[told]; turn += rosetteTurn((h.x - 200) / 100, -(h.y - 200) / 100, q.to[0] - q.from[0], q.to[1] - q.from[1], 0, 0.28); }
+    };
+    for (let i = 1; i <= 20; i++) { clock.now += 16; ev('pointermove', ...at(i / 20)); D.step(clock.now, 16); look(i / 20); }
+    for (let i = 0; i < 20; i++) { clock.now += 16; D.step(clock.now, 16); look(1); }
+    const round = Math.atan2(90, 200) + Math.atan2(20, 30);
+    assert.ok(lag > 2, `on the way the hand is behind the mouse: ${lag} px at the most`);
+    assert.ok(worst < 1e-9, `at every step the hand has gone as far as the picture: ${worst} px off at the most`);
+    assert.ok(Math.abs(turn - round) < 1e-9, `the turns add up to ${turn}, the mouse went ${round} round`);
   }
   // one finger on the glass is played out through the swipe's filter: the hand is where the picture has got to under
   // it, the finger less what is still to be played of its way. So at every step the hand has gone as far as the

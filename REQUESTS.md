@@ -4240,6 +4240,26 @@ on every surface: `test/scene-anchor.test.js` has twenty surfaces, three ways an
 before; the new section of `tools/check.mjs` has every print on the page's list on four surfaces (on the live build
 three of the eight fail on each surface, on this one none). Not tried: his devices.
 
+**With a mouse, a rosette turns by the angle the mouse went round.** A picture with one centre (`5•`, `∗5•`) is turned
+by the hand about that centre. The picture is played a little behind the hand, and the turn was reckoned at the place
+of the pointer instead of the place the picture had reached: a drag that set out near the centre and went away from it
+fast turned it by 0.84 to 0.94 rad where the pointer had gone 1.01 round. One finger on the glass has been told the
+right place since Sat 5 Dec; a mouse is now told it too (`D.hand`, `src/pattern-gestures.js`). The check that said so
+("a rosette's centre is tied to the middle") had stood on the list of known failures. Tried with the browser's mouse on
+both rosettes; not tried: his laptop.
+
+**Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=5.&print=jets on the laptop: drag from close to the
+centre outwards and round; the point under the pointer stays under it.
+
+**Three checks asked for the page of an earlier day.** They failed while the page did what he had asked for since. (1)
+"The slide that goes on is drawn with the shutter open" watched a slide of 0.8 px a frame, which is where the shutter
+begins to open (0.75): it stood or fell by some pixels of the window. It now watches the slide at four times the pace,
+the fastest he plays. (2) "The one pass is far nearer to the two passes than eight copies were" was written when a frame
+was exposed for two steps; since the night of Fri 11 Dec it is one (his note on natural blur), so the copies stand half
+as far apart. It now asks at that speed and at twice it. (3) "A blurred frame is drawn at one pixel to the CSS pixel at
+every tier" was the rule of Thu 3 Dec; since Mon 7 Dec the slowest tier has the screen's own pixels, so that a line
+is as thick and as bright in motion as at rest, and the check asks for that. Nothing on the page was changed for these.
+
 ## Sat 12 Dec 2026, typed on spacesheep.dev to the session "Fenchel-Nielsen sessions overview": the collector moves here
 
 > yes, elementary [telemetry] collector should move to Orbiflow.

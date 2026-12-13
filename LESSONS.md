@@ -151,6 +151,14 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   caller of the same walk (the page's own, at rest, added later to save a frame) moved it and kept the news. What is
   kept in another's coordinates asks for their number each time it is used (`anchorNo`, `src/tree.js`), and does not
   rely on who called last.
+- **A check of motion brings its own speed, far from any threshold.** Two checks of the blur let the page play at its
+  own pace and asked whether the shutter was open. In their window the picture went 0.8 px a frame, and the shutter
+  opens from 0.75: they passed and failed with the window's height, and for days the page was suspected. Ask at a speed
+  where the answer cannot be in doubt (the fastest he plays), and write the speed and the threshold into the check.
+- **What follows the hand must be told where the picture is, not where the pointer is.** The picture is played a little
+  behind every pointer, a mouse as much as a finger (`src/pattern-gestures.js`, `stepWheel` and `stepHardDrag`). A
+  turn, a throw or a pinch reckoned at the pointer's own place is right only when the hand is slow. `D.hand()` is the
+  one place to ask.
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion

@@ -1125,7 +1125,9 @@ export function attachPatternGestures(
    * One finger on the glass is played out through the swipe's filter (stepWheel), a little behind the finger. The
    * hand that leads the picture is then where the finger was when it made the part that is played now: the finger,
    * less what is still to be played of its way. So the turns of a picture kept by a point add up to the angle the
-   * finger went round, exactly, however fast it went.
+   * finger went round, exactly, however fast it went. A mouse that holds the picture is played out a little behind it
+   * as well (stepHardDrag), and its hand is told the same way. (Until Sat 12 Dec 2026 a mouse's was the pointer itself:
+   * a drag that set out near a rosette's centre turned it by 0.84 to 0.94 rad where the pointer went 1.01 round.)
    */
   D.hand = () => {
     const h = handNow() || handWas;
@@ -1134,7 +1136,9 @@ export function attachPatternGestures(
     const k = activeSoft && wheeling && wheelKind === 'E' ? D.scaleE : 0;
     const sx = activeSoft ? (softPend.dx + softCarry.dx) : 0;
     const sy = activeSoft ? (softPend.dy + softCarry.dy) : 0;
-    return { x: h.x - (rem[0] + lead[0]) * k + sx, y: h.y + (rem[1] + lead[1]) * k + sy, r: h.r };
+    const left = !h.soft && pend && pts.size === 1 && D.kind === 'E' && (!D.euclidChart || D.euclidChart === 'plane') ? D.scaleE : 0;   // (a mouse's)
+    const mx = left ? (pend.to[0] - pend.from[0]) * left : 0, my = left ? (pend.to[1] - pend.from[1]) * left : 0;
+    return { x: h.x - (rem[0] + lead[0]) * k + sx - mx, y: h.y + (rem[1] + lead[1]) * k + sy + my, r: h.r };
   };
   D.isAutonomous = () => !!run && pts.size === 0 && !pend;
   /** One frame of the zoom being played out via exponential smoothing; true while there is more to come. */

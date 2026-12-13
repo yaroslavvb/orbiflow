@@ -6883,8 +6883,12 @@ section('his notes of Fri 4 Dec 2026: what the page plays', async () => {
     const off = apart(b0, await pts(T));
     ok(mark && w.frames > 10 && w.open >= 0.6 * w.frames && off.worst < 1e-9 && off.n > 0, `${what}: the turn a tap plays is drawn with the shutter open, and the picture is then the one it began as`, `(${w.open} of the ${w.frames} frames seen of it; ${off.worst.toExponential(1)} off)`);
     if (/k=(632|22i)/.test(hash)) {
-      const s = await shutter(T, () => T.evaluate(() => { window.orbiflow.goOn(true, 0.6); }));
-      ok(s.frames > 10 && s.open >= 0.6 * s.frames, `${/k=632/.test(hash) ? 'the flat 632' : 'the frieze 22∞'}: the slide that goes on is drawn with the shutter open too`, `(${s.open} of the ${s.frames} frames seen of it)`);
+      // (at four times the page's own pace, the fastest he plays: at its own pace the picture in this window goes 0.8 px
+      // a frame, which is the shutter's threshold (chain-gl-geom.js, blurOnsetRamp: from 0.75 px a frame, whole from
+      // 1.6), where a step is too short to leave a copy beside itself. The check asked for an open shutter there, and
+      // stood or fell by some pixels of the window)
+      const s = await shutter(T, () => T.evaluate(() => { window.orbiflow.goOn(true, 2.4, 4); }));
+      ok(s.frames > 10 && s.open >= 0.6 * s.frames, `${/k=632/.test(hash) ? 'the flat 632' : 'the frieze 22∞'}: the slide that goes on is drawn with the shutter open too`, `(at four times its pace: ${s.open} of the ${s.frames} frames seen of it)`);
     }
     await ctx.close();
   }
@@ -8299,7 +8303,9 @@ section('lines stay round while the picture moves', async () => {
     // (a quarter of a pixel), at rest's level and at the two faster tiers, and the frame of a picture that moves
     // without blur beside them: how many pixels to the CSS pixel each was drawn at, and how far the fastest is from
     // the slowest, pixel by pixel. The fresh page stands on a plain screen here (one pixel to the CSS pixel), his
-    // address on the iPad's (two).
+    // address on the iPad's (two). (Until Sat 12 Dec 2026 this asked for one pixel to the CSS pixel at every tier of a
+    // blurred frame, as it was on Thu 3 Dec: since chain-gl-geom.js, tier0BlurCapOf, the slowest has the screen's own,
+    // so that a line is as thick and as bright in motion as at rest.)
     const tiers = await Lp.evaluate(() => {
       const gl = document.querySelector('canvas.chain-gl');
       if (!gl) return null;
@@ -8322,16 +8328,18 @@ section('lines stay round while the picture moves', async () => {
     const plain = hash === 'k=oo**', near = (a, b) => Math.abs(a - b) < 0.02;
     ok(tiers && (plain
       ? Object.values(tiers.px).every((v) => near(v, 1)) && tiers.blurFar < 0.5 && tiers.sharpFar < 0.1
-      : near(tiers.px.rest, 2) && near(tiers.px.blur0, 1) && near(tiers.px.blur1, 1) && near(tiers.px.blur2, 1) && near(tiers.px.sharp1, 1.5) && near(tiers.px.sharp2, 1.1) && tiers.blurFar < 0.9),
-    plain ? `${what} (a plain screen): a moving frame is drawn at the picture's own size at every tier, blurred or not, and the fastest is the picture the slowest is` : `${what}: a blurred frame is drawn at one pixel to the CSS pixel at every tier (it was 0.75 and 0.55), and the fastest is near the slowest; a frame without blur keeps its tiers`,
+      : near(tiers.px.rest, 2) && near(tiers.px.blur0, 2) && near(tiers.px.blur1, 1.5) && near(tiers.px.blur2, 1.1) && near(tiers.px.sharp1, 1.5) && near(tiers.px.sharp2, 1.1) && tiers.blurFar < 1.1 && tiers.blurFar < 1.1 * tiers.sharpFar),
+    plain ? `${what} (a plain screen): a moving frame is drawn at the picture's own size at every tier, blurred or not, and the fastest is the picture the slowest is` : `${what}: a blurred frame is drawn at as many pixels as a sharp one of its tier, all of the screen's at the slowest and never under one to the CSS pixel (it was 0.75 and 0.55), and the fastest is near the slowest, the blur putting nothing of its own between them`,
     tiers ? `(pixels to the CSS pixel: ${Object.entries(tiers.px).map(([k, v]) => k + ' ' + v).join(', ')}; the fastest blurred frame ${tiers.blurFar.toFixed(3)} from the slowest, the fastest sharp one ${tiers.sharpFar.toFixed(3)} from the picture at rest)` : '');
     if (hash === 'k=oo**') {
       // -- the blur of a fast frame. One frame is asked for with the shutter open along a fast slide (2100 px a second
       // at the middle: a strong flick), three ways: the two passes of a slower frame (144 moments), the one pass as
       // it is now, and the one pass with every pixel's moments at the same places, as it was. Each is held against
       // the two passes, pixel by pixel after the mean over each pixel's 3 by 3 neighbours is taken (the eye does as
-      // much, and so does the next frame, whose places are others).
-      const sm = await Lp.evaluate(() => {
+      // much, and so does the next frame, whose places are others). And once more at twice the speed: since Sat 12 Dec
+      // 2026 a frame is exposed for one step and no longer for two (exposure.js), so the eight copies stand half as
+      // far apart as when this was written, and at twice the speed as far as then.
+      const blurs = (times) => Lp.evaluate((times) => {
         const gl = document.querySelector('canvas.chain-gl');
         if (!gl) return null;
         const o = document.createElement('canvas'); o.width = gl.width; o.height = gl.height;
@@ -8339,7 +8347,7 @@ section('lines stay round while the picture moves', async () => {
         const lum = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(gl, 0, 0); const d = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H); for (let i = 0, k = 0; i < d.length; i += 4, k++) L[k] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; return L; };
         const box = (L) => { const out = new Float32Array(L.length); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { let s = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += L[(y + j) * W + x + i]; out[y * W + x] = s / 9; } return out; };
         const dist = (A, B) => { let s = 0, n = 0; for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) { s += Math.abs(A[y * W + x] - B[y * W + x]); n++; } return s / n; };
-        const mo = (more) => ({ kind: 'H', X: { k: 0, br: 5, bi: 2 }, open: 1 / 30, frameT: 1 / 60, taps: 8, ...more });
+        const mo = (more) => ({ kind: 'H', X: { k: 0, br: 5 * times, bi: 2 * times }, open: 1 / 30, frameT: 1 / 60, taps: 8, ...more });
         const info = () => { const b = window.orbiflow.motion.blurInfo(); return [b.blurActive, b.blurPasses, b.blurTaps, !!b.blurJitter]; };
         window.orbiflow.lodStill(1, 2, null); const sharp = lum(), i0 = info();
         window.orbiflow.lodStill(1, 2, mo({ taps: 12 })); const two = lum(), i2 = info();
@@ -8348,9 +8356,10 @@ section('lines stay round while the picture moves', async () => {
         window.orbiflow.lodStill(1, 2, mo({ passes: 1, jitter: false })); const comb = lum(), ic = info();
         const T = box(two);
         return { own: dist(box(own), T), comb: dist(box(comb), T), smear: dist(sharp, two), next: dist(own, ownNext), i0, i2, i1, ic };
-      });
+      }, times);
+      const sm = await blurs(1), far = await blurs(2);
       ok(sm && sm.i0[0] === false && sm.i2.join() === 'true,2,12,false' && sm.i1.join() === 'true,1,8,true' && sm.ic.join() === 'true,1,8,false', 'a frame with the shutter open along a fast slide: two passes of 12 moments when it is asked so, one pass of 8 with each pixel\'s own places when it is asked for one, and with the same places for all only when that is asked for', sm ? `(sharp ${sm.i0}; two passes ${sm.i2}; one pass ${sm.i1}; the same places ${sm.ic})` : '');
-      ok(sm && sm.smear > 4 && sm.own < 0.5 * sm.comb && sm.next > 0.5, 'the one pass with each pixel\'s own places is far nearer to the two passes than eight copies of the picture were (under half as far, over 3 by 3 pixels), and its grain is another one the next frame', sm ? `(from the two passes: ${sm.own.toFixed(3)} with its own places, ${sm.comb.toFixed(3)} with the same places; the smear itself ${sm.smear.toFixed(1)} from the sharp picture; two frames running ${sm.next.toFixed(2)} apart)` : '');
+      ok(sm && far && sm.smear > 4 && sm.own < 0.6 * sm.comb && far.own < 0.45 * far.comb && sm.next > 0.5, 'the one pass with each pixel\'s own places is far nearer to the two passes than eight copies of the picture were (over 3 by 3 pixels: under half as far where the smear is as long as it was then), and its grain is another one the next frame', sm && far ? `(from the two passes: ${sm.own.toFixed(3)} with its own places, ${sm.comb.toFixed(3)} with the same places, and at twice the speed ${far.own.toFixed(3)} and ${far.comb.toFixed(3)}; the smear itself ${sm.smear.toFixed(1)} from the sharp picture; two frames running ${sm.next.toFixed(2)} apart)` : '');
       // -- and scrolled as a hand scrolls it, slowly (150 px a second) and fast (1500): scrolled fast the blur is the one
       // pass, and every one-pass frame has its own places; a frame of two passes never has. (Which of the two a slow
       // frame gets is the page's choice by what a frame costs on this machine: it is not asked here.)
