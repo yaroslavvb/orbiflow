@@ -126,15 +126,14 @@ test('nothing is torn: the two sides of every seam lie on each other from the st
 });
 
 test('from its start to the folded sheet no part goes farther than it must, and nothing turns inside out', () => {
-  // (a plate that closes like a book brings its far half over the near one, so its farthest points cross it: the limit is
-  //  the plate's own width, and 9∗'s sheet is a narrow sector of the globe, to which a whole plate has to come. The leaf
-  //  behind turns from the eye as a page does, all of it within a step or two where the page is stiff, 2∗∞∞: a few of its
-  //  triangles are caught edge on. And a tube stands with its corner at infinity to the eye, where the sheet has it at its
-  //  side: it goes a quarter of the way round.)
+  // (a plate closes by a turn of about a right angle (fittedTurn, unfold.js), so its points go round and not across, and
+  //  the farthest twice the plate's radius and more: 9∗'s sheet is a narrow sector of the globe, to which a whole plate
+  //  has to come. On straight chords they went a third less far and pinched its triangles flat: unfold.test.js. And a tube
+  //  stands with its corner at infinity to the eye, where the sheet has it at its side: it goes a quarter of the way round.)
   for (const s of MOVING) {
-    const o = keptSurface(s), w = wayOf(o), book = o.pl.kind === 'cone-plate', bottle = o.pl.kind === 'bottle', [most, mean] = book ? [1.8, 0.8] : o.pl.kind === 'tube' ? [1.3, 0.7] : bottle ? [1.2, 0.56] : [1.1, 0.56];
+    const o = keptSurface(s), w = wayOf(o), book = o.pl.kind === 'cone-plate', bottle = o.pl.kind === 'bottle', [most, mean] = book ? [2.3, 1] : o.pl.kind === 'tube' ? [1.3, 0.7] : bottle ? [1.2, 0.56] : [1.1, 0.56];
     assert.ok(w.most < most && w.mean < mean, `${s} (${o.pl.kind}): the longest way ${w.most.toFixed(3)}, the mean ${w.mean.toFixed(3)} of the figure's radius`);
-    assert.ok(w.turned < (book ? 0.08 : bottle ? 0.03 : 0.005), `${s} (${o.pl.kind}): ${(100 * w.turned).toFixed(2)} % of the sheet's area turns over on the way`);
+    assert.ok(w.turned < (book ? 0.012 : bottle ? 0.03 : 0.005), `${s} (${o.pl.kind}): ${(100 * w.turned).toFixed(2)} % of the sheet's area turns over on the way`);
     // it lies still while it comes up, and ends as the folded sheet
     assert.ok([0, 0.1, 0.2].every((x) => leadLook(o.pl, x).shape === 0) && leadLook(o.pl, 0.28).guest === 1, s);
     const { S, pl } = o;
