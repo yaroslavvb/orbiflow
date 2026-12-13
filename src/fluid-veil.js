@@ -61,29 +61,33 @@ export function besideCuff(r, far, m) {
 export function veilMap(d, res = VEIL_RES) {
   const out = new Uint8Array(res * res).fill(255);
   const [cx, cy] = d.domCenter, [hx, hy] = d.domHalf;
-  const lay = (l, x0, x1, y0, y1, shows) => {
+  // (a row's value falls from `all`, from where on up all of the ink is shown, to `none`, from where on down none is. Most
+  // places lie above or below the two, and need no more than that: the map is made anew at every step of a slider)
+  const lay = (l, x0, x1, y0, y1, all, none, shows) => {
     const i0 = Math.max(0, Math.floor(((x0 - cx) / hx * 0.5 + 0.5) * res)), i1 = Math.min(res - 1, Math.ceil(((x1 - cx) / hx * 0.5 + 0.5) * res));
     const j0 = Math.max(0, Math.floor(((y0 - cy) / hy * 0.5 + 0.5) * res)), j1 = Math.min(res - 1, Math.ceil(((y1 - cy) / hy * 0.5 + 0.5) * res));
     for (let j = j0; j <= j1; j++) {
       const y = cy + ((2 * (j + 0.5)) / res - 1) * hy;
       for (let i = i0; i <= i1; i++) {
         const x = cx + ((2 * (i + 0.5)) / res - 1) * hx, r2 = Math.min(0.9999, x * x + y * y);
-        const left = Math.round(255 * shows((2 * l[0] * x + 2 * l[1] * y + l[2] * (1 + r2)) / (1 - r2)));
+        const v = (2 * l[0] * x + 2 * l[1] * y + l[2] * (1 + r2)) / (1 - r2);
+        if (v >= all) continue;
+        const left = v <= none ? 0 : Math.round(255 * shows(v));
         if (left < out[j * res + i]) out[j * res + i] = left;
       }
     }
   };
-  const top = Math.exp(-TIP_INK[0]);
+  const top = Math.exp(-TIP_INK[0]), tip = Math.exp(-TIP_INK[1]);
   for (const l of d.tips) {
     const k = 1 / (l[2] + top), x = -l[0] * k, y = -l[1] * k, r = top * k;
-    lay(l, x - r, x + r, y - r, y + r, tipShows);
+    lay(l, x - r, x + r, y - r, y + r, top, tip, tipShows);
   }
   for (const r of d.cuffs) {
     let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
     const hold = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
     for (const p of besideCuff(r, d.flare - FLARE_FADE, 48)) hold(p[0] / (1 + p[2]), p[1] / (1 + p[2]));
     for (let i = 0; i < 64; i++) { const a = (Math.PI * i) / 32, x = Math.cos(a), y = Math.sin(a); if (r[0] * x + r[1] * y + r[2] < 0) hold(x, y); }
-    lay(r, x0 - 0.01, x1 + 0.01, y0 - 0.01, y1 + 0.01, (v) => (v < 0 ? cuffShows(v, d.flare) : 1));
+    lay(r, x0 - 0.01, x1 + 0.01, y0 - 0.01, y1 + 0.01, -Math.sinh(d.flare - FLARE_FADE), -Math.sinh(d.flare), (v) => cuffShows(v, d.flare));
   }
   return out;
 }

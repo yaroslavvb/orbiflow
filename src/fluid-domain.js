@@ -1065,7 +1065,8 @@ function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null) {
       const poly = clipKleinDomain(els);
       if (!poly) return null;
       const right = Math.abs(polyBend(els, poly) - bend) < 1e-3 * (1 + Math.abs(bend));
-      if (right && !hasFunnel) return { els, poly, rounds: round };
+      // (a missing wall that stands square on both its neighbours changes nothing in that sum, so every side must be a wall too)
+      if (right && !hasFunnel && poly.own.every((i) => i >= 0)) return { els, poly, rounds: round };
       const n = poly.own.length, walls = [...new Set(poly.own)].filter((i) => i >= 0).map((i) => els[i]);
       // (a point brought back over the walls it lies beyond, at most `most` of them; null if it lies in the piece)
       const back = (q0, tol, most) => {

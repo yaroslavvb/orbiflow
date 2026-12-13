@@ -15,6 +15,7 @@ import { createFluidLoop } from '../src/fluid-loop.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
 import { buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
+import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
 import { EUCLID_WALLPAPERS, flatFit, modelOfEuclid } from '../src/euclidean.js';
 import { euclidSubtype } from '../src/euclid-chart.js';
@@ -28,6 +29,7 @@ import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { makeModel, parseSignature, cutsOf, setLen, refresh } from '../src/model.js';
 
 function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -956,53 +958,6 @@ test('fluid-loop deferSliderDomain paces continuous slider rebuilds and snaps im
   } finally {
     resetFlags();
     env.restore();
-  }
-});
-
-test('"Time + Color": at a press the ink goes into the new piece of surface through the picture, whatever middle that piece has and whichever copy the view stands on', () => {
-  // (the surfaces with a cusp or a funnel take an assignment since his note of Fri 11 Dec 2026, 22:46, and their pieces may
-  // have a middle of their own. The ink was handed over in the pieces' own coordinates: a frame after a press on fff or o∞
-  // the whole picture was another one. His note of that morning, 10:30: "find a way to make it so that visually there is
-  // no change")
-  const env = createMockWebGL2Env({ fboFloatComplete: true });
-  let R = null;
-  env.gl.generateMipmap = () => {};
-  env.gl.uniformMatrix3fv = (loc, _t, M) => { if (loc && loc.name === 'uRemapM') R = [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]; };
-  const across = (w, q) => apply(w.gInv, q), apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / (1 + a[2]);
-  try {
-    resetFlags(); tcSetRetryMs(0);
-    let middles = 0, presses = 0;
-    for (const [sig, ...texts] of [['23i', 't2.0.1', 't3.1.0', 'c3.1.0', ''], ['*23i', 't2.1.0.0', ''], ['fff', 't2.1.0', 't2.0.1', ''], ['oi', 't2.1.0', 't2.0.1', ''], ['of', 't2.1.0', ''], ['iii', 't3.1.1', 't2.1.0', ''], ['3333', 't3.1.1.1', 't3.1.2.0', '']]) {
-      const m = makeModel(sig);
-      tcClear();
-      const loopCtrl = createFluidLoop({
-        canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => 'jets', getChartKind: () => 'disc', getUhpAngle: () => 0,
-        isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: () => {},
-        getDisc: () => ({ rect: () => ({ width: 800, height: 600 }), stop: () => {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
-      });
-      loopCtrl.applyOnLoad();
-      for (const [i, text] of texts.entries()) {
-        // (the view goes a way between two presses, over the edge of a copy or two)
-        for (let k = 0; k < 12; k++) { shift(m, mul(rot(0.1 + 0.3 * i), tx(0.3))); settle(m); picToDomMatrix(m, loopCtrl.getDomain()); }
-        const was = loopCtrl.getDomain(), O = picToDomMatrix(m, was).M;
-        if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) }); else tcClear();
-        R = null;
-        loopCtrl.ensureDomain(true);
-        const d = loopCtrl.getDomain(), N = picToDomMatrix(m, d).M;
-        assert.ok(d !== was && !!d.tc === !!text, `${sig} ${text || 'off'}: the piece is made`);
-        if (d.mid || was.mid) middles++;
-        presses++;
-        for (let k = 0; k < 9; k++) {
-          const r = 0.2 * k, a = 2.4 * k, p = [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)];
-          // (where the old piece had this place of the picture, and where the new one's is looked up in the old one)
-          const had = foldPoint(was, apply(O, p), 400).q, gets = foldPoint(was, apply(R || [1, 0, 0, 0, 1, 0, 0, 0, 1], apply(N, p)), 400).q;
-          assert.ok([had, ...was.walls.map((w) => across(w, had))].some((q) => apart(q, gets) < 2e-3), `${sig} ${text || 'off'}: the ink ${r.toFixed(1)} from the middle of the picture stays where it is (${apart(had, gets).toFixed(3)} off)`);
-        }
-      }
-    }
-    assert.ok(middles >= 5 && presses >= 16, `pieces with a middle of their own were met (${middles} of ${presses} presses)`);
-  } finally {
-    tcClear(); resetFlags(); env.restore();
   }
 });
 

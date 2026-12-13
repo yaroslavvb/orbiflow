@@ -23453,7 +23453,8 @@ section('his note of Fri 11 Dec 2026, 18:31 ("if there\'s a half delay in the mi
     const before = await say(pg);
     await pg.mouse.move(cx - 60, cy - 40);
     await pg.mouse.down();
-    for (let i = 1; i <= 12; i++) { await pg.mouse.move(cx - 60 + i * 10, cy - 40 + i * 6); await pg.waitForTimeout(16); }
+    // (four moves: each is a trip to the page and back, and on a busy machine twelve took as long as the copies' wait)
+    for (let i = 1; i <= 4; i++) await pg.mouse.move(cx - 60 + i * 30, cy - 40 + i * 18);
     await pg.mouse.up();
     await waitFrames(pg, 4);
     const just = await say(pg);
@@ -23550,7 +23551,8 @@ section('his notes of Fri 11 Dec 2026, 22:58 to 23:15, from the iPad: under an o
     const at = await bright(pg), before = await say(pg);
     await pg.mouse.move(at.x, at.y);
     await pg.mouse.down();
-    for (let i = 1; i <= 12; i++) { await pg.mouse.move(at.x + i * 9, at.y + i * 5); await pg.waitForTimeout(16); }
+    // (four moves: each is a trip to the page and back, and on a busy machine twelve took as long as the copies' wait)
+    for (let i = 1; i <= 4; i++) await pg.mouse.move(at.x + i * 27, at.y + i * 15);
     await pg.mouse.up();
     await waitFrames(pg, 4);
     const just = await say(pg);
@@ -25403,15 +25405,24 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
   // `moments` is how far the places are from one another.
   const film = async (pg, gen, cost, reach) => {
     await pg.evaluate(() => { for (let i = 0; i < 7; i++) window.orbiflow.jetsStep(120); });
-    // (the card draws a generator for a mouse that has moved since the last tap: tc-ui.js, mouseLive)
-    await pg.mouse.move(6, 6); await pg.mouse.move(12, 12);
-    await pg.hover(`.tc-gen[data-gen="${gen}"] .tc-name`); await waitFrames(pg, 4);
-    return pg.evaluate(async ({ cost, reach, T, PER }) => {
-      const O = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), pts = [], shift = Math.round(cost * PER), frames = [];
-      for (let y = 8; y < box.height - 8; y += 12) for (let x = 8; x < box.width - 8; x += 12) pts.push([x, y]);
-      const to = O.tcCarry(pts, reach);
-      if (!to) return { law: 999, moments: 1, places: 0 };
-      const at = pts.map((p, i) => [p, to[i]]).filter((x) => x[1]), t0 = O.jets().clock, raf = () => new Promise((r) => requestAnimationFrame(r));
+    // (the card draws a generator for a mouse that has moved since the last tap, tc-ui.js, mouseLive, and it writes itself
+    // anew a moment after a press and whenever the fluid has something new to say: on a busy machine the drawing had gone
+    // again by the time its map was asked for. So the map is asked for until it is there)
+    let at = null;
+    for (let i = 0; i < 40 && !at; i++) {
+      await pg.mouse.move(6, 6 + 4 * (i % 2)); await pg.mouse.move(14, 14);
+      await pg.hover(`.tc-gen[data-gen="${gen}"] .tc-name`, { timeout: 5000 }).catch(() => null); await waitFrames(pg, 3);
+      at = await pg.evaluate((reach) => {
+        const box = document.getElementById('stage2').getBoundingClientRect(), pts = [];
+        for (let y = 8; y < box.height - 8; y += 12) for (let x = 8; x < box.width - 8; x += 12) pts.push([x, y]);
+        const to = window.orbiflow.tcCarry(pts, reach);
+        return to ? pts.map((p, k) => [p, to[k]]).filter((x) => x[1]) : null;
+      }, reach);
+    }
+    if (!at) return { law: 999, moments: 1, places: 0 };
+    return pg.evaluate(async ({ at, cost, T, PER }) => {
+      const O = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), shift = Math.round(cost * PER), frames = [];
+      const t0 = O.jets().clock, raf = () => new Promise((r) => requestAnimationFrame(r));
       const read = () => {
         const s = O.shot(), w = s.w, h = s.data.length / 4 / w, kx = w / box.width, ky = h / box.height, r = Math.max(2, Math.round(4 * kx));
         const mean = ([x, y]) => {
@@ -25435,7 +25446,7 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
         if (shift) { law += far(now.to, was.from); moments += far(now.from, was.from); } else { law += strong(now.to, now.from); moments += strong(now.from, now.from.map((_, i) => now.from[(i + 137) % now.from.length])); }
       }
       return { law: law / n, moments: moments / n, places: at.length };
-    }, { cost, reach, T, PER });
+    }, { at, cost, T, PER });
   };
 
   // ---- the card, from his own view of 23∞ to a surface with three funnels: the keys pressed, and what must come of them.
