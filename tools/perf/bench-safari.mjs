@@ -148,7 +148,7 @@ export function resolveSafariTraces(spec = 'core') {
   return out;
 }
 
-function resolveSafariDriverBin(explicit) {
+export function resolveSafariDriverBin(explicit) {
   const candidates = [
     explicit,
     process.env.SAFARIDRIVER_BIN,
@@ -175,7 +175,7 @@ function allocateFreePort() {
 
 // ---- Pre-page init script injected into <head> before page JS executes ----
 
-function buildSafariInitScript({ stepped }) {
+export function buildSafariInitScript({ stepped }) {
   return `// bench-safari pre-page init (injected at start of <head>)
 (() => {
   const real = performance.now.bind(performance);
@@ -448,7 +448,7 @@ function startSafariHtmlServer(htmlPath, { stepped, bindHost = '127.0.0.1' }) {
 
 // ---- Minimal W3C WebDriver client for `/usr/bin/safaridriver` (zero external deps) ----
 
-class SafariDriverClient {
+export class SafariDriverClient {
   constructor(binPath, { iosUdid = null, sessionTimeoutMs = DEFAULT_SAFARI_SESSION_TIMEOUT_MS } = {}) {
     this.binPath = binPath;
     this.iosUdid = iosUdid;
@@ -971,7 +971,7 @@ function buildTraceUrl(host, port, trace, { opt, q, tier, gpuFrame, nonce }) {
   return `http://${host}:${port}/index.html?${qs.join('&')}${hash}`;
 }
 
-function activateSafariMac() {
+export function activateSafariMac() {
   if (process.platform !== 'darwin') return;
   try {
     execFileSync('osascript', ['-e', 'tell application "Safari" to activate'], { stdio: 'ignore', timeout: 3000 });
@@ -1486,6 +1486,10 @@ const isMain = (() => {
   }
 })();
 
+if (isMain && process.argv.includes('--gate')) {
+  // (the views of laptop-gate.mjs in the same Safari: the laptop's runner knows this file alone)
+  process.exit(await (await import('./laptop-gate.mjs')).main(process.argv.slice(2)));
+}
 if (isMain) {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.help) {
