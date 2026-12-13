@@ -12,8 +12,10 @@
 //   live      on Safari's own clock: how many pictures a second were drawn, and how many were lost
 //   stepped   on a clock that the tool turns, 1/60 s a frame: what a picture costs the script and the graphics chip
 // A view passes with 57 pictures a second or more, and a picture's script and graphics under their budgets (FLOOR), by
-// more than the machine's own noise. What falls below is tried once more by itself, then named, with how far it fell and
-// where it stood in the last good run (test/laptop-record.json).
+// more than the machine's own noise; and the page's own count of skips has to agree with what was lost (his note of the
+// same evening, 19:49: "I'm seeing a lot of skips, but it's not currently being reflected"): in every view, and in that
+// one with three pictures held back on purpose. What falls below is tried once more by itself, then named, with how far it
+// fell and where it stood in the last good run (test/laptop-record.json).
 //
 //   npm run gate:laptop                        on the laptop itself, about four minutes, nobody at it
 //   npm run gate:laptop -- --via <ssh name>    from another machine (or ORBIFLOW_LAPTOP=<ssh name>): the built page and
@@ -22,6 +24,7 @@
 //   … --view '<the address after its #>'       one view of your own, played and dragged
 //   … --builds <rev|file|here>,…               two builds or more in turn, case by case, side by side; the last is judged
 //   … --keep                                   a run in which all pass becomes the record; two rounds, for the noise
+//   … --last                                   what the last good run was, and nothing run
 //   … --show                                   where each view's script goes, and what its long frames were doing
 //   … --calls                                  the same, and which call of the graphics each of them waited in
 //   … --window <w>x<h>, --at <x>,<y>           another size, and where the window stands (a second display)
@@ -45,6 +48,8 @@ export const RECORD = path.join(ROOT, 'test', 'laptop-record.json');
 export const WINDOW = { width: 1625, height: 1033 };
 /** What a view has to keep. The rate is his floor; the budgets leave a frame of 16.7 ms half empty, so that it holds. */
 export const FLOOR = { fps: 57, scriptMs: 6, gpuMs: 9 };
+/** And no more than this: the page draws sixty a second on every screen, and 68 are pictures that stand now one refresh and now two. */
+export const MOST = 62;
 const SIXTIETH = 1000 / 60;
 
 // ---- what is looked at ------------------------------------------------------------------------------------------------
@@ -65,12 +70,15 @@ export const HIS = [
   { id: 'note-voronoi-*532', note: 'n-1212-194902', motions: ['play'], hash: 'k=*532&print=chain&marks=0&v=-0.3083469_0.8248756_0.0883686_0.4655034&z=0.92&rate=8' },
 ];
 
+/** His note of 19:49, the meter: the same view with pictures held back on purpose, each by `ms`, at these moments of the stretch that is counted. */
+export const HELD = { ...HIS[4], id: 'meter-voronoi-*532', held: { ms: 50, at: [300, 700, 1100] } };
+
 /** What is looked at in the charts beyond a ground's first: the flow, the bands that fold, and the figures of a canvas of their own. */
 export const IN_EVERY_CHART = ['jets', 'chain', 'clocks'];
 
 /** Every print that the page lists on each ground, three of them in its other charts, and his views: `listed` is what the page answered, by kind: { prints, charts }. */
 export function casesOf(listed) {
-  const out = HIS.map((c) => ({ ...c }));
+  const out = [...HIS, HELD].map((c) => ({ ...c }));
   for (const g of GROUNDS) {
     const { prints = [], charts = [] } = listed[g.kind] || {};
     for (const print of prints) out.push({ id: `${print}-${g.sig}`, ground: g.name, print, motions: ['play', 'drag'], hash: `${g.hash}&print=${print}&rate=8` });
@@ -116,7 +124,8 @@ const [cfg, done] = arguments;
     for (const motion of cfg.motions) {
       const hand = hands[motion], beats = [];
       if (O.sync && O.sync.reset) O.sync.reset();
-      let t0 = 0, t1 = 0;
+      let t0 = 0, t1 = 0, skips0 = 0;
+      const held = ((cfg.held || {}).at || []).slice();
       hand.start();
       await new Promise((end) => {
         let first = 0;
@@ -124,7 +133,8 @@ const [cfg, done] = arguments;
           if (!first) first = t;
           beats.push(t);
           hand.at(t - first);
-          if (!t0 && t - first >= cfg.leadMs) t0 = t;
+          if (!t0 && t - first >= cfg.leadMs) { t0 = t; skips0 = O.sync.get().skips; }
+          if (t0 && held.length && t - t0 >= held[0]) { held.shift(); const until = window.__perfRealNow() + cfg.held.ms; while (window.__perfRealNow() < until); }
           if (t0 && t - t0 >= cfg.ms) { t1 = t; hand.stop(t - first); return void end(); }
           requestAnimationFrame(beat);
         };
@@ -135,7 +145,7 @@ const [cfg, done] = arguments;
         t: frames.map((f) => +(f.tRaf - t0).toFixed(2)), script: frames.map((f) => +f.scriptTotalMs.toFixed(2)), beats: beats.filter((t) => t >= t0 - 1).map((t) => +(t - t0).toFixed(2)),
         long: frames.map((f, i) => ({ at: Math.round(f.tRaf - t0), stood: i ? +(f.tRaf - frames[i - 1].tRaf).toFixed(0) : 0, by: i ? [frames[i - 1], f].map((g) => +g.scriptTotalMs.toFixed(0) + ' ms ' + Object.entries(g.stages).filter((s) => s[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map((s) => s[0] + ' ' + s[1].toFixed(0)).join(', ')) : [] })).filter((f) => f.stood >= 25).slice(0, 5),
         calls: (window.__calls || []).filter((c) => c[0] >= t0 - 1 && c[0] <= t1 + 1).slice(0, 8).map((c) => Math.round(c[0] - t0) + ' ms ' + c[1] + ' ' + Math.round(c[2]) + ' ms [' + c[3].slice(0, 90) + '] ' + c[4]),
-        page: { skips: sync.skips, fps: sync.fpsLine, clockHz: sync.clockHz, every: sync.every, by: sync.by },
+        page: { skips: sync.skips - skips0, fps: sync.fpsLine, clockHz: sync.clockHz, every: sync.every, by: sync.by },
         stages: Object.entries(O.perf.summary(frames.length).stages).filter((s) => s[1].p95 > 0.3).sort((a, b) => b[1].p95 - a[1].p95).slice(0, 4).map(([k, s]) => [k, +s.p50.toFixed(2), +s.p95.toFixed(2)]),
       };
       await sleep(cfg.restMs);
@@ -238,13 +248,22 @@ export function ratesOf(t) {
   return { pictures: t.length, fps: round((1000 * n) / span), lost: round(lost), per1000: round((1000 * lost) / due), longest: round(Math.max(...gaps)) };
 }
 
-/** One view's two looks as the numbers it is judged by: the worst of its motions, and each by itself. */
-export function numbersOf(live, stepped) {
+/**
+ * Whether the page's own line tells what was lost: how many pictures it is out by, over those it may be. It counts whole
+ * skips and begins a moment before or after, so one either way is agreement, and one more for every ten that were lost.
+ */
+export const outOf = (lost, counted) => round(Math.max(0, Math.abs(counted - lost) - 1 - 0.1 * lost));
+
+/** One view's two looks as the numbers it is judged by: the worst of its motions, and each by itself. Of one whose pictures were held back on purpose only the page's count is judged. */
+export function numbersOf(live, stepped, held = null) {
   const by = {};
   for (const [m, r] of Object.entries((live && live.motions) || {})) by[m] = { ...ratesOf(r.t), pageSkips: r.page.skips, liveScriptMs: round(at(r.script, 0.95)) };
   for (const [m, r] of Object.entries((stepped && stepped.motions) || {})) by[m] = { ...by[m], scriptMs: round(median(r.script)), script95: round(at(r.script, 0.95)), gpuMs: round(Math.max(0, median(r.gpu) - median(stepped.still))), gpu95: round(Math.max(0, at(r.gpu, 0.95) - median(stepped.still))) };
   const all = Object.values(by), worst = (k, pick) => { const v = all.map((x) => x[k]).filter(Number.isFinite); return v.length ? pick(...v) : null; };
-  return { fps: worst('fps', Math.min), per1000: worst('per1000', Math.max), scriptMs: worst('scriptMs', Math.max), gpuMs: worst('gpuMs', Math.max), by };
+  // (the worst of them by the meter: what was lost, and what the page's line says of it)
+  const told = all.filter((x) => Number.isFinite(x.lost) && Number.isFinite(x.pageSkips)).sort((a, b) => outOf(b.lost, b.pageSkips) - outOf(a.lost, a.pageSkips))[0], meter = told ? { lost: told.lost, counted: told.pageSkips, out: outOf(told.lost, told.pageSkips) } : null;
+  if (held) return { meter: meter && { ...meter, out: meter.lost < 2 * held.at.length - 1 ? null : meter.out }, by };
+  return { fps: worst('fps', Math.min), most: worst('fps', Math.max), per1000: worst('per1000', Math.max), scriptMs: worst('scriptMs', Math.max), gpuMs: worst('gpuMs', Math.max), meter, by };
 }
 
 /**
@@ -269,6 +288,9 @@ export function fallsOf(n, { floor = FLOOR, noise = null, was = null } = {}) {
     if (!Number.isFinite(n[k]) || !(by > slack)) continue;
     out.push(`${n[k]} ${what}, ${round(by)} ${worse < 0 ? 'under' : 'over'} ${floor[k]}${was && Number.isFinite(was[k]) ? ` (${was[k]}${unit} in the last good run)` : ''}`);
   }
+  if (n.meter && n.meter.out > 0) out.push(`${n.meter.lost} pictures were lost and the page's own line says ${n.meter.counted} skips`);
+  if (n.meter && n.meter.out === null) out.push(`the pictures held back on purpose were not lost (${n.meter.lost}): the meter was not tried`);
+  if (n.most > MOST) out.push(`${n.most} pictures a second where sixty are due: they stand unevenly`);
   return out;
 }
 /** What of a view that passes has got worse since the last good run by more than three times the noise and a quarter of what it was: said, and no failure. */
@@ -283,7 +305,7 @@ export function slowerOf(n, was, noise = null) {
 export function buildOf(spec, root = ROOT) {
   if (!spec || spec === 'here') return { name: 'this tree', html: fs.readFileSync(path.join(root, 'docs', 'index.html'), 'utf8') };
   if (/\.html$/.test(spec) && fs.existsSync(spec)) return { name: path.basename(spec, '.html'), html: fs.readFileSync(spec, 'utf8') };
-  return { name: spec, html: execFileSync('git', ['-C', root, 'show', `${spec}:docs/index.html`], { encoding: 'utf8', maxBuffer: 64e6 }) };
+  return { name: spec, html: execFileSync('git', ['-C', root, 'show', `${spec}:docs/index.html`], { encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] }) };
 }
 export const stampOf = (html) => (/__ORBIFLOW_BUILD__\s*=\s*["']([^"']+)["']/.exec(html) || [])[1] || '';
 
@@ -347,7 +369,7 @@ export async function measure({ builds, show = false, calls = false, words = [],
       const url = `${srv.url}/${what === 'live' ? 'b' : 'i'}${b}/?r=${crypto.randomBytes(3).toString('hex')}#${c.hash}`;
       await safari.navigate(url);
       activateSafariMac();
-      return what === 'live' ? ask(LIVE, { motions: c.motions, settleMs: 600, leadMs: 400, ms, restMs: 200 }) : ask(STEPPED, { motions: c.motions, warm: 40, lead: 12, frames: 36, rest: 6 });
+      return what === 'live' ? ask(LIVE, { motions: c.motions, held: c.held, settleMs: 600, leadMs: 400, ms, restMs: 200 }) : ask(STEPPED, { motions: c.motions, warm: 40, lead: 12, frames: 36, rest: 6 });
     };
     // what the page itself lists, on each ground
     let cases = given;
@@ -362,9 +384,9 @@ export async function measure({ builds, show = false, calls = false, words = [],
       cases = only(casesOf(listed), words);
     }
     const once = async (c, b, round) => {
-      const a = live ? await look(c, b, 'live') : null, s = stepped ? await look(c, b, 'stepped') : null;
+      const a = live ? await look(c, b, 'live') : null, s = stepped && !c.held ? await look(c, b, 'stepped') : null;
       const bad = [a, s].find((r) => r && !r.ok), said = [...((a && a.said) || []), ...((s && s.said) || [])];
-      const row = { id: c.id, build: b, round, n: numbersOf(a, s), err: bad ? bad.err : '', said, picture: a && a.picture, at: a && a.at, raw: { live: a && a.motions, stepped: s && s.motions } };
+      const row = { id: c.id, build: b, round, n: numbersOf(a, s, c.held), err: bad ? bad.err : '', said, picture: a && a.picture, at: a && a.at, raw: { live: a && a.motions, stepped: s && s.motions } };
       log(lineOf(row, builds));
       if (show || row.err || fallsOf(row.n).length) log(`    ${stagesOf(row.raw)}`);
       // (pictures closer together than sixty a second: how far apart each was from the one before, and the refreshes that Safari asked for)
@@ -389,17 +411,20 @@ const pad = (x, n) => String(x ?? '-').padStart(n);
 /** Where the script of a slow view goes, by the page's own stages. */
 const stagesOf = (raw) => Object.entries({ ...((raw && raw.live) || {}) }).map(([m, r]) => `${m} live ${r.stages.map((s) => s.join(' ')).join(', ')}${(r.long || []).map((l) => `; at ${l.at} ms one stood ${l.stood} ms: ${l.by.join(' then ')}`).join('')}${(r.calls || []).length ? `\n      ${r.calls.join('\n      ')}` : ''}`).concat(Object.entries((raw && raw.stepped) || {}).map(([m, r]) => `${m} stepped ${r.stages.map((s) => s.join(' ')).join(', ')}`)).join(' | ');
 export function lineOf(row, builds) {
-  const n = row.n, parts = Object.entries(n.by).map(([m, v]) => `${m} ${pad(v.fps, 5)} fps ${pad(v.per1000, 5)}/1000 lost, longest ${pad(v.longest, 5)}, script ${pad(v.scriptMs, 5)}/${pad(v.script95, 5)}, card ${pad(v.gpuMs, 5)}/${pad(v.gpu95, 5)} (page: ${pad(v.pageSkips, 2)} skips)`);
+  const n = row.n, parts = Object.entries(n.by).map(([m, v]) => `${m} ${pad(v.fps, 5)} fps ${pad(v.per1000, 5)}/1000 lost, longest ${pad(v.longest, 5)}, script ${pad(v.scriptMs, 5)}/${pad(v.script95, 5)}, card ${pad(v.gpuMs, 5)}/${pad(v.gpu95, 5)} (page: ${pad(v.pageSkips, 2)} skips of ${pad(v.lost, 3)})`);
   return `${row.id.padEnd(20)} ${builds.length > 1 ? `${builds[row.build].name.slice(0, 10).padEnd(10)} ` : ''}${row.err ? `ERROR ${row.err}` : parts.join(' | ')}${row.said && row.said.length ? ` SAID ${row.said[0].slice(0, 160)}` : ''}`;
 }
 
 /** The numbers of a view over its rounds: the middle of each; and where it was tried once more, the better of that and those. */
 export function middle(rows) {
   const n = {}, first = rows.filter((r) => !r.again), more = rows.filter((r) => r.again);
-  for (const [k, pick] of [['fps', Math.max], ['per1000', Math.min], ['scriptMs', Math.min], ['gpuMs', Math.min]]) {
+  for (const [k, pick] of [['fps', Math.max], ['most', Math.min], ['per1000', Math.min], ['scriptMs', Math.min], ['gpuMs', Math.min]]) {
     const v = first.map((r) => r.n[k]).filter(Number.isFinite), w = more.map((r) => r.n[k]).filter(Number.isFinite);
     n[k] = v.length ? round(pick(median(v), ...w)) : null;
   }
+  // (the count of skips: the round in which it was out by the least, for it has to hold once and can be spoiled by a hiccup)
+  const m = rows.map((r) => r.n.meter).filter(Boolean).sort((a, b) => (a.out ?? 99) - (b.out ?? 99))[0];
+  if (m && m.out !== 0) n.meter = m;
   return n;
 }
 /** A page that did not open, or that said an error, in every one of its rounds. */
@@ -420,7 +445,7 @@ export function verdictOf(rows, build, record = null) {
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
-  const o = { builds: [], words: [], views: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', at: null, now: false, keep: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
+  const o = { builds: [], words: [], views: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', at: null, now: false, keep: false, last: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
   const list = (t) => String(t || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -437,6 +462,7 @@ export function parseArgs(argv) {
     else if (a === '--out') o.out = path.resolve(argv[++i] || '');
     else if (a === '--record') o.record = path.resolve(argv[++i] || '');
     else if (a === '--keep') o.keep = true;
+    else if (a === '--last') o.last = true;
     else if (a === '--now') o.now = true;
     else if (a === '--show') o.show = true;
     else if (a === '--calls') o.calls = o.show = true;
@@ -486,6 +512,7 @@ export async function main(argv, { laptop = isLaptop, idle = idleSeconds } = {})
   let o, builds;
   try { o = parseArgs(argv); } catch (e) { console.error(e.message); return 2; }
   if (o.help) { const l = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n'); console.log(l.slice(1, l.findIndex((x) => x.startsWith('import'))).map((x) => x.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
+  if (o.last) { console.log(fs.existsSync(o.record) ? JSON.stringify(JSON.parse(fs.readFileSync(o.record, 'utf8'))) : 'no good run is kept yet (--keep)'); return fs.existsSync(o.record) ? 0 : 3; }
   try { builds = (o.builds.length ? o.builds : ['here']).map((b) => buildOf(b)); } catch (e) { console.error(`no such build: ${String(e.message).split('\n')[0]} (a file, a commit whose docs/index.html it is, or "here": npm run build)`); return 2; }
   if (o.via) return runVia(o.via, argv.filter((a) => a !== '--gate'), { builds, record: o.record });
   if (!laptop()) { console.log('NOT JUDGED: this is no laptop. Its ssh name goes after --via, or into ORBIFLOW_LAPTOP.'); return 3; }
