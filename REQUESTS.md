@@ -4409,3 +4409,59 @@ drawn, on every device; every agent that picks work; every note however recognit
 agent; a pass of the gatekeeper by a session that did not write it.
 
 **Waiting for his look** on the iPad or the phone: [the Requests tab](https://spacesheep.dev/@yaroslavvb/orbiflow-hub#requests).
+
+## Fri 11 Dec 2026, 23:00, spoken: `off` has no unfolding (open: being built)
+
+> The OFF doesn't have an unfolding, so maybe I need to work on that
+
+**Telemetry**, 22:56 to 23:05 (48 episodes):
+
+- iPad · Chrome 159 · GPU, build `0572910` (Orbiflow), on GitHub Pages: `off` · jets · uhp, zoom 1, picture
+  1872x1728; 3 episodes, 8 skips, 0 pops, blurry; noop-click, surface-turn, catalog
+- iPad · Chrome 159 · GPU, build `0572910` (Orbiflow), on GitHub Pages: `fff` · jets · uhp, zoom 1, picture
+  1872x1728; 4 episodes, 14 skips, 0 pops, blurry; catalog, surface-turn, unfold, drag
+- iPad · Chrome 159 · GPU, build `0572910` (Orbiflow), on GitHub Pages: `oo` · jets · uhp, zoom 1, picture
+  1872x1728; 2 episodes, 3 skips, 0 pops; unfold, catalog
+- and 9 more views
+- nearest to the note: episode 12963 on iPad · Chrome 159 · GPU, ended 23:00:22, `off` · jets · uhp, 1 skip and 0
+  pops in 13 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=off&p=aAd.dbc&c=2_0_1_o0/2.4_0_2_m0/2.4_0_3_m1/3.6_0_0&chart=uhp&print=jets&eye=2.953_0.14_1_-0.061&tab=surface
+  . Replay: `node tools/repro-episode.mjs 12963`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797058560000&bucketTo=1797059100000&compact=1&limit=200`
+
+(The recognition wrote "OFF", the Hub took it for `ff`. The episode beside it has `off` in front, a handle with two
+funnels, where he pressed the gray key: the "noop-click".)
+
+**The class.** The surfaces of the catalogue that can be unfolded and are not: the eleven of `QUEUE.md`, item 13 (`of`,
+`oof`, `off`; `o∞`, `o∞∞`, `o∗∞`; `×`, `2×`, `3×`; `23×`, `×××`). `off` and its two neighbours come first.
+
+**Not built yet.** Taken on Sat 12 Dec 2026 by the session of that day's 12:32 entry.
+
+## Fri 11 Dec 2026, 15:55, spoken: "When I'm spinning, sometimes … the generators turn off" (a question for him)
+
+> When I'm spinning, sometimes we feel the generators turn off. the generators off, properly when when I'm in the
+> boost
+
+**Telemetry**, 15:51 to 16:00 (29 episodes):
+
+- iPad · Chrome 159 · GPU, build `0fd3d57` (Orbiflow), on Spacesheep: `*432` · jets · globe, zoom 1, picture
+  1870x1738 and 1872x1740; 4 episodes, 20 skips, 5 pops, ghost 1.93; drag, tab, catalog
+- iPad · Chrome 159 · GPU, build `0fd3d57` (Orbiflow), on Spacesheep: `2*2` · jets · globe, zoom 1, picture
+  1870x1738; 2 episodes, 19 skips, 0 pops, ghost 1.85; drag, paint
+- iPad · Chrome 159 · GPU, build `0fd3d57` (Orbiflow), on Spacesheep: `*22∞` · jets · plane, zoom 1, picture
+  1870x1738; 7 episodes, 21 skips, 0 pops, ghost 1.64, blurry; drag, ambient, print-menu
+- and 9 more views
+- nearest to the note: episode 11750 on iPad · Chrome 159 · GPU, ended 15:55:26, `*432` · jets · globe, 8 skips and
+  0 pops in 757 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&marks=1&v=-0.615327_0.3777692_0.2493639_0.6453532&eye=-2.794_-0.889_1.264_-0.137
+  . Replay: `node tools/repro-episode.mjs 11750`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797033060000&bucketTo=1797033600000&compact=1&limit=200`
+
+**Three readings.** (a) While he turns the globe, the generators' marks go out at times. (b) The marks stand sharp and
+double over a blurred picture (the page counted that there: `ghostSource 'generators'`), and should be blurred properly.
+(c) The jets themselves go quiet in a fast turn, where the page steps the fluid at half the rate. What is wrong by (a) or
+(b) is wrong by principle 3 in any case, and is being mended whatever he meant; nothing is built for (c) until he says.
+
+**The question for him:** turning ∗432 in the Jets, what went off: the marks on the globe, or the jets?

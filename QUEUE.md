@@ -152,6 +152,8 @@ that can have one, and their key is gray and says "No unfolding yet":
   `src/vendor/folding/hyperbolic/kaleido.js` has one since that day);
 - the hyperbolic cross-caps `23×`, `×××`.
 
+His note of Fri 11 Dec 2026, 23:00, names one of them: "The OFF doesn't have an unfolding" (`off`, the first to take).
+
 Four cannot (`1`, `•`, `ff`, `22f`), and say why. The sliders are followed by none: a Length on the card does
 not change the unfolded tile.
 
