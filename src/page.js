@@ -2108,6 +2108,9 @@ pageFidelity.initTelemetry({
   perf,
   loop,
   cardsEl: $('cards'),
+  newBuildBtn: $('new-build'),
+  beforeLeave: () => { flushSlide(false); address(); },
+  handAt: () => (activeAllPtrs.size > 0 ? performance.now() : lastInputAt),
   getCatalogOpenSnap: () => (catalogUI.famous && catalogUI.famous.isOpen() && typeof catalogUI.famous.summary === 'function' ? catalogUI.famous.summary() : null),
   getUiFlags: () => ({
     mainTab, framedElsewhere: FRAMED_ELSEWHERE, marksOn: marksOn(), full: chromeUI.isFull(),

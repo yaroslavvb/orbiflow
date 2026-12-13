@@ -552,8 +552,8 @@ export function createFrameLoop(initialOpts = {}) {
       });
     }
     if (typeof hookClock === 'function' && onClockEvent) {
-      hookClock((t) => {
-        if (onClockEvent) onClockEvent(t);
+      hookClock((t, restedMs) => {
+        if (onClockEvent) onClockEvent(t, restedMs);
       });
     }
   }

@@ -3180,6 +3180,28 @@ test('gpuQueueMsMax, gpuInFlightMax, gpuMetrics.source, and ui focus/hidden/idle
   assert.match(agentMd, /\[unfocused,idle-sleep\]/);
 });
 
+test('what a count of skips rests on, and the tree a build was made from, are kept with the episode; an older build has neither', async () => {
+  const now = 1796700000000;
+  const { worker, env } = makeTestEnv(now);
+  const ep = { ts: now - 5000, sessionId: 'ses_account', deviceId: 'dev_account', host: 'github-pages', app: 'orbiflow', sig: '3333', kind: 'H', print: 'jets', chart: 'uhp', frames: 842, hz: 120, fps: 52.3, primaryAction: 'drag', actions: ['drag'] };
+  const account = { skipRule: 2, skipRuns: 17, lostPictures: 41.5, fpsMotion: 57.2, stood: { hz: 120, by: [0, 2, 758, 79, 3], ms: 14731 } };
+  const res = await callApi(worker, env, '/api/ingest', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ episodes: [
+      { ...ep, skips: 42, ...account, buildId: 'abc1234@dirty', buildTs: '2026-12-12T21:05:07.000Z', buildMark: 'dirty.unpushed', skipEvents: [{ tRelMs: 100, cause: 'late', clockMs: 25, refreshes: 1, kinds: ['late'], n: 3, lost: 2.5 }, { tRelMs: 300, cause: 'late', clockMs: 25, refreshes: 1 }] },
+      { ...ep, ts: now - 4000, skips: 17, buildId: 'abc0000', stood: 'no table', skipRule: 2 },
+    ] }),
+  });
+  assert.equal(res.status, 200);
+  const { ids } = await res.json(), read = async (id) => (await callApi(worker, env, `/api/episodes/${id}`)).json();
+  const a = await read(ids[0]), b = await read(ids[1]);
+  assert.equal(a.skips, 42);
+  for (const [k, v] of Object.entries(account)) assert.deepEqual(a.diagnostics[k], v, k);
+  assert.deepEqual([a.buildId, a.diagnostics.buildTs, a.diagnostics.buildMark], ['abc1234@dirty', '2026-12-12T21:05:07.000Z', 'dirty.unpushed']);
+  assert.deepEqual(a.skipEvents.map((e) => [e.n, e.lost]), [[3, 2.5], [undefined, undefined]]);
+  for (const k of [...Object.keys(account), 'buildTs', 'buildMark']) assert.ok(!(k in b.diagnostics), k);
+});
+
 test('Orbiflow is a page of its own: app orbiflow, and links and replay commands to its own addresses', async () => {
   // His words, Fri 11 Dec 2026, of the collector: "the telemetry links to the old [Fenchel] Nielsen page that should
   // be linking to the OrbiFlow page"; and then: "Yes, the report Orbiflow has a page of its own, so the collector

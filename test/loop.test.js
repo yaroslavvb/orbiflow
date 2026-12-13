@@ -896,7 +896,9 @@ test('the meter shows skips during Play when every callback draws on a 120 Hz sc
       if (i % 10 === 0) {
         const count = meter.syncMon.skips();
         assert.ok(count > 0);
-        assert.match(paints.at(-1), new RegExp('40 fps · 120 Hz · ' + count + ' skips? '));
+        // (one account: what the rate has less than 60, this first second of Play has in skips. Until Sat 12 Dec 2026 it
+        // was 40 from the first frames on, with 8 skips counted in a second where 20 pictures were missing.)
+        assert.match(paints.at(-1), new RegExp((60 - count) + ' fps · 120 Hz · ' + count + ' skips? '));
         assert.equal(notifications, count, 'the collector remains current');
       }
     }

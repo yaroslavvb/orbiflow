@@ -3068,6 +3068,67 @@ test('skip-log: buildTs, topbarGrade/sharpnessGrade, Pixel 10 Pro XL Spacesheep 
   }
 });
 
+test('skip-log: an episode carries what its skips rest on: how long each picture stood, the pictures lost, and the older count beside it', async () => {
+  // "It's showing 53 frames per second, but nothing is skipping, so I think the telemetry is wrong" (Fri 11 Dec 2026,
+  // 22:04): the episode of that minute had 98 frames, a rate and 7 skips, and nothing to tell which of them was right
+  const { createSyncMonitor } = await import('../src/vsync.js');
+  const { formatSkipAccount } = await import('../src/skip-log-format.js');
+  const storage = makeMemoryStorage(), sent = [];
+  const mon = createSyncMonitor({ targetHz: 60, maxClockHz: 120 });
+  const H = 1000 / 120;
+  let clock = 1_000_000, t = 1000;
+  const logger = createSkipLogger({
+    storage, now: () => clock + t, perfNow: () => t, flushDelayMs: 0, attachLifecycle: false,
+    getSync: () => mon.stats(), getLatency: () => ({ recentFps: 57.4 }),
+    getView: () => ({ sig: 'oo', kind: 'H', print: 'scrolls', chart: 'disc', zoom: 1.5, tier: 0, playing: false, url: '#k=oo' }),
+    search: '?skiplog=https://collector.test/ingest', send: (ep, body) => sent.push(JSON.parse(body)),
+  });
+  const play = (n, stands) => { for (let i = 0; i < n; i++) { t += stands(i) * H; mon.clock(t); mon.handed(t, 0.4); mon.frame('pattern', t, 120, 2); } };
+  play(10, () => 2);
+  logger.onViewChange('init');
+  play(300, (i) => (i % 10 === 5 ? 3 : 2));      // every tenth picture stands 25 ms
+  const a = logger.flush('manual');
+  assert.equal(a.skipRule, 2);
+  assert.equal(a.fps, 57.4, 'the rate of the frame clock stays as it was');
+  assert.deepEqual([a.stood.hz, a.stood.by[0], a.stood.by[1], a.stood.by[3], a.stood.by[4]], [120, 0, 0, 30, 0]);
+  const pictures = a.stood.by.reduce((x, y) => x + y, 0);
+  assert.equal(a.lostPictures, 15);
+  assert.equal(a.skips, 15, 'two halves within a second are one skip');
+  assert.ok(Math.abs((60 * a.stood.ms) / 1000 - pictures - a.lostPictures) < 0.1, 'what was due in that time, less what came, is what was lost');
+  assert.ok(Math.abs(a.fpsMotion - (1000 * pictures) / a.stood.ms) <= 0.05 && a.fpsMotion >= 57 && a.fpsMotion <= 57.3, `${a.fpsMotion} a second of the motion: 60 less three`);
+  assert.equal(a.skipRuns, mon.runStats().skips);
+  assert.equal(a.slowNotes.at(-1), `stood (steps of 120 a second) 2:${a.stood.by[2]} 3:30; lost 15; runs ${a.skipRuns}`);
+  assert.equal(Object.values(a.causes).reduce((x, y) => x + y, 0), a.skips, 'and each skip has its cause');
+  assert.equal(a.skipEvents.reduce((x, e) => x + e.n, 0) <= a.skips, true);
+  assert.ok(a.skipEvents.every((e) => e.n >= 1 && e.lost >= 0.5), JSON.stringify(a.skipEvents[0]));
+  assert.deepEqual(sent.at(-1).stood, a.stood);
+  const kept = JSON.parse(JSON.stringify(compactReportForStorage(a)));
+  assert.deepEqual([kept.skipRule, kept.skipRuns, kept.lostPictures, kept.fpsMotion, kept.stood], [2, a.skipRuns, 15, a.fpsMotion, a.stood]);
+
+  // the next one has the difference alone, and a smooth one no note
+  play(120, () => 2);
+  const b = logger.flush('manual');
+  assert.deepEqual([b.skips, b.lostPictures, b.skipRuns, b.fpsMotion, b.stood.by], [0, 0, 0, 60, [0, 0, 120, 0, 0]]);
+  assert.ok(Math.abs(b.stood.ms - 2000) <= 1, `${b.stood.ms} ms`);
+  assert.equal(b.slowNotes.some((n) => /stood/.test(n)), false);
+  // from nothing after a reset
+  mon.reset();
+  play(60, (i) => (i === 30 ? 4 : 2));
+  const c = logger.flush('manual');
+  assert.deepEqual([c.skips, c.lostPictures, c.stood.by[4]], [1, 1, 1]);
+  logger.close();
+
+  // a state without the table (another page's meter, an older copy) leaves the episode as it was
+  assert.deepEqual(formatSkipAccount({ skips: 3, frames: 100 }), { fields: {}, note: '', counts: null });
+  // an entry of the log that only filled up the skip before it is no cause of its own
+  const { formatSkipEventsBatch } = await import('../src/skip-log-format.js');
+  const two = formatSkipEventsBatch([{ at: 5, kinds: ['late'], clockMs: 25, n: 1, lost: 0.5 }, { at: 600, kinds: ['late'], clockMs: 25, n: 0, lost: 0.5 }, { at: 900, kinds: ['late'], handedMs: 9, n: 3, lost: 3 }], [], 'handover', 0, 0, () => {});
+  assert.deepEqual(two.causes, { clock: 1, handover: 3 });
+  assert.equal(two.skipEvents.length, 2);
+  // and one that does not say how many it holds is one, as before
+  assert.deepEqual(formatSkipEventsBatch([{ at: 5, kinds: ['late'], clockMs: 25 }], [], 'clock', 0, 0, () => {}).causes, { clock: 1 });
+});
+
 test('skip-log: 93-skip episode retains full skipBreakdown & causes attribution across incremental drains', () => {
   let clock = 10000;
   let viewState = { sig: '2222', kind: 'E', print: 'jets', chart: 'plane', zoom: 1, tier: 0, playing: true, url: '#k=2222&print=jets' };

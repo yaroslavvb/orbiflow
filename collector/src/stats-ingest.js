@@ -319,8 +319,34 @@ function sanitizeSkipEvents(raw) {
     if (ev.tier !== undefined && Number.isFinite(Number(ev.tier))) {
       entry.tier = clampInt(ev.tier, -10, 100, 0);
     }
+    // (the skips an entry of the log holds, and the pictures' times lost in it: one entry may be several skips)
+    if (ev.lost !== undefined && Number.isFinite(Number(ev.lost))) {
+      entry.n = clampInt(ev.n, 0, 10000, 0);
+      entry.lost = round2(clampNum(ev.lost, 0, 10000, 0));
+    }
     out.push(entry);
   }
+  return out;
+}
+
+/**
+ * What an episode's count of skips rests on, and what its build says of the tree it was made from (Orbiflow's builds
+ * from Sat 12 Dec 2026 on: src/skip-log-format.js, formatSkipAccount, and tools/build.mjs). `skipRule` 2: a skip is one
+ * picture's time of lost refreshes, where an episode without it counted runs of late frames; `skipRuns` goes on with
+ * that older count, so the two can be set side by side. `stood` is how long each picture stood on the screen.
+ */
+function sanitizeSkipAccount(raw) {
+  const out = {}, st = isPlainObject(raw.stood) && Array.isArray(raw.stood.by) ? raw.stood : null;
+  if (st) {
+    out.skipRule = clampInt(raw.skipRule, 1, 99, 2);
+    out.skipRuns = clampInt(raw.skipRuns, 0, 1000000, 0);
+    out.lostPictures = round2(clampNum(raw.lostPictures, 0, 1000000, 0));
+    out.fpsMotion = round1(clampNum(raw.fpsMotion, 0, 1000, 0));
+    out.stood = { hz: clampInt(st.hz, 0, 1000, 0), by: Array.from({ length: 5 }, (_, i) => clampInt(st.by[i], 0, 100000000, 0)), ms: clampInt(st.ms, 0, 86400000, 0) };
+  }
+  const buildTs = sanitizeStr(raw.buildTs || '', 40), buildMark = sanitizeStr(raw.buildMark || '', 48);
+  if (buildTs) out.buildTs = buildTs;
+  if (buildMark) out.buildMark = buildMark;
   return out;
 }
 
@@ -1055,6 +1081,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
     ...(cleanPlaySummary ? { play: cleanPlaySummary } : {}),
     ...(cleanLastPaint ? { lastPaint: cleanLastPaint } : {}),
     ...(cleanSurface ? { surface: cleanSurface } : {}),
+    ...sanitizeSkipAccount(raw),
   };
 
   const devObj = isPlainObject(raw.device) ? raw.device : {};

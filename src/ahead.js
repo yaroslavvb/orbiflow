@@ -7,8 +7,10 @@ const waiting = new Map();        // our id -> { id, cb, raf, t }
 let handover = null;              // (told of every frame the browser asked for: its time, and how long after it the page answered)
 let lastT = -1;
 let clock = null, clockT = -1;    // (told of every frame in which the browser called a loop of the page, drawn in or not: its time, once)
+let restFrom = 0, restedMs = 0;   // (since when no loop of the page waits for a frame, and how long that had lasted when one asked again)
 let inputRescueBound = false;
-function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t); } }
+function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
+function noteRest() { if (clock && !waiting.size) restFrom = performance.now(); }
 function hasPostTask() {
   return typeof scheduler === 'object' && scheduler !== null && typeof scheduler.postTask === 'function';
 }
@@ -53,6 +55,7 @@ function flush() {
     waiting.delete(e.id);
     try { cb(e.t); } catch (err) { report(err); }
   }
+  noteRest();
 }
 function post() {
   if (posted) return;
@@ -82,6 +85,7 @@ export function isFrameHandoverPending() {
 
 /** As requestAnimationFrame(cb), for a loop that draws: cb(t) runs straight after the frame of time t, not inside it. */
 export function requestFrame(cb) {
+  if (restFrom > 0) { restedMs = performance.now() - restFrom; restFrom = 0; }
   if (!on || !canDefer()) return requestAnimationFrame(clock ? (t) => { beat(t); cb(t); } : cb);
   bindInputRescue();
   const e = { id: nextId++, cb, raf: 0, t: 0 };
@@ -104,6 +108,7 @@ export function cancelFrame(id) {
   if (e.raf) cancelAnimationFrame(e.raf);
   e.cb = null;
   waiting.delete(e.id);
+  noteRest();
 }
 /** Frames drawn ahead (true, the default) or inside the browser's call (false). Takes hold with the next frame asked for. */
 export function setFramesAhead(v) { on = !!v; }
@@ -116,8 +121,10 @@ export function framesAhead() { return on && canDefer(); }
  */
 export function onHandover(fn) { handover = typeof fn === 'function' ? fn : null; }
 /**
- * fn(t) is called once for every frame in which the browser called one of the page's loops, whether anything is
- * drawn in it or not: t the frame's time. The beat of those times is the screen's refresh rate as far as a page can
+ * fn(t, restedMs) is called once for every frame in which the browser called one of the page's loops, whether anything
+ * is drawn in it or not: t the frame's time. The beat of those times is the screen's refresh rate as far as a page can
  * know it (vsync.js, clock(): the Hertz in the line at the top). Nothing more is asked of the browser for it.
+ * restedMs: how long no loop of the page had been waiting for a frame when this one was asked for (0 while one always
+ * is). A page at rest owes the screen nothing in that time; a page that is stuck waits for its frame all the while.
  */
 export function onClock(fn) { clock = typeof fn === 'function' ? fn : null; }

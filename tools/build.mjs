@@ -52,6 +52,10 @@ const GENERATORS = [
   'tools/build-geo-worker.mjs',
   'tools/build-play-cache.mjs',
 ];
+// What a build is made of, and what the generators write of it themselves (a change there alone is nobody's work)
+const READS = ['src', 'cards', 'data', 'tools/build.mjs', 'tools/lib/esbuild.mjs', ...GENERATORS, 'package.json', 'package-lock.json'];
+const GENERATED = new Set(['src/famous-data.js', 'src/cards-data.js', 'cards/links.json', 'src/geo-worker-data.js', 'src/play-cache-data.js']);
+const MAIN = 'origin/main';
 
 const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
 const count = (text, needle) => text.split(needle).length - 1;
@@ -116,14 +120,54 @@ async function bundleFile(relFile, flags) {
   }
 }
 
-async function gitShortSha() {
+/** What a git command says, or null: an unborn HEAD, a name that is not there, no repository. */
+async function git(root, ...args) {
   try {
-    const { stdout } = await execFileAsync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: ROOT });
-    if (stdout && stdout.trim()) return stdout.trim();
+    // (no lock on the index for a read: another session may be committing)
+    return (await execFileAsync('git', args, { cwd: root, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })).stdout;
   } catch {
-    // unborn HEAD or outside git repo
+    return null;
   }
-  return 'dev';
+}
+
+/**
+ * The name of a build, and what must be said of the tree it was made from (QUEUE.md, item 3: 56 or 57 of 150 of his
+ * notes were spoken at a build that lacked commits already live elsewhere):
+ *   dirty      something the build reads is not as the commit has it: this page is in no commit
+ *   behind     origin/main has commits to the page that this one lacks: it may lack what is live elsewhere
+ *   unpushed   the commit itself is not on origin/main. So is every release when it is made (built from its commit,
+ *              stamped, then pushed)
+ * The first two go into the name, `abc1234@dirty.behind`: the collector keeps a build's name, and the tools take the
+ * commit from what stands before the "@". The third is only told beside it (`mark`), so that a release's episodes are
+ * found by its commit. A build asks no network: origin/main is as this clone fetched it last.
+ */
+export async function buildNameOf(root = ROOT) {
+  const sha = ((await git(root, 'rev-parse', '--short=7', 'HEAD')) || '').trim();
+  if (!sha) return { build: 'dev', mark: '', changed: [], behind: 0, ahead: 0 };
+  const changed = ((await git(root, 'status', '--porcelain', '--untracked-files=all', '--', ...READS)) || '')
+    .split('\n').filter(Boolean).map((line) => line.slice(3).replace(/^.* -> /, '')).filter((f) => !GENERATED.has(f));
+  const commits = async (...of) => Number(await git(root, 'rev-list', '--count', ...of)) || 0;
+  // (a commit of the record or of a tool changes no page)
+  const behind = await commits(`HEAD..${MAIN}`, '--', ...READS), ahead = await commits(`${MAIN}..HEAD`);
+  const marks = [...(changed.length ? ['dirty'] : []), ...(behind ? ['behind'] : [])];
+  return { build: marks.length ? `${sha}@${marks.join('.')}` : sha, mark: [...marks, ...(ahead ? ['unpushed'] : [])].join('.'), changed, behind, ahead };
+}
+
+/** What a build says of itself, as script: the page's has it first, and so has the file beside the page (src/build-watch.js). */
+export function stampCode({ build, ts, mark = '' }, on) {
+  return `${on}.__ORBIFLOW_BUILD__=${JSON.stringify(build)};${on}.__ORBIFLOW_BUILD_TS__=${JSON.stringify(ts)};`
+    + (mark ? `${on}.__ORBIFLOW_BUILD_MARK__=${JSON.stringify(mark)};` : '');
+}
+
+/** The same in words, for whoever builds. */
+export function nameInWords({ build, changed, behind, ahead }) {
+  const some = changed.slice(0, 4).join(', ') + (changed.length > 4 ? ', …' : ''), n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  return [
+    `build ${build}`,
+    ...(changed.length ? [`made with ${n(changed.length, 'change')} that no commit has (${some})`] : []),
+    ...(behind ? [`its commit lacks ${n(behind, 'commit')} to the page that ${MAIN} has`] : []),
+    ...(ahead ? [`${MAIN} does not have ${ahead === 1 ? 'its commit' : `${ahead} of its commits`} yet`] : []),
+  ].join('; ');
 }
 
 function loadAllowedExactUrls() {
@@ -204,20 +248,17 @@ async function main() {
     await runGenerators({ incremental: opts.appOnly });
   }
 
-  const [sha, jsRaw, pageCssRaw] = await Promise.all([
-    gitShortSha(),
+  const [name, jsRaw, pageCssRaw] = await Promise.all([
+    buildNameOf(),
     bundleFile('src/page.js', ['--bundle', '--format=iife', ...(opts.minify ? ['--minify'] : [])]),
     bundleFile('src/page.css', opts.minify ? ['--minify'] : []),
   ]);
 
   if (!jsRaw.trim() || !pageCssRaw.trim()) fail('esbuild returned an empty bundle');
 
-  const iso = new Date().toISOString();
-  const stampCode =
-    `if(typeof window!=="undefined"){window.__ORBIFLOW_BUILD__=${JSON.stringify(sha)};window.__ORBIFLOW_BUILD_TS__=${JSON.stringify(iso)};}`
-    + `else{globalThis.__ORBIFLOW_BUILD__=${JSON.stringify(sha)};globalThis.__ORBIFLOW_BUILD_TS__=${JSON.stringify(iso)};}`;
+  const stamp = { build: name.build, ts: new Date().toISOString(), mark: name.mark };
   const escapedJs = jsRaw.trim().replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-  const js = stampCode + escapedJs;
+  const js = `if(typeof window!=="undefined"){${stampCode(stamp, 'window')}}else{${stampCode(stamp, 'globalThis')}}` + escapedJs;
   try {
     new vm.Script(js, { filename: 'orbiflow.bundle.js' });
   } catch (err) {
@@ -236,6 +277,7 @@ async function main() {
       allowExact,
       minify: opts.minify,
     });
+    console.log(nameInWords(name));
     return;
   }
 
@@ -253,8 +295,10 @@ async function main() {
   const swDst = path.join(ROOT, 'docs', 'orbiflow-coi-sw.js');
   if (!fs.existsSync(swSrc)) fail(`missing service worker ${swSrc}`);
   fs.mkdirSync(path.dirname(swDst), { recursive: true });
-  fs.copyFileSync(swSrc, swDst);
-  console.log(`copied docs/orbiflow-coi-sw.js (${kb(fs.statSync(swDst).size)})`);
+  // (with the page's stamp: a tab that is open asks this file, and not the whole page, which build is live)
+  fs.writeFileSync(swDst, `${stampCode(stamp, 'self')}\n${fs.readFileSync(swSrc, 'utf8')}`);
+  console.log(`wrote docs/orbiflow-coi-sw.js (${kb(fs.statSync(swDst).size)})`);
+  console.log(nameInWords(name));
 
   const nojekyll = path.join(ROOT, 'docs', '.nojekyll');
   if (!fs.existsSync(nojekyll)) fs.writeFileSync(nojekyll, '');

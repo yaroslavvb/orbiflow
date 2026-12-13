@@ -30,6 +30,8 @@ export function episodesOfBody(text) {
  *   state    { build, endpoint, webdriver, origin, search, hash }   read in the page's own frame
  *   episodes [{ app, host, origin, buildId, reason, primaryAction }] every episode the page posted
  *   asked    true when the page had to be asked for its episode (nothing came by itself in time)
+ *   beside   the build named by the small file that is published with the page ('' for none), which a tab left open
+ *            asks for news (src/build-watch.js)
  * Returns the lines to print, each { ok, what }.
  */
 export function verdict(target, seen, { build = '' } = {}) {
@@ -42,6 +44,8 @@ export function verdict(target, seen, { build = '' } = {}) {
   say(!!st.endpoint && unasked && st.webdriver === false,
     'the page started its telemetry by itself, with nothing asked in the address'
     + (st.endpoint ? '' : ' (it has no endpoint)') + (st.webdriver === false ? '' : ' (the browser still says it is driven: nothing is proved)'));
+  // (a publish that leaves that file behind leaves every old tab untold, and nothing else shows it)
+  if (seen.beside !== undefined) say(!!st.build && seen.beside === st.build, 'a tab left open on an older build is told of this one' + (seen.beside === st.build ? '' : ` (the file beside the page, orbiflow-coi-sw.js, names ${seen.beside ? `build ${seen.beside}` : 'no build'})`));
   const eps = seen.episodes || [];
   say(eps.length > 0 && !seen.asked,
     eps.length ? `it posted ${eps.length} episode${eps.length === 1 ? '' : 's'}${seen.asked ? ', but only when asked' : ' unasked'}: ${eps.map((e) => `${e.reason || '?'} (${e.primaryAction || '?'})`).join(', ')}`

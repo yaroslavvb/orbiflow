@@ -195,7 +195,7 @@ export function createPageMeter(deps) {
     return true;
   }
 
-  let syncSerial = -1, syncSerialT = 0, syncDrew2 = -1, syncDrew3 = -1, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
+  let syncSerial = -1, syncSerialT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
   let pendingLatencyForce = false;
   let hzPaint = 0;
 
@@ -611,15 +611,16 @@ export function createPageMeter(deps) {
   }
 
   function syncChanged() {
-    const skips = syncMon.skips();
+    const skips = syncMon.skips(), lostAt = syncMon.lostAt(), more = skips !== syncSkipsSeen;
     metaDirty = true;
-    if (skips !== syncSkipsSeen) {
-      syncSkipsSeen = skips;
+    if (more || lostAt !== syncLostSeen) {
+      syncSkipsSeen = skips; syncLostSeen = lostAt;
       const skipLog = deps.getSkipLog();
-      if (skipLog) skipLog.onSkipsChanged();
-      schedulePaintLatency(true);
+      if (more && skipLog) skipLog.onSkipsChanged();
+      // (at once, but while frames come no oftener than the line is written anyway: a page that drops twenty a second has no time to say so each time)
+      schedulePaintLatency(more && !(loop.isActive() && performance.now() - lastMeterPaint < METER_INTERVAL_MS));
       clearTimeout(syncFade);
-      syncFade = setTimeout(() => schedulePaintLatency(true), 1600);      // (the mark goes from red to amber)
+      syncFade = setTimeout(() => schedulePaintLatency(true), 1600);      // (the mark goes from red to amber, and at rest the rate goes back to what it is with nothing missing)
     } else schedulePaintLatency(false);
   }
 
@@ -686,7 +687,7 @@ export function createPageMeter(deps) {
   loop.configure({
     perf,
     onHandoverEvent: (t, late) => { if (syncMon.handed(t, late)) syncChanged(); },
-    onClockEvent: (t) => { if (syncMon.clock(t)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); } },
+    onClockEvent: (t, restedMs) => { if (syncMon.clock(t, restedMs)) { metaDirty = true; clearTimeout(hzPaint); hzPaint = setTimeout(() => schedulePaintLatency(true), 200); } },
     onFrameEnd: (n, at) => {
       if (syncMon.ended(n, at, frameNote)) syncChanged();
       syncRebuildsSeen = sceneStats.fullRebuilds;
@@ -730,16 +731,16 @@ export function createPageMeter(deps) {
   }
 
   /**
-   * What the meter's line says: the rate of the last frames, the screen's Hertz, then the sync mark's dot and count
-   * (vsync.js). `text` is the line as it is read; a count of 0 stands there too, so that the counter is seen to be there.
+   * What the meter's line says: the rate, the screen's Hertz, then the sync mark's dot and count (vsync.js). The rate
+   * and the count are one account (skip-account.js): what the rate has less than 60, the last second has in skips.
+   * `text` is the line as it is read; a count of 0 stands there too, so that the counter is seen to be there.
    */
   function meterFace(now = performance.now()) {
-    const st = latencyMeter.stats();
-    const motionPacer = deps.getMotionPacer();
-    const targetHz = Math.max(30, Math.round((motionPacer && motionPacer.drawHz ? motionPacer.drawHz() : 60) || 60));
-    const fps = fmtFps(st.recentFps);
-    const fpsTone = st.n === 0 ? 'faint' : st.recentFps < 0.45 * targetHz ? 'bad' : st.recentFps < 0.85 * targetHz ? 'warn' : 'ink';
-    const sm = syncMark(syncStats(), now);
+    const st = latencyMeter.stats(), synced = syncStats();
+    const rate = st.n === 0 ? 0 : syncMon.fpsLine(now), full = synced.fpsFull;
+    const fps = fmtFps(rate);
+    const fpsTone = st.n === 0 ? 'faint' : rate < 0.45 * full ? 'bad' : rate < 0.85 * full ? 'warn' : 'ink';
+    const sm = syncMark(synced, now);
     const skips = sm.skips || '0 skips', skipTone = sm.skips ? sm.skipTone : st.n === 0 ? 'faint' : 'muted';
     const scr = screenHz(), hz = String(Math.round(scr.hz)), hzTone = scr.sure ? 'muted' : 'faint';
     const fidSt = fidelity.get();
@@ -869,8 +870,8 @@ export function createPageMeter(deps) {
 
   function syncLatencyMeta() {
     if (!fpsBtn) return;
-    const st = latencyMeter.stats();
-    const syncTxt = syncTitle(syncStats(), { ahead: framesAhead() }) + qualityNote() + ' ' + fidelityTitle(fidelity.get());
+    const st = latencyMeter.stats(), synced = syncStats();
+    const syncTxt = syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + ' ' + fidelityTitle(fidelity.get());
     // (the Hertz in the line: the screen's rate by the frame clock, and how the page's pacer stands to it)
     const scr = screenHz();
     const screenTxt = screenRateNote(scr.hz, { paceHz: scr.paceHz, every: scr.every, phone: SYNC_ANDROID });
@@ -881,7 +882,7 @@ export function createPageMeter(deps) {
     }
     // ("came late", not "skips": the note has one count of skips, the sync mark's. This one is the frame clock's part of
     // it within the last frames timed, and stays 0 for a picture handed over late in a frame that came on time.)
-    const msg = `${fmtFps(st.recentFps)} frames a second over the last ${st.recentN} frames of motion (pattern & surface). Of the last ${st.n} (${st.skips} of them came late): worst ${fmtFps(st.worstFps)} fps (${fmtMs(st.worstMs)}), 1% ${fmtFps(st.p99Fps)} fps (${fmtMs(st.p99Ms)}), 5% ${fmtFps(st.p95Fps)} fps (${fmtMs(st.p95Ms)}), median ${fmtFps(st.medianFps)} fps (${fmtMs(st.medianMs)}). ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
+    const msg = `${fmtFps(synced.fpsLine)} frames a second over the last ${synced.fpsFrames} frames of motion (pattern & surface): ${Math.round(synced.fpsFull)} less the pictures left out in that time. Of the last ${st.n} (${st.skips} of them came late): worst ${fmtFps(st.worstFps)} fps (${fmtMs(st.worstMs)}), 1% ${fmtFps(st.p99Fps)} fps (${fmtMs(st.p99Ms)}), 5% ${fmtFps(st.p95Fps)} fps (${fmtMs(st.p95Ms)}), median ${fmtFps(st.medianFps)} fps (${fmtMs(st.medianMs)}). ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
     fpsBtn.title = msg;
     fpsBtn.setAttribute('aria-label', msg);
   }
@@ -891,14 +892,14 @@ export function createPageMeter(deps) {
     paceOpts.hz = src.hz;
     paceOpts.div = src.div;
     const sn = syncMon.frame(stream, t, src.hz, src.div);
-    if (syncMon.skips() !== syncSkipsSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
+    if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
     if (sn !== syncSerial) {            // (the first of the page's streams to draw in this animation frame)
       syncSerial = sn;
       syncSerialT = t;
       if (syncProbe) syncProbe.mark(sn);
       loop.armFrameEnd(sn);
     }
-    if (stream === 'surface') syncDrew3 = sn; else syncDrew2 = sn;
+    if (stream === 'surface') { syncDrew3 = sn; syncDrew3T = t; } else syncDrew2 = sn;
     const r = latencyMeter.frame(stream, t, paceOpts);
     if (r.dt > 0) {
       metaDirty = true;
@@ -959,6 +960,7 @@ export function createPageMeter(deps) {
     screenLink.reset();
     if (resetPerf) perf.reset();
     syncSkipsSeen = 0;
+    syncLostSeen = -Infinity;
     perfSkipsSeen = 0;
     if (clearGpu) { lastGpuSource = ''; lastGpuSeq = 0; lastGpuFenceSeq = 0; }
     metaDirty = false;
@@ -993,6 +995,8 @@ export function createPageMeter(deps) {
       });
     }
   }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => syncMon.away());
 
   // (the line's Hertz stands on that probe until something moves: written once it is done, and once more for a slow start)
   const paintAfterProbe = () => { for (const ms of [450, 1500]) setTimeout(() => { metaDirty = true; paintLatency(true); }, ms); };
@@ -1071,7 +1075,7 @@ export function createPageMeter(deps) {
         if (cfg.probe !== undefined) { syncProbeOn = !!cfg.probe; if (syncProbe) syncProbe.set(syncProbeOn); changed = true; }
         /* (trust: the browser's times are the count, as in Chrome on Android) */
         if (cfg.trust !== undefined) { syncTrust = !!cfg.trust; changed = true; }
-        if (changed) { syncMon.setTrust(syncByShown()); syncMon.reset(); syncSkipsSeen = 0; perfSkipsSeen = 0; paintLatency(true); syncLatencyMeta(); }
+        if (changed) { syncMon.setTrust(syncByShown()); syncMon.reset(); syncSkipsSeen = 0; syncLostSeen = -Infinity; perfSkipsSeen = 0; paintLatency(true); syncLatencyMeta(); }
         /* (screen: true or false, or a helper's own port or address on this computer, which is not kept) */
         if (cfg.screen !== undefined) setScreenWatch(!!cfg.screen, { url: typeof cfg.screen === 'string' || typeof cfg.screen === 'number' ? cfg.screen : null, keep: cfg.keep !== false });
         return { ahead: framesAhead(), probe: syncProbeOn, byShown: syncByShown(), canSee: !!syncProbe, screen: screenLink.stats().asked };
@@ -1117,6 +1121,8 @@ export function createPageMeter(deps) {
     qualityNote,
     syncLatencyMeta,
     recordFrame,
+    /** When a picture was last drawn, by either pane or by one of them. */
+    lastFrameAt: (stream) => (stream === 'surface' ? syncDrew3T : syncSerialT),
     noteDragCadenceFrame,
     endStreak,
     setTopline,

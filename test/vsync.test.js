@@ -95,11 +95,15 @@ test('on a 120 Hz screen drawn every second refresh, 16.7 ms is the beat and 25 
   for (let i = 0; i < 10; i++) mon.frame('pattern', (u += T), 120, 2);
   assert.equal(mon.stats().skips, 1);
   mon.frame('pattern', u + 3 * T, 120, 2);
-  assert.equal(mon.stats().skips, 2);
+  // 50 ms where 16.7 is the beat: two pictures were left out, and that is two skips (his note of Fri 11 Dec 2026, 21:52:
+  // "If it's 59 frames per second, then every [second] I expect a skip"; until then a run of late frames was one)
+  assert.equal(mon.stats().skips, 3);
   assert.equal(mon.stats().events[1].refreshes, 4);
-  // and two slips a frame apart are one skip
+  // and two slips a frame apart are one run, with the skips of both in it
   mon.frame('pattern', u + 6 * T, 120, 2);
-  assert.equal(mon.stats().skips, 2);
+  assert.equal(mon.stats().skips, 5);
+  assert.equal(mon.stats().events.length, 2);
+  assert.equal(mon.runStats().skips, 2);
 });
 
 test('the browser\'s word on when a frame was shown is kept beside the count, not in it', () => {
@@ -208,6 +212,11 @@ test('the address: sync=direct draws inside the browser\'s call, sync=probe also
   assert.deepEqual(parseSyncConfig('?sync=shown', ''), { ahead: true, probe: true, shown: true, noprobe: false, screen: null });
   assert.deepEqual(parseSyncConfig('', '#toy=1&sync=noprobe'), { ahead: true, probe: false, shown: false, noprobe: true, screen: null });
   assert.equal(createPresentationProbe(() => {}, { doc: null }), null);
+  // what a skip is and what the rate is, in every mode: one account (his note of Fri 11 Dec 2026, 21:52)
+  for (const [of, full] of [[{ targetHz: 60 }, 60], [{ targetHz: 60, trust: true }, 60], [{}, 60]]) assert.match(syncTitle(createSyncMonitor(of).stats()), new RegExp(`One skip is one picture left out, and the rate is ${full} less those of the last second\\.`));
+  const fast = createSyncMonitor();
+  run(fast, 1000, 40, { step: 1000 / 120, hz: 120 });
+  assert.match(syncTitle(fast.stats()), /the rate is 120 less those of the last second/);
   assert.match(syncTitle(createSyncMonitor().stats(), { ahead: false }), /sync=direct.*a page cannot count those\. Only a frame that came late is counted/);
   assert.match(syncTitle(createSyncMonitor().stats(), { ahead: true }), /drawn ahead and its handover timed: a skip is a picture handed to the browser more than 5\.3 ms after the frame's time.*still not shown cannot be seen from a page/);
 });
@@ -321,16 +330,17 @@ test('the screen\'s own word: a frame the display did not show while the page mo
   assert.deepEqual([st.skips, st.screenSkips, st.lastSkipScreen], [1, 0, false]);
   assert.deepEqual(st.events[0].kinds, ['screen', 'late']);
   assert.doesNotMatch(st.events[0].cause, /left out/);
-  // a share: three skips, one of them the screen's
+  // a share: four skips, two of them the screen's (its old picture stayed for two refreshes: two pictures were not shown)
   const m4 = createSyncMonitor();
   t = 1000;
   for (let i = 0; i < 200; i++, t += (i === 50 || i === 120) ? 2 * T : T) m4.frame('pattern', t, 60, 1);
   assert.equal(m4.screen(1000 + 90 * T + T + 2.5 * T, 2, 'held'), true);
   st = m4.stats();
-  assert.deepEqual([st.skips, st.screenSkips], [3, 1]);
-  assert.equal(st.events[st.events.length - 1].cause, 'its old picture stayed for 2 refreshes');
-  assert.equal(syncMark(watched(st), 0).screens, '1 the screen\'s');
-  assert.match(syncTitle(watched(st)), /Sync: 3 skips in .* 1 of them is the screen's own/);
+  assert.deepEqual([st.skips, st.screenSkips], [4, 2]);
+  assert.deepEqual(st.events.map((e) => [e.cause.slice(0, 15), e.n]), [['the frame clock', 1], ['the frame clock', 1], ['its old picture', 2]]);
+  assert.equal(st.events[2].cause, 'its old picture stayed for 2 refreshes');
+  assert.equal(syncMark(watched(st), 0).screens, '2 the screen\'s');
+  assert.match(syncTitle(watched(st)), /Sync: 4 skips in .* 2 of them are the screen's own/);
   m4.reset();
   assert.deepEqual([m4.stats().skips, m4.stats().screenSkips, m4.stats().lastSkipScreen], [0, 0, false]);
   // what the note says of the screen when it is not watched
@@ -340,16 +350,20 @@ test('the screen\'s own word: a frame the display did not show while the page mo
   assert.match(syncTitle({ ...mon.stats(), screen: { asked: true, state: 'blind', display: null } }), /the helper answers, and it watches no display that this window is on/);
 });
 
-test('a run of late frames goes on counting, and a skip names its worst handover once', () => {
+test('a run of late frames goes on counting, and an entry of the log names its worst handover once', () => {
   // every frame 25 ms after the last on a 60 Hz screen (the Weave on his phone, 4 Dec 2026: 40 frames a second, and
-  // the mark said "2 skips"): one skip for every five frames, for as long as it lasts
+  // the mark said "2 skips"): 40 where 60 are due is twenty skips in a second, one for every two of these frames, for as
+  // long as it lasts ("It's showing 53 frames per second, but nothing is skipping, so I think the telemetry is wrong",
+  // his note of Fri 11 Dec 2026, 22:04; until then it was one for every five)
   const mon = createSyncMonitor();
   const a = run(mon, 1000, 20);
   run(mon, a.t + 1.5 * T, 100, { step: 1.5 * T });
   let st = mon.stats();
-  assert.equal(st.skips, 20, JSON.stringify(st.events.slice(0, 3)));
+  assert.equal(st.skips, 50, JSON.stringify(st.events.slice(0, 3)));
+  assert.equal(mon.runStats().skips, 20);
   assert.ok(st.events.every((e) => e.last - e.first <= 4 && e.refreshes <= 5), JSON.stringify(st.events[0]));
-  // and one hiccup is still one skip: the frame clock late, the handover late, and the frame after it late again
+  // and one hiccup is still one entry: the frame clock late, the handover late, and the frame after it late again. The
+  // screen kept an old picture at two refreshes in it (at frame 40's, and at the one before frame 41's picture): two skips
   const m2 = createSyncMonitor();
   let t = 1000;
   for (let i = 0; i < 80; i++) {
@@ -358,16 +372,18 @@ test('a run of late frames goes on counting, and a skip names its worst handover
     t += i === 40 ? 2 * T : T;
   }
   st = m2.stats();
-  assert.equal(st.skips, 1, JSON.stringify(st.events));
+  assert.equal(st.events.length, 1, JSON.stringify(st.events));
+  assert.equal(st.skips, 2);
   assert.equal(st.events[0].cause, 'handed over 21.0 ms after the frame\'s time');      // (the worst of the three, once)
   assert.equal(st.events[0].handedMs, 21);
-  assert.deepEqual([st.events[0].first, st.events[0].last], [39, 41]);
-  // two hiccups five frames apart are two skips; four apart, one
-  for (const [gap, want] of [[5, 2], [4, 1]]) {
+  assert.deepEqual([st.events[0].first, st.events[0].last, st.events[0].n], [39, 41, 2]);
+  // two pictures left out are two skips, however near each other; five frames apart they are two runs, four apart one
+  for (const [gap, want] of [[5, 2], [4, 1], [1, 1]]) {
     const m = createSyncMonitor();
     let u = 1000;
     for (let i = 0; i < 80; i++) { m.frame('pattern', u, 60, 1); u += i === 40 || i === 40 + gap ? 2 * T : T; }
-    assert.equal(m.stats().skips, want, `late frames ${gap} apart`);
+    assert.equal(m.stats().skips, 2, `late frames ${gap} apart`);
+    assert.equal(m.runStats().skips, want, `runs of late frames ${gap} apart`);
   }
 });
 
@@ -440,7 +456,7 @@ test('where the browser\'s times are trusted they are the count: a picture late 
   let st = mon.stats();
   assert.deepEqual([st.skips, st.by, st.trust, st.browser.counted, st.browser.reports, st.pageLate.frames], [0, 'shown', true, true, 0, 0]);
   assert.equal(syncMark(st, 0).solid, true);
-  assert.match(syncTitle(st), /none skipped\. This browser says when each picture reached the screen, and here that is the count: a skip is a picture that came more than 5 ms later than its frame allows, or one that never reached the screen\.$/);
+  assert.match(syncTitle(st), /none skipped\. One skip is one picture left out, and the rate is 60 less those of the last second\. This browser says when each picture reached the screen, and here that is the count: a skip is a picture that came more than 5 ms later than its frame allows, or one that never reached the screen\.$/);
   // one picture a refresh of the panel late (8.3 ms), the page in time: a skip, late on the way to the screen
   mon = createSyncMonitor({ trust: true });
   play(mon, 300, (i) => (i >= 100 && i < 102 ? P : 0));          // (pictures 100 and 101 come 8.3 ms late: 100 stood behind, 102 is back on the beat)
@@ -480,11 +496,12 @@ test('where the browser\'s times are trusted they are the count: a picture late 
   assert.equal(st.skips, 1, JSON.stringify(st.events));
   assert.deepEqual(st.events[0].kinds.slice().sort(), ['held', 'lost']);
   assert.match(syncTitle(st), /a picture never reached the screen/);
-  // every picture standing 25 ms where 16.7 is the beat: the count goes on rising, once for every five frames
+  // every picture standing 25 ms where 16.7 is the beat: the count goes on rising, a skip for every two frames
   mon = createSyncMonitor({ trust: true });
   { let t = 1000; const q = []; for (let i = 0; i < 220; i++) { const s = mon.frame('pattern', t, 60, 1); q.push([s, t]); if (q.length > 5) { const [ps, pt] = q[q.length - 6]; mon.presented(ps, up4(pt + 70)); } t += i < 20 ? T : 1.5 * T; } }
   st = mon.stats();
-  assert.ok(st.skips >= 36 && st.skips <= 40, `skips ${st.skips}`);
+  assert.ok(st.skips >= 95 && st.skips <= 100, `skips ${st.skips}`);
+  assert.equal(st.fpsLine, 40);                                  // (and the rate of the line says the same: twenty a second are missing)
   // a frame or two in which the page had nothing to draw: its pictures stand longer, and that is no skip
   mon = createSyncMonitor({ trust: true });
   play(mon, 400, () => 0, { idleAt: (i) => i > 30 && (i % 7 === 3 || i % 11 === 5) });
@@ -963,7 +980,8 @@ test('stats().clockSkips & causes.clock count WebKit clock-gap skips even when b
   mon.handed(t + 1.3, 1.3);
 
   assert.equal(mon.stats().by, 'handover');
-  assert.equal(mon.stats().skips, 2);
+  assert.equal(mon.stats().skipRuns, 2);
+  assert.equal(mon.stats().skips, 12);       // (the clock left eleven refreshes out between the two gaps: ten pictures more)
   assert.equal(mon.stats().clockSkips, 2);
   assert.equal(mon.stats().causes.clock, 2);
 
@@ -971,7 +989,7 @@ test('stats().clockSkips & causes.clock count WebKit clock-gap skips even when b
   t += T;
   mon.frame('pattern', t, 60, 1);
   mon.handed(t + 8.0, 8.0);
-  assert.equal(mon.stats().skips, 2);
+  assert.equal(mon.stats().skipRuns, 2);
   assert.equal(mon.stats().clockSkips, 1);
   assert.equal(mon.stats().causes.clock, 1);
 
@@ -1279,8 +1297,9 @@ test('targetHz=60 skip-budget floor evaluates clock, handover, shown, and GPU sk
     mon.frame('pattern', t, 120, 1);
     assert.equal(mon.stats().skips, 1, '25.0 ms clock gap at targetHz=60 must report skip');
 
-    // Advance past MERGE_FRAMES, then genuine >= 6.0 ms handover reports accurately
-    for (let i = 0; i < 6; i++) {
+    // Advance past the second of that half picture (two halves in one second are one skip: 59 of 60), then a genuine
+    // >= 6.0 ms handover reports accurately
+    for (let i = 0; i < 70; i++) {
       t += T60;
       mon.frame('pattern', t, 120, 1);
       mon.handed(t + 1.0, 1.0);
@@ -1511,13 +1530,13 @@ test('Safari/WebKit GPU queue single-frame 23 ms stall and non-trusted main-thre
   mon.setTrust(false);
   const T60 = 1000 / 60;
 
-  // Warm up past GRACE_FRAMES with 60 Hz clean beats
+  // Warm up past GRACE_FRAMES with 60 Hz clean beats (the 2 ms of work are inside the beat: beats 18.7 ms apart would be
+  // 53 pictures a second, and skips)
   for (let i = 1; i <= 10; i++) {
     now += T60;
     mon.clock(now);
     const sn = mon.frame('pattern', now, 60, 1);
-    now += 2.0;
-    mon.ended(sn, now);
+    mon.ended(sn, now + 2.0);
   }
   assert.equal(mon.stats().skips, 0, 'clean warmup has 0 skips');
 
@@ -1532,8 +1551,7 @@ test('Safari/WebKit GPU queue single-frame 23 ms stall and non-trusted main-thre
     now += T60;
     mon.clock(now);
     const snClean = mon.frame('pattern', now, 60, 1);
-    now += 2.0;
-    mon.ended(snClean, now);
+    mon.ended(snClean, now + 2.0);
   }
 
   // 2. Non-trusted (!trusted()) main-thread work overrun (e.g., 21 ms fluid.render on WebKit) counts a 'late' skip

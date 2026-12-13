@@ -356,7 +356,8 @@ export function createReproRunner(deps = {}) {
       const result = {
         id: currentId, status: aborted ? 'aborted' : 'done', ts: Date.now(), original: extractOriginalStats(ep),
         replay: {
-          skips: Number(st.skips) || 0, frames: Number(st.frames) || 0, fps, hz: Math.round(Number(st.clockHz || st.displayHz || 0)), by: st.by || '',
+          // (skipRuns: runs of late frames, what an episode of a build before Sat 12 Dec 2026 has as its skips)
+          skips: Number(st.skips) || 0, ...(Number.isFinite(st.skipRuns) ? { skipRuns: st.skipRuns } : {}), frames: Number(st.frames) || 0, fps, hz: Math.round(Number(st.clockHz || st.displayHz || 0)), by: st.by || '',
           handoverUsualMs: typeof st.handoverMs === 'object' && st.handoverMs !== null ? round2(st.handoverMs.usual ?? 0) : 0,
           handoverMaxMs: round2(maxHandoverMs), frameWorkUsualMs: round2(st.usualMs ?? 0), frameWorkMaxMs: round2(st.worstMs ?? 0),
           intervalP95Ms: round2(lat?.p95Ms || 0), intervalWorstMs: round2(lat?.worstMs || 0), maxShownLateMs: round2(maxShownLateMs),

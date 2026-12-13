@@ -345,12 +345,14 @@ export function compactReportForStorage(entry) {
     pops: entry.pops ?? 0, totalPops: entry.totalPops ?? 0, maxPopScore: entry.maxPopScore ?? 0,
     fidGrade: entry.fidGrade || 'sharp', fidWorstGrade: entry.fidWorstGrade || 'sharp', fidPpt: entry.fidPpt ?? null,
     by: entry.by, fps: entry.fps, hz: entry.hz, slowFrames: entry.slowFrames,
+    ...(entry.stood ? { skipRule: entry.skipRule, skipRuns: entry.skipRuns, lostPictures: entry.lostPictures, fpsMotion: entry.fpsMotion, stood: entry.stood } : {}),
     handoverUsualMs: entry.handoverUsualMs, handoverMaxMs: entry.handoverMaxMs, maxHandoverMs: entry.maxHandoverMs,
     frameWorkUsualMs: entry.frameWorkUsualMs, frameWorkMaxMs: entry.frameWorkMaxMs, primaryAction: entry.primaryAction,
     actions: Array.isArray(entry.actions) ? entry.actions.slice(0, 6) : [],
     causes: entry.causes || {}, slowNotes: Array.isArray(entry.slowNotes) ? entry.slowNotes.slice(0, 3) : [],
     ...(entry.buildId ? { buildId: entry.buildId } : {}),
     ...(entry.buildTs ? { buildTs: entry.buildTs } : {}),
+    ...(entry.buildMark ? { buildMark: entry.buildMark } : {}),
     ...(entry.diagnostics?.topbarGrade ? { topbarGrade: entry.diagnostics.topbarGrade } : {}),
     ...(entry.gpuMetrics ? { gpuMetrics: entry.gpuMetrics } : {}),
     ...(entry.diagnostics?.skipBreakdown ? { skipBreakdown: entry.diagnostics.skipBreakdown } : {}),
@@ -492,6 +494,43 @@ function matchesSlowFrame(ev, newSlowFrames, episodeStartMs, episodeStartPerfMs)
   return false;
 }
 
+const COUNTS_NONE = Object.freeze({ lost: 0, runs: 0, ms: 0, by: Object.freeze([0, 0, 0, 0, 0]) });
+
+/**
+ * What an episode's number of skips rests on (skip-account.js), so that it can be checked later against its frames a
+ * second: "It's showing 53 frames per second, but nothing is skipping, so I think the telemetry is wrong" (Fri 11 Dec
+ * 2026, 22:04), and the episode of that minute could not say which of the two was. `st` is the meter's state now,
+ * `before` what this function gave as `counts` for the report before it (null: from nothing). It says:
+ *   skipRule      what `skips` counts: 2, one picture's time of lost refreshes. An episode without it counts by the
+ *                 older rule, a run of late frames, which goes on beside it as `skipRuns`
+ *   lostPictures  the pictures' times lost, with their parts (one refresh of 120 Hz is half a picture): `skips` is these,
+ *                 each part that began a skip taken as a whole one
+ *   stood         how long each picture stood: `by` the numbers that stood no step, 1, 2, 3, 4 and more, where `hz`
+ *                 steps make a second (a refresh at 120 Hz, half of one at 60), and `ms` the time of them all. In that
+ *                 time 60 * ms / 1000 pictures were due; those that stood a step or more came; the rest are the lost ones
+ *   fpsMotion     those that came, a second of that time: 60 less the pictures lost in a second
+ * `note` is the same in one line, where a picture stood otherwise than its time: a collector that knows none of these
+ * fields keeps its notes.
+ */
+export function formatSkipAccount(st, before = null) {
+  const by = Array.isArray(st?.stood?.by) ? st.stood.by.slice(0, 5).map((k) => Math.max(0, Math.round(Number(k) || 0))) : null;
+  if (!by) return { fields: {}, note: '', counts: before };
+  const counts = { lost: Number(st.lostPictures) || 0, runs: Number(st.skipRuns) || 0, ms: Number(st.stood.ms) || 0, by };
+  // (the meter began again since: from nothing)
+  const from = before && counts.ms >= before.ms && by.every((k, i) => k >= before.by[i]) ? before : COUNTS_NONE;
+  const lost = round2(Math.max(0, counts.lost - from.lost)), runs = Math.max(0, counts.runs - from.runs), ms = Math.round(counts.ms - from.ms);
+  const stood = by.map((k, i) => k - from.by[i]), came = stood[1] + stood[2] + stood[3] + stood[4], hz = Math.round(Number(st.stood.hz) || 0);
+  const table = stood.map((k, i) => (k > 0 ? `${i}${i === 4 ? '+' : ''}:${k}` : '')).filter(Boolean).join(' ');
+  return {
+    fields: {
+      skipRule: Math.round(Number(st.skipRule) || 2), skipRuns: runs, lostPictures: lost,
+      fpsMotion: ms > 0 ? round1((1000 * came) / ms) : 0, stood: { hz, by: stood, ms },
+    },
+    note: lost > 0 || runs > 0 ? `stood (steps of ${hz} a second) ${table || 'none'}; lost ${round1(lost)}; runs ${runs}`.slice(0, 96) : '',
+    counts,
+  };
+}
+
 export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote, opts = {}) {
   const causes = {}, skipBreakdown = makeEmptyBreakdown(), skipEvents = [];
   let maxHandoverMs = 0, maxShownLateMs = 0, maxSlowFrameMs = 0;
@@ -504,8 +543,9 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
   for (let i = 0; i < newEvents.length; i++) {
     const ev = newEvents[i];
     if (!ev) continue;
-    const causeKey = normalizeCause(ev, by), weight = Number(ev.n) || 1;
-    causes[causeKey] = (causes[causeKey] || 0) + weight;
+    // (`n`: the skips that began in this entry of the log; none where it filled up the one before it)
+    const causeKey = normalizeCause(ev, by), weight = ev.n === undefined ? 1 : Math.max(0, Number(ev.n) || 0);
+    if (weight > 0) causes[causeKey] = (causes[causeKey] || 0) + weight;
     const hm = Number(ev.handedMs ?? ev.handoverMs ?? ev.lateMs ?? ev.ms ?? 0);
     if (Number.isFinite(hm) && hm > maxHandoverMs) maxHandoverMs = hm;
     const sm = Number(ev.shownMs ?? 0);
@@ -543,13 +583,14 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     else if ((Number.isFinite(jsMs) && jsMs >= 8) || slowMatch) skipBreakdown.cpuJs += weight;
     else if (Number.isFinite(jsMs) && jsMs < 4 && isHeldOrLate) skipBreakdown.gpuBackpressure += weight;
 
-    if (skipEvents.length < MAX_SKIP_EVENTS) {
+    if (weight > 0 && skipEvents.length < MAX_SKIP_EVENTS) {
       const formatted = {
         tRelMs: relMsFromEventTime(ev.at, episodeStartMs, episodeStartPerfMs),
         kinds: kindsArr ? kindsArr.slice(0, 4) : [causeKey],
         handedMs: round2(hm), shownMs: round2(sm), clockMs: round2(Number(ev.clockMs) || 0),
         refreshes: Number(ev.refreshes) || 1, cause: ev.cause ? String(ev.cause).slice(0, 140) : causeKey,
       };
+      if (ev.n !== undefined) { formatted.n = weight; formatted.lost = round2(Number(ev.lost) || 0); }
       if (phase) formatted.phase = phase;
       if (Number.isFinite(jsMs)) formatted.jsMs = round2(jsMs);
       if (stage) formatted.stage = stage;

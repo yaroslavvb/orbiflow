@@ -2,10 +2,11 @@
 
 import { createGovernor, readGlRenderer } from './governor.js';
 import { getKnobs } from './knobs.js';
-import { createPageMeter, QUALITY_TRANSITION_KINDS } from './page-meter.js';
+import { createPageMeter, isLocalDevHost, QUALITY_TRANSITION_KINDS } from './page-meter.js';
 import { computeCameraFidelityMotion } from './fidelity.js';
 import { createSkipLogger, DEFAULT_TELEMETRY_ENDPOINT } from './skip-log.js';
 import { createUnfocusedIdleController, parseIdleSleepMs } from './idle-sleep.js';
+import { mountBuildWatch, STILL_MS } from './build-watch.js';
 import { parseSyncConfig } from './vsync.js';
 import { later } from './loop.js';
 import { sigText } from './model.js';
@@ -216,6 +217,11 @@ export function createPageFidelity(deps) {
     zipView: typeof deps.getZipView === 'function' ? deps.getZipView() : null,
   });
 
+  const isMovingNow = () => {
+    const disc = getDisc(), playCtrl = getPlayCtrl();
+    return !!(disc.moving() || disc.holding() || getGlide() || playCtrl.getPlay() || getPendingSlide());
+  };
+
   const meter = createPageMeter({
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, isDark,
     getModel, getPrint, getDisc, getFluid, getChainGl, getMotionPacer,
@@ -226,10 +232,7 @@ export function createPageFidelity(deps) {
     onGlReady: (gl) => syncLateGlDevice(gl),
     getIsMobile: () => isMobileFidelityDevice(),
     isFidelitySteadyIdle: () => isFidelitySteadyIdleNow(),
-    isMoving: () => {
-      const disc = getDisc(), playCtrl = getPlayCtrl();
-      return !!(disc.moving() || disc.holding() || getGlide() || playCtrl.getPlay() || getPendingSlide());
-    },
+    isMoving: isMovingNow,
     requestSurfaceRedraw: () => {
       if (isShown3() && !surfaceGuestActiveNow()) { deps.markDirty3?.(); getStage()?.request?.(); request('probe'); }
     },
@@ -355,6 +358,8 @@ export function createPageFidelity(deps) {
   });
   onKnobsRefresh?.(getKnobs());
   meter.setQualityNow(governor.snapshot());
+  // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js)
+  const skipRuns = { stats: () => syncMon.runStats() };
   prevGovTier = Number.isFinite(meter.getQualityNow()?.tier) ? meter.getQualityNow().tier : 0;
 
   function holdTier(next) {
@@ -584,7 +589,7 @@ export function createPageFidelity(deps) {
     }
     else if (lastActiveAt > 0 && !midActiveDrag) endStreak('pattern');
 
-    governor.sample(t, syncMon, { isFluid: fluidy() });
+    governor.sample(t, skipRuns, { isFluid: fluidy() });
 
     const isFluidNow = !!(fluidy() && fluid.hasDomain() && fluid.isActive() && shown2Now);
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
@@ -857,7 +862,7 @@ export function createPageFidelity(deps) {
   }
 
   function initTelemetry(tDeps) {
-    const { app, search, hash, perf, loop, cardsEl, getCatalogOpenSnap, getUiFlags, getAddrLast, getPhasesLen, onSleep, onWake } = tDeps;
+    const { app, search, hash, perf, loop, cardsEl, newBuildBtn, beforeLeave, handAt, getCatalogOpenSnap, getUiFlags, getAddrLast, getPhasesLen, onSleep, onWake } = tDeps;
     getUiFlagsFn = typeof getUiFlags === 'function' ? getUiFlags : null;
     if (fidelity.ppt() === null) {
       if (isShown3() && !isShown2()) {
@@ -900,6 +905,7 @@ export function createPageFidelity(deps) {
       },
       getBuildId: () => (typeof window !== 'undefined' && (window.__ORBIFLOW_BUILD__ || window.__FN_BUILD__) ? String(window.__ORBIFLOW_BUILD__ || window.__FN_BUILD__) : ''),
       getBuildTs: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD_TS__ ? String(window.__ORBIFLOW_BUILD_TS__) : (typeof globalThis !== 'undefined' && globalThis.__ORBIFLOW_BUILD_TS__ ? String(globalThis.__ORBIFLOW_BUILD_TS__) : '')),
+      getBuildMark: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD_MARK__ ? String(window.__ORBIFLOW_BUILD_MARK__) : ''),
       getAddressHash: () => { const last = getAddrLast(); return last ? '#' + last : (typeof location !== 'undefined' ? (location.hash || '') : ''); },
       getView: () => {
         const m = getModel(), print = getPrint(), fl = getFluid(), pc = getPlayCtrl(), ui = getUiFlags();
@@ -965,13 +971,26 @@ export function createPageFidelity(deps) {
       onSleep: ({ afterMs }) => {
         endStreak(); screenLink.pause();
         if (skipLog) { skipLog.recordEvent('idle-sleep', { ms: Math.round(afterMs) }); skipLog.flush('idle-sleep'); }
+        buildWatch?.rest();
         loop.setPaused(true); onSleep?.();
       },
       onWake: ({ reason }) => {
         loop.setPaused(false); screenLink.resume(); governor.resetWindow(); onWake?.();
+        buildWatch?.back();
         skipLog?.recordEvent('idle-wake', { reason });
       },
     });
+    // Nothing moves: for a second no hand has been on the page and no pane has drawn a picture. The Jets and the Waves
+    // flow by themselves and never come to rest, so there it is that nothing but the flow moves: no coast, no slide, no
+    // Play, and no shape that turns, unfolds or zips up (Unfold and Zip it up draw only as they move).
+    const still = () => {
+      const now = performance.now();
+      if (isMovingNow() || getPhasesLen() > 0 || now - handAt() <= STILL_MS) return false;
+      if (now - meter.lastFrameAt() > STILL_MS) return true;
+      if (!fluidy() || !getFluid().isRunning()) return false;
+      return surfaceGuestActiveNow() ? now - meter.lastFrameAt('surface') > STILL_MS : !(isShown3() && getStage().loopState(now).animating);
+    };
+    const buildWatch = mountBuildWatch({ btn: newBuildBtn, isLocal: isLocalDevHost, beforeLeave, still, asleep: () => idleSleepCtrl.isSleeping() });
     return { skipLog, idleSleepCtrl };
   }
 

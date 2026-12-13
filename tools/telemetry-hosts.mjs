@@ -5,7 +5,9 @@
 // logged." This opens each live address as a visitor opens it (no word in the address; the automation flag is
 // hidden, because the page reports nothing when it is driven), makes one stroke over the picture, and waits for
 // the page's own post. It says whether the page started its telemetry by itself, and whether each episode it
-// posted says app `orbiflow`, the host, the origin and the build.
+// posted says app `orbiflow`, the host, the origin and the build. It also asks for the small file beside the page,
+// as a tab left open does (src/build-watch.js), and says whether that names the same build: a host may go on
+// giving its copy of the last one for five minutes, and is waited for.
 //
 // Nothing reaches the collector: the post is answered inside the browser, so a headless Chrome's frames never
 // stand among his devices' hotspots. Whether the collector holds what his devices sent is asked with --read.
@@ -21,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { HOSTS, INGEST_PATH, episodesOfBody, verdict } from './lib/telemetry-hosts.mjs';
+import { STAMP_FILE, readStamp, servedAt } from '../src/build-watch.js';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -96,6 +99,11 @@ async function visit(browser, target) {
       await frame.evaluate(() => { window.orbiflow.skipLog.flush('manual'); });
       await posted(30000);
     }
+    const beside = async () => {
+      const text = await frame.evaluate(async (u) => { try { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? await r.text() : ''; } catch { return ''; } }, new URL(STAMP_FILE, servedAt(frame.url())).href);
+      return readStamp(text)?.build || '';
+    };
+    for (const until = Date.now() + 330000; (seen.beside = await beside()) !== seen.state.build && Date.now() < until;) await sleep(15000);
   } catch (e) {
     seen.errors.push(String((e && e.message) || e).slice(0, 300));
   } finally {

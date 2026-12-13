@@ -6,7 +6,7 @@ import {
   safeStorageGet, safeStorageSet, readParam, normalizeEndpoint, classifyHost, randomToken,
   round1, round2, round3, shortGpuLabel, collectDeviceInfo, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, formatSwipeEntry, formatTierEventEntry,
-  createSlowNotesCollector, formatSkipEventsBatch, formatPopAndNearMissBatch,
+  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch,
   formatAnomaliesBatch, formatFidelityAndDiagnostics, summarizeSkipReports,
 } from './skip-log-format.js';
 import { createTelemetryTransport, createGestureCaptureController } from './skip-log-capture.js';
@@ -20,6 +20,7 @@ export {
 const PERSIST_IDLE_MS = 800;
 const ACTION_WINDOW_MS = 12_000;
 const GPU_SAMPLE_CAP = 64;
+const SKIP_CONTEXTS = 256;       // (as many as the meter's log keeps: vsync.js, `log`)
 const LAST_HIDDEN_KEY = 'orbiflow.lastHidden';
 
 const ownStorage = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
@@ -79,7 +80,7 @@ export function createSkipLogger(deps = {}) {
 
   let reports = transport.loadStoredReports();
   let lastReportedFrames = 0, lastReportedSkips = 0, lastReportedSyncSerial = -1, lastReportedPops = 0, lastReportedBlankFrames = 0;
-  let lastReportedGhostSerial = -1, lastReportedGhostMax = 0, lastReportedReadbacks = 0;
+  let lastReportedGhostSerial = -1, lastReportedGhostMax = 0, lastReportedReadbacks = 0, lastReportedCounts = null;
   const eventCursor = { idx: 0, serial: -1, key: 'first' }, slowCursor = { idx: 0, serial: -1, key: 'frame' };
   const popCursor = { idx: 0, serial: -1, key: 'seq' }, nearCursor = { idx: 0, serial: -1, key: 'seq' }, anomCursor = { idx: 0, serial: -1, key: 'seq' };
   const epPendingSkipEvents = [], epPendingSlowFrames = [];
@@ -649,7 +650,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function syncCursors(st, fid = null) {
-    if (st) { lastReportedSkips = Number(st.skips) || 0; lastReportedFrames = Number(st.frames) || 0; syncRingCursor(eventCursor, st.events); syncRingCursor(slowCursor, st.slowFrames); }
+    if (st) { lastReportedSkips = Number(st.skips) || 0; lastReportedFrames = Number(st.frames) || 0; lastReportedCounts = formatSkipAccount(st).counts; syncRingCursor(eventCursor, st.events); syncRingCursor(slowCursor, st.slowFrames); }
     if (fid) {
       lastReportedPops = Number(fid.pops) || 0; lastReportedReadbacks = Number(fid.readbacks) || 0;
       lastReportedBlankFrames = Number(fid.blankFrames) || 0;
@@ -726,10 +727,10 @@ export function createSkipLogger(deps = {}) {
     const st = deps.getSync();
     if (!st) return null;
     const totalSkips = Number(st.skips) || 0, totalFrames = Number(st.frames) || 0;
-    if (totalSkips < lastReportedSkips || totalFrames < lastReportedFrames) {
+    if (totalFrames < lastReportedFrames) {
       lastReportedSkips = lastReportedFrames = 0; resetRingCursor(eventCursor); resetRingCursor(slowCursor); lastReportedSyncSerial = -1;
       epPendingSkipEvents.length = epPendingSlowFrames.length = 0;
-    }
+    } else if (totalSkips < lastReportedSkips) lastReportedSkips = 0;      // (the account began again for a screen of 48 or 50 Hz; its frames go on)
     const fid = snapshotFidelity();
     updateEpisodeFidelityExtremes(fid);
     const totalPops = Number(fid?.pops) || 0;
@@ -764,7 +765,8 @@ export function createSkipLogger(deps = {}) {
     const newEvents = epPendingSkipEvents.length ? [...epPendingSkipEvents, ...tailEvents] : tailEvents;
     const newSlowFrames = epPendingSlowFrames.length ? [...epPendingSlowFrames, ...tailSlow] : tailSlow;
     epPendingSkipEvents.length = epPendingSlowFrames.length = 0;
-    const { slowNotes, addSlowNote } = createSlowNotesCollector();
+    const { slowNotes, addSlowNote } = createSlowNotesCollector(), account = formatSkipAccount(st, lastReportedCounts);
+    lastReportedCounts = account.counts;
     const { causes, skipBreakdown, maxHandoverMs: rawMaxHandoverMs, maxShownLateMs, maxSlowFrameMs, skipEvents } = formatSkipEventsBatch(
       newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote,
       { skipContextMap, fallbackPhase: fpFlush, fallbackGpu: gmFlush, fallbackTier: Number.isFinite(view.tier) ? view.tier : null, compilesInEpisode: gpuMetricsSummary?.compilesInEpisode || 0, fboAllocsInEpisode: gpuMetricsSummary?.fboAllocsInEpisode || 0 },
@@ -806,6 +808,7 @@ export function createSkipLogger(deps = {}) {
       || (typeof globalThis !== 'undefined' && globalThis.__ORBIFLOW_BUILD_TS__)
       || '',
     ).slice(0, 48);
+    const buildMark = String(tryCall(deps.getBuildMark, '') || '').slice(0, 48);
     const markFace = String(tryCall(deps.getMarkFace, '') || '').slice(0, 120);
     const tierVal = Number.isFinite(view.tier) ? view.tier : 0;
     const tierMin = episodeTierMin === null ? tierVal : Math.min(episodeTierMin, tierVal);
@@ -860,6 +863,7 @@ export function createSkipLogger(deps = {}) {
       surfaceDiag: viewSwitched && (view.sig !== liveView.sig || view.mode !== liveView.mode) ? null : snapshotSurfaceDiag(),
     });
 
+    if (account.note) slowNotes.push(account.note);      // (one more than the notes' own number, so that it pushes none of them out)
     const traceOut = episodeTrace.slice(0, MAX_TRACE_STEPS), swipesOut = episodeSwipes.slice(0, MAX_SWIPES_PER_EPISODE);
     const primaryAction = resolvePrimaryAction({
       actions, swipes: swipesOut, view, framePhase: fpFlush, fid, prevView: prevViewSnapshot, frames: deltaFrames, reason,
@@ -870,7 +874,7 @@ export function createSkipLogger(deps = {}) {
 
     const entry = {
       ts: tNow, episodeStartTs: episodeStartMs, durationMs: durationMsNow, sessionId, deviceId, deviceName, host, origin, app, buildId,
-      ...(buildTs ? { buildTs } : {}),
+      ...(buildTs ? { buildTs } : {}), ...(buildMark ? { buildMark } : {}),
       markFace,
       pacerDiv: fdFields.pacerDiv, drawHz: fdFields.drawHz, reason, sig: view.sig, kind: view.kind, print: view.print, chart: view.chart,
       mode: view.mode, jetsLook: view.jetsLook, zoom: view.zoom, tier: tierVal, tierMin, tierMax, tierChanges: tierEventsOut.length,
@@ -879,7 +883,7 @@ export function createSkipLogger(deps = {}) {
       pops: deltaPops, totalPops, popReadbacks: deltaReadbacks, maxPopScore, maxPopDL, maxPopDHF, maxPopDFine, popEvents, nearMissPops,
       ...fdFields, anomalies: anomaliesOut, fidelity: fidelitySummary, diagnostics,
       ...(gpuMetricsSummary ? { gpuMetrics: gpuMetricsSummary } : {}),
-      by, fps: Number.isFinite(fpsRaw) ? +fpsRaw.toFixed(1) : 0, hz: Math.round(hzRaw), slowFrames: slowFramesCount,
+      by, fps: Number.isFinite(fpsRaw) ? +fpsRaw.toFixed(1) : 0, hz: Math.round(hzRaw), slowFrames: slowFramesCount, ...account.fields,
       handoverUsualMs, handoverMaxMs: roundedHandoverMax, maxHandoverMs: roundedHandoverMax, frameWorkUsualMs, frameWorkMaxMs,
       intervalP50Ms: round2(lat ? lat.medianMs : 0), intervalP95Ms: round2(lat ? lat.p95Ms : 0),
       intervalP99Ms: round2(lat ? lat.p99Ms : 0), intervalWorstMs: round2(lat ? lat.worstMs : 0),
@@ -949,7 +953,7 @@ export function createSkipLogger(deps = {}) {
     if (gm && Number.isFinite(Number(gm.totalFboAllocs))) lastCapturedTotalFboAllocs = Number(gm.totalFboAllocs);
     if ((gm || fp || currentView) && typeof deps.getSync === 'function') {
       const st = tryCall(deps.getSync), events = Array.isArray(st?.events) ? st.events : [];
-      if (events.length > 0 && skipContextMap.size < 256) {
+      if (events.length > 0 && skipContextMap.size < SKIP_CONTEXTS) {
         const ctxSnapshot = {
           phase: fp?.phase ? String(fp.phase) : '', jsMs: Number.isFinite(Number(fp?.jsMs)) ? Number(fp.jsMs) : undefined,
           stage: fp?.stage ? String(fp.stage) : '', gpuMs: Number.isFinite(Number(gm?.gpuMs)) ? Number(gm.gpuMs) : undefined,
@@ -1132,7 +1136,7 @@ export function createSkipLogger(deps = {}) {
 
   function onSyncReset() {
     flush('reset');
-    lastReportedSkips = lastReportedFrames = lastReportedPops = lastReportedBlankFrames = sameViewAnomOnlyBursts = sameViewGhostOnlyBursts = lastCapturedEventIdx = 0;
+    lastReportedSkips = lastReportedFrames = lastReportedPops = lastReportedBlankFrames = sameViewAnomOnlyBursts = sameViewGhostOnlyBursts = lastCapturedEventIdx = 0; lastReportedCounts = null;
     lastReportedSyncSerial = lastReportedGhostSerial = lastCapturedEventFirst = -1;
     lastReportedGhostMax = 0;
     for (const c of [eventCursor, slowCursor, popCursor, nearCursor, anomCursor]) resetRingCursor(c);

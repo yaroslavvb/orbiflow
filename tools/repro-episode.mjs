@@ -94,7 +94,7 @@ function printResult(runIdx, totalRuns, ep, res) {
     console.log(`Orig Dev: ${ep.device.autoName || ep.device.model || ep.device.os || ep.device.deviceClass || '?'} (${ep.device.vp || ''} @${ep.device.dpr || 1}x)`);
   }
   console.log(`Original: ${o.skips ?? 0} skips in ${o.frames ?? 0} frames | ${o.fps ?? 0} fps @ ${o.hz ?? 0} Hz | handover ${o.handoverUsualMs ?? 0}/${o.handoverMaxMs ?? 0} ms | work ${o.frameWorkMaxMs ?? 0} ms | shownLate ${o.maxShownLateMs ?? 0} ms`);
-  console.log(`Replay:   ${r.skips ?? 0} skips in ${r.frames ?? 0} frames | ${r.fps ?? 0} fps @ ${r.hz ?? 0} Hz | handover ${r.handoverUsualMs ?? 0}/${r.handoverMaxMs ?? 0} ms | work ${r.frameWorkMaxMs ?? 0} ms | int p95/worst ${r.intervalP95Ms ?? 0}/${r.intervalWorstMs ?? 0} ms`);
+  console.log(`Replay:   ${r.skips ?? 0} skips${Number.isFinite(r.skipRuns) ? ` (${r.skipRuns} by the count of the builds before Sat 12 Dec 2026)` : ''} in ${r.frames ?? 0} frames | ${r.fps ?? 0} fps @ ${r.hz ?? 0} Hz | handover ${r.handoverUsualMs ?? 0}/${r.handoverMaxMs ?? 0} ms | work ${r.frameWorkMaxMs ?? 0} ms | int p95/worst ${r.intervalP95Ms ?? 0}/${r.intervalWorstMs ?? 0} ms`);
   if (Array.isArray(r.topStages) && r.topStages.length > 0) {
     console.log('Top perf stages:');
     for (const s of r.topStages) {

@@ -171,3 +171,33 @@ test('scheduler.postTask user-blocking priority and trusted discrete input rescu
     if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
   }
 });
+
+test('onClock is told how long no loop had waited for a frame: a rest is told from a page that is stuck', async () => {
+  // (the Unfold rests 0.9 s between two tiles, and until Sat 12 Dec 2026 the meter called each rest a skip of 55 refreshes)
+  const told = [];
+  onClock((t, rested) => told.push([t, rested]));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  requestFrame(() => {});
+  frame(6000);
+  await task();
+  await wait(60);                        // nobody waits for a frame: the page rests
+  requestFrame(() => { requestFrame(() => {}); });
+  await wait(60);                        // the browser is slow to call it, and that is no rest
+  frame(6130);
+  await task();
+  await wait(60);                        // the loop asked again at once: the page waits all the while
+  frame(6200);
+  await task();
+  assert.deepEqual(told.map(([t]) => t), [6000, 6130, 6200]);
+  assert.ok(told[1][1] >= 55 && told[1][1] < 115, `${told[1][1]} ms of rest before the second`);
+  assert.equal(told[2][1], 0);
+  // a frame asked for and taken back is a rest from then on
+  const id = requestFrame(() => {});
+  cancelFrame(id);
+  await wait(60);
+  requestFrame(() => {});
+  frame(6300);
+  await task();
+  assert.ok(told[3][1] >= 55, `${told[3][1]} ms`);
+  onClock(null);
+});

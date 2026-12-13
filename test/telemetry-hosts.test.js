@@ -9,7 +9,7 @@ const GH = HOSTS.find((t) => t.host === 'github-pages'), SS = HOSTS.find((t) => 
 const ep = (t, over = {}) => ({ app: APP, host: t.host, origin: t.origin, buildId: '161e072', reason: 'visit', primaryAction: 'ambient', ...over });
 const good = (t) => ({
   state: { build: '161e072', endpoint: 'https://fn-telemetry.mathornament.workers.dev/api/ingest', webdriver: false, origin: t.origin, search: '', hash: '#k=3333&print=jets' },
-  episodes: [ep(t), ep(t, { reason: 'burst', primaryAction: 'drag' })], asked: false,
+  episodes: [ep(t), ep(t, { reason: 'burst', primaryAction: 'drag' })], asked: false, beside: '161e072',
 });
 const fails = (lines) => lines.filter((l) => !l.ok).map((l) => l.what);
 
@@ -55,12 +55,15 @@ test('each way of not reporting is named', () => {
   assert.match(fails(verdict(t, { ...good(t), state: { ...good(t).state, webdriver: true } }, {})).join('\n'), /nothing is proved/);
   // no stroke among the episodes
   assert.match(fails(verdict(t, { ...good(t), episodes: [ep(t)] }, {})).join('\n'), /a stroke over the picture/);
+  // the small file beside the page left behind by the publish, or one from before the build's stamp was in it: no old tab is told
+  assert.match(fails(verdict(t, { ...good(t), beside: 'c9ab11c' }, {})).join('\n'), /left open on an older build is told of this one \(.*names build c9ab11c\)/);
+  assert.match(fails(verdict(t, { ...good(t), beside: '' }, {})).join('\n'), /names no build/);
   // the page never came up
   assert.deepEqual(fails(verdict(t, { state: null, episodes: [], asked: false }, {})), [`the page never came up at ${t.url}`]);
 });
 
 test('with no build named, the build is not judged', () => {
-  const lines = verdict(GH, { ...good(GH), state: { ...good(GH).state, build: 'whatever' }, episodes: [ep(GH, { buildId: 'whatever', primaryAction: 'drag' })] }, {});
+  const lines = verdict(GH, { ...good(GH), state: { ...good(GH).state, build: 'whatever' }, beside: 'whatever', episodes: [ep(GH, { buildId: 'whatever', primaryAction: 'drag' })] }, {});
   assert.deepEqual(fails(lines), []);
-  assert.ok(!lines.some((l) => /build/.test(l.what)));
+  assert.ok(!lines.some((l) => /(shows|says) build/.test(l.what)));
 });

@@ -4981,7 +4981,12 @@ section('sync mark', async () => {
   const s1 = await S.evaluate(() => ({ ...window.orbiflow.sync.get(), reb: window.orbiflow.proto.fullRebuilds, why: window.orbiflow.proto.lastRebuildWhy, swaps: window.orbiflow.proto.aheadSwaps, el: !!document.querySelector('.sync-probe') }));
   ok(s1.frames >= 250 && s1.drawHz >= 59 && /Hz$/.test(s1.mark.rate), 'Play is counted frame by frame, at the rate the page draws', `(frames=${s1.frames}, ${s1.mark.rate}, skips=${s1.skips}, slow=${s1.slow})`);
   const f1 = /^(\d+) fps · (\d+) Hz · (\d+) skips? · \d+ pops? · (?:sharp|soft|blurry) · (HQ|MQ|LQ)$/.exec(s1.mark.face);
-  ok(f1 && Math.abs(Number(f1[1]) - s1.drawHz) <= 3 && Number(f1[3]) === s1.skips, 'under Play the line reads the rate the frames came at, the screen\'s Hertz, the count and the quality, nothing else', `("${s1.mark.face}")`);
+  // (the rate is what the skips leave of 60, since his notes of Fri 11 Dec 2026, 21:52: "If it's 59 frames per second, then
+  // every [second] I expect a skip", and 22:04: "It's showing 53 frames per second, but nothing is skipping". Until then it
+  // was the frame clock's rate, which says nothing of a picture handed over late. The section "one account" holds the two
+  // together; here the line is read against the monitor's own number, and against the clock's where this machine is in time)
+  ok(f1 && Math.abs(Number(f1[1]) - s1.fpsLine) <= 1 && Number(f1[3]) === s1.skips, 'under Play the line reads the rate the frames came at, the screen\'s Hertz, the count and the quality, nothing else', `("${s1.mark.face}")`);
+  okT(f1 && Math.abs(Number(f1[1]) - s1.drawHz) <= 3, 'and with nothing left out that rate is the one the page draws at', `(${f1 ? f1[1] : '?'} fps, drawn at ${s1.drawHz.toFixed(1)} by the clock, ${s1.lostPictures} pictures lost in ${s1.frames} frames)`);
   // the Hertz: the beat of the browser's frame clock, which the monitor measures for itself while the page moves
   const n1 = await S.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return b.title; });
   ok(f1 && s1.clockHz > 0 && Number(f1[2]) === s1.clockHz && s1.screenHz === s1.clockHz && s1.clockHz === s1.displayHz && new RegExp(`The screen: ${s1.clockHz} Hz, by the beat of the browser's frame clock\\.`).test(n1) && !/On a phone/.test(n1), 'the Hertz is the screen\'s refresh rate by the beat of the frame clock, measured while the page moves, and the note says so', `(${s1.clockHz} Hz; the pacer goes by ${s1.displayHz})`);
@@ -5027,8 +5032,10 @@ section('sync mark', async () => {
   await S.waitForTimeout(300);
   const s4b = await S.evaluate(() => window.orbiflow.sync.get());
   okT(s4b.skips === s4.skips, 'a frame held up for 2 ms is still in time: no skip', `(skips ${s4.skips} -> ${s4b.skips})`);
+  // (read in the click itself, after the page has had it: Play goes on, and a busy machine skips in the time it takes to ask)
+  await S.evaluate(() => document.addEventListener('click', () => { window.__cleared = window.orbiflow.sync.get(); }, { once: true }));
   await S.click('#fps-meter');
-  const s5 = await S.evaluate(() => window.orbiflow.sync.get());
+  const s5 = await S.evaluate(() => window.__cleared);
   ok(s5.skips === 0 && s5.slow === 0 && !s5.mark.skips && / Hz · 0 skips · 0 pops · (?:sharp|soft|blurry) · (?:HQ|MQ|LQ)$/.test(s5.mark.face) && s5.clockHz === s1.clockHz, 'a click on the meter clears the skips with the rate: the count stands at 0 again, and the screen\'s Hertz stays', `("${s5.mark.face}")`);
   await sc.close();
 
@@ -5047,6 +5054,9 @@ section('sync mark', async () => {
   while (Date.now() - ht0 < 2500) { const a = (Date.now() - ht0) / 1000 * 2.4; await Hd.mouse.move(hb.x + hb.r * Math.cos(a), hb.y + hb.r * Math.sin(a)); }
   const h1 = await hread();
   okT(h1.ahead && h1.by === 'handover' && h1.solid && h1.frames >= 40 && h1.usual !== null && h1.usual < 3, 'a hand\'s drag of the pattern is drawn ahead like Play: every handover timed, the solid dot', `(frames=${h1.frames}, by=${h1.by}, handed over ${h1.usual === null ? '?' : h1.usual.toFixed(2)} ms after the frame's time)`);
+  // (the hand goes on until it lets go: on a busy machine the reading took so long that it had stood still by then, and a
+  // hand that lets go after it has stood still leaves no coast)
+  for (let k = 0; k < 8; k++) { const a = (Date.now() - ht0) / 1000 * 2.4; await Hd.mouse.move(hb.x + hb.r * Math.cos(a), hb.y + hb.r * Math.sin(a)); }
   await Hd.mouse.up();
   await Hd.waitForTimeout(350);
   const h2 = await hread();
@@ -24360,6 +24370,385 @@ section('his notes of Fri 11 Dec 2026, 16:38 and 18:24: on a wide window why a n
   ok(bad.length === 0 && n === 3 * wide('all').length, 'over the pattern, over the Surface and with the scissors on, at each of his wide screens, the line stands at the field\'s left, over the picture, whole and on no key, and the field, the tabs and the full-screen key stay where they are', bad.length ? `${bad.length}: ${bad.slice(0, 4).join('; ')}` : `(${n} times)`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 24);
+
+// ---- one account: the frames a second and the skips. His notes: "If it's 59 frames per second, then every [second] I
+// expect a skip" (Fri 11 Dec 2026, 21:52: the Clocks of 22x on the iPad, a pace of 4.92); "It's showing 53 frames per
+// second, but nothing is skipping" (22:04, the Scrolls of oo); "It's jerky. It's like showing at 50-45 frames per second on
+// my Chrome iPad" (Sat 12 Dec, 08:30: a drag of the Jets, one picture in twenty 22.7 ms and more after the one before it,
+// 42 pictures missing and 17 skips counted). And of the false alarms: "it's counting a lot of skips, but I just don't see
+// them" (Tue 8 Dec, 13:27). What a skip is stands in src/skip-account.js. The class: a screen of 60 Hz and one of 120, the
+// page's own 60 pictures a second and the native rate, the time Chrome gives a frame and the time WebKit does; Play, a
+// hand on the pattern and on the surface; nothing lost, one picture, seven, pictures of 25 ms, one handed over late; a
+// hand that holds still, rest, a tab put away, and Unfold's own rest at its tile.
+/**
+ * A screen of the check's own, given to a page before it loads (addInitScript): the browser asks the page for a frame
+ * when the check says, and the page's clock and timers go by that. So it is known which picture stayed on the screen too
+ * long, and a busy machine takes none away of its own. The page's clock goes on a little each time it is looked at, for
+ * loops of the page wait for it to. What the GPU says of its own time is this machine's, and is not asked.
+ */
+const ownScreen = () => {
+  let now = 0, looks = 0, next = 1, rafs = [], drew = false, at = 0, dice = 1;
+  const S = (window.__screen = { errs: [] }), timers = new Map(), epoch = 1796000000000, RawMC = window.MessageChannel;
+  const spent = () => 0.005 * Math.min(1200, looks);
+  performance.now = () => { looks++; return now + spent(); };
+  const go = (t) => { now = Math.max(t, now + spent()); looks = 0; };
+  Date.now = () => epoch + now;
+  try { Object.defineProperty(document.timeline, 'currentTime', { get: () => at, configurable: true }); } catch { /* an engine without it */ }
+  window.requestAnimationFrame = (cb) => { rafs.push({ id: next, cb }); return next++; };
+  window.cancelAnimationFrame = (id) => { rafs = rafs.filter((r) => r.id !== id); };
+  window.setTimeout = (cb, ms, ...a) => { timers.set(next, { at: now + Math.max(0, Number(ms) || 0), cb, a }); return next++; };
+  window.setInterval = (cb, ms, ...a) => { const every = Math.max(1, Number(ms) || 0); timers.set(next, { at: now + every, cb, a, every }); return next++; };
+  window.clearTimeout = window.clearInterval = (id) => { timers.delete(id); };
+  const run = (f, ...a) => { try { if (typeof f === 'function') f(...a); } catch (e) { S.errs.push(String((e && e.stack) || e).slice(0, 300)); } };
+  // a picture: something drawn on a canvas that stands on the page (not into a texture, and not the line at the top)
+  const gls = [], ask = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...a) { const c = ask.call(this, kind, ...a); if (c && /webgl/i.test(String(kind)) && !gls.includes(c)) gls.push(c); return c; };
+  const inTexture = new WeakMap();
+  for (const G of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+    if (!G) continue;
+    const ext = G.prototype.getExtension, bind = G.prototype.bindFramebuffer;
+    G.prototype.getExtension = function (name) { return /disjoint_timer_query/.test(String(name)) ? null : ext.call(this, name); };
+    G.prototype.bindFramebuffer = function (target, fb) { if (target !== this.READ_FRAMEBUFFER) inTexture.set(this, !!fb); return bind.call(this, target, fb); };
+    for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+      const f = G.prototype[m];
+      if (f) G.prototype[m] = function (...a) { if (!inTexture.get(this) && this.canvas.isConnected) drew = true; return f.apply(this, a); };
+    }
+  }
+  for (const m of ['fill', 'stroke', 'drawImage', 'putImageData']) {
+    const f = CanvasRenderingContext2D.prototype[m];
+    CanvasRenderingContext2D.prototype[m] = function (...a) { if (this.canvas.isConnected && this.canvas.id !== 'fps-c') drew = true; return f.apply(this, a); };
+  }
+  const mine = new RawMC(), px = new Uint8Array(4);
+  let waiting = null;
+  mine.port1.onmessage = () => { const w = waiting; waiting = null; if (w) w(); };
+  const tasks = () => new Promise((r) => { waiting = r; mine.port2.postMessage(0); });
+  /** A frame of the browser, `ms` after the one before it; it begins `late` ms after its time, and in WebKit its time is when it begins. */
+  S.refresh = async (ms, { late = 0, webkit = false, hand = null } = {}) => {
+    at += ms;
+    const begin = at + late;
+    for (let g = 0; g < 5000; g++) {
+      let id = null, t = null;
+      for (const [k, v] of timers) if (v.at <= begin && (!t || v.at < t.at)) { id = k; t = v; }
+      if (!t) break;
+      go(t.at);
+      if (t.every) t.at += t.every; else timers.delete(id);
+      run(t.cb, ...t.a);
+    }
+    go(begin);
+    drew = false;
+    if (hand) run(hand, at);
+    const due = rafs; rafs = [];
+    for (const r of due) run(r.cb, webkit ? begin : at);
+    await tasks(); await tasks();
+    for (const gl of gls) { try { if (!gl.isContextLost()) { gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } } catch { /* a lost context */ } }
+    return drew;
+  };
+  /** A hand that goes to and fro over a canvas, 6 px a picture's time; `down` and `up` are its ends, `hold` keeps it where it is. */
+  const hand = { on: false, x: 0, y: 0, dir: 1, x0: 0 };
+  const point = (type, id, buttons) => { const el = document.getElementById(id); el.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons, isPrimary: true, clientX: hand.x, clientY: hand.y, bubbles: true, cancelable: true })); };
+  S.down = (id) => { const r = document.getElementById(id).getBoundingClientRect(); Object.assign(hand, { on: id, x: r.left + r.width / 2, y: r.top + r.height / 2, x0: r.left + r.width / 2, dir: 1, last: at }); point('pointerdown', id, 1); };
+  S.up = () => { const id = hand.on; hand.on = false; point('pointerup', id, 0); };
+  /**
+   * So many ms of the screen: picture k of them stays `stay[k]` refreshes longer than its time, the browser asking for no
+   * frame meanwhile, and the frame that takes it begins `late[k]` ms after its time, more than a third of a picture's, so
+   * that it misses a refresh; every frame begins up to `jitter` ms late. Says what the line reads at the end, how many skips
+   * it has more, how many pictures the canvases were given, and how many pictures' time this screen took away (`lost`).
+   */
+  S.go = async ({ P, every = 1, ms = 1000, stay = {}, late = {}, jitter = 0, webkit = false, hold = false }) => {
+    const read = () => { const m = /^(\S+) fps · (\d+) Hz · (\d+) skips?/.exec(window.orbiflow.sync.get().mark.face) || []; return { fps: Number(m[1]), hz: Number(m[2]), skips: Number(m[3]) }; };
+    const was = read(), until = at + ms - P / 2, move = (t) => { hand.x += hand.dir * 0.36 * (t - hand.last); hand.last = t; if (Math.abs(hand.x - hand.x0) > 90) hand.dir = -Math.sign(hand.x - hand.x0); point('pointermove', hand.on, 1); };
+    let k = 0, since = 0, gone = 0;
+    while (at < until) {
+      const held = since + 1 === every && stay[k] ? stay[k] : 0, lag = jitter * ((dice = (dice * 48271) % 2147483647) / 2147483647);
+      const behind = since === 0 && late[k] ? late[k] : 0;
+      gone += held + (behind ? 1 : 0);
+      const drawn = await S.refresh((1 + held) * P, { late: Math.max(lag, behind), webkit, hand: hand.on && !hold ? move : null });
+      if (hold) hand.last = at;
+      if (drawn) { k++; since = 0; } else since += 1 + held;
+    }
+    const is = read();
+    return { fps: is.fps, hz: is.hz, skips: is.skips - was.skips, pictures: k, lost: gone / every, every: window.orbiflow.sync.get().every, errs: S.errs.splice(0) };
+  };
+};
+async function onOwnScreen(device, hash, { hz, shipped = false, rate = '' }) {
+  const ctx = await browser.newContext(contextOf(device));
+  await ctx.addInitScript(ownScreen);
+  const page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(baseFor({ shipped }) + '#' + hash, { waitUntil: 'load' });
+  const P = 1000 / hz;
+  const go = (o = {}) => page.evaluate((o) => window.__screen.go(o), { P, every: hz === 120 && !rate ? 2 : 1, ...o });
+  await page.evaluate(async ({ P, rate }) => {
+    const S = window.__screen;
+    for (let i = 0; i < 900 && !(i * P > 700 && window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig); i++) await S.refresh(P);
+    if (rate) window.orbiflow.motion.set({ rate });
+  }, { P, rate });
+  return { ctx, page, go };
+}
+section('one account: at 59 frames a second there is one skip in that second, at 53 there are seven, at 60 none', async () => {
+  const [laptop, ipad, ipadFrame, phone] = ['laptop', 'ipad-chrome', 'ipad-frame', 'pixel-9'].map((id) => pickDevices(id)[0]);
+  const HIS_JETS = 'k=3333&p=01a.a23&c=2.63392_0_0&chart=uhp&print=jets&tc=t3.1.0.0&v=1_2.3777428721_1.2552782168_-1.2252192117&eye=-1.708_0.032_1_-0.41';
+  const HIS_CLOCKS = 'k=22x&e=2&print=clocks&marks=0&v=-5.1262472_-43.9164886_0&eye=0.381_-0.08_1_-2.664&dec=0&rate=4.92&dir=0';
+  const at = (list, n) => Object.fromEntries(list.map((k) => [k, n])), each = (n, to) => Array.from({ length: Math.floor(to / n) }, (_, i) => n * i + n - 1);
+  const every6 = each(6, 54), every3 = each(3, 48);
+  // the seconds of a run: what the screen does in each
+  const seconds = (every, webkit, jitter) => [
+    ['nothing lost', {}],
+    ['one picture stays for two', { stay: { 30: every } }],
+    ['seven of them', { stay: at([4, 11, 18, 25, 32, 39, 46], every) }],
+    ['nothing lost after that', {}],
+    ...(every === 2 ? [['every sixth stays 25 ms', { stay: at(every6, 1) }], ['nothing lost after that', {}], ['every third does', { stay: at(every3, 1) }], ['nothing lost after that', {}]] : []),
+    ...(webkit ? [] : [['one is handed over 9 ms late', { late: { 30: 9 } }]]),
+  ].map(([what, o]) => ({ what, o: { ...o, webkit, jitter } }));
+  const play = (page) => page.evaluate(() => document.getElementById('go2').click());
+  const down = (id) => (page) => page.evaluate((id) => window.__screen.down(id), id);
+  // what is no skip: a hand that holds still, a tab put away for a while, and a page at rest, whose line says what is missing: nothing
+  const still = async ({ page, go, webkit, jitter }) => {
+    const said = [], row = (what, s) => said.push({ what, ...s }), o = { webkit, jitter };
+    await go({ ...o, stay: { 30: 4 } });
+    row('the hand holds still for a second', await go({ ...o, hold: true }));
+    row('and goes on', await go(o));
+    await page.evaluate(async () => { const S = window.__screen, see = () => document.dispatchEvent(new Event('visibilitychange')); see(); await S.refresh(5000); see(); });
+    row('the tab was put away for five seconds', await go(o));
+    await page.evaluate(() => window.__screen.up());
+    row('let go', await go({ ...o, ms: 2500 }));
+    row('at rest', await go({ ...o, ms: 3000 }));
+    const bad = said.filter((s) => s.skips !== 0 || s.fps !== 60);
+    ok(bad.length === 0, 'a hand that holds still, a tab put away for five seconds, and a page at rest are no skip, and the line at rest reads 60: nothing is missing', bad.length ? bad.map((s) => `${s.what}: ${s.fps} fps, ${s.skips} skips more`).join('; ') : `(${said.map((s) => `${s.what}: ${s.fps}+${s.skips}`).join(', ')})`);
+  };
+  const RUNS = [
+    { name: 'the laptop, 60 Hz, Play in the Jets', device: laptop, hz: 60, hash: 'k=3333&print=jets', start: play },
+    { name: 'the laptop, 60 Hz, the surface turned by a hand', device: laptop, hz: 60, hash: 'k=3333&print=jets&tab=surface', start: down('c3') },
+    { name: 'the iPad, 120 Hz, his Clocks of 21:52', device: ipad, hz: 120, webkit: true, hash: HIS_CLOCKS, start: play },
+    { name: 'the iPad, 120 Hz, his drag of 08:30', device: ipad, hz: 120, webkit: true, hash: HIS_JETS, start: down('c2'), then: still },
+    { name: 'the iPad in Spacesheep\'s frame, its clock at 60 until the first tap, Play in the Scrolls of 22:04', device: ipadFrame, hz: 60, webkit: true, hash: 'k=oo&print=scrolls', start: play },
+    { name: 'a screen of 120 Hz with Chrome\'s time', device: laptop, hz: 120, hash: 'k=3333&print=jets', start: play },
+    { name: 'the iPad in the native rate', device: ipad, hz: 120, rate: 'native', full: 120, hash: 'k=3333&print=jets', start: play },
+    { name: 'the Pixel 9, 60 Hz, the pattern under a finger', device: phone, hz: 60, hash: 'k=3333&print=jets', start: down('c2') },
+  ];
+  for (const r of RUNS) {
+    const full = r.full || 60, every = r.hz === 120 && !r.rate ? 2 : 1, jitter = r.webkit ? 2.5 : 0;
+    const { ctx, page, go } = await onOwnScreen(r.device, r.hash, { hz: r.hz, rate: r.rate });
+    await r.start(page);
+    await go({ ms: 1200, webkit: !!r.webkit, jitter });
+    const bad = [], said = [];
+    for (const { what, o } of seconds(every, !!r.webkit, jitter)) {
+      const s = await go(o), drawn = full - s.lost;
+      said.push(`${s.fps}+${s.skips}`);
+      if (!(s.fps === Math.floor(drawn) && s.skips === Math.ceil(s.lost) && s.hz === r.hz && Math.abs(s.pictures - drawn) <= 1.5 && !s.errs.length)) bad.push(`${what}: ${s.fps} fps and ${s.skips} skips at ${s.hz} Hz, ${s.pictures} pictures drawn, ${s.lost} lost${s.errs.length ? ` (${s.errs[0]})` : ''}`);
+    }
+    ok(bad.length === 0, `${r.name}: what the rate has less than ${full} is what the second has in skips, and both are the pictures that were lost`, bad.length ? bad.join('; ') : `(fps+skips, second by second: ${said.join(', ')})`);
+    if (r.then) await r.then({ page, go, webkit: !!r.webkit, jitter });
+    await ctx.close();
+  }
+
+  // Unfold rests at its tile for 0.9 s of its own, and Zip it up after each press: nothing is due then, and it is no skip
+  // (until Sat 12 Dec 2026 Unfold's rest was one skip "the frame clock came 922.5 ms after the frame before")
+  for (const [name, hash, first, again, times, ms] of [
+    ['Unfold', 'k=ooo&print=jets&tab=surface', () => document.getElementById('unf-open').click(), () => { const v = window.orbiflow.unfold; v.to(0.46); v.play(); }, 1, 4500],
+    ['Zip it up', 'k=33o&tab=surface', () => document.getElementById('zip-open').click(), () => document.getElementById('zip-next').click(), 2, 2800],
+  ]) {
+    const { ctx, page, go } = await onOwnScreen(laptop, hash, { hz: 60, shipped: true });
+    await page.evaluate(first);
+    const all = [await go({ ms: 600 })];
+    for (let k = 0; k < times; k++) { await page.evaluate(again); all.push(await go({ ms })); }
+    const n = all.reduce((a, s) => a + s.pictures, 0), skips = all.reduce((a, s) => a + s.skips, 0), last = all[all.length - 1], where = await page.evaluate(() => ({ unfold: window.orbiflow.unfold.state().j, zip: window.orbiflow.zip.state().pos }));
+    ok((name === 'Unfold' ? where.unfold > 0.55 : where.zip === times) && n > 60 && skips === 0 && last.fps === 60 && all.every((s) => !s.errs.length), `${name} goes on its way with no picture lost, its own rests too: 60 frames a second and no skip`, `(${n} pictures in ${(0.6 + times * ms / 1000).toFixed(1)} s, ${last.fps} fps, ${skips} skips; it stands at ${name === 'Unfold' ? Number(where.unfold).toFixed(2) : where.zip})`);
+    await ctx.close();
+  }
+
+  // On the phone the browser says when each picture reached the screen, and that is the count (sync=shown has it so anywhere).
+  // Those times are the browser's own and no check can give them, so this is in real time, with the page held up four times a
+  // second for four pictures: however many this machine loses besides, what the rate has less than 60 is, in the mean of some
+  // 250 readings, what the second before each of them has in skips. And the same for the handovers, as on the laptop.
+  for (const [name, device, hash] of [['the Pixel 9, by the times the browser gives', phone, 'k=3333&print=jets&sync=shown'], ['the laptop, by the handovers, in real time', laptop, 'k=3333&print=jets']]) {
+    const { ctx, page } = await open({ ...contextOf(device) }, hash, true, true);
+    await rest(page);
+    await page.evaluate(() => document.getElementById('go2').click());
+    await page.waitForTimeout(1500);
+    const s = await page.evaluate(() => new Promise((done) => {
+      const t0 = performance.now(), counts = [];
+      let hold = t0 + 250, short = 0, skips = 0, n = 0;
+      const look = () => {
+        const t = performance.now(), c = window.orbiflow.sync.skips();
+        counts.push([t, c]);
+        while (counts.length > 1 && counts[1][0] <= t - 1000) counts.shift();
+        if (t > t0 + 1100) { short += 60 - Number(/^\S+/.exec(window.orbiflow.sync.get().mark.face)[0]); skips += c - counts[0][1]; n++; }
+        if (t >= hold) { hold += 250; while (performance.now() - t < 68) { /* held */ } }
+        if (t < t0 + 6500) requestAnimationFrame(look); else done({ by: window.orbiflow.sync.get().by, short: short / n, skips: skips / n, n });
+      };
+      requestAnimationFrame(look);
+    }));
+    ok(s.n > 60 && s.skips >= 8 && Math.abs(s.short - s.skips) <= 1 + 0.06 * s.skips, `${name}: what the rate has less than 60 is what the second has in skips`, `(counted by the ${s.by}: short of 60 by ${s.short.toFixed(1)}, and ${s.skips.toFixed(1)} skips in the second, the mean of ${s.n} readings)`);
+    await ctx.close();
+  }
+}, 30);
+
+// ---- an old tab says that it is old. QUEUE.md, item 3: 56 or 57 of 150 of his notes were spoken at a build that lacked
+// commits already live elsewhere, and one phone ran builds replaced more than an hour before in 59 % of its episodes, from
+// two tabs left open. The class: his two hosts (on Spacesheep the page sits in a frame that shows one version for good),
+// his five screens and the frame's sizes; a print that rests and one that flows by itself; what can move (a hand on the
+// pattern and on the surface, Play, Unfold); nothing newer, a newer build, an older one put back; the tab in the back; and
+// a local server. Both hosts are answered inside the browser, and the clock is the check's own.
+section('an old tab says that it is old: "New version" within a minute of a newer build going live, asked once a minute at most and never in a motion, and a press loads it with the address kept', async () => {
+  const PAGES = 'https://yaroslavvb.github.io/orbiflow/', SPACE = 'https://spacesheep.dev/@yaroslavvb/orbiflow', FRAME = 'https://371a9822-e127-4920-b38b-4e5628a3b803.spacesheep.app/';
+  const text = await (await fetch(base)).text(), made = { A: ['aaaaaaa', '2026-12-12T17:36:49.290Z'], B: ['bbbbbbb', '2026-12-12T21:05:07.000Z'] };
+  const pageOf = (k) => text.replace(/(__ORBIFLOW_BUILD__=)"[^"]*"/g, `$1"${made[k][0]}"`).replace(/(__ORBIFLOW_BUILD_TS__=)"[^"]*"/g, `$1"${made[k][1]}"`);
+  const pages = { A: pageOf('A'), B: pageOf('B') };
+  const boot = (f) => f.evaluate(async () => { const S = window.__screen, b = () => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig; for (let i = 0; i < 900 && !(i > 90 && b()); i++) await S.refresh(1000 / 60); return window.orbiflow.state().sig; });
+  const markIn = (f) => f.evaluate(() => { const b = document.getElementById('new-build'), r = b ? b.getBoundingClientRect() : null; return { shown: !!r && r.width > 0 && r.height > 0, says: b ? b.textContent.trim() : '', x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, inside: !!r && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight }; });
+
+  /** A tab on build A, at one of the two hosts; `host.live` is the build that host serves now, and `host.asks` what the page asked it for. */
+  async function tabOn(device, frame, view) {
+    const host = { live: 'A', asks: [], others: [], open: 0 }, ctx = await browser.newContext(contextOf(device));
+    await ctx.addInitScript(ownScreen);
+    await ctx.route((url) => url.hostname !== '127.0.0.1', (route) => {
+      const req = route.request(), u = new URL(req.url()), html = (body) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
+      if (u.href === SPACE) return html(`<!doctype html><body style="margin:0"><iframe style="border:0;display:block;width:100vw;height:100vh" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" src="${FRAME}v/84022441a9de/#${view}"></iframe>`);
+      if (!u.href.startsWith(frame ? FRAME : PAGES)) { host.others.push(u.href.slice(0, 80)); return route.fulfill({ status: 204, body: '' }); }
+      if (req.isNavigationRequest()) return html(/\/v\/[0-9a-f]+\/$/.test(u.pathname) ? pages.A : pages[host.live]);
+      const beside = u.pathname.endsWith('/orbiflow-coi-sw.js');
+      host.asks.push(beside ? 'beside' : 'page');
+      return beside ? route.fulfill({ status: 200, contentType: 'application/javascript', body: `self.__ORBIFLOW_BUILD__="${made[host.live][0]}";self.__ORBIFLOW_BUILD_TS__="${made[host.live][1]}";\n` }) : html(pages[host.live]);
+    });
+    const page = await ctx.newPage();
+    page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', () => { host.open++; });
+    for (const end of ['requestfinished', 'requestfailed']) page.on(end, () => { host.open--; });
+    await page.goto(frame ? SPACE : `${PAGES}#${view}`, { waitUntil: 'load' });
+    const app = () => (frame ? page.frames().find((f) => f.url().startsWith(FRAME)) : page.mainFrame());
+    for (let i = 0; frame && i < 200 && !app(); i++) await page.waitForTimeout(50);
+    await app().waitForLoadState('load');
+    await boot(app());
+    const answered = async () => { await page.waitForTimeout(15); for (let i = 0; i < 400 && host.open > 0; i++) await page.waitForTimeout(20); };
+    // (so much of the page's time, in steps of 2.5 s; whatever the host is asked for meanwhile is answered before the next one)
+    const pass = async (ms, until = null) => {
+      let t = 0, steps = 0, pictures = 0;
+      while (t < ms) {
+        if (await app().evaluate(() => window.__screen.refresh(2500))) pictures++;
+        t += 2500; steps++;
+        await answered();
+        if (until && await until()) break;
+      }
+      return { ms: t, steps, pictures };
+    };
+    const asked = (what) => host.asks.filter((a) => a === what).length;
+    return { ctx, page, app, host, pass, asked, answered };
+  }
+
+  const hand = (id) => [(id) => window.__screen.down(id), () => window.__screen.up(), id];
+  const MOVES = {
+    'a hand on the pattern': hand('c2'), 'a hand on the surface': hand('c3'),
+    Play: [() => document.getElementById('go2').click(), () => document.getElementById('go2').click()],
+    Unfold: [() => { document.getElementById('unf-open').click(); const v = window.orbiflow.unfold; v.to(0.2); v.play(); }, () => window.orbiflow.unfold.pause()],
+  };
+  for (const [id, frame, view, flows, moves] of [
+    ['laptop', false, 'k=ooo&print=jets&v=0.3_0.2_0.4&eye=0.381_-0.08_1_-2.664', true, Object.keys(MOVES)],
+    ['pixel-9', false, 'k=3333&print=pebbles&v=1_0.3_0.2_0.4', false, ['a hand on the pattern', 'Play']],
+    ['ipad-frame', true, 'k=3333&print=waves&v=1_0.3_0.2_0.4', true, ['a hand on the pattern']],
+    ['pixel-10-frame', true, 'k=22x&print=scrolls&v=0.3_0.2_0.4', false, ['a hand on the pattern']],
+  ]) {
+    const device = pickDevices(id)[0], { ctx, page, app, host, pass, asked, answered } = await tabOn(device, frame, view);
+    const where = `${device.name}${frame ? '' : ', on GitHub Pages'}`, places = () => app().evaluate(() => ['.title-row h1', '#fps-meter', '.ctrl-bar', '#slot-main', '.win-bar'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(10 * x) / 10).join(); }).join(' | '));
+
+    // ---- nothing newer: three minutes and more at rest
+    await pass(5000);
+    const q0 = asked('beside'), quiet = await pass(187500);
+    let m = await markIn(app());
+    ok(asked('beside') - q0 >= 3 && asked('beside') - q0 <= 4 && asked('page') === 0 && !m.shown && host.others.length === 0 && quiet.pictures === (flows ? quiet.steps : 0), `${where}: nothing newer is live, and in three minutes the host is asked for the small file once a minute, never for the page, no picture is drawn for it, and there is no mark`, `(asked ${asked('beside') - q0} times for the small file and ${asked('page')} for the page; ${quiet.pictures} pictures in ${quiet.steps} frames${flows ? ', the print\'s own flow' : ''}${host.others.length ? `; also asked: ${host.others.slice(0, 3).join(', ')}` : ''})`);
+
+    // ---- something moves as the next minute is up: not before it has come to rest
+    const said = [], early = [];
+    for (const what of moves) {
+      const [begin, end, arg] = MOVES[what], n0 = asked('beside');
+      await pass(70000, () => asked('beside') > n0);
+      await pass(55000);
+      const n1 = asked('beside');
+      await app().evaluate(begin, arg);
+      const s = await app().evaluate(() => window.__screen.go({ P: 50, ms: 10000 }));
+      await answered();
+      const under = asked('beside') - n1;
+      await app().evaluate(end);
+      let rested = 0;                                          // (a swipe runs on by itself after the hand)
+      while (rested < 12 && asked('beside') === n1) { await app().evaluate(() => window.__screen.go({ P: 50, ms: 1000 })); rested++; await answered(); }
+      said.push(`${what}: ${s.pictures} pictures, then asked within ${rested} s`);
+      if (!(n1 === n0 + 1 && s.pictures > 120 && under === 0 && asked('beside') === n1 + 1)) early.push(`${what}: ${s.pictures} pictures, asked ${under} times under way and ${asked('beside') - n1 - under} after it`);
+    }
+    ok(early.length === 0, `${where}: while something moves nothing is asked, and it is asked once that has come to rest`, early.length ? early.join('; ') : `(${said.join('; ')})`);
+
+    // ---- a newer build goes live
+    const was = await places(), p1 = asked('page');
+    host.live = 'B';
+    const took = (await pass(70000, async () => (await markIn(app())).shown)).ms;
+    m = await markIn(app());
+    const stays = await places() === was;
+    ok(m.shown && m.says === 'New version' && m.inside && stays && took <= 65000 && asked('page') === p1 + 1, `${where}: a newer build goes live, and within a minute the tab says "New version", in sight, and nothing else on the page moves`, m.shown ? `(${(took / 1000).toFixed(1)} s after it, in steps of 2.5 s, the page read ${asked('page') - p1} time${asked('page') - p1 === 1 ? '' : 's'}${stays ? '' : '; the page moved'})` : 'no mark');
+
+    // ---- a press: the newer build, at the same address, and no mark on it
+    const viewNow = () => app().evaluate(() => ({ build: window.__ORBIFLOW_BUILD__, hash: location.hash, sig: window.orbiflow && window.orbiflow.state ? window.orbiflow.state().sig : '' }));
+    const v0 = await viewNow();
+    if (m.shown) {
+      await page.mouse.click(m.x, m.y);
+      for (let i = 0; i < 300; i++) { const b = await app().evaluate(() => window.__ORBIFLOW_BUILD__).catch(() => ''); if (b === made.B[0]) break; await page.waitForTimeout(50); }
+      await app().waitForLoadState('load');
+      await boot(app());
+    }
+    const v1 = await viewNow(), at = app().url().split('#')[0], k1 = asked('page');
+    await pass(65000);
+    ok(m.shown && v1.build === made.B[0] && v1.hash === v0.hash && v1.sig === v0.sig && at === (frame ? FRAME : PAGES) && (!frame || page.url() === SPACE) && !(await markIn(app())).shown && asked('page') === k1, `${where}: a press on it loads the newer build at the address he had${frame ? ', in its frame on the same page' : ''}, and that one says nothing`, `(${v0.build} -> ${v1.build}, ${v1.hash === v0.hash ? 'the address kept' : `${v0.hash} -> ${v1.hash}`})`);
+
+    // ---- the older build is put back: a tab on the newer one is not told to go back to it
+    host.live = 'A';
+    const n2 = asked('beside');
+    await pass(125000);
+    ok(v1.build === made.B[0] && asked('beside') >= n2 + 2 && asked('page') === k1 && !(await markIn(app())).shown, `${where}: an older build served again is no new version`, `(asked ${asked('beside') - n2} times more)`);
+
+    // ---- the tab in the back, then in front again
+    if (id === 'laptop') {
+      const see = (how) => app().evaluate((how) => { Object.defineProperty(document, 'visibilityState', { value: how, configurable: true }); Object.defineProperty(document, 'hidden', { value: how === 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, how);
+      await see('hidden');
+      const n3 = asked('beside');
+      await pass(185000);
+      const back = asked('beside') - n3;
+      await see('visible'); await pass(7500);
+      ok(back === 0 && asked('beside') === n3 + 1, 'a tab in the back asks nothing, and one that comes to the front asks at once', `(${back} times in three minutes in the back, ${asked('beside') - n3 - back} in the seconds after)`);
+    }
+    await ctx.close();
+  }
+
+  // ---- at each of his screens, and in the frame's sizes: the mark at the end of the title's line, and nothing moves when it comes
+  // (on the phones the compact page and the phone on its side too; on the iPads the picture on the whole window, where the title lies over it)
+  const bad = [], WAYS = { '': {}, 'the compact page': { more: '&toy=1' }, 'on its side': { side: true }, 'the whole window': { more: '&opt=layout.bleed' } };
+  for (const device of pickDevices('all')) for (const way of device.viewport.width < 600 ? ['', 'the compact page', 'on its side'] : device.touch ? ['', 'the whole window'] : ['']) {
+    const { side, more = '' } = WAYS[way], size = device.viewport;
+    const { ctx, page } = await open({ ...contextOf(device), ...(side ? { viewport: { width: size.height, height: size.width } } : {}) }, `k=3333&print=jets${more}`, true, true);
+    await rest(page);
+    const g = await page.evaluate(() => {
+      const all = () => ['.title-row h1', '#fps-meter', '.ctrl-bar', '#slot-main', '.win-bar'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(10 * x) / 10).join(); }).join(' | ');
+      const b = document.getElementById('new-build'), was = all(), hid = !!b && b.getBoundingClientRect().width === 0;
+      if (!b) return { none: true };
+      b.hidden = false;
+      const r = b.getBoundingClientRect(), t = document.querySelector('.title-row h1').getBoundingClientRect(), k = document.querySelector('.ctrl-bar').getBoundingClientRect(), hit = (y) => b.contains(document.elementFromPoint(r.left + r.width / 2, y));
+      return { hid, stays: all() === was, inside: r.left > t.right && r.right <= window.innerWidth && r.top >= t.top - 0.6 && r.bottom <= k.top, tall: r.height, wide: r.width, hit: hit(r.top + 1) && hit(r.bottom - 1), keys: !hit(k.top + 1), off: document.documentElement.scrollWidth - window.innerWidth };
+    });
+    if (g.none || !(g.hid && g.stays && g.inside && g.tall >= 24 && g.wide >= 88 && g.hit && g.keys && g.off <= 0)) bad.push(`${device.id}${way ? `, ${way}` : ''}: ${g.none ? 'no mark on the page' : JSON.stringify(g)}`);
+    await ctx.close();
+  }
+  ok(bad.length === 0, 'at each of his screens, in the frame\'s sizes, on the compact page, on a phone on its side and with the picture on the whole window the mark stands at the end of the title\'s line, in the screen and clear of the keys, and nothing moves when it comes', bad.slice(0, 4).join('; '));
+
+  // ---- a page from a local server, as every check and preview is, has nobody to ask
+  {
+    const { ctx, page, go } = await onOwnScreen(pickDevices('laptop')[0], 'k=3333&print=pebbles', { hz: 60 }), asks = [];
+    page.on('request', (r) => asks.push(r.url()));
+    await go({ ms: 500 });
+    await page.evaluate(async () => { for (let i = 0; i < 80; i++) await window.__screen.refresh(2500); });
+    await page.waitForTimeout(200);
+    ok(asks.length === 0, 'a page from a local server asks nobody, in three minutes at rest', asks.slice(0, 3).join(', '));
+    await ctx.close();
+  }
+}, 40);
 
 section('dark', async () => {
   const { ctx, page } = await open({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=2345');
