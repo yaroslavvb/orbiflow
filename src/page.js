@@ -545,10 +545,8 @@ const syncLockY = () => { disc.lockY = isFrieze(m) && activeEuclidChart() === 'p
 const barEl = $('ctrl-bar');
 const viewsUI = createViewsUI({
   stage2, barEl, chartBtn: $('chart-btn'),
-  viewsKey: $('views-key'), viewsNote: $('views-note'), viewsHeadEl: $('views-head'), viewsRowsEl: $('views-rows'), viewsNowName: $('views-now-name'), viewsNowSays: $('views-now-says'),
-  still, getModel: () => m, getChartKind: () => chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, marksOn,
   viewsKey: $('views-key'), viewsNote: $('views-note'), viewsHeadEl: $('views-head'), viewsRowsEl: $('views-rows'), viewsNowName: $('views-now-name'),
-  still, getModel: () => m, getChartKind: () => chartKind, getSphereChart: () => sphereChart, activeEuclidChart, marksOn,
+  still, getModel: () => m, getChartKind: () => chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, marksOn,
   getWorkEl: () => $('work'), getC2El: () => $('c2'), getTabPatternEl: () => $('tab-pattern'),
   setChart: (kind) => setChart(kind), closePrintMenu: (r) => closePrintMenu(r), hostFoot: () => chromeUI.hostFoot(),
   onViewsNoteChange: (open) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('views-note', { to: open ? 'open' : 'close' }); },
