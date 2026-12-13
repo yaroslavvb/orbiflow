@@ -3345,7 +3345,6 @@ test('geodesics dyeOnly fast path skips velocity/pressure PDE passes and uses 51
   }
 });
 
-test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of one step in evenly spaced moments, and sharp desktop 24oo|jets|uhp', () => {
 // (His words of Fri 11 Dec 2026, 17:57: "the meter flags ghosting, well, this should be fixed". The two passes were held
 //  to 3 and 4 on a phone and to 5 and 6 on a tablet, so a flick of 48 px a frame laid each spark down twelve times, as a
 //  row of dots: they lay as many moments now as the way asks for.)
