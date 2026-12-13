@@ -675,6 +675,11 @@ export function createPageFidelity(deps) {
     if (zoomActiveGlobal) lastFidZoomAt = t;
     const fidZoomingNow = !!(zoomActiveGlobal || (t - lastFidZoomAt) < 160);
     const stepPxCombined = camMotion ? Math.max(Number(camMotion.flowPx) || 0, Number(camMotion.zoomPx) || 0) : 0;
+    if (shown2Now && (fstate.didMove || fstate.zoomChanged)) {
+      // Play can turn a rosette under a fixed Riemann sphere. The view's
+      // rotation alone then has zero travel, but the Euclidean step turned.
+      skipLog?.noteCameraFrame(stepPxCombined, fidSnap.E?.[1]);
+    }
     const wheelKindNow = getDisc()?.wheelKind?.() || '';
     const wheelActiveNow = (t - getLastWheelAt()) < 220;
     let dragCadRes = null;

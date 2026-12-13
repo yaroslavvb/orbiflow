@@ -261,6 +261,7 @@ export function installPageApi(deps) {
         moving: getPhases().length > 0 || !!getGlide() || !!playCtrl.getPlay() || disc.moving() || (isShown3() && stage.wheeling()),
         playWaits: playCtrl.isWaiting(),                                     // (Play is on and the pattern is out of sight)
         address: fullAddress(),
+        printPaused: playCtrl.isPrintPaused(),
         gliding: getGlide() ? getGlide().id : null,
         pane: paneBridge.on,
         chainGL: disc.chainGL(),

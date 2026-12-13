@@ -416,6 +416,69 @@ function createMockWebGL2Env({ fboFloatComplete = true } = {}) {
   };
 }
 
+test('3• Riemann and the other projected Euclidean charts prepare the shutter before the first scroll', () => {
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  for (const [sig, chart] of [['3•', 'riemann'], ['3•', 'logpolar'], ['2222', 'proj'], ['2222', 'riemann'], ['∞×', 'ring'], ['2222', 'plane']]) {
+    const env = createMockWebGL2Env();
+    try {
+      const gl = env.gl, f = createFluidGL(env.overlayCanvas);
+      let clipped = false, shutter = false;
+      const draws = [], use = gl.useProgram, draw = gl.drawArrays;
+      gl.enable = key => { if (key === gl.SCISSOR_TEST) clipped = true; };
+      gl.disable = key => { if (key === gl.SCISSOR_TEST) clipped = false; };
+      gl.scissor = () => {};
+      gl.useProgram = p => { shutter = p?.uniforms.includes('uLpSpin'); use(p); };
+      gl.drawArrays = (...args) => { if (shutter) draws.push(clipped); draw(...args); };
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false });
+      const args = { W: 936, H: 864, dpr: 2, chart, picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true };
+      for (let n = 0; n < 4; n++) assert.ok(f.render(args));
+      assert.deepEqual(draws, chart === 'plane' ? [] : [true], sig + ' ' + chart + ' warms only one clipped draw');
+      assert.equal(clipped, false);
+      assert.equal(f.stats().flowTaps, null, 'warmup leaves the frame sharp');
+      if (chart === 'riemann') {
+        const programs = env.events.programsCompiled;
+        const c = Math.cos(0.08), s = Math.sin(0.08);
+        assert.ok(f.render({ ...args, before: { Vi: I, riemannView: [c, 0, s, 0, 1, 0, -s, 0, c] }, taps: 8, open: 2, movingTouch: true }));
+        assert.equal(env.events.programsCompiled, programs, 'no linking under the first touch');
+        assert.deepEqual(draws, [true, false], 'the real exposure uses the same program on the entire picture');
+        assert.ok(f.stats().flowTaps?.effective >= 8);
+      }
+    } finally { env.restore(); }
+  }
+});
+
+test('an early drag uses the existing exposure while the projected shutter links asynchronously', () => {
+  const env = createMockWebGL2Env();
+  try {
+    const gl = env.gl, f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('3•'))), { preserve: false, burst: false });
+    let complete = false, polls = 0, waits = 0, links = 0;
+    const query = gl.getProgramParameter;
+    gl.getExtension = name => name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : {};
+    gl.getProgramParameter = (p, key) => {
+      if (p.uniforms.includes('uLpSpin')) {
+        if (key === 0x91B1) { polls++; return complete; }
+        if (key === gl.LINK_STATUS) { if (!complete) waits++; links++; }
+      }
+      return query(p, key);
+    };
+    const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], c = Math.cos(0.1), s = Math.sin(0.1);
+    const args = { W: 936, H: 864, dpr: 2, chart: 'riemann', picToDom: { kind: 'E', Vi: I }, riemannView: I, dark: true };
+    const drag = { ...args, before: { Vi: I, riemannView: [c, 0, s, 0, 1, 0, -s, 0, c] }, taps: 8, open: 2, movingTouch: true };
+    assert.ok(f.render(args));
+    assert.ok(f.render(drag));
+    assert.equal(waits, 0);
+    assert.ok(polls > 0 && f.stats().flowTaps?.effective >= 2);
+    complete = true;
+    assert.ok(f.render(drag));
+    assert.ok(f.render(drag));
+    assert.equal(links, 1);
+    assert.ok(f.stats().flowTaps?.effective > 8);
+  } finally { env.restore(); }
+});
+
 test('lazy WebGL2 setup, domain baking, simulation step, render, and context loss with mock DOM/GL', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
@@ -3217,7 +3280,7 @@ test('geodesics dyeOnly fast path skips velocity/pressure PDE passes and uses 51
   }
 });
 
-test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of one step in n1*n2 even moments, and sharp desktop 24oo|jets|uhp', () => {
+test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of one step in evenly spaced moments, and sharp desktop 24oo|jets|uhp', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
@@ -3235,7 +3298,7 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
     setFlags({ 'fluid.fastShutter': true, 'fluid.hypZoom': true, 'perf.governor': true });
     defineKnob('fluid.shutterTaps', [0, 2, 3, 4, 6, 8], 8);
 
-    // 1. Phone (isPhone: true): caps nTaps <= 4 across S/H/E even with fast spherical rotation, and H 2-pass taps <= (3,4)
+    // 1. Phone (isPhone: true): caps nTaps <= 4 across S/H/E even with fast spherical rotation, and H final passes <= (3,4)
     globalThis.screen = { width: 448, height: 998 };
     globalThis.window = { innerWidth: 448, innerHeight: 998, matchMedia: () => ({ matches: true }) };
     const fPhone = createFluidGL(env.overlayCanvas, { gpuClass: 'mobile_mid' });
@@ -3251,52 +3314,37 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
 
     const mH = makeModel(parseSignature('3333'));
     fPhone.setDomain(buildFluidDomain(mH), { preserve: false, burst: false });
-    const sh = Math.sinh(0.5), ch = Math.cosh(0.5);
-    const M1 = { kind: 'H', M: [ch, 0, sh, 0, 1, 0, sh, 0, ch], flip: false };
     const M0 = { kind: 'H', M: I3, flip: false };
-    capturedTapMats.length = 0;
-    fPhone.render({ W: 448, H: 998, dpr: 2.5, chart: 'disc', picToDom: M1, before: M0, open: 2.0, taps: 8, movingTouch: true });
-    assert.ok(fPhone.stats().shut && fPhone.stats().shut.taps <= 4, `phone H clamps shut.taps <= 4 (got ${fPhone.stats().shut && fPhone.stats().shut.taps})`);
-    assert.ok(fPhone.stats().flowTaps && fPhone.stats().flowTaps.n1 <= 3 && fPhone.stats().flowTaps.n2 <= 4, `phone H 2-pass clamped to <= (3,4), got ${JSON.stringify(fPhone.stats().flowTaps)}`);
-    assert.equal(capturedTapMats.length, 2, 'H 2-pass writes 2 uTapsMat buffers');
-    {
-      // The exposure is the step and no more: the two passes together lay n1 * n2 moments at equal distances from
-      // this frame's pose (tau = 0) back to the pose of the frame before (tau = 1; open 2.0 is two steps, of which
-      // the exposure is the first), none ahead of the pose (zero pre-echo) and none beyond the pose before. With
-      // M0 = I and M1 a slide of 0.5 along x, a tap tau of the way back is a slide of 0.5 * tau, whose third number
-      // is sinh(0.25 * tau), up to the sign of the way.
-      // (Until 12 Dec 2026 this loop held every tap of each pass to tau >= 0, both passes over the whole step:
-      //  [0, T] * [0, T], a tent two steps long, its middle a whole step behind the pose and its ends in clusters.
-      //  The first pass now fills one part of the second's, centred on it, so its own taps stand on both sides of
-      //  0; what is held is where the moments of the two together stand.)
-      const { n1, n2, effective } = fPhone.stats().flowTaps;
-      const n = n1 * n2;
-      assert.equal(effective, n, 'the engine reports the moments the two passes lay together');
-      const way = Math.sign(capturedTapMats[1][2]);
-      assert.ok(way !== 0, 'the second pass looks back along the step');
-      const tauOf = (g2) => Math.asinh(way * g2) / 0.25;
-      const moments = [];
-      for (let j = 0; j < n2; j++) for (let k = 0; k < n1; k++) moments.push(tauOf(capturedTapMats[0][k * 4 + 2]) + tauOf(capturedTapMats[1][j * 4 + 2]));
-      moments.sort((a, b) => a - b);
-      for (let i = 0; i < n; i++) {
-        assert.ok(Math.abs(moments[i] - (i + 0.5) / n) < 1e-4, `H moment ${i} of ${n} stands ${moments[i]} of the step back, wanted ${(i + 0.5) / n}`);
-      }
-    }
-    // The part of the way back a frame is exposed over is the caller's word where it gives one (`exposed`, as the
-    // loop does), not a reading of `open`: a frame a tick late on a 120 Hz screen (open 1.33 of its step) is exposed
-    // over its whole step, where "half of open" left its last third bare; a fading hold over the part it names.
-    for (const [open, exposed] of [[4 / 3, 1], [1.2, 0.6]]) {
+    const slide = x => {
+      const sh = Math.sinh(x), ch = Math.cosh(x);
+      return { kind: 'H', M: [ch, 0, sh, 0, 1, 0, sh, 0, ch], flip: false };
+    };
+    // Inspect the matrices the GPU sees. A slide of x over one step gives sinh(x*tau/2) in the third
+    // entry of each tap (up to direction). The passes compose by adding their times. Their joint
+    // moments must cover exactly the caller's exposure, including a late frame and a fading hold.
+    for (const [x, open, exposed, passes] of [[0.025, 2, undefined, 2], [0.5, 2, undefined, 3], [-0.5, 4 / 3, 1, 3], [0.5, 1.2, 0.6, 3]]) {
       capturedTapMats.length = 0;
-      fPhone.render({ W: 448, H: 998, dpr: 2.5, chart: 'disc', picToDom: M1, before: M0, open, exposed, taps: 8, movingTouch: true });
-      assert.equal(capturedTapMats.length, 2, 'H 2-pass writes 2 uTapsMat buffers');
-      const { n1, n2 } = fPhone.stats().flowTaps;
-      const n = n1 * n2, way = Math.sign(capturedTapMats[1][2]);
-      const tauOf = (g2) => Math.asinh(way * g2) / 0.25;
-      const moments = [];
-      for (let j = 0; j < n2; j++) for (let k = 0; k < n1; k++) moments.push(tauOf(capturedTapMats[0][k * 4 + 2]) + tauOf(capturedTapMats[1][j * 4 + 2]));
+      fPhone.render({ W: 448, H: 998, dpr: 2.5, chart: 'disc', picToDom: slide(x), before: M0, open, exposed, taps: 8, movingTouch: true });
+      const { shut, flowTaps: ft } = fPhone.stats();
+      assert.ok(shut && shut.taps <= 4, 'phone H clamps shut.taps <= 4');
+      assert.ok(ft && ft.n1 <= 3 && ft.n2 <= 4, 'phone H final passes clamped to <= (3,4)');
+      assert.equal(capturedTapMats.length, passes, 'one uTapsMat buffer per pass');
+      assert.equal(ft.passes, passes);
+      const counts = passes === 3 ? [ft.n0, ft.n1, ft.n2] : [ft.n1, ft.n2];
+      assert.equal(ft.total, counts.reduce((a, b) => a + b));
+      const way = Math.sign(capturedTapMats.at(-1)[2]);
+      assert.ok(way !== 0, 'the final pass looks back along the step');
+      let moments = [0];
+      for (const [p, n] of counts.entries()) {
+        const taps = Array.from({ length: n }, (_, i) => Math.asinh(way * capturedTapMats[p][4 * i + 2]) * 2 / Math.abs(x));
+        moments = moments.flatMap(t => taps.map(s => s + t));
+      }
       moments.sort((a, b) => a - b);
-      for (let i = 0; i < n; i++) {
-        assert.ok(Math.abs(moments[i] - exposed * (i + 0.5) / n) < 1e-4, `H, open ${open.toFixed(2)}, exposed ${exposed}: moment ${i} of ${n} stands ${moments[i]} of the step back, wanted ${exposed * (i + 0.5) / n}`);
+      assert.equal(ft.effective, moments.length);
+      assert.ok(ft.effective >= ft.tentTravel, 'no gap over one CSS pixel for these slides');
+      for (const [i, t] of moments.entries()) {
+        const want = (exposed ?? 1) * (i + 0.5) / moments.length;
+        assert.ok(Math.abs(t - want) < 1e-4, `H open ${open}, exposed ${exposed}, moment ${i} at ${t} instead of ${want}`);
       }
     }
 
@@ -3331,7 +3379,7 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
       }
     }
 
-    // 2. Tablet fast drag (isPhone: false, isTouch: true): clamps shut.taps <= 6 and H 2-pass <= (5,6)
+    // 2. Tablet fast drag clamps shut.taps <= 6 and H final passes <= (5,6)
     globalThis.screen = { width: 1024, height: 1366 };
     globalThis.window = { innerWidth: 1024, innerHeight: 1366, matchMedia: () => ({ matches: true }) };
     const fTab = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high' });
@@ -3340,8 +3388,20 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
     fTab.render({ W: 1024, H: 1366, dpr: 2, chart: 'globe', picToDom: { kind: 'S', view: rotS }, before: { kind: 'S', view: I3 }, open: 2.0, taps: 8, movingTouch: true, motionAlpha: 0.7 });
     assert.ok(fTab.stats().shut && fTab.stats().shut.taps <= 6, `tablet fast drag S clamps shut.taps <= 6 (got ${fTab.stats().shut && fTab.stats().shut.taps})`);
     fTab.setDomain(buildFluidDomain(mH), { preserve: false, burst: false });
-    fTab.render({ W: 1024, H: 1366, dpr: 2, chart: 'disc', picToDom: M1, before: M0, open: 2.0, taps: 8, movingTouch: true, motionAlpha: 0.7 });
-    assert.ok(fTab.stats().flowTaps && fTab.stats().flowTaps.n1 <= 5 && fTab.stats().flowTaps.n2 <= 6, `tablet H fast drag 2-pass clamped to <= (5,6), got ${JSON.stringify(fTab.stats().flowTaps)}`);
+    // At 175 px/step on the iPad, 30 samples left gaps of nearly six CSS pixels. A rapid spin
+    // needs the finer pass, but a small turn must still draw only twice.
+    for (const chart of ['disc', 'klein', 'uhp']) for (const angle of [-0.4, -0.01, 0.01, 0.4]) {
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const picToDom = { kind: 'H', M: [c, -s, 0, s, c, 0, 0, 0, 1], flip: false };
+      capturedTapMats.length = 0;
+      fTab.render({ W: 1024, H: 1366, dpr: 2, chart, picToDom, before: M0, open: 2.0, taps: 8, movingTouch: true, motionAlpha: 0.7 });
+      const ft = fTab.stats().flowTaps;
+      const label = `${chart} ${angle} rad, ${JSON.stringify(ft)}`;
+      assert.ok(ft && ft.n1 <= 5 && ft.n2 <= 6, label);
+      assert.equal(ft.passes, Math.abs(angle) > 0.1 ? 3 : 2, label);
+      assert.equal(capturedTapMats.length, ft.passes, label);
+      assert.ok(ft.effective >= Math.min(300, ft.tentTravel) && ft.total <= 21, label);
+    }
 
     // 3. Desktop 24oo|jets|uhp 1280x800@2x sharpness: worstPpt <= 1.80, blurry === false
     globalThis.screen = { width: 1440, height: 900 };

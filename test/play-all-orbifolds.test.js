@@ -111,6 +111,45 @@ test('PLAY_CACHE covers all 122 famous orbifolds, matches live goLine() within 1
   }
 });
 
+// Space belongs to the pattern on every surface with Play. Its two stops are
+// independent of the print renderer. The browser sweep exercises the renderers.
+test('Space stops Play first, then holds only an animated print until Play starts again', () => {
+  const kinds = new Set();
+  for (const entry of FAMOUS.entries) {
+    const m = makeModel(parseSignature(entry.ascii || entry.id || entry.sig));
+    if (m.kind === 'B') continue;
+    kinds.add(m.kind);
+    const events = [], holds = [];
+    let animated = false;
+    const ctrl = createPlayController({
+      ...makeDeps({ m }),
+      isAnimatedPrint: () => animated,
+      onPrintPause: on => holds.push(on),
+      getSkipLog: () => ({ recordEvent: (op, e) => events.push([op, e.to]) }),
+    });
+    assert.ok(ctrl.goOn(true), entry.sig);
+    ctrl.pausePattern();
+    assert.equal(ctrl.getPlay(), null, entry.sig);
+    ctrl.pausePattern();
+    assert.equal(ctrl.isPrintPaused(), false, entry.sig);
+    animated = true;
+    ctrl.goOn(true);
+    ctrl.pausePattern();
+    assert.equal(ctrl.getPlay(), null, entry.sig);
+    assert.equal(ctrl.isPrintPaused(), false, entry.sig);
+    ctrl.pausePattern();
+    ctrl.pausePattern();
+    assert.equal(ctrl.isPrintPaused(), true, entry.sig);
+    ctrl.goOn(true);
+    assert.equal(ctrl.isPrintPaused(), false, entry.sig);
+    ctrl.goOn(false);
+    assert.deepEqual(holds, [true, false], entry.sig);
+    assert.deepEqual(events, [['play', 'on'], ['play', 'off'], ['play', 'on'], ['play', 'off'],
+      ['print-pause', 'on'], ['play', 'on'], ['play', 'off']], entry.sig);
+  }
+  assert.deepEqual(kinds, new Set(['E', 'S', 'H']));
+});
+
 test('Play stays unstuck and within cusp/funnel bounds across all hyperbolic famous orbifolds', () => {
   for (const entry of FAMOUS.entries) {
     const sig = entry.ascii || entry.id || entry.sig;

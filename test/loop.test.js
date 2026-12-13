@@ -904,6 +904,24 @@ test('the meter shows skips during Play when every callback draws on a 120 Hz sc
     }
     assert.ok(paints.length <= 6, 'coalesce skips instead of redrawing on every late frame');
     assert.equal(otherWork, 0, 'no heavy work moved to the busy draw beat');
+    // Sat 12 Dec, 17:45. In the last twelve seconds of this Play there
+    // was one miss. It must appear on the next handover even if the line
+    // just refreshed. Do not wait for a spare beat, hover or Pause.
+    for (let i = 1; i <= 20; i++) {
+      h.stepFrame(2000 + i * (1000 / 60));
+      h.advance(2);
+      h.flushFrameEnd();
+    }
+    const before = meter.syncMon.skips();
+    meter.paintLatency(true);
+    h.stepFrame(2000 + 23 * (1000 / 60));
+    h.advance(2);
+    h.flushFrameEnd();
+    const count = meter.syncMon.skips();
+    assert.ok(count > before);
+    assert.match(paints.at(-1), new RegExp(' · ' + count + ' skips? '));
+    assert.equal(notifications, count);
+    assert.equal(otherWork, 0);
     draw = false;
     h.stepFrame(h.now() + 8);
     h.flushFrameEnd();

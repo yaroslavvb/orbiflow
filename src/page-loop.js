@@ -20,7 +20,7 @@ import { modelOfEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
 import { sphereDeltaOmega } from './sphere-gl.js';
 import { markUnits, isRingOrder } from './marks.js';
-import { isMotif } from './motifs.js';
+import { isMotif, usesScrollLayout } from './motifs.js';
 import { geoWorker, serializeModel } from './geo-worker-client.js';
 import { rimsMapToCollar } from './page-scene.js';
 
@@ -601,8 +601,9 @@ export function createPageLoop(deps) {
     const decomposing = isDecomposing();
     const times = getTimes();
 
-    // (the Clocks print, clocks-view.js, has a canvas of its own as a fluid print has: the pane lays its marks alone)
-    const fluidOn = (fluidy() && fluid.hasDomain()) || print.kind === 'clocks';
+    // Clocks and Scrolls share a canvas under the marks, as the fluid prints do.
+    const scrollLayout = usesScrollLayout(print.kind);
+    const fluidOn = (fluidy() && fluid.hasDomain()) || scrollLayout;
     const effectiveStrands = strandy() || (fluidy() && !fluidOn);
     const outlineStrands = !effectiveStrands && figured(print.kind) && !fluidOn && m.kind !== 'B';
     const wantCollar = effectiveStrands || outlineStrands;
@@ -945,12 +946,12 @@ export function createPageLoop(deps) {
     // Clocks walks its own tiles. An unmarked view needs no second walk
     // while its only labels are settled points already moved by disc.carry.
     // Rebuild at rest to pick new labels, and before any hit test.
-    const simpleMovingClocks = print.kind === 'clocks' && movingOverlay && !rest &&
+    const simpleMovingScrolls = scrollLayout && movingOverlay && !rest &&
       !inLodStill && !paneBridge.on && !preRaw && !sliding && !pendingSlide &&
       !needMarkUnitsNow && !sel.length && !pv && !probe && !disc.fading() && !fluidHasStructuralOverlay();
-    const carryNames = simpleMovingClocks && decomposing && m.kind === 'H' && !!motion &&
+    const carryNames = simpleMovingScrolls && decomposing && m.kind === 'H' && !!motion &&
       !fstate.zoomChanged && getTagsSeeded() && disc.canCarryNames();
-    if (skippedSceneForDomain || (simpleMovingClocks && (!decomposing || carryNames))) {
+    if (skippedSceneForDomain || (simpleMovingScrolls && (!decomposing || carryNames))) {
       const emptySc = makeEmptyScene(m.kind);
       setSc(emptySc);
       raw = emptySc;
@@ -1041,7 +1042,7 @@ export function createPageLoop(deps) {
     // The pane takes the Clocks at full resolution throughout the shutter (disc.js).
     // Keep the marks in that same detail tier. In particular, a change of speed
     // should not resample their curves or switch the labels to a coarser layout.
-    const fullOverlay = print.kind === 'clocks';
+    const fullOverlay = scrollLayout;
     const drawOptsBase = {
       kind: m.kind, chart: chartNow, uhpAngle, scene: scNow, weave: wovenGroups, woven: print.kind === 'kagome',
       ...(m.kind === 'E' ? { euclidSubtype: subE || 'wallpaper', riemannView, lpPanY, cellScale: disc.cellScale } : null),

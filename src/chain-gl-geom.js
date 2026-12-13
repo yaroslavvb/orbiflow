@@ -4,6 +4,7 @@
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { srgbChanToLin, rgbToLin, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { softEnd } from './exposure.js';
+import { subdivideH2 } from './smooth.js';
 export { srgbChanToLin, rgbToLin, parseHexRgb, safeHexRgb };
 
 // ---- the exposure of a moving frame
@@ -475,20 +476,27 @@ export function buildHypFillMeshData(poly) {
       rimSrc[k] = poly[k];
       flrSrc[k] = poly[2 * half - 1 - k];
     }
+    // The line follows a smooth open curve. Add the same samples to the
+    // fill, pairing each new point with the same fraction of its floor step.
+    // subdivideH2 retains the original points, including both endpoints.
+    const curve = subdivideH2(Object.assign(rimSrc, { open: true, prev: poly.prev, next: poly.next })).pts;
     // 1. Subdivide along the strip so every rim/floor step has short hyperbolic length
     const MAX_U_H = 0.16;
     const rimPts = [rimSrc[0]];
     const flrPts = [flrSrc[0]];
+    let start = 0;
     for (let k = 0; k < half - 1; k++) {
-      const r0 = rimSrc[k], r1 = rimSrc[k + 1];
+      const end = curve.indexOf(rimSrc[k + 1], start + 1);
       const f0 = flrSrc[k], f1 = flrSrc[k + 1];
-      const du = Math.max(hypDist3(r0, r1), hypDist3(f0, f1));
+      const du = hypDist3(f0, f1) / (end - start);
       const sub = Math.max(1, Math.min(8, Math.ceil(du / MAX_U_H)));
-      for (let s = 1; s <= sub; s++) {
-        const t = s / sub;
-        rimPts.push(s === sub ? r1 : hypLerp3(r0, r1, t));
-        flrPts.push(s === sub ? f1 : hypLerp3(f0, f1, t));
+      for (let j = start; j < end; j++) {
+        for (let s = 1; s <= sub; s++) {
+          rimPts.push(s === sub ? curve[j + 1] : hypLerp3(curve[j], curve[j + 1], s / sub));
+          flrPts.push(hypLerp3(f0, f1, (j - start + s / sub) / (end - start)));
+        }
       }
+      start = end;
     }
     const K = rimPts.length;
     // 2. Subdivide radially from floor to rim along each paired ray
@@ -547,18 +555,12 @@ export function buildHypFillMeshData(poly) {
     return { data: new Float32Array(verts), vertCount: verts.length / 8 };
   }
 
-  // Closed hyperbolic pebble: keep exact vertices on the hyperboloid, subdivide boundary segments
-  // if needed, and build a watertight conforming mesh with zero T-junctions (structured concentric
-  // hyperbolic polar rings around the centroid when star-shaped, else direct ear-clipping).
+  // A closed pebble must meet its Catmull-Rom rim too. Straight chords
+  // between the original points left wedges of ground under the curved line,
+  // especially at the top of the half plane (Sat 12 Dec, 17:52).
   const ring = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length];
-    const d = hypDist3(a, b);
-    const sub = Math.max(1, Math.min(6, Math.ceil(d / 0.22)));
-    for (let s = 0; s < sub; s++) {
-      const pt = s === 0 ? a : hypLerp3(a, b, s / sub);
-      if (ring.length === 0 || hypDist3(ring[ring.length - 1], pt) > 1e-6) ring.push(pt);
-    }
+  for (const pt of subdivideH2(poly).pts) {
+    if (!ring.length || hypDist3(ring[ring.length - 1], pt) > 1e-6) ring.push(pt);
   }
   while (ring.length > 2 && hypDist3(ring[0], ring[ring.length - 1]) < 1e-6) ring.pop();
   const N = ring.length;
@@ -592,29 +594,30 @@ export function buildHypFillMeshData(poly) {
   }
   if (starShaped) {
     const nRings = Math.max(2, Math.min(8, Math.ceil(maxRad / 0.28)));
-    const grid = new Array(nRings);
+    // Keep the fine sampling at the perimeter. Carrying every new point
+    // all the way to the centre quadrupled the triangles on seventeen twos.
+    const original = new Set(poly), rays = [0];
+    for (let i = 1; i < N; i++) {
+      if (original.has(ring[i]) || hypDist3(ring[rays[rays.length - 1]], ring[i]) >= 0.16) rays.push(i);
+    }
+    const tri = (a, b, c) => { pushV(a, a, 0, 1); pushV(b, b, 0, 1); pushV(c, c, 0, 1); };
+    let inner = null;
     for (let r = 1; r < nRings; r++) {
-      const t = r / nRings;
-      const row = new Array(N);
-      for (let i = 0; i < N; i++) row[i] = hypLerp3(center, ring[i], t);
-      grid[r - 1] = row;
-    }
-    grid[nRings - 1] = ring;
-    const inner = grid[0];
-    for (let i = 0; i < N; i++) {
-      const j = i + 1 === N ? 0 : i + 1;
-      pushV(center, center, 0, 1);
-      pushV(inner[i], inner[i], 0, 1);
-      pushV(inner[j], inner[j], 0, 1);
-    }
-    for (let r = 0; r < nRings - 1; r++) {
-      const row0 = grid[r], row1 = grid[r + 1];
-      for (let i = 0; i < N; i++) {
-        const j = i + 1 === N ? 0 : i + 1;
-        const a = row0[i], b = row0[j], c = row1[j], d = row1[i];
-        pushV(a, a, 0, 1); pushV(d, d, 0, 1); pushV(c, c, 0, 1);
-        pushV(a, a, 0, 1); pushV(c, c, 0, 1); pushV(b, b, 0, 1);
+      const row = rays.map(i => hypLerp3(center, ring[i], r / nRings));
+      for (let i = 0; i < rays.length; i++) {
+        const j = (i + 1) % rays.length;
+        tri(inner ? inner[i] : center, row[i], row[j]);
+        if (inner) tri(inner[i], row[j], inner[j]);
       }
+      inner = row;
+    }
+    // Join the last inner chord to its arc. The two half fans share the
+    // middle point with the chord's triangle so no side has a T-junction.
+    for (let i = 0; i < rays.length; i++) {
+      const a = inner[i], b = inner[(i + 1) % rays.length];
+      const start = rays[i], end = rays[i + 1] ?? N, mid = (start + end) >> 1;
+      tri(a, ring[mid], b);
+      for (let j = start; j < end; j++) tri(j < mid ? a : b, ring[j], ring[(j + 1) % N]);
     }
   } else {
     const tris = earClip2D(xs, ys);

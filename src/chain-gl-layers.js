@@ -67,9 +67,9 @@ function bindChartProgram(ctx, frame, progObj, vao = null, isEuclid = frame.isEu
   setFadeZUniform(gl, progObj.u.uFadeZ, isEuclid, G, sceneR, open);
 }
 
-function uploadSubBuf(gl, vbo, buf, floatCount) {
+function uploadSubBuf(gl, vbo, buf, floatCount, byteOff = 0) {
   gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf.subarray(0, floatCount));
+  gl.bufferSubData(gl.ARRAY_BUFFER, byteOff, buf.subarray(0, floatCount));
 }
 
 function writeInstMat3(buf, idx, T) {
@@ -833,11 +833,15 @@ function drawRibbonBatchPass(ctx, frame, poly, entry, geom, instCount, vbo, byte
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, entry.collapsed ? 4 : geom.vertCount, instCount);
 }
 
-function drawFillStrandList(ctx, frame, fillStrands, baseList, extraList, totalAt, colLin, cullPxMin, flipFilter = 0) {
+function drawFillStrandList(ctx, frame, fillStrands, baseList, extraList, totalAt, colLin, cullPxMin, flipFilter = 0, highCount = 0) {
   if (!fillStrands.length) return;
   const { gl, commaP, instVbo } = ctx;
   const { W, H, G, isEuclid, isDisc, isUhp, scaleE } = frame;
-  ctx.ensureInstCap(totalAt);
+  // The smooth edges still need their transforms after the fill. The fill
+  // list includes low-detail and differently culled copies. Keep its upload
+  // beyond the high-detail edges already in the shared instance buffer.
+  const byteOff = highCount * 36;
+  ctx.ensureInstCap(highCount + totalAt);
   const instBuf = ctx.instBuf;
   bindChartProgram(ctx, frame, commaP);
   gl.uniform4f(commaP.u.uColor, colLin[0], colLin[1], colLin[2], 1.0);
@@ -867,8 +871,8 @@ function drawFillStrandList(ctx, frame, fillStrands, baseList, extraList, totalA
       }
     }
     if (!count) continue;
-    uploadSubBuf(gl, instVbo, instBuf, count * 9);
-    ctx.bindCommaInstAttrib(entry.slot, instVbo, 0);
+    uploadSubBuf(gl, instVbo, instBuf, count * 9, byteOff);
+    ctx.bindCommaInstAttrib(entry.slot, instVbo, byteOff);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, entry.slot.vertCount, count);
   }
 }
@@ -990,7 +994,7 @@ export function drawRibbonsLayer(ctx, frame) {
         drawFillStrandList(ctx, frame, fillStrands, baseList, extraList, totalAt, cLin, cullPxMin, flipFilter);
         return;
       }
-      ctx.ensureInstCap(activeStrands.length * totalAt);
+      ctx.ensureInstCap((activeStrands.length + (fillStrands.length ? 1 : 0)) * totalAt);
       for (let t = 0; t < 4; t++) { tierBatches[t].length = 0; tierTotals[t] = 0; }
       for (let si = 0; si < activeStrands.length; si++) {
         const sInfo = activeStrands[si];
@@ -1019,7 +1023,7 @@ export function drawRibbonsLayer(ctx, frame) {
         runRibbonPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
         runRibbonPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
       }
-      if (fillStrands.length) drawFillStrandList(ctx, frame, fillStrands, baseList, extraList, totalAt, cLin, cullPxMin, flipFilter);
+      if (fillStrands.length) drawFillStrandList(ctx, frame, fillStrands, baseList, extraList, totalAt, cLin, cullPxMin, flipFilter, tierTotals[3]);
       runRibbonPassList(ctx, frame, batches, 'mail', 1.1, 0.34, bLin[0], bLin[1], bLin[2], 1.0, 1);
       runRibbonPassList(ctx, frame, batches, 'edge', 0.0, 0.0, bLin[0], bLin[1], bLin[2], got.outlineOnly ? 0.42 : 1.0, 3);
       runRibbonPassList(ctx, frame, batches, 'mail', 0.0, 0.0, cLin[0], cLin[1], cLin[2], 1.0, 2);

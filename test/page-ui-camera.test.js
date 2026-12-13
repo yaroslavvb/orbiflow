@@ -72,6 +72,37 @@ test('page.template.html, page.js, api.js, and page-address.js wire Jets viscosi
   assert.equal(api.fluid.viscosity(), 0.25);
 });
 
+test('addresses preserve a held print and Play releases it', () => {
+  const m = makeModel(parseSignature('532'));
+  const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
+  const opts = {
+    prints: ['clocks', 'waves', 'jets', 'fluid', 'chain'], defaultTabOf: () => 'pattern',
+    eye0: { az: 0, el: 0, zoom: 1, roll: 0 }, clampPatZoom: z => z,
+  };
+  const state = {
+    ...opts, m, viewOf, fresh: {}, L: build(viewOf()), sphereChart: 'globe',
+    stageView: opts.eye0, patZoom: 1, sel: [], mainTab: 'pattern', decomposing: false,
+  };
+  for (const kind of opts.prints) {
+    const print = { kind, theta: [] };
+    const read = flags => lookOf(fullAddress({ ...state, print, ...flags }), m, opts);
+    assert.equal(read({}).printPaused, false);
+    assert.equal(read({ printPaused: true }).printPaused, true);
+    for (const printTime of [0, 1.234567890123]) {
+      const held = read({ printPaused: true, printTime });
+      assert.equal(held.printTime, ['clocks', 'waves'].includes(kind) ? printTime : null);
+    }
+    const playing = read({ printPaused: true, printTime: 1, isPlayingGo: true });
+    assert.equal(playing.printPaused, false);
+    assert.equal(playing.printTime, null);
+    assert.equal(playing.go, true);
+    assert.equal(lookOf('#k=532&play=1&paused=1', m, opts).printPaused, false);
+  }
+  for (const time of ['', '-1', 'NaN', 'Infinity']) {
+    assert.equal(lookOf('#k=532&print=clocks&paused=1&time=' + time, m, opts).printTime, null);
+  }
+});
+
 test('page-address persists non-default Jets viscosity as visc=... and omits the default, 0.75', () => {
   const m = makeModel(parseSignature('3333'));
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });

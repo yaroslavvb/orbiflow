@@ -370,7 +370,7 @@ test('the page is wired for the print: its entry in the list, its canvas under t
   assert.ok(page.includes("'jets', 'waves', 'clocks'];"), 'a print of the page');
   assert.ok(page.includes("const takesTc = (kind) => kind === 'jets' || isClocksPrint(kind);") && page.includes('tcSetLiveTest(() => takesTc(print.kind));'), 'an assignment is live for the Jets and for the Clocks');
   assert.ok(page.includes('if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };'), 'where the Jets\' fluid holds this assignment, the Clocks count the copies by it');
-  assert.ok(loop.includes("const fluidOn = (fluidy() && fluid.hasDomain()) || print.kind === 'clocks';"), 'the pane lays its marks alone under it');
+  assert.ok(loop.includes('const fluidOn = (fluidy() && fluid.hasDomain()) || scrollLayout;'), 'Clocks and Scrolls leave only marks to the pane');
   assert.ok(ui.includes("printTcEl.hidden = isBad || !(print.kind === 'jets' || print.kind === 'clocks');"), 'the key Time + Color is in the list for both');
   assert.ok(api.includes('clocks: (t) => {'), 'orbiflow.clocks');
 });
@@ -662,6 +662,21 @@ test('autonomous Clocks follow the display setting and leave motion, hidden pane
   assert.equal(clears, beforeSeek + 2, 'a changed view at held time is painted immediately');
   view.seek(null);
   assert.equal(run(120, 12), 6);
+  const shown = view.state().t;
+  timeline.currentTime += 5;   // The key lands between the last draw and the next.
+  view.pause(true);
+  assert.equal(run(60, 18), 0);
+  view.sync();
+  assert.equal(view.state().t, shown, 'a redraw keeps the same fill while paused');
+  view.pause(false);
+  run(60, 3);
+  assert.ok(Math.abs(view.state().t - shown - 3 / 60) < 1e-9, 'Play continues at the held fill and skips the time at rest');
+  view.pause(true, shown);
+  view.sync();
+  assert.equal(view.state().t, shown, 'a link can restore the time of the earlier pause');
+  view.pause(true, null);
+  view.sync();
+  assert.equal(view.state().t, view.state().period / 2, 'an unsaved pause opens on full scrolls');
 });
 
 test('532 globe shares only fully visible scrolls between the empty fill and the edge', async t => {

@@ -1,6 +1,7 @@
 // fidelity.js — GPU perceptual pop detector (async 2-slot PBO, zero stall) + sharpness/fidelity tracker.
 
 import { clampVal, computePerceptualGhosting, analyzePixelGrid } from './fidelity-math.js';
+import { usesScrollLayout } from './motifs.js';
 import { createFidelityGL } from './fidelity-gl.js';
 
 export { FIDELITY_SHADERS, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion } from './fidelity-math.js';
@@ -300,7 +301,7 @@ export function createFidelityTracker({
   }
 
   /** The Clocks' picture passing into the pane's shutter or out of it (see evaluateAppearancePop). */
-  const clocksShutterTurn = (srcName, from, to) => srcName === 'clocks' && from !== to && (from === '2d-blur' || to === '2d-blur');
+  const clocksShutterTurn = (srcName, from, to) => usesScrollLayout(srcName) && from !== to && (from === '2d-blur' || to === '2d-blur');
 
   function evaluateAppearancePop(st, nowT, meta = null, opts = {}) {
     const curRenderPath = String(meta?.renderPath || '');
@@ -387,7 +388,7 @@ export function createFidelityTracker({
 
       // (the Clocks under their shutter are thin outlines that a blur makes thinner or thicker with its length, which
       // is the picture's speed: from one blurred look to the next that is the shutter, and no change of thickness)
-      const blurToBlur = srcName === 'clocks' && prevRenderPath === '2d-blur' && curRenderPath === '2d-blur';
+      const blurToBlur = usesScrollLayout(srcName) && prevRenderPath === '2d-blur' && curRenderPath === '2d-blur';
       if (!isFluid && !blurToBlur && allowScalePop && (hasFg || hasInk)) {
         const denseFullBleed = srcName === 'pebbles' || ((prevApp.fgCov ?? 0) >= 0.85 && (st.fgCov ?? 0) >= 0.85);
         if (!denseFullBleed || (Math.abs(dFg) >= 0.12 && Math.abs(dSat) >= 0.04)) {
@@ -506,7 +507,7 @@ export function createFidelityTracker({
       // its length as the hand finds its speed. 3333 at a phone's size, dragged slowly to and fro: the look after each
       // turn of the hand was a quarter softer than the look at it, and was counted at every pass.)
       const fineSrc = String(opts?.source || source || '');
-      const shutterSaid = fineSrc === 'clocks' && meta?.causeHint === 'render-path-switch';
+      const shutterSaid = usesScrollLayout(fineSrc) && meta?.causeHint === 'render-path-switch';
       const isZoomCtx = Boolean(meta?.zooming || (QUALITY_HINT_RE.test(meta?.causeHint || '') && !shutterSaid) || (nowT - lastZoomAt <= 450))
         && !clocksShutterTurn(fineSrc, String(prevApp?.renderPath || ''), String(meta?.renderPath || ''));
       const zFields = { dL: Math.abs(spatial.lumaMean - prevLumaMean), dHF: Math.abs(spatial.meanEdge - prevMeanEdge), dFine: Math.abs(d1), d2Fine: d2, speedPx: Math.max(0, meta?.flowPx ?? meta?.speedPx ?? 0), ppt: meta?.ppt ?? ppt };

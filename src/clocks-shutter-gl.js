@@ -47,6 +47,9 @@ vec4 stored(vec4 c) {
   return vec4(max(1.055 * pow(x, vec3(1.0 / 2.4)) - 0.055, vec3(0.0)), c.a);
 }
 void main() {
+  // Draw the transparent layer once into the mesh texture. Texture row
+  // zero is the top of the canvas and the bottom row of the framebuffer.
+  if (uMode == -1) { gl_FragColor = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)); return; }
   vec2 s = vUv * uSize;
   vec4 acc = vec4(0.0);
   float n = 0.0;
@@ -123,6 +126,7 @@ void main() {
  */
 export function createClocksShutter(under) {
   let cv = null, gl = null, prog = null, tex = null, loc = null, dead = false, shown = false;
+  let overlayTex = null;
   let target = null, targetW = 0, targetH = 0;
   function init() {
     if (gl || dead) return !!gl;
@@ -192,6 +196,25 @@ export function createClocksShutter(under) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    if (o.paintMesh && o.overlay) {
+      if (!overlayTex) {
+        overlayTex = gl.createTexture();
+        if (!overlayTex) return false;
+        gl.bindTexture(gl.TEXTURE_2D, overlayTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      } else gl.bindTexture(gl.TEXTURE_2D, overlayTex);
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.overlay); } catch { return false; }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform1i(loc.uTex, 0);
+      gl.uniform1i(loc.uMode, -1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+    }
     if (!o.paintMesh) {
       targetW = targetH = 0;
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.src); } catch { return false; }

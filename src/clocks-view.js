@@ -1,4 +1,4 @@
-// clocks-view.js — the Clocks print on its canvas (clocks.js has what is drawn and why).
+// clocks-view.js — Clocks and Scrolls on their shared canvas (clocks.js has what is drawn and why).
 //
 // A canvas of its own under the pattern's marks: every copy of the surface's piece that the picture shows gets its
 // scroll, laid as an outline of points of the model and carried to the screen point by point (so a scroll far out in
@@ -344,7 +344,7 @@ function flatAll(g, pts, n) {
  * assignment's plan on it), getDisc(), rawToPiece(model, base) (hyperbolic: the picture into the piece's frame,
  * unfolded), foldedToPiece(model, base) (the same, folded: where no assignment is on), dark(), pop(detail) (a copy
  * came or went at once: the page's meter of pops), redraw() (ask the pane for a picture) }.
- *   setOn(bool)   the print is up (and its pane shown): the canvas is shown and drawn at every frame
+ *   setOn(on, still)   Scrolls stays full and only redraws with the pane. Clocks runs its own timer.
  *   sync()        the pane drew in this frame: draw again now, so that marks and scrolls are one picture
  *   paintInto(g)  the pane asks for the scrolls on a canvas of its own, to pass them through the picture's shutter
  *                 with everything else that moves (disc.js): the canvas here stays empty until the pane draws again
@@ -353,10 +353,10 @@ function flatAll(g, pts, n) {
  */
 export function createClocksView(deps) {
   const canvas = deps.canvas;
-  const none = { setOn() {}, sync() {}, seek() {}, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }) };
+  const none = { setOn() {}, sync() {}, seek() {}, pause() {}, pausedAt: () => null, paintInto: () => false, isOn: () => false, shuttered: () => false, ground: () => '', state: () => ({ on: false }) };
   if (!canvas || typeof canvas.getContext !== 'function') return none;
   const ctx = canvas.getContext('2d');
-  let on = false, raf = 0, t0 = 0, held = null;
+  let on = false, still = false, raf = 0, t0 = 0, held = null;
   let set = null, setFor = null, copies = [], copyView = null, copiesKey = '', last = { copies: 0, drawn: 0, dots: 0, ms: 0, classes: [] };
   let laid = null, laidKey = '', laidSet = null;         // (the scrolls' places on the screen, for the view that is up)
   const spare = new Map(), take = (len) => { const b = spare.get(len); return b && b.length ? b.pop() : new Float32Array(len); };
@@ -367,7 +367,7 @@ export function createClocksView(deps) {
   let baked = 0, bakedNow = false;                       // (the time of the last picture the pane took through its shutter; 0: the canvas here has the picture)
   // (the sphere's shutter, which is the Clocks' own, and the picture it is given: clocks-shutter-gl.js)
   const shutter = createClocksShutter(canvas);
-  let own = false, srcCv = null, why = '', ownTaps = 0;  // (own: the picture is on the shutter's canvas; why: why the last frame was not put there)
+  let own = false, ownMarks = false, srcCv = null, why = '', ownTaps = 0;  // (own: the picture is on the shutter's canvas; why: why the last frame was not put there)
   // (what does not change while the picture stands, kept as two pictures: the empty scrolls under the colour, their outlines over it)
   const layer = () => (typeof document !== 'undefined' ? document.createElement('canvas') : null);
   let under = null, over = null, keptFor = null;
@@ -376,6 +376,10 @@ export function createClocksView(deps) {
   // every frame however long the frame's work took: his note of Fri 11 Dec 2026, 11:48, "visible jerkiness")
   const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : now());
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
+  function holdAt(t) {
+    if (t != null) held = Number(t) || 0;
+    else if (held !== null) { t0 = clock() - held * 1000; held = null; }
+  }
 
   /** The picture's frame against the piece's: { toPicM (a point of the piece's frame to the picture), toPieceM }. */
   function frames(m, base, tc) {
@@ -404,9 +408,9 @@ export function createClocksView(deps) {
     if (!base || base.kind !== m.kind) return null;
     const grp = tcGroup(base);
     if (!grp) { last.problem = 'no generators'; return null; }
-    const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
+    const plan = still ? null : deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
     if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
-      const flat = base.kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, stripHalf: base.stripHalf || 0 } : null;
+      const flat = base.kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, stripHalf: base.stripHalf || 0, scrollAngle: base.scrollAngle } : null;
       set = buildClocks(grp, tc, flat, !!(base.rosette || base.hasFunnel)); setFor = base; copiesKey = '';
     }
     if (!set) { last.problem = 'no room'; return null; }
@@ -423,7 +427,11 @@ export function createClocksView(deps) {
     // -- the copies the picture shows: walked from the copy under the middle. The walk is kept while the picture
     // moves a little (the copies it found are a margin wider than the picture, and smaller than what is drawn), and
     // made again when the picture has moved by REWALK_PX, or has another size, zoom or chart.
-    const chartKey = [disc.chart || '', disc.sphereChart || '', disc.euclidChart || ''].join('|');
+    // These camera moves change the projection without changing the model's matrix.
+    const projection = kind === 'H' && disc.chart === 'uhp' ? disc.uhpAngle
+      : kind === 'E' && disc.euclidChart === 'riemann' ? disc.riemannView
+      : kind === 'E' && disc.euclidChart === 'logpolar' ? disc.lpPanY : '';
+    const chartKey = [disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection].join('|');
     const key = [W, H, disc.zoom || 1, chartKey, F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
     const stand = [W, H, disc.zoom || 1, chartKey].join('|');
     const w3 = [0, 0, 0, 0], PM = new Array(9), T = F.toPicM;
@@ -989,7 +997,9 @@ export function createClocksView(deps) {
   function paint(g, pr, layers, target = null) {
     const { W, H, dark, kind } = pr, tLay = now();
     // -- what each kind of copy shows now: its colour, and between which two places on its ladder it is full
-    const t = time(), N = set.N, cls = [];
+    // Halfway through an unassigned period every band is full, including
+    // the small dots and the mesh used while the picture moves.
+    const t = still ? CLOCK_PERIOD / 2 : time(), N = set.N, cls = [];
     for (let v = 0; v < N; v++) {
       const ph = clockPhase(set, v, t);
       cls.push({ ph, ink: clockInk(set.n, clockColour(set, v)), part: fillShare(ph), colour: clockColour(set, v), span: SCROLLS.map((M) => fillRungs(ph, M)) });
@@ -1017,7 +1027,7 @@ export function createClocksView(deps) {
     // (laid.pole: a scroll that lies over a globe's far point, drawn inside out; see layLimb)
     const empties = (h) => { h.fillStyle = emptyInk; if (laid.both) h.fill(laid.both); if (laid.small) h.fill(laid.small); if (laid.tiny) h.fill(laid.tiny); if (laid.fill) h.fill(laid.fill); if (laid.poled) h.fill(laid.pole, 'evenodd'); };
     let kept = false;
-    if (layers && laid.frames > 0 && laid.both && (under || (under = layer())) && (over || (over = layer()))) {
+    if (!still && layers && laid.frames > 0 && laid.both && (under || (under = layer())) && (over || (over = layer()))) {
       const dpr = canvas.width / Math.max(1, W), keepKey = laid.stamp + '|' + (dark ? 1 : 0) + '|' + canvas.width + 'x' + canvas.height;
       if (keptFor !== keepKey) {
         for (const [cv, lay] of [[under, empties], [over, edges]]) {
@@ -1216,7 +1226,7 @@ export function createClocksView(deps) {
    * omega: the turn a second, as a vector in the picture's frame; peirceVel: the square's slide a second; open: for
    * how long the shutter stands open, seconds }). true if the frame was drawn that way.
    */
-  function sphereShutter(motion) {
+  function sphereShutter(motion, overlay) {
     why = !motion ? 'no motion' : motion.kind !== 'S' ? 'not a sphere\'s motion' : !(motion.open > 0) ? 'shutter shut' : '';
     if (why) return false;
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
@@ -1257,8 +1267,8 @@ export function createClocksView(deps) {
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
     if (canvas.width * canvas.height >= 1_000_000 &&
-        shutter.blur({ ...opts, src: canvas, paintMesh })) {
-      baked = now(); own = true; why = ''; ownTaps = taps;
+        shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) {
+      baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = taps;
       return true;
     }
     const pr = prepare(size);
@@ -1270,9 +1280,10 @@ export function createClocksView(deps) {
     const bg = groundBehind(pr.dark);
     if (bg) { g.fillStyle = bg; g.fillRect(0, 0, pr.W, pr.H); } else g.clearRect(0, 0, pr.W, pr.H);
     paint(g, pr, false);
+    if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H);
     const done = shutter.blur({ ...opts, src: srcCv });
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
-    baked = now(); own = true; why = ''; ownTaps = taps;
+    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = taps;
     return true;
   }
 
@@ -1324,25 +1335,33 @@ export function createClocksView(deps) {
       // (the pane has not drawn for a while: it is asked for its sharp picture, and the scrolls come back with it, in
       // sync(). They are not drawn here over the pane's blurred picture of them. Only if it does not come at all.)
       if (now() - baked > BAKED_MOST) { if (deps.redraw) deps.redraw(); if (now() - baked > 4 * BAKED_MOST) draw(); }
-    } else if (held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
+    } else if (!still && held === null && deps.isShown?.() !== false && !deps.paneAnimating?.()) {
       // The colour has its own animation loop while the pattern stands still.
       // Use the same spacing as the pane on fast displays. Never gate sync(),
       // an explicit seek, or recovery of the sharp picture above.
       const elapsed = clock() - lastDrawAt;
       if (elapsed < 0 || elapsed >= (1000 / 60) * 0.78 || deps.getMotionRate?.() !== '60hz') draw();
     }
-    raf = requestAnimationFrame(tick);
+    if (!still || baked) raf = requestAnimationFrame(tick);
   };
-  function setOn(want) {
+  function setOn(want, staticFill = false) {
     want = !!want;
-    if (want === on) return;
+    if (want === on && staticFill === still) return;
     cancelWarm();
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     on = want;
+    still = staticFill;
     canvas.hidden = !on;
-    if (on) { lastDrawAt = -Infinity; if (!t0) t0 = clock(); copiesKey = ''; baked = 0; if (!raf) raf = requestAnimationFrame(tick); } else {
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      baked = 0; own = false;
-      shutter.hide();
+    baked = 0; bakedNow = false; own = false;
+    shutter.hide();
+    if (on) {
+      lastDrawAt = -Infinity;
+      copiesKey = laidKey = '';
+      if (!still) {
+        if (!t0) t0 = clock();
+        raf = requestAnimationFrame(tick);
+      }
+    } else {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   }
@@ -1353,13 +1372,23 @@ export function createClocksView(deps) {
       if (!on) return;
       cancelWarm();
       synced = true;
+      // A static print needs only the sharp-frame recovery after a shutter.
+      if (still && !raf && (bakedNow || o?.motion)) raf = requestAnimationFrame(tick);
       if (baked > 0 && bakedNow) { bakedNow = false; return; }              // (they are in the pane's own picture)
-      if (o && o.kind === 'S' && sphereShutter(o.motion)) return;           // (or through the sphere's shutter)
+      if (o && o.kind === 'S' && sphereShutter(o.motion, o.sphereOverlay)) {
+        // Leave the sharp layer intact when the shutter cannot draw.
+        if (o.sphereOverlay) {
+          const cv = o.sphereOverlay, ctx = cv.getContext('2d');
+          ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore();
+        }
+        return;
+      }           // (or through the sphere's shutter)
       draw();
       warmAtRest(o);
     },
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
+    exposedMarks: () => on && own && baked > 0 && ownMarks,
     /**
      * The scrolls onto the pane's own canvas g (its transform set for css pixels), for the pane to blur with the
      * rest of the moving picture. true if they were drawn there: the canvas here is then left empty.
@@ -1381,7 +1410,15 @@ export function createClocksView(deps) {
       baked = now(); bakedNow = true; own = false;
       return true;
     },
-    seek: (t) => { if (t === null || t === undefined) { if (held !== null) { t0 = clock() - held * 1000; held = null; } } else held = Number(t) || 0; if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
+    // A key press holds the frame already on screen. Unlike a seek it does not need a redraw.
+    pause: (paused, at) => {
+      const shown = on && !still && (Number.isFinite(lastDrawAt) || baked > 0);
+      // A paused link without a saved time opens on the full scrolls.
+      if (at === undefined && shown) at = last.t;
+      holdAt(paused ? at ?? CLOCK_PERIOD / 2 : null);
+    },
+    pausedAt: () => held,
+    seek: (t) => { holdAt(t); if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
     /**
      * For the checks: what is drawn, and the scrolls' places. `at`: up to 400 copies as { x, y (css pixels of the
      * canvas), px (the scroll's reach there), vi }.
@@ -1389,7 +1426,7 @@ export function createClocksView(deps) {
     /** The colour behind the canvas, for whoever compares this canvas with the pane's own picture (the page's probe). */
     ground: () => groundBehind(deps.dark ? !!deps.dark() : true),
     state: () => ({
-      on, held: held !== null, ...last, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : 'pane') : '', why,
+      on, still, held: !still && held !== null, ...last, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : 'pane') : '', why,
       at: on && set ? copies.slice(0, 400).map((c) => {
         const disc = deps.getDisc(), p = (set.kind === 'H' ? onH : (x) => x)(apply3(mul3(copyView, c.M), set.q)), s = disc ? disc.toScreen(p) : null;
         return s ? { x: s[0], y: s[1], px: disc.unitAt ? set.r / disc.unitAt(p) : 0, vi: c.vi } : null;

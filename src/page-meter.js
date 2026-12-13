@@ -1,6 +1,7 @@
 // page-meter.js — Top-bar sync/fidelity/latency meter & readback/probe scheduling extracted from page.js.
 
 import { setFramesAhead, framesAhead, isFrameHandoverPending } from './ahead.js';
+import { usesScrollLayout } from './motifs.js';
 import { loop, later } from './loop.js';
 import { perf } from './perf.js';
 import { protoStats as sceneStats } from './pattern.js';
@@ -306,7 +307,7 @@ export function createPageMeter(deps) {
     const c2El = deps.getC2El();
     const wavesEl = isWavesNow && c2El?.parentElement?.querySelector ? c2El.parentElement.querySelector('canvas.waves-gl') : null;
     // (the Clocks have a canvas of their own under the marks, clocks-view.js: the probe looks at it as it looks at the Ripples')
-    const clocksEl = !wavesEl && source === 'clocks' && c2El?.parentElement?.querySelector ? c2El.parentElement.querySelector('canvas.clocks:not(.clocks-gl):not([hidden])') : null;
+    const clocksEl = !wavesEl && usesScrollLayout(source) && c2El?.parentElement?.querySelector ? c2El.parentElement.querySelector('canvas.clocks:not(.clocks-gl):not([hidden])') : null;
     // The spherical shutter owns the whole pane (alpha:false). Neither the
     // cleared Clocks canvas nor its CSS backdrop contributes pixels below it.
     const shutter = clocksEl?.parentElement?.querySelector('canvas.clocks-gl:not([hidden])');
@@ -599,7 +600,12 @@ export function createPageMeter(deps) {
     }, wantDelay);
   }
 
+  // A long busy run still coalesces its repaints. The first skip after a
+  // quiet stretch gets through on the handover that counted it, even if a
+  // routine fps refresh just painted the old count.
+  let lastSkipAt = performance.now(), isolatedSkip = false;
   const paintLatencyTask = () => {
+    isolatedSkip = false;
     const f = pendingLatencyForce;
     pendingLatencyForce = false;
     paintLatency(f);
@@ -614,6 +620,9 @@ export function createPageMeter(deps) {
     const skips = syncMon.skips(), lostAt = syncMon.lostAt(), more = skips !== syncSkipsSeen;
     metaDirty = true;
     if (more || lostAt !== syncLostSeen) {
+      const at = performance.now();
+      if (at - lastSkipAt >= METER_MAX_AGE_MS) isolatedSkip = true;
+      lastSkipAt = at;
       syncSkipsSeen = skips; syncLostSeen = lostAt;
       const skipLog = deps.getSkipLog();
       if (more && skipLog) skipLog.onSkipsChanged();
@@ -694,7 +703,7 @@ export function createPageMeter(deps) {
       // At 120 Hz the meter waits for a beat with no draw. During slow Play every
       // callback can need a draw, so that beat may never come. After timing the
       // frame, service just the overdue meter. Keep expensive probes deferred.
-      if (!toplineOff && at - lastMeterPaint >= METER_MAX_AGE_MS && loop.cancelLater('meter.paint')) paintLatencyTask();
+      if (!toplineOff && (isolatedSkip || at - lastMeterPaint >= METER_MAX_AGE_MS) && loop.cancelLater('meter.paint')) paintLatencyTask();
     },
   });
 
@@ -961,6 +970,7 @@ export function createPageMeter(deps) {
     if (resetPerf) perf.reset();
     syncSkipsSeen = 0;
     syncLostSeen = -Infinity;
+    lastSkipAt = performance.now(); isolatedSkip = false;
     perfSkipsSeen = 0;
     if (clearGpu) { lastGpuSource = ''; lastGpuSeq = 0; lastGpuFenceSeq = 0; }
     metaDirty = false;

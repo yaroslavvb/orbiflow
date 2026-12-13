@@ -2575,19 +2575,12 @@ export function createSphereCubemapPass(gl, emptyVao) {
 
     // At deep zoom where zoomTex covers the full viewport, render motion-blurred marks directly into
     // zoomTex at exact screen-matched angular scale instead of baking bloated z=1 cubemap marks!
-    let marksInTex = o.marks !== false && blurActiveNow;
-    let key = m0Key;
-    if (marksInTex && !wantZoomPatch) {
-      const m1Key = buildBakeKey(o, canonScene, faceSize, rBucket, true);
-      const m1Hit = cubeCache.get(m1Key);
-      if (m1Hit && m1Hit.faceSize === faceSize) {
-        key = m1Key;
-      } else if (cubeCache.get(m0Key)) {
-        marksInTex = false;
-      } else {
-        key = m1Key;
-      }
-    }
+    // A gesture can beat the idle warmup or interrupt it on a change of
+    // chart. A cached bare sphere then left a separate sharp layer over
+    // every moving frame. Use the marked texture from the first exposure.
+    const marksInTex = o.marks !== false && blurActiveNow;
+    const key = marksInTex && !wantZoomPatch
+      ? buildBakeKey(o, canonScene, faceSize, rBucket, true) : m0Key;
     const acq = acquireCubeTex(key, faceSize, maxCache);
     const cubeTex = acq.tex;
     const cubeEntry = acq.entry;

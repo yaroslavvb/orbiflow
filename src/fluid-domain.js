@@ -5,6 +5,7 @@
 import { ORIGIN, mdot, unitPt, mul, mulInto, apply, inv, det, toDisc, toOrigin, tidy, horo, ty } from './hyp.js';
 import { geometry, TileSet, areaOf, inCollar, keyOf, cusped, tx, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { Seen, acquireSeen, releaseSeen, norm3, foldPoint } from './fluid-domain-splats.js';
+import { scrollIsometry } from './scroll-frame.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
 import { tcPlan, tcApplies, tcLocate, tcHoldMoved } from './tc-kernel.js';
 import { valKey } from './tc-group.js';
@@ -1182,7 +1183,19 @@ function kernelCusps(base, tc, domain) {
 /** The surface's own piece for the fluid, whatever colouring or timing is on (the dialog reads the generators off it). */
 export const baseFluidDomain = (model) => { const base = buildBaseDomain(model); if (base) base.tcSig = tcSigOf(model); return base; };
 
-function buildBaseDomain(model) {
+// Static Scrolls walks copies on the CPU. A rosette can have more wedges
+// than the fluid shader has slots, without changing the shader's limit.
+export function scrollLayoutDomain(model, frame = null, original = null) {
+  const base = buildBaseDomain(model, true, frame);
+  if (base && frame && model.kind === 'H') {
+    base.original = original || baseFluidDomain(model);
+    if (base.original) base.change = scrollIsometry(frame);
+  }
+  if (base) base.tcSig = tcSigOf(model);
+  return base;
+}
+
+function buildBaseDomain(model, forScrolls = false, frame = null) {
   if (!model || model.kind === 'B') return null;
   const key = domainShapeKey(model);
 
@@ -1202,7 +1215,7 @@ function buildBaseDomain(model) {
       const em = modelOfEuclid(model.st);
       if (em.rosette) {
         const ro = em.rosette, S = ro.cell, order = ro.mirror ? 2 * ro.n : ro.n;
-        if (order > ROSETTE_SYMS) return null;
+        if (!forScrolls && order > ROSETTE_SYMS) return null;
         const syms = rosetteSyms(ro), inv = [1 / S, 0, 0, 1 / S];
         // (the fluid's own ground: the wedge between the upright mirror and the next one, or a turn / n wide about
         // this direction where there are no mirrors. The point the engine measures from stands in the middle of it.)
@@ -1253,10 +1266,19 @@ function buildBaseDomain(model) {
       const g11 = Math.round((-fm.v1[1] * lat.e2[0] + fm.v1[0] * lat.e2[1]) / rawDet);
       if (Math.abs(g00 * g11 - g01 * g10) === 1) gaussU = [g00, g01, g10, g11];
     }
+    let uv0;
+    if (frame) {
+      // The saved point uses fm.v1 and fm.v2. Apply the inverse integer
+      // change of basis to put it in the current reduced cell.
+      const [a, b, c, d] = gaussU, det = a * d - b * c;
+      const wrap = t => t - Math.floor(t);
+      uv0 = [wrap((d * frame[0] - b * frame[1]) / det), wrap((a * frame[1] - c * frame[0]) / det)];
+    } else uv0 = pickGenericEuclidUV(syms, lat.e1, lat.e2, false);
     return {
       kind: 'E', key, frieze: false, stripHalf: 0, e1: lat.e1, e2: lat.e2, inv: lat.inv,
       Ginv: euclidGinv(lat.inv),
-      area: AREA, splatRadius: 0.14, syms, uv0: pickGenericEuclidUV(syms, lat.e1, lat.e2, false),
+      area: AREA, splatRadius: 0.14, syms, uv0,
+      ...(frame ? { scrollAngle: frame[2] } : {}),
       gaussU, gaussPair: Array.isArray(model.st.pair) ? model.st.pair.join(',') : '',
     };
   }
@@ -1351,8 +1373,9 @@ function buildBaseDomain(model) {
     ]);
   }
 
-  const C0 = toOrigin(p0);
+  const C0 = frame ? tidy(mul(scrollIsometry(frame), toOrigin(p0))) : toOrigin(p0);
   const C0inv = inv(C0);
+  if (frame) p0 = apply(C0inv, ORIGIN);
   // Stand local walk directly on domPants with p0 at ORIGIN so domain is bit-independent of st.view/st.root.
   // geo.hex and geo.nb are intrinsic (independent of root/view), so start = { y: domPants, par: 0, M: C0 } and M0ci = C0inv.
   const M0ci = C0inv;

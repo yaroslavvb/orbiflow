@@ -4661,3 +4661,420 @@ away from it.
 
 
 **Design request.** Reserved for a designer. The brief covers choosing a color and tools and drawing on the pattern on iPad, phone and MacBook.
+
+## Sat 12 Dec 2026, typed, two requests on the Hub
+
+> Take two of the available requests under https://spacesheep.dev/@yaroslavvb/orbiflow-hub#requests , claim it and, if necessary and start working on it.
+
+Claimed **n-1212-162545** (Space, discussion #13, including the follow-up at 17:24)
+and **n-1212-163354** (Scrolls, #14) on the [Hub](https://spacesheep.dev/@yaroslavvb/orbiflow-hub#requests).
+Both were open and unclaimed.
+
+### Sat 12 Dec 2026, 16:25, spoken · n-1212-162545
+
+> Feedback to Orbiflow. Space, pressing space on my, on an iPad should stop the animation. Should stop the... Yeah,
+> should be equivalent to pressing pause.
+
+**Telemetry**, 16:21 to 16:29 (33 episodes):
+
+- his words name the iPad: its views come first
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `22222222222222222` · clocks · uhp, zoom 1,
+  picture 1872x1728; 4 episodes, 120 skips, 13 pops, ghost 0.9, soft; play-gen, play, drag
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `22222222222` · clocks · uhp, zoom 1,
+  picture 1872x1728; 1 episode, 1 skip, 0 pops, soft; play
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `222222` · clocks · uhp, zoom 1, picture
+  1872x1728; 1 episode, 5 skips, 0 pops, soft; play
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `22` · clocks · globe, zoom 1, picture
+  1872x1728; 1 episode, 2 skips, 0 pops; play
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `*222` · clocks · globe, zoom 1, picture
+  1872x1728; 1 episode, 1 skip, 0 pops; play
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `*222` · chain · globe, zoom 1, picture
+  1872x1728; 2 episodes, 3 skips, 0 pops; print-menu, play
+- and 7 more views
+- nearest to the note: episode 13185 on iPad · Chrome 159 · GPU, ended 16:25:47, `22222222222222222` · clocks · uhp,
+  49 skips and 0 pops in 911 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&chart=uhp&print=clocks&v=8_-2.8922207339_2.1541620864_-2.0140354082&eye=-0.443_0.316_1_0.468&play=1
+  . Replay: `node tools/repro-episode.mjs 13185`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797121305000&bucketTo=1797121785000&compact=1&limit=200`
+
+### Sat 12 Dec 2026, 17:24, spoken
+
+> Feedback for Orbiflow. in the case when we have animations. yeah, feedback for Orbiflow. If, the space button,
+> [i-if|If|in if] I'm having animations, and I'm, if I'm rotating, space pauses it, and when it's already paused,
+> space pauses the animations. And then I can press play to start playing. So basically, space is there to pause
+> things, and the play button can, can restart both the play and, the animation playing. And, if I pause the
+> animations, I press play, it will start motion and animations, and pressing pause will just pause the rotation but
+> keep the animations. This is feedback for Orbiflow.
+
+**Telemetry**, 17:20 to 17:28 (35 episodes):
+
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `532` · waves · globe, zoom 1, picture
+  1544x1425 and 1235x1140; 14 episodes, 59 skips, 0 pops, ghost 0.9; ambient, play, drag, unfold, zip
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `*432` · waves · globe, zoom 1, picture
+  1544x1425; 1 episode, 16 skips, 0 pops; drag
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `×` · waves · globe, zoom 1, picture
+  1544x1425 and 1872x1728; 5 episodes, 8 skips, 0 pops, ghost 1.02; print-menu, zip, surface-turn, drag
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `×` · chain · globe, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; print-menu
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `×` · scrolls · globe, zoom 1, picture
+  1872x1728; 3 episodes, 13 skips, 1 pop; drag, info
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `5•` · waves · plane, zoom 1, picture
+  1872x1728; 2 episodes, 1 skip, 1 pop, ghost 0.9; info, unfold-scrub
+- and 7 more views
+- nearest to the note: episode 13387 on iPad · Chrome 159 · GPU, ended 17:24:39, `532` · waves · globe, 14 skips and
+  0 pops in 712 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=532&print=waves&marks=0&v=0.8205174_-0.5676219_-0.0673223_0.0049221&eye=-0.536_-0.163_1_1.069
+  . Replay: `node tools/repro-episode.mjs 13387`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797124843000&bucketTo=1797125323000&compact=1&limit=200`
+
+**The class for Space.** Keyboard control of Pattern Play across prints, including the animations
+of Clocks, Ripples, Jets and Fluid when the view stands still. Check the two presses separately,
+a held key, Play, Pause, editing and keyboard focus, and reopening a link.
+
+**Built.** One Space stops movement. A separate Space holds the print at the frame
+on screen. Play resumes both. The Pause button still stops only the movement.
+The shortcut leaves editing, menus, dialogs and other controls alone. A saved
+paused view keeps the phase of Clocks and Ripples. Jets and Fluid reopen paused
+with fresh ink. A link cannot store the simulated dye field.
+
+**Checked.** Before the change, 19 of 23 browser assertions failed. All 23 now pass,
+including 14 prints, key repeat and both recorded views. Local WebKit passed the
+12 animation cases across iPad Chrome, Safari and frame sizes. Holding a key,
+opening the print picker by keyboard, switching prints, and following paused links
+were also tried. The hardware keyboard and physical iPad were not tried.
+
+**Waiting for his look** on iPad Chrome, [Clocks during Play](https://yaroslavvb.github.io/orbiflow/#k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&chart=uhp&print=clocks&v=8_-2.8922207339_2.1541620864_-2.0140354082&eye=-0.443_0.316_1_0.468&play=1) and
+[Ripples on 532](https://yaroslavvb.github.io/orbiflow/#k=532&print=waves&marks=0&v=0.8205174_-0.5676219_-0.0673223_0.0049221&eye=-0.536_-0.163_1_1.069). Press Space twice, then Play.
+
+### Sat 12 Dec 2026, 16:33, spoken · n-1212-163354
+
+> Feedback for Orbi Flow. [clock's|∅|Clocks] layout is really good, except it's animated. I think maybe the scrolls,
+> should be using the same layout, for instance, for the [twen-|22 OrbiFold. Also,|22 orbifold] I like the, the
+> animated clocks position of scrolls, so they're much larger. So just make the scrolls follow the clocks layout
+> everywhere.
+
+**Telemetry**, 16:29 to 16:37 (22 episodes):
+
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `22` · clocks · globe, zoom 1, picture
+  1872x1728; 6 episodes, 0 skips, 0 pops, ghost 1.45; print-menu, drag
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `22` · scrolls · globe, zoom 1, picture
+  1872x1728; 8 episodes, 44 skips, 4 pops; catalog, drag, print-menu
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `22` · drops · globe, zoom 1, picture
+  1872x1728; 2 episodes, 5 skips, 0 pops; print-menu, drag
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `2` · clocks · uhp, zoom 1, picture
+  1872x1728; 3 episodes, 0 skips, 0 pops; tab, view
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `2` · scrolls · uhp, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; catalog
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `2•` · scrolls · plane, zoom 1, picture
+  1872x1728; 2 episodes, 16 skips, 3 pops; drag
+- nearest to the note: episode 13196 on iPad · Chrome 159 · GPU, ended 16:33:50, `22` · clocks · globe, 0 skips and
+  0 pops in 27 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=22&print=clocks&v=-0.1983554_0.1370977_-0.0997313_0.9653564&eye=-0.443_0.316_1_0.468
+  . Replay: `node tools/repro-episode.mjs 13196`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797121794000&bucketTo=1797122274000&compact=1&limit=200`
+
+**The class for Scrolls.** The two prints on every geometry and chart, including both spherical
+chart families, flat wallpapers, friezes, rosettes, cusps, funnels and handles. Compare the
+positions and sizes on the screen and the actual ink with Clocks at full fill. Check that
+Scrolls stays still, that Clocks keeps its time offsets and that rosettes too large for
+the fluid engine still have Scrolls. Include both themes, his iPad and the phone widths.
+
+**Built.** Scrolls uses the same places, sizes and shared shutter as Clocks at full
+fill. It has no running fill animation or time assignment. Clocks retains its
+own assignment when the print changes. The layout also follows a changed camera
+on the upper half-plane, Riemann sphere and logarithmic polar chart. A Cut keeps
+the picture in place by carrying the coordinate frame into the new decomposition.
+A link records that frame. For 2222, the frame uses the surface's own translations
+so rounding a length cannot swap the two axes.
+
+**Checked.** The geometry sweep covers 153 catalog entries and 198 rosettes.
+Chromium compared the places and the ink against full Clocks in 25 views at each
+of two sizes. It found no idle drift. Cut and Join preserve the tip and centre
+on the 106 cuts the solver accepted on seven surfaces. The existing solver refused
+four stretched cuts on twelve cones (separate request n-1212-175402). The eight
+Cut and reopen checks on 2345 and 2222 in both themes differed by less than 0.007%
+of pixels on reopening. Inspected the recorded 22 view and all 162 stills in
+both themes at the nine window and frame sizes. These were local browsers.
+The rendering and speed on the physical iPad have not been checked.
+
+**Waiting for his look** on iPad Chrome, [Scrolls on 22](https://yaroslavvb.github.io/orbiflow/#k=22&print=scrolls&v=-0.1983554_0.1370977_-0.0997313_0.9653564&eye=-0.443_0.316_1_0.468).
+Switch to Clocks, then back. The figures should stay in the same places and stay full.
+
+## Sat 12 Dec 2026, typed, continue through the available requests
+
+> After that is done, continue fixing things in the available requests until all the requests are fixed.
+
+> Yes, keep going across sessions
+
+**Class.** Work through the open rows of the Hub. Check the discussion before each claim,
+leave active claims with their owners and keep the design briefs and questions for him separate.
+
+### n-1211-181926 · Skip count while Play runs · Discussion #18
+
+The [Fri 11 Dec note at 18:19 and its telemetry](#fri-11-dec-2026-1819-spoken) led to
+`105d986`. **His verdict, Sat 12 Dec at 17:45.** He reported the same symptom again.
+This time the closest Play was on his laptop at ×16.
+
+#### Sat 12 Dec 2026, 17:45, spoken
+
+> Feedback to OrbiFlow. in the debug mode, if I press play, it seems like the meter is not updated while the play is
+> happening. It only updates when I pause it. So I think it should be updating in real time, so I can see if
+> things-- if the skips are being reported correctly.
+
+**Telemetry**, 17:41 to 17:49 (26 episodes):
+
+- macOS 26 · Chrome 158 · M5 Max, build `73aa4e0` (Orbiflow), on GitHub Pages: `3333` · jets · disc, zoom 1, picture
+  1596x1172; 8 episodes, 21 skips, 4 pops, soft; ambient, play, play-rate, drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `3333` · jets · disc, zoom 1, picture
+  1872x1728; 8 episodes, 15 skips, 2 pops, ghost 1.2; print-menu, drag, ambient
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `3333` · chain · disc, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `×` · chain · globe, zoom 1, picture
+  1872x1728; 3 episodes, 3 skips, 2 pops, ghost 1.02; noop-click, surface-turn, drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · chain · disc, zoom 1,
+  picture 1872x1728; 6 episodes, 4 skips, 8 pops, ghost 1.09; drag, surface-drag, surface-turn
+- nearest to the note: episode 13438 on macOS 26 · Chrome 158 · M5 Max, ended 17:45:24, `3333` · jets · disc, 5
+  skips and 3 pops in 963 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.1144689261_0.8448219468_-1.1266734665&rate=16
+  . Replay: `node tools/repro-episode.mjs 13438`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797126083000&bucketTo=1797126563000&compact=1&limit=200`
+
+**Class.** An uninterrupted Play must update the actual canvas count as skips arrive.
+Check both recorded views, one fluid and one animated outline, plus a flat still print,
+at 1× and 16× across laptop and iPad sizes. Read the number painted, the monitor and
+the Play state together, without pausing or hovering. Test the quiet case and forced
+misses. A stable count alone tells us nothing when the monitor saw no new skip.
+
+**Built.** The test reads the digits on the canvas while Play continues. Under a busy
+120 Hz clock the counter had reached nine while the canvas still showed eight. The
+first skip after a quarter second of quiet now gets painted on its handover, including
+when a recent routine refresh would otherwise delay it. Sustained bursts still share
+updates. All 38 focused tests passed. Forced misses reached the canvas in all 12 cases
+in Chromium and all 12 in WebKit, at iPad and laptop sizes. No physical device tried.
+This reproduces a delay. The entire pause-only symptom on his devices is unconfirmed.
+
+**Waiting for his look** during [532 Clocks on iPad Chrome](https://yaroslavvb.github.io/orbiflow/#k=532&print=clocks&marks=0&v=0.6058428_-0.5491846_0.1204825_0.5628807&eye=-1.708_0.032_1_-0.41&play=1)
+and [3333 Jets on M5 Chrome](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.1144689261_0.8448219468_-1.1266734665&rate=16&play=1). Watch the number during Play.
+
+## Sat 12 Dec 2026, 17:52, spoken · n-1212-175223
+
+> Feedback to Orbiflow. I think there's a bug in rendering pebbles. Let's see. When I switch to upper half plane,
+> there are some artifacts, but I scrolled a little bit, they went away and now it renders fine.
+
+**Telemetry**, 17:48 to 17:56 (28 episodes):
+
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · pebbles · uhp, zoom 1,
+  picture 1872x1728; 4 episodes, 10 skips, 24 pops, ghost 0.91, soft; drag, tab-return-reload, views-note
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · pebbles · klein, zoom
+  1, picture 1872x1728; 1 episode, 1 skip, 2 pops; drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · scrolls · klein, zoom
+  1, picture 1872x1728; 1 episode, 6 skips, 6 pops; print-menu
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · chain · klein, zoom 1,
+  picture 1872x1728; 1 episode, 0 skips, 0 pops; print-menu
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · jets · klein, zoom 1,
+  picture 1872x1728; 1 episode, 13 skips, 0 pops, ghost 1.2, blurry; print-menu
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · jets · disc, zoom 1,
+  picture 1872x1728; 2 episodes, 12 skips, 0 pops, ghost 1.2, blurry; drag, ambient
+- and 7 more views
+- nearest to the note: episode 13464 on iPad · Chrome 159 · GPU, ended 17:52:23, `22222222222222222` · pebbles ·
+  uhp, 2 skips and 1 pop in 93 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&chart=uhp&print=pebbles&marks=0&v=8_2.1158383276_1.6034897124_1.8270779411&eye=0.756_-0.16_1_0.478
+  . Replay: `node tools/repro-episode.mjs 13464`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797126503000&bucketTo=1797126983000&compact=1&limit=200`
+
+**Class and first measurement, discussion #16.** Switch to each hyperbolic chart and
+compare the filled pebbles with the projected curves immediately. Sweep seven surfaces
+on iPad Chrome and Pixel 10 sizes. The recorded Klein to upper half-plane switch on
+seventeen twos left gaps at 33 of 1,095 sampled points on iPad, before any drag.
+Ten of 21 iPad and six of 21 Pixel views failed the wider test. The standard replay
+drew no motion frames, so the test makes the chart switch itself. No change to
+the renderer in this first step. No physical device was used.
+
+**Built.** The fill now uses the rim’s curve. It keeps the dense points on the outside,
+leaves room for the outline on crowded surfaces and uploads fill and rim transforms
+separately. The tap at his Klein pose now leaves zero gaps at 1,090 points. Across
+42 views there were none at 59,931 points. The sweep included 693 meshes in 126
+patterns, 49 unit tests and 17 browser checks. The moved picture agreed with its
+reopened address on laptop, iPad and Pixel sizes in Chromium. No physical iPad tried.
+
+**Waiting for his look** in iPad Chrome. Open [the Klein view](https://yaroslavvb.github.io/orbiflow/#k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&chart=klein&print=pebbles&marks=0&v=8_0.2832703524_1.7870505417_1.8785864224&eye=0.756_-0.16_1_0.478)
+and tap Upper half-plane before moving the picture.
+
+## Sat 12 Dec 2026, 17:37, spoken · n-1212-173758
+
+> Feedback for Orbiflow. The ghosting I'm noticing in the X visualization is reported in the telemetry, so it should
+> be able to be fixable automatically
+
+**Telemetry**, 17:33 to 17:41 (10 episodes):
+
+- iPad · Chrome 159 · GPU, build `18d7f19` (Orbiflow), on GitHub Pages: `×` · clocks · peirce, zoom 1, picture
+  1872x1728; 10 episodes, 5 skips, 0 pops, ghost 1.45; noop-click, tab, catalog, drag, views-note
+- nearest to the note: episode 13427 on iPad · Chrome 159 · GPU, ended 17:37:58, `×` · clocks · peirce, 0 skips and
+  0 pops in 245 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=x&chart=peirce&print=clocks&v=-0.4382777_-0.070729_-0.1427575_0.8846075_-2.2140282_1.7682036&eye=0.911_-0.206_1_0.686
+  . Replay: `node tools/repro-episode.mjs 13427`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797125638000&bucketTo=1797126118000&compact=1&limit=200`
+
+
+**Built with the generator fix below.** Peirce on × used to leave the marks sharp over
+the moving Clocks. The marks now travel with the exposure. The browser sweep below
+includes ×. It does not establish that every trace of ghosting on his iPad is gone.
+
+**Waiting for his look** in iPad Chrome, [× with Peirce Clocks](https://yaroslavvb.github.io/orbiflow/#k=x&chart=peirce&print=clocks&v=-0.4382777_-0.070729_-0.1427575_0.8846075_-2.2140282_1.7682036&eye=0.911_-0.206_1_0.686).
+
+## Wed 9 Dec 2026, 11:11, spoken · n-1209-111131
+
+> Feedback to [Finchel|Fenshaw and|Fenshiel] Nielsen. looking at [five|FiveThreeTwo|532] scrolling on my computer
+> when the generator is enabled. The generators are exhibiting significant ghosting, but it's not, reported in the
+> telemetry. So the telemetry should also, see when there is ghosting in generators.
+
+**Telemetry**, 11:07 to 11:15 (52 episodes):
+
+- macOS 26 · Chrome 158 · M5 Max, build `a54da76` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `532` · chain · globe, zoom 0.97 to 1, picture 1596x1504; 5 episodes, 0 skips, 63 pops, ghost 1.2; catalog,
+  drag
+- macOS 26 · Chrome 158 · M5 Max, build `a54da76` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `532` · waves · globe, zoom 1; 2 episodes, 0 skips, 0 pops, ghost 1.07; print-menu, drag
+- iPad · Chrome 159 · GPU, build `a54da76` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub Pages:
+  `4222` · jets · disc, zoom 1, picture 1872x1740; 10 episodes, 16 skips, 1 pop; drag
+- macOS 26 · Chrome 158 · M5 Max, build `a54da76` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*632` · waves · plane, zoom 1; 3 episodes, 0 skips, 0 pops, ghost 1.07; print-menu
+- macOS 26 · Chrome 158 · M5 Max, build `a54da76` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*432` · chain · globe, zoom 1, picture 1596x1504; 2 episodes, 0 skips, 8 pops, ghost 1.07; print-menu,
+  play
+- macOS 26 · Chrome 158 · M5 Max, build `a54da76` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*432` · jets · globe, zoom 1, picture 1596x1504; 1 episode, 0 skips, 0 pops; play
+- and 12 more views
+- nearest to the note: episode 7434 on macOS 26 · Chrome 158 · M5 Max, ended 11:11:29, `532` · chain · globe, 0
+  skips and 2 pops in 71 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=532&print=chain&v=-0.000619_-0.088911_0.9960367_0.0023052 . Replay: `node
+  tools/repro-episode.mjs 7434`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796843251000&bucketTo=1796843731000&compact=1&limit=200`
+
+**Class, discussions #19 and #20.** Any generator mark over a moving sphere needs the
+same exposure as its print, including mirrors, glides and cones. Check both chart
+families and each chart, with and without marks. Include a drag immediately after
+a switch and a warmed drag, both signs of motion and the return to a sharp still.
+Check both the shared scroll renderer and the globe's own texture, the pixels as
+well as the reported source of ghosting. Start with × in Peirce and 532 on the globe.
+
+**Built.** For spherical Clocks and Scrolls the page now composes the transparent
+marks with the picture before applying the shutter, including the canvas fallback.
+Voronoi no longer reuses an unmarked texture on the first drag with marks. The
+existing ghost meter can tell when a sharp overlay escapes the shutter. Twelve of
+twelve sampled exposures showed that fault before the fix. The sweep after it found
+zero affected views among 108 in Chromium at laptop, iPad Chrome and Pixel 10 sizes
+(×, 532, ∗532, all four charts of each, three prints). A separate asymmetric stripe
+broadened from 4 to 16 pixels on 12 pixels of travel, on the correct side. No physical
+device checked. The page from 9 December is frozen.
+
+**Waiting for his look** on M5 Chrome, [532 Voronoi with generators](https://yaroslavvb.github.io/orbiflow/#k=532&print=chain&v=-0.000619_-0.088911_0.9960367_0.0023052).
+
+## Sat 12 Dec 2026, 17:51, spoken · n-1212-175146
+
+> Feedback to [Orbiflow.|OrbitFlow.|OrbiFlo.] yeah, I just did some spinning using jets and there's artifacts when
+> I'm spinning quickly
+
+**Telemetry**, 17:47 to 17:55 (30 episodes):
+
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · jets · disc, zoom 1,
+  picture 1872x1728; 2 episodes, 12 skips, 0 pops, ghost 1.2, blurry; drag, ambient
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · chain · disc, zoom 1,
+  picture 1872x1728; 6 episodes, 9 skips, 17 pops, ghost 1.09; print-menu, drag, surface-drag, surface-turn
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · jets · klein, zoom 1,
+  picture 1872x1728; 1 episode, 13 skips, 0 pops, ghost 1.2, blurry; print-menu
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · chain · klein, zoom 1,
+  picture 1872x1728; 1 episode, 0 skips, 0 pops; print-menu
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · scrolls · klein, zoom
+  1, picture 1872x1728; 1 episode, 6 skips, 6 pops; print-menu
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22222222222222222` · pebbles · klein, zoom
+  1, picture 1872x1728; 1 episode, 1 skip, 2 pops; drag
+- and 7 more views
+- nearest to the note: episode 13459 on iPad · Chrome 159 · GPU, ended 17:51:45, `22222222222222222` · jets · disc,
+  11 skips and 0 pops in 717 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&print=jets&v=8_-2.7806842646_1.6002680699_1.8951148136&eye=0.756_-0.16_1_0.478
+  . Replay: `node tools/repro-episode.mjs 13459`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797126466000&bucketTo=1797126946000&compact=1&limit=200`
+
+**Class and fix, discussion #17.** Both directions of turn, drag and coast through the
+shared hyperbolic Jets and Fluid shutter, all three charts, from a small turn to
+seventeen twos moving 175 CSS pixels per frame. The two short tablet passes left
+5.82 pixels between samples at that speed. Where the measured spacing would exceed
+one pixel, a third pass subdivides the intervals up to ten ways. Ordinary frames
+retain their old samples.
+
+With his eleven Pencil drags interpolated on a 60 Hz clock in local Chromium at
+iPad size, ghost frames fell from 29/543 to 0/543. At 35% duration they fell from
+117/358 to 0/358. RGB error against a 576-sample reference fell from 1.409 to 0.326
+on frame 482. In eight alternating runs median and p95 render time on frames over
+30 px rose from 2.9 and 3.8 ms to 3.2 and 4.3 ms. The 74 related tests passed.
+His original episode had 11 skips and no pops in 717 frames. No physical iPad tried.
+
+**Waiting for his look** in iPad Chrome, [spin seventeen twos in Jets](https://yaroslavvb.github.io/orbiflow/#k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&print=jets&v=8_-2.7806842646_1.6002680699_1.8951148136&eye=0.756_-0.16_1_0.478).
+
+## Sat 12 Dec 2026, 18:08, spoken · n-1212-180803
+
+> Feedback to [Orbflow.|RBFlow:|Orbi Flow,] I just opened 3DoT, and, in the Riemann sphere I pressed scroll and
+> there was a little delay before it started scrolling
+
+**Telemetry**, 18:04 to 18:12 (48 episodes):
+
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `3•` · jets · riemann, zoom 1, picture
+  1872x1728; 2 episodes, 18 skips, 3 pops, ghost 0.61, blurry; drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `3•` · jets · logpolar, zoom 1, picture
+  1872x1728; 1 episode, 9 skips, 0 pops, ghost 1.08, blurry; views-note
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `3333` · jets · disc, zoom 1, picture
+  1872x1728; 4 episodes, 34 skips, 1 pop, ghost 1.2; drag, ambient
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞×` · jets · plane, zoom 1, picture
+  1872x1728; 13 episodes, 39 skips, 0 pops, blurry; catalog, paint, print-menu, tc, ambient
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞×` · chain · plane, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; print-menu
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞×` · drops · plane, zoom 1, picture
+  1872x1728; 1 episode, 0 skips, 0 pops; print-menu
+- and 7 more views
+- nearest to the note: episode 13504 on iPad · Chrome 159 · GPU, ended 18:08:07, `3•` · jets · riemann, 7 skips and
+  2 pops in 725 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=3.&chart=riemann&print=jets&v=2.4861316_-3.7814217_1.3669995 . Replay:
+  `node tools/repro-episode.mjs 13504`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797127443000&bucketTo=1797127923000&compact=1&limit=200`
+
+**Class and fix, discussion #15.** Start a camera move from rest after switching
+prints or charts. Count from the first move or Play to submission of the first
+changed frame. A tap or an idle Jets draw does not qualify. This measures submission,
+not presentation on glass. The old 315.4 ms gap in his episode did not separate
+those times. In WebKit a first touch took 207 ms including 146 ms waiting for the
+shader link. First Play took 180 ms including 114 ms of linking. A projected
+Euclidean chart now links the shutter on opening and warms a clipped patch behind
+the sharp pass. Alternating warm-cache touches on the same machine took 12, 4, 17,
+10 ms in order, with the link wait present only on the two original runs.
+
+The 177 focused tests passed. Both Chromium and WebKit at his iPad Chrome size
+detected all 23 starts, across all three geometries, touch, pen, mouse, wheel,
+Play and a static print. The physical iPad was not tried. These trials cannot
+attribute all of the gap in episode 13504 to the shader.
+
+### Checks across discussions #15–20
+
+- 0. Swept the classes above, including other charts, inputs and prints.
+- 1. Covered both spherical chart families and every hyperbolic chart.
+- 2. Drag, wheel, Play and stationary taps kept their camera behavior.
+- 3. Compared the shutter to dense exposure and tested marks in its input.
+- 4. Measured travel in CSS pixels and compared rim locations with visible fills.
+- 5. Reopened moved Pebbles pictures and compared the pixels.
+- 6. Measured the first changed frame separately from touch down.
+- 7. Checked stills, warmup, first motion and the return to rest.
+- 8. Measured the extra fast-turn cost and kept ordinary frames on the shorter path.
+- 10. Read the painted count, measured a changed draw and sampled actual rim pixels.
+- 11. Reviewed 162 stills at the nine Chromium sizes in both themes. Physical
+  confirmation and same-view telemetry on the new build remain pending.
+
+**Waiting for his look** in iPad Chrome. Start moving [3• Riemann Jets](https://yaroslavvb.github.io/orbiflow/#k=3.&chart=riemann&print=jets&v=2.4861316_-3.7814217_1.3669995).

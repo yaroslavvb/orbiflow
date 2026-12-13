@@ -371,6 +371,7 @@ export function createPlayController(deps) {
   let held = null;
   const isOn = () => !!held || (!!play && play.kind === 'go');
   const seen = () => { const m = deps.getModel(); return !!m && m.kind !== 'B' && deps.isShown2() && !deps.isDecomposing() && !(deps.isCovered && deps.isCovered()); };
+  let printPaused = false;                              // (the print itself held still: Space, pausePattern)
   let lastPlayHeading = null;
   let lastStoppedLine = null;
   const playViewKey = (m) => {
@@ -1152,6 +1153,29 @@ export function createPlayController(deps) {
     return false;
   }
 
+  const canPlay = () => !deps.isStill() && seen();
+
+  function setPrintPaused(on, time) {
+    if (printPaused === !!on && (!on || time === undefined)) return;
+    printPaused = !!on;
+    deps.onPrintPause?.(printPaused, time);
+  }
+
+  // Sat 12 Dec, 16:25 and 17:24. Space stops the ride first, like Pause.
+  // Once at rest it can hold the animation too. Only Play starts them again.
+  function pausePattern() {
+    if (!canPlay()) return;
+    if (play) {
+      if (play.kind === 'go') goOn(false);
+      else stopPlay();
+      return;
+    }
+    if (printPaused || !deps.isAnimatedPrint?.()) return;
+    setPrintPaused(true);
+    deps.address();
+    deps.getSkipLog()?.recordEvent?.('print-pause', { to: 'on' });
+  }
+
   function goOn(on = !isOn(), until = Infinity, speed = 0) {
     if (!on) {
       if (isOn()) {
@@ -1162,7 +1186,9 @@ export function createPlayController(deps) {
       return false;
     }
     const m = deps.getModel();
-    if (deps.isStill() || !seen()) return false;
+    if (!canPlay()) return false;
+    const startedAt = performance.now();
+    setPrintPaused(false);
     stopPlay();
     deps.clearGlide();
     deps.unslide();
@@ -1247,7 +1273,7 @@ export function createPlayController(deps) {
     }
     lastPlayHeading = { viewKey: nextViewKey, viewSigAtStop: null, dirDeg, hadDrag: false };
     if (sl && typeof sl.recordEvent === 'function') {
-      sl.recordEvent('play', { to: 'on', v: Number(play.v.toFixed(3)), ...(dirDeg !== null ? { dirDeg } : {}) });
+      sl.recordEvent('play', { to: 'on', startedAt, v: Number(play.v.toFixed(3)), ...(dirDeg !== null ? { dirDeg } : {}) });
     } else if (sl) sl.recordAction('play');
     syncGo();
     deps.address();
@@ -1459,6 +1485,7 @@ export function createPlayController(deps) {
 
   return {
     getPlay: () => play,
+    pausePattern, setPrintPaused, isPrintPaused: () => printPaused,
     clearPlay: () => { play = null; held = null; lastStoppedLine = null; },
     /** Play is on: it goes, or it waits for the pattern to be in sight. */
     isOn,

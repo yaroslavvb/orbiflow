@@ -1977,7 +1977,10 @@ section('the print is chosen from a list: prints and cuts', async () => {
     if (k === 'jets') { await L.waitForFunction(() => window.orbiflow.fluid().ready && !!window.orbiflow.jets()); await L.evaluate(() => window.orbiflow.jetsStep(120)); await waitFrames(L, 2); }
     // (and the Ripples, which have a renderer of their own: two seconds on, the first pebble's rings are well out)
     if (k === 'waves') { await L.waitForFunction(() => !!window.orbiflow.waves().on); await L.evaluate(() => window.orbiflow.jetsStep(120)); await waitFrames(L, 2); }
+    // Sample Clocks partway through the fill. At full fill they match Scrolls by design.
+    if (k === 'clocks') await L.evaluate(() => window.orbiflow.clocks(0.25));
     await snap(L, 'pr_' + k);
+    if (k === 'clocks') await L.evaluate(() => window.orbiflow.clocks(null));
     const s = await state(L), good = s.print === k && new RegExp('&print=' + k + '(&|$)').test(s.address) && (k === 'commas' || !s.pane) && (await inked(L, 'c2')) > 6 && (await checkedPrint(L)) === entryOf(k);
     glUsed[k] = !!s.chainGL;
     if (!good) { allDrawn = false; why += ` ${k}: ${s.print}, ${s.address}`; }
@@ -2099,6 +2102,163 @@ section('his note of Sun 6 Dec 2026, 00:07: the Cut button is gray where no cut 
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
 }, 8);
 
+section('Scrolls use the Clocks layout and stay full (Sat 12 Dec, 16:33)', async () => {
+  const { makeModel } = await import('../src/model.js');
+  const { sphereSubtype, sphereChartsFor } = await import('../src/sphere-chart.js');
+  const { euclidSubtype, euclidChartsFor } = await import('../src/euclid-chart.js');
+  // All charts of each geometry and both spherical families. Compare the whole
+  // picture to Clocks at half a period, when its band is full from end to end.
+  const charts = m => m.kind === 'S' ? sphereChartsFor(sphereSubtype(m))
+    : m.kind === 'E' ? euclidChartsFor(euclidSubtype(m)) : CHART.CHARTS;
+  for (const device of pickDevices('ipad-chrome,pixel-10')) {
+    const { ctx, page: p } = await openBare(contextOf(device, { colorScheme: device.touch && device.viewport.width < 600 ? 'light' : 'dark' }),
+      'k=22&print=clocks&v=-0.1983554_0.1370977_-0.0997313_0.9653564&eye=-0.443_0.316_1_0.468');
+    const bad = [];
+    let count = 0;
+    for (const sig of ['22', '*532', '4*2', 'ii', '*4.', '23i', 'ff', 'o2']) {
+      for (const chart of charts(makeModel(sig))) {
+        if (count++) {
+          await p.evaluate(h => { location.hash = h; }, `k=${sig}&print=clocks&chart=${chart}&marks=0`);
+          await p.waitForFunction(c => window.orbiflow.state().chart === c && window.orbiflow.state().print === 'clocks', chart);
+        }
+        await rest(p);
+        const full = await p.evaluate(() => {
+          const a = window.orbiflow;
+          return a.clocks(a.clocks().period / 2);
+        });
+        await snap(p, 'filled');
+        await p.evaluate(() => { window.orbiflow.clocks(null); window.orbiflow.setPrint('scrolls'); });
+        await rest(p);
+        const now = await p.evaluate(() => ({ s: window.orbiflow.state(), layout: window.orbiflow.clocks() }));
+        await snap(p, 'staticScrolls');
+        const changed = await diff(p, 'filled', 'staticScrolls');
+        await waitFrames(p, 4);
+        await snap(p, 'later');
+        const drift = await diff(p, 'staticScrolls', 'later');
+        // Cached Clocks layers and a single Scrolls pass can round a few edge
+        // pixels differently (0.05% on Peirce at phone size). Positions and
+        // sizes must match exactly, with zero drift between static frames.
+        if (!(now.s.print === 'scrolls' && now.s.chart === chart && now.layout.still && now.layout.on &&
+            full.drawn > 0 && now.layout.drawn === full.drawn && JSON.stringify(now.layout.at) === JSON.stringify(full.at) &&
+            changed <= 0.001 && drift === 0)) bad.push(`${sig}/${chart}: ${full.drawn}→${now.layout.drawn}, changed ${(100 * changed).toFixed(2)}%, drift ${drift}`);
+      }
+    }
+    ok(!bad.length, `${device.id} – Scrolls match the filled Clocks in place, size and ink across ${count} views and stay still`, bad.join(', '));
+    // An assignment with both colours and time offsets is dormant in Scrolls.
+    const tc = 'c2.0.1.0_t2.1.0.1';
+    await p.evaluate(t => { location.hash = 'k=*632&print=clocks&marks=0&tc=' + t; }, tc);
+    await p.waitForFunction(() => window.orbiflow.state().print === 'clocks' && window.orbiflow.clocks().index === 4);
+    const assignment = () => p.evaluate(() => {
+      const f = window.orbiflow, c = f.clocks(), s = f.state();
+      return { print: s.print, active: f.tc().text, link: new URLSearchParams(s.address).get('tc'),
+        key: !document.getElementById('print-tc').hidden, still: c.still, count: c.classes.length,
+        phases: [...new Set(c.classes.map(k => k.phase))], inks: new Set(c.classes.map(k => k.colour)).size };
+    });
+    const before = await assignment();
+    await pickPrint(p, 'scrolls'); await rest(p);
+    const plain = await assignment();
+    await pickPrint(p, 'clocks'); await rest(p);
+    const after = await assignment();
+    const assigned = a => a.print === 'clocks' && a.key && !a.still && a.link === tc && a.active === tc &&
+      a.count === 4 && a.inks === 2 && a.phases.length === 2 && Math.abs(Math.abs(a.phases[0] - a.phases[1]) - 0.5) < 1e-6;
+    ok(assigned(before) && assigned(after) && plain.print === 'scrolls' && plain.still && !plain.key &&
+      !plain.link && !plain.active && plain.count === 1 && plain.phases[0] === 0.5,
+      `${device.id} – Scrolls stays full in one ink and Clocks recovers both inks and half-period offsets`,
+      `(${before.count} → ${plain.count} → ${after.count} kinds of copy)`);
+    // These rosettes exceed the fluid shader's limit. Scrolls still has one copy per wedge.
+    for (const sig of ['*7.', '.14.']) {
+      await p.evaluate(h => { location.hash = h; }, 'k=' + sig + '&print=scrolls&marks=0');
+      await waitFrames(p, 3);
+      await rest(p);
+      const a = await p.evaluate(() => window.orbiflow.clocks());
+      ok(a.still && a.drawn === 14 && (await inked(p, 'c2')) > 6, `${device.id} – ${sig} has all fourteen scrolls without a fluid domain`, `(${a.drawn} drawn)`);
+    }
+    await ctx.close();
+  }
+}, 20);
+section('Pebbles meet their curved rims after a chart change (Sat 12 Dec, 17:52)', async () => {
+  const { subdivideH2 } = await import('../src/smooth.js');
+  const { COLORS } = await import('../src/signature.js');
+  const palette = COLORS.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+  // At the projected points of the curved edge, look across its normal for the
+  // fill in the actual picture. The line is at most 1.5 CSS px wide. Allow 2 px
+  // for it and its antialiasing. Either hand of a mirror copy can be inside.
+  const gaps = async page => {
+    const { g, copies, rims } = await page.evaluate(() => {
+      const o = window.orbiflow, sc = o.scene();
+      return { g: o.disc.hypGeom(), copies: sc.cones.concat(sc.rims).map(c => [c.f, c.T]),
+        rims: o.collar().map(c => {
+          const p = c?.find(s => s.look === 'edge');
+          return p && { poly: p, open: p.open, prev: p.prev, next: p.next };
+        }) };
+    });
+    const pts = rims.map(r => r && subdivideH2(Object.assign(r.poly, { open: r.open, prev: r.prev, next: r.next })).pts);
+    const probes = [];
+    for (const [f, T] of copies) {
+      if (!pts[f]) continue;
+      const rim = pts[f].map(pt => CHART.project(g, HY.apply(T, pt)));
+      const n = rim.length, skip = rims[f].open ? 1 : 0;
+      for (let i = skip; i < n - skip; i++) {
+        const [x, y, k] = rim[i];
+        // Leave out the compressed fringe and the very small copies there.
+        if (!(k > 48 && x > 4 && y > 4 && x < g.W - 4 && y < g.H - 4)) continue;
+        const a = rim[(i + n - 1) % n], b = rim[(i + 1) % n];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+        if (len >= 1) probes.push([x, y, -dy / len, dx / len, f % palette.length]);
+      }
+    }
+    return page.evaluate(({ probes, palette, width }) => {
+      const { w, data } = window.orbiflow.shot(), scale = w / width;
+      let missed = 0;
+      for (const [x, y, nx, ny, f] of probes) {
+        const c = palette[f];
+        const ink = t => {
+          const i = 4 * (Math.floor((x + t * nx) * scale) + w * Math.floor((y + t * ny) * scale));
+          return Math.abs(data[i] - c[0]) + Math.abs(data[i + 1] - c[1]) + Math.abs(data[i + 2] - c[2]) < 40;
+        };
+        if (!ink(-1) && !ink(1) && !ink(-2) && !ink(2)) missed++;
+      }
+      return { missed, count: probes.length };
+    }, { probes, palette, width: g.W });
+  };
+
+  // Episode 13464 began here, before the hand moved. The address at
+  // the end of the episode has a different view and already says uhp.
+  const entry = 'k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&chart=klein&print=pebbles&marks=0&v=8_0.2832703524_1.7870505417_1.8785864224&eye=0.756_-0.16_1_0.478';
+  for (const device of pickDevices('ipad-chrome,pixel-10')) {
+    const { ctx, page: p } = await openBare(contextOf(device), entry);
+    await rest(p);
+    await p.tap('#views-key');
+    await p.tap('.views-row[data-view="uhp"]');
+    await rest(p);
+    const first = await gaps(p);
+    ok((await state(p)).chart === 'uhp' && first.count > 100 && first.missed === 0,
+      `${device.id} – the seventeen twos fill to their rims straight from Klein to the half plane`,
+      `(${first.missed} gaps at ${first.count} points)`);
+
+    // The half plane uses the direct mesh here. Exercise the same mesh in
+    // every chart, even where the default would use the cached domain.
+    await p.evaluate(() => window.orbiflow.flags.set({ 'domain.gl': false }));
+    const bad = [];
+    let views = 0, total = 0;
+    for (const sig of ['2'.repeat(17), '2'.repeat(24), '234567', '*222222222', '3333', '23i', 'o2']) {
+      for (const chart of CHART.CHARTS) {
+        const h = sig.length === 17 ? entry.replace('chart=klein', 'chart=' + chart)
+          : `k=${sig}&print=pebbles&marks=0&chart=${chart}`;
+        await p.evaluate(h => { location.hash = h; }, h);
+        await p.waitForFunction(c => window.orbiflow.state().chart === c, chart);
+        await rest(p);
+        const a = await gaps(p);
+        views++; total += a.count;
+        if (a.count < 50 || a.missed > 0) bad.push(`${sig}/${chart} ${a.missed}/${a.count}`);
+      }
+    }
+    ok(!bad.length, `${device.id} – Pebbles fill to the curve across ${views} views with cones, mirrors, a cusp and a handle`,
+      bad.length ? bad.join(', ') : `(${total} rim points)`);
+    await ctx.close();
+  }
+}, 15);
+
 section('the prints of figures: Scrolls, Pinwheels, Commas', async () => {
   const STYLES = ['scrolls', 'pinwheels', 'drops'];
   const GROUND = { dark: '#172220', light: '#f3faf8' }, EDGE = { dark: '#0c1211', light: '#1d1d24' };
@@ -2120,16 +2280,23 @@ section('the prints of figures: Scrolls, Pinwheels, Commas', async () => {
     await rest(page);
   };
 
-  // -- chosen from the list, on a surface of the hyperbolic plane, by night: drawn by the page itself, in the
-  // features' colours, each figure with its dark edge, on the theme's ground
-  const { ctx, page: P } = await open({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' }, 'k=2345&print=chain&marks=0', true, true);
+  // Scrolls now fills the Clocks' bands. The other two still sit on features.
+  const { ctx, page: P } = await open(contextOf(pickDevices('laptop')[0]), 'k=2345&print=chain&marks=0', true, true);
   await rest(P);
   const seen = {};
   for (const k of STYLES) {
     await pickPrint(P, k); await P.waitForFunction((k) => window.orbiflow.state().print === k && !window.orbiflow.state().moving, k, { timeout: 15000 }).catch(() => null); await rest(P);
     const st = await state(P), f = await figs(P);
     const cols = f ? f.colors : [];
-    const t = await tally(P, [GROUND.dark, ...cols, ...cols.map((c) => mix(c, EDGE.dark, 0.62))]);
+    const t = k === 'scrolls' ? null : await tally(P, [GROUND.dark, ...cols, ...cols.map((c) => mix(c, EDGE.dark, 0.62))]);
+    if (k === 'scrolls') {
+      const layout = await P.evaluate(() => window.orbiflow.clocks());
+      const fill = await tally(P, [toHex(layout.classes[0]?.ink || [0, 0, 0])]);
+      ok(st.dark && layout.on && layout.still && layout.drawn > 20 && layout.classes.length === 1 &&
+        layout.classes[0].phase === 0.5 && fill.n[0] > 0.05 * fill.all,
+        '2345 by night, static Scrolls covers the picture with full bands in the Clocks ink',
+        `(${layout.drawn} scrolls, ${fill.n[0]} of ${fill.all} pixels in the ink)`);
+    }
     seen[k] = { st, f, t, ticked: await checkedPrint(P), stats: await P.evaluate(() => window.orbiflow.commaStats()) };
     await snap(P, 'fig_' + k);
   }
@@ -2137,12 +2304,13 @@ section('the prints of figures: Scrolls, Pinwheels, Commas', async () => {
     const bad = [];
     for (const k of STYLES) {
       const { st, f, t, ticked, stats } = seen[k], n = f ? f.colors.length : 0;
-      const fills = t.n.slice(1, 1 + n), edges = t.n.slice(1 + n);
       if (!(st.print === k && new RegExp('&print=' + k + '(&|$)').test(st.address) && !st.pane && ticked === k)) bad.push(`${k}: print ${st.print}, pane ${st.pane}, ticked ${ticked}, ${st.address}`);
-      else if (!(n === 4 && fills.every((v) => v > 400) && edges.every((v) => v > 60) && t.n[0] > 0.2 * t.all && (stats.round + stats.plain > 20 || st.chainGL))) bad.push(`${k}: of ${t.all} pixels the ground has ${t.n[0]}, the four figures ${fills.join(' ')}, their edges ${edges.join(' ')}; ${stats.round} + ${stats.plain} figures drawn`);
+      if (k === 'scrolls') continue;
+      const fills = t.n.slice(1, 1 + n), edges = t.n.slice(1 + n);
+      if (!(n === 4 && fills.every((v) => v > 400) && edges.every((v) => v > 60) && t.n[0] > 0.2 * t.all && (stats.round + stats.plain > 20 || st.chainGL))) bad.push(`${k}: of ${t.all} pixels the ground has ${t.n[0]}, the four figures ${fills.join(' ')}, their edges ${edges.join(' ')}; ${stats.round} + ${stats.plain} figures drawn`);
     }
-    ok(bad.length === 0, 'Scrolls and Commas are in the list, and the Pinwheels, which left it on Sun 6 Dec 2026, are set as an address that names them sets them; each, on 2345 by night, is drawn by the page itself (the pane of "Two features, two handles" is not asked), each feature\'s figures in the feature\'s own colour with a dark edge round them, on the dark ground; the entry is ticked and the address names the print',
-      bad.length ? `(${bad.join('; ')})` : `(Scrolls: ground ${seen.scrolls.t.n[0]} px, figures ${seen.scrolls.t.n.slice(1, 5).join(' ')}, edges ${seen.scrolls.t.n.slice(5).join(' ')})`);
+    ok(bad.length === 0, 'Scrolls, Pinwheels and Commas on 2345 each have a ticked entry and address. Pinwheels and Commas keep all four feature colours and dark edges',
+      bad.join(', '));
     const d1 = await diff(P, 'fig_scrolls', 'fig_pinwheels'), d2 = await diff(P, 'fig_scrolls', 'fig_drops'), d3 = await diff(P, 'fig_pinwheels', 'fig_drops');
     ok(Math.min(d1, d2, d3) > 0.03, 'the three are three pictures', `(${(100 * d1).toFixed(1)}, ${(100 * d2).toFixed(1)} and ${(100 * d3).toFixed(1)} % of the pixels differ)`);
     // (his note of Sun 6 Dec 2026, 15:52: "Get rid of the pinwheels category. It's not that informative". The print
@@ -2176,17 +2344,18 @@ section('the prints of figures: Scrolls, Pinwheels, Commas', async () => {
       const st = await state(P), f = await figs(P), ink = await inked(P, 'c2');
       looked++;
       if (!(st.sig === sig && st.print === k && !st.pane && ink > 6 && new RegExp('(^|&)print=' + k + '(&|$)').test(st.address) && (await checkedPrint(P)) === k)) bad.push(`${typed} in ${k}: ${st.sig} in ${st.print}, pane ${st.pane}, ${ink} inks`);
+      if (k !== 'scrolls' && !f) bad.push(`${typed} in ${k} lacks feature geometry`);
       if (f && f.meeting.length) meet.push(`${typed} in ${k}: ${f.meeting.map((v) => `${v.a}~${v.b} ${v.need.toFixed(2)} over ${v.have.toFixed(2)}`).join(', ')}`);
     }
     ok(bad.length === 0, 'each of the three is drawn by the page itself on every kind of surface: with cone points, a cusp, mirrors and corners, a corner at infinity, handles, flat, a frieze, a rosette, a sphere', bad.length ? `(${bad.join('; ')})` : `(${looked} pictures)`);
-    ok(meet.length === 0, 'and on none of them do two figures\' discs meet as the surface opens (a figure keeps within its disc)', meet.length ? `(${meet.join('; ')})` : '');
+    ok(meet.length === 0, 'Pinwheels and Commas each keep their feature discs disjoint as the surface opens', meet.length ? `(${meet.join('; ')})` : '');
   }
 
   // -- flat surfaces are laid by other code (euclidean.js): the dark edges are there too
   {
     const bad = [];
     for (const [typed, sig] of [['442', '442'], ['*632', '*632'], ['ii', '∞∞']]) {
-      await go(P, `k=${typed}&print=scrolls&marks=0`, sig, 'scrolls');
+      await go(P, `k=${typed}&print=drops&marks=0`, sig, 'drops');
       const f = await figs(P), cols = f ? f.colors : [];
       const t = await tally(P, [GROUND.dark, ...cols, ...cols.map((c) => mix(c, EDGE.dark, 0.62))]);
       const fills = t.n.slice(1, 1 + cols.length), edges = t.n.slice(1 + cols.length);
@@ -2195,41 +2364,50 @@ section('the prints of figures: Scrolls, Pinwheels, Commas', async () => {
     ok(bad.length === 0, 'on a flat surface with cone points (442), a polygon of mirrors in the plane (*632) and a frieze (∞∞), every feature\'s figures have their dark edge too', bad.length ? `(${bad.join('; ')})` : '');
   }
 
-  // -- o2, where the commas lie on each other: an end's figure is slid along its waist, and the three are fitted
+  // -- o2, where the old commas lie on each other: an end's figure is slid along its waist, and the three are fitted
   {
-    await go(P, 'k=o2&print=scrolls&marks=0', 'o2', 'scrolls');
+    await go(P, 'k=o2&print=drops&marks=0', 'o2', 'drops');
     const a = await figs(P);
-    await snap(P, 'o2_s');
+    await snap(P, 'o2_d');
     await P.evaluate(() => window.orbiflow.setPrint('commas')); await P.waitForFunction(() => window.orbiflow.state().print === 'commas'); await rest(P);
     const b = await figs(P);
-    await P.evaluate(() => window.orbiflow.setPrint('scrolls')); await P.waitForFunction(() => window.orbiflow.state().print === 'scrolls'); await rest(P);
+    await P.evaluate(() => window.orbiflow.setPrint('drops')); await P.waitForFunction(() => window.orbiflow.state().print === 'drops'); await rest(P);
     const c = await figs(P);
-    await snap(P, 'o2_s2');
-    const back = await diff(P, 'o2_s', 'o2_s2');
+    await snap(P, 'o2_d2');
+    const back = await diff(P, 'o2_d', 'o2_d2');
     const slid = a.shift.filter((s) => Math.abs(s) > 1e-9).length;
     ok(a.meeting.length === 0 && slid >= 1 && a.shift.every((s, i) => !s || a.kinds[i] === 'port') && a.size.every((s) => s > 0.4 && s <= 0.9) && b.print === 'commas' && b.shift.every((s) => s === 0) && b.meeting.length >= 1 && b.meeting[0].have < 0.6 * b.meeting[0].need && JSON.stringify(c.shift) === JSON.stringify(a.shift) && back < 0.002,
-      'o2: the figure of an end of the handle stood right under the cone point (the old commas still lie on each other there); in Scrolls it is slid along its waist to where it has room and the three figures are fitted to each other, and coming back to the print gives the same picture',
-      `(Scrolls: slid ${a.shift.map((s) => s.toFixed(2)).join(' ')}, sizes ${a.size.map((s) => s.toFixed(2)).join(' ')}, ${a.meeting.length} pairs meeting; the old commas: ${b.meeting.length} pairs, the worst ${b.meeting[0] ? b.meeting[0].have.toFixed(2) + ' apart for ' + b.meeting[0].need.toFixed(2) : '-'}; back in Scrolls ${(100 * back).toFixed(3)} % of the pixels differ)`);
+      'o2: the figure of an end of the handle stood right under the cone point (the old commas still lie on each other there); in edged Commas it is slid along its waist to where it has room and the three figures are fitted to each other, and coming back to the print gives the same picture',
+      `(edged Commas: slid ${a.shift.map((s) => s.toFixed(2)).join(' ')}, sizes ${a.size.map((s) => s.toFixed(2)).join(' ')}, ${a.meeting.length} pairs meeting; the old commas: ${b.meeting.length} pairs, the worst ${b.meeting[0] ? b.meeting[0].have.toFixed(2) + ' apart for ' + b.meeting[0].need.toFixed(2) : '-'}; back in edged Commas ${(100 * back).toFixed(3)} % of the pixels differ)`);
   }
 
   // -- 2D fallback vs WebGL: the same figures, edges and all
   {
-    await go(P, 'k=3333&print=scrolls&marks=0', '3333', 'scrolls');
+    await go(P, 'k=3333&print=drops&marks=0', '3333', 'drops');
     const f = await figs(P), cols = [GROUND.dark, ...f.colors, ...f.colors.map((c) => mix(c, EDGE.dark, 0.62))];
-    await P.evaluate(() => { window.orbiflow.flags.set({ 'commas.glRest': false }); window.orbiflow.setPrint('chain'); }); await rest(P);
-    await P.evaluate(() => window.orbiflow.setPrint('scrolls')); await P.waitForFunction(() => window.orbiflow.state().print === 'scrolls'); await rest(P);
-    const t2 = await tally(P, cols), s2 = await P.evaluate(() => window.orbiflow.commaStats());
-    // (compare 2D baseline against the default WebGL path; switching away and back forces a full redraw)
-    await P.evaluate(() => { window.orbiflow.flags.set({ 'commas.glRest': true }); window.orbiflow.setPrint('chain'); }); await rest(P);
-    await P.evaluate(() => window.orbiflow.setPrint('scrolls')); await P.waitForFunction(() => window.orbiflow.state().print === 'scrolls'); await rest(P);
+    // Disabling commas.glRest alone still allows the domain shader to draw
+    // the figures. Open the same address without WebGL2 for a true 2D baseline.
+    const fallback = await ctx.newPage();
+    fallback.on('pageerror', (e) => errors.push(e.message));
+    await fallback.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind === 'webgl2' ? null : get.call(this, kind, ...args);
+      };
+    });
+    await fallback.goto(P.url());
+    await fallback.waitForFunction(() => window.orbiflow?.state().print === 'drops');
+    await rest(fallback);
+    const t2 = await tally(fallback, cols), s2 = await fallback.evaluate(() => window.orbiflow.commaStats());
+    await fallback.close();
     const tg = await tally(P, cols), sg = await P.evaluate(() => window.orbiflow.commaStats());
-    await P.evaluate(() => { window.orbiflow.flags.set({ 'commas.glRest': undefined }); window.orbiflow.setPrint('chain'); }); await rest(P);
     const fills2 = t2.n.slice(1, 5), fillsG = tg.n.slice(1, 5), edges2 = t2.n.slice(5), edgesG = tg.n.slice(5);
-    const gl = sg.round + sg.plain === 0 && s2.round + s2.plain > 20;
-    if (!gl) { unjudged++; emit(`n/a  in motion the figures are painted in WebGL: as much of each colour as at rest, and the dark edges with them  (not judged: this browser painted them in 2D, ${sg.round} + ${sg.plain})`); }
-    else ok(fillsG.every((v, i) => v > 0.6 * fills2[i] && v < 1.6 * fills2[i]) && edgesG.every((v, i) => v > 0.3 * edges2[i]) && tg.n[0] > 0.85 * t2.n[0],
-      'in motion the figures are painted in WebGL: as much of each colour as at rest, and the dark edges with them',
-      `(at rest: figures ${fills2.join(' ')}, edges ${edges2.join(' ')}; by the WebGL path: figures ${fillsG.join(' ')}, edges ${edgesG.join(' ')})`);
+    ok(s2.round + s2.plain > 20 && fills2.every(v => v > 400) && edges2.every(v => v > 60),
+      'without WebGL2 all four colours and their edges appear in 2D', `(${s2.round} + ${s2.plain} figures)`);
+    if (!(await state(P)).chainGL) { unjudged++; emit('n/a  this browser drew the figures without WebGL2'); }
+    else ok(sg.round + sg.plain === 0 && fillsG.every((v, i) => v > 0.6 * fills2[i] && v < 1.6 * fills2[i]) && edgesG.every((v, i) => v > 0.3 * edges2[i]) && tg.n[0] > 0.85 * t2.n[0],
+      'WebGL paints the same four figure colours and dark edges as the 2D fallback',
+      `(2D figures ${fills2.join(' ')}, edges ${edges2.join(' ')}; WebGL figures ${fillsG.join(' ')}, edges ${edgesG.join(' ')})`);
   }
 
   // -- an old address still shows the old commas, pale green in the pane, under the entry Commas; picked from the
@@ -6785,6 +6963,101 @@ section('a large cell is as sharp at its ends as in its middle: seventeen 2s at 
     await sc.close();
   }
 }, 4);
+
+// Sat 12 Dec 2026, 16:25 and 17:24 (n-1212-162545). “If I'm rotating, space pauses it, and when
+// it's already paused, space pauses the animations.” Test the two iPad views and every print that
+// can play, including the ones reachable by an address. Read the print's own time across frames.
+section('Space pauses Play, then the print', async () => {
+  const read = (pg) => pg.evaluate(() => {
+    const f = window.orbiflow, s = f.state(), addr = new URLSearchParams(s.address);
+    const t = s.print === 'clocks' ? f.clocks().t : s.print === 'waves' ? f.waves().t
+      : s.print === 'jets' ? f.jets()?.clock : s.print === 'fluid' ? f.fluid().stepCount : null;
+    const key = document.getElementById('go2').getAttribute('aria-pressed');
+    return {
+      print: s.print, t, frozen: addr.get('paused') === '1', held: !!s.printPaused,
+      playing: f.play()?.kind === 'go' && key === 'true' && addr.get('play') === '1',
+      stopped: !f.play() && key === 'false' && !addr.has('play'),
+    };
+  });
+  const watch = async (pg, frozen) => {
+    await waitFrames(pg, 3);
+    const a = await read(pg);
+    await waitFrames(pg, 12);
+    const b = await read(pg);
+    return [a, b].every(s => s.stopped && s.frozen === frozen && s.held === frozen)
+      && Number.isFinite(a.t) && Number.isFinite(b.t) && (a.t === b.t) === frozen;
+  };
+  const reopen = async (pg) => {
+    const { print, t } = await read(pg);
+    await pg.reload();
+    await pg.waitForFunction(k => Number.isFinite(window.orbiflow?.[k]().t), print);
+    const paused = await read(pg);
+    await pg.keyboard.press('Space');
+    ok(paused.frozen && paused.print === print && Math.abs(paused.t - t) < 1e-6 && await watch(pg, true),
+      `${print === 'clocks' ? 'Clocks' : 'Ripples'} reopen at the held instant and another Space leaves them paused`, `(${t} → ${paused.t} s)`);
+  };
+  const go = (pg) => pg.waitForFunction(() => window.orbiflow.play()?.done > 0, null, { timeout: 10000 });
+  const ipad = contextOf(pickDevices('ipad-chrome')[0]);
+  { // Episode 13185, Clocks in the half-plane. A held key repeats before keyup.
+    const { page, ctx } = await openBare(ipad, 'k=22222222222222222&p=f0-f1-c1.c1-f2-c2.f3-f4-c3.c2-c3-c4.f5-f6-c5.c5-f7-c6.f8-f9-c7.c7-f10-c8.c6-c8-c9.f11-f12-c10.c10-f13-c11.f14-f15-c12.c12-f16-c13.c11-c13-c14.c4-c9-c14&c=3.42749_0_0/5.32696_0_0/3.42749_0_0/7.15_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0/3.42749_0_0/5.32696_0_0/3.42749_0_0/5.32696_0_0/7.63296_0_0&chart=uhp&print=clocks&v=8_-2.8922207339_2.1541620864_-2.0140354082&eye=-0.443_0.316_1_0.468&play=1');
+    await go(page);
+    await page.keyboard.down('Space'); await page.keyboard.down('Space'); await page.keyboard.up('Space');
+    ok(await watch(page, false), 'iPad, seventeen 2s in the half-plane, holding Space stops Play once and the Clocks still run');
+    await page.keyboard.press('Space');
+    ok(await watch(page, true), 'the next Space stops the Clocks');
+    await reopen(page);
+    await ctx.close();
+  }
+  { // Episode 13387, Ripples already at rest on the globe.
+    const { page, ctx } = await openBare(ipad, 'k=532&print=waves&marks=0&v=0.8205174_-0.5676219_-0.0673223_0.0049221&eye=-0.536_-0.163_1_1.069');
+    await page.waitForFunction(() => window.orbiflow.waves().t > 0);
+    await page.keyboard.press('Space');
+    ok(await watch(page, true), 'iPad, 532 at rest, Space stops the Ripples');
+    await reopen(page);
+    await page.tap('#go2'); await go(page);
+    const a = await read(page);
+    await waitFrames(page, 12);
+    const b = await read(page);
+    ok(a.playing && !a.frozen && a.t !== b.t, 'Play restarts both the turn and the Ripples');
+    await page.tap('#go2');
+    ok(await watch(page, false), 'the Pause button stops just the turn');
+    await ctx.close();
+  }
+  const laptop = contextOf(pickDevices('laptop')[0]);
+  {
+    const { page, ctx } = await openBare(laptop, 'k=2345&print=chain');
+    for (const print of (await state(page)).prints) {
+      await page.evaluate((p) => window.orbiflow.setPrint(p), print);
+      await page.click('#go2'); await go(page);
+      const started = await read(page);
+      await page.keyboard.press('Space');
+      const first = await read(page);
+      const animated = started.t !== null;
+      const stillRunning = !animated || await watch(page, false);
+      await page.keyboard.press('Space');
+      const second = await read(page);
+      ok(started.print === print && started.playing && !started.frozen && first.stopped && !first.frozen
+        && stillRunning && second.stopped && (animated ? await watch(page, true) : !second.frozen),
+        `laptop, ${print}, Space with Play focused stops rotation and a second press ${animated ? 'freezes the print' : 'keeps it still'}`,
+        `(Play ${first.playing} then ${second.playing}, paused ${first.frozen} then ${second.frozen})`);
+      if (second.playing) await page.click('#go2');
+    }
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await openBare(laptop, 'k=2222&print=jets&play=1');
+    await go(page);
+    await page.keyboard.press('Control+Space');
+    const modified = await read(page);
+    await page.focus('#print-pick'); await page.keyboard.press('Space');
+    const menu = await page.isVisible('#print-menu');
+    await page.keyboard.press('Escape');
+    await page.focus('#custom-in'); await page.keyboard.press('Space');
+    ok(modified.playing && menu && (await page.inputValue('#custom-in')).includes(' ') && (await read(page)).playing,
+      'on the plane a modified Space, the print menu and the edit field leave Play alone');
+    await ctx.close();
+  }
+}, 14);
 
 // ---- what the page plays, the day after (his notes of Fri 4 Dec 2026):
 // "Right now, when I press the play button, it stops after like a minute. it should be able to go for longer, like

@@ -514,7 +514,7 @@ test('fluid-loop engages fluidShutter from frame 1 and across >200 ms warmup gap
 // The exposure is the step the picture made, whole (Sat 12 Dec 2026). A frame one tick late on a 120 Hz screen has a
 // step of a frame and a half under a shutter of two frames: `open` is 1.33 of the step, and read as "half of open" the
 // frame was exposed over two thirds of its way, the last third left bare between its smear and the frame before's.
-test('fluidShutter: a frame that comes a tick late is exposed over its whole step, as one on time is', () => {
+for (const [distance, passes] of [[0.025, 2], [0.16, 3]]) test(`fluidShutter: a frame a tick late is exposed over its whole step, as one on time is (${passes} passes)`, () => {
   const env = createShutterMockEnv();
   const prevPerf = globalThis.performance;
   let fakeNow = 500;
@@ -532,8 +532,8 @@ test('fluidShutter: a frame that comes a tick late is exposed over its whole ste
       getMotionShutter: () => 2, getDisc: () => discMock, request: () => {},
     });
     fl.applyOnLoad();
-    const S1 = tx(0.16);
-    const wayOf = () => { const ft = fl.gl.stats().flowTaps; return ft && ft.passes === 2 ? ft.tentTravel : NaN; };
+    const S1 = tx(distance);
+    const wayOf = () => { const ft = fl.gl.stats().flowTaps; return ft && ft.passes === passes ? ft.tentTravel : NaN; };
     const frame = (stepSec, openSec) => {
       shift(m, S1);
       settle(m);
@@ -555,7 +555,7 @@ test('fluidShutter: a frame that comes a tick late is exposed over its whole ste
   }
 });
 
-test('fluidShutter carries forward decayed shutter blur across <=2 empty polling beats while holding', () => {
+for (const [distance, passes] of [[0.025, 2], [0.16, 3]]) test(`fluidShutter carries forward decayed shutter blur across <=2 empty polling beats while holding (${passes} passes)`, () => {
   const env = createShutterMockEnv();
   const prevPerf = globalThis.performance;
   let fakeNow = 500;
@@ -590,14 +590,14 @@ test('fluidShutter carries forward decayed shutter blur across <=2 empty polling
     const idDelta = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
     // Frame 1: real fast drag step while holding=true -> shut active
-    const S1 = tx(0.16);
+    const S1 = tx(distance);
     shift(m, S1);
     settle(m);
     assert.equal(fl.stepAndRender(1 / 60, pace, { deltaH: so21StepToPSU(S1), movingTouch: true, holding: true }), true);
     assert.equal(fl.wasShut(), true);
     const open0 = fl.gl.stats().shut.open;
     // (what the frame was exposed over: the picture's way along the step, as the engine reports it)
-    const wayOf = () => { const ft = fl.gl.stats().flowTaps; return ft && ft.passes === 2 ? ft.tentTravel : NaN; };
+    const wayOf = () => { const ft = fl.gl.stats().flowTaps; return ft && ft.passes === passes ? ft.tentTravel : NaN; };
     const way0 = wayOf();
     assert.ok(way0 > 4, `the moving frame is exposed over its step (${way0} px)`);
 

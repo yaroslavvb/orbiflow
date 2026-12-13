@@ -385,11 +385,14 @@ export function openAngle(kind, p0, walls, fr = frameAt(kind, p0)) {
  * more, and 0.98 in the middle of the list; standing on p0 gave 0.15 at the least (3∗4), 0.40 on 4∗2, and 0.90 in
  * the middle.
  */
-export function roomiest(kind, p0, walls, edge = null, most = Infinity, open = false) {
+export function roomiest(kind, p0, walls, edge = null, most = Infinity, open = false, turn = 0) {
   const fix = fixOf(kind), room = (x) => roomAt(kind, p0, walls, x, edge);
   const here = room(p0);
   if (!walls.length) return { q: p0.slice(), room: here };
-  const fr = frameAt(kind, p0);
+  // Sample the same grid after a diagonal Cut of 2222. As in lay(),
+  // the scroll's y axis points down, so its turn is negative in the plane.
+  const c = Math.cos(turn), sn = Math.sin(turn);
+  const fr = turn ? [[c, -sn, 0], [sn, c, 0]] : frameAt(kind, p0);
   // (a frieze's strip has edges that are no walls, and is closed in by them)
   if (open || (kind === 'E' && !edge && openAngle(kind, p0, walls, fr) > ROOM_OPEN)) return { q: p0.slice(), room: here };
   const rays = pieceRays(kind, p0, walls, edge, fr).sort((x, y) => x - y);
@@ -446,7 +449,8 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   const N = on ? tc.N : 1, vals = on ? tc.vals : [{ p: [0], t: 0 }], mulTab = on ? tc.mul : new Int16Array([0]);
   const edge = kind === 'E' && flat && flat.frieze && flat.stripHalf > 0 ? (x) => flat.stripHalf - Math.abs(x[1]) : null;
   const most = kind === 'S' ? CLOCK_SPHERE_MOST : kind === 'H' ? CLOCK_HYP_MOST : Infinity;
-  let found = roomiest(kind, p0, walls, edge, most / CLOCK_FILL, open === true);
+  const turn = flat?.scrollAngle || 0;
+  let found = roomiest(kind, p0, walls, edge, most / CLOCK_FILL, open === true, turn);
   // A frieze's strip lies along y = 0. Where the scroll has as much room on the middle line of the strip as where
   // the balance put it, it stands on that line, as the Jets' band stands in the middle of the picture. His note of
   // Fri 11 Dec 2026, 22:11: "The star Infinity Infinity Clocks visualization is not centered. It should be
@@ -469,7 +473,6 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   const fits = (th, sc) => sc <= most + 1e-12 && SCROLLS[3].poly.every((p) => roomAt(kind, p0, walls, at(th, sc, p), edge) >= CLOCK_CLEAR * sc);
   // (as it stands: CLOCK_FILL of the room always fits, since a point that far from the place has the rest of the
   // room left; from there it is grown to where it would come too near a wall)
-  const turn = 0;
   let r = Math.min(most, CLOCK_FILL * room);
   if (!free && r < most) {
     let lo = r, hi = Math.min(most, 3 * room);

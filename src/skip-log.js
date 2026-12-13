@@ -1055,7 +1055,9 @@ export function createSkipLogger(deps = {}) {
     const tNow = now(); noteActivity(tNow);
     if (op === 'play' && detail?.to === 'on') noteInteractionStart('play');
     consecutiveSmoothPeriodic = 0; hasUiEventInEpisode = true;
-    recordAction(op); pushTrace(formatUiEventStep(op, detail, tNow, episodeStartMs));
+    const step = formatUiEventStep(op, detail, tNow, episodeStartMs);
+    if (op === 'play' && detail?.to === 'on') gestureCapture.startCamera(op, detail.startedAt, step);
+    recordAction(op); pushTrace(step);
     if (op === 'dead-click') scheduleFlush();
     scheduleIdleFlush();
   }
@@ -1093,6 +1095,7 @@ export function createSkipLogger(deps = {}) {
     const next = snapshotView();
     const changed = currentView && (reason === 'tab' || currentView.sig !== next.sig || currentView.print !== next.print || currentView.chart !== next.chart || currentView.mode !== next.mode || currentView.jetsLook !== next.jetsLook);
     if (changed) {
+      gestureCapture.resetCameraStart();
       const leavingView = currentView, leavingUi = currentUiState || snapshotUiState();
       sameViewAnomOnlyBursts = sameViewGhostOnlyBursts = consecutiveSmoothPeriodic = 0;
       const elapsed = Math.max(0, now() - episodeStartMs), st = tryCall(deps.getSync), fid = snapshotFidelity();
@@ -1249,6 +1252,7 @@ export function createSkipLogger(deps = {}) {
     hasExplicitEndpointParam: transport.hasExplicitEndpointParam, getTransportState: transport.getTransportState,
     setPaused, isPaused, setDeviceName, getDeviceName, getDeviceId, getSessionId, getHost: () => host,
     attachGestureCapture: gestureCapture.attachGestureCapture, list: listFn, swipes: swipesFn, summary: summaryFn,
+    noteCameraFrame: gestureCapture.noteCameraFrame,
     close() {
       transport.close(); clearTimers();
       if (periodicTimer !== null) { clearTimeout(periodicTimer); periodicTimer = null; }
@@ -1261,6 +1265,7 @@ export function createSkipLogger(deps = {}) {
     },
     api: () => ({
       list: listFn, swipes: swipesFn, summary: summaryFn, refreshDevice, tick,
+      cameraStart: gestureCapture.cameraStart,
       flush: (reason = 'manual') => flush(reason), mark: (note = 'user-mark') => recordMarker(note), clear,
       setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint, getTransportState: transport.getTransportState,
       setPaused, isPaused, setDeviceName, getDeviceName, getDeviceId, getSessionId,

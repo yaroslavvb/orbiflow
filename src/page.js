@@ -13,7 +13,7 @@ import { makeModel, parseSignature, cutsOf, piecesOf, preview, doCut, doJoin, pa
 import { scene, playableNearH, pick, setSceneDefer } from './pattern.js';
 import { CELL_PRINTS } from './prints.js';
 import { sizesFor, cornerSizes, placesFor, polysFor, figuresFor, cornerFigure, retie, kaleidoPolys, CORNER_SIZE } from './commas.js';
-import { MOTIFS, isMotif } from './motifs.js';
+import { MOTIFS, isMotif, usesScrollLayout } from './motifs.js';
 import { build, planCut, planJoin, retarget, layoutToken, layoutFrom, pose } from './figure.js';
 import { createStage3, hex3 } from './gl3.js';
 import { createDisc } from './disc.js';
@@ -39,8 +39,9 @@ import { canUnfold } from './unfold.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
-import { tcSigOf, tcAddressText, baseFluidDomain, domainShapeKey, picToDomMatrix, tcPlanOn, picToPieceRaw } from './fluid-domain.js';
+import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, picToDomMatrix, tcPlanOn, picToPieceRaw } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse, tcListen, tcSetLiveTest, tcUid } from './tc-store.js';
+import { scrollFrameAfter, scrollToPiece } from './scroll-frame.js';
 import { tcGroup } from './tc-kernel.js';
 import { createTcDialog } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
@@ -192,8 +193,9 @@ const isClocksPrint = (kind) => kind === 'clocks';
 const takesTc = (kind) => kind === 'jets' || isClocksPrint(kind);
 const jetsLike = (kind) => kind === 'jets' || isWavesPrint(kind);
 const enginePrint = (kind) => (isWavesPrint(kind) ? 'jets' : kind);
-const figured = (kind) => kind === 'commas' || isMotif(kind);
-const styleOf = (kind = print.kind) => (isMotif(kind) ? kind : 'commas');
+// Figures fitted to individual features. Scrolls now uses the Clocks layout.
+const figured = (kind) => kind === 'commas' || (isMotif(kind) && !usesScrollLayout(kind));
+const styleOf = (kind = print.kind) => (isMotif(kind) && figured(kind) ? kind : 'commas');
 const FIGURE_PRINT = MOTIFS[0];
 const isWoven = (kind) => kind === 'weave' || kind === 'kagome';
 const entryOf = (kind) => (kind === 'kagome' ? 'weave' : kind === 'commas' ? 'drops' : kind);
@@ -211,11 +213,12 @@ const rosetteFlows = (model) => isRosette(model) && rosetteStreams(model.st.rose
 const defaultPrintOf = (model) => (isRosette(model) ? (rosetteFlows(model) ? 'jets' : FIGURE_PRINT) : isFrieze(model) ? FIGURE_PRINT : 'chain');
 // (the Clocks stand on a rosette that has the fluid's piece, a scroll in each of its wedges: tc-kernel.js, tcGroup.
 // One of more than twelve symmetries has no such piece, and the Clocks would be a choice that draws nothing.)
-const noPrintOn = (model, kind) => isRosette(model) && (isClocksPrint(kind) ? !rosetteFlows(model) : (!figured(kind) && (!(kind === 'fluid' || jetsLike(kind)) || !rosetteFlows(model))));
+const noPrintOn = (model, kind) => isRosette(model) && kind !== 'scrolls' &&
+  !figured(kind) && (!(kind === 'fluid' || jetsLike(kind) || isClocksPrint(kind)) || !rosetteFlows(model));
 const HOME_PRINT = 'jets';
 let printWant = HOME_PRINT;
-const poorOnFrieze = (kind) => !figured(kind) && kind !== 'fluid' && !jetsLike(kind) && !isClocksPrint(kind);
-const strandy = () => !figured(print.kind) && print.kind !== 'weave' && print.kind !== 'kagome' && print.kind !== 'fluid' && !jetsLike(print.kind) && !isClocksPrint(print.kind);
+const poorOnFrieze = (kind) => !figured(kind) && kind !== 'fluid' && !jetsLike(kind) && !usesScrollLayout(kind);
+const strandy = () => !figured(print.kind) && print.kind !== 'weave' && print.kind !== 'kagome' && print.kind !== 'fluid' && !jetsLike(print.kind) && !usesScrollLayout(print.kind);
 const fluidy = () => print.kind === 'fluid' || jetsLike(print.kind);
 let marksHis = null;
 const marksDefault = () => !(print.kind === 'jets' && !!(fluid && fluid.hasDomain()));
@@ -327,6 +330,7 @@ fluid = createFluidLoop({
   getModel: () => m,
   getPrintKind: () => enginePrint(print.kind),
   getProgramme: () => (isWavesPrint(print.kind) ? 'waves' : 'jets'),
+  isPrintPaused: () => playCtrl.isPrintPaused(),
   getChartKind: () => activeChart(),
   getUhpAngle: () => uhpAngle,
   getRiemannView: () => riemannView,
@@ -1354,6 +1358,8 @@ const playCtrl = createPlayController({
   getPaneState: () => ({ paneOn: paneBridge.on, paneB: paneBridge.B, setPaneB: (v) => { paneBridge.B = v; } }),
   getSlideUntil: () => slideUntil, getGone: () => gone, resetGone: () => { gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCamAnew(); }, resetHome: () => { home = ORIGIN.slice(); },
   getSkipLog: () => pageFidelity.getSkipLog(), getGoBtn: () => $('go2'),
+  isAnimatedPrint: () => isClocksPrint(print.kind) || (fluidy() && fluid.hasDomain() && fluid.isActive()),
+  onPrintPause: (on, time) => clocksView.pause(on, time),
   orderAt, playable, moveStep, movePattern, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
   fluidMarkDirty: () => fluid.markDirty(), markDirty2: () => { dirty2 = true; }, request, address,
   clearGlide: () => { glide = null; }, unslide, finishMoves: () => finishMoves(), looseWeave: () => sceneCtrl.looseWeave(),
@@ -1672,8 +1678,10 @@ function cutNow() {
   if (sel.length !== 2) return;
   finishMoves(); slid = null; aim.loose = true;
   const [x, y] = sel, before = { kind: m.kind, st: m.st, geo: m.geo }, oldPicToDom = fluid.captureOldPicToDom();
+  const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? scrollBase() : null;
   let r;
   try { r = doCut(m, x, y); } catch (e) { say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
+  if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, m, tcBase());
   try { print.theta = retie(before, m, print.theta); } catch { /* keep the angles */ }
   if (fluidy()) fluid.ensureDomain(true, oldPicToDom);
   const view = viewOf();
@@ -1709,6 +1717,8 @@ function fullAddress() {
     zipPos: zipView && zipView.isOpen() ? zipView.pos() : null,
     unfPos: unfView && unfView.isOpen() ? unfView.pos() : null,
     playPath: playCtrl.getPath(), isPlayingGo: playCtrl.isOn(),
+    printPaused: playCtrl.isPrintPaused(),
+    printTime: print.kind === 'clocks' ? clocksView.pausedAt() : fluid.getWaveTime(),
   });
 }
 const framed = (() => { try { return window.parent !== window; } catch { return true; } })();
@@ -1762,7 +1772,7 @@ function sizeFigures(look) {
   print.size = cachedSz.size; print.shift = cachedSz.shift || []; print.cornerSize = cachedSz.cornerSize;
 }
 function figureTheta() {
-  if (!isMotif(print.kind) || !print.shift.some((s) => s)) return print.theta;
+  if (!isMotif(print.kind) || !figured(print.kind) || !print.shift.some((s) => s)) return print.theta;
   return print.theta.map((t, i) => (t || 0) + (print.shift[i] || 0));
 }
 
@@ -1781,6 +1791,7 @@ function load(model, { keepField = false, look = null, card = null } = {}) {
   pageLoop.invalidateBareFluidRimKey(); scStale = true; scOnlyLines = false; tagsSeeded = false;
   pageLoop.invalidateMarkUnits();
   fluid.resetOnLoad(); sceneCtrl.resetKagome(); closePrintMenu(false);
+  if (look) playCtrl.setPrintPaused(look.printPaused, look.print === 'clocks' ? look.printTime : null);
   if (look) playCtrl.setPath(look.path || null, true); else if (!m || sigText(m) !== sigText(model)) playCtrl.setPath(null, true);
   m = model;
   if (look && m.kind === 'H' && look.chart) chartKind = look.chart;
@@ -1828,6 +1839,7 @@ function load(model, { keepField = false, look = null, card = null } = {}) {
     wv.W = null; wv.at = null; wv.memo = new Map(); wv.born = new Map(); wv.loose = false; wv.last = null;
   }
   const n = feats.length;
+  print.scrollFrame = look?.scrollFrame || null;
   print.theta = look ? look.theta : new Array(n).fill(0);
   if (look && look.named) { print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print; printWant = entryOf(look.print); }
   else print.kind = noPrintOn(m, printWant) ? defaultPrintOf(m) : isFrieze(m) && poorOnFrieze(printWant) ? FIGURE_PRINT : printWant;
@@ -1843,7 +1855,7 @@ function load(model, { keepField = false, look = null, card = null } = {}) {
   else if (tcGet().sig && tcGet().sig !== tcSigOf(m)) tcClear();
   if (look && (look.jets || (look.named && look.print === 'jets'))) fluid.setJetsLook(look.jets || 'glow', true);
   if (look) fluid.setWaveInks(look.inks || 'kind', true);
-  fluid.applyOnLoad();
+  fluid.applyOnLoad(look?.print === 'waves' ? look.printTime : null);
   syncPrintUI();
   // (the card "Time + Color" is the Jets' own; it stays open from one surface to the next)
   printMenuUI.syncTimeColorKey();
@@ -1929,38 +1941,58 @@ function clocksPlan(model, base) {
   }
   return clocksPlanMemo.plan;
 }
+let scrollMemo = null;
+function scrollBase() {
+  const frame = print.scrollFrame;
+  if (!frame && (!isRosette(m) || rosetteFlows(m))) return tcBase();
+  const key = domainShapeKey(m);
+  if (scrollMemo?.key !== key || scrollMemo.frame !== frame) {
+    const base = scrollLayoutDomain(m, frame, tcBase());
+    scrollMemo = { key, frame, base: base && tcGroup(base) ? base : tcBase() };
+  }
+  return scrollMemo.base;
+}
 const clocksView = createClocksView({
   isShown: shown2, getMotionRate: () => motionPacer.getConfig().rate,
   paneAnimating: () => disc.moving() || !!glide || !!playCtrl.getPlay(),
-  canvas: $('clocks'), getModel: () => m, getBase: tcBase, getPlan: clocksPlan, getDisc: () => disc,
-  rawToPiece: picToPieceRaw, foldedToPiece: (model, base) => { const P = picToDomMatrix(model, base); return P && P.M ? P.M : null; },
+  canvas: $('clocks'), getModel: () => m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
+  rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
   dark: isDark,
   // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse)
-  pop: (d) => { if (fidelity && typeof fidelity.noteTransition === 'function') fidelity.noteTransition('clocks-copies', { abrupt: true, score: Math.min(1, 0.25 + (d.px || 0) / 40), copies: d.copies, source: 'clocks' }); },
-  redraw: () => { dirty2 = true; request('clocks'); },
+  pop: (d) => { if (fidelity && typeof fidelity.noteTransition === 'function') fidelity.noteTransition(print.kind + '-copies', { abrupt: true, score: Math.min(1, 0.25 + (d.px || 0) / 40), copies: d.copies, source: print.kind }); },
+  redraw: () => { dirty2 = true; request(print.kind); },
   // (the hyperbolic picture's motion since this was last asked, and how often the picture has been stood anew)
   cameraTravel: () => clocksCam.M,
   cameraMark: () => { const out = { M: clocksCam.M, serial: clocksCam.serial }; clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; return out; },
 });
-/** The Clocks' canvas is up while its print is, on a surface that has a pattern. */
-function clocksSync() { clocksView.setOn(isClocksPrint(print.kind) && !!m && m.kind !== 'B'); }
+function clocksSync() {
+  clocksView.setOn(usesScrollLayout(print.kind) && !!m && m.kind !== 'B', print.kind === 'scrolls');
+}
 // (whenever the pane has drawn its marks the commas are drawn again in that very frame: marks and commas are one picture)
 // (and while the picture moves the pane takes the scrolls onto its own canvas, through its shutter: disc.js, underPaint)
 {
   const paneDraw = disc.draw, under = (g) => clocksView.paintInto(g);
   disc.draw = (o) => {
-    if (o && isClocksPrint(print.kind) && clocksView.isOn()) {
+    if (o && clocksView.isOn()) {
       o.underPaint = under;
       o.underMesh = clocksView.paintMesh;
     }
     const r = paneDraw.call(disc, o);
+    // The sphere's canvas above the scrolls contains only the transparent
+    // marks, names and rim. Expose them along with the scrolls.
+    if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
     clocksSync(); clocksView.sync(o);
     return r;
   };
   // (on the sphere the Clocks have a shutter of their own, clocks-shutter-gl.js: while it is on, the pane says so for
   // them, so that the loop draws the sharp picture when the motion ends, and the meters know a blur is on)
   const info = disc.blurInfo, way = disc.renderPath;
-  disc.blurInfo = () => { const b = info.call(disc), taps = clocksView.shuttered(); return taps ? { ...b, blurActive: true, blurTaps: taps, effectiveTaps: taps, blurPasses: 1 } : b; };
+  disc.blurInfo = () => {
+    const b = info.call(disc), taps = clocksView.shuttered();
+    if (!taps) return b;
+    const marked = clocksView.exposedMarks();
+    return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: taps, blurPasses: 1, marksInTex: marked, drewCones: marked };
+  };
   disc.renderPath = () => (clocksView.shuttered() ? '2d-blur' : way.call(disc));
 }
 // (a change of the assignment is a new piece of surface for the fluid, which the loop takes up at its next frame, and

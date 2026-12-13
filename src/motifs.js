@@ -7,6 +7,8 @@ const TAU = 2 * Math.PI;
 /** The prints of this family, in the list's order; the first is the one that stands where the commas stood. */
 export const MOTIFS = ['scrolls', 'pinwheels', 'drops'];
 export const isMotif = (kind) => MOTIFS.includes(kind);
+// A scroll in each copy of the surface's piece. Only Clocks animates the fill.
+export const usesScrollLayout = (kind) => kind === 'scrolls' || kind === 'clocks';
 
 /** How far a figure of size 1 reaches from a cone point of order p (as the commas': commas.js, coneReach). */
 export const reachOf = (p) => 0.6 * (1 + Math.min(0.38, 1.9 / p));

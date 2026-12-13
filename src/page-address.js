@@ -6,6 +6,7 @@ import { chartOf } from './chart.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
+import { readScrollFrame } from './scroll-frame.js';
 import { pathTokens, pathOf } from './play-path.js';
 
 /**
@@ -70,6 +71,8 @@ export function fullAddress(state) {
     unfPos,
     playPath,
     isPlayingGo,
+    printPaused,
+    printTime,
   } = state;
   const base = encode(m), tok = endTokens(m), f = freshOf(fresh, base, tok, viewOf), parts = [base];
   if (m.kind === 'H' && chartKind !== 'disc') parts.push('chart=' + chartKind);
@@ -86,6 +89,7 @@ export function fullAddress(state) {
   if ((print.kind === 'jets' || print.kind === 'clocks') && tc) parts.push('tc=' + tc);
   // (the Ripples' colours: said only where every feature has its own. They open with one colour for each kind.)
   if (print.kind === 'waves' && waveInks === 'own') parts.push('inks=own');
+  if (print.scrollFrame) parts.push('sf=' + print.scrollFrame.map(t => +t.toFixed(10)).join('_'));
   if (print.theta.some((t) => Math.abs(t) > 5e-4)) parts.push('a=' + print.theta.map((t) => String(Math.round(t * 1e4) / 1e4)).join('_'));
   const v = viewToken(m);
   if (v && !sameView(v, f.v, m.kind)) parts.push('v=' + v);
@@ -107,6 +111,10 @@ export function fullAddress(state) {
   if (unfPos !== null && unfPos !== undefined) parts.push('unf=' + r3(unfPos));  // (Unfold is open: 0 the surface, 1 the pattern, the tile between)
   parts.push(...pathTokens(playPath));                                      // (Play's path, where it is not the page's own: play-path.js)
   if (isPlayingGo) parts.push('play=1');                                   // (the slide that goes on is going: a page opened on this sets it going)
+  else if (printPaused) {
+    parts.push('paused=1');
+    if ((print.kind === 'clocks' || print.kind === 'waves') && Number.isFinite(printTime)) parts.push('time=' + printTime);
+  }
   return parts.join('&');
 }
 
@@ -119,6 +127,8 @@ export function lookOf(hash, model, opts) {
   const lim = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const eSub = euclidSubtype(model);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
+  const printPaused = q.get('paused') === '1' && q.get('play') !== '1';
+  const time = Number(q.get('time')?.trim() || NaN);
   return {
     chart: chartOf(hash),
     euclidChart: eSub ? flatChartOf(hash, eSub) : null,
@@ -126,6 +136,7 @@ export function lookOf(hash, model, opts) {
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
     named: prints.includes(q.get('print')),
     print: prints.includes(q.get('print')) ? q.get('print') : null,
+    scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,
     theta: Array.from({ length: n }, (_, f) => (Number.isFinite(a[f]) ? a[f] : 0)),
     eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: lim(eye[1], -Math.PI / 2, Math.PI / 2), zoom: lim(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0 } : { ...eye0 },
     g: q.get('g') || '',
@@ -138,6 +149,8 @@ export function lookOf(hash, model, opts) {
     zip: q.has('zip') && /^\d+$/.test(q.get('zip')) ? Number(q.get('zip')) : null,
     unf: q.has('unf') && q.get('unf') !== '' && Number.isFinite(Number(q.get('unf'))) ? lim(Number(q.get('unf')), 0, 1) : null,
     go: q.get('play') === '1',
+    printPaused,
+    printTime: printPaused && time >= 0 && time <= 1e9 ? time : null,
     path: pathOf((k) => q.get(k)),
     marks: q.has('marks') ? q.get('marks') !== '0' : null,
     jets: q.get('jets') === 'fill' ? 'fill' : q.get('jets') === 'glow' ? 'glow' : null,

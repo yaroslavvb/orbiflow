@@ -66,8 +66,20 @@ function ringOf(info) {
 }
 
 /** pebbles: the rounded cell, filled; and its rim as a thin line. */
-function pebbleOf(info) {
-  const rs = info.round(info.rs), top = most(rs), m = info.open ? info.n + 1 : info.n, rim = new Array(m);
+function pebbleOf(info, hyperbolic) {
+  const rs = info.round(info.rs), rib = 0.014;
+  // On long cells, averaging the radii can take a shoulder past the wall
+  // (24 twos: 101.6% of the wall distance). Keep a rim's width in reserve
+  // along each ray. Draw the whole curve in together so it stays smooth.
+  if (hyperbolic && !info.open) {
+    let scale = 1;
+    for (let k = 0; k < info.n; k++) {
+      const limit = Math.max(info.rs[k], info.rs[k] / PEBBLE - rib);
+      if (rs[k] > limit) scale = Math.min(scale, limit / rs[k]);
+    }
+    if (scale < 1) for (let k = 0; k < info.n; k++) rs[k] *= scale;
+  }
+  const top = most(rs), m = info.open ? info.n + 1 : info.n, rim = new Array(m);
   for (let k = 0; k < m; k++) rim[k] = info.pt(k, rs[k % info.n]);
   const body = rim.slice(), h = info.gap(0.7 * top);
   const seam = info.open ? { prev: info.pt(-1, rs[info.n - 1]), next: info.pt(info.n + 1, rs[1 % info.n]) } : {};
@@ -75,7 +87,7 @@ function pebbleOf(info) {
   if (info.open) for (let k = info.n; k >= 0; k--) body.push(info.pt(k, info.kind === 'band' ? info.floor - SEAM : info.floor));
   return entry([
     Object.assign(body, { open: false, look: 'fill', h, half: info.open ? m : 0, ...seam }),
-    Object.assign(rim, { open: info.open, look: 'edge', h, i0: info.i0, rib: 0.014, wmax: 1.5, ...seam }),
+    Object.assign(rim, { open: info.open, look: 'edge', h, i0: info.i0, rib, wmax: 1.5, ...seam }),
   ], info.reach(top));
 }
 
@@ -290,7 +302,7 @@ export function printOf(model, starts, kind) {
   const run = (overlap, opts) => (model.kind === 'H' ? rims(model, starts, overlap, opts) : collars(model, overlap, starts, opts));
   if (kind === 'rings') return run(OVERLAP, { raw: true, make: ringOf });
   if (kind === 'pebbles') {
-    const out = run(PEBBLE, { own: PEBBLE, make: pebbleOf });
+    const out = run(PEBBLE, { own: PEBBLE, make: info => pebbleOf(info, model.kind === 'H') });
     if (model.kind === 'E' && model.euclid && Array.isArray(out)) {
       tagEuclidPebbleFlipColors(model, out);
     } else if (model.kind === 'S' && Array.isArray(out)) {

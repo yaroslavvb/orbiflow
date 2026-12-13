@@ -289,6 +289,26 @@ export function createGestureCaptureController({
   sampleSwipeRuntime, finalizeOpenSwipe, setOpenSwipe, onMotionEnd,
 } = {}) {
   let wheelBatch = null, wheelBatchTimer = null, slideBatch = null, slideBatchTimer = null, lastDragEndAt = -1e9;
+  // The Jets can draw a frame after contact before the hand moves at all.
+  // Start at the first nonzero movement sample (or the start of Play).
+  // Keep the same trace object through an early lift so a later draw can fill it.
+  let pendingCamera = null, lastCamera = null;
+  function startCamera(op, stamp, trace = {}, seen = perfNow()) {
+    const at = stamp > 0 && stamp <= seen ? stamp : seen;
+    pendingCamera = { op, at, seen, trace };
+    return trace;
+  }
+  function noteCameraFrame(px, turn = 0) {
+    if (!pendingCamera || !(px > 0.1 || Math.abs(turn) > 1e-9)) return;
+    const { op, at, seen, trace } = pendingCamera;
+    pendingCamera = null;
+    const firstFrameMs = round1(perfNow() - at), dispatchMs = round1(seen - at);
+    // These two numbers survive the collector's trace filter. actualMs runs
+    // through submission of the changed picture, not its arrival on screen.
+    trace.actualMs = firstFrameMs;
+    if (op !== 'play') trace.ms = dispatchMs;
+    lastCamera = { op, firstFrameMs, dispatchMs, stepPx: px > 0 ? round1(px) : null };
+  }
   let boundNoopWin = null, boundNoopHandler = null;
   const deadClickCleanups = new Set();
 
@@ -355,7 +375,7 @@ export function createGestureCaptureController({
     const zoomed = Number.isFinite(b.startZoom) && Number.isFinite(b.endZoom) && Math.abs(b.endZoom - b.startZoom) > 1e-3;
     b.routed = zoomed || b.op === 'zoom' ? 'zoom' : 'pan';
     const epStartMs = getEpisodeStartMs(), epStartPerfMs = getEpisodeStartPerfMs();
-    pushTrace(formatWheelStep(b, epStartMs));
+    pushTrace(Object.assign(b.camera || {}, formatWheelStep(b, epStartMs)));
 
     const frames = Math.max(0, (st ? (Number(st.frames) || 0) : (b.startFrames || 0)) - (b.startFrames || 0));
     const skips = Math.max(0, (st ? (Number(st.skips) || 0) : (b.startSkips || 0)) - (b.startSkips || 0));
@@ -419,6 +439,7 @@ export function createGestureCaptureController({
 
       const onDown = (ev) => {
         if (!ev) return;
+        if (targetKind === 'pattern' && !activePointers.size) pendingCamera = null;
         flushWheelBatch(); flushSlideBatch();
         if (activePointers.size === 0) finalizeOpenSwipe(now());
         const rect = getRect(), w = Math.max(1, rect.width || el.clientWidth || 1), h = Math.max(1, rect.height || el.clientHeight || 1);
@@ -430,7 +451,7 @@ export function createGestureCaptureController({
         for (const existing of activePointers.values()) if (fingersNow > existing.maxFingers) existing.maxFingers = fingersNow;
         activePointers.set(ev.pointerId, {
           op, target: targetKind, t0, perfT0: pt, lastT: pt, tailT: pt, x0, y0, x1: x0, y1: y0, tailX: x0, tailY: y0,
-          pathLen: 0, vPeakPx: 0, stepMaxPx: 0, maxFingers: fingersNow,
+          pathLen: 0, vPeakPx: 0, stepMaxPx: 0, maxFingers: fingersNow, moved: 0,
           ...captureStartCounters(st0, fid0),
           firstFrameMs: null, ghostMax: 0, ghostFrames: 0,
           surrogate: !!fl0?.swipeSurrogateActive, startSurrogateFrames: Number(fl0?.swipeSurrogateFrames) || 0,
@@ -447,6 +468,14 @@ export function createGestureCaptureController({
         const dxNorm = nx - p.x1, dyNorm = ny - p.y1;
         p.pathLen += Math.hypot(dxNorm, dyNorm);
         const stepPx = Math.hypot(dxNorm * w, dyNorm * h);
+        if (p.op === 'drag' && stepPx > 0 && !p.camera && p.maxFingers === 1) {
+          // Keep the first sample, but arm only once the hand has crossed the
+          // tap tolerance in pattern-gestures.js. A pen can tremble in place.
+          if (!p.moved) { p.firstMove = ev.timeStamp; p.firstSeen = pt; }
+          if (p.ptr === 'pen') p.moved = Math.max(p.moved, Math.abs(nx - p.x0) * w + Math.abs(ny - p.y0) * h);
+          else p.moved += Math.abs(dxNorm) * w + Math.abs(dyNorm) * h;
+          if (p.moved > 5) p.camera = startCamera('drag', p.firstMove, {}, p.firstSeen);
+        }
         if (stepPx > p.stepMaxPx) p.stepMaxPx = stepPx;
         if (pt > p.lastT) { const instVPx = stepPx / Math.max(0.004, (pt - p.lastT) / 1000); if (instVPx > p.vPeakPx) p.vPeakPx = instVPx; }
         if (activePointers.size > p.maxFingers) p.maxFingers = activePointers.size;
@@ -468,7 +497,8 @@ export function createGestureCaptureController({
           const ps = snapshotPaintState(true);
           if (ps) { if (Number.isFinite(ps.radius)) traceStep.brushPx = ps.radius; if (ps.ink) traceStep.ink = ps.ink; }
         }
-        pushTrace(traceStep);
+        if (ev.type === 'pointercancel' && pendingCamera?.trace === p.camera) pendingCamera = null;
+        pushTrace(Object.assign(p.camera || {}, traceStep));
         const dx = p.x1 - p.x0, dy = p.y1 - p.y0, dist = Math.hypot(dx, dy), pathLen = Math.max(dist, p.pathLen);
         if (flick || dist >= 0.012 || pathLen >= 0.015) {
           lastDragEndAt = tNow;
@@ -515,6 +545,7 @@ export function createGestureCaptureController({
         const evMode = Number(ev.deltaMode) || 0;
         if (evMode > (wheelBatch.deltaMode || 0)) wheelBatch.deltaMode = evMode;
         const dMag = Math.hypot(evDx, evDy);
+        if (targetKind === 'pattern' && dMag > 0 && !wheelBatch.camera) wheelBatch.camera = startCamera(op, ev.timeStamp);
         if (dMag > wheelBatch.maxDeltaPx) wheelBatch.maxDeltaPx = dMag;
         wheelBatch.lastAt = tNow;
         samplePendingLatencies();
@@ -679,6 +710,9 @@ export function createGestureCaptureController({
 
   return {
     attachGestureCapture, bindWindowNoop, flushWheelBatch, flushSlideBatch,
+    startCamera, noteCameraFrame,
+    resetCameraStart() { pendingCamera = lastCamera = null; },
+    cameraStart: () => lastCamera && { ...lastCamera },
     hasPendingWheel: () => Boolean(wheelBatch),
     hasPendingSlide: () => Boolean(slideBatch),
     isWheelRecentlyActive: (tNow) => Boolean(wheelBatch && tNow - wheelBatch.lastAt < 120),

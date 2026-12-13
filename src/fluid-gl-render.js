@@ -1,6 +1,6 @@
 // fluid-gl-render.js — Focused render-pass helpers for fluid-gl.js:
 // spherical cubemap branch, Euclidean display branch, hyperbolic display / static-UV /
-// Lie-group 2-pass shutter composite (the even average along the step), and render telemetry.
+// Lie-group shutter composite (the even average along the step), and render telemetry.
 
 import { unproject as unprojectHyp } from './chart.js';
 import { sphereChartGeom } from './sphere-chart.js';
@@ -10,7 +10,7 @@ import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toDisc as hyp
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { GLSL_HDR, E_SYM_UNIFORMS_GLSL, TAP_PHASE_GLSL } from './fluid-shaders-common.js';
 import { DISPLAY_VS, SHADE_FLUID_GLSL } from './fluid-shaders-display.js';
-import { SRGB_GLSL, stageProgramSpec, finalizeStagedProgram } from './gl-utils.js';
+import { SRGB_GLSL, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
 import {
   CHILD_PPT_THRESHOLD,
   SPHERE_CHILD_PPT_THRESHOLD,
@@ -311,19 +311,31 @@ void main() {
   o = shadeEuclidInkOver(dye, base, ground, globeShade, specMask, rimSoft, rimCov);
 }`;
 
+// A restored context gets a new display program even if the WebGL object
+// survives. All projected Euclidean charts share one shutter per display.
 const euclidChartShutCache = new WeakMap();
-function ensureEuclidChartShutP(gl) {
-  if (!gl) return null;
-  if (euclidChartShutCache.has(gl)) return euclidChartShutCache.get(gl);
-  let compiled = null;
+function ensureEuclidChartShutP(gl, display, exposing) {
+  let item = euclidChartShutCache.get(display);
+  if (item === null || item?.prog) return item;
   try {
-    const st = stageProgramSpec(gl, [DISPLAY_VS, E_CHART_SHUT_FS, false]);
-    compiled = finalizeStagedProgram(gl, st);
+    if (!item) {
+      const ready = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
+      const stage = stageProgramSpec(gl, [DISPLAY_VS, E_CHART_SHUT_FS, false]);
+      item = { stage, ready };
+      euclidChartShutCache.set(display, item);
+      // At rest even a driver without a completion query gets a frame
+      // to link. A view already in motion needs the full exposure now.
+      if (!exposing) return null;
+    }
+    if (item.ready != null && !gl.getProgramParameter(item.stage.prog, item.ready)) return null;
+    const program = finalizeStagedProgram(gl, item.stage);
+    euclidChartShutCache.set(display, program);
+    return program;
   } catch {
-    compiled = null;
+    if (item?.stage) cleanupStagedPrograms(gl, [item.stage]);
+    euclidChartShutCache.set(display, null);
+    return null;
   }
-  euclidChartShutCache.set(gl, compiled);
-  return compiled;
 }
 
 function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
@@ -1289,11 +1301,19 @@ export function renderEuclideanBranch(ctx, frame, out) {
       const { travelPx: chartTravelPx, lpSpin } = (shut && nTaps > 1 && frame.useFastShutter && before && euclidChartId !== 0)
         ? euclidChartTravelPx(Ge, euclidChartId, Vi, before, fbOpenE, W, H)
         : { travelPx: 0, lpSpin: 0 };
-      const shutChartP = (chartTravelPx >= 0.35 && nTaps > 1) ? ensureEuclidChartShutP(gl) : null;
-      if (shutChartP) {
+      // Sat 12 Dec, 18:08. LINK_STATUS on the first Riemann drag took more
+      // than 100 ms. Link as the chart opens. A clipped draw warms the Metal
+      // pipeline in the same target the real shutter uses, before the ordinary
+      // sharp pass covers it. DISPLAY_E can expose a step while the link runs.
+      const needsExposure = chartTravelPx >= 0.35 && nTaps > 1;
+      const shutChartP = euclidChartId !== 0 && frame.useFastShutter && frame.tapCap > 1
+        ? ensureEuclidChartShutP(gl, displayEP, needsExposure) : null;
+      const warm = shutChartP && !shutChartP.drawn && !shut && !zooming && !activeMovingTouch;
+      const expose = shutChartP && needsExposure;
+      if (warm || expose) {
         const lowBlurC = isPhone || frame.tapCap <= 4 || frame.tierR >= 1 || ctx.readKnob('fluid.displayFilter') === 'bilinear' || lowTierE;
         const cCap = isPhone ? 28 : (lowBlurC ? 48 : 72);
-        const cTaps = Math.max(nTaps, Math.min(cCap, Math.ceil(chartTravelPx / 1.35)));
+        const cTaps = warm ? 2 : Math.max(nTaps, Math.min(cCap, Math.ceil(chartTravelPx / 1.35)));
         const cNoJit = (chartTravelPx / cTaps) <= 1.8;
         const su = shutChartP.u;
         gl.useProgram(shutChartP.prog);
@@ -1308,7 +1328,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
         if (su.uScaleE != null) gl.uniform1f(su.uScaleE, scaleE);
         if (su.uVi0 != null) gl.uniform4f(su.uVi0, Vi[0], Vi[1], Vi[2], 0);
         if (su.uVi1 != null) gl.uniform4f(su.uVi1, Vi[3], Vi[4], Vi[5], 0);
-        const Vp = before.Vi || Vi;
+        const Vp = before?.Vi || Vi;
         if (su.uVi0p != null) gl.uniform4f(su.uVi0p, Vp[0], Vp[1], Vp[2], 0);
         if (su.uVi1p != null) gl.uniform4f(su.uVi1p, Vp[3], Vp[4], Vp[5], 0);
         if (su.uSkipSymFold != null) gl.uniform1i(su.uSkipSymFold, skipSymFold ? 1 : 0);
@@ -1327,9 +1347,17 @@ export function renderEuclideanBranch(ctx, frame, out) {
           if (su.uChildDyeRes != null) gl.uniform1f(su.uChildDyeRes, childOn ? zoomGL.dyeRes : 0);
         }
         gl.bindVertexArray(ctx.emptyVao);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        ctx.lastFlowTaps = { n1: cTaps, n2: 0, total: cTaps, effective: cTaps, passes: 1, jitter: !cNoJit, tentTravel: chartTravelPx };
-      } else {
+        if (warm) {
+          gl.enable(gl.SCISSOR_TEST);
+          try { gl.scissor(0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+          finally { gl.disable(gl.SCISSOR_TEST); }
+        } else {
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          ctx.lastFlowTaps = { n1: cTaps, n2: 0, total: cTaps, effective: cTaps, passes: 1, jitter: !cNoJit, tentTravel: chartTravelPx };
+        }
+        shutChartP.drawn = true;
+      }
+      if (!expose) {
         ctx.lastFlowTaps = shut ? { n1: nTaps, n2: 0, total: nTaps, effective: nTaps, passes: 1, jitter: true, ...(chartTravelPx > 0 ? { tentTravel: chartTravelPx } : null) } : null;
         bindDisplayE(nTaps, fbOpenE, turnVal, false);
       }
@@ -1609,14 +1637,19 @@ export function renderHyperbolicShutterComposite(
   const isPhone = ctx.isPhone;
   const stepOpen = frameShutStep(frame);
 
+  // On touch the two short passes can run out of samples. Measure the exposed step itself:
+  // half the chord of a double turn understates its travel, even going to zero at a half turn.
+  const tabletUhpFlow = !isPhone && (ctx.isTouch || frame.gpuClassNow === 'tablet_high') && G.chartId === 1;
+  const shortPasses = isPhone || frame.fastTouchShut || tabletUhpFlow;
+  const travelTime = shortPasses ? stepOpen : shutOpen;
   let flowX = null;
   let flowTravelPx = 0;
   if (shut && useFastShutter && before && before.M && M) {
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
     flowX = genLog(so21StepToPSU(Sstep), 1.0);
     flowTravelPx = G.chartId === 1
-      ? uhpFlowTravelPx(G, W, H, flowX, shutOpen)
-      : (G.chartId === 2 ? 2.0 : 1.0) * psuMaxTravel(flowX, shutOpen) * Rpx;
+      ? uhpFlowTravelPx(G, W, H, flowX, travelTime)
+      : (G.chartId === 2 ? 2.0 : 1.0) * psuMaxTravel(flowX, travelTime) * Rpx;
   }
   const lowBlur = isPhone || tapCap <= 4 || tierR >= 1 || ctx.gpuHot || (ctx.isTouch && !isPhone && G.chartId === 1 && wPx * hPx > 2.2e6) || ctx.readKnob('fluid.displayFilter') === 'bilinear' || ctx.readKnob('fluid.stepRate') === 2;
   // Allocate shutter FBOs at full device baseline (baseShutScale) once at rest and scale the active
@@ -1631,7 +1664,7 @@ export function renderHyperbolicShutterComposite(
   const shutW = Math.max(64, Math.min(baseW, Math.round(wPx * curShutScale)));
   const shutH = Math.max(64, Math.min(baseH, Math.round(hPx * curShutScale)));
   const canFlowBlur = !!(
-    shut && useFastShutter && flowX && flowTravelPx >= 0.35
+    shut && useFastShutter && flowX && flowTravelPx * shutOpen >= 0.35 * travelTime
     && ctx.ensureFlowFluidHP() && ctx.ensureShutFbos(baseW, baseH)
   );
   if (canFlowBlur) {
@@ -1649,12 +1682,11 @@ export function renderHyperbolicShutterComposite(
       1.0, shutTmpSrgb ? 1.0 : 0.0, null, null
     );
 
-    // 2. Two passes along the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
+    // 2. Follow the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
     //    sharp frame along the step, from where the picture stood a frame ago to where it stands now (tentT, in
     //    steps: 1 is the whole way back to `before`).
     const tentT = stepOpen;
-    const tentTravel = flowTravelPx * (tentT / Math.max(1e-6, shutOpen));
-    const tabletUhpFlow = !ctx.isPhone && (ctx.isTouch || frame.gpuClassNow === 'tablet_high') && G.chartId === 1;
+    const tentTravel = flowTravelPx * (tentT / Math.max(1e-6, travelTime));
     let minPass1;
     let maxPass1;
     let n1Raw;
@@ -1673,7 +1705,11 @@ export function renderHyperbolicShutterComposite(
     }
     const n1 = Math.min(FLOW_MAX_TAPS - 1, Math.max(minPass1, Math.min(maxPass1, Math.round(n1Raw))));
     const n2 = Math.min(FLOW_MAX_TAPS, n1 + 1);
-    ctx.lastFlowTaps = { n1, n2, total: n1 + n2, effective: n1 * n2, passes: 2, jitter: false, tentTravel };
+    // If the samples would be over a CSS pixel apart, split each interval again, to a bounded
+    // cost. A 175 px iPad spin now gets 6 * 5 * 6 = 180 moments for 17 reads instead of 30 for 11.
+    const n0 = shortPasses ? Math.max(1, Math.min(10, Math.ceil(tentTravel / (n1 * n2)))) : 1;
+    const passes = n0 > 1 ? 3 : 2;
+    ctx.lastFlowTaps = { n0, n1, n2, total: (n0 > 1 ? n0 : 0) + n1 + n2, effective: n0 * n1 * n2, passes, jitter: false, tentTravel };
     const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === 1, flowTapsBuf = ctx.flowTapsBuf;
     gl.useProgram(fp.prog);
     gl.uniform1i(fu.uChart, G.chartId);
@@ -1698,18 +1734,23 @@ export function renderHyperbolicShutterComposite(
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     const srgbF = shutTmpSrgb ? 1.0 : 0.0;
-    // One step's way, evenly. The second pass lays n2 moments over [0, tentT] looking back, at the middles of n2
-    // equal parts; the first fills one such part (span1, centred on its moment) with n1. The n1 * n2 moments then
-    // stand tentT / (n1 * n2) apart over exactly [0, tentT]: nothing ahead of this frame's pose, nothing before the
-    // last one. (Both passes over the whole of [0, tentT] made a tent two steps long, a whole step behind the pose
-    // at its middle, and with its two ends in clusters: at speed, copies of every bright edge.)
+    // Only the last pass spans the step. Each earlier pass fills one interval of the next,
+    // centred on its midpoint. The n0 * n1 * n2 moments then cover [0, tentT] evenly, none
+    // ahead of this pose or beyond the previous one. Reuse the same two offscreen textures.
     const span1 = tentT / n2;
-    runFlowPass(shutTmpFbo.fbo, shutW, shutH, shutSharpFbo, srgbF, srgbF, 0.0, n1, -0.5 * span1, 0.5 * span1);
-    runFlowPass(mainOutFbo, wPx, hPx, shutTmpFbo, srgbF, 0.0, 1.0, n2, 0, tentT);
-    if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', 2);
+    let src = shutSharpFbo, dst = shutTmpFbo;
+    if (n0 > 1) {
+      const span0 = span1 / n1;
+      runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n0, -0.5 * span0, 0.5 * span0);
+      src = shutTmpFbo;
+      dst = shutSharpFbo;
+    }
+    runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n1, -0.5 * span1, 0.5 * span1);
+    runFlowPass(mainOutFbo, wPx, hPx, dst, srgbF, 0.0, 1.0, n2, 0, tentT);
+    if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', passes);
   } else {
     ctx.lastFlowTaps = shut ? { n1: nTaps, n2: 0, total: nTaps, effective: nTaps, passes: 1, jitter: true } : null;
-    // (the one-pass shutter, where the two passes cannot run: the same step and no longer, `stepOpen` of the way
+    // (the one-pass shutter, where the flow passes cannot run: the same step and no longer, `stepOpen` of the way
     //  back to `before`. It was `shutOpen`, twice the step, the second half beyond where the picture had stood.)
     drawDisplayHPass(
       ctx, frame, useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(),

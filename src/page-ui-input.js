@@ -612,7 +612,7 @@ export function createCatalogAndBook(deps) {
 
 export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, goOn }) {
   function shareLink() {
-    const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1');
+    const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1' && w !== 'paused=1' && !w.startsWith('time='));
     parts.push('play=1');
     return (framed ? FULL : location.origin + location.pathname) + '#' + parts.join('&');
   }
@@ -1422,6 +1422,17 @@ export function installPageInputListeners(deps) {
       return;
     }
     if (isTypingTarget(document.activeElement) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') {
+      if (ev.defaultPrevented || ev.isComposing || ev.shiftKey || !isShown2() || isDecomposing() ||
+          isPrintMenuOpen() || deps.isTimeColorOpen?.() || $('path-pop')?.hidden === false) return;
+      // A click leaves focus on Play. Keep a second Space from clicking it
+      // back on. Other controls keep their native Space activation.
+      const owner = document.activeElement?.closest('button, a, summary, [role="button"], [role="dialog"], [role="menu"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]');
+      if (owner && owner !== $('go2')) return;
+      ev.preventDefault();
+      if (!ev.repeat) playCtrl.pausePattern();
+      return;
+    }
     if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && bookWalks() && !arrowsOwn(document.activeElement)) { bookGo(ev.key === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
     if ((ev.key === 'c' || ev.key === 'C') && document.activeElement !== $('custom-in')) {
       if ((unfView && unfView.isOpen()) || (zipView && zipView.isOpen())) return;
