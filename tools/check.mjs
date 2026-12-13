@@ -24639,9 +24639,11 @@ const ownScreen = () => {
     return { fps: is.fps, hz: is.hz, skips: is.skips - was.skips, pictures: k, lost: gone / every, every: window.orbiflow.sync.get().every, errs: S.errs.splice(0) };
   };
 };
-async function onOwnScreen(device, hash, { hz, shipped = false, rate = '' }) {
+async function onOwnScreen(device, hash, { hz, shipped = false, rate = '', vendor = '' }) {
   const ctx = await browser.newContext(contextOf(device));
   await ctx.addInitScript(ownScreen);
+  // (the engine's maker, where the page asks for it: a profile at the iPad's size is Chromium by its name)
+  if (vendor) await ctx.addInitScript((v) => { Object.defineProperty(navigator, 'vendor', { get: () => v }); }, vendor);
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -24686,12 +24688,20 @@ section('one account: at 59 frames a second there is one skip in that second, at
     const bad = said.filter((s) => s.skips !== 0 || s.fps !== 60);
     ok(bad.length === 0, 'a hand that holds still, a tab put away for five seconds, and a page at rest are no skip, and the line at rest reads 60: nothing is missing', bad.length ? bad.map((s) => `${s.what}: ${s.fps} fps, ${s.skips} skips more`).join('; ') : `(${said.map((s) => `${s.what}: ${s.fps}+${s.skips}`).join(', ')})`);
   };
+  // his Scrolls rest, and the Jets never do. A motion that ends as it loses pictures: its rate stands while the last skip is
+  // news, and is not left on the line of a page at rest ("It's showing 53 frames per second, but nothing is skipping")
+  const ends = async ({ page, go, webkit, jitter }) => {
+    const o = { webkit, jitter }, last = await go({ ...o, stay: at([6, 14, 22, 30, 38, 46, 50], 1) });
+    await play(page);
+    const news = await go({ ...o, ms: 400 }), rested = await go({ ...o, ms: 4000 });
+    ok(last.fps === 53 && last.skips === 7 && news.fps < 60 && news.skips === 0 && rested.fps === 60 && rested.skips === 0 && rested.pictures < 60, 'Play that stops at 53 frames a second leaves no 53 on the line of the page at rest: it goes back to 60, for nothing is missing', `(its last second ${last.fps}+${last.skips}, 0.4 s on ${news.fps}+${news.skips}, at rest ${rested.fps}+${rested.skips}, ${rested.pictures} pictures in those 4 s)`);
+  };
   const RUNS = [
     { name: 'the laptop, 60 Hz, Play in the Jets', device: laptop, hz: 60, hash: 'k=3333&print=jets', start: play },
     { name: 'the laptop, 60 Hz, the surface turned by a hand', device: laptop, hz: 60, hash: 'k=3333&print=jets&tab=surface', start: down('c3') },
     { name: 'the iPad, 120 Hz, his Clocks of 21:52', device: ipad, hz: 120, webkit: true, hash: HIS_CLOCKS, start: play },
     { name: 'the iPad, 120 Hz, his drag of 08:30', device: ipad, hz: 120, webkit: true, hash: HIS_JETS, start: down('c2'), then: still },
-    { name: 'the iPad in Spacesheep\'s frame, its clock at 60 until the first tap, Play in the Scrolls of 22:04', device: ipadFrame, hz: 60, webkit: true, hash: 'k=oo&print=scrolls', start: play },
+    { name: 'the iPad in Spacesheep\'s frame, its clock at 60 until the first tap, Play in the Scrolls of 22:04', device: ipadFrame, hz: 60, webkit: true, hash: 'k=oo&print=scrolls', start: play, then: ends },
     { name: 'a screen of 120 Hz with Chrome\'s time', device: laptop, hz: 120, hash: 'k=3333&print=jets', start: play },
     { name: 'the iPad in the native rate', device: ipad, hz: 120, rate: 'native', full: 120, hash: 'k=3333&print=jets', start: play },
     { name: 'the Pixel 9, 60 Hz, the pattern under a finger', device: phone, hz: 60, hash: 'k=3333&print=jets', start: down('c2') },
@@ -24709,6 +24719,18 @@ section('one account: at 59 frames a second there is one skip in that second, at
     }
     ok(bad.length === 0, `${r.name}: what the rate has less than ${full} is what the second has in skips, and both are the pictures that were lost`, bad.length ? bad.join('; ') : `(fps+skips, second by second: ${said.join(', ')})`);
     if (r.then) await r.then({ page, go, webkit: !!r.webkit, jitter });
+    await ctx.close();
+  }
+
+  // A page that is slow from its first frame on, as a link to a heavy view may be: fifty pictures a second on the iPad are
+  // ten short of sixty, however even their beat ("It's like showing at 50-45 frames per second on my Chrome iPad": the line
+  // would have said 50 and no skip). On a computer the same beat is a screen of 50 Hz, which has no more to show
+  for (const [name, device, webkit, short] of [['the iPad, held back to 20 ms a picture from its first frame on', ipad, true, 10], ['a computer\'s screen of 50 Hz', laptop, false, 0]]) {
+    const { ctx, page, go } = await onOwnScreen(device, HIS_JETS, { hz: 50, vendor: webkit ? 'Apple Computer, Inc.' : 'Google Inc.' }), o = { webkit, jitter: webkit ? 0.5 : 0 };
+    await page.evaluate(() => window.__screen.down('c2'));
+    await go({ ...o, ms: 1600 });
+    const all = [await go(o), await go(o), await go(o)];
+    ok(all.every((s) => s.fps === 50 && Math.abs(s.skips - short) <= 1 && !s.errs.length), `${name}: fifty a second, and ${short ? 'ten skips in each' : 'no skip'}`, `(${all.map((s) => `${s.fps}+${s.skips}`).join(', ')}, ${all[0].pictures} pictures a second)`);
     await ctx.close();
   }
 
