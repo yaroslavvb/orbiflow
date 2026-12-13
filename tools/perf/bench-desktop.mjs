@@ -19,6 +19,8 @@ import path from 'node:path';
 import { getScenarios } from './scenarios.mjs';
 import { startStaticServer, runScenario, getInPageProbeBootstrap, round2, round3 } from './probe.mjs';
 import { loadPlaywright, resolveChromeBin } from '../lib/playwright.mjs';
+import { scrubText } from './privacy.mjs';
+import { extractBuildInfo } from './soj-schema.mjs';
 
 function parseArgs(argv) {
   const opt = {
@@ -27,6 +29,8 @@ function parseArgs(argv) {
     filter: null,
     withNative: false,
     headed: false,
+    compact: false,
+    label: '',
     out: null,
     site: null,
   };
@@ -36,6 +40,7 @@ function parseArgs(argv) {
     const k = a.slice(2);
     if (k === 'with-native') opt.withNative = true;
     else if (k === 'headed') opt.headed = true;
+    else if (k === 'compact') opt.compact = true;
     else if (argv[i + 1] && !argv[i + 1].startsWith('--')) opt[k] = argv[++i];
   }
   if (opt.mode !== 'real' && opt.mode !== 'headless-120') {
@@ -107,6 +112,11 @@ try {
     : { viewport: { width: 1280, height: 960 }, deviceScaleFactor: 2, hasTouch: false };
 
   const ctx = await browser.newContext(vp);
+  let telemetryPostsBlocked = 0;
+  await ctx.route(/fn-telemetry\.mathornament\.workers\.dev|\/api\/ingest\b/i, (route) => {
+    telemetryPostsBlocked++;
+    return route.abort();
+  });
   if (opt.mode === 'headless-120') {
     await ctx.addInitScript(() => {
       const PERIOD = 1000 / 120;
@@ -176,7 +186,10 @@ try {
     },
   };
 
-  console.log(`Desktop bench (${opt.mode}, ${opt.viewport}, ${scenarios.length} scenarios) | GPU: ${envInfo.gpu}`);
+  const htmlBuild = extractBuildInfo({ htmlPath: path.join(siteDir, 'index.html') });
+  if (!opt.compact) {
+    console.log(`Desktop bench (${opt.mode}, ${opt.viewport}, ${scenarios.length} scenarios) | GPU: ${envInfo.gpu}`);
+  }
 
   for (let i = 0; i < scenarios.length; i++) {
     const sc = scenarios[i];
@@ -185,25 +198,35 @@ try {
       const res = await runScenario(adapter, sc);
       results.push(res);
       const cdpStr = res.cdpMetrics ? ` lay=${res.cdpMetrics.LayoutCount}` : '';
-      console.log(
-        `${tag} ${sc.id.padEnd(30)} | p99=${String(res.p99Fps).padStart(5)} worst=${String(res.worstFps).padStart(5)} ` +
-        `skips=${res.skips}/${res.nSamples} (${res.skipPct.toFixed(1)}%) js=${res.jsP50Ms}/${res.jsMaxMs}ms ` +
-        `hz=${res.hz}/${res.div} ${res.backend}${cdpStr}`,
-      );
+      if (!opt.compact) {
+        console.log(
+          `${tag} ${sc.id.padEnd(30)} | p99=${String(res.p99Fps).padStart(5)} worst=${String(res.worstFps).padStart(5)} ` +
+          `skips=${res.skips}/${res.nSamples} (${res.skipPct.toFixed(1)}%) js=${res.jsP50Ms}/${res.jsMaxMs}ms ` +
+          `hz=${res.hz}/${res.div} ${res.backend}${cdpStr}`,
+        );
+      }
     } catch (err) {
       errors++;
       results.push({ id: sc.id, catId: sc.catId, category: sc.category, label: sc.label, error: err.message });
-      console.error(`${tag} ${sc.id.padEnd(30)} | ERROR: ${err.message}`);
+      if (!opt.compact) console.error(`${tag} ${sc.id.padEnd(30)} | ERROR: ${err.message}`);
     }
   }
 
+  const cpuTag = (os.cpus()[0]?.model || os.arch() || 'desktop')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24) || 'desktop';
+  const defaultLabel = opt.mode === 'headless-120' ? `${cpuTag}-${opt.viewport}-120hz` : `${cpuTag}-${opt.viewport}`;
   const payload = {
     meta: {
       runner: 'bench-desktop',
-      label: opt.mode === 'headless-120' ? `m5-${opt.viewport}-120hz` : `m5-${opt.viewport}`,
+      buildId: htmlBuild.buildId || null,
+      label: opt.label ? scrubText(opt.label) : defaultLabel,
       mode: opt.mode,
       viewport: opt.viewport,
       headed: opt.mode === 'real' ? opt.headed : false,
+      telemetryPostsBlocked,
       os: `${os.platform()} ${os.release()}`,
       arch: os.arch(),
       cpu: os.cpus()[0]?.model || '',
@@ -212,7 +235,7 @@ try {
       ...envInfo,
       pageErrors,
       timestamp: new Date().toISOString(),
-      command: `node tools/perf/bench-desktop.mjs ${process.argv.slice(2).join(' ')}`.trim(),
+      command: scrubText(`node tools/perf/bench-desktop.mjs ${process.argv.slice(2).join(' ')}`.trim()),
     },
     scenarios: results,
   };
@@ -221,7 +244,25 @@ try {
     const outPath = path.resolve(opt.out);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, JSON.stringify(payload, null, 2));
-    console.log(`Wrote ${results.length} scenario results to ${outPath}`);
+    if (!opt.compact) console.log(`Wrote ${results.length} scenario results to ${opt.out}`);
+  }
+  if (opt.compact) {
+    const totSkips = results.reduce((s, r) => s + (r.skips || 0), 0);
+    const totSamples = results.reduce((s, r) => s + (r.nSamples || 0), 0);
+    console.log(JSON.stringify({
+      ok: errors === 0,
+      buildId: htmlBuild.buildId || null,
+      label: payload.meta.label,
+      mode: opt.mode,
+      cases: results.length,
+      zeroSkip: results.filter((r) => !r.error && (r.skips || 0) === 0).length,
+      skips: totSkips,
+      frames: totSamples,
+      skipPct: totSamples > 0 ? round2((100 * totSkips) / totSamples) : 0,
+      errors,
+      telemetryPostsBlocked,
+      out: opt.out || null,
+    }));
   }
 } finally {
   await browser.close();

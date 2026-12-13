@@ -23,6 +23,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getScenarios } from './scenarios.mjs';
 import { computeSkipStats, summarizeSamples, getInPageProbeBootstrap, round2, round3 } from './probe.mjs';
+import { maskIdentifier, scrubText } from './privacy.mjs';
+import { extractBuildInfo } from './soj-schema.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, '../..');
@@ -166,7 +168,7 @@ function buildCoreScenarios(durationMs = 3200) {
       print: 'chain',
       tab: 'pattern',
       dec: 0,
-      hash: 'k=23i&chart=uhp&play=1',
+      hash: 'k=23i&chart=uhp&print=chain&play=1',
       gesture: { kind: 'play', durationMs },
     },
     {
@@ -213,13 +215,106 @@ function buildCoreScenarios(durationMs = 3200) {
   return { jets, core: [...jets, ...nonJetsCore] };
 }
 
-function selectScenarios(opt) {
+export function buildHotspotScenarios(durationMs = 3200) {
+  return [
+    {
+      id: 'waves-642-drag',
+      catId: 'hotspots',
+      category: 'Hotspots',
+      label: '642 Disc · Waves Drag',
+      sig: '642',
+      chart: 'disc',
+      print: 'waves',
+      tab: 'pattern',
+      dec: 0,
+      hash: 'k=642&print=waves',
+      gesture: { kind: 'fling', target: 'pattern', swipes: [{ from: [0.34, 0.58], to: [0.68, 0.34], steps: 16, stepMs: 12, coastMs: 1100 }] },
+    },
+    {
+      id: 'ghost-s432-pebbles-4x',
+      catId: 'hotspots',
+      category: 'Hotspots',
+      label: '*432 Globe · Pebbles 4x Play',
+      sig: '*432',
+      chart: 'globe',
+      print: 'pebbles',
+      tab: 'pattern',
+      dec: 0,
+      hash: 'k=*432&chart=globe&print=pebbles&rate=4&play=1',
+      gesture: { kind: 'play', durationMs, speed: 4 },
+    },
+    {
+      id: 'clocks-23i-drag',
+      catId: 'hotspots',
+      category: 'Hotspots',
+      label: '23∞ Disc · Clocks Drag',
+      sig: '23∞',
+      chart: 'disc',
+      print: 'clocks',
+      tab: 'pattern',
+      dec: 0,
+      hash: 'k=23i&print=clocks',
+      gesture: { kind: 'fling', target: 'pattern', swipes: [{ from: [0.34, 0.58], to: [0.68, 0.34], steps: 16, stepMs: 12, coastMs: 1100 }] },
+    },
+    {
+      id: 'voronoi-oo-drag',
+      catId: 'hotspots',
+      category: 'Hotspots',
+      label: 'oo Genus-2 · Voronoi Drag',
+      sig: 'oo',
+      chart: 'disc',
+      print: 'chain',
+      tab: 'pattern',
+      dec: 0,
+      hash: 'k=oo&print=chain',
+      gesture: { kind: 'fling', target: 'pattern', swipes: [{ from: [0.34, 0.58], to: [0.68, 0.34], steps: 16, stepMs: 12, coastMs: 1100 }] },
+    },
+    {
+      id: 'projdisc-s532-jets-play',
+      catId: 'hotspots',
+      category: 'Hotspots',
+      label: '*532 ProjDisc · Jets Play',
+      sig: '*532',
+      chart: 'projdisc',
+      print: 'jets',
+      tab: 'pattern',
+      dec: 0,
+      hash: 'k=*532&chart=projdisc&print=jets&play=1',
+      gesture: { kind: 'play', durationMs },
+    },
+    {
+      id: 'lambert-222-jets-play',
+      catId: 'hotspots',
+      category: 'Hotspots',
+      label: '222 Lambert · Jets Play',
+      sig: '222',
+      chart: 'lambert',
+      print: 'jets',
+      tab: 'pattern',
+      dec: 0,
+      hash: 'k=222&chart=lambert&print=jets&play=1',
+      gesture: { kind: 'play', durationMs },
+    },
+  ];
+}
+
+export function selectScenarios(opt) {
+  if (opt.scenariosFile) {
+    const raw = JSON.parse(fs.readFileSync(path.resolve(opt.scenariosFile), 'utf8'));
+    const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.scenarios) ? raw.scenarios : []);
+    if (!opt.filter) return list.slice();
+    const rx = new RegExp(String(opt.filter), 'i');
+    return list.filter((s) => rx.test(s.id || '') || rx.test(s.label || '') || rx.test(s.category || '') || rx.test(s.sig || ''));
+  }
   const { jets, core } = buildCoreScenarios(opt.durationMs);
+  const hotspots = buildHotspotScenarios(opt.durationMs);
   let pool;
   if (opt.suite === 'jets') {
     pool = jets;
   } else if (opt.suite === 'core') {
     pool = core;
+  } else if (opt.suite === 'hotspots') {
+    pool = hotspots;
   } else if (opt.suite === 'legacy') {
     pool = getScenarios({ withNative: opt.withNative });
   } else if (opt.suite === 'all') {
@@ -227,7 +322,7 @@ function selectScenarios(opt) {
     const legacy = getScenarios({ withNative: opt.withNative }).filter((s) => !seen.has(s.id));
     pool = [...core, ...legacy];
   } else {
-    throw new Error(`Invalid --suite "${opt.suite}"; expected jets, core, all, or legacy`);
+    throw new Error(`Invalid --suite "${opt.suite}"; expected jets, core, hotspots, all, or legacy`);
   }
   if (!opt.filter) return pool.slice();
   const rx = new RegExp(String(opt.filter), 'i');
@@ -243,6 +338,7 @@ function parseArgs(argv) {
     label: '',
     filter: null,
     suite: 'core',
+    scenariosFile: null,
     withNative: false,
     out: null,
     site: null,
@@ -251,7 +347,9 @@ function parseArgs(argv) {
     q: '',
     gpuFrame: false,
     durationMs: 3200,
-    timeoutSec: 45,
+    timeoutSec: 20,
+    compact: false,
+    rawIds: false,
     list: false,
     help: false,
   };
@@ -262,9 +360,12 @@ function parseArgs(argv) {
     const k = a.slice(2);
     if (k === 'with-native') opt.withNative = true;
     else if (k === 'gpu-frame') opt.gpuFrame = true;
+    else if (k === 'compact') opt.compact = true;
+    else if (k === 'raw-ids') opt.rawIds = true;
     else if (k === 'gpu-stage') {
       throw new Error('--gpu-stage (per-stage gl.finish()) is disallowed on Apple TBDR iOS/iPadOS GPUs; use --gpu-frame instead');
     } else if (k === 'list') opt.list = true;
+    else if (k === 'scenarios-file' && argv[i + 1] !== undefined) opt.scenariosFile = argv[++i];
     else if (k === 'port' && argv[i + 1] !== undefined) opt.port = Number(argv[++i]);
     else if (k === 'timeout-sec' && argv[i + 1] !== undefined) opt.timeoutSec = Number(argv[++i]);
     else if (k === 'duration' && argv[i + 1] !== undefined) opt.durationMs = Math.max(500, Number(argv[++i]));
@@ -286,7 +387,8 @@ function printUsage() {
     + '  --udid <m4|m1|UDID>       Target physical iPad/iOS device (auto-detects available iPad when omitted)\n'
     + '  --browser safari|chrome   Browser to launch via devicectl (default: safari)\n\n'
     + 'Scenarios & build:\n'
-    + '  --suite jets|core|all|legacy  Scenario suite (default: core = 7 Jets + 5 priority scenarios)\n'
+    + '  --suite jets|core|hotspots|all|legacy  Scenario suite (default: core = 7 Jets + 5 priority scenarios)\n'
+    + '  --scenarios-file <json>   Load custom scenario definitions from JSON file\n'
     + '  --filter <regex>          Filter scenarios by id/label/category/sig\n'
     + '  --with-native             Include rate=native scenarios in all/legacy suites\n'
     + '  --html <path>             Serve a single built HTML file directly (overrides --site)\n'
@@ -300,8 +402,10 @@ function printUsage() {
     + '  --port <N>                HTTP listen port (default: 0 = ephemeral)\n'
     + '  --host <ip>               Host LAN/Tailscale IP reachable from iPad\n'
     + '  --label <name>            Run label in JSON output\n'
-    + '  --timeout-sec <N>         Per-scenario watchdog timeout (default: 45)\n'
-    + '  --out <json>              Write structured JSON results\n'
+    + '  --timeout-sec <N>         Per-scenario watchdog timeout (default: 20)\n'
+    + '  --out <json>              Write structured JSON results (redacted by default)\n'
+    + '  --compact                 Suppress per-scenario stdout lines and print one compact JSON summary\n'
+    + '  --raw-ids                 Include raw UDID/LAN host in logs/JSON (off by default for privacy)\n'
     + '  --list                    List matched scenarios and detected devicectl devices, then exit\n',
   );
 }
@@ -601,16 +705,22 @@ function summarizeSubsystems(samples, fallbackTimes) {
   return out;
 }
 
-function detectBackend(scenario, state, discBlur, flags) {
-  if (scenario.gesture.kind === 'zip') return 'zipview-webgl2';
+export function detectBackend(scenario, state, discBlur, flags) {
+  if (scenario.gesture && scenario.gesture.kind === 'zip') return 'zipview-webgl2';
   if (state.main === 'surface' || scenario.tab === 'surface') return 'surface-webgl2';
   if (state.print === 'jets') return 'jets-webgl2';
   if (state.print === 'fluid') return 'fluid-webgl2';
-  if (state.kind === 'S') return 'sphere-2d';
+  if (state.print === 'waves' || state.print === 'ripples') {
+    return (flags && flags['ripples.gl'] === false) ? '2d-canvas+gl-blur' : 'waves-webgl2';
+  }
+  if (state.print === 'pebbles' && (!flags || flags['pebbles.gl'] !== false)) return 'pebbles-webgl2';
+  if (state.print === 'kagome' && (!flags || flags['kagome.gl'] !== false)) return 'kagome-webgl2';
+  if (state.print === 'clocks') return state.chainGL ? 'clocks-webgl2' : '2d-canvas+gl-blur';
+  if (state.kind === 'S') return state.chainGL ? 'sphere-webgl2' : 'sphere-2d';
   if (state.print === 'weave' && flags && flags['weave.gl']) return 'weave-webgl2';
   if (state.print === 'commas' && flags && flags['commas.gl']) return 'commas-webgl2';
   if (state.pane) return 'pane-webgl2';
-  if (['weave', 'kagome', 'pebbles', 'ripples', 'commas'].includes(state.print)) {
+  if (['weave', 'kagome', 'pebbles', 'ripples', 'waves', 'commas', 'clocks'].includes(state.print)) {
     return '2d-canvas+gl-blur';
   }
   if (state.chainGL) return 'chain-webgl2';
@@ -794,7 +904,7 @@ ${probeBootstrap};
     if (g.kind === 'play') {
       if (window.orbiflow && typeof window.orbiflow.goOn === 'function') {
         const playing = !!(window.orbiflow.play && window.orbiflow.play() && window.orbiflow.play().kind === 'go');
-        if (!playing) window.orbiflow.goOn(true);
+        if (!playing || g.speed) window.orbiflow.goOn(true, Infinity, g.speed || 0);
       }
       // Warm up shaders, pacer, and vsync clockHz before resetting counters
       await sleep(750);
@@ -944,8 +1054,12 @@ ${probeBootstrap};
       await waitSettle(scenario, 15000);
       await prepareGesture(scenario);
 
+      if (window.orbiflow.skipLog && typeof window.orbiflow.skipLog.setPaused === 'function') {
+        window.orbiflow.skipLog.setPaused(true);
+      }
       window.orbiflow.latency.reset();
       if (window.orbiflow.sync && typeof window.orbiflow.sync.reset === 'function') window.orbiflow.sync.reset();
+      if (window.orbiflow.fidelity && typeof window.orbiflow.fidelity.reset === 'function') window.orbiflow.fidelity.reset();
       if (window.orbiflow.perf && typeof window.orbiflow.perf.reset === 'function') window.orbiflow.perf.reset();
       if (window.orbiflow.proto && window.orbiflow.proto.reset) window.orbiflow.proto.reset();
       window.__perfProbe.reset();
@@ -955,10 +1069,15 @@ ${probeBootstrap};
       const t0 = performance.now();
       await runGesture(scenario);
       const durationMs = Math.round(performance.now() - t0);
+      if (scenario.gesture && scenario.gesture.kind === 'play' && window.orbiflow && typeof window.orbiflow.goOn === 'function') {
+        try { window.orbiflow.goOn(false); } catch {}
+      }
 
       const probe = window.__perfProbe.stop();
       const latency = window.orbiflow.latency.get();
       const sync = (window.orbiflow.sync && typeof window.orbiflow.sync.get === 'function') ? window.orbiflow.sync.get() : null;
+      const fidelity = (window.orbiflow.fidelity && typeof window.orbiflow.fidelity.get === 'function') ? window.orbiflow.fidelity.get() : null;
+      const tier = (window.orbiflow.perf && typeof window.orbiflow.perf.tier === 'function') ? window.orbiflow.perf.tier() : null;
       const perf = (window.orbiflow.perf && typeof window.orbiflow.perf.summary === 'function') ? window.orbiflow.perf.summary() : null;
       const flags = (window.orbiflow.flags && typeof window.orbiflow.flags.get === 'function') ? window.orbiflow.flags.get() : null;
       const knobs = (window.orbiflow.knobs && typeof window.orbiflow.knobs.get === 'function') ? window.orbiflow.knobs.get() : null;
@@ -978,6 +1097,8 @@ ${probeBootstrap};
         probe,
         latency,
         sync,
+        fidelity,
+        tier,
         perf,
         flags,
         knobs,
@@ -996,6 +1117,7 @@ ${probeBootstrap};
           innerWidth: window.innerWidth,
           innerHeight: window.innerHeight,
           gpu: detectGpu(),
+          buildId: window.__ORBIFLOW_BUILD__ || window.__FN_BUILD__ || null,
         },
       };
     } catch (err) {
@@ -1070,7 +1192,7 @@ function finalizeScenarioResult(scenario, body) {
     };
   }
   const {
-    probe, latency, sync, perf, flags, knobs,
+    probe, latency, sync, fidelity, tier, perf, flags, knobs,
     motion, lod, stageBlur, discBlur, state, times,
     durationMs, preDraws, preBlurred, pageErrors,
   } = body;
@@ -1169,6 +1291,34 @@ function finalizeScenarioResult(scenario, body) {
     // New vsync.js sync mark metrics
     sync: syncCompact,
 
+    // In-page fidelity (pops, sharpness, ghosting, anomalies)
+    pops: fidelity ? (fidelity.pops || 0) : null,
+    popsByKind: (() => {
+      const out = {};
+      for (const ev of (fidelity?.events || [])) {
+        const k = (ev && ev.kind) || 'unknown';
+        out[k] = (out[k] || 0) + 1;
+      }
+      return out;
+    })(),
+    anomaliesByKind: (() => {
+      const out = {};
+      for (const a of (fidelity?.anomalies || [])) {
+        const k = (a && a.kind) || 'unknown';
+        out[k] = (out[k] || 0) + 1;
+      }
+      return out;
+    })(),
+    fidGrade: fidelity ? (fidelity.grade || 'sharp') : null,
+    blurry: fidelity ? fidelity.grade === 'blurry' : false,
+    fidPpt: fidelity && fidelity.ppt ? round3(fidelity.ppt) : null,
+    worstPpt: fidelity && fidelity.worstPpt ? round3(fidelity.worstPpt) : null,
+    dyeRes: fidelity ? (fidelity.dyeRes || 0) : 0,
+    ghostFrames: fidelity?.ghost ? (fidelity.ghost.ghostFrames || 0) : null,
+    ghostMax: fidelity?.ghost && fidelity.ghost.maxScore ? round3(fidelity.ghost.maxScore) : null,
+    ghostGrade: fidelity?.ghost ? (fidelity.ghost.grade || 'none') : null,
+    tier: tier && tier.tier !== undefined ? tier.tier : null,
+
     // Active flags & knobs
     flags,
     knobs,
@@ -1254,7 +1404,8 @@ async function main() {
   const hostIp = opt.host || detectHostIp();
   const runId = crypto.randomBytes(4).toString('hex');
   const indexHtml = fs.readFileSync(indexPath, 'utf8');
-const urlParams = { optStr: opt.opt, qStr: opt.q, gpuFrame: opt.gpuFrame };
+  const htmlBuild = extractBuildInfo({ htmlText: indexHtml });
+  const urlParams = { optStr: opt.opt, qStr: opt.q, gpuFrame: opt.gpuFrame };
 
 const results = new Array(scenarios.length).fill(null);
 let completedCount = 0;
@@ -1284,28 +1435,31 @@ function writeOutputFile() {
   const outPath = path.resolve(opt.out);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   const label = opt.label || `ipad-${deviceInfo.alias || opt.browser}`;
+  const rawCmd = `node tools/perf/bench-ios.mjs ${process.argv.slice(2).join(' ')}`.trim();
+  const maskedUdid = maskIdentifier(deviceInfo.alias ? `ipad-${deviceInfo.alias}-udid` : 'ipad-udid');
   const payload = {
     schema: 'orbiflow-bench-ios/v2',
     meta: {
       runner: 'bench-ios',
       label,
+      buildId: envInfo.buildId || htmlBuild.buildId || null,
       browser: opt.browser,
       suite: opt.suite,
-      html: indexPath,
+      html: opt.rawIds ? indexPath : path.basename(indexPath),
       opt: opt.opt || null,
       q: opt.q || null,
       gpuFrame: opt.gpuFrame,
       durationMs: opt.durationMs,
-      host: hostIp,
+      host: opt.rawIds ? hostIp : '<lan-ip>',
       port: actualPort,
-      udid: deviceInfo.udid,
-      deviceName: deviceInfo.name,
+      udid: opt.rawIds ? deviceInfo.udid : maskedUdid,
+      deviceName: opt.rawIds ? deviceInfo.name : (deviceInfo.alias ? `iPad (${deviceInfo.alias.toUpperCase()})` : 'iPad'),
       deviceAlias: deviceInfo.alias,
       model: deviceInfo.model,
       deviceState: deviceInfo.state,
       ...envInfo,
       timestamp: new Date().toISOString(),
-      command: `node tools/perf/bench-ios.mjs ${process.argv.slice(2).join(' ')}`.trim(),
+      command: opt.rawIds ? rawCmd : scrubText(rawCmd),
     },
     scenarios: results.filter(Boolean),
   };
@@ -1358,23 +1512,26 @@ const server = http.createServer((req, res) => {
         if (row.error || (row.pageErrors && row.pageErrors.length)) errors++;
 
         const tag = `[${String(idx + 1).padStart(2)}/${String(scenarios.length).padStart(2)}]`;
-        if (row.error) {
-          console.error(`${tag} ${sc.id.padEnd(24)} | ERROR: ${row.error}`);
-        } else {
-          const gpuCol = row.gpuP50Ms !== null ? ` gpu=${row.gpuP50Ms}/${row.gpuP95Ms}ms` : '';
-          const hoCol = row.sync && row.sync.handoverMs
-            ? ` ho=${row.sync.handoverMs.usual}/${row.sync.handoverMs.worst}ms`
-            : '';
-          const fboCol = row.counts && row.counts.fboPasses ? ` fbo=${row.counts.fboPasses.p50}` : '';
-          const topSt = pickTopStages(row.stages, 3);
-          const stageStr = topSt.length ? ` [${topSt.join(' ')}]` : '';
-          const errStr = row.pageErrors && row.pageErrors.length ? ` ERR=${row.pageErrors.length}` : '';
-          const syncBy = row.sync ? row.sync.by : 'lat';
-          console.log(
-            `${tag} ${sc.id.padEnd(24)} | scr=${String(row.scriptP50Ms).padStart(5)}/${String(row.scriptP95Ms).padStart(5)}ms`
-            + `${gpuCol}${hoCol} | skips=${row.skips}/${row.nSamples} (${row.skipPct.toFixed(1)}% ${syncBy}) `
-            + `hz=${row.hz}/${row.div}${fboCol} ${row.backend}${stageStr}${errStr}`,
-          );
+        if (!opt.compact) {
+          if (row.error) {
+            console.error(`${tag} ${sc.id.padEnd(24)} | ERROR: ${row.error}`);
+          } else {
+            const gpuCol = row.gpuP50Ms !== null ? ` gpu=${row.gpuP50Ms}/${row.gpuP95Ms}ms` : '';
+            const hoCol = row.sync && row.sync.handoverMs
+              ? ` ho=${row.sync.handoverMs.usual}/${row.sync.handoverMs.worst}ms`
+              : '';
+            const fidCol = row.pops !== null ? ` pops=${row.pops} ${row.fidGrade || 'sharp'}${row.ghostFrames ? ` ghost=${row.ghostFrames}` : ''}` : '';
+            const fboCol = row.counts && row.counts.fboPasses ? ` fbo=${row.counts.fboPasses.p50}` : '';
+            const topSt = pickTopStages(row.stages, 3);
+            const stageStr = topSt.length ? ` [${topSt.join(' ')}]` : '';
+            const errStr = row.pageErrors && row.pageErrors.length ? ` ERR=${row.pageErrors.length}` : '';
+            const syncBy = row.sync ? row.sync.by : 'lat';
+            console.log(
+              `${tag} ${sc.id.padEnd(24)} | scr=${String(row.scriptP50Ms).padStart(5)}/${String(row.scriptP95Ms).padStart(5)}ms`
+              + `${gpuCol}${hoCol} | skips=${row.skips}/${row.nSamples} (${row.skipPct.toFixed(1)}% ${syncBy})${fidCol} `
+              + `hz=${row.hz}/${row.div}${fboCol} ${row.backend}${stageStr}${errStr}`,
+            );
+          }
         }
 
         const nextIdx = results.findIndex((r) => r === null);
@@ -1414,12 +1571,16 @@ baseUrl = `http://${hostIp}:${actualPort}/index.html`;
 runnerJs = buildIosRunnerScript(runId, scenarios, baseUrl);
 
 const label = opt.label || `ipad-${deviceInfo.alias || opt.browser}`;
-console.log(
-  `iOS bench (${label}: ${deviceInfo.name ? `${deviceInfo.name} / ` : ''}${deviceInfo.model}, `
-  + `browser=${opt.browser}, udid=${deviceInfo.udid}, suite=${opt.suite}, `
-  + `url=${baseUrl}, ${scenarios.length} scenarios`
-  + `${opt.gpuFrame ? ', gpuFrame=1' : ''}${opt.opt ? `, opt=${opt.opt}` : ''}${opt.q ? `, q=${opt.q}` : ''})`,
-);
+const logUdid = opt.rawIds ? deviceInfo.udid : maskIdentifier(deviceInfo.alias ? `ipad-${deviceInfo.alias}-udid` : 'ipad-udid');
+const logUrl = opt.rawIds ? baseUrl : `http://<lan-ip>:${actualPort}/index.html`;
+if (!opt.compact) {
+  console.log(
+    `iOS bench (${label}: ${deviceInfo.model}, `
+    + `browser=${opt.browser}, udid=${logUdid}, suite=${opt.suite}, `
+    + `url=${logUrl}, ${scenarios.length} scenarios`
+    + `${opt.gpuFrame ? ', gpuFrame=1' : ''}${opt.opt ? `, opt=${opt.opt}` : ''}${opt.q ? `, q=${opt.q}` : ''})`,
+  );
+}
 
 const firstUrl = scenarioUrl(baseUrl, runId, 0, scenarios[0], urlParams);
 launchOnDevice(deviceInfo.udid, opt.browser, firstUrl);
@@ -1466,15 +1627,47 @@ const watchdog = setInterval(() => {
   await donePromise;
   clearInterval(watchdog);
   writeOutputFile();
-  if (opt.out) {
-    console.log(`Wrote ${completedCount} scenario results to ${path.resolve(opt.out)}`);
+  if (opt.compact) {
+    const doneRows = results.filter(Boolean);
+    const totSkips = doneRows.reduce((s, r) => s + (r.skips || 0), 0);
+    const totFrames = doneRows.reduce((s, r) => s + (r.nSamples || 0), 0);
+    const totPops = doneRows.reduce((s, r) => s + (r.pops || 0), 0);
+    const totGhosts = doneRows.reduce((s, r) => s + (r.ghostFrames || 0), 0);
+    console.log(JSON.stringify({
+      ok: errors === 0,
+      label,
+      buildId: envInfo.buildId || htmlBuild.buildId || null,
+      browser: opt.browser,
+      suite: opt.suite,
+      cases: doneRows.length,
+      zeroSkip: doneRows.filter((r) => !r.error && (r.skips || 0) === 0).length,
+      skips: totSkips,
+      frames: totFrames,
+      skipPct: totFrames > 0 ? round2((100 * totSkips) / totFrames) : 0,
+      pops: totPops,
+      ghostFrames: totGhosts,
+      errors,
+      hotspots: doneRows
+        .filter((r) => r.error || (r.skips || 0) > 0 || (r.pops || 0) > 0 || (r.ghostFrames || 0) > 0)
+        .slice(0, 8)
+        .map((r) => ({ id: r.id, skips: r.skips || 0, frames: r.nSamples || 0, pops: r.pops ?? 0, ghostFrames: r.ghostFrames ?? 0, fidGrade: r.fidGrade ?? null, scrP95: r.scriptP95Ms ?? null, error: r.error || null })),
+      out: opt.out || null,
+    }));
+  } else if (opt.out) {
+    console.log(`Wrote ${completedCount} scenario results to ${opt.rawIds ? path.resolve(opt.out) : opt.out}`);
   }
   server.close();
   if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
   process.exit(errors ? 1 : 0);
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = (() => {
+  try {
+    return !!(process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)));
+  } catch {
+    return false;
+  }
+})();
 if (isMain) {
   main().catch((err) => {
     console.error(err && err.message ? err.message : err);

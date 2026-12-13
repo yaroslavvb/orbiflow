@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CATEGORIES, HIQ_COMPLAINTS, ALL_SCENARIOS } from './scenarios.mjs';
+import { assertCleanForPublish, scrubText } from './privacy.mjs';
 
 function parseArgs(argv) {
   const opt = {
@@ -440,8 +441,8 @@ function renderReport({ datasets, notes, generatedAt, reproCommand }) {
     : '';
 
   const reproList = datasets
-    .map((ds) => ds.meta?.command || `node tools/perf/bench-${ds.meta?.runner === 'bench-ios' ? 'ios' : ds.meta?.runner === 'bench-android' ? 'android' : 'desktop'}.mjs ... # ${ds.label}`)
-    .concat([reproCommand]);
+    .map((ds) => scrubText(ds.meta?.command || `node tools/perf/bench-${ds.meta?.runner === 'bench-ios' ? 'ios' : ds.meta?.runner === 'bench-android' ? 'android' : 'desktop'}.mjs ... # ${ds.label}`))
+    .concat([scrubText(reproCommand)]);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -744,7 +745,8 @@ const html = renderReport({
   reproCommand,
 });
 
+assertCleanForPublish(html, { label: opt.out });
 const outPath = path.resolve(opt.out);
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, html);
-console.log(`Generated HTML report (${datasets.length} datasets) at ${outPath}`);
+console.log(`Generated HTML report (${datasets.length} datasets, privacy gate: CLEAN) at ${opt.out}`);

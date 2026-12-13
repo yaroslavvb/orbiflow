@@ -32,7 +32,11 @@
     "perf:ios": "node tools/perf/bench-ios.mjs",
     "perf:report": "node tools/perf/report-gen.mjs",
     "perf:natural": "node tools/perf/motion-naturalness.mjs",
-    "eval:telemetry": "node tools/perf/eval-fleet.mjs --suite telemetry --fail-on-error"
+    "eval:telemetry": "node tools/perf/eval-fleet.mjs --suite telemetry --fail-on-error",
+    "soj:stage": "node tools/perf/soj.mjs stage",
+    "soj:preflight": "node tools/perf/soj.mjs preflight",
+    "soj:render": "node tools/perf/soj.mjs render",
+    "soj:check-leaks": "node tools/perf/soj.mjs check-leaks"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

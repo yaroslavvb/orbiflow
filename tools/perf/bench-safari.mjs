@@ -27,6 +27,10 @@ import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TRACES, TRACE_BY_ID, resolveTraces } from './traces.mjs';
 import { assertIosDeviceReady } from './bench-ios.mjs';
+import { maskIdentifier, scrubText } from './privacy.mjs';
+import { extractBuildInfo } from './soj-schema.mjs';
+
+export const DEFAULT_SAFARI_SESSION_TIMEOUT_MS = 15000;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, '../..');
@@ -445,9 +449,10 @@ function startSafariHtmlServer(htmlPath, { stepped, bindHost = '127.0.0.1' }) {
 // ---- Minimal W3C WebDriver client for `/usr/bin/safaridriver` (zero external deps) ----
 
 class SafariDriverClient {
-  constructor(binPath, { iosUdid = null } = {}) {
+  constructor(binPath, { iosUdid = null, sessionTimeoutMs = DEFAULT_SAFARI_SESSION_TIMEOUT_MS } = {}) {
     this.binPath = binPath;
     this.iosUdid = iosUdid;
+    this.sessionTimeoutMs = Math.max(1000, Number(sessionTimeoutMs) || DEFAULT_SAFARI_SESSION_TIMEOUT_MS);
     this.port = 0;
     this.proc = null;
     this.sessionId = null;
@@ -491,13 +496,32 @@ class SafariDriverClient {
       alwaysMatch.platformName = 'iOS';
       alwaysMatch['safari:deviceUDID'] = this.iosUdid;
     }
-    const res = await fetch(`${this.baseUrl}/session`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        capabilities: { alwaysMatch },
-      }),
-    });
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const sessionTimer = ctl ? setTimeout(() => ctl.abort(), this.sessionTimeoutMs) : null;
+    let res;
+    try {
+      res = await fetch(`${this.baseUrl}/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          capabilities: { alwaysMatch },
+        }),
+        ...(ctl ? { signal: ctl.signal } : {}),
+      });
+    } catch (err) {
+      await this.close();
+      if (err && err.name === 'AbortError') {
+        throw new Error(
+          `Timed out creating Safari WebDriver session after ${this.sessionTimeoutMs} ms`
+          + (this.iosUdid
+            ? ' (verify iOS device is USB-connected, unlocked, and Web Inspector/Remote Automation is enabled)'
+            : ' (verify Safari -> Settings -> Developer -> "Allow remote automation" and active GUI display session)'),
+        );
+      }
+      throw err;
+    } finally {
+      if (sessionTimer) clearTimeout(sessionTimer);
+    }
     const text = await res.text();
     let j;
     try { j = JSON.parse(text); } catch { j = null; }
@@ -506,7 +530,7 @@ class SafariDriverClient {
       await this.close();
       if (/Allow remote automation/i.test(msg)) {
         throw new Error(
-          `Safari remote automation is not enabled on ${os.hostname()}: ${msg}\n`
+          `Safari remote automation is not enabled: ${msg}\n`
           + 'Enable Safari → Settings → Developer → "Allow remote automation" (or run `safaridriver --enable`).',
         );
       }
@@ -983,11 +1007,15 @@ export async function runSafariBench(opts = {}) {
   const viewport = typeof opts.viewport === 'string'
     ? parseViewport(opts.viewport)
     : (opts.viewport || { width: 1280, height: 960 });
-  const quiet = !!opts.quiet || !!opts.json;
+  const quiet = !!opts.quiet || !!opts.json || !!opts.compact;
   const driverBin = resolveSafariDriverBin(opts.safaridriver);
+  const htmlBuild = extractBuildInfo({ htmlPath });
 
   const srv = await startSafariHtmlServer(htmlPath, { stepped, bindHost });
-  const driver = new SafariDriverClient(driverBin, { iosUdid });
+  const driver = new SafariDriverClient(driverBin, {
+    iosUdid,
+    sessionTimeoutMs: opts.sessionTimeoutMs,
+  });
   let caffeinateProc = null;
   if (activate && process.platform === 'darwin') {
     try {
@@ -1026,15 +1054,15 @@ export async function runSafariBench(opts = {}) {
         ? `stepped 1/60s${gpuFrame ? ' + gpuFrame=1' : ''}`
         : `real-time${gpuFrame ? ' + gpuFrame=1' : ''}`;
       const targetTag = iosUdid
-        ? `${deviceName || iosUdid} | iPadOS/iOS Safari ${browserVersion || 'unknown'}`
-        : `${os.hostname()} | Safari ${browserVersion || 'unknown'}`;
+        ? `${target?.deviceInfo?.alias ? `iPad (${target.deviceInfo.alias.toUpperCase()})` : 'iOS Device'} | iPadOS/iOS Safari ${browserVersion || 'unknown'}`
+        : `Safari ${browserVersion || 'unknown'}`;
       console.log(
         `bench-safari (${targetTag} | ${modeTag} | `
         + `vp=${actualViewport.width}x${actualViewport.height}@${actualViewport.dpr}x`
         + `${!iosUdid && actualViewport.width !== viewport.width ? ` [req ${viewport.width}x${viewport.height}]` : ''}`
         + `${optStr ? ` | opt=${optStr}` : ''}${qStr ? ` | q=${qStr}` : ''}${tierStr ? ` | tier=${tierStr}` : ''})`,
       );
-      console.log(`  html=${htmlPath} | ${traces.length} trace(s) x ${repeats} repeat(s)`);
+      console.log(`  html=${scrubText(htmlPath)} | ${traces.length} trace(s) x ${repeats} repeat(s)`);
     }
 
     for (const trace of traces) {
@@ -1283,6 +1311,7 @@ export async function runSafariBench(opts = {}) {
     }
   }
 
+  const maskedUdid = iosUdid ? maskIdentifier(target?.deviceInfo?.alias ? `ipad-${target.deviceInfo.alias}-udid` : 'ios-udid') : null;
   return {
     schema: 'orbiflow-bench-safari/v1',
     ok: reportOk,
@@ -1291,12 +1320,14 @@ export async function runSafariBench(opts = {}) {
     errors: allErrors,
     meta: {
       runner: 'bench-safari',
+      buildId: htmlBuild.buildId || null,
       browser: iosUdid ? 'iOS Safari' : 'Safari',
       browserVersion,
-      device: iosUdid ? (deviceName || iosUdid) : null,
-      iosUdid: iosUdid || null,
+      device: iosUdid ? (target?.deviceInfo?.model || 'iOS device') : null,
+      deviceAlias: target?.deviceInfo?.alias || null,
+      iosUdid: opts.rawIds ? (iosUdid || null) : maskedUdid,
       gpuRenderer,
-      html: htmlPath,
+      html: opts.rawIds ? htmlPath : path.basename(htmlPath),
       traceSpec: opts.trace || 'core',
       mode: stepped ? 'stepped' : 'realtime',
       stepped,
@@ -1307,7 +1338,7 @@ export async function runSafariBench(opts = {}) {
       q: qStr || null,
       requestedViewport: viewport,
       viewport: actualViewport,
-      host: os.hostname(),
+      host: opts.rawIds ? os.hostname() : 'local',
       platform: process.platform,
       arch: process.arch,
       node: process.version,
@@ -1315,6 +1346,36 @@ export async function runSafariBench(opts = {}) {
     },
     runs,
     summaries,
+  };
+}
+
+/** Produce a compact single-object summary of a bench-safari report (saves ~95% stdout tokens vs --json). */
+export function buildSafariCompactSummary(report, outPath = null) {
+  const list = Array.isArray(report?.summaries) ? report.summaries : [];
+  const totSkips = list.reduce((s, r) => s + (r.skips || 0), 0);
+  const totFrames = list.reduce((s, r) => s + (r.frames || 0), 0);
+  const totPops = list.reduce((s, r) => s + (r.pops || 0), 0);
+  const totGhosts = list.reduce((s, r) => s + (r.ghostFrames || 0), 0);
+  const hotspots = list
+    .filter((r) => (r.errorCount || 0) > 0 || (r.skips || 0) > 0 || (r.pops || 0) > 0 || (r.ghostFrames || 0) > 0 || (r.totP95 || 0) >= 14)
+    .sort((a, b) => ((b.errorCount || 0) * 1000 + (b.skipPct || 0) * 20 + (b.totP95 || 0)) - ((a.errorCount || 0) * 1000 + (a.skipPct || 0) * 20 + (a.totP95 || 0)))
+    .slice(0, 8)
+    .map((r) => ({ id: r.id, scrP95: r.scriptP95, gpuP95: r.gpuP95, skips: r.skips, pops: r.pops, ghosts: r.ghostFrames, errs: r.errorCount }));
+  return {
+    ok: !!report?.ok,
+    buildId: report?.meta?.buildId || null,
+    browser: report?.meta?.browser || 'Safari',
+    mode: report?.meta?.mode || 'realtime',
+    cases: list.length,
+    zeroSkip: list.filter((r) => (r.skips || 0) === 0 && (r.errorCount || 0) === 0).length,
+    skips: totSkips,
+    frames: totFrames,
+    skipPct: totFrames > 0 ? round2((100 * totSkips) / totFrames) : 0,
+    pops: totPops,
+    ghostFrames: totGhosts,
+    errorCount: report?.errorCount || 0,
+    hotspots,
+    out: outPath || null,
   };
 }
 
@@ -1336,6 +1397,9 @@ function parseCliArgs(argv) {
     activate: undefined,
     viewport: '1280x960',
     json: false,
+    compact: false,
+    rawIds: false,
+    sessionTimeoutMs: DEFAULT_SAFARI_SESSION_TIMEOUT_MS,
     failOnError: false,
     out: null,
     safaridriver: null,
@@ -1352,6 +1416,8 @@ function parseCliArgs(argv) {
     if (a === '--activate') { opts.activate = true; continue; }
     if (a === '--no-activate') { opts.activate = false; continue; }
     if (a === '--json') { opts.json = true; continue; }
+    if (a === '--compact') { opts.compact = true; continue; }
+    if (a === '--raw-ids') { opts.rawIds = true; continue; }
     if (a === '--fail-on-error') { opts.failOnError = true; continue; }
     if (a === '--mobile') {
       const next = argv[i + 1];
@@ -1376,6 +1442,7 @@ function parseCliArgs(argv) {
     else if (a === '--host') { opts.host = next || ''; i++; }
     else if (a === '--viewport') { opts.viewport = next; i++; }
     else if (a === '--out') { opts.out = next; i++; }
+    else if (a === '--session-timeout-ms') { opts.sessionTimeoutMs = Number(next); i++; }
     else if (a === '--safaridriver') { opts.safaridriver = next; i++; }
     else throw new Error(`Unknown option: ${a}`);
   }
@@ -1403,7 +1470,9 @@ function printUsage() {
     + '  --viewport <WxH>          Fixed Safari inner viewport (default: 1280x960)\n'
     + '  --mobile [WxH]            Mobile Safari viewport shortcut (default: 390x844)\n'
     + '  --out <file>              Write full JSON report to file\n'
-    + '  --json                    Print JSON report to stdout\n'
+    + '  --compact                 Suppress per-trace lines and print one compact JSON summary\n'
+    + '  --session-timeout-ms <N>  Timeout for WebDriver POST /session (default: 15000 ms)\n'
+    + '  --json                    Print full JSON report to stdout\n'
     + '  --safaridriver <path>     Override safaridriver binary path\n'
     + '  --list                    List resolved traces and exit\n',
   );
@@ -1436,9 +1505,11 @@ if (isMain) {
     const absOut = path.resolve(opts.out);
     fs.mkdirSync(path.dirname(absOut), { recursive: true });
     fs.writeFileSync(absOut, JSON.stringify(report, null, 2));
-    if (!opts.json) console.log(`Wrote JSON report to ${absOut}`);
+    if (!opts.json && !opts.compact) console.log(`Wrote JSON report to ${opts.rawIds ? absOut : opts.out}`);
   }
-  if (opts.json) {
+  if (opts.compact) {
+    console.log(JSON.stringify(buildSafariCompactSummary(report, opts.out)));
+  } else if (opts.json) {
     console.log(JSON.stringify(report));
   }
   process.exit(report.ok && (!opts.failOnError || report.errorCount === 0) ? 0 : 1);

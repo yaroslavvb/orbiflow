@@ -271,21 +271,74 @@ export function buildLedgerRecordsFromSafari(payload, stamp) {
   return records;
 }
 
+/** Convert an ingested orbiflow-soj-eval/v1, eval-fleet/v2, bench-desktop, or bench-android report into ledger records. */
+export function buildLedgerRecordsFromSojOrFleet(payload, stamp, source = 'soj') {
+  const rows = Array.isArray(payload?.scenarios) ? payload.scenarios : (Array.isArray(payload?.results) ? payload.results : []);
+  const deviceLabel = payload?.device?.label || payload?.deviceLabel || payload?.meta?.label || null;
+  const browser = payload?.device?.browser || payload?.browser || payload?.meta?.browser || null;
+  const records = [];
+  for (const r of rows) {
+    if (!r || r.error) continue;
+    const jsP50 = r.jsP50Ms ?? r.scriptP50Ms ?? null;
+    const jsP95 = r.jsP95Ms ?? r.scriptP95Ms ?? jsP50;
+    const jsMax = r.jsMaxMs ?? r.scriptMaxMs ?? jsP95;
+    const gpuP50 = r.gpuP50Ms ?? null;
+    const gpuP95 = r.gpuP95Ms ?? gpuP50;
+    records.push({
+      schema: 'orbiflow-perf-ledger/v1',
+      source,
+      timestamp: stamp.timestamp,
+      label: stamp.label,
+      commit: payload?.build?.buildId || payload?.buildId || payload?.meta?.buildId || stamp.commit,
+      branch: stamp.branch,
+      dirty: stamp.dirty,
+      machine: { ...stamp.machine, device: deviceLabel, browser },
+      flags: stamp.flags,
+      knobs: stamp.knobs,
+      notes: stamp.notes,
+      scenario: String(r.id || 'unknown'),
+      run: 1,
+      frames: r.frames ?? r.nSamples ?? 0,
+      script: jsP50 !== null ? { mean: jsP50, p50: jsP50, p95: jsP95 ?? jsP50, p99: jsMax ?? jsP95 ?? jsP50, max: jsMax ?? jsP95 ?? jsP50 } : null,
+      gpu: gpuP50 !== null ? { mean: gpuP50, p50: gpuP50, p95: gpuP95 ?? gpuP50, p99: gpuP95 ?? gpuP50, max: gpuP95 ?? gpuP50 } : null,
+      sync: { frames: r.frames ?? r.nSamples ?? 0, skips: r.skips ?? 0, skipPct: r.skipPct ?? 0 },
+      stages: null,
+      meta: {
+        suite: r.suite || payload?.suite || null,
+        pops: r.pops ?? null,
+        ghostFrames: r.ghostFrames ?? null,
+        fidGrade: r.fidGrade ?? null,
+        hoP50Ms: r.hoP50Ms ?? r.hoP50 ?? null,
+        hoMaxMs: r.hoMaxMs ?? r.hoMax ?? null,
+      },
+    });
+  }
+  return records;
+}
+
 /** Auto-detect JSON payload shape and convert into ledger records. */
 export function buildLedgerRecordsFromIngest(payload, stamp, { source = 'auto', scenario = '' } = {}) {
   let kind = source;
   if (kind === 'auto') {
     const sch = (payload && payload.schema) || '';
-    if (sch === 'orbiflow-stepped-cost/v1' || sch === 'fn-stepped-cost/v1') kind = 'stepped';
+    const runner = (payload && payload.meta && payload.meta.runner) || '';
+    if (sch === 'orbiflow-soj-eval/v1') kind = 'soj';
+    else if (sch === 'orbiflow-eval-fleet/v2' || sch === 'orbiflow-eval-fleet/v1') kind = 'eval-fleet';
+    else if (sch === 'orbiflow-stepped-cost/v1' || sch === 'fn-stepped-cost/v1') kind = 'stepped';
     else if (/^(orbiflow|fn)-bench-(safari|ios)\/v[12]$/.test(sch)) kind = 'safari';
+    else if (runner === 'bench-desktop') kind = 'desktop';
+    else if (runner === 'bench-android') kind = 'android-cdp';
     else if (payload && (payload.panelHz !== undefined || (payload.sync && payload.compared !== undefined))) kind = 'android';
     else if (payload && (payload.kernels || payload.benchmarks || payload.runtime || (Array.isArray(payload) && payload[0] && (payload[0].checksum !== undefined || payload[0].warmMedianMs !== undefined || payload[0].coldMs !== undefined)))) kind = 'kernels';
     else if (payload && Array.isArray(payload.runs)) kind = 'stepped';
-    else throw new Error('Unable to auto-detect ingested JSON source; pass --source stepped|safari|android|kernels');
+    else throw new Error('Unable to auto-detect ingested JSON source; pass --source stepped|safari|android|android-cdp|desktop|eval-fleet|soj|kernels');
   }
   if (kind === 'stepped') return buildLedgerRecordsFromStepped(payload, stamp);
   if (kind === 'safari' || kind === 'ios') return buildLedgerRecordsFromSafari(payload, stamp);
   if (kind === 'android') return buildLedgerRecordsFromAndroid(payload, stamp, { scenario });
+  if (kind === 'soj' || kind === 'eval-fleet' || kind === 'desktop' || kind === 'android-cdp') {
+    return buildLedgerRecordsFromSojOrFleet(payload, stamp, kind);
+  }
   if (kind === 'kernels') return buildLedgerRecordsFromKernels(payload, stamp);
   throw new Error(`Unsupported --source: ${kind}`);
 }

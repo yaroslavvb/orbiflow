@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { resolveTraces } from './traces.mjs';
 import { loadPlaywright, resolveChromeBin } from '../lib/playwright.mjs';
+import { scrubText } from './privacy.mjs';
+import { extractBuildInfo } from './soj-schema.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, '../..');
@@ -461,7 +463,9 @@ export async function runSteppedCost(opts = {}) {
   const oracleFramesOverride = opts.oracleFrames || null;
   const viewport = typeof opts.viewport === 'string' ? parseViewport(opts.viewport) : (opts.viewport || { width: 1280, height: 960 });
   const dpr = Number(opts.dpr || 2);
-  const quiet = !!opts.quiet || !!opts.json;
+  const quiet = !!opts.quiet || !!opts.json || !!opts.compact;
+  const htmlBuild = extractBuildInfo({ htmlPath });
+  const loadStart = os.loadavg().map((v) => Math.round(v * 100) / 100);
 
   const { chromium } = await loadPlaywright();
   const chromeBin = resolveChromeBin();
@@ -483,6 +487,11 @@ export async function runSteppedCost(opts = {}) {
     colorScheme: 'light',
     reducedMotion: 'no-preference',
   });
+  let telemetryPostsBlocked = 0;
+  await ctx.route(/fn-telemetry\.mathornament\.workers\.dev|\/api\/ingest\b/i, (route) => {
+    telemetryPostsBlocked++;
+    return route.abort();
+  });
   await ctx.addInitScript(virtualClockInitScript);
 
   const runs = [];
@@ -492,7 +501,7 @@ export async function runSteppedCost(opts = {}) {
   try {
     if (!quiet) {
       const modeTag = software ? 'SwiftShader (software)' : 'Metal WebGL2';
-      console.log(`stepped-cost: ${traces.length} trace(s), ${repeats} repeat(s) each | ${modeTag} | ${viewport.width}x${viewport.height}@${dpr}x | html=${htmlPath}`);
+      console.log(`stepped-cost: ${traces.length} trace(s), ${repeats} repeat(s) each | ${modeTag} | ${viewport.width}x${viewport.height}@${dpr}x | html=${scrubText(htmlPath)} | load1=${loadStart[0]}`);
     }
 
     for (const trace of traces) {
@@ -819,11 +828,14 @@ export async function runSteppedCost(opts = {}) {
     }
   }
 
+  const loadEnd = os.loadavg().map((v) => Math.round(v * 100) / 100);
+  const cores = (os.cpus() || []).length || 1;
   return {
     schema: 'orbiflow-stepped-cost/v1',
     ok: oracleAllOk && runs.every((r) => r.ok !== false),
     meta: {
-      html: htmlPath,
+      buildId: htmlBuild.buildId || null,
+      html: opts.rawHost ? htmlPath : path.basename(htmlPath),
       traceSpec: opts.trace || 'all',
       frames: framesOverride,
       repeats,
@@ -833,7 +845,12 @@ export async function runSteppedCost(opts = {}) {
       software,
       viewport,
       dpr,
-      host: os.hostname(),
+      telemetryPostsBlocked,
+      loadAvgStart: loadStart,
+      loadAvgEnd: loadEnd,
+      cpuCores: cores,
+      hostContentious: Math.max(loadStart[0], loadEnd[0]) > cores * 2,
+      host: opts.rawHost ? os.hostname() : 'local',
       platform: process.platform,
       arch: process.arch,
       node: process.version,
@@ -862,6 +879,9 @@ function parseCliArgs(argv) {
     oracleFrames: null,
     viewport: '1280x960',
     dpr: 2,
+    out: null,
+    compact: false,
+    rawHost: false,
     json: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -870,6 +890,8 @@ function parseCliArgs(argv) {
     if (a === '--gpu-stage') { opts.gpuStage = true; continue; }
     if (a === '--software') { opts.software = true; continue; }
     if (a === '--json') { opts.json = true; continue; }
+    if (a === '--compact') { opts.compact = true; continue; }
+    if (a === '--raw-host') { opts.rawHost = true; continue; }
     const next = argv[i + 1];
     if (a === '--html') { opts.html = next; i++; }
     else if (a === '--trace') { opts.trace = next; i++; }
@@ -884,6 +906,7 @@ function parseCliArgs(argv) {
     else if (a === '--oracle-frames') { opts.oracleFrames = next; i++; }
     else if (a === '--viewport') { opts.viewport = next; i++; }
     else if (a === '--dpr') { opts.dpr = Number(next); i++; }
+    else if (a === '--out') { opts.out = next; i++; }
     else throw new Error(`Unknown option: ${a}`);
   }
   return opts;
@@ -901,15 +924,42 @@ if (isMain) {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.help) {
     console.log(
-      'Usage: node tools/perf/stepped-cost.mjs [--html <path>] [--trace <id|jets|all>]\n'
+      'Usage: node tools/perf/stepped-cost.mjs [--html <path>] [--trace <id|core|jets|all>]\n'
       + '       [--frames 180] [--repeats 3] [--warmup 90] [--opt key:val,...] [--q key:val,...]\n'
       + '       [--gpu-stage] [--software] [--viewport 1280x960] [--dpr 2]\n'
-      + '       [--oracle-save <dir> | --oracle-check <dir>] [--oracle-tol 0] [--json]',
+      + '       [--oracle-save <dir> | --oracle-check <dir>] [--oracle-tol 0] [--out <file>] [--compact | --json]',
     );
     process.exit(0);
   }
   const report = await runSteppedCost(opts);
-  if (opts.json) {
+  if (opts.out) {
+    const absOut = path.resolve(opts.out);
+    fs.mkdirSync(path.dirname(absOut), { recursive: true });
+    fs.writeFileSync(absOut, JSON.stringify(report, null, 2));
+    if (!opts.json && !opts.compact) console.log(`Wrote JSON report to ${opts.out}`);
+  }
+  if (opts.compact) {
+    const topGpu = (report.summaries || [])
+      .slice()
+      .sort((a, b) => (b.gpuP95 || 0) - (a.gpuP95 || 0))
+      .slice(0, 8)
+      .map((s) => ({ id: s.id, scrP95: Number(s.scriptP95.toFixed(2)), gpuP50: Number(s.gpuP50.toFixed(2)), gpuP95: Number(s.gpuP95.toFixed(2)), errs: s.errs }));
+    console.log(JSON.stringify({
+      ok: report.ok,
+      buildId: report.meta.buildId,
+      traceSpec: report.meta.traceSpec,
+      cases: report.summaries.length,
+      loadAvgStart: report.meta.loadAvgStart,
+      loadAvgEnd: report.meta.loadAvgEnd,
+      hostContentious: report.meta.hostContentious,
+      telemetryPostsBlocked: report.meta.telemetryPostsBlocked,
+      maxScriptP95Ms: Math.max(0, ...report.summaries.map((s) => Number(s.scriptP95.toFixed(2)))),
+      maxGpuP95Ms: Math.max(0, ...report.summaries.map((s) => Number(s.gpuP95.toFixed(2)))),
+      overBudgetGpu: report.summaries.filter((s) => s.gpuP95 > 16.67).length,
+      topGpu,
+      out: opts.out || null,
+    }));
+  } else if (opts.json) {
     console.log(JSON.stringify(report));
   }
   process.exit(report.ok ? 0 : 1);

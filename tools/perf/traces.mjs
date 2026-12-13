@@ -1317,8 +1317,32 @@ const ALL_TRACES = [...TRACES, ...TELEMETRY_TRACES, ...OVERNIGHT_TRACES];
 
 export const TRACE_BY_ID = new Map(ALL_TRACES.map((t) => [t.id, t]));
 
+export const CORE_TRACE_IDS = Object.freeze([
+  'jets-3333-play',
+  'jets-o33-play',
+  'jets-2222-play',
+  'jets-2star2-play',
+  'jets-star432-flicks',
+  'jets-23i-play',
+  'jets-3333-slider-len',
+  'jets-3333-slider-tw',
+  'jets-333star-pan',
+  'jets-22star-inf-uhp',
+  'jets-star23inf-disc',
+  'jets-star225-sphere',
+  'twist-slider-3333',
+  'play-22222-weave',
+  'uhp-23i-chain-play',
+  'disc-2222-commas-pan',
+  'disc-3333-pebbles-pan',
+  'disc-3333-ripples-pan',
+  'disc-3333-kagome-pan',
+  'len-3333-short',
+]);
+
 export const TRACE_GROUPS = {
   all: TRACES.map((t) => t.id),
+  core: [...CORE_TRACE_IDS],
   jets: TRACES.filter((t) => t.group === 'jets').map((t) => t.id),
   p1: TRACES.filter((t) => t.priority === 1).map((t) => t.id),
   p2: TRACES.filter((t) => t.priority === 2).map((t) => t.id),

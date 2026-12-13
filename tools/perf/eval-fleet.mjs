@@ -11,7 +11,7 @@
 // Usage:
 //   node tools/perf/eval-fleet.mjs [--html docs/index.html | --url URL]
 //     [--suite all|baseline|telemetry|sharpness] [--fail-on-error]
-//     [--headed] [--safari] [--device-label "M5 Max Chrome"]
+//     [--headed] [--safari] [--device-label "M5 Max Chrome"] [--compact]
 //     [--vp 1280x960] [--filter <regex>] [--cdp-trace-dir /tmp/traces] [--out report.json]
 
 import fs from 'node:fs';
@@ -23,6 +23,8 @@ import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from '../lib/playwright.mjs';
 import { DEFAULT_TELEMETRY_API, buildAttendedHotspotTraces, fetchAttendedHotspots } from './traces.mjs';
+import { scrubText } from './privacy.mjs';
+import { extractBuildInfo } from './soj-schema.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../..');
@@ -808,6 +810,7 @@ async function collectState(evalFn) {
     }
     const hoUsual = sync.handoverMs ? (sync.handoverMs.usual || 0) : 0;
     const hoWorst = sync.handoverMs ? (sync.handoverMs.worst || 0) : 0;
+    const scrTot = perfSum && perfSum.scriptTotalMs && perfSum.scriptTotalMs.n > 0 ? perfSum.scriptTotalMs : null;
     const worstPpt = fid.worstPpt ? +fid.worstPpt.toFixed(3) : null;
     const gpuQueueMsMax = (ep && ep.gpuMetrics && Number.isFinite(ep.gpuMetrics.gpuQueueMsMax))
       ? +Number(ep.gpuMetrics.gpuQueueMsMax).toFixed(2)
@@ -819,6 +822,9 @@ async function collectState(evalFn) {
       causes,
       hoP50: +hoUsual.toFixed(2),
       hoMax: +hoWorst.toFixed(2),
+      jsP50Ms: scrTot ? +Number(scrTot.p50 || 0).toFixed(2) : null,
+      jsP95Ms: scrTot ? +Number(scrTot.p95 || 0).toFixed(2) : null,
+      jsMaxMs: scrTot ? +Number(scrTot.max || 0).toFixed(2) : null,
       clockHz: +(sync.clockHz || 0).toFixed(1),
       by: sync.by || 'handover',
       slowN: (sync.slowFrames || []).length,
@@ -919,6 +925,10 @@ function parseCli(argv) {
     liveHotspots: null,
     liveHotspotsUrl: DEFAULT_TELEMETRY_API,
     includeLong: true,
+    includeOvernight: true,
+    compact: false,
+    blockTelemetry: true,
+    rawHost: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -933,6 +943,10 @@ function parseCli(argv) {
     else if (a === '--cdp-trace-dir') out.cdpTraceDir = argv[++i];
     else if (a === '--out') out.out = argv[++i];
     else if (a === '--fail-on-error') out.failOnError = true;
+    else if (a === '--compact') out.compact = true;
+    else if (a === '--allow-telemetry') out.blockTelemetry = false;
+    else if (a === '--raw-host') out.rawHost = true;
+    else if (a === '--no-overnight') out.includeOvernight = false;
     else if (a === '--live-hotspots') {
       out.liveHotspots = true;
       if (argv[i + 1] && !argv[i + 1].startsWith('--')) out.liveHotspotsUrl = argv[++i];
@@ -949,6 +963,9 @@ function matchSuite(sc, suiteSpec) {
   if (!suiteSpec || suiteSpec === 'all') return true;
   const wanted = String(suiteSpec).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (wanted.includes('all')) return true;
+  if (wanted.includes('soj')) {
+    return ['baseline', 'telemetry', 'sharpness'].includes(String(sc.suite || '').toLowerCase());
+  }
   if (wanted.includes(String(sc.suite || '').toLowerCase())) return true;
   if (wanted.includes('lab') && String(sc.suite || '').toLowerCase() === 'overnight') return true;
   if (wanted.includes('telemetry') && sc.telemetry === true) return true;
@@ -988,6 +1005,7 @@ function selectScenarios(opt, extraLiveScenarios = []) {
   return pool.filter((s) => (
     matchSuite(s, opt.suite)
     && (opt.includeLong !== false || !s.long)
+    && (opt.includeOvernight !== false || s.suite !== 'overnight')
     && (!rx || rx.test(s.id) || rx.test(s.label) || rx.test(s.part))
   ));
 }
@@ -1009,7 +1027,7 @@ async function main() {
   if (wantLive) {
     const hotspotTraces = await fetchAttendedHotspots({ api: opt.liveHotspotsUrl, window: '24h', limit: 6 });
     liveScenarios = liveHotspotsToScenarios(hotspotTraces, { limit: 6 });
-    if (liveScenarios.length) {
+    if (liveScenarios.length && !opt.compact) {
       console.log(`Pulled ${liveScenarios.length} live attended hotspot(s) from ?app=orbiflow`);
     }
   }
@@ -1020,6 +1038,9 @@ async function main() {
 
   const results = [];
   let blankRaf = null;
+  let telemetryPostsBlocked = 0;
+  const loadAvgStart = os.loadavg().map(round2);
+  let pageBuildId = opt.url ? null : extractBuildInfo({ htmlPath: opt.html }).buildId;
 
   if (opt.safari) {
     const safari = new SafariSession();
@@ -1052,11 +1073,16 @@ async function main() {
         await safari.goto(`${cleanBase}?s=${i}#${sc.hash}`);
         await safari.evalSync(IN_PAGE_INSTALL);
         await waitForAppReady((fn) => safari.evalSync(fn), !!sc.cold);
+        if (!pageBuildId) {
+          pageBuildId = await safari.evalSync(() => window.__ORBIFLOW_BUILD__ || window.__FN_BUILD__ || null).catch(() => null);
+        }
         await performSafariAction(safari, sc);
         const res = mergeScenarioErrors(await collectState((fn) => safari.evalSync(fn)));
         results.push({ id: sc.id, suite: sc.suite, part: sc.part, label: sc.label, hash: sc.hash, ...res });
         const errTag = res.errorCount ? ` ERR=${res.errorCount}` : '';
-        console.log(`[safari ${i + 1}/${list.length}] ${sc.id.padEnd(26)} skips=${res.skips}/${res.frames} pops=${res.pops} grade=${res.fidGrade}(${res.fidPpt}) ho=${res.hoP50}/${res.hoMax}${errTag}`);
+        if (!opt.compact) {
+          console.log(`[safari ${i + 1}/${list.length}] ${sc.id.padEnd(26)} skips=${res.skips}/${res.frames} pops=${res.pops} grade=${res.fidGrade}(${res.fidPpt}) ho=${res.hoP50}/${res.hoMax}${errTag}`);
+        }
       }
     } finally {
       await safari.close();
@@ -1076,6 +1102,12 @@ async function main() {
       let curVpKey = `${defW}x${defH}`;
       const makeCtx = async (w, h) => {
         const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, colorScheme: 'dark' });
+        if (opt.blockTelemetry) {
+          await ctx.route(/fn-telemetry\.mathornament\.workers\.dev|\/api\/ingest\b/i, (route) => {
+            telemetryPostsBlocked++;
+            return route.abort();
+          });
+        }
         const page = await ctx.newPage();
         const pwErrors = [];
         page.on('pageerror', (err) => {
@@ -1115,6 +1147,9 @@ async function main() {
         }
         await page.goto(`${cleanBase}?s=${i}#${sc.hash}`, { waitUntil: 'load' });
         await waitForAppReady((fn) => page.evaluate(fn), !!sc.cold);
+        if (!pageBuildId) {
+          pageBuildId = await page.evaluate(() => window.__ORBIFLOW_BUILD__ || window.__FN_BUILD__ || null).catch(() => null);
+        }
         await performChromeAction(page, cdp, sc);
         const res = mergeScenarioErrors(await collectState((fn) => page.evaluate(fn)), pwErrors);
         if (companionPage) await companionPage.close().catch(() => {});
@@ -1139,7 +1174,9 @@ async function main() {
         results.push({ id: sc.id, suite: sc.suite, part: sc.part, label: sc.label, hash: sc.hash, ...(topCdpSlices ? { topCdpSlices } : {}), ...res });
         const errTag = res.errorCount ? ` ERR=${res.errorCount}` : '';
         const ghostTag = (res.ghostFrames > 0 || res.ghostMax >= 0.4) ? ` ghost=${res.ghostFrames}(${res.ghostMax})` : '';
-        console.log(`[chrome ${i + 1}/${list.length}] ${sc.id.padEnd(26)} skips=${res.skips}/${res.frames} pops=${res.pops} grade=${res.fidGrade}(${res.fidPpt}) tier=${res.tier} ho=${res.hoP50}/${res.hoMax}${ghostTag}${errTag}`);
+        if (!opt.compact) {
+          console.log(`[chrome ${i + 1}/${list.length}] ${sc.id.padEnd(26)} skips=${res.skips}/${res.frames} pops=${res.pops} grade=${res.fidGrade}(${res.fidPpt}) tier=${res.tier} ho=${res.hoP50}/${res.hoMax}${ghostTag}${errTag}`);
+        }
       }
       await ctx.close();
     } finally {
@@ -1166,7 +1203,7 @@ async function main() {
   // only fluid pattern views (jets/fluid, not surface tab) require fidelityGL gpuReady=true.
   const fluidPatternCases = results.filter((r) => r.isFluidPattern || (/print=(jets|fluid)/.test(r.hash) && !/tab=surface/.test(r.hash)));
   const fluidPatternNoGpu = fluidPatternCases.filter((r) => !r.gpuReady);
-  const classicPatternCases = results.filter((r) => /print=(chain|kagome|weave|pebbles|commas|ripples|clocks)/.test(r.hash) && !/tab=surface/.test(r.hash));
+  const classicPatternCases = results.filter((r) => /print=(chain|kagome|weave|pebbles|ripples)/.test(r.hash) && !/tab=surface/.test(r.hash));
   const classicPatternNoChainGl = classicPatternCases.filter((r) => !r.chainGL);
 
   const popsByKind = {};
@@ -1180,20 +1217,35 @@ async function main() {
     if (Number.isFinite(r.gpuQueueMsMax) && r.gpuQueueMsMax > maxGpuQueueMs) maxGpuQueueMs = r.gpuQueueMsMax;
   }
 
-  const deviceLabel = opt.deviceLabel || (opt.safari ? `${os.hostname()} Safari` : `${os.hostname()} Chrome`);
-  const hostProfile = detectHostProfile(deviceLabel);
+  const hostProfile = detectHostProfile(opt.deviceLabel || '');
+  const safeCpuTag = (hostProfile.cpuModel || os.arch() || 'Desktop').replace(/\(R\)|\(TM\)|CPU\s*/gi, '').trim();
+  const deviceLabel = opt.deviceLabel
+    ? scrubText(opt.deviceLabel)
+    : (opt.safari ? `${safeCpuTag} Safari` : `${safeCpuTag} Chrome`);
+
+  const loadAvgEnd = os.loadavg().map(round2);
+  const cpuCores = (os.cpus() || []).length || 1;
+  const hostContentious = Math.max(loadAvgStart[0], loadAvgEnd[0]) > cpuCores * 2;
 
   const summary = {
     schema: 'orbiflow-eval-fleet/v2',
     ok: totErrors === 0,
     zeroErrorGatePass: totErrors === 0,
+    buildId: pageBuildId || null,
     deviceLabel,
-    host: os.hostname(),
+    host: opt.rawHost ? os.hostname() : 'local',
     ...hostProfile,
+    cpuCores,
+    loadAvgStart,
+    loadAvgEnd,
+    hostContentious,
     browser: opt.safari ? 'Safari' : 'Chrome',
     headed: opt.headed || opt.safari,
     viewport: opt.vp,
     suite: opt.suite,
+    telemetryBlocked: opt.blockTelemetry,
+    telemetryPostsBlocked,
+    timestamp: new Date().toISOString(),
     blankRaf,
     totals: {
       cases: results.length,
@@ -1228,31 +1280,67 @@ async function main() {
     results,
   };
 
-  console.log(`\n=== SUMMARY (${summary.deviceLabel}${hostProfile.hostAdvisory ? ' [ADVISORY: Intel host]' : ''}) ===`);
-  if (hostProfile.hostAdvisory) {
-    console.log(`NOTE: ${hostProfile.hostNote}`);
-  }
-  console.log(`All ${summary.totals.cases}: zeroSkip=${zeroSkipCases}/${results.length}, skips=${totSkips}/${totFrames} (${summary.totals.skipPct}%), pops=${totPops}, sharp=${sharpCases}/${results.length}, blurry=${blurryCases}, errors=${totErrors}, fluidGpuReady=${summary.totals.fluidGpuReadyCases}/${summary.totals.fluidPatternCases}`);
-  if (summary.baseline28.cases > 0) {
-    console.log(`Baseline 28: zeroSkip=${summary.baseline28.zeroSkip}/${summary.baseline28.cases}, skips=${summary.baseline28.skips}/${summary.baseline28.frames} (${summary.baseline28.skipPct}%)`);
-  }
-  if (fluidPatternNoGpu.length) {
-    console.warn(`WARN: gpuReady=false on ${fluidPatternNoGpu.length} fluid WebGL pattern scenario(s): ${fluidPatternNoGpu.map((r) => r.id).join(', ')}`);
-  }
-  if (classicPatternNoChainGl.length) {
-    console.warn(`WARN: chainGL=false on ${classicPatternNoChainGl.length} classic WebGL pattern scenario(s): ${classicPatternNoChainGl.map((r) => r.id).join(', ')}`);
-  }
-  if (totErrors > 0) {
-    console.error(`FAIL [zero-error-gate]: ${totErrors} JS/WebGL error(s) across ${errorCases.length} scenario(s):`);
-    for (const r of errorCases) {
-      console.error(`  - ${r.id} (${r.errorCount}): ${r.errors.slice(0, 3).join(' | ')}`);
-    }
-  }
-
   if (opt.out) {
     fs.mkdirSync(path.dirname(path.resolve(opt.out)), { recursive: true });
     fs.writeFileSync(path.resolve(opt.out), JSON.stringify(summary, null, 2));
-    console.log(`Wrote JSON: ${opt.out}`);
+  }
+
+  if (opt.compact) {
+    const topHotspots = results
+      .filter((r) => r.skips > 0 || r.pops > 0 || r.ghostFrames > 0 || r.blurry || r.errorCount > 0)
+      .sort((a, b) => ((b.errorCount || 0) * 1000 + b.skipPct * 10 + b.pops * 5) - ((a.errorCount || 0) * 1000 + a.skipPct * 10 + a.pops * 5))
+      .slice(0, 8)
+      .map((r) => ({ id: r.id, skips: r.skips, frames: r.frames, skipPct: r.skipPct, pops: r.pops, ghostFrames: r.ghostFrames, grade: r.fidGrade, hoMax: r.hoMax, errors: r.errorCount }));
+    console.log(JSON.stringify({
+      ok: summary.ok,
+      buildId: summary.buildId,
+      deviceLabel: summary.deviceLabel,
+      browser: summary.browser,
+      headed: summary.headed,
+      suite: summary.suite,
+      telemetryPostsBlocked,
+      blankRaf: summary.blankRaf,
+      totals: {
+        cases: summary.totals.cases,
+        zeroSkipCases,
+        zeroPopCases,
+        skips: totSkips,
+        frames: totFrames,
+        skipPct: summary.totals.skipPct,
+        pops: totPops,
+        ghostFrames: totGhostFrames,
+        sharpCases,
+        blurryCases,
+        errors: totErrors,
+      },
+      baseline28: summary.baseline28,
+      topHotspots,
+      out: opt.out || null,
+    }));
+  } else {
+    console.log(`\n=== SUMMARY (${summary.deviceLabel}${hostProfile.hostAdvisory ? ' [ADVISORY: Intel host]' : ''}) ===`);
+    if (hostProfile.hostAdvisory) {
+      console.log(`NOTE: ${hostProfile.hostNote}`);
+    }
+    console.log(`All ${summary.totals.cases}: zeroSkip=${zeroSkipCases}/${results.length}, skips=${totSkips}/${totFrames} (${summary.totals.skipPct}%), pops=${totPops}, sharp=${sharpCases}/${results.length}, blurry=${blurryCases}, errors=${totErrors}, fluidGpuReady=${summary.totals.fluidGpuReadyCases}/${summary.totals.fluidPatternCases}`);
+    if (summary.baseline28.cases > 0) {
+      console.log(`Baseline 28: zeroSkip=${summary.baseline28.zeroSkip}/${summary.baseline28.cases}, skips=${summary.baseline28.skips}/${summary.baseline28.frames} (${summary.baseline28.skipPct}%)`);
+    }
+    if (fluidPatternNoGpu.length) {
+      console.warn(`WARN: gpuReady=false on ${fluidPatternNoGpu.length} fluid WebGL pattern scenario(s): ${fluidPatternNoGpu.map((r) => r.id).join(', ')}`);
+    }
+    if (classicPatternNoChainGl.length) {
+      console.warn(`WARN: chainGL=false on ${classicPatternNoChainGl.length} classic WebGL pattern scenario(s): ${classicPatternNoChainGl.map((r) => r.id).join(', ')}`);
+    }
+    if (totErrors > 0) {
+      console.error(`FAIL [zero-error-gate]: ${totErrors} JS/WebGL error(s) across ${errorCases.length} scenario(s):`);
+      for (const r of errorCases) {
+        console.error(`  - ${r.id} (${r.errorCount}): ${r.errors.slice(0, 3).join(' | ')}`);
+      }
+    }
+    if (opt.out) {
+      console.log(`Wrote JSON: ${opt.out}`);
+    }
   }
 
   if (opt.failOnError && totErrors > 0) {
@@ -1268,7 +1356,13 @@ export {
   fetchAttendedHotspots,
 };
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = (() => {
+  try {
+    return !!(process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)));
+  } catch {
+    return false;
+  }
+})();
 if (isMain) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
