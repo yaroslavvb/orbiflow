@@ -640,6 +640,25 @@ test('a layered canvas keeps the trailing exposure when the blur budget drops', 
   }
 });
 
+test('a fast flat fling keeps an even shutter when the tier drops or the frame runs late', () => {
+  const frameT = 1 / 60;
+  for (const [kTaps, kPasses, passes] of [[6, 1, 0], [8, 1, 0], [12, 2, 1]]) {
+    for (const keepTent of [false, true]) for (const step of [frameT, 2 * frameT]) {
+      for (const ahead of [0.5, 1, 2]) for (const distance of [8.05, 11, 17, 26, 44, 81, 140, 230, 320]) {
+        const motion = { kind: 'E', frameT, step, open: ahead * step, tent: true, keepTent, passes, taps: 8 };
+        const span = Math.min(step, motion.open);
+        const p = resolveBlurPlan(motion, distance * motion.open / span, { kTaps, kPasses, adaptive: true, isTouch: true });
+        assert.equal(p.passes, 2);
+        assert.equal(p.span, span);
+        assert.equal(p.jitter, false);
+        const moments = p.taps1 * p.taps2;
+        assert.ok(moments >= Math.min(256, distance), `${moments} over ${distance} px`);
+        assert.ok(p.taps1 + p.taps2 <= Math.min(32, Math.ceil(2 * Math.sqrt(distance)) + 1));
+      }
+    }
+  }
+});
+
 test('flat Clocks keep drawing the moving mesh without clearing the empty overlay on every pan', async (t) => {
   const { createDisc } = await import('../src/disc.js');
   const { canvas, overlayCanvas } = makeChainMock();

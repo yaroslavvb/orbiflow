@@ -820,6 +820,30 @@ test('deferReadback decouples getBufferSubData from sampleFrame, accumulates 4-f
   assert.equal(t.get().pops, 3);
 });
 
+test('a spinning conformal ring reports travel at the visible edge of its translated strip', async () => {
+  const { pick } = await import('../tools/lib/devices.mjs');
+  const { euclidChartGeom, projectEuclidInto } = await import('../src/euclid-chart.js');
+  for (const { viewport } of pick('all')) {
+    const W = viewport.width, H = viewport.height;
+    for (const zoom of [0.5, 1, 3]) for (const ringY of [-0.45, 0, 0.45]) for (const sign of [-1, 1]) {
+      const G = euclidChartGeom('ring', W, H, { subtype: 'frieze', zoom });
+      const tip = projectEuclidInto(G, [0, ringY + 1.5, 1], []);
+      const radius = Math.min(Math.hypot(G.cx, G.cy), G.cy - tip[1]);
+      const turn = sign * 26 / radius;
+      const res = computeCameraFidelityMotion({
+        kind: 'E', chart: 'ring', euclidSubtype: 'frieze', W, H, ringY, zoom, prevZoom: zoom,
+        frameAccE: [1, 0, turn * G.ringKappa, 0],
+      });
+      assert.ok(Math.abs(res.flowPx - 26) < 1e-8, `outer arc = ${res.flowPx}px`);
+      assert.ok(Math.abs(res.rotRad + turn) < 1e-10 && Math.hypot(...res.shiftUv) === 0);
+      // At default zoom the middle travels only 14 px. Twelve moments clear the middle yet leave gaps at the rim.
+      const ghost = (blurTaps) => computePerceptualGhosting({ stepPx: res.flowPx, blurActive: true, blurPasses: 2, blurTaps });
+      assert.equal(ghost(12).grade, 'severe');
+      assert.equal(ghost(24).grade, 'mild');
+    }
+  }
+});
+
 test('computeCameraFidelityMotion computes accurate shiftUv and speedPx across E, H, S, and sliders', () => {
   // Euclidean plane: +20 world dx -> +dx/W, -dy/H
   const eRes = computeCameraFidelityMotion({

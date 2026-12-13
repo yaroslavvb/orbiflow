@@ -298,7 +298,9 @@ function getJetMeta(geo, st) {
         if (e.k !== undefined) { addF(3, mul(top ? evenM : Ci, cornerT), { k: e.k }); continue; }
         if (isRow) addF(5, mul(evenM, end.K), { c: e.c, cNum: Number(e.c), cStr: String(e.c), s: e.s, halfLenLim });
         else if (isEdge) {
-          const F = mul(evenM, end.K), bs = apply(F, BESIDE);
+          // As in pattern.js, the twin must carry the first cuff's marked origin.
+          const K = twinBorder ? mul(FLIP_X, H.end[0].K) : end.K;
+          const F = mul(evenM, K), bs = apply(F, BESIDE);
           addF(6, F, { c: e.c, cNum: Number(e.c), cStr: String(e.c), halfLenLim, flip: det(F) < 0 ? 1 : 0, b0: bs[0], b1: bs[1], b2: bs[2] });
         }
         if (twinCone) {

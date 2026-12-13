@@ -34,9 +34,9 @@ export function attachPatternGestures(
 ) {
   // ---- taps, drags, inertia & two-finger touch
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
-  // touch/mouse release decays via RUN_TAU = 500 ms (or C2 soft-landing tail S_TAIL_V on spherical/riemann charts).
+  // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const RUN_TAU = 500, RUN_MIN = 0.08, RUN_MAX = 12, RUN_END = 0.02, CATCH_SPEED = 0.15, CATCH_LEFT = 12;
-  const S_TAIL_V = 3 * RUN_END, S_TAIL_T = 2 * RUN_TAU;
+  const TAIL_V = 3 * RUN_END;
   const sTailInt = (u) => u - u * u + (u * u * u) / 3;
   const sTailVel = (u) => { const w = 1 - u; return w * w; };
   if (D.lockY === undefined) D.lockY = false;
@@ -424,7 +424,7 @@ export function attachPatternGestures(
    * A pointer lets go while it moves: the picture runs on. True if it does. `up`: the letting go's own time.
    * All the times here are the events' own (`s`), not the times the page came to hear of them.
    */
-  const fling = (direct = false, up = NaN) => {
+  const fling = (direct = false, up = NaN, carry = null) => {
     if (calm || trail.length < 2) return false;
     const end = trail[trail.length - 1];
     let from = trail.length - 1;
@@ -481,7 +481,11 @@ export function attachPatternGestures(
       lastX = end.x - rc.left;
       lastY = end.y - rc.top;
     }
-    run = { vx, vy, prev: 0, direct, lastX, lastY };
+    // A mouse lift already moved the picture from the last filtered place to the pointer. At the drag's
+    // speed, how much of the next frame has that used? Start the coast in the time left, at its full speed.
+    const span = carry ? distCoord(first.z, end.z) : 0;
+    const spent = span > DRAG_EPS ? dt * distCoord(carry.from, carry.to) / span : 0;
+    run = { vx, vy, prev: 0, direct, lastX, lastY, spent };
     // (D.hand: the run is led from where the finger let go, whole; what was still to be played of the finger's own
     // way goes with it)
     if (handWas && handWas.soft) handWas = { x: handWas.x, y: handWas.y, r: handWas.r };
@@ -505,6 +509,7 @@ export function attachPatternGestures(
       onPaintEnd(ev.pointerId, tap, at, at ? 1 / scaleAt(at.p) : 0, [x, y]);
       return;
     }
+    const carry = pend;
     flush();
     flushSoftDrag();
     // (one of the two lets go: what they did is done, and the one that is left goes on alone from where it is)
@@ -541,7 +546,7 @@ export function attachPatternGestures(
     }
     if (moved <= 5 && ev.type === 'pointerup') { if (!caught) { const [x, y] = local(ev), at = D.toPoint(x, y); if (at) onTap(at.p, 1 / scaleAt(at.p)); } }
     else if (p.soft) { if (ev.type === 'pointerup') fling(false, stampOf(ev)); } // (a swipe: the frame that plays out the last of it tells the page that it is over)
-    else if (!(ev.type === 'pointerup' && fling(true, stampOf(ev)))) onPanEnd(); // (kind: 'mouse')
+    else if (!(ev.type === 'pointerup' && fling(true, stampOf(ev), carry))) onPanEnd(); // (kind: 'mouse')
   };
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -959,30 +964,55 @@ export function attachPatternGestures(
     return (-ry * vx + rx * vy) / Math.max(rx * rx + ry * ry, rMin * rMin);
   };
 
+  // Integrate the exponential until 3 * RUN_END, then a quadratic
+  // matching velocity and acceleration at both joins. The tail lasts
+  // 2 tau and covers the remaining 2 * RUN_END * tau, ending at rest.
+  // Spin and pinch can finish on different frames of the same gesture.
+  function travel(speed, dt, tau, key) {
+    const k = Math.exp(-dt / tau);
+    if (!run[key] && speed * k > TAIL_V) return { k, far: tau * (1 - k) };
+    const first = !run[key] && speed > TAIL_V ? Math.min(dt, tau * Math.log(speed / TAIL_V)) : 0;
+    const u0 = run[key] || 0, duration = 2 * tau;
+    const u1 = Math.min(1, u0 + (dt - first) / duration);
+    const end = Math.exp(-first / tau), gain = end / sTailVel(u0);
+    run[key] = u1;
+    return {
+      far: tau * (1 - end) + gain * duration * (sTailInt(u1) - sTailInt(u0)),
+      k: gain * sTailVel(u1),
+    };
+  }
+
   /** One frame of a run (`direct` inertia glides along a geodesic without filter startup lag). */
   const stepRun = (now, dtOverrideMs = NaN) => {
     if (!run) return false;
     if (D.lockY) run.vy = 0;
-    const dt = Number.isFinite(dtOverrideMs) && dtOverrideMs > 0
+    let dt = Number.isFinite(dtOverrideMs) && dtOverrideMs > 0
       ? Math.min(50, Math.max(2, dtOverrideMs))
       : (run.prev ? Math.min(50, Math.max(2, now - run.prev)) : frameMs);
     run.prev = now;
-    const k = Math.exp(-dt / RUN_TAU), far = RUN_TAU * (1 - k);
+    if (run.spent > 0) {
+      dt = Math.max(0, dt - run.spent);
+      run.spent = 0;
+      if (!dt) return true;
+    }
     if (run.turn) {
       if (run.w) {
         const at = D.kind !== 'B' && !D.lockY ? D.toPoint(run.cx, run.cy) : null;
-        if (at) onTurn(at.p, -run.w * far);
-        run.w *= k;
-        if (!at || Math.abs(run.w) * run.reach < RUN_END) run.w = 0;
+        const spin = travel(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');
+        if (at) onTurn(at.p, -run.w * spin.far);
+        run.w = at ? run.w * spin.k : 0;
       }
       if (run.z) {
-        const kz = Math.exp(-dt / ZOOM_RUN_TAU), took = onZoom(Math.exp(run.z * ZOOM_RUN_TAU * (1 - kz)), run.zx, run.zy);
-        run.z *= kz;
-        if (took === false || Math.abs(run.z) * run.zreach < RUN_END) run.z = 0;
+        const zoom = travel(Math.abs(run.z) * run.zreach, dt, ZOOM_RUN_TAU, 'zoomTail');
+        const took = onZoom(Math.exp(run.z * zoom.far), run.zx, run.zy);
+        run.z = took === false ? 0 : run.z * zoom.k;
       }
       if (!run.w && !run.z) { run = null; onPanEnd(); return false; }
       return true;
     }
+    const speed = Math.hypot(run.vx, run.vy);
+    const { k, far } = travel(speed, dt, RUN_TAU, 'tail');
+    const finished = run.tail === 1 || !speed;
     if (run.direct || (D.kind === 'E' && D.euclidChart === 'ring')) {
       if (D.kind === 'H') {
         const G = geom();
@@ -1003,17 +1033,8 @@ export function attachPatternGestures(
         }
       } else if (D.kind === 'S' || (D.kind === 'E' && D.euclidChart === 'riemann')) {
         const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
-        let stepPxX, stepPxY, finished = false;
-        if (!run.tail && Math.hypot(run.vx, run.vy) <= S_TAIL_V) run.tail = { vx: run.vx, vy: run.vy, u: 0 };
-        if (run.tail) {
-          const u0 = run.tail.u, u1 = Math.min(1, u0 + dt / S_TAIL_T), span = S_TAIL_T * (sTailInt(u1) - sTailInt(u0));
-          stepPxX = run.tail.vx * span; stepPxY = run.tail.vy * span; run.tail.u = u1;
-          const vf = sTailVel(u1);
-          run.vx = run.tail.vx * vf; run.vy = run.tail.vy * vf;
-          finished = u1 >= 1;
-        } else {
-          stepPxX = run.vx * far; stepPxY = run.vy * far; run.vx *= k; run.vy *= k;
-        }
+        const stepPxX = run.vx * far, stepPxY = run.vy * far;
+        run.vx *= k; run.vy *= k;
         if (!isE && Gs.chartId === 2) {
           const sx = stepPxX / Gs.S, sy = -stepPxY / Gs.S;
           if (sx || sy) onPan([0, 0], [sx, sy], false);
@@ -1029,7 +1050,7 @@ export function attachPatternGestures(
         if (run.direct) { const dTh = w * far; if (dTh) onPan([0, 0], [dTh, 0], false); }
         else swipe(-w * (Ge.ringMid || 0.54 * getRpx()) * far, 0, now);
         run.vx *= k; run.vy *= k;
-        if (Math.hypot(run.vx, run.vy) < RUN_END) { const was = run.direct; run = null; if (was) onPanEnd(); return false; }
+        if (finished) { const was = run.direct; run = null; if (was) onPanEnd(); return false; }
         return true;
       } else if (D.kind !== 'B') {
         const Ge = D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null;
@@ -1038,12 +1059,12 @@ export function attachPatternGestures(
         if (sx || sy) onPan([0, 0], [sx, sy], false);
       }
       run.vx *= k; run.vy *= k;
-      if (Math.hypot(run.vx, run.vy) < RUN_END) { run = null; onPanEnd(); return false; }
+      if (finished) { run = null; onPanEnd(); return false; }
       return true;
     }
     swipe(-run.vx * far, -run.vy * far, now);
     run.vx *= k; run.vy *= k;
-    if (Math.hypot(run.vx, run.vy) < RUN_END) run = null;
+    if (finished) run = null;
     return true;
   };
   /**

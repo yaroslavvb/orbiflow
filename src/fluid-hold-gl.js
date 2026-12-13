@@ -25,6 +25,7 @@
 // The flow's own past is kept in a ring of small pictures of it (half the fluid's grid each way), one every
 // `every` seconds of the jets' clock, as far back as the longest part any generator costs.
 
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { GLSL_HEAD, QUAD_VS } from './gl-utils.js';
 import { GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { toColMajor3 } from './gl-math.js';
@@ -299,7 +300,7 @@ export function createHoldGL(deps) {
     gl.useProgram(p.prog);
     gl.uniform2f(u.uDomCenter, box.cx, box.cy);
     gl.uniform2f(u.uDomHalf, box.hx, box.hy);
-    gl.uniform1i(u.uWallCount, Math.min(48, walls));
+    gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, walls));
     gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS || 40);
     gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
     gl.uniform1i(u.uRes, SIM);

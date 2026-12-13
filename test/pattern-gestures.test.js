@@ -764,8 +764,9 @@ function twoFingerHand(t, opts, per, lift = {}) {
   return { rig, clock, underHand, endsAtLift, turnsAtLift, zoomsAtLift, ran, hand: sum(0, underHand), run: sum(underHand), turned: angle(0, turnsAtLift), spun: angle(turnsAtLift), ev };
 }
 const RUN_TAU_MS = 500, RUN_END_PX_MS = 0.02;
-/** How far a run that begins at v px a ms goes in frames of 16 ms, px: until its speed is under RUN_END. */
-const runPx = (v) => { let px = 0; const k = Math.exp(-16 / RUN_TAU_MS); for (let s = v; ;) { px += s * RUN_TAU_MS * (1 - k); s *= k; if (s < RUN_END_PX_MS) return px; } };
+// Integrate to the exact cutoff speed, not the end of whichever
+// display frame happens to cross that speed.
+const runPx = v => (v - RUN_END_PX_MS) * RUN_TAU_MS;
 
 test('two fingers that let go while they slide leave a run of their speed, made as their slide is', (t) => {
   // 8 px a frame is 0.5 px a ms; scaleE is 100 px to one length
@@ -896,8 +897,8 @@ test('spherical Stereographic coasting uses a C2 minimum-jerk tail so the final 
 // single-fingered scroll". Two fingers that let go while they turn leave the picture turning on, about the place
 // their motion left where it was, and it slows as a slide's run does. The clock is the test's own, as above.
 const SPIN_MAX_RAD_MS = (2 * Math.PI) / RUN_TAU_MS;
-/** How far a turn that begins at w rad a ms goes in frames of 16 ms, rad: until nothing within `reach` px of its centre goes faster than RUN_END. */
-const spinRad = (w, reach) => { let a = 0; const k = Math.exp(-16 / RUN_TAU_MS); for (let v = Math.abs(w); ;) { a += v * RUN_TAU_MS * (1 - k); v *= k; if (v * reach < RUN_END_PX_MS) return a; } };
+// Exact travel down to the old speed cutoff, independent of frame duration.
+const spinRad = (w, reach) => (Math.abs(w) - RUN_END_PX_MS/reach) * RUN_TAU_MS;
 /** Two fingers r px either side of (cx, cy), going round it by w rad a frame, counter-clockwise as the screen shows it; grow: px a frame more between each and the middle. */
 const goRound = (cx, cy, r, w, grow = 0) => (k, i) => [cx + (r + grow * i) * Math.cos(k * Math.PI + Math.PI + w * i), cy - (r + grow * i) * Math.sin(k * Math.PI + Math.PI + w * i)];
 /** One finger still at (px, py), the other going round it at r px, by w rad a frame. */
@@ -1031,7 +1032,7 @@ test('a turn that is let go stays when the hand rested, went slowly, was a pinch
 // was; where they turned as well the turn goes on with it, about the same place. The clock is the test's own.
 const ZOOM_TAU_MS = 250, ZOOM_MAX_MS = Math.LN2 / ZOOM_TAU_MS;
 /** The logarithm of what a zoom that begins at the rate z (a ms) makes of the picture in frames of 16 ms: until nothing within `reach` px of its place goes faster than RUN_END. A run's rate is ZOOM_MAX at the most. */
-const zoomLog = (z, reach) => { let a = 0; const k = Math.exp(-16 / ZOOM_TAU_MS); for (let v = Math.min(Math.abs(z), ZOOM_MAX_MS); ;) { a += v * ZOOM_TAU_MS * (1 - k); v *= k; if (v * reach < RUN_END_PX_MS) return Math.sign(z) * a; } };
+const zoomLog = (z, reach) => Math.sign(z) * (Math.min(Math.abs(z), ZOOM_MAX_MS) - RUN_END_PX_MS/reach) * ZOOM_TAU_MS;
 const runZooms = (h) => h.rig.zooms.slice(h.zoomsAtLift);
 const grownLog = (h) => runZooms(h).reduce((a, q) => a + Math.log(q.factor), 0);
 const zoomsAbout = (h, x, y) => runZooms(h).every((q) => Math.abs(q.x - x) < 1e-9 && Math.abs(q.y - y) < 1e-9);
@@ -1859,5 +1860,60 @@ test('spherical projdisc and lambert drags send 3D unit vectors via coordAt, coa
     assert.ok(zooms.length >= 1, `${sphereChart}: wheel produced zoom`);
     assert.equal(zooms[0].x, 200, `${sphereChart}: mouse wheel zoom x centered`);
     assert.equal(zooms[0].y, 200, `${sphereChart}: mouse wheel zoom y centered`);
+  }
+});
+
+test('the last step of a flick vanishes on the plane, a frieze, the disc, the half-plane and the sphere', t => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  for (const opts of [{kind:'E'}, {kind:'E', lockY:true}, {kind:'H'}, {kind:'H', chart:'uhp'}, {kind:'S'}]) {
+    for (const dx of [2, 8, 20]) {
+      const r = twoFingerHand(t, opts, [[dx,0], [dx,0]], {clock});
+      assert.ok(!r.rig.D.moving());
+      const tail = r.rig.pans.slice(r.underHand).slice(-8).map(p => Math.hypot(p.to[0]-p.from[0], p.to[1]-p.from[1]));
+      assert.equal(tail.length,8);
+      for (let i=1; i<tail.length; i++) assert.ok(tail[i] <= tail[i-1] + 1e-10);
+      assert.ok(tail.at(-1) <= 0.00001, opts.kind+' ends at '+tail.at(-1));
+    }
+  }
+});
+
+test('mouse release reaches the endpoint without adding a whole coast step to the final drag', t => {
+  let now = 1000;
+  t.mock.method(globalThis.performance, 'now', () => now);
+  for (const kind of ['E', 'H', 'S']) for (const dt of [1000 / 60, 1000 / 90]) {
+    const { D, canvas, pans } = makeGestureRig({ kind });
+    const send = (type, x) => canvas.emit(type, { type, pointerId: 1, pointerType: 'mouse', button: 0,
+      timeStamp: now, clientX: x, clientY: 220, target: canvas });
+    const travel = () => pans.reduce((s, p) => s + (p.to[0] - p.from[0]) * 100, 0);
+    let x = 150;
+    send('pointerdown', x);
+    for (let i = 0; i < 10; i++) {
+      now += dt; x += 8;
+      send('pointermove', x);
+      D.step(now, dt);
+    }
+    const before = travel();
+    send('pointerup', x);
+    assert.ok(Math.abs(travel() - 80) < 1e-6, 'exact drag on lift');
+    D.step(now += dt, dt);
+    const first = travel() - before;
+    assert.ok(first >= 7 && first <= Math.max(9, 80 - before + 0.01), kind + ' first step ' + first);
+    assert.ok(D.moving());
+  }
+});
+
+test('a released spin and pinch also glide to rest on the plane, disc and sphere', t => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance,'now',()=>clock.now);
+  for (const kind of ['E','H','S']) for (const sign of [-1,1]) {
+    for (const turn of [true,false]) {
+      const h = twoFingerHand(t, {kind}, turn ? goRound(210,220,40,sign*.1) : [[-2*sign,0],[2*sign,0]], {clock});
+      const steps = turn ? runTurns(h).map(r=>Math.abs(r.angle)) : runZooms(h).map(r=>Math.abs(Math.log(r.factor)));
+      assert.ok(steps.length>8, kind+' has a coast');
+      const last = steps.at(-1) * reachOf(200,200);
+      assert.ok(last < .001, kind+' final '+(turn?'turn':'zoom')+' at the corner moves '+last+' px');
+      assert.ok(steps.every((s,i)=>!i || s<=steps[i-1]+1e-12));
+    }
   }
 });

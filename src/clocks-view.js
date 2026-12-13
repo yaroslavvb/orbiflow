@@ -28,7 +28,7 @@ import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_
 import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
 import { buildClocks, clockCopies, clockPhase, clockColour, fillRungs, fillShare, SCROLLS, CLOCK_NODES, CLOCK_PERIOD } from './clocks.js';
-import { drawClockMesh, warmClockMesh } from './clocks-mesh-gl.js';
+import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
 
@@ -52,6 +52,10 @@ const WALK_LEAST = 0.7;     // size drawn, so that the walk need not be made aga
 const REWALK_PX = 70;
 const CUT_ROOM = 1.4;       // where the walk stopped at MOST, dots are gone by this many times the largest size it left out
 const AUDIT_PX = 2.5;       // a copy this large that one walk has and the next has not, in the picture, is counted (state().pops)
+// At distance d on the Poincaré disc the local scale can grow by exp(d).
+// Spend half the margin between the walk's smallest dot and a visible
+// jump, leaving room for the next swipe frame. M[8] is cosh(d).
+const DISC_REWALK_Z = Math.cosh(0.5 * Math.log(AUDIT_PX / (WALK_LEAST * LEAST_PX)));
 const TAU = 2 * Math.PI;
 const css = (c, a = 1) => `rgba(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])},${a})`;
 const onH = (q) => [q[0], q[1], Math.sqrt(1 + q[0] * q[0] + q[1] * q[1])];
@@ -448,9 +452,13 @@ export function createClocksView(deps) {
       // position then says little about the motion of the visible copies.
       // Refresh the walk before their travel exhausts the off-screen margin.
       if (!again && kind === 'H' && walked.ref && deps.cameraTravel) {
-        const at = apply3(walked.toPic, walked.ref);
-        const screen = disc.toScreen(onH(apply3(deps.cameraTravel(), at)));
-        again = !screen || ((screen[0] - W / 2) * (screen[0] - W / 2) + (screen[1] - H / 2) * (screen[1] - H / 2)) >= WALK_PAD * WALK_PAD;
+        const travel = deps.cameraTravel();
+        again = disc.chart === 'disc' && travel[8] >= DISC_REWALK_Z;
+        if (!again) {
+          const at = apply3(walked.toPic, walked.ref);
+          const screen = disc.toScreen(onH(apply3(travel, at)));
+          again = !screen || ((screen[0] - W / 2) * (screen[0] - W / 2) + (screen[1] - H / 2) * (screen[1] - H / 2)) >= WALK_PAD * WALK_PAD;
+        }
       }
       if (again) {
         const taken = new Set();
@@ -1313,7 +1321,8 @@ export function createClocksView(deps) {
         if (sphere) {
           if (!shutter.warm(width, height, second)) return;
         } else {
-          chain.prepareMeshTarget(width, height, second ? warmClockMesh : null);
+          const warmDots = set.N === 1 && last.dots >= CLOCK_DOT_BATCH;
+          chain.prepareMeshTarget(width, height, second ? (gl, target, w, h) => warmClockMesh(gl, target, w, h, warmDots) : null);
         }
         if (mesh && !second) warmTimer = setTimeout(() => warm(true), 32);
       } catch { /* An unavailable target keeps the normal draw-time fallback. */ }

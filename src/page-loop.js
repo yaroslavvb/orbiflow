@@ -50,7 +50,7 @@ export function createCameraAccumulator() {
   });
   const frame = mkSlot();
   const fid = mkSlot();
-  let pendingSlideDelta = 0;
+  let pendingSlideDelta = 0, pendingPan = false;
 
   const resetSlot = (slot, snap = null) => {
     slot.H = psuI();
@@ -65,12 +65,18 @@ export function createCameraAccumulator() {
   return {
     frame,
     fid,
+    // A mouse lift finishes the drag immediately, between two draws. Start the next exposure here, before the
+    // camera changes, so the first coast frame also covers that last piece of the drag.
+    beforePan(snap) {
+      if (!pendingPan) resetSlot(frame, snap);
+      pendingPan = true;
+    },
     addH(gS, inTick) {
-      if (inTick) frame.H = psuMul(gS, frame.H);
+      if (inTick || pendingPan) frame.H = psuMul(gS, frame.H);
       fid.H = psuMul(gS, fid.H);
     },
     addE(mat, inTick) {
-      if (inTick) frame.E = eMul(mat, frame.E);
+      if (inTick || pendingPan) frame.E = eMul(mat, frame.E);
       fid.E = eMul(mat, fid.E);
     },
     addSlide(sd) {
@@ -78,9 +84,12 @@ export function createCameraAccumulator() {
       fid.slideDelta += sd;
     },
     beginFrame(snap) {
-      resetSlot(frame, snap);
+      const started = pendingPan;
+      if (!started) resetSlot(frame, snap);
+      pendingPan = false;
       frame.slideDelta = pendingSlideDelta;
       pendingSlideDelta = 0;
+      return started;
     },
     resetFidelity(snap = null) {
       resetSlot(fid, snap);
@@ -88,6 +97,7 @@ export function createCameraAccumulator() {
     resetAll() {
       resetSlot(frame, null);
       resetSlot(fid, null);
+      pendingPan = false;
       pendingSlideDelta = 0;
     },
   };
@@ -1380,7 +1390,7 @@ export function createPageLoop(deps) {
       }
       setDirty3(true);
     }
-    camAcc.beginFrame(snapshotCamera());
+    const hadPan = camAcc.beginFrame(snapshotCamera());
     fstate.moved0 = getMoves();
     fstate.zoomChanged = false;
     fstate.zoomLogDelta = 0;
@@ -1402,7 +1412,7 @@ export function createPageLoop(deps) {
         Math.abs(m.st.peircePan[0] - fr.prevPeircePan[0]) + Math.abs(m.st.peircePan[1] - fr.prevPeircePan[1]) > 1e-8
       ))
     );
-    const didMove = getMoves() !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved;
+    const didMove = hadPan || getMoves() !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved;
     const motion = didMove && (!fstate.zoomChanged || Math.abs(fstate.zoomLogDelta) < 0.05) ? buildFrameMotion(p) : null;
     if (didMove && p.stepSec > 1e-6) {
       let vNorm = 0;
@@ -1579,6 +1589,7 @@ export function createPageLoop(deps) {
 
   return {
     camAcc,
+    beforePan: () => camAcc.beforePan(snapshotCamera()),
     protoStats,
     lodGov,
     fstate,

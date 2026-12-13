@@ -2,6 +2,7 @@
 // renderer for Hyperbolic (Poincaré disc, UHP, Klein) and Euclidean (wallpapers + 2222) orbifolds, with
 // exact analytic 2x2 Jacobian textureGrad sampling and 2-pass Lie-group motion blur via chainGL.
 
+import { WALL_UBO_GLSL } from './fluid-shaders-common.js';
 import { defineFlag, flag } from './flags.js';
 import { I3, det } from './hyp.js';
 import { geometry } from './tree.js';
@@ -45,14 +46,6 @@ defineFlag('domain.gl.bakeSize', 2048, { type: 'number', min: 256, max: 2048, de
 
 export const DOMAIN_H_VS = QUAD_VS;
 export const DOMAIN_E_VS = QUAD_VS;
-
-const WALL_UBO_GLSL = `
-layout(std140) uniform WallBlock {
-  vec4 uWallW[48];
-  vec4 uWallInv0[48];
-  vec4 uWallInv1[48];
-  vec4 uWallInv2[48];
-};`;
 
 const CONVERT_BAKE_SRGB_GLSL = `if (uBakeLinear > 0.5 && uDstLinear < 0.5) {
     c.rgb = linToSrgb(c.rgb);
@@ -149,7 +142,7 @@ int worstWall(vec3 q, int wallCount) {
   float bestZn = q.z * (1.0 - 1e-5);
   int best = -1;
   vec3 qm = vec3(-q.x, -q.y, q.z);
-  for (int i = 0; i < 48; i++) {
+  for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
     if (i >= wallCount) break;
     float zn = dot(qm, uWallW[i].xyz);
     if (zn < bestZn) {

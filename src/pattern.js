@@ -382,8 +382,10 @@ function getSceneMeta(geo, st) {
       let K0 = null, K1 = null, Kp0 = null, Kp1 = null;
       let edgeBeside0 = null, edgeBeside1 = null, edgeFlip = 0, hfPr = null;
       if (!isCorner && (isRow || isEdge || (!twinCone && e.f !== undefined && end.kind === 'cusp'))) {
-        K0 = end.K;
-        K1 = mul(refl, end.K);
+        // Use the reflected origin of the first cuff. The twin's own frame
+        // starts half a cuff away, so the nearer copy could move the source.
+        K0 = twinBorder ? mul(FLIP_X, H.end[0].K) : end.K;
+        K1 = mul(refl, K0);
         Kp0 = [K0[2], K0[5], K0[8]];
         Kp1 = [K1[2], K1[5], K1[8]];
         if (isEdge) {

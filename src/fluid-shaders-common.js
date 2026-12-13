@@ -1,5 +1,6 @@
 // fluid-shaders-common.js — Shared GLSL ES 3.00 building blocks for fluid simulation, display, sphere, cusp, and zoom shaders.
 
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 export const GLSL_HDR = `#version 300 es
 precision highp float;
 precision highp int;
@@ -7,10 +8,10 @@ precision highp int;
 
 export const WALL_UBO_GLSL = `
 layout(std140) uniform WallBlock {
-  vec4 uWallW[48];
-  vec4 uWallInv0[48];
-  vec4 uWallInv1[48];
-  vec4 uWallInv2[48];
+  vec4 uWallW[${MAX_FLUID_WALLS}];
+  vec4 uWallInv0[${MAX_FLUID_WALLS}];
+  vec4 uWallInv1[${MAX_FLUID_WALLS}];
+  vec4 uWallInv2[${MAX_FLUID_WALLS}];
 };`;
 
 export const HYP_MINKOWSKI_GLSL = `
@@ -160,7 +161,7 @@ export const worstWallGLSL = (fnName = 'worstWall', countExpr = 'uWallCount') =>
 int ${fnName}(vec3 q${countExpr === 'wallCount' ? ', int wallCount' : ''}) {
   float bestZn = q.z * (1.0 - 1e-5);
   int best = -1;
-  for (int i = 0; i < 48; i++) {
+  for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
     if (i >= ${countExpr}) break;
     vec3 w = uWallW[i].xyz;
     float zn = q.z * w.z - q.x * w.x - q.y * w.y;

@@ -1373,7 +1373,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return eyeBetween(now, was, ang > 1 ? rho / ang : rho, now.P, _camStart);
   }
   /** The figure as the eye c sees it, sharp: onto the canvas, or (small) into the shutter's small drawing. */
-  function paint(c, small = false) {
+  function paint(c, small = false, first = true) {
     if (small) blur.begin(); else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); }
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
@@ -1384,20 +1384,27 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const lz = -c.f[2] + c.u[2] * 0.75 - c.r[2] * 0.5;
     const ll = Math.hypot(lx, ly, lz) || 1;
     _scratchLight[0] = lx / ll; _scratchLight[1] = ly / ll; _scratchLight[2] = lz / ll;
-    const common = (pr) => { gl.uniformMatrix4fv(pr.u.uVP, false, c.VP); gl.uniform3fv(pr.u.uEye, c.eye); gl.uniform3fv(pr.u.uFront, th.front); gl.uniform3fv(pr.u.uBack, th.back); gl.uniform3fv(pr.u.uLight, _scratchLight); };
+    // All moments of an exposure use the same mesh and inks. Uniforms stay with their
+    // programs between moments. A plate has no balls, so it need never bind their shader.
+    const common = (pr) => {
+      gl.uniformMatrix4fv(pr.u.uVP, false, c.VP); gl.uniform3fv(pr.u.uEye, c.eye); gl.uniform3fv(pr.u.uLight, _scratchLight);
+      if (first) { gl.uniform3fv(pr.u.uFront, th.front); gl.uniform3fv(pr.u.uBack, th.back); }
+    };
     // the balls
-    const bMesh = meshBuiltCoarse ? hullMesh : ballMesh;
-    gl.useProgram(ball.p); common(ball);
-    if (ball.u.uF) gl.uniformMatrix3fv(ball.u.uF, false, IDENT3);
-    gl.uniform3fv(ball.u.uInk, th.ink); gl.uniform3fv(ball.u.uCut, th.cut || th.ink);
-    gl.bindVertexArray(bMesh.vao);
-    for (const bd of cachedBallDraws) {
-      gl.uniform3fv(ball.u.uC, bd.c); gl.uniform1f(ball.u.uR, bd.R);
-      gl.uniform1i(ball.u.uN, bd.n); gl.uniform4fv(ball.u.uDirCos, bd.dirCos); gl.uniform4fv(ball.u.uRing, bd.rings);
-      const lp = bd.lp;
-      gl.uniform2f(ball.u.uLoop, lp ? 1 : 0, lp ? lp.total : 0);
-      if (lp) { gl.uniform3fv(ball.u.uLoopA, lp.a); gl.uniform3fv(ball.u.uLoopN, lp.n); gl.uniform4fv(ball.u.uCap, lp.cap || DEFAULT_CAP); }
-      gl.drawElements(gl.TRIANGLES, bMesh.n, gl.UNSIGNED_INT, 0);
+    if (cachedBallDraws.length) {
+      const bMesh = meshBuiltCoarse ? hullMesh : ballMesh;
+      gl.useProgram(ball.p); common(ball);
+      if (ball.u.uF) gl.uniformMatrix3fv(ball.u.uF, false, IDENT3);
+      gl.uniform3fv(ball.u.uInk, th.ink); gl.uniform3fv(ball.u.uCut, th.cut || th.ink);
+      gl.bindVertexArray(bMesh.vao);
+      for (const bd of cachedBallDraws) {
+        gl.uniform3fv(ball.u.uC, bd.c); gl.uniform1f(ball.u.uR, bd.R);
+        gl.uniform1i(ball.u.uN, bd.n); gl.uniform4fv(ball.u.uDirCos, bd.dirCos); gl.uniform4fv(ball.u.uRing, bd.rings);
+        const lp = bd.lp;
+        gl.uniform2f(ball.u.uLoop, lp ? 1 : 0, lp ? lp.total : 0);
+        if (lp) { gl.uniform3fv(ball.u.uLoopA, lp.a); gl.uniform3fv(ball.u.uLoopN, lp.n); gl.uniform4fv(ball.u.uCap, lp.cap || DEFAULT_CAP); }
+        gl.drawElements(gl.TRIANGLES, bMesh.n, gl.UNSIGNED_INT, 0);
+      }
     }
     // the ends (cached VBO)
     if (pi > 0) {
@@ -1406,8 +1413,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       gl.drawElements(gl.TRIANGLES, piSolid, gl.UNSIGNED_INT, 0);
     }
     // a bead on each rim
-    gl.useProgram(bead.p); common(bead); gl.bindVertexArray(beadMesh.vao);
-    for (const b of cachedBeads) { gl.uniform3fv(bead.u.uC, b.c); gl.uniform1f(bead.u.uR, b.r); gl.uniform3fv(bead.u.uCol, b.col); gl.drawElements(gl.TRIANGLES, beadMesh.n, gl.UNSIGNED_INT, 0); }
+    if (cachedBeads.length) {
+      gl.useProgram(bead.p); common(bead); gl.bindVertexArray(beadMesh.vao);
+      for (const b of cachedBeads) {
+        if (first || cachedBeads.length > 1) {
+          gl.uniform3fv(bead.u.uC, b.c); gl.uniform1f(bead.u.uR, b.r); gl.uniform3fv(bead.u.uCol, b.col);
+        }
+        gl.drawElements(gl.TRIANGLES, beadMesh.n, gl.UNSIGNED_INT, 0);
+      }
+    }
     // What fades where an end runs on for ever, over all that stands behind it: the furthest end first, and of each end
     // only what is nearest the eye (its depth is laid first), so that it is as clear through its mirrors as through its
     // sheet.
@@ -1426,6 +1440,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /** One exposure, from the eye `start` to the eye `cam`: K moments of it drawn (small, or the one as fine as the canvas) and added up, and joined along each point's way. */
   function drawHullSpheres(mesh, list, prevList, isBall, usePosePrev, u) {
+    if (!list.length) return;
     gl.bindVertexArray(mesh.vao);
     for (let i = 0; i < list.length; i++) {
       const cur = list[i], pb = usePosePrev ? prevList[i] : null;
@@ -1439,7 +1454,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function expose(start, K, taps, small, usePosePrev = false) {
     if (perfHooks) perfHooks.startSpan(spanDraw);
     try {
-      for (let k = 0; k < K; k++) { paint(eyeBetween(start, cam, (k + 0.5) / K, cam.P, _camMoment), small); if (small) blur.end(k, K); else blur.take(); }
+      for (let k = 0; k < K; k++) { paint(eyeBetween(start, cam, (k + 0.5) / K, cam.P, _camMoment), small, k === 0); if (small) blur.end(k, K); else blur.take(); }
     } finally {
       if (perfHooks) perfHooks.endSpan(spanDraw, gl3Finish);
     }

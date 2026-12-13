@@ -51,7 +51,7 @@ test('HYP_ZOOM_SHADERS are valid GLSL ES 3.00, balanced, and keep fragment unifo
     assert.ok(!/\bgl_FragColor\b/.test(src), `${name}: legacy gl_FragColor`);
     assert.ok(!/\bvarying\b/.test(src), `${name}: legacy varying`);
     assert.ok(!/\battribute\b/.test(src), `${name}: legacy attribute`);
-    assert.ok(!/\buWallW\s*\[\s*48\s*\]/.test(src), `${name}: must pack walls in texture instead of uWallW[48] uniform array`);
+    assert.ok(!/\buWallW\s*\[\s*\d+\s*\]/.test(src), `${name}: must pack walls in texture instead of uWallW[72] uniform array`);
     if (name.endsWith('_FS')) assert.ok(src.includes('out vec4 o;'), `${name}: missing out vec4 o`);
     checkBalanced(src, name);
   }

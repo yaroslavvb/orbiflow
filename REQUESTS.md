@@ -4926,6 +4926,13 @@ and tap Upper half-plane before moving the picture.
 the moving Clocks. The marks now travel with the exposure. The browser sweep below
 includes ×. It does not establish that every trace of ghosting on his iPad is gone.
 
+**After use, Sat 12 Dec.** The iPad Chrome Peirce Clocks view on × reported
+ten episodes on 18d7f19 in the note window and six on dd3e3d2. Peak ghost score
+fell from 1.445 to 0.405. There were 5 skips and 0 pops in 1,113 frames
+(4.49 and 0 per thousand), then 5 and 0 in 870 frames (5.75 and 0 per thousand).
+The gestures and lengths differ. The peak is encouraging, with no timing gain
+demonstrated. No verdict from him yet.
+
 **Waiting for his look** in iPad Chrome, [× with Peirce Clocks](https://yaroslavvb.github.io/orbiflow/#k=x&chart=peirce&print=clocks&v=-0.4382777_-0.070729_-0.1427575_0.8846075_-2.2140282_1.7682036&eye=0.911_-0.206_1_0.686).
 
 ## Wed 9 Dec 2026, 11:11, spoken · n-1209-111131
@@ -6290,3 +6297,375 @@ once and trusted (`QUEUE.md`, "Waits on his word").
 
 **Not tried.** The iPads; the Pixel 10; Safari on the mini, whose driver answered but opened no window in time at a
 load of 124. `tools/jerk-daily` is as it was: its night rounds still look for the Pixel 9 on the M5.
+
+## Clocks, Pebbles, Scrolls and what the shutter covers
+
+**Class.** Rigid prints moving through a long drag, a turn, a release and a coast. A folded view can hide a large displacement, and the fastest part of a ring lies outside its centre line. Test the projected step from one frame to the next, the presence of copies and the spaces between samples. Use plane, ring, disc, Klein and half-plane, sparse and crowded cases, phone and laptop profiles, with and without marks. Check the endpoint on mouse release separately.
+
+**Device check.** One eight-second ADB swipe on the physical Pixel 9 Pro XL per build, using 3333 Clocks as in episode 11063. On cb54c99, 489 frames compared, 12 late presentations, all 12 covered by 9 counted skips. On 77344f8, 508 compared, 11 late, all 11 covered by 10 counted skips. No lost buffers in either run. The counts track the device. The short comparison does not establish a speedup. The Pixel 10 and both iPads were not tested physically. Neither Safari nor an actual Pencil or finger was tried. Other results here are local stepped comparisons. The original episodes were replayed. No post-use comparison of the new build on his original device yet.
+
+## Fri 11 Dec 2026, 11:48, spoken · n-1211-114824
+
+> Feedback to [Finchel|Fenchel|Fanchel] Nielsen. The animated clocks for the 3333 are actually, you can see on my
+> phone, visible jerkiness. It's 58 frames per second, so I... That shouldn't happen
+
+**Telemetry**, 11:44 to 11:52 (53 episodes):
+
+- his words name the phone: its views come first
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `3333` · clocks · disc, zoom 1, picture 843x843; 5 episodes, 180 skips, 0 pops,
+  ghost 0.9; print-menu, drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `3333` · jets · disc, zoom 1, picture 843x843; 4 episodes, 41 skips, 9 pops,
+  ghost 1.93, blurry; print-menu, catalog, drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `*22∞` · jets · plane, zoom 1, picture 843x843; 4 episodes, 26 skips, 0 pops,
+  ghost 1.72, soft; drag, print-menu
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `3333` · waves · disc, zoom 1, picture 843x843; 2 episodes, 17 skips, 3 pops,
+  ghost 0.9; print-menu, drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `3333` · pebbles · disc, zoom 1, picture 843x843; 2 episodes, 10 skips, 6 pops;
+  drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `432` · jets · globe, zoom 1, picture 843x843 and 807x1797; 3 episodes, 27
+  skips, 0 pops, ghost 1.93; catalog, drag
+- and 1 more view
+- nearest to the note: episode 11063 on Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, ended 11:48:25,
+  `3333` · clocks · disc, 37 skips and 0 pops in 261 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=clocks&marks=0 . Replay: `node
+  tools/repro-episode.mjs 11063`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797018264000&bucketTo=1797018744000&compact=1&limit=200`
+
+**Discussion #46.** At 256 dots and up, Clocks and Scrolls now draw a shared disc with a position, scale and ink for each copy. The first shuttered draw is prepared early. Large moves trigger a new walk even when a fold brings the centre back to its starting point. In two interleaved runs of the three recorded strokes at Pixel 10 size the 223 moving frames sent 64,285,104 bytes before and 41,164,604 after. No copy pops on either disc. Three captures matched byte for byte and the fourth differed by a mean of 0.0018/255. 63 unit and 38 browser checks passed. A separate 3333 half-plane swipe still lost two copies. Follow that up before calling the class complete.
+
+**Waiting for his look** on Pixel 10 Pro XL Chrome, [3333 Clocks](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=clocks&marks=0).
+
+## Fri 11 Dec 2026, 12:16, spoken · n-1211-121629
+
+> [Get|Okay,|Getting] back to [Finchel Nielsen.|Finch|Finchel Nilsson.] I'm doing rapid scrolling [on Foursquare
+> too|of|on 4] Star 2 on my phone, and I'm seeing ghosting
+
+**Telemetry**, 12:12 to 12:20 (62 episodes):
+
+- his words name the phone: its views come first
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `4*2` · pebbles · plane, zoom 1, picture 843x843; 4 episodes, 36 skips, 28 pops;
+  drag, catalog
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `3333` · pebbles · disc, zoom 1, picture 843x843; 1 episode, 9 skips, 6 pops;
+  drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `442` · pebbles · plane, zoom 1, picture 843x843; 1 episode, 1 skip, 1 pop;
+  print-menu
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `442` · jets · plane, zoom 1, picture 843x843; 3 episodes, 25 skips, 1 pop;
+  unfold, paint, ambient
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `fff` · jets · disc, zoom 1, picture 843x843; 3 episodes, 0 skips, 0 pops; zip,
+  view, catalog
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `5a467dc` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `22∞` · jets · ring, zoom 1, picture 843x843; 4 episodes, 3 skips, 0 pops;
+  catalog, tab, zip
+- and 7 more views
+- nearest to the note: episode 11264 on Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, ended 12:16:30,
+  `4*2` · pebbles · plane, 11 skips and 6 pops in 285 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=4*2&print=pebbles&marks=0&v=-332.3750943_-309.7254261_0 . Replay: `node
+  tools/repro-episode.mjs 11264`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797019949000&bucketTo=1797020429000&compact=1&limit=200`
+
+**Discussion #47.** The moving picture now gets an evenly spaced sample per CSS pixel through 256 px, using two passes beyond eight. On 4∗2 the largest gap fell from 4.24 to 1.00 px over 25 moving frames. RMS error on the green channel versus a dense exposure fell from 0.949 to 0.289 levels. Checked 112 units, 18 of 18 fling runs in desktop Chromium and WebKit at six layouts, 59 of 61 browser checks with two known failures.
+
+**Waiting for his look** on Pixel 10 Pro XL Chrome, [4∗2 Pebbles](https://yaroslavvb.github.io/orbiflow/#k=4*2&print=pebbles&marks=0&v=-332.3750943_-309.7254261_0).
+
+## Tue 8 Dec 2026, 12:35, spoken · n-1208-123543
+
+> Feedback for [Fenchel-Nielsen.|Fenchil|Fanchil] Nielsen: I am looking at star Infinity Infinity, using the
+> conformal ring view. And, it's, I can see a lot of ghosting
+
+**Telemetry**, 12:31 to 12:39 (18 episodes):
+
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `e2003cd` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `*∞∞` · scrolls · ring, zoom 1; 3 episodes, 22 skips, 0 pops, ghost 0.9; drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `e2003cd` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `*∞∞` · chain · ring, zoom 1; 1 episode, 19 skips, 0 pops, soft; drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `e2003cd` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `23∞` · scrolls · disc, zoom 1; 1 episode, 11 skips, 0 pops; drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `e2003cd` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `23∞` · chain · disc, zoom 1; 3 episodes, 19 skips, 0 pops, soft; drag
+- macOS 26 · Chrome 158 · M5 Max, build `e2003cd` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `22∞` · jets · ring, zoom 1, picture 1596x1436; 3 episodes, 5 skips, 4 pops, ghost 1.18, blurry; drag
+- Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, build `e2003cd` (the Fenchel–Nielsen page, or a build
+  made elsewhere), on GitHub Pages: `2*∞` · chain · ring, zoom 1; 1 episode, 0 skips, 0 pops, soft; drag
+- and 5 more views
+- nearest to the note: episode 5653 on Pixel 10 Pro XL · Chrome 158 · PowerVR D-Series DXT-48-1536, ended 12:35:37,
+  `*∞∞` · scrolls · ring, 9 skips and 0 pops in 513 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=*ii&print=scrolls&marks=0&v=121.3502903_0_0&eye=-2.531_-0.033_1_1.645 .
+  Replay: `node tools/repro-episode.mjs 5653`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796761903000&bucketTo=1796762383000&compact=1&limit=200`
+
+**Discussion #52.** First extended the exposure measurement to the visible outer strip. The new sample spacing follows actual arc travel through a whole turn. The largest gap fell from 7.37 to 1.00 px and green-channel RMS from 2.448 to 0.366. The address below explicitly chooses the ring the episode named.
+
+**Waiting for his look** on Pixel 10 Pro XL Chrome, [∗∞∞ Scrolls ring](https://yaroslavvb.github.io/orbiflow/#k=*ii&print=scrolls&marks=0&v=121.3502903_0_0&eye=-2.531_-0.033_1_1.645&chart=ring).
+
+## Tue 8 Dec 2026, 14:26, spoken · n-1208-142639
+
+> Yeah, I'm looking at, star infinity, infinity, and there's obvious ghosting when I spin
+
+**Telemetry**, 14:22 to 14:30 (125 episodes):
+
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*∞∞` · scrolls · ring, zoom 1; 3 episodes, 2 skips, 0 pops, ghost 0.9; print-menu, drag
+- iPad · Chrome 159 · GPU, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub Pages:
+  `*532` · chain · globe, zoom 1; 27 episodes, 813 skips, 0 pops; play
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*•` · scrolls · plane, zoom 1; 4 episodes, 5 skips, 0 pops; drag, views-note, print-menu
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*∞∞` · scrolls · plane, zoom 1; 5 episodes, 10 skips, 0 pops, ghost 0.9; surface-turn, drag
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*•` · drops · plane, zoom 1; 1 episode, 0 skips, 0 pops; print-menu
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `3•` · scrolls · plane, zoom 0.5 to 1; 3 episodes, 2 skips, 0 pops, ghost 0.9; drag, zoom-pinch
+- and 17 more views
+- nearest to the note: episode 6191 on macOS 26 · Chrome 158 · M5 Max, ended 14:26:35, `*∞∞` · scrolls · ring, 0
+  skips and 0 pops in 62 frames. His view: https://yaroslavvb.github.io/orbiflow/#k=*ii&print=scrolls&marks=0 .
+  Replay: `node tools/repro-episode.mjs 6191`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796768559000&bucketTo=1796769039000&compact=1&limit=200`
+
+**Discussion #52.** A mouse release completed the last drag outside the frame, then added an entire coast step. The shutter now keeps the motion up to release and only takes the remaining time of the first coast step. Peak travel fell from 142.4 to 86.1 px, the largest gap from 11.87 to 0.99 px and green-channel RMS from 1.110 to 0.288. Also checked 237 disc, ∗532 globe and 4∗2 plane.
+
+**Waiting for his look** on M5 Chrome, [∗∞∞ ring](https://yaroslavvb.github.io/orbiflow/#k=*ii&print=scrolls&marks=0&chart=ring).
+
+## Smooth starts, gliding to rest and counting small jumps
+
+**Class.** Compare the route at Play start, on a released finger and at the end of a coast. Cover translations, rotations and pinch on the disc, plane and sphere. Distinguish a reversal at the same speed from a missed sample followed by a double step. The new meter watches both during Play and coasting, including 0.72, 1.349, 2, 2.944 and 5.755 CSS px steps. It ignores a manual reversal or an intentional stop. The settling motion now matches both speed and acceleration at the join with an exponential. The last step goes to zero without changing the target distance. Spin and zoom settle separately.
+
+**Checks.** Seven 600-tick Chromium traces through the recorded views and adjacent controls produced no false pops. The Play figures below compare the largest change in step in the first 80 frames against dd3e3d2, so they include the earlier start easing in 35c5aad. They do not show display timing. 180 targeted unit checks including both 60 and 120 Hz. All 50 gesture tests passed after adding the turn and pinch tails.
+
+## Fri 11 Dec 2026, 11:25, spoken · n-1211-112515
+
+> [Feedback|Feeding|Going] back to [Fenchil Nielsen.|Finchell|Fenchel Nielsen,] I just spun, I just spun around the
+> dot animation and, there's been some jerkiness
+
+**Telemetry**, 11:21 to 11:29 (77 episodes):
+
+- iPad · Chrome 158 · GPU, build `15f06a2` (the Fenchel–Nielsen page, or a build made elsewhere), on Spacesheep: `•`
+  · jets · plane, zoom 0.5 to 0.51, picture 1872x1636; 9 episodes, 51 skips, 0 pops, ghost 0.9, blurry; info,
+  surface-turn, ambient, turn, drag
+- iPad · Chrome 158 · GPU, build `15f06a2` (the Fenchel–Nielsen page, or a build made elsewhere), on Spacesheep: `•`
+  · drops · plane, zoom 1, picture 1872x1636; 5 episodes, 2 skips, 8 pops; print-menu, surface-turn, catalog
+- iPad · Chrome 158 · GPU, build `15f06a2` (the Fenchel–Nielsen page, or a build made elsewhere), on Spacesheep:
+  `*532` · drops · globe, zoom 1, picture 1872x1636; 4 episodes, 27 skips, 0 pops; unfold, drag
+- iPad · Chrome 158 · GPU, build `15f06a2` (the Fenchel–Nielsen page, or a build made elsewhere), on Spacesheep:
+  `*532` · jets · globe, zoom 1, picture 1872x1636; 1 episode, 12 skips, 0 pops, ghost 1.02; print-menu
+- iPad · Chrome 158 · GPU, build `15f06a2` (the Fenchel–Nielsen page, or a build made elsewhere), on Spacesheep:
+  `*6•` · jets · plane, zoom 1, picture 1872x1636; 5 episodes, 17 skips, 0 pops; tab, ambient, drag
+- iPad · Chrome 158 · GPU, build `15f06a2` (the Fenchel–Nielsen page, or a build made elsewhere), on Spacesheep:
+  `23∞` · jets · disc, zoom 1, picture 1872x1636; 5 episodes, 20 skips, 1 pop, ghost 0.44, blurry; ambient, drag,
+  catalog
+- and 6 more views
+- nearest to the note: episode 10872 on iPad · Chrome 158 · GPU, ended 11:25:09, `•` · jets · plane, 3 skips and 0
+  pops in 116 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=.&print=jets&v=-3.5892335_-3.614719_0&eye=-3.065_-0.097_1_0.054 . Replay:
+  `node tools/repro-episode.mjs 10872`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797016875000&bucketTo=1797017355000&compact=1&limit=200`
+
+**Discussion #48.** The last two-finger turn still moved a corner by 0.315 px before stopping in the old test. It now moves less than 0.001 px, both ways, as does the final pinch. On the dot rosette the Play-start step change went from 5.755 to 0.558 px. Episode 10872 reported 3 skips in 116 frames. The local replay had none in 191.
+
+**Waiting for his look** on iPad Chrome, [dot rosette Jets](https://yaroslavvb.github.io/orbiflow/#k=.&print=jets&v=-3.5892335_-3.614719_0&eye=-3.065_-0.097_1_0.054).
+
+## Mon 7 Dec 2026, 18:18, spoken · n-1207-181840
+
+> right now I'm looking at the 642 and there's visible jerks. This needs to be fixed
+
+**Telemetry**, 18:14 to 18:22 (34 episodes):
+
+- macOS 26 · Chrome 158 · M5 Max, build `81177d6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*642` · jets · uhp, zoom 1, picture 798x752; 27 episodes, 17 skips, 1 pop, ghost 1.2, soft; play, drag
+- macOS 26 · Chrome 158 · M5 Max, build `81177d6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `4*2` · jets · plane, zoom 0.44 to 7.51, picture 798x752; 5 episodes, 9 skips, 6 pops, ghost 1.2; zoom,
+  paint
+- macOS 26 · Chrome 158 · M5 Max, build `81177d6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `3333` · jets · disc, zoom 1, picture 798x752; 1 episode, 2 skips, 0 pops, ghost 1.2; drag
+- macOS 26 · Chrome 158 · M5 Max, build `81177d6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*642` · jets · disc, zoom 1, picture 798x752; 1 episode, 0 skips, 0 pops, ghost 1.2
+- nearest to the note: episode 2755 on macOS 26 · Chrome 158 · M5 Max, ended 18:18:39, `*642` · jets · uhp, 0 skips
+  and 0 pops in 304 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&chart=uhp&print=jets&v=0_0.1070796249_0.3208073874_-1.9998130748&play=1
+  . Replay: `node tools/repro-episode.mjs 2755`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796696080000&bucketTo=1796696560000&compact=1&limit=200`
+
+**Discussion #49.** Checked both 642 as spoken and ∗642 as reported. The largest change fell from 3.595 to 0.349 px on 642 and from 1.285 to 0.212 px on the ∗642 half-plane. The telemetry counted no skips in 304 frames on 2755. The new small-step checks cover its actual speed. [642 disc control](https://yaroslavvb.github.io/orbiflow/#k=642&print=jets&play=1).
+
+**Waiting for his look** on M5 Chrome, [∗642 half-plane](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&chart=uhp&print=jets&v=0_0.1070796249_0.3208073874_-1.9998130748&play=1).
+
+## Mon 7 Dec 2026, 21:34, spoken · n-1207-213447
+
+> I'm looking at [two|a 5-inch|2.5] infinity animation right now, and I'm seeing visible jerks which are not
+> reflected in the screen which counts pops. So the instrumentation needs to be updated to be able to fix this. This
+> is feedback for [Fenchil|Finchell|Fenshiel] Nielsen.
+
+**Telemetry**, 21:30 to 21:38 (125 episodes):
+
+- Pixel 9 Pro XL · Chrome 158 · Mali-G715, build `ac1f7bc4@20261207-1705` (the Fenchel–Nielsen page, or a build made
+  elsewhere), on GitHub Pages: `24∞` · jets · uhp, zoom 1, picture 852x852; 51 episodes, 81 skips, 107 pops, blurry;
+  drag, play
+- macOS 26 · Chrome 158 · M5 Max, build `f1f83b6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `25∞` · jets · disc, zoom 1, picture 1596x1504; 11 episodes, 11 skips, 0 pops, ghost 1.2; play, drag
+- macOS 26 · Chrome 158 · M5 Max, build `f1f83b6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `∞∞f` · jets · disc, zoom 1, picture 1596x1504; 7 episodes, 11 skips, 0 pops, ghost 1.2; drag
+- macOS 26 · Chrome 158 · M5 Max, build `f1f83b6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `3•` · jets · plane, zoom 1, picture 1596x1504; 1 episode, 1 skip, 0 pops; play
+- macOS 26 · Chrome 158 · M5 Max, build `f1f83b6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `24∞` · jets · disc, zoom 1, picture 1596x1504; 5 episodes, 5 skips, 0 pops, ghost 1.2; tab, zip
+- macOS 26 · Chrome 158 · M5 Max, build `f1f83b6` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*∞∞` · jets · ring, zoom 1, picture 1596x1504; 2 episodes, 1 skip, 0 pops; play
+- and 12 more views
+- nearest to the note: episode 3391 on Pixel 9 Pro XL · Chrome 158 · Mali-G715, ended 21:34:48, `24∞` · jets · uhp,
+  1 skip and 2 pops in 297 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=24i&p=012&c=&chart=uhp&print=jets&v=0_1.3780400638_2.0027815196_-1.1368390351&eye=-3.104_0.302_1_-3.09&play=1
+  . Replay: `node tools/repro-episode.mjs 3391`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796707847000&bucketTo=1796708327000&compact=1&limit=200`
+
+**Discussion #50.** 25∞ as spoken matches the laptop disc in 3389 (1 skip in 269, none in 218 local). The nearest episode 3391 was the phone's 24∞ half-plane. On 3389 the step change at start fell from 2.944 to 0.285 px, and on 3391 from 1.700 to 0.192. The regression injected a short hold and catch-up and an abrupt reversal, previously missed below eight pixels. Each registered once.
+
+**Waiting for his look** on M5 Chrome, [25∞ Jets](https://yaroslavvb.github.io/orbiflow/#k=25i&p=012&c=&print=jets&v=0_1.2258670988_0.3084534746_-2.6026331917&eye=0.325_0.002_1_0.096&play=1).
+
+## Tue 8 Dec 2026, 14:26, spoken · n-1208-142655
+
+> Meanwhile, I'm looking at star infinity infinity, and, I, started a inertial flick, and when it's slowing down,
+> I'm seeing, some jerks. But half, [half--|of them—|∅] The jerks are always there, but half the time they're not
+> being, detected.
+
+**Telemetry**, 14:22 to 14:30 (126 episodes):
+
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*∞∞` · scrolls · plane, zoom 1; 5 episodes, 10 skips, 0 pops, ghost 0.9; surface-turn, drag
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*∞∞` · scrolls · ring, zoom 1; 3 episodes, 2 skips, 0 pops, ghost 0.9; print-menu, drag
+- iPad · Chrome 159 · GPU, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub Pages:
+  `*532` · chain · globe, zoom 1; 28 episodes, 842 skips, 0 pops; play
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*•` · scrolls · plane, zoom 1; 4 episodes, 5 skips, 0 pops; drag, views-note, print-menu
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `22∞` · scrolls · plane, zoom 1; 2 episodes, 2 skips, 0 pops; surface-turn, catalog
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*•` · drops · plane, zoom 1; 1 episode, 0 skips, 0 pops; print-menu
+- and 17 more views
+- nearest to the note: episode 6195 on macOS 26 · Chrome 158 · M5 Max, ended 14:27:01, `*∞∞` · scrolls · plane, 0
+  skips and 0 pops in 600 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=*ii&chart=plane&print=scrolls&marks=0&v=79.5962209_0_0 . Replay: `node
+  tools/repro-episode.mjs 6195`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796768575000&bucketTo=1796769055000&compact=1&limit=200`
+
+**Discussion #51.** The new tail covers both direct travel and filtered flicks. It also removes the cutoff in the final steps on the frieze. The meter counts small jumps while slowing. Episode 6195 had no skips in 600 and its replay none in 247.
+
+**Waiting for his look** on M5 Chrome, [∗∞∞ plane](https://yaroslavvb.github.io/orbiflow/#k=*ii&chart=plane&print=scrolls&marks=0&v=79.5962209_0_0).
+
+## Tue 8 Dec 2026, 14:33, spoken · n-1208-143345
+
+> This is [backref|Benford Fentchell|∅] Nielsen. I'm looking at 237, and yeah, I'm seeing skips and maybe go...
+> Yeah, I think, when I scroll slightly slowly, I'm skiing-- seeing skips as it's slowing down.
+
+**Telemetry**, 14:29 to 14:37 (114 episodes):
+
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `237` · pebbles · disc, zoom 1; 6 episodes, 8 skips, 0 pops, ghost 1.03; play, drag
+- iPad · Chrome 159 · GPU, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub Pages:
+  `*532` · chain · globe, zoom 1; 40 episodes, 1445 skips, 0 pops; play
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*642` · pebbles · disc, zoom 1; 2 episodes, 7 skips, 0 pops; marks, play
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `442` · pebbles · plane, zoom 1; 3 episodes, 2 skips, 0 pops, ghost 0.6; drag
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `442` · weave · plane, zoom 1; 2 episodes, 0 skips, 0 pops; print-menu
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `442` · drops · plane, zoom 1; 2 episodes, 0 skips, 0 pops; print-menu, drag
+- and 7 more views
+- nearest to the note: episode 6299 on macOS 26 · Chrome 158 · M5 Max, ended 14:33:48, `237` · pebbles · disc, 2
+  skips and 0 pops in 956 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=237&p=012&c=&print=pebbles&marks=0&v=0_-0.3496586292_0.4176912166_-1.3007136091&eye=-0.151_-0.788_0.827_0.344
+  . Replay: `node tools/repro-episode.mjs 6299`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796768985000&bucketTo=1796769465000&compact=1&limit=200`
+
+**Discussion #51.** Tested the same settling rule on the disc and through mouse release. Episode 6299 reported two skips in 956 frames and its replay none in 328. No claim of measured improvement on his display.
+
+**Waiting for his look** on M5 Chrome, [237 Pebbles](https://yaroslavvb.github.io/orbiflow/#k=237&p=012&c=&print=pebbles&marks=0&v=0_-0.3496586292_0.4176912166_-1.3007136091&eye=-0.151_-0.788_0.827_0.344).
+
+## From Surface to the first fold
+
+**Class.** Turning all 17 wallpaper surfaces and unfolding all three flat cone plates. Include steps between the endpoints, plus spherical and hyperbolic rotation controls.
+
+## Tue 8 Dec 2026, 14:30, spoken · n-1208-143020
+
+> Feedback for [Fenchil|Finchell|Fenshiel] Nielsen. I'm, scrolling the surface for the four star two, and I think
+> there's, there's ghosting. [There|Either|They're] ghosting or skipping. Oh yeah, the frame rate is quite low. that
+> should be a simple surface to fix. it's just the regular surface. Also, the morphing from that surface to when I
+> start folding, the morphing is kind of bad
+
+**Telemetry**, 14:26 to 14:34 (121 episodes):
+
+- macOS 10.15 · Safari 26.6 · GPU, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `*∞∞` · scrolls · plane, zoom 1; 3 episodes, 0 skips, 0 pops; surface-turn
+- iPad · Chrome 159 · GPU, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub Pages:
+  `*532` · chain · globe, zoom 1; 38 episodes, 1299 skips, 0 pops; play
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `4*2` · scrolls · plane, zoom 1; 5 episodes, 43 skips, 0 pops; drag, surface-turn, unfold
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `442` · scrolls · plane, zoom 1; 10 episodes, 12 skips, 0 pops; print-menu, drag, unfold, tab, surface-turn
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `442` · jets · plane, zoom 1, picture 1596x1326; 2 episodes, 0 skips, 0 pops, blurry; print-menu
+- macOS 26 · Chrome 158 · M5 Max, build `87e2f8f` (the Fenchel–Nielsen page, or a build made elsewhere), on GitHub
+  Pages: `442` · chain · plane, zoom 1; 2 episodes, 0 skips, 0 pops; print-menu, drag
+- and 9 more views
+- nearest to the note: episode 6244 on macOS 10.15 · Safari 26.6 · GPU, ended 14:30:15, `*∞∞` · scrolls · plane, 0
+  skips and 0 pops in 50 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=*ii&chart=plane&print=scrolls&marks=0&eye=0.002_0.963_1.405_-0.36&tab=surface
+  . Replay: `node tools/repro-episode.mjs 6244`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796768780000&bucketTo=1796769260000&compact=1&limit=200`
+
+**Discussion #53.** The nearest episode was on a different surface. The matching M5 case 6247 had 12 skips in 449 frames, locally none in 176. The triangle-area check first failed on two plates. Over 50 steps the smallest area on 4∗2 rose from 2.98% to at least 85.17% of the smaller endpoint. The leaves now rotate in a moving frame. Six exposure moments require 37 uniform calls instead of 108 and 49 binds instead of 62. All 96 rendered hashes matched for turning. 157 unit and 68 browser checks passed.
+
+**Waiting for his look** on M5 Chrome, [4∗2 Surface](https://yaroslavvb.github.io/orbiflow/#k=4*2&print=scrolls&marks=0&eye=1.978_-1.261_1.071_-1.736&tab=surface).
+
+**Principles checked for this group.**
+
+- 0. Swept multiple gestures, geometries, shutter costs, rates and themes.
+- 1. Checked all flat groups for Surface and all three cone plates while folding.
+- 2. Tested mouse release, touch, two fingers, pinch and interruption while moving.
+- 3. Checked mark and picture exposure on 223 moving frames and the spacing against dense exposures.
+- 4. Compared actual projected positions, screen-space reach and coverage.
+- 5. Reopened the saved eyes and views. No new persistent state.
+- 6. Exercised Surface and departure from the start of Unfold.
+- 7. The mouse endpoint and integrated travel remain fixed. Compared the unchanged rotation frames.
+- 8. Measured buffer traffic, program changes and the cost of added shutter samples.
+- 10. Ran the new meters before their fixes, including missing samples and shrinking triangles.
+- 11. Waiting for his look at the linked views and devices.
+
+## Sat 5 Dec 2026, 22:25, spoken · n-1205-222544
+
+> Feedback for [Fenchel|Fenchill|Fenshiel] Nielsen. I just opened Orbifold [three|3333,|∅] and I did the obvious
+> cut. And when I'm doing the twist in my pattern visualizer, the Voronoi diagrams on the corner are appearing and
+> disappearing. So that's kind of, too noticeable. So, I need, some things so that when I drag the scroll bar, I
+> don't have, I want to avoid the sharp changes in the image. So find a way to do it. This is actually a performance
+> optimization task, and maybe, maybe I can, do a larger survey of, all sliders and find the ones for where there's
+> a, noticeable change in [type.|time.|types of] So small, shift in slider creates a large jump, and maybe try to
+> avoid, minimize those cases.
+
+**Telemetry:** no episode within 4 minutes of the note. The page was not open on a device that reports, or he spoke
+away from it.
+(`https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1796538104000&bucketTo=1796538584000&compact=1&limit=200`)
+
+**Discussion #54, first part.** The class is every visible length and twist slider in each print. The rendered survey covered 2,954 print/control pairs, six increments each, on 53 hyperbolic surfaces with 211 controls across 14 prints. The denser 3333 Voronoi run covered 640 Length and 1,000 Twist steps. Continuous Twist steps varied little. Switching in and out of the coarse rendering path during input still changes the corners, even with no change to the value. Keep this claim open for the handover.
+
+Clocks, Jets and Ripples now fail their sweeps on a lost domain. The shared CPU and shader wall block now holds 72 walls. Six lengths on seven handles had lost 298 positions, now zero across 36 Clocks sweeps. A reflected cuff now keeps its origin, funnels that still lack a rim interval search further, and distant tiles keep their positions without amplifying rounding error. The radius and speed check found four further jumps of 4.8 to 9.4 gaps. All 128 sweeps and 46,542 steps each in Jets and Ripples on 23 surfaces passed after correction. The largest residual seven-handle speed step was 7.3%. 261 targeted unit checks passed. Browser profiles and local geometry only.

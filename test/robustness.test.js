@@ -34,16 +34,16 @@ test('S11: signature constants preserve valid bounds while enforcing total corne
   assert.equal(parseSignature('(99).').orders[0], 99, 'valid max-order rosette still parses');
 });
 
-test('S11: decode handles malformed hashes safely and buildFluidDomain refuses truncated >48-wall domains', () => {
+test('S11: decode handles malformed hashes safely and buildFluidDomain refuses truncated oversized domains', () => {
   for (const junk of ['', '#', '#k=', '#k=not_a_sig', '#k=2222&e=bad_data', '#k=3333&p=zzz&c=nan_nan_0', '#k=100.']) {
     const res = decode(junk);
     assert.ok(res === null || typeof res.kind === 'string', `decode(${junk}) stays safe`);
   }
 
-  // Huge multi-handle hyperbolic orbifold (> 48 walls) returns null cleanly rather than slicing walls
-  const mHuge = makeModel(parseSignature('333333333333333333'));
+  // With the cap lifted, 24 threes gave 88 walls. Eighteen gave exactly 72 and must fit.
+  const mHuge = makeModel(parseSignature('3'.repeat(24)));
   assert.equal(buildFluidDomain(mHuge), null, 'domain exceeding MAX_FLUID_WALLS returns null cleanly');
-  assert.equal(MAX_FLUID_WALLS, 48);
+  assert.equal(MAX_FLUID_WALLS, 72);
 });
 
 test('S3: voronoiOutlineOf produces edge-only outlines compatible with Commas across H, E, S', () => {

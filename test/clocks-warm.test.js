@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClocksView } from '../src/clocks-view.js';
 import { globeExposure } from '../src/clocks-shutter-gl.js';
-import { warmClockMesh } from '../src/clocks-mesh-gl.js';
+import { warmClockMesh, CLOCK_DOT_BATCH } from '../src/clocks-mesh-gl.js';
 import { createSphereDrawer } from '../src/sphere-draw.js';
 import { drawSphereDiscRim, createSpherePainter } from '../src/disc-paint-sphere.js';
 import { makeModel } from '../src/model.js';
@@ -115,21 +115,22 @@ for (const chart of ['disc', 'klein', 'uhp', 'plane']) {
     assert.deepEqual(prepareMeshTarget.mock.calls[0].arguments, [width, height, null]);
     assert.equal(gl.calls.links, 0);
     run();
-    assert.deepEqual(gl.calls, { links: 1, sizes: [[4, width, height]], draws: 1, uploads: 0 });
+    const batches = sharp.dots >= CLOCK_DOT_BATCH ? 2 : 1;
+    assert.deepEqual(gl.calls, { links: 1, sizes: [[4, width, height]], draws: batches, uploads: 0 });
     assert.deepEqual(view.state(), sharp);
     assert.ok(view.paintMesh(gl, {}, width, height));
-    assert.deepEqual(gl.calls, { links: 1, sizes: [[4, width, height]], draws: 2, uploads: 0 });
+    assert.deepEqual(gl.calls, { links: 1, sizes: [[4, width, height]], draws: 2 * batches, uploads: 0 });
     assert.equal(lenses.length, 0, 'the plane and disc share the pane context');
   });
 }
 
 for (const chart of ['disc', 'klein', 'uhp']) {
   test(`Clocks ${chart} also prepares the shutter beneath labels`, t => {
-    const { gl, sync, run } = setup(t, '222x', chart);
+    const { gl, sync, run, view } = setup(t, '222x', chart);
     sync({ names: ['A'], marks: true }); run(); run();
     assert.equal(gl.calls.draws, 0);
     sync({ names: ['A'] }); run(); run();
-    assert.equal(gl.calls.draws, 1);
+    assert.equal(gl.calls.draws, view.state().dots >= CLOCK_DOT_BATCH ? 2 : 1);
   });
 }
 
@@ -389,4 +390,44 @@ test('clocks-shutter-gl FRAG shader implements uMode == 3 (projdisc antipodal wr
   const src = readFileSync(new URL('../src/clocks-shutter-gl.js', import.meta.url), 'utf8');
   assert.ok(src.includes('uMode == 3') && src.includes('w.z < 0.0 ? -w : w'), 'projdisc antipodal wrap in shader');
   assert.ok(src.includes('uMode == 4') && src.includes('w.z >= -0.995') && src.includes('2.0 * (1.0 + w.z)'), 'lambert equal-area shutter in shader');
+});
+
+test('moving Clocks send each small dot only once with its radius and fading colour', async () => {
+  const { drawClockMesh, createClockMesh } = await import('../src/clocks-mesh-gl.js');
+  const gl = graphics();
+  const writes = [], draws = [];
+  gl.bufferData = (_, bytes) => writes.push(bytes.slice());
+  gl.drawArraysInstanced = (_, first, n, count) => draws.push([first, n, count]);
+  const { width, height } = pick('pixel-10')[0].viewport;
+  const pr = { W: width, H: height, dark: false };
+  // Pixel 10 episode 11063 has about 500 dots, and compact triangles
+  // can have three times that many. Compare their original strip exactly.
+  const mesh = createClockMesh();
+  for (const count of [498, 1530, CLOCK_DOT_BATCH]) {
+    const dots = [];
+    for (let i = 0; i < count; i++) dots.push(i % width, i % height, 0.6 + i % 14 / 10, (i % 6 + 1) / 6);
+    const layout = { items: [[]], flats: [[]], slid: [[]], dotList: [dots], drawn: 0 };
+    for (const part of [0, 0.467, 1]) {
+      const cls = [{ part, ink: [0.25, 0.6, 1], span: [] }];
+      const first = writes.length;
+      assert.ok(drawClockMesh(gl, {}, width, height, false, pr, layout, cls, [0, 0, 0]));
+      assert.deepEqual(draws.at(-1), [0, 18, count]);
+      assert.ok(writes.slice(first).reduce((s, b) => s + b.byteLength, 0) <= 28 * count + 144);
+      const disk = writes.find(b => b.length === 2 * 18);
+      const dotsGPU = writes.at(-1);
+      const t = new Float32Array(dotsGPU.buffer);
+      const old = mesh.build(layout, cls, false), p = new Float32Array(old.buffer);
+      for (let i = 0; i < count; i++) {
+        const s = 7 * i;
+        for (let j = 0; j < 18; j++) {
+          // The previous single strip had two degenerate vertices between dots.
+          const at = 3 * (20 * i + j), x = disk[2 * j], y = disk[2 * j + 1];
+          assert.ok(Math.abs(t[s] * x + t[s+1] * y + t[s+2] - p[at]) < 0.0001);
+          assert.ok(Math.abs(t[s+3] * x + t[s+4] * y + t[s+5] - p[at+1]) < 0.0001);
+          assert.equal(dotsGPU[s+6], old[at+2]);
+        }
+      }
+    }
+  }
+  assert.equal(writes.filter(b => b.length === 36).length, 1, 'the disk is shared by every frame');
 });

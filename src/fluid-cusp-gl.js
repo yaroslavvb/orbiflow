@@ -2,6 +2,7 @@
 // WebGL2 fluid solver for hyperbolic cusps and ideal corners, coupled seamlessly to the main
 // Poincaré-disc Dirichlet solver in fluid-gl.js.
 
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { apply, mdot, toDisc } from './hyp.js';
 import { tangentBasis } from './fluid-domain.js';
 import { defineFlag, flag } from './flags.js';
@@ -556,7 +557,7 @@ export function createFluidCuspGL(gl, { isPhone = false, gpuClass = '', velFmt, 
   }
 
   function bakeCoupleLuts(sl, domain, box) {
-    const wallCount = Math.min(48, domain.walls ? domain.walls.length : 0);
+    const wallCount = Math.min(MAX_FLUID_WALLS, domain.walls ? domain.walls.length : 0);
     gl.useProgram(bakeCoupleP.prog);
     gl.uniform1i(bakeCoupleP.u.uWallCount, wallCount);
     gl.uniform1i(bakeCoupleP.u.uMaxFoldSteps, maxFoldSteps);

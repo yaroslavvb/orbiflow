@@ -24,3 +24,33 @@ test('every motion the loop hands a shutter says its step and the shutter\'s set
   assert.equal(plan(1).soft, 0, 'a shutter of one frame, a late frame of 120 px: no soft end');
   assert.ok(plan(2).soft > 0, 'the shutter as shipped: the soft end');
 });
+
+test('a last drag applied between frames enters the shutter once, before the coast, on every geometry', async () => {
+  const { createCameraAccumulator } = await import('../src/page-loop.js');
+  const { psuBoostX, psuMul, psuI } = await import('../src/vendor/psu.js');
+  const acc = createCameraAccumulator();
+  const pose = { sphereView: [1, 0, 0, 0, 1, 0, 0, 0, 1], peircePan: [1, 2] };
+  const lifted = { sphereView: [0, 1, 0, -1, 0, 0, 0, 0, 1], peircePan: [2, 4] };
+  acc.beginFrame(pose);
+  acc.addE([1, 0, 20, 21], true);
+  acc.addH(psuBoostX(0.8), true);
+  acc.beforePan(pose);
+  acc.addE([1, 0, 1, 0], false);
+  acc.addH(psuBoostX(0.2), false);
+  acc.beforePan(lifted);
+  acc.addE([1, 0, 1, 0], false);
+  assert.ok(acc.beginFrame(lifted));
+  acc.addE([0, 1, 0, 0], true);
+  acc.addH(psuBoostX(0.15), true);
+  assert.deepEqual(acc.frame.E, [0, 1, 0, 2]);
+  assert.deepEqual(acc.frame.H, psuMul(psuBoostX(0.15), psuMul(psuBoostX(0.2), psuI())));
+  assert.deepEqual(acc.frame.prevSphereView, pose.sphereView);
+  assert.deepEqual(acc.frame.prevPeircePan, pose.peircePan);
+  for (const centre of [false, true]) {
+    if (centre) { acc.beforePan(pose); acc.addE([1, 0, 1, 0], false); acc.resetAll(); }
+    assert.ok(!acc.beginFrame(lifted));
+    assert.deepEqual(acc.frame.E, [1, 0, 0, 0]);
+    assert.deepEqual(acc.frame.H, psuI());
+    assert.deepEqual(acc.frame.prevSphereView, lifted.sphereView);
+  }
+});

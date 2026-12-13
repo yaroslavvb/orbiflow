@@ -4,6 +4,9 @@
 import { SCROLLS } from './clocks.js';
 
 const contexts = new WeakMap();
+// A separate draw repays its submission cost in a dense rim. At 256 dots
+// it saves 53 KiB of vertex data per frame. Keep small batches in the strip.
+export const CLOCK_DOT_BATCH = 256;
 function makeRenderer(gl) {
   const program = gl.createProgram();
   const shader = (type, source) => {
@@ -56,6 +59,47 @@ function makeRenderer(gl) {
     poseScratch.set(arr);
     return poseScratch.subarray(0, arr.length);
   };
+  // A swipe of 3333 on a phone has about 500 dots around 65 scrolls.
+  // Give each dot a pose and ink instead of rebuilding its 18 vertices
+  // and two joins. The same shader and multisampling draw the same disk.
+  let dotVao, dotBuffer, rows, colours;
+  function drawDots(dots, { ink, part }) {
+    if (!dotVao) {
+      dotVao = gl.createVertexArray();
+      gl.bindVertexArray(dotVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(disk.flatMap(([x, y]) => [x, y, x, -y])), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+      dotBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
+      gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 28, 24);
+      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 28, 0);
+      gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 28, 12);
+      for (let k = 1; k <= 3; k++) {
+        gl.enableVertexAttribArray(k);
+        gl.vertexAttribDivisor(k, 1);
+      }
+    } else {
+      gl.bindVertexArray(dotVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
+    }
+    const count = dots.length / 4, size = 7 * count;
+    if (!rows || size > rows.length) {
+      rows = new Float32Array(Math.max(size, rows ? 2 * rows.length : 4096));
+      colours = new Uint32Array(rows.buffer);
+    }
+    const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
+    for (let i = 0, j = 0; i < dots.length; i += 4, j += 7) {
+      // rows[j+1] and rows[j+3] stay zero (a scale and translation).
+      rows[j] = rows[j+4] = dots[i+2];
+      rows[j+2] = dots[i];
+      rows[j+5] = dots[i+1];
+      colours[j+6] = pack(r, g, b, (0.25 + 0.75 * part) * dots[i+3]);
+    }
+    gl.bufferData(gl.ARRAY_BUFFER, colours.subarray(0, size), gl.STREAM_DRAW);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * disk.length, count);
+  }
   const rb = gl.createRenderbuffer(), ms = gl.createFramebuffer();
   let w = 0, h = 0, ready = false, drawn = false;
   const mesh = createClockMesh();
@@ -72,7 +116,7 @@ function makeRenderer(gl) {
     }
     return ready;
   }
-  function render(dst, width, height, flip, pr, layout, classes, bg) {
+  function render(dst, width, height, flip, pr, layout, classes, bg, warmDots = false) {
     if (!prepare(width, height)) return false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms);
     gl.viewport(0, 0, w, h);
@@ -95,10 +139,14 @@ function makeRenderer(gl) {
       Math.round(bg[2] * (1 - a) + tb * a),
       1
     );
-    const opts = { emptyFirst: true, emptyColor };
+    // Splitting off the last batch preserves the paint order. With several
+    // phases, or too few dots to justify a draw, keep one combined strip.
+    const separateDots = !repeat && classes.length === 1 && layout.dotList[0].length >= 4 * CLOCK_DOT_BATCH;
+    const opts = { emptyFirst: true, emptyColor, separateDots };
     for (let i = 0; i < count; ++i) {
       if (repeat && !layout.instances[i].length) continue;
       const bytes = mesh.build(layout, classes, pr.dark, repeat ? i : -1, opts);
+      if (!bytes.byteLength) continue;
       const poses = repeat ? packPoses(layout.instances[i]) : identity;
       gl.bindBuffer(gl.ARRAY_BUFFER, transforms);
       gl.bufferData(gl.ARRAY_BUFFER, poses, gl.STREAM_DRAW);
@@ -106,6 +154,7 @@ function makeRenderer(gl) {
       gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.STREAM_DRAW);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, bytes.byteLength / 12, poses.length / 6);
     }
+    if (separateDots || warmDots) drawDots(layout.dotList[0], classes[0]);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dst);
@@ -117,11 +166,13 @@ function makeRenderer(gl) {
   }
   // A link alone can leave the first draw and multisample resolve cold.
   // Exercise both once on an unused offscreen texture, never on the pane.
-  function warm(dst, width, height) {
-    if (!dst || !prepare(width, height) || drawn) return false;
+  function warm(dst, width, height, warmDots) {
+    if (!dst || !prepare(width, height) || (drawn && (!warmDots || dotVao))) return false;
     const layout = { items: [[]], flats: [[]], slid: [[]], dotList: [[1, 1, 1, 1]] };
     const classes = [{ ink: [0, 0, 0], part: 1, span: [] }];
-    return render(dst, width, height, false, { W: width, H: height }, layout, classes, [0, 0, 0]);
+    // A different vertex format can trigger a separate pipeline compile.
+    // Exercise both formats here, on the same unused offscreen target.
+    return render(dst, width, height, false, { W: width, H: height }, layout, classes, [0, 0, 0], warmDots);
   }
   return { warm, render };
 }
@@ -135,9 +186,9 @@ function renderer(gl) {
   return contexts.get(gl);
 }
 
-export function warmClockMesh(gl, dst, width, height) {
+export function warmClockMesh(gl, dst, width, height, warmDots = false) {
   if (!dst || !(width >= 2 && height >= 2) || gl?.isContextLost?.()) return false;
-  return !!renderer(gl)?.warm(dst, width, height);
+  return !!renderer(gl)?.warm(dst, width, height, warmDots);
 }
 
 export function drawClockMesh(gl, dst, width, height, flip, pr, layout, classes, bg) {
@@ -488,7 +539,7 @@ export function createClockMesh() {
             edge(pts, M.n, it.back, small ? 0.375 : 0.5, small ? fine : line);
           }
         }
-        if (doRest) {
+        if (doRest && !opts?.separateDots) {
           const dots = layout.dotList[v];
           for (let j = 0; j < dots.length; j += 4) {
             const c = pack(r, g, b, (0.25 + 0.75 * part) * dots[j+3]);

@@ -605,7 +605,7 @@ export function createPageFidelity(deps) {
         sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
         peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
         riemannView: getRiemannView(), prevRiemannView: fidSnap.prevRiemannView,
-        lpPanY: getLpPanY(), prevLpPanY: fidSnap.prevLpPanY,
+        lpPanY: getLpPanY(), prevLpPanY: fidSnap.prevLpPanY, ringY: m?.st?.view?.[5] || 0,
         euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
         hadSlide: slidingNow, slideDelta: fidSnap.slideDelta,
       });
@@ -694,6 +694,8 @@ export function createPageFidelity(deps) {
         playing: playCtrl.getPlay()?.kind === 'go', coasting: !!(disc.moving() && !holdingNow),
         sliding: slidingNow, zooming: zoomActiveGlobal,
         stepPx: stepPxCombined,
+        dxPx: (camMotion?.shiftUv?.[0] || 0) * (box?.width || 0),
+        dyPx: (camMotion?.shiftUv?.[1] || 0) * (box?.height || 0),
         dtMs: (ctx.dtSec || 1 / 60) * 1000, t,
       });
       if (fidelity.pops() > popsBefore) { meter.markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); }

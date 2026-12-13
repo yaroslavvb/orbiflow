@@ -1,5 +1,6 @@
 // fluid-shaders-sim.js — GLSL ES 3.00 simulation shaders & shared math snippets for fluid-gl.js.
 
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
 import {
   GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, clampVelGLSL, blendInkIntoCurGLSL,
@@ -8,7 +9,7 @@ import {
 } from './fluid-shaders-common.js';
 export { QUAD_VS, WALL_UBO_GLSL };
 
-export const MAX_FLUID_WALLS = 48;
+export { MAX_FLUID_WALLS };
 export const MAX_SPLAT_COPIES = 12;
 export const MAX_BATCH_COPIES = 80;
 export const MAX_BATCH_JETS = 12;

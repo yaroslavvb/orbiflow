@@ -86,7 +86,7 @@ function assertInsideDomain(domain, q, tol = 1e-7, msg = 'inside Dirichlet domai
 }
 
 test('constants match contract', () => {
-  assert.equal(MAX_FLUID_WALLS, 48);
+  assert.equal(MAX_FLUID_WALLS, 72);
   assert.equal(MAX_SPLAT_COPIES, 12);
 });
 
@@ -1140,4 +1140,21 @@ test('nearbySplatCopies caches domain._nearbyGroup and matches direct depth-4 BF
       }
     }
   }
+});
+
+test('the seven-handle surface retains a domain across every length and twist control', () => {
+  let largest = 0;
+  const model = () => makeModel(parseSignature('ooooooo'));
+  for (const id of Object.keys(model().st.cuts)) {
+    for (const [set, values] of [[setLen, [0.6, 1.08, 1.22, 2.4, 4.1, 4.62, 5.4, 6.1, 7]], [setTw, [-.5, -.25, .25, .5]]]) {
+      const m = model();
+      for (const value of values) {
+        set(m, id, value);
+        const d = buildFluidDomain(m);
+        assert.ok(d?.walls.length, 'lost the ground on cut ' + id + ' at ' + value);
+        largest = Math.max(largest, d.walls.length);
+      }
+    }
+  }
+  assert.ok(largest > 48, 'exercise the larger wall block');
 });

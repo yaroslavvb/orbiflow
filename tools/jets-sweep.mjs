@@ -6,7 +6,7 @@
 //   node tools/jets-sweep.mjs [--only 3333,oo] [--out file.json]
 //
 // No browser: the jets are laid by src/jets.js as the page lays them. About twelve minutes for all the surfaces on
-// the mini; a surface or two in seconds. Exits 1 if a jet jumped or a laying threw. Made for his rule that nothing
+// the mini; a surface or two in seconds. Exits 1 on a jump, missing ground or exception. Made for his rule that nothing
 // may jump while a slider moves (30 Nov 2026), which the Jets print's first run of this broke twice (README, "Jets").
 // A Length runs from where it stands down to the slider's low end and up to its high end (steps of 0.02); a Twist
 // from 0 to -0.5 and up to +0.5 (steps of 0.005). At every step each jet that keeps its name is carried through the
@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import { makeModel, parseSignature, setLen, setTw, rangeOf } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, foldPoint, nearbySplatCopies } from '../src/fluid-domain.js';
 import { buildJets } from '../src/jets.js';
-import { apply, inv, mul } from '../src/hyp.js';
+import { apply, inv, mul, dist as distH } from '../src/hyp.js';
 import { precoded } from './jets-list.mjs';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -30,7 +30,6 @@ for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) opt[args[i].
 const list = opt.only ? opt.only.split(',').map((s) => s.replace(/;/g, ',')) : precoded();
 const LEN_STEP = 0.02, TW_STEP = 0.005, PARTS = 8, FLAG = 1.0;
 
-const distH = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]));
 const snap = (m) => {
   const t = performance.now(), d = buildFluidDomain(m);
   if (!d) return null;
@@ -84,14 +83,17 @@ const sweep = (sig, id, what, split = null) => {
   let prev = snap(m), from = v0;
   if (!prev) return null;
   const steps = [];
-  let moved = false;
+  let moved = false, lost = 0;
   path.forEach((v, k) => {
     const parts = split && split.has(k) ? PARTS : 1;
     let worst = 0, worstName = '', worstStill = 0, born = [], gone = [], width = 0, ms = 0, jetsMove = new Map();
     for (let p = 1; p <= parts; p++) {
       put(from + ((v - from) * p) / parts);
       const next = snap(m);
+      // A missing domain is itself a failure. Do not compare two positions across the gap.
+      if (!next) { lost++; prev = null; continue; }
       ms = Math.max(ms, next.ms);
+      if (!prev) { prev = next; continue; }
       for (const [name, j] of next.by) {
         const o = prev.by.get(name);
         if (!o) { born.push(name); continue; }
@@ -105,10 +107,10 @@ const sweep = (sig, id, what, split = null) => {
       prev = next;
     }
     if (Math.abs(read() - from) > 1e-12) moved = true;
-    steps.push({ k, v, worst, worstName, worstStill, born, gone, width, ms, jets: prev.set.jets.length, wells: (prev.set.wells || []).length, at: read() });
+    steps.push({ k, v, worst, worstName, worstStill, born, gone, width, ms, jets: prev?.set.jets.length ?? 0, wells: prev?.set.wells?.length ?? 0, at: read() });
     from = v;
   });
-  return { sig, id, what, kind, steps, moved, n: path.length };
+  return { sig, id, what, kind, steps, moved, lost, n: path.length };
 };
 
 const rows = [], t0 = performance.now();
@@ -121,10 +123,12 @@ for (const sig of list) {
     let first;
     try { first = sweep(sig, id, what); } catch (e) { console.log(sig.padEnd(9), 'cut', id, what, 'ERROR', e.message); rows.push({ sig, id, what, error: e.message }); continue; }
     if (!first || !first.moved) continue;                       // (no such slider on this surface)
+    let lost = first.lost;
     const flagged = first.steps.filter((s) => s.worst > FLAG);
     let jumps = [], slides = 0, carries = [];
     if (flagged.length) {
       const fine = sweep(sig, id, what, new Set(flagged.map((s) => s.k)));
+      lost = Math.max(lost, fine.lost);
       for (const s of flagged) {
         const f = fine.steps[s.k];
         // (in eight parts a slide shows about an eighth of the move in its largest part; a jump shows all of it)
@@ -142,10 +146,10 @@ for (const sig of list) {
     const wells = [Math.min(...first.steps.map((s) => s.wells)), Math.max(...first.steps.map((s) => s.wells))];
     const isWell = (n) => n.startsWith('well:');
     const bornW = first.steps.reduce((n, s) => n + s.born.filter(isWell).length, 0), goneW = first.steps.reduce((n, s) => n + s.gone.filter(isWell).length, 0);
-    const row = { sig, kind: first.kind, id, what, n: first.n, worst: worst.worst, worstAt: worst.v, worstName: worst.worstName, slides, jumps, carries, born, gone, bornW, goneW, width, ms, jets, wells,
+    const row = { sig, kind: first.kind, id, what, n: first.n, lost, worst: worst.worst, worstAt: worst.v, worstName: worst.worstName, slides, jumps, carries, born, gone, bornW, goneW, width, ms, jets, wells,
       events: first.steps.filter((s) => s.born.length || s.gone.length).map((s) => ({ v: s.v, born: s.born, gone: s.gone })) };
     rows.push(row);
-    console.log(sig.padEnd(9), first.kind, 'cut', String(id).padEnd(2), what.padEnd(3), String(first.n).padStart(4), 'steps | worst', worst.worst.toFixed(2) + 'r', '| slides', String(slides).padStart(3), '| JUMPS', jumps.length, '| carry', carries.length, '| born', born, 'gone', gone, '| width', (100 * width).toFixed(0) + '%', '| jets', jets.join('-'), 'wells', wells.join('-'), '|', ms.toFixed(0) + 'ms',
+    console.log(sig.padEnd(9), first.kind, 'cut', String(id).padEnd(2), what.padEnd(3), String(first.n).padStart(4), 'steps | worst', worst.worst.toFixed(2) + 'r', '| slides', String(slides).padStart(3), '| JUMPS', jumps.length, '| carry', carries.length, '| born', born, 'gone', gone, '| width', (100 * width).toFixed(0) + '%', '| jets', jets.join('-'), 'wells', wells.join('-'), lost ? `| no ground at ${lost} steps` : '', '|', ms.toFixed(0) + 'ms',
       jumps.length ? ' ' + jumps.slice(0, 3).map((j) => `${what}=${j.v.toFixed(3)} ${j.name} ${j.move.toFixed(1)}r(${j.part.toFixed(1)})`).join('; ') : '');
   }
 }
@@ -153,6 +157,7 @@ const done = rows.filter((r) => !r.error);
 const sum = {
   surfaces: new Set(done.map((r) => r.sig)).size, sweeps: done.length, steps: done.reduce((n, r) => n + r.n, 0),
   errors: rows.filter((r) => r.error).length,
+  noGround: done.reduce((n, r) => n + r.lost, 0),
   withJumps: done.filter((r) => r.jumps.length).length, jumps: done.reduce((n, r) => n + r.jumps.length, 0),
   withSwaps: done.filter((r) => r.born || r.gone).length, born: done.reduce((n, r) => n + r.born, 0), gone: done.reduce((n, r) => n + r.gone, 0),
   bornWells: done.reduce((n, r) => n + r.bornW, 0), goneWells: done.reduce((n, r) => n + r.goneW, 0), wellJumps: done.reduce((n, r) => n + r.jumps.filter((j) => j.name.startsWith('well:')).length, 0),
@@ -164,4 +169,4 @@ const sum = {
 };
 console.log('SUMMARY', JSON.stringify(sum));
 if (opt.out) fs.writeFileSync(opt.out, JSON.stringify({ sum, rows }, null, 1));
-process.exit(sum.jumps || sum.errors ? 1 : 0);
+process.exit(sum.jumps || sum.noGround || sum.errors ? 1 : 0);

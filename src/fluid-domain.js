@@ -2,6 +2,7 @@
 // transport, hyperbolic tangent-vector pushforward, and symmetric multi-copy splat packet generation
 // for the Fluid print across all hyperbolic orbifolds and flat 2222. Pure ES module (zero DOM/WebGL).
 
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { ORIGIN, mdot, unitPt, mul, mulInto, apply, inv, det, toDisc, toOrigin, tidy, horo, ty } from './hyp.js';
 import { geometry, TileSet, areaOf, inCollar, keyOf, cusped, tx, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { Seen, acquireSeen, releaseSeen, norm3, foldPoint } from './fluid-domain-splats.js';
@@ -58,9 +59,23 @@ function tidyExactInto(out, M) {
   out[6] = t2; out[7] = n2; out[8] = p2;
   return out;
 }
+
+// A long walk can leave a small O(2,1) error on a far tile. Dividing the whole
+// position by sqrt(z² - x² - y²) magnifies it enough to split one image into
+// several. Keep the spatial column, with length sinh(d), and the directions
+// of travel in the two frames. The map is a boost along them, carrying the
+// perpendicular direction with the tile's parity.
+function tidyDistantInto(out, g, flip) {
+  const s = Math.hypot(g[2], g[5]), h = Math.hypot(1, s), t = Math.hypot(g[6], g[7]);
+  const u = g[2] / s, v = g[5] / s, a = g[6] / t, b = g[7] / t;
+  const k = flip ? -1 : 1;
+  out[0] = h * u * a + k * v * b; out[1] = h * u * b - k * v * a; out[2] = g[2];
+  out[3] = h * v * a - k * u * b; out[4] = h * v * b + k * u * a; out[5] = g[5];
+  out[6] = s * a; out[7] = s * b; out[8] = h;
+}
 import { sigText } from './model.js';
 import { AREA, modelOf } from './flat.js';
-import { modelOfEuclid, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclidean.js';
+import { modelOfEuclid, FRIEZE_STRIP_SCALE, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclidean.js';
 
 /**
  * A rosette (n•, ∗n•; euclidean.js) in the fluid. The group keeps one point and has no translation, so its fluid has
@@ -78,7 +93,7 @@ export const ROSETTE_SYMS = ROSETTE_FLUID_MAX;
 import * as sphereMod from './sphere.js';
 import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 
-export const MAX_FLUID_WALLS = 48;
+export { MAX_FLUID_WALLS };
 export const MAX_FLUID_CUSPS = 4;
 
 const REACHES = [5.4, 6.8, 8.2];
@@ -89,7 +104,6 @@ const NUDGE_FLAT_Y = 0.15;
 const SQRT3 = Math.sqrt(3);
 const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
 const FLIP_Y = [1, 0, 0, 0, -1, 0, 0, 0, 1];
-const FRIEZE_STRIP_SCALE = 0.75;
 
 const wrap01Tol = (x) => {
   const r = x - Math.floor(x);
@@ -1379,13 +1393,13 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
   // Stand local walk directly on domPants with p0 at ORIGIN so domain is bit-independent of st.view/st.root.
   // geo.hex and geo.nb are intrinsic (independent of root/view), so start = { y: domPants, par: 0, M: C0 } and M0ci = C0inv.
   const M0ci = C0inv;
-  // (a cone point over a crown: the flip across the top pair of pants is a symmetry of THAT pair's frame. Where the
-  // domain could not stand on it, its hexagon being flat, as with the cone point of order 2 of 2*32, the domain
-  // stands on a pair of pants below, and there the tiles of both parities are the group, as in pane.js.)
-  const isConeCrown = st.mirrorDouble === 'cone-crown';
+  // On a cone-crown or two-border double the top pair of pants has twin ends.
+  // Its other copy is the reflection in x = 0, not a change of tile parity.
+  // Below it both parities are in the group (the same rule as pane.js).
+  const hasTwin = st.mirrorDouble === 'cone-crown' || st.mirrorDouble === 'two-border';
   const domTop = !!(st.pants[domPants] && st.pants[domPants][1] && st.pants[domPants][1].twin);
-  const allowBothPar = st.mirrorDouble === 'poly' || st.mirrorDouble === 'two-border' || st.mirrorDouble === 'half-funnel' || (isConeCrown && !domTop);
-  const topFlip = isConeCrown && domTop ? mul(mul(C0, FLIP_X), M0ci) : null;
+  const allowBothPar = st.mirrorDouble === 'poly' || st.mirrorDouble === 'half-funnel' || (hasTwin && !domTop);
+  const topFlip = hasTwin && domTop ? mul(mul(C0, FLIP_X), M0ci) : null;
   const allowFlip = !!(st.B || st.X || st.mirrorDouble);
 
   const els = [];
@@ -1447,7 +1461,8 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
       if (!(oe <= (hops === 0 ? 1e-4 * w2 : 1e-7 * w2))) return false;
       const totalErr = errBound > oe ? errBound : oe;
       if (hops > 0 && totalErr > 1e-6) return false;
-      tidyExactInto(_gTidy, g);
+      if (oe > 1e-6 && w2 > 2) tidyDistantInto(_gTidy, g, flipKnown ?? (det(g) < 0));
+      else tidyExactInto(_gTidy, g);
       const wm0 = _gTidy[2], wm1 = _gTidy[5], wm2 = _gTidy[8];
       const flm = flipKnown !== null ? flipKnown : det(_gTidy) < 0;
       if (!seen.addXYZ(wm0, wm1, wm2, flm)) return false;
@@ -1626,12 +1641,14 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
       if (!finalPoly) continue;
       if (closedExact) break;
 
-      let rimEdges = 0;
+      let rimEdges = 0, rimRuns = 0;
       const ownerSet = new Set();
       for (let i = 0; i < finalPoly.own.length; i++) {
         const o = finalPoly.own[i];
-        if (o < 0) rimEdges++;
-        else ownerSet.add(o);
+        if (o < 0) {
+          rimEdges++;
+          if (finalPoly.own[i ? i - 1 : finalPoly.own.length - 1] >= 0) rimRuns++;
+        } else ownerSet.add(o);
       }
       const ownerSig = [...ownerSet].sort((a, b) => a - b).join(',');
 
@@ -1640,7 +1657,9 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
         if (rimEdges === 0 && prevSig !== null && ownerSig === prevSig) break;
       } else if (
         (ownArea !== null && (st.F || 0) === 0 && reach >= 5.2 && prevSig !== null && ownerSig === prevSig && rimEdges === 0)
-        || (reach >= 6.8 && prevSig !== null && ownerSig === prevSig && ((st.F || 0) > 0 || rimEdges === 0))
+        // A short neck can hide the rest of a funnel surface for two successive walks.
+        // If the open rim intervals do not match the funnels, take the last walk too.
+        || (reach >= 6.8 && prevSig !== null && ownerSig === prevSig && (st.F > 0 ? rimRuns === st.F : rimEdges === 0))
       ) {
         break;
       }

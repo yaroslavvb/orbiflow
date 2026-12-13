@@ -212,11 +212,12 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     marksSmeared = smeared;
   }
   /** How much of each picture shows: the sheet and its marks, and the page's own figure under them. */
-  function setAlpha(g, p) {
+  function setAlpha(g, p, marks) {
     alpha = { guest: g, page: p };
     const txt = (v) => (v >= 0.999 ? '' : String(Math.round(Math.max(0, v) * 1000) / 1000));
-    const gs = txt(g), ps = txt(p);
-    for (const el of [els.canvas, els.labels]) if (el && el.style.opacity !== gs) el.style.opacity = gs;
+    const gs = txt(g), ps = txt(p), ms = txt(marks);
+    if (els.canvas && els.canvas.style.opacity !== gs) els.canvas.style.opacity = gs;
+    if (els.labels && els.labels.style.opacity !== ms) els.labels.style.opacity = ms;
     for (const el of els.under || []) if (el && el.style.opacity !== ps) el.style.opacity = ps;
   }
   /**
@@ -241,6 +242,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (!scene || !R) return;
     draws++;
     const { w, h } = boxOf(), k = lineScale(w, h), look = lookNow(), ll = leadLook(place, state.w);
+    const zip = place && place.carry ? smooth((state.w - 0.24) / 0.26) : 1;
     try {
       let pos, n, own, pattern = false;
       if (state.t === 0 && state.tile > 0 && R.ok !== false) {
@@ -257,6 +259,11 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         // (fade: a funnel's collar, which pales vertex by vertex: unfold-hyp.js)
         if (loaded !== scene) { R.setSurface({ positions: scene.pos, indices: scene.M.tri, uv: scene.M.xy, fade: scene.M.fade || null }); loaded = scene; } else R.updatePositions(scene.pos);
         const lines = unfoldLines(scene, k, look);
+        if (zip < 1) {
+          // The plate has the same mirror, but no zip yet. Let that seam appear as
+          // the pouch turns over, without interrupting the mirror all round it.
+          for (const l of lines) if (scene.edges.some((e) => !e.mirror && e.out === l.points)) l.alpha = zip;
+        }
         if (state.w < 1 && place && place.sets && scene.hyp && scene.hyp.handle) {
           // Fade the cut seams in smoothly as the page's handle surface morphs into Unfold's closed ball.
           const la = smooth((state.w - 0.35) / 0.65);
@@ -272,7 +279,9 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         shownFrame = pattern ? frameOverPattern(scene, place, roomWanted(), state.tile) : frameFor(place, pos, n, 1 + (roomWanted() - 1) * smooth(state.w));
         if (host.frame) host.frame(shownFrame, ll.page > 0);
       } else if (own) { shownFrame = null; R.setFrame(own, false); }
-      setAlpha(ll.guest, ll.page);
+      // The plate's mark stands a little beyond the tip. Hand it over with the zip
+      // so the sheet's own mark, on the tip itself, does not make a double image.
+      setAlpha(ll.guest, ll.page, ll.guest * zip);
       syncEye(true);
     } catch (e) { if (typeof console !== 'undefined') console.error('Unfold: drawing ' + id, e); }
   }

@@ -1547,7 +1547,7 @@ export function createChainGL(overlayCanvas) {
   }
 
   /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
-  function blurCanvas2D({ sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', uhpAngle = 0, zoom = 1, motion = null, patScale = 1.0 }) {
+  function blurCanvas2D({ sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', uhpAngle = 0, zoom = 1, motion = null, travelPx = null, patScale = 1.0 }) {
     clearAnchor();
     const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
     const G = resolveChartGeom(chart, W, H, uhpAngle, cx, cy, Rpx, zoom);
@@ -1556,7 +1556,7 @@ export function createChainGL(overlayCanvas) {
     if (!ready || lost || !blurCapable || (!sourceCanvas && !paintMesh) || !motion || !(motion.open > 0) || !W || !H) return failBlur2D();
 
     const scalePx = kind === 'E' ? scaleE : G.chartId === 1 ? G.S : G.Rpx;
-    const rawTravel = kind === 'E' ? eMaxTravelPx(motion.X, motion.open, W, H, G.cx, G.cy, scalePx) : psuMaxTravel(motion.X, motion.open) * scalePx;
+    const rawTravel = travelPx ?? (kind === 'E' ? eMaxTravelPx(motion.X, motion.open, W, H, G.cx, G.cy, scalePx) : psuMaxTravel(motion.X, motion.open) * scalePx);
     if (rawTravel < 1.5) return failBlur2D();
     const travel = kind === 'H' && G.chartId === 1 ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawTravel;
     const ramp2d = blurOnsetRamp(travel);

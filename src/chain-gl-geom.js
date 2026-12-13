@@ -172,10 +172,20 @@ export function resolveBlurPlan(motion, travelPx, {
   // A print on a canvas of its own (the Clocks, `keepTent`): a jittered pass makes its thin moving outlines strobe.
   // Its smaller budget of taps goes into two passes instead, whose moments stand evenly as everyone's.
   const keepTwo = onePass && allowTent && motion.tent && motion.keepTent;
+  // A plane slide or ring turn still needs a continuous exposure when a costly frame or a lower tier asks for
+  // just one pass. Eight moments can carry at most eight CSS pixels. Beyond that, spread a box over the whole
+  // step in two short passes: n + m reads buy n * m evenly spaced moments. Limit the work on a runaway fling.
+  const flatBudget = onePass && adaptive && allowTent && motion.tent && motion.kind === 'E';
+  if (flatBudget && spanTravel > 8) {
+    const n = Math.min(16, Math.ceil(Math.sqrt(spanTravel)));
+    const m = Math.min(16, Math.ceil(spanTravel / n));
+    return { passes: 2, taps1: n, taps2: m, jitter: false, span, tentT: span, stepPx: spanTravel };
+  }
   if (onePass && !keepTwo) {
     const cap = Math.max(4, Math.min(12, Math.min(kTaps, motion.taps || 8)));
     // (as many taps as the pass had while it lay over the whole open time, counted from that way: they stand closer now)
     const taps = (adaptive && travelPx > 0) ? Math.max(4, Math.min(cap, Math.ceil(travelPx * 1.1))) : cap;
+    if (flatBudget) return { passes: 1, taps1: Math.max(taps, Math.ceil(spanTravel)), taps2: 0, jitter: false, span, stepPx: spanTravel };
     const jitter = motion.jitter !== false && (!adaptive || (spanTravel >= 4.0 && spanTravel / taps >= 0.75));
     return { passes: 1, taps1: taps, taps2: 0, jitter, span, stepPx: spanTravel };
   }

@@ -51,7 +51,7 @@ function checkBalancedDelimiters(src, name) {
 }
 
 test('module exports expected constants, factory, and shader registry', () => {
-  assert.equal(MAX_FLUID_WALLS, 48);
+  assert.equal(MAX_FLUID_WALLS, 72);
   assert.equal(MAX_SPLAT_COPIES, 12);
   assert.equal(MAX_BATCH_COPIES, 80);
   assert.equal(MAX_BATCH_JETS, 12);
@@ -59,7 +59,7 @@ test('module exports expected constants, factory, and shader registry', () => {
   assert.ok(FLUID_SHADERS && typeof FLUID_SHADERS === 'object');
   assert.equal(FLUID_SHADERS.uboName, 'WallBlock');
   assert.equal(FLUID_SHADERS.splatUboName, 'SplatBlock');
-  assert.equal(FLUID_SHADERS.maxWalls, 48);
+  assert.equal(FLUID_SHADERS.maxWalls, MAX_FLUID_WALLS);
   assert.equal(FLUID_SHADERS.maxSplatCopies, 12);
   assert.equal(FLUID_SHADERS.maxBatchCopies, 80);
   assert.equal(FLUID_SHADERS.maxBatchJets, 12);
@@ -93,10 +93,10 @@ test('all GLSL shaders use valid #version 300 es syntax and consistent uniforms/
   for (const name of ['BAKE_FOLD_LUT_FS', 'REMAP_FS', 'DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'BAKE_DISPLAY_UV_FS']) {
     const src = FLUID_SHADERS[name];
     assert.ok(src.includes('layout(std140) uniform WallBlock'), `${name}: missing WallBlock std140 UBO`);
-    assert.ok(src.includes('vec4 uWallW[48];'), `${name}: missing uWallW[48]`);
-    assert.ok(src.includes('vec4 uWallInv0[48];'), `${name}: missing uWallInv0[48]`);
-    assert.ok(src.includes('vec4 uWallInv1[48];'), `${name}: missing uWallInv1[48]`);
-    assert.ok(src.includes('vec4 uWallInv2[48];'), `${name}: missing uWallInv2[48]`);
+    assert.ok(src.includes('vec4 uWallW[72];'), `${name}: missing uWallW[72]`);
+    assert.ok(src.includes('vec4 uWallInv0[72];'), `${name}: missing uWallInv0[72]`);
+    assert.ok(src.includes('vec4 uWallInv1[72];'), `${name}: missing uWallInv1[72]`);
+    assert.ok(src.includes('vec4 uWallInv2[72];'), `${name}: missing uWallInv2[72]`);
     assert.ok(src.includes('uniform int uWallCount;'), `${name}: missing uWallCount`);
     assert.ok(src.includes('uniform int uMaxFoldSteps;'), `${name}: missing uMaxFoldSteps`);
   }

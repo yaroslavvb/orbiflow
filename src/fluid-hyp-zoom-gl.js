@@ -1,6 +1,7 @@
 // fluid-hyp-zoom-gl.js — Camera-tracked conformal Poincaré-disc nested fine-scale Navier-Stokes solver
 // for zoomed hyperbolic orbifolds and wide multi-wall domains (e.g., 23i zoom and 22-wall oof at 1x).
 
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { defineFlag, flag } from './flags.js';
 import { deleteFbo, cleanupStagedPrograms } from './gl-utils.js';
 import { apply, det as hypDet, inv as hypInv, mul as hypMul } from './hyp.js';
@@ -25,9 +26,9 @@ export const HYP_ZOOM_FLAG = defineFlag('fluid.hypZoom', true, {
   desc: 'Conformal Poincare-disc nested fine-scale Navier-Stokes solver for zoomed hyperbolic orbifolds',
 });
 
-export const MAX_HYP_ZOOM_WALLS = 48;
+export const MAX_HYP_ZOOM_WALLS = MAX_FLUID_WALLS;
 export const HYP_ZOOM_TAU_S = 0.26;
-const WALL_TEX_W = 64;
+const WALL_TEX_W = MAX_HYP_ZOOM_WALLS;
 const WALL_TEX_H = 4;
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -95,7 +96,7 @@ void foldHypDomain(
     float bestZn = q.z * (1.0 - 1e-5);
     int best = -1;
     float bestFlip = 1.0;
-    for (int i = 0; i < 48; i++) {
+    for (int i = 0; i < ${MAX_HYP_ZOOM_WALLS}; i++) {
       if (i >= wallCount) break;
       vec4 w4 = texelFetch(wallTex, ivec2(i, 0), 0);
       float zn = q.z * w4.z - q.x * w4.x - q.y * w4.y;
@@ -122,7 +123,7 @@ void foldHypDomain(
   }
   float minD = 1e6;
   if (needWallDist && wallCount > 0) {
-    for (int i = 0; i < 48; i++) {
+    for (int i = 0; i < ${MAX_HYP_ZOOM_WALLS}; i++) {
       if (i >= wallCount) break;
       vec3 w = texelFetch(wallTex, ivec2(i, 0), 0).xyz;
       float zn = q.z * w.z - q.x * w.x - q.y * w.y;

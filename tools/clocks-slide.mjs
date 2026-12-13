@@ -81,7 +81,7 @@ const sweep = (sig, id, what, split = null) => {
   return { steps, moved };
 };
 
-let jumps = 0, sweeps = 0, errors = 0;
+let jumps = 0, sweeps = 0, errors = 0, missing = 0;
 const t0 = performance.now();
 for (const sig of list) {
   let m0;
@@ -105,8 +105,9 @@ for (const sig of list) {
     const worst = first.steps.reduce((a, s) => (Math.max(s.mid, s.arm) > Math.max(a.mid, a.arm) ? s : a), { mid: 0, arm: 0 });
     const slow = Math.max(...first.steps.map((s) => s.ms)), turns = first.steps.reduce((n, s) => n + s.turned, 0), lost = first.steps.reduce((n, s) => n + s.lost, 0);
     jumps += leaps.length;
-    console.log(`${leaps.length ? 'LEAP ' : 'ok   '}${sig.padEnd(9)} cut ${id} ${what.padEnd(3)} ${String(first.steps.length).padStart(4)} steps; the most a step moved the scroll: ${Math.max(worst.mid, worst.arm).toFixed(2)} reaches; ${turns} turns of the scroll; ${slow.toFixed(0)} ms the slowest placing${lost ? `; ${lost} steps with no ground` : ''}${leaps.length ? ' — ' + leaps.slice(0, 4).map((l) => `at ${l.v.toFixed(3)}: ${l.whole.toFixed(2)} reaches (${l.part.toFixed(2)} in one part of ${PARTS}), size by ${(100 * l.size).toFixed(0)}%${l.turned ? ', turned' : ''}`).join('; ') + (leaps.length > 4 ? `; and ${leaps.length - 4} more` : '') : ''}`);
+    missing += lost;
+    console.log(`${lost ? 'LOST ' : leaps.length ? 'LEAP ' : 'ok   '}${sig.padEnd(9)} cut ${id} ${what.padEnd(3)} ${String(first.steps.length).padStart(4)} steps; the most a step moved the scroll: ${Math.max(worst.mid, worst.arm).toFixed(2)} reaches; ${turns} turns of the scroll; ${slow.toFixed(0)} ms the slowest placing${lost ? `; ${lost} steps with no ground` : ''}${leaps.length ? ' — ' + leaps.slice(0, 4).map((l) => `at ${l.v.toFixed(3)}: ${l.whole.toFixed(2)} reaches (${l.part.toFixed(2)} in one part of ${PARTS}), size by ${(100 * l.size).toFixed(0)}%${l.turned ? ', turned' : ''}`).join('; ') + (leaps.length > 4 ? `; and ${leaps.length - 4} more` : '') : ''}`);
   }
 }
-console.log(`${sweeps} sweeps, ${jumps} leaps, ${errors} errors (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
-process.exit(jumps || errors ? 1 : 0);
+console.log(`${sweeps} sweeps, ${jumps} leaps, ${missing} positions with no ground, ${errors} errors (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
+process.exit(jumps || missing || errors ? 1 : 0);

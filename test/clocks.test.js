@@ -841,3 +841,46 @@ test('createClockMesh two-pass split separates empty scroll cells from fill/edge
 });
 
 
+
+test('the disc walk keeps a margin across successive fast swipes, even when the view folds back', async t => {
+  const { decode, shift, settle } = await import('../src/model.js');
+  const { pick } = await import('../tools/lib/devices.mjs');
+  const { createClocksView } = await import('../src/clocks-view.js');
+  const { chartGeom, project, unproject } = await import('../src/chart.js');
+  const { rot, tx } = await import('../src/hyp.js');
+  const saved = globalThis.requestAnimationFrame;
+  t.after(() => { if (saved === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = saved; });
+  globalThis.requestAnimationFrame = () => 1;
+  const ctx = { setTransform() {}, clearRect() {}, beginPath() {}, fill() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {} };
+  for (const { viewport: { width } } of pick('pixel-10,pixel-9')) {
+    for (const hash of ['k=3333&p=01a.a23&c=2.63392_0_0', 'k=*238', 'k=23i']) {
+      const m = decode(hash), base = baseFluidDomain(m), G = chartGeom('disc', width, width);
+      const disc = {
+        chart: 'disc', rect: () => ({ width, height: width }), hypGeom: () => G,
+        toScreen: p => project(G, p), toPoint: (x, y) => unproject(G, x, y),
+      };
+      let travel = rot(0);
+      const view = createClocksView({
+        canvas: { getContext: () => ctx }, getModel: () => m, getBase: () => base, getPlan: () => null,
+        getDisc: () => disc, foldedToPiece: () => picToDomMatrix(m, base).M,
+        cameraTravel: () => travel,
+        cameraMark: () => { const M = travel; travel = rot(0); return { M, serial: 1 }; },
+      });
+      view.setOn(true);
+      view.sync();
+      for (const angle of [0.17, 1.03, -0.49]) {
+        const step = mul3(rot(angle), mul3(tx(0.85), rot(-angle)));
+        for (let i = 0; i < 8; i++) {
+          shift(m, step);
+          settle(m);
+          travel = mul3(step, travel);
+          view.sync();
+        }
+      }
+      const s = view.state();
+      assert.ok(s.drawn > 0 && s.dots > 100, hash);
+      assert.equal(s.pops, 0, hash);
+      assert.equal(s.lost, 0, hash);
+    }
+  }
+});

@@ -5,8 +5,8 @@
 //
 //   node tools/waves-sweep.mjs [--only 3333,oo] [--out file.json]
 //
-// No browser: the pebbles are placed by src/waves.js as the page places them. Exits 1 if a pebble leapt or a placing
-// threw. Made for his rule that nothing may jump while a slider moves (30 Nov 2026); the sweep of the Geodesics
+// No browser: the pebbles are placed by src/waves.js as the page places them. Exits 1 on a leap, missing ground or
+// exception. Made for his rule that nothing may jump while a slider moves (30 Nov 2026); the sweep of the Geodesics
 // (tools/geodesics-sweep.mjs) is its model, and its steps are the same: a Length runs from where it stands down to
 // the slider's low end and up to its high end (steps of 0.02), a Twist from 0 to -0.5 and up to +0.5 (steps of 0.005).
 //
@@ -18,11 +18,13 @@
 // and nothing in the picture moves. A step where a pebble went more than FLAG gaps is done again in eight parts: a
 // slide shows an eighth of the move in each part, a leap all of it in one, and more than three times what the steps
 // beside it show. A pebble far out by the rim of a hyperbolic picture is not measured (a gap there is a part of a
-// pixel). Beside the places: how much a ring's reach, the rings' speed and the loop change at a step, at most.
+// pixel). Apply the same gap and subdivision tests to a change in how far the rings go, or how far they
+// would go at the new speed over a mean lifetime. A one-frame dip and recovery produces two large steps
+// side by side, so compare these changes only with their subdivisions.
 import fs from 'node:fs';
 import { makeModel, parseSignature, setLen, setTw, rangeOf } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, foldPoint } from '../src/fluid-domain.js';
-import { buildWaves } from '../src/waves.js';
+import { buildWaves, WAVE_TUNE } from '../src/waves.js';
 import { apply, inv, mul } from '../src/hyp.js';
 import { precoded } from './jets-list.mjs';
 
@@ -93,16 +95,17 @@ const sweep = (sig, id, what, split = null) => {
   let prev = snap(m), from = v0;
   if (!prev) return null;
   const steps = [];
-  let moved = false;
+  let moved = false, lost = 0;
   path.forEach((v, k) => {
     const parts = split && split.has(k) ? PARTS : 1;
-    let worst = 0, worstName = '', born = 0, gone = 0, ms = 0, reach = 0, speed = 0, loop = 0, copies = 0, lost = 0;
+    let worst = 0, worstName = '', born = 0, gone = 0, ms = 0, reach = 0, speed = 0, loop = 0, copies = 0, front = 0;
     for (let p = 1; p <= parts; p++) {
       put(from + ((v - from) * p) / parts);
       const next = snap(m, prev);
-      // (a shape the fluid has no ground for: the page shows another print there, and the pebbles come back with the ground)
-      if (!next) { lost++; continue; }
+      // A missing domain is itself a failure. Do not compare two positions across the gap.
+      if (!next) { lost++; prev = null; continue; }
       ms = Math.max(ms, next.ms);
+      if (!prev) { prev = next; continue; }
       for (const [name, ss] of next.by) {
         const olds = prev.by.get(name);
         if (!olds) { born += ss.length; continue; }
@@ -110,20 +113,22 @@ const sweep = (sig, id, what, split = null) => {
         for (const s of ss) {
           const went = moveOf(kind, prev, next, s, olds);
           if (went !== null && went > worst) { worst = went; worstName = name; }
+          front = Math.max(front, Math.min(...olds.map((o) => Math.abs(s.reach - o.reach))) / prev.gap);
           reach = Math.max(reach, Math.min(...olds.map((o) => rel(s.reach, o.reach))));
         }
       }
       for (const [name, olds] of prev.by) if (!next.by.has(name)) gone += olds.length;
+      front = Math.max(front, Math.abs(next.set.speed - prev.set.speed) * WAVE_TUNE.life / prev.gap);
       speed = Math.max(speed, rel(next.set.speed, prev.set.speed));
       loop = Math.max(loop, rel(next.set.loop, prev.set.loop));
       copies = Math.max(copies, next.set.count);
       prev = next;
     }
     if (Math.abs(read() - from) > 1e-12) moved = true;
-    steps.push({ k, v, worst, worstName, born, gone, ms, reach, speed, loop, copies, lost, sites: prev.set.sites.length, part: prev.set.part });
+    steps.push({ k, v, worst, worstName, born, gone, ms, reach, speed, loop, copies, front, sites: prev?.set.sites.length ?? 0, part: prev?.set.part });
     from = v;
   });
-  return { sig, id, what, kind, steps, moved, n: path.length };
+  return { sig, id, what, kind, steps, moved, lost, n: path.length };
 };
 
 const rows = [], t0 = performance.now();
@@ -136,13 +141,17 @@ for (const sig of list) {
     let first;
     try { first = sweep(sig, id, what); } catch (e) { console.log(sig.padEnd(9), 'cut', id, what, 'ERROR', e.message); rows.push({ sig, id, what, error: e.message }); continue; }
     if (!first || !first.moved) continue;                       // (no such slider on this surface)
-    const flagged = first.steps.filter((s) => s.worst > FLAG);
+    let lost = first.lost;
+    const flagged = first.steps.filter((s) => s.worst > FLAG || s.front > FLAG);
     const jumps = [];
     let slides = 0;
     if (flagged.length) {
       const fine = sweep(sig, id, what, new Set(flagged.map((s) => s.k)));
+      lost = Math.max(lost, fine.lost);
       for (const s of flagged) {
         const f = fine.steps[s.k];
+        if (s.front > FLAG && f.front > 0.6 * s.front) jumps.push({ v: s.v, name: 'ring front', move: s.front, part: f.front });
+        if (s.worst <= FLAG) continue;
         const beside = Math.max(s.k > 0 ? first.steps[s.k - 1].worst : 0, s.k + 1 < first.steps.length ? first.steps[s.k + 1].worst : 0);
         if (!(f.worst > 0.6 * s.worst) || s.worst <= 3 * beside) slides++;
         else jumps.push({ v: s.v, name: s.worstName, move: s.worst, part: f.worst, beside });
@@ -152,8 +161,7 @@ for (const sig of list) {
     const worst = first.steps.reduce((a, s) => (s.worst > a.worst ? s : a), { worst: 0 });
     const most = (k) => Math.max(...first.steps.map((s) => s[k]));
     const sites = [Math.min(...first.steps.map((s) => s.sites)), most('sites')], least = Math.min(...first.steps.map((s) => s.part || 1));
-    const lost = first.steps.reduce((n, s) => n + s.lost, 0);
-    rows.push({ sig, kind: first.kind, id, what, n: first.n, lost, worst: worst.worst, worstAt: worst.v, worstName: worst.worstName, slides, jumps, born, gone, ms: most('ms'), reach: most('reach'), speed: most('speed'), loop: most('loop'), copies: most('copies'), sites, part: least });
+    rows.push({ sig, kind: first.kind, id, what, n: first.n, lost, worst: worst.worst, worstAt: worst.v, worstName: worst.worstName, slides, jumps, born, gone, ms: most('ms'), front: most('front'), reach: most('reach'), speed: most('speed'), loop: most('loop'), copies: most('copies'), sites, part: least });
     console.log(sig.padEnd(9), first.kind, 'cut', String(id).padEnd(2), what.padEnd(3), String(first.n).padStart(4), 'steps | worst', worst.worst.toFixed(2) + 'g', '| slides', String(slides).padStart(3), '| LEAPS', jumps.length, '| born', born, 'gone', gone, '| pebbles', sites.join('-'), '| copies', most('copies'), '| reach', (100 * most('reach')).toFixed(1) + '%', 'speed', (100 * most('speed')).toFixed(1) + '%', '| part', least.toFixed(2), lost ? `| no ground at ${lost} steps` : '', '|', most('ms').toFixed(0) + 'ms',
       jumps.length ? ' ' + jumps.slice(0, 3).map((j) => `${what}=${j.v.toFixed(3)} ${j.name} ${j.move.toFixed(1)}g(${j.part.toFixed(1)})`).join('; ') : '');
   }
@@ -167,10 +175,11 @@ const sum = {
   slides: done.reduce((n, r) => n + r.slides, 0), born: done.reduce((n, r) => n + r.born, 0), gone: done.reduce((n, r) => n + r.gone, 0),
   swapSurfaces: [...new Set(done.filter((r) => r.born || r.gone).map((r) => r.sig))],
   euclid: done.filter((r) => r.kind === 'E').length, hyperbolic: done.filter((r) => r.kind === 'H').length,
+  worstFront: Math.max(0, ...done.map((r) => r.front)),
   worstMs: Math.max(0, ...done.map((r) => r.ms)), worstReach: Math.max(0, ...done.map((r) => r.reach)), worstSpeed: Math.max(0, ...done.map((r) => r.speed)), worstLoop: Math.max(0, ...done.map((r) => r.loop)),
   noGround: done.reduce((n, r) => n + r.lost, 0), mostCopies: Math.max(0, ...done.map((r) => r.copies)), scaled: [...new Set(done.filter((r) => r.part < 1).map((r) => r.sig))],
   sec: (performance.now() - t0) / 1000,
 };
 console.log('SUMMARY', JSON.stringify(sum));
 if (opt.out) fs.writeFileSync(opt.out, JSON.stringify({ sum, rows }, null, 1));
-process.exit(sum.leaps || sum.errors ? 1 : 0);
+process.exit(sum.leaps || sum.noGround || sum.errors ? 1 : 0);

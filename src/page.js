@@ -357,7 +357,12 @@ tcSetLiveTest(() => takesTc(print.kind));
 let disc = null;
 disc = createDisc($('c2'), {
   onTap: (p, unit) => { if (!decomposing) { if (!goCaught) playAt(p, unit); return; } const hit = hitAt(p, unit); choose(hit ? promote(hit) : null); },
-  onPan: (from, to, batch = false, anew = false) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction('drag'); glide = null; handOnPlay(); unslide(); movePattern(from, to, batch, anew); },
+  onPan: (from, to, batch = false, anew = false) => {
+    const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction('drag');
+    glide = null; handOnPlay(); unslide();
+    if (!inTick) pageLoop.beforePan();
+    movePattern(from, to, batch, anew);
+  },
   onTurn: (p, a) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction('turn'); glide = null; handOnPlay(); unslide(); turnPattern(p, a); },
   onPanEnd: () => {
     settleAll();

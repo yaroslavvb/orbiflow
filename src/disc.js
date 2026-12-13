@@ -18,7 +18,7 @@ import { chartGeom, scaleAt as chartScaleAt, project, unproject, viewRadius, sig
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
 import { projectSphereCompat, scaleSphereCompat } from './sphere-draw.js';
 import { EUCLID_CHARTS, normEuclidChart, defaultRiemannView, clampLpPanY, euclidChartGeom, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
-import { flatFit } from './euclidean.js';
+import { flatFit, ringOuterPx } from './euclidean.js';
 import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { createDomainGLPass } from './domain-gl.js';
@@ -744,11 +744,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         let patScale = 1.0;
         // (underPaint: a print on a canvas of its own under this one, the Clocks, goes through the ring's blur with the marks)
         const ringCanBlur = !!(D.euclidChart === 'ring' && (!isFluid || underPaint) && !over && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady());
-        if (ringCanBlur && eMaxTravelPx(o.motion.X, o.motion.open, W, H, cx, cy, D.scaleE) >= 1.5) {
+        // The arc through which the strip actually turns, including a whole turn whose chord would vanish.
+        const ringTravel = ringCanBlur ? Math.abs(2 * o.motion.X.k) * o.motion.open * ringOuterPx(Ge, viewE?.[5]) : 0;
+        if (ringTravel >= 1.5) {
           patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
           if (underPaint) underPaint(pat2dCtx);
           drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: !!underPaint, overlayOnly: false });
-          if (chainGL.blurCanvas2D({ sourceCanvas: pat2d, W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', uhpAngle: 0, motion: o.motion, patScale })) {
+          if (chainGL.blurCanvas2D({ sourceCanvas: pat2d, W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', uhpAngle: 0, motion: o.motion, travelPx: ringTravel, patScale })) {
             resetBaseCtx();
             if (chainGL.setVisible) chainGL.setVisible(true);
             lastRenderPath = '2d-blur'; lastPatScale = patScale;

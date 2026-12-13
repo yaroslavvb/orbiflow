@@ -101,6 +101,7 @@ export function createFidelityTracker({
   const cadSteps = new Float32Array(CADENCE_WIN), kinSteps = new Float32Array(CADENCE_WIN);
   let cadHead = 0, cadCount = 0, cadStreak = 0, cadStillMs = 0, cadLastT = -Infinity, cadJerks = 0, cadWorstCv = 0, cadWorstZeroFrac = 0;
   let kinHead = 0, kinCount = 0, kinStreak = 0, kinStillMs = 0, kinLastT = -Infinity, kinMovedAt = -Infinity;
+  let kinDx = 0, kinDy = 0;
   let kinMode = '', kinEma = 0, kinWarmFrames = 0, kinZeroRun = 0, prevKinStep = 0, kinPendingImpulse = null;
   let canvasGeneration = 0;
   let suppressUntil = -Infinity, suppressEpoch = 0, keepBlankWatchActive = false, pendingHint = '', pendingHintFrames = 0;
@@ -751,6 +752,7 @@ export function createFidelityTracker({
 
   function resetDragCadenceWindow() { cadHead = 0; cadCount = 0; cadStreak = 0; cadStillMs = 0; cadLastT = -Infinity; }
   function resetKinCadenceWindow() {
+    kinDx = kinDy = 0;
     kinHead = 0; kinCount = 0; kinStreak = 0; kinStillMs = 0; kinLastT = -Infinity; kinMovedAt = -Infinity;
     kinMode = ''; kinEma = 0; kinWarmFrames = 0; kinZeroRun = 0; prevKinStep = 0; kinPendingImpulse = null;
   }
@@ -765,7 +767,7 @@ export function createFidelityTracker({
     prevKinStep = step;
   }
 
-  function sampleDragCadence({ holding = false, moving = false, wheeling = false, wheelKind = '', playing = false, coasting = false, sliding = false, zooming = false, stepPx = 0, dtMs = 16.67, t } = {}) {
+  function sampleDragCadence({ holding = false, moving = false, wheeling = false, wheelKind = '', playing = false, coasting = false, sliding = false, zooming = false, stepPx = 0, dxPx = 0, dyPx = 0, dtMs = 16.67, t } = {}) {
     const nowT = Number.isFinite(t) ? t : nowFn(), step = Number.isFinite(stepPx) && stepPx > 0 ? stepPx : 0, dt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 16.67;
 
     if (!holding) {
@@ -842,13 +844,28 @@ export function createFidelityTracker({
         return { active: true, jerk: wheelJerk, stall, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
       }
 
-      const freezeJump = kinWarmFrames >= 8 && kinEma >= 2.5 && kinZeroRun >= 1 && kinZeroRun <= 3 && step >= Math.max(8, 2.2 * kinEma);
+      // An autonomous move can reverse at unchanged speed, or miss a
+      // small step and then take two together. Neither needs a long jump.
+      // Use the projected centre, never the difference of tile addresses.
+      const autonomous = kinMode === 'play' || kinMode === 'coast';
+      const warm = autonomous && kinWarmFrames >= 8 && nowT >= suppressUntil;
+      // At ordinary Play speed a whole step on 642 can be only 1.35 CSS px.
+      // Keep the threshold above subpixel settling, and require a reversal
+      // or the matching catch-up after a brief hold.
+      const minTravel = 0.7;
+      const headingJump = warm && !kinZeroRun && kinDx * dxPx + kinDy * dyPx < 0 &&
+        Math.hypot(kinDx, kinDy) >= minTravel && Math.hypot(dxPx, dyPx) >= minTravel &&
+        Math.hypot(kinDx - dxPx, kinDy - dyPx) >= 2 * minTravel;
+      kinDx = dxPx; kinDy = dyPx;
+      const shortCatch = warm && kinZeroRun >= 1 && kinZeroRun <= 3 && kinEma >= minTravel &&
+        step >= 2 * minTravel && Math.abs(step / (kinZeroRun + 1) - kinEma) <= 0.2 * kinEma;
+      const freezeJump = shortCatch || (kinWarmFrames >= 8 && kinEma >= 2.5 && kinZeroRun >= 1 && kinZeroRun <= 3 && step >= Math.max(8, 2.2 * kinEma));
       const impulseJump = kinWarmFrames >= 8 && kinEma >= 1.5 && step >= Math.max(12, 2.8 * kinEma) && Math.abs(step - prevStepForLog) >= Math.max(10, 2.0 * kinEma);
-      const motionJerk = freezeJump || impulseJump;
+      const motionJerk = freezeJump || impulseJump || headingJump;
       kinStreak = motionJerk ? kinStreak + 1 : 0;
       updateKinEma(step, motionJerk, false);
       if (motionJerk && nowT >= suppressUntil) {
-        recordAnomaly('motion-cadence-jerk', { t: nowT, mode: kinMode, freezeJump, impulseJump, stepPx: +step.toFixed(2), prevStepPx: +prevStepForLog.toFixed(2), emaPx: +kinEma.toFixed(2), cv: +kCv.toFixed(3), zeroFrac: +kZeroFrac.toFixed(3), maxStepPx: +kMax.toFixed(2) });
+        recordAnomaly('motion-cadence-jerk', { t: nowT, mode: kinMode, freezeJump, impulseJump, headingJump, stepPx: +step.toFixed(2), prevStepPx: +prevStepForLog.toFixed(2), emaPx: +kinEma.toFixed(2), cv: +kCv.toFixed(3), zeroFrac: +kZeroFrac.toFixed(3), maxStepPx: +kMax.toFixed(2) });
         if (nowT - lastPopAt >= REFRACTORY_MS) recordPop({ t: nowT, kind: 'cadence-jerk-pop', score: clampVal(step / Math.max(1, kinEma), 1.0, 4.0), thresh: freezeJump ? 2.2 : 2.8, speedPx: step, mode: kinMode, cv: kCv, zeroFrac: kZeroFrac, ppt });
       }
       return { active: true, jerk: motionJerk, stall, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
