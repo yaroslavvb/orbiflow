@@ -21,7 +21,7 @@ export const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, 
 export const CATALOGUE = [...new Set(FAMOUS.entries.map((e) => e.ascii || e.sig))];
 
 /** The key of a surface's unfolding, as page.js has it (unfoldKey), or null. */
-function keyOf(m) {
+export function unfoldKeyOf(m) {
   const key = m.kind === 'H' ? hypUnfoldKey(sigOf(m)) : m.kind === 'S' ? sphUnfoldKey(sigOf(m)) : m.kind !== 'E' ? null
     : !m.euclid ? '2222' : m.st && (m.st.frieze || m.st.rosette) ? openUnfoldKey(sigOf(m)) : m.st ? m.st.key : null;
   return key && canUnfold(key) ? key : null;
@@ -29,7 +29,7 @@ function keyOf(m) {
 /** A surface by its signature as typed: { sig, S: its unfolding or null, fig: the page's figure, pl: the sheet's place on it, endless: a rosette or a frieze (unfold-open.js) }. */
 export function surfaceOf(sig) {
   const m = makeModel(parseSignature(sig)), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) };
-  const fig = { pose: pose(build(view), view), feats: featuresOf(m) }, key = keyOf(m), S = key ? buildUnfold(key) : null;
+  const fig = { pose: pose(build(view), view), feats: featuresOf(m) }, key = unfoldKeyOf(m), S = key ? buildUnfold(key) : null;
   if (S) mapUnfold(S, 1);
   return { sig, S, fig, pl: S ? placeOnFigure(S, fig) : null, endless: !!(m.st && (m.st.frieze || m.st.rosette)) };
 }

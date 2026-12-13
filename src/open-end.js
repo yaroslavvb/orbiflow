@@ -61,6 +61,9 @@ const REACH = 0.4;
 /** How much it is drawn out along a cut and in across it, for each unit that the cut is longer than at home (figure.js has
  *  as much for ∗2223), and the most, whatever its cuts (both as the logarithm of how much longer, and how much narrower). */
 const DRAW_OUT = 0.14, MOST_OUT = 0.5;
+/** The circle that touches every side, of a polygon that has none because it is flat: 2, 2, ∞, which is a surface's mirror
+ *  only with a cone point inside (3∗22∞). With the 0 that it is, both its corners stood in the plate's middle. */
+const FLAT_ROOM = 0.3;
 
 /** Which two sides of a mirror polygon of K corners each of its cuts runs between, in the order of the cuts (tree.js: up
  *  to eight corners a chain, every cut to the last side; from nine on a tree). Side i goes from corner i to the next. */
@@ -83,8 +86,8 @@ export function arcSides(K) {
  * drawn in across it, so that the line that stands for the cut on the plate grows as its Length does.
  */
 export function openLayout(orders, lens = []) {
-  const K = orders.length, T = tangential(orders), far = (i) => orders[((i % K) + K) % K] === Infinity;
-  const reach = orders.map((m) => (m === Infinity ? 1 : Math.pow(Math.tanh(Math.asinh(Math.sinh(T.r) / Math.sin(Math.PI / (2 * m))) / 2), REACH)));
+  const K = orders.length, T = tangential(orders), room = T.r > 1e-6 ? T.r : FLAT_ROOM, far = (i) => orders[((i % K) + K) % K] === Infinity;
+  const reach = orders.map((m) => (m === Infinity ? 1 : Math.pow(Math.tanh(Math.asinh(Math.sinh(room) / Math.sin(Math.PI / (2 * m))) / 2), REACH)));
   // (the axes of symmetry: the reflection that takes corner i to corner c - i. Each has two ends, at a corner or
   // halfway along a side: `rank` says which of them all goes to the top. Four corners: a side before a corner, so that
   // the figure stands on one and its cut runs across it)

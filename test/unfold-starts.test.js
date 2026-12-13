@@ -16,7 +16,7 @@ import { cellOf, evenWithin, inNeedle, paperOf, ringOf, shareAt, turnAbout, turn
 import { buildExtendedMesh } from '../src/gl3-mesh.js';
 import { HORN_LEN } from '../src/open-end.js';
 import { cornerSpots, cupOf, endRows } from '../src/rim.js';
-import { CATALOGUE, surfaceOf, keptSurface, slidTo, plainFade, sheetAt, startOnFigure, nearestOf, placeAt, wayOf, sub, dot, len } from './_unfold-start-helpers.js';
+import { CATALOGUE, surfaceOf, keptSurface, slidTo, plainFade, sheetAt, startOnFigure, nearestOf, placeAt, wayOf, sub, dot, len, unit } from './_unfold-start-helpers.js';
 
 /** What is typed, by the kind of the figure. */
 const of = (A, B) => A.flatMap((a) => B.map((b) => a + b));
@@ -26,8 +26,8 @@ const TYPED = {
   'a ball with a crown': ['22*2', '23*3', '33*22', '22*ii', '2i*i', '2f*i', 'ff*22', '222*2i', '22*i2i', 'i2*i'],
   'a tube whose mirrors have corners': ['*2*', '*3*', '*2*2', '*22*3', '*22*22', '*i*', '*2i*', '*ii*i', '*2i*i', '*22i*i', 'f*2', 'f*22', 'f*i', 'f*ii'],
   'a plate with half funnels': ['*|*|*|*'],
-  // (3∗22∞ is left out: the page's plate of it stands with its two corners of order 2 on its middle, one on the other)
-  'a plate with a cone point or a cusp, and a corner at infinity': ['3*i', '7*i', '2*ii', '3*ii', '2*iii', '2*2i', '2*3i', '3*33i', 'i*2', 'i*i', 'i*3i', 'i*23', 'i*iii'],
+  'a plate with a cone point or a cusp, and a corner at infinity': ['3*i', '7*i', '2*ii', '3*ii', '2*iii', '2*2i', '2*3i', '3*33i', 'i*2', 'i*i', 'i*3i', 'i*23', 'i*iii', '3*22i', 'i*22i'],
+  'more than six points, or corners': ['2222222', '222222222222', '*2222222'],
   'a plate of mirrors': ['*24i', '*2ii', '*i2i', '*iiii', '*222i', '*2i2i', '*iii2', '*iiiii', '*22222i', '*732', '*999', '*2,2,2,9'],
 };
 /** The surfaces whose sheet has a start of its own: the catalogue's, and these. */
@@ -184,6 +184,17 @@ const lineAt = ({ S, pl }, e) => { mapLead(S, pl, 0); const out = []; for (let i
 /** Where a world point is on a plate: [u, v, height] from its middle. */
 const onPlate = (p, w) => [-(w[0] - p.c[0]), w[2] - p.c[2], w[1] - p.c[1]];
 
+/**
+ * The line that the two leaves of a ball's closed sheet join along, at the start, from the ball's middle: how far out of the
+ * picture's plane it is (the sine of the angle) at each angle round it. A: the sheet's points there (sheetAt).
+ */
+const joinOf = (S, A, ball) => {
+  const L = [];
+  for (let v = 0; v < S.n; v++) if (Math.abs(S.pos[3 * v + 2]) < 1e-6) { const d = unit([A[3 * v] - ball.c[0], A[3 * v + 1] - ball.c[1], A[3 * v + 2] - ball.c[2]]); L.push([Math.atan2(d[2], d[0]), d[1]]); }
+  L.sort((a, b) => a[0] - b[0]);
+  return (az) => { const i = L.findIndex((q) => q[0] >= az), a = L[(i < 0 ? L.length : i) - 1] || L[L.length - 1], b = L[i < 0 ? 0 : i], w = b[0] > a[0] ? (az - a[0]) / (b[0] - a[0]) : 0.5; return a[1] + w * (b[1] - a[1]); };
+};
+
 test('a ball: the leaf toward the eye starts on the half toward the eye, the one behind on the other', () => {
   let n = 0;
   for (const s of MOVING) {
@@ -192,8 +203,14 @@ test('a ball: the leaf toward the eye starts on the half toward the eye, the one
     if (ps.pieces.length !== 1 || ball.shape || (ps.tubes || []).length || !['morph', 'necks', 'spindle'].includes(pl.kind) || ball.ends.some((e) => e.kind === 'crown')) continue;
     n++;
     const A = sheetAt(o, 0), side = S.sides;
+    // (of more than ten points every other one stands before the picture's plane and the next behind it, 222222222222: the
+    //  leaves join along a line that goes with them, and each keeps to its own side of it)
+    const line = ball.ends.some((e) => Math.abs(e.dir[1]) > 1e-3) ? joinOf(S, A, ball) : null;
     let wrong = 0;
-    for (let v = 0; v < S.n; v++) { const z = S.pos[3 * v + 2], sd = side && side.has(S.M.cell[v]) ? side.get(S.M.cell[v]) : Math.abs(z) > 1e-3 ? Math.sign(z) : 0; if (sd * (A[3 * v + 1] - ball.c[1]) < -1e-5 * ball.R) wrong++; }
+    for (let v = 0; v < S.n; v++) {
+      const z = S.pos[3 * v + 2], sd = side && side.has(S.M.cell[v]) ? side.get(S.M.cell[v]) : Math.abs(z) > 1e-3 ? Math.sign(z) : 0, d = [0, 1, 2].map((i) => A[3 * v + i] - ball.c[i]);
+      if (sd * (d[1] - (line ? line(Math.atan2(d[2], d[0])) * len(d) : 0)) < -1e-5 * ball.R) wrong++;
+    }
     assert.equal(wrong, 0, `${s}: ${wrong} points start on the other half`);
   }
   assert.ok(n > 40, `balls: ${n}`);

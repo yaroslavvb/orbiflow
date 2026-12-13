@@ -3,7 +3,7 @@
 // the middle before the tiling, but it should happen autonomously"). The legs a press plays, as the view asks for them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routeToPattern, TILE_REST_MS, OPEN_HOLD_MS } from '../src/unfoldview.js';
+import { routeToPattern, TILE_REST_MS, OPEN_HOLD_MS, holdLeft } from '../src/unfoldview.js';
 import { flag, flagDefs } from '../src/flags.js';
 
 const lay = { a: 0.45 };
@@ -63,4 +63,11 @@ test('the flag is on as the page ships, and has a line that says what it does', 
   assert.equal(flag('unfold.through'), true);
   const row = flagDefs()['unfold.through'];
   assert.ok(row && row.def === true && /one press/i.test(row.desc || ''), 'the flag is listed with its words');
+});
+
+test('the hold before the first play is counted from the press: a sheet that takes longer to make does not move any later, until the making takes most of it', () => {
+  assert.equal(holdLeft(0), OPEN_HOLD_MS);
+  assert.equal(130 + holdLeft(130), OPEN_HOLD_MS);
+  assert.equal(300 + holdLeft(300), OPEN_HOLD_MS);
+  assert.ok(holdLeft(2000) >= 150, 'and the picture is drawn before it moves');
 });

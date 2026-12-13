@@ -3,12 +3,13 @@
 // the page's own figure, point for point, and travels to The Folding's surface. src/unfold-lead.js makes the plans.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildUnfold, mapUnfold, placeOnFigure, mapLead, leadLook, leadSecondsOf, rimAlong, LEAD_SECONDS, HORN_LOG, HORN_TOP, HORN_BLEND } from '../src/unfold.js';
+import { buildUnfold, mapUnfold, mapTiling, paperOf, placeOnFigure, mapLead, leadLook, leadSecondsOf, rimAlong, LEAD_SECONDS, HORN_LOG, HORN_TOP, HORN_BLEND } from '../src/unfold.js';
 import { neckProfile, ballReach, leadPlan, MOBIUS_TILT, MOBIUS_FLARE } from '../src/unfold-lead.js';
 import { hypUnfoldKey } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { rangeEuclid, setLengthEuclid } from '../src/euclidean.js';
 import { build, pose } from '../src/figure.js';
+import { keptSurface } from './_unfold-start-helpers.js';
 import { FAMOUS } from '../src/famous-data.js';
 
 const KIND = { '**': 'tube', '*x': 'band', o: 'handle', '22*': 'pouch', '22x': 'crosscap', xx: 'bottle' };
@@ -291,6 +292,27 @@ const wayHolds = (id, { S, fig, pl }, meanMost = 0.36, farMost = 0.8, overMost =
     assert.ok(off < 1e-6, `${id}: the leg ends in the folded surface (${off})`);
   }
 };
+
+test('a figure of one side begins in its one colour, and has both by the end of the leg, at the tile and over the pattern', () => {
+  // (the bands were half sand, half teal from the first moment, over a band that the page draws teal all round: two colours
+  //  one through the other, and nearly all of it from behind. The Klein bottle had this from the first)
+  const look = { outside: [[0, 1, 0], [0, 1, 0]], inside: [[1, 0, 0], [1, 0, 0]], fade: [1, 1, 1] }, colours = (S) => { const { colours: c } = paperOf(S, 1, look, 1); return [c.printFront ? c.printFront[0] : c.front, c.printBack ? c.printBack[0] : c.back].map((x) => x.map((v) => Math.round(1000 * v) / 1000).join()); };
+  for (const id of ['xx', '*x', 'ix']) {
+    const { S, pl } = id === 'ix' ? keptSurface('ix') : of(id);
+    assert.equal(pl.oneSided, true, id);
+    mapLead(S, pl, 0);
+    assert.equal(...colours(S), `${id}: one colour at the start`);
+    let was = 0;
+    for (let w = 0; w <= 1.0001; w += 0.05) { mapLead(S, pl, w); assert.ok(S.twoTone >= was - 1e-12 && S.twoTone - was < 0.26, `${id}: the second colour comes evenly`); was = S.twoTone; }
+    assert.equal(was, 1, id);
+    mapLead(S, pl, 0.3); mapTiling(S, 0.4);
+    assert.notEqual(...colours(S), `${id}: two colours over the pattern, straight from the first leg`);
+    mapLead(S, pl, 0.3); mapUnfold(S, 0.5);
+    assert.notEqual(...colours(S), `${id}: and as it opens`);
+    mapUnfold(S, 1);
+  }
+  for (const id of ['**', 'o', '22*', '22x']) assert.ok(!of(id).pl.oneSided, id);
+});
 
 test('on the way no part of a sheet turns over, and the way is shorter than the figure is wide', () => {
   // (the Klein bottle's tube goes through its own wall, and the page's ball has a pinched cap at either end: a ring of the

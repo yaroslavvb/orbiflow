@@ -200,3 +200,14 @@ test('in the mesh the end fades and has nothing at its tip: every figure of the 
     if (ends) assert.ok(Math.min(...faint.map(left)) === 0 && Math.max(...faint.map(left)) === 1, `${s}: from all there to nothing`);
   }
 });
+
+test('a mirror of two right corners and one at infinity, round a cone point or a cusp: its plate is as wide as its neighbours\'', () => {
+  // (2, 2, ∞ by itself is flat, a strip, and has no circle that touches its three sides: taken as a circle of no size, it stood
+  //  both corners in the plate's middle, one on the other, and 3∗22∞ was a hair with a cone on it)
+  const area = (s) => { const C = poseOf(s).pieces[0].plate.contour; return Math.abs(C.reduce((a, q, i) => a + q.u * C[(i + 1) % C.length].v - q.v * C[(i + 1) % C.length].u, 0)) / 2; };
+  for (const s of ['2*22i', '3*22i', '7*22i', 'i*22i']) {
+    const [a, b] = poseOf(s).pieces[0].plate.cornerPts.filter((c) => !c.ideal);
+    assert.ok(Math.hypot(a.u - b.u, a.v - b.v) > 0.6, `${s}: its two corners stand ${Math.hypot(a.u - b.u, a.v - b.v).toFixed(3)} apart`);
+    assert.ok(area(s) > 0.9 * area('3*23i') && area(s) < 1.3 * area('3*23i'), `${s}: ${area(s).toFixed(3)} beside 3∗23∞'s ${area('3*23i').toFixed(3)}`);
+  }
+});

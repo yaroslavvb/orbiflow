@@ -9,11 +9,20 @@
 // leaf, and on the sphere the tile's pieces had cracks between them. The class is every ball the sheet stands on: the
 // pillows of the sphere, the plane and the hyperbolic plane, the balls with necks and crowns, the spindles and the ones
 // with pinched caps. (A ball with handles is laid by unfold-handle.js, by rings of its own.)
+//
+// When he spoke his iPad had two other balls of 532 up, by the telemetry: the globe of copies near the end of Unfold
+// (unf=0.973, until 20:34:18), and the closed ball of Zip it up (zip=4, from 20:34:39 to 20:35:29). The last two tests
+// hold those: cracks along the creases of every copy, and light that broke from one part of the mesh to the next.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { __test as stage } from '../src/vendor/zipper/render3d.js';
 import { fanOf, ringsFor, along } from '../src/vendor/folding/fan.js';
-import { mapLead, mapUnfold } from '../src/unfold.js';
+import { buildUnfold, mapLead, mapTiling, mapUnfold, tilingOf } from '../src/unfold.js';
+import { sphUnfoldKey } from '../src/unfold-sph.js';
+import { featuresOf, makeModel, parseSignature, sigOf } from '../src/model.js';
+import { patchOf } from '../src/zipword.js';
+import { stepsOf } from '../src/zipview.js';
+import { buildScene, ballOf, slots } from '../src/vendor/zipper/zipper/view.js';
 import { CATALOGUE, keptSurface, sheetAt, sub, dot, cross, len, unit } from './_unfold-start-helpers.js';
 
 const DEG = 180 / Math.PI;
@@ -148,4 +157,76 @@ test('the fan: a polygon in rings about its middle, whole, every triangle the sa
   // a side's steps are the same from either end, so two leaves that share it have the same points there
   for (let i = 0; i <= 40; i++) assert.ok(Math.abs(along(i / 40) + along(1 - i / 40) - 1) < 1e-12);
   assert.ok(along(0) === 0 && Math.abs(along(1) - 1) < 1e-12);
+});
+
+/** The sides that one triangle alone has, the points that stand on one another taken for one: those with an end in `tile` (a range of points) and the others. */
+function sidesAlone(P, tri, tile) {
+  const name = new Map(), id = [], once = new Map(), own = new Set();
+  for (let v = 0; v < P.length / 3; v++) { const k = [0, 1, 2].map((i) => Math.round(P[3 * v + i] * 2e4)).join(); if (!name.has(k)) name.set(k, name.size); id.push(name.get(k)); }
+  for (let j = 0; j < tri.length; j++) {
+    const a = tri[j], b = tri[j % 3 === 2 ? j - 2 : j + 1], x = Math.min(id[a], id[b]), y = Math.max(id[a], id[b]), k = x * name.size + y;
+    if (x !== y) once.set(k, (once.get(k) || 0) + 1);
+    if (a < tile) { own.add(id[a]); own.add(id[b]); }
+  }
+  const alone = [...once].filter(([, n]) => n === 1).map(([k]) => [Math.floor(k / name.size), k % name.size]);
+  return { alone, own, at: (q) => { const v = id.indexOf(q); return [P[3 * v], P[3 * v + 1], P[3 * v + 2]]; } };
+}
+
+test('the globe that the copies make at the end of Unfold is whole, each copy and all of them, and is shaded as a globe', () => {
+  // (a copy had a mesh for each of its pieces: 2827 sides of triangles stood alone on 532's globe, cracks through which the far
+  //  side showed, and its light was up to 5 degrees off. The tile itself keeps the mesh it is folded with: along its rim the
+  //  copies' points are fewer, under its bold line)
+  const keys = new Map([...CATALOGUE, '44', '3*', '2,2,9'].map((s) => { const m = makeModel(parseSignature(s)); return [s, m.kind === 'S' ? sphUnfoldKey(sigOf(m)) : null]; }).filter(([, k]) => k));
+  assert.ok(keys.size >= 20 && ['532', '*532', '432', '22', '2*', '3*2', '*'].every((s) => keys.has(s)), `globes: ${[...keys.keys()].join(' ')}`);
+  for (const [s, key] of keys) {
+    const S = buildUnfold(key), T = tilingOf(S), tri = T.tri, n = T.pos.length / 3;
+    // (his place, 0.973 of the journey, the last copies still on their way; and the end)
+    for (const u of [0.946, 1]) {
+      mapTiling(S, u);
+      const N = stage.roundNormals(T.pos, n, stage.accumulateNormals(T.pos, tri, tri.length / 3, new Float32Array(3 * n)), T.round);
+      let off = 0, long = 0, on = 0;
+      for (let v = 0; v < n; v++) if (T.round.of[v]) { const d = [T.pos[3 * v], T.pos[3 * v + 1], T.pos[3 * v + 2] + 1], k = Math.abs(dot(unit(d), unit([N[3 * v], N[3 * v + 1], N[3 * v + 2]]))); off = Math.max(off, 1 - k); on++; if (u === 1) assert.ok(Math.abs(len(d) - 1) < 1e-5, `${s}: a point of a copy is off the globe`); }
+      assert.ok(off < 1e-6 && (u < 1 || on === n), `${s} at ${u}: the light is off the globe's by ${(DEG * Math.acos(1 - off)).toFixed(2)} degrees`);
+      for (let j = 3 * T.own.tri.length / 3; j < tri.length; j++) { const a = 3 * tri[j], b = 3 * tri[j % 3 === 2 ? j - 2 : j + 1]; long = Math.max(long, Math.hypot(T.pos[a] - T.pos[b], T.pos[a + 1] - T.pos[b + 1], T.pos[a + 2] - T.pos[b + 2])); }
+      if (u === 1) assert.ok(long < 0.095, `${s}: a chord ${long.toFixed(3)} of the globe's radius long`);
+    }
+    const { alone, own, at } = sidesAlone(T.pos, tri, T.off[1]), rim = S.edges.map((e) => e.X), near = (p) => rim.some((X) => { for (let i = 0; i < X.length; i += 3) if (Math.hypot(p[0] - X[i], p[1] - X[i + 1], p[2] + 1 - X[i + 2]) < 0.06) return true; return false; });
+    const loose = alone.filter(([a, b]) => !(own.has(a) && own.has(b)) && !(near(at(a)) && near(at(b))));
+    assert.equal(loose.length, 0, `${s}: ${loose.length} sides of triangles stand alone among the copies`);
+  }
+});
+
+test('Zip it up: the ball of a patch is shaded as a ball at every step, and so is each ball of a figure of several', () => {
+  let balls = 0, steps = 0;
+  for (const s of ['532', '432', '222', '22', '2222', '3333', '23*', '*532', '2*2', 'o', 'oo', '22x', 'xx', 'o33', '333*', '23i']) {
+    const m = makeModel(parseSignature(s)), all = stepsOf(patchOf(featuresOf(m)));
+    for (const { state, looks } of all.hist) {
+      if (!looks.some((l) => l.kind === 'ball')) continue;
+      steps++;
+      const { scene, slotList } = buildScene(state, looks, { colorOf: () => [0.5, 0.5, 0.5], n: 40 }), { positions: P, indices, round } = scene.finish(), n = P.length / 3;
+      assert.ok(round && round.of.length === n, `${s}: the ball says which of its points stand on it`);
+      const N = stage.roundNormals(P, n, stage.accumulateNormals(P, indices, indices.length / 3, new Float32Array(3 * n)), round);
+      looks.forEach((l, i) => {
+        if (l.kind !== 'ball') return;
+        const slot = slotList[i], k = round.c.findIndex((c) => len(sub(c, slot.center)) < 1e-12) + 1;
+        let on = 0, out = 0;
+        for (let v = 0; v < n; v++) {
+          if (round.of[v] !== k) continue;
+          const d = sub([P[3 * v], P[3 * v + 1], P[3 * v + 2]], slot.center);
+          on++;
+          assert.ok(Math.abs(len(d) / slot.R - 1) < 1e-5, `${s}: a point said to be on the ball is ${(len(d) / slot.R).toFixed(4)} of its radius out`);
+          // (one way for the whole ball: straight out, as its triangles face)
+          if (dot(unit(d), unit([N[3 * v], N[3 * v + 1], N[3 * v + 2]])) > 1 - 1e-6) out++;
+        }
+        let long = 0;
+        for (let j = 0; j < indices.length; j += 3) { const q = [0, 1, 2].map((e) => indices[j + e]); if (!q.every((v) => round.of[v] === k)) continue; for (let e = 0; e < 3; e++) { const a = 3 * q[e], b = 3 * q[(e + 1) % 3]; long = Math.max(long, Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) / slot.R); } }
+        // (a quad's diagonal; its sides, which the outline goes along, are shorter by a third)
+        assert.ok(long < 0.135, `${s}: an edge ${long.toFixed(3)} of the ball's radius long`);
+        balls++;
+        assert.ok(on > 3000 * (ballOf(slot, 40, l).sites.length / 12) * 0.2 && out === on, `${s}: ${out} of ${on} points of the ball are shaded straight out from its middle`);
+      });
+    }
+  }
+  assert.ok(balls >= 30 && steps >= 30, `balls ${balls}, steps ${steps}`);
+  assert.ok(slots(3).list.length === 3);
 });

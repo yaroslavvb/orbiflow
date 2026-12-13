@@ -240,6 +240,7 @@ function toPolylines(v) {
  * fold gives as not a number stays at its flat place and is counted in scene.nonFinite.
  */
 export function mapUnfold(scene, t) {
+  scene.axisSeen = scene.twoTone = 1;                                        // (past the first leg the sheet is itself: mapLead)
   if (scene.hyp) return mapUnfoldHyp(scene, t);
   t = clamp01(t);
   const F = scene.fold.at(t), out = [0, 0, 0];
@@ -274,7 +275,6 @@ export function mapUnfold(scene, t) {
   }
   scene.nonFinite = bad;
   scene.t = t;
-  scene.axisSeen = scene.twoTone = 1;
   return scene;
 }
 
@@ -436,6 +436,7 @@ export function tilingOf(scene) {
 
 /** The pattern at u (0 the tile alone, 1 every copy made); the tile's own lines and marks are the flat scene's. */
 export function mapTiling(scene, u) {
+  scene.axisSeen = scene.twoTone = 1;
   if (scene.hyp) return mapTilingHyp(scene, u);
   const T = tilingOf(scene);
   if (scene.t !== 0) mapUnfold(scene, 0);
@@ -606,6 +607,8 @@ export const HORN_LOG = Math.log(20), HORN_TOP = 0.05;
 export const HORN_BLEND = 2.2;
 /** How far toward its sides a leaf of the ball goes over by the map of its middle, which has no corners (the ball's start, below). */
 const MIDDLE = 0.8;
+/** The ends of a ball may stand this far out of the picture's plane (the sine of it), and its sheet still start on it: of more than ten the page stands every other one 20 degrees before the plane and behind it (figure.js, placeHomes). */
+const OFF_PLANE = 0.64;
 
 /** The turn, scale and shift of the plane that best take the points a onto the points b (least squares, no mirror). */
 export function fit2(a, b) {
@@ -621,21 +624,30 @@ export function fit2(a, b) {
   if (!(aa > 0) || !(bb > 0)) return null;
   return { s: Math.hypot(re, im) / aa, turn: Math.atan2(im, re), ca: [ax, ay], cb: [bx, by], err: Math.max(0, 1 - (re * re + im * im) / (aa * bb)) };
 }
-/** Like onto like (the same order), each once: the matching whose fit is best, and of equal fits the least turned. */
+/**
+ * Like onto like (the same order), each once: the matching whose fit is best, and of equal fits the least turned. Of more
+ * than six points, only the ways that keep their order round the middle, which is all that a sheet can do: one for each
+ * step round. (A seventh cone point or corner used to have no matching, and the surface a fade of two shapes.)
+ */
 function bestMatch(src, dst) {
   const n = src.length;
-  if (n !== dst.length || n < 3 || n > 6) return null;
+  if (n !== dst.length || n < 3) return null;
   let best = null;
   const perm = new Array(n), used = new Array(n).fill(false);
+  const judge = () => {
+    const f = fit2(src.map((s) => s.xy), perm.map((j) => dst[j].xy));
+    if (f && (!best || f.err < best.fit.err - 1e-9 || (Math.abs(f.err - best.fit.err) <= 1e-9 && Math.abs(f.turn) < Math.abs(best.fit.turn) - 1e-9))) best = { perm: perm.slice(), fit: f };
+  };
   const walk = (k) => {
-    if (k === n) {
-      const f = fit2(src.map((s) => s.xy), perm.map((j) => dst[j].xy));
-      if (f && (!best || f.err < best.fit.err - 1e-9 || (Math.abs(f.err - best.fit.err) <= 1e-9 && Math.abs(f.turn) < Math.abs(best.fit.turn) - 1e-9))) best = { perm: perm.slice(), fit: f };
-      return;
-    }
+    if (k === n) { judge(); return; }
     for (let j = 0; j < n; j++) if (!used[j] && dst[j].order === src[k].order) { used[j] = true; perm[k] = j; walk(k + 1); used[j] = false; }
   };
-  walk(0);
+  if (n <= 6) walk(0);
+  else {
+    const round = (list) => { const c = [0, 1].map((d) => list.reduce((s, x) => s + x.xy[d], 0) / n); return list.map((x, i) => ({ i, a: Math.atan2(x.xy[1] - c[1], x.xy[0] - c[0]) })).sort((p, q) => p.a - q.a).map((o) => o.i); };
+    const si = round(src), di = round(dst);
+    for (let step = 0; step < n; step++) if (si.every((i, k) => src[i].order === dst[di[(k + step) % n]].order)) { si.forEach((i, k) => { perm[i] = di[(k + step) % n]; }); judge(); }
+  }
   return best && best.fit.err <= FIT_WORST ? best : null;
 }
 /** The unit quaternion [x, y, z, w] of the rotation whose columns are a, b, c (a right-handed orthonormal frame). */
@@ -918,7 +930,7 @@ function fitOnFigure(scene, fig) {
   }
   let kind = 'fade', M = null, dst = null, ball = null, plate = null;
   if (one && !one.shape && scene.group.fold === 'hinge' && corners.every((c) => !c.onMirror && (round || Math.abs(c.z) < 1e-6 * scene.size + 1e-9))
-    && one.ends.length === corners.length && one.ends.every((e) => e.kind === 'spike' && Math.abs(e.dir[1]) < 1e-3)) {
+    && one.ends.length === corners.length && one.ends.every((e) => e.kind === 'spike' && Math.abs(e.dir[1]) < OFF_PLANE)) {
     dst = one.ends.map((e) => ({ order: orderOf(e.f), f: e.f, xy: planar([one.c[0] + (one.R + e.h) * e.dir[0], one.c[1] + (one.R + e.h) * e.dir[1], one.c[2] + (one.R + e.h) * e.dir[2]], one.c), end: e }));
     M = bestMatch(corners, dst);
     if (M) { kind = 'morph'; ball = one; }
@@ -1254,7 +1266,7 @@ function fitOnFigure(scene, fig) {
     const round = startW.round ? { at: startW.round.at, axles: startW.round.axles.map(({ o, d }) => { const a = sim.toFold(o), b = sim.toFold([o[0] + d[0], o[1] + d[1], o[2] + d[2]]); return { o: a, d: [0, 1, 2].map((i) => (b[i] - a[i]) * sim.sc) }; }) } : null;
     sim.sets = makeStartSets((x, y, sd, out, z, fx, fy) => sim.toFold(startW(x, y, z, sd, W0, fx, fy), out), !!plan.flat, startW.past, round);
     if (round) sim.axles = round.axles;
-    sim.oneSided = !!plan.flat;
+    sim.oneSided = !!plan.oneSided;
     if (plan.flat) cutSquares(scene, sim.sets[0].from);
     // mapUnfold builds new double lines at every t. Keep the ones paired with the first leg for a scrub back.
     if (scene.axis?.length) sim.axis = scene.axis;
@@ -1291,6 +1303,15 @@ function fitOnFigure(scene, fig) {
       const x = pts[i][0] - src.c[0], y = pts[i][1] - src.c[1], ca = Math.cos(psi[k]), sa = Math.sin(psi[k]);
       E[0] += ca * x; E[1] += ca * y; E[2] += sa * x; E[3] += sa * y; D[0] += x * x; D[1] += x * y; D[2] += y * y;
     });
+    // (where the line that the leaves join along leaves the picture's plane for an end that stands before it or behind it:
+    //  each end's own angle from the plane, gone over to from one to the next, and less and less toward the two poles)
+    const lean = tgt.map((d) => Math.asin(Math.max(-1, Math.min(1, dot3(d.end.dir, PLANE_N))))), leans = lean.some((x) => Math.abs(x) > 1e-3);
+    const leanAt = (az) => {
+      let a = az - psi[0], k = 0;
+      a -= 2 * Math.PI * Math.floor(a / (2 * Math.PI));
+      while (k < psi.length - 1 && a > dpsi[k]) a -= dpsi[k++];
+      return lean[k] + ((lean[(k + 1) % psi.length] - lean[k]) * (1 - Math.cos((Math.PI * Math.min(a, dpsi[k])) / dpsi[k]))) / 2;
+    };
     const wide = 1 / Math.sqrt(Math.cos(Math.PI / psi.length)) / (D[0] * D[2] - D[1] * D[1]);
     const L = [(E[0] * D[2] - E[1] * D[1]) * wide, (E[1] * D[0] - E[0] * D[1]) * wide, (E[2] * D[2] - E[3] * D[1]) * wide, (E[3] * D[0] - E[2] * D[1]) * wide];
     // (a cusp's end is a horn, gl3.js hornRings: at the angle g from its axis it stands h s^1.5 high, s = ln(th0 / g) / ln 20, 1 at most)
@@ -1309,7 +1330,8 @@ function fitOnFigure(scene, fig) {
       const o0 = place.toWorld([0, 0, 0]), o1 = place.toWorld([cu.across[0], cu.across[1], 0]), wb = [o1[0] - o0[0], o1[1] - o0[1], o1[2] - o0[2]];
       const kA = dot3(wb, e.dir), B = [wb[0] - kA * e.dir[0], wb[1] - kA * e.dir[1], wb[2] - kA * e.dir[2]], lb = Math.hypot(B[0], B[1], B[2]);
       if (!(lb > 1e-9)) continue;
-      horns.push({ n1: cu.n1, n2: cu.n2, mouth: cu.mouth, A: e.dir, B: [B[0] / lb, B[1] / lb, B[2] / lb], th0: e.th0 });
+      const b = [B[0] / lb, B[1] / lb, B[2] / lb], c = [e.dir[1] * b[2] - e.dir[2] * b[1], e.dir[2] * b[0] - e.dir[0] * b[2], e.dir[0] * b[1] - e.dir[1] * b[0]], to = dot3(c, PLANE_N) < 0 ? -1 : 1;
+      horns.push({ n1: cu.n1, n2: cu.n2, mouth: cu.mouth, A: e.dir, B: b, C: [to * c[0], to * c[1], to * c[2]], th0: e.th0 });      // (C: across the horn, toward the eye)
     }
     start = (x, y, sd, out, z = 0) => {
       const st = straight(x, y, z);
@@ -1317,7 +1339,7 @@ function fitOnFigure(scene, fig) {
       const u0 = Math.min(1, at.al + at.be), tau = at.al + at.be > 1e-12 ? at.be / (at.al + at.be) : 0, az2 = psi[at.k] + tau * dpsi[at.k];
       const dx = st[0] - src.c[0], dy = st[1] - src.c[1], lx = L[0] * dx + L[1] * dy, ly = L[2] * dx + L[3] * dy, part = smooth(u0 / MIDDLE);
       const px = lx + part * (u0 * Math.cos(az2) - lx), py = ly + part * (u0 * Math.sin(az2) - ly), u = Math.min(1, Math.hypot(px, py));
-      const th = (u * Math.PI) / 2, sn = Math.sin(th), cs = Math.cos(th) * (sd < 0 ? -1 : 1), ca = u > 1e-12 ? px / u : 1, sa = u > 1e-12 ? py / u : 0;
+      const ca = u > 1e-12 ? px / u : 1, sa = u > 1e-12 ? py / u : 0, up = (1 - u) * (sd < 0 ? -1 : 1), lat = (up * Math.PI) / 2 + (leans ? leanAt(Math.atan2(sa, ca)) * (1 - up * up) : 0), sn = Math.cos(lat), cs = Math.sin(lat);
       const d = [cs * PLANE_N[0] + sn * (ca * PLANE_U[0] + sa * PLANE_V[0]), cs * PLANE_N[1] + sn * (ca * PLANE_U[1] + sa * PLANE_V[1]), cs * PLANE_N[2] + sn * (ca * PLANE_U[2] + sa * PLANE_V[2])];
       if (horns.length) {
         // (the point of the paper under this point of the ball's picture, up to a factor: the two forms' ratio and their sum are all that is read)
@@ -1328,7 +1350,7 @@ function fitOnFigure(scene, fig) {
           if (!(t < HORN_BLEND)) continue;
           const om = smooth((HORN_BLEND - t) / (HORN_BLEND - 1)), w = a + b > 1e-300 ? a / (a + b) : 0.5;
           const g = H.th0 * Math.max(HORN_TOP, Math.min(1, t)), cg = Math.cos(g), sg = Math.sin(g), cw = -Math.cos(Math.PI * w), sw = Math.sin(Math.PI * w) * (sd < 0 ? -1 : 1);
-          for (let i = 0; i < 3; i++) d[i] = (1 - om) * d[i] + om * (cg * H.A[i] + sg * (cw * H.B[i] + sw * PLANE_N[i]));
+          for (let i = 0; i < 3; i++) d[i] = (1 - om) * d[i] + om * (cg * H.A[i] + sg * (cw * H.B[i] + sw * H.C[i]));
           const l = Math.hypot(d[0], d[1], d[2]) || 1;
           d[0] /= l; d[1] /= l; d[2] /= l;
         }
@@ -1386,11 +1408,14 @@ export function leadLook(place, w) {
  */
 export function mapLead(scene, place, w) {
   if (scene.t !== 1) mapUnfold(scene, 1);                                    // (the lines' looks, the count of bad points: the folded scene's)
+  // (the Klein bottle and the Möbius bands: one colour on the page, which has no inside of them to show. The sheet has two
+  //  sides, and takes on the second as it goes over; or, where it does not move, ∞×, as the page's figure goes)
+  if (place && place.oneSided) scene.twoTone = place.sets ? smooth((leadLook(place, w).shape - 0.1) / 0.6) : smooth((clamp01(w) - 0.35) / 0.65);
   if (!place || !place.sets) return scene;
   if (place.axis) scene.axis = place.axis;
   const s = leadLook(place, w).shape;
-  // (the Klein bottle: on the page a ball of one colour, with no line where the bottle will pass through itself)
-  if (place.oneSided) { scene.twoTone = smooth((s - 0.1) / 0.6); scene.axisSeen = smooth((s - 0.92) / 0.08); }
+  // (the Klein bottle has no line on the page where it will pass through itself)
+  if (place.oneSided) scene.axisSeen = smooth((s - 0.92) / 0.08);
   // Interpolate in the moving frame of the pouch. Rotate both shapes into that frame
   // about their common centre, including the rim, seams and markers, before blending.
   const carry = place.carry && s > 0 && s < 1;

@@ -41,7 +41,8 @@ function rimLines(scene, rim, { color = ZIP_COLORS[0], alpha = () => 1, width = 
 
 export function addEmpty(scene, L, s) {
   const { site, boundary } = L.sites[s];
-  addCell(scene, { site, boundary, Rs: L.Rs, hole: noHole });
+  // (in eight rings, for a ball: with four its outline had corners one saw, a pixel of his iPad deep, and they turned with it)
+  addCell(scene, { site, boundary, Rs: L.Rs, hole: noHole, ni: site.kind === 'sphere' ? 8 : 4 });
   return { rims: [] };
 }
 
