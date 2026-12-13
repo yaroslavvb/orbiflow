@@ -41,9 +41,11 @@ export function createViewsUI(deps) {
   } = deps;
 
   let viewsOpen = false, viewsFor = '', viewsTap = null, viewsSlide = 0;
-  let viewsAt = '';                                          // (how the note stood as its form was chosen: viewsFlip; '': it is to be chosen)
+  let viewsAt = '', viewsCould = false;                      // (how the note stood as its form was chosen: viewsFlip, '' where it is to be chosen; and viewsStrip)
 
   const viewsFlip = () => (viewsNote ? getComputedStyle(viewsNote).getPropertyValue('--views-flip').trim() : '');
+  /** Has the note a strip to be where the list has no room: on a phone held upright (page.css). */
+  const viewsStrip = () => getComputedStyle(viewsNote).getPropertyValue('--views-strip').trim() === '1';
   const hostFoot = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--host-foot')) || 0;
   const focusQuiet = (el) => { if (!el) return; try { el.focus({ preventScroll: true }); } catch { /* ignore */ } };
 
@@ -75,10 +77,10 @@ export function createViewsUI(deps) {
    *  for all the views, and nothing under it moves when the view changes. */
   function placeViewsNote() {
     if (!viewsOpen || !viewsNote) return;
-    let flip = viewsFlip();
     // (it opens; or under an open note the page went over to one screen, as it does when the scissors go on, or back, or
     //  the phone was turned: the form is chosen for where the note stands now, and kept while it stands there)
-    if (flip !== viewsAt) { chooseViewsForm(); flip = viewsFlip(); }
+    if (viewsFlip() !== viewsAt || viewsStrip() !== viewsCould) chooseViewsForm();
+    const flip = viewsFlip();
     viewsNote.removeAttribute('data-drop');
     if (flip === 'flow') {
       if (!viewsSlide) viewsNote.style.maxHeight = '';
@@ -101,11 +103,13 @@ export function createViewsUI(deps) {
    *  and since the rows are names alone (Thu 10 Dec, 12:44) a list of three is 148 px. As the page's drawer it may have
    *  the page slid up for it, so the picture, the bar and the list are to fit; where the page keeps to one screen (the
    *  scissors on) it lies over what is under the bar, and is to end inside the screen. Where it does not fit it is the
-   *  strip: the views' drawings in a row, and the name of the one in front. */
+   *  strip: the views' drawings in a row, and the name of the one in front. It is measured under the bar, whichever side
+   *  it stood on the last time: measured over the bar it always fits, and the second press gave another form than the
+   *  first. */
   function chooseViewsForm() {
-    viewsNote.removeAttribute('data-form');
-    viewsAt = viewsFlip();
-    if (getComputedStyle(viewsRowsEl).flexDirection !== 'row') return;      // (no strip here)
+    viewsNote.removeAttribute('data-form'); viewsNote.removeAttribute('data-drop');
+    viewsAt = viewsFlip(); viewsCould = viewsStrip();
+    if (!viewsCould) return;
     viewsNote.dataset.form = 'list';
     viewsNote.style.transition = 'none'; viewsNote.style.maxHeight = ''; viewsNote.style.marginBottom = '';
     // (what a viewer lays over the window's foot, measured with the list in the page: the line that Spacesheep adds

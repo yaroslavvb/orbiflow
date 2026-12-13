@@ -197,7 +197,7 @@ html.no-topline .fps-row { display: none; }
   /* (on a phone the list is a drawer of the page, or on the compact page it lies over what is under the bar; where the
      screen cannot hold it, it is a strip, the drawings in a row and the name of the view in front: page-views.js,
      chooseViewsForm) */
-  .views-note { --views-flip: down; left: 0; right: 0; top: calc(100% + 6px); bottom: auto; width: auto; }
+  .views-note { --views-flip: down; --views-strip: 1; left: 0; right: 0; top: calc(100% + 6px); bottom: auto; width: auto; }
   .views-note[data-drop="up"] { top: auto; bottom: calc(100% + 6px); }
   .views-note:not([data-form="list"]) { padding: 8px 10px; }
   .views-note:not([data-form="list"]) .views-in { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 0; }

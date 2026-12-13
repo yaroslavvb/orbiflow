@@ -464,6 +464,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let meshDiag = { nonFiniteVerts: 0, zeroAreaTris: 0, maxCuffGap: 0, glErr: 0 };
   S.meshStats = () => ({ ...meshDiag });
   S.setTheme = (t) => { Object.assign(S.theme, t); };
+  // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
+  //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
+  S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
   if (!gl) { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; return S; }
   const compile = (vs, fs) => {
     const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
@@ -1719,12 +1722,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   });
   S.tick = (now, pace) => {
     if (!wantTick) return false;
-    if (Number.isFinite(now) && lastRenderedAt === now) {
-      // (drawn at this time already: the browser gave two turns of the loop one time. What was asked for since is
-      //  drawn in the next turn. It was dropped here, and a handle's cuffs stopped at their first step)
-      wantTick = dirty;
-      return wantTick;
-    }
+    // (drawn at this time already: the browser gave two turns of the loop one time. What was asked for stays asked for,
+    //  and has the next turn. It was dropped here, and a handle's cuffs stopped at their first step)
+    if (Number.isFinite(now) && lastRenderedAt === now) return true;
     draw(now, true, pace);
     return wantTick;
   };
