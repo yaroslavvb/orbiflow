@@ -23,7 +23,7 @@ const of = (A, B) => A.flatMap((a) => B.map((b) => a + b));
 const TYPED = {
   'a ball with two spikes': ['44', '77', '12,12'],
   'a round plate with a cone point': ['3*', '5*', '9*'],
-  'a ball with a crown': ['22*2', '23*3', '33*22', '22*ii', '2i*i', '2f*i', 'ff*22', '222*2i', '22*i2i', 'i2*i'],
+  'a ball with a crown': ['22*2', '23*3', '33*22', '22*ii', '2i*i', '2f*i', 'ff*22', '222*2i', '22*i2i', 'i2*i', 'i5*23'],
   'a tube whose mirrors have corners': ['*2*', '*3*', '*2*2', '*22*3', '*22*22', '*i*', '*2i*', '*ii*i', '*2i*i', '*22i*i', 'f*2', 'f*22', 'f*i', 'f*ii'],
   'a plate with half funnels': ['*|*|*|*'],
   'a plate with a cone point or a cusp, and a corner at infinity': ['3*i', '7*i', '2*ii', '3*ii', '2*iii', '2*2i', '2*3i', '3*33i', 'i*2', 'i*i', 'i*3i', 'i*23', 'i*iii', '3*22i', 'i*22i'],
@@ -351,6 +351,16 @@ test('the inside laid out from a rim: points that stay where they are stay, a ri
   }
   assert.equal(needles.length, 4);
   assert.ok(tried > 1000 && far > 0.8 && far < 1 + 1e-6, `the farthest of ${tried} at ${far}`);
+});
+
+test('a point on the paper\'s rim, as a corner at infinity can be to the last digit, has a place: far out that way, and at the end of its needle', () => {
+  // (∞5∗23's is 1, 1.1e-15 on the disc: its one point had no number for a start, and two triangles of the needle's tip went with it)
+  for (const [x, y] of [[1, 0], [1, 1.1e-15], [-0.6, 0.8], [0, -1.0000000000000002]]) {
+    const at = paperOf(x, y, 0, { P: [0, 0, 0], Q: [0, 0, 0], f: 0 }), near = paperOf(x * (1 - 1e-9), y * (1 - 1e-9), 0, { P: [0, 0, 0], Q: [0, 0, 0], f: 0 });
+    assert.ok(at.P.every(Number.isFinite) && at.P[2] > 1e7, `${x}, ${y}: ${at.P}`);
+    for (const i of [0, 1]) assert.ok(Math.abs(at.P[i] / at.P[2] - near.P[i] / near.P[2]) < 1e-6, `${x}, ${y}: not where its neighbours go`);
+    assert.equal(inNeedle({ n1: [0, 1, 0], n2: [0, -1, 0], mouth: 0.6 }, at).t, 0, 'the end of the needle');
+  }
 });
 
 test('a point turned round an axle: right-handed, the axle itself still, and back again', () => {

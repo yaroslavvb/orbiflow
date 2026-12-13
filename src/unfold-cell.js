@@ -156,11 +156,13 @@ export function ontoRims(upper, lower, high, low) {
 /**
  * The paper's point under a point of the closed sheet (hyperbolic/fold.js: the puff lifts a point off the paper at
  * right angles), into `at`: P, on the hyperboloid; Q and f, the same before it is brought to the hyperboloid, which
- * stay exact near the paper's rim.
+ * stay exact near the paper's rim. On the rim itself, where a corner at infinity can be to the last digit (∞5∗23, typed),
+ * f and Q are 0, the end of a needle (inNeedle), and P is far out that way: with no P the sheet had a point nowhere.
  */
 export function paperOf(x, y, z, at) {
   const r2 = x * x + y * y + z * z, f = r2 < 1 ? 1 / (1 - r2) : 0, Q = at.Q, P = at.P;
   Q[0] = 2 * x * f; Q[1] = 2 * y * f; Q[2] = (1 + r2) * f; at.f = f;
+  if (!f) { const r = Math.sqrt(r2); P[0] = (1e8 * x) / r; P[1] = (1e8 * y) / r; P[2] = 1e8; return at; }
   const l = Math.sqrt(Math.max(1e-300, Q[2] * Q[2] - Q[0] * Q[0] - Q[1] * Q[1]));
   P[0] = Q[0] / l; P[1] = Q[1] / l; P[2] = Q[2] / l;
   return at;
