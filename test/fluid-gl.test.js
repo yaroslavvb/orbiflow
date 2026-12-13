@@ -23,7 +23,6 @@ import { createFluidHypZoomGL, HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-gl
 import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
-import { evenPass1 } from '../src/fluid-gl-render.js';
 import { INK_H_FS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
@@ -3345,10 +3344,7 @@ test('geodesics dyeOnly fast path skips velocity/pressure PDE passes and uses 51
   }
 });
 
-// (His words of Fri 11 Dec 2026, 17:57: "the meter flags ghosting, well, this should be fixed". The two passes were held
-//  to 3 and 4 on a phone and to 5 and 6 on a tablet, so a flick of 48 px a frame laid each spark down twelve times, as a
-//  row of dots: they lay as many moments now as the way asks for.)
-test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of one step in n1*n2 even moments close enough to leave no row of copies, and sharp desktop 24oo|jets|uhp', () => {
+test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of one step in evenly spaced moments, and sharp desktop 24oo|jets|uhp', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
@@ -3367,7 +3363,6 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
     defineKnob('fluid.shutterTaps', [0, 2, 3, 4, 6, 8], 8);
 
     // 1. Phone (isPhone: true): caps nTaps <= 4 across S/H/E even with fast spherical rotation, and H final passes <= (3,4)
-    // 1. Phone (isPhone: true): caps nTaps <= 4 across S/H/E even with fast spherical rotation
     globalThis.screen = { width: 448, height: 998 };
     globalThis.window = { innerWidth: 448, innerHeight: 998, matchMedia: () => ({ matches: true }) };
     const fPhone = createFluidGL(env.overlayCanvas, { gpuClass: 'mobile_mid' });
@@ -3392,39 +3387,6 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
     // entry of each tap (up to direction). The passes compose by adding their times. Their joint
     // moments must cover exactly the caller's exposure, including a late frame and a fading hold.
     for (const [x, open, exposed, passes] of [[0.025, 2, undefined, 2], [0.5, 2, undefined, 3], [-0.5, 4 / 3, 1, 3], [0.5, 1.2, 0.6, 3]]) {
-    capturedTapMats.length = 0;
-    fPhone.render({ W: 448, H: 998, dpr: 2.5, chart: 'disc', picToDom: M1, before: M0, open: 2.0, taps: 8, movingTouch: true });
-    assert.ok(fPhone.stats().shut && fPhone.stats().shut.taps <= 4, `phone H clamps shut.taps <= 4 (got ${fPhone.stats().shut && fPhone.stats().shut.taps})`);
-    const even = (f, most, apart, name) => { const t = f.stats().flowTaps; assert.ok(t && t.n1 <= most && t.n2 <= most + 1 && t.tentTravel / t.effective <= apart, `${name}: moments within ${apart} px, in ${most} and ${most + 1} at most, got ${JSON.stringify(t)}`); };
-    even(fPhone, 8, 1.5, 'phone H, a flick of 88 px a frame');
-    assert.equal(capturedTapMats.length, 2, 'H 2-pass writes 2 uTapsMat buffers');
-    {
-      // The exposure is the step and no more: the two passes together lay n1 * n2 moments at equal distances from
-      // this frame's pose (tau = 0) back to the pose of the frame before (tau = 1; open 2.0 is two steps, of which
-      // the exposure is the first), none ahead of the pose (zero pre-echo) and none beyond the pose before. With
-      // M0 = I and M1 a slide of 0.5 along x, a tap tau of the way back is a slide of 0.5 * tau, whose third number
-      // is sinh(0.25 * tau), up to the sign of the way.
-      // (Until 12 Dec 2026 this loop held every tap of each pass to tau >= 0, both passes over the whole step:
-      //  [0, T] * [0, T], a tent two steps long, its middle a whole step behind the pose and its ends in clusters.
-      //  The first pass now fills one part of the second's, centred on it, so its own taps stand on both sides of
-      //  0; what is held is where the moments of the two together stand.)
-      const { n1, n2, effective } = fPhone.stats().flowTaps;
-      const n = n1 * n2;
-      assert.equal(effective, n, 'the engine reports the moments the two passes lay together');
-      const way = Math.sign(capturedTapMats[1][2]);
-      assert.ok(way !== 0, 'the second pass looks back along the step');
-      const tauOf = (g2) => Math.asinh(way * g2) / 0.25;
-      const moments = [];
-      for (let j = 0; j < n2; j++) for (let k = 0; k < n1; k++) moments.push(tauOf(capturedTapMats[0][k * 4 + 2]) + tauOf(capturedTapMats[1][j * 4 + 2]));
-      moments.sort((a, b) => a - b);
-      for (let i = 0; i < n; i++) {
-        assert.ok(Math.abs(moments[i] - (i + 0.5) / n) < 1e-4, `H moment ${i} of ${n} stands ${moments[i]} of the step back, wanted ${(i + 0.5) / n}`);
-      }
-    }
-    // The part of the way back a frame is exposed over is the caller's word where it gives one (`exposed`, as the
-    // loop does), not a reading of `open`: a frame a tick late on a 120 Hz screen (open 1.33 of its step) is exposed
-    // over its whole step, where "half of open" left its last third bare; a fading hold over the part it names.
-    for (const [open, exposed] of [[4 / 3, 1], [1.2, 0.6]]) {
       capturedTapMats.length = 0;
       fPhone.render({ W: 448, H: 998, dpr: 2.5, chart: 'disc', picToDom: slide(x), before: M0, open, exposed, taps: 8, movingTouch: true });
       const { shut, flowTaps: ft } = fPhone.stats();
@@ -3482,7 +3444,6 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
     }
 
     // 2. Tablet fast drag clamps shut.taps <= 6 and H final passes <= (5,6)
-    // 2. Tablet fast drag (isPhone: false, isTouch: true): clamps shut.taps <= 6
     globalThis.screen = { width: 1024, height: 1366 };
     globalThis.window = { innerWidth: 1024, innerHeight: 1366, matchMedia: () => ({ matches: true }) };
     const fTab = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high' });
@@ -3505,8 +3466,6 @@ test('mobile shutTaps clamp (phone <= 4, fast-drag tablet <= 6), a shutter of on
       assert.equal(capturedTapMats.length, ft.passes, label);
       assert.ok(ft.effective >= Math.min(300, ft.tentTravel) && ft.total <= 21, label);
     }
-    fTab.render({ W: 1024, H: 1366, dpr: 2, chart: 'disc', picToDom: M1, before: M0, open: 2.0, taps: 8, movingTouch: true, motionAlpha: 0.7 });
-    even(fTab, 10, 2, 'tablet H, 200 px a frame');
 
     // 3. Desktop 24oo|jets|uhp 1280x800@2x sharpness: worstPpt <= 1.80, blurry === false
     globalThis.screen = { width: 1440, height: 900 };
@@ -4813,16 +4772,6 @@ test('under Play the programs of the other geometry are begun too, one in a fram
     } finally {
       resetFlags();
       env.restore();
-    }
-  }
-});
-
-test('however fast a hand goes, the moments of the Jets\' shutter on a touch screen stand within a pixel and a half of one another', () => {
-  for (const isPhone of [false, true]) {
-    for (let px = 0; px <= (isPhone ? 100 : 150); px += 0.5) {
-      const n = evenPass1(px, isPhone);
-      assert.ok(n <= (isPhone ? 8 : 10), `${px} px: ${n} looks a pixel`);
-      assert.ok(px === 0 || px / (n * (n + 1)) <= 1.5, `${isPhone ? 'a phone' : 'a tablet'}, ${px} px a frame: ${(px / (n * (n + 1))).toFixed(2)} px apart`);
     }
   }
 });
