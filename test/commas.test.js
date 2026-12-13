@@ -2,10 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, doCut, setTw, setLen, piecesOf, cutsOf } from '../src/model.js';
 import { scene } from '../src/pattern.js';
-import { commaPolys, sizesFor, framesOf, retie } from '../src/commas.js';
+import { commaPolys, sizesFor, framesOf, retie, fixedEuclidFigures, commasEuclid } from '../src/commas.js';
+import { defaultEuclid, EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
 import { traceS2Fill } from '../src/euclid-draw.js';
 import { apply, mul, dist } from '../src/hyp.js';
 import { rng } from './support.js';
+
+test('fixed figures follow the cell under Play, changing with its dimensions or the print', () => {
+  for (const sig of [...EUCLID_WALLPAPERS, ...EUCLID_FRIEZES, '5.', '*5.']) {
+    const st = defaultEuclid(sig);
+    const a = fixedEuclidFigures(st);
+    st.view[2] += 1.6;
+    assert.equal(fixedEuclidFigures(st), a, sig);
+    assert.deepEqual(a, commasEuclid(st), sig);
+    const b = fixedEuclidFigures(st, 'pinwheels');
+    assert.notEqual(a, b, sig);
+    assert.deepEqual(b, commasEuclid(st, 'pinwheels'), sig);
+    for (const param of ['len', 'tw']) {
+      const prev = fixedEuclidFigures(st, 'pinwheels');
+      st[param] = (st[param] || 0) + 0.08;
+      const changed = fixedEuclidFigures(st, 'pinwheels');
+      assert.notEqual(prev, changed, sig + param);
+      assert.deepEqual(changed, commasEuclid(st, 'pinwheels'), sig + param);
+    }
+  }
+});
 
 /** One marked point of every comma within reach of the centre (the first corner of each comma's outline), by cone point. */
 function commaPoints(m, theta, size, R = 3) {

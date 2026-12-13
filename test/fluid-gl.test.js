@@ -14,9 +14,9 @@ import {
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
-import { buildFluidDomain, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
+import { buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
-import { flatFit, modelOfEuclid } from '../src/euclidean.js';
+import { EUCLID_WALLPAPERS, flatFit, modelOfEuclid } from '../src/euclidean.js';
 import { euclidSubtype } from '../src/euclid-chart.js';
 import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
@@ -25,7 +25,7 @@ import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
 import { INK_H_FS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
-import { makeModel, parseSignature, cutsOf, setLen, refresh, shift, settle } from '../src/model.js';
+import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 
@@ -828,6 +828,75 @@ test('batchSplat, fusePasses, and fastDisplay cut FBO passes and cache static hy
     drawVerts.length = 0;
     f.render({ W: 800, H: 600, dpr: 2, chart: 'uhp', picToDom: p2d, dark: false });
     assert.deepEqual(drawVerts, [6]); // frame 3: cached UHP bounding quad only
+  } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
+test('each flat and elementary Ripples slider step reaches the picture, including while paused', () => {
+  const env = createMockWebGL2Env();
+  try {
+    for (const slack of [false, true]) {
+      setFlags({ 'fluid.deferSliderDomain': true, 'fluid.sliderDomainSlack': slack });
+      for (const sig of [...EUCLID_WALLPAPERS, '2222', 'ff', 'fx', 'f*']) {
+        const m = makeModel(parseSignature(sig));
+        if (m.euclid && !m.st.dim) continue;
+        const loop = createFluidLoop({
+          canvas: env.overlayCanvas,
+          getModel: () => m, getPrintKind: () => 'jets', getProgramme: () => 'waves',
+          getChartKind: () => m.kind === 'E' ? 'plane' : 'disc',
+          getUhpAngle: () => 0, isDark: () => false, isShown2: () => true,
+          isDecomposing: () => true, isPrintPaused: () => true,
+          getDisc: () => ({ stop() {} }), request() {}, later() {},
+        });
+        loop.applyOnLoad(0.25);
+        const base = m.kind === 'E' ? m.st.len : m.st.cuts[1].len;
+        for (let i = 1; i <= 12; i++) {
+          setLen(m, 1, base + i * 0.01);
+          if (sig === 'o' || sig === '2222') setTw(m, 1, i * 0.001);
+          const domain = loop.ensureDomain(true);
+          assert.equal(loop.getDomainKey(), domainShapeKey(m), sig + ' step ' + i);
+          assert.ok(Math.abs(loop.getWaveTime() - 0.25) < 1e-10, sig + ' moved the clock');
+          assert.equal(loop.ensureDomain(true), domain, 'an unchanged input reuses the domain');
+        }
+      }
+    }
+  } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
+test('general hyperbolic Ripples queue the next search promptly while liquid simulations keep their stride', () => {
+  const env = createMockWebGL2Env();
+  try {
+    setFlags({ 'fluid.deferSliderDomain': true, 'fluid.sliderDomainSlack': true });
+    for (const [sig, print] of [['3333', 'waves'], ['oo', 'waves'], ['*2223', 'waves'], ['xx', 'jets'], ['ff', 'jets'], ['xx', 'fluid']]) {
+      const m = makeModel(parseSignature(sig));
+      let next;
+      const loop = createFluidLoop({
+        canvas: env.overlayCanvas,
+        getModel: () => m, getPrintKind: () => print === 'waves' ? 'jets' : print, getProgramme: () => print,
+        getChartKind: () => m.kind === 'E' ? 'plane' : 'disc',
+        getUhpAngle: () => 0, isDark: () => false, isShown2: () => true, isDecomposing: () => true,
+        getDisc: () => ({ stop() {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
+        request() {},
+        later: (key, fn) => { if (key === 'fluid.domain') next = fn; },
+      });
+      loop.applyOnLoad();
+      for (let i = 1; i <= 2; i++) {
+        const old = loop.getDomain();
+        setLen(m, 1, 2 + 0.01 * i);
+        assert.equal(loop.ensureDomain(true), old, sig + ' stays off the input path');
+        assert.equal(!!next, print === 'waves', sig + ' ' + print);
+        if (next) {
+          for (let j = 0; j < 3; j++) if (!next()) break;
+          next = null;
+          assert.equal(loop.getDomainKey(), domainShapeKey(m));
+        }
+      }
+    }
   } finally {
     resetFlags();
     env.restore();
@@ -4832,4 +4901,58 @@ test('only a timed drawing keeps its first splat when the jets fill the input qu
     for (let i = 0; i < 200; i++) f.queueSplat({ isBrush: true });
     assert.equal(f.stats().queueLen, 160);
   } finally { env.restore(); }
+});
+
+test('hyperbolic Jets keep their rim and periodic cusp filters during a swipe, and restore the simulation sampler', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  for (const [device, sig, chart] of [
+    ['ipad-frame', '23i', 'disc'], ['ipad-chrome', '3*4', 'disc'], ['pixel-10-frame', '*642', 'uhp'],
+    ['pixel-9', '22ii', 'klein'], ['laptop', '3333', 'disc'],
+  ]) {
+    const env = createMockWebGL2Env();
+    try {
+      resetFlags();
+      clearForcedKnobs();
+      const { viewport, dpr, touch } = pick(device)[0];
+      const { width: W, height: H } = viewport;
+      globalThis.screen = viewport;
+      globalThis.window = { innerWidth: W, innerHeight: H, matchMedia: () => ({ matches: touch }) };
+      const gl = env.gl, saved = gl.texParameteri, uniform1f = gl.uniform1f, uniform1i = gl.uniform1i;
+      gl.LINEAR_MIPMAP_LINEAR = 0x2703;
+      let generated = 0, useMip = 0, cusps = 0, trilinear = 0;
+      gl.generateMipmap = () => generated++;
+      gl.texParameteri = (t, k, v) => {
+        if (k === gl.TEXTURE_MIN_FILTER && v === gl.LINEAR_MIPMAP_LINEAR) trilinear++;
+        if (k === gl.TEXTURE_MIN_FILTER && v === gl.LINEAR && trilinear > 0) trilinear--;
+        saved(t, k, v);
+      };
+      gl.uniform1f = (l, v) => { if (l?.name === 'uUseMip') useMip = v; uniform1f(l, v); };
+      gl.uniform1i = (l, v) => { if (l?.name === 'uCuspCount') cusps = v; uniform1i(l, v); };
+      const model = makeModel(parseSignature(sig)), dom = buildFluidDomain(model);
+      const f = createFluidGL(env.overlayCanvas);
+      f.setVisible(true);
+      f.setDomain(dom, { preserve: false, burst: false });
+      const view = { W, H, dpr, chart, zoom: 1, dark: true, picToDom: picToDomMatrix(model, dom) };
+      for (const tier of [0, 2, 1, 0]) {
+        const movingTouch = tier > 0 && touch;
+        f.step(1 / 60, { tier, movingTouch });
+        generated = useMip = cusps = 0;
+        const args = { ...view, tier, movingTouch };
+        if (tier) Object.assign(args, { open: 2, taps: 6, before: { kind: 'H', M: [1,0,0,0,1,0,0,0,1] } });
+        assert.ok(f.render(args));
+        assert.equal(useMip, 1, sig + ' Tier ' + tier);
+        assert.equal(generated, 1 + cusps, sig + ' parent and active cusps only');
+        assert.equal(trilinear, 0, 'the next simulation pass still samples level zero');
+        generated = 0;
+        f.render(args);
+        assert.equal(generated, 1, 'no repeat work on held cusp dye');
+      }
+    } finally {
+      env.restore();
+      globalThis.window = prevWin;
+      globalThis.screen = prevScreen;
+      resetFlags();
+      clearForcedKnobs();
+    }
+  }
 });

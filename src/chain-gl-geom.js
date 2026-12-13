@@ -897,8 +897,8 @@ export function blurOnsetRamp(travelPx, minPx = 1.5, spanPx = 1.75) {
 }
 
 /** Scale uWmax into canonical Euclidean bake pixels so baked ribbons retain screen CSS thickness (e.g. o chain/plane on Play). */
-export const euclidBakeZoomOf = (zoom, scaleE, srgb, clear) => (
-  srgb && clear !== false ? Math.max(zoom, scaleE / 180) : zoom
+export const euclidBakeZoomOf = (zoom, scaleE, srgb, clear, baseScale = 180) => (
+  srgb && clear !== false ? Math.max(zoom, scaleE / baseScale) : zoom
 );
 
 /**

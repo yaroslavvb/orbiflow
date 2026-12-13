@@ -255,6 +255,27 @@ test('chain-gl blur passes are strictly unidirectional trailing (tau >= 0, zero 
       }
     }
 
+    // The two lists prepared for Play must not carry over a changed line, pole or
+    // a warp that has to go back to a different anchor.
+    for (const chart of ['disc', 'klein', 'uhp']) {
+      const run = (br, angle, reprojPsu = null) => {
+        fromRest();
+        chain.applyBlurToFbo(target.sharpTex, null, 1800, 1400, {
+          W: 900, H: 700, dpr: 2, kind: 'H', chart, uhpAngle: angle, reprojPsu,
+          motion: { X: { k: 0.01, br, bi: 0.4 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, tent: true, taps: 12 },
+          travelPx: 120,
+        });
+        return recordedPasses.map(({ uniforms: u }) => u.uTapsMat.slice(0, 4 * u.uTaps));
+      };
+      const first = run(1.31, 0.3), prepared = chain.blurInfo().preparedTaps;
+      assert.deepEqual(run(1.31, 0.3), first);
+      assert.ok(chain.blurInfo().preparedTaps > prepared);
+      assert.notDeepEqual(run(-1.31, 0.3), first);
+      if (chart === 'uhp') assert.notDeepEqual(run(1.31, 0.6), first);
+      else assert.notDeepEqual(run(1.31, 0.3, [1.1, 0, 0.45, 0]), first);
+      assert.deepEqual(run(1.31, 0.3), first);
+    }
+
     // 4. Euclidean plane, pure translation: every tap on the trailing (+vx, +vy) ray, the moments even over the step
     fromRest();
     const euclidRes = chain.applyBlurToFbo(target.sharpTex, null, 1800, 1400, {

@@ -545,6 +545,7 @@ export function createFluidCuspGL(gl, { isPhone = false, gpuClass = '', velFmt, 
   }
 
   function clearSlot(sl) {
+    sl.mipDirty = true;
     gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
@@ -577,6 +578,7 @@ export function createFluidCuspGL(gl, { isPhone = false, gpuClass = '', velFmt, 
   }
 
   function shiftSlotX(sl, dx) {
+    sl.mipDirty = true;
     gl.useProgram(shiftP.prog);
     gl.uniform1f(shiftP.u.uShiftX, dx);
     for (const [dbl, w, h, isVel] of [[sl.vel, SIM_W, SIM_H, 1], [sl.dye, DYE_W, DYE_H, 0]]) {
@@ -621,6 +623,7 @@ export function createFluidCuspGL(gl, { isPhone = false, gpuClass = '', velFmt, 
 
   function flushDyeSplats(sl, pktCount, fuseFlag) {
     if (pktCount <= 0) return;
+    sl.mipDirty = true;
     const u = bindCuspProg(splatDyeP, DYE_W, DYE_H, sl, fuseFlag);
     gl.uniform1i(u.uTarget, sl.dye.read.attach(0));
     gl.uniform2f(u.uSRange, CUSP_S_MIN, CUSP_S_MAX);
@@ -916,6 +919,7 @@ export function createFluidCuspGL(gl, { isPhone = false, gpuClass = '', velFmt, 
         }
 
         if (doDye) {
+          sl.mipDirty = true;
           const dyeDissip = Math.pow(dyeFade, dtDye * 60.0);
           const seepRateStep = 0.0;
           const swapDye = () => { blit(sl.dye.write.fbo, DYE_W, DYE_H); sl.dye.swap(); };
@@ -972,6 +976,15 @@ export function createFluidCuspGL(gl, { isPhone = false, gpuClass = '', velFmt, 
     bindBakeUniforms(u) {
       if (u.uCuspCount != null) gl.uniform1i(u.uCuspCount, activeCount);
       if (activeCount > 0 && u.uCuspInv != null) gl.uniformMatrix3fv(u.uCuspInv, false, invMatsBuf);
+    },
+
+    // A swipe can hold the solver for multiple presentations. Reuse the
+    // pyramid until that cusp is written again, even at half cadence.
+    displayMip(setMipFilter, enabled) {
+      for (const sl of activeSlots) {
+        setMipFilter(gl, sl.dye.read, enabled, sl.mipDirty);
+        if (enabled) sl.mipDirty = false;
+      }
     },
 
     bindForDisplay(u, fallbackUnit = 0) {

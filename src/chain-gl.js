@@ -473,18 +473,35 @@ export function createChainGL(overlayCanvas) {
   }
 
   let jitTurn = 0;
+  // Each pass of a steady slide reads the very same displacements at every
+  // frame. Keep both lists, independent of the picture, never a prior pose.
+  const hypTaps = [0, 1].map(() => ({ values: new Float32Array(tapsMatBuf.length) }));
+  let preparedTaps = 0;
   // A pass's taps stand at tau0 + (j + phase) * (tau1 - tau0) / taps: in the middle of their parts of the span
   // (phase 0.5), or at their starts (phase 0: the first of two passes, runPlannedBlur). A jittered pass lays them at
   // the starts and each pixel moves on by its own part of a part, in the shader.
   function fillHypTapMats(X, tau0, tau1, taps, jit, isUhp, cosA, sinA, reprojPsu = null, phase = 0.5) {
     const dt = (tau1 - tau0) / taps, off = jit ? 0 : phase;
+    const slot = hypTaps[phase === 0 ? 0 : 1];
+    // A reprojected frame also needs its particular anchor, so use scratch
+    // space for those. For the ordinary shutter the generator and times
+    // determine the transforms completely (also the pole in the half-plane).
+    if (!reprojPsu && slot.k === X.k && slot.br === X.br && slot.bi === X.bi &&
+        slot.tau0 === tau0 && slot.tau1 === tau1 && slot.taps === taps && slot.off === off &&
+        slot.isUhp === isUhp && (!isUhp || (slot.cosA === cosA && slot.sinA === sinA))) {
+      preparedTaps += taps;
+      return slot.values;
+    }
+    const out = reprojPsu ? tapsMatBuf : slot.values;
     for (let j = 0; j < taps; j++) {
       const tau = tau0 + (j + off) * dt;
       let m = isUhp ? uhpMob4(X, tau, cosA, sinA) : genExp4(X, tau);
       if (!isUhp && reprojPsu) m = psuMul4(reprojPsu, m);
       const o = j * 4;
-      tapsMatBuf[o] = m[0]; tapsMatBuf[o + 1] = m[1]; tapsMatBuf[o + 2] = m[2]; tapsMatBuf[o + 3] = m[3];
+      out[o] = m[0]; out[o + 1] = m[1]; out[o + 2] = m[2]; out[o + 3] = m[3];
     }
+    if (!reprojPsu) Object.assign(slot, { k: X.k, br: X.br, bi: X.bi, tau0, tau1, taps, off, isUhp, cosA, sinA });
+    return out;
   }
 
   function beginBlurPass(progObj, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase = 0.5 }) {
@@ -544,8 +561,7 @@ export function createChainGL(overlayCanvas) {
     const useFast = gate <= 0 && u.uFast !== undefined && u.uTapsMat;
     if (u.uFast !== undefined && u.uFast !== null) gl.uniform1i(u.uFast, useFast ? 1 : 0);
     if (useFast) {
-      fillHypTapMats(X, tau0, tau1, taps, jit, G.chartId === 1, G.cosA, G.sinA, reprojPsu, phase);
-      gl.uniform4fv(u.uTapsMat, tapsMatBuf);
+      gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, G.chartId === 1, G.cosA, G.sinA, reprojPsu, phase));
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -577,8 +593,7 @@ export function createChainGL(overlayCanvas) {
     gl.uniform1i(u.uTaps, taps);
     if (jit) jitTurn = (jitTurn + 1) & 63;
     gl.uniform2f(u.uJit, jit ? 1 : 0, jit ? jitTurn : 0);
-    fillHypTapMats(X, tau0, tau1, taps, jit, false, 1, 0, reprojPsu, phase);
-    gl.uniform4fv(u.uTapsMat, tapsMatBuf);
+    gl.uniform4fv(u.uTapsMat, fillHypTapMats(X, tau0, tau1, taps, jit, false, 1, 0, reprojPsu, phase));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -1381,7 +1396,7 @@ export function createChainGL(overlayCanvas) {
       glides: opts.glides !== undefined ? opts.glides : (scOpt && scOpt.glides) || null,
       ideal: opts.ideal !== undefined ? opts.ideal : (scOpt && scOpt.ideal) || null,
       weave: opts.weave || null, woven: !!opts.woven, gap: opts.gap ?? 0.5, levelGap: opts.levelGap || 0, commas: opts.commas || null,
-      scaleE, zoom: isEuclid ? euclidBakeZoomOf(zoom, scaleE, opts.srgb, opts.clear) : zoom,
+      scaleE, zoom: isEuclid ? euclidBakeZoomOf(zoom, scaleE, opts.srgb, opts.clear, opts.ribbonBaseScale) : zoom,
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
       drawGround: opts.drawGround !== false, drawCones: !!opts.drawCones,
       drawLines: opts.drawLines !== false, useCull: opts.useCull !== false,
@@ -1636,6 +1651,7 @@ export function createChainGL(overlayCanvas) {
     renderToFbo,
     applyBlurToFbo,
     blurInfo: () => ({
+      preparedTaps,
       blurActive: lastBlurActive, blurTaps: lastBlurTaps, effectiveTaps: lastBlurEffectiveTaps,
       blurPasses: lastBlurPasses, passes: lastBlurPasses, blurSteps: lastBlurActive ? lastBlurSteps : 0,
       blurJitter: lastBlurActive && lastBlurPasses === 1 && lastBlurJitter,

@@ -18,7 +18,7 @@ import {
   MAX_ORDER, MAX_CONES, MAX_FEATURES, MAX_CORNERS,
 } from './signature.js';
 import {
-  defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tidyHigh,
+  defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tidyHigh, tubeView,
   isHyperbolic, areaOf, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, conePoint, tileHere, locate,
   isCross, isArc, isHalfFunnel, isElementary, isMirrorDouble, advanceStar238cPerm,
   LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL,
@@ -777,7 +777,8 @@ export function applyView(m, token) {
   if ((t.length !== 4 && !flip) || !n.slice(0, 4).every(Number.isFinite) || !rootOk || !(n[2] >= 0 && n[2] < 40) || (flip && !canFlip)) return false;
   m.st.root = n[0];
   const P = mul(mul(rot(n[1]), tx(n[2])), rot(n[3]));
-  m.st.view = tidyHigh(flip ? mul(P, FLIP) : P);
+  const V = flip ? mul(P, FLIP) : P;
+  m.st.view = m.st.elementary ? tubeView(m.st, V, flip) : tidyHigh(V);
   refresh(m);
   return true;
 }

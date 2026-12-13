@@ -188,6 +188,21 @@ export function createFidelityTracker({
 
     const fields = { dL, dHF, dFine, speedPx: speed, ppt: meta.ppt };
     const kind = meta.causeHint || 'visual-jump';
+    if (meta.isUhPlane) {
+      // A single bright jet entering a strip can change one block. Two adjacent blocks must change
+      // in the same direction. These contrasts already compare matching places under the camera motion.
+      let edge = 0, channel = 0;
+      for (let c = 0; c < 4; c++) for (let i = 64 + c; i < 76; i += 4) {
+        const s = Math.min(bytes[i], bytes[i + 4]) / 255;
+        if (s > edge) { edge = s; channel = c; }
+      }
+      if (edge >= 0.52 && edge / 0.52 > score / thresh) {
+        lastScore = edge; maxScore = Math.max(maxScore, edge);
+        emitOrNearMiss(nowT, channel < 2 ? 'uhp-top-pop' : 'uhp-bottom-pop', edge, 0.52, fields,
+          { ringSlot, popExtra: { direction: channel % 2 ? 'blur' : 'sharpen' } });
+        return;
+      }
+    }
     if (score > thresh) emitOrNearMiss(nowT, kind, score, thresh, fields, { ringSlot });
     else if (score >= thresh * 0.55 || isQualityHint) pushNearMiss({ t: nowT, kind, score, thresh, ...fields, suppressed: nowT < suppressUntil || (nowT - lastPopAt) < REFRACTORY_MS, reason: nowT < suppressUntil ? 'suppress-window' : ((nowT - lastPopAt) < REFRACTORY_MS ? 'refractory' : 'below-threshold') });
   }
@@ -570,8 +585,9 @@ export function createFidelityTracker({
       const inCore = dm ? (q < 0.68) : !inRim;
       if (inRim) { rimLumaSum += l; rimEdgeSum += e; rimFineSum += f; rimCnt += 1; }
       else if (inCore) { coreLumaSum += l; coreCnt += 1; }
-      if (by === 0) { topFineSum += f; topCnt += 1; }
-      else if (by === 3) { botFineSum += f; botCnt += 1; }
+      // WebGL readback starts at the bottom, unlike the CPU canvas probe.
+      if (by === 3) { topFineSum += f; topCnt += 1; }
+      else if (by === 0) { botFineSum += f; botCnt += 1; }
       if (!dm || q < 1.04) blkLumas.push(l);
     }
     if (blkLumas.length === 0) for (let i = 0; i < 16; i++) blkLumas.push(buf[i * 4] / 255);

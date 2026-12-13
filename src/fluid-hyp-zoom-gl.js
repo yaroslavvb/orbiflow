@@ -544,6 +544,7 @@ export function createFluidHypZoomGL(
 
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.002 });
   let curHalfR = 0, curM = I3.slice(), curMDet = 1, curCinv = I3.slice();
+  let lastCamera = I3;
   const mat3Scratch = new Float32Array(9);
   const splatQBuf = new Float32Array(48 * 3), splatVRBuf = new Float32Array(48 * 3);
   const splatQRBuf = new Float32Array(48 * 4), splatColBuf = new Float32Array(12 * 4), splatRngBuf = new Float32Array(12 * 2);
@@ -794,20 +795,32 @@ export function createFluidHypZoomGL(
         sameDomainKey: st.domainKey === domain.key,
         dt: safeDt, tau: HYP_ZOOM_TAU_S, minDwellS: effMinDwell, exitCooldownS: effExitCooldown, targetThreshold: 0.5, fadeCutoff: 0.002, fadeCompareInclusive: true, clearValidOnFadeOut: true,
       });
+      const baseM = Array.isArray(M) && M.length === 9 ? M : I3;
       if (gate !== 'active') {
+        // The fading texture stays in its old chart. Move the lookup with the camera,
+        // including changes of representative at walls. Taking each step separately
+        // keeps the patch attached to the same copy even after a long swipe.
+        if (gate === 'fading' && maxAbsDiff3(lastCamera, baseM) > 1e-10) {
+          curCinv = hypMul(curCinv, findBestHypShift(lastCamera, baseM, cachedWalls, cachedWallCount));
+          lastCamera = baseM.slice();
+        }
         stillFrames = 0;
         deepRest1024 = false;
         anchorDirty = true;
         return gate === 'fading';
       }
 
-      const baseM = Array.isArray(M) && M.length === 9 ? M : I3;
+      lastCamera = baseM.slice();
       const childC = Array.isArray(C) && C.length === 9 ? C : I3;
       const childCinv = Array.isArray(Cinv) && Cinv.length === 9 ? Cinv.slice() : hypInv(childC);
       const nextM = childC === I3 ? baseM.slice() : hypMul(baseM, childC);
       const nextMDet = hypDet(nextM) < 0 ? -1 : 1;
       const wasActive = (sameDomain || sameFamily) && st.active;
-      const nextHalfR = snapHypSpan(wantHalfR, (sameDomain || sameFamily) ? curHalfR : 0);
+      // Going fullscreen on a portrait phone can otherwise leave a window
+      // sized for the old square pane. In the half-plane, let it shrink
+      // after two scale steps, still leaving a full step of hysteresis.
+      const resizedUhp = isUhp && wantHalfR < curHalfR * 2 ** (-2 / 6);
+      const nextHalfR = snapHypSpan(wantHalfR, !resizedUhp && (sameDomain || sameFamily) ? curHalfR : 0);
       if (st.domainKey !== domain.key) uploadDomainWalls(domain);
 
       const hasPrevFamily = (sameDomain || sameFamily) && curHalfR > 0;
@@ -842,8 +855,14 @@ export function createFluidHypZoomGL(
       const preserveFamily = (sameDomain || sameFamily) && !dyeResChanged;
       const coldInit = !preserveFamily || !(curHalfR > 0);
       const octaveChanged = preserveFamily && Math.abs(nextHalfR - curHalfR) > 1e-6;
+      // A full-screen half-plane magnifies any interpolation error at the
+      // top. Let the lookup track small movements exactly, without copying
+      // and filtering the dye again each frame. Recenter before the drift
+      // reaches one tenth of the soft border (0.085 of the texture).
       const shiftEps = Math.max(1e-4, 0.5 * curHalfR / Math.max(64, DYE_RES));
-      const needReproject = coldInit || octaveChanged || maxAbsDiff3(shiftM, I3) > shiftEps;
+      const keepGrid = isUhp && sameDomain && !coldInit && !octaveChanged
+        && maxDiscTravel(shiftM) < 0.016 * curHalfR;
+      const needReproject = !keepGrid && (coldInit || octaveChanged || maxAbsDiff3(shiftM, I3) > shiftEps);
       if (needReproject || !sameDomain) anchorDirty = true;
 
       if (coldInit) {
@@ -862,7 +881,12 @@ export function createFluidHypZoomGL(
       const prevHalfR = curHalfR;
       const wasValid = st.valid;
       st.domainKey = domain.key;
-      curHalfR = nextHalfR; curM = nextM; curMDet = nextMDet; curCinv = childCinv; st.active = true;
+      if (keepGrid) {
+        curCinv = hypMul(shiftM, childCinv);
+      } else {
+        curHalfR = nextHalfR; curM = nextM; curMDet = nextMDet; curCinv = childCinv;
+      }
+      st.active = true;
 
       if (!preserveFamily) st.pendingTransition = { kind: 'init', prevSpan: wasValid ? 2 * prevHalfR : 0, newSpan: 2 * curHalfR, abrupt: false };
       else if (octaveChanged) st.pendingTransition = { kind: 'octave', prevSpan: 2 * prevHalfR, newSpan: 2 * curHalfR, abrupt: false };

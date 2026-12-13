@@ -2368,7 +2368,25 @@ export function setLength(st, c, len) {
 }
 
 /** Move the picture: the motion V is applied to everything. */
-export function moveView(st, V) { st.view = tidyHigh(mul(V, st.view)); return st; }
+export function moveView(st, V) {
+  const next = mul(V, st.view);
+  st.view = st.elementary ? tubeView(st, next) : tidyHigh(next);
+  return st;
+}
+
+// On a tube the hand can travel arbitrarily far along the waist. Subtract
+// whole turns only to preserve orientation (two glides on f×). Never multiply two
+// large, cancelling translations to recover it from an old address. The
+// second column is the waist normal. Its foot and tangent give the frame at
+// the nearest point, and row 3 gives the signed distance along the waist.
+export function tubeView(st, V, flip = det(V) < 0) {
+  const L = st.cuts[1].len, h = Math.hypot(1, V[7]);
+  const t = Math.asinh(V[6] / h), turns = Math.round(t / L);
+  if (!turns) return tidyHigh(V);
+  const x = V[1] / h, y = V[4] / h, k = flip ? -1 : 1;
+  const foot = [k * y, V[1], x * V[7], -k * x, V[4], y * V[7], 0, V[7], h];
+  return tidyHigh(mul(foot, tx(t - turns * L)));
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // the pieces the visible cuts part the surface into

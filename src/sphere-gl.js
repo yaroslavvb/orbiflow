@@ -108,16 +108,33 @@ export function directSphereTaps(travelPx, dpr) {
   return travelPx >= 0.75 && pixels <= 12 ? Math.max(8, 4 * Math.ceil(0.5 * pixels)) : 0;
 }
 
+// The same angular steps recur over a Play turn. Keep only the rotations in
+// screen coordinates, never the view they apply to. The logarithm of two
+// successive views carries rounding noise, especially on a short turn.
+// Compare to the original sample (never accumulate that tolerance) within
+// 1e-13 radian, well below a pixel even at the highest zoom.
+const atAngle = (slot, omega, t) => rodriguesSO3(omega.wx * t, omega.wy * t, omega.wz * t);
+export function sphereTurnBank() {
+  const turns = [];
+  return (slot, omega, t) => {
+    const x = omega.wx * t, y = omega.wy * t, z = omega.wz * t;
+    const last = turns[slot];
+    if (last && Math.abs(x - last.x) + Math.abs(y - last.y) + Math.abs(z - last.z) < 1e-13) return last.matrix;
+    const matrix = rodriguesSO3(x, y, z);
+    turns[slot] = { x, y, z, matrix };
+    return matrix;
+  };
+}
+
 // The four spatial samples of the sharp image take consecutive moments
 // of the turn. Each then advances by four moments in canonical space.
 // Compute these rotations once a frame, independently of its pixel count.
-export function directSphereRotations(viewS, viewT, omega, T, taps) {
+export function directSphereRotations(viewS, viewT, omega, T, taps, turn = atAngle) {
   const dt = T / taps;
-  const turn = t => rodriguesSO3(omega.wx * t, omega.wy * t, omega.wz * t);
-  const pitch = turn(dt);
-  const first = [mulSO3(viewT, turn(0.5 * dt))];
+  const pitch = turn(0, omega, dt);
+  const first = [mulSO3(viewT, turn(1, omega, 0.5 * dt))];
   for (let i = 1; i < 4; i++) first.push(mulSO3(first[i - 1], pitch));
-  return { first, stride: mulSO3(mulSO3(viewT, turn(4 * dt)), viewS) };
+  return { first, stride: mulSO3(mulSO3(viewT, turn(2, omega, 4 * dt)), viewS) };
 }
 
 /**
@@ -1608,6 +1625,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
   let tmpSrgb = true;
   let srgbFboCap = null;
   let warmed = false;
+  const turn = sphereTurnBank();
 
   let faceCanvas = null;
   let faceCtx = null;
@@ -2746,8 +2764,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
         // (sphereShutterMoments). (Both passes over the whole of T, the first centred on this pose, made a tent over
         // [-0.5T, 1.5T] with its two ends in clusters: half a step of it ahead of the picture, and bands at speed.)
         const { tau0_1, dt1, tau0_2, dt2 } = sphereShutterMoments(T, plan.n1, plan.n2);
-        const Rstart1 = rodriguesSO3(omega.wx * tau0_1, omega.wy * tau0_1, omega.wz * tau0_1);
-        const Rstep1 = rodriguesSO3(omega.wx * dt1, omega.wy * dt1, omega.wz * dt1);
+        const Rstart1 = turn(0, omega, tau0_1), Rstep1 = turn(1, omega, dt1);
         const startCan1 = mulSO3(viewT, Rstart1);
         const stepCan1 = mulSO3(mulSO3(viewT, Rstep1), viewS);
         toColMajor3(startCan1, startMat);
@@ -2755,8 +2772,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
 
         submitPass1(cubeTex, startMat, stepMat, plan.n1, rMax, boxX, boxY, boxHalf);
 
-        const Rstart2 = rodriguesSO3(omega.wx * tau0_2, omega.wy * tau0_2, omega.wz * tau0_2);
-        const Rstep2 = rodriguesSO3(omega.wx * dt2, omega.wy * dt2, omega.wz * dt2);
+        const Rstart2 = turn(2, omega, tau0_2), Rstep2 = turn(3, omega, dt2);
         toColMajor3(Rstart2, pass2StartMat);
         toColMajor3(Rstep2, pass2StepMat);
 
@@ -2796,7 +2812,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
       gl.uniform1i(restP.u.uCube, 0);
       gl.uniform1i(restP.u.uTaps, taps);
       if (taps) {
-        const { first, stride } = directSphereRotations(viewS, viewT, omega, effTentT, taps);
+        const { first, stride } = directSphereRotations(viewS, viewT, omega, effTentT, taps, turn);
         for (let i = 0; i < 4; i++) toColMajor3(first[i], firstViews[i]);
         gl.uniformMatrix3fv(restP.u.uFirstCan, false, firstMats);
         gl.uniformMatrix3fv(restP.u.uStrideCan, false, toColMajor3(stride, stepMat));

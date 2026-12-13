@@ -68,7 +68,7 @@ export function tcGroup(base) {
     }
   } else if (kind === 'E') {
     if (!base.syms || !base.syms.length) return null;
-    p0 = planeOfUv(base, base.uv0 || [0.137, 0.289]);
+    p0 = planeOfUv(base, base.pieceUV || base.uv0 || [0.137, 0.289]);
     scale = Math.hypot(base.e1[0], base.e1[1]) || 1;
     els = [];
     if (base.rosette) {
@@ -83,7 +83,15 @@ export function tcGroup(base) {
       const R = base.frieze ? 3 : 2;
       for (const s of base.syms) {
         const S = symPlane(base, s);
-        for (let i = -R; i <= R; i++) for (let j = base.frieze ? 0 : -R; j <= (base.frieze ? 0 : R); j++) {
+        // The same point on 2222 can lie outside the reduced cell. Centre
+        // the search on the nearest translate of this image of the point.
+        let di = 0, dj = 0;
+        if (base.gaussU && base.pieceUV) {
+          const [u, v] = base.pieceUV;
+          di = Math.round(u - (s.M[0] * u + s.M[1] * v + s.t[0]));
+          dj = Math.round(v - (s.M[2] * u + s.M[3] * v + s.t[1]));
+        }
+        for (let i = di - R; i <= di + R; i++) for (let j = base.frieze ? 0 : dj - R; j <= (base.frieze ? 0 : dj + R); j++) {
           els.push(mul3(slideE(i * base.e1[0] + j * base.e2[0], i * base.e1[1] + j * base.e2[1]), S));
         }
       }

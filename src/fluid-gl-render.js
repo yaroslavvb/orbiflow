@@ -425,12 +425,12 @@ function beginTwoDBloomScene(ctx, frame, out, clearNoBloom) {
   }
 }
 
-function setMipFilter(gl, fboObj, enable) {
+function setMipFilter(gl, fboObj, enable, dirty = true) {
   if (!fboObj || !fboObj.tex) return false;
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, fboObj.tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, enable ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-  if (enable) gl.generateMipmap(gl.TEXTURE_2D);
+  if (enable && dirty) gl.generateMipmap(gl.TEXTURE_2D);
   return true;
 }
 
@@ -1797,9 +1797,14 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const uvCache = ctx.uvCache;
   if (!isUhp || meshYMax > 0) {
     const shownDyeFbo = ctx.shownDye();
-    const canMip = !!(shownDyeFbo && shownDyeFbo.tex && typeof gl.generateMipmap === 'function' && gl.LINEAR_MIPMAP_LINEAR && (!hypChildOn || isUhp) && !(ctx.isPhone && ctx.activeMovingTouch) && frame.tierR < 2);
+    // The fine window covers the magnified region only. The disc rim and
+    // half-plane horizon still need the parent pyramid, especially when
+    // the shutter's active resolution falls during a fast touch.
+    const canMip = !!(gl.LINEAR_MIPMAP_LINEAR && typeof gl.generateMipmap === 'function');
     const didMip = canMip && setMipFilter(gl, shownDyeFbo, true);
+    const cuspMip = didMip && showCusps;
     try {
+      if (cuspMip) ctx.cuspGL.displayMip(setMipFilter, true);
       if (!shut && canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === needCuspUv) {
         const displayCachedHP = ctx.displayCachedHP;
         gl.useProgram(displayCachedHP.prog);
@@ -1814,6 +1819,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
         );
       }
     } finally {
+      if (cuspMip) ctx.cuspGL.displayMip(setMipFilter, false);
       if (didMip) setMipFilter(gl, shownDyeFbo, false);
     }
   }

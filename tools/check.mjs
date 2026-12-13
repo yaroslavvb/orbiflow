@@ -3115,9 +3115,8 @@ section('open funnels', async () => {
     for (let i = 0; i < 7; i++) { await dragInto(150); last = await place(); worst = Math.max(worst, last.depth); okAll = okAll && last.finite && last.funnels > 0 && (await inked(F, 'c2')) > 6; }
     ok(okAll && worst > 1.3 && worst <= 1.5 + 1e-6 && Math.abs(last.depth - worst) < 1e-6, 'the pattern can be dragged until the middle of the picture stands in the funnel: 1.5 deep at most, where it stops; the picture never goes blank', `(${worst.toFixed(4)} deep; ${last.cones} cone points in sight)`);
     const v0 = await F.evaluate(() => window.orbiflow.model().st.view.slice());
-    // (in short strokes, nearly along the cuff: a stroke that leans more into the funnel than that is not made at all,
-    // the funnel's edge being a wall (moveStep); and a surface with a funnel is aimed, so a stroke across swings the
-    // picture as it goes, and the way into the funnel is asked anew for each)
+    // Start nearly along the cuff. The aim can turn as the picture moves,
+    // so dragInto finds the way into the funnel again for each stroke.
     for (let i = 0; i < 3; i++) await dragInto(60, 1.4);
     const at1 = await place(), moved = await F.evaluate((v0) => { const v = window.orbiflow.model().st.view; let d = 0; for (let k = 0; k < 9; k++) d = Math.max(d, Math.abs(v[k] - v0[k])); return d; }, v0);
     ok(at1.finite && at1.depth <= 1.5 + 1e-6 && at1.depth > 1.2 && moved > 0.2, 'dragged aslant there, it slides on along the cuff and goes no deeper', `(${at1.depth.toFixed(4)} deep)`);
@@ -3144,6 +3143,13 @@ section('open funnels', async () => {
       return { worst, worstC, bad, run: hiC - loC };
     });
     ok(sweep.bad === 0 && sweep.worst < 0.25 && sweep.worstC < 0.35 && sweep.run > 0.3, 'the cuff\'s Length moved from one end of its slider to the other while the middle stands in the funnel: the pattern changes by small steps, the place stays, and nothing goes to nothing', `(the nearest cone point moves ${sweep.run.toFixed(2)} in all, ${sweep.worstC.toFixed(3)} at most in an 80th of the run; the depth ${sweep.worst.toFixed(3)})`);
+    // The wheel on ff kept stopping against this boundary (8 Dec, 12:52).
+    // Even a stroke pointed mostly outwards should keep its sideways component.
+    const before = await F.evaluate(() => window.orbiflow.model().st.view.slice());
+    await dragInto(40, 0.75);
+    const edge = await place();
+    const change = await F.evaluate(v => Math.max(...window.orbiflow.model().st.view.map((x, i) => Math.abs(x - v[i]))), before);
+    ok(edge.finite && Math.abs(edge.depth - 1.5) < 1e-5 && change > 0.03, 'a mostly outward drag keeps sliding along the cuff at the depth limit', `(change ${change.toFixed(3)}, depth ${edge.depth.toFixed(4)})`);
     await F.click('#reset2'); await rest(F);
     { const pc = await place(); ok(pc.depth === 0 && pc.cones > 2, 'Centre brings the pattern back under the middle', `(${pc.depth.toFixed(4)} deep; ${pc.cones} cone points in sight)`); }
   }

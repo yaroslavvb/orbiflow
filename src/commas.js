@@ -13,6 +13,19 @@ import { keyOf } from './tree.js';
 
 export { commasEuclid, commasSphere };
 
+// The painter reads the same cell at each new pose. Only the signature, its two
+// dimensions and the kind of figure affect its outlines, frames or choice of rim.
+// Keep one drawing per live state. Callers that edit sizes or polygons still get
+// their own arrays from commasEuclid.
+const fixedCells = new WeakMap();
+export function fixedEuclidFigures(st, style = 'commas') {
+  const hit = fixedCells.get(st);
+  if (hit && hit.key === st.key && hit.len === st.len && hit.tw === st.tw && hit.style === style) return hit.figures;
+  const figures = commasEuclid(st, style);
+  fixedCells.set(st, { key: st.key, len: st.len, tw: st.tw, style, figures });
+  return figures;
+}
+
 /**
  * One end of a handle is printed as a single comma beside its waist, this large and with its middle this far from the
  * waist: as large as leaves it on its own side of the waist and clear of the other commas at the shapes the page opens
@@ -460,7 +473,7 @@ export function placesFor(model, sizes, style, cornerSize = null) {
 export function usesRimsFor(model) {
   if (!model || model.kind === 'B' || model.kind === 'S') return [];
   if (model.kind === 'E') {
-    if (model.euclid) return commasEuclid(model.st).usesRims;
+    if (model.euclid) return fixedEuclidFigures(model.st).usesRims;
     return model.st.orders.map(() => false);
   }
   const feats = featuresOf(model);
@@ -478,7 +491,7 @@ export function usesRimsFor(model) {
 export function framesOf(model, theta) {
   if (model.kind === 'B' || model.kind === 'S') return [];
   if (model.kind === 'E') {
-    if (model.euclid) return commasEuclid(model.st).frames;
+    if (model.euclid) return fixedEuclidFigures(model.st).frames;
     const m = modelOf(model.st);
     return model.st.orders.map((_, f) => mul(move(m.pts[f][0], m.pts[f][1]), rot(theta[f] || 0)));
   }

@@ -10,6 +10,7 @@ import {
   chooseSphereBlurPlan,
   directSphereTaps,
   directSphereRotations,
+  sphereTurnBank,
   traceSphereRibbonOnFace,
   buildDashedRibbons,
 } from '../src/sphere-gl.js';
@@ -97,6 +98,31 @@ test('sphere-gl: the moving globe\'s two passes lay n1 * n2 moments at equal dis
   // the stereographic and Peirce views' one pass: a moment in each of uTaps equal parts of the step, none ahead of it
   assert.ok(src.includes('float u = (float(j) + ph) * invT;'), 'the one-pass views lay their moments over [0, 1] of the step');
   assert.ok(!src.includes('float u = -0.5 + 2.0 * s;') && !src.includes('1.0 - abs(u - 0.5)'), 'and no longer a tent over [-0.5, 1.5]');
+});
+
+test('the shutter reuses angular steps without reusing a pose or accumulating roundoff', () => {
+  const turn = sphereTurnBank();
+  for (const n of [8, 16, 24, 12, 5]) {
+    const omega = { wx: 1, wy: -0.4, wz: -0.1 };
+    for (let i = 0; i < 4; i++) {
+      const dt = (i + 0.5) / (60 * n);
+      const a = turn(i, omega, dt);
+      assert.equal(a, turn(i, { ...omega }, dt));
+      // Individual increments are smaller than the reuse tolerance. Taken
+      // together they must still produce a new rotation.
+      for (let k = 1; k <= 8; k++) {
+        const next = { ...omega, wx: omega.wx + 3e-14 * k / dt };
+        const actual = turn(i, next, dt), expected = rodriguesSO3(next.wx * dt, next.wy * dt, next.wz * dt);
+        assert.ok(actual.every((x, j) => Math.abs(x - expected[j]) < 1e-13));
+        if (k === 8) assert.notEqual(a, actual);
+      }
+      assert.notEqual(a, turn(i, omega, -dt));
+    }
+    for (const theta of [0.1, -1.2, 0.55]) {
+      const view = rodriguesSO3(theta, 1, 0), T = transpSO3(view);
+      assert.deepEqual(directSphereRotations(view, T, omega, 1 / 60, n, turn), directSphereRotations(view, T, omega, 1 / 60, n));
+    }
+  }
 });
 
 test('sphere-gl: a direct turn covers the step at half-pixel pitch with all four spatial samples', () => {

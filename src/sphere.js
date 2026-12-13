@@ -141,7 +141,7 @@ const MY = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 const HX = [1, 0, 0, 0, -1, 0, 0, 0, -1];
 const NEG_I3 = [-1, 0, 0, 0, -1, 0, 0, 0, -1];
 
-function rodrigues(wx, wy, wz) {
+export function rodrigues(wx, wy, wz) {
   const th = Math.hypot(wx, wy, wz);
   if (!(th > 1e-12)) return I3.slice();
   const kx = wx / th, ky = wy / th, kz = wz / th, c = Math.cos(th), s = Math.sin(th), t = 1 - c;
@@ -659,9 +659,9 @@ export function panSphere(st, from3, to3) {
 }
 
 /** Apply an incremental SO(3) Rodrigues rotation step (wx, wy, wz) in view coordinates. */
-export function stepSphere(st, wx, wy, wz = 0) {
+export function stepSphere(st, wx, wy, wz = 0, rotation = null) {
   if (!Number.isFinite(wx + wy + wz)) return st;
-  const R = rodrigues(wx, wy, wz);
+  const R = rotation || rodrigues(wx, wy, wz);
   st.view = fixSO3(mul(R, st.view));
   return st;
 }

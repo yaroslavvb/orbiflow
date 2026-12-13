@@ -367,6 +367,7 @@ export function attachPatternGestures(
       p.lastAt = at;
       return;
     }
+    const starting = moved <= 5 && !many;
     if (p.pen && pts.size === 1) moved = Math.max(moved, off); else moved += Math.abs(ddx) + Math.abs(ddy);
     p.x = ev.clientX; p.y = ev.clientY;
     if (pts.size !== 1) {
@@ -382,7 +383,10 @@ export function attachPatternGestures(
       const ty = D.lockY && trail.length ? trail[0].y : p.y;
       trail.push({ x: p.x, y: ty, t, s: stampOf(ev) });
       while (trail.length > 2 && t - trail[0].t > 120) trail.shift();
-      let rawDx = -ddx, rawDy = D.lockY ? 0 : -ddy;
+      // A slow stroke can spend several events inside the tap tolerance.
+      // Once it is a drag, include that travel exactly once.
+      const dx = starting ? p.x - p.x0 : ddx, dy = starting ? p.y - p.y0 : ddy;
+      let rawDx = -dx, rawDy = D.lockY ? 0 : -dy;
       if (D.kind === 'E' && D.euclidChart === 'ring') {
         const Ge = getEuclidGeom();
         const r = getRect();
@@ -390,7 +394,7 @@ export function attachPatternGestures(
         const rMin = 0.25 * (Ge.Rpx || getRpx());
         const r2 = Math.max(rx * rx + ry * ry, rMin * rMin);
         const rMid = Ge.ringMid || 0.54 * getRpx();
-        const w = (-ry * ddx + rx * ddy) / r2;
+        const w = (-ry * dx + rx * dy) / r2;
         rawDx = -w * rMid;
         rawDy = 0;
       }
@@ -596,18 +600,18 @@ export function attachPatternGestures(
   // Held-finger touch cadence smoother: spreads out-of-phase 60/120 Hz pointermove bursts across
   // ~1 frame with sub-frame lead and snaps cleanly on lift/pause.
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
-  let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0, softZeroHold = 0;
+  let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
+  let softLastX = 0, softLastY = 0, softFrames = 0;
   const resetSoftDrag = () => {
     softPend.dx = 0; softPend.dy = 0;
     softCarry.dx = 0; softCarry.dy = 0; softCarry.left = 0;
-    softMoveAt = -1e9; softGapMs = 0; softStepPrev = 0; softZeroHold = 0;
+    softMoveAt = -1e9; softGapMs = 0; softStepPrev = 0; softLastX = softLastY = softFrames = 0;
   };
   const flushSoftDrag = () => {
     const sx = softCarry.dx + softPend.dx, sy = softCarry.dy + softPend.dy;
     const at = softMoveAt > -1e8 ? softMoveAt : performance.now();
     softPend.dx = 0; softPend.dy = 0;
     softCarry.dx = 0; softCarry.dy = 0; softCarry.left = 0;
-    softZeroHold = 0;
     if (sx || sy) swipe(sx, sy, at);
   };
   const queueSoftDrag = (dx, dy, t) => {
@@ -623,9 +627,6 @@ export function attachPatternGestures(
   };
   const stepSoftDrag = (now, dtOverrideMs = NaN) => {
     if (!softPend.dx && !softPend.dy && softCarry.left <= 0) {
-      // A finger waiting to start is not a missing sample in a drag.
-      if (pts.size === 1 && !twin && softMoveAt > -1e8 && now - softMoveAt < 36) softZeroHold = 6;
-      else softZeroHold = 0;
       softStepPrev = now;
       return;
     }
@@ -645,13 +646,11 @@ export function attachPatternGestures(
       const f = 1 / softCarry.left;
       const ex = softCarry.dx * f, ey = softCarry.dy * f;
       softCarry.dx -= ex; softCarry.dy -= ey; softCarry.left -= 1;
-      softZeroHold = 6;
       swipe(ex, ey, softMoveAt > -1e8 ? softMoveAt : now);
       return;
     }
     const ratio = softGapMs > 0 && dt > 0 ? softGapMs / dt : 1;
-    const k = ratio >= 1.45 ? Math.min(3, Math.max(2, Math.round(ratio))) : (softZeroHold > 0 ? 2 : 1);
-    if (softZeroHold > 0) softZeroHold -= 1;
+    const k = ratio >= 1.45 ? Math.min(3, Math.max(2, Math.round(ratio))) : 1;
     if (k <= 1) {
       flushSoftDrag();
       return;
@@ -1208,6 +1207,21 @@ export function attachPatternGestures(
       rem[0] -= mx; rem[1] -= my; lead[0] += mx; lead[1] += my;
       const stepX = lead[0] * a, stepY = lead[1] * a;
       lead[0] -= stepX; lead[1] -= stepY; sx += stepX; sy += stepY;
+      // A steady finger may deliver one sample on this tick and three
+      // on the next. Redistribute only travel already queued in lead.
+      // Debiting it here keeps both the endpoint and D.hand exact. Leave
+      // starts, catches and reversals alone.
+      if (pts.size === 1 && !twin && now - softMoveAt < 36) {
+        const change = Math.hypot(sx - softLastX, sy - softLastY);
+        const last = Math.hypot(softLastX, softLastY);
+        if (++softFrames > 8 && last > eps && change > 0 && change < 0.5 * last) {
+          const share = Math.min(0.55, 3 * (0.5 - change / last), 0.35 * Math.hypot(lead[0], lead[1]) / change);
+          const dx = share * (softLastX - sx), dy = share * (softLastY - sy);
+          sx += dx; sy += dy;
+          lead[0] -= dx; lead[1] -= dy;
+        }
+        softLastX = sx; softLastY = sy;
+      } else softLastX = softLastY = softFrames = 0;
       moreCrisp = Math.hypot(rem[0], rem[1]) >= eps || Math.hypot(lead[0], lead[1]) >= eps;
       if (!moreCrisp) { sx += rem[0] + lead[0]; sy += rem[1] + lead[1]; rem = [0, 0]; lead = [0, 0]; }
     }

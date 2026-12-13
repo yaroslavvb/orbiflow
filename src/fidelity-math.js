@@ -59,6 +59,31 @@ out vec4 o;
 void main() {
   ivec2 base = ivec2(floor(gl_FragCoord.xy)) * 16;
   float invZoom = 1.0 / max(0.05, uZoomRatio), cRot = cos(uRotRad), sRot = sin(uRotRad), asp = max(0.05, uAspect);
+  // UHP only, one extra row. The top and bottom 1/16 of the picture each get four looks across.
+  // Compare mean fine contrast of the same patch, transported as below. A texture scrolling across
+  // the strip keeps its contrast even as individual pixels change. Keep both signs through MAX blending.
+  if (base.y == 64) {
+    vec2 now = vec2(0.0), was = vec2(0.0), n = vec2(0.0);
+    for (int j = 0; j < 8; j++) {
+      int side = j / 4;
+      for (int i = 0; i < 16; i++) {
+        ivec2 at = ivec2(base.x + i, side == 0 ? 63 - j : j - 4);
+        vec2 dp = (vec2(at) + 0.5) / 64.0 - 0.5;
+        dp.x *= asp;
+        dp = vec2(cRot * dp.x + sRot * dp.y, -sRot * dp.x + cRot * dp.y);
+        dp.x /= asp;
+        vec2 uv = 0.5 + (dp - uShiftUv) * invZoom;
+        if (min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y)) < 0.007) continue;
+        now[side] += texelFetch(uCurr, at, 0).b;
+        was[side] += textureLod(uPrev, uv, 0.0).b;
+        n[side] += 1.0;
+      }
+    }
+    // At least half a strip, a large relative change AND enough contrast for the jump to show.
+    vec2 score = step(vec2(32.0), n) * (now - was) / max(vec2(1.0), max(0.09 * n, max(now, was)));
+    o = max(vec4(0.0), vec4(score.x, -score.x, score.y, -score.y));
+    return;
+  }
   float sumL2 = 0.0, sumHF2 = 0.0, sumFine2 = 0.0, count = 0.0;
   for (int iy = 0; iy < 16; iy++) {
     for (int ix = 0; ix < 16; ix++) {

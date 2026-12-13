@@ -5,7 +5,7 @@ import { collars, rims, scene, ribOf } from './pattern.js';
 import { printOf, voronoiOutlineOf } from './prints.js';
 import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
 import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, KAGOME } from './weaving.js';
-import { framesOf, commasEuclid } from './commas.js';
+import { framesOf, fixedEuclidFigures } from './commas.js';
 import { chartGeom } from './chart.js';
 import { keyOf } from './tree.js';
 
@@ -387,7 +387,7 @@ export function createSceneHelper(deps) {
     }
     let sc;
     if (m.kind === 'E' && m.euclid) {
-      euclidCommas = commasEuclid(m.st, deps.styleOf());
+      euclidCommas = fixedEuclidFigures(m.st, deps.styleOf());
       frames = euclidCommas.frames;
       // Extended Euclidean scene ALREADY merges corners & o's center into raw.cones and keeps band rims in raw.rims!
       sc = raw;

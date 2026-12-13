@@ -87,7 +87,7 @@ export function createSkipLogger(deps = {}) {
 
   let episodeStartMs = now(), episodeStartPerfMs = perfNow(), episodeStartHash = safeGetAddressHash();
   let currentView = null, currentUiState = null, flushTimer = null, idleTimer = null, visitTimer = null, periodicTimer = null;
-  let visitLoggedForView = false, hasUiEventInEpisode = false, prevViewSnapshot = null;
+  let visitLoggedForView = false, hasUiEventInEpisode = false, hasPlayControl = false, prevViewSnapshot = null;
   let episodeZoomStart = null, episodeZoomMin = null, episodeZoomMax = null, episodeZoomEnd = null, paintStartStrokes = 0;
   let sameViewAnomOnlyBursts = 0, sameViewGhostOnlyBursts = 0, consecutiveSmoothPeriodic = 0;
   let cachedDevice = null, uaHints = null, openSwipe = null, episodeTierMin = null, episodeTierMax = null;
@@ -677,7 +677,7 @@ export function createSkipLogger(deps = {}) {
     epGhostCopies = 1; epShutterCoveredPct = 100; epGhostLastSerial = lastReportedGhostSerial;
     epGhostBaseFrames = Math.max(0, Math.round(Number(snapshotFidelity()?.ghost?.ghostFrames) || 0));
     episodeViewSwitchMs = episodeLongTasks = episodeMaxLongTaskMs = episodeJsErrors = episodeNoopClicks = 0;
-    episodeFirstInteractionMs = episodeTabReturnMs = null; hasUiEventInEpisode = false;
+    episodeFirstInteractionMs = episodeTabReturnMs = null; hasUiEventInEpisode = hasPlayControl = false;
     episodeZoomStart = episodeZoomMin = episodeZoomMax = episodeZoomEnd = readCurrentZoom(vNow.zoom);
     paintStartStrokes = Number(tryCall(deps.getPaintState)?.strokes) || 0;
     resetGpuEpisodeStats();
@@ -869,6 +869,7 @@ export function createSkipLogger(deps = {}) {
       actions, swipes: swipesOut, view, framePhase: fpFlush, fid, prevView: prevViewSnapshot, frames: deltaFrames, reason,
     });
     const actionsOut = actions.length > 0 ? actions : (primaryAction ? [primaryAction] : []);
+    if (hasPlayControl) actionsOut.push('play-control');
     const startHash = episodeStartHash || view.url || safeGetAddressHash(), currentHash = safeGetAddressHash() || view.url || startHash;
     const roundedHandoverMax = round2(maxHandoverMs);
 
@@ -1047,6 +1048,14 @@ export function createSkipLogger(deps = {}) {
     scheduleFlush();
     scheduleIdleFlush();
     armPeriodic();
+  }
+
+  // During use ignores play and play-gen: they may represent motion without
+  // input. Keep a real press until this episode flushes, even past the recent
+  // action window. Add it after choosing the primary action, outside replay.
+  function recordPlayControl() {
+    hasUiEventInEpisode = hasPlayControl = true;
+    if (idleTimer === null) scheduleIdleFlush();
   }
 
   function recordEvent(op, detail = {}) {
@@ -1252,7 +1261,7 @@ export function createSkipLogger(deps = {}) {
   const getDeviceName = () => deviceName, getDeviceId = () => deviceId, getSessionId = () => sessionId;
 
   return {
-    recordAction, recordEvent, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onPopsChanged, onAnomalyChanged,
+    recordAction, recordEvent, recordPlayControl, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onPopsChanged, onAnomalyChanged,
     recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, onMotionEnd, onViewChange, onSyncReset,
     refreshDevice, tick, sampleGpuMetrics, noteFrameRendered: (gm = null) => { samplePendingLatencies(); if (gm) sampleGpuMetrics(gm); }, flush, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,

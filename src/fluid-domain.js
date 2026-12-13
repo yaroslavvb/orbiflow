@@ -74,8 +74,8 @@ function tidyDistantInto(out, g, flip) {
   out[6] = s * a; out[7] = s * b; out[8] = h;
 }
 import { sigText } from './model.js';
-import { AREA, modelOf } from './flat.js';
-import { modelOfEuclid, FRIEZE_STRIP_SCALE, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclidean.js';
+import { AREA, defaultFlat, modelOf } from './flat.js';
+import { defaultEuclid, modelOfEuclid, FRIEZE_STRIP_SCALE, ROSETTE_FLUID_MAX, ROSETTE_CELL, ROSETTE_VIEW } from './euclidean.js';
 
 /**
  * A rosette (n•, ∗n•; euclidean.js) in the fluid. The group keeps one point and has no translation, so its fluid has
@@ -542,6 +542,19 @@ function pickGenericEuclidUV(syms, e1, e2, frieze) {
     }
   }
   return best;
+}
+
+// A wallpaper's home piece follows its two model translations as the hand
+// reshapes it. Re-scoring the four fluid samples at every Length can switch
+// the winner, moving every scroll at once. Keep the opening choice for the
+// piece while leaving the fluid's own sample (uv0) alone.
+const wallpaperPoints = new Map();
+function wallpaperPoint(key, syms) {
+  if (!wallpaperPoints.has(key)) {
+    const home = key ? modelOfEuclid(defaultEuclid(key)) : modelOf(defaultFlat());
+    wallpaperPoints.set(key, pickGenericEuclidUV(syms, home.v1, home.v2, false));
+  }
+  return wallpaperPoints.get(key);
 }
 
 /**
@@ -1264,6 +1277,7 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
         area,
         splatRadius: frieze ? 0.14 : Math.max(0.09, Math.min(0.16, 0.14 * Math.sqrt(AREA / Math.max(0.5, area)))),
         syms, uv0: pickGenericEuclidUV(syms, e1, e2, frieze),
+        ...(model.st.dim > 0 ? { pieceUV: wallpaperPoint(em.key, syms) } : {}),
       };
     }
 
@@ -1280,18 +1294,17 @@ function buildBaseDomain(model, forScrolls = false, frame = null) {
       const g11 = Math.round((-fm.v1[1] * lat.e2[0] + fm.v1[0] * lat.e2[1]) / rawDet);
       if (Math.abs(g00 * g11 - g01 * g10) === 1) gaussU = [g00, g01, g10, g11];
     }
-    let uv0;
-    if (frame) {
-      // The saved point uses fm.v1 and fm.v2. Apply the inverse integer
-      // change of basis to put it in the current reduced cell.
-      const [a, b, c, d] = gaussU, det = a * d - b * c;
-      const wrap = t => t - Math.floor(t);
-      uv0 = [wrap((d * frame[0] - b * frame[1]) / det), wrap((a * frame[1] - c * frame[0]) / det)];
-    } else uv0 = pickGenericEuclidUV(syms, lat.e1, lat.e2, false);
+    // A change of the shortest two vectors (including the tie at the
+    // square) must not change the home copy, with or without a saved Cut.
+    // Keep whole translations: a different copy can have a different time.
+    const [u, v] = frame || wallpaperPoint(null, syms);
+    const [a, b, c, d] = gaussU, det = a * d - b * c;
+    const pieceUV = [(d * u - b * v) / det, (a * v - c * u) / det];
+    const uv0 = frame ? pieceUV.map(t => t - Math.floor(t)) : pickGenericEuclidUV(syms, lat.e1, lat.e2, false);
     return {
       kind: 'E', key, frieze: false, stripHalf: 0, e1: lat.e1, e2: lat.e2, inv: lat.inv,
       Ginv: euclidGinv(lat.inv),
-      area: AREA, splatRadius: 0.14, syms, uv0,
+      area: AREA, splatRadius: 0.14, syms, uv0, pieceUV,
       ...(frame ? { scrollAngle: frame[2] } : {}),
       gaussU, gaussPair: Array.isArray(model.st.pair) ? model.st.pair.join(',') : '',
     };

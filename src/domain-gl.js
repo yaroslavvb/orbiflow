@@ -544,6 +544,14 @@ export function packDomainWalls(domain, outBuf = null) {
   return { buf, wallCount: count, inradiusCosh };
 }
 
+// In the flat plane the direct slider draw caps the ribbon in CSS pixels
+// at unit zoom. Bake the same width, even when the pane is narrow. A
+// resize changes that cap in pattern units, a camera move or zoom does not.
+function ribbonBaseScale(opts) {
+  return opts.kind === 'E' && (opts.chart === 'plane' || opts.chart === 'disc') && opts.printKind === 'chain' && opts.scaleE > 0
+    ? opts.scaleE / (opts.zoom || 1) : undefined;
+}
+
 function patternFingerprint(opts) {
   if (!opts) return '';
   const parts = [];
@@ -552,6 +560,8 @@ function patternFingerprint(opts) {
   if (opts.gap !== undefined) parts.push('g:' + Number(opts.gap).toFixed(4));
   if (opts.levelGap) parts.push('lg:' + Number(opts.levelGap).toFixed(4));
   if (opts.ribbon) parts.push('r:' + Number(opts.ribbon).toFixed(4));
+  const base = ribbonBaseScale(opts);
+  if (base) parts.push('cap:' + base.toFixed(4));
   if (opts.collar && opts.collar.length) {
     let cs = '';
     for (let i = 0; i < opts.collar.length; i++) {
@@ -912,6 +922,7 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
       cy: 0.5 * bakeSize,
       Rpx: 0.5 * bakeSize,
       scaleE: bakeScaleE,
+      ribbonBaseScale: ribbonBaseScale(opts),
       zoom: 1,
       kind: 'E',
       chart: 'disc',

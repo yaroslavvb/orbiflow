@@ -668,9 +668,15 @@ export function createFluidLoop(deps) {
       lastDomainKeyChangeFrame = stepFrame;
     }
 
+    // Ripples on a lattice or a tube only need the new analytic sites.
+    // Waiting for the simulation's upload slot held the old lengths for
+    // seven steps, then applied the whole change in one frame. General
+    // hyperbolic pieces still need a wall search and a walk of the copies.
+    const directWaves = isWaves() && (m.kind === 'E' || (m.kind === 'H' && m.st.elementary));
     if (
       !force &&
       preserve &&
+      !directWaves &&
       flag('fluid.deferSliderDomain') &&
       fluidDomain &&
       fluidDomain.kind === m.kind &&
@@ -683,7 +689,9 @@ export function createFluidLoop(deps) {
           pendingOldPicToDom = oldPicToDom || captureOldPicToDom();
           deferredDomainPending = true;
         }
-        if (!slackQueued && (sinceRebuild >= SLIDER_SLACK_STRIDE || sinceChange >= 1)) {
+        // Start the next Ripples search as soon as the previous one is
+        // done. It has no simulation texture to upload between searches.
+        if (!slackQueued && (isWaves() || sinceRebuild >= SLIDER_SLACK_STRIDE || sinceChange >= 1)) {
           scheduleSliderSlack();
         }
         return fluidDomain;

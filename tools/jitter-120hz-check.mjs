@@ -210,7 +210,9 @@ try {
   });
 
   async function scrubActive(label, selector) {
-    const sl = page.locator(selector).first();
+    // Multiple cuts can have cards in the DOM. Scrub the active card,
+    // even when an earlier, hidden card has sliders with the same prefix.
+    const sl = page.locator(selector + ':visible:enabled').first();
     await sl.scrollIntoViewIfNeeded();
     await page.waitForTimeout(100);
     const b = await sl.boundingBox();

@@ -49,7 +49,8 @@ const SLID_BEND = 0.1;      // scroll's own outline, stretched and slid (under a
 const FADES = 6;            // how many strengths a dot can have
 const WALK_PAD = 140;       // the copies are walked this far beyond the picture's edge, and down to WALK_LEAST of the least
 const WALK_LEAST = 0.7;     // size drawn, so that the walk need not be made again until the picture has moved by REWALK_PX
-const REWALK_PX = 70;
+const REWALK_PX = WALK_PAD / 2;
+const walkPad = (r, span, scale, side) => r * scale + WALK_PAD + Math.min(1.5 * side, 2 * (span || 0) * scale);
 const CUT_ROOM = 1.4;       // where the walk stopped at MOST, dots are gone by this many times the largest size it left out
 const AUDIT_PX = 2.5;       // a copy this large that one walk has and the next has not, in the picture, is counted (state().pops)
 // At distance d on the Poincaré disc the local scale can grow by exp(d).
@@ -454,6 +455,22 @@ export function createClocksView(deps) {
       if (!again && kind === 'H' && walked.ref && deps.cameraTravel) {
         const travel = deps.cameraTravel();
         again = disc.chart === 'disc' && travel[8] >= DISC_REWALK_Z;
+        // In the half-plane a drag translates and scales the picture.
+        // A short trip of the centre can bring in an entire strip at one
+        // edge. Map the new viewport back to the previous walk. Its
+        // corners bound every side under the affine half-plane drag.
+        if (walked.corners) {
+          const back = invIso('H', travel);
+          for (const p of walked.corners) {
+            if (!C.put(back, p, w3)) { again = true; break; }
+            // The margin narrows towards the horizon. Leave half for the next step.
+            const pad = 0.5 * walkPad(set.r, set.span, w3[2], Math.max(W, H));
+            if (w3[0] < -pad || w3[0] > W + pad || w3[1] < -pad || w3[1] > H + pad) {
+              again = true;
+              break;
+            }
+          }
+        }
         if (!again) {
           const at = apply3(walked.toPic, walked.ref);
           const screen = disc.toScreen(onH(apply3(travel, at)));
@@ -476,7 +493,7 @@ export function createClocksView(deps) {
           // inside: on a surface of handles a tile is as wide as the picture, and copies in plain sight were left
           // out until the picture had moved, and came in at once. Twice the span at the size things have at this
           // copy, since the chart may show the next one larger; and never more than the picture is wide and half)
-          const pad = px + WALK_PAD + Math.min(1.5 * Math.max(W, H), 2 * (set.span || 0) * w3[2]);
+          const pad = walkPad(set.r, set.span, w3[2], Math.max(W, H));
           if (C.period) { if (!(sy > -pad && sy < H + pad)) return 0; } else if (!(sx > -pad && sx < W + pad && sy > -pad && sy < H + pad)) return 0;
           // (a chart that winds the plane round, as a frieze's ring does, shows many copies at one place: one of them is drawn)
           const spot = Math.round(sx * 2) * 65536 + Math.round(sy * 2);
@@ -501,6 +518,15 @@ export function createClocksView(deps) {
         const was = walked, list = clockCopies(set, wanted, seed, MOST, kind === 'H' ? neighbourhood : null);
         const cam = kind === 'H' && deps.cameraMark ? deps.cameraMark() : null;
         walked = { stand, set, ref, list, chartKey, cut: list.cut ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
+        if (kind === 'H' && disc.chart === 'uhp') {
+          // The horizon itself has no finite inverse. Step just inside
+          // the chart, past the v = .004 numerical limit of unproject.
+          const G = disc.hypGeom(), bottom = Math.min(H, G.y0 - 0.005 * G.S);
+          walked.corners = was?.stand === stand && was.corners ? was.corners : [
+            disc.toPoint(0, 0).p, disc.toPoint(W, 0).p,
+            disc.toPoint(0, bottom).p, disc.toPoint(W, bottom).p,
+          ];
+        }
         // -- the audit: a copy large enough to see, inside the picture, that one walk has and the other has not,
         // came or went at once. Counted, and told to the page's meter of pops.
         //

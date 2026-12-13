@@ -704,11 +704,15 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
   const { st, geo } = model, out = {}, hold = Math.min(opts.own === undefined ? OWN : opts.own, overlap);
   // (for the tests. raw: the rim as measured, its corners not rounded; everything: no tile is dropped from the walk)
   const raw = !!opts.raw, everything = !!opts.everything, fast = !!opts.fast, deeps = deepCuts(model);
-  const rmax = fast ? Math.min(RMAX, 2.8) : RMAX, tmax = fast ? Math.tanh(rmax) : Math.tanh(RMAX), STEP = fast ? 0.65 : 0.4;
+  // A slider may search in larger batches and bound the foreground work
+  // while the worker runs. Keep its rays, reach and rounding identical. At
+  // 3333's short neck the old 24-ray ring moved by 0.30 at a corner on
+  // release, even when every one of those rays had found the right wall.
+  const coarse = fast && !opts.slider;
+  const rmax = coarse ? Math.min(RMAX, 2.8) : RMAX, tmax = Math.tanh(rmax), STEP = fast ? 0.65 : 0.4;
   const maxLooked = fast ? 2500 : 40000;
-  const ringTarget = fast ? 24 : RING;
-  const bandN = fast ? 24 : BAND;
-  const ringFor = (p) => (fast && p > 24 ? p * Math.max(1, Math.floor(48 / p)) : ringCount(p, ringTarget));
+  const bandN = coarse ? 24 : BAND;
+  const ringFor = (p) => (coarse && p > 24 ? p * Math.max(1, Math.floor(48 / p)) : ringCount(p, coarse ? 24 : RING));
   const make = opts.make || null;
   if (st.elementary) {
     // Elementary 2-funnel cylinder / 1-funnel tubes: periodic ribbon along the closed waist geodesic
@@ -960,7 +964,7 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
    */
   const soften = (rs, v) => {
     if (raw || !(v > 0)) return rs;
-    return softenArr(rs, v, fast);
+    return softenArr(rs, v, coarse);
   };
   const INV_TAU = 1 / (2 * Math.PI);
   const binOfVec = (cx, cy) => {

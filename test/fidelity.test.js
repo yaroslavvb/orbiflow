@@ -2423,7 +2423,8 @@ test('ghostWindowMax preserves earlier ghostFrames on >1024-frame episodes and i
     const o = i * 4;
     statsBuf[o] = by === 0 ? 200 : 100;
     statsBuf[o + 1] = 50;
-    statsBuf[o + 2] = by === 0 ? 10 : (by === 3 ? 60 : 30);
+    // Row three is at the top of the WebGL image. Keep the upper edge softer.
+    statsBuf[o + 2] = by === 3 ? 10 : (by === 0 ? 60 : 30);
     statsBuf[o + 3] = 20;
   }
   now += 16;

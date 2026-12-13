@@ -884,3 +884,50 @@ test('the disc walk keeps a margin across successive fast swipes, even when the 
     }
   }
 });
+
+test('an upper half-plane swipe keeps the approaching edge inside the previous Clocks walk', async t => {
+  const { decode, shift, settle } = await import('../src/model.js');
+  const { pick } = await import('../tools/lib/devices.mjs');
+  const { createClocksView } = await import('../src/clocks-view.js');
+  const { chartGeom, project, unproject, uhpBorelMotion } = await import('../src/chart.js');
+  const { rot } = await import('../src/hyp.js');
+  const saved = globalThis.requestAnimationFrame;
+  t.after(() => { if (saved === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = saved; });
+  globalThis.requestAnimationFrame = () => 1;
+  const ctx = { setTransform() {}, clearRect() {}, beginPath() {}, fill() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {} };
+  for (const { id, viewport, touch } of pick('pixel-10,pixel-9,laptop')) {
+    const W = viewport.width, H = touch ? W : viewport.height;
+    for (const hash of ['k=3333&p=01a.a23&c=2.63392_0_0', 'k=*238', 'k=23i']) {
+      const m = decode(hash), base = baseFluidDomain(m);
+      const angle = id === 'pixel-9' ? 0.47 : 0;
+      const G = chartGeom('uhp', W, H, angle);
+      const disc = {
+        chart: 'uhp', uhpAngle: angle, rect: () => ({ width: W, height: H }), hypGeom: () => G,
+        toScreen: p => project(G, p), toPoint: (x, y) => unproject(G, x, y),
+      };
+      let travel = rot(0), walks = 0;
+      const view = createClocksView({
+        canvas: { getContext: () => ctx }, getModel: () => m, getBase: () => base, getPlan: () => null,
+        getDisc: () => disc, foldedToPiece: () => picToDomMatrix(m, base).M,
+        cameraTravel: () => travel,
+        cameraMark: () => { walks++; const M = travel; travel = rot(0); return { M, serial: 1 }; },
+      });
+      view.setOn(true);
+      view.sync();
+      const move = step => { shift(m, step); settle(m); travel = mul3(step, travel); view.sync(); };
+      // The first two motions approximate the compound moves at frames 38
+      // and 158 of 11063. Repeat on the other edge and return to the start.
+      for (const sign of [-1, 1]) for (const [dx, scale] of [[0.255, 0.606], [0.778, 0.64]]) {
+        const n = Math.ceil(W / 150), motion = uhpBorelMotion(angle, [0, 1], [sign * dx, scale]);
+        for (const dir of [1, -1]) for (let i = 0; i < n; i++) move(motion.part(dir / n));
+      }
+      const s = view.state(), label = id + ' ' + hash;
+      assert.ok(s.drawn > 0 && s.dots > 0 && walks > 1, label);
+      assert.equal(s.pops, 0, label);
+      assert.equal(s.lost, 0, label);
+      const before = walks;
+      for (let i = 0; i < 12; i++) move(uhpBorelMotion(angle, [0, 1], [1 / G.S, 1]).S);
+      assert.ok(walks - before <= 1, label + ' reuses the walk on slow pans');
+    }
+  }
+});

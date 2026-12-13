@@ -4,8 +4,8 @@ import { viewFamily, viewRows, viewsHead } from './views-note.js';
 import { CHARTS, CHART_NAMES, defaultUhpAngle, uhpBorelMotion } from './chart.js';
 import { SPHERE_CHARTS, SPHERE_CHART_NAMES, sphereSubtype, sphereChartsFor, normSphereChart } from './sphere-chart.js';
 import { euclidSubtype, euclidChartsFor, nextEuclidChart, euclidChartName, euclidChartNext } from './euclid-chart.js';
-import { apply, rot, mcross, footOn, ORIGIN } from './hyp.js';
-import { cusped, funnelled, closedLines, alongFunnel } from './tree.js';
+import { apply, rot, mcross, footOn, ORIGIN, inv, straightStep } from './hyp.js';
+import { cusped, funnelled, funnelAt, closedLines, alongFunnel } from './tree.js';
 import { encode, shift, settle, refreshView, funnelDepth, FUNNEL_DEPTH_MAX } from './model.js';
 import { scene } from './pattern.js';
 import { weave, linesOf } from './weave.js';
@@ -374,6 +374,18 @@ export const isAimedModel = (model) => !!model && model.kind === 'H' && !!model.
 const uvAt = (A, p) => { const c = Math.cos(A), sn = Math.sin(A), den = p[2] - (sn * p[0] + c * p[1]); return den > 1e-12 ? [(c * p[0] - sn * p[1]) / den, 1 / den] : null; };
 /** The motion that keeps that point of the rim and takes a to b (points of the plane), as a step for moveStep; null if there is none. */
 export const aimedStep = (a, b, A) => uhpBorelMotion(A, uvAt(A, a), uvAt(A, b));
+
+// When the centre would leave the allowed part of an open funnel, keep the
+// component of the drag along its cuff. Project the proposed centre onto the
+// curve at the depth limit, then use the same free or aimed motion as the hand.
+export function funnelDragStep(m, step, home, angle = null) {
+  if (!step || !funnelled(m.st)) return step;
+  const f = funnelAt(m.geo, apply(inv(step.S), ORIGIN));
+  if (!f || f.depth <= FUNNEL_DEPTH_MAX) return step;
+  const c = Math.cosh(FUNNEL_DEPTH_MAX), s = Math.sinh(FUNNEL_DEPTH_MAX);
+  const at = f.foot.map((x, i) => c * x - s * f.n[i]);
+  return angle == null ? straightStep(home, at, ORIGIN) : aimedStep(at, ORIGIN, angle);
+}
 
 export function createFunnelAim(deps) {
   const aim = { top: false, bot: false, loose: false, travel: 0, turns: 0 };

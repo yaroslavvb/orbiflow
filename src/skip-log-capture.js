@@ -419,7 +419,7 @@ export function createGestureCaptureController({
     pushTrace(formatSlideStep(b, getEpisodeStartMs()));
   }
 
-  function attachGestureCapture({ patternEl = null, getPatternRect = null, surfaceEl = null, cardsEl = null, isPainting = null } = {}) {
+  function attachGestureCapture({ patternEl = null, getPatternRect = null, surfaceEl = null, getSurfaceRect = null, cardsEl = null, isPainting = null } = {}) {
     bindWindowNoop();
     const activePointers = new Map();
     const lastSliderVal = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
@@ -427,11 +427,11 @@ export function createGestureCaptureController({
     const bindPointerTarget = (el, targetKind) => {
       if (!el || typeof el.addEventListener !== 'function') return;
       let cachedRect = null;
-      // The pattern has already refreshed its bounds for the gesture. Share its
-      // coordinates, including page scrolls, without measuring the canvas twice.
-      const getRect = targetKind === 'pattern' && getPatternRect ? getPatternRect
-        : () => cachedRect || (cachedRect = typeof el.getBoundingClientRect === 'function'
-        ? el.getBoundingClientRect() : { left: 0, top: 0, width: el.clientWidth || 1, height: el.clientHeight || 1 });
+      // Share each renderer's bounds (including its scroll and resize
+      // invalidations) instead of measuring the same canvas again.
+      const sharedRect = targetKind === 'pattern' ? getPatternRect : getSurfaceRect;
+      const getRect = sharedRect || (() => cachedRect || (cachedRect = typeof el.getBoundingClientRect === 'function'
+        ? el.getBoundingClientRect() : { left: 0, top: 0, width: el.clientWidth || 1, height: el.clientHeight || 1 }));
       const invalidateRect = () => { cachedRect = null; };
       let resizeObserver = null;
       if (typeof ResizeObserver === 'function') { try { resizeObserver = new ResizeObserver(invalidateRect); resizeObserver.observe(el); } catch { resizeObserver = null; } }

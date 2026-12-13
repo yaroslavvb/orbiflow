@@ -5,11 +5,11 @@ import { linkProgram } from './gl-utils.js';
 
 const DS_SIZE = 64;
 const BLK_SIZE = 4;
-const PBO_BYTES = BLK_SIZE * BLK_SIZE * 4;
+const PBO_BYTES = BLK_SIZE * (BLK_SIZE + 1) * 4; // UHP uses one extra row for changes at the two edges
 
 const safeGetParam = (gl, pname) => { try { return gl.getParameter(pname); } catch { return undefined; } };
 
-function makeTexFbo(gl, size) {
+function makeTexFbo(gl, size, height = size) {
   const tex = gl.createTexture();
   if (!tex) return null;
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -17,7 +17,7 @@ function makeTexFbo(gl, size) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   const fbo = gl.createFramebuffer();
   if (!fbo) { gl.deleteTexture(tex); return null; }
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -55,19 +55,19 @@ export function createFidelityGL({
   let nextPboSeq = 1, redKickCount = 0, dsWriteSlot = 0, prevValid = false, hasMaxBlend = false, lastSampleAt = -Infinity;
   const readBuf = new Uint8Array(PBO_BYTES), statsReadBuf = new Uint8Array(PBO_BYTES);
 
-  const batch = { count: 0, epoch: 0, speedPx: 0, flowPx: 0, zooming: false, moving: false, sliding: false, shuttering: false, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false };
+  const batch = { count: 0, epoch: 0, speedPx: 0, flowPx: 0, zooming: false, moving: false, sliding: false, shuttering: false, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false, isUhPlane: false };
 
   function resetBatch(epoch = getEpoch()) {
     batch.count = 0; batch.epoch = epoch; batch.speedPx = 0; batch.flowPx = 0;
     batch.zooming = false; batch.moving = false; batch.sliding = false; batch.shuttering = false;
-    batch.hint = ''; batch.ppt = null; batch.discMask = null; batch.aspect = 1; batch.isHyperbolicDisc = false;
+    batch.hint = ''; batch.ppt = null; batch.discMask = null; batch.aspect = 1; batch.isHyperbolicDisc = false; batch.isUhPlane = false;
   }
 
   const snapshotBatchMeta = () => ({
     epoch: batch.epoch, speedPx: batch.speedPx, flowPx: batch.flowPx,
     zooming: batch.zooming, moving: batch.moving, sliding: batch.sliding, shuttering: batch.shuttering,
     causeHint: batch.hint || 'visual-jump', ppt: batch.ppt, discMask: batch.discMask,
-    aspect: batch.aspect, isHyperbolicDisc: batch.isHyperbolicDisc,
+    aspect: batch.aspect, isHyperbolicDisc: batch.isHyperbolicDisc, isUhPlane: batch.isUhPlane,
   });
 
   function deleteTarget(g, t) {
@@ -154,7 +154,7 @@ export function createFidelityGL({
     if (statsProg) statsLocCurr = gl.getUniformLocation(statsProg, 'uCurr');
 
     dsSlots[0] = makeTexFbo(gl, DS_SIZE); dsSlots[1] = makeTexFbo(gl, DS_SIZE);
-    redTarget = makeTexFbo(gl, BLK_SIZE);
+    redTarget = makeTexFbo(gl, BLK_SIZE, BLK_SIZE + 1);
     if (statsProg) statsTarget = makeTexFbo(gl, BLK_SIZE);
     if (!dsSlots[0] || !dsSlots[1] || !redTarget || (statsProg && !statsTarget)
       || !allocPboPair(gl, redQ) || (statsProg && !allocPboPair(gl, statsQ))) {
@@ -178,7 +178,7 @@ export function createFidelityGL({
     if (q.pending[slot]) return false;
     g.bindFramebuffer(g.FRAMEBUFFER, fbo);
     g.bindBuffer(g.PIXEL_PACK_BUFFER, q.pbos[slot]);
-    g.readPixels(0, 0, BLK_SIZE, BLK_SIZE, g.RGBA, g.UNSIGNED_BYTE, 0);
+    g.readPixels(0, 0, BLK_SIZE, q === redQ && meta.isUhPlane ? BLK_SIZE + 1 : BLK_SIZE, g.RGBA, g.UNSIGNED_BYTE, 0);
     g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
     q.syncs[slot] = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
     q.pending[slot] = true;
@@ -270,11 +270,12 @@ export function createFidelityGL({
       const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0;
       const curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
       const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curSliding = Boolean(opts.sliding), curShuttering = Boolean(opts.shuttering);
+      const isUhPlane = !!opts.isUhPlane;
       const maxBatchFrames = Number.isFinite(opts.maxBatchFrames) ? Math.max(1, Math.min(32, Math.round(opts.maxBatchFrames))) : 4;
       const pboOpts = { flush: opts.flushReadback ? true : (opts.flushPbo !== false), skipStats: Boolean(opts.skipStats) };
 
       if (deferReadback && batch.count > 0 && (
-        curMoving !== batch.moving || curSliding !== batch.sliding || curShuttering !== batch.shuttering || curZooming !== batch.zooming
+        isUhPlane !== batch.isUhPlane || curMoving !== batch.moving || curSliding !== batch.sliding || curShuttering !== batch.shuttering || curZooming !== batch.zooming
         || (Math.abs(curSpeed - batch.speedPx) > 64 && batch.count >= 4) || Boolean(activeHint) || batch.epoch !== curEpoch
       )) {
         if (batch.epoch === curEpoch && !redQ.pending[redQ.writeSlot]) submitRedToPbo(g, snapshotBatchMeta(), prevIdx, pboOpts);
@@ -298,11 +299,11 @@ export function createFidelityGL({
           batch.zooming = curZooming; batch.moving = curMoving; batch.sliding = curSliding; batch.shuttering = curShuttering;
           batch.hint = activeHint;
         }
-        batch.ppt = curPpt; batch.discMask = curDiscMask; batch.aspect = curAspect; batch.isHyperbolicDisc = curIsHypDisc;
+        batch.ppt = curPpt; batch.discMask = curDiscMask; batch.aspect = curAspect; batch.isHyperbolicDisc = curIsHypDisc; batch.isUhPlane = isUhPlane;
       }
 
       g.bindFramebuffer(g.FRAMEBUFFER, redTarget.fbo);
-      g.viewport(0, 0, BLK_SIZE, BLK_SIZE);
+      g.viewport(0, 0, BLK_SIZE, isUhPlane ? BLK_SIZE + 1 : BLK_SIZE);
       g.useProgram(redProg);
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, currTarget.tex); g.uniform1i(redLocCurr, 0);
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, prevTarget.tex); g.uniform1i(redLocPrev, 1);
@@ -327,7 +328,7 @@ export function createFidelityGL({
         submitRedToPbo(g, {
           epoch: curEpoch, speedPx: curSpeed, flowPx: curFlowPx, zooming: curZooming, moving: curMoving,
           sliding: curSliding, shuttering: curShuttering, causeHint: activeHint || 'visual-jump',
-          ppt: curPpt, discMask: curDiscMask, aspect: curAspect, isHyperbolicDisc: curIsHypDisc,
+          ppt: curPpt, discMask: curDiscMask, aspect: curAspect, isHyperbolicDisc: curIsHypDisc, isUhPlane,
         }, currIdx);
       } else {
         const shouldKick = !hasMaxBlend || (!opts.deferKick && (batch.count >= maxBatchFrames || Boolean(activeHint))) || Boolean(opts.flushReadback);

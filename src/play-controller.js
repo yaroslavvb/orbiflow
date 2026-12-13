@@ -5,6 +5,8 @@ import { PEIRCE_PERIOD } from './sphere-chart.js';
 import { RING_KAPPA } from './euclid-chart.js';
 import { leadUpright, lapOf, PLAY_RISE_MS, slideTime, approachTime, approachFraction } from './play.js';
 import { createPlayMotion } from './play-motion.js';
+import { rodrigues } from './sphere.js';
+import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { uprightLine, UPRIGHT, frameOn } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { PATH0, normPath, isOwnPath, pathCan, applyPath, dirTicks } from './play-path.js';
@@ -749,12 +751,52 @@ export function createPlayController(deps) {
     }
   }
 
+  // A line's steps depend on the heading and distance alone. Use the loop's spare
+  // time after the first tick to lay out the rest of the acceleration and the one
+  // step repeated at speed. A new line always replaces its frame, axis or vector.
+  // Store no image or absolute pose: the hand and the live print still go first.
+  function preparedStep(q, m, by, ring) {
+    if (!deps.deferPlay || q.coast || q.resync || q.blend || q.blocked) return null;
+    const plan = q.plan;
+    if (plan && plan.m === m && plan.F === q.F && plan.Fi === q.Fi && plan.t === q.t && plan.axis === q.axis &&
+        plan.spin === q.spin && plan.pan === q.pan && plan.ring === ring && plan.dt === q.lastMs && plan.v === q.v) {
+      const step = plan.steps.get(by);
+      if (step) { q.prepared++; return step; }
+    }
+    if (!q.preparing) {
+      q.preparing = true;
+      deps.deferPlay(() => {
+        q.preparing = false;
+        if (play !== q || m !== deps.getModel() || q.coast || q.resync || q.blend || q.lead || q.blocked) return;
+        const { F, Fi, t, axis, spin, pan, lastMs: dt, v } = q;
+        const steps = new Map(), ring = inRing();
+        const add = (ms) => {
+          const d = (v * ms) / 1000;
+          if (m.kind === 'H') {
+            const S = mul(F, mul(tx(d), Fi));
+            steps.set(d, { S, psu: so21StepToPSU(S) });
+          } else if (m.kind === 'S' && !pan) {
+            steps.set(d, { rotation: rodrigues(axis[0] * d, axis[1] * d, axis[2] * d) });
+          } else if (spin) steps.set(d, { rotation: [Math.cos(d), Math.sin(d)] });
+          else steps.set(d, { to: ring ? [(t[0] * d) / RING_KAPPA, 0] : [t[0] * d, t[1] * d] });
+        };
+        // Bound the preparation even for a synthetic clock with tiny intervals.
+        for (let r = q.rise, i = 0; r < PLAY_RISE_MS && i < 80; r += dt, i++) add(slideTime(r + dt) - slideTime(r));
+        add(dt);
+        q.plan = { m, F, Fi, t, axis, spin, pan, ring, dt, v, steps };
+      });
+    }
+    return null;
+  }
+
   function playStep(q, by) {
     const m = deps.getModel();
     if (!m || m.kind === 'B') return false;
+    const ring = m.kind === 'E' && inRing();
+    const ready = q.kind === 'go' ? preparedStep(q, m, by, ring) : null;
     if (m.kind === 'S') {
-      if (q.kind === 'go' && q.pan) deps.movePattern([0, 0], [q.t[0] * by, q.t[1] * by], true);
-      else deps.turnPattern(q.kind === 'go' ? q.axis : q.p, by);
+      if (q.kind === 'go' && q.pan) deps.movePattern([0, 0], ready?.to || [q.t[0] * by, q.t[1] * by], true);
+      else deps.turnPattern(q.kind === 'go' ? q.axis : q.p, by, false, false, ready?.rotation);
       return true;
     }
     if (m.kind === 'E') {
@@ -762,15 +804,18 @@ export function createPlayController(deps) {
       else if (q.spin) {
         const c = 0.5 * ROSETTE_CELL;
         const V = m.st.view;
-        deps.turnPattern([V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1], by, true);
-      } else if (inRing()) {
-        deps.movePattern([0, 0], [(q.t[0] * by) / RING_KAPPA, 0], true);
+        deps.turnPattern([V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1], by, true, false, ready?.rotation);
       } else {
-        deps.movePattern([0, 0], [q.t[0] * by, q.t[1] * by], true);
+        deps.movePattern([0, 0], ready?.to || (ring ? [(q.t[0] * by) / RING_KAPPA, 0] : [q.t[0] * by, q.t[1] * by]), true);
       }
       return true;
     }
     const before = deps.getGone();
+    if (ready) {
+      ownStep(ready);
+      deps.resetHome();
+      return deps.getGone() !== before;
+    }
     let S = q.kind === 'turn'
       ? turnAbout(q.p, by)
       : q.kind === 'round'
@@ -1236,13 +1281,26 @@ export function createPlayController(deps) {
     deps.onPrintPause?.(printPaused, time);
   }
 
+  // Only the button (including Enter) and Space call this. A link and
+  // automatic restarts also use goOn, but have no hand on the control.
+  function toggleByHand() {
+    const was = isOn();                                                       // (on, and waiting for the pattern to be in sight, too)
+    goOn();
+    if (was !== isOn()) deps.getSkipLog()?.recordPlayControl?.();
+  }
+
   // Sat 12 Dec, 16:25 and 17:24. Space stops the ride first, like Pause.
   // Once at rest it can hold the animation too. Only Play starts them again.
   function pausePattern() {
     if (!canPlay()) return;
     if (play) {
-      if (play.kind === 'go') goOn(false);
-      else stopPlay();
+      if (play.kind === 'go') toggleByHand();
+      else {
+        stopPlay();
+        const sl = deps.getSkipLog();
+        sl?.recordAction('play-gen');
+        sl?.recordPlayControl?.();
+      }
       return;
     }
     if (printPaused || !deps.isAnimatedPrint?.()) return;
@@ -1316,6 +1374,7 @@ export function createPlayController(deps) {
       done: 0,
       until: until > 0 ? until : Infinity,
       rise: 0,
+      prepared: 0,
       v: customV ? speed : goSpeed(),
       customV,
       at: encode(m),
@@ -1362,7 +1421,8 @@ export function createPlayController(deps) {
     const hit = deps.playable(p, unit);
     if (!hit) return false;
     const sl = deps.getSkipLog();
-    if (sl) sl.recordAction('play-gen');
+    sl?.recordAction('play-gen');
+    sl?.recordPlayControl?.();
     deps.clearGlide();
     deps.unslide();
     const disc = deps.getDisc();
@@ -1598,6 +1658,7 @@ export function createPlayController(deps) {
     },
     playSummary: () => (play ? {
       kind: play.kind,
+      prepared: play.prepared || 0,
       done: play.done,
       total: play.total || 0,
       back: !!play.back,
@@ -1636,6 +1697,7 @@ export function createPlayController(deps) {
     prewarmPlay,
     goSpeed,
     goOn,
+    toggleByHand,
     playAt,
     lapFrom,
     relap,

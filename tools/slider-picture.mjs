@@ -1,9 +1,11 @@
 // Render through the actual controls. Rank single-step changes separately at
 // the centre and rim. A maximum is a place to look, not by itself a fault.
 // node tools/slider-picture.mjs --only 3333 --print chain --dense
+// node tools/slider-picture.mjs --euclidean
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { makeModel, parseSignature, encode } from '../src/model.js';
+import { EUCLID_WALLPAPERS } from '../src/euclidean.js';
 import { precoded } from './jets-list.mjs';
 import { contextOf, pick } from './lib/devices.mjs';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
@@ -16,24 +18,35 @@ const arg = (key, fallback) => {
 const opt = { dense: process.argv.includes('--dense'), print: arg('print', '').split(',').filter(Boolean) };
 const src = pathToFileURL(resolve(arg('file','docs/index.html'))).href;
 const wanted = arg('only', '').split(',').filter(Boolean);
+// Include every deformable wallpaper, even when absent from the presets.
+// 2222 keeps its cut separately. Friezes and rosettes have no shape slider.
+const flat = [...EUCLID_WALLPAPERS, '2222'];
+const catalogue = process.argv.includes('--euclidean') ? flat : new Set([...precoded(), ...flat]);
 const { chromium } = await loadPlaywright();
 const browser = await chromium.launch({executablePath: resolveChromeBin()});
 let failures = 0, runs = 0;
 try {
-  for (const sig of wanted.length ? wanted : precoded()) {
+  for (const sig of wanted.length ? wanted : catalogue) {
     const model = makeModel(parseSignature(sig));
-    if (model.kind !== 'H' || !Object.keys(model.st.cuts || {}).length) continue;
-    let v = 0;
-    for (const cut of Object.values(model.st.cuts)) cut.vis = ++v;
+    const plane = model.kind === 'E';
+    if (plane) {
+      if (model.euclid && !(model.st.dim > 0)) continue;
+      if (!model.euclid) model.st.vis = 1;
+    } else {
+      if (model.kind !== 'H' || !Object.keys(model.st.cuts || {}).length) continue;
+      let v = 0;
+      for (const cut of Object.values(model.st.cuts)) cut.vis = ++v;
+    }
     const page = await browser.newPage(contextOf(pick(arg('device','laptop'))[0]));
     page.on('pageerror', err => { failures++; console.error(sig,err.message); });
     try {
       await page.addInitScript(clockInit);
       await page.goto(src+'#'+encode(model)+'&print=chain&marks=0');
-      const rows = await page.evaluate(async ({dense,print}) => {
+      const rows = await page.evaluate(async ({dense,print,plane}) => {
         const api = window.orbiflow, tick = () => window.__gm.step(1000/60);
         for (let i=0;i<12;i++) await tick();
         const ids = [...document.querySelectorAll('.card input[type=range]')].filter(e=>!e.disabled).map(e=>e.id);
+        if (plane && !ids.length) throw Error('no controls on a deformable wallpaper');
         const size = 192;
         const out = document.createElement('canvas');
         out.width = out.height = size;
@@ -52,8 +65,11 @@ try {
         }
         const band = [];
         for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
-          const r = Math.hypot(2*(x+.5)/size-1,2*(y+.5)/size-1);
-          band.push(r>.70 ? (r>.98 ? -1 : 1) : 0);
+          const u = 2*(x+.5)/size-1, v = 2*(y+.5)/size-1;
+          // The plane fills the visible canvas. Its outer band includes
+          // all four corners, unlike the annulus on the disc.
+          const r = plane ? Math.max(Math.abs(u), Math.abs(v)) : Math.hypot(u,v);
+          band.push(r>.70 ? (!plane && r>.98 ? -1 : 1) : 0);
         }
         function delta(a,b) {
           const sum=[0,0], count=[0,0], changed=[0,0];
@@ -105,7 +121,7 @@ try {
           }
         }
         return rows;
-      },opt);
+      },{...opt,plane});
       runs+=rows.length;
       console.log(JSON.stringify({sig,rows}));
     } catch (e) {

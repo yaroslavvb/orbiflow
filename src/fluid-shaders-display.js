@@ -54,7 +54,9 @@ const BEST_CUSP_SEARCH_GLSL = `
     for (int c = 0; c < 4; c++) {
       if (c >= uCuspCount) break;
       vec3 pl = uCuspInv[c] * q;
-      float den = pl.y + pl.z;
+      // On the deep side avoid subtracting two nearly equal float32s:
+      // (z+y)(z-y) = 1+x² on the unit hyperboloid.
+      float den = pl.y < 0.0 ? (1.0 + pl.x * pl.x) / (pl.z - pl.y) : pl.y + pl.z;
       if (den > 1e-6) {
         float y = 1.0 / den, s = log(y);
         if (s > bestS) { bestS = s; bestC = c; bestX = pl.x * y; }
@@ -71,18 +73,25 @@ vec4 sampleDyeCrispRect(sampler2D tex, vec2 uv, vec2 res) {
 }) + `
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
-vec4 sampleCuspTex(sampler2D tex, vec2 uv) {
-  if (uFilter == 1) {
-    float epsY = 0.5 / max(1.0, uCuspDyeSize.y);
-    return clamp(textureLod(tex, vec2(fract(uv.x), clamp(uv.y, epsY, 1.0 - epsY)), 0.0), vec4(0.0), vec4(1.0));
-  }
-  return sampleDyeCrispRect(tex, uv, uCuspDyeSize);
+vec4 sampleCuspTex(sampler2D tex, vec2 uv, float lod) {
+  if (lod <= 0.0 && uFilter == 0) return sampleDyeCrispRect(tex, uv, uCuspDyeSize);
+  vec4 mip = clamp(textureLod(tex, uv, lod), vec4(0.0), vec4(1.0));
+  if (uFilter == 1 || lod >= 0.75) return mip;
+  return mix(sampleDyeCrispRect(tex, uv, uCuspDyeSize), mip, smoothstep(0.0, 0.75, lod));
 }
-vec4 sampleCuspDye(int idx, vec2 uv) {
-  if (idx == 0) return sampleCuspTex(uCuspDye0, uv);
-  if (idx == 1) return sampleCuspTex(uCuspDye1, uv);
-  if (idx == 2) return sampleCuspTex(uCuspDye2, uv);
-  return sampleCuspTex(uCuspDye3, uv);
+vec4 sampleCuspDye(int idx, vec2 uv, float s) {
+  // In (x, s = log y) the metric is exp(-2s) dx² + ds². Compute
+  // the footprint before wrapping x, including across the periodic seam.
+  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
+  float dl = hypPixelLength(pos, uChart, uUhp, uCenter, uRpx, uDpr);
+  float nx = uCuspDyeSize.x * exp(s) * dl;
+  float ny = uCuspDyeSize.y * dl / (uCuspSRange.y - uCuspSRange.x);
+  // Avoid mixing distant heights into a thin horizontal period.
+  float lod = uUseMip > 0.5 ? log2(clamp(nx, 1.0, 8.0 * max(1.0, ny))) : 0.0;
+  if (idx == 0) return sampleCuspTex(uCuspDye0, uv, lod);
+  if (idx == 1) return sampleCuspTex(uCuspDye1, uv, lod);
+  if (idx == 2) return sampleCuspTex(uCuspDye2, uv, lod);
+  return sampleCuspTex(uCuspDye3, uv, lod);
 }
 float gCuspWSum = 0.0;
 float gCuspWCount = 0.0;
@@ -103,7 +112,7 @@ vec4 blendCuspInkH(vec4 base, vec3 q) {
   if (bestS < uCuspSRange.y) {
     float epsY = 0.5 / max(1.0, uCuspDyeSize.y);
     float v = clamp((bestS - uCuspSRange.x) / max(1e-5, uCuspSRange.y - uCuspSRange.x), epsY, 1.0 - epsY);
-    cInk = sampleCuspDye(bestC, vec2(fract(bestX), v)) * smoothstep(uCuspSRange.y, uCuspSRange.y - 0.65, bestS);
+    cInk = sampleCuspDye(bestC, vec2(fract(bestX), v), bestS) * smoothstep(uCuspSRange.y, uCuspSRange.y - 0.65, bestS);
   }
   float w = smoothstep(0.60, 0.95, bestS);
   gCuspWSum += w;
@@ -519,7 +528,7 @@ vec4 sampleDyeClamped(sampler2D tex, vec2 uv, float res, int filt, float mag, fl
   }
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
-float hypConformalLod(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr, vec2 uvDom, vec2 domCenter, vec2 domHalf, float res) {
+float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr) {
   float screenMetric;
   if (chart == 1) {
     screenMetric = 1.0 / max(0.12, uhp.x - pos.y);
@@ -528,10 +537,13 @@ float hypConformalLod(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, flo
     float r2 = min(dot(p, p), 0.9995);
     screenMetric = (chart == 2 ? 1.0 : 2.0) / (max(1e-3, 1.0 - r2) * max(1.0, rpx));
   }
+  return screenMetric / max(0.001, dpr);
+}
+float hypConformalLod(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr, vec2 uvDom, vec2 domCenter, vec2 domHalf, float res) {
+  float metric = hypPixelLength(pos, chart, uhp, center, rpx, dpr);
   vec2 zDom = domCenter + (uvDom * 2.0 - 1.0) * domHalf;
   float domScaleZ = 0.5 * max(1e-4, 1.0 - min(dot(zDom, zDom), 0.9995));
-  float texPerCss = screenMetric * domScaleZ * res / (2.0 * max(1e-3, min(domHalf.x, domHalf.y)));
-  float texPerPhys = texPerCss / max(1.0, dpr);
+  float texPerPhys = metric * domScaleZ * res / (2.0 * max(1e-3, min(domHalf.x, domHalf.y)));
   float maxLod = max(5.5, log2(max(2.0, res)));
   return texPerPhys > 1.0 ? clamp(log2(texPerPhys), 0.0, maxLod) : 0.0;
 }
@@ -936,6 +948,21 @@ vec2 uhpMobApplyF(vec4 m, vec2 z) {
   float nr = m.x * z.x + m.y;
   return vec2((nr * dr + m.x * z.y * di) * invD, z.y * invD);
 }
+// Each tap covers a time interval. Clip that interval to the visible
+// source using its local projected width.
+// The first and middle passes straddle the current pose. The final pass
+// starts there, so its first midpoint is half a spacing away.
+float visibleTap(vec2 p, vec2 prev, int j, vec2 lo) {
+  vec2 span = abs(p - prev);
+  if (j == 0) span *= uApplyRim > 0.5 ? 2.0 : 2.0 / max(1.0, float(uTaps - 1));
+  vec2 dist = min(p - lo, uCssSize - p);
+  vec2 coverage = 0.5 + dist / max(span, vec2(0.001));
+  return clamp(min(coverage.x, coverage.y), 0.0, 1.0);
+}
+vec4 finishFlow(vec4 acc, float wSum, vec2 here) {
+  if (wSum < 1.0) acc += (1.0 - wSum) * sampleLin(here);
+  return encodeOut(acc / max(1.0, wSum));
+}
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
@@ -948,6 +975,7 @@ void main() {
   vec2 uvSrcMax = max(halfSrcPx, srcScale - halfSrcPx);
   vec2 uv0Src = clamp(uv0 * srcScale, halfSrcPx, uvSrcMax);
   vec2 invCss = 1.0 / uCssSize;
+  vec2 prev = cssPos;
   vec4 acc = vec4(0.0);
   if (uChart == 1) {
     vec2 uhp = (cssPos - vec2(uRect.x, uUhp.x)) / uUhp.y;
@@ -961,12 +989,14 @@ void main() {
     for (int j = 0; j < 24; j++) {
       if (j >= uTaps) break;
       vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uhp) * uUhp.y;
-      if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= uUhp.x && posj.y <= uCssSize.y) {
-        acc += sampleLin(clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
-        wSum += 1.0;
+      float weight = visibleTap(posj, prev, j, vec2(0.0, max(0.0, uUhp.x)));
+      prev = posj;
+      if (weight > 0.0) {
+        acc += weight * sampleLin(clamp((max(posj, vec2(0.0, uUhp.x)) * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        wSum += weight;
       }
     }
-    vec4 res = wSum > 0.0 ? encodeOut(acc / wSum) : encodeOut(sampleLin(uv0Src));
+    vec4 res = finishFlow(acc, wSum, uv0Src);
     o = uApplyRim > 0.5 ? res * rimCov : res;
     return;
   }
@@ -978,17 +1008,22 @@ void main() {
   }
   vec2 w = uChart == 2 ? (q / (1.0 + sqrt(max(0.0, 1.0 - r2)))) : q;
   float wSum = 0.0;
+  // An uncropped disc stays inside its source rectangle under every isometry.
+  vec2 inset = min(uRect.xy, uCssSize - uRect.xy);
+  bool cropped = uRect.z > min(inset.x, inset.y);
   for (int j = 0; j < 24; j++) {
     if (j >= uTaps) break;
     vec2 wj = mobiusApplyH(uTapsMat[j], w);
     vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : wj;
     vec2 posj = uRect.xy + pj * uRect.z;
-    if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-      acc += sampleLin(clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
-      wSum += 1.0;
+    float weight = cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0;
+    prev = posj;
+    if (weight > 0.0) {
+      acc += weight * sampleLin(clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
+      wSum += weight;
     }
   }
-  vec4 res = wSum > 0.0 ? encodeOut(acc / wSum) : encodeOut(sampleLin(uv0Src));
+  vec4 res = finishFlow(acc, wSum, uv0Src);
   o = uApplyRim > 0.5 ? res * rimCov : res;
 }`;
 
@@ -1043,7 +1078,7 @@ void main() {` + rimSetupH(false, true) + `
     if (bestS < uCuspSRange.y) {
       float epsY = 0.5 / max(1.0, uCuspDyeSize.y);
       float vCusp = clamp((bestS - uCuspSRange.x) / max(1e-5, uCuspSRange.y - uCuspSRange.x), epsY, 1.0 - epsY);
-      cInk = sampleCuspDye(cIdx, vec2(uCusp, vCusp)) * smoothstep(uCuspSRange.y, uCuspSRange.y - 0.65, bestS);
+      cInk = sampleCuspDye(cIdx, vec2(uCusp, vCusp), bestS) * smoothstep(uCuspSRange.y, uCuspSRange.y - 0.65, bestS);
     }
     float w = smoothstep(0.60, 0.95, bestS);
     gCuspWSum = w;

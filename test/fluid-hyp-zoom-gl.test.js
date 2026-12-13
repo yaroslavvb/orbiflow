@@ -819,3 +819,57 @@ test('tabletHigh hypZoomGL uses simRes=144 and dyeRes=768 by default/scroll, upg
   hz.dispose();
   resetFlags();
 });
+
+test('the fine Jets window stays on the moving surface as its opacity falls', () => {
+  resetFlags();
+  const env = createMockWebGL2(), gl = env.gl;
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const tex = { attach: u => u };
+  for (const [sig, offset] of [['23i', 0], ['22ii', 0.34], ['*642', -0.46]]) {
+    const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
+    const domain = buildFluidDomain(makeModel(parseSignature(sig)));
+    const start = sig === '23i' ? tx(2.03) : rot(-0.78);
+    const opts = { M: start, C: tx(offset), zoom: 2, parentPpt: 4, dt: 0.1, parentVelTex: tex, parentDyeTex: tex };
+    for (let i = 0; i < 10; i++) assert.ok(hz.syncWindow(domain, opts));
+    let blend = hz.blendWeight();
+    for (let i = 1; i <= 12; i++) {
+      // Crossing a wall changes the representative of the camera, never its apparent travel.
+      const camera = mul(start, tx(-0.024 * i));
+      const M = i >= 4 ? mul(domain.walls[0].g, camera) : camera;
+      assert.ok(hz.syncWindow(domain, { M, forceFadeOut: true, dt: 1 / 60 }));
+      const target = tx(-offset - 0.024 * i);
+      assert.ok(hz.childInvC().every((x, j) => Math.abs(x - target[j]) < 1e-8), sig + ' frame ' + i);
+      assert.ok(hz.blendWeight() < blend && hz.blendWeight() > 0);
+      blend = hz.blendWeight();
+    }
+    hz.dispose();
+  }
+});
+
+test('a portrait fullscreen half-plane can shed the square pane and follow Play without filtering each step', () => {
+  resetFlags();
+  const env = createMockWebGL2(), gl = env.gl;
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const tex = { attach: u => u };
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: true });
+  const domain = buildFluidDomain(makeModel(parseSignature('*642')));
+  const opts = { C: tx(0.4), isUhp: true, zoom: 1, parentPpt: 4, parentVelTex: tex, parentDyeTex: tex };
+  hz.syncWindow(domain, { ...opts, wantHalfR: 0.38 });
+  const square = hz.halfR();
+  hz.syncWindow(domain, { ...opts, wantHalfR: 0.26 });
+  const portrait = hz.halfR();
+  assert.ok(portrait >= 0.26 && portrait < 0.8 * square);
+  const draws = () => env.events.drawsByTag.get('HYP_ZOOM_SHIFT_INIT_FS');
+  const init = draws();
+  let anchor = 0;
+  for (let i = 1; i <= 60; i++) {
+    const before = draws();
+    hz.syncWindow(domain, { ...opts, M: tx(0.002 * i), wantHalfR: i % 2 ? 0.25 : 0.26 });
+    if (draws() > before) anchor = i;
+    const expected = tx(-0.4 + 0.002 * (i - anchor));
+    assert.ok(hz.childInvC().every((x, j) => Math.abs(x - expected[j]) < 1e-8), 'lookup frame ' + i);
+    assert.equal(hz.halfR(), portrait);
+  }
+  assert.ok(draws() > init && draws() - init < 60, 'recenter periodically, without a velocity + dye resample each frame');
+  hz.dispose();
+});

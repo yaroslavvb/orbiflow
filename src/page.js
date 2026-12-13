@@ -49,7 +49,7 @@ import { createClocksView } from './clocks-view.js';
 import { marked } from './marks.js';
 import { toyOf, withoutToy } from './toy.js';
 import { PLAY, createPlayController } from './play-controller.js';
-import { createViewsUI, createFunnelAim, AIM, aimedStep, nextChart, nextSphereChart } from './page-views.js';
+import { createViewsUI, createFunnelAim, AIM, aimedStep, funnelDragStep, nextChart, nextSphereChart } from './page-views.js';
 import { createSceneHelper, WEAVE } from './page-scene.js';
 import { createCardsUI, escHtml, triesHtml, wireTryButtons } from './page-cards.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-address.js';
@@ -981,8 +981,8 @@ function stepRingX(dWx, recordTrip = false) {
   disc.carryFlat(dWx, 0); movedAt = performance.now();
   markPatternDirty();
 }
-function rotateFlatAbout(a, px = 0, py = 0) {
-  const c = Math.cos(a), s = Math.sin(a);
+function rotateFlatAbout(a, px = 0, py = 0, rotation = null) {
+  const c = rotation ? rotation[0] : Math.cos(a), s = rotation ? rotation[1] : Math.sin(a);
   const tx = px - c * px + s * py, ty = py - s * px - c * py;
   const R = [c, -s, tx, s, c, ty, 0, 0, 1];
   const at = (q) => [R[0] * q[0] + R[1] * q[1] + tx, R[3] * q[0] + R[4] * q[1] + ty, 1];
@@ -1048,7 +1048,7 @@ function movePattern(from, to, batch = false, anew = false) {
   }
   if (chartKind === 'uhp') {
     const step = uhpBorelMotion(uhpAngle, from, railUhp(from, to));
-    if (step) return moveStep(step, 0, batch);
+    if (step) return moveStep(funnelDragStep(m, step, home, uhpAngle), 0, batch);
     return false;
   }
   const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
@@ -1058,21 +1058,21 @@ function movePattern(from, to, batch = false, anew = false) {
     const along = railAlong(from, to, a, b);
     const step = along !== null ? uhpBorelMotion(0, [0, 1], [0, Math.exp(along)]) : aimedStep(a, b, aboutSide);
     let moved = true;
-    if (step) moved = moveStep(step, 0, batch);
+    if (step) moved = moveStep(funnelDragStep(m, step, home, along !== null ? 0 : aboutSide), 0, batch);
     home = ORIGIN.slice();
     return moved;
   }
   if (anew) home = a.slice();
-  const moved = moveStep(straightStep(home, a, b), 0, batch);
+  const moved = moveStep(funnelDragStep(m, straightStep(home, a, b), home), 0, batch);
   if (anew) home = ORIGIN.slice();
   return moved;
 }
 
-function turnPattern(p, a, free = false, own = false) {
+function turnPattern(p, a, free = false, own = false, rotation = null) {
   if (!p || !Number.isFinite(a) || Math.abs(a) < 1e-9 || !p.every(Number.isFinite) || m.kind === 'B') return;
   probedSlideId = null;
   if (m.kind === 'S') {
-    stepSphere(m.st, p[0] * a, p[1] * a, p[2] * a);
+    stepSphere(m.st, p[0] * a, p[1] * a, p[2] * a, rotation);
     moves++; movedAt = performance.now(); markPatternDirty(); return;
   }
   if (m.kind === 'E') {
@@ -1092,7 +1092,7 @@ function turnPattern(p, a, free = false, own = false) {
       if (Math.abs(a) < 1e-12) return;
     }
     const x0 = m.st.view[2], y0 = m.st.view[5];
-    rotateFlatAbout(a, p[0], p[1]);
+    rotateFlatAbout(a, p[0], p[1], rotation);
     if (m.euclid && !free && fenceFlat()) {
       const hx = m.st.view[2] - x0, hy = m.st.view[5] - y0;
       disc.carryFlat(hx, hy);
@@ -1129,7 +1129,7 @@ function moveStep(step, halved = 0, batch = false, aiming = false) {
     return false;
   }
   if (playRide) playRide(S);
-  const gS = so21StepToPSU(S);
+  const gS = step.psu || so21StepToPSU(S);
   pageLoop.camAcc.addH(gS, inTick);
   if (sharpAnchor) { sharpAnchor.accH = psuMul(gS, sharpAnchor.accH); sharpAnchor.moves = moves; }
   if (!aiming && aims()) { if (aim.top || aim.bot) aimKept(S); aim.travel += Math.acosh(Math.max(1, S[8])); if (aim.travel > (aim.top || aim.bot ? AIM.EVERY : AIM.SEEK)) aimNow(); }
@@ -1357,6 +1357,7 @@ function playable(p, unit) {
 }
 
 const playCtrl = createPlayController({
+  deferPlay: (fn) => later('play.steps', fn, 0.35),
   getModel: () => m, getChartKind: () => chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, getUhpAngle: () => uhpAngle,
   getWeave: () => wv, getWeaveOpts: () => WEAVE, isFluidy: fluidy, isRosette, isFrieze, isShown2: shown2, isCovered: bookOver,
   isDecomposing: () => decomposing, isStill: () => still, isInTick: () => inTick, getDisc: () => disc,
@@ -2063,7 +2064,7 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 }) : null;
 
 installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot });
-const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, goOn });
+const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, hush });
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });
 
 function theme() {

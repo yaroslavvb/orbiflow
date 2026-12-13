@@ -410,6 +410,37 @@ test('skip-log: smooth episodes, paused mode, topStages, skipEvents, normalized 
   logger.close();
 });
 
+test('skip-log: mouse, touch and pen share the pattern and Surface bounds after a scroll', () => {
+  for (const ptr of ['mouse', 'touch', 'pen']) {
+    for (const kind of ['surface', 'pattern']) {
+      const target = makeFakeElement();
+      let clock = 1000, left = 40;
+      const logger = createSkipLogger({
+        storage: makeMemoryStorage(), now: () => clock, perfNow: () => clock,
+        flushDelayMs: 0, idleFlushDelayMs: 0, attachLifecycle: false,
+        getSync: () => ({ skips: 0, frames: 30, events: [] }),
+        getView: () => ({ sig: '22*∞', kind: 'H', print: 'chain', chart: 'disc', zoom: 1 }),
+      });
+      const rect = () => ({ left, top: 10, width: 200, height: 160 });
+      logger.attachGestureCapture(kind === 'surface'
+        ? { surfaceEl: target, getSurfaceRect: rect }
+        : { patternEl: target, getPatternRect: rect });
+      logger.onViewChange('init');
+      for (left of [40, 80]) {
+        for (const [type, x] of [['pointerdown', 50], ['pointermove', 150], ['pointerup', 150]]) {
+          target.dispatch(type, { pointerId: 1, pointerType: ptr, clientX: left + x, clientY: 90 });
+          clock += 50;
+        }
+        const trace = logger.flush('marker').trace[0];
+        assert.equal(target.rectCalls(), 0, kind + ' ' + ptr);
+        assert.equal(trace.op, kind === 'surface' ? 'surface-drag' : 'drag');
+        assert.deepEqual([trace.x0, trace.y0, trace.x1, trace.y1], [0.25, 0.5, 0.75, 0.5]);
+      }
+      logger.close();
+    }
+  }
+});
+
 test('skip-log: attachGestureCapture caches rect on pointerdown only and coalesces wheel/slide traces', async () => {
   const storage = makeMemoryStorage();
   let clock = 1000;

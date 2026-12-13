@@ -1917,3 +1917,50 @@ test('a released spin and pinch also glide to rest on the plane, disc and sphere
     }
   }
 });
+
+// Match 60 and 120 Hz pointer samples to a fixed screen cadence. Tests
+// measure the camera step in CSS pixels, including the tangent-space boost.
+test('a held finger keeps its speed through missed, uneven and paired deliveries', t => {
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const patterns = [[1], [1,1,1,1,1,1,0,2], [2,0], [.5,1.5], [1.5,.5], [1,1,0,2,1], [3,0,0]];
+  for (const kind of ['E','S','H']) for (const pointerType of ['touch','pen']) {
+    for (const hz of [60,120]) for (const pattern of patterns) for (const sign of [-1,1]) {
+      const {canvas,D,pans} = makeGestureRig({kind});
+      const dt = 1000/hz;
+      const send = (type,x) => canvas.emit(type,{ type, button:0, target:canvas, pointerId:1,
+        pointerType, timeStamp:now, clientX:210+x, clientY:220 });
+      const step = () => {
+        D.step(now,dt);
+        let distance = 0;
+        for (const {from,to} of pans) {
+          distance += kind==='H' ? 200*(Math.atanh(to[0])-Math.atanh(from[0]))
+            : (kind==='S' ? 200 : 100)*(to[0]-from[0]);
+        }
+        pans.length = 0;
+        return distance;
+      };
+      let x=0, made=0, last=0;
+      send('pointerdown',x);
+      for (let i=0; i<96; i++) {
+        const count = pattern[i%pattern.length];
+        now+=dt;
+        x+=sign*8*count;
+        if(count) send('pointermove',x);
+        const amount = step();
+        made+=amount;
+        if(i>=40) {
+          const label = [kind,pointerType,hz,pattern,i,amount,last].join(' ');
+          assert.ok(Math.abs(amount-last)<1.2, label);
+          assert.ok(Math.abs(amount-sign*8)<1.2, label);
+        }
+        last=amount;
+      }
+      now+=120;
+      made+=step();
+      send('pointerup', x);
+      for(let j=0;j<160;j++) { now+=dt; made+=step(); }
+      assert.ok(Math.abs(made-x)<1e-6, kind+' '+pointerType+' '+hz+' '+pattern+' '+made+' vs '+x);
+    }
+  }
+});
