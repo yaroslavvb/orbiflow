@@ -91,6 +91,22 @@ export function placeUnderBar(card, { key = null } = {}) {
   return cardSpot({ w, h, win, keys: keysInSight(doc, { skip: card }), places });
 }
 
+/** Is what was pressed a key? (What the press puts away may move the key from under the finger: afterTap.) */
+export const onKey = (el) => !!(el && typeof el.closest === 'function' && el.closest('button, a[href], input, select, label, [role="button"], [role="tab"], [role="slider"]'));
+
+/**
+ * Do `fn` once the tap that has just come up has reached its key: after its click, or a moment later where none comes.
+ * The browser asks anew what is under the finger for the click, some time after the finger has gone, and on a busy
+ * machine a page that had begun to move by then gave it to nothing.
+ */
+export function afterTap(fn) {
+  let timer = 0;
+  const go = () => { document.removeEventListener('click', heard, true); fn(); };
+  const heard = () => { clearTimeout(timer); timer = setTimeout(go, 0); };
+  document.addEventListener('click', heard, true);
+  timer = setTimeout(go, 400);
+}
+
 /**
  * A list that stands in the page, under the bar that opens it (the prints' on a phone, as the views' has from the
  * first, page-views.js): it slides open and shut, and the page is scrolled by what of it hangs below the window, the

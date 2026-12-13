@@ -26192,7 +26192,7 @@ section('no press is lost (principle 6) where what it shuts stands in the page: 
         }
         // (the page as it was opened)
         for (const s of ['#info-btn', '#full-btn', '#views-key', '#print-pick']) if (await P.evaluate(KEYS.find((k) => k[0] === s)[1])) { await P.keyboard.press('Escape'); await calm(); }
-        if (await up(P, '#path-pop')) { await P.keyboard.press('Escape'); await calm(); }
+        for (const s of ['#path-pop', '#tc-pop']) if (await up(P, s)) { await P.keyboard.press('Escape'); await calm(); }
         await P.evaluate(() => { if (window.orbiflow.play()) document.getElementById('go2').click(); window.orbiflow.setMain('pattern'); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); window.scrollTo(0, 0); });
         await calm();
       }
