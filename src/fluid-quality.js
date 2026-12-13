@@ -31,7 +31,8 @@ const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
  * The half-plane on a tablet was drawn at 0.68 as soon as it moved at all, and whole again in the first frame after
  * the shutter had closed: as a drag came to rest the picture was 14 % sharper from one frame to the next, under his
  * eye ("I don't want to have these sharp transitions between qualities while I'm looking at the picture", 7 Dec 2026,
- * 14:31). By the smear it is whole before the shutter closes.
+ * 14:31). By the smear it is whole before the shutter closes. Every device goes by this rule: a phone (0.67) and the
+ * laptop (0.78) went by the speed of the hand, and were still small in their last moving frame.
  */
 export function movingScale(smear, least) {
   const t = Math.max(0, Math.min(1, (smear - 2) / 8));

@@ -1862,6 +1862,8 @@ export function finishTwoDRender(ctx, frame, out) {
     if (ctx.renderCount >= 1 && (!shutSharpFbo || !shutTmpFbo || shutSharpFbo.w < wPx || shutSharpFbo.h < hPx)) {
       ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));
     }
+  } else if (ctx.renderCount >= 3 && typeof ctx.stageOnePending === 'function') {
+    ctx.stageOnePending();
   }
   const filterName = useBilinear ? 'bilinear' : 'catmull';
   const effBloom = out.bloomActive ? bloomLevels : 0;

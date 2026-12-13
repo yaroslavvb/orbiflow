@@ -194,7 +194,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     return { cx: dc ? dc[0] : 0, cy: dc ? dc[1] : 0, hx: dh ? dh[0] : r, hy: dh ? dh[1] : r };
   }
 
-  let curShutScale = 1.0;
+  let curShutScale = 1.0, leastShutScale = 1.0; // (the moving picture's size, and the least it may have: render)
   let activeMovingTouch = false;
   let gpuHot = false;
   let gpuHotCoolFrames = 0;
@@ -509,6 +509,17 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     let n = 0;
     for (const it of corePending) if (!it.st && (!kind || it.kind === kind)) { it.st = stageProgramSpec(it.spec); n++; }
     return n;
+  }
+
+  /**
+   * The same, one program a frame, for a picture that moves from its first frame on: under Play no frame is at rest, and
+   * a change of surface found the other geometry's programs not begun, and waited for five of them in its own frame.
+   */
+  function stageOnePending() {
+    if (!gl || !ready || lost || !hasParallelCompile) return false;
+    const it = corePending.find((x) => !x.st);
+    if (it) it.st = stageProgramSpec(it.spec);
+    return !!it;
   }
 
   function warmCorePendingStep() {
@@ -952,7 +963,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       if (holdGL) holdGL.lost();
       veil.lost();
       holdProgs.flat = holdProgs.table = holdProgs.plane = null;
-      curShutScale = 1.0;
+      curShutScale = leastShutScale = 1.0;
       activeMovingTouch = false;
       gpuHotCoolFrames = 0;
       ctx.lastCuspCadence = 'auto';
@@ -1572,7 +1583,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     modeOfDomain, domainBox, shownDye, setDomainModeUniforms, createFbo, acquireUvCacheFbo,
     ensure2DResources, ensureSphereGL, ensureSphereZoomGL, ensureZoomGL, ensureHypZoomGL, ensureBloomPass,
     ensureRemapP, ensureSplatVelP, ensureSplatDyeP, ensureSyncDyeP, ensureClearP, ensureSeepDyeP,
-    ensureDisplayHP, ensureFlowFluidHP, ensureFlowPlaneFastP, ensureShutFbos, warmCorePendingStep, warmLazyProgramsStep,
+    ensureDisplayHP, ensureFlowFluidHP, ensureFlowPlaneFastP, ensureShutFbos, warmCorePendingStep, stageOnePending, warmLazyProgramsStep,
   }));
 
   function resetSplatQueues() {
@@ -1975,25 +1986,24 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         const cuspCadenceR = readCuspCadence(args);
         ctx.lastCuspCadence = cuspCadenceR;
         const baseShutScale = 1.0;
-        const easeShut = (target) => {
-          const diff = target - curShutScale;
-          return Math.abs(diff) <= 0.02 ? target : curShutScale + 0.35 * diff;
-        };
-        // (a part of the size only under a smear that hides it: the drawing finds the smear, and says how large,
-        // fluid-quality.js movingScale. A tablet of the strongest class gives up none of it but in the wide half-plane)
-        const leastShutScale = wideTabletUhpShut ? 0.68
-          : (activeMovingTouch && currentDomain.kind === 'H' && !isPhone && tierR >= 1 && gpuClassNow !== 'tablet_high' ? 0.75 : 1);
-        if (leastShutScale < 1) {
-          if (!useFastShutter) curShutScale = 1.0;
-        } else if (activeMovingTouch && currentDomain.kind === 'H') {
-          curShutScale = !isPhone
-            ? 1.0
-            : easeShut(mAlphaR <= 0.15 ? 1.0 : Math.max(0.67, 1.0 - 0.33 * Math.min(1, (mAlphaR - 0.15) / 0.55)));
-        } else if (shut && (currentDomain.kind === 'H' || currentDomain.kind === 'S') && wPx * hPx > 1.35e6 && mAlphaR > 0.20) {
-          curShutScale = easeShut(Math.max(0.78, 1.0 - 0.22 * Math.min(1, (mAlphaR - 0.20) / 0.35)));
-        } else {
-          curShutScale = shut ? easeShut(baseShutScale) : baseShutScale;
+        // A moving picture on the hyperbolic plane is drawn at a part of its size, as small as the device needs it, and
+        // only under a smear that hides what is left out: the drawing finds the smear and says how large (movingScale,
+        // fluid-quality.js), so that the picture is whole again before its shutter closes. ("When it stops scrolling …
+        // the thickness jumps", 8 Dec 2026, 12:40.) A tablet of the strongest class gives up some in the wide half-plane
+        // alone. Under a hand that lifts while the picture goes on, the part grows back a little at a time.
+        const hyp = currentDomain.kind === 'H';
+        let least = 1.0;
+        if (!shut || !hyp) leastShutScale = 1.0;
+        else {
+          if (wideTabletUhpShut) least = 0.68;
+          else if (activeMovingTouch) {
+            if (isPhone) least = mAlphaR <= 0.15 ? 1.0 : Math.max(0.67, 1.0 - 0.33 * Math.min(1, (mAlphaR - 0.15) / 0.55));
+            else if (tierR >= 1 && gpuClassNow !== 'tablet_high') least = 0.75;
+          } else if (wPx * hPx > 1.35e6 && mAlphaR > 0.20) least = Math.max(0.78, 1.0 - 0.22 * Math.min(1, (mAlphaR - 0.20) / 0.35));
+          const back = least - leastShutScale;
+          leastShutScale = back <= 0.02 ? least : leastShutScale + 0.35 * back;
         }
+        curShutScale = baseShutScale;
 
         renderFrame.args = args;
         renderFrame.W = W;

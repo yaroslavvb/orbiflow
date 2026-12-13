@@ -137,7 +137,7 @@ export function steppedInit({ card = '', ipad = false, alike = true } = {}) {
   };
 
   /** One frame with the picture that it shows, read straight after the draw that made it (a canvas keeps nothing once it is shown). */
-  S.read = async (before = null) => {
+  const look = async (before) => {
     let got = null;
     S.onDraw = (gl, a) => {
       S.rawDraw.apply(gl, a);
@@ -149,10 +149,22 @@ export function steppedInit({ card = '', ipad = false, alike = true } = {}) {
     };
     const frame = await S.frame(before);
     S.onDraw = null;
+    return got && { ...got, frame };
+  };
+  S.read = async (before = null) => {
+    const got = await look(before);
     if (!got) return null;
     let s = '';
     for (let i = 0; i < got.px.length; i += 32768) s += String.fromCharCode.apply(null, got.px.subarray(i, i + 32768));
-    return { w: got.w, h: got.h, frame, data: btoa(s) };
+    return { w: got.w, h: got.h, frame: got.frame, data: btoa(s) };
+  };
+  /** One frame, and how sharp the picture is that it shows (sharpnessOf, worked out here: the picture need not leave the page). */
+  S.sharp = async (before = null) => {
+    const g = await look(before);
+    if (!g) return 0;
+    let sum = 0, n = 0;
+    for (let y = 0; y < g.h; y += 2) for (let x = 0, i = 4 * y * g.w + 1; x < g.w - 1; x++, i += 4) { sum += Math.abs(g.px[i] - g.px[i + 4]); n++; }
+    return sum / n;
   };
 }
 

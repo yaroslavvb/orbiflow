@@ -4742,6 +4742,42 @@ test('a card that refuses the programs of the ink keeps the print: the passes la
   }
 });
 
+// "The play should continue playing even if I interact with it" (6 Dec 2026, 18:40): under Play no frame is at rest, and
+// the programs that the first picture had done without were begun in the frame that changed the surface, five of them.
+test('under Play the programs of the other geometry are begun too, one in a frame, and a change of surface makes none of them', () => {
+  for (const [from, to] of [['632', '3333'], ['3333', '632']]) {
+    const env = createMockWebGL2Env(), param = env.gl.getProgramParameter;
+    env.gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91b1 } : {});
+    env.gl.getProgramParameter = (p, what) => (what === 0x91b1 ? true : param(p, what));
+    try {
+      resetFlags();
+      setFlags({ 'fluid.hypZoom': false, 'fluid.bloom': false });
+      const sides = [from, to].map((sig) => { const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m); return { m, dom, at: picToDomMatrix(m, dom) }; });
+      const f = createFluidGL(env.overlayCanvas);
+      f.setVisible(true);
+      f.setDomain(sides[0].dom, { preserve: false, burst: false });
+      const play = ({ dom, at }) => {
+        const was = env.events.programsCompiled, before = dom.kind === 'E' ? { ...at, Vi: at.Vi.map((v, i) => (i === 2 ? v + 0.02 : v)) } : at;
+        f.step(1 / 60, { playing: true });
+        f.render({ W: 600, H: 450, dpr: 1, chart: dom.kind === 'E' ? 'plane' : 'disc', picToDom: at, before, open: 2, taps: 8, exposed: 1, playing: true });
+        return env.events.programsCompiled - was;
+      };
+      const made = Array.from({ length: 20 }, () => play(sides[0]));
+      assert.ok(f.stats().shutFrames >= 19, `${from}: no frame of it was at rest`);
+      assert.ok(made.reduce((n, x) => n + x, 0) >= 2 && Math.max(...made.slice(1)) <= 1, `${from}: one program in a frame at most (${made.join(' ')})`);
+      const was = env.events.programsCompiled;
+      f.setDomain(sides[1].dom, { preserve: false, burst: false });
+      // (the plane's own fast shutter is the plane's alone, and is begun when one comes)
+      const own = sides[1].dom.kind === 'E' ? 1 : 0;
+      assert.ok(env.events.programsCompiled - was <= own, `${from} to ${to}: ${env.events.programsCompiled - was} programs in the frame of the change`);
+      assert.equal(play(sides[1]), 0, `${to}: nor in the frame after it`);
+    } finally {
+      resetFlags();
+      env.restore();
+    }
+  }
+});
+
 // The third quality has no sparks, and they are the fine detail of the picture: on a phone they went in one frame.
 test('the sparks leave the picture a little at a time when the quality that has none comes, and come back so', () => {
   const env = createMockWebGL2Env();

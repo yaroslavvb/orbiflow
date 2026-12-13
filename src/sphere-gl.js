@@ -2866,7 +2866,10 @@ export function createSphereCubemapPass(gl, emptyVao) {
 
     let taps = 0;
     if (wantChartBlur) {
-      taps = lowTier ? (chartTravel >= 10 ? 6 : 5) : (chartTravel >= 16 ? 10 : chartTravel >= 6 ? 8 : 6);
+      // (the same at every quality: a lower one took six where there are ten, and from one frame to the next the picture
+      // was two thirds sharper, a few copies of itself in the middle of a turn. "When the quality setting drops, and the
+      // meter flags ghosting, well, this should be fixed", Fri 11 Dec 2026, 17:57)
+      taps = chartTravel >= 16 ? 10 : chartTravel >= 6 ? 8 : 6;
       blurTurn = (blurTurn + 1) % 64;
       const ox = omega ? omega.wx * effTentT : 0;
       const oy = omega ? omega.wy * effTentT : 0;

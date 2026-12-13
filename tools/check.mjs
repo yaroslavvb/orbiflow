@@ -25988,9 +25988,9 @@ section('an open funnel is a bell in its own colour on every figure, with its na
  * however busy this machine is. It takes the device for what it is (the iPad a tablet with an Apple card), so it has that
  * device's qualities; `query` pins one of them (tier=0) or turns a part off (opt=…:0).
  */
-const steppedAt = async (device, hash, query) => {
+const steppedAt = async (device, hash, query, alike = true) => {
   const ctx = await browser.newContext({ ...contextOf(device), serviceWorkers: 'block' }), ipad = device.id.startsWith('ipad');
-  await ctx.addInitScript(steppedInit, { card: ipad ? 'Apple GPU' : device.id.startsWith('pixel-9') ? 'Mali-G715' : '', ipad, alike: true });
+  await ctx.addInitScript(steppedInit, { card: ipad ? 'Apple GPU' : device.id.startsWith('pixel-9') ? 'Mali-G715' : '', ipad, alike });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -26087,6 +26087,22 @@ section('his note of Sat 12 Dec 2026, 08:30, from the iPad ("It\'s jerky"; its t
   }
   ok(rows.length === 0 && said.length === 6, 'in the half-plane, on the disc, on the plane and on the globe no program is made by the first drag, by an offset put on a generator or by the quality\'s step, the flow\'s past is given its pictures one at a time, and the quality\'s step makes nothing at all (on the globe the two pictures of a smaller ink)',
     rows.length ? rows.join('; ') : `(${said.join('; ')})`);
+  // Under Play no frame is at rest: what the first picture did without is made then too, and a change of surface in the
+  // middle of it finds the other geometry's programs. (Here the card makes programs beside the page, as it does for him.)
+  const changes = [];
+  for (const [from, to] of [['632', '3333'], ['3333', '632']]) {
+    const { ctx: xc, page: P } = await steppedAt(ipad, `k=${from}&print=jets&play=1`, '', false);
+    changes.push(`${from} to ${to} ${await P.evaluate(async (to) => {
+      const S = window.__step;
+      await S.frames(150);
+      const was = window.orbiflow.state().moving;
+      location.hash = `#k=${to}&print=jets&play=1`;
+      const f = await S.frames(3);
+      return was && window.orbiflow.state().sig === to ? Math.max(...f.map((x) => x.programs)) : 'was not made under Play';
+    }, to)}`);
+    await xc.close();
+  }
+  ok(changes.every((c) => / [01]$/.test(c)), 'and a change between the plane and the hyperbolic plane under Play begins one program in a frame at most', `(${changes.join(', ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 8);
 
@@ -26108,6 +26124,7 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
     // (and the other prints, whose shutter went from two passes to one with the step: so many copies of the picture)
     ['Voronoi on 23∞, fast', 'k=23i&chart=disc&print=chain', FAST, 0.4], ['Voronoi in the half-plane, fast', 'k=3333&chart=uhp&print=chain', FAST, 0.4], ['Scrolls, fast', 'k=3333&chart=disc&print=scrolls', FAST, 0.1],
     ['Commas, fast', 'k=3333&chart=disc&print=drops', FAST, 0.1], ['Pebbles, fast', 'k=3333&chart=disc&print=pebbles', FAST, 0.1], ['Clocks, fast', 'k=3333&chart=disc&print=clocks', FAST, 0.1], ['Weave on 333, fast', 'k=333&print=weave', FAST, 0.1],
+    ['Voronoi on the stereographic sphere, fast', 'k=532&chart=stereo&print=chain', FAST, 0.1], ['Voronoi in Peirce\'s square, fast', 'k=532&chart=peirce&print=chain', FAST, 0.1],
     // (a phone goes down to a third quality, which has no sparks: they fade)
     ['Jets in the half-plane on the Pixel 9, slow, to the third quality', HIS_3333 + '&tc=t3.1.0.0', SLOW, 0.1, pixel, 1], ['Jets on 632 on the Pixel 9, slow, to the third', HIS_632 + '&tc=t6.1.2', SLOW, 0.1, pixel, 1],
     ['Voronoi on the Pixel 9, fast', 'k=3333&chart=disc&print=chain', FAST, 0.1, pixel], ['Voronoi on the Pixel 9, fast, to the third', 'k=3333&chart=disc&print=chain', FAST, 0.1, pixel, 1],
@@ -26129,7 +26146,7 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
     if (alike > 0.02) rows.push(`${name}: the two pages were ${alike.toFixed(2)} apart before the step`);
     at.forEach((x, k) => { if (!(x.motion > 0.5 && x.step <= most * x.motion && Math.abs(x.sharper) <= 0.045)) rows.push(`${name}${k ? ', the frame after it' : ''}: the step changes ${x.step.toFixed(2)} levels where the drag changes ${x.motion.toFixed(2)} in a frame, and the picture is ${(100 * x.sharper).toFixed(1)} % sharper`); });
   }
-  ok(rows.length === 0 && said.length === 19, 'at the iPad\'s size and the Pixel 9\'s the frame in which the quality steps down in a drag, and the one after it, differ from the same frames without the step by a small part of what the drag itself changes, and are as sharp, within a twentieth: the Jets on each chart, on the plane and on the globe, and every print that is laid over the step of a frame',
+  ok(rows.length === 0 && said.length === 21, 'at the iPad\'s size and the Pixel 9\'s the frame in which the quality steps down in a drag, and the one after it, differ from the same frames without the step by a small part of what the drag itself changes, and are as sharp, within a twentieth: the Jets on each chart, on the plane and on the globe, and every print that is laid over the step of a frame',
     rows.length ? rows.join('; ') : `(levels that the step changes, of what a frame of the drag changes, and the change of sharpness: ${said.join('; ')})`);
 
   // The end of a drag: a hand that goes evenly and then stands. The last moving frame and the first still one.
@@ -26137,17 +26154,17 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
   for (const [name, hash] of [['the half-plane', HIS_3333], ['the half-plane, a third', HIS_3333 + '&tc=t3.1.0.0'], ['the disc', 'k=3333&chart=disc&print=jets']]) {
     for (const px of [2, 8]) {
       const { ctx: xc, page: P } = await steppedAt(ipad, hash, 'tier=0');
-      const [w] = await P.evaluate(async (px) => {
-        const S = window.__step;
+      // (the shutter closes about ten frames after the hand has stopped: the page follows a hand through a filter)
+      const [w, s] = await P.evaluate(async (px) => {
+        const S = window.__step, s = [];
         await S.frames(90);
         const r = document.getElementById('c2').getBoundingClientRect(), step = px / (r.width * window.devicePixelRatio);
         let i = 0;
         S.hand = () => { S.pointer(i ? 'pointermove' : 'pointerdown', 0.4 + step * Math.min(i, 14), 0.55); i++; };
         await S.frames(13, () => S.hand());
-        return [r.width];
+        for (let k = 0; k < 16; k++) s.push(await S.sharp(() => S.hand()));
+        return [r.width, s];
       }, px);
-      const s = [];
-      for (let k = 0; k < 6; k++) s.push(sharpnessOf(await pictureOf(P, { hand: true })));
       await xc.close();
       const jump = Math.max(...s.slice(1).map((v, k) => v / s[k] - 1));
       heard.push(`${name} at ${px} px a frame ${(100 * jump).toFixed(1)} %`);
