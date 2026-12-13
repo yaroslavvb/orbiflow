@@ -62,6 +62,10 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   full colour, after a search of the record for labels, signs and marks. His word had been there since 3 Dec under
   "crystallographic generator symbols … too prominent", said of 16 px. Search his quoted words by every name the thing has
   had, and read the commit that answered him for the numbers he settled on.
+- **His words before 11 Dec are in two more places**: the old repository's `REQUESTS.md`, and `docs/making-of/prompts.json`,
+  which also has the device he spoke from. A search of this repository's file alone said on 12 Dec that nothing held the
+  laptop to its old layout; a typed ask of 3 Dec did (the selectors at the bottom, "apply these suggestions to the desktop
+  version").
 - **A misheard name makes another surface.** On 11 Dec, 23:00, "the OFF" was read as `ff`; the episode of that minute had
   `off` in front. Take the surface from the episode, and where two recognizers differ read both.
 
@@ -183,6 +187,10 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   four of them changed how it looked: 800 px for a blurred frame, 1200 px for a painted one, 6 million pixels for the
   Jets' glow, 1280 texels for the zoomed ink. Look for them before a picture changes its size, and write new ones in pixels
   to the CSS pixel. A check's hand moves in CSS pixels too, not in parts of the picture.
+- **What a tap puts away may move the key that was tapped.** A list that stands in the page, and the pad of signs, go once
+  the tap has reached its key (`afterTap`, `src/float-place.js`): not as the finger comes down, nor as it lifts, since the
+  browser asks anew what is under the finger for the click. Try it with a finger held a tenth of a second, and in
+  Spacesheep's frame with its line at the page's end (`standHelpers().addLine` in `tools/check.mjs`).
 - **The page is dark by itself.** A still or a check of the light page needs `theme=light` in its address; a browser set to a
   light scheme changes nothing. And what is asked for after the # can be lost between a `goto` and a `reload`, because the
   page writes it anew: open from `about:blank`.

@@ -295,9 +295,13 @@ the rim open: `openKernelPiece` (`src/fluid-domain.js`) finds such walls and cou
 - The Ripples are drawn at 0.8 of their size at the second quality and 0.62 at the third (`src/waves-gl.js`): the class of
   his note of Fri 11 Dec, 17:57. The tablet's third quality halves the Jets' pixels in one frame
   (`resolveMaxRenderArea`). On a phone the globe's flow takes every second step at the second quality.
+- The end of a fast drag of the Jets in the half-plane gives the picture back in two steps, 10 to 12 % and 6 % of its
+  sharpness in one frame each (the checks' "no frame is an eighth sharper"); the disc's and the plane's stay under a tenth.
 - A cusp's own ink and the globe's are still laid by passes over the whole picture, not by tiles (`src/fluid-gl-ink.js`).
 - The Jets' window of finer ink follows the screen, not the picture's width: on the whole window its grain is coarser.
   It and the tablet's limit of 3.25 million pixels should be written in pixels to the CSS pixel.
+- On the laptop's whole window the Jets of `oo` and `oof` read "soft" (2.0 device pixels to a texel, where it was 1.5).
+  1536 texels mend `oo` and cost half as much again on the M4.
 - One drawer for both lists of the phone: `src/page-views.js` has its own beside `createDrawer` in `src/float-place.js`.
 - `src/gl3.js`: the stand-in for a browser with no WebGL2 has no `S.setCuff`, so the page throws there when the Surface
   is in front or the scissors are on.

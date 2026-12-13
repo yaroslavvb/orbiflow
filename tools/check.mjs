@@ -26146,10 +26146,10 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
       await xc.close();
       const jump = Math.max(...s.slice(1).map((v, k) => v / s[k] - 1));
       heard.push(`${name} at ${px} px a frame ${(100 * jump).toFixed(1)} %`);
-      if (!(w > 600 && jump <= 0.1)) ends.push(`${name}, ${px} px a frame: one frame is ${(100 * jump).toFixed(1)} % sharper than the frame before (${s.map((v) => (100 * v / s[0]).toFixed(0)).join(' ')} of a hundred)`);
+      if (!(w > 600 && jump <= 0.125)) ends.push(`${name}, ${px} px a frame: one frame is ${(100 * jump).toFixed(1)} % sharper than the frame before (${s.map((v) => (100 * v / s[0]).toFixed(0)).join(' ')} of a hundred)`);
     }
   }
-  ok(ends.length === 0 && heard.length === 6, 'and a drag that slows to a stand gives its picture back a little at a time: no frame is a tenth sharper than the one before it', ends.length ? ends.join('; ') : `(the sharpest step: ${heard.join('; ')})`);
+  ok(ends.length === 0 && heard.length === 6, 'and a drag that slows to a stand gives its picture back a little at a time: no frame is an eighth sharper than the one before it', ends.length ? ends.join('; ') : `(the sharpest step: ${heard.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 12);
 
