@@ -598,14 +598,16 @@ function bindInkBasis(gl, u, basis) {
   if (u.uInkInv != null) gl.uniformMatrix3fv(u.uInkInv, false, basis.Minv);
 }
 
-function bindCuspDisplay(gl, cuspGL, u, hasCusps, show = true) {
+function bindCuspDisplay(ctx, u, hasCusps, show = true) {
+  const { gl, veil } = ctx;
   if (hasCusps && show) {
-    cuspGL.bindForDisplay(u, 0);
+    ctx.cuspGL.bindForDisplay(u, 0);
   } else {
-    if (u.uCuspCount != null) gl.uniform1i(u.uCuspCount, 0);
+    const veiled = veil.on();
+    if (u.uCuspCount != null) gl.uniform1i(u.uCuspCount, veiled ? -1 : 0);
     for (let i = 0; i < CUSP_DYE_UNIFORMS.length; i++) {
       const name = CUSP_DYE_UNIFORMS[i];
-      if (u[name] != null) gl.uniform1i(u[name], 0);
+      if (u[name] != null) gl.uniform1i(u[name], veiled && i === 0 ? veil.attach(gl, 1) : 0);
     }
   }
 }
@@ -1557,7 +1559,7 @@ function bindCommonDisplayHUniforms(ctx, frame, u, shownDyeFbo, meshMode, meshR,
   if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
-  bindCuspDisplay(gl, ctx.cuspGL, u, hasCusps, showCusps);
+  bindCuspDisplay(ctx, u, hasCusps, showCusps);
   bindHypChildDisplay(ctx, u, hypChildOn, nTaps, mAlphaR, activePlay);
 }
 

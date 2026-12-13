@@ -10,13 +10,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { makeModel } from '../src/model.js';
-import { buildFluidDomain, tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
+import { baseFluidDomain, buildFluidDomain, tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse, tcInfo } from '../src/tc-store.js';
 import { buildJets, jetNozzles } from '../src/jets.js';
 import { holdBracket, HOLD_VEL_FS, HOLD_VEL_H_FS, HOLD_LUT_H_FS, HOLD_VEL_S_SPEC, HOLD_RATE, HOLD_RATE_H, HOLD_RATE_S } from '../src/fluid-hold-gl.js';
 import { buildFaceShader } from '../src/fluid-sphere-shaders.js';
 import { apply3, mul3, invIso } from '../src/tc-group.js';
-import { tcLocate } from '../src/tc-kernel.js';
+import { tcGens, tcLocate } from '../src/tc-kernel.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -175,7 +175,7 @@ test('the engine is wired for the hand: a flat piece, a hyperbolic one and a sph
     assert.ok(HOLD_LUT_H_FS.includes(u), `the table's shader has ${u}`);
   }
   assert.ok(gl.includes("if (d.kind === 'E') return !d.frieze && !d.rosette && !h.kind ? h : null;"), 'a flat piece with an assignment that costs something');
-  assert.ok(gl.includes("if (d.kind === 'H') return h.kind === 'H' && Array.isArray(d.walls) && d.walls.length && !(d.cusps && d.cusps.length) ? h : null;"), 'and a hyperbolic one');
+  assert.ok(gl.includes("if (d.kind === 'H') return h.kind === 'H' && Array.isArray(d.walls) && d.walls.length ? h : null;"), 'and a hyperbolic one, with cusps too (his note of Fri 11 Dec 2026, 22:46)');
   assert.ok(gl.includes('return holdGL.step(ctx, dt, h, currentDomain);'), 'the piece itself goes with it: its walls and its box are what a table is baked for');
   assert.ok(step.includes("if (typeof ctx.holdStep === 'function' && ctx.holdStep(effDt2D)) { ctx.setPassState(); runSyncVel(ctx); }"), 'before the flow is worked on (by the time this step advances), and then the piece\'s own symmetries again');
   assert.equal((loop.match(/fluidGL\.setHoldClock\(jetClock\)/g) || []).length, 2, 'the jets\' clock, wherever the fluid is stepped with the jets');
@@ -288,7 +288,8 @@ test('on the plane, the sphere, the hyperbolic plane and a rosette, under every 
     }
   };
   let seen = 0, both = 0, one = 0, none = 0;
-  for (const sig of ['3*3', '*333', '4*2', '*632', '*442', '2*22', '*2222', '*532', '*432', '*332', '*226', '2*3', '*237', '*2223', '*3333', '3*4', '2*33', '*5•', '*4•', '*6•', '*2•']) {
+  // (the last four have a corner at infinity beside those: his note of Fri 11 Dec 2026, 22:46)
+  for (const sig of ['3*3', '*333', '4*2', '*632', '*442', '2*22', '*2222', '*532', '*432', '*332', '*226', '2*3', '*237', '*2223', '*3333', '3*4', '2*33', '*5•', '*4•', '*6•', '*2•', '*23i', '*24i', '*33i', '*2ii']) {
     // (how many generators the surface has: the first assignment it takes says)
     let gens = 0;
     for (let k = 1; k <= 6 && !gens; k++) for (const bits of [...Array.from({ length: k }, (_, i) => 1 << i), (1 << k) - 1]) {
@@ -308,6 +309,45 @@ test('on the plane, the sphere, the hyperbolic plane and a rosette, under every 
     assert.ok(taken > 0, `${sig}: an assignment of two times was taken`);
   }
   assert.ok(seen > 150 && both > 40 && one > 40 && none > 15, `corners of every sort were met (${seen}: both mirrors cost at ${both}, one at ${one}, neither at ${none})`);
+  // A corner at infinity, where two mirrors run up one cusp, and the half funnel between two mirrors: a nozzle there
+  // stands halfway between the two, whatever they cost, so no jet runs along one that does. (The two are walls of the
+  // copy of the surface's piece that holds the strip: for a corner at infinity it is found from a point far up it,
+  // since the lower of its two nozzles may stand beyond the mirror across from the tip. The page lays a nozzle's
+  // copies six of its radii apart where there is room.)
+  let halfway = 0;
+  for (const sig of ['*23i', '*24i', '*33i', '*2ii', '*iii', '22*i', 'o*i', '333*i', '*|*|*', '*|*i', '*|*2', '*2|*3', '*2|*i']) {
+    const m = makeModel(sig), gens = tcGens(baseFluidDomain(m), 0).length;
+    let met = 0;
+    for (let bits = 1; bits < (1 << gens); bits++) {
+      tcClear();
+      tcSet({ ...tcParse('t2.' + Array.from({ length: gens }, (_, i) => (bits >> i) & 1).join('.')), sig: tcSigOf(m) });
+      const d = buildFluidDomain(m);
+      if (!d || !d.tc) continue;
+      for (const z of jetNozzles(m, d.tc.base, null, d.tc)) {
+        const ideal = z.kind === 'ideal-corner';
+        if (!ideal && z.kind !== 'halfFunnel') continue;
+        // (the way to the tip: the upper nozzle blows up the cusp, the lower one away from it)
+        const e = z.up ? 1 : -1, p = [z.J[2], z.J[5], z.J[8]], tip = apply3(z.J, [e, 0, 1]);
+        const loc = tcLocate(d.tc, ideal ? apply3(z.J, [e * Math.sinh(3), 0, Math.cosh(3)]) : p);
+        const off = [];
+        for (const mr of d.tc.mirrors) {
+          const M = mul3(loc.g, mul3(mr.M, loc.f)), t = apply3(M, tip), q = apply3(M, p);
+          if (ideal && Math.hypot(t[0] - tip[0], t[1] - tip[1], t[2] - tip[2]) > 1e-5 * tip[2]) continue;
+          off.push(0.5 * Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1])));
+        }
+        off.sort((x, y) => x - y);
+        const says = `${sig} t2 ${bits.toString(2)}: ${z.kind} ${z.fi}${z.up ? ', the upper nozzle' : ''}`;
+        if (ideal) assert.equal(off.length, 2, `${says}: two mirrors run up the cusp (${off.length})`);
+        const k = off.findIndex((x, i) => i + 1 < off.length && Math.abs(off[i + 1] - x) < 1e-5);
+        assert.ok(k >= 0 && off[k] > 2.5 * z.radius, `${says}: stands halfway between its two mirrors, two and a half radii or more from each (${off.map((x) => x.toFixed(3)).join(', ')}; radius ${z.radius.toFixed(3)})`);
+        met++;
+      }
+    }
+    assert.ok(met > 0, `${sig}: a nozzle between two such mirrors was met`);
+    halfway += met;
+  }
+  tcClear();
+  assert.ok(halfway > 100, `nozzles at corners at infinity and in half funnels were met (${halfway})`);
   // colours: a mirror that moves every colour on costs; one that keeps a colour does not (the plume along it is given
   // that colour), so the kaleidoscope's three colours, each mirror keeping one, are laid as they were
   for (const [sig, text, want] of [['*632', 'c2.0.1.0', 'one'], ['*632', 'c2.1.0.1', 'both'], ['*333', 'c2.1.1.1', 'both'], ['*333', 'p3.021.210.102', 'none'], ['*532', 'c2.1.1.1', 'both'], ['*2223', 'c2.1.0.1.0', 'both']]) {

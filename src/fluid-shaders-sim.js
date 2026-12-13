@@ -304,7 +304,10 @@ uniform float uDissip;
 uniform float uSeepRate;
 uniform float uSeepCap;
 uniform int uSeepReach;
-uniform int uHasFunnel;`;
+// (1: a surface's own piece, whose ink ends at a round edge about its middle; 2: a piece of several copies, "Time + Color",
+// whose ink ends where the display's veil does, at one distance from the cuff on every copy: fluid-veil.js)
+uniform int uHasFunnel;
+uniform sampler2D uVeil;`;
 
 const nbr4GLSL = (type, p, tex, swiz, wrap = v => v) => `
   ${type} ${p}L = ${wrap(`texture(${tex}, uv - vec2(h, 0.0))${swiz}`)};
@@ -821,7 +824,8 @@ function dyePostGLSL(seepTex) {
     outC *= smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
   }
   if (uMode == 1 && uFuseSync != 0 && uRosette.x > 0.0) outC *= rosetteInk(gl_FragCoord.xy / float(uRes));
-  if (uMode == 0 && uHasFunnel != 0) {
+  if (uMode == 0 && uHasFunnel == 2) outC *= smoothstep(0.0, 0.1, textureLod(uVeil, uv, 0.0).r);
+  else if (uMode == 0 && uHasFunnel != 0) {
     vec2 zF = uvToZ(uv, uDomCenter, uDomHalf);
     float fMask = smoothstep(0.935, 0.84, dot(zF, zF));
     if (isHome) fMask *= smoothstep(0.002, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));

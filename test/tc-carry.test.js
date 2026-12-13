@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { makeModel, setLen, setTw, rangeOf, pan, settle } from '../src/model.js';
 import { buildFluidDomain, baseFluidDomain, tcSigOf, foldPoint, tangentBasis, tcSetRetryMs, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcGet, tcInfo, tcText, tcUid, tcImages, tcRewrite, tcListen } from '../src/tc-store.js';
-import { tcGroup, tcGens, tcRows, tcLocate } from '../src/tc-kernel.js';
+import { tcGroup, tcGens, tcRows, tcLocate, tcWallWords } from '../src/tc-kernel.js';
 import { buildJets } from '../src/jets.js';
-import { apply3, offsetsOpen, offsetsWith, valKey, smallerSets } from '../src/tc-group.js';
+import { apply3, mul3, invIso, offsetsOpen, offsetsWith, valKey, smallerSets } from '../src/tc-group.js';
 import { toDisc, mul, inv } from '../src/hyp.js';
 
 tcSetRetryMs(0);
@@ -21,13 +21,18 @@ const AHEAD = 0.25;
 const hyp = (x) => [x[0], x[1], Math.hypot(1, x[0], x[1])];
 const dH = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]));
 
+// (a piece with a cusp or a funnel may have a middle of its own, fluid-domain.js, openDomainH: what stands in its frame is
+// told here in the frame of the surface's own piece, which the assignment is told in)
+const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const picOwn = (m, d) => mul(d.midInv || I, picToDomMatrix(m, d).M);
+
 /** Each jet as a place, a point a little ahead of it, its colour number and its part of the period. */
 function pairs(d, js) {
   return js.jets.map((j) => {
     const c = j.tccNow === undefined ? -1 : j.tccNow, fi = j.kind + j.fi;
     if (d.kind === 'H') {
-      const tb = tangentBasis(toDisc(j.q)), t = [0, 1, 2].map((i) => j.ahead[0] * tb.e1[i] + j.ahead[1] * tb.e2[i]);
-      return { o: j.q, a: hyp([0, 1].map((i) => Math.cosh(AHEAD) * j.q[i] + Math.sinh(AHEAD) * t[i])), c, t: j.tph, fi };
+      const tb = tangentBasis(toDisc(j.q)), t = [0, 1, 2].map((i) => j.ahead[0] * tb.e1[i] + j.ahead[1] * tb.e2[i]), home = (x) => (d.mid ? hyp(apply3(d.midInv, x)) : x);
+      return { o: home(j.q), a: home(hyp([0, 1].map((i) => Math.cosh(AHEAD) * j.q[i] + Math.sinh(AHEAD) * t[i]))), c, t: j.tph, fi };
     }
     const v = d.frieze ? j.uv[1] - 0.5 : j.uv[1], xy = [j.uv[0] * d.e1[0] + v * d.e2[0], j.uv[0] * d.e1[1] + v * d.e2[1]];
     const s = 0.1 * Math.hypot(d.e1[0], d.e1[1]);
@@ -35,13 +40,17 @@ function pairs(d, js) {
   });
 }
 
+/** The symmetries that bring the place x home into the piece d0, or into a copy of it next door: a jet on a wall of the piece stands in two copies at once. */
+function homeward(d0, x) {
+  const S = d0.mid || I, Si = d0.midInv || I, f = foldPoint(d0, hyp(apply3(S, x)));
+  return [f.M, ...d0.walls.map((w) => mul(w.gInv, f.M)), ...d0.walls.map((w) => mul(w.g, f.M))].map((G) => mul(mul(Si, G), S));
+}
+
 /** The jets of the last piece that stand where A carries the pair (P, P2), up to the last piece's symmetries that cost nothing. */
 function matches(d0, A, P, P2, old) {
   const out = [];
   if (d0.kind === 'H') {
-    const x = hyp(apply3(A, P)), x2 = hyp(apply3(A, P2)), f = foldPoint(d0, x);
-    // (a jet on a wall of the piece stands in two copies at once: the copies next door are tried too)
-    const els = [f.M, ...d0.walls.map((w) => mul(w.gInv, f.M)), ...d0.walls.map((w) => mul(w.g, f.M))];
+    const x = hyp(apply3(A, P)), x2 = hyp(apply3(A, P2)), els = homeward(d0, x);
     for (const G of els) {
       const y = hyp(apply3(G, x)), y2 = hyp(apply3(G, x2));
       for (const o of old) if (dH(y, o.o) < 0.12 && dH(y2, o.a) < 0.11) out.push(o);
@@ -67,8 +76,7 @@ function matches(d0, A, P, P2, old) {
  * the nearest with the colour c and the time t, and the nearest with another colour or time.
  */
 function nearestH(d0, A, P, P2, old, fi, c, t) {
-  const x = hyp(apply3(A, P)), x2 = hyp(apply3(A, P2)), f = foldPoint(d0, x);
-  const els = [f.M, ...d0.walls.map((w) => mul(w.gInv, f.M)), ...d0.walls.map((w) => mul(w.g, f.M))];
+  const x = hyp(apply3(A, P)), x2 = hyp(apply3(A, P2)), els = homeward(d0, x);
   let same = Infinity, other = Infinity;
   for (const G of els) {
     const y = hyp(apply3(G, x)), y2 = hyp(apply3(G, x2));
@@ -81,26 +89,26 @@ function nearestH(d0, A, P, P2, old, fi, c, t) {
   return { same, other };
 }
 
-/** One slider of the surface `sig` drawn from end to end under two colours and a period cut in two. */
-function sweep(sig, { n = 2, m = 2, steps = 240 } = {}) {
-  const mdl = makeModel(sig), ids = mdl.kind === 'H' ? Object.keys(mdl.st.cuts || {}) : [], r = rangeOf(mdl);
+/** One slider of the surface `sig` (the first, or the cut named) drawn from end to end under two colours (n = 1: none) and a period cut in two. */
+function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0 } = {}) {
+  const mdl = makeModel(sig), ids = mdl.kind === 'H' ? Object.keys(mdl.st.cuts || {}) : [], r = rangeOf(mdl), id = ids[cut];
   const at = (f) => {
-    if (mdl.kind === 'H') { setLen(mdl, ids[0], 1.0 + 1.8 * f); setTw(mdl, ids[0], -0.6 + 1.2 * f); } else { setLen(mdl, 0, r.lo + (Math.min(r.hi, 3.2) - r.lo) * f); setTw(mdl, 0, -0.45 + 0.9 * f); }
+    if (mdl.kind === 'H') { setLen(mdl, id, 1.0 + 1.8 * f); setTw(mdl, id, -0.6 + 1.2 * f); } else { setLen(mdl, 0, r.lo + (Math.min(r.hi, 3.2) - r.lo) * f); setTw(mdl, 0, -0.45 + 0.9 * f); }
   };
   at(0); tcClear();
   const base = baseFluidDomain(mdl), grp = tcGroup(base), k = grp.std.length, rows = tcRows(base, 0);
   let col = new Array(k).fill(0), time = new Array(k).fill(0);
-  for (let i = 0; i < k; i++) if (offsetsOpen(rows, k, n, i).length > 1) { col = offsetsWith(rows, col, n, i, 1); break; }
+  for (let i = 0; n > 1 && i < k; i++) if (offsetsOpen(rows, k, n, i).length > 1) { col = offsetsWith(rows, col, n, i, 1); break; }
   for (let i = k - 1; i >= 0; i--) if (offsetsOpen(rows, k, m, i).length > 1) { time = offsetsWith(rows, time, m, i, 1); break; }
-  assert.ok(col.some((x) => x) && time.some((x) => x), `${sig}: a colouring and a timing fit`);
+  assert.ok((n === 1 || col.some((x) => x)) && time.some((x) => x), `${sig}: a colouring and a timing fit`);
   tcSet({ sig: tcSigOf(mdl), set: 0, n, generic: false, col, perms: [], m, time });
-  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0 };
+  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0, moved: 0, far: 0 };
   let d0 = null, p0 = null, text = tcText();
   for (let s = 0; s <= steps; s++) {
     at(s / steps);
     const d = buildFluidDomain(mdl);
     assert.ok(d && d.tc, `${sig} at ${(s / steps).toFixed(3)}: the fluid's piece is made (${tcInfo().problem})`);
-    out.planned++; out.index = d.tc.N;
+    out.planned++; out.index = d.tc.N; if (d.mid) out.moved++;
     if (tcText() !== text) { out.rewrites++; text = tcText(); }
     // what the offsets say of each generator is what the piece's own walls say of it
     const a = tcGet(), gens = tcGens(d.tc.base, a.set), images = tcImages(a, gens.length);
@@ -112,7 +120,10 @@ function sweep(sig, { n = 2, m = 2, steps = 240 } = {}) {
       else continue;
       for (const p of ps) {
         const got = matches(d0, d.tc.prev.A, p.o, p.a, p0).filter((o) => o.fi === p.fi);
-        if (!got.length) out.missed++;
+        // (the two pieces are laid over one another about the surface's own point: what stands far from it is moved too far
+        // by a step of the slider to be known again. That the copies far out have the colours and the times that the near
+        // ones give them is the business of test/tc-cusp.test.js)
+        if (!got.length) { if (p.o[2] > 5) out.far++; else out.missed++; }
         else if (!got.some((o) => o.c === p.c && Math.abs(o.t - p.t) < 1e-9)) out.wrong++;
       }
     }
@@ -135,6 +146,24 @@ for (const [sig, lists] of [['2223', true], ['2222', true], ['*2222', true], ['o
     if (lists) assert.ok(r.rewrites >= 1, `${sig}: the offsets were said anew for other generators (${r.rewrites} times)`);
   });
 }
+
+// (his note of Fri 11 Dec 2026, 22:46: the surfaces with a cusp or a funnel take an assignment too. Their copied pieces
+// may have a middle of their own, and it may come and go along the slider. [surface, colours, parts, the cut])
+test('a slider on the surfaces with a cusp or a funnel: the jets keep their colours and their times, whatever middle the piece has', () => {
+  let moved = 0, came = 0;
+  for (const [sig, n, m, cut] of [['222i', 2, 2, 0], ['22ii', 2, 2, 0], ['oi', 2, 2, 0], ['222f', 2, 2, 1], ['of', 2, 2, 0], ['fff', 1, 2, 0], ['ffi', 1, 2, 0], ['fii', 1, 3, 0]]) {
+    const r = sweep(sig, { n, m, cut, steps: 160 }), label = `${sig}, ${n} colours, the period in ${m}, cut ${cut + 1}`;
+    assert.equal(r.linked, r.steps, `${label}: every piece is laid over the one before`);
+    assert.equal(r.index, n * m, `${label}: as many copies as colours times parts`);
+    assert.equal(r.off, 0, `${label}: the offsets say what the walls say`);
+    assert.equal(r.missed, 0, `${label}: every jet stood on the last piece too`);
+    assert.equal(r.wrong, 0, `${label}: no jet changed its colour or its time`);
+    assert.ok(r.far < 0.2 * r.jets * r.steps, `${label}: nearly all were looked up (${r.far} of ${r.jets * r.steps} not)`);
+    moved += r.moved; if (r.moved > 0 && r.moved < r.planned) came++;
+  }
+  // (the test means something only where a piece had a middle of its own, and where that came or went on the way)
+  assert.ok(moved >= 300 && came >= 3, `pieces with a middle of their own: ${moved}; sliders on which that came or went: ${came}`);
+});
 
 test('through the picture: what stands at a place of the screen keeps its colour and its time, on whichever copy the middle stands', () => {
   // (the page draws each frame through its own frame from the picture to the fluid's piece, picToDomMatrix, which
@@ -168,10 +197,10 @@ test('through the picture: what stands at a place of the screen keeps its colour
       // (and the picture slid a little this way and that, now and then across a wall, and stood anew on the tile under its middle)
       const nudge = s % 6 === 0 ? [0.05, 0.02] : s % 6 === 3 ? [-0.05, -0.02] : null;
       if (nudge) { pan(mdl, [0, 0], nudge); settle(mdl); }
-      const Pold = picToDomMatrix(mdl, d0);
+      const Pold = picOwn(mdl, d0);
       const d = buildFluidDomain(mdl);
       assert.ok(d && d.tc && d.tc.prev, `${sig} at ${(s / steps).toFixed(3)}: the piece is laid over the last one`);
-      const P = picToDomMatrix(mdl, d), A = mul(Pold.M, inv(P.M)), ps = pairs(d, buildJets(mdl, d));
+      const A = mul(Pold, inv(picOwn(mdl, d))), ps = pairs(d, buildJets(mdl, d));
       copies.add(valKey(d.tc.vals[d.tc.track.vi]));
       for (const p of ps) {
         // (of the last frame's jets of the same feature, the nearest by place and heading has this jet's colour and
@@ -231,6 +260,26 @@ test('a half that changes nothing is left out of the text', () => {
   tcSet({ generic: true, perms: [[0, 1], [0, 1], [0, 1]] });
   assert.equal(tcText(), '');
   tcClear();
+});
+
+test('every wall of a piece is a product of the generators, also where the words are long: oof, ∞∞∞∞, oo, o2222 along their sliders', () => {
+  // (on these steps of them the walk over the nearest words ended before it had every wall, and the card said so)
+  let pieces = 0;
+  for (const [sig, cuts] of [['oof', { 3: [8, 10], 4: [7, 9, 12] }], ['iiii', { 0: [3, 9] }], ['oo', { 2: [0, 3] }], ['o2222', { 1: [2, 4] }], ['oof', null], ['23i', null], ['3333', null], ['*2223', null]]) {
+    for (const [cut, steps] of cuts ? Object.entries(cuts) : [['0', [-1]]]) for (const s of steps) {
+      const mdl = makeModel(sig), id = Object.keys(mdl.st.cuts || {})[cut];
+      if (s >= 0) { setLen(mdl, id, 1.0 + 1.8 * s / 24); setTw(mdl, id, -0.6 + 1.2 * s / 24); }
+      tcClear();
+      const base = baseFluidDomain(mdl), grp = tcGroup(base), words = tcWallWords(base);
+      assert.ok(words.length === base.walls.length && words.every(Boolean), `${sig}, cut ${+cut + 1} at step ${s}: ${words.filter((w) => !w).length} of ${words.length} walls have no word`);
+      words.forEach((w, i) => {
+        const P = w.reduce((M, [g, sg]) => mul3(M, sg > 0 ? grp.std[g].M : invIso('H', grp.std[g].M)), I), a = apply3(P, grp.p0), b = apply3(grp.faces[i], grp.p0);
+        assert.ok(dH(hyp(a), hyp(b)) < 0.05, `${sig}, cut ${+cut + 1} at step ${s}: the wall ${i} is what its word makes`);
+      });
+      pieces++;
+    }
+  }
+  assert.equal(pieces, 15);
 });
 
 test('the search for a smaller set of generators is bounded by its work: ∗3333 in a moment, ∗2223 found', () => {

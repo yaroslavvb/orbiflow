@@ -301,10 +301,11 @@ export function picToDomMatrix(model, domain) {
     return { kind: 'E', Vi: invE(model.st.view) };
   }
   const geo = model.geo || geometry(model.st);
-  let T = mul(domain.C0, inv(geo.M[domain.domPants]));
+  let T = mul(domain.tc ? domain.tc.base.C0 : domain.C0, inv(geo.M[domain.domPants]));
   // (a colouring or a timing is on, tc-kernel.js: the fluid's piece is several copies of the surface's own, and the
-  // view keeps to the copy it stands on while the page moves it from tile to tile)
-  if (domain.tc) T = tcViewInto(domain.tc, T);
+  // view keeps to the copy it stands on while the page moves it from tile to tile. `mid`: that piece may have a middle
+  // of its own, fluid-domain.js, openDomainH)
+  if (domain.tc) { T = tcViewInto(domain.tc, T); if (domain.mid) T = mul(domain.mid, T); }
   const walls = domain.walls || [];
   let colorPerm = domain.colorSym ? ((model.st && model.st.colorPerm) || [0, 1, 2]).slice() : null;
   for (let s = 0; s < 64; s++) {
@@ -1251,13 +1252,15 @@ export function strokeEchoes(domain, splats) {
   const N = tc.N;
   for (const s of splats) {
     if (!s || !s.src) continue;
-    const x = s.kind === 'E' ? [s.src.p[0], s.src.p[1], 1] : s.kind === 'H' ? s.src.q : s.src.p;
+    // (the copies are told in the frame of the surface's own piece: fluid-domain.js, openDomainH)
+    const mid = s.kind === 'H' && domain.mid ? domain.mid : null;
+    const x = s.kind === 'E' ? [s.src.p[0], s.src.p[1], 1] : s.kind === 'H' ? (mid ? apply(domain.midInv, s.src.q) : s.src.q) : s.src.p;
     const here = tcLocate(tc, x).vi;
     for (const mv of tcMoves(tc, x)) {
       if (mv.vi === here) continue;
       // (the symmetry that carries the stroke's copy onto this one: the value of this copy after the inverse of that one's)
       const rel = tc.vals[tc.mul[mv.vi * N + tc.inv[here]]];
-      const echo = strokeEcho(domain, s, mv.M);
+      const echo = strokeEcho(domain, s, mid ? mul(mul(mid, mv.M), domain.midInv) : mv.M);
       if (echo) out.push({ wait: tc.m > 1 ? (rel.t / tc.m) * tc.period : 0, kind: mv.vi, perm: tc.n > 1 ? rel.p.slice() : null, s: echo });
     }
   }

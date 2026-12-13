@@ -195,7 +195,12 @@ export function createTcOverlay(deps) {
     if (!P) return null;
     const h = homeMotion(kind, d, grp, P, m), hi = h ? invIso(kind, h) : null;
     let toPic, fromPic;
-    if (kind === 'H') { const Pi = invIso('H', P.M); toPic = (x) => onH(apply3(Pi, x)); fromPic = (q) => onH(apply3(P.M, q)); }
+    if (kind === 'H') {
+      // (the generators are told in the frame of the surface's own piece, the picture in that of the fluid's, which may
+      // have a middle of its own: fluid-domain.js, openDomainH)
+      const M = d.mid ? mul3(d.midInv, P.M) : P.M, Pi = invIso('H', M);
+      toPic = (x) => onH(apply3(Pi, x)); fromPic = (q) => onH(apply3(M, q));
+    }
     else if (kind === 'E') { const V = m.st.view, Vi = invIso('E', V); toPic = (x) => apply3(V, x); fromPic = (q) => apply3(Vi, q); }
     else { const V = P.view, Vi = invIso('S', V); toPic = (x) => apply3(V, x); fromPic = (q) => apply3(Vi, q); }
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };

@@ -2,11 +2,13 @@
 // transport, hyperbolic tangent-vector pushforward, and symmetric multi-copy splat packet generation
 // for the Fluid print across all hyperbolic orbifolds and flat 2222. Pure ES module (zero DOM/WebGL).
 
-import { ORIGIN, mdot, unitPt, mul, mulInto, apply, inv, det, toDisc, toOrigin, tidy, horo } from './hyp.js';
+import { ORIGIN, mdot, unitPt, mul, mulInto, apply, inv, det, toDisc, toOrigin, tidy, horo, ty } from './hyp.js';
 import { geometry, TileSet, areaOf, inCollar, keyOf, cusped, tx, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { Seen, acquireSeen, releaseSeen, norm3, foldPoint } from './fluid-domain-splats.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
-import { tcPlan, tcApplies } from './tc-kernel.js';
+import { tcPlan, tcApplies, tcLocate, tcHoldMoved } from './tc-kernel.js';
+import { valKey } from './tc-group.js';
+import { TIP_INK, FLARE_FADE, rowAt, besideCuff } from './fluid-veil.js';
 import { tcGet, tcText, tcIsPlain, tcSetInfo, tcInfo, tcLive, tcUid } from './tc-store.js';
 
 export { star238cWallSwapsFromMats, applyColorSwap };
@@ -557,6 +559,29 @@ function isCompactExactArea(poly, surfArea) {
   return Math.abs(polyAreaHyp(poly.P.map(kleinToHyp)) - surfArea) < 1e-3 * (1 + surfArea);
 }
 
+/** The outward unit normal of the wall half-way from a piece's own point (the origin) to its copy `w`. */
+const wallNormal = (w) => { const k = 1 / Math.sqrt(Math.max(1e-300, 2 * (w[2] - 1))); return [w[0] * k, w[1] * k, (w[2] - 1) * k]; };
+
+/**
+ * The area of a piece of surface read off its corners: (sides − 2) π less the angles. A corner at infinity, which a
+ * cusp has, has the angle nothing, so this holds where the corners' own coordinates do not (isCompactExactArea). A
+ * piece that runs out in a funnel has no area: its sides on the rim are not counted, nor a corner where a wall
+ * meets the rim, and what is left is −2π times the Euler characteristic of the surface that the walls make.
+ */
+function polyBend(els, poly) {
+  const own = poly.own, n = own.length;
+  let sides = 0, turn = 0;
+  for (let i = 0; i < n; i++) {
+    const a = own[i ? i - 1 : n - 1], b = own[i];
+    if (b < 0) continue;
+    sides++;
+    if (a < 0) continue;
+    const u = wallNormal(els[a].w), v = wallNormal(els[b].w);
+    turn += Math.acos(Math.max(-1, Math.min(1, -(u[0] * v[0] + u[1] * v[1] - u[2] * v[2]))));
+  }
+  return (sides - 2) * Math.PI - turn;
+}
+
 function computeNbCentres(geo) {
   if (geo._domNbCentres) return { nbCentres: geo._domNbCentres, nbFlips: geo._domNbFlips };
   const nbCentres = new Array(geo.nb.length), nbFlips = new Array(geo.nb.length);
@@ -654,16 +679,270 @@ export function buildFluidDomain(model) {
 const KERNEL_RMAX = 0.93;
 
 /**
+ * The same for a piece with cusps, which the fluid's grid must hold up to the height at which the ink is gone
+ * (fluid-veil.js). The surfaces with a cusp that the page has had in the Jets all along go as far (o∗∞ to 0.94).
+ */
+const KERNEL_CORE_RMAX = 0.945;
+
+/** ... and the height in a cusp up to which the grid's box goes, as on the surface's own piece (tightenCuspedCoreBox). */
+const CORE_S_MAX = 1.25;
+
+/**
+ * The same with funnels: how far out the grid may go there, and how far beyond the cuffs the ink must at least be seen
+ * and can at most (the surface's own piece shows it up to about 3 beyond the cuff, where that is nearest to its middle).
+ */
+const KERNEL_FLARE_RMAX = 0.957, FLARE_MIN = 1, FLARE_MAX = 3;
+
+/**
+ * The sides of a piece, each by its length from the wall's foot (the point of the wall nearest to the piece's own):
+ * at(t) = foot cosh t + dir sinh t for t from a to b. A side that runs out to a tip is cut off at `most`.
+ */
+function pieceSides(els, poly) {
+  const n = poly.own.length, most = 7, out = [];
+  for (let i = 0; i < n; i++) {
+    if (poly.own[i] < 0) continue;
+    const w = els[poly.own[i]].w, l = Math.hypot(w[0], w[1]), h = Math.sqrt(0.5 * (w[2] + 1)), sh = Math.sqrt(0.5 * (w[2] - 1));
+    const foot = [(w[0] / l) * sh, (w[1] / l) * sh, h], dir = [-w[1] / l, w[0] / l];
+    const len = (p) => Math.atanh(Math.max(-1 + 1e-12, Math.min(1 - 1e-12, (p[0] * dir[0] + p[1] * dir[1]) * h)));
+    const t0 = len(poly.P[i]), t1 = len(poly.P[(i + 1) % n]);
+    out.push({ foot, dir, a: Math.max(-most, Math.min(t0, t1)), b: Math.min(most, Math.max(t0, t1)) });
+  }
+  return out;
+}
+
+/** The point of a side at the length t. */
+const sideAt = (sd, t) => { const c = Math.cosh(t), s = Math.sinh(t); return [sd.foot[0] * c + sd.dir[0] * s, sd.foot[1] * c + sd.dir[1] * s, sd.foot[2] * c]; };
+
+/**
+ * The rows of three numbers by which the ink's end is told on a copied piece (fluid-veil.js), all of them that the
+ * piece meets. `seeds`: one for each cusp, or funnel, of the piece. The piece can meet a cusp in more corners than one,
+ * and where the ink ends, a wall can stand between it and the tip: so a row is carried over the piece's walls for as
+ * long as somewhere in the piece its value is under `top`. { rows, far }: `far`, the place where the piece meets one that
+ * stands farther from its middle than any grid can reach (the rest is not looked for), or null.
+ */
+function pieceRows(seeds, walls, sides, top) {
+  const out = [];
+  let far = null;
+  const add = (l) => {
+    // (two cuffs do not cross, nor do the places under one height of two cusps: their rows' product is −1 or less there,
+    // and −2 here. The same one again has 1, or 0, and a walk round the cusp or the funnel brings it back a little off)
+    for (const m of out) if (m[0] * l[0] + m[1] * l[1] - m[2] * l[2] > -0.5) return;
+    for (const sd of sides) {
+      const c = rowAt(l, sd.foot), d = l[0] * sd.dir[0] + l[1] * sd.dir[1], at = (t) => c * Math.cosh(t) + d * Math.sinh(t);
+      const low = c > Math.abs(d) ? Math.max(sd.a, Math.min(sd.b, Math.atanh(-d / c))) : sd.a;
+      if (Math.min(at(sd.a), at(sd.b), at(low)) < top) {
+        if (Math.abs(l[2]) > 400 || out.length >= 400) far = sideAt(sd, at(low) < top ? low : at(sd.a) < top ? sd.a : sd.b); else out.push(l);
+        return;
+      }
+    }
+  };
+  for (const seed of seeds) {
+    const first = out.length;
+    add(seed);
+    for (let i = first; i < out.length && !far; i++) {
+      for (const { g } of walls) {
+        const l = out[i];
+        add([l[0] * g[0] + l[1] * g[3] + l[2] * g[6], l[0] * g[1] + l[1] * g[4] + l[2] * g[7], l[0] * g[2] + l[1] * g[5] + l[2] * g[8]]);
+      }
+    }
+  }
+  return { rows: out, far };
+}
+
+/**
+ * The cuffs of a surface's funnels, read off its own piece: { row, at } with row·p = −sinh(how far the point p lies
+ * beyond the cuff) and `at` a point beyond it. A funnel runs out to the rim between two walls. Crossing the second of
+ * them, and bringing the copy behind it back onto the piece, the rim goes on at another such stretch, or on the same one
+ * the other way; and so on round, until the first comes again. What has been crossed is then the slide once round the
+ * funnel, and the cuff is the line it slides along.
+ */
+function ownCuffs(walls) {
+  const poly = clipKleinDomain(walls);
+  if (!poly) return [];
+  const n = poly.own.length, sides = [], arcs = [], out = [];
+  for (let i = 0; i < n; i++) if (poly.own[i] >= 0) sides.push({ i, g: walls[poly.own[i]].g, ends: sideEnds(walls[poly.own[i]].w, poly.P[i], poly.P[(i + 1) % n]).map((p) => Math.atan2(p[1], p[0])) });
+  // (a stretch of the rim, from the wall before it to the wall behind it. Where those two cross just beyond the rim, the
+  // polygon has a corner there and no side)
+  for (let k = 0; k < sides.length; k++) {
+    const u = sides[k], v = sides[(k + 1) % sides.length], c = poly.P[v.i];
+    if ((u.i + 1) % n !== v.i || c[0] * c[0] + c[1] * c[1] > 1 + 1e-7) arcs.push({ ends: [u.ends[1], v.ends[0]], g: [u.g, v.g] });
+  }
+  const apart = (a, b) => { const d = a - b; return Math.abs(d - 2 * Math.PI * Math.round(d / (2 * Math.PI))); };
+  for (const first of arcs) {
+    let arc = first, end = 1, h = null, lost = false;
+    for (let step = 0; step < 2 * arcs.length; step++) {
+      const g = arc.g[end], p = apply(inv(g), [Math.cos(arc.ends[end]), Math.sin(arc.ends[end]), 1]), at = Math.atan2(p[1], p[0]);
+      h = h ? mul(h, g) : g;
+      let best = Infinity, next = null, side = 0;
+      for (const a of arcs) for (let e = 0; e < 2; e++) { const d = apart(a.ends[e], at); if (d < best) { best = d; next = a; side = e; } }
+      if (!(best < 1e-3)) { lost = true; break; }
+      arc = next; end = 1 - side;
+      if (arc === first && end === 1) break;
+    }
+    if (lost) continue;
+    // (the slide is exp of p → n × p, n the line's unit normal: read n off what is odd in it, pointing out to the rim)
+    const back = inv(h), N = h.map((x, i) => 0.5 * (x - back[i])), l2 = N[7] * N[7] + N[2] * N[2] - N[3] * N[3];
+    if (!(l2 > 1e-12)) continue;
+    let d = first.ends[1] - first.ends[0];
+    d -= 2 * Math.PI * Math.floor(d / (2 * Math.PI));
+    const m = first.ends[0] + 0.5 * d, u = [Math.cos(m), Math.sin(m), 1];
+    let v = [-N[7], N[2], N[3]].map((x) => x / Math.sqrt(l2)), c = u[0] * v[0] + u[1] * v[1] - v[2];
+    if (c < 0) { v = v.map((x) => -x); c = -c; }
+    // (the line's point from which the way straight out ends at the middle of the stretch: foot = u / c − v)
+    const C = Math.cosh(FLARE_MIN), S = Math.sinh(FLARE_MIN);
+    out.push({ row: [-v[0], -v[1], v[2]], at: v.map((x, i) => C * (u[i] / c - x) + S * x) });
+  }
+  return out;
+}
+
+/**
+ * Where the ink ends on a copied piece with cusps or funnels, and the box of the fluid's grid for it. `tips`, `cuffs`:
+ * the rows of fluid-veil.js. In a cusp the ink ends at the height at which it ends on the surface's own piece. In a
+ * funnel it goes as far out as the grid can hold on the farthest copy, FLARE_MAX at most: up to the distance `flare`
+ * from the cuff. The box holds all of it. `z`, `at`: how far out the grid has to reach for what must be seen, the body
+ * and FLARE_MIN beyond the cuffs, and the place there. Where it cannot, that is all (`holds` false).
+ */
+function inkEnds(domain, sides, tips, cuffs) {
+  const gone = Math.exp(-TIP_INK[1]), end = Math.exp(-CORE_S_MAX), rMax = cuffs.length ? KERNEL_FLARE_RMAX : KERNEL_CORE_RMAX;
+  const zMax = (1 + rMax * rMax) / (1 - rMax * rMax), far = (l, p) => Math.asinh(-rowAt(l, p)), seen = [];
+  let flare = FLARE_MAX, at = ORIGIN;
+  const look = (p) => {
+    let least = Infinity, out = -Infinity;
+    for (const l of tips) least = Math.min(least, rowAt(l, p));
+    for (const r of cuffs) out = Math.max(out, far(r, p));
+    if (least >= gone && out <= FLARE_MIN && p[2] > at[2]) at = p;
+    if (least >= gone && p[2] > zMax) flare = Math.min(flare, out);
+    if (least >= end) seen.push([p, out]);
+  };
+  for (const sd of sides) {
+    const m = Math.max(1, Math.ceil((sd.b - sd.a) / 0.06));
+    for (let k = 0; k <= m; k++) look(sideAt(sd, sd.a + ((sd.b - sd.a) * k) / m));
+  }
+  if (at[2] > zMax) return { holds: false, z: at[2], at };
+  // (and the edges of the box inside the piece: the horocycles at CORE_S_MAX, round discs' edges as in fluid-veil.js,
+  // and the lines at the distance `flare` from the cuffs)
+  const inside = (p) => domain.walls.every(({ w }) => p[2] * w[2] - p[0] * w[0] - p[1] * w[1] > p[2] - 1e-6);
+  for (const l of tips) {
+    const k = 1 / (l[2] + end), r = end * k;
+    for (let j = 0; j < 48; j++) {
+      const a = (Math.PI * j) / 24, p = fromDisc(-l[0] * k + r * Math.cos(a), -l[1] * k + r * Math.sin(a));
+      if (p && inside(p)) seen.push([p, -Infinity]);
+    }
+  }
+  for (const r of cuffs) for (const p of besideCuff(r, flare, 48)) if (inside(p)) seen.push([p, flare]);
+  let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+  for (const [p, out] of seen) {
+    if (out > flare + 1e-6) continue;
+    const k = 1 / (1 + p[2]), x = p[0] * k, y = p[1] * k;
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const px = Math.max(0.04, 0.06 * (x1 - x0)), py = Math.max(0.04, 0.06 * (y1 - y0));
+  return { holds: true, z: at[2], at, flare, ...clampDomBox(Math.max(-0.98, x0 - px), Math.min(0.98, x1 + px), Math.max(-0.98, y0 - py), Math.min(0.98, y1 + py)) };
+}
+
+/** The point of the hyperbolic plane at the place x, y of the Poincaré disc; null on the rim and beyond. */
+const fromDisc = (x, y) => { const d = 1 - x * x - y * y; return d > 1e-6 ? [(2 * x) / d, (2 * y) / d, (2 - d) / d] : null; };
+
+/**
  * The piece of surface of the symmetries that cost nothing (hyperbolic surfaces): the Dirichlet piece of that
- * subgroup round the same point as the surface's own. Its elements are found by walking over the walls of the
- * surface's own piece, each wall carrying the value of the symmetry across it (tc.walls); every element within a
- * distance is reached by such a walk through elements no farther. Gives the domain, or a sentence that says why not.
+ * subgroup round the same point as the surface's own. Gives the domain, or a sentence that says why not.
  */
 function kernelDomainH(base, plan) {
-  const tc = plan.tc, N = tc.N, gw = tc.walls, nW = gw.length;
-  if (base.hasFunnel || base.hasIdeal || (base.cusps && base.cusps.length)) return 'Not yet on a surface with a cusp or a funnel.';
-  if (!(base.area > 0) || !nW) return 'This surface has no piece to copy.';
-  const area = base.area * N;
+  const tc = plan.tc, N = tc.N;
+  if (!tc.walls.length) return 'This surface has no piece to copy.';
+  const copies = 'The piece of surface that ' + N + ' copies make';
+  if (base.hasFunnel || (base.allCusps && base.allCusps.length > 0)) return openDomainH(base, tc, copies);
+  const found = closedKernelPiece(tc, base.area * N);
+  if (!found) return copies + ' did not close.';
+  const walls = collectPolyWalls(found.els, found.poly, false);
+  if (!walls) return copies + ' has more than ' + MAX_FLUID_WALLS + ' walls.';
+  const [, rMaxP] = polyMaxRadii(found.poly);
+  if (!(rMaxP < KERNEL_RMAX)) return copies + ' is too large for the fluid.';
+  const rBox = Math.min(0.96, Math.max(rMaxP * 1.14, rMaxP + 0.06));
+  const { domCenter, domHalf } = polyBoundingBox(found.poly, rBox, 0.98);
+  return {
+    kind: 'H', key: base.key, domPants: base.domPants, p0: base.p0, C0: base.C0, C0inv: base.C0inv,
+    walls, rMaxP, rBox, domCenter, domHalf, hasIdeal: false, hasFunnel: false, cusps: [],
+    splatRadius: base.splatRadius, area: base.area * N, tc,
+  };
+}
+
+/** How many other middles are tried for a piece that the grid does not hold round the surface's own point. */
+const MIDDLE_TRIES = 12;
+
+/** The middle that the last such piece has: on the same surface reshaped by a slider it is tried first. { sig, uid, S } */
+let lastMiddle = null;
+
+/**
+ * The same for a surface with a cusp or a funnel. The fluid's grid is a disc about the middle of the piece, and round
+ * the surface's own point such a piece can run far out to one side: half a period on fff reached 0.966 of the disc's
+ * radius there, and 0.92 round a better point. So where the grid does not hold the piece, another middle is looked
+ * for: a step towards the place farthest out, and again from there, as long as that helps. The domain then has `mid`,
+ * the motion from the frame of the surface's own piece (in which `tc` has its walls and its copies) to the frame of
+ * this one, and `midInv`, the way back.
+ */
+function openDomainH(base, tc, copies) {
+  const gens = kernelGens(tc), was = lastMiddle && lastMiddle.sig === tc.sig && lastMiddle.uid === tc.uid ? lastMiddle.S : null;
+  let best = openPieceAt(base, tc, gens, was, null);
+  if (was && !best.at) best = openPieceAt(base, tc, gens, null, null);
+  for (let k = 0, step = 0.5; !best.out && best.at && k < MIDDLE_TRIES; k++) {
+    const [x, y] = best.at, sh = Math.sinh(step) / Math.max(1e-9, Math.hypot(x, y)), to = toOrigin([x * sh, y * sh, Math.cosh(step)]);
+    const next = openPieceAt(base, tc, gens, best.S ? tidy(mul(to, best.S)) : to, best.sides);
+    if (next.out || next.z < best.z) best = next; else step *= 0.6;
+  }
+  lastMiddle = best.out && best.S ? { sig: tc.sig, uid: tc.uid, S: best.S } : null;
+  if (!best.out) return copies + best.why;
+  if (best.S && tc.hold) tc.hold = tcHoldMoved(tc.hold, best.S, best.out.midInv);
+  return best.out;
+}
+
+/**
+ * That piece round the point which S brings to the middle (null: the surface's own). { S, z, at, sides, out } or, where
+ * the grid does not hold it, { S, z, at, sides, why }: how far out it must reach, and the place there (null where the
+ * piece was not found); `sides`: the symmetries across its sides, to start from round another middle.
+ */
+function openPieceAt(base, tc, gens, S, more) {
+  const large = ' is too large for the fluid.', found = openKernelPiece(tc, gens, (base.bend || 0) * tc.N, !!base.hasFunnel, S, more);
+  if (!found || found.far) return { S, z: Infinity, at: null, sides: null, why: found ? large : ' did not close.' };
+  const { els, poly } = found, midInv = S ? inv(S) : null, own = [...new Set(poly.own)].filter((i) => i >= 0).map((i) => els[i].g);
+  const sidesOf = S ? own.map((g) => mul(mul(midInv, g), S)) : own;
+  const few = collectPolyWalls(els, poly, false, NEAT_Z), walls = few || own.map((g) => ({ w: [g[2], g[5], g[8]], g, gInv: inv(g), flip: det(g) < 0 }));
+  const [, rMaxP] = polyMaxRadii(poly);
+  const out = {
+    kind: 'H', key: base.key, domPants: base.domPants, p0: base.p0, C0: S ? mul(S, base.C0) : base.C0, C0inv: S ? mul(base.C0inv, midInv) : base.C0inv,
+    walls, rMaxP, rBox: 0.97, domCenter: null, domHalf: null, hasIdeal: true, hasFunnel: !!base.hasFunnel, cusps: [],
+    splatRadius: base.splatRadius, area: base.area * tc.N, tc, ...(S ? { mid: S, midInv } : null),
+  };
+  // (no cusp of a copied piece has a grid of its own, `cusps`: the display has the veil of fluid-veil.js instead)
+  const sides = pieceSides(els, poly), over = (e) => e.Finv.slice(3, 6).map((x, i) => (x + e.Finv[6 + i]) / e.width);
+  out.ends = kernelCusps(base, tc, out);
+  const tips = pieceRows(out.ends.map(over), walls, sides, Math.exp(0.15 - TIP_INK[0])), seeds = [];
+  for (const c of base.hasFunnel ? ownCuffs(base.walls) : []) {
+    for (const rep of tc.reps) {
+      const R = S ? mul(S, rep) : rep, B = inv(mul(foldPoint(out, apply(R, c.at), 400).M, R));
+      seeds.push([0, 1, 2].map((j) => c.row[0] * B[j] + c.row[1] * B[3 + j] + c.row[2] * B[6 + j]));
+    }
+  }
+  if (base.hasFunnel && !seeds.length) return { S, z: Infinity, at: null, sides: null, why: ' has a funnel the fluid cannot end.' };
+  const cuffs = pieceRows(seeds, walls, sides, -Math.sinh(FLARE_MIN - FLARE_FADE - 0.15)), far = tips.far || cuffs.far;
+  if (far) return { S, z: far[2], at: far, sides: sidesOf, why: large };
+  out.tips = tips.rows; out.cuffs = cuffs.rows;
+  const ink = inkEnds(out, sides, out.tips, out.cuffs), here = { S, z: ink.z, at: ink.at, sides: sidesOf };
+  if (!ink.holds) return { ...here, why: large };
+  if (!few) return { ...here, why: ' has more than ' + MAX_FLUID_WALLS + ' walls.' };
+  out.flare = ink.flare; out.domCenter = ink.domCenter; out.domHalf = ink.domHalf;
+  return { ...here, out };
+}
+
+/**
+ * The elements of a closed surface's piece are found by walking over the walls of the surface's own piece, each wall
+ * carrying the value of the symmetry across it (tc.walls); every element within a distance is reached by such a walk
+ * through elements no farther. `area`: what the piece must have. { els, poly } or null.
+ */
+function closedKernelPiece(tc, area) {
+  const N = tc.N, gw = tc.walls, nW = gw.length;
+  if (!(area > 0)) return null;
   const els = [], all = [{ g: [1, 0, 0, 0, 1, 0, 0, 0, 1], vi: 0, flip: false }];
   const seen = acquireSeen(2e-3, 4096);
   let poly = null, exact = false;
@@ -693,18 +972,188 @@ function kernelDomainH(base, plan) {
   } finally {
     releaseSeen(seen);
   }
-  if (!poly || !exact) return 'The piece of surface that ' + N + ' copies make did not close.';
-  const walls = collectPolyWalls(els, poly, false);
-  if (!walls) return 'The piece of surface that ' + N + ' copies make has more than ' + MAX_FLUID_WALLS + ' walls.';
-  const [, rMaxP] = polyMaxRadii(poly);
-  if (!(rMaxP < KERNEL_RMAX)) return 'The piece of surface that ' + N + ' copies make is too large for the fluid.';
-  const rBox = Math.min(0.96, Math.max(rMaxP * 1.14, rMaxP + 0.06));
-  const { domCenter, domHalf } = polyBoundingBox(poly, rBox, 0.98);
-  return {
-    kind: 'H', key: base.key, domPants: base.domPants, p0: base.p0, C0: base.C0, C0inv: base.C0inv,
-    walls, rMaxP, rBox, domCenter, domHalf, hasIdeal: false, hasFunnel: false, cusps: [],
-    splatRadius: base.splatRadius, area, tc,
+  return poly && exact ? { els, poly } : null;
+}
+
+/** No wall of a piece that the fluid can hold stands farther off than this (z of the copy across it). */
+const KERNEL_ZMAX = 3000;
+
+/** A product put right (hyp.js: tidy). Far out that loses more than it mends: z⁴ roundings, where a product has z². */
+const NEAT_Z = 40, neat = (g) => (g[8] < NEAT_Z ? tidy(g) : g);
+
+/**
+ * The same piece where the surface has a cusp or a funnel. Its walls there stand as far off as the piece is wide at
+ * the cusp, and to walk to them over every element on the way takes tens of thousands of steps. So they are looked
+ * for where they are missing (Voight 2009). The steps across the walls of the surface's piece, from each kind of
+ * copy and home again by the nearest symmetry of its value, are a set of generators of the subgroup, and their walls
+ * cut a first piece. It is the right one when it has the right area. Until then: a generator, brought back over the
+ * walls of the piece, must come home, and the symmetry across a side must carry the side it comes from onto that
+ * side; where one does not, what is left of it is a symmetry whose wall was missing. A funnel has no area, so there
+ * every side has to fit first, and then the corners say that the piece is the right one (`bend`: what polyBend must
+ * come to). `S`: the motion that brings the piece's middle to the origin, where that is not the surface's own point; the
+ * elements are then said in the frame round it. `first`: those generators (kernelGens), and `more`: symmetries to start
+ * from besides, both in the surface's frame. { els, poly, rounds }, or { far } where a wall would stand beyond
+ * KERNEL_ZMAX, or null (a middle that a symmetry of the piece keeps, or all but keeps, is none).
+ */
+function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null) {
+  const els = [], seen = acquireSeen(2e-3, 1024), Si = S && inv(S);
+  const into = S ? (g) => mul(mul(S, g), Si) : (g) => g;
+  const zMin = S ? 1 + 1e-3 : leastStep(tc);
+  let far = false, fixed = false;
+  const take = (g) => {
+    if (!g.every(Number.isFinite)) return false;
+    const h = S ? mul(mul(Si, g), S) : g;
+    if (!(g[8] > zMin)) { if (S && tcLocate(tc, [h[2], h[5], h[8]]).g[8] > 1 + 1e-6) fixed = true; return false; }
+    if (g[8] > KERNEL_ZMAX) { far = true; return false; }
+    // (a long product has lost digits; where it puts the surface's point says which symmetry it is, and that one is
+    // made again from the walls of the surface's piece)
+    const at = tcLocate(tc, [h[2], h[5], h[8]]);
+    if (at.vi !== 0) { far = true; return false; }
+    const gn = neat(into(at.g));
+    const flip = det(gn) < 0;
+    if (!seen.addXYZ(gn[2], gn[5], gn[8], flip)) return false;
+    els.push({ id: els.length, g: gn, w: [gn[2], gn[5], gn[8]], flip, hops: 0, err: o21Err(gn) });
+    return true;
   };
+  const both = (g) => { const x = take(g), y = take(inv(g)); return x || y; };
+  try {
+    const gens = first.map((g) => neat(into(g)));
+    for (const g of gens) both(g);
+    for (const g of more || []) both(neat(into(g)));
+    for (let round = 0; round < 40 && els.length < 4000; round++) {
+      if (fixed) return null;
+      const poly = clipKleinDomain(els);
+      if (!poly) return null;
+      const right = Math.abs(polyBend(els, poly) - bend) < 1e-3 * (1 + Math.abs(bend));
+      if (right && !hasFunnel) return { els, poly, rounds: round };
+      const n = poly.own.length, walls = [...new Set(poly.own)].filter((i) => i >= 0).map((i) => els[i]);
+      // (a point brought back over the walls it lies beyond, at most `most` of them; null if it lies in the piece)
+      const back = (q0, tol, most) => {
+        let q = q0, g = null;
+        for (let steps = 0; steps < most; steps++) {
+          let best = null, bz = q[2] * (1 - tol);
+          for (const wl of walls) {
+            const z = q[2] * wl.w[2] - q[0] * wl.w[0] - q[1] * wl.w[1];
+            if (z < bz) { bz = z; best = wl; }
+          }
+          if (!best) break;
+          q = apply(inv(best.g), q);
+          g = g ? neat(mul(g, best.g)) : best.g;
+        }
+        return g;
+      };
+      let added = false;
+      far = false;
+      for (const e of gens) { const g = back([e[2], e[5], e[8]], 1e-8, 60); if (both(g ? mul(inv(g), e) : e)) added = true; }
+      for (let i = 0; i < n; i++) {
+        if (poly.own[i] < 0) continue;
+        const e = els[poly.own[i]], gi = inv(e.g);
+        for (const p of sideEnds(e.w, poly.P[i], poly.P[(i + 1) % n])) {
+          // (a point of the rim can be brought back for ever: the first steps have the walls that cut the side there)
+          const rim = Math.hypot(p[0], p[1]) > 1 - 1e-9, q = apply(gi, [p[0], p[1], 1]);
+          for (let most = rim ? 1 : 60; most <= (rim ? 4 : 60); most++) {
+            const g = back(q, 1e-6, most);
+            if (g && both(mul(e.g, g))) added = true;
+          }
+        }
+      }
+      if (!added) return right ? { els, poly, rounds: round } : far ? { far } : null;
+    }
+  } finally {
+    releaseSeen(seen);
+  }
+  return null;
+}
+
+/** No symmetry of the surface carries its point nearer to itself than the nearest wall says: less (z of the copy) is rounding. */
+const leastStep = (tc) => 1 + 0.9 * (tc.walls.reduce((z, wl) => Math.min(z, wl.g[8]), Infinity) - 1);
+
+/** Generators of the symmetries that cost nothing: from each kind of copy across a wall of the surface's piece, and home again by the nearest symmetry of the value which that gives. */
+function kernelGens(tc) {
+  const N = tc.N, near = nearOfValues(tc), home = near.map((g) => inv(g)), zMin = leastStep(tc), out = [];
+  for (let v = 0; v < N; v++) {
+    for (const wl of tc.walls) { const g = neat(mul(mul(near[v], wl.g), home[tc.mul[v * N + wl.vi]])); if (g[8] > zMin) out.push(g); }
+  }
+  return out;
+}
+
+/** The two ends of a side on the wall to the copy `w`, from a to b in Klein's disc: an end beyond the rim is the wall's own point of the rim. */
+function sideEnds(w, a, b) {
+  const l = Math.sqrt(Math.max(1e-300, w[2] * w[2] - 1)), fx = w[0] / (w[2] + 1), fy = w[1] / (w[2] + 1);
+  const tx0 = -w[1] / l, ty0 = w[0] / l, h = Math.sqrt(2 / (w[2] + 1));
+  return [a, b].map((p) => { const t = Math.max(-h, Math.min(h, (p[0] - fx) * tx0 + (p[1] - fy) * ty0)); return [fx + t * tx0, fy + t * ty0]; });
+}
+
+/** For each value, the symmetry of that value that carries the piece's own point the least way. */
+function nearOfValues(tc) {
+  const N = tc.N, out = new Array(N).fill(null), seen = acquireSeen(2e-3, 1024);
+  const heap = [{ g: [1, 0, 0, 0, 1, 0, 0, 0, 1], vi: 0, flip: false }];
+  let left = N;
+  try {
+    seen.addXYZ(0, 0, 1, false);
+    for (let taken = 0; heap.length && taken < 4000 && left > 0; taken++) {
+      let bi = 0;
+      for (let i = 1; i < heap.length; i++) if (heap[i].g[8] < heap[bi].g[8]) bi = i;
+      const a = heap[bi];
+      heap[bi] = heap[heap.length - 1];
+      heap.pop();
+      if (!out[a.vi]) { out[a.vi] = a.g; left--; }
+      for (const wl of tc.walls) {
+        const g = neat(mul(a.g, wl.g)), flip = det(g) < 0;
+        if (g[8] <= Z_FAR && seen.addXYZ(g[2], g[5], g[8], flip)) heap.push({ g, vi: tc.mul[a.vi * N + wl.vi], flip });
+      }
+    }
+  } finally {
+    releaseSeen(seen);
+  }
+  return out.map((g, v) => g || tc.reps[v]);
+}
+
+/**
+ * The cusps of the piece of the symmetries that cost nothing, each with the frame in which the fluid keeps a cusp
+ * (extractDomainCusps: once round the cusp is x → x + 1, y grows towards its tip).
+ *
+ * Round a cusp of the surface go the slides along its horocycles, and where two mirrors meet at infinity, those
+ * mirrors too. Of the slides, one in `o` costs nothing: o is how many times the slide once round is made before its
+ * value is nothing. So the cusp is o times as wide on the fluid's piece, and its frame there is the surface's own with
+ * both coordinates o times as long. One of the mirrors may cost nothing as well (they stand half a unit apart,
+ * x = −j/2): then it is a corner of two mirrors still, and the frame is counted from that one; otherwise it is a
+ * plain cusp. And there is one such cusp for each set of copies that those symmetries carry into one another.
+ */
+function kernelCusps(base, tc, domain) {
+  const N = tc.N, out = [];
+  const valOf = (M) => tcLocate(tc, apply(M, ORIGIN)).vi;
+  // (a point inside the cusp, at x = 0.25 and y = 3 of its frame, as extractDomainCusps has it)
+  const testPt = [0.25 / 3, (1 - 0.0625 - 9) / 6, (1 + 0.0625 + 9) / 6];
+  for (const c of base.allCusps || []) {
+    const round = (S) => valOf(mul(mul(c.F, S), c.Finv));
+    const vp = round(horo(1)), pows = [0];
+    for (let x = vp; x !== 0 && pows.length <= N; x = tc.mul[x * N + vp]) pows.push(x);
+    const o = pows.length, stays = new Set(pows);
+    let mirror = null;
+    if (c.ideal) {
+      const vm = round(FLIP_X);
+      for (let j = 0; j < o; j++) {
+        const v = tc.mul[vm * N + pows[j]];
+        stays.add(v);
+        if (v === 0 && mirror === null) mirror = -0.5 * j;
+      }
+    }
+    const wide = mul(horo(mirror || 0), ty(-Math.log(o)));
+    const done = new Uint8Array(N);
+    for (let v = 0; v < N; v++) {
+      if (done[v]) continue;
+      const set = [...stays].map((r) => tc.mul[v * N + r]);
+      for (const x of set) done[x] = 1;
+      const raw = mul(mul(domain.mid ? mul(domain.mid, tc.reps[v]) : tc.reps[v], c.F), wide);
+      let F = tidy(mul(foldPoint(domain, apply(raw, testPt), 400).M, raw));
+      if (det(F) < 0) F = tidy(mul(F, FLIP_X));
+      const Finv = tidy(inv(F));
+      if (!F.every(Number.isFinite) || !Finv.every(Number.isFinite)) continue;
+      out.push({ key: c.key + '/' + set.map((x) => valKey(tc.vals[x])).sort()[0], ideal: mirror !== null, F, Finv, flip: false, tipZ: apply(F, [0, -1, 1])[2], width: o });
+    }
+  }
+  return out;
 }
 
 /** The surface's own piece for the fluid, whatever colouring or timing is on (the dialog reads the generators off it). */
@@ -900,6 +1349,8 @@ function buildBaseDomain(model) {
   let surfArea = areaOf(st.orders, st.H || 0, mirrorsOf(st), st.X || 0, st.halfFunnels || 0);
   // (the surface's own area, where it has one: a funnel has none, and the fluid's piece of it is cut off)
   const ownArea = (st.F || 0) > 0 || (st.halfFunnels || 0) > 0 || !(surfArea > 0) ? null : surfArea;
+  // (−2π times its Euler characteristic, which it has with funnels too: kernelDomainH counts copies by it)
+  const bend = surfArea;
   const isCompact = !cusped(st) && !(st.F > 0) && !(st.halfFunnels > 0);
 
   // Reuse module-level scratch buffers for zero-alloc matrix ops inside take & BFS
@@ -1194,11 +1645,13 @@ function buildBaseDomain(model) {
     cusps: [],
     splatRadius,
     area: areaFinal,
+    bend,
     ...(effInradius > 0 ? { _inradius: effInradius } : null),
   };
 
   if (cusped(st)) {
-    domainOut.cusps = extractDomainCusps(st, geo, domPants, C0, domainOut);
+    domainOut.allCusps = extractDomainCusps(st, geo, domPants, C0, domainOut);
+    domainOut.cusps = nearestCusps(domainOut.allCusps);
     if (domainOut.cusps.length > 0 && finalPoly && finalPoly.P && finalPoly.P.length >= 3) {
       tightenCuspedCoreBox(domainOut, finalPoly);
     }
@@ -1217,19 +1670,21 @@ function buildBaseDomain(model) {
 const _wTidy = new Float64Array(9);
 const _wTmp = new Float64Array(9);
 
-function collectPolyWalls(els, finalPoly, fallbackAll) {
+function collectPolyWalls(els, finalPoly, fallbackAll, far = Infinity) {
   const wallSeen = acquireSeen(2e-3, 128);
   const selected = [];
+  // (`far`: from this z on a wall is kept as the product it is, see `neat`)
+  const right = (g) => { if (g[8] < far) tidyExactInto(_wTidy, g); else for (let i = 0; i < 9; i++) _wTidy[i] = g[i]; };
   try {
     wallSeen.addXYZ(0, 0, 1, false);
     const addWall = (g) => {
-      tidyExactInto(_wTidy, g);
+      right(g);
       const w0 = _wTidy[2], w1 = _wTidy[5], w2 = _wTidy[8];
       if (!(w2 > 1 + 1e-6)) return;
       const flip = det(_wTidy) < 0;
       if (!wallSeen.addXYZ(w0, w1, w2, flip)) return;
       const gm = [_wTidy[0], _wTidy[1], w0, _wTidy[3], _wTidy[4], w1, _wTidy[6], _wTidy[7], w2];
-      tidyExactInto(_wTidy, invertO21Into(_wTmp, gm));
+      right(invertO21Into(_wTmp, gm));
       selected.push({ w: [w0, w1, w2], g: gm, gInv: Array.from(_wTidy), flip });
     };
     if (finalPoly) {
@@ -1332,7 +1787,7 @@ function clampDomBox(x0, x1, y0, y1) {
 function tightenCuspedCoreBox(domainOut, finalPoly) {
   const cusps = domainOut.cusps;
   if (!cusps || !cusps.length) return;
-  const CORE_S_MAX = 1.25; // coupling ends at s=0.56, display blends 0->1 over s in [0.60, 0.95]
+  // (CORE_S_MAX, above: coupling ends at s=0.56, display blends 0->1 over s in [0.60, 0.95])
   const bestCuspS = (pHyp) => {
     let best = -1e9;
     for (let k = 0; k < cusps.length; k++) {
@@ -1455,9 +1910,10 @@ function extractDomainCusps(st, geo, domPants, C0, domain) {
       });
     }
   }
-  if (cusps.length > MAX_FLUID_CUSPS) {
-    cusps.sort((a, b) => a.tipZ - b.tipZ);
-    return cusps.slice(0, MAX_FLUID_CUSPS);
-  }
   return cusps;
+}
+
+/** The cusps that the fluid keeps a grid of their own for: the nearest ones, MAX_FLUID_CUSPS of them at most. */
+function nearestCusps(cusps) {
+  return cusps.length > MAX_FLUID_CUSPS ? cusps.slice().sort((a, b) => a.tipZ - b.tipZ).slice(0, MAX_FLUID_CUSPS) : cusps;
 }

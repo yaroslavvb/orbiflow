@@ -90,22 +90,40 @@ export function tcGroup(base) {
   // (the standard generators are found when they are first asked for: the Clocks with no assignment on need the
   // walls alone, and on a surface of handles the generators take a third of a second to find, `ooo`, or most of
   // one, `oooo`: every step of a slider there waited that long for a print that never read them)
-  const grp = { kind, p0, scale, reach, els, faces, small: undefined, rows: new Map(), ball: null };
+  const grp = { kind, p0, scale, reach, els, faces, small: undefined, rows: new Map(), words: null };
   let std = null;
   Object.defineProperty(grp, 'std', { enumerable: true, configurable: true, get: () => (std || (std = standardGens(kind, p0, faces, { scale, reach }))) });
   Object.defineProperty(base, '_tcGroup', { value: grp, enumerable: false, writable: true });
   return grp;
 }
 
-/** The elements the standard generators reach in a few letters, with every wall of the surface's piece among them. */
-function stdBall(grp) {
-  if (!grp.ball) {
-    grp.ball = cayleyBall(grp.kind, grp.p0, grp.std.map((g) => g.M), {
-      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: 8000, reach: grp.reach, scale: grp.scale, want: grp.faces,
+/**
+ * Each wall of the surface's piece in the letters of the standard generators (null for one that was not found). They are
+ * walked over, the nearest words first, and the walk ends as soon as it has the walls. Where it has not within 2000
+ * elements, a wall is a product of two that it came to, which is twice as many letters as it has walked: on `oof`, two
+ * handles and a funnel, and here and there along a slider of ∞∞∞∞, oo or o2222, the last wall did not come within 8000,
+ * and the card then said that the generators did not reach every wall.
+ */
+function wallWords(grp) {
+  for (const most of grp.words ? [] : [2000, 8000]) {
+    const ball = cayleyBall(grp.kind, grp.p0, grp.std.map((g) => g.M), {
+      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach: grp.reach, scale: grp.scale, want: grp.faces,
     });
+    grp.words = grp.faces.map((M, i) => {
+      if (ball.wantIdx[i] >= 0) return wordOf(ball, ball.wantIdx[i]);
+      for (let e = 1; e < ball.list.length; e++) {
+        const rest = ball.find(mul3(invIso(grp.kind, ball.list[e].M), M));
+        if (rest >= 0) return wordOf(ball, e).concat(wordOf(ball, rest));
+      }
+      return null;
+    });
+    if (grp.words.every(Boolean)) break;
   }
-  return grp.ball;
+  return grp.words;
 }
+
+/** The same for a piece, by its walls' order (for the checks: the product of each word is the wall). */
+export const tcWallWords = (base) => { const grp = tcGroup(base); return grp && wallWords(grp); };
 
 // (the surfaces on which a long search found no smaller set, and those on which one was found: a search that ran to
 // its bound is not made again on the same surface reshaped, unless that surface has given a smaller set before)
@@ -533,11 +551,11 @@ function planOf(base, sig, link) {
   }
 
   // the walls of the surface's own piece, each with the value of the symmetry across it
-  const ball = stdBall(grp);
-  if (ball.wantIdx.some((i) => i < 0)) return fail('The generators did not reach every wall of the surface\'s piece.');
+  const words = wallWords(grp);
+  if (!words.every(Boolean)) return fail('The generators did not reach every wall of the surface\'s piece.');
   tc.walls = grp.faces.map((M, i) => ({
     g: M, gInv: kind === 'H' ? Array.from(base.walls[i].gInv) : invIso(kind, M), w: apply3(M, p0),
-    vi: Q.index.get(valKey(valueOfWord(wordOf(ball, ball.wantIdx[i]), ok.std, m))),
+    vi: Q.index.get(valKey(valueOfWord(words[i], ok.std, m))),
   }));
   if (tc.walls.some((wl) => wl.vi === undefined)) return fail('A wall of the surface\'s piece has a value the generators do not give.');
   tc.mirrors = tc.walls.filter((wl) => describeIso(kind, wl.g).type === 'mirror').map((wl) => ({ M: wl.g, vi: wl.vi }));
@@ -724,9 +742,12 @@ export function tcHoldCurved(kind, gens, images, part, uid = 0) {
     list.push({ G: invIso(kind, g.M), parts: v.t, p: v.p.slice() });
   });
   if (!list.length) return null;
-  const kept = list.slice(0, 3);
-  return { kind, part, list: kept, key: uid + '|' + kind + '|' + kept.map((g) => g.G.map((x) => x.toFixed(7)).join(',') + '/' + g.parts).join(';') };
+  return heldTo(kind, part, list.slice(0, 3), uid);
 }
+const heldTo = (kind, part, list, uid) => ({ kind, part, list, uid, key: uid + '|' + kind + '|' + list.map((g) => g.G.map((x) => x.toFixed(7)).join(',') + '/' + g.parts).join(';') });
+
+/** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain.js, openDomainH). */
+export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) => ({ ...g, G: mul3(mul3(S, g.G), Si) })), h.uid);
 
 /**
  * Which copy of the surface's own piece the point x lies in: { g, f, vi } with x in g · (the piece), f the inverse

@@ -15,6 +15,7 @@ import {
   SPHERE_DYE_RES_PHONE,
 } from './fluid-sphere-gl.js';
 import { createFluidCuspGL } from './fluid-cusp-gl.js';
+import { createVeil } from './fluid-veil.js';
 import { createFluidZoomGL } from './fluid-zoom-gl.js';
 import { createFluidHypZoomGL } from './fluid-hyp-zoom-gl.js';
 import { createFluidSphereZoomGL } from './fluid-sphere-zoom-gl.js';
@@ -391,11 +392,12 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   // Made when a piece of surface first asks for it: a flat or a hyperbolic one whose assignment costs time or moves
   // colours.)
   let holdGL = null, holdRate = null, holdClock = 0;
+  const veil = createVeil();
   const holdOf = (d) => {
     const h = d && d.tc && d.tc.hold && d.tc.hold.list && d.tc.hold.list.length ? d.tc.hold : null;
     if (!h) return null;
     if (d.kind === 'E') return !d.frieze && !d.rosette && !h.kind ? h : null;
-    if (d.kind === 'H') return h.kind === 'H' && Array.isArray(d.walls) && d.walls.length && !(d.cusps && d.cusps.length) ? h : null;
+    if (d.kind === 'H') return h.kind === 'H' && Array.isArray(d.walls) && d.walls.length ? h : null;
     return null;
   };
   function holdStep(dt) {
@@ -868,6 +870,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       displayHP = displayHFastP = bakeDisplayUvP = displayCachedHP = displayEP = flowFluidHP = flowPlaneFastP = null;
       velFbo = dyeFbo = dyeTmpFbo = pressureFbo = divFbo = curlFbo = foldSimFbo = foldDyeFbo = null;
       if (holdGL) holdGL.lost();
+      veil.lost();
       curShutScale = 1.0;
       activeMovingTouch = false;
       gpuHotCoolFrames = 0;
@@ -1307,7 +1310,12 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     if (u.uMode != null) gl.uniform1i(u.uMode, mode);
     if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, domCx, domCy);
     if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, domHx, domHy);
-    if (u.uHasFunnel != null) gl.uniform1i(u.uHasFunnel, mode === 0 && currentDomain && currentDomain.hasFunnel ? 1 : 0);
+    if (u.uHasFunnel != null) {
+      const flares = mode === 0 && currentDomain && currentDomain.hasFunnel, veiled = flares && veil.on();
+      gl.uniform1i(u.uHasFunnel, veiled ? 2 : flares ? 1 : 0);
+      // (units 0 to 3 are the pass's own)
+      if (u.uVeil != null) gl.uniform1i(u.uVeil, veiled ? veil.attach(gl, 4) : 0);
+    }
     if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, multiscale ? 1.0 : 0.0);
     if (u.uColorSym != null) {
       const basis = mode === 0 && currentDomain && currentDomain.colorSym ? currentDomain.colorSym.basis : null;
@@ -1447,7 +1455,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get foldSimFbo() { return foldSimFbo; }, get foldDyeFbo() { return foldDyeFbo; },
     get shutSharpFbo() { return shutSharpFbo; }, get shutTmpFbo() { return shutTmpFbo; }, get shutTmpSrgb() { return shutTmpSrgb; },
     get displayUvFmt() { return displayUvFmt; }, get displayUvCuspFmt() { return displayUvCuspFmt; },
-    get sphereGL() { return sphereGL; }, get cuspGL() { return cuspGL; },
+    get sphereGL() { return sphereGL; }, get cuspGL() { return cuspGL; }, veil,
     get zoomGL() { return zoomGL; }, get hypZoomGL() { return hypZoomGL; }, get sphereZoomGL() { return sphereZoomGL; },
     get remapP() { return remapP; }, get bakeFoldP() { return bakeFoldP; },
     get batchSplatVelP() { return batchSplatVelP; }, get batchSplatDyeP() { return batchSplatDyeP; },
@@ -1586,6 +1594,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         }
       };
       if (domain.kind !== 'H' && cuspGL) cuspGL.setDomain(null);
+      veil.set(gl, domain);
       invalidateZoomsExcept(domain.kind === 'H' ? (canPreserveH ? hypZoomGL : null) : (domain.kind === 'S' ? (canPreserveS ? sphereZoomGL : null) : (canPreserveE ? zoomGL : null)));
       if (domain.kind === 'H') {
         if (canPreserveH) runRemap(ctx, oldDomain, domain, remapM);

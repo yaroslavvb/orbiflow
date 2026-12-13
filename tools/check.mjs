@@ -19151,7 +19151,7 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" in the list of prints of the
     'Clear on the Color tab puts the colouring down and keeps the timing; Clear on the Time tab puts that down too, and the Jets are as the surface has them, the address without tc; Escape closes the card and the keyboard is back on the key of the prints',
     `(after the first Clear ${h.text}; after the second "${h2.text}", ${h2.jets} jets, ${h2.address}; after Escape open ${h3.card.open}, the keyboard on ${h3.focus})`);
 
-  // -- an address: what the page writes, a page opened on it reads; another print has no key; a cusp is said plainly
+  // -- an address: what the page writes, a page opened on it reads; another print has no key; a cusp is as any other surface
   await D.goto(D.url().split('#')[0] + '#k=*632&print=jets&tc=g1_c2.0.1_t2.1.1'); await D.reload(); await settled(D);
   await D.waitForFunction(() => window.orbiflow.tc().index === 4, null, { timeout: 8000 }).catch(() => null);
   const i1 = await look(D);
@@ -19172,8 +19172,15 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" in the list of prints of the
   await D.fill('#custom-in', '23i'); await D.keyboard.press('Enter'); await settled(D);
   await D.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(D, 6);
   const j1 = await look(D);
-  ok(j1.card.open && /cusp/.test(j1.note) && j1.chips.length > 0 && j1.chips.every((x) => x.off) && j1.text === '',
-    'on a surface with a cusp (23∞) the card says that it cannot be done there yet, and its offsets cannot be pressed', `("${j1.note}"; ${j1.chips.filter((x) => x.off).length} of ${j1.chips.length} offsets off)`);
+  // (it said "Not yet on a surface with a cusp or a funnel." until his note of Fri 11 Dec 2026, 22:46: "I'm trying to do
+  // the time plus color modifications for the two three infinity, and it says not yet implemented. implement this
+  // functionality"; the section on that note has the rest)
+  if (j1.chips.some((x) => !x.off)) await press(D, '[data-act="time"][data-gen="1"][data-val="1"]', 8);
+  await D.waitForFunction(() => window.orbiflow.tc().index === 2, null, { timeout: 8000 }).catch(() => null);
+  const j2 = await look(D);
+  ok(j1.card.open && !/cusp|yet/.test(j1.note) && j1.text === '' && j2.text === 't2.0.1' && j2.index === 2 && !j2.problem && /the fluid runs on 2 copies/.test(j2.note),
+    'on a surface with a cusp (23∞) the card takes an offset as on any other: half a period on the turn of two, and the fluid runs on two copies',
+    `("${j1.note}"; ${j1.chips.filter((x) => !x.off).length} of ${j1.chips.length} offsets open; pressed: "${j2.text}", "${j2.note}")`);
   await ctx.close();
 
   // -- the sphere and the hyperbolic plane; and a slider, under which the assignment stays the same map of the group
@@ -19425,7 +19432,7 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
     await c3.close();
   }
 
-  // -- where the Jets cannot take an assignment yet, the Clocks can: a surface with a cusp
+  // -- a surface with a cusp: the Clocks take an offset, and the Jets take it over from them
   {
     const { ctx: c4, page: K } = await open(desk, 'k=23i&print=clocks', true, true);
     await settled(K);
@@ -19436,11 +19443,13 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
     await K.waitForFunction(() => window.orbiflow.clocks().index === 2, null, { timeout: 6000 }).catch(() => null);
     const k1 = await clk(K);
     await K.evaluate(() => window.orbiflow.setPrint('jets')); await K.waitForTimeout(1500);
-    const k2 = await K.evaluate(() => ({ note: (document.getElementById('tc-note') || {}).textContent || '', index: window.orbiflow.tc().index, jets: window.orbiflow.jets().jets.length }));
+    await K.waitForFunction(() => window.orbiflow.tc().index === 2, null, { timeout: 8000 }).catch(() => null);
+    const k2 = await K.evaluate(() => ({ note: (document.getElementById('tc-note') || {}).textContent || '', index: window.orbiflow.tc().index, text: window.orbiflow.tc().text, jets: window.orbiflow.jets().jets.length }));
+    // (the Jets ran without it, and the card said "Not yet on a surface with a cusp or a funnel.", until his note of Fri 11 Dec 2026, 22:46)
     ok(k0.on && k0.drawn > 20 && !/cusp/.test(k0.note) && open1.length > 0 && k1.index === 2 && k1.classes.length === 2 && k1.tcProblem === '' && k1.text !== ''
-        && /cusp/.test(k2.note) && k2.index === 1 && k2.jets > 0,
-      'on a surface with a cusp (23∞) the Clocks take an offset in time (two kinds of copy), which the Jets cannot yet: under the Jets the card says so, and the Jets run without it',
-      `(the Clocks: ${k0.drawn} scrolls; offsets open for the generators ${open1.join(' ')}; then ${k1.text}, ${k1.index} kinds; under the Jets: "${k2.note}", ${k2.jets} jets)`);
+        && /the fluid runs on 2 copies/.test(k2.note) && k2.index === 2 && k2.text === k1.text && k2.jets > 1,
+      'on a surface with a cusp (23∞) the Clocks take an offset in time (two kinds of copy), and under the Jets it is on as well: their fluid runs on two copies',
+      `(the Clocks: ${k0.drawn} scrolls; offsets open for the generators ${open1.join(' ')}; then ${k1.text}, ${k1.index} kinds; under the Jets: ${k2.text}, index ${k2.index}, "${k2.note}", ${k2.jets} jets)`);
     await c4.close();
   }
 
@@ -21501,7 +21510,8 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     };
     // (the first is the surface he spoke at; the others are plates of other shapes: more corners, a cone point, a 3)
     for (const sig of ['*22222', '*222222', '2*2222', '*2223']) {
-      await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&theme=light'); await P.reload();
+      // (from an empty page: the page writes its address itself, without the theme, and a reload read that one on a busy machine)
+      await P.goto('about:blank'); await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&theme=light');
       await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig, null, { timeout: 30000 }).catch(() => null);
       await rest(P); await P.evaluate(() => window.orbiflow.theme('light')); await P.waitForTimeout(600);
       const shut = await dark();
@@ -23091,31 +23101,50 @@ section('his note of Fri 11 Dec 2026, 18:31 ("if there\'s a half delay in the mi
     ['*632', 'c2.0.1.0', 2, [0]],
     ['*2223', 't2.1.1.1.1', 2, [3]],
     ['*532', 't2.1.1.1', 2, [3]],
+    // (surfaces with a cusp, and one with three funnels, whose fluid has a middle of its own: his note of that evening, 22:46)
+    ['23i', 't3.1.0', 3, [2, 4]],
+    ['*23i', 't2.1.0.0', 2, [3]],
+    ['fff', 't2.1.0', 2, [3]],
   ];
   for (const [sig, text, kinds, waits] of cases) {
-    const { ctx, page } = await openBare(ipad, `k=${sig}&print=jets&tc=${text}`);
-    await page.waitForFunction(() => { const fl = window.orbiflow.fluid(), j = window.orbiflow.jets(); return fl && fl.ready && j && j.on; }, null, { timeout: 20000 }).catch(() => null);
-    await rest(page);
-    const d = await draw(page), n = d.laidByHand, later = waits.filter((w) => w > 0), now = waits.filter((w) => w === 0).length;
+    const later = waits.filter((w) => w > 0), now = waits.filter((w) => w === 0).length;
+    // Each count is read at a time of the Jets' clock at which it is certain: a little before the first copy's wait
+    // can be up all of them still wait; a little after the last splat's last wait all are laid, and none has come
+    // round yet. (On a busy machine the hand's twelve moves take a second and more, and a count comes late: a stroke one
+    // of whose counts missed its time is made again.)
+    let d = null, early = null, done = null;
+    for (let turn = 0; turn < 4; turn++) {
+      const { ctx, page } = await openBare(ipad, `k=${sig}&print=jets&tc=${text}`);
+      await page.waitForFunction(() => { const fl = window.orbiflow.fluid(), j = window.orbiflow.jets(); return fl && fl.ready && j && j.on; }, null, { timeout: 20000 }).catch(() => null);
+      await rest(page);
+      d = await draw(page);
+      let sure = true;
+      if (later.length) {
+        const first = d.before.clock + later[0], all = d.just.clock + later[later.length - 1], round = d.before.clock + 6;
+        await until(page, first, -0.5);
+        early = await say(page);
+        await until(page, all, 0.2);
+        done = await say(page);
+        sure = d.just.clock < first && early.clock < first && done.clock > all && done.clock < round;
+      }
+      await ctx.close();
+      if (sure) break;
+    }
+    const n = d.laidByHand;
     // (his later word, 23:07: under an offset in time the stroke and its copies come round every period, so all
     // of them wait again when they are laid; with colours alone what is laid is done with)
     const going = /(^|_)t\d/.test(text) ? kinds * n : 0, waiting = going || later.length * n;
-    // just after: the copies that cost no time are laid, the others wait, the first of them less than its wait away
+    // just after: the copies that cost no time are laid, the others wait, the first of them less than its wait away, by
+    // as much at most as the stroke has taken
     ok(d.just.tc.index === kinds && n >= 8 && d.just.echoes.waiting === waiting && d.just.echoes.laid - d.before.echoes.laid === now * n
-      && (later.length ? d.just.echoes.next > later[0] - 1.5 && d.just.echoes.next <= later[0] : d.just.echoes.next === null),
+      && (later.length ? d.just.echoes.next >= later[0] - (d.just.clock - d.before.clock) - 0.05 && d.just.echoes.next <= later[0] : d.just.echoes.next === null),
       `${sig}, ${text}: a stroke of ${n} splats is laid again in each of the ${kinds - 1} other kinds of copy: ${now ? `at once in ${now}` : 'none at once'}${later.length ? `, and after ${later.join(' and ')} s in the others` : ''}`,
       `(${d.just.tc.index} kinds; ${n} splats by the hand; ${d.just.echoes.laid - d.before.echoes.laid} copies laid at once, ${d.just.echoes.waiting} waiting, the next in ${d.just.echoes.next === null ? '-' : d.just.echoes.next.toFixed(2)} s; ${d.just.echoes.lost} lost)`);
     if (later.length) {
-      // a little before the first wait is up they still wait; a little after the last, all are laid
-      await until(page, d.just.clock, Math.max(0, d.just.echoes.next - 0.5));
-      const early = await say(page);
-      await until(page, d.just.clock, later[later.length - 1] + 0.3);
-      const done = await say(page);
       ok(early.echoes.waiting === waiting && done.echoes.waiting === going && done.echoes.laid - d.before.echoes.laid === (kinds - 1) * n && done.echoes.lost === 0,
         `${sig}, ${text}: they wait out their time by the Jets' clock, and are then all laid`,
         `(${(early.clock - d.just.clock).toFixed(2)} s on: ${early.echoes.waiting} waiting; ${(done.clock - d.just.clock).toFixed(2)} s on: ${done.echoes.waiting} waiting, ${done.echoes.laid - d.before.echoes.laid} laid)`);
     }
-    await ctx.close();
   }
   // no assignment: a stroke is laid once, as it was
   {
@@ -23170,27 +23199,47 @@ section('his notes of Fri 11 Dec 2026, 22:58 to 23:15, from the iPad: under an o
 
   // ---- 23:07 and 23:15. The list: his own view (×× with three colours and half a period: six kinds of copy,
   // two of them at once), the surface he spoke of the sparks at, a mirror, a turn of a third, a hyperbolic
-  // surface, the sphere (whose engine has no sparks). [surface, assignment, kinds, the last wait (s), sparks]
+  // surface, one with a cusp and one with a funnel, the sphere (whose engine has no sparks). [surface, assignment,
+  // kinds, the last wait (s), sparks]
   const cases = [
     ['xx', 'c3.1.1_t2.1.0', 6, 3, true],
     ['22x', 't2.1.0', 2, 3, true],
     ['3*3', 't2.1.0', 2, 3, true],
     ['333', 't3.1.2', 3, 4, true],
     ['*2223', 't2.1.1.1.1', 2, 3, true],
+    ['23i', 't2.0.1', 2, 3, true],
+    ['23f', 't3.1.0', 3, 4, true],
     ['*532', 't2.1.1.1', 2, 3, false],
   ];
   const round = [], sparked = [], saidR = [], saidS = [];
   let pen = null;
   for (const [sig, text, kinds, lastWait, sparks] of cases) {
-    const { ctx, page } = await openBare(ipad, `k=${sig}&print=jets&tc=${text}`);
-    await ready(page);
-    await rest(page);
-    // (the jets throw none of their own: every spark born from here on is the pencil's)
-    await page.evaluate(() => { window.orbiflow.jetsTune({ jets: { sparks: 0, sparkWell: 0 } }); window.orbiflow.jetsStep(240); });
-    await page.waitForTimeout(700);
-    const d = await stroke(page), n = d.n, t0 = d.just.clock, atOnce = n > 0 ? (d.just.echoes.laid - d.before.echoes.laid) / n : -1;
+    // Three counts, each at a time of the jets' clock at which it is certain: when the last splat has been laid for the
+    // k-th time in every kind of copy, and the first is not yet due for the next. (On a busy machine the hand's twelve
+    // moves take a second and more, and a count comes late; a stroke one of whose counts missed its time, or that was
+    // begun on an ink grown dark by then, is made again.)
+    let d = null, early = null, once = null, twice = null;
+    for (let turn = 0; turn < 4; turn++) {
+      const { ctx, page } = await openBare(ipad, `k=${sig}&print=jets&tc=${text}`);
+      await ready(page);
+      await rest(page);
+      // (the jets throw none of their own: every spark born from here on is the pencil's)
+      await page.evaluate(() => { window.orbiflow.jetsTune({ jets: { sparks: 0, sparkWell: 0 } }); window.orbiflow.jetsStep(240); });
+      await page.waitForTimeout(700);
+      d = await stroke(page);
+      const counts = [];
+      let sure = true;
+      for (let k = 0; k < 3; k++) {
+        const from = d.just.clock + lastWait + k * T, to = d.before.clock + (k + 1) * T, c = await stepTo(page, 0, 0.5 * (from + to));
+        sure = sure && c.clock > from && c.clock < to;
+        counts.push(c);
+      }
+      [early, once, twice] = counts;
+      await ctx.close();
+      if (sure && (!sparks || d.just.spark)) break;
+    }
+    const n = d.n, atOnce = n > 0 ? (d.just.echoes.laid - d.before.echoes.laid) / n : -1;
     if (sig === '3*3') pen = d.just;
-    const early = await stepTo(page, t0, T - 0.8), once = await stepTo(page, t0, T + lastWait + 0.6), twice = await stepTo(page, t0, 2 * T + lastWait + 0.6);
     const laid = (s) => s.echoes.laid - d.before.echoes.laid;
     saidR.push(`${sig} ${text}: ${n} splats, ${d.just.echoes.going} going round; returns ${early.echoes.rounds}, ${once.echoes.rounds}, ${twice.echoes.rounds}`);
     if (!(d.just.index === kinds && n >= 8 && Number.isInteger(atOnce) && d.just.echoes.going === kinds * n && d.just.echoes.waiting === kinds * n
@@ -23209,9 +23258,8 @@ section('his notes of Fri 11 Dec 2026, 22:58 to 23:15, from the iPad: under an o
         sparked.push(`${sig} ${text}: the stroke's sparks ${d.just.spark ? 'tinted ' + d.just.spark.map((v) => v.toFixed(2)).join(' ') : 'none (a dark stroke, begun at luma ' + ')'}; asked by the hand ${d.asked}, by copies and returns ${twice.echoes.sparked} of ${(layings - 1) * d.asked}; born ${born} of ${layings * d.asked}`);
       }
     }
-    await ctx.close();
   }
-  ok(round.length === 0 && saidR.length === cases.length, 'under an offset in time a stroke of the pencil goes round: it and its copy in every other kind of copy are laid again a period after they were laid, and again a period after that, none before, none lost or let go: on his ××  with three colours and half a period, on 22×, 3∗3, 333 by thirds, ∗2223 and the sphere ∗532',
+  ok(round.length === 0 && saidR.length === cases.length, 'under an offset in time a stroke of the pencil goes round: it and its copy in every other kind of copy are laid again a period after they were laid, and again a period after that, none before, none lost or let go: on his ××  with three colours and half a period, on 22×, 3∗3, 333 by thirds, ∗2223, 23∞, the funnel 23f and the sphere ∗532',
     round.length ? round.join('; ') : `(${saidR.join('; ')})`);
   ok(sparked.length === 0 && saidS.length === cases.filter((c) => c[4]).length, 'and every laying throws the stroke\'s sparks: the copies in the other kinds of copy, at once or after their wait, and every return (the engine made them; the jets\' own were turned off)',
     sparked.length ? sparked.join('; ') : `(${saidS.join('; ')})`);
@@ -24749,6 +24797,122 @@ section('an old tab says that it is old: "New version" within a minute of a newe
     await ctx.close();
   }
 }, 40);
+
+section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do the time plus color modifications for the two three infinity, and it says not yet implemented. implement this functionality"): in the Jets a surface with a cusp or a funnel takes offsets in time and of the colours from the card as any other does, its film has the law of the assignment, its address opens on it, and an assignment too large for the fluid is refused by itself', async () => {
+  const err0 = errors.length;
+  const ipad = { ...contextOf(pickDevices('ipad-chrome')[0]), colorScheme: 'dark' };
+  const T = 6, PER = 12;                                  // (the period, s; pictures read in one)
+  const ready = (pg) => pg.waitForFunction(() => { const fl = window.orbiflow.fluid(), j = window.orbiflow.jets(); return fl && fl.ready && j && j.on; }, null, { timeout: 20000 }).catch(() => null);
+  const say = (pg) => pg.evaluate(() => {
+    const t = window.orbiflow.tc(), card = document.getElementById('tc-pop');
+    return { text: t.text, index: t.index, problem: t.info.problem, address: window.orbiflow.state().address, jets: window.orbiflow.jets().jets.length, words: card && !card.hidden ? card.textContent.replace(/\s+/g, ' ') : '',
+      offers: [...document.querySelectorAll('#tc-pop .tc-gen .tc-chip')].filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.dataset.val !== '0').length, look: card && !card.hidden };
+  });
+  // (a key that is grey, or not there, is left: what should have come of it is then missing below)
+  const press = async (pg, act, gen, val) => {
+    const key = pg.locator(`#tc-pop [data-act="${act}"]${gen === null ? '' : `[data-gen="${gen}"]`}[data-val="${val}"]`);
+    if ((await key.count()) === 1 && await key.isEnabled()) { await key.tap(); await waitFrames(pg, 8); }
+  };
+  // The film, read off the screen every twelfth of a period for a period and as much more as the generator costs, the
+  // Jets' clock stepped from one to the next: at some thousand places within `reach` of the middle of the picture, and
+  // where the generator carries each of them (window.orbiflow.tcCarry, the page's own map). `law`: how far the picture
+  // at the carried place is from the picture at the place, `cost` of a period earlier (0..255); `moments`: how far the
+  // picture at the same places is from itself that much earlier. For a generator that costs no time but moves the colours:
+  // `law` is taken at one moment by the strongest of the three channels, which an ink of another hue has as strong, and
+  // `moments` is how far the places are from one another.
+  const film = async (pg, gen, cost, reach) => {
+    await pg.evaluate(() => { for (let i = 0; i < 7; i++) window.orbiflow.jetsStep(120); });
+    // (the card draws a generator for a mouse that has moved since the last tap: tc-ui.js, mouseLive)
+    await pg.mouse.move(6, 6); await pg.mouse.move(12, 12);
+    await pg.hover(`.tc-gen[data-gen="${gen}"] .tc-name`); await waitFrames(pg, 4);
+    return pg.evaluate(async ({ cost, reach, T, PER }) => {
+      const O = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), pts = [], shift = Math.round(cost * PER), frames = [];
+      for (let y = 8; y < box.height - 8; y += 12) for (let x = 8; x < box.width - 8; x += 12) pts.push([x, y]);
+      const to = O.tcCarry(pts, reach);
+      if (!to) return { law: 999, moments: 1, places: 0 };
+      const at = pts.map((p, i) => [p, to[i]]).filter((x) => x[1]), t0 = O.jets().clock, raf = () => new Promise((r) => requestAnimationFrame(r));
+      const read = () => {
+        const s = O.shot(), w = s.w, h = s.data.length / 4 / w, kx = w / box.width, ky = h / box.height, r = Math.max(2, Math.round(4 * kx));
+        const mean = ([x, y]) => {
+          const cx = Math.round(x * kx), cy = Math.round(y * ky), c = [0, 0, 0]; let n = 0;
+          for (let v = Math.max(0, cy - r); v <= Math.min(h - 1, cy + r); v += 2) for (let u = Math.max(0, cx - r); u <= Math.min(w - 1, cx + r); u += 2) { const i = 4 * (v * w + u); c[0] += s.data[i]; c[1] += s.data[i + 1]; c[2] += s.data[i + 2]; n++; }
+          return [c[0] / n, c[1] / n, c[2] / n];
+        };
+        return { from: at.map((a) => mean(a[0])), to: at.map((a) => mean(a[1])) };
+      };
+      for (let j = 0; j < PER + shift; j++) {
+        const need = Math.round(60 * (t0 + (j * T) / PER - O.jets().clock));
+        if (need > 0) O.jetsStep(need);
+        await raf(); await raf();
+        frames.push(read());
+      }
+      const far = (A, B) => { let s = 0; for (let i = 0; i < A.length; i++) s += (Math.abs(A[i][0] - B[i][0]) + Math.abs(A[i][1] - B[i][1]) + Math.abs(A[i][2] - B[i][2])) / 3; return s / A.length; };
+      const strong = (A, B) => { let s = 0; for (let i = 0; i < A.length; i++) s += Math.abs(Math.max(...A[i]) - Math.max(...B[i])); return s / A.length; };
+      let law = 0, moments = 0, n = 0;
+      for (let j = 0; j < PER; j++, n++) {
+        const now = frames[j + shift], was = frames[j];
+        if (shift) { law += far(now.to, was.from); moments += far(now.from, was.from); } else { law += strong(now.to, now.from); moments += strong(now.from, now.from.map((_, i) => now.from[(i + 137) % now.from.length])); }
+      }
+      return { law: law / n, moments: moments / n, places: at.length };
+    }, { cost, reach, T, PER });
+  };
+
+  // ---- the card, from his own view of 23∞ to a surface with three funnels: the keys pressed, and what must come of them.
+  // [name, address, count of parts and its number, generator and part pressed, the text, copies, the generator's cost in periods, reach]
+  const HIS = 'k=23i&p=012&c=&print=jets&eye=0.08_-0.357_1_-2.993', off = [], laws = [], rounds = [], said = [];
+  const cases = [
+    ['23∞, his view, half a period on the half turn', HIS, ['m', 2], [1, 1], 't2.0.1', 2, 1 / 2, 1.6],
+    ['23∞, a third of a period on the turn of three', HIS, ['m', 3], [0, 1], 't3.1.0', 3, 1 / 3, 1.6],
+    ['23∞ in three colours', HIS, ['n', 3], [0, 1], 'c3.1.0', 3, 0, 1.6],
+    ['∗23∞, half a period on a mirror', 'k=*23i&print=jets', ['m', 2], [0, 1], 't2.1.0.0', 2, 1 / 2, 1.6],
+    ['23 with a funnel, half a period on the half turn', 'k=23f&print=jets', ['m', 2], [1, 1], 't2.0.1', 2, 1 / 2, 1.6],
+    ['three funnels, half a period on the slide along one', 'k=fff&print=jets', ['m', 2], [0, 1], 't2.1.0', 2, 1 / 2, 2.6],
+  ];
+  for (const [name, hash, [count, parts], [gen, val], text, copies, cost, reach] of cases) {
+    const { ctx, page } = await openBare(ipad, hash);
+    await ready(page); await rest(page);
+    await page.evaluate((tab) => window.orbiflow.tcCard(tab), count === 'n' ? 'color' : 'time'); await waitFrames(page, 8);
+    const before = await say(page);
+    await press(page, count, null, parts);
+    await press(page, count === 'n' ? 'col' : 'time', gen, val);
+    await page.waitForFunction((n) => window.orbiflow.tc().index === n, copies, { timeout: 6000 }).catch(() => null);
+    await waitFrames(page, 6);
+    const now = await say(page);
+    if (!(before.look && before.offers > 0 && !/Not yet/.test(before.words) && now.text === text && now.index === copies && !now.problem && now.jets % copies === 0 && now.jets >= 2 * copies && new RegExp('(^|&)tc=' + text.replace(/\./g, '\\.') + '(&|$)').test(now.address))) {
+      off.push(`${name}: the card ${before.look ? 'open' : 'shut'}, ${before.offers} keys to press${/Not yet[^.]*\./.test(before.words) ? ', "' + before.words.match(/Not yet[^.]*\./)[0] + '"' : ''}; then "${now.text}", ${now.index} copies of ${copies}, ${now.jets} jets, "${now.problem}", ${now.address}`);
+    }
+    const f = now.index === copies ? await film(page, gen, cost, reach) : { law: 999, moments: 1, places: 0 };
+    said.push(`${name}: ${f.law.toFixed(1)} against ${f.moments.toFixed(1)} at ${f.places} places`);
+    if (!(f.places >= 150 && f.moments > 4 && f.law < 0.4 * f.moments)) laws.push(said[said.length - 1]);
+    await ctx.close();
+    // the address it wrote, opened anew
+    const { ctx: c2, page: again } = await openBare(ipad, now.address.replace(/^.*#/, ''));
+    await ready(again);
+    const back = await say(again);
+    if (!(back.text === text && back.index === copies && !back.problem)) rounds.push(`${name}: ${now.address} opened on "${back.text}", ${back.index} copies, "${back.problem}"`);
+    await c2.close();
+  }
+  ok(!off.length, `the card offers its keys on ${cases.length} surfaces and settings of the class, his own view of 23∞ first, and a press on one lays the copies and writes the address: ${cases.map((c) => c[4]).join(', ')}`, off.join(' || ') || `(${cases.length} of ${cases.length})`);
+  ok(!laws.length, 'the film has the assignment\'s law: the picture where the generator carries a place is the picture at that place as much of the period earlier as the generator costs, or at once in another ink as strong, to less than four tenths of what lies between two such moments, or places', `(${said.join('; ')})`);
+  ok(!rounds.length, 'each address it wrote opens on the same assignment', rounds.join(' || ') || `(${cases.length} of ${cases.length})`);
+
+  // ---- an assignment whose piece the fluid's grid cannot hold is refused, and says so for itself alone
+  {
+    const { ctx, page } = await openBare(ipad, 'k=fff&print=jets&tc=t3.1.0');
+    await ready(page); await rest(page);
+    const no = await say(page);
+    await page.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(page, 8);
+    const open = await say(page);
+    await press(page, 'm', null, 2);
+    await press(page, 'time', 0, 1);
+    await page.waitForFunction(() => window.orbiflow.tc().index === 2, null, { timeout: 6000 }).catch(() => null);
+    const yes = await say(page);
+    ok(no.index === 1 && no.problem === 'The piece of surface that 3 copies make is too large for the fluid.' && open.words.includes(no.problem) && open.offers > 0 && yes.index === 2 && yes.text === 't2.1.0' && !yes.problem,
+      'three funnels with a third of a period on a slide: the card says that this piece of three copies is too large for the fluid, and half a period on the same surface is taken', `("${no.problem}", ${no.index} copy; ${open.offers} keys; then ${yes.text}, ${yes.index} copies "${yes.problem}")`);
+    await ctx.close();
+  }
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 5);
 
 section('dark', async () => {
   const { ctx, page } = await open({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=2345');

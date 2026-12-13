@@ -5,6 +5,7 @@
 //
 //   node tools/tc-period.mjs                              the local build (docs/index.html)
 //   node tools/tc-period.mjs docs/index.html out my.json  other cases
+//   node tools/tc-period.mjs docs/index.html out cusp     those of the table whose names begin so (cusp, funnel, 442 ...)
 //
 // Each item of the spec { name, hash, gen (which generator's symmetry to measure, by its row in the card), warm (s),
 // periods, w, h, reach, hold (the strength of the hand on the flow; 0: the fluid alone; left out: as the page has it) } is opened; the card is opened for a moment to read where the generator carries the piece's own
@@ -24,23 +25,45 @@
 // are taken over the pixels that it carries to a place the picture shows (within `reach` of the middle, 1.6 unless
 // the item says: on the hyperbolic plane a distance, on a globe an angle from the point that faces the eye, where
 // 1.6 is the whole near side and 0.9 leaves the rim out, which the globe draws many times smaller).
+//
+// Where the generator moves the colours, "carried in its colours" is the law: the same map, with every ink turned as far
+// as its colour is moved on (jets.js, tcRecolour), against the picture as much later as the generator costs, or at the
+// same moment where it costs no time. "Carried" beside it is then the same without the inks' turn.
 import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
+import { tcParse, tcImages } from '../src/tc-store.js';
+import { tcRecolour } from '../src/jets.js';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 const here = path.dirname(new URL(import.meta.url).pathname);
 const [file = path.join(here, '..', 'docs', 'index.html'), outDir = path.join(os.tmpdir(), 'tc-period'), specFile] = process.argv.slice(2);
-const it = (name, hash, gen, warm = 14, periods = 2) => ({ name, hash, gen, warm, periods });
+const it = (name, hash, gen, more) => ({ name, hash, gen, warm: 14, periods: 2, ...more });
 // (the README's table)
 const TABLE = [
   it('632-a', 'k=*632&print=jets&tc=t2.1.0.1', 0), it('632-a-visc1', 'k=*632&print=jets&visc=1&tc=t2.1.0.1', 0), it('632-a-visc0', 'k=*632&print=jets&visc=0&tc=t2.1.0.1', 0),
   it('442-b', 'k=*442&print=jets&tc=t2.0.1.0', 1), it('442-a', 'k=*442&print=jets&tc=t2.1.0.0', 0), it('442-c', 'k=*442&print=jets&tc=t2.0.0.1', 2),
   it('ss-a', 'k=**&print=jets&tc=t2.1.0.0', 0), it('2222s-a', 'k=*2222&print=jets&tc=t2.1.0.0.0', 0), it('333s-a', 'k=*333&print=jets&tc=t2.1.1.1', 0),
   it('o-a', 'k=o&print=jets&tc=t2.1.0', 0), it('o-a-visc1', 'k=o&print=jets&visc=1&tc=t2.1.0', 0), it('2222-turn', 'k=2222&print=jets&tc=t2.1.0.0', 0), it('333-turn', 'k=333&print=jets&tc=t3.1.2', 0),
+  // (surfaces with a cusp, his note of Fri 11 Dec 2026, 22:46, of 23∞: the turns, the mirrors, the limits; in time and in colours)
+  it('cusp-23i-half', 'k=23i&print=jets&tc=t2.0.1', 1), it('cusp-23i-third', 'k=23i&print=jets&tc=t3.1.0', 0), it('cusp-23i-both', 'k=23i&print=jets&tc=t6.2.3', 0), it('cusp-23i-colors', 'k=23i&print=jets&tc=c3.1.0', 0),
+  it('cusp-s23i-a', 'k=*23i&print=jets&tc=t2.1.0.0', 0), it('cusp-s23i-all', 'k=*23i&print=jets&tc=t2.1.1.1', 0), it('cusp-s23i-colors', 'k=*23i&print=jets&tc=c2.1.0.0', 0), it('cusp-24i-quarter', 'k=24i&print=jets&tc=t4.1.2', 0),
+  it('cusp-2ii-a', 'k=2ii&print=jets&tc=t2.1.0', 0), it('cusp-siii-a', 'k=*iii&print=jets&tc=t2.1.0.0', 0), it('cusp-iii-third', 'k=iii&print=jets&tc=t3.1.1', 0), it('cusp-oi-a', 'k=oi&print=jets&tc=t2.1.0', 0, { reach: 2 }),
+  // (and with a funnel)
+  it('funnel-23f-half', 'k=23f&print=jets&tc=t2.0.1', 1), it('funnel-23f-third', 'k=23f&print=jets&tc=t3.1.0', 0), it('funnel-222f-a', 'k=222f&print=jets&tc=t2.1.0.0', 0, { reach: 2 }), it('funnel-sss-a', 'k=*|*|*&print=jets&tc=t2.1.0.0', 0),
+  it('funnel-fff-a', 'k=fff&print=jets&tc=t2.1.0', 0, { reach: 2.2 }), it('funnel-fii-a', 'k=fii&print=jets&tc=t2.1.0', 0),
 ];
-const spec = specFile ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : TABLE;
+const spec = !specFile ? TABLE : fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : TABLE.filter((s) => s.name.startsWith(specFile));
+if (!spec.length) { console.log(`no file and no case of the table: ${specFile}`); process.exit(1); }
+/** How far an ink of each hue (whole degrees) is turned where the generator `gen` carries it; null where it moves no colour. */
+function turnsOf(text, gen, k) {
+  const a = tcParse(text), im = a && a.n > 1 ? tcImages(a, k)[gen] : null;
+  if (!im || im.p.every((x, c) => x === c)) return null;
+  const pure = (h) => { const x = h / 60, f = x - Math.floor(x), q = 1 - f; return [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][Math.floor(x) % 6]; };
+  const hue = ([r, g, b]) => { const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); return 60 * (mx === r ? (g - b) / d : mx === g ? (b - r) / d + 2 : (r - g) / d + 4); };
+  return Array.from({ length: 360 }, (_, h) => hue(tcRecolour(a.n, pure(h), im.p)) - h);
+}
 fs.mkdirSync(outDir, { recursive: true });
 let base = file, server = null;
 if (!/^https?:/.test(file)) {
@@ -102,7 +125,7 @@ for (const s of spec) {
       }))));
     }
     await page.waitForTimeout(1000 * (s.warm === undefined ? 20 : s.warm));
-    const res = await page.evaluate(async ({ at, to, tau, periods, T, kindOf, order, grid, kind }) => {
+    const res = await page.evaluate(async ({ at, to, tau, periods, T, kindOf, order, grid, kind, turns }) => {
       const c2 = document.querySelector('#stage2 canvas.fluid-gl'), W = 160, H = Math.round(160 * c2.clientHeight / c2.clientWidth);
       const small = document.createElement('canvas'); small.width = W; small.height = H;
       const g = small.getContext('2d', { willReadFrequently: true });
@@ -173,6 +196,19 @@ for (const s of spec) {
         }
         return n ? sum / n : 0;
       };
+      // (a picture with every ink turned as far as the generator moves its colour on)
+      const inked = (px) => {
+        const out = new Uint8ClampedArray(px.length);
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i], g = px[i + 1], b = px[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+          if (d < 1) { out[i] = r; out[i + 1] = g; out[i + 2] = b; continue; }
+          const h = ((60 * (mx === r ? (g - b) / d : mx === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360 + 360) % 360;
+          const x = (((h + turns[Math.floor(h) % 360]) % 360 + 360) % 360) / 60, k = Math.floor(x) % 6, f = x - Math.floor(x), q = mx - d * f, t = mn + d * f;
+          const c = [[mx, t, mn], [q, mx, mn], [mn, mx, t], [mn, q, mx], [t, mn, mx], [mx, mn, q]][k];
+          out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2];
+        }
+        return out;
+      };
       const diffSame = (A, B) => {
         let sum = 0, n = 0, k = 0;
         for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2, k++) {
@@ -208,7 +244,7 @@ for (const s of spec) {
         sense = d1 <= d2 ? 1 : -1; setTurn(sense);
       }
       for (let p = 1; p <= periods; p++) {
-        let round = 0, mirror = 0, half = 0, plain = 0, k = 0, now = 0, law = 0, lawBack = 0, lawNow = 0;
+        let round = 0, mirror = 0, half = 0, plain = 0, k = 0, now = 0, law = 0, lawBack = 0, lawNow = 0, lawInk = 0;
         for (let j = 0; j < PER; j++) {
           const i = p * PER + j;
           if (i >= frames.length) break;
@@ -220,11 +256,12 @@ for (const s of spec) {
           if (grid) {
             lawNow += diffGrid(frames[i].px, frames[i].px);
             if (shift) { law += diffGrid(frames[i].px, frames[i - shift].px); lawBack += diffGrid(frames[i].px, frames[i - (PER - shift)].px); }
+            if (turns) lawInk += diffGrid(frames[i].px, inked(frames[i - shift].px));
           }
           k++;
         }
         out.push({ p, round: round / k, mirror: shift && !curved ? mirror / k : null, unmirrored: shift ? plain / k : null, half: half / k, now: curved ? null : now / k,
-          law: grid && shift ? law / k : null, lawBack: grid && shift ? lawBack / k : null, lawNow: grid ? lawNow / k : null });
+          law: grid && shift ? law / k : null, lawBack: grid && shift ? lawBack / k : null, lawNow: grid ? lawNow / k : null, lawInk: grid && turns ? lawInk / k : null });
       }
       let lit = 0; for (let i = 0; i < frames[0].px.length; i += 4) lit += frames[0].px[i] + frames[0].px[i + 1] + frames[0].px[i + 2];
       if (!lit) return { blank: true };
@@ -246,13 +283,13 @@ for (const s of spec) {
       }
       const jitter = frames.slice(1).map((f, i) => f.t - frames[i].t - T / PER);
       return { counted, curved, out, frames: frames.length, jitter: Math.max(...jitter.map(Math.abs)), span: frames[frames.length - 1].t - frames[0].t, shots, line: { at0: lineAt(0, 0), best: bestLine, size: [W, H], canvas: [c2.width, c2.height, c2.clientWidth, c2.clientHeight], box: (() => { const b = c2.getBoundingClientRect(), sb = document.getElementById('stage2').getBoundingClientRect(); return [b.left - sb.left, b.top - sb.top, b.width, b.height, sb.width, sb.height]; })() } };
-    }, { at: info.over.at, to: info.over.to, tau: gen.time / info.m, periods: s.periods || 6, T: info.period || 6, kindOf: info.over.type, order: Number((gen.what.match(/^(\d+)-fold/) || [0, 2])[1]), grid, kind: info.kind });
+    }, { at: info.over.at, to: info.over.to, tau: gen.time / info.m, periods: s.periods || 6, T: info.period || 6, kindOf: info.over.type, order: Number((gen.what.match(/^(\d+)-fold/) || [0, 2])[1]), grid, kind: info.kind, turns: turnsOf(info.text, s.gen || 0, info.card.length) });
     if (res.blank) { console.log(`${s.name}: the pictures read back blank`); await ctx.close(); continue; }
     console.log(`${s.name}: ${res.frames} pictures over ${res.span.toFixed(1)} s of the Jets' clock (worst timing ${res.jitter.toFixed(3)} s)`);
     if (res.shots) for (const [k, url] of Object.entries(res.shots)) fs.writeFileSync(path.join(outDir, `${s.name}-${k}.png`), Buffer.from(url.split(',')[1], 'base64'));
     const f2 = (v) => (v === null || v === undefined ? '-' : v.toFixed(2));
     if (res.curved) console.log(`   (not flat: ${(100 * res.counted).toFixed(0)} % of the pixels counted, the generator's own map of the canvas)`);
-    for (const r of res.out) console.log(`   period ${r.p}: round ${f2(r.round)}  mirror ${f2(r.mirror)}  (not mirrored ${f2(r.unmirrored)})  half ${f2(r.half)}  mirrored at the same moment ${f2(r.now)}  |  by the generator's own map: carried ${f2(r.law)}  (the other way ${f2(r.lawBack)}; at the same moment ${f2(r.lawNow)})`);
+    for (const r of res.out) console.log(`   period ${r.p}: round ${f2(r.round)}  mirror ${f2(r.mirror)}  (not mirrored ${f2(r.unmirrored)})  half ${f2(r.half)}  mirrored at the same moment ${f2(r.now)}  |  by the generator's own map: carried ${f2(r.law)}  (the other way ${f2(r.lawBack)}; at the same moment ${f2(r.lawNow)})${r.lawInk === null ? '' : `  carried in its colours ${f2(r.lawInk)}`}`);
     await (await page.$('#stage2')).screenshot({ path: path.join(outDir, s.name + '.png') });
     const hs = await page.evaluate(() => (window.orbiflow.fluid.hold ? window.orbiflow.fluid.hold() : null));
     console.log(`${s.name}: the hand: ${JSON.stringify(hs)}; errors: ${errs.length ? errs.join(' | ') : 'none'}`);

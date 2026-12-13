@@ -36,6 +36,8 @@ import {
   SEEP_DYE_FS,
 } from './fluid-shaders-sim.js';
 
+// (a copied piece of surface, "Time + Color", has no grids of its own for its cusps: uCuspCount is -1 there, and uCuspDye0
+// says how much of the ink is shown at each place of its box: fluid-veil.js)
 export const CUSP_DISPLAY_UNIFORMS_GLSL = `
 uniform int uCuspCount;
 uniform mat3 uCuspInv[4];
@@ -87,9 +89,15 @@ float gCuspWCount = 0.0;
 float cuspInkShare() {
   return gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
 }
+vec4 veilInkH(vec4 base, vec2 uv) {
+  float left = textureLod(uCuspDye0, uv, max(0.0, gTapLod + log2(float(textureSize(uCuspDye0, 0).x) / float(uDyeRes)))).r;
+  gCuspWSum += 1.0 - left;
+  return base * left;
+}
 vec4 blendCuspInkH(vec4 base, vec3 q) {
   gCuspWCount += 1.0;
-  if (uCuspCount <= 0) return base;` + BEST_CUSP_SEARCH_GLSL + `
+  if (uCuspCount < 0) return veilInkH(base, (q.xy / (1.0 + q.z) - uDomCenter) / (2.0 * uDomHalf) + 0.5);
+  if (uCuspCount == 0) return base;` + BEST_CUSP_SEARCH_GLSL + `
   if (bestC < 0 || bestS <= 0.60) return base;
   vec4 cInk = vec4(0.0);
   if (bestS < uCuspSRange.y) {
@@ -154,7 +162,7 @@ void speck(float k, vec4 s) {
   float g = fresh ? 0.0 : s.w;
   vec2 uv = s.xy;
   bool lay = fresh || age >= life;
-  if (!lay && age > 0.0 && !advectSparkUv(uv, texture(uVelocity, uv).xy, uHasFunnel != 0 ? 0.90 : 0.985)) {
+  if (!lay && age > 0.0 && !advectSparkUv(uv, texture(uVelocity, uv).xy, uHasFunnel == 1 ? 0.90 : 0.985)) {
     lay = true;
   }
   if (lay) {
@@ -171,7 +179,7 @@ void speck(float k, vec4 s) {
     } else {
       uv = 0.02 + 0.96 * h;
       vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
-      if (dot(z, z) > (uHasFunnel != 0 ? 0.84 : 0.9)) bad = true;
+      if (dot(z, z) > (uHasFunnel == 1 ? 0.84 : 0.9)) bad = true;
       else if (uHasFunnel != 0 && length(texture(uVelocity, uv).xy) < 0.04) bad = true;
     }
     // (no ground for it there: in the next step it tries the next of its places)
@@ -538,7 +546,10 @@ vec4 sampleDomainInteriorMean(sampler2D tex, float mipLod) {
     vec4(0.0), vec4(1.0)
   );
 }
+// (the level at which the ink was read last, for what is laid over it)
+float gTapLod = 0.0;
 vec4 sampleDyeClampedLod(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime, float lod, float useMip) {
+  gTapLod = useMip > 0.5 ? lod : 0.0;
   if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
   if (useMip > 0.5 && lod > 0.15) {
     float topLod = log2(max(2.0, res));
@@ -1044,6 +1055,7 @@ void main() {` + rimSetupH(false, true) + `
     }
   } else {
     dye = sampleDyeClampedLod(uDye, uvRec.xy, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip);
+    if (uCuspCount < 0) { gCuspWCount = 1.0; dye = veilInkH(dye, uvRec.xy); }
   }
   dye = applyHypChild(dye, pos, mag);
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);

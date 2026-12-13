@@ -172,8 +172,6 @@ export function createTcDialog(deps) {
     if (!gens.length) return bare;
     let off = '';
     if (m.st && m.st.colorSym) off = 'This surface has a coloring of its own.';
-    // (the Jets' fluid cannot yet run on several copies of a piece that has a cusp or a funnel; the Clocks need no fluid)
-    else if (!noFluid() && base.kind === 'H' && (base.hasFunnel || base.hasIdeal || (base.cusps && base.cusps.length))) off = 'Not yet on a surface with a cusp or a funnel.';
     const rows = tcRows(base, set), k = gens.length;
     if (opening.sig !== sig) opening = { sig, of: openingOf(rows, k, sets.some((s) => s.length < 2)) };
     const o = opening.of;

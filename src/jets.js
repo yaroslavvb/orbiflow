@@ -997,7 +997,7 @@ export function buildJets(model, domain, sc = null) {
   // (a colouring or a timing is on: the nozzles are those of the surface's own piece, each laid once in every copy
   // of it that the fluid's piece holds)
   const tc = domain.tc || null;
-  const nozzles = tc ? tcNozzles(tc, jetNozzles(model, tc.base, sc, tc)) : jetNozzles(model, domain, sc);
+  const nozzles = tc ? tcNozzles(tc, jetNozzles(model, tc.base, sc, tc), domain.mid) : jetNozzles(model, domain, sc);
   const maxJets = tc ? TC_MAX_JETS : MAX_JETS, maxWells = tc ? TC_MAX_WELLS : MAX_WELLS;
   const lost = [];
   const sym = K === 'H' && domain.colorSym ? domain.colorSym : null;
@@ -1220,9 +1220,10 @@ function carriedLabel(tc, key, J0, radius) {
  * The nozzles of the surface's own piece, each laid once in every copy of it ("Time + Color"): whole sets of copies
  * only, as many nozzles as TC_MAX_JETS has room for. Each copy knows its value (`tcv`), the nozzle it is a copy of
  * (`src`), and the colour number and the part of the period its nozzle has at home (`tcc`, `tct`). The home ones
- * are written on the piece's own account (`tc.laid`), for the next piece to take over (carriedLabel).
+ * are written on the piece's own account (`tc.laid`), for the next piece to take over (carriedLabel). `mid`: from the
+ * frame of the surface's own piece to the frame of the fluid's, where that has one of its own (fluid-domain.js).
  */
-function tcNozzles(tc, nozzles) {
+function tcNozzles(tc, nozzles, mid = null) {
   const N = tc.N, most = Math.max(1, Math.floor(TC_MAX_JETS / N)), out = [], laid = [];
   let src = 0;
   for (const nz of nozzles) {
@@ -1246,7 +1247,8 @@ function tcNozzles(tc, nozzles) {
     if (was) { tcc = was.c; tct = was.t; }
     laid.push({ key, J: J0, tcc, tct });
     for (const mv of moves) {
-      out.push({ ...nz, J: mul(mv.M, J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(mv.M, wl.J) })), tcv: mv.vi, src, tcc, tct });
+      const M = mid ? mul(mid, mv.M) : mv.M;
+      out.push({ ...nz, J: mul(M, J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(M, wl.J) })), tcv: mv.vi, src, tcc, tct });
     }
     src++;
   }
