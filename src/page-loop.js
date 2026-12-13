@@ -169,7 +169,6 @@ export function createPageLoop(deps) {
     getEyeAt,
     setEyeAt,
     getGuestFrame,
-    getGuestFigure,
     getCuffSet,
     setCuffSet,
     getCutInkCached,
@@ -1170,14 +1169,14 @@ export function createPageLoop(deps) {
     ensureLayoutFresh();
     perf.startSpan(spanGl3Pose);
     try {
-      // (guest: the figure as Unfold has it come together, where it was cut: unfold-gather.js)
-      const guest = getGuestFigure(), view = guest ? guest.view : viewOf(), now3 = guest ? guest.layout : getNow3(), P = pose(now3, view), sel = guest ? [] : getSel(), selected = new Set(sel.map(keyOf));
+      const view = viewOf(), P = pose(getNow3(), view), sel = getSel(), selected = new Set(sel.map(keyOf));
       const active = getActive();
       if (active !== null) selected.add('c' + active);
       let loopCap = null;
       if (sel.length === 2) {
         const eyeAt = stage.eye ? stage.eye() : null;
         setEyeAt(eyeAt);
+        const now3 = getNow3();
         const ka = keyOf(sel[0]), kb = keyOf(sel[1]), cap = capOf(now3, view, ka, kb, eyeAt), p = cap && P.byId[cap.piece];
         if (p) {
           const a = p.ends.find((e) => e.key === ka).dir, b = p.ends.find((e) => e.key === kb).dir;
@@ -1188,7 +1187,7 @@ export function createPageLoop(deps) {
           loopCap = { piece: p.id, a, b, n: [n[0] / nl, n[1] / nl, n[2] / nl], total: Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
         }
       }
-      const F = getFeats(), FA = getFeatAt(), decomposing = isDecomposing();
+      const F = getFeats(), FA = getFeatAt(), decomposing = isDecomposing(), now3 = getNow3();
       stage.setCuff(decomposing, still || !getCuffSet()); setCuffSet(true);
       stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: getTwisting(), selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!getGuestFrame() }, { defer: true });
       const guestFrame = getGuestFrame();

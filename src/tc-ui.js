@@ -66,8 +66,8 @@ export function setLabel(gens) {
  *          them the least other that does (7•, whose one generator is a seventh of a turn); none where no part does
  *   part   the least of them that does (0: none)
  *   turn   the least count of colors that an offset turns (0: none). Where there is none nothing can be put on the
- *          picture: a coloring by permutations alone has 60 kinds of copy at the least (the turns of 532, which permute
- *          five cubes), and the page keeps 24 (TC_MAX_INDEX)
+ *          picture by an offset: what is left is a coloring by permutations alone, which has 60 kinds of copy at the
+ *          least (the turns of 532, which permute five cubes). The Clocks take one, by its subgroup (tc-subgroups.js)
  *   empty  the counts of colors that have no coloring of any sort. What moves four colors at most, or is one generator's
  *          own, always leaves an offset behind it, so no such count under `turn` has any. From five colors on two
  *          generators may do without, and the card does not say that there is none
@@ -343,7 +343,9 @@ export function createTcDialog(deps) {
       + `<button type="button" class="tc-tab" role="tab" id="tc-tab-color" data-act="tab" data-tab="color" aria-selected="${tab === 'color'}" aria-controls="tc-panel" tabindex="${tab === 'color' ? 0 : -1}">Color${plainColor ? '' : '<i class="tc-on" aria-hidden="true"></i>'}</button></div>`
       + `<button class="btn-icon tc-shut" type="button" id="tc-close" data-act="close" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>`;
     h += `<div class="tc-panel" id="tc-panel" role="tabpanel" aria-labelledby="tc-tab-${tab}">`;
-    if (bare) { /* (no count to choose, and no generator to set) */ } else if (tab === 'time') {
+    // (no count to choose, and no generator to set. In colors a subgroup may be there all the same: 532 has one for five
+    //  colors, whose cosets its turns permute with no offset among them)
+    if (bare) { if (tab === 'color' && !dis) h += subgroupHtml(v); } else if (tab === 'time') {
       const list = dis || !v.parts.length ? TIME_PARTS : v.parts, parts = list.includes(m) ? list : list.concat([m]).sort((x, y) => x - y);
       h += `<div class="tc-row"><span class="tc-lab" id="tc-m-lab">Period ÷</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-m-lab">${chipsHtml('m', -1, parts, m, String, (x) => `Offsets in ${partWord(x)} of the period`, dis, null, (x) => (hasSet(x) ? '' : `No offsets in ${partWord(x)} of the period on this surface`))}</span></div>`;
     } else {

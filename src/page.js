@@ -35,7 +35,6 @@ import { CARDS, sigOfCard } from './cards.js';
 import { patchOf, linkOf } from './zipword.js';
 import { createZipView, stepCountOf } from './zipview.js';
 import { createUnfoldView } from './unfoldview.js';
-import { gatherOf } from './unfold-gather.js';
 import { canUnfold } from './unfold.js';
 import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
@@ -298,7 +297,7 @@ const motionPacer = createMotionPacer(parseMotionConfig(INITIAL_SEARCH, INITIAL_
 loop.setPacer(motionPacer);
 motionPacer.probeDisplayHz(14);
 
-let eyeAt = null, guestEye = null, guestFrame = null, guestFigure = null, guestOpaque3 = false, eyeSeen = null;
+let eyeAt = null, guestEye = null, guestFrame = null, guestOpaque3 = false, eyeSeen = null;
 let inTick = false, lastPanAddrAt = -Infinity, lastWheelAt = -Infinity, lastInputAt = 0, lastGestureTouch = false;
 const activeTouchPtrs = new Set(), activeAllPtrs = new Set();
 
@@ -911,9 +910,6 @@ function unfoldUp(at = null, quiet = false) {
       isDark,
       host: {
         figure: () => ({ pose: now3 ? pose(now3, viewOf()) : null, feats }),
-        // (a figure that was cut comes together before its sheet opens: unfold-gather.js. The surface and its layout stay as they are)
-        gather: () => (m && L ? gatherOf(m, L) : null),
-        figureAt: (g) => { if (g === guestFigure) return; guestFigure = g; dirty3 = true; request(); },
         camera: () => (stage.camera ? stage.camera() : null),
         // (the sheet is seen through the stage's camera, so the camera is given the frame at every place: drawn
         // at once where the page's figure shows, and only held where the sheet stands over it, opaque. There the
@@ -1461,7 +1457,7 @@ pageLoop = createPageLoop({
   getTagsSeeded: () => tagsSeeded, setTagsSeeded: (v) => { tagsSeeded = v; },
   getDirty2: () => dirty2, setDirty2: (v) => { dirty2 = v; }, getDirty3: () => dirty3, setDirty3: (v) => { dirty3 = v; },
   getTwisting: () => twisting, getEyeAt: () => eyeAt, setEyeAt: (v) => { eyeAt = v; },
-  getGuestFrame: () => guestFrame, getGuestFigure: () => guestFigure, isGuestOpaque3: () => guestOpaque3, getCuffSet: () => cuffSet, setCuffSet: (v) => { cuffSet = v; },
+  getGuestFrame: () => guestFrame, isGuestOpaque3: () => guestOpaque3, getCuffSet: () => cuffSet, setCuffSet: (v) => { cuffSet = v; },
   getCutInkCached: () => cutInkCached, getActiveTouchPtrs: () => activeTouchPtrs, getLastGestureTouch: () => lastGestureTouch,
   getFlagsSnap: () => flagsSnap, getKnobsSnap: () => knobsSnap,
   ensureGeoFresh, ensureLayoutFresh, ensureCommas, layCorners, figureTheta, viewOf,

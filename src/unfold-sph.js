@@ -789,7 +789,7 @@ export function tilingOfSph(scene) {
     o += L.tri.length;
   }
   // the outlines: every copy's edges; one that two copies share is drawn by the earlier of the two once both lie
-  const outlines = [], rims = linesOf(W.pieces, W.G, SPH.edgeStep).rims;
+  const outlines = [], rims = W.coarse ? W.lines.rims : linesOf(W.pieces, W.G, SPH.edgeStep).rims;       // (a cross-cap's disc has its own: unfold-projective.js)
   for (const c of copies) {
     if (!c.index) continue;
     for (const b of rims) {

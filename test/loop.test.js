@@ -912,15 +912,15 @@ test('the meter shows skips during Play when every callback draws on a 120 Hz sc
       h.advance(2);
       h.flushFrameEnd();
     }
-    const before = meter.syncMon.skips();
+    const before = meter.syncMon.skips(), told = notifications;
     meter.paintLatency(true);
     h.stepFrame(2000 + 23 * (1000 / 60));
     h.advance(2);
     h.flushFrameEnd();
     const count = meter.syncMon.skips();
-    assert.ok(count > before);
+    assert.equal(count, before + 2, 'two pictures were left out (three sixtieths of a second between two): one account, skip-account.js');
     assert.match(paints.at(-1), new RegExp(' · ' + count + ' skips? '));
-    assert.equal(notifications, count);
+    assert.equal(notifications, told + 1, 'and the collector is told of them at once');
     assert.equal(otherWork, 0);
     draw = false;
     h.stepFrame(h.now() + 8);
