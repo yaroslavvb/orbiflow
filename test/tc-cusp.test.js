@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel } from '../src/model.js';
-import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, picToPieceRaw, strokeSplats, strokeEchoes } from '../src/fluid-domain.js';
+import { MAX_FLUID_WALLS, buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, picToPieceRaw, strokeSplats, strokeEchoes } from '../src/fluid-domain.js';
 import { veilAt, veilMap, TIP_INK } from '../src/fluid-veil.js';
 import { tcSet, tcClear, tcInfo, tcImages, tcGet } from '../src/tc-store.js';
 import { buildJets } from '../src/jets.js';
@@ -134,7 +134,7 @@ function checkPiece(base, d, label, rnd) {
     }
     assert.ok(count.all > 0, `${label}: there is a body to see`);
   }
-  assert.ok(d.walls.length <= 48 && d.cusps.length === 0 && d.hasFunnel === !!base.hasFunnel, `${label}: a piece the fluid can keep`);
+  assert.ok(d.walls.length <= MAX_FLUID_WALLS && d.cusps.length === 0 && d.hasFunnel === !!base.hasFunnel, `${label}: a piece the fluid can keep`);
 }
 
 test('every surface with a cusp or a funnel, under parts of the period and cycles of colours: the piece, its cusps and cuffs, its veil', () => {
@@ -160,7 +160,7 @@ test('every surface with a cusp or a funnel, under parts of the period and cycle
         const d = buildFluidDomain(m), label = `${sig} ${kind}${q}.${off.join('.')}`;
         if (d.tc) { had.built++; checkPiece(base, d, label, rnd); } else {
           had.large++;
-          assert.match(tcInfo().problem, /^The piece of surface that \d+ copies make (is too large for the fluid|has more than 48 walls)\.$/, `${label}: a piece that is not made says why, for that assignment alone`);
+          assert.match(tcInfo().problem, new RegExp(`^The piece of surface that \\d+ copies make (is too large for the fluid|has more than ${MAX_FLUID_WALLS} walls)\\.$`), `${label}: a piece that is not made says why, for that assignment alone`);
         }
       }
     }
