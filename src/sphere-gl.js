@@ -1921,8 +1921,9 @@ export function createSphereCubemapPass(gl, emptyVao) {
   function submitPass1(cubeTex, sMat, tMat, taps, rMax, boxX = 0, boxY = 0, boxHalf = 0, reach = 2) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, tmpFbo);
     gl.viewport(0, 0, tmpUse, tmpUse);
-    // (nothing of the frame before is wanted: a tile-based GPU need not fetch it back)
-    if (typeof gl.invalidateFramebuffer === 'function') gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    // (nothing of the frame before is wanted, and that is not to be said: WebKit answers an invalidateFramebuffer that
+    // comes before the drawing by waiting for the card. Measured on Sun 13 Dec 2026 in Safari on his laptop, Voronoi of
+    // ∗532 at ×8: 36 ms of every picture, 26 pictures a second where there are 60. After a drawing it costs nothing.)
     gl.useProgram(pass1P.prog);
     bindZoomUniforms(pass1P.u);
     gl.activeTexture(gl.TEXTURE0);
