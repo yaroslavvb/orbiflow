@@ -4438,10 +4438,12 @@ funnels, where he pressed the gray key: the "noop-click".)
 
 **Not built yet.** Taken on Sat 12 Dec 2026 by the session of that day's 12:32 entry.
 
-## Fri 11 Dec 2026, 15:55, spoken: "When I'm spinning, sometimes … the generators turn off" (a question for him)
+## Fri 11 Dec 2026, 15:55, spoken: turning `∗432`, the generators are not properly blurred (open: being built)
 
-> When I'm spinning, sometimes we feel the generators turn off. the generators off, properly when when I'm in the
-> boost
+> Feedback for [Orbit|OrbiFlow:|∅] Flow. When I'm spinning, [sometimes|the Starfox V2 with the generator turned off,
+> I think|back when] we feel the generators [turn|are not properly tuned and|∅] off. the [generators|motion drift.
+> I'm seeing this|generator turned] off, [properly|∅|not properly.] [when|∅|It has been a good passion for it.] when
+> I'm [in|running|seeing this.] the [boost|boosting.|∅]
 
 **Telemetry**, 15:51 to 16:00 (29 episodes):
 
@@ -4459,9 +4461,15 @@ funnels, where he pressed the gray key: the "noop-click".)
 - the record:
   `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797033060000&bucketTo=1797033600000&compact=1&limit=200`
 
-**Three readings.** (a) While he turns the globe, the generators' marks go out at times. (b) The marks stand sharp and
-double over a blurred picture (the page counted that there: `ghostSource 'generators'`), and should be blurred properly.
-(c) The jets themselves go quiet in a fast turn, where the page steps the fluid at half the rate. What is wrong by (a) or
-(b) is wrong by principle 3 in any case, and is being mended whatever he meant; nothing is built for (c) until he says.
+**What he said.** Three recognizers heard three things (above, with bars between them). The second is the clearest:
+"When I'm spinning the Star [432], with the generator turned [on], I think we feel the generators are not properly
+[turned] and motion [blurred]. I'm seeing this". The episode beside it is that view, and the page's own count there says
+the same: a ghost of 1.93 whose source is the generators' marks, which stand sharp over a blurred picture
+(`ghostSource 'generators'`, `src/page-fidelity.js`).
 
-**The question for him:** turning ∗432 in the Jets, what went off: the marks on the globe, or the jets?
+**The class.** Principle 3: a mark goes through the shutter of the picture under it, in every print and every chart,
+under every motion. The prints the graphics card draws by itself have it; so do the Clocks on the plane and in the
+hyperbolic charts since Sat 12 Dec (`b42b3a3`). Left: the Jets, the Fluid and the Ripples, and the globe.
+
+**Not built yet.** Taken on Sat 12 Dec 2026 by the session of that day's 12:32 entry. With it: whether a mark ever goes
+out while the globe is turned, which the first recognizer's "the generators turn off" may mean.

@@ -792,10 +792,6 @@ stands and say so.
   symmetries of its place move the colours (his rule of 9 Dec for `∗238c`). The first would also answer the first
   question of 18:22 above. (`REQUESTS.md`, the entry of 20:41.)
 
-- **What turns off in a spin.** 11 Dec 15:55, turning `∗432` in the Jets: *"When I'm spinning, sometimes we feel the
-  generators turn off. the generators off, properly when when I'm in the boost"*. The marks that go out at times, the
-  marks that are not blurred, or the jets that go quiet? The marks are being mended by principle 3 in any case.
-  (`REQUESTS.md`, the entry of 15:55.)
 - **How long a fast frame is exposed.** His words, Fri 11 Dec 2026: *"maybe I just need the trailing motion
   [blur] and not the leading. I want things to look smooth at 60 Hz no matter what the speed is."* Built: every
   shutter exposes one step, behind the picture, where the pane had two and the Clocks and the Ripples reached
