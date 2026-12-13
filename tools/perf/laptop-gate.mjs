@@ -19,6 +19,7 @@
 //   npm run gate:laptop -- --via <ssh name>    from another machine (or ORBIFLOW_LAPTOP=<ssh name>): the built page and
 //                                              the tool go there, the run is made there, and the folder is taken away
 //   … --only scrolls,∗532                      the views whose name has one of these in it
+//   … --view '<the address after its #>'       one view of your own, played and dragged
 //   … --builds <rev|file|here>,…               two builds or more in turn, case by case, side by side; the last is judged
 //   … --keep                                   a run in which all pass becomes the record; two rounds, for the noise
 //   … --show                                   where each view's script goes, and what its long frames were doing
@@ -419,7 +420,7 @@ export function verdictOf(rows, build, record = null) {
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
-  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', at: null, now: false, keep: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
+  const o = { builds: [], words: [], views: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', at: null, now: false, keep: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
   const list = (t) => String(t || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -427,6 +428,7 @@ export function parseArgs(argv) {
     if (a === '-h' || a === '--help') o.help = true;
     else if (a === '--builds' || a === '--build') o.builds = list(argv[++i]);
     else if (a === '--only') o.words = list(argv[++i]);
+    else if (a === '--view') o.views.push((argv[++i] || '').replace(/^.*#/, ''));
     else if (a === '--rounds') o.rounds = Math.max(1, Number(argv[++i]) || 1);
     else if (a === '--ms') o.ms = Math.max(300, Number(argv[++i]) || 1500);
     else if (a === '--window') { const m = /^(\d+)x(\d+)$/.exec(argv[++i] || ''); if (!m) throw new Error('--window is WIDTHxHEIGHT'); o.window = { width: +m[1], height: +m[2] }; }
@@ -492,7 +494,7 @@ export async function main(argv, { laptop = isLaptop, idle = idleSeconds } = {})
   const record = fs.existsSync(o.record) ? JSON.parse(fs.readFileSync(o.record, 'utf8')) : null, t0 = Date.now(), last = builds.length - 1;
   let r;
   try {
-    r = await measure({ builds, show: o.show, calls: o.calls, words: o.words, window: o.window, at: o.at, ms: o.ms, rounds: o.keep ? Math.max(2, o.rounds) : o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l), judge: (rows) => verdictOf(rows, last, record).falls });
+    r = await measure({ builds, cases: o.views.length ? o.views.map((hash) => ({ id: hash.replace(/&?(v|eye|z)=[^&]*/g, ''), motions: ['play', 'drag'], hash })) : null, show: o.show, calls: o.calls, words: o.words, window: o.window, at: o.at, ms: o.ms, rounds: o.keep ? Math.max(2, o.rounds) : o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l), judge: (rows) => verdictOf(rows, last, record).falls });
   } catch (e) {
     if (e instanceof NotJudged) { console.log(`NOT JUDGED: ${e.message}`); return 3; }
     throw e;
@@ -508,7 +510,7 @@ export async function main(argv, { laptop = isLaptop, idle = idleSeconds } = {})
   for (const f of v.falls) console.log(`FELL ${f.id}: ${f.why.join('; ')}`);
   const what = `${builds[last].name} (build ${stampOf(builds[last].html) || '?'})`;
   if (v.falls.length) { console.log(`${v.falls.length} of ${count} views fell below in Safari on this laptop: ${what}${record ? `; the last good run was ${record.build} on ${record.made}` : ''}`); return 1; }
-  if (o.keep && !o.words.length) {
+  if (o.keep && !o.words.length && !o.views.length) {
     const views = Object.fromEntries(Object.entries(v.views).sort(([a], [b]) => (a < b ? -1 : 1)));
     fs.writeFileSync(o.record, `${JSON.stringify({ made: new Date().toISOString().slice(0, 10), build: stampOf(builds[last].html), window: `${screen.width}x${screen.height}@${screen.dpr}`, refreshMs: screen.beatMs, floor: FLOOR, noise: v.noise, views }, null, 1)}\n`);
     console.log(`kept as the last good run: ${path.relative(ROOT, o.record)}`);

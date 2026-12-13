@@ -26785,6 +26785,58 @@ section('his notes of Fri 11 Dec 2026, 11:24 and 11:25, from the iPad ("I just s
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
 
+// His note of Sat 12 Dec 2026, 19:52, in Safari on the laptop: "I'm scrolling it, and I'm seeing lots of skips. this seems
+// like a regression. … I need to have, like, some kind of gate." The gate itself is tools/perf/laptop-gate.mjs, in the
+// laptop's own Safari. What it found in its first night were four things that WebKit waits for and Chrome hardly does; none
+// of them is to be asked for while a hand or Play moves a picture, and that can be seen here, by the asking.
+const WAITS = { canvas: 'a canvas made a texture', back: 'pixels asked back at once', forget: 'a target to be forgotten before it was drawn', made: 'made on the card' };
+section('his note of Sat 12 Dec 2026, 19:52, from the laptop in Safari ("I\'m scrolling it, and I\'m seeing lots of skips"): in no print of the page does a drag or Play ask for what WebKit waits for: a canvas made a texture, pixels read back, a texture or a program made, a target forgotten before it is drawn', async () => {
+  const err0 = errors.length, rows = [], said = [];
+  // (every print the page lists, on the globe, the plane and the disc, with the marks on as the page opens it; the prints
+  // of a canvas of their own, the folding painter's and the flow in the other charts; and his own views)
+  const CHARTS = ['*532&chart=stereo', '*532&chart=projdisc', '532&chart=lambert', '*332&chart=peirce', '3333&chart=uhp', '3333&chart=klein', '632&chart=riemann', '632&chart=proj'];
+  const HIS = ['*532&print=scrolls&marks=0&v=-0.1662525_-0.8014687_0.552114_0.1586761&z=0.92', '*532&print=jets&v=0.7782301_-0.0131082_0.2933106_0.5551171&z=0.92', '*532&print=chain&marks=0&v=-0.3083469_0.8248756_0.0883686_0.4655034&z=0.92'];
+  for (const size of ['laptop', 'ipad-chrome']) {
+    const ctx = await browser.newContext(contextOf(pickDevices(size)[0]));
+    for (const f of [FRAMES.steppedClock, FRAMES.waitLog]) await ctx.addInitScript(f);
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    const look = async (hash) => {
+      await page.goto('about:blank');
+      await page.goto(baseFor({ shipped: true }) + '#' + hash, { waitUntil: 'load' });
+      return page.evaluate(async () => {
+        const S = window.__step, O = window.orbiflow, out = {}; await S.frames(100); await S.breathe(); await S.frames(10);
+        const pane = document.getElementById(document.getElementById('stage2').dataset.pane === '1' ? 'p2' : 'c2'), b = pane.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, R = 0.22 * Math.min(b.width, b.height);
+        const at = (f) => { const a = -Math.PI / 2 + 0.115 * f; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+        const hand = (type, [x, y], down) => pane.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: down }));
+        for (const how of ['drag', 'Play']) {
+          window.__waits.start();
+          if (how === 'Play') O.goOn(true); else hand('pointerdown', at(0), 1);
+          for (let f = 1; f <= 40; f++) await S.frame(() => { if (how === 'drag') hand('pointermove', at(f), 1); });
+          out[how] = window.__waits.take();
+          if (how === 'Play') O.goOn(false); else hand('pointerup', at(40), 0);
+          await S.frames(50);
+        }
+        const st = O.state(); return { out, listed: st.listed, name: `${st.sig} ${st.print} ${st.chart}`, marks: st.marksOn };
+      });
+    };
+    const views = [...HIS];
+    for (const sig of ['*532', '632', '3333']) views.push(...(await look(`k=${sig}`)).listed.map((p) => `${sig}&print=${p}`));
+    for (const c of CHARTS) views.push(...['chain', 'scrolls', 'jets'].map((p) => `${c}&print=${p}`));
+    for (const v of views) {
+      const r = await look(`k=${v}&rate=8`);
+      for (const [how, list] of Object.entries(r.out)) {
+        said.push(`${r.name} ${how}`);
+        const by = new Map(); for (const [what, more] of list) { const k = `${WAITS[what]} (${more})`; by.set(k, (by.get(k) || 0) + 1); }
+        if (by.size) rows.push(`${size}, ${r.name}${r.marks ? ' with its marks' : ''}, ${how}: ${[...by].map(([k, n]) => `${k} ${n} times`).join(', ')}`);
+      }
+    }
+    await ctx.close();
+  }
+  ok(rows.length === 0 && said.length >= 180, `${said.length} motions of 40 frames, a quick drag and Play at eight times: every print of the page's own list on ∗532, 632 and 3333 with the marks on, three prints in eight more charts and his three views, at the laptop's size and the iPad's: nothing is asked of the card that WebKit waits for`, rows.slice(0, 12).join('; ') + (rows.length > 12 ? `; and ${rows.length - 12} more` : ''));
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 90);
+
 section('dark', async () => {
   const { ctx, page } = await open({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }, 'k=2345');
   ok((await state(page)).sig === '2345' && (await inked(page, 'c2')) > 12, 'dark: the page opens and paints');

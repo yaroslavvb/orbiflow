@@ -202,7 +202,7 @@ export function createPageMeter(deps) {
 
   function markViewSwitch() {
     readEpoch++;
-    pending2dProbeCtx = null;
+    pending2dProbeCtx = owed = null;
     clearProbeTimer('p2d');
     if (deps.getFrameDrawCount() > 0) {
       viewSwitchStartAt = performance.now();
@@ -375,6 +375,10 @@ export function createPageMeter(deps) {
   const isMobileDevice = () => (typeof deps.getIsMobile === 'function' ? !!deps.getIsMobile() : SYNC_ANDROID);
   const isSteadyIdle = () => (typeof deps.isFidelitySteadyIdle === 'function' ? !!deps.isFidelitySteadyIdle() : false);
 
+  // (what a look not taken was told: the next one says it too)
+  const SAID = ['renderPathChanged', 'motionOnset', 'restSnap', 'blurChanged', 'drsChanged', 'lodChanged', 'zoomSettled'];
+  let owed = null;
+
   function maybeScheduleNonFluidProbe(ctx = {}) {
     if (!deps.isShown2()) return false;
     const disc = deps.getDisc();
@@ -403,7 +407,15 @@ export function createPageMeter(deps) {
         flush: !loop.isActive(), t: Number.isFinite(ctx.t) ? ctx.t : nowMs,
       };
       wantNonFluidProbe = false;
-      if (disc.isGlActive && disc.isGlActive() && disc.kickGlProbe) {
+      const onCard = !!(disc.isGlActive && disc.isGlActive() && disc.kickGlProbe);
+      // While the picture moves a look that would be a 2D canvas's is put off by one picture. The first picture of a motion
+      // is the still one, which was looked at when it came to rest, and the card has the next. To look again is to ask that
+      // canvas for its pixels, and WebKit waits for them: 12 to 14 ms on his laptop in the first frame of every Play of the
+      // Clocks and the Scrolls (his note of Sat 12 Dec 2026, 19:52, "I'm seeing lots of skips"). The next look is told what
+      // this one was; where no card draws it is the 2D canvas's after all.
+      if (!onCard && probeMeta.moving && !owed && !ctx.force) { owed = probeMeta; wantNonFluidProbe = true; return false; }
+      if (owed) { for (const k of SAID) probeMeta[k] = probeMeta[k] || owed[k]; probeMeta.causeHint = probeMeta.causeHint || owed.causeHint; owed = null; }
+      if (onCard) {
         disc.kickGlProbe(probeMeta);
         if (typeof disc.clearGlFrameDrawn === 'function') disc.clearGlFrameDrawn();
         later('fidelity.canvasProbe', runNonFluidProbeTask, 1.5);
@@ -413,9 +425,7 @@ export function createPageMeter(deps) {
       } else {
         probeMeta.generation = fidelity.canvasGeneration();
         if (pending2dProbeCtx?.generation === probeMeta.generation && pending2dProbeCtx.source === probeMeta.source) {
-          for (const k of ['renderPathChanged', 'motionOnset', 'restSnap', 'blurChanged', 'drsChanged', 'lodChanged', 'zoomSettled']) {
-            probeMeta[k] = probeMeta[k] || !!pending2dProbeCtx[k];
-          }
+          for (const k of SAID) probeMeta[k] = probeMeta[k] || !!pending2dProbeCtx[k];
           if (!probeMeta.causeHint && pending2dProbeCtx.causeHint) probeMeta.causeHint = pending2dProbeCtx.causeHint;
         }
         pending2dProbeCtx = probeMeta;

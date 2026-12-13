@@ -115,6 +115,39 @@ export function cardLog() {
   M.take = () => { const c = cur; cur = none(); return c; };
 }
 
+/**
+ * What makes the script wait for the graphics card in WebKit, and so in Safari and on an iPad, frame by frame. Chrome
+ * hardly waits for these, so they are counted here by the asking (each was timed in Safari on his laptop, Sun 13 Dec 2026):
+ *   canvas      a 2D canvas made a texture: it is read back first, 2 ms for a million pixels
+ *   back        pixels asked back at once: getImageData, or readPixels into the page's own memory
+ *   forget      invalidateFramebuffer before anything was drawn into it: 36 ms
+ *   made        a texture of 60 000 pixels or more, a multisampled buffer or a program: 25 ms for a picture of the window
+ * `__waits.take()` gives the list since the last time: [what, how large or by which canvas].
+ */
+export function waitLog() {
+  const P = WebGL2RenderingContext.prototype, W = (window.__waits = {}); let list = [], on = false;
+  const see = (name, f) => { const was = P[name]; P[name] = function (...a) { if (on) f.call(this, a); return was.apply(this, a); }; };
+  const of = (gl) => String(gl.canvas.className || gl.canvas.id || 'a canvas').split(' ').pop(), say = (what, more) => { list.push([what, more]); };
+  const isCanvas = (s) => (typeof HTMLCanvasElement !== 'undefined' && s instanceof HTMLCanvasElement) || (typeof OffscreenCanvas !== 'undefined' && s instanceof OffscreenCanvas);
+  see('texImage2D', function (a) {
+    const s = a[a.length - 1];
+    if (a.length < 9 && isCanvas(s)) { if (s.width * s.height > 60000) say('canvas', `${s.width}x${s.height} to ${of(this)}`); } else if (a.length >= 9 && a[3] * a[4] > 60000) say('made', `a texture of ${a[3]}x${a[4]} in ${of(this)}`);
+  });
+  see('texSubImage2D', function (a) { const s = a[a.length - 1]; if (isCanvas(s) && s.width * s.height > 60000) say('canvas', `${s.width}x${s.height} to ${of(this)}`); });
+  see('texStorage2D', function (a) { if (a[3] * a[4] > 60000) say('made', `a texture of ${a[3]}x${a[4]} in ${of(this)}`); });
+  see('renderbufferStorageMultisample', function (a) { say('made', `a buffer of ${a[3]}x${a[4]} in ${of(this)}`); });
+  see('linkProgram', function () { say('made', `a program in ${of(this)}`); });
+  see('readPixels', function (a) { if (typeof a[6] !== 'number') say('back', `readPixels from ${of(this)}`); });
+  // (drawn into since it was bound: what a tile holds may be forgotten after a drawing, and costs a wait before one)
+  let drawn = false;
+  see('bindFramebuffer', function () { drawn = false; });
+  for (const d of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer']) see(d, function () { drawn = true; });
+  see('invalidateFramebuffer', function () { if (!drawn) say('forget', `in ${of(this)}`); });
+  const C = CanvasRenderingContext2D.prototype, read = C.getImageData;
+  C.getImageData = function (...a) { if (on) say('back', `getImageData from ${this.canvas.className || this.canvas.id || `a canvas of ${this.canvas.width}x${this.canvas.height}`}`); return read.apply(this, a); };
+  W.start = () => { list = []; on = true; }; W.take = () => { const l = list; list = []; on = false; return l; };
+}
+
 /** The hands: a pinch one hundredth a frame, a drag at an even pace, a turn of sixteen frames that gathers speed. */
 export function frameDrives() {
   const S = window.__step, K = window.__ink, D = (window.__drive = {}), fn = () => window.orbiflow;

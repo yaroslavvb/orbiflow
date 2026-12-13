@@ -475,7 +475,9 @@ export function createFluidSphereZoomGL(
     ],
     getSplatFsList: () => [SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS],
     simRes: SIM_RES, dyeRes: DYE_RES, velFmt, dyeFmt, scalarFmt, emptyVao, perf, staggered,
-    splatBudget: 2, queueSplatEarly: false, requireReadyForSplat: false,
+    // (the two programs a splat needs are made with the others, at rest, as the plane's and the hyperbolic plane's are.
+    // Left for the first splat they were made in the first drag of Peirce's square, and the hand waited for them)
+    splatBudget: 2, queueSplatEarly: true, requireReadyForSplat: false,
     onAssignCore: (c) => {
       [
         bakeFoldP, progs.shiftInitP, progs.curlP, progs.vorticityP, progs.divP, progs.pressureP,

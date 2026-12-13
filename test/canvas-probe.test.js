@@ -100,3 +100,42 @@ test('a parked measurement cannot mix new pixels with a previous view or reset',
   meter.runNonFluidProbe();
   assert.equal(reads, 1);
 });
+
+test('the first picture of a motion is not asked back from a 2D canvas: the next is looked at, and is told that the motion began', async (t) => {
+  // (his note of Sat 12 Dec 2026, 19:52, from Safari on the laptop: WebKit waits for such a copy, 12 to 14 ms in the first
+  // frame of every Play. What stands there then is the still picture, which the meter has seen)
+  const { createPageMeter } = await import('../src/page-meter.js');
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  const told = { renderPathChanged: false, blurChanged: true, drsChanged: false, lodChanged: true, causeHint: 'drs-snap' };
+  for (const byCard of [true, false]) {
+    let onCard = false, reads = 0; const kicked = [];
+    const meter = createPageMeter({
+      rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0,
+      getModel: () => ({ kind: 'S' }), getPrint: () => ({ kind: 'clocks' }), getFluid: () => null,
+      getDisc: () => ({ isGlActive: () => onCard, kickGlProbe: (m) => kicked.push(m), hasGlProbePending: () => false }),
+      isShown2: () => true, isInTick: () => false, activeChart: () => 'globe', fluidy: () => false,
+      getC2El: () => { reads++; return null; },
+    });
+    meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true, motionOnset: true, ...told });
+    meter.runNonFluidProbe();
+    assert.deepEqual([reads, kicked.length], [0, 0], 'the still picture is not copied again as the motion begins');
+    onCard = byCard;
+    meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true });
+    meter.runNonFluidProbe();
+    if (byCard) {
+      assert.deepEqual([reads, kicked.length], [0, 1], 'the next picture is looked at on the card');
+      assert.deepEqual([kicked[0].motionOnset, kicked[0].blurChanged, kicked[0].lodChanged, kicked[0].drsChanged, kicked[0].causeHint], [true, true, true, false, 'drs-snap']);
+      meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true, force: true });
+      assert.deepEqual([kicked.length, kicked[1].motionOnset, kicked[1].causeHint], [2, false, ''], 'and only that one is told');
+    } else assert.equal(reads, 1, 'a page with no card looks at it the way it is drawn');
+  }
+  // (a look that is asked for is taken, whatever moves)
+  let reads = 0;
+  const meter = createPageMeter({
+    rootEl: { classList: { toggle() {}, add() {} } }, getFrameDrawCount: () => 0, getModel: () => ({ kind: 'S' }), getPrint: () => ({ kind: 'clocks' }), getFluid: () => null,
+    getDisc: () => ({ isGlActive: () => false }), isShown2: () => true, isInTick: () => false, activeChart: () => 'globe', fluidy: () => false, getC2El: () => { reads++; return null; },
+  });
+  meter.maybeScheduleNonFluidProbe({ source: 'clocks', moving: true, motionOnset: true, force: true });
+  meter.runNonFluidProbe();
+  assert.equal(reads, 1);
+});
