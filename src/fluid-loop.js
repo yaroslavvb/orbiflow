@@ -1696,6 +1696,7 @@ export function createFluidLoop(deps) {
     consumeTransitions: () => glCall('consumeTransitions', []),
     jetsState, jetsTune, jetsStep, fluidShutter: readShutLog, painted: paintedState,
     getWaveTime: () => jetSet?.waves ? jetSet.t : null,
+    wavesProbe: () => (wavesGL.isActive() ? wavesGL.probe : null),
     apiSlice: () => ({
       setFluidMode, fluid: engineStats, fluidBurst, jets: jetsState, jetsTune, jetsStep,
       waves: wavesState, specks: specksState, fluidShutter: readShutLog, painted: paintedState,

@@ -20,6 +20,7 @@ import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3 } from './gl-math.js';
 import { GLSL_HEAD, QUAD_VS, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer, createTex2D } from './gl-utils.js';
+import { createGlProbe } from './gl-probe.js';
 
 const MAX_WALLS = 48;
 const INKS = JET_INKS.length;
@@ -711,7 +712,7 @@ export function createWavesGL(overlayCanvas) {
   const emptyStats = () => ({ ...log, ready: false, active: false });
   const emptyBlur = () => ({ blurActive: false, blurTaps: 0, effectiveTaps: 0, blurPasses: 0, blurJitter: false });
   if (typeof document === 'undefined' || !overlayCanvas) {
-    return { canvas: null, isReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
+    return { canvas: null, isReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, probe: null, blurInfo: emptyBlur, stats: emptyStats };
   }
   const canvas = document.createElement('canvas');
   canvas.className = 'waves-gl';
@@ -721,6 +722,7 @@ export function createWavesGL(overlayCanvas) {
   if (overlayCanvas.parentElement) overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas);
 
   let gl = null, tried = false, ready = false, lost = false, active = false;
+  let thumb = null;                                      // (the meters' small copy of the picture: gl-probe.js)
   let vao = null, wallUbo = null, srcUbo = null, frameUbo = null, last = null, wallsOf = null, wallCount = 0, inradiusCosh = 1, maxFoldSteps = 96;
   let shutFbo = null, shutTmpFbo = null, shutTurn = 0, parallelExt = null, warmTimer = 0, frameCompiles = 0, frameFboAllocs = 0, inkDark = null;
   const progs = {}, blurProgs = {}, stagedBlur = {}, shutPool = [], shutTmpPool = [];
@@ -844,6 +846,7 @@ export function createWavesGL(overlayCanvas) {
     gl.bindBuffer(gl.UNIFORM_BUFFER, null);
     wallsOf = null;
     inkDark = null;
+    thumb = createGlProbe(gl);
     ready = true;
     return true;
   }
@@ -1185,6 +1188,12 @@ export function createWavesGL(overlayCanvas) {
       log.fboPasses = fbo ? (blurPasses + 1) : 1;
       log.compiles = frameCompiles; log.fboAllocs = frameFboAllocs;
       return true;
+    },
+    /** The meters' small copy of the frame just drawn: take(meta) in the task that drew it, poll() in a later frame. */
+    probe: {
+      take: (meta) => ready && !lost && !!thumb && thumb.take(canvas.width, canvas.height, meta),
+      poll: () => (ready && !lost && thumb ? thumb.poll() : []),
+      pending: () => ready && !lost && !!thumb && thumb.pending(),
     },
     /** The last frame again (a snapshot reads the canvas in the turn it was drawn in). */
     redraw() { return last ? api.render(last) : false; },

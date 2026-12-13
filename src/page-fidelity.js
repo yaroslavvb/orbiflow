@@ -424,15 +424,50 @@ export function createPageFidelity(deps) {
     return null;
   }
 
+  /** A small copy of the Ripples, judged by the meter of pops and sharpness, if it is still of the picture that is up. */
+  function judgeWavesProbe(read, cap) {
+    if (cap.epoch !== wavesProbeEpoch || cap.gen !== fidelity.canvasGeneration()) return;
+    if (isPageHiddenNow() || !isShown2() || (getPrint()?.kind || '') !== cap.print) return;
+    try {
+      const { data, w, h } = read(), popsBefore = fidelity.pops(), gradeBefore = fidelity.grade();
+      fidelity.sampleCanvasPixels(data, w, h, cap.opts);
+      if (fidelity.pops() !== popsBefore || fidelity.grade() !== gradeBefore) {
+        meter.markMetaDirty();
+        schedulePaintLatency(true);
+      }
+      if (fidelity.pops() > popsBefore) skipLog?.onPopsChanged?.();
+    } catch { /* ignore */ }
+  }
+  /** The copies that the card has made since (gl-probe.js); asked again a little later while one is on its way and no frame comes. */
+  let wavesPollTimer = 0;
+  function pollWavesProbe(own, tries = 6) {
+    for (const r of own.poll()) judgeWavesProbe(() => ({ data: r.buf, w: r.w, h: r.h }), r.meta);
+    if (wavesPollTimer) { clearTimeout(wavesPollTimer); wavesPollTimer = 0; }
+    if (own.pending() && tries > 0) wavesPollTimer = setTimeout(() => { wavesPollTimer = 0; pollWavesProbe(own, tries - 1); }, 50);
+  }
+
   function captureWavesProbe(fluid, opts) {
     if (isPageHiddenNow() || !isShown2() || typeof document === 'undefined') return;
     if (!c2El || c2El.width < 32 || c2El.height < 32) return;
-    const { wGl } = readWavesGl(fluid);
+    const { wGl } = readWavesGl(fluid), own = fluid?.wavesProbe?.() || null;
+    if (own && own.pending()) pollWavesProbe(own);
     const framesNow = Number(wGl?.frames) || 0;
     if (!(framesNow > 0) || framesNow === lastWavesProbeFrame) return;
     const nowMs = Number.isFinite(opts.t) ? opts.t : (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const minGap = opts.moving ? 180 : 480;
     if (nowMs - lastWavesProbeAt < minGap) return;
+    const cap = () => ({ epoch: ++wavesProbeEpoch, gen: fidelity.canvasGeneration(), print: getPrint()?.kind || '', opts: { ...opts, flipY: !!own } });
+    // (the card makes the copy and the page fetches it some frames later. Read through a 2D canvas, as below and until Sun
+    // 13 Dec 2026, it made the script wait for the card: in Safari on his laptop 12 to 14 ms in every eleventh frame of
+    // the Ripples, a skip that the meter made itself. The marks over the Ripples are not in it, as they are in no copy of
+    // a picture that the card draws.)
+    if (own) {
+      if (!own.take(cap())) return;
+      lastWavesProbeFrame = framesNow;
+      lastWavesProbeAt = nowMs;
+      pollWavesProbe(own);
+      return;
+    }
     const wavesEl = c2El.parentElement?.querySelector?.('canvas.waves-gl') || null;
     if (!wavesEl || wavesEl.width < 32 || wavesEl.height < 32) return;
     if (!wavesProbeCanvas) {
@@ -450,24 +485,8 @@ export function createPageFidelity(deps) {
     } catch { return; }
     lastWavesProbeFrame = framesNow;
     lastWavesProbeAt = nowMs;
-    const capEpoch = ++wavesProbeEpoch;
-    const capGen = fidelity.canvasGeneration();
-    const capPrint = getPrint()?.kind || '';
-    const sampleOpts = { ...opts, flipY: false };
-    later('fidelity.wavesProbe', () => {
-      if (capEpoch !== wavesProbeEpoch || capGen !== fidelity.canvasGeneration()) return;
-      if (isPageHiddenNow() || !isShown2() || (getPrint()?.kind || '') !== capPrint) return;
-      try {
-        const img = wavesProbeCtx.getImageData(0, 0, 32, 32);
-        const popsBefore = fidelity.pops(), gradeBefore = fidelity.grade();
-        fidelity.sampleCanvasPixels(img.data, 32, 32, sampleOpts);
-        if (fidelity.pops() !== popsBefore || fidelity.grade() !== gradeBefore) {
-          meter.markMetaDirty();
-          schedulePaintLatency(true);
-        }
-        if (fidelity.pops() > popsBefore) skipLog?.onPopsChanged?.();
-      } catch { /* ignore */ }
-    }, 1.5);
+    const taken = cap();
+    later('fidelity.wavesProbe', () => judgeWavesProbe(() => ({ data: wavesProbeCtx.getImageData(0, 0, 32, 32).data, w: 32, h: 32 }), taken), 1.5);
   }
 
   function sampleWavesFidelity(exposurePx = 0) {
