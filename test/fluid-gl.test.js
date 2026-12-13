@@ -2404,12 +2404,16 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     assert.equal(drawsByTag.get('PRESSURE_FS'), 5, 'Tier 1 retains pressure cap');
     assert.equal(drawsByTag.get('MACCORMACK_DYE_FS') || 0, 0, 'Tier 1 retains semilag');
 
-    // Idle warmup queues remaining 6 fallback shaders via KHR_parallel_shader_compile without touching LINK_STATUS
+    // Idle warmup begins the remaining 9 shaders (6 fallbacks, and the hand's 3, which a piece with a cusp takes too) via KHR_parallel_shader_compile without touching LINK_STATUS, one a
+    // frame: where the surface had just been changed under Play all of them were begun in the one frame
     for (let i = 0; i < 3; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    const linksBeforeIdle = linkStatusCalls;
-    const progsBeforeIdle = env.events.programsCompiled;
-    f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(env.events.programsCompiled, progsBeforeIdle + 6, 'queues 6 fallback programs in parallel');
+    const linksBeforeIdle = linkStatusCalls, begun = [];
+    for (let i = 0, was = env.events.programsCompiled; i < 14; i++) {
+      f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
+      begun.push(env.events.programsCompiled - was);
+      was = env.events.programsCompiled;
+    }
+    assert.equal(begun.join(' '), '1 1 1 1 1 1 1 1 1 0 0 0 0 0', 'begins 9 programs, one a frame');
     assert.equal(linkStatusCalls, linksBeforeIdle, 'does not call LINK_STATUS while queued');
 
     // While COMPLETION_STATUS_KHR is false, subsequent idle frames never query LINK_STATUS
@@ -2420,8 +2424,8 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     compileDone = true;
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
     assert.equal(linkStatusCalls, linksBeforeIdle + 5, 'links 4 deferred bloom + 1 core/lazy program when ready');
-    for (let i = 0; i < 10; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(linkStatusCalls, linksBeforeIdle + 13, 'finishes all 4 bloom + 3 deferred core (one is the ink on the plane) + 6 lazy programs cleanly');
+    for (let i = 0; i < 13; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
+    assert.equal(linkStatusCalls, linksBeforeIdle + 16, 'finishes all 4 bloom + 3 deferred core (one is the ink on the plane) + 9 lazy programs cleanly');
 
     // Turning off fusePasses/batchSplat afterwards compiles 0 additional programs
     const progsAfterWarm = env.events.programsCompiled;
