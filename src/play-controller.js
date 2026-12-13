@@ -1196,6 +1196,7 @@ export function createPlayController(deps) {
 
   /** The slide that goes on, set aside as it stands. */
   function waitNow() {
+    finishMotion(play);
     held = { q: play, ...asked() };
     play = null;
   }
@@ -1208,6 +1209,8 @@ export function createPlayController(deps) {
     held = null;
     if (!h.q) { goOn(true, h.until, h.speed); return; }
     play = h.q;
+    play.rise = 0; play.coast = null; play.lastS = null;                      // (it stood still: it takes up its pace as any start does)
+    watchMotion(play, 'start', deps.getChartKind() === 'uhp' ? deps.getUhpAngle() : 0);
     syncGo();
     deps.request();
   }

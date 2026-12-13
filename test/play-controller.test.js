@@ -147,7 +147,7 @@ test(`Play waits while the pattern is out of sight and goes on from where it sto
       const { ctrl, moves, turns, sight } = makeControllerFor(sig), away = (on) => { if (hide === 'shown') sight.shown = !on; else sight.covered = on; ctrl.sightChanged(); };
       const t0 = 1000, ms = 1000 / 60, steps = () => moves.length + turns.length;
       assert.equal(ctrl.goOn(true, Infinity, 0.9), true, sig);
-      for (let i = 0; i < 12; i++) ctrl.stepPlay(t0 + i * ms, ms);
+      for (let i = 0; i < 24; i++) ctrl.stepPlay(t0 + i * ms, ms);             // (past the third of a second in which it takes up its pace)
       const was = ctrl.getPlay(), at = { done: was.done, v: was.v, F: was.F, t: was.t, axis: was.axis }, n = steps();
       assert.ok(at.done > 0 && ctrl.isOn() && !ctrl.isWaiting());
       away(true);
@@ -161,7 +161,12 @@ test(`Play waits while the pattern is out of sight and goes on from where it sto
       assert.deepEqual({ done: now.done, v: now.v, F: now.F, t: now.t, axis: now.axis }, at, `${sig}: from the same place, at the same pace`);
       assert.equal(ctrl.isWaiting(), false);
       ctrl.stepPlay(t0 + 4000, ms);
-      assert.ok(Math.abs(ctrl.getPlay().done - at.done - at.v / 60) < 1e-6, `${sig}: its first step is one frame's (${ctrl.getPlay().done - at.done})`);
+      const first = ctrl.getPlay().done - at.done;
+      assert.ok(first > 0 && first < at.v / 60, `${sig}: it starts again from rest, with no jump over the time it waited (${first})`);
+      for (let i = 1; i < 24; i++) ctrl.stepPlay(t0 + 4000 + i * ms, ms);
+      const near = ctrl.getPlay().done;
+      ctrl.stepPlay(t0 + 4000 + 24 * ms, ms);
+      assert.ok(Math.abs(ctrl.getPlay().done - near - at.v / 60) < 1e-6, `${sig}: and has its pace again within four tenths of a second (${ctrl.getPlay().done - near})`);
       // (the record of the presses knows one press and no stop)
       assert.deepEqual(sight.events.filter((e) => e[0] === 'play'), [['play', 'on']], sig);
     }

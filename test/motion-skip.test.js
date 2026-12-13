@@ -26,13 +26,17 @@ function run({ motion, hz = 60, div = 1, trust = false, drawStill = true, suppre
   return { mon, t };
 }
 
-test('a frozen camera catching up on punctual frames is one motion skip, even without a held pointer', () => {
+// (one run in the log, and by his rule of Fri 11 Dec 2026, 21:52, "If it's 59 frames per second, then every [second] I
+// expect a skip", as many skips as pictures it left out: skip-account.js)
+test('a frozen camera catching up on punctual frames is one entry, and a skip for each picture left out, even without a held pointer', () => {
   for (const [mode, motion] of Object.entries(motions)) {
     for (const [hz, div] of [[60, 1], [120, 2]]) for (const drawStill of [true, false]) {
       for (const steps of [[0, 12], [0, 0, 18]]) {
         const { mon } = run({ motion, hz, div, drawStill, steps });
         const st = mon.stats();
-        assert.equal(st.skips, 1, `${mode} at ${hz}/${div} Hz, drew still frames ${drawStill}, steps ${steps}`);
+        assert.equal(st.skips, steps.length - 1, `${mode} at ${hz}/${div} Hz, drew still frames ${drawStill}, steps ${steps}`);
+        assert.equal(mon.fpsLine(), 60 - st.skips, 'and the rate says the same');
+        assert.equal(st.events.length, 1);
         assert.deepEqual(st.events[0].kinds, ['cadence']);
         assert.equal(st.events[0].refreshes, steps.length - 1);
         assert.equal(normalizeCause(st.events[0]), mode + '-cadence');
@@ -57,13 +61,14 @@ test('no camera skip for a speed change alone, discrete input, interrupted motio
 });
 
 test('handover, trusted presentation and camera reports of one missed picture merge without a negative display count', () => {
-  const { mon, t } = run({ motion: wheel });
+  const { mon, t } = run({ motion: wheel, steps: [0, 12] });
   assert.equal(mon.skips(), 1);
   mon.handed(t + 16, 10);
-  assert.equal(mon.skips(), 1);
+  assert.equal(mon.skips(), 2, 'the picture after the freeze missed its refresh too');
+  assert.equal(mon.stats().events.length, 1);
   assert.deepEqual(mon.lastEvent().kinds, ['cadence', 'late']);
   assert.equal(mon.stats().screenSkips, 0);
-  const trusted = run({ motion: motions.play, trust: true });
+  const trusted = run({ motion: motions.play, trust: true, steps: [0, 12] });
   const s = trusted.mon.frame('pattern', trusted.t + 1000 / 60, 60, 1);
   trusted.mon.presented(s, trusted.t + 20);
   assert.equal(trusted.mon.skips(), 1);
