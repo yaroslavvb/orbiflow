@@ -11,6 +11,7 @@ import {
   computeViewportPptGrid,
   computeBrushNormalization,
   resolveViscosityTuning,
+  movingScale,
 } from '../src/fluid-quality.js';
 
 test('wantAdaptiveSimRes matches Wave 1 sim resolution rules across H/E/S and phone/desktop', () => {
@@ -191,4 +192,16 @@ test('computeSphereChildPlan handles projdisc (chartId 3) and lambert (chartId 4
       assert.ok(res.worstPpt >= res.centerPpt - 1e-9 && res.samples.length >= 9, `${chart} samples unit disc`);
     }
   }
+});
+
+// "I don't want to have these sharp transitions between qualities while I'm looking at the picture" (7 Dec 2026, 14:31)
+test('a moving picture is drawn smaller by its smear alone, and is whole before its shutter closes', () => {
+  for (const least of [0.68, 0.75]) {
+    for (let px = 0; px <= 2; px += 0.25) assert.equal(movingScale(px, least), 1, `${px} px of smear: the still picture's size`);
+    for (const px of [10, 24, 80, 400]) assert.ok(Math.abs(movingScale(px, least) - least) < 1e-12, `${px} px of smear: ${least}`);
+    let was = 1, most = 0;
+    for (let px = 0; px <= 12; px += 0.25) { const s = movingScale(px, least); assert.ok(s <= was + 1e-12, 'never larger for a longer smear'); most = Math.max(most, was - s); was = s; }
+    assert.ok(most < 0.016, `a quarter of a pixel of smear changes the size by ${most.toFixed(4)} at most`);
+  }
+  assert.equal(movingScale(50, 1), 1, 'no smaller picture asked for');
 });

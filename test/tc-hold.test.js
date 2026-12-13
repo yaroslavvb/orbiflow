@@ -13,7 +13,7 @@ import { makeModel } from '../src/model.js';
 import { baseFluidDomain, buildFluidDomain, tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse, tcInfo } from '../src/tc-store.js';
 import { buildJets, jetNozzles } from '../src/jets.js';
-import { holdBracket, HOLD_VEL_FS, HOLD_VEL_H_FS, HOLD_LUT_H_FS, HOLD_VEL_S_SPEC, HOLD_RATE, HOLD_RATE_H, HOLD_RATE_S } from '../src/fluid-hold-gl.js';
+import { createHoldGL, holdBracket, HOLD_PROGRAMS, HOLD_VEL_FS, HOLD_VEL_H_FS, HOLD_LUT_H_FS, HOLD_VEL_S_SPEC, HOLD_RATE, HOLD_RATE_H, HOLD_RATE_S } from '../src/fluid-hold-gl.js';
 import { buildFaceShader } from '../src/fluid-sphere-shaders.js';
 import { apply3, mul3, invIso } from '../src/tc-group.js';
 import { tcGens, tcLocate } from '../src/tc-kernel.js';
@@ -356,5 +356,33 @@ test('on the plane, the sphere, the hyperbolic plane and a rosette, under every 
     judge(sig, text, got);
     const sorts = new Set(got.corners.map((c) => (c.lo && c.hi ? 'both' : c.lo || c.hi ? 'one' : 'none')));
     assert.ok(sorts.has(want), `${sig} ${text}: a corner where ${want} of its mirrors cost (${[...sorts].join(', ')})`);
+  }
+});
+
+// "I'm scrolling on 33333 and it's actually quite slow right now. It's jerky." (Sat 12 Dec 2026, 08:30; his iPad
+// compiled three programs and made 44 framebuffers within 125 ms of the assignment's change, episode 13068)
+test('the hand starts unseen: it waits for its programs while the card makes them, and makes one place of its ring in a step at most', () => {
+  assert.deepEqual(Object.keys(HOLD_PROGRAMS), ['flat', 'table', 'plane']);
+  for (const kind of ['E', 'H']) {
+    let made = 0, ready = false;
+    const asked = new Set(), bound = () => {}, u = new Proxy({}, { get: (_, k) => String(k) });
+    const gl = new Proxy({ LINEAR: 1, REPEAT: 2, NEAREST: 3 }, { get: (t, k) => (k in t ? t[k] : bound) });
+    const fbo = () => ({ fbo: {}, tex: {}, attach: (i) => i });
+    const hand = createHoldGL({ gl, program: (name) => { asked.add(name); return ready ? { prog: name, u } : null; }, createFbo: () => { made++; return fbo(); } });
+    const dbl = { read: fbo(), write: fbo(), swap: bound }, fmt = { internal: 1, format: 2, type: 3 };
+    const ctx = { SIM_RES: 160, velFmt: fmt, velFbo: dbl, foldSimFbo: fbo(), blit: bound, setPassState: bound, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), wallCount: 6, uploadWalls: bound, setDomainModeUniforms: bound, vecFmt: fmt, simFmt: fmt };
+    const I = [1, 0, 0, 1], I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const hold = { kind, key: 'k', part: 2, list: kind === 'H' ? [{ G: I3, parts: 1 }] : [{ M: I, t: [0.5, 0], A: I, parts: 1 }] };
+    let t = 0;
+    const step = () => { t += 1 / 60; hand.setClock(t); const before = made; hand.step(ctx, 1 / 60, hold, kind === 'H' ? { walls: [], domCenter: [0, 0], domHalf: [1, 1] } : null); return made - before; };
+    for (let i = 0; i < 30; i++) assert.equal(step(), 0, `${kind}: nothing is made before the programs are there`);
+    assert.deepEqual([...asked].sort(), kind === 'H' ? ['flat', 'plane', 'table'] : ['flat'], `${kind}: all that it needs is asked for at once`);
+    ready = true;
+    let most = 0;
+    for (let i = 0; i < 60; i++) most = Math.max(most, step());
+    const st = hand.stats();
+    assert.equal(most, 1, `${kind}: one place of the ring in a step`);
+    assert.ok(st.shots > 10 && st.kept === st.shots && made === st.kept, `${kind}: ${st.kept} pictures kept in a second, each in its own place`);
+    assert.ok(st.slots > st.kept, 'and the rest of the ring is not made before it is wanted');
   }
 });

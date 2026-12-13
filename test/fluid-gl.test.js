@@ -12,13 +12,16 @@ import {
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
-import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
+import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats, unimodularLatticeRemap, viewSplatRadius, tcSigOf } from '../src/fluid-domain.js';
 import { computeBrushNormalization } from '../src/fluid-quality.js';
 import { createFluidSphereZoomGL } from '../src/fluid-sphere-zoom-gl.js';
 import { createFluidHypZoomGL, HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
+import { INK_H_FS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, refresh } from '../src/model.js';
 
 function stripComments(src) {
@@ -455,7 +458,7 @@ test('lazy WebGL2 setup, domain baking, simulation step, render, and context los
     const hDomain = { kind: 'H', walls: [wall], rBox: 0.9, splatRadius: 0.14 };
     f.setDomain(hDomain, { preserve: false });
     assert.equal(env.events.programsCompiled, 22);
-    assert.equal(env.events.uniformBlockBindings, 6);
+    assert.equal(env.events.uniformBlockBindings, 7, 'the walls, the pushes, and the ink by its tiles');
     assert.deepEqual(f.stats().domHalf, [0.9, 0.9]);
     f.setDomain({ ...hDomain, domCenter: [0.01, 0.3], domHalf: [0.27, 0.64] }, { preserve: true, remapM: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
     assert.deepEqual(f.stats().domCenter, [0.01, 0.3]);
@@ -636,10 +639,11 @@ test('handles E wallpapers, E friezes, S spherical LUTs, and H elementary/half-f
   }
 });
 
+// (the passes over the whole picture, which lay the ink where a card will not have the tiles: fluid-gl-ink.test.js)
 test('Euclidean splats trim only trailing zero velocities and keep all dye ranges per batch', () => {
   const env = createMockWebGL2Env();
   try {
-    setFlags({ 'fluid.batchSplat': true });
+    setFlags({ 'fluid.batchSplat': true, 'fluid.inkTiles': false });
     const f = createFluidGL(env.overlayCanvas);
     f.setVisible(true);
     function check(key, packets, expected, dyeOnly = false) {
@@ -2279,8 +2283,8 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     compileDone = true;
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
     assert.equal(linkStatusCalls, linksBeforeIdle + 5, 'links 4 deferred bloom + 1 core/lazy program when ready');
-    for (let i = 0; i < 9; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(linkStatusCalls, linksBeforeIdle + 12, 'finishes all 4 bloom + 2 deferred core + 6 lazy programs cleanly');
+    for (let i = 0; i < 10; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
+    assert.equal(linkStatusCalls, linksBeforeIdle + 13, 'finishes all 4 bloom + 3 deferred core (one is the ink on the plane) + 6 lazy programs cleanly');
 
     // Turning off fusePasses/batchSplat afterwards compiles 0 additional programs
     const progsAfterWarm = env.events.programsCompiled;
@@ -3110,7 +3114,7 @@ test('geodesics dyeOnly fast path skips velocity/pressure PDE passes and uses 51
   };
   env.gl.useProgram = (p) => {
     if (p && p._fsSrc) {
-      for (const [k, src] of Object.entries(FLUID_SHADERS)) {
+      for (const [k, src] of Object.entries({ ...FLUID_SHADERS, INK_H_FS })) {
         if (src === p._fsSrc) { usedTags.push(k); break; }
       }
     }
@@ -3136,17 +3140,21 @@ test('geodesics dyeOnly fast path skips velocity/pressure PDE passes and uses 51
     assert.equal(f.stats().dyeRes, 512, 'phone geodesics oo|disc upgrades dyeRes from 256 to 512');
     assert.equal(f.stats().dyeOnly, true);
 
-    usedTags.length = 0;
-    uDtWrites.length = 0;
-    f.queueSplat({ kind: 'H', inkOnly: true, radius: 0.06, color: [0.3, 0.8, 0.9], copies: [{ q: [0, 0, 1], v: [0, 0] }] });
-    f.step(1 / 60, { dyeOnly: true });
+    for (const tiles of [true, false]) {
+      setFlags({ 'fluid.inkTiles': tiles });
+      usedTags.length = 0;
+      uDtWrites.length = 0;
+      f.queueSplat({ kind: 'H', inkOnly: true, radius: 0.06, color: [0.3, 0.8, 0.9], copies: [{ q: [0, 0, 1], v: [0, 0] }] });
+      f.step(1 / 60, { dyeOnly: true });
 
-    for (const skipTag of ['BATCH_SPLAT_VEL_FS', 'SPLAT_VEL_FS', 'CURL_FS', 'VORTICITY_FS', 'DIV_FS', 'PRESSURE_FS', 'GRAD_SUB_FS', 'ADVECT_VEL_FS']) {
-      assert.equal(usedTags.includes(skipTag), false, `dyeOnly skips ${skipTag}`);
+      for (const skipTag of ['BATCH_SPLAT_VEL_FS', 'SPLAT_VEL_FS', 'CURL_FS', 'VORTICITY_FS', 'DIV_FS', 'PRESSURE_FS', 'GRAD_SUB_FS', 'ADVECT_VEL_FS']) {
+        assert.equal(usedTags.includes(skipTag), false, `dyeOnly skips ${skipTag}`);
+      }
+      assert.equal(usedTags.includes('INK_H_FS'), tiles, 'dyeOnly lays its ink by the tiles');
+      assert.equal(usedTags.includes('BATCH_SPLAT_DYE_FS'), !tiles, 'and by BATCH_SPLAT_DYE_FS where there are none');
+      assert.equal(usedTags.includes('ADVECT_DYE_FS'), true, 'dyeOnly fades dye via ADVECT_DYE_FS');
+      assert.equal(uDtWrites.includes(0), true, 'dyeOnly passes uDt=0 to ADVECT_DYE_FS');
     }
-    assert.equal(usedTags.includes('BATCH_SPLAT_DYE_FS'), true, 'dyeOnly splats ink via BATCH_SPLAT_DYE_FS');
-    assert.equal(usedTags.includes('ADVECT_DYE_FS'), true, 'dyeOnly fades dye via ADVECT_DYE_FS');
-    assert.equal(uDtWrites.includes(0), true, 'dyeOnly passes uDt=0 to ADVECT_DYE_FS');
 
     // Switching back to regular Jets (!dyeOnly) restores phone 256 dyeRes cleanly without crash
     f.setTuning({ velFade: 0.992, dyeFade: 0.9955, curl: 6, viscosity: 0.5, seep: 0.1, dyeOnly: false });
@@ -3593,7 +3601,7 @@ test('FLOW_PLANE_FAST_FS fast rosette spin populates all FLOW_MAX_TAPS slots wit
   }
 });
 
-test('phone and tablet_high trim pressureIters, single-mip bloom keeps bloomLevels=2 & zero quality-switch transitions, and phone Klein drops back to 256 at Tier 1+', () => {
+test('phone and tablet_high trim pressureIters, single-mip bloom keeps bloomLevels=2 & zero quality-switch transitions, and phone Klein holds 512 at Tier 1 and drops back to 256 at Tier 2', () => {
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
   const env = createMockWebGL2Env();
@@ -3626,13 +3634,14 @@ test('phone and tablet_high trim pressureIters, single-mip bloom keeps bloomLeve
     assert.ok(fboP1 <= fboP0 - 3 && fboP1 <= 15, `phone Tier 1 trims pressure+bloom FBO passes cleanly (${fboP0} -> ${fboP1})`);
     assert.equal(fPhone.consumeTransitions().some((x) => x && x.kind === 'quality-switch'), false, 'zero quality-switch transitions on single-mip bloom');
 
-    // Klein 1x on phone boosts dyeRes=512 at Tier 0 only, dropping back to 256 at Tier 1/2
-    fPhone.step(1 / 60, { tier: 0, gpuClass: 'mobile_mid' });
-    fPhone.render({ W: 412, H: 600, dpr: 2.5, chart: 'klein', zoom: 1, picToDom: M0, tier: 0, gpuClass: 'mobile_mid' });
-    assert.equal(fPhone.getGpuMetrics().dyeRes, 512);
-    fPhone.step(1 / 60, { tier: 1, gpuClass: 'mobile_mid' });
-    fPhone.render({ W: 412, H: 600, dpr: 2.5, chart: 'klein', zoom: 1, picToDom: M0, tier: 1, gpuClass: 'mobile_mid' });
-    assert.equal(fPhone.getGpuMetrics().dyeRes, 256);
+    // Klein 1x on phone boosts dyeRes=512, and the step to Tier 1 is not a step of the grid: "I don't want to have
+    // these sharp transitions between qualities while I'm looking at the picture" (7 Dec 2026, 14:31), "the ghosting
+    // for quality drops is a thing to be fixed" (11 Dec, 17:57). Tier 2 drops back to 256.
+    for (const [tier, res] of [[0, 512], [1, 512], [2, 256]]) {
+      fPhone.step(1 / 60, { tier, gpuClass: 'mobile_mid' });
+      fPhone.render({ W: 412, H: 600, dpr: 2.5, chart: 'klein', zoom: 1, picToDom: M0, tier, gpuClass: 'mobile_mid' });
+      assert.equal(fPhone.getGpuMetrics().dyeRes, res, `tier ${tier}`);
+    }
 
     // 2. Tablet high (iPad Pro *238c UHP)
     globalThis.screen = { width: 1024, height: 1366 };
@@ -4324,7 +4333,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     };
     const hold = createHoldGL({
       gl: holdGl,
-      compileProgram: () => ({ prog: {}, u: new Proxy({}, { get: (_, k) => k }) }),
+      program: () => ({ prog: {}, u: new Proxy({}, { get: (_, k) => k }) }),
       createFbo: (w) => { holdAllocs++; return { fbo: { w }, tex: {}, attach: () => 0 }; },
     });
     const velFbo = { read: { attach: () => 0 }, write: { fbo: {} }, swap: () => {} };
@@ -4430,5 +4439,180 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
     env.restore();
+  }
+});
+
+// "I'm scrolling on 33333 and it's actually quite slow right now" (Sat 12 Dec 2026, 08:30), "this was the 632 jets
+// animation, with the time offset" (Fri 11 Dec, 10:23): an offset on a generator makes the piece three or six times
+// as large and lays as many more spots, and their ink was laid twelve spots at a time by passes over all of it.
+test('the ink of a step is one draw over tiles, with an offset on a generator as without, and the passes over the piece are the push alone', () => {
+  const env = createMockWebGL2Env(), was = jetLook();
+  const draws = [];
+  env.gl.drawArrays = (_m, _f, n) => { draws.push(n); };
+  try {
+    resetFlags();
+    setJetLook('glow');
+    for (const [sig, offset] of [['3333', ''], ['3333', 't3.1.0.0'], ['632', ''], ['632', 't6.1.2'], ['33333', 't6.2.2.0.0'], ['23i', ''], ['2222', 'c2.1.0.0'], ['22*', ''], ['*238', 't6.3.0.0']]) {
+      const name = `${sig} ${offset}`, m = makeModel(parseSignature(sig));
+      tcClear();
+      if (offset) tcSet({ ...tcParse(offset), sig: tcSigOf(m) });
+      const dom = buildFluidDomain(m);
+      assert.equal(!!dom.tc, !!offset, `${name}: the piece is the one of the offset`);
+      const run = (tiles) => {
+        setFlags({ 'fluid.inkTiles': tiles });
+        const f = createFluidGL(env.overlayCanvas), set = buildJets(m, dom); // (the set counts its own sparks)
+        f.setVisible(true);
+        f.setDomain(dom, { preserve: false, burst: false });
+        let spots = 0, most = 0, ink = 0, whole = 0;
+        for (let i = 0; i < 24; i++) {
+          const packets = jetPackets(set, 0.21 * i, 1 / 60);
+          for (const p of packets) f.queueSplat(p);
+          draws.length = 0;
+          f.step(1 / 60);
+          const tilesOf = 6 * Math.ceil(f.getGpuMetrics().dyeRes / INK_TILE) ** 2, inks = draws.filter((n) => n === tilesOf).length;
+          spots = Math.max(spots, packets.length);
+          most = Math.max(most, inks);
+          ink += inks;
+          whole += draws.length - inks;
+        }
+        return { spots, most, ink, whole };
+      };
+      const a = run(false), b = run(true);
+      assert.equal(a.ink, 0, `${name}: the passes know no tiles`);
+      assert.equal(b.most, 1, `${name}: the ink of a step is one draw`);
+      assert.ok(b.ink >= 20, `${name}: ${b.ink} of 24 steps laid ink`);
+      assert.ok(b.whole <= a.whole - b.ink, `${name}: a pass less over the whole piece in a step (${a.whole} -> ${b.whole} in 24, up to ${b.spots} spots in one)`);
+    }
+  } finally {
+    tcClear();
+    setJetLook(was);
+    resetFlags();
+    env.restore();
+  }
+});
+
+test('a card that refuses the programs of the ink keeps the print: the passes lay it', () => {
+  for (const parallel of [false, true]) {
+    const env = createMockWebGL2Env(), attach = env.gl.attachShader, param = env.gl.getProgramParameter;
+    env.gl.attachShader = (p, s) => { if (s.src.includes('uniform InkBlock')) p.ink = true; attach(p, s); };
+    env.gl.getProgramParameter = (p, what) => (what === env.gl.LINK_STATUS && p.ink ? false : what === 0x91b1 ? true : param(p, what));
+    if (parallel) env.gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91b1 } : {});
+    const draws = [];
+    env.gl.drawArrays = (_m, _f, n) => { draws.push(n); };
+    try {
+      resetFlags();
+      for (const sig of ['3333', '632']) {
+        const dom = buildFluidDomain(makeModel(parseSignature(sig))), set = buildJets(makeModel(parseSignature(sig)), dom);
+        const f = createFluidGL(env.overlayCanvas);
+        f.setVisible(true);
+        f.setDomain(dom, { preserve: false, burst: false });
+        let stepped = 0;
+        for (let i = 0; i < 12; i++) {
+          for (const p of jetPackets(set, 0.2 * i, 1 / 60)) f.queueSplat(p);
+          draws.length = 0;
+          f.step(1 / 60);
+          if (draws.length) stepped++;
+          assert.ok(draws.every((n) => n < 1000), `${sig}: no draw over tiles`);
+        }
+        assert.ok(stepped >= 10, `${sig}${parallel ? ', compiled side by side' : ''}: the print runs (${stepped} of 12 steps)`);
+        assert.equal(f.stats().ink.failed, true, 'and the engine says so');
+      }
+    } finally {
+      resetFlags();
+      env.restore();
+    }
+  }
+});
+
+// The third quality has no sparks, and they are the fine detail of the picture: on a phone they went in one frame.
+test('the sparks leave the picture a little at a time when the quality that has none comes, and come back so', () => {
+  const env = createMockWebGL2Env();
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    const shown = [], was = env.gl.uniform1f;
+    env.gl.uniform1f = (loc, v) => { if (loc && loc.name === 'uShown') shown.push(v); return was(loc, v); };
+    for (const [sig, pkt] of [['3333', { kind: 'H', copies: [{ q: [0, 0, 1], v: [1, 0] }] }], ['632', { kind: 'E', uv: [0.3, 0.6], v: [1, 0] }]]) {
+      const f = createFluidGL(env.overlayCanvas, { gpuClass: 'mobile_mid' });
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false });
+      const steps = (n, tier) => {
+        shown.length = 0;
+        for (let i = 0; i < n; i++) {
+          if (i % 12 === 0) f.queueSplat({ ...pkt, color: [0.2, 0.6, 0.9], radius: 0.08, dyeRadius: 0.06, sparks: 5, sparkFrom: 1 });
+          f.step(1 / 60, { tier, gpuClass: 'mobile_mid', forceStep: true });
+        }
+        return [...shown];
+      };
+      assert.ok(steps(30, 0).every((v) => v === 1), `${sig}: all of them are shown at the full quality`);
+      assert.ok(steps(10, 1).every((v) => v === 1), `${sig}: and at the second`);
+      const out = steps(60, 2);
+      assert.ok(out.length >= 30 && out.length <= 40, `${sig}: they are drawn for about six tenths of a second more (${out.length} steps)`);
+      assert.ok(out.every((v, i) => v <= (i ? out[i - 1] : 1) && (i ? out[i - 1] : 1) - v < 0.04), `${sig}: less of them at every step, by a little`);
+      assert.ok(out.at(-1) < 0.02 && f.stats().sparks.lit === false && f.stats().sparks.alive === 0, `${sig}: and then there are none`);
+      assert.equal(steps(10, 2).length, 0, `${sig}: nothing of them is drawn after that`);
+      const back = steps(60, 1);
+      assert.ok(back[0] > 0 && back[0] < 0.04 && back.every((v, i) => !i || (v >= back[i - 1] && v - back[i - 1] < 0.04)) && back.at(-1) === 1, `${sig}: and they come back so`);
+      f.dispose?.();
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    env.restore();
+  }
+});
+
+// "When the quality setting drops, and the meter flags ghosting, well, this should be fixed. Maybe the quality should
+// drop gradually" (Fri 11 Dec 2026, 17:57); "I don't want to have these sharp transitions between qualities while I'm
+// looking at the picture" (7 Dec, 14:31).
+test('the step from tier 0 to tier 1 and back leaves the grids of the fluid as they are and makes nothing, over the charts, the geometries and the device classes', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const VIEWS = [
+    ['3333', 'disc'], ['3333', 'uhp'], ['3333', 'klein'], ['23i', 'uhp'], ['23i', 'disc'], ['*238', 'klein'], ['o', 'plane'], ['632', 'plane'],
+    ['333', 'plane'], ['3*3', 'plane'], ['22*', 'plane'], ['6\u2022', 'plane'], ['332', 'globe'], ['332', 'stereo'], ['*432', 'globe'], ['532', 'globe'],
+  ];
+  // (but the globe's ink on a tablet, which gives up a third of its size: 0.7 % of the sharpness, and half of its cost)
+  const smaller = (gpuClass, kind) => gpuClass === 'tablet_high' && kind === 'S';
+  const CLASSES = [['tablet_high', 1024, 1366, 1236, 850, 2], ['mobile_mid', 412, 915, 412, 600, 2.5], ['desktop_igpu', 1440, 900, 900, 700, 1]];
+  try {
+    for (const [gpuClass, sw, sh, W, H, dpr] of CLASSES) {
+      globalThis.screen = { width: sw, height: sh };
+      globalThis.window = { innerWidth: sw, innerHeight: sh, matchMedia: () => ({ matches: gpuClass !== 'desktop_igpu' }) };
+      for (const [sig, chart] of VIEWS) {
+        const env = createMockWebGL2Env();
+        try {
+          resetFlags();
+          clearForcedKnobs();
+          setFlags({ 'perf.governor': true });
+          const made = { textures: 0, programs: 0 }, tex = env.gl.createTexture, prog = env.gl.createProgram;
+          env.gl.createTexture = () => { made.textures++; return tex(); };
+          env.gl.createProgram = () => { made.programs++; return prog(); };
+          const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), f = createFluidGL(env.overlayCanvas, { gpuClass });
+          f.setVisible(true);
+          f.setDomain(dom, { preserve: false, burst: false, chart });
+          const picToDom = dom.kind === 'S' ? { kind: 'S', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : picToDomMatrix(m, dom), name = `${sig} ${chart} on ${gpuClass}`;
+          const frame = (tier) => {
+            f.step(1 / 60, { tier, gpuClass, playing: true });
+            f.render({ W, H, dpr, chart, zoom: 1, scaleE: 210, picToDom, tier, gpuClass });
+            const g = f.getGpuMetrics();
+            return [g.simRes, g.dyeRes];
+          };
+          for (let i = 0; i < 90; i++) frame(0);
+          const at0 = frame(0);
+          made.textures = made.programs = 0;
+          for (const tier of [1, 1, 1, 0, 0]) {
+            const at = frame(tier);
+            if (smaller(gpuClass, dom.kind)) { assert.equal(at[0], at0[0], `${name}: the flow's grid at tier ${tier}`); assert.ok(at[1] >= at0[1] / 1.5, `${name}: the ink at tier ${tier}`); assert.equal(made.programs, 0, name); continue; }
+            assert.deepEqual(at, at0, `${name}: the grids at tier ${tier}`);
+            assert.deepEqual(made, { textures: 0, programs: 0 }, `${name}: the step to tier ${tier} makes nothing`);
+          }
+        } finally { env.restore(); }
+      }
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
   }
 });

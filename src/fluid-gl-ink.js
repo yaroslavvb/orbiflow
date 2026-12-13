@@ -1,0 +1,479 @@
+// fluid-gl-ink.js — The ink of the jets, laid only where it falls.
+//
+// A jet's ink is a small round spot: a step lays some tens of them, and between them they cover a few hundredths of
+// the piece's picture. They were laid twelve at a time by passes over the whole of it, in which every texel asked
+// every copy of every spot whether it was near; and with a share of a period on a generator the piece holds three
+// times the jets, so that a step of 3333 took five such passes over the piece and seven over the child's window,
+// each texel of which folded itself home again every time: 11.7 ms of a frame's 16.6 here, on an M4 (his notes of
+// Sat 12 Dec 2026, 08:30, "I'm scrolling on 33333 and it's actually quite slow right now", and of Fri 11 Dec, 10:23,
+// "I'm seeing a lot of skips when I'm scrolling, this was the 632 jets animation, with the time offset").
+//
+// Here the picture is cut in tiles of sixteen texels. The corner of a tile asks, for the whole tile, which copies
+// come near it; a tile that none comes near is never drawn; and the texels of the others ask the few copies that the
+// tile names. The sum and the colour at a texel are those of the passes there were (BATCH_SPLAT_DYE_FS,
+// HYP_ZOOM_SPLAT_DYE_FS, ZOOM_SPLAT_DYE_FS), and the whole step is one draw into the picture as it stands: ink over
+// ink is the graphics card's own blending.
+
+import { defineFlag, flag } from './flags.js';
+import {
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, blendInkIntoCurGLSL,
+} from './fluid-shaders-common.js';
+import { COLOR_TWIST_GLSL } from './fluid-shaders-sim.js';
+import { createGlBuffer } from './gl-utils.js';
+import { isPureCuspWell } from './fluid-gl-cusps.js';
+import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
+import { twistRgb, permOf } from './color-sym.js';
+
+export const INK_TILES_FLAG = defineFlag('fluid.inkTiles', true, {
+  desc: 'Lay the ink of a step in one draw over the tiles it falls on, instead of passes over the whole picture',
+});
+
+/** A tile's side in texels, the copies and the inks of one draw, and how many copies a tile can name. */
+export const INK_TILE = 16;
+export const INK_COPIES = 240;
+export const INK_INKS = 96;
+export const INK_LIST = 16;
+const INK_FLOATS = (INK_COPIES + 2 * INK_INKS) * 4;
+const OFF_COL = INK_COPIES * 4;
+const OFF_HOW = OFF_COL + INK_INKS * 4;
+const MAX_COPIES_OF_ONE = 12;
+
+const INK_BLOCK_GLSL = `
+layout(std140) uniform InkBlock {
+  vec4 uInkAt[${INK_COPIES}];
+  vec4 uInkCol[${INK_INKS}];
+  vec4 uInkHow[${INK_INKS}];
+};
+uniform int uInkCount;
+uniform int uRes;
+`;
+
+/** The corner of a tile: which texels it has, and the list that it makes for all of them. */
+const INK_TILE_VS_GLSL = INK_BLOCK_GLSL + `
+flat out uvec4 vList;
+flat out int vAll;
+uvec4 tileList = uvec4(0xffffffffu);
+int tileCount = 0;
+void nameCopy(int i) {
+  if (tileCount < ${INK_LIST}) {
+    uint bits = (255u ^ uint(i)) << uint(8 * (tileCount & 3));
+    int at = tileCount >> 2;
+    if (at == 0) tileList.x ^= bits;
+    else if (at == 1) tileList.y ^= bits;
+    else if (at == 2) tileList.z ^= bits;
+    else tileList.w ^= bits;
+  }
+  tileCount++;
+}
+void tileTexels(out vec2 lo, out vec2 hi) {
+  int across = (uRes + ${INK_TILE - 1}) / ${INK_TILE};
+  int tile = gl_VertexID / 6;
+  lo = vec2(ivec2(tile % across, tile / across) * ${INK_TILE});
+  hi = min(lo + ${INK_TILE}.0, vec2(float(uRes)));
+}
+void placeCorner(vec2 lo, vec2 hi, bool all) {
+  vList = tileList;
+  vAll = all || tileCount > ${INK_LIST} ? 1 : 0;
+  if (!all && tileCount == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  int c = gl_VertexID % 6;
+  vec2 k = vec2(c == 1 || c == 2 || c == 4 ? 1.0 : 0.0, c == 2 || c == 4 || c == 5 ? 1.0 : 0.0);
+  gl_Position = vec4(mix(lo, hi, k) * (2.0 / float(uRes)) - 1.0, 0.0, 1.0);
+}`;
+
+/** Which of a tile's copies a texel asks, and the ink of one after another, in the order of the queue. */
+const inkLoopGLSL = ({ arg, lay, radius = 'minR' }) => `
+  vec4 cur = vec4(0.0);
+  {
+    int ink = -1;
+    float wSum = 0.0, r2Inv = 1.0;
+    bool hard = false;
+    int most = vAll != 0 ? ${INK_COPIES} : ${INK_LIST};
+    for (int n = 0; n < ${INK_COPIES}; n++) {
+      if (n >= most) break;
+      int i = vAll != 0 ? n : int((vList[n >> 2] >> uint(8 * (n & 3))) & 255u);
+      if (i >= uInkCount) break;
+      vec4 at = uInkAt[i];
+      int of = int(at.w + 0.5);
+      if (of != ink) {
+        if (wSum > 1e-5) {
+${lay}
+        }
+        ink = of;
+        wSum = 0.0;
+        float r = max(uInkHow[of].x, ${radius});
+        r2Inv = 1.0 / max(1e-6, r * r);
+        hard = uInkCol[of].w >= 0.5;
+      }
+      float arg = ${arg};
+      if (hard) { if (arg < 1.0) wSum += 1.0 - smoothstep(0.42, 1.0, arg); }
+      else if (arg < 14.0) wSum += exp(-arg);
+    }
+    if (wSum > 1e-5) {
+${lay}
+    }
+  }`;
+
+const INK_FS_HEAD = GLSL_HDR + INK_BLOCK_GLSL + `
+flat in uvec4 vList;
+flat in int vAll;
+out vec4 o;
+`;
+
+// On the hyperbolic plane. A tile's texels are in a circle round its middle, and its middle is brought home to the
+// piece. When that circle is whole inside the piece every texel comes home by the same element, and the copies near
+// the circle are all there is. When it lies over a wall the texels of its two sides come home to two places, and the
+// tile takes every copy, as the passes did.
+const H_NEAR_GLSL = `
+float spread(vec2 a, vec2 b) { vec2 d = a - b; return 2.0 * dot(d, d) / max(1e-9, (1.0 - dot(a, a)) * (1.0 - dot(b, b))); }
+vec2 inDisc(vec2 z) { float r2 = dot(z, z); return r2 >= 0.996 ? z * (inversesqrt(r2) * sqrt(0.996)) : z; }
+void nameNearH(vec3 q, float circle, float minR) {
+  float sinhC = sqrt(circle * (circle + 2.0));
+  int ink = -1;
+  float reach = 0.0;
+  for (int i = 0; i < ${INK_COPIES}; i++) {
+    if (i >= uInkCount) break;
+    vec4 at = uInkAt[i];
+    int of = int(at.w + 0.5);
+    if (of != ink) {
+      ink = of;
+      float r = max(uInkHow[of].x, minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : 7.0) * r * r;
+      reach = c + circle + c * circle + sqrt(c * (c + 2.0)) * sinhC;
+    }
+    float away = q.z * at.z - q.x * at.x - q.y * at.y - 1.0;
+    if (away <= reach * 1.02 + 4e-6 * q.z * at.z) nameCopy(i);
+  }
+}
+`;
+
+/** The ink of the piece's own picture (the parent) on the hyperbolic plane. */
+export const INK_H_VS = GLSL_HDR + WALL_UBO_GLSL + INK_TILE_VS_GLSL + `
+uniform sampler2D uFoldDye;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;
+uniform int uWallCount;` + HYP_MINKOWSKI_GLSL + H_NEAR_GLSL + `
+void main() {
+  vec2 lo, hi;
+  tileTexels(lo, hi);
+  float res = float(uRes);
+  vec2 mid = floor(0.5 * (lo + hi)), uv = (mid + 0.5) / res, z = inDisc(uvToZ(uv, uDomCenter, uDomHalf));
+  float circle = 0.0;
+  for (int k = 0; k < 4; k++) {
+    vec2 far = vec2((k & 1) == 0 ? lo.x - 1.5 : hi.x + 1.5, (k & 2) == 0 ? lo.y - 1.5 : hi.y + 1.5) / res;
+    circle = max(circle, spread(z, inDisc(uvToZ(far, uDomCenter, uDomHalf))));
+  }
+  vec4 f = texelFetch(uFoldDye, ivec2(mid), 0);
+  vec3 q = fromDisc(uvToZ(f.z > 0.5 ? uv : f.xy, uDomCenter, uDomHalf));
+  float sinhC = sqrt(circle * (circle + 2.0)), inside = 1e6;
+  for (int i = 0; i < 48; i++) {
+    if (i >= uWallCount) break;
+    vec3 w = uWallW[i].xyz;
+    inside = min(inside, (q.z * w.z - q.x * w.x - q.y * w.y - q.z) * inversesqrt(2.0 * max(1e-6, w.z - 1.0)));
+  }
+  bool overWall = inside <= sinhC * 1.02 + 1e-4;
+  // (the grid's own cell is the least radius a spot has, and it is largest at the side of the circle away from the middle)
+  float lam = 1.0 + q.z * (1.0 + circle) + sqrt(max(0.0, q.z * q.z - 1.0)) * sinhC;
+  if (!overWall) nameNearH(q, circle, 0.85 * ((uDomHalf.x + uDomHalf.y) / res) * min(lam, 133.4));
+  placeCorner(lo, hi, overWall);
+}`;
+
+export const INK_H_FS = INK_FS_HEAD + `
+uniform sampler2D uFoldDye;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + `
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec4 f = texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0);
+  bool isHome = f.z > 0.5;
+  vec2 uvDom = isHome ? uv : f.xy;
+  vec2 z = uvToZ(uvDom, uDomCenter, uDomHalf);
+  if (!(dot(z, z) < 0.996)) { o = vec4(0.0); return; }
+  float minR = 0.85 * ((uDomHalf.x + uDomHalf.y) / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
+  vec3 q = fromDisc(z);` + inkLoopGLSL({
+  arg: '2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0) * r2Inv',
+  lay: blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          '),
+}) + `
+  if (uColorSym != 0 && !isHome) cur.rgb = inkTwist(cur.rgb, foldCode(f));
+  o = cur;
+}`;
+
+/** The ink of the piece's own picture on the plane: every image of a spot is listed, and the cell is its own neighbour. */
+const E_NEAR_GLSL = `
+void nameNearE(vec2 uv, float circle, float minR, vec2 e1, vec2 e2, bool wrapX, bool wrapY) {
+  int ink = -1;
+  float reach = 0.0;
+  for (int i = 0; i < ${INK_COPIES}; i++) {
+    if (i >= uInkCount) break;
+    vec4 at = uInkAt[i];
+    int of = int(at.w + 0.5);
+    if (of != ink) {
+      ink = of;
+      float r = max(uInkHow[of].x, minR) * (uInkCol[of].w >= 0.5 ? 1.0 : 3.7417) + circle;
+      reach = r * r * 1.001;
+    }
+    vec2 d = uv - at.xy;
+    if (wrapX) d.x -= floor(d.x + 0.5);
+    if (wrapY) d.y -= floor(d.y + 0.5);
+    // (the texels of one tile can be nearest to two images of one spot, and in a slant cell the rounded one is not the nearest)
+    vec2 s = vec2(wrapX ? (d.x > 0.0 ? -1.0 : 1.0) : 0.0, wrapY ? (d.y > 0.0 ? -1.0 : 1.0) : 0.0);
+    vec2 a = d.x * e1 + d.y * e2, b = a + s.x * e1, c = a + s.y * e2, e = b + s.y * e2;
+    if (min(min(dot(a, a), dot(b, b)), min(dot(c, c), dot(e, e))) <= reach) nameCopy(i);
+  }
+}
+`;
+
+export const INK_E_VS = GLSL_HDR + INK_TILE_VS_GLSL + `
+uniform vec2 uE1;
+uniform vec2 uE2;
+uniform int uFrieze;` + E_NEAR_GLSL + `
+void main() {
+  vec2 lo, hi;
+  tileTexels(lo, hi);
+  float res = float(uRes), half_ = 0.5 * (${INK_TILE}.0 + 1.0) / res;
+  nameNearE(0.5 * (lo + hi) / res, half_ * max(length(uE1 + uE2), length(uE1 - uE2)), 0.85 * max(length(uE1), length(uE2)) / res, uE1, uE2, true, uFrieze == 0);
+  placeCorner(lo, hi, false);
+}`;
+
+export const INK_E_FS = INK_FS_HEAD + `
+uniform vec2 uE1;
+uniform vec2 uE2;
+uniform int uFrieze;
+vec2 offUv(vec2 uv, vec2 at) {
+  vec2 d = uv - at;
+  d.x -= floor(d.x + 0.5);
+  if (uFrieze == 0) d.y -= floor(d.y + 0.5);
+  return d.x * uE1 + d.y * uE2;
+}
+float norm2(vec2 d) { return dot(d, d); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  float minR = 0.85 * max(length(uE1), length(uE2)) / float(uRes);
+  float mask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y)) : 1.0;` + inkLoopGLSL({
+  arg: 'norm2(offUv(uv, at.xy)) * r2Inv',
+  lay: blendInkIntoCurGLSL('min(1.2, wSum) * mask', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          '),
+}) + `
+  o = cur;
+}`;
+
+/** The draw of one step's ink. `pack` reads the queue once, for the piece's picture and for the child's. */
+export function createFluidInk(gl) {
+  let ubo = null, onCard = -1;
+  const chunks = [];
+  const pack = { n: 0, kind: '', copies: 0, listed: 0, inks: 0 };
+
+  const chunkAt = (i) => {
+    while (chunks.length <= i) chunks.push({ buf: new Float32Array(INK_FLOATS), copies: 0, inks: 0 });
+    return chunks[i];
+  };
+  let cur = null;
+  const openChunk = () => { cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; };
+  const closeEmpty = () => { if (cur && !cur.copies) pack.n--; cur = null; };
+  function openInk(need, r, g, b, gain, radius) {
+    if (!cur || cur.inks >= INK_INKS || cur.copies + need > INK_COPIES) openChunk();
+    const o = cur.inks * 4, f = cur.buf;
+    f[OFF_COL + o] = r; f[OFF_COL + o + 1] = g; f[OFF_COL + o + 2] = b; f[OFF_COL + o + 3] = gain;
+    f[OFF_HOW + o] = radius; f[OFF_HOW + o + 1] = 0; f[OFF_HOW + o + 2] = 0; f[OFF_HOW + o + 3] = 0;
+    return cur.inks++;
+  }
+  function addCopy(x, y, z, ink) {
+    const o = cur.copies++ * 4, f = cur.buf;
+    f[o] = x; f[o + 1] = y; f[o + 2] = z; f[o + 3] = ink;
+  }
+
+  return {
+    stats: () => ({ ...pack }),
+
+    /**
+     * Read the queue: every spot's colour once, and the copies of it that come near the piece.
+     * `least`: the largest of the radii that the grids' own cells give a spot (H).
+     */
+    pack(queue, domain, { cusps = null, least = 0 } = {}) {
+      pack.n = 0; pack.copies = 0; pack.listed = 0; pack.inks = 0; pack.kind = domain ? domain.kind : '';
+      cur = null; onCard = -1;
+      if (!domain || !queue || !queue.length) return 0;
+      if (domain.kind === 'E') packE(queue, domain);
+      else if (domain.kind === 'H') packH(queue, domain, cusps, least);
+      closeEmpty();
+      for (let i = 0; i < pack.n; i++) { pack.copies += chunks[i].copies; pack.inks += chunks[i].inks; }
+      return pack.n;
+    },
+
+    count: () => pack.n,
+    copiesOf: (i) => (i < pack.n ? chunks[i].copies : 0),
+
+    /** Give the card the numbers of the i-th draw (once, for whichever picture is laid first). */
+    upload(i) {
+      if (onCard === i) return;
+      if (!ubo) ubo = createGlBuffer(gl, gl.UNIFORM_BUFFER, INK_FLOATS * 4, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, chunks[i].buf);
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, ubo);
+      gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+      onCard = i;
+    },
+
+    dispose() {
+      if (ubo && typeof gl.deleteBuffer === 'function') gl.deleteBuffer(ubo);
+      ubo = null; onCard = -1;
+    },
+  };
+
+  function packE(queue, domain) {
+    const syms = Array.isArray(domain.syms) && domain.syms.length > 0 ? domain.syms : DEFAULT_E_SYMS;
+    const n = Math.min(MAX_COPIES_OF_ONE, syms.length), strip = !!domain.frieze;
+    for (let qi = 0; qi < queue.length; qi++) {
+      const pkt = queue[qi];
+      if (!pkt || pkt.kind !== 'E') continue;
+      const col = pkt.color || [0.3, 0.85, 0.8], uv = pkt.uv || [0.5, 0.5];
+      const ink = openInk(n, col[0], col[1], col[2], inkGain(pkt), pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14);
+      pack.listed += n;
+      for (let k = 0; k < n; k++) {
+        const s = syms[k];
+        let x = s.M[0] * uv[0] + s.M[1] * uv[1] + s.t[0], y = s.M[2] * uv[0] + s.M[3] * uv[1] + s.t[1];
+        x -= Math.floor(x);
+        if (!strip) y -= Math.floor(y);
+        addCopy(x, y, 0, ink);
+      }
+    }
+  }
+
+  function packH(queue, domain, cusps, least) {
+    const basis = domain.colorSym ? domain.colorSym.basis : null;
+    for (let qi = 0; qi < queue.length; qi++) {
+      const pkt = queue[qi];
+      if (!pkt || pkt.kind !== 'H') continue;
+      const copies = pkt.copies || [], n = Math.min(MAX_COPIES_OF_ONE, copies.length);
+      if (!n) continue;
+      const radius = pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14;
+      if (cusps && isPureCuspWell(pkt, cusps, n, radius)) continue;
+      pack.listed += n;
+      const reach = reachSinh(Math.max(radius, least), !!pkt.inkOnly);
+      const col = pkt.color || [0.3, 0.85, 0.8], gain = inkGain(pkt);
+      // (under a colour symmetry the copies lie in the colours of their own places: one ink to a colour, in the order of the passes)
+      for (let code = 0; code < (basis ? 6 : 1); code++) {
+        let ink = -1;
+        for (let i = 0; i < n; i++) {
+          const c = copies[i];
+          if (basis && Math.max(0, Math.min(5, Math.round(c.c || 0))) !== code) continue;
+          if (!nearPiece(domain.walls, c.q, reach)) continue;
+          if (ink < 0) {
+            const rgb = code ? twistRgb(col, permOf(code), basis) : col;
+            ink = openInk(n, rgb[0], rgb[1], rgb[2], gain, radius);
+          }
+          addCopy(c.q[0], c.q[1], c.q[2], ink);
+        }
+      }
+    }
+  }
+}
+
+/** What the child's blend reads of a spot besides its colour: its strength over one, or 1 where it has an edge. */
+const inkGain = (pkt) => (pkt.inkOnly ? 1.0 : Math.min(0.48, Math.max(-0.4, (pkt.alphaGain || 1) - 1)));
+
+/** How far a spot of radius r is ink at all (where the weight is cut: arg 14, or 1 with an edge), as a sinh, a little over. */
+export function reachSinh(r, hard = false) {
+  const c = (hard ? 0.5 : 7) * r * r * 1.02 + 1e-6;
+  return Math.sqrt(c * (c + 2));
+}
+
+/** Whether a place on the hyperboloid is within `reach` (a sinh) of every wall's side on which the piece is. */
+export function nearPiece(walls, q, reach) {
+  if (!Array.isArray(walls)) return true;
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i].w, over = q[2] - (q[2] * w[2] - q[0] * w[0] - q[1] * w[1]);
+    if (over > 0 && over > reach * Math.sqrt(2 * (w[2] - 1))) return false;
+  }
+  return true;
+}
+
+/** Draw the tiles of a picture of `res` texels a side into `fbo`, over what is there. The program and its uniforms are set. */
+export function drawInkTiles(gl, fbo, res) {
+  const across = Math.ceil(res / INK_TILE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArrays(gl.TRIANGLES, 0, 6 * across * across);
+  gl.disable(gl.BLEND);
+}
+
+export const inkTilesOn = () => !!flag('fluid.inkTiles') && !!flag('fluid.batchSplat') && !!flag('fluid.fusePasses');
+
+/** Give a program of the ink its block (slot 2: the walls have 0, the passes' spots 1). */
+export function bindInkBlock(gl, p) {
+  if (p && p.prog && typeof gl.getUniformBlockIndex === 'function' && typeof gl.uniformBlockBinding === 'function') {
+    const at = gl.getUniformBlockIndex(p.prog, 'InkBlock');
+    if (at !== undefined && at !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, at, 2);
+  }
+  return p;
+}
+
+/**
+ * The programs that lay a step's ink in a child's window: the tiles' one, or the passes' over the whole window, which
+ * are for a child of two scales and for a card that will not have the tiles. Whichever is meant when the child is made
+ * is in the list that it makes in its idle time; the others are made when they are first asked for.
+ * `tiles` is { vs, fs }, `passes` the sources of the passes' fragments.
+ */
+export function createZoomInk(gl, { tiles, passes }) {
+  const first = inkTilesOn();
+  const made = passes.map(() => null);
+  let rt = null, tilesP = null, failed = false;
+  const passesMade = () => made.every(Boolean);
+  return {
+    list: {
+      getSplatFsList: () => (first ? [tiles] : passes),
+      onAssignSplat: (i, p) => { if (first) tilesP = bindInkBlock(gl, p); else made[i] = p; },
+      onSplatReady: () => (first ? !!tilesP : passesMade()),
+    },
+    setRuntime(r) { rt = r; },
+    ready: () => !!tilesP || passesMade(),
+
+    /** The tiles' program; null while the card is still making it; false where the passes must lay the ink. */
+    tiles() {
+      if (failed) return false;
+      if (tilesP) return tilesP;
+      if (first) {
+        if (rt.ensureSplatProgs()) return tilesP;
+        if (!rt.splatFailed()) return null;
+        failed = true;
+        return false;
+      }
+      try { tilesP = bindInkBlock(gl, rt.linkCompiledItem(rt.startBatch([tiles])[0])); } catch { failed = true; }
+      return tilesP || false;
+    },
+
+    /** The passes' programs in the order of their sources, or null. */
+    passes() {
+      if (passesMade()) return made;
+      if (!first) return rt.ensureSplatProgs() ? made : null;
+      if (!rt.isReady()) return null;
+      try { rt.startBatch(passes).forEach((item, i) => { made[i] = rt.linkCompiledItem(item); }); } catch { return null; }
+      return made;
+    },
+
+    /** Lay the packed ink into the picture `fbo` of `res` texels a side. `setWindow(u)` gives the program its window. */
+    lay(p, ink, fbo, res, setWindow) {
+      const n = ink.count();
+      rt.setPassState();
+      gl.useProgram(p.prog);
+      gl.uniform1i(p.u.uRes, res);
+      setWindow(p.u);
+      gl.viewport(0, 0, res, res);
+      for (let i = 0; i < n; i++) {
+        ink.upload(i);
+        gl.uniform1i(p.u.uInkCount, ink.copiesOf(i));
+        drawInkTiles(gl, fbo, res);
+        rt.noteDraw(fbo);
+      }
+      return n > 0;
+    },
+
+    /** All that was made, for the runtime to delete. */
+    take() {
+      const all = [tilesP, ...made];
+      tilesP = null;
+      made.fill(null);
+      return all;
+    },
+  };
+}
+
+export { INK_TILE_VS_GLSL, INK_FS_HEAD, H_NEAR_GLSL, E_NEAR_GLSL, inkLoopGLSL };

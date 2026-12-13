@@ -135,6 +135,25 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   const cleanupStagedBatch = (staged) => cleanupStagedPrograms(gl, staged);
   const compileProgramBatch = (specs) => glCompileProgramBatch(gl, specs);
 
+  // (the hand's program, "Time + Color": null while the card is still making it, so that no frame waits for it)
+  let holdStaged = null;
+  function compileHold(fs) {
+    if (!hasParallelCompile) return compileProgramWithUniforms(gl, QUAD_VS, fs);
+    if (!holdStaged || holdStaged.src !== fs) {
+      if (holdStaged) cleanupStagedPrograms(gl, [holdStaged.st]);
+      holdStaged = { src: fs, st: stageProgramSpec(gl, [QUAD_VS, fs]) };
+      return null;
+    }
+    if (!gl.getProgramParameter(holdStaged.st.prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
+    const { st } = holdStaged;
+    holdStaged = null;
+    return finalizeStagedProgram(gl, st);
+  }
+
+  const handOf = () => sphereHold || (sphereHold = createSphereHoldGL({
+    gl, compile: compileHold, createCube: (res, fmt) => createCubeFbo(res, fmt), deleteCube, blitCube,
+  }));
+
   function probeMrtTarget(isArray, facesPerPass, fmt, filter, useDrawBuffers) {
     const target = isArray ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_CUBE_MAP;
     const tex = gl.createTexture();
@@ -794,6 +813,12 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     }
   }
 
+  /** The idle step: the two passes of a turning globe's shutter, and then the hand's program, so that an offset put on a generator finds it made. */
+  function warmIdleStep(budget = 1) {
+    if (!tentFailed && !(tentPass1P && tentPass2P && tentTmpFbo)) return warmTentStep(budget);
+    return handOf().warm(currentMrtWidth());
+  }
+
   function ensureTentResources(tmpSide) {
     if (!tentPass1P || !tentPass2P) {
       if (tentFailed) return false;
@@ -1161,7 +1186,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     lastWrittenFbo: () => lastFbo,
     velTex: () => (ensureSimEntry(SIM_RES).velCube.read.tex),
     dyeTex: () => (dyeCube && dyeCube.read ? dyeCube.read.tex : null),
-    warmStep: warmTentStep,
+    warmStep: warmIdleStep,
     isTentReady: () => !!(tentPass1P && tentPass2P && tentTmpFbo),
     setPerf(p) { perfHooks = p || null; },
 
@@ -1245,10 +1270,14 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       const gpuClassNow = gpuClass || glGpuClass;
       const isZooming = !!zooming;
       const isSwipeFast = !isZooming && !playOrPaint && !!swipeFast;
-      const disableTier0Surrogate = (gpuClassNow === 'desktop_high' || gpuClassNow === 'tablet_high') && tierNow === 0;
+      const strong = gpuClassNow === 'desktop_high' || gpuClassNow === 'tablet_high';
+      const disableTier0Surrogate = strong && tierNow === 0;
+      // (A globe that stands or goes slowly takes every step of its flow at tier 1 too on a tablet and a strong desktop,
+      // as the plane does: the flow stood still in every second frame from the one that the quality fell in, and that
+      // is seen, as its smaller ink is not. His note of Fri 11 Dec 2026, 17:57: "Maybe the quality should drop gradually".)
       const surrogateActive = surrogateOn && !isZooming && !playOrPaint && (
         (!disableTier0Surrogate && (mAlpha > 0.28 || (isSwipeFast && mAlpha > 0.15)))
-        || tierNow >= 1
+        || tierNow >= (strong ? 2 : 1)
       );
       if (surrogateActive && !forceStep && (surrogateTick++ & 1) === 1) {
         surrogateAccumDt = Math.min(1 / 20, surrogateAccumDt + dt);
@@ -1303,12 +1332,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       const hold = holdOfSphere(currentDomain);
       let calm = false;
       if (hold || sphereHold) {
-        if (!sphereHold) {
-          sphereHold = createSphereHoldGL({
-            gl, compile: (fs) => compileProgramWithUniforms(gl, QUAD_VS, fs), createCube: (res, fmt) => createCubeFbo(res, fmt),
-            deleteCube, blitCube,
-          });
-        }
+        handOf();
         if (Number.isFinite(holdClock)) sphereHold.setClock(holdClock);
         sphereHold.setRate(holdRate === undefined ? null : holdRate);
         if (sphereHold.step({ hold, dt: effDt, velCube, simRes: SIM_RES, fmt: vecFmt, mrtW }) && useFold) runSyncVel(ps, mrtW);
@@ -1457,6 +1481,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom);
       const G = Array.isArray(currentDomain.group) ? currentDomain.group.length : 1;
       const hiDesk = !curLowTier && !isPhone && !isTouch && glGpuClass === 'desktop_high' && (tier || 0) <= 1;
+      // (a tablet gives up a third of its ink's size at tier 1: 0.7 % of the picture's sharpness, and half of what it costs)
       const hiTablet = !curLowTier && !isPhone && glGpuClass === 'tablet_high' && (tier || 0) === 0 && G < 60;
       const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && G >= 2 && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
       if (wantDyeRes !== DYE_RES) {
@@ -1689,6 +1714,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       }
       gl.deleteProgram(displayP.prog);
       if (sphereHold) { sphereHold.dispose(); sphereHold = null; }
+      if (holdStaged) { cleanupStagedPrograms(gl, [holdStaged.st]); holdStaged = null; }
       if (tentPending) { cleanupStagedBatch(tentPending); tentPending = null; }
       if (tentPass1P) { gl.deleteProgram(tentPass1P.prog); tentPass1P = null; }
       if (tentPass2P) { gl.deleteProgram(tentPass2P.prog); tentPass2P = null; }

@@ -23,6 +23,21 @@ export const SPHERE_CHILD_PPT_THRESHOLD = 1.60;
 
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
+/**
+ * How large a moving picture is drawn before the shutter goes over it, as a part of the still one's size: `least`
+ * where the frame's smear hides what is left out, and all of it where the picture hardly moves. `smear` is how far
+ * the picture goes while the frame is exposed, in device px.
+ *
+ * The half-plane on a tablet was drawn at 0.68 as soon as it moved at all, and whole again in the first frame after
+ * the shutter had closed: as a drag came to rest the picture was 14 % sharper from one frame to the next, under his
+ * eye ("I don't want to have these sharp transitions between qualities while I'm looking at the picture", 7 Dec 2026,
+ * 14:31). By the smear it is whole before the shutter closes.
+ */
+export function movingScale(smear, least) {
+  const t = Math.max(0, Math.min(1, (smear - 2) / 8));
+  return 1 - (1 - least) * t * t * (3 - 2 * t);
+}
+
 function isEuclid3ViewChart(chart) {
   return chart === 'proj' || chart === 'ring' || chart === 'logpolar' || chart === 'riemann';
 }

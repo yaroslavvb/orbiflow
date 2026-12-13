@@ -9,6 +9,7 @@ import {
   MAX_BATCH_JETS,
 } from './fluid-shaders-sim.js';
 import { resolveViscosityTuning } from './fluid-quality.js';
+import { inkTilesOn, drawInkTiles, nearPiece, reachSinh } from './fluid-gl-ink.js';
 import { toColMajor3, DEFAULT_E_SYMS, packHypWallBuf } from './fluid-gl-programs.js';
 import {
   anyCuspZoomed as anyCuspZoomedState,
@@ -396,12 +397,45 @@ export function applySplatPacket(ctx, pkt, dyeOnly = false) {
   blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
 }
 
+/** The least radius that the cells of a grid give a spot on a hyperbolic piece, where the piece is farthest out. */
+function leastRadiusH(domain, half2, res, cells) {
+  const out = !domain.hasIdeal && !domain.hasFunnel && domain.rMaxP > 0 ? domain.rMaxP * domain.rMaxP : 1;
+  return (cells * half2 / res) * (2 / (1 - Math.min(out, 0.985)));
+}
+
+/** The step's ink, in one draw over the tiles that it falls on (fluid-gl-ink.js). */
+function layInk(ctx, p, queue, cusps) {
+  const { gl, ink, currentDomain, DYE_RES } = ctx;
+  const isH = currentDomain.kind === 'H';
+  const child = isH && ctx.hypZoomGL && ctx.hypZoomGL.isActive() && typeof ctx.hypZoomGL.leastInk === 'function' ? ctx.hypZoomGL.leastInk() : 0;
+  const least = isH ? Math.max(leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, DYE_RES, 0.85), child) : 0;
+  const n = ink.pack(queue, currentDomain, { cusps, least });
+  if (!n) return false;
+  gl.useProgram(p.prog);
+  gl.uniform1i(p.u.uRes, DYE_RES);
+  if (p.u.uFoldDye != null) gl.uniform1i(p.u.uFoldDye, ctx.foldDyeFbo.attach(0));
+  if (p.u.uWallCount != null) gl.uniform1i(p.u.uWallCount, Math.min(MAX_FLUID_WALLS, currentDomain.walls ? currentDomain.walls.length : 0));
+  ctx.setDomainModeUniforms(p.u);
+  ctx.syncViewport(DYE_RES, DYE_RES);
+  for (let i = 0; i < n; i++) {
+    ink.upload(i);
+    gl.uniform1i(p.u.uInkCount, ink.copiesOf(i));
+    drawInkTiles(gl, ctx.dyeFbo.read.fbo, DYE_RES);
+    if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', 1);
+  }
+  ctx.setLastWritten(ctx.dyeFbo.read.fbo, ctx.simIsFloat);
+  return true;
+}
+
 export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
   const currentDomain = ctx.currentDomain;
   if (!currentDomain || !queue || queue.length === 0) return false;
   const gl = ctx.gl;
   const kind = currentDomain.kind;
   const mode = ctx.modeOfDomain(currentDomain);
+  // (with the ink in tiles the passes below are the push alone, and only what pushes is in them)
+  const inkP = fuseSync && inkTilesOn() && typeof ctx.ensureInkP === 'function' ? ctx.ensureInkP(kind) : null;
+  ctx.inkLaid = !!inkP;
   const splatUboBuf = ctx.splatUboBuf;
   const OFF_Q = 0;
   const OFF_V = MAX_BATCH_COPIES * 4;
@@ -428,7 +462,7 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
       fboDbl.swap();
     };
     if (hasPush && !dyeOnly) runBatch(ctx.batchSplatVelP, ctx.velFbo, ctx.foldSimFbo, ctx.SIM_RES, true);
-    runBatch(ctx.batchSplatDyeP, ctx.dyeFbo, ctx.foldDyeFbo, ctx.DYE_RES, false);
+    if (!inkP) runBatch(ctx.batchSplatDyeP, ctx.dyeFbo, ctx.foldDyeFbo, ctx.DYE_RES, false);
   };
 
   let didAny = false;
@@ -445,6 +479,7 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
     for (let qIdx = 0; qIdx < queue.length; qIdx++) {
       const pkt = queue[qIdx];
       if (!pkt || pkt.kind !== 'E') continue;
+      if (inkP && (dyeOnly || pkt.inkOnly)) continue;
       if (jetCount >= MAX_BATCH_JETS || copyCount + symCount > MAX_BATCH_COPIES) {
         flushChunk(jetCount, velocityCount, velocityCount > 0);
         didAny = true;
@@ -486,6 +521,7 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
       flushChunk(jetCount, velocityCount, velocityCount > 0);
       didAny = true;
     }
+    if (inkP && layInk(ctx, inkP, queue, null)) didAny = true;
     return didAny && mode === 1;
   }
 
@@ -495,6 +531,8 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
     ? currentDomain.cusps
     : null;
 
+  const leastPush = inkP ? leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, ctx.SIM_RES, 1.15) : 0;
+
   for (let qIdx = 0; qIdx < queue.length; qIdx++) {
     const pkt = queue[qIdx];
     if (!pkt || pkt.kind !== kind) continue;
@@ -502,6 +540,7 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
     const count = Math.min(MAX_SPLAT_COPIES, copies.length);
     if (count === 0) continue;
     const push = !pkt.inkOnly;
+    if (inkP && (dyeOnly || !push)) continue;
     const radius = pkt.radius || currentDomain.splatRadius || 0.14;
     const dyeRadius = pkt.dyeRadius || radius;
     if (cuspsForCull && isPureCuspWell(pkt, cuspsForCull, count, dyeRadius)) continue;
@@ -515,8 +554,11 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
     if (push && !dyeOnly) hasPush = true;
     const color = pkt.color || [0.3, 0.85, 0.8];
     const startIdx = copyCount;
+    // (a copy whose push does not reach the piece: the texels past the walls are read where they come home)
+    const reach = inkP ? reachSinh(Math.max(radius, leastPush)) : 0;
     for (let i = 0; i < count; i++) {
       const cp = copies[i];
+      if (inkP && !nearPiece(currentDomain.walls, cp.q, reach)) continue;
       const o4 = copyCount * 4;
       splatUboBuf[OFF_Q + o4] = cp.q[0];
       splatUboBuf[OFF_Q + o4 + 1] = cp.q[1];
@@ -536,6 +578,7 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false) {
     flushChunk(jetCount, copyCount, hasPush);
     didAny = true;
   }
+  if (inkP && layInk(ctx, inkP, queue, cuspsForCull)) didAny = true;
   return didAny;
 }
 
@@ -838,9 +881,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
   }
 
   if (splatQueue.length > 0) {
-    if (tierNow >= 2) {
-      sparks.kill();
-    } else if (sparks.isOk()) {
+    if (tierNow < 2 && sparks.isOk()) {
       for (let i = 0; i < splatQueue.length; i++) {
         if (splatQueue[i].sparks > 0) sparks.spawn(splatQueue[i]);
       }
@@ -881,10 +922,11 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
         hypZoomGL.applySplatBatch(splatQueue, {
           cusps: cuspGL && cuspGL.count() > 0 && Array.isArray(currentDomain.cusps) ? currentDomain.cusps : null,
           dyeOnly,
+          ink: useBatchSplat && ctx.inkLaid ? ctx.ink : null,
         });
       }
       if (mode === 1 && zoomGL && zoomGL.isActive()) {
-        zoomGL.applySplatBatch(splatQueue);
+        zoomGL.applySplatBatch(splatQueue, { ink: useBatchSplat && ctx.inkLaid ? ctx.ink : null });
       }
       splatQueue.length = 0;
       ctx.wake(18);
@@ -1016,7 +1058,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
     if (!useFuse) runSyncDye(ctx);
 
     if (tierNow < 2) sparks.step(effDt2D);
-    else sparks.kill();
+    else sparks.leave(effDt2D);
 
     if (hasActiveCusps) {
       const anyCuspZoomed = anyCuspZoomedNow;

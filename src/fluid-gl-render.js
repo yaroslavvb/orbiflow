@@ -17,6 +17,7 @@ import {
   computeHypChildPlan,
   computeSphereChildPlan,
   computeViewportPptGrid,
+  movingScale,
 } from './fluid-quality.js';
 import { so21StepToPSU, genLog, psuMaxTravel, eLog, eMaxTravelPx, buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
@@ -1623,6 +1624,9 @@ export function renderHyperbolicShutterComposite(
   // and smooth restoration at rest without any pixel-intensity discontinuity.
   const baseW = Math.max(64, Math.round(wPx * baseShutScale));
   const baseH = Math.max(64, Math.round(hPx * baseShutScale));
+  if (frame.leastShutScale < 1 && flowX) {
+    ctx.curShutScale = movingScale(flowTravelPx * (stepOpen / Math.max(1e-6, shutOpen)) * curDpr, frame.leastShutScale);
+  }
   const curShutScale = ctx.curShutScale;
   const shutW = Math.max(64, Math.min(baseW, Math.round(wPx * curShutScale)));
   const shutH = Math.max(64, Math.min(baseH, Math.round(hPx * curShutScale)));

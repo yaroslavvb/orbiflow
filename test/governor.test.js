@@ -10,6 +10,7 @@ import {
   createGovernor,
   GOVERNOR_CONSTANTS,
 } from '../src/governor.js';
+import { resolveBlurPlan } from '../src/chain-gl-geom.js';
 import { flag, setFlags, resetFlags, flagDefs } from '../src/flags.js';
 import {
   defineKnob,
@@ -258,7 +259,7 @@ test('tierPreset & ?q= precedence: exact hardware-validated presets (stepRate=1,
   assert.equal(p1['fluid.drsScale'], 1);
   assert.equal(p1['fluid.displayFilter'], 'catmull');
   assert.equal(p1['fluid.cuspCadence'], 'half');
-  assert.equal(p1['chain.blurPasses'], 1);
+  assert.equal(p1['chain.blurPasses'], 2, 'the smaller budget of taps is two passes too');
   assert.equal(p1['chain.blurTaps'], 8);
   assert.equal(p1['gl3.meshLod'], 'coarse');
 
@@ -269,7 +270,7 @@ test('tierPreset & ?q= precedence: exact hardware-validated presets (stepRate=1,
   assert.equal(p2['fluid.drsScale'], 1);
   assert.equal(p2['fluid.displayFilter'], 'bilinear');
   assert.equal(p2['fluid.cuspCadence'], 'zoom');
-  assert.equal(p2['chain.blurPasses'], 1);
+  assert.equal(p2['chain.blurPasses'], 2);
   assert.equal(p2['chain.blurTaps'], 6);
   assert.equal(p2['gl3.meshLod'], 'coarse');
 
@@ -295,7 +296,7 @@ test('tierPreset & ?q= precedence: exact hardware-validated presets (stepRate=1,
       assert.equal(knob('fluid.drsScale'), 1);
       assert.equal(knob('fluid.displayFilter'), 'bilinear');
       assert.equal(knob('fluid.cuspCadence'), 'zoom');
-      assert.equal(knob('chain.blurPasses'), 1);
+      assert.equal(knob('chain.blurPasses'), 2);
       assert.equal(knob('chain.blurTaps'), 6);
       assert.equal(knob('gl3.meshLod'), 'coarse');
 
@@ -807,7 +808,7 @@ test('mobile_mid adaptive governor: anticipates hard UHP motion, recovers to Hig
     assert.equal(gov.noteMotion(1000, { workloadKey: '*552|uhp|chain', hardMotion: true }), true);
     assert.equal(gov.snapshot().tier, 1);
     assert.equal(gov.snapshot().reason, 'motion-anticipate');
-    assert.equal(knob('chain.blurPasses'), 1);
+    assert.equal(knob('chain.blurTaps'), 8);
 
     // 2. Too early for rest recovery (< REST_RECOVER_MS) -> stays at Tier 1
     assert.equal(gov.noteRest(1300), false);
@@ -817,7 +818,7 @@ test('mobile_mid adaptive governor: anticipates hard UHP motion, recovers to Hig
     assert.equal(gov.noteRest(1000 + GOVERNOR_CONSTANTS.REST_RECOVER_MS + 50), true);
     assert.equal(gov.snapshot().tier, 0);
     assert.equal(gov.snapshot().reason, 'rest-recovery');
-    assert.equal(knob('chain.blurPasses'), 2);
+    assert.equal(knob('chain.blurTaps'), 12);
     assert.equal(gov.snapshot().learnedMotionTier, 1);
 
     // 4. Subsequent motion on the learned workload engages Tier 1 immediately even without hardMotion hint;
@@ -932,7 +933,7 @@ test('governor.noteTouchActive: safely activates touch scaling on ambiguous tabl
     // Hard touch motion on tablet now proactively engages Tier 1 (Balanced)
     assert.equal(ipad.noteMotion(1000, { workloadKey: '*552|uhp|chain', hardMotion: true }), true);
     assert.equal(ipad.snapshot().tier, 1);
-    assert.equal(knob('chain.blurPasses'), 1);
+    assert.equal(knob('chain.blurTaps'), 8);
 
     // Handover skips are counted while touch is active on ambiguous tablet
     const sync = makeMockSync({ by: 'handover' });
@@ -1403,5 +1404,24 @@ test('PowerVR D-Series (Pixel 10 Pro XL) classifies as balanced mobile_mid Tier 
     assert.equal(govMid.snapshot().tier, 1);
   } finally {
     govMid.dispose();
+  }
+});
+
+// "When the quality setting drops, and the meter flags ghosting, well, this should be fixed" (Fri 11 Dec 2026, 17:57)
+test('the shutter of every tier lays even moments no further apart than a faint line is wide, so a drop of the quality leaves no row of copies', () => {
+  const frameT = 1 / 60;
+  for (const tier of [0, 1, 2]) {
+    const p = tierPreset(tier);
+    for (const isTouch of [false, true]) {
+      for (const px of [3, 8, 16, 24, 40, 60, 80]) {
+        const plan = resolveBlurPlan({ kind: 'H', frameT, open: 2 * frameT, step: frameT, shutter: 1, tent: true, taps: 12 }, 2 * px, {
+          kTaps: p['chain.blurTaps'], kPasses: p['chain.blurPasses'], adaptive: true, allowTent: true, isTouch, prevStepPx: px,
+        });
+        const apart = plan.stepPx / plan.effective, name = `tier ${tier}${isTouch ? ', a touch screen' : ''}, ${px} px a frame`;
+        assert.equal(plan.passes, 2, name);
+        assert.equal(plan.jitter, false, `${name}: no moment is moved about`);
+        assert.ok(apart <= 2, `${name}: its moments are ${apart.toFixed(2)} px apart`);
+      }
+    }
   }
 });

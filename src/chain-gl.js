@@ -43,6 +43,8 @@ defineFlag('commas.glRest', true, { desc: 'Render Commas/Scrolls/Pinwheels in We
 
 defineKnob('chain.blurTaps', [12, 8, 6], 12);
 defineKnob('chain.blurPasses', [2, 1], 2);
+/** Whether the governor has taken the quality down: the globe then holds its picture at a smaller size (sphere-gl.js). */
+const lowTierNow = () => (knob('chain.blurTaps') || 12) < 12;
 
 /** Lightweight async WebGL2 GPU timer + compile/FBO counter tracker for non-fluid WebGL2 renderers. */
 export function createChainGpuTimer(gl, opts = {}) {
@@ -1702,7 +1704,7 @@ export function createChainGL(overlayCanvas) {
       if (!spherePass) return false;
       const { W, H, dpr } = args;
       ensureCanvasActive(Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)));
-      const lowTier = (knob('chain.blurPasses') || 2) === 1;
+      const lowTier = lowTierNow();
       gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
       let info = null;
       try { info = spherePass.render({ ...args, lowTier }); } finally { gpuTimer.endFrame(); }
@@ -1765,7 +1767,7 @@ export function createChainGL(overlayCanvas) {
     endGpuFrame: () => gpuTimer.endFrame(),
     getGpuMetrics: () => gpuTimer.getMetrics(),
     resetGpuMonitor: () => gpuTimer.resetTimer(),
-    warmSphereMarks: (args) => (spherePass && spherePass.warmMarks ? spherePass.warmMarks({ ...args, lowTier: (knob('chain.blurPasses') || 2) === 1 }) : false),
+    warmSphereMarks: (args) => (spherePass && spherePass.warmMarks ? spherePass.warmMarks({ ...args, lowTier: lowTierNow() }) : false),
     kickPixelProbe,
     pollPixelProbe,
     hasPixelProbePending: () => Boolean(probePending[0] || probePending[1]),
@@ -1776,7 +1778,7 @@ export function createChainGL(overlayCanvas) {
     redraw() {
       if (!active) return;
       if (lastSphereArgs && spherePass) {
-        if (spherePass.render({ ...lastSphereArgs, motion: null, lowTier: (knob('chain.blurPasses') || 2) === 1 })) drewDefaultFboThisFrame = true;
+        if (spherePass.render({ ...lastSphereArgs, motion: null, lowTier: lowTierNow() })) drewDefaultFboThisFrame = true;
         return;
       }
       if (lastArgs) drawFrame({ ...lastArgs, motion: null, lod: 0, drsTier: 0 });

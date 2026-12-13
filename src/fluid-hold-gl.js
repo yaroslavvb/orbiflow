@@ -213,7 +213,32 @@ export function holdBracket(times, head, count, at) {
 }
 
 /**
- * The hand. deps: { gl, compileProgram(vs, fs), createFbo(w, h, internal, format, type, filter, wrap) }.
+ * The hand's programs on a flat and on a hyperbolic piece, by name: the flat pull, which also keeps the pictures of
+ * the flow; the table of a hyperbolic generator; the pull there. For the engine, which has the card make them in its
+ * idle time (fluid-gl.js, LAZY_WARM_LIST): they were compiled in the frame in which an assignment was first given a
+ * cost, 8 ms of script here and 35 on his iPad (Sat 12 Dec 2026, 08:27, episode 13068: "3 compiles and 44 framebuffers").
+ */
+export const HOLD_PROGRAMS = Object.freeze({
+  flat: Object.freeze([QUAD_VS, HOLD_VEL_FS, false]),
+  table: Object.freeze([QUAD_VS, HOLD_LUT_H_FS, Object.freeze({ wall: true })]),
+  plane: Object.freeze([QUAD_VS, HOLD_VEL_H_FS, false]),
+});
+
+/**
+ * The textures of the grids the fluid had last, two at the most, by name: a change of the quality goes from one grid to
+ * the other and back, and each time made the whole ring anew (episode 13068: 44 framebuffers in one drag).
+ */
+const bankOf = (pool, key, free) => {
+  const bank = pool.get(key) || [];
+  pool.delete(key); pool.set(key, bank);                   // (the last one asked for stands last)
+  while (pool.size > 2) { const oldest = pool.keys().next().value; free(pool.get(oldest)); pool.delete(oldest); }
+  return bank;
+};
+
+/**
+ * The hand. deps: { gl, program(name), createFbo(w, h, internal, format, type, filter, wrap) }; `program` gives one of
+ * HOLD_PROGRAMS, or null while the card is still making it: the hand then waits, and nothing is lost by it, for it has
+ * nothing to pull towards before a part of the period has gone by.
  *   step(ctx, dt, hold, domain)   one step of the fluid: keep a picture of the flow if it is time, and pull the flow.
  *                         `hold`: { part (s), list: [{ M, t, A, parts }] } of a flat piece, { kind: 'H', part, list:
  *                         [{ G, parts }] } of a hyperbolic one (tc-kernel.js), or null; `domain`: the fluid's piece.
@@ -223,47 +248,32 @@ export function holdBracket(times, head, count, at) {
  *   reset()               forget the flow's past (another piece of surface, another assignment)
  */
 export function createHoldGL(deps) {
-  const gl = deps.gl;
-  let prog = null, failed = false, ring = [], times = new Float64Array(MAX_SLOTS), head = 0, count = 0, ringRes = 0, ringFmt = '';
-  const ringPool = new Map(), lutPool = new Map();
+  const gl = deps.gl, ringPool = new Map(), lutPool = new Map();
+  let bank = [];
+  let ring = [], times = new Float64Array(MAX_SLOTS), head = 0, count = 0, ringRes = 0, ringFmt = '';
   // (`rate`: null is "as it opens", which is HOLD_RATE on a flat piece and HOLD_RATE_H on a hyperbolic one)
   let clock = 0, lastShot = -1e9, rate = null, pulls = 0, shots = 0, lastWeights = [0, 0, 0], lastKey = '', lastKind = '';
   const rateNow = (kind = lastKind) => (rate === null ? (kind === 'H' ? HOLD_RATE_H : HOLD_RATE) : rate);
-  // (the hyperbolic plane: the pull's own program, the program that bakes a generator's table, and the tables)
-  let progH = null, progLut = null, failedH = false, luts = [], lutRes = 0, lutFmt = '', lutKey = '', bakes = 0;
+  // (the tables of a hyperbolic piece's generators)
+  let luts = [], lutRes = 0, lutFmt = '', lutKey = '', bakes = 0;
   const mat3 = new Float32Array(9);
 
-  function program() {
-    if (prog || failed) return prog;
-    try { prog = deps.compileProgram(QUAD_VS, HOLD_VEL_FS); } catch { prog = null; failed = true; }
-    return prog;
-  }
-  function programsH() {
-    if ((progH && progLut) || failedH) return progH && progLut;
-    try {
-      progLut = deps.compileProgram(QUAD_VS, HOLD_LUT_H_FS, { wall: true });
-      progH = deps.compileProgram(QUAD_VS, HOLD_VEL_H_FS);
-    } catch { progH = progLut = null; failedH = true; }
-    return progH && progLut;
+  let progs = {};
+  const failed = new Set();
+  function program(name) {
+    if (progs[name] || failed.has(name)) return progs[name] || null;
+    try { progs[name] = deps.program(name) || null; } catch { failed.add(name); }
+    return progs[name];
   }
   const free = (list) => { for (const f of list) { try { if (f && f.tex) gl.deleteTexture(f.tex); if (f && f.fbo) gl.deleteFramebuffer(f.fbo); } catch { /* a lost context */ } } };
-  const evictPool = (pool, keepKey, freeFn) => {
-    while (pool.size > 2) {
-      let oldest = null;
-      for (const k of pool.keys()) { if (k !== keepKey) { oldest = k; break; } }
-      if (!oldest) break;
-      freeFn(pool.get(oldest));
-      pool.delete(oldest);
-    }
-  };
   function drop() {
-    for (const arr of ringPool.values()) free(arr);
-    ringPool.clear();
+    for (const list of ringPool.values()) free(list);
+    ringPool.clear(); bank = [];
     ring = []; ringRes = 0; ringFmt = '';
     head = 0; count = 0; lastShot = -1e9;
   }
   function dropLuts() {
-    for (const arr of lutPool.values()) free(arr);
+    for (const list of lutPool.values()) free(list);
     lutPool.clear();
     luts = []; lutRes = 0; lutFmt = ''; lutKey = '';
   }
@@ -279,28 +289,14 @@ export function createHoldGL(deps) {
     const key = [hold.key, SIM, fk, box.cx, box.cy, box.hx, box.hy, walls, ctx.inradiusCosh].join('|');
     if (key === lutKey && luts.length === MAX_GENS) return true;
     if (luts.length !== MAX_GENS || lutRes !== SIM || lutFmt !== fk) {
-      const poolKey = `${SIM}|${fk}`;
-      let poolArr = lutPool.get(poolKey);
-      if (poolArr) {
-        lutPool.delete(poolKey);
-        lutPool.set(poolKey, poolArr);
-      } else {
-        poolArr = [];
-        lutPool.set(poolKey, poolArr);
-        evictPool(lutPool, poolKey, free);
-      }
-      try {
-        while (poolArr.length < MAX_GENS) poolArr.push(deps.createFbo(SIM, SIM, fmt.internal, fmt.format, fmt.type, gl.NEAREST));
-      } catch {
-        if (poolArr.length === 0) lutPool.delete(poolKey);
-        luts = []; lutRes = 0; lutFmt = ''; lutKey = '';
-        return false;
-      }
-      luts = poolArr.slice(0, MAX_GENS);
-      lutRes = SIM; lutFmt = fk; lutKey = '';
+      luts = bankOf(lutPool, `${SIM}|${fk}`, free); lutKey = '';
+      try { while (luts.length < MAX_GENS) luts.push(deps.createFbo(SIM, SIM, fmt.internal, fmt.format, fmt.type, gl.NEAREST)); } catch { dropLuts(); return false; }
+      lutRes = SIM; lutFmt = fk;
     }
-    const u = progLut.u;
-    gl.useProgram(progLut.prog);
+    const p = program('table');
+    if (!p) return false;
+    const u = p.u;
+    gl.useProgram(p.prog);
     gl.uniform2f(u.uDomCenter, box.cx, box.cy);
     gl.uniform2f(u.uDomHalf, box.hx, box.hy);
     gl.uniform1i(u.uWallCount, Math.min(48, walls));
@@ -319,37 +315,24 @@ export function createHoldGL(deps) {
   }
   function reset() { head = 0; count = 0; lastShot = -1e9; }
 
-  /** The ring, made for the fluid's grid as it is now. */
+  /** The ring, for the fluid's grid as it is now. A place in it is made when its first picture is kept, not all in one frame. */
   function ensureRing(ctx, slots) {
     // (half the fluid's grid each way; the whole of a small grid, as a hyperbolic piece has)
     const res = ctx.SIM_RES <= 256 ? ctx.SIM_RES : Math.max(32, ctx.SIM_RES >> 1), fmt = ctx.velFmt, key = `${fmt.internal}|${fmt.format}|${fmt.type}`;
     if (ring.length === slots && ringRes === res && ringFmt === key) return true;
-    const poolKey = `${res}|${key}`;
-    let poolArr = ringPool.get(poolKey);
-    if (poolArr) {
-      ringPool.delete(poolKey);
-      ringPool.set(poolKey, poolArr);
-    } else {
-      poolArr = [];
-      ringPool.set(poolKey, poolArr);
-      evictPool(ringPool, poolKey, free);
-    }
-    try {
-      while (poolArr.length < slots) poolArr.push(deps.createFbo(res, res, fmt.internal, fmt.format, fmt.type, fmt.filter || gl.LINEAR, gl.REPEAT));
-    } catch {
-      if (poolArr.length === 0) ringPool.delete(poolKey);
-      ring = []; ringRes = 0; ringFmt = '';
-      reset();
-      return false;
-    }
-    const sameShape = ringRes === res && ringFmt === key && times.length === slots;
-    ring = poolArr.slice(0, slots);
+    bank = bankOf(ringPool, `${res}|${key}`, free);
+    ring = Array.from({ length: slots }, (_, i) => bank[i] || null);
     ringRes = res; ringFmt = key;
-    if (!sameShape) {
-      times = new Float64Array(slots);              // (as many times as pictures: the ring goes round both alike)
-      reset();
-    }
+    times = new Float64Array(slots);              // (as many times as pictures: the ring goes round both alike)
+    reset();
     return true;
+  }
+  function placeInRing(ctx, i) {
+    const fmt = ctx.velFmt;
+    if (!ring[i]) {
+      try { ring[i] = bank[i] = deps.createFbo(ringRes, ringRes, fmt.internal, fmt.format, fmt.type, fmt.filter || gl.LINEAR, gl.REPEAT); } catch { ring[i] = null; }
+    }
+    return ring[i];
   }
 
   function step(ctx, dt, hold, domain = null) {
@@ -358,10 +341,10 @@ export function createHoldGL(deps) {
     if (key !== lastKey) { reset(); lastKey = key; }
     lastKind = isH ? 'H' : 'E';
     if (!(rateNow() > 0)) return false;
-    const p = program();
-    if (!p) return false;
+    // (each is asked for, so that the card makes them side by side)
+    const p = program('flat'), pH = isH ? program('plane') : null, pT = isH ? program('table') : null;
+    if (!p || (isH && (!domain || !pH || !pT))) return false;
     const list = hold.list.slice(0, MAX_GENS);
-    if (isH && (!domain || !programsH())) return false;
     let far = 0;
     for (const g of list) far = Math.max(far, (g.parts || 0) * hold.part);
     // (a picture of the flow about thirty times in the longest part: the flow changes little in a tenth of a second)
@@ -370,7 +353,7 @@ export function createHoldGL(deps) {
     if (!ensureRing(ctx, slots)) return false;
     const u = p.u, velFbo = ctx.velFbo, SIM = ctx.SIM_RES;
     // 1. the flow as it is now, kept (before the hand has touched it this step)
-    if (far > 0 && clock - lastShot >= every - 1e-6) {
+    if (far > 0 && clock - lastShot >= every - 1e-6 && placeInRing(ctx, head)) {
       gl.useProgram(p.prog);
       gl.uniform1i(u.uRes, ringRes);
       gl.uniform1i(u.uCopy, 1);
@@ -404,7 +387,7 @@ export function createHoldGL(deps) {
     const names = [['uPastA0', 'uPastB0', 'uMixW0', 'uGM0', 'uGT0', 'uGA0'], ['uPastA1', 'uPastB1', 'uMixW1', 'uGM1', 'uGT1', 'uGA1'], ['uPastA2', 'uPastB2', 'uMixW2', 'uGM2', 'uGT2', 'uGA2']];
     // (the units: the flat pull has the flow at 0 and the pasts from 1; the hyperbolic one the flow at 0, the piece's
     // own fold at 1, the generators' tables at 2 to 4 and the pasts from 5)
-    const pu = isH ? progH : p, first = isH ? 5 : 1;
+    const pu = isH ? pH : p, first = isH ? 5 : 1;
     gl.useProgram(pu.prog);
     if (isH) {
       gl.uniform1i(pu.u.uFoldSim, ctx.foldSimFbo.attach(1));
@@ -438,33 +421,39 @@ export function createHoldGL(deps) {
     setClock: (t) => { if (Number.isFinite(t)) { if (t < clock - 1e-6) reset(); clock = t; } },
     setRate: (k) => { rate = k === null || k === undefined ? null : Math.max(0, Math.min(4, Number(k) || 0)); return rateNow(); },
     getRate: () => rateNow(),
-    dispose: () => { drop(); dropLuts(); prog = progH = progLut = null; failed = failedH = false; },
-    lost: () => { ringPool.clear(); lutPool.clear(); ring = []; ringRes = 0; ringFmt = ''; luts = []; lutRes = 0; lutFmt = ''; lutKey = ''; prog = progH = progLut = null; failed = failedH = false; head = 0; count = 0; lastShot = -1e9; },
-    stats: () => ({ rate: rateNow(), clock, kept: count, slots: ring.length, res: ringRes, pulls, shots, weights: lastWeights.slice(), ready: !!prog, kind: lastKind, tables: lastKind === 'H' ? bakes : 0 }),
+    dispose: () => { drop(); dropLuts(); progs = {}; failed.clear(); },
+    lost: () => { ringPool.clear(); lutPool.clear(); bank = []; ring = []; ringRes = 0; ringFmt = ''; luts = []; lutRes = 0; lutFmt = ''; lutKey = ''; progs = {}; failed.clear(); head = 0; count = 0; lastShot = -1e9; },
+    stats: () => ({ rate: rateNow(), clock, kept: count, slots: ring.length, res: ringRes, pulls, shots, weights: lastWeights.slice(), ready: !!progs.flat, kind: lastKind, tables: lastKind === 'H' ? bakes : 0 }),
   };
 }
 
 /**
- * The hand on the sphere's own fluid. deps: { gl, compile(fragment source) → { prog, u }, createCube(res, fmt),
- * deleteCube(cube), blitCube(target cube, program, faces a pass) }, all the sphere engine's (fluid-sphere-gl.js).
+ * The hand on the sphere's own fluid. deps: { gl, compile(fragment source) → { prog, u }, or null while the card is
+ * still making it, createCube(res, fmt), deleteCube(cube), blitCube(target cube, program, faces a pass) }, all the
+ * sphere engine's (fluid-sphere-gl.js).
  *   step({ hold, dt, velCube, simRes, fmt, mrtW })   one step: keep a picture of the flow if it is time, and pull
  *                         the flow (velCube is written and swapped). `hold`: { kind: 'S', part, list: [{ G, parts }] }
  *                         (tc-kernel.js), or null. Gives whether the flow was pulled.
  *   setClock(t), setRate(k), reset(), lost(), stats()   as createHoldGL has them.
  */
 export function createSphereHoldGL(deps) {
-  const gl = deps.gl, progs = new Map(), mat3 = new Float32Array(9), ringPool = new Map();
+  const gl = deps.gl, progs = new Map(), sources = new Map(), mat3 = new Float32Array(9), ringPool = new Map();
+  let bank = [];
   let ring = [], times = new Float64Array(MAX_SLOTS), head = 0, count = 0, ringKey = '';
   let clock = 0, lastShot = -1e9, rate = null, pulls = 0, shots = 0, lastWeights = [0, 0, 0], lastKey = '', on = false;
   const rateNow = () => (rate === null ? HOLD_RATE_S : rate);
   const program = (w) => {
-    if (!progs.has(w)) { let p = null; try { p = deps.compile(buildFaceShader(HOLD_VEL_S_SPEC, w)); } catch { p = null; } progs.set(w, p); }
-    return progs.get(w);
+    if (progs.has(w)) return progs.get(w);
+    if (!sources.has(w)) sources.set(w, buildFaceShader(HOLD_VEL_S_SPEC, w));
+    let p = null;
+    try { p = deps.compile(sources.get(w)); } catch { progs.set(w, null); }
+    if (p) progs.set(w, p);
+    return p;
   };
-  const freeCubes = (list) => { for (const c of list) { try { deps.deleteCube(c); } catch { /* a lost context */ } } };
+  const free = (list) => { for (const c of list) { try { if (c) deps.deleteCube(c); } catch { /* a lost context */ } } };
   function drop() {
-    for (const arr of ringPool.values()) freeCubes(arr);
-    ringPool.clear();
+    for (const list of ringPool.values()) free(list);
+    ringPool.clear(); bank = [];
     ring = []; ringKey = ''; head = 0; count = 0; lastShot = -1e9;
   }
   function reset() { head = 0; count = 0; lastShot = -1e9; }
@@ -473,36 +462,15 @@ export function createSphereHoldGL(deps) {
   function ensureRing(simRes, fmt, slots) {
     const res = ringResOf(simRes), key = `${res}|${fmt.internal}|${fmt.format}|${fmt.type}`;
     if (ring.length === slots && ringKey === key) return true;
-    let poolArr = ringPool.get(key);
-    if (poolArr) {
-      ringPool.delete(key);
-      ringPool.set(key, poolArr);
-    } else {
-      poolArr = [];
-      ringPool.set(key, poolArr);
-      while (ringPool.size > 2) {
-        let oldest = null;
-        for (const k of ringPool.keys()) { if (k !== key) { oldest = k; break; } }
-        if (!oldest) break;
-        freeCubes(ringPool.get(oldest));
-        ringPool.delete(oldest);
-      }
-    }
-    try {
-      while (poolArr.length < slots) poolArr.push(deps.createCube(res, fmt));
-    } catch {
-      if (poolArr.length === 0) ringPool.delete(key);
-      ring = []; ringKey = ''; reset();
-      return false;
-    }
-    const sameShape = ringKey === key && times.length === slots;
-    ring = poolArr.slice(0, slots);
-    ringKey = key;
-    if (!sameShape) {
-      times = new Float64Array(slots);
-      reset();
-    }
+    bank = bankOf(ringPool, key, free);
+    ring = Array.from({ length: slots }, (_, i) => bank[i] || null);
+    ringKey = key; times = new Float64Array(slots);
+    reset();
     return true;
+  }
+  function placeInRing(simRes, fmt, i) {
+    if (!ring[i]) { try { ring[i] = bank[i] = deps.createCube(ringResOf(simRes), fmt); } catch { ring[i] = null; } }
+    return ring[i];
   }
   function step({ hold, dt, velCube, simRes, fmt, mrtW }) {
     on = !!(hold && Array.isArray(hold.list) && hold.list.length && hold.part > 0);
@@ -518,12 +486,14 @@ export function createSphereHoldGL(deps) {
     const every = far > 0 ? Math.max(1 / 30, far / (MAX_SLOTS - 4)) : 1e9;
     const slots = far > 0 ? Math.min(MAX_SLOTS, Math.ceil(far / every) + 3) : 2;
     if (!ensureRing(simRes, fmt, slots)) return false;
+    // (the new place is made before anything is bound: making it takes the texture unit that is in use)
+    const keep = far > 0 && clock - lastShot >= every - 1e-6 && !!placeInRing(simRes, fmt, head);
     gl.useProgram(p.prog);
     // (every sampler names a unit that holds a cube: the flow's own, until a kept picture is put there)
     gl.uniform1i(u.uVelocity, velCube.read.attach(0));
     for (const nm of ['uPastA0', 'uPastB0', 'uPastA1', 'uPastB1', 'uPastA2', 'uPastB2']) gl.uniform1i(u[nm], 0);
     // 1. the flow as it is now, kept
-    if (far > 0 && clock - lastShot >= every - 1e-6) {
+    if (keep) {
       gl.uniform1i(u.uRes, ringResOf(simRes));
       gl.uniform1i(u.uCopy, 1);
       deps.blitCube(ring[head], p, mrtW);
@@ -561,11 +531,13 @@ export function createSphereHoldGL(deps) {
   }
   return {
     step, reset,
+    /** Have the card make the program, in its idle time: whether it is there. */
+    warm: (mrtW) => !!program(mrtW),
     setClock: (t) => { if (Number.isFinite(t)) { if (t < clock - 1e-6) reset(); clock = t; } },
     setRate: (k) => { rate = k === null || k === undefined ? null : Math.max(0, Math.min(4, Number(k) || 0)); return rateNow(); },
     getRate: () => rateNow(),
-    dispose: () => { drop(); progs.clear(); },
-    lost: () => { ringPool.clear(); ring = []; ringKey = ''; progs.clear(); head = 0; count = 0; lastShot = -1e9; },
-    stats: () => ({ rate: rateNow(), clock, kept: count, slots: ring.length, res: ring.length ? ring[0].res : 0, pulls, shots, weights: lastWeights.slice(), ready: progs.size > 0, kind: on ? 'S' : '', tables: 0 }),
+    dispose: () => { drop(); for (const p of progs.values()) if (p && p.prog) gl.deleteProgram(p.prog); progs.clear(); },
+    lost: () => { ringPool.clear(); bank = []; ring = []; ringKey = ''; progs.clear(); head = 0; count = 0; lastShot = -1e9; },
+    stats: () => ({ rate: rateNow(), clock, kept: count, slots: ring.length, res: ring[0] ? ring[0].res : 0, pulls, shots, weights: lastWeights.slice(), ready: progs.size > 0, kind: on ? 'S' : '', tables: 0 }),
   };
 }

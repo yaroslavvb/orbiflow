@@ -3,6 +3,9 @@
 import { ONE_SCALE } from './fluid-quality.js';
 import { E_SYM_UNIFORMS_GLSL } from './fluid-shaders-common.js';
 import {
+  INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, createZoomInk, INK_TILE,
+} from './fluid-gl-ink.js';
+import {
   QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL, buildSampleCrispGLSL,
   buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
   createZoomRuntime, createZoomState, assignZoomCoreProgs, bindZoomShiftExtras,
@@ -291,6 +294,49 @@ export const ZOOM_SPLAT_SHADERS = Object.freeze({
   ZOOM_SPLAT_DYE_FS,
 });
 
+// The ink of a step in the child's window, laid only where it falls (fluid-gl-ink.js).
+const ZOOM_INK_UNIFORMS = `
+uniform vec2 uOrigin;
+uniform float uSpan;
+uniform int uDomainType;
+uniform vec2 uRosette;
+uniform vec4 uInv;
+uniform vec2 uE1;
+uniform vec2 uE2;
+`;
+const ZOOM_INK_VS = GLSL_HDR + INK_TILE_VS_GLSL + ZOOM_INK_UNIFORMS + ZOOM_DOMAIN_GLSL + E_NEAR_GLSL + `
+void main() {
+  vec2 lo, hi;
+  tileTexels(lo, hi);
+  float res = float(uRes);
+  vec2 uv = zWorldToRawUv(uOrigin + 0.5 * (lo + hi) / res * uSpan, uInv, uDomainType);
+  // (a strip's or a rosette's coordinate is held a thousandth inside its end)
+  float circle = 0.7072 * (${INK_TILE}.0 + 1.0) / res * uSpan + (uDomainType != 0 ? 0.0015 * (length(uE1) + length(uE2)) : 0.0);
+  nameNearE(uv, circle, 0.85 * (uSpan / res), uE1, uE2, uDomainType != 2, uDomainType == 0);
+  placeCorner(lo, hi, false);
+}`;
+const ZOOM_INK_FS = INK_FS_HEAD + ZOOM_INK_UNIFORMS + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + `
+float far2(vec2 uv, vec2 at) {
+  vec2 duv = uv - at;
+  if (uDomainType != 2) duv.x -= floor(duv.x + 0.5);
+  if (uDomainType == 0) duv.y -= floor(duv.y + 0.5);
+  vec2 d = duv.x * uE1 + duv.y * uE2;
+  return dot(d, d);
+}
+void main() {
+  vec2 rawUv = zWorldToRawUv(uOrigin + gl_FragCoord.xy / float(uRes) * uSpan, uInv, uDomainType);
+  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0); return; }
+  vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);
+  float minR = 0.85 * (uSpan / float(uRes));
+  float mask = (uDomainType == 1 ? zFriezeMask(rawUv.y) : 1.0) * ((uDomainType == 2 && uRosette.x > 0.0) ? zRosetteInk(rawUv, uRosette) : 1.0);` + inkLoopGLSL({
+  arg: 'far2(uvDom, at.xy) * r2Inv',
+  lay: '          cur = zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',
+}) + `
+  o = cur;
+}`;
+const ZOOM_INK = { vs: ZOOM_INK_VS, fs: ZOOM_INK_FS };
+export const ZOOM_INK_SHADERS = Object.freeze({ ZOOM_INK_VS, ZOOM_INK_FS });
+
 /**
  * Pure half-octave window snap helper (exported for unit tests).
  */
@@ -320,8 +366,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, isPhone = fal
   const MIN_DWELL_S = 0.55;
 
   const progs = {};
-  let splatVelP = null;
-  let splatDyeP = null;
+  const splats = createZoomInk(gl, { tiles: ZOOM_INK, passes: [ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS] });
 
   const rt = createZoomRuntime(gl, {
     label: 'fluid-zoom-gl',
@@ -329,7 +374,6 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, isPhone = fal
       ZOOM_SHIFT_INIT_FS, ZOOM_CURL_FS, ZOOM_VORTICITY_CASCADE_FS, ZOOM_DIV_FS,
       ZOOM_PRESSURE_FS, ZOOM_GRAD_SUB_FS, ZOOM_ADVECT_VEL_FS, ZOOM_ADVECT_DYE_FS, ZOOM_MACCORMACK_DYE_FS,
     ],
-    getSplatFsList: () => [ZOOM_SPLAT_VEL_FS, ZOOM_SPLAT_DYE_FS],
     simRes: SIM_RES,
     dyeRes: DYE_RES,
     velFmt,
@@ -340,9 +384,9 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, isPhone = fal
     splatBudget: 2,
     queueSplatEarly: true,
     onAssignCore: (c) => assignZoomCoreProgs(progs, c),
-    onAssignSplat: (idx, compiled) => { if (idx === 0) splatVelP = compiled; else splatDyeP = compiled; },
-    onSplatReady: () => !!(splatVelP && splatDyeP),
+    ...splats.list,
   });
+  splats.setRuntime(rt);
 
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.005 });
   let originX = 0;
@@ -396,6 +440,17 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, isPhone = fal
     gl.uniform4fv(u.uSymA, symABuf);
   }
 
+  /** The window of the tiles' ink: where it lies on the plane, and the cell. */
+  function setInkWindow(u) {
+    gl.uniform2f(u.uOrigin, originX, originY);
+    gl.uniform1f(u.uSpan, span);
+    gl.uniform1i(u.uDomainType, cachedDomainType);
+    gl.uniform2f(u.uRosette, cachedRosette[0], cachedRosette[1]);
+    gl.uniform4f(u.uInv, cachedInv[0], cachedInv[1], cachedInv[2], cachedInv[3]);
+    gl.uniform2f(u.uE1, cachedE1[0], cachedE1[1]);
+    gl.uniform2f(u.uE2, cachedE2[0], cachedE2[1]);
+  }
+
   function bindDyeDomainUniforms(u, parentDyeRes) {
     gl.uniform2f(u.uOrigin, originX, originY);
     gl.uniform1f(u.uSpan, span);
@@ -435,7 +490,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, isPhone = fal
   const baseMethods = methods(rt, () => { span = 0; });
   return {
     ...baseMethods,
-    isSplatReady: () => !!(splatVelP && splatDyeP),
+    isSplatReady: splats.ready,
     setTuning(t = null) {
       baseMethods.setTuning(t);
       if (t) { if (typeof t.multiscale === 'boolean') multiscale = t.multiscale; }
@@ -447,9 +502,14 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, isPhone = fal
       return (span / DYE_RES) * scaleE * dpr;
     },
 
-    applySplatBatch(queue) {
+    applySplatBatch(queue, opts = null) {
       if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
-      if (!rt.ensureSplatProgs()) return false;
+      const tiles = opts && opts.ink && !multiscale ? splats.tiles() : false;
+      if (tiles === null) return false;
+      if (tiles) return splats.lay(tiles, opts.ink, rt.getFbos().dye.read.fbo, DYE_RES, setInkWindow);
+      const passes = splats.passes();
+      if (!passes) return false;
+      const [splatVelP, splatDyeP] = passes;
       rt.setPassState();
       const { vel, dye } = rt.getFbos();
       let didAny = false;
@@ -610,8 +670,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, isPhone = fal
     },
 
     dispose() {
-      rt.dispose([splatVelP, splatDyeP]);
-      splatVelP = splatDyeP = null;
+      rt.dispose(splats.take());
       baseMethods.invalidate();
     },
   };

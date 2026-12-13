@@ -58,10 +58,11 @@ import {
 } from './fluid-quality.js';
 import { detectDevice, resolveMaxRenderArea, toColMajor3, DEFAULT_E_SYMS, buildFallbackBurst, POWERVR_D_RE } from './fluid-gl-programs.js';
 import { createCuspState, readCuspCadence as readCuspCadenceRaw } from './fluid-gl-cusps.js';
-import { createHoldGL, HOLD_RATE as HOLD_RATE_DEFAULT, HOLD_RATE_S } from './fluid-hold-gl.js';
+import { createHoldGL, HOLD_PROGRAMS, HOLD_RATE as HOLD_RATE_DEFAULT, HOLD_RATE_S } from './fluid-hold-gl.js';
 import {
   renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, finishTwoDRender, shutterStepOf,
 } from './fluid-gl-render.js';
+import { INK_H_VS, INK_H_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
 import {
   uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye, warmInitial2DPso, warmProgramPso, stepFluidFrame,
 } from './fluid-gl-step.js';
@@ -76,6 +77,11 @@ defineFlag('fluid.fusePasses', true, { desc: 'Fuse clearP and fold-LUT symmetry 
 defineFlag('fluid.fastShutter', true, { desc: 'Zero-array dual-point differential hyperbolic shutter with convexity fast path, incremental marching, bilinear shutter sampling, and adaptive tap scaling' });
 defineFlag('fluid.motionSurrogate', true, { desc: 'Decouple 60 Hz presentation from full PDE cost during fast motion and restore C2 smoothly at rest' });
 defineFlag('fluid.swipeSurrogate', true, { desc: 'Use half-cadence 2D PDE stepping and hold cusp/zoom child PDEs steady during fast swipes while presenting 60 Hz motion-blurred frames' });
+
+const INK_SPECS = {
+  inkHP: [INK_H_VS, INK_H_FS, { wall: true, label: 'fluid-gl ink H' }],
+  inkEP: [INK_E_VS, INK_E_FS, { label: 'fluid-gl ink E' }],
+};
 
 export function createFluidGL(overlayCanvas, opts = {}) {
   const { isPhone, isTouch } = detectDevice();
@@ -233,6 +239,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     },
   });
 
+  let inkGL = null, inkFailed = false;
   const makeStats = (extra = null) => {
     const isSphere = !!(currentDomain && currentDomain.kind === 'S');
     const box = currentDomain && currentDomain.kind === 'H' ? domainBox(currentDomain) : null;
@@ -269,6 +276,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       swipeSurrogateActive: ctx.lastSwipeSurrogateActive,
       swipeSurrogateFrames: ctx.swipeSurrogateFrames,
       flowTaps: ctx.lastFlowTaps ? { ...ctx.lastFlowTaps } : null,
+      // (how the last ink was laid: tiles, or the passes over the whole picture; and what was in it)
+      ink: { tiles: !!ctx.inkLaid, failed: inkFailed, ...(inkGL ? inkGL.stats() : null) },
       cuspCount: cuspGL ? cuspGL.count() : 0,
       zoomActive: !!(zoomGL && zoomGL.isActive()),
       zoomSpan: zoomGL && zoomGL.isActive() ? zoomGL.rect().span : 0,
@@ -325,6 +334,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   let emptyVao = null, wallUbo = null, splatUbo = null;
 
   let bakeFoldP, remapP, splatVelP, splatDyeP, batchSplatVelP, batchSplatDyeP, syncVelP, syncDyeP;
+  let inkHP = null, inkEP = null;
   let curlP, vorticityP, divP, clearP, pressureP, gradSubP, advectVelP, advectDyeP, macCormackDyeP, seepDyeP;
   let displayHP, displayHFastP, bakeDisplayUvP, displayCachedHP, displayEP, flowFluidHP = null, flowPlaneFastP = null;
   let velFbo, dyeFbo, dyeTmpFbo, pressureFbo, divFbo, curlFbo, foldSimFbo, foldDyeFbo;
@@ -403,11 +413,18 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   function holdStep(dt) {
     const h = holdOf(currentDomain);
     if (!h) { if (holdGL) holdGL.step(ctx, dt, null); return false; }
-    if (!holdGL) { holdGL = createHoldGL({ gl, compileProgram, createFbo }); holdGL.setRate(holdRate); }
+    if (!holdGL) { holdGL = createHoldGL({ gl, program: holdProgram, createFbo }); holdGL.setRate(holdRate); }
     holdGL.setClock(holdClock);
     return holdGL.step(ctx, dt, h, currentDomain);
   }
 
+  const holdProgs = { flat: null, table: null, plane: null };
+  const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H' && !(d.cusps && d.cusps.length));
+  const holdEntry = (key, when) => ({
+    key: 'hold.' + key, spec: HOLD_PROGRAMS[key], when, get: () => holdProgs[key], assign: (p) => { holdProgs[key] = p; },
+  });
+
+  // (`when`: a program that only some pieces use is made at idle on those; on the others when it is first asked for)
   const LAZY_WARM_LIST = [
     { key: 'splatVelP', spec: [QUAD_VS, SPLAT_VEL_FS, false], get: () => splatVelP, assign: (p) => { splatVelP = p; } },
     { key: 'splatDyeP', spec: [QUAD_VS, SPLAT_DYE_FS, false], get: () => splatDyeP, assign: (p) => { splatDyeP = p; } },
@@ -417,7 +434,11 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     { key: 'displayHP', spec: [DISPLAY_VS, DISPLAY_H_FS, { wall: true }], get: () => displayHP, assign: (p) => { displayHP = p; } },
     { key: 'flowFluidHP', spec: [DISPLAY_VS, FLOW_FLUID_H_FS, false], get: () => flowFluidHP, assign: (p) => { flowFluidHP = p; } },
     { key: 'remapP', spec: [QUAD_VS, REMAP_FS, { wall: true }], get: () => remapP, assign: (p) => { remapP = p; } },
+    holdEntry('flat', canHold),
+    holdEntry('table', (d) => canHold(d) && d.kind === 'H'),
+    holdEntry('plane', (d) => canHold(d) && d.kind === 'H'),
   ];
+  const notNow = (entry) => !!entry.when && !entry.when(currentDomain);
 
   function takeStagedItem(st, assign, throwOnErr = false) {
     try {
@@ -431,6 +452,16 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     }
   }
 
+  /** A program of the hand: null while the card is still making it, so that no frame waits for one (fluid-hold-gl.js). */
+  function holdProgram(name) {
+    const idx = LAZY_WARM_LIST.findIndex((e) => e.key === 'hold.' + name), entry = LAZY_WARM_LIST[idx];
+    if (entry.get() || !hasParallelCompile) return ensureLazyProgram(idx);
+    const at = lazyPending.findIndex((it) => it.entry === entry);
+    if (at < 0) { lazyPending.push({ entry, st: stageProgramSpec(entry.spec) }); return null; }
+    if (!gl.getProgramParameter(lazyPending[at].st.prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
+    return takeStagedItem(lazyPending.splice(at, 1)[0].st, entry.assign, true);
+  }
+
   function ensureLazyProgram(idx) {
     const entry = LAZY_WARM_LIST[idx];
     const cur = entry.get();
@@ -442,15 +473,47 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     return p;
   }
 
+  // The ink of a step (fluid-gl-ink.js): a program for the hyperbolic plane and one for the plane. A card that will
+  // not have them keeps the passes over the whole picture, whose program is then made when it is first asked for.
+  function ensureInkP(kind) {
+    const flat = kind === 'E';
+    if (inkFailed) return null;
+    if (flat ? inkEP : inkHP) return flat ? inkEP : inkHP;
+    const key = flat ? 'inkEP' : 'inkHP', spec = INK_SPECS[key];
+    try {
+      if (!finalizeCoreKey(key)) {
+        const p = bindInkBlock(gl, compileProgram(spec[0], spec[1], spec[2]));
+        if (flat) inkEP = p; else inkHP = p;
+      }
+      return flat ? inkEP : inkHP;
+    } catch {
+      inkFailed = true;
+      return null;
+    }
+  }
+  const ensureInkGL = () => (inkGL || (inkGL = createFluidInk(gl)));
+  function ensureBatchSplatDyeP() {
+    if (!batchSplatDyeP) batchSplatDyeP = compileProgram(QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true });
+    return batchSplatDyeP;
+  }
+
   function finalizeCoreKey(key) {
     const idx = corePending.findIndex((it) => it.key === key);
     if (idx < 0) return null;
     const item = corePending.splice(idx, 1)[0];
-    return takeStagedItem(item.st, item.assign, true);
+    return takeStagedItem(item.st || stageProgramSpec(item.spec), item.assign, true);
+  }
+
+  /** Have the card start on what was put off: all of it, or only what a piece of that kind is drawn with. */
+  function stageCorePending(kind = null) {
+    let n = 0;
+    for (const it of corePending) if (!it.st && (!kind || it.kind === kind)) { it.st = stageProgramSpec(it.spec); n++; }
+    return n;
   }
 
   function warmCorePendingStep() {
     if (!gl || !ready || lost || !hasParallelCompile) return false;
+    if (stageCorePending()) return true;
     let linkedKey = null;
     for (let i = corePending.length - 1; i >= 0; i--) {
       const item = corePending[i];
@@ -480,7 +543,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         lazyWarmQueued = true;
         for (let i = 0; i < LAZY_WARM_LIST.length; i++) {
           const entry = LAZY_WARM_LIST[i];
-          if (entry.get() || lazyPending.some((it) => it.entry === entry) || corePending.some((it) => it.key === entry.key)) continue;
+          if (entry.get() || notNow(entry) || lazyPending.some((it) => it.entry === entry) || corePending.some((it) => it.key === entry.key)) continue;
           lazyPending.push({ entry, st: stageProgramSpec(entry.spec) });
         }
         return;
@@ -494,7 +557,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     }
     for (let i = 0; i < LAZY_WARM_LIST.length; i++) {
       const entry = LAZY_WARM_LIST[i];
-      if (!entry.get()) {
+      if (!entry.get() && !notNow(entry)) {
         try {
           entry.assign(compileProgram(entry.spec[0], entry.spec[1], entry.spec[2]));
         } catch {
@@ -503,6 +566,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         return;
       }
     }
+    if (inkTilesOn() && !inkFailed && !(inkHP && inkEP)) { ensureInkP(inkHP ? 'E' : 'H'); return; }
     if (!flowPlaneFastP && currentDomain && currentDomain.kind === 'E') {
       if (ensureFlowPlaneFastP()) warmProgramPso(ctx, 'flowPlaneFastP');
     }
@@ -777,11 +841,18 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       ? 'catmull'
       : readKnob('fluid.displayFilter');
 
+  // The grids are the same at the full tier and at the one a drag takes ("I don't want to have these sharp transitions
+  // between qualities while I'm looking at the picture", 7 Dec 2026, 14:31; "when the quality setting drops … this
+  // should be fixed", 11 Dec, 17:57). That tier gives way in work that is not seen (the solver's turns, the second
+  // half of the ink's advection); a grid of another size is seen twice, when the hand lifts and when the picture has
+  // rested, and it was made anew each time, with the flow's past that an assignment with a cost reads.
+  const fullGrids = (tier) => tier <= (gpuClass === 'desktop_high' ? 0 : 1);
+
   const wantAdaptiveSimRes = (domain, chart = 'disc') => {
     const stepRate = readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
     const baseSim = wantAdaptiveSimResCfg(domain, chart, { baseSimRes: BASE_SIM_RES, isPhone, domHx, domHy, displayFilter, stepRate });
-    if (!domain || displayFilter === 'bilinear' || stepRate === 2 || isPhone || lastRenderTier !== 0) return baseSim;
+    if (!domain || displayFilter === 'bilinear' || stepRate === 2 || isPhone || !fullGrids(lastRenderTier)) return baseSim;
     if (domain.kind === 'H' && domain.colorSym) {
       if (!isTouch && gpuClass === 'desktop_high') return Math.max(256, baseSim);
       if (gpuClass === 'tablet_high') return Math.max(192, baseSim);
@@ -807,7 +878,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     if (
       domain.kind === 'H' && domain.colorSym
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
-      && tier === 0
+      && fullGrids(tier)
     ) return Math.max(1024, base);
     if (
       ((domain.kind === 'H' && ((chart === 'uhp' && lastCanvasW >= 1200 && lastCanvasH >= 1000) || (chart === 'disc' && ((dyeOnlyNow && Math.min(lastCanvasW, lastCanvasH) >= 1000) || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))))
@@ -818,7 +889,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       domain.kind === 'H' && chart === 'disc' && !isPhone && isTouch && tier <= 1
       && Math.min(lastCanvasW, lastCanvasH) >= 950 && Math.max(domHx, domHy) >= 0.55
     ) return Math.max(1024, base);
-    if (domain.kind === 'H' && chart === 'klein' && isPhone && tier === 0) return Math.max(512, base);
+    if (domain.kind === 'H' && chart === 'klein' && isPhone && fullGrids(tier)) return Math.max(512, base);
     if (
       domain.kind === 'E' && !domain.frieze && !domain.rosette && chart === 'plane'
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
@@ -869,8 +940,11 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       curlP = vorticityP = divP = clearP = pressureP = gradSubP = advectVelP = advectDyeP = macCormackDyeP = seepDyeP = null;
       displayHP = displayHFastP = bakeDisplayUvP = displayCachedHP = displayEP = flowFluidHP = flowPlaneFastP = null;
       velFbo = dyeFbo = dyeTmpFbo = pressureFbo = divFbo = curlFbo = foldSimFbo = foldDyeFbo = null;
+      inkHP = inkEP = inkGL = null;
+      inkFailed = false;
       if (holdGL) holdGL.lost();
       veil.lost();
+      holdProgs.flat = holdProgs.table = holdProgs.plane = null;
       curShutScale = 1.0;
       activeMovingTouch = false;
       gpuHotCoolFrames = 0;
@@ -1006,7 +1080,12 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       ['bakeFoldP', (p) => { bakeFoldP = p; }, [QUAD_VS, BAKE_FOLD_LUT_FS, { wall: true }], 0],
       ['remapP', (p) => { remapP = p; }, [QUAD_VS, REMAP_FS, { wall: true }], 1],
       ['batchSplatVelP', (p) => { batchSplatVelP = p; }, [QUAD_VS, BATCH_SPLAT_VEL_FS, { splat: true }], 0],
-      ['batchSplatDyeP', (p) => { batchSplatDyeP = p; }, [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true }], 0],
+      ...(inkTilesOn()
+        ? [
+          ['inkHP', (p) => { inkHP = bindInkBlock(gl, p); }, INK_SPECS.inkHP, 2],
+          ['inkEP', (p) => { inkEP = bindInkBlock(gl, p); }, INK_SPECS.inkEP, 3],
+        ]
+        : [['batchSplatDyeP', (p) => { batchSplatDyeP = p; }, [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true }], 0]]),
       ['syncVelP', (p) => { syncVelP = p; }, [QUAD_VS, SYNC_VEL_FS], 0],
       ['curlP', (p) => { curlP = p; }, [QUAD_VS, CURL_FS], 0],
       ['vorticityP', (p) => { vorticityP = p; }, [QUAD_VS, VORTICITY_FS], 0],
@@ -1023,26 +1102,29 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       ['displayEP', (p) => { displayEP = p; }, [DISPLAY_VS, DISPLAY_E_FS], 3],
     ];
     if (hasParallelCompile) {
-      const staged = coreTable.map((e) => stageProgramSpec(e[2]));
-      const isE = kindHint === 'E';
+      // (the first picture waits for its own programs alone: the other geometry's, and the one that carries the ink
+      // over when a shape is changed, are begun when it has been drawn)
+      const isE = kindHint === 'E', later = (grp) => grp === 1 || (isE ? grp === 2 : grp === 3);
+      const now = coreTable.filter((e) => !later(e[3])), staged = now.map((e) => stageProgramSpec(e[2]));
       try {
         for (let i = 0; i < staged.length; i++) {
-          const [key, assign, , grp] = coreTable[i];
-          const defer = grp === 1 || (isE ? grp === 2 : grp === 3);
-          if (defer) corePending.push({ key, st: staged[i], assign });
-          else assign(finalizeStagedProgram(staged[i]));
+          if (!INK_SPECS[now[i][0]]) now[i][1](finalizeStagedProgram(staged[i]));
+          else if (!takeStagedItem(staged[i], now[i][1])) inkFailed = true;
         }
       } catch (err) {
         cleanupStagedPrograms(staged);
-        corePending.length = 0;
         throw err;
+      }
+      for (const [key, assign, spec, grp] of coreTable) {
+        if (later(grp)) corePending.push({ key, spec, assign, st: null, kind: grp === 2 ? 'H' : grp === 3 ? 'E' : '' });
       }
       if (isE) stageFlowPlaneFastP();
       const skipLowExtras = (gpuClass === 'mobile_low' || glGpuClass === 'mobile_low') && flag('perf.governor') === true;
       if (flag('fluid.bloom') && !skipLowExtras) ensureBloomPass();
     } else {
-      const compiled = compileProgramBatch(coreTable.map((e) => e[2]));
-      for (let i = 0; i < compiled.length; i++) coreTable[i][1](compiled[i]);
+      const core = coreTable.filter((e) => !INK_SPECS[e[0]]), compiled = compileProgramBatch(core.map((e) => e[2]));
+      for (let i = 0; i < compiled.length; i++) core[i][1](compiled[i]);
+      if (inkTilesOn()) ensureInkP(kindHint);
     }
 
     const skipSparks = (gpuClass === 'mobile_low' || glGpuClass === 'mobile_low') && flag('perf.governor') === true;
@@ -1435,7 +1517,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get currentDomain() { return currentDomain; }, get domainSeq() { return domainSeq; },
     get renderCount() { return renderCount; }, get rendersSinceDomain() { return rendersSinceDomain; },
     get activeMovingTouch() { return activeMovingTouch; }, get gpuHot() { return gpuHot; },
-    get curShutScale() { return curShutScale; }, get lastRenderChart() { return lastRenderChart; },
+    get curShutScale() { return curShutScale; }, set curShutScale(v) { curShutScale = v; }, get lastRenderChart() { return lastRenderChart; },
     get lastCanvasW() { return lastCanvasW; }, get lastCanvasH() { return lastCanvasH; },
     get lastShut() { return lastShut; },
     get simTime() { return simTime; }, set simTime(v) { simTime = v; },
@@ -1458,7 +1540,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get sphereGL() { return sphereGL; }, get cuspGL() { return cuspGL; }, veil,
     get zoomGL() { return zoomGL; }, get hypZoomGL() { return hypZoomGL; }, get sphereZoomGL() { return sphereZoomGL; },
     get remapP() { return remapP; }, get bakeFoldP() { return bakeFoldP; },
-    get batchSplatVelP() { return batchSplatVelP; }, get batchSplatDyeP() { return batchSplatDyeP; },
+    get batchSplatVelP() { return batchSplatVelP; }, get batchSplatDyeP() { return ensureBatchSplatDyeP(); },
+    get ink() { return ensureInkGL(); }, ensureInkP,
     get syncVelP() { return syncVelP; }, get curlP() { return curlP; }, get vorticityP() { return vorticityP; },
     get divP() { return divP; }, get pressureP() { return pressureP; }, get gradSubP() { return gradSubP; },
     get advectVelP() { return advectVelP; }, get advectDyeP() { return advectDyeP; }, get macCormackDyeP() { return macCormackDyeP; },
@@ -1559,6 +1642,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         }
         domCx = prevCx; domCy = prevCy; domHx = prevHx; domHy = prevHy;
         if (!ensure2DResources(domain.kind)) return;
+        if (corePending.length) stageCorePending(domain.kind);
         if (domain.kind === 'E' && hasParallelCompile) stageFlowPlaneFastP();
         setSimGrid(wantSimRes, canPreserveH || canPreserveE);
         setDyeGrid(wantDyeRes, canPreserveH || canPreserveE);
@@ -1884,11 +1968,15 @@ export function createFluidGL(overlayCanvas, opts = {}) {
           const diff = target - curShutScale;
           return Math.abs(diff) <= 0.02 ? target : curShutScale + 0.35 * diff;
         };
-        if (wideTabletUhpShut) {
-          curShutScale = easeShut(0.68);
+        // (a part of the size only under a smear that hides it: the drawing finds the smear, and says how large,
+        // fluid-quality.js movingScale. A tablet of the strongest class gives up none of it but in the wide half-plane)
+        const leastShutScale = wideTabletUhpShut ? 0.68
+          : (activeMovingTouch && currentDomain.kind === 'H' && !isPhone && tierR >= 1 && gpuClassNow !== 'tablet_high' ? 0.75 : 1);
+        if (leastShutScale < 1) {
+          if (!useFastShutter) curShutScale = 1.0;
         } else if (activeMovingTouch && currentDomain.kind === 'H') {
           curShutScale = !isPhone
-            ? (tierR >= 1 ? 0.75 : 1.0)
+            ? 1.0
             : easeShut(mAlphaR <= 0.15 ? 1.0 : Math.max(0.67, 1.0 - 0.33 * Math.min(1, (mAlphaR - 0.15) / 0.55)));
         } else if (shut && (currentDomain.kind === 'H' || currentDomain.kind === 'S') && wPx * hPx > 1.35e6 && mAlphaR > 0.20) {
           curShutScale = easeShut(Math.max(0.78, 1.0 - 0.22 * Math.min(1, (mAlphaR - 0.20) / 0.35)));
@@ -1929,7 +2017,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         renderFrame.shut = shut; renderFrame.nTaps = nTaps; renderFrame.shutOpen = shutOpen; renderFrame.shutStep = shutStep;
         renderFrame.turnVal = turnVal; renderFrame.mAlphaR = mAlphaR; renderFrame.fastTouchShut = fastTouchShut;
         renderFrame.shutFilter = shutFilter; renderFrame.bloomLevels = bloomLevels;
-        renderFrame.cuspCadenceR = cuspCadenceR; renderFrame.baseShutScale = baseShutScale;
+        renderFrame.cuspCadenceR = cuspCadenceR; renderFrame.baseShutScale = baseShutScale; renderFrame.leastShutScale = leastShutScale;
         if (kindNow === 'S') return renderSphericalBranch(ctx, renderFrame);
 
         renderOut.fidelityPpt = renderOut.fidelityCenterPpt = renderOut.fidelityWorstPpt = 1.0;

@@ -30,6 +30,8 @@ export const ROSETTE_INK_OUT = 0.035;
 export const sparkLifePart = (i) => 0.55 + 0.9 * ((i * 0.6180339887) % 1);
 /** The sparks' look as the engine opens with it (setSparkLook says what each number is). */
 export const SPARK_LOOK = { life: 1.6, tau: 0.25, size: 1, trail: 0.7, halo: 0.2, show: 1 };
+/** How long the sparks take to leave the picture when the quality takes them out, and to come back with it (s). */
+export const SPARK_LEAVE = 0.6;
 
 export const SPARK_ROW = SPARK_N + SPECK_N;
 /** The specks as the engine opens: none (the page asks for them in the Jets; setSpecks says what each number is). */
@@ -64,6 +66,10 @@ export function createSparkSystem(deps) {
   let sparkTrail = SPARK_LOOK.trail;
   let sparkHalo = SPARK_LOOK.halo;
   let sparkShow = true;
+  // How much of the sparks the picture shows: all of it, but while a lower quality takes them out or a higher one gives
+  // them back. They are the fine detail of the Jets: taken out in one frame the picture was a quarter softer at once, in
+  // the middle of a slow drag on a phone ("Maybe the quality should drop gradually", Fri 11 Dec 2026, 17:57).
+  let shown = 1;
   const sparkDeath = new Float64Array(SPARK_N);
   const sparkNewBuf = new Float32Array(SPARK_N * 4);
   const sparkKickBuf = new Float32Array(SPARK_EMITTERS);
@@ -218,8 +224,17 @@ export function createSparkSystem(deps) {
     sparkGlowUntil = sparkAliveUntil + 0.6;
   }
 
-  function step(dt) {
+  /** The step of a quality that has no sparks: what is seen of them fades, and then nothing of them is worked out. */
+  function leave(dt) {
+    if (sparkLit && shown > 0) step(dt, 0);
+    if (sparkLit && shown > 0) return;
+    if (sparkLit || shown > 0) kill();
+    shown = 0;
+  }
+
+  function step(dt, to = 1) {
     if (!sparkOk) return;
+    shown = to > shown ? Math.min(to, shown + dt / SPARK_LEAVE) : Math.max(to, shown - dt / SPARK_LEAVE);
     const gl = deps.getGl();
     const simTime = deps.getSimTime();
     const currentDomain = deps.getDomain();
@@ -318,6 +333,7 @@ export function createSparkSystem(deps) {
     gl.uniform1i(p.u.uDye, deps.getDyeRead().attach(0));
     gl.uniform1i(p.u.uSpark, sparkInkFbo.attach(1));
     gl.uniform1i(p.u.uFoldDye, deps.attachFoldDye(2));
+    gl.uniform1f(p.u.uShown, shown);
     deps.blit(litFbo.fbo, DYE_RES, DYE_RES);
     sparkLit = true;
   }
@@ -510,6 +526,7 @@ export function createSparkSystem(deps) {
     inkWipe,
     spawn,
     step,
+    leave,
     count,
     setSparkLook,
     setSpecks,

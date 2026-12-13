@@ -334,6 +334,7 @@ uniform sampler2D uDye;
 uniform sampler2D uSpark;
 uniform sampler2D uFoldDye;
 uniform vec3 uRosette;
+uniform float uShown;
 out vec4 o;` + COLOR_TWIST_GLSL + `
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
@@ -342,7 +343,7 @@ void main() {
   vec4 s = f.z > 0.5 ? texelFetch(uSpark, ij, 0) : textureLod(uSpark, f.xy, 0.0);
   if (uColorSym != 0 && f.z <= 0.5) s.rgb = inkTwist(s.rgb, foldCode(f));
   if (uRosette.x > 0.0 && length((vec2(ij) + 0.5) / vec2(textureSize(uDye, 0)) - 0.5) >= uRosette.x) s = vec4(0.0);
-  s = clamp(s, vec4(0.0), vec4(1.0));
+  s = clamp(s, vec4(0.0), vec4(1.0)) * uShown;
   o = vec4(d.rgb * (1.0 - s.a) + s.rgb, d.a + (1.0 - d.a) * s.a);
 }`;
 

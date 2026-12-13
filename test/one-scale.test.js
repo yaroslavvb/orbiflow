@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { ONE_SCALE, MULTISCALE_DEFAULT } from '../src/fluid-quality.js';
 import { buildSampleCrispGLSL, buildDyeAnchorBlock } from '../src/fluid-zoom-core.js';
 import { createFluidGL } from '../src/fluid-gl.js';
+import { HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { buildFluidDomain, picToDomMatrix, starterSplats } from '../src/fluid-domain.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
@@ -155,7 +156,7 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
       if (src.includes('uDyeHat') && src.includes('lamHUv')) progTag.set(p, 'HYP_ZOOM_MACCORMACK_DYE_FS');
       else if (src.includes('uAnchorParent') && src.includes('lamHUv')) progTag.set(p, 'HYP_ZOOM_ADVECT_DYE_FS');
       else if (src.includes('hSymCurlFast') && src.includes('uParentVel')) progTag.set(p, 'HYP_ZOOM_VORTICITY_CASCADE_FS');
-      else if (src.includes('uSplatQR') && src.includes('uPktColor')) progTag.set(p, 'HYP_ZOOM_SPLAT_DYE_FS');
+      else if (src === HYP_ZOOM_INK_SHADERS.HYP_ZOOM_INK_FS) progTag.set(p, 'HYP_ZOOM_INK_FS');
     },
     linkProgram: (p) => { p.uniforms = [...new Set(p.uniforms)]; uniformNames.set(p, p.uniforms); },
     getProgramParameter: (p, pname) => (pname === 0x8b82 ? true : pname === 0x8b86 ? (uniformNames.get(p) || []).length : 0),
@@ -195,7 +196,7 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     blendColor: () => {},
     drawArrays: () => {
       if (curTag) drawsByTag.set(curTag, (drawsByTag.get(curTag) || 0) + 1);
-      if (curTag === 'HYP_ZOOM_SPLAT_DYE_FS') splatViewports.push(lastVpW);
+      if (curTag === 'HYP_ZOOM_INK_FS') splatViewports.push(lastVpW);
     },
     uniform1i: () => {}, uniform1iv: () => {}, uniform1f: () => {}, uniform1fv: () => {},
     uniform2f: () => {}, uniform3f: () => {}, uniform4f: () => {},

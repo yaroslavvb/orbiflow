@@ -145,7 +145,11 @@ export function tierPreset(tier, { baseIters = 14, isPhone = false } = {}) {
       'fluid.drsScale': 1,
       'fluid.displayFilter': t2 ? 'bilinear' : 'catmull',
       'fluid.cuspCadence': t2 ? 'zoom' : 'half',
-      'chain.blurPasses': 1,
+      // (fewer taps, in two passes as at tier 0: 8 and 9 of them lay 72 moments at equal distances over the step, 6
+      // and 7 lay 42. One pass laid 8 or 6: that many copies of the picture, in the middle of the scroll that the
+      // quality dropped in. His note of Fri 11 Dec 2026, 17:57: "When the quality setting drops, and the meter flags
+      // ghosting, well, this should be fixed")
+      'chain.blurPasses': 2,
       'chain.blurTaps': t2 ? 6 : 8,
       'gl3.meshLod': 'coarse',
     };

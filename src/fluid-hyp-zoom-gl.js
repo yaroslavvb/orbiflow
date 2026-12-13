@@ -9,6 +9,9 @@ import { ONE_SCALE } from './fluid-quality.js';
 import { packHypWallBuf } from './fluid-gl-programs.js';
 import { isPureCuspWell } from './fluid-gl-cusps.js';
 import {
+  INK_TILE_VS_GLSL, INK_FS_HEAD, H_NEAR_GLSL, inkLoopGLSL, createZoomInk,
+} from './fluid-gl-ink.js';
+import {
   QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL, buildSampleCrispGLSL,
   buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
   createSquareFbo, createNearestDataTex, createZoomRuntime, createZoomState,
@@ -362,6 +365,58 @@ export const HYP_ZOOM_SPLAT_SHADERS = Object.freeze({
   HYP_ZOOM_SPLAT_DYE_FS,
 });
 
+// The ink of a step in the child's window, laid only where it falls (fluid-gl-ink.js). The window is the plane about
+// the camera, and the copies of a spot are those about the piece, so that every place of the window is brought home
+// first. The passes brought home each texel of the window, twelve spots at a time. Here the corner of a tile brings
+// home its middle, and keeps the element that did it: where the whole tile comes home by that element its texels are
+// taken there by one product, and only the tiles over a wall fold each texel for itself.
+const HYP_ZOOM_INK_VS = GLSL_HDR + INK_TILE_VS_GLSL + `
+${H_WALL_UNIFORMS}uniform float uHalfR;
+flat out mat3 vHome;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + H_NEAR_GLSL + `
+void main() {
+  vec2 lo, hi;
+  tileTexels(lo, hi);
+  float res = float(uRes);
+  vec2 z = inDisc(uvToZ(0.5 * (lo + hi) / res, uHalfR));
+  float circle = 0.0, rim = 0.0;
+  for (int k = 0; k < 4; k++) {
+    vec2 c = uvToZ(vec2((k & 1) == 0 ? lo.x - 0.5 : hi.x + 0.5, (k & 2) == 0 ? lo.y - 0.5 : hi.y + 0.5) / res, uHalfR);
+    rim = max(rim, dot(c, c));
+    circle = max(circle, spread(z, inDisc(c)));
+  }
+  vec3 q; mat3 home; float flip, inside;
+  foldHypDomain(uMNow * fromDisc(z), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, true, q, home, flip, inside);
+  vHome = home * uMNow;
+  bool overWall = inside <= sqrt(circle * (circle + 2.0)) * 1.02 + 1e-4;
+  if (!overWall) nameNearH(q, circle, 0.85 * (2.0 * uHalfR / res) * (2.0 / max(0.08, 1.0 - rim)));
+  placeCorner(lo, hi, overWall);
+}`;
+
+const HYP_ZOOM_INK_FS = INK_FS_HEAD + `
+${H_WALL_UNIFORMS}uniform float uHalfR;
+flat in mat3 vHome;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + `
+void main() {
+  vec2 z = uvToZ(gl_FragCoord.xy / float(uRes), uHalfR);
+  if (dot(z, z) >= 0.996) { o = vec4(0.0); return; }
+  vec3 q;
+  if (vAll != 0) {
+    mat3 m; float d, e;
+    foldHypDomain(uMNow * fromDisc(z), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, false, false, q, m, d, e);
+  } else {
+    q = vHome * fromDisc(z);
+    q.z = sqrt(1.0 + dot(q.xy, q.xy));
+  }
+  float minR = 0.85 * (2.0 * uHalfR / float(uRes)) * lamHZ(z);` + inkLoopGLSL({
+  arg: '2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0) * r2Inv',
+  lay: '          cur = zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
+}) + `
+  o = cur;
+}`;
+const HYP_ZOOM_INK = { vs: HYP_ZOOM_INK_VS, fs: HYP_ZOOM_INK_FS };
+export const HYP_ZOOM_INK_SHADERS = Object.freeze({ HYP_ZOOM_INK_VS, HYP_ZOOM_INK_FS });
+
 const SPLAT_BLIT_FS = GLSL_HDR + `
 uniform sampler2D uSrc;
 uniform vec2 uDstInv;
@@ -458,8 +513,10 @@ export function createFluidHypZoomGL(
   const IDENTITY_COL3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
   const progs = {};
-  let splatVelP = null;
-  let splatDyeP = null;
+  const splats = createZoomInk(gl, {
+    tiles: HYP_ZOOM_INK,
+    passes: BASE_DYE_RES > 1024 ? [HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS] : [HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS],
+  });
   let splatBlitP = null;
   let parentDyeAnchorFbo = null;
   let splatTmpFbo = null;
@@ -471,16 +528,10 @@ export function createFluidHypZoomGL(
       HYP_ZOOM_SHIFT_INIT_FS, HYP_ZOOM_CURL_FS, HYP_ZOOM_VORTICITY_CASCADE_FS, HYP_ZOOM_DIV_FS,
       HYP_ZOOM_PRESSURE_FS, HYP_ZOOM_GRAD_SUB_FS, HYP_ZOOM_ADVECT_VEL_FS, HYP_ZOOM_ADVECT_DYE_FS, HYP_ZOOM_MACCORMACK_DYE_FS,
     ],
-    getSplatFsList: () => (BASE_DYE_RES > 1024 ? [HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS] : [HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS]),
     simRes: SIM_RES, dyeRes: BASE_DYE_RES, velFmt, dyeFmt, scalarFmt, emptyVao, perf, staggered,
     splatBudget: 3, queueSplatEarly: true,
     onAssignCore: (c) => assignZoomCoreProgs(progs, c),
-    onAssignSplat: (idx, compiled) => {
-      if (idx === 0) splatVelP = compiled;
-      else if (idx === 1) splatDyeP = compiled;
-      else splatBlitP = compiled;
-    },
-    onSplatReady: () => !!(splatVelP && splatDyeP && (BASE_DYE_RES <= 1024 || splatBlitP)),
+    ...splats.list,
     onAllocateExtraFbos: () => {
       parentDyeAnchorFbo = createSquareFbo(gl, anchorRes, dyeFmt);
       if (BASE_DYE_RES > 1024 && !splatTmpFbo) splatTmpFbo = createSquareFbo(gl, 512, dyeFmt, gl.LINEAR);
@@ -488,6 +539,7 @@ export function createFluidHypZoomGL(
       return { fbos: [parentDyeAnchorFbo, splatTmpFbo].filter(Boolean), textures: [wallTex] };
     },
   });
+  splats.setRuntime(rt);
 
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.002 });
   let curHalfR = 0, curM = I3.slice(), curMDet = 1, curCinv = I3.slice();
@@ -502,6 +554,13 @@ export function createFluidHypZoomGL(
   let stillFrames = 0, deepRest1024 = false, anchorDirty = true, anchorTick = 0;
   const ANCHOR_RATE = 0.85, ANCHOR_LOCK = 2.6, PARENT_CRISP = 0.45;
   const parentCrispNow = () => (multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
+
+  /** The window of the tiles' ink: the camera, how far it sees, and the walls by which a place comes home. */
+  function setInkWindow(u) {
+    bindDomainUniforms(u, 0);
+    gl.uniform1f(u.uHalfR, curHalfR);
+    gl.uniformMatrix3fv(u.uMNow, false, toColMajor3(curM, mat3Scratch));
+  }
 
   function ensureHiResSplatHelper() {
     if (splatBlitP && splatTmpFbo) return true;
@@ -588,13 +647,15 @@ export function createFluidHypZoomGL(
     ...baseMethods,
     get dyeRes() { return DYE_RES; },
     pressureIters: PRESSURE_ITERS,
-    isSplatReady: () => !!(splatVelP && splatDyeP),
+    isSplatReady: splats.ready,
     setTuning(t = null) {
       baseMethods.setTuning(t);
       if (t) { if (typeof t.multiscale === 'boolean') multiscale = t.multiscale; }
     },
     isMultiscale: () => multiscale,
     halfR: () => curHalfR,
+    /** The least radius that a texel of the window gives a spot, at the window's corner. */
+    leastInk: () => (curHalfR > 0 ? 0.85 * (2 * curHalfR / DYE_RES) * (2 / Math.max(0.08, 1 - 2 * curHalfR * curHalfR)) : 0),
     childInvC: () => curCinv,
     effectivePpt(Rpx, dpr = 1) {
       if (!rt.isReady() || !st.active || !st.valid || !(curHalfR > 0) || !(Rpx > 0)) return 0;
@@ -605,7 +666,13 @@ export function createFluidHypZoomGL(
       if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
       const cusps = opts && Array.isArray(opts.cusps) && opts.cusps.length > 0 ? opts.cusps : null;
       const dyeOnly = !!(opts && opts.dyeOnly);
-      if (!rt.ensureSplatProgs()) return false;
+      const tiles = opts && opts.ink && !multiscale ? splats.tiles() : false;
+      if (tiles === null) return false;
+      if (tiles) return splats.lay(tiles, opts.ink, rt.getFbos().dye.read.fbo, DYE_RES, setInkWindow);
+      const passes = splats.passes();
+      if (!passes) return false;
+      const [splatVelP, splatDyeP] = passes;
+      if (!splatBlitP && passes[2]) splatBlitP = passes[2];
       rt.setPassState();
       const { vel, dye } = rt.getFbos();
       const mNowCol = toColMajor3(curM, mat3Scratch);
@@ -878,8 +945,8 @@ export function createFluidHypZoomGL(
     dispose() {
       if (pendingBlitItem) { cleanupStagedPrograms(gl, [pendingBlitItem]); pendingBlitItem = null; }
       if (lazySplatTmpFbo) { deleteFbo(gl, lazySplatTmpFbo); lazySplatTmpFbo = null; }
-      rt.dispose([splatVelP, splatDyeP, splatBlitP]);
-      splatVelP = splatDyeP = splatBlitP = null;
+      rt.dispose([...new Set([...splats.take(), splatBlitP])]);
+      splatBlitP = null;
       parentDyeAnchorFbo = splatTmpFbo = wallTex = null;
       baseMethods.invalidate();
     },

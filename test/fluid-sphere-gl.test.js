@@ -771,6 +771,27 @@ test('PEIRCE_LUT_GLSL, createPeirceLut caching/lazy Peirce init, and 512x512 FP1
   assert.equal(createPeirceLut(glNoFloat), null);
 });
 
+// The first drag on a tablet brings tier 1 (page-loop.js, hardMotion): "When the quality setting drops, and the meter
+// flags ghosting, well, this should be fixed. Maybe the quality should drop gradually" (Fri 11 Dec 2026, 17:57).
+test('a globe that stands or goes slowly takes every step of its flow at tier 1 on a tablet and a strong desktop; one that goes fast, and a phone, every second', () => {
+  const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 0, maxColorAttachments: 0 });
+  const solver = createSphereFluidGL(gl, { isPhone: false, gpuClass: 'tablet_high' });
+  solver.setDomain(buildFluidDomain(makeModel(parseSignature('332'))), { preserve: false });
+  const steps = (opts) => {
+    let n = 0;
+    for (let i = 0; i < 8; i++) { stats.drawsByProgram.clear(); solver.step({ dt: 1 / 60, ...opts }); if (stats.drawsByProgram.size) n++; }
+    solver.step({ dt: 1 / 60, tier: 0, gpuClass: 'desktop_high' });             // (and the count of the halved cadence begins again)
+    return n;
+  };
+  for (const gpuClass of ['tablet_high', 'desktop_high']) {
+    for (const motionAlpha of [0, 0.1, 0.27]) assert.equal(steps({ tier: 1, gpuClass, motionAlpha }), 8, `${gpuClass} at tier 1, motion ${motionAlpha}`);
+    assert.equal(steps({ tier: 1, gpuClass, motionAlpha: 0.8 }), 4, `${gpuClass} at tier 1, a fast turn`);
+    assert.equal(steps({ tier: 2, gpuClass, motionAlpha: 0 }), 4, `${gpuClass} at tier 2`);
+  }
+  assert.equal(steps({ tier: 1, gpuClass: 'mobile_mid', motionAlpha: 0 }), 4, 'a phone at tier 1');
+  solver.destroy();
+});
+
 test('sphere fluid motion surrogate: dyeTex, highResTouch iters, half-cadence step, and 2-pass SO(3) tent blur', () => {
   // 1. highResTouch (> 2 MP touch tablet) uses 10 default pressure iters instead of 14
   {
@@ -913,6 +934,18 @@ test('sphere fluid warmStep compiles TENT_PASS1_FS + TENT_PASS2_FS non-blockingl
     tier: 0,
   }), true);
   assert.equal(stats.programsCompiled, progsBeforeRender, 'first tent drag compiles 0 new programs after warmStep');
+
+  // Then the hand's program ("Time + Color"), asked for and left to the card: an offset put on a generator finds it made
+  compileDone = false;
+  const linksBeforeHand = linkQueries;
+  assert.equal(solver.warmStep(1), false);
+  assert.equal(solver.warmStep(1), false);
+  assert.equal(stats.programsCompiled, progsBeforeRender + 1);
+  assert.equal(linkQueries, linksBeforeHand, 'and never waited for');
+  compileDone = true;
+  assert.equal(solver.warmStep(1), true);
+  assert.equal(solver.warmStep(1), true);
+  assert.equal(stats.programsCompiled, progsBeforeRender + 1);
 
   solver.destroy();
   assert.equal(stats.deletedPrograms, stats.programsCompiled);
