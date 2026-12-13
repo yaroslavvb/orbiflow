@@ -8,7 +8,7 @@
 
 import { HOME_EYE, layRound } from './round-plate.js';
 import { MOUTH_AT, MOUTH_HALF, HORN_SLOPE, arcSides, hornsOf, openLayout, plateSheet, roundAbout } from './open-end.js';
-import { BAND_TOOTH, tubeTips } from './rim.js';
+import { BAND_TOOTH, skirtOf, tubeTips } from './rim.js';
 
 export const Q2 = 0.5, GAP = 0.17;
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
@@ -1447,7 +1447,9 @@ export function poseFrameInput(L, view) {
   for (const p of out) {
     if (p.shape === 'plate' && p.plate) {
       // (a plate with a corner at infinity reaches further one way than another: framed by what there is of it)
-      const pl = p.plate, rd = pl.horns.length ? roundAbout([...pl.horns.map((h) => [...h.tip, 0.1]), ...pl.cornerPts.map((q) => [q.u, q.v, 0.16]), ...pl.contour.filter((q, i) => i % 4 === 0).map((q) => [q.u, q.v, 0.12])]) : null;
+      // (and its half funnels' lips, which stand out past its sides: the lower one of ∗∞|∗|∗ lay at the edge of the picture)
+      const lips = (hf) => [-1, 1].map((x) => { const { long, at } = skirtOf(hf), out = hf.R_hf + long, s = x * at(1); return [out * hf.rHat[0] + s * hf.tHat[0], out * hf.rHat[1] + s * hf.tHat[1], 0.16]; });
+      const pl = p.plate, rd = pl.horns.length ? roundAbout([...pl.horns.map((h) => [...h.tip, 0.1]), ...pl.cornerPts.map((q) => [q.u, q.v, 0.16]), ...pl.contour.filter((q, i) => i % 4 === 0).map((q) => [q.u, q.v, 0.12]), ...pl.halfFunnels.flatMap(lips)]) : null;
       if (rd) { blobs.push([V.add(p.c, plateToWorld(rd.u, rd.v)), rd.r, p.id]); for (const ic of pl.interiorCones) blobs.push([ic.tip, 0.24, p.id]); continue; }
       blobs.push([p.c, p.R + 0.12, p.id]);
       for (const ic of p.plate.interiorCones) blobs.push([ic.tip, 0.24, p.id]);

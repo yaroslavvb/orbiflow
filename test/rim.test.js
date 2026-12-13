@@ -10,6 +10,7 @@ import { buildExtendedMesh, CORNER_BEAD } from '../src/gl3-mesh.js';
 import { HORN_LEN, HORN_SLOPE, HORN_GAP } from '../src/open-end.js';
 import { CUP_TOOTH, TUBE_TOOTH, BAND_TOOTH, rimOf, endRows, cupOf, tubeRims, tubeTips, tubePlace, bandRim, bandPoint, columnsFor, cornerSpots, cornerFeats } from '../src/rim.js';
 import { makeModel, parseSignature, cutsOf, piecesOf, featuresOf } from '../src/model.js';
+import { nudgeIn } from '../src/gl3.js';
 import { hiddenBehind } from '../src/vendor/zipper/render3d.js';
 import { precoded } from '../tools/jets-list.mjs';
 
@@ -162,6 +163,14 @@ test('a corner at infinity that is a feature of its own is told once, where its 
     if (got.length) { surfaces++; ends += got.length; }
   }
   assert.ok(surfaces >= 20 && ends >= 34, `${ends} ends on ${surfaces} surfaces`);
+});
+
+test('a name at the edge of the picture stands inside it, moved by a few px at the most, and goes over the edge with its place without a jump', () => {
+  const half = 12, size = 400, at = (x) => x + nudgeIn(x, half, size);
+  for (const x of [13, 200, 387]) assert.equal(nudgeIn(x, half, size), 0, `${x}: whole already`);
+  for (const x of [-1, 2, 8, 12, 388, 395, 401]) assert.ok(at(x) >= half && at(x) <= size - half, `${x}: at ${at(x)} it is whole in the picture`);
+  assert.ok(at(-40) < -half && at(440) > size + half, 'one far out stays out');
+  for (let x = -60; x < 460; x += 0.5) assert.ok(at(x + 0.5) - at(x) >= 0 && at(x + 0.5) - at(x) <= 0.5 + 1e-9, `${x}: it moves as its place does, or stands`);
 });
 
 /** A camera at `eye` that looks at the middle: the matrix hiddenBehind takes, columns first. */

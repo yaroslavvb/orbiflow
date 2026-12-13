@@ -261,7 +261,10 @@ export function createBlur3(gl, compile, opts = {}) {
       // (added to the sum: the first laid down as it is, the rest on top; B.begin already set viewport to B.mw x B.mh)
       gl.bindFramebuffer(gl.FRAMEBUFFER, sumFbo);
       gl.disable(gl.DEPTH_TEST);
-      if (k > 0) { gl.enable(gl.BLEND); if (k === 1) gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
+      // (by a blend that is asked for each time: the moment drawn just before may have had one of its own. Asked for once,
+      // at the second moment, it was lost to the fading ends of ∗∞∞∞ at the third, which then took the place of the sum:
+      // on a fast turn the figure was a sixth as bright as at rest)
+      if (k > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND);
       gl.bindTexture(gl.TEXTURE_2D, little);
       gl.useProgram(adder.p); gl.bindVertexArray(tri);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

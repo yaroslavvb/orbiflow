@@ -145,8 +145,14 @@ export const MARK_SMEAR_MIN = 1.5, MARK_SIZE = 13, MARK_FAINTEST = 0.16;
  *  "crystallographic generator symbols right now are too prominent, maybe make them a little smaller or faded". They have
  *  been of 13 px since, in a gray of half strength, and since Sat 12 Dec in their features' colours (page.css, .fig-mark),
  *  which stand out from the ground about as much as that gray did: 2.3 to 7.8 to 1 by day, where it had 3.3, and 2.4 to
- *  8.2 by night, where it had 4.7. */
+ *  8.3 by night, where it had 4.7 (the first eight colours; a ninth feature's, an indigo, has 1.5 by night). */
 const MARK_R = 6;
+/** A mark or a name whose place is so near the edge of the picture that the edge would cut it off stands further in, by
+ *  so many css px at the most (at the phone's size the name past the upper end of ∗∞∞∞∞∞∞ was cut off by the top of its
+ *  box). One whose place is further out than that goes out with it, as ever. */
+const MARK_NUDGE = 14;
+/** How far that is: for a place `x` of a thing `half` to either side of it, in a picture `size` wide. */
+export const nudgeIn = (x, half, size) => Math.max(-MARK_NUDGE, Math.min(MARK_NUDGE, x < half + 1 ? half + 1 - x : x > size - half - 1 ? size - half - 1 - x : 0));
 
 export function computeMeshSanity(verts, vertCount, idx, idxCount, pose = null) {
   let nonFiniteVerts = 0;
@@ -913,8 +919,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         c.rgb24 = rgb24;
         el.style.color = rgb24 < 0 ? '' : `rgb(${(rgb24 >> 16) & 255},${(rgb24 >> 8) & 255},${rgb24 & 255})`;
       }
+      const inX = nudgeIn(q.x, c.estW / 2, rectW), inY = nudgeIn(q.y, c.estH / 2, rectH);
+      q.x += inX; q.y += inY;
       const qx = Math.round(q.x * 4) * 0.25, qy = Math.round(q.y * 4) * 0.25;
       const q0 = smearVP ? projectStart(px, py, pz, _projStart) : null;
+      if (q0) { q0.x += inX; q0.y += inY; }
       const sdx = q0 ? q.x - q0.x : 0, sdy = q0 ? q.y - q0.y : 0, way = q0 ? Math.hypot(sdx, sdy) : 0;
       if (way >= MARK_SMEAR_MIN) {
         // (as wide as the mark, and its name where it has one, is along the way: a mark alone is MARK_SIZE px)

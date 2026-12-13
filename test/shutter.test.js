@@ -2,7 +2,7 @@
 // plus exact group-motion shutter transport (src/fluid-domain.js & src/fluid-loop.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGuard, MOST } from '../src/blur3.js';
+import { createBlur3, createGuard, MOST } from '../src/blur3.js';
 import { makeModel, parseSignature, shift, pan, settle } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, picToDomBefore, picToDomBeforeExact, foldPoint } from '../src/fluid-domain.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
@@ -13,6 +13,26 @@ import { stepSphere, panPeirce } from '../src/sphere.js';
 import { resetFlags } from '../src/flags.js';
 import { so21StepToPSU, eMul, eI } from '../src/vendor/motion/motion-60hz.js';
 import { psuMul } from '../src/vendor/psu.js';
+
+test('the moments of an exposure are added up, whatever blend was used to draw one of them', () => {
+  // (a stand-in for the card that keeps the blend it is told: at each moment the figure is drawn with a blend of its own,
+  // as the fading ends of ∗∞∞∞ are: gl3.js, paint)
+  const state = { on: false, by: null }, sums = [];
+  const gl = new Proxy({ BLEND: 'blend', ONE: 1, ONE_MINUS_SRC_ALPHA: 'over', FRAMEBUFFER_COMPLETE: 7 }, { get: (t, key) => {
+    if (key in t) return t[key];
+    if (key === 'enable' || key === 'disable') return (what) => { if (what === 'blend') state.on = key === 'enable'; };
+    if (key === 'blendFunc') return (a, b) => { state.by = `${a} ${b}`; };
+    if (key === 'drawArrays') return () => sums.push(state.on ? state.by : 'laid down');
+    if (key === 'checkFramebufferStatus') return () => 7;
+    if (key === 'getParameter') return () => 4;
+    return /^[A-Z0-9_]+$/.test(String(key)) ? String(key) : () => ({});
+  } });
+  const B = createBlur3(gl, () => ({ p: {}, u: {} }));
+  B.size(800, 600, 400, 300);
+  assert.ok(B.many, 'moments can be added up here');
+  for (let k = 0; k < MOST; k++) { B.begin(); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.BLEND); gl.disable(gl.BLEND); B.end(k, MOST); }
+  assert.deepEqual(sums, ['laid down', ...new Array(MOST - 1).fill('1 1')]);
+});
 
 test('the guard: nothing is taken away while frames come on time, or late only now and then', () => {
   const G = createGuard();
