@@ -55,6 +55,37 @@ test('dashes go on round a corner, and a circle closes on itself', () => {
   assert.ok(t.at.every(([x, y]) => Math.abs(Math.hypot(x - 300, y - 300) - 200) < 0.75), 'and it lies on the circle');
 });
 
+test('what lies outside the picture is not made, and what shows is the same triangle for triangle', () => {
+  // (Peirce's square over the laptop's window: six in ten of its lines' sides fell outside, and the script paid for them)
+  const W = 400, H = 260, rnd = ((s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; })(7);
+  const ways = Array.from({ length: 60 }, (_, k) => {
+    const pts = []; let x = -300 + 1000 * rnd(), y = -300 + 860 * rnd(), a = 6.28 * rnd();
+    for (let i = 0; i < 40; i++) { pts.push([x, y]); a += 0.5 * (rnd() - 0.5); const l = 2 + 30 * rnd(); x += l * Math.cos(a); y += l * Math.sin(a); }
+    return { pts, closed: k % 3 === 0, dash: [[], [7, 5], [5, 3, 1.5], [9, 4, 2, 4]][k % 4], width: [0.8, 1.3, 4][k % 3], face: k % 10 === 9 };
+  });
+  const paint = (boxed) => {
+    const pen = createInkPen().start(), s = strip();
+    if (boxed) { pen.beginPath(); pen.rect(0, 0, W, H); pen.clip(); }
+    for (const w of ways) {
+      pen.lineWidth = w.width; pen.strokeStyle = pen.fillStyle = '#abcdef'; pen.setLineDash(w.dash); pen.beginPath();
+      if (w.face) { const [x, y] = w.pts[0]; pen.rect(x, y, 30, 20); pen.fill(); continue; }
+      w.pts.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
+      if (w.closed) pen.closePath();
+      pen.stroke();
+    }
+    assert.ok(pen.strips(s.out));
+    // the triangles with a part inside the picture's edge, by their own box
+    const seen = []; let a = null, b = null;
+    for (const p of s.at) { if (p[3]) { a = null; b = p; continue; } if (a) { const q = [a, b, p], xs = q.map((c) => c[0]), ys = q.map((c) => c[1]); if (Math.max(...xs) > 0 && Math.min(...xs) < W && Math.max(...ys) > 0 && Math.min(...ys) < H) seen.push(q.flatMap((c) => [c[0], c[1]])); } a = b; b = p; }
+    return { seen, all: s.at.length };
+  };
+  const whole = paint(false), boxed = paint(true);
+  assert.ok(whole.seen.length > 400, `${whole.seen.length} triangles show`);
+  assert.equal(boxed.seen.length, whole.seen.length);
+  for (const t of whole.seen) assert.ok(boxed.seen.some((u) => u.every((x, i) => Math.abs(x - t[i]) < 0.01)), `the triangle ${t.map((x) => x.toFixed(2)).join(' ')}`);
+  assert.ok(boxed.all < 0.5 * whole.all, `${boxed.all} corners made, where there were ${whole.all}`);
+});
+
 test('a face has its own area and colour, its strength by the alpha that was set, and no more than the clip shows', () => {
   const pen = createInkPen().start(), s = strip();
   pen.fillStyle = 'rgba(255,255,255,0.5)'; pen.globalAlpha = 0.5;

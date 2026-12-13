@@ -170,9 +170,14 @@ export function createInkPen() {
   pen.strips = (out) => {
     let st = { m: [1, 0, 0, 1, 0, 0], dash: [], clip: null, fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, globalAlpha: 1 }, way = [];
     const kept = [];
+    // Whether all of it lies beyond one side of the picture's edge, by `pad` or more: nothing of it shows. Peirce's square is
+    // laid out again and again over the pane, and six in ten of its lines' 12 000 sides fell outside (∗532, his window's size)
+    const beyond = (ax, ay, bx, by, pad) => { const b = st.box; return (ax < b[0] - pad && bx < b[0] - pad) || (ax > b[2] + pad && bx > b[2] + pad) || (ay < b[1] - pad && by < b[1] - pad) || (ay > b[3] + pad && by > b[3] + pad); };
+    const hidden = (xs, ys, pad) => !!st.box && beyond(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), pad);
     const packed = (text) => { const c = inkOf(text); return c ? (c[0] | (c[1] << 8) | (c[2] << 16) | (Math.round(255 * Math.max(0, Math.min(1, c[3] * st.globalAlpha))) << 24)) >>> 0 : null; };
     const face = (s, c) => {
       let { xs, ys } = s;
+      if (xs.length < 64 && hidden(xs, ys, 2)) return true;
       if (st.clip) {
         const [cx, cy, R] = st.clip;
         if (xs.some((x, i) => (x - cx) ** 2 + (ys[i] - cy) ** 2 > R * R)) [xs, ys] = inCircle(xs, ys, st.clip);
@@ -213,11 +218,20 @@ export function createInkPen() {
       const last = whole ? n - 1 : s.closed ? n : n - 1, clip = st.clip;
       let di = 0, left = dash.length ? dash[0] : Infinity, on = true;
       if (whole) { for (let i = 0; i < n; i++) { X.push(s.xs[i]); Y.push(s.ys[i]); } line(true, half, c); return; }
+      // (the sides outside the picture, but for the one before and the one after what shows, which its corners are cut by)
+      const pad = 4 * half + 2, side = (i) => { const j = i + 1 < n ? i + 1 : 0; return beyond(s.xs[i], s.ys[i], s.xs[j], s.ys[j], pad); };
+      const skip = st.box ? (i) => side(i) && (i + 1 < last ? side(i + 1) : !s.closed || side(0)) && (i ? side(i - 1) : !s.closed || side(last - 1)) : null;
+      const period = dash.length % 2 === 0 ? dash.reduce((a, b) => a + b, 0) : 0;
       const put = (x, y) => { const k = X.length; if (!k || Math.abs(X[k - 1] - x) + Math.abs(Y[k - 1] - y) > 1e-6) { X.push(x); Y.push(y); } };
       for (let i = 0; i < last; i++) {
         const j = i + 1 < n ? i + 1 : 0;
         const ax = s.xs[i], ay = s.ys[i], bx = s.xs[j], by = s.ys[j], len = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2);
         if (!(len > 0)) continue;
+        if (skip && skip(i)) {                                 // (only the dashes go on)
+          line(false, half, c);
+          if (dash.length) { let go = period > 0 ? len % period : len; while (go >= left) { go -= left; di = (di + 1) % dash.length; left = dash[di]; on = !on; } left -= go; }
+          continue;
+        }
         // (what of this side the clip shows: from t0 to t1 of it)
         let t0 = 0, t1 = 1;
         if (clip) {
@@ -256,7 +270,7 @@ export function createInkPen() {
       else if (op === SET) st[tape[i]] = tape[i + 1];
       else if (op === CLIP) {
         if (way.length !== 1 || !(way[0].ring || way[0].box)) return false;
-        if (way[0].ring) st.clip = way[0].ring;                // (a box is the picture's own edge)
+        if (way[0].ring) st.clip = way[0].ring; else st.box = [Math.min(...way[0].xs), Math.min(...way[0].ys), Math.max(...way[0].xs), Math.max(...way[0].ys)];      // (a box is the picture's own edge)
       } else if (op === FILL || op === STROKE) {
         const p = tape[i], list = p ? subpaths(p.way, st.m) : way, c = packed(op === FILL ? st.fillStyle : st.strokeStyle);
         if (!list || c === null) return false;
