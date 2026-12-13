@@ -1506,9 +1506,9 @@ export function createClocksView(deps) {
     /**
      * A pen for the pane's painter of the marks, where this frame's marks go through the sphere's shutter with the
      * scrolls, or null: then they are painted on the pane's canvas. (Not for a small picture, which goes through the
-     * shutter as a painted one, nor in Peirce's square, whose marks are a picture laid again and again.)
+     * shutter as a painted one.)
      */
-    marksPen: (o) => (on && o.kind === 'S' && o.marks !== false && o.motion && o.motion.open > 0 && canvas.width * canvas.height >= 1_000_000 && deps.getDisc()?.sphereChart !== 'peirce' ? pen.start() : null),
+    marksPen: (o) => (on && o.kind === 'S' && o.marks !== false && o.motion && o.motion.open > 0 && canvas.width * canvas.height >= 1_000_000 ? pen.start() : null),
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : 0),
     shutterPasses: shutter.passes,

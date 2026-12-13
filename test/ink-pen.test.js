@@ -8,6 +8,8 @@ import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { createSphereDrawer } from '../src/sphere-draw.js';
 import { sphereChartGeom, SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { makeModel } from '../src/model.js';
+import { cornerRadius, markShape } from '../src/marks.js';
+import { appendSphereMark } from '../src/sphere-marks.js';
 import { sceneSphere } from '../src/sphere.js';
 
 /** The area of a strip's triangles, and where its corners lie. */
@@ -67,6 +69,21 @@ test('a face has its own area and colour, its strength by the alpha that was set
   assert.ok(q.strips(t.out));
   near([...t.areas().values()][0], 49.6, 1.5, 'what lies inside the circle');
   assert.ok(t.at.every(([x, y]) => Math.hypot(x, y) < 100.01));
+});
+
+test('the mark of an order of ten and more is a ring, not a disc, on the ball and in a flat chart', () => {
+  const r = 8, ro = cornerRadius(12, r), ri = 0.56 * ro;
+  for (const [what, say, close] of [
+    ['a flat chart', (pen) => markShape(pen, 12, 300, 200, r, 0.3), 1],
+    // (on the ball its outline goes round and comes back inside, 24 chords each, with a gap of one between them)
+    ['the ball', (pen) => appendSphereMark(pen, 12, 300, 200, r, [1, 0, 0, 1]), 23 / 24],
+  ]) {
+    const pen = createInkPen().start(), s = strip();
+    pen.fillStyle = '#ffffff'; pen.beginPath(); say(pen); pen.fill();
+    assert.ok(pen.strips(s.out), what);
+    near([...s.areas().values()][0], Math.PI * (ro * ro - ri * ri) * close, 3, what);
+    assert.ok(s.at.every(([x, y]) => Math.hypot(x - 300, y - 200) > ri * 0.97), `${what}: nothing in the hole`);
+  }
 });
 
 test('what it cannot say in triangles it says so, and tells a canvas unchanged', () => {

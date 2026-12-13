@@ -70,7 +70,8 @@ function subpaths(tape, m, out = [], i = 0, end = tape.length) {
       let d = tape[i + 4] - a;
       const whole = Math.abs(d) >= TAU - 1e-9;
       if (whole) d = back ? -TAU : TAU; else if (back) { while (d > 0) d -= TAU; } else while (d < 0) d += TAU;
-      const n = Math.max(4, Math.ceil(Math.abs(d) / (2 * Math.acos(1 - Math.min(0.5, FLAT / Math.max(FLAT, r))))));
+      // (a mark's circles have as many chords as one another: a hole in one is joined to it point by point)
+      const n = whole && r < 12 ? 32 : Math.max(4, Math.ceil(Math.abs(d) / (2 * Math.acos(1 - Math.min(0.5, FLAT / Math.max(FLAT, r))))));
       const fresh = !cur || cur.closed || !cur.xs.length;
       if (fresh) { begin(x + r * Math.cos(a), y + r * Math.sin(a)); cur.x0 = cur.x; cur.y0 = cur.y; } else to(x + r * Math.cos(a), y + r * Math.sin(a));
       for (let k = 1; k < n + (whole ? 0 : 1); k++) put(x + r * Math.cos(a + (d * k) / n), y + r * Math.sin(a + (d * k) / n));
@@ -97,16 +98,23 @@ function crossing(ax, ay, bx, by, cx, cy, R, going) {
   const q = Math.sqrt(Math.max(0, b * b - a * c));
   return Math.max(0, Math.min(1, a > 0 ? (going ? -b - q : -b + q) / a : 0));
 }
-const convex = (xs, ys) => {
+const areaOf = (xs, ys) => { let a = 0; for (let i = 0, n = xs.length; i < n; i++) { const j = i + 1 === n ? 0 : i + 1; a += xs[i] * ys[j] - xs[j] * ys[i]; } return a; };
+/**
+ * A face as a zigzag between its two sides: the corners 0, 1, n-1, 2, n-2 and so on. null where that is not the face, when
+ * its triangles do not all turn one way: it is, for every convex one, and for a ring that goes round and comes back inside.
+ */
+function zigzag(xs, ys) {
+  const n = xs.length, at = [0, 1];
+  for (let lo = 2, hi = n - 1; lo <= hi; lo++, hi--) { at.push(hi); if (lo < hi) at.push(lo); }
   let way = 0;
-  for (let i = 0, n = xs.length; i < n; i++) {
-    const j = (i + 1) % n, k = (i + 2) % n, z = (xs[j] - xs[i]) * (ys[k] - ys[j]) - (ys[j] - ys[i]) * (xs[k] - xs[j]);
+  for (let i = 0; i + 2 < at.length; i++) {
+    const [a, b, c] = [at[i], at[i + 1], at[i + 2]], z = ((xs[b] - xs[a]) * (ys[c] - ys[a]) - (ys[b] - ys[a]) * (xs[c] - xs[a])) * (i & 1 ? -1 : 1);
     if (Math.abs(z) < 1e-3) continue;
-    if (way && Math.sign(z) !== way) return false;
+    if (way && Math.sign(z) !== way) return null;
     way = Math.sign(z);
   }
-  return true;
-};
+  return at;
+}
 
 /**
  * The pen.
@@ -169,12 +177,21 @@ export function createInkPen() {
         const [cx, cy, R] = st.clip;
         if (xs.some((x, i) => (x - cx) ** 2 + (ys[i] - cy) ** 2 > R * R)) [xs, ys] = inCircle(xs, ys, st.clip);
       }
-      const n = xs.length;
-      if (n < 3) return true;
-      if (n > 4 && !s.ring && !convex(xs, ys)) return false;
-      out.begin(xs[0], ys[0], c); out.vertex(xs[1], ys[1], c);
-      for (let lo = 2, hi = n - 1; lo <= hi; lo++, hi--) { out.vertex(xs[hi], ys[hi], c); if (lo < hi) out.vertex(xs[lo], ys[lo], c); }
+      if (xs.length < 3) return true;
+      const at = zigzag(xs, ys);
+      if (!at) return false;
+      at.forEach((i, k) => (k ? out.vertex : out.begin)(xs[i], ys[i], c));
       return true;
+    };
+    // a circle and the one inside it that goes the other way: the ring between them
+    const holed = (s, t) => !!t && !st.clip && s.closed && t.closed && s.xs.length === t.xs.length && areaOf(s.xs, s.ys) * areaOf(t.xs, t.ys) < 0;
+    const ring = (s, t, c) => {
+      const n = s.xs.length;
+      for (let k = 0; k <= n; k++) {
+        const i = k % n, j = (n - k) % n;
+        (k ? out.vertex : out.begin)(s.xs[i], s.ys[i], c);
+        out.vertex(t.xs[j], t.ys[j], c);
+      }
     };
     // a line's own two sides, joined at each of its points along the middle of the two ways
     const X = [], Y = [];
@@ -243,7 +260,11 @@ export function createInkPen() {
       } else if (op === FILL || op === STROKE) {
         const p = tape[i], list = p ? subpaths(p.way, st.m) : way, c = packed(op === FILL ? st.fillStyle : st.strokeStyle);
         if (!list || c === null) return false;
-        if (c >>> 24) for (const s of list) if (op === FILL) { if (!face(s, c)) return false; } else stroke(s, c);
+        if (c >>> 24) for (let k = 0; k < list.length; k++) {
+          if (op === STROKE) stroke(list[k], c);
+          else if (holed(list[k], list[k + 1])) { ring(list[k], list[k + 1], c); k++; }
+          else if (!face(list[k], c)) return false;
+        }
       } else return false;
       i += n;
     }

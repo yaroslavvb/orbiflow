@@ -1191,7 +1191,8 @@ function drawPeirce(ctx, G, o, helpers, cache) {
   const ordsS = o.orders || null;
   const markTiles = peirceVisibleTiles(G, 1.2 * PEIRCE_K);
   const periodPx = PEIRCE_PERIOD * S;
-  const canCacheFluidOverlay = isFluid && !marksOff && typeof document !== 'undefined' && periodPx >= 32 && periodPx <= 2400;
+  // (told to a pen, the marks are strokes in every tile: a picture of them laid again and again is nothing it can say)
+  const canCacheFluidOverlay = isFluid && !marksOff && !ctx.newPath && typeof document !== 'undefined' && periodPx >= 32 && periodPx <= 2400;
   let usedOverlayTile = false;
   if (canCacheFluidOverlay) {
     const rawDpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
@@ -1244,12 +1245,12 @@ function drawPeirce(ctx, G, o, helpers, cache) {
   if (!usedOverlayTile) {
     const mInkS = o.mirrorInk || (isFluid ? (dark ? 'rgba(210,222,232,0.44)' : 'rgba(50,64,82,0.4)') : (dark ? 'rgba(210,222,232,0.82)' : 'rgba(70,84,104,0.78)'));
     if (!marksOff && C.mirrors.length) {
-      const mp = new Path2D();
+      const mp = pathOn(ctx);
       for (const l of C.mirrors) stampPeirceStroke(mp, l, tiles, G);
       ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = isFluid ? 1.1 : 1.25; ctx.strokeStyle = mInkS; ctx.stroke(mp); ctx.restore();
     }
     if (!marksOff && C.glides.length) {
-      const gp = new Path2D();
+      const gp = pathOn(ctx);
       for (const l of C.glides) stampPeirceStroke(gp, l, tiles, G);
       ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = isFluid ? 1.1 : 1.3;
       ctx.strokeStyle = isFluid ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)') : (dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)');

@@ -7,28 +7,31 @@
 //
 // It opens the built page in real Safari (safaridriver, in an automation window of its own), at the size of his window,
 // and does in it what he does: every print that the page lists, on the sphere, the plane and the hyperbolic plane, played
-// at ×8 and dragged by a quick hand; and the views of his notes. Each is looked at twice:
+// at ×8 and dragged by a quick hand; three of them in every other chart; and the views of his notes. Each is looked at
+// twice:
 //   live      on Safari's own clock: how many pictures a second were drawn, and how many were lost
 //   stepped   on a clock that the tool turns, 1/60 s a frame: what a picture costs the script and the graphics chip
-// A view passes with 57 pictures a second or more, and a picture's script and graphics under their budgets. What falls
-// below is tried once more by itself, then named, with how far it fell and where it stood in the last good run
-// (test/laptop-record.json).
+// A view passes with 57 pictures a second or more, and a picture's script and graphics under their budgets (FLOOR), by
+// more than the machine's own noise. What falls below is tried once more by itself, then named, with how far it fell and
+// where it stood in the last good run (test/laptop-record.json).
 //
-//   npm run gate:laptop                        on the laptop itself
-//   npm run gate:laptop -- --via <ssh name>    from another machine: the tree is sent there, and the run is made there
+//   npm run gate:laptop                        on the laptop itself, about four minutes, nobody at it
+//   npm run gate:laptop -- --via <ssh name>    from another machine (or ORBIFLOW_LAPTOP=<ssh name>): the built page and
+//                                              the tool go there, the run is made there, and the folder is taken away
 //   … --only scrolls,∗532                      the views whose name has one of these in it
-//   … --builds <rev|file|here>,…               two builds or more in turn, case by case, and their numbers side by side
-//   … --keep                                   a run in which all pass becomes the record
+//   … --builds <rev|file|here>,…               two builds or more in turn, case by case, side by side; the last is judged
+//   … --keep                                   a run in which all pass becomes the record; two rounds, for the noise
 //   … --show                                   where each view's script goes, and what its long frames were doing
 //   … --calls                                  the same, and which call of the graphics each of them waited in
-//   … --list                                   the views, without a run
+//   … --now                                    though somebody was at the machine in the last ten minutes
 //
-// Exit 0: all passed. 1: a view fell below. 3: not judged (no laptop answers, Safari refuses to be driven, somebody is at
-// it, or the machine itself loses frames with nothing on the page). "Not judged" is never "passed".
+// Exit 0: all passed. 1: a view fell below. 2: a wrong call. 3: NOT JUDGED (no laptop answers, Safari refuses to be
+// driven, somebody is at it, or the machine loses pictures with nothing on the page). That is never "passed".
 import crypto from 'node:crypto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SafariDriverClient, activateSafariMac, buildSafariInitScript, resolveSafariDriverBin } from './bench-safari.mjs';
@@ -60,11 +63,16 @@ export const HIS = [
   { id: 'note-voronoi-*532', note: 'n-1212-194902', motions: ['play'], hash: 'k=*532&print=chain&marks=0&v=-0.3083469_0.8248756_0.0883686_0.4655034&z=0.92&rate=8' },
 ];
 
-/** Every print that the page lists on each ground, and his views: `listed` is what the page answered, by kind. */
+/** What is looked at in the charts beyond a ground's first: the flow, the bands that fold, and the figures of a canvas of their own. */
+export const IN_EVERY_CHART = ['jets', 'chain', 'clocks'];
+
+/** Every print that the page lists on each ground, three of them in its other charts, and his views: `listed` is what the page answered, by kind: { prints, charts }. */
 export function casesOf(listed) {
   const out = HIS.map((c) => ({ ...c }));
   for (const g of GROUNDS) {
-    for (const print of listed[g.kind] || []) out.push({ id: `${print}-${g.sig}`, ground: g.name, print, motions: ['play', 'drag'], hash: `${g.hash}&print=${print}&rate=8` });
+    const { prints = [], charts = [] } = listed[g.kind] || {};
+    for (const print of prints) out.push({ id: `${print}-${g.sig}`, ground: g.name, print, motions: ['play', 'drag'], hash: `${g.hash}&print=${print}&rate=8` });
+    for (const chart of charts.slice(1)) for (const print of IN_EVERY_CHART.filter((p) => prints.includes(p))) out.push({ id: `${print}-${g.sig}-${chart}`, ground: `${g.name}, ${chart}`, print, chart, motions: ['drag'], hash: `${g.hash}&chart=${chart}&print=${print}&rate=8` });
   }
   return out;
 }
@@ -131,7 +139,9 @@ const [cfg, done] = arguments;
       await sleep(cfg.restMs);
     }
     const st = O.state(), cv = [...document.querySelectorAll('canvas')].map((c) => c.width * c.height), big = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-    return say({ ok: true, motions: out, at: { sig: st.sig, print: st.print, chart: st.chart, quality: st.quality }, picture: big ? big.width + 'x' + big.height : '', screen: [screen.width, screen.height], listed: st.listed, build: String(window.__ORBIFLOW_BUILD__ || '') });
+    const charts = [];
+    if (cfg.charts) for (let i = 0; i < 9; i++) { const c = O.state().chart; if (charts.includes(c)) break; charts.push(c); O.nextView(); }
+    return say({ ok: true, charts, motions: out, at: { sig: st.sig, print: st.print, chart: st.chart, quality: st.quality }, picture: big ? big.width + 'x' + big.height : '', screen: [screen.width, screen.height], listed: st.listed, build: String(window.__ORBIFLOW_BUILD__ || '') });
   } catch (e) { return say({ ok: false, err: String((e && e.stack) || e).slice(0, 400) }); }
 })();
 `;
@@ -236,16 +246,33 @@ export function numbersOf(live, stepped) {
 }
 
 /**
- * What of a view's numbers falls below the floor: a list of sentences, empty where it passes. `noise`: how much slower the
- * chip and the script are now than they were at the record, by the blank page (1: the same), and how many pictures a
- * second the blank page lost: a machine that is slower at this moment does not fail a view by that.
+ * The machine's own noise: how far two rounds of one view lie apart, over all the views (the 90th of a hundred, so that one
+ * hiccup of the machine does not stand for it). null where there was one round.
  */
-export function fallsOf(n, { floor = FLOOR, noise = { gpu: 1, fps: 0 }, was = null } = {}) {
-  const out = [], than = (k, unit) => (was && Number.isFinite(was[k]) ? `, ${was[k]}${unit} in the last good run` : '');
-  if (Number.isFinite(n.fps) && n.fps < floor.fps - noise.fps) out.push(`${n.fps} pictures a second, ${round(floor.fps - n.fps)} under ${floor.fps}${than('fps', '')}`);
-  if (Number.isFinite(n.scriptMs) && n.scriptMs > floor.scriptMs) out.push(`${n.scriptMs} ms of script a picture, ${round(n.scriptMs - floor.scriptMs)} over ${floor.scriptMs}${than('scriptMs', ' ms')}`);
-  if (Number.isFinite(n.gpuMs) && n.gpuMs > floor.gpuMs * noise.gpu) out.push(`${n.gpuMs} ms of the graphics chip a picture, ${round(n.gpuMs - floor.gpuMs)} over ${floor.gpuMs}${than('gpuMs', ' ms')}`);
+export function noiseOf(rows) {
+  const by = new Map();
+  for (const r of rows) { const k = `${r.build}|${r.id}`; by.set(k, [...(by.get(k) || []), r.n]); }
+  const twice = [...by.values()].filter((l) => l.length > 1);
+  if (!twice.length) return null;
+  const apart = (k) => round(at(twice.map((l) => { const v = l.map((n) => n[k]).filter(Number.isFinite); return v.length > 1 ? Math.max(...v) - Math.min(...v) : NaN; }), 0.9)) || 0;
+  return { fps: apart('fps'), scriptMs: apart('scriptMs'), gpuMs: apart('gpuMs') };
+}
+
+const WHAT = { fps: ['pictures a second', -1, ''], scriptMs: ['ms of script a picture', 1, ' ms'], gpuMs: ['ms of the graphics chip a picture', 1, ' ms'] };
+/** What of a view's numbers falls below the floor by more than the noise: a sentence each, empty where the view passes. */
+export function fallsOf(n, { floor = FLOOR, noise = null, was = null } = {}) {
+  const out = [];
+  for (const [k, [what, worse, unit]] of Object.entries(WHAT)) {
+    const by = worse * (n[k] - floor[k]), slack = (noise && noise[k]) || 0;
+    if (!Number.isFinite(n[k]) || !(by > slack)) continue;
+    out.push(`${n[k]} ${what}, ${round(by)} ${worse < 0 ? 'under' : 'over'} ${floor[k]}${was && Number.isFinite(was[k]) ? ` (${was[k]}${unit} in the last good run)` : ''}`);
+  }
   return out;
+}
+/** What of a view that passes has got worse since the last good run by more than three times the noise and a quarter of what it was: said, and no failure. */
+export function slowerOf(n, was, noise = null) {
+  if (!was) return [];
+  return Object.entries(WHAT).filter(([k, [, worse]]) => Number.isFinite(n[k]) && Number.isFinite(was[k]) && worse * (n[k] - was[k]) > Math.max(0.5, 3 * ((noise && noise[k]) || 0), 0.25 * Math.abs(k === 'fps' ? 0 : was[k]))).map(([k, [what]]) => `${n[k]} ${what}, ${was[k]} in the last good run`);
 }
 
 // ---- the run ----------------------------------------------------------------------------------------------------------
@@ -275,11 +302,21 @@ function serve(builds, calls = false) {
 
 export class NotJudged extends Error {}
 
+/** For how many seconds nobody has touched this Mac; Infinity where it does not say. */
+export function idleSeconds(run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 8000 })) {
+  try { const m = /"HIDIdleTime" = (\d+)/.exec(run('ioreg', ['-c', 'IOHIDSystem', '-d', '4'])); return m ? Number(m[1]) / 1e9 : Infinity; } catch { return Infinity; }
+}
+/** Is this Mac a laptop (it has a battery of its own) with the graphics of an Apple chip? */
+export function isLaptop(run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 8000 })) {
+  try { return process.platform === 'darwin' && process.arch === 'arm64' && /InternalBattery/.test(run('pmset', ['-g', 'batt'])); } catch { return false; }
+}
+const LOST_BLANK = 3;                // pictures that Safari may lose of 72 with nothing on the page, before and after
+
 /**
  * The views in Safari, build by build in turn. `opts`: { builds: [{ name, html }], words, window, ms, rounds, live, stepped, log }.
  * Gives { rows: [{ id, build, round, n }], machine: { lost, loadMs }, screen }. Throws NotJudged where Safari cannot be had.
  */
-export async function measure({ builds, show = false, calls = false, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, retry = false, driver: driverPath = '' } = {}) {
+export async function measure({ builds, show = false, calls = false, words = [], window: win = WINDOW, ms = 1500, rounds = 1, live = true, stepped = true, cases: given = null, log = () => {}, judge = null, driver: driverPath = '' } = {}) {
   if (process.platform !== 'darwin') throw new NotJudged('this is no Mac: there is no Safari here');
   const srv = await serve(builds, calls), safari = new SafariDriverClient(resolveSafariDriverBin(driverPath));
   const rows = [], machine = { lost: [], loadMs: [] };
@@ -315,25 +352,24 @@ export async function measure({ builds, show = false, calls = false, words = [],
       listed = {};
       for (const g of GROUNDS) {
         await safari.navigate(`${srv.url}/b${builds.length - 1}/?r=${crypto.randomBytes(3).toString('hex')}#${g.hash}`);
-        const r = await ask(LIVE, { motions: [], settleMs: 0, leadMs: 0, ms: 0, restMs: 0 });
+        const r = await ask(LIVE, { motions: [], charts: true, settleMs: 0, leadMs: 0, ms: 0, restMs: 0 });
         if (!r.ok) throw new Error(`${g.sig}: ${r.err}`);
-        listed[g.kind] = r.listed;
+        listed[g.kind] = { prints: r.listed, charts: r.charts };
       }
       cases = only(casesOf(listed), words);
     }
-    for (let round = 1; round <= rounds; round++) {
-      for (const c of cases) {
-        for (let k = 0; k < builds.length; k++) {
-          const b = (k + round - 1) % builds.length;               // (the other one first in every second round)
-          const a = live ? await look(c, b, 'live') : null, s = stepped ? await look(c, b, 'stepped') : null;
-          const bad = [a, s].find((r) => r && !r.ok), said = [...((a && a.said) || []), ...((s && s.said) || [])];
-          const row = { id: c.id, build: b, round, n: numbersOf(a, s), err: bad ? bad.err : '', said, picture: a && a.picture, at: a && a.at, raw: { live: a && a.motions, stepped: s && s.motions } };
-          rows.push(row);
-          log(lineOf(row, builds));
-          if (show || fallsOf(row.n).length) log(`    ${stagesOf(row.raw)}`);
-        }
-      }
-    }
+    const once = async (c, b, round) => {
+      const a = live ? await look(c, b, 'live') : null, s = stepped ? await look(c, b, 'stepped') : null;
+      const bad = [a, s].find((r) => r && !r.ok), said = [...((a && a.said) || []), ...((s && s.said) || [])];
+      const row = { id: c.id, build: b, round, n: numbersOf(a, s), err: bad ? bad.err : '', said, picture: a && a.picture, at: a && a.at, raw: { live: a && a.motions, stepped: s && s.motions } };
+      log(lineOf(row, builds));
+      if (show || row.err || fallsOf(row.n).length) log(`    ${stagesOf(row.raw)}`);
+      return row;
+    };
+    for (let round = 1; round <= rounds; round++) for (const c of cases) for (let k = 0; k < builds.length; k++) rows.push(await once(c, (k + round - 1) % builds.length, round));      // (the other one first in every second round)
+    // what fell is tried once more by itself, and the better of the two counts: a hiccup of the machine fails nothing
+    const last = builds.length - 1;
+    if (judge) for (const c of cases.filter((x) => judge(rows.filter((r) => r.id === x.id && r.build === last)).length)) { log(`once more: ${c.id}`); rows.push({ ...await once(c, last, rounds + 1), again: true }); }
     await blank();
     try { await safari.navigate('about:blank'); } catch { /* the session ends anyway */ }
   } finally {
@@ -352,17 +388,34 @@ export function lineOf(row, builds) {
   return `${row.id.padEnd(20)} ${builds.length > 1 ? `${builds[row.build].name.slice(0, 10).padEnd(10)} ` : ''}${row.err ? `ERROR ${row.err}` : parts.join(' | ')}${row.said && row.said.length ? ` SAID ${row.said[0].slice(0, 160)}` : ''}`;
 }
 
-/** The numbers of a case over the rounds: the median of each. */
+/** The numbers of a view over its rounds: the middle of each; and where it was tried once more, the better of that and those. */
 export function middle(rows) {
-  const ks = ['fps', 'per1000', 'scriptMs', 'gpuMs'], n = {};
-  for (const k of ks) { const v = rows.map((r) => r.n[k]).filter(Number.isFinite); n[k] = v.length ? round(median(v)) : null; }
+  const n = {}, first = rows.filter((r) => !r.again), more = rows.filter((r) => r.again);
+  for (const [k, pick] of [['fps', Math.max], ['per1000', Math.min], ['scriptMs', Math.min], ['gpuMs', Math.min]]) {
+    const v = first.map((r) => r.n[k]).filter(Number.isFinite), w = more.map((r) => r.n[k]).filter(Number.isFinite);
+    n[k] = v.length ? round(pick(median(v), ...w)) : null;
+  }
   return n;
+}
+/** A page that did not open, or that said an error, in every one of its rounds. */
+const broken = (rows) => (rows.every((r) => r.err || (r.said && r.said.length)) ? rows.map((r) => r.err || `it said: ${r.said[0]}`)[0] : '');
+
+/** The verdict on one build: { falls: [{ id, why: [] }], slower: [{ id, why }], views: { id: numbers } }. */
+export function verdictOf(rows, build, record = null) {
+  const views = {}, falls = [], slower = [], noise = noiseOf(rows.filter((r) => !r.again)) || (record && record.noise) || null;
+  for (const id of [...new Set(rows.filter((r) => r.build === build).map((r) => r.id))]) {
+    const own = rows.filter((r) => r.id === id && r.build === build), n = middle(own), was = record && record.views ? record.views[id] : null, bad = broken(own);
+    views[id] = n;
+    const why = bad ? [bad.slice(0, 200)] : fallsOf(n, { noise, was });
+    if (why.length) falls.push({ id, why }); else { const s = slowerOf(n, was, noise); if (s.length) slower.push({ id, why: s }); }
+  }
+  return { falls, slower, views, noise };
 }
 
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
-  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: '', keep: false, list: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
+  const o = { builds: [], words: [], rounds: 1, window: WINDOW, ms: 1500, via: process.env.ORBIFLOW_LAPTOP || '', now: false, keep: false, show: false, calls: false, live: true, stepped: true, out: '', record: RECORD, help: false };
   const list = (t) => String(t || '').split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -377,7 +430,7 @@ export function parseArgs(argv) {
     else if (a === '--out') o.out = path.resolve(argv[++i] || '');
     else if (a === '--record') o.record = path.resolve(argv[++i] || '');
     else if (a === '--keep') o.keep = true;
-    else if (a === '--list') o.list = true;
+    else if (a === '--now') o.now = true;
     else if (a === '--show') o.show = true;
     else if (a === '--calls') o.calls = o.show = true;
     else if (a === '--no-live') o.live = false;
@@ -387,21 +440,75 @@ export function parseArgs(argv) {
   return o;
 }
 
-export async function main(argv) {
-  let o;
+/**
+ * The run made on the laptop: the built pages, the tool and the record go there in a folder of their own, the same command
+ * runs there without --via, what it says comes here as it says it, and the folder goes. `ssh`: the program (the tests give
+ * one of their own). Gives its exit code; 3 where it does not answer.
+ */
+export function runVia(name, argv, { builds, record = RECORD, ssh = 'ssh', say = (l) => console.log(l), root = ROOT } = {}) {
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.@-]*$/.test(name)) { say('--via takes one ssh name'); return 2; }
+  const there = `Library/Caches/orbiflow-gate-${crypto.randomBytes(4).toString('hex')}`, here = fs.mkdtempSync(path.join(os.tmpdir(), 'orbiflow-gate-'));
+  const opts = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8'], quote = (a) => `'${String(a).replace(/'/g, `'\\''`)}'`;
+  try {
+    if (spawnSync(ssh, [...opts, name, `mkdir -p ${there}`], { stdio: 'ignore', timeout: 30000 }).status !== 0) { say('NOT JUDGED: the laptop does not answer'); return 3; }
+    for (const d of ['tools/perf', 'tools/lib', 'src', 'docs', 'test']) fs.mkdirSync(path.join(here, d), { recursive: true });
+    for (const d of ['tools/perf', 'tools/lib']) for (const f of fs.readdirSync(path.join(root, d))) if (f.endsWith('.mjs')) fs.copyFileSync(path.join(root, d, f), path.join(here, d, f));
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(here, 'package.json'));
+    fs.copyFileSync(path.join(root, 'src/perf.js'), path.join(here, 'src/perf.js'));
+    if (fs.existsSync(record)) fs.copyFileSync(record, path.join(here, 'test/laptop-record.json'));
+    const names = builds.map((b, i) => { const f = `${i}-${b.name.replace(/[^A-Za-z0-9]+/g, '-')}.html`; fs.writeFileSync(path.join(here, f), b.html); return f; });
+    const sent = spawnSync('/bin/sh', ['-c', `COPYFILE_DISABLE=1 tar -C ${quote(here)} -czf - . | ${quote(ssh)} ${opts.map(quote).join(' ')} ${quote(name)} ${quote(`tar -xzf - -C ${there}`)}`], { timeout: 120000 });
+    if (sent.status !== 0) { say('NOT JUDGED: the page could not be sent to the laptop'); return 3; }
+    const args = [];                                             // (the same, but for where to run and which builds)
+    for (let i = 0; i < argv.length; i++) { if (['--via', '--builds', '--build', '--record', '--out'].includes(argv[i])) i++; else args.push(argv[i]); }
+    const run = `cd ${there} && PATH=/opt/homebrew/bin:/usr/local/bin:$PATH node tools/perf/laptop-gate.mjs ${[...args, '--builds', names.join(',')].map(quote).join(' ')}`;
+    const r = spawnSync(ssh, [...opts, '-o', 'ServerAliveInterval=30', name, run], { stdio: ['ignore', 'inherit', 'inherit'], timeout: 1200000 });
+    if (r.status === 0 && argv.includes('--keep')) {
+      const back = spawnSync(ssh, [...opts, name, `cat ${there}/test/laptop-record.json`], { encoding: 'utf8', timeout: 30000 });
+      if (back.status === 0 && back.stdout.trim().startsWith('{')) fs.writeFileSync(record, back.stdout);
+    }
+    if (r.status === null || r.status === 255) { say('NOT JUDGED: the laptop went away in the middle of the run'); return 3; }
+    return r.status;
+  } finally {
+    spawnSync(ssh, [...opts, name, `rm -rf ${there}`], { stdio: 'ignore', timeout: 30000 });
+    fs.rmSync(here, { recursive: true, force: true });
+  }
+}
+
+export async function main(argv, { laptop = isLaptop, idle = idleSeconds } = {}) {
+  let o, builds;
   try { o = parseArgs(argv); } catch (e) { console.error(e.message); return 2; }
-  if (o.help) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 30).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
-  const builds = (o.builds.length ? o.builds : ['']).map((b) => buildOf(b));
-  const t0 = Date.now();
+  if (o.help) { const l = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n'); console.log(l.slice(1, l.findIndex((x) => x.startsWith('import'))).map((x) => x.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
+  try { builds = (o.builds.length ? o.builds : ['here']).map((b) => buildOf(b)); } catch (e) { console.error(`no such build: ${String(e.message).split('\n')[0]} (a file, a commit whose docs/index.html it is, or "here": npm run build)`); return 2; }
+  if (o.via) return runVia(o.via, argv.filter((a) => a !== '--gate'), { builds, record: o.record });
+  if (!laptop()) { console.log('NOT JUDGED: this is no laptop. Its ssh name goes after --via, or into ORBIFLOW_LAPTOP.'); return 3; }
+  const quiet = idle();
+  if (!o.now && quiet < 600) { console.log(`NOT JUDGED: somebody was at this laptop ${Math.round(quiet)} s ago (--now runs it all the same: a Safari window comes to the front for some minutes).`); return 3; }
+  const record = fs.existsSync(o.record) ? JSON.parse(fs.readFileSync(o.record, 'utf8')) : null, t0 = Date.now(), last = builds.length - 1;
   let r;
   try {
-    r = await measure({ builds, show: o.show, calls: o.calls, words: o.words, window: o.window, ms: o.ms, rounds: o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l) });
+    r = await measure({ builds, show: o.show, calls: o.calls, words: o.words, window: o.window, ms: o.ms, rounds: o.keep ? Math.max(2, o.rounds) : o.rounds, live: o.live, stepped: o.stepped, log: (l) => console.log(l), judge: (rows) => verdictOf(rows, last, record).falls });
   } catch (e) {
     if (e instanceof NotJudged) { console.log(`NOT JUDGED: ${e.message}`); return 3; }
     throw e;
   }
-  console.log(`the machine: ${r.machine.lost.join(' and ')} beats lost with nothing on the page, its drawing ${r.machine.loadMs.join(' and ')} ms; window ${r.screen.width}×${r.screen.height}@${r.screen.dpr}, a beat of ${r.screen.beatMs} ms; ${Math.round((Date.now() - t0) / 1000)} s`);
+  const { machine, screen } = r, secs = Math.round((Date.now() - t0) / 1000);
+  console.log(`the machine: ${machine.lost.join(' and ')} refreshes lost with nothing on the page, its drawing ${machine.loadMs.join(' and ')} ms; window ${screen.width}×${screen.height}@${screen.dpr}, a refresh every ${screen.beatMs} ms; ${secs} s`);
   if (o.out) { fs.mkdirSync(path.dirname(o.out), { recursive: true }); fs.writeFileSync(o.out, JSON.stringify({ builds: builds.map((b) => ({ name: b.name, stamp: stampOf(b.html) })), ...r }, null, 1)); }
+  if (!r.rows.length) { console.log(`no view has ${o.words.join(' or ')} in its name`); return 2; }
+  if (Math.min(...machine.lost) > LOST_BLANK) { console.log('NOT JUDGED: Safari loses pictures here with nothing on the page: something else is at work on this machine.'); return 3; }
+  const v = verdictOf(r.rows, last, record), count = Object.keys(v.views).length;
+  if (v.noise) console.log(`the noise between two rounds: ${v.noise.fps} pictures a second, ${v.noise.scriptMs} ms of script, ${v.noise.gpuMs} ms of the chip${record && v.noise === record.noise ? ' (from the record)' : ''}`);
+  for (const s of v.slower) console.log(`slower: ${s.id}: ${s.why.join('; ')}`);
+  for (const f of v.falls) console.log(`FELL ${f.id}: ${f.why.join('; ')}`);
+  const what = `${builds[last].name} (build ${stampOf(builds[last].html) || '?'})`;
+  if (v.falls.length) { console.log(`${v.falls.length} of ${count} views fell below in Safari on this laptop: ${what}${record ? `; the last good run was ${record.build} on ${record.made}` : ''}`); return 1; }
+  if (o.keep && !o.words.length) {
+    const views = Object.fromEntries(Object.entries(v.views).sort(([a], [b]) => (a < b ? -1 : 1)));
+    fs.writeFileSync(o.record, `${JSON.stringify({ made: new Date().toISOString().slice(0, 10), build: stampOf(builds[last].html), window: `${screen.width}x${screen.height}@${screen.dpr}`, refreshMs: screen.beatMs, floor: FLOOR, noise: v.noise, views }, null, 1)}\n`);
+    console.log(`kept as the last good run: ${path.relative(ROOT, o.record)}`);
+  }
+  console.log(`passed: ${count} views of ${what} keep ${FLOOR.fps} pictures a second in Safari on this laptop`);
   return 0;
 }
 

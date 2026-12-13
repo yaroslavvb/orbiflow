@@ -17,6 +17,7 @@
     "check": "node tools/check.mjs",
     "ratchet": "node tools/ratchet.mjs",
     "gate": "node --test && node tools/ratchet.mjs --jobs 4",
+    "gate:laptop": "node tools/perf/laptop-gate.mjs",
     "check:main": "node tools/main-check.mjs",
     "sheet": "node tools/contact-sheet.mjs",
     "hosts": "node tools/telemetry-hosts.mjs",
