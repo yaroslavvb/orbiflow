@@ -9,6 +9,10 @@ const CASES = [
   { name: 'Phone 2x', w: 390, h: 500, dpr: 2 },
   { name: 'Plain 1x', w: 800, h: 683, dpr: 1 },
   { name: '4K 2x', w: 1600, h: 1000, dpr: 2 },
+  // (the whole window of his wide screens: his notes of Fri 11 Dec 2026, 16:38 and 18:24)
+  { name: 'iPad 2x, the whole window', w: 1376, h: 894, dpr: 2 },
+  { name: 'Laptop 2x, the whole window', w: 1705, h: 1082, dpr: 2 },
+  { name: 'Laptop 2x, in a wide frame', w: 1920, h: 929, dpr: 2 },
 ];
 
 test('2D blur tier constants match expected values', () => {
@@ -17,7 +21,7 @@ test('2D blur tier constants match expected values', () => {
   assert.equal(PAT_PX_PER_CSS_MIN, 1.1);
 });
 
-test('patDprOf preserves >= 1.1 px/CSS min floor (when cap allows), monotonicity, and <= dpr across viewports', () => {
+test('patDprOf preserves the >= 1.1 px/CSS min floor (the cap on the side gives way to it), monotonicity, and <= dpr across viewports', () => {
   for (const { name, w, h, dpr } of CASES) {
     const capDpr = PAT_MAX_SIDE / Math.max(w, h);
     const tiers = [0, 1, 2].map((i) => patDprOf(i, dpr, w, h));
@@ -26,14 +30,11 @@ test('patDprOf preserves >= 1.1 px/CSS min floor (when cap allows), monotonicity
 
     for (let i = 0; i < tiers.length; i++) {
       assert.ok(tiers[i] <= dpr + 1e-12, `${name} tier ${i}: ${tiers[i]} <= ${dpr}`);
-      if (capDpr >= 1) {
-        assert.ok(
-          tiers[i] >= Math.min(dpr, PAT_PX_PER_CSS_MIN) - 1e-12,
-          `${name} tier ${i}: ${tiers[i]} >= ${Math.min(dpr, PAT_PX_PER_CSS_MIN)}`
-        );
-      } else {
-        assert.ok(Math.abs(tiers[i] - capDpr) < 1e-12, `${name} tier ${i}: capped at ${capDpr}`);
-      }
+      assert.ok(
+        tiers[i] >= Math.min(dpr, PAT_PX_PER_CSS_MIN) - 1e-12,
+        `${name} tier ${i}: ${tiers[i]} >= ${Math.min(dpr, PAT_PX_PER_CSS_MIN)}`
+      );
+      assert.ok(tiers[i] <= Math.max(capDpr, PAT_PX_PER_CSS_MIN) + 1e-12, `${name} tier ${i}: ${tiers[i]}, no more than the cap or the floor asks`);
     }
   }
 });

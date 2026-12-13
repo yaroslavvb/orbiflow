@@ -4,6 +4,7 @@ import { loop, later } from './loop.js';
 import { makeModel, parseSignature, sigOf, sigText } from './model.js';
 import { PATH } from './play-path.js';
 import { createPathPop } from './path-pop.js';
+import { createDrawer, keysInSight, noteSpot, roomOf } from './float-place.js';
 import { PAD_ROWS, padKey, padPress } from './sig-pad.js';
 import { chartOf } from './chart.js';
 import { sphereChartOf } from './sphere-chart.js';
@@ -151,12 +152,17 @@ export function createViewportChrome(deps) {
   } = deps;
 
   let lastHostFoot = null;
+  // (Spacesheep's line is clear until the page is scrolled to its end. Where the picture is fixed to the window nothing
+  // scrolls the page, so a clear line covers nothing there, and the picture keeps its foot when a list is opened)
+  const isClear = (el) => el.children.length > 0 && [...el.children].every((k) => { const c = getComputedStyle(k); return c.visibility === 'hidden' || Number(c.opacity) === 0; });
   function hostFoot() {
     let h = 0;
     try {
+      const fixed = !!slotMain && getComputedStyle(slotMain).position === 'fixed';
       for (const el of document.querySelectorAll('body > [data-ss-colophon], body > [data-ss-chrome]')) {
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || (cs.position !== 'sticky' && cs.position !== 'fixed')) continue;
+        if (fixed && isClear(el)) continue;
         const r = el.getBoundingClientRect(), H = window.innerHeight;
         if (r.height > 0 && r.height <= 140 && r.top > H * 0.6 && r.top < H) h = Math.max(h, H - r.top);
       }
@@ -765,6 +771,8 @@ export function createPrintMenuUI(deps) {
 
   let printMenuOpen = false;
   let printTuning = false;
+  // (on a phone the list is a drawer of the page, under the bar, as the views' list is)
+  const printDrawer = printMenuEl ? createDrawer(printMenuEl) : null;
   const printOverPicture = () => {
     const slot = $('slot-main');
     if (!slot || !printMenuEl) return false;
@@ -823,6 +831,7 @@ export function createPrintMenuUI(deps) {
     if (typeof hostFoot === 'function') hostFoot();
     printMenuEl.style.maxHeight = '';
     delete printMenuEl.dataset.compact;
+    if (printDrawer.inPage()) return;                        // (a drawer has the height of its rows)
     const cs = typeof getComputedStyle === 'function' ? getComputedStyle(printMenuEl) : null;
     const hostFootPx = typeof getComputedStyle === 'function' && typeof document !== 'undefined'
       ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--host-foot')) || 0)
@@ -869,9 +878,11 @@ export function createPrintMenuUI(deps) {
     syncPrintUI();
     printMenuOpen = true;
     printMenuEl.hidden = false;
-    // Clamp upward-opening phone menus at the top edge and downward-opening landscape iPad menus at the bottom edge
-    // (switching downward landscape touch menus to 2 columns when tight so the entries at the foot are never clipped).
+    // Clamp an upward-opening list at the top edge and a downward-opening one at the bottom edge (2 columns when tight,
+    // so the entries at the foot are never clipped).
+    printDrawer.plain(); printMenuEl.style.marginBottom = '';
     placePrintMenu();
+    if (printDrawer.inPage()) printDrawer.open();
     printPickBtn.setAttribute('aria-expanded', 'true');
     const skipLog = getSkipLog();
     if (skipLog) skipLog.recordEvent('print-menu', { to: 'open' });
@@ -885,7 +896,8 @@ export function createPrintMenuUI(deps) {
     if (!printMenuOpen) return;
     setPrintTuning(false);
     printMenuOpen = false;
-    if (printMenuEl) { printMenuEl.hidden = true; printMenuEl.style.maxHeight = ''; delete printMenuEl.dataset.compact; }
+    if (printMenuEl && printDrawer.inPage()) printDrawer.shut();
+    else if (printMenuEl) { printMenuEl.hidden = true; printMenuEl.style.maxHeight = ''; delete printMenuEl.dataset.compact; }
     if (printPickBtn) printPickBtn.setAttribute('aria-expanded', 'false');
     const skipLog = getSkipLog();
     if (skipLog) skipLog.recordEvent('print-menu', { to: 'close' });
@@ -1240,19 +1252,17 @@ export function installPageInputListeners(deps) {
   };
   const emitNoop = (control, reason) => dispatchUiNoop(control, curSigText(), reason);
 
-  // A few words over a key of the bar, for the two seconds they take to read: why a press did nothing.
+  // A few words beside a key, for the two seconds they take to read: why a press did nothing. Over the key where there
+  // is room, and never on another one (float-place.js: they stood on the catalogue's key on the iPad, on Unfold's on
+  // the phone).
   let noteEl = null, noteTimer = 0;
   const keyNote = (btn, text, ms = 2200) => {
-    // (a key of the bar under a window; or a key that stands on the Surface's own box, as Unfold's does)
-    const bar = btn && btn.closest ? btn.closest('.win-foot') : null, foot = bar || (btn && btn.closest ? btn.closest('.stage') : null);
-    if (!foot) return;
-    if (!noteEl) { noteEl = document.createElement('div'); noteEl.className = 'key-note'; noteEl.id = 'key-note'; noteEl.setAttribute('role', 'status'); noteEl.setAttribute('aria-live', 'polite'); }
-    if (noteEl.parentNode !== foot) foot.appendChild(noteEl);
+    if (!btn) return;
+    if (!noteEl) { noteEl = document.createElement('div'); noteEl.className = 'key-note'; noteEl.id = 'key-note'; noteEl.setAttribute('role', 'status'); noteEl.setAttribute('aria-live', 'polite'); document.body.append(noteEl); }
     noteEl.textContent = text;
-    const f = foot.getBoundingClientRect(), b = btn.getBoundingClientRect();
-    // (over the key, its right edge on the key's, and inside the bar)
-    noteEl.style.right = `${Math.max(6, Math.round(f.right - b.right))}px`;
-    noteEl.style.bottom = bar ? '' : `${Math.round(f.bottom - b.top + 6)}px`;
+    const b = btn.getBoundingClientRect(), at = noteSpot({ key: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: noteEl.offsetWidth, h: noteEl.offsetHeight, win: roomOf(document), keys: keysInSight(document) });
+    noteEl.style.left = `${Math.round(at.left)}px`;
+    noteEl.style.top = `${Math.round(at.top)}px`;
     noteEl.dataset.on = '0';
     void noteEl.offsetWidth;
     noteEl.dataset.on = '1';

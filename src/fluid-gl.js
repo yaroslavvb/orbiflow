@@ -1161,8 +1161,11 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     return bloomPass;
   }
 
+  // (The window of finer ink is a square as wide as the picture. Since the picture has the whole of a wide window, his
+  // notes of Fri 11 Dec 2026, 16:38 and 18:24, that is 1705 CSS px on the laptop, where it was 798: with the 1280 texels
+  // of before, the ink zoomed in four times was half as fine, and on a frieze twice as coarse.)
   function ensureZoomGL({ staggered = false } = {}) {
-    return ensureChildZoom(zoomGL, (z) => { zoomGL = z; }, createFluidZoomGL, 1280, staggered);
+    return ensureChildZoom(zoomGL, (z) => { zoomGL = z; }, createFluidZoomGL, 2048, staggered);
   }
 
   function ensureSphereGL() {
@@ -1856,7 +1859,9 @@ export function createFluidGL(overlayCanvas, opts = {}) {
             || (cuspGL && cuspGL.count() > 0 && ctx.lastCuspCadence !== 'off')
             || tierR >= 1);
         const powerVrDR = isPowerVrD(rendererArg);
-        let bloomLevels = ((tierR >= 2 && gpuClassNow === 'mobile_low') || wPx * hPx > 6.0e6)
+        // (the light about a jet is a part of its look: 6 Mpx left the laptop's whole window, 7.4 since his notes of
+        // Fri 11 Dec 2026, 16:38 and 18:24, without it, and with the scissors on it came back)
+        let bloomLevels = ((tierR >= 2 && gpuClassNow === 'mobile_low') || wPx * hPx > (gpuClassNow === 'desktop_high' ? 12.0e6 : 6.0e6))
           ? 0
           : (powerVrDR
             ? 1

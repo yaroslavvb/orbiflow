@@ -1,0 +1,124 @@
+// float-place.js — where a thing that floats over the page stands: inside the window, and over no key; and the drawer
+// that a list is on a phone, where it stands in the page under the bar.
+//
+// Three things float that no stylesheet can place, because what is free depends on what is up: the few words a gray key
+// says (page-ui-input.js keyNote), Play's card (path-pop.js) and the card of Time + Color (tc-ui.js). On the iPad the
+// words of the gray scissors stood on the catalogue's key, on the phone on Unfold's, and Time + Color's card covered the
+// five keys of the bar while the room under them was empty. The rule for all of them is here, in rectangles alone
+// ({ l, t, r, b }, pixels of the window), so that it can be tried without a browser (test/float-place.test.js).
+
+/** Do two rectangles overlap, or stand nearer than `gap`? */
+export const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
+
+const at = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
+const held = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/**
+ * A few words beside a key: as near to it as they can stand with no other key under them, over it before under it, and
+ * with their right edge on the key's, as they stood. key: the key pressed; w, h: the words' box; win: the window; keys:
+ * every control in sight (the key itself may be among them). Returns { left, top }.
+ */
+export function noteSpot({ key, w, h, win, keys = [], gap = 6, reach = 240 }) {
+  const lo = win.l + gap, hi = Math.max(lo, win.r - gap - w), lefts = [];
+  for (const x of [key.r - w, (key.l + key.r - w) / 2, key.l]) { const v = held(x, lo, hi); if (!lefts.includes(v)) lefts.push(v); }
+  const inside = (b) => b.t >= win.t + gap && b.b <= win.b - gap;
+  const free = (b) => inside(b) && !overlaps(b, key) && !keys.some((k) => overlaps(b, k, 2));
+  for (let d = 0; d <= reach; d += 4) {
+    for (const t of [key.t - gap - h - d, key.b + gap + d]) {
+      for (const l of lefts) { const b = at(l, t, w, h); if (free(b)) return { left: l, top: t }; }
+    }
+  }
+  // (no such place: over the key, inside the window)
+  return { left: lefts[0], top: held(key.t - gap - h, win.t + gap, Math.max(win.t + gap, win.b - gap - h)) };
+}
+
+/**
+ * A card that floats: the first of the places asked for that has room for it (all of it, or `least` pixels of it, the
+ * rest of it scrolling), no key under it; else the one with the most room. w, h: the card's width and the height it would
+ * have; places: [{ left, top }], the best first. Returns { left, top, room }, room being how tall it may be there.
+ */
+export function cardSpot({ w, h, win, keys = [], places, gap = 8, least = 300 }) {
+  const need = Math.min(h, least);
+  let best = null;
+  for (const p of places) {
+    const left = held(p.left, win.l + gap, Math.max(win.l + gap, win.r - gap - w));
+    const top = Math.max(win.t + gap, p.top);
+    let end = win.b - gap;
+    for (const k of keys) {
+      if (k.r <= left - 2 || k.l >= left + w + 2 || k.b <= top - 2) continue;   // beside it, or above it
+      end = Math.min(end, k.t - gap);
+    }
+    const room = Math.max(0, end - top);
+    if (room >= need) return { left, top, room };
+    if (!best || room > best.room) best = { left, top, room };
+  }
+  return best;
+}
+
+/** The controls in sight, as rectangles: what nothing that floats may cover. skip: an element whose own are left out. */
+export function keysInSight(doc, { skip = null } = {}) {
+  const out = [], W = doc.defaultView, vw = doc.documentElement.clientWidth, vh = W.innerHeight;
+  for (const el of doc.querySelectorAll('button, input, select, a[href], [role="slider"], .jrail')) {
+    if (skip && skip.contains(el)) continue;
+    const b = el.getBoundingClientRect();
+    if (b.width < 4 || b.height < 4 || b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= vh) continue;
+    const seen = typeof el.checkVisibility === 'function' ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : W.getComputedStyle(el).visibility === 'visible';
+    if (seen) out.push({ l: b.left, t: b.top, r: b.right, b: b.bottom });
+  }
+  return out;
+}
+
+/** The window a floating thing may stand in: all of it but the band a viewer lays over its foot (--host-foot). */
+export function roomOf(doc) {
+  const W = doc.defaultView, band = parseFloat(W.getComputedStyle(doc.documentElement).getPropertyValue('--host-foot')) || 0;
+  return { l: 0, t: 0, r: doc.documentElement.clientWidth, b: W.innerHeight - band };
+}
+
+/**
+ * Where a card opens (Time + Color's; Play's, with the key it belongs to): right under its key, else under the bar of
+ * keys, else beside the column where that is full of keys (the scissors on), and over none of them. It is measured with
+ * its styles' own height, so it is asked for before a height is set on it. Returns { left, top, room }.
+ */
+export function placeUnderBar(card, { key = null } = {}) {
+  const doc = card.ownerDocument, box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+  const win = roomOf(doc), w = card.offsetWidth, h = card.scrollHeight + 2, right = win.r - 8 - w;
+  const bar = doc.querySelector('.win-foot'), row = doc.getElementById('ctrl-bar'), B = bar ? box(bar) : null, places = [];
+  const own = key ? box(key) : null, left = own ? (own.l + own.r - w) / 2 : right;
+  if (own) places.push({ left, top: own.b + 8 });
+  if (B) places.push({ left, top: B.b + 14 }, { left: B.l - 16 - w, top: B.t }, { left: B.l - 16 - w, top: win.t });
+  if (row) places.push({ left: right, top: box(row).b + 8 }, { left: win.l, top: box(row).b + 8 });
+  if (!places.length) places.push({ left: right, top: win.t });
+  return cardSpot({ w, h, win, keys: keysInSight(doc, { skip: card }), places });
+}
+
+/**
+ * A list that stands in the page, under the bar that opens it (the prints' on a phone, as the views' has from the
+ * first, page-views.js): it slides open and shut, and the page is scrolled by what of it hangs below the window, the
+ * bar staying in sight. `inPage()` says whether the list stands in the page now, or floats, as its styles have it.
+ */
+export function createDrawer(el) {
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let timer = 0;
+  const plain = () => { clearTimeout(timer); timer = 0; el.style.transition = ''; el.style.maxHeight = ''; };
+  const intoSight = () => {
+    const over = el.getBoundingClientRect().bottom + 6 - roomOf(el.ownerDocument).b;
+    const by = Math.round(Math.min(over, el.parentElement.getBoundingClientRect().top - 4));
+    if (!(by > 0)) return;
+    const room = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+    if (by > room) el.style.marginBottom = Math.ceil(by - room) + 'px';
+    window.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+  };
+  const slide = (open) => {
+    plain();
+    const tall = el.getBoundingClientRect().height, from = open ? 0 : tall, to = open ? tall : 0, ms = open ? 180 : 150;
+    const done = () => { plain(); if (open) intoSight(); else { el.hidden = true; el.style.marginBottom = ''; } };
+    if (still || !(tall > 1)) { done(); return; }
+    el.style.transition = 'none'; el.style.maxHeight = from + 'px';
+    void el.offsetHeight;                                  // (the start is laid out before the run is asked for)
+    el.style.transition = `max-height ${ms}ms ${open ? 'cubic-bezier(0.2, 0.7, 0.2, 1)' : 'ease-in'}, margin-bottom ${ms}ms ease-in`;
+    el.style.maxHeight = to + 'px';
+    if (!open) el.style.marginBottom = '0px';
+    timer = setTimeout(done, ms + 30);
+  };
+  return { inPage: () => getComputedStyle(el).position === 'static', open: () => slide(true), shut: () => slide(false), plain };
+}

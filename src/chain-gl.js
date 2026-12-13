@@ -412,7 +412,7 @@ export function createChainGL(overlayCanvas) {
     lastPreparedW = wPx; lastPreparedH = hPx; lastPreparedDpr = dpr;
     clearAnchor();
     poolDpr = dpr;
-    const maxSide = Math.max(1, wPx, hPx), blurCap = blurCapOf(wPx, hPx), tier0Cap = tier0BlurCapOf(wPx, hPx);
+    const maxSide = Math.max(1, wPx, hPx), blurCap = blurCapOf(wPx, hPx, dpr), tier0Cap = tier0BlurCapOf(wPx, hPx);
     blurScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr, i === 0 ? tier0Cap : blurCap));
     sharpScales = DRS_TIERS.map((_, i) => tierScaleOf(i, dpr));
     if (flowBlur && flowBlur.prepareTiers) flowBlur.prepareTiers(wPx, hPx, blurScales, Math.round(tier0Cap * maxSide));

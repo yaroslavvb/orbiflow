@@ -54,7 +54,11 @@ html.no-topline .fps-row { display: none; }
 /* Surface & pattern controls */
 .ctrl-bar { position: relative; margin: 0 0 6px; --key: 42px; }
 @media (pointer: coarse) { .ctrl-bar { --key: 46px; } }
+/* (the row stands still whatever is shown: the whole screen's key is at its right edge in every view, and a key that a
+   view has no use for, Play over the figure or with the scissors on, keeps its room. The key had three places on the
+   phone, and the field and the catalogue's key in it moved with it.) */
 .seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.seg > #full-btn { margin-left: auto; }
 .custom-field { flex: 1 1 90px; min-width: 0; max-width: 300px; position: relative; }
 .field-key { position: absolute; right: 2px; top: 2px; display: inline-grid; place-items: center; width: 38px; height: calc(var(--key, 36px) - 4px); padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .field-key::after { content: ""; position: absolute; inset: -6px -6px -6px 0; }
@@ -83,8 +87,8 @@ html.no-topline .fps-row { display: none; }
   html:not(.toy) .app .sig-row[data-row="2"] .sig-key { height: 38px; font-size: 15px; }
 }
 .bar-keys { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-.ctrl-bar[data-main="surface"] .bar-keys { display: none; }
-@media (min-width: 900px) { .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { display: inline-flex; } }
+.ctrl-bar[data-main="surface"] .bar-keys { visibility: hidden; }
+@media (min-width: 900px) { .ctrl-bar[data-dec="1"] .bar-keys { visibility: visible; min-width: calc(2 * var(--key, 42px) + 6px); } }
 .btn-icon.bar-key { width: var(--key, 42px); height: var(--key, 42px); border-radius: 10px; color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .btn-icon.bar-key::after { inset: 0; }
 @media (hover: hover) { .btn-icon.bar-key:hover { box-shadow: inset 0 0 0 1.5px var(--faint); } }
@@ -200,6 +204,17 @@ html.no-topline .fps-row { display: none; }
   .views-note:not([data-form="list"]) .views-now-says { display: none; }
   html:not(.toy) .views-note { --views-flip: flow; position: static; width: auto; max-height: none; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; overscroll-behavior: auto; }
   html:not(.toy) .views-in { padding: 8px 10px; border-top: 1px solid var(--hairline); }
+  /* (the prints' list opens where the views' does, under the bar, and no more over the picture it is chosen for: a
+     drawer of the page, or on the compact page a list over what is below. Three names to a line, and the Jets' own two
+     on one, since a phone has room there for four rows and not for ten: in the window of his Pixel 10 the whole of it
+     is in sight with nothing on the page having moved) */
+  .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 0 4px; padding: 4px 6px; }
+  .print-menu .print-opt { grid-column: span 2; }
+  @media (max-width: 359px) { .print-menu .print-opt { grid-column: span 3; } }
+  .print-menu .print-tc, .print-menu .print-visc { grid-column: span 3; margin-top: 2px; border-top-color: var(--hairline); }
+  .print-menu .print-tc:not([hidden]) + .print-visc { margin-top: 2px; border-top-color: var(--hairline); }
+  .print-menu .print-visc input[type="range"] { min-width: 48px; }
+  html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; }
   html:not(.toy) .views-note[data-form="list"] .views-in { padding: 5px 6px 6px; }
   .views-note[data-form="list"] .views-head { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
@@ -208,7 +223,7 @@ html.no-topline .fps-row { display: none; }
 /* (the scissors of a surface with nothing to cut and nothing to adjust: gray, as a key that is off; a press brings a
    few words, .key-note. Scissors that are on keep their look: they can be put away.) */
 .win-bar .btn-scissors[data-none="1"][aria-pressed="false"] { opacity: 0.4; }
-.key-note { position: absolute; bottom: calc(100% + 6px); z-index: 7; max-width: calc(100% - 12px); padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 9px; background: var(--ground); color: var(--ink); font-size: 12.5px; line-height: 1.25; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,0.16); pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity 0.16s ease, transform 0.16s ease; }
+.key-note { position: fixed; left: 0; top: 0; z-index: 46; box-sizing: border-box; width: max-content; max-width: calc(100vw - 12px); padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 9px; background: var(--ground); color: var(--ink); font-size: 12.5px; line-height: 1.25; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,0.16); pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity 0.16s ease, transform 0.16s ease; }
 .key-note[data-on="1"] { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .key-note { transition: none; } }
 .work[data-main="pattern"]:not([data-dec="1"]) #dec { display: none; }
@@ -288,7 +303,8 @@ html.no-topline .fps-row { display: none; }
       html:not(.toy) .app .win-foot .print-menu .print-tc, html:not(.toy) .app .win-foot .print-menu .print-visc { grid-column: 1 / -1; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
-    html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys, html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-pick, html:not(.toy) .work[data-main="surface"][data-dec="1"] #views-key { display: none; }
+    html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
+    html:not(.toy) .work[data-main="surface"][data-dec="1"] #print-pick, html:not(.toy) .work[data-main="surface"][data-dec="1"] #views-key { display: none; }
   }
   html:not(.toy).full .app > .fps-row { position: fixed; left: max(var(--pad), env(safe-area-inset-left, 0px)); top: env(safe-area-inset-top, 0px); width: min(300px, 60vw); }
 }
@@ -361,7 +377,8 @@ html.no-topline .fps-row { display: none; }
 .bar-key.go-on .ic-go { position: absolute; will-change: opacity; pointer-events: none; }
 .bar-key.go-on .go-play, .bar-key.go-on[aria-pressed="true"] .go-stop { opacity: 1; }
 .bar-key.go-on .go-stop, .bar-key.go-on[aria-pressed="true"] .go-play { opacity: 0.001; }
-.ctrl-bar[data-dec="1"] .bar-key.go-on, .ctrl-bar[data-kind="B"] .bar-key.go-on, .bar-key[hidden] { display: none; }
+.ctrl-bar[data-dec="1"] .bar-key.go-on, .ctrl-bar[data-kind="B"] .bar-key.go-on { visibility: hidden; }
+.bar-key[hidden] { display: none; }
 .chart-store { display: none !important; }
 .chart-cycle .ic-chart { display: none; }
 .chart-cycle[data-chart="disc"] .ic-disc, .chart-cycle[data-chart="uhp"] .ic-uhp, .chart-cycle[data-chart="klein"] .ic-klein, .chart-cycle[data-chart="globe"] .ic-globe, .chart-cycle[data-chart="stereo"] .ic-stereo, .chart-cycle[data-chart="peirce"] .ic-peirce, .chart-cycle[data-chart="projdisc"] .ic-projdisc, .chart-cycle[data-chart="lambert"] .ic-lambert, .chart-cycle[data-chart="plane"] .ic-plane, .chart-cycle[data-chart="proj"] .ic-proj, .chart-cycle[data-chart="riemann"] .ic-riemann, .chart-cycle[data-chart="ring"] .ic-ring, .chart-cycle[data-chart="logpolar"] .ic-logpolar { display: block; }
@@ -884,15 +901,15 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 @media (max-width: 380px) { .top h1 { font-size: 20px; } }
 html.toy { overflow: hidden; scrollbar-gutter: auto; }
 html.toy body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-html.toy .app { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: max(4px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+html.toy .app { flex: 1 1 0; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
 @media (max-width: 600px), (max-width: 899px) and (pointer: coarse) {
   html.toy .app { padding-right: max(10px, env(safe-area-inset-right, 0px)); padding-left: max(10px, env(safe-area-inset-left, 0px)); }
 }
 html.toy .top { flex: none; position: relative; z-index: 30; }
 html.toy .title-row { margin: 0 0 4px; }
-html.toy .ctrl-bar { flex: none; position: relative; z-index: 20; margin: 0 0 8px; }
+html.toy .ctrl-bar { flex: none; position: relative; z-index: 20; margin: 0 0 6px; }
 html.toy .seg { flex-wrap: nowrap; }
-html.toy .custom-field { flex: 1 1 110px; width: auto; min-width: 0; max-width: 250px; }
+html.toy .custom-field { flex: 1 1 90px; width: auto; min-width: 0; }
 html.toy .custom-pop { position: absolute; left: 0; top: calc(100% + 3px); max-width: 100%; margin: 0; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); }
 html.toy .work { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 html.toy .win { flex: 0 1 auto; min-height: 0; }
@@ -1038,24 +1055,74 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .tc-pop :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (pointer: coarse) { .tc-chip { min-width: 34px; min-height: 40px; font-size: 15px; } .tc-row > .tc-chips .tc-chip:not(.tc-setchip) { min-width: 31px; padding: 0 4px; } .tc-lab { width: 62px; } .tc-tab { min-height: 40px; } .tc-key { min-height: 40px; } .tc-shut { width: 40px; height: 40px; } .tc-gen { min-height: 46px; } .tc-cyc { min-height: 38px; font-size: 16px; } .tc-any { min-height: 44px; } .tc-any input { width: 20px; height: 20px; } }
 
-/* The picture on the whole window, the controls over its top right corner: an option of the address
-   (opt=layout.bleed; page.js) on a wide touch screen, until he has seen it. His notes of Fri 11 Dec 2026, 16:38 and
-   18:24. The picture takes both columns of the landscape layout above, and the side column's head (the title, the
-   field, the keys) lies over its top right corner on a card that lets it show through, as the catalogue's card
-   does. With the scissors on the column is full of what is pressed (the features, the figure, the cuts' cards):
-   there the picture keeps to its own column, edge to edge, and the column stands beside it. */
-@media (min-width: 640px) and (min-aspect-ratio: 5/4) and (pointer: coarse) {
-  html.bleed:not(.toy):not(.full) main.app { --side-top: 0px; --side-bot: 0px; padding-left: 0; padding-right: 0; column-gap: 0; }
-  html.bleed:not(.toy):not(.full) .app .slot-main { border: 0; border-radius: 0; }
-  html.bleed:not(.toy):not(.full) .app .slot-main > .stage > canvas { border-radius: 0; }
-  html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) .slot-main { grid-column: 1 / -1; }
-  html.bleed:not(.toy):not(.full) .app > .fps-row, html.bleed:not(.toy):not(.full) .app > .top, html.bleed:not(.toy):not(.full) .app > .ctrl-bar,
-  html.bleed:not(.toy):not(.full) .app .win-foot, html.bleed:not(.toy):not(.full) .app .work > .win > .bench, html.bleed:not(.toy):not(.full) .app .work > .side { position: relative; z-index: 3; margin-left: 10px; margin-right: max(12px, env(safe-area-inset-right, 0px)); }
-  html.bleed:not(.toy):not(.full) .app > .fps-row { margin-top: max(8px, env(safe-area-inset-top, 0px)); }
-  html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) .win-foot { background: transparent; border-color: transparent; }
-  html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"])::after { content: ''; display: block; grid-column: 2; grid-row: 1 / 5; align-self: stretch; z-index: 2; margin: 4px max(6px, env(safe-area-inset-right, 0px)) 0 4px; border-radius: 14px; background: var(--ground); opacity: 0.8; box-shadow: 0 0 0 1px var(--hairline); pointer-events: none; }
-  @supports (background: color-mix(in srgb, red 50%, blue)) {
-    html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"])::after { background: color-mix(in srgb, var(--ground) 74%, transparent); opacity: 1; -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); }
-  }
-  html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) .slot-main .btn-icon.on-stage:not(.draw-toggle) { right: calc(var(--side-w) + 14px); }
+/* A wide window: the picture is all of it, and the title, the field and the keys stand over its top right corner on a
+   card. His notes of Fri 11 Dec 2026, from the iPad, 16:38: "redesign the layout on, horizontal surfaces like iPad to
+   use the whole space ... the OrbiFlow, control can be on the top right, maybe with the opacity similar to the opacity
+   of the current catalog card", and 18:24: "I should make sure it's using up the whole screen. So this huge empty space
+   underneath the Orbiflow controls on the right, they should really be used". So on every window that is wider than it
+   is tall: a tablet on its side, a laptop, and Spacesheep's frame on either. A phone on its side keeps its column (the
+   block "Landscape touch side-column layout" above), an upright screen its page. `html.bleed` is on the page unless the
+   address says opt=layout.bleed:0 (page.js), which gives the layouts of before.
+   The page's column is .app itself, at the window's right, and the picture is taken out of it and fixed to the window.
+   The card is the column's ground (.app::after), as opaque as the sheet that the (i) opens, which is the card he names;
+   it is not blurred, since a blur over a picture that moves is worked out anew at every frame. It is no wider than
+   leaves a disc or a globe in the middle of the window clear of it at his screens' sizes (--side-w).
+   With the scissors on the column is full of what is pressed (the features, the other picture, the cuts' cards): the
+   picture ends where the column begins, and everything that stood on the card stays where it was. */
+@media (min-width: 900px) and (min-aspect-ratio: 6/5) and (min-height: 561px) {
+  html.bleed:not(.toy) { --col: clamp(300px, min(27vw, 50vw - 32vh), 360px); overflow-y: auto; scrollbar-gutter: auto; }
+  /* (the page is as tall as the window though the card is short: the line that Spacesheep's viewer adds after the app
+     stays at the page's end, out of sight until it is scrolled to, and does not lie across the picture under the card) */
+  html.bleed:not(.toy) body { display: grid; grid-template: minmax(100vh, auto) / minmax(0, 1fr); align-items: start; }
+  @supports (height: 100dvh) { html.bleed:not(.toy) body { grid-template-rows: minmax(100dvh, auto); } }
+  html.bleed:not(.toy) main.app { --side-w: var(--col); --edge: max(8px, env(safe-area-inset-right, 0px)); --crest: max(8px, env(safe-area-inset-top, 0px)); --lift: max(0px, env(safe-area-inset-bottom, 0px) - var(--host-foot, 0px)); position: relative; display: block; width: var(--side-w); max-width: none; margin: 0 0 0 auto; padding: calc(var(--crest) + 5px) calc(var(--edge) + 8px) 8px 8px; }
+  html.bleed:not(.toy) .app > .work, html.bleed:not(.toy) .app > .work > .win { display: block; }
+  html.bleed:not(.toy) .app > .work > .win { position: static; width: auto; justify-self: auto; border: 0; border-radius: 0; background: none; }
+  html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .top, html.bleed:not(.toy) .app:has(> .work[data-dec="0"]) > .ctrl-bar, html.bleed:not(.toy):not(.zip-open):not(.unf-open) .app:has(> .work[data-dec="0"]) > .fps-row { width: auto; margin-left: 0; margin-right: 0; }
+  html.bleed:not(.toy) .app > .top, html.bleed:not(.toy) .app > .ctrl-bar, html.bleed:not(.toy) .app .work > .win > .bench, html.bleed:not(.toy) .app .work > .side { position: relative; z-index: 3; }
+  html.bleed:not(.toy) .app:has(> .work[data-dec="0"])::after { content: ''; position: absolute; inset: var(--crest) var(--edge) 0 0; z-index: 2; border-radius: 14px; background: var(--ground); opacity: 0.88; box-shadow: 0 0 0 1px var(--hairline), 0 8px 28px rgba(0,0,0,0.16); }
+  html.bleed:not(.toy) .app:has(> .work[data-dec="1"]) { padding-bottom: calc(12px + max(var(--host-foot, 0px), env(safe-area-inset-bottom, 0px))); }
+
+  /* the picture */
+  html.bleed:not(.toy):not(.full) .app .slot-main { position: fixed; left: 0; top: 0; right: 0; bottom: var(--host-foot, 0px); z-index: 0; width: auto; height: auto; max-height: none; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--ground); }
+  html.bleed:not(.toy):not(.full) .app .work[data-dec="1"] .slot-main { right: var(--side-w); box-shadow: 1px 0 0 var(--hairline); }
+  html.bleed:not(.toy) .app .slot-main > .stage > canvas, html.bleed:not(.toy) .app .slot-main > .stage > .guest canvas { border-radius: 0; }
+  /* (what stands on the picture: clear of the card at the top, and of a tablet's own bar at the foot) */
+  html.bleed:not(.toy):not(.full) .app .work[data-dec="0"] .slot-main .btn-icon.on-stage:not(.draw-toggle) { right: calc(var(--side-w) + 8px); top: calc(var(--crest) + 2px); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .btn-zip, html.bleed:not(.toy) .app .slot-main > .stage > .btn-unf, html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jbar { bottom: calc(8px + var(--lift)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .draw-toggle { right: 8px; bottom: calc(8px + var(--lift)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > #cut, html.bleed:not(.toy) .app .slot-main > .stage > .hint { bottom: calc(10px + var(--lift)); }
+  html.bleed:not(.toy) .app .slot-main > .stage > .guest > .jpop { left: 8px; right: auto; bottom: calc(50px + var(--lift)); }
+
+  /* the keys, and the lists under them: over the picture, and with the scissors on beside the column, never over it */
+  html.bleed:not(.toy) .app > .ctrl-bar { margin-bottom: 8px; }
+  html.bleed:not(.toy) .app .win-foot { border: 0; border-radius: 0; background: none; margin: 0; }
+  html.bleed:not(.toy) .app .win-bar { padding: 0; border-top: 0; }
+  html.bleed:not(.toy) .app .win-bar .tabs { display: flex; flex: 0 2 94px; min-width: 74px; }
+  html.bleed:not(.toy) .app .win-bar .tab { flex: 1 1 44px; min-width: 34px; padding: 0 4px; }
+  html.bleed:not(.toy) .app .win-bar .btn-icon { flex: 0 1 38px; min-width: 30px; }
+  /* (why a name was refused: beside the field, over the picture. In the column it pushed down the keys he types on, with
+     every letter that made the name whole or broke it) */
+  html.bleed:not(.toy) .app .custom-pop { position: absolute; left: auto; right: calc(100% + 16px); top: 0; width: max-content; max-width: 340px; margin: 0; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); }
+  html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { top: calc(100% + 14px); bottom: auto; left: auto; right: -8px; max-height: min(560px, calc(100vh - 240px - var(--host-foot, 0px))); }
+  @supports (height: 100dvh) { html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { max-height: min(560px, calc(100dvh - 240px - var(--host-foot, 0px))); } }
+  html.bleed:not(.toy) .app .win-foot .views-note { --views-flip: none; width: min(240px, 100%); }
+  html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] { left: auto; right: -8px; width: calc(100% + 16px); min-width: 0; max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; }
+  html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-opt { padding: 6px 8px; gap: 6px; }
+  html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-tc, html.bleed:not(.toy) .app .win-foot .print-menu[data-compact="1"] .print-visc { grid-column: 1 / -1; }
+  html.bleed:not(.toy) .app .work[data-dec="1"] .win-foot .print-menu, html.bleed:not(.toy) .app .work[data-dec="1"] .win-foot .views-note, html.bleed:not(.toy) .app .work[data-dec="1"] .win-foot .print-menu[data-compact="1"] { top: 0; right: calc(100% + 16px); }
+  html.bleed:not(.toy) .app .work > .win > .bench { margin: 8px 0 0; padding-top: 0; border-top: 0; }
+  /* (the scissors: the features and what to do next, the other picture, the cuts' cards, and under them what the page
+     says of the surface. Its line is there before a cut and gone after the last one, and is four lines long when a
+     slider's side has left the picture: over the cards it moved them under the finger that was on the slider) */
+  html.bleed:not(.toy) .app > .work[data-dec="1"] { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  html.bleed:not(.toy) .app > .work[data-dec="1"] > .win, html.bleed:not(.toy):not(.unf-open) .app > .work[data-dec="1"] > .win > .bench { display: contents; }
+  html.bleed:not(.toy) .app .work[data-dec="1"] > .side { order: 1; margin-top: 6px; }
+  html.bleed:not(.toy) .app .work[data-dec="1"] .status-row { order: 2; margin-top: 6px; }
+  html.bleed:not(.toy) .app .work[data-dec="1"] .feat-bar { margin-top: 8px; }
+  html.bleed:not(.toy) .app .work[data-dec="1"] .pane-sub { min-height: 21px; }
+  /* (the (i)'s card: in the middle of what the column leaves, where that is wide enough for it, and over no key) */
+  html.bleed:not(.toy) .about { padding-right: max(env(safe-area-inset-right, 0px), min(var(--col), 100vw - 980px)); }
+  html.bleed:not(.toy) .about-sheet { max-height: min(800px, calc(100% - 128px)); }   /* (clear of the strip of Unfold and of Zip at the picture's foot) */
+  html.bleed:not(.toy).full .app > .fps-row { position: fixed; left: max(var(--pad), env(safe-area-inset-left, 0px)); top: env(safe-area-inset-top, 0px); width: min(300px, 60vw); }
 }

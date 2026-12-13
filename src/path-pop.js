@@ -9,6 +9,7 @@
 // it's too wordy." The address still carries the path (rate=, dir=), and a pace below nought there is the other
 // way, as before: a link is the address itself.
 import { PATH, RATE_SLIDER, rateOfSlider, sliderOfRate } from './play-path.js';
+import { placeUnderBar } from './float-place.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const rad = (d) => (d * Math.PI) / 180;
@@ -85,10 +86,12 @@ export function createPathPop(deps) {
   const esc = (ev) => { if (open && ev.key === 'Escape') { close(true); ev.preventDefault(); ev.stopPropagation(); } };
   const outside = (ev) => { if (open && !pop.contains(ev.target) && !(deps.key && deps.key.contains(ev.target))) close(false); };
 
+  // (under the key, or where the bar of keys is right under it, under that: it lay over the two tabs, the prints, the
+  //  views and the (i) wherever the row and the bar stand one over the other)
   function place() {
-    const k = deps.key.getBoundingClientRect(), w = pop.offsetWidth, vw = document.documentElement.clientWidth;
-    pop.style.left = Math.round(Math.max(8, Math.min(vw - w - 8, k.left + k.width / 2 - w / 2))) + 'px';
-    pop.style.top = Math.round(k.bottom + 8) + 'px';
+    const p = placeUnderBar(pop, { key: deps.key });
+    pop.style.left = Math.round(p.left) + 'px';
+    pop.style.top = Math.round(p.top) + 'px';
   }
   function openPop() {
     if (open) return;

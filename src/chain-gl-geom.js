@@ -847,7 +847,7 @@ export const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35,
 
 // ---- how small a moving picture is drawn
 // A moving picture is drawn small: by its tier (DRS_TIERS: at rest, moving, moving fast) and, where it is blurred, no
-// wider than BLUR_MAX_SIDE. Together they may not take it under PX_PER_CSS_MIN pixels to the CSS pixel. Under one
+// wider than BLUR_MAX_SIDE. Neither may take it under PX_PER_CSS_MIN pixels to the CSS pixel, nor both. Under one
 // pixel to the CSS pixel a ribbon's outline, 1 to 2 CSS px wide, falls between the pixels and comes out as dashes: his
 // note of Thu 3 Dec 2026, late, "when scrolling, my lines are kind of broken" (on the iPad a fast frame was drawn at
 // 0.55 pixels to the CSS pixel: the cap halves its canvas, and the tier took 55% of that). One pixel to the CSS pixel
@@ -858,8 +858,17 @@ export const DRS_TIERS = [1.0, 0.75, 0.55];
 export const BLUR_MAX_SIDE = 800;
 export const PX_PER_CSS_MIN = 1.0;
 
-/** The blur's own scale on a canvas of wPx by hPx device pixels: its longer side is BLUR_MAX_SIDE at most. */
-export const blurCapOf = (wPx, hPx) => Math.min(1, BLUR_MAX_SIDE / Math.max(1, wPx, hPx));
+/**
+ * The blur's own scale on a canvas of wPx by hPx device pixels, `dpr` of them to the CSS pixel: its longer side is
+ * BLUR_MAX_SIDE at most, and never so short that the picture falls under PX_PER_CSS_MIN. (A cap in pixels is a rule
+ * about one size of picture. These 800 were chosen when the picture was 798 CSS px wide; since it has the whole of a
+ * wide window, his notes of Fri 11 Dec 2026, 16:38 and 18:24, it is 1376 on the iPad and 1705 on the laptop, and the
+ * cap alone would draw a fast frame at 0.58 and 0.47 pixels to the CSS pixel.) With no `dpr` it is the cap alone.
+ */
+export const blurCapOf = (wPx, hPx, dpr = 0) => {
+  const side = Math.max(1, wPx, hPx), least = dpr > 0 ? (PX_PER_CSS_MIN * side) / dpr : 0;
+  return Math.min(1, Math.max(BLUR_MAX_SIDE, least) / side);
+};
 
 /** Tier-0 blur-FBO scale cap: keeps desktop/iPad Retina blur at native 1.0× up to 4096 px so sharp/blur paths match thickness and luminance. */
 export const tier0BlurCapOf = (wPx, hPx) => {
@@ -882,8 +891,8 @@ export const euclidBakeZoomOf = (zoom, scaleE, srgb, clear) => (
 /**
  * The scale of tier i (0, 1, 2) on a canvas of `dpr` device pixels to the CSS pixel, on top of `cap` (the blur's own
  * scale there: blurCapOf; 1 where the picture is not blurred): the tier's own, or as much more as keeps the picture at
- * PX_PER_CSS_MIN pixels to the CSS pixel, and never over 1 (where the cap alone has taken the picture that low, a tier
- * takes nothing more).
+ * PX_PER_CSS_MIN pixels to the CSS pixel, and never over 1 (where the cap has taken the picture that low, a tier takes
+ * nothing more).
  */
 export function tierScaleOf(i, dpr, cap = 1) {
   const least = PX_PER_CSS_MIN / (Math.max(0.25, dpr || 1) * Math.max(1e-3, cap));

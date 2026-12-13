@@ -595,6 +595,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       els.root.hidden = false; open = true;
       delete els.root.dataset.closing;
       if (els.host) els.host.dataset.guest = 'zip';
+      if (els.bar) els.bar.dataset.guest = 'zip';          // (the scissors are put away while it is open, as under Unfold)
       if (els.key) els.key.setAttribute('aria-pressed', 'true');
       ensureStage();
       stopSpin(false);
@@ -626,6 +627,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       if (help) help.close();
       open = false;
       if (els.host && els.host.dataset.guest === 'zip') delete els.host.dataset.guest;
+      if (els.bar && els.bar.dataset.guest === 'zip') delete els.bar.dataset.guest;
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
       // (the Surface's figure comes back as the patch goes; the strip goes at once)
       if (endFade) { endFade(); endFade = null; }

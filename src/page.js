@@ -65,13 +65,13 @@ const IS_IOS_WK_THIRD_PARTY = isIosThirdPartyWebKit();
 if (IS_IOS_WK_THIRD_PARTY && typeof document !== 'undefined' && document.documentElement) {
   document.documentElement.classList.add('ios-wk-120');
 }
-// The picture on the whole window, the controls over its top right corner: an option of the address,
-// opt=layout.bleed, on a wide touch screen (page.css, `html.bleed`). His notes of Fri 11 Dec 2026, 16:38: "I want
-// to redesign the layout on, horizontal surfaces like iPad to use the whole space ... the OrbiFlow, control can be
-// on the top right, maybe with the opacity similar to the opacity of the current catalog card", and 18:24: "this
-// huge empty space underneath the Orbiflow controls on the right, they should really be used". An option until
-// he has seen it: the layout of the page is his to judge, and without the option it is as it was.
-defineFlag('layout.bleed', false, { desc: 'On a wide touch screen the picture takes the whole window and the controls stand over its top right corner' });
+// The picture on the whole window, the controls over its top right corner, on every window that is wider than it is
+// tall (page.css, `html.bleed`, which the template has from the start, so that no other layout shows first). His
+// notes of Fri 11 Dec 2026, 16:38: "I want to redesign the layout on, horizontal surfaces like iPad to use the whole
+// space ... the OrbiFlow, control can be on the top right, maybe with the opacity similar to the opacity of the
+// current catalog card", and 18:24: "this huge empty space underneath the Orbiflow controls on the right, they should
+// really be used". opt=layout.bleed:0 in the address gives the layouts of before.
+defineFlag('layout.bleed', true, { desc: 'On a wide window the picture takes all of it and the controls stand over its top right corner' });
 if (typeof document !== 'undefined' && document.documentElement) {
   const syncBleed = () => document.documentElement.classList.toggle('bleed', !!flag('layout.bleed'));
   syncBleed();
@@ -683,6 +683,18 @@ const invalidateLayouts = () => { disc.invalidateSize(); disc.invalidateRect(); 
 const redrawAll = () => { fluid.markDirty(); dirty2 = dirty3 = true; request(); };
 const onMq = (el, fn) => { if (el) (el.addEventListener ? el.addEventListener('change', fn) : el.addListener?.(fn)); };
 
+/** The pattern's round arrow stands in the row of keys; with both pictures up it stands on the pattern, as the figure's
+ *  stands on the figure: the two, equal and one over the other, could not be told apart there. */
+const resetEl = $('reset2'), patKeysEl = $('pat-keys');
+function standReset() {
+  const on = !!workEl && both(), home = on ? stage2 : patKeysEl;
+  if (!resetEl || !home || resetEl.parentElement === home) return;
+  const held = document.activeElement === resetEl;
+  home.append(resetEl);
+  resetEl.classList.toggle('on-stage', on); resetEl.classList.toggle('bar-key', !on);
+  if (held) resetEl.focus({ preventScroll: true });
+}
+
 function setMain(tab, quiet = false) {
   ensureGeoFresh();
   if (!workEl || (tab !== 'pattern' && tab !== 'surface')) return;
@@ -751,6 +763,7 @@ function setDecompose(on, quiet = false) {
   if (!changed) return;
   if (on && workEl) closeGuests();
   setToy(toyDue(), { quiet: true });
+  standReset();
   fidelity.suppress(450);
   const skipLog = pageFidelity.getSkipLog();
   if (skipLog && !quiet) skipLog.recordEvent('decompose', { to: on ? 'on' : 'off' });
@@ -818,7 +831,7 @@ function zipUp(at = 0, quiet = false) {
   closePrintMenu(false); closeViewsNote(false);
   if (unfView && unfView.isOpen()) hushed(() => unfView.close({ focus: false, now: true }));
   guestStage(quiet);
-  if (!zipView) zipView = createZipView({ root, host: stage3El, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), back: $('zip-back'), next: $('zip-next'), backDot: $('zip-back-dot'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), help: $('zip-help'), pop: $('zip-pop'), more: $('zip-more'), key: zipOpenBtn, under: [$('c3'), $('labels3')] }, { isDark, onChange: () => { syncZipKey(); if (m && !addrQuiet) address(); }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onStill: (at2) => syncMon.idle(at2), onIdle: () => endStreak('surface') });
+  if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), back: $('zip-back'), next: $('zip-next'), backDot: $('zip-back-dot'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), help: $('zip-help'), pop: $('zip-pop'), more: $('zip-more'), key: zipOpenBtn, under: [$('c3'), $('labels3')] }, { isDark, onChange: () => { syncZipKey(); if (m && !addrQuiet) address(); }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onStill: (at2) => syncMon.idle(at2), onIdle: () => endStreak('surface') });
   const patch = patchOf(feats);
   zipView.open(patch, { name: describe(sigOf(m)).name, at, link: linkOf(patch), from: zipOpenBtn });
   const skipLog = pageFidelity.getSkipLog();
@@ -2073,7 +2086,7 @@ pageFidelity.initScreenWatch();
 { const asked = [toyOf(location.hash), toyOf(location.search)].find((t) => t !== null); toyAsked = asked === true; setToy(toyDue(), { quiet: true }); }
 onMq(phoneMq, () => setToy(toyDue(), { quiet: true }));
 rowKeys();
-for (const q of [wideMq, shortSideMq]) onMq(q, rowKeys);
+for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); });
 if (jetsLike(printWant) && !chainGl) printWant = 'chain';
 {
   let d = null;

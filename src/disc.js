@@ -39,10 +39,16 @@ const TAU = 2 * Math.PI;
 export const PAT_TIER_FACTORS = [1.0, 0.85, 0.74];
 export const PAT_MAX_SIDE = 1200;
 export const PAT_PX_PER_CSS_MIN = 1.1;
+/**
+ * The pixels to the CSS pixel that a moving picture painted on a canvas is painted at, by its tier i. Its longer side
+ * is PAT_MAX_SIDE at most, and it never falls under PAT_PX_PER_CSS_MIN. (The floor goes before the cap since the
+ * picture has the whole of a wide window, his notes of Fri 11 Dec 2026, 16:38 and 18:24: at 1376 CSS px on the iPad
+ * and 1705 on the laptop the cap alone would be 0.87 and 0.70. It was 1.30 and 1.50 at the picture's old sizes there.)
+ */
 export function patDprOf(i, dpr, W, H) {
   const d = Math.max(0.25, dpr || 1);
   const side = Math.max(1, W || 1, H || 1);
-  const baseDpr = Math.min(d, PAT_MAX_SIDE / side);
+  const baseDpr = Math.min(d, Math.max(PAT_MAX_SIDE / side, PAT_PX_PER_CSS_MIN));
   const floorDpr = Math.min(baseDpr, PAT_PX_PER_CSS_MIN);
   const f = PAT_TIER_FACTORS[Math.max(0, Math.min(PAT_TIER_FACTORS.length - 1, i | 0))];
   return Math.max(floorDpr, baseDpr * f);

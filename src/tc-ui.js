@@ -20,6 +20,7 @@ import { offsetsWith, offsetsOpen, offsetsFit, countOpen, permId, permShift, per
 import { tcSigOf } from './fluid-domain.js';
 import { sigText } from './model.js';
 import { tcInk } from './jets.js';
+import { placeUnderBar } from './float-place.js';
 
 const COLOR_COUNTS = [2, 3, 4, 5, 6, 7, 8], TIME_PARTS = [2, 3, 4, 5, 6, 8, 12];
 const PART_WORDS = { 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' };
@@ -534,8 +535,22 @@ export function createTcDialog(deps) {
   const letGo = () => { if (!pressing) return; pressing = false; if (owed) setTimeout(() => render(), 0); };
   if (typeof window !== 'undefined') { window.addEventListener('pointerup', letGo, true); window.addEventListener('pointercancel', letGo, true); }
   pop.addEventListener('focusout', (ev) => { if (owed && ev.target instanceof Element && ev.target.classList.contains('tc-cyc')) setTimeout(() => render(), 0); });
+  // (until a hand moves it the card stands under the bar of keys, and over none of them: it stood 84 px from the top
+  //  whatever was there, which was that bar wherever the bar is at the top. A narrow screen has it as a sheet at its
+  //  foot, by its styles.)
+  let handed = false;
+  const stand = () => {
+    if (!open || handed) return;
+    for (const k of ['left', 'top', 'right', 'maxHeight']) pop.style[k] = '';
+    if (window.innerWidth <= 700) return;
+    const p = placeUnderBar(pop);
+    pop.style.left = Math.round(p.left) + 'px'; pop.style.top = Math.round(p.top) + 'px'; pop.style.right = 'auto';
+    pop.style.maxHeight = Math.max(120, Math.floor(p.room)) + 'px';
+  };
+  if (typeof window !== 'undefined') window.addEventListener('resize', stand);
   // (the card is moved by its grip, on a screen wide enough for it to stand beside the picture: it stays where it is put)
   const place = (x, y) => {
+    handed = true;
     const b = pop.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
     pop.style.left = Math.round(Math.max(4, Math.min(W - b.width - 4, x))) + 'px';
     pop.style.top = Math.round(Math.max(4, Math.min(H - Math.min(b.height, 80) - 4, y))) + 'px';
@@ -651,7 +666,7 @@ export function createTcDialog(deps) {
     lastKey = '';
     render(true);
     // (a card that was moved stays inside the window, whatever the window has become since)
-    if (pop.style.left) { const b = pop.getBoundingClientRect(); place(b.left, b.top); }
+    if (handed) { const b = pop.getBoundingClientRect(); place(b.left, b.top); } else stand();
     if (deps.key) deps.key.setAttribute('aria-expanded', 'true');
     // (the fluid's piece of surface may be a frame or two behind the page: the card looks again a few times a second,
     // and so it also follows a surface that a slider reshapes, and what the fluid's builder says of an assignment)
