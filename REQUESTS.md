@@ -4535,3 +4535,129 @@ WebKit received synthetic pen events.
 [22×, Clocks](https://yaroslavvb.github.io/orbiflow/#k=22x&e=2&print=clocks&marks=0&v=-24.7932111_-48.8224365_0&eye=-0.419_0.342_1.305_-0.84&dec=0),
 open Time + Color and hover over **a** and then **b**. The gold rotation mark should give way to
 a dashed line. Lift the Pencil away and the line should disappear.
+
+## Sat 12 Dec 2026, 18:11, spoken · n-1212-181155 · Unfold faces the same way as the default Pattern
+
+> In back to Orbiflow, I'm looking at the unfolding of infinity star, and, the default view is the infinite strip.
+> So the unfolding should also unfold to be aligned with the strip. And [more|we're|we] generally, make sure that
+> the unfolding respects the default view. So we want to see when the unfolding is done. When possible, it should be
+> aligned with, the default view that is being shown
+
+**Telemetry**, 18:07 to 18:15 (65 episodes):
+
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞*` · clocks · plane, zoom 1, picture
+  1872x1728; 8 episodes, 4 skips, 0 pops; view, unfold, tab, marks
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞*` · jets · plane, zoom 1, picture
+  1872x1728; 3 episodes, 1 skip, 0 pops, blurry; print-menu, catalog, tc
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22∞` · clocks · plane, zoom 1, picture
+  1872x1728; 7 episodes, 4 skips, 1 pop; tab, play-gen, unfold
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞×` · jets · plane, zoom 1, picture
+  1872x1728; 13 episodes, 39 skips, 0 pops, blurry; catalog, paint, print-menu, tc, ambient
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞×` · clocks · plane, zoom 1, picture
+  1872x1728; 11 episodes, 0 skips, 0 pops; print-menu, drag, view
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22∞` · clocks · ring, zoom 1, picture
+  1872x1728; 1 episode, 26 skips, 1 pop, ghost 0.69; views-note
+- and 12 more views
+- nearest to the note: episode 13544 on iPad · Chrome 159 · GPU, ended 18:11:46, `∞*` · clocks · plane, 1 skip and 0
+  pops in 54 frames. His view: https://yaroslavvb.github.io/orbiflow/#k=i*&print=clocks&tab=surface . Replay: `node
+  tools/repro-episode.mjs 13544`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797127675000&bucketTo=1797128155000&compact=1&limit=200`
+
+
+**Picked up** in the Hub at his typed request “Claim and fix another orbiflow request.”
+
+**The class.** Every Unfold that ends on a plane. Check the repeat of all seven friezes against the default
+strip, the mirrors of the catalogue's rosettes, all seventeen wallpapers and the face of the hyperbolic disc.
+Check the start, both directions of the scrubber and a turn by hand. A spherical tile finishes on a globe,
+so check that it keeps its own camera.
+
+**Reproduced.** In the view of episode 13544 on both his build `73aa4e0` and `ed02a99` the drawing ended
+90° off horizontal. The first check measures a repeat on screen against the default Pattern. Four friezes
+ended upright. Even the other three had 15 to 32 pixels of vertical drift per period at the iPad size.
+
+**Built.** From the flat tile to the last copy, ease the camera from the figure's own pose to the default
+axes of the pattern. Friezes repeat horizontally. A mirrored rosette has a vertical mirror. Wallpapers
+use the axes of the plane, accounting for the upright mirrors of `**` and glides of `xx` in the folding.
+A hyperbolic disc faces the eye and keeps its in-plane angle. A globe retains its own spin. A turn of the
+Surface by hand still acts throughout the journey. The change sets orientation, leaving the print and
+the framing of the copies alone.
+
+**Checked.** All seven repeats now measure 0.00 px off to two decimals in Chromium at the iPad Chrome size.
+The 46 camera tests cover the 22 open flat surfaces of the catalogue, all 17 wallpapers, four discs and
+three globes, both ways and with a turn by hand. In the browser, a drag, Reset and a scrub back and forth
+kept their positions at laptop, iPad Chrome and Pixel 10 sizes. Desktop WebKit played his case at both iPad
+sizes. On the physical M1 iPad, Chrome played it from the button to the pattern, with all six copies drawn
+and less than 0.1 px of drift over 134 px along the repeat. The physical Pixel 9 Pro XL drew the same six
+copies at the end with 0 px of drift over 57 px. Reviewed 162 stills in Chromium at the nine
+window and frame sizes in both themes, with no horizontal overflow.
+
+**Not tried.** A live hand on the glass. Safari's driver could not connect to the M1 iPad. The Chrome check
+there drove the page's button from a local test script. No attempt to match the position of a particular
+motif across two different prints or two different choices of hyperbolic cuts.
+
+**Waiting for his look** on iPad Chrome. In [∞∗, Clocks](https://yaroslavvb.github.io/orbiflow/#k=i*&print=clocks&tab=surface),
+press Unfold. The six copies should settle into two horizontal rows with the mirror along the middle.
+
+## Sat 12 Dec 2026, typed · Keep the larger design requests separate
+
+> I think I need to isolate the specific design requests that are especially in-depth. Maybe keep a couple
+> of in-depth designs, the marketplace, and the request hub. There are a couple of heavy design requests
+> that require special prompting, so keep them separate. For instance, I asked for design for a draw panel,
+> so I think I'll outsource it to people. Bottom line, in the design requests tab, make sure those special
+> design requests are kept separately.
+
+**The class.** Briefs he explicitly sets aside for design work. Ordinary interface fixes stay in the queue.
+
+**Built.** A separate Design requests tab drawn from the same record. Each brief keeps the original note's
+address and stays out of the list of work agents may claim. The two notes below were the ones he called
+significant or larger design requests. Tested repeat refreshes and the links on phone, tablet and laptop
+layouts. No posting to a marketplace and no implementation of either proposed interface.
+
+## Sat 12 Dec 2026, 19:22, spoken · n-1212-192227 · Other visualizations of a surface
+
+> Feedback for Orbiflow. This is a significant design request, but in the surface view, maybe I should have a, a
+> choice which gives a choice where I click other visualizations, and it gives other visualizations of surfaces
+
+**Telemetry:** no episode within 4 minutes of the note. The page was not open on a device that reports, or he spoke
+away from it.
+(`https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797131907000&bucketTo=1797132387000&compact=1&limit=200`)
+
+
+**Design request.** Reserved for a designer. The brief covers choosing and comparing views of the same surface.
+
+## Sat 12 Dec 2026, 19:51, spoken · n-1212-195137 · Draw in Pattern
+
+> Feedback to OrbiFlow, and this is a larger design request. I want another, layer in the patterns view called Draw.
+> And when I click on it, I want to have, It should be like a drawing app. I should be able to select a color and a
+> couple of drawing tools, and just draw on the [OrbiFlow|OrbiFold|orbipode] directly. It should support both, iPad,
+> the, phone, and the MacBook. So the drawing, it should just be called Draw. So the drawing should just work.
+
+**Telemetry**, 19:47 to 19:55 (45 episodes):
+
+- his words name the iPad: its views come first
+- his words name the phone, and it reported nothing in these minutes: the views below are other devices'
+- his words name the laptop: its views come first
+- macOS 10.15 · Safari 26.6 · GPU, build `c0b1dc2` (Orbiflow), on GitHub Pages: `*532` · jets · globe, zoom 0.92,
+  picture 1596x1596; 6 episodes, 8 skips, 0 pops; print-menu, paint
+- macOS 10.15 · Safari 26.6 · GPU, build `c0b1dc2` (Orbiflow), on GitHub Pages: `*532` · clocks · globe, zoom 0.92
+  to 1, picture 1596x1596; 11 episodes, 7 skips, 7 pops, ghost 1.06; print-menu, tab, unfold, surface-turn,
+  unfold-step
+- macOS 10.15 · Safari 26.6 · GPU, build `c0b1dc2` (Orbiflow), on GitHub Pages: `*532` · scrolls · globe, zoom 0.92
+  to 1, picture 1596x1596; 8 episodes, 76 skips, 33 pops, ghost 0.9; drag, print-menu, wheel
+- macOS 10.15 · Safari 26.6 · GPU, build `c0b1dc2` (Orbiflow), on GitHub Pages: `*532` · chain · globe, zoom 0.92,
+  picture 1596x1596; 6 episodes, 6 skips, 2 pops, ghost 0.9; tab-return-reload, drag, print-menu, play
+- macOS 10.15 · Safari 26.6 · GPU, build `c0b1dc2` (Orbiflow), on GitHub Pages: `532` · clocks · globe, zoom 1,
+  picture 1596x1596; 1 episode, 0 skips, 2 pops; drag
+- macOS 10.15 · Safari 26.6 · GPU, build `c0b1dc2` (Orbiflow), on GitHub Pages: `532` · scrolls · globe, zoom 1,
+  picture 1596x1596; 2 episodes, 46 skips, 19 pops, ghost 0.9; drag
+- and 4 more views
+- nearest to the note: episode 13643 on macOS 10.15 · Safari 26.6 · GPU, ended 19:51:37, `*532` · jets · globe, 2
+  skips and 0 pops in 723 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&v=-0.1312169_-0.8225896_0.5106232_0.2130552&z=0.92&eye=2.855_-0.429_1_-2.475&rate=8
+  . Replay: `node tools/repro-episode.mjs 13643`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797133657000&bucketTo=1797134137000&compact=1&limit=200`
+
+
+**Design request.** Reserved for a designer. The brief covers choosing a color and tools and drawing on the pattern on iPad, phone and MacBook.

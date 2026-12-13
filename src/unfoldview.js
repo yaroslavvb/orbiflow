@@ -230,7 +230,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       const { w, h } = boxOf(), key = cam.q.join() + '|' + cam.target.join() + '|' + cam.radius + '|' + cam.zoom + '|' + w + 'x' + h;
       if (!force && key === eyeKey) return;
       eyeKey = key;
-      const e = eyeFor(place, cam, w / h, RN);
+      const e = eyeFor(place, cam, w / h, RN, state.tile);
       R.setView({ q: e.q, zoom: e.zoom }, howEye());
       R.setFrame({ center: e.center, radius: e.radius }, true);
     } else if (!force) return;

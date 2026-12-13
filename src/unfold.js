@@ -18,7 +18,8 @@ import { leadPlan, leastTurn } from './unfold-lead.js';
 import { turnAbout } from './unfold-cell.js';
 import { mirrorsStart, plateFace } from './unfold-lead-hyp.js';
 import { apply as applyH, inv as invH, boost as boostH } from './vendor/folding/hyperbolic/h2.js';
-import { homeAxes } from './round-plate.js';
+import { HOME_EYE, homeAxes } from './round-plate.js';
+import { qconj, qpow, rollQ, viewOf } from './turn.js';
 import { fadeCol } from './gl3-mesh.js';
 import { canUnfoldHyp, buildUnfoldHyp, mapUnfoldHyp, tilingOfHyp, mapTilingHyp, tilingLinesHyp, wordsAtHyp, frameOverPatternHyp } from './unfold-hyp.js';
 
@@ -762,6 +763,12 @@ export function rimAlong(contour, theta) {
 }
 
 export function placeOnFigure(scene, fig) {
+  const place = fitOnFigure(scene, fig);
+  if (place && !scene.hyp?.round) place.patternTurn = patternTurn(scene, place);
+  return place;
+}
+
+function fitOnFigure(scene, fig) {
   const pose = fig && fig.pose, feats = (fig && fig.feats) || [];
   if (!scene || !pose || !pose.pieces || !pose.pieces.length || !(pose.radius > 0)) return null;
   mapUnfold(scene, 1);
@@ -1461,6 +1468,29 @@ export function eyeOverPattern(scene, place, pad = 1) {
 export const frameOverPattern = (scene, place, pad, u) => (
   scene.hyp ? frameOverPatternHyp(scene, place, pad, u, frameIn) : evalEyeFrame(eyeOverPattern(scene, place, pad), place, u)
 );
+
+// From the Surface's home view of the tile to Pattern's view of the plane. Compute this once, independently
+// of the hand: cam.q still carries every turn the person makes, even while the copies are coming out.
+function patternTurn(scene, place) {
+  const start = qmul(viewOf(HOME_EYE.az, HOME_EYE.el), place.q);
+  let roll = 0;
+  if (scene.hyp?.open) {
+    const W = scene.hyp.W;
+    // Pattern repeats along x. A wedge has a mirror on the vertical there, its bisector here.
+    if (W.period) roll = -W.along * Math.PI / 2;
+    else if (W.shape === 'wedge') roll = Math.PI / (2 * W.tube.n);
+  } else if (scene.hyp) {
+    // The hyperbolic disc has no common choice of cut. Remove just the tilt, keeping its in-plane turn.
+    roll = 2 * Math.atan2(start[2], start[3]);
+  } else {
+    // The Folding draws the cylinder's mirrors and the Klein bottle's glides upright, Pattern horizontally.
+    // For a wallpaper the same axes recur after a half turn. Take the nearer of the two.
+    if (scene.id === '**' || scene.id === 'xx') roll = Math.PI / 2;
+    roll += Math.PI * Math.round((2 * Math.atan2(start[2], start[3]) - roll) / Math.PI);
+  }
+  return qmul(qconj(start), rollQ(roll));
+}
+
 /**
  * The renderer's view of The Folding's world for the page's camera, so that a point of it is seen where the page's
  * camera sees the point of the figure it lies on.
@@ -1473,7 +1503,7 @@ export const frameOverPattern = (scene, place, pad, u) => (
  * through the target at the page's scale. Their angles differ by a fortieth, so a point a radius nearer the eye than
  * the target is drawn within a hundredth of where the page draws it.
  */
-export function eyeFor(place, cam, aspect, R) {
+export function eyeFor(place, cam, aspect, R, tile = 0) {
   const a = aspect > 0 ? aspect : 1;
   const fit = Math.max(1, 1 / Math.min(1, a)), halfP = cam.fov / 2, halfR = R.fovY / 2, fitHalf = Math.min(halfR, Math.atan(Math.tan(halfR) * a));
   const zoom = Math.max(R.zoomMin, Math.min(R.zoomMax, cam.zoom));
@@ -1481,7 +1511,9 @@ export function eyeFor(place, cam, aspect, R) {
   // the renderer: dist = radius margin / sin(fitHalf) / zoom, half a height dist tan(halfR), in The Folding's measure
   const half = ((cam.radius * fit * cam.margin) / Math.sin(halfP) / cam.zoom) * Math.tan(halfP);
   const radius = ((half / place.sc) * Math.sin(fitHalf) * zoom) / (R.margin * Math.tan(halfR));
-  return { q: qmul(cam.q, place.q), zoom, center: place.toFold(cam.target), radius };
+  // Leave the figure and the single tile exactly where they were. Both directions follow the same eased arc.
+  const turn = tile > 0 && place.patternTurn ? qmul(place.q, qpow(place.patternTurn, smooth(tile))) : place.q;
+  return { q: qmul(cam.q, turn), zoom, center: place.toFold(cam.target), radius };
 }
 
 /** Widths follow the pane as The Folding's do: 1 at 520 px, down to 0.72 on a phone, up to 1.1. */
