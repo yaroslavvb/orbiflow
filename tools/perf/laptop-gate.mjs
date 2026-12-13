@@ -442,6 +442,9 @@ export function verdictOf(rows, build, record = null) {
   return { falls, slower, views, noise };
 }
 
+/** The last good run as it is kept: a line for each view. */
+export const recordText = ({ views, ...top }) => `${JSON.stringify(top, null, 1).slice(0, -2)},\n "views": {\n${Object.entries(views).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, n]) => `  ${JSON.stringify(id)}: ${JSON.stringify(n)}`).join(',\n')}\n }\n}\n`;
+
 // ---- the command ------------------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {
@@ -538,8 +541,7 @@ export async function main(argv, { laptop = isLaptop, idle = idleSeconds } = {})
   const what = `${builds[last].name} (build ${stampOf(builds[last].html) || '?'})`;
   if (v.falls.length) { console.log(`${v.falls.length} of ${count} views fell below in Safari on this laptop: ${what}${record ? `; the last good run was ${record.build} on ${record.made}` : ''}`); return 1; }
   if (o.keep && !o.words.length && !o.views.length) {
-    const views = Object.fromEntries(Object.entries(v.views).sort(([a], [b]) => (a < b ? -1 : 1)));
-    fs.writeFileSync(o.record, `${JSON.stringify({ made: new Date().toISOString().slice(0, 10), build: stampOf(builds[last].html), window: `${screen.width}x${screen.height}@${screen.dpr}`, refreshMs: screen.beatMs, floor: FLOOR, noise: v.noise, views }, null, 1)}\n`);
+    fs.writeFileSync(o.record, recordText({ made: new Date().toISOString().slice(0, 10), build: stampOf(builds[last].html), window: `${screen.width}x${screen.height}@${screen.dpr}`, refreshMs: screen.beatMs, floor: FLOOR, noise: v.noise, views: v.views }));
     console.log(`kept as the last good run: ${path.relative(ROOT, o.record)}`);
   }
   console.log(`passed: ${count} views of ${what} keep ${FLOOR.fps} pictures a second in Safari on this laptop`);
