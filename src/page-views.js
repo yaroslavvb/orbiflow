@@ -1,30 +1,17 @@
-// page-views.js — Chart/views-note popover UI and open-funnel aim/rail math extracted from page.js.
+// page-views.js — the views' key and its list, and the open-funnel aim/rail math extracted from page.js.
 
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
 import { CHARTS, CHART_NAMES, defaultUhpAngle, uhpBorelMotion } from './chart.js';
-import { SPHERE_CHARTS, SPHERE_CHART_NAMES, sphereSubtype, sphereChartsFor, normSphereChart } from './sphere-chart.js';
-import { euclidSubtype, euclidChartsFor, nextEuclidChart, euclidChartName, euclidChartNext } from './euclid-chart.js';
+import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsFor, normSphereChart } from './sphere-chart.js';
+import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from './euclid-chart.js';
 import { apply, rot, mcross, footOn, ORIGIN, inv, straightStep } from './hyp.js';
 import { cusped, funnelled, funnelAt, closedLines, alongFunnel } from './tree.js';
 import { encode, shift, settle, refreshView, funnelDepth, FUNNEL_DEPTH_MAX } from './model.js';
 import { scene } from './pattern.js';
 import { weave, linesOf } from './weave.js';
 
-export const CHART_TIPS = {
-  disc: 'Poincaré disc',
-  uhp: 'Upper half-plane',
-  klein: 'Klein disc',
-};
-export const CHART_SAYS = CHART_TIPS;
+/** A view's name in the middle of a sentence ("The pattern, in the upper half-plane"); the flat ones': euclidChartNext. */
 export const CHART_NEXT = { disc: 'Poincaré disc', uhp: 'upper half-plane', klein: 'Klein disc' };
-export const SPHERE_CHART_TIPS = {
-  globe: '3D globe',
-  stereo: 'Stereographic',
-  peirce: 'Peirce square',
-  projdisc: 'Projective disc',
-  lambert: 'Equal-area disc',
-};
-export const SPHERE_CHART_SAYS = SPHERE_CHART_TIPS;
 export const SPHERE_CHART_NEXT = {
   globe: '3D globe',
   stereo: 'stereographic projection',
@@ -49,11 +36,11 @@ export function createViewsUI(deps) {
     viewsHeadEl,
     viewsRowsEl,
     viewsNowName,
-    viewsNowSays,
     still,
   } = deps;
 
   let viewsOpen = false, viewsFor = '', viewsTap = null, viewsSlide = 0;
+  let viewsAt = '';                                          // (how the note stood as its form was chosen: viewsFlip; '': it is to be chosen)
 
   const viewsFlip = () => (viewsNote ? getComputedStyle(viewsNote).getPropertyValue('--views-flip').trim() : '');
   const hostFoot = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--host-foot')) || 0;
@@ -80,19 +67,18 @@ export function createViewsUI(deps) {
     return c;
   }
 
-  /** On which side of the bar the note opens, and how tall it may be: all the room that side has, and no more. The
-   *  list opens over the bar. A strip that is a popover opens under it, where the picture stays whole, unless the
-   *  screen ends there (less than 100 px under the bar): then over it. A touch screen on its side places the note by
-   *  its styles. A phone's drawer has no side to choose and no cap. Where it is the strip, its words get the room of
-   *  the longest of them; where it is the list (chooseViewsForm), every row has its own words. Either way it is one
-   *  height for all the views, and nothing under it moves when the view changes. */
+  /** On which side of the bar the note opens, and how tall it may be: all the room that side has, and no more. On a
+   *  desk it opens over the bar, where its styles do not place it. A phone's that is no drawer opens under it, where the
+   *  picture stays whole, unless the screen ends there (less than 100 px under the bar): then over it. A touch screen on
+   *  its side places the note by its styles. A phone's drawer has no side to choose and no cap. The note is one height
+   *  for all the views, and nothing under it moves when the view changes. */
   function placeViewsNote() {
     if (!viewsOpen || !viewsNote) return;
     let flip = viewsFlip();
-    // (the list is a phone's drawer's alone: a note that is a drawer no more, the phone turned or the scissors on, is no list)
-    if (flip !== 'flow' && viewsNote.hasAttribute('data-form')) { viewsNote.removeAttribute('data-form'); flip = viewsFlip(); }
+    // (it opens; or under an open note the page went over to one screen, as it does when the scissors go on, or back, or
+    //  the phone was turned: the form is chosen for where the note stands now, and kept while it stands there)
+    if (flip !== viewsAt) { chooseViewsForm(); flip = viewsFlip(); }
     viewsNote.removeAttribute('data-drop');
-    if (viewsNowSays) viewsNowSays.style.minHeight = '';
     if (flip === 'flow') {
       if (!viewsSlide) viewsNote.style.maxHeight = '';
       return;
@@ -108,11 +94,17 @@ export function createViewsUI(deps) {
     viewsNote.style.maxHeight = Math.max(96, Math.round(up ? above : below)) + 'px';
   }
 
-  /** Choose vertical 'list' vs compact horizontal strip inside portrait flow drawer. */
+  /** The note's form on a phone held upright (anywhere else it is the list, and has no form to choose). The list, the
+   *  views one under another with their names, wherever the screen holds it with the picture whole over it: his note of
+   *  Tue 8 Dec 2026, 14:53, "I think they can all fit vertically ... there's enough space to do a vertical selection",
+   *  and since the rows are names alone (Thu 10 Dec, 12:44) a list of three is 148 px. As the page's drawer it may have
+   *  the page slid up for it, so the picture, the bar and the list are to fit; where the page keeps to one screen (the
+   *  scissors on) it lies over what is under the bar, and is to end inside the screen. Where it does not fit it is the
+   *  strip: the views' drawings in a row, and the name of the one in front. */
   function chooseViewsForm() {
-    if (!viewsNote) return;
     viewsNote.removeAttribute('data-form');
-    if (viewsFlip() !== 'flow') return;
+    viewsAt = viewsFlip();
+    if (getComputedStyle(viewsRowsEl).flexDirection !== 'row') return;      // (no strip here)
     viewsNote.dataset.form = 'list';
     viewsNote.style.transition = 'none'; viewsNote.style.maxHeight = ''; viewsNote.style.marginBottom = '';
     // (what a viewer lays over the window's foot, measured with the list in the page: the line that Spacesheep adds
@@ -123,6 +115,9 @@ export function createViewsUI(deps) {
     // (the prints' list is a drawer over this one in the page, and may be on its way out yet: its room is not counted)
     const going = document.getElementById('print-menu'), room = going && getComputedStyle(going).position === 'static' ? going.getBoundingClientRect().height : 0;
     if (n.bottom - room - top + 6 > window.innerHeight - hostFoot()) viewsNote.removeAttribute('data-form');
+    const pic = document.getElementById('slot-main') || viewsNote.parentElement;
+    const top = viewsAt === 'flow' ? pic.getBoundingClientRect().top : 0;
+    if (viewsNote.getBoundingClientRect().bottom - top + 6 > window.innerHeight - hostFoot()) viewsNote.removeAttribute('data-form');
   }
 
   function viewsIntoSight() {
@@ -172,7 +167,7 @@ export function createViewsUI(deps) {
     viewsKey.disabled = !v.family;
     if (!v.family) { closeViewsNote(false); return; }
     if (!viewsOpen) return;
-    const rows = viewRows(v.family, v.ids, v.nameOf, v.now), sig = v.family + ':' + rows.map((r) => r.id).join();
+    const rows = viewRows(v.ids, v.nameOf, v.now), sig = v.family + ':' + rows.map((r) => r.id).join();
     const mk = (tag, cls, text = null) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== null) e.textContent = text; return e; };
     if (viewsFor !== sig) {
       viewsFor = sig;
@@ -189,12 +184,12 @@ export function createViewsUI(deps) {
         viewsRowsEl.append(b);
       }
       if (had) focusQuiet(viewsRowsEl.querySelector('[data-view="' + v.now + '"]') || viewsRowsEl.firstElementChild);
+      viewsAt = '';                                          // (another surface's views: a list of another length)
     }
     if (viewsHeadEl) viewsHeadEl.textContent = viewsHead(rows.length);
     for (const b of viewsRowsEl.children) { const on = b.dataset.view === v.now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
     const cur = rows.find((r) => r.now);
     if (viewsNowName) viewsNowName.textContent = cur ? cur.name : '';
-    if (viewsNowSays) viewsNowSays.textContent = '';
     placeViewsNote();
   }
 
@@ -208,8 +203,8 @@ export function createViewsUI(deps) {
     if (typeof deps.onViewsNoteChange === 'function') deps.onViewsNoteChange(true);
     viewsNote.hidden = false;
     viewsKey.setAttribute('aria-expanded', 'true');
+    if (fresh) viewsAt = '';
     syncViewsNote();
-    if (fresh) { chooseViewsForm(); placeViewsNote(); }
     if (viewsFlip() === 'flow') slideViews(true, from);
     else { clearTimeout(viewsSlide); viewsSlide = 0; viewsNote.style.transition = ''; }
     focusQuiet(viewsRowsEl.querySelector('[aria-checked="true"]') || viewsRowsEl.firstElementChild);
@@ -224,7 +219,7 @@ export function createViewsUI(deps) {
     });
     // (the keys, as in any group of choices of which one holds: an arrow goes to the next row and puts its view in
     //  front, Home and End go to the first and the last; Escape puts the note away and hands the keyboard back to the
-    //  question mark. Nothing of it reaches the page, whose own arrows slide the picture.)
+    //  key. Nothing of it reaches the page, whose own arrows slide the picture.)
     viewsNote.addEventListener('keydown', (ev) => {
       const rows = [...viewsRowsEl.children], i = rows.indexOf(document.activeElement), n = rows.length;
       const to = (j) => {
@@ -240,15 +235,14 @@ export function createViewsUI(deps) {
       else if (ev.key === 'Home') to(0);
       else if (ev.key === 'End') to(n - 1);
     });
-    // (a tap anywhere else puts it away: a press that comes up within 8 px of where it went down. Not one on the key
-    //  at the top, which goes through the views the note is about. A drag does not: on the picture it slides or turns
-    //  the view that is being read about, and elsewhere a finger's drag scrolls the page, which a phone's drawer may
-    //  need. It is put away as the press comes up, not as it goes down: a phone's drawer moves what is under it, and a
-    //  key pressed there must still be under the finger when the finger leaves)
+    // (a tap anywhere else puts it away: a press that comes up within 8 px of where it went down. A drag does not: on
+    //  the picture it slides or turns the view that was chosen, and elsewhere a finger's drag scrolls the page, which a
+    //  phone's drawer may need. It is put away as the press comes up, not as it goes down: a phone's drawer moves what
+    //  is under it, and a key pressed there must still be under the finger when the finger leaves)
     document.addEventListener('pointerdown', (ev) => {
       viewsTap = null;
       if (!viewsOpen || !(ev.target instanceof Element)) return;
-      if (ev.target.closest('#views-note') || ev.target.closest('#views-key') || ev.target.closest('#chart-btn')) return;
+      if (ev.target.closest('#views-note') || ev.target.closest('#views-key')) return;
       viewsTap = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
     }, true);
     const viewsTapEnd = (ev) => {
@@ -296,13 +290,6 @@ export function createViewsUI(deps) {
     if (chartBtn) {
       chartBtn.dataset.chart = cur;
       chartBtn.dataset.sub = k === 'E' ? (euclidSubtype(m) || 'wallpaper') : '';
-      const setMeta = (tip, name) => {
-        chartBtn.title = tip;
-        chartBtn.setAttribute('aria-label', `View: ${name}`);
-      };
-      if (k === 'S') setMeta(SPHERE_CHART_TIPS[sphereChart] || SPHERE_CHART_NAMES[sphereChart], SPHERE_CHART_NAMES[sphereChart]);
-      else if (k === 'E') { const sub = euclidSubtype(m) || 'wallpaper', curE = deps.activeEuclidChart(), nm = euclidChartName(curE, sub); setMeta(nm, nm); }
-      else setMeta(CHART_TIPS[chartKind] || CHART_NAMES[chartKind], CHART_NAMES[chartKind]);
     }
     const c2El = deps.getC2El();
     if (c2El) {
@@ -337,7 +324,6 @@ export function createViewsUI(deps) {
       rows: viewsRowsEl ? [...viewsRowsEl.children].map((b) => ({
         id: b.dataset.view,
         name: (b.querySelector('.views-name') || {}).textContent || '',
-        says: (b.querySelector('.views-says') || {}).textContent || '',
         on: b.getAttribute('aria-checked') === 'true',
         pic: !!b.querySelector('.views-ic svg'),
       })) : [],
@@ -346,7 +332,6 @@ export function createViewsUI(deps) {
       form: viewsNote && viewsNote.dataset.form === 'list' ? 'list' : '',
       sliding: viewsSlide !== 0,
       nowName: viewsNowName ? viewsNowName.textContent : '',
-      nowSays: viewsNowSays ? viewsNowSays.textContent : '',
     };
   }
 

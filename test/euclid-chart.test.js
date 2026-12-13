@@ -18,7 +18,6 @@ import {
   nextEuclidChart,
   euclidChartOf,
   euclidChartName,
-  euclidChartSays,
   euclidChartNext,
   euclidChartGeom,
   projectEuclid,
@@ -157,9 +156,8 @@ test('constants, euclidSubtype, euclidChartsFor, normEuclidChart, nextEuclidChar
     ['frieze', EUCLID_FRIEZE_CHARTS],
     ['rosette', EUCLID_ROSETTE_CHARTS],
   ]) {
-    for (const c of charts) {
-      assert.ok(euclidChartSays(c, sub).length > 10);
-    }
+    // (names alone, and no description of a chart: his note of Thu 10 Dec 2026, 12:44)
+    for (const c of charts) assert.equal(euclidChartName(c, sub).toLowerCase(), euclidChartNext(c, sub).toLowerCase());
   }
 });
 

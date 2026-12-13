@@ -1391,13 +1391,11 @@ export function mapLead(scene, place, w) {
   if (!place || !place.sets) return scene;
   if (place.axis) scene.axis = place.axis;
   const s = leadLook(place, w).shape;
-  // (the Klein bottle: on the page a ball of one colour, with no line where the bottle will pass through itself)
-  if (place.oneSided) { scene.twoTone = smooth((s - 0.1) / 0.6); scene.axisSeen = smooth((s - 0.92) / 0.08); }
   // Interpolate in the moving frame of the pouch. Rotate both shapes into that frame
   // about their common centre, including the rim, seams and markers, before blending.
   const carry = place.carry && s > 0 && s < 1;
   const before = carry && axesOf(qpow(place.carry, s)), after = carry && axesOf(qpow(place.carry, s - 1));
-  // (and the bottle has no line on the page where it will pass through itself)
+  // (the Klein bottle has no line on the page where it will pass through itself)
   if (place.oneSided) scene.axisSeen = smooth((s - 0.92) / 0.08);
   for (const set of place.sets) {
     const { arr, from, to, spin, axle } = set;

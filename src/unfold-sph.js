@@ -776,8 +776,7 @@ export function tilingOfSph(scene) {
   if (scene.tiling) return scene.tiling;
   const W = scene.hyp.W, plan = sphPlan(W), copies = plan.copies, K = copies.length;
   const meshAt = W.coarse || ((step) => meshOf(W.pieces, step));
-  const own = W.mesh, low = meshAt(SPH.copyStep);
-  const own = W.mesh, low = copyMesh(W);
+  const own = W.mesh, low = W.coarse ? W.coarse(SPH.copyStep) : copyMesh(W);
   // the tile keeps the mesh it is folded with, so nothing moves where the fold hands over to the pattern
   const off = new Uint32Array(K + 1);
   for (let k = 0; k < K; k++) off[k + 1] = off[k] + (k ? low.n : own.n);

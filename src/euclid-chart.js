@@ -123,23 +123,7 @@ export function euclidChartName(chart, subtype = 'wallpaper') {
 }
 
 /**
- * Concise description for chart button title (mirroring CHART_SAYS / SPHERE_CHART_SAYS).
- */
-export function euclidChartSays(chart, subtype = 'wallpaper') {
-  const c = normEuclidChart(chart, subtype);
-  if (c === 'plane') {
-    return subtype === 'frieze'
-      ? 'Flat strip: Euclidean strip in true scale and angles'
-      : 'Flat plane: Euclidean plane in true scale and angles';
-  }
-  if (c === 'proj') return 'Projective disc: entire Euclidean plane compressed into a unit disc with infinity on the rim';
-  if (c === 'riemann') return 'Riemann sphere: conformal stereographic wrap of the plane onto a sphere, drag to turn';
-  if (c === 'ring') return 'Conformal ring: exponential wrap of the frieze strip into an 8-copy annulus';
-  return 'Log-polar strip: conformal unrolling of the rosette into angle and log-radius';
-}
-
-/**
- * Concise lowercase-ready chart phrase for button aria-label and title (mirroring CHART_NEXT / SPHERE_CHART_NEXT).
+ * The same name in the middle of a sentence (as CHART_NEXT and SPHERE_CHART_NEXT, page-views.js).
  */
 export function euclidChartNext(chart, subtype = 'wallpaper') {
   const c = normEuclidChart(chart, subtype);

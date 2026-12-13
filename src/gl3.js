@@ -1720,8 +1720,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.tick = (now, pace) => {
     if (!wantTick) return false;
     if (Number.isFinite(now) && lastRenderedAt === now) {
-      wantTick = false;
-      return false;
+      // (drawn at this time already: the browser gave two turns of the loop one time. What was asked for since is
+      //  drawn in the next turn. It was dropped here, and a handle's cuffs stopped at their first step)
+      wantTick = dirty;
+      return wantTick;
     }
     draw(now, true, pace);
     return wantTick;

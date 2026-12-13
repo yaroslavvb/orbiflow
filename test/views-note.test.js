@@ -1,17 +1,19 @@
-// The views' note (src/views-note.js): his note of Sun 6 Dec 2026, 22:54, "put the question mark in the UI somewhere
-// so that I can learn what the views are. 'Cause right now for wallpaper groups, there is now three different views,
-// and I'm not sure what they are." And his note of Mon 7 Dec 2026, 21:18: "the view selector, there's too much
-// detail. It should tell me what I'm doing with just one or two lines. You don't need a paragraph about it."
+// The views' selector (src/views-note.js). His note of Sun 6 Dec 2026, 22:54, made it: "put the question mark in the UI
+// somewhere so that I can learn what the views are. 'Cause right now for wallpaper groups, there is now three different
+// views, and I'm not sure what they are." Its words went in two steps: Mon 7 Dec, 21:18, "there's too much detail. It
+// should tell me what I'm doing with just one or two lines", and Thu 10 Dec, 12:44, "I just need the, labels, like
+// Poincaré disk. Drop the description". The views' names are what is left, and what each names is held here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { VIEW_SAYS, SAYS_MOST, viewFamily, viewRows, viewsHead } from '../src/views-note.js';
-import { CHART_TIPS, CHART_SAYS, CHART_NEXT, SPHERE_CHART_TIPS, SPHERE_CHART_SAYS, SPHERE_CHART_NEXT, nextSphereChart, createViewsUI } from '../src/page-views.js';
+import * as NOTE from '../src/views-note.js';
+import { CHART_NEXT, SPHERE_CHART_NEXT, nextSphereChart } from '../src/page-views.js';
 import { CHARTS, CHART_NAMES, chartGeom, project } from '../src/chart.js';
-import { SPHERE_CHARTS, SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, SPHERE_CHART_NAMES, sphereChartGeom, projectSphere, s2ToPeirce, peirceToS2, peirceConformalScale, PEIRCE_K } from '../src/sphere-chart.js';
+import { SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, SPHERE_CHART_NAMES, sphereChartGeom, projectSphere, s2ToPeirce, peirceToS2, peirceConformalScale, PEIRCE_K } from '../src/sphere-chart.js';
 import { euclidChartsFor, euclidChartName, euclidChartNext, euclidChartGeom, projectEuclid, RING_KAPPA } from '../src/euclid-chart.js';
 
-/** Each family's views, as the key at the top goes through them, and their names as that key says them. */
+const { viewFamily, viewRows, viewsHead } = NOTE;
+/** Each family's views, in the order the page steps through them, and their names, from the charts' own lists. */
 const FAMILIES = {
   H: { ids: CHARTS, nameOf: (id) => CHART_NAMES[id] },
   S_centro: { ids: SPHERE_CENTRO_CHARTS, nameOf: (id) => SPHERE_CHART_NAMES[id] },
@@ -21,43 +23,34 @@ const FAMILIES = {
   rosette: { ids: euclidChartsFor('rosette'), nameOf: (id) => euclidChartName(id, 'rosette') },
 };
 
-test('every view the key goes through has its words, and no family has words for a view it has not', () => {
-  assert.deepEqual(Object.keys(VIEW_SAYS).sort(), Object.keys(FAMILIES).sort());
-  for (const [f, { ids }] of Object.entries(FAMILIES)) {
-    assert.deepEqual(Object.keys(VIEW_SAYS[f]).sort(), [...ids].sort(), `${f}: the views with words are the key's`);
+test('every kind of surface has its views, each under a name of its own', () => {
+  for (const [f, { ids, nameOf }] of Object.entries(FAMILIES)) {
+    const names = ids.map(nameOf);
+    assert.ok(ids.length >= 2 && new Set(ids).size === ids.length, `${f}: ${ids}`);
+    assert.ok(names.every((n) => typeof n === 'string' && n.length > 3) && new Set(names).size === names.length, `${f}: ${names}`);
   }
   // (what he counted: "for wallpaper groups, there is now three different views")
-  assert.equal(FAMILIES.wallpaper.ids.length, 3);
   assert.deepEqual(FAMILIES.wallpaper.ids, ['plane', 'proj', 'riemann']);
 });
 
-test('view selector entries carry clean labels only with empty descriptions (12:44:26 voice note)', () => {
-  assert.equal(SAYS_MOST, 0);
-  for (const [f, says] of Object.entries(VIEW_SAYS)) {
-    for (const [id, s] of Object.entries(says)) {
-      assert.equal(s, '', `${f}/${id}: description must be empty`);
-    }
+test('the selector has the views\' names and no description, on any kind of surface (his notes of Thu 10 Dec 2026, 12:44 and 14:20)', () => {
+  // (a row is a view, its name, and whether it is the one in front: there is no place for a sentence in it)
+  for (const [f, { ids, nameOf }] of Object.entries(FAMILIES)) for (const r of viewRows(ids, nameOf, ids[0])) {
+    assert.deepEqual(Object.keys(r).sort(), ['id', 'name', 'now'], f);
+    assert.ok(r.name.split(/\s+/).length <= 2 && !/[.,;:]/.test(r.name), `${f}/${r.id}: "${r.name}" is a name`);
   }
-  assert.deepEqual(CHART_TIPS, {
-    disc: 'Poincaré disc',
-    uhp: 'Upper half-plane',
-    klein: 'Klein disc',
-  });
-  assert.deepEqual(CHART_SAYS, CHART_TIPS);
-  assert.deepEqual(SPHERE_CHART_TIPS, {
-    globe: '3D globe',
-    stereo: 'Stereographic',
-    peirce: 'Peirce square',
-    projdisc: 'Projective disc',
-    lambert: 'Equal-area disc',
-  });
-  assert.deepEqual(SPHERE_CHART_SAYS, SPHERE_CHART_TIPS);
-  const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
-  assert.match(css, /\.views-says\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css, /\.views-note\s*\{[^}]*width:\s*min\(224px/);
-  const pageViewsSrc = fs.readFileSync(new URL('../src/page-views.js', import.meta.url), 'utf8');
-  assert.ok(!pageViewsSrc.includes("mk('span', 'views-says'"), 'page-views.js must not render .views-says description paragraphs');
-  assert.ok(!pageViewsSrc.includes('Tap one to put it in front'), 'page-views.js must not render verbose header subtitle');
+  assert.deepEqual(Object.keys(NOTE).sort(), ['viewFamily', 'viewRows', 'viewsHead'], 'and the module keeps no list of sentences');
+  // (the markup: the note comes with no words, and no element is there to be filled with any but the names; nothing is
+  //  hidden by the stylesheet that the script still writes)
+  const read = (rel) => fs.readFileSync(new URL('../src/' + rel, import.meta.url), 'utf8');
+  const tpl = read('page.template.html'), from = tpl.indexOf('<div class="views-note"'), note = tpl.slice(from, tpl.indexOf('<div class="bench"', from));
+  assert.ok(from > 0 && note.length < 900, 'the note in the template');
+  assert.equal(note.replace(/<[^>]*>/g, '').trim(), '');
+  assert.deepEqual([...note.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), ['views-note', 'views-head', 'views-rows', 'views-now-name']);
+  assert.deepEqual([...note.matchAll(/ (?:aria-label|title|aria-describedby)="([^"]+)"/g)].map((m) => m[1]), ['The view in front']);
+  const store = /<span class="chart-cycle chart-store"[^>]*>/.exec(tpl)[0];
+  assert.ok(!/aria-label|title=/.test(store), 'the store of the drawings is out of sight, and says nothing');
+  for (const rel of ['page-views.js', 'page.js', 'page.css', 'page.template.html']) assert.ok(!/views-says|views-now-says|\b(?:VIEW|CHART)_SAYS\b/.test(read(rel)), rel);
 });
 
 // (found on Sat 12 Dec 2026: "3D Globe" and "Peirce Quincuncial" stood in one list's place and "Flat plane" in another's)
@@ -71,36 +64,32 @@ test('a view\'s name has a capital for its first letter and for a person\'s name
     said.push(nameOf(id));
     assert.ok(alone(nameOf(id)), `${f}/${id}: "${nameOf(id)}"`);
     // (and as a sentence says it: "The pattern, in the upper half-plane")
-    const inLine = f === 'H' ? CHART_NEXT[id] : f.startsWith('S') ? SPHERE_CHART_NEXT[id] : euclidChartNext(id, f);
+    const inLine = f === 'H' ? CHART_NEXT[id] : f.startsWith('S_') ? SPHERE_CHART_NEXT[id] : euclidChartNext(id, f);
     assert.ok(words(inLine).every(low), `${f}/${id}, in a sentence: "${inLine}"`);
   }
-  for (const tip of [...Object.values(CHART_TIPS), ...Object.values(SPHERE_CHART_TIPS)]) assert.ok(alone(tip), `the tip "${tip}"`);
-  assert.equal(said.length, Object.values(FAMILIES).reduce((n, { ids }) => n + ids.length, 0));
-  for (const name of ['Poincaré disc', 'Upper half-plane', 'Klein disc', '3D globe', 'Stereographic', 'Peirce quincuncial', 'Projective disc', 'Equal-area disc']) assert.ok(said.includes(name), name);
+  assert.equal(said.length, 19);
+  assert.deepEqual(said.slice(0, 6), ['Poincaré disc', 'Upper half-plane', 'Klein disc', '3D globe', 'Stereographic', 'Peirce quincuncial']);
 });
 
-test('viewRows: the key\'s order and the key\'s names, with one row in front', () => {
+test('viewRows: the page\'s order and the charts\' names, with one row in front', () => {
   for (const [f, { ids, nameOf }] of Object.entries(FAMILIES)) {
     for (const now of ids) {
-      const rows = viewRows(f, ids, nameOf, now);
-      assert.deepEqual(rows.map((r) => r.id), ids, `${f}: the key's order`);
-      assert.deepEqual(rows.map((r) => r.name), ids.map(nameOf), `${f}: the key's names`);
-      assert.deepEqual(rows.map((r) => r.says), ids.map((id) => VIEW_SAYS[f][id]));
+      const rows = viewRows(ids, nameOf, now);
+      assert.deepEqual(rows.map((r) => r.id), ids, `${f}: the page's order`);
+      assert.deepEqual(rows.map((r) => r.name), ids.map(nameOf), `${f}: the charts' names`);
       assert.deepEqual(rows.filter((r) => r.now).map((r) => r.id), [now], `${f}: ${now} alone is in front`);
     }
   }
-  const w = viewRows('wallpaper', FAMILIES.wallpaper.ids, FAMILIES.wallpaper.nameOf, 'proj');
+  const w = viewRows(FAMILIES.wallpaper.ids, FAMILIES.wallpaper.nameOf, 'proj');
   assert.deepEqual(w.map((r) => r.name), ['Flat plane', 'Projective disc', 'Riemann sphere']);
   // (the strip is a frieze's first view since his note of Fri 11 Dec 2026, 11:41; the ring was, from Sun 6 Dec)
-  const fr = viewRows('frieze', FAMILIES.frieze.ids, FAMILIES.frieze.nameOf, 'ring');
+  const fr = viewRows(FAMILIES.frieze.ids, FAMILIES.frieze.nameOf, 'ring');
   assert.deepEqual(fr.map((r) => r.name), ['Flat strip', 'Conformal ring']);
-  // (a view that has no words is left out, and so is every view of a family that is not one; nothing is in front then)
-  assert.deepEqual(viewRows('H', ['disc', 'nope', 'klein'], FAMILIES.H.nameOf, 'nope').map((r) => r.id + ':' + r.now), ['disc:false', 'klein:false']);
-  assert.deepEqual(viewRows('B', ['disc'], FAMILIES.H.nameOf, 'disc'), []);
-  assert.deepEqual(viewRows(null, ['disc'], FAMILIES.H.nameOf, 'disc'), []);
+  // (a surface without views, a bad orbifold, has no rows)
+  assert.deepEqual(viewRows([], () => '', ''), []);
 });
 
-test('viewFamily: by the surface\'s kind and subtype (S_centro/S_noncentro and flat kinds); a bad orbifold has none', () => {
+test('viewFamily: by the surface\'s kind, by whether a sphere\'s group turns it inside out, and by the flat kind; a bad orbifold has none', () => {
   assert.equal(viewFamily('H'), 'H');
   assert.equal(viewFamily('S', 'centro'), 'S_centro');
   assert.equal(viewFamily('S', 'noncentro'), 'S_noncentro');
@@ -112,7 +101,6 @@ test('viewFamily: by the surface\'s kind and subtype (S_centro/S_noncentro and f
   assert.equal(viewFamily('E'), 'wallpaper');
   assert.equal(viewFamily('B'), null);
   assert.equal(viewFamily(undefined), null);
-  for (const f of ['H', 'S_centro', 'S_noncentro', 'wallpaper', 'frieze', 'rosette']) assert.ok(VIEW_SAYS[f], f);
   assert.equal(nextSphereChart('peirce', 'centro'), 'projdisc');
   assert.equal(nextSphereChart('projdisc', 'centro'), 'globe');
   assert.equal(nextSphereChart('peirce', 'noncentro'), 'lambert');
@@ -128,13 +116,12 @@ test('viewsHead counts in words', () => {
   assert.equal(viewsHead(7), '7 views of the pattern');
 });
 
-// ---- what is said is true of the maps the page draws (the flat ones are the note's occasion)
+// ---- each name is true of the map the page draws under it (the flat ones were the note's occasion)
 const geom = (chart, subtype) => euclidChartGeom(chart, 800, 800, { subtype });
 const at = (G, x, y) => projectEuclid(G, [x, y, 1]);
 
 test('the flat plane and the flat strip: lengths and angles are true (one scale everywhere, no turn)', () => {
   for (const sub of ['wallpaper', 'frieze', 'rosette']) {
-    assert.equal(VIEW_SAYS[sub].plane, '');
     const G = geom('plane', sub), o = at(G, 0, 0), a = at(G, 1, 0), b = at(G, 0, 1), far = at(G, 7, -3), far1 = at(G, 8, -3);
     const s = a[0] - o[0];
     assert.ok(s > 0 && Math.abs(a[1] - o[1]) < 1e-9 && Math.abs(b[0] - o[0]) < 1e-9 && Math.abs((o[1] - b[1]) - s) < 1e-9, `${sub}: a unit across and a unit up are as long, and square`);
@@ -143,7 +130,6 @@ test('the flat plane and the flat strip: lengths and angles are true (one scale 
 });
 
 test('the projective disc: the far distance is the rim, a straight line ends at opposite points of it, and things are drawn smaller toward it', () => {
-  assert.equal(VIEW_SAYS.wallpaper.proj, '');
   const G = geom('proj', 'wallpaper');
   // (a line that misses the middle: the point (1, 0.7) and the direction (2, 1))
   const end = (t) => at(G, 1 + 2 * t, 0.7 + t);
@@ -171,7 +157,6 @@ test('the projective disc: the far distance is the rim, a straight line ends at 
 
 test('the ball: the far distance is gathered into one point', () => {
   for (const sub of ['wallpaper', 'rosette']) {
-    assert.equal(VIEW_SAYS[sub].riemann, '');
     const G = geom('riemann', sub);
     const far = [[1e6, 0], [0, 1e6], [-1e6, 3e5], [4e5, -1e6]].map(([x, y]) => at(G, x, y));
     for (const v of far) assert.ok(Math.hypot(v[0] - far[0][0], v[1] - far[0][1]) < 1e-3 * G.Rpx, `${sub}: far away every way is one place on the ball`);
@@ -181,7 +166,6 @@ test('the ball: the far distance is gathered into one point', () => {
 });
 
 test('the ring: the strip closes on itself, angles are true, and the inner edge is drawn smaller than the outer', () => {
-  assert.equal(VIEW_SAYS.frieze.ring, '');
   const G = geom('ring', 'frieze');
   // (once round is 2 pi kappa of the strip: 16, eight repeats of 2)
   const a = at(G, 0.3, 0.2), b = at(G, 0.3 + 2 * Math.PI * RING_KAPPA, 0.2);
@@ -199,7 +183,6 @@ test('the ring: the strip closes on itself, angles are true, and the inner edge 
 });
 
 test('the log-polar strip: a turn about the point is a slide across, a zoom is a slide up, and angles are true', () => {
-  assert.equal(VIEW_SAYS.rosette.logpolar, '');
   const G = geom('logpolar', 'rosette');
   const rot = (x, y, t) => [x * Math.cos(t) + y * Math.sin(t), -x * Math.sin(t) + y * Math.cos(t)];
   for (const [x, y] of [[0.4, 0.7], [1.2, 0.3]]) {
@@ -227,7 +210,6 @@ const drawnSquare = (G, r, a, h = 1e-6) => {
 };
 
 test('the Poincaré disc: angles are true, things are drawn smaller toward the rim, and a straight line is an arc that meets the rim squarely', () => {
-  assert.equal(VIEW_SAYS.H.disc, '');
   const G = chartGeom('disc', 800, 800);
   for (const [r, a] of [[0.3, 0.2], [1.5, 2.1], [3, -1]]) { const [c, q] = drawnSquare(G, r, a); assert.ok(Math.abs(c) < 1e-4 && Math.abs(q - 1) < 1e-4, `square at ${r}`); }
   let last = Infinity, far = 0;
@@ -246,7 +228,6 @@ test('the Poincaré disc: angles are true, things are drawn smaller toward the r
 });
 
 test('the upper half-plane: angles are true, the lines toward the point sent up stand upright, and a slide along one is a plain zoom', () => {
-  assert.equal(VIEW_SAYS.H.uhp, '');
   for (const ang of [0, 0.9]) {
     const G = chartGeom('uhp', 800, 800, ang);
     for (const [r, a] of [[0.3, 0.2], [1.5, 2.1], [2.5, -1]]) { const [c, q] = drawnSquare(G, r, a); assert.ok(Math.abs(c) < 1e-4 && Math.abs(q - 1) < 1e-4, `square at ${r}`); }
@@ -266,7 +247,6 @@ test('the upper half-plane: angles are true, the lines toward the point sent up 
 });
 
 test('the Klein disc: every straight line is drawn straight, and angles are not true (toward the rim things are squashed)', () => {
-  assert.equal(VIEW_SAYS.H.klein, '');
   const G = chartGeom('klein', 800, 800);
   const p = hyp(0.8, 0.4), e = across(0.8, 0.4), pts = [-2, -0.3, 0.6, 2.5].map((t) => project(G, along(p, e, t)));
   for (const k of [1, 2]) {
@@ -292,8 +272,6 @@ const drawnSquareS = (to, th, ph, h = 1e-6) => {
 };
 
 test('the globe: the ball from outside, so that only its near half can be in sight', () => {
-  assert.equal(VIEW_SAYS.S_centro.globe, '');
-  assert.equal(VIEW_SAYS.S_noncentro.globe, '');
   const G = sphereChartGeom('globe', 800, 800);
   for (const [th, ph] of [[0.4, 1], [1.2, -2], [1.5, 0.3]]) {
     const p = sph(th, ph), near = projectSphere(G, p), back = projectSphere(G, [p[0], p[1], -p[2]]);
@@ -303,8 +281,6 @@ test('the globe: the ball from outside, so that only its near half can be in sig
 });
 
 test('the stereographic view: the whole sphere but one point, angles true, circles drawn as circles, larger away from the middle', () => {
-  assert.equal(VIEW_SAYS.S_centro.stereo, '');
-  assert.equal(VIEW_SAYS.S_noncentro.stereo, '');
   const G = sphereChartGeom('stereo', 800, 800), to = (p) => projectSphere(G, p);
   for (const [th, ph] of [[0.3, 0.2], [1.4, 2.1], [2.6, -1]]) { const [c, q] = drawnSquareS(to, th, ph); assert.ok(Math.abs(c) < 1e-4 && Math.abs(q - 1) < 1e-4, `square at ${th}`); }
   let last = 0, far = 0;
@@ -322,8 +298,6 @@ test('the stereographic view: the whole sphere but one point, angles true, circl
 });
 
 test('the Peirce map: the whole sphere in one square, angles true except at four points of the square', () => {
-  assert.equal(VIEW_SAYS.S_centro.peirce, '');
-  assert.equal(VIEW_SAYS.S_noncentro.peirce, '');
   const to = (p) => s2ToPeirce(p, [0, 0]);
   for (let i = 0; i < 400; i++) {
     const th = Math.acos(1 - 2 * ((i + 0.5) / 400)), ph = i * 2.399963229728653, z = to(sph(th, ph));
@@ -353,7 +327,6 @@ test('the Peirce map: the whole sphere in one square, angles true except at four
 });
 
 test('the projective disc: front hemisphere conformal in the unit disc, equator on the rim', () => {
-  assert.equal(VIEW_SAYS.S_centro.projdisc, '');
   const G = sphereChartGeom('projdisc', 800, 800), to = (p) => projectSphere(G, p);
   assert.equal(G.originScale, G.Rpx * 0.5);
   for (const [th, ph] of [[0.2, 0.4], [0.9, 1.8], [1.4, -0.7]]) {
@@ -365,7 +338,6 @@ test('the projective disc: front hemisphere conformal in the unit disc, equator 
 });
 
 test('the equal-area disc: whole sphere inside the unit disc with constant area scale and equator at R / sqrt(2)', () => {
-  assert.equal(VIEW_SAYS.S_noncentro.lambert, '');
   const G = sphereChartGeom('lambert', 800, 800), to = (p) => projectSphere(G, p);
   assert.equal(G.originScale, G.Rpx * 0.5);
   const eq = to(sph(Math.PI / 2, 0.8));
@@ -374,32 +346,8 @@ test('the equal-area disc: whole sphere inside the unit disc with constant area 
   assert.ok(Math.hypot(south[0] - G.cx, south[1] - G.cy) < G.Rpx, 'south-pole region stays inside rim');
 });
 
-test('iPad view selector hides all descriptions across every family and preserves .jbar/.jscrub CSS dimensions (14:20:09)', () => {
+test('the strips of Unfold and of Zip it up have in the stylesheet the sizes that tools/check.mjs reads', () => {
   const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
-  const tpl = fs.readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8');
-
-  // Every view across H (disc/uhp/klein), S (globe/stereo/peirce), wallpaper/frieze/rosette has empty description
-  for (const [fam, { ids, nameOf }] of Object.entries(FAMILIES)) {
-    const rows = viewRows(fam, ids, nameOf, ids[0]);
-    assert.ok(rows.length >= 2, `${fam} has views`);
-    for (const r of rows) {
-      assert.equal(r.says, '', `${fam}/${r.id}: no description text`);
-      assert.ok(r.name.length > 0, `${fam}/${r.id}: clean label present`);
-    }
-  }
-  // CSS keeps .views-says and .views-now-says display: none across desktop, iPad (pointer: coarse / landscape), and mobile
-  assert.match(css, /\.views-says\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css, /\.views-now-name,\s*\.views-now-says\s*\{\s*display:\s*none;/);
-  assert.match(css, /\.views-note:not\(\[data-form="list"\]\)\s+\.views-now-says\s*\{\s*display:\s*none;\s*\}/);
-  const nowSaysRules = css.match(/\.views-now-says\s*\{[^}]*\}/g) || [];
-  assert.ok(nowSaysRules.length >= 2, 'found .views-now-says CSS rules');
-  for (const rule of nowSaysRules) assert.match(rule, /display:\s*none\b/, `every .views-now-says rule stays hidden: ${rule}`);
-  const saysRules = css.match(/\.views-says\s*\{[^}]*\}/g) || [];
-  assert.ok(saysRules.length >= 1, 'found .views-says CSS rules');
-  for (const rule of saysRules) assert.match(rule, /display:\s*none\b/, `every .views-says rule stays hidden: ${rule}`);
-  assert.match(tpl, /id="views-now-says"[^>]*aria-hidden="true"><\/p>/);
-
-  // Preserve exact .jbar / .jscrub CSS dimensions checked by tools/check.mjs
   assert.match(css, /\.jbar\s*\{\s*--thumb:\s*16px;[^}]*height:\s*36px;/);
   assert.match(css, /\.jscrub\s*\{\s*--rail-y:\s*25px;/);
   assert.match(css, /@media\s*\(any-pointer:\s*coarse\)\s*\{\s*\.jbar\s*\{\s*--thumb:\s*20px;\s*\}\s*\.jscrub::before\s*\{[^}]*top:\s*-20px;\s*bottom:\s*-8px;/);
