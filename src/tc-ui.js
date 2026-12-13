@@ -26,7 +26,7 @@ const COLOR_COUNTS = [2, 3, 4, 5, 6, 7, 8], TIME_PARTS = [2, 3, 4, 5, 6, 8, 12];
 const PART_WORDS = { 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' };
 const partWord = (x) => PART_WORDS[x] || x + 'ths';
 const WHY_MS = 2600;   // (how long the card's line says why a gray count is gray, after a press on it)
-const LINE_MS = 2600;  // (how long a generator's picture stays that a finger brought up: nothing hovers on a touch screen)
+const LINE_MS = 2600;  // (how long a finger or Pencil tap shows a generator)
 const FRACS = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/5': '⅕', '2/5': '⅖', '3/5': '⅗', '4/5': '⅘', '1/6': '⅙', '5/6': '⅚', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const fresh = () => ({ sig: '', set: 0, n: 1, generic: false, col: [], perms: [], m: 1, time: [] });
@@ -469,9 +469,15 @@ export function createTcDialog(deps) {
     }
     whyNot = '';
     if (!t || t.disabled) {
-      // (a tap on a generator's own name, on a touch screen where nothing hovers: its picture stays until the next tap)
+      // (a press on the name toggles the pin, temporary for a finger or Pencil)
       const row = ev.target instanceof Element ? ev.target.closest('.tc-gen') : null;
-      if (row && !(ev.target instanceof Element && ev.target.closest('.tc-chips, .tc-wires, input'))) { const i = Number(row.dataset.gen); pinned = pinned === i ? -1 : i; render(true); }
+      if (row && !ev.target.closest('.tc-chips, .tc-wires, input')) {
+        const i = Number(row.dataset.gen);
+        pinned = pinned === i ? -1 : i;
+        clearTimeout(pinTimer);
+        if (pinned >= 0 && finger(lastInput)) pinTimer = setTimeout(() => { pinned = -1; render(true); }, LINE_MS);
+        render(true);
+      }
       return;
     }
     const actName = t.dataset.act, val = Number(t.dataset.val), gen = Number(t.dataset.gen);
@@ -605,53 +611,57 @@ export function createTcDialog(deps) {
   pop.addEventListener('pointercancel', dragEnd);
   // the pointer on a generator's row, or the keyboard in it: what the generator does is drawn over the picture
   const rowOf = (el) => { const r = el instanceof Element ? el.closest('.tc-gen') : null; return r ? Number(r.dataset.gen) : -1; };
-  // On a touch screen nothing hovers: a generator's picture comes up at a tap, on its name or on one of its values,
-  // and nothing took it away again. His note of Fri 11 Dec 2026, 20:49, from the phone: "it leaves the mirror line
-  // hanging forever. I think it's a nice behavior for hover, but for clicking on the phone, it should, maybe
-  // disappear after a bit." So what a finger brought up goes by itself after LINE_MS.
-  // (a pencil is a finger here: on the iPad it taps as a finger does and leaves nothing to hover. `hoverBy` says
-  // whether the mouse or the keyboard holds `hover`; `mouseLive`, that a mouse has moved or pressed since a finger or
-  // a pencil was last down: Chromium tells of a pointer of the kind "mouse" over whatever the page puts where the
-  // last pointer was, with no movement, and that drew again a generator that had gone)
-  let byTouch = false, lineTimer = 0, hoverBy = '', mouseLive = true, lastXY = null, lastInput = 'mouse';
+  // His note of Sat 12 Dec, 18:15: a Pencil can hover like a mouse. In contact it still taps like a
+  // finger (Fri 11 Dec, 20:49). A tap also sends pointerover, and replacing the rows can send a new
+  // mouse pointerover at the Pencil's last position. Only movement with the tip up starts pen hover.
+  let lineTimer = 0, pinTimer = 0, hoverBy = '', lastInput = 'mouse';
   const finger = (t) => t === 'touch' || t === 'pen';
-  pop.addEventListener('pointerdown', (ev) => { byTouch = finger(ev.pointerType); }, true);
-  const lineGoes = () => {
-    clearTimeout(lineTimer);
-    if (!byTouch || (hover < 0 && pinned < 0)) return;
-    lineTimer = setTimeout(() => { if (!open || (hover < 0 && pinned < 0)) return; const was = pinned; hover = -1; pinned = -1; showGen(); if (was >= 0) render(true); }, LINE_MS);
+  const preview = (i, by) => {
+    hoverBy = by;
+    if (i !== hover) { hover = i; showGen(); }
   };
-  pop.addEventListener('click', lineGoes);
-  pop.addEventListener('pointerover', (ev) => { if (ev.pointerType !== 'mouse' || !mouseLive) return; const i = rowOf(ev.target); hoverBy = 'mouse'; if (i !== hover) { hover = i; showGen(); } });
-  pop.addEventListener('pointerleave', () => { if (hover !== -1) { hover = -1; showGen(); } });
-  // (the focus in a row draws its generator: the keyboard's, and a finger's or a pencil's tap on a value, which goes
-  // after LINE_MS. Not the focus a mouse's click leaves: the mouse's own hover is what draws under a mouse, and the
-  // focus stayed after the mouse had gone)
-  pop.addEventListener('focusin', (ev) => {
-    const i = rowOf(ev.target);
-    if (i >= 0 && lastInput !== 'mouse') { hoverBy = lastInput === 'key' ? 'key' : 'finger'; if (i !== hover) { hover = i; showGen(); } }
-    lineGoes();
-  });
-  // (the card is written anew at a click, and the element under the pointer leaves the page with it: a mouse that
-  // then leaves the card tells its leaving to nothing, and the generator stayed drawn. What the mouse comes over next
-  // is told to the page: if that is outside the card, the mouse has left it)
-  const sawDown = (ev) => { lastInput = finger(ev.pointerType) ? ev.pointerType : 'mouse'; mouseLive = lastInput === 'mouse'; lastXY = [ev.clientX, ev.clientY]; };
+  const leave = (ev) => {
+    if (hover >= 0 && (hoverBy === 'pen' || hoverBy === 'mouse') && (!ev.pointerType || ev.pointerType === hoverBy)) preview(-1, '');
+  };
+  const sawDown = (ev) => {
+    lastInput = ev.pointerType;
+    if (finger(lastInput)) preview(-1, '');
+  };
   const sawKey = () => { lastInput = 'key'; };
+  // Listen above the card: a click replaces the element under the pointer, which can lose its
+  // pointerleave. Read the row on the move itself, including the first mouse move after a tap.
   const sawMove = (ev) => {
-    if (ev.pointerType !== 'mouse') return;
-    if (!lastXY || Math.abs(ev.clientX - lastXY[0]) > 1.5 || Math.abs(ev.clientY - lastXY[1]) > 1.5) mouseLive = true;
-    lastXY = [ev.clientX, ev.clientY];
+    if (!open || ev.buttons || (ev.pointerType !== 'mouse' && ev.pointerType !== 'pen')) return;
+    if (pop.contains(ev.target)) preview(rowOf(ev.target), ev.pointerType);
+    else leave(ev);
   };
-  const overElsewhere = (ev) => {
-    if (!open || hover === -1 || hoverBy !== 'mouse' || ev.pointerType !== 'mouse') return;
-    if (ev.target instanceof Node && pop.contains(ev.target)) return;
-    hover = -1; showGen();
-  };
+  // Scrolling can put another row under a stationary mouse. Ignore the mouse events browsers
+  // generate after a tap or pen movement until a mouse has actually moved here again.
+  pop.addEventListener('pointerover', (ev) => {
+    if (hoverBy === 'mouse' && ev.pointerType === 'mouse' && !ev.buttons) preview(rowOf(ev.target), 'mouse');
+  });
+  pop.addEventListener('pointerleave', leave);
+  pop.addEventListener('pointercancel', leave);
   if (typeof window !== 'undefined') {
     window.addEventListener('pointerdown', sawDown, true); window.addEventListener('pointermove', sawMove, true);
-    window.addEventListener('pointerover', overElsewhere, true); window.addEventListener('keydown', sawKey, true);
+    window.addEventListener('blur', leave); window.addEventListener('keydown', sawKey, true);
   }
-  pop.addEventListener('focusout', (ev) => { if (rowOf(ev.relatedTarget) < 0 && hover !== -1 && !pop.matches(':hover')) { hover = -1; showGen(); } });
+  // A tap on a value need not focus it. Expire only that preview, never a later hover or key focus.
+  pop.addEventListener('click', (ev) => {
+    if (!open || !finger(lastInput)) return;
+    const i = rowOf(ev.target);
+    if (i < 0 || !ev.target.closest('.tc-chips, .tc-wires, input')) return;
+    preview(i, 'tap');
+    clearTimeout(lineTimer);
+    lineTimer = setTimeout(() => { if (hoverBy === 'tap') preview(-1, ''); }, LINE_MS);
+  });
+  pop.addEventListener('focusin', (ev) => {
+    const i = rowOf(ev.target);
+    if (i >= 0 && lastInput === 'key') preview(i, 'key');
+  });
+  pop.addEventListener('focusout', (ev) => {
+    if (hoverBy === 'key' && rowOf(ev.relatedTarget) < 0) preview(-1, '');
+  });
 
   // (the same assignment said in the generators of a reshaped surface: the card waits for the fluid's piece to be
   // that surface's, and the watch below shows it then)
@@ -688,8 +698,8 @@ export function createTcDialog(deps) {
     if (!open) return;
     open = false; pop.hidden = true;
     if (typeof document !== 'undefined') document.removeEventListener('pointerdown', outside, true);
-    clearTimeout(lineTimer);
-    hover = -1; pinned = -1; armed = null; drag = null; moving = null; pressing = false; owed = false;
+    clearTimeout(lineTimer); clearTimeout(pinTimer);
+    hoverBy = ''; hover = -1; pinned = -1; armed = null; drag = null; moving = null; pressing = false; owed = false;
     whyNot = ''; clearTimeout(whyTimer);
     for (const t of soon) clearTimeout(t);
     soon = [];
@@ -703,7 +713,7 @@ export function createTcDialog(deps) {
   return {
     open: openPop, close, toggle: (which) => (open ? close(true) : openPop(which)), isOpen: () => open, sync: (force = false) => render(!!force),
     dispose: () => {
-      if (typeof window !== 'undefined') { window.removeEventListener('pointerdown', sawDown, true); window.removeEventListener('pointermove', sawMove, true); window.removeEventListener('pointerover', overElsewhere, true); window.removeEventListener('keydown', sawKey, true); }
+      if (typeof window !== 'undefined') { window.removeEventListener('pointerdown', sawDown, true); window.removeEventListener('pointermove', sawMove, true); window.removeEventListener('blur', leave); window.removeEventListener('keydown', sawKey, true); }
       stopListen(); close(false); if (typeof window !== 'undefined') { window.removeEventListener('pointerup', letGo, true); window.removeEventListener('pointercancel', letGo, true); } },
     /** For the checks: what the card shows. */
     state: () => {

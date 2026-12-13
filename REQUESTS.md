@@ -4473,3 +4473,65 @@ hyperbolic charts since Sat 12 Dec (`b42b3a3`). Left: the Jets, the Fluid and th
 
 **Not built yet.** Taken on Sat 12 Dec 2026 by the session of that day's 12:32 entry. With it: whether a mark ever goes
 out while the globe is turned, which the first recognizer's "the generators turn off" may mean.
+
+## Sat 12 Dec 2026, 18:15, spoken · n-1212-181541 · Pencil and mouse hover in Time + Color
+
+> [Getting|Okay,|Going] back to [RB|RBF model.|OrbiFlow.] the hover of the pencil should highlight the generator in
+> the time and color menu. [This,|This—this|∅] this was the default, functionality, but it disappeared. I see the
+> generator when I click, but the hover is no longer there. Bring back the hover. And also, the mouse over on the
+> computer should also do it. But currently, I'm looking at the hover with the pencil.
+
+**Telemetry**, 18:11 to 18:19 (41 episodes):
+
+- his words name the iPad: its views come first
+- his words name the laptop, and it reported nothing in these minutes: the views below are other devices'
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `22×` · clocks · plane, zoom 0.71 to 1,
+  picture 1872x1728; 6 episodes, 5 skips, 3 pops, ghost 1.2; catalog, print-menu, marks, tab, unfold
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `4*2` · clocks · plane, zoom 1, picture
+  1872x1728; 2 episodes, 0 skips, 0 pops, ghost 1.05; view, unfold
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `2*∞` · clocks · plane, zoom 1, picture
+  1872x1728; 4 episodes, 29 skips, 6 pops, ghost 1.05; surface-turn, marks, drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `2*∞` · clocks · ring, zoom 1, picture
+  1872x1728; 1 episode, 71 skips, 0 pops, ghost 1.13; drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `3*2` · clocks · globe, zoom 1, picture
+  1872x1728; 4 episodes, 7 skips, 0 pops, ghost 0.59; drag
+- iPad · Chrome 159 · GPU, build `73aa4e0` (Orbiflow), on GitHub Pages: `∞×` · clocks · ring, zoom 1, picture
+  1872x1728; 2 episodes, 113 skips, 4 pops, ghost 1.13; drag
+- and 7 more views
+- nearest to the note: episode 13567 on iPad · Chrome 159 · GPU, ended 18:15:34, `22×` · clocks · plane, 1 skip and
+  2 pops in 577 frames. His view:
+  https://yaroslavvb.github.io/orbiflow/#k=22x&e=2&print=clocks&marks=0&v=-24.7932111_-48.8224365_0&eye=-0.419_0.342_1.305_-0.84&dec=0
+  . Replay: `node tools/repro-episode.mjs 13567`
+- the record:
+  `https://fn-telemetry.mathornament.workers.dev/api/episodes?bucketFrom=1797127901000&bucketTo=1797128381000&compact=1&limit=200`
+
+**The class.** Every generator row of Time + Color in the Jets and Clocks, in Time, Color offsets and
+permutations. Check the name and controls, moving between rows, leaving the card, and changing pointers.
+A Pencil can hover like a mouse and tap like a finger. Keep keyboard focus, a mouse's deliberate pin,
+and the 2.6 s limit on a tap. Start with the iPad's view above, then the laptop and phone sizes.
+
+**Picked up** on Sat 12 Dec at his typed request, “Take one of the available requests under
+https://spacesheep.dev/@yaroslavvb/orbiflow-hub#requests , claim it and, if necessary and start working on it.”
+
+**Reproduced.** On his view in both `73aa4e0` and `c0b1dc2`, moving a simulated Pencil over the two
+rows drew zero pixels on the generator canvas. The mouse could miss its first row after a tap.
+In `27c5d9e`, fixing the line that stayed forever after a tap also ruled out Pencil hover.
+
+**Built.** In `src/tc-ui.js`, the row under a moving Pencil tip above the glass or a moving mouse
+shows its generator. Moving away clears the preview. A touch or Pencil tap still times out, even if a
+mouse visits another control in the meantime. Its timeout leaves a more recent hover or key focus alone.
+
+**Checked.** The new section in `tools/check.mjs` reads the canvas as well as the card. Ten checks failed
+before the change. All 16 pass with it, including a keyboard check added after the first run. In a separate
+Chromium sweep at the iPad and laptop sizes, all 132 row visits passed on `22×`, `∗632`, `∗532` and `2223`.
+Each visit used one of the three modes in every listed print that offered the card. In desktop WebKit at
+both iPad sizes and the laptop size, simulated pen movement and mouse movement drew the turn and glide
+in his view. Moving away left zero pixels. Checked the same view in Chromium at the Pixel 10 size.
+
+**Not tried.** Physical iPad, Apple Pencil or phone. The Chromium pen came from the browser protocol.
+WebKit received synthetic pen events.
+
+**Waiting for his look** on the iPad in Chrome with the Pencil. In
+[22×, Clocks](https://yaroslavvb.github.io/orbiflow/#k=22x&e=2&print=clocks&marks=0&v=-24.7932111_-48.8224365_0&eye=-0.419_0.342_1.305_-0.84&dec=0),
+open Time + Color and hover over **a** and then **b**. The gold rotation mark should give way to
+a dashed line. Lift the Pencil away and the line should disappear.
