@@ -1207,6 +1207,17 @@ export function renderEuclideanBranch(ctx, frame, out) {
         : (rosetteTouchSpin
             ? Math.max(5, Math.min(11, planE.taps2))
             : (touchCap ? Math.max(2, Math.min(touchMax2, planE.taps2)) : planE.taps2)));
+      const even1 = evenPass1(flowTravelE * (T / Math.max(1e-6, shutOpenE)), isPhone);
+      const n1 = Math.min(FLOW_MAX_TAPS - 1, Math.max(even1, isPhone
+        ? Math.max(2, Math.min(3, planE.taps1))
+        : (rosetteTouchSpin
+            ? Math.max(4, Math.min(10, planE.taps1))
+            : (touchCap ? Math.max(2, Math.min(5, planE.taps1)) : planE.taps1))));
+      const n2 = Math.min(FLOW_MAX_TAPS, Math.max(even1 + 1, isPhone
+        ? Math.max(2, Math.min(4, planE.taps2))
+        : (rosetteTouchSpin
+            ? Math.max(5, Math.min(11, planE.taps2))
+            : (touchCap ? Math.max(2, Math.min(6, planE.taps2)) : planE.taps2))));
       const useJitE = !!(currentDomain.rosette && flowTravelE > n1 * n2 * 0.9);
       // (tentTravel: the way the picture goes over the exposure itself, T; flowTravelE is over the whole of `open`)
       ctx.lastFlowTaps = { n1, n2, total: n1 + n2, effective: n1 * n2, passes: 2, jitter: useJitE, tentTravel: tentTravelE };
@@ -1630,6 +1641,15 @@ function drawDisplayHPass(
   gl.drawArrays(gl.TRIANGLES, 0, drawVerts);
 }
 
+/**
+ * The first pass's moments that leave no row of copies behind a step of `px` css pixels: n of them, filled by the second
+ * pass's n + 1, stand within 1.4 px of one another. A touch screen had 12 moments on a phone and 30 on a tablet however
+ * fast the hand went, and under a drag of 108 px a frame on his iPad the meter said "severe" (Sat 12 Dec 2026, 08:27;
+ * "the meter flags ghosting, well, this should be fixed", Fri 11 Dec, 17:57). Each is one look at a picture that is
+ * drawn already.
+ */
+export const evenPass1 = (px, isPhone = false) => Math.min(isPhone ? 8 : 10, Math.ceil(Math.sqrt(Math.max(0, px) / 1.4)));
+
 export function renderHyperbolicShutterComposite(
   ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
   mainOutFbo, hasCusps, showCusps, hypChildOn, useMip = false
@@ -1708,7 +1728,7 @@ export function renderHyperbolicShutterComposite(
       minPass1 = 5; maxPass1 = lowBlur ? 13 : 20;
       n1Raw = 4 + (lowBlur ? 1.18 : 2.10) * Math.sqrt(Math.max(0, tentTravel));
     }
-    const n1 = Math.min(FLOW_MAX_TAPS - 1, Math.max(minPass1, Math.min(maxPass1, Math.round(n1Raw))));
+    const n1 = Math.min(FLOW_MAX_TAPS - 1, Math.max(minPass1, Math.min(maxPass1, Math.round(n1Raw)), evenPass1(tentTravel, isPhone)));
     const n2 = Math.min(FLOW_MAX_TAPS, n1 + 1);
     // If the samples would be over a CSS pixel apart, split each interval again, to a bounded
     // cost. A 175 px iPad spin now gets 6 * 5 * 6 = 180 moments for 17 reads instead of 30 for 11.
