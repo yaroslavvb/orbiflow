@@ -792,7 +792,13 @@ stands and say so.
   should still have the same, three buttons. the reload one just puts it in the standard location."* The reload and
   the whole screen's key are there since 12 Dec. Whether Play should turn the shape or not be there he has not said:
   it is not there, and its place is kept.
-- **The key back of Zip it up.** 11 Dec 18:26 and on: no key back for Unfold. Zip it up has one still.
+- **The key back of Zip it up.** 7 Dec 10:46, of Unfold: he does not need a reverse key. Zip it up has one still.
+- **The laptop's keys, at the top right or at the bottom.** Typed, 3 Dec: *"The "Pattern", and "Surface" selectors should
+  be at the bottom … apply these suggestions to the desktop version."* 11 Dec 16:38, on *"horizontal surfaces like
+  iPad"*: the picture on the whole window, the controls over its top right corner. Built on 12 Dec for every wide screen,
+  so on the laptop the two tabs and the keys of the prints and the views stand at the top right with the rest.
+- **The still Jets on the iPad's whole window** have the same 3.25 million pixels over a picture 1.5 times as large, so they
+  are a little softer there: leave it so, or spend more of the graphics chip on it?
 - **The horn of a cusp with no mirror** (`23∞`, `∞∞∞`): closed to a hair, as it was, or open like a mirror's corner
   (11 Dec 20:43 was about the mirrors')?
 - **The rate at rest.** Built: the line goes back to 60, because nothing is missing. It used to keep the last motion's
