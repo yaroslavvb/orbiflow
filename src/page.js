@@ -2782,9 +2782,11 @@ const bootPageView = () => {
   if (typeof window !== 'undefined' && stage.warm) {
     setTimeout(() => {
       if (!shown3() && m && !playCtrl.getPlay() && !disc.moving() && !disc.holding() && !glide && !activeAllPtrs.size) {
-        later('stage3.warm', () => {
+        // Stage setup queries GL synchronously. Don't make it wait behind
+        // the initial pattern's driver work on a cold cache.
+        shaderCompile.whenIdle().then(() => later('stage3.warm', () => {
           if (!shown3() && m && !playCtrl.getPlay() && !disc.moving() && !disc.holding() && !glide && !activeAllPtrs.size) stage.warm();
-        }, 2);
+        }, 2));
       }
     }, 650);
   }

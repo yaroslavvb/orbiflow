@@ -283,14 +283,14 @@ export function createShaderCompileManager({
       if (finished) return;
       finished = true;
       clearTimer();
-      task.finish();
-      if (typeof onDone === 'function') {
-        try { onDone(results, errors); } catch (err) {
-          if (typeof onError === 'function') {
-            try { onError(err); } catch { /* ignore */ }
-          }
+      // onDone may queue a follow-up warm-up. Keep the batch active
+      // through that handoff so whenIdle() never observes a false gap.
+      try { onDone?.(results, errors); } catch (err) {
+        if (typeof onError === 'function') {
+          try { onError(err); } catch { /* ignore */ }
         }
       }
+      task.finish();
       resolvePromise({ cancelled: false, results, errors });
     }
 

@@ -356,6 +356,22 @@ test('late WebKit starts stay on the recording when replayed without a WebKit cl
   assert.doesNotMatch(formatReproReport(1, 1, ep, { original: {} }), /Late WebKit/);
 });
 
+test('a cold replay also reports preparation time before there are two draws', async () => {
+  for (const ready of [false, true]) {
+    let t = 0, finish;
+    const waiting = new Promise(resolve => { finish = resolve; });
+    const result = await createReproRunner({
+      now: () => t, requestAnimationFrame: cb => cb(t += 16),
+      setTimeout: (cb, ms) => { t += ms; if (ready) finish(); cb(); },
+      pendingShaders: () => waiting,
+    }).run(ep, { mount: false, settleAfterMs: 0 });
+    assert.equal(result.status, 'done');
+    if (ready) assert.ok(result.replay.shadersReadyMs > 0);
+    else assert.equal(result.replay.shadersReadyMs, null);
+    assert.match(formatReproReport(1, 1, ep, result), ready ? /preparation continued/ : /preparation was still pending/);
+  }
+});
+
 test('longest replay gap retains its own endpoints through long and overlapping traces', async () => {
   const run = async (stream, events, coldStartEvents, frames) => {
     let t = 0;

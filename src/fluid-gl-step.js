@@ -82,7 +82,7 @@ export function warmProgramPso(ctx, kindKey = 'all') {
   const { gl, dyeTmpFbo, dyeFbo, flowTapsBuf } = ctx;
   // Warm up Apple Metal / ANGLE PSOs for FLOW_FLUID_H_FS, DISPLAY_H_FAST_FS, DISPLAY_E_FS, FLOW_PLANE_FAST_FS,
   // and REMAP_FS with scissored 2x2 dummy draws so Safari/iPad never blocks compiling a Metal PSO on first scroll/spin.
-  // Skip dummy 2x2 shutFbo allocation when canvas dimensions are not yet known (<64); real shutFbos are pre-warmed at rest.
+  // Before layout H has a minimum-size pair. Reuse it until the canvas has a real size.
   try {
     if (ctx.lastCanvasW >= 64 && ctx.lastCanvasH >= 64) {
       if (!ctx.ensureShutFbos(ctx.lastCanvasW, ctx.lastCanvasH)) return;
@@ -121,6 +121,13 @@ export function warmProgramPso(ctx, kindKey = 'all') {
       if (displayHFastP.u.uInvPxScale != null) gl.uniform2f(displayHFastP.u.uInvPxScale, 1, 1);
       if (displayHFastP.u.uDstLinear != null) gl.uniform1f(displayHFastP.u.uDstLinear, shutTmpSrgb ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // Fast motion draws into sRGB. At the tail of a gesture the same
+      // program draws directly into RGBA8, a separate Metal pipeline.
+      if (shutTmpSrgb) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, ctx.peekBloomSceneFbo?.fbo ?? null);
+        if (displayHFastP.u.uDstLinear != null) gl.uniform1f(displayHFastP.u.uDstLinear, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
 
     const flowFluidHP = (kindKey === 'all' || kindKey === 'H' || kindKey === 'flowFluidHP') ? ctx.peekFlowFluidHP : null;

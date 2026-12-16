@@ -1568,6 +1568,11 @@ export function createReproRunner(deps = {}) {
       const baseline = deps.getFidelity?.();
       motionMeter = deps.beginMotionReplay?.();
       const traceStart = clockNow();
+      // A cold run can start before the first draw. Keep this time visible
+      // even when there are no two frames yet to form a measured draw gap.
+      const pending = deps.pendingShaders?.();
+      let shadersReadyMs = null;
+      pending?.then(() => { shadersReadyMs = round2(clockNow() - traceStart); });
       const traceOutcome = await executeTrace(ep, opts, fullscreenReady);
       // Detach from new draws. The GPU may still deliver observations
       // for the last draws of the trace during the normal settling delay.
@@ -1576,6 +1581,7 @@ export function createReproRunner(deps = {}) {
       const st = deps.getSync ? deps.getSync() : {};
       const lat = deps.getLatency ? deps.getLatency() : {};
       const perfSum = deps.getPerfSummary ? deps.getPerfSummary(180) : null;
+      const startup = pending ? { shadersReadyMs } : {};
       const gap = lat?.drawGap;
       const gapTiming = replayGapTiming(gap, st, traceStart, deps.getPerfFrames);
       const account = formatSkipAccount(st, null, st.frames).fields;
@@ -1622,6 +1628,7 @@ export function createReproRunner(deps = {}) {
           ...visual,
           ...motion,
           ...account,
+          ...startup,
           ...(st.webkitBegunLate > 0 && { webkitBegunLate: st.webkitBegunLate }),
           ...(Number.isFinite(lat?.n) && { drawIntervals: lat.n }),
           ...(gapTiming && { gapTiming }),

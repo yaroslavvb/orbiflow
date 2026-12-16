@@ -69,7 +69,8 @@ test('each hyperbolic display blends the cusps\' ink before it lays the window o
     // (the shutter's taps: each is blended, so each is counted; the window comes after their mean)
     const main = bodyOf(fs, 'void main()');
     const taps = main.slice(0, main.indexOf('dye = applyHypChild(dye, pos, 0.0);'));
-    assert.ok((taps.match(/dye \+= blendCuspInkH\(/g) || []).length >= 1);
+    assert.equal((taps.match(/blendCuspInkH\(tapRaw,/g) || []).length, 1);
+    assert.match(taps, /vec4 tapInk = blendCuspInkH\(tapRaw, qTap\);\s*dye \+= uColorSym != 0 \? applyColorSym3\(tapInk, permTap\) : tapInk;/);
   }
   // (the cached display reads the cusp's ink itself, without blendCuspInkH: it says its share in the blend's words)
   const cached = bodyOf(DISPLAY_CACHED_H_FS, 'void main()');

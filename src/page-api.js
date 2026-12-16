@@ -371,6 +371,7 @@ export function installPageApi(deps) {
     getLatency: () => latencyMeter.episodeStats(),
     getPerfSummary: (n) => perf.summary(n),
     getPerfFrames: () => perf.ring(),
+    pendingShaders: () => shaderCompile.getState().active ? shaderCompile.whenIdle() : null,
     getView: () => {
       const m = page.view.m;
       return {

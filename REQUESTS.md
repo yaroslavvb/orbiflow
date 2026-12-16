@@ -21910,3 +21910,24 @@ The hour ending 14:33 PT put ∗2223 Jets wheel motion on the M5 at 51 skipped p
 - Principle 11. **Waiting for his look** on the M5 at [3333 Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.8528020161_1.4653188662_1.4928847631&z=1.471&pan=-0.3478633_-0.4426532). Zoom quickly over a feature away from the middle, then reverse.
 
 **One scroll, one input trace.** The recording of 28098 included two overlapping pinch summaries. The capture code recognized a wheel for 120 ms after its last input. The display could continue easing the wheel past that deadline, at which point capture could record a second pinch. Wheel-driven zoom now carries its source until the last eased frame. The logger still updates the zoom range and keeps the raw wheel, the primary action and genuine gestures. It does not infer the source of old pinches, so old recordings remain partial. The new regression checks failed before the fix and passed afterward. All 65 checks across wheel zoom, touch paths, episode entry and skip logging passed. These were focused reruns, some shared with the earlier checks.
+
+## Wed 16 Dec 2026 · First zoom after loading Jets · Hub #267
+
+> continue working to reduce skips
+>
+> as part of goal, also investiage/fix sources of ghosting. Use telemetry to narrow down to important cases
+
+**Telemetry.** On M5 Chrome, build `cddaec8`, 3333 Jets on the disc, episode 28092 lost 18 pictures in 284 frames and counted 5 pops. Fourteen losses came together on a wheel turn after returning to the tab. The 233 ms gap followed 1.6 ms of frame work. The page counted a 172 ms long task. Episode 28098 reached 32× with one loss and 10 pops in 308 frames. Run `node tools/repro-episode.mjs 28092` and `node tools/repro-episode.mjs 28098`. Episodes 28089 and 28091 each lost 46 pictures around the time the tab became hidden. Their repeated 117–121 ms callback gaps remain unexplained. The counters still include them.
+
+**What changed.** Resizing could invalidate the canvas size between starting the shader batch and finishing it. At 0 × 0 the preparation step skipped both motion programs. The first fast turn used an sRGB intermediate target and the slow tail used the display program on RGBA8 for the first time. Both could stop the picture on a cold Metal pipeline. Recheck the size after linking, prepare both formats, and poll a bounded GPU fence before letting a synchronous query from the fluid or 3D view stall the main thread. Share the base filter across mip levels and do the cusp blend once per tap.
+
+**Measurement.** On the mini, two partial replays with a fresh shader variant per run isolated the cost of first use. Each gesture started 150 ms after shader readiness. The longest in-gesture gap went from 483.3 to 33.3–33.4 ms for 28092 and 483.4 to 16.8–33.3 ms for 28098. Startup before the gesture grew by 0.67–0.69 s on that cold cache. With cached pipelines the original replays could already run at a 16.8 ms worst interval. This reproduces a source of stalls. The precise cause of the original M5 stall is unconfirmed.
+
+- Principle 0. Covered unsized, undersized and invalidated overlays, cancellation on context loss, fast and slow targets, and changes of surface during startup.
+- Principle 1. Used Chromium on the mini with simulated laptop, tablet and phone layouts. Physical Pixels, iPads, Safari and the M5 browser were not tried.
+- Principle 2. In 28092 the synthetic control omitted tab return. Older recordings provide pinch endpoints only and 28098 replays overlapping wheel and pinch activity in sequence.
+- Principle 3. The shutter covered all measured large steps on both sides. Residual ghost estimates in 28098 were similar, 15 of 263 before and 15–16 of 272–275 after.
+- Principle 7. All 592 stepped frames matched exactly against `12c7c51` across disc, upper half-plane, ring and plane on the laptop layout and disc and ring on the phone layout.
+- Principle 8. A still-unmeasured canvas uses the existing pool's 64 × 64 shutter pair. The wait is bounded by the fence tracker's one-second expiry. Input during a cold load can still wait for the first usable frame.
+- Principle 10. Replay now shows shader preparation during the trace and the callbacks and script work around its longest gap. 143 focused unit tests passed. All 15 checks in five browser sections passed, including the first-drag allocation check. No full gate. No use on the immediately preceding build had reached the collector at the time of the check. A matched production comparison is pending.
+- Principle 11. **Waiting for his look** on the M5 at [3333 Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets). Try a fast zoom as soon as the jets appear, then let the wheel slow to a stop.

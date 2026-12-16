@@ -337,6 +337,11 @@ export function formatReproReport(runIdx, totalRuns, ep, result, { replayBuildId
       lines.push(`${label} Jets motion · ${jetMotionSummary(data.jetMotion) || 'unknown'} · scene alerts ${alerts}`);
     }
   }
+  if (r.shadersReadyMs !== undefined) {
+    lines.push(Number.isFinite(r.shadersReadyMs)
+      ? `Shader preparation continued through the first ${r.shadersReadyMs} ms of replay`
+      : 'Shader preparation was still pending at the end of replay');
+  }
   if (o.drawGap || r.drawGap) {
     const describe = gap => gap ? `${gap.source} ${gap.durationMs} ms (threshold ${gap.thresh} ms)` : 'unknown';
     lines.push(`Longest draw gap · recorded ${describe(o.drawGap)} · replay ${describe(r.drawGap)}`);

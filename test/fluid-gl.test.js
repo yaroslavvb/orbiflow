@@ -577,6 +577,69 @@ test('classifies phone vs iPad/tablet vs desktop resolutions cleanly', () => {
   }
 });
 
+test('a late layout still prepares both H shutter outputs before the first gesture', async () => {
+  for (const [sig, w, h] of [['3333', 0, 0], ['*642', 44, 44], ['23i', 1524, 929]]) {
+    const env = createMockWebGL2Env();
+    try {
+      const { gl, overlayCanvas } = env;
+      const draws = [], use = gl.useProgram, draw = gl.drawArrays, bind = gl.bindFramebuffer;
+      let current, clipped = false, dst;
+      gl.enable = key => { if (key === gl.SCISSOR_TEST) clipped = true; };
+      gl.disable = key => { if (key === gl.SCISSOR_TEST) clipped = false; };
+      gl.scissor = () => {};
+      gl.bindFramebuffer = (target, fbo) => { dst = !!fbo; bind(target, fbo); };
+      gl.useProgram = p => { current = p?.uniforms; use(p); };
+      gl.drawArrays = (...args) => {
+        if (clipped && current?.includes('uOpaqueRim')) draws.push(['display', dst]);
+        if (clipped && current?.includes('uRadiusStep')) draws.push(['flow', dst]);
+        draw(...args);
+      };
+      const f = createFluidGL(overlayCanvas, { asyncCompile: true });
+      f.setVisible(true);
+      const m = makeModel(sig), dom = buildFluidDomain(m);
+      f.setDomain(dom, { burst: false });
+      f.invalidateSize();
+      Object.assign(overlayCanvas, { width: w, height: h });
+      await shaderCompile.whenIdle();
+      assert.deepEqual(draws, [['display', true], ['display', false], ['flow', true], ['flow', false]], sig);
+      assert.equal(clipped, false);
+      const opts = { W: 1524, H: 929, dpr: 2, chart: 'disc', picToDom: picToDomMatrix(m, dom) };
+      assert.ok(f.render(opts));
+      assert.ok(f.render(opts));
+      assert.equal(draws.length, 4, 'no repeated shutter preparation in the live frame');
+    } finally { env.restore(); }
+  }
+});
+
+test('async H startup stays busy through the GPU fence and cancels on context loss', async () => {
+  for (const loss of [false, true]) {
+    const env = createMockWebGL2Env();
+    try {
+      let polls = 0, done = 0, released = 0, issued;
+      const sent = new Promise(resolve => { issued = resolve; });
+      Object.assign(env.gl, {
+        SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3,
+        fenceSync: () => { issued(); return {}; },
+        clientWaitSync: () => ++polls > 1 ? 3 : 2,
+        deleteSync: () => { released++; },
+      });
+      const f = createFluidGL(env.overlayCanvas, { asyncCompile: true, onReady: () => done++ });
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel('3333')), { burst: false });
+      const idle = shaderCompile.whenIdle();
+      await sent;
+      assert.equal(f.isShadersReady(), false);
+      assert.ok(f.isCompiling());
+      if (loss) env.listeners.get('webglcontextlost')({ preventDefault() {} });
+      await idle;
+      assert.equal(f.isShadersReady(), !loss);
+      assert.equal(done, loss ? 0 : 1);
+      assert.equal(polls, loss ? 0 : 2);
+      assert.equal(released, 1);
+    } finally { env.restore(); }
+  }
+});
+
 test('late shader batches cannot switch the fluid back to a replaced domain', async () => {
   const env = createMockWebGL2Env();
   try {

@@ -523,6 +523,28 @@ vec4 maybeLinearOut(vec4 col, float dstLin) {
   return vec4(mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045))) * col.a, col.a);
 }`;
 
+// Keep one base filter per sampler. Inlining it separately for magnified
+// pixels and for the transition to a mip doubles the costly part of the
+// shader on a cold Metal pipeline. Fully minified pixels still skip it.
+const dyeMipBody = (base) => `
+  gTapLod = useMip > 0.5 ? lod : 0.0;
+  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
+  bool blendMip = useMip > 0.5 && lod > 0.15;
+  vec4 mipCol = vec4(0.0);
+  if (blendMip) {
+    float topLod = log2(max(2.0, res));
+    float epsM = min(0.25, (0.5 * exp2(min(lod, 4.0))) / res);
+    mipCol = clamp(textureLod(tex, clamp(uv, vec2(epsM), vec2(1.0 - epsM)), min(lod, topLod - 1.0)), vec4(0.0), vec4(1.0));
+    if (lod > topLod - 3.2) {
+      vec4 avgCol = sampleDomainInteriorMean(tex, max(2.0, topLod - 2.5));
+      mipCol = mix(mipCol, avgCol, smoothstep(topLod - 3.2, topLod - 0.8, lod));
+    }
+    if (lod >= 0.75 || filt == 1) return mipCol;
+  }
+  vec4 baseCol = ${base};
+  return blendMip ? mix(baseCol, mipCol, smoothstep(0.15, 0.75, lod)) : baseCol;
+`;
+
 export const SAMPLE_CLAMPED_GLSL = `
 uniform int uHasFunnel;
 vec4 sampleDyeClamped(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime) {
@@ -600,39 +622,9 @@ vec4 sampleDyeClampedBasic(sampler2D tex, vec2 uv, float res, int filt) {
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
 vec4 sampleDyeTapLod(sampler2D tex, vec2 uv, float res, int filt, float lod, float useMip) {
-  gTapLod = useMip > 0.5 ? lod : 0.0;
-  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
-  if (useMip > 0.5 && lod > 0.15) {
-    float topLod = log2(max(2.0, res));
-    float epsM = min(0.25, (0.5 * exp2(min(lod, 4.0))) / res);
-    vec4 mipCol = clamp(textureLod(tex, clamp(uv, vec2(epsM), vec2(1.0 - epsM)), min(lod, topLod - 1.0)), vec4(0.0), vec4(1.0));
-    if (lod > topLod - 3.2) {
-      vec4 avgCol = sampleDomainInteriorMean(tex, max(2.0, topLod - 2.5));
-      mipCol = mix(mipCol, avgCol, smoothstep(topLod - 3.2, topLod - 0.8, lod));
-    }
-    if (lod >= 0.75 || filt == 1) return mipCol;
-    vec4 baseCol = sampleDyeClampedBasic(tex, uv, res, filt);
-    return mix(baseCol, mipCol, smoothstep(0.15, 0.75, lod));
-  }
-  return sampleDyeClampedBasic(tex, uv, res, filt);
-}
+  ${dyeMipBody('sampleDyeClampedBasic(tex, uv, res, filt)')}}
 vec4 sampleDyeClampedLod(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime, float lod, float useMip) {
-  gTapLod = useMip > 0.5 ? lod : 0.0;
-  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
-  if (useMip > 0.5 && lod > 0.15) {
-    float topLod = log2(max(2.0, res));
-    float epsM = min(0.25, (0.5 * exp2(min(lod, 4.0))) / res);
-    vec4 mipCol = clamp(textureLod(tex, clamp(uv, vec2(epsM), vec2(1.0 - epsM)), min(lod, topLod - 1.0)), vec4(0.0), vec4(1.0));
-    if (lod > topLod - 3.2) {
-      vec4 avgCol = sampleDomainInteriorMean(tex, max(2.0, topLod - 2.5));
-      mipCol = mix(mipCol, avgCol, smoothstep(topLod - 3.2, topLod - 0.8, lod));
-    }
-    if (lod >= 0.75 || filt == 1) return mipCol;
-    vec4 baseCol = sampleDyeClamped(tex, uv, res, filt, mag, ppt, simTime);
-    return mix(baseCol, mipCol, smoothstep(0.15, 0.75, lod));
-  }
-  return sampleDyeClamped(tex, uv, res, filt, mag, ppt, simTime);
-}`;
+  ${dyeMipBody('sampleDyeClamped(tex, uv, res, filt, mag, ppt, simTime)')}}`;
 
 export const SCREEN_TO_QPIC_GLSL = `
 vec3 screenToQPic(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
@@ -820,8 +812,8 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
 
 const blendTapH = (qExpr, permExpr) =>
   `vec4 tapRaw = sampleTapRawH(pos, ${qExpr}, ${permExpr});
-      if (uColorSym != 0) dye += applyColorSym3(blendCuspInkH(tapRaw, ${qExpr}), ${permExpr});
-      else dye += blendCuspInkH(tapRaw, ${qExpr});`;
+      vec4 tapInk = blendCuspInkH(tapRaw, ${qExpr});
+      dye += uColorSym != 0 ? applyColorSym3(tapInk, ${permExpr}) : tapInk;`;
 
 const MOBIUS_H_APPLY_GLSL = `
 vec2 mobiusApplyH(vec4 g, vec2 w) {

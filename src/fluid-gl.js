@@ -25,7 +25,7 @@ import { createFluidZoomGL } from './fluid-zoom-gl.js';
 import { createFluidHypZoomGL } from './fluid-hyp-zoom-gl.js';
 import { createFluidSphereZoomGL } from './fluid-sphere-zoom-gl.js';
 import { createFluidBloomPass } from './fluid-bloom-gl.js';
-import { createGpuFrameMonitor } from './gpu-monitor.js';
+import { createGpuFrameMonitor, createGpuFenceTracker } from './gpu-monitor.js';
 import { setPassStateGl } from './fluid-shaders-common.js';
 import {
   QUAD_VS,
@@ -268,7 +268,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   };
   const getMotionStats = () => motionStats;
   const isCompilingNow = () => Boolean(
-    compiling2DJob
+    compiling2DJob || psoWarmJob
     || compilingCoreJobs.size > 0
     || (sphereGL && typeof sphereGL.isReady === 'function' && !sphereGL.isReady())
     || (cuspGL && typeof cuspGL.isReady === 'function' && !cuspGL.isReady())
@@ -278,7 +278,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     if (!asyncCompile) return true;
     if (!kind) return !compiling2DJob;
     if (kind === 'S') return Boolean(sphereGL && (typeof sphereGL.isReady !== 'function' || sphereGL.isReady()));
-    if (!resources2DReady) return false;
+    if (!resources2DReady || (kind === 'H' && psoWarmJob)) return false;
     if (kind === 'H') return Boolean(displayHFastP && bakeDisplayUvP && displayCachedHP && flowFluidHP);
     if (kind === 'E') return Boolean(displayEP);
     return true;
@@ -988,6 +988,23 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     ctx.lastWrittenIsFloat = false;
     gpuHot = false;
   }
+  // Let the driver finish the first-use pipelines before the next GL
+  // query can synchronously wait on them. Poll without holding the UI.
+  function waitForWarmDraws() {
+    const fence = createGpuFenceTracker(gl, { maxInFlight: 2 });
+    if (!fence.push()) return false;
+    const task = shaderCompile.beginTask('Preparing fluid shaders');
+    let timer;
+    const poll = () => {
+      if (fence.poll().inFlight) { timer = setTimeout(poll, 12); return; }
+      psoWarmJob = null;
+      task.finish();
+      if (onShadersReady) onShadersReady();
+    };
+    psoWarmJob = { cancel() { clearTimeout(timer); fence.reset(); task.cancel(); } };
+    timer = setTimeout(poll, 0);
+    return true;
+  }
   function cancelAsyncCompileJobs() {
     if (compiling2DJob) { compiling2DJob.cancel(); compiling2DJob = null; }
     if (psoWarmJob) { psoWarmJob.cancel(); psoWarmJob = null; }
@@ -1193,6 +1210,11 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       if (!skipSparks) {
         sparks.initFbos(DYE_RES, dyeFmt);
       }
+      // A ResizeObserver can invalidate the overlay while shaders link.
+      // Refresh the size before any warm draws. If layout is still pending,
+      // use the smallest pooled targets with the real attachment formats.
+      seedCanvasDimsFromOverlay();
+      if (hint === 'H' && (lastCanvasW < 64 || lastCanvasH < 64)) ensureShutFbos(64, 64);
       warmInitial2DPso(ctx, hint);
       resources2DReady = true;
     };
@@ -1247,6 +1269,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
             pendingDomain = null;
             api.setDomain(pd.domain, pd.opts);
           }
+          if (kindHint === 'H' && currentDomain?.kind === 'H' && waitForWarmDraws()) return;
           if (onShadersReady) onShadersReady();
         },
         onError() {
@@ -2018,6 +2041,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
 
     render(args) {
       if (!ready || lost || !active || !currentDomain || !args) return false;
+      if (psoWarmJob && currentDomain.kind === 'H') return false;
       // (a frame drawn again, after a resize or a context that came back, is drawn sharp: its shutter is not kept)
       lastRenderArgs = args.before ? { ...args, before: null, open: 0, taps: 0, exposed: 0, shutter: 0 } : args;
       const { W, H, dpr = 1, chart = 'disc', uhpAngle = 0, picToDom = null, dark = false, before = null, open = 0, taps = 0, exposed = 0, shutter = 0 } = args;
