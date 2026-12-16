@@ -340,6 +340,18 @@ export function formatReproReport(runIdx, totalRuns, ep, result, { replayBuildId
   if (o.drawGap || r.drawGap) {
     const describe = gap => gap ? `${gap.source} ${gap.durationMs} ms (threshold ${gap.thresh} ms)` : 'unknown';
     lines.push(`Longest draw gap · recorded ${describe(o.drawGap)} · replay ${describe(r.drawGap)}`);
+    const timing = r.gapTiming;
+    if (r.drawGap && timing) {
+      const parts = [`Replay gap ended at ${timing.endMs} ms`];
+      if (timing.coldStart) parts.push('cold start');
+      if (timing.callback) parts.push(`intervening callback ${timing.callback}`);
+      if (Number.isFinite(timing.prevWorkMs)) parts.push(`prior frame work ${timing.prevWorkMs} ms`);
+      for (const key of ['before', 'after']) {
+        const f = timing[key];
+        if (f) parts.push(`script ${key} ${f.scriptMs} ms` + (f.stage ? ` (${f.stage} ${f.stageMs} ms)` : ''));
+      }
+      lines.push(parts.join(' · '));
+    }
   }
   const originalVisual = o.visual || visualReadings(ep).visual;
   if (originalVisual || r.visual) {

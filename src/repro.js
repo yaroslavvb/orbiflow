@@ -307,6 +307,29 @@ export function resolveApiOrigin(params = {}) {
   return DEFAULT_API_ORIGIN;
 }
 
+// The busiest stages at the end of a long trace can miss its first turn.
+// Join only the two timestamps of this stream's gap. Other panes can keep
+// drawing in between, and either endpoint may have aged out of the ring.
+function replayGapTiming(gap, sync, start, getFrames) {
+  if (!Number.isFinite(gap?.t) || !(gap.dt > 0)) return null;
+  const same = (a, b) => Number.isFinite(a) && Math.abs(a - b) < 0.01;
+  const frames = getFrames?.() || [];
+  const timing = { endMs: round2(gap.t - start) };
+  for (const [key, at] of [['before', gap.t - gap.dt], ['after', gap.t]]) {
+    const frame = frames.find(f => same(f.tRaf, at));
+    if (!Number.isFinite(frame?.scriptTotalMs)) continue;
+    const slice = timing[key] = { scriptMs: round2(frame.scriptTotalMs) };
+    const peak = Object.entries(frame.stages || {}).filter(([, ms]) => Number.isFinite(ms) && ms >= 0.1)
+      .sort((a, b) => b[1] - a[1])[0];
+    if (peak) { slice.stage = peak[0]; slice.stageMs = round2(peak[1]); }
+  }
+  const clock = sync.events?.find(e => same(e.clockTiming?.at, gap.t) && same(e.clockTiming.drawGapMs, gap.dt))?.clockTiming;
+  if (clock?.callback) timing.callback = clock.callback;
+  if (Number.isFinite(clock?.prevWorkMs)) timing.prevWorkMs = round2(clock.prevWorkMs);
+  if (sync.coldStartEvents?.some(e => same(e.at, gap.t) && same(e.clockMs, gap.dt))) timing.coldStart = true;
+  return timing;
+}
+
 function summarizeStages(perfSum) {
   if (!perfSum?.stages || typeof perfSum.stages !== 'object') return [];
   const out = [];
@@ -1544,6 +1567,7 @@ export function createReproRunner(deps = {}) {
       deps.resetMetrics?.();
       const baseline = deps.getFidelity?.();
       motionMeter = deps.beginMotionReplay?.();
+      const traceStart = clockNow();
       const traceOutcome = await executeTrace(ep, opts, fullscreenReady);
       // Detach from new draws. The GPU may still deliver observations
       // for the last draws of the trace during the normal settling delay.
@@ -1553,6 +1577,7 @@ export function createReproRunner(deps = {}) {
       const lat = deps.getLatency ? deps.getLatency() : {};
       const perfSum = deps.getPerfSummary ? deps.getPerfSummary(180) : null;
       const gap = lat?.drawGap;
+      const gapTiming = replayGapTiming(gap, st, traceStart, deps.getPerfFrames);
       const account = formatSkipAccount(st, null, st.frames).fields;
       if (!aborted && traceOutcome.unsupportedOps.length === 0) {
         await sleep(Number.isFinite(opts.settleAfterMs) ? opts.settleAfterMs : 600);
@@ -1599,6 +1624,7 @@ export function createReproRunner(deps = {}) {
           ...account,
           ...(st.webkitBegunLate > 0 && { webkitBegunLate: st.webkitBegunLate }),
           ...(Number.isFinite(lat?.n) && { drawIntervals: lat.n }),
+          ...(gapTiming && { gapTiming }),
           ...(gap && { drawGap: { source: gap.stream, durationMs: round2(gap.dt), thresh: round2(2 * gap.targetBeatMs) } }),
           // (skipRuns: runs of late frames, what an episode of a build before Sat 12 Dec 2026 has as its skips)
           skips: Number(st.skips) || 0, ...(Number.isFinite(st.skipRuns) ? { skipRuns: st.skipRuns } : {}), frames: replayedFrames, fps, hz: Math.round(Number(st.clockHz || st.displayHz || 0)), by: st.by || '',

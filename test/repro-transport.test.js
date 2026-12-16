@@ -356,6 +356,35 @@ test('late WebKit starts stay on the recording when replayed without a WebKit cl
   assert.doesNotMatch(formatReproReport(1, 1, ep, { original: {} }), /Late WebKit/);
 });
 
+test('longest replay gap retains its own endpoints through long and overlapping traces', async () => {
+  const run = async (stream, events, coldStartEvents, frames) => {
+    let t = 0;
+    return createReproRunner({
+      now: () => t, requestAnimationFrame: cb => cb(t += 16),
+      setTimeout: (cb, ms) => { t += ms; cb(); },
+      getSync: () => ({ events, coldStartEvents }),
+      getLatency: () => ({ drawGap: { t: 310, stream, dt: 233.3, targetBeatMs: 16.67 } }),
+      getPerfFrames: () => frames,
+    }).run({ ...ep, durationMs: 5300 }, { mount: false, settleAfterMs: 0 });
+  };
+  const clockTiming = { at: 310, drawGapMs: 233.3, prevWorkMs: 1.6, callback: 'none' };
+  const after = { tRaf: 310, scriptTotalMs: 2.1, stages: { scene: 0, 'disc.draw': 1.4 } };
+  const res = await run('pattern', [{ clockTiming }], [], [
+    { tRaf: 76.7, scriptTotalMs: 1, stages: { a: 0.2, b: 0.75 }, meta: { unrelated: true } },
+    after, ...Array.from({ length: 200 }, (_, i) => ({ tRaf: 327 + i * 16, scriptTotalMs: 8 })),
+  ]);
+  assert.deepEqual(res.replay.gapTiming, {
+    endMs: 278, prevWorkMs: 1.6, callback: 'none',
+    before: { scriptMs: 1, stage: 'b', stageMs: 0.75 },
+    after: { scriptMs: 2.1, stage: 'disc.draw', stageMs: 1.4 },
+  });
+  const report = formatReproReport(1, 1, ep, recordingResult(ep, res));
+  assert.match(report, /Replay gap ended at 278 ms · intervening callback none · prior frame work 1.6 ms .*disc.draw 1.4 ms/);
+  const cold = await run('shape', [{ clockTiming: { ...clockTiming, drawGapMs: 50 } }],
+    [{ at: 310, clockMs: 233.3 }], [{ tRaf: 260, scriptTotalMs: 9 }, after]);
+  assert.deepEqual(cold.replay.gapTiming, { endMs: 278, coldStart: true, after: res.replay.gapTiming.after });
+});
+
 test('motion observations cover the trace only and close even after a failed snapshot', async () => {
   let t = 0, paused = false, fail = false;
   const calls = [];

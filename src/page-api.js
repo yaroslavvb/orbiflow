@@ -370,6 +370,7 @@ export function installPageApi(deps) {
     getSync: () => syncStats(),
     getLatency: () => latencyMeter.episodeStats(),
     getPerfSummary: (n) => perf.summary(n),
+    getPerfFrames: () => perf.ring(),
     getView: () => {
       const m = page.view.m;
       return {
