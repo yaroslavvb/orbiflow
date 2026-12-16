@@ -929,12 +929,16 @@ export function attachPatternGestures(
     lastWheelEvAt = when;
     return stepped;
   };
-  const queueZoom = (dLogZ, x, y, bridge = 0) => {
+  // Wheel easing can continue well after the capture timeout. The
+  // changing zoom is still an effect of the original wheel samples.
+  let zoomSource;
+  const queueZoom = (dLogZ, x, y, bridge = 0, source) => {
     if (!Number.isFinite(dLogZ) || !dLogZ) return;
     if (!wheeling) clearSwipeTrack();
     zm0 += dLogZ * bridge;
     zRem += dLogZ * (1 - bridge);
     zAnchor = [x, y];
+    zoomSource = source;
     if (!zooming) { zooming = true; zPrev = 0; }
     onMotion();
   };
@@ -1132,7 +1136,7 @@ export function attachPatternGestures(
         if (wheeling) { wheeling = false; clearPan(); acc = [0, 0]; wPrev = 0; clearSwipeTrack(); }
       }
       run = null;
-      queueZoom(dLogZ, ax, ay, (smoothMouse || ctrlMouse) ? 1 : steppedShare(tWheel, does));
+      queueZoom(dLogZ, ax, ay, (smoothMouse || ctrlMouse) ? 1 : steppedShare(tWheel, does), 'wheel');
       return true;
     }
     const at = D.toPoint(x, y);
@@ -1594,7 +1598,7 @@ export function attachPatternGestures(
     if (step) {
       const ax = zAnchor ? zAnchor[0] : getCx();
       const ay = D.lockY ? getCy() : (zAnchor ? zAnchor[1] : getCy());
-      const took = onZoom(Math.exp(step), ax, ay) !== false;
+      const took = onZoom(Math.exp(step), ax, ay, false, zoomSource) !== false;
       if (took) {
         zoomWall = 0;
       } else {

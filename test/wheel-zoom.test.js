@@ -50,7 +50,7 @@ function makeWheelRig(opts = {}) {
       onPanEnd: () => { panEnds++; },
       onMotion: () => { motions++; },
       onTurn: (p, a) => { turns.push({ p, a }); },
-      onZoom: (factor, x, y) => { zooms.push({ factor, log: Math.log(factor), x, y }); },
+      onZoom: (factor, x, y, twin, source) => { zooms.push({ factor, log: Math.log(factor), x, y, source }); },
     },
   );
   return {
@@ -92,6 +92,19 @@ function runSchedule(rig, events, dt, maxMs = 2500, useOverride = true) {
   }
   return steps;
 }
+
+test('a wheel keeps its source through the eased tail without labeling the next independent zoom', () => {
+  for (const ev of [{ deltaY: -4, wheelDeltaY: 120 }, { deltaY: -16, ctrlKey: true }]) {
+    const rig = makeWheelRig({ kind: 'H' });
+    const steps = runSchedule(rig, [{ t: 0, ev }], 1000 / 60);
+    assert.ok(steps.some(s => s.t > 120 && s.log !== 0));
+    assert.ok(rig.zooms.every(z => z.source === 'wheel'));
+    rig.zooms.length = 0;
+    rig.D.zoomBy(0.12);
+    runSchedule(rig, [], 1000 / 60);
+    assert.ok(rig.zooms.length && rig.zooms.every(z => z.source !== 'wheel'));
+  }
+});
 
 test('discrete mouse-wheel notches 80ms apart glide smoothly without per-notch step-jerks at 60Hz and 120Hz', () => {
   for (const dt of [16.6667, 8.3333]) {

@@ -1874,12 +1874,15 @@ export function createSkipLogger(deps = {}) {
     episodeTrace.push({ op: 'play-motion', kind, t: Math.max(0, Math.round(now() - episodeStartMs)), dt: Math.round(ms),
       frames, v: round3(v), maxSide: round3(maxSide), maxSpeed: round3(maxSpeed), maxAccel: round3(maxAccel), maxJerk: round3(maxJerk) });
   }
-  function recordZoom(zoomVal, x = null, y = null, fromTwin = false) {
+  function recordZoom(zoomVal, x = null, y = null, fromTwin = false, source) {
     if (idleSleeping) return;
     const z = Number(zoomVal);
     if (!Number.isFinite(z) || z <= 0) return;
     const tNow = now(), prevZ = episodeZoomEnd !== null ? episodeZoomEnd : readCurrentZoom(z);
     noteZoomSample(z); noteActivity(tNow);
+    // The raw wheel is already in the trace. Its eased frames update
+    // the zoom range but must never create another, synthetic pinch.
+    if (source === 'wheel') return;
     const touchPair = fromTwin ? gestureCapture.lastTouchPair() : null;
     if (!touchPair && gestureCapture.isWheelRecentlyActive(tNow)) return;
     if (!zoomBatch || zoomBatch.touchPair !== touchPair || tNow - zoomBatch.lastAt > 280) {

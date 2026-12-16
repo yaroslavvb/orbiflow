@@ -450,7 +450,7 @@ disc = createDisc($('c2'), {
   },
   onMotion: () => request(),
   onReset: () => centre(),
-  onZoom: (factor, x, y, fromTwin = false) => {
+  onZoom: (factor, x, y, fromTwin = false, source) => {
     glide = null; unslide();
     const res = zoomPattern(factor, x, y);
     const sl = pageFidelity.getSkipLog();
@@ -458,7 +458,7 @@ disc = createDisc($('c2'), {
       if (typeof sl.recordZoom === 'function') {
         const box = disc.rect();
         sl.recordZoom(patZoom, box.width > 0 && Number.isFinite(x) ? x / box.width : null,
-          box.height > 0 && Number.isFinite(y) ? y / box.height : null, fromTwin);
+          box.height > 0 && Number.isFinite(y) ? y / box.height : null, fromTwin, source);
       }
       else sl.recordAction('zoom');
     }

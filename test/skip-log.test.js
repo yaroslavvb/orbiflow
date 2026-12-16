@@ -1964,7 +1964,10 @@ test('skip-log: voice-note context (ui, prevView, zoomRange, play, lastPaint, wh
   // Wheel event where zoom actually changes from 2.4 -> 3.1
   patternEl.dispatch('wheel', { clientX: 200, clientY: 200, deltaX: 0, deltaY: -120, deltaMode: 1, ctrlKey: false, metaKey: false });
   curZoom = 3.1;
-  clock += 50;
+  // Easing can outlive the wheel capture timeout. Retain the end zoom
+  // without appending a second gesture or extending the real pinch.
+  clock += 410;
+  logger.recordZoom(curZoom, 0.5, 0.5, false, 'wheel');
   // Paint stroke
   curPaint = { ...curPaint, strokes: 1, radius: 22.5, ink: [1, 0, 0.5], seen: [0, 0.5, 1] };
   patternEl.dispatch('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100 });
@@ -2008,6 +2011,7 @@ test('skip-log: voice-note context (ui, prevView, zoomRange, play, lastPaint, wh
   assert.ok(paintStep);
   assert.equal(paintStep.brushPx, 22.5);
   assert.equal(paintStep.ink, '#ff0080');
+  assert.equal(ep.trace.filter(s => s.op === 'zoom-pinch').length, 1);
   const zoomStep = ep.trace.find((s) => s.op === 'zoom-pinch');
   assert.ok(zoomStep);
   assert.equal(zoomStep.from, 1);
