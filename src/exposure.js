@@ -150,3 +150,12 @@ export function exposureWeights(n, soft = 0, sum = 1, out = new Float32Array(n))
   }
   return out;
 }
+
+// The fastest visible point cannot be farther from a zoom pivot than
+// the far side of the disc or the farthest viewport corner. The offset
+// is the current centre minus that pivot, in CSS pixels, Y down.
+export function radialTravelPx(delta, radius, cx, cy, W, H, offsetX = 0, offsetY = 0) {
+  const x = cx - offsetX, y = cy - offsetY;
+  const corner = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
+  return Math.abs(delta) * Math.min(radius + Math.hypot(offsetX, offsetY), corner);
+}

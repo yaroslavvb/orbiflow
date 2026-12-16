@@ -29,6 +29,7 @@ import { request as defaultRequest, later as defaultLater, cancelLater as defaul
 import { speedAfter, swipeGain } from './swipe-force.js';
 import { PICK, canPick, pickBegin, pickRead, pickDrop, inkFor, isDim, sparkTint } from './paint-pick.js';
 import { deviceView } from './device-profile.js';
+import { radialTravelPx } from './exposure.js';
 import { engineRetuning, engineTuning, pieceBurst, jetsSlice, specksOn, sparkOff, shutterMostNext, belowBlur, shutterTaps, motionTarget, motionAlphaNext, enterBurst, brushSparksOff } from './plan-fluid-loop.js';
 
 defineFlag('fluid.deferSliderDomain', true, { desc: 'Pace fluid domain and jets rebuilds during continuous slider drag, snapping immediately at rest' });
@@ -1034,7 +1035,9 @@ export function createFluidLoop(deps) {
     const cy = disc && typeof disc.cy === 'function' ? disc.cy() : H * 0.5;
     const riemannView = deps.getRiemannView ? deps.getRiemannView() : null;
     const rvCopy = Array.isArray(riemannView) && riemannView.length === 9 ? riemannView.slice() : null;
-    fluidWas = { pic, key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, cx, cy, W, H, at, shut: false, riemannView: rvCopy };
+    const radiusNow = (typeof disc?.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H) * zoom;
+    const baseRadius = radiusNow / zoom;
+    fluidWas = { pic, key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, cx, cy, baseRadius, W, H, at, shut: false, riemannView: rvCopy };
     shutMostIn.was = was; shutMostIn.p = p;
     shutterMostNext(devLoop, shutMostIn, shutMostOut);
     SHUT_MOST.late = shutMostOut.late; SHUT_MOST.fine = shutMostOut.fine; SHUT_MOST.wait = shutMostOut.wait; fluidShutLog.most = shutMostOut.most;
@@ -1054,9 +1057,18 @@ export function createFluidLoop(deps) {
       && Number.isFinite(frameMotion?.zoomLogDelta) && frameMotion.zoomLogDelta !== 0
       && Math.abs(frameMotion.zoomLogDelta - dZoom) < 1e-8;
     const allowZoomChange = zoomStep || (exactStep !== null && Math.abs(dZoom) < 0.12);
+    // A zoom about a pointer moves both the radius and centre. Match
+    // their measured changes to the input accumulated since the last draw.
+    // Holding a stationary pinch cannot reuse that displacement.
+    const discZoom = zoomStep && pic.kind === 'H';
     const sameShutState = (obj, allowZoom = false) => !!obj
       && obj.key === fluidDomainKey && obj.chart === chartKind && obj.uhp === uhpAngle
-      && obj.W === W && obj.H === H && Math.abs((obj.cx ?? cx) - cx) < 0.25 && Math.abs((obj.cy ?? cy) - cy) < 0.25
+      && obj.W === W && obj.H === H
+      && (discZoom && allowZoom
+        ? Math.abs(obj.baseRadius - baseRadius) < 1e-6
+          && Math.abs(cx - obj.cx - (frameMotion.zoomDx ?? 0)) < 1e-6
+          && Math.abs(cy - obj.cy - (frameMotion.zoomDy ?? 0)) < 1e-6
+        : Math.abs(obj.cx - cx) < 0.25 && Math.abs(obj.cy - cy) < 0.25)
       && (obj.zoom === zoom || allowZoom);
     if (was && !sameShutState(was, allowZoomChange)) { lastShutHold = null; return null; }
     const gapMs = was ? (at - was.at) : 0;
@@ -1085,11 +1097,19 @@ export function createFluidLoop(deps) {
     if (!before) { fluidShutLog.apart++; lastShutHold = null; return null; }
     if (pic.kind === 'E') before = { ...before, riemannView: was ? was.riemannView : null };
     if (zoomStep) {
-      const Ge = pic.kind === 'E' ? disc.euclidGeom?.() : null;
-      const radius = Ge?.Rpx || disc.Rpx?.() || 0.47 * Math.min(W, H) * zoom;
-      const farthest = Number.isFinite(Ge?.cx) && Number.isFinite(Ge?.cy)
-        ? Math.hypot(Math.max(Ge.cx, W - Ge.cx), Math.max(Ge.cy, H - Ge.cy)) : radius;
-      camPx += Math.abs(dZoom) * Math.min(radius, farthest);
+      if (discZoom) {
+        // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
+        // the previous draw. Keep this in CSS pixels until sampling.
+        const fraction = -Math.expm1(-dZoom);
+        before.zoomOffsetX = (cx - was.cx) / fraction;
+        before.zoomOffsetY = (cy - was.cy) / fraction;
+        camPx += radialTravelPx(dZoom, radiusNow, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
+      } else {
+        const Ge = disc.euclidGeom?.();
+        const radius = Ge?.Rpx || radiusNow;
+        camPx += Number.isFinite(Ge?.cx) && Number.isFinite(Ge?.cy)
+          ? radialTravelPx(dZoom, radius, Ge.cx, Ge.cy, W, H) : Math.abs(dZoom) * radius;
+      }
       before.zoomLogDelta = dZoom;
     }
     const gapLimitMs = Math.max(70, 3000 * p.stepSec);
@@ -1100,9 +1120,8 @@ export function createFluidLoop(deps) {
     // (gapScale). `open` alone does not say it: a frame one tick late on a 120 Hz screen has a step of a frame and a
     // half under a shutter of two frames, open 1.33, which read as "half of open" left the last third of the step out.
     const exposed = Math.min(1, p.openSec / p.stepSec) * gapScale;
-    const rpxNow = (disc && typeof disc.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H);
     // (the band's middle line is drawn as a disc's of twice its unit is)
-    const chartScale = pic.kind === 'H' && chartKind === 'klein' ? 2.0 : pic.kind === 'H' && chartKind === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / rpxNow : 1.0;
+    const chartScale = pic.kind === 'H' && chartKind === 'klein' ? 2.0 : pic.kind === 'H' && chartKind === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radiusNow : 1.0;
     let px = 0;
     if (pic.kind === 'E' && chartKind === 'ring') {
       const Ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
@@ -1111,7 +1130,7 @@ export function createFluidLoop(deps) {
       const r1 = rMid * Math.exp(((fluidDomain && fluidDomain.stripHalf) || 1.5) / rk);
       px = ((before.travel || 0) / rk) * r1 * open;
     } else {
-      px = (before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : ((disc && typeof disc.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H))) + camPx) * open;
+      px = (before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : radiusNow) + camPx) * open;
     }
     lastFramePx = open > 0 ? px / open : 0;
     const fastShut = !!flag('fluid.fastShutter');

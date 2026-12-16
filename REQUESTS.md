@@ -21886,3 +21886,25 @@ The hour ending 14:33 PT put ∗2223 Jets wheel motion on the M5 at 51 skipped p
 - Principle 8. Removed the per-miss nearest-line search. The 17 focused geometry and rendering files passed 179 tests. No full gate for this batch.
 - Principle 9. No labels or controls changed.
 - Principle 11. **Waiting for his look** on the M5 at [∗2223 Jets with marks](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.0123.0132.1203_t2.0.1.0&v=1_1.3266218569_0.7807006359_-1.8789999758&s=&marks=1). Try a fast scroll with the marks visible, then hide them and repeat. Neither iPad, Pixel 9, Pixel 10 nor Safari was tried on hardware.
+
+## Wed 16 Dec 2026 · Off-centre wheel and pinch motion on the two hyperbolic discs · Hub #267
+
+> continue working to reduce skips
+>
+> as part of goal, also investiage/fix sources of ghosting. Use telemetry to narrow down to important cases
+
+**What happened.** A build-specific read on `cddaec8` found zero shutter coverage in three of the four most affected 3333 Jets wheel or pinch episodes. In M5 Chrome episode 28098, 187 of 239 motion samples were at risk and none of 197 large steps had the shutter. One skip in 308 frames and 10 pops were recorded. Replay with `node tools/repro-episode.mjs 28098`. A zoom about the pointer changes both the disc radius and its centre. The renderer accepted the change of radius but rejected a centre displacement of a quarter pixel as a possible reset.
+
+**What changed.** Accumulate the centre displacement made by each zoom input. Expose a moved centre only when the observed centre, fitted radius and zoom agree with the gesture. Project each moment about the implied fixed pointer in both rendering paths, update the travel estimate and stop a trail when the pivot changes. A held pinch, reset or unexplained move still has no new zoom exposure. The page-loop test driver also follows the drawing aliases from `5dc19fad` and the zoom accumulator from `dcb22825`. Its previous calls to a removed function had cut the test gestures short.
+
+- Principle 0. Both Poincaré disc and Klein, Jets and Fluid, both zoom directions, ordinary and multi-pass shutter. The existing Riemann, upper half-plane, band and Ripples behavior stays in place.
+- Principle 1. The browser checks used simulated laptop, tablet and phone screens. No physical mobile device or Safari run.
+- Principle 2. Pinch release and coast are each counted once, with centre deltas cleared at the next frame or reset.
+- Principle 3. In two matched mini Chrome replays before the change 183 of 274–275 samples were at risk, with the shutter covering 60–61 of 262 large steps. In three after, it covered every large step, with 8–18 samples at risk out of 266 or more. The old recording only includes pinch endpoints and overlapping wheel bursts. The comparison is partial.
+- Principle 4. Compared eight off-axis zoom cases across directions, projections and viewport sizes against 72 independently positioned sharp poses each. Linear-light RMS error was 0.09–0.60% of white.
+- Principle 5. The address and final zoom stay as chosen.
+- Principle 6. No button changes. The gesture checks cover release and stationary holds.
+- Principle 7. Verified that a stale gesture, unexpected recentring, reversal or pivot change cannot leave the old trail.
+- Principle 8. The first mini replay on the new build had a 450 ms gap and 106 skips. Repeat counts were 93 and 79 against 80 and 84 before. On the M5, timing varied widely on both builds. There is no reliable reduction in skips here.
+- Principle 10. The recorded motion meter detected this issue. All 111 focused unit and page-loop checks and 10 browser checks passed. No full gate. A comparison of new production episodes on the same device and view is pending.
+- Principle 11. **Waiting for his look** on the M5 at [3333 Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.8528020161_1.4653188662_1.4928847631&z=1.471&pan=-0.3478633_-0.4426532). Zoom quickly over a feature away from the middle, then reverse.

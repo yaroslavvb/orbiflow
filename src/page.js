@@ -1506,8 +1506,16 @@ function zoomPattern(factor, x = NaN, y = NaN) {
   if (!inTick) pageLoop.beforePan();
   patZoom = nextZoom;
   governor.suppressMotionAdaptation(1500);
+  let zoomDx = 0, zoomDy = 0;
   if (screenZoom && disc.setZoomAbout) {
+    const cx = disc.cx(), cy = disc.cy();
     disc.setZoomAbout(patZoom, x, y);
+    // Only the displacement caused by this gesture can be exposed.
+    // A layout change or a recentre between draws must stay sharp.
+    if (m.kind === 'H') {
+      zoomDx = disc.cx() - cx;
+      zoomDy = disc.cy() - cy;
+    }
     sharpAnchor = null;
     if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
   } else if (disc.setZoom) {
@@ -1534,7 +1542,7 @@ function zoomPattern(factor, x = NaN, y = NaN) {
       else if (afterPt && beforePt.p && afterPt.p) movePattern(beforePt.p, afterPt.p, true, true, null, true);
     }
   }
-  pageLoop.camAcc.addZoom(Math.log(nextZoom / Math.max(1e-6, prevZoomForLog)));
+  pageLoop.camAcc.addZoom(Math.log(nextZoom / Math.max(1e-6, prevZoomForLog)), zoomDx, zoomDy);
   if (!inTick) { if (paneBridge.on) panePush(false); touch(); }
   if ((pageLoop.isFluidBare() && pageLoop.isBareFluidRimCurrent()) || (m && m.kind === 'E' && activeEuclidChart() === 'riemann')) {
     if (pageLoop.isFluidBare()) fluid.setNeedsRender(true);

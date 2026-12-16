@@ -60,7 +60,7 @@ export function createCameraAccumulator() {
     prevPeircePan: null,
     prevRiemannView: null,
     slideDelta: 0,
-    zoomLogDelta: 0,
+    zoomLogDelta: 0, zoomDx: 0, zoomDy: 0,
   });
   const frame = mkSlot();
   const fid = mkSlot();
@@ -74,6 +74,7 @@ export function createCameraAccumulator() {
     slot.prevRiemannView = snap && snap.riemannView ? snap.riemannView.slice() : null;
     slot.slideDelta = 0;
     slot.zoomLogDelta = 0;
+    slot.zoomDx = slot.zoomDy = 0;
   };
 
   return {
@@ -93,9 +94,11 @@ export function createCameraAccumulator() {
       if (inTick || pendingPan) frame.E = eMul(mat, frame.E);
       fid.E = eMul(mat, fid.E);
     },
-    addZoom(logDelta) {
+    addZoom(logDelta, dx = 0, dy = 0) {
       // The meter measures zoom independently from the displayed radii.
       frame.zoomLogDelta += logDelta;
+      frame.zoomDx += dx;
+      frame.zoomDy += dy;
     },
     addSlide(sd) {
       pendingSlideDelta += sd;
@@ -1520,7 +1523,7 @@ export function createPageLoop(deps) {
       const stepOpts = {
         deltaH: camAcc.frame.H,
         deltaE: camAcc.frame.E,
-        ...(fstate.zoomChanged && { zoomLogDelta: fstate.zoomLogDelta }),
+        ...(fstate.zoomChanged && { zoomLogDelta: fstate.zoomLogDelta, zoomDx: camAcc.frame.zoomDx, zoomDy: camAcc.frame.zoomDy }),
         prevView: camAcc.frame.prevSphereView,
         prevPeircePan: camAcc.frame.prevPeircePan,
         movingTouch: movingTouchNow,
@@ -1552,7 +1555,7 @@ export function createPageLoop(deps) {
       fluid.stepAndRender(ctx.dtSec, ctx.pace, {
         deltaH: camAcc.frame.H,
         deltaE: camAcc.frame.E,
-        ...(fstate.zoomChanged && { zoomLogDelta: fstate.zoomLogDelta }),
+        ...(fstate.zoomChanged && { zoomLogDelta: fstate.zoomLogDelta, zoomDx: camAcc.frame.zoomDx, zoomDy: camAcc.frame.zoomDy }),
         prevView: camAcc.frame.prevSphereView,
         prevPeircePan: camAcc.frame.prevPeircePan,
         movingTouch: movingTouchNow,

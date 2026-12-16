@@ -12,6 +12,9 @@ section('Disc and Klein Jets zoom follows the mean of sharp frames in both direc
       // Compare the same ink in both projections. A 3333 Klein zoom-out
       // barely changes the central patch, even off axis.
       ['*642', 'klein', 'zoom', [rate], 1, [0.35, 0]],
+      // Both signs of each offset catch a flipped Y in the flow texture.
+      ['3333', 'disc', 'zoom', [rate], 1, null, 0, [0.28, -0.22]],
+      ['*642', 'klein', 'zoom', [rate], 1, null, 0, [-0.26, 0.21]],
     ]);
     if (id === 'laptop') views.push(['3333', 'disc', 'zoom', [15], 1, [0.3, 0], 0.025]);
     const rows = await jetsAlone(id, 'dark', 'movingAgainstSharp', views, { 'fluid.fastShutter': true });

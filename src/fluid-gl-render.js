@@ -23,7 +23,7 @@ import {
 import { so21StepToPSU, genLog, psuMaxTravel, eLog, eMaxTravelPx, buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { resolveBlurPlan, TAP_PITCH_PX, fillPlaneTapMats } from './chain-gl-geom.js';
-import { softEnd, exposureWeights } from './exposure.js';
+import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import {
   toColMajor3,
   invO21Mul,
@@ -592,11 +592,6 @@ function ensureRiemFastFbo(ctx, shutChartP, sw, sh) {
   const f = ctx.createFbo(sw, sh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
   shutChartP.fastFbo = f;
   return f;
-}
-
-function radialTravelPx(delta, radius, cx, cy, W, H) {
-  const corner = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
-  return Math.abs(delta) * Math.min(radius, corner);
 }
 
 function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
@@ -2224,6 +2219,7 @@ function drawDisplayHPass(
   gl.uniform1f(u.uOpen, shutOpen);
   gl.uniform1f(u.uTurn, turnVal);
   if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && frame.G.chartId !== 1 && frame.G.chartId !== BAND_ID ? frame.before?.zoomLogDelta || 0 : 0);
+  if (u.uZoomOffset != null && nTaps > 1) gl.uniform2f(u.uZoomOffset, frame.before?.zoomOffsetX || 0, frame.before?.zoomOffsetY || 0);
   if (prevM) gl.uniformMatrix3fv(u.uPicToDomPrev, false, toColMajor3(prevM, ctx.mat3Scratch));
   gl.uniform1i(u.uWallCount, wallCount);
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
@@ -2261,6 +2257,10 @@ function previousFlowTravel(ctx, frame, X, radial) {
   const p = ctx.lastHypFlow;
   if (!(frame.stepBeforePx > 0) || p.at !== ctx.renderCount - 1 || p.domain !== ctx.domainSeq
       || p.chart !== frame.G.chartId || p.angle !== frame.uhpAngle) return 0;
+  // Equal changes of radius about different points can move the
+  // same pixel in opposite directions. End the trail at a pivot change.
+  if (radial && (Math.abs(frame.cx - (frame.before.zoomOffsetX || 0) - p.pivotX) > 0.25
+      || Math.abs(frame.cy - (frame.before.zoomOffsetY || 0) - p.pivotY) > 0.25)) return 0;
   const dot = flowDot(X, radial, p.X, p.radial);
   if (!(dot > 0)) return 0;
   const scale = Math.sqrt(flowDot(X, radial, X, radial) * flowDot(p.X, p.radial, p.X, p.radial));
@@ -2299,7 +2299,7 @@ function renderHyperbolicShutterComposite(
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
     flowX = genLog(so21StepToPSU(Sstep), 1.0);
     flowTravelPx = hypFlowTravelPx(G, W, H, flowX, stepOpen, Rpx);
-    if (radial) flowTravelPx += radialTravelPx(radial, Rpx, cx, cy, W, H) * stepOpen;
+    if (radial) flowTravelPx += radialTravelPx(radial, Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
   }
   // (the hot card and the two knobs are read at every call, in their order: each read does nothing else)
   const sBlur = hypFlowLowBlurS;
@@ -2374,6 +2374,7 @@ function renderHyperbolicShutterComposite(
     setMeshUniforms(gl, fu, cx, cy, W, H, boundDisc ? meshMode : 0, (Rpx + guard) / COS_PI_12, H);
     gl.uniform1i(fu.uChart, G.chartId);
     gl.uniform4f(fu.uRect, cx, H - cy, Rpx, radial);
+    if (radial) gl.uniform2f(fu.uZoomOffset, (before.zoomOffsetX || 0) / Rpx, -(before.zoomOffsetY || 0) / Rpx);
     gl.uniform4f(fu.uUhp, H - G.y0, G.S, G.cosA, G.sinA);
     gl.uniform2f(fu.uCssSize, W, H);
     if (fu.uSrcScale != null) gl.uniform2f(fu.uSrcScale, shutW / baseW, shutH / baseH);
@@ -2443,6 +2444,8 @@ function renderHyperbolicShutterComposite(
     history.angle = frame.uhpAngle;
     history.X = flowX;
     history.radial = radial;
+    history.pivotX = cx - (before.zoomOffsetX || 0);
+    history.pivotY = cy - (before.zoomOffsetY || 0);
     if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', passes);
   } else {
     ctx.lastFlowTaps = shut ? {

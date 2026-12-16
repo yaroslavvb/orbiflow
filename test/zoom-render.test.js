@@ -436,6 +436,62 @@ test('fluidShutter suppresses shutter blur on zoom changes and fluid-loop passes
   }
 });
 
+for (const [chart, sig, print] of [['disc', '*2223', 'jets'], ['klein', '3333', 'fluid']]) {
+  test(`off-centre zoom exposes only the recorded gesture on ${chart} ${print}`, t => {
+    const env = createMinimalFluidGLMockEnv();
+    t.after(env.restore);
+    resetFlags();
+    const m = makeModel(sig);
+    const { width, height } = pick('laptop-frame')[0].viewport;
+    let cx = width / 2, cy = height / 2;
+    const disc = {
+      rect: () => ({ width, height }), zoom: 1, cx: () => cx, cy: () => cy,
+      Rpx: () => 0.47 * Math.min(width, height) * disc.zoom,
+      paintView: () => ({ W: width, H: height, targetPx: 20, originScale: 200 * disc.zoom }),
+    };
+    const loop = createFluidLoop({
+      canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => print, getProgramme: () => print,
+      getDisc: () => disc, getChartKind: () => chart, getUhpAngle: () => 0,
+      isShown2: () => true, isDark: () => true, isDecomposing: () => false, getMotionShutter: () => 1, request() {},
+    });
+    loop.applyOnLoad();
+    const render = t.mock.method(loop.gl, 'render');
+    const draw = motion => {
+      render.mock.resetCalls();
+      assert.equal(loop.stepAndRender(1 / 60, { stepSec: 1 / 60, openSec: 1 / 60 }, motion), true);
+      const { before } = render.mock.calls.at(-1).arguments[0];
+      assert.equal(loop.wasShut(), !!before);
+      return before;
+    };
+    // As in disc.setZoomAbout, a fixed pointer changes both radius and centre in CSS pixels.
+    const zoomAbout = (ratio, x, y) => {
+      const oldX = cx, oldY = cy;
+      cx = x + ratio * (cx - x);
+      cy = y + ratio * (cy - y);
+      disc.zoom *= ratio;
+      return { zoomLogDelta: Math.log(ratio), zoomDx: cx - oldX, zoomDy: cy - oldY };
+    };
+    assert.equal(draw(), undefined);
+    for (const [ratio, x, y] of [[1.2, width * 0.62, height * 0.32], [0.9, width * 0.37, height * 0.63]]) {
+      const motion = zoomAbout(ratio, x, y);
+      const before = draw({ ...motion, holding: true });
+      assert.ok(before, 'the pivot may be away from the centre');
+      assert.ok(Math.abs(before.zoomLogDelta - Math.log(ratio)) < 1e-10);
+      assert.ok(Math.abs(before.zoomOffsetX - (cx - x)) < 1e-6);
+      assert.ok(Math.abs(before.zoomOffsetY - (cy - y)) < 1e-6);
+      assert.equal(draw({ holding: true }), undefined, 'a stationary pinch stays sharp');
+    }
+    for (const key of ['zoomDx', 'zoomDy', 'zoomLogDelta']) {
+      const step = zoomAbout(1.05, width / 3, height / 4);
+      assert.equal(draw({ ...step, [key]: -step[key] }), undefined, `mismatched ${key}`);
+    }
+    const next = zoomAbout(1.05, width / 3, height / 4);
+    assert.equal(draw({ zoomLogDelta: next.zoomLogDelta }), undefined, 'unreported centre displacement');
+    cx = width / 2; cy = height / 2; disc.zoom = 1;
+    assert.equal(draw(), undefined, 'reset cannot carry a gesture across views');
+  });
+}
+
 test('a turning globe reuses the bare rim and repaints after overlay or layout changes', (t) => {
   const { canvas, restore, emit } = makeMock2DCanvas(400, 400, 2);
   t.after(restore);

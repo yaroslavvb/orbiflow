@@ -846,10 +846,10 @@ test('disc and Klein zoom passes reconstruct the exposed radii and stop at rever
     try {
       resetFlags();
       f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
-      const draw = (chart, delta, pan = I3) => {
+      const draw = (chart, delta, pan = I3, ox = 0, oy = 0) => {
         draws.length = 0;
         assert.ok(f.render({ W, H, dpr: 2, chart, zoom: 1.29,
-          picToDom: { kind: 'H', M: I3 }, before: { kind: 'H', M: pan, zoomLogDelta: delta },
+          picToDom: { kind: 'H', M: I3 }, before: { kind: 'H', M: pan, zoomLogDelta: delta, zoomOffsetX: ox, zoomOffsetY: oy },
           open: 2, exposed: 1, taps: 8, shutter: 2, movingTouch: device !== 'desktop' }));
         return f.stats().flowTaps;
       };
@@ -872,11 +872,25 @@ test('disc and Klein zoom passes reconstruct the exposed radii and stop at rever
             start = -span / 2;
           }
         }
+        // A fixed point in the chart must be fixed in every pass. CSS
+        // positions run down, normalized flow coordinates run up.
+        const ox = W * 0.18, oy = -H * 0.11;
+        assert.equal(draw(chart, -0.15, I3, ox, oy).steps, 1, 'no trail from the previous pivot');
+        assert.ok(draw(chart, -0.15, I3, ox, oy).steps > 1);
+        for (const { u } of draws.filter(d => d.u.uTapsMat && !d.clip)) {
+          const [x, y] = u.uZoomOffset;
+          assert.ok(Math.abs(x * u.uRect[2] - ox) < 1e-4);
+          assert.ok(Math.abs(y * u.uRect[2] + oy) < 1e-4);
+        }
+        assert.equal(draw(chart, -0.15, I3, -ox, -oy).steps, 1, 'pivot switched sides');
         assert.equal(draw(chart, 0, boost(0.16, 0)).steps, 1);
         assert.ok(draws.filter(d => d.u.uTapsMat).every(d => !d.u.uRect[3]));
         setFlags({ 'fluid.fastShutter': false });
-        assert.equal(draw(chart, -0.1).passes, 1);
-        assert.ok(draws.some(d => d.u.uZoomLogDelta === -0.1 && d.u.uTaps > 1));
+        assert.equal(draw(chart, -0.1, I3, ox, oy).passes, 1);
+        const direct = draws.find(d => d.u.uZoomLogDelta === -0.1 && d.u.uTaps > 1);
+        assert.deepEqual(direct.u.uZoomOffset, [ox, oy]);
+        draw(chart, -0.1);
+        assert.deepEqual(draws.find(d => d.u.uTaps > 1 && !d.clip).u.uZoomOffset, [0, 0]);
         resetFlags();
       }
     } finally { resetFlags(); restore(); }

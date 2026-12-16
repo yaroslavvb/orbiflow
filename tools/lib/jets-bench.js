@@ -62,7 +62,8 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
 /**
  * `views`: [signature, chart, 'drag' or 'turn', [css px a frame, …], zoom, spot]. For 'zoom' on the Riemann sphere or either
  * hyperbolic disc use signed percentages per frame instead (+15 moves from zoom / 1.15 to zoom). An optional seventh item
- * adds a horizontal slide in hyperbolic units per zoom step. One row for each pace: the passes the shutter took, its length
+ * adds a horizontal slide in hyperbolic units per zoom step. The eighth item sets the pivot relative to the final centre,
+ * in final disc radii, Y down. One row for each pace gives the passes the shutter took, its length
  * in steps beside the rule's, how much more light than the mean of 72 sharp pictures, and how far from that mean it is,
  * beside how far one sharp picture is (as parts of white, and as bytes as they are shown). A row whose sharp pictures are bare
  * ground has nothing to be measured against, and says so. `spot` reads a square off the middle (jetsOn, read): [1, 0] is a sphere's rim.
@@ -71,7 +72,7 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
  */
 export async function movingAgainstSharp(o) {
   const { size: [W, H], touch } = o, R = 0.47 * Math.min(W, H), out = [], kept = [];
-  for (const [sig, chart, way, paces, zoom = 1, spot = null, pan = 0] of o.views) {
+  for (const [sig, chart, way, paces, zoom = 1, spot = null, pan = 0, pivot = null] of o.views) {
     const J = jetsOn(sig, chart, zoom, o), K = J.domain.kind, flat = K === 'E' && chart !== 'riemann', V0 = chart === 'riemann' ? defaultRiemannView(J.subtype) : null;
     const zooming = way === 'zoom', warmPace = zooming ? paces[0] : 60;
     // At ±20% a step the smallest radius through two steps is R·zoom / 1.2². With the spot at most
@@ -79,10 +80,16 @@ export async function movingAgainstSharp(o) {
     const read = () => J.read(spot, zooming ? 0.5 * R * zoom : Infinity);
     // The view u steps back from now. Each sharp frame is drawn at its own radius.
     const pose = (u, px) => {
-      if (zooming && K === 'H') return {
-        picToDom: { kind: 'H', M: slide(u * pan), flip: false },
-        zooming: true, zoom: zoom * Math.exp(-u * Math.log1p(px / 100)),
-      };
+      if (zooming && K === 'H') {
+        const factor = Math.exp(-u * Math.log1p(px / 100));
+        // Independently position each sharp disc about the fixed pointer.
+        return {
+          picToDom: { kind: 'H', M: slide(u * pan), flip: false },
+          zooming: true, zoom: zoom * factor,
+          ...(pivot && { cx: W / 2 + (1 - factor) * pivot[0] * R * zoom,
+                         cy: H / 2 + (1 - factor) * pivot[1] * R * zoom }),
+        };
+      }
       if (K === 'H') return { picToDom: { kind: 'H', M: way === 'turn' ? turnZ((u * px) / (0.7 * R * zoom)) : slide(u * (chart === 'uhp' ? px / (0.5 * Math.min(W, H) * zoom) : 2 * Math.atanh(px / (R * zoom)))), flip: false } };
       if (K === 'S') return { picToDom: { kind: 'S', view: mul(turnY((-u * px) / (R * zoom)), ASLANT), peircePan: [0, 0] } };
       const mid = J.domain.rosette ? J.domain.rosette.cell / 2 : 0;
@@ -98,6 +105,10 @@ export async function movingAgainstSharp(o) {
       const now = pose(u, px), was = pose(u + 1, px);
       const before = { ...was.picToDom, riemannView: was.riemannView, travel: 0.05 };
       if (zooming) before.zoomLogDelta = Math.log(now.zoom / was.zoom);
+      if (pivot) {
+        before.zoomOffsetX = now.cx - (W / 2 + pivot[0] * R * zoom);
+        before.zoomOffsetY = now.cy - (H / 2 + pivot[1] * R * zoom);
+      }
       return J.draw(now, { before, zooming, open: 2, exposed: 1, taps: 8, shutter: 2, movingTouch: touch, motionAlpha: 1 });
     };
     // the jets run for a second and more, and the shutter's programs are linked over as many frames as that takes
@@ -105,7 +116,7 @@ export async function movingAgainstSharp(o) {
     let st = null;
     for (let i = 0; i < 300; i++) { moving(0, warmPace); st = J.fluid.stats().flowTaps; if (i > 12 && st && (st.passes >= 2 || st.n1 > 8 || (zooming && i > 40))) break; await beat(); }
     for (const px of paces) {
-      const name = `${sig} ${chart}${zoom === 1 ? '' : ' at ' + zoom}${spot ? ' off the middle by ' + spot.join(' ') : ''}, ${way} ${px}${zooming ? '%' : ' px'}${pan ? ' with slide ' + pan : ''}`;
+      const name = `${sig} ${chart}${zoom === 1 ? '' : ' at ' + zoom}${spot ? ' off the middle by ' + spot.join(' ') : ''}, ${way} ${px}${zooming ? '%' : ' px'}${pan ? ' with slide ' + pan : ''}${pivot ? ' about ' + pivot.join(' ') : ''}`;
       if (!st) { out.push({ name, why: 'no shutter' }); continue; }
       // (on a busy machine the first sharp picture can be late: a card that is still making its program draws none)
       for (let i = 0; i < 120; i++) { J.draw(pose(0, px)); const here = read(); J.draw(pose(1, px)); if (apart(here, read()) > BARE) break; await beat(); }
@@ -127,7 +138,9 @@ export async function movingAgainstSharp(o) {
       const panTravel = pan ? (chart === 'klein' ? 2 : 1) * psuMaxTravel({ k: 0, br: pan / 2, bi: 0 }, 1) : 0;
       const zoomStep = (u) => {
         const radius = R * pose(u, px).zoom;
-        return Math.abs(Math.log1p(px / 100)) * Math.min(radius, Math.hypot(W, H) / 2) + panTravel * radius;
+        const [x, y] = pivot || [0, 0];
+        const corner = Math.hypot(W / 2 + Math.abs(x) * R * zoom, H / 2 + Math.abs(y) * R * zoom);
+        return Math.abs(Math.log1p(px / 100)) * Math.min(radius * (1 + Math.hypot(x, y)), corner) + panTravel * radius;
       };
       const stepPx = zooming ? zoomStep(0) : st.stepPx || st.tentTravel || px;
       const row = { name, plan: [st.n0, st.n1, st.n2].filter((x) => x > 1).join(' x '), moments: st.total || 0, reads: st.reads || st.total || 0, passes: st.passes || 1, sheet: st.sheet || 0, steps: st.steps || 1, rule: 1 + softEnd(stepPx, 2, zooming ? zoomStep(1) : Infinity, Math.min(W, H)),

@@ -759,6 +759,7 @@ uniform sampler2D uDye;
 uniform mat3 uPicToDom;
 uniform mat3 uPicToDomPrev;
 uniform float uZoomLogDelta;
+uniform vec2 uZoomOffset; // Current centre minus pivot, CSS px, Y down
 uniform float uOpen;
 uniform int uTaps;
 uniform float uTurn;
@@ -865,6 +866,19 @@ const hypFoldTapGLSL = (qVar, permVar) => `      for (int step = 0; step < 48; s
         if (uColorSym != 0) ${permVar} = stepColorPerm(${permVar}, best);
       }`;
 
+// Trace the centre as well as the radius. This keeps the same point
+// under the fingers in each sample, including the rim visibility test.
+const zoomSampleH = `float ratio = exp(-uZoomLogDelta * t);
+        float radius = uRpx * ratio;
+        vec2 center = uCenter + uZoomOffset * (ratio - 1.0);
+        if (length(pos - center) > radius) {
+          if (j > 0) break;
+          t = 0.0;
+          radius = uRpx;
+          center = uCenter;
+        }
+        vec3 p = screenToFoldQ(pos, uChart, uUhp, center, radius);`;
+
 export const DISPLAY_H_FS = DISPLAY_H_HEADER_GLSL + `
 out vec4 o;
 ` + DISPLAY_H_COMMON_GLSL + `
@@ -874,7 +888,6 @@ void main() {` + rimSetupH(false, true) + `
   if (taps > 1) {
     float ph = tapPhase();
     bool isZoom = uZoomLogDelta != 0.0;
-    float distancePx = isZoom ? length(pos - uCenter) : 0.0;
     vec3 qPic = isZoom ? vec3(0.0) : screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
     vec3 q0 = isZoom ? vec3(0.0) : uPicToDom * qPic;
     if (!isZoom) q0.z = sqrt(1.0 + q0.x * q0.x + q0.y * q0.y);
@@ -899,13 +912,7 @@ void main() {` + rimSetupH(false, true) + `
       vec3 qTap;
       ivec3 permTap = perm0;
       if (isZoom) {
-        float radius = uRpx * exp(-uZoomLogDelta * t);
-        if (distancePx > radius) {
-          if (j > 0) break;
-          t = 0.0;
-          radius = uRpx;
-        }
-        vec3 p = screenToFoldQ(pos, uChart, uUhp, uCenter, radius);
+        ${zoomSampleH}
         qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
         qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
       } else {
@@ -959,13 +966,10 @@ void main() {` + rimSetupH(true, true) + `
     float ph = tapPhase();
     float invTaps = 1.0 / float(taps);
     int tapMode = 0;
-    float distancePx = 0.0;
     vec3 q = vec3(0.0), qp = vec3(0.0);
     vec2 zPic = vec2(0.0);
     ivec3 permFast = ivec3(uColorPerm0 + 0.5);
-    if (uZoomLogDelta != 0.0) {
-      distancePx = length(pos - uCenter);
-    } else {
+    if (uZoomLogDelta == 0.0) {
       vec3 qPic = screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
       q = uPicToDom * qPic;
       q.z = sqrt(1.0 + dot(q.xy, q.xy));
@@ -1006,13 +1010,7 @@ void main() {` + rimSetupH(true, true) + `
       ivec3 permTap = permFast;
       if (tapMode == 0) {
         float t = uOpen * (float(j) + ph) * invTaps;
-        float radius = uRpx * exp(-uZoomLogDelta * t);
-        if (distancePx > radius) {
-          if (j > 0) break;
-          t = 0.0;
-          radius = uRpx;
-        }
-        vec3 p = screenToFoldQ(pos, uChart, uUhp, uCenter, radius);
+        ${zoomSampleH}
         qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
         qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
         permTap = ivec3(uColorPerm0 + 0.5);
@@ -1086,6 +1084,7 @@ uniform float uDstLinear;
 uniform int uChart;      // 0: Disc, 1: UHP, 2: Klein, 4: Band
 uniform vec4 uRect;      // (cx, H - cy, Rpx, log radius change) in Y-up CSS px
 uniform vec2 uRadiusStep; // First projected scale and factor per tap in this pass
+uniform vec2 uZoomOffset; // Current centre minus pivot, disc radii, Y up
 uniform int uBandPairs;
 uniform vec2 uBandReads[4]; // signed texel offset, fraction of the exposure
 uniform vec4 uUhp;       // (H - y0, S, cosA, sinA) in Y-up CSS px
@@ -1236,7 +1235,7 @@ void main() {
       if (j >= uTaps) break;
       // Scale in the displayed chart before the inverse camera move.
       // A centred inner pass may re-enter the visible disc at later taps.
-      vec2 qt = q * gain;
+      vec2 qt = q * gain + uZoomOffset * (gain - 1.0);
       gain *= uRadiusStep.y;
       float rr = dot(qt, qt);
       if (rr >= 1.0) continue;

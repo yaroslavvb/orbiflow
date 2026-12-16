@@ -902,7 +902,9 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
   self.zoom = (f) => {
     W.patZoom *= f;
     W.movedAt = vnowOf();
-    self.api.noteZoomStep(Math.log(f));
+    // Both sides of an --against comparison run through this driver.
+    if (self.api.camAcc.addZoom) self.api.camAcc.addZoom(Math.log(f));
+    else self.api.noteZoomStep(Math.log(f));
     W.dirty2 = true;
   };
   // two features chosen, as page.js's choose() leaves them: the selection and the preview of the cut round them
@@ -1010,15 +1012,22 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     return { disc, fluid, playCtrl, stage, pane, paneBridge, sceneCtrl, pageFidelity, motionPacer, stage2, surfaceViews, tcOverlay };
   };
   const chart = () => cfg.chart;
+  const flatChart = () => m.kind === 'E' ? cfg.chart : 'plane';
+  const shown2 = () => !!cfg.shown2, marksOn = () => !!cfg.marks;
   self.fns = {
+    // The tape exercises the ordinary pattern, with no painted surface.
+    // In that mode page.js forwards the active chart, marks and zoom.
+    paintingTorus: () => false, patternNeeded: shown2,
+    renderChart: chart, renderFlatChart: flatChart, renderMarks: marksOn,
+    renderZoom: () => W.patZoom,
     activeSphereChart: () => (m.kind === 'S' ? cfg.chart : 'globe'),
     ensureGeoFresh: () => {}, ensureLayoutFresh: () => {}, ensureCommas: () => {}, layCorners: () => {},
     figureTheta: () => feats.map(() => 0), viewOf: () => view,
-    activeChart: chart, activeEuclidChart: () => (m.kind === 'E' ? cfg.chart : 'plane'),
+    activeChart: chart, activeEuclidChart: flatChart,
     isFrieze: () => false, isRosette: () => false, isDark: () => !!cfg.dark,
-    shown2: () => !!cfg.shown2, shown3: () => !!cfg.shown3,
+    shown2, shown3: () => !!cfg.shown3,
     fluidy: () => !!cfg.fluid, strandy: () => cfg.print === 'chain', woven: () => cfg.print === 'weave' || cfg.print === 'kagome',
-    figured: (k) => k === 'commas', styleOf: () => 'commas', marksOn: () => !!cfg.marks, cutNo: () => '', carvedSide: () => [],
+    figured: (k) => k === 'commas', styleOf: () => 'commas', marksOn, cutNo: () => '', carvedSide: () => [],
     hint: () => {}, movedInSight: () => false,
     flushSlide: (moving = true) => {
       if (!moving) W.slideUntil = 0;

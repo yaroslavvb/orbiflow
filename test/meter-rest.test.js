@@ -102,20 +102,23 @@ test('pinch release and coast compose once, including a stationary midpoint or a
   for (const ratio of [0.6, 1.05, 1.33]) {
     const acc = createCameraAccumulator();
     acc.beforePan();
-    acc.addZoom(Math.log(ratio));
+    acc.addZoom(Math.log(ratio), 22, -16);
     acc.beforePan();
     acc.addE([1, 0, 3, 4], false);
     assert.ok(acc.beginFrame());
-    acc.addZoom(Math.log(1.1));
+    acc.addZoom(Math.log(1.1), -8, 6);
+    assert.deepEqual([acc.frame.zoomDx, acc.frame.zoomDy], [14, -10]);
     assert.ok(Math.abs(acc.frame.zoomLogDelta - Math.log(ratio * 1.1)) < 1e-12);
     assert.deepEqual(acc.frame.E, [1, 0, 3, 4]);
     assert.equal(acc.beginFrame(), false);
     assert.equal(acc.frame.zoomLogDelta, 0);
+    assert.deepEqual([acc.frame.zoomDx, acc.frame.zoomDy], [0, 0]);
     acc.beforePan();
-    acc.addZoom(Math.log(ratio));
+    acc.addZoom(Math.log(ratio), 22, -16);
     acc.resetAll();
     assert.equal(acc.beginFrame(), false);
     assert.equal(acc.frame.zoomLogDelta, 0);
+    assert.deepEqual([acc.frame.zoomDx, acc.frame.zoomDy], [0, 0]);
   }
 });
 
