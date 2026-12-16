@@ -283,6 +283,7 @@ export function createTelemetryTransport({
 
   outboxKey = destinationKey(endpoint);
   let persistTimer = null, batchTimer = null, retryTimer = null, persistDirty = false;
+  let sleeping = false;
   const sendQueue = [], beaconed = [];
   const pendingFetch = new Set();
   let sendQueueBytes = 0, consecutiveFailures = 0, backoffUntil = 0, circuitOpen = false;
@@ -292,6 +293,10 @@ export function createTelemetryTransport({
   const queueCap = Math.max(1, Math.round(maxQueueItems) || 16);
   const outboxCapBytes = Math.max(1024, Math.round(outboxMaxBytes) || 32768);
   const batchLimit = Math.min(HTTP_LIMIT, batchMaxBytes);
+
+  function clearBatchTimer() {
+    if (batchTimer !== null) { clearTimeout(batchTimer); batchTimer = null; }
+  }
 
   function clearRetryTimer() {
     if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
@@ -304,7 +309,7 @@ export function createTelemetryTransport({
   }
 
   function clearSendQueue() {
-    if (batchTimer !== null) { clearTimeout(batchTimer); batchTimer = null; }
+    clearBatchTimer();
     clearRetryTimer();
     hasPendingRetry = false;
     sendQueue.length = 0; sendQueueBytes = 0;
@@ -388,11 +393,12 @@ export function createTelemetryTransport({
   }
 
   const isTransportDisabled = () => !endpoint || isPaused() || circuitOpen;
+  const isTransportSuspended = () => sleeping;
   const isInBackoff = () => now() < backoffUntil;
-  const isTransportBlocked = () => isTransportDisabled() || isInBackoff();
+  const isTransportBlocked = () => isTransportDisabled() || isTransportSuspended() || isInBackoff();
 
   function scheduleRetryTimer(delayOverride = null) {
-    if (isTransportDisabled() || sendQueue.length === 0) { clearRetryTimer(); return; }
+    if (isTransportDisabled() || isTransportSuspended() || sendQueue.length === 0) { clearRetryTimer(); return; }
     const waitMs = Number.isFinite(delayOverride)
       ? Math.max(20, delayOverride)
       : Math.max(20, backoffUntil - now());
@@ -522,7 +528,7 @@ export function createTelemetryTransport({
 
   function schedulePersist(getReports) {
     persistDirty = true;
-    if (persistIdleMs <= 0) { persistNow(getReports()); return; }
+    if (persistIdleMs <= 0 || isTransportSuspended()) { persistNow(getReports()); return; }
     if (persistTimer !== null) return;
     const delay = Math.max(80, persistIdleMs - Math.max(0, now() - getLastActivityAt()));
     persistTimer = setTimeout(() => {
@@ -536,6 +542,11 @@ export function createTelemetryTransport({
 
   function dispatchPayload(body, entryOrBatch, { preferBeacon, items: batchItems }) {
     if (isTransportDisabled()) { droppedCount += batchItems.length; return; }
+    if (isTransportSuspended()) {
+      requeueFront(batchItems);
+      saveOutbox();
+      return false;
+    }
     if (isInBackoff()) {
       hasPendingRetry = true;
       requeueFront(batchItems);
@@ -662,7 +673,7 @@ export function createTelemetryTransport({
   }
 
   function flushSendQueue({ preferBeacon = false } = {}) {
-    if (batchTimer !== null) { clearTimeout(batchTimer); batchTimer = null; }
+    clearBatchTimer();
     // A foreground fetch may still be pending even with no new frames.
     if (preferBeacon && pendingFetch.size) saveOutbox();
     pruneAcknowledged();
@@ -670,6 +681,11 @@ export function createTelemetryTransport({
     if (isTransportDisabled()) {
       droppedCount += sendQueue.length;
       clearSendQueue();
+      return;
+    }
+    if (isTransportSuspended()) {
+      clearRetryTimer();
+      saveOutbox();
       return;
     }
     if (isInBackoff()) {
@@ -702,6 +718,7 @@ export function createTelemetryTransport({
   function sendToCollector(entry, reason = 'auto', preSerializedJson = null) {
     if (!eligibleForCollector(entry)) return;
     if (isTransportDisabled()) { droppedCount += 1; clearSendQueue(); return; }
+    if (isTransportSuspended()) return;
     if (reason !== 'marker' && sampleRate < 1 && random() >= sampleRate) { droppedCount += 1; return; }
     const preferBeacon = reason === 'hidden' || reason === 'pagehide';
     const item = wireItem(entry, typeof preSerializedJson === 'string' ? preSerializedJson : JSON.stringify(entry));
@@ -734,7 +751,7 @@ export function createTelemetryTransport({
   }
 
   function retryNow({ resetBackoff = false } = {}) {
-    if (isTransportDisabled()) return false;
+    if (isTransportDisabled() || isTransportSuspended()) return false;
     if (beaconed.length && (typeof fetchFn === 'function' || typeof fetch === 'function')) {
       for (const item of beaconed) item.replay = true;
       requeueFront(beaconed.splice(0));
@@ -778,12 +795,25 @@ export function createTelemetryTransport({
   scheduleOutbox();
   const outboxCount = () => beaconed.length + (hasPendingRetry ? sendQueue.length : 0);
 
+  function setSleeping(v) {
+    const next = !!v;
+    if (sleeping === next) return;
+    sleeping = next;
+    if (sleeping) {
+      clearBatchTimer();
+      clearRetryTimer();
+      clearPersistTimer();
+      if (sendQueue.length || pendingFetch.size || beaconed.length) saveOutbox();
+    }
+  }
+
   return {
     loadStoredReports, persistNow, schedulePersist, isPersistDirty: () => persistDirty,
     flushSendQueue, sendToCollector, setEndpoint, retryNow, persistOutbox: saveOutbox,
+    setSleeping, isSleeping: () => sleeping,
     getOutboxCount: outboxCount,
     getEndpoint: () => endpoint, hasExplicitEndpointParam: () => hasExplicitEndpointParam,
-    getTransportState: () => ({ endpoint, circuitOpen, consecutiveFailures, backoffUntil, inFlight, droppedCount, queuedCount: sendQueue.length, outboxCount: outboxCount(), sampleRate, lastStatus, lastError }),
+    getTransportState: () => ({ endpoint, circuitOpen, consecutiveFailures, backoffUntil, inFlight, droppedCount, queuedCount: sendQueue.length, outboxCount: outboxCount(), sampleRate, lastStatus, lastError, sleeping }),
     close() { flushSendQueue({ preferBeacon: true }); if (sendQueue.length > 0) saveOutbox(); clearRetryTimer(); clearPersistTimer(); },
   };
 }
@@ -1067,6 +1097,15 @@ export function createGestureCaptureController({
     if (!slideBatch) return;
     const b = slideBatch; slideBatch = null;
     pushTrace(formatSlideStep(b, getEpisodeStartMs()));
+  }
+
+  let scrubBatch = null, scrubTimer = null;
+  function cancelPendingTimers() {
+    wheelBatchTimer.cancel();
+    slideBatchTimer.cancel();
+    if (scrubTimer !== null) { clearTimeout(scrubTimer); scrubTimer = null; }
+    scrubBatch = null;
+    for (const fn of [...deadClickCleanups]) fn();
   }
 
   function attachGestureCapture({ patternEl = null, patternEls = null, getPatternRect = null, surfaceEl = null, surfaceEls = null, getSurfaceRect = null, cardsEl = null, isPainting = null } = {}) {
@@ -1515,7 +1554,6 @@ export function createGestureCaptureController({
       cleanupFns.push(() => { document.removeEventListener('click', onClickCapture, { capture: true }); for (const fn of [...deadClickCleanups]) fn(); });
 
       // Capture Unfold / Zip timeline scrub range inputs cleanly
-      let scrubBatch = null, scrubTimer = null;
       const flushScrub = () => {
         if (scrubTimer !== null) { clearTimeout(scrubTimer); scrubTimer = null; }
         if (!scrubBatch) return;
@@ -1652,9 +1690,8 @@ export function createGestureCaptureController({
       unbindWindowNoop();
       activePointers.clear();
       lastPair = null;
-      wheelBatchTimer.cancel();
-      slideBatchTimer.cancel();
-      for (const fn of [...deadClickCleanups]) fn();
+      cancelPendingTimers();
     },
+    cancelPendingTimers,
   };
 }

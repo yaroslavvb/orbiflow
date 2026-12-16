@@ -102,7 +102,7 @@ export function createBuildWatch({
     } catch { /* no answer: it is asked again a minute later */ }
     drop(slow);
     if (look === ctl) look = null;
-    if (on) arm(found ? 0 : LOOK_EVERY_MS);
+    if (on && shown()) arm(found ? 0 : LOOK_EVERY_MS);
   }
 
   /** The page's stamp, read as it comes in and no further: null when there is none, or when `leave()` says to stop. */

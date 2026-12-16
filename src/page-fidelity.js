@@ -7,7 +7,7 @@ import { computeCameraFidelityMotion, discMaskFor } from './fidelity.js';
 import { createTorusMeter } from './fidelity-torus.js';
 import { watchViewportFidelity } from './viewport-fidelity.js';
 import { createSkipLogger, DEFAULT_TELEMETRY_ENDPOINT } from './skip-log.js';
-import { createUnfocusedIdleController, parseIdleSleepMs } from './idle-sleep.js';
+import { createIdleSleepController, parseIdleSleepMs } from './idle-sleep.js';
 import { mountBuildWatch, STILL_MS } from './build-watch.js';
 import { parseSyncConfig } from './vsync.js';
 import { later } from './loop.js';
@@ -427,7 +427,86 @@ export function createPageFidelity(deps) {
     return ghostRes;
   }
 
+  function installRafGate(win) {
+    if (!win || typeof win.requestAnimationFrame !== 'function' || typeof win.cancelAnimationFrame !== 'function') {
+      return { pause() {}, resume() {}, close() {} };
+    }
+    const baseRaf = win.requestAnimationFrame.bind(win);
+    const baseCaf = win.cancelAnimationFrame.bind(win);
+    let paused = false;
+    let nextProxyId = 1;
+    const entries = new Map();
+
+    const fire = (proxyId, t) => {
+      const entry = entries.get(proxyId);
+      if (!entry) return;
+      entry.nativeId = 0;
+      if (paused) return;
+      entries.delete(proxyId);
+      entry.cb(t);
+    };
+
+    const gatedRaf = (cb) => {
+      if (typeof cb !== 'function') return baseRaf(cb);
+      const proxyId = nextProxyId++;
+      const entry = { cb, nativeId: 0 };
+      entries.set(proxyId, entry);
+      if (!paused) {
+        entry.nativeId = baseRaf((t) => fire(proxyId, t));
+      }
+      return proxyId;
+    };
+
+    const gatedCaf = (proxyId) => {
+      const entry = entries.get(proxyId);
+      if (!entry) {
+        if (proxyId) baseCaf(proxyId);
+        return;
+      }
+      entries.delete(proxyId);
+      if (entry.nativeId) {
+        baseCaf(entry.nativeId);
+        entry.nativeId = 0;
+      }
+    };
+
+    win.requestAnimationFrame = gatedRaf;
+    win.cancelAnimationFrame = gatedCaf;
+
+    return {
+      pause() {
+        if (paused) return;
+        paused = true;
+        for (const entry of entries.values()) {
+          if (entry.nativeId) {
+            baseCaf(entry.nativeId);
+            entry.nativeId = 0;
+          }
+        }
+      },
+      resume() {
+        if (!paused) return;
+        paused = false;
+        for (const [proxyId, entry] of entries.entries()) {
+          if (!entry.nativeId) {
+            entry.nativeId = baseRaf((t) => fire(proxyId, t));
+          }
+        }
+      },
+      close() {
+        paused = false;
+        for (const [proxyId, entry] of entries.entries()) {
+          if (entry.nativeId) baseCaf(entry.nativeId);
+          entries.delete(proxyId);
+        }
+        if (win.requestAnimationFrame === gatedRaf) win.requestAnimationFrame = baseRaf;
+        if (win.cancelAnimationFrame === gatedCaf) win.cancelAnimationFrame = baseCaf;
+      },
+    };
+  }
+
   function recordFrame(stream, t, pace = null) {
+    if (idleSleepCtrl?.isSleeping()) return;
     meterRecordFrame(stream, t, pace);
     if (stream === 'surface') {
       sampleSurface3dGhosting(t, pace);
@@ -721,6 +800,7 @@ export function createPageFidelity(deps) {
   }
 
   function afterFrameFidelity(ctx, { blurNow, activeDraw, camAcc, cameraSnap }) {
+    if (idleSleepCtrl?.isSleeping()) return { isFluidNow: false, lastActiveAt, idleTicks };
     const t = ctx.t, m = getModel(), print = getPrint(), disc = getDisc(), fluid = getFluid();
     const stage = getStage(), paneBridge = getPaneBridge(), pane = getPane(), playCtrl = getPlayCtrl();
     const fstate = getFstate(), lodGov = getLodGov(), glide = getGlide(), pendingSlide = getPendingSlide();
@@ -1258,6 +1338,61 @@ export function createPageFidelity(deps) {
       },
       getGpuRenderer: () => governor?.snapshot()?.renderer || '',
     });
+    const hostWin = rootEl?.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
+    const rafGate = installRafGate(hostWin);
+    let buildWatch = null;
+    const explicitIdleMs = parseIdleSleepMs(search, hash, null);
+    const idleTimeoutMs = explicitIdleMs !== null ? explicitIdleMs : (parseSyncConfig(search, hash).screen === true ? 0 : undefined);
+    const rawIdleCtrl = createIdleSleepController({
+      ...(idleTimeoutMs !== undefined ? { timeoutMs: idleTimeoutMs } : {}),
+      onSleep: ({ afterMs }) => {
+        loop.setPaused(true);
+        rafGate.pause();
+        if (handleTimer !== null) { clearTimeout(handleTimer); handleTimer = null; }
+        meter.clearFidelityReadbackTimer?.();
+        meter.clearSurfaceProbe?.();
+        jetMotion?.interrupt?.();
+        jetMotion?.tc?.interrupt?.();
+        ringWrap?.frame?.(null);
+        endStreak();
+        syncMon.away();
+        screenLink.pause();
+        buildWatch?.rest();
+        if (skipLog) {
+          skipLog.recordEvent('idle-sleep', { ms: Math.round(afterMs) });
+          skipLog.flush('idle-sleep');
+          skipLog.setIdleSleeping(true);
+        }
+        onSleep?.();
+      },
+      onWake: ({ reason }) => {
+        endStreak();
+        syncMon.away();
+        fidelity.suppress(450);
+        governor.resetWindow();
+        getDisc()?.resetGpuMonitor?.();
+        getFluid()?.resetGpuMonitor?.();
+        getStage()?.resetGpuMonitor?.();
+        jetMotion?.interrupt?.();
+        jetMotion?.tc?.interrupt?.();
+        ringWrap?.frame?.(null);
+        screenLink.resume();
+        if (skipLog) {
+          skipLog.setIdleSleeping(false);
+          skipLog.recordEvent('idle-wake', { reason });
+        }
+        rafGate.resume();
+        loop.setPaused(false);
+        onWake?.();
+        buildWatch?.back();
+      },
+    });
+    const closeIdleSleep = () => {
+      rawIdleCtrl.close();
+      rafGate.close();
+    };
+    idleSleepCtrl = { ...rawIdleCtrl, close: closeIdleSleep, destroy: closeIdleSleep };
+
     const extraPatternEls = [p2El].filter((e) => e && e !== c2El);
     const extraSurfaceEls = [zipcEl, unfcEl].filter((e) => e && e !== c3El);
     skipLog.attachGestureCapture({
@@ -1276,22 +1411,6 @@ export function createPageFidelity(deps) {
     });
     syncLateGlDevice();
 
-    const explicitIdleMs = parseIdleSleepMs(search, hash, null);
-    const idleTimeoutMs = explicitIdleMs !== null ? explicitIdleMs : (parseSyncConfig(search, hash).screen === true ? 0 : undefined);
-    idleSleepCtrl = createUnfocusedIdleController({
-      ...(idleTimeoutMs !== undefined ? { timeoutMs: idleTimeoutMs } : {}),
-      onSleep: ({ afterMs }) => {
-        endStreak(); screenLink.pause();
-        if (skipLog) { skipLog.recordEvent('idle-sleep', { ms: Math.round(afterMs) }); skipLog.flush('idle-sleep'); }
-        buildWatch?.rest();
-        loop.setPaused(true); onSleep?.();
-      },
-      onWake: ({ reason }) => {
-        loop.setPaused(false); screenLink.resume(); governor.resetWindow(); onWake?.();
-        buildWatch?.back();
-        skipLog?.recordEvent('idle-wake', { reason });
-      },
-    });
     // Nothing moves: for a second no hand has been on the page and no pane has drawn a picture. The Jets and the Waves
     // flow by themselves and never come to rest, so there it is that nothing but the flow moves: no coast, no slide, no
     // Play, and no shape that turns, unfolds or zips up (Unfold and Zip it up draw only as they move).
@@ -1302,7 +1421,7 @@ export function createPageFidelity(deps) {
       if (!fluidy() || !getFluid().isRunning()) return false;
       return surfaceGuestActiveNow() ? now - meter.lastFrameAt('surface') > STILL_MS : !(isShown3() && getStage().loopState(now).animating);
     };
-    const buildWatch = mountBuildWatch({ btn: newBuildBtn, isLocal: isLocalDevHost, beforeLeave, still, asleep: () => idleSleepCtrl.isSleeping() });
+    buildWatch = mountBuildWatch({ btn: newBuildBtn, isLocal: isLocalDevHost, beforeLeave, still, asleep: () => idleSleepCtrl.isSleeping() });
     return { skipLog, idleSleepCtrl };
   }
 

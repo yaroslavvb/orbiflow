@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_IDLE_SLEEP_MS,
   DEFAULT_UNFOCUSED_IDLE_MS,
   parseIdleSleepMs,
+  createIdleSleepController,
   createUnfocusedIdleController,
 } from '../src/idle-sleep.js';
 
@@ -62,6 +64,7 @@ function makeFakeTimers() {
 }
 
 test('parseIdleSleepMs handles default 5 min, disable flags, seconds, and ms', () => {
+  assert.equal(DEFAULT_IDLE_SLEEP_MS, 300_000);
   assert.equal(DEFAULT_UNFOCUSED_IDLE_MS, 300_000);
   assert.equal(parseIdleSleepMs('', ''), 300_000);
   assert.equal(parseIdleSleepMs('?idleSleep=0', ''), 0);
@@ -73,7 +76,71 @@ test('parseIdleSleepMs handles default 5 min, disable flags, seconds, and ms', (
   assert.equal(parseIdleSleepMs('?idleSleep=invalid', ''), 300_000);
 });
 
-test('createUnfocusedIdleController sleeps after timeout while unfocused and wakes cleanly on focus or active input', () => {
+test('createIdleSleepController sleeps after 5 min even while focused, and wakes cleanly on user input', () => {
+  const win = makeFakeTarget();
+  const doc = makeFakeTarget();
+  doc.hidden = false;
+  doc.hasFocus = () => true;
+  const timers = makeFakeTimers();
+  const events = [];
+
+  const ctrl = createIdleSleepController({
+    timeoutMs: 300_000,
+    win,
+    doc,
+    setTimeout: timers.setTimeout,
+    clearTimeout: timers.clearTimeout,
+    now: timers.now,
+    moveThrottleMs: 10_000,
+    onSleep: (info) => events.push(['sleep', info.reason, Math.round(info.afterMs), info.focused]),
+    onWake: (info) => events.push(['wake', info.reason, info.focused]),
+  });
+
+  // Focused window arms immediately
+  assert.equal(ctrl.isFocused(), true);
+  assert.equal(ctrl.isSleeping(), false);
+  assert.equal(timers.pendingCount(), 1);
+
+  // Throttled pointermove while focused & awake resets the 5-min countdown
+  timers.advanceBy(200_000);
+  win.emit('pointermove');
+  assert.equal(ctrl.isSleeping(), false);
+  timers.advanceBy(200_000); // only 200s since move -> still awake
+  assert.equal(ctrl.isSleeping(), false);
+
+  // Full 300s with no user input puts focused window to sleep
+  timers.advanceBy(105_000);
+  assert.equal(ctrl.isSleeping(), true);
+  assert.deepEqual(events, [['sleep', 'timeout', 300_000, true]]);
+
+  // Passive pointermove does NOT wake a sleeping window
+  win.emit('pointermove');
+  assert.equal(ctrl.isSleeping(), true);
+
+  // Explicit user input wakes immediately and re-arms
+  win.emit('pointerdown');
+  assert.equal(ctrl.isSleeping(), false);
+  assert.deepEqual(events, [['sleep', 'timeout', 300_000, true], ['wake', 'pointerdown', true]]);
+  assert.equal(timers.pendingCount(), 1);
+
+  // Second sleep cycle: keydown and wheel wake cleanly
+  timers.advanceBy(300_000);
+  assert.equal(ctrl.isSleeping(), true);
+  win.emit('keydown');
+  assert.equal(ctrl.isSleeping(), false);
+  assert.equal(ctrl.stats().wakeCount, 2);
+
+  timers.advanceBy(300_000);
+  assert.equal(ctrl.isSleeping(), true);
+  win.emit('wheel');
+  assert.equal(ctrl.isSleeping(), false);
+  assert.equal(ctrl.stats().wakeCount, 3);
+
+  ctrl.close();
+  assert.equal(timers.pendingCount(), 0);
+});
+
+test('createUnfocusedIdleController sleeps after timeout while unfocused, preserves remaining time across blur, and wakes on focus/visibility/input', () => {
   const win = makeFakeTarget();
   const doc = makeFakeTarget();
   let focusedNow = true;
@@ -94,32 +161,17 @@ test('createUnfocusedIdleController sleeps after timeout while unfocused and wak
     onWake: (info) => events.push(['wake', info.reason, info.focused]),
   });
 
-  // Focused window does not arm or sleep
-  assert.equal(ctrl.isFocused(), true);
-  assert.equal(ctrl.isSleeping(), false);
-  assert.equal(timers.pendingCount(), 0);
-
-  // Blur starts the 5-min countdown
+  // 200s idle while focused, then blur -> only 100s left, NOT another 300s
+  timers.advanceBy(200_000);
   focusedNow = false;
   win.emit('blur');
   assert.equal(ctrl.isFocused(), false);
-  assert.equal(timers.pendingCount(), 1);
-
-  // Throttled pointermove while still awake resets countdown
-  timers.advanceBy(200_000);
-  win.emit('pointermove');
   assert.equal(ctrl.isSleeping(), false);
-  timers.advanceBy(200_000); // only 200s since move -> still awake
+  timers.advanceBy(99_000);
   assert.equal(ctrl.isSleeping(), false);
-
-  // Full 300s with no activity puts unfocused window to sleep
-  timers.advanceBy(105_000);
+  timers.advanceBy(1_000);
   assert.equal(ctrl.isSleeping(), true);
   assert.deepEqual(events, [['sleep', 'timeout', 300_000]]);
-
-  // Passive pointermove does NOT wake a sleeping background window
-  win.emit('pointermove');
-  assert.equal(ctrl.isSleeping(), true);
 
   // Focus wakes immediately
   focusedNow = true;
@@ -127,31 +179,32 @@ test('createUnfocusedIdleController sleeps after timeout while unfocused and wak
   assert.equal(ctrl.isSleeping(), false);
   assert.deepEqual(events, [['sleep', 'timeout', 300_000], ['wake', 'focus', true]]);
 
-  // Second sleep cycle: wheel while unfocused wakes and re-arms if still unfocused
+  // Hidden tab also sleeps after timeout, and becoming visible wakes it
   focusedNow = false;
-  win.emit('blur');
+  doc.hidden = true;
+  doc.emit('visibilitychange');
   timers.advanceBy(300_000);
   assert.equal(ctrl.isSleeping(), true);
-  win.emit('wheel');
+  doc.hidden = false;
+  focusedNow = true;
+  doc.emit('visibilitychange');
   assert.equal(ctrl.isSleeping(), false);
   assert.equal(ctrl.stats().wakeCount, 2);
-  assert.equal(timers.pendingCount(), 1, 'still unfocused wake re-arms 5 min timer');
 
   ctrl.close();
   assert.equal(timers.pendingCount(), 0);
 });
 
-test('createUnfocusedIdleController arms immediately if opened unfocused and skips sleep if focus returned right before firing', () => {
+test('createIdleSleepController disables automatic sleep when timeoutMs is 0', () => {
   const win = makeFakeTarget();
   const doc = makeFakeTarget();
-  let focusedNow = false;
   doc.hidden = false;
-  doc.hasFocus = () => focusedNow;
+  doc.hasFocus = () => true;
   const timers = makeFakeTimers();
   let sleeps = 0;
 
-  const ctrl = createUnfocusedIdleController({
-    timeoutMs: 60_000,
+  const ctrl = createIdleSleepController({
+    timeoutMs: 0,
     win,
     doc,
     setTimeout: timers.setTimeout,
@@ -160,12 +213,9 @@ test('createUnfocusedIdleController arms immediately if opened unfocused and ski
     onSleep: () => { sleeps += 1; },
   });
 
-  assert.equal(ctrl.isFocused(), false);
-  assert.equal(timers.pendingCount(), 1);
-  focusedNow = true; // Focus returned silently before timer fired
-  timers.advanceBy(60_000);
+  assert.equal(timers.pendingCount(), 0);
+  timers.advanceBy(600_000);
   assert.equal(sleeps, 0);
   assert.equal(ctrl.isSleeping(), false);
-  assert.equal(ctrl.isFocused(), true);
   ctrl.close();
 });

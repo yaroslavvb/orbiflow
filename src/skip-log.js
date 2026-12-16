@@ -66,7 +66,7 @@ export function createSkipLogger(deps = {}) {
   const maxEntries = Number.isFinite(deps.maxEntries) ? Math.min(SKIP_LOG_MAX_ENTRIES, Math.max(1, deps.maxEntries)) : SKIP_LOG_MAX_ENTRIES;
   const defaultEndpoint = normalizeEndpoint(deps.defaultEndpoint || '');
 
-  let paused = !!deps.paused, lastActivityAt = now();
+  let paused = !!deps.paused, idleSleeping = false, lastActivityAt = now();
   const transport = createTelemetryTransport({
     storage, maxEntries, defaultEndpoint, searchStr, hashStr, hostname, isWebdriver, persistIdleMs,
     batchDelayMs, batchMaxItems, batchMaxBytes, now, getLastActivityAt: () => lastActivityAt, isPaused: () => paused,
@@ -537,7 +537,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function scheduleVisitBreadcrumb() {
-    if (visitDwellMs <= 0 || visitLoggedForView) return;
+    if (idleSleeping || visitDwellMs <= 0 || visitLoggedForView) return;
     if (visitTimer !== null) { clearTimeout(visitTimer); visitTimer = null; }
     visitTimer = setTimeout(() => { visitTimer = null; if (!visitLoggedForView) flush('visit'); }, visitDwellMs);
     if (visitTimer && typeof visitTimer.unref === 'function') visitTimer.unref();
@@ -614,6 +614,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   const noteActivity = (t = now()) => {
+    if (idleSleeping) return;
     if (t - episodeStartMs > 60_000) maybeResetIdleEpisodeStart(t);
     if (t > lastActivityAt) lastActivityAt = t;
     if (transport.getOutboxCount() > 0) transport.retryNow({ resetBackoff: false });
@@ -1009,9 +1010,10 @@ export function createSkipLogger(deps = {}) {
   }
 
   function armPeriodic() {
-    if (periodicTimer !== null || maxEpisodeMs <= 0 || deps.attachLifecycle === false) return;
+    if (idleSleeping || periodicTimer !== null || maxEpisodeMs <= 0 || deps.attachLifecycle === false) return;
     periodicTimer = setTimeout(() => {
       periodicTimer = null;
+      if (idleSleeping) return;
       const cur = readSyncCursor();
       const st = cur || (typeof deps.getSync === 'function' ? deps.getSync() : null);
       if (!st) return;
@@ -1095,6 +1097,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function flush(reason = 'auto', viewOverride = null) {
+    if (idleSleeping) return null;
     clearTimers();
     if (reason === 'hidden' || reason === 'pagehide') gestureCapture.resetCameraStart();
     if (taskObserver?.takeRecords) recordLongTasks(taskObserver.takeRecords());
@@ -1651,25 +1654,26 @@ export function createSkipLogger(deps = {}) {
   }
 
   function scheduleFlush(delayOverride = null) {
+    if (idleSleeping) return;
     const delay = Number.isFinite(delayOverride) ? delayOverride : flushDelayMs;
     if (flushTimer !== null || delay <= 0) return;
-    flushTimer = setTimeout(() => { flushTimer = null; flush('burst'); }, delay);
+    flushTimer = setTimeout(() => { flushTimer = null; if (!idleSleeping) flush('burst'); }, delay);
   }
   function scheduleBurstFlush(burstCount) {
-    if (!(flushDelayMs > 0)) return;
+    if (idleSleeping || !(flushDelayMs > 0)) return;
     if (burstCount === 0) scheduleFlush(flushDelayMs);
     else if (burstCount === 1) scheduleFlush(Math.max(flushDelayMs, 30000));
     else scheduleFlush(Math.max(flushDelayMs, 60000));
   }
   function onSkipMeterSubmitted() {
-    if (!paused) scheduleFlush();
+    if (!paused && !idleSleeping) scheduleFlush();
   }
   function scheduleIdleFlush() {
-    if (idleFlushDelayMs > 0) idleTimer.reset();
+    if (!idleSleeping && idleFlushDelayMs > 0) idleTimer.reset();
   }
 
   function recordAction(tag) {
-    if (!tag || typeof tag !== 'string') return;
+    if (idleSleeping || !tag || typeof tag !== 'string') return;
     if (tag !== 'dead-click') eventSeq++;
     const tNow = now();
     noteActivity(tNow); consecutiveSmoothPeriodic = 0;
@@ -1681,12 +1685,14 @@ export function createSkipLogger(deps = {}) {
   }
 
   function recordGhosting() {
+    if (idleSleeping) return;
     currentView = snapshotView(); noteActivity(); sampleGpuMetrics();
     sampleGrade();
     scheduleBurstFlush(sameViewGhostOnlyBursts); armPeriodic();
   }
 
   function onSkipsChanged() {
+    if (idleSleeping) return;
     currentView = snapshotView(); noteActivity();
     const gm = sampleGpuMetrics(), fp = snapshotFramePhase();
     if ((gm || fp || currentView) && typeof deps.getSync === 'function') {
@@ -1733,18 +1739,20 @@ export function createSkipLogger(deps = {}) {
   }
 
   function onPopsChanged() {
+    if (idleSleeping) return;
     currentView = snapshotView(); noteActivity(); sampleGpuMetrics();
     noteVisiblePanes();
     sampleGrade();
     scheduleFlush(); armPeriodic();
   }
   function onAnomalyChanged() {
+    if (idleSleeping) return;
     currentView = snapshotView(); noteActivity(); sampleGpuMetrics();
     noteVisiblePanes();
     scheduleBurstFlush(sameViewAnomOnlyBursts); armPeriodic();
   }
   function recordTierChange(ev = {}) {
-    if (!ev || typeof ev !== 'object') return;
+    if (idleSleeping || !ev || typeof ev !== 'object') return;
     const tNow = now(); noteActivity(tNow);
     const liveView = snapshotView(); currentView = liveView;
     const fid = snapshotFidelity(); updateEpisodeFidelityExtremes(fid);
@@ -1759,11 +1767,13 @@ export function createSkipLogger(deps = {}) {
     scheduleFlush(); armPeriodic();
   }
   function recordMarker(note = 'user-mark') {
+    if (idleSleeping) return null;
     const tNow = now(); noteActivity(tNow);
     pushTrace({ op: 'mark', t: Math.max(0, Math.round(tNow - episodeStartMs)), dt: 0, note: String(note || 'user-mark').slice(0, 64) });
     return flush('marker');
   }
   function noteNoopClick(detail = {}) {
+    if (idleSleeping) return;
     const d = detail && typeof detail === 'object' ? detail : {};
     const tNow = now();
     noteActivity(tNow);
@@ -1802,6 +1812,7 @@ export function createSkipLogger(deps = {}) {
   // input. Keep a real press until this episode flushes, even past the recent
   // action window. Add it after choosing the primary action, outside replay.
   function recordPlayControl() {
+    if (idleSleeping) return;
     hasUiEventInEpisode = hasPlayControl = true;
     if (!idleTimer.pending()) scheduleIdleFlush();
   }
@@ -1822,7 +1833,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function recordEvent(op, detail = {}) {
-    if (!op || typeof op !== 'string') return;
+    if (idleSleeping || !op || typeof op !== 'string') return;
     if (op === 'noop-click') { noteNoopClick(detail); return; }
     const tNow = now();
     if (op === 'idle-wake') maybeResetIdleEpisodeStart(tNow, { allowDropSubThresholdFrames: tNow - episodeStartMs > 60_000 });
@@ -1858,11 +1869,13 @@ export function createSkipLogger(deps = {}) {
   // A diagnostic next to the gesture. It mustn't count as another gesture, affect dead-click
   // detection, or replace Play/drag as the action that started this episode.
   function recordPlayMotion({ kind, v, ms, frames, maxSide, maxSpeed, maxAccel, maxJerk }) {
+    if (idleSleeping) return;
     if (episodeTrace.length - pointerObservations >= MAX_TRACE_STEPS) { traceDropped++; return; }
     episodeTrace.push({ op: 'play-motion', kind, t: Math.max(0, Math.round(now() - episodeStartMs)), dt: Math.round(ms),
       frames, v: round3(v), maxSide: round3(maxSide), maxSpeed: round3(maxSpeed), maxAccel: round3(maxAccel), maxJerk: round3(maxJerk) });
   }
   function recordZoom(zoomVal, x = null, y = null, fromTwin = false) {
+    if (idleSleeping) return;
     const z = Number(zoomVal);
     if (!Number.isFinite(z) || z <= 0) return;
     const tNow = now(), prevZ = episodeZoomEnd !== null ? episodeZoomEnd : readCurrentZoom(z);
@@ -1878,6 +1891,7 @@ export function createSkipLogger(deps = {}) {
     hasUiEventInEpisode = true; recordAction('zoom-pinch'); onMotionEnd();
   }
   function recordViscosity(fromVal, toVal) {
+    if (idleSleeping) return;
     const f = Number(fromVal), t = Number(toVal);
     if (!Number.isFinite(t)) return;
     const tNow = now(); noteActivity(tNow);
@@ -1889,6 +1903,7 @@ export function createSkipLogger(deps = {}) {
     hasUiEventInEpisode = true; recordAction('visc'); onMotionEnd();
   }
   function onMotionEnd(opts = null) {
+    if (idleSleeping) return;
     if (opts && opts.hotWheel) {
       if (totalDrawSerial === 0) samplePendingLatencies();
       scheduleIdleFlush();
@@ -2014,6 +2029,13 @@ export function createSkipLogger(deps = {}) {
 
   const onVisibility = () => {
     if (typeof document === 'undefined') return;
+    if (idleSleeping) {
+      if (document.visibilityState === 'hidden') {
+        if (transport.isPersistDirty()) transport.persistNow(reports);
+        transport.persistOutbox();
+      }
+      return;
+    }
     if (document.visibilityState === 'hidden') {
       gestureCapture.onPageHidden();
       if (openSwipe && openSwipe.firstFrameMs === null && !openSwipe.cancelled) {
@@ -2069,14 +2091,23 @@ export function createSkipLogger(deps = {}) {
       }
     }
   }
-  const onPageHide = () => { if (!flush('pagehide') && transport.isPersistDirty()) transport.persistNow(reports); transport.persistOutbox(); };
-  const onOnline = () => { transport.retryNow({ resetBackoff: true }); };
+  const onPageHide = () => {
+    if (idleSleeping) {
+      if (transport.isPersistDirty()) transport.persistNow(reports);
+      transport.persistOutbox();
+      return;
+    }
+    if (!flush('pagehide') && transport.isPersistDirty()) transport.persistNow(reports);
+    transport.persistOutbox();
+  };
+  const onOnline = () => { if (!idleSleeping) transport.retryNow({ resetBackoff: true }); };
 
   if (deps.attachLifecycle !== false && typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', onVisibility);
   if (deps.attachLifecycle !== false && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('online', onOnline);
     const onErr = (ev) => {
+      if (idleSleeping) return;
       episodeJsErrors++;
       try {
         let msg = '';
@@ -2091,7 +2122,7 @@ export function createSkipLogger(deps = {}) {
     cleanupFns.push(() => { window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr); });
   }
   function recordLongTasks(entries) {
-    if (paused || foregroundSince === Infinity) return;
+    if (idleSleeping || paused || foregroundSince === Infinity) return;
     const start = Math.max(episodeStartPerfMs, foregroundSince);
     for (const e of entries) {
       const dur = Number(e?.duration);
@@ -2120,7 +2151,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   const refreshDevice = () => (cachedDevice = collectDeviceInfo(deps, uaHints));
-  const tick = () => { samplePendingLatencies(); sampleGpuMetrics(); sampleGrade(); syncTrackedUiChanges(); };
+  const tick = () => { if (idleSleeping) return; samplePendingLatencies(); sampleGpuMetrics(); sampleGrade(); syncTrackedUiChanges(); };
   const clear = () => { reports = []; episodeSwipes.length = 0; openSwipe = null; transport.persistNow(reports); };
   const listFn = () => reports.slice();
   const swipesFn = () => {
@@ -2141,10 +2172,38 @@ export function createSkipLogger(deps = {}) {
     if (!paused && taskObserver?.takeRecords) recordLongTasks(taskObserver.takeRecords());
     paused = !!v;
     if (paused) deps.resetSkipMeterWindow?.();
-    foregroundSince = paused || isHidden() ? Infinity : perfNow();
-    loadContext.setActive(!paused);
+    foregroundSince = idleSleeping || paused || isHidden() ? Infinity : perfNow();
+    loadContext.setActive(!idleSleeping && !paused);
   };
   const isPaused = () => paused;
+  const setIdleSleeping = (v) => {
+    const next = !!v;
+    if (idleSleeping === next) return;
+    if (next) {
+      if (!paused && taskObserver?.takeRecords) recordLongTasks(taskObserver.takeRecords());
+      idleSleeping = true;
+      clearTimers();
+      if (periodicTimer !== null) { clearTimeout(periodicTimer); periodicTimer = null; }
+      zoomBatchTimer.cancel();
+      viscBatchTimer.cancel();
+      gestureCapture.cancelPendingTimers?.();
+      foregroundSince = Infinity;
+      loadContext.setActive(false);
+      if (transport.isPersistDirty()) transport.persistNow(reports);
+      transport.setSleeping(true);
+    } else {
+      idleSleeping = false;
+      transport.setSleeping(false);
+      foregroundSince = paused || isHidden() ? Infinity : perfNow();
+      loadContext.setActive(!paused && !isHidden());
+      const stNow = tryCall(deps.getSync), fidNow = snapshotFidelity();
+      syncCursors(stNow, fidNow);
+      if (typeof deps.getEpisodeLatency === 'function') tryCall(() => deps.getEpisodeLatency({ reset: true, endView: true }));
+      resetEpisodeWindow(safeGetAddressHash());
+      if (snapshotView().playing) armPeriodic();
+    }
+  };
+  const isIdleSleeping = () => idleSleeping;
   // A programmatic replay can begin in an ordinary tab. Save the
   // visitor's preceding window before the runner resets the counters.
   function beginReplay() {
@@ -2184,6 +2243,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function noteFrameRendered(gmOrMeta = null, metaArg = null) {
+    if (idleSleeping) return;
     const tWall = now();
     if (tWall - episodeStartMs > 60_000) maybeResetIdleEpisodeStart(tWall);
     noteVisiblePanes();
@@ -2201,6 +2261,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function noteFrameHanded(paneOrMeta = null, ptOverride = null) {
+    if (idleSleeping) return;
     const meta = typeof paneOrMeta === 'string' ? { pane: paneOrMeta } : (paneOrMeta && typeof paneOrMeta === 'object' ? paneOrMeta : null);
     const pane = meta?.pane ? String(meta.pane) : '';
     const ptNow = Number.isFinite(ptOverride) ? ptOverride : (Number.isFinite(meta?.handoffPerfT) ? meta.handoffPerfT : perfNow());
@@ -2209,6 +2270,7 @@ export function createSkipLogger(deps = {}) {
   }
 
   function noteFrameShown(paneOrMeta = null, ptOverride = null) {
+    if (idleSleeping) return;
     const meta = typeof paneOrMeta === 'string' ? { pane: paneOrMeta } : (paneOrMeta && typeof paneOrMeta === 'object' ? paneOrMeta : null);
     const pane = meta?.pane ? String(meta.pane) : '';
     const ptNow = Number.isFinite(ptOverride) ? ptOverride : (Number.isFinite(meta?.shownPerfT) ? meta.shownPerfT : perfNow());
@@ -2237,7 +2299,7 @@ export function createSkipLogger(deps = {}) {
     getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,
     hasExplicitEndpointParam: transport.hasExplicitEndpointParam, getTransportState: transport.getTransportState,
-    setPaused, isPaused, beginReplay, setDeviceName, getDeviceName, getDeviceId, getSessionId, getHost: () => host,
+    setPaused, isPaused, setIdleSleeping, isIdleSleeping, beginReplay, setDeviceName, getDeviceName, getDeviceId, getSessionId, getHost: () => host,
     attachGestureCapture: gestureCapture.attachGestureCapture, list: listFn, swipes: swipesFn, summary: summaryFn,
     noteCameraFrame: gestureCapture.noteCameraFrame,
     close() {
@@ -2258,7 +2320,7 @@ export function createSkipLogger(deps = {}) {
       cameraStart: gestureCapture.cameraStart,
       flush: (reason = 'manual') => flush(reason), mark: (note = 'user-mark') => recordMarker(note), clear,
       setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint, getTransportState: transport.getTransportState,
-      setPaused, isPaused, setDeviceName, getDeviceName, getDeviceId, getSessionId,
+      setPaused, isPaused, isIdleSleeping, setDeviceName, getDeviceName, getDeviceId, getSessionId,
       recordAction, recordEvent, noteNoopClick, recordZoom, recordViscosity, recordViewSwitchMs,
     }),
   };

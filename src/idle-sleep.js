@@ -1,8 +1,8 @@
-// idle-sleep.js — Automatically pause continuous rendering after an unfocused window sits idle for 5 minutes.
-// Keeps foreground windows (even when recording or watching without mouse clicks) untouched, and keeps background
-// windows awake during active interaction until 5 continuous minutes elapse while unfocused (`!document.hasFocus()`).
+// idle-sleep.js — Automatically pause continuous rendering & telemetry after 5 minutes of no user input,
+// regardless of window focus. Resumes cleanly on explicit user interaction or `wake()`.
 
-export const DEFAULT_UNFOCUSED_IDLE_MS = 5 * 60 * 1000;
+export const DEFAULT_IDLE_SLEEP_MS = 5 * 60 * 1000;
+export const DEFAULT_UNFOCUSED_IDLE_MS = DEFAULT_IDLE_SLEEP_MS;
 
 function extractParamRaw(str, keyLower) {
   if (!str) return null;
@@ -27,7 +27,7 @@ function extractParamRaw(str, keyLower) {
  * Parse `?idleSleep=` / `#idleSleep=` override (`0`/`off`/`false`/`no` disables;
  * `<N>ms` sets milliseconds `>= 50`; bare positive `<S>` sets seconds).
  */
-export function parseIdleSleepMs(search = '', hash = '', fallbackMs = DEFAULT_UNFOCUSED_IDLE_MS) {
+export function parseIdleSleepMs(search = '', hash = '', fallbackMs = DEFAULT_IDLE_SLEEP_MS) {
   const hashVal = extractParamRaw(hash, 'idlesleep');
   const searchVal = extractParamRaw(search, 'idlesleep');
   const raw = hashVal !== null ? hashVal : searchVal;
@@ -43,17 +43,19 @@ export function parseIdleSleepMs(search = '', hash = '', fallbackMs = DEFAULT_UN
 }
 
 /**
- * Create a focus + idle controller that fires `onSleep` once a window stays unfocused and idle
- * for `timeoutMs` (default 5 min), and fires `onWake` on focus or explicit user input.
+ * Create an inactivity sleep controller that fires `onSleep` after `timeoutMs` (default 5 min)
+ * with no user input (regardless of focus), and fires `onWake` on user activity, focus/visible return,
+ * or explicit `wake()`.
  */
-export function createUnfocusedIdleController(opts = {}) {
-  const timeoutMs = Number.isFinite(opts.timeoutMs) ? Math.max(0, opts.timeoutMs) : DEFAULT_UNFOCUSED_IDLE_MS;
+export function createIdleSleepController(opts = {}) {
+  const timeoutMs = Number.isFinite(opts.timeoutMs) ? Math.max(0, opts.timeoutMs) : DEFAULT_IDLE_SLEEP_MS;
   const win = opts.win !== undefined ? opts.win : (typeof window !== 'undefined' ? window : null);
   const doc = opts.doc !== undefined ? opts.doc : (typeof document !== 'undefined' ? document : null);
   const setTimer = typeof opts.setTimeout === 'function' ? opts.setTimeout : setTimeout;
   const clearTimerFn = typeof opts.clearTimeout === 'function' ? opts.clearTimeout : clearTimeout;
   const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
-  const moveThrottleMs = Number.isFinite(opts.moveThrottleMs) ? Math.max(100, opts.moveThrottleMs) : 10_000;
+  const defaultMoveThrottle = timeoutMs > 0 ? Math.min(10_000, Math.max(50, Math.floor(timeoutMs / 4))) : 10_000;
+  const moveThrottleMs = Number.isFinite(opts.moveThrottleMs) ? Math.max(50, opts.moveThrottleMs) : defaultMoveThrottle;
   const onSleep = typeof opts.onSleep === 'function' ? opts.onSleep : null;
   const onWake = typeof opts.onWake === 'function' ? opts.onWake : null;
 
@@ -66,11 +68,12 @@ export function createUnfocusedIdleController(opts = {}) {
 
   let focused = hasDocFocus();
   let sleeping = false;
-  let unfocusedSince = focused ? null : now();
+  let lastActivityAt = now();
+  let unfocusedSince = focused ? null : lastActivityAt;
   let timer = null;
   let sleepCount = 0;
   let wakeCount = 0;
-  let lastMoveResetAt = 0;
+  let lastMoveResetAt = -Infinity;
   let closed = false;
   const cleanups = [];
 
@@ -83,16 +86,17 @@ export function createUnfocusedIdleController(opts = {}) {
 
   function arm() {
     clearTimer();
-    if (closed || !(timeoutMs > 0) || focused || sleeping) return;
+    if (closed || !(timeoutMs > 0) || sleeping) return;
+    const remainingMs = Math.max(0, (lastActivityAt + timeoutMs) - now());
     timer = setTimer(() => {
       timer = null;
       if (closed || sleeping) return;
-      if (hasDocFocus()) {
-        handleFocus();
+      if (now() - lastActivityAt < timeoutMs) {
+        arm();
         return;
       }
       pauseNow('timeout');
-    }, timeoutMs);
+    }, remainingMs);
     if (timer && typeof timer.unref === 'function') timer.unref();
   }
 
@@ -102,30 +106,29 @@ export function createUnfocusedIdleController(opts = {}) {
     sleeping = true;
     sleepCount += 1;
     const tNow = now();
-    const afterMs = unfocusedSince !== null ? Math.max(0, tNow - unfocusedSince) : 0;
+    const afterMs = Math.max(0, tNow - lastActivityAt);
+    const unfocusedMs = !focused && unfocusedSince !== null ? Math.max(0, tNow - unfocusedSince) : 0;
     if (onSleep) {
       try {
-        onSleep({ reason, afterMs, unfocusedSince, at: tNow });
+        onSleep({ reason, afterMs, idleMs: afterMs, unfocusedMs, unfocusedSince, at: tNow, focused });
       } catch { /* ignore */ }
     }
     return true;
   }
 
-  function wake(reason = 'focus') {
+  function wake(reason = 'input') {
     if (closed || !sleeping) return false;
     sleeping = false;
     wakeCount += 1;
     clearTimer();
+    const tNow = now();
+    lastActivityAt = tNow;
     focused = hasDocFocus();
-    if (focused) {
-      unfocusedSince = null;
-    } else {
-      unfocusedSince = now();
-      arm();
-    }
+    unfocusedSince = focused ? null : tNow;
+    if (timeoutMs > 0) arm();
     if (onWake) {
       try {
-        onWake({ reason, at: now(), focused });
+        onWake({ reason, at: tNow, focused });
       } catch { /* ignore */ }
     }
     return true;
@@ -135,23 +138,33 @@ export function createUnfocusedIdleController(opts = {}) {
     if (closed) return;
     focused = false;
     if (unfocusedSince === null) unfocusedSince = now();
-    arm();
+    if (!sleeping) arm();
   }
 
   function handleFocus() {
     if (closed) return;
     focused = true;
     unfocusedSince = null;
-    clearTimer();
-    if (sleeping) wake('focus');
+    if (sleeping) {
+      wake('focus');
+      return;
+    }
+    lastActivityAt = now();
+    arm();
   }
 
   function handleVisibility() {
     if (closed || !doc) return;
-    if (doc.hidden || !hasDocFocus()) {
+    if (doc.hidden) {
       handleBlur();
-    } else {
+    } else if (hasDocFocus()) {
       handleFocus();
+    } else if (sleeping) {
+      wake('visibility');
+    } else {
+      focused = false;
+      lastActivityAt = now();
+      arm();
     }
   }
 
@@ -161,18 +174,19 @@ export function createUnfocusedIdleController(opts = {}) {
       wake(reason);
       return;
     }
-    if (!focused) {
-      unfocusedSince = now();
-      arm();
-    }
+    const tNow = now();
+    lastActivityAt = tNow;
+    if (!focused) unfocusedSince = tNow;
+    arm();
   }
 
   function handlePointerMove() {
-    if (closed || sleeping || focused) return;
+    if (closed || sleeping) return;
     const tNow = now();
     if (tNow - lastMoveResetAt < moveThrottleMs) return;
     lastMoveResetAt = tNow;
-    unfocusedSince = tNow;
+    lastActivityAt = tNow;
+    if (!focused) unfocusedSince = tNow;
     arm();
   }
 
@@ -192,9 +206,10 @@ export function createUnfocusedIdleController(opts = {}) {
   bind(win, 'wheel', () => handleActiveInput('wheel'), passiveCap);
   bind(win, 'keydown', () => handleActiveInput('keydown'), passiveCap);
   bind(win, 'touchstart', () => handleActiveInput('touchstart'), passiveCap);
+  bind(win, 'input', () => handleActiveInput('input'), passiveCap);
   bind(win, 'pointermove', handlePointerMove, passiveCap);
 
-  if (!focused && timeoutMs > 0) arm();
+  if (timeoutMs > 0) arm();
 
   function close() {
     if (closed) return;
@@ -218,8 +233,12 @@ export function createUnfocusedIdleController(opts = {}) {
       timeoutMs,
       sleepCount,
       wakeCount,
+      idleMs: sleeping ? 0 : Math.max(0, now() - lastActivityAt),
       unfocusedMs: !focused && unfocusedSince !== null ? Math.max(0, now() - unfocusedSince) : 0,
     }),
     close,
+    destroy: close,
   };
 }
+
+export const createUnfocusedIdleController = createIdleSleepController;

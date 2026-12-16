@@ -3751,3 +3751,145 @@ test('skip-log: records solver settings (simRes, dyeRes, tier, pxPerTexel, tc, v
   });
   assert.deepEqual(entry.diagnostics.solver, entry.solver, 'diagnostics.solver mirrors entry.solver');
 });
+
+test('skip-log: setIdleSleeping(true) cuts off all periodic/burst/idle/lifecycle telemetry while asleep and resumes cleanly on wake', async () => {
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevPerf = globalThis.performance;
+  const prevSendBeacon = globalThis.navigator?.sendBeacon;
+  const winListeners = new Map();
+  const docListeners = new Map();
+  let nowMs = 1_000_000;
+  let perfMs = 1_000;
+  let visibility = 'visible';
+  const beacons = [];
+  const posted = [];
+  let fetchOk = true;
+
+  globalThis.window = {
+    location: { origin: 'https://yaroslavvb.github.io', pathname: '/orbiflow/', search: '', hash: '#k=*2223&play=1' },
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const a = winListeners.get(type);
+      if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); }
+    },
+    dispatchEvent() {},
+  };
+  globalThis.document = {
+    hidden: false,
+    visibilityState: visibility,
+    hasFocus: () => true,
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const a = docListeners.get(type);
+      if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); }
+    },
+  };
+  globalThis.performance = { now: () => perfMs };
+
+  let syncState = { frames: 60, skips: 0, fps: 60, displayHz: 60, events: [], slowFrames: [] };
+  let fidState = { grade: 'sharp', worstGrade: 'sharp', ppt: 1, worstPpt: 1, pops: 0, anomalyCount: 0, anomalies: [], events: [], nearMisses: [] };
+  const storage = makeMemoryStorage();
+
+  const logger = createSkipLogger({
+    storage,
+    now: () => nowMs,
+    perfNow: () => perfMs,
+    hostname: 'yaroslavvb.github.io',
+    protocol: 'https:',
+    origin: 'https://yaroslavvb.github.io',
+    webdriver: false,
+    defaultEndpoint: 'https://fn-telemetry.mathornament.workers.dev',
+    search: '',
+    hash: '#k=*2223&play=1',
+    flushDelayMs: 30,
+    idleFlushDelayMs: 30,
+    maxEpisodeMs: 40,
+    visitDwellMs: 0,
+    batchDelayMs: 20,
+    backoffBaseMs: 25,
+    fetch: async (_url, init) => {
+      posted.push(JSON.parse(init.body));
+      return { ok: fetchOk, status: fetchOk ? 200 : 503, headers: new Map(), body: { cancel: async () => {} } };
+    },
+    sendBeacon: (_url, body) => { beacons.push(body); return true; },
+    getSync: () => syncState,
+    getFidelity: () => fidState,
+    getView: () => ({ sig: '*2223', kind: 'H', print: 'jets', chart: 'disc', mode: 'fluid', zoom: 1, tier: 0, playing: true, url: '#k=*2223&play=1' }),
+    getUiState: () => ({ mainTab: 'pattern', theme: 'dark', marksOn: false, focused: true, hidden: false }),
+  });
+
+  try {
+    // Active play before sleep
+    logger.recordAction('play');
+    nowMs += 50; perfMs += 50;
+    syncState = { ...syncState, frames: 180, skips: 1, events: [{ at: nowMs, first: 100, last: 101, n: 1, kinds: ['late'] }] };
+    logger.onSkipsChanged();
+    await new Promise((r) => setTimeout(r, 80));
+    const preSleepCount = posted.length;
+    assert.ok(preSleepCount >= 1, 'sends active telemetry before sleep');
+
+    // Transition to idle-sleep: record + flush transition, then cut off telemetry
+    nowMs += 300_000; perfMs += 300_000;
+    logger.recordEvent('idle-sleep', { ms: 300_000 });
+    const sleepEp = logger.flush('idle-sleep');
+    assert.ok(sleepEp);
+    assert.equal(sleepEp.reason, 'idle-sleep');
+    logger.setIdleSleeping(true);
+    assert.equal(logger.isIdleSleeping(), true);
+
+    await new Promise((r) => setTimeout(r, 60));
+    const atSleepCount = posted.length;
+    assert.equal(atSleepCount, preSleepCount + 1, 'only the single idle-sleep transition episode is sent');
+
+    // Trigger every kind of telemetry event/timer while asleep: periodic, skips, pops, anomalies, ghosting, hidden, pagehide, online
+    syncState = { ...syncState, frames: 300, skips: 5, events: [...syncState.events, { at: nowMs + 100, first: 200, last: 204, n: 4, kinds: ['late'] }] };
+    fidState = { ...fidState, pops: 3, anomalyCount: 2 };
+    logger.onSkipsChanged();
+    logger.onPopsChanged();
+    logger.onAnomalyChanged();
+    logger.recordGhosting();
+    logger.onSkipMeterSubmitted();
+    logger.recordAction('drag');
+    logger.noteFrameRendered(null, { pane: 'pattern' });
+    assert.equal(logger.flush('periodic'), null, 'manual/periodic flush is blocked while sleeping');
+
+    // Lifecycle hidden + pagehide + online must NOT send beacons or fetches while asleep
+    globalThis.document.hidden = true;
+    globalThis.document.visibilityState = 'hidden';
+    for (const fn of (docListeners.get('visibilitychange') || [])) fn();
+    for (const fn of (winListeners.get('pagehide') || [])) fn();
+    for (const fn of (winListeners.get('online') || [])) fn();
+
+    // Wait well past maxEpisodeMs (40ms), flushDelayMs (30ms), idleFlushDelayMs (30ms)
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(posted.length, atSleepCount, 'ZERO fetches sent while asleep');
+    assert.equal(beacons.length, 0, 'ZERO beacons sent while asleep');
+
+    // Wake up after a long sleep; verify episodeStartMs resets so sleep gap does not inflate next episode durationMs
+    globalThis.document.hidden = false;
+    globalThis.document.visibilityState = 'visible';
+    nowMs += 600_000; perfMs += 600_000;
+    logger.setIdleSleeping(false);
+    logger.recordEvent('idle-wake', { reason: 'pointerdown' });
+    nowMs += 50; perfMs += 50;
+    syncState = { ...syncState, frames: 360 };
+    const wakeEp = logger.flush('manual');
+    assert.ok(wakeEp, 'resumes flushing cleanly after wake');
+    assert.ok(wakeEp.durationMs < 1000, `post-wake episode durationMs must not include sleep gap (got ${wakeEp.durationMs})`);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.ok(posted.length > atSleepCount, 'telemetry resumes sending after wake');
+  } finally {
+    logger.close();
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    globalThis.performance = prevPerf;
+    if (prevSendBeacon !== undefined && globalThis.navigator) globalThis.navigator.sendBeacon = prevSendBeacon;
+  }
+});
