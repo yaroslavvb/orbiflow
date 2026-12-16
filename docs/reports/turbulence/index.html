@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Turbulence vs Pavel’s</title>
+<meta name="description" content="What happens to the same stroke in Orbiflow and Pavel Dobryakov’s WebGL Fluid Simulation, with controlled curl and lighting comparisons.">
+<style>
+:root{color-scheme:dark;--bg:#0c1013;--text:#f4f5f3;--sub:#b3bfc4;--edge:#2a353a;--lite:#8bf8ce;--panel:#141b1e}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;font:17px/1.5 system-ui,sans-serif}main{margin:auto;max-width:1190px;padding:0 clamp(16px,4vw,48px) 64px}
+header,nav,.split,.key,.caption,.group{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,.caption,.split{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid var(--edge)}header,small,.label,.caption{font:600 13px/1.45 ui-monospace,monospace;letter-spacing:.04em}small,.label{display:block;color:var(--lite);text-transform:uppercase;letter-spacing:.1em}
+h1,h2,h3{line-height:1.09;letter-spacing:-.038em;text-wrap:balance}h1{font-size:clamp(39px,6.5vw,80px);font-weight:580;margin:.58em 0 .28em}h2{font-size:clamp(28px,4vw,44px);font-weight:550;margin:12px 0 20px}h3{font-size:22px;margin:12px 0}
+p{margin:12px 0;color:var(--sub);max-width:75ch}strong{color:var(--text)}.lead{font-size:clamp(18px,2vw,22px);max-width:69ch;margin-bottom:26px}a{color:inherit;text-underline-offset:4px;text-decoration-color:#69847c}a:hover{color:var(--lite)}header a,footer a{display:inline-flex;align-items:center;min-height:44px}nav{gap:17px}
+button{color:var(--text);cursor:pointer;min-height:44px;font:inherit;font-size:15px;font-weight:620;background:#1a2226;border:1px solid #34434a;padding:8px 15px;border-radius:30px}button[aria-pressed=true]{background:var(--lite);border-color:var(--lite);color:#12221c}button:hover{border-color:var(--lite)}:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.group{gap:6px}.group span{font-size:14px;color:var(--sub);margin-right:5px}
+.pair,.three,.lab,.stats{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}.three,.stats{grid-template-columns:repeat(3,minmax(0,1fr))}figure{margin:0;min-width:0}
+img{display:block;aspect-ratio:1705 / 1082;width:100%;height:auto;border-radius:12px;background:#080c0d;box-shadow:0 0 0 1px #ffffff12}
+.caption{margin-bottom:10px;font-size:14px}.caption span,.note,details{color:var(--sub)}.caption b:before,.key b:before{content:"";display:inline-block;width:9px;height:9px;background:var(--hue,#b6cae3);border-radius:50%;margin-right:8px}.pv{--hue:var(--lite)}
+.note{font-size:15px;min-height:2.8em;margin:15px 0 0}.stats{border-block:1px solid var(--edge);padding:20px 0}.stat{min-width:0}h4{font-size:15px;margin:0 0 12px}.reading{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;font-weight:600;font-size:16px}.reading i{height:6px;background:var(--hue,#b6cae3);border-radius:4px}.reading output{width:60px;text-align:right}.reading.pv{color:var(--lite)}
+section{border-bottom:1px solid var(--edge);padding:42px 0}.lab{grid-template-columns:1.25fr 1fr;gap:32px;align-items:center}.lab p{font-size:17px}
+.tile{padding:20px;background:var(--panel);border-radius:14px}.tile p{font-size:16px}.tile strong{display:block;margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:16px}td,th{text-align:left;vertical-align:top;border-bottom:1px solid var(--edge);padding:14px 10px 14px 0}td{color:var(--sub)}td:first-child{color:var(--text);font-weight:600}td:nth-child(2),td:last-child{width:41%}
+summary{cursor:pointer;font-weight:650;padding:18px 0;color:var(--text)}details p,footer{font-size:16px}details p{max-width:90ch}footer{padding-top:14px;color:var(--sub)}footer a{margin-right:16px}
+@media(max-width:790px){.lab,.three{grid-template-columns:1fr}.stats{grid-template-columns:1fr;gap:14px}.stat{display:grid;grid-template-columns:minmax(106px,32%) auto;align-items:center}.stat h4{grid-row:span 2;margin:0}.group button{padding-inline:12px}.lab{gap:15px}header{padding:10px 0}.split{align-items:flex-start}}
+@media(max-width:580px){.pair{grid-template-columns:1fr}.caption{font-size:13px}.group{width:100%}.group span{width:84px}.group button{flex:1}section{padding:30px 0}header{gap:0}table,td,tbody,tr,th{display:block}thead{display:none}td:first-child{padding-bottom:4px}td,td:nth-child(2),td:last-child{width:100%;padding:4px 0;border:0}td+td:before{content:"Orbiflow   ";color:#b6cae3;font-weight:650}td:last-child:before{content:"Pavel   ";color:var(--lite)}tr{padding:12px 0;border-bottom:1px solid var(--edge)}}
+</style></head>
+<body><main>
+<header><span>ORBIFLOW / RENDERING STUDY</span><nav><a href="#controls">Controls</a><a href="#try">Experiments</a><a href="#method">Method</a></nav></header>
+<h1>My Turbulence vs Pavel’s</h1>
+<p class="lead">Pavel’s stroke breaks into dozens of little curls. Orbiflow draws long, smooth ribbons. <strong>I’d try stronger curl first.</strong> It added folds to Jets while keeping the streams easy to follow.</p>
+<div class="split" id="times">
+<div class="group"><span>From start</span><button data-t="60">1 s</button><button data-t="120">2 s</button><button data-t="240">4 s</button></div>
+<div class="group"><span>After stroke</span><button data-t="402">0.1 s</button><button data-t="426">0.5 s</button><button data-t="456" aria-pressed="true">1 s</button></div>
+</div>
+<div class="pair">
+<figure><div class="caption"><b>Orbiflow</b><span>Jets · no symmetry · ν = 0</span></div><a href="jets-456.webp"><img id="jets" src="jets-456.webp" alt="Orbiflow Jets at one second after release"></a></figure>
+<figure><div class="caption pv"><b>Pavel</b><span>WebGL Fluid Simulation</span></div><a href="pavel-456.webp"><img id="pavel" src="pavel-456.webp" alt="Pavel’s fluid one second after release"></a></figure>
+</div>
+<p id="read" class="note" aria-live="polite"></p>
+<div class="stats" id="stats" aria-live="polite"></div>
+<p class="note">Each pair shows Orbiflow first and Pavel second. Change includes motion, fading and glow. Edge and contrast readings depend on the scene. <a href="#method">How to read the numbers</a></p>
+<section id="controls"><small>01 / Controlled replay</small><h2>Where the little folds come from</h2>
+<div class="lab">
+<figure><a href="no-curl.webp"><img loading="lazy" id="control" alt="Pavel’s brush stroke with the curl force disabled" src="no-curl.webp"></a></figure>
+<div><div class="group"><button data-c="0">Default</button><button data-c="1" aria-pressed="true">No curl</button><button data-c="2">No lighting</button></div>
+<p id="ctext" aria-live="polite"></p><p class="note">Same seed, stroke and time. Curl adds spin back to small vortices. The lighting switch redraws the exact same dye with shading, bloom and sunrays off.</p></div>
+</div></section>
+<section><small>02 / What each simulation does</small><h2>One bursts, the other keeps flowing</h2>
+<table><thead><tr><th>Setting</th><th>Orbiflow · Jets</th><th>Pavel · desktop</th></tr></thead><tbody>
+<tr><td>Motion</td><td>Three nozzles keep pushing. The stroke picks up the ink under the pointer.</td><td>5–24 random splashes at startup. After that, dragging adds fresh impulses and colour.</td></tr>
+<tr><td>Fading</td><td>At zero viscosity, dye halves in about 2.56 s and velocity in 2.62 s.</td><td>Dye halves in about 0.70 s. Velocity takes 3.47 s. New strokes stand out as older dye clears.</td></tr>
+<tr><td>Detail</td><td>256² velocity, 1536² base dye plus a zoom layer. Zero viscosity still leaves smoothing from interpolating velocity.</td><td>202 × 128 velocity and 1614 × 1024 dye. Strong local rotation makes fine folds possible even on this smaller grid.</td></tr>
+<tr><td>Contrast</td><td>Dark tinted ground, shaped highlights, bloom and sparks. Glow pulses as the jets fire.</td><td>Black ground. Shading picks out edges. Bloom and radial light can brighten much of the frame.</td></tr>
+</tbody></table>
+<p>These half-lives isolate the damping terms at 60 steps per second. Transport, replenishment and lighting also affect what you see.</p></section>
+<section id="try"><small>03 / Orbiflow experiments</small><h2>More curl keeps the ribbons and adds detail</h2>
+<div class="lab">
+<figure><a href="tune-a.webp"><img loading="lazy" id="trial" alt="Orbiflow at six seconds with curl doubled" src="tune-a.webp"></a></figure>
+<div><div class="group"><button data-e="o">Default</button><button data-e="a" aria-pressed="true">2× curl</button><button data-e="b">4× curl</button><button data-e="h">Faster jets</button></div>
+<p id="etext" aria-live="polite"></p><p class="note">Six seconds after launch. Same three nozzles, no stroke. These are local experiments. Your saved views and the default turbulence settings are unchanged.</p></div>
+</div>
+<div class="three">
+<div class="tile"><small>01 · Crispness</small><h3>Start with 2× curl</h3><p>Try an optional preset for the plain surface. The stronger setting starts breaking the wide ribbons apart. Check for flicker at higher zoom before extending it to other surfaces.</p></div>
+<div class="tile"><small>02 · Speed</small><h3>Give the brush a kick</h3><p>Try a short impulse at the start of a stroke. Let the swirl outlast its colour. A faster nozzle alone gave no consistent improvement in visible motion.</p></div>
+<div class="tile"><small>03 · Contrast</small><h3>Keep the dark gaps</h3><p>Try shorter dye trails and confine bloom to bright tips. Keep a dim background when the brush starts on empty space, with a choice of fresh colour or sampled ink.</p></div>
+</div></section>
+<details id="method"><summary>Method, measurements and limitations</summary>
+<p>Chrome for Testing on an M5 Mac. Orbiflow build <a href="https://github.com/yaroslavvb/orbiflow/tree/1e71fae1d2e70219c64269441563968d87da4526">1e71fae</a> and Pavel Dobryakov’s deployed <a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js">ab2a1eca</a>. Both canvases ran at 3410 × 2164, sampled at 1705 × 1082 CSS pixels before WebP encoding. We preserved the drawing buffers, excluded the controls and advanced a <a href="https://github.com/yaroslavvb/orbiflow/blob/1e71fae/tools/lib/stepped-page.mjs">fixed clock</a> at 60 Hz. Open an image for the full frame.</p>
+<p>Six seconds from launch, the same mouse stroke in both demos took 36 steps of 20 pixels to the right, starting at (440, 370) and following one sine cycle of amplitude 145 pixels, up first. We enabled the Jets pencil and left the camera still. The scene, brush response, injected momentum and initial colours differ. This compares visible behaviour, without measuring FPS or physical fluid speed.</p>
+<p>Displayed run uses seed 42. Random numbers use x ← (1664525x + 1013904223) mod 2³² divided by 2³². Pavel’s seeds 42, 991 and 1729 produced 10, 17 and 23 initial splashes. At one second after release, the changing area was 28.44%, 20.36% and 26.94% respectively. The Orbiflow reference was 11.98%. One matched rerun reproduced Pavel’s displayed brightness samples exactly.</p>
+<p>Brightness is rounded 0.2126 R + 0.7152 G + 0.0722 B on 8-bit display values. <strong>Change</strong> counts pixels differing by at least 16 over the next 100 ms. <strong>Edges</strong> counts horizontal and vertical pairs two pixels apart differing by at least 20, among pairs with a brighter end above 32. <strong>Contrast</strong> is the 99th percentile minus the 1st, out of 255. A crisp edge can outline a smooth swirl. These measures describe the images, and cannot establish solver accuracy.</p>
+<p>Orbiflow’s base curl is scaled by viscosity and grid geometry. The 4× experiment also activates the solver’s extra small-scale forcing. Each solver uses its own units. Copying the number 30 across would give a different effect. No phones, iPads or Safari were measured for this comparison.</p>
+</details>
+<footer>
+<nav><a href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;print=jets&amp;visc=0">Open Orbiflow ↗</a><a href="https://paveldogreat.github.io/WebGL-Fluid-Simulation/">Open Pavel’s demo ↗</a></nav>
+<p>Source notes · Orbiflow <a href="https://github.com/yaroslavvb/orbiflow/blob/1e71fae/src/jets.js#L26-L95">Jets</a><a href="https://github.com/yaroslavvb/orbiflow/blob/1e71fae/src/fluid-quality.js#L661-L697">Damping and curl</a><a href="https://github.com/yaroslavvb/orbiflow/blob/1e71fae/src/fluid-shaders-sim.js#L632-L868">Advection</a><a href="https://github.com/yaroslavvb/orbiflow/blob/1e71fae/src/paint-pick.js">Brush</a></p>
+<p>WebGL Fluid Simulation by Pavel Dobryakov · <a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js#L59-L116">Defaults</a><a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js#L710-L971">Solver and lighting</a><a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js#L973-L1036">Splashes</a></p>
+</footer></main>
+<script>
+const data={"60":[[7.97,3.32,190,5.32],[98.88,5.71,207,40.26]],"120":[[21.59,4.41,191,8.45],[26.53,7.53,134,20.53]],"240":[[21.85,2.56,152,6.94],[0.75,0.06,31,0.48]],"402":[[26.54,4.1,199,12.15],[100,0.49,178,30.05]],"426":[[22.89,4.76,188,12.79],[99.78,3.04,200,37.05]],"456":[[21.89,5.57,211,11.98],[51.96,8.33,213,28.44]]};
+const text={
+60:"After one second, the first three jets are forming. Pavel’s opening burst already fills much of the screen with light.",
+120:"At two seconds the lit areas are close in size. The thin filaments in Pavel’s swirls give them more texture.",
+240:"At four seconds less than 1% of Pavel’s frame is above the brightness threshold. Orbiflow’s three jets keep feeding the flow.",
+402:"A tenth of a second after the stroke, Pavel’s bloom lights even the gaps. Orbiflow’s pencil took green ink from the starting point.",
+426:"Half a second later the curls have spread. The broad glow is why a seemingly detailed image can have a low edge score.",
+456:"One second after release, the contrast spans are almost identical. Look at the edges of the green stroke. Pavel’s folds are smaller and more of the screen is changing."};
+function choose(attr,initial,fn){
+ const buttons=[...document.querySelectorAll('[data-'+attr+']')];
+ const set=v=>{for(const b of buttons)b.setAttribute('aria-pressed',b.dataset[attr]===v);fn(v)};
+ for(const b of buttons)b.onclick=()=>set(b.dataset[attr]);
+ set(initial)
+}
+function photo(id,src,alt){const img=document.getElementById(id);img.src=img.parentNode.href=src+'.webp';img.alt=alt}
+choose('t','456',t=>{
+ const when=t<360?t/60+' s from launch':(t-396)/60+' s after the stroke';
+ for(const who of ['jets','pavel'])photo(who,who+'-'+t,(who==='jets'?'Orbiflow Jets':'Pavel')+' at '+when);
+ document.getElementById('read').textContent=text[t];
+ const metrics=[['Change in 100 ms',3,50],['Edges in lit areas',1,10],['Contrast span',2,255]];
+ document.getElementById('stats').innerHTML=metrics.map(([name,i,scale])=>'<div class="stat"><h4>'+name+'</h4>'+data[t].map((values,k)=>{
+ const value=values[i],label=i===2?value:value.toFixed(1)+'%';
+ return '<div class="reading '+(k?'pv':'')+'"><output aria-label="'+(k?'Pavel':'Orbiflow')+' '+name+'">'+label+'</output><i style="width:'+Math.min(100,100*value/scale)*.72+'%"></i></div>'
+ }).join('')+'</div>').join('')
+});
+choose('c','1',k=>{
+ const [file,copy]=[
+ ['pavel-456','Default. Small ridges run along the plume. 28.4% of the image changes over the next 100 ms.'],
+ ['no-curl','Curl off. With the same inputs and lights, those ridges largely disappear. The edge score falls from 8.3% to 1.9%.'],
+ ['no-light','Lighting off. The dye still curls, but the contrast span drops from 213 to 73. The changing area also shrinks from 28.4% to 14.3%.']
+ ][k];photo('control',file,copy);document.getElementById('ctext').textContent=copy
+});
+choose('e','a',k=>{
+ const copy={o:'Base curl 6, jet speed 28. The long green ribbon has smooth sides. Edge score 3.15%.',a:'Base curl 12, jet speed 28. The ribbon grows scalloped edges. The edge score rises to 5.34%, with the same contrast span of 212.',b:'Base curl 24, jet speed 28. The streams spread into broader, irregular patches. Edge score 5.69%. This also activates extra small-scale forcing.',h:'Base curl 6, jet speed 36. The jets reach farther early on. At six seconds the edge score is 3.02%, near the original 3.15%.'}[k];
+ photo('trial','tune-'+k,copy);document.getElementById('etext').textContent=copy
+});
+</script></body></html>

@@ -21828,3 +21828,16 @@ Vladimir Bulatov's 78c6bde1 is in b899eaa4. The PR simplifies the hyperbolic dye
 - Principle 11. 509 focused Node checks on M5 and seven affected Chromium sections, rerunning failed cases after repair. No full gate, physical phone or iPad, or Safari in this batch.
 
 **Waiting for his look** · [Orbiflow](https://yaroslavvb.github.io/orbiflow/) · [default half-plane](https://yaroslavvb.github.io/orbiflow/#k=*iii&chart=uhp&print=jets)
+
+## Wed 16 Dec 2026 · [My Turbulence vs Pavel’s](https://spacesheep.dev/@yaroslavvb/my-turbulence-vs-pavels) · Hub #351
+
+> Compare rendering with no symmetry in https://yaroslavvb.github.io/orbiflow/#k=.&print=jets&visc=0 to https://paveldogreat.github.io/WebGL-Fluid-Simulation/ . I kind of like the pavel's approach: The rendering was crisp and dynamic. Give a report which compares the difference between my turbulence and his. Maybe give some optional suggestions on what I can do to make it look more like his. I kind of like the speed, the crispness, and the contrast that his is showing.
+> I mean my turbulence vs Pavel's
+
+- Principle 0. Compared launch, decay, the same 36-step brush gesture, three seeds for Pavel, lighting off, curl off, and isolated OrbiFlow trials. The [interactive study](https://yaroslavvb.github.io/orbiflow/reports/turbulence/) gives the method and source links. Doubling base curl from 6 to 12 kept the ribbons while adding folds on the plain surface.
+- Principles 1 and 2. All 13 comparison controls exercised at laptop and Pixel 10 widths in guarded Chromium.
+- Principle 7. Left production turbulence settings alone. All trials used the earlier 1e71fae release with 60 fixed steps per second.
+- Principle 10. Measured visible change, edge density and contrast on display pixels before encoding. No physical velocity, device frame rate or solver accuracy inferred.
+- Principle 11. M5 Chrome for Testing only. No Safari, physical Pixel or iPad.
+
+**Waiting for his look** · [Compare the frames](https://spacesheep.dev/@yaroslavvb/my-turbulence-vs-pavels)
