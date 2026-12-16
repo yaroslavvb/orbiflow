@@ -18,7 +18,10 @@ test('a path is made of anything: the pace within its bounds and never 0, the di
   assert.deepEqual(normPath({ rate: '1.456', dir: '0' }), { rate: 1.46, dir: 0 });
   assert.deepEqual(normPath({ rate: 2, dir: 'HORO' }), { rate: 2, dir: 'horo' });
   assert.deepEqual(normPath({ rate: -4, dir: 'orbit.3' }), { rate: -4, dir: 'orbit.3' });
-  assert.deepEqual(parseWayDir('orbit.3'), { kind: 'orbit', param: 3, token: 'orbit.3' });
+  assert.deepEqual(parseWayDir('orbit.3'), { kind: 'orbit', param: 3, index: null, token: 'orbit.3' });
+  assert.deepEqual(parseWayDir('orbit.4.1'), { kind: 'orbit', param: 4, index: 1, token: 'orbit.4.1' });
+  assert.deepEqual(parseWayDir('mirror.2'), { kind: 'mirror', param: 2, index: null, token: 'mirror.2' });
+  assert.deepEqual(parseWayDir('handle.0'), { kind: 'handle', param: 0, index: null, token: 'handle.0' });
   assert.ok(isOwnPath(PATH0) && isOwnPath(normPath({})) && !isOwnPath(normPath({ rate: -1 })) && !isOwnPath(normPath({ dir: 0 })) && !isOwnPath(normPath({ dir: 'horo' })));
 });
 
@@ -27,7 +30,7 @@ test('the address says a path only where it is not the page\'s own, and reads ba
   assert.deepEqual(pathTokens(normPath({ rate: 1.5 })), ['rate=1.5']);
   assert.deepEqual(pathTokens(normPath({ dir: 0 })), ['dir=0']);
   assert.deepEqual(pathTokens(normPath({ dir: 'horo' })), ['dir=horo']);
-  for (const p of [{ rate: -2, dir: 40 }, { rate: 0.25, dir: null }, { rate: 1, dir: 359 }, { rate: 3.33, dir: 0 }, { rate: 16, dir: null }, { rate: -11.31, dir: 90 }, { rate: 4, dir: 'horo' }, { rate: -2, dir: 'orbit.3' }, { rate: 1, dir: 'mirror' }]) {
+  for (const p of [{ rate: -2, dir: 40 }, { rate: 0.25, dir: null }, { rate: 0.5, dir: 'orbit.3' }, { rate: 1, dir: 359 }, { rate: 3.33, dir: 0 }, { rate: 16, dir: null }, { rate: -11.31, dir: 90 }, { rate: 4, dir: 'horo' }, { rate: -2, dir: 'orbit.4.1' }, { rate: 1, dir: 'mirror.2' }, { rate: 1, dir: 'handle.0' }]) {
     const q = new URLSearchParams(pathTokens(normPath(p)).join('&'));
     assert.deepEqual(pathOf((k) => q.get(k)), normPath(p));
   }
@@ -45,8 +48,12 @@ test('the pace slider: a quarter to sixteen times, the page\'s own held at nough
   assert.equal(rateOfSlider(0.05), 1);
   assert.equal(rateOfSlider(-0.05), 1);
   assert.notEqual(rateOfSlider(0.1), 1);
-  // Snaps at ×1 (u=0), ×4 (u=1), and ×8 (u=1.5): his note of Mon 14 Dec 2026, 21:59
-  assert.deepEqual([...RATE_DETENTS], [1, 4, 8]);
+  // Snaps at ×½ (u=-0.5), ×1 (u=0), ×4 (u=1), and ×8 (u=1.5): his notes of Mon 14 Dec 21:59 & Wed 16 Dec 10:34
+  assert.deepEqual([...RATE_DETENTS], [0.5, 1, 4, 8]);
+  assert.equal(rateOfSlider(-0.55), 0.5);
+  assert.equal(rateOfSlider(-0.45), 0.5);
+  assert.notEqual(rateOfSlider(-0.6), 0.5);
+  assert.notEqual(rateOfSlider(-0.4), 0.5);
   assert.equal(rateOfSlider(0.95), 4);
   assert.equal(rateOfSlider(1.05), 4);
   assert.notEqual(rateOfSlider(0.9), 4);

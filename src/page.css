@@ -1127,7 +1127,14 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 
 /* Play's path popover (path-pop.js) */
 #go2 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-.path-pop { position: fixed; z-index: 40; box-sizing: border-box; width: min(336px, calc(100vw - 16px)); padding: 12px 14px 10px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); color: var(--ink); box-shadow: 0 10px 32px rgba(0,0,0,0.22); font-size: 14.5px; }
+.path-pop { position: fixed; z-index: 40; box-sizing: border-box; width: min(336px, calc(100vw - 16px)); padding: 10px 14px 10px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); color: var(--ink); box-shadow: 0 10px 32px rgba(0,0,0,0.22); font-size: 14.5px; }
+.path-bar { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin: -4px -6px 0 0; }
+.path-help, .path-shut { width: 28px; height: 28px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.path-help::after, .path-shut::after { inset: -4px; }
+.path-help[aria-expanded="true"] { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.path-tip { margin: 4px 0 4px; padding: 6px 9px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--card); color: var(--muted); font-size: 12px; line-height: 1.35; }
+.path-tip[hidden] { display: none; }
+@media (pointer: coarse) { .path-help, .path-shut { width: 40px; height: 40px; } }
 .path-row { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; }
 .path-lab { flex: none; width: 36px; color: var(--muted); font-size: 13.5px; }
 .path-out { flex: none; width: 50px; min-width: 50px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13.5px; }

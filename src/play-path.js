@@ -5,9 +5,9 @@ export const PATH = { min: 0.25, max: 16, detent: 0.07, hold: 500 };
 export const PATH0 = Object.freeze({ rate: 1, dir: null });
 
 const r2 = (x) => Math.round(x * 100) / 100;
-const NAMED_DIR_RE = /^(horo|orbit|mirror|glide|cut|spin|cw|ccw)(?:\.(\d{1,3}))?$/;
+const NAMED_DIR_RE = /^(horo|orbit|mirror|glide|cut|handle|spin|cw|ccw)(?:\.(\d{1,3}))?(?:\.(\d{1,3}))?$/;
 
-/** Parse a `dir` value into `{ kind: 'deg', deg, token }` or `{ kind, param, token }`, or null when unset/invalid. */
+/** Parse a `dir` value into `{ kind: 'deg', deg, token }` or `{ kind, param, index, token }`, or null when unset/invalid. */
 export function parseWayDir(dir) {
   if (dir === null || dir === undefined) return null;
   if (typeof dir === 'number') {
@@ -25,7 +25,9 @@ export function parseWayDir(dir) {
   const m = NAMED_DIR_RE.exec(s);
   if (!m) return null;
   const param = m[2] !== undefined ? Number(m[2]) : null;
-  return { kind: m[1], param, token: param !== null ? `${m[1]}.${param}` : m[1] };
+  const index = m[3] !== undefined ? Number(m[3]) : null;
+  const token = index !== null ? `${m[1]}.${param}.${index}` : param !== null ? `${m[1]}.${param}` : m[1];
+  return { kind: m[1], param, index, token };
 }
 
 /** Any input made a path: the pace within its bounds, never 0; the direction a whole degree in [0, 360), a named trajectory token, or null. */
@@ -58,8 +60,8 @@ export const pathOf = (get) => normPath({ rate: get('rate'), dir: get('dir') });
  * 1, and an address's rate= means what it meant); its track goes on from there to 2.
  */
 export const RATE_SLIDER = Object.freeze({ min: Math.log2(PATH.min) / 2, max: Math.log2(PATH.max) / 2 });
-/** Paces the slider snaps to and marks with clickable ticks below (his note of Mon 14 Dec 2026, 21:59). */
-export const RATE_DETENTS = Object.freeze([1, 4, 8]);
+/** Paces the slider snaps to and marks with clickable ticks below (his notes of Mon 14 Dec 21:59 & Wed 16 Dec 10:34). */
+export const RATE_DETENTS = Object.freeze([0.5, 1, 4, 8]);
 export const sliderOfRate = (rate) => Math.min(RATE_SLIDER.max, Math.max(RATE_SLIDER.min, Math.log2(Math.abs(rate) || 1) / 2));
 export function rateOfSlider(x) {
   const u = Math.min(RATE_SLIDER.max, Math.max(RATE_SLIDER.min, Number(x) || 0));

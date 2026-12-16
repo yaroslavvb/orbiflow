@@ -765,12 +765,18 @@ export function createCatalogAndBook(deps) {
   };
 }
 
-export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL }) {
+export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null }) {
   function shareLink() {
     const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1' && w !== 'paused=1' && !w.startsWith('time='));
     parts.push('play=1');
     return (framed ? FULL : location.origin + location.pathname) + '#' + parts.join('&');
   }
+  let pathOverlayOn = false;
+  const clearOverlay = () => {
+    if (!pathOverlayOn) return;
+    pathOverlayOn = false;
+    if (overlay && typeof overlay.hide === 'function') overlay.hide();
+  };
   const pathPop = createPathPop({
     pop: $('path-pop'), key: $('go2'),
     getPath: () => playCtrl.getPath(),
@@ -779,12 +785,24 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL }
     ticks: () => playCtrl.pathTicks(),
     lineTicks: () => (typeof playCtrl.pathLineTicks === 'function' ? playCtrl.pathLineTicks() : []),
     ways: () => (typeof playCtrl.pathWays === 'function' ? playCtrl.pathWays() : []),
+    dialState: () => (typeof playCtrl.pathDial === 'function' ? playCtrl.pathDial() : null),
     ownDir: () => {
       if (typeof playCtrl.ownDir === 'function') return playCtrl.ownDir();
       const l = playCtrl.goLine();
       return l && l.t ? Math.round(((Math.atan2(l.t[1], l.t[0]) * 180) / Math.PI + 360) % 360) : null;
     },
     activeDir: () => (typeof playCtrl.activeDir === 'function' ? playCtrl.activeDir() : null),
+    onWayHover: (wayId) => {
+      if (wayId === null || wayId === undefined || wayId === '') { clearOverlay(); return; }
+      const M = typeof playCtrl.wayMatrix === 'function' ? playCtrl.wayMatrix(wayId, typeof getBase === 'function' ? getBase() : null) : null;
+      if (M && overlay && typeof overlay.show === 'function') {
+        pathOverlayOn = true;
+        overlay.show(M);
+      } else {
+        clearOverlay();
+      }
+    },
+    onClose: clearOverlay,
   });
   const key = $('go2');
   if (key) {
@@ -831,10 +849,12 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL }
     key.addEventListener('click', (ev) => {
       clearTimeout(clearHeldTimer);
       if (heldOpen) { clearHeld(); ev.preventDefault(); return; }
+      const wasPopOpen = pathPop.isOpen();
       const isPlaying = () => !!playCtrl.getPlay() || playCtrl.isOn();
       const wasPlaying = isPlaying();
       playCtrl.toggleByHand();
       const nowPlaying = isPlaying();
+      if (wasPopOpen) pathPop.close(false);
       if (!wasPlaying && !nowPlaying) {
         let sig = '';
         try {

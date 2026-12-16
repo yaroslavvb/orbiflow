@@ -324,6 +324,7 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
     'unfold-probe.js': 'polls a GPU fence for seam samples from an already drawn Unfold frame',
     'ahead.js': 'gives the frames out', 'gl3.js': 'the figure, a stage of the page\'s own loop',
     'famous.js': 'moves boards that are drawn', 'slide.js': 'moves pictures that are drawn', 'guesthelp.js': 'fades a line of words',
+    'path-pop.js': 'updates the Play dialog dial SVG dots and orbit arrow while open without drawing the pattern',
     'vendor/folding/timeline.js': 'the frames that unfoldview.js gives it', 'vendor/zipper/render3d.js': 'setTurn: the stage is told whose turn it is',
     'vendor/zipper/stage.js': 'glides that the page plays itself (zipview.js, animatePhase)',
     'canvas-probe.js': 'reads 32 px of a picture some frames after it was drawn, for the meter',

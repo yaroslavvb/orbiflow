@@ -277,5 +277,6 @@ export const FILES = [
   'scrolls/clocks-kagome-smooth-and-disc-zoom.mjs',
   'pane/the-band-hyperbolic-strip.mjs',
   'fluid/safari-532-and-riemann-632-smooth.mjs',
+  'motion/play-dialog-polish.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

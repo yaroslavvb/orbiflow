@@ -31,7 +31,7 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     //  a copy-link/other-way/own button or head; since Sun 6 Dec / Mon 14 Dec n-1206-184125, it also shows named surface
     //  ways beside the dial.)
     const goneKeys = await P.evaluate(() => ['path-rev', 'path-copy', 'path-link', 'path-own'].filter((id) => document.getElementById(id)).join(' '));
-    ok(s.dirShown && s.dialShown && /^Pace×1 ×1×4×8/.test(s.words) && Array.isArray(s.ways) && s.ways.some((w) => w.id === 'orbit.3') && goneKeys === '' && s.ticks.length >= 6 && s.ticks.every((t) => s.ticks.some((u) => Math.abs(((u - t - 180 + 540) % 360) - 180) <= 1)) && s.focus === 'path-rate', 'on a wallpaper it has the pace, clickable ×1/×4/×8 ticks below it, the dial of canonical & closed directions, and the surface\'s named ways, with no dead chrome', `(${s.ticks.length} directions: ${s.ticks.join(' ')}; ways: ${(s.ways || []).map((w) => w.label).join(',')}; its words "${s.words}"; still there: ${goneKeys || 'none'})`);
+    ok(s.dirShown && s.dialShown && /^Pace×1 ×½×1×4×8/.test(s.words) && Array.isArray(s.ways) && s.ways.some((w) => w.id === 'orbit.3' || String(w.id || '').startsWith('orbit.3.')) && goneKeys === '' && s.ticks.length >= 6 && s.ticks.every((t) => s.ticks.some((u) => Math.abs(((u - t - 180 + 540) % 360) - 180) <= 1)) && s.focus === 'path-rate', 'on a wallpaper it has the pace, clickable ×½/×1/×4/×8 ticks below it, the dial of canonical & closed directions, and the surface\'s named ways, with no dead chrome', `(${s.ticks.length} directions: ${s.ticks.join(' ')}; ways: ${(s.ways || []).map((w) => w.label).join(',')}; its words "${s.words}"; still there: ${goneKeys || 'none'})`);
     // -- the pace
     await slide(P, 0.5);
     s = await P.evaluate(P0);
@@ -91,7 +91,9 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     s = await P.evaluate(P0);
     ok(s.open && s.play, 'the right button on the key opens it too, without stopping Play');
     await P.mouse.click(640, 600); await waitFrames(P, 2);
-    ok(!(await P.evaluate(P0)).open, 'a press outside shuts it');
+    ok((await P.evaluate(P0)).open, 'a press outside keeps it open so the pattern stays interactive');
+    await P.click('#path-close'); await waitFrames(P, 2);
+    ok(!(await P.evaluate(P0)).open, 'the dismiss button shuts it');
     // -- another surface starts with the page's own
     await P.evaluate(() => { window.orbiflow.goOn(false); window.orbiflow.path.set({ rate: 3, dir: 90 }); });
     await P.fill('#custom-in', '442'); await P.keyboard.press('Enter'); await rest(P);
@@ -109,7 +111,7 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
       await P.evaluate(() => { window.orbiflow.path.set({ rate: -2 }); window.orbiflow.goOn(true); }); await waitFrames(P, 30);
       const b = await P.evaluate(P0), v1 = await view(P);
       const moved = v0.some((x, i) => Math.abs(x - v1[i]) > 1e-6) || what === 'the half-plane';
-      ok(s.open && /^Pace×1 ×1×4×8/.test(s.words) && s.dirShown === dir && s.dialShown === dial && Array.isArray(s.ways) && s.ways.length >= 2 && s.can.reverse === way && b.play && b.play.kind === 'go' && moved && /rate=-2/.test(b.addr), `${what}: the pace with ×1/×4/×8 ticks, view dial & named ways; Play runs with the path, a pace below nought${way ? ' the other way' : ' too'}`, `(${JSON.stringify({ can: s.can, dirShown: s.dirShown, dialShown: s.dialShown, ways: (s.ways || []).map((w) => w.id) })})`);
+      ok(s.open && /^Pace×1 ×½×1×4×8/.test(s.words) && s.dirShown === dir && s.dialShown === dial && Array.isArray(s.ways) && s.ways.length >= 2 && s.can.reverse === way && b.play && b.play.kind === 'go' && moved && /rate=-2/.test(b.addr), `${what}: the pace with ×½/×1/×4/×8 ticks, view dial & named ways; Play runs with the path, a pace below nought${way ? ' the other way' : ' too'}`, `(${JSON.stringify({ can: s.can, dirShown: s.dirShown, dialShown: s.dialShown, ways: (s.ways || []).map((w) => w.id) })})`);
       await xc.close();
     }
     // (the disc: the other way is the same line backwards)
@@ -136,10 +138,10 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 700, id: 1 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await waitFrames(P, 3);
-    ok(!(await P.evaluate(P0)).open, 'a tap outside shuts it');
+    ok((await P.evaluate(P0)).open, 'a tap outside keeps it open on a phone');
     await P.tap('#go2'); await waitFrames(P, 3);
     const t = await P.evaluate(P0);
-    ok(!t.open && t.play && t.play.kind === 'go', 'and a tap on the key is Play, as before');
+    ok(!t.open && t.play && t.play.kind === 'go', 'and a tap on the Play key closes it and starts Play');
     await xc.close();
   }
 }, 8);

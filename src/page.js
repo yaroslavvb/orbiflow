@@ -2573,7 +2573,7 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 }) : null;
 
 sigFieldCtrl = installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot, page });
-const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL });
+const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase });
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });
 
 function theme() {

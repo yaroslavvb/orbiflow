@@ -214,19 +214,24 @@ test('n-1214-161411 / n-1214-221857: 23∞ horocycle glides along infinity endle
 
 test('Principle 0 & 1 sweep: every surface category and chart offers valid non-dead paths and runs continuously', () => {
   const cases = [
-    ['*2233', { chartKind: 'disc' }, ['mirror', 'orbit.3', 'orbit.2']],
-    ['*2233', { chartKind: 'uhp' }, ['horo', 'mirror', 'orbit.3']],
+    ['*2233', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'cut', 'orbit.3.0', 'orbit.3.1', 'orbit.2.0', 'orbit.2.1']],
+    ['*2233', { chartKind: 'uhp' }, ['horo', 'mirror.0', 'orbit.3.0']],
+    ['*2223', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'cut', 'orbit.3', 'orbit.2.0', 'orbit.2.1', 'orbit.2.2']],
+    ['*642', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'orbit.6', 'orbit.4', 'orbit.2']],
+    ['23*', { chartKind: 'disc' }, ['mirror', 'glide', 'orbit.3', 'orbit.2']],
     ['23i', { chartKind: 'disc' }, ['horo', 'orbit.3', 'orbit.2']],
-    ['3333', { chartKind: 'klein' }, ['orbit.3']],
-    ['oo', { chartKind: 'disc' }, ['cut']],
-    ['22f', { chartKind: 'disc' }, ['cut', 'orbit.2']],
-    ['442', { euclidChart: 'plane' }, ['orbit.4', 'orbit.2']],
-    ['442', { euclidChart: 'riemann' }, ['spin', 'orbit.4', 'orbit.2']],
-    ['*632', { euclidChart: 'plane' }, ['mirror', 'orbit.6', 'orbit.3', 'orbit.2']],
-    ['4*2', { euclidChart: 'plane' }, ['mirror', 'glide', 'orbit.4', 'orbit.2']],
-    ['*532', { sphereChart: 'globe' }, ['orbit.5', 'orbit.3', 'orbit.2', 'mirror', 'spin']],
-    ['*532', { sphereChart: 'peirce' }, ['orbit.5', 'orbit.3', 'orbit.2', 'mirror']],
-    ['223', { sphereChart: 'lambert' }, ['orbit.3', 'orbit.2', 'spin']],
+    ['3333', { chartKind: 'klein' }, ['orbit.3.0', 'orbit.3.1', 'orbit.3.2', 'orbit.3.3']],
+    ['2223', { chartKind: 'disc' }, ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'orbit.2.2']],
+    ['oo', { chartKind: 'disc' }, ['cut.0', 'cut.1', 'handle.0', 'handle.1', 'handle.2', 'handle.3']],
+    ['22f', { chartKind: 'disc' }, ['cut', 'orbit.2.0', 'orbit.2.1']],
+    ['442', { euclidChart: 'plane' }, ['orbit.4.0', 'orbit.4.1', 'orbit.2']],
+    ['442', { euclidChart: 'riemann' }, ['spin', 'orbit.4.0', 'orbit.4.1', 'orbit.2']],
+    ['632', { euclidChart: 'plane' }, ['orbit.6', 'orbit.3', 'orbit.2']],
+    ['*632', { euclidChart: 'plane' }, ['mirror.0', 'mirror.1', 'mirror.2', 'orbit.6', 'orbit.3', 'orbit.2']],
+    ['4*2', { euclidChart: 'plane' }, ['mirror', 'glide.0', 'glide.1', 'orbit.4', 'orbit.2']],
+    ['*532', { sphereChart: 'globe' }, ['orbit.5', 'orbit.3', 'orbit.2', 'mirror.0', 'mirror.1', 'mirror.2', 'spin']],
+    ['*532', { sphereChart: 'peirce' }, ['orbit.5', 'orbit.3', 'orbit.2', 'mirror.0', 'mirror.1', 'mirror.2']],
+    ['223', { sphereChart: 'lambert' }, ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'spin']],
     ['*', { sphereChart: 'projdisc' }, ['mirror', 'spin']],
     ['6.', { euclidChart: 'plane' }, ['ccw', 'cw']],
     ['6.', { euclidChart: 'riemann' }, ['ccw', 'cw']],
@@ -421,4 +426,92 @@ test('Principle 2: mouse, touch, and pen long-press on #go2 open #path-pop ident
       assert.equal(toggles, 1, 'next tap starts Play cleanly');
     }
   }
+});
+
+test('n-1216-095316 / n-1216-102009 / n-1216-110550: *2223, *642, 23*, 3333, 442, 632, *532 switch ways distinctly both stopped and running, and return valid tcOverlay matrices', async () => {
+  const { describeIso } = await import('../src/tc-group.js');
+  const sigs = [
+    ['*2223', { chartKind: 'disc' }, 'H'],
+    ['*642', { chartKind: 'disc' }, 'H'],
+    ['23*', { chartKind: 'disc' }, 'H'],
+    ['3333', { chartKind: 'disc' }, 'H'],
+    ['442', { euclidChart: 'plane' }, 'E'],
+    ['632', { euclidChart: 'plane' }, 'E'],
+    ['*532', { sphereChart: 'globe' }, 'S'],
+  ];
+
+  for (const [sig, opts, kind] of sigs) {
+    const rig = makeRig(sig, opts);
+    const ways = rig.ctrl.pathWays().filter((w) => w.id !== null);
+    assert.ok(ways.length >= 3, `${sig} lists multiple generators (${ways.map((w) => w.id).join(', ')})`);
+
+    // Every listed way has a valid generator matrix (except Spin which is view-centered)
+    for (const w of ways) {
+      if (w.id === 'spin') continue;
+      const M = rig.ctrl.wayMatrix(w.id);
+      assert.ok(Array.isArray(M) && M.length === 9, `${sig} ${w.id} yields 3x3 matrix for tcOverlay`);
+      const desc = describeIso(kind, M);
+      assert.notEqual(desc.type, 'identity', `${sig} ${w.id} matrix is non-identity (${desc.type})`);
+    }
+
+    // Switching across EVERY generator while Play is running updates the active trajectory immediately without sticking
+    assert.equal(rig.ctrl.setPath({ rate: 2, dir: ways[0].id }, true), true);
+    assert.equal(rig.ctrl.goOn(true), true);
+    let t = 0;
+    const seenMotion = [];
+    for (const w of ways) {
+      rig.ctrl.setPath({ rate: 2, dir: w.id }, true);
+      t += 16.67;
+      assert.equal(rig.ctrl.stepPlay(t, 16.67), true, `${sig} switched running Play to ${w.id}`);
+      t += 16.67;
+      assert.equal(rig.ctrl.stepPlay(t, 16.67), true, `${sig} second frame in ${w.id}`);
+      const s = rig.ctrl.playSummary();
+      assert.equal(s.resync, false, `${sig} ${w.id} applied immediately`);
+      seenMotion.push({
+        id: w.id,
+        orbit: s.orbit,
+        spin: s.spin,
+        p: s.p,
+        orbitAt: s.orbitAt,
+        axis: s.axis,
+        dirDeg: s.dirDeg,
+        F: s.F,
+      });
+    }
+    rig.ctrl.stopPlay();
+
+    // Specifically verify *2223 distinguishes Mirror A..D, Cut, Orbit 3, Orbit 2 #1..3
+    if (sig === '*2223') {
+      const labels = ways.map((w) => w.label);
+      for (const need of ['Mirror A', 'Mirror B', 'Mirror C', 'Mirror D', 'Cut', 'Orbit 3', 'Orbit 2 #1', 'Orbit 2 #2', 'Orbit 2 #3']) {
+        assert.ok(labels.includes(need), `*2223 includes "${need}" in [${labels.join(', ')}]`);
+      }
+      const o3 = seenMotion.find((x) => x.id === 'orbit.3');
+      const o20 = seenMotion.find((x) => x.id === 'orbit.2.0');
+      const o21 = seenMotion.find((x) => x.id === 'orbit.2.1');
+      assert.ok(o3.orbit && o20.orbit && o21.orbit, '*2223 Orbit 3 and Orbit 2 #1/#2 all run in orbit mode');
+      const distP = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      assert.ok(distP(o3.p, o20.p) > 0.05, 'Orbit 3 and Orbit 2 orbit distinct centers');
+      assert.ok(distP(o20.p, o21.p) > 0.05, 'Orbit 2 #1 and Orbit 2 #2 orbit distinct 2-fold centers');
+      const mA = seenMotion.find((x) => x.id === 'mirror.0');
+      const mB = seenMotion.find((x) => x.id === 'mirror.1');
+      const cut = seenMotion.find((x) => x.id === 'cut');
+      assert.ok(!mA.orbit && !mB.orbit && !cut.orbit && mA.F && mB.F && cut.F, 'Mirror A, Mirror B, Cut run along geodesics');
+      assert.ok(Math.abs(mA.dirDeg - mB.dirDeg) > 5, `Mirror A (${mA.dirDeg}) and Mirror B (${mB.dirDeg}) have distinct directions`);
+    }
+  }
+
+  // 442 pathDial() produces continuous floating-point tickPoints and continuous orbitDeg while Play is orbiting
+  const r442 = makeRig('442', { euclidChart: 'plane' });
+  r442.ctrl.setPath({ rate: 2, dir: 'orbit.2' }, true);
+  r442.ctrl.goOn(true);
+  const d0 = r442.ctrl.pathDial();
+  let tt = 0;
+  for (let i = 0; i < 30; i++) { tt += 16.67; r442.ctrl.stepPlay(tt, 16.67); }
+  const d1 = r442.ctrl.pathDial();
+  assert.ok(d1.orbitDeg < d0.orbitDeg - 1, `442 orbitDeg advances smoothly (${d0.orbitDeg.toFixed(2)} -> ${d1.orbitDeg.toFixed(2)})`);
+  const a0 = d0.tickPoints.map((p) => p.angle);
+  const a1 = d1.tickPoints.map((p) => p.angle);
+  assert.ok(a0.length > 0 && a0.some((v, i) => Math.abs(v - a1[i]) > 1), '442 tickPoints angles update continuously');
+  r442.ctrl.stopPlay();
 });

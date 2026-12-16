@@ -42,6 +42,7 @@ import {
   refreshView,
   restand,
   cutsOf,
+  featuresOf,
   cuspDepth,
   CUSP_DEPTH_MAX,
   CUSP_DEPTH_MAX_UHP,
@@ -56,6 +57,9 @@ import { weave, linesOf, cuspReach } from './weave.js';
 import { marked } from './marks.js';
 import { rosetteOfKey, ROSETTE_CELL, modelOfEuclid } from './euclidean.js';
 import { modelOf as modelOfFlat } from './flat.js';
+import { baseFluidDomain, picToDomMatrix } from './fluid-domain.js';
+import { tcGroup } from './tc-kernel.js';
+import { describeIso, invIso, mul3 } from './tc-group.js';
 
 export const PLAY = {
   REACH_PX: 26,
@@ -619,6 +623,36 @@ export function createPlayController(deps) {
   let path = PATH0;
   const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
   const CANONICAL_4 = [0, 90, 180, 270];
+  let tcMemo = { key: '', base: null, grp: null };
+  function getTcBase(m, customBase = null) {
+    if (customBase) {
+      let grp = null;
+      try { grp = tcGroup(customBase); } catch { grp = null; }
+      return { base: customBase, grp };
+    }
+    if (!m || m.kind === 'B') return { base: null, grp: null };
+    const key = encode(m);
+    if (tcMemo.key !== key) {
+      let base = null, grp = null;
+      try { base = baseFluidDomain(m); grp = base ? tcGroup(base) : null; } catch { base = null; grp = null; }
+      tcMemo = { key, base, grp };
+    }
+    return tcMemo;
+  }
+  function toPicIso(m, P, M) {
+    if (!P || !M) return null;
+    if (m.kind === 'H') { const Mi = inv(P.M); return tidy(mul(Mi, mul(M, P.M))); }
+    if (m.kind === 'E') { const V = invIso('E', P.Vi); return mul3(V, mul3(M, P.Vi)); }
+    if (m.kind === 'S') { const Vi = invIso('S', P.view); return mul3(P.view, mul3(M, Vi)); }
+    return null;
+  }
+  function toDomIso(m, P, M) {
+    if (!P || !M) return null;
+    if (m.kind === 'H') return tidy(mul(P.M, mul(M, inv(P.M))));
+    if (m.kind === 'E') return mul3(P.Vi, mul3(M, invIso('E', P.Vi)));
+    if (m.kind === 'S') return mul3(invIso('S', P.view), mul3(M, P.view));
+    return null;
+  }
   const pathCtx = (withDirs = true) => {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return { kind: 'B' };
@@ -689,117 +723,505 @@ export function createPlayController(deps) {
     }
     return out;
   }
-  function pathLineTicks() {
-    const m = deps.page.view.m;
-    if (!m || m.kind === 'B') return [];
+  const dirAngle = (d) => ((Math.atan2(d.t[1], d.t[0]) * 180) / Math.PI + 360) % 360;
+  let dialCache = { key: '', dirs: null, lineTicks: [], ticks: [], tickPoints: [] };
+  function computeDialData(m) {
+    if (!m || m.kind === 'B') return { lineTicks: [], ticks: [], tickPoints: [] };
+    const key = `${playViewKey(m)}|${playPoseSig(m)}`;
+    if (dialCache.key === key) return dialCache;
+    let lineTicks = [], ticks = [], tickPoints = [];
     if (m.kind === 'H') {
-      if (deps.page.view.chartKind === 'band') return [0, 180];
-      return isHalfPlane(deps.page.view.chartKind) ? [] : dirTicks(hypLineDirs(m));
-    }
-    if (m.kind === 'E') {
-      if (deps.isRosette(m)) return [];
-      if (deps.isFrieze(m)) return [0, 180];
-      return dirTicks(pathDirs());
-    }
-    return [];
-  }
-  function pathTicks() {
-    const m = deps.page.view.m;
-    if (!m || m.kind === 'B') return [];
-    if (m.kind === 'H') {
-      if (deps.page.view.chartKind === 'band') return [0, 180];
-      if (isHalfPlane(deps.page.view.chartKind)) return CANONICAL_4.slice();
-      return [...new Set([...CANONICAL_8, ...dirTicks(hypLineDirs(m))])].sort((a, b) => a - b);
-    }
-    if (m.kind === 'E') {
+      if (deps.page.view.chartKind === 'band') {
+        ticks = [0, 180]; lineTicks = [0, 180];
+        tickPoints = [{ deg: 0, angle: 0, line: true }, { deg: 180, angle: 180, line: true }];
+      } else if (isHalfPlane(deps.page.view.chartKind)) {
+        ticks = CANONICAL_4.slice();
+        tickPoints = ticks.map((deg) => ({ deg, angle: deg, line: false }));
+      } else {
+        const dirs = hypLineDirs(m);
+        const byDeg = new Map();
+        for (const d of dirs) {
+          const ang = dirAngle(d), deg = Math.round(ang) % 360;
+          if (!byDeg.has(deg)) byDeg.set(deg, ang);
+        }
+        lineTicks = [...byDeg.keys()].sort((a, b) => a - b);
+        ticks = [...new Set([...CANONICAL_8, ...lineTicks])].sort((a, b) => a - b);
+        tickPoints = ticks.map((deg) => ({ deg, angle: byDeg.has(deg) ? byDeg.get(deg) : deg, line: byDeg.has(deg) }));
+      }
+    } else if (m.kind === 'E') {
       if (deps.isRosette(m)) {
-        return typeof deps.activeEuclidChart === 'function' && deps.activeEuclidChart() === 'riemann' ? CANONICAL_8.slice() : [];
+        const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane';
+        ticks = ec === 'riemann' ? CANONICAL_8.slice() : [];
+        tickPoints = ticks.map((deg) => ({ deg, angle: deg, line: false }));
+      } else if (deps.isFrieze(m)) {
+        ticks = [0, 180]; lineTicks = [0, 180];
+        tickPoints = [{ deg: 0, angle: 0, line: true }, { deg: 180, angle: 180, line: true }];
+      } else {
+        const dirs = pathDirs();
+        const byDeg = new Map();
+        for (const d of dirs) {
+          const ang = dirAngle(d), deg = Math.round(ang) % 360;
+          if (!byDeg.has(deg)) byDeg.set(deg, ang);
+        }
+        lineTicks = [...byDeg.keys()].sort((a, b) => a - b);
+        ticks = lineTicks.slice();
+        tickPoints = ticks.map((deg) => ({ deg, angle: byDeg.get(deg), line: true }));
       }
-      if (deps.isFrieze(m)) return [0, 180];
-      return dirTicks(pathDirs());
+    } else if (m.kind === 'S') {
+      ticks = CANONICAL_8.slice();
+      tickPoints = ticks.map((deg) => ({ deg, angle: deg, line: false }));
     }
-    if (m.kind === 'S') return CANONICAL_8.slice();
-    return [];
+    dialCache = { key, lineTicks, ticks, tickPoints };
+    return dialCache;
   }
-  function coneOrdersIn(m, sc) {
-    const ords = new Set();
-    if (m.kind === 'H') {
-      for (const n of m.st.orders || []) if (Number.isFinite(n) && marked(n)) ords.add(n);
-      for (const n of m.st.corners || []) if (Number.isFinite(n) && marked(n)) ords.add(n);
-    } else if (sc && sc.cones) {
-      for (const c of sc.cones) {
-        if (c.port && !c.corner) continue;
-        const n = deps.orderAt(c.f);
-        if (Number.isFinite(n) && marked(n)) ords.add(n);
-      }
-    }
-    return [...ords].sort((a, b) => b - a).slice(0, 3);
-  }
-  function pathWays() {
-    const m = deps.page.view.m;
+  const pathLineTicks = () => computeDialData(deps.page.view.m).lineTicks.slice();
+  const pathTicks = () => computeDialData(deps.page.view.m).ticks.slice();
+
+  function coneFeaturesOf(m) {
     if (!m || m.kind === 'B') return [];
-    const out = [{ id: null, label: 'Auto', title: 'Page’s own path', kind: 'auto' }];
+    const items = [];
+    if (m.kind === 'H') {
+      if (m.st.mirrorDouble === 'poly' || m.st.mirrorDouble === 'half-funnel') {
+        (m.st.corners || []).forEach((ord, k) => { if (marked(ord)) items.push({ source: 'corner', key: k, order: ord }); });
+      } else {
+        (m.st.orders || []).forEach((ord, f) => { if (marked(ord)) items.push({ source: 'cone', key: f, order: ord }); });
+        (m.st.corners || []).forEach((ord, k) => { if (marked(ord)) items.push({ source: 'corner', key: k, order: ord }); });
+      }
+    } else {
+      featuresOf(m).forEach((ft, f) => {
+        if ((ft.kind === 'cone' || ft.kind === 'corner') && marked(ft.order)) items.push({ source: 'cone', key: f, order: ft.order });
+      });
+    }
+    return items;
+  }
+
+  let waysCache = { key: '', list: [], meta: null };
+  function buildOrbifoldWays(m) {
+    if (!m || m.kind === 'B') return { list: [], meta: null };
+    const key = playViewKey(m);
+    if (waysCache.key === key) return waysCache;
+    const { grp } = getTcBase(m);
     const sc = scene(m, 3.6, { cache: false });
-    if (m.kind === 'H') {
-      const uhp = isHalfPlane(deps.page.view.chartKind);
-      if (uhp || cusped(m.st)) out.push({ id: 'horo', label: 'Horocycle', title: 'Glide along cusp horocycle', kind: uhp ? 'line' : 'orbit' });
-      const hasMir = (m.st.B || 0) > (m.st.F || 0) || !!m.st.mirrorDouble || (sc.lines || []).some((l) => l.mirror) || (sc.segs || []).length > 0;
-      if (hasMir) out.push({ id: 'mirror', label: 'Mirror', title: 'Slide along nearest mirror line', kind: 'line' });
-      if (cutsOf(m).length > 0 || (m.st.H || 0) > 0 || (m.st.X || 0) > 0 || funnelled(m.st)) {
-        out.push({ id: 'cut', label: 'Cut', title: 'Slide along cut or handle waist', kind: 'line' });
+    const uhp = m.kind === 'H' && isHalfPlane(deps.page.view.chartKind);
+    const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane';
+    const scChart = typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : 'globe';
+    const isRos = deps.isRosette(m), isFr = m.kind === 'E' && deps.isFrieze(m);
+    const list = [{ id: null, label: 'Auto', title: 'Page’s own path', kind: 'auto' }];
+    const meta = { mirrors: [], orbits: new Map(), cuts: [], handles: [], glides: [], horos: [] };
+
+    const addMirrors = () => {
+      let stdMirrors = grp ? grp.std.filter((g) => g.what.type === 'mirror') : [];
+      if (isFr && ec === 'plane') {
+        stdMirrors = stdMirrors.filter((g) => g.what.axis?.dir && Math.abs(g.what.axis.dir[1]) < 0.25);
       }
-      if (!m.st.elementary) {
-        const W = weaveNow(m);
-        if ((m.st.X || 0) > 0 || (W && W.classes && W.classes.some((c) => c.glide))) {
-          out.push({ id: 'glide', label: 'Glide', title: 'Slide along shortest glide axis', kind: 'line' });
+      if (stdMirrors.length > 0) {
+        meta.mirrors = stdMirrors.map((g) => ({ M: g.M }));
+      } else {
+        const hasFallbackMir = m.kind === 'H'
+          ? ((m.st.B || 0) > (m.st.F || 0) || !!m.st.mirrorDouble || (sc.lines || []).some((l) => l.mirror) || (sc.segs || []).length > 0)
+          : m.kind === 'S'
+            ? (sc.mirrors || []).length > 0
+            : (sc.lines || []).some((l) => l.mirror && (!isFr || ec !== 'plane' || Math.abs((l.t && l.t[1]) || 0) < 0.25));
+        if (hasFallbackMir) meta.mirrors = [{ M: null }];
+      }
+      if (meta.mirrors.length === 1) {
+        const title = m.kind === 'S' ? 'Roll along mirror circle' : (isRos ? 'Roll along mirror meridian' : 'Slide along mirror line');
+        list.push({ id: 'mirror', label: 'Mirror', title, kind: 'line' });
+      } else {
+        meta.mirrors.forEach((_, i) => {
+          const letter = String.fromCharCode(65 + i);
+          const title = m.kind === 'S' ? `Roll along mirror ${letter}` : (isRos ? `Roll along mirror ${letter} meridian` : `Slide along mirror ${letter}`);
+          list.push({ id: `mirror.${i}`, label: `Mirror ${letter}`, title, kind: 'line' });
+        });
+      }
+    };
+
+    const addOrbits = () => {
+      const items = coneFeaturesOf(m);
+      const ordersDesc = [...new Set(items.map((x) => x.order))].sort((a, b) => b - a);
+      for (const ord of ordersDesc) {
+        const group = items.filter((x) => x.order === ord);
+        meta.orbits.set(ord, group);
+        if (group.length === 1) {
+          const id = `orbit.${ord}`;
+          const label = m.kind === 'S' ? `${ord}-fold` : `Orbit ${ord}`;
+          const title = m.kind === 'S' ? `Turn about ${ord}-fold axis` : `Rotate around ${ord}-fold point`;
+          list.push({ id, label, title, kind: 'orbit' });
+        } else {
+          group.forEach((_, idx) => {
+            const id = `orbit.${ord}.${idx}`;
+            const label = m.kind === 'S' ? `${ord}-fold #${idx + 1}` : `Orbit ${ord} #${idx + 1}`;
+            const title = m.kind === 'S' ? `Turn about ${ord}-fold axis #${idx + 1}` : `Rotate around ${ord}-fold point #${idx + 1}`;
+            list.push({ id, label, title, kind: 'orbit' });
+          });
         }
       }
-      for (const n of coneOrdersIn(m, sc)) {
-        out.push({ id: `orbit.${n}`, label: `Orbit ${n}`, title: `Rotate around nearest ${n}-fold point`, kind: 'orbit' });
+    };
+
+    const addHoros = () => {
+      if (m.kind !== 'H') return;
+      if (cusped(m.st)) {
+        const cusps = featuresOf(m).map((ft, f) => (ft.kind === 'cusp' ? f : -1)).filter((f) => f >= 0);
+        if (cusps.length <= 1) {
+          meta.horos = [{ f: cusps[0] ?? null }];
+          list.push({ id: 'horo', label: 'Horocycle', title: 'Glide along cusp horocycle', kind: uhp ? 'line' : 'orbit' });
+        } else {
+          cusps.forEach((f, idx) => {
+            meta.horos.push({ f });
+            list.push({ id: `horo.${idx}`, label: `Horocycle #${idx + 1}`, title: `Glide along cusp #${idx + 1} horocycle`, kind: uhp ? 'line' : 'orbit' });
+          });
+        }
+      } else if (uhp) {
+        meta.horos = [{ f: null }];
+        list.push({ id: 'horo', label: 'Horocycle', title: 'Glide along horocycle', kind: 'line' });
       }
-      return out;
+    };
+
+    const addCuts = () => {
+      const cuts = cutsOf(m);
+      if (!cuts.length) return;
+      let eligible = [];
+      if (m.kind === 'H') {
+        eligible = cuts.filter((c) => !(c.mir !== undefined && !c.open));
+      } else if (m.kind === 'E' && !isRos && !isFr) {
+        const hasNonMirrorCut = (sc.lines || []).some((l) => (l.c !== undefined || l.waist) && !l.mirror);
+        if (hasNonMirrorCut) eligible = cuts;
+      }
+      if (!eligible.length) return;
+      meta.cuts = eligible;
+      if (eligible.length === 1) {
+        list.push({ id: 'cut', label: 'Cut', title: 'Slide along cut axis', kind: 'line' });
+      } else {
+        eligible.forEach((c, idx) => {
+          list.push({ id: `cut.${idx}`, label: `Cut #${idx + 1}`, title: `Slide along cut #${idx + 1}`, kind: 'line' });
+        });
+      }
+    };
+
+    const addHandles = () => {
+      if (!grp) return;
+      const isHandleSurf = (m.kind === 'H' && (m.st.H || 0) > 0) || (m.kind === 'E' && !isRos && !isFr && m.st.key === 'o');
+      if (!isHandleSurf) return;
+      const slides = grp.std.filter((g) => g.what.type === 'slide');
+      if (!slides.length) return;
+      meta.handles = slides.map((g) => ({ M: g.M }));
+      if (slides.length === 1) {
+        list.push({ id: 'handle', label: 'Handle', title: 'Slide along handle loop', kind: 'line' });
+      } else {
+        slides.forEach((_, idx) => {
+          list.push({ id: `handle.${idx}`, label: `Handle #${idx + 1}`, title: `Slide along handle generator #${idx + 1}`, kind: 'line' });
+        });
+      }
+    };
+
+    const addGlides = () => {
+      if (m.kind === 'H' && !m.st.elementary) {
+        const stdGlides = grp ? grp.std.filter((g) => g.what.type === 'glide') : [];
+        if (stdGlides.length > 0) {
+          meta.glides = stdGlides.map((g) => ({ M: g.M }));
+        } else {
+          const W = weaveNow(m);
+          if ((m.st.X || 0) > 0 || (W && W.classes && W.classes.some((c) => c.glide))) {
+            meta.glides = [{ M: null }];
+          }
+        }
+      } else if (m.kind === 'E' && !isRos) {
+        if (isFr) {
+          if (ec !== 'ring' && (sc.glides || []).length > 0) {
+            const gm = grp ? grp.std.find((g) => g.what.type === 'glide') : null;
+            meta.glides = [{ M: gm ? gm.M : null, t: [1, 0] }];
+          }
+        } else {
+          const stdGlides = grp ? grp.std.filter((g) => g.what.type === 'glide') : [];
+          if (stdGlides.length > 0) {
+            meta.glides = stdGlides.map((g) => ({ M: g.M }));
+          } else if ((sc.glides || []).length > 0) {
+            const seen = new Set();
+            for (const g of sc.glides) {
+              if (!g.t) continue;
+              const h = Math.hypot(g.t[0], g.t[1]) || 1;
+              let ux = g.t[0] / h, uy = g.t[1] / h;
+              if (ux < -1e-6 || (Math.abs(ux) <= 1e-6 && uy < 0)) { ux = -ux; uy = -uy; }
+              const k = `${Math.round(ux * 100)}:${Math.round(uy * 100)}`;
+              if (seen.has(k)) continue;
+              seen.add(k);
+              meta.glides.push({ M: null, t: [ux, uy] });
+            }
+          }
+        }
+      }
+      if (meta.glides.length === 1) {
+        list.push({ id: 'glide', label: 'Glide', title: 'Slide along glide axis', kind: 'line' });
+      } else {
+        meta.glides.forEach((_, idx) => {
+          list.push({ id: `glide.${idx}`, label: `Glide #${idx + 1}`, title: `Slide along glide axis #${idx + 1}`, kind: 'line' });
+        });
+      }
+    };
+
+    if (m.kind === 'H') {
+      addHoros();
+      addMirrors();
+      addCuts();
+      addHandles();
+      addGlides();
+      addOrbits();
+    } else if (m.kind === 'E') {
+      if (isRos) {
+        list.push({ id: 'ccw', label: 'CCW', title: 'Turn counter-clockwise', kind: 'orbit' });
+        list.push({ id: 'cw', label: 'CW', title: 'Turn clockwise', kind: 'orbit' });
+        if (ec === 'riemann') addMirrors();
+      } else if (isFr) {
+        if (ec === 'ring') {
+          list.push({ id: 'cw', label: 'CW', title: 'Turn clockwise around ring', kind: 'orbit' });
+          list.push({ id: 'ccw', label: 'CCW', title: 'Turn counter-clockwise around ring', kind: 'orbit' });
+        } else {
+          addGlides();
+          addMirrors();
+          list.push({ id: 'ccw', label: 'Left', title: 'Slide left along strip', kind: 'line' });
+          list.push({ id: 'cw', label: 'Right', title: 'Slide right along strip', kind: 'line' });
+          if (ec === 'riemann') addOrbits();
+        }
+      } else {
+        if (ec === 'riemann') list.push({ id: 'spin', label: 'Spin', title: 'Spin around pole axis', kind: 'orbit' });
+        addMirrors();
+        addGlides();
+        addCuts();
+        addHandles();
+        addOrbits();
+      }
+    } else if (m.kind === 'S') {
+      addOrbits();
+      addMirrors();
+      if (scChart !== 'peirce') list.push({ id: 'spin', label: 'Spin', title: 'Spin around view center', kind: 'orbit' });
+    }
+    waysCache = { key, list, meta };
+    return waysCache;
+  }
+  const pathWays = () => buildOrbifoldWays(deps.page.view.m).list.slice();
+
+  function pickMirrorLine(m, meta, idx, customBase = null) {
+    const { base } = getTcBase(m, customBase);
+    if (base && meta.mirrors.length > 0) {
+      const P = picToDomMatrix(m, base);
+      if (P) {
+        if (idx !== null && meta.mirrors[idx]?.M) {
+          const Mpic = toPicIso(m, P, meta.mirrors[idx].M);
+          const what = Mpic ? describeIso(m.kind, Mpic) : null;
+          if (what && what.type === 'mirror') return { what, Mdom: meta.mirrors[idx].M };
+        }
+        // Bare 'mirror': pick whichever mirror in tcGroup is nearest ORIGIN in view space
+        let best = null, bestD = Infinity;
+        for (const item of meta.mirrors) {
+          if (!item.M) continue;
+          const Mpic = toPicIso(m, P, item.M);
+          const what = Mpic ? describeIso(m.kind, Mpic) : null;
+          if (!what || what.type !== 'mirror') continue;
+          const d = m.kind === 'H'
+            ? Math.abs(what.axis[2])
+            : m.kind === 'S'
+              ? Math.abs(what.axis[2])
+              : Math.abs((what.axis.at[0]) * (-what.axis.dir[1]) + (what.axis.at[1]) * (what.axis.dir[0]));
+          if (d < bestD) { bestD = d; best = { what, Mdom: item.M }; }
+        }
+        if (best) return best;
+      }
+    }
+    return null;
+  }
+
+  function pickOrbitTarget(m, meta, order, idx) {
+    const group = order !== null ? (meta.orbits.get(order) || []) : [];
+    const wantedFeats = idx !== null && group[idx] ? [group[idx]] : group.length ? group : coneFeaturesOf(m);
+    if (!wantedFeats.length) return null;
+    const sc = scene(m, 6, { cache: false });
+    const wantSet = new Set(wantedFeats.map((x) => `${x.source}:${x.key}`));
+    let cands = [];
+    if (m.kind === 'H') {
+      for (const c of sc.cones || []) {
+        if (c.port && !c.corner) continue;
+        if (wantSet.has(`cone:${c.f}`)) cands.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
+      }
+      for (const c of sc.corners || []) {
+        if (wantSet.has(`corner:${c.k}`)) cands.push({ p: c.p, order: (m.st.corners && m.st.corners[c.k]) || order || 2 });
+      }
+      if (!cands.length) {
+        const scFar = scene(m, 10, { cache: false });
+        for (const c of scFar.cones || []) if (!(c.port && !c.corner) && wantSet.has(`cone:${c.f}`)) cands.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
+        for (const c of scFar.corners || []) if (wantSet.has(`corner:${c.k}`)) cands.push({ p: c.p, order: (m.st.corners && m.st.corners[c.k]) || order || 2 });
+      }
+      if (!cands.length) return null;
+      cands.sort((a, b) => a.p[2] - b.p[2] || b.order - a.order);
+      return cands[0];
+    }
+    for (const c of sc.cones || []) {
+      if (c.port && !c.corner) continue;
+      if (wantSet.has(`cone:${c.f}`)) cands.push({ p: c.p, order: deps.orderAt(c.f) || order || 2 });
+    }
+    if (!cands.length) return null;
+    if (m.kind === 'S') cands.sort((a, b) => b.p[2] - a.p[2] || Math.abs(b.p[1]) - Math.abs(a.p[1]));
+    else cands.sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]));
+    return cands[0];
+  }
+
+  function pickCutTarget(m, meta, idx) {
+    const cuts = cutsOf(m);
+    const targetCut = idx !== null && meta.cuts[idx] ? meta.cuts[idx] : (meta.cuts[0] || cuts[0] || null);
+    const wantId = targetCut ? targetCut.id : null;
+    const sc = scene(m, 4.5, { cache: false });
+    if (m.kind === 'H') {
+      let best = null, bestD = Infinity;
+      for (const row of sc.rows || []) {
+        if (!row.F || (wantId !== null && row.c !== wantId)) continue;
+        const d = lineAt(row.F, inv(row.F)).d;
+        const len = cuts.find((c) => c.id === row.c)?.len || 0;
+        if (d < bestD) { bestD = d; best = { F: row.F.slice(), Fi: inv(row.F), len, isArc: false }; }
+      }
+      if (!best) {
+        for (const l of (sc.lines || []).concat(sc.funnels || [])) {
+          if (!l.n || l.mirror) continue;
+          if (wantId !== null && l.c !== undefined && l.c !== wantId) continue;
+          const d = Math.abs(l.n[2]);
+          const len = cuts.find((c) => c.id === l.c)?.len || targetCut?.len || 0;
+          if (d < bestD) { bestD = d; best = { ...frameOfLine(l.n), len, isArc: !!l.arc }; }
+        }
+      }
+      if (!best && wantId !== null) {
+        for (const l of sc.lines || []) {
+          if (!l.n || l.c !== wantId) continue;
+          const d = Math.abs(l.n[2]);
+          const len = targetCut?.len || 0;
+          if (d < bestD) { bestD = d; best = { ...frameOfLine(l.n), len, isArc: !!l.arc }; }
+        }
+      }
+      return best;
     }
     if (m.kind === 'E') {
-      const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane';
-      if (deps.isRosette(m)) {
-        out.push({ id: 'ccw', label: 'CCW', title: 'Turn counter-clockwise', kind: 'orbit' });
-        out.push({ id: 'cw', label: 'CW', title: 'Turn clockwise', kind: 'orbit' });
-        if (ec === 'riemann' && (sc.lines || []).some((l) => l.mirror)) {
-          out.push({ id: 'mirror', label: 'Mirror', title: 'Roll along mirror meridian', kind: 'line' });
-        }
-        return out;
+      let best = null, bestD = Infinity;
+      for (const l of sc.lines || []) {
+        if ((l.c === undefined && !l.waist) || !l.t) continue;
+        if (wantId !== null && l.c !== undefined && l.c !== wantId) continue;
+        const d = l.p ? Math.hypot(l.p[0], l.p[1]) : 0;
+        if (d < bestD) { bestD = d; best = l; }
       }
-      if (deps.isFrieze(m)) {
-        if (ec === 'ring') {
-          out.push({ id: 'cw', label: 'CW', title: 'Turn clockwise around ring', kind: 'orbit' });
-          out.push({ id: 'ccw', label: 'CCW', title: 'Turn counter-clockwise around ring', kind: 'orbit' });
-        } else {
-          if ((sc.glides || []).length > 0) out.push({ id: 'glide', label: 'Glide', title: 'Slide along glide strip', kind: 'line' });
-          else if ((sc.lines || []).some((l) => l.mirror)) out.push({ id: 'mirror', label: 'Mirror', title: 'Slide along mirror strip', kind: 'line' });
-          out.push({ id: 'ccw', label: 'Left', title: 'Slide left along strip', kind: 'line' });
-          out.push({ id: 'cw', label: 'Right', title: 'Slide right along strip', kind: 'line' });
-        }
-        return out;
+      if (best) {
+        const h = Math.hypot(best.t[0], best.t[1]) || 1;
+        return { t: [best.t[0] / h, best.t[1] / h], len: targetCut?.len || best.step || 0, p: best.p };
       }
-      if (ec === 'riemann') out.push({ id: 'spin', label: 'Spin', title: 'Spin around pole axis', kind: 'orbit' });
-      if ((sc.lines || []).some((l) => l.mirror)) out.push({ id: 'mirror', label: 'Mirror', title: 'Slide along mirror axis', kind: 'line' });
-      if ((sc.glides || []).length > 0) out.push({ id: 'glide', label: 'Glide', title: 'Slide along glide axis', kind: 'line' });
-      if (cutsOf(m).length > 0) out.push({ id: 'cut', label: 'Cut', title: 'Slide along cut axis', kind: 'line' });
-      for (const n of coneOrdersIn(m, sc)) {
-        out.push({ id: `orbit.${n}`, label: `Orbit ${n}`, title: `Rotate around nearest ${n}-fold point`, kind: 'orbit' });
-      }
-      return out;
     }
-    if (m.kind === 'S') {
-      const scChart = typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : 'globe';
-      for (const n of coneOrdersIn(m, sc)) {
-        out.push({ id: `orbit.${n}`, label: `${n}-fold`, title: `Turn about nearest ${n}-fold axis`, kind: 'orbit' });
-      }
-      if ((sc.mirrors || []).length > 0) out.push({ id: 'mirror', label: 'Mirror', title: 'Roll along nearest mirror circle', kind: 'line' });
-      if (scChart !== 'peirce') out.push({ id: 'spin', label: 'Spin', title: 'Spin around view center', kind: 'orbit' });
-    }
-    return out;
+    return null;
   }
+
+  function wayMatrix(wayId, customBase = null) {
+    const m = deps.page.view.m;
+    if (!m || m.kind === 'B' || wayId === null || wayId === undefined || wayId === '') return null;
+    const parsed = parseWayDir(wayId);
+    if (!parsed || parsed.kind === 'deg') return null;
+    const { base, grp } = getTcBase(m, customBase);
+    if (!base || !grp) return null;
+    const P = picToDomMatrix(m, base);
+    if (!P) return null;
+    const { meta } = buildOrbifoldWays(m);
+
+    if (parsed.kind === 'mirror') {
+      const hit = pickMirrorLine(m, meta, parsed.param, base);
+      return hit ? hit.Mdom : null;
+    }
+    if (parsed.kind === 'orbit') {
+      const target = pickOrbitTarget(m, meta, parsed.param, parsed.index);
+      if (!target) return null;
+      const a = (2 * Math.PI) / target.order;
+      let Rpic = null;
+      if (m.kind === 'H') Rpic = turnAbout(unitPt(target.p), a);
+      else if (m.kind === 'E') {
+        const c = Math.cos(a), s = Math.sin(a), px = target.p[0], py = target.p[1];
+        Rpic = [c, -s, px - c * px + s * py, s, c, py - s * px - c * py, 0, 0, 1];
+      } else if (m.kind === 'S') {
+        const al = Math.hypot(target.p[0], target.p[1], target.p[2]) || 1;
+        Rpic = rodrigues((target.p[0] / al) * a, (target.p[1] / al) * a, (target.p[2] / al) * a);
+      }
+      return toDomIso(m, P, Rpic);
+    }
+    if (parsed.kind === 'handle') {
+      const item = parsed.param !== null ? meta.handles[parsed.param] : meta.handles[0];
+      return item?.M || null;
+    }
+    if (parsed.kind === 'glide') {
+      const item = parsed.param !== null ? meta.glides[parsed.param] : meta.glides[0];
+      if (item?.M) return item.M;
+      if (m.kind === 'E') {
+        const sc = scene(m, 4, { cache: false });
+        let best = null, bestD = Infinity;
+        for (const g of sc.glides || []) {
+          if (!g.t) continue;
+          if (item?.t && Math.abs(g.t[0] * item.t[0] + g.t[1] * item.t[1]) < 0.9) continue;
+          const d = g.p ? Math.hypot(g.p[0], g.p[1]) : 0;
+          if (d < bestD) { bestD = d; best = g; }
+        }
+        if (best) {
+          const h = Math.hypot(best.t[0], best.t[1]) || 1;
+          const ux = best.t[0] / h, uy = best.t[1] / h, step = best.step || 1;
+          const px = best.p ? best.p[0] : 0, py = best.p ? best.p[1] : 0;
+          const T0 = [1, 0, -px, 0, 1, -py, 0, 0, 1], T1 = [1, 0, px, 0, 1, py, 0, 0, 1];
+          const M0 = [ux * ux - uy * uy, 2 * ux * uy, step * ux, 2 * ux * uy, uy * uy - ux * ux, step * uy, 0, 0, 1];
+          return toDomIso(m, P, mul3(T1, mul3(M0, T0)));
+        }
+      } else if (m.kind === 'H' && !m.st.elementary) {
+        const W = weaveNow(m);
+        const tiles = scene(m, 3.6, { cache: false }).tiles || [];
+        if (W) {
+          const reach = cuspReach(m, W);
+          let best = null;
+          for (const l of linesOf(m, W, tiles, 3.2)) {
+            const c = W.classes[l.k];
+            if (!c || !c.glide || !l.n || reach[l.k] > UPRIGHT.DEEP) continue;
+            const d = Math.abs(l.n[2]);
+            if (!best || d < best.d - 1e-6 || (d < best.d + 1e-6 && c.len < best.len)) best = { d, len: c.len, n: l.n };
+          }
+          if (best) {
+            const fr = frameOfLine(best.n);
+            const Gpic = mul(fr.F, mul(tx(best.len), mul([1, 0, 0, 0, -1, 0, 0, 0, 1], fr.Fi)));
+            return toDomIso(m, P, Gpic);
+          }
+        }
+      }
+      return null;
+    }
+    if (parsed.kind === 'cut') {
+      const target = pickCutTarget(m, meta, parsed.param);
+      if (!target) return null;
+      if (m.kind === 'H' && target.F) {
+        const stepLen = target.len > 0 ? (target.isArc || m.st.mirrorDouble ? 2 * target.len : target.len) : 1;
+        return toDomIso(m, P, mul(target.F, mul(tx(stepLen), target.Fi)));
+      }
+      if (m.kind === 'E' && target.t) {
+        const stepLen = target.len > 0 ? target.len : 1;
+        return toDomIso(m, P, [1, 0, target.t[0] * stepLen, 0, 1, target.t[1] * stepLen, 0, 0, 1]);
+      }
+      return null;
+    }
+    if (parsed.kind === 'horo' && m.kind === 'H') {
+      const stdLim = grp.std.find((g) => g.what.type === 'limit');
+      if (stdLim && (parsed.param === null || parsed.param === 0)) return stdLim.M;
+      const sc = scene(m, 6, { cache: false });
+      const wantF = parsed.param !== null && meta.horos[parsed.param] ? meta.horos[parsed.param].f : null;
+      const ideal = (sc.ideal || []).filter((c) => !c.tip && (wantF === null || c.f === wantF)).sort((a, b) => a.X[2] - b.X[2]);
+      const pick = ideal[0];
+      if (pick && pick.X) return toDomIso(m, P, slideRound(pick.X, 1));
+      return null;
+    }
+    if ((parsed.kind === 'cw' || parsed.kind === 'ccw') && m.kind === 'E') {
+      if (deps.isRosette(m)) {
+        const stdTurn = grp.std.find((g) => g.what.type === 'turn');
+        if (stdTurn) return parsed.kind === 'cw' ? invIso('E', stdTurn.M) : stdTurn.M;
+      } else if (deps.isFrieze(m)) {
+        const stdSlide = grp.std.find((g) => g.what.type === 'slide' || g.what.type === 'glide');
+        if (stdSlide) return parsed.kind === 'ccw' ? invIso('E', stdSlide.M) : stdSlide.M;
+      }
+    }
+    return null;
+  }
+
   function resolvePlayDir(parsed, baseLine) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B' || !parsed) return null;
@@ -808,6 +1230,7 @@ export function createPlayController(deps) {
     const uhpAngle = deps.page.view.uhpAngle || 0;
     const sphereChart = typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : 'globe';
     const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane';
+    const { meta } = buildOrbifoldWays(m);
 
     if (parsed.kind === 'deg') {
       const rad = (parsed.deg * Math.PI) / 180;
@@ -864,52 +1287,51 @@ export function createPlayController(deps) {
     }
 
     if (parsed.kind === 'horo' && m.kind === 'H') {
-      if (uhp && (parsed.param === null || !cusped(m.st))) {
+      const wantF = parsed.param !== null && meta.horos[parsed.param] ? meta.horos[parsed.param].f : null;
+      if (uhp && ((parsed.param === null && !cusped(m.st)) || !cusped(m.st))) {
         return { horo: true, X: [Math.sin(uhpAngle), Math.cos(uhpAngle), 1], sense: 1, len: 0 };
       }
       const sc = scene(m, 6, { cache: false });
-      const ideal = (sc.ideal || []).filter((c) => !c.tip).sort((a, b) => a.X[2] - b.X[2]);
-      const pick = ideal[parsed.param || 0] || ideal[0];
+      const ideal = (sc.ideal || []).filter((c) => !c.tip && (wantF === null || c.f === wantF)).sort((a, b) => a.X[2] - b.X[2]);
+      const pick = ideal[0] || (sc.ideal || []).filter((c) => !c.tip).sort((a, b) => a.X[2] - b.X[2])[0];
       if (pick && pick.X) return { horo: true, X: pick.X.slice(), sense: 1, len: 1 };
       if (uhp) return { horo: true, X: [Math.sin(uhpAngle), Math.cos(uhpAngle), 1], sense: 1, len: 0 };
       return null;
     }
 
     if (parsed.kind === 'orbit') {
-      const sc = scene(m, 6, { cache: false });
-      const all = (sc.cones || []).filter((c) => !(c.port && !c.corner) && marked(deps.orderAt(c.f)));
-      const sub = parsed.param ? all.filter((c) => deps.orderAt(c.f) === parsed.param) : all;
-      const list = sub.length ? sub : all;
-      if (!list.length) return null;
-      if (m.kind === 'H') {
-        list.sort((a, b) => a.p[2] - b.p[2] || deps.orderAt(b.f) - deps.orderAt(a.f));
-        const p = unitPt(list[0].p), n = deps.orderAt(list[0].f) || 1;
-        return { orbit: true, p, sense: 1, len: (2 * Math.PI) / n };
-      }
-      if (m.kind === 'S') {
-        list.sort((a, b) => b.p[2] - a.p[2] || Math.abs(b.p[1]) - Math.abs(a.p[1]));
-        const a = list[0].p, n = deps.orderAt(list[0].f) || 1;
-        return { axis: [a[0], a[1], a[2]], len: (2 * Math.PI) / n, pan: false };
-      }
+      const target = pickOrbitTarget(m, meta, parsed.param, parsed.index);
+      if (!target) return null;
+      const n = target.order || 1;
+      if (m.kind === 'H') return { orbit: true, p: unitPt(target.p), sense: 1, len: (2 * Math.PI) / n };
+      if (m.kind === 'S') return { axis: [target.p[0], target.p[1], target.p[2]], len: (2 * Math.PI) / n, pan: false };
       if (m.kind === 'E') {
-        list.sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]));
-        const c = list[0], n = deps.orderAt(c.f) || 1;
         if (ec === 'riemann') {
           const R = riemannViewOf();
           const disc = deps.getDisc();
           const pv = disc?.paintView?.();
           const ge = pv?.euclidGeom || euclidChartGeom('riemann', pv?.W || 800, pv?.H || 600, { subtype: deps.isRosette(m) ? 'rosette' : 'wallpaper' });
           const stR = ge?.stereoR || 2.1;
-          const ax = c.p[0] / stR, ay = c.p[1] / stR, a2 = ax * ax + ay * ay, iv = 1 / (1 + a2);
+          const ax = target.p[0] / stR, ay = target.p[1] / stR, a2 = ax * ax + ay * ay, iv = 1 / (1 + a2);
           const q = [2 * ax * iv, 2 * ay * iv, (1 - a2) * iv];
           const axis = R ? normVec3(applyMat3(R, q)) : q;
           return { axis, len: (2 * Math.PI) / n, orbit: true };
         }
-        return { orbit: true, orbitAt: [c.p[0], c.p[1], 1], sense: 1, len: (2 * Math.PI) / n };
+        return { orbit: true, orbitAt: [target.p[0], target.p[1], 1], sense: 1, len: (2 * Math.PI) / n };
       }
     }
 
     if (parsed.kind === 'mirror') {
+      const hit = pickMirrorLine(m, meta, parsed.param);
+      if (hit) {
+        if (m.kind === 'H') return { ...frameOfLine(hit.what.axis), len: 0 };
+        if (m.kind === 'E') {
+          const t = hit.what.axis.dir;
+          const match = !deps.isRosette(m) && !deps.isFrieze(m) ? pickDir(pathDirs(), ((Math.atan2(t[1], t[0]) * 180) / Math.PI + 360) % 360) : null;
+          return { t: [t[0], t[1]], len: match && match.off < 2 ? match.len : (baseLine?.len || 0) };
+        }
+        if (m.kind === 'S') return { axis: hit.what.axis.slice(), len: 2 * Math.PI, pan: false };
+      }
       const sc = scene(m, 4, { cache: false });
       if (m.kind === 'H') {
         let bestN = null, bestD = Infinity;
@@ -950,7 +1372,36 @@ export function createPlayController(deps) {
       }
     }
 
+    if (parsed.kind === 'handle') {
+      const { base } = getTcBase(m);
+      const item = parsed.param !== null ? meta.handles[parsed.param] : meta.handles[0];
+      if (base && item?.M) {
+        const P = picToDomMatrix(m, base);
+        const Mpic = P ? toPicIso(m, P, item.M) : null;
+        const what = Mpic ? describeIso(m.kind, Mpic) : null;
+        if (what && what.type === 'slide') {
+          if (m.kind === 'H') return { ...frameOfLine(what.axis), len: what.length || 0 };
+          if (m.kind === 'E') return { t: what.axis.dir.slice(), len: what.length || 0 };
+        }
+      }
+    }
+
     if (parsed.kind === 'glide') {
+      const { base } = getTcBase(m);
+      const item = parsed.param !== null ? meta.glides[parsed.param] : meta.glides[0];
+      if (base && item?.M) {
+        const P = picToDomMatrix(m, base);
+        const Mpic = P ? toPicIso(m, P, item.M) : null;
+        const what = Mpic ? describeIso(m.kind, Mpic) : null;
+        if (what && what.type === 'glide') {
+          if (m.kind === 'H') return { ...frameOfLine(what.axis), len: 2 * (what.length || 0) };
+          if (m.kind === 'E') {
+            const t = what.axis.dir;
+            const match = !deps.isRosette(m) && !deps.isFrieze(m) ? pickDir(pathDirs(), ((Math.atan2(t[1], t[0]) * 180) / Math.PI + 360) % 360) : null;
+            return { t: [t[0], t[1]], len: match && match.off < 2 ? match.len : 2 * (what.length || 0) };
+          }
+        }
+      }
       if (m.kind === 'H' && !m.st.elementary) {
         const W = weaveNow(m);
         const tiles = scene(m, 3.6, { cache: false }).tiles || [];
@@ -970,6 +1421,7 @@ export function createPlayController(deps) {
         let best = null, bestD = Infinity;
         for (const g of sc.glides || []) {
           if (!g.t) continue;
+          if (item?.t && Math.abs(g.t[0] * item.t[0] + g.t[1] * item.t[1]) < 0.9) continue;
           const d = g.p ? Math.hypot(g.p[0], g.p[1]) : 0;
           if (d < bestD) { bestD = d; best = g; }
         }
@@ -981,35 +1433,8 @@ export function createPlayController(deps) {
     }
 
     if (parsed.kind === 'cut') {
-      const sc = scene(m, 3.6, { cache: false });
-      const cuts = cutsOf(m);
-      if (m.kind === 'H') {
-        let best = null, bestD = Infinity;
-        for (const row of sc.rows || []) {
-          if (!row.F) continue;
-          const d = lineAt(row.F, inv(row.F)).d;
-          const len = cuts.find((c) => c.id === row.c)?.len || 0;
-          if (d < bestD) { bestD = d; best = { F: row.F.slice(), Fi: inv(row.F), len }; }
-        }
-        for (const l of (sc.lines || []).concat(sc.funnels || [])) {
-          if (!l.n || l.mirror) continue;
-          const d = Math.abs(l.n[2]);
-          const len = cuts.find((c) => c.id === l.c)?.len || 0;
-          if (d < bestD) { bestD = d; best = { ...frameOfLine(l.n), len }; }
-        }
-        if (best) return best;
-      } else if (m.kind === 'E') {
-        let best = null, bestD = Infinity;
-        for (const l of sc.lines || []) {
-          if ((l.c === undefined && !l.waist) || !l.t) continue;
-          const d = l.p ? Math.hypot(l.p[0], l.p[1]) : 0;
-          if (d < bestD) { bestD = d; best = l; }
-        }
-        if (best) {
-          const h = Math.hypot(best.t[0], best.t[1]) || 1;
-          return { t: [best.t[0] / h, best.t[1] / h], len: cuts[0]?.len || 0 };
-        }
-      }
+      const target = pickCutTarget(m, meta, parsed.param);
+      if (target) return target;
     }
 
     if (parsed.kind === 'spin' || parsed.kind === 'cw' || parsed.kind === 'ccw') {
@@ -1096,6 +1521,15 @@ export function createPlayController(deps) {
       } else if (m && m.kind === 'E' && q.axis && !turned && !aimed) {
         q.plan = null;
       } else {
+        if (aimed) {
+          q.lead = null;
+          q.blend = null;
+          q.coast = null;
+          q.steered = false;
+          q.swipeDir = null;
+          q.slipped = false;
+          q.plan = null;
+        }
         q.lap = null;
         q.resync = true;
         q.why = 'path';                                                      // (the line as the path now has it, whichever way the slide was going)
@@ -2269,7 +2703,7 @@ export function createPlayController(deps) {
       }
       // A short drag can finish while the old approach is still braking. Finish
       // that change of velocity before starting another from the new location.
-      if (q.resync && !(q.coast && q.why === 'hand') && !(deps.page.hand.slideUntil > performance.now()) && !(disc && disc.hasHand()) && !(disc && disc.moving())) {
+      if (q.resync && (q.why === 'path' || (!(q.coast && q.why === 'hand') && !(deps.page.hand.slideUntil > performance.now()) && !(disc && disc.hasHand()) && !(disc && disc.moving())))) {
         q.resync = false;
         const why = q.why || 'numbers';
         const prevDirDeg = why === 'hand' ? computePlayDirDeg(q, m.kind) : null;
@@ -2357,8 +2791,9 @@ export function createPlayController(deps) {
             q.orbit = !!line.orbit; q.p = line.p ? line.p.slice() : null; q.orbitAt = line.orbitAt ? line.orbitAt.slice() : null;
             q.sense = line.sense || 1; q.len = line.len; q.plan = null;
             if (!q.customV) q.v = goSpeed(q);
-            if (m.kind === 'E' && (q.axis || q.orbit)) {
-              const rv = riemannViewOf();
+            q.dirDeg = computePlayDirDeg(q, m.kind);
+            if (m.kind === 'E' || m.kind === 'S') {
+              const rv = m.kind === 'E' ? riemannViewOf() : null;
               q.riemannWas = rv ? rv.slice() : null;
               q.viewWas = m.st && Array.isArray(m.st.view) ? m.st.view.slice() : null;
               q.plan = null;
@@ -2527,6 +2962,9 @@ export function createPlayController(deps) {
       }
       measureMotion(q, dt, false, m.kind === 'H' ? 0 : by);
       q.done += by;
+      if (q.orbit || q.spin || (q.horo && m.kind === 'H') || (m.kind === 'S' && !q.pan)) {
+        q.orbitAng = (q.orbitAng || 0) + (q.sense || 1) * by;
+      }
       if (q.descent && !q.resync && cuspDepth(m) <= UPRIGHT.DEEP - 0.25) {
         q.descent = false;
         q.resync = true;
@@ -2664,10 +3102,27 @@ export function createPlayController(deps) {
     pathTicks,
     pathLineTicks,
     pathWays,
+    wayMatrix,
+    pathDial: () => {
+      const m = deps.page.view.m;
+      const d = computeDialData(m);
+      const q = play && play.kind === 'go' && !play.resync ? play : lineNow();
+      const ownDeg = computePlayDirDeg({ kind: 'go', ...goLine() }, m?.kind);
+      const activeDeg = computePlayDirDeg({ kind: 'go', ...q }, m?.kind);
+      const orbitDeg = play && play.kind === 'go' ? -(((play.orbitAng || 0) * 180) / Math.PI) : 0;
+      return {
+        ticks: d.ticks,
+        lineTicks: d.lineTicks,
+        tickPoints: d.tickPoints,
+        ownDir: ownDeg,
+        activeDir: activeDeg,
+        orbitDeg,
+      };
+    },
     ownDir: () => computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind),
     activeDir: () => {
       const m = deps.page.view.m;
-      const q = play && play.kind === 'go' ? play : lineNow();
+      const q = play && play.kind === 'go' && !play.resync ? play : lineNow();
       return computePlayDirDeg({ kind: 'go', ...q }, m?.kind);
     },
     hasWarmLine,
