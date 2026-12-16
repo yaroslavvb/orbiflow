@@ -14,7 +14,7 @@ import { resolveViscosityTuning } from './fluid-quality.js';
 import { softEnd, exposureWeights } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { createSphereHoldGL } from './fluid-hold-gl.js';
-import { setPassStateGl } from './fluid-shaders-common.js';
+import { fluidDarkMode, setPassStateGl } from './fluid-shaders-common.js';
 import {
   QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms,
   compileProgramBatch as glCompileProgramBatch, compileProgramWithUniforms,
@@ -1538,7 +1538,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       return true;
     },
 
-    render({ wPx, hPx, W, H, fitW = 0, cx, cy, Rpx, chart = 'globe', zoom = 1, dark = false, picToDom = null, before = null, nTaps = 0, open = 0, exposed = 0, shutter = 0, stepBeforePx = 0, turn = 0, filter = 0, simTime = 0, targetFbo = null, tier = 0, overlay = false } = {}) {
+    render({ wPx, hPx, W, H, fitW = 0, cx, cy, Rpx, chart = 'globe', zoom = 1, dark = false, jets = false, picToDom = null, before = null, nTaps = 0, open = 0, exposed = 0, shutter = 0, stepBeforePx = 0, turn = 0, filter = 0, simTime = 0, targetFbo = null, tier = 0, overlay = false } = {}) {
       if (!shadersReady || !currentDomain || !displayP) return false;
       // The part of the way back to `before` the frame is exposed over: the step itself, or less; never beyond it.
       // `exposed` is the caller's word for it (fluid-loop.js, fluidShutter); without one it is read from `open`, how
@@ -1593,7 +1593,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         gl.uniform2f(u.uSize, W, H);
         gl.uniform2f(u.uInvPxScale, W / wPx, H / hPx);
         gl.uniformMatrix3fv(u.uPicToDom, false, Vcol);
-        gl.uniform1f(u.uDark, dark ? 1.0 : 0.0);
+        gl.uniform1f(u.uDark, fluidDarkMode(dark, jets));
         if (u.uOverlay != null) gl.uniform1f(u.uOverlay, overlay ? 1.0 : 0.0);
         if (u.uLinearLight != null) gl.uniform1f(u.uLinearLight, (light && !overlay) ? 1.0 : 0.0);
       };
@@ -1678,7 +1678,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
           gl.uniform2f(tentPass1P.u.uDstInv, 1 / tmpSide, 1 / tmpSide);
           if (tentPass1P.u.uRmax) gl.uniform1f(tentPass1P.u.uRmax, rMax);
           gl.uniform1i(tentPass1P.u.uGlobe, globe ? 1 : 0);
-          if (tentPass1P.u.uDark != null) gl.uniform1f(tentPass1P.u.uDark, dark ? 1.0 : 0.0);
+          if (tentPass1P.u.uDark != null) gl.uniform1f(tentPass1P.u.uDark, fluidDarkMode(dark, jets));
           if (tentPass1P.u.uOverlay != null) gl.uniform1f(tentPass1P.u.uOverlay, overlay ? 1.0 : 0.0);
           if (tentPass1P.u.uLinearLight != null) gl.uniform1f(tentPass1P.u.uLinearLight, sheetLight ? 1.0 : 0.0);
           gl.drawArrays(gl.TRIANGLES, 0, 3);

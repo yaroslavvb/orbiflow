@@ -36,6 +36,29 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
       atPen: pen && pen.seen ? at(pen.x + pen.w / 2, pen.y + pen.h / 2) : null, atPenFoot: pen && pen.seen ? at(pen.x + pen.w / 2, pen.b - 1.5) : null, atPenSide: pen && pen.seen ? at(pen.r - 1.5, pen.y + pen.h / 2) : null };
   });
   const clear = (c) => /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(c || '');
+  const touchTurbulence = async (pg, device) => {
+    await pg.tap('#jet-style-toggle'); await inPlace(pg);
+    const sizes = await pg.evaluate(() => {
+      const menu = document.getElementById('print-menu').getBoundingClientRect();
+      return [...document.querySelectorAll('#jet-style button, .jet-control input, .jet-fresh')].map(el => {
+        const r = el.getBoundingClientRect();
+        return { size: Math.min(r.width, r.height), fits: r.left >= menu.left && r.right <= menu.right };
+      });
+    });
+    await pg.tap('#jet-style-kick');
+    const read = () => pg.evaluate(() => {
+      const { jetStyle, state } = window.orbiflow;
+      return { fresh: jetStyle().fresh, checked: document.getElementById('jet-fresh').checked,
+        saved: new URLSearchParams(state().address).has('tune') };
+    });
+    const applied = await read();
+    await pg.tap('#jet-style-reset');
+    const reset = await read();
+    ok(sizes.length === 8 && sizes.every(s => s.fits && s.size >= 43.5) && applied.fresh && applied.checked && applied.saved &&
+        !reset.fresh && !reset.checked && !reset.saved,
+      'Turbulence fits the ' + device + ' menu with finger-sized controls. Kick and Reset update the picture settings and link.',
+      JSON.stringify({ sizes, applied, reset }));
+  };
   const unmoved = (a, b) => !!a && !!b && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.w - b.w) < 0.01 && Math.abs(a.h - b.h) < 0.01;
   const seenRows = (L) => L.rows.filter((r) => r.seen).length;
   const names = (L) => L.rows.map((r) => r.k).join(' ');
@@ -113,6 +136,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
       ok(now.drawn === n && now.output === n && now.spoken?.startsWith(n + ' dye wells') && now.saved === (n === 44 ? null : '4'),
         'tapping the ∗2223 stop selects ' + n + ' wells and saves the count in the link when changed', JSON.stringify(now));
     }
+    await touchTurbulence(W, 'phone');
     await cw.close();
   }
 
@@ -147,9 +171,15 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const want = Math.round(100 * Math.min(1, x.visc + 0.05)) / 100;
     ok(k1.open && k1.focus === 'jets' && k2.focus === 'draw' && k3.focus === 'visc-range' && !k3.tuning && seenRows(k3) === MENU_IDS.length
         && k4.focus === 'visc-range' && k4.tuning && Math.abs(k4.visc - want) < 1e-9 && seenRows(k4) === 0
-        && k5.focus === 'draw' && !k5.tuning && seenRows(k5) === MENU_IDS.length && k6.focus === 'jets' && k7.focus === (k6.wells.seen ? 'wells-range' : 'visc-range') && k8.focus === 'jets' && k8.open,
-      'from the keyboard: the arrow down on the key opens the list on the print in use; End is the last print and one arrow down from it the Viscosity slider, the list whole; an arrow to the right moves the slider a step and the line is alone; an arrow up is the last print again, the list whole; from the first print an arrow up is the slider, and an arrow down from the slider the first print',
+        && k5.focus === 'draw' && !k5.tuning && seenRows(k5) === MENU_IDS.length && k6.focus === 'jets' && k7.focus === 'jet-style-toggle' && k8.focus === 'jets' && k8.open,
+      'The arrows reach Viscosity after the last print. Right adjusts it. Up restores the list. From the first print, Up wraps to Turbulence and Down returns to Jets.',
       `(${seen.join('; ')})`);
+    await note('ArrowUp');
+    await note('Enter');
+    const controls = [];
+    for (let i = 0; i < 7; i++) controls.push((await note('Tab')).focus);
+    ok(controls.join(' ') === 'jet-style-kick jet-style-reset jet-curl jet-speed jet-kick jet-trail jet-fresh',
+      'Tab reaches both Turbulence actions, the four sliders and the per-stroke color setting.', controls.join(' → '));
     await key(D, 'Escape');
 
     // -- a window too short for the list: the list scrolls, and stays as it is under the slider
@@ -190,7 +220,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const r0 = await look(Q), stops = [r0.focus];
     for (let i = 0; i < r0.rows.length + 3; i++) { await key(Q, 'ArrowDown'); stops.push((await look(Q)).focus); }
     const has = r0.rows.map((r) => r.k), all = await Q.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].length);
-    const round = r0.print === 'jets' ? [...has, 'visc-range', ...(r0.wells.seen ? ['wells-range'] : [])] : has, from = round.indexOf(stops[0]);
+    const round = r0.print === 'jets' ? [...has, 'visc-range', ...(r0.wells.seen ? ['wells-range'] : []), 'jet-style-toggle'] : has, from = round.indexOf(stops[0]);
     ok(r0.open && has.length >= 1 && has.length < all && from >= 0 && stops.every((s, i) => s === round[(from + i) % round.length]),
       'a rosette\'s list (∗5•) has fewer prints than the list holds, and the arrows go round those it has, and the slider where it is in the Jets: no stop is a print out of sight',
       `(${r0.print}; ${has.length} of ${all} prints: ${has.join(' ')}; the round: ${stops.join(' → ')})`);
@@ -213,6 +243,9 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     ok(s0.open && s0.over > 0.02 && s0.over < 0.2 && s0.line.seen && s0.range.h >= 43.5 && s1.tuning && seenRows(s1) === 0 && clear(s1.ground) && unmoved(s0.line, s1.line) && s2.visc < 0.4 && s2.visc >= 0.1 && s2.out === s2.visc.toFixed(2) && s2.tuning && said(s2, s2.visc),
       'on a touch screen on its side (1194 by 834) the list lies over a corner of the picture under the keys: a finger on the slider leaves the line alone, where it stood, and moved two tenths of the slider\'s length to the left it gives the Jets between 0.1 and 0.4',
       `(the list over ${pc(s0.over)} in a hundred of the picture; after the finger: alone ${s1.tuning}, ${seenRows(s1)} prints in sight; viscosity ${s2.visc}, "${s2.out}"; ${s2.address})`);
+    await T.keyboard.press('Escape');
+    await T.tap('#print-pick'); await waitFrames(T, 3);
+    await touchTurbulence(T, 'landscape tablet');
     await c4.close();
   }
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));

@@ -372,9 +372,10 @@ fluid = createFluidLoop({
   stage2,
   fluidBarEl: $('draw-btn'),
   fluidBtns: [$('draw-btn')].filter(Boolean),
-  onJetsLook: () => { if (m) address(); pageFidelity.markViewSwitch(); const sl = pageFidelity.getSkipLog(); if (sl) { sl.onViewChange('jets-look'); sl.recordAction('jets-look'); } },
+  onJetsLook: () => { printMenuUI.syncJetStyle(); if (m) address(); pageFidelity.markViewSwitch(); const sl = pageFidelity.getSkipLog(); if (sl) { sl.onViewChange('jets-look'); sl.recordAction('jets-look'); } },
   getModel: () => m,
   getPrintKind: () => enginePrint(print.kind),
+  onJetStyle: () => printMenuUI.syncJetStyle(),
   onJetWells: () => printMenuUI.syncJetWellsUI(),
   getProgramme: () => (isWavesPrint(print.kind) ? 'waves' : 'jets'),
   isPrintPaused: () => playCtrl.isPrintPaused(),
@@ -2090,7 +2091,7 @@ function fullAddress() {
   return buildFullAddress({
     m, viewOf, fresh, L, chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn,
     print, marksOn: marksOn(), marksDefault: marksDefault(),
-    jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), jetWells: fluid.wellOverride(), tc: tcAddressText(m), waveInks: fluid.getWaveInks(),
+    jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), jetWells: fluid.wellOverride(), jetStyle: fluid.getJetStyle(), tc: tcAddressText(m), waveInks: fluid.getWaveInks(),
     patZoom, viewOffset: disc.viewOffset(), riemannView, stageView: stage.view, eye0: EYE0, sv: surfaceViews.addressId(mainTab),
     unpainted: print.torusMode === 'plane', sel, mainTab, defaultTabOf,
     decomposing, aboutToken: about ? about.token() : '', toyAsked, toy,
@@ -2258,6 +2259,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) tcSet({ ...a, sig: tcSigOf(m) }); else if (tcGet().sig) tcClear(); }
   else if (tcGet().sig && tcGet().sig !== tcSigOf(m)) tcClear();
   if (look && (look.jets || (look.named && look.print === 'jets'))) fluid.setJetsLook(look.jets || 'glow', true);
+  if (look) fluid.setJetStyle(look.jetStyle || 'reset', true);
   if (look) fluid.setWaveInks(look.inks || 'kind', true);
   fluid.applyOnLoad(look?.print === 'waves' ? look.printTime : null);
   syncTorus(true);
@@ -2616,6 +2618,7 @@ const getPenHover = installPenHover({ $, rootEl, stage2, p2El });
 function theme() {
   const dark = isDark();
   pageFidelity.meter.applyTheme(dark);
+  fluid.onThemeChange();
   try { cutInkCached = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || (dark ? '#3cb8ab' : '#0f766e'); } catch { cutInkCached = dark ? '#3cb8ab' : '#0f766e'; }
   stage.setTheme(dark ? { front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95], hi: [1.0, 0.84, 0.25], cut: [0.235, 0.722, 0.671] } : { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.77, 0.0], cut: [0.03, 0.36, 0.33] });
   if (zipView) zipView.theme();
@@ -2685,6 +2688,28 @@ if (jetsLike(printWant) && !chainGl) printWant = 'chain';
     else load(makeModel(parseSignature('*642')));
   }
 }
+// The comparison report embeds this same simulation and its real controls.
+// Only mount the compact layout for an explicit Jets link in a frame.
+if (framed && print.kind === 'jets' && new URLSearchParams(INITIAL_SEARCH).get('jetlab') === '1') {
+  rootEl.classList.remove('bleed');
+  rootEl.classList.add('jet-lab');
+  const controls = $('jet-style');
+  document.body.append(controls);
+  $('jet-style-toggle').setAttribute('aria-expanded', 'true');
+  $('jet-style-panel').hidden = false;
+  const open = document.createElement('a');
+  open.textContent = 'Open this mix in Orbiflow ↗';
+  open.target = '_blank';
+  open.rel = 'noopener';
+  const refresh = () => { open.href = location.pathname + '?theme=dark#' + fullAddress(); };
+  controls.append(open);
+  controls.addEventListener('input', refresh);
+  controls.addEventListener('change', refresh);
+  controls.addEventListener('click', refresh);
+  open.addEventListener('focus', refresh);
+  fluid.setMode('draw');
+  refresh();
+}
 sizeLatencyCanvas(); fitMain(); theme(); coiCtrl.init();
 if (!stage.ok) { $('hint3').hidden = false; $('hint3').textContent = 'This browser has no WebGL2: the surface cannot be drawn here.'; }
 
@@ -2741,6 +2766,7 @@ installPageApi({
   // (for the checks: the mark a tap at this place of the pattern would choose with the scissors on)
   hitKey: (p, unit) => { const h = hitAt(p, unit); return h ? keyOf(promote(h)) : null; },
   // (the Ripples' colours, and the address says so where every feature has its own)
+  setJetStyle: (patch) => { const got = fluid.setJetStyle(patch); if (m) address(); return got; },
   setJetWells: (n) => { const got = fluid.setJetWells(n); if (m) address(); return got; },
   setWaveInks: (mode) => { const got = fluid.setWaveInks(mode); if (m) address(); return got; },
   page,

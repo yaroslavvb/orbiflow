@@ -1,5 +1,6 @@
 // page-address.js — Pure URL/hash serialization & look parsing extracted from page.js.
 
+import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { printedShape } from './printed-shapes.js';
 import { cutsOf, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
 import { build, layoutToken } from './figure.js';
@@ -96,7 +97,7 @@ export function fullAddress(state) {
     marksDefault,
     jetsLook,
     jetsViscosity,
-    jetWells,
+    jetWells, jetStyle,
     tc,
     waveInks,
     patZoom,
@@ -130,6 +131,10 @@ export function fullAddress(state) {
   parts.push('print=' + print.kind);
   if (marksOn !== marksDefault) parts.push('marks=' + (marksOn ? 1 : 0));   // (the marks of the group: said only where they are not as the print has them)
   if (print.kind === 'jets' && jetsLook === 'fill') parts.push('jets=fill');   // (the Jets' even ink that stays: said only while it is on; flashes that fade are how they open)
+  if (print.kind === 'jets' && jetStyle) {
+    const token = jetStyleToken(jetStyle);
+    if (token && token !== jetStyleToken(defaultJetStyle(jetsLook))) parts.push('tune=' + token);
+  }
   if (print.kind === 'jets' && Number.isInteger(jetWells) && jetWells >= 0) parts.push('wells=' + jetWells);
   if (print.kind === 'jets' && Number.isFinite(jetsViscosity) && Math.abs(jetsViscosity - JETS_VISCOSITY) > 5e-4) parts.push('visc=' + r3(jetsViscosity));
   // (the colouring and the timing of the Jets, the Clocks and the Scrolls, "Time + Color": said only while one is on
@@ -222,6 +227,7 @@ export function lookOf(hash, model, opts) {
     path: pathOf((k) => q.get(k)),
     marks: q.has('marks') ? q.get('marks') !== '0' : null,
     jets: q.get('jets') === 'fill' ? 'fill' : q.get('jets') === 'glow' ? 'glow' : null,
+    jetStyle: q.get('print') === 'jets' ? parseJetStyle(q.get('tune')) : null,
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? lim(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',

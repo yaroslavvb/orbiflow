@@ -80,13 +80,14 @@ test('a slow creep with pauses in it goes as far as one slide; a value set meanw
 
 test('every slider of the page has it', () => {
   const ids = [...read('src/page.template.html').matchAll(/<input type="range" id="([\w-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids.sort(), ['path-rate', 'unf-range', 'visc-range', 'wells-range', 'zip-range'], 'a new slider comes with two fingers: name it here and where it gets them');
+  assert.deepEqual(ids.sort(), ['jet-curl', 'jet-kick', 'jet-speed', 'jet-trail', 'path-rate', 'unf-range', 'visc-range', 'wells-range', 'zip-range'], 'a new slider comes with two fingers: name it here and where it gets them');
   const has = (file, text) => assert.ok(read(file).includes(text), `${file}: ${text}`);
   has('src/unfoldview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: handOn });");
   has('src/zipview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: grab });");
   has('src/path-pop.js', 'wheelSlide(rate, { over: rate.parentElement || rate });');
   has('src/page-ui-input.js', 'wheelSlide(viscRangeEl, { over: printViscEl || viscRangeEl, onStart: () => setPrintTuning(true) });');
   has('src/page-ui-input.js', 'wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });');
+  has('src/page-ui-input.js', 'wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });');
   has('src/page-cards.js', 'for (const el of [len, tw]) if (el) wheelSlide(el);');
   has('src/page.js', "nav: $('zip-nav')");
 });

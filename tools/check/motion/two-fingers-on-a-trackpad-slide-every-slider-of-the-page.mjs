@@ -79,6 +79,16 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     ok(visc.focus === 'visc-range' && lower.focus === 'wells-range' && lower.alone && lower.value === last.value - 1 &&
        lower.count === lower.wells && lower.count < last.count && back.focus === 'visc-range' && !back.alone,
       'Tab moves between Jets sliders, Left selects the preceding well count and Shift+Tab returns to Viscosity', JSON.stringify({ lower, back }));
+    await P.click('#jet-style-toggle');
+    const moved = [];
+    for (const id of ['jet-curl', 'jet-speed', 'jet-kick', 'jet-trail']) {
+      const at = await middle(P, '#' + id);
+      await P.mouse.move(at.x, at.y);
+      await wheel(P, -2 * at.w, 0, 2);
+      const { v, hi } = await val(P, id);
+      if (v === hi) moved.push(id);
+    }
+    ok(moved.length === 4, 'Two fingers can adjust every Turbulence slider without pressing.', moved.join(', '));
     await ctx.close();
   }
 

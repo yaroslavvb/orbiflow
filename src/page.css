@@ -157,6 +157,27 @@ html.no-topline .fps-row { display: none; }
 .print-visc input[type="range"]:focus-visible { outline-offset: -2px; border-radius: 999px; }
 .print-visc-out { flex: none; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
 @media (pointer: coarse) { .print-visc { min-height: 44px; } .print-visc input[type="range"] { height: 44px; } .print-visc-lab { font-size: 14px; } .print-visc-out { font-size: 13.5px; } }
+.jet-style { grid-column: 1 / -1; flex: none; min-width: 0; border-top: 1px solid var(--hairline); font-size: 13px; }
+.jet-style button { padding: 0 10px; min-height: 34px; font-weight: 550; color: var(--ink); background: transparent; border: none; border-radius: 7px; cursor: pointer; }
+#jet-style-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; font-size: 14px; }
+#jet-style-toggle svg { color: var(--muted); }
+#jet-style-toggle svg:last-child { margin-left: auto; }
+#jet-style-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+#jet-style-panel { padding: 2px 8px; }
+.jet-presets { display: flex; gap: 6px; margin-bottom: 3px; }
+.jet-presets button { flex: 1; font-size: inherit; border: 1px solid var(--hairline); }
+#jet-style-kick { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+#jet-style-kick[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { .jet-style button:hover { background-color: var(--card); box-shadow: inset 0 0 0 1px var(--accent); } }
+.jet-control { display: grid; grid-template-columns: 5.8em minmax(44px, 1fr) 3em; gap: 5px; align-items: center; }
+.jet-control output { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jet-control input { width: 100%; min-width: 0; margin: 0; height: 34px; touch-action: pan-y; accent-color: var(--accent); }
+.jet-fresh { display: flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; }
+.jet-fresh input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+@media (pointer: coarse) {
+  .jet-style { font-size: 13.5px; }
+  .jet-style button, #jet-style-toggle, .jet-fresh, .jet-control input { min-height: 44px; }
+}
 /* "Time + Color": a key of the bar, before the ⓘ (his notes of Sun 13 Dec 2026, 08:20 and 12:54, and Mon 14 Dec,
    14:24: "layers, views, colors, and then information"; "the green dot is unnecessary. It attracts too much attention").
    No mark stands on it while an assignment is on: the picture shows it and the key's name says which. Under a print
@@ -171,9 +192,9 @@ html.no-topline .fps-row { display: none; }
 .print-menu.tuning { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; overflow: visible; }
 .print-menu.tuning .print-opt { visibility: hidden; }
 .print-menu.tuning .print-pair { pointer-events: none; }
-.print-menu.tuning .print-visc:not(.tuned) { visibility: hidden; }
-.print-menu.tuning .print-visc { pointer-events: auto; position: relative; z-index: 0; border-top-color: transparent; }
-.print-menu.tuning .print-visc::after { content: ""; position: absolute; inset: -6px; z-index: -1; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
+.print-menu.tuning :is(.print-visc, .jet-style):not(.tuned) { visibility: hidden; }
+.print-menu.tuning .tuned { pointer-events: auto; position: relative; z-index: 0; border-top-color: transparent; }
+.print-menu.tuning .tuned::after { content: ""; position: absolute; inset: -6px; z-index: -1; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-menu :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* Only the bare o borrows the pattern stage as a texture source.
    It stays outside the viewport, inert, with its own painter visibility. */
@@ -1339,4 +1360,23 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .about { padding-right: max(env(safe-area-inset-right, 0px), min(var(--col), 100vw - 980px)); }
   html.bleed:not(.toy) .about-sheet { max-height: min(800px, calc(100% - 128px - 2 * var(--touch-foot, 0px))); }   /* (clear of the strip of Unfold and of Zip at the picture's foot, including the iPad lift) */
   html.bleed:not(.toy).full .app > .fps-row { position: fixed; left: max(var(--pad), env(safe-area-inset-left, 0px)); top: env(safe-area-inset-top, 0px); width: min(300px, 60vw); }
+}
+
+/* Outside the mapped disc the fluid canvas is transparent. */
+:root[data-theme="dark"] .stage-disc[data-print="jets"][data-programme="jets"] { background-color: #000; }
+
+/* Opt-in live comparison. The stage keeps its normal input and resize handlers. */
+html.jet-lab { overflow: hidden; scrollbar-gutter: auto; }
+.jet-lab body { background: #141b1e; display: grid; grid-template-columns: minmax(0, 1fr) 318px; height: 100dvh; }
+.jet-lab .app, .jet-lab #work, .jet-lab #win { display: contents; }
+.jet-lab .app > :not(#work), .jet-lab #work > :not(#win), .jet-lab #win > :not(#slot-main),
+.jet-lab #stage2 > :not(canvas, .stage-tools), .jet-lab #draw-btn, .jet-lab #jet-style-toggle { display: none; }
+html.jet-lab .app #slot-main { position: relative; inset: auto; grid-area: 1 / 1; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; }
+.jet-lab #slot-main > .stage > canvas { border-radius: 0; }
+.jet-lab #jet-style { grid-area: 1 / 2; align-self: center; border: none; padding: 8px; font-size: 14px; --accent: #8bf8ce; --on-accent: #12221c; }
+.jet-lab #jet-style a { display: block; padding: 9px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.jet-lab .jet-control input, .jet-lab .jet-fresh, .jet-lab .jet-presets button { min-height: 44px; }
+@media (max-width: 679px) {
+  .jet-lab body { grid-template-columns: 100%; grid-template-rows: minmax(0, 1fr) auto; }
+  .jet-lab #jet-style { grid-area: 2 / 1; padding: 6px; width: min(100%, 450px); justify-self: center; }
 }

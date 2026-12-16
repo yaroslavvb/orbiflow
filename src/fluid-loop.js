@@ -12,6 +12,7 @@ import { chartGeom } from './chart.js';
 import { createFluidGL, SPARK_EMITTERS, SPECK_N } from './fluid-gl.js';
 import { createStrokeRound, strokePeriod, BRUSH_SLOTS } from './stroke-round.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
+import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
 import { buildJets, carryJets, easeJets, jetPackets, jetRadius, setJetLook, tcRecolour, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
 import { jetWellPresets } from './jet-wells.js';
 import { sigToken } from './model.js';
@@ -200,9 +201,21 @@ export function createFluidLoop(deps) {
   const penScale = () => (deps.getPrintKind() === 'jets' || deps.getPrintKind() === 'clocks' ? JETS_PEN : 1);
   const PEN = { ...JETS_PEN_LOOK };                           // (tools may try other numbers: jetsTune({ pen }))
   const penOf = (push = 1) => (deps.getPrintKind() === 'jets' || deps.getPrintKind() === 'clocks'
-    ? { radiusScale: JETS_PEN * PEN.reach, forceScale: push * PEN.push, inkScale: PEN.ink < 1 ? PEN.ink : flag('pen.ink'), inkLeastPx: JETS_PEN_LEAST_PX }
+    ? { radiusScale: JETS_PEN * PEN.reach, forceScale: push * PEN.push * brushKick(), inkScale: PEN.ink < 1 ? PEN.ink : flag('pen.ink'), inkLeastPx: JETS_PEN_LEAST_PX }
     : { radiusScale: 1, forceScale: push });
   let jetsLook = setJetLook('glow');
+  let styleOverrides = {};
+  const styledJets = () => deps.getPrintKind() === 'jets' && !isWaves();
+  const brushKick = () => styledJets() ? styleOverrides.kick ?? 1 : 1;
+  const getJetStyle = () => ({ ...defaultJetStyle(jetsLook), ...styleOverrides });
+  function setJetStyle(patch, quiet = false) {
+    styleOverrides = jetOverrides(jetsLook, styleOverrides, patch);
+    if (!quiet) {
+      if (styledJets()) applyEngineTuning('jet-style');
+      deps.onJetStyle?.();
+    }
+    return getJetStyle();
+  }
   let jetsViscosity = JETS_VISCOSITY;
   let jetsMultiscale = MULTISCALE_DEFAULT; // page-wide multiscale toggle (ONE_SCALE when false)
   let fluidDomain = null;
@@ -310,7 +323,7 @@ export function createFluidLoop(deps) {
 
   function fluidStrokeRgb(entry, advance = false) {
     if (entry && entry.ink) return entry.ink;
-    if (entry && entry.dark) return DARK_FLUID_INK;
+    if (entry && entry.dark) return styledJets() && deps.isDark?.() ? [0, 0, 0] : DARK_FLUID_INK;
     let hue = entry ? entry.hue : nextPaintHue;
     if (advance) {
       hue = (hue + 0.008) % 1;
@@ -444,10 +457,14 @@ export function createFluidLoop(deps) {
    * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
    * that edge and draw it as a line.
    */
+  const jetFade = () => strokeRound.dyeFade(styledJets() && styleOverrides.trail != null
+    ? jetDyeFade(styleOverrides.trail) : JET_ENGINE.dyeFade);
   const jetEngineFor = (domain) => ({
     ...JET_ENGINE, viscosity: jetsViscosity, multiscale: jetsMultiscale, dyeOnly: false,
-    seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay() ? 0 : JET_ENGINE.seep,
-    dyeFade: strokeRound.dyeFade(JET_ENGINE.dyeFade),
+    seep: (domain && (domain.rosette || domain.hasFunnel)) || isClocksOverlay()
+      || (styledJets() && deps.isDark?.() && jetsLook === 'glow') ? 0 : JET_ENGINE.seep,
+    curl: styledJets() ? styleOverrides.curl ?? JET_ENGINE.curl : JET_ENGINE.curl,
+    dyeFade: jetFade(),
   });
   /** What the Fluid print is told beyond its own numbers: the two things the list of prints sets for every ink. */
   const fluidTuning = () => ({ viscosity: jetsViscosity, multiscale: jetsMultiscale, dyeOnly: false });
@@ -952,7 +969,7 @@ export function createFluidLoop(deps) {
       JET_TUNE.sparkDay = onLight ? 1 : 0;             // (and so would a white spark: there it is its jet's colour, deep)
       sparkOffIn.hasTier = !!deps.getTier; sparkOffIn.tier = deps.getTier ? deps.getTier() : undefined;
       JET_TUNE.sparkOff = sparkOff(devLoop, sparkOffIn);
-      for (const pk of jetPackets(jetSet, jetClock, dt)) fluidGL.queueSplat(pk);
+      for (const pk of jetPackets(jetSet, jetClock, dt, styledJets() ? styleOverrides.speed : undefined)) fluidGL.queueSplat(pk);
     } finally {
       perf.endSpan(spanJetsFeed, NOOP_GPU);
     }
@@ -1138,7 +1155,7 @@ export function createFluidLoop(deps) {
       cy: disc && typeof disc.cy === 'function' ? disc.cy() : undefined,
       Rpx: disc && typeof disc.Rpx === 'function' ? disc.Rpx() : undefined,
       scaleE: disc ? disc.scaleE : undefined,
-      picToDom, dark: deps.isDark(), kind: m.kind,
+      picToDom, dark: deps.isDark(), jets: styledJets(), kind: m.kind,
       riemannView: deps.getRiemannView ? deps.getRiemannView() : null,
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
@@ -1625,14 +1642,15 @@ export function createFluidLoop(deps) {
         paintHue.set(pointerId, { dark: false, hue: nextPaintHue });
       }
     } else {
-      if (paintStrokeCount % 5 === 0) {
+      const fresh = styledJets() && styleOverrides.fresh;
+      if (!fresh && paintStrokeCount % 5 === 0) {
         paintHue.set(pointerId, { dark: true, hue: nextPaintHue });
       } else {
         nextPaintHue = (nextPaintHue + 0.19) % 1;
         paintHue.set(pointerId, { dark: false, hue: nextPaintHue });
       }
       // (in the Jets the stroke's colour is the picture's, where it begins; the wheel's is kept for where none can be taken)
-      pickAsk(pointerId, paintHue.get(pointerId), localXY);
+      if (!fresh) pickAsk(pointerId, paintHue.get(pointerId), localXY);
     }
     if (Array.isArray(localXY) && Number.isFinite(localXY[0]) && Number.isFinite(localXY[1])) {
       const m = deps.getModel();
@@ -1666,7 +1684,7 @@ export function createFluidLoop(deps) {
       h.lx = localXY[0];
       h.ly = localXY[1];
       const entryNow = paintHue.get(pointerId);
-      if (entryNow && !(entryNow.dark && !entryNow.ink)) notePaintShine(pointerId, h.lx, h.ly, fluidStrokeRgb(entryNow, false), false);
+      if (entryNow && !(entryNow.dark && (styledJets() || !entryNow.ink))) notePaintShine(pointerId, h.lx, h.ly, fluidStrokeRgb(entryNow, false), false);
     }
     if (flag('fluid.coalescePaint')) {
       const prev = pendingPaintMoves.get(pointerId);
@@ -1709,7 +1727,7 @@ export function createFluidLoop(deps) {
     if (!fluidDomain) return;
     const rgb = fluidStrokeRgb(entry, false);
     paintLast = rgb;
-    if (Array.isArray(screenXY) && Number.isFinite(screenXY[0]) && Number.isFinite(screenXY[1]) && !(entry && entry.dark && !entry.ink)) {
+    if (Array.isArray(screenXY) && Number.isFinite(screenXY[0]) && Number.isFinite(screenXY[1]) && !(entry && entry.dark && (styledJets() || !entry.ink))) {
       notePaintShine(pointerId, screenXY[0], screenXY[1], rgb, true);
     }
     const disc = deps.getDisc();
@@ -1737,7 +1755,7 @@ export function createFluidLoop(deps) {
         toPt = { z: [pt.z[0] + 0.08, pt.z[1] + 0.06], p: [pt.p[0] + 0.08, pt.p[1] + 0.06, 1] };
       }
     }
-    const splats = strokeSplats(m, fluidDomain, pt, toPt, rgb, { ...pv, radiusScale: 1.15 * penScale(), forceScale: 1.25, maxSteps: 1 });
+    const splats = strokeSplats(m, fluidDomain, pt, toPt, rgb, { ...pv, radiusScale: 1.15 * penScale(), forceScale: 1.25 * brushKick(), maxSteps: 1 });
     if (splats.length) paintRadius = splats[splats.length - 1].radius;
     emitBrushSplats(splats, rgb, entry, pointerId, true);
     reqFrame('fluid-tap');
@@ -1870,7 +1888,7 @@ export function createFluidLoop(deps) {
   const strokeEchoStats = () => {
     const st = strokeRound.stats();
     return { ...st, next: st.next === null ? null : st.next - jetClock,
-      cycle: strokeRound.cycle, dyeFade: strokeRound.dyeFade(JET_ENGINE.dyeFade) };
+      cycle: strokeRound.cycle, dyeFade: jetFade() };
   };
   const engineStats = () => {
     const st = fluidGL.stats();
@@ -1903,6 +1921,8 @@ export function createFluidLoop(deps) {
     setHold: (k) => fluidGL.setHold(k), holdStats: () => fluidGL.holdStats(),
     getMode: () => inkMode(), setMode: setFluidMode,
     getJetsLook: () => jetsLook, setJetsLook, getViscosity, setViscosity, getMultiscale, setMultiscale,
+    getJetStyle, setJetStyle,
+    onThemeChange: () => { if (styledJets() && fluidDomain) applyEngineTuning('theme'); },
     getJetWells, setJetWells, wellOverride: () => requestedWells,
     getWaveInks, setWaveInks, wasShut: () => lastRenderedShut,
     getOverlayDirty: () => fluidOverlayDirty, setOverlayDirty: (v) => { fluidOverlayDirty = !!v; },

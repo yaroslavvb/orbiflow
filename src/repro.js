@@ -5,6 +5,7 @@ import { tcParse, tcText } from './tc-store.js';
 import { sanitizeGeneratorMarks } from './generator-marks.js';
 import { recordedRingWrap } from './ring-wrap.js';
 import { recordedRiemannPole } from './riemann-pole.js';
+import { jetStyleToken, parseJetStyle } from './jet-style.js';
 import { recordedUnfoldSeams } from './unfold-seams.js';
 import { validTouchPair, validTouchPath } from '../collector/src/touch-path.js';
 
@@ -27,7 +28,7 @@ const menuButton = op => MENU_BUTTONS.get(op);
 export const SUPPORTED_REPRO_OPS = Object.freeze([
   ...SURFACE_CONTROLS,
   ...VIEW_ENTRY,
-  'cut-select', 'cut', 'fullscreen', 'marks', 'tc', 'wells',
+  'cut-select', 'cut', 'fullscreen', 'marks', 'tc', 'wells', 'jetStyle',
   'drag', 'paint', 'surface-drag', 'surface-turn', 'wheel', 'zoom', 'zoom-pinch', 'slide', 'play', ...MENU_BUTTONS.keys(), 'idle', 'rest', 'ambient',
 ]);
 
@@ -1223,6 +1224,10 @@ export function createReproRunner(deps = {}) {
           stepRes = await replayZoomPinch(step);
         } else if (op === 'slide') {
           stepRes = await replaySlide(step);
+        } else if (op === 'jetStyle') {
+          const style = parseJetStyle(step.to);
+          const applied = style && jetStyleToken(deps.jetStyle?.(style)) === step.to;
+          stepRes = applied ? { ok: true } : { unsupported: true, reason: 'unavailable:jetStyle' };
         } else if (op === 'wells') {
           const n = Number(step.to);
           const applied = hasNum(step.to) && Number.isInteger(n) && n >= 0 && deps.jetWells?.(n)?.count === n;

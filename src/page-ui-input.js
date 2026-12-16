@@ -20,6 +20,7 @@ import { parseToplineParam } from './page-meter.js';
 import { parseSyncConfig } from './vsync.js';
 import { parseTierConfig } from './governor.js';
 import { JETS_VISCOSITY } from './viscosity.js';
+import { JET_KICK, JET_TRAILS } from './jet-style.js';
 import { wheelSlide } from './wheel-slide.js';
 
 const PEN_SLOP = 16;
@@ -945,6 +946,11 @@ export function createPrintMenuUI(deps) {
   const printPickBtn = $('print-pick'), printMenuEl = $('print-menu');
   const printViscEl = $('print-visc'), viscRangeEl = $('visc-range'), viscOutEl = $('visc-out');
   const printWellsEl = $('print-wells'), wellsRangeEl = $('wells-range'), wellsOutEl = $('wells-out'), wellsStopsEl = $('wells-stops');
+  const jetStyleEl = $('jet-style'), jetToggle = $('jet-style-toggle'), jetPanel = $('jet-style-panel');
+  const jetKick = $('jet-style-kick'), jetReset = $('jet-style-reset'), jetFresh = $('jet-fresh');
+  const jetRanges = ['curl', 'speed', 'kick', 'trail'].map(key => ({
+    key, range: $('jet-' + key), out: $('jet-' + key + '-out'),
+  }));
   const printTcEl = $('print-tc');
 
   let jetsViscosity = JETS_VISCOSITY;
@@ -973,12 +979,11 @@ export function createPrintMenuUI(deps) {
 
   // Space the available configurations evenly. Only the thumb uses an index.
   // The count belongs to the current Jets domain, which can change while the menu is open.
+  const showsJets = () => getPrint().kind === 'jets' && getPrint().surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
   let wellsKey = '';
   function syncJetWellsUI() {
     if (!printWellsEl || !wellsRangeEl) return;
-    const print = getPrint();
-    const active = print.kind === 'jets' && print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
-    const info = active ? getFluid()?.getJetWells?.() : null;
+    const info = showsJets() ? getFluid()?.getJetWells?.() : null;
     const hidden = !info || info.counts.length < 2;
     if (hidden && printTuning === printWellsEl) setPrintTuning(false);
     if (printWellsEl.hidden !== hidden) {
@@ -1002,6 +1007,45 @@ export function createPrintMenuUI(deps) {
     wellsRangeEl.value = String(counts.indexOf(count));
     wellsOutEl.textContent = String(count);
     wellsRangeEl.setAttribute('aria-valuetext', count + (count === 1 ? ' dye well' : ' dye wells') + (count === natural ? ' (default)' : ''));
+  }
+
+  function showJetPanel(open) {
+    setPrintTuning(false);
+    jetToggle.setAttribute('aria-expanded', String(open));
+    jetPanel.hidden = !open;
+  }
+  function syncJetStyle() {
+    if (!jetStyleEl) return;
+    const style = showsJets() ? getFluid()?.getJetStyle?.() : null;
+    if (jetStyleEl.hidden !== !style) {
+      jetStyleEl.hidden = !style;
+      if (!style) showJetPanel(false);
+      if (printMenuOpen) placePrintMenu();
+    }
+    if (!style) return;
+    for (const { key, range, out } of jetRanges) {
+      const value = style[key];
+      if (key === 'trail') {
+        range.max = String(JET_TRAILS.length - 1);
+        range.value = String(JET_TRAILS.indexOf(value));
+        range.setAttribute('aria-valuetext', value ? value + ' seconds' : 'No fading');
+        out.textContent = value ? value + 's' : '∞';
+      } else {
+        range.value = String(value);
+        out.textContent = value + (key === 'kick' ? '×' : '');
+        if (key === 'kick') range.setAttribute('aria-valuetext', value + ' times');
+      }
+    }
+    jetFresh.checked = style.fresh;
+    jetKick.setAttribute('aria-pressed', String(Object.keys(JET_KICK).every(k => style[k] === JET_KICK[k])));
+  }
+  function changeJetStyle(patch, commit) {
+    if (jetStyleEl.hidden) return;
+    const fluid = getFluid(), from = fluid.getJetStyle();
+    const to = fluid.setJetStyle(patch); // onJetStyle synchronizes every control, including presets.
+    if (!to || Object.keys(from).every(k => from[k] === to[k])) return;
+    getSkipLog()?.recordEvent?.('jetStyle', { from, to });
+    if (commit) address(); else touch();
   }
 
   // (Multiscale: the page has no box for it since Thu 10 Dec 2026, when "Time + Color" took its place in the list
@@ -1111,6 +1155,7 @@ export function createPrintMenuUI(deps) {
       syncViscosityUI();
     }
     syncJetWellsUI();
+    syncJetStyle();
     syncTimeColorKey();
   }
   function placePrintMenu() {
@@ -1260,6 +1305,10 @@ export function createPrintMenuUI(deps) {
     printMenuEl.addEventListener('keydown', (ev) => {
       const opts = printOpts().filter((o) => !o.hidden), stops = [...opts, ...(viscStop() ? [viscRangeEl] : [])];
       if (wellsRangeEl && !wellsRangeEl.disabled) stops.push(wellsRangeEl);
+      if (jetStyleEl && !jetStyleEl.hidden) {
+        stops.push(jetToggle);
+        if (!jetPanel.hidden) stops.push(jetKick, jetReset, ...jetRanges.map(o => o.range), jetFresh);
+      }
       const i = stops.indexOf(document.activeElement);
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePrintMenu(true); }
       else if (ev.key === 'Tab') {
@@ -1269,7 +1318,7 @@ export function createPrintMenuUI(deps) {
       }
       else if (ev.key === 'ArrowDown' && stops.length) { ev.preventDefault(); toStop(stops[(i + 1 + stops.length) % stops.length]); }
       else if (ev.key === 'ArrowUp' && stops.length) { ev.preventDefault(); toStop(stops[(i - 1 + stops.length) % stops.length]); }
-      else if (ev.target === viscRangeEl || ev.target === wellsRangeEl) return;
+      else if (ev.target.type === 'range') return;
       else if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && document.activeElement instanceof Element && document.activeElement.closest('.print-pair')) {
         const pair = [...document.activeElement.closest('.print-pair').querySelectorAll('.print-opt')].filter((o) => !o.hidden);
         const j = pair.indexOf(document.activeElement);
@@ -1308,6 +1357,31 @@ export function createPrintMenuUI(deps) {
       });
       wellsRangeEl.addEventListener('change', () => address());
     }
+    if (jetStyleEl) {
+      jetToggle.addEventListener('click', () => {
+        const open = jetPanel.hidden;
+        const before = printDrawer.inPage() ? printMenuEl.getBoundingClientRect().height : 0;
+        showJetPanel(open);
+        placePrintMenu();
+        if (open && before) printDrawer.open(before);
+        else if (open) printMenuEl.scrollTop = jetStyleEl.offsetTop;
+      });
+      jetKick.addEventListener('click', () => changeJetStyle('kick', true));
+      jetReset.addEventListener('click', () => changeJetStyle('reset', true));
+      jetFresh.addEventListener('change', () => changeJetStyle({ fresh: jetFresh.checked }, true));
+      // Keep the related controls together while tuning over the picture.
+      const tuneStyle = () => setPrintTuning(true, jetStyleEl);
+      for (const { key, range } of jetRanges) {
+        wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });
+        range.addEventListener('pointerdown', tuneStyle);
+        range.addEventListener('input', () => {
+          tuneStyle();
+          const value = Number(range.value);
+          changeJetStyle({ [key]: key === 'trail' ? JET_TRAILS[value] : value }, false);
+        });
+        range.addEventListener('change', () => address());
+      }
+    }
   }
   // (a press anywhere else puts the list away. Where the list floats it goes as the press comes down. Where it is a
   //  drawer of the page it goes after a tap, as the views' does (page-views.js), and a drag leaves it: the page moves
@@ -1327,6 +1401,7 @@ export function createPrintMenuUI(deps) {
     getMultiscale,
     setMultiscale,
     syncJetWellsUI,
+    syncJetStyle,
     syncTimeColorKey,
     listed,
     syncPrintUI,

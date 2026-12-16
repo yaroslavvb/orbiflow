@@ -3,7 +3,7 @@
 
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL } from './sphere-chart.js';
 import { QUAD_VS, SRGB_GLSL } from './gl-utils.js';
-import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
 
 export const MAX_SPHERE_SPLAT_COPIES = 12;
 export const MAX_SPHERE_SPLAT_BATCH = 8;
@@ -676,7 +676,7 @@ const SPHERE_LAMBERT_SETUP_GLSL = SPHERE_DISC_RIM_GLSL + `
     globeShade = 1.0;`;
 
 // the ground of the page, unshaded
-const SPHERE_GROUND_GLSL = '(uDark > 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973))';
+const SPHERE_GROUND_GLSL = fluidGroundGLSL();
 const SPHERE_TENT_SCREEN_SETUP_GLSL = `  vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   vec3 ground = ` + SPHERE_GROUND_GLSL + `;
   float rimCov = 1.0, rimSoft = 1.0, specMask = 1.0, globeShade = 1.0;`;

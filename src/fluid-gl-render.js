@@ -8,7 +8,7 @@ import { defaultRiemannView, unprojectEuclid, projectEuclidInto, euclidScaleAt }
 import { defineFlag, flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toDisc as hypToDisc, det as hypDet } from './hyp.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
-import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, fluidDarkMode, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
 import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL } from './fluid-shaders-display.js';
 import { SRGB_GLSL, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, deleteFbo } from './gl-utils.js';
 import {
@@ -164,7 +164,7 @@ const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
   int taps = clamp(uTaps, 1, 72);
   float ph = taps > 1 ? (uNoJit > 0.5 ? 0.5 : tapPhase()) : 0.0;
   bool lit = uLinearLight > 0.5;
-  vec3 ground = uDark > 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973);
+  vec3 ground = ${fluidGroundGLSL()};
   vec3 groundS = ground * globeShade;
   vec4 dye = vec4(0.0);
   vec3 light = vec3(0.0);
@@ -253,7 +253,7 @@ vec4 sheetLight(vec3 s, float zPix) {
     fade *= smoothstep(pxFade, -0.5 * pxFade, abs(xm.y) - uStripHalf);
   }
   vec4 d = evalTapEShut(xm, uFrieze, lod) * fade;
-  vec3 ground = uDark > 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973);
+  vec3 ground = ${fluidGroundGLSL()};
   return vec4(srgbToLin(clamp(euclidInkBase(d, ground), vec3(0.0), vec3(1.0))), clamp(d.a, 0.0, 1.0));
 }
 // The same from the sheet where the sheet holds the point; behind the rim, near it, or past the sheet's side it is
@@ -310,7 +310,7 @@ bool sheetPixel(out vec3 pScreen, out float rimCov, out float rimSoft, out float
 // The frame's pixel from the mean light of its moments.
 vec4 sheetFinish(vec4 light, float globeShade, float specMask, float rimSoft, float rimCov) {
   vec4 dye = clamp(light, vec4(0.0), vec4(1.0));
-  vec3 ground = uDark > 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973);
+  vec3 ground = ${fluidGroundGLSL()};
   vec3 groundS = ground * globeShade;
   // (the light stood on the plain ground; where the ink lets it through, the globe's shade of it goes in here. Then the
   //  ink by itself, which the shine is read from: TENT_PASS2_FS)
@@ -1114,6 +1114,7 @@ export function renderSphericalBranch(ctx, frame) {
     chart,
     zoom,
     dark,
+    jets: frame.args?.jets,
     picToDom,
     before,
     nTaps,
@@ -1147,6 +1148,7 @@ export function renderSphericalBranch(ctx, frame) {
       chart,
       zoom,
       dark,
+      jets: frame.args?.jets,
       picToDom,
       simTime,
       filter: shutFilter,
@@ -1485,7 +1487,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
     ctx.setDomainModeUniforms(displayEP.u, skipSymFold);
     gl.uniform1i(displayEP.u.uDyeRes, DYE_RES);
     gl.uniform2f(displayEP.u.uInvPxScale, invPxX, invPxY);
-    gl.uniform1f(displayEP.u.uDark, dark ? 1.0 : 0.0);
+    gl.uniform1f(displayEP.u.uDark, fluidDarkMode(dark, frame.args?.jets));
     if (displayEP.u.uOverlay != null) gl.uniform1f(displayEP.u.uOverlay, frame.overlay ? 1.0 : 0.0);
     gl.uniform1i(displayEP.u.uFilter, shutFilter);
     if (displayEP.u.uUseMip !== undefined && displayEP.u.uUseMip !== null) gl.uniform1f(displayEP.u.uUseMip, didMipE ? 1.0 : 0.0);
@@ -1732,7 +1734,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
           ctx.setDomainModeUniforms(su, skipSymFold);
           if (su.uDyeRes != null) gl.uniform1i(su.uDyeRes, DYE_RES);
           if (su.uInvPxScale != null) gl.uniform2f(su.uInvPxScale, W / outW, H / outH);
-          if (su.uDark != null) gl.uniform1f(su.uDark, dark ? 1.0 : 0.0);
+          if (su.uDark != null) gl.uniform1f(su.uDark, fluidDarkMode(dark, frame.args?.jets));
           if (su.uOverlay != null) gl.uniform1f(su.uOverlay, frame.overlay ? 1.0 : 0.0);
           if (su.uDyeOnly != null) gl.uniform1i(su.uDyeOnly, ctx.dyeOnly ? 1 : 0);
           if (su.uScaleE != null) gl.uniform1f(su.uScaleE, scaleE);
@@ -2185,7 +2187,7 @@ function bindCommonDisplayHUniforms(ctx, frame, u, shownDyeFbo, meshMode, meshR,
   const gl = ctx.gl;
   bindHypScreenUniforms(ctx, frame, u, meshMode, meshR, meshYMax, outW, outH, dprScale);
   gl.uniform1i(u.uDye, shownDyeFbo.attach(0));
-  gl.uniform1f(u.uDark, frame.dark ? 1.0 : 0.0);
+  gl.uniform1f(u.uDark, fluidDarkMode(frame.dark, frame.args?.jets));
   if (u.uOverlay != null) gl.uniform1f(u.uOverlay, frame.overlay ? 1.0 : 0.0);
   gl.uniform1i(u.uDyeRes, ctx.DYE_RES);
   gl.uniform1i(u.uFilter, filterVal);

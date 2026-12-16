@@ -2,6 +2,7 @@
 // fine-scale Navier-Stokes child solver for zoomed spherical orbifolds (*532, 532, *432, etc.).
 
 import { defineFlag, flag } from './flags.js';
+import { fluidDarkMode } from './fluid-shaders-common.js';
 import { SHADE_FLUID_GLSL, SAMPLE_CLAMPED_GLSL } from './fluid-shaders-display.js';
 import { sphereChartGeom, PEIRCE_GLSL } from './sphere-chart.js';
 import { sphereChartScreenGLSL } from './fluid-sphere-shaders.js';
@@ -794,7 +795,7 @@ export function createFluidSphereZoomGL(
 
     composite({
       targetFbo = null, wPx, hPx, W, H, fitW = 0, cx, cy, Rpx, curDpr = 1, chart = 'globe', zoom = 1,
-      dark = false, picToDom = null, simTime = 0, filter = 0, open = 0,
+      dark = false, jets = false, picToDom = null, simTime = 0, filter = 0, open = 0,
       motionAlpha = -1, nTaps = -1, activePlay = false, travelPx = 0, dyeOnly = false,
     } = {}) {
       if (!rt.isReady() || !st.active || !st.valid || !(curHalfR > 0) || !(st.blendAlpha > 0.002)) { lastEffBlend = 0; return false; }
@@ -846,7 +847,7 @@ export function createFluidSphereZoomGL(
       gl.uniformMatrix3fv(compositeP.u.uBInv, false, toColMajor3(transpose3(curB), mat3Scratch));
       gl.uniform1f(compositeP.u.uHalfR, curHalfR);
       gl.uniform1f(compositeP.u.uBlendWeight, effWeight);
-      gl.uniform1f(compositeP.u.uDark, dark ? 1.0 : 0.0);
+      gl.uniform1f(compositeP.u.uDark, fluidDarkMode(dark, jets));
       if (compositeP.u.uOverlay != null) gl.uniform1f(compositeP.u.uOverlay, 0.0);
       gl.uniform1f(compositeP.u.uChildDyeRes, DYE_RES);
       gl.uniform1i(compositeP.u.uFilter, filter ? 1 : 0);

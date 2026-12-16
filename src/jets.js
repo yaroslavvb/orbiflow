@@ -67,7 +67,7 @@ export const TUNE = {
   specks: 5,      // specks afloat in the ink (his note of Sat 5 Dec 2026, 17:22): this many to a unit of the area of the piece of surface the ink is kept on, never more than the engine keeps (0: none)
   speckSize: 0.2, // a speck's radius, as a part of a nozzle's (held between a least and a most, in the surface's units: fluid-loop.js)
   speckLife: 40,  // how long one stays before it comes up at another place (seconds; more or less from one to the next)
-  darkPlume: 0.95, // out-of-sync dark-ink contrast plume strength in the dark half of each cycle (Hi-Q 2026-12-05 15:49)
+  darkPlume: 1, // out-of-sync dark-ink contrast plume strength in the dark half of each cycle (Hi-Q 2026-12-05 15:49)
 };
 /**
  * What the fluid runs on under the jets (fluid-gl.js, setTuning), for each of the two looks. `fill`: the ink does not
@@ -1447,15 +1447,15 @@ export const wellPhase = (i, t) => frac(t / (WELL_FLASH_SEC + 0.37 * (i % 7)) + 
 
 const mixTo = (c, target, w) => { c[0] += (target[0] - c[0]) * w; c[1] += (target[1] - c[1]) * w; c[2] += (target[2] - c[2]) * w; };
 const mixWhite = (c, w) => { c[0] += (1 - c[0]) * w; c[1] += (1 - c[1]) * w; c[2] += (1 - c[2]) * w; };
-const DARK_PLUME_INK = [0.016, 0.025, 0.030];
+const DARK_PLUME_INK = [0, 0, 0];
 
 /** Emitted jet/well packets for one simulation frame. */
-export function jetPackets(set, t, dt = 1 / 60) {
+export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
   if (!set || !set.jets || !(set.jets.length || (set.wells && set.wells.length))) return [];
   const jets = set.jets, nj = jets.length, kind = set.kind;
   const out = new Array(nj), step = clamp(dt, 1 / 240, 1 / 20);
   const every = Math.max(1, Math.round(TUNE.every)), tick = (set.tick = ((set.tick || 0) + 1) % 1048576);
-  const speed = TUNE.speed, upMin = TUNE.up, swayTune = TUNE.sway, inkTune = TUNE.ink;
+  const upMin = TUNE.up, swayTune = TUNE.sway, inkTune = TUNE.ink;
   const invBand = 1 / TUNE.band, tauT = TAU * t, invSway26 = 1 / (2.6 * SWAY_SEC);
   const flashing = TUNE.flash > 0, hot = flashing ? clamp(TUNE.hot, 0, 1) : 0;
   const sparking = flashing && !(TUNE.sparkOff > 0);

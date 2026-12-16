@@ -1,5 +1,6 @@
 // skip-log-format.js — Pure storage, URL/host, UA/GPU, cause, swipe, and episode formatting helpers.
 
+import { jetStyleToken } from './jet-style.js';
 import { inferDeviceModelHint } from './device-profile.js';
 import { hasVisualWarning, historyReadings, isPictureAlert, presentationCounts } from './skip-log-history.js';
 import { sampleKey } from './visual-samples.js';
@@ -465,6 +466,11 @@ export function formatUiEventStep(op, detail, tNow, episodeStartMs) {
     for (const k of ['from', 'to']) {
       // Time + Color uses the empty string for a deliberate clear. A cut
       // permutation can itself be valid, so never record just its prefix.
+      if (op === 'jetStyle') {
+        const token = jetStyleToken(detail[k]);
+        if (token) step[k] = token;
+        continue;
+      }
       if (op === 'tc') {
         if (typeof detail[k] === 'string' && detail[k].length < 48) step[k] = detail[k];
         continue;

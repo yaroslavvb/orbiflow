@@ -977,6 +977,7 @@ test('out-of-sync dark contrast plumes alternate with colored plumes in glow loo
 
     const pkDark = jetPackets(set, 0.67 * FLASH_SEC, 1 / 60)[0];
     const pkPeak = jetPackets(set, FLASH_UP * FLASH_SEC, 1 / 60)[0];
+    assert.deepEqual(pkDark.color, [0, 0, 0], 'the dark plateau emits no tinted pigment');
     const maxDark = Math.max(...pkDark.color);
     const maxPeak = Math.max(...pkPeak.color);
     assert.ok(maxDark < 0.08 && maxPeak > 0.75, `dark plume (${maxDark.toFixed(2)}) is truly black and contrasts with bright peak (${maxPeak.toFixed(2)})`);

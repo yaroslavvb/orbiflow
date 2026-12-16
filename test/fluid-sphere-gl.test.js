@@ -25,6 +25,7 @@ import {
 } from '../src/sphere-chart.js';
 import { createSphereCubemapPass } from '../src/sphere-gl.js';
 import { TENT_PASS1_FS, TENT_PASS2_FS } from '../src/fluid-sphere-shaders.js';
+import { fluidGroundGLSL } from '../src/fluid-shaders-common.js';
 import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { createMockGl } from './_gl-mock.js';
@@ -1191,7 +1192,7 @@ test('the moving sphere: a moment\'s light is what the screen would show of it, 
   // between them holds light already: none is coloured twice, and none goes into the sum as ink beside light.
   for (const [name, src, reads] of [['TENT_PASS1_FS', TENT_PASS1_FS, 1], ['TENT_PASS2_FS', TENT_PASS2_FS, 2]]) {
     const clean = stripComments(src), read = (re) => [...clean.matchAll(re)].length;
-    assert.match(clean, /return vec4\(sphereInkLight\(d, \(uDark > 0\.5 \? vec3\([^)]*\) : vec3\([^)]*\)\)\), clamp\(d\.a, 0\.0, 1\.0\)\);/, `${name}: the light of a moment over the plain ground, and how much of it is ink`);
+    assert.ok(clean.includes(`return vec4(sphereInkLight(d, ${fluidGroundGLSL()}), clamp(d.a, 0.0, 1.0));`), `${name}: the light of a moment over the plain ground, and how much of it is ink`);
     assert.equal(read(/textureLod\(uDyeCube,/g), reads, `${name}: the sphere is read in ${reads} places`);
     assert.equal(read(/momentOf\(textureLod\(uDyeCube,/g), reads, `${name}: and each of them gives light`);
     assert.equal(read(/momentOf\(textureLod\(uTmp,/g), 0, `${name}: the sheet's light is not coloured again`);

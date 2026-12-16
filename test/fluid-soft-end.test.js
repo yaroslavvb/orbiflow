@@ -252,6 +252,39 @@ const spin = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 
 const yaw = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
 const shown = (x) => JSON.stringify(x);
 
+test('only dark Jets use a black ground in still and moving views', () => {
+  const { f, draws, size: [W, H], restore } = flatEngine('desktop');
+  const flat = { kind: 'E', Vi: [1, 0, 0, 0, 1, 0] };
+  const V = defaultRiemannView('wallpaper');
+  try {
+    for (const [sig, chart, picToDom, before] of [
+      ['*2223', 'disc', { kind: 'H', M: I3 }, { kind: 'H', M: spin(0.1), zoomLogDelta: 0.05 }],
+      ['o', 'plane', flat, { ...flat, Vi: [1, 0, 0.2, 0, 1, 0] }],
+      ['442', 'riemann', flat, { ...flat, riemannView: mul(V, yaw(0.1)) }],
+      ['*532', 'globe', { kind: 'S', view: I3 }, { kind: 'S', view: yaw(0.1) }],
+    ]) {
+      f.setDomain(buildFluidDomain(makeModel(sig)), { burst: false });
+      for (const moving of [false, true]) for (const [dark, jets, mode] of [
+        [true, true, 2], [true, false, 1], [false, true, 0], [false, false, 0],
+      ]) {
+        draws.length = 0;
+        assert.ok(f.render({ W, H, dpr: 2, chart, picToDom, dark, jets, riemannView: V,
+          ...(moving ? { before, open: 2, taps: 8, exposed: 1, shutter: 2 } : {}) }));
+        // The bloom filter uses uDark for contrast only and consumes the
+        // finished image. All passes that colour dye must agree on its ground.
+        const passes = draws.filter(d => d.src.includes('uniform float uDark;') && !d.src.includes('uShine'));
+        const label = [sig, chart, moving, dark, jets].join(' ');
+        assert.ok(passes.length, label);
+        for (const { u, src } of passes) {
+          assert.equal(u.uDark, mode, label);
+          assert.match(src, /(?:uDark|dark) > 1\.5 \? vec3\(0\.0\)/, label);
+          assert.ok(src.includes('> 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973)'), label);
+        }
+      }
+    }
+  } finally { restore(); }
+});
+
 /**
  * The light of passes laid one in another: `passes` from the first to the last, each a list of moments [steps back,
  * weight], put together and held against the exposure's shape over a step `part` long with a soft end of `soft` of it.

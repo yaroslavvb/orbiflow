@@ -1,5 +1,5 @@
 // fluid-bloom-gl.js — Subtle Pavel Dobryakov-style 4-level Kawase/tent mip bloom pass
-// for fluid Jets & Fluid prints, preserving #090e10 dark ground, pixel-exact #f3faf8 light ground,
+// for Jets & Fluid, preserving their respective dark grounds, pixel-exact #f3faf8 light ground,
 // and premultiplied scene.a alpha across composite.
 
 import { defineFlag, flag } from './flags.js';

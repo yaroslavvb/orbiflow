@@ -2,7 +2,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
 import {
-  GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, worstWallGLSL, overWallXYGLSL,
+  GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
 import {
   MAX_FLUID_WALLS,
@@ -463,7 +463,7 @@ uniform float uOverlay;
 vec4 shadeFluidLod(vec4 dye, float dark, float rimCov, float rimSoft, float globeShade, float specMask, float mag, float lod) {
   float inkAmt = clamp(dye.a, 0.0, 1.0);
   if (uOverlay > 0.5 && inkAmt <= 1e-4) return vec4(0.0);
-  vec3 ground = dark > 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973);
+  vec3 ground = ${fluidGroundGLSL('dark')};
   vec3 groundShaded = ground * globeShade;
   float relief = max(dot(dye.rgb, vec3(0.299, 0.587, 0.114)), inkAmt * 0.35);
   float dx = dFdx(relief);

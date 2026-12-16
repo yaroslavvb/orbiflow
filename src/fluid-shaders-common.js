@@ -6,6 +6,12 @@ precision highp float;
 precision highp int;
 `;
 
+// The display passes already use uDark > 0.5 for lighting. A third value
+// keeps that lighting while giving dark Jets a black ground at every tap.
+export const fluidDarkMode = (dark, jets) => dark ? (jets ? 2 : 1) : 0;
+export const fluidGroundGLSL = (mode = 'uDark') =>
+  `(${mode} > 1.5 ? vec3(0.0) : ${mode} > 0.5 ? vec3(0.035, 0.055, 0.062) : vec3(0.953, 0.980, 0.973))`;
+
 // On the southern hemisphere 1 + z loses all its significant bits near
 // infinity. Rationalize it on the unit sphere. The guard is for the one
 // point without a finite preimage, well inside a single pixel's footprint.

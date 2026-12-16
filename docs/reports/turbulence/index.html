@@ -21,11 +21,19 @@ table{border-collapse:collapse;width:100%;font-size:16px}td,th{text-align:left;v
 summary{cursor:pointer;font-weight:650;padding:18px 0;color:var(--text)}details p,footer{font-size:16px}details p{max-width:90ch}footer{padding-top:14px;color:var(--sub)}footer a{margin-right:16px}
 @media(max-width:790px){.lab,.three{grid-template-columns:1fr}.stats{grid-template-columns:1fr;gap:14px}.stat{display:grid;grid-template-columns:minmax(106px,32%) auto;align-items:center}.stat h4{grid-row:span 2;margin:0}.group button{padding-inline:12px}.lab{gap:15px}header{padding:10px 0}.split{align-items:flex-start}}
 @media(max-width:580px){.pair{grid-template-columns:1fr}.caption{font-size:13px}.group{width:100%}.group span{width:84px}.group button{flex:1}section{padding:30px 0}header{gap:0}table,td,tbody,tr,th{display:block}thead{display:none}td:first-child{padding-bottom:4px}td,td:nth-child(2),td:last-child{width:100%;padding:4px 0;border:0}td+td:before{content:"Orbiflow   ";color:#b6cae3;font-weight:650}td:last-child:before{content:"Pavel   ";color:var(--lite)}tr{padding:12px 0;border-bottom:1px solid var(--edge)}}
+.playbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 24px}.playbar a{font-size:15px}.playbar button{border-color:var(--lite);color:var(--lite);display:flex;align-items:center;gap:9px}.playbar button[aria-expanded=true]{color:#0c1013;background:var(--lite)}.playbar button:before{content:"";display:block;width:9px;height:9px;border-radius:50%;background:currentColor}
+#live{margin:0 auto 32px;scroll-margin-top:12px}#live iframe{width:100%;height:clamp(400px,45vw,510px);display:block;border:1px solid var(--edge);border-radius:16px;background:#000}#live .note{max-width:86ch}#live b{color:var(--lite)}@media(max-width:740px){#live iframe{height:clamp(570px,87vh,710px)}}
 </style></head>
 <body><main>
 <header><span>ORBIFLOW / RENDERING STUDY</span><nav><a href="#controls">Controls</a><a href="#try">Experiments</a><a href="#method">Method</a></nav></header>
 <h1>My Turbulence vs Pavel’s</h1>
 <p class="lead">Pavel’s stroke breaks into dozens of little curls. Orbiflow draws long, smooth ribbons. <strong>I’d try stronger curl first.</strong> It added folds to Jets while keeping the streams easy to follow.</p>
+<div class="playbar"><button type="button" id="run-jets" aria-expanded="false" aria-controls="live">Try live Jets</button><a href="https://yaroslavvb.github.io/orbiflow/?theme=dark#k=.&amp;print=jets&amp;visc=0&amp;tune=12_28_2.5_0.7_1" id="launch" target="_blank" rel="noopener">Open Kick in Orbiflow ↗</a></div>
+<div id="live" hidden>
+<p><b>Draw across the black canvas.</b> Start with Kick, then press Reset and repeat the stroke. Both settings keep the same fluid moving.</p>
+<div id="simulation"></div>
+<p class="note">Curl tightens the folds. Jet speed changes the three automatic streams. Brush force controls your drag. A shorter dye half-life clears the trails sooner. Turn off “New color per stroke” to pick up ink where you start.</p>
+</div>
 <div class="split" id="times">
 <div class="group"><span>From start</span><button data-t="60">1 s</button><button data-t="120">2 s</button><button data-t="240">4 s</button></div>
 <div class="group"><span>After stroke</span><button data-t="402">0.1 s</button><button data-t="426">0.5 s</button><button data-t="456" aria-pressed="true">1 s</button></div>
@@ -36,7 +44,7 @@ summary{cursor:pointer;font-weight:650;padding:18px 0;color:var(--text)}details 
 </div>
 <p id="read" class="note" aria-live="polite"></p>
 <div class="stats" id="stats" aria-live="polite"></div>
-<p class="note">Each pair shows Orbiflow first and Pavel second. Change includes motion, fading and glow. Edge and contrast readings depend on the scene. <a href="#method">How to read the numbers</a></p>
+<p class="note">The recorded frames and measurements come from the original run, before the switch to pure black. Each pair shows Orbiflow first and Pavel second. Change includes motion, fading and glow. Edge and contrast readings depend on the scene. <a href="#method">How to read the numbers</a></p>
 <section id="controls"><small>01 / Controlled replay</small><h2>Where the little folds come from</h2>
 <div class="lab">
 <figure><a href="no-curl.webp"><img loading="lazy" id="control" alt="Pavel’s brush stroke with the curl force disabled" src="no-curl.webp"></a></figure>
@@ -44,23 +52,23 @@ summary{cursor:pointer;font-weight:650;padding:18px 0;color:var(--text)}details 
 <p id="ctext" aria-live="polite"></p><p class="note">Same seed, stroke and time. Curl adds spin back to small vortices. The lighting switch redraws the exact same dye with shading, bloom and sunrays off.</p></div>
 </div></section>
 <section><small>02 / What each simulation does</small><h2>One bursts, the other keeps flowing</h2>
-<table><thead><tr><th>Setting</th><th>Orbiflow · Jets</th><th>Pavel · desktop</th></tr></thead><tbody>
+<table><thead><tr><th>Setting</th><th>Orbiflow · original run</th><th>Pavel · desktop</th></tr></thead><tbody>
 <tr><td>Motion</td><td>Three nozzles keep pushing. The stroke picks up the ink under the pointer.</td><td>5–24 random splashes at startup. After that, dragging adds fresh impulses and colour.</td></tr>
 <tr><td>Fading</td><td>At zero viscosity, dye halves in about 2.56 s and velocity in 2.62 s.</td><td>Dye halves in about 0.70 s. Velocity takes 3.47 s. New strokes stand out as older dye clears.</td></tr>
 <tr><td>Detail</td><td>256² velocity, 1536² base dye plus a zoom layer. Zero viscosity still leaves smoothing from interpolating velocity.</td><td>202 × 128 velocity and 1614 × 1024 dye. Strong local rotation makes fine folds possible even on this smaller grid.</td></tr>
-<tr><td>Contrast</td><td>Dark tinted ground, shaped highlights, bloom and sparks. Glow pulses as the jets fire.</td><td>Black ground. Shading picks out edges. Bloom and radial light can brighten much of the frame.</td></tr>
+<tr><td>Contrast</td><td>The recorded build used a tinted ground. Live Jets now draws on pure black, with local highlights, bloom and sparks.</td><td>Black ground. Shading picks out edges. Bloom and radial light can brighten much of the frame.</td></tr>
 </tbody></table>
 <p>These half-lives isolate the damping terms at 60 steps per second. Transport, replenishment and lighting also affect what you see.</p></section>
 <section id="try"><small>03 / Orbiflow experiments</small><h2>More curl keeps the ribbons and adds detail</h2>
 <div class="lab">
 <figure><a href="tune-a.webp"><img loading="lazy" id="trial" alt="Orbiflow at six seconds with curl doubled" src="tune-a.webp"></a></figure>
 <div><div class="group"><button data-e="o">Default</button><button data-e="a" aria-pressed="true">2× curl</button><button data-e="b">4× curl</button><button data-e="h">Faster jets</button></div>
-<p id="etext" aria-live="polite"></p><p class="note">Six seconds after launch. Same three nozzles, no stroke. These are local experiments. Your saved views and the default turbulence settings are unchanged.</p></div>
+<p id="etext" aria-live="polite"></p><p class="note">Six seconds after launch. Same three nozzles, no stroke. These four frames came from the original run. Use live Jets above to try the same settings yourself.</p></div>
 </div>
 <div class="three">
-<div class="tile"><small>01 · Crispness</small><h3>Start with 2× curl</h3><p>Try an optional preset for the plain surface. The stronger setting starts breaking the wide ribbons apart. Check for flicker at higher zoom before extending it to other surfaces.</p></div>
-<div class="tile"><small>02 · Speed</small><h3>Give the brush a kick</h3><p>Try a short impulse at the start of a stroke. Let the swirl outlast its colour. A faster nozzle alone gave no consistent improvement in visible motion.</p></div>
-<div class="tile"><small>03 · Contrast</small><h3>Keep the dark gaps</h3><p>Try shorter dye trails and confine bloom to bright tips. Keep a dim background when the brush starts on empty space, with a choice of fresh colour or sampled ink.</p></div>
+<div class="tile"><small>01 · Crispness</small><h3>Start with 2× curl</h3><p>Kick takes curl from 6 to 12. Try 24 to break the wide ribbons into smaller eddies. Reset brings back the gentler folds.</p></div>
+<div class="tile"><small>02 · Speed</small><h3>Give the brush a kick</h3><p>Kick multiplies brush force by 2.5. It leaves jet speed at 28 because faster nozzles alone gave no consistent improvement in visible motion.</p></div>
+<div class="tile"><small>03 · Contrast</small><h3>Keep the dark gaps</h3><p>Kick shortens dye half-life from 2.56 to 0.7 seconds and gives each stroke a fresh colour. In timed patterns, a circulating stroke keeps the dye visible for at least one cycle.</p></div>
 </div></section>
 <details id="method"><summary>Method, measurements and limitations</summary>
 <p>Chrome for Testing on an M5 Mac. Orbiflow build <a href="https://github.com/yaroslavvb/orbiflow/tree/1e71fae1d2e70219c64269441563968d87da4526">1e71fae</a> and Pavel Dobryakov’s deployed <a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js">ab2a1eca</a>. Both canvases ran at 3410 × 2164, sampled at 1705 × 1082 CSS pixels before WebP encoding. We preserved the drawing buffers, excluded the controls and advanced a <a href="https://github.com/yaroslavvb/orbiflow/blob/1e71fae/tools/lib/stepped-page.mjs">fixed clock</a> at 60 Hz. Open an image for the full frame.</p>
@@ -75,6 +83,23 @@ summary{cursor:pointer;font-weight:650;padding:18px 0;color:var(--text)}details 
 <p>WebGL Fluid Simulation by Pavel Dobryakov · <a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js#L59-L116">Defaults</a><a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js#L710-L971">Solver and lighting</a><a href="https://github.com/PavelDoGreat/WebGL-Fluid-Simulation/blob/ab2a1eca87ffe0104474b8631f768257e403c2aa/script.js#L973-L1036">Splashes</a></p>
 </footer></main>
 <script>
+// Leave the historical comparison and its inputs alone. Closing the lab
+// disposes of the WebGL context, including its animation loop.
+const runJets=document.getElementById('run-jets'),live=document.getElementById('live'),simulation=document.getElementById('simulation');
+runJets.addEventListener('click',()=>{
+ const start=live.hidden;
+ runJets.setAttribute('aria-expanded',String(start));
+ runJets.textContent=start?'Close live Jets':'Try live Jets';
+ live.hidden=!start;
+ if(!start){simulation.replaceChildren();return}
+ const url=new URL(document.getElementById('launch').href);
+ url.search='?jetlab=1&theme=dark&skiplog=off';
+ const frame=document.createElement('iframe');
+ frame.title='Orbiflow Jets with live turbulence controls';
+ frame.src=url.href;
+ simulation.replaceChildren(frame);
+ runJets.scrollIntoView({block:'start'});
+});
 const data={"60":[[7.97,3.32,190,5.32],[98.88,5.71,207,40.26]],"120":[[21.59,4.41,191,8.45],[26.53,7.53,134,20.53]],"240":[[21.85,2.56,152,6.94],[0.75,0.06,31,0.48]],"402":[[26.54,4.1,199,12.15],[100,0.49,178,30.05]],"426":[[22.89,4.76,188,12.79],[99.78,3.04,200,37.05]],"456":[[21.89,5.57,211,11.98],[51.96,8.33,213,28.44]]};
 const text={
 60:"After one second, the first three jets are forming. Pavel’s opening burst already fills much of the screen with light.",

@@ -710,3 +710,27 @@ test('dye well replay uses actual counts including zero and refuses unavailable 
   for (const n of [-1, 0.5, '', null, 2]) assert.equal((await run([n])).status, 'unsupported');
   assert.deepEqual(writes, [4, 0, 44]);
 });
+
+test('Jets turbulence round trips all slider stops as a single bounded replay event', async () => {
+  const { JET_TRAILS, JET_KICK, defaultJetStyle, jetStyleToken, parseJetStyle } = await import('../src/jet-style.js');
+  const { formatUiEventStep } = await import('../src/skip-log-format.js');
+  let now = 0;
+  const writes = [];
+  const runner = createReproRunner({
+    now: () => now, requestAnimationFrame: cb => cb(now += 16),
+    setTimeout: (cb, ms) => { now += ms; cb(); },
+    jetStyle(style) { writes.push(style); return style; },
+  });
+  const run = trace => runner.run({ ...ep, trace }, { mount: false, settleAfterMs: 0 });
+  const values = JET_TRAILS.map(trail => ({ ...JET_KICK, trail }));
+  const trace = values.map((to, i) => formatUiEventStep('jetStyle', { from: defaultJetStyle(), to }, i * 10, 0));
+  assert.equal(trace[0].from, '6_28_1_2.56_0');
+  assert.equal(trace[1].to, '12_28_2.5_0.7_1');
+  assert.equal((await run(trace)).parity, 'full');
+  const token = jetStyleToken(JET_KICK);
+  for (const to of ['', token + '0', 'NaN_28_1_0_1', '25_28_1_0_1', '0_27_1_0_1', '6_28_4.25_0_0', '6_28_1_1_0', '6_28_1_0_2']) {
+    assert.equal(parseJetStyle(to), null);
+    assert.equal((await run([{ op: 'jetStyle', to, t: 0 }])).status, 'unsupported');
+  }
+  assert.deepEqual(writes, values);
+});

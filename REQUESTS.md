@@ -21841,3 +21841,20 @@ Vladimir Bulatov's 78c6bde1 is in b899eaa4. The PR simplifies the hyperbolic dye
 - Principle 11. M5 Chrome for Testing only. No Safari, physical Pixel or iPad.
 
 **Waiting for his look** · [Compare the frames](https://spacesheep.dev/@yaroslavvb/my-turbulence-vs-pavels)
+
+## Wed 16 Dec 2026 · Black ground and live Jets controls · Hub #353
+
+> Make sure the background is black, completely black, like in Pavel, not just black tinted. And for the https://spacesheep.dev/@yaroslavvb/my-turbulence-vs-pavels, add extra controls. When I select jets, add extra controls where I can experiment with those to make things more similar to pavel to add extra kick.
+
+- Principle 0. Dark Jets uses RGB (0, 0, 0) across flat, hyperbolic and spherical projections, outside the disc and at the darkest part of each ink pulse. Glow stops seeping dye into gaps. The other prints keep their ground.
+- Principle 1. The Jets menu and the report share one set of controls. Inspected Chromium's 80 stills at five screen sizes in both themes. Tried the live panel at laptop and Pixel 10 sizes and checked the recorded comparison at four sizes.
+- Principle 2. Checked a drag, arrow keys, touch targets, Tab order and horizontal trackpad adjustment on the four sliders.
+- Principle 3. Checked black in captured flat and hyperbolic drags and ran the Riemann zoom and spherical motion sections. Highlights, individual sparks and surface reflections still contribute light.
+- Principle 4. Brush force is a multiplier. Speed is in nozzle radii per second. Dye half-life is in seconds, with ∞ for Fill's default. Circulating timed strokes still extend short half-lives to a full cycle.
+- Principle 5. A custom mix travels in the Jets link. Opened a non-preset mix, checked that Reset drops the token and that other prints have no controls.
+- Principle 6. Kick doubles curl to 12, keeps nozzle speed at 28, multiplies brush force by 2.5, sets a nominal 0.7 s dye half-life and starts each stroke with fresh ink. Reset keeps the picture moving.
+- Principle 7. The comparison labels the original recordings. The live example starts on the plain surface with zero viscosity and the pencil selected. Normal links keep their previous motion settings.
+- Principle 8. A click starts the embedded app. Closing it removes the frame. No full gate or performance benchmark for this feature.
+- Principle 9. Short labels, live values, named controls and a link to open the same mix in Orbiflow.
+- Principle 10. Replay accepts bounded, complete settings and rejects malformed mixes. Checked the most common rendered RGB at rest and during a drag. The light ground remained (243, 250, 248) and dark Fluid remained (9, 14, 16). The embedded demo opts out of telemetry.
+- Principle 11. **Waiting for his look** on [live Jets in the comparison](https://spacesheep.dev/@yaroslavvb/my-turbulence-vs-pavels) and [Kick on the plain surface](https://yaroslavvb.github.io/orbiflow/?theme=dark#k=.&print=jets&visc=0&tune=12_28_2.5_0.7_1). Tested in Chrome on the M5. Physical Pixels, iPads and Safari untried.
