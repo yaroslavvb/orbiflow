@@ -1122,6 +1122,9 @@ const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to u
 function unfoldUp(at = null, quiet = false) {
   const root = $('unfview'), key = unfoldKey();
   if (!root || !key || !workEl) return false;
+  if (key === 'h:oo' && surfaceViews.now() === 'double' && !print.unpainted && !printExplicit && print.kind !== 'chain') {
+    setPrint('chain', false, { explicit: false, quiet: true });
+  }
   closePrintMenu(false); closeViewsNote(false);
   if (zipView && zipView.isOpen()) hushed(() => zipView.close({ focus: false, now: true }));
   guestStage(quiet);
@@ -2259,6 +2262,9 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
 // Plain ('plane' in URL/state) is a coating choice. It never replaces a print or its saved assignment.
 function syncTorus(force = false) {
   const available = mainTab === 'surface' && surfaceViews.front() === printedShape(m);
+  if (available && !print.unpainted && !printExplicit && printedShape(m) === 'double' && print.kind !== 'chain') {
+    setPrint('chain', false, { explicit: false, quiet: true });
+  }
   const mode = !available ? '' : print.unpainted ? 'plane' : pageLoop.torusPrint.tiled ? 'tiled' : 'paint';
   if (mode === print.torusMode && (!mode || !force)) return;
   const previous = print.torusMode;
@@ -2508,10 +2514,11 @@ function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) 
     pageFidelity.getSkipLog()?.onViewChange('print');
     return;
   }
-  if (print.unpainted && PRINTS.includes(kind)) { print.unpainted = false; syncTorus(); }
+  if (!PRINTS.includes(kind)) return;
+  if (explicit) printExplicit = true;
+  if (print.unpainted) { print.unpainted = false; syncTorus(); }
   if (!printMenuUI.applyPrint(kind, exact, { explicit, quiet })) return;
   if (print.torusMode) syncTorus(true);
-  if (explicit) printExplicit = true;
   if (!takesTc(print.kind)) tcDialog.close(false);                          // (a print that takes no assignment)
   else tcDialog.sync(true);                                                 // (and says what it says in the print's own words)
   clocksSync();

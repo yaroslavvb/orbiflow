@@ -99,7 +99,7 @@ void main() {
 
 export const PRINTED_FRAGMENT = `
 uniform vec4 uFrame;
-uniform bool uSheet;
+uniform bool uSheet, uCopies;
 uniform mat3 uSource;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;

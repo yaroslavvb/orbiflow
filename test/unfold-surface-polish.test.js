@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeModel } from '../src/model.js';
+import { doubleDomain } from '../src/double-domain.js';
+import { createDoubleMesh } from '../src/double-mesh.js';
+import { createCylinder } from '../src/mirror-cylinder.js';
+import { meshOf } from '../src/surface-mesh.js';
+import { SHAPES } from '../src/surface-shapes.js';
+import { PRINTED_FRAGMENT } from '../src/gl3-printed.js';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('n-1216-102810: src/page.js defaults oo unfolding views to chain without mutating printWant or blocking explicit switches', () => {
+  const src = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
+  assert.match(src, /if \(key === 'h:oo' && surfaceViews\.now\(\) === 'double' && !print\.unpainted && !printExplicit && print\.kind !== 'chain'\)/);
+  assert.match(src, /if \(available && !print\.unpainted && !printExplicit && printedShape\(m\) === 'double' && print\.kind !== 'chain'\)/);
+  const setPrintBlock = src.slice(src.indexOf('function setPrint('), src.indexOf('function setPrint(') + 700);
+  const explicitIdx = setPrintBlock.indexOf('if (explicit) printExplicit = true;');
+  const syncIdx = setPrintBlock.indexOf('if (print.torusMode) syncTorus(true);');
+  assert.ok(explicitIdx > 0 && syncIdx > explicitIdx, 'setPrint sets printExplicit before syncTorus(true)');
+});
+
+test('n-1216-110837: gl3 and gl3-printed shaders expose two-sided Plain front/back orientation across o, oo, and **', () => {
+  const gl3Src = fs.readFileSync(path.join(REPO, 'src', 'gl3.js'), 'utf8');
+  assert.match(PRINTED_FRAGMENT, /\buCopies\b/);
+  assert.match(gl3Src, /const TORUS_FRAGMENT = `[\s\S]*?\buniform vec4 uTiles;/);
+  assert.match(gl3Src, /bool front = \$\{printed \? '\(uCopies \|\| uSheet\) \? uFrame\.z < 0\.5 : \(uFrame\.z > 0\.5 \? !gl_FrontFacing : gl_FrontFacing\)' : 'uTiles\.x > 0\.0 \|\| gl_FrontFacing'\};/);
+  assert.match(gl3Src, /base = mix\(front \? uFront : uBack, tile\.rgb, tile\.a\);/);
+});
+
+test('n-1216-110837: mesh winding matches the shader front/back polarity for o, oo, and **', () => {
+  // Torus (o): positive signed volume (gl_FrontFacing === true outside)
+  const tm = meshOf(SHAPES.torus);
+  let sumT = 0;
+  for (let i = 0; i < tm.pos.length; i += 3) {
+    sumT += tm.pos[i] * tm.nrm[i] + tm.pos[i + 1] * tm.nrm[i + 1] + tm.pos[i + 2] * tm.nrm[i + 2];
+  }
+  assert.ok(sumT > 0, 'o closed torus outward normals are positive');
+
+  // Cylinder (**): positive radial dot (gl_FrontFacing === true outside)
+  for (const flip of [1, -1]) {
+    const mCyl = makeModel('**');
+    if (flip < 0) mCyl.st.view = [1, 0, 0, 0, -1, 0, 0, 0, 1];
+    const cyl = createCylinder(mCyl).mesh.at(1);
+    let rdot = 0;
+    for (let i = 0; i < cyl.pos.length; i += 3) {
+      rdot += cyl.pos[i] * cyl.norm[i] + cyl.pos[i + 2] * cyl.norm[i + 2];
+    }
+    assert.ok(rdot > 0, `** flip=${flip} closed cylinder outward normals are positive`);
+  }
+
+  // Double torus (oo): folds upward (+z top is inside), so closed volume is negative (gl_FrontFacing === false outside)
+  const dm = createDoubleMesh(doubleDomain(makeModel('oo')));
+  const m1 = dm.at(1);
+  let vol = 0;
+  for (let k = 0; k < m1.tri.length; k += 3) {
+    const a = 3 * m1.tri[k], b = 3 * m1.tri[k + 1], c = 3 * m1.tri[k + 2];
+    const ux = m1.pos[b] - m1.pos[a], uy = m1.pos[b + 1] - m1.pos[a + 1], uz = m1.pos[b + 2] - m1.pos[a + 2];
+    const vx = m1.pos[c] - m1.pos[a], vy = m1.pos[c + 1] - m1.pos[a + 1], vz = m1.pos[c + 2] - m1.pos[a + 2];
+    vol += m1.pos[a] * (uy * vz - uz * vy) + m1.pos[a + 1] * (uz * vx - ux * vz) + m1.pos[a + 2] * (ux * vy - uy * vx);
+  }
+  assert.ok(vol < 0, 'oo closed double torus folds top-inward so !gl_FrontFacing is outside');
+});

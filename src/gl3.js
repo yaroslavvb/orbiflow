@@ -124,6 +124,7 @@ void main() {
 // Use the same bounded reconstruction as the flat renderer when a texel
 // spans several screen pixels. Keep mip filtering on the receding rim.
 const TORUS_FRAGMENT = `
+uniform vec4 uTiles;
 uniform bool uFluidTile;
 vec4 torusInk(vec2 uv) {
   vec4 linearInk = texture(uTorus, uv);
@@ -154,7 +155,8 @@ void main() {
   else if (vT.y > 6.5) { vec3 tinted = mix(base, vCol.rgb, vT.x * (gl_FrontFacing ? 1.0 : 0.3)); o = vec4(shade(tinted, n, vWorld) * vCol.a, vCol.a); return; }
   else if (vT.y > 5.5) {
     vec4 tile = ${printed ? 'texture(uTorus, sampleAt(vCol.rg))' : 'torusInk(vCol.rg)'};
-    base = mix(uFront, tile.rgb, tile.a);
+    bool front = ${printed ? '(uCopies || uSheet) ? uFrame.z < 0.5 : (uFrame.z > 0.5 ? !gl_FrontFacing : gl_FrontFacing)' : 'uTiles.x > 0.0 || gl_FrontFacing'};
+    base = mix(front ? uFront : uBack, tile.rgb, tile.a);
     if (dot(n, uEye - vWorld) < 0.0) n = -n;
     // Keep some of the print's original light even on the inner wall. An empty tile has the figure's full shading.
     vec3 lit = mix(shade(base, n, vWorld), base, 0.25 * tile.a);
