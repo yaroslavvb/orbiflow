@@ -477,6 +477,24 @@ function apply3(a, v) {
   ];
 }
 
+// Carry the origin of each dashed line in the same frame as its normal.
+// A walk made ahead of a pan starts from an earlier camera. Reconstructing
+// this point later from the camera at draw time would move the dashes.
+function tileLine(em, Ma, par, flip, n) {
+  const line = { c: em.c, orient: flip * (em.baseOrient || 1), n };
+  if (em.isMirror) line.mirror = true;
+  if (em.isCross || em.isArc) {
+    const p = par === 0 ? em.Kp0 || em.end.a
+      : em.Kp1 || (em.refl && em.end.a ? apply3(em.refl, em.end.a) : em.end.a);
+    if (p) line.dashOrigin = apply3(Ma, p);
+    if (em.isCross) line.cross = true;
+    if (em.isArc) line.arc = true;
+  }
+  if (em.isTrans) line.trans = true;
+  if (em.isLoop) line.loop = true;
+  return line;
+}
+
 const _extVerts = new Array(8);
 /** Extract all tile-local features in the tile's anchor frame (t.Ma), attached to t.feats. */
 export function extractTileFeats(geo, st, t) {
@@ -550,7 +568,7 @@ export function extractTileFeats(geo, st, t) {
       if (ideal) ideal.push(idi); else ideal = [idi];
     } else if (k3 === 6) {
       const maFlip = det(Ma) < 0 ? -1 : 1;
-      const li = { c: em.c, mirror: em.isMirror, cross: em.isCross, arc: em.isArc, trans: em.isTrans, loop: !!em.isLoop, orient: maFlip * (em.baseOrient || 1), n: apply3(Ma, em.n) };
+      const li = tileLine(em, Ma, par, maFlip, apply3(Ma, em.n));
       if (lines) lines.push(li); else lines = [li];
     } else if (k3 === 5) {
       const maFlip = det(Ma) < 0 ? -1 : 1;
@@ -796,10 +814,8 @@ function tileInUhpFrustum(t, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, 
   return true;
 }
 
-function emitCachedFunnelsAndLines(
-  srcFunnels, srcLines, funnels, lines, shmax, rvIsId,
-  rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8,
-) {
+function emitCachedFunnelsAndLines(srcFunnels, srcLines, funnels, lines, shmax, rvIsId, rv) {
+  const rv0 = rv[0], rv1 = rv[1], rv2 = rv[2], rv3 = rv[3], rv4 = rv[4], rv5 = rv[5], rv6 = rv[6], rv7 = rv[7], rv8 = rv[8];
   for (let k = 0; k < srcFunnels.length; k++) {
     const fn = srcFunnels[k], na = fn.n;
     const n2 = rvIsId ? na[2] : (rv6 * na[0] + rv7 * na[1] + rv8 * na[2]);
@@ -811,6 +827,7 @@ function emitCachedFunnelsAndLines(
     const n2 = rvIsId ? na[2] : (rv6 * na[0] + rv7 * na[1] + rv8 * na[2]);
     if (Math.abs(n2) > shmax) continue;
     const entry = { c: ln.c, orient: ln.orient || 1, n: rvIsId ? na : [rv0 * na[0] + rv1 * na[1] + rv2 * na[2], rv3 * na[0] + rv4 * na[1] + rv5 * na[2], n2] };
+    if (ln.dashOrigin) entry.dashOrigin = rvIsId ? ln.dashOrigin : apply3(rv, ln.dashOrigin);
     if (ln.mirror) entry.mirror = true;
     if (ln.cross) entry.cross = true;
     if (ln.arc) entry.arc = true;
@@ -836,7 +853,7 @@ function ingestTileLinesIntoCache(lc, meta, t) {
     const n2 = m6 * na[0] + m7 * na[1] + m8 * na[2];
     if (em.kind3 === 6) {
       if (addCanonicalLine(seenL, em.cInt, n0, n1, n2)) {
-        outL.push({ c: em.c, mirror: em.isMirror, cross: em.isCross, arc: em.isArc, trans: em.isTrans, loop: !!em.isLoop, orient: maFlip * (em.baseOrient || 1), n: [n0, n1, n2] });
+        outL.push(tileLine(em, Ma, t.par, maFlip, [n0, n1, n2]));
       }
     } else if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) {
       outF.push({ c: em.c, orient: maFlip, n: [n0, n1, n2] });
@@ -948,8 +965,8 @@ function emitDirectIdeal(out, seen, key, idField, Xv, m0, m1, m2, m3, m4, m5, m6
 }
 
 function sceneOnlyLinesH(
-  model, geo, st, tiles, R, tilerReset, useCache, shmax,
-  rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8, rvIsId,
+  kept, geo, st, tiles, R, tilerReset, useCache, shmax,
+  rv, rvIsId,
   hasUhp, tileFrustum, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, uTileSh,
   lines, funnels,
 ) {
@@ -975,13 +992,7 @@ function sceneOnlyLinesH(
           if (em.kind3 === 6) {
             const sgn = addCanonicalLine(seenL, em.cInt, n0, n1, n2);
             if (!sgn) continue;
-            const entry = { c: em.c, orient: sgn * maFlip * (em.baseOrient || 1), n: [sgn * n0, sgn * n1, sgn * n2] };
-            if (em.isMirror) entry.mirror = true;
-            if (em.isCross) entry.cross = true;
-            if (em.isArc) entry.arc = true;
-            if (em.isTrans) entry.trans = true;
-            if (em.isLoop) entry.loop = true;
-            lines.push(entry);
+            lines.push(tileLine(em, Ma, t.par, sgn * maFlip, [sgn * n0, sgn * n1, sgn * n2]));
           } else if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) {
             funnels.push({ c: em.c, orient: maFlip, n: [n0, n1, n2] });
           }
@@ -992,8 +1003,8 @@ function sceneOnlyLinesH(
     }
     return;
   }
-  let lc = model._lineCache;
-  if (!lc) lc = model._lineCache = createAnchorLineCache();
+  let lc = kept._lineCache;
+  if (!lc) lc = kept._lineCache = createAnchorLineCache();
   const evictLimit = Math.max(256, tiles.length * 2);
   if (tilerReset || lc.geo !== geo || lc.needsCompact || R < lc.lastR || (lc.evictedSinceCompact >= evictLimit)) {
     resetAnchorLineCache(lc, geo, R);
@@ -1008,7 +1019,7 @@ function sceneOnlyLinesH(
     if (!t.Ma) t.Ma = t.M;
     ingestTileLinesIntoCache(lc, meta, t);
   }
-  emitCachedFunnelsAndLines(lc.funnels, lc.lines, funnels, lines, shmax, rvIsId, rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8);
+  emitCachedFunnelsAndLines(lc.funnels, lc.lines, funnels, lines, shmax, rvIsId, rv);
   if (lc.evictedSinceCompact >= Math.max(128, tiles.length >> 1) && lc.lines.length + lc.funnels.length > 2.2 * (lines.length + funnels.length) + 512) {
     lc.needsCompact = true;
   }
@@ -1345,8 +1356,8 @@ export function scene(model, R, opts = null) {
 
   if (onlyLines) {
     sceneOnlyLinesH(
-      model, geo, st, tiles, rWalk, tilerReset, useCache, shmax,
-      rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8, rvIsId,
+      kept, geo, st, tiles, rWalk, tilerReset, useCache, shmax,
+      rv, rvIsId,
       hasUhp, tileFrustum, uTileCoreZ, uCos, uSin, uTileMaxDen, uXMin, uXMax, uTileSh,
       lines, funnels,
     );
@@ -1495,13 +1506,7 @@ export function scene(model, R, opts = null) {
             const sgn = addCanonicalLine(seenL, em.cInt, n0, n1, n2);
             if (!sgn) continue;
             const maFlip = det(Ma) < 0 ? -1 : 1;
-            const entry = { c: em.c, orient: sgn * maFlip * (em.baseOrient || 1), n: [sgn * n0, sgn * n1, sgn * n2] };
-            if (em.isMirror) entry.mirror = true;
-            if (em.isCross) entry.cross = true;
-            if (em.isArc) entry.arc = true;
-            if (em.isTrans) entry.trans = true;
-            if (em.isLoop) entry.loop = true;
-            lines.push(entry);
+            lines.push(tileLine(em, Ma, t.par, sgn * maFlip, [sgn * n0, sgn * n1, sgn * n2]));
           } else if (k3 === 5) {
             const na = em.n;
             const n2 = m6 * na[0] + m7 * na[1] + m8 * na[2];
@@ -1654,7 +1659,7 @@ export function scene(model, R, opts = null) {
       edges.push({ c: ed.c, F: rvIsId ? ed.F : mul9(rv, ed.F), p: rvIsId ? pa : [px, py, pz] });
     }
 
-    emitCachedFunnelsAndLines(fc.funnels, fc.lines, funnels, lines, shmax, rvIsId, rv0, rv1, rv2, rv3, rv4, rv5, rv6, rv7, rv8);
+    emitCachedFunnelsAndLines(fc.funnels, fc.lines, funnels, lines, shmax, rvIsId, rv);
 
     const cachedTotal = fcCones.length + fcCusps.length + fcCorners.length + fcRows.length + fcEdges.length;
     const emittedTotal = cones.length + cusps.length + corners.length + rows.length + edges.length;

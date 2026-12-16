@@ -104,3 +104,32 @@ test('Centre twice, and Centre a long way on: the list is that of the view', () 
     assert.ok(w1 < 1e-6 && w2 < 1e-5, `${k}: ${w1.toExponential(1)} off after Centre twice, ${w2.toExponential(1)} a long way on from there`);
   }
 });
+
+test('recycled tiles contribute the same lines with the rest of the marks hidden', () => {
+  const motion = mul(rot(0.07), tx(0.21));
+  for (const sig of ['*2223', '2*32', 'xxx', '*2233', 'oo', '23x', 'off']) {
+    const all = model(sig), slim = model(sig);
+    for (let i = 0; i < 17; i++) {
+      shift(all, motion); shift(slim, motion);
+      const full = scene(all, 3.8);
+      const lines = scene(slim, 3.8, { onlyLines: true });
+      assert.deepEqual(lines.lines, full.lines, `${sig} lines at step ${i}`);
+      assert.deepEqual(lines.funnels, full.funnels, `${sig} funnels at step ${i}`);
+    }
+  }
+});
+
+test('an independent upper half-plane walk cannot replace the main walk’s cached lines', () => {
+  const read = (m, apart = false) => scene(m, 3.8, {
+    onlyLines: true, uhpCull: { apart, cosA: 1, sinA: 0, maxDen: 10, uMax: 7 },
+  });
+  for (const sig of ['*2223', '2*32', '*22*', 'xxx', '*2233', 'off']) {
+    const m = model(sig), reference = model(sig);
+    read(m); read(reference);
+    shift(m, tx(0.25)); shift(reference, tx(0.25));
+    read(m, true);
+    const after = read(m), expected = read(reference);
+    assert.deepEqual(after.lines, expected.lines, sig);
+    assert.deepEqual(after.funnels, expected.funnels, sig);
+  }
+});

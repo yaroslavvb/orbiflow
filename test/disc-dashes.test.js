@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, shift, pan } from '../src/model.js';
-import { scene } from '../src/pattern.js';
+import { makeModel, shift, pan, fence, settle } from '../src/model.js';
+import { scene, setSceneDefer } from '../src/pattern.js';
 import { chartGeom, project } from '../src/chart.js';
 import { apply, inv, mul, mdot, rot, tx, unitPt, fromDisc } from '../src/hyp.js';
 import {
@@ -165,4 +165,36 @@ test('euclidDashSpec and euclidLineCoord anchor dashes to surface coordinates un
   ];
   const coord1 = euclidLineCoord(m.st.view, g1, world1[0], world1[1]);
   assert.ok(Math.abs(coord0 - coord1) < 1e-12, `Euclidean surface coord drifted: ${coord0} vs ${coord1}`);
+});
+
+test('arc and crosscap dashes stay on every line as prepared tiles take over, including a late first draw', () => {
+  let pending;
+  setSceneDefer(fn => { pending = fn; });
+  try {
+    for (const sig of ['*2223', '2*32', '*22*', 'xxx', '*2233']) {
+      for (const mode of ['normal', 'lines', 'late', 'uncached', 'uncached-lines']) {
+        const m = makeModel(sig);
+        const opts = { onlyLines: mode.endsWith('lines'), cache: !mode.startsWith('uncached'), scaleCull: { Rpx: 520, kMin: 0.65, segKMin: 0.85 } };
+        let prepared = 0, checked = 0;
+        const steps = [0, 0.04, 0.05, 0.1, 0.2, 0.3, 0.4, 0.4, 0.1, 0.05, 0.1, -0.15];
+        for (const [i, x] of steps.entries()) {
+          shift(m, tx(x)); fence(m); settle(m);
+          const sc = scene(m, sig === '*2223' ? 5.783 : 4.2, opts);
+          if (pending) { const run = pending; pending = null; run(Infinity); prepared++; }
+          if (mode === 'late' && i < 5) continue;
+          const label = `${sig} ${mode} step ${i}`;
+          const anchors = getHypLineAnchors(sc, m);
+          for (const line of sc.lines) {
+            if (!line.arc && !line.cross) continue;
+            const a = anchors?.get(line);
+            assert.ok(a && a.stepL > 0, `${label} missing dash origin`);
+            assert.ok(Math.abs(mdot(line.n, a.q)) < 1e-6 * a.q[2], `${label} dash origin off line`);
+            checked++;
+          }
+        }
+        assert.ok(checked > 0, sig);
+        if (opts.cache) assert.ok(prepared && m._tiler.anchorNo > 1, `${sig} ${mode} exercised a prepared walk`);
+      }
+    }
+  } finally { setSceneDefer(null); }
 });

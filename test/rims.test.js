@@ -42,7 +42,11 @@ test('the chainmail has a rim for every feature: closed round a cone point, a tu
 test('a rim is the border of what is nearer to its feature than to any other, pushed out a little: nine tenths of the way to it nothing else is nearer', () => {
   for (const text of ['oo2', 'o33', '333*']) {
     const m = makeModel(parseSignature(text)), got = rims(m, {}, 1), sc = scene(m, 7.2), F = featuresOf(m);
-    const lines = sc.lines.filter((l) => m.st.cuts[l.c].o !== undefined || m.st.cuts[l.c].mir !== undefined || m.st.cuts[l.c].crown !== undefined);
+    const lines = sc.lines.filter((l) => {
+      if (l.loop) return false; // A handle's translation axis has no cut or Voronoi cell.
+      const cut = m.st.cuts[l.c];
+      return cut.o !== undefined || cut.mir !== undefined || cut.crown !== undefined;
+    });
     for (const x of F) {
       const line = laid(m, x.key, got[x.key], sc);
       // the feature's own place: the copy the rim was laid at

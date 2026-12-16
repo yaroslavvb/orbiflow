@@ -175,7 +175,11 @@ test('rims({ fast: true }) preserves valid hyperboloid geometry, Voronoi separat
     const got = rims(m, {}, 1, { fast: true });
     const sc = scene(m, 7.2);
     const F = featuresOf(m);
-    const lines = sc.lines.filter((l) => m.st.cuts[l.c].o !== undefined || m.st.cuts[l.c].mir !== undefined || m.st.cuts[l.c].crown !== undefined);
+    const lines = sc.lines.filter((l) => {
+      if (l.loop) return false; // A handle's translation axis has no cut or Voronoi cell.
+      const cut = m.st.cuts[l.c];
+      return cut.o !== undefined || cut.mir !== undefined || cut.crown !== undefined;
+    });
     for (const x of F) {
       const line = laid(m, x.key, got[x.key], sc);
       let own;

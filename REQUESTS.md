@@ -21872,3 +21872,17 @@ The hour ending 14:33 PT put ∗2223 Jets wheel motion on the M5 at 51 skipped p
 - Principle 2. Replayed the same hand path with both states of the marks and tested two fingers across a delayed record.
 - Principle 6. A press inside a scroll cannot pass as exactly replayed when its effect was delayed.
 - Principle 10. Checked original trace indexes, tied and missing times, cap behavior and the partial result. The four focused replay and logging files passed 105 tests on the M5.
+
+**What changed in the drawing.** When a prepared tile walk took over, the renderer reconstructed each dash origin using a later camera. It could miss the line entirely, or search every candidate and match the wrong one. Each dashed line now carries its origin through the same transforms as the line. Recycled tiles clear both cache markers. An independent upper half-plane walk also has its own line cache. Alternating the two walks on ∗2223 had returned 52 lines where an independent walk returned 24. Two older rim tests now distinguish a handle axis from a cut, which also avoids their crash on unchanged main.
+
+**Matched comparisons.** A fixed ∗2223 pan exercise had 4,915 missing dash origins out of 8,120 line observations in 40 measured frames. It now has zero. On the same M5 the 95th percentile for anchor lookup fell from 3.81 to 0.03 ms. The scene work is separate. In headless Chrome the 95th percentile for drawing the disc went from 3.2–3.7 ms on `cddaec8` (four runs with trace order corrected in the fixture) to 0.6–1.0 ms in six runs with the changes. Baseline skip counts were 0, 1, 1, 0. New counts were 61, 52, 0, 1, 0, 1. The two first runs had gaps of 117 and 133 ms that did not recur. The measured drawing improvement does not establish a reduction in total skips. Both versions still flag about 11–13 samples for possible ghosting. A same-device comparison of fresh production episodes is pending.
+
+- Principle 0. Tested five surfaces across cached and uncached paths, full and lines-only, and a first draw after a pan. Compared recycled lines and funnels across seven surfaces and independent walks across six.
+- Principle 1. Inspected 80 Chromium stills at the five screen sizes, eight prints and both themes. No overflow.
+- Principle 3. The shutter is unchanged. No generator ghost alerts in the matched replay. The remaining flow alerts are separate.
+- Principle 4. The stored point lies on its own geodesic. The period still comes from the cut in surface units. The tests also follow dash phase across camera changes.
+- Principle 5. The saved view and marks setting survive. No change to the URL format.
+- Principle 7. No change to camera motion or input mapping. The three focused browser sections passed 36 checks, including tap targets with marks hidden and zoom drift.
+- Principle 8. Removed the per-miss nearest-line search. The 17 focused geometry and rendering files passed 179 tests. No full gate for this batch.
+- Principle 9. No labels or controls changed.
+- Principle 11. **Waiting for his look** on the M5 at [∗2223 Jets with marks](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.0123.0132.1203_t2.0.1.0&v=1_1.3266218569_0.7807006359_-1.8789999758&s=&marks=1). Try a fast scroll with the marks visible, then hide them and repeat. Neither iPad, Pixel 9, Pixel 10 nor Safari was tried on hardware.

@@ -2,7 +2,7 @@
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
 import { BAND_ID, bandCurve, bandLineScale, project } from './chart.js';
-import { I3, apply, inv, mul, mdot, unitPt, tidy } from './hyp.js';
+import { unitPt } from './hyp.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -459,7 +459,6 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
 // ---- Surface-anchored generator dashes (hyperbolic charts + Euclidean plane) ----
 
 const SC_ANCHOR_CACHE = new WeakMap();
-const TILER_ANCHOR_STATE = new WeakMap();
 const HYP_DASH_CACHE = new Map();
 const EUCLID_DASH_CACHE = new Map();
 
@@ -524,79 +523,7 @@ export function euclidLineCoord(view, l, x, y) {
   return ((x - vx) * tx + (y - vy) * ty) / tl;
 }
 
-function normLineKey(cInt, n0, n1, n2) {
-  const invLen = 1 / Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
-  let a = n0 * invLen, b = n1 * invLen, c = n2 * invLen;
-  if (c < -1e-9 || (Math.abs(c) <= 1e-9 && (a < -1e-9 || (Math.abs(a) <= 1e-9 && b < 0)))) {
-    a = -a; b = -b; c = -c;
-  }
-  return `${cInt}|${Math.round(a * 2e5)}|${Math.round(b * 2e5)}|${Math.round(c * 2e5)}`;
-}
-
-function indexTilesIntoAnchorMap(tiles, meta, st, anchorMap) {
-  const cuts = st.cuts;
-  for (let ti = 0; ti < tiles.length; ti++) {
-    const t = tiles[ti];
-    const lEnds = meta[t.y]?.lineEnds;
-    if (!lEnds) continue;
-    const Ma = t.Ma || t.M, par = t.par;
-    if (!Ma) continue;
-    for (let i = 0; i < lEnds.length; i++) {
-      const em = lEnds[i];
-      if (!em.isCross && !em.isArc) continue;
-      const n = apply(Ma, em.n);
-      const kp = (par === 0 ? em.Kp0 : em.Kp1)
-        || (em.end ? (par === 0 ? em.end.a : (em.refl ? apply(em.refl, em.end.a) : em.end.a)) : null);
-      if (!kp) continue;
-      const key = normLineKey(em.cInt || 0, n[0], n[1], n[2]);
-      if (anchorMap.has(key)) continue;
-      const cutLen = cuts?.[em.c]?.len || 0;
-      const stepL = cutLen > 0 ? (em.isCross ? 0.5 * cutLen : 0.25 * cutLen) : 0;
-      anchorMap.set(key, { q: unitPt(apply(Ma, kp)), stepL, n: [n[0], n[1], n[2]], cInt: em.cInt || 0 });
-    }
-  }
-}
-
-function resolveTilerAnchorState(tiler, sc, model) {
-  const geo = model.geo, st = model.st;
-  let state = TILER_ANCHOR_STATE.get(tiler);
-  if (!state) {
-    state = { anchorNo: -1, epoch: geo.camEpoch || 0, anchorCam: null, anchorMap: new Map() };
-    TILER_ANCHOR_STATE.set(tiler, state);
-  }
-  const curEpoch = geo.camEpoch || 0, curCam = geo.cam || I3;
-  if (curEpoch !== state.epoch && state.anchorCam && geo.camPrev) {
-    state.anchorCam = tidy(mul(state.anchorCam, inv(geo.camPrev)));
-    state.epoch = curEpoch;
-  }
-  const tNo = tiler.anchorNo;
-  if (tNo !== state.anchorNo || !state.anchorCam) {
-    state.anchorNo = tNo;
-    state.anchorCam = curCam.slice();
-    state.epoch = curEpoch;
-    state.anchorMap.clear();
-    indexTilesIntoAnchorMap(sc.tiles, geo._sceneMeta, st, state.anchorMap);
-  }
-  const R = mul(curCam, inv(state.anchorCam));
-  return { state, R, Rinv: inv(R) };
-}
-
-function findNearestAnchor(anchorMap, cInt, na) {
-  const naLen = Math.hypot(na[0], na[1], na[2]) || 1;
-  let best = null, bestCos = 1 - 1e-8;
-  for (const item of anchorMap.values()) {
-    if (item.cInt !== cInt) continue;
-    const inLen = Math.hypot(item.n[0], item.n[1], item.n[2]) || 1;
-    const c = Math.abs((item.n[0] * na[0] + item.n[1] * na[1] + item.n[2] * na[2]) / (inLen * naLen));
-    if (c > bestCos) { bestCos = c; best = item; }
-  }
-  return best;
-}
-
-/**
- * Look up per-line surface anchor `{ q, stepL }` for every cross/arc geodesic in hyperbolic scene `sc`.
- * Pure read-only lookup cached via WeakMap on `sc` and the active tiler state; safe under incremental tiling and rerooting.
- */
+/** Surface coordinates for the dashes. The scene moves each origin along with its own line. */
 export function getHypLineAnchors(sc, model) {
   if (!sc || !sc.lines || !sc.lines.length) return null;
   if (SC_ANCHOR_CACHE.has(sc)) return SC_ANCHOR_CACHE.get(sc);
@@ -622,47 +549,11 @@ export function getHypLineAnchors(sc, model) {
     SC_ANCHOR_CACHE.set(sc, out);
     return out;
   }
-  const geo = model.geo;
-  if (!geo || !geo._sceneMeta || !sc.tiles) {
-    SC_ANCHOR_CACHE.set(sc, null);
-    return null;
-  }
-  const primaryTiler = model._tiler;
-  const apartTiler = model._apart?._tiler || null;
-  const matchWithTiler = (tiler) => {
-    if (!tiler) return null;
-    const { state, R, Rinv } = resolveTilerAnchorState(tiler, sc, model);
-    let backfilled = false;
-    const matched = [];
-    for (let i = 0; i < sc.lines.length; i++) {
-      const l = sc.lines[i];
-      if (!l || (!l.cross && !l.arc)) continue;
-      const na = apply(Rinv, l.n);
-      const cInt = l.c !== undefined ? (l.c | 0) : 0;
-      const key = normLineKey(cInt, na[0], na[1], na[2]);
-      let hit = state.anchorMap.get(key);
-      if (!hit && !backfilled) {
-        indexTilesIntoAnchorMap(sc.tiles, geo._sceneMeta, st, state.anchorMap);
-        backfilled = true;
-        hit = state.anchorMap.get(key);
-      }
-      if (!hit) hit = findNearestAnchor(state.anchorMap, cInt, na);
-      if (hit) matched.push([l, hit]);
-    }
-    return { R, matched };
-  };
-  let res = matchWithTiler(primaryTiler);
-  if ((!res || !res.matched.length) && apartTiler) {
-    const alt = matchWithTiler(apartTiler);
-    if (alt && alt.matched.length > (res ? res.matched.length : 0)) res = alt;
-  }
-  if (!res || !res.matched.length) {
-    SC_ANCHOR_CACHE.set(sc, null);
-    return null;
-  }
-  for (let i = 0; i < res.matched.length; i++) {
-    const [l, hit] = res.matched[i];
-    out.set(l, { q: unitPt(apply(res.R, hit.q)), stepL: hit.stepL });
+  for (const line of sc.lines) {
+    if (!line?.dashOrigin) continue;
+    const len = st.cuts?.[line.c]?.len || 0;
+    const stepL = len > 0 ? len * (line.cross ? 0.5 : 0.25) : 0;
+    out.set(line, { q: unitPt(line.dashOrigin), stepL });
   }
   SC_ANCHOR_CACHE.set(sc, out);
   return out;

@@ -1315,7 +1315,9 @@ export function createIncrementalTiler() {
       t.inView = true;
       t.isBoundary = false;
       t.bMask = 0;
+      // The two scene caches mark independent walks on the same pooled tile.
       t._featEpoch = 0;
+      t._lineEpoch = 0;
       t.feats = null;
       return t;
     }
@@ -1326,7 +1328,7 @@ export function createIncrementalTiler() {
       Mc: [0, 0, 0, 0, 0, 0, 0, 0, 0],
       M: needM ? [0, 0, 0, 0, 0, 0, 0, 0, 0] : null,
       cx: 0, cy: 0, cz: 0,
-      inView: true, isBoundary: false, bMask: 0, _featEpoch: 0, feats: null,
+      inView: true, isBoundary: false, bMask: 0, _featEpoch: 0, _lineEpoch: 0, feats: null,
     };
   }
 
