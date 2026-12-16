@@ -1,4 +1,4 @@
-self.__ORBIFLOW_BUILD__="cddaec8";self.__ORBIFLOW_BUILD_TS__="2026-12-16T22:30:40.780Z";
+self.__ORBIFLOW_BUILD__="06d7b82";self.__ORBIFLOW_BUILD_TS__="2026-12-16T22:50:36.329Z";self.__ORBIFLOW_BUILD_MARK__="unpushed";
 // orbiflow-coi-sw.js — Scoped Service Worker that toggles COOP/COEP headers
 // ONLY for index.html and the /orbiflow/ root when ?coi=1 is requested.
 // Crossing CrossOriginMode::Shared <-> Isolated forces WebKit on iPadOS Chrome (CriOS)
@@ -36,7 +36,13 @@ self.addEventListener('fetch', (event) => {
   if (url.searchParams.get('coi') !== '1') return;
 
   event.respondWith((async () => {
-    const res = await fetch(req);
+    const cleanUrl = new URL(url.toString());
+    cleanUrl.searchParams.delete('n');
+    cleanUrl.searchParams.delete('coi');
+    const upstream = cleanUrl.toString();
+    const res = upstream === req.url
+      ? await fetch(req)
+      : await fetch(upstream, { credentials: req.credentials, redirect: req.redirect });
     if (!res || res.status === 0) return res;
     const headers = new Headers(res.headers);
     headers.set('Cross-Origin-Opener-Policy', 'same-origin');
