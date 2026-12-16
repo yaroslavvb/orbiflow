@@ -11,6 +11,7 @@ import { createSphereCubemapPass } from './sphere-gl.js';
 import { createChainGpuTimer } from './gpu-monitor.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createTex2D, probeFormat } from './gl-utils.js';
+import { shaderCompile } from './shader-compile.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
   CONE_VS, CONE_FS, FUNNEL_VS, FUNNEL_FS, FUNNEL_CUFF_FS, CUSP_FILL_VS, CUSP_FILL_FS,
@@ -43,8 +44,16 @@ defineKnob('chain.blurPasses', [2, 1], 2);
 /** Whether the governor has taken the quality down: the globe then holds its picture at a smaller size (sphere-gl.js). */
 const lowTierNow = () => (knob('chain.blurTaps') || 12) < 12;
 
-export function createChainGL(overlayCanvas) {
+export function createChainGL(overlayCanvas, opts = {}) {
   if (typeof document === 'undefined' || !overlayCanvas) return null;
+  const asyncCompile = !!(opts && opts.asyncCompile);
+  const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
+  let compileJob = null;
+  let warmJob = null;
+  const cancelAsyncJobs = () => {
+    if (compileJob) { compileJob.cancel(); compileJob = null; }
+    if (warmJob) { warmJob.cancel(); warmJob = null; }
+  };
   const glCanvas = document.createElement('canvas');
   glCanvas.className = 'chain-gl';
   glCanvas.setAttribute('aria-hidden', 'true');
@@ -797,17 +806,33 @@ export function createChainGL(overlayCanvas) {
     }
   }
 
-  function initResources() {
-    bandFieldP = bandDotP = lineFieldP = null;
+  const CORE_PROGRAM_SPECS = [
+    [GROUND_VS, GROUND_FS], [RIBBON_VS, RIBBON_FS], [DOT_VS, DOT_FS], [CONE_VS, CONE_FS],
+    [FUNNEL_VS, FUNNEL_FS], [FUNNEL_VS, FUNNEL_CUFF_FS], [CUSP_FILL_VS, CUSP_FILL_FS], [LINE_VS, LINE_FS], [FLAT_VS, FLAT_FS],
+    [WEAVE_VS, WEAVE_FS], [COMMA_VS, COMMA_FS], [KAGOME_POLY_VS, KAGOME_POLY_FS],
+    [FLOW_CHART_VS, FLOW_CHART_FS], [FLOW_CHART_VS, FLOW_DISC_FAST_FS], [FLOW_CHART_VS, FLOW_PLANE_FAST_FS],
+  ];
+
+  function ensureFlowBlur() {
+    if (!flowBlur && gl && !lost) {
+      flowBlur = createFlowBlurPass(gl);
+    }
+    return flowBlur;
+  }
+
+  function assignCorePrograms(compiled) {
     [
       groundP, ribbonP, dotP, coneP, funnelP, funnelCuffP, cuspFillP, lineP, flatP,
       weaveP, commaP, kagomePolyP, flowChartP, flowDiscFastP, flowPlaneFastP,
-    ] = compileProgramBatch(gl, [
-      [GROUND_VS, GROUND_FS], [RIBBON_VS, RIBBON_FS], [DOT_VS, DOT_FS], [CONE_VS, CONE_FS],
-      [FUNNEL_VS, FUNNEL_FS], [FUNNEL_VS, FUNNEL_CUFF_FS], [CUSP_FILL_VS, CUSP_FILL_FS], [LINE_VS, LINE_FS], [FLAT_VS, FLAT_FS],
-      [WEAVE_VS, WEAVE_FS], [COMMA_VS, COMMA_FS], [KAGOME_POLY_VS, KAGOME_POLY_FS],
-      [FLOW_CHART_VS, FLOW_CHART_FS], [FLOW_CHART_VS, FLOW_DISC_FAST_FS], [FLOW_CHART_VS, FLOW_PLANE_FAST_FS],
-    ]);
+    ] = compiled;
+    syncLayerCtxResources();
+  }
+
+  function initResources() {
+    cancelAsyncJobs();
+    bandFieldP = bandDotP = lineFieldP = null;
+    groundP = ribbonP = dotP = coneP = funnelP = funnelCuffP = cuspFillP = lineP = flatP = null;
+    weaveP = commaP = kagomePolyP = flowChartP = flowDiscFastP = flowPlaneFastP = null;
 
     emptyVao = gl.createVertexArray();
     instVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, instBuf.byteLength);
@@ -871,7 +896,7 @@ export function createChainGL(overlayCanvas) {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 12, 8);
     gl.bindVertexArray(null);
 
-    flowBlur = createFlowBlurPass(gl);
+    flowBlur = null;
     if (spherePass) { try { spherePass.dispose(); } catch {} spherePass = null; }
     lastSphereArgs = null;
     meshCopy = null;
@@ -887,14 +912,49 @@ export function createChainGL(overlayCanvas) {
     }
     srgbFboCap = null;
     isSrgbFboSupported();
-    syncLayerCtxResources();
-    programsWarmed = false;
-    prewarmPrograms();
-
     polyCache.clear(); fillPolyCache.clear(); stripPool.length = 0;
     lastCollarRef = null; lastKind = 'H';
     resetBlurMeta();
     resetDrewMeta(true);
+    programsWarmed = false;
+
+    if (asyncCompile) {
+      ready = false;
+      compileJob = shaderCompile.compileBatchAsync(gl, CORE_PROGRAM_SPECS, {
+        label: 'Compiling pattern shaders',
+        priority: 1,
+        isCancelled: () => lost || !gl,
+        onDone(compiled) {
+          compileJob = null;
+          if (lost || !gl) return;
+          assignCorePrograms(compiled);
+          warmJob = shaderCompile.runSlicedAsync([() => prewarmPrograms()], {
+            sliceMs: 6,
+            isCancelled: () => lost || !gl,
+            onDone() {
+              warmJob = null;
+              if (lost || !gl) return;
+              ready = true;
+              if (onShadersReady) onShadersReady();
+            },
+            onCancel() {
+              warmJob = null;
+            },
+          });
+        },
+        onError() {
+          compileJob = null;
+          ready = false;
+        },
+        onCancel() {
+          compileJob = null;
+        },
+      });
+      return;
+    }
+
+    assignCorePrograms(compileProgramBatch(gl, CORE_PROGRAM_SPECS));
+    prewarmPrograms();
     ready = true;
   }
 
@@ -1061,6 +1121,7 @@ export function createChainGL(overlayCanvas) {
 
   glCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
+    cancelAsyncJobs();
     lost = true; ready = false; active = false;
     srgbLinSlot = null;
     clearAnchor();
@@ -1282,7 +1343,8 @@ export function createChainGL(overlayCanvas) {
     const chartScale = isEuclid ? scaleE : (G.chartId === 1 || G.chartId === BAND_ID ? G.S : G.Rpx);
     const useFastBlur = !motion || !(motion.gate > 0);
     const useChartBlur = !isEuclid && G.chartId !== 0;
-    const blurCapable = useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(flowBlur && flowBlur.isReady()));
+    const gatedFlow = (!useChartBlur && !useFastBlur) ? ensureFlowBlur() : null;
+    const blurCapable = useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(gatedFlow && gatedFlow.isReady()));
     const travel = computeMotionTravel(kind, G, W, H, chartScale, motion);
     let useBlur = !!(motion && motion.open > 0 && blurCapable && travel >= 1.5);
     const blurRamp = useBlur ? blurOnsetRamp(travel) : 0;
@@ -1622,7 +1684,8 @@ export function createChainGL(overlayCanvas) {
     const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom);
     const useFastBlur = !motion || !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== 0;
-    const blurCapable = useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(flowBlur && flowBlur.isReady()));
+    const gatedFlow = (!useChartBlur && !useFastBlur) ? ensureFlowBlur() : null;
+    const blurCapable = useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(gatedFlow && gatedFlow.isReady()));
     const marksOnly = !!marks?.marksOnly && !paintMesh;
     const native = !!paintMesh || marksOnly;
     if (!ready || lost || !blurCapable || (!sourceCanvas && !native) || !motion || !(motion.open > 0) || !W || !H) return failBlur2D();
@@ -1825,7 +1888,7 @@ export function createChainGL(overlayCanvas) {
       clearAnchor();
       noteRest();
       if (!ready || lost || !flag('sphere.gl') || !args || !args.W || !args.H) return false;
-      if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao);
+      if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady });
       if (!spherePass) return false;
       const { W, H, dpr } = args;
       ensureCanvasActive(Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)));
@@ -1900,7 +1963,7 @@ export function createChainGL(overlayCanvas) {
     warmSphereMarks: (args) => (spherePass && spherePass.warmMarks ? spherePass.warmMarks({ ...args, lowTier: lowTierNow() }) : false),
     warmSpherePass(args = {}) {
       if (!ready || lost || !flag('sphere.gl')) return false;
-      if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao);
+      if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady });
       if (!spherePass || !spherePass.warmPipelines) return false;
       return spherePass.warmPipelines({ ...args, lowTier: lowTierNow() });
     },

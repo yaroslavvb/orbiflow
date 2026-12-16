@@ -1836,7 +1836,21 @@ export function createPlayController(deps) {
     return deps.page.view.gone !== before;
   }
 
+  function syncAnimPause() {
+    const b = deps.getAnimPauseBtn?.();
+    if (!b) return;
+    const m = deps.page.view.m;
+    const show = !!m && m.kind !== 'B' && !!deps.isAnimatedPrint?.();
+    b.hidden = !show;
+    if (!show) return;
+    b.setAttribute('aria-pressed', String(printPaused));
+    const label = printPaused ? 'Resume animation' : 'Pause animation';
+    b.setAttribute('aria-label', label);
+    b.title = `${label} (Space)`;
+  }
+
   function syncGo() {
+    syncAnimPause();
     const b = deps.getGoBtn();
     if (!b) return;
     const m = deps.page.view.m;
@@ -2426,11 +2440,24 @@ export function createPlayController(deps) {
   }
 
   const canPlay = () => !deps.isStill() && seen();
+  const canPausePrint = () => {
+    const m = deps.page.view.m;
+    return !!m && m.kind !== 'B' && deps.isShown2() && !(deps.isCovered && deps.isCovered()) && !!deps.isAnimatedPrint?.();
+  };
 
   function setPrintPaused(on, time) {
     if (printPaused === !!on && (!on || time === undefined)) return;
     printPaused = !!on;
     deps.onPrintPause?.(printPaused, time);
+    syncAnimPause();
+  }
+
+  function togglePrintPaused() {
+    if (!canPausePrint()) return false;
+    setPrintPaused(!printPaused);
+    deps.address();
+    deps.getSkipLog()?.recordEvent?.('print-pause', { to: printPaused ? 'on' : 'off' });
+    return true;
   }
 
   // Only the button (including Enter) and Space call this. A link and
@@ -2441,11 +2468,12 @@ export function createPlayController(deps) {
     if (was !== isOn()) deps.getSkipLog()?.recordPlayControl?.();
   }
 
-  // Sat 12 Dec, 16:25 and 17:24. Space stops the ride first, like Pause.
-  // Once at rest it can hold the animation too. Only Play starts them again.
+  // Space stops active plane Play (or a generator turn) first.
+  // Once the plane is at rest, Space toggles pause/resume of animated prints
+  // without starting plane Play.
   function pausePattern() {
-    if (!canPlay()) return;
     if (play) {
+      if (!canPlay()) return;
       if (play.kind === 'go') toggleByHand();
       else {
         stopPlay();
@@ -2455,10 +2483,7 @@ export function createPlayController(deps) {
       }
       return;
     }
-    if (printPaused || !deps.isAnimatedPrint?.()) return;
-    setPrintPaused(true);
-    deps.address();
-    deps.getSkipLog()?.recordEvent?.('print-pause', { to: 'on' });
+    togglePrintPaused();
   }
 
   function goOn(on = !isOn(), until = Infinity, speed = 0) {
@@ -2473,7 +2498,6 @@ export function createPlayController(deps) {
     const m = deps.page.view.m;
     if (!canPlay()) return false;
     const startedAt = performance.now();
-    setPrintPaused(false);
     stopPlay();
     deps.clearGlide();
     deps.unslide();
@@ -3042,7 +3066,7 @@ export function createPlayController(deps) {
 
   return {
     getPlay: () => play,
-    pausePattern, setPrintPaused, isPrintPaused: () => printPaused,
+    pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused: () => printPaused, syncAnimPause,
     clearPlay: () => { pendingStop = null; play = null; held = null; lastStoppedLine = null; },
     /** Play is on: it goes, or it waits for the pattern to be in sight. */
     isOn,

@@ -7,6 +7,7 @@ import {
   ZOOM_MAX,
   UHP_ZOOM_MIN,
   chartZoomMin,
+  uhpAnchorZoom,
   clampZoom,
   chartOf,
   uhpTranslate,
@@ -428,4 +429,72 @@ test('unprojectNearRim maps points on or just outside hyperbolic horizons into v
     const farOut = chart === 'uhp' ? [G.cx + 50, G.y0 + 20] : chart === 'band' ? [G.cx + 50, G.yTop - 20] : [G.cx + G.Rpx + 20, G.cy];
     assert.equal(unprojectNearRim(G, farOut[0], farOut[1]), null, `${chart}: well outside rim returns null`);
   }
+});
+
+test('uhpAnchorZoom dilates screen pixels uniformly by factor around any pointer height and reverses cleanly', () => {
+  const W = 1100, H = 800, angle = 0.25;
+  const factor = Math.exp(0.14);
+  for (const [label, ux, uy] of [['high', 792, 120], ['mid', 792, 400], ['near-rim', 792, 780]]) {
+    let zoom = 1;
+    const G0 = chartGeom('uhp', W, H, angle, zoom);
+    let p = unproject(G0, ux, uy).p;
+    let q = unproject(G0, ux + 24, uy - 12).p;
+    // Zoom in 5 notches
+    for (let i = 0; i < 5; i++) {
+      const G1 = chartGeom('uhp', W, H, angle, zoom);
+      const beforeUhp = [(ux - G1.cx) / G1.S, (G1.y0 - uy) / G1.S];
+      zoom = Math.max(UHP_ZOOM_MIN, uhpAnchorZoom(G1, zoom, factor, uy));
+      const G2 = chartGeom('uhp', W, H, angle, zoom);
+      const afterUhp = [(ux - G2.cx) / G2.S, (G2.y0 - uy) / G2.S];
+      const mot = uhpBorelMotion(angle, beforeUhp, afterUhp);
+      p = apply(mot.S, p);
+      q = apply(mot.S, q);
+    }
+    const GIn = chartGeom('uhp', W, H, angle, zoom);
+    const pIn = project(GIn, p), qIn = project(GIn, q);
+    assert.ok(Math.hypot(pIn[0] - ux, pIn[1] - uy) < 1e-6, `${label}: anchor stays fixed after zoom in`);
+    const actualMag = Math.hypot(qIn[0] - ux, qIn[1] - uy) / Math.hypot(24, -12);
+    const expectedMag = Math.exp(5 * 0.14);
+    assert.ok(Math.abs(actualMag - expectedMag) < 1e-6, `${label}: uniform magnification ${actualMag} vs ${expectedMag}`);
+
+    // Zoom back out 5 notches -> returns to zoom=1 and exact original positions
+    for (let i = 0; i < 5; i++) {
+      const G1 = chartGeom('uhp', W, H, angle, zoom);
+      const beforeUhp = [(ux - G1.cx) / G1.S, (G1.y0 - uy) / G1.S];
+      zoom = Math.max(UHP_ZOOM_MIN, uhpAnchorZoom(G1, zoom, 1 / factor, uy));
+      const G2 = chartGeom('uhp', W, H, angle, zoom);
+      const afterUhp = [(ux - G2.cx) / G2.S, (G2.y0 - uy) / G2.S];
+      const mot = uhpBorelMotion(angle, beforeUhp, afterUhp);
+      p = apply(mot.S, p);
+      q = apply(mot.S, q);
+    }
+    assert.ok(Math.abs(zoom - 1) < 1e-9, `${label}: zoom reverses cleanly to 1 (${zoom})`);
+    const GOut = chartGeom('uhp', W, H, angle, zoom);
+    const pOut = project(GOut, p), qOut = project(GOut, q);
+    assert.ok(Math.hypot(pOut[0] - ux, pOut[1] - uy) < 1e-6, `${label}: anchor fixed after round-trip`);
+    assert.ok(Math.hypot(qOut[0] - (ux + 24), qOut[1] - (uy - 12)) < 1e-6, `${label}: nearby point returns exactly`);
+  }
+});
+
+test('chartGeom panX/panY shifts disc and klein center while preserving projection round-trip and valid viewRadius', () => {
+  const W = 1100, H = 800;
+  for (const chart of ['disc', 'klein']) {
+    const G0 = chartGeom(chart, W, H, 0, 1, W);
+    // Zoom 6x centered at the right boundary (G0.cx + G0.Rpx, G0.cy)
+    const f = 6, ax = G0.cx + G0.Rpx, ay = G0.cy;
+    const panX = ax + f * (G0.cx - ax) - G0.cx;
+    const panY = ay + f * (G0.cy - ay) - G0.cy;
+    const G1 = chartGeom(chart, W, H, 0, f, W, panX, panY);
+    assert.ok(Math.abs((G1.cx + G1.Rpx) - ax) < 1e-9, `${chart}: right rim stays pinned at pointer x`);
+    assert.ok(Math.abs(G1.cy - ay) < 1e-9, `${chart}: rim y unchanged`);
+    const u = unproject(G1, ax - 12, ay + 8);
+    assert.ok(u && u.p, `${chart}: point inside shifted rim unprojects`);
+    const back = project(G1, u.p);
+    assert.ok(Math.hypot(back[0] - (ax - 12), back[1] - (ay + 8)) < 1e-6, `${chart}: project/unproject round-trips under offset`);
+    const rad = viewRadius(G1);
+    assert.ok(Number.isFinite(rad) && rad > 3, `${chart}: viewRadius remains finite and deep (${rad})`);
+  }
+  const Guhp = chartGeom('uhp', W, H, 0, 2, W, 123, -45);
+  assert.equal(Guhp.cx, W / 2, 'uhp ignores disc panX');
+  assert.equal(Guhp.cy, H / 2, 'uhp ignores disc panY');
 });

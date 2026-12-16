@@ -66,6 +66,7 @@ import { INK_H_VS, INK_H_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, i
 import {
   uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye, warmInitial2DPso, warmProgramPso, stepFluidFrame,
 } from './fluid-gl-step.js';
+import { shaderCompile } from './shader-compile.js';
 import './fluid-flags.js';   // last of the modules: the page's flags keep their order (src/fluid-flags.js says why)
 
 export {
@@ -99,6 +100,12 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   let perfHooks = opts && opts.perf ? opts.perf : null;
   let onGlChange = opts && typeof opts.onGl === 'function' ? opts.onGl : null;
   let knobsGetter = opts && typeof opts.getKnob === 'function' ? opts.getKnob : null;
+  const asyncCompile = !!(opts && opts.asyncCompile);
+  const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
+  let compiling2DJob = null;
+  let compile2DFailed = false;
+  const compilingCoreJobs = new Map();
+  let psoWarmJob = null;
   let spanSplat = -1;
   let spanPressure = -1;
   let spanAdvect = -1;
@@ -260,12 +267,29 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get shut() { return lastShut; },
   };
   const getMotionStats = () => motionStats;
+  const isCompilingNow = () => Boolean(
+    compiling2DJob
+    || compilingCoreJobs.size > 0
+    || (sphereGL && typeof sphereGL.isReady === 'function' && !sphereGL.isReady())
+    || (cuspGL && typeof cuspGL.isReady === 'function' && !cuspGL.isReady())
+  );
+  const isKindShadersReady = (kind = currentDomain ? currentDomain.kind : null) => {
+    if (!ready || lost) return false;
+    if (!asyncCompile) return true;
+    if (!kind) return !compiling2DJob;
+    if (kind === 'S') return Boolean(sphereGL && (typeof sphereGL.isReady !== 'function' || sphereGL.isReady()));
+    if (!resources2DReady) return false;
+    if (kind === 'H') return Boolean(displayHFastP && bakeDisplayUvP && displayCachedHP && flowFluidHP);
+    if (kind === 'E') return Boolean(displayEP);
+    return true;
+  };
   const makeStats = (extra = null) => {
     const isSphere = !!(currentDomain && currentDomain.kind === 'S');
     const box = currentDomain && currentDomain.kind === 'H' ? domainBox(currentDomain) : null;
+    const readyNow = ready && !lost && (!asyncCompile || isKindShadersReady());
     return {
-      ready, active, lost,
-      awake: !!(ready && !lost && (splatQueue.length > 0 || (simTime < awakeUntilSim && energy > 0.015))),
+      ready: readyNow, active, lost, compiling: isCompilingNow(),
+      awake: !!(readyNow && (splatQueue.length > 0 || (simTime < awakeUntilSim && energy > 0.015))),
       mode: currentDomain ? currentDomain.kind : null,
       simRes: isSphere ? (sphereGL ? sphereGL.simFaceRes : SPHERE_SIM_FACE_RES) : SIM_RES,
       dyeRes: isSphere ? 2 * (sphereGL ? sphereGL.dyeFaceRes : SPHERE_DYE_FACE_RES) : DYE_RES,
@@ -310,6 +334,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       canvas: null,
       get gl() { return null; },
       isReady: () => false,
+      isShadersReady: () => false,
+      isCompiling: () => false,
       isActive: () => false,
       setVisible: () => {},
       setDomain: (domain) => { currentDomain = domain || null; },
@@ -955,7 +981,14 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     ctx.lastWrittenIsFloat = false;
     gpuHot = false;
   }
+  function cancelAsyncCompileJobs() {
+    if (compiling2DJob) { compiling2DJob.cancel(); compiling2DJob = null; }
+    if (psoWarmJob) { psoWarmJob.cancel(); psoWarmJob = null; }
+    for (const job of compilingCoreJobs.values()) job.cancel();
+    compilingCoreJobs.clear();
+  }
   function clearPendingPrograms() {
+    cancelAsyncCompileJobs();
     if (lazyPending.length) {
       cleanupStagedPrograms(lazyPending.map((it) => it.st));
       lazyPending.length = 0;
@@ -1029,6 +1062,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     rgba32fNearestCap = rgba32fNearest;
     velFmtNow = velFmt; scalarFmtNow = scalarFmt; dyeFmtNow = dyeFmt; lutFmtNow = lutFmt;
     resources2DReady = false;
+    compile2DFailed = false;
     sparks.resetOnInit();
     clearPendingPrograms();
     resetTransientGlState({ clearResources: true });
@@ -1053,6 +1087,60 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('fluid', gl);
     if (onGlChange) onGlChange(gl);
     return true;
+  }
+
+  function ensureKindProgramsAsync(kind) {
+    if (!asyncCompile) return true;
+    if (!gl || !ready || lost || !resources2DReady) return false;
+    if (kind !== 'H' && kind !== 'E') return true;
+    if (compilingCoreJobs.has(kind)) return false;
+    const needed = [];
+    for (let i = corePending.length - 1; i >= 0; i--) {
+      if (corePending[i].kind === kind) {
+        needed.push(corePending.splice(i, 1)[0]);
+      }
+    }
+    if (needed.length === 0) return true;
+    needed.reverse();
+    const specs = needed.map((it) => (it.st ? { st: it.st } : it.spec));
+    const job = shaderCompile.compileBatchAsync(gl, specs, {
+      label: kind === 'E' ? 'Compiling flat fluid shaders' : 'Compiling fluid shaders',
+      priority: 3,
+      allowItemError: true,
+      isCancelled: () => lost || !gl || !ready,
+      onDone(compiled, errors) {
+        compilingCoreJobs.delete(kind);
+        if (lost || !gl || !ready) return;
+        for (let i = 0; i < needed.length; i++) {
+          const entry = needed[i];
+          if (compiled[i] && !errors[i]) {
+            try {
+              entry.assign(compiled[i]);
+            } catch {
+              if (INK_SPECS[entry.key]) inkFailed = true;
+            }
+          } else if (INK_SPECS[entry.key]) {
+            inkFailed = true;
+          }
+        }
+        if (kind === 'E' && hasParallelCompile) stageFlowPlaneFastP();
+        warmProgramPso(ctx, kind);
+        if (pendingDomain) {
+          const pd = pendingDomain;
+          pendingDomain = null;
+          api.setDomain(pd.domain, pd.opts);
+        }
+        if (onShadersReady) onShadersReady();
+      },
+      onError() {
+        compilingCoreJobs.delete(kind);
+      },
+      onCancel() {
+        compilingCoreJobs.delete(kind);
+      },
+    });
+    compilingCoreJobs.set(kind, job);
+    return false;
   }
 
   // Lazily compile active 2D (H/E) shaders in ONE parallel batch and allocate 2D FBOs only when entering H or E.
@@ -1086,6 +1174,85 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       ['displayCachedHP', (p) => { displayCachedHP = p; }, [DISPLAY_VS, DISPLAY_CACHED_H_FS], 2],
       ['displayEP', (p) => { displayEP = p; }, [DISPLAY_VS, DISPLAY_E_FS], 3],
     ];
+    const finish2DFbosAndWarm = (skipSparks, hint) => {
+      velFbo = createDoubleFbo(SIM_RES, SIM_RES, velFmt.internal, velFmt.format, velFmt.type, velFmt.filter);
+      dyeFbo = createDoubleFbo(DYE_RES, DYE_RES, dyeFmt.internal, dyeFmt.format, dyeFmt.type, dyeFmt.filter);
+      dyeTmpFbo = createFbo(DYE_RES, DYE_RES, dyeFmt.internal, dyeFmt.format, dyeFmt.type, dyeFmt.filter);
+      pressureFbo = createDoubleFbo(SIM_RES, SIM_RES, scalarFmt.internal, scalarFmt.format, scalarFmt.type, scalarFmt.filter);
+      divFbo = createFbo(SIM_RES, SIM_RES, scalarFmt.internal, scalarFmt.format, scalarFmt.type, gl.NEAREST);
+      curlFbo = createFbo(SIM_RES, SIM_RES, scalarFmt.internal, scalarFmt.format, scalarFmt.type, scalarFmt.filter);
+      foldSimFbo = createFbo(SIM_RES, SIM_RES, lutFmt.internal, lutFmt.format, lutFmt.type, gl.NEAREST);
+      foldDyeFbo = createFbo(DYE_RES, DYE_RES, lutFmt.internal, lutFmt.format, lutFmt.type, gl.NEAREST);
+      if (!skipSparks) {
+        sparks.initFbos(DYE_RES, dyeFmt);
+      }
+      warmInitial2DPso(ctx, hint);
+      resources2DReady = true;
+    };
+
+    if (asyncCompile) {
+      if (compiling2DJob || compile2DFailed) return false;
+      const isE = kindHint === 'E', later = (grp) => grp === 1 || (isE ? grp === 2 : grp === 3);
+      const nowEntries = coreTable.filter((e) => !later(e[3]));
+      const laterEntries = coreTable.filter((e) => later(e[3]));
+      const skipSparks = fluidPlan.lowSparks(devView, { devGl: ctx.devGl, perfGovernor: flag('perf.governor') });
+      const sparkSpecs = (!skipSparks && rgba32fNearestCap) ? sparks.getProgramSpecs() : [];
+      const allSpecs = [...nowEntries.map((e) => e[2]), ...sparkSpecs];
+      compiling2DJob = shaderCompile.compileBatchAsync(gl, allSpecs, {
+        label: isE ? 'Compiling flat fluid shaders' : 'Compiling fluid shaders',
+        priority: 3,
+        allowItemError: true,
+        isCancelled: () => lost || !gl || !ready,
+        onDone(compiled, errors) {
+          compiling2DJob = null;
+          if (lost || !gl || !ready) return;
+          for (let i = 0; i < nowEntries.length; i++) {
+            const [key] = nowEntries[i];
+            if (!INK_SPECS[key] && (!compiled[i] || errors[i])) {
+              compile2DFailed = true;
+              return;
+            }
+          }
+          for (let i = 0; i < nowEntries.length; i++) {
+            const [key, assign] = nowEntries[i];
+            if (compiled[i] && !errors[i]) {
+              try {
+                assign(compiled[i]);
+              } catch {
+                if (INK_SPECS[key]) inkFailed = true;
+              }
+            } else if (INK_SPECS[key]) {
+              inkFailed = true;
+            }
+          }
+          for (const [key, assign, spec, grp] of laterEntries) {
+            corePending.push({ key, spec, assign, st: null, kind: grp === 2 ? 'H' : grp === 3 ? 'E' : '' });
+          }
+          if (isE && hasParallelCompile) stageFlowPlaneFastP();
+          const skipLowExtras = fluidPlan.lowExtras(devView, { devGl: ctx.devGl, perfGovernor: flag('perf.governor') });
+          if (flag('fluid.bloom') && !skipLowExtras) ensureBloomPass();
+          if (sparkSpecs.length > 0) {
+            sparks.applyCompiledPrograms(compiled.slice(nowEntries.length));
+          }
+          finish2DFbosAndWarm(skipSparks, kindHint);
+          if (pendingDomain) {
+            const pd = pendingDomain;
+            pendingDomain = null;
+            api.setDomain(pd.domain, pd.opts);
+          }
+          if (onShadersReady) onShadersReady();
+        },
+        onError() {
+          compiling2DJob = null;
+          compile2DFailed = true;
+        },
+        onCancel() {
+          compiling2DJob = null;
+        },
+      });
+      return false;
+    }
+
     if (hasParallelCompile) {
       // (the first picture waits for its own programs alone: the other geometry's, and the one that carries the ink
       // over when a shape is changed, are begun when it has been drawn)
@@ -1119,19 +1286,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       sparks.initPrograms(rgba32fNearestCap, compileProgramBatch);
     }
 
-    velFbo = createDoubleFbo(SIM_RES, SIM_RES, velFmt.internal, velFmt.format, velFmt.type, velFmt.filter);
-    dyeFbo = createDoubleFbo(DYE_RES, DYE_RES, dyeFmt.internal, dyeFmt.format, dyeFmt.type, dyeFmt.filter);
-    dyeTmpFbo = createFbo(DYE_RES, DYE_RES, dyeFmt.internal, dyeFmt.format, dyeFmt.type, dyeFmt.filter);
-    pressureFbo = createDoubleFbo(SIM_RES, SIM_RES, scalarFmt.internal, scalarFmt.format, scalarFmt.type, scalarFmt.filter);
-    divFbo = createFbo(SIM_RES, SIM_RES, scalarFmt.internal, scalarFmt.format, scalarFmt.type, gl.NEAREST);
-    curlFbo = createFbo(SIM_RES, SIM_RES, scalarFmt.internal, scalarFmt.format, scalarFmt.type, scalarFmt.filter);
-    foldSimFbo = createFbo(SIM_RES, SIM_RES, lutFmt.internal, lutFmt.format, lutFmt.type, gl.NEAREST);
-    foldDyeFbo = createFbo(DYE_RES, DYE_RES, lutFmt.internal, lutFmt.format, lutFmt.type, gl.NEAREST);
-    if (!skipSparks) {
-      sparks.initFbos(DYE_RES, dyeFmt);
-    }
-    warmInitial2DPso(ctx, kindHint);
-    resources2DReady = true;
+    finish2DFbosAndWarm(skipSparks, kindHint);
     return true;
   }
 
@@ -1250,7 +1405,19 @@ export function createFluidGL(overlayCanvas, opts = {}) {
 
   function ensureSphereGL() {
     if (!sphereGL && gl && ready && !lost) {
-      sphereGL = createSphereFluidGL(gl, { isPhone, isTouch, gpuClass: glGpuClass, emptyVao, perf: perfHooks });
+      sphereGL = createSphereFluidGL(gl, {
+        isPhone,
+        isTouch,
+        gpuClass: glGpuClass,
+        emptyVao,
+        perf: perfHooks,
+        asyncCompile,
+        onReady: () => {
+          curVpW = 0;
+          curVpH = 0;
+          if (onShadersReady) onShadersReady();
+        },
+      });
     }
     return sphereGL;
   }
@@ -1268,6 +1435,14 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         emptyVao,
         maxFoldSteps: MAX_FOLD_STEPS,
         perf: perfHooks,
+        asyncCompile,
+        onReady: () => {
+          curVpW = 0;
+          curVpH = 0;
+          uvCache.valid = false;
+          cuspState.visValid = false;
+          if (onShadersReady) onShadersReady();
+        },
       });
       cuspGL.setTuning({ velFade, dyeFade, curl: curlStrength, viscosity });
       curVpW = 0;
@@ -1590,6 +1765,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     canvas: glCanvas,
     get gl() { return ready && !lost ? gl : null; },
     isReady: () => ready && !lost,
+    isShadersReady: () => isKindShadersReady(),
+    isCompiling: () => isCompilingNow(),
     isActive: () => active && ready && !lost,
     setPerf: bindPerf,
     setPaintShine(pts) { paintShinePts = Array.isArray(pts) ? pts : []; },
@@ -1644,7 +1821,12 @@ export function createFluidGL(overlayCanvas, opts = {}) {
           DYE_RES = wantDyeRes;
         }
         domCx = prevCx; domCy = prevCy; domHx = prevHx; domHy = prevHy;
-        if (!ensure2DResources(domain.kind)) return;
+        if (!ensure2DResources(domain.kind) || (asyncCompile && !ensureKindProgramsAsync(domain.kind))) {
+          pendingDomain = { domain, opts: { preserve: resources2DReady ? preserve : false, remapM, burst, chart: domainChart, jetGrid } };
+          currentDomain = domain;
+          syncDomainCache(domain);
+          return;
+        }
         if (corePending.length) stageCorePending(domain.kind);
         if (domain.kind === 'E' && hasParallelCompile) stageFlowPlaneFastP();
         setSimGrid(wantSimRes, canPreserveH || canPreserveE);
@@ -1796,7 +1978,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       curVpH = 0;
     },
 
-    step: (dtSec = 1 / 60, stepOpts = null) => stepFluidFrame(ctx, dtSec, stepOpts),
+    step: (dtSec = 1 / 60, stepOpts = null) => (asyncCompile && !isKindShadersReady() ? false : stepFluidFrame(ctx, dtSec, stepOpts)),
 
     /** "Time + Color", the hand on the flow (fluid-hold-gl.js): the jets' clock, which the period is counted on. */
     setHoldClock(t) { if (Number.isFinite(t)) holdClock = t; },
@@ -1902,7 +2084,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         const fastTouchShut = fluidPlan.fastTouchShut(devView, renderS);
         const deferGridResizeMotion = zooming || (rendersSinceDomain > 0 && (activeMovingTouch || mAlphaR > 0.15));
         let resized2D = false;
-        if (currentDomain.kind !== 'S' && !ensure2DResources(currentDomain.kind)) return false;
+        if (currentDomain.kind !== 'S' && (!ensure2DResources(currentDomain.kind) || (asyncCompile && !ensureKindProgramsAsync(currentDomain.kind)))) return false;
         setPassState();
         if (currentDomain.kind !== 'S' && !deferGridResizeMotion) {
           const prevSim = SIM_RES;

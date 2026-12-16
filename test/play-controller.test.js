@@ -489,7 +489,7 @@ test('Play and Pause count as input once, unlike automatic starts, stops and con
   }
 });
 
-test('generator tap, Space to stop the turn, and Space to hold animation each qualify independently', t => {
+test('generator tap, Space to stop the turn, and Space to pause/resume animation each qualify independently', t => {
   const hit = { kind: 'turn', p: [0, 0, 1], total: Math.PI, swing: 0 };
   for (const pointerType of ['touch', 'pen', 'mouse']) {
     const { ctrl, skipLog, read } = playEpisodes(t, '532', 'globe', { playable: p => p && hit, animated: true });
@@ -507,10 +507,126 @@ test('generator tap, Space to stop the turn, and Space to hold animation each qu
     ctrl.pausePattern();
     assert.equal(hasHand(read()), true, 'Space stops the generator');
     ctrl.pausePattern();
+    assert.equal(ctrl.isPrintPaused(), true);
     assert.equal(read().act, 'print-pause');
     ctrl.pausePattern();
-    assert.equal(hasHand(read()), false, 'already held');
+    assert.equal(ctrl.isPrintPaused(), false, 'next Space resumes the paused animation');
+    assert.equal(read().act, 'print-pause');
   }
+});
+
+test('togglePrintPaused and #anim-pause sync stay independent of plane Play across prints and decomposing', () => {
+  const attrs = {};
+  const animBtn = {
+    hidden: true,
+    title: '',
+    setAttribute(k, v) { attrs[k] = v; },
+    getAttribute(k) { return attrs[k]; },
+  };
+  let m = makeModel(parseSignature('3333'));
+  let animated = true;
+  let shown = true;
+  let decomposing = false;
+  const holds = [];
+  const events = [];
+  let addrCalls = 0;
+  const ctrl = createPlayController({
+    ...playState(() => m, {
+      getChartKind: () => 'disc',
+      isDecomposing: () => decomposing,
+    }),
+    getSphereChart: () => 'globe',
+    getWeave: () => null,
+    getWeaveOpts: () => ({ W0: 0.055 }),
+    isFluidy: () => true,
+    isRosette: () => false,
+    isFrieze: () => false,
+    activeEuclidChart: () => 'plane',
+    isShown2: () => shown,
+    isCovered: () => false,
+    isStill: () => false,
+    getDisc: () => ({ stop() {}, hasHand: () => false, moving: () => false }),
+    getPaneState: () => ({ paneOn: false, paneB: null, setPaneB() {} }),
+    resetGone: () => {},
+    resetHome: () => {},
+    getSkipLog: () => ({ recordEvent: (op, d) => events.push([op, d.to]), recordAction() {}, recordPlayControl() {} }),
+    getGoBtn: () => null,
+    getAnimPauseBtn: () => animBtn,
+    isAnimatedPrint: () => animated,
+    onPrintPause: (on) => holds.push(on),
+    orderAt: () => 3,
+    playable: () => null,
+    moveStep: () => {},
+    movePattern: () => {},
+    turnPattern: () => {},
+    fenceFlat: () => false,
+    settleAll: () => {},
+    panePush: () => {},
+    refreshPreview: () => {},
+    fluidMarkDirty: () => {},
+    markDirty2: () => {},
+    request: () => {},
+    address: () => { addrCalls++; },
+    clearGlide: () => {},
+    unslide: () => {},
+    finishMoves: () => {},
+    looseWeave: () => ({ classes: [], lmin: 0 }),
+  });
+
+  ctrl.syncAnimPause();
+  assert.equal(animBtn.hidden, false);
+  assert.equal(attrs['aria-pressed'], 'false');
+  assert.equal(attrs['aria-label'], 'Pause animation');
+
+  // Toggle while plane is moving: plane keeps moving, print pauses and resumes independently.
+  assert.equal(ctrl.goOn(true), true);
+  assert.equal(ctrl.togglePrintPaused(), true);
+  assert.equal(ctrl.isPrintPaused(), true);
+  assert.ok(ctrl.getPlay() && ctrl.getPlay().kind === 'go', 'pausing print does not stop plane Play');
+  assert.equal(attrs['aria-pressed'], 'true');
+  assert.equal(attrs['aria-label'], 'Resume animation');
+
+  // Stopping and restarting plane Play preserves printPaused state.
+  ctrl.goOn(false);
+  assert.equal(ctrl.isPrintPaused(), true);
+  assert.equal(ctrl.goOn(true), true);
+  assert.equal(ctrl.isPrintPaused(), true, 'starting plane Play does not override printPaused');
+
+  // Space stops plane Play first, then resumes paused print on next press without starting plane Play.
+  ctrl.pausePattern();
+  assert.equal(ctrl.getPlay(), null);
+  assert.equal(ctrl.isPrintPaused(), true);
+  ctrl.pausePattern();
+  assert.equal(ctrl.getPlay(), null);
+  assert.equal(ctrl.isPrintPaused(), false);
+  assert.equal(attrs['aria-pressed'], 'false');
+
+  // Still works when decomposing is on (pattern visible beside cuts panel).
+  decomposing = true;
+  assert.equal(ctrl.togglePrintPaused(), true);
+  assert.equal(ctrl.isPrintPaused(), true);
+  ctrl.pausePattern();
+  assert.equal(ctrl.isPrintPaused(), false);
+  decomposing = false;
+
+  // Hidden and unavailable on static prints and bad orbifolds.
+  animated = false;
+  ctrl.syncAnimPause();
+  assert.equal(animBtn.hidden, true);
+  assert.equal(ctrl.togglePrintPaused(), false);
+
+  animated = true;
+  m = makeModel(parseSignature('23'));
+  ctrl.syncAnimPause();
+  assert.equal(animBtn.hidden, true);
+  assert.equal(ctrl.togglePrintPaused(), false);
+
+  assert.deepEqual(holds, [true, false, true, false]);
+  assert.ok(addrCalls >= 4);
+  assert.deepEqual(
+    events.filter(([op]) => op === 'print-pause'),
+    [['print-pause', 'on'], ['print-pause', 'off'], ['print-pause', 'on'], ['print-pause', 'off']],
+  );
 });
 
 test('Play motion catches a sideways reversal even when the cadence and stride never change', () => {

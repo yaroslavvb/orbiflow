@@ -20,7 +20,7 @@ import { createStage3 } from './gl3.js';
 import { parseHexRgb } from './gl-math.js';
 import { createDisc } from './disc.js';
 import { createFluidLoop } from './fluid-loop.js';
-import { CHARTS, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, bandMotion, toBand, defaultUhpAngle } from './chart.js';
+import { CHARTS, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
 import { toBandView, standOnBand, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs, nearerWayUp, layPart } from './band-line.js';
 import { SPHERE_CHARTS, sphereSubtype, normSphereChart, sphereChartOf } from './sphere-chart.js';
 import { EUCLID_CHARTS, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
@@ -70,6 +70,8 @@ import { createSurfaceViews } from './page-surface-views.js';
 import { createGuestKinds } from './page-guest-kinds.js';
 import { installPageApi } from './page-api.js';
 import { createPageState } from './page-state.js';
+import { shaderCompile } from './shader-compile.js';
+import { createShaderProgressUI } from './shader-progress-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const INITIAL_SEARCH = typeof location !== 'undefined' ? (location.search || '') : '';
@@ -339,7 +341,11 @@ let eyeAt = null, guestEye = null, guestFrame = null, guestFigure = null, guestO
 let inTick = false, lastPanAddrAt = -Infinity, lastWheelAt = -Infinity, lastInputAt = 0, lastGestureTouch = false;
 const activeTouchPtrs = new Set(), activeAllPtrs = new Set();
 
+createShaderProgressUI($('shader-progress'), shaderCompile);
+
 const stage = createStage3($('c3'), $('labels3'), {
+  asyncCompile: true,
+  onShadersReady: () => { dirty3 = true; request(); },
   sideKeysShift: () => bookWalks(),
   onTap: (end) => { if (!decomposing) return; choose(end ? promote(endOf(end)) : null); },
   onChange: () => {
@@ -360,6 +366,7 @@ const stage = createStage3($('c3'), $('labels3'), {
 });
 
 fluid = createFluidLoop({
+  asyncCompile: true,
   getTorusCell: () => pageLoop?.torusPrint?.fluidCell,
   canvas: $('c2'),
   stage2,
@@ -387,6 +394,7 @@ fluid = createFluidLoop({
   promote: (item) => promote(item),
   onSetPrint: (kind) => setPrint(kind),
   onPaneOff: () => paneOff(),
+  onUiSync: () => playCtrl?.syncAnimPause?.(),
   request,
   perf,
 });
@@ -396,6 +404,8 @@ tcSetLiveTest(() => takesTc(print.kind));
 
 let disc = null;
 disc = createDisc($('c2'), {
+  asyncCompile: true,
+  onShadersReady: () => { dirty2 = true; request(); },
   onTap: (p, unit) => { if (!decomposing) { if (!goCaught) playAt(p, unit); return; } const hit = hitAt(p, unit); choose(hit ? promote(hit) : null); },
   onPan: (from, to, batch = false, anew = false, source = 'drag') => {
     const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction(source);
@@ -805,6 +815,7 @@ function setChart(kind, quiet = false) {
     disc.setChart(chartKind, uhpAngle);
     if (changed) openBand();
   }
+  if (changed && disc.setViewOffset) disc.setViewOffset(0, 0);
   syncChartUI();
   syncGo();
   if (!isSphere && !isEuclid && m && m.kind === 'H' && unfView && unfView.isOpen()) unfView.setChart(chartKind);
@@ -1244,7 +1255,7 @@ function rotateFlatAbout(a, px = 0, py = 0, rotation = null) {
   return { at };
 }
 
-function movePattern(from, to, batch = false, anew = false, sample = null) {
+function movePattern(from, to, batch = false, anew = false, sample = null, anchor = false) {
   if (m.kind === 'B') return;
   probedSlideId = null;
   if (m.kind === 'S') {
@@ -1290,12 +1301,12 @@ function movePattern(from, to, batch = false, anew = false, sample = null) {
   }
   if (chartKind === 'uhp') {
     if (sample) sample.halfPlane = true;
-    const target = railUhp(from, to);
+    const target = anchor ? to : railUhp(from, to);
     const step = uhpBorelMotion(uhpAngle, from, target);
     if (step) {
       const applied = funnelDragStep(m, step, home, uhpAngle);
       if (sample && (target !== to || applied !== step)) sample.excluded = true;
-      return moveStep(applied, 0, batch, false, sample);
+      return moveStep(applied, 0, batch, anchor, sample);
     }
     return false;
   }
@@ -1313,7 +1324,7 @@ function movePattern(from, to, batch = false, anew = false, sample = null) {
   }
   const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
   if (!(a[2] >= 1) || !(b[2] >= 1) || !Number.isFinite(a[2] + b[2])) return false;
-  const aboutSide = aimedDisc(!(to[1] - from[1] > Math.abs(to[0] - from[0])));
+  const aboutSide = anchor ? null : aimedDisc(!(to[1] - from[1] > Math.abs(to[0] - from[0])));
   if (aboutSide !== null) {
     if (sample) sample.excluded = true; // A rail or aimed slide can deliberately change the endpoint.
     const along = railAlong(from, to, a, b);
@@ -1326,7 +1337,7 @@ function movePattern(from, to, batch = false, anew = false, sample = null) {
   if (anew) home = a.slice();
   const step = straightStep(home, a, b), applied = funnelDragStep(m, step, home);
   if (sample && applied !== step) sample.excluded = true;
-  const moved = moveStep(applied, 0, batch, false, sample);
+  const moved = moveStep(applied, 0, batch, anchor, sample);
   if (anew) home = ORIGIN.slice();
   return moved;
 }
@@ -1427,30 +1438,27 @@ function standing() {
 
 function zoomPattern(factor, x = NaN, y = NaN) {
   if (!Number.isFinite(factor) || !(factor > 0)) return false;
-  // On the closed vertical route, zoom is a dilation about the foot
-  // of the axis. The chart stays full-height at 1x in either direction.
-  if (zoomAxis && patZoom === 1 && !playCtrl.getPlay()) {
-    if (Math.abs(factor - 1) < 1e-9) return false;
-    if (!inTick) pageLoop.beforePan();
-    const moved = movePattern([0, 1], [0, factor], false, true);
-    if (moved && !inTick) touch();
-    return moved;
-  }
-  const prevZoomForLog = patZoom;
-  const nextZoom = Math.max(patZoomMin(), clampPatZoom(patZoom * factor));
-  if (Math.abs(nextZoom - patZoom) < 1e-9) return false;
-  // A final two-finger sample can arrive on release, before the next
-  // animation tick. Include its pivot correction even for a fixed midpoint.
-  if (!inTick) pageLoop.beforePan();
   const isPlaying = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');
   const ec = m && m.kind === 'E' ? activeEuclidChart() : null;
-  let beforePt = null, beforeUhp = null, beforeBand = null, box = null;
-  if (!isPlaying && !lockedRosette() && Number.isFinite(x) && Number.isFinite(y) && m && m.kind !== 'B') {
+  const hasPointer = !isPlaying && Number.isFinite(x) && Number.isFinite(y) && m && m.kind !== 'B';
+  // Pure Euclidean screen-space zoom (scales chart center (cx, cy) and radius Rpx around (x, y) with zero hyperbolic
+  // translation or spherical rolling) on Poincaré/Klein discs, projected/Riemann/ring Euclidean charts, and locked rosettes.
+  const screenZoom = hasPointer && (
+    (m.kind === 'H' && chartKind !== 'uhp' && chartKind !== 'band')
+    || (m.kind === 'E' && (ec !== 'plane' || lockedRosette()))
+  );
+  let beforePt = null, beforeUhp = null, beforeBand = null, box = null, uhpY = y;
+  let rawNextZoom = patZoom * factor;
+  if (hasPointer && !screenZoom) {
     if (m.kind === 'H' && chartKind === 'uhp') {
-      box = disc.rect();
-      if (box && box.width > 0 && box.height > 0) {
-        const G1 = chartGeom('uhp', box.width, box.height, uhpAngle, patZoom);
-        beforeUhp = [(x - G1.cx) / G1.S, (G1.y0 - y) / G1.S];
+      const G1 = disc.hypGeom ? disc.hypGeom() : null;
+      if (G1 && G1.S > 0) {
+        uhpY = Math.min(y, G1.y0 - 0.5);
+        const u1 = (x - G1.cx) / G1.S, v1 = (G1.y0 - uhpY) / G1.S;
+        if (v1 > 1e-4) {
+          beforeUhp = [u1, v1];
+          rawNextZoom = uhpAnchorZoom(G1, patZoom, factor, uhpY);
+        }
       }
     } else if (m.kind === 'H' && chartKind === 'band') {
       const p = disc.toPoint(x, y);
@@ -1458,37 +1466,44 @@ function zoomPattern(factor, x = NaN, y = NaN) {
     } else if (m.kind === 'E' && isFrieze(m) && ec === 'plane') {
       box = disc.rect();
       beforePt = disc.toPoint(x, box && box.height > 0 ? box.height * 0.5 : y);
-    } else if (!(m.kind === 'E' && (ec === 'riemann' || ec === 'ring'))) {
+    } else if (!lockedRosette()) {
       beforePt = disc.toPoint(x, y);
     }
   }
+  const prevZoomForLog = patZoom;
+  const nextZoom = Math.max(patZoomMin(), clampPatZoom(rawNextZoom));
+  if (Math.abs(nextZoom - patZoom) < 1e-9) return false;
+  // A final two-finger sample can arrive on release, before the next
+  // animation tick. Include its pivot correction even for a fixed midpoint.
+  if (!inTick) pageLoop.beforePan();
   patZoom = nextZoom;
   governor.suppressMotionAdaptation(1500);
-  if (disc.setZoom) disc.setZoom(patZoom);
+  if (screenZoom && disc.setZoomAbout) {
+    disc.setZoomAbout(patZoom, x, y);
+    sharpAnchor = null;
+    if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
+  } else if (disc.setZoom) {
+    disc.setZoom(patZoom);
+  }
   if (pane && pane.setZoom) pane.setZoom(patZoom, { sync: false });
-  if (!isPlaying && m && m.kind !== 'B') {
+  if (hasPointer && !screenZoom) {
     if (m.kind === 'E' && beforePt) {
-      if (ec !== 'riemann' && ec !== 'ring') {
-        const afterPt = disc.toPoint(x, isFrieze(m) && ec === 'plane' && box ? box.height * 0.5 : y);
-        if (afterPt && (ec !== 'proj' || Math.hypot(afterPt.z[0] - beforePt.z[0], afterPt.z[1] - beforePt.z[1]) < 10)) {
-          movePattern(beforePt.z, afterPt.z, true, true);
-        }
-        if (isFrieze(m)) m.st.view[5] = 0;
+      const afterPt = disc.toPoint(x, isFrieze(m) && ec === 'plane' && box ? box.height * 0.5 : y);
+      if (afterPt) movePattern(beforePt.z, afterPt.z, true, true, null, true);
+      if (isFrieze(m)) m.st.view[5] = 0;
+    } else if (m.kind === 'H' && chartKind === 'uhp' && beforeUhp) {
+      const G2 = disc.hypGeom ? disc.hypGeom() : null;
+      if (G2 && G2.S > 0) {
+        const u2 = (x - G2.cx) / G2.S, v2 = (G2.y0 - uhpY) / G2.S;
+        if (v2 > 1e-4) movePattern(beforeUhp, [u2, v2], true, true, null, true);
       }
-    } else if (m.kind === 'H' && chartKind === 'uhp' && beforeUhp && box && box.width > 0 && box.height > 0) {
-      const G2 = chartGeom('uhp', box.width, box.height, uhpAngle, nextZoom);
-      const u2 = (x - G2.cx) / G2.S, v2 = (G2.y0 - y) / G2.S;
-      if (beforeUhp[1] > 0.004 && v2 > 0.01) movePattern(beforeUhp, [u2, v2], true, true);
     } else if (beforeBand) {
       const p = disc.toPoint(x, y), after = p ? toBand(p.p) : null;
       if (after && Math.abs(beforeBand[1]) < 1.5 && Math.abs(after[1]) < 1.5) movePattern(beforeBand, after, true, true);
-    } else if (m.kind === 'H' && beforePt) {
-      const afterPt = disc.toPoint(x, y), r2 = (z) => z[0] * z[0] + z[1] * z[1];
-      if (afterPt && r2(beforePt.z) < 0.96 && r2(afterPt.z) < 0.96) movePattern(beforePt.z, afterPt.z, true, true);
     } else if (m.kind === 'S' && beforePt) {
       const afterPt = disc.toPoint(x, y);
-      if (activeSphereChart() === 'peirce' && afterPt && beforePt.pq && afterPt.pq) movePattern(beforePt.pq, afterPt.pq, true, true);
-      else if (afterPt && beforePt.p && afterPt.p) movePattern(beforePt.p, afterPt.p, true, true);
+      if (activeSphereChart() === 'peirce' && afterPt && beforePt.pq && afterPt.pq) movePattern(beforePt.pq, afterPt.pq, true, true, null, true);
+      else if (afterPt && beforePt.p && afterPt.p) movePattern(beforePt.p, afterPt.p, true, true, null, true);
     }
   }
   pageLoop.camAcc.addZoom(Math.log(nextZoom / Math.max(1e-6, prevZoomForLog)));
@@ -1534,6 +1549,7 @@ function centre() {
   if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
   glide = null; stopPlay(); unslide(); probedSlideId = null; tagsSeeded = false;
   patZoom = 1;
+  if (disc.setViewOffset) disc.setViewOffset(0, 0);
   if (disc.setZoom) disc.setZoom(1);
   if (pane && pane.setZoom) pane.setZoom(1, { sync: false });
   disc.stop(); disc.resetNames();
@@ -1678,9 +1694,16 @@ const playCtrl = createPlayController({
   isDecomposing: () => decomposing, isStill: () => still, isInTick: () => inTick, getDisc: () => disc,
   getPaneState: () => ({ paneOn: paneBridge.on, paneB: paneBridge.B, setPaneB: (v) => { paneBridge.B = v; } }),
   getSlideUntil: () => slideUntil, getGone: () => gone, resetGone: () => { gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCamAnew(); }, resetHome: () => { home = ORIGIN.slice(); },
-  getSkipLog: () => pageFidelity.getSkipLog(), getGoBtn: () => $('go2'),
-  isAnimatedPrint: () => isClocksPrint(print.kind) || isDrawPrint(print.kind) || (fluidy() && fluid.hasDomain() && fluid.isActive()),
-  onPrintPause: (on, time) => { clocksView.pause(on, time); drawView.pause(on, time); },
+  getSkipLog: () => pageFidelity.getSkipLog(), getGoBtn: () => $('go2'), getAnimPauseBtn: () => $('anim-pause'),
+  isAnimatedPrint: () => !!m && m.kind !== 'B' && (isClocksPrint(print.kind) || isDrawPrint(print.kind) || (fluidy() && fluid.hasDomain() && fluid.isActive())),
+  onPrintPause: (on, time) => {
+    clocksView.pause(on, time);
+    drawView.pause(on, time);
+    if (!on) {
+      if (fluid && (fluidy() || fluid.isOverlayActive?.())) fluid.setNeedsRender(true);
+      request('print-resume');
+    }
+  },
   orderAt, playable, moveStep, movePattern, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
   fluidMarkDirty: () => fluid.markDirty(), markDirty2: () => { dirty2 = true; }, request, address,
   clearGlide: () => { glide = null; }, unslide, finishMoves: () => finishMoves(), looseWeave: () => sceneCtrl.looseWeave(),
@@ -2139,6 +2162,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   chosenCard = card; pendingSlide = null; geoStale = false; layoutStale = false; probedSlideId = null;
   clearTimeout(slideRestTimer); slideRestTimer = 0; slideUntil = 0;
   collarFast = false; paneBridge.buildAt = 0;
+  if (disc.setViewOffset) disc.setViewOffset(0, 0);
   pageLoop.invalidateBareFluidRimKey(); scStale = true; scOnlyLines = false; tagsSeeded = false;
   pageLoop.invalidateMarkUnits();
   fluid.resetOnLoad(look?.wells ?? null); sceneCtrl.resetKagome(); closePrintMenu(false);
@@ -2232,6 +2256,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   printMenuUI.syncTimeColorKey();
   if (m.kind === 'B' || !takesTc(print.kind)) tcDialog.close(false); else tcDialog.sync();
   clocksSync();
+  playCtrl.syncAnimPause();
   if (look) marksHis = typeof look.marks === 'boolean' ? look.marks : marksDefault();
   else if (marksHis === null) marksHis = marksDefault();
   else if (marksHis && !jetsWere && !marksDefault()) marksHis = false;
@@ -2523,6 +2548,7 @@ function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) 
   if (!takesTc(print.kind)) tcDialog.close(false);                          // (a print that takes no assignment)
   else tcDialog.sync(true);                                                 // (and says what it says in the print's own words)
   clocksSync();
+  playCtrl.syncAnimPause();
   const skipLog = pageFidelity.getSkipLog();
   if (skipLog) skipLog.onViewChange('print');
   if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
@@ -2697,7 +2723,7 @@ installPageApi({
   getHome: () => home, getGone: () => gone, getTrip: () => trip, getPhases: () => phases, getGlide: () => glide,
   getPatZoom: () => patZoom, getUhpAngle: () => uhpAngle, getMainTab: () => mainTab, getOpenCut: () => openCut, surfaceViews,
   getToy: () => toy, getDecomposing: () => decomposing, isDark, isShown2: shown2, isShown3: shown3,
-  activeChart, figured, styleOf, figureTheta, marksOn, fullAddress, ensureGeoFresh, ensureLayoutFresh,
+  activeChart, figured, styleOf, figureTheta, marksOn, fullAddress, address, ensureGeoFresh, ensureLayoutFresh,
   getLayout: () => L, ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, aim, aims, aimLook, bandState, playable, goOn, goLine,
   choose, setChart, setZoom, setMain, setDecompose, setInfo, setTheme, setMarks, setPrint, stepView, cutNow, joinNow, showCut,
   zipUp, unfoldUp, setToyAsked: (v) => { toyAsked = v; }, toyDue, setToy, setDirty2: (v) => { dirty2 = v; },

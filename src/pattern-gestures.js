@@ -4,7 +4,7 @@
 import { dist } from './hyp.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { flingVelocity, gestureReleaseVelocity, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf } from './release.js';
-import { createWheelKind, wheelZoom } from './wheel-kind.js';
+import { createWheelKind, wheelLooks, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelRoute, wheelIsPinch, ctrlHeld, wheelModHeld } from './wheel-route.js';
 
 /**
@@ -391,6 +391,7 @@ export function attachPatternGestures(
       resetSoftDrag();
       if (endDirect) onPanEnd();
     }
+    if (turning) clearTurn();
     try { (ev.target && ev.target.setPointerCapture ? ev.target : canvas).setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the drag works without */ }
     contactSeq++;
     pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY });
@@ -694,12 +695,20 @@ export function attachPatternGestures(
   // continuous exponential glide without sawtooth jerks, while crisp trackpad gestures stay on 2-stage.
   const MOUSE_ZOOM_TAU = 52, MOUSE_ZOOM_EPS = 5e-5;
   const MOUSE_PAN_TAU = 52, MOUSE_PAN_EPS = 1e-5;
+  const MOUSE_TURN_TAU = 52, MOUSE_TURN_EPS = 1e-4;
   const WHEEL_STEPPED_MIN_MS = 22, WHEEL_STEPPED_GAP_MS = 250;
   let acc = [0, 0], lastWheel = -1e9, rem = [0, 0], lead = [0, 0], wPrev = 0, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, frameMs = 8.3333, frameN = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
   let zRem = 0, zLead = 0, zm0 = 0, zm1 = 0, zm2 = 0, zPrev = 0, zooming = false, zAnchor = null, zoomWall = 0;
+  let tm0 = 0, tm1 = 0, tm2 = 0, tPrev = 0, turning = false, tAnchor = null;
   const clearPan = () => {
     rem = [0, 0]; lead = [0, 0];
     wm0x = wm1x = wm2x = wm0y = wm1y = wm2y = 0;
+  };
+  const clearTurn = () => {
+    turning = false;
+    tm0 = tm1 = tm2 = 0;
+    tPrev = 0;
+    tAnchor = null;
   };
   const sampleFrameMs = (raw) => {
     if (raw >= 3 && raw <= 35) {
@@ -929,6 +938,17 @@ export function attachPatternGestures(
     if (!zooming) { zooming = true; zPrev = 0; }
     onMotion();
   };
+  const queueTurn = (dTurn, x, y) => {
+    if (!Number.isFinite(dTurn) || !dTurn) return;
+    if (D.kind === 'B' || D.lockY) return;
+    run = null;
+    clearSwipeTrack();
+    wayEnds();
+    tm0 += dTurn;
+    tAnchor = [x, y];
+    if (!turning) { turning = true; tPrev = 0; }
+    onMotion();
+  };
   D.zoomBy = (dLogZ, x = getCx(), y = getCy()) => queueZoom(dLogZ, x, y);
   const fingerAt = (v) => { const d = Math.hypot(v[0], v[1]); if (d < 1e-12) return [0, 0]; const r = Math.tanh(d / 2) / d; return [v[0] * r, v[1] * r]; };
   /** A swipe goes on by (dx, dy), as a wheel tells of it (css pixels; the picture goes the other way), at the time `when`. */
@@ -1020,7 +1040,7 @@ export function attachPatternGestures(
   D.wheelKind = () => lastWheelKind;
   let lastWheelKind = '';
   D.wheel = (ev) => {
-    const r = wheeling || zooming ? getWheelRect() : getRect();
+    const r = wheeling || zooming || turning ? getWheelRect() : getRect();
     // (a mouse's wheel, or two fingers on a trackpad: every event is read, so that a swipe is one stream)
     const tWheel = Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now();
     const pinch = wheelIsPinch(ev);
@@ -1060,6 +1080,18 @@ export function attachPatternGestures(
       if (x < 0 || x > r.width || y < 0 || y > r.height) return false;
       ev.preventDefault();
       if (pts.size || D.kind === 'B' || D.lockY) return true;
+      if (lastWheelKind === 'mouse') {
+        const dTurn = wheelTurn(ev);
+        if (!dTurn) return true;
+        clearTimeout(shiftRest);
+        if (wheeling) { wheeling = false; clearPan(); acc = [0, 0]; wPrev = 0; clearSwipeTrack(); }
+        const atPtr = D.toPoint(x, y);
+        const atCtr = atPtr ? null : D.toPoint(getCx(), getCy());
+        if (!atPtr && !atCtr) return true;
+        const [ax, ay] = atPtr ? [x, y] : [getCx(), getCy()];
+        queueTurn(dTurn, ax, ay);
+        return true;
+      }
       const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 120 : 1;
       const d = Math.max(-240, Math.min(240, (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) * unit));
       if (!d) return true;
@@ -1085,21 +1117,22 @@ export function attachPatternGestures(
       const dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
       if (!dy) return true;
       const isPinch = pinch && !altZoom && !metaZoom && !isWheelZoomKey() && ev.deltaMode === 0 && Math.abs(dy) < 40;
-      const dLogZ = mouse ? wheelZoom(ev) : isPinch ? -dy * 0.01 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
-      // His note of Wed 9 Dec 2026, 11:32, on the laptop with a mouse, the disc of 3333 in front: "The mouse is
-      // simultaneously zoom and turn." A zoom about the point under the pointer keeps that point where it is by
-      // sliding the pattern under it. On a flat picture the two together are a zoom about the pointer and no more.
-      // On a disc of the hyperbolic plane, and on the sphere, the picture's frame stays in the middle of the pane,
-      // so the slide shows as itself: the whole pattern rolls while it zooms (by 3.6 across one zoom out from 1 to
-      // 0.43 with the pointer where his was, a fifth of the pane under the middle; the README has the table). So a
-      // mouse's wheel zooms those about the middle, where nothing has to slide. Fingers keep the point between them
-      // as they did: a pinch on a trackpad, which holds the pointer still, and on the glass.
-      const rolls = mouse && ((D.kind === 'H' && D.chart !== 'uhp' && D.chart !== 'band') || (D.kind === 'S' && D.sphereChart !== 'peirce') || (D.kind === 'E' && (D.euclidChart === 'proj' || D.euclidChart === 'riemann')));
-      // (the band zooms about the pointer's place along the strip: the sheet slides there and nothing rolls)
-      const [ax, ay] = mouse && onBand() ? [bx, getCy()] : !rolls && D.toPoint(bx, by) ? [bx, D.lockY ? getCy() : by] : [getCx(), getCy()];
-      if (mouse) gest.turn = 0;
+      const ctrlMouse = !isPinch && ctrlZoom && wheelLooks(ev) === 'mouse';
+      const dLogZ = (mouse || ctrlMouse) ? wheelZoom(ev) : isPinch ? -dy * 0.01 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
+      // Mouse-wheel zoom anchors at the pointer anywhere in the canvas for Euclidean and Hyperbolic charts (including
+      // on/outside the Poincaré or Klein disc boundary for pure Euclidean zoom), along the strip centerline on band,
+      // and center-only on curved spheres.
+      const rolls = (mouse || ctrlMouse) && (D.kind === 'S' && D.sphereChart !== 'peirce');
+      const freeAnchor = !rolls && (D.kind === 'E' || D.kind === 'H');
+      const [ax, ay] = (mouse || ctrlMouse) && onBand()
+        ? [bx, getCy()]
+        : (freeAnchor || (!rolls && D.toPoint(bx, by))) ? [bx, D.lockY ? getCy() : by] : [getCx(), getCy()];
+      if (mouse || ctrlMouse) {
+        gest.turn = 0;
+        if (wheeling) { wheeling = false; clearPan(); acc = [0, 0]; wPrev = 0; clearSwipeTrack(); }
+      }
       run = null;
-      queueZoom(dLogZ, ax, ay, smoothMouse ? 1 : steppedShare(tWheel, does));
+      queueZoom(dLogZ, ax, ay, (smoothMouse || ctrlMouse) ? 1 : steppedShare(tWheel, does));
       return true;
     }
     const at = D.toPoint(x, y);
@@ -1200,6 +1233,7 @@ export function attachPatternGestures(
       if (w || z) {
         // Hand off smoothly to iPad-matched spin/zoom inertia (n-1214-141808); clear smoother buffer on zoom handoff.
         if (z) { zRem = zLead = zm0 = zm1 = zm2 = 0; zooming = false; zPrev = 0; zAnchor = null; }
+        if (w) clearTurn();
         gest.made = false; gest.over = false;
         run = {
           vx: 0, vy: 0, prev: 0, direct: true, turn: true,
@@ -1222,6 +1256,7 @@ export function attachPatternGestures(
       if (gest.runs <= 0) {
         const endDirect = !!(run && run.direct) && !wheeling;
         if (run) { run = null; if (endDirect) onPanEnd(); }
+        if (turning) clearTurn();
         gReset();
         zoomWall = 0;
         const atPt = D.toPoint(x, y);
@@ -1483,8 +1518,8 @@ export function attachPatternGestures(
     const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy)));
     for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), true, true);
   };
-  /** Is the picture still on its way (a swipe being played out, a zoom, a run, a move of the finger not yet made)? */
-  D.moving = () => wheeling || zooming || !!pend || !!run || !!(twin && twin.dirty) || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
+  /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
+  D.moving = () => wheeling || zooming || turning || !!pend || !!run || !!(twin && twin.dirty) || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || gest.runs > 0;
   /**
@@ -1510,7 +1545,7 @@ export function attachPatternGestures(
   // Wheel events can already contain OS inertia. Only the end of input to
   // our filter is observable. Never interpret that as a finger lifting.
   D.panPhase = () => {
-    if (zooming || gest.turn || pts.size > 2) return null;
+    if (zooming || turning || gest.turn || pts.size > 2) return null;
     if (pts.size) {
       const p = pts.values().next().value;
       if (p.painting) return null;
@@ -1576,6 +1611,37 @@ export function attachPatternGestures(
       }
     }
     if (!more) { zooming = false; zPrev = 0; zAnchor = null; onPanEnd(); }
+    return more;
+  };
+  /** One frame of discrete mouse Shift+wheel rotation played out via 3-stage C1 smoothing; true while more to come. */
+  const stepTurn = (now, dtOverrideMs = NaN) => {
+    if (!turning) return false;
+    const dt = stepDt(now, tPrev, dtOverrideMs);
+    tPrev = now;
+    let step = 0;
+    let more = Math.abs(tm0) + Math.abs(tm1) + Math.abs(tm2) >= MOUSE_TURN_EPS;
+    if (tm0 || tm1 || tm2) {
+      const am = 1 - Math.exp(-dt / MOUSE_TURN_TAU);
+      const m0 = tm0 * am; tm0 -= m0; tm1 += m0;
+      const m1 = tm1 * am; tm1 -= m1; tm2 += m1;
+      const s = tm2 * am; tm2 -= s; step += s;
+      more = Math.abs(tm0) + Math.abs(tm1) + Math.abs(tm2) >= MOUSE_TURN_EPS;
+      if (!more) { step += tm0 + tm1 + tm2; tm0 = tm1 = tm2 = 0; }
+    }
+    if (step) {
+      const ax = tAnchor ? tAnchor[0] : getCx();
+      const ay = tAnchor ? tAnchor[1] : getCy();
+      const at = D.kind !== 'B' && !D.lockY ? (D.toPoint(ax, ay) || D.toPoint(getCx(), getCy())) : null;
+      if (at) {
+        run = null; clearSwipeTrack(); wayEnds();
+        handWas = { x: ax, y: ay, r: 0 };
+        onTurn(at.p, step);
+      } else {
+        clearTurn(); onPanEnd();
+        return false;
+      }
+    }
+    if (!more) { clearTurn(); onPanEnd(); }
     return more;
   };
   /** One frame of the swipe being played out; true while there is more to come. */
@@ -1660,11 +1726,11 @@ export function attachPatternGestures(
     stepSoftDrag(now, dtOverrideMs);
     const sp = stepSoftPos(now, dtOverrideMs);
     const tw = stepTwin(), gs = stepGesture();
-    const g = stepRun(now, dtOverrideMs), w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs);
-    return g || w || z || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
+    const g = stepRun(now, dtOverrideMs), w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs), tr = stepTurn(now, dtOverrideMs);
+    return g || w || z || tr || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
   };
   /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). */
-  D.stop = () => { pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null; run = null; twinGo = null; wheeling = false; resetWheelCadence(); clearPan(); acc = [0, 0]; wPrev = 0; zooming = false; zRem = 0; zLead = 0; zm0 = 0; zm1 = 0; zm2 = 0; zPrev = 0; zAnchor = null; zoomWall = 0; resetSoftDrag(); clearSwipeTrack(); if (twin) twin.dirty = false; gReset(); gest.turn = 0; gest.made = false; gest.over = false; wayEnds(); };
+  D.stop = () => { pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null; run = null; twinGo = null; wheeling = false; resetWheelCadence(); clearPan(); acc = [0, 0]; wPrev = 0; zooming = false; zRem = 0; zLead = 0; zm0 = 0; zm1 = 0; zm2 = 0; zPrev = 0; zAnchor = null; zoomWall = 0; clearTurn(); clearTimeout(shiftRest); resetSoftDrag(); clearSwipeTrack(); if (twin) twin.dirty = false; gReset(); gest.turn = 0; gest.made = false; gest.over = false; wayEnds(); };
   /** For the checks: are two fingers holding the picture? */
   D.twin = () => !!twin;
   canvas.addEventListener('wheel', D.wheel, { passive: false });

@@ -37,6 +37,19 @@ export const UHP_ZOOM_MIN = 1;
 /** (the band's too: at 1 its two edges are the picture's head and foot, and under 1 the ground would show beyond them) */
 export const chartZoomMin = (chart) => (straightRim(normChart(chart)) ? UHP_ZOOM_MIN : ZOOM_MIN);
 
+/**
+ * Next UHP chart zoom so an optical zoom anchored at screen height `y` dilates screen pixels uniformly by `factor`
+ * around `(x, y)` while keeping `y0 = y0Base + SBase * (zoom - 1)`:
+ *   y0(z2) - y = factor * (y0(z1) - y)  =>  z2 = 1 + (z1 - 1) * factor + (factor - 1) * (y0Base - y) / SBase.
+ */
+export function uhpAnchorZoom(G, zoom, factor, y) {
+  if (!G || !(G.SBase > 0) || !Number.isFinite(zoom) || !Number.isFinite(factor) || !(factor > 0) || !Number.isFinite(y)) {
+    return zoom * factor;
+  }
+  if (!(G.y0 - y > 1e-3)) return zoom * factor;
+  return 1 + (zoom - 1) * factor + (factor - 1) * ((G.y0Base - y) / G.SBase);
+}
+
 /** One of CHARTS for a chart's name or number; the disc for anything else. */
 export const normChart = (chart) => (chart === 'uhp' || chart === 1 ? 'uhp' : chart === 'klein' || chart === 2 ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : 'disc');
 
@@ -227,12 +240,12 @@ export function defaultUhpAngle(m) {
 /**
  * Screen geometry and projection parameters for a chart on a W x H CSS-pixel canvas.
  */
-export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W) {
+export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 0, panY = 0) {
   const c = normChart(chart);
   const chartId = c === 'uhp' ? 1 : c === 'klein' ? 2 : c === 'band' ? BAND_ID : 0;
   const fw = !straightRim(c) && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
-  const cx = fw / 2;
-  const cy = H / 2;
+  const cx = fw / 2 + (!straightRim(c) && Number.isFinite(panX) ? panX : 0);
+  const cy = H / 2 + (!straightRim(c) && Number.isFinite(panY) ? panY : 0);
   const zm = clampHypZoom(zoom);
   const RpxBase = Math.max(10, (0.94 * Math.min(fw, H)) / 2);
   const Rpx = RpxBase * zm;

@@ -17,6 +17,7 @@ import { geoWorker } from './geo-worker-client.js';
 import { createReproRunner } from './repro.js';
 import { tcSigOf, tcAddressText } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
+import { shaderCompile } from './shader-compile.js';
 
 export function installPageApi(deps) {
   const {
@@ -484,6 +485,8 @@ export function installPageApi(deps) {
     /** The key of the mark a tap at this place of the pattern's canvas (CSS px) would choose with the scissors on, or null. */
     hit: (x, y) => { const at = disc.toPoint(x, y); return at && at.p && hitKey ? hitKey(at.p, disc.unitAt(at.p)) : null; },
     goOn: (on, until, speed) => goOn(on, until, speed),
+    togglePrintPaused: () => playCtrl.togglePrintPaused(),
+    setPrintPaused: (on, time) => { playCtrl.setPrintPaused(on, time); deps.address?.(); return playCtrl.isPrintPaused(); },
     path: { get: () => playCtrl.getPath(), set: (p) => playCtrl.setPath(p), can: () => playCtrl.pathCan(), ticks: () => playCtrl.pathTicks(), open: () => pathPop.open(), close: () => pathPop.close(), state: () => pathPop.state(), link: () => shareLink() },
     goLine: () => {
       const l = goLine();
@@ -494,6 +497,8 @@ export function installPageApi(deps) {
     place: () => apply(page.view.gone, ORIGIN),
     paneGap,
     times: getTimes(),
+    shaders: () => shaderCompile.getState(),
+    waitShaders: () => shaderCompile.whenIdle(),
     coi: () => coiCtrl.getState(),
   });
 

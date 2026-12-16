@@ -72,7 +72,7 @@ test('page.template.html, page.js, api.js, and page-address.js wire Jets viscosi
   assert.equal(api.fluid.viscosity(), 0.25);
 });
 
-test('addresses preserve a held print and Play releases it', () => {
+test('addresses preserve a held print independently of Play', () => {
   const m = makeModel(parseSignature('532'));
   const viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
   const opts = {
@@ -93,14 +93,30 @@ test('addresses preserve a held print and Play releases it', () => {
       assert.equal(held.printTime, ['clocks', 'waves'].includes(kind) ? printTime : null);
     }
     const playing = read({ printPaused: true, printTime: 1, isPlayingGo: true });
-    assert.equal(playing.printPaused, false);
-    assert.equal(playing.printTime, null);
+    assert.equal(playing.printPaused, true);
+    assert.equal(playing.printTime, ['clocks', 'waves'].includes(kind) ? 1 : null);
     assert.equal(playing.go, true);
-    assert.equal(lookOf('#k=532&play=1&paused=1', m, opts).printPaused, false);
+    assert.equal(lookOf('#k=532&play=1&paused=1', m, opts).printPaused, true);
+    assert.equal(lookOf('#k=532&play=1&paused=1', m, opts).go, true);
   }
   for (const time of ['', '-1', 'NaN', 'Infinity']) {
     assert.equal(lookOf('#k=532&print=clocks&paused=1&time=' + time, m, opts).printTime, null);
   }
+});
+
+test('page.template.html, page.css, and page-ui-input.js wire #anim-pause inside .stage-tools', () => {
+  const pageHtml = fs.readFileSync(path.join(ROOT, 'src/page.template.html'), 'utf8');
+  const pageCss = fs.readFileSync(path.join(ROOT, 'src/page.css'), 'utf8');
+  const pageJs = ['page.js', 'play-controller.js', 'page-ui-input.js', 'page-api.js']
+    .map((f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n');
+
+  assert.match(pageHtml, /class="stage-tools"[^>]*id="stage-tools"/);
+  assert.match(pageHtml, /id="anim-pause"[^>]*aria-pressed="false"[^>]*hidden/);
+  assert.match(pageCss, /\.stage-tools\s*\{/);
+  assert.match(pageCss, /\.btn-icon\.on-stage\.anim-pause\b/);
+  assert.ok(pageJs.includes("getAnimPauseBtn: () => $('anim-pause')"));
+  assert.ok(pageJs.includes('playCtrl.togglePrintPaused()'));
+  assert.ok(pageJs.includes("owner !== $('anim-pause')"));
 });
 
 test('page-address persists non-default Jets viscosity as visc=... and omits the default, 0.75', () => {

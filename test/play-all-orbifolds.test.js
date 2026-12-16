@@ -109,9 +109,9 @@ test('PLAY_CACHE covers all 122 famous orbifolds, matches live goLine() within 1
   }
 });
 
-// Space belongs to the pattern on every surface with Play. Its two stops are
-// independent of the print renderer. The browser sweep exercises the renderers.
-test('Space stops Play first, then holds only an animated print until Play starts again', () => {
+// Space belongs to the pattern on every surface with Play. It stops plane Play
+// first and then toggles pause/resume on animated prints independently of Play.
+test('Space stops Play first, then toggles pause/resume on animated prints independently of Play', () => {
   const kinds = new Set();
   for (const entry of FAMOUS.entries) {
     const m = makeModel(parseSignature(entry.ascii || entry.id || entry.sig));
@@ -136,14 +136,18 @@ test('Space stops Play first, then holds only an animated print until Play start
     assert.equal(ctrl.getPlay(), null, entry.sig);
     assert.equal(ctrl.isPrintPaused(), false, entry.sig);
     ctrl.pausePattern();
-    ctrl.pausePattern();
     assert.equal(ctrl.isPrintPaused(), true, entry.sig);
+    // Starting/stopping plane Play preserves printPaused; separate toggle or Space resumes it.
     ctrl.goOn(true);
-    assert.equal(ctrl.isPrintPaused(), false, entry.sig);
+    assert.equal(ctrl.isPrintPaused(), true, entry.sig);
     ctrl.goOn(false);
+    assert.equal(ctrl.isPrintPaused(), true, entry.sig);
+    ctrl.pausePattern();
+    assert.equal(ctrl.isPrintPaused(), false, entry.sig);
+    assert.equal(ctrl.getPlay(), null, entry.sig);
     assert.deepEqual(holds, [true, false], entry.sig);
     assert.deepEqual(events, [['play', 'on'], ['play', 'off'], ['play', 'on'], ['play', 'off'],
-      ['print-pause', 'on'], ['play', 'on'], ['play', 'off']], entry.sig);
+      ['print-pause', 'on'], ['play', 'on'], ['play', 'off'], ['print-pause', 'off']], entry.sig);
   }
   assert.deepEqual(kinds, new Set(['E', 'S', 'H']));
 });

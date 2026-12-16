@@ -15,8 +15,7 @@ const PANE_FAR = Math.cosh(5);
 
 export function createPaneBridge(deps) {
   const { canvas, stage2, perf, spanPanePush, finishGlSync } = deps;
-  let pane = null;
-  try { pane = createPattern(canvas, { canWheel: () => true, externalPacer: true }); } catch { pane = null; }
+  let realPane = null, paneTried = false, pendingZoom = null;
   let paneGl = null, paneReach = 0, paneSig = '', paneBuilds = 0, paneMark = null;
 
   const ensurePaneGl = () => {
@@ -26,13 +25,37 @@ export function createPaneBridge(deps) {
     }
     return paneGl;
   };
-  ensurePaneGl();
+  const ensurePane = () => {
+    if (realPane || paneTried) return realPane;
+    paneTried = true;
+    try { realPane = createPattern(canvas, { canWheel: () => true, externalPacer: true }); } catch { realPane = null; }
+    if (realPane) {
+      ensurePaneGl();
+      if (pendingZoom !== null && realPane.setZoom) realPane.setZoom(pendingZoom, { sync: false });
+    }
+    return realPane;
+  };
+  const pane = {
+    set(model, opts) {
+      const p = model != null ? ensurePane() : realPane;
+      return p ? p.set(model, opts) : undefined;
+    },
+    getView: () => (realPane ? realPane.getView() : null),
+    setView(v, opts) { if (realPane) return realPane.setView(v, opts); },
+    setZoom(z, opts) {
+      pendingZoom = z;
+      if (realPane && realPane.setZoom) return realPane.setZoom(z, opts);
+    },
+    draw() { if (realPane) return realPane.draw(); },
+    resetView() { if (realPane && realPane.resetView) return realPane.resetView(); },
+    state: () => (realPane ? realPane.state() : { glInfo: null }),
+  };
   const finishPaneGl = () => finishGlSync(ensurePaneGl());
 
   function paneOff() {
     if (api.on) {
       api.on = false;
-      try { pane.set(null); } catch { /* it draws nothing either way */ }
+      try { if (realPane) realPane.set(null); } catch { /* it draws nothing either way */ }
     }
     api.stale = false;
     const times = deps.getTimes();
@@ -125,13 +148,15 @@ export function createPaneBridge(deps) {
     const raw = scene(m, paneR), shapes = designOf(raw).map((sh) => ({ pts: sh.pts.map((q) => apply(T.C, q)) })), refs = markRefsOf(T, raw);
     // (bare: with the marks' key off the pane leaves its mirrors' lines and its points' marks out)
     const model = { D: T.D, A: T.A, design: () => shapes, lines: [], dots: [], markRefs: refs, outline: false, tileEdges: false, dimMarks: false, bare: !deps.marksOn(), center: [0, 0, 1] };
+    const p = ensurePane();
+    if (!p) { paneOff(); return null; }
     try {
-      const v = api.on && !fresh ? pane.getView() : null;
-      if (!v) pane.set({ ...model, firstV: T.Ci.slice() }, {});
+      const v = api.on && !fresh ? p.getView() : null;
+      if (!v) p.set({ ...model, firstV: T.Ci.slice() }, {});
       // (the pane keeps its view, and is told by what motion this frame differs from the last one's: then nothing moves on the screen)
-      else pane.set(model, { keepView: true, moving, carry: spinorOf(mul(inv(mul(v.V, v.base)), T.Ci)) });
+      else p.set(model, { keepView: true, moving, carry: spinorOf(mul(inv(mul(v.V, v.base)), T.Ci)) });
     } catch { paneOff(); return null; }
-    if (pane && pane.setZoom) pane.setZoom(deps.getPatZoom(), { sync: false });
+    if (p && p.setZoom) p.setZoom(deps.getPatZoom(), { sync: false });
     api.on = true; stage2.dataset.pane = '1'; paneBuilds++;
     ensurePaneGl();
     paneSync();

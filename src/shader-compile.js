@@ -1,0 +1,518 @@
+// shader-compile.js — Non-blocking asynchronous WebGL2 shader compilation and global progress tracking.
+//
+// Uses KHR_parallel_shader_compile (COMPLETION_STATUS_KHR) when available so heavy driver compilation
+// (such as D3D11 FXC on Windows) runs on background threads while the browser UI stays fully responsive.
+// Falls back to time-sliced macrotask yielding when the extension is absent so the main thread never locks.
+
+import { stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
+
+const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+
+function getParallelExt(gl) {
+  if (!gl || typeof gl.getExtension !== 'function') return null;
+  try {
+    const ext = gl.getExtension('KHR_parallel_shader_compile');
+    return (ext && typeof ext.COMPLETION_STATUS_KHR === 'number') ? ext : null;
+  } catch {
+    return null;
+  }
+}
+
+function isGlLost(gl) {
+  return !gl || (typeof gl.isContextLost === 'function' && gl.isContextLost());
+}
+
+function safeDeleteProgram(gl, progObj) {
+  if (!gl || !progObj) return;
+  const p = progObj.prog || progObj;
+  if (p && typeof gl.deleteProgram === 'function') {
+    try { gl.deleteProgram(p); } catch { /* ignore */ }
+  }
+}
+
+/**
+ * Create an independent shader compilation coordinator that schedules non-blocking
+ * async program batches and aggregates live progress across all active WebGL contexts.
+ */
+export function createShaderCompileManager({
+  schedule = (fn, ms) => setTimeout(fn, ms),
+  clearSchedule = (id) => clearTimeout(id),
+  now = nowMs,
+} = {}) {
+  let nextJobId = 1;
+  const activeJobs = new Map();
+  const listeners = new Set();
+  const idleWaiters = [];
+
+  // Session counters stay monotonic while overlapping jobs run so the progress bar never jumps backward.
+  let sessionActive = false;
+  let sessionTotal = 0;
+  let sessionDone = 0;
+  let sessionFailed = 0;
+  let sessionStartedAt = 0;
+  let lastLabel = 'Compiling shaders';
+
+  function pickLabel() {
+    let best = null;
+    for (const j of activeJobs.values()) {
+      if (!best || j.priority > best.priority || (j.priority === best.priority && j.id < best.id)) {
+        best = j;
+      }
+    }
+    if (best && best.label) lastLabel = best.label;
+    return best ? best.label : lastLabel;
+  }
+
+  function getState() {
+    const active = activeJobs.size > 0;
+    const total = sessionTotal;
+    const done = Math.min(total, sessionDone);
+    const failed = sessionFailed;
+    const percent = total > 0 ? Math.min(100, Math.round((done * 100) / total)) : (active ? 0 : 100);
+    const label = pickLabel();
+    const elapsedMs = sessionStartedAt > 0 ? Math.max(0, now() - sessionStartedAt) : 0;
+    const jobs = [];
+    for (const j of activeJobs.values()) {
+      jobs.push({
+        id: j.id,
+        label: j.label,
+        total: j.total,
+        done: j.done,
+        failed: j.failed,
+        priority: j.priority,
+      });
+    }
+    return { active, total, done, failed, percent, label, startedAt: sessionStartedAt, elapsedMs, jobs };
+  }
+
+  function notify() {
+    const snap = getState();
+    for (const fn of listeners) {
+      try { fn(snap); } catch { /* ignore listener errors */ }
+    }
+    if (!snap.active && idleWaiters.length) {
+      const waiters = idleWaiters.splice(0, idleWaiters.length);
+      for (const resolve of waiters) resolve(snap);
+    }
+  }
+
+  function startSessionIfNeeded(label) {
+    if (!sessionActive) {
+      sessionActive = true;
+      sessionTotal = 0;
+      sessionDone = 0;
+      sessionFailed = 0;
+      sessionStartedAt = now();
+      if (label) lastLabel = label;
+    }
+  }
+
+  function endJobIfEmpty() {
+    if (activeJobs.size === 0) {
+      sessionActive = false;
+    }
+  }
+
+  function subscribe(fn, { immediate = false } = {}) {
+    if (typeof fn !== 'function') return () => {};
+    listeners.add(fn);
+    if (immediate) {
+      try { fn(getState()); } catch { /* ignore */ }
+    }
+    return () => { listeners.delete(fn); };
+  }
+
+  function whenIdle() {
+    if (activeJobs.size === 0) return Promise.resolve(getState());
+    return new Promise((resolve) => { idleWaiters.push(resolve); });
+  }
+
+  /**
+   * Track a custom multi-step GPU compilation or warmup task in the shared progress state.
+   */
+  function beginTask(label = 'Compiling shaders', total = 1, { priority = 1 } = {}) {
+    const count = Math.max(1, Math.round(Number(total) || 1));
+    const id = nextJobId++;
+    startSessionIfNeeded(label);
+    const job = { id, label: String(label || 'Compiling shaders'), total: count, done: 0, failed: 0, priority };
+    activeJobs.set(id, job);
+    sessionTotal += count;
+    let closed = false;
+    notify();
+
+    const finishInternal = (markFailed = false, cancelled = false) => {
+      if (closed) return;
+      closed = true;
+      const rem = Math.max(0, job.total - job.done);
+      if (cancelled) {
+        sessionTotal = Math.max(sessionDone, sessionTotal - rem);
+      } else {
+        job.done = job.total;
+        sessionDone += rem;
+        if (markFailed) {
+          job.failed += Math.max(1, rem);
+          sessionFailed += Math.max(1, rem);
+        }
+      }
+      activeJobs.delete(id);
+      endJobIfEmpty();
+      notify();
+    };
+
+    return {
+      id,
+      advance(n = 1) {
+        if (closed) return;
+        const step = Math.max(0, Math.min(job.total - job.done, Math.round(Number(n) || 0)));
+        if (!step) return;
+        job.done += step;
+        sessionDone += step;
+        notify();
+      },
+      failItem(n = 1) {
+        if (closed) return;
+        const step = Math.max(0, Math.min(job.total - job.done, Math.round(Number(n) || 0)));
+        if (!step) return;
+        job.done += step;
+        job.failed += step;
+        sessionDone += step;
+        sessionFailed += step;
+        notify();
+      },
+      setLabel(nextLabel) {
+        if (closed || !nextLabel) return;
+        job.label = String(nextLabel);
+        notify();
+      },
+      finish() { finishInternal(false, false); },
+      fail() { finishInternal(true, false); },
+      cancel() { finishInternal(false, true); },
+      isClosed: () => closed,
+    };
+  }
+
+  /**
+   * Compile and link a batch of `[vsSrc, fsSrc, uboOpts]` program specs asynchronously
+   * without blocking the browser UI thread.
+   */
+  function compileBatchAsync(gl, specs, {
+    label = 'Compiling shaders',
+    priority = 1,
+    stageSliceMs = 4,
+    finalizeSliceMs = 6,
+    pollIntervalMs = 16,
+    allowItemError = false,
+    isCancelled = null,
+    onItem = null,
+    onDone = null,
+    onError = null,
+    onCancel = null,
+  } = {}) {
+    const list = Array.isArray(specs) ? specs : [];
+    if (list.length === 0) {
+      if (typeof onDone === 'function') onDone([], []);
+      return {
+        cancel() {},
+        isDone: () => true,
+        isCancelled: () => false,
+        promise: Promise.resolve({ cancelled: false, results: [], errors: [] }),
+      };
+    }
+
+    const parallelExt = getParallelExt(gl);
+    const hasParallel = Boolean(parallelExt);
+    const task = beginTask(label, list.length, { priority });
+    const results = new Array(list.length).fill(null);
+    const errors = new Array(list.length).fill(null);
+    const staged = [];
+    let stageIdx = 0;
+    let timerId = 0;
+    let finished = false;
+    let cancelled = false;
+    let resolvePromise = null;
+    const promise = new Promise((resolve) => { resolvePromise = resolve; });
+
+    function clearTimer() {
+      if (timerId) {
+        clearSchedule(timerId);
+        timerId = 0;
+      }
+    }
+
+    function cleanupAll(deleteFinalized = true) {
+      if (staged.length) {
+        cleanupStagedPrograms(gl, staged.map((it) => it.st));
+        staged.length = 0;
+      }
+      if (deleteFinalized && !isGlLost(gl)) {
+        for (let i = 0; i < results.length; i++) {
+          if (results[i]) {
+            safeDeleteProgram(gl, results[i]);
+            results[i] = null;
+          }
+        }
+      }
+    }
+
+    function abortCancelled() {
+      if (finished) return;
+      finished = true;
+      cancelled = true;
+      clearTimer();
+      cleanupAll(true);
+      task.cancel();
+      if (typeof onCancel === 'function') {
+        try { onCancel(); } catch { /* ignore */ }
+      }
+      resolvePromise({ cancelled: true, results: [], errors: [] });
+    }
+
+    function abortError(err) {
+      if (finished) return;
+      finished = true;
+      clearTimer();
+      cleanupAll(true);
+      task.fail();
+      if (typeof onError === 'function') {
+        try { onError(err); } catch { /* ignore */ }
+      }
+      resolvePromise({ cancelled: false, error: err, results: [], errors });
+    }
+
+    function completeAll() {
+      if (finished) return;
+      finished = true;
+      clearTimer();
+      task.finish();
+      if (typeof onDone === 'function') {
+        try { onDone(results, errors); } catch (err) {
+          if (typeof onError === 'function') {
+            try { onError(err); } catch { /* ignore */ }
+          }
+        }
+      }
+      resolvePromise({ cancelled: false, results, errors });
+    }
+
+    function checkAborted() {
+      if (finished) return true;
+      if (cancelled || isGlLost(gl) || (typeof isCancelled === 'function' && isCancelled())) {
+        abortCancelled();
+        return true;
+      }
+      return false;
+    }
+
+    function scheduleNext(ms) {
+      if (finished) return;
+      clearTimer();
+      timerId = schedule(tick, ms);
+    }
+
+    function handleItemFailure(idx, st, err) {
+      if (st) cleanupStagedPrograms(gl, [st]);
+      errors[idx] = err;
+      results[idx] = null;
+      if (allowItemError) {
+        task.failItem(1);
+        if (typeof onItem === 'function') {
+          try { onItem(idx, null, err); } catch { /* ignore */ }
+        }
+        return true;
+      }
+      abortError(err);
+      return false;
+    }
+
+    function stageSlice() {
+      const t0 = now();
+      while (stageIdx < list.length) {
+        if (checkAborted()) return false;
+        const idx = stageIdx++;
+        const item = list[idx];
+        try {
+          const st = (item && !Array.isArray(item) && item.st) ? item.st : stageProgramSpec(gl, item);
+          staged.push({ idx, st });
+        } catch (err) {
+          if (!handleItemFailure(idx, null, err)) return false;
+        }
+        if (stageIdx < list.length && now() - t0 >= stageSliceMs) {
+          return true;
+        }
+      }
+      return true;
+    }
+
+    function tick() {
+      timerId = 0;
+      if (checkAborted()) return;
+
+      if (hasParallel) {
+        // Phase 1: submit shader compiles/links to the driver's parallel worker pool in short slices.
+        if (stageIdx < list.length) {
+          if (!stageSlice()) return;
+          if (stageIdx < list.length) {
+            scheduleNext(0);
+            return;
+          }
+        }
+
+        // Phase 2: poll COMPLETION_STATUS_KHR and finalize only completed programs (zero blocking).
+        const tFin = now();
+        let anyReady = false;
+        let i = 0;
+        while (i < staged.length) {
+          if (checkAborted()) return;
+          const entry = staged[i];
+          let readyNow = false;
+          try {
+            readyNow = Boolean(gl.getProgramParameter(entry.st.prog, parallelExt.COMPLETION_STATUS_KHR));
+          } catch (err) {
+            staged.splice(i, 1);
+            if (!handleItemFailure(entry.idx, entry.st, err)) return;
+            continue;
+          }
+          if (!readyNow) {
+            i++;
+            continue;
+          }
+          staged.splice(i, 1);
+          anyReady = true;
+          try {
+            const compiled = finalizeStagedProgram(gl, entry.st);
+            results[entry.idx] = compiled;
+            task.advance(1);
+            if (typeof onItem === 'function') onItem(entry.idx, compiled, null);
+          } catch (err) {
+            if (!handleItemFailure(entry.idx, entry.st, err)) return;
+          }
+          if (staged.length > 0 && now() - tFin >= finalizeSliceMs) {
+            scheduleNext(0);
+            return;
+          }
+        }
+
+        if (staged.length === 0 && stageIdx >= list.length) {
+          completeAll();
+          return;
+        }
+        scheduleNext(anyReady ? 0 : pollIntervalMs);
+        return;
+      }
+
+      // Fallback when KHR_parallel_shader_compile is unavailable: compile one program per macrotask
+      // (or a short time slice for tiny shaders) so the browser paints progress and processes input.
+      const t0 = now();
+      while (stageIdx < list.length) {
+        if (checkAborted()) return;
+        const idx = stageIdx++;
+        let st = null;
+        try {
+          st = stageProgramSpec(gl, list[idx]);
+          const compiled = finalizeStagedProgram(gl, st);
+          results[idx] = compiled;
+          task.advance(1);
+          if (typeof onItem === 'function') onItem(idx, compiled, null);
+        } catch (err) {
+          if (!handleItemFailure(idx, st, err)) return;
+        }
+        const elapsed = now() - t0;
+        if (stageIdx < list.length) {
+          // Always yield after a noticeable compile so the progress bar paints and UI stays responsive.
+          if (elapsed >= finalizeSliceMs) {
+            scheduleNext(elapsed >= 12 ? 16 : 0);
+            return;
+          }
+        }
+      }
+      completeAll();
+    }
+
+    // Start staging immediately when parallel compile is available (submit is ~0.1 ms so GPU worker threads
+    // begin right away), then poll/finalize asynchronously so the caller always receives the handle first
+    // and the browser never blocks. Without parallel compile, yield first so the progress bar paints.
+    if (hasParallel) {
+      if (stageSlice() && !finished) scheduleNext(0);
+    } else {
+      scheduleNext(0);
+    }
+
+    return {
+      cancel() { abortCancelled(); },
+      isDone: () => finished,
+      isCancelled: () => cancelled,
+      promise,
+    };
+  }
+
+  /**
+   * Run an array of small synchronous warmup callbacks across macrotask slices so PSO warmup
+   * draws never lock the main thread.
+   */
+  function runSlicedAsync(steps, {
+    label = '',
+    priority = 0,
+    sliceMs = 6,
+    isCancelled = null,
+    onDone = null,
+    onCancel = null,
+  } = {}) {
+    const list = Array.isArray(steps) ? steps : [];
+    if (list.length === 0) {
+      if (typeof onDone === 'function') onDone();
+      return { cancel() {}, isDone: () => true, promise: Promise.resolve({ cancelled: false }) };
+    }
+    const task = label ? beginTask(label, list.length, { priority }) : null;
+    let idx = 0;
+    let timerId = 0;
+    let finished = false;
+    let cancelled = false;
+    let resolvePromise = null;
+    const promise = new Promise((resolve) => { resolvePromise = resolve; });
+
+    function cancel() {
+      if (finished) return;
+      finished = true;
+      cancelled = true;
+      if (timerId) { clearSchedule(timerId); timerId = 0; }
+      if (task) task.cancel();
+      if (typeof onCancel === 'function') { try { onCancel(); } catch { /* ignore */ } }
+      resolvePromise({ cancelled: true });
+    }
+
+    function tick() {
+      timerId = 0;
+      if (finished) return;
+      if (cancelled || (typeof isCancelled === 'function' && isCancelled())) { cancel(); return; }
+      const t0 = now();
+      while (idx < list.length) {
+        if (cancelled || (typeof isCancelled === 'function' && isCancelled())) { cancel(); return; }
+        try { list[idx](); } catch { /* ignore individual warmup failures */ }
+        idx++;
+        if (task) task.advance(1);
+        if (idx < list.length && now() - t0 >= sliceMs) {
+          timerId = schedule(tick, 0);
+          return;
+        }
+      }
+      finished = true;
+      if (task) task.finish();
+      if (typeof onDone === 'function') { try { onDone(); } catch { /* ignore */ } }
+      resolvePromise({ cancelled: false });
+    }
+
+    timerId = schedule(tick, 0);
+    return { cancel, isDone: () => finished, promise };
+  }
+
+  return {
+    getState,
+    subscribe,
+    whenIdle,
+    beginTask,
+    compileBatchAsync,
+    runSlicedAsync,
+  };
+}
+
+export const shaderCompile = createShaderCompileManager();

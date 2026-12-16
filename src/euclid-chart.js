@@ -227,8 +227,8 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
   const chartId = EUCLID_CHART_IDS[c];
   const centered = c !== 'plane' || subtype === 'rosette';
   const fw = centered && Number.isFinite(o.fitW) && o.fitW > 0 ? o.fitW : W;
-  const cx = fw / 2;
-  const cy = H / 2;
+  const cx = fw / 2 + (Number.isFinite(o.panX) ? o.panX : 0);
+  const cy = H / 2 + (Number.isFinite(o.panY) ? o.panY : 0);
   const RpxBase = Math.max(10, 0.47 * Math.min(fw, H));
   const z = clampZoom(o.zoom);
   const Rpx = RpxBase * z;

@@ -1,27 +1,30 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, waitFrames, openBare, state } from '../harness.mjs';
 
-// Sat 12 Dec 2026, 16:25 and 17:24 (n-1212-162545). “If I'm rotating, space pauses it, and when
-// it's already paused, space pauses the animations.” Test the two iPad views and every print that
-// can play, including the ones reachable by an address. Read the print's own time across frames.
+// Space stops active plane Play first, then toggles pause/resume of animated prints.
+// The separate on-stage #anim-pause button pauses/resumes animated prints independently
+// of the plane Play button (#go2).
 section('Space pauses Play, then the print', async () => {
   const read = (pg) => pg.evaluate(() => {
     const f = window.orbiflow, s = f.state(), addr = new URLSearchParams(s.address);
     const t = s.print === 'clocks' ? f.clocks().t : s.print === 'waves' ? f.waves().t : s.print === 'draw' ? f.draw().t
       : s.print === 'jets' ? f.jets()?.clock : s.print === 'fluid' ? f.fluid().stepCount : null;
     const key = document.getElementById('go2').getAttribute('aria-pressed');
+    const animBtn = document.getElementById('anim-pause');
     return {
       print: s.print, t, frozen: addr.get('paused') === '1', held: !!s.printPaused,
       playing: f.play()?.kind === 'go' && key === 'true' && addr.get('play') === '1',
       stopped: !f.play() && key === 'false' && !addr.has('play'),
+      animShown: !!animBtn && !animBtn.hidden && getComputedStyle(animBtn).display !== 'none',
+      animPressed: animBtn ? animBtn.getAttribute('aria-pressed') === 'true' : false,
     };
   });
-  const watch = async (pg, frozen) => {
+  const watch = async (pg, frozen, { expectPlaying = false } = {}) => {
     await waitFrames(pg, 3);
     const a = await read(pg);
     await waitFrames(pg, 12);
     const b = await read(pg);
-    return [a, b].every(s => s.stopped && s.frozen === frozen && s.held === frozen)
+    return [a, b].every(s => (expectPlaying ? s.playing : s.stopped) && s.frozen === frozen && s.held === frozen && s.animPressed === frozen)
       && Number.isFinite(a.t) && Number.isFinite(b.t) && (a.t === b.t) === frozen;
   };
   const reopen = async (pg) => {
@@ -29,9 +32,13 @@ section('Space pauses Play, then the print', async () => {
     await pg.reload();
     await pg.waitForFunction(k => Number.isFinite(window.orbiflow?.[k]().t), print);
     const paused = await read(pg);
+    const stays = await watch(pg, true);
     await pg.keyboard.press('Space');
-    ok(paused.frozen && paused.print === print && Math.abs(paused.t - t) < 1e-6 && await watch(pg, true),
-      `${print === 'clocks' ? 'Clocks' : print === 'draw' ? 'Draw\'s wheels' : 'Ripples'} reopen at the held instant and another Space leaves them paused`, `(${t} → ${paused.t} s)`);
+    const resumed = await watch(pg, false);
+    await pg.keyboard.press('Space');
+    const pausedAgain = await watch(pg, true);
+    ok(paused.frozen && paused.print === print && Math.abs(paused.t - t) < 1e-6 && stays && resumed && pausedAgain,
+      `${print === 'clocks' ? 'Clocks' : print === 'draw' ? 'Draw\'s wheels' : 'Ripples'} reopen at the held instant and Space toggles resume and pause`, `(${t} → ${paused.t} s)`);
   };
   const go = (pg) => pg.waitForFunction(() => window.orbiflow.play()?.done > 0, null, { timeout: 10000 });
   const ipad = contextOf(pickDevices('ipad-chrome')[0]);
@@ -45,17 +52,16 @@ section('Space pauses Play, then the print', async () => {
     await reopen(page);
     await ctx.close();
   }
-  { // Episode 13387, Ripples already at rest on the globe.
+  { // Episode 13387, Ripples already at rest on the globe: Space and #anim-pause stay independent of #go2.
     const { page, ctx } = await openBare(ipad, 'k=532&print=waves&marks=0&v=0.8205174_-0.5676219_-0.0673223_0.0049221&eye=-0.536_-0.163_1_1.069');
     await page.waitForFunction(() => window.orbiflow.waves().t > 0);
     await page.keyboard.press('Space');
     ok(await watch(page, true), 'iPad, 532 at rest, Space stops the Ripples');
     await reopen(page);
     await page.tap('#go2'); await go(page);
-    const a = await read(page);
-    await waitFrames(page, 12);
-    const b = await read(page);
-    ok(a.playing && !a.frozen && a.t !== b.t, 'Play restarts both the turn and the Ripples');
+    ok(await watch(page, true, { expectPlaying: true }), 'Play starts the turn while leaving paused Ripples paused');
+    await page.tap('#anim-pause');
+    ok(await watch(page, false, { expectPlaying: true }), 'the animation button resumes the Ripples while Play keeps turning');
     await page.tap('#go2');
     ok(await watch(page, false), 'the Pause button stops just the turn');
     await ctx.close();
@@ -93,10 +99,20 @@ section('Space pauses Play, then the print', async () => {
       const stillRunning = !animated || await watch(page, false);
       await page.keyboard.press('Space');
       const second = await read(page);
-      ok(started.print === print && started.playing && !started.frozen && first.stopped && !first.frozen
-        && stillRunning && second.stopped && (animated ? await watch(page, true) : !second.frozen),
-        `laptop, ${print}, Space with Play focused stops rotation and a second press ${animated ? 'freezes the print' : 'keeps it still'}`,
-        `(Play ${first.playing} then ${second.playing}, paused ${first.frozen} then ${second.frozen})`);
+      const pausedOk = animated ? await watch(page, true) : !second.frozen;
+      let resumedOk = true;
+      if (animated) {
+        await page.keyboard.press('Space');
+        resumedOk = await watch(page, false);
+        await page.click('#anim-pause');
+        resumedOk = resumedOk && await watch(page, true);
+        await page.click('#anim-pause');
+        resumedOk = resumedOk && await watch(page, false);
+      }
+      ok(started.print === print && started.playing && !started.frozen && started.animShown === animated
+        && first.stopped && !first.frozen && stillRunning && second.stopped && pausedOk && resumedOk,
+        `laptop, ${print}, Space stops Play then toggles pause/resume ${animated ? 'alongside #anim-pause' : 'on a still print (#anim-pause hidden)'}`,
+        `(Play ${first.playing} then ${second.playing}, paused ${first.frozen} then ${second.frozen}, animShown ${started.animShown})`);
       if (second.playing) await page.click('#go2');
     }
     await ctx.close();

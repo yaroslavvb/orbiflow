@@ -17,6 +17,7 @@ import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_UNIT, MARK_B
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import { apply3, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramBatch, createTex2D, createGlBuffer } from './gl-utils.js';
+import { shaderCompile } from './shader-compile.js';
 import { cross as cross3, dot as dot3, norm as norm3 } from './gl3-mesh.js';
 import { earClip2D, exposureSpan, TAP_PITCH_PX } from './chain-gl-geom.js';
 import { softEnd, exposureWeights } from './exposure.js';
@@ -1511,16 +1512,22 @@ void main() {
 
 // ---- WebGL2 Spherical Cubemap Pass Factory ----
 
-export function createSphereCubemapPass(gl, emptyVao) {
+export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   if (!gl) return null;
+  const asyncCompile = !!(opts && opts.asyncCompile);
+  const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
 
   function compileBatch(specs) {
     return compileProgramBatch(gl, specs.map(([vsSrc, fsSrc]) => [vsSrc, fsSrc, { label: 'sphere-gl' }]));
   }
 
-  let restP, pass1P, pass2P, zoomPatchP = null;
+  let restP = null, pass1P = null, pass2P = null, zoomPatchP = null;
   let chartRestP = null, chartBlurP = null;
   let chartWarmed = false;
+  let shadersReady = !asyncCompile;
+  let disposed = false;
+  let compileJob = null;
+  let chartCompileJob = null;
   let peirceLut = null;
   let peirceLutTried = false;
   function ensurePeirceLut() {
@@ -1529,15 +1536,38 @@ export function createSphereCubemapPass(gl, emptyVao) {
     peirceLut = createPeirceLut(gl, emptyVao);
     return peirceLut;
   }
-  try {
-    [restP, pass1P, pass2P, zoomPatchP] = compileBatch([
-      [GLOBE_MESH_VS, SPHERE_REST_FS],
-      [FULLSCREEN_VS, SPHERE_TENT_PASS1_FS],
-      [GLOBE_MESH_VS, SPHERE_TENT_PASS2_FS],
-      [SPHERE_ZOOM_PATCH_VS, SPHERE_ZOOM_PATCH_FS],
-    ]);
-  } catch {
-    return null;
+  const initSpecs = [
+    [GLOBE_MESH_VS, SPHERE_REST_FS, { label: 'sphere-gl' }],
+    [FULLSCREEN_VS, SPHERE_TENT_PASS1_FS, { label: 'sphere-gl' }],
+    [GLOBE_MESH_VS, SPHERE_TENT_PASS2_FS, { label: 'sphere-gl' }],
+    [SPHERE_ZOOM_PATCH_VS, SPHERE_ZOOM_PATCH_FS, { label: 'sphere-gl' }],
+  ];
+  if (asyncCompile) {
+    compileJob = shaderCompile.compileBatchAsync(gl, initSpecs, {
+      label: 'Compiling sphere pattern shaders',
+      priority: 1,
+      isCancelled: () => disposed,
+      onDone([r, p1, p2, zp]) {
+        compileJob = null;
+        if (disposed) return;
+        restP = r; pass1P = p1; pass2P = p2; zoomPatchP = zp;
+        shadersReady = true;
+        if (onShadersReady) onShadersReady();
+      },
+      onError() {
+        compileJob = null;
+        shadersReady = false;
+      },
+      onCancel() {
+        compileJob = null;
+      },
+    });
+  } else {
+    try {
+      [restP, pass1P, pass2P, zoomPatchP] = compileProgramBatch(gl, initSpecs);
+    } catch {
+      return null;
+    }
   }
 
   const dummyZoomTex = createTex2D(gl, 1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
@@ -1637,6 +1667,33 @@ export function createSphereCubemapPass(gl, emptyVao) {
 
   function ensureChartProgs(cubeTex, W, H, wPx, hPx, cx, cyUp, scale) {
     if (chartRestP && chartBlurP) return true;
+    if (asyncCompile) {
+      if (chartCompileJob) return false;
+      chartCompileJob = shaderCompile.compileBatchAsync(gl, [
+        [FULLSCREEN_VS, SPHERE_CHART_REST_FS, { label: 'sphere-gl' }],
+        [FULLSCREEN_VS, SPHERE_CHART_BLUR_FS, { label: 'sphere-gl' }],
+      ], {
+        label: 'Compiling sphere chart shaders',
+        priority: 1,
+        isCancelled: () => disposed,
+        onDone([cr, cb]) {
+          chartCompileJob = null;
+          if (disposed) return;
+          chartRestP = cr;
+          chartBlurP = cb;
+          if (onShadersReady) onShadersReady();
+        },
+        onError() {
+          chartCompileJob = null;
+          chartRestP = null;
+          chartBlurP = null;
+        },
+        onCancel() {
+          chartCompileJob = null;
+        },
+      });
+      return false;
+    }
     try {
       [chartRestP, chartBlurP] = compileBatch([
         [FULLSCREEN_VS, SPHERE_CHART_REST_FS],
@@ -2799,6 +2856,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
     sphereChart = 'globe', peircePan = null, zoom = 1,
     motion = null, lowTier = false, isPhone = false,
   }) {
+    if (!shadersReady || disposed || !restP) return null;
     const wPx = Math.max(2, Math.round(W * dpr));
     const hPx = Math.max(2, Math.round(H * dpr));
     const fw = fitW || (RpxBase > 0 ? RpxBase / 0.47 : (Rpx > 0 && zoom > 0 ? (Rpx / zoom) / 0.47 : W));
@@ -3198,6 +3256,7 @@ export function createSphereCubemapPass(gl, emptyVao) {
   }
 
   function warmPipelines({ W = 1280, H = 900, dpr = 2, cx = 0, cy = 0, Rpx = 0, lowTier = false, isPhone = false } = {}) {
+    if (!shadersReady || disposed || !restP) return false;
     const wPx = Math.max(2, Math.round(W * dpr));
     const hPx = Math.max(2, Math.round(H * dpr));
     const r = Rpx > 0 ? Rpx : 0.47 * Math.min(W, H);
@@ -3232,6 +3291,10 @@ export function createSphereCubemapPass(gl, emptyVao) {
   }
 
   function dispose() {
+    disposed = true;
+    shadersReady = false;
+    if (compileJob) { compileJob.cancel(); compileJob = null; }
+    if (chartCompileJob) { chartCompileJob.cancel(); chartCompileJob = null; }
     invalidate();
     if (marksZoomVbo && typeof gl.deleteBuffer === 'function') { gl.deleteBuffer(marksZoomVbo); marksZoomVbo = null; }
     if (warmZoomVbo && typeof gl.deleteBuffer === 'function') { gl.deleteBuffer(warmZoomVbo); warmZoomVbo = null; }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHEEL, wheelLooks, wheelNotches, wheelZoom, createWheelKind } from '../src/wheel-kind.js';
+import { WHEEL, wheelLooks, wheelNotches, wheelZoom, wheelTurn, createWheelKind } from '../src/wheel-kind.js';
 
 const ev = (deltaY, wheelDeltaY, more = {}) => ({ deltaX: 0, deltaY, deltaMode: 0, wheelDeltaY, ...more });
 
@@ -104,4 +104,56 @@ test('the time is the event\'s own when none is given', () => {
   assert.equal(k.kind(ev(2, -6, { timeStamp: 1000 })), 'pad');
   assert.equal(k.kind(ev(4, -120, { timeStamp: 1100 })), 'pad');
   assert.equal(k.kind(ev(4, -120, { timeStamp: 1400 })), 'mouse');
+});
+
+test('high-resolution Windows mouse wheels classify as mouse across sub-notches without flipping a stream into pad', () => {
+  // Standard Windows 3-line default: |wheelDeltaY| / |deltaY| = 1.2 across sub-notches (±15, ±30, ±45, ±60, ±90, ±150)
+  for (const [dy, w] of [
+    [-12.5, 15], [12.5, -15], [-25, 30], [-37.5, 45], [-50, 60], [-75, 90], [-125, 150], [-150, 180],
+    [-13, 15], [-40, 60], [-33.3333, 60], // rounded integer deltaY / browser page-zoom scaled
+    [-16.6667, 60], // 1 line/notch (ratio 3.6)
+    [-16.6667, 30], // 2 lines/notch (ratio 1.8)
+    [-66.6667, 60], // 4 lines/notch (ratio 0.9)
+  ]) {
+    assert.equal(wheelLooks(ev(dy, w)), 'mouse', `deltaY=${dy}, wheelDeltaY=${w} should be mouse`);
+  }
+  // Windows Precision Touchpad / macOS trackpad still report |w| ≈ 3 * |deltaY| (or non-zero deltaX) -> pad
+  for (const [dy, w, more] of [
+    [-7.3, 22, {}], [14.7, -44, {}], [-100, 300, {}], [-50, 60, { deltaX: 1 }],
+  ]) {
+    assert.equal(wheelLooks(ev(dy, w, more)), 'pad', `pad deltaY=${dy}, wheelDeltaY=${w}`);
+  }
+  // A continuous high-res Windows mouse burst mixing full notches and sub-notches stays 'mouse' throughout
+  const k = createWheelKind();
+  const burst = [[-100, 120], [-50, 60], [-25, 30], [-12.5, 15], [-100, 120], [-75, 90]];
+  let t = 1000;
+  for (const [dy, w] of burst) {
+    assert.equal(k.kind(ev(dy, w), t), 'mouse', `burst event (${dy}, ${w}) stays mouse`);
+    t += 16;
+  }
+  assert.equal(k.told(), 'mouse');
+});
+
+test('Shift+mouse wheel (including Shift-swapped deltaX/wheelDeltaX) classifies as mouse and rotates 15 degrees per notch', () => {
+  const FIFTEEN = Math.PI / 12;
+  // Windows Chrome Shift-swapped horizontal mouse wheel (wheelDeltaX or fallback wheelDeltaY)
+  for (const [label, e, wantSign] of [
+    ['Win Chrome Shift+down (wheelDeltaX)', { shiftKey: true, deltaMode: 0, deltaX: 100, deltaY: 0, wheelDeltaX: -120, wheelDeltaY: 0 }, 1],
+    ['Win Chrome Shift+up (wheelDeltaX)', { shiftKey: true, deltaMode: 0, deltaX: -100, deltaY: 0, wheelDeltaX: 120, wheelDeltaY: 0 }, -1],
+    ['Win Chrome Shift+down (wheelDeltaY fallback)', { shiftKey: true, deltaMode: 0, deltaX: 100, deltaY: 0, wheelDeltaX: 0, wheelDeltaY: -120 }, 1],
+    ['Unswapped Shift+down', { shiftKey: true, deltaMode: 0, deltaX: 0, deltaY: 100, wheelDeltaX: 0, wheelDeltaY: -120 }, 1],
+    ['Firefox Shift+down (deltaMode=1, deltaX=3)', { shiftKey: true, deltaMode: 1, deltaX: 3, deltaY: 0 }, 1],
+    ['macOS Chrome Shift+up (swapped 4px)', { shiftKey: true, deltaMode: 0, deltaX: -4.000244140625, deltaY: 0, wheelDeltaX: 120, wheelDeltaY: 0 }, -1],
+  ]) {
+    assert.equal(wheelLooks(e), 'mouse', `${label}: classified as mouse`);
+    assert.ok(Math.abs(wheelTurn(e) - wantSign * FIFTEEN) < 1e-12, `${label}: ${wheelTurn(e)} vs ${wantSign * FIFTEEN}`);
+  }
+  // High-res half-notch rotates 7.5° (two half-notches = 15°)
+  const half = { shiftKey: true, deltaMode: 0, deltaX: 50, deltaY: 0, wheelDeltaX: -60, wheelDeltaY: 0 };
+  assert.equal(wheelLooks(half), 'mouse');
+  assert.ok(Math.abs(wheelTurn(half) - FIFTEEN / 2) < 1e-12);
+
+  // Two-finger trackpad slide with Shift still classifies as pad (3:1 ratio or diagonal)
+  assert.equal(wheelLooks({ shiftKey: true, deltaMode: 0, deltaX: 12, deltaY: 0, wheelDeltaX: -36, wheelDeltaY: 0 }), 'pad');
+  assert.equal(wheelLooks({ shiftKey: true, deltaMode: 0, deltaX: 12, deltaY: 4, wheelDeltaX: -36, wheelDeltaY: -12 }), 'pad');
 });

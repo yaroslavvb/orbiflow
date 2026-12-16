@@ -336,11 +336,21 @@ export function createFluidLoop(deps) {
     return knob(name);
   };
 
+  const handleShadersReady = () => {
+    fluidNeedsRender = true;
+    fluidOverlayDirty = true;
+    reqFrame('shaders-ready');
+  };
   const fluidGL = createFluidGL(deps.canvas, {
     perf,
     getKnob: getKnobForGl,
+    asyncCompile: !!deps.asyncCompile,
+    onReady: handleShadersReady,
   });
-  const wavesGL = createWavesGL(deps.canvas);
+  const wavesGL = createWavesGL(deps.canvas, {
+    asyncCompile: !!deps.asyncCompile,
+    onReady: handleShadersReady,
+  });
   /** Whether what draws this print is up: the fluid's engine, or under the Ripples their own renderer. */
   const engineLive = () => (isWaves() ? wavesGL.isActive() : fluidGL.isActive());
   /** One of the two is shown, or neither. */
@@ -426,6 +436,7 @@ export function createFluidLoop(deps) {
           : 'The pattern. Drag to slide it. With the scissors on, tap a collar or a belt to choose that feature.',
       );
     }
+    deps.onUiSync?.();
   }
 
   /**
@@ -1002,9 +1013,11 @@ export function createFluidLoop(deps) {
     const chartKind = deps.getChartKind(), uhpAngle = deps.getUhpAngle();
     const disc = deps.getDisc ? deps.getDisc() : null;
     const zoom = disc && Number.isFinite(disc.zoom) ? disc.zoom : 1;
+    const cx = disc && typeof disc.cx === 'function' ? disc.cx() : W * 0.5;
+    const cy = disc && typeof disc.cy === 'function' ? disc.cy() : H * 0.5;
     const riemannView = deps.getRiemannView ? deps.getRiemannView() : null;
     const rvCopy = Array.isArray(riemannView) && riemannView.length === 9 ? riemannView.slice() : null;
-    fluidWas = { pic, key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, W, H, at, shut: false, riemannView: rvCopy };
+    fluidWas = { pic, key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, cx, cy, W, H, at, shut: false, riemannView: rvCopy };
     shutMostIn.was = was; shutMostIn.p = p;
     shutterMostNext(devLoop, shutMostIn, shutMostOut);
     SHUT_MOST.late = shutMostOut.late; SHUT_MOST.fine = shutMostOut.fine; SHUT_MOST.wait = shutMostOut.wait; fluidShutLog.most = shutMostOut.most;
@@ -1026,7 +1039,8 @@ export function createFluidLoop(deps) {
     const allowZoomChange = zoomStep || (exactStep !== null && Math.abs(dZoom) < 0.12);
     const sameShutState = (obj, allowZoom = false) => !!obj
       && obj.key === fluidDomainKey && obj.chart === chartKind && obj.uhp === uhpAngle
-      && obj.W === W && obj.H === H && (obj.zoom === zoom || allowZoom);
+      && obj.W === W && obj.H === H && Math.abs((obj.cx ?? cx) - cx) < 0.25 && Math.abs((obj.cy ?? cy) - cy) < 0.25
+      && (obj.zoom === zoom || allowZoom);
     if (was && !sameShutState(was, allowZoomChange)) { lastShutHold = null; return null; }
     const gapMs = was ? (at - was.at) : 0;
     // Allow single late frames up to 200 ms with clamped exposure instead of flashing an unblurred mid-scroll frame.
@@ -1108,7 +1122,7 @@ export function createFluidLoop(deps) {
     fluidWas.shut = true;
     // A stationary pinch must not replay the last change of radius during the hold.
     if (holding && !zoomStep) {
-      lastShutHold = { key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, W, H, picKind: pic.kind, at, before, open, exposed, taps, px, beats: 0 };
+      lastShutHold = { key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, cx, cy, W, H, picKind: pic.kind, at, before, open, exposed, taps, px, beats: 0 };
     } else {
       lastShutHold = null;
     }
@@ -1120,6 +1134,8 @@ export function createFluidLoop(deps) {
     return {
       W, H, dpr, chart: deps.getChartKind(), uhpAngle: deps.getUhpAngle(), zoom: zoomVal,
       fitW: disc && typeof disc.fitW === 'function' ? disc.fitW() : undefined,
+      cx: disc && typeof disc.cx === 'function' ? disc.cx() : undefined,
+      cy: disc && typeof disc.cy === 'function' ? disc.cy() : undefined,
       Rpx: disc && typeof disc.Rpx === 'function' ? disc.Rpx() : undefined,
       scaleE: disc ? disc.scaleE : undefined,
       picToDom, dark: deps.isDark(), kind: m.kind,
@@ -1136,6 +1152,7 @@ export function createFluidLoop(deps) {
   const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
   let renderedClock = null;
   function runFluidStep(dt, stepOpts) {
+    if (fluidGL.isShadersReady && !fluidGL.isShadersReady()) return;
     // A paused print can still be dragged, zoomed, redrawn or captured.
     // Seed an empty field once. A new brush stroke can lay down ink, but
     // neither it nor a redraw starts the jets' clock or the echo cycle.
@@ -1186,11 +1203,21 @@ export function createFluidLoop(deps) {
       const pic = picToDomMatrix(m, fluidDomain);
       const shut = fluidShutter(pic, pace, r.width, r.height, frameMotion);
       lastRenderedShut = !!shut;
-      if (!isPrintPaused()) feedJets(stepSec);
-      wavesGL.render(wavesFrame(r.width, r.height, Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), shut, pic));
+      if (!wavesGL.isProgramReady || wavesGL.isProgramReady(fluidDomain.kind)) {
+        if (!isPrintPaused()) feedJets(stepSec);
+      }
+      const drawn = wavesGL.render(wavesFrame(r.width, r.height, Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), shut, pic));
+      if (!drawn) {
+        fluidNeedsRender = true;
+        return false;
+      }
       fluidNeedsRender = false;
       stepFrame++;
       return true;
+    }
+    if (fluidGL.isShadersReady && !fluidGL.isShadersReady()) {
+      fluidNeedsRender = true;
+      return false;
     }
     const m = deps.getModel();
     const disc = deps.getDisc();
@@ -1868,6 +1895,7 @@ export function createFluidLoop(deps) {
   return {
     gl: fluidGL, isFluidPrint, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
+      (isWaves() ? (!wavesGL.isProgramReady || !fluidDomain || wavesGL.isProgramReady(fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || needsSeed || brushPending ||
        paintHue.size > 0 || heldPaint.size > 0 || pendingPaintMoves.size > 0 || deferredDomainPending || slackQueued || !!stagedRebuild),
     isJetsOn, isPainting, hasDomain: () => !!fluidDomain, getDomain: () => fluidDomain, getDomainKey: () => fluidDomainKey,

@@ -22,6 +22,7 @@ import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL,
   compileProgramWithUniforms, createGlBuffer, createTex2D, probeFormat,
 } from './gl-utils.js';
+import { shaderCompile } from './shader-compile.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
 import { filterMarksForOmit } from './gen-omit.js';
 
@@ -1155,11 +1156,15 @@ const LINE_REACH = 0.14;
 /**
  * Create the WebGL2 Dirichlet fundamental-domain atlas renderer (`createDomainGLPass(gl, emptyVao, chainGL)`).
  */
-export function createDomainGLPass(gl, emptyVao, chainGL = null) {
+export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   if (!gl || !emptyVao) return null;
+  const asyncCompile = !!(opts && opts.asyncCompile);
+  const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
 
   let lost = false;
   let ready = false;
+  let disposed = false;
+  let compileJob = null;
   let progH = null;
   let progE = null;
   let wallUbo = null;
@@ -1210,6 +1215,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
   const cache = new DomainBakeCache(DOMAIN_CACHE_SLOTS, deleteBakeEntry);
 
   const init = () => {
+    if (compileJob) { compileJob.cancel(); compileJob = null; }
     try {
       maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
       anisoExt = gl.getExtension('EXT_texture_filter_anisotropic')
@@ -1220,8 +1226,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
         const hwMax = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1;
         maxAniso = Math.max(1, Math.min(DOMAIN_ANISO_MAX, hwMax));
       }
-      progH = compile(DOMAIN_H_VS, DOMAIN_H_FS);
-      progE = compile(DOMAIN_E_VS, DOMAIN_E_FS);
       wallUbo = createGlBuffer(gl, gl.UNIFORM_BUFFER, wallBuf.byteLength, gl.DYNAMIC_DRAW);
       wallDomain = null;
       wallCountCached = 0;
@@ -1229,7 +1233,39 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
       srgbFboCap = null;
       floatFbo = null;
       fieldFbo = null;
-      ready = true;
+      if (asyncCompile) {
+        ready = false;
+        progH = null;
+        progE = null;
+        compileJob = shaderCompile.compileBatchAsync(gl, [
+          [DOMAIN_H_VS, DOMAIN_H_FS, { wall: true, label: 'domain-gl' }],
+          [DOMAIN_E_VS, DOMAIN_E_FS, { wall: true, label: 'domain-gl' }],
+        ], {
+          label: 'Compiling folding shaders',
+          priority: 1,
+          isCancelled: () => lost || disposed,
+          onDone([pH, pE]) {
+            compileJob = null;
+            if (lost || disposed) return;
+            progH = pH;
+            progE = pE;
+            totalCompiles += 2;
+            ready = true;
+            if (onShadersReady) onShadersReady();
+          },
+          onError() {
+            compileJob = null;
+            ready = false;
+          },
+          onCancel() {
+            compileJob = null;
+          },
+        });
+      } else {
+        progH = compile(DOMAIN_H_VS, DOMAIN_H_FS);
+        progE = compile(DOMAIN_E_VS, DOMAIN_E_FS);
+        ready = true;
+      }
     } catch {
       ready = false;
     }
@@ -1239,6 +1275,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
     gl.canvas.addEventListener('webglcontextlost', () => {
       lost = true;
       ready = false;
+      if (compileJob) { compileJob.cancel(); compileJob = null; }
       cache.clear();
     });
     gl.canvas.addEventListener('webglcontextrestored', () => {
@@ -2064,7 +2101,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
     cacheStats: () => cache.stats(),
     getMetrics: () => ({ totalCompiles, totalFboAllocs, wallUploads }),
     destroy() {
+      disposed = true;
       ready = false;
+      if (compileJob) { compileJob.cancel(); compileJob = null; }
       cache.clear();
       domainMemo.clear();
       try {

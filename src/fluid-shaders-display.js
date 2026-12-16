@@ -63,20 +63,26 @@ const BEST_CUSP_SEARCH_GLSL = `
     }`;
 
 export const CUSP_DISPLAY_GLSL = `
-vec4 sampleDyeCrispRect(sampler2D tex, vec2 uv, vec2 res) {
+vec4 texCuspLod(int idx, vec2 uv, float lod) {
+  if (idx == 0) return textureLod(uCuspDye0, uv, lod);
+  if (idx == 1) return textureLod(uCuspDye1, uv, lod);
+  if (idx == 2) return textureLod(uCuspDye2, uv, lod);
+  return textureLod(uCuspDye3, uv, lod);
+}
+vec4 sampleDyeCrispRectIdx(int idx, vec2 uv, vec2 res) {
   float epsY = 0.5 / max(1.0, res.y);
 ` + buildCatmull5TapGLSL({
   uvExpr: 'uv',
   resExpr: 'res',
-  sample: (c) => `textureLod(tex, vec2(fract((${c}).x), clamp((${c}).y, epsY, 1.0 - epsY)), 0.0)`,
+  sample: (c) => `texCuspLod(idx, vec2(fract((${c}).x), clamp((${c}).y, epsY, 1.0 - epsY)), 0.0)`,
 }) + `
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
-vec4 sampleCuspTex(sampler2D tex, vec2 uv, float lod) {
-  if (lod <= 0.0 && uFilter == 0) return sampleDyeCrispRect(tex, uv, uCuspDyeSize);
-  vec4 mip = clamp(textureLod(tex, uv, lod), vec4(0.0), vec4(1.0));
+vec4 sampleCuspTexIdx(int idx, vec2 uv, float lod) {
+  vec4 mip = (lod > 0.0 || uFilter != 0) ? clamp(texCuspLod(idx, uv, lod), vec4(0.0), vec4(1.0)) : vec4(0.0);
   if (uFilter == 1 || lod >= 0.75) return mip;
-  return mix(sampleDyeCrispRect(tex, uv, uCuspDyeSize), mip, smoothstep(0.0, 0.75, lod));
+  vec4 crisp = sampleDyeCrispRectIdx(idx, uv, uCuspDyeSize);
+  return lod <= 0.0 ? crisp : mix(crisp, mip, smoothstep(0.0, 0.75, lod));
 }
 vec4 sampleCuspDye(int idx, vec2 uv, float s) {
   // In (x, s = log y) the metric is exp(-2s) dx² + ds². Compute
@@ -87,10 +93,7 @@ vec4 sampleCuspDye(int idx, vec2 uv, float s) {
   float ny = uCuspDyeSize.y * dl / (uCuspSRange.y - uCuspSRange.x);
   // Avoid mixing distant heights into a thin horizontal period.
   float lod = uUseMip > 0.5 ? log2(clamp(nx, 1.0, 8.0 * max(1.0, ny))) : 0.0;
-  if (idx == 0) return sampleCuspTex(uCuspDye0, uv, lod);
-  if (idx == 1) return sampleCuspTex(uCuspDye1, uv, lod);
-  if (idx == 2) return sampleCuspTex(uCuspDye2, uv, lod);
-  return sampleCuspTex(uCuspDye3, uv, lod);
+  return sampleCuspTexIdx(idx, uv, lod);
 }
 float gCuspWSum = 0.0;
 float gCuspWCount = 0.0;
@@ -584,6 +587,35 @@ vec4 sampleDomainInteriorMean(sampler2D tex, float mipLod) {
 }
 // (the level at which the ink was read last, for what is laid over it)
 float gTapLod = 0.0;
+vec4 sampleDyeClampedBasic(sampler2D tex, vec2 uv, float res, int filt) {
+  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
+  float eps = 0.5 / res;
+  vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
+  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
+}) + `
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}
+vec4 sampleDyeTapLod(sampler2D tex, vec2 uv, float res, int filt, float lod, float useMip) {
+  gTapLod = useMip > 0.5 ? lod : 0.0;
+  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
+  if (useMip > 0.5 && lod > 0.15) {
+    float topLod = log2(max(2.0, res));
+    float epsM = min(0.25, (0.5 * exp2(min(lod, 4.0))) / res);
+    vec4 mipCol = clamp(textureLod(tex, clamp(uv, vec2(epsM), vec2(1.0 - epsM)), min(lod, topLod - 1.0)), vec4(0.0), vec4(1.0));
+    if (lod > topLod - 3.2) {
+      vec4 avgCol = sampleDomainInteriorMean(tex, max(2.0, topLod - 2.5));
+      mipCol = mix(mipCol, avgCol, smoothstep(topLod - 3.2, topLod - 0.8, lod));
+    }
+    if (lod >= 0.75 || filt == 1) return mipCol;
+    vec4 baseCol = sampleDyeClampedBasic(tex, uv, res, filt);
+    return mix(baseCol, mipCol, smoothstep(0.15, 0.75, lod));
+  }
+  return sampleDyeClampedBasic(tex, uv, res, filt);
+}
 vec4 sampleDyeClampedLod(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime, float lod, float useMip) {
   gTapLod = useMip > 0.5 ? lod : 0.0;
   if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
@@ -782,12 +814,13 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
     gHypSparkCount += 1.0;
   }
   float lodTap = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvTap, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
-  return sampleDyeClampedLod(uDye, uvTap, float(uDyeRes), uFilter, 0.0, 0.0, 0.0, lodTap, uUseMip);
+  return sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, lodTap, uUseMip);
 }`;
 
 const blendTapH = (qExpr, permExpr) =>
-  `if (uColorSym != 0) dye += applyColorSym3(blendCuspInkH(sampleTapRawH(pos, ${qExpr}, ${permExpr}), ${qExpr}), ${permExpr});
-      else dye += blendCuspInkH(sampleTapRawH(pos, ${qExpr}, ${permExpr}), ${qExpr});`;
+  `vec4 tapRaw = sampleTapRawH(pos, ${qExpr}, ${permExpr});
+      if (uColorSym != 0) dye += applyColorSym3(blendCuspInkH(tapRaw, ${qExpr}), ${permExpr});
+      else dye += blendCuspInkH(tapRaw, ${qExpr});`;
 
 const MOBIUS_H_APPLY_GLSL = `
 vec2 mobiusApplyH(vec4 g, vec2 w) {
@@ -832,70 +865,63 @@ const hypFoldTapGLSL = (qVar, permVar) => `      for (int step = 0; step < 48; s
         if (uColorSym != 0) ${permVar} = stepColorPerm(${permVar}, best);
       }`;
 
-// When the multi-pass program is unavailable, fold each visible moment
-// at its own radius. Keep the current pixel when the rim has just crossed it.
-const zoomDyeH = `
-    float ph = tapPhase();
-    float distancePx = length(pos - uCenter);
-    int used = 0;
-    for (int j = 0; j < 8; j++) {
-      if (j >= taps) break;
-      float t = uOpen * (float(j) + ph) / float(taps);
-      float radius = uRpx * exp(-uZoomLogDelta * t);
-      if (distancePx > radius) {
-        if (j > 0) break;
-        t = 0.0;
-        radius = uRpx;
-      }
-      vec3 p = screenToFoldQ(pos, uChart, uUhp, uCenter, radius);
-      vec3 qj = mix(uPicToDom * p, uPicToDomPrev * p, t);
-      qj.z = sqrt(1.0 + dot(qj.xy, qj.xy));
-      ivec3 permJ = ivec3(uColorPerm0 + 0.5);
-      ${hypFoldTapGLSL('qj', 'permJ')}
-      ${blendTapH('qj', 'permJ')}
-      used++;
-    }
-    dye = applyHypChild(dye / float(used), pos, 0.0);`;
-
 export const DISPLAY_H_FS = DISPLAY_H_HEADER_GLSL + `
 out vec4 o;
 ` + DISPLAY_H_COMMON_GLSL + `
 void main() {` + rimSetupH(false, true) + `
   int taps = uOpen > 0.0 ? min(uTaps, 8) : 0;
   vec4 dye = vec4(0.0);
-  if (taps > 1 && uZoomLogDelta != 0.0) {
-    ${zoomDyeH}
-  } else if (taps > 1) {
+  if (taps > 1) {
     float ph = tapPhase();
-    vec3 qPic = screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
-    vec3 q0 = uPicToDom * qPic;
-    q0.z = sqrt(1.0 + q0.x * q0.x + q0.y * q0.y);
-    vec3 q = q0;
+    bool isZoom = uZoomLogDelta != 0.0;
+    float distancePx = isZoom ? length(pos - uCenter) : 0.0;
+    vec3 qPic = isZoom ? vec3(0.0) : screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
+    vec3 q0 = isZoom ? vec3(0.0) : uPicToDom * qPic;
+    if (!isZoom) q0.z = sqrt(1.0 + q0.x * q0.x + q0.y * q0.y);
     int way[48];
     int wayLen = 0;
-    for (int step = 0; step < 48; step++) {
-      if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-      int best = worstWallFast(q, uWallCount);
-      if (best < 0) break;
-      way[wayLen++] = best;
-      q = overWallFast(q, best);
+    if (!isZoom) {
+      vec3 q = q0;
+      for (int step = 0; step < 48; step++) {
+        if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
+        int best = worstWallFast(q, uWallCount);
+        if (best < 0) break;
+        way[wayLen++] = best;
+        q = overWallFast(q, best);
+      }
     }
-    vec3 qBefore = uPicToDomPrev * qPic;
+    vec3 qBefore = isZoom ? vec3(0.0) : uPicToDomPrev * qPic;
     ivec3 perm0 = ivec3(uColorPerm0 + 0.5);
+    int used = 0;
     for (int j = 0; j < 8; j++) {
       if (j >= taps) break;
-      vec3 qs = mix(q0, qBefore, uOpen * (float(j) + ph) / float(taps));
-      qs.z = sqrt(1.0 + qs.x * qs.x + qs.y * qs.y);
+      float t = uOpen * (float(j) + ph) / float(taps);
+      vec3 qTap;
       ivec3 permTap = perm0;
-      for (int k = 0; k < 48; k++) {
-        if (k >= wayLen) break;
-        qs = overWallFast(qs, way[k]);
-        if (uColorSym != 0) permTap = stepColorPerm(permTap, way[k]);
+      if (isZoom) {
+        float radius = uRpx * exp(-uZoomLogDelta * t);
+        if (distancePx > radius) {
+          if (j > 0) break;
+          t = 0.0;
+          radius = uRpx;
+        }
+        vec3 p = screenToFoldQ(pos, uChart, uUhp, uCenter, radius);
+        qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
+        qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
+      } else {
+        qTap = mix(q0, qBefore, t);
+        qTap.z = sqrt(1.0 + qTap.x * qTap.x + qTap.y * qTap.y);
+        for (int k = 0; k < 48; k++) {
+          if (k >= wayLen) break;
+          qTap = overWallFast(qTap, way[k]);
+          if (uColorSym != 0) permTap = stepColorPerm(permTap, way[k]);
+        }
       }
-` + hypFoldTapGLSL('qs', 'permTap') + `
-      ${blendTapH('qs', 'permTap')}
+` + hypFoldTapGLSL('qTap', 'permTap') + `
+      ${blendTapH('qTap', 'permTap')}
+      used++;
     }
-    dye /= float(taps);
+    dye /= float(max(1, used));
     dye = applyHypChild(dye, pos, 0.0);
   } else {` + makeDisplayHRestGlsl(false) + `
   }
@@ -929,76 +955,101 @@ vec4 flowExpH(float tau) {
 void main() {` + rimSetupH(true, true) + `
   int taps = uOpen > 0.0 ? min(uTaps, 8) : 0;
   vec4 dye = vec4(0.0);
-  if (taps > 1 && uZoomLogDelta != 0.0) {
-    ${zoomDyeH}
-  } else if (taps > 1) {
+  if (taps > 1) {
     float ph = tapPhase();
-    vec3 qPic = screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
-    vec3 q = uPicToDom * qPic;
-    q.z = sqrt(1.0 + dot(q.xy, q.xy));
-    vec3 qp = uPicToDomPrev * qPic;
-    qp.z = sqrt(1.0 + dot(qp.xy, qp.xy));
-    // Dual-point lockstep fold: carry qp by the exact same wall isometries as q (zero local array, zero replay loop).
+    float invTaps = 1.0 / float(taps);
+    int tapMode = 0;
+    float distancePx = 0.0;
+    vec3 q = vec3(0.0), qp = vec3(0.0);
+    vec2 zPic = vec2(0.0);
     ivec3 permFast = ivec3(uColorPerm0 + 0.5);
-    int foldSteps = 0;
-    for (int step = 0; step < 48; step++) {
-      if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-      int best = worstWallFast(q, uWallCount);
-      if (best < 0) break;
-      stepPairWall(q, qp, best);
-      if (uColorSym != 0) permFast = stepColorPerm(permFast, best);
-      foldSteps++;
-    }
-    if (foldSteps >= uMaxFoldSteps) {
-      dye = blendCuspInkH(sampleTapRawH(pos, q, permFast), q);
-      if (uColorSym != 0) dye = applyColorSym3(dye, permFast);
+    if (uZoomLogDelta != 0.0) {
+      distancePx = length(pos - uCenter);
     } else {
-      vec2 endXY = mix(q.xy, qp.xy, uOpen);
-      qp = vec3(endXY, sqrt(1.0 + dot(endXY, endXY)));
-      float invTaps = 1.0 / float(taps);
-      bool endInD = (qp.z <= uInradiusCosh) || (worstWallFast(qp, uWallCount) < 0);
-      if (endInD) {
-        for (int j = 0; j < 8; j++) {
-          if (j >= taps) break;
-          float a = (float(j) + ph) * invTaps;
-          vec3 v = mix(q, qp, a);
-          vec3 qTap = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
-          ${blendTapH('qTap', 'permFast')}
-        }
-      } else if (dot(uFlowGen.xyz, uFlowGen.xyz) > 1e-12) {
-        vec2 zPic = toDisc(qPic);
-        for (int j = 0; j < 8; j++) {
-          if (j >= taps) break;
-          float tau = uOpen * (float(j) + ph) * invTaps;
-          vec2 zj = mobiusApplyH(flowExpH(tau), zPic);
-          float r2j = dot(zj, zj);
-          if (r2j >= 0.9995) zj *= inversesqrt(r2j) * sqrt(0.9995);
-          vec3 qj = uPicToDom * fromDisc(zj);
-          qj.z = sqrt(1.0 + dot(qj.xy, qj.xy));
-          ivec3 permJ = ivec3(uColorPerm0 + 0.5);
-          ` + hypFoldTapGLSL('qj', 'permJ') + `
-          ${blendTapH('qj', 'permJ')}
-        }
+      vec3 qPic = screenToFoldQ(pos, uChart, uUhp, uCenter, uRpx);
+      q = uPicToDom * qPic;
+      q.z = sqrt(1.0 + dot(q.xy, q.xy));
+      qp = uPicToDomPrev * qPic;
+      qp.z = sqrt(1.0 + dot(qp.xy, qp.xy));
+      // Dual-point lockstep fold: carry qp by the exact same wall isometries as q (zero local array, zero replay loop).
+      int foldSteps = 0;
+      for (int step = 0; step < 48; step++) {
+        if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
+        int best = worstWallFast(q, uWallCount);
+        if (best < 0) break;
+        stepPairWall(q, qp, best);
+        if (uColorSym != 0) permFast = stepColorPerm(permFast, best);
+        foldSteps++;
+      }
+      if (foldSteps >= uMaxFoldSteps) {
+        tapMode = 4;
       } else {
-        int subUsed = 0;
-        for (int j = 0; j < 8; j++) {
-          if (j >= taps) break;
-          float frac = (j == 0) ? (ph * invTaps) : (1.0 / max(1e-4, float(taps - j + 1) - ph));
-          vec3 v = mix(q, qp, frac);
-          q = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
-          for (int step = 0; step < 48; step++) {
-            if (subUsed >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-            int best = worstWallFast(q, uWallCount);
-            if (best < 0) break;
-            stepPairWall(q, qp, best);
-            if (uColorSym != 0) permFast = stepColorPerm(permFast, best);
-            subUsed++;
-          }
-          ${blendTapH('q', 'permFast')}
+        vec2 endXY = mix(q.xy, qp.xy, uOpen);
+        qp = vec3(endXY, sqrt(1.0 + dot(endXY, endXY)));
+        bool endInD = (qp.z <= uInradiusCosh) || (worstWallFast(qp, uWallCount) < 0);
+        if (endInD) {
+          tapMode = 1;
+        } else if (dot(uFlowGen.xyz, uFlowGen.xyz) > 1e-12) {
+          tapMode = 2;
+          zPic = toDisc(qPic);
+        } else {
+          tapMode = 3;
         }
       }
-      dye *= invTaps;
     }
+    int used = 0;
+    int subUsed = 0;
+    int loopTaps = tapMode == 4 ? 1 : taps;
+    for (int j = 0; j < 8; j++) {
+      if (j >= loopTaps) break;
+      vec3 qTap = q;
+      ivec3 permTap = permFast;
+      if (tapMode == 0) {
+        float t = uOpen * (float(j) + ph) * invTaps;
+        float radius = uRpx * exp(-uZoomLogDelta * t);
+        if (distancePx > radius) {
+          if (j > 0) break;
+          t = 0.0;
+          radius = uRpx;
+        }
+        vec3 p = screenToFoldQ(pos, uChart, uUhp, uCenter, radius);
+        qTap = mix(uPicToDom * p, uPicToDomPrev * p, t);
+        qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
+        permTap = ivec3(uColorPerm0 + 0.5);
+      } else if (tapMode == 1) {
+        float a = (float(j) + ph) * invTaps;
+        vec3 v = mix(q, qp, a);
+        qTap = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
+      } else if (tapMode == 2) {
+        float tau = uOpen * (float(j) + ph) * invTaps;
+        vec2 zj = mobiusApplyH(flowExpH(tau), zPic);
+        float r2j = dot(zj, zj);
+        if (r2j >= 0.9995) zj *= inversesqrt(r2j) * sqrt(0.9995);
+        qTap = uPicToDom * fromDisc(zj);
+        qTap.z = sqrt(1.0 + dot(qTap.xy, qTap.xy));
+        permTap = ivec3(uColorPerm0 + 0.5);
+      } else if (tapMode == 3) {
+        float frac = (j == 0) ? (ph * invTaps) : (1.0 / max(1e-4, float(taps - j + 1) - ph));
+        vec3 v = mix(q, qp, frac);
+        q = v * inversesqrt(max(1e-6, v.z * v.z - dot(v.xy, v.xy)));
+        for (int step = 0; step < 48; step++) {
+          if (subUsed >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
+          int best = worstWallFast(q, uWallCount);
+          if (best < 0) break;
+          stepPairWall(q, qp, best);
+          if (uColorSym != 0) permFast = stepColorPerm(permFast, best);
+          subUsed++;
+        }
+        qTap = q;
+        permTap = permFast;
+      }
+      if (tapMode == 0 || tapMode == 2) {
+` + hypFoldTapGLSL('qTap', 'permTap') + `
+      }
+      ${blendTapH('qTap', 'permTap')}
+      used++;
+    }
+    dye /= float(max(1, used));
     dye = applyHypChild(dye, pos, 0.0);
   } else {` + makeDisplayHRestGlsl(true) + `
   }

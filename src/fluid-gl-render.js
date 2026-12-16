@@ -1025,7 +1025,7 @@ export function renderSphericalBranch(ctx, frame) {
 
   ctx.lastSceneTex = null;
   const sg = ctx.ensureSphereGL();
-  if (!sg) return false;
+  if (!sg || (typeof sg.isReady === 'function' && !sg.isReady())) return false;
   const fitW = frame.args && frame.args.fitW ? frame.args.fitW : W;
   const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom, fitW);
   const cx = frame.args && frame.args.cx !== undefined ? frame.args.cx : Gs.cx;
@@ -2000,6 +2000,7 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     H,
     zoom,
     uhpAngle,
+    G,
     dpr: curDpr,
     dyeRes: DYE_RES,
     M,
@@ -2515,7 +2516,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const hChildActive = !!(hypChildOn && hypZoomGL && hypZoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, hChildBlendRaw));
   const fidelityGridH = hChildActive
     ? computeViewportPptGrid(currentDomain, chart, {
-        W, H, zoom, uhpAngle, dpr: curDpr, dyeRes: DYE_RES, simRes: ctx.SIM_RES, M, maxFoldSteps: ctx.MAX_FOLD_STEPS,
+        W, H, zoom, uhpAngle, G, dpr: curDpr, dyeRes: DYE_RES, simRes: ctx.SIM_RES, M, maxFoldSteps: ctx.MAX_FOLD_STEPS,
         hypChild: {
           active: true, halfR: hypZoomGL.halfR(), dyeRes: hypZoomGL.dyeRes, simRes: hypZoomGL.simRes, blendWeight: hChildBlendRaw,
           invC: typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : hypPlan.Cinv,

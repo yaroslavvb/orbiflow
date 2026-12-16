@@ -214,15 +214,60 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
  *                           opened); after it the caller draws every surface with B.prog (uBall, then its mesh)
  *   B.gather(taps, K, small)  the smear is made, onto the canvas, of the K moments (small: were they drawn small?)
  */
+export const BLUR3_PROGRAM_SPECS = [
+  [HULL_VS, HULL_FS],
+  [FULL_VS, GATHER_FS],
+  [FULL_VS, ADD_FS],
+  [FULL_VS, PRESENT_FS],
+];
+
 export function createBlur3(gl, compile, opts = {}) {
   const perfHooks = opts && opts.perf ? opts.perf : null;
+  const deferPrograms = !!(opts && opts.deferPrograms);
   const B = { ok: false, small: false, many: false, perMoment: false, prog: null, w: 0, h: 0, mw: 0, mh: 0 };
   let gather = null, adder = null, present = null;
-  try { B.prog = compile(HULL_VS, HULL_FS); gather = compile(FULL_VS, GATHER_FS); adder = compile(FULL_VS, ADD_FS); present = compile(FULL_VS, PRESENT_FS); } catch (e) { B.error = String(e.message || e); B.size = B.take = B.begin = B.end = B.resolve = B.hull = B.hullSmall = B.gatherMoment = B.present = B.gather = () => {}; return B; }
-  gl.useProgram(adder.p); gl.uniform1i(adder.u.uSrc, 0);
-  gl.useProgram(present.p); gl.uniform1i(present.u.uSrc, 0);
-  gl.useProgram(gather.p); gl.uniform1i(gather.u.uSrc, 0); gl.uniform1i(gather.u.uWay, 1);
-  gl.useProgram(null);
+  let progsAttached = false;
+  function bindProgramUnits([hullP, gatherP, adderP, presentP]) {
+    B.prog = hullP;
+    gather = gatherP;
+    adder = adderP;
+    present = presentP;
+    gl.useProgram(adder.p); gl.uniform1i(adder.u.uSrc, 0);
+    gl.useProgram(present.p); gl.uniform1i(present.u.uSrc, 0);
+    gl.useProgram(gather.p); gl.uniform1i(gather.u.uSrc, 0); gl.uniform1i(gather.u.uWay, 1);
+    gl.useProgram(null);
+    progsAttached = true;
+  }
+  if (!deferPrograms) {
+    try {
+      bindProgramUnits([
+        compile(HULL_VS, HULL_FS),
+        compile(FULL_VS, GATHER_FS),
+        compile(FULL_VS, ADD_FS),
+        compile(FULL_VS, PRESENT_FS),
+      ]);
+    } catch (e) {
+      B.error = String(e.message || e);
+      B.attachPrograms = () => false;
+      B.size = B.take = B.begin = B.end = B.resolve = B.hull = B.hullSmall = B.gatherMoment = B.present = B.gather = () => {};
+      return B;
+    }
+  }
+  B.attachPrograms = (progs) => {
+    if (!Array.isArray(progs) || progs.length < 4 || !progs[0] || !progs[1] || !progs[2] || !progs[3]) return false;
+    try {
+      bindProgramUnits(progs);
+      if (B.w > 0 && B.h > 0) {
+        const w = B.w, h = B.h, cw = cw0, ch = ch0;
+        B.w = 0; B.h = 0;
+        B.size(w, h, cw, ch);
+      }
+      return true;
+    } catch (e) {
+      B.error = String(e.message || e);
+      return false;
+    }
+  };
   const fine = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   const samples = Math.max(0, Math.min(4, gl.getParameter(gl.MAX_SAMPLES) | 0));
   const tri = gl.createVertexArray();
@@ -252,6 +297,7 @@ export function createBlur3(gl, compile, opts = {}) {
   };
   B.size = (w, h, cw = w, ch = h) => {
     cw = Math.round(cw); ch = Math.round(ch);
+    if (!progsAttached) { B.w = w; B.h = h; cw0 = cw; ch0 = ch; B.ok = false; return; }
     if (w === B.w && h === B.h && cw === cw0 && ch === ch0) return;
     for (const t of textures) gl.deleteTexture(t);
     for (const f of frames) gl.deleteFramebuffer(f);

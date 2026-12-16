@@ -350,6 +350,26 @@ export function createSparkSystem(deps) {
     return n;
   }
 
+  function getProgramSpecs() {
+    return [
+      [QUAD_VS, SPARK_UPDATE_FS],
+      [SPARK_DRAW_VS, SPARK_DRAW_FS],
+      [QUAD_VS, SPARK_FADE_FS],
+      [QUAD_VS, SPARK_LIT_FS],
+    ];
+  }
+
+  function applyCompiledPrograms(progs) {
+    sparkOk = false;
+    sparkLit = false;
+    sparkUpdateP = sparkDrawP = sparkFadeP = sparkLitP = null;
+    if (Array.isArray(progs) && progs.length === 4 && progs[0] && progs[1] && progs[2] && progs[3]) {
+      [sparkUpdateP, sparkDrawP, sparkFadeP, sparkLitP] = progs;
+      sparkOk = true;
+    }
+    return sparkOk;
+  }
+
   function initPrograms(rgba32fNearestCap, compileProgramBatch = null) {
     sparkOk = false;
     sparkLit = false;
@@ -357,12 +377,7 @@ export function createSparkSystem(deps) {
     if (rgba32fNearestCap) {
       const batchCompile = compileProgramBatch || ((specs) => glCompileProgramBatch(deps.getGl(), specs));
       try {
-        [sparkUpdateP, sparkDrawP, sparkFadeP, sparkLitP] = batchCompile([
-          [QUAD_VS, SPARK_UPDATE_FS],
-          [SPARK_DRAW_VS, SPARK_DRAW_FS],
-          [QUAD_VS, SPARK_FADE_FS],
-          [QUAD_VS, SPARK_LIT_FS],
-        ]);
+        [sparkUpdateP, sparkDrawP, sparkFadeP, sparkLitP] = batchCompile(getProgramSpecs());
         sparkOk = true;
       } catch {
         sparkOk = false;
@@ -514,6 +529,8 @@ export function createSparkSystem(deps) {
   }
 
   return {
+    getProgramSpecs,
+    applyCompiledPrograms,
     initPrograms,
     initFbos,
     resizeGridFbos,

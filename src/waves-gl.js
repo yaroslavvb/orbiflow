@@ -27,6 +27,7 @@ import { inv3, mul3, toColMajor3 } from './gl-math.js';
 import { GLSL_HEAD, QUAD_VS, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer, createTex2D } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
+import { shaderCompile } from './shader-compile.js';
 
 const MAX_WALLS = 48;
 const INKS = JET_INKS.length;
@@ -688,7 +689,9 @@ function areaMost() {
  * The Ripples' own renderer. `overlayCanvas`: the page's canvas of marks; this one's canvas is put in under it.
  * Without a document (the tests) everything is there and nothing draws.
  */
-export function createWavesGL(overlayCanvas) {
+export function createWavesGL(overlayCanvas, opts = {}) {
+  const asyncCompile = !!(opts && opts.asyncCompile);
+  const onShadersReady = opts && typeof opts.onReady === 'function' ? opts.onReady : null;
   const log = {
     frames: 0, count: 0, w: 0, h: 0, kind: '', chart: '', ms: 0, ppt: 1, scale: 1, failed: '',
     shutTaps: 0, shutN1: 0, shutN2: 0, blurActive: false, blurTaps: 0, blurPasses: 0, blurJitter: false,
@@ -697,7 +700,7 @@ export function createWavesGL(overlayCanvas) {
   const emptyStats = () => ({ ...log, ready: false, active: false });
   const emptyBlur = () => ({ blurActive: false, blurTaps: 0, effectiveTaps: 0, blurPasses: 0, blurJitter: false });
   if (typeof document === 'undefined' || !overlayCanvas) {
-    return { canvas: null, isReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
+    return { canvas: null, isReady: () => false, isProgramReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
   }
   const canvas = document.createElement('canvas');
   canvas.className = 'waves-gl';
@@ -710,6 +713,7 @@ export function createWavesGL(overlayCanvas) {
   let vao = null, wallUbo = null, srcUbo = null, frameUbo = null, last = null, wallsOf = null, wallCount = 0, inradiusCosh = 1, maxFoldSteps = 96;
   let shutFbo = null, shutTmpFbo = null, shutTurn = 0, parallelExt = null, warmTimer = 0, frameCompiles = 0, frameFboAllocs = 0, inkDark = null;
   const progs = {}, blurProgs = {}, stagedBlur = {}, shutPool = [], shutTmpPool = [];
+  const compilingMain = {}, compilingBlur = {};
   const A = new Float32Array(4 * WAVE_ROOM), B = new Float32Array(4 * WAVE_ROOM), src = new Float32Array(8 * WAVE_ROOM);
   const C = new Float32Array(4 * WAVE_ROOM), D = new Float32Array(4 * WAVE_ROOM), srcFrame = new Float32Array(8 * WAVE_ROOM);
   const wallBuf = new Float32Array(MAX_WALLS * 16), mat = new Float32Array(9), mat2 = new Float32Array(9), scratchA = new Float32Array(9), scratchB = new Float32Array(9), inkBuf = new Float32Array(3 * INKS), onePx = new Uint8Array(4);
@@ -717,8 +721,22 @@ export function createWavesGL(overlayCanvas) {
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
   }
+  function cancelCompiles() {
+    for (const map of [compilingMain, compilingBlur]) {
+      for (const k of Object.keys(map)) {
+        try { map[k].cancel(); } catch { /* ignore */ }
+        delete map[k];
+      }
+    }
+  }
+  function bindMainBlocks(p) {
+    const srcAt = gl.getUniformBlockIndex(p.prog, 'SrcBlock');
+    if (srcAt !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, srcAt, 1);
+    const frameAt = gl.getUniformBlockIndex(p.prog, 'SrcFrameBlock');
+    if (frameAt !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, frameAt, 2);
+  }
   function stageBlur(kind) {
-    if (!gl || !BLUR_SOURCES[kind] || blurProgs[kind] !== undefined || stagedBlur[kind]) return;
+    if (!gl || !BLUR_SOURCES[kind] || blurProgs[kind] !== undefined || stagedBlur[kind] || compilingBlur[kind]) return;
     try {
       stagedBlur[kind] = stageProgramSpec(gl, [VS, BLUR_SOURCES[kind], { label: 'waves-gl-blur' }]);
     } catch {
@@ -727,6 +745,44 @@ export function createWavesGL(overlayCanvas) {
   }
   function compileCached(kind, cache, srcText, isMain) {
     if (cache[kind] !== undefined) return cache[kind];
+    if (asyncCompile) {
+      const cmap = isMain ? compilingMain : compilingBlur;
+      if (cmap[kind]) return null;
+      let spec;
+      if (!isMain && stagedBlur[kind]) {
+        spec = { st: stagedBlur[kind] };
+        delete stagedBlur[kind];
+      } else {
+        spec = [VS, srcText, { wall: isMain && kind === 'H', label: isMain ? 'waves-gl' : 'waves-gl-blur' }];
+      }
+      cmap[kind] = shaderCompile.compileBatchAsync(gl, [spec], {
+        label: isMain ? 'Compiling ripples shader' : 'Compiling ripples motion shader',
+        priority: isMain ? 2 : 0,
+        isCancelled: () => lost || !gl || !ready,
+        onDone([p]) {
+          delete cmap[kind];
+          if (lost || !gl || !ready) return;
+          frameCompiles++; log.totalCompiles++;
+          if (isMain) bindMainBlocks(p);
+          cache[kind] = p;
+          if (isMain && onShadersReady) onShadersReady();
+        },
+        onError(err) {
+          delete cmap[kind];
+          cache[kind] = null;
+          if (isMain) {
+            log.failed = `${kind}: ${String(err && err.message ? err.message : err).slice(0, 300)}`;
+            if (typeof console !== 'undefined') console.warn('The Ripples\' shader did not build:', log.failed);
+          } else if (typeof console !== 'undefined') {
+            console.warn('The Ripples blur shader did not build:', err);
+          }
+        },
+        onCancel() {
+          delete cmap[kind];
+        },
+      });
+      return null;
+    }
     if (!isMain && stagedBlur[kind]) {
       const st = stagedBlur[kind];
       delete stagedBlur[kind];
@@ -744,12 +800,7 @@ export function createWavesGL(overlayCanvas) {
     try {
       const p = compileProgramWithUniforms(gl, VS, srcText, { wall: isMain && kind === 'H', label: 'waves-gl' });
       frameCompiles++; log.totalCompiles++;
-      if (isMain) {
-        const srcAt = gl.getUniformBlockIndex(p.prog, 'SrcBlock');
-        if (srcAt !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, srcAt, 1);
-        const frameAt = gl.getUniformBlockIndex(p.prog, 'SrcFrameBlock');
-        if (frameAt !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, frameAt, 2);
-      }
+      if (isMain) bindMainBlocks(p);
       cache[kind] = p;
     } catch (err) {
       if (isMain) {
@@ -836,9 +887,9 @@ export function createWavesGL(overlayCanvas) {
     return true;
   }
   let fence = null, gpuFrameSeq = 0;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelWarm(); lost = true; ready = false; if (fence) fence.onContextLost(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelWarm(); cancelCompiles(); lost = true; ready = false; if (fence) fence.onContextLost(); });
   canvas.addEventListener('webglcontextrestored', () => {
-    cancelWarm();
+    cancelWarm(); cancelCompiles();
     lost = false; tried = false; ready = false; vao = null; wallUbo = null; srcUbo = null; frameUbo = null; wallsOf = null; shutFbo = null; shutTmpFbo = null;
     shutPool.length = 0; shutTmpPool.length = 0;
     for (const k of Object.keys(progs)) delete progs[k];
@@ -894,6 +945,7 @@ export function createWavesGL(overlayCanvas) {
   const api = {
     canvas,
     isReady: () => ready && !lost,
+    isProgramReady: (kind) => Boolean(ready && !lost && progs[kind]),
     isActive: () => active && ready && !lost,
     setVisible(on) {
       active = !!on && init();

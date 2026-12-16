@@ -20,6 +20,7 @@ import {
   compileProgramBatch as glCompileProgramBatch, compileProgramWithUniforms,
   probeFormat, createFbo, deleteFbo,
 } from './gl-utils.js';
+import { shaderCompile } from './shader-compile.js';
 import {
   MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_SPLAT_BATCH, MAX_SPHERE_BATCH_COPIES, MAX_SPHERE_GROUP,
   SPHERE_DISPLAY_VS, buildFaceShader,
@@ -98,7 +99,7 @@ export function globeSheetRadius(angle) {
   return Math.sqrt(1 + Math.sin(Math.min(Math.PI / 2, angle))) + 0.012;
 }
 
-export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null } = {}) {
+export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuClass = undefined, highResTouch = undefined, emptyVao = null, perf = null, asyncCompile = false, onReady = null } = {}) {
   // (the view of the two flags as they were given, before a class is held: the plan's levers are handed it until then)
   const devHead = deviceView({ isPhone, isTouch });
   const baseSizes = base(devHead, {}, {});
@@ -561,7 +562,11 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
 
   // Compile all active initial programs + display shader in ONE parallel batch (lazy-compiling syncDye/seepDye only if unfused,
   // and deferring LINK_STATUS on optional/domain-specific shaders via KHR_parallel_shader_compile).
-  let displayP;
+  let displayP = null;
+  let shadersReady = !asyncCompile;
+  let destroyed = false;
+  let compileJob = null;
+  let pendingDomainArgs = null;
   {
     const initSimW = currentMrtWidth();
     const initDyeW = currentDyeMrtWidth(initSimW);
@@ -577,7 +582,32 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     if (needExtraSimBake) {
       batchSpecs.push([QUAD_VS, bakeSimW === 1 ? BAKE_FOLD_FS : buildFaceShader(BAKE_FOLD_SPEC, bakeSimW)]);
     }
-    if (hasParallelCompile) {
+    if (asyncCompile) {
+      compileJob = shaderCompile.compileBatchAsync(gl, batchSpecs, {
+        label: 'Compiling sphere fluid shaders',
+        priority: 3,
+        isCancelled: () => destroyed,
+        onDone(compiled) {
+          compileJob = null;
+          if (destroyed) return;
+          makeSimSetFromCompiled(initSimW, compiled.slice(0, 9));
+          makeDyeSetFromCompiled(initDyeW, compiled.slice(9, 12));
+          displayP = compiled[12];
+          extraBakeFoldDyeProgs[bakeDyeW] = compiled[13];
+          if (needExtraSimBake) extraBakeFoldProgs[bakeSimW] = compiled[14];
+          shadersReady = true;
+          if (pendingDomainArgs) {
+            const { domain, opts } = pendingDomainArgs;
+            pendingDomainArgs = null;
+            api.setDomain(domain, opts);
+          }
+          if (typeof onReady === 'function') onReady();
+        },
+        onError() {
+          compileJob = null;
+        },
+      });
+    } else if (hasParallelCompile) {
       const staged = stageProgramBatch(batchSpecs);
       const simSet = makeSimSetFromCompiled(initSimW, [null, linkStagedItem(staged[1]), null, linkStagedItem(staged[3]), linkStagedItem(staged[4]), linkStagedItem(staged[5]), linkStagedItem(staged[6]), linkStagedItem(staged[7]), linkStagedItem(staged[8])]);
       const dyeSet = makeDyeSetFromCompiled(initDyeW, [linkStagedItem(staged[9]), linkStagedItem(staged[10]), null]);
@@ -1204,7 +1234,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   };
   const peirceOut = { dispTaps: 0, dispNoJit: false };
 
-  return {
+  const api = {
     get simFaceRes() { return SIM_RES; },
     get dyeFaceRes() { return DYE_RES; },
     get dyeRes() { return 2 * DYE_RES; },
@@ -1212,16 +1242,22 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     format: formatName,
     isFloat: rgba16f,
     hwMrtWidth,
+    isReady: () => shadersReady && !destroyed,
     mrtWidth: () => currentMrtWidth(),
     lastWrittenFbo: () => lastFbo,
     velTex: () => (ensureSimEntry(SIM_RES).velCube.read.tex),
     dyeTex: () => (dyeCube && dyeCube.read ? dyeCube.read.tex : null),
-    warmStep: warmIdleStep,
+    warmStep: (budget) => (shadersReady ? warmIdleStep(budget) : false),
     isTentReady: () => !!(tentPass1P && tentPass2P && tentTmpFbo),
     setPerf(p) { perfHooks = p || null; },
 
     setDomain(domain, { preserve = false, lowTier = false } = {}) {
       if (!domain || domain.kind !== 'S') return;
+      if (!shadersReady) {
+        currentDomain = domain;
+        pendingDomainArgs = { domain, opts: { preserve, lowTier } };
+        return;
+      }
       curLowTier = !!lowTier;
       // High-order spherical orbifolds (|G| >= 24: *532, 532, *432, 432, *332, 3*2) get 160/96;
       // moderate spherical symmetry groups (|G| >= 4: 222, *222, 2*2, 332, 432) lift from 96/64 to 128/80
@@ -1288,7 +1324,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       holdClock = undefined,
       holdRate = undefined,
     } = {}) {
-      if (!currentDomain) return false;
+      if (!shadersReady || !currentDomain) return false;
       ensureSimEntry(SIM_RES);
       const playOrPaint = !!(playing || painting);
       const surrogateOn = flag('fluid.motionSurrogate') !== false;
@@ -1503,7 +1539,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     },
 
     render({ wPx, hPx, W, H, fitW = 0, cx, cy, Rpx, chart = 'globe', zoom = 1, dark = false, picToDom = null, before = null, nTaps = 0, open = 0, exposed = 0, shutter = 0, stepBeforePx = 0, turn = 0, filter = 0, simTime = 0, targetFbo = null, tier = 0, overlay = false } = {}) {
-      if (!currentDomain) return false;
+      if (!shadersReady || !currentDomain || !displayP) return false;
       // The part of the way back to `before` the frame is exposed over: the step itself, or less; never beyond it.
       // `exposed` is the caller's word for it (fluid-loop.js, fluidShutter); without one it is read from `open`, how
       // long the shutter stands open in steps, as it always was: the first half of two steps, or `open` itself.
@@ -1739,6 +1775,10 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     lastBlurStats: () => lastBlurStats,
 
     destroy() {
+      destroyed = true;
+      shadersReady = false;
+      pendingDomainArgs = null;
+      if (compileJob) { compileJob.cancel(); compileJob = null; }
       for (const entry of simPool.values()) {
         deleteCube(entry.velCube.read); deleteCube(entry.velCube.write);
         deleteCube(entry.pressureCube.read); deleteCube(entry.pressureCube.write);
@@ -1793,7 +1833,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         const ebd = extraBakeFoldDyeProgs[w];
         if (ebd) { gl.deleteProgram(ebd.prog); extraBakeFoldDyeProgs[w] = null; }
       }
-      gl.deleteProgram(displayP.prog);
+      if (displayP) { gl.deleteProgram(displayP.prog); displayP = null; }
       if (sphereHold) { sphereHold.dispose(); sphereHold = null; }
       if (holdStaged) { cleanupStagedPrograms(gl, [holdStaged.st]); holdStaged = null; }
       if (tentPending) { cleanupStagedBatch(tentPending); tentPending = null; }
@@ -1805,4 +1845,5 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       if (peirceLut) { peirceLut.dispose(); peirceLut = null; }
     },
   };
+  return api;
 }

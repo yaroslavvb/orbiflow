@@ -21,7 +21,8 @@ import { marked, markPath } from './marks.js';
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TAU, SPIN_MIN, SPIN_MAX, SPIN_END, SPIN_TURN, SPIN_CATCH } from './turn.js';
-import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount } from './blur3.js';
+import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
+import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
 import { perf as defaultPerf } from './perf.js';
 import { defineFlag, flag, onFlagsChange } from './flags.js';
@@ -509,7 +510,7 @@ export function createTorusTile(gl, changed) {
   };
 }
 
-export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false } = {}) {
+export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, asyncCompile = false, onShadersReady = null } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
   const stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
   const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
@@ -571,7 +572,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   if (!gl) { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; return S; }
   const gpuFence = createGpuFenceTracker(gl);
   let gpuFrameSeq = 0;
-  canvas.addEventListener('webglcontextlost', () => { gpuFence.onContextLost(); });
+  let compileJob = null;
+  canvas.addEventListener('webglcontextlost', () => {
+    if (compileJob) { compileJob.cancel(); compileJob = null; }
+    gpuFence.onContextLost();
+  });
   S.resetGpuMonitor = () => { gpuFence.reset(); };
   S.getGpuMetrics = () => {
     const fst = gpuFence.stats();
@@ -598,8 +603,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
     return { p: prog, u };
   };
-  let ball, patch, bead;
-  try { ball = compile(VS_BALL, FS_BALL); patch = compile(VS_PATCH, patchFragment(false)); bead = compile(VS_BEAD, FS_BEAD); } catch (e) { S.ok = false; S.error = String(e.message || e); S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; return S; }
+  let ball = null, patch = null, bead = null;
+  let progsReady = !asyncCompile;
+  if (!asyncCompile) {
+    try { ball = compile(VS_BALL, FS_BALL); patch = compile(VS_PATCH, patchFragment(false)); bead = compile(VS_BEAD, FS_BEAD); } catch (e) { S.ok = false; S.error = String(e.message || e); S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; return S; }
+  }
   const NOOP_GPU = () => {};
   const gl3SyncPx = new Uint8Array(4);
   const gl3Finish = () => {
@@ -909,7 +917,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let cuff = 1, cuffFrom = 1, cuffTo = 1, cuffAt = -1;
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
-  gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
+  if (ball) { gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null); }
   const FOV = 0.5;
   const mkCamSlot = () => ({
     VP: new Float32Array(16), P: new Float32Array(16),
@@ -1465,7 +1473,50 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // Frames first: when the frames that follow smeared ones come late too often (five of sixty), less is drawn from
   // then on, and more is tried again a step at a time after a calm while (the guard, blur3.js). All of it comes back
   // at once when the canvas changes its size or the page sets the shutter anew.
-  const blur = createBlur3(gl, compile, { perf: perfHooks }), guard = createGuard();
+  const blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile }), guard = createGuard();
+  if (asyncCompile) {
+    const specs = [
+      [VS_BALL, FS_BALL, { label: 'gl3' }],
+      [VS_PATCH, patchFragment(false), { label: 'gl3' }],
+      [VS_BEAD, FS_BEAD, { label: 'gl3' }],
+      ...BLUR3_PROGRAM_SPECS.map(([vs, fs]) => [vs, fs, { label: 'gl3-blur' }]),
+    ];
+    compileJob = shaderCompile.compileBatchAsync(gl, specs, {
+      label: 'Compiling 3D surface shaders',
+      priority: 0,
+      allowItemError: true,
+      isCancelled: () => !gl || (typeof gl.isContextLost === 'function' && gl.isContextLost()),
+      onDone(compiled, errors) {
+        compileJob = null;
+        if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) return;
+        if (!compiled[0] || !compiled[1] || !compiled[2] || errors[0] || errors[1] || errors[2]) {
+          S.ok = false;
+          S.error = String((errors[0] || errors[1] || errors[2] || new Error('gl3 compile failed')).message || 'gl3 compile failed');
+          return;
+        }
+        ball = { p: compiled[0].prog, u: compiled[0].u };
+        patch = { p: compiled[1].prog, u: compiled[1].u };
+        bead = { p: compiled[2].prog, u: compiled[2].u };
+        gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
+        const blurCompiled = compiled.slice(3, 7);
+        if (blurCompiled.every(Boolean)) {
+          blur.attachPrograms(blurCompiled.map((c) => ({ p: c.prog, u: c.u })));
+        }
+        progsReady = true;
+        dirty = true;
+        request();
+        if (typeof onShadersReady === 'function') onShadersReady();
+      },
+      onError(err) {
+        compileJob = null;
+        S.ok = false;
+        S.error = String((err && err.message) || err);
+      },
+      onCancel() {
+        compileJob = null;
+      },
+    });
+  }
   const SMEAR_MIN = 0.35, STEP = 4;   // px: the least way that is smeared; and (css px) the way to each further moment drawn
   let shape = 0;                // a number that changes when the figure's own shape does (rebuildMesh)
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
@@ -1803,6 +1854,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
 
   function draw(now, fromRaf = false, extPace = null) {
     wantTick = false;
+    if (!progsReady) return;
     const at = Number.isFinite(now) ? now : performance.now();
     let dtOverrideMs = NaN, pace = extPace;
     if (fromRaf) {

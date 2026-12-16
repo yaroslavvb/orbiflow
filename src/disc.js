@@ -63,7 +63,7 @@ const NONE = Object.freeze([]);
 /** The projective disc and Lambert's equal-area disc (sphereGeom's chartId 3 and 4): drawn by sphere-draw.js's compat projection. */
 const isCompatSphere = (Gs) => Gs.chartId === 3 || Gs.chartId === 4;
 
-export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {} } = {}) {
+export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, Math.min(D.kind === 'H' ? 32.0 : 8.0, z)) : 1);
   const collarWmax = (poly) => (poly.wmax || 11) * Math.max(1, D.zoom);
   const baseCtx = canvas.getContext('2d');
@@ -79,17 +79,19 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let c2RimKey = '';
   canvas.addEventListener('contextrestored', () => { c2RimKey = ''; });
   let prevDrawZoom = 0;
+  let prevDrawCx = 0;
+  let prevDrawCy = 0;
   let prevDrawKind = '';
   let prevDrawChart = '';
   let prevDrawModel = null;
   let prevDrawAt = 0;
-  const chainGL = createChainGL(canvas);
+  const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady });
   let domainGLPass = null;
   /** The folding pass did not draw this frame: its last options and answer are forgotten (redrawGL and blurInfo read them). */
   const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; };
   const ensureDomainGLPass = () => {
     if (!domainGLPass && chainGL && chainGL.isReady()) {
-      domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL);
+      domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL, { asyncCompile, onReady: onShadersReady });
     }
     return domainGLPass;
   };
@@ -175,7 +177,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const painter2D = createDiscPaint2D();
   const drawEuclidProjected = createEuclidDrawer(labelTracker);
   let W = 2, H = 2, openW = 2, dpr = 1, cx = 1, cy = 1, RpxBase = 1, Rpx = 1;
+  let viewOffX = 0, viewOffY = 0; // screen-space chart center offset in units of RpxBase for pure Euclidean zoom
   let rectLeft = 0, rectTop = 0, sizeDirty = true, rectDirty = true;
+  const hasViewOffset = () => (D.kind === 'H' && D.chart !== 'uhp' && D.chart !== 'band')
+    || (D.kind === 'E' && (D.euclidChart !== 'plane' || D.euclidSubtype === 'rosette'));
   const fitWidth = () => (isOpenCenteredView({
     kind: D.kind,
     chart: D.chart,
@@ -199,9 +204,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const syncCenter = () => {
     if (!(W > 2) || !(H > 2)) return;
     const fw = fitWidth();
-    const nextCx = fw / 2;
-    const nextCy = H / 2;
     const nextRpxBase = Math.max(10, (0.94 * Math.min(fw, H)) / 2);
+    const off = hasViewOffset();
+    const nextCx = fw / 2 + (off ? viewOffX * nextRpxBase : 0);
+    const nextCy = H / 2 + (off ? viewOffY * nextRpxBase : 0);
     const nextRpx = nextRpxBase * D.zoom;
     const nextScaleE = flatFit(fw, H, { whole: D.whole, cover: D.cover, cellScale: D.cellScale, disc: nextRpxBase }) * D.zoom;
     if (Math.abs(nextCx - cx) > 1e-6 || Math.abs(nextCy - cy) > 1e-6 || Math.abs(nextRpx - Rpx) > 1e-6 || Math.abs(nextScaleE - D.scaleE) > 1e-6) {
@@ -247,7 +253,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   // was written and tested.
   const hypChart = () => (D.kind === 'H' ? D.chart : 'disc');
   const hypAngle = () => (D.kind === 'H' ? D.uhpAngle : 0);
-  const geom = () => chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth());
+  const geom = () => {
+    const off = D.kind === 'H' && D.chart !== 'uhp';
+    return chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0);
+  };
   const isSphereChartName = (c) => c === 'projdisc' || c === 'lambert' || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
     const G = sphereChartGeom(D.sphereChart, W, H, D.peircePan, D.zoom, fitWidth());
@@ -280,6 +289,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.setRiemannView = (R) => { if (Array.isArray(R) && R.length === 9) D.riemannView = R.slice(); };
   D.euclidGeom = () => {
     ensureSize();
+    const off = hasViewOffset();
     return euclidChartGeom(D.euclidChart, W, H, {
       subtype: D.euclidSubtype,
       zoom: D.zoom,
@@ -287,6 +297,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       cellScale: D.cellScale,
       riemannView: D.riemannView,
       fitW: fitWidth(),
+      panX: off ? viewOffX * RpxBase : 0,
+      panY: off ? viewOffY * RpxBase : 0,
     });
   };
   function syncUhpViewport(G0 = null) {
@@ -311,6 +323,35 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     bumpLayout();
     syncUhpViewport();
     return D.zoom;
+  };
+  /** Pure Euclidean screen-space zoom centered at CSS-pixel point `(x, y)` without hyperbolic/spherical rolling. */
+  D.setZoomAbout = (z, x, y) => {
+    ensureSize();
+    const prevZ = D.zoom;
+    const nz = clampPatZoom(z);
+    if (Math.abs(nz - prevZ) < 1e-9) return D.zoom;
+    if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
+      const f = nz / prevZ;
+      const baseCx = fitWidth() / 2, baseCy = H / 2;
+      const nextCx = x + f * (cx - x);
+      const nextCy = y + f * (cy - y);
+      viewOffX = (nextCx - baseCx) / RpxBase;
+      viewOffY = (nextCy - baseCy) / RpxBase;
+    }
+    D.zoom = nz;
+    if (W > 2 && H > 2) Rpx = RpxBase * D.zoom;
+    bumpLayout();
+    syncUhpViewport();
+    return D.zoom;
+  };
+  D.viewOffset = () => [viewOffX, viewOffY];
+  D.setViewOffset = (ox = 0, oy = 0) => {
+    const nx = Number.isFinite(ox) ? ox : 0;
+    const ny = Number.isFinite(oy) ? oy : 0;
+    if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
+    viewOffX = nx;
+    viewOffY = ny;
+    bumpLayout();
   };
   D.setChart = (chart, uhpAngle = 0) => {
     if (isSphereChartName(chart)) {
@@ -516,7 +557,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function withZoomStep(motion, shuts, kind, chartKey, model) {
     const at = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
     let out = motion;
-    if (shuts && prevDrawZoom > 0 && prevDrawKind === kind && prevDrawChart === chartKey && prevDrawModel === model && (at - prevDrawAt) <= 180) {
+    const centerShifted = Math.hypot(cx - prevDrawCx, cy - prevDrawCy) > 0.25;
+    if (shuts && !centerShifted && prevDrawZoom > 0 && prevDrawKind === kind && prevDrawChart === chartKey && prevDrawModel === model && (at - prevDrawAt) <= 180) {
       const zoomLog = Math.log(D.zoom / prevDrawZoom);
       if (Math.abs(zoomLog) > 1e-4) {
         const zoomVisR = kind === 'E'
@@ -545,6 +587,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (prevDrawModel !== model) labelTracker.reset();
     labelTracker.begin(kind, chartKey, W, H);
     prevDrawZoom = D.zoom;
+    prevDrawCx = cx;
+    prevDrawCy = cy;
     prevDrawKind = kind;
     prevDrawChart = chartKey;
     prevDrawModel = model;
@@ -945,7 +989,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         const hasSelOverlay = selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
         const needRim = D.euclidChart === 'proj' || D.euclidChart === 'riemann';
         if (planOverlay('projected', { glCones, glLines, glSegs, hasNames, hasPreview, hasRing, hasSelOverlay, marksOff, chosen }) === 'rim') {
-          const rimKey = `E|${D.euclidChart}|${W}|${H}|${dpr}|${dark}|${cx.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`;
+          const rimKey = `E|${D.euclidChart}|${W}|${H}|${dpr}|${dark}|${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`;
           if (c2RimKey !== rimKey) {
             resetBaseCtx();
             if (needRim) strokeRim(baseCtx, cx, cy, Rpx, 1.3, dark);
@@ -1217,7 +1261,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     planeDrew.tagsFresh = tags.fresh; planeDrew.tagsForce = tags.force; planeDrew.hasRingOrder = hasRingOrder;
     planeDrew.hasSelOverlay = hasSelOverlay;
     if (planOverlay('plane', planeDrew) === 'rim') {
-      const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + cx.toFixed(1) + '|' + Rpx.toFixed(2) + '|' + D.zoom.toFixed(4);
+      const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + cx.toFixed(1) + '|' + cy.toFixed(1) + '|' + Rpx.toFixed(2) + '|' + D.zoom.toFixed(4);
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
         if (o.kind === 'H' && !over) {
@@ -1462,7 +1506,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const ok = chainGL.reproject({ W, H, dpr, cx, cy, Rpx, chart, uhpAngle, zoom: D.zoom, motion: stepped, reprojPsu });
     if (!ok) { [prevDrawZoom, prevDrawKind, prevDrawChart, prevDrawModel, prevDrawAt] = was; return false; }
     drew.renderPath = ROWS.reproject.path;
-    const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + cx.toFixed(1) + '|' + Rpx.toFixed(2) + '|' + D.zoom.toFixed(4);
+    const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + cx.toFixed(1) + '|' + cy.toFixed(1) + '|' + Rpx.toFixed(2) + '|' + D.zoom.toFixed(4);
     if (c2RimKey !== rimKey) {
       resetBaseCtx();
       strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark);
@@ -1482,6 +1526,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.isGlActive = () => !!(chainGL && typeof chainGL.isReady === 'function' && chainGL.isReady() && typeof chainGL.isActive === 'function' && chainGL.isActive());
   D.getGpuMetrics = () => (D.isGlActive() && typeof chainGL.getGpuMetrics === 'function' ? chainGL.getGpuMetrics() : null);
   D.Rpx = () => { ensureSize(); return Rpx; };
+  D.cx = () => { ensureSize(); return cx; };
+  D.cy = () => { ensureSize(); return cy; };
   D.fitW = () => { ensureSize(); return fitWidth(); };
   D.paintView = () => {
     ensureSize();

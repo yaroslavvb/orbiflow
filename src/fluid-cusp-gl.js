@@ -13,13 +13,14 @@ import { deviceView } from './device-profile.js';
 import { cuspBase } from './plan-fluid-parts.js';
 import {
   QUAD_VS,
-  compileProgramWithUniforms,
+  compileProgramBatch,
   createFbo as glCreateFbo,
   createDoubleFbo as glCreateDoubleFbo,
   deleteFbo,
   deleteDoubleFbo,
   drawFullscreen,
 } from './gl-utils.js';
+import { shaderCompile } from './shader-compile.js';
 import {
   GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, clampVelGLSL,
   buildCatmull5TapGLSL, worstWallGLSL,
@@ -460,7 +461,7 @@ function wrapDist(a, b) {
 /**
  * Create the conformal cusp fluid solver sharing `gl`, `emptyVao`, and `wallUbo` with `fluid-gl.js`.
  */
-export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, gpuClass = '', velFmt, dyeFmt, scalarFmt, lutFmt, emptyVao, maxFoldSteps = 40, perf = null }) {
+export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, gpuClass = '', velFmt, dyeFmt, scalarFmt, lutFmt, emptyVao, maxFoldSteps = 40, perf = null, asyncCompile = false, onReady = null }) {
   // (the solver's view of the device: the one it is handed (src/fluid-gl.js hands the view of its GL context's class),
   // and where none is handed, the view of the phone's flag and the class it is given, and no touch. Its grids and its
   // iterations are cuspBase of src/plan-fluid-parts.js, the old lines word for word)
@@ -476,12 +477,49 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
     [CUSP_CURL_FS], [CUSP_VORTICITY_FS], [CUSP_DIV_FS], [CUSP_PRESSURE_FS], [CUSP_GRAD_SUB_FS],
     [CUSP_ADVECT_VEL_FS], [CUSP_ADVECT_DYE_FS], [CUSP_MACCORMACK_DYE_FS],
   ];
-  const allPrograms = progSpecs.map(([fs, wall]) => compileProgramWithUniforms(gl, QUAD_VS, fs, !!wall));
-  const [
-    bakeCoupleP, coupleVelP, coupleDyeP, shiftP, splatVelP, splatDyeP,
-    syncVelP, syncDyeP, curlP, vorticityP, divP, pressureP, gradSubP,
-    advectVelP, advectDyeP, macCormackDyeP,
-  ] = allPrograms;
+  const batchSpecs = progSpecs.map(([fs, wall]) => [QUAD_VS, fs, wall ? { wall: true } : false]);
+  let allPrograms = [];
+  let bakeCoupleP = null, coupleVelP = null, coupleDyeP = null, shiftP = null, splatVelP = null, splatDyeP = null;
+  let syncVelP = null, syncDyeP = null, curlP = null, vorticityP = null, divP = null, pressureP = null, gradSubP = null;
+  let advectVelP = null, advectDyeP = null, macCormackDyeP = null;
+  let shadersReady = !asyncCompile;
+  let disposed = false;
+  let compileJob = null;
+  let pendingDomain = null;
+
+  function assignPrograms(compiled) {
+    allPrograms = compiled;
+    [
+      bakeCoupleP, coupleVelP, coupleDyeP, shiftP, splatVelP, splatDyeP,
+      syncVelP, syncDyeP, curlP, vorticityP, divP, pressureP, gradSubP,
+      advectVelP, advectDyeP, macCormackDyeP,
+    ] = compiled;
+  }
+
+  if (asyncCompile) {
+    compileJob = shaderCompile.compileBatchAsync(gl, batchSpecs, {
+      label: 'Compiling cusp fluid shaders',
+      priority: 2,
+      isCancelled: () => disposed,
+      onDone(compiled) {
+        compileJob = null;
+        if (disposed) return;
+        assignPrograms(compiled);
+        shadersReady = true;
+        if (pendingDomain) {
+          const { domain, opts } = pendingDomain;
+          pendingDomain = null;
+          api.setDomain(domain, opts);
+        }
+        if (typeof onReady === 'function') onReady();
+      },
+      onError() {
+        compileJob = null;
+      },
+    });
+  } else {
+    assignPrograms(compileProgramBatch(gl, batchSpecs));
+  }
 
   const createFbo = (w, h, fmt, filterOverride = null) =>
     glCreateFbo(gl, w, h, fmt.internal, fmt.format, fmt.type, filterOverride ?? fmt.filter, [gl.REPEAT, gl.CLAMP_TO_EDGE]);
@@ -670,8 +708,9 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
     return { velHits, dyeHits, radius, dyeRadius, push, deepKind, color: pkt.color || [0.3, 0.85, 0.8] };
   }
 
-  return {
-    count: () => activeCount,
+  const api = {
+    isReady: () => shadersReady && !disposed,
+    count: () => (shadersReady ? activeCount : 0),
     pressureIters: PRESSURE_ITERS,
     lastWrittenFbo: () => lastFbo,
     setPerf(p) { perfHooks = p || null; },
@@ -691,8 +730,13 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
 
     setDomain(domain, { preserve = false, remapM = null, box = null } = {}) {
       if (!domain || domain.kind !== 'H' || !Array.isArray(domain.cusps) || domain.cusps.length === 0) {
+        pendingDomain = null;
         activeCount = 0;
         activeSlots = [];
+        return;
+      }
+      if (!shadersReady) {
+        pendingDomain = { domain, opts: { preserve, remapM, box } };
         return;
       }
       gl.disable(gl.SCISSOR_TEST);
@@ -829,7 +873,7 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
     },
 
     step(dt, mainVelRead, mainDyeRead, mainDyeRes, { useFuse = undefined, pressureIters = undefined, dyeAdvect = undefined, pacing = null } = {}) {
-      if (!activeCount) return;
+      if (!shadersReady || !activeCount) return;
       simTime += dt;
       gl.bindVertexArray(emptyVao);
       const fuse = useFuse !== undefined ? !!useFuse : flag('fluid.fusePasses') !== false;
@@ -966,6 +1010,10 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
     },
 
     dispose() {
+      disposed = true;
+      shadersReady = false;
+      pendingDomain = null;
+      if (compileJob) { compileJob.cancel(); compileJob = null; }
       deleteFbo(gl, curlFbo);
       deleteFbo(gl, divFbo);
       deleteFbo(gl, dyeTmpFbo);
@@ -982,8 +1030,10 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
       activeCount = 0;
       lastFbo = null;
       for (let i = 0; i < allPrograms.length; i++) {
-        gl.deleteProgram(allPrograms[i].prog);
+        if (allPrograms[i]) gl.deleteProgram(allPrograms[i].prog);
       }
+      allPrograms = [];
     },
   };
+  return api;
 }

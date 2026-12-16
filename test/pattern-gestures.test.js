@@ -464,13 +464,24 @@ test('wheel zoom supports ctrl/alt/meta/isWheelZoomKey with trackpad pinch vs mo
     assert.equal(pans.length, 0);
   }
 
-  // Outside canvas returns false; inside canvas but outside toPoint anchors at center
+  // Outside canvas returns false; inside canvas outside toPoint anchors at pointer on H (pure Euclidean zoom) and at center on S
   {
     const { D, zooms } = makeGestureRig({
       kind: 'H',
       toPoint: (x, y) => (Math.hypot(x - 200, y - 200) < 80 ? { z: [0, 0], p: [0, 0, 1] } : null),
     });
     assert.equal(D.wheel({ clientX: 500, clientY: 500, deltaMode: 0, deltaY: -10, ctrlKey: true, preventDefault() {} }), false);
+    assert.equal(D.wheel({ clientX: 20, clientY: 30, deltaMode: 0, deltaY: -20, ctrlKey: true, preventDefault() {} }), true);
+    for (let i = 1; i <= 40; i++) D.step(i * 16, 16);
+    assert.ok(zooms.length > 0);
+    assert.equal(zooms[0].x, 10);
+    assert.equal(zooms[0].y, 10);
+  }
+  {
+    const { D, zooms } = makeGestureRig({
+      kind: 'S',
+      toPoint: (x, y) => (Math.hypot(x - 200, y - 200) < 80 ? { z: [0, 0], p: [0, 0, 1] } : null),
+    });
     assert.equal(D.wheel({ clientX: 20, clientY: 30, deltaMode: 0, deltaY: -20, ctrlKey: true, preventDefault() {} }), true);
     for (let i = 1; i <= 40; i++) D.step(i * 16, 16);
     assert.ok(zooms.length > 0);
@@ -563,12 +574,13 @@ test('a slide\'s coast is no zoom and no turn under a key that comes down after 
   }
 });
 
-test('a mouse\'s wheel zooms the discs of the hyperbolic plane and the sphere about the middle; a flat picture, the half-plane and Peirce\'s chart about the pointer; fingers pinch about the pointer everywhere', () => {
+test('a mouse\'s wheel zooms about the pointer across Euclidean and Hyperbolic charts and Peirce\'s chart, and about the middle on curved spherical charts; fingers pinch about the pointer everywhere', () => {
   // (a mouse's notch as Chrome on a Mac tells of it: 4 px, and one notch in the old count; the pointer off the middle)
   const notch = (more = {}) => ({ clientX: 290, clientY: 340, deltaMode: 0, deltaX: 0, deltaY: -4.000244140625, wheelDeltaX: 0, wheelDeltaY: 120, timeStamp: 1000, preventDefault() { this.prevented = true; }, ...more });
   const run = (setup, e) => {
     const rig = makeGestureRig(setup.opts || {});
     if (setup.sphereChart) rig.D.sphereChart = setup.sphereChart;
+    if (setup.euclidChart) rig.D.euclidChart = setup.euclidChart;
     assert.equal(rig.D.wheel(e), true);
     assert.equal(e.prevented, true);
     for (let i = 1; i <= 60; i++) rig.D.step(1000 + i * 16, 16);
@@ -578,13 +590,15 @@ test('a mouse\'s wheel zooms the discs of the hyperbolic plane and the sphere ab
   };
   const MIDDLE = [200, 200], POINTER = [280, 320];                       // (the rig's box begins at 10, 20)
   for (const [setup, want] of [
-    [{ name: 'the disc', opts: { kind: 'H' } }, MIDDLE],
-    [{ name: 'Klein\'s disc', opts: { kind: 'H', chart: 'klein' } }, MIDDLE],
+    [{ name: 'the disc', opts: { kind: 'H' } }, POINTER],
+    [{ name: 'Klein\'s disc', opts: { kind: 'H', chart: 'klein' } }, POINTER],
     [{ name: 'the half-plane', opts: { kind: 'H', chart: 'uhp' } }, POINTER],
     [{ name: 'the globe', opts: { kind: 'S' } }, MIDDLE],
     [{ name: 'the sphere laid flat', opts: { kind: 'S' }, sphereChart: 'stereo' }, MIDDLE],
     [{ name: 'Peirce\'s chart', opts: { kind: 'S' }, sphereChart: 'peirce' }, POINTER],
     [{ name: 'a flat pattern', opts: { kind: 'E' } }, POINTER],
+    [{ name: 'the projective Euclidean disc', opts: { kind: 'E' }, euclidChart: 'proj' }, POINTER],
+    [{ name: 'the Riemann sphere', opts: { kind: 'E' }, euclidChart: 'riemann' }, POINTER],
   ]) {
     const m = run(setup, notch());
     assert.deepEqual(m.at, want, `${setup.name}: a mouse's notch zooms about ${want === MIDDLE ? 'the middle' : 'the pointer'}`);
@@ -595,6 +609,16 @@ test('a mouse\'s wheel zooms the discs of the hyperbolic plane and the sphere ab
     // (and so do two fingers that slide with a key held)
     const keyed = run(setup, notch({ altKey: true, deltaY: -24, wheelDeltaY: 72 }));
     assert.deepEqual(keyed.at, POINTER, `${setup.name}: two fingers with a key zoom about the pointer`);
+  }
+  // On H disc/klein and E proj/riemann, a pointer ON or OUTSIDE the rim (where toPoint returns null) still anchors at the pointer!
+  for (const setup of [
+    { name: 'the disc rim', opts: { kind: 'H', toPoint: () => null } },
+    { name: 'Klein\'s disc rim', opts: { kind: 'H', chart: 'klein', toPoint: () => null } },
+    { name: 'E proj rim', opts: { kind: 'E', toPoint: () => null }, euclidChart: 'proj' },
+    { name: 'E riemann rim', opts: { kind: 'E', toPoint: () => null }, euclidChart: 'riemann' },
+  ]) {
+    const m = run(setup, notch());
+    assert.deepEqual(m.at, POINTER, `${setup.name}: mouse wheel anchors at pointer even when toPoint is null`);
   }
 });
 
@@ -1459,7 +1483,7 @@ test('Wed Dec 9 input/UI voice notes: UHP cusp depth 12, orbiflow:ui-noop event,
     globalThis.CustomEvent = prevCE;
   }
 
-  // 11:32:45 — physical mouse wheel on circular Euclidean charts (proj, riemann) zooms about center without turning
+  // Physical mouse wheel on circular Euclidean charts (proj, riemann) zooms about pointer without turning
   for (const euclidChart of ['proj', 'riemann']) {
     const rig = makeGestureRig({ kind: 'E' });
     rig.D.euclidChart = euclidChart;
@@ -1467,7 +1491,7 @@ test('Wed Dec 9 input/UI voice notes: UHP cusp depth 12, orbiflow:ui-noop event,
     assert.equal(rig.D.wheel(e), true);
     for (let i = 1; i <= 30; i++) rig.D.step(1000 + i * 16, 16);
     assert.ok(rig.zooms.length > 0);
-    assert.deepEqual([rig.zooms[0].x, rig.zooms[0].y], [200, 200], `mouse wheel on E/${euclidChart} zooms about center`);
+    assert.deepEqual([rig.zooms[0].x, rig.zooms[0].y], [280, 320], `mouse wheel on E/${euclidChart} zooms about pointer`);
     assert.equal(rig.turns.length, 0);
   }
 

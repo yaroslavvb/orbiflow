@@ -584,7 +584,7 @@ export function computeViewportPptGrid(domain, chart, opts = {}) {
   }
 
   // Hyperbolic ('H'): disc, uhp (including upper viewport y up to visible top), klein, band
-  const G = chartGeom(chart, W, H, Number.isFinite(opts.uhpAngle) ? opts.uhpAngle : 0, zoom);
+  const G = opts.G || chartGeom(chart, W, H, Number.isFinite(opts.uhpAngle) ? opts.uhpAngle : 0, zoom);
   const dh = domain && domain.domHalf ? domain.domHalf : [0.96, 0.96];
   const texDisc = (2 * Math.max(dh[0], dh[1])) / dyeRes;
   const M = opts.M || (opts.picToDom && opts.picToDom.M) || null;

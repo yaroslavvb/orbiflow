@@ -614,7 +614,7 @@ const sphereChildOut = { childItersS: 0, childAdvectS: undefined };
 
 function stepSphereFrame(ctx, dt, stepOpts, state) {
   const sg = ctx.ensureSphereGL();
-  if (!sg) return false;
+  if (!sg || (typeof sg.isReady === 'function' && !sg.isReady())) return false;
   const { isPlaying, isPainting, playOrPaint, surrogateOn, mAlpha, tierNow, forceStep } = state;
   const { splatQueue, pendingParentSphereSplats, pendingTransitions, perfHooks } = ctx;
   // (the step's view of the device: its GL context's, under the class the call names where it names one)

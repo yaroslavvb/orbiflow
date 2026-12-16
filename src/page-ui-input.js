@@ -1215,6 +1215,7 @@ export function createPrintMenuUI(deps) {
     syncPrintUI();
     page.pane.collarFor = '';
     const isNowFluid = fluid.applyOnPrintChange(enginePrint(kind), wasFluid);
+    getPlayCtrl().syncAnimPause?.();
     if (!jetsWere && !marksDefault() && marksOn()) { page.choice.marksHis = false; page.pane.scStale = true; }
     getPlayCtrl().refreshSpeed();
     say();
@@ -1580,7 +1581,7 @@ export function installPageInputListeners(deps) {
 
   // Detect clicks/taps on disabled action controls (browsers suppress native 'click' on <button disabled>)
   if (typeof document !== 'undefined') {
-    const ACTION_BTN_SEL = '#cut, #unf-open, #unf-kind, #zip-kind, #go2, #dec, #print-tc, #views-key, #unf-fold, #unf-next, #zip-next';
+    const ACTION_BTN_SEL = '#cut, #unf-open, #unf-kind, #zip-kind, #go2, #anim-pause, #dec, #print-tc, #views-key, #unf-fold, #unf-next, #zip-next';
     let disabledDown = null;
     document.addEventListener('pointerdown', (ev) => {
       disabledDown = null;
@@ -1615,6 +1616,10 @@ export function installPageInputListeners(deps) {
   // (the round arrow puts back what is in front: the pattern to the middle, the figure to the view it opens with)
   $('reset3').addEventListener('click', resetFigure);
   $('reset2').addEventListener('click', () => { if (figureAlone()) resetFigure(); else centre(); });
+  const animPauseBtn = $('anim-pause');
+  if (animPauseBtn) animPauseBtn.addEventListener('click', () => {
+    if (!playCtrl.togglePrintPaused()) emitNoop('anim-pause', 'unavailable');
+  });
   // (the Surface's one key for Unfold and Zip it up, and the key on each one's strip that goes to the other:
   //  page-guest-kinds.js. A key that is gray says why at a press, in a few words beside it, and opens nothing)
   const guestPress = (el, res) => { if (res.why) keyNote(el, res.why); if (!res.ok) emitNoop(el.id, 'unavailable'); };
@@ -1697,12 +1702,12 @@ export function installPageInputListeners(deps) {
     }
     if (isTypingTarget(document.activeElement) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') {
-      if (ev.defaultPrevented || ev.isComposing || ev.shiftKey || !isShown2() || page.layout.decomposing ||
+      if (ev.defaultPrevented || ev.isComposing || ev.shiftKey || !isShown2() ||
           isPrintMenuOpen() || deps.isTimeColorOpen?.() || $('path-pop')?.hidden === false) return;
-      // A click leaves focus on Play. Keep a second Space from clicking it
-      // back on. Other controls keep their native Space activation.
+      // A click leaves focus on Play or Pause animation. Keep Space from clicking
+      // them again via native button activation. Other controls keep native Space.
       const owner = document.activeElement?.closest('button, a, summary, [role="button"], [role="dialog"], [role="menu"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]');
-      if (owner && owner !== $('go2')) return;
+      if (owner && owner !== $('go2') && owner !== $('anim-pause')) return;
       ev.preventDefault();
       if (!ev.repeat) playCtrl.pausePattern();
       return;

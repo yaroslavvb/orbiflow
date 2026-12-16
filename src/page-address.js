@@ -167,7 +167,7 @@ export function fullAddress(state) {
   }
   parts.push(...pathTokens(playPath));                                      // (Play's path, where it is not the page's own: play-path.js)
   if (isPlayingGo) parts.push('play=1');                                   // (the slide that goes on is going: a page opened on this sets it going)
-  else if (printPaused) {
+  if (printPaused) {
     parts.push('paused=1');
     if ((print.kind === 'clocks' || print.kind === 'waves' || print.kind === 'draw') && Number.isFinite(printTime)) parts.push('time=' + printTime);
   }
@@ -183,7 +183,7 @@ export function lookOf(hash, model, opts) {
   const lim = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const eSub = euclidSubtype(model);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
-  const printPaused = q.get('paused') === '1' && q.get('play') !== '1';
+  const printPaused = q.get('paused') === '1';
   const time = Number(q.get('time')?.trim() || NaN);
   return {
     chart: chartOf(hash),
