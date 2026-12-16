@@ -734,3 +734,59 @@ test('Jets turbulence round trips all slider stops as a single bounded replay ev
   }
   assert.deepEqual(writes, values);
 });
+
+test('a delayed wheel report replays between the original marks changes and keeps its trace index', async () => {
+  // A wheel is written when the burst ends. The next press may already
+  // have been recorded even though the wheel started and ended before it.
+  const trace = [
+    { op: 'marks', t: 5, to: 'on' },
+    { op: 'marks', t: 70, to: 'off' },
+    { op: 'wheel', t: 20, dt: 20, events: 2, dy: 8, dx: 0, wheelPath: [[0, 0, 3], [20, 0, 5]] },
+    { op: 'wheel', t: 70, dt: 10, events: 2, dy: -8, dx: 0, wheelPath: [[0, 0, -3], [10, 0, -5]] },
+  ];
+  const run = async opts => {
+    let now = 0, on = false;
+    const states = [];
+    const runner = createReproRunner({
+      now: () => now, requestAnimationFrame: cb => cb(now += 16),
+      setTimeout: (cb, ms) => { now += ms; cb(); },
+      setMarks: value => { on = value; }, marksOn: () => on,
+      getPatternEl: () => ({
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }),
+        dispatchEvent: e => states.push([on, e.deltaY]),
+      }),
+    });
+    const res = await runner.run({ ...ep, trace }, { mount: false, settleAfterMs: 0, ...opts });
+    return { res, states };
+  };
+  const { res, states } = await run();
+  assert.deepEqual(states, [[true, 3], [true, 5], [false, -3], [false, -5]]);
+  assert.deepEqual(res.timeline.steps.map(s => s.index), [0, 2, 1, 3]);
+  assert.equal(res.parity, 'full');
+  assert.deepEqual(res.timeline.overlaps, []);
+  const capped = await run({ maxDurationMs: 60 });
+  assert.deepEqual(capped.states, states.slice(0, 2));
+  assert.deepEqual(trace.map(s => s.t), [5, 70, 20, 70]);
+
+  // A command inside the burst still has to wait for its final sample.
+  trace[1].t = 30;
+  const overlap = await run();
+  assert.equal(overlap.res.timeline.overlaps[0].overlapMs, 10);
+  assert.equal(overlap.res.parity, 'partial');
+  assert.match(overlap.res.partialReason, /overlapping wheel/);
+});
+
+test('late paired contact records keep their source index when they run before a later action', async () => {
+  const trace = [{ op: 'idle', t: 85, dt: 10 }, ...turn.trace];
+  const { events, result } = await runContacts({ ...turn, trace });
+  assert.equal(result.parity, 'full');
+  assert.deepEqual(result.timeline.steps.map(s => s.index), [1, 0]);
+  assert.equal(result.timeline.steps[0].touchPair, 5);
+  assert.deepEqual(events, (await runContacts(turn)).events);
+});
+
+test('untimed legacy steps separate timed groups and tied timestamps retain file order', async () => {
+  const trace = [50, 40, undefined, 20, 10, 10].map(t => ({ op: 'idle', t, dt: 1 }));
+  const result = await replay({ ...ep, trace });
+  assert.deepEqual(result.timeline.steps.map(s => s.index), [1, 0, 2, 4, 5, 3]);
+});

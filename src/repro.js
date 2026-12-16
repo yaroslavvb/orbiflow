@@ -42,6 +42,26 @@ function defaultDtForOp(op) {
   return 0;
 }
 
+// A wheel burst is appended after it ends, sometimes after the next
+// button press. Schedule by onset after pairing touches. Preserve source
+// indexes for pair lookup and diagnostics, and file order for ties.
+// Untimed legacy commands run where recorded, between timed groups.
+function traceOrder(steps) {
+  const order = [], timed = [];
+  const flush = () => {
+    timed.sort((a, b) => steps[a].t - steps[b].t);
+    for (const i of timed) order.push(i);
+    timed.length = 0;
+  };
+  for (let i = 0; i < steps.length; i++) {
+    if (!steps[i]?.op) continue;
+    if (hasNum(steps[i].t)) timed.push(i);
+    else { flush(); order.push(i); }
+  }
+  flush();
+  return order;
+}
+
 // Contacts are written on lift. The first record may belong to the
 // second finger, or even be the zoom it produced. Keep the other indexes.
 function pairTouches(raw) {
@@ -81,6 +101,12 @@ export function replayParity({ status, partial, partialReason, timeline }, trim,
   if (trim?.v === 1 && (trim.reason === 'request' || trim.reason === 'outbox' ||
       (trim.reason === 'capture' && Number.isSafeInteger(trim.traceDropped) && trim.traceDropped > 0))) {
     qualify(`recording trimmed (${trim.reason})`);
+  }
+  // Bursts play to completion. Sorting by start time cannot interleave
+  // another input with the samples inside a wheel or zoom burst.
+  if (Array.isArray(timeline?.overlaps) && timeline.overlaps.some(pair =>
+    pair?.prevOp === 'wheel' || pair?.prevOp === 'zoom' || pair?.op === 'wheel' || pair?.op === 'zoom')) {
+    qualify('overlapping wheel or zoom inputs replayed in sequence');
   }
   if (ep) {
     const { trace, pairs, incomplete } = pairTouches(ep.trace);
@@ -1118,10 +1144,12 @@ export function createReproRunner(deps = {}) {
     // the other steps' indexes and timing, even when observations overlap.
     let incompletePointer = false;
     const { trace: grouped, pairs, incomplete } = pairTouches(ep.trace);
-    const trace = grouped.map(s => {
+    const recorded = grouped.map(s => {
       if (s?.op === 'pointer-motion') { incompletePointer = true; return null; }
       return PLAY_OBSERVATIONS.has(s?.op) ? null : s;
     });
+    const order = traceOrder(recorded);
+    const trace = order.map(i => recorded[i]);
     const t0 = clockNow();
     const expectedActions = [];
     const executedActions = [];
@@ -1157,9 +1185,8 @@ export function createReproRunner(deps = {}) {
       let prevStepIdx = -1;
       let maxSchedEndRel = 0;
 
-      for (let i = 0; i < trace.length; i++) {
-        const step = trace[i];
-        if (!step?.op) continue;
+      for (let pos = 0; pos < trace.length; pos++) {
+        const i = order[pos], step = trace[pos];
         const op = String(step.op);
         expectedActions.push(op);
         const stepT = hasNum(step.t) ? Math.max(0, Number(step.t)) : Math.max(0, clockNow() - t0);
@@ -1169,7 +1196,7 @@ export function createReproRunner(deps = {}) {
         const schedEnd = schedStart + stepDt;
         if (stepT + stepDt > maxSchedEndRel) maxSchedEndRel = stepT + stepDt;
 
-        const nextStep = trace.slice(i + 1).find((s) => s && s.op && hasNum(s.t));
+        const nextStep = trace.slice(pos + 1).find((s) => s && s.op && hasNum(s.t));
         const nextSchedStart = nextStep ? (t0 + Math.max(0, Number(nextStep.t))) : null;
 
         const overlapMs = prevStepIdx >= 0 && prevSchedEnd > schedStart ? round2(prevSchedEnd - schedStart) : 0;
@@ -1240,7 +1267,7 @@ export function createReproRunner(deps = {}) {
           const key = op === 'orbifold' ? 'sig' : op;
           const view = deps.getView?.();
           // Older reports stamped the first step after reading the GPU and UI.
-          const entry = stepT === 0 || (i === 0 && stepT <= 16);
+          const entry = stepT === 0 || (pos === 0 && stepT <= 16);
           const matches = view && entry && step.to && view[key] === step.to
             && (!step.chart || view.chart === step.chart) && (!step.print || view.print === step.print);
           stepRes = matches ? { ok: true } : { unsupported: true, reason: 'view mismatch:' + op };
@@ -1271,7 +1298,7 @@ export function createReproRunner(deps = {}) {
             stepRes = endPlay(playEdge);
             playEdge = null;
           } else if (step.to === 'on') {
-            const next = trace.slice(i + 1).find(s => s?.op === 'play' && hasNum(s.t));
+            const next = trace.slice(pos + 1).find(s => s?.op === 'play' && hasNum(s.t));
             const end = next ? Number(next.t) : recordedDurationMs;
             const span = end === null ? null : Math.max(0, end - stepT);
             const playLimit = Number(opts.maxPlayDurationMs);

@@ -21858,3 +21858,17 @@ Vladimir Bulatov's 78c6bde1 is in b899eaa4. The PR simplifies the hyperbolic dye
 - Principle 9. Short labels, live values, named controls and a link to open the same mix in Orbiflow.
 - Principle 10. Replay accepts bounded, complete settings and rejects malformed mixes. Checked the most common rendered RGB at rest and during a drag. The light ground remained (243, 250, 248) and dark Fluid remained (9, 14, 16). The embedded demo opts out of telemetry.
 - Principle 11. **Waiting for his look** on [live Jets in the comparison](https://spacesheep.dev/@yaroslavvb/my-turbulence-vs-pavels) and [Kick on the plain surface](https://yaroslavvb.github.io/orbiflow/?theme=dark#k=.&print=jets&visc=0&tune=12_28_2.5_0.7_1). Tested in Chrome on the M5. Physical Pixels, iPads and Safari untried.
+
+## Wed 16 Dec 2026 · Scroll with the generator marks visible · Hub #267
+
+> continue working to reduce skips
+>
+> as part of goal, also investiage/fix sources of ghosting. Use telemetry to narrow down to important cases
+
+The hour ending 14:33 PT put ∗2223 Jets wheel motion on the M5 at 51 skipped pictures, 4.27 per thousand frames, 9 wheel pops and 22 moderate ghosting alerts. In episode 27797 on build `1e71fae`, Chrome recorded 7 skips in 635 frames, 2 pops, 12 of 252 samples at risk and no generator ghost alerts. The shutter covered all 241 large steps. The three logged ghost alerts came during acceleration. The preceding travel of 9–16 CSS pixels limited the soft end of a 42–67 pixel step. The renderer already sampled those steps 137–147 times. Longer exposure into an untraveled path would invent motion.
+
+**Measure the right gesture first.** `node tools/repro-episode.mjs 27797` used to run both button presses before either scroll. It took 13.19 s and measured no moving marks. The burst that began at 6.115 s and ended at 9.031 s had been written after the press at 9.279 s. Replay now pairs fingers, orders timed commands by onset, keeps equal times stable and preserves source indexes and untimed steps. Genuine overlap with a wheel or zoom burst is declared partial because the runner still serializes it. The corrected replay takes about 10.66 s and sees about 190 marks samples. The recording combined some wheel events, so even this remains an approximation.
+
+- Principle 2. Replayed the same hand path with both states of the marks and tested two fingers across a delayed record.
+- Principle 6. A press inside a scroll cannot pass as exactly replayed when its effect was delayed.
+- Principle 10. Checked original trace indexes, tied and missing times, cap behavior and the partial result. The four focused replay and logging files passed 105 tests on the M5.
