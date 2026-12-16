@@ -64,3 +64,37 @@ test('disc detail covers the middle at every screen size and tightens at high de
     }
   }
 });
+
+// Sweep the two circular charts, the four edges and the real wheel
+// endpoint. A nonempty crop must not report a fictitious central patch.
+test('deep wheel crops sample the visible pixels, including the outermost band', () => {
+  const m = decode('k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.8528020161_1.4653188662_1.4928847631');
+  const d = buildFluidDomain(m);
+  const screens = [{ viewport: { width: 1524, height: 929 }, dpr: 2 }, ...pick('all')];
+  for (const { viewport: { width: W, height: H }, dpr } of screens) {
+    for (const chart of ['disc', 'klein']) {
+      for (const [px, py] of [[-2.0629606, -30.9941748], [0, 31], [31, 0], [-31, 0]]) {
+        const fit = Math.min(W, 1164);
+        const r = chartGeom(chart, W, H, 0, 1, fit).Rpx;
+        const G = chartGeom(chart, W, H, 0, 32, fit, px * r, py * r);
+        const opts = { W, H, G, dpr, zoom: 32, dyeRes: 1024, ...picToDomMatrix(m, d) };
+        const parent = computeViewportPptGrid(d, chart, opts);
+        const grid = computeViewportPptGrid(d, chart, { ...opts, hypChild: {
+          active: true, halfR: chart === 'disc' ? 1/16 : 1/32, dyeRes: 2560,
+        } });
+        assert.deepEqual(grid, parent);
+        assert.ok(grid.samples.length >= 5 && grid.centerPpt > 0, [W, H, chart, px, py]);
+        for (const {sx, sy, ppt} of grid.samples) {
+          assert.ok(sx >= 0 && sx <= W && sy >= 0 && sy <= H && ppt > 0 && Number.isFinite(ppt));
+          assert.ok(Math.hypot(sx - G.cx, sy - G.cy) < G.Rpx);
+        }
+        if (W === 1524 && px === -2.0629606) {
+          assert.ok(Object.values(regionPpt(grid.samples, W, H)).every(n => n > 0));
+          assert.ok(grid.samples.some(s => Math.hypot(s.sx - G.cx, s.sy - G.cy) > .97 * G.Rpx));
+        }
+      }
+      const G = chartGeom(chart, W, H, 0, 2, W, -5 * W, 0);
+      assert.deepEqual(computeViewportPptGrid(d, chart, { W, H, G }), { centerPpt: 0, worstPpt: 0, samples: [] });
+    }
+  }
+});

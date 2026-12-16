@@ -348,7 +348,7 @@ function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypCh
     const kx = (sx - G.cx) / G.Rpx;
     const ky = -(sy - G.cy) / G.Rpx;
     const r2 = kx * kx + ky * ky;
-    if (r2 >= 0.94) return null;
+    if (r2 >= 0.9995) return null;
     const pz = 1 / Math.sqrt(1 - r2);
     qPic = [kx * pz, ky * pz, pz];
     // Radial: d_px / (Rpx * (1 - r^2)), Tangential: d_px / (Rpx * sqrt(1 - r^2)); tangential yields larger px/hyp (worstPpt).
@@ -357,7 +357,7 @@ function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypCh
     const zx = (sx - G.cx) / G.Rpx;
     const zy = -(sy - G.cy) / G.Rpx;
     const r2 = zx * zx + zy * zy;
-    if (r2 >= 0.94) return null;
+    if (r2 >= 0.9995) return null;
     const k = 1 / (1 - r2);
     qPic = [2 * zx * k, 2 * zy * k, (1 + r2) * k];
     screenPxPerHyp = 0.5 * G.Rpx * (1 - r2);
@@ -594,17 +594,30 @@ export function computeViewportPptGrid(domain, chart, opts = {}) {
   const flow = opts.simRes > 0 && hypChild?.active && hypChild.simRes > 0
     ? { parent: dyeRes / opts.simRes, child: hypChild.dyeRes / hypChild.simRes, ppt: 0, samples: [] }
     : null;
-  const rawCenter = sampleHyperbolicPptAt(G.cx, G.chartId === 1 ? (G.y0 - G.S) : G.cy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
-  const centerPpt = (rawCenter !== null ? rawCenter : (texDisc * 2 * G.originScale)) * dpr;
+  const flatRim = G.chartId === 1 || G.chartId === BAND_ID;
+  const clipped = !flatRim && (G.cx - G.Rpx < 0 || G.cx + G.Rpx > W || G.cy - G.Rpx < 0 || G.cy + G.Rpx > H);
+  // A deep zoom about a pointer can leave every sample of the full disc
+  // outside the picture. Measure the visible crop in screen coordinates,
+  // up to the shader's radial clamp. Never substitute the hidden origin.
+  const left = Math.max(0, G.cx - G.Rpx), right = Math.min(W, G.cx + G.Rpx);
+  const top = Math.max(0, G.cy - G.Rpx), bottom = Math.min(H, G.cy + G.Rpx);
+  if (clipped && (right <= left || bottom <= top)) return { centerPpt: 0, worstPpt: 0, samples };
+  const centerX = clipped ? (left + right) / 2 : G.cx;
+  const centerY = clipped ? (top + bottom) / 2 : G.chartId === 1 ? G.y0 - G.S : G.cy;
+  const rawCenter = sampleHyperbolicPptAt(centerX, centerY, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
+  const centerPpt = (rawCenter ?? (clipped ? 0 : texDisc * 2 * G.originScale)) * dpr;
   const centerFlow = flow?.ppt;
 
-  const flatRim = G.chartId === 1 || G.chartId === BAND_ID, yTop = 4, yBot = G.chartId === BAND_ID ? H - 4 : G.chartId === 1 ? Math.max(8, Math.min(H - 4, G.y0 - 4)) : 0;
+  const yTop = 4, yBot = G.chartId === BAND_ID ? H - 4 : G.chartId === 1 ? Math.max(8, Math.min(H - 4, G.y0 - 4)) : 0;
   for (let iy = 0; iy < gridN; iy++) {
     for (let ix = 0; ix < gridN; ix++) {
       let sx, sy;
       if (flatRim) {
         sy = yTop + ((yBot - yTop) * iy) / (gridN - 1);
         sx = 8 + ((W - 16) * ix) / (gridN - 1);
+      } else if (clipped) {
+        sx = left + (right - left) * (ix + 0.5) / gridN;
+        sy = top + (bottom - top) * (iy + 0.5) / gridN;
       } else {
         const uy = -0.88 + (1.76 * iy) / (gridN - 1), ux = -0.88 + (1.76 * ix) / (gridN - 1);
         if (ux * ux + uy * uy >= 0.92) continue;
