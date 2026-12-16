@@ -54,20 +54,20 @@ figcaption,.data{padding:10px 9px}.name{font-size:15px}.sub{font-size:12px}.data
 <main>
 <header><a href="../../">Orbiflow</a><span>Rendering notes &nbsp; / &nbsp; 16 Dec 2026</span></header>
 <h1>Why the rendering of *2223 changed</h1>
-<p class="lead">At <strong>12:46 p.m. Pacific</strong>, Orbiflow began applying all 48 colour and timing combinations in the saved Jets link. The old view had shown plain Jets behind a warning. <a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Open the earlier look</a> with the same camera and Orbit 3.</p>
+<p class="lead">At <strong>12:46 p.m. Pacific</strong>, Orbiflow began applying all 48 colour and timing combinations in the saved Jets link. The old view had shown plain Jets behind a warning. <a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;play=1">Open the earlier look</a> with the original camera path.</p>
 <section class="gallery" id="replay" aria-label="Compare matched frames">
 <div class="pair">
 <figure>
 <figcaption><div class="name">Before · plain Jets</div><div class="sub">4 jets · 4 dye wells</div></figcaption>
 <div class="shot"><div class="crop"><img alt="Repeated broad plumes in several colours in the old flow" src="before.webp" width="4000" height="3000"></div></div>
 <div class="data"><div class="linebar"><i id="aBar" style="width:38.379%"></i></div><span class="val" id="a">38.4% bright</span></div>
-<a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1" class="open">Earlier look ↗</a>
+<a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;play=1" class="open">Earlier look ↗</a>
 </figure>
 <figure>
 <figcaption><div class="name">After · Time + Color</div><div class="sub">192 jets · 44 dye wells</div></figcaption>
 <div class="shot"><div class="crop"><img alt="Smaller plumes in pink, blue, yellow and green in the 48-copy flow" src="after.webp" width="4000" height="3000"></div></div>
 <div class="data"><div class="linebar"><i id="bBar" style="width:17.499%"></i></div><span class="val" id="b">17.5% bright</span></div>
-<a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_p4.1032.0213.2310_t2.1.1.0&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1" class="open">Saved link ↗</a>
+<a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_p4.1032.0213.2310_t2.1.1.0&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;play=1" class="open">12:46 view ↗</a>
 </figure>
 </div>
 <div class="transport">
@@ -76,18 +76,22 @@ figcaption,.data{padding:10px 9px}.name{font-size:15px}.sub{font-size:12px}.data
 <button id="zoom" type="button" aria-pressed="false">Enlarge centres</button>
 </div>
 </section>
-<p class="note">Drag the time slider to compare 12 matched frames. Both views use the same starting pose and speed. The bars show how much of the inner disc has bright colour.</p>
+<p class="note">Drag the time slider to compare 12 matched frames. Both views follow the same Auto path from the saved starting position. The bars show how much of the inner disc has bright colour.</p>
 <article>
 <section><h2>More jets, less bright area</h2>
 <p>The saved link asks Orbiflow to rearrange four colours in 24 ways. An independent half-period shift doubles that to 48. The earlier cutoff was 24, so Orbiflow kept the settings in the address, displayed the warning and <strong>ignored the whole assignment</strong>. It drew four jets on the base surface and repeated them across the disc.</p>
 <p>The larger simulation now includes 48 versions of each of those four sources. The shifted copies fire three seconds apart in a six-second cycle. Many plumes change colour and intensity at different times. You can see it in the centre, where broad, repeating shapes give way to smaller curls.</p>
 <p><strong>Bright colour covered less area in every frame we sampled.</strong> At two seconds it fell from 36.8% to 13.4%. At six seconds it fell from 34.4% to 18.0%. This measures the first cycle. The saved address does not preserve a moment in the moving fluid.</p>
 </section>
+<section><h2>A second change at 1:23 p.m.</h2>
+<p>A later <a href="https://github.com/yaroslavvb/orbiflow/commit/b26d6030">Play update</a> changed the camera path. The saved link calls for <code>orbit.3</code>. Earlier builds could not find the threefold corner on this surface, so the camera followed the automatic path. It now turns around that corner. This happened after the original report.</p>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_p4.1032.0213.2310_t2.1.1.0&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Open the saved link as it runs today</a> to see the full assignment with Orbit 3. The two buttons above use Auto to isolate the change in the flow.</p>
+</section>
 <section><h2>Which view to keep</h2>
 <ul class="links">
-<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Original appearance ↗</a><span>Remove the entire <code>tc</code> setting. This matched all 12 frames of the old fallback.</span></li>
-<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_c2.0.0.1&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Two colours ↗</a><span>Blue and orange, with eight jets. Keeps the same Orbit 3 camera for comparison.</span></li>
-<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_p4.1032.0213.2310&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Four colours, one phase ↗</a><span>Remove just the time shift. This still uses 24 copies and 96 jets.</span></li>
+<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;play=1">Original appearance ↗</a><span>Remove <code>tc</code> and <code>dir</code> to recover plain Jets and the Auto path. All 12 frames matched.</span></li>
+<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_c2.0.0.1&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Two colours ↗</a><span>Blue and orange, with eight jets. Uses the current Orbit 3 path.</span></li>
+<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_p4.1032.0213.2310&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Four colours, one phase ↗</a><span>Keep Orbit 3 and remove just the time shift. This uses 24 copies and 96 jets.</span></li>
 </ul>
 </section>
 <section><h2>What else changed?</h2>
@@ -96,7 +100,7 @@ figcaption,.data{padding:10px 9px}.name{font-size:15px}.sub{font-size:12px}.data
 </section>
 <details><summary>How the comparison was made</summary>
 <p>We ran the archived app builds in Chromium on an M5, in dark mode with Glow Jets, at 1,705 × 1,082 CSS pixels and a 2× pixel ratio. A fixed 60 Hz clock advanced each version from a fresh load. These are reconstructed frames, so a different screen, load time or simulation history can change what you see.</p>
-<p>Opening the same address in builds <code>2051117</code> (10:15 a.m.), <code>09faf03</code> (11:26 a.m.) and <code>2c725a2</code> (12:31 p.m.) produced matching images at two and six seconds. We compared every byte of the 3,410 × 2,164 RGBA buffer before compressing the illustrations. Build <code>0781de7</code> with no assignment matched <code>2c725a2</code> with the saved assignment at half-second intervals from 0.5 to 6 seconds.</p>
+<p>Opening the same address in builds <code>2051117</code> (10:15 a.m.), <code>09faf03</code> (11:26 a.m.) and <code>2c725a2</code> (12:31 p.m.) produced matching images at two and six seconds. We compared every byte of the 3,410 × 2,164 RGBA buffer before compressing the illustrations. Build <code>0781de7</code> with no assignment matched <code>2c725a2</code> with the saved assignment at half-second intervals from 0.5 to 6 seconds. After the camera update we repeated both comparisons with Auto selected and matched all 12 frames on each side.</p>
 <p>Each percentage counts pixels where at least one red, green or blue channel reaches 128 out of 255. The sample is a circle centred on the disc with a diameter of 90% of the picture height, excluding the rim. The centre is at (1,345, 1,082) in the full buffer, offset to leave room for the controls. These percentages describe colour coverage. Which version looks better is a matter of taste.</p>
 </details>
 </article>

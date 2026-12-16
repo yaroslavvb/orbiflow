@@ -300,10 +300,48 @@ test('a resize, later work and episode totals cannot identify what stalled a fra
 
 test('unsupported and unstarted GPU timers remain missing while measured zero survives', () => {
   for (const sample of [{ gpuMs: null }, { gpuMs: 0, gpuSampleSeq: 0 }, { gpuMs: 0, timerSupported: false },
+    { gpuMs: 30, gpuSampleOverWall: true },
     { gpuMs: 8, source: 'gl3', gpuSampleSource: 'chain-gl' }]) {
     const [ev] = batch([{ gpuQueueMs: 40 }], [], sample).skipEvents;
     assert.equal(ev.gpuMs, undefined);
     assert.equal(ev.gpuMsSource, undefined);
   }
   assert.equal(batch([{}], [], { gpuSampleSeq: 1, gpuMs: 0 }).skipEvents[0].gpuMs, 0);
+});
+
+test('timers longer than wall time never cost a skip and skipped query IDs break a run', t => {
+  t.mock.method(loop, 'later', () => {});
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  const m = pageMeter(), sync = m.syncMon;
+  let now = 0;
+  function send(id, extra = {}) {
+    for (let i = 0; i < 12; i++) {
+      now += 1000 / 60;
+      sync.clock(now); sync.handed(now, 0.4); sync.frame('pattern', now, 60, 1);
+    }
+    m.noteGpuMetrics({ source: 'fluid-gl', gpuSampleSeq: id, gpuSampleQueryId: id,
+      gpuSampleFrame: 2 * id, gpuMs: 19, ...extra }, now);
+  }
+  send(1);
+  send(3); // The middle result was not observed by the live meter.
+  assert.equal(sync.skips(), 0);
+  send(4, { gpuSampleOverWall: true, gpuMs: 30 });
+  send(5);
+  assert.equal(sync.skips(), 0);
+  send(6);
+  assert.equal(sync.skips(), 1, 'two consecutive valid readings on a sparse timer');
+  send(7, { gpuSampleOverWall: true, gpuMs: 30, gpuInFlight: 2,
+    gpuQueueMs: 40, gpuFenceSeq: 2, gpuOldestFenceSeq: 1 });
+  assert.equal(sync.skips(), 2);
+  assert.equal(sync.lastEvent().gpuQueueMs, 40);
+});
+
+test('a short CPU frame and an impossible GPU duration cannot identify the cause of a hold', () => {
+  const hold = { kinds: ['held'], shownMs: 21, jsMs: 2 };
+  const impossible = { gpuMs: 30, gpuSampleOverWall: true };
+  const { skipEvents, skipBreakdown } = batch([hold, { ...hold, ...impossible }, hold],
+    [impossible, {}, { gpuMs: 27, gpuSampleOverWall: false }]);
+  assert.equal(skipBreakdown.unknown, 2);
+  assert.equal(skipBreakdown.gpuBackpressure, 1);
+  assert.deepEqual(skipEvents.map(e => e.gpuMs), [undefined, undefined, 27]);
 });

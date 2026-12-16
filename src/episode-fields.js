@@ -113,7 +113,7 @@ export function createGpuEpisode() {
   const gpuSamples = new Float64Array(GPU_SAMPLE_CAP), gpuScratch = new Float64Array(GPU_SAMPLE_CAP);
   let gpuCount = 0, gpuHead = 0, gpuTotalSamples = 0, gpuMax = null, gpuP95Hint = null;
   let gpuQueueMsMax = null, gpuQueueSamples = 0, gpuInFlightMax = 0, gpuSource = '', gpuSourceKey = '';
-  let gpuLateResults = 0, gpuMissingResults = 0, gpuDisjointCount = 0, gpuTimedOutResults = 0;
+  let gpuOverWallResults = null, gpuLateResults = 0, gpuMissingResults = 0, gpuDisjointCount = 0, gpuTimedOutResults = 0;
   let lifetimeGpuMsMax = null, lifetimeGpuQueueMsMax = null;
   const card = resetCard();
   let hasGpuSample = false, timerSupported = false;
@@ -170,7 +170,10 @@ export function createGpuEpisode() {
           const fromPriorWindow = Number.isFinite(s.sourceFrame) && s.sourceFrame > 0 && cur.startFrameSeq > 0 && s.sourceFrame <= cur.startFrameSeq;
           const fromOtherSource = Boolean(s.source && gm.source && String(s.source) !== String(gm.source));
           if (fromPriorWindow || fromOtherSource) gpuLateResults += 1;
-          else recordGpuTimerSample(Number(s.ms));
+          else {
+            if (typeof s.overWall === 'boolean') gpuOverWallResults = (gpuOverWallResults ?? 0) + Number(s.overWall);
+            recordGpuTimerSample(Number(s.ms));
+          }
         }
       }
     } else if (Number.isFinite(gm.gpuSampleSeq) && gm.gpuSampleSeq > cur.lastSampleSeq) {
@@ -289,6 +292,7 @@ export function createGpuEpisode() {
       ...(hasQueueWindow ? { gpuQueueMsMax: gpuQueueMsMax !== null ? round2(gpuQueueMsMax) : 0, gpuInFlightMax: Math.round(gpuInFlightMax) } : {}),
       ...(lifetimeGpuMsMax !== null ? { lifetimeGpuMsMax: round2(lifetimeGpuMsMax) } : {}),
       ...(lifetimeGpuQueueMsMax !== null ? { lifetimeGpuQueueMsMax: round2(lifetimeGpuQueueMsMax) } : {}),
+      ...(gpuOverWallResults !== null ? { gpuOverWallResults } : {}),
       ...(gpuLateResults > 0 ? { gpuLateResults } : {}),
       ...(gpuMissingResults > 0 ? { gpuMissingResults } : {}),
       ...(gpuDisjointCount > 0 ? { gpuDisjointCount } : {}),
@@ -329,6 +333,7 @@ export function createGpuEpisode() {
     advanceGpuEpisodeBoundary();
     gpuCount = gpuHead = gpuTotalSamples = gpuQueueSamples = gpuInFlightMax = 0;
     gpuMax = gpuP95Hint = gpuQueueMsMax = null;
+    gpuOverWallResults = null;
     gpuLateResults = gpuMissingResults = gpuDisjointCount = gpuTimedOutResults = 0;
     lifetimeGpuMsMax = lifetimeGpuQueueMsMax = null;
     gpuSource = ''; gpuSourceKey = '';

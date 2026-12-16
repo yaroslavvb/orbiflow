@@ -704,6 +704,12 @@ export function gpuTimerMs(gm) {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
+// Keep raw readings for episode statistics, but do not cite a duration
+// that exceeds the query's entire lifetime as evidence for a screen hold.
+export function gpuSkipTimerMs(gm) {
+  return gm?.gpuSampleOverWall ? undefined : gpuTimerMs(gm);
+}
+
 function firstBool(sources, keys) {
   for (const src of sources) {
     if (!src) continue;
@@ -799,10 +805,10 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     const jsMs = firstFinite(ev.jsMs, evCtx?.jsMs);
     const stageRaw = ev.stage || evCtx?.stage || '';
     const stage = stageRaw ? String(stageRaw).slice(0, 48) : '';
-    const eventMs = gpuTimerMs(ev);
+    const eventMs = gpuSkipTimerMs(ev);
     // A snapshot taken when closing the episode can be seconds later.
     // Preserve its provenance and never use it to explain an earlier hold.
-    const gpuMs = eventMs ?? gpuTimerMs(evCtx || fallbackGpu);
+    const gpuMs = eventMs ?? gpuSkipTimerMs(evCtx || fallbackGpu);
     const gpuMsSource = eventMs !== undefined ? 'event' : evCtx ? 'frame' : 'snapshot';
     const queueMs = firstFinite(ev.gpuQueueMs);
     const fboPasses = firstFinite(ev.fboPasses, evCtx?.fboPasses);

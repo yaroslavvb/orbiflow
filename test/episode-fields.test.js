@@ -128,3 +128,25 @@ test('mixed cards preserve field reads and output after each frame, even for mis
     sample(card, i >= 100);
   }
 });
+
+test('GPU results longer than wall time remain in the raw episode and are counted separately', () => {
+  const e = createGpuEpisode(), ring = [
+    { seq: 1, sourceFrame: 1, ms: 28, overWall: true },
+    { seq: 2, sourceFrame: 2, ms: 4, overWall: false },
+  ];
+  const gm = { source: 'fluid-gl', gpuGeneration: 1, gpuFrameSeq: 2,
+    gpuSampleSeq: 2, _readSamplesSince: seq => ring.filter(s => s.seq > seq) };
+  e.sample(gm);
+  e.sample(gm);
+  assert.equal(e.summary().gpuOverWallResults, 1);
+  assert.equal(e.summary().gpuMsMax, 28);
+  assert.equal(e.summary().gpuTimerSamples, 2);
+  e.reset();
+  ring.push({ seq: 3, sourceFrame: 2, ms: 30, overWall: true });
+  e.sample({ ...gm, gpuFrameSeq: 3, gpuSampleSeq: 3 });
+  assert.equal(e.summary().gpuLateResults, 1);
+  assert.equal(e.summary().gpuOverWallResults, undefined);
+  ring.push({ seq: 4, sourceFrame: 3, ms: 5, overWall: false });
+  e.sample({ ...gm, gpuFrameSeq: 4, gpuSampleSeq: 4 });
+  assert.equal(e.summary().gpuOverWallResults, 0);
+});

@@ -98,6 +98,7 @@ export function createGpuFrameMonitor(targetGl, {
   let gl = null, timerExt = null;
   const queries = new Array(qSize).fill(null), queryInFlight = new Array(qSize).fill(false);
   const queryIssuedFrame = new Int32Array(qSize), queryIssuedAt = new Float64Array(qSize);
+  const queryWallStart = new Float64Array(qSize);
   const queryIssuedGen = new Int32Array(qSize), queryIssuedId = new Int32Array(qSize);
   const queryIssuedSource = new Array(qSize).fill('');
   let queryWriteIdx = 0, queryActive = false, activeQuerySlot = -1;
@@ -107,6 +108,7 @@ export function createGpuFrameMonitor(targetGl, {
   let generation = 0, frameSeq = 0, queryIssueSeq = 0;
   let msCount = 0, msHead = 0, lastGpuMs = 0, lastGpuMsP95 = 0, lastGpuMsMax = 0, gpuSampleSeq = 0, movingQueryTick = 0;
   let lastSampleFrame = 0, lastSampleSource = '', lastSampleIssuedAt = 0;
+  let lastSampleQueryId = 0, lastSampleOverWall = false;
   let missingResultCount = 0, disjointCount = 0, timedOutResultCount = 0;
   let depth = 0, frameDrew = false, frameCountersActive = false, frameInFlight = 0, frameQueueMs = 0, renderW = 0, renderH = 0;
   let gpuBoundFbo = null, frameFboPasses = 0, frameDrawCalls = 0, frameCompiles = 0, frameFboAllocs = 0;
@@ -236,6 +238,12 @@ export function createGpuFrameMonitor(targetGl, {
       if (Number.isFinite(ns) && ns >= 0) {
         const ms = ns * 1e-6;
         if (ms <= 5000) {
+          // Use a single wall clock around the actual calls. A supplied
+          // frame time can be from an earlier refresh. Leave 1 ms for clock
+          // rounding. Keep raw GPU timings, even those that cannot be a
+          // duration for this draw (e.g. a 30 ms result returned in 16 ms).
+          const wallMs = now() - queryWallStart[i];
+          const overWall = wallMs >= 0 && ms > wallMs + 1;
           // Results arrive out of order, including within a single poll
           // when the ring wraps. Keep every reading for episode statistics.
           // Only the most recent draw can replace the live reading.
@@ -245,10 +253,12 @@ export function createGpuFrameMonitor(targetGl, {
             lastSampleFrame = sourceFrame;
             lastSampleSource = sampleSource;
             lastSampleIssuedAt = queryIssuedAt[i];
+            lastSampleOverWall = overWall;
+            lastSampleQueryId = queryIssuedId[i];
           }
           sampleLog.push({
             seq: ++gpuSampleSeq, queryId: queryIssuedId[i], sourceFrame,
-            issuedAt: queryIssuedAt[i], completedAt: tNow, source: sampleSource, generation, ms,
+            issuedAt: queryIssuedAt[i], completedAt: tNow, source: sampleSource, generation, ms, overWall,
           });
           if (sampleLog.length > hSize) sampleLog.shift();
           msRing[msHead] = ms; msHead = (msHead + 1) % hSize;
@@ -290,6 +300,7 @@ export function createGpuFrameMonitor(targetGl, {
     m.lifetimeGpuMsMax = +lastGpuMsMax.toFixed(3);
     m.gpuSampleSeq = gpuSampleSeq; m.gpuSampleFrame = lastSampleFrame; m.gpuSampleSource = lastSampleSource;
     m.gpuSampleIssuedAt = lastSampleIssuedAt;
+    m.gpuSampleOverWall = lastSampleOverWall; m.gpuSampleQueryId = lastSampleQueryId;
     m.gpuInFlight = frameInFlight;
     m.gpuQueueMs = +frameQueueMs.toFixed(2); m.gpuQueueMsMax = +fst.queueMsMax.toFixed(2);
     m.lifetimeGpuQueueMsMax = +fst.queueMsMax.toFixed(2);
@@ -315,6 +326,7 @@ export function createGpuFrameMonitor(targetGl, {
     if (!gl || !timerExt || queryActive || queryInFlight[queryWriteIdx] || !queries[queryWriteIdx]) return false;
     const meta = typeof getMeta === 'function' ? getMeta() : null;
     try {
+      queryWallStart[queryWriteIdx] = now();
       gl.beginQuery(timerExt.TIME_ELAPSED_EXT, queries[queryWriteIdx]);
       queryActive = true;
       activeQuerySlot = queryWriteIdx;
@@ -405,6 +417,7 @@ export function createGpuFrameMonitor(targetGl, {
     queryInFlight.fill(false); sampleLog.length = 0;
     msCount = 0; msHead = 0; lastGpuMs = 0; lastGpuMsP95 = 0; lastGpuMsMax = 0; gpuSampleSeq = 0;
     lastSampleFrame = 0; lastSampleSource = ''; lastSampleIssuedAt = 0;
+    lastSampleQueryId = 0; lastSampleOverWall = false;
     missingResultCount = 0; disjointCount = 0; timedOutResultCount = 0;
     frameInFlight = 0; frameQueueMs = 0; frameFboPasses = 0; frameDrawCalls = 0; frameCompiles = 0; frameFboAllocs = 0;
     fence.reset(); syncScratch(false);

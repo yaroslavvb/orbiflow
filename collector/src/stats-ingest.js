@@ -1403,6 +1403,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
   const gmSource = gmRaw && gmRaw.source ? sanitizeStr(gmRaw.source, 24) : '';
   const hasTimerSupported = !!(gmRaw && gmRaw.timerSupported !== undefined && gmRaw.timerSupported !== null);
   const gmTimerOff = hasTimerSupported && !gmRaw.timerSupported;
+  const gpuOverWallResults = clampInt(gmRaw?.gpuOverWallResults, 0, 100000, NaN);
   const cleanGpuMetrics = gmRaw ? {
     ...(gmSource ? { source: gmSource } : {}),
     ...(hasTimerSupported ? { timerSupported: !!gmRaw.timerSupported } : {}),
@@ -1429,6 +1430,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
     renderH: clampInt(gmRaw.renderH ?? 0, 0, 32768, 0),
     ...(gmRaw.lateSamples !== undefined && Number.isFinite(Number(gmRaw.lateSamples)) ? { lateSamples: clampInt(gmRaw.lateSamples, 0, 100000, 0) } : {}),
     ...(gmRaw.gpuLateResults !== undefined && Number.isFinite(Number(gmRaw.gpuLateResults)) ? { gpuLateResults: clampInt(gmRaw.gpuLateResults, 0, 100000, 0) } : {}),
+    ...(Number.isFinite(gpuOverWallResults) ? { gpuOverWallResults } : {}),
     ...(gmRaw.missingSamples !== undefined && Number.isFinite(Number(gmRaw.missingSamples)) ? { missingSamples: clampInt(gmRaw.missingSamples, 0, 100000, 0) } : {}),
     ...(gmRaw.missingResultCount !== undefined && Number.isFinite(Number(gmRaw.missingResultCount)) ? { missingResultCount: clampInt(gmRaw.missingResultCount, 0, 100000, 0) } : {}),
     ...(gmRaw.disjointCount !== undefined && Number.isFinite(Number(gmRaw.disjointCount)) ? { disjointCount: clampInt(gmRaw.disjointCount, 0, 100000, 0) } : {}),

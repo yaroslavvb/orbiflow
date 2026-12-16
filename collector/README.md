@@ -414,6 +414,11 @@ without a count retain their numeric timer readings. Queue measurements
 and in-flight counts remain independent. The agent brief marks high CPU
 pressure on slow recordings with zero skips as well as on skipped frames.
 
+The optional `gpuMetrics.gpuOverWallResults` counts GPU timer readings that
+exceeded the elapsed time from starting the query to reading its result
+by more than 1 ms. The page keeps these readings in the timer statistics
+and excludes them when estimating skips. A missing count is unknown.
+
 The list, inspector and Markdown label GPU estimates. In JSON, `gpuEstimatedSkips` is
 the number of skips attributed to the GPU in both `causes` and `skipBreakdown`. Each
 breakdown must account for every skip. When every skip qualifies, `gpuAttributedOnly`

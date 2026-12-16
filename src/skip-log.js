@@ -13,7 +13,7 @@ import {
   episodeProducer, eligibleForCollector,
   round1, round2, round3, round1OrNull, round2OrNull, shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, formatSwipeEntry, formatTierEventEntry,
-  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch, gpuTimerMs,
+  createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch, gpuSkipTimerMs,
   formatAnomaliesBatch, resolutionWindow, formatFidelityAndDiagnostics, summarizeSkipReports, limitWheelPaths,
 } from './skip-log-format.js';
 import { createTelemetryTransport, createGestureCaptureController, quietTimer } from './skip-log-capture.js';
@@ -1700,7 +1700,7 @@ export function createSkipLogger(deps = {}) {
       if (events.length > 0 && skipContextMap.size < SKIP_CONTEXTS) {
         const ctxSnapshot = {
           phase: fp?.phase ? String(fp.phase) : '', jsMs: Number.isFinite(Number(fp?.jsMs)) ? Number(fp.jsMs) : undefined,
-          stage: fp?.stage ? String(fp.stage) : '', gpuMs: gpuTimerMs(gm),
+          stage: fp?.stage ? String(fp.stage) : '', gpuMs: gpuSkipTimerMs(gm),
           fboPasses: Number.isFinite(Number(gm?.fboPasses)) ? Number(gm.fboPasses) : undefined,
           // Work between two skips may belong to any intervening frame.
           compiled: gm?.compiledThisFrame != null ? !!gm.compiledThisFrame : undefined,

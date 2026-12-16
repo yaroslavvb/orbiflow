@@ -636,7 +636,7 @@ export function createPageMeter(deps) {
     if (Number.isFinite(gm.gpuFrameSeq)) cur.frame = gm.gpuFrameSeq;
     if (!cur.timer || restarted || gen !== cur.generation || (gen === null && gm.gpuSampleSeq < cur.sample)) {
       cur.sample = 0;
-      cur.timer = { frame: 0, overrunRun: 0 };
+      cur.timer = { frame: 0, queryId: 0, overrunRun: 0 };
     }
     if (restarted || fenceGen !== cur.fenceGen || (fenceGen === null && gm.gpuFenceSeq < cur.fence)) {
       cur.fence = 0;
@@ -656,7 +656,13 @@ export function createPageMeter(deps) {
       const frame = gm.gpuSampleFrame;
       if (ms !== undefined && (!(frame > 0) || frame > cur.timer.frame)) {
         if (frame > 0) cur.timer.frame = frame;
-        if (syncMon.noteGpuOverrun(now, ms, budgetMs, cur.timer, gm.gpuSampleIssuedAt)) added = true;
+        // The latest of several results may have skipped a fast reading.
+        // Issued queries are consecutive even when draws are sampled sparsely.
+        const id = gm.gpuSampleQueryId;
+        if (id > 0 && id !== cur.timer.queryId + 1) cur.timer.overrunRun = 0;
+        cur.timer.queryId = id || 0;
+        if (gm.gpuSampleOverWall || ms === 0) cur.timer.overrunRun = 0;
+        else if (syncMon.noteGpuOverrun(now, ms, budgetMs, cur.timer, gm.gpuSampleIssuedAt)) added = true;
       }
     }
     if (Number.isFinite(gm.gpuFenceSeq) && gm.gpuFenceSeq > cur.fence) {

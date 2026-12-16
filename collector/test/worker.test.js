@@ -3420,6 +3420,37 @@ test('GPU hotspots open the episode behind the larger of queue delay and p95, pr
   assert.match(await brief(7), /no timer samples.*queueMax=5 ms/);
 });
 
+test('gpuOverWallResults survives ingestion alongside the raw timer and independent queue readings', async () => {
+  const { worker, env, now } = makeTestEnv();
+  const gpuMetrics = { gpuTimerSamples: 8, gpuOverWallResults: 2, gpuMsMax: 35.6, gpuQueueMsMax: 4.4 };
+  const episode = JSON.parse(visitor(now, 1));
+  const res = await callApi(worker, env, '/api/ingest', {
+    method: 'POST', body: JSON.stringify({ ...episode, diagnostics: { gpuMetrics } }),
+  });
+  const { ids } = await res.json();
+  const detail = await (await callApi(worker, env, '/api/episodes/' + ids[0])).json();
+  assert.equal(detail.skips, episode.skips);
+  for (const [key, value] of Object.entries(gpuMetrics)) {
+    assert.equal(detail.gpuMetrics[key], value, key);
+    assert.equal(detail.diagnostics.gpuMetrics[key], value, key);
+  }
+});
+
+test('gpuOverWallResults preserves zero, bounds counts and omits unavailable readings', async () => {
+  const { worker, env, now } = makeTestEnv();
+  const cases = [[0, 0], [200000, 100000], [undefined], [null], [true], ['bad']];
+  const episodes = cases.map(([gpuOverWallResults], i) => ({
+    ...JSON.parse(visitor(now - i, i)), gpuMetrics: { gpuOverWallResults },
+  }));
+  const res = await callApi(worker, env, '/api/ingest', { method: 'POST', body: JSON.stringify({ episodes }) });
+  const { ids } = await res.json();
+  assert.equal(ids.length, cases.length);
+  for (const [i, id] of ids.entries()) {
+    const detail = await (await callApi(worker, env, '/api/episodes/' + id)).json();
+    assert.equal(detail.gpuMetrics.gpuOverWallResults, cases[i][1]);
+  }
+});
+
 test('gpuQueueMsMax, gpuInFlightMax, gpuMetrics.source, and ui focus/hidden/idleSleep preserve SQL/JS parity and surface in reports', async () => {
   const now = 1796700000000;
   const { sqlite, worker, env } = makeTestEnv(now);

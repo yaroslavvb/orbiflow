@@ -555,3 +555,30 @@ test('createGpuFrameMonitor fluid-gl mode: beginGpuFrameCounters + split step/re
   assert.equal(snap2.fboPasses, 0);
   mon.dispose();
 });
+
+test('over-wall GPU readings use actual query calls, independent of supplied frame times', () => {
+  let clock = 100;
+  const gl = makeMockGl();
+  const mon = createGpuFrameMonitor(gl, { now: () => clock, everyNthMoving: 1 });
+  const get = gl.getQueryParameter;
+  gl.getQueryParameter = (q, param) => {
+    if (param === gl.QUERY_RESULT) clock += 2;
+    return get(q, param);
+  };
+  for (const [ms, over] of [[30, true], [17, false], [16, false], [18, true]]) {
+    mon.beginFrame(true, clock - 20);
+    mon.endFrame(true, clock);
+    gl._completeAllQueries(ms * 1e6);
+    clock += 14;
+    mon.poll(clock);
+    const gm = mon.snapshot();
+    assert.equal(gm.gpuMs, ms);
+    assert.equal(gm.gpuSampleOverWall, over);
+    const [s] = gm._readSamplesSince(gm.gpuSampleSeq - 1);
+    assert.equal(s.overWall, over);
+    assert.equal(s.queryId, gm.gpuSampleQueryId);
+  }
+  mon.reset();
+  assert.equal(mon.snapshot().gpuSampleOverWall, false);
+  mon.dispose();
+});
