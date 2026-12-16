@@ -31,6 +31,8 @@ import {
   LINE_STRIP_SEGS, LINE_STRIP_VERTS, renderSceneContent,
 } from './chain-gl-layers.js';
 
+import { perf } from './perf.js';
+
 const NONE = Object.freeze([]);
 const EMPTY_SET = new Set();
 
@@ -58,17 +60,33 @@ export function createChainGL(overlayCanvas, opts = {}) {
   glCanvas.className = 'chain-gl';
   glCanvas.setAttribute('aria-hidden', 'true');
   glCanvas.style.visibility = 'hidden';
-  if (overlayCanvas.parentElement) overlayCanvas.parentElement.insertBefore(glCanvas, overlayCanvas);
 
+  const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && overlayCanvas instanceof HTMLCanvasElement;
   let gl = null;
-  try {
-    gl = glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false });
-  } catch {
-    gl = null;
-  }
-  if (!gl) {
-    glCanvas.remove();
-    return null;
+  let inited = false, failed = false;
+  let canUse = false;
+  if (!isDomCanvas) {
+    if (overlayCanvas.parentElement) overlayCanvas.parentElement.insertBefore(glCanvas, overlayCanvas);
+    try {
+      gl = glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false });
+    } catch {
+      gl = null;
+    }
+    if (!gl) {
+      glCanvas.remove();
+      return null;
+    }
+    canUse = true;
+  } else {
+    // Lightweight capability probe: reuse #c3's bare WebGL2 context when present so blocked WebGL2 is detected
+    // without allocating any programs, textures, or FBOs on boot.
+    const c3 = typeof document.getElementById === 'function' ? document.getElementById('c3') : null;
+    if (c3 && typeof c3.getContext === 'function') {
+      canUse = !!c3.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+    } else {
+      canUse = typeof WebGL2RenderingContext === 'function';
+    }
+    if (!canUse) return null;
   }
 
   let lost = false, active = false, ready = false, programsWarmed = false;
@@ -306,12 +324,25 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return clockMs() - stepBeforeAt <= 6.5 * frameMs ? stepBeforePx : 0;
   };
 
-  const gpuTimer = createChainGpuTimer(gl, {
-    everyNthMoving: 4,
-    ringSize: 2,
-    getDims: () => ({ w: glCanvas.width || 0, h: glCanvas.height || 0 }),
-    getMeta: () => ({ dyeRes: lastSphereFaceSize || 0, shutTaps: lastBlurActive ? (lastBlurTaps || 0) : 0 }),
-  });
+  const gpuTimer = {
+    _real: null,
+    beginFrame(isMoving = false) { if (this._real) this._real.beginFrame(isMoving); },
+    endFrame() { if (this._real) this._real.endFrame(); },
+    getMetrics() { return this._real ? this._real.getMetrics() : null; },
+    resetTimer() { if (this._real) this._real.resetTimer(); },
+    onContextLost() { if (this._real) this._real.onContextLost(); },
+  };
+  const initGpuTimer = () => {
+    if (!gpuTimer._real && gl) {
+      gpuTimer._real = createChainGpuTimer(gl, {
+        everyNthMoving: 4,
+        ringSize: 2,
+        getDims: () => ({ w: glCanvas.width || 0, h: glCanvas.height || 0 }),
+        getMeta: () => ({ dyeRes: lastSphereFaceSize || 0, shutTaps: lastBlurActive ? (lastBlurTaps || 0) : 0 }),
+      });
+    }
+  };
+  if (gl) initGpuTimer();
 
   function resetBlurMeta() {
     noteRest();
@@ -1112,29 +1143,79 @@ export function createChainGL(overlayCanvas, opts = {}) {
     programsWarmed = true;
   }
 
-  try {
-    initResources();
-  } catch {
-    glCanvas.remove();
-    return null;
+  function ensureFlowBlur() {
+    if (!ready || lost || !gl) return null;
+    if (!flowBlur) {
+      flowBlur = createFlowBlurPass(gl);
+      if (flowBlur && lastPreparedW >= 2 && lastPreparedH >= 2) {
+        const tier0Cap = tier0BlurCapOf(lastPreparedW, lastPreparedH);
+        if (flowBlur.prepareTiers) flowBlur.prepareTiers(lastPreparedW, lastPreparedH, blurScales, Math.round(tier0Cap * Math.max(1, lastPreparedW, lastPreparedH)));
+      }
+    }
+    return flowBlur;
   }
 
-  glCanvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    cancelAsyncJobs();
-    lost = true; ready = false; active = false;
-    srgbLinSlot = null;
-    clearAnchor();
-    resetPixelProbe();
-    gpuTimer.onContextLost();
-    glCanvas.style.visibility = 'hidden';
-  });
-  glCanvas.addEventListener('webglcontextrestored', () => {
-    lost = false;
-    resetPixelProbe();
-    gpuTimer.resetTimer();
-    try { initResources(); } catch { ready = false; }
-  });
+  let listenersBound = false;
+  function bindContextListeners() {
+    if (listenersBound) return;
+    listenersBound = true;
+    glCanvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      cancelAsyncJobs();
+      lost = true; ready = false; active = false;
+      srgbLinSlot = null;
+      clearAnchor();
+      resetPixelProbe();
+      gpuTimer.onContextLost();
+      glCanvas.style.visibility = 'hidden';
+    });
+    glCanvas.addEventListener('webglcontextrestored', () => {
+      lost = false;
+      resetPixelProbe();
+      gpuTimer.resetTimer();
+      try { initResources(); } catch { ready = false; }
+    });
+  }
+
+  function ensureReady() {
+    if (ready && !lost) return true;
+    if (failed || lost) return false;
+    if (inited) return !failed && !lost;
+    inited = true;
+    if (!gl) {
+      if (overlayCanvas.parentElement && !glCanvas.parentElement) {
+        overlayCanvas.parentElement.insertBefore(glCanvas, overlayCanvas);
+      }
+      try {
+        gl = glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false });
+      } catch {
+        gl = null;
+      }
+      if (!gl) {
+        glCanvas.remove();
+        failed = true; canUse = false;
+        return false;
+      }
+      layerCtx.gl = gl;
+      initGpuTimer();
+    }
+    bindContextListeners();
+    try {
+      perf.registerGl('chain', gl);
+    } catch { /* ignore */ }
+    try {
+      initResources();
+      return !failed && !lost;
+    } catch {
+      glCanvas.remove();
+      failed = true; canUse = false; ready = false;
+      return false;
+    }
+  }
+
+  if (!isDomCanvas) {
+    if (!ensureReady()) return null;
+  }
 
   function recycleStrip(slot) {
     if (!slot) return;
@@ -1796,23 +1877,31 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   return {
     canvas: glCanvas,
-    isReady: () => ready && !lost,
+    isReady: () => (inited ? (ready && !lost) : canUse),
+    isInitialized: () => inited && ready && !lost,
     isActive: () => active,
-    getGL: () => (ready && !lost ? gl : null),
-    getEmptyVao: () => (ready && !lost ? emptyVao : null),
+    peekGL: () => (inited && ready && !lost ? gl : null),
+    getGL: () => (ensureReady() ? gl : null),
+    getEmptyVao: () => (ensureReady() ? emptyVao : null),
     prewarmAll(wPx = 0, hPx = 0, dpr = poolDpr) {
-      if (!ready || lost) return false;
+      if (!ensureReady()) return false;
       if (!programsWarmed) prewarmPrograms();
       if (wPx >= 2 && hPx >= 2) ensureDrsPools(wPx, hPx, dpr);
       return true;
     },
     getBlurTarget(wPx, hPx, drsTier = 0, dpr = poolDpr) {
-      if (!ready || lost || !(wPx >= 2 && hPx >= 2)) return null;
+      if (!ensureReady() || !(wPx >= 2 && hPx >= 2)) return null;
       ensureDrsPools(wPx, hPx, dpr);
       return chartSlots[drsTier >= 2 ? 2 : drsTier >= 1 ? 1 : 0] || chartSlots[0] || null;
     },
-    renderToFbo,
-    applyBlurToFbo,
+    renderToFbo(targetFbo, width, height, opts = {}) {
+      if (!ensureReady()) return false;
+      return renderToFbo(targetFbo, width, height, opts);
+    },
+    applyBlurToFbo(srcTex, dstFbo, width, height, opts = {}) {
+      if (!ensureReady()) return false;
+      return applyBlurToFbo(srcTex, dstFbo, width, height, opts);
+    },
     blurInfo: () => ({
       preparedTaps,
       blurActive: lastBlurActive, blurTaps: lastBlurTaps, effectiveTaps: lastBlurEffectiveTaps,
@@ -1830,15 +1919,20 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (!want) {
         lastArgs = null; lastSphereArgs = null; lastSphereFaceSize = 0; lastSphereBaseFaceSize = 0; lastSpherePpt = 1.0;
         clearAnchor(); resetBlurMeta(); resetDrewMeta(true);
+        if (!inited && !active) return;
+      } else if (!ensureReady()) {
+        return;
       }
       if (active === want) return;
       active = want;
       glCanvas.style.visibility = want ? '' : 'hidden';
     },
-    hasSharpAnchor: () => !!(ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),
+    hasSharpAnchor: () => !!(inited && ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),
     invalidateSharpAnchor: clearAnchor,
-    reproject({ W, H, dpr, cx, cy, Rpx, chart = 'disc', uhpAngle = 0, zoom = 1, motion = null, reprojPsu = null }) {
-      if (!ready || lost || !sharpAnchorSlot || !sharpAnchorSlot.sharpTex || !sharpAnchorMeta || !reprojPsu || !W || !H) return false;
+    reproject(args) {
+      if (!inited || !ready || lost) return false;
+      const { W, H, dpr, cx, cy, Rpx, chart = 'disc', uhpAngle = 0, zoom = 1, motion = null, reprojPsu = null } = args || {};
+      if (!sharpAnchorSlot || !sharpAnchorSlot.sharpTex || !sharpAnchorMeta || !reprojPsu || !W || !H) return false;
       const meta = sharpAnchorMeta;
       if (meta.W !== W || meta.H !== H || meta.dpr !== dpr) return false;
       const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom);
@@ -1880,6 +1974,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       return true;
     },
     render(args) {
+      if (!ensureReady()) return false;
       lastSphereArgs = null; lastSphereFaceSize = 0; lastArgs = args;
       gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
       try { return drawFrame(args); } finally { gpuTimer.endFrame(); }
@@ -1887,7 +1982,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     renderSphere(args) {
       clearAnchor();
       noteRest();
-      if (!ready || lost || !flag('sphere.gl') || !args || !args.W || !args.H) return false;
+      if (!flag('sphere.gl') || !args || !args.W || !args.H || !ensureReady() || !ready || lost) return false;
       if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady });
       if (!spherePass) return false;
       const { W, H, dpr } = args;
@@ -1911,7 +2006,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       return true;
     },
     prepareMeshTarget(w, h, warm = null) {
-      if (!ready || lost || active || !(w >= 2 && h >= 2)) return;
+      if (active || !(w >= 2 && h >= 2) || !ensureReady()) return;
       const slot = meshSlot(w, h);
       if (!warm) {
         prepareMeshCopy(slot);
@@ -1926,7 +2021,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       }
     },
     prepare2DTargets(w, h, fullW = w, fullH = h, dpr = poolDpr, patSizes = null) {
-      if (!ready || lost) return;
+      if (!ensureReady()) return;
       if (fullW >= 2 && fullH >= 2) {
         ensureDrsPools(fullW, fullH, dpr);
         // (the copy of the picture that the shutter reads in linear light, 19 MB at the iPad's size: here, and not in the
@@ -1952,6 +2047,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       }
     },
     blurCanvas2D(args) {
+      if (!ensureReady()) return false;
       lastSphereFaceSize = 0;
       gpuTimer.beginFrame(Boolean(args && args.motion && args.motion.open > 0));
       try { return blurCanvas2D(args); } finally { gpuTimer.endFrame(); }
@@ -1960,15 +2056,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
     endGpuFrame: () => gpuTimer.endFrame(),
     getGpuMetrics: () => gpuTimer.getMetrics(),
     resetGpuMonitor: () => gpuTimer.resetTimer(),
-    warmSphereMarks: (args) => (spherePass && spherePass.warmMarks ? spherePass.warmMarks({ ...args, lowTier: lowTierNow() }) : false),
+    warmSphereMarks: (args) => (ensureReady() && spherePass && spherePass.warmMarks ? spherePass.warmMarks({ ...args, lowTier: lowTierNow() }) : false),
     warmSpherePass(args = {}) {
-      if (!ready || lost || !flag('sphere.gl')) return false;
+      if (!flag('sphere.gl') || !ensureReady() || !ready || lost) return false;
       if (!spherePass) spherePass = createSphereCubemapPass(gl, emptyVao, { asyncCompile, onReady: onShadersReady });
       if (!spherePass || !spherePass.warmPipelines) return false;
       return spherePass.warmPipelines({ ...args, lowTier: lowTierNow() });
     },
     /** The small targets the page reads its own picture by, made at rest and not in the first moving frame (1.6 ms). */
-    warmPixelProbe: () => ensurePixelProbe(),
+    warmPixelProbe: () => (ensureReady() ? ensurePixelProbe() : false),
     kickPixelProbe,
     pollPixelProbe,
     hasPixelProbePending: () => Boolean(probePending[0] || probePending[1]),
@@ -1977,7 +2073,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     noteSharpFrame: noteRest,
     clearDefaultFboDrawn: () => { drewDefaultFboThisFrame = false; },
     redraw() {
-      if (!active) return;
+      if (!active || !inited || !ready || lost) return;
       if (lastSphereArgs && spherePass) {
         if (spherePass.render({ ...lastSphereArgs, motion: null, lowTier: lowTierNow() })) drewDefaultFboThisFrame = true;
         return;

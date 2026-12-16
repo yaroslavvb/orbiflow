@@ -511,9 +511,17 @@ export function createTorusTile(gl, changed) {
 }
 
 export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, asyncCompile = false, onShadersReady = null } = {}) {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
-  const stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
-  const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
+  const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
+  let gl = null, glInited = false, glFailed = false, glResourcesInited = false, stage3GpuClass = 'desktop_high';
+  let initialOk = false;
+  if (canvas && typeof canvas.getContext === 'function') {
+    gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+    glInited = true;
+    initialOk = !!gl;
+  } else {
+    glInited = true;
+  }
+  const S = { ok: initialOk, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
   // Where the eye is: any view at all (turn.js), and how near. Until Thu 3 Dec 2026 it was an azimuth and an
   // elevation, the elevation stopped short of each pole (his note that day: "I can't rotate the shape freely, when I
   // scroll vertically it rotates until hitting some kind of wall at which point rotation stops").
@@ -569,16 +577,156 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  if (!gl) { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; return S; }
-  const gpuFence = createGpuFenceTracker(gl);
-  let gpuFrameSeq = 0;
-  let compileJob = null;
-  canvas.addEventListener('webglcontextlost', () => {
-    if (compileJob) { compileJob.cancel(); compileJob = null; }
-    gpuFence.onContextLost();
-  });
-  S.resetGpuMonitor = () => { gpuFence.reset(); };
+  if (!initialOk) { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = () => false; return S; }
+  const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
+  const STRIDE = 12 * 4;
+  let gpuFence = null, gpuFrameSeq = 0, compileJob = null;
+  let ball = null, patch = null, bead = null, progsReady = !asyncCompile;
+  let ico = null, ballMesh = null, hullMesh = null, beadMesh = null;
+  let pvao = null, pvb = null, prevPvb = null, pib = null;
+  let pverts = null, prevPverts = null, pidx = null, pn = 0, pi = 0, piSolid = 0;
+  let faint = [], faintEnds = [], faintOn = false;
+  let uploadTorus = null, pendingTorusSource = undefined;
+  let blur = null, aliasProbe = null;
+  const compile = (vs, fs) => {
+    const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
+    return { p: prog, u };
+  };
+  const NOOP_GPU = () => {};
+  const gl3SyncPx = new Uint8Array(4);
+  const gl3Finish = () => {
+    try {
+      if (gl && (!gl.isContextLost || !gl.isContextLost())) {
+        if (typeof gl.finish === 'function') gl.finish();
+        if (typeof gl.readPixels === 'function') {
+          const prevFb = typeof gl.getParameter === 'function' ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
+          if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, gl3SyncPx);
+          if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
+        }
+      }
+    } catch { /* context lost */ }
+  };
+  const spanMesh = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.mesh') : -1;
+  const spanDraw = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.draw') : -1;
+  const spanBlur = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('blur') : -1;
+  const spanLabels = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.labels') : -1;
+  const ensureGl = () => {
+    if (glInited && !gl) return false;
+    if (glFailed) return false;
+    if (glResourcesInited) return true;
+    if (!glInited) {
+      glInited = true;
+      gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
+      if (!gl) { S.ok = false; S.gl = null; glFailed = true; return false; }
+      S.gl = gl;
+    }
+    glResourcesInited = true;
+    stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
+    gpuFence = createGpuFenceTracker(gl);
+    if (canvas && typeof canvas.addEventListener === 'function') {
+      canvas.addEventListener('webglcontextlost', () => {
+        if (compileJob) { compileJob.cancel(); compileJob = null; }
+        if (gpuFence) gpuFence.onContextLost();
+      });
+    }
+    if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
+    ico = icosphere(4);
+    const icoHull = icosphere(3), icoSmall = icosphere(2);
+    const mkMesh = (m) => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      createGlBuffer(gl, gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      createGlBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, n: m.idx.length };
+    };
+    ballMesh = mkMesh(ico); hullMesh = mkMesh(icoHull); beadMesh = mkMesh(icoSmall);
+    pvao = gl.createVertexArray(); pvb = gl.createBuffer(); prevPvb = gl.createBuffer(); pib = gl.createBuffer();
+    gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pvb);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, STRIDE, 24);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, STRIDE, 40);
+    gl.bindBuffer(gl.ARRAY_BUFFER, prevPvb);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 12, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
+    pverts = new Float32Array(12 * 4096); prevPverts = new Float32Array(3 * 4096); pidx = new Uint32Array(6 * 4096);
+    uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); });
+    if (pendingTorusSource !== undefined) {
+      const src = pendingTorusSource;
+      pendingTorusSource = undefined;
+      if (src) uploadTorus(src);
+    }
+    blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile });
+    aliasProbe = createSurfaceAliasProbe(gl);
+    if (!asyncCompile) {
+      try {
+        ball = compile(VS_BALL, FS_BALL);
+        patch = compile(VS_PATCH, patchFragment(false));
+        bead = compile(VS_BEAD, FS_BEAD);
+        gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
+        progsReady = true;
+      } catch (e) {
+        S.ok = false; S.error = String(e.message || e); glFailed = true;
+        return false;
+      }
+    } else {
+      const specs = [
+        [VS_BALL, FS_BALL, { label: 'gl3' }],
+        [VS_PATCH, patchFragment(false), { label: 'gl3' }],
+        [VS_BEAD, FS_BEAD, { label: 'gl3' }],
+        ...BLUR3_PROGRAM_SPECS.map(([vs, fs]) => [vs, fs, { label: 'gl3-blur' }]),
+      ];
+      compileJob = shaderCompile.compileBatchAsync(gl, specs, {
+        label: 'Compiling 3D surface shaders',
+        priority: 0,
+        allowItemError: true,
+        isCancelled: () => !gl || (typeof gl.isContextLost === 'function' && gl.isContextLost()),
+        onDone(compiled, errors) {
+          compileJob = null;
+          if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) return;
+          if (!compiled[0] || !compiled[1] || !compiled[2] || errors[0] || errors[1] || errors[2]) {
+            S.ok = false;
+            S.error = String((errors[0] || errors[1] || errors[2] || new Error('gl3 compile failed')).message || 'gl3 compile failed');
+            glFailed = true;
+            return;
+          }
+          ball = { p: compiled[0].prog, u: compiled[0].u };
+          patch = { p: compiled[1].prog, u: compiled[1].u };
+          bead = { p: compiled[2].prog, u: compiled[2].u };
+          gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
+          const blurCompiled = compiled.slice(3, 7);
+          if (blur && blurCompiled.every(Boolean)) {
+            blur.attachPrograms(blurCompiled.map((c) => ({ p: c.prog, u: c.u })));
+          }
+          progsReady = true;
+          dirty = true;
+          request();
+          if (typeof onShadersReady === 'function') onShadersReady();
+        },
+        onError(err) {
+          compileJob = null;
+          S.ok = false;
+          S.error = String((err && err.message) || err);
+          glFailed = true;
+        },
+        onCancel() {
+          compileJob = null;
+        },
+      });
+    }
+    return true;
+  };
+  if (!isDomCanvas) {
+    if (!ensureGl()) { S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; S.warm = () => false; return S; }
+  }
+  S.resetGpuMonitor = () => { if (gpuFence) gpuFence.reset(); };
   S.getGpuMetrics = () => {
+    if (!gpuFence) return null;
     const fst = gpuFence.stats();
     return {
       source: 'gl3',
@@ -599,62 +747,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       timerSupported: false,
     };
   };
-  const compile = (vs, fs) => {
-    const { prog, u } = compileProgramWithUniforms(gl, vs, fs, 'gl3');
-    return { p: prog, u };
-  };
-  let ball = null, patch = null, bead = null;
-  let progsReady = !asyncCompile;
-  if (!asyncCompile) {
-    try { ball = compile(VS_BALL, FS_BALL); patch = compile(VS_PATCH, patchFragment(false)); bead = compile(VS_BEAD, FS_BEAD); } catch (e) { S.ok = false; S.error = String(e.message || e); S.setPose = S.frame = S.render = S.resetView = () => {}; S.pick = () => null; return S; }
-  }
-  const NOOP_GPU = () => {};
-  const gl3SyncPx = new Uint8Array(4);
-  const gl3Finish = () => {
-    try {
-      if (gl && (!gl.isContextLost || !gl.isContextLost())) {
-        if (typeof gl.finish === 'function') gl.finish();
-        if (typeof gl.readPixels === 'function') {
-          const prevFb = typeof gl.getParameter === 'function' ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null;
-          if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, gl3SyncPx);
-          if (prevFb) gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
-        }
-      }
-    } catch { /* context lost */ }
-  };
-  const spanMesh = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.mesh') : -1;
-  const spanDraw = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.draw') : -1;
-  const spanBlur = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('blur') : -1;
-  const spanLabels = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.labels') : -1;
-  if (perfHooks && typeof perfHooks.registerGl === 'function') perfHooks.registerGl('gl3', gl);
-  const ico = icosphere(4), icoHull = icosphere(3), icoSmall = icosphere(2);
-  const mkMesh = (m) => {
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    createGlBuffer(gl, gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    createGlBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
-    gl.bindVertexArray(null);
-    return { vao, n: m.idx.length };
-  };
-  const ballMesh = mkMesh(ico), hullMesh = mkMesh(icoHull), beadMesh = mkMesh(icoSmall);
-  // the ends' surfaces: one growing buffer
-  const pvao = gl.createVertexArray(), pvb = gl.createBuffer(), prevPvb = gl.createBuffer(), pib = gl.createBuffer();
-  gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, pvb);
-  const STRIDE = 12 * 4;
-  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
-  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 12);
-  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, STRIDE, 24);
-  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, STRIDE, 40);
-  gl.bindBuffer(gl.ARRAY_BUFFER, prevPvb);
-  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 12, 0);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pib); gl.bindVertexArray(null);
-  let pverts = new Float32Array(12 * 4096), prevPverts = new Float32Array(3 * 4096), pidx = new Uint32Array(6 * 4096), pn = 0, pi = 0, piSolid = 0;
-  // What fades where an end runs on for ever is drawn after the rest of the figure (paint): its triangles are the last
-  // of pidx, from piSolid on, one end after another; faintEnds: [where each stands, its first index, how many].
-  let faint = [], faintEnds = [], faintOn = false;
   const triPush = (a, b, c) => { if (faintOn) faint.push(a, b, c); else { pidx[pi++] = a; pidx[pi++] = b; pidx[pi++] = c; } };
   let pvbCap = 0, prevPvbCap = 0, pibCap = 0;
   let prevPn = 0, prevPi = 0, prevTopo = 0, topoMatches = false;
@@ -897,12 +989,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = true;
     request();
   };
-  const uploadTorus = createTorusTile(gl, () => { tileDirty = true; request(); });
   let tileWidth = 0, tileHeight = 0, fluidInk = false;
   S.setTorusTile = (source, w = source?.width, h = source?.height) => {
     tileWidth = source ? Math.min(source.width, w) : 0;
     tileHeight = source ? Math.min(source.height, h) : 0;
     fluidInk = fluidTile(source);
+    if (!uploadTorus) {
+      if (source) { if (ensureGl() && uploadTorus) uploadTorus(source); }
+      else pendingTorusSource = null;
+      return;
+    }
     uploadTorus(source);
   };
   const cutBands = [];
@@ -915,9 +1011,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // handles. And when I press the cut mode, they should animate ... smoothly go to what they currently are".
   // cuff: 0 the smooth tube, 1 the cuffs as they were; it goes from one to the other in CUFF_MS (S.setCuff).
   let cuff = 1, cuffFrom = 1, cuffTo = 1, cuffAt = -1;
-  const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-  const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
-  if (ball) { gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null); }
   const FOV = 0.5;
   const mkCamSlot = () => ({
     VP: new Float32Array(16), P: new Float32Array(16),
@@ -1473,50 +1566,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // Frames first: when the frames that follow smeared ones come late too often (five of sixty), less is drawn from
   // then on, and more is tried again a step at a time after a calm while (the guard, blur3.js). All of it comes back
   // at once when the canvas changes its size or the page sets the shutter anew.
-  const blur = createBlur3(gl, compile, { perf: perfHooks, deferPrograms: asyncCompile }), guard = createGuard();
-  if (asyncCompile) {
-    const specs = [
-      [VS_BALL, FS_BALL, { label: 'gl3' }],
-      [VS_PATCH, patchFragment(false), { label: 'gl3' }],
-      [VS_BEAD, FS_BEAD, { label: 'gl3' }],
-      ...BLUR3_PROGRAM_SPECS.map(([vs, fs]) => [vs, fs, { label: 'gl3-blur' }]),
-    ];
-    compileJob = shaderCompile.compileBatchAsync(gl, specs, {
-      label: 'Compiling 3D surface shaders',
-      priority: 0,
-      allowItemError: true,
-      isCancelled: () => !gl || (typeof gl.isContextLost === 'function' && gl.isContextLost()),
-      onDone(compiled, errors) {
-        compileJob = null;
-        if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) return;
-        if (!compiled[0] || !compiled[1] || !compiled[2] || errors[0] || errors[1] || errors[2]) {
-          S.ok = false;
-          S.error = String((errors[0] || errors[1] || errors[2] || new Error('gl3 compile failed')).message || 'gl3 compile failed');
-          return;
-        }
-        ball = { p: compiled[0].prog, u: compiled[0].u };
-        patch = { p: compiled[1].prog, u: compiled[1].u };
-        bead = { p: compiled[2].prog, u: compiled[2].u };
-        gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
-        const blurCompiled = compiled.slice(3, 7);
-        if (blurCompiled.every(Boolean)) {
-          blur.attachPrograms(blurCompiled.map((c) => ({ p: c.prog, u: c.u })));
-        }
-        progsReady = true;
-        dirty = true;
-        request();
-        if (typeof onShadersReady === 'function') onShadersReady();
-      },
-      onError(err) {
-        compileJob = null;
-        S.ok = false;
-        S.error = String((err && err.message) || err);
-      },
-      onCancel() {
-        compileJob = null;
-      },
-    });
-  }
+  const guard = createGuard();
   const SMEAR_MIN = 0.35, STEP = 4;   // px: the least way that is smeared; and (css px) the way to each further moment drawn
   let shape = 0;                // a number that changes when the figure's own shape does (rebuildMesh)
   let last = null, ref = null;  // the eye at the latest frame drawn, and at the latest frame drawn before this one's time
@@ -1812,13 +1862,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * in how many moments and taps, and were the moments drawn small (small; size: how small). most, fine: what the
    * guard on late frames allows now (the most moments; is a slow turn drawn as fine as the canvas).
    */
-  S.blurInfo = () => ({ ok: blur.ok, many: blur.many, blurActive: smeared, screenFixed: screenFixed(), travel: lastFar, moments: lastK, taps: lastTaps,
-    steps: lastSteps, samples: lastSamples, small: lastSmall, size: [blur.mw, blur.mh], most: guard.most, fine: guard.fine, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
+  S.blurInfo = () => ({ ok: blur ? blur.ok : S.ok, many: blur ? blur.many : false, blurActive: smeared, screenFixed: screenFixed(), travel: lastFar, moments: lastK, taps: lastTaps,
+    steps: lastSteps, samples: lastSamples, small: lastSmall, size: blur ? [blur.mw, blur.mh] : [0, 0], most: guard.most, fine: guard.fine, away: guard.away, shutter: pacer.getConfig().shutter, draws, smears });
   // Call just after drawing. Only a camera turn with four or more
   // moments can leave the repeated outline this probe can identify.
-  const aliasProbe = createSurfaceAliasProbe(gl);
   S.probeAlias = (t, done, dark = false) => {
-    if (!smeared || lastK < 4 || veiled || viewSet || !pn || !aliasProbe.ready(t)) return false;
+    if (!aliasProbe || !smeared || lastK < 4 || veiled || viewSet || !pn || !aliasProbe.ready(t)) return false;
     const w = canvas.width, h = canvas.height, pose = S.pose, epoch = aliasEpoch;
     if (lastFar * rectW < 6 * (lastK - 1) * w) return false;
     const track = upperTrack(pverts, pn, exposureVP, lastK, w, h, w / rectW);
@@ -1854,7 +1903,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
 
   function draw(now, fromRaf = false, extPace = null) {
     wantTick = false;
-    if (!progsReady) return;
     const at = Number.isFinite(now) ? now : performance.now();
     let dtOverrideMs = NaN, pace = extPace;
     if (fromRaf) {
@@ -1915,6 +1963,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (moving) { lastPoseAt = 0; poseIdleTicks = 0; request(); }
       else if (pts.size > 0 && moved > 5) alive();
       else idleSurface();
+      return;
+    }
+    if (!ensureGl()) {
+      last = ref = null; smeared = coarse = false; probe = null;
+      S.times.meshMs = 0; S.times.drawMs = 0; S.times.labelMs = 0;
+      idleSurface();
+      return;
+    }
+    if (!progsReady) {
+      idleSurface();
       return;
     }
     if (!S.pose) {
@@ -2534,6 +2592,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     viewSet = true;
     ev.preventDefault(); ev.stopPropagation(); request();
   });
+  S.warm = () => {
+    if (!ensureGl()) return false;
+    ensureSize();
+    if (blur && Math.min(rectW, rectH) >= 350) blur.size(canvas.width, canvas.height, rectW, rectH);
+    return true;
+  };
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; request(); }).observe(canvas);
   return S;
 }

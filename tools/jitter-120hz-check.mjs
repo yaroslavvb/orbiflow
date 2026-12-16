@@ -2,6 +2,7 @@
 //
 // Usage:
 //   node tools/jitter-120hz-check.mjs                    # headless 120 Hz suite against built docs/
+//   node tools/jitter-120hz-check.mjs --dir <dir>        # test an isolated build directory
 //   node tools/jitter-120hz-check.mjs --url <http-url>   # test a live/Tailscale URL
 
 import fs from 'node:fs';
@@ -18,15 +19,17 @@ for (let i = 0; i < args.length; i++) {
 }
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const docsDir = path.resolve(here, '..', 'docs');
+const docsDir = opt.dir ? path.resolve(opt.dir) : path.resolve(here, '..', 'docs');
 
 const { chromium } = await loadPlaywright();
 const chromeBin = resolveChromeBin();
 
 function startStaticServer(dir) {
+  const reqUrls = [];
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     if (pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
+    reqUrls.push(req.url || '/');
     let file = path.join(dir, 'index.html');
     let type = 'text/html; charset=utf-8';
     if (pathname.endsWith('orbiflow-coi-sw.js')) {
@@ -39,7 +42,7 @@ function startStaticServer(dir) {
       res.end(buf);
     });
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port, reqUrls })));
 }
 
 const pct = (arr, p) => (arr.length ? arr[Math.min(arr.length - 1, Math.floor(arr.length * p))] : 0);
@@ -352,17 +355,43 @@ try {
   }
   await ctx.close();
 
-  // 12. CriOS iPadOS Chrome COOP auto-unlock + zero CSS transitions + mobile 390x844 overflow check
+  // 12. CriOS iPadOS Chrome COOP single-boot at 60Hz + auto-unlock at ?rate=native + zero CSS transitions + mobile 390x844 overflow check
   if (!opt.url) {
     const IPAD_CRIOS_UA = 'Mozilla/5.0 (iPad; CPU OS 26_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.8127.35 Mobile/15E148 Safari/604.1';
     const ctxIpad = await browser.newContext({ userAgent: IPAD_CRIOS_UA, viewport: { width: 390, height: 844 } });
     const pIpad = await ctxIpad.newPage();
     const ipadErrs = [];
     pIpad.on('pageerror', (e) => ipadErrs.push(e.message));
+    const reqIdx0 = srv.reqUrls.length;
     await pIpad.goto(`${baseUrl}#k=o33&p=aAb.01b&c=2_0.25_1_o0/3.6_0_0`, { waitUntil: 'load' });
+    await pIpad.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig === 'o33', { timeout: 10000 });
+    await pIpad.waitForTimeout(350);
+    const ciDefault = await pIpad.evaluate(() => {
+      let meta = null;
+      try { meta = JSON.parse(localStorage.getItem('orbiflow_coi_meta_v1') || 'null'); } catch {}
+      return {
+        coi: window.crossOriginIsolated,
+        coiState: window.orbiflow.coi(),
+        meta,
+        hasClass: document.documentElement.classList.contains('ios-wk-120'),
+        cutTr: getComputedStyle(document.getElementById('cut')).transitionDuration,
+        vw: window.innerWidth,
+        sw: document.documentElement.scrollWidth,
+        sig: window.orbiflow.state().sig,
+        tw: window.orbiflow.state().cuts[0].tw,
+      };
+    });
+    const noMetaNonce = !ciDefault.meta || (!ciDefault.meta.nonce && ciDefault.meta.expectedCoi === undefined);
+    const okSingleBoot = !ciDefault.coi && !ciDefault.coiState.flipping && noMetaNonce
+      && ciDefault.hasClass && ciDefault.cutTr === '0s' && ciDefault.sw <= ciDefault.vw
+      && ciDefault.sig === 'o33' && Math.abs(ciDefault.tw - 0.25) < 1e-3 && ipadErrs.length === 0;
+    record('12a. CriOS 60Hz single-boot (no COI flip) & 390x844 layout', okSingleBoot, `coi=${ciDefault.coi} flipping=${ciDefault.coiState.flipping} noMetaNonce=${noMetaNonce} cls=${ciDefault.hasClass} cutTr=${ciDefault.cutTr} sw=${ciDefault.sw}/${ciDefault.vw} sig=${ciDefault.sig} reqs=${srv.reqUrls.slice(reqIdx0).length} errs=${ipadErrs.length}`);
+
+    const reqIdxNative = srv.reqUrls.length;
+    await pIpad.goto(`${baseUrl}?rate=native#k=o33&p=aAb.01b&c=2_0.25_1_o0/3.6_0_0`, { waitUntil: 'load' });
     await pIpad.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 10000 });
     await pIpad.waitForTimeout(200);
-    const ci = await pIpad.evaluate(() => ({
+    const ciNative = await pIpad.evaluate(() => ({
       coi: window.crossOriginIsolated,
       hasClass: document.documentElement.classList.contains('ios-wk-120'),
       cutTr: getComputedStyle(document.getElementById('cut')).transitionDuration,
@@ -372,8 +401,10 @@ try {
       tw: window.orbiflow.state().cuts[0].tw,
       flipCount: window.orbiflow.coi().flipCount,
     }));
-    const okCrios = ci.coi && ci.hasClass && ci.cutTr === '0s' && ci.sw <= ci.vw && ci.sig === 'o33' && Math.abs(ci.tw - 0.25) < 1e-3 && ipadErrs.length === 0;
-    record('12. CriOS COOP auto-unlock & 390x844 layout', okCrios, `coi=${ci.coi} cls=${ci.hasClass} cutTr=${ci.cutTr} vw=${ci.vw} sw=${ci.sw} sig=${ci.sig} tw=${ci.tw} flips=${ci.flipCount} errs=${ipadErrs.length}`);
+    const upstreamHits = srv.reqUrls.slice(reqIdxNative);
+    const strippedQuery = upstreamHits.every((u) => !/[?&](n|coi)=/.test(u));
+    const okCriosNative = ciNative.coi && ciNative.hasClass && ciNative.cutTr === '0s' && ciNative.sw <= ciNative.vw && ciNative.sig === 'o33' && Math.abs(ciNative.tw - 0.25) < 1e-3 && strippedQuery && ipadErrs.length === 0;
+    record('12b. CriOS ?rate=native COOP auto-unlock & SW n/coi strip', okCriosNative, `coi=${ciNative.coi} cls=${ciNative.hasClass} sw=${ciNative.sw}/${ciNative.vw} sig=${ciNative.sig} flips=${ciNative.flipCount} stripped=${strippedQuery} errs=${ipadErrs.length}`);
     await ctxIpad.close();
   }
 

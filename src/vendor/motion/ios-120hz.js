@@ -69,6 +69,7 @@ export function stripTransientNonce(currentHref) {
  * flip so even an existing (already 60 Hz-poisoned) iPad Chrome tab lands on 120 Hz immediately.
  */
 export function shouldAutoUnlockOnLoad({
+  allowed = true,
   isIosWk,
   inCrossOriginFrame,
   isSecureContext,
@@ -79,6 +80,7 @@ export function shouldAutoUnlockOnLoad({
   meta,
   now = Date.now(),
 }) {
+  if (!allowed) return false;
   if (!isIosWk || inCrossOriginFrame || !isSecureContext || !hasServiceWorker || isOnline === false) {
     return false;
   }
@@ -312,9 +314,16 @@ export function createIos120HzController({
 
       const scopePath = window.location.pathname;
       if (targetCoi) {
-        const reg = await navigator.serviceWorker.register(swUrl, { scope: scopePath });
-        await waitForActiveWorker(reg, 3000);
-        await navigator.serviceWorker.ready;
+        const reg = await Promise.race([
+          navigator.serviceWorker.register(swUrl, { scope: scopePath }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('sw-register-timeout')), 2500)),
+        ]);
+        const active = await waitForActiveWorker(reg, 3000);
+        if (!active) throw new Error('sw-inactive');
+        await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((_, rej) => setTimeout(() => rej(new Error('sw-ready-timeout')), 2000)),
+        ]);
       } else {
         try {
           const regs = await navigator.serviceWorker.getRegistrations();
@@ -382,6 +391,22 @@ export function createIos120HzController({
     }, 90);
   }
 
+  function shouldDeferBoot() {
+    const allowed = typeof allowAutoRelock === 'function' ? !!allowAutoRelock() : true;
+    const href = typeof window !== 'undefined' ? window.location.href : '';
+    return shouldAutoUnlockOnLoad({
+      allowed,
+      isIosWk,
+      inCrossOriginFrame,
+      isSecureContext: isSecure,
+      hasServiceWorker: hasSw,
+      isOnline: typeof navigator === 'object' ? navigator.onLine !== false : true,
+      crossOriginIsolated: actualCoi,
+      href,
+      meta,
+    });
+  }
+
   async function init() {
     // Only probe for the sibling SW on iOS third-party WKWebView (or if already COI-isolated),
     // keeping desktop/Safari/Spacesheep completely free of extra network requests.
@@ -396,7 +421,9 @@ export function createIos120HzController({
     }
     notify();
 
+    const allowed = typeof allowAutoRelock === 'function' ? !!allowAutoRelock() : true;
     if (swSupported && shouldAutoUnlockOnLoad({
+      allowed,
       isIosWk,
       inCrossOriginFrame,
       isSecureContext: isSecure,
@@ -414,6 +441,7 @@ export function createIos120HzController({
   return {
     init,
     flip,
+    shouldDeferBoot,
     onVisibilityChange,
     getState,
     getPendingRestore: () => pendingRestore,

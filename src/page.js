@@ -338,6 +338,17 @@ setSoftSizes(parseSoftSizes(INITIAL_SEARCH, INITIAL_HASH));
 loop.setPacer(motionPacer);
 motionPacer.probeDisplayHz(14);
 
+const inCrossOriginFrameEarly = (() => { try { return window.parent !== window; } catch { return true; } })();
+const coiCtrl = createIos120HzController({
+  inCrossOriginFrame: inCrossOriginFrameEarly, swUrl: './orbiflow-coi-sw.js',
+  restoreKey: 'orbiflow_coi_restore_v1', metaKey: 'orbiflow_coi_meta_v1', autoRelockKey: 'orbiflow_ios_auto_relock_v1',
+  scopeHint: 'orbiflow',
+  beforeNavigate: () => { if (typeof flushSlide === 'function') flushSlide(false); if (typeof address === 'function') address(); if (typeof pageFidelity !== 'undefined') pageFidelity.getSkipLog()?.flush('pagehide'); },
+  canAutoRelockNow: () => ({ tab: 'play', editingCustomInput: document.activeElement === $('custom-in') }),
+  allowAutoRelock: () => !!(motionPacer && motionPacer.getConfig && motionPacer.getConfig().rate === 'native'),
+});
+const coiBootPromise = coiCtrl.init();
+
 let eyeAt = null, guestEye = null, guestFrame = null, guestFigure = null, guestOpaque3 = false, eyeSeen = null;
 let inTick = false, lastPanAddrAt = -Infinity, lastWheelAt = -Infinity, lastInputAt = 0, lastGestureTouch = false;
 const activeTouchPtrs = new Set(), activeAllPtrs = new Set();
@@ -466,8 +477,10 @@ disc = createDisc($('c2'), {
   onPaintEnd: (pointerId, wasTap, pt, unit, screenXY, ev) => (isDrawPrint(print.kind) ? drawUi.onPaintEnd(pointerId, wasTap, pt, unit, screenXY, ev) : fluid.onPaintEnd(pointerId, wasTap, pt, unit, screenXY)),
 });
 
-const chainGl = stage2 ? stage2.querySelector('canvas.chain-gl')?.getContext('webgl2') : null;
-if (chainGl) perf.registerGl('chain', chainGl);
+const getChainGl = () => {
+  const cgl = disc && disc.getChainGL ? disc.getChainGL() : null;
+  return cgl && typeof cgl.peekGL === 'function' ? cgl.peekGL() : null;
+};
 const _syncPx = new Uint8Array(4);
 const finishGlSync = (gl) => {
   if (!gl || (gl.isContextLost && gl.isContextLost())) return;
@@ -481,7 +494,7 @@ const finishGlSync = (gl) => {
     }
   } catch { /* context lost */ }
 };
-const finishChainGl = () => finishGlSync(chainGl);
+const finishChainGl = () => finishGlSync(getChainGl());
 const times = { collars: 0, scene: 0, paint: 0, cones: 0, build: 0, builds: 0, weave: 0, bands: 0, gl3: stage.times };
 
 // The page's state as records (page-state.js), a façade over the lets that hold it: each accessor reads or writes
@@ -609,7 +622,7 @@ const pageFidelity = createPageFidelity({
   getDisc: () => disc,
   getFluid: () => fluid,
   isDrawPainting: () => isDrawPrint(print.kind) && drawUi.isPainting(),
-  getChainGl: () => chainGl,
+  getChainGl: () => getChainGl(),
   getClocksView: () => clocksView,
   getMotionPacer: () => motionPacer,
   getStage: () => stage,
@@ -2710,14 +2723,6 @@ const inputUI = installPageInputListeners({
   page,
 });
 
-const coiCtrl = createIos120HzController({
-  inCrossOriginFrame: framed, swUrl: './orbiflow-coi-sw.js',
-  restoreKey: 'orbiflow_coi_restore_v1', metaKey: 'orbiflow_coi_meta_v1', autoRelockKey: 'orbiflow_ios_auto_relock_v1',
-  scopeHint: 'orbiflow',
-  beforeNavigate: () => { flushSlide(false); address(); pageFidelity.getSkipLog()?.flush('pagehide'); },
-  canAutoRelockNow: () => ({ tab: 'play', editingCustomInput: document.activeElement === $('custom-in') }),
-  allowAutoRelock: () => !!(motionPacer && motionPacer.getConfig && motionPacer.getConfig().rate === 'native'),
-});
 loop.bindVisibility(document, {
   onHide: () => { coiCtrl.onVisibilityChange(true); endStreak(); if (disc.resetGpuMonitor) disc.resetGpuMonitor(); if (fluid && fluid.resetGpuMonitor) fluid.resetGpuMonitor(); if (stage && stage.resetGpuMonitor) stage.resetGpuMonitor(); screenLink.pause(); },
   onShow: () => { coiCtrl.onVisibilityChange(false); screenLink.resume(); if (disc.resetGpuMonitor) disc.resetGpuMonitor(); if (fluid && fluid.resetGpuMonitor) fluid.resetGpuMonitor(); if (stage && stage.resetGpuMonitor) stage.resetGpuMonitor(); governor.resetWindow(); dirty2 = true; dirty3 = true; request(); paintAfterProbe(); },
@@ -2728,8 +2733,11 @@ pageFidelity.initScreenWatch();
 onMq(phoneMq, () => setToy(toyDue(), { quiet: true }));
 rowKeys();
 for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); });
-if (jetsLike(printWant) && !chainGl) printWant = 'chain';
-{
+if (jetsLike(printWant) && !(disc && disc.hasChainGL && disc.hasChainGL())) printWant = 'chain';
+let pageBooted = false;
+const bootPageView = () => {
+  if (pageBooted) return;
+  pageBooted = true;
   let d = null;
   try { d = decode(location.hash); } catch { d = null; }
   let loaded = false;
@@ -2739,31 +2747,45 @@ if (jetsLike(printWant) && !chainGl) printWant = 'chain';
     if (homeModel) openLook(homeModel, HOME_HASH);
     else load(makeModel(parseSignature('*642')));
   }
+  // The comparison report embeds this same simulation and its real controls.
+  // Only mount the compact layout for an explicit Jets link in a frame.
+  if (framed && print.kind === 'jets' && new URLSearchParams(INITIAL_SEARCH).get('jetlab') === '1') {
+    rootEl.classList.remove('bleed');
+    rootEl.classList.add('jet-lab');
+    const controls = $('jet-style');
+    document.body.append(controls);
+    $('jet-style-toggle').setAttribute('aria-expanded', 'true');
+    $('jet-style-panel').hidden = false;
+    const open = document.createElement('a');
+    open.textContent = 'Open this mix in Orbiflow ↗';
+    open.target = '_blank';
+    open.rel = 'noopener';
+    const refresh = () => { open.href = location.pathname + '?theme=dark#' + fullAddress(); };
+    controls.append(open);
+    controls.addEventListener('input', refresh);
+    controls.addEventListener('change', refresh);
+    controls.addEventListener('click', refresh);
+    open.addEventListener('focus', refresh);
+    fluid.setMode('draw');
+    refresh();
+  }
+  sizeLatencyCanvas(); fitMain(); theme();
+  if (!stage.ok) { $('hint3').hidden = false; $('hint3').textContent = 'This browser has no WebGL2: the surface cannot be drawn here.'; }
+  if (typeof window !== 'undefined' && stage.warm) {
+    setTimeout(() => {
+      if (!shown3() && m && !playCtrl.getPlay() && !disc.moving() && !disc.holding() && !glide && !activeAllPtrs.size) {
+        later('stage3.warm', () => {
+          if (!shown3() && m && !playCtrl.getPlay() && !disc.moving() && !disc.holding() && !glide && !activeAllPtrs.size) stage.warm();
+        }, 2);
+      }
+    }, 650);
+  }
+};
+if (coiCtrl.shouldDeferBoot && coiCtrl.shouldDeferBoot()) {
+  coiBootPromise.then((st) => { if (!st || !st.flipping) bootPageView(); }, () => bootPageView());
+} else {
+  bootPageView();
 }
-// The comparison report embeds this same simulation and its real controls.
-// Only mount the compact layout for an explicit Jets link in a frame.
-if (framed && print.kind === 'jets' && new URLSearchParams(INITIAL_SEARCH).get('jetlab') === '1') {
-  rootEl.classList.remove('bleed');
-  rootEl.classList.add('jet-lab');
-  const controls = $('jet-style');
-  document.body.append(controls);
-  $('jet-style-toggle').setAttribute('aria-expanded', 'true');
-  $('jet-style-panel').hidden = false;
-  const open = document.createElement('a');
-  open.textContent = 'Open this mix in Orbiflow ↗';
-  open.target = '_blank';
-  open.rel = 'noopener';
-  const refresh = () => { open.href = location.pathname + '?theme=dark#' + fullAddress(); };
-  controls.append(open);
-  controls.addEventListener('input', refresh);
-  controls.addEventListener('change', refresh);
-  controls.addEventListener('click', refresh);
-  open.addEventListener('focus', refresh);
-  fluid.setMode('draw');
-  refresh();
-}
-sizeLatencyCanvas(); fitMain(); theme(); coiCtrl.init();
-if (!stage.ok) { $('hint3').hidden = false; $('hint3').textContent = 'This browser has no WebGL2: the surface cannot be drawn here.'; }
 
 // (This page reports as a page of its own. His words, Fri 11 Dec 2026: "Yes, the report Orbiflow has a page of its
 //  own, so the collector can link to it." The Fenchel–Nielsen page of animated-groups-fable reports as 'cut'; a

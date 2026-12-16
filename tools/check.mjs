@@ -274,20 +274,20 @@ async function verifyServedBuild(browserInstance, targetUrl, expectedManifest, w
   };
 }
 
-if (listOnly) {
-  for (const s of SECTIONS) console.log(s.name);
-  process.exit(0);
-}
-if (listJson) {
-  console.log(JSON.stringify(SECTIONS.map((s) => ({ id: s.id, name: s.name, weight: s.weight, solo: s.solo }))));
-  process.exit(0);
-}
-
 // The check leaves only when what it wrote has gone out. process.exit() straight after the results cut them at the
 // pipe's 65,536 bytes when the reader was slow (ssh from a machine with two checks running at once, Fri 4 Dec 2026):
 // 522 lines of 663, no line with the count, and the exit code as if all had been read. The promise never settles;
 // the process ends in the write's callback, which comes after everything written before it.
 const leave = (code) => new Promise(() => { process.exitCode = code; process.stdout.write('', () => process.exit(code)); });
+
+if (listOnly) {
+  for (const s of SECTIONS) console.log(s.name);
+  await leave(0);
+}
+if (listJson) {
+  console.log(JSON.stringify(SECTIONS.map((s) => ({ id: s.id, name: s.name, weight: s.weight, solo: s.solo }))));
+  await leave(0);
+}
 
 process.on('unhandledRejection', (reason) => {
   const err = reason instanceof Error ? reason : new Error(String(reason));

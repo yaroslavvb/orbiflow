@@ -1351,6 +1351,7 @@ export function createPageLoop(deps) {
   });
 
   loop.registerStage('input.step', (ctx) => {
+    if (!getModel()) return;
     const t = ctx.t, p = ctx.pace, dtMs = ctx.dtMs;
     const slInput = pageFidelity.getSkipLog?.();
     fstate.consumedInputSeq = slInput && typeof slInput.getInputSeq === 'function' ? slInput.getInputSeq() : 0;
@@ -1475,6 +1476,7 @@ export function createPageLoop(deps) {
   }, { order: 10, perfSpan: false });
 
   loop.registerStage('pane.sync', (ctx) => {
+    if (!getModel()) return;
     if (paneBridge.on && shown2() && (fstate.didMove || fstate.zoomChanged || fstate.restSnap)) {
       panePush(fstate.didMove || !!fstate.motion, fstate.motion, ctx.t);
       fstate.drewPattern2 = true;
@@ -1484,7 +1486,7 @@ export function createPageLoop(deps) {
   const torusPrint = createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark });
   const paintingTorus = () => getPrint()?.torusMode === 'paint';
   function renderSurface(ctx) {
-    if (!shown3()) return;
+    if (!getModel() || !shown3()) return;
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
     // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera)
     const veiled3 = !!(deps.isGuestOpaque3 && deps.isGuestOpaque3());
@@ -1505,6 +1507,7 @@ export function createPageLoop(deps) {
   }, { order: 30, perfSpan: false });
 
   loop.registerStage('fluid.step', (ctx) => {
+    if (!getModel()) return;
     fstate.fluidShutNow = false;
     fstate.generatorDraw = null;
     if (fluidy() && fluid.hasDomain() && fluid.isActive() && shown2()) {
@@ -1565,6 +1568,7 @@ export function createPageLoop(deps) {
   }, { order: 40, perfSpan: false });
 
   loop.registerStage('pattern.render', () => {
+    if (!getModel()) return;
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
       if (isFluidBare()) {
         setDirty2(false);
@@ -1624,7 +1628,7 @@ export function createPageLoop(deps) {
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   loop.registerStage('surface.torus', (ctx) => {
-    if (!paintingTorus()) return;
+    if (!getModel() || !paintingTorus()) return;
     if (fstate.drewPattern2) torusPrint.paint();
     renderSurface(ctx);
   }, { order: 55, perfSpan: false });

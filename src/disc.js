@@ -87,6 +87,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let prevDrawAt = 0;
   const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady });
   let domainGLPass = null;
+  let lastDrawFluidNoMarks = false;
   /** The folding pass did not draw this frame: its last options and answer are forgotten (redrawGL and blurInfo read them). */
   const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; };
   const ensureDomainGLPass = () => {
@@ -391,9 +392,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           patPools[i].canvas.height = bh;
         }
       }
-      if (chainGL && chainGL.prepare2DTargets) prepPools(w, h);
-      if (chainGL && chainGL.prewarmAll) chainGL.prewarmAll(w, h, dpr);
-      ensureDomainGLPass();
+      if (chainGL && (!chainGL.isInitialized || chainGL.isInitialized())) {
+        if (chainGL.prepare2DTargets) prepPools(w, h);
+        if (chainGL.prewarmAll) chainGL.prewarmAll(w, h, dpr);
+        ensureDomainGLPass();
+      }
       // (the disc is as large as on the pane of Two features, two handles, which lies under this canvas: 0.94 of the half)
       D.scaleE = scaleEOf();
       c2RimKey = '';
@@ -658,6 +661,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.usedRimOnly = false;
     drew.unblurredMarks = false;
     D.kind = o.kind;
+    lastDrawFluidNoMarks = !!(o && o.fluid && !o.underPaint && o.marks === false && !o.exposeGenerators);
     drew.commaStats = { round: 0, plain: 0, sizes: o.commas && o.commas.size ? Array.from(o.commas.size) : [], maxSpanFrac: 0 };
     if (o.euclidSubtype !== undefined) D.setEuclidSubtype(o.euclidSubtype);
     if (o.riemannView !== undefined) D.setRiemannView(o.riemannView);
@@ -1442,7 +1446,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return !!domainGLPass.warm(domOpts);
   };
   D.prepareGLTargets = () => {
-    if (!chainGL || !chainGL.prepare2DTargets) return false;
+    if (lastDrawFluidNoMarks || !chainGL || !chainGL.prepare2DTargets) return false;
     ensureSize();
     const [wPx, hPx] = syncChainGLSize();
     // (the textures a picture painted on a canvas goes up by are of the canvases' own sizes, as ensureSize makes them.

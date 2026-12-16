@@ -25,6 +25,7 @@ export function createPaneBridge(deps) {
     }
     return paneGl;
   };
+  const clampPaneZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.25, Math.min(16, z)) : 1);
   const ensurePane = () => {
     if (realPane || paneTried) return realPane;
     paneTried = true;
@@ -44,14 +45,15 @@ export function createPaneBridge(deps) {
     setView(v, opts) { if (realPane) return realPane.setView(v, opts); },
     getZoom: () => realPane?.getZoom?.() ?? pendingZoom ?? 1,
     setZoom(z, opts) {
-      pendingZoom = z;
-      if (realPane && realPane.setZoom) return realPane.setZoom(z, opts);
+      pendingZoom = clampPaneZoom(z);
+      if (realPane && realPane.setZoom) return realPane.setZoom(pendingZoom, opts);
+      return pendingZoom;
     },
     draw() { if (realPane) return realPane.draw(); },
     resetView() { if (realPane && realPane.resetView) return realPane.resetView(); },
     state: () => (realPane ? realPane.state() : { glInfo: null }),
   };
-  const finishPaneGl = () => finishGlSync(ensurePaneGl());
+  const finishPaneGl = () => finishGlSync(paneGl || (realPane ? ensurePaneGl() : null));
 
   function paneOff() {
     if (api.on) {
@@ -134,6 +136,7 @@ export function createPaneBridge(deps) {
    * itself as before.
    */
   function paneBuild(moving = false, fresh = false) {
+    if (!ensurePane()) { paneOff(); return null; }
     const m = deps.getModel();
     const disc = deps.getDisc();
     const nowMs = performance.now();

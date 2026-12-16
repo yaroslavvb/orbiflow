@@ -226,8 +226,17 @@ export function createBlur3(gl, compile, opts = {}) {
   const deferPrograms = !!(opts && opts.deferPrograms);
   const B = { ok: false, small: false, many: false, perMoment: false, prog: null, w: 0, h: 0, mw: 0, mh: 0 };
   let gather = null, adder = null, present = null;
-  let progsAttached = false;
+  let progsAttached = false, capsInited = false, syncFailed = false;
+  let fine = false, samples = 0, tri = null;
+  function ensureCaps() {
+    if (capsInited) return;
+    capsInited = true;
+    fine = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    samples = Math.max(0, Math.min(4, gl.getParameter(gl.MAX_SAMPLES) | 0));
+    tri = gl.createVertexArray();
+  }
   function bindProgramUnits([hullP, gatherP, adderP, presentP]) {
+    ensureCaps();
     B.prog = hullP;
     gather = gatherP;
     adder = adderP;
@@ -238,7 +247,9 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.useProgram(null);
     progsAttached = true;
   }
-  if (!deferPrograms) {
+  function ensureSyncInit() {
+    if (progsAttached) return true;
+    if (syncFailed || deferPrograms) return false;
     try {
       bindProgramUnits([
         compile(HULL_VS, HULL_FS),
@@ -246,11 +257,11 @@ export function createBlur3(gl, compile, opts = {}) {
         compile(FULL_VS, ADD_FS),
         compile(FULL_VS, PRESENT_FS),
       ]);
+      return true;
     } catch (e) {
+      syncFailed = true;
       B.error = String(e.message || e);
-      B.attachPrograms = () => false;
-      B.size = B.take = B.begin = B.end = B.resolve = B.hull = B.hullSmall = B.gatherMoment = B.present = B.gather = () => {};
-      return B;
+      return false;
     }
   }
   B.attachPrograms = (progs) => {
@@ -268,9 +279,6 @@ export function createBlur3(gl, compile, opts = {}) {
       return false;
     }
   };
-  const fine = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-  const samples = Math.max(0, Math.min(4, gl.getParameter(gl.MAX_SAMPLES) | 0));
-  const tri = gl.createVertexArray();
   let textures = [], buffers = [], frames = [], cw0 = 0, ch0 = 0, sw = 0, sh = 0;
   let shot = null, way = null, wayFbo = null, waySmall = null, waySmallFbo = null, msFbo = null, little = null, littleFbo = null, sum = null, sumFbo = null;
   let wayCapOk = null, waySmallCapOk = null, msCapOk = null, littleCapOk = null, sumCapOk = null;
@@ -297,6 +305,7 @@ export function createBlur3(gl, compile, opts = {}) {
   };
   B.size = (w, h, cw = w, ch = h) => {
     cw = Math.round(cw); ch = Math.round(ch);
+    if (!progsAttached && !deferPrograms) ensureSyncInit();
     if (!progsAttached) { B.w = w; B.h = h; cw0 = cw; ch0 = ch; B.ok = false; return; }
     if (w === B.w && h === B.h && cw === cw0 && ch === ch0) return;
     for (const t of textures) gl.deleteTexture(t);

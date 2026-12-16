@@ -35,7 +35,13 @@ self.addEventListener('fetch', (event) => {
   if (url.searchParams.get('coi') !== '1') return;
 
   event.respondWith((async () => {
-    const res = await fetch(req);
+    const cleanUrl = new URL(url.toString());
+    cleanUrl.searchParams.delete('n');
+    cleanUrl.searchParams.delete('coi');
+    const upstream = cleanUrl.toString();
+    const res = upstream === req.url
+      ? await fetch(req)
+      : await fetch(upstream, { credentials: req.credentials, redirect: req.redirect });
     if (!res || res.status === 0) return res;
     const headers = new Headers(res.headers);
     headers.set('Cross-Origin-Opener-Policy', 'same-origin');
