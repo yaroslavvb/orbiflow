@@ -670,7 +670,10 @@ export function createFluidHypZoomGL(
     if (target.swap) target.swap();
   }
 
-  const baseMethods = methods(rt, () => { projectedSize = 0; curHalfR = 0; curM = I3.slice(); curMDet = 1; curCinv = I3.slice(); });
+  const baseMethods = methods(rt, () => {
+    rt.releaseSpareDye();
+    projectedSize = 0; curHalfR = 0; curM = I3.slice(); curMDet = 1; curCinv = I3.slice();
+  });
   return {
     ...baseMethods,
     get simRes() { return projectedSize || SIM_RES; },
@@ -822,8 +825,16 @@ export function createFluidHypZoomGL(
       // (the ink grid the window wants, capped: hypZoomDyeRes of src/plan-fluid-parts.js)
       syncS.deepRest1024 = deepRest1024; syncS.isUhp = isUhp; syncS.DYE_RES = DYE_RES;
       const targetDyeRes = hypZoomDyeRes(dev, syncS);
-      const dyeResChanged = targetDyeRes !== DYE_RES && rt.resizeDye(targetDyeRes);
-      if (dyeResChanged) DYE_RES = rt.getDyeRes();
+      // On desktop the first pinch can replace the warm grid with 1536
+      // and then need it back 32 ms later. Only hold a spare for this
+      // crossing. Phones, tablets and the smaller high-wall cap opt out.
+      let dyeResChanged = false;
+      if (targetDyeRes !== DYE_RES) {
+        const keepDye = !dev.isPhone && !hypBase.isTabletHigh && !highWall
+          && Math.min(DYE_RES, targetDyeRes) === 1536 && Math.max(DYE_RES, targetDyeRes) <= 2560;
+        dyeResChanged = rt.resizeDye(targetDyeRes, keepDye ? 120 : 0);
+        if (dyeResChanged) DYE_RES = rt.getDyeRes();
+      }
 
       const preserveFamily = (sameDomain || sameFamily) && !dyeResChanged;
       const coldInit = !preserveFamily || !(curHalfR > 0);

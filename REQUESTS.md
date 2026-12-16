@@ -21767,3 +21767,21 @@ Two M5 visits had the exact hash before the report. A later one also had the cut
 - Principle 11. M5 passed 251 focused units including the added hold case, plus 3 collector checks with a local database. Of 34 checks in four browser sections two were flaky (Weave readback count, stopping Play) and both passed in isolation. Mini passed the readback section and 12 fidelity checks, the latter after a timeout and clean control. No change to the baseline. No full gate, physical phones, iPads or Safari. Await comparable live use.
 
 **Waiting for his look** · M5 [∗2223 Orbit 3](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1).
+## Wed 16 Dec 2026 · Fast desktop zoom reversals (Hub #267)
+
+> /goal continue working to reduce skips
+>
+> as part of goal, also investiage/fix sources of ghosting. Use telemetry to narrow down to important cases
+
+**Where the work went.** In 409 recent reports, five M5 ∗642 wheel episodes on 0781de7 had 30 skips, 3 pops and 28 ghost flags in 2,210 frames. A separate M5 ∗642 pinch on that build had 8 skips and 2 pops in 541 frames (14.8 and 3.7 per thousand), 4 ghost flags and a 108.5 ms gap. The next zoom had no skips or pops and 8 flags in 313 frames. Replaying the pinch on 4e6da7b showed a burst of texture allocation at the gap. Three 2560² dye textures prepared at startup were thrown out, replaced with three 1536² textures and allocated again some 32 ms later. Replay did not reproduce the full gap or the recurring wheel delay.
+
+- Principle 0. Applied reuse to the desktop hyperbolic child across surfaces. Exercised both 2048 and 2560, repeated crossings, hysteresis, an 18-wall surface, expiry, invalidation, disposal and context loss.
+- Principle 1. The phone, tablet and 1280 high-wall paths keep their existing allocation policy. Ran disc and Klein zoom checks in Chromium at laptop and Pixel 10 sizes.
+- Principle 3. Kept the shutter and frame schedule. Both fixed-clock replays measured 81 moving samples, all exposed, with three ghost flags. The nearby fast wheel and pinch warnings still need work.
+- Principle 4. Left the resolution policy in place. Clear all three textures before reinitialising from the parent so ink from an earlier view cannot return.
+- Principle 7. All 32 full-frame hashes along the recorded pinch matched on the same clock, as did three samples from the repeated crossings at high and low resolution.
+- Principle 8. Keep one spare set for 120 ms after a switch. At RGBA16F this retains up to 150 MiB while on the small grid, or 54 MiB while on the large grid. Release earlier on invalidation or teardown and cancel expiry on context loss. Replay allocated three large textures during the pinch instead of six. Across four alternating pairs of 80-frame zoom trials on M5 Chromium, total new framebuffers fell from 64 to 16 in every pair. Pooled p90 script plus GPU wait fell from 9.0 to 5.6 ms. The test forces a read after each draw, so those times measure work and do not predict presented frames.
+- Principle 10. Real-time skips varied in both directions. One or two zoom-blur pops appeared with wall time. At matched times both builds reported two at 4.18 and 5.22 seconds, with identical changes in detail. The second measured 0.01609 against a 0.016 threshold. No meter changes.
+- Principle 11. 150 focused unit checks and 17 browser checks passed on M5. Full suite deferred to a batch. Safari, both iPads and physical Pixels untried. A comparable visit on the new build is needed to measure any change in real skips and pops.
+
+**Waiting for his look** · M5 [∗642 Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_-2.0095047672_0.2880169645_-2.8771161097). Pinch quickly through the first zoom level and back.

@@ -367,17 +367,53 @@ export function createZoomRuntime(gl, {
     return true;
   }
 
-  function resizeDye(newRes) {
+  // A quick pinch can cross the same size boundary twice within two
+  // frames. Keep only the previous allocation, never the previous field.
+  let spareDye = null;
+  function takeSpareDye() {
+    const spare = spareDye;
+    if (spare) {
+      clearTimeout(spare.timer);
+      gl.canvas?.removeEventListener?.('webglcontextlost', takeSpareDye);
+      spareDye = null;
+    }
+    return spare;
+  }
+
+  function releaseSpareDye() {
+    const spare = takeSpareDye();
+    if (!spare) return;
+    deleteDoubleFbo(gl, spare.pair);
+    deleteFbo(gl, spare.tmp);
+  }
+
+  function resizeDye(newRes, keepMs = 0) {
     const target = Math.max(256, Math.round(newRes));
     if (!Number.isFinite(target) || target === curDyeRes) return false;
-    curDyeRes = target;
-    if (dye) {
+    const reuse = spareDye?.size === target ? takeSpareDye() : null;
+    if (!reuse) releaseSpareDye();
+    if (keepMs > 0 && dye && dyeTmpFbo) {
+      spareDye = { pair: dye, tmp: dyeTmpFbo, size: curDyeRes, timer: setTimeout(releaseSpareDye, keepMs) };
+      // Context loss invalidates these handles and drops the whole child.
+      // Cancel expiry without deleting old handles on a restored context.
+      gl.canvas?.addEventListener?.('webglcontextlost', takeSpareDye);
+    } else {
       deleteDoubleFbo(gl, dye);
-      dye = createSquareDoubleFbo(gl, curDyeRes, dyeFmt);
-    }
-    if (dyeTmpFbo) {
       deleteFbo(gl, dyeTmpFbo);
-      dyeTmpFbo = createSquareFbo(gl, curDyeRes, dyeFmt);
+    }
+    curDyeRes = target;
+    if (reuse) {
+      dye = reuse.pair;
+      dyeTmpFbo = reuse.tmp;
+      // Match createFbo's zero initial state, including the scratch pass.
+      gl.disable(gl.SCISSOR_TEST);
+      clearFbo(gl, dye.read.fbo, target);
+      clearFbo(gl, dye.write.fbo, target);
+      clearFbo(gl, dyeTmpFbo.fbo, target);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    } else {
+      if (dye) dye = createSquareDoubleFbo(gl, target, dyeFmt);
+      if (dyeTmpFbo) dyeTmpFbo = createSquareFbo(gl, target, dyeFmt);
     }
     lastFbo = null;
     return true;
@@ -525,7 +561,7 @@ export function createZoomRuntime(gl, {
     getLastFbo: () => lastFbo,
     setLastFbo(f) { lastFbo = f; },
     getDyeRes: () => curDyeRes,
-    resizeDye,
+    resizeDye, releaseSpareDye,
     getFbos: () => ({ vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo }),
     startBatch,
     linkCompiledItem,
@@ -553,6 +589,7 @@ export function createZoomRuntime(gl, {
       for (const p of allPrograms) { if (p && p.prog) gl.deleteProgram(p.prog); }
       allPrograms = [];
       for (const p of extraPrograms) { if (p && p.prog) gl.deleteProgram(p.prog); }
+      releaseSpareDye();
       deleteDoubleFbo(gl, vel);
       deleteDoubleFbo(gl, dye);
       deleteDoubleFbo(gl, pressure);

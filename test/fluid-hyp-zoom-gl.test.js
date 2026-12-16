@@ -809,3 +809,86 @@ test('a portrait fullscreen half-plane can shed the square pane and follow Play 
   assert.ok(draws() > init && draws() - init < 60, 'recenter periodically, without a velocity + dye resample each frame');
   hz.dispose();
 });
+
+test('desktop zoom reuses cleared dye storage during a pinch and releases it at rest or teardown', t => {
+  resetFlags();
+  const pending = new Map();
+  t.mock.method(globalThis, 'setTimeout', (fn, ms) => { pending.set(fn, ms); return fn; });
+  t.mock.method(globalThis, 'clearTimeout', fn => pending.delete(fn));
+  for (const side of [2048, 2560]) {
+    const { gl } = createMockWebGL2();
+    const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+    const alive = new Set(), sizes = [], cleared = new Set();
+    let bound = null;
+    gl.createFramebuffer = () => { const f = {}; alive.add(f); return f; };
+    gl.bindFramebuffer = (_, f) => { bound = f; };
+    gl.deleteFramebuffer = f => assert.ok(alive.delete(f), 'a framebuffer was released twice');
+    gl.texImage2D = (_t, _l, _i, w) => { if (w >= 1536) sizes.push(w); };
+    gl.clear = () => cleared.add(bound);
+    const child = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: side });
+    const domain = buildFluidDomain(makeModel(parseSignature('*642')));
+    const tex = { attach: unit => unit };
+    const zoom = z => child.syncWindow(domain, { zoom: z, parentPpt: 2.4, parentVelTex: tex, parentDyeTex: tex });
+    const warm = alive.size;
+    const initial = child.dyeTex().fbo;
+    assert.equal(zoom(1.3), true);
+    assert.equal(child.dyeRes, 1536);
+    assert.equal(alive.size, warm + 3);
+    assert.equal(zoom(1.5), true);
+    assert.equal(child.dyeRes, 1536, 'retain the low grid through the hysteresis interval');
+    cleared.clear();
+    zoom(1.7);
+    assert.equal(child.dyeRes, side);
+    assert.equal(child.didTransition().kind, 'init');
+    assert.ok(cleared.has(initial), 'no old dye may survive a size change');
+    zoom(1.3);
+    zoom(1.8);
+    assert.deepEqual(sizes, [side, side, side, 1536, 1536, 1536]);
+    assert.equal(pending.size, 1);
+    assert.equal(alive.size, warm + 3, 'at most one spare');
+    for (const [fn, ms] of pending) {
+      assert.ok(ms > 32 && ms <= 200);
+      pending.delete(fn); fn();
+    }
+    assert.equal(alive.size, warm);
+    assert.ok(alive.has(child.dyeTex().fbo));
+    zoom(1.3);
+    assert.equal(sizes.length, 9, 'expired storage is allocated again');
+    child.invalidate();
+    assert.equal(alive.size, warm);
+    assert.equal(pending.size, 0);
+    zoom(2);
+    child.dispose();
+    assert.equal(alive.size, 0);
+    assert.equal(pending.size, 0);
+  }
+});
+
+test('a high-wall switch releases the spare, context loss forgets it without GL calls', t => {
+  resetFlags();
+  const pending = new Set();
+  t.mock.method(globalThis, 'setTimeout', fn => { pending.add(fn); return fn; });
+  t.mock.method(globalThis, 'clearTimeout', fn => pending.delete(fn));
+  const { gl } = createMockWebGL2();
+  gl.canvas = new EventTarget();
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: 2560 });
+  const disc = buildFluidDomain(makeModel(parseSignature('*642')));
+  const many = buildFluidDomain(makeModel(parseSignature('333333')));
+  const tex = { attach: unit => unit };
+  const sync = (domain, zoom) => hz.syncWindow(domain, { zoom, parentPpt: 3.5, parentVelTex: tex, parentDyeTex: tex });
+  sync(disc, 1.3);
+  assert.equal(pending.size, 1);
+  sync(many, 2);
+  assert.equal(hz.dyeRes, 1280);
+  assert.equal(pending.size, 0);
+  sync(disc, 2);
+  sync(disc, 1.3);
+  assert.equal(pending.size, 1);
+  let deletes = 0;
+  gl.deleteFramebuffer = gl.deleteTexture = () => { deletes++; };
+  gl.canvas.dispatchEvent(new Event('webglcontextlost'));
+  assert.equal(pending.size, 0);
+  assert.equal(deletes, 0);
+  hz.dispose();
+});
