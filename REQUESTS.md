@@ -21720,3 +21720,20 @@ Two M5 visits had the exact hash before the report. A later one also had the cut
 - Principle 11. The two focused unit runs passed 131 and 135 checks, with overlap. All 19 checks in three browser sections passed. Inspected 80 Chromium stills at the five screen sizes in both themes. Chain, Pebbles and Weave showed only their rims in this sweep as in the prior build. Tracked separately from Jets. No full gate, Safari, physical phones or iPads.
 
 **Waiting for his look** · M5 [2225 Jets wheel](https://yaroslavvb.github.io/orbiflow/#k=2225&p=01a.a23&c=1.61692_0_0&print=jets&tc=g1_p4.1032.2301_t2.1.1&v=1_-1.1841871042_0.8622131822_1.59625261&dir=orbit.5) and [∗2223 Jets Orbit 3](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1).
+
+## Wed 16 Dec 2026 · n-1216-130546-1 · Why the rendering of ∗2223 changed (Hub #341)
+
+<!-- orbiflow-report visual 2026-12-16T13:05:46-08:00 -->
+> It looked quite pretty this morning, but in the last couple of hours, there was an update that made it look much less exciting. Can you check whether there are any changes that could have changed the rendering significantly? Maybe make a report called "Why the rendering of *2223 changed."
+
+**[Why the rendering of *2223 changed](https://yaroslavvb.github.io/orbiflow/reports/2223-rendering/)** compares the [saved Orbit 3 link](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1) at twelve instants. Visits with that exact starting hash span 2c725a2, 9557cf5 and 0781de7. Several match around the report. No single episode identified. The earlier session could also have used a different assignment.
+
+- Principle 0. Replayed the exact address against archived builds from 09:02 through 13:00 Pacific. An unsupported assignment stayed in the address while the old flow ran without it. Newly supported assignments can therefore change what a bookmark shows.
+- Principle 1. Compared plain Jets, two colours, four colours without timing, and the full assignment. The added controls are in the report only.
+- Principle 4. The laptop's 3410 × 2164 buffer has its disc centred on (1345, 1082). Measured bright coverage in the inner circle, avoiding the controls and rim. At two seconds it fell from 36.8% to 13.4% and at six from 34.4% to 18.0%.
+- Principle 5. The restoration link drops only tc. Camera and Orbit 3 playback remain intact. The saved address continues to select the full 48 copies.
+- Principle 7. Compared 12 full RGBA buffers at 60 Hz before compression. At every checkpoint the new plain flow equals the old fallback. Both 12:46 and 13:00 releases agree at 2 and 6 seconds. No app appearance changed for the report.
+- Principle 10. The coverage count includes 192 jets and 44 wells after 9557cf51, up from four each. Tested disabled sparks on the base flow separately. They explain under 0.02 percentage points of the change at both times.
+- Principle 11. Checked 12 slider positions, enlargement and all six preset links in guarded Chromium at laptop and Pixel 10 sizes. No screenshot of the original morning moment, physical phones, iPads, Safari or full gate.
+
+**Waiting for his look** · M5 [earlier appearance with the same camera](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1).

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the rendering of *2223 changed</title>
+<meta name="description" content="A frame-by-frame comparison of the same Orbiflow Jets link before and after it began running all 48 colour and timing combinations.">
+<style>
+:root { color-scheme:dark; --ink:#f4f3ed; --dim:#b6bcc6; --line:#32363f; --a:#90eace; --b:#f7b36d; --card:#12141a; }
+*{box-sizing:border-box}body{margin:0;background:#0b0d11;color:var(--ink);font:17px/1.55 system-ui,sans-serif;letter-spacing:-.01em}
+main{width:min(1010px,92%);margin:auto;padding-bottom:65px}
+a{color:var(--a);text-underline-offset:.22em;text-decoration-thickness:1px}a:hover{color:white}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:4px}
+header,footer,.line,.transport,.keys{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header,footer{border-bottom:1px solid var(--line);padding:20px 0;font-size:14px;color:var(--dim)}
+header a{text-decoration:none;color:var(--ink);font-weight:700;letter-spacing:.015em}
+header a:before{content:"";display:inline-block;width:13px;height:13px;margin-right:10px;border:2px solid var(--a);vertical-align:-2px;transform:rotate(30deg);border-radius:50% 50% 18%}
+h1,h2,p,figure,ul{margin:0}h1,h2{font-family:ui-serif,Georgia,serif;letter-spacing:-.04em;font-weight:500;line-height:1.07}
+h1{font-size:clamp(37px,5.45vw,65px);margin:38px 0 15px;text-wrap:balance}
+h2{font-size:clamp(27px,4vw,37px);margin-bottom:17px}
+p{max-width:76ch;color:var(--dim)}p+p{margin-top:15px}strong{color:var(--ink);font-weight:620}
+.lead{max-width:77ch;font-size:clamp(17px,2vw,20px);line-height:1.51}
+.gallery{margin:26px 0 12px;border:1px solid var(--line);border-radius:17px;overflow:hidden;background:var(--card)}
+.pair{display:grid;grid-template-columns:1fr 1fr}
+figure{min-width:0;--tint:var(--a)}figure+figure{--tint:var(--b);border-left:1px solid var(--line)}
+figcaption{padding:14px 21px}.name{color:var(--tint);font-weight:650}.sub{color:var(--dim);font-size:14px}
+.shot{aspect-ratio:1;position:relative;overflow:hidden;isolation:isolate;background:#000}
+.shot img{position:absolute;display:block;width:400%;height:300%;max-width:none;left:var(--x,-300%);top:var(--y,-100%);pointer-events:none}
+.shot .crop{position:absolute;inset:0}#replay.zoom .crop{transform:scale(2)}
+button,.open{font:inherit;font-weight:600;font-size:15px;color:var(--ink);background:#22262f;border:1px solid #393e49;border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;text-decoration:none}
+button:hover,.open:hover{background:#353943;color:#fff}button[aria-pressed=true]{background:var(--ink);color:#111}
+.open{color:var(--tint);margin:0 20px 17px;width:calc(100% - 40px);gap:6px}
+.data{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 21px 10px}
+.linebar{height:5px;border-radius:6px;overflow:hidden;background:#373c44;flex:1}.linebar i{height:100%;background:var(--tint);display:block;max-width:100%}
+.val{font-size:17px;color:var(--tint);font-weight:620;font-variant-numeric:tabular-nums}
+.transport{padding:13px 20px;border-top:1px solid var(--line);background:#181b21}
+label{display:flex;align-items:center;gap:9px;font-size:15px}output{font:600 16px ui-monospace,monospace;min-width:5ch}
+input{margin:0;min-height:44px;flex:1;min-width:0;width:100%;accent-color:var(--a);cursor:ew-resize}
+.note{font-size:14px;max-width:none}article{width:min(795px,100%);margin:42px auto 0}
+article section{padding-top:26px;margin:28px 0;border-top:1px solid var(--line)}
+.links{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:0;list-style:none}
+.links a{display:block;font-weight:600;line-height:1.35;padding:12px 0 7px}.links li{border-top:1px solid #46505c}
+.links span{display:block;font-size:15px;color:var(--dim)}
+summary{font-size:18px;font-weight:600;padding:12px 0;cursor:pointer}details{border-block:1px solid var(--line);font-size:15px}details[open]{padding-bottom:18px}
+code{font-size:.9em;overflow-wrap:anywhere;font-family:ui-monospace,monospace}footer{margin-top:40px;border-top:1px solid var(--line);border-bottom:0;flex-wrap:wrap}
+@media(max-width:680px){
+main{width:92%}header{font-size:13px;padding:14px 0}h1{margin-top:26px}.lead{font-size:16px}
+figcaption,.data{padding:10px 9px}.name{font-size:15px}.sub{font-size:12px}.data{gap:7px;flex-wrap:wrap}.val{font-size:15px}.data .linebar{flex-basis:100%}
+.open{font-size:14px;padding:5px;margin:0 8px 10px;width:calc(100% - 16px)}.transport{display:grid;grid-template-columns:1fr auto;padding:9px 12px;gap:0 7px}.transport input{grid-row:2;grid-column:1/-1}.transport button{font-size:14px;min-height:44px}.links{grid-template-columns:1fr}article{margin-top:28px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><a href="../../">Orbiflow</a><span>Rendering notes &nbsp; / &nbsp; 16 Dec 2026</span></header>
+<h1>Why the rendering of *2223 changed</h1>
+<p class="lead">At <strong>12:46 p.m. Pacific</strong>, Orbiflow began applying all 48 colour and timing combinations in the saved Jets link. The old view had shown plain Jets behind a warning. <a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Open the earlier look</a> with the same camera and Orbit 3.</p>
+<section class="gallery" id="replay" aria-label="Compare matched frames">
+<div class="pair">
+<figure>
+<figcaption><div class="name">Before · plain Jets</div><div class="sub">4 jets · 4 dye wells</div></figcaption>
+<div class="shot"><div class="crop"><img alt="Repeated broad plumes in several colours in the old flow" src="before.webp" width="4000" height="3000"></div></div>
+<div class="data"><div class="linebar"><i id="aBar" style="width:38.379%"></i></div><span class="val" id="a">38.4% bright</span></div>
+<a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1" class="open">Earlier look ↗</a>
+</figure>
+<figure>
+<figcaption><div class="name">After · Time + Color</div><div class="sub">192 jets · 44 dye wells</div></figcaption>
+<div class="shot"><div class="crop"><img alt="Smaller plumes in pink, blue, yellow and green in the 48-copy flow" src="after.webp" width="4000" height="3000"></div></div>
+<div class="data"><div class="linebar"><i id="bBar" style="width:17.499%"></i></div><span class="val" id="b">17.5% bright</span></div>
+<a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_p4.1032.0213.2310_t2.1.1.0&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1" class="open">Saved link ↗</a>
+</figure>
+</div>
+<div class="transport">
+<label for="when">Elapsed <output id="time" for="when">4.0 s</output></label>
+<input type="range" id="when" min="1" max="12" value="8" step="1" aria-label="Time in the simulation" aria-valuetext="4 seconds">
+<button id="zoom" type="button" aria-pressed="false">Enlarge centres</button>
+</div>
+</section>
+<p class="note">Drag the time slider to compare 12 matched frames. Both views use the same starting pose and speed. The bars show how much of the inner disc has bright colour.</p>
+<article>
+<section><h2>More jets, less bright area</h2>
+<p>The saved link asks Orbiflow to rearrange four colours in 24 ways. An independent half-period shift doubles that to 48. The earlier cutoff was 24, so Orbiflow kept the settings in the address, displayed the warning and <strong>ignored the whole assignment</strong>. It drew four jets on the base surface and repeated them across the disc.</p>
+<p>The larger simulation now includes 48 versions of each of those four sources. The shifted copies fire three seconds apart in a six-second cycle. Many plumes change colour and intensity at different times. You can see it in the centre, where broad, repeating shapes give way to smaller curls.</p>
+<p><strong>Bright colour covered less area in every frame we sampled.</strong> At two seconds it fell from 36.8% to 13.4%. At six seconds it fell from 34.4% to 18.0%. This measures the first cycle. The saved address does not preserve a moment in the moving fluid.</p>
+</section>
+<section><h2>Which view to keep</h2>
+<ul class="links">
+<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Original appearance ↗</a><span>Remove the entire <code>tc</code> setting. This matched all 12 frames of the old fallback.</span></li>
+<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_c2.0.0.1&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Two colours ↗</a><span>Blue and orange, with eight jets. Keeps the same Orbit 3 camera for comparison.</span></li>
+<li><a href="https://yaroslavvb.github.io/orbiflow/#k=*2223&amp;p=k0-k1-c1.c1-k2-k3&amp;c=1.31696_0_1_a0&amp;print=jets&amp;tc=g1_p4.1032.0213.2310&amp;v=1_1.698585733_1.1531954316_-2.7243886367&amp;dec=0&amp;dir=orbit.3&amp;play=1">Four colours, one phase ↗</a><span>Remove just the time shift. This still uses 24 copies and 96 jets.</span></li>
+</ul>
+</section>
+<section><h2>What else changed?</h2>
+<p>The old flow also emitted tiny sparks. A complete set of 48 copies exceeds the 36 slots available for jet and well sparks. In a separate test, switching off just the old sparks changed the bright area by less than 0.02 percentage points at two and six seconds. That accounts for a few glints.</p>
+<p>The <a href="https://github.com/yaroslavvb/orbiflow/commit/0781de75">1 p.m. speed update</a> kept the new appearance. Its rendered pixels matched the <a href="https://github.com/yaroslavvb/orbiflow/commit/9557cf51">12:46 p.m. release</a> at both checkpoints.</p>
+</section>
+<details><summary>How the comparison was made</summary>
+<p>We ran the archived app builds in Chromium on an M5, in dark mode with Glow Jets, at 1,705 × 1,082 CSS pixels and a 2× pixel ratio. A fixed 60 Hz clock advanced each version from a fresh load. These are reconstructed frames, so a different screen, load time or simulation history can change what you see.</p>
+<p>Opening the same address in builds <code>2051117</code> (10:15 a.m.), <code>09faf03</code> (11:26 a.m.) and <code>2c725a2</code> (12:31 p.m.) produced matching images at two and six seconds. We compared every byte of the 3,410 × 2,164 RGBA buffer before compressing the illustrations. Build <code>0781de7</code> with no assignment matched <code>2c725a2</code> with the saved assignment at half-second intervals from 0.5 to 6 seconds.</p>
+<p>Each percentage counts pixels where at least one red, green or blue channel reaches 128 out of 255. The sample is a circle centred on the disc with a diameter of 90% of the picture height, excluding the rim. The centre is at (1,345, 1,082) in the full buffer, offset to leave room for the controls. These percentages describe colour coverage. Which version looks better is a matter of taste.</p>
+</details>
+</article>
+<footer><span>Orbiflow · Jets · *2223</span><a href="https://github.com/yaroslavvb/orbiflow/commit/9557cf51">Inspect the change ↗</a></footer>
+</main>
+<script>
+const before=[3.190,14.687,26.533,36.829,42.546,43.024,41.704,38.379,37.492,35.778,35.997,34.447];
+const after=[1.849,6.446,10.907,13.368,14.276,16.166,16.765,17.499,18.327,18.556,17.378,17.971];
+const byId=id=>document.getElementById(id);
+const control=byId('when'), replay=byId('replay'), zoom=byId('zoom');
+function show(){
+  const frame=Number(control.value)-1, seconds=(frame+1)/2;
+  replay.style.setProperty('--x',(-100*(frame%4))+'%');
+  replay.style.setProperty('--y',(-100*Math.floor(frame/4))+'%');
+  byId('time').textContent=seconds.toFixed(1)+' s';
+  control.setAttribute('aria-valuetext',seconds+' seconds');
+  for(const [key,values] of [['a',before],['b',after]]){
+    byId(key+'Bar').style.width=values[frame]+'%';
+    byId(key).textContent=(Math.round(values[frame]*10)/10).toFixed(1)+'% bright';
+  }
+}
+control.addEventListener('input',show);
+zoom.addEventListener('click',()=>{
+  const closeUp=replay.classList.toggle('zoom');
+  zoom.setAttribute('aria-pressed',String(closeUp));
+  zoom.textContent=closeUp?'Show full discs':'Enlarge centres';
+});
+show();
+</script>
+</body></html>
