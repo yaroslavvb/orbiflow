@@ -64,7 +64,8 @@ import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-a
 import { createPaneBridge } from './page-pane.js';
 import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
-import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, createPrintMenuUI, installPenHover, installPageInputListeners } from './page-ui-input.js';
+import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, createPrintMenuUI, installPenHover, installPageInputListeners } from './page-ui-input.js';
+import { findSpecialTarget } from './centre-pop.js';
 import { printedShape } from './printed-shapes.js';
 import { createSurfaceViews } from './page-surface-views.js';
 import { createGuestKinds } from './page-guest-kinds.js';
@@ -901,6 +902,7 @@ const onMq = (el, fn) => { if (el) (el.addEventListener ? el.addEventListener('c
 /** The pattern's round arrow stands in the row of keys; with both pictures up it stands on the pattern, as the figure's
  *  stands on the figure: the two, equal and one over the other, could not be told apart there. */
 const resetEl = $('reset2'), patKeysEl = $('pat-keys');
+let centreUI = null;
 function standReset() {
   const on = !!workEl && both(), home = on ? stage2 : patKeysEl;
   if (!resetEl || !home || resetEl.parentElement === home) return;
@@ -965,6 +967,8 @@ function rowKeys() {
   back.style.visibility = fig ? 'visible' : '';
   const [label, title, group] = rowSays[fig ? 'surface' : 'pattern'];
   back.setAttribute('aria-label', label); back.title = title;
+  if (fig) { back.removeAttribute('aria-haspopup'); back.removeAttribute('aria-expanded'); if (centreUI) centreUI.centrePop.close(false); }
+  else { back.setAttribute('aria-haspopup', 'menu'); back.setAttribute('aria-expanded', String(!!(centreUI && centreUI.centrePop.isOpen()))); }
   keys.setAttribute('aria-label', group);                                    // (the keys' group, as a reader of the screen is told it)
   own.hidden = !both();
 }
@@ -2613,6 +2617,53 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 
 sigFieldCtrl = installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot, page });
 const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase });
+function centreOn(pt) {
+  if (!m || m.kind === 'B' || !pt || pt.kind === 'origin') { centre(); return; }
+  centre();
+  const scNow = m.kind === 'H' ? scene(m, 8, { cache: false }) : ensureScene();
+  const target = findSpecialTarget(m, pt, scNow);
+  if (!target) return;
+  if (target.kind === 'S') {
+    const p = target.p;
+    if (p[2] < -0.999999) stepSphere(m.st, Math.PI, 0, 0);
+    else pan(m, p, [0, 0, 1]);
+    moves++; movedAt = performance.now();
+  } else if (target.kind === 'E') {
+    const p = target.p, ec = activeEuclidChart();
+    if (isFrieze(m) && (ec === 'plane' || ec === 'ring')) {
+      pan(m, [p[0], 0], [0, 0]);
+      m.st.view[5] = 0;
+      disc.carryFlat(-p[0], 0);
+    } else {
+      pan(m, [p[0], p[1]], [0, 0]);
+      disc.carryFlat(-p[0], -p[1]);
+    }
+    if (m.euclid) fenceFlat();
+    moves++; movedAt = performance.now();
+  } else if (target.kind === 'H' && target.S) {
+    if (dist(ORIGIN, target.p) > 1e-9) {
+      moveStep({ S: target.S }, 0, true, true);
+      settleAll();
+      forgetCam(m);
+    }
+  }
+  pageLoop.resetRestOnCentre();
+  paneBuild(false, true);
+  refreshPreview();
+  fluid.markDirty();
+  dirty2 = true;
+  request();
+  address();
+}
+centreUI = installCentrePop({
+  $,
+  getModel: () => m,
+  figureAlone,
+  resetFigure,
+  centre,
+  centreOn,
+  closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); closeViewsNote(false); tcDialog.close(false); },
+});
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });
 
 function theme() {
@@ -2650,6 +2701,7 @@ const inputUI = installPageInputListeners({
   decode, openLook, holdTier: pageFidelity.holdTier, setScreenWatch: pageFidelity.setScreenWatch, setTopline: pageFidelity.setTopline,
   setToyAsked: (v) => { toyAsked = v; }, toyDue, setToy, fitMain, sizeLatencyCanvas,
   isPrintMenuOpen: printMenuUI.isPrintMenuOpen, closePrintMenu, isFull: chromeUI.isFull, setFull,
+  centreManaged: true, syncPenHoverTarget: getPenHover.syncTarget,
   isTimeColorOpen: () => tcDialog.isOpen(), closeTimeColor: () => tcDialog.close(true),
   activeTouchPtrs, activeAllPtrs, setLastInputAt: (v) => { lastInputAt = v; },
   setLastGestureTouch: (v) => { lastGestureTouch = v; }, setLastWheelAt: (v) => { lastWheelAt = v; },

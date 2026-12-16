@@ -537,7 +537,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       const onButton = ev.target && typeof ev.target.closest === 'function' && ev.target.closest('button');
       if (ev.key === 'Escape') { api.close(); ev.preventDefault(); ev.stopPropagation(); }
       else if (ev.target === els.range) return;                               // (the scrubber's own keys: timeline.js)
-      else if (ev.key === ' ' || ev.key === 'Spacebar') { if (onButton) return; if (!ev.repeat) toggle(); ev.preventDefault(); ev.stopPropagation(); }
+      else if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') { if (onButton) return; if (!ev.repeat) toggle(); ev.preventDefault(); ev.stopPropagation(); }
       else if (ev.key === 'ArrowRight') { playToward('pattern'); ev.preventDefault(); ev.stopPropagation(); }
       else if (ev.key === 'ArrowLeft') { playToward('surface'); ev.preventDefault(); ev.stopPropagation(); }
       else if ((ev.key === '+' || ev.key === '=') && host.zoomBy) { host.zoomBy(1.2); ev.preventDefault(); ev.stopPropagation(); }
@@ -659,6 +659,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     to(j) { if (open) setJourney(j); },
     play(dir) { if (open) playToward(dir === 'surface' ? 'surface' : 'pattern'); },
     pause() { if (!open) return; const wasResting = cancelHold(); if (timeline.isPlaying() || wasResting) pausePlay(wasResting); },
+    toggle() { if (open) toggle(); },
     /** The Surface's camera moved (a hand turned it, its zoom, its round arrow): the picture follows. */
     eye() { syncEye(false); },
     getGpuMetrics() { return scene?.printed ? null : R?.getGpuMetrics?.(); },

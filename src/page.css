@@ -132,13 +132,16 @@ html.no-topline .fps-row { display: none; }
 /* Print popover menu */
 .print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(524px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font-size: 14.5px; line-height: 1.25; font-weight: 500; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.print-pair { display: flex; align-items: stretch; gap: 4px; width: 100%; min-width: 0; }
+.print-pair { display: flex; align-items: stretch; gap: 0; width: 100%; min-width: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+.print-pair > .print-opt { border-radius: 0; }
 .print-pair > [data-print="scrolls"] { flex: 1 1 auto; min-width: 0; width: auto; }
-.print-pair > [data-print="clocks"] { flex: 0 0 auto; width: auto; padding: 6px 9px; gap: 5px; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); }
+.print-pair > [data-print="clocks"] { flex: 0 0 auto; width: auto; padding: 6px 10px; gap: 5px; box-shadow: none; color: var(--muted); }
+.print-pair > [data-print="scrolls"]:not([hidden]) + [data-print="clocks"] { border-left: 1px solid var(--hairline); }
 @media (hover: hover) { .print-pair > [data-print="clocks"]:hover { color: var(--ink); } }
-.print-pair > [data-print="clocks"][aria-checked="true"] { color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.print-pair > [data-print="clocks"][aria-checked="true"] { color: var(--ink); box-shadow: none; }
 .print-anim-ico { flex: none; width: 12px; height: 12px; display: inline-grid; place-items: center; color: inherit; }
 .print-pair > [data-print="clocks"][aria-checked="true"] .print-anim-ico { color: var(--accent); }
+.print-pair > .print-opt[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
 @media (pointer: coarse) { .print-opt { min-height: 40px; font-size: 15.5px; } .print-menu { gap: 0; } }
 @media (hover: hover) { .print-opt:hover { background: var(--card); } }
 .print-opt:active { background: var(--card); }
@@ -191,7 +194,7 @@ html.no-topline .fps-row { display: none; }
 /* Leave the slider being adjusted over the picture and keep every row in place. */
 .print-menu.tuning { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; overflow: visible; }
 .print-menu.tuning .print-opt { visibility: hidden; }
-.print-menu.tuning .print-pair { pointer-events: none; }
+.print-menu.tuning .print-pair { visibility: hidden; pointer-events: none; }
 .print-menu.tuning :is(.print-visc, .jet-style):not(.tuned) { visibility: hidden; }
 .print-menu.tuning .tuned { pointer-events: auto; position: relative; z-index: 0; border-top-color: transparent; }
 .print-menu.tuning .tuned::after { content: ""; position: absolute; inset: -6px; z-index: -1; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
@@ -256,14 +259,18 @@ html.no-topline .fps-row { display: none; }
   html:not(.toy) .views-in { padding: 8px 10px; border-top: 1px solid var(--hairline); }
   /* (the prints' list opens where the views' does, under the bar, and no more over the picture it is chosen for: a
      drawer of the page, or on the compact page a list over what is below. Three names to a line, then the Jets'
-     sliders each get the whole width.) */
-  .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 0 4px; padding: 4px 6px; }
-  .print-menu .print-opt { grid-column: span 2; }
+     sliders each get the whole width, so in the window of his Pixel 10 the whole of it stays compact and readable.) */
+  .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 4px 6px; padding: 6px 8px; }
+  .print-menu .print-opt { grid-column: span 2; justify-content: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .print-menu .print-opt:not([aria-checked="true"]) .print-chk { display: none; }
+  .print-menu .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
   .print-menu .print-opt[data-print="jets"], .print-menu .print-opt[data-print="chain"] { grid-column: span 3; }
-  .print-menu .print-pair { grid-column: 1 / -1; }
-  .print-menu .print-pair > .print-opt { grid-column: auto; }
+  .print-menu .print-pair { grid-column: 1 / -1; background: var(--card); }
+  .print-menu .print-pair > .print-opt { grid-column: auto; flex: 1 1 0; justify-content: center; background: transparent; box-shadow: none; border-radius: 0; }
+  .print-menu .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
   @media (max-width: 359px) { .print-menu .print-opt { grid-column: span 3; } .print-menu .print-pair > .print-opt { grid-column: auto; } }
-  .print-menu .print-visc { grid-column: 1 / -1; margin-top: 2px; border-top-color: var(--hairline); }
+  .print-menu .print-visc { grid-column: 1 / -1; margin-top: 0; padding: 2px 2px 0; border-top-color: var(--hairline); }
+  .print-menu .print-visc + .print-visc { border-top-color: transparent; padding-top: 0; }
   .print-menu .print-visc input[type="range"] { min-width: 48px; }
   html:not(.toy) .print-menu { position: static; max-height: none; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; }
   html:not(.toy) .views-note[data-form="list"] .views-in { padding: 5px 6px 6px; }
@@ -557,9 +564,9 @@ html.toy .draw-bar { flex: none; }
 .hint[data-none="1"] { display: none; }
 @media (max-width: 480px) { .work[data-dec="1"] .slot-main .hint { left: auto; right: 8px; transform: none; max-width: calc(100% - 94px); } }
 .slot-small .hint { left: 8px; bottom: 8px; transform: none; }
-.pen-ring { position: fixed; left: 0; top: 0; z-index: 70; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 2.5px var(--ground); opacity: 0.75; pointer-events: none; will-change: transform; }
-.pen-ring[data-act="tap"] { width: 26px; height: 26px; margin: -13px 0 0 -13px; box-shadow: 0 0 0 2px var(--accent), 0 0 0 3px var(--ground); opacity: 1; }
-.pen-ring[data-act="draw"] { width: 10px; height: 10px; margin: -5px 0 0 -5px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--ground); opacity: 0.85; }
+.pen-ring { position: fixed; left: 0; top: 0; z-index: 70; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 2.5px var(--ground); opacity: 0.75; pointer-events: none; will-change: transform; contain: layout style size; transform-origin: center; }
+.pen-ring[data-act="tap"] { box-shadow: 0 0 0 1.1px var(--accent), 0 0 0 1.7px var(--ground); opacity: 1; }
+.pen-ring[data-act="draw"] { background: var(--ink); box-shadow: 0 0 0 2.1px var(--ground); opacity: 0.85; }
 
 /* Status line & cut cards */
 .status-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; min-height: 38px; }
@@ -1154,7 +1161,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .repro-status { color: var(--ink); font-size: 11.5px; }
 
 /* Play's path popover (path-pop.js) */
-#go2 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+#go2, #reset2 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .path-pop { position: fixed; z-index: 40; box-sizing: border-box; width: min(336px, calc(100vw - 16px)); padding: 10px 14px 10px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--ground); color: var(--ink); box-shadow: 0 10px 32px rgba(0,0,0,0.22); font-size: 14.5px; }
 .path-bar { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin: -4px -6px 0 0; }
 .path-help, .path-shut { width: 28px; height: 28px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -1196,6 +1203,17 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .path-arrow.own { stroke: var(--muted); stroke-dasharray: 1 6; }
 .path-pop :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .path-row input[type="range"]:focus-visible { outline-offset: -2px; border-radius: 999px; }
+
+/* Special-points menu on Reload (#reset2, centre-pop.js) */
+.centre-pop { position: fixed; z-index: 41; box-sizing: border-box; min-width: 156px; max-width: min(260px, calc(100vw - 16px)); max-height: min(360px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--hairline); border-radius: 11px; background: var(--ground); color: var(--ink); box-shadow: 0 10px 32px rgba(0,0,0,0.22); font-size: 14.5px; }
+.centre-list { display: flex; flex-direction: column; gap: 2px; }
+.centre-opt { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-weight: 550; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (hover: hover) { .centre-opt:hover { background: var(--card); } }
+.centre-opt:active { background: var(--card); }
+@media (pointer: coarse) { .centre-opt { min-height: 44px; font-size: 15.5px; } }
+.centre-ico { flex: none; display: block; color: var(--muted); }
+.centre-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.centre-pop :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* "Time + Color" (tc-ui.js): the card, and the generator drawn over the picture (tc-over.js) */
 .clocks { z-index: 1; pointer-events: none; }

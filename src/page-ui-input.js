@@ -4,7 +4,8 @@ import { loop, later } from './loop.js';
 import { makeModel, parseSignature, sigOf, sigText } from './model.js';
 import { PATH } from './play-path.js';
 import { createPathPop } from './path-pop.js';
-import { afterTap, barMoved, createDrawer, dismissOutside, keysInSight, noteSpot, onKey, roomOf } from './float-place.js';
+import { createCentrePop, specialPointsOf } from './centre-pop.js';
+import { afterTap, barMoved, createDrawer, dismissOutside, keysInSight, noteSpot, onKey, outsideOf, roomOf } from './float-place.js';
 import { PAD_ROWS, padKey, padPress, formatTypedSig } from './sig-pad.js';
 import { chartOf } from './chart.js';
 import { sphereChartOf } from './sphere-chart.js';
@@ -125,7 +126,7 @@ function installPenTapNormalizer({
       }
       return;
     }
-    if (!d.key.isConnected || (!d.backdrop && (isDisabled(d.key) || d.key.dataset?.pathHold === '1'))) return;
+    if (!d.key.isConnected || (!d.backdrop && (isDisabled(d.key) || d.key.dataset?.pathHold === '1' || d.key.dataset?.centreHold === '1'))) return;
     recent = { key: d.key, x: ev.clientX, y: ev.clientY, at: performance.now() };
     synth = true;
     made++;
@@ -1414,6 +1415,91 @@ export function createPrintMenuUI(deps) {
   };
 }
 
+export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, closeOthers }) {
+  const key = $('reset2');
+  const centrePop = createCentrePop({
+    pop: $('centre-pop'),
+    key,
+    points: () => specialPointsOf(getModel()),
+    canOpen: () => {
+      const m = getModel();
+      return !figureAlone() && !!m && m.kind !== 'B';
+    },
+    onSelect: (pt) => {
+      if (pt.kind === 'origin') centre();
+      else if (typeof centreOn === 'function') centreOn(pt);
+      else centre();
+    },
+    onOpen: closeOthers,
+  });
+  if (key) {
+    let holdTimer = 0, heldOpen = false, holding = false, holdPtr = null, clearHeldTimer = 0;
+    const clearHeld = () => {
+      heldOpen = false;
+      if (key.dataset) delete key.dataset.centreHold;
+    };
+    const clearHeldSoon = () => {
+      clearTimeout(clearHeldTimer);
+      clearHeldTimer = setTimeout(() => { if (!holding) clearHeld(); }, 50);
+    };
+    const openMenu = () => {
+      clearTimeout(holdTimer);
+      holdTimer = 0;
+      if (centrePop.isOpen() || figureAlone()) return;
+      centrePop.open();
+    };
+    key.addEventListener('pointerdown', (ev) => {
+      clearTimeout(clearHeldTimer);
+      clearHeld();
+      if (ev.isPrimary === false || centrePop.isOpen() || figureAlone()) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      holding = true;
+      holdPtr = ev.pointerId;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        holdTimer = 0;
+        if (figureAlone()) return;
+        const m = getModel();
+        if (!m || m.kind === 'B') return;
+        heldOpen = true;
+        if (key.dataset) key.dataset.centreHold = '1';
+        openMenu();
+      }, PATH.hold);
+    });
+    const letGo = (ev) => {
+      if (holdPtr !== null && ev && ev.pointerId !== undefined && ev.pointerId !== holdPtr) return;
+      holding = false;
+      holdPtr = null;
+      clearTimeout(holdTimer);
+      holdTimer = 0;
+      if (heldOpen) clearHeldSoon();
+    };
+    key.addEventListener('pointerup', letGo);
+    key.addEventListener('pointerleave', letGo);
+    key.addEventListener('pointercancel', letGo);
+    key.addEventListener('contextmenu', (ev) => {
+      if (figureAlone()) return;
+      const m = getModel();
+      if (!m || m.kind === 'B') return;
+      ev.preventDefault();
+      if (ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen') {
+        heldOpen = true;
+        if (key.dataset) key.dataset.centreHold = '1';
+        if (!holding) clearHeldSoon();
+      }
+      openMenu();
+    });
+    key.addEventListener('click', (ev) => {
+      clearTimeout(clearHeldTimer);
+      if (heldOpen || key.dataset?.centreHold === '1') { clearHeld(); ev.preventDefault(); return; }
+      if (centrePop.isOpen()) centrePop.close(false);
+      if (figureAlone()) resetFigure();
+      else centre();
+    });
+  }
+  return { centrePop };
+}
+
 export function installPenHover({ $, rootEl, stage2, p2El }) {
   const splitTop = (sel) => {
     const out = [];
@@ -1428,6 +1514,8 @@ export function installPenHover({ $, rootEl, stage2, p2El }) {
     return out.map((x) => x.trim()).filter(Boolean);
   };
   let widened = false, penOn = false, ring = null, ringShown = false;
+  let lastX = NaN, lastY = NaN, lastAct = null, lastTarget = null;
+  const scaleOf = (act) => (act === 'tap' ? 26 / 14 : act === 'draw' ? 10 / 14 : 1);
   const widen = () => {
     if (widened) return 0;
     widened = true;
@@ -1452,27 +1540,64 @@ export function installPenHover({ $, rootEl, stage2, p2El }) {
     return n;
   };
   const setPen = (on) => { if (on === penOn) return; penOn = on; if (on) widen(); rootEl.classList.toggle('pen-hover', on); };
-  const hideRing = () => { if (ring && ringShown) { ring.hidden = true; ringShown = false; } };
-  const pictures = [$('c2'), p2El, $('c3')].filter(Boolean);
-  document.addEventListener('pointermove', (ev) => {
+  const hideRing = () => {
+    if (ring && ringShown) {
+      ring.hidden = true;
+      ringShown = false;
+      lastTarget = null;
+    }
+  };
+  const c3El = $('c3');
+  const pictures = new Set([$('c2'), p2El, c3El].filter(Boolean));
+  const actOf = (t) => {
+    if (!t) return '';
+    if (t.style.cursor === 'pointer') return 'tap';
+    // (the Fluid, the Jets and the Clocks with their pencil on; Draw with any tool but the hand, draw-ui.js)
+    const draws = t !== c3El && stage2 && (((stage2.dataset.print === 'fluid' || stage2.dataset.print === 'jets' || stage2.dataset.print === 'clocks') && stage2.dataset.fluidMode === 'draw')
+      || (stage2.dataset.print === 'draw' && !!stage2.dataset.drawTool && stage2.dataset.drawTool !== 'hand'));
+    return draws ? 'draw' : '';
+  };
+  const applyTransform = (x, y, act) => {
+    if (act !== lastAct) {
+      lastAct = act;
+      ring.dataset.act = act;
+    } else if (x === lastX && y === lastY) {
+      return;
+    }
+    lastX = x;
+    lastY = y;
+    const s = scaleOf(act);
+    ring.style.transform = s === 1
+      ? `translate3d(${x}px, ${y}px, 0)`
+      : `translate3d(${x}px, ${y}px, 0) scale(${s})`;
+  };
+  const onMove = (ev) => {
     if (ev.pointerType !== 'pen') return;
     if (ev.buttons) { hideRing(); return; }
     setPen(true);
     const t = ev.target;
-    if (!pictures.includes(t)) { hideRing(); return; }
+    if (!pictures.has(t)) { hideRing(); return; }
     if (!ring) { ring = document.createElement('div'); ring.className = 'pen-ring'; ring.setAttribute('aria-hidden', 'true'); ring.hidden = true; document.body.appendChild(ring); }
-    // (the Fluid, the Jets and the Clocks with their pencil on; Draw with any tool but the hand, draw-ui.js)
-    const draws = t !== $('c3') && stage2 && (((stage2.dataset.print === 'fluid' || stage2.dataset.print === 'jets' || stage2.dataset.print === 'clocks') && stage2.dataset.fluidMode === 'draw')
-      || (stage2.dataset.print === 'draw' && !!stage2.dataset.drawTool && stage2.dataset.drawTool !== 'hand'));
-    const act = t.style.cursor === 'pointer' ? 'tap' : draws ? 'draw' : '';
-    if (ring.dataset.act !== act) ring.dataset.act = act;
-    ring.style.transform = `translate(${ev.clientX}px, ${ev.clientY}px)`;
+    const cs = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : null;
+    const pt = cs && cs.length > 0 ? cs[cs.length - 1] : ev;
+    lastTarget = t;
+    applyTransform(pt.clientX, pt.clientY, actOf(t));
     if (!ringShown) { ring.hidden = false; ringShown = true; }
-  }, { passive: true });
+  };
+  // Listen in capture phase on both pointerrawupdate and pointermove so .pen-ring moves
+  // immediately before any bubble-phase hit-testing runs.
+  document.addEventListener('pointerrawupdate', onMove, { passive: true, capture: true });
+  document.addEventListener('pointermove', onMove, { passive: true, capture: true });
   document.addEventListener('pointerdown', (ev) => { hideRing(); if (ev.pointerType === 'touch') setPen(false); }, { passive: true, capture: true });
   document.addEventListener('pointerout', (ev) => { if (ev.pointerType === 'pen' && !ev.relatedTarget) hideRing(); }, { passive: true });
   window.addEventListener('blur', hideRing);
-  return () => ({ on: penOn, widened, ring: ringShown, act: ring ? ring.dataset.act || '' : '' });
+  const syncHoverTarget = (t) => {
+    if (!ring || !ringShown || t !== lastTarget || !Number.isFinite(lastX)) return;
+    applyTransform(lastX, lastY, actOf(t));
+  };
+  const api = () => ({ on: penOn, widened, ring: ringShown, act: ring ? ring.dataset.act || '' : '' });
+  api.syncTarget = syncHoverTarget;
+  return api;
 }
 
 export function installPageInputListeners(deps) {
@@ -1607,28 +1732,55 @@ export function installPageInputListeners(deps) {
     refreshPreview(); address();
   }, { capture: true });
 
+  const syncHoverTarget = typeof deps.syncPenHoverTarget === 'function' ? deps.syncPenHoverTarget : null;
   const bindPatCursor = (el, needPane) => {
-    let last = '';
-    el.addEventListener('pointermove', (ev) => {
-      if (ev.buttons || ev.pointerType === 'touch' || (needPane && !paneBridge.on)) return;
+    let last = '', raf = 0, pendingX = 0, pendingY = 0;
+    const runHit = () => {
+      raf = 0;
+      if (needPane && !paneBridge.on) return;
       let next = '';
       if (page.layout.decomposing || !disc.moving()) {
-        const r = disc.rect(), lx = ev.clientX - r.left, ly = ev.clientY - r.top;
+        const r = disc.rect(), lx = pendingX - r.left, ly = pendingY - r.top;
         const q = disc.toPoint(lx, ly) || (!page.layout.decomposing && disc.toRimPoint ? disc.toRimPoint(lx, ly) : null);
         next = q && (page.layout.decomposing ? hitAt(q.p, disc.unitAt(q.p)) : playable(q.p, disc.unitAt(q.p))) ? 'pointer' : '';
       }
-      if (next !== last) { last = next; ev.currentTarget.style.cursor = next; }
-    });
+      if (next !== last) {
+        last = next;
+        el.style.cursor = next;
+        if (syncHoverTarget) syncHoverTarget(el);
+      }
+    };
+    el.addEventListener('pointermove', (ev) => {
+      if (ev.buttons || ev.pointerType === 'touch' || (needPane && !paneBridge.on)) return;
+      pendingX = ev.clientX;
+      pendingY = ev.clientY;
+      if (!raf) raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(runHit) : (runHit(), 0);
+    }, { passive: true });
   };
   bindPatCursor(p2El, true);
   bindPatCursor($('c2'), false);
 
-  $('c3').addEventListener('pointermove', (ev) => {
-    if (ev.buttons || ev.pointerType === 'touch') return;
-    if (!page.layout.decomposing) { ev.currentTarget.style.cursor = ''; return; }
-    const r = stage.rect();
-    ev.currentTarget.style.cursor = stage.pick(ev.clientX - r.left, ev.clientY - r.top) ? 'pointer' : '';
-  });
+  {
+    const c3El = $('c3');
+    let last3 = '', raf3 = 0, p3X = 0, p3Y = 0;
+    const run3 = () => {
+      raf3 = 0;
+      const next = page.layout.decomposing
+        ? (() => { const r = stage.rect(); return stage.pick(p3X - r.left, p3Y - r.top) ? 'pointer' : ''; })()
+        : '';
+      if (next !== last3) {
+        last3 = next;
+        c3El.style.cursor = next;
+        if (syncHoverTarget) syncHoverTarget(c3El);
+      }
+    };
+    c3El.addEventListener('pointermove', (ev) => {
+      if (ev.buttons || ev.pointerType === 'touch') return;
+      p3X = ev.clientX;
+      p3Y = ev.clientY;
+      if (!raf3) raf3 = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run3) : (run3(), 0);
+    }, { passive: true });
+  }
 
   stage2.addEventListener('pointerdown', (ev) => {
     if (ev.target !== $('c2') && ev.target !== p2El) return;
@@ -1688,13 +1840,16 @@ export function installPageInputListeners(deps) {
     if (res === false || fullAddress() === beforeAddr) emitNoop('cut', 'cannot-cut');
   });
   $('startover').addEventListener('click', () => load(makeModel(sigOf(page.view.m))));
-  // (the round arrow puts back what is in front: the pattern to the middle, the figure to the view it opens with)
+  // (the round arrow puts back what is in front: the pattern to the middle, the figure to the view it opens with;
+  //  when installCentrePop is wired, it owns #reset2's click + long-press + contextmenu.)
   $('reset3').addEventListener('click', resetFigure);
-  $('reset2').addEventListener('click', () => { if (figureAlone()) resetFigure(); else centre(); });
   const animPauseBtn = $('anim-pause');
   if (animPauseBtn) animPauseBtn.addEventListener('click', () => {
     if (!playCtrl.togglePrintPaused()) emitNoop('anim-pause', 'unavailable');
   });
+  if (!deps.centreManaged) {
+    $('reset2').addEventListener('click', () => { if (figureAlone()) resetFigure(); else centre(); });
+  }
   // (the Surface's one key for Unfold and Zip it up, and the key on each one's strip that goes to the other:
   //  page-guest-kinds.js. A key that is gray says why at a press, in a few words beside it, and opens nothing)
   const guestPress = (el, res) => { if (res.why) keyNote(el, res.why); if (!res.ok) emitNoop(el.id, 'unavailable'); };
@@ -1777,12 +1932,34 @@ export function installPageInputListeners(deps) {
     }
     if (isTypingTarget(document.activeElement) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') {
-      if (ev.defaultPrevented || ev.isComposing || ev.shiftKey || !isShown2() ||
-          isPrintMenuOpen() || deps.isTimeColorOpen?.() || $('path-pop')?.hidden === false) return;
+      if (ev.defaultPrevented || ev.isComposing || ev.shiftKey ||
+          isPrintMenuOpen() || deps.isTimeColorOpen?.() || $('path-pop')?.hidden === false || $('centre-pop')?.hidden === false) return;
       // A click leaves focus on Play or Pause animation. Keep Space from clicking
       // them again via native button activation. Other controls keep native Space.
       const owner = document.activeElement?.closest('button, a, summary, [role="button"], [role="dialog"], [role="menu"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]');
       if (owner && owner !== $('go2') && owner !== $('anim-pause')) return;
+      const zipNow = getZipView(), unfNow = getUnfView();
+      if (unfNow && unfNow.isOpen()) {
+        ev.preventDefault();
+        if (!ev.repeat) unfNow.toggle();
+        return;
+      }
+      if (zipNow && zipNow.isOpen()) {
+        ev.preventDefault();
+        if (!ev.repeat) zipNow.toggle();
+        return;
+      }
+      const surfFocus = isShown3() && (document.activeElement === $('c3') || (!isBoth() && page.layout.mainTab === 'surface'));
+      if (surfFocus && guestKinds && !page.layout.decomposing) {
+        ev.preventDefault();
+        if (!ev.repeat) {
+          const res = guestKinds.press();
+          if (res.ok && getZipView()?.isOpen()) getZipView()?.play?.();
+          else if (!res.ok && (res.why || !unfOpenBtn?.hidden)) guestPress(unfOpenBtn, res);
+        }
+        return;
+      }
+      if (!isShown2()) return;
       ev.preventDefault();
       if (!ev.repeat) playCtrl.pausePattern();
       return;

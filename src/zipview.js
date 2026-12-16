@@ -805,7 +805,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     // (Space and Enter on a key are that key's own; elsewhere in the view they are the strip's key: play, or pause.
     //  The arrows go a step at a time, on and back)
     const own = !!(t && typeof t.closest === 'function' && t.closest('button, a'));
-    if ((ev.key === ' ' || ev.key === 'Spacebar' || ev.key === 'Enter') && !own) { if (!ev.repeat) toggle(); ev.preventDefault(); ev.stopPropagation(); }
+    if ((ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space' || ev.key === 'Enter') && !own) { if (!ev.repeat) toggle(); ev.preventDefault(); ev.stopPropagation(); }
     else if (ev.key === 'ArrowRight') { go(1); ev.preventDefault(); ev.stopPropagation(); }
     else if (ev.key === 'ArrowLeft') { go(-1); ev.preventDefault(); ev.stopPropagation(); }
     else if (ev.key === 'Home') { to(0); ev.preventDefault(); ev.stopPropagation(); }
