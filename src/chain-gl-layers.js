@@ -4,6 +4,7 @@ import { isOutlineOnlyCollar } from './prints.js';
 import {
   markRadius, marked, markAngle, MARK_UNIT, MARK_FADE, mirrorInk4, transInk4,
   clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams,
+  hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
 } from './marks.js';
 import { projectInto, scaleMax, markAngleChart, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID } from './chart.js';
 import { discLine } from './arcs.js';
@@ -1101,13 +1102,17 @@ function drawLinesAndIdealLayer(ctx, frame) {
     const big = Math.hypot(W, H) / Math.max(1e-6, scaleE) + 2;
     const halfDiag = 0.5 * Math.hypot(W, H) + 20, midX = 0.5 * W, midY = 0.5 * H;
     const crossColE = toColor4Over(dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT, sharpLinear, gRgb, gCol);
+    const specE = euclidDashSpec(scaleE / Math.max(1e-6, frame.zoom || 1), false);
+    const eView = frame.view || frame.model?.st?.view || null;
     const pushInfE = (l, halfW, col, dashOn, dashOff, withArrows = false) => {
       const px0 = G.cx + scaleE * l.p[0], py0 = G.cy - scaleE * l.p[1];
       const tl = Math.hypot(l.t[0], l.t[1]) || 1, tx = l.t[0] / tl, ty = -l.t[1] / tl;
       if (Math.abs((px0 - midX) * (-ty) + (py0 - midY) * tx) > halfDiag) return;
       const dx = scaleE * l.t[0] * big, dy = -scaleE * l.t[1] * big;
       const ax = px0 - dx, ay = py0 - dy, bx = px0 + dx, by = py0 + dy;
-      pushLineInst(0, 0, 0, halfW, ax, ay, bx, by, col, dashOn, dashOff, 1, 0);
+      const sEndA = dashOn > 0 ? euclidLineCoord(eView, l, l.p[0] - l.t[0] * big, l.p[1] - l.t[1] * big) : 0;
+      const dashTip = dashOn > 0 ? { x: specE.periodE, y: specE.dashE, z: sEndA, w: scaleE } : null;
+      pushLineInst(0, 0, 0, halfW, ax, ay, bx, by, col, dashOn, dashOff, 1, 0, dashTip);
       if (withArrows) {
         const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
         if (seg) pushArrowRuns([seg], 6.2 * pen, col);
@@ -1134,7 +1139,9 @@ function drawLinesAndIdealLayer(ctx, frame) {
     const crossColH = toColor4Over(dark ? CROSS_COL_H_DARK : CROSS_COL_H_LIGHT, sharpLinear, gRgb, gCol);
     const arcColH = toColor4Over(dark ? ARC_COL_H_DARK : ARC_COL_H_LIGHT, sharpLinear, gRgb, gCol);
     const vTopUhp = (G.y0 + 8) / G.S;
-    const emitHypLine = (rawN, halfW, col, dashOn, dashOff) => {
+    const baseHyp = hypBasePx(G);
+    const hypAnchors = frame.scene && frame.model ? getHypLineAnchors(frame.scene, frame.model) : null;
+    const emitHypLine = (rawN, halfW, col, dashOn, dashOff, dashTip = null) => {
       let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
       const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
       if (!(nn > 1e-9)) return;
@@ -1147,16 +1154,16 @@ function drawLinesAndIdealLayer(ctx, frame) {
           if (Math.abs(n0) < 1e-6) return;
           const sg = n0 >= 0 ? 1 : -1;
           const uhpX = (v) => G.cx + G.S * ((b + a * v * v) / (n0 + sg * Math.sqrt(Math.max(0, 1 - a * a * v * v))));
-          pushLineInst(n0, n1, n2, halfW, uhpX(0), G.y0, uhpX(vTopUhp), G.y0 - G.S * vTopUhp, col, dashOn, dashOff, 0, 1);
+          pushLineInst(n0, n1, n2, halfW, uhpX(0), G.y0, uhpX(vTopUhp), G.y0 - G.S * vTopUhp, col, dashOn, dashOff, 0, 1, dashTip);
           return;
         }
         const sx = G.cx + G.S * (n0 / a), rPx = G.S / Math.abs(a);
         if (sx + rPx < -10 || sx - rPx > W + 10 || rPx < 0.4) return;
-        pushLineInst(n0, n1, n2, halfW, sx + rPx, G.y0, sx - rPx, G.y0, col, dashOn, dashOff, 0, 1);
+        pushLineInst(n0, n1, n2, halfW, sx + rPx, G.y0, sx - rPx, G.y0, col, dashOn, dashOff, 0, 1, dashTip);
         return;
       }
       if (isBand) {
-        if (bandLineScale(G, [n0, n1, n2])) pushLineInst(-n1, n0, n2, halfW, 0, 0, 0, 0, col, dashOn, dashOff, 0, 1);
+        if (bandLineScale(G, [n0, n1, n2])) pushLineInst(-n1, n0, n2, halfW, 0, 0, 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
         return;
       }
       if (isKlein) {
@@ -1166,7 +1173,7 @@ function drawLinesAndIdealLayer(ctx, frame) {
         const ax = G.cx + G.Rpx * Math.cos(phi + al), ay = G.cy - G.Rpx * Math.sin(phi + al);
         const bx = G.cx + G.Rpx * Math.cos(phi - al), by = G.cy - G.Rpx * Math.sin(phi - al);
         if (useCull && !clipSegmentRect(ax, ay, bx, by, -16, -16, W + 16, H + 16)) return;
-        pushLineInst(n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, 0, 1);
+        pushLineInst(n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, 0, 1, dashTip);
         return;
       }
       const L = discLine([n0, n1, n2], G.cx, G.cy, G.Rpx);
@@ -1180,7 +1187,7 @@ function drawLinesAndIdealLayer(ctx, frame) {
           return;
         }
       }
-      pushLineInst(n0, n1, n2, halfW, L.ax, L.ay, L.bx, L.by, col, dashOn, dashOff, 0, 1);
+      pushLineInst(n0, n1, n2, halfW, L.ax, L.ay, L.bx, L.by, col, dashOn, dashOff, 0, 1, dashTip);
     };
 
     if (lines && lines.length) {
@@ -1193,7 +1200,12 @@ function drawLinesAndIdealLayer(ctx, frame) {
         } else if (l.cross) {
           const sel = !!(selK && selK.has(l.c));
           if (sel) selList.push(l);
-          else emitHypLine(l.n, halfWidth, crossColH, 7, 5);
+          else {
+            const anc = hypAnchors && hypAnchors.get(l);
+            const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, false);
+            const phaseH = anc ? hypLinePhase(l.n, anc.q, spec.periodH).phaseH : 0;
+            emitHypLine(l.n, halfWidth, crossColH, 7, 5, { x: spec.periodH, y: spec.dashH, z: phaseH, w: 1 });
+          }
           pushArrowRuns(hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, l.n, l.orient || 1), 6.0, sel ? hiCol : crossColH);
         } else if (l.trans) {
           const sel = !!(selK && selK.has(l.c));
@@ -1201,7 +1213,10 @@ function drawLinesAndIdealLayer(ctx, frame) {
           else emitHypLine(l.n, halfWidth, transCol, 0, 0);
           pushArrowRuns(hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, l.n, l.orient || 1), 6.2, sel ? hiCol : transCol);
         } else if (l.arc) {
-          emitHypLine(l.n, 0.525, arcColH, 3, 5);
+          const anc = hypAnchors && hypAnchors.get(l);
+          const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, true);
+          const phaseH = anc ? hypLinePhase(l.n, anc.q, spec.periodH).phaseH : 0;
+          emitHypLine(l.n, 0.525, arcColH, 3, 5, { x: spec.periodH, y: spec.dashH, z: phaseH, w: 1 });
         }
       }
       for (let i = 0; i < selList.length; i++) {
@@ -1225,21 +1240,34 @@ function drawLinesAndIdealLayer(ctx, frame) {
 
     if (segs && segs.length) {
       const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, FADE_LEVELS = 8, FADE_SCALE = Math.sqrt(FADE_LO / FADE_HI);
+      const tipCache = new Map();
       const makeTip = (T) => {
         if (!T) return null;
+        let cached = tipCache.get(T);
+        if (cached !== undefined) return cached;
         const pt = projectIdeal(G, T);
-        if (pt.atInf) return { atInf: true, r1: 0 };
+        if (pt.atInf) { cached = { atInf: true, r1: 0 }; tipCache.set(T, cached); return cached; }
         const r1 = isDisc ? Math.sqrt((4 * G.Rpx * FADE_HI) / T[2]) : Math.sqrt(4 * pt.rad * FADE_HI);
-        if (!(r1 > SMALL)) return { atInf: false, r1: 0 };
+        if (!(r1 > SMALL)) { cached = { atInf: false, r1: 0 }; tipCache.set(T, cached); return cached; }
         const least = r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) / FADE_LEVELS;
-        return { atInf: false, x: pt.x, y: pt.y, r0: r1 * FADE_SCALE, r1, least };
+        cached = { atInf: false, x: pt.x, y: pt.y, r0: r1 * FADE_SCALE, r1, least };
+        tipCache.set(T, cached);
+        return cached;
       };
       for (let i = 0; i < segs.length; i++) {
         const seg = segs[i], a = seg[0], b = seg[1], spread = seg[2], tips = seg[3];
+        if (!isUhp && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
+        projectInto(G, a, _pA);
+        projectInto(G, b, _pB);
+        let ax = _pA[0], ay = _pA[1], bx = _pB[0], by = _pB[1];
+        if (!Number.isFinite(ax + ay + bx + by)) continue;
+        if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
+        if (useCull && !isUhp && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
         const tip0 = tips && tips.length > 0 ? makeTip(tips[0]) : null;
         const tip1 = tips && tips.length > 1 ? makeTip(tips[1]) : null;
         const hasAtInf = isUhp && ((tip0 && tip0.atInf) || (tip1 && tip1.atInf));
         if (!hasAtInf && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
+        if (useCull && !hasAtInf && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
         let n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
         const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
         if (!(nn > 0)) continue;
@@ -1254,12 +1282,6 @@ function drawLinesAndIdealLayer(ctx, frame) {
           }
         }
         if (isBand) { const t = n0; n0 = -n1; n1 = t; }
-        projectInto(G, a, _pA);
-        projectInto(G, b, _pB);
-        let ax = _pA[0], ay = _pA[1], bx = _pB[0], by = _pB[1];
-        if (!Number.isFinite(ax + ay + bx + by)) continue;
-        if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
-        if (useCull && !hasAtInf && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24))) continue;
         if (isUhp && Math.abs(n2 - n1) <= 1e-4 && (ay < -2000 || by < -2000)) {
           if (ay < -20 && by < -20) continue;
           if (ay < -20) { const t = (-20 - by) / (ay - by); ax = bx + t * (ax - bx); ay = -20; }
@@ -1334,6 +1356,7 @@ function drawLinesAndIdealLayer(ctx, frame) {
         writeConeInst(coneBuf, cnt++, ca.cx, ca.cy, ca.hR, 0, cuspArrow4, ZERO4, -2, base);
         writeConeInst(coneBuf, cnt++, ca.tipX, ca.tipY, 5.2, 0, cuspArrow4, ZERO4, -1, ca.tipAng);
       }
+      frame.submitted = true;
       uploadSubBuf(gl, coneVbo, coneBuf, cnt * CONE_FLOATS);
       bindChartProgram(ctx, frame, coneP, coneVao, false);
       if (coneP.u.uClipRim) gl.uniform1f(coneP.u.uClipRim, 0.0);
@@ -1351,7 +1374,7 @@ function drawConesLayer(ctx, frame) {
   const { gl, coneP, coneVbo, coneVao, _p3 } = ctx;
 
   const fluid = frame.fluidMarks;
-  const outline = fluid && (frame.dark ? [12 / 255, 18 / 255, 17 / 255, 0.72] : [1, 1, 1, 0.78]);
+  const outline = fluid && toColor4Over(frame.dark ? [12 / 255, 18 / 255, 17 / 255, 0.72] : [1, 1, 1, 0.78], sharpLinear, gRgb, gCol);
   const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], fluid ? 0.85 : MARK_FADE], sharpLinear, gRgb, gCol);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
   ctx.ensureConeCap(fluid ? 2 * cones.length : cones.length);
@@ -1440,7 +1463,8 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     funnels: params.funnels, orders: params.orders, frames: params.frames, markUnit: params.markUnit,
     lines: params.lines, segs: params.segs, glides: params.glides, ideal: params.ideal, sceneIdeal: params.sceneIdeal || params.ideal,
     weave: params.weave, woven: params.woven, gap: params.gap, levelGap: params.levelGap, commas: params.commas,
-    scaleE, lod: params.lod || 0, sceneR: params.sceneR || 0,
+    scaleE, zoom, scene: params.scene || null, model: params.model || null, view: params.view || null,
+    lod: params.lod || 0, sceneR: params.sceneR || 0,
     useBlur: !!params.useBlur, travel: params.travel || 0,
     fluidMarks, submitted: false,
     drawGround: params.drawGround !== false, drawCones: !!params.drawCones,
@@ -1460,7 +1484,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // Canvas order and count work actually submitted, even for empty scenes.
     drawConesLayer(ctx, frame);
     drawLinesAndIdealLayer(ctx, frame);
-    return { drewCones: true, drewLines: true, drewSegs: true, drewIdeal: false, submitted: frame.submitted };
+    return { drewCones: true, drewLines: true, drewSegs: true, drewIdeal: !isEuclid, submitted: frame.submitted };
   }
   const outlineFirst = isOutlineOnlyCollar(frame.collar);
   drawEuclidOpenTintLayer(ctx, frame);

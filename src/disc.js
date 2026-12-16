@@ -1053,14 +1053,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     view.hasNames = !!o.names?.some(Boolean); view.tags = tags.list.length; view.hasRingOrder = hasRingOrder;
     view.showRungs = showRungs; view.hasSelOverlay = hasSelOverlay; view.underPaint = !!underPaint;
     view.underMesh = !!o.underMesh; view.funnels = !!funnels; view.preview = !!o.preview; view.motionOpen = o.motion?.open > 0;
-    // The ideal dots and arrows have a separate rim overlay. Keep those
-    // on the canvas path, including the shutter for the underlying lines.
-    view.exposeGenerators = !!o.exposeGenerators && !idealShown?.length && !o.captureSharp;
+    // Include cusped hyperbolic scenes so ideal dots/cusps also render in the WebGL shutter without a 2D canvas upload.
+    view.exposeGenerators = !!o.exposeGenerators && !o.captureSharp;
     const plan = ask(planPlane(view), questions);
     if (plan.glRows) {
       const commonGLOpts = {
         W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, kind: o.kind, ground, edge, dark, ribbon: RIB,
-        byF, rims: sc.rims, colors: o.colors, selC, selK, n,
+        byF, rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
@@ -1155,18 +1154,19 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * it where they can be. D.draw's lines as they stood; true where the shutter took it.
    */
   function meshPlane(o, f) {
-    const { lod, chart, uhpAngle, dark, ground, ink, edge, marksOff, n, selC, selK, byF, conesShown, linesShown } = f;
+    const { lod, drsTier, chart, uhpAngle, dark, ground, ink, edge, marksOff, n, selC, selK, byF, conesShown, linesShown } = f;
     const { segsShown, glidesShown, idealShown, RIB } = f;
     const marksOnly = !o.underMesh && !!o.exposeGenerators;
     const marksOpts = marksOff ? null : {
       marksOnly, onGeneratorDraw: o.onGeneratorDraw,
       ground, edge, dark, ribbon: RIB, byF, colors: o.colors, selC, selK, n,
+      scene: f.sc, model: o.model || null, view: o.model?.st?.view || null,
       cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
       lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, lod, sceneR: o.sceneR || 0,
     };
     const usedGL = chainGL.blurCanvas2D({ paintMesh: o.underMesh, marks: marksOpts, W, H, dpr, cx, cy, Rpx,
-      scaleE: D.scaleE, zoom: D.zoom, kind: o.kind, chart, uhpAngle, motion: o.motion });
+      scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion });
     if (usedGL) drew.renderPath = ROWS.mesh.path;
     return usedGL;
   }
@@ -1316,8 +1316,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * where the shutter took it.
    */
   function blurPlane(o, f) {
-    const { chart, uhpAngle, patScale, p2d } = f;
-    const blurred2D = chainGL.blurCanvas2D({ sourceCanvas: pat2d, W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: o.kind, chart, uhpAngle, motion: o.motion, patScale });
+    const { drsTier, chart, uhpAngle, patScale, p2d } = f;
+    const blurred2D = chainGL.blurCanvas2D({ sourceCanvas: pat2d, W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: o.kind, chart, uhpAngle, motion: o.motion, patScale });
     if (blurred2D && (!o.exposeGenerators || chainGL.blurInfo()?.blurActive)) {
       p2d.marksExposed = true;
       drew.renderPath = ROWS['2d-blur'].path;

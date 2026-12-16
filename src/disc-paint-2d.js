@@ -13,6 +13,7 @@ import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funn
 import {
   markShape, markRadius, markAngle, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_BADGE_R,
   mirrorInk, transInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow,
+  hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine,
 } from './marks.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
@@ -1330,7 +1331,7 @@ export function createDiscPaint2D() {
   // ---- the cone points themselves
   // (a cut is shown by the cone points it parts, not by a line: those on its carved side are drawn large, in their colour)
   function paintCones(ctx, p) {
-    const { o, G, W, cx, cy, Rpx, scaleE, chart, uhpAngle, isUhp, isBand, isDisc, dark, ground, ink, isFluid, over, usedGL, isDomainGL, selC, conesShown, glDrewCones, hasRingOrder, markStats } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, chart, uhpAngle, isUhp, isBand, isDisc, dark, ground, ink, isFluid, over, usedGL, isDomainGL, selC, conesShown, glDrewCones, hasRingOrder, markStats } = p;
     const big = o.mark || null;
     // Each is marked as crystallographers mark a point of its order: a lens for 2, a triangle for 3, a square ...
     // (marks.js; his note of Thu 3 Dec 2026: "use crystallographic symbols like in [Classification of Surfaces] to
@@ -1348,7 +1349,8 @@ export function createDiscPaint2D() {
     };
     const projC = (pt) => {
       projectPt2D(G, pt, hypK, isDisc, cx, cy, Rpx, scaleE, _proj);
-      return !((isUhp || isBand) && (_proj[0] < -20 || _proj[0] > W + 20 || _proj[1] < -20 || _proj[1] > G.y0 + 20));
+      const yMax = (isUhp || isBand ? G.y0 : H) + 20;
+      return !(_proj[0] < -20 || _proj[0] > W + 20 || _proj[1] < -20 || _proj[1] > yMax);
     };
     if (!glDrewCones) {
       const bigCones = [], selCones = [], ringBadges = [];
@@ -1520,20 +1522,32 @@ export function createDiscPaint2D() {
       }
     }
     if (!glDrewLines && o.kind === 'H' && !over) {
-      const mirrorPath = new Path2D(), crossPath = new Path2D(), crossHeads = new Path2D();
-      const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D();
+      const mirrorPath = new Path2D(), crossPath = new Path2D(), crossSolid = new Path2D(), crossHeads = new Path2D();
+      const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D(), arcSolid = new Path2D();
       const selMirrors = [];
-      let hasMirrors = false, hasCross = false, hasTrans = false, hasArcs = false;
+      let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false, hasArcSolid = false;
       const arrowOpts = { size: 6.2, spacing: 85, minLen: 20, edgeMargin: 16 };
+      const baseHyp = hypBasePx(G);
+      const hypAnchors = getHypLineAnchors(sc, o.model);
       for (const l of linesShown || []) {
         if (l.mirror) {
           const target = selK.has(l.c) ? new Path2D() : mirrorPath;
           traceHypLine(target, l.n, p);
           if (target === mirrorPath) hasMirrors = true; else selMirrors.push(target);
         } else if (l.cross) {
-          const target = selK.has(l.c) ? new Path2D() : crossPath;
-          traceHypLine(target, l.n, p);
-          if (target === crossPath) hasCross = true; else selMirrors.push(target);
+          if (selK.has(l.c)) {
+            const sp = new Path2D();
+            traceHypLine(sp, l.n, p);
+            selMirrors.push(sp);
+          } else {
+            const anc = hypAnchors && hypAnchors.get(l);
+            const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, false);
+            const s0 = anc ? hypLinePhase(l.n, anc.q, spec.periodH).s0 : 0;
+            if (traceHypDashedLine(crossPath, crossSolid, G, p, l.n, spec, s0)) {
+              hasCross = true;
+              hasCrossSolid = true;
+            }
+          }
           const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
           for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(crossHeads, runs[i], arrowOpts)) hasCross = true;
         } else if (l.trans) {
@@ -1543,8 +1557,13 @@ export function createDiscPaint2D() {
           const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
           for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(transHeads, runs[i], arrowOpts)) hasTrans = true;
         } else if (l.arc) {
-          traceHypLine(arcPath, l.n, p);
-          hasArcs = true;
+          const anc = hypAnchors && hypAnchors.get(l);
+          const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, true);
+          const s0 = anc ? hypLinePhase(l.n, anc.q, spec.periodH).s0 : 0;
+          if (traceHypDashedLine(arcPath, arcSolid, G, p, l.n, spec, s0)) {
+            hasArcs = true;
+            hasArcSolid = true;
+          }
         }
       }
       const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
@@ -1558,16 +1577,19 @@ export function createDiscPaint2D() {
         ctx.fillStyle = tInk; ctx.fill(transHeads);
       }
       if (hasCross) {
-        ctx.setLineDash([7, 5]); ctx.lineWidth = mW;
-        ctx.strokeStyle = cInk; ctx.stroke(crossPath);
-        ctx.setLineDash([]);
+        ctx.lineCap = 'butt';
+        ctx.lineWidth = mW; ctx.strokeStyle = cInk; ctx.stroke(crossPath);
+        if (hasCrossSolid) { ctx.globalAlpha = 7 / 12; ctx.stroke(crossSolid); ctx.globalAlpha = 1; }
+        ctx.lineCap = 'round';
         ctx.fillStyle = cInk; ctx.fill(crossHeads);
       }
       if (hasArcs) {
-        ctx.setLineDash([3, 5]); ctx.lineWidth = 1.05;
+        ctx.lineCap = 'butt';
+        ctx.lineWidth = 1.05;
         ctx.strokeStyle = dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)';
         ctx.stroke(arcPath);
-        ctx.setLineDash([]);
+        if (hasArcSolid) { ctx.globalAlpha = 3 / 8; ctx.stroke(arcSolid); ctx.globalAlpha = 1; }
+        ctx.lineCap = 'round';
       }
       for (const sp of selMirrors) {
         ctx.lineWidth = 6; ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.stroke(sp);
@@ -1590,19 +1612,45 @@ export function createDiscPaint2D() {
       const tInkE = transInk(dark, isFluid);
       const cInkE = dark ? 'rgba(235,196,136,0.72)' : 'rgba(130,78,38,0.62)';
       const big = Math.hypot(W, H) / scaleE + 2;
-      const mirP = new Path2D(), crossP = new Path2D(), crossHeads = new Path2D();
+      const mirP = new Path2D(), crossP = new Path2D(), crossSolidE = new Path2D(), crossHeads = new Path2D();
       const transP = new Path2D(), transHeads = new Path2D();
       const arrowOptsE = { size: 6.2, spacing: 85, minLen: 20, edgeMargin: 16 };
-      let hasMir = false, hasCr = false, hasTr = false;
+      const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false);
+      const eView = o.model?.st?.view || null;
+      let hasMir = false, hasCr = false, hasCrSolid = false, hasTr = false;
+      const traceEuclidDashes = (l, seg) => {
+        const x0 = seg[0][0], y0 = seg[0][1], dx = seg[1][0] - x0, dy = seg[1][1] - y0;
+        let sA = euclidLineCoord(eView, l, (x0 - cx) / scaleE, (cy - y0) / scaleE);
+        let sB = euclidLineCoord(eView, l, (seg[1][0] - cx) / scaleE, (cy - seg[1][1]) / scaleE);
+        let sx0 = x0, sy0 = y0, sdx = dx, sdy = dy;
+        if (sB < sA) { const tmp = sA; sA = sB; sB = tmp; sx0 = seg[1][0]; sy0 = seg[1][1]; sdx = -dx; sdy = -dy; }
+        const span = sB - sA;
+        if (!(span > 1e-6)) return;
+        const perPx = specE.periodE * scaleE;
+        if (perPx < 2.2) { crossSolidE.moveTo(sx0, sy0); crossSolidE.lineTo(sx0 + sdx, sy0 + sdy); hasCrSolid = true; hasCr = true; return; }
+        const { periodE, dashE } = specE;
+        const kMin = Math.ceil((sA - 0.5 * dashE) / periodE), kMax = Math.floor((sB + 0.5 * dashE) / periodE);
+        const maxD = 420, stepK = kMax - kMin + 1 > maxD ? Math.ceil((kMax - kMin + 1) / maxD) : 1;
+        for (let k = kMin; k <= kMax; k += stepK) {
+          const a = Math.max(sA, k * periodE - 0.5 * dashE), b = Math.min(sB, k * periodE + 0.5 * dashE);
+          if (!(b > a)) continue;
+          const u0 = (a - sA) / span, u1 = (b - sA) / span;
+          crossP.moveTo(sx0 + sdx * u0, sy0 + sdy * u0);
+          crossP.lineTo(sx0 + sdx * u1, sy0 + sdy * u1);
+        }
+        hasCr = true;
+      };
       for (const l of linesShown || []) {
         if (!l.p || !l.t) continue;
         const ax = cx + scaleE * (l.p[0] - l.t[0] * big), ay = cy - scaleE * (l.p[1] - l.t[1] * big);
         const bx = cx + scaleE * (l.p[0] + l.t[0] * big), by = cy - scaleE * (l.p[1] + l.t[1] * big);
         if (l.mirror) { mirP.moveTo(ax, ay); mirP.lineTo(bx, by); hasMir = true; }
         else if (l.cross) {
-          crossP.moveTo(ax, ay); crossP.lineTo(bx, by); hasCr = true;
           const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-          if (seg) traceArrowHeadsOnPolyline(crossHeads, seg, arrowOptsE);
+          if (seg) {
+            traceEuclidDashes(l, seg);
+            traceArrowHeadsOnPolyline(crossHeads, seg, arrowOptsE);
+          }
         } else if (l.trans) {
           transP.moveTo(ax, ay); transP.lineTo(bx, by); hasTr = true;
           const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
@@ -1625,21 +1673,22 @@ export function createDiscPaint2D() {
         ctx.fillStyle = tInkE; ctx.fill(transHeads);
       }
       if (hasCr || (glidesShown && glidesShown.length)) {
-        const gp = crossP;
         for (const g of glidesShown || []) {
           if (!g.p || !g.t) continue;
           const ax = cx + scaleE * (g.p[0] - g.t[0] * big), ay = cy - scaleE * (g.p[1] - g.t[1] * big);
           const bx = cx + scaleE * (g.p[0] + g.t[0] * big), by = cy - scaleE * (g.p[1] + g.t[1] * big);
-          gp.moveTo(ax, ay); gp.lineTo(bx, by);
           const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-          if (seg) traceArrowHeadsOnPolyline(crossHeads, seg, arrowOptsE);
-          hasCr = true;
+          if (seg) {
+            traceEuclidDashes(g, seg);
+            traceArrowHeadsOnPolyline(crossHeads, seg, arrowOptsE);
+          }
         }
         if (hasCr) {
           p.generatorStroke = true;
-          ctx.setLineDash([7, 5]); ctx.lineWidth = 1.25;
-          ctx.strokeStyle = cInkE; ctx.stroke(gp);
-          ctx.setLineDash([]);
+          ctx.lineCap = 'butt';
+          ctx.lineWidth = 1.25; ctx.strokeStyle = cInkE; ctx.stroke(crossP);
+          if (hasCrSolid) { ctx.globalAlpha = 7 / 12; ctx.stroke(crossSolidE); ctx.globalAlpha = 1; }
+          ctx.lineCap = 'round';
           ctx.fillStyle = cInkE; ctx.fill(crossHeads);
         }
       }
@@ -1647,22 +1696,22 @@ export function createDiscPaint2D() {
     // (the mirror of a crown: stretches of line from corner to corner)
     if (!glDrewSegs && o.kind === 'H' && !over && segsShown && segsShown.length) {
       const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, segInk = o.mirrorInk || mirrorInk(dark, isFluid), stops = fadeStops(segInk, FADE_HI / FADE_LO);
-      const plain = new Path2D(), fans = new Map();
+      const plain = new Path2D(), fans = new Map(), tipPathCache = new Map();
       const fanOf = (T) => {
+        let cached = tipPathCache.get(T);
+        if (cached !== undefined) return cached;
         const pt = projectIdeal(G, T);
-        if (pt.atInf) return plain;
+        if (pt.atInf) { tipPathCache.set(T, plain); return plain; }
         const r1 = isDisc ? Math.sqrt((4 * Rpx * FADE_HI) / T[2]) : Math.sqrt(4 * pt.rad * FADE_HI);
-        if (!stops || !(r1 > SMALL)) return plain;
+        if (!stops || !(r1 > SMALL)) { tipPathCache.set(T, plain); return plain; }
         const key = isUhp ? Math.round(pt.u * 1e6) : Math.round(Math.atan2(T[1], T[0]) * 1e6);
         let f = fans.get(key);
         if (!f) fans.set(key, (f = { path: new Path2D(), x: pt.x, y: pt.y, r1, least: r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) }));
+        tipPathCache.set(T, f.path);
         return f.path;
       };
       for (const [a, b, spread, tips] of segsShown) {
-        const hasAtInf = isUhp && tips && tips.some((T) => projectIdeal(G, T).atInf);
-        // (a line has nowhere more than four times its spread to itself: one with too little is not drawn at all)
-        if (!hasAtInf && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
-        p.generatorStroke = true;
+        if (!isUhp && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
         let ax, ay, bx, by;
         if (isDisc) {
           const ka = Rpx / (1 + a[2]), kb = Rpx / (1 + b[2]);
@@ -1672,7 +1721,15 @@ export function createDiscPaint2D() {
           projectInto(G, a, _proj); ax = _proj[0]; ay = _proj[1];
           projectInto(G, b, _proj); bx = _proj[0]; by = _proj[1];
         }
+        if (!Number.isFinite(ax + ay + bx + by)) continue;
+        if (!isUhp && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
+        const hasAtInf = isUhp && tips && tips.some((T) => projectIdeal(G, T).atInf);
+        // (a line has nowhere more than four times its spread to itself: one with too little is not drawn at all)
+        if (!hasAtInf && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
+        if (isUhp && !hasAtInf && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
+        p.generatorStroke = true;
         const px = Math.hypot(bx - ax, by - ay);
+        if (px < 0.35) continue;
         let path = tips ? fanOf(tips[0]) : plain, next = tips && tips.length > 1 ? fanOf(tips[1]) : null, laid = false;
         if (next === path) next = null;
         path.moveTo(ax, ay);

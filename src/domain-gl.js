@@ -1699,7 +1699,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null) {
     return !!chainGL.renderToFbo(fbo, w, h, {
       ...opts, clear: false, drawGround: false, srgb: linear, drawCones: true, marksOff: opts.marks === false, noFunnelFill: true,
       frames: opts.frames || (opts.commas && opts.commas.frames) || null,
-      collar: [], byF: null, scene: null, rims: null, commas: null, weave: null, selC: null, selK: null, mark: null,
+      collar: [], byF: null, scene: opts.scene || null, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
+      rims: null, commas: null, weave: null, selC: null, selK: null, mark: null,
     });
   }
 

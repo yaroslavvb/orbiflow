@@ -848,12 +848,27 @@ void main() {
   float rimCov = vDash.w < 0.5 ? 1.0 : chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
 
-  float dPerp, sPx = 0.0, sMul = 1.0;
+  float dPerp, sPx = 0.0, sMul = 1.0, sSurf = 0.0, kPx = 0.0;
+  bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   if (uChart == 2 || uChart == 3) {
     vec2 pa = vCssPos - vEndA.xy, ba = vEndA.zw - vEndA.xy;
     float ba2 = max(1e-8, dot(ba, ba)), projT = dot(pa, ba);
     dPerp = length(pa - ba * clamp(projT / ba2, 0.0, 1.0));
-    if (vDash.x > 0.0) sPx = projT / sqrt(ba2);
+    if (surfDash) {
+      if (uChart == 3) {
+        kPx = max(1e-5, vTip0.w);
+        sSurf = vTip0.z + (projT / sqrt(ba2)) / kPx;
+      } else {
+        vec2 uv = vUv;
+        float r2 = clamp(dot(uv, uv), 0.0, 0.99998);
+        float w = max(1e-5, length(vP0.xy));
+        vec2 tUv = normalize(vec2(ba.x, -ba.y));
+        sSurf = asinh((vP0.y * uv.x - vP0.x * uv.y) / (w * sqrt(1.0 - r2)));
+        kPx = uRpx * (1.0 - r2) * inversesqrt(max(1e-6, 1.0 - pow(uv.x * tUv.y - uv.y * tUv.x, 2.0)));
+      }
+    } else if (vDash.x > 0.0) {
+      sPx = projT / sqrt(ba2);
+    }
   } else {
     vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;
     float scalePx = pxOfUv(uv);
@@ -870,7 +885,25 @@ void main() {
         }
       }
     }
-    if (vDash.x > 0.0) {
+    if (surfDash) {
+      if (uChart == 4) {
+        vec2 z = vec2(clamp((vCssPos.x - uCenter.x) / uUhp.y, -12.0, 12.0), (uCenter.y - vCssPos.y) / uUhp.y);
+        float cz = max(1e-5, cos(z.y));
+        vec2 nh = normalize(vP0.xy);
+        sSurf = asinh((-nh.x * sinh(z.x) - nh.y * sin(z.y)) / cz);
+        kPx = uUhp.y * cz;
+      } else if (uChart == 1) {
+        float w = max(1e-5, length(vP0.xy));
+        float vy = max(1e-5, uv.y);
+        sSurf = asinh((2.0 * vP0.y * uv.x - vP0.x * (dot(uv, uv) - 1.0)) / (2.0 * w * vy));
+        kPx = uUhp.y * vy;
+      } else {
+        float r2 = clamp(dot(uv, uv), 0.0, 0.99998);
+        float w = max(1e-5, length(vP0.xy));
+        sSurf = asinh(2.0 * (vP0.y * uv.x - vP0.x * uv.y) / (w * max(1e-5, 1.0 - r2)));
+        kPx = 0.5 * uRpx * max(1e-5, 1.0 - r2);
+      }
+    } else if (vDash.x > 0.0) {
       if (uChart == 4) {
         // (a dash is as long as the plane's unit is there: the dashes go with the pattern, and close up at the rim with it)
         vec2 z = vec2(vCssPos.x - uCenter.x, uCenter.y - vCssPos.y) / uUhp.y, nh = normalize(vP0.xy);
@@ -887,14 +920,27 @@ void main() {
     }
   }
 
-  float d = vDash.x > 0.0
-    ? (length(vec2(sMul * max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) - vP0.w)
-    : (dPerp - vP0.w);
-
-  float cov = clamp(0.5 - d * uDpr, 0.0, 1.0);
+  float cov;
+  if (surfDash) {
+    float per = vTip0.x, dash = vTip0.y;
+    float sShifted = uChart == 3 ? sSurf : (sSurf + vTip0.z);
+    float u = mod(sShifted + 0.5 * per, per) - 0.5 * per;
+    float dAlongPx = kPx * max(0.0, abs(u) - 0.5 * dash);
+    float dDash = length(vec2(dAlongPx, dPerp)) - vP0.w;
+    float covDash = clamp(0.5 - dDash * uDpr, 0.0, 1.0);
+    float covSolid = clamp(0.5 - (dPerp - vP0.w) * uDpr, 0.0, 1.0) * (dash / per);
+    cov = mix(covSolid, covDash, smoothstep(0.9, 2.2, kPx * per));
+  } else {
+    float d = vDash.x > 0.0
+      ? (length(vec2(sMul * max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) - vP0.w)
+      : (dPerp - vP0.w);
+    cov = clamp(0.5 - d * uDpr, 0.0, 1.0);
+  }
   float fade = 1.0;
-  if (vTip0.w > 0.0) { vec2 dp = vCssPos - vTip0.xy; fade = min(fade, clamp((dot(dp, dp) - vTip0.z) * vTip0.w, vTipLeast.x, 1.0)); }
-  if (vTip1.w > 0.0) { vec2 dp = vCssPos - vTip1.xy; fade = min(fade, clamp((dot(dp, dp) - vTip1.z) * vTip1.w, vTipLeast.y, 1.0)); }
+  if (vDash.x <= 0.0) {
+    if (vTip0.w > 0.0) { vec2 dp = vCssPos - vTip0.xy; fade = min(fade, clamp((dot(dp, dp) - vTip0.z) * vTip0.w, vTipLeast.x, 1.0)); }
+    if (vTip1.w > 0.0) { vec2 dp = vCssPos - vTip1.xy; fade = min(fade, clamp((dot(dp, dp) - vTip1.z) * vTip1.w, vTipLeast.y, 1.0)); }
+  }
   float a = cov * rimCov * fade * vColor.a * hypEdgeFade();
   if (a <= 0.002) discard;
   o = vec4(vColor.rgb * a, a);

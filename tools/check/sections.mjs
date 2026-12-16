@@ -230,6 +230,7 @@ export const FILES = [
   'scrolls/the-same-two-notes-in-motion-i-just-zoomed-in-on-riemann.mjs',
   'scrolls/the-same-two-notes-what-else-his-view-of-them-showed-with.mjs',
   'pane/dashed-mirror-and-glide-lines-on-the-sphere-are-painted-on.mjs',
+  'pane/dashed-lines-on-hyperbolic-and-plane-are-painted-on.mjs',
   'fluid/a-moving-picture-of-the-jets-is-the-mean-as-light-of-the.mjs',
   'fluid/while-riemanns-sphere-turns-the-jets-are-read-from-one-sheet.mjs',
   'fluid/riemann-jets-zoom.mjs',

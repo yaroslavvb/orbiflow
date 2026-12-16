@@ -1325,7 +1325,8 @@ export function createChainGL(overlayCanvas) {
       ground, edge, dark, ribbon, collar, byF, rims, colors, selC, selK, litBands: null, n,
       cones, mark, ink, mirrorInk, funnels, orders, frames, markUnit,
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
-      scaleE, zoom, magnify, lod, sceneR, useBlur, travel,
+      scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
+      lod, sceneR, useBlur, travel,
       drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, bandField: null, lineField: null, noLines: false, marksOff: !!marksOff,
     });
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
@@ -1443,7 +1444,7 @@ export function createChainGL(overlayCanvas) {
       ideal: opts.ideal !== undefined ? opts.ideal : (scOpt && scOpt.ideal) || null,
       sceneIdeal: opts.sceneIdeal || (scOpt && scOpt.ideal) || opts.ideal || null,
       weave: opts.weave || null, woven: !!opts.woven, gap: opts.gap ?? 0.5, levelGap: opts.levelGap || 0, commas: opts.commas || null,
-      scaleE, zoom, magnify: false,
+      scaleE, zoom, magnify: false, scene: scOpt, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
       drawGround: opts.drawGround !== false, drawCones: !!opts.drawCones,
       drawLines: opts.drawLines !== false, useCull: opts.useCull !== false,
@@ -1616,7 +1617,7 @@ export function createChainGL(overlayCanvas) {
   // be inherited by the next overlay.
   const overlayParams = {};
   /** Feed a sharp pattern canvas or native ink into the same WebGL2 shutter. */
-  function blurCanvas2D({ sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', uhpAngle = 0, zoom = 1, motion = null, travelPx = null, patScale = 1.0 }) {
+  function blurCanvas2D({ sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', uhpAngle = 0, zoom = 1, drsTier = 0, motion = null, travelPx = null, patScale = 1.0 }) {
     clearAnchor();
     const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom);
@@ -1639,12 +1640,11 @@ export function createChainGL(overlayCanvas) {
     ensureCanvasActive(wPx, hPx);
     ensureDrsPools(wPx, hPx, dpr);
 
-    let info, marksRes = null;
-    if (native) {
+    let info, marksRes = null, marksSlotW = wPx;
+    if (paintMesh) {
       if (!useFastBlur && !useChartBlur) return failBlur2D();
       const slot = meshSlot(wPx, hPx);
-      if (marksOnly) clearFboTarget(slot.sharpFbo, wPx, hPx);
-      else if (!paintMesh(gl, slot.sharpFbo, wPx, hPx)) return failBlur2D(true);
+      if (!paintMesh(gl, slot.sharpFbo, wPx, hPx)) return failBlur2D(true);
       if (marks) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, slot.sharpFbo);
         gl.viewport(0, 0, wPx, hPx);
@@ -1658,15 +1658,56 @@ export function createChainGL(overlayCanvas) {
           funnels: null, orders: marks.orders, frames: marks.frames, markUnit: marks.markUnit,
           lines: marks.lines, segs: marks.segs, glides: marks.glides, ideal: marks.ideal,
           weave: null, woven: false, gap: 0.5, levelGap: 0, commas: null,
-          scaleE, zoom, lod: marks.lod || 0, sceneR: marksOnly ? 0 : marks.sceneR || 0,
+          scaleE, zoom, scene: marks.scene || null, model: marks.model || null, view: marks.view || null,
+          lod: marks.lod || 0, sceneR: marks.sceneR || 0,
           useBlur: true, travel: effTravel2d,
           drawGround: false, drawCones: true, drawLines: true, useCull: true,
         });
-        marksRes = renderSceneContent(layerCtx, overlayParams, marksOnly);
+        marksRes = renderSceneContent(layerCtx, overlayParams, false);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       activeChartSlot = linearMeshSource(slot);
       chartSrcFlipped = false;
+    } else if (marksOnly) {
+      if (!useFastBlur && !useChartBlur) return failBlur2D();
+      const tierIdx = drsTier >= 2 ? 2 : drsTier >= 1 ? 1 : 0;
+      const slot = beginChartSharp(wPx, hPx, chartSlots[tierIdx] || chartSlots[0]);
+      marksSlotW = slot.w;
+      Object.assign(overlayParams, {
+        W, H, targetW: slot.w, targetH: slot.h, fboDpr: dpr * (slot.w / wPx), G, isEuclid: kind === 'E', sharpLinear: !!slot.sharpSrgb,
+        ground: marks.ground, edge: marks.edge, dark: !!marks.dark, ribbon: marks.ribbon || 0.075,
+        collar: NONE, byF: marks.byF, rims: NONE, colors: marks.colors,
+        selC: marks.selC, selK: marks.selK, n: marks.n,
+        cones: marks.cones, mark: marks.mark, ink: marks.ink, mirrorInk: marks.mirrorInk,
+        funnels: null, orders: marks.orders, frames: marks.frames, markUnit: marks.markUnit,
+        lines: marks.lines, segs: marks.segs, glides: marks.glides, ideal: marks.ideal,
+        weave: null, woven: false, gap: 0.5, levelGap: 0, commas: null,
+        scaleE, zoom, scene: marks.scene || null, model: marks.model || null, view: marks.view || null,
+        lod: marks.lod || 0, sceneR: 0,
+        useBlur: true, travel: effTravel2d,
+        drawGround: false, drawCones: true, drawLines: true, useCull: true,
+      });
+      marksRes = renderSceneContent(layerCtx, overlayParams, true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!marksRes.submitted) {
+        gl.viewport(0, 0, wPx, hPx);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.disable(gl.BLEND);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        lastArgs = null;
+        setBlurMetaFromInfo({ passes: 0, taps: 0, effective: 0, jitter: false }, 0, 0);
+        lastDrewCones = !!marksRes.drewCones;
+        lastDrewLines = !!marksRes.drewLines;
+        lastDrewSegs = !!marksRes.drewSegs;
+        lastDrewIdeal = !!marksRes.drewIdeal;
+        lastDrewOverlay = true;
+        if (marks.onGeneratorDraw) marks.onGeneratorDraw(false, lastBlurActive);
+        lastDrsScale = patScale;
+        lastPxPerCss = marksSlotW / Math.max(1, W);
+        drewDefaultFboThisFrame = true;
+        return true;
+      }
     }
     if (useChartBlur || useFastBlur) {
       if (!native && !uploadChartCanvas(sourceCanvas)) return failBlur2D(true);
@@ -1685,7 +1726,7 @@ export function createChainGL(overlayCanvas) {
     lastDrewOverlay = !!marksRes;
     if (marksOnly && marks.onGeneratorDraw) marks.onGeneratorDraw(marksRes.submitted, lastBlurActive);
     lastDrsScale = patScale;
-    lastPxPerCss = (native ? wPx : sourceCanvas.width) / Math.max(1, W);
+    lastPxPerCss = (paintMesh ? wPx : marksOnly ? marksSlotW : sourceCanvas.width) / Math.max(1, W);
     drewDefaultFboThisFrame = true;
     return true;
   }

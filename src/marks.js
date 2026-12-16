@@ -1,7 +1,8 @@
 // marks.js — crystallographic order marks (2-lens, 3..9 n-gons, >=10 ring/badge) and shared mirror ink palette.
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
-import { BAND_ID, bandCurve, bandLineScale } from './chart.js';
+import { BAND_ID, bandCurve, bandLineScale, project } from './chart.js';
+import { I3, apply, inv, mul, mdot, unitPt, tidy } from './hyp.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -454,3 +455,456 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
   }
   return splitRuns(pts);
 }
+
+// ---- Surface-anchored generator dashes (hyperbolic charts + Euclidean plane) ----
+
+const SC_ANCHOR_CACHE = new WeakMap();
+const TILER_ANCHOR_STATE = new WeakMap();
+const HYP_DASH_CACHE = new Map();
+const EUCLID_DASH_CACHE = new Map();
+
+/** Bucket base hyperbolic CSS-px scale so dash spacing stays identical across Play, pan, zoom, and minor resizes. */
+export function hypDashBucket(rpxBase) {
+  const base = Math.max(10, Number.isFinite(rpxBase) && rpxBase > 0 ? rpxBase : 200);
+  return Math.max(80, Math.round(base / 24) * 24);
+}
+
+/** Zoom-1 CSS px per hyperbolic unit at the chart origin for chart geometry G. */
+export function hypBasePx(G) {
+  if (!G) return 200;
+  if (G.chartId === 1 || G.chartId === BAND_ID) return G.SBase || G.S || 200;
+  if (G.chartId === 2) return G.RpxBase || G.Rpx || 200;
+  return 0.5 * (G.RpxBase || G.Rpx || 200);
+}
+
+/**
+ * Intrinsic hyperbolic arc-length dash specification for a cross/glide or orthogeodesic arc line.
+ * When stepL > 0, fits an integer number of periods inside the tile step stepL so every copy shares phase.
+ */
+export function hypDashSpec(basePx, stepL = 0, isArc = false) {
+  const bucket = hypDashBucket(basePx);
+  const qStep = stepL > 1e-6 ? Math.round(stepL * 1e6) : 0;
+  const key = `${bucket}|${qStep}|${isArc ? 1 : 0}`;
+  const cached = HYP_DASH_CACHE.get(key);
+  if (cached) return cached;
+  const duty = isArc ? 3 / 8 : 7 / 12;
+  const targetH = (isArc ? 8 : 12) / bucket;
+  const hasStep = stepL > 1e-6;
+  const count = hasStep ? Math.max(1, Math.round(stepL / targetH)) : 0;
+  const periodH = hasStep ? stepL / count : targetH;
+  const spec = { bucket, periodH, dashH: periodH * duty, gapH: periodH * (1 - duty), duty, stepL: hasStep ? stepL : 0 };
+  HYP_DASH_CACHE.set(key, spec);
+  return spec;
+}
+
+/** Bucket zoom-1 Euclidean CSS-px scale so plane dash periods stay fixed across pan, play, and zoom. */
+export function euclidDashBucket(scaleEBase) {
+  const base = Math.max(10, Number.isFinite(scaleEBase) && scaleEBase > 0 ? scaleEBase : 100);
+  return Math.max(48, Math.round(base / 16) * 16);
+}
+
+/** Intrinsic world-unit dash specification for Euclidean glide/crosscap lines. */
+export function euclidDashSpec(scaleEBase, isArc = false) {
+  const bucket = euclidDashBucket(scaleEBase);
+  const key = `${bucket}|${isArc ? 1 : 0}`;
+  const cached = EUCLID_DASH_CACHE.get(key);
+  if (cached) return cached;
+  const duty = isArc ? 3 / 8 : 7 / 12;
+  const periodE = (isArc ? 8 : 12) / bucket;
+  const spec = { bucket, periodE, dashE: periodE * duty, gapE: periodE * (1 - duty), duty };
+  EUCLID_DASH_CACHE.set(key, spec);
+  return spec;
+}
+
+/** Signed world coordinate of world point (x, y) projected onto unit axis t relative to surface origin view[2,5]. */
+export function euclidLineCoord(view, l, x, y) {
+  const vx = view ? view[2] : 0, vy = view ? view[5] : 0;
+  const tx = l.t[0], ty = l.t[1];
+  const tl = Math.hypot(tx, ty) || 1;
+  return ((x - vx) * tx + (y - vy) * ty) / tl;
+}
+
+function normLineKey(cInt, n0, n1, n2) {
+  const invLen = 1 / Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
+  let a = n0 * invLen, b = n1 * invLen, c = n2 * invLen;
+  if (c < -1e-9 || (Math.abs(c) <= 1e-9 && (a < -1e-9 || (Math.abs(a) <= 1e-9 && b < 0)))) {
+    a = -a; b = -b; c = -c;
+  }
+  return `${cInt}|${Math.round(a * 2e5)}|${Math.round(b * 2e5)}|${Math.round(c * 2e5)}`;
+}
+
+function indexTilesIntoAnchorMap(tiles, meta, st, anchorMap) {
+  const cuts = st.cuts;
+  for (let ti = 0; ti < tiles.length; ti++) {
+    const t = tiles[ti];
+    const lEnds = meta[t.y]?.lineEnds;
+    if (!lEnds) continue;
+    const Ma = t.Ma || t.M, par = t.par;
+    if (!Ma) continue;
+    for (let i = 0; i < lEnds.length; i++) {
+      const em = lEnds[i];
+      if (!em.isCross && !em.isArc) continue;
+      const n = apply(Ma, em.n);
+      const kp = (par === 0 ? em.Kp0 : em.Kp1)
+        || (em.end ? (par === 0 ? em.end.a : (em.refl ? apply(em.refl, em.end.a) : em.end.a)) : null);
+      if (!kp) continue;
+      const key = normLineKey(em.cInt || 0, n[0], n[1], n[2]);
+      if (anchorMap.has(key)) continue;
+      const cutLen = cuts?.[em.c]?.len || 0;
+      const stepL = cutLen > 0 ? (em.isCross ? 0.5 * cutLen : 0.25 * cutLen) : 0;
+      anchorMap.set(key, { q: unitPt(apply(Ma, kp)), stepL, n: [n[0], n[1], n[2]], cInt: em.cInt || 0 });
+    }
+  }
+}
+
+function resolveTilerAnchorState(tiler, sc, model) {
+  const geo = model.geo, st = model.st;
+  let state = TILER_ANCHOR_STATE.get(tiler);
+  if (!state) {
+    state = { anchorNo: -1, epoch: geo.camEpoch || 0, anchorCam: null, anchorMap: new Map() };
+    TILER_ANCHOR_STATE.set(tiler, state);
+  }
+  const curEpoch = geo.camEpoch || 0, curCam = geo.cam || I3;
+  if (curEpoch !== state.epoch && state.anchorCam && geo.camPrev) {
+    state.anchorCam = tidy(mul(state.anchorCam, inv(geo.camPrev)));
+    state.epoch = curEpoch;
+  }
+  const tNo = tiler.anchorNo;
+  if (tNo !== state.anchorNo || !state.anchorCam) {
+    state.anchorNo = tNo;
+    state.anchorCam = curCam.slice();
+    state.epoch = curEpoch;
+    state.anchorMap.clear();
+    indexTilesIntoAnchorMap(sc.tiles, geo._sceneMeta, st, state.anchorMap);
+  }
+  const R = mul(curCam, inv(state.anchorCam));
+  return { state, R, Rinv: inv(R) };
+}
+
+function findNearestAnchor(anchorMap, cInt, na) {
+  const naLen = Math.hypot(na[0], na[1], na[2]) || 1;
+  let best = null, bestCos = 1 - 1e-8;
+  for (const item of anchorMap.values()) {
+    if (item.cInt !== cInt) continue;
+    const inLen = Math.hypot(item.n[0], item.n[1], item.n[2]) || 1;
+    const c = Math.abs((item.n[0] * na[0] + item.n[1] * na[1] + item.n[2] * na[2]) / (inLen * naLen));
+    if (c > bestCos) { bestCos = c; best = item; }
+  }
+  return best;
+}
+
+/**
+ * Look up per-line surface anchor `{ q, stepL }` for every cross/arc geodesic in hyperbolic scene `sc`.
+ * Pure read-only lookup cached via WeakMap on `sc` and the active tiler state; safe under incremental tiling and rerooting.
+ */
+export function getHypLineAnchors(sc, model) {
+  if (!sc || !sc.lines || !sc.lines.length) return null;
+  if (SC_ANCHOR_CACHE.has(sc)) return SC_ANCHOR_CACHE.get(sc);
+  let hasDashed = false;
+  for (let i = 0; i < sc.lines.length; i++) {
+    const l = sc.lines[i];
+    if (l && (l.cross || l.arc)) { hasDashed = true; break; }
+  }
+  if (!hasDashed || !model || model.kind !== 'H' || !model.st) {
+    SC_ANCHOR_CACHE.set(sc, null);
+    return null;
+  }
+  const st = model.st, out = new Map();
+  if (st.elementary) {
+    const L = st.cuts?.[1]?.len || 0;
+    const stepL = L > 0 ? 0.5 * L : 0;
+    const V = st.view;
+    const q = V ? unitPt([V[2], V[5], V[8]]) : [0, 0, 1];
+    for (let i = 0; i < sc.lines.length; i++) {
+      const l = sc.lines[i];
+      if (l && (l.cross || l.arc)) out.set(l, { q, stepL });
+    }
+    SC_ANCHOR_CACHE.set(sc, out);
+    return out;
+  }
+  const geo = model.geo;
+  if (!geo || !geo._sceneMeta || !sc.tiles) {
+    SC_ANCHOR_CACHE.set(sc, null);
+    return null;
+  }
+  const primaryTiler = model._tiler;
+  const apartTiler = model._apart?._tiler || null;
+  const matchWithTiler = (tiler) => {
+    if (!tiler) return null;
+    const { state, R, Rinv } = resolveTilerAnchorState(tiler, sc, model);
+    let backfilled = false;
+    const matched = [];
+    for (let i = 0; i < sc.lines.length; i++) {
+      const l = sc.lines[i];
+      if (!l || (!l.cross && !l.arc)) continue;
+      const na = apply(Rinv, l.n);
+      const cInt = l.c !== undefined ? (l.c | 0) : 0;
+      const key = normLineKey(cInt, na[0], na[1], na[2]);
+      let hit = state.anchorMap.get(key);
+      if (!hit && !backfilled) {
+        indexTilesIntoAnchorMap(sc.tiles, geo._sceneMeta, st, state.anchorMap);
+        backfilled = true;
+        hit = state.anchorMap.get(key);
+      }
+      if (!hit) hit = findNearestAnchor(state.anchorMap, cInt, na);
+      if (hit) matched.push([l, hit]);
+    }
+    return { R, matched };
+  };
+  let res = matchWithTiler(primaryTiler);
+  if ((!res || !res.matched.length) && apartTiler) {
+    const alt = matchWithTiler(apartTiler);
+    if (alt && alt.matched.length > (res ? res.matched.length : 0)) res = alt;
+  }
+  if (!res || !res.matched.length) {
+    SC_ANCHOR_CACHE.set(sc, null);
+    return null;
+  }
+  for (let i = 0; i < res.matched.length; i++) {
+    const [l, hit] = res.matched[i];
+    out.set(l, { q: unitPt(apply(res.R, hit.q)), stepL: hit.stepL });
+  }
+  SC_ANCHOR_CACHE.set(sc, out);
+  return out;
+}
+
+/**
+ * Signed intrinsic arc-length position `s0` of anchor `q` along geodesic `rawN` and wrapped dash phase in `[0, periodH)`.
+ */
+export function hypLinePhase(rawN, q, periodH) {
+  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
+  const nn = Math.sqrt(Math.max(1e-18, n0 * n0 + n1 * n1 - n2 * n2));
+  n0 /= nn; n1 /= nn; n2 /= nn;
+  const w = Math.hypot(n0, n1);
+  if (!(w > 1e-9) || !q) return { s0: 0, phaseH: 0 };
+  const s0 = Math.asinh((n1 * q[0] - n0 * q[1]) / w);
+  if (!(periodH > 0)) return { s0, phaseH: 0 };
+  const phaseH = ((-s0 % periodH) + periodH) % periodH;
+  return { s0, phaseH };
+}
+
+/**
+ * Trace a surface-anchored hyperbolic dashed line into `dashPath` (for dashes >= 2.2 px period)
+ * and `solidPath` (for subpixel rim regions so moire shimmer is avoided).
+ * Returns true if any geometry was emitted.
+ */
+export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec, s0 = 0) {
+  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
+  const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
+  if (!(nn > 1e-9)) return false;
+  n0 /= nn; n1 /= nn; n2 /= nn;
+  const w = Math.hypot(n0, n1);
+  if (!(w > 1e-9)) return false;
+  const { W, H, cx, cy, Rpx, isUhp, isBand, isKlein } = flags;
+  const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
+  const v0 = [n1 / w, -n0 / w, 0];
+
+  // Determine tight visible arc-length interval [sMin, sMax] along p(s) = cosh(s)*p0 + sinh(s)*v0.
+  let sMin = -Infinity, sMax = Infinity;
+  if (isBand) {
+    const r = G.S > 0 ? Math.tanh(Math.min(8, (0.5 * W + 24) / G.S)) : 1;
+    let lo = -1, hi = 1;
+    if (Math.abs(v0[0]) >= 1e-6) {
+      const a = (-r * p0[2] - p0[0]) / v0[0], b = (r * p0[2] - p0[0]) / v0[0];
+      lo = Math.max(-1, Math.min(a, b));
+      hi = Math.min(1, Math.max(a, b));
+      if (!(hi > lo)) return false;
+    } else if (Math.abs(p0[0]) > r * p0[2]) {
+      return false;
+    }
+    sMin = Math.atanh(Math.max(-0.99995, lo));
+    sMax = Math.atanh(Math.min(0.99995, hi));
+  } else if (isUhp) {
+    const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
+    const a = n2 - ry, b = n2 + ry;
+    if (Math.abs(a) <= 1e-4) {
+      if (Math.abs(rx) < 1e-6) return false;
+      const sx = G.cx + G.S * (b / (2 * rx));
+      if (sx < -20 || sx > W + 20) return false;
+      const vTop = (G.y0 + 20) / G.S;
+      const yMinH = Math.max(1e-4, 0.5 / Math.max(10, G.S));
+      // Map vertical ray inverse back to original hyperboloid coordinates
+      const invUhp = (uR, vR) => {
+        const vv = Math.max(1e-4, vR), den = 2 * vv, uu2 = uR * uR + vv * vv;
+        const xr = (2 * uR) / den, yr = (uu2 - 1) / den, zr = (uu2 + 1) / den;
+        return [G.cosA * xr + G.sinA * yr, -G.sinA * xr + G.cosA * yr, zr];
+      };
+      const uLine = b / (2 * rx);
+      const qA = invUhp(uLine, yMinH), qB = invUhp(uLine, Math.max(yMinH * 2, vTop));
+      const sA1 = Math.asinh(qA[0] * v0[0] + qA[1] * v0[1]);
+      const sB1 = Math.asinh(qB[0] * v0[0] + qB[1] * v0[1]);
+      sMin = Math.min(sA1, sB1);
+      sMax = Math.max(sA1, sB1);
+    } else {
+      const sx = G.cx + G.S * (rx / a), rPx = G.S / Math.abs(a);
+      if (sx + rPx < -20 || sx - rPx > W + 20 || rPx < 0.8) return false;
+      let tMin = 0.002, tMax = Math.PI - 0.002;
+      if (rPx > Math.max(W, H)) {
+        const dx = W * 0.5 - sx, dy = G.y0 - H * 0.5, D = Math.hypot(dx, dy);
+        const Rv = 0.65 * Math.hypot(W, H) + 32;
+        if (Math.abs(D - rPx) > Rv) return false;
+        const thS = Math.atan2(G.y0 - H * 0.5, W * 0.5 - sx);
+        const cVal = (D * D + rPx * rPx - Rv * Rv) / (2 * Math.max(1e-9, D * rPx));
+        if (cVal > -1) {
+          const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
+          tMin = Math.max(0.002, thS - sp);
+          tMax = Math.min(Math.PI - 0.002, thS + sp);
+          if (!(tMax > tMin)) return false;
+        }
+      }
+      const invAngle = (th) => {
+        const uR = rx / a + Math.cos(th) / Math.abs(a), vR = Math.max(1e-4, Math.sin(th) / Math.abs(a));
+        const den = 2 * vR, uu2 = uR * uR + vR * vR;
+        const xr = (2 * uR) / den, yr = (uu2 - 1) / den;
+        return Math.asinh((G.cosA * xr + G.sinA * yr) * v0[0] + (-G.sinA * xr + G.cosA * yr) * v0[1]);
+      };
+      const sa = invAngle(tMin), sb = invAngle(tMax);
+      sMin = Math.min(sa, sb);
+      sMax = Math.max(sa, sb);
+    }
+  } else {
+    // Disc or Klein: clip chord/arc to viewport + rim
+    const rVis = Math.min(0.9998, (Math.hypot(Math.abs(cx - 0.5 * W) + 0.5 * W, Math.abs(cy - 0.5 * H) + 0.5 * H) + 24) / Rpx);
+    const zMax = isKlein ? 1 / Math.sqrt(1 - rVis * rVis) : (1 + rVis * rVis) / (1 - rVis * rVis);
+    if (w > zMax) return false;
+    const sBound = Math.acosh(Math.max(1, zMax / w));
+    sMin = -sBound;
+    sMax = sBound;
+    if (isKlein) {
+      const kScale = 1 / w; // endpoints at infinity along v0: +-1
+      const ax = cx + (Rpx * (n2 * n0 - n1)) / (w * w), ay = cy - (Rpx * (n2 * n1 + n0)) / (w * w);
+      const bx = cx + (Rpx * (n2 * n0 + n1)) / (w * w), by = cy - (Rpx * (n2 * n1 - n0)) / (w * w);
+      const seg = clipSegmentRect(ax, ay, bx, by, -20, -20, W + 20, H + 20);
+      if (!seg) return false;
+      void kScale;
+      const toS = (pxCss, pyCss) => {
+        const ux = (pxCss - cx) / Rpx, uy = (cy - pyCss) / Rpx;
+        const r2 = Math.min(0.99996, ux * ux + uy * uy);
+        return Math.asinh((v0[0] * ux + v0[1] * uy) / Math.sqrt(1 - r2));
+      };
+      const sa = toS(seg[0][0], seg[0][1]), sb = toS(seg[1][0], seg[1][1]);
+      sMin = Math.max(sMin, Math.min(sa, sb));
+      sMax = Math.min(sMax, Math.max(sa, sb));
+    } else if (Math.abs(n2) >= 1e-4) {
+      const d2 = w * w;
+      const ax = cx + (Rpx * (n2 * n0 - n1)) / d2, ay = cy - (Rpx * (n2 * n1 + n0)) / d2;
+      const bx = cx + (Rpx * (n2 * n0 + n1)) / d2, by = cy - (Rpx * (n2 * n1 - n0)) / d2;
+      const ox = cx + (Rpx * n0) / n2, oy = cy - (Rpx * n1) / n2, r = Rpx / Math.abs(n2);
+      const dx = W * 0.5 - ox, dy = H * 0.5 - oy, D = Math.hypot(dx, dy);
+      const Rv = 0.65 * Math.hypot(W, H) + 32;
+      if (Math.abs(D - r) > Rv) return false;
+      if (r > Rv) {
+        const angA = Math.atan2(ay - oy, ax - ox), angB = Math.atan2(by - oy, bx - ox);
+        const dAng = Math.atan2(Math.sin(angB - angA), Math.cos(angB - angA));
+        const thS = Math.atan2(dy, dx);
+        const cVal = (D * D + r * r - Rv * Rv) / (2 * Math.max(1e-9, D * r));
+        if (cVal > -1) {
+          const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
+          const midA = angA + 0.5 * dAng;
+          const rel = Math.atan2(Math.sin(thS - midA), Math.cos(thS - midA));
+          const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
+          const u0 = Math.max(0.0005, Math.min(aStart, aEnd)), u1 = Math.min(0.9995, Math.max(aStart, aEnd));
+          if (!(u1 > u0)) return false;
+          const toS = (u) => {
+            const th = angA + u * dAng;
+            const ux = (ox + r * Math.cos(th) - cx) / Rpx, uy = (cy - (oy + r * Math.sin(th))) / Rpx;
+            const r2 = Math.min(0.99996, ux * ux + uy * uy);
+            return Math.asinh((2 * (v0[0] * ux + v0[1] * uy)) / (1 - r2));
+          };
+          const sa = toS(u0), sb = toS(u1);
+          sMin = Math.max(sMin, Math.min(sa, sb));
+          sMax = Math.min(sMax, Math.max(sa, sb));
+        }
+      }
+    }
+  }
+  if (!(sMax > sMin) || !Number.isFinite(sMin) || !Number.isFinite(sMax)) return false;
+
+  const { periodH, dashH } = dashSpec;
+  const pointAt = (s) => {
+    const ch = Math.cosh(s), sh = Math.sinh(s);
+    return [ch * p0[0] + sh * v0[0], ch * p0[1] + sh * v0[1], ch * p0[2] + sh * v0[2]];
+  };
+  const scaleAtS = (p) => {
+    if (isBand) return G.S / Math.sqrt(1 + p[1] * p[1]);
+    if (isUhp) {
+      const pyRot = G.sinA * p[0] + G.cosA * p[1];
+      return G.S / Math.max(1e-6, p[2] - pyRot);
+    }
+    if (isKlein) {
+      const invZ = 1 / Math.max(1, p[2]);
+      const ux = p[0] * invZ, uy = p[1] * invZ, r2 = Math.min(0.99996, ux * ux + uy * uy);
+      return G.Rpx * (1 - r2) / Math.sqrt(Math.max(1e-6, 1 - Math.pow(ux * v0[1] - uy * v0[0], 2)));
+    }
+    return G.Rpx / (1 + p[2]);
+  };
+
+  // Sample along [sMin, sMax] to bracket resolved dash zone (periodPx >= 2.2) vs subpixel tail (solidPath)
+  const M = Math.max(12, Math.min(48, Math.ceil((sMax - sMin) / Math.max(0.2, periodH))));
+  const minPeriodPx = 2.2;
+  let resStart = null, resEnd = null;
+  const ss = new Float64Array(M + 1), ppPx = new Float64Array(M + 1);
+  for (let i = 0; i <= M; i++) {
+    const s = sMin + ((sMax - sMin) * i) / M;
+    ss[i] = s;
+    ppPx[i] = scaleAtS(pointAt(s)) * periodH;
+    if (ppPx[i] >= minPeriodPx) {
+      if (resStart === null) resStart = i;
+      resEnd = i;
+    }
+  }
+  const traceSolidRange = (a, b) => {
+    if (!(b > a + 1e-5)) return false;
+    const steps = Math.max(3, Math.min(36, Math.ceil((b - a) * 6)));
+    let started = false;
+    for (let i = 0; i <= steps; i++) {
+      const pt = project(G, pointAt(a + ((b - a) * i) / steps));
+      if (!pt || !Number.isFinite(pt[0] + pt[1])) continue;
+      if (!started) { solidPath.moveTo(pt[0], pt[1]); started = true; }
+      else solidPath.lineTo(pt[0], pt[1]);
+    }
+    return started;
+  };
+  if (resStart === null) {
+    return solidPath ? traceSolidRange(sMin, sMax) : false;
+  }
+  const refineThreshold = (i0, i1) => {
+    let lo = ss[i0], hi = ss[i1];
+    for (let it = 0; it < 6; it++) {
+      const mid = 0.5 * (lo + hi);
+      if ((scaleAtS(pointAt(mid)) * periodH >= minPeriodPx) === (ppPx[i0] >= minPeriodPx)) lo = mid;
+      else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  };
+  const sRes0 = resStart === 0 ? sMin : refineThreshold(resStart - 1, resStart);
+  const sRes1 = resEnd === M ? sMax : refineThreshold(resEnd, resEnd + 1);
+
+  let emitted = false;
+  if (solidPath && sRes0 > sMin + 1e-4) emitted = traceSolidRange(sMin, sRes0) || emitted;
+  if (solidPath && sMax > sRes1 + 1e-4) emitted = traceSolidRange(sRes1, sMax) || emitted;
+
+  const kMin = Math.ceil((sRes0 - s0 - 0.5 * dashH) / periodH);
+  const kMax = Math.floor((sRes1 - s0 + 0.5 * dashH) / periodH);
+  const maxDashes = 420;
+  const stepK = kMax - kMin + 1 > maxDashes ? Math.ceil((kMax - kMin + 1) / maxDashes) : 1;
+  for (let k = kMin; k <= kMax; k += stepK) {
+    const a = Math.max(sRes0, s0 + k * periodH - 0.5 * dashH);
+    const b = Math.min(sRes1, s0 + k * periodH + 0.5 * dashH);
+    if (!(b > a + 1e-5)) continue;
+    const pA = project(G, pointAt(a));
+    const pB = project(G, pointAt(b));
+    if (!pA || !pB || !Number.isFinite(pA[0] + pA[1] + pB[0] + pB[1])) continue;
+    const segLenPx = Math.hypot(pB[0] - pA[0], pB[1] - pA[1]);
+    if (segLenPx < 0.2) continue;
+    dashPath.moveTo(pA[0], pA[1]);
+    if (segLenPx > 12) {
+      const pM = project(G, pointAt(0.5 * (a + b)));
+      if (pM && Number.isFinite(pM[0] + pM[1])) dashPath.lineTo(pM[0], pM[1]);
+    }
+    dashPath.lineTo(pB[0], pB[1]);
+    emitted = true;
+  }
+  return emitted;
+}
+
