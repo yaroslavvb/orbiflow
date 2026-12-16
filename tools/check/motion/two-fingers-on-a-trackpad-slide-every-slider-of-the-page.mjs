@@ -44,6 +44,44 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
   }
   ok(bad.length === 0 && said.length === list.length, 'two fingers going right over Unfold\'s rail (and over the keys beside it), Zip it up\'s, the viscosity and Play\'s pace take the knob as far as they go, going left back, and up and down not at all; the cut cards\' Length and Twist had it', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
 
+  // Dye wells uses integer stops and starts at the natural count, which can be an endpoint.
+  {
+    const { ctx, page: P } = await openBare(desk, 'k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&dec=0');
+    await rest(P);
+    await P.click('#print-pick');
+    const read = () => P.evaluate(() => {
+      const r = document.getElementById('wells-range');
+      return {
+        focus: document.activeElement.id, value: Number(r.value), max: Number(r.max),
+        count: Number(document.getElementById('wells-out').textContent), wells: window.orbiflow.jets()?.wells?.length,
+        alone: getComputedStyle(document.getElementById('print-visc')).visibility === 'hidden' && r.checkVisibility({ visibilityProperty: true }),
+      };
+    });
+    const icon = await middle(P, 'label[for=wells-range]');
+    await P.mouse.move(icon.x, icon.y);
+    await wheel(P, 100, 0, 6); await P.waitForTimeout(260);
+    const first = await read();
+    await wheel(P, -100, 0, 6); await P.waitForTimeout(260);
+    const last = await read();
+    ok(first.alone && last.alone && first.value === 0 && last.value === last.max && first.count < last.count &&
+       first.count === first.wells && last.count === last.wells,
+      'two fingers over the Dye wells icon reach both ends of the slider and change the simulation', JSON.stringify({ first, last }));
+    await P.keyboard.press('Escape');
+    await P.focus('#print-pick');
+    await P.keyboard.press('ArrowDown');
+    await P.keyboard.press('Tab');
+    const visc = await read();
+    await P.keyboard.press('Tab');
+    await P.keyboard.press('ArrowLeft');
+    const lower = await read();
+    await P.keyboard.press('Shift+Tab');
+    const back = await read();
+    ok(visc.focus === 'visc-range' && lower.focus === 'wells-range' && lower.alone && lower.value === last.value - 1 &&
+       lower.count === lower.wells && lower.count < last.count && back.focus === 'visc-range' && !back.alone,
+      'Tab moves between Jets sliders, Left selects the preceding well count and Shift+Tab returns to Viscosity', JSON.stringify({ lower, back }));
+    await ctx.close();
+  }
+
   // ---- they take over what plays, as a hand on the rail does: an unfolding on its way stops under them
   {
     const { ctx, page: P } = await openBare(desk, 'k=*532&print=clocks&marks=0&tab=surface');

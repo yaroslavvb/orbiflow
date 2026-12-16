@@ -1755,7 +1755,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       // returns per step plus the hand. The GPU consumes them in small batches.
       if (splatQueue.length >= 64) {
         const tc = currentDomain?.tc;
-        const limit = tc?.jetPacketsPerStep ? 2 * (tc.jetPacketsPerStep + 64)
+        const packets = Math.max(currentDomain?.jetPacketsPerStep || 0, tc?.jetPacketsPerStep || 0);
+        const limit = packets ? 2 * (packets + 64)
           : splatQueue[0].isBrush && tc?.m > 1 ? 160 : 64;
         if (splatQueue.length >= limit) splatQueue.shift();
       }

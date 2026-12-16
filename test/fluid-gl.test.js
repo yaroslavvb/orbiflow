@@ -27,7 +27,8 @@ import { createFluidBloomPass } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
 import { INK_H_FS, INK_TILE } from '../src/fluid-gl-ink.js';
-import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
+import { jetWellPresets } from '../src/jet-wells.js';
+import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, setLen, setTw, refresh, shift, settle } from '../src/model.js';
 import { mul, tx, rot, apply } from '../src/hyp.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
@@ -2479,19 +2480,24 @@ test('Tier 2 displayFilter:bilinear under perf.governor keeps zoomGL and DYE_RES
   }
 });
 
-test('a large colour orbit reaches the GPU intact, including a deferred swipe step', () => {
+test('a large packet set reaches the GPU intact, including a deferred swipe step', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
+  const { flash, every } = TUNE;
   try {
+    // Stress the queue with all dye wells open on every tick.
+    TUNE.flash = 0; TUNE.every = 1;
     setFlags({ 'fluid.swipeSurrogate': true, 'fluid.motionSurrogate': true,
       'fluid.batchSplat': true, 'fluid.inkTiles': false });
     for (const [sig, law] of [
+      ['*2223', ''], ['*2223', 'g1_c2.0.0.1'],
       ['*632', 'g1_p6.103254.120453'], ['*2223', 'g1_p4.0123.0132.1230'],
       ['*2223', 'g1_p4.1032.0213.2310_t2.1.1.0'],
     ]) {
       tcClear();
       const m = makeModel(sig);
-      tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+      if (law) tcSet({ ...tcParse(law), sig: tcSigOf(m) });
       const dom = buildFluidDomain(m), set = buildJets(m, dom);
+      if (sig === '*2223') set.wells = jetWellPresets(set, dom, sig).choose(44);
       const f = createFluidGL(env.overlayCanvas);
       f.setVisible(true);
       f.setDomain(dom, { preserve: false, burst: false });
@@ -2501,20 +2507,21 @@ test('a large colour orbit reaches the GPU intact, including a deferred swipe st
       };
       for (let i = 0; i < 3; i++) {
         const packets = jetPackets(set, 1 + i / 60);
-        assert.ok(packets.length > 64);
+        assert.equal(packets.length, set.jets.length + set.wells.length);
+        assert.ok(packets.length >= 48);
         for (const p of packets) f.queueSplat(p);
         queued += packets.length;
         assert.equal(f.stats().queueLen, queued);
         f.step(1 / 60, { tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' });
         // Delayed copies advance every tick. Only the untimed laws can defer.
-        const held = i === 1 && dom.tc.m === 1;
+        const held = i === 1 && !(dom.tc?.m > 1);
         assert.equal(dye, held ? 0 : queued, sig);
         if (!held) queued = 0;
         assert.equal(f.stats().queueLen, queued);
         dye = 0;
       }
     }
-  } finally { tcClear(); resetFlags(); env.restore(); }
+  } finally { Object.assign(TUNE, { flash, every }); tcClear(); resetFlags(); env.restore(); }
 });
 
 test('Time + Color keeps each 2D solver tick through a fast swipe only for delayed copies', () => {

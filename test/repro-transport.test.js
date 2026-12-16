@@ -695,3 +695,18 @@ test('ring replay keeps new observations separate from an unmeasured visit', () 
   }
   assert.equal(recordingResult({ ...view, chart: 'strip' }, result).replay.ringWrap, undefined);
 });
+
+test('dye well replay uses actual counts including zero and refuses unavailable stops', async () => {
+  let now = 0;
+  const writes = [];
+  const runner = createReproRunner({
+    now: () => now, requestAnimationFrame: cb => cb(now += 16),
+    setTimeout: (cb, ms) => { now += ms; cb(); },
+    jetWells(n) { if (![0, 4, 44].includes(n)) return null; writes.push(n); return { count: n }; },
+  });
+  const run = values => runner.run({ ...ep, trace: values.map((to, i) => ({ op: 'wells', t: i * 10, to })) },
+    { mount: false, settleAfterMs: 0 });
+  assert.equal((await run([4, 0, 44])).parity, 'full');
+  for (const n of [-1, 0.5, '', null, 2]) assert.equal((await run([n])).status, 'unsupported');
+  assert.deepEqual(writes, [4, 0, 44]);
+});

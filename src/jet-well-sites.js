@@ -1,0 +1,102 @@
+// Dye sites around the existing nozzles. Work in the nozzle's own tangent
+// frame so a reflected or rotated nozzle carries its sites along with it.
+import { mdot, toDisc } from './hyp.js';
+import { dot3 } from './gl-math.js';
+import { foldPoint, nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain.js';
+import { permCode } from './color-sym.js';
+import { cellAt, TUNE } from './jets.js';
+
+function planeSite(d, jet, dx, dy, radius, taken) {
+  const [ia, ib, ic, id] = d.inv;
+  let u = jet.uv[0] + ia * dx + ib * dy, v = jet.uv[1] + ic * dx + id * dy;
+  if (!d.rosette) u -= Math.floor(u);
+  if (!d.rosette && !d.frieze) v -= Math.floor(v);
+  if (!(u >= 0 && u < 1 && v >= 0 && v < 1)) return null;
+  // rosetteInk discards dye outside the disc, even inside the UV square.
+  if (d.rosette && Math.hypot(u - 0.5, v - 0.5) >= 0.5 * d.rosette.rim) return null;
+  // Test all images in the unit cell, including periodic neighbours.
+  for (const { M, t } of d.syms) {
+    const x = M[0] * u + M[1] * v + t[0], y = M[2] * u + M[3] * v + t[1];
+    for (const w of taken) {
+      let a = x - w.uv[0], b = y - w.uv[1];
+      if (!d.rosette) a -= Math.round(a);
+      if (!d.rosette && !d.frieze) b -= Math.round(b);
+      if (Math.hypot(a * d.e1[0] + b * d.e2[0], a * d.e1[1] + b * d.e2[1]) < radius + w.radius) return null;
+    }
+  }
+  return { uv: [u, v] };
+}
+
+function hyperbolicCopies(d, q, radius) {
+  const copies = nearbySplatCopies(d, q, [0, 0], radius);
+  if (d.colorSym) for (const copy of copies) copy.c = permCode(foldPoint(d, copy.q).colorPerm);
+  return copies;
+}
+
+// A wider well may reach across an additional seam. The plane already
+// draws all its images and a sphere's copy list is independent of radius.
+export function widerWell(well, domain, scale) {
+  if (well.deep) return well;
+  const radius = well.radius * scale;
+  if (domain.kind !== 'H') return { ...well, radius };
+  const copies = [];
+  for (const c of hyperbolicCopies(domain, well.copies[0].q, radius)) {
+    if (!copies.some(k => -mdot(k.q, c.q) < Math.cosh(0.5 * well.radius))) copies.push(c);
+  }
+  return { ...well, radius, copies };
+}
+
+function site(d, jet, distance, angle, radius, taken) {
+  const a = Math.cos(angle), b = Math.sin(angle);
+  let copies;
+  if (d.kind === 'S') {
+    const home = jet.copies[0];
+    const c = Math.cos(distance), s = Math.sin(distance);
+    const p = home.p.map((x, i) => c * x + s * (a * home.a[i] + b * home.l[i]));
+    copies = nearbySplatCopiesS(d, p, [0, 0, 0], radius);
+  } else {
+    const x = a * jet.ahead[0] + b * jet.left[0], y = a * jet.ahead[1] + b * jet.left[1];
+    if (d.kind === 'E') return planeSite(d, jet, distance * x, distance * y, radius, taken);
+    const { e1, e2 } = tangentBasis(toDisc(jet.q));
+    const c = Math.cosh(distance), s = Math.sinh(distance);
+    const p = jet.q.map((v, i) => c * v + s * (x * e1[i] + y * e2[i]));
+    const q = foldPoint(d, p).q, z = toDisc(q);
+    // Match the native well's rim and coarse-grid guards (jets.js).
+    if (!(z[0] ** 2 + z[1] ** 2 < 0.9955) || (!d.tc && cellAt(d, z) > TUNE.wellCoarse * radius)) return null;
+    copies = hyperbolicCopies(d, q, radius);
+  }
+  if (!copies.length) return null;
+  const near = d.kind === 'H'
+    ? (c, k, r) => -mdot(c.q, k.q) < Math.cosh(r)
+    : (c, k, r) => dot3(c.p, k.p) > Math.cos(r);
+  for (const w of taken) if (w.copies.some(c => near(copies[0], c, radius + w.radius))) return null;
+  // Mirror and cone stabilizers can put several copies on the same spot.
+  const unique = [];
+  for (const c of copies) if (!unique.some(k => near(c, k, 0.5 * radius))) unique.push(c);
+  return { copies: unique };
+}
+
+/** The first count additional sites. Successive turns of a golden-angle
+ * spiral have equal area available per well. A denser preset keeps every
+ * earlier site, even where a candidate folds onto an occupied point. */
+export function extraJetWells(set, domain, count) {
+  if (!domain || !set?.jets?.length || !Number.isInteger(count) || count < 1) return [];
+  const taken = [...set.wells], extra = [];
+  const turn = Math.PI * (3 - Math.sqrt(5));
+  // Bound the search even if no site fits a very narrow domain.
+  for (let k = 0; k < 64; k++) {
+    for (const jet of set.jets) {
+      const base = jet.base || jet.radius, radius = 0.7 * base;
+      const at = site(domain, jet, 2.8 * base * Math.sqrt(k + 1), k * turn, radius, taken);
+      if (!at) continue;
+      const key = 'extra:' + jet.name;
+      const { fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tph } = jet;
+      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tph,
+        radius, index: taken.length, key, name: 'well:' + key + ':' + k };
+      taken.push(w);
+      extra.push(w);
+      if (extra.length >= count) return extra;
+    }
+  }
+  return extra;
+}

@@ -13,6 +13,8 @@ import { createFluidGL, SPARK_EMITTERS, SPECK_N } from './fluid-gl.js';
 import { createStrokeRound, strokePeriod, BRUSH_SLOTS } from './stroke-round.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { buildJets, carryJets, easeJets, jetPackets, jetRadius, setJetLook, tcRecolour, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
+import { jetWellPresets } from './jet-wells.js';
+import { sigToken } from './model.js';
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { untwistRgb } from './color-sym.js';
@@ -209,6 +211,7 @@ export function createFluidLoop(deps) {
   let fluidOverlayDirty = true;
   let fluidNeedsRender = true;
   let jetSet = null;
+  let wellPlan = null, requestedWells = null;
   let jetClock = 0;
   let needsSeed = false, brushPending = false;
   const paintShines = new Map();
@@ -247,6 +250,37 @@ export function createFluidLoop(deps) {
     : buildJets(m, domain));
   /** A new set takes the old one's place: the jets keep their strength (jets.js), the pebbles their time. */
   const carrySet = (prev, next) => (next && next.waves ? carryWaves(prev, next) : carryJets(prev, next));
+
+  // Keep the natural layout when no count was chosen. Apply the current
+  // choice at commit, even if a slider rebuild started before the choice.
+  function installSet(m, set) {
+    wellPlan = set && !set.waves ? jetWellPresets(set, fluidDomain, sigToken(m)) : null;
+    if (wellPlan && requestedWells !== null) set = { ...set, wells: applyWellCount(requestedWells) };
+    jetSet = set && carrySet(jetSet, set);
+    deps.onJetWells?.();
+  }
+
+  function applyWellCount(count) {
+    const wells = wellPlan.choose(count);
+    requestedWells = wells.length === wellPlan.natural ? null : wells.length;
+    return wells;
+  }
+
+  function getJetWells() {
+    return wellPlan ? { counts: wellPlan.counts.slice(), count: jetSet.wells.length, natural: wellPlan.natural } : null;
+  }
+
+  function setJetWells(count) {
+    if (!wellPlan || (count !== null && !wellPlan.counts.includes(count))) return getJetWells();
+    const wells = applyWellCount(count);
+    if (jetSet.wells !== wells) {
+      jetSet = carryJets(jetSet, { ...jetSet, wells });
+      fluidNeedsRender = true;
+      deps.onJetWells?.();
+      reqFrame('jet-wells');
+    }
+    return getJetWells();
+  }
 
   // Fluid shutter state (his note of Fri 4 Dec 2026: motion blur on scroll in Fluid & Jets)
   let fluidWas = null;
@@ -529,7 +563,8 @@ export function createFluidLoop(deps) {
     fluidDomain = null;
     fluidDomainKey = nextKey;
     fluidDomainTopo = '';
-    jetSet = null;
+    jetSet = wellPlan = null;
+    deps.onJetWells?.();
     clearDeferredDomain();
     showEngine(false);
     syncFluidUI();
@@ -544,7 +579,7 @@ export function createFluidLoop(deps) {
     fluidDomainTopo = nextTopo;
     lastDomainRebuildFrame = stepFrame;
     const printKind = deps.getPrintKind();
-    jetSet = printKind === 'jets' ? carrySet(jetSet, prebuiltJets || buildSet(m, next)) : null;
+    installSet(m, printKind === 'jets' ? prebuiltJets || buildSet(m, next) : null);
     if (printKind === 'clocks') {
       if (overlayEngaged() && !isWaves()) activateClocksGL(next, preserve, remapM);
       needsSeed = false;
@@ -1286,7 +1321,7 @@ export function createFluidLoop(deps) {
     zoomSettleTimer = 0;
     lastSeenZoom = null;
     lastZoomAt = -1e9;
-    jetSet = null;
+    jetSet = wellPlan = null;
     wavesHeld = false;
     needsSeed = brushPending = false;
     if (resetStepClock) {
@@ -1297,7 +1332,8 @@ export function createFluidLoop(deps) {
     }
   }
 
-  function resetOnLoad() {
+  function resetOnLoad(wells = null) {
+    requestedWells = wells;
     resetFluidState({ resetRebuildFrames: true, resetStepClock: true });
     fluidOverlayDirty = true;
     fluidNeedsRender = true;
@@ -1730,7 +1766,7 @@ export function createFluidLoop(deps) {
         fluidGL.setTuning(jetEngineFor(fluidDomain));
       }
       const m = deps.getModel();
-      if (fluidDomain && m) jetSet = carrySet(jetSet, buildSet(m, fluidDomain));
+      if (fluidDomain && m) installSet(m, buildSet(m, fluidDomain));
       if (isWaves()) { fluidNeedsRender = true; reqFrame('waves-tune'); }
     } else if (o.engine && (Number.isFinite(o.engine.viscosity) || typeof o.engine.multiscale === 'boolean')) {
       fluidGL.setTuning(fluidTuning());
@@ -1839,6 +1875,7 @@ export function createFluidLoop(deps) {
     setHold: (k) => fluidGL.setHold(k), holdStats: () => fluidGL.holdStats(),
     getMode: () => inkMode(), setMode: setFluidMode,
     getJetsLook: () => jetsLook, setJetsLook, getViscosity, setViscosity, getMultiscale, setMultiscale,
+    getJetWells, setJetWells, wellOverride: () => requestedWells,
     getWaveInks, setWaveInks, wasShut: () => lastRenderedShut,
     getOverlayDirty: () => fluidOverlayDirty, setOverlayDirty: (v) => { fluidOverlayDirty = !!v; },
     getNeedsRender: () => fluidNeedsRender, setNeedsRender: (v) => { fluidNeedsRender = !!v; },

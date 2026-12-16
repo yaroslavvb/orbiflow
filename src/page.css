@@ -167,10 +167,11 @@ html.no-topline .fps-row { display: none; }
 .win-bar .print-tc[data-none="1"][aria-expanded="false"] .tc-arc1, .win-bar .print-tc[data-none="1"][aria-expanded="false"] .tc-arc2, .win-bar .print-tc[data-none="1"][aria-expanded="false"] .tc-arc3 { stroke: currentColor; }
 .work[data-main="pattern"] .print-tc[hidden] { display: inline-grid !important; visibility: hidden; }
 @media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] .print-tc[hidden] { display: inline-grid !important; visibility: hidden; } }
-/* Keep only the viscosity slider visible while scrubbing over the canvas without shifting menu rows. */
+/* Leave the slider being adjusted over the picture and keep every row in place. */
 .print-menu.tuning { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; overflow: visible; }
 .print-menu.tuning .print-opt { visibility: hidden; }
 .print-menu.tuning .print-pair { pointer-events: none; }
+.print-menu.tuning .print-visc:not(.tuned) { visibility: hidden; }
 .print-menu.tuning .print-visc { pointer-events: auto; position: relative; z-index: 0; border-top-color: transparent; }
 .print-menu.tuning .print-visc::after { content: ""; position: absolute; inset: -6px; z-index: -1; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-menu :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -233,9 +234,8 @@ html.no-topline .fps-row { display: none; }
   html:not(.toy) .views-note { --views-flip: flow; position: static; width: auto; max-height: none; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; overscroll-behavior: auto; }
   html:not(.toy) .views-in { padding: 8px 10px; border-top: 1px solid var(--hairline); }
   /* (the prints' list opens where the views' does, under the bar, and no more over the picture it is chosen for: a
-     drawer of the page, or on the compact page a list over what is below. Three names to a line, and the Jets' own one
-     under them, since a phone has room there for four rows and not for ten: in the window of his Pixel 10 the whole of it
-     is in sight with nothing on the page having moved) */
+     drawer of the page, or on the compact page a list over what is below. Three names to a line, then the Jets'
+     sliders each get the whole width.) */
   .print-menu { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; min-width: 0; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 0 4px; padding: 4px 6px; }
   .print-menu .print-opt { grid-column: span 2; }
   .print-menu .print-opt[data-print="jets"], .print-menu .print-opt[data-print="chain"] { grid-column: span 3; }

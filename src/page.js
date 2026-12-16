@@ -368,6 +368,7 @@ fluid = createFluidLoop({
   onJetsLook: () => { if (m) address(); pageFidelity.markViewSwitch(); const sl = pageFidelity.getSkipLog(); if (sl) { sl.onViewChange('jets-look'); sl.recordAction('jets-look'); } },
   getModel: () => m,
   getPrintKind: () => enginePrint(print.kind),
+  onJetWells: () => printMenuUI.syncJetWellsUI(),
   getProgramme: () => (isWavesPrint(print.kind) ? 'waves' : 'jets'),
   isPrintPaused: () => playCtrl.isPrintPaused(),
   getChartKind: renderChart,
@@ -2056,7 +2057,7 @@ function fullAddress() {
   return buildFullAddress({
     m, viewOf, fresh, L, chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn,
     print, marksOn: marksOn(), marksDefault: marksDefault(),
-    jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), tc: tcAddressText(m), waveInks: fluid.getWaveInks(),
+    jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), jetWells: fluid.wellOverride(), tc: tcAddressText(m), waveInks: fluid.getWaveInks(),
     patZoom, riemannView, stageView: stage.view, eye0: EYE0, sv: surfaceViews.addressId(mainTab),
     unpainted: print.torusMode === 'plane', sel, mainTab, defaultTabOf,
     decomposing, aboutToken: about ? about.token() : '', toyAsked, toy,
@@ -2140,7 +2141,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   collarFast = false; paneBridge.buildAt = 0;
   pageLoop.invalidateBareFluidRimKey(); scStale = true; scOnlyLines = false; tagsSeeded = false;
   pageLoop.invalidateMarkUnits();
-  fluid.resetOnLoad(); sceneCtrl.resetKagome(); closePrintMenu(false);
+  fluid.resetOnLoad(look?.wells ?? null); sceneCtrl.resetKagome(); closePrintMenu(false);
   if (look) playCtrl.setPrintPaused(look.printPaused, look.print === 'clocks' || look.print === 'draw' ? look.printTime : null);
   if (look) playCtrl.setPath(look.path || null, true); else if (!m || sigText(m) !== sigText(model)) playCtrl.setPath(null, true);
   m = model;
@@ -2704,6 +2705,7 @@ installPageApi({
   // (for the checks: the mark a tap at this place of the pattern would choose with the scissors on)
   hitKey: (p, unit) => { const h = hitAt(p, unit); return h ? keyOf(promote(h)) : null; },
   // (the Ripples' colours, and the address says so where every feature has its own)
+  setJetWells: (n) => { const got = fluid.setJetWells(n); if (m) address(); return got; },
   setWaveInks: (mode) => { const got = fluid.setWaveInks(mode); if (m) address(); return got; },
   page,
 });

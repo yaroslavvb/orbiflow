@@ -27,7 +27,7 @@ const menuButton = op => MENU_BUTTONS.get(op);
 export const SUPPORTED_REPRO_OPS = Object.freeze([
   ...SURFACE_CONTROLS,
   ...VIEW_ENTRY,
-  'cut-select', 'cut', 'fullscreen', 'marks', 'tc',
+  'cut-select', 'cut', 'fullscreen', 'marks', 'tc', 'wells',
   'drag', 'paint', 'surface-drag', 'surface-turn', 'wheel', 'zoom', 'zoom-pinch', 'slide', 'play', ...MENU_BUTTONS.keys(), 'idle', 'rest', 'ambient',
 ]);
 
@@ -1223,6 +1223,10 @@ export function createReproRunner(deps = {}) {
           stepRes = await replayZoomPinch(step);
         } else if (op === 'slide') {
           stepRes = await replaySlide(step);
+        } else if (op === 'wells') {
+          const n = Number(step.to);
+          const applied = hasNum(step.to) && Number.isInteger(n) && n >= 0 && deps.jetWells?.(n)?.count === n;
+          stepRes = applied ? { ok: true } : { unsupported: true, reason: 'unavailable:wells' };
         } else if (op === 'tc') {
           stepRes = replayTc(step);
         } else if (VIEW_ENTRY.has(op)) {

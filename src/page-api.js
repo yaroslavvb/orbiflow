@@ -175,6 +175,7 @@ export function installPageApi(deps) {
     },
   });
   // (the Ripples' colours: `kind`, one for each kind of feature, or `own`, every feature its own)
+  registerApi({ jetWells: n => n === undefined ? fluid.getJetWells() : deps.setJetWells(n) });
   registerApi({ waveInks: (mode) => (mode === undefined ? fluid.getWaveInks() : (typeof deps.setWaveInks === 'function' ? deps.setWaveInks(mode) : fluid.setWaveInks(mode))) });
 
   registerApi({
@@ -380,6 +381,7 @@ export function installPageApi(deps) {
     setDecompose: (on) => setDecompose(on),
     marksOn,
     setMarks: (on) => setMarks(on, true),
+    jetWells: deps.setJetWells,
     tc: text => tcLive() && tcSigOf(page.view.m) ? tc(text).text : null,
     setMain: (tab) => setMain(tab),
     isFull, setFull,

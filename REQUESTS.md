@@ -21785,3 +21785,25 @@ Two M5 visits had the exact hash before the report. A later one also had the cut
 - Principle 11. 150 focused unit checks and 17 browser checks passed on M5. Full suite deferred to a batch. Safari, both iPads and physical Pixels untried. A comparable visit on the new build is needed to measure any change in real skips and pops.
 
 **Waiting for his look** · M5 [∗642 Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_-2.0095047672_0.2880169645_-2.8771161097). Pinch quickly through the first zoom level and back.
+
+## Wed 16 Dec 2026 · Choose the number of dye wells in Jets · Hub #350
+
+> Actually, instead of restoring the morning appearance, add an extra slider for jets, which lets me choose between different die well configurations. It should be a slider below the opacity slider.
+> Look at the orbifolds I have in the catalog and the orbifolds I've accessed before in the telemetry, and come up with a nice selection strategy to select different types of die wells. I mean different numbers of D wells. Add an extra slider, like the time slider, with preset categories I can snap to. I don't need it to be continuous. Just have a slider that gets a number of precomputed D wells, and I want both 4 and 44 to be available for the Star 2223.
+
+The choice belongs to Jets wherever Jets runs. The drop slider is labelled Viscosity in Jets, so Dye wells sits directly below it. Draw has a separate Opacity control. The number counts dye sites that can fire over time. A site may have many seam copies, alternate between colours or emit only dark dye.
+
+- Principle 0. Surveyed 148 catalogue entries and 556 surface and Time + Color combinations used with Jets from 11–16 Dec. Rebuilt 146 catalogue domains and 475 combinations covering 8,485 of 8,627 Jets episodes using standard geometry. No Jets domain for *7. or *8. The remaining 81 combinations were outside this reconstruction, which cannot recover every custom layout or older law. Swept all 748 and 2,569 available stops respectively for actual count and finite packet colours.
+- Principle 1. The 80-view Chromium contact sheet covered every print in both themes at five screen sizes. No horizontal overflow. Some prints were still starting when sampled. The open menu was checked on laptop and phone sizes.
+- Principle 2. Tested touch, keyboard and horizontal trackpad changes, including movement between sliders.
+- Principle 3. No change to camera, Play or shutter. The simulation keeps its dye history when switching, so a new count takes time to show.
+- Principle 4. Counts are discrete, independent of screen size. Extra sites are spaced in local surface units, folded back and checked for overlap. Smaller sets widen their sites by up to 3× to keep the dye visible.
+- Principle 5. The saved link uses `wells=N` for a custom count including zero. Natural counts leave the URL alone. A new surface opens at its own default. Tested reload and replay.
+- Principle 6. Of the catalogue domains, 36 normally have zero wells and 142 have at most four. Offer zero, small powers of two up to a source-dependent ceiling, the natural count and the count of bright sites. Extra sites follow a repeatable spiral near the nozzles. On ∗2223 always include 4 and 44. The saved law groups 8 bright sites by phase and 36 mixed sites in three groups of 12, giving 0, 4, 8, 20, 32 and 44.
+- Principle 7. Four selects the four bright colours in one phase. Each retained site keeps its timing and copies. Sparse choices can omit partners of a colour or time orbit. The 192 velocity jets in this link remain active. This does not reproduce the earlier fallback to four velocity jets.
+- Principle 8. Cache each layout per domain when first needed. Reserve enough GPU queue space for two ticks of the expanded set, checked with all wells emitting during a deferred swipe.
+- Principle 9. A compact wells icon, number and snapped stops with the count and default announced to assistive technology.
+- Principle 10. Recorded the count change for replay. Used only aggregate counts from earlier visits. No automated episodes sent.
+- Principle 11. 272 focused unit tests and 22 browser checks on M5. No full gate, physical phones, physical iPads or Safari in this batch.
+
+**Waiting for his look** · [∗2223 with 4 wells](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1&wells=4) · [with 44](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1)

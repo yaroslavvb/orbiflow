@@ -28,6 +28,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const over = m && slot && m.seen ? (Math.max(0, Math.min(m.r, slot.r) - Math.max(m.x, slot.x)) * Math.max(0, Math.min(m.b, slot.b) - Math.max(m.y, slot.y))) / (slot.w * slot.h) : 0;
     return { print: s.print, visc: s.jetsViscosity, tuning: s.printTuning, address: s.address, open: !!menu && !menu.hidden,
       slot, menu: m, line: q('#print-visc'), range: q('#visc-range'), out: document.getElementById('visc-out').textContent, label: document.querySelector('.print-visc-lab').textContent, pen, rows, over,
+      wells: q('#print-wells'), wellRange: q('#wells-range'),
       ground: menu ? getComputedStyle(menu).backgroundColor : null,
       focus: ae ? (ae.id || (ae.dataset && ae.dataset.print) || ae.tagName) : null,
       // A row that lies over the picture, if present, whatever the menu height.
@@ -84,6 +85,37 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   ok(!g.open && !g.tuning, 'a tap on the list\'s key closes it', `(after the key: open ${g.open})`);
   await ctx.close();
 
+  // The active Time + Color assignment has 44 distinct wells. Each tick is one configuration.
+  {
+    const { ctx: cw, page: W } = await open(phone, 'k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&dec=0', true, true);
+    await settled(W);
+    await W.tap('#print-pick'); await inPlace(W);
+    const before = await look(W);
+    const counts = await W.evaluate(() => [...document.getElementById('wells-stops').options].map(o => Number(o.label)));
+    const wells = () => W.evaluate(() => ({
+      output: Number(document.getElementById('wells-out').textContent),
+      spoken: document.getElementById('wells-range').getAttribute('aria-valuetext'),
+      drawn: window.orbiflow.jets()?.wells?.length,
+      saved: new URLSearchParams(window.orbiflow.state().address).get('wells'),
+    }));
+    const initial = await wells();
+    ok(before.wells.seen && before.wells.y >= before.line.b - 0.5 && before.wells.b <= before.menu.b + 0.5 &&
+        before.wellRange.h >= 43.5 && before.wellRange.r <= before.menu.r && counts.includes(4) && counts.includes(44) &&
+        initial.drawn === 44 && initial.output === 44 && initial.saved === null,
+      'on a phone, the Dye wells slider fits under Viscosity and the saved ∗2223 opens with 44 wells', JSON.stringify({ counts, initial }));
+    for (const n of [4, 44]) {
+      const i = counts.indexOf(n);
+      if (i < 0 || !before.wellRange.seen) break;
+      const { w, h } = before.wellRange;
+      await W.tap('#wells-range', { position: { x: 8 + (w - 16) * i / (counts.length - 1), y: h / 2 } });
+      await waitFrames(W, 3);
+      const now = await wells();
+      ok(now.drawn === n && now.output === n && now.spoken?.startsWith(n + ' dye wells') && now.saved === (n === 44 ? null : '4'),
+        'tapping the ∗2223 stop selects ' + n + ' wells and saves the count in the link when changed', JSON.stringify(now));
+    }
+    await cw.close();
+  }
+
   // -- a desk, with a mouse: the press clears the list before the slider has moved
   {
     const { ctx: c2, page: D } = await open(desk, JETS, true, true);
@@ -115,7 +147,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const want = Math.round(100 * Math.min(1, x.visc + 0.05)) / 100;
     ok(k1.open && k1.focus === 'jets' && k2.focus === 'draw' && k3.focus === 'visc-range' && !k3.tuning && seenRows(k3) === MENU_IDS.length
         && k4.focus === 'visc-range' && k4.tuning && Math.abs(k4.visc - want) < 1e-9 && seenRows(k4) === 0
-        && k5.focus === 'draw' && !k5.tuning && seenRows(k5) === MENU_IDS.length && k6.focus === 'jets' && k7.focus === 'visc-range' && k8.focus === 'jets' && k8.open,
+        && k5.focus === 'draw' && !k5.tuning && seenRows(k5) === MENU_IDS.length && k6.focus === 'jets' && k7.focus === (k6.wells.seen ? 'wells-range' : 'visc-range') && k8.focus === 'jets' && k8.open,
       'from the keyboard: the arrow down on the key opens the list on the print in use; End is the last print and one arrow down from it the Viscosity slider, the list whole; an arrow to the right moves the slider a step and the line is alone; an arrow up is the last print again, the list whole; from the first print an arrow up is the slider, and an arrow down from the slider the first print',
       `(${seen.join('; ')})`);
     await key(D, 'Escape');
@@ -143,7 +175,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const n1 = await look(D);
     await key(D, 'ArrowDown');
     const n2 = await look(D);
-    ok(pr === 'chain' && n1.open && !n1.line.seen && n1.focus === 'draw' && n2.focus === 'jets' && !n2.tuning,
+    ok(pr === 'chain' && n1.open && !n1.line.seen && !n1.wells.seen && n1.focus === 'draw' && n2.focus === 'jets' && !n2.tuning,
       'in the Voronoi print the list has no Viscosity line, and an arrow down from its last print is its first',
       `(print ${pr}; the line in sight: ${n1.line.seen}; End: ${n1.focus}; then the arrow down: ${n2.focus})`);
     await c2.close();
@@ -158,7 +190,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const r0 = await look(Q), stops = [r0.focus];
     for (let i = 0; i < r0.rows.length + 3; i++) { await key(Q, 'ArrowDown'); stops.push((await look(Q)).focus); }
     const has = r0.rows.map((r) => r.k), all = await Q.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].length);
-    const round = r0.print === 'jets' ? [...has, 'visc-range'] : has, from = round.indexOf(stops[0]);
+    const round = r0.print === 'jets' ? [...has, 'visc-range', ...(r0.wells.seen ? ['wells-range'] : [])] : has, from = round.indexOf(stops[0]);
     ok(r0.open && has.length >= 1 && has.length < all && from >= 0 && stops.every((s, i) => s === round[(from + i) % round.length]),
       'a rosette\'s list (∗5•) has fewer prints than the list holds, and the arrows go round those it has, and the slider where it is in the Jets: no stop is a print out of sight',
       `(${r0.print}; ${has.length} of ${all} prints: ${has.join(' ')}; the round: ${stops.join(' → ')})`);

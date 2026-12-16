@@ -944,6 +944,7 @@ export function createPrintMenuUI(deps) {
 
   const printPickBtn = $('print-pick'), printMenuEl = $('print-menu');
   const printViscEl = $('print-visc'), viscRangeEl = $('visc-range'), viscOutEl = $('visc-out');
+  const printWellsEl = $('print-wells'), wellsRangeEl = $('wells-range'), wellsOutEl = $('wells-out'), wellsStopsEl = $('wells-stops');
   const printTcEl = $('print-tc');
 
   let jetsViscosity = JETS_VISCOSITY;
@@ -968,6 +969,39 @@ export function createPrintMenuUI(deps) {
     syncViscosityUI();
     if (syncAddr && page.view.m) touch();
     return next;
+  }
+
+  // Space the available configurations evenly. Only the thumb uses an index.
+  // The count belongs to the current Jets domain, which can change while the menu is open.
+  let wellsKey = '';
+  function syncJetWellsUI() {
+    if (!printWellsEl || !wellsRangeEl) return;
+    const print = getPrint();
+    const active = print.kind === 'jets' && print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
+    const info = active ? getFluid()?.getJetWells?.() : null;
+    const hidden = !info || info.counts.length < 2;
+    if (hidden && printTuning === printWellsEl) setPrintTuning(false);
+    if (printWellsEl.hidden !== hidden) {
+      printWellsEl.hidden = hidden;
+      if (printMenuOpen) placePrintMenu();
+    }
+    wellsRangeEl.disabled = hidden;
+    if (hidden) return;
+    const { counts, count, natural } = info;
+    const key = counts.join(',');
+    if (key !== wellsKey) {
+      wellsKey = key;
+      wellsRangeEl.max = String(counts.length - 1);
+      wellsStopsEl.replaceChildren(...counts.map((n, i) => {
+        const option = document.createElement('option');
+        option.value = String(i);
+        option.label = String(n);
+        return option;
+      }));
+    }
+    wellsRangeEl.value = String(counts.indexOf(count));
+    wellsOutEl.textContent = String(count);
+    wellsRangeEl.setAttribute('aria-valuetext', count + (count === 1 ? ' dye well' : ' dye wells') + (count === natural ? ' (default)' : ''));
   }
 
   // (Multiscale: the page has no box for it since Thu 10 Dec 2026, when "Time + Color" took its place in the list
@@ -1011,7 +1045,7 @@ export function createPrintMenuUI(deps) {
   }
 
   let printMenuOpen = false;
-  let printTuning = false;
+  let printTuning = null;
   // (on a phone the list is a drawer of the page, under the bar, as the views' list is)
   const printDrawer = printMenuEl ? createDrawer(printMenuEl) : null;
   const printOverPicture = () => {
@@ -1020,12 +1054,14 @@ export function createPrintMenuUI(deps) {
     const a = printMenuEl.getBoundingClientRect(), b = slot.getBoundingClientRect();
     return a.width > 0 && b.width > 0 && a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
   };
-  function setPrintTuning(on) {
-    if (!!on === printTuning) return;
-    on = !!on && printMenuOpen && !!printViscEl && !printViscEl.hidden && printMenuEl.scrollHeight <= printMenuEl.clientHeight + 1 && printOverPicture();
-    if (on === printTuning) return;
-    printTuning = on;
-    if (printMenuEl) printMenuEl.classList.toggle('tuning', on);
+  function setPrintTuning(on, row = printViscEl) {
+    const next = on && printMenuOpen && row && !row.hidden ? row : null;
+    if (next === printTuning) return;
+    if (next && (printMenuEl.scrollHeight > printMenuEl.clientHeight + 1 || !printOverPicture())) return;
+    printTuning?.classList.remove('tuned');
+    printTuning = next;
+    printTuning?.classList.add('tuned');
+    if (printMenuEl) printMenuEl.classList.toggle('tuning', !!next);
   }
   function printOpts() {
     return printMenuEl ? [...printMenuEl.querySelectorAll('.print-opt')] : [];
@@ -1074,6 +1110,7 @@ export function createPrintMenuUI(deps) {
       printViscEl.hidden = isBad || selected !== 'jets';
       syncViscosityUI();
     }
+    syncJetWellsUI();
     syncTimeColorKey();
   }
   function placePrintMenu() {
@@ -1218,14 +1255,20 @@ export function createPrintMenuUI(deps) {
       if (k) dispatchPrint(k);
     });
     const viscStop = () => !!viscRangeEl && !!printViscEl && !printViscEl.hidden;
-    const toStop = (el) => { if (el !== viscRangeEl) setPrintTuning(false); el.focus(); };
+    const toStop = (el) => { setPrintTuning(false); el.focus(); };
     printMenuEl.addEventListener('keydown', (ev) => {
-      const opts = printOpts().filter((o) => !o.hidden), stops = [...opts, ...(viscStop() ? [viscRangeEl] : [])], i = stops.indexOf(document.activeElement);
+      const opts = printOpts().filter((o) => !o.hidden), stops = [...opts, ...(viscStop() ? [viscRangeEl] : [])];
+      if (wellsRangeEl && !wellsRangeEl.disabled) stops.push(wellsRangeEl);
+      const i = stops.indexOf(document.activeElement);
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePrintMenu(true); }
-      else if (ev.key === 'Tab') { closePrintMenu(false); }
+      else if (ev.key === 'Tab') {
+        const next = ev.shiftKey ? i - 1 : Math.max(opts.length, i + 1);
+        if (next >= opts.length && next < stops.length) { ev.preventDefault(); toStop(stops[next]); }
+        else closePrintMenu(false);
+      }
       else if (ev.key === 'ArrowDown' && stops.length) { ev.preventDefault(); toStop(stops[(i + 1 + stops.length) % stops.length]); }
       else if (ev.key === 'ArrowUp' && stops.length) { ev.preventDefault(); toStop(stops[(i - 1 + stops.length) % stops.length]); }
-      else if (ev.target === viscRangeEl) return;
+      else if (ev.target === viscRangeEl || ev.target === wellsRangeEl) return;
       else if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && document.activeElement instanceof Element && document.activeElement.closest('.print-pair')) {
         const pair = [...document.activeElement.closest('.print-pair').querySelectorAll('.print-opt')].filter((o) => !o.hidden);
         const j = pair.indexOf(document.activeElement);
@@ -1248,6 +1291,22 @@ export function createPrintMenuUI(deps) {
       viscRangeEl.addEventListener('input', () => onVisc(false));
       viscRangeEl.addEventListener('change', () => onVisc(true));
     }
+    if (wellsRangeEl) {
+      const tuneWells = () => setPrintTuning(true, printWellsEl);
+      wellsRangeEl.addEventListener('pointerdown', tuneWells);
+      wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });
+      wellsRangeEl.addEventListener('input', () => {
+        const fluid = getFluid(), info = fluid?.getJetWells?.();
+        const count = info?.counts[Number(wellsRangeEl.value)];
+        if (wellsRangeEl.disabled || count === undefined || count === info.count) return;
+        tuneWells();
+        const result = fluid.setJetWells(count);
+        if (result && result.count !== info.count) getSkipLog()?.recordEvent?.('wells', { from: info.count, to: result.count });
+        syncJetWellsUI();
+        touch();
+      });
+      wellsRangeEl.addEventListener('change', () => address());
+    }
   }
   // (a press anywhere else puts the list away. Where the list floats it goes as the press comes down. Where it is a
   //  drawer of the page it goes after a tap, as the views' does (page-views.js), and a drag leaves it: the page moves
@@ -1266,6 +1325,7 @@ export function createPrintMenuUI(deps) {
     setViscosity,
     getMultiscale,
     setMultiscale,
+    syncJetWellsUI,
     syncTimeColorKey,
     listed,
     syncPrintUI,
@@ -1273,7 +1333,7 @@ export function createPrintMenuUI(deps) {
     closePrintMenu,
     applyPrint,
     isPrintMenuOpen: () => printMenuOpen,
-    isPrintTuning: () => printTuning,
+    isPrintTuning: () => !!printTuning,
     getListed: () => (printMenuEl ? printOpts().map((b) => b.dataset.print) : []),
   };
 }
