@@ -67,10 +67,13 @@ export function createFidelityGL({
   let redTarget = null, statsTarget = null;
   // One fence covers a comparison and its optional stats. Reserve a third
   // slot for a change that would otherwise overwrite the reduced texture.
-  const slots = Array.from({ length: NORMAL_SLOTS + 1 }, () => ({ red: null, stats: null, sync: null, meta: null }));
+  const slots = Array.from({ length: NORMAL_SLOTS + 1 }, () => ({ pbo: null, sync: null, meta: null }));
   let head = 0, queued = 0, droppedComparisons = 0;
   let redKickCount = 0, dsWriteSlot = 0, prevValid = false, hasMaxBlend = false;
-  const readBuf = new Uint8Array(PBO_BYTES), statsReadBuf = new Uint8Array(PBO_BYTES);
+  // One CPU transfer per fence. Always reserve the fifth reduction row so
+  // stats start at the same offset for every chart, including the half-plane.
+  const combined = new Uint8Array(useSpatialStats ? 2 * PBO_BYTES : PBO_BYTES);
+  const readBuf = combined.subarray(0, PBO_BYTES), statsReadBuf = combined.subarray(PBO_BYTES);
 
   const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, speedPx: 0, flowPx: 0, zooming: false, moving: false, sliding: false, shuttering: false, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false, isUhPlane: false };
 
@@ -108,9 +111,8 @@ export function createFidelityGL({
     dyeScale = dyeBytes = null;
     for (const slot of slots) {
       if (slot.sync) { try { g.deleteSync(slot.sync); } catch {} }
-      if (slot.red) { try { g.deleteBuffer(slot.red); } catch {} }
-      if (slot.stats) { try { g.deleteBuffer(slot.stats); } catch {} }
-      slot.sync = slot.meta = slot.red = slot.stats = null;
+      if (slot.pbo) { try { g.deleteBuffer(slot.pbo); } catch {} }
+      slot.sync = slot.meta = slot.pbo = null;
     }
     head = queued = 0;
     if (g) {
@@ -133,7 +135,7 @@ export function createFidelityGL({
     dsLocSrc = dsLocTexel = redLocCurr = redLocPrev = redLocShift = redLocZoom = redLocDiscMask = redLocRot = redLocAspect = statsLocCurr = null;
   }
 
-  function allocPbo(g, bytes = PBO_BYTES) {
+  function allocPbo(g, bytes) {
     const buf = g.createBuffer();
     if (!buf) return null;
     g.bindBuffer(g.PIXEL_PACK_BUFFER, buf);
@@ -190,12 +192,9 @@ export function createFidelityGL({
     dsSlots[0] = makeTexFbo(gl, DS_SIZE); dsSlots[1] = makeTexFbo(gl, DS_SIZE);
     redTarget = makeTexFbo(gl, BLK_SIZE, BLK_SIZE + 1);
     if (statsProg) statsTarget = makeTexFbo(gl, PICTURE_WIDTH, BLK_SIZE + DYE_ROWS + PICTURE_COUNT * PICTURE_ROWS + bandRows(BAND_MAX));
-    for (const slot of slots) {
-      slot.red = allocPbo(gl);
-      if (statsProg) slot.stats = allocPbo(gl);
-    }
+    for (const slot of slots) slot.pbo = allocPbo(gl, combined.byteLength);
     if (!dsSlots[0] || !dsSlots[1] || !redTarget || (statsProg && !statsTarget)
-      || slots.some(slot => !slot.red || (statsProg && !slot.stats))) {
+      || slots.some(slot => !slot.pbo)) {
       disposeGL();
       return false;
     }
@@ -211,17 +210,12 @@ export function createFidelityGL({
 
   const gBufferTarget = (gl) => gl.PIXEL_PACK_BUFFER;
 
-  function readInto(g, pbo, fbo, height) {
-    g.bindFramebuffer(g.FRAMEBUFFER, fbo);
-    g.bindBuffer(g.PIXEL_PACK_BUFFER, pbo);
-    g.readPixels(0, 0, BLK_SIZE, height, g.RGBA, g.UNSIGNED_BYTE, 0);
-    g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
-  }
-
   function submitRedToPbo(g, meta, currIdx, flush = true) {
     const slot = slots[(head + queued) % slots.length];
-    readInto(g, slot.red, redTarget.fbo, meta.isUhPlane ? BLK_SIZE + 1 : BLK_SIZE);
-    if (slot.stats && !meta.skipStats) {
+    g.bindFramebuffer(g.FRAMEBUFFER, redTarget.fbo);
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.pbo);
+    g.readPixels(0, 0, BLK_SIZE, meta.isUhPlane ? BLK_SIZE + 1 : BLK_SIZE, g.RGBA, g.UNSIGNED_BYTE, 0);
+    if (statsProg && !meta.skipStats) {
       g.bindFramebuffer(g.FRAMEBUFFER, statsTarget.fbo);
       g.viewport(0, 0, BLK_SIZE, BLK_SIZE);
       g.useProgram(statsProg);
@@ -230,8 +224,9 @@ export function createFidelityGL({
       if (statsLocCurr !== null) g.uniform1i(statsLocCurr, 0);
       g.bindVertexArray(vao);
       g.drawArrays(g.TRIANGLES, 0, 3);
-      readInto(g, slot.stats, statsTarget.fbo, BLK_SIZE);
+      g.readPixels(0, 0, BLK_SIZE, BLK_SIZE, g.RGBA, g.UNSIGNED_BYTE, PBO_BYTES);
     }
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
     slot.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!slot.sync) { droppedComparisons += meta.count; return; }
     slot.meta = meta;
@@ -264,15 +259,11 @@ export function createFidelityGL({
         if (meta.epoch === getEpoch()) droppedComparisons += meta.count;
         continue;
       }
-      g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.red);
-      g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, readBuf);
-      if (slot.stats && !meta.skipStats) {
-        g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.stats);
-        g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, statsReadBuf);
-      }
+      g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.pbo);
+      g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, statsProg && !meta.skipStats ? combined : readBuf);
       g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
       if (meta.epoch === getEpoch()) onRedBytes(readBuf, meta, meta.capturedAt);
-      if (slot.stats && !meta.skipStats && meta.epoch === getEpoch()) onStatsBytes(statsReadBuf, meta.capturedAt, meta);
+      if (statsProg && !meta.skipStats && meta.epoch === getEpoch()) onStatsBytes(statsReadBuf, meta.capturedAt, meta);
     }
   }
 

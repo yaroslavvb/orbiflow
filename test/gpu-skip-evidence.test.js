@@ -215,6 +215,48 @@ test('a stale sample cannot rewind a generation, but a legacy monitor can restar
   assert.deepEqual(queues, [35, 35, 3]);
 });
 
+test('late GPU measurements stay with the run, painter and context that submitted them', t => {
+  t.mock.method(loop, 'later', () => {});
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  for (const hz of [60, 120]) {
+    const m = pageMeter(), sync = m.syncMon;
+    let now = 1000;
+    function draw(n) {
+      for (let i = 0; i < n; i++) {
+        now += 1000 / 60;
+        sync.clock(now); sync.handed(now, 0.4); sync.frame('pattern', now, hz, hz / 60);
+      }
+    }
+    const send = (source, seq, extra = {}) => m.noteGpuMetrics({
+      source, gpuSampleSeq: seq, gpuSampleFrame: seq, gpuMs: 19, gpuGeneration: 1,
+      gpuSampleIssuedAt: now - 34, ...extra,
+    }, now);
+    draw(12);
+    const issued = now;
+    sync.rest();
+    draw(12);
+    send('fluid-gl', 1, { gpuSampleIssuedAt: issued, gpuMs: 36 });
+    assert.equal(sync.skips(), 0, 'the prior run finished late');
+    send('fluid-gl', 2);
+    draw(4);
+    send('chain-gl', 1);
+    assert.equal(sync.skips(), 0, 'two different painters');
+    draw(4);
+    send('chain-gl', 1, { gpuGeneration: 2 });
+    assert.equal(sync.skips(), 0, 'recreated painter');
+    draw(4);
+    send('chain-gl', 2, { gpuGeneration: 2 });
+    assert.equal(sync.skips(), 1, 'a sparse timer still sees two successive overruns');
+    draw(5);
+    send('chain-gl', 3, { gpuGeneration: 2, gpuSampleFrame: 2, gpuMs: 35 });
+    assert.equal(sync.skips(), 1, 'a fresh sequence cannot charge the same draw again');
+    send('chain-gl', 4, { gpuGeneration: 2, gpuSampleIssuedAt: issued, gpuMs: 38,
+      gpuInFlight: 2, gpuQueueMs: 40, gpuFenceSeq: 2, gpuOldestFenceSeq: 1 });
+    assert.equal(sync.skips(), 2, 'an old timer and a genuine current fence wait');
+    assert.equal(sync.lastEvent().gpuQueueMs, 40);
+  }
+});
+
 function batch(events, contexts, fallbackGpu) {
   const skipContextMap = new Map(contexts.map((c, i) => ['id:' + (i + 1), c]));
   return formatSkipEventsBatch(events.map((ev, i) => ({ id: i + 1, at: 100 + 40 * i,

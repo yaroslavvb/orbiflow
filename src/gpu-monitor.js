@@ -106,7 +106,7 @@ export function createGpuFrameMonitor(targetGl, {
   const sampleLog = [];
   let generation = 0, frameSeq = 0, queryIssueSeq = 0;
   let msCount = 0, msHead = 0, lastGpuMs = 0, lastGpuMsP95 = 0, lastGpuMsMax = 0, gpuSampleSeq = 0, movingQueryTick = 0;
-  let lastSampleFrame = 0, lastSampleSource = '';
+  let lastSampleFrame = 0, lastSampleSource = '', lastSampleIssuedAt = 0;
   let missingResultCount = 0, disjointCount = 0, timedOutResultCount = 0;
   let depth = 0, frameDrew = false, frameCountersActive = false, frameInFlight = 0, frameQueueMs = 0, renderW = 0, renderH = 0;
   let gpuBoundFbo = null, frameFboPasses = 0, frameDrawCalls = 0, frameCompiles = 0, frameFboAllocs = 0;
@@ -236,12 +236,19 @@ export function createGpuFrameMonitor(targetGl, {
       if (Number.isFinite(ns) && ns >= 0) {
         const ms = ns * 1e-6;
         if (ms <= 5000) {
-          lastGpuMs = ms; gpuSampleSeq += 1;
-          lastSampleFrame = queryIssuedFrame[i];
-          lastSampleSource = queryIssuedSource[i] || source;
+          // Results arrive out of order, including within a single poll
+          // when the ring wraps. Keep every reading for episode statistics.
+          // Only the most recent draw can replace the live reading.
+          const sourceFrame = queryIssuedFrame[i], sampleSource = queryIssuedSource[i] || source;
+          if (sourceFrame > lastSampleFrame) {
+            lastGpuMs = ms;
+            lastSampleFrame = sourceFrame;
+            lastSampleSource = sampleSource;
+            lastSampleIssuedAt = queryIssuedAt[i];
+          }
           sampleLog.push({
-            seq: gpuSampleSeq, queryId: queryIssuedId[i], sourceFrame: lastSampleFrame,
-            issuedAt: queryIssuedAt[i], completedAt: tNow, source: lastSampleSource, generation, ms,
+            seq: ++gpuSampleSeq, queryId: queryIssuedId[i], sourceFrame,
+            issuedAt: queryIssuedAt[i], completedAt: tNow, source: sampleSource, generation, ms,
           });
           if (sampleLog.length > hSize) sampleLog.shift();
           msRing[msHead] = ms; msHead = (msHead + 1) % hSize;
@@ -282,6 +289,7 @@ export function createGpuFrameMonitor(targetGl, {
     m.gpuMs = +lastGpuMs.toFixed(3); m.gpuMsP95 = +lastGpuMsP95.toFixed(3); m.gpuMsMax = +lastGpuMsMax.toFixed(3);
     m.lifetimeGpuMsMax = +lastGpuMsMax.toFixed(3);
     m.gpuSampleSeq = gpuSampleSeq; m.gpuSampleFrame = lastSampleFrame; m.gpuSampleSource = lastSampleSource;
+    m.gpuSampleIssuedAt = lastSampleIssuedAt;
     m.gpuInFlight = frameInFlight;
     m.gpuQueueMs = +frameQueueMs.toFixed(2); m.gpuQueueMsMax = +fst.queueMsMax.toFixed(2);
     m.lifetimeGpuQueueMsMax = +fst.queueMsMax.toFixed(2);
@@ -396,7 +404,7 @@ export function createGpuFrameMonitor(targetGl, {
     depth = 0; frameDrew = false; frameCountersActive = false; queryActive = false; activeQuerySlot = -1; movingQueryTick = 0;
     queryInFlight.fill(false); sampleLog.length = 0;
     msCount = 0; msHead = 0; lastGpuMs = 0; lastGpuMsP95 = 0; lastGpuMsMax = 0; gpuSampleSeq = 0;
-    lastSampleFrame = 0; lastSampleSource = '';
+    lastSampleFrame = 0; lastSampleSource = ''; lastSampleIssuedAt = 0;
     missingResultCount = 0; disjointCount = 0; timedOutResultCount = 0;
     frameInFlight = 0; frameQueueMs = 0; frameFboPasses = 0; frameDrawCalls = 0; frameCompiles = 0; frameFboAllocs = 0;
     fence.reset(); syncScratch(false);

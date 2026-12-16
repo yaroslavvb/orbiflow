@@ -144,7 +144,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   // late and that the next one follows in its time has lost nothing, and the two are no sign of a faster clock. `late`: the
   // kind of browser, rhythm.js; a test says which)
   const byBeginning = typeof late === 'boolean' ? late : begunLate(), placeOf = createRhythm({ late: byBeginning }), refreshOf = (t) => placeOf(t, 1000 / hz);
-  let gpuOverrunStreak = 0, gpuQueueStreak = 0, lastGpuSkipFrame = -1e9;
+  const defaultTimer = { overrunRun: 0 };
+  let gpuRun = 0, gpuRunStart = 0, gpuQueueStreak = 0, lastGpuSkipFrame = -1e9;
   let dragLastDrawT = 0, dragLastMoveT = 0, dragLastDrawAt = 0, dragLastMoveAt = 0, dragActiveFrames = 0, dragZeroMoveDraws = 0, lastCadenceSkipFrame = -1e9;
   let usualN = 0, usualHead = 0, usual = 0, latN = 0, latHead = 0;
   let events = [], beside = [], besideN = 0, slowFrames = [];
@@ -645,7 +646,11 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     serial++;
     const i = serial % ring;
     pos[i] = follows ? Math.min(255, before + 1) : 0;
-    if (!follows) streakFrom = serial;
+    if (!follows) {
+      streakFrom = serial;
+      gpuRun++;
+      gpuRunStart = t;
+    }
     const eligible = trust && !unasked && pos[i] > GRACE_FRAMES && serial - stretchFrom > GRACE_FRAMES;
     presentation.draw(serial, eligible, floorMs > 0 && dt < 0.75 * floorMs);
     drawTimes[i] = null;
@@ -850,7 +855,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (stream === undefined || stream === null) active.clear();
     else active.delete(stream);
     if (active.size === 0) {
-      inStreak = false; lastT = 0; clockT = 0; clockPrev = 0; gpuOverrunStreak = 0; gpuQueueStreak = 0;
+      inStreak = false; lastT = 0; clockT = 0; clockPrev = 0; gpuQueueStreak = 0;
       resetDragState();
     }
   }
@@ -945,16 +950,21 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (bExisting) { absorbInfo(bExisting, info); describe(bExisting); }
   }
 
-  function noteGpuOverrun(t, gpuMs, budgetMs = 1000 / 60) {
+  // WebGL finishes queries asynchronously. A late result from before
+  // rest belongs to the old motion. Two modest overruns count only when
+  // the same timer reports both in this run, even if it samples sparsely.
+  function noteGpuOverrun(t, gpuMs, budgetMs = 1000 / 60, timer = defaultTimer, issuedAt) {
     if (!(gpuMs > 0) || !(budgetMs > 0) || serial < 0 || !inStreak) return false;
     budgetMs = Math.max(floorMs, budgetMs);
-    if (pos[serial % ring] <= GRACE_FRAMES || gpuMs <= budgetMs * 1.05) { gpuOverrunStreak = 0; return false; }
+    if (Number.isFinite(issuedAt) && issuedAt < gpuRunStart) return false;
+    if (pos[serial % ring] <= GRACE_FRAMES || gpuMs <= budgetMs * 1.05) { timer.overrunRun = 0; return false; }
     if (trusted()) {
       annotateTrustedGpu({ gpuMs, why: `GPU took ${gpuMs.toFixed(1)} ms (budget ${budgetMs.toFixed(1)} ms)` });
       return false;
     }
-    gpuOverrunStreak += 1;
-    if (gpuMs <= budgetMs * 1.35 && gpuOverrunStreak < 2) return false;
+    const sustained = timer.overrunRun === gpuRun;
+    timer.overrunRun = gpuRun;
+    if (gpuMs <= budgetMs * 1.35 && !sustained) return false;
     return commitGpuSkip(gpuMs, { gpuMs, why: `GPU took ${gpuMs.toFixed(1)} ms (budget ${budgetMs.toFixed(1)} ms)` });
   }
 
@@ -1182,7 +1192,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     genHasHandover = false; genHandoverMaxMs = 0; genHasWork = false; genWorkMaxMs = 0;
     windowCheckpoints.clear();
     reopen();
-    gpuOverrunStreak = 0; gpuQueueStreak = 0; lastGpuSkipFrame = -1e9;
+    gpuRun++; gpuRunStart = lastT; gpuQueueStreak = 0; lastGpuSkipFrame = -1e9;
     resetDragState(); lastCadenceSkipFrame = -1e9;
     latN = 0; latHead = 0; answerN = 0; answerHead = 0; answerWorst = 0;
     lastShown = -1e9; lastHanded = -1e9;

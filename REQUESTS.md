@@ -21737,3 +21737,21 @@ Two M5 visits had the exact hash before the report. A later one also had the cut
 - Principle 11. Checked 12 slider positions, enlargement and all six preset links in guarded Chromium at laptop and Pixel 10 sizes. No screenshot of the original morning moment, physical phones, iPads, Safari or full gate.
 
 **Waiting for his look** · M5 [earlier appearance with the same camera](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1).
+
+## Wed 16 Dec 2026 · What a slow GPU reading belongs to (Hub #267)
+
+> /goal continue working to reduce skips
+>
+> as part of goal, also investiage/fix sources of ghosting. Use telemetry to narrow down to important cases
+
+**Matched use after 0781de7.** For the exact ∗2223 Orbit 3 starting hash at 3048 × 2144 on M5 in Play, 9557cf5 had 237 skips in 2,108 frames (112.4 per thousand) and 0781de7 had 428 in 3,919 (109.2 per thousand). Both had zero pops and ghost flags. The page attributed 218 and 421 skips to GPU work. Some are estimates from the timer alone. These short visits do not establish an improvement in physical presentation. In 51 later 0781de7 visits to this same Orbit 3 law after the camera advanced, the meter attributed all 1,428 skips in 15,256 frames to the GPU. Each visit had a minimum one-second rate of at least 59 and at most one outstanding fence at the polls. The screen's actual presentation remains unknown.
+
+- Principle 0. One draw's timer may resolve after a pause, a new painter may take over, and WebGL can return results out of issue order. Reproduced an old 36 ms sample costing the new run a skip and a wrapped query ring displaying the older 35 ms result in place of 2 ms.
+- Principle 1. Checked both 60 and 120 Hz, sparse and mixed painters, a recreated context, simultaneous queue waits, reordered returns, ordinary and upper half-plane sampling, optional statistics and reused buffers.
+- Principle 3. Reproduced 9 of 171 ghost warnings on ∗642 wheel in 27410 (eight reported skips in 401 frames, no pops, 19.95 and 0 per thousand). All 131 moving steps used the shutter. The nine warnings came on sharp acceleration where the previous travel limited the trailing exposure. Using triangular weights over the same distance increased the model's visible contrast at all nine steps. Kept the existing exposure and the warnings. The half-second pattern of late starts is still unexplained.
+- Principle 7. The saved ∗2223 Orbit and the plain restoration link each matched the report's full pixel buffers at two and six seconds. No change to the picture, controls or timing thresholds.
+- Principle 8. One buffer carries the two small images for the pop and sharpness checks. In alternating M5 Chromium replays of 27410, 130 transfers became 65. The old reads took 51.6 and 54.1 ms per replay, the combined reads 44.9 and 42.0 ms. An earlier pair went the other way (34.9 to 44.3 ms). The call count is a firmer result than the timing.
+- Principle 10. Keep every timer result in the episode and use the newest draw on screen once. Exclude timers issued before the current run from its skip accounting. Only two readings from the same timer can show sustained overload. A current queue wait still counts on its own.
+- Principle 11. 225 focused tests passed on the mini. The remaining Git reference check passed separately on the M5. The mini passed three browser sections. Its stopping Play check failed twice on both the candidate and unchanged dee855bc. This section passed separately on the M5 (34 checks total across the four sections). No baseline changes. No full gate or physical mobile devices. Check a matched field sample after use.
+
+**Waiting for his look** · M5 [∗642 wheel](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1) and [∗2223 Orbit 3](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1).

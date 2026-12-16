@@ -441,6 +441,39 @@ test('createChainGpuTimer (gpu-monitor.js): everyNthMoving cadence, 2-slot ring,
   timer.dispose();
 });
 
+test('timer ring wrap keeps every result in the episode and the newest draw on screen', () => {
+  for (const separate of [true, false]) {
+    const gl = makeMockGl(), queries = [];
+    gl.beginQuery = (_, q) => { q.ready = false; queries.push(q); };
+    gl.endQuery = () => {};
+    gl.getQueryParameter = (q, p) => p === gl.QUERY_RESULT_AVAILABLE ? q.ready : q.ms * 1e6;
+    const mon = createGpuFrameMonitor(gl, { source: 'fluid-gl', ringSize: 2, everyNthMoving: 1 });
+    function issue(at, ms) {
+      assert.equal(mon.beginFrame(true, at), true);
+      queries.at(-1).ms = ms;
+      mon.endFrame(true, at + 1);
+    }
+    issue(10, 4);
+    queries[0].ready = true;
+    issue(27, 35);
+    issue(44, 2);
+    queries[2].ready = true;
+    queries[1].ready = !separate;
+    mon.poll(62);
+    queries[1].ready = true;
+    mon.poll(78);
+    const snap = mon.snapshot();
+    assert.equal(snap.gpuSampleSeq, 3);
+    assert.equal(snap.gpuSampleFrame, 3);
+    assert.equal(snap.gpuSampleIssuedAt, 44);
+    assert.equal(snap.gpuMs, 2);
+    assert.equal(snap.gpuMsMax, 35);
+    assert.deepEqual(snap._readSamplesSince(0).sort((a,b) => a.sourceFrame - b.sourceFrame)
+      .map(s => [s.sourceFrame, s.ms]), [[1, 4], [2, 35], [3, 2]]);
+    mon.dispose();
+  }
+});
+
 test('createGpuFrameMonitor fluid-gl mode: beginGpuFrameCounters + split step/render snapshot + metadata + fence', () => {
   let clock = 6000;
   const gl = makeMockGl({ hasTimer: true });

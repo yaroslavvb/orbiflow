@@ -625,7 +625,7 @@ export function createPageMeter(deps) {
     const src = String(gm.source || '');
     let cur = gpuCursors.get(src);
     if (!cur) {
-      cur = { generation: null, fenceGen: null, sample: 0, fence: 0, frame: 0, wait: { seq: 0, counted: false } };
+      cur = { generation: null, fenceGen: null, sample: 0, timer: null, fence: 0, frame: 0, wait: { seq: 0, counted: false } };
       gpuCursors.set(src, cur);
     }
     const gen = gm.gpuGeneration ?? null;
@@ -634,7 +634,10 @@ export function createPageMeter(deps) {
     // synchronous frame counter can establish a restart in that case.
     const restarted = Number.isFinite(gm.gpuFrameSeq) && gm.gpuFrameSeq < cur.frame;
     if (Number.isFinite(gm.gpuFrameSeq)) cur.frame = gm.gpuFrameSeq;
-    if (restarted || gen !== cur.generation || (gen === null && gm.gpuSampleSeq < cur.sample)) cur.sample = 0;
+    if (!cur.timer || restarted || gen !== cur.generation || (gen === null && gm.gpuSampleSeq < cur.sample)) {
+      cur.sample = 0;
+      cur.timer = { frame: 0, overrunRun: 0 };
+    }
     if (restarted || fenceGen !== cur.fenceGen || (fenceGen === null && gm.gpuFenceSeq < cur.fence)) {
       cur.fence = 0;
       cur.wait.seq = 0;
@@ -648,7 +651,13 @@ export function createPageMeter(deps) {
     if (Number.isFinite(gm.gpuSampleSeq) && gm.gpuSampleSeq > cur.sample) {
       cur.sample = gm.gpuSampleSeq;
       const ms = gpuTimerMs(gm);
-      if (ms !== undefined && syncMon.noteGpuOverrun(now, ms, budgetMs)) added = true;
+      // A result for an older draw advances the episode log but leaves
+      // the live timer showing the same draw. Never charge that draw twice.
+      const frame = gm.gpuSampleFrame;
+      if (ms !== undefined && (!(frame > 0) || frame > cur.timer.frame)) {
+        if (frame > 0) cur.timer.frame = frame;
+        if (syncMon.noteGpuOverrun(now, ms, budgetMs, cur.timer, gm.gpuSampleIssuedAt)) added = true;
+      }
     }
     if (Number.isFinite(gm.gpuFenceSeq) && gm.gpuFenceSeq > cur.fence) {
       cur.fence = gm.gpuFenceSeq;

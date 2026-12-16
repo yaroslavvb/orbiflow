@@ -227,10 +227,10 @@ function createMockWebGL2({ maxBlend = false } = {}) {
       assert.ok(boundPbo, 'readPixels MUST have PIXEL_PACK_BUFFER bound (no sync readback)');
       assert.equal(typeof dst, 'number', 'readPixels MUST pass byte offset, never a TypedArray');
       if (maxBlend) {
-        boundPbo.data.set(fboPixels, 0);
+        boundPbo.data.set(fboPixels, dst);
       } else {
         const payload = nextReadQueue.length ? nextReadQueue.shift() : makeFakePboBytes();
-        boundPbo.data.set(payload.subarray(0, 64), 0);
+        boundPbo.data.set(payload.subarray(0, w * h * 4), dst);
       }
     },
     fenceSync: () => { stats.syncsCreated++; return { id: nextId++ }; },
@@ -531,7 +531,40 @@ test('suppress ignores pops, resets prevValid, and drops pre-suppress PBO epochs
   assert.equal(t.get().pops, 0);
 });
 
-test('pollReadback drains signaled stale-epoch PBOs via getBufferSubData while discarding their pop score', () => {
+test('one transfer per comparison preserves the half-plane edge row and optional spatial stats', () => {
+  for (const useSpatialStats of [false, true]) {
+    const gl = createMockWebGL2(), got = [], expected = [];
+    const pipe = createFidelityGL({
+      useSpatialStats,
+      onRedBytes: (bytes, meta, t) => got.push(['red', t, meta.count, bytes.slice(0, meta.isUhPlane ? 80 : 64)]),
+      onStatsBytes: (bytes, t, meta) => got.push(['stats', t, meta.count, bytes.slice(0, 64)]),
+    });
+    assert.ok(pipe.attachGL(gl, {}));
+    pipe.sampleFrame({}, 512, 512, {}, 0);
+    let t = 0;
+    for (const [isUhPlane, skipStats] of [[true, false], [false, true], [false, false], [true, true]]) {
+      t++;
+      const red = Uint8Array.from({ length: isUhPlane ? 80 : 64 }, (_, i) => t + i);
+      gl.pushPboPayload(red);
+      expected.push(['red', t, 1, red]);
+      if (useSpatialStats && !skipStats) {
+        const stats = Uint8Array.from({ length: 64 }, (_, i) => 255 - t - i);
+        gl.pushPboPayload(stats);
+        expected.push(['stats', t, 1, stats]);
+      }
+      pipe.sampleFrame({}, 512, 512, { isUhPlane, skipStats }, t);
+      pipe.pollReadback(t + 1);
+      assert.equal(gl.stats.readPixelsCalls.length, expected.length);
+      assert.equal(gl.stats.getBufferSubDataCalls, t);
+      assert.deepEqual(got, expected);
+    }
+    assert.equal(pipe.getKickCount(), t);
+    pipe.disposeGL();
+    assert.equal(gl.stats.buffersCreated, gl.stats.buffersDeleted);
+  }
+});
+
+test('pollReadback drains a signaled stale-epoch PBO once while discarding its pop score', () => {
   let now = 3000;
   const t = createFidelityTracker({ nowFn: () => now, spatialStats: true });
   const gl = createMockWebGL2();
@@ -542,14 +575,14 @@ test('pollReadback drains signaled stale-epoch PBOs via getBufferSubData while d
   gl.pushPboPayload(makeFakePboBytes({ l: 120, hf: 120 }));
   gl.pushPboPayload(makeFakePboBytes({ l: 120, hf: 120 }));
   now += 16;
-  t.sampleFrame(tex, 256, 256); // submits both reduction and spatial-stats PBOs in epoch 0
+  t.sampleFrame(tex, 256, 256); // submits reduction and spatial stats together in epoch 0
   assert.equal(t.hasPendingPbo(), true);
 
-  t.suppress(350); // bumps epoch -> 1 while epoch-0 PBOs are still in flight
+  t.suppress(350); // bumps epoch -> 1 while the epoch-0 PBO is still in flight
   const drainsBefore = gl.stats.getBufferSubDataCalls;
   now += 500;
   t.pollReadback(now);
-  assert.equal(gl.stats.getBufferSubDataCalls, drainsBefore + 2);
+  assert.equal(gl.stats.getBufferSubDataCalls, drainsBefore + 1);
   assert.equal(t.hasPendingPbo(), false);
   assert.equal(t.get().pops, 0);
 });
@@ -1471,7 +1504,7 @@ test('spatialStats PBO pipeline, discMask corner exclusion, d2 zoom pops, and gh
   const gl = createMockWebGL2();
   assert.equal(t.attachGL(gl, { id: 1 }), true);
   assert.equal(gl.stats.programsCreated, 3, 'DS + REDUCE + STATS programs compiled');
-  assert.equal(gl.stats.buffersCreated, 6, 'two ordinary slots and one boundary reserve, each with a pop and stats PBO');
+  assert.equal(gl.stats.buffersCreated, 3, 'two ordinary slots and one boundary reserve, each sharing a PBO for pop and stats');
 
   const tex = { id: 88 };
   const tex2 = { id: 89 };
@@ -3696,7 +3729,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
       if (i === 24) {
         assert.equal(fullFidelity.mock.callCount(), 0, 'per-frame probes must not copy the fidelity histories');
         assert.ok(fullSync.mock.callCount() <= 1, 'only the governor needs a full sync report in the first 400 ms');
-        // First 24-frame batch kicked BOTH red + stats PBOs (so spatial.valid becomes true and imgSharpness > 0!)
+        // First 24-frame batch includes both reduction and stats in the same PBO.
         assert.equal(gl.stats.readPixelsCalls.length, 2, 'first 24-frame tablet_high batch must include spatial stats readback');
         assert.equal(flushes, 0, 'steady Play on tablet_high must omit mid-frame gl.flush()');
         pf.fidelity.pollReadback(tFrame + 4);
@@ -3705,7 +3738,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
       }
     }
     // Second 24-frame batch skipped stats (1 readPixels instead of 2 -> total 3 across 49 frames instead of 12!)
-    assert.equal(gl.stats.readPixelsCalls.length, 3, 'second 24-frame tablet_high batch must skip stats PBO');
+    assert.equal(gl.stats.readPixelsCalls.length, 3, 'second 24-frame tablet_high batch must skip the stats read');
     assert.ok(pf.fidelity.get().ghost.ghostFrames > 0, '532 sphere Play with visible marks over fluid shutter must count generator ghosting');
 
     // Quality transition forces immediate unbatched readback (maxBatchFrames=1, flushPbo=true)
