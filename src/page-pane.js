@@ -42,6 +42,7 @@ export function createPaneBridge(deps) {
     },
     getView: () => (realPane ? realPane.getView() : null),
     setView(v, opts) { if (realPane) return realPane.setView(v, opts); },
+    getZoom: () => realPane?.getZoom?.() ?? pendingZoom ?? 1,
     setZoom(z, opts) {
       pendingZoom = z;
       if (realPane && realPane.setZoom) return realPane.setZoom(z, opts);

@@ -100,6 +100,7 @@ export function fullAddress(state) {
     tc,
     waveInks,
     patZoom,
+    viewOffset,
     riemannView,
     stageView,
     eye0,
@@ -143,6 +144,10 @@ export function fullAddress(state) {
   const ball = m.kind === 'E' && activeEuclidChart === 'riemann' ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
   if (ball) parts.push('ball=' + ball);
   if (Math.abs(patZoom - 1) > 5e-4) parts.push('z=' + r3(patZoom));
+  // Pointer zoom can move the chart on screen even at 1×. Save that
+  // displacement in units of the unzoomed radius, independent of device size.
+  const pan = viewOffset?.map(fine).join('_');
+  if (pan && pan !== '0_0') parts.push('pan=' + pan);
   const e = stageView;
   // (where the eye is: its azimuth, its elevation, the zoom; and a fourth number when the picture is turned about the
   // line of sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
@@ -180,6 +185,7 @@ export function lookOf(hash, model, opts) {
   const q = new URLSearchParams(String(hash || '').replace(/^#/, '')), n = featuresOf(model).length;
   const a = (q.get('a') || '').split(/[,_]/).map(Number), eye = (q.get('eye') || '').split('_').map(Number);
   const zv = Number(q.get('z'));
+  const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
   const lim = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const eSub = euclidSubtype(model);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
@@ -190,6 +196,7 @@ export function lookOf(hash, model, opts) {
     viewed: q.has('v') && q.get('v') !== '',
     euclidChart: eSub ? flatChartOf(hash, eSub) : null,
     zoom: Number.isFinite(zv) && zv > 0 ? clampPatZoom(zv, model.kind) : 1,
+    viewOffset: pan.length === 2 && pan.every(x => Math.abs(x) < 1e4) ? pan : [0, 0],
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
     ball: model.kind === 'E' ? ballOf(q.get('ball')) : null,
     named: prints.includes(q.get('print')),

@@ -50,7 +50,7 @@ section('his note of Wed 9 Dec 2026, 11:32: a mouse\'s wheel zooms the disc and 
         const rect = document.getElementById('stage2').getBoundingClientRect();
         const disc = window.orbiflow.disc, { cx, cy, Rpx } = disc.paintView();
         const px = Math.round(cx), py = Math.round(cy + Rpx * r);
-        return { inside: !!disc.toPoint(px, py), x: rect.left + px, y: rect.top + py };
+        return { globe: disc.paintView().kind === 'S', inside: !!disc.toPoint(px, py), x: rect.left + px, y: rect.top + py, u: (px - cx) / Rpx, v: (py - cy) / Rpx };
       }, radius);
       const margin = await point(1.6);
       const kept = await wheel(W, margin, 6, -1, 6, true); await settled(W);
@@ -61,7 +61,23 @@ section('his note of Wed 9 Dec 2026, 11:32: a mouse\'s wheel zooms the disc and 
       const anchor = await point(0.6);
       await wheel(W, anchor, 6, -1, 6, true); await settled(W);
       const d = await read(W);
-      ok(anchor.inside && d.zoom > before.zoom * 1.2 && d.trip - before.trip > 0.05, `${name}: a pinch on the trackpad still zooms about the pointer, and slides the pattern to keep the point under it`, `(zoom ${before.zoom.toFixed(3)} to ${d.zoom.toFixed(3)}; the pattern slid ${(d.trip - before.trip).toFixed(3)})`);
+      if (anchor.globe) {
+        // A sphere keeps its centre. Its orientation changes to follow a pinch.
+        ok(anchor.inside && d.zoom > before.zoom * 1.2 && d.trip - before.trip > 0.05,
+          `${name}: a pinch still turns the sphere to keep the point under the pointer`,
+          `(zoom ${before.zoom.toFixed(3)} to ${d.zoom.toFixed(3)}, trip ${(d.trip - before.trip).toFixed(3)})`);
+      } else {
+        // The anchored disc can slide on the screen without rolling its world
+        // coordinate system. Check the actual projected point in both charts.
+        const drift = await W.evaluate(({ x, y, u, v }) => {
+          const rect = document.getElementById('stage2').getBoundingClientRect();
+          const { cx, cy, Rpx } = window.orbiflow.disc.paintView();
+          return Math.hypot(rect.left + cx + Rpx * u - x, rect.top + cy + Rpx * v - y);
+        }, anchor);
+        ok(anchor.inside && d.zoom > before.zoom * 1.2 && drift < 1 && d.trip === before.trip && d.v === before.v,
+          `${name}: trackpad pinch keeps the point under the pointer without rolling the disc`,
+          `(zoom ${before.zoom.toFixed(3)} to ${d.zoom.toFixed(3)}, pointer drift ${drift.toFixed(3)} CSS px)`);
+      }
     }
     await ctx.close();
   }

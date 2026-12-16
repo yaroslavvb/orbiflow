@@ -1438,6 +1438,16 @@ function standing() {
 
 function zoomPattern(factor, x = NaN, y = NaN) {
   if (!Number.isFinite(factor) || !(factor > 0)) return false;
+  // The catalog's closed UHP line can travel indefinitely in either direction
+  // with the rim at the foot. A sideways pan leaves that line (moveStep).
+  // Free views and explicit optical zooms keep the pointer as their pivot.
+  if (zoomAxis && patZoom === 1 && !playCtrl.getPlay()) {
+    if (Math.abs(factor - 1) < 1e-9) return false;
+    if (!inTick) pageLoop.beforePan();
+    const moved = movePattern([0, 1], [0, factor], false, true, null, true);
+    if (moved && !inTick) touch();
+    return moved;
+  }
   const isPlaying = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');
   const ec = m && m.kind === 'E' ? activeEuclidChart() : null;
   const hasPointer = !isPlaying && Number.isFinite(x) && Number.isFinite(y) && m && m.kind !== 'B';
@@ -2081,7 +2091,7 @@ function fullAddress() {
     m, viewOf, fresh, L, chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn,
     print, marksOn: marksOn(), marksDefault: marksDefault(),
     jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), jetWells: fluid.wellOverride(), tc: tcAddressText(m), waveInks: fluid.getWaveInks(),
-    patZoom, riemannView, stageView: stage.view, eye0: EYE0, sv: surfaceViews.addressId(mainTab),
+    patZoom, viewOffset: disc.viewOffset(), riemannView, stageView: stage.view, eye0: EYE0, sv: surfaceViews.addressId(mainTab),
     unpainted: print.torusMode === 'plane', sel, mainTab, defaultTabOf,
     decomposing, aboutToken: about ? about.token() : '', toyAsked, toy,
     guestKind: guestKinds.kind(),
@@ -2162,7 +2172,6 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   chosenCard = card; pendingSlide = null; geoStale = false; layoutStale = false; probedSlideId = null;
   clearTimeout(slideRestTimer); slideRestTimer = 0; slideUntil = 0;
   collarFast = false; paneBridge.buildAt = 0;
-  if (disc.setViewOffset) disc.setViewOffset(0, 0);
   pageLoop.invalidateBareFluidRimKey(); scStale = true; scOnlyLines = false; tagsSeeded = false;
   pageLoop.invalidateMarkUnits();
   fluid.resetOnLoad(look?.wells ?? null); sceneCtrl.resetKagome(); closePrintMenu(false);
@@ -2191,6 +2200,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   }
   disc.setCellScale(cellScale);
   disc.setChart(activeChart(), uhpAngle);
+  disc.setViewOffset(...(look?.viewOffset ?? []));
   if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
   patZoom = Math.max(patZoomMin(), look ? look.zoom : 1);
   if (disc.setZoom) disc.setZoom(patZoom);

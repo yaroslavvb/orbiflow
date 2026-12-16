@@ -21807,3 +21807,24 @@ The choice belongs to Jets wherever Jets runs. The drop slider is labelled Visco
 - Principle 11. 272 focused unit tests and 22 browser checks on M5. No full gate, physical phones, physical iPads or Safari in this batch.
 
 **Waiting for his look** · [∗2223 with 4 wells](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1&wells=4) · [with 44](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&dir=orbit.3&play=1)
+
+## Wed 16 Dec 2026 · Merge [PR #1](https://github.com/yaroslavvb/orbiflow/pull/1) · Hub #352
+
+> Look at https://github.com/yaroslavvb/orbiflow/pull/1 Tell me what it's about and merge.
+
+Vladimir Bulatov's 78c6bde1 is in b899eaa4. The PR simplifies the hyperbolic dye shaders for Windows compilers, lets other work proceed during compilation and reports progress. It adds pointer-anchored wheel zoom, smooth 15° Shift-wheel steps and a separate pause button for animated prints. Only generated files conflicted. Rebuild from combined source.
+
+- Principle 0. Checked switching between hyperbolic, spherical and flat surfaces while shaders are pending. Fixed a late shader callback that undid a newer domain choice. Regression reproduced before fixing.
+- Principle 1. 80 Chromium stills on the mini across five sizes, eight views and both themes, inspected with no overflow.
+- Principle 2. Kept distinct controls for pausing the print and stopping Play. Tested Space and mouse gestures. A disc pinch holds the point within one CSS pixel without rolling. A globe still turns to follow the pinch.
+- Principle 3. No shader throughput or shutter claim. The Windows compiler numbers come from the contributor.
+- Principle 4. Preserve the catalog's endless upper half-plane line at 1× and retain the pointer pivot on free views. Checked both directions. The lazy pane now reports its zoom before its first draw.
+- Principle 5. Save off-centre zoom as pan in units of the starting radius. Checked six chart openings, zero, invalid input and reset.
+- Principle 6. Confirmed pause responds and the newest requested domain steps after compilation. Did not force a driver shader-link failure.
+- Principle 7. No telemetry or collection endpoint changes. Links without pan still open centred.
+- Principle 8. Defer unused graphics contexts and avoid eagerly compiling hidden work. No local Windows D3D11 speed measurement.
+- Principle 9. Compact indicator and icon controls. Checked the states of the animation button.
+- Principle 10. Kept the existing shader progress API from the contribution. Tests use the guarded browser.
+- Principle 11. 509 focused Node checks on M5 and seven affected Chromium sections, rerunning failed cases after repair. No full gate, physical phone or iPad, or Safari in this batch.
+
+**Waiting for his look** · [Orbiflow](https://yaroslavvb.github.io/orbiflow/) · [default half-plane](https://yaroslavvb.github.io/orbiflow/#k=*iii&chart=uhp&print=jets)

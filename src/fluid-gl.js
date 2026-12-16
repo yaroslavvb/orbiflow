@@ -1796,6 +1796,9 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
     setDomain(domain, { preserve = false, remapM = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
       if (!domain) return;
+      // A sphere or an already compiled geometry can be accepted while a
+      // previous batch is still linking. Only the newest request may replay.
+      pendingDomain = null;
       ctx.jetGrid = jetGrid;
       ctx.jetRadius = 0;
       if (domainChart) lastRenderChart = domainChart;

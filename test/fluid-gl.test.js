@@ -12,6 +12,7 @@ import {
   FLUID_SHADERS,
 } from '../src/fluid-gl.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { shaderCompile } from '../src/shader-compile.js';
 import { setFlags, resetFlags } from '../src/flags.js';
 import { defineKnob, setKnob, knob, forceKnobs, clearForcedKnobs } from '../src/knobs.js';
 import { buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix, starterSplats, strokeSplats, tcSetRetryMs, tcSigOf, unimodularLatticeRemap, viewSplatRadius } from '../src/fluid-domain.js';
@@ -574,6 +575,27 @@ test('classifies phone vs iPad/tablet vs desktop resolutions cleanly', () => {
     if (prevScreen === undefined) delete globalThis.screen;
     else globalThis.screen = prevScreen;
   }
+});
+
+test('late shader batches cannot switch the fluid back to a replaced domain', async () => {
+  const env = createMockWebGL2Env();
+  try {
+    const f = createFluidGL(env.overlayCanvas, { asyncCompile: true });
+    f.setVisible(true);
+    // Both the first batch and a later batch for a new geometry can finish
+    // after the user has picked a different, immediately accepted domain.
+    for (const [pending, chosen] of [['*2223', '*532'], ['*632', '*2223']]) {
+      f.setDomain(buildFluidDomain(makeModel(pending)), { burst: false });
+      assert.ok(f.isCompiling(), pending);
+      const next = buildFluidDomain(makeModel(chosen));
+      f.setDomain(next, { burst: false });
+      assert.equal(f.stats().mode, next.kind);
+      await shaderCompile.whenIdle();
+      assert.equal(f.stats().mode, next.kind, pending + ' → ' + chosen);
+      assert.ok(f.isShadersReady(), chosen);
+      assert.ok(f.step(1 / 60), chosen);
+    }
+  } finally { env.restore(); }
 });
 
 test('handles E wallpapers, E friezes, S spherical LUTs, and H elementary/half-funnels in mock WebGL2', () => {

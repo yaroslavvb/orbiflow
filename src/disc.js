@@ -346,8 +346,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   D.viewOffset = () => [viewOffX, viewOffY];
   D.setViewOffset = (ox = 0, oy = 0) => {
-    const nx = Number.isFinite(ox) ? ox : 0;
-    const ny = Number.isFinite(oy) ? oy : 0;
+    const off = hasViewOffset();
+    const nx = off && Number.isFinite(ox) ? ox : 0;
+    const ny = off && Number.isFinite(oy) ? oy : 0;
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
     viewOffX = nx;
     viewOffY = ny;
