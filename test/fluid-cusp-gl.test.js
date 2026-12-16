@@ -574,3 +574,50 @@ test('CUSP_BAKE_COUPLE_FS uses uCoupleHi rather than hardcoded 1.25 / 0.20 early
     tcClear();
   }
 });
+
+test('n-1216-095156: createFluidCuspGL stages non-blocking parallel compiles via KHR_parallel_shader_compile without LINK_STATUS waits', () => {
+  const env = createMockWebGL2();
+  const gl = globalThis.document.createElement('canvas').getContext('webgl2');
+  let compileDone = false;
+  let linkStatusCalls = 0;
+  const origGetExt = gl.getExtension.bind(gl);
+  const origGetParam = gl.getProgramParameter.bind(gl);
+  gl.getExtension = (name) => (
+    name === 'KHR_parallel_shader_compile'
+      ? { COMPLETION_STATUS_KHR: 0x91B1 }
+      : origGetExt(name)
+  );
+  gl.getProgramParameter = (p, pname) => {
+    if (pname === 0x91B1) return compileDone;
+    if (pname === gl.LINK_STATUS) linkStatusCalls++;
+    return origGetParam(p, pname);
+  };
+  try {
+    const f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+    // Warm base 2D H programs first on a non-cusped surface so we isolate the *642 -> 23i cusp switch
+    f.setDomain(buildFluidDomain(makeModel(parseSignature('*642'))), { preserve: false, burst: false });
+    const m23i = makeModel(parseSignature('23i'));
+    const dom23i = buildFluidDomain(m23i);
+    const linksBefore = linkStatusCalls;
+    f.setDomain(dom23i, { preserve: false, burst: false });
+    assert.equal(linkStatusCalls, linksBefore, 'switching *642 -> 23i performs 0 synchronous LINK_STATUS waits when KHR_parallel_shader_compile is available');
+
+    const drawsBeforeWait = env.events.drawsByTag.get('CUSP_BAKE_COUPLE_FS') || 0;
+    f.step(1 / 60);
+    f.render({ W: 800, H: 800, dpr: 2, chart: 'disc', picToDom: { kind: 'H', M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, dark: true });
+    assert.equal(linkStatusCalls, linksBefore, 'waiting frames do not query LINK_STATUS while COMPLETION_STATUS_KHR is false');
+    assert.equal(env.events.drawsByTag.get('CUSP_BAKE_COUPLE_FS') || 0, drawsBeforeWait, 'couple LUT bake waits until cusp programs finish compiling');
+
+    // Once parallel compilation finishes, pollReady/step completes linking across frames and bakes couple LUTs cleanly
+    compileDone = true;
+    for (let i = 0; i < 4; i++) {
+      f.step(1 / 60);
+      f.render({ W: 800, H: 800, dpr: 2, chart: 'disc', picToDom: { kind: 'H', M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, dark: true });
+    }
+    assert.ok((env.events.drawsByTag.get('CUSP_BAKE_COUPLE_FS') || 0) >= drawsBeforeWait + 2, 'bakes couple LUTs once parallel programs finish');
+    assert.ok((env.events.drawsByTag.get('CUSP_PRESSURE_FS') || 0) > 0, 'cusp pressure solve begins once ready');
+  } finally {
+    env.restore();
+  }
+});

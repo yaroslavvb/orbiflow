@@ -2429,35 +2429,37 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     assert.equal(drawsByTag.get('PRESSURE_FS'), 5, 'Tier 1 retains pressure cap');
     assert.equal(drawsByTag.get('MACCORMACK_DYE_FS') || 0, 0, 'Tier 1 retains semilag');
 
-    // Idle warmup begins the remaining 9 shaders (6 fallbacks, and the hand's 3, which a piece with a cusp takes too) via KHR_parallel_shader_compile without touching LINK_STATUS, one a
-    // frame: where the surface had just been changed under Play all of them were begun in the one frame
+    // Idle warmup begins only syncDyeP + the 3 hold programs (4 programs), deferring the
+    // 5 unused flag-off fallbacks (cw-13: splatVelP, splatDyeP, clearP, seepDyeP, displayHP)
+    // via KHR_parallel_shader_compile without touching LINK_STATUS.
     for (let i = 0; i < 3; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
     const linksBeforeIdle = linkStatusCalls, begun = [];
-    for (let i = 0, was = env.events.programsCompiled; i < 14; i++) {
+    for (let i = 0, was = env.events.programsCompiled; i < 9; i++) {
       f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
       begun.push(env.events.programsCompiled - was);
       was = env.events.programsCompiled;
     }
-    assert.equal(begun.join(' '), '1 1 1 1 1 1 1 1 1 0 0 0 0 0', 'begins 9 programs, one a frame');
+    assert.equal(begun.join(' '), '1 1 1 1 0 0 0 0 0', 'cw-13: begins only syncDyeP + 3 hold programs at idle, skipping the 5 flag-off fallbacks');
     assert.equal(linkStatusCalls, linksBeforeIdle, 'does not call LINK_STATUS while queued');
 
     // While COMPLETION_STATUS_KHR is false, subsequent idle frames never query LINK_STATUS
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
     assert.equal(linkStatusCalls, linksBeforeIdle, 'never blocks on LINK_STATUS before COMPLETION_STATUS_KHR');
 
-    // Once compileDone = true, ready bloom (4) + 1 core/lazy program per idle frame finalize cleanly
+    // Once compileDone = true, ready cusp batch (<=6) + bloom (4) + 1 core/lazy program finalize cleanly
     compileDone = true;
     f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(linkStatusCalls, linksBeforeIdle + 5, 'links 4 deferred bloom + 1 core/lazy program when ready');
-    for (let i = 0; i < 13; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(linkStatusCalls, linksBeforeIdle + 16, 'finishes all 4 bloom + 3 deferred core (one is the ink on the plane) + 9 lazy programs cleanly');
+    assert.equal(linkStatusCalls, linksBeforeIdle + 11, 'links up to 6 ready cusp + 4 deferred bloom + 1 core/lazy program when ready');
+    for (let i = 0; i < 10; i++) f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
+    assert.equal(linkStatusCalls, linksBeforeIdle + 24, 'finishes all 13 active cusp + 4 bloom + 3 deferred core + 4 active lazy programs cleanly');
 
-    // Turning off fusePasses/batchSplat afterwards compiles 0 additional programs
+    // Turning off fusePasses/batchSplat/fastShutter afterwards compiles the deferred fallback programs on first demand
     const progsAfterWarm = env.events.programsCompiled;
-    setFlags({ 'fluid.fusePasses': false, 'fluid.batchSplat': false });
+    setFlags({ 'fluid.fusePasses': false, 'fluid.batchSplat': false, 'fluid.fastShutter': false });
+    f.queueSplat({ kind: 'H', q: [0, 0, 1], v: [1, 0] });
     f.step(1 / 60);
-    f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0 });
-    assert.equal(env.events.programsCompiled, progsAfterWarm, 'fallback paths reuse warmed programs with 0 new compiles');
+    f.render({ W: 600, H: 450, dpr: 1, chart: 'disc', picToDom: M0, before: M0, open: 2, taps: 8 });
+    assert.ok(env.events.programsCompiled >= progsAfterWarm + 4, 'turning off fallback flags compiles deferred clearP, splatVelP, splatDyeP, displayHP on demand');
   } finally {
     if (prevPressureKnob !== undefined) setKnob('fluid.pressureIters', prevPressureKnob);
     resetFlags();
@@ -5333,6 +5335,92 @@ test('n-1207-143159: tier 1 -> 2 transition fades floating specks over SPARK_LEA
   } finally {
     resetFlags();
     clearForcedKnobs();
+    env.restore();
+  }
+});
+
+test('n-1216-095800 & n-1216-095827: PowerVR Pixel 10 UHP uses 1536 child, single child substep, <=0.50 halfR, and desktop >=2048 switches to semilag under Play shutter', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    setFlags({ 'fluid.hypZoom': true, 'fluid.inkTiles': false, 'perf.governor': true });
+    globalThis.screen = { width: 443, height: 771 };
+    globalThis.window = { innerWidth: 443, innerHeight: 771, matchMedia: () => ({ matches: true }) };
+    const fPvr = createFluidGL(env.overlayCanvas, { gpuClass: 'mobile_mid', isPhone: true, isTouch: true, renderer: 'PowerVR D-Series DXT-48-1536' });
+    fPvr.setVisible(true);
+    fPvr.setTuning({ multiscale: false });
+    const m642 = makeModel(parseSignature('*642'));
+    const d642 = buildFluidDomain(m642);
+    const picToDom = picToDomMatrix(m642, d642);
+    fPvr.setDomain(d642, { preserve: false, burst: false, chart: 'uhp' });
+    for (let i = 0; i < 60; i++) {
+      fPvr.render({ W: 443, H: 771, dpr: 2.44, chart: 'uhp', zoom: 1, picToDom, tier: 0, playing: true });
+      fPvr.step(1 / 60, { tier: 0, playing: true });
+    }
+    assert.equal(fPvr.getGpuMetrics().childRes, 1536, 'PowerVR UHP uses 1536 child resolution');
+    assert.ok(fPvr.getFidelityMetrics().ppt <= 1.40, `PowerVR UHP stays sharp <= 1.40 ppt (got ${fPvr.getFidelityMetrics().ppt})`);
+
+    const push = { kind: 'H', radius: 0.01, dyeRadius: 0.01, color: [0.4, 0.7, 0.8], copies: [{ q: [0, 0, 1], v: [2, 0] }] };
+    const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+    fPvr.queueSplat(push);
+    fPvr.step(1 / 60, { playing: true, stepClock });
+    assert.equal(stepClock.steps, 2, 'PowerVR parent steps 2 substeps for narrow *642 jets');
+    assert.equal(stepClock.childSteps, 1, 'PowerVR skips redundant velocity-only child substep');
+
+    // Desktop >= 2048 child uses semilag under Play shutter and MacCormack at rest
+    globalThis.screen = { width: 1705, height: 1082 };
+    globalThis.window = { innerWidth: 1705, height: 1082, matchMedia: () => ({ matches: false }) };
+    const envDesk = createMockWebGL2Env({ fboFloatComplete: true, shaders: [FLUID_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS] });
+    try {
+      const fDesk = createFluidGL(envDesk.overlayCanvas, { gpuClass: 'desktop_high' });
+      fDesk.setVisible(true);
+      fDesk.setTuning({ multiscale: false });
+      fDesk.setDomain(d642, { preserve: false, burst: false, chart: 'uhp' });
+      const beforeM = { ...picToDom, M: picToDom.M.slice() };
+      beforeM.M[2] += 0.02;
+      for (let i = 0; i < 6; i++) {
+        fDesk.render({ W: 1705, H: 1082, dpr: 2, chart: 'uhp', zoom: 1, picToDom, before: beforeM, open: 1, taps: 4, playing: true });
+        fDesk.step(1 / 60, { playing: true });
+      }
+      envDesk.events.drawsByTag.clear();
+      fDesk.render({ W: 1705, H: 1082, dpr: 2, chart: 'uhp', zoom: 1, picToDom, before: beforeM, open: 1, taps: 4, playing: true });
+      fDesk.step(1 / 60, { playing: true });
+      assert.equal(envDesk.events.drawsByTag.get('HYP_ZOOM_MACCORMACK_DYE_FS') || 0, 0, 'desktop >= 2048 child uses semilag under Play shutter');
+    } finally {
+      envDesk.restore();
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
+test('n-1216-095156: clear() + setDomain(preserve=false) avoids duplicate 2D FBO clears', () => {
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags();
+    const f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+    const m1 = makeModel(parseSignature('*642'));
+    const d1 = buildFluidDomain(m1);
+    f.setDomain(d1, { preserve: false, burst: false });
+    f.step(1 / 60);
+    let clears = 0;
+    const origClear = env.gl.clear.bind(env.gl);
+    env.gl.clear = (...a) => { clears++; return origClear(...a); };
+    f.clear();
+    const afterFirstClear = clears;
+    assert.ok(afterFirstClear >= 9, 'first clear sweeps the 9 2D FBOs');
+    const d2 = buildFluidDomain(makeModel(parseSignature('*2223')));
+    f.setDomain(d2, { preserve: false, burst: false });
+    assert.ok(clears <= afterFirstClear + 1, `setDomain(preserve=false) immediately after clear() skips all 9 redundant 2D FBO clears (${clears} <= ${afterFirstClear + 1})`);
+  } finally {
+    resetFlags();
     env.restore();
   }
 });

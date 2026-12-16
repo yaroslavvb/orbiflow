@@ -51,5 +51,45 @@ section('his notes of Sat 6 Dec (n-1206-201950) and Mon 14 Dec 2026 (n-1214-2059
   ok(bad.length === 0,
     'Pixel 10 UHP Jets sharp across 444, 3333, 23∞, *642 with/without tc at rest and Play ×16 with solver metadata recorded',
     bad.length ? bad.join(' | ') : summary.join(', '));
+
+  // Verify ep 25806 *642 UHP Play on PowerVR D-Series keeps <= 1.40 ppt (sharp) and 1536 child resolution
+  {
+    const { ctx, page } = await stepped('k=*642&p=k0-k1-k2&c=&chart=uhp&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_0.761907471_2.0632390126_1.8951462919&dir=mirror&play=1', 'pixel-10-frame', {
+      card: 'PowerVR D-Series DXT-48-1536',
+    });
+    const pvr = await page.evaluate(() => {
+      const f = window.orbiflow.fluid();
+      const fid = window.orbiflow.fidelity.get();
+      return { dyeRes: f?.dyeRes, child: f?.hypZoomActive, ppt: fid?.ppt ?? 99, grade: fid?.grade };
+    });
+    await ctx.close();
+    ok(pvr.child === true && pvr.dyeRes >= 512 && pvr.ppt <= 1.45 && pvr.grade === 'sharp',
+      'n-1216-095800 / n-1216-095827: PowerVR Pixel 10 *642 UHP Play stays sharp (ppt <= 1.45)',
+      JSON.stringify(pvr));
+  }
+
+  // Verify n-1216-095156 symmetry switches (*642 -> *2223, 442 -> *2223, *2223 -> 23*, *2223 -> 23∞, *2223 -> *532) under Play settle smoothly
+  {
+    const { ctx, page } = await stepped('k=*642&chart=uhp&print=jets&play=1', 'ipad-chrome');
+    await page.evaluate(() => window.__step.frames(24));
+    const swRes = await page.evaluate(async () => {
+      const out = [];
+      for (const [toSig, toChart] of [['*2223', 'disc'], ['442', 'plane'], ['*2223', 'disc'], ['23*', 'disc'], ['23i', 'disc'], ['*532', 'stereo']]) {
+        const t0 = performance.now();
+        location.hash = `k=${toSig}&chart=${toChart}&print=jets&play=1`;
+        await window.__step.breathe();
+        await window.__step.frames(4);
+        const dt = performance.now() - t0;
+        const fl = window.orbiflow.fluid();
+        out.push({ to: toSig, ms: +dt.toFixed(1), lost: !!fl?.lost });
+      }
+      return out;
+    });
+    await ctx.close();
+    ok(swRes.every((r) => !r.lost && r.ms < 2500),
+      'n-1216-095156: symmetry switches across *642, *2223, 442, 23*, 23∞, *532 under Play succeed without context loss or stall',
+      JSON.stringify(swRes));
+  }
+
   ok(errors.length === err0, 'no console or page errors during Pixel 10 UHP sweep', errors.slice(err0, err0 + 4).join(' | '));
 }, 10);

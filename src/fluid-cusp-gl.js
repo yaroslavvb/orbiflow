@@ -13,7 +13,11 @@ import { deviceView } from './device-profile.js';
 import { cuspBase } from './plan-fluid-parts.js';
 import {
   QUAD_VS,
+  compileProgramWithUniforms,
   compileProgramBatch,
+  stageProgramSpec,
+  finalizeStagedProgram,
+  cleanupStagedPrograms,
   createFbo as glCreateFbo,
   createDoubleFbo as glCreateDoubleFbo,
   deleteFbo,
@@ -471,32 +475,54 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
   let perfHooks = perf || null;
   let lastFbo = null;
 
-  const progSpecs = [
-    [CUSP_BAKE_COUPLE_FS, true], [CUSP_COUPLE_VEL_FS], [CUSP_COUPLE_DYE_FS], [CUSP_SHIFT_FS],
-    [CUSP_SPLAT_VEL_FS], [CUSP_SPLAT_DYE_FS], [CUSP_SYNC_VEL_FS], [CUSP_SYNC_DYE_FS],
-    [CUSP_CURL_FS], [CUSP_VORTICITY_FS], [CUSP_DIV_FS], [CUSP_PRESSURE_FS], [CUSP_GRAD_SUB_FS],
-    [CUSP_ADVECT_VEL_FS], [CUSP_ADVECT_DYE_FS], [CUSP_MACCORMACK_DYE_FS],
-  ];
-  const batchSpecs = progSpecs.map(([fs, wall]) => [QUAD_VS, fs, wall ? { wall: true } : false]);
-  let allPrograms = [];
+  // Keep parallel compilation owned by shader-compile.js when asyncCompile is enabled,
+  // avoiding duplicate polling/extension state.
+  const parallelExt = (!asyncCompile && typeof gl.getExtension === 'function')
+    ? gl.getExtension('KHR_parallel_shader_compile')
+    : null;
+  const hasParallelCompile = !!(parallelExt && typeof parallelExt.COMPLETION_STATUS_KHR === 'number');
+
   let bakeCoupleP = null, coupleVelP = null, coupleDyeP = null, shiftP = null, splatVelP = null, splatDyeP = null;
   let syncVelP = null, syncDyeP = null, curlP = null, vorticityP = null, divP = null, pressureP = null, gradSubP = null;
   let advectVelP = null, advectDyeP = null, macCormackDyeP = null;
-  let shadersReady = !asyncCompile;
+  const allPrograms = [];
+  const stagedQueue = [];
+  let progsReady = false;
   let disposed = false;
   let compileJob = null;
   let pendingDomain = null;
 
-  function assignPrograms(compiled) {
-    allPrograms = compiled;
-    [
-      bakeCoupleP, coupleVelP, coupleDyeP, shiftP, splatVelP, splatDyeP,
-      syncVelP, syncDyeP, curlP, vorticityP, divP, pressureP, gradSubP,
-      advectVelP, advectDyeP, macCormackDyeP,
-    ] = compiled;
-  }
+  const lazyCompile = (cur, fs, assign) => {
+    if (cur) return cur;
+    const p = compileProgramWithUniforms(gl, QUAD_VS, fs, false);
+    allPrograms.push(p);
+    assign(p);
+    return p;
+  };
+  const getShiftP = () => lazyCompile(shiftP, CUSP_SHIFT_FS, (p) => { shiftP = p; });
+  const getSyncVelP = () => lazyCompile(syncVelP, CUSP_SYNC_VEL_FS, (p) => { syncVelP = p; });
+  const getSyncDyeP = () => lazyCompile(syncDyeP, CUSP_SYNC_DYE_FS, (p) => { syncDyeP = p; });
+
+  const activeItems = [
+    [CUSP_BAKE_COUPLE_FS, true, (p) => { bakeCoupleP = p; }],
+    [CUSP_COUPLE_VEL_FS, false, (p) => { coupleVelP = p; }],
+    [CUSP_COUPLE_DYE_FS, false, (p) => { coupleDyeP = p; }],
+    [CUSP_SPLAT_VEL_FS, false, (p) => { splatVelP = p; }],
+    [CUSP_SPLAT_DYE_FS, false, (p) => { splatDyeP = p; }],
+    [CUSP_CURL_FS, false, (p) => { curlP = p; }],
+    [CUSP_VORTICITY_FS, false, (p) => { vorticityP = p; }],
+    [CUSP_DIV_FS, false, (p) => { divP = p; }],
+    [CUSP_PRESSURE_FS, false, (p) => { pressureP = p; }],
+    [CUSP_GRAD_SUB_FS, false, (p) => { gradSubP = p; }],
+    [CUSP_ADVECT_VEL_FS, false, (p) => { advectVelP = p; }],
+    [CUSP_ADVECT_DYE_FS, false, (p) => { advectDyeP = p; }],
+    [CUSP_MACCORMACK_DYE_FS, false, (p) => { macCormackDyeP = p; }],
+  ];
 
   if (asyncCompile) {
+    // Stage/compile only the 13 active cusp programs via shaderCompile; defer
+    // `shiftP`, `syncVelP`, and `syncDyeP` until a slider remap or unfused pass asks for them.
+    const batchSpecs = activeItems.map(([fs, wall]) => [QUAD_VS, fs, wall ? { wall: true } : false]);
     compileJob = shaderCompile.compileBatchAsync(gl, batchSpecs, {
       label: 'Compiling cusp fluid shaders',
       priority: 2,
@@ -504,8 +530,9 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
       onDone(compiled) {
         compileJob = null;
         if (disposed) return;
-        assignPrograms(compiled);
-        shadersReady = true;
+        for (let i = 0; i < activeItems.length; i++) activeItems[i][2](compiled[i]);
+        allPrograms.push(...compiled);
+        progsReady = true;
         if (pendingDomain) {
           const { domain, opts } = pendingDomain;
           pendingDomain = null;
@@ -517,8 +544,27 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
         compileJob = null;
       },
     });
+  } else if (hasParallelCompile) {
+    // Stage active cusp programs in one driver batch and defer lazy helpers
+    // (`shiftP`, `syncVelP`, `syncDyeP`) so switching to cusped surfaces never blocks.
+    for (let i = 0; i < activeItems.length; i++) {
+      const [fs, wall, assign] = activeItems[i];
+      stagedQueue.push({ st: stageProgramSpec(gl, [QUAD_VS, fs, !!wall]), assign });
+    }
   } else {
-    assignPrograms(compileProgramBatch(gl, batchSpecs));
+    const syncSpecs = [
+      ...activeItems.map(([fs, wall]) => [QUAD_VS, fs, !!wall]),
+      [QUAD_VS, CUSP_SHIFT_FS, false],
+      [QUAD_VS, CUSP_SYNC_VEL_FS, false],
+      [QUAD_VS, CUSP_SYNC_DYE_FS, false],
+    ];
+    const compiled = compileProgramBatch(gl, syncSpecs);
+    for (let i = 0; i < activeItems.length; i++) activeItems[i][2](compiled[i]);
+    shiftP = compiled[activeItems.length];
+    syncVelP = compiled[activeItems.length + 1];
+    syncDyeP = compiled[activeItems.length + 2];
+    allPrograms.push(...compiled);
+    progsReady = true;
   }
 
   const createFbo = (w, h, fmt, filterOverride = null) =>
@@ -605,12 +651,13 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
 
   function shiftSlotX(sl, dx) {
     sl.mipDirty = true;
-    gl.useProgram(shiftP.prog);
-    gl.uniform1f(shiftP.u.uShiftX, dx);
+    const pShift = getShiftP();
+    gl.useProgram(pShift.prog);
+    gl.uniform1f(pShift.u.uShiftX, dx);
     for (const [dbl, w, h, isVel] of [[sl.vel, SIM_W, SIM_H, 1], [sl.dye, DYE_W, DYE_H, 0]]) {
-      gl.uniform1i(shiftP.u.uSrc, dbl.read.attach(0));
-      gl.uniform2f(shiftP.u.uSize, w, h);
-      gl.uniform1i(shiftP.u.uIsVel, isVel);
+      gl.uniform1i(pShift.u.uSrc, dbl.read.attach(0));
+      gl.uniform2f(pShift.u.uSize, w, h);
+      gl.uniform1i(pShift.u.uIsVel, isVel);
       blit(dbl.write.fbo, w, h);
       dbl.swap();
     }
@@ -623,8 +670,51 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
     blit(dbl.write.fbo, w, h);
     dbl.swap();
   }
-  const runSyncVel = (sl) => { if (sl.ideal) runSyncSlot(syncVelP, sl.vel, 'uVelocity', SIM_W, SIM_H); };
-  const runSyncDye = (sl) => { if (sl.ideal) runSyncSlot(syncDyeP, sl.dye, 'uDye', DYE_W, DYE_H); };
+  const runSyncVel = (sl) => { if (sl.ideal) runSyncSlot(getSyncVelP(), sl.vel, 'uVelocity', SIM_W, SIM_H); };
+  const runSyncDye = (sl) => { if (sl.ideal) runSyncSlot(getSyncDyeP(), sl.dye, 'uDye', DYE_W, DYE_H); };
+
+  function flushPendingCoupleBakes() {
+    if (!bakeCoupleP || activeCount <= 0) return;
+    let didBake = false;
+    for (let i = 0; i < activeCount; i++) {
+      const sl = activeSlots[i];
+      if (!sl || !sl.couplePending) continue;
+      if (!didBake) {
+        gl.disable(gl.SCISSOR_TEST);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.bindVertexArray(emptyVao);
+        didBake = true;
+      }
+      sl.couplePending = false;
+      bakeCoupleLuts(sl, sl.domainRef, sl.boxRef);
+    }
+  }
+
+  function pollReady(maxLinks = 6) {
+    if (asyncCompile) return progsReady && !disposed;
+    if (!progsReady && stagedQueue.length > 0) {
+      let linked = 0;
+      for (let i = stagedQueue.length - 1; i >= 0 && linked < maxLinks; i--) {
+        const item = stagedQueue[i];
+        if (!gl.getProgramParameter(item.st.prog, parallelExt.COMPLETION_STATUS_KHR)) continue;
+        stagedQueue.splice(i, 1);
+        try {
+          const p = finalizeStagedProgram(gl, item.st);
+          allPrograms.push(p);
+          item.assign(p);
+        } catch (err) {
+          cleanupStagedPrograms(gl, [item.st]);
+          throw err;
+        }
+        linked++;
+      }
+      if (stagedQueue.length === 0) progsReady = true;
+    }
+    if (bakeCoupleP) flushPendingCoupleBakes();
+    return progsReady && !disposed;
+  }
 
   function bindCuspProg(p, w, h, sl = null, fuseFlag = undefined) {
     gl.useProgram(p.prog);
@@ -709,8 +799,9 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
   }
 
   const api = {
-    isReady: () => shadersReady && !disposed,
-    count: () => (shadersReady ? activeCount : 0),
+    count: () => (disposed || (asyncCompile && !progsReady) ? 0 : activeCount),
+    isReady: (poll = false) => (!asyncCompile && poll ? pollReady() : (progsReady && !disposed)),
+    pollReady,
     pressureIters: PRESSURE_ITERS,
     lastWrittenFbo: () => lastFbo,
     setPerf(p) { perfHooks = p || null; },
@@ -735,7 +826,7 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
         activeSlots = [];
         return;
       }
-      if (!shadersReady) {
+      if (asyncCompile && !progsReady) {
         pendingDomain = { domain, opts: { preserve, remapM, box } };
         return;
       }
@@ -775,7 +866,14 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
           prev.ideal = !!c.ideal;
           prev.F = c.F;
           prev.Finv = c.Finv;
-          bakeCoupleLuts(prev, domain, box);
+          prev.domainRef = domain;
+          prev.boxRef = box;
+          if (bakeCoupleP) {
+            prev.couplePending = false;
+            bakeCoupleLuts(prev, domain, box);
+          } else {
+            prev.couplePending = true;
+          }
           nextActive.push(prev);
         } else {
           nextActive.push(null);
@@ -793,8 +891,15 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
         sl.ideal = !!c.ideal;
         sl.F = c.F;
         sl.Finv = c.Finv;
+        sl.domainRef = domain;
+        sl.boxRef = box;
         clearSlot(sl);
-        bakeCoupleLuts(sl, domain, box);
+        if (bakeCoupleP) {
+          sl.couplePending = false;
+          bakeCoupleLuts(sl, domain, box);
+        } else {
+          sl.couplePending = true;
+        }
         nextActive[i] = sl;
       }
 
@@ -819,6 +924,7 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
 
     applySplatBatch(queue, { useFuse = undefined, pacing = null } = {}) {
       if (!activeCount || !queue || queue.length === 0) return;
+      if (!pollReady()) return;
       const fuseFlag = (useFuse !== undefined ? !!useFuse : flag('fluid.fusePasses') !== false) ? 1 : 0;
       gl.bindVertexArray(emptyVao);
 
@@ -873,7 +979,7 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
     },
 
     step(dt, mainVelRead, mainDyeRead, mainDyeRes, { useFuse = undefined, pressureIters = undefined, dyeAdvect = undefined, pacing = null } = {}) {
-      if (!shadersReady || !activeCount) return;
+      if (!activeCount || !pollReady()) return;
       simTime += dt;
       gl.bindVertexArray(emptyVao);
       const fuse = useFuse !== undefined ? !!useFuse : flag('fluid.fusePasses') !== false;
@@ -1011,7 +1117,7 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
 
     dispose() {
       disposed = true;
-      shadersReady = false;
+      progsReady = false;
       pendingDomain = null;
       if (compileJob) { compileJob.cancel(); compileJob = null; }
       deleteFbo(gl, curlFbo);
@@ -1032,7 +1138,11 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
       for (let i = 0; i < allPrograms.length; i++) {
         if (allPrograms[i]) gl.deleteProgram(allPrograms[i].prog);
       }
-      allPrograms = [];
+      allPrograms.length = 0;
+      if (stagedQueue.length > 0) {
+        cleanupStagedPrograms(gl, stagedQueue.map((item) => item.st));
+        stagedQueue.length = 0;
+      }
     },
   };
   return api;

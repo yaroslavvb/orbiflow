@@ -1947,10 +1947,14 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     const vBot = Math.max(0.04, (G.y0 - H) / Math.max(10, G.S));
     const vTop = Math.max(vBot + 0.25, (G.y0 - 4) / Math.max(10, G.S));
     const tallOrSquare = H >= 0.9 * W;
+    const tallPhone = !!(ctx.dev.isPhone && H >= 1.35 * W);
     const sCentre = uhpCentreS;
     sCentre.zoom = zoom; sCentre.vBot = vBot; sCentre.vTop = vTop;
     const baseVCenter = plan.uhpCentre(ctx.dev, sCentre);
-    const vCenter = tallOrSquare ? Math.max(baseVCenter, 0.78 * vTop) : baseVCenter;
+    // On tall portrait phones (`412x915`, `443x771`), focus the child window on the upper ~70%
+    // where the parent grid stretches (`ppt > 1`), snapping `curHalfR` cleanly to 0.50 while
+    // keeping 1:1 / landscape UHP framing (`0.78 * vTop`, `0.76 * H`) unchanged.
+    const vCenter = tallOrSquare ? Math.max(baseVCenter, (tallPhone ? 0.75 : 0.78) * vTop) : baseVCenter;
     const C = hypMul(hypRot(-G.uhpAngle), hypTy(Math.log(vCenter)));
     const Cinv = hypInv(C);
     uhpProbesS.zoom = zoom;
@@ -1964,11 +1968,12 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     uhpProbesBase[4][0] = xRight;  uhpProbesBase[4][1] = 0.35 * H;
     let probeCount = 5;
     if (tallOrSquare) {
+      const botY = (tallPhone ? 0.70 : 0.76) * H;
       uhpProbesBase[5][0] = xLeft;   uhpProbesBase[5][1] = 0.55 * H;
       uhpProbesBase[6][0] = xRight;  uhpProbesBase[6][1] = 0.55 * H;
-      uhpProbesBase[7][0] = xLeft;   uhpProbesBase[7][1] = 0.76 * H;
-      uhpProbesBase[8][0] = 0.5 * W; uhpProbesBase[8][1] = 0.76 * H;
-      uhpProbesBase[9][0] = xRight;  uhpProbesBase[9][1] = 0.76 * H;
+      uhpProbesBase[7][0] = xLeft;   uhpProbesBase[7][1] = botY;
+      uhpProbesBase[8][0] = 0.5 * W; uhpProbesBase[8][1] = botY;
+      uhpProbesBase[9][0] = xRight;  uhpProbesBase[9][1] = botY;
       probeCount = 10;
     } else if (extraMid) {
       uhpProbesBase[5][0] = xLeft;  uhpProbesBase[5][1] = 0.50 * H;
@@ -2135,7 +2140,11 @@ function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, meshR, mes
   const activeUvFmt = needCuspUv ? displayUvCuspFmt : displayUvFmt;
   if (uvCache.fbo && uvCache.fbo.isCusp !== needCuspUv) uvCache.valid = false;
 
-  if (!shut && canCacheUv && (uvCache.streak >= 1 || uvCache.bakedDomainSeq !== domainSeq) && !uvCache.valid && (!isUhp || meshYMax > 0)) {
+  const bakeCacheReady = !ctx.hasParallelCompile || (!!ctx.peekBakeDisplayUvP && !!ctx.peekDisplayCachedHP);
+  if (!shut && canCacheUv && !bakeCacheReady && typeof ctx.stageCorePending === 'function') {
+    ctx.stageCorePending('H');
+  }
+  if (!shut && canCacheUv && bakeCacheReady && (uvCache.streak >= 1 || uvCache.bakedDomainSeq !== domainSeq) && !uvCache.valid && (!isUhp || meshYMax > 0)) {
     if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== needCuspUv) {
       if (typeof ctx.acquireUvCacheFbo === 'function') {
         ctx.acquireUvCacheFbo(wPx, hPx, activeUvFmt, needCuspUv);
@@ -2308,9 +2317,12 @@ function renderHyperbolicShutterComposite(
   const curShutScale = ctx.curShutScale;
   const shutW = Math.max(64, Math.min(baseW, Math.round(wPx * curShutScale)));
   const shutH = Math.max(64, Math.min(baseH, Math.round(hPx * curShutScale)));
+  const flowProgReady = ctx.peekFlowFluidHP
+    ? ctx.peekFlowFluidHP
+    : (ctx.hasParallelCompile ? (typeof ctx.stageCorePending === 'function' && ctx.stageCorePending('H'), null) : ctx.ensureFlowFluidHP());
   const canFlowBlur = !!(
     shut && useFastShutter && flowX && flowTravelPx * shutOpen >= 0.35 * stepOpen
-    && ctx.ensureFlowFluidHP() && ctx.ensureShutFbos(baseW, baseH)
+    && flowProgReady && ctx.ensureShutFbos(baseW, baseH)
   );
   if (canFlowBlur) {
     const shutSharpFbo = ctx.shutSharpFbo;
@@ -2457,7 +2469,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const gl = ctx.gl;
   const currentDomain = ctx.currentDomain;
   const cuspGL = ctx.cuspGL;
-  const hasCusps = !!(cuspGL && cuspGL.count() > 0);
+  const hasCusps = !!(cuspGL && cuspGL.count() > 0 && (!cuspGL.isReady || cuspGL.isReady(true)));
   const DYE_RES = ctx.DYE_RES;
 
   const M = (picToDom && picToDom.M) || IDENTITY_MAT3;
@@ -2569,7 +2581,9 @@ export function finishTwoDRender(ctx, frame, out) {
       ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));
     }
   } else if (!movingHand && ctx.renderCount >= 3 && typeof ctx.stageOnePending === 'function') {
-    ctx.stageOnePending();
+    if (!ctx.stageOnePending() && ctx.hasParallelCompile && typeof ctx.warmCorePendingStep === 'function') {
+      ctx.warmCorePendingStep({ skipPso: true });
+    }
   }
   const filterName = useBilinear ? 'bilinear' : 'catmull';
   const effBloom = out.bloomActive ? bloomLevels : 0;

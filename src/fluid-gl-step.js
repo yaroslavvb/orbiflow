@@ -923,9 +923,12 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
   const useBatchSplat = !!flag('fluid.batchSplat');
   const useFuse = !!flag('fluid.fusePasses');
   const mode = ctx.modeOfDomain(currentDomain);
+  const velOnlySubstep = !!(stepOpts && stepOpts.velOnlySubstep);
   const hasCuspsOnDomain = mode === 0 && cuspCount > 0;
-  const cuspBypassed = !hasCuspsOnDomain || cuspCadence === 'off' || (cuspCadence === 'zoom' && !anyCuspZoomedState(cuspState, cuspCount));
-  const hasActiveCusps = hasCuspsOnDomain && !cuspBypassed;
+  const cuspReady = hasCuspsOnDomain && (!cuspGL.isReady || cuspGL.isReady(true));
+  const cuspBypassed = !cuspReady || cuspCadence === 'off' || (cuspCadence === 'zoom' && !anyCuspZoomedState(cuspState, cuspCount));
+  const hasActiveCusps = cuspReady && !cuspBypassed;
+  if (mode >= 0 && typeof ctx.mark2DFbosDirty === 'function') ctx.mark2DFbosDirty();
   const sliderActive = !!(stepOpts && stepOpts.sliderActive);
   const cuspPacing = hasActiveCusps
     ? buildCuspPacingState(cuspState, effDt2D, cuspCount, cuspCadence, highMotion, holdChildPde && ctx.dev.isPhone, !!ctx.lastViewH, sliderActive, ctx.dev.isTouch)
@@ -1166,61 +1169,69 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
       ctx.setLastWritten((typeof cuspGL.lastWrittenFbo === 'function' && cuspGL.lastWrittenFbo()) || dyeFbo.read.fbo, ctx.simIsFloat);
     }
     if (mode === 0 && hypZoomGL && hypZoomGL.isActive()) {
-      const lvH = ctx.lastViewH;
-      if (lvH && !lvH.synced) {
-        syncPendingChild(hypZoomGL, lvH, currentDomain, {
-          M: lvH.M, C: lvH.C, Cinv: lvH.Cinv, wantHalfR: lvH.wantHalfR, zoom: lvH.zoom, parentPpt: lvH.parentPhysPpt,
-          enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand,
-          parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES, simTime: ctx.simTime, dt: effDt2D,
-          forceFadeOut: !!lvH.forceFadeOut, dyeOnly,
-        }, pendingTransitions);
-      }
-      let cuspFullCov = false;
-      if (hasActiveCusps && anyCuspZoomedState(cuspState, cuspCount) && cuspState.visCov60) {
-        for (let ci = 0; ci < Math.min(4, cuspCount); ci++) {
-          if (cuspState.visCov60[ci] >= 0.95) { cuspFullCov = true; break; }
-        }
-      }
-      const hypMustStep = typeof hypZoomGL.needsStep === 'function' && hypZoomGL.needsStep();
-      const hypFadedOut = Number.isFinite(ctx.lastHypEffBlend)
-        && ctx.lastHypEffBlend < 0.03
-        && !playOrPaint
-        && (!!ctx.lastShut || mAlpha > 0.25);
-      hypChildHalfCadenceS.gpuHot = gpuHot;
-      hypChildHalfCadenceS.playOrPaint = playOrPaint;
-      hypChildHalfCadenceS.mAlpha = mAlpha;
-      hypChildHalfCadenceS.hypMustStep = hypMustStep;
-      hypChildHalfCadenceS.swipeSurrogateActive = swipeSurrogateActive;
-      hypChildHalfCadenceS.lastShut = ctx.lastShut;
-      hypChildHalfCadenceS.stepCount = ctx.stepCount;
-      const hypSkipHotStep = plan.hypChildHalfCadence(null, hypChildHalfCadenceS);
-      if ((hypFadedOut || hypSkipHotStep) && !forceStep) {
+      if (velOnlySubstep && !ctx.multiscale && ctx.isPowerVrD) {
         ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + effDt2D);
-      } else if (hypZoomGL.isActive() && !cuspFullCov) {
-        const hypStepDt = ctx.skippedHypChildDt > 0 ? Math.min(1 / 20, effDt2D + ctx.skippedHypChildDt) : effDt2D;
-        ctx.skippedHypChildDt = 0;
-        hypChildItersS.wallCount2D = wallCount2D;
-        hypChildItersS.gpuHot = gpuHot;
-        hypChildItersS.tabletTouch = tabletTouch;
-        hypChildItersS.cuspCount = cuspCount;
-        hypChildItersS.lastRenderChart = ctx.lastRenderChart;
-        hypChildItersS.childIters2D = childIters2D;
-        const { highWallH, hypIters } = plan.hypChildIters(ctx.dev, hypChildItersS, hypChildItersOut);
-        hypChildAdvectS.dyeOnly = dyeOnly;
-        hypChildAdvectS.highMotion = highMotion;
-        hypChildAdvectS.highWallH = highWallH;
-        hypChildAdvectS.tierNow = tierNow;
-        hypChildAdvectS.mAlpha = mAlpha;
-        hypChildAdvectS.childDyeAdvect = childDyeAdvect;
-        hypChildAdvectS.multiscale = ctx.multiscale;
-        hypChildAdvectS.lastShut = ctx.lastShut;
-        hypChildAdvectS.dyeRes = hypZoomGL.dyeRes;
-        stepTwoDChild(
-          ctx, hypZoomGL, hypStepDt,
-          plan.hypChildAdvect(ctx.dev, hypChildAdvectS),
-          hypIters,
-          dyeOnly, true, stepOpts?.stepClock,
-        );
+      } else {
+        const lvH = ctx.lastViewH;
+        if (lvH && !lvH.synced) {
+          syncPendingChild(hypZoomGL, lvH, currentDomain, {
+            M: lvH.M, C: lvH.C, Cinv: lvH.Cinv, wantHalfR: lvH.wantHalfR, zoom: lvH.zoom, parentPpt: lvH.parentPhysPpt,
+            enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand,
+            parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES, simTime: ctx.simTime, dt: effDt2D,
+            forceFadeOut: !!lvH.forceFadeOut, dyeOnly,
+          }, pendingTransitions);
+        }
+        let cuspFullCov = false;
+        if (hasActiveCusps && anyCuspZoomedState(cuspState, cuspCount) && cuspState.visCov60) {
+          for (let ci = 0; ci < Math.min(4, cuspCount); ci++) {
+            if (cuspState.visCov60[ci] >= 0.95) { cuspFullCov = true; break; }
+          }
+        }
+        const hypMustStep = typeof hypZoomGL.needsStep === 'function' && hypZoomGL.needsStep();
+        const hypFadedOut = Number.isFinite(ctx.lastHypEffBlend)
+          && ctx.lastHypEffBlend < 0.03
+          && !playOrPaint
+          && (!!ctx.lastShut || mAlpha > 0.25);
+        hypChildHalfCadenceS.gpuHot = gpuHot;
+        hypChildHalfCadenceS.playOrPaint = playOrPaint;
+        hypChildHalfCadenceS.mAlpha = mAlpha;
+        hypChildHalfCadenceS.hypMustStep = hypMustStep;
+        hypChildHalfCadenceS.swipeSurrogateActive = swipeSurrogateActive;
+        hypChildHalfCadenceS.lastShut = ctx.lastShut;
+        hypChildHalfCadenceS.stepCount = ctx.stepCount;
+        const hypSkipHotStep = plan.hypChildHalfCadence(null, hypChildHalfCadenceS)
+          || (gpuHot && ctx.devGl.isPhone && !!ctx.lastShut && (ctx.stepCount & 1) === 1);
+        if ((hypFadedOut || hypSkipHotStep) && !forceStep) {
+          ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + effDt2D);
+        } else if (hypZoomGL.isActive() && !cuspFullCov) {
+          const hypStepDt = ctx.skippedHypChildDt > 0 ? Math.min(1 / 20, effDt2D + ctx.skippedHypChildDt) : effDt2D;
+          ctx.skippedHypChildDt = 0;
+          hypChildItersS.wallCount2D = wallCount2D;
+          hypChildItersS.gpuHot = gpuHot;
+          hypChildItersS.tabletTouch = tabletTouch;
+          hypChildItersS.cuspCount = cuspCount;
+          hypChildItersS.lastRenderChart = ctx.lastRenderChart;
+          hypChildItersS.childIters2D = childIters2D;
+          const { highWallH, hypIters } = plan.hypChildIters(ctx.dev, hypChildItersS, hypChildItersOut);
+          hypChildAdvectS.dyeOnly = dyeOnly;
+          hypChildAdvectS.highMotion = highMotion;
+          hypChildAdvectS.highWallH = highWallH;
+          hypChildAdvectS.tierNow = tierNow;
+          hypChildAdvectS.mAlpha = mAlpha;
+          hypChildAdvectS.childDyeAdvect = childDyeAdvect;
+          hypChildAdvectS.multiscale = ctx.multiscale;
+          hypChildAdvectS.lastShut = ctx.lastShut;
+          hypChildAdvectS.dyeRes = hypZoomGL.dyeRes;
+          const hypAdvMode = (!ctx.multiscale && hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10))
+            ? 'semilag'
+            : plan.hypChildAdvect(ctx.dev, hypChildAdvectS);
+          stepTwoDChild(
+            ctx, hypZoomGL, hypStepDt,
+            hypAdvMode,
+            hypIters,
+            dyeOnly, true, stepOpts?.stepClock,
+          );
+        }
       }
     }
     if (mode === 1 && zoomGL && zoomGL.isActive()) {

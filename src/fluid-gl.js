@@ -439,7 +439,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   let simIsFloat = false;
   let domCx = 0, domCy = 0, domHx = 0.96, domHy = 0.96;
   let domainSeq = 0, rendersSinceDomain = 0;
-  let resources2DReady = false, rgba32fNearestCap = false, srgbFboCap = false;
+  let resources2DReady = false, fbosClean2D = false, rgba32fNearestCap = false, srgbFboCap = false;
   let glGpuClass = 'desktop_high', glMaxTextureSize = 0;
   let glRenderer = (opts && typeof opts.renderer === 'string') ? opts.renderer : '';
   const isPowerVrD = (r = glRenderer) => POWERVR_D_RE.test(r || '');
@@ -481,17 +481,20 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   });
 
   // (`when`: a program that only some pieces use is made at idle on those; on the others when it is first asked for)
-  // On touch devices leave the unbatched, unfused and legacy shutter
-  // programs to their explicit callers. The default path never draws with
-  // them. syncDye still warms because a domain change can preserve the ink.
-  const warmFallback = () => !isTouch;
+  // Leave the unbatched, unfused and legacy shutter programs to their explicit
+  // callers when their runtime flags (`fluid.batchSplat`, `fluid.fusePasses`,
+  // `fluid.fastShutter`) are enabled (`cw-13`). syncDye still warms because a
+  // domain change can preserve the ink.
+  const warmFallbackSplat = () => !isTouch && !flag('fluid.batchSplat');
+  const warmFallbackFuse = () => !isTouch && !flag('fluid.fusePasses');
+  const warmFallbackShutter = () => !isTouch && !flag('fluid.fastShutter');
   const LAZY_WARM_LIST = [
-    { key: 'splatVelP', when: warmFallback, spec: [QUAD_VS, SPLAT_VEL_FS, false], get: () => splatVelP, assign: (p) => { splatVelP = p; } },
-    { key: 'splatDyeP', when: warmFallback, spec: [QUAD_VS, SPLAT_DYE_FS, false], get: () => splatDyeP, assign: (p) => { splatDyeP = p; } },
+    { key: 'splatVelP', when: warmFallbackSplat, spec: [QUAD_VS, SPLAT_VEL_FS, false], get: () => splatVelP, assign: (p) => { splatVelP = p; } },
+    { key: 'splatDyeP', when: warmFallbackSplat, spec: [QUAD_VS, SPLAT_DYE_FS, false], get: () => splatDyeP, assign: (p) => { splatDyeP = p; } },
     { key: 'syncDyeP', spec: [QUAD_VS, SYNC_DYE_FS, false], get: () => syncDyeP, assign: (p) => { syncDyeP = p; } },
-    { key: 'clearP', when: warmFallback, spec: [QUAD_VS, CLEAR_PRESSURE_FS, false], get: () => clearP, assign: (p) => { clearP = p; } },
-    { key: 'seepDyeP', when: warmFallback, spec: [QUAD_VS, SEEP_DYE_FS, false], get: () => seepDyeP, assign: (p) => { seepDyeP = p; } },
-    { key: 'displayHP', when: warmFallback, spec: [DISPLAY_VS, DISPLAY_H_FS, { wall: true }], get: () => displayHP, assign: (p) => { displayHP = p; } },
+    { key: 'clearP', when: warmFallbackFuse, spec: [QUAD_VS, CLEAR_PRESSURE_FS, false], get: () => clearP, assign: (p) => { clearP = p; } },
+    { key: 'seepDyeP', when: warmFallbackFuse, spec: [QUAD_VS, SEEP_DYE_FS, false], get: () => seepDyeP, assign: (p) => { seepDyeP = p; } },
+    { key: 'displayHP', when: warmFallbackShutter, spec: [DISPLAY_VS, DISPLAY_H_FS, { wall: true }], get: () => displayHP, assign: (p) => { displayHP = p; } },
     { key: 'flowFluidHP', spec: [DISPLAY_VS, FLOW_FLUID_H_FS, false], get: () => flowFluidHP, assign: (p) => { flowFluidHP = p; } },
     { key: 'remapP', spec: [QUAD_VS, REMAP_FS, { wall: true }], get: () => remapP, assign: (p) => { remapP = p; } },
     holdEntry('flat', canHold),
@@ -582,7 +585,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     return !!it;
   }
 
-  function warmCorePendingStep() {
+  function warmCorePendingStep({ skipPso = false } = {}) {
     if (!gl || !ready || lost || !hasParallelCompile) return false;
     // Resting Jets still draws every frame. Give the current plane's
     // shutter priority, and spread the other geometry over idle frames
@@ -606,7 +609,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     if (bloomPass && typeof bloomPass.pollReady === 'function') {
       bloomPass.pollReady();
     }
-    if (linkedKey === 'remapP' || linkedKey === 'displayHFastP' || linkedKey === 'flowFluidHP' || linkedKey === 'displayEP' || linkedKey === 'flowPlaneFastP') {
+    if (!skipPso && (linkedKey === 'remapP' || linkedKey === 'displayHFastP' || linkedKey === 'flowFluidHP' || linkedKey === 'displayEP' || linkedKey === 'flowPlaneFastP')) {
       warmProgramPso(ctx, linkedKey);
     }
     return !!linkedKey;
@@ -790,6 +793,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     const { canKeep, oldRead, hit } = prepareGridPoolSwap(dyeGridPool, DYE_RES, res, bundle, dyeFbo, preserve);
     uvCache.valid = false;
     DYE_RES = res;
+    fbosClean2D = false;
     if (hit) {
       ({ dyeFbo, dyeTmpFbo, foldDyeFbo } = hit);
     } else {
@@ -819,6 +823,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       : null;
     const { canKeep, oldRead, hit } = prepareGridPoolSwap(simGridPool, SIM_RES, res, bundle, velFbo, preserve);
     SIM_RES = res;
+    fbosClean2D = false;
     if (hit) {
       ({ velFbo, pressureFbo, divFbo, curlFbo, foldSimFbo } = hit);
     } else {
@@ -941,12 +946,14 @@ export function createFluidGL(overlayCanvas, opts = {}) {
 
   function clearAllFbos() {
     dyeEpoch++;
-    if (!gl || !ready || !resources2DReady) return;
+    if (!gl || !ready || !resources2DReady || fbosClean2D) return;
     clearFboList([velFbo.read, velFbo.write, dyeFbo.read, dyeFbo.write, dyeTmpFbo, pressureFbo.read, pressureFbo.write, divFbo, curlFbo]);
+    fbosClean2D = true;
   }
 
   function resetTransientGlState({ clearResources = false } = {}) {
     if (clearResources) {
+      fbosClean2D = false;
       bakeFoldP = remapP = splatVelP = splatDyeP = batchSplatVelP = batchSplatDyeP = syncVelP = syncDyeP = null;
       curlP = vorticityP = divP = clearP = pressureP = gradSubP = advectVelP = advectDyeP = macCormackDyeP = seepDyeP = null;
       displayHP = displayHFastP = bakeDisplayUvP = displayCachedHP = displayEP = flowFluidHP = flowPlaneFastP = null;
@@ -1363,7 +1370,9 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     const hypChild = fluidPlan.hypZoomChild(ctx.devGl, { glMaxTextureSize }, {});
     const wantDeskHypRes = hypChild.wantDeskHypRes;
     const phoneUhp = !!(ctx.devGl.isPhone && lastRenderChart === 'uhp');
-    const phoneUhpRes = phoneUhp ? Math.min(1792, glMaxTextureSize >= 256 ? glMaxTextureSize : 1792) : 0;
+    const phoneUhpRes = phoneUhp
+      ? Math.min(isPowerVrD() ? 1536 : 1792, glMaxTextureSize >= 256 ? glMaxTextureSize : 1792)
+      : 0;
     const wantRes = phoneUhpRes || fluidPlan.zoomChildDyeRes(ctx.devGl, { desktopRes: wantDeskHypRes });
     if (hypZoomGL && ctx.devGl.isPhone && (hypZoomGL.dyeRes > 768) !== phoneUhp) {
       hypZoomGL.dispose();
@@ -1548,6 +1557,9 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     ctx.lastWrittenFbo = targetFbo;
     ctx.lastWrittenIsFloat = targetFbo !== null && simIsFloat;
+    if (targetFbo !== null && targetFbo !== (foldSimFbo && foldSimFbo.fbo) && targetFbo !== (foldDyeFbo && foldDyeFbo.fbo)) {
+      fbosClean2D = false;
+    }
     if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
   }
 
@@ -1693,6 +1705,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get dev() { return devView; }, get devGl() { return deviceView(devHead, glGpuClass); },
     get currentDomain() { return currentDomain; }, get domainSeq() { return domainSeq; },
     get renderCount() { return renderCount; }, get rendersSinceDomain() { return rendersSinceDomain; },
+    get isPowerVrD() { return isPowerVrD(); },
     get activeMovingTouch() { return activeMovingTouch; }, get gpuHot() { return gpuHot; },
     get curShutScale() { return curShutScale; }, set curShutScale(v) { curShutScale = v; }, get lastRenderChart() { return lastRenderChart; },
     get lastCanvasW() { return lastCanvasW; }, get lastCanvasH() { return lastCanvasH; },
@@ -1730,9 +1743,13 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get flowPlaneFastP() { return flowPlaneFastP; },
     get peekRemapP() { return remapP; },
     get peekDisplayHFastP() { return displayHFastP; },
+    get peekBakeDisplayUvP() { return bakeDisplayUvP; },
+    get peekDisplayCachedHP() { return displayCachedHP; },
     get peekFlowFluidHP() { return flowFluidHP; },
     get peekDisplayEP() { return displayEP; },
     get peekBloomSceneFbo() { return bloomPass && typeof bloomPass.sceneFbo === 'function' ? bloomPass.sceneFbo() : null; },
+    mark2DFbosDirty() { fbosClean2D = false; },
+    stageCorePending,
     setVp(w, h) { curVpW = w; curVpH = h; },
     syncViewport(w, h) { if (curVpW !== w || curVpH !== h) { gl.viewport(0, 0, w, h); curVpW = w; curVpH = h; } },
     setLastWritten(fbo, isFloat) { ctx.lastWrittenFbo = fbo; ctx.lastWrittenIsFloat = isFloat; },
