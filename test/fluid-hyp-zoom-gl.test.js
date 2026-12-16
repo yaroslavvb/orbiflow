@@ -892,3 +892,55 @@ test('a high-wall switch releases the spare, context loss forgets it without GL 
   assert.equal(deletes, 0);
   hz.dispose();
 });
+
+test('a panned disc keeps overlapping dye and velocity registered through a wall and fade', () => {
+  resetFlags();
+  const env = createMockWebGL2(), gl = env.gl;
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const tex = { attach: u => u };
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
+  const d = buildFluidDomain(makeModel(parseSignature('3333')));
+  const opts = { wantHalfR: .22, zoom: 12, parentPpt: 4, parentVelTex: tex, parentDyeTex: tex };
+  const draws = () => env.events.drawsByTag.get('HYP_ZOOM_SHIFT_INIT_FS');
+  assert.ok(hz.syncWindow(d, { ...opts, C: tx(1) }));
+  let anchor = 1, shifts = 0, blend = hz.blendWeight();
+  for (let i = 1; i <= 80; i++) {
+    const camera = .0007 * i, offset = 1 + .0006 * i;
+    const M = i >= 25 && i < 65 ? mul(d.walls[0].g, tx(camera)) : tx(camera);
+    const before = draws();
+    assert.ok(hz.syncWindow(d, { ...opts, M, C: tx(offset) }));
+    if (draws() > before) {
+      assert.equal(draws() - before, 2, 'one shift each for velocity and dye');
+      anchor = camera + offset;
+      shifts++;
+    }
+    const expected = tx(camera - anchor);
+    assert.ok(hz.childInvC().every((x, j) => Math.abs(x - expected[j]) < 1e-8), 'frame ' + i);
+    assert.ok(hz.blendWeight() >= blend, 'no reinitialization');
+    blend = hz.blendWeight();
+  }
+  assert.ok(shifts > 0 && shifts < 40);
+  assert.ok(hz.syncWindow(d, { M: tx(.059), forceFadeOut: true }));
+  assert.ok(hz.childInvC().every((x, j) => Math.abs(x - tx(.059 - anchor)[j]) < 1e-8));
+  hz.dispose();
+});
+
+test('a tablet returns to fine detail after stopping within the margin of a shifted disc', () => {
+  resetFlags();
+  const { gl } = createMockWebGL2();
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const tex = { attach: u => u };
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, tabletHigh: true });
+  const d = buildFluidDomain(makeModel(parseSignature('3333')));
+  const opts = { zoom: 8, parentPpt: 5, parentVelTex: tex, parentDyeTex: tex };
+  hz.syncWindow(d, { ...opts, C: tx(.5), wantHalfR: .6 });
+  hz.syncWindow(d, { ...opts, C: tx(.55), wantHalfR: .38 });
+  assert.ok(hz.halfR() < .5, 'shed a stale wider window after zoom');
+  const anchor = hz.childInvC();
+  hz.syncWindow(d, { ...opts, C: tx(.551), wantHalfR: .38 });
+  assert.ok(hz.childInvC().every((x, j) => Math.abs(x - anchor[j]) < 1e-9));
+  assert.equal(hz.dyeRes, 768);
+  for (let i = 0; i < 10; i++) hz.syncWindow(d, { ...opts, C: tx(.551), wantHalfR: .38 });
+  assert.equal(hz.dyeRes, 1024);
+  hz.dispose();
+});

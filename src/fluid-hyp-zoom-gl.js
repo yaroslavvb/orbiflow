@@ -550,6 +550,7 @@ export function createFluidHypZoomGL(
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.002 });
   let curHalfR = 0, curM = I3.slice(), curMDet = 1, curCinv = I3.slice();
   let lastCamera = I3;
+  let lastRequested = null;
   const mat3Scratch = new Float32Array(9);
   const splatQBuf = new Float32Array(48 * 3), splatVRBuf = new Float32Array(48 * 3);
   const splatQRBuf = new Float32Array(48 * 4), splatColBuf = new Float32Array(12 * 4), splatRngBuf = new Float32Array(12 * 2);
@@ -672,6 +673,7 @@ export function createFluidHypZoomGL(
 
   const baseMethods = methods(rt, () => {
     rt.releaseSpareDye();
+    lastRequested = null;
     projectedSize = 0; curHalfR = 0; curM = I3.slice(); curMDet = 1; curCinv = I3.slice();
   });
   return {
@@ -790,6 +792,7 @@ export function createFluidHypZoomGL(
           curCinv = hypMul(curCinv, findBestHypShift(lastCamera, baseM, cachedWalls, cachedWallCount));
           lastCamera = baseM.slice();
         }
+        lastRequested = null;
         stillFrames = 0;
         deepRest1024 = false;
         anchorDirty = true;
@@ -802,18 +805,23 @@ export function createFluidHypZoomGL(
       const nextM = childC === I3 ? baseM.slice() : hypMul(baseM, childC);
       const nextMDet = hypDet(nextM) < 0 ? -1 : 1;
       const wasActive = (sameDomain || sameFamily) && st.active;
-      // (whether the window may shrink in the half-plane without its hysteresis: hypWindowShrink of
-      // src/plan-fluid-parts.js)
-      syncS.isUhp = isUhp; syncS.wantHalfR = wantHalfR; syncS.curHalfR = curHalfR;
-      const resizedUhp = hypWindowShrink(dev, syncS);
-      const nextHalfR = snapHypSpan(wantHalfR, !resizedUhp && (sameDomain || sameFamily) ? curHalfR : 0);
+      // The visible crop can shrink much faster than the whole disc.
+      // Use the half-plane's two-step resize hysteresis for it too.
+      const shiftedDisc = !isUhp && !isBand && childC[8] > 1;
+      syncS.isUhp = isUhp || shiftedDisc; syncS.wantHalfR = wantHalfR; syncS.curHalfR = curHalfR;
+      const shrink = hypWindowShrink(dev, syncS);
+      const nextHalfR = snapHypSpan(wantHalfR, !shrink && (sameDomain || sameFamily) ? curHalfR : 0);
       if (st.domainKey !== domain.key) uploadDomainWalls(domain);
 
       const hasPrevFamily = (sameDomain || sameFamily) && curHalfR > 0;
       const shiftM = hasPrevFamily ? findBestHypShift(curM, nextM, cachedWalls, cachedWallCount) : I3.slice();
       const shiftDet = hypDet(shiftM) < 0 ? -1 : 1;
       const shiftEpsPre = Math.max(1e-4, 0.5 * (curHalfR || 0.5) / Math.max(64, DYE_RES));
-      const cameraStill = hasPrevFamily && sameDomain && Math.abs(nextHalfR - curHalfR) <= 1e-6 && maxAbsDiff3(shiftM, I3) <= shiftEpsPre;
+      // Small pans move the lookup but can leave curM behind permanently.
+      // Measure tablet rest against the last requested view in that case.
+      const cameraStill = hasPrevFamily && sameDomain && Math.abs(nextHalfR - curHalfR) <= 1e-6
+        && (maxAbsDiff3(shiftM, I3) <= shiftEpsPre || (lastRequested !== null && maxAbsDiff3(lastRequested, nextM) <= shiftEpsPre));
+      lastRequested = hypBase.isTabletHigh ? nextM : null;
       // (a tablet's deep rest, a rule with memory: hypZoomFrameNext of src/plan-fluid-parts.js)
       syncS.dyeOnly = dyeOnly; syncS.highWall = highWall; syncS.forceFadeOut = forceFadeOut; syncS.zoom = zoom;
       syncS.cameraStill = cameraStill; syncS.sameDomain = sameDomain; syncS.sameFamily = sameFamily;
@@ -839,12 +847,12 @@ export function createFluidHypZoomGL(
       const preserveFamily = (sameDomain || sameFamily) && !dyeResChanged;
       const coldInit = !preserveFamily || !(curHalfR > 0);
       const octaveChanged = preserveFamily && Math.abs(nextHalfR - curHalfR) > 1e-6;
-      // In the half-plane and band, let the lookup follow small camera
+      // In a moving window, let the lookup follow small camera
       // steps without filtering the whole dye grid on each step. The
       // shift is measured from the retained grid, including wall changes.
       // Recenter within a tenth of the soft border (0.085 of the texture).
       const shiftEps = Math.max(1e-4, 0.5 * curHalfR / Math.max(64, DYE_RES));
-      const keepGrid = (isUhp || isBand) && sameDomain && !coldInit && !octaveChanged
+      const keepGrid = (isUhp || isBand || shiftedDisc) && sameDomain && !coldInit && !octaveChanged
         && maxDiscTravel(shiftM) < 0.016 * curHalfR;
       const needReproject = !keepGrid && (coldInit || octaveChanged || maxAbsDiff3(shiftM, I3) > shiftEps);
       if (needReproject || !sameDomain) anchorDirty = true;

@@ -21931,3 +21931,28 @@ The hour ending 14:33 PT put ∗2223 Jets wheel motion on the M5 at 51 skipped p
 - Principle 8. A still-unmeasured canvas uses the existing pool's 64 × 64 shutter pair. The wait is bounded by the fence tracker's one-second expiry. Input during a cold load can still wait for the first usable frame.
 - Principle 10. Replay now shows shader preparation during the trace and the callbacks and script work around its longest gap. 143 focused unit tests passed. All 15 checks in five browser sections passed, including the first-drag allocation check. No full gate. No use on the immediately preceding build had reached the collector at the time of the check. A matched production comparison is pending.
 - Principle 11. **Waiting for his look** on the M5 at [3333 Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets). Try a fast zoom as soon as the jets appear, then let the wheel slow to a stop.
+
+## Wed 16 Dec 2026 · Fine fluid detail follows the visible disc · Hub #267
+
+> Why is the detailed simulation running offscreen? Shouldn't the high-resolution grid follow the part of the disc I'm actually looking at when I zoom in?
+> Follow recommendations to fix these bugs.
+
+**Cause.** In the recorded 3333 Jets view at 32× the centre of the disc was 13,068 CSS pixels above the viewport. The fine grid extended just 873 pixels from that point. It ran for 100 of 100 measured frames without contributing any visible dye. The original sharpness meter sampled the hidden centre too. The recorded M5 Chrome episode 28098 on `cddaec8` had 1 skip and 10 pops in 308 frames. Reproduce the gesture with `node tools/repro-episode.mjs 28098`. Its wheel bursts and pinch summaries overlap, so the comparisons below use the exact saved end view for sharpness.
+
+**Change.** The meter in `cc41574e` samples the visible crop. The planner now measures the visible circle including diagonal clips, moves the fine grid to the crop midpoint and sizes it using eight screen positions. Small moves shift the lookup within the grid's margin. Larger moves reuse overlapping dye and velocity and draw uncovered areas from the base simulation. A fully hidden disc no longer starts refinement. An existing grid fades out. The base grid handles the compressed edge and slivers where a float32 transform would lose precision. Device memory caps still apply.
+
+**Detail.** Physical pixels per dye sample in the saved view, using the same visible sampling positions for both columns and the observed WebGL window parameters. Smaller means finer. The second number is the larger of the midpoint and the 95th percentile. The previous build's own 1.36 reading was offscreen.
+
+| Projection | Base grid alone, midpoint / coarse region | With visible detail, midpoint / coarse region |
+| --- | --- | --- |
+| Poincaré | 3.30 / 5.21 | 0.80 / 1.96 |
+| Klein at the same zoom and pan | 20.95 / 25.86 | 4.69 / 6.72 |
+
+- Principle 0. Tested Poincaré and Klein across four zoom levels, all four edges, diagonal clips, panels and empty views. The change applies to prints using the hyperbolic fluid solver.
+- Principle 1. Reviewed 80 Chromium stills on the mini across five screen sizes and both themes, plus both 32× projections at Pixel 10 size. No overflow or browser errors. The phone layout still reports blur at 32×. No physical Pixels, iPads, M5 browser or Safari run.
+- Principle 3. All 15 browser checks passed in five sections. In 17 zoom comparisons against 72 sharp poses each, the error was 0.08–0.89% of white.
+- Principle 4. The observer measures the same visible crop used to place detail. In both the recorded crop and a wide 8× diagonal crop, no sampled point became coarser. Klein still stretches the tangential direction near the rim.
+- Principle 7. Verified registration through a wall change, movement within the margin, reprojection, fade and a tablet's return to full resolution. No changes to input or saved views.
+- Principle 8. In one 100-frame mini Chrome run at the saved end view, the final 90 GPU samples had median times of 13.45 ms before and 11.00 ms after. Their 95th percentiles were 15.5 ms and 14.9 ms. The partial gesture replay had 96 then 89 skips in 316 frames, 3 pops in each, and 16 then 13 frames at risk of ghosting. This sample cannot establish a speedup on the M5.
+- Principle 10. 130 focused tests passed. Automated browsers could not send telemetry. A matched live M5 comparison still needs a visit to the new build.
+- Principle 11. **Waiting for his look** on M5 Chrome at [3333 Jets at 32×](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.8528020161_1.4653188662_1.4928847631&z=32&pan=-2.0629606_-30.9941748) and [the same crop in Klein](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.8528020161_1.4653188662_1.4928847631&z=32&pan=-2.0629606_-30.9941748&chart=klein).

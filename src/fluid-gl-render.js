@@ -2036,11 +2036,14 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   // Opening one from rest here is costly on a fast wheel pan.
   if (fineJets && hypWasActive) sWant.stayPptH = Math.min(stayPptH, 1.35);
   const { syncEnterPptH, syncExitPptH, wantHypEnter, wantHypStay } = plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
+  // Zoom alone can request refinement even when the whole disc is
+  // outside the viewport. Let any previous texture fade in its own frame.
+  const visible = hypPlan.visible !== false;
   let hypChildOn = false;
   const hStep = stepChildLifecycle(
     ctx, 'lastViewH', existingHypZoom, ctx.ensureHypZoomGL,
-    wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay), hypFlagOn,
-    lowTierH, tierR, activePlayOrPaintH, shut, zooming, activeMovingTouch || !!frame.movingTouch,
+    visible && (wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay)), hypFlagOn,
+    lowTierH, tierR, activePlayOrPaintH, shut, zooming, activeMovingTouch || !!frame.movingTouch, visible,
   );
   if (hStep === 'deferred') {
     const hzgCur = ctx.hypZoomGL;

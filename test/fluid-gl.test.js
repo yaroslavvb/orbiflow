@@ -2231,6 +2231,37 @@ test('movingTouch adaptive Jets mode scales shutScale to 0.75 and cuspCadence to
   }
 });
 
+test('offscreen discs skip refinement, a visible pan opens it and a complete miss lets it fade', () => {
+  for (const chart of ['disc', 'klein']) {
+    const env = createMockWebGL2Env();
+    try {
+      resetFlags();
+      const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' });
+      f.setVisible(true);
+      const m = makeModel(parseSignature('3333')), d = buildFluidDomain(m);
+      f.setDomain(d, { preserve: false, burst: false, chart });
+      const { viewport: { width: W, height: H }, dpr } = pick('laptop')[0];
+      const Rpx = 8 * .47 * Math.min(W,H);
+      const view = { W, H, dpr, chart, zoom: 8, Rpx, picToDom: picToDomMatrix(m,d), dark: true };
+      const draw = (cx,cy,n) => {
+        for (let i = 0; i < n; i++) {
+          f.step(1 / 60);
+          f.render({ ...view, cx, cy });
+        }
+        return f.stats().hypZoomActive;
+      };
+      assert.equal(draw(-.8*Rpx,-.8*Rpx,16), false, chart);
+      assert.equal(draw(-.5*Rpx,H/2,70), true, chart);
+      assert.ok(f.getFidelityMetrics().regionPpt.center > 0);
+      assert.equal(draw(-2*Rpx,H/2,150), false, chart);
+      assert.equal(draw(W/2,H/2,16), true, chart);
+    } finally {
+      resetFlags();
+      env.restore();
+    }
+  }
+});
+
 test('zoom children lay fresh ink once while narrow jets still move on every solver substep', () => {
   const shaders = [FLUID_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS];
   const { viewport: { width: W, height: H }, dpr } = pick('pixel-10')[0];

@@ -2,7 +2,7 @@
 // viewport pixels-per-texel (PPT) sampling across all H/S/E charts, child-zoom framing,
 // and brush normalization.
 
-import { chartGeom, unproject as unprojectHyp, bandPoint, BAND_ID } from './chart.js';
+import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint, BAND_ID } from './chart.js';
 import { sphereChartGeom, sphereScaleAt, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import {
   euclidChartGeom,
@@ -10,7 +10,7 @@ import {
   unprojectEuclid,
   euclidScaleAt,
 } from './euclid-chart.js';
-import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toDisc as hypToDisc } from './hyp.js';
+import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { apply3, dot3, norm3, transpose3 } from './gl-math.js';
 
@@ -116,6 +116,63 @@ function blendWithChildPpt(parentPpt, childPpt, blendWeight) {
   return parentPpt + (target - parentPpt) * w;
 }
 
+// Axis bounds of the visible part of the disc. At a diagonal crop the
+// nearest point on the other axis limits the chord. Intersecting the
+// bounding square alone can put its midpoint outside the circle.
+function visibleDisc(G, W, H) {
+  const { cx, cy, Rpx } = G;
+  const dx = Math.max(0, -cx, cx - W), dy = Math.max(0, -cy, cy - H);
+  const r2 = .9995 * Rpx * Rpx;
+  if (dx * dx + dy * dy >= r2) return null;
+  const rx = Math.sqrt(r2 - dy * dy), ry = Math.sqrt(r2 - dx * dx);
+  return {
+    left: Math.max(0, cx - rx), right: Math.min(W, cx + rx),
+    top: Math.max(0, cy - ry), bottom: Math.min(H, cy + ry),
+  };
+}
+
+function discWindow(g, W, H) {
+  const crop = visibleDisc(g, W, H);
+  const klein = g.chartId === 2;
+  const scale = (klein ? 2 : 1) * g.Rpx;
+  const x = crop && (crop.left + crop.right) / 2;
+  const y = crop && (crop.top + crop.bottom) / 2;
+  const center = crop && unprojectHyp(g, x, y);
+  // A vanishing sliver can require subtracting two enormous, nearly
+  // equal float32 coordinates in the shader. Leave it to the parent.
+  if (!center || center.p[2] > 64) {
+    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: .92, vCenter: 1, discPxScale: scale, visible: false };
+  }
+  const k = Math.min(klein ? .96 : .92, .52 * Math.max(W, H) / Math.max(10, g.Rpx));
+  const centered = Math.max(.015, klein ? k / (1 + Math.sqrt(1 - k * k)) : k);
+  if (Math.abs(x - g.cx) + Math.abs(y - g.cy) < 1e-7) {
+    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: centered, vCenter: 1, discPxScale: scale };
+  }
+  const Cinv = toOrigin(center.p);
+  const discPxScale = 2 * scaleMax(g, center.p);
+  // Measure in screen pixels first. A single radial scale misses the
+  // large difference between radial and tangential stretch in Klein.
+  // The shader is fully opaque to .822 of the half-span. Reserve room
+  // for the span quantizer and for small pans on the retained texture.
+  let extent = 0;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    if (!i && !j) continue;
+    const q = unprojectHyp(g, x + .41 * i * (crop.right - crop.left), y + .41 * j * (crop.bottom - crop.top));
+    if (!q) continue;
+    const [u, v] = hypToDisc(apply3(Cinv, q.p));
+    // Compressed pixels at the horizon need less detail. Let their
+    // influence fall continuously to zero as they leave the picture.
+    const weight = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale);
+    extent = Math.max(extent, weight * Math.max(Math.abs(u), Math.abs(v)));
+  }
+  // Keep at least the centered framing until the rim compresses it.
+  // There a .625 half-span keeps the snapped square's corners inside
+  // the local unit disc. The parent fills the surrounding fine repeats.
+  const cap = Math.max(.625, .92 * discPxScale / scale);
+  const wantHalfR = Math.min(cap, Math.max(centered, extent / .78));
+  return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1, discPxScale };
+}
+
 /**
  * Compute optimal child frame (C, Cinv in SO+(2,1)) and Poincaré-disc half-extent `wantHalfR`
  * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`) so UHP biases onto the upper visible region
@@ -197,11 +254,7 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
     return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: Math.max(0.015, Math.min(0.92, 1.05 * Math.max(along, up))), vCenter: 1, discPxScale: 2 * g.S };
   }
 
-  if (g.chartId === 2 || g.chartId === 0) {
-    const kMax = Math.max(Math.min(g.chartId === 2 ? 0.96 : 0.92, (0.52 * W) / Math.max(10, g.Rpx)), Math.min(g.chartId === 2 ? 0.96 : 0.92, (0.52 * H) / Math.max(10, g.Rpx)));
-    const want = g.chartId === 2 ? kMax / (1 + Math.sqrt(Math.max(1e-4, 1 - kMax * kMax))) : kMax;
-    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: Math.max(0.015, Math.min(0.92, want)), vCenter: 1, discPxScale: (g.chartId === 2 ? 2 : 1) * g.Rpx };
-  }
+  return discWindow(g, W, H);
 }
 
 // view maps world to screen. Both the parent and zoom shaders sample
@@ -599,9 +652,9 @@ export function computeViewportPptGrid(domain, chart, opts = {}) {
   // A deep zoom about a pointer can leave every sample of the full disc
   // outside the picture. Measure the visible crop in screen coordinates,
   // up to the shader's radial clamp. Never substitute the hidden origin.
-  const left = Math.max(0, G.cx - G.Rpx), right = Math.min(W, G.cx + G.Rpx);
-  const top = Math.max(0, G.cy - G.Rpx), bottom = Math.min(H, G.cy + G.Rpx);
-  if (clipped && (right <= left || bottom <= top)) return { centerPpt: 0, worstPpt: 0, samples };
+  const crop = clipped ? visibleDisc(G, W, H) : null;
+  if (clipped && !crop) return { centerPpt: 0, worstPpt: 0, samples };
+  const { left, right, top, bottom } = crop || {};
   const centerX = clipped ? (left + right) / 2 : G.cx;
   const centerY = clipped ? (top + bottom) / 2 : G.chartId === 1 ? G.y0 - G.S : G.cy;
   const rawCenter = sampleHyperbolicPptAt(centerX, centerY, G, M, walls, maxFoldSteps, texDisc, hypChild, flow);
