@@ -280,5 +280,6 @@ export const FILES = [
   'fluid/safari-532-and-riemann-632-smooth.mjs',
   'motion/play-dialog-polish.mjs',
   'ui/ipad-safari-boot.mjs',
+  'fluid/first-swipe-generator-overlay.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

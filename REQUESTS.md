@@ -21980,3 +21980,15 @@ The identical swipe rendered correctly in the 14:30 build cddaec8 and failed in 
 - Principle 8. Warm-up uses two small scratch textures once per initialization and frees them. No per-frame GPU allocation or readback added. No physical-device timing comparison.
 - Principle 10. 29 focused tests passed. 42 of 46 browser checks passed. An isolated clean 5654d25a reproduced all four remaining failures with identical details (oo∗∗ tier image difference, 3333 marks and hit testing, phone toolbar). Its additional oo∗∗ plain-screen failure went from 0.001 to 1 sample per CSS pixel here. Compared against a temporary baseline only. Live follow-up needs a new iPad visit. No full gate, physical iPads, phones or Safari app tested.
 - Principle 11. **Waiting for his look** on iPad Safari at [222∞ Jets with generator marks](https://yaroslavvb.github.io/orbiflow/#k=222i&p=01a.a23&c=1.76275_0_0&print=jets&marks=1&v=1_-3.0759253525_0.2764607866_3.089217581).
+
+### Wed 16 Dec 2026 · Follow-up to n-1216-164701-1 · First-swipe regression
+
+> This fix, thanks. Make sure there's a test to prevent this kind of regression in the future.
+
+Added `tools/check/fluid/first-swipe-generator-overlay.mjs` to the browser suite that runs in `npm run gate`. Run it alone with `node tools/ratchet.mjs --filter "the first swipe keeps Jets"`.
+
+- Principle 0. Each case starts from a fresh marked Jets page. The two cases cover a cusp (222∞) and ordinary cone points (3333). Resizing or switching surfaces before swiping could hide the failure.
+- Principle 3. Drove a 14-frame touch stroke with the existing stepped clock. Required active generator exposure on multiple frames.
+- Principle 4. Required full device resolution at tier 0. Both fixed views held two samples per CSS pixel throughout the swipe.
+- Principle 10. Checked actual transparency in a 256×256 center patch before the browser clears the overlay. The peak mean opacity was 99.6% and 86.1% on 0bb47a6, then 0.33% and 0.41% on 745026b. Suppressing the draw calls in a scratch copy also failed both image checks, even though resolution stayed correct.
+- Principle 11. All six focused browser checks and both existing regression units passed on the mini. The browser used Chromium at iPad Safari dimensions. No physical device, full suite or new deployment for this test-only change.
