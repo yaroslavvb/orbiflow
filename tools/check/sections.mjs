@@ -283,5 +283,6 @@ export const FILES = [
   'fluid/first-swipe-generator-overlay.mjs',
   'fluid/paused-jets-redraw.mjs',
   'motion/mirror-play-no-drift.mjs',
+  'fluid/shock-filter-paused-zoom.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

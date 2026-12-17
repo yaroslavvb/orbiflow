@@ -1052,7 +1052,10 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
       gl.uniform1i(u.uCurl, ctx.curlFbo.attach(1));
       bindFuseFold(gl, u, 'uFoldSim', ctx.foldSimFbo, 2, useFuse);
       gl.uniform1f(u.uCurlStrength, vt2D.curl);
-      if (u.uVelSmooth != null) gl.uniform1f(u.uVelSmooth, vt2D.velSmooth);
+      const effVelSmooth = vt2D.velSmooth > 1e-4
+        ? Math.min(0.25, 1 - Math.pow(1 - Math.min(0.25, vt2D.velSmooth), effDt2D * 60.0))
+        : 0;
+      if (u.uVelSmooth != null) gl.uniform1f(u.uVelSmooth, effVelSmooth);
       gl.uniform1f(u.uDt, effDt2D);
       blitSwap(ctx, velFbo, SIM_RES);
       if (!useFuse) runSyncVel(ctx);

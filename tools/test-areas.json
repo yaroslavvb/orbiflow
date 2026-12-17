@@ -117,6 +117,7 @@
     "src/fluid-shaders-common.js": "fluid",
     "src/fluid-shaders-display.js": "fluid",
     "src/fluid-shaders-sim.js": "fluid",
+    "src/fluid-shock-gl.js": "fluid",
     "src/fluid-sparks-gl.js": "fluid",
     "src/fluid-sphere-gl.js": "fluid",
     "src/fluid-sphere-shaders.js": "fluid",

@@ -1247,6 +1247,8 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     lastWrittenFbo: () => lastFbo,
     velTex: () => (ensureSimEntry(SIM_RES).velCube.read.tex),
     dyeTex: () => (dyeCube && dyeCube.read ? dyeCube.read.tex : null),
+    peirceLutTex: () => (peirceLut ? peirceLut.tex : null),
+    usePeirceLut: () => (peirceLut ? peirceLut.useLut() : 0),
     warmStep: (budget) => (shadersReady ? warmIdleStep(budget) : false),
     isTentReady: () => !!(tentPass1P && tentPass2P && tentTmpFbo),
     setPerf(p) { perfHooks = p || null; },

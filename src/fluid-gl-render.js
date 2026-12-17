@@ -42,6 +42,7 @@ import { apply3 } from './gl-math.js';
 // (the decisions by device and level of these passes: each lever is the run of lines that stood where it is called,
 //  word for word, and its facts are gathered into a record of its own below, filled before each call)
 import * as plan from './plan-fluid-render.js';
+import { computeShockPlan } from './fluid-shock-gl.js';
 import { planeStood, sheetTurn, turnAbout, sheetMargin, sheetZMin, sheetSpanRim, sheetReach, sheetLayout, sheetShutterTaps, SHEET_MAX_TURN, SHEET_MIN_RADIUS_PX } from './riemann-sheet.js';
 import { readMaxTexSize } from './device-profile.js';
 
@@ -649,12 +650,43 @@ function fadeOutChildWindow(ctx, child, domain, syncOpts) {
   return active;
 }
 
-function beginTwoDBloomScene(ctx, frame, out, clearNoBloom) {
+function planShockForFrame(ctx, frame, ppt) {
+  return computeShockPlan({
+    ppt,
+    paused: !!frame.args?.paused,
+    overlay: !!frame.overlay,
+    shut: !!frame.shut,
+    shutOpen: frame.shutOpen,
+    motionAlpha: frame.mAlphaR,
+    tier: frame.tierR,
+    isPhone: !!ctx.dev.isPhone,
+    flagOn: !!flag('fluid.shockFilter'),
+    zooming: !!frame.zooming,
+    movingTouch: !!(ctx.activeMovingTouch || frame.movingTouch),
+  });
+}
+
+function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt = 1) {
   const { wPx, hPx, bloomLevels } = frame;
   const gl = ctx.gl;
+  const shockPlan = planShockForFrame(ctx, frame, shockPpt);
+  out.shockPlan = shockPlan;
+  out.shockPassRef = shockPlan.active ? ctx.ensureShockPass() : null;
   out.bloomPassRef = (bloomLevels > 0 && flag('fluid.bloom')) ? ctx.ensureBloomPass() : null;
-  out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx));
-  if (!out.bloomActive) {
+  out.shockActive = false;
+  out.bloomActive = false;
+  if (shockPlan.active && out.shockPassRef) {
+    if (out.bloomPassRef) {
+      out.bloomActive = !!out.bloomPassRef.ensureTargets(wPx, hPx);
+    }
+    out.shockActive = !!out.shockPassRef.beginScene(wPx, hPx, { forceSync: !!frame.args?.paused });
+    if (!out.shockActive) {
+      out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx));
+    }
+  } else {
+    out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx));
+  }
+  if (!out.shockActive && !out.bloomActive) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ctx.syncViewport(wPx, hPx);
     if (clearNoBloom) {
@@ -1034,6 +1066,8 @@ export function renderSphericalBranch(ctx, frame) {
   const simTime = ctx.simTime;
 
   ctx.lastSceneTex = null;
+  ctx.shockActive = false;
+  ctx.shockStrength = 0;
   const sg = ctx.ensureSphereGL();
   if (!sg || (typeof sg.isReady === 'function' && !sg.isReady())) return false;
   const fitW = frame.args && frame.args.fitW ? frame.args.fitW : W;
@@ -1100,13 +1134,37 @@ export function renderSphericalBranch(ctx, frame) {
     sg.warmStep(ctx.hasParallelCompile && !ctx.dev.isPhone ? 2 : 1);
   }
 
-  const bp = (bloomLevels > 0 && flag('fluid.bloom')) ? ctx.ensureBloomPass() : null;
-  const bloomActive = !!(bp && bp.beginScene(wPx, hPx));
-  const targetFbo = bloomActive ? bp.sceneFbo() : null;
   const sphereZoomGL = ctx.sphereZoomGL;
   const sphereBlendEff = (sphereZoomGL && sphereZoomGL.isActive())
     ? (typeof sphereZoomGL.effectiveBlendWeight === 'function' ? sphereZoomGL.effectiveBlendWeight() : sphereZoomGL.blendWeight())
     : 0;
+  const preGridS = (sphereChildOn && sphereZoomGL && sphereZoomGL.isActive() && isChildActiveNow(prevRenderInfo.childActive, sphereBlendEff))
+    ? computeViewportPptGrid(currentDomain, chart, {
+        ...pptGridOptsS,
+        sphereChild: {
+          active: true,
+          B: (typeof sphereZoomGL.basis === 'function' ? sphereZoomGL.basis() : null) || (ctx.lastViewS ? ctx.lastViewS.B : spPlan.B),
+          halfR: sphereZoomGL.halfR(),
+          dyeRes: sphereZoomGL.dyeRes,
+          blendWeight: sphereBlendEff,
+        },
+      })
+    : parentGridS;
+  const shockPlanS = planShockForFrame(ctx, frame, preGridS.centerPpt);
+  const sp = shockPlanS.active ? ctx.ensureShockPass() : null;
+  const bp = (bloomLevels > 0 && flag('fluid.bloom')) ? ctx.ensureBloomPass() : null;
+  let bloomActive = false;
+  let shockActive = false;
+  if (shockPlanS.active && sp) {
+    if (bp) bloomActive = !!bp.ensureTargets(wPx, hPx);
+    shockActive = !!sp.beginScene(wPx, hPx, { forceSync: !!frame.args?.paused });
+    if (!shockActive) {
+      bloomActive = !!(bp && bp.beginScene(wPx, hPx));
+    }
+  } else {
+    bloomActive = !!(bp && bp.beginScene(wPx, hPx));
+  }
+  const targetFbo = shockActive ? sp.sceneFbo() : (bloomActive ? bp.sceneFbo() : null);
   // (the window's isActive() is asked wherever there is a window: it reads the window's state and does nothing else)
   const sParent = sphereParentUnderChildS;
   sParent.sphereChildOn = sphereChildOn; sParent.sphereZoomGL = !!sphereZoomGL; sParent.sphereZoomActive = !!sphereZoomGL && sphereZoomGL.isActive();
@@ -1177,10 +1235,47 @@ export function renderSphericalBranch(ctx, frame) {
       ctx.lastFlowTaps = { ...ctx.lastFlowTaps, sharpChild: sphereComposited ? Math.max(0, Math.min(1, Number(wChild) || 0)) : 0 };
     }
   }
-  if (ok && bloomActive) {
-    bp.endAndComposite({ dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine, fast: isFastBloom(ctx, frame, sphereChildOn) });
-    ctx.lastSceneTex = bp.sceneTex();
+  let shockTexS = null;
+  if (ok && shockActive && sp) {
+    const V = (picToDom && picToDom.view) || IDENTITY_MAT3;
+    const Vt = [V[0], V[3], V[6], V[1], V[4], V[7], V[2], V[5], V[8]];
+    sp.renderVelocityS({
+      velCubeTex: typeof sg.velTex === 'function' ? sg.velTex() : null,
+      peirceLutTex: typeof sg.peirceLutTex === 'function' ? sg.peirceLutTex() : null,
+      usePeirceLut: typeof sg.usePeirceLut === 'function' ? sg.usePeirceLut() : 0,
+      peircePan: [Gs.ox, Gs.oy],
+      sphereChart: Gs.chartId,
+      sphereScale: Gs.S,
+      center: [cx, cy],
+      rpx: Rpx,
+      dpr: curDpr,
+      size: [W, H],
+      picToDom: Vt,
+      forceSync: !!frame.args?.paused,
+    });
+    shockTexS = sp.apply({
+      wPx,
+      hPx,
+      strength: shockPlanS.strength,
+      iters: shockPlanS.iters,
+      maxRadius: shockPlanS.maxRadius,
+      tensorScale: shockPlanS.tensorScale,
+      targetFbo: bloomActive ? undefined : null,
+    });
+    ctx.setVp(0, 0);
   }
+  if (ok && bloomActive) {
+    bp.endAndComposite({
+      dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine,
+      fast: isFastBloom(ctx, frame, sphereChildOn),
+      ...(shockTexS ? { sceneTex: shockTexS } : null),
+    });
+    ctx.lastSceneTex = shockTexS || bp.sceneTex();
+  } else if (ok && shockTexS) {
+    ctx.lastSceneTex = shockTexS;
+  }
+  ctx.shockActive = !!(ok && shockActive && shockTexS);
+  ctx.shockStrength = ctx.shockActive ? shockPlanS.strength : 0;
   if (ok && !shut && !zooming && !activeMovingTouch && renderCount >= 2 && typeof sg.warmStep === 'function' && typeof sg.isTentReady === 'function' && !sg.isTentReady()) {
     sg.warmStep(ctx.hasParallelCompile && !ctx.dev.isPhone ? 2 : 1);
   }
@@ -1399,7 +1494,16 @@ export function renderEuclideanBranch(ctx, frame, out) {
     const rc = ctx.zoomGL.rect();
     zoomChildOn = eMax < 0.85 * rc.span && Math.abs(rc.originY + 0.5 * rc.span) + currentDomain.stripHalf <= 0.425 * rc.span;
   }
-  beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== 0 || frame.overlay));
+  const zoomGL = ctx.zoomGL;
+  const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
+  const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(prevRenderInfo.childActive, eChildBlendRaw));
+  const fidelityGridE = eChildActive
+    ? computeViewportPptGrid(currentDomain, chart, {
+        ...pptGridOptsE,
+        euclidChild: { active: true, ...zoomGL.rect(), dyeRes: zoomGL.dyeRes, blendWeight: zoomGL.blendWeight() },
+      })
+    : parentGridE;
+  beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== 0 || frame.overlay), fidelityGridE.centerPpt);
 
   const invE = currentDomain.inv;
   const invPxX = W / wPx;
@@ -1416,7 +1520,25 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const bt = invE[2] * Vi[2] + invE[3] * Vi[5];
   const skipSymFold = !!(flag('fluid.fusePasses') && !currentDomain.frieze);
   const displayEP = ctx.displayEP;
-  const mainOutFbo = out.bloomActive ? out.bloomPassRef.sceneFbo().fbo : null;
+  const mainOutFbo = out.shockActive ? out.shockPassRef.sceneFbo().fbo : (out.bloomActive ? out.bloomPassRef.sceneFbo().fbo : null);
+  if (out.shockActive && out.shockPassRef) {
+    out.shockVelFn = () => out.shockPassRef.renderVelocityE({
+      velTex: ctx.velFbo?.read?.tex || null,
+      center: [Ge ? Ge.cx : cx, Ge ? Ge.cy : cy],
+      size: [W, H],
+      scaleE,
+      vi0: [Vi[0], Vi[1], Vi[2]],
+      vi1: [Vi[3], Vi[4], Vi[5]],
+      inv: currentDomain.inv,
+      frieze: currentDomain.frieze,
+      stripHalf: currentDomain.stripHalf || 0,
+      rpx: Ge ? Ge.Rpx : Rpx,
+      euclidChart: euclidChartId,
+      euclidParam: euclidChartId === 1 ? [Ge.projR, 0, 0, 0] : euclidChartId === 2 ? [Ge.stereoR, 0, 0, 0] : euclidChartId === 3 ? [Ge.ringKappa, Ge.ringMid, 0, 0] : [0, 0, 0, 0],
+      riemannT: (Ge && Ge.riemannView) || defaultRiemannView(subtypeE || 'wallpaper'),
+      forceSync: !!frame.args?.paused,
+    });
+  }
 
   let canFlowBlurE = false;
   let flowXE = null;
@@ -1920,15 +2042,6 @@ export function renderEuclideanBranch(ctx, frame, out) {
   } finally {
     if (didMipE) setMipFilter(gl, shownDyeObjE, false);
   }
-  const zoomGL = ctx.zoomGL;
-  const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
-  const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(prevRenderInfo.childActive, eChildBlendRaw));
-  const fidelityGridE = eChildActive
-    ? computeViewportPptGrid(currentDomain, chart, {
-        ...pptGridOptsE,
-        euclidChild: { active: true, ...zoomGL.rect(), dyeRes: zoomGL.dyeRes, blendWeight: zoomGL.blendWeight() },
-      })
-    : parentGridE;
   setFidelityOut(out, fidelityGridE, parentGridE, eChildActive, eChildActive ? zoomGL.rect().span : 0, W, H);
 }
 
@@ -2509,8 +2622,43 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const { showCusps, needCuspUv, canCacheUv } = maybeBakeStaticDisplayUv(
     ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts, isUhp, hasCusps,
   );
-  beginTwoDBloomScene(ctx, frame, out, true);
-  const mainOutFbo = out.bloomActive ? out.bloomPassRef.sceneFbo().fbo : null;
+  const hypZoomGLPre = ctx.hypZoomGL;
+  const hPreBlend = (hypChildOn && hypZoomGLPre && hypZoomGLPre.isActive())
+    ? (Number.isFinite(ctx.lastHypEffBlend) && ctx.lastHypEffBlend > 0 ? ctx.lastHypEffBlend : hypZoomGLPre.blendWeight())
+    : 0;
+  const hPreActive = !!(hypChildOn && hypZoomGLPre && hypZoomGLPre.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, hPreBlend));
+  const preGridH = hPreActive
+    ? computeViewportPptGrid(currentDomain, chart, {
+        W, H, zoom, uhpAngle, G, dpr: curDpr, dyeRes: DYE_RES, simRes: ctx.SIM_RES, M, maxFoldSteps: ctx.MAX_FOLD_STEPS,
+        hypChild: {
+          active: true, halfR: hypZoomGLPre.halfR(), dyeRes: hypZoomGLPre.dyeRes, simRes: hypZoomGLPre.simRes, blendWeight: hPreBlend,
+          invC: typeof hypZoomGLPre.childInvC === 'function' ? hypZoomGLPre.childInvC() : hypPlan.Cinv,
+        },
+      })
+    : parentGridH;
+  beginTwoDBloomScene(ctx, frame, out, true, preGridH.centerPpt);
+  const mainOutFbo = out.shockActive ? out.shockPassRef.sceneFbo().fbo : (out.bloomActive ? out.bloomPassRef.sceneFbo().fbo : null);
+  if (out.shockActive && out.shockPassRef) {
+    out.shockVelFn = () => {
+      if (ctx.wallUbo) gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, ctx.wallUbo);
+      out.shockPassRef.renderVelocityH({
+        velTex: ctx.velFbo?.read?.tex || null,
+        chartId: G.chartId,
+        uhp: [G.y0, G.S, G.cosA, G.sinA],
+        center: [cx, cy],
+        rpx: Rpx,
+        size: [W, H],
+        picToDom: M,
+        uhpPeriod: frame.uhpPeriod || 0,
+        wallCount,
+        maxFoldSteps: ctx.MAX_FOLD_STEPS,
+        inradiusCosh: ctx.inradiusCosh,
+        domCenter: [ctx.domCx, ctx.domCy],
+        domHalf: [ctx.domHx, ctx.domHy],
+        forceSync: !!frame.args?.paused,
+      });
+    };
+  }
 
   const uvCache = ctx.uvCache;
   frame.uhpPeriod = null;
@@ -2581,11 +2729,33 @@ export function finishTwoDRender(ctx, frame, out) {
   const { wPx, hPx, dark, useBilinear, kindNow, zooming, resized2D, shut, bloomLevels, mAlphaR, tierR } = frame;
   const gl = ctx.gl;
 
-  if (out.bloomActive && out.bloomPassRef) {
-    out.bloomPassRef.endAndComposite({ dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine, fast: isFastBloom(ctx, frame, out.fidelityChildActive) });
+  let shockTex = null;
+  if (out.shockActive && out.shockPassRef && out.shockPlan) {
+    if (typeof out.shockVelFn === 'function') out.shockVelFn();
+    shockTex = out.shockPassRef.apply({
+      wPx,
+      hPx,
+      strength: out.shockPlan.strength,
+      iters: out.shockPlan.iters,
+      maxRadius: out.shockPlan.maxRadius,
+      tensorScale: out.shockPlan.tensorScale,
+      targetFbo: out.bloomActive ? undefined : null,
+    });
     ctx.setVp(0, 0);
-    ctx.lastSceneTex = out.bloomPassRef.sceneTex();
   }
+  if (out.bloomActive && out.bloomPassRef) {
+    out.bloomPassRef.endAndComposite({
+      dark, wPx, hPx, levels: bloomLevels, motionAlpha: mAlphaR, paintShine: ctx.paintShine,
+      fast: isFastBloom(ctx, frame, out.fidelityChildActive),
+      ...(shockTex ? { sceneTex: shockTex } : null),
+    });
+    ctx.setVp(0, 0);
+    ctx.lastSceneTex = shockTex || out.bloomPassRef.sceneTex();
+  } else if (shockTex) {
+    ctx.lastSceneTex = shockTex;
+  }
+  ctx.shockActive = !!(out.shockActive && shockTex);
+  ctx.shockStrength = ctx.shockActive ? out.shockPlan.strength : 0;
   // Leave the other geometry for after the gesture. The brush has its
   // own input flag, and autonomous Play still gets one program a frame.
   const movingHand = ctx.activeMovingTouch || frame.movingTouch || frame.painting;

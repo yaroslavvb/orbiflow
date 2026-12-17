@@ -22114,3 +22114,21 @@ The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. T
 
 **Waiting for his look** on Mac at [∗642 Mirror A Play with paused Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.5707963268_1.2909961846_0&rate=4&dir=mirror.0&play=1&paused=1).
 
+## Thu 17 Dec 2026 · Velocity-guided coherence-enhancing shock filter and 60 Hz paused Jets seed · Hub #375
+
+> Currently, when I zoom in on the jets (...&paused=1), with the animation paused I see some visually unpleasant artifacts. ... What I care about is that zooming in produces nice, visually appealing things: sharp edges when those exist. Or smooth gradients when those exist ... implement the coherence-enhancing shock filter, make it velocity guided.
+
+**Root cause & class.** Cold-paused Jets previously seeded with `SEED_STEPS = 24, SEED_RATE = 20` (`dt = 0.05 s`), two advection substeps (`nSub = 2`) with dye injected only on even substeps, and `dt`-independent `uVelSmooth` (48 vs 137 smoothing passes over 1.2 s), stamping beaded stems, concentric ripples, and a horseshoe pinch before `paused=1` stopped the solver at `ppt = 14.91` (`512` parent grid without child zoom). Class: any paused fluid view (`H`, `E`, `S`, all charts, dark & light themes, `jets` glow/fill and `fluid`) viewed under magnification (`ppt > 2.0`).
+
+**Built and checked**
+
+- 0. Swept Hyperbolic (`*642` disc), Euclidean (`2222` plane), and Spherical (`*532` globe) paused zoomed Jets (`tools/check/fluid/shock-filter-paused-zoom.mjs`, 11/11 checks passing), plus `jets=fill` and pause-at-1x-then-wheel-zoom-to-17.6x in Chromium.
+- 1. Eliminated cold-paused seed artifacts at the source (`SEED_STEPS = 72, SEED_RATE = 60` in `src/fluid-loop.js` and `effDt2D * 60.0` `uVelSmooth` scaling in `src/fluid-gl-step.js`), and added a velocity-guided curved-streamline coherence-enhancing shock filter (`src/fluid-shock-gl.js`) running in `RGBA16F` right before `fluid-bloom-gl.js` across `H`, `E`, and `S`.
+- 2. Reused shared GL helpers (`stageProgramSpec`, `createFbo`, `PEIRCE_GLSL`/`PEIRCE_LUT_GLSL`), passed the output into `bloomPass` via optional `sceneTex` override (`ensureTargets` + `endAndComposite`), and exposed uniform `computeShockPlan` across all geometries.
+- 5. Preserved `#f3faf8` light ground, premultiplied alpha bounds (`col <= c0.a`), and anti-aliased disc/globe rims (`rimSafe = smoothstep(0.92, 0.995, minA)`); live 60 Hz Play/pan/zoom paths incur zero shock compiles or FBO passes (`paused: false => active: false`).
+- 6. Inspected 6 standalone Chromium stills (`dark`/`light`, `jets=fill`, `2222`, `*532`, pause-then-wheel-zoom) and `node tools/contact-sheet.mjs` (80/80 stills across 5 screen sizes and both themes). Cold-paused load on the exact URL completed in 934 ms (< 1.5 s).
+- 7. Smooth ramp over `ppt` in `[2.0, 5.0]` prevents any pop at threshold; two-stage tensor blur + RK2 curved tangential smoothing removes Catmull-Rom/bilinear texel staircasing (`*532`, `*642` rims).
+- 10. Kept `fidelityPpt` honest (`blurry` still reported when parent grid is magnified); exposed `shockActive` and `shockStrength` on `fluidGL.stats()`.
+- 11. Verified in headless Chromium (desktop/laptop/tablet/phone sizes); `106/106` core fluid unit tests passed after final `src/fluid-shock-gl.js` edit (`428/428` across all 22 fluid unit test files + `test-areas.test.js` prior to the curved-streamline step update), and `62/63` checks passed across 7 fluid ratchet sections (`11/11` on `shock filter`, 1 baseline failure in `Jets print`; prebuilt base `0c78087` already had the 3 `Fluid print` failures including `ipad=1024`). **Not tried:** physical iPads, physical phone, Safari, and full `npm run gate`.
+
+**Waiting for his look** on Mac at [*642 paused zoomed Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.8101262198_0.4036101738_1.9005417554&z=13.913&pan=0.4449776_-1.920818&rate=4&dir=mirror.0&paused=1).

@@ -251,6 +251,13 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
       return ensureFbos(Math.max(16, wPx), Math.max(16, hPx));
     },
 
+    ensureTargets(wPx, hPx) {
+      if (failed || !flag('fluid.bloom') || !gl || !(wPx > 0) || !(hPx > 0)) return false;
+      if (!pollReady()) return false;
+      ensureFbos(Math.max(1, Math.round(wPx)), Math.max(1, Math.round(hPx)));
+      return true;
+    },
+
     beginScene(wPx, hPx) {
       if (failed || !flag('fluid.bloom') || !gl || !(wPx > 0) || !(hPx > 0)) return false;
       if (!pollReady()) return false;
@@ -266,8 +273,9 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
     sceneFbo: () => scene,
     sceneTex: () => (scene ? scene.tex : null),
 
-    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, intensityScale = 1.0, levels = undefined, motionAlpha = 0, paintShine = null, fast = false } = {}) {
+    endAndComposite({ dark = false, wPx = 0, hPx = 0, targetFbo = null, sceneTex = null, intensityScale = 1.0, levels = undefined, motionAlpha = 0, paintShine = null, fast = false } = {}) {
       if (failed || !scene || mips.length !== 4) return false;
+      const srcSceneTex = sceneTex || scene.tex;
       const outW = wPx > 0 ? Math.round(wPx) : scene.w;
       const outH = hPx > 0 ? Math.round(hPx) : scene.h;
       const isDark = dark ? 1.0 : 0.0;
@@ -293,7 +301,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
 
       // 1. Prefilter scene -> mips[startIdx]
       gl.useProgram(prefilterP.prog);
-      gl.uniform1i(prefilterP.u.uScene, bindUnit(scene.tex, 0));
+      gl.uniform1i(prefilterP.u.uScene, bindUnit(srcSceneTex, 0));
       gl.uniform2f(prefilterP.u.uTexelSize, 1 / mips[startIdx].w, 1 / mips[startIdx].h);
       gl.uniform1f(prefilterP.u.uDark, isDark);
       gl.uniform1f(prefilterP.u.uThreshold, 0.34);
@@ -318,7 +326,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
       // 4. Composite scene + mips[startIdx] -> targetFbo (default null), smoothly attenuating during fast motion
       const intensity = (dark ? 0.36 : 0.10) * scale * (1 - 0.65 * mAlpha);
       gl.useProgram(compositeP.prog);
-      gl.uniform1i(compositeP.u.uScene, bindUnit(scene.tex, 0));
+      gl.uniform1i(compositeP.u.uScene, bindUnit(srcSceneTex, 0));
       gl.uniform1i(compositeP.u.uBloom, bindUnit(mips[startIdx].tex, 1));
       gl.uniform2f(compositeP.u.uTexelSize, 1 / outW, 1 / outH);
       gl.uniform1f(compositeP.u.uDark, isDark);

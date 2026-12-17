@@ -2,6 +2,7 @@
 // display, and 2-pass SO(3) shutter (TENT_PASS1_FS, TENT_PASS2_FS) shader sources & MRT builders for fluid-sphere-gl.js.
 
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL } from './sphere-chart.js';
+export { PEIRCE_GLSL, PEIRCE_LUT_GLSL };
 import { QUAD_VS, SRGB_GLSL } from './gl-utils.js';
 import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
 
@@ -663,7 +664,7 @@ const SPHERE_STEREO_PROJ_GLSL = `
     float r2 = dot(uv, uv);
     pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);`;
 
-const SPHERE_PEIRCE_PROJ_GLSL = `
+export const SPHERE_PEIRCE_PROJ_GLSL = `
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     pScreen = peirceToS2Fast(baseZ - uPeircePan, uPeirceLut, uUsePeirceLut);`;
 

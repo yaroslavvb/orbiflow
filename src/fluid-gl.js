@@ -25,6 +25,7 @@ import { createFluidZoomGL } from './fluid-zoom-gl.js';
 import { createFluidHypZoomGL } from './fluid-hyp-zoom-gl.js';
 import { createFluidSphereZoomGL } from './fluid-sphere-zoom-gl.js';
 import { createFluidBloomPass } from './fluid-bloom-gl.js';
+import { createFluidShockPass } from './fluid-shock-gl.js';
 import { createGpuFrameMonitor, createGpuFenceTracker } from './gpu-monitor.js';
 import { setPassStateGl } from './fluid-shaders-common.js';
 import {
@@ -119,6 +120,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   let hypZoomGL = null;
   let sphereZoomGL = null;
   let bloomPass = null;
+  let shockPass = null;
   let gl = null;
   let ready = false;
   let active = false;
@@ -179,6 +181,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     lastWrittenFbo: null,
     lastWrittenIsFloat: false,
     lastSceneTex: null,
+    shockActive: false,
+    shockStrength: 0,
     lastFidelityMetrics: null,
     lastViewE: null,
     lastViewH: null,
@@ -308,6 +312,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       hypZoomActive: !!(hypZoomGL && hypZoomGL.isActive()),
       sphereZoomActive: !!(sphereZoomGL && sphereZoomGL.isActive()),
       bloomActive: !!flag('fluid.bloom'),
+      shockActive: !!ctx.shockActive,
+      shockStrength: +(ctx.shockStrength || 0).toFixed(3),
       isMobile, emaFrameMs,
       stepCount: ctx.stepCount,
       queueLen: splatQueue.length,
@@ -608,6 +614,9 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     }
     if (bloomPass && typeof bloomPass.pollReady === 'function') {
       bloomPass.pollReady();
+    }
+    if (shockPass && typeof shockPass.pollReady === 'function') {
+      shockPass.pollReady();
     }
     if (!skipPso && (linkedKey === 'remapP' || linkedKey === 'displayHFastP' || linkedKey === 'flowFluidHP' || linkedKey === 'displayEP' || linkedKey === 'flowPlaneFastP')) {
       warmProgramPso(ctx, linkedKey);
@@ -971,6 +980,9 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     }
     sphereGL = cuspGL = zoomGL = hypZoomGL = sphereZoomGL = null;
     if (bloomPass) { try { bloomPass.dispose(); } catch { /* ignore */ } bloomPass = null; }
+    if (shockPass) { try { shockPass.dispose(); } catch { /* ignore */ } shockPass = null; }
+    ctx.shockActive = false;
+    ctx.shockStrength = 0;
     clearLastViews();
     clearPendingPrograms();
     ctx.lastSceneTex = null;
@@ -1355,7 +1367,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     } else {
       spanSplat = spanPressure = spanAdvect = spanRender = -1;
     }
-    for (const s of [sphereGL, cuspGL, zoomGL, hypZoomGL, sphereZoomGL, bloomPass]) {
+    for (const s of [sphereGL, cuspGL, zoomGL, hypZoomGL, sphereZoomGL, bloomPass, shockPass]) {
       if (s && typeof s.setPerf === 'function') s.setPerf(perfHooks);
     }
   }
@@ -1425,6 +1437,16 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       bloomPass = null;
     }
     return bloomPass;
+  }
+
+  function ensureShockPass() {
+    if (shockPass || !gl || !ready || lost) return shockPass;
+    try {
+      shockPass = createFluidShockPass(gl, emptyVao, { dev: devHead, isFloat: simIsFloat, perf: perfHooks });
+    } catch {
+      shockPass = null;
+    }
+    return shockPass;
   }
 
   // (The window of finer ink is a square as wide as the picture. Since the picture has the whole of a wide window, his
@@ -1713,6 +1735,10 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     fidelityChildSpan: 0,
     bloomActive: false,
     bloomPassRef: null,
+    shockActive: false,
+    shockPassRef: null,
+    shockPlan: null,
+    shockVelFn: null,
   };
   Object.defineProperties(ctx, Object.getOwnPropertyDescriptors({
     get gl() { return gl; }, get emptyVao() { return emptyVao; },
@@ -1780,7 +1806,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     updateGpuHot, updateDrs, wake,
     decayEnergy(dt) { energy *= Math.pow(0.995, dt * 60.0); if (energy < 0.01) energy = 0; },
     modeOfDomain, domainBox, shownDye, setDomainModeUniforms, createFbo, acquireUvCacheFbo,
-    ensure2DResources, ensureSphereGL, ensureSphereZoomGL, ensureZoomGL, ensureHypZoomGL, ensureBloomPass,
+    ensure2DResources, ensureSphereGL, ensureSphereZoomGL, ensureZoomGL, ensureHypZoomGL, ensureBloomPass, ensureShockPass,
     ensureRemapP, ensureSplatVelP, ensureSplatDyeP, ensureSyncDyeP, ensureClearP, ensureSeepDyeP,
     ensureDisplayHP, ensureFlowFluidHP, ensureFlowPlaneFastP, ensureShutFbos, warmCorePendingStep, stageOnePending, warmLazyProgramsStep,
   }));
@@ -2281,6 +2307,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         renderOut.uhpFold = null;
         renderOut.fidelityChildActive = false; renderOut.fidelityChildSpan = 0;
         renderOut.bloomActive = false; renderOut.bloomPassRef = null;
+        renderOut.shockActive = false; renderOut.shockPassRef = null;
+        renderOut.shockPlan = null; renderOut.shockVelFn = null;
         if (!args.paused && currentDomain.kind === 'H' && hypZoomGL && ctx.devGl.isPhone && (hypZoomGL.dyeRes > 768) !== (chart === 'uhp')) {
           ensureHypZoomGL();
         }

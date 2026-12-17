@@ -257,6 +257,18 @@ test('createFluidBloomPass uses KHR_parallel_shader_compile non-blockingly and c
   assert.equal(env.events.drawsByTag.get('BLOOM_UPSAMPLE_FS') || 0, 0);
   assert.equal(env.events.drawsByTag.get('BLOOM_COMPOSITE_FS'), 1);
 
+  // ensureTargets() prepares FBOs without overwriting the caller's sceneTex override.
+  assert.equal(bloom.ensureTargets(1280, 960), true);
+  assert.equal(bloom.sceneFbo().w, 1280);
+  assert.equal(bloom.sceneFbo().h, 960);
+  const customTex = { id: 4242 };
+  const boundUnits = [];
+  const origBindTex = env.gl.bindTexture;
+  env.gl.bindTexture = (_target, tex) => { boundUnits.push(tex); };
+  assert.equal(bloom.endAndComposite({ dark: true, wPx: 1280, hPx: 960, levels: 2, sceneTex: customTex }), true);
+  env.gl.bindTexture = origBindTex;
+  assert.ok(boundUnits.includes(customTex), 'endAndComposite reads the provided sceneTex override');
+
   bloom.dispose();
   assert.equal(env.events.deletedPrograms, 4);
   resetFlags();

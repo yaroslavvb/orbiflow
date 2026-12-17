@@ -1182,7 +1182,7 @@ export function createFluidLoop(deps) {
     };
   }
 
-  const SEED_STEPS = 24, SEED_RATE = 20;
+  const SEED_STEPS = 72, SEED_RATE = 60;
   // One mutable reading per renderer. A displayed frame can have no
   // advection at all, or only its zoom patch can have advanced.
   const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
