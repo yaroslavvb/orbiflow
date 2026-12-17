@@ -117,7 +117,7 @@ export function createPageMeter(deps) {
   // screen itself can be watched; until then it is the template's short one)
   let fpsDpr = 1, fpsW = FPS_W, lastMeterRefresh = 0, lastMeterKey = '', metaDirty = true, fpsTabW = 0, meterMinPx = 11;
   let meterFit = { px: 11, showGrade: false, slots: true };
-  let paintedLine = '';
+  let paintedLine = '', lastLateWarning = -Infinity;
   let meterPal = { ink: '#1a1a1f', muted: '#62615a', faint: '#8a8a93', warn: '#c2500a', bad: '#c82333', ok: '#1f8a4c', screen: '#1d6fd8' };
   let qualityNow = null;
   const qualityName = (q = qualityNow) => (q && QUALITY_NAMES[q.tier] ? QUALITY_NAMES[q.tier] : '');
@@ -166,6 +166,11 @@ export function createPageMeter(deps) {
       });
     },
     onLateStart: (t, startMs, handedMs, limit) => {
+      metaDirty = true;
+      // A recovered handover never calls syncChanged. Show even a lone
+      // warning after the last paint, coalescing repeated late starts.
+      if (!toplineOff) schedulePaintLatency(!loop.isActive() || t - lastLateWarning >= METER_MAX_AGE_MS);
+      lastLateWarning = t;
       // Keep the whole count in the sync monitor. Sample the timing of
       // individual late starts so a recording can be matched to the burst.
       fidelity.recordAnomaly('webkit-late-start', {
@@ -969,7 +974,10 @@ export function createPageMeter(deps) {
     const st = latencyMeter.stats(), synced = syncStats();
     const rate = st.n === 0 ? 0 : syncMon.fpsLine(now), full = synced.fpsFull;
     const fps = fmtFps(rate);
-    const fpsUnit = synced.frames && pageTimingOnly(synced) ? 'fps*' : 'fps';
+    const pageOnly = pageTimingOnly(synced);
+    const fpsUnit = synced.frames && pageOnly ? 'fps*' : 'fps';
+    const lateStarts = synced.measuresLateStarts ? synced.webkitBegunLate : undefined;
+    const lateWarning = pageOnly && lateStarts > 0 ? `${lateStarts} late` : '';
     const fpsTone = st.n === 0 ? 'faint' : rate < 0.45 * full ? 'bad' : rate < 0.85 * full ? 'warn' : 'ink';
     const sm = syncMark(synced, now);
     const skips = sm.skips || '0 skips', skipTone = sm.skips ? sm.skipTone : st.n === 0 ? 'faint' : 'muted';
@@ -980,13 +988,12 @@ export function createPageMeter(deps) {
     const ghost = fm.ghostText || '', ghostTone = ghost ? fm.ghostTone : 'muted';
     return {
       fps, fpsUnit, fpsTone, hz, screenHz: Number(hz), skips, skipTone, sm,
-      pageTimingOnly: pageTimingOnly(synced), screenSkips: synced.screenSkips,
-      lateStarts: synced.measuresLateStarts ? synced.webkitBegunLate : undefined,
+      pageTimingOnly: pageOnly, screenSkips: synced.screenSkips, lateStarts, lateWarning,
       pops, popTone, grade: fm.grade,
       ghostFrames: fm.ghostFrames, ghost, ghostTone,
       ghostGrade: fm.ghostGrade, ghostScore: fm.ghostScore, ghostMax: fm.ghostMax, lastGhostAt: fm.lastGhostAt,
       quality: qualityName(), tcReading,
-      text: `${fps} ${fpsUnit} · ${skips} · ${pops}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}`,
+      text: `${fps} ${fpsUnit} · ${skips} · ${pops}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}${lateWarning ? ` · ${lateWarning}` : ''}`,
     };
   }
 
@@ -1006,7 +1013,7 @@ export function createPageMeter(deps) {
     let f = meterFace(performance.now());
     if (as) f = { ...f, ...as, sm: { ...f.sm, ...(as.sm || {}) } };
     const sm = f.sm;
-    const key = `${f.fps}|${f.fpsUnit}|${f.fpsTone}|${f.skips}|${f.skipTone}|${f.pops}|${f.popTone}|${f.ghost}|${f.ghostTone}|${f.tcReading}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
+    const key = `${f.fps}|${f.fpsUnit}|${f.fpsTone}|${f.skips}|${f.skipTone}|${f.pops}|${f.popTone}|${f.ghost}|${f.ghostTone}|${f.tcReading}|${f.lateWarning}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
     // An early update for one loss mustn't postpone the next regular
     // refresh if more losses follow on a busy screen.
     if (!isolatedSkip || now - lastMeterRefresh >= METER_INTERVAL_MS) lastMeterRefresh = now;
@@ -1028,10 +1035,13 @@ export function createPageMeter(deps) {
       return ctx.measureText(text).width;
     }, (LEAD + AFTER) * px / 11);
     // Preserve the three-digit slots as long as possible on narrow screens.
-    const room = 0.96 * fpsW;
+    const room = f.lateWarning ? fpsW - 2 : 0.96 * fpsW;
+    // Choose separators by available space before a warning arrives. Otherwise
+    // adding one trailing value moves every count on a narrow card.
+    const compact = fpsW < 340;
     let slots = true, px = 11;
-    let segs = meterParts(f, meterPal), line = fit(segs, px);
-    if (line.width > room) {
+    let segs = meterParts(f, meterPal, true, compact), line = fit(segs, px);
+    if (!compact && line.width > room) {
       segs = meterParts(f, meterPal, true, true);
       line = fit(segs, px);
     }
@@ -1121,7 +1131,7 @@ export function createPageMeter(deps) {
     const src = pace || deps.getMotionPacer().snapshot();
     paceOpts.hz = src.hz;
     paceOpts.div = src.div;
-    const sn = syncMon.frame(stream, t, src.hz, src.div);
+    const sn = syncMon.frame(stream, t, src.hz, src.div, !framesAhead());
     if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
     const i = sn & 63;
     if (sn !== syncSerial) {            // (the first of the page's streams to draw in this animation frame)
@@ -1202,6 +1212,7 @@ export function createPageMeter(deps) {
     }
     if (resetLatency) latencyMeter.reset();
     syncDrawSerial.fill(-1);
+    lastLateWarning = -Infinity;
     syncMon.reset();
     skipMeter.reset();
     fidelity.reset();
@@ -1374,6 +1385,8 @@ export function createPageMeter(deps) {
     screenHz,
     setTcDiscrepancy,
     meterFace, toplineReading,
+    // Only the opt-in localhost WebKit frame reader can receive these.
+    onStripSubmission: strip?.submitted,
     getSkipMeter: () => skipMeter.snapshot(syncMon.skips(), performance.now()),
     resetSkipMeterWindow: skipMeter.resetWindow,
     paintLatency,

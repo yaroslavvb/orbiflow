@@ -44,8 +44,11 @@ section('his notes of Sun 6 Dec 2026, 15:54 and 18:29: nothing in the top line s
   await pair({}); await pair({});      // (the first reads, after which the browser draws the canvas its other way)
   const twice = await pair({});
   ok(twice.diff === null && twice.fit0.px === 11 && twice.fit0.showGrade === false && twice.fit0.slots === true && twice.inked0 > 100, 'painted twice with the same parts, the line is the same: all of it, at its full size, the counts in their slots', `(they differ ${says(twice.diff)}; ${twice.inked0.toFixed(0)} px of ink, to ${twice.end0.toFixed(1)} px)`);
-  const hidden = await pair({ hz: '120', late: '42', screens: "2 the screen's", scope: ' (screen off)' });
-  ok(hidden.diff === null, 'changing Hertz, late starts or the source of skips leaves every pixel of the line untouched', says(hidden.diff));
+  const hidden = await pair({ hz: '120', screens: "2 the screen's", scope: ' (screen off)' });
+  ok(hidden.diff === null, 'changing Hertz or the source of skips leaves every pixel of the line untouched', says(hidden.diff));
+  const late = await pair({ lateWarning: '10 late' });
+  ok(late.diff && late.diff[0] > late.end0 && late.end > late.end0 + 24,
+    'a nonzero WebKit timing warning only adds ink after the core counts', says(late.diff));
   const f120 = await pair({ fps: '120' }), f9 = await pair({ fps: '9.5' }), f57 = await pair({ fps: '57' });
   ok([f120, f9, f57].every((p) => !!p.diff && wide(p.diff) < 22 && p.diff[1] < 45 && stays(p)),
     'and so with the rate: 120, 9.5 or 57 frames a second in place of 60 change the line only in the rate\'s own slot', `(120: ${says(f120.diff)}; 9.5: ${says(f9.diff)}; 57: ${says(f57.diff)})`);

@@ -319,6 +319,7 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
   // (draw-view.js: the Draw print, Sun 13 Dec 2026. Its wheels turn and its balls fly while the pattern stands)
   const ASKS = ['clocks-view.js', 'draw-view.js', 'tc-over.js', 'unfoldview.js', 'zipview.js'];
   const NEED_NOT = {
+    'page-ui-input.js': 'coalesces cursor hit tests on pointer hover without drawing a picture',
     'surface-alias.js': 'polls an existing GPU readback without drawing or advancing the camera',
     'edge-color-band.js': 'polls a GPU fence for the edge and interior strips of a frame the page already drew',
     'unfold-probe.js': 'polls a GPU fence for seam samples from an already drawn Unfold frame',
@@ -334,6 +335,8 @@ test('whoever asks the browser for frames is known: it draws in the pacer\'s fra
   const files = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !/-data\.js$/.test(f));
   const asking = files.filter((f) => /\b(?:requestAnimationFrame|requestFrame|requestBeat)\s*\(/.test(code(f)));
   assert.deepEqual(asking.filter((f) => !ASKS.includes(f) && !NEED_NOT[f]), [], 'these ask for frames and have no place in the list');
+  assert.deepEqual(Array.from(code('page-ui-input.js').matchAll(/\b(?:requestAnimationFrame|requestFrame|requestBeat)\s*\(([^)]*)\)/g), m => m[1]),
+    ['runHit', 'run3'], 'only the two hover hit tests may schedule their own callbacks');
   assert.doesNotMatch(code('unfold-probe.js'), /\b(?:drawArrays\w*|drawElements\w*|drawImage|blitFramebuffer|clear)\s*\(/);
   assert.doesNotMatch(code('surface-alias.js'), /\b(?:drawArrays\w*|drawElements\w*|drawImage|blitFramebuffer|clear)\s*\(/,
     'the Surface probe may read a completed image but must never render its own frame');

@@ -621,6 +621,45 @@ class SafariDriverClient {
   }
 }
 
+// A disposable WebDriver session for the frame strip. The only page it
+// can load is the dedicated server in display-check.mjs on this machine.
+export async function openSafariStrip({ width, height, origin, title }) {
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error('Expected a local test server');
+  const driver = new SafariDriverClient(resolveSafariDriverBin());
+  const evaluate = (fn, arg) => driver.execSync(`return (${fn})(arguments[0]);`, [arg ?? null]);
+  try {
+    await driver.start();
+    return {
+      async goto(url) {
+        if (new URL(url).origin !== origin) throw new Error('Refusing a nonlocal test URL');
+        await driver.navigate(url);
+        const viewport = await driver.setViewport(width, height);
+        const ready = await evaluate(title => {
+          if (!navigator.webdriver || !window.orbiflow || !window.__orbiflowStrip) return false;
+          window.orbiflow.skipLog.setPaused(true);
+          document.title = title;
+          return window.orbiflow.skipLog.getEndpoint() === '';
+        }, title);
+        if (!ready) throw new Error('Safari needs an isolated local session with reporting off');
+        console.log('Safari viewport', viewport.width, viewport.height, viewport.dpr);
+      },
+      async waitForFunction(fn, unused, { timeout }) {
+        const deadline = Date.now() + timeout;
+        while (Date.now() < deadline) {
+          if (await evaluate(fn)) return;
+          await sleep(150);
+        }
+        throw new Error('Safari did not start playback');
+      },
+      evaluate,
+      close: () => driver.close(),
+    };
+  } catch (error) {
+    await driver.close();
+    throw error;
+  }
+}
+
 // ---- In-page trace runners (executed inside Safari via execute/async returning JSON string) ----
 
 const STEPPED_TRACE_SCRIPT = `

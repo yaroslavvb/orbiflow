@@ -109,3 +109,39 @@ test('centred H, E and S turns retain their direction through cadence without mo
     assert.equal(events()[0].kind, 'visual-stall');
   }
 });
+
+test('steady Play reports a short step and matching jump after normal speed returns', () => {
+  for (const hz of [60, 120]) for (const fraction of [0.1, 0.5]) for (const turn of [false, true]) {
+    const { step, events, meter } = stream(hz);
+    const advance = u => turn ? step(0, { stepPx: u * 8, moving: true, turnPx: u * 8 }) : step(u * 8);
+    for (let i = 0; i < 25; i++) advance(1);
+    advance(fraction);
+    advance(2 - fraction);
+    assert.equal(meter.pops(), 0);
+    const confirmed = advance(1);
+    assert.ok(confirmed.jerk && !confirmed.stall);
+    advance(1);
+    assert.equal(meter.pops(), 1);
+    const [event] = events();
+    assert.equal(event.kind, 'motion-cadence-jerk');
+    assert.equal(event.sawtooth, true);
+    assert.equal(event.prevStepPx, fraction * 8);
+    assert.equal(event.stepPx, (2 - fraction) * 8);
+    assert.equal(event.emaPx, 8);
+  }
+});
+
+test('small variations, deliberate speed changes, no draw, pauses and late clocks are not Play recovery pops', () => {
+  for (const control of ['small', 'ease', 'sustained', 'pause', 'slide', 'coast', 'suppress', 'late', 'no draw']) {
+    const { step, steady, events, meter } = stream();
+    const speed = control === 'small' ? 2 : 8;
+    steady(speed);
+    step(speed / 2, { drew: control !== 'no draw', playing: control !== 'pause', sliding: control === 'slide',
+      coasting: control === 'coast' }, control === 'late' ? 29 : undefined);
+    if (control === 'suppress') meter.suppress(200);
+    step(speed * (control === 'ease' ? 0.8 : 1.5));
+    for (let i = 0; i < 5; i++) step(speed * (control === 'sustained' ? 1.5 : 1));
+    assert.equal(events().length, 0, control);
+    assert.equal(meter.pops(), 0, control);
+  }
+});

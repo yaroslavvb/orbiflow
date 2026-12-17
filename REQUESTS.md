@@ -22132,3 +22132,20 @@ The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. T
 - 11. Verified in headless Chromium (desktop/laptop/tablet/phone sizes); `106/106` core fluid unit tests passed after final `src/fluid-shock-gl.js` edit (`428/428` across all 22 fluid unit test files + `test-areas.test.js` prior to the curved-streamline step update), and `62/63` checks passed across 7 fluid ratchet sections (`11/11` on `shock filter`, 1 baseline failure in `Jets print`; prebuilt base `0c78087` already had the 3 `Fluid print` failures including `ipad=1024`). **Not tried:** physical iPads, physical phone, Safari, and full `npm run gate`.
 
 **Waiting for his look** on Mac at [*642 paused zoomed Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.8101262198_0.4036101738_1.9005417554&z=13.913&pan=0.4449776_-1.920818&rate=4&dir=mirror.0&paused=1).
+
+## Thu 17 Dec 2026 · n-1217-132937-1 · Paused Jets with generators jerk during Orbit 6 · Hub #376
+
+<!-- orbiflow-report jerk 2026-12-17T13:29:37-08:00 29598 a25ffa1 -->
+> And occasionally, I still see jumps or jerks, which do not reflect in the count.
+
+**Class and evidence**
+
+During camera playback, the page can submit evenly spaced pictures while the Mac compositor skips some of them. The matching Spacesheep Safari episode 29598 on `a25ffa1` had 596 frames in 9.928 seconds with zero new skips or pops and one late start. Episode 29594 on the same view had 1,680 frames in 27.994 seconds, zero new skips or pops and ten late starts. Neither supplied display timestamps. The screen rate reported there was 120 Hz with camera playback paced at 60 fps.
+
+A local WebKit run submitted 1,080 distinct poses and draws in 18 seconds. The page clock counted one skip. A separate marker stream had 50 missing numbers across adjacent samples. In a dedicated Safari automation window at 1554 × 994 and DPR 2, the ordinary draw-ahead path missed 128 numbers in ten seconds. One capture gap was excluded. Drawing in the animation callback missed nine. Both runs submitted 601 frames on the same source with the paused Jets seed from `5450653`. This measures the composited marker. The individual WebGL layers and physical display remain unverified.
+
+**Meter changes**
+
+- The compact line shows nonzero late starts separately when WebKit only has page timing. The existing episode fields keep the calculated line, the last paint and the interval counts. Late starts and skips can overlap.
+- A short camera step followed by a compensating long step during steady Play counts as a pop once normal speed returns. The detector checks the direction, the surrounding steps and the callback intervals. It leaves the skip count alone.
+- The local Safari check requires explicit opt-in. It reads a small frame-number strip in the dedicated window and reports missing numbers in batches. It rejects sparse captures, ignores capture gaps and never posts an episode. The tool also checks camera progress, fluid draws and overlay draws separately.

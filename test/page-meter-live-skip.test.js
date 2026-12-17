@@ -72,7 +72,7 @@ function play(t, hz, stream) {
   return { meter, frame, expectOneMore, paints, receipts };
 }
 
-test('Safari Play flags unverified timing and reports late starts without lengthening the line', t => {
+test('Safari Play shows a nonzero late count independently of skips and clears it on reset', t => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vendor: 'Apple Computer, Inc.' } });
   t.after(() => {
@@ -87,7 +87,10 @@ test('Safari Play flags unverified timing and reports late starts without length
     meter.recordFrame('pattern', at, { hz: 60, div: 1 });
   }
   meter.paintLatency(true);
-  assert.match(paints.at(-1), /fps\* · 0 skips · 0 pops$/);
+  const ink = paints.at(-1).replace(/\s*·\s*/g, ' · ');
+  assert.match(ink, /fps\* · 0 skips · 0 pops · 2 late$/);
+  assert.equal(meter.toplineReading().paintedLine, ink);
+  assert.equal(meter.syncApi().get().mark.face, ink);
   assert.equal(meter.toplineReading().lateStarts, 2);
   assert.equal(meter.toplineReading().pageTimingOnly, true);
   assert.equal(meter.syncApi().get().mark.dot, 'warn');

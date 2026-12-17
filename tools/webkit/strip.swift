@@ -1,4 +1,4 @@
-// Decode the 26 eight-point cells in the dedicated borderless WebKit test
+// Decode the 26 eight-point cells in a dedicated Safari or WebKit test
 // window. ScreenCaptureKit crops at source. Only numbers leave this process.
 import AppKit
 import ScreenCaptureKit
@@ -65,16 +65,32 @@ final class Reader: NSObject, SCStreamOutput, SCStreamDelegate {
   }
 }
 
-guard CommandLine.arguments.count == 2, let id = CGWindowID(CommandLine.arguments[1]), id > 0 else {
-  fail("Expected the test window number")
-}
-
-func observe(_ id: CGWindowID) async throws {
+func observe() async throws {
+  let args = CommandLine.arguments
   let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-  guard let window = content.windows.first(where: { $0.windowID == id && $0.title == "Orbiflow display check" }) else {
-    fail("Orbiflow test window unavailable")
+  let window: SCWindow
+  var origin: CGPoint
+  if args.count == 3 && args[1] == "--safari" {
+    let prefix = "Orbiflow strip "
+    guard args[2].hasPrefix(prefix), UUID(uuidString: String(args[2].dropFirst(prefix.count))) != nil else {
+      fail("Expected the unique Safari test title")
+    }
+    let selected = content.windows.filter {
+      $0.owningApplication?.bundleIdentifier == "com.apple.Safari" && $0.title?.contains(args[2]) == true
+    }
+    guard selected.count == 1, let match = selected.first else { fail("Dedicated Safari test window unavailable") }
+    window = match
+    origin = CGPoint(x: window.frame.minX + 32, y: window.frame.maxY - 24)
+  } else {
+    guard args.count == 2, let id = CGWindowID(args[1]), id > 0,
+          let match = content.windows.first(where: { $0.windowID == id && $0.title == "Orbiflow display check" }) else {
+      fail("Orbiflow test window unavailable")
+    }
+    window = match
+    origin = window.frame.origin
   }
-  let strip = CGRect(origin: window.frame.origin, size: CGSize(width: 208, height: 8))
+  let id = window.windowID
+  let strip = CGRect(origin: origin, size: CGSize(width: 208, height: 8))
   guard window.frame.contains(strip), let display = content.displays.first(where: { $0.frame.contains(strip) }) else {
     fail("Test strip must be entirely on one display")
   }
@@ -107,7 +123,7 @@ func observe(_ id: CGWindowID) async throws {
 }
 
 do {
-  try await observe(id)
+  try await observe()
 } catch {
   fail("Could not read test strip. Check Screen Recording permission (\((error as NSError).code))")
 }

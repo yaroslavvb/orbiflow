@@ -631,7 +631,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     }
   }
 
-  function frame(stream, t, displayHz = 60, everyNth = 1) {
+  function frame(stream, t, displayHz = 60, everyNth = 1, direct = false) {
     if (!(t > 0)) return serial;
     active.add(stream);
     const streamName = typeof stream === 'string' && stream ? stream : 'pattern';
@@ -639,10 +639,14 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     totalDraws += 1;
     lastStream = streamName;
     if (t === lastT) return serial;
+    // The 90-frame grace for an intermittent handover clock ends as
+    // soon as the scheduler explicitly switches to direct drawing.
+    if (direct) lastHanded = -1e9;
     recordCoarseSample(isIntMs(t));
     const T = 1000 / (displayHz > 0 ? displayHz : 60), d = Math.max(1, Math.round(everyNth || 1));
     const effBeat = Math.max(floorMs, d * T);
     const seen = Math.max(lastT, clockT < t ? clockT : clockPrev), still = seen - lastT;
+    const samePace = hz === displayHz && div === d;
     const dt = t - lastT, follows = inStreak && lastT > 0 && dt > 0 && dt <= BREAK_MS && still <= IDLE_KEEP * effBeat;
     const freezeGap = (!follows && !unasked && inStreak && lastT > 0 && dt > BREAK_MS && dt <= FREEZE_MAX_MS && (t - seen) > BREAK_MS) ? (t - seen) : 0;
     const before = serial >= 0 ? pos[serial % ring] : 0;
@@ -676,6 +680,18 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       const clockGap = t - seen;
       const clockLimit = Math.max(1.4 * floorMs, (d + (d > 1 ? 0.55 : 0.4)) * T) + coarseTimerMs;
       if (pos[i] > GRACE_FRAMES) {
+        // Direct rAF has no later handover callback. A late WebKit start
+        // is observable on its own, even if it recovers before a skip.
+        if (direct && byBeginning && !fresh) {
+          const limit = LATE_SHARE * effBeat + coarseTimerMs;
+          // At 120 Hz a 60 fps draw arriving one refresh late can land
+          // exactly on another refresh. Compare with its scheduled draw
+          // too, only after an intentionally paced beat at the same rate.
+          const pacedDelay = samePace && d > 1 && pacedBeat > lastT && pacedBeat < t &&
+            dt <= effBeat + T + coarseTimerMs ? dt - effBeat : 0;
+          const delay = Math.max(t - refresh, pacedDelay);
+          if (delay > limit) recordWebkitBegunLate(serial, t, delay, 0, limit);
+        }
         const info = { clockMs: clockGap, beatMs: effBeat, fromClock: true };
         if (clockGap >= clockLimit || lostMs > 0) {
           const b = beatA < t ? beatA : beatB, prevWork = work[(serial - 1) % ring];
@@ -1480,7 +1496,7 @@ export function syncTitle(st, { ahead = true } = {}) {
     if (st.screenSkips > 0) out.push('Earlier screen misses are still included.');
   }
   if (st.measuresLateStarts || st.webkitBegunLate > 0) {
-    out.push(`${plural(st.webkitBegunLate || 0, 'late WebKit start')} detected. Late counts frames that began behind schedule and crossed the handover threshold. A late start alone cannot confirm a missed picture. Late starts and skips can overlap.`);
+    out.push(`${plural(st.webkitBegunLate || 0, 'late WebKit start')} detected. Late counts delayed starts that crossed the timing threshold, including handover time when measured. A late start alone cannot confirm a missed picture. Late starts and skips can overlap.`);
   }
   if (!st.frames && !st.skips) out.push(`Sync: nothing has moved yet. Drawn at ${rate}.`);
   else if (!st.skips) out.push(`Sync: ${plural(st.frames, 'frame')} at ${rate}, none skipped${pageTimingOnly(st) ? ' by the page’s count' : ''}.`);
@@ -1503,7 +1519,7 @@ export function syncTitle(st, { ahead = true } = {}) {
     return out.join(' ');
   }
   if (ahead) out.push(`Each frame is drawn ahead and its handover timed: a skip is a picture handed to the browser more than ${(st.lateAfterMs || LATE_SHARE * 1000 / 60).toFixed(1)} ms after the frame's time, too late for that refresh, or a frame that came late.`);
-  else out.push('Frames are drawn inside the browser\'s call (sync=direct): one that takes a moment longer misses the screen, and a page cannot count those. Only a frame that came late is counted.');
+  else out.push('Frames are drawn inside the browser animation callback (sync=direct). The page can detect timing gaps. Some pictures can still be lost after drawing, and a page cannot count those.');
   out.push(screenSentence(st.screen));
   if (st.browser) out.push(`The browser's own times for the frames (sync=probe) call ${st.browser.reports} more late or lost; they are not counted.`);
   return out.join(' ');

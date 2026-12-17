@@ -14,9 +14,10 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 const line = (readings = {}) => meterParts({ fps: '60', fpsUnit: 'fps', skips: '0 skips', pops: '0 pops', ...readings }, {});
 const AT = { fps: 0, skips: 3, skipWord: 4, pops: 6, popWord: 7 };
 
-test('the short line only expands for active ghost and time comparison readings', () => {
+test('the short line only expands for active readings and nonzero warnings', () => {
   const ink = extra => line(extra).map(part => part[0]).join('');
   assert.equal(ink({ hz: '120', grade: 'blurry', quality: 'low', lateStarts: 2 }), '60 fps · 0 skips · 0 pops');
+  assert.equal(ink({ fpsUnit: 'fps*', lateWarning: '10 late' }).replace(/\s*·\s*/g, ' · '), '60 fps* · 0 skips · 0 pops · 10 late');
   assert.equal(ink({ fpsUnit: 'fps*', ghost: '2 ghosts', tcReading: '0.1' }), '60 fps* · 0 skips · 0 pops · 2 ghosts · TC 0.1');
 });
 

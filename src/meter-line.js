@@ -16,8 +16,7 @@ export function countParts(t) {
   return m ? [m[1], m[2]] : [String(t), ''];
 }
 
-// Keep the formatted reading and the ink in the same order. Only active
-// comparisons and nonzero ghost counts need extra room.
+// Keep optional readings after the core counts so alerts do not move them.
 export function meterParts(f, palette, slots = true, compact = false) {
   const digits = slots ? COUNT_DIGITS : 0;
   const dot = [compact ? '·' : ' · ', 0, palette.muted];
@@ -29,6 +28,12 @@ export function meterParts(f, palette, slots = true, compact = false) {
     parts.push(dot, [count, 1, paint, digits], [word, 1, paint]);
   }
   if (f.tcReading) parts.push(dot, ['TC ', 0, palette.muted], [f.tcReading, 1, f.tcReading === '…' ? palette.muted : palette.ink, 5]);
+  if (f.lateWarning) {
+    const [count, word] = countParts(f.lateWarning);
+    // Keep the trailing warning narrow enough for the 320 px card even
+    // with a ghost count. There is no following field to displace.
+    parts.push([compact ? '·' : '\u200a·', 0, palette.muted], [count, 1, palette.warn, digits], [word, 0, palette.warn]);
+  }
   return parts;
 }
 

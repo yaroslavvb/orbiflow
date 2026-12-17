@@ -211,7 +211,7 @@ export function createFidelityTracker({
   const cadSteps = new Float32Array(CADENCE_WIN), kinSteps = new Float32Array(CADENCE_WIN);
   let cadHead = 0, cadCount = 0, cadStreak = 0, cadStillMs = 0, cadLastT = -Infinity, cadJerks = 0, cadWorstCv = 0, cadWorstZeroFrac = 0;
   let kinHead = 0, kinCount = 0, kinStreak = 0, kinStillMs = 0, kinLastT = -Infinity, kinMovedAt = -Infinity;
-  let kinDx = 0, kinDy = 0, kinTurn = 0, playRun = 0, playHold = null;
+  let kinDx = 0, kinDy = 0, kinTurn = 0, playRun = 0, playDrawRun = 0, playHold = null;
   let kinMode = '', kinEma = 0, kinWarmFrames = 0, kinZeroRun = 0, prevKinStep = 0, kinPendingImpulse = null;
   let canvasGeneration = 0;
   let suppressUntil = -Infinity, suppressEpoch = 0, keepBlankWatchActive = false, pendingHint = '', pendingHintFrames = 0;
@@ -1102,7 +1102,7 @@ export function createFidelityTracker({
 
   function resetDragCadenceWindow() { cadHead = 0; cadCount = 0; cadStreak = 0; cadStillMs = 0; cadLastT = -Infinity; }
   function resetKinCadenceWindow() {
-    kinDx = kinDy = kinTurn = playRun = 0; playHold = null;
+    kinDx = kinDy = kinTurn = playRun = playDrawRun = 0; playHold = null;
     kinHead = 0; kinCount = 0; kinStreak = 0; kinStillMs = 0; kinLastT = -Infinity; kinMovedAt = -Infinity;
     kinMode = ''; kinEma = 0; kinWarmFrames = 0; kinZeroRun = 0; prevKinStep = 0; kinPendingImpulse = null;
   }
@@ -1131,6 +1131,21 @@ export function createFidelityTracker({
     return null;
   }
 
+  // A partial hold can evade both the zero-step and large-impulse tests.
+  // Wait for a return to speed, then compare the pair against four steady
+  // steps before it. An actual pause, turn, or late callback breaks the run.
+  function playRecovery(step) {
+    if (playDrawRun < 8 || kinWarmFrames < 8 || prevKinStep < step * 1.25) return null;
+    const back = n => kinSteps[(kinHead + CADENCE_WIN - n) % CADENCE_WIN];
+    const low = back(2), high = prevKinStep;
+    const speed = (back(3) + back(4) + back(5) + back(6)) / 4;
+    const tolerance = 0.15 * speed, deviation = Math.max(2, 0.4 * speed);
+    if (speed - low < deviation || high - speed < deviation ||
+        Math.abs(high + low - 2 * speed) > tolerance || Math.abs(step - speed) > tolerance) return null;
+    for (let i = 3; i <= 6; i++) if (Math.abs(back(i) - speed) > tolerance) return null;
+    return { low, high, speed };
+  }
+
   function sampleDragCadence({ holding = false, moving = false, wheeling = false, wheelKind = '', playing = false, coasting = false, sliding = false, zooming = false, drew = true, stepPx = 0, dxPx = 0, dyPx = 0, turnPx = 0, dtMs = 16.67, t } = {}) {
     const nowT = Number.isFinite(t) ? t : nowFn(), step = Number.isFinite(stepPx) && stepPx > 0 ? stepPx : 0, dt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 16.67;
 
@@ -1147,6 +1162,14 @@ export function createFidelityTracker({
       // steady steps, then travel resumes on time at the same speed and
       // heading. This says nothing about refreshes lost by the display.
       const steadyPlay = kinMode === 'play' && !sliding && !coasting;
+      const movingPlay = steadyPlay && drew && moving && nowT >= suppressUntil &&
+        step >= CADENCE_ZERO_PX && Math.abs(nowT - kinLastT - dt) <= 0.25 * dt;
+      const dot = kinDx * dxPx + kinDy * dyPx;
+      const aligned = movingPlay && kinTurn * turnPx >= 0 &&
+        (dot > 0 ? dot >= 0.9 * Math.hypot(kinDx, kinDy) * Math.hypot(dxPx, dyPx)
+          : kinTurn * turnPx > 0 && dot === 0);
+      playDrawRun = aligned ? playDrawRun + 1 : 0;
+      const recovery = playRecovery(step);
       if (!steadyPlay || nowT < suppressUntil || (step >= 0.01 && step < CADENCE_ZERO_PX)) {
         playRun = 0; playHold = null;
       } else {
@@ -1257,14 +1280,18 @@ export function createFidelityTracker({
         step >= 2 * minTravel && Math.abs(step / (kinZeroRun + 1) - kinEma) <= 0.2 * kinEma;
       const freezeJump = shortCatch || (kinWarmFrames >= 8 && kinEma >= 2.5 && kinZeroRun >= 1 && kinZeroRun <= 3 && step >= Math.max(8, 2.2 * kinEma));
       const impulseJump = kinWarmFrames >= 8 && kinEma >= 1.5 && step >= Math.max(12, 2.8 * kinEma) && Math.abs(step - prevStepForLog) >= Math.max(10, 2.0 * kinEma);
-      const motionJerk = freezeJump || impulseJump || headingJump;
+      const motionJerk = freezeJump || impulseJump || headingJump || !!recovery;
       kinStreak = motionJerk ? kinStreak + 1 : 0;
       updateKinEma(step, motionJerk, false);
       if (motionJerk && nowT >= suppressUntil) {
-        recordAnomaly('motion-cadence-jerk', { t: nowT, mode: kinMode, freezeJump, impulseJump, headingJump, stepPx: +step.toFixed(2), prevStepPx: +prevStepForLog.toFixed(2), emaPx: +kinEma.toFixed(2), cv: +kCv.toFixed(3), zeroFrac: +kZeroFrac.toFixed(3), maxStepPx: +kMax.toFixed(2) });
-        if (nowT - lastPopAt >= REFRACTORY_MS) recordPop({ t: nowT, kind: 'cadence-jerk-pop', score: clampVal(step / Math.max(1, kinEma), 1.0, 4.0), thresh: freezeJump ? 2.2 : 2.8,
-          speedPx: step, mode: kinMode, cv: kCv, zeroFrac: kZeroFrac, ppt,
-          freezeJump, impulseJump, headingJump, prevStepPx: prevStepForLog, emaPx: kinEma });
+        // Recovery is the confirmation frame. Preserve the offending
+        // measurements and leave the skip account alone.
+        const peak = recovery?.high ?? step, prior = recovery?.low ?? prevStepForLog, base = recovery?.speed ?? kinEma;
+        const flags = { freezeJump, impulseJump, headingJump, ...(recovery && { sawtooth: true }) };
+        recordAnomaly('motion-cadence-jerk', { t: nowT, mode: kinMode, ...flags, stepPx: +peak.toFixed(2), prevStepPx: +prior.toFixed(2), emaPx: +base.toFixed(2), cv: +kCv.toFixed(3), zeroFrac: +kZeroFrac.toFixed(3), maxStepPx: +kMax.toFixed(2) });
+        if (nowT - lastPopAt >= REFRACTORY_MS) recordPop({ t: nowT, kind: 'cadence-jerk-pop', score: clampVal(peak / Math.max(1, base), 1.0, 4.0), thresh: recovery ? 1.4 : freezeJump ? 2.2 : 2.8,
+          speedPx: peak, mode: kinMode, cv: kCv, zeroFrac: kZeroFrac, ppt,
+          ...flags, prevStepPx: prior, emaPx: base });
       }
       return { active: true, jerk: motionJerk, stall, cv: kCv, zeroFrac: kZeroFrac, meanStepPx: kMean, maxStepPx: kMax, streak: kinStreak };
     }

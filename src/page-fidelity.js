@@ -994,6 +994,7 @@ export function createPageFidelity(deps) {
     if (canvasChanged) fidelity.suppress(350, { keepGeneratorLine: true });
     prevCanvasDimsKey = canvasDimsKey;
     const gpuMFrame = activeGpuMetrics();
+    if (activeDraw) meter.onStripSubmission?.(gpuMFrame);
     // Switching to a preallocated buffer can resize the picture with no
     // allocation. Losing an optional measurement does not establish either.
     const resKeyNow = gpuMFrame?.renderW > 0 && gpuMFrame.renderH > 0

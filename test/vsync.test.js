@@ -217,7 +217,7 @@ test('the address: sync=direct draws inside the browser\'s call, sync=probe also
   const fast = createSyncMonitor();
   run(fast, 1000, 40, { step: 1000 / 120, hz: 120 });
   assert.match(syncTitle(fast.stats()), /the rate is 120 less those of the last second/);
-  assert.match(syncTitle(createSyncMonitor().stats(), { ahead: false }), /sync=direct.*a page cannot count those\. Only a frame that came late is counted/);
+  assert.match(syncTitle(createSyncMonitor().stats(), { ahead: false }), /sync=direct.*can detect timing gaps.*a page cannot count those/);
   assert.match(syncTitle(createSyncMonitor().stats(), { ahead: true }), /drawn ahead and its handover timed: a skip is a picture handed to the browser more than 5\.3 ms after the frame's time.*still not shown cannot be seen from a page/);
 });
 
@@ -1738,4 +1738,42 @@ test('mr-01 canary: 8 ms and 12 ms stalls held across a refresh increment webkit
       assert.equal(ch.webkitBegunLate, 0, `${hz} Hz Chrome ${stallMs} ms stall -> webkitBegunLate stays 0`);
     }
   }
+});
+
+test('direct WebKit starts are still measured without handovers, once per frame', () => {
+  for (const hz of [60, 120]) for (const late of [false, true]) {
+    const mon = createSyncMonitor({ late, targetHz: 60 });
+    for (let i = 0; i < 50; i++) {
+      const t = 1000 + i * T + (i === 36 ? 7.5 : 0);
+      mon.clock(t);
+      const sn = mon.frame('pattern', t, hz, hz / 60, true);
+      mon.frame('surface', t, hz, hz / 60, true);
+      mon.ended(sn, t + 0.7);
+      if (hz === 120) {
+        const next = 1000 + (i + 0.5) * T;
+        mon.clock(next);
+        mon.paced(next);
+      }
+    }
+    assert.equal(mon.stats().webkitBegunLate, late ? 1 : 0, String(hz));
+  }
+});
+
+test('switching from draw-ahead to direct accounts for work on the first direct frame', () => {
+  const mon = createSyncMonitor({ late: true, targetHz: 60 });
+  for (let i = 0; i < 25; i++) {
+    const t = 1000 + i * T;
+    mon.clock(t);
+    if (i) mon.handed(t, 0.4);
+    const sn = mon.frame('pattern', t, 60, 1);
+    mon.ended(sn, t + 1);
+  }
+  assert.equal(mon.stats().by, 'handover');
+  assert.equal(mon.stats().skips, 0);
+  const t = 1000 + 25 * T;
+  mon.clock(t);
+  const sn = mon.frame('pattern', t, 60, 1, true);
+  mon.ended(sn, t + 21);
+  assert.equal(mon.stats().by, 'clock');
+  assert.equal(mon.stats().skips, 1);
 });
