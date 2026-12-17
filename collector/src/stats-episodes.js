@@ -1283,6 +1283,7 @@ export function formatEpisodeMarkdown(ep) {
     `- **Host / App:** ${ep.host} / \`${ep.app}\` (session \`${ep.sessionId || '-'}\`)`,
     `- **View:** sig=\`${ep.sig || '-'}\`, kind=\`${ep.kind || '-'}\`, print=\`${ep.print || '-'}\`, chart=\`${ep.chart || '-'}\`, mode=\`${ep.mode || '-'}\`, jetsLook=\`${ep.jetsLook || '-'}\`, zoom=${ep.zoom}, tier=${tierLabel}, toy=${ep.toy ? 1 : 0}, decomposing=${ep.decomposing ? 1 : 0}, playing=${ep.playing ? 1 : 0}`,
     ...(ep.markFace ? [`- **Calculated top bar** · \`${ep.markFace}\``] : []),
+    ...(ep.ui?.paintedLine && ep.ui.paintedLine !== ep.markFace ? [`- **Last painted top bar** · \`${ep.ui.paintedLine}\``] : []),
     ...(ep.diagnostics?.skipMeter ? [`- **Counter at flush** · ${describeSkipMeter(ep.diagnostics.skipMeter)}. Counts accumulate since reset. Canvas timing ends at text submission. Display timing is separate.`] : []),
     ...(ep.diagnostics?.tcTabs ? [`- ${describeTcTabs(ep.diagnostics.tcTabs)}`] : []),
     ...(ep.diagnostics?.cutBands ? [`- **Cut bands** · ${describeCutBands(ep.diagnostics.cutBands)}. Settled mesh sample only.`] : []),

@@ -137,7 +137,7 @@ test('timing and visual coverage survive both metadata fallbacks for upload and 
     const image = { imageSamples: 7, imageSource: 'gpu', imgSharpness: 1, centerSharpness: 0.9,
       edgeSharpness: 1.1, centerBlurRatio: 0.8, lumaMean: 0.25, lumaStd: 0.07, flatFrac: 0.42,
       whiteFrac: 0.02, blackFrac: 0, seamScore: 0 };
-    const ep = { ...entry('timed'), ...image, skips: 0, pops: 0, anomalies: [], popEvents: [], anomalyCount: 0,
+    const ep = { ...entry('timed'), ...image, markFace: '60 fps* · 9 skips · 2 pops', skips: 0, pops: 0, anomalies: [], popEvents: [], anomalyCount: 0,
       fidGrade: 'soft', fidWorstGrade: 'blurry', dyeFootprintCssPx: 1.6, peakDyeFootprintCssPx: 2.112,
       fidelity: { regionPpt: { top: 1.6, right: 0.753 }, peakRegionPpt: { top: 2.112, right: 1.96 } },
       by: 'shown', drawHz: 60, skipRule: 2, skipRuns: 1, lostPictures: 0.5, fpsMotion: 59.6,
@@ -163,6 +163,7 @@ test('timing and visual coverage survive both metadata fallbacks for upload and 
       firstInteractionMs: 0, inputToHandoffMs: 0, inputToShownMs: null,
       firstDraw: { inputToDrawMs: 0, inputToHandoffMs: 0, inputToShownMs: 16 },
     };
+    ep.diagnostics.ui = { paintedLine: '60 fps* · 8 skips · 2 pops', screenHz: 120, pageTimingOnly: true, lateStarts: 0 };
     Object.assign(ep.diagnostics, coverage, timing, { cameraResponse: { kind: 'drag', actualMs: 97, ms: 0 } });
     const items = new Map(), bodies = [];
     const storage = { getItem: k => items.get(k), setItem: (k, v) => items.set(k, v), removeItem: k => items.delete(k) };
@@ -181,6 +182,8 @@ test('timing and visual coverage survive both metadata fallbacks for upload and 
     for (const raw of bodies.slice(reason === 'request' ? 0 : 1)) {
       const payload = JSON.parse(raw), out = payload.episodes?.[0] ?? payload;
       assert.equal(out.diagnostics.transportTrim.reason, reason);
+      assert.equal(out.markFace, ep.markFace);
+      assert.deepEqual(out.diagnostics.ui, ep.diagnostics.ui);
       assert.equal(out.device.vp, ep.device.vp);
       for (const [k, v] of Object.entries(image)) assert.equal(out[k], v, k);
       for (const [k, v] of Object.entries(ep.diagnostics)) assert.deepEqual(out.diagnostics[k], v, k);

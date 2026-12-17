@@ -88,6 +88,13 @@ export function verdict(target, seen, { build = '', requireLoad = false, require
       const meters = eps.map(e => skipMeterReading(e.diagnostics?.skipMeter));
       say(meters.every((m, i) => m && m.account === eps[i].totalSkips && (m.mode !== 'on' || m.canvas != null)),
         'each episode reports the cumulative skip counter and bar state (' + meters.map(m => m?.mode ?? 'missing').join(', ') + ')');
+      const count = text => /^(?:—|[\d.]+) fps\*? · (\d+) skips? · \d+ pops?\b/.exec(text)?.[1];
+      say(eps.every((e, i) => {
+        const ui = e.diagnostics?.ui, meter = meters[i];
+        return Number(count(e.markFace)) === meter?.account && ui?.screenHz > 0 &&
+          typeof ui.pageTimingOnly === 'boolean' && !!ui.sharpnessGrade &&
+          (meter.mode !== 'on' || Number(count(ui.paintedLine)) === meter.canvas);
+      }), 'each episode carries the short reading, timing details and the last paint when visible');
     }
     if (requireLoad) {
       // Check the wire payload with the collector's allowlist. An explicit

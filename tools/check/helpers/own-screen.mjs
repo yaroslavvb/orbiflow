@@ -87,7 +87,11 @@ export const ownScreen = () => {
    * each picture (`way`).
    */
   S.go = async ({ P, every = 1, ms = 1000, stay = {}, late = {}, jitter = 0, tardy = null, webkit = false, hold = false }) => {
-    const read = () => { const m = /^(\S+) fps\*? · (\d+) Hz · (\d+) skips?/.exec(window.orbiflow.sync.get().mark.face) || []; return { fps: Number(m[1]), hz: Number(m[2]), skips: Number(m[3]) }; };
+    const read = () => {
+      const { face, hz } = window.orbiflow.sync.get().mark;
+      const m = /^(\S+) fps\*? · (\d+) skips? · \d+ pops?\b/.exec(face) || [];
+      return { fps: Number(m[1]), hz: Number(hz), skips: Number(m[2]) };
+    };
     const was = read(), until = at + ms - P / 2, move = (t) => { hand.x += hand.dir * 0.36 * (t - hand.last); hand.last = t; if (Math.abs(hand.x - hand.x0) > 90) hand.dir = -Math.sign(hand.x - hand.x0); point('pointermove', hand.on, 1); };
     let k = 0, since = 0, gone = 0, beat = 0;
     const seen = [], way = [];

@@ -1474,7 +1474,7 @@ export function syncTitle(st, { ahead = true } = {}) {
   const rate = `${hzText(st.drawHz || 60)} Hz` + (st.every > 1 ? ` (every ${st.every === 2 ? 'second' : st.every === 3 ? 'third' : st.every + 'th'} refresh of a ${hzText(st.displayHz)} Hz screen)` : '');
   if (pageTimingOnly(st)) {
     out.push('The asterisk marks a rate estimated from page timing. This display can miss a frame after the page hands it over.');
-    if (st.measuresLateStarts) out.push('Screen ? means the display count is unknown. Even with zero skips and zero late starts, playback can look jerky.');
+    if (st.measuresLateStarts) out.push('The display count is unknown. Even with zero skips and zero late starts, playback can look jerky.');
     const gpu = st.causeCounts?.gpu;
     if (gpu > 0) out.push(`The count includes ${plural(gpu, 'skip')} estimated from GPU timing. Timing alone cannot confirm what reached the display.`);
     if (st.screenSkips > 0) out.push('Earlier screen misses are still included.');

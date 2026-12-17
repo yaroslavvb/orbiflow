@@ -107,7 +107,9 @@ npm run perf:android
 
 ### Checking the status bar on a Mac
 
-`fps*` means the page estimated the rate from its own timing. In WebKit, `screen ?` means the display count is unknown. A picture can still miss the display after handover. WebKit's `late` count shows frames that started behind schedule and crossed the handover threshold. A late start can recover or coincide with a skip, so never add the two counts.
+`fps*` means the page estimated the rate from its own timing. The bar keeps skips and pops visible and adds ghosts when detected. Hover or focus the bar for refresh rate, quality, sharpness and timing details. In WebKit the display count can be unknown. A picture can still miss the display after handover. WebKit's late start count shows frames that started behind schedule and crossed the handover threshold. A late start can recover or coincide with a skip, so never add the two counts.
+
+An episode stores the current calculation in `markFace` and the last visible canvas reading in `ui.paintedLine`. These can differ between paints. The `ui` fields retain timing scope, refresh rate, late starts when measured, screen skips, quality, sharpness and cumulative ghosts. Canvas paint alone cannot confirm delivery to the display.
 
 With permission to use Screen Recording on a Mac, run `node tools/display-check.mjs --read-strip --seconds=12`. This opens a temporary WebKit window on the local build with Jets paused and Mirror Play moving. Add `--pebbles` for the reported 4× Orbit 6 view at its original viewport. The reader compares Play progress and available GPU draw counters with the compositor marker. Pass a quoted `k=…` hash without the leading # to replay another moving view. The reader samples only a 208 × 8 point marker in that window. It sends no images, saves none and has no telemetry endpoint. It feeds missing frame numbers back to the test meter only across adjacent compositor timestamps. Repeats alone and gaps in capture provide no such evidence. The marker cannot verify physical scanout. A normal visit cannot start it.
 

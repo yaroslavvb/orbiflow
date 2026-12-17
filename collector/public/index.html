@@ -4557,6 +4557,7 @@
         <span>${esc(ep.chart || '?')}${ep.mode ? ' / ' + esc(ep.mode) : ''}</span>
         ${ep.buildId ? ` · <span class="code-tag">build ${esc(ep.buildId)}</span>` : ''}
         ${ep.markFace ? ` · Calculated <span class="code-tag">${esc(ep.markFace)}</span>` : ''}
+        ${ep.ui?.paintedLine && ep.ui.paintedLine !== ep.markFace ? ` · Last painted <span class="code-tag">${esc(ep.ui.paintedLine)}</span>` : ''}
       `;
 
       // Stage bar chart

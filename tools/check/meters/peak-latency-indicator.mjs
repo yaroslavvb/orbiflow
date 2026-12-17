@@ -6,7 +6,11 @@ section('peak latency indicator', async () => {
     const m = document.getElementById('fps-meter'), c = document.getElementById('fps-c'), h = document.querySelector('.title-row h1');
     if (!m || !c || !h) return null;
     const mb = m.getBoundingClientRect(), cb = c.getBoundingClientRect(), hb = h.getBoundingClientRect();
+    const close = document.getElementById('fps-hide');
+    const x = close.getBoundingClientRect();
+    const center = r => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return {
+      distinct: mb.right <= x.left + 1 && center(mb) === m && center(x) === close,
       vis: mb.width > 100 && mb.height >= 16 && cb.width > 100 && cb.height >= 16,
       aboveTitle: mb.bottom <= hb.top + 1,
       inScreen: mb.left >= 0 && mb.right <= window.innerWidth && mb.top >= 0,
@@ -19,7 +23,7 @@ section('peak latency indicator', async () => {
   await rest(L);
   const g0 = await meterGeo(L);
   const l0 = await L.evaluate(() => window.orbiflow.latency.get());
-  ok(!!g0 && g0.vis && g0.aboveTitle && g0.inScreen && g0.wide <= 0 && l0.n === 0, 'latency indicator sits cleanly above the title on desktop, starting empty', `(n=${l0.n})`);
+  ok(!!g0 && g0.vis && g0.distinct && g0.aboveTitle && g0.inScreen && g0.wide <= 0 && l0.n === 0, 'latency indicator sits cleanly above the title on desktop, starting empty', `(n=${l0.n})`);
   const b2 = await L.locator('#c2').boundingBox();
   await L.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
   for (let i = 0; i < 16; i++) { await L.mouse.wheel(25, 45); await L.waitForTimeout(25); }
@@ -76,7 +80,7 @@ section('peak latency indicator', async () => {
     const { ctx: pc, page: P } = await open({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, hash, true, true);
     await rest(P);
     const pg = await meterGeo(P);
-    ok(!!pg && pg.vis && pg.aboveTitle && pg.inScreen && pg.wide <= 0, `latency indicator fits above the title on ${label}`);
+    ok(!!pg && pg.vis && pg.distinct && pg.aboveTitle && pg.inScreen && pg.wide <= 0, `latency indicator fits above the title on ${label}`);
     if (hash === 'toy=1') {
       const box2 = await P.locator('#c2').boundingBox();
       const cx = box2.x + box2.width / 2, cy = box2.y + box2.height / 2;

@@ -6684,6 +6684,34 @@ test('skip meter distinguishes cumulative account, submitted count and episode s
   assert.match(md, /skip total 35 · canvas 33 · pending 33 ms · 3 counter updates, longest completed wait 112.4 ms/);
 });
 
+test('short meter line keeps the last paint and hidden readings through D1 and both episode queries', async () => {
+  const { worker, env, sqlite, now } = makeTestEnv();
+  // A skip arrived after the last paint. The episode covers only part of
+  // the time since the user reset the counters.
+  const markFace = '60 fps* · 12 skips · 2 pops · 3 ghosts';
+  const ui = { paintedLine: '60 fps* · 11 skips · 2 pops · 3 ghosts', screenHz: 120, pageTimingOnly: true,
+    lateStarts: 4, screenSkips: 0, sharpnessGrade: 'sharp', quality: 'high', ghostFrames: 3, toplineOn: true };
+  const episode = { ts: now - 1000, deviceId: 'short-meter', app: 'orbiflow', sig: '*642', chart: 'disc', print: 'jets',
+    frames: 120, skips: 1, totalSkips: 12, pops: 0, totalPops: 2, ghostFrames: 1, ghostSamples: 120,
+    markFace, diagnostics: { ui, webkitBegunLate: 2 } };
+  const { ids } = await (await callApi(worker, env, '/api/ingest', {
+    method: 'POST', body: JSON.stringify({ episodes: [episode] }),
+  })).json();
+  assert.equal(ids.length, 1);
+  const stored = sqlite.prepare('SELECT mark_face, diagnostics_json FROM episodes WHERE id = ?').get(ids[0]);
+  assert.equal(stored.mark_face, markFace);
+  assert.deepEqual(JSON.parse(stored.diagnostics_json).ui, ui);
+  const md = await (await callApi(worker, env, '/api/episodes/' + ids[0] + '?format=md')).text();
+  assert.ok(md.includes(markFace) && md.includes(ui.paintedLine));
+  for (const query of ['/api/episodes', '/api/episodes?compact=1']) {
+    const [row] = (await (await callApi(worker, env, query)).json()).episodes;
+    assert.equal(row.markFace, markFace, query);
+    assert.deepEqual(row.ui, ui, query);
+    assert.deepEqual([row.skips, row.totalSkips, row.pops, row.totalPops, row.ghostFrames, row.webkitBegunLate],
+      [1, 12, 0, 2, 1, 2], query);
+  }
+});
+
 test('compact figure coverage keeps layout checks with reused walks and rejects impossible comparisons', async () => {
   const now = 1797000000000, { worker, env } = makeTestEnv(now);
   const episode = { deviceId: 'figure-test', app: 'orbiflow', sig: 'oooo', chart: 'disc', print: 'scrolls',

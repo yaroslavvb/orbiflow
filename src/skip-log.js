@@ -1,5 +1,6 @@
 // skip-log.js — zero-UI smooth & skip telemetry recorder for Orbiflow.
 
+import { readTopline } from './meter-line.js';
 import { readUhpFold } from './uhp-fold.js';
 import { readReleaseTurn } from './release-turn.js';
 import { ringWrapForView, ringWrapConflict, ringWrapJump } from './ring-wrap.js';
@@ -404,7 +405,7 @@ export function createSkipLogger(deps = {}) {
     if (typeof raw.multiscale === 'boolean') out.multiscale = raw.multiscale;
     if (raw.fluidMode) out.fluidMode = String(raw.fluidMode).slice(0, 16);
     if (raw.toplineOn !== undefined) out.toplineOn = !!raw.toplineOn;
-    if (raw.sharpnessGrade) out.sharpnessGrade = String(raw.sharpnessGrade).slice(0, 16);
+    Object.assign(out, readTopline(raw));
     if (raw.quality) out.quality = String(raw.quality).slice(0, 20);
     if (raw.cssPx) out.cssPx = String(raw.cssPx).slice(0, 24);
     if (raw.catalogOpen) { out.catalogOpen = true; if (raw.catalogCat) out.catalogCat = String(raw.catalogCat).slice(0, 32); }

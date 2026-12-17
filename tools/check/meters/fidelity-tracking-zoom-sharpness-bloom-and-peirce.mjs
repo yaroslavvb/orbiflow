@@ -7,17 +7,21 @@ section('fidelity tracking, zoom sharpness, bloom and Peirce', async () => {
   await F.waitForFunction(() => window.orbiflow && window.orbiflow.fidelity && window.orbiflow.fluid().ready);
   await F.evaluate(() => { window.orbiflow.jetsStep(160); window.orbiflow.fidelity.suppress(350); });
   await waitFrames(F, 6);
-  const f0 = await F.evaluate(() => ({ fid: window.orbiflow.fidelity.get(), mark: window.orbiflow.sync.get().mark.face }));
-  ok(f0.fid.grade === 'sharp' && f0.fid.pops === 0 && /0 pops · sharp/.test(f0.mark), 'top bar reports initial 0 pops and sharp grade on live fluid view', `(grade=${f0.fid.grade}, pops=${f0.fid.pops}, face="${f0.mark}")`);
+  const f0 = await F.evaluate(() => {
+    const b = document.getElementById('fps-meter');
+    b.dispatchEvent(new Event('pointerenter'));
+    return { fid: window.orbiflow.fidelity.get(), mark: window.orbiflow.sync.get().mark.face, title: b.title };
+  });
+  ok(f0.fid.grade === 'sharp' && f0.fid.pops === 0 && / · 0 pops$/.test(f0.mark) && /sharpness: sharp\b/.test(f0.title), 'live fluid starts at 0 pops with sharpness in the tooltip', `(grade=${f0.fid.grade}, pops=${f0.fid.pops}, face="${f0.mark}")`);
 
   const fInj = await F.evaluate(() => {
     window.orbiflow.fidelity.injectPop({ kind: 'test-pop', score: 0.42 });
     return { fid: window.orbiflow.fidelity.get(), mark: window.orbiflow.sync.get().mark.face };
   });
-  ok(fInj.fid.pops === 1 && /1 pop · sharp/.test(fInj.mark), 'injected pop shows immediately in top-bar face as "1 pop"', `("${fInj.mark}")`);
+  ok(fInj.fid.pops === 1 && / · 1 pop$/.test(fInj.mark) && fInj.fid.grade === 'sharp', 'injected pop shows immediately in top-bar face as "1 pop"', `("${fInj.mark}")`);
   await F.click('#fps-meter');
   const fRst = await F.evaluate(() => ({ fid: window.orbiflow.fidelity.get(), mark: window.orbiflow.sync.get().mark.face }));
-  ok(fRst.fid.pops === 0 && /0 pops · sharp/.test(fRst.mark), 'clicking #fps-meter resets fidelity pops back to 0', `("${fRst.mark}")`);
+  ok(fRst.fid.pops === 0 && / · 0 pops$/.test(fRst.mark) && fRst.fid.grade === 'sharp', 'clicking #fps-meter resets fidelity pops back to 0', `("${fRst.mark}")`);
 
   // 2. Smooth 4*2 wallpaper zoom (1x -> 6x): activates child zoomGL smoothly, sharp, 0 GPU pops
   await F.evaluate(() => window.orbiflow.fidelity.reset());
@@ -114,7 +118,7 @@ section('fidelity tracking, zoom sharpness, bloom and Peirce', async () => {
     for (let i = 0; i < c.width; i++) for (let j = 0; j < c.height; j++) if (d[4 * (j * c.width + i) + 3] > 40) { last = i; break; }
     return { right: r.right, inkTo: last / c.width, wide: document.documentElement.scrollWidth - window.innerWidth, face: window.orbiflow.sync.get().mark.face };
   });
-  ok(mf.right <= 360 && mf.wide <= 0 && mf.inkTo < 0.97, '360px phone top bar fits skips + pops + sharpness cleanly with zero cutoff', `(inkTo=${(100 * mf.inkTo).toFixed(0)}%, "${mf.face}")`);
+  ok(mf.right <= 360 && mf.wide <= 0 && mf.inkTo > 0.3 && mf.inkTo < 0.97 && / · \d+ skips? · \d+ pops?$/.test(mf.face), '360px phone top bar fits skips and pops cleanly with zero cutoff', `(inkTo=${(100 * mf.inkTo).toFixed(0)}%, "${mf.face}")`);
   await mc.close();
   await fc.close();
 }, 8);

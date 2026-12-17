@@ -2,6 +2,7 @@
 // current account even when the last paint still shows an older count.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { visit, throughCollector } from './support/visual-report.js';
 import { loop } from '../src/loop.js';
 import { createPageMeter } from '../src/page-meter.js';
 import { createSkipMeterAudit } from '../src/skip-meter-audit.js';
@@ -71,7 +72,7 @@ function play(t, hz, stream) {
   return { meter, frame, expectOneMore, paints, receipts };
 }
 
-test('Safari Play labels page timing and paints late starts even without another skip', t => {
+test('Safari Play flags unverified timing and reports late starts without lengthening the line', t => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vendor: 'Apple Computer, Inc.' } });
   t.after(() => {
@@ -86,7 +87,9 @@ test('Safari Play labels page timing and paints late starts even without another
     meter.recordFrame('pattern', at, { hz: 60, div: 1 });
   }
   meter.paintLatency(true);
-  assert.match(paints.at(-1), /fps\*.*0 skips.*screen \?.*2 late/);
+  assert.match(paints.at(-1), /fps\* · 0 skips · 0 pops$/);
+  assert.equal(meter.toplineReading().lateStarts, 2);
+  assert.equal(meter.toplineReading().pageTimingOnly, true);
   assert.equal(meter.syncApi().get().mark.dot, 'warn');
   const events = meter.fidelity.get().anomalies.filter(a => a.kind === 'webkit-late-start');
   assert.equal(events.length, 1, 'sample one timestamp in a 250 ms burst');
@@ -94,7 +97,7 @@ test('Safari Play labels page timing and paints late starts even without another
   assert.equal(events[0].handedMs, 1);
   meter.resetReproMetrics();
   meter.paintLatency(true);
-  assert.match(paints.at(-1), /0 late/);
+  assert.equal(meter.toplineReading().lateStarts, 0);
   // #370.2. Paused Pebbles at 4× had a perfect page clock but no evidence
   // of which frames the compositor used. A green dot would imply certainty.
   for (let i = 1; i <= 60; i++) {
@@ -103,7 +106,8 @@ test('Safari Play labels page timing and paints late starts even without another
     meter.recordFrame('pattern', at, { hz: 60, div: 1 });
   }
   meter.paintLatency(true);
-  assert.match(paints.at(-1), /fps\*.*0 skips.*screen \?.*0 late/);
+  assert.match(paints.at(-1), /fps\* · 0 skips · 0 pops$/);
+  assert.equal(meter.toplineReading().lateStarts, 0);
   assert.equal(meter.syncApi().get().mark.dot, 'muted');
 });
 
@@ -224,5 +228,30 @@ test('a visible counter submission keeps the oldest wait across continuous repor
       assert.deepEqual(a.snapshot(5, 270), { account: 5, canvas: 5, mode: 'on', writes: 0 });
     }
     assert.deepEqual(sealed, { mode: 'on', account: 5, canvas: 4, writes: 0, pendingMs: 50 });
+  }
+});
+
+test('a real meter paint survives episode capture and both database projections', t => {
+  const { meter, frame, paints } = play(t, 120, 'pattern');
+  meter.setQualityNow({ tier: 0, mode: 'auto' });
+  for (let i = 0; i < 30; i++) frame();
+  meter.paintLatency(true);
+  const ink = paints.at(-1).trim();
+  const { logger, tick } = visit({}, {
+    getMarkFace: () => meter.meterFace().text,
+    getUiState: () => ({ ...meter.toplineReading(), toplineOn: true }),
+  });
+  t.after(() => logger.close());
+  tick(500);
+  logger.recordEvent('zoom', { from: 1, to: 1.5 });
+  const episode = logger.flush('manual');
+  for (const compact of [true, false]) {
+    const row = throughCollector(episode, compact);
+    assert.equal(row.markFace, ink);
+    assert.equal(row.ui.paintedLine, ink);
+    assert.equal(row.ui.screenHz, 120);
+    assert.equal(row.ui.quality, 'high');
+    assert.equal(row.ui.sharpnessGrade, 'sharp');
+    assert.equal(row.ui.ghostFrames, 0);
   }
 });

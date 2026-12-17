@@ -4,27 +4,27 @@
 // increases, I don't want this to affect the text after. So pre-allocate some space".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUALITY_MARKS, COUNT_DIGITS, countParts, evenCount, partRoom, placeLine } from '../src/meter-line.js';
+import { meterParts, readTopline, COUNT_DIGITS, countParts, evenCount, partRoom, placeLine } from '../src/meter-line.js';
 
 // (a font of one width for the numbers, kind 1: 6.6 px a letter; and one of many widths for the words, kind 0)
 const WIDE = { m: 9, w: 9, l: 3, i: 3, f: 4, t: 4, r: 4, ' ': 3, '·': 3, ',': 3 };
 const measure = (t, kind) => (kind ? 6.6 * [...t].length : [...t].reduce((s, ch) => s + (WIDE[ch] || 6), 0));
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
-/** The line as the page builds it (page.js, paintLatency), with what the rate, the Hertz and the rest read. */
-const line = ({ fps = '60', hz = '60', skips = '0 skips', pops = '0 pops', grade = 'sharp', quality = 'high' } = {}) => {
-  const [sn, sw] = countParts(skips), [pn, pw] = countParts(pops);
-  return [
-    [fps, 1, '', 3], [' fps', 0, ''], [' · ', 0, ''], [hz, 1, '', 3], [' Hz', 0, ''], [' · ', 0, ''], [sn, 1, '', COUNT_DIGITS], [sw, 1, ''],
-    [' · ', 0, ''], [pn, 1, '', COUNT_DIGITS], [pw, 1, ''], [' · ', 0, ''], [grade, 0, '', ['sharp', 'soft', 'blurry']], [' · ', 0, ''], [QUALITY_MARKS[quality], 1, ''],
-  ];
-};
-// (where the parts stand in that list)
-const AT = { fps: 0, hz: 3, skips: 6, skipWord: 7, pops: 9, popWord: 10, grade: 12, quality: 14 };
+const line = (readings = {}) => meterParts({ fps: '60', fpsUnit: 'fps', skips: '0 skips', pops: '0 pops', ...readings }, {});
+const AT = { fps: 0, skips: 3, skipWord: 4, pops: 6, popWord: 7 };
 
-test('the level of detail is two letters, one pair for each of the three levels', () => {
-  assert.deepEqual(QUALITY_MARKS, { high: 'HQ', medium: 'MQ', low: 'LQ' });
-  assert.equal(new Set(Object.values(QUALITY_MARKS)).size, 3);
+test('the short line only expands for active ghost and time comparison readings', () => {
+  const ink = extra => line(extra).map(part => part[0]).join('');
+  assert.equal(ink({ hz: '120', grade: 'blurry', quality: 'low', lateStarts: 2 }), '60 fps · 0 skips · 0 pops');
+  assert.equal(ink({ fpsUnit: 'fps*', ghost: '2 ghosts', tcReading: '0.1' }), '60 fps* · 0 skips · 0 pops · 2 ghosts · TC 0.1');
+});
+
+test('meter diagnostics keep false and zero and omit unknown or invalid observations', () => {
+  const good = { paintedLine: 'x'.repeat(120), pageTimingOnly: false, ghostFrames: 0 };
+  assert.deepEqual(readTopline({ ...good, paintedLine: 'x'.repeat(256), lateStarts: -1, screenHz: null,
+    screenSkips: 0.3, sharpnessGrade: 'other', unknown: 'ignored' }), good);
+  assert.deepEqual(readTopline({}), {});
 });
 
 test('a count of one takes the room of its plural, and no other text is touched', () => {
@@ -62,15 +62,6 @@ test('a word stands at the left of a slot as wide as the widest of its words', (
   assert.ok(measure('soft', 0) < widest, 'the words differ in width, or the slot would do nothing');
 });
 
-test('60 Hz or 120 Hz: nothing after the number stands elsewhere', () => {
-  const a = placeLine(line({ hz: '60' }), measure, 14), b = placeLine(line({ hz: '120' }), measure, 14);
-  assert.equal(a.at.length, b.at.length);
-  a.at.forEach((p, i) => { if (i !== 3) assert.ok(near(p.x, b.at[i].x) && near(p.left, b.at[i].left), `part ${i}`); });
-  assert.ok(near(a.width, b.width));
-  assert.ok(near(a.at[3].x + a.at[3].own, b.at[3].x + b.at[3].own), 'and the number ends where it ended');
-  assert.ok(a.at[3].x > b.at[3].x, 'the shorter number begins further in');
-});
-
 test('a rate of one figure, two or three: the same', () => {
   const lines = ['60', '120', '9.5', '57', '—'].map((fps) => placeLine(line({ fps }), measure, 14));
   for (const l of lines.slice(1)) {
@@ -83,18 +74,6 @@ test('one skip or two, one pop or none: what stands after the count keeps its pl
   const a = placeLine(line({ skips: '1 skip', pops: '1 pop' }), measure), b = placeLine(line({ skips: '2 skips', pops: '0 pops' }), measure);
   a.at.forEach((p, i) => assert.ok(near(p.x, b.at[i].x), `part ${i}`));
   assert.ok(near(a.width, b.width));
-});
-
-test('sharp, soft or blurry: the level of detail after it keeps its place', () => {
-  const xs = ['sharp', 'soft', 'blurry'].map((grade) => placeLine(line({ grade }), measure));
-  const last = xs[0].at.length - 1;
-  assert.ok(near(xs[1].at[last].x, xs[0].at[last].x) && near(xs[2].at[last].x, xs[0].at[last].x));
-  assert.ok(near(xs[1].width, xs[0].width) && near(xs[2].width, xs[0].width));
-});
-
-test('the three levels of detail are as wide as each other', () => {
-  const ws = ['high', 'medium', 'low'].map((quality) => placeLine(line({ quality }), measure).width);
-  assert.ok(near(ws[0], ws[1]) && near(ws[1], ws[2]));
 });
 
 test('a count apart from its word: the number, and the word with the space before it', () => {
@@ -130,8 +109,8 @@ test('a count past 999 takes its own width, and only then does what stands after
   const a = placeLine(line({ skips: '999 skips' }), measure), b = placeLine(line({ skips: '1000 skips' }), measure);
   assert.ok(near(b.width - a.width, 6.6));
   assert.ok(near(a.at[AT.skips].left, b.at[AT.skips].left) && near(b.at[AT.skips].x, b.at[AT.skips].left), 'the number begins where its slot begins');
-  assert.ok(near(b.at[AT.skipWord].x - a.at[AT.skipWord].x, 6.6) && near(b.at[AT.quality].x - a.at[AT.quality].x, 6.6));
-  assert.ok(near(a.at[5].x, b.at[5].x), 'and nothing before it moves');
+  assert.ok(near(b.at[AT.skipWord].x - a.at[AT.skipWord].x, 6.6) && near(b.at[AT.popWord].x - a.at[AT.popWord].x, 6.6));
+  assert.ok(near(a.at[2].x, b.at[2].x), 'and nothing before it moves');
 });
 
 test('the parts stand one after the other from the lead on, and the width is the sum of their rooms', () => {

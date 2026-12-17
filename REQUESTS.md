@@ -22070,3 +22070,22 @@ The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. T
 - 11. Tested with the local WebKit window, without recording the Safari tab. The synthetic reports stayed local. A live comparison needs another matching visit.
 
 **Waiting for his look** on M5 Safari at [paused Pebbles with Orbit 6](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=pebbles&v=0_1.6563943902_0.5326586808_-0.0401337647&z=1.208&pan=0.1397304_0.0501155&rate=4&dir=orbit.6&play=1&paused=1).
+
+## Thu 17 Dec 2026 · 12:36 PT · A shorter telemetry line with the readings preserved · Hub #374
+
+> Simplify the telemetry line so it's shorter. Right now, there's too much stuff in there. And make sure it's reported in the telemetry database.
+
+**Class.** A compact summary must still let us compare the numbers on the canvas with the latest counts. Older episodes retained the calculated text. The page also sent a sharpness grade that the collector's UI filter discarded.
+
+**Built and checked**
+
+- 0. Checked the shared meter across the pattern and surface views, active and idle states, and a local database round trip through both episode queries.
+- 4. Reviewed 80 Chromium stills at the five reference sizes in both themes. After narrowing the hit area, checked desktop and phone targets in Chromium and iPad Safari and Pixel 10 widths in Mac WebKit.
+- 6. The reset and close buttons now have separate targets. A click at the old center could hide the line after the text got shorter.
+- 7. Fixed number slots keep the rest of the line still through 999. Quality changes leave the text alone.
+- 8. No additional timer, upload, table or query. The repaint key ignores hidden details.
+- 9. FPS, skips and pops stay. Ghosts appear when counted. An active Time + Color comparison keeps its reading. The asterisk still flags estimated timing. Hover or focus for the other readings.
+- 10. The collector keeps calculated markFace and the visible canvas submission in ui.paintedLine independently. Tested different counts, hidden and pending readings, zeros, large reports and retries. The dashboard shows both when they differ. Submission cannot establish display delivery.
+- 11. The checks used local storage and intercepted browser posts. No synthetic database visits, physical mobile run or full suite. A fresh user episode is needed to check the production row.
+
+**Waiting for his look** on the [short bar in Orbiflow](https://yaroslavvb.github.io/orbiflow/?debug=1).

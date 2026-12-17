@@ -5,7 +5,7 @@ import { usesScrollLayout } from './motifs.js';
 import { loop, later } from './loop.js';
 import { perf } from './perf.js';
 import { protoStats as sceneStats } from './pattern.js';
-import { QUALITY_MARKS, COUNT_DIGITS, countParts, placeLine } from './meter-line.js';
+import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
 import { createLooker } from './canvas-probe.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
@@ -72,7 +72,7 @@ export function resolveToplineDefault({
 
 const APPLE_KEYS = /Mac|iPhone|iPad|iPod/.test((typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '');
 const TOPLINE_HINT = ` ${APPLE_KEYS ? '\u2318D' : 'Ctrl+D'} puts this line away, and brings it back.`;
-const FPS_W = 412, FPS_H = 16, SCOPE_ROOM = 330;
+const FPS_W = 412, FPS_H = 16;
 const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
 const QUALITY_NAMES = ['high', 'medium', 'low'];
 const FIDELITY_POLL_MIN_MS = 120;
@@ -105,17 +105,19 @@ export function createPageMeter(deps) {
   const initialToplineOn = resolveToplineDefault({ search: locSearch, hash: locHash, deviceId: deviceIdNow, host: locHost, protocol: locProto, stored: storedTopline });
 
   let toplineOff = !initialToplineOn;
-  const skipMeter = createSkipMeterAudit(() => {
+  function toplineMode() {
     if (!fpsCtx) return 'unavailable';
     if (toplineOff) return 'off';
     if (typeof document !== 'undefined' && document.hidden) return 'hidden';
     if (rootEl?.classList?.contains?.('full') && rootEl.dataset?.fullSeen !== '1') return 'fullscreen';
     return 'on';
-  });
+  }
+  const skipMeter = createSkipMeterAudit(toplineMode);
   // (metaDirty from the start: the note is written at the first hover or focus, with what the mark counts and how the
   // screen itself can be watched; until then it is the template's short one)
   let fpsDpr = 1, fpsW = FPS_W, lastMeterRefresh = 0, lastMeterKey = '', metaDirty = true, fpsTabW = 0, meterMinPx = 11;
-  let meterFit = { px: 11, showGrade: true, slots: true };      // (how the line was last set: its size, whether the word of the sharpness stands in it, and whether the counts have their slots)
+  let meterFit = { px: 11, showGrade: false, slots: true };
+  let paintedLine = '';
   let meterPal = { ink: '#1a1a1f', muted: '#62615a', faint: '#8a8a93', warn: '#c2500a', bad: '#c82333', ok: '#1f8a4c', screen: '#1d6fd8' };
   let qualityNow = null;
   const qualityName = (q = qualityNow) => (q && QUALITY_NAMES[q.tier] ? QUALITY_NAMES[q.tier] : '');
@@ -962,39 +964,38 @@ export function createPageMeter(deps) {
     return { hz: pace.hz, sure: false, paceHz: pace.hz, every: pace.div };
   }
 
-  /**
-   * What the meter's line says: the rate, the screen's Hertz, then the sync mark's dot and count (vsync.js). The rate
-   * and the count are one account (skip-account.js): what the rate has less than 60, the last second has in skips.
-   * `text` is the line as it is read; a count of 0 stands there too, so that the counter is seen to be there.
-   */
+  // Keep zero skips and pops visible. Details still feed the tooltip and episode.
   function meterFace(now = performance.now()) {
     const st = latencyMeter.stats(), synced = syncStats();
     const rate = st.n === 0 ? 0 : syncMon.fpsLine(now), full = synced.fpsFull;
     const fps = fmtFps(rate);
     const fpsUnit = synced.frames && pageTimingOnly(synced) ? 'fps*' : 'fps';
-    const late = synced.measuresLateStarts ? String(synced.webkitBegunLate) : '';
     const fpsTone = st.n === 0 ? 'faint' : rate < 0.45 * full ? 'bad' : rate < 0.85 * full ? 'warn' : 'ink';
     const sm = syncMark(synced, now);
-    // Drop ' (page)' from the status bar (his notes of Sun 13 Dec 2026, 14:04 & Mon 14 Dec, 09:04: "page in
-    // parentheses. That's unnecessary"). Keep ' (screen off)' only when screen misses were already recorded and
-    // display observation stopped.
-    const scope = !pageTimingOnly(synced) ? '' : synced.screenSkips > 0 ? ' (screen off)'
-      : synced.measuresLateStarts ? ' · screen ?' : '';
     const skips = sm.skips || '0 skips', skipTone = sm.skips ? sm.skipTone : st.n === 0 ? 'faint' : 'muted';
-    const scr = screenHz(), hz = String(Math.round(scr.hz)), hzTone = scr.sure ? 'muted' : 'faint';
+    const hz = String(Math.round(screenHz().hz));
     const fidSt = fidelity.get();
     const fm = fidelityMark(fidSt, now);
     const pops = fm.popsText, popTone = st.n === 0 && fidSt.pops === 0 ? 'faint' : fm.popTone;
-    const grade = fm.grade, gradeTone = st.n === 0 && fm.grade === 'sharp' ? 'faint' : fm.gradeTone;
     const ghost = fm.ghostText || '', ghostTone = ghost ? fm.ghostTone : 'muted';
-    const quality = qualityName(), qualityTone = qualityNow && qualityNow.tier > 0 ? 'ink' : 'muted';
     return {
-      fps, fpsUnit, fpsTone, late, hz, hzTone, screenHz: scr.hz, skips, skipTone, scope, screens: sm.skips ? sm.screens : '', sm,
-      pops, popTone, grade, gradeTone,
+      fps, fpsUnit, fpsTone, hz, screenHz: Number(hz), skips, skipTone, sm,
+      pageTimingOnly: pageTimingOnly(synced), screenSkips: synced.screenSkips,
+      lateStarts: synced.measuresLateStarts ? synced.webkitBegunLate : undefined,
+      pops, popTone, grade: fm.grade,
       ghostFrames: fm.ghostFrames, ghost, ghostTone,
       ghostGrade: fm.ghostGrade, ghostScore: fm.ghostScore, ghostMax: fm.ghostMax, lastGhostAt: fm.lastGhostAt,
-      quality, qualityTone, tcReading,
-      text: `${fps} ${fpsUnit} · ${hz} Hz · ${skips}${scope}${sm.skips && sm.screens ? `, ${sm.screens}` : ''}${late ? ` · ${late} late` : ''} · ${pops} · ${grade}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}${quality ? ` · ${QUALITY_MARKS[quality] || quality}` : ''}`,
+      quality: qualityName(), tcReading,
+      text: `${fps} ${fpsUnit} · ${skips} · ${pops}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}`,
+    };
+  }
+
+  function toplineReading() {
+    const f = meterFace();
+    return {
+      paintedLine: toplineMode() === 'on' ? paintedLine : undefined,
+      screenHz: f.screenHz, pageTimingOnly: f.pageTimingOnly, lateStarts: f.lateStarts,
+      screenSkips: f.screenSkips, sharpnessGrade: f.grade, quality: f.quality, ghostFrames: f.ghostFrames,
     };
   }
 
@@ -1005,7 +1006,7 @@ export function createPageMeter(deps) {
     let f = meterFace(performance.now());
     if (as) f = { ...f, ...as, sm: { ...f.sm, ...(as.sm || {}) } };
     const sm = f.sm;
-    const key = `${f.fps}|${f.fpsUnit}|${f.late}|${f.fpsTone}|${f.hz}|${f.hzTone}|${f.skips}|${f.scope}|${f.skipTone}|${f.screens}|${f.pops}|${f.popTone}|${f.grade}|${f.gradeTone}|${f.ghost || ''}|${f.ghostTone || ''}|${f.tcReading}|${f.quality}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
+    const key = `${f.fps}|${f.fpsUnit}|${f.fpsTone}|${f.skips}|${f.skipTone}|${f.pops}|${f.popTone}|${f.ghost}|${f.ghostTone}|${f.tcReading}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
     // An early update for one loss mustn't postpone the next regular
     // refresh if more losses follow on a busy screen.
     if (!isolatedSkip || now - lastMeterRefresh >= METER_INTERVAL_MS) lastMeterRefresh = now;
@@ -1018,44 +1019,7 @@ export function createPageMeter(deps) {
     ctx.clearRect(0, 0, fpsW, FPS_H);
     ctx.textBaseline = 'middle';
     const y = FPS_H * 0.5 + 0.5;
-    // what stands in the line: the sync mark's dot (in a ring while the screen itself is watched), the rate, the
-    // screen's Hertz, the count of skips, how many of them were the screen's own, visual pops, sharpness grade, and quality; words (0) and numbers (1)
-    const mu = meterPal.muted, LEAD = 3, AFTER = sm.ring ? 12.5 : 11;      // (the ring takes a little room of its own)
-    // Nothing in the line slides when a number in it changes its length (his note of Sun 6 Dec 2026, 15:54: "the top
-    // line which gives the hertz and frames per second, um, I don't want it to jerk when it switches from sixty to one
-    // hundred and twenty hertz, so pad it properly so that they don't slide around"). The rate and the Hertz each
-    // stand in a slot three digits wide, set to its right (a fourth member: so many digits), so 60 or 120, 9.5 or 59,
-    // what stands after them keeps its place. A count of one takes the room of its plural ("1 skip", "2 skips"), and
-    // the word of the sharpness the room of the widest of its three (a fourth member: the words). The counts of
-    // skips and of pops have slots as well, three digits each, the number at the right of its slot and its word
-    // after it, so a count that grows moves nothing that stands after it until it passes 999 (his note of that day,
-    // 18:29: "if the skips increases, I don't want this to affect the text after. So pre-allocate some space").
-    // (meter-line.js: placeLine, countParts)
-    const [skipN, skipWord] = countParts(f.skips), [popN, popWord] = countParts(f.pops), popPaint = meterPal[f.popTone || 'muted'];
-    const ghostParts = f.ghost ? countParts(f.ghost) : null, ghostPaint = meterPal[f.ghostTone || 'warn'];
-    /** The line's parts: with the word of the sharpness or without it, the counts in their slots or as wide as they are. */
-    const partsOf = (withGrade, withSlots, compact = false) => {
-      const digits = withSlots ? COUNT_DIGITS : 0;
-      const rateDigits = withSlots ? 3 : 0;
-      // At phone widths, and on the card over a wide picture, reserve the same gaps at zero and at 999.
-      // Use hair spaces around the dots before giving up a number slot. Both go by the width alone,
-      // so that nothing in the line moves when a count or a word in it changes.
-      const separator = compact ? '·' : !sm.ring && !f.screens && fpsW < 380 ? '\u200a·\u200a' : ' · ';
-      const list = [[f.fps, 1, meterPal[f.fpsTone], rateDigits], [' ' + f.fpsUnit, 0, mu], [separator, 0, mu], [f.hz, 1, meterPal[f.hzTone], rateDigits], [' Hz', 0, mu], [separator, 0, mu], [skipN, 1, meterPal[f.skipTone], digits], [skipWord, 1, meterPal[f.skipTone]]];
-      if (f.scope && !sm.ring && (fpsW >= SCOPE_ROOM || f.scope.includes('?'))) list.push([f.scope, 0, mu]);
-      if (f.screens) list.push([', ', 0, mu], [f.screens, 0, meterPal.screen]);
-      if (f.late) list.push([separator, 0, mu], [f.late, 1, Number(f.late) ? meterPal.warn : mu, digits], [' late', 0, mu]);
-      list.push([separator, 0, mu], [popN, 1, popPaint, digits], [popWord, 1, popPaint]);
-      if (withGrade) list.push([separator, 0, mu], [f.grade, 0, meterPal[f.gradeTone || 'muted'], withSlots ? ['sharp', 'soft', 'blurry'] : 0]);
-      if (ghostParts) {
-        if (ghostParts[1]) list.push([separator, 0, mu], [ghostParts[0], 1, ghostPaint, digits], [ghostParts[1], 1, ghostPaint]);
-        else list.push([separator, 0, mu], [f.ghost, 0, ghostPaint]);
-      }
-      // Keep the same room for the first comparison and for values up to 255.0.
-      if (f.tcReading) list.push([separator, 0, mu], ['TC ', 0, mu], [f.tcReading, 1, f.tcReading === '…' ? mu : meterPal.ink, 5]);
-      if (f.quality) list.push([separator, 0, mu], [QUALITY_MARKS[f.quality] || f.quality, 1, meterPal[f.qualityTone]]);
-      return list;
-    };
+    const LEAD = 3, AFTER = sm.ring ? 12.5 : 11;
     const fontOf = (kind, px) => (kind ? `650 ${px}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` : `500 ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`);
     // Fit each candidate once and draw from its measured positions. On an iPad the
     // full line fits, so no second measurement of the same text is needed.
@@ -1063,26 +1027,17 @@ export function createPageMeter(deps) {
       ctx.font = fontOf(kind, px);
       return ctx.measureText(text).width;
     }, (LEAD + AFTER) * px / 11);
-    // (on a screen narrower than the line: when healthy (0 pops & sharp), the default "sharp" is left out; then the
-    // counts give up the room kept for them and are as wide as they are; then tight dots; and only then the line is
-    // set smaller, never cut off. Until Sun 6 Dec 2026 the word "quality" stood in it, and went first. A phone 360 px
-    // wide has room for the whole line with its slots; it is the count of the screen's own skips, where the screen
-    // itself is watched, that makes a line too long for it.)
+    // Preserve the three-digit slots as long as possible on narrow screens.
     const room = 0.96 * fpsW;
-    let showGrade = true, slots = true, px = 11;
-    let segs = partsOf(true, true), line = fit(segs, px);
-    if (f.grade === 'sharp' && f.pops === '0 pops' && line.width > room) {
-      showGrade = false;
-      segs = partsOf(false, true);
+    let slots = true, px = 11;
+    let segs = meterParts(f, meterPal), line = fit(segs, px);
+    if (line.width > room) {
+      segs = meterParts(f, meterPal, true, true);
       line = fit(segs, px);
     }
     if (line.width > room) {
       slots = false;
-      segs = partsOf(showGrade, false);
-      line = fit(segs, px);
-    }
-    if (line.width > room && !sm.ring && !f.screens) {
-      segs = partsOf(showGrade, false, true);
+      segs = meterParts(f, meterPal, false, true);
       line = fit(segs, px);
     }
     while (px > 7 && line.width > room) {
@@ -1095,7 +1050,7 @@ export function createPageMeter(deps) {
       if (px > meterMinPx) { px = meterMinPx; line = fit(segs, px); }
       else meterMinPx = px;
     }
-    meterFit = { px, showGrade, slots };
+    meterFit = { px, showGrade: false, slots };
     const k = px / 11, dotX = (LEAD + 3.5) * k;
     ctx.beginPath();
     if (sm.solid) { ctx.fillStyle = meterPal[sm.dot]; ctx.arc(dotX, y - 0.5, 3.3 * k, 0, 2 * Math.PI); ctx.fill(); }
@@ -1107,7 +1062,10 @@ export function createPageMeter(deps) {
       ctx.fillStyle = g[2];
       ctx.fillText(g[0], line.at[i].x, y);
     }
-    if (!as && skipMeter.submitted(Number(skipN), performance.now())) deps.getSkipLog()?.onSkipMeterSubmitted?.();
+    if (!as) {
+      paintedLine = f.text;
+      if (skipMeter.submitted(Number.parseInt(f.skips, 10), performance.now())) deps.getSkipLog()?.onSkipMeterSubmitted?.();
+    }
     // (the line stays at the top of the screen over whatever the page scrolls under it: the ground behind it is only
     // as wide as what is written, page.css; avoid style invalidation mid-motion unless width grows > 4 px)
     const tab = Math.min(fpsW, Math.ceil(line.width) + 10);
@@ -1127,7 +1085,7 @@ export function createPageMeter(deps) {
     }
     if (!q || !qualityName(q)) return '';
     const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
-    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of 3; ${who}); the line says ${QUALITY_MARKS[qualityName(q)]}.`;
+    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of 3; ${who}).`;
   }
 
   function syncLatencyMeta() {
@@ -1137,14 +1095,14 @@ export function createPageMeter(deps) {
       ? ' Time + Color (TC) is waiting for comparable samples at the requested time shifts.'
       : ` Time + Color (TC) discrepancy is about ${tcReading} on a 0–255 scale. It estimates the mean absolute difference in compressed dye RGB after the expected time and color shifts. Lower means closer.`;
     const syncTxt = syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + tcNote + ' ' + fidelityTitle(fidelity.get());
-    // (the Hertz in the line: the screen's rate by the frame clock, and how the page's pacer stands to it)
+    // (the Hertz in the tooltip: the screen's rate by the frame clock, and how the page's pacer stands to it)
     const scr = screenHz();
     const scopeNote = pageTimingOnly(synced)
       ? (typeof screen !== 'undefined' && screen.isExtended ? 'Page timing only. Multiple displays are connected. ' : 'Page timing only. ')
       : '';
     const screenTxt = screenRateNote(scr.hz, { paceHz: scr.paceHz, every: scr.every, phone: SYNC_ANDROID });
     if (st.n === 0) {
-      fpsBtn.title = `${scopeNote}Frames a second while the pattern or the surface moves, then the screen's refresh rate, then the skips. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
+      fpsBtn.title = `${scopeNote}Frames per second, skips and visual pops while the pattern or surface moves. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
       fpsBtn.setAttribute('aria-label', `${scopeNote}Frames a second: nothing has moved yet. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`);
       return;
     }
@@ -1294,7 +1252,7 @@ export function createPageMeter(deps) {
     syncMon.away();
   });
 
-  // (the line's Hertz stands on that probe until something moves: written once it is done, and once more for a slow start)
+  // (the tooltip's refresh rate depends on that probe until something moves: written once it is done, and once more for a slow start)
   const paintAfterProbe = () => { for (const ms of [450, 1500]) setTimeout(() => { metaDirty = true; paintLatency(true); }, ms); };
 
   function applyTheme(dark) {
@@ -1361,7 +1319,7 @@ export function createPageMeter(deps) {
          says how it was set. The next paint of the line as it is takes it away.) */
       paintAs: (as = {}) => { paintLatency(true, performance.now(), as); return { px: meterFit.px, showGrade: meterFit.showGrade, slots: meterFit.slots }; },
       skips: () => syncMon.skips(),
-      /* (the screen's Hertz as the line has it, and the rate the pacer of the last frame went by; cheap: for a tool that asks ten times a second) */
+      /* (the screen's measured refresh rate, and the rate the pacer of the last frame went by; cheap: for a tool that asks ten times a second) */
       hz: () => ({ clock: syncMon.clockHz(), pace: syncSerial >= 0 ? paceOpts.hz : 0 }),
       /* (the frames after number `since`, each [number, frame time, due after the one before, the browser's time for it, handed over after]: for tools/sync-android.mjs) */
       frames: (since = -1) => syncMon.trace(since),
@@ -1415,7 +1373,7 @@ export function createPageMeter(deps) {
     sizeLatencyCanvas,
     screenHz,
     setTcDiscrepancy,
-    meterFace,
+    meterFace, toplineReading,
     getSkipMeter: () => skipMeter.snapshot(syncMon.skips(), performance.now()),
     resetSkipMeterWindow: skipMeter.resetWindow,
     paintLatency,

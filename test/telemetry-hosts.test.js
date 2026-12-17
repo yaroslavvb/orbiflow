@@ -144,10 +144,16 @@ test('both hosts report the skip total since reset and allow a pending or hidden
     for (const e of sample.episodes) {
       e.skips = 1;
       e.totalSkips = 13;
-      e.diagnostics = { skipMeter: { mode: 'on', account: 13, canvas: 12, writes: 0, pendingMs: 55 } };
+      e.markFace = '59 fps* · 13 skips · 1 pop';
+      e.diagnostics = { skipMeter: { mode: 'on', account: 13, canvas: 12, writes: 0, pendingMs: 55 },
+        ui: { paintedLine: '60 fps* · 12 skips · 1 pop', pageTimingOnly: true, screenHz: 120, sharpnessGrade: 'sharp' } };
     }
     assert.deepEqual(check(), []);
-    const m = sample.episodes[0].diagnostics.skipMeter;
+    const { skipMeter: m, ui } = sample.episodes[0].diagnostics;
+    ui.paintedLine = sample.episodes[0].markFace;
+    assert.ok(check().length, 'a pending reading cannot substitute for the last paint');
+    delete ui.paintedLine;
+    assert.ok(check().length);
     delete m.canvas;
     assert.ok(check().length);
     m.mode = 'off';

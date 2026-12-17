@@ -1,7 +1,4 @@
-// meter-line.js — Fixed-slot layout and two-letter quality marks for the top FPS/sync telemetry bar.
-
-/** The level of detail in two letters: what the line says where it said "high quality", "medium quality", "low quality". */
-export const QUALITY_MARKS = { high: 'HQ', medium: 'MQ', low: 'LQ' };
+// Fixed slots keep the top bar still while counts change.
 
 /** A count of one takes the room of its plural: "1 skip " is as wide as "2 skips" where every letter is as wide as every other. */
 export const evenCount = (t) => (/^1 (skip|pop|ghost)$/.test(t) ? t + ' ' : t);
@@ -17,6 +14,35 @@ export const COUNT_DIGITS = 3;
 export function countParts(t) {
   const m = /^(\d+)( .*)$/.exec(evenCount(String(t)));
   return m ? [m[1], m[2]] : [String(t), ''];
+}
+
+// Keep the formatted reading and the ink in the same order. Only active
+// comparisons and nonzero ghost counts need extra room.
+export function meterParts(f, palette, slots = true, compact = false) {
+  const digits = slots ? COUNT_DIGITS : 0;
+  const dot = [compact ? '·' : ' · ', 0, palette.muted];
+  const parts = [[f.fps, 1, palette[f.fpsTone], digits], [' ' + f.fpsUnit, 0, palette.muted]];
+  for (const [value, tone] of [[f.skips, f.skipTone], [f.pops, f.popTone], [f.ghost, f.ghostTone]]) {
+    if (!value) continue;
+    const [count, word] = countParts(value);
+    const paint = palette[tone || 'muted'];
+    parts.push(dot, [count, 1, paint, digits], [word, 1, paint]);
+  }
+  if (f.tcReading) parts.push(dot, ['TC ', 0, palette.muted], [f.tcReading, 1, f.tcReading === '…' ? palette.muted : palette.ink, 5]);
+  return parts;
+}
+
+// Whitelist the same meter fields at episode capture and at ingestion.
+// Missing observations are different from observed zeros.
+export function readTopline(raw) {
+  const out = {};
+  if (typeof raw.paintedLine === 'string' && raw.paintedLine) out.paintedLine = raw.paintedLine.slice(0, 120);
+  if (typeof raw.pageTimingOnly === 'boolean') out.pageTimingOnly = raw.pageTimingOnly;
+  for (const key of ['screenHz', 'lateStarts', 'screenSkips', 'ghostFrames']) {
+    if (Number.isSafeInteger(raw[key]) && raw[key] >= 0) out[key] = raw[key];
+  }
+  if (['sharp', 'soft', 'blurry'].includes(raw.sharpnessGrade)) out.sharpnessGrade = raw.sharpnessGrade;
+  return out;
 }
 
 /**

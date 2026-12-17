@@ -1,6 +1,7 @@
 // stats-ingest.js — primitive sanitizers, UA/device/host/app classification,
 // and episode/swipe ingest payload normalization.
 
+import { readTopline } from '../../src/meter-line.js';
 import { surfaceAliasCounts } from '../../tools/jerk-daily/lib/surface-alias.mjs';
 import { figureCounts } from '../../tools/jerk-daily/lib/figure-checks.mjs';
 import { skipMeterReading } from '../../tools/jerk-daily/lib/skip-meter.mjs';
@@ -1454,6 +1455,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
     }
     if (u.fluidMode) out.fluidMode = sanitizeStr(u.fluidMode, 16);
     if (u.toplineOn !== undefined) out.toplineOn = !!u.toplineOn;
+    Object.assign(out, readTopline(u));
     if (u.quality) out.quality = sanitizeStr(u.quality, 24);
     if (u.cssPx) out.cssPx = sanitizeStr(u.cssPx, 24);
     if (u.catalogOpen) {

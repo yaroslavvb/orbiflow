@@ -104,8 +104,8 @@ function trimEpisode(json, limit, reason) {
       ringWrap: ringWrapForView(raw, d.ringWrap) ?? undefined,
       riemannPole: recordedRiemannPole(raw) ?? undefined,
       unfoldSeams: recordedUnfoldSeams(raw) ?? undefined,
-      tcTabs: d.tcTabs, skipMeter: d.skipMeter, playBoundary: d.playBoundary, zoomRange: d.zoomRange, loadContext: d.loadContext,
-      panDrift: d.panDrift, jetMotion: d.jetMotion, skipBreakdown: d.skipBreakdown, ui: d.ui,
+      ui: d.ui, webkitBegunLate: d.webkitBegunLate, tcTabs: d.tcTabs, skipMeter: d.skipMeter, playBoundary: d.playBoundary, zoomRange: d.zoomRange, loadContext: d.loadContext,
+      panDrift: d.panDrift, jetMotion: d.jetMotion, skipBreakdown: d.skipBreakdown,
       play: d.play, surface: d.surface, cutBands: d.cutBands };
     let fidelity = regionReadings(raw.fidelity);
     const fold = readUhpFold(raw.fidelity?.uhpFold);
@@ -119,7 +119,7 @@ function trimEpisode(json, limit, reason) {
         'sig', 'kind', 'print', 'chart', 'mode', 'decomposing', 'reason', 'metricVersion', 'primaryAction', 'zoom', 'jetsLook', 'playing',
         'ts', 'episodeStartTs', 'durationMs', 'frames', 'skips', 'totalSkips', 'pops', 'totalPops',
         'blankFramesMode', 'blankFrames', 'blankProbes', 'popReadbacks', 'droppedComparisons',
-        'by', 'drawHz', 'stood', 'skipRule', 'skipRuns', 'lostPictures', 'fpsMotion',
+        'by', 'drawHz', 'markFace', 'stood', 'skipRule', 'skipRuns', 'lostPictures', 'fpsMotion',
         'anomalyCount', 'tierChanges', 'ghostFrames', 'ghostSamples', 'ghostLostDetail', 'generatorMarks',
         'ghostMovingFrames', 'ghostShutterFrames', 'ghostMax', 'ghostGrade', 'fidGrade', 'fidWorstGrade',
         'dyeFootprintCssPx', 'peakDyeFootprintCssPx']) out[k] = raw[k];

@@ -2164,7 +2164,7 @@ test('zoom/wheel ghosting: 180ms gap reset, unblurred single-step >= 18px jump, 
   // Mild ghosting (< 0.40): meterFace().text must stay 100% identical (no ghost segment, no "(page)")
   meter.fidelity.sampleGhosting({ stepPx: 3.2, dtMs: 16.67, drawHz: 60, edgeContrast: 0.7, blurActive: false, t: tBase });
   const mildFace = meter.meterFace(tBase);
-  assert.match(mildFace.text, /^\S+ fps · \d+ Hz · 0 skips · 0 pops · sharp · HQ$/);
+  assert.match(mildFace.text, /^\S+ fps · 0 skips · 0 pops$/);
   assert.doesNotMatch(mildFace.text, /\(page\)/);
   assert.equal(mildFace.ghost, '');
   assert.equal(mildFace.ghostFrames, 0);
@@ -2176,7 +2176,7 @@ test('zoom/wheel ghosting: 180ms gap reset, unblurred single-step >= 18px jump, 
   assert.equal(modFace.ghost, '1 ghost');
   assert.equal(modFace.ghostFrames, 1);
   assert.equal(modFace.ghostTone, 'warn');
-  assert.match(modFace.text, / · 0 pops · sharp · 1 ghost · HQ$/);
+  assert.match(modFace.text, / · 0 pops · 1 ghost$/);
 
   // Subsequent severe ghosting frame -> '2 ghosts' (bad) and fits cleanly at 348px canvas width
   meter.fidelity.sampleGhosting({ stepPx: 22, dtMs: 16.67, drawHz: 60, edgeContrast: 0.9, blurActive: false, t: tBase + 320 });
@@ -2184,7 +2184,7 @@ test('zoom/wheel ghosting: 180ms gap reset, unblurred single-step >= 18px jump, 
   assert.equal(sevFace.ghost, '2 ghosts');
   assert.equal(sevFace.ghostFrames, 2);
   assert.equal(sevFace.ghostTone, 'bad');
-  assert.match(sevFace.text, / · 0 pops · sharp · 2 ghosts · HQ$/);
+  assert.match(sevFace.text, / · 0 pops · 2 ghosts$/);
   drawnTexts.length = 0;
   meter.paintLatency(true, tBase + 320);
   assert.ok(drawnTexts.includes('2') && drawnTexts.includes(' ghosts'), 'paintLatency must draw counted ghost segment');
@@ -2201,7 +2201,7 @@ test('zoom/wheel ghosting: 180ms gap reset, unblurred single-step >= 18px jump, 
   assert.equal(afterReset.ghostScore, 0);
   assert.equal(afterReset.ghostGrade, 'none');
   assert.equal(afterReset.lastGhostAt, -Infinity);
-  assert.match(afterReset.text, /^\S+ fps · \d+ Hz · 0 skips · 0 pops · sharp · HQ$/);
+  assert.match(afterReset.text, /^\S+ fps · 0 skips · 0 pops$/);
   assert.doesNotMatch(afterReset.text, /\(page\)/);
   meter.clearFidelityReadbackTimer();
   meter.fidelity.dispose();
