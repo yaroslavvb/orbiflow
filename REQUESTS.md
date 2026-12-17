@@ -21969,3 +21969,14 @@ The hour ending 14:33 PT put ∗2223 Jets wheel motion on the M5 at 51 skipped p
 The identical swipe rendered correctly in the 14:30 build cddaec8 and failed in the 14:50 build 06d7b82. The deferred startup change 06d7b826 allowed the 2×2 warm-up to overwrite the first chart target after its 2752×1892 dimensions were cached. The cache kept reporting a hit. The marks covered the four pixels and the shutter stretched them across the disc. No context loss or navigation was needed.
 
 **Meter.** Flag a generator overlay stretched by more than 4× in CSS pixels when the current frame actually drew exposed ink. The original WebKit reproduction with this meter measured 2/1376 samples per CSS pixel and raised generator-undersampling. The same swipe with marks hidden raised no alert. No extra pixel readback.
+
+**Repair.** Shader warm-up now draws into its own temporary textures, releases them and leaves the prepared chart and color-conversion targets intact. A request to warm the chart during compilation waits for the existing initialization path. No change to the solver, motion settings or marks selection.
+
+- Principle 0. Covered all three tiers, resize and context restoration. A second WebKit case, 3333, changed from a gray disc to visible Jets. Also checked Klein, upper half-plane, ∗632 and ∗642.
+- Principle 1. Reviewed 80 Chromium stills on the mini across five viewport sizes and both themes. No overflow or page errors.
+- Principle 3. Replayed the two complete swipes from the trace, omitting an incomplete pointer fragment. Five moving snapshots showed a pale disc before and visible Jets afterward, with generator exposure active. This checks the whiteout only. One replay also logged moderate ghosting.
+- Principle 4. The regression test failed before the fix with a width of 2 instead of 2752. Full resolution now survives warm-up. The other moving views sampled at 1–2 pixels per CSS pixel.
+- Principle 7. Repeated with marks off, and checked the same gesture across the releases before and after the startup change.
+- Principle 8. Warm-up uses two small scratch textures once per initialization and frees them. No per-frame GPU allocation or readback added. No physical-device timing comparison.
+- Principle 10. 29 focused tests passed. 42 of 46 browser checks passed. An isolated clean 5654d25a reproduced all four remaining failures with identical details (oo∗∗ tier image difference, 3333 marks and hit testing, phone toolbar). Its additional oo∗∗ plain-screen failure went from 0.001 to 1 sample per CSS pixel here. Compared against a temporary baseline only. Live follow-up needs a new iPad visit. No full gate, physical iPads, phones or Safari app tested.
+- Principle 11. **Waiting for his look** on iPad Safari at [222∞ Jets with generator marks](https://yaroslavvb.github.io/orbiflow/#k=222i&p=01a.a23&c=1.76275_0_0&print=jets&marks=1&v=1_-3.0759253525_0.2764607866_3.089217581).

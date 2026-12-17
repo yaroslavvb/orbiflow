@@ -691,6 +691,44 @@ test('a fast flat fling keeps an even shutter when the tier drops or the frame r
   }
 });
 
+test('late shader warm-up preserves the chart targets prepared for motion, including after context restore', async (t) => {
+  const { pick } = await import('../tools/lib/devices.mjs');
+  const { viewport, dpr } = pick('ipad-safari')[0];
+  const { canvas, overlayCanvas } = makeChainMock();
+  const listeners = {};
+  canvas.addEventListener = (event, cb) => { listeners[event] = cb; };
+  const page = swapGlobals({ document: { createElement: () => canvas } });
+  t.after(page.restore);
+  let onReady;
+  const chain = createChainGL(overlayCanvas, { asyncCompile: true, onReady: () => onReady() });
+  const w = viewport.width * dpr, h = viewport.height * dpr;
+  const targets = () => [0, 1, 2].map(tier => ({ ...chain.getBlurTarget(w, h, tier, dpr) }));
+  for (const restore of [false, true]) {
+    const ready = new Promise(resolve => { onReady = resolve; });
+    if (restore) {
+      listeners.webglcontextlost({ preventDefault() {} });
+      listeners.webglcontextrestored();
+    }
+    assert.equal(chain.isInitialized(), false);
+    chain.prepare2DTargets(w, h, w, h, dpr);
+    assert.equal(chain.prewarmAll(w, h, dpr), false);
+    const before = targets();
+    assert.deepEqual([before[0].w, before[0].h], [w, h]);
+    await ready;
+    assert.equal(chain.isInitialized(), true);
+    assert.equal(chain.prewarmAll(w, h, dpr), true);
+    const after = targets();
+    for (const [tier, slot] of after.entries()) {
+      for (const key of ['w', 'h', 'sharpTex', 'tmpTex', 'sharpFbo', 'tmpFbo']) {
+        assert.equal(slot[key], before[tier][key], `tier ${tier} ${key}`);
+      }
+    }
+    const rotated = chain.getBlurTarget(h, w, 0, dpr);
+    assert.deepEqual([rotated.w, rotated.h], [h, w]);
+    assert.notEqual(rotated.sharpTex, before[0].sharpTex);
+  }
+});
+
 test('moving fluid generators reach the shutter without a canvas upload and empty passes clear the target', async (t) => {
   const { createDisc } = await import('../src/disc.js');
   const { pick } = await import('../tools/lib/devices.mjs');

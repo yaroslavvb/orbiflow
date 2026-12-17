@@ -89,7 +89,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!canUse) return null;
   }
 
-  let lost = false, active = false, ready = false, programsWarmed = false;
+  let lost = false, active = false, ready = false;
   let srgbFboCap = null, lastArgs = null;
 
   // A 32-square grid aliases the repeating lines of fast Voronoi into
@@ -947,7 +947,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     lastCollarRef = null; lastKind = 'H';
     resetBlurMeta();
     resetDrewMeta(true);
-    programsWarmed = false;
 
     if (asyncCompile) {
       ready = false;
@@ -990,8 +989,24 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function prewarmPrograms() {
-    if (programsWarmed) return;
-    const warmSlot = ensureChartTargets(2, 2);
+    // prepare2DTargets can run while shaders compile. Resizing its tier 0
+    // here would leave the display-size cache pointing at a 2×2 texture.
+    const slot = ensureChartSlot([], 0, 2, 2, true, false, isSrgbFboSupported());
+    try {
+      drawWarmPrograms(slot);
+    } finally {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindVertexArray(null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      safeDel('deleteFramebuffer', slot.sharpFbo);
+      safeDel('deleteFramebuffer', slot.tmpFbo);
+      safeDel('deleteTexture', slot.sharpTex);
+      safeDel('deleteTexture', slot.tmpTex);
+    }
+  }
+
+  function drawWarmPrograms(warmSlot) {
     const warmG = chartGeom('disc', 2, 2, 0);
     const setWarmCommon = (u) => {
       gl.uniform2f(u.uSize, 2, 2);
@@ -1011,7 +1026,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
-    beginChartSharp(2, 2, warmSlot);
+    clearFboTarget(warmSlot.sharpFbo, 2, 2);
     drawWarmGround();
 
     gl.enable(gl.BLEND);
@@ -1134,13 +1149,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     runChartBlurPass(warmSlot.sharpTex, null, 2, 2, { G: chartGeom('uhp', 2, 2, 0), gW: 2, gH: 2, motion: warmMotion, tau0: 0, tau1: 0, taps: 4, srcFlipY: 0, srcLinear: warmSrcLin, dstLinear: 1, scissor1x1: true });
     runFastDiscBlurPass(warmSlot.sharpTex, null, 2, 2, { G: warmG, gW: 2, gH: 2, motion: warmMotion, tau0: 0, tau1: 0, taps: 4, srcFlipY: 0, srcLinear: warmSrcLin, dstLinear: 1, scissor1x1: true });
     runFastPlaneBlurPass(warmSlot.sharpTex, null, 2, 2, { G: warmG, gW: 2, gH: 2, scalePx: 1, motion: warmMotion, tau0: 0, tau1: 0, taps: 4, srcFlipY: 0, srcLinear: warmSrcLin, dstLinear: 1, scissor1x1: true });
-    if (isSrgbFboSupported()) linearizeTex(warmSlot.sharpTex, 2, 2);
-
-    gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindVertexArray(null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    programsWarmed = true;
+    if (warmSlot.tmpSrgb) {
+      linearizeTex(warmSlot.sharpTex, 2, 2, { fbo: warmSlot.tmpFbo, tex: warmSlot.tmpTex, w: 2, h: 2 });
+    }
   }
 
   function ensureFlowBlur() {
@@ -1715,9 +1726,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Convert an RGBA8 offscreen sharp texture once into an SRGB8_ALPHA8 texture so pass 1 of
   // the shutter blur uses hardware bilinear filtering + hardware sRGB decode instead of 4x
   // manual texelFetch + pow(2.4) per tap.
-  function linearizeTex(srcTex, w, h) {
+  function linearizeTex(srcTex, w, h, target = null) {
     if (!srcTex || !isSrgbFboSupported() || !ensureMeshCopyProg()) return null;
-    const dst = ensureSrgbLinSlot(w, h);
+    const dst = target || ensureSrgbLinSlot(w, h);
     if (!dst) return null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
     gl.viewport(0, 0, dst.w, dst.h);
@@ -1884,8 +1895,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     getGL: () => (ensureReady() ? gl : null),
     getEmptyVao: () => (ensureReady() ? emptyVao : null),
     prewarmAll(wPx = 0, hPx = 0, dpr = poolDpr) {
-      if (!ensureReady()) return false;
-      if (!programsWarmed) prewarmPrograms();
+      // Both initialisation paths warm the programs before setting ready.
+      if (!ensureReady() || !ready) return false;
       if (wPx >= 2 && hPx >= 2) ensureDrsPools(wPx, hPx, dpr);
       return true;
     },
