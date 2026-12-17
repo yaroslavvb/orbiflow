@@ -1535,9 +1535,20 @@ export function screenRateNote(hz, { paceHz = 0, every = 1, phone = false } = {}
   return s;
 }
 
-export function parseSyncConfig(search = '', hash = '') {
+function syncMode(search, hash) {
   const m = /(?:^|[?&#])m?sync=([a-z0-9]+)/i.exec(`${search || ''}&${String(hash || '').replace(/^#/, '')}`);
-  const v = m ? m[1].toLowerCase() : '';
+  return m ? m[1].toLowerCase() : '';
+}
+
+// Mac Safari can coalesce successive frames drawn in tasks after rAF.
+// Leave explicit pacing overrides and desktop-mode iPads alone.
+export function autoDirectPlay(nav, search = '', hash = '') {
+  return begunLate(nav) && /Macintosh/.test(nav?.userAgent || '') &&
+    /Version\/.*Safari\//.test(nav.userAgent) && !(nav.maxTouchPoints > 1) && !syncMode(search, hash);
+}
+
+export function parseSyncConfig(search = '', hash = '') {
+  const v = syncMode(search, hash);
   return { ahead: !(v === 'direct' || v === 'off' || v === '0'), probe: v === 'probe' || v === 'shown', shown: v === 'shown', noprobe: v === 'noprobe', screen: v === 'screen' ? true : v === 'noscreen' ? false : null };
 }
 

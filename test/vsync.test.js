@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { createSyncMonitor, defaultMaxClockHz, syncMark, syncTitle, screenRateNote, parseSyncConfig, createPresentationProbe, createFrameEndClock } from '../src/vsync.js';
+import { createSyncMonitor, defaultMaxClockHz, syncMark, syncTitle, screenRateNote, autoDirectPlay, parseSyncConfig, createPresentationProbe, createFrameEndClock } from '../src/vsync.js';
 import { attachFastStepUpPacer } from '../src/loop.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { rgbaOverGroundToLin } from '../src/chain-gl-geom.js';
@@ -1737,6 +1737,19 @@ test('mr-01 canary: 8 ms and 12 ms stalls held across a refresh increment webkit
       assert.ok(wk.webkitBegunLate >= 10, `${hz} Hz WebKit ${stallMs} ms stall -> expected webkitBegunLate >= 10, got ${wk.webkitBegunLate}`);
       assert.equal(ch.webkitBegunLate, 0, `${hz} Hz Chrome ${stallMs} ms stall -> webkitBegunLate stays 0`);
     }
+  }
+});
+
+test('automatic direct Play is confined to Mac Safari with no sync override', () => {
+  const mac = { userAgent: 'Macintosh Version/26.6 Safari/605.1.15', vendor: 'Apple Computer, Inc.', maxTouchPoints: 0 };
+  assert.equal(autoDirectPlay(mac, '?debug=1', '#play=1&paused=1'), true);
+  for (const nav of [
+    { ...mac, maxTouchPoints: 5 }, { ...mac, userAgent: 'iPhone Version/26 Safari/605' },
+    { ...mac, vendor: 'Google Inc.' }, { ...mac, userAgent: 'Macintosh AppleWebKit/605.1.15' }, null,
+  ]) assert.equal(autoDirectPlay(nav), false);
+  for (const mode of ['direct', 'ahead', 'probe', 'off']) {
+    assert.equal(autoDirectPlay(mac, '?sync=' + mode), false);
+    assert.equal(autoDirectPlay(mac, '', '#print=jets&msync=' + mode), false);
   }
 });
 

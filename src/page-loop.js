@@ -1245,6 +1245,7 @@ export function createPageLoop(deps) {
       // (is there work for this frame, and of what kind: src/frame-state.js, gate)
       gateIn.t = t; gateIn.lastFrameBlurred = lastFrameBlurred; gateIn.lastFrameReproj = lastFrameReproj;
       frameGate(gateIn, gateAsk, fstate.gate);
+      meter.syncPlayPacing(fstate.gate, playCtrl);
       const { fluidRunning, patAnim, st3, surfWant, isAutonomous, hasRealWork } = fstate.gate;
       const p = motionPacer.step(t, { policy: isAutonomous ? 'step' : 'catch' });
       const lastActiveAt = pageFidelity.getLastActiveAt();

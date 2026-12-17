@@ -258,3 +258,34 @@ test('a real meter paint survives episode capture and both database projections'
     assert.equal(row.ui.ghostFrames, 0);
   }
 });
+
+test('only automatic playback of paused Jets draws directly and a manual setting takes precedence', t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    vendor: 'Apple Computer, Inc.', userAgent: 'Macintosh Version/26.6 Safari/605.1.15',
+  } });
+  let kind = 'jets', playing = true, paused = true, shown = true;
+  const meter = createPageMeter({ getPrint: () => ({ kind }), isShown2: () => shown, getMotionPacer: () => null });
+  const api = meter.syncApi();
+  t.after(() => {
+    api.set({ ahead: true });
+    meter.fidelity.dispose();
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior);
+    else delete globalThis.navigator;
+  });
+  const ctrl = { getPlay: () => playing ? { kind: 'go' } : null, isPrintPaused: () => paused };
+  const ahead = (isAutonomous = true, fluidRunning = false) => {
+    meter.syncPlayPacing({ isAutonomous, fluidRunning }, ctrl);
+    return api.get().ahead;
+  };
+  assert.equal(ahead(), false);
+  assert.equal(ahead(false), true);
+  assert.equal(ahead(true, true), true);
+  kind = 'pebbles'; assert.equal(ahead(), true);
+  kind = 'jets'; paused = false; assert.equal(ahead(), true);
+  paused = true; shown = false; assert.equal(ahead(), true);
+  shown = true; playing = false; assert.equal(ahead(), true);
+  playing = true; assert.equal(ahead(), false);
+  api.set({ ahead: true });
+  assert.equal(ahead(), true);
+});

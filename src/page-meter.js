@@ -10,7 +10,7 @@ import { createSkipMeterAudit } from './skip-meter-audit.js';
 import { createLooker } from './canvas-probe.js';
 import { createDiscRimTracker, paintRim, rimRegion } from './disc-rim-gap.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
-import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
+import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE } from './vsync.js';
 import { createScreenLink } from './screen.js';
 import { createFidelityTracker, discMaskFor, fidelityMark, fidelityTitle } from './fidelity.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam, gpuTimerMs } from './skip-log-format.js';
@@ -134,7 +134,22 @@ export function createPageMeter(deps) {
     if (fpsCtx && !toplineOff) schedulePaintLatency(changedState || !loop.isActive());
   }
 
-  const syncCfg = parseSyncConfig(typeof location !== 'undefined' ? location.search : '', typeof location !== 'undefined' ? location.hash : '');
+  const { search, hash } = globalThis.location || {};
+  const syncCfg = parseSyncConfig(search, hash);
+  let autoPlay = autoDirectPlay(globalThis.navigator, search, hash);
+  let directDraw = false;
+  function syncPlayPacing(gate, playCtrl) {
+    // The change applies to the next request. Attribute this draw to the
+    // mode that actually scheduled it, including transitions into Play.
+    directDraw = !framesAhead();
+    if (!autoPlay) return;
+    const direct = gate.isAutonomous && !gate.fluidRunning && deps.isShown2() &&
+      playCtrl.getPlay()?.kind === 'go' && playCtrl.isPrintPaused() && deps.getPrint()?.kind === 'jets';
+    if (direct !== directDraw) {
+      setFramesAhead(!direct);
+      metaDirty = true;
+    }
+  }
   let syncProbeOn = syncCfg.probe || (SYNC_ANDROID && !syncCfg.noprobe);      // (the browser is asked when each frame was shown)
   let syncTrust = syncCfg.shown || SYNC_ANDROID;                              // (and what it says is the count, not a word beside it)
   setFramesAhead(syncCfg.ahead);        // (each frame is drawn straight after the last was handed over: ahead.js)
@@ -1131,7 +1146,7 @@ export function createPageMeter(deps) {
     const src = pace || deps.getMotionPacer().snapshot();
     paceOpts.hz = src.hz;
     paceOpts.div = src.div;
-    const sn = syncMon.frame(stream, t, src.hz, src.div, !framesAhead());
+    const sn = syncMon.frame(stream, t, src.hz, src.div, directDraw);
     if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
     const i = sn & 63;
     if (sn !== syncSerial) {            // (the first of the page's streams to draw in this animation frame)
@@ -1336,7 +1351,7 @@ export function createPageMeter(deps) {
       frames: (since = -1) => syncMon.trace(since),
       set: (cfg = {}) => {
         let changed = false;
-        if (cfg.ahead !== undefined) { setFramesAhead(!!cfg.ahead); changed = true; }
+        if (cfg.ahead !== undefined) { autoPlay = false; setFramesAhead(!!cfg.ahead); changed = true; }
         if (cfg.probe !== undefined) { syncProbeOn = !!cfg.probe; if (syncProbe) syncProbe.set(syncProbeOn); changed = true; }
         /* (trust: the browser's times are the count, as in Chrome on Android) */
         if (cfg.trust !== undefined) { syncTrust = !!cfg.trust; changed = true; }
@@ -1392,7 +1407,7 @@ export function createPageMeter(deps) {
     paintLatency,
     qualityNote,
     syncLatencyMeta,
-    recordFrame,
+    syncPlayPacing, recordFrame,
     /** When a picture was last drawn, by either pane or by one of them. */
     lastFrameAt: (stream) => (stream === 'surface' ? syncDrew3T : syncSerialT),
     noteDragCadenceFrame,

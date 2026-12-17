@@ -22149,3 +22149,19 @@ A local WebKit run submitted 1,080 distinct poses and draws in 18 seconds. The p
 - The compact line shows nonzero late starts separately when WebKit only has page timing. The existing episode fields keep the calculated line, the last paint and the interval counts. Late starts and skips can overlap.
 - A short camera step followed by a compensating long step during steady Play counts as a pop once normal speed returns. The detector checks the direction, the surrounding steps and the callback intervals. It leaves the skip count alone.
 - The local Safari check requires explicit opt-in. It reads a small frame-number strip in the dedicated window and reports missing numbers in batches. It rejects sparse captures, ignores capture gaps and never posts an episode. The tool also checks camera progress, fluid draws and overlay draws separately.
+
+**Playback change and checks**
+
+Mac Safari now draws paused Jets during automatic camera playback directly inside the animation callback. The page keeps the same motion steps and refresh target. In two ten-second runs with automatic selection the marker missed 9 and 12 numbers. The local reader added all of them. The final run had no capture gaps, 601 distinct poses, 601 fluid and 601 overlay submissions, and no change to the simulation step. The local Safari clock ran at 60 Hz, so the 120 Hz path has synthetic coverage only. A field comparison needs a matching user episode from the new build.
+
+- 0. Checked the policy across print, animation, gesture, pane, browser and explicit scheduling choices. The local cases cover Mirror Jets, Orbit Pebbles and Orbit Jets with generators.
+- 3. Camera steps stayed uniform over 3,600 simulated steps at each of three sizes. The change keeps the same pacer and shutter.
+- 4. Measured Safari at the reported viewport. Reviewed 80 Chromium stills across five sizes and both themes.
+- 5. Address and API overrides take precedence. Automatic selection adds no saved setting.
+- 7. The drawing mode follows automatic playback. Tested returning to manual input and resuming the simulation.
+- 8. No extra drawing loop. The marker and submission accounting run in the opt-in local check alone. Two independent hover callbacks from `98194886` were verified as cursor hit tests and named in the pacer inventory.
+- 9. The optional late warning leaves the positions of the other counts intact in the compact bar check.
+- 10. Measured the symptom first in `476a51e`. Checked partial holds, real timing delays, first-frame work overruns, repeated observations, capture gaps, clock overlap and the persisted readings. A normal Safari page still cannot see all missed presentations.
+- 11. Checked the dedicated M5 Safari window. No physical iPad or phone tests and no full gate. The embedded live Safari view awaits his verdict.
+
+**Waiting for his look** on M5 Safari at [the original Spacesheep Orbit 6 view](https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2A642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_-1.9966316666_0.563319113_-0.4453469767&dir=orbit.6&play=1&paused=1).
