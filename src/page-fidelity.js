@@ -879,6 +879,16 @@ export function createPageFidelity(deps) {
         let generatorDraw = (isFluidNow || scrollSphere) && (uiSnap?.marksOn ?? (mShown?.off === false))
           ? (fstate.generatorDraw || 'unknown') : null;
         if (scrollSphere && generatorDraw === 'sharp' && blurNow && bInfo?.marksInTex) generatorDraw = 'exposed';
+        // The fluid probe sees the scene before the generator overlay. A
+        // collapsed target can cover it with ink even with a perfect shutter.
+        // Allow ordinary resolution changes. Flag only a stretch beyond 4×
+        // in CSS pixels, and only for ink submitted on this frame.
+        if (generatorDraw === 'exposed' && bInfo?.drewOverlay && bInfo.blurActive
+            && bInfo.pxPerCss > 0 && bInfo.pxPerCss < 0.25) {
+          fidelity.recordAnomaly('generator-undersampling', {
+            t, source: print?.kind, severity: 'high', pxPerCss: bInfo.pxPerCss,
+          });
+        }
         // The generators' marks (cones, mirrors, axes) that ride sharp over a smeared picture are ghosts he sees (his
         // note of Wed 9 Dec 2026, 11:11), and the frame is graded as if it had no shutter. The names of the corners ride
         // sharp too, to be read, and are a few letters: they say nothing of the picture. Until Sun 13 Dec one name in

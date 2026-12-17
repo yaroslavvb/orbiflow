@@ -21956,3 +21956,16 @@ The hour ending 14:33 PT put ∗2223 Jets wheel motion on the M5 at 51 skipped p
 - Principle 8. In one 100-frame mini Chrome run at the saved end view, the final 90 GPU samples had median times of 13.45 ms before and 11.00 ms after. Their 95th percentiles were 15.5 ms and 14.9 ms. The partial gesture replay had 96 then 89 skips in 316 frames, 3 pops in each, and 16 then 13 frames at risk of ghosting. This sample cannot establish a speedup on the M5.
 - Principle 10. 130 focused tests passed. Automated browsers could not send telemetry. A matched live M5 comparison still needs a visit to the new build.
 - Principle 11. **Waiting for his look** on M5 Chrome at [3333 Jets at 32×](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.8528020161_1.4653188662_1.4928847631&z=32&pan=-2.0629606_-30.9941748) and [the same crop in Klein](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_2.8528020161_1.4653188662_1.4928847631&z=32&pan=-2.0629606_-30.9941748&chart=klein).
+
+## Wed 16 Dec 2026 · n-1216-164701-1 · White disc while scrolling on iPad · Hub #356
+
+<!-- orbiflow-report visual 2026-12-16T16:47:01-08:00 -->
+> Currently, when I scroll on my iPad, the whole screen turns white. This is a new behavior that happened today. Figure out the cause of it.
+
+**Class.** A cold start can prepare a display-sized target before asynchronous shader warm-up finishes. Check every resolution tier and both orders of preparation, including a resize, a restored context and a view with the generators hidden.
+
+**Evidence.** The nearby iPad Safari gestures on 222∞ Jets with generators on included episode 28291 on 0bb47a6. Used its swipe as a reproducer (`node tools/repro-episode.mjs 28291`). The precise episode the user saw is unconfirmed. In native WebKit on the mini at the recorded 1376×946 CSS pixels and 2× scale, the disc went pale while controls stayed visible. Changing the ink to pink made the disc pink. Turning off the marks or going back to the earlier Canvas overlay avoided it. The fluid image probe looks beneath the overlay.
+
+The identical swipe rendered correctly in the 14:30 build cddaec8 and failed in the 14:50 build 06d7b82. The deferred startup change 06d7b826 allowed the 2×2 warm-up to overwrite the first chart target after its 2752×1892 dimensions were cached. The cache kept reporting a hit. The marks covered the four pixels and the shutter stretched them across the disc. No context loss or navigation was needed.
+
+**Meter.** Flag a generator overlay stretched by more than 4× in CSS pixels when the current frame actually drew exposed ink. The original WebKit reproduction with this meter measured 2/1376 samples per CSS pixel and raised generator-undersampling. The same swipe with marks hidden raised no alert. No extra pixel readback.

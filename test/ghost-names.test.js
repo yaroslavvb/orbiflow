@@ -16,7 +16,7 @@ const NO_MARKS = { off: true, cones: 0, lines: 0, segs: 0, glides: 0, ideal: 0 }
 const MARKS = { off: false, cones: 12, lines: 4, segs: 0, glides: 0, ideal: 0 };
 
 /** Twelve moving frames of a print on the globe, smeared, with `names` and `marks` over it: what the meter says. */
-function stroke({ fluid, names, marks, sharpMarks = false, generatorDraw = sharpMarks ? 'sharp' : null, shutter = true,
+function stroke({ fluid, names, marks, sharpMarks = false, generatorDraw = sharpMarks ? 'sharp' : null, shutter = true, overlay = {},
   stats = { flowTaps: { effective: 40, passes: 2, jitter: false, steps: 2 } }, blurNow = !fluid }) {
   let view = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const camAcc = createCameraAccumulator();
@@ -31,7 +31,7 @@ function stroke({ fluid, names, marks, sharpMarks = false, generatorDraw = sharp
     getDisc: () => ({
       rect: () => ({ width: 864, height: 864 }), Rpx: () => 400, scaleE: 100, cellScale: 1, moving: () => true, holding: () => true,
       renderPath: () => 'sphere-gl', lodState: () => lod, lodInfo: () => ({ drsScale: 1, patScale: 1 }),
-      blurInfo: () => ({ blurActive: true, effectiveTaps: 40, blurTaps: 80, blurPasses: 2, blurSteps: 2, drewCones: !sharpMarks, ...(sharpMarks ? { unblurredMarks: true } : {}) }),
+      blurInfo: () => ({ blurActive: true, effectiveTaps: 40, blurTaps: 80, blurPasses: 2, blurSteps: 2, drewCones: !sharpMarks, ...(sharpMarks ? { unblurredMarks: true } : {}), ...overlay }),
       marksShown: () => (marks ? MARKS : NO_MARKS), names: () => (names ? NAMES : []), isGlActive: () => true,
     }),
     getFluid: () => ({ hasDomain: () => fluid, isActive: () => fluid, isWaves: () => false, isPainting: () => false, isRunning: () => fluid, getGlContext: () => null, getSceneTex: () => null, getFidelityMetrics: () => null, getGpuMetrics: () => null, consumeTransitions: () => [], stats: () => stats }),
@@ -55,6 +55,17 @@ function stroke({ fluid, names, marks, sharpMarks = false, generatorDraw = sharp
   const g = pf.fidelity.get();
   return { ...g.ghost, anomalies: g.anomalies.map((a) => a.kind), alerts: g.anomalies };
 }
+
+test('exposed generators can obscure the fluid when a tiny target is stretched across the view', () => {
+  const overlay = { drewOverlay: true, pxPerCss: 2 / 1376 };
+  const opts = { fluid: true, marks: true, generatorDraw: 'exposed', overlay };
+  const alerts = changes => stroke({ ...opts, ...changes }).alerts.filter(a => a.kind === 'generator-undersampling');
+  assert.deepEqual(alerts({}).map(a => a.pxPerCss), [2 / 1376]);
+  for (const pxPerCss of [0, 0.5, 1, 2]) assert.deepEqual(alerts({ overlay: { ...overlay, pxPerCss } }), []);
+  for (const generatorDraw of ['sharp', 'empty', null]) assert.deepEqual(alerts({ generatorDraw }), []);
+  assert.deepEqual(alerts({ marks: false }), []);
+  assert.deepEqual(alerts({ overlay: { ...overlay, drewOverlay: false } }), []);
+});
 
 test('Jets ghosting uses the rendered exposure even if a disc overlay reports blur', () => {
   for (const shutter of [false, true]) {
