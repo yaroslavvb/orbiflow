@@ -111,9 +111,9 @@ section('his notes n-1206-184125 / n-1214-221932: long-press Play offers canonic
     await waitFrames(P2, 3);
     const riemann = await P2.evaluate(() => window.orbiflow.path.state());
     ok(
-      !plane.dialShown && plane.ways.some((w) => w.id === 'ccw') && plane.ways.some((w) => w.id === 'cw')
+      !plane.dialShown && plane.ways.map((w) => w.id).join(' ') === 'ccw cw'
       && riemann.dialShown && riemann.ticks.length === 8,
-      '6• plane hides circular dial and shows Auto/CCW/CW; switching to Riemann reveals 8-direction spin dial',
+      '6• plane hides circular dial and shows CCW/CW alone (no "Auto"); switching to Riemann reveals 8-direction spin dial',
       JSON.stringify({ planeDial: plane.dialShown, riemannDial: riemann.dialShown, planeWays: plane.ways.map((w) => w.id) }),
     );
     await xc2.close();

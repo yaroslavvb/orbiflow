@@ -187,7 +187,10 @@ test('n-1216-101756: Pencil hover .pen-ring tracks via translate3d with zero lay
 });
 
 test('n-1216-102217: long-press & right-click on Reload (#reset2) opens #centre-pop and centres on special points across H/E/S', { skip: !chromeBin }, async () => {
-  // 1. Hyperbolic 3333 repro: long-press + right-click, touch targets >= 40px, select Q3, Origin, Escape, outside dismiss
+  // 1. Hyperbolic 3333 repro: long-press + right-click, touch targets >= 40px, select Q3, Escape, outside dismiss.
+  // Since Thu 17 Dec 2026 the list has no "Origin" (n-1217-115320: a press on Reload is the way home), each place is
+  // its generator's chip (p-1921d119-1217-1148), and with a generator chosen in Play a press on Reload centres on it
+  // (n-1216-130334: this address asks for dir=orbit.3, the turn about P3).
   {
     const { ctx, page, errors } = await openView('laptop', 'k=3333&p=01a.a23&c=2.63392_0_0&print=jets&dir=orbit.3', 'dark');
     try {
@@ -198,12 +201,16 @@ test('n-1216-102217: long-press & right-click on Reload (#reset2) opens #centre-
         const pop = document.getElementById('centre-pop');
         const opts = [...pop.querySelectorAll('.centre-opt')];
         return {
-          labels: opts.map((b) => b.querySelector('.centre-name').textContent.trim()),
+          labels: opts.map((b) => b.querySelector('.gen-name').textContent.trim()),
+          marks: opts.filter((b) => b.querySelector('.gen-chip svg.gen-ico')).length,
+          origin: !!pop.querySelector('[data-centre-id="origin"]'),
           minH: Math.min(...opts.map((b) => b.getBoundingClientRect().height)),
           inside: pop.getBoundingClientRect().right <= window.innerWidth + 0.5 && pop.getBoundingClientRect().bottom <= window.innerHeight + 0.5,
         };
       });
-      assert.deepEqual(menuInfo.labels, ['Origin', 'P3', 'Q3', 'R3', 'S3']);
+      assert.deepEqual(menuInfo.labels, ['P3', 'Q3', 'R3', 'S3']);
+      assert.equal(menuInfo.marks, 4, 'each place is drawn with the mark of its generator');
+      assert.equal(menuInfo.origin, false, 'no "Origin" in the list');
       assert.ok(menuInfo.minH >= 40, `touch target height >= 40px (${menuInfo.minH})`);
       assert.ok(menuInfo.inside, 'centre-pop fits within viewport');
 
@@ -221,17 +228,24 @@ test('n-1216-102217: long-press & right-click on Reload (#reset2) opens #centre-
       await page.waitForTimeout(80);
       assert.equal(await page.evaluate(() => document.getElementById('centre-pop').hidden), false, 'menu stays open after long-press release');
 
-      // Select Q3 and verify pattern address changed to a centered Q3 view, then select Origin to restore
+      // Select Q3 and verify pattern address changed to a centered Q3 view; then a press on Reload itself, which with
+      // Play's path on the turn about P3 (dir=orbit.3) brings P3 to the middle, as choosing P3 from the list does
+      const viewOf = (addr) => (addr.match(/(?:^|&)v=([^&]*)/) || [])[1] || '';
       await page.click('#centre-pop .centre-opt[data-centre-id="f1"]');
       await page.waitForFunction(() => document.getElementById('centre-pop').hidden);
       const addrQ3 = await page.evaluate(() => window.orbiflow.state().address);
       assert.match(addrQ3, /v=/, 'centering on Q3 updates view address');
+      await page.click('#reset2');
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const addrPress = await page.evaluate(() => window.orbiflow.state().address);
+      assert.equal(await page.evaluate(() => document.getElementById('centre-pop').hidden), true, 'a press opens no list');
+      assert.notEqual(viewOf(addrPress), viewOf(addrQ3), 'the press moved the picture off Q3');
       await page.click('#reset2', { button: 'right' });
       await page.waitForFunction(() => !document.getElementById('centre-pop').hidden);
-      await page.click('#centre-pop .centre-opt[data-centre-id="origin"]');
+      await page.click('#centre-pop .centre-opt[data-centre-id="f0"]');
       await page.waitForFunction(() => document.getElementById('centre-pop').hidden);
-      const addrOrigin = await page.evaluate(() => window.orbiflow.state().address);
-      assert.notEqual(addrQ3, addrOrigin, 'Origin differs from Q3-centered view');
+      const addrP3 = await page.evaluate(() => window.orbiflow.state().address);
+      assert.equal(viewOf(addrPress), viewOf(addrP3), 'with dir=orbit.3 chosen, a press on Reload centres on P3 as the list\'s P3 does');
 
       // Outside click dismisses
       await page.click('#reset2', { button: 'right' });

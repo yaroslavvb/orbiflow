@@ -65,7 +65,7 @@ import { createPaneBridge } from './page-pane.js';
 import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
 import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, createPrintMenuUI, installPenHover, installPageInputListeners } from './page-ui-input.js';
-import { findSpecialTarget } from './centre-pop.js';
+import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 import { printedShape } from './printed-shapes.js';
 import { createSurfaceViews } from './page-surface-views.js';
 import { createGuestKinds } from './page-guest-kinds.js';
@@ -912,7 +912,8 @@ const invalidateLayouts = () => { disc.invalidateSize(); disc.invalidateRect(); 
 const redrawAll = () => { fluid.markDirty(); dirty2 = dirty3 = true; request(); };
 const onMq = (el, fn) => { if (el) (el.addEventListener ? el.addEventListener('change', fn) : el.addListener?.(fn)); };
 
-/** The pattern's round arrow stands in the row of keys; with both pictures up it stands on the pattern, as the figure's
+/** The pattern's target (the key that centres it: a round arrow until Thu 17 Dec 2026, when his note of 11:48 asked for
+ *  an icon that "represent[s] centering") stands in the row of keys; with both pictures up it stands on the pattern, as the figure's
  *  stands on the figure: the two, equal and one over the other, could not be told apart there. */
 const resetEl = $('reset2'), patKeysEl = $('pat-keys');
 let centreUI = null;
@@ -966,7 +967,7 @@ const resetFigure = () => { if (zipView && zipView.isOpen()) zipView.resetView()
 /**
  * The keys beside the field are those of the picture in front, each in its one place. His words of Fri 11 Dec 2026,
  * 16:40, of the Surface: "The pattern visualization has a play, reload, and full screen. I think I should still have
- * the same, three buttons. the reload one just puts it in the standard location." So over the figure the round arrow
+ * the same, three buttons. the reload one just puts it in the standard location." So over the figure the target (then a round arrow)
  * stands where the pattern's stands and puts the figure back; the one in the figure's corner, which it was until then,
  * is there only while both pictures are up and each has its own. What Play is to do over a figure is his to say: it
  * is not there, and its place is kept, so that no key moves.
@@ -1573,7 +1574,11 @@ function setZoom(z, quiet = false) {
   return patZoom;
 }
 
-function centre() {
+/**
+ * The picture is brought home. `keepGo`: Play as it was asked for (playCtrl.asked()), where the caller takes it up
+ * again after the move (centreOn, centreOnWay): it is then set aside and not stopped.
+ */
+function centre(keepGo = null) {
   const sl = pageFidelity.getSkipLog();
   if (sl) sl.recordEvent('centre', { from: patZoom, to: 1 });
   fidelity.suppress(450);
@@ -1583,7 +1588,7 @@ function centre() {
   pageLoop.resetRestOnCentre();
   sharpAnchor = null;
   if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
-  glide = null; stopPlay(); unslide(); probedSlideId = null; tagsSeeded = false;
+  glide = null; if (keepGo) playCtrl.clearPlay(); else stopPlay(); unslide(); probedSlideId = null; tagsSeeded = false;
   patZoom = 1;
   if (disc.setViewOffset) disc.setViewOffset(0, 0);
   if (disc.setZoom) disc.setZoom(1);
@@ -2391,7 +2396,10 @@ function tcBase() {
 const tcCardBase = () => tcBase() || (usesScrollLayout(print.kind) ? scrollBase() : null);
 const tcOverlay = createTcOverlay({
   // (under the Clocks and the Scrolls, which have no fluid, a generator is drawn on the surface's own piece)
-  canvas: $('tc-over'), getModel: () => m, getDomain: () => tcFluidDomain() || (usesScrollLayout(print.kind) ? tcCardBase() : null), getDisc: () => disc, picToDom: picToDomMatrix,
+  // (and under every other print with no fluid, the Weave, the Chain, Draw: Play's list and Reload's light a generator
+  //  there too. Until Thu 17 Dec 2026 nothing was drawn under those: his note of that day, 11:51, "hovering with a
+  //  mouse on my computer it does nothing", was the Weave, not the mouse)
+  canvas: $('tc-over'), getModel: () => m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, picToDom: picToDomMatrix,
   getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
   onChange: () => { dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
 });
@@ -2638,11 +2646,8 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 
 sigFieldCtrl = installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot, page });
 const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase });
-function centreOn(pt) {
-  if (!m || m.kind === 'B' || !pt || pt.kind === 'origin') { centre(); return; }
-  centre();
-  const scNow = m.kind === 'H' ? scene(m, 8, { cache: false }) : ensureScene();
-  const target = findSpecialTarget(m, pt, scNow);
+/** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
+function moveToTarget(target) {
   if (!target) return;
   if (target.kind === 'S') {
     const p = target.p;
@@ -2668,13 +2673,62 @@ function centreOn(pt) {
       forgetCam(m);
     }
   }
+}
+/** After a move of Reload's: the picture is drawn anew, and Play goes on if it was on (`keepGo`: playCtrl.asked() of before the move). */
+function afterCentreOn(keepGo) {
   pageLoop.resetRestOnCentre();
   paneBuild(false, true);
   refreshPreview();
   fluid.markDirty();
   dirty2 = true;
-  request();
-  address();
+  if (!(keepGo && playCtrl.takeUp(keepGo))) { request(); address(); }
+}
+/**
+ * A place of Reload's list is brought to the middle. Play goes on through it: his note of Thu 17 Dec 2026, 09:53,
+ * "When the thing is animating and I change a different camera view by a long press on reload, it shouldn't stop the
+ * animation; the animation should continue." Until then the way home stopped Play, and so did every place.
+ */
+function centreOn(pt) {
+  if (!m || m.kind === 'B' || !pt) { centre(); return; }
+  const keepGo = playCtrl.asked();
+  centre(keepGo);
+  // (the scene is the picture's as it stands, and the picture has just gone home: the scene of before the move would
+  //  give the place where it was seen from there, so that a place chosen twice, or from a view dragged aside, came
+  //  to another spot on a flat or a round surface. The address does not change with the view, so the scene is told.)
+  scStale = true;
+  const scNow = m.kind === 'H' ? scene(m, 8, { cache: false }) : ensureScene();
+  moveToTarget(findSpecialTarget(m, pt, scNow));
+  afterCentreOn(keepGo);
+}
+/**
+ * A press on Reload while Play's path is a generator of the list (an orbit about Q3, the mirror ∗6–∗4): the generator
+ * is brought to the middle, and Play goes on if it was on. His note of Wed 16 Dec 2026, 13:03: "if I selected a
+ * trajectory like orbit 4 or orbit 6, then just a single click on the reset should center on the generator, so I can
+ * orbit it more clearly." A generator that is one place's own (the turn about Q3) is centred as that place of Reload's
+ * list is: one move for both. Says whether it did: with no generator chosen, or one that has no place of its own (a
+ * slide of the plane, a spin), the press is the way home as it was.
+ */
+function centreOnWay() {
+  if (!m || m.kind === 'B') return false;
+  const dir = playCtrl.getPath().dir;
+  if (dir === null || dir === undefined || typeof dir === 'number') return false;
+  const id = playCtrl.wayPlace(dir), pt = id === null ? null : specialPointsOf(m).find((x) => x.id === id) || null;
+  if (pt) { centreOn(pt); return true; }
+  if (!playCtrl.wayTarget(dir, tcCardBase())) return false;
+  const keepGo = playCtrl.asked();
+  centre(keepGo);
+  // (where the generator is, told anew from home: the picture has just moved)
+  moveToTarget(playCtrl.wayTarget(dir, tcCardBase()));
+  afterCentreOn(keepGo);
+  return true;
+}
+/** The generator of a place of Reload's list is lit over the picture while a mouse, a Pencil or the keyboard is on the place (null: none). */
+let placeLit = false;
+function lightPlace(pt) {
+  let M = null;
+  try { M = pt ? playCtrl.placeMatrix(pt.id, tcCardBase()) : null; } catch { M = null; }
+  if (M) { placeLit = true; tcOverlay.show(M); }
+  else if (placeLit) { placeLit = false; tcOverlay.hide(); }
 }
 centreUI = installCentrePop({
   $,
@@ -2683,6 +2737,8 @@ centreUI = installCentrePop({
   resetFigure,
   centre,
   centreOn,
+  centreOnWay,
+  lightPlace,
   closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); closeViewsNote(false); tcDialog.close(false); },
 });
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });
@@ -2836,7 +2892,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 
 installPageApi({
   $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap, motionPacer, playCtrl,
-  viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI,
+  viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI,
   getPenTaps: inputUI.penTaps, getPenHover, getAbout: () => about, getZipView: () => zipView, getUnfView: () => unfView,
   getModel: () => m, getFeats: () => feats, getPrint: () => print, getSel: () => sel, getCollar: () => collar,
   getHome: () => home, getGone: () => gone, getTrip: () => trip, getPhases: () => phases, getGlide: () => glide,

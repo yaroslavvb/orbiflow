@@ -80,7 +80,10 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     await xc.close();
   }
 
-  // 3 & 4. n-1216-095316 / n-1216-102009: *2223 lists Mirror A..D, Cut, Orbit 3, Orbit 2 #1..3 and switches immediately while playing
+  // 3 & 4. n-1216-095316 / n-1216-102009: *2223 lists its four corners and its four sides and switches immediately while playing.
+  // Since Thu 17 Dec 2026 each way has its generator's Fenchel–Nielsen name (p-1921d119-1217-1148: until then Mirror A..D,
+  // Orbit 3, Orbit 2 #1..3), the cut that ran along a mirror is no longer a key beside it (n-1216-134357: "they look like
+  // the same thing, so why do I have cut there?") and no key says "Auto" (n-1217-115320).
   {
     const { ctx: xc, page: P } = await openBare(desk, 'k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_c2.0.0.1&dir=mirror');
     await rest(P);
@@ -88,7 +91,11 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     await waitFrames(P, 3);
     const ways = await P.evaluate(() => window.orbiflow.path.state().ways);
     const labels = ways.map((w) => w.label);
-    const hasAll = ['Mirror A', 'Mirror B', 'Mirror C', 'Mirror D', 'Cut', 'Orbit 3', 'Orbit 2 #1', 'Orbit 2 #2', 'Orbit 2 #3'].every((l) => labels.includes(l));
+    const wantLabels = ['∗2₁', '∗2₂', '∗2₃', '∗3', '∗2₁–∗3', '∗2₁–∗2₂', '∗2₃–∗3', '∗2₂–∗2₃'];
+    const hasAll = labels.length === wantLabels.length && wantLabels.every((l, i) => labels[i] === l) && ways.every((w) => w.id !== null && w.id !== 'cut');
+    // (what the keys themselves show: the chip's name, as the list's state says it)
+    const shown = await P.evaluate(() => [...document.querySelectorAll('#path-ways .path-way')].map((b) => (b.querySelector('.gen-name')?.textContent || '').trim() + (b.querySelector('svg.gen-ico') ? '' : ' (no mark)')));
+    const shownAll = shown.length === wantLabels.length && wantLabels.every((l, i) => shown[i] === l);
     await P.evaluate(() => {
       const dec = document.getElementById('dec');
       if (dec && dec.getAttribute('aria-pressed') === 'true') dec.click();
@@ -96,7 +103,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     });
     await waitFrames(P, 4);
     const snaps = {};
-    for (const id of ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'cut']) {
+    for (const id of ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'mirror.0', 'mirror.1', 'mirror.2', 'mirror.3']) {
       await P.locator(`#path-ways button[data-way="${id}"]`).click();
       await waitFrames(P, 4);
       snaps[id] = await P.evaluate(() => window.orbiflow.play());
@@ -110,14 +117,23 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
       if (d > 180) d = 360 - d;
       return d;
     };
-    const linesDistinct = !snaps['mirror.0']?.orbit && !snaps['mirror.1']?.orbit && !snaps['mirror.2']?.orbit && !snaps['mirror.3']?.orbit && !snaps.cut?.orbit
+    const linesDistinct = !snaps['mirror.0']?.orbit && !snaps['mirror.1']?.orbit && !snaps['mirror.2']?.orbit && !snaps['mirror.3']?.orbit
       && degDiff(snaps['mirror.0'].dirDeg, snaps['mirror.1'].dirDeg) > 5
       && degDiff(snaps['mirror.1'].dirDeg, snaps['mirror.2'].dirDeg) > 5
       && degDiff(snaps['mirror.2'].dirDeg, snaps['mirror.3'].dirDeg) > 5;
+    // (the key of the way that is on puts it down: the page's own path again, which "Auto" used to be the key for)
+    await P.locator('#path-ways button[data-way="mirror.3"]').click();
+    await waitFrames(P, 3);
+    const putDown = await P.evaluate(() => ({ dir: window.orbiflow.path.get().dir, pressed: [...document.querySelectorAll('#path-ways .path-way[aria-pressed="true"]')].length }));
     ok(
-      hasAll && orbitDistinct && linesDistinct,
-      'n-1216-095316 / n-1216-102009: *2223 systematically lists Mirror A..D, Cut, Orbit 3, Orbit 2 #1..3 and switches immediately without no-ops or 90° jumps',
-      JSON.stringify({ labels, orbitDistinct, linesDistinct }),
+      hasAll && shownAll && orbitDistinct && linesDistinct,
+      'n-1216-095316 / n-1216-102009 / n-1216-134357: *2223 lists its four corners and four sides by their names, with no Cut beside a mirror, and switches immediately without no-ops or 90° jumps',
+      JSON.stringify({ labels, shown, orbitDistinct, linesDistinct }),
+    );
+    ok(
+      putDown.dir === null && putDown.pressed === 0,
+      'n-1217-115320: Play\'s list has no key "Auto": the key of the way that is on puts it down',
+      JSON.stringify({ putDown, ids: ways.map((w) => w.id) }),
     );
     await xc.close();
   }

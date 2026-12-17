@@ -11,11 +11,12 @@
 import { PATH, RATE_SLIDER, RATE_DETENTS, rateOfSlider, sliderOfRate } from './play-path.js';
 import { placeUnderBar, watchBar } from './float-place.js';
 import { wheelSlide } from './wheel-slide.js';
+import { genChipEl } from './gen-chip.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const rad = (d) => (d * Math.PI) / 180;
 const CARDINALS = Object.freeze([[0, '→'], [90, '↑'], [180, '←'], [270, '↓']]);
-const TIP_TEXT = 'Set Play pace (×¼–×16), drag the dial to aim, or pick a generator to follow. Drag the pattern anytime while open.';
+const TIP_TEXT = 'Set Play pace (×¼–×16), drag the dial to aim, or pick a generator to follow; press it again to let it go. Drag the pattern anytime while open.';
 
 /**
  * deps: { pop, key, getPath, setPath, can() → { rate, reverse, dir }, ticks() → degrees,
@@ -199,7 +200,9 @@ export function createPathPop(deps) {
         b.className = 'path-way';
         b.dataset.way = w.id === null ? '' : String(w.id);
         b.title = w.title || w.label;
-        b.textContent = w.label;
+        // (the generator's one chip, gen-chip.js: its mark and its Fenchel–Nielsen name, as Reload's list and Time + Color show it)
+        if (w.name) { b.setAttribute('aria-label', w.title || w.label); b.appendChild(genChipEl(doc, w.name)); }
+        else b.textContent = w.label;
         waysBox.appendChild(b);
       }
       if (hoveredWay !== null && !ways.some((w) => w.id === hoveredWay)) setWayHover(null, '');
@@ -326,6 +329,10 @@ export function createPathPop(deps) {
       const b = ev.target instanceof Element ? ev.target.closest('.path-way') : null;
       if (!b || b.disabled) return;
       const raw = b.dataset.way;
+      // (the path that is on is put down by its own key: the page's own path again. Until Thu 17 Dec 2026 a key
+      //  "Auto" stood first in the list for that; his note of 11:53: "it's unclear what they do")
+      const on = activeWayOf(deps.getPath());
+      if (on && on.id !== null && String(on.id) === raw) { set({ dir: null }); return; }
       set({ dir: raw === '' ? null : (/^\d+$/.test(raw) ? Number(raw) : raw) });
     });
   }

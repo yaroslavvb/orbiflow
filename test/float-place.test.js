@@ -3,7 +3,7 @@
 // then windows full of keys at random.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { barMoved, cardSpot, noteSpot, overlaps, watchBar } from '../src/float-place.js';
+import { barMoved, cardSpot, menuSpot, noteSpot, overlaps, watchBar } from '../src/float-place.js';
 
 const box = (l, t, r, b) => ({ l, t, r, b });
 const inside = (b, win) => b.l >= win.l && b.t >= win.t && b.r <= win.r && b.b <= win.b;
@@ -62,6 +62,46 @@ test('a window full of keys at random: the words are on none of them wherever a 
     tried++; if (keys.some((k) => overlaps(p, k))) over++;
   }
   assert.equal(over, 0, `${over} of ${tried} on a key`);
+});
+
+test('n-1217-110549: a menu opens at the key that was held, whatever else is up: under it, or over it where under it there is no room', () => {
+  // (Reload's list at the Pixel 10's size, upright: Reload stands third from the right in the keys' row)
+  const up = box(0, 0, 443, 771), key = box(335, 51, 381, 97);
+  assert.deepEqual(menuSpot({ key, w: 156, h: 148, win: up }), { left: 279, top: 105, room: 658 }, 'under the key, held inside the window\'s right edge');
+  // (the phone on its side: the keys are a column at the right, with a second row of keys under Reload's. A card
+  //  stands under that row, 78 px from the key; the menu stands at the key, over the row)
+  const side = box(0, 0, 771, 443), keySide = box(663, 56, 709, 102);
+  assert.deepEqual(menuSpot({ key: keySide, w: 156, h: 194, win: side }), { left: 607, top: 110, room: 325 });
+  // (taller than the room under the key: it stands there still, and scrolls)
+  assert.deepEqual(menuSpot({ key: keySide, w: 156, h: 420, win: side }), { left: 607, top: 110, room: 325 });
+  // (a key at the window's foot: the menu goes over it, its foot on the key's head)
+  const low = box(335, 700, 381, 746);
+  assert.deepEqual(menuSpot({ key: low, w: 156, h: 194, win: up }), { left: 279, top: 498, room: 684 });
+  // (a key in the middle of a short window with a tall menu: the side with the more room, and what does not fit scrolls)
+  const mid = menuSpot({ key: box(200, 150, 246, 196), w: 156, h: 420, win: box(0, 0, 443, 300) });
+  assert.deepEqual(mid, { left: 145, top: 8, room: 134 }, 'over it: 134 px there against 96 px under it');
+  // (a key at the left edge: held inside the window)
+  assert.equal(menuSpot({ key: box(4, 51, 50, 97), w: 156, h: 148, win: up }).left, 8);
+
+  // windows and keys at random: the menu touches its key's column, is over no part of the key, stands inside the
+  // window from side to side, and what it is given to be tall in is inside the window from head to foot
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646, R = (a, b) => a + (b - a) * rnd();
+  for (let n = 0; n < 2000; n++) {
+    const W = Math.round(R(320, 1920)), H = Math.round(R(300, 1082)), win = box(0, 0, W, H);
+    const kw = R(36, 60), kl = R(0, W - kw), kt = R(0, H - kw), k = box(kl, kt, kl + kw, kt + kw);
+    const w = Math.min(W - 16, R(150, 260)), h = R(60, 420), p = menuSpot({ key: k, w, h, win });
+    const tall = Math.min(h, p.room), m = box(p.left, p.top, p.left + w, p.top + tall), say = `${n}: ${JSON.stringify({ k, w, h, W, H, p })}`;
+    assert.ok(m.l >= 8 - 1e-9 && m.r <= W - 8 + 1e-9, 'inside from side to side, ' + say);
+    assert.ok(m.t >= 8 - 1e-9 && m.b <= H - 8 + 1e-9, 'inside from head to foot, ' + say);
+    assert.ok(!overlaps(m, k), 'not over its key, ' + say);
+    assert.ok(Math.abs(m.t - (k.b + 8)) < 1e-9 || Math.abs(m.b - (k.t - 8)) < 1e-9, 'right under the key or right over it, ' + say);
+    // (as near the key's middle as the window lets it)
+    const want = Math.max(8, Math.min(W - 8 - w, (k.l + k.r - w) / 2));
+    assert.ok(Math.abs(p.left - want) < 1e-9, say);
+    // (under the key wherever 132 px of it, or all of it, has room there)
+    if (H - 8 - (k.b + 8) >= Math.min(h, 132)) assert.ok(Math.abs(m.t - (k.b + 8)) < 1e-9, 'under where it fits, ' + say);
+  }
 });
 
 test('watchBar notifies cards when barMoved fires or the window resizes, and stops after unsubscribe', () => {

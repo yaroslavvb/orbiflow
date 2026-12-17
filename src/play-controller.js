@@ -26,6 +26,7 @@ import {
   tx,
   dist,
   footOn,
+  slide,
   tidy,
   matDiff,
   unitPt,
@@ -60,8 +61,9 @@ import { marked } from './marks.js';
 import { rosetteOfKey, ROSETTE_CELL, modelOfEuclid } from './euclidean.js';
 import { modelOf as modelOfFlat } from './flat.js';
 import { baseFluidDomain, picToDomMatrix } from './fluid-domain.js';
-import { tcGroup } from './tc-kernel.js';
+import { tcGroup, tcGenSets } from './tc-kernel.js';
 import { describeIso, invIso, mul3 } from './tc-group.js';
+import { createGenNamer, namedPlaces, namesOf, tellApart, handleName, placeIcon, wordName } from './gen-names.js';
 
 export const PLAY = {
   REACH_PX: 26,
@@ -821,18 +823,37 @@ export function createPlayController(deps) {
   }
 
   let waysCache = { key: '', list: [], meta: null };
-  function buildOrbifoldWays(m) {
+  // Play's list of paths. Each way has the name of the generator it follows (gen-names.js: the Fenchel–Nielsen name of
+  // the feature it belongs to), so that a point reads the same here, in Reload's list of places and beside a generator of
+  // Time + Color: his word of Thu 17 Dec 2026, "I should use the same names everywhere". Until then: "Orbit 3",
+  // "Mirror A", "Handle #1". The ids are as they were (an address holds them: dir=orbit.2.1).
+  // The points come first, in the order of the cut cards; then the lines.
+  // "Auto", the page's own path, is no longer in the list (his note of Thu 17 Dec 2026, 11:53: "auto and origin
+  // options; it's unclear what they do, maybe they need to be removed"): the path that is on is put down by pressing
+  // its own key again (path-pop.js). A cut that ends on mirrors is not listed either (his note of Wed 16 Dec 2026,
+  // 13:43, of ∗2223: "they look like the same thing, so why do I have cut there? Simplify this"), nor one that runs
+  // along a generator the list already has (a handle's waist, a crosscap's line).
+  // `wantList`: the list is wanted (the dialog's, pathWays). Play itself reads `meta` alone, at every frame of a
+  // surface that a slider reshapes, and is not made to pay for the names: they ask the picture's scene which feature
+  // each generator belongs to.
+  function buildOrbifoldWays(m, wantList = false) {
     if (!m || m.kind === 'B') return { list: [], meta: null };
     const key = playViewKey(m);
-    if (waysCache.key === key) return waysCache;
-    const { grp } = getTcBase(m);
+    if (waysCache.key === key && (waysCache.list || !wantList)) return waysCache;
+    const { grp, base } = getTcBase(m);
     const sc = scene(m, 3.6, { cache: false });
     const uhp = m.kind === 'H' && isHalfPlane(deps.page.view.chartKind);
     const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane';
     const scChart = typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : 'globe';
     const isRos = deps.isRosette(m), isFr = m.kind === 'E' && deps.isFrieze(m);
-    const list = [{ id: null, label: 'Auto', title: 'Page’s own path', kind: 'auto' }];
     const meta = { mirrors: [], orbits: new Map(), cuts: [], handles: [], glides: [], horos: [] };
+    let namer;
+    try { namer = createGenNamer(m, base, grp ? grp.p0 : null); } catch { namer = createGenNamer(m, null); }
+    const places = namer.places, feats = featuresOf(m);
+    const points = [], lines = [], moves = [];
+    const named = (M) => { if (!wantList || !M) return null; try { return namer.name(M); } catch { return null; } };
+    const plain = (label, shape) => ({ label, parts: [{ text: label, color: null }], icon: { shape, colors: [] }, ends: [] });
+    const ofPlace = (pl, kind) => ({ kind, label: pl.label, parts: [{ text: pl.label, color: pl.color }], icon: placeIcon(pl), ends: [pl.id] });
 
     const addMirrors = () => {
       let stdMirrors = grp ? grp.std.filter((g) => g.what.type === 'mirror') : [];
@@ -849,77 +870,56 @@ export function createPlayController(deps) {
             : (sc.lines || []).some((l) => l.mirror && (!isFr || ec !== 'plane' || Math.abs((l.t && l.t[1]) || 0) < 0.25));
         if (hasFallbackMir) meta.mirrors = [{ M: null }];
       }
-      if (meta.mirrors.length === 1) {
-        const title = m.kind === 'S' ? 'Roll along mirror circle' : (isRos ? 'Roll along mirror meridian' : 'Slide along mirror line');
-        list.push({ id: 'mirror', label: 'Mirror', title, kind: 'line' });
-      } else {
-        meta.mirrors.forEach((_, i) => {
-          const letter = String.fromCharCode(65 + i);
-          const title = m.kind === 'S' ? `Roll along mirror ${letter}` : (isRos ? `Roll along mirror ${letter} meridian` : `Slide along mirror ${letter}`);
-          list.push({ id: `mirror.${i}`, label: `Mirror ${letter}`, title, kind: 'line' });
-        });
-      }
+      const one = meta.mirrors.length === 1, mirrorPlaces = places.filter((pl) => pl.kind === 'mirror');
+      const names = meta.mirrors.map((item) => named(item.M) || (one && mirrorPlaces.length === 1 ? ofPlace(mirrorPlaces[0], 'mirror') : null)), bare = names.filter((n) => !n).length;
+      let k = 0;
+      meta.mirrors.forEach((item, i) => {
+        const nm = names[i] || wordName('mirror', bare > 1 ? ++k : 0);
+        const title = m.kind === 'S' ? `Roll along the mirror ${nm.label}` : (isRos ? `Roll along the mirror ${nm.label}` : `Slide along the mirror ${nm.label}`);
+        lines.push({ id: one ? 'mirror' : `mirror.${i}`, title, kind: 'line', name: nm });
+      });
     };
 
     const addOrbits = () => {
       const items = coneFeaturesOf(m);
       const ordersDesc = [...new Set(items.map((x) => x.order))].sort((a, b) => b - a);
+      const made = [];
       for (const ord of ordersDesc) {
         const group = items.filter((x) => x.order === ord);
         meta.orbits.set(ord, group);
-        if (group.length === 1) {
-          const id = `orbit.${ord}`;
-          const label = m.kind === 'S' ? `${ord}-fold` : `Orbit ${ord}`;
-          const title = m.kind === 'S' ? `Turn about ${ord}-fold axis` : `Rotate around ${ord}-fold point`;
-          list.push({ id, label, title, kind: 'orbit' });
-        } else {
-          group.forEach((_, idx) => {
-            const id = `orbit.${ord}.${idx}`;
-            const label = m.kind === 'S' ? `${ord}-fold #${idx + 1}` : `Orbit ${ord} #${idx + 1}`;
-            const title = m.kind === 'S' ? `Turn about ${ord}-fold axis #${idx + 1}` : `Rotate around ${ord}-fold point #${idx + 1}`;
-            list.push({ id, label, title, kind: 'orbit' });
-          });
-        }
+        group.forEach((it, idx) => {
+          const id = group.length === 1 ? `orbit.${ord}` : `orbit.${ord}.${idx}`;
+          // (the point's own place: a cone or a corner of the hyperbolic plane by its number, of the plane and the sphere by its feature)
+          const pid = m.kind === 'H' ? (it.source === 'corner' ? 'k' : 'f') + it.key : (feats[it.key] ? feats[it.key].key : null);
+          const pl = pid ? namer.byId.get(pid) : null;
+          const nm = pl ? ofPlace(pl, 'turn') : plain(m.kind === 'S' ? `${ord}-fold${group.length > 1 ? ' #' + (idx + 1) : ''}` : `Orbit ${ord}${group.length > 1 ? ' #' + (idx + 1) : ''}`, 'turn');
+          const title = m.kind === 'S' ? `Turn about the ${ord}-fold axis ${nm.label}` : `Orbit the ${ord}-fold point ${nm.label}`;
+          made.push({ id, title, kind: 'orbit', name: nm, at: pl ? places.indexOf(pl) : 1e9 });
+        });
       }
+      made.sort((a, b) => a.at - b.at);
+      for (const w of made) points.push({ id: w.id, title: w.title, kind: w.kind, name: w.name });
     };
 
     const addHoros = () => {
       if (m.kind !== 'H') return;
+      const ideals = places.filter((pl) => pl.kind === 'cusp' || pl.kind === 'ideal-corner');
       if (cusped(m.st)) {
         const cusps = featuresOf(m).map((ft, f) => (ft.kind === 'cusp' ? f : -1)).filter((f) => f >= 0);
+        const way = (id, f) => {
+          const pl = f !== null ? namer.byId.get('f' + f) : (ideals.length === 1 ? ideals[0] : null);
+          const nm = pl ? ofPlace(pl, 'limit') : plain('Horocycle', 'ideal');
+          points.push({ id, title: pl ? `Glide along the horocycle of ${nm.label}` : 'Glide along cusp horocycle', kind: uhp ? 'line' : 'orbit', name: nm });
+        };
         if (cusps.length <= 1) {
           meta.horos = [{ f: cusps[0] ?? null }];
-          list.push({ id: 'horo', label: 'Horocycle', title: 'Glide along cusp horocycle', kind: uhp ? 'line' : 'orbit' });
+          way('horo', cusps[0] ?? null);
         } else {
-          cusps.forEach((f, idx) => {
-            meta.horos.push({ f });
-            list.push({ id: `horo.${idx}`, label: `Horocycle #${idx + 1}`, title: `Glide along cusp #${idx + 1} horocycle`, kind: uhp ? 'line' : 'orbit' });
-          });
+          cusps.forEach((f, idx) => { meta.horos.push({ f }); way(`horo.${idx}`, f); });
         }
       } else if (uhp) {
         meta.horos = [{ f: null }];
-        list.push({ id: 'horo', label: 'Horocycle', title: 'Glide along horocycle', kind: 'line' });
-      }
-    };
-
-    const addCuts = () => {
-      const cuts = cutsOf(m);
-      if (!cuts.length) return;
-      let eligible = [];
-      if (m.kind === 'H') {
-        eligible = cuts.filter((c) => !(c.mir !== undefined && !c.open));
-      } else if (m.kind === 'E' && !isRos && !isFr) {
-        const hasNonMirrorCut = (sc.lines || []).some((l) => (l.c !== undefined || l.waist) && !l.mirror);
-        if (hasNonMirrorCut) eligible = cuts;
-      }
-      if (!eligible.length) return;
-      meta.cuts = eligible;
-      if (eligible.length === 1) {
-        list.push({ id: 'cut', label: 'Cut', title: 'Slide along cut axis', kind: 'line' });
-      } else {
-        eligible.forEach((c, idx) => {
-          list.push({ id: `cut.${idx}`, label: `Cut #${idx + 1}`, title: `Slide along cut #${idx + 1}`, kind: 'line' });
-        });
+        moves.push({ id: 'horo', title: 'Glide along horocycle', kind: 'line', name: plain('Horocycle', 'ideal') });
       }
     };
 
@@ -930,13 +930,12 @@ export function createPlayController(deps) {
       const slides = grp.std.filter((g) => g.what.type === 'slide');
       if (!slides.length) return;
       meta.handles = slides.map((g) => ({ M: g.M }));
-      if (slides.length === 1) {
-        list.push({ id: 'handle', label: 'Handle', title: 'Slide along handle loop', kind: 'line' });
-      } else {
-        slides.forEach((_, idx) => {
-          list.push({ id: `handle.${idx}`, label: `Handle #${idx + 1}`, title: `Slide along handle generator #${idx + 1}`, kind: 'line' });
-        });
-      }
+      const names = slides.map((g) => named(g.M)), bare = names.filter((n) => !n).length;
+      let k = 0;
+      slides.forEach((_, idx) => {
+        const nm = names[idx] || wordName('slide', bare > 1 ? ++k : 0);
+        lines.push({ id: slides.length === 1 ? 'handle' : `handle.${idx}`, title: names[idx] ? `Slide round the handle ${nm.label}` : 'Slide along a loop of the handle', kind: 'line', name: nm });
+      });
     };
 
     const addGlides = () => {
@@ -975,55 +974,85 @@ export function createPlayController(deps) {
           }
         }
       }
-      if (meta.glides.length === 1) {
-        list.push({ id: 'glide', label: 'Glide', title: 'Slide along glide axis', kind: 'line' });
-      } else {
-        meta.glides.forEach((_, idx) => {
-          list.push({ id: `glide.${idx}`, label: `Glide #${idx + 1}`, title: `Slide along glide axis #${idx + 1}`, kind: 'line' });
-        });
+      const names = meta.glides.map((g) => named(g.M)), bare = names.filter((n) => !n).length;
+      let k = 0;
+      meta.glides.forEach((_, idx) => {
+        const nm = names[idx] || wordName('glide', bare > 1 ? ++k : 0);
+        lines.push({ id: meta.glides.length === 1 ? 'glide' : `glide.${idx}`, title: names[idx] ? `Slide along the crosscap ${nm.label}` : 'Slide along a glide axis', kind: 'line', name: nm });
+      });
+    };
+
+    const addCuts = () => {
+      const cuts = cutsOf(m);
+      if (!cuts.length) return;
+      let eligible = [];
+      if (m.kind === 'H') {
+        eligible = cuts.filter((c) => !(c.mir !== undefined && !c.open));
+      } else if (m.kind === 'E' && !isRos && !isFr) {
+        const hasNonMirrorCut = (sc.lines || []).some((l) => (l.c !== undefined || l.waist) && !l.mirror);
+        if (hasNonMirrorCut) eligible = cuts;
       }
+      if (!eligible.length) return;
+      // (the ids count every cut that could be followed, as they did: dir=cut.1 of an address still means the same cut)
+      meta.cuts = eligible;
+      const has = new Set(lines.map((w) => w.name.label));
+      eligible.forEach((c, idx) => {
+        if (c.arc !== undefined) return;
+        const port = c.o !== undefined ? places.find((pl) => pl.kind === 'port' && pl.cut === c.id) : null;
+        const owns = port ? [] : places.filter((pl) => (pl.kind === 'funnel' || pl.kind === 'halfFunnel' || pl.kind === 'cross') && pl.cut === c.id), own = owns[0] || null;
+        // (a handle's waist is both its ports'; the waist of the cylinder ff is both its funnels', and has the first one's name)
+        const nm = port ? { kind: 'slide', label: handleName(port.label), parts: [{ text: handleName(port.label), color: port.color }], icon: { shape: 'slide', colors: [port.color].filter(Boolean) }, ends: places.filter((pl) => pl.kind === 'port' && pl.cut === c.id).map((pl) => pl.id) }
+          : own ? { ...ofPlace(own, own.kind === 'cross' ? 'glide' : 'slide'), ends: owns.map((pl) => pl.id) }
+            : plain(cuts.length > 1 ? `Cut ${cuts.indexOf(c) + 1}` : 'Cut', 'cut');
+        if (has.has(nm.label)) return;
+        has.add(nm.label);
+        lines.push({ id: eligible.length === 1 ? 'cut' : `cut.${idx}`, title: own ? `Slide round ${nm.label}` : 'Slide along the cut', kind: 'line', name: nm });
+      });
     };
 
     if (m.kind === 'H') {
+      addOrbits();
       addHoros();
       addMirrors();
-      addCuts();
       addHandles();
       addGlides();
-      addOrbits();
+      addCuts();
     } else if (m.kind === 'E') {
       if (isRos) {
-        list.push({ id: 'ccw', label: 'CCW', title: 'Turn counter-clockwise', kind: 'orbit' });
-        list.push({ id: 'cw', label: 'CW', title: 'Turn clockwise', kind: 'orbit' });
+        moves.push({ id: 'ccw', title: 'Turn counter-clockwise', kind: 'orbit', name: plain('CCW', 'turn') });
+        moves.push({ id: 'cw', title: 'Turn clockwise', kind: 'orbit', name: plain('CW', 'turn') });
         if (ec === 'riemann') addMirrors();
       } else if (isFr) {
         if (ec === 'ring') {
-          list.push({ id: 'cw', label: 'CW', title: 'Turn clockwise around ring', kind: 'orbit' });
-          list.push({ id: 'ccw', label: 'CCW', title: 'Turn counter-clockwise around ring', kind: 'orbit' });
+          moves.push({ id: 'cw', title: 'Turn clockwise around ring', kind: 'orbit', name: plain('CW', 'turn') });
+          moves.push({ id: 'ccw', title: 'Turn counter-clockwise around ring', kind: 'orbit', name: plain('CCW', 'turn') });
         } else {
+          if (ec === 'riemann') addOrbits();
           addGlides();
           addMirrors();
-          list.push({ id: 'ccw', label: 'Left', title: 'Slide left along strip', kind: 'line' });
-          list.push({ id: 'cw', label: 'Right', title: 'Slide right along strip', kind: 'line' });
-          if (ec === 'riemann') addOrbits();
+          moves.push({ id: 'ccw', title: 'Slide left along strip', kind: 'line', name: plain('Left', 'slide') });
+          moves.push({ id: 'cw', title: 'Slide right along strip', kind: 'line', name: plain('Right', 'slide') });
         }
       } else {
-        if (ec === 'riemann') list.push({ id: 'spin', label: 'Spin', title: 'Spin around pole axis', kind: 'orbit' });
+        addOrbits();
         addMirrors();
+        addHandles();
         addGlides();
         addCuts();
-        addHandles();
-        addOrbits();
+        if (ec === 'riemann') moves.push({ id: 'spin', title: 'Spin around pole axis', kind: 'orbit', name: plain('Spin', 'turn') });
       }
     } else if (m.kind === 'S') {
       addOrbits();
       addMirrors();
-      if (scChart !== 'peirce') list.push({ id: 'spin', label: 'Spin', title: 'Spin around view center', kind: 'orbit' });
+      if (scChart !== 'peirce') moves.push({ id: 'spin', title: 'Spin around view center', kind: 'orbit', name: plain('Spin', 'turn') });
     }
-    waysCache = { key, list, meta };
+    const list = [...points, ...lines, ...moves];
+    tellApart(list.map((w) => w.name));
+    for (const w of list) w.label = w.name.label;
+    waysCache = { key, list: wantList ? list : null, meta };
     return waysCache;
   }
-  const pathWays = () => buildOrbifoldWays(deps.page.view.m).list.slice();
+  const pathWays = () => (buildOrbifoldWays(deps.page.view.m, true).list || []).slice();
 
   function pickMirrorLine(m, meta, idx, customBase = null) {
     const { base } = getTcBase(m, customBase);
@@ -1235,7 +1264,9 @@ export function createPlayController(deps) {
       const sc = scene(m, 6, { cache: false });
       const wantF = parsed.param !== null && meta.horos[parsed.param] ? meta.horos[parsed.param].f : null;
       const ideal = (sc.ideal || []).filter((c) => !c.tip && (wantF === null || c.f === wantF)).sort((a, b) => a.X[2] - b.X[2]);
-      const pick = ideal[0];
+      // (no cusp, and the way is listed all the same: the surface's point at infinity is a mirror's corner, ∗∞ of ∗23∞)
+      const tips = ideal.length || wantF !== null ? [] : [...(sc.ideal || []).filter((c) => c.tip), ...(sc.tips || [])].filter((c) => c.X && c.X.every(Number.isFinite)).sort((a, b) => a.X[2] - b.X[2]);
+      const pick = ideal[0] || tips[0];
       if (pick && pick.X) return toDomIso(m, P, slideRound(pick.X, 1));
       return null;
     }
@@ -1246,6 +1277,112 @@ export function createPlayController(deps) {
       } else if (deps.isFrieze(m)) {
         const stdSlide = grp.std.find((g) => g.what.type === 'slide' || g.what.type === 'glide');
         if (stdSlide) return parsed.kind === 'ccw' ? invIso('E', stdSlide.M) : stdSlide.M;
+      }
+    }
+    return null;
+  }
+
+  /** What a place's own generator is: a turn about a point, a horocycle about a point at infinity, the mirror, a glide along a crosscap, a slide round a waist. */
+  const PLACE_GEN = { cone: 'turn', corner: 'turn', cusp: 'limit', 'ideal-corner': 'limit', mirror: 'mirror', crown: 'mirror', cross: 'glide', port: 'slide', funnel: 'slide', halfFunnel: 'slide' };
+  /**
+   * The generator of a named place (gen-names.js, namedPlaces), for Reload's list to light as Play's list lights its
+   * own. It is the generator that has the place's name: of Play's ways first, and where Play follows none there (a
+   * frieze's and a rosette's points, a round surface's crosscap), of the generators Time + Color lists. A mirror's
+   * corner that has no turn of its own in either (∗∞ of ∗23∞, a frieze's corner) is gone round by the two mirrors that
+   * meet there, one after the other. Null where no generator is the place's.
+   */
+  function placeMatrix(placeId, customBase = null) {
+    const m = deps.page.view.m;
+    if (!m || m.kind === 'B' || placeId === null || placeId === undefined) return null;
+    const { base, grp } = getTcBase(m, customBase);
+    let namer;
+    try { namer = createGenNamer(m, base, grp ? grp.p0 : null); } catch { namer = createGenNamer(m, null); }
+    const place = namer.byId.get(placeId);
+    if (!place) return null;
+    const want = PLACE_GEN[place.kind] || null, corner = place.kind === 'corner' || place.kind === 'ideal-corner';
+    // `cands`: [{ kind, M() }] of one list, the generators named after the place
+    const from = (cands) => {
+      for (const c of cands) if (c.kind === want) { const M = c.M(); if (M) return M; }
+      if (corner) {
+        const mirrors = cands.filter((c) => c.kind === 'mirror');
+        if (mirrors.length === 2) { const A = mirrors[0].M(), B = mirrors[1].M(); if (A && B) return mul3(A, B); }
+      }
+      return null;
+    };
+    const ofWays = (buildOrbifoldWays(m, true).list || [])
+      .filter((w) => w.name && Array.isArray(w.name.ends) && w.name.ends.includes(placeId))
+      .map((w) => ({ kind: w.name.kind, M: () => wayMatrix(w.id, customBase) }));
+    const M = from(ofWays);
+    if (M || !base || !grp) return M;
+    let sets = [];
+    try { sets = tcGenSets(base) || []; } catch { sets = []; }
+    if (!sets.length) sets = [grp.std];
+    for (const set of sets) {
+      const names = namesOf(namer, set), cands = [];
+      names.forEach((n, i) => { if (n.ends.includes(placeId)) cands.push({ kind: n.kind, M: () => set[i].M }); });
+      const Ms = from(cands);
+      if (Ms) return Ms;
+    }
+    return null;
+  }
+
+  /** The place a way is named after, where it is one place's own (the turn about Q3, the horocycle of R∞, the mirror ∗): its id, or null. */
+  function wayPlace(wayId) {
+    const m = deps.page.view.m;
+    if (!m || m.kind === 'B' || wayId === null || wayId === undefined || typeof wayId === 'number') return null;
+    const ways = buildOrbifoldWays(m, true).list || [];
+    const w = ways.find((x) => x.id === wayId) || ways.find((x) => x.id === wayId + '.0');
+    if (!w || !w.name || !Array.isArray(w.name.ends) || w.name.ends.length !== 1) return null;
+    return PLACE_GEN[(namedPlaces(m).find((pl) => pl.id === w.name.ends[0]) || {}).kind] === w.name.kind ? w.name.ends[0] : null;
+  }
+
+  /**
+   * Where a way's generator is in the picture as it stands: the point a turn keeps, a horocycle's foot, the foot of
+   * the picture's middle on the line of a mirror, a glide or a slide. As centre-pop.js's findSpecialTarget gives a
+   * place: { kind, p }, and on the hyperbolic plane the slide S that brings p to the middle. Null where the way
+   * follows no generator, or one with no place of its own (a slide of the plane), or a horocycle: a point at infinity
+   * is brought near by its place (wayPlace, and centre-pop.js's findSpecialTarget, which knows how deep it may go).
+   * His note of Wed 16 Dec 2026, 13:03: "if I selected a trajectory like orbit 4 or orbit 6, then just a single click
+   * on the reset should center on the generator, so I can orbit it more clearly."
+   */
+  function wayTarget(wayId, customBase = null) {
+    const m = deps.page.view.m;
+    const M = wayMatrix(wayId, customBase);
+    if (!M) return null;
+    const { base } = getTcBase(m, customBase);
+    let what = null;
+    try {
+      const P = base ? picToDomMatrix(m, base) : null, Mpic = P ? toPicIso(m, P, M) : null;
+      what = Mpic ? describeIso(m.kind, Mpic) : null;
+    } catch { what = null; }
+    if (!what) return null;
+    const fin = (q) => Array.isArray(q) && q.every(Number.isFinite);
+    if (m.kind === 'H') {
+      const raw = what.type === 'turn' ? what.centre
+        : (what.type === 'mirror' || what.type === 'glide' || what.type === 'slide') && what.axis ? footOn(ORIGIN, what.axis) : null;
+      if (!fin(raw)) return null;
+      // (onto the sheet: the centre of ∗238's 8-fold turn came out at z = 1 − 1e-16, which is no point of the plane)
+      const p = [raw[0], raw[1], Math.hypot(1, raw[0], raw[1])];
+      return { kind: 'H', p, S: slide(p, ORIGIN) };
+    }
+    if (m.kind === 'E') {
+      if (what.type === 'turn' && fin(what.centre)) return { kind: 'E', p: [what.centre[0], what.centre[1], 1] };
+      const ax = what.axis;
+      if ((what.type === 'mirror' || what.type === 'glide') && ax && fin(ax.at) && fin(ax.dir)) {
+        const t = -(ax.at[0] * ax.dir[0] + ax.at[1] * ax.dir[1]);
+        return { kind: 'E', p: [ax.at[0] + t * ax.dir[0], ax.at[1] + t * ax.dir[1], 1] };
+      }
+      return null;
+    }
+    if (m.kind === 'S') {
+      if ((what.type === 'turn' || what.type === 'roto') && fin(what.centre)) {
+        const c = what.centre;
+        return { kind: 'S', p: c[2] >= 0 ? c.slice() : [-c[0], -c[1], -c[2]] };
+      }
+      if (what.type === 'mirror' && fin(what.axis)) {
+        // (the point of the mirror's circle nearest the middle of the view; the rim itself where the mirror is the rim)
+        const n = what.axis, q = [-n[2] * n[0], -n[2] * n[1], 1 - n[2] * n[2]], l = Math.hypot(q[0], q[1], q[2]);
+        return { kind: 'S', p: l > 1e-6 ? [q[0] / l, q[1] / l, q[2] / l] : [1, 0, 0] };
       }
     }
     return null;
@@ -3253,6 +3390,9 @@ export function createPlayController(deps) {
     pathLineTicks,
     pathWays,
     wayMatrix,
+    placeMatrix,
+    wayPlace,
+    wayTarget,
     pathDial: () => {
       const m = deps.page.view.m;
       const d = computeDialData(m);

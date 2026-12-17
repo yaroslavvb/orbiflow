@@ -660,7 +660,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     play(dir) { if (open) playToward(dir === 'surface' ? 'surface' : 'pattern'); },
     pause() { if (!open) return; const wasResting = cancelHold(); if (timeline.isPlaying() || wasResting) pausePlay(wasResting); },
     toggle() { if (open) toggle(); },
-    /** The Surface's camera moved (a hand turned it, its zoom, its round arrow): the picture follows. */
+    /** The Surface's camera moved (a hand turned it, its zoom, its target key): the picture follows. */
     eye() { syncEye(false); },
     getGpuMetrics() { return scene?.printed ? null : R?.getGpuMetrics?.(); },
     /** The renderer's word on the frame it shows, or is about to draw: was it exposed, with how many moments, how far apart (render3d.js, R.blurInfo). */

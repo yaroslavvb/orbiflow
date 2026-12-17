@@ -22165,3 +22165,250 @@ Mac Safari now draws paused Jets during automatic camera playback directly insid
 - 11. Checked the dedicated M5 Safari window. No physical iPad or phone tests and no full gate. The embedded live Safari view awaits his verdict.
 
 **Waiting for his look** on M5 Safari at [the original Spacesheep Orbit 6 view](https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2A642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_-1.9966316666_0.563319113_-0.4453469767&dir=orbit.6&play=1&paused=1).
+
+## Thu 17 Dec 2026 · p-1921d119-1217-1148 · One name and one chip for a generator, wherever one is chosen · Hub #358 #361 #363 #369
+
+> One example of the UI improvements I want you to address is the consistency when specifying generators. Currently, there are several places they come up: the decomposition, the Fenchel cut decomposition. It comes up in selecting the trajectory, in selecting the location, and maybe in the coloring. I want some consistency. I kind of like the generators chosen in the Fenchel–Nielsen. When I'm selecting where to center or what to orbit around, I should use the same names everywhere, similar names and similar styles when showing.
+
+Typed, Thu 17 Dec 2026, about 11:48. Four spoken notes ask for parts of the same:
+
+> the generator terminology is not consistent. So there are several places generators are used, in selecting the trajectory, selecting the location, and selecting the color symmetries. … I need to use consistent terminology. Maybe similar terminology is used for Fenchel–Nielsen cut, so I have mirror P, rotation Q, etc., so maybe reuse those terms.
+
+(Thu 17 Dec, 11:05, the second half of n-1217-110549.)
+
+> they look like the same thing, so why do I have cut there? Simplify this
+
+(Wed 16 Dec, 13:43, n-1216-134357: Play's list on ∗2223 had a Cut beside Mirror B.)
+
+> I have icons which list generator types; the mirror icon is kind of ugly, so in the time-and-color dialog box I'm selecting generators. … Can you get rid of the angular marks? … Vertical mirror icon is fine. Just like the vertical bar. And the translation generator is good as well.
+
+(Wed 16 Dec, 13:59, n-1216-135900.)
+
+> currently the long-press on location and long-press on trajectory has auto and origin options; it's unclear what they do, maybe they need to be removed.
+
+(Thu 17 Dec, 11:53, n-1217-115320.)
+
+**Telemetry**
+
+- 17 Dec, 11:05: Pixel 10 Pro XL · Chrome 159, build `745026b`, on Spacesheep and on GitHub Pages, `*642` · jets · disc. Nearest episode 29066. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_-2.9258263364_0.2501842988_-1.9674109734 . Replay: `node tools/repro-episode.mjs 29066`
+- 16 Dec, 13:43: iPad (M4) · Safari 27.2, build `4e6da7b`, on GitHub Pages, `*2223` · jets · disc, Play along `dir=mirror.2`. Nearest episode 27652. His view: https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_c2.0.0.1_t2.0.0.1&v=1_1.7045203834_0.6896809881_1.6137622495&dec=0&rate=2.46&dir=mirror.2 . Replay: `node tools/repro-episode.mjs 27652`
+- 16 Dec, 13:59: macOS 26 · Chrome 159 · M5 Max, build `1e71fae`, on GitHub Pages, `*2223` · jets · disc. Nearest episode 27777. Replay: `node tools/repro-episode.mjs 27777`
+- 17 Dec, 11:53: the minutes of the note of 11:51 (the next entry): the iPad (M4) in Chrome 159 on build `745026b`, the M5 Max in Chrome 159 on build `38e8343`, both on `*642`.
+
+None of the four had shipped in a later build.
+
+**Class.** A generator is chosen or shown in five places: the cut row and its cards, the names on the picture, Play's list of paths, Reload's list of places, and the rows of Time + Color. A 3-fold point was `Q3` in the first two and in Reload's list, "Orbit 3" in Play's list and "b, 3-fold rotation" in Time + Color. The class is all five, on every surface the page shows (cone points, mirrors' corners, cusps, mirrors with and without corners, crosscaps, handles, funnels; wallpapers, friezes and rosettes; the sphere), and every choice of the three lists.
+
+**Built.** A generator has one name, the name of the feature it belongs to as the cut row names it (`src/gen-names.js`), and one chip, a mark and a bold name in the feature's colour (`src/gen-chip.js`), in Play's list, in Reload's list and in Time + Color.
+
+| The generator | Its name | |
+|---|---|---|
+| a turn about a cone point or a mirror's corner | the point's | `P2`, `Q3`, `∗6` |
+| a turn about a cusp or a corner at infinity | the cusp's | `R∞`, `∗∞` |
+| a mirror that is a feature | the mirror's | `∗`, `∗₁` |
+| a mirror along a side between two corners | the two corners' | `∗6–∗4` |
+| the mirrors of a surface with one corner (`4∗2`), of a frieze or of a rosette | | `∗`, `∗′` |
+| a glide along a crosscap | the crosscap's | `×` |
+| a slide round a handle's waist, or a funnel's | the handle's, the funnel's | `o`, `f` |
+| a generator of no feature | the word for its kind, numbered where there are several | `Slide 1`, `Glide`, `Rotoreflection` |
+
+Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), and a second side between the same two corners has a prime (`∗2–∗3`, `∗2–∗3′`).
+
+- **Play's list**: the chips. No Auto: a press on the lit chip puts it down, and Play goes the page's own way as before. A cut that is a mirror of the list is not listed beside it (`∗2223`); an address that says `dir=cut` is still followed. A move of the view keeps its word (`Spin`, `Left`, `Right`, `CW`, `CCW`), and a cut that is no generator of the list its card's number (`Cut 2`).
+- **Reload's list**: the surface's places as chips, the cut row's keys in its order. No Origin: a press on the key is the way home.
+- **Time + Color**: each row is the chip and the words for what the generator does. The mirror's icon is the upright bar alone; the translation's is as it was. The line under a row names the generator that follows by its chip.
+- The cut row, its cards and the names on the picture were the reference, and are as they were but for one thing: on a surface of mirrors alone, corners of one order now have their numbers there too (`∗2223` had three corners named `∗2`).
+
+**Built and checked**
+
+- 0. The names of 64 surfaces are pinned one by one (`test/gen-names.test.js`: the three geometries, every kind of feature, every set of generators). In a browser the three lists are read beside the cut row on 32 surfaces (`tools/check/ui/one-name-for-a-generator.mjs`, 35 checks): every choice is a chip, in its feature's colour, drawn the same in two lists, and no list has a name twice.
+- 1. Every surface of the catalogue is asked what must hold of any name (`test/play-way-dial.test.js`: 148 surfaces, 624 choices of Play's list, 428 places, 441 generators of Time + Color). Two rosettes, `∗7•` and `∗8•`, have more mirrors than the fluid's piece holds, so the page has no domain to draw a generator in: the sweep names the two, and a third fails it.
+- 4. Stills of the three lists at the Pixel 10, the iPad and the laptop, dark and light (30, and 6 of the two keys; nine looked at). Chromium at his sizes, not his devices.
+- 5. The path Play follows is `dir=` in the address as before, and a saved address is followed as before (`dir=orbit.3`, `dir=mirror.2`, `dir=cut`). With the lit chip put down the address has no `dir=`.
+- 6. Every chip of the lists acts.
+- 8. The names are made when a list opens. A frame of Play reads none (`test/play-way-dial.test.js`, "Play's frames do not pay for the names").
+- 9. A chip is a mark and a name. "Auto" and "Origin" are gone, not explained.
+- 11. **Not tried:** his Pixel 10, his iPads, Safari, his Mac's Chrome.
+
+**The whole suite, for the six entries of this batch** (the mini, Thu 17 Dec, Chrome for Testing 158). The units: 4,891, of which 26 fail, the same 26 that a clean copy of `origin/main` `67a40a11` fails. The browser suite, 309 sections and 3,484 checks: with each failing section run again alone, 114 checks failed, and the clean copy of main fails 96 of them too. Of the other 18, 13 were the line in `choose` of the entry "After Cut nothing stays chosen", which is out again; 2 were an older check of the Time + Color card that read the letters `a` and `c` where the card now says a generator's name, and reads the name now; 3 are measures of the Jets that pass when run again. The 21 sections concerned were run again on the mended tree: no check fails there that main's tree passes. Main's own failures are not this batch's to mend, and are told in the Hub.
+
+**His to say.** Where the cut row has no name to reuse, the choice is an agent's: the words for a generator of no feature (`Slide 1`, `Glide 2`, `Rotoreflection`), `∗` and `∗′` for the mirrors of a surface with one corner, the prime for a second side between the same corners, and a handle's waist `o` in the colour of its first port.
+
+**Waiting for his look** on the Pixel 10 and the Mac at [∗642 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets) (hold Play's key, hold Reload's key, open Time + Color), and on the iPad at [∗2223 with Play along a mirror](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&dec=0&dir=mirror.2), where the Cut stood beside the mirror.
+
+## Thu 17 Dec 2026 · n-1216-110550 · A choice of Play's list or of Reload's lights its generator, with every hand, in every print · Hub #359
+
+> in the play trajectory dialogue, when I hover over one of the selectors, I should reuse the same functionality as in the time in color where it highlights the generators. So, in the play dialog, hovering over, like, orbit 3 or orbit 2 should highlight which generator I'm going to orbit around.
+
+(Wed 16 Dec, 11:05, n-1216-110550. Built that noon for Play's list, `b26d6030`. Three notes followed.)
+
+> the long-press on reload button should also— When I hover, it should also give a highlight the generator, like it does … in some other places.
+
+(Wed 16 Dec, 16:07, n-1216-160750.)
+
+> on my computer, when I hover, it displays fine. I'm talking about the orbits, the generators, but … when I'm hovering using the pencil, it doesn't display.
+
+(Wed 16 Dec, 16:10, n-1216-161057.)
+
+> right now hovering over the pencil hover in the pace dialog highlights the generators in the trajectory selection, but hovering with a mouse on my computer it does nothing. So it needs to be consistent. I need to be able to hover over a thing to select the generator.
+
+(Thu 17 Dec, 11:51, n-1217-115134.)
+
+**Telemetry**
+
+- 16 Dec, 11:05: macOS 26 · Chrome 159 · M5 Max, build `8845ee4`, on GitHub Pages, `23*` · clocks and jets · disc. Nearest episode 26357. His view: https://yaroslavvb.github.io/orbiflow/#k=23*&p=01a&c=2.4_0_1_m0&print=jets&tc=g1_p3.021.120_t6.1.3 . Replay: `node tools/repro-episode.mjs 26357`
+- 16 Dec, 16:07 and 16:10: iPad (M4) · Safari 27.2, build `0bb47a6`, on GitHub Pages, `2233` · jets · disc, Play about a 3-fold point; the M5 Max in Chrome 159 on the same build and surface in the same minutes. Nearest episode 28181. His view: https://yaroslavvb.github.io/orbiflow/#k=2233&p=01a.a23&c=1.73403_0_0&print=jets&tc=t3.1.2.0&v=1_-2.3772879142_1.3044661385_1.6798712052&rate=0.81&dir=orbit.3.1&play=1 . Replay: `node tools/repro-episode.mjs 28181`
+- 17 Dec, 11:51: iPad (M4) · Chrome 159, build `745026b`, on GitHub Pages, `*642` · clocks · disc (the Pencil); macOS 26 · Chrome 159 · M5 Max, build `38e8343`, `*642` · weave and chain · disc (the mouse). Nearest episode 29232. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=clocks&marks=0 . Replay: `node tools/repro-episode.mjs 29232`
+
+**Class.** Two lists (Play's, Reload's), every hand that can rest on a choice without pressing it (a mouse, a Pencil, the keyboard), every print the menu lists, every surface. Each note named one cell of it. The note of 17 Dec said the mouse did nothing where the Pencil worked: the telemetry has the iPad in the Clocks and the laptop in the Weave and the Chain. The fault was the print, not the hand: the canvas that lights a generator was drawn under the prints with a fluid and under the Scrolls and the Clocks only.
+
+**Built**
+
+- The generator is lit under every print: the Weave, the Chain and Draw too (`src/page.js`, the overlay's domain).
+- Reload's list lights the generator of the place a mouse or a Pencil is over, or the keyboard is on (`placeMatrix` in `src/play-controller.js`): the turn about a point, the mirror, the glide of a crosscap, the slide round a handle. It goes out when the pointer leaves, at a press, at Escape and when the list shuts. A finger's tap lights nothing and leaves nothing lit.
+- Play's list heard a mouse and a Pencil since `b26d6030`; it is as it was.
+
+**Built and checked**
+
+- 0. In a browser (`tools/check/ui/hover-lights-the-generator-in-play-and-reload.mjs`, 35 checks): on ∗642 every print the menu lists (the Jets, the Chain, the Scrolls, the Clocks, the Weave, the Pebbles, Draw) under a mouse, a pen pointer and the keyboard, in both lists; every choice of both lists on 16 surfaces under the mouse; the iPad's size with a pen pointer and a finger. Each time: the mark of the generator's kind and order, ink on the canvas, and nothing left when the hand goes.
+- 1. The prints are read from the menu's own list (`state().listed`). Every place of every catalogue surface has a generator of the place's kind to light (`test/play-way-dial.test.js`), but for `∗7•` and `∗8•`, where the page has no domain to draw in: their one place lights nothing.
+- 2. A mouse and a Pencil are heard by one listener in each list, the keyboard by the focus. A view's own move (`Spin`, `Left`, `Right`, `CW`, `CCW`) lights nothing: it is no generator.
+- 7. Nothing is lit when Reload's list opens, and nothing stays lit when it shuts.
+- 11. In the iPad's engine (this Mac's WebKit, off the screen, at the size of the iPad's Safari), a pen-type pointer over every choice of both lists on seven views (the Clocks, the Jets, the Weave, the Chain and the Scrolls; his 2233 with Play on among them): 76 of 76 lit their generator and put it out when the pen left. The probe makes the events itself, and was run once, by hand. **Not tried:** his Pencil on his iPad. His note of 16 Dec, 16:10, was in Safari on build `0bb47a6`, and the note of 17 Dec says the Pencil's hover works in Chrome on build `745026b`. The lists' code did not change between the two builds; `745026b` mended a generator target that WebKit had left collapsed. Whether that was his fault of 16:10 this change cannot say.
+
+**Waiting for his look** on the Mac with the mouse at [∗642 in the Weave](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=weave), and on the iPad with the Pencil in Safari at [2233 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=2233&p=01a.a23&c=1.73403_0_0&print=jets): hold Play's key, then Reload's key, and rest on a choice.
+
+## Thu 17 Dec 2026 · n-1217-110549 · Reload: its list at its key, a press centres on the generator Play follows, and Play goes on · Hub #367 #360 #366
+
+> the long-press on the reload button, the menu shows up at a weird place on my Pixel 10 phone.
+
+(Thu 17 Dec, 11:05, n-1217-110549.)
+
+> if I selected a trajectory like orbit 4 or orbit 6, then just a single click on the reset should center on the generator, so I can orbit it more clearly.
+
+(Wed 16 Dec, 13:03, n-1216-130334.)
+
+> When the thing is animating and I change a different camera view by a long press on reload, it shouldn't stop the animation; the animation should continue.
+
+(Thu 17 Dec, 09:53, n-1217-095322.)
+
+**Telemetry**
+
+- 17 Dec, 11:05: Pixel 10 Pro XL · Chrome 159, build `745026b`, on Spacesheep (the page in its frame, upright, 443 by 772) and on GitHub Pages, `*642` · jets · disc. Nearest episode 29066. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_-2.9258263364_0.2501842988_-1.9674109734 . Replay: `node tools/repro-episode.mjs 29066`
+- 16 Dec, 13:03: macOS 26 · Chrome 159 · M5 Max, build `0781de7`, on GitHub Pages, `*642` · jets · disc. Nearest episode 27413. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&dir=orbit.6 . Replay: `node tools/repro-episode.mjs 27413`
+- 17 Dec, 09:53: macOS 26 · Chrome 159 · M5 Max, build `745026b`, on Spacesheep, `222f` · jets · disc, Play about a 2-fold point. Nearest episode 29005. His view: https://yaroslavvb.github.io/orbiflow/#k=222f&p=01b.b2a&c=2.4_0_1_m0/3.6_0_0&print=jets&v=1_-1.5707963268_0.2909986851_-3.1415926536&dir=orbit.2.1&play=1 . Replay: `node tools/repro-episode.mjs 29005`
+
+**Class.** One key, three things it does: a list held open, a press, a place chosen. The list: every screen (a phone upright and on its side, in Spacesheep's frame, the iPad, the laptop), every hand that opens it (a finger's hold, a mouse's hold, a right click), whatever else is up (Play's card, Time + Color, the list of prints, the scissors, the Surface). The press and the place: every path Play can follow, on every kind of surface, from a view he has moved, with Play on and off.
+
+**Root cause.** The list was laid out as a card under the bar, the way Play's card is, so it stood wherever the cards had room: beside Play's card when that was open, far from its key on a phone on its side. And a place went home first, which stopped Play.
+
+**Built**
+
+- The list is a menu at its key (`menuSpot` in `src/float-place.js`): 8 px under the key, on the key's middle, held inside the window. The other cards shut before it opens.
+- A press on Reload while Play follows a generator of its list brings that generator to the middle: the point of an orbit, the foot of the middle on a mirror's or a glide's line (`centreOnWay` in `src/page.js`). With no generator chosen, or one with no place of its own (a slide of the plane, a spin), the press is the way home as it was.
+- A place of the list, and that press, leave Play running: Play is set aside for the move and taken up from where the picture then stands.
+- A surface with no place (`1`, `∞∞`) has no list: a hold or a right click there does what a press does.
+
+**Found by the sweep, and mended.** A place chosen twice, or from a view dragged aside, came to another spot on a flat or a round surface (`22×` with its glide chosen: the first press centred it, the second went home, a third from a dragged view went elsewhere). The page went home and then read the scene it had kept from before the move: the scene's key has no view in it. Since `98194886` (16 Dec), in every build with the list. The scene is now told to be made anew (`centreOn` in `src/page.js`).
+
+**Built and checked**
+
+- 0. In a browser (`tools/check/ui/reload-list-at-its-key.mjs`, 46 checks): the list at its key on eight screens (the Pixel 10 upright and on its side with nine states of the page, the Pixel 10 in the frame, the Pixel 9, the iPad, the iPad in the frame, the laptop, the laptop in the frame), by a finger's hold, a mouse's hold and a right click; 17 paths with a place of their own and 7 lines with none, each pressed from home, from a dragged view, and again; Play on through a place and through a press on five views; `1` and `∞∞`.
+- 1. In the unit suite every path of 64 surfaces has a place to be centred on, or is named as having none (`test/play-way-dial.test.js`).
+- 2. A finger, a mouse and a right click open one list at one place.
+- 5. Play is not stopped by a place or by a press with a generator chosen, and the address keeps `play=1` and `dir=`.
+- 6. No hold opens an empty list.
+- 7. The list no longer moves with what else is open.
+- 11. **Not tried:** his Pixel 10, upright or on its side, in the frame or out of it; his iPads; Safari.
+
+**His to decide.** A press on Reload with no generator chosen still goes home and stops Play, as since the page's first day; his note of 09:53 names the long press. Whether that press should leave Play on too is under "His to decide" in `DESIGN_PRINCIPLES.md`. Nothing is built for it.
+
+**Waiting for his look** on the Pixel 10 at [∗642 in the Jets, in Spacesheep's frame](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&p=k0-k1-k2&c=&print=jets) (hold Reload's key, upright and on its side, with Play's card open and shut), and on the Mac at [∗642 with Play about ∗6](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&dir=orbit.6&play=1): drag the picture aside and press Reload, then choose another place from its list.
+
+## Thu 17 Dec 2026 · n-1217-114850 · A key that shows movement, and a key that shows centring · Hub #368
+
+> I like this new UI, which allows me to … play, start, and stop the animations under jets. I feel like maybe I need a different icon for the moving at the top … because there's play and there's movement, so the icon at the top should represent movement, and also the reload icon maybe should represent centering. So maybe these two icons need to be redone.
+
+(Thu 17 Dec, 11:48.)
+
+**Telemetry.** macOS 26 · Chrome 159 · M5 Max, build `38e8343`, on GitHub Pages. Nearest episode 29206. Replay: `node tools/repro-episode.mjs 29206`
+
+**Class.** Two keys of the bar, and every place each is drawn: the key that moves the picture (in the bar), the key that centres it (in the bar, and over the Surface when both pictures are up), at every screen and in both themes. The key under the Jets that starts and stops the flow keeps the triangle and the two bars: that one is play.
+
+**Built**
+
+- The key that moves the picture is an arrow with its wake. It is one drawing whether the picture moves or not, lit in the accent colour while it moves. Before, it was the triangle and the two bars, the same as the key under the Jets.
+- The key that centres is a target: a ring, four ticks and a dot, the drawing the cut cards already use for "bring this to the middle". It was a round arrow.
+
+**Built and checked**
+
+- 0. Both places the target is drawn have one drawing, the cut cards' (`test/ui-1217-pins.test.js`), and the moving key is one drawing in its two states with no closed shape in it (the same file; in a browser, `tools/check/ui/reload-list-at-its-key.mjs`, its last part).
+- 4. Stills of the bar at the Pixel 10, the iPad and the laptop, dark and light, with the picture moving and still. Chromium at his sizes, not his devices.
+- 7. The key keeps its size and its place in the bar; only its colour says that the picture moves.
+- 9. Two icons, no word.
+- 11. **Not tried:** his devices. The drawings are an agent's: he asked for what they should say and not for these shapes.
+
+**Waiting for his look** on the Mac at [∗642 in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets): the second and third keys beside the field.
+
+## Thu 17 Dec 2026 · n-1216-141431 · After Cut nothing stays chosen: it was so, and is held now on every surface that takes a cut · Hub #365 #364
+
+> I need another cut button in the main OrbiFlow pane, so when I'm doing the Fenchel-Nielsen decomposition I should be able to select the two points in the OrbiFlow pane and then edit them there, so I need another cut so the mouse doesn't go all the way to the side.
+
+(Wed 16 Dec, 14:12, n-1216-141229. Taken back two minutes later:)
+
+> ignore the previous suggestion. I think it's basically because I selected the two things. So the behavior should be: after I select the two corners and I click cut, it unselects them. So, yeah, this will make things less confusing.
+
+(Wed 16 Dec, 14:14, n-1216-141431.)
+
+**Telemetry.** macOS 26 · Chrome 159 · M5 Max, build `1e71fae`, on GitHub Pages, `2222` · scrolls · plane, the Surface in front, its one cut made. Nearest episode 27890. His view: https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0.314_1&print=scrolls&marks=0&sf=0.271_0.143_0_1&eye=-1.924_-0.171_1_-0.01&g=23a-x-900000r00900i00r00zzzi00r00.a01-0-zzzi00r00900000r00900i00r00_a000&s=10&tab=surface . Replay: `node tools/repro-episode.mjs 27890`
+
+**Class.** A feature chosen for a cut, in every place it can be chosen (the cut row, the pattern, the Surface) by every pointer, on every surface, when a cut is left to make and when none is. His address says `s=10` with the surface's one cut made: two features stood chosen with nothing left to cut.
+
+**What his session did.** Cut did unselect them. The telemetry of those minutes: at 14:13:05 the cut was made and the address lost its `s=`; eighteen seconds later two taps chose the two points again (`s=10`); they stood lit in both pictures and in the row, with Cut gray, through the note, until he tapped them off at 14:14:35. So the behaviour he states was the page's in that build.
+
+**Built**
+
+- Nothing in the page changes for this note. A browser section now holds his rule over its class (below); before it one check did, on 3333 ("one cut, two pieces, nothing chosen").
+- Written and taken out again the same day: a line in `choose` (`src/page.js`) that let a tap choose nothing where no cut is left, with a few words beside the key. Its own section passed. The whole browser suite then failed 13 older checks in 12 sections that the clean copy of main passes: a tap that points a feature out on a surface cut all the way ("a tap on one still points it out, and the page says that nothing is left to cut", since his ask of Sun 29 Nov, *"gray out the ones that aren't eligible for another cut"*), a carved point that stands for its cut, a cut's band lit when it is chosen, a tap that chooses a mirror's crown or a funnel's bell, two taps on a phone, Draw's tap on a mark. A tap points a feature out in both pictures: on ∗642 or 532, and on any surface cut all the way, that is all a tap does. `LESSONS.md`, section 2, has what this cost.
+- The second Cut button of 14:12 is not built: he took it back.
+
+**His to decide.** Whether a tap on a feature should choose nothing once no cut is left, so that two points never stand chosen for a cut that cannot be made, or go on pointing the feature out, as now. Nothing is built on either answer (`DESIGN_PRINCIPLES.md`, "His to decide").
+
+**Built and checked**
+
+- 0. In a browser (`tools/check/ui/after-cut-nothing-is-chosen.mjs`, 18 checks): the 24 surfaces of the catalogue on which a cut can be made, each cut all the way, 45 cuts: two keys of the row and Cut make the cut and leave nothing chosen, in the row, in the page and in the address, at once and when the cut's motion is over. Three cuts on ooooooo, cut far along, the page refused in words ("this cut cannot be made exactly here: the shape is too stretched"), and left the two chosen for another pair. On four views (his 2222 with the Surface in front; 2222 and 3333 in the Jets; o22 in the Weave) the two are chosen in the row and in the picture, by a mouse and by a finger at the iPad's size, and Cut is pressed by its key and by the letter C.
+- 1. The surfaces are the catalogue's own (`src/famous-data.js`), by the rule the Cut key goes by: one added there is tried.
+- 7. The line is out of `choose`, and an address's `s=` opens as it says again. The 13 older checks pass again (the rerun told in the first entry of this batch, "The whole suite").
+- 11. **Not tried:** a cut whose two features are chosen on the Surface's figure itself (the section chooses in the row and in the pattern; the three share one `choose`), his Mac's Chrome, his iPads.
+
+**Waiting for his look** on the Mac at [2222 with the Surface in front](https://yaroslavvb.github.io/orbiflow/#k=2222&print=scrolls&marks=0&tab=surface&dec=1): two corners and Cut leave nothing chosen. And for his word on the question above.
+
+## Thu 17 Dec 2026 · n-1216-142339 · Clear unticks "Any permutation", and the cost in the bar is quiet · Hub #362
+
+> in the Time and Color menu: when I click "Clear," it should also untick the "Any permutation" box to give me the default cycle selector.
+
+(Wed 16 Dec, 14:23, n-1216-142339.)
+
+> the dollar cost in the OrbiFlo[w] bar, like the $2, should be less prominent. Maybe make it slightly different color and slightly less apparent. Maybe reduce the brightness a bit.
+
+(Wed 16 Dec, 13:58, n-1216-135805.)
+
+**Telemetry**
+
+- 16 Dec, 14:23: macOS 26 · Chrome 159 · M5 Max, build `1e71fae`, on GitHub Pages, `*2223` · jets · disc. Nearest episode 27936. His view: https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=0.6_0_1_a0&print=jets&tc=g1_t6.0.0.3&v=1_2.1797000747_1.2657996329_0.8647646134&z=0.983&eye=-0.32_0.2_1.01&dec=0&dir=mirror.2&play=1 . Replay: `node tools/repro-episode.mjs 27936`
+- 16 Dec, 13:58: the same Mac and build, `*2223` · jets · disc. Nearest episode 27777. His view: https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&v=1_1.698585733_1.1531954316_-2.7243886367&dec=0&play=1 . Replay: `node tools/repro-episode.mjs 27777`
+
+**Class.** Clear: every surface with a Time + Color card, with the box ticked alone and with a permutation chosen. The cost: every screen, both themes.
+
+**Built**
+
+- Clear puts the box down with the offsets, so the card shows the cycles to choose from again (`src/tc-ui.js`).
+- The cost is in the faint ink at a lighter weight (`.field-cost` in `src/page.css`): it was the muted ink at weight 550.
+
+**Built and checked**
+
+- 0. In a browser (`tools/check/ui/time-color-clear-and-the-quiet-cost.mjs`, 15 checks): Clear on eight surfaces, with the box ticked alone and with a permutation chosen; the cost at the laptop, the Pixel 10 and the iPad, dark and light: in the faint ink, nearer the ground than the muted ink and than the field's text, smaller than that text, and still readable.
+- 7. The cost keeps its place and its size: the field does not move.
+- 11. **Not tried:** his Mac's Chrome, his devices. How faint is an agent's choice: the page's own faint ink.
+
+**Waiting for his look** on the Mac at [∗2223 with Time + Color on](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=0.6_0_1_a0&print=jets&tc=g1_t6.0.0.3&dec=0): tick "Any permutation", press Clear; and the `$` in the field.

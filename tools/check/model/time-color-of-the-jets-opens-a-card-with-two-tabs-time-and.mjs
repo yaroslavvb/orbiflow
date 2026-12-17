@@ -127,11 +127,14 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   await press(D, '.tc-perm-strip[data-gen="0"] [data-act="perm"][data-val="1.0.2"]', 8);
   await D.waitForFunction(() => /^p3\./.test(window.orbiflow.tc().text), null, { timeout: 6000 }).catch(() => null);
   const g2 = await look(D);
-  ok(g.card.generic && g.strips === 3 && g.card.n === 3 && !g2.card.draft && /^c follows, to fit the group/.test(g2.note)
+  // (the card says which generator followed by the name it has in every list, the mirror's two corners: since Thu 17 Dec
+  //  2026 no letter, p-1921d119-1217-1148)
+  const third = (g2.card.gens[2] || {}).label || '';
+  ok(g.card.generic && g.strips === 3 && g.card.n === 3 && !g2.card.draft && /^∗\d–∗\d$/.test(third) && g2.note.startsWith(third + ' follows, to fit the group')
       && g2.text === 'p3.102.012.102_t2.1.0.1' && g2.index === 2 && !g2.problem && g2.card.gens.map((x) => x.perm).join(' ') === '(1 2) e (1 2)'
       && bVals.length === 4 && !bVals.some((x) => x.val === '1.2.0') && bVals.every((x) => !/\d/.test(x.text)),
-    'with "Any permutation" ticked each generator has a compact horizontal strip of valid permutations written in coloured cycles with no numbers (Mon 14 Dec, 15:11 & 20:56); clicking (1 2) for a makes c follow with the same swap onto the picture at once, and impossible 3-cycles are excluded from mirror b upfront',
-    `(strips ${g.strips}; b chips ${bVals.length}; after a: "${g2.note}", ${g2.text}, index ${g2.index}, permutations ${g2.card.gens.map((x) => x.perm).join(' ')})`);
+    'with "Any permutation" ticked each generator has a compact horizontal strip of valid permutations written in coloured cycles with no numbers (Mon 14 Dec, 15:11 & 20:56); clicking (1 2) for the first mirror makes the third follow with the same swap onto the picture at once, said by its name, and impossible 3-cycles are excluded from the second mirror upfront',
+    `(strips ${g.strips}; the second mirror's chips ${bVals.length}; after the first: "${g2.note}", ${g2.text}, index ${g2.index}, permutations ${g2.card.gens.map((x) => x.perm).join(' ')})`);
 
   // -- Clear puts one half down; Escape closes the card
   await press(D, '[data-act="none"]', 8);

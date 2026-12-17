@@ -76,6 +76,12 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **Where he was is in the record, not in his words.** "When I spin the sphere, I see the unevenness" (11 Dec, 20:35) was
   taken for the ball an unfolding starts as. One read of the telemetry showed two other balls up in those minutes, both
   uneven, and the first answer had touched neither.
+- **When one hand works and another does not, compare the two views before the hands.** On 17 Dec, 11:51, he said the
+  Pencil's hover lit a generator on the iPad and the mouse's did nothing on the laptop. The episodes of those minutes had
+  the iPad in the Clocks and the laptop in the Weave: the light was drawn under some prints only, and the hand had
+  nothing to do with it. The ask had come back three times in a day, each time answered for the cell he named (a list,
+  a hand). A hover is checked over the lists, the hands and the menu's prints together
+  (`tools/check/ui/hover-lights-the-generator-in-play-and-reload.mjs`).
 
 ## 2. Checking a change
 
@@ -269,6 +275,23 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   block. Draw's own tests passed for a day; two pins of other requests had failed all along, one that reads the
   template from the views' note to the bench and one that wants every rule of that block to begin with its class
   (Sun 13 Dec 2026, found by the whole suite before the stamp).
+- **Press it twice, and from a view he has moved.** On 17 Dec a sweep pressed Reload a second time with a glide chosen
+  on `22×`: the first press centred the glide, the second went home, a third from a dragged view went elsewhere. The
+  page had moved the view home and then read the scene it kept from before the move: the scene's key is the
+  surface's and has no view in it. A place of Reload's list had landed wrong that way on flat and round surfaces since
+  the list shipped the day before, and every check had chosen each place once, from home. Code that moves the view
+  and then asks where a thing stands says `scStale = true` first (`centreOn` in `src/page.js`).
+- **A change in a function everything calls is tried against everything, before its entry says "built".** On 17 Dec
+  his note of the day before (*"after I select the two corners and I click cut, it unselects them"*) was answered with
+  one line in `choose` (`src/page.js`): where no cut is left, a tap chooses nothing. Its own new section passed, 37
+  checks on 12 surfaces, and the entry was written. The whole browser suite, run hours later for the batch, failed in
+  the older sections: a tap that points a feature out (*"a tap on one still points it out, and the page says that
+  nothing is left to cut"*, since 29 Nov), a carved point that stands for its cut, a cut's band lit when it is chosen,
+  two taps on a phone. The new section had only asked what the change was written to do. Two things would have
+  said so the same hour: `grep` for the function's callers and for the checks that name its state (`sel`, `choose(`),
+  and those sections run with `--filter` before the new one was written. And the telemetry of his minutes had the
+  answer from the start: Cut had let go of the two, and two later taps chose them again, so the note asked for what
+  the page did. The guard came out; the question went under "His to decide".
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion

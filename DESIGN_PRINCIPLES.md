@@ -797,6 +797,23 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **A plain press on Reload while Play runs.** 17 Dec 09:53, n-1217-095322: *"When the thing is animating and I
+  change a different camera view by a long press on reload, it shouldn't stop the animation; the animation should
+  continue."* Built by those words: a place chosen from Reload's list leaves Play running, and so does a press
+  while Play follows a generator of its list (16 Dec 13:03: *"a single click on the reset should center on the
+  generator, so I can orbit it more clearly"*). A press with no generator chosen still goes home and stops Play, as
+  since the page's first day. Whether that press should leave Play on too he has not said: principle 5 would
+  have it so, and his words name the long press. (`REQUESTS.md`, the entry of Thu 17 Dec on Reload.)
+- **A tap on a feature once no cut is left.** 16 Dec 14:14, n-1216-141431, on 2222 with its one cut made: *"I
+  think it's basically because I selected the two things. So the behavior should be: after I select the two corners
+  and I click cut, it unselects them."* Cut does let go of the two, and did in his session (14:13:05); two taps
+  eighteen seconds later chose them again, and they stood lit, with Cut gray, through the note. A tap points a
+  feature out in both pictures and in the row, since 29 Nov on a surface cut all the way too (*"gray out the ones
+  that aren't eligible for another cut"*; its check: "a tap on one still points it out, and the page says that
+  nothing is left to cut"). Should such a tap choose nothing instead, so that two points never stand chosen for a
+  cut that cannot be made? That takes the pointing out away on every surface with nothing to cut (∗642, 532, any
+  surface cut all the way). A guard that did it was written on 17 Dec and taken out the same day. Kept as it
+  stands. (`REQUESTS.md`, the entry of Thu 17 Dec, "After Cut nothing stays chosen".)
 - **Generators on a spinning globe.** 11 Dec 15:55, n-1211-155507, ∗432 on the iPad. Does “turn off” mean
   the marks vanished, or should they hide during fast turns? Asked 15 Dec. Record draw and exposure counts
   while waiting. No change to the globe's behavior pending his word.

@@ -187,11 +187,14 @@ export function featuresOf(m) {
 
   if (st.mirrorDouble) {
     // Individual corners (k0, k1, ...) — matches pattern.js rims() keys for mirrorDouble surfaces
-    (st.corners || []).forEach((p, k) => {
+    // (two corners of one order are told apart by a number, ∗2₁ ∗2₂, as the flat and the round surfaces' are: a name
+    //  is one corner's alone wherever it is chosen, in Play's list, in Reload's and beside a generator)
+    const corners = st.corners || [], twice = (p) => corners.filter((q) => q === p).length > 1;
+    corners.forEach((p, k) => {
       out.push({
         key: 'k' + k, end: { k },
         kind: p === Infinity ? 'ideal-corner' : 'corner',
-        order: p, corner: k, name: '∗' + orderText(p),
+        order: p, corner: k, name: '∗' + orderText(p) + (twice(p) ? subNum(corners.slice(0, k + 1).filter((q) => q === p).length) : ''),
         // (which mirror it lies on: ∗2∗3 has two mirrors with a corner each. zipword.js reads it)
         mirrorOf: Math.max(0, (st.crowns || []).findIndex((c) => c && (c.corners || []).includes(k))),
       });

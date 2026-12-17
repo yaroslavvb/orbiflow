@@ -908,7 +908,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     go, to, settle, toggle, pause,
     /** The key's play, from where it stands (from the pieces, where all is zipped). Nothing where it is on already. */
     play() { if (!playing()) toggle(); },
-    /** The eye as the view opens with it (the Surface's round arrow, while this view is up). */
+    /** The eye as the view opens with it (the Surface's target key, while this view is up). */
     resetView() { if (!open || !stage) return; stopSpin(true); stage.R.setView({ az: 0, el: 55, zoom: 1 }, 'cut'); const v0 = stage.R.getView(); if (v0 && v0.q) turner.set(v0.q); stage.R.render(); watchView(); },
     /** The page turned to night or to day. */
     theme() { syncTheme(); if (open && !busy) show(false); },

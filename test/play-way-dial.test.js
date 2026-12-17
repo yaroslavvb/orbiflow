@@ -11,6 +11,13 @@ import { createPlayController } from '../src/play-controller.js';
 import { installPathPop } from '../src/page-ui-input.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { PATH } from '../src/play-path.js';
+import { baseFluidDomain } from '../src/fluid-domain.js';
+import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
+import { describeIso } from '../src/tc-group.js';
+import { createGenNamer, namedPlaces, namesOf, placeIcon } from '../src/gen-names.js';
+import { findSpecialTarget } from '../src/centre-pop.js';
+import { scene } from '../src/pattern.js';
+import { FAMOUS } from '../src/famous-data.js';
 
 const WEAVE = { W0: 0.055, CUT: 2.2, FADE0: 2.1, simple: true };
 
@@ -214,15 +221,15 @@ test('n-1214-161411 / n-1214-221857: 23∞ horocycle glides along infinity endle
 
 test('Principle 0 & 1 sweep: every surface category and chart offers valid non-dead paths and runs continuously', () => {
   const cases = [
-    ['*2233', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'cut', 'orbit.3.0', 'orbit.3.1', 'orbit.2.0', 'orbit.2.1']],
+    ['*2233', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'orbit.3.0', 'orbit.3.1', 'orbit.2.0', 'orbit.2.1']],
     ['*2233', { chartKind: 'uhp' }, ['horo', 'mirror.0', 'orbit.3.0']],
-    ['*2223', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'cut', 'orbit.3', 'orbit.2.0', 'orbit.2.1', 'orbit.2.2']],
+    ['*2223', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'orbit.3', 'orbit.2.0', 'orbit.2.1', 'orbit.2.2']],
     ['*642', { chartKind: 'disc' }, ['mirror.0', 'mirror.1', 'mirror.2', 'orbit.6', 'orbit.4', 'orbit.2']],
     ['23*', { chartKind: 'disc' }, ['mirror', 'glide', 'orbit.3', 'orbit.2']],
     ['23i', { chartKind: 'disc' }, ['horo', 'orbit.3', 'orbit.2']],
     ['3333', { chartKind: 'klein' }, ['orbit.3.0', 'orbit.3.1', 'orbit.3.2', 'orbit.3.3']],
     ['2223', { chartKind: 'disc' }, ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'orbit.2.2']],
-    ['oo', { chartKind: 'disc' }, ['cut.0', 'cut.1', 'handle.0', 'handle.1', 'handle.2', 'handle.3']],
+    ['oo', { chartKind: 'disc' }, ['handle.0', 'handle.1', 'handle.2', 'handle.3']],
     ['22f', { chartKind: 'disc' }, ['cut', 'orbit.2.0', 'orbit.2.1']],
     ['442', { euclidChart: 'plane' }, ['orbit.4.0', 'orbit.4.1', 'orbit.2']],
     ['442', { euclidChart: 'riemann' }, ['spin', 'orbit.4.0', 'orbit.4.1', 'orbit.2']],
@@ -246,6 +253,11 @@ test('Principle 0 & 1 sweep: every surface category and chart offers valid non-d
     for (const reqId of expectedIds) {
       assert.ok(ids.includes(reqId), `${sig} (${JSON.stringify(opts)}): has way ${reqId} in [${ids.join(', ')}]`);
     }
+    // n-1217-115320: no key "Auto" (a way with no id): every way of the list is a path of its own, with a name
+    assert.ok(ways.every((w) => typeof w.id === 'string' && w.id), `${sig} (${JSON.stringify(opts)}): every way has an id (no "Auto")`);
+    assert.ok(ways.every((w) => w.label !== 'Auto' && w.label && w.name && w.name.label === w.label && w.name.parts.map((q) => q.text).join('') === w.label && w.name.icon && w.name.icon.shape),
+      `${sig} (${JSON.stringify(opts)}): every way has its generator's name and mark`);
+    assert.equal(new Set(ways.map((w) => w.label)).size, ways.length, `${sig} (${JSON.stringify(opts)}): no two ways of one name [${ways.map((w) => w.label).join(', ')}]`);
     // Exercise every offered named way + a couple of dial ticks
     for (const w of ways) {
       if (w.id === null) continue;
@@ -271,6 +283,34 @@ test('Principle 0 & 1 sweep: every surface category and chart offers valid non-d
       }
       rig.ctrl.stopPlay();
     }
+  }
+});
+
+// His note of Wed 16 Dec 2026, 13:43, of ∗2223's list ("Mirror B" and "Cut" side by side): "they look like the same
+// thing, so why do I have cut there? Simplify this". A cut that runs along a mirror, and one that is a handle's waist
+// the list already names, is no longer a key of its own. An address written before still asks for it by its id, and
+// the id still means the same cut.
+test('n-1216-134357: a cut that is another way of the list is not listed beside it, and dir=cut of an address is still followed', () => {
+  for (const [sig, dir] of [['*2233', 'cut'], ['*2223', 'cut'], ['oo', 'cut.0'], ['oo', 'cut.1']]) {
+    const rig = makeRig(sig, { chartKind: 'disc' });
+    const ways = rig.ctrl.pathWays();
+    assert.ok(!ways.some((w) => w.id === dir), `${sig}: ${dir} is not a key of the list [${ways.map((w) => w.id).join(', ')}]`);
+    assert.ok(!ways.some((w) => /^Cut\b/.test(w.label)), `${sig}: no key "Cut" [${ways.map((w) => w.label).join(', ')}]`);
+    assert.equal(rig.ctrl.setPath({ rate: 2, dir }, true), true, `${sig}: dir=${dir} is taken`);
+    assert.equal(rig.ctrl.goOn(true), true, `${sig} dir=${dir}: goOn`);
+    let t = 0;
+    for (let i = 0; i < 40; i++) {
+      t += 16.67;
+      assert.equal(rig.ctrl.stepPlay(t, 16.67), true, `${sig} dir=${dir} frame ${i}`);
+    }
+    const sum = rig.ctrl.playSummary();
+    assert.ok(sum && sum.done > 0 && sum.blocked === 0 && !sum.orbit && sum.F, `${sig} dir=${dir}: runs along the cut's geodesic`);
+    rig.ctrl.stopPlay();
+  }
+  // (a cut that is a feature's own and no other way's keeps its key, by the feature's name: a funnel's waist)
+  for (const sig of ['22f', '23f']) {
+    const ways = makeRig(sig, { chartKind: 'disc' }).ctrl.pathWays();
+    assert.deepEqual(ways.filter((w) => w.id === 'cut').map((w) => w.label), ['f'], `${sig}: the funnel's waist is the way "f"`);
   }
 });
 
@@ -480,24 +520,24 @@ test('n-1216-095316 / n-1216-102009 / n-1216-110550: *2223, *642, 23*, 3333, 442
     }
     rig.ctrl.stopPlay();
 
-    // Specifically verify *2223 distinguishes Mirror A..D, Cut, Orbit 3, Orbit 2 #1..3
+    // *2223's list: the four corners by their names, then the four sides, each between its two corners
+    // (until Thu 17 Dec 2026: Mirror A..D, Cut, Orbit 3, Orbit 2 #1..3)
     if (sig === '*2223') {
-      const labels = ways.map((w) => w.label);
-      for (const need of ['Mirror A', 'Mirror B', 'Mirror C', 'Mirror D', 'Cut', 'Orbit 3', 'Orbit 2 #1', 'Orbit 2 #2', 'Orbit 2 #3']) {
-        assert.ok(labels.includes(need), `*2223 includes "${need}" in [${labels.join(', ')}]`);
-      }
+      assert.deepEqual(ways.map((w) => w.id + ' ' + w.label), [
+        'orbit.2.0 ∗2₁', 'orbit.2.1 ∗2₂', 'orbit.2.2 ∗2₃', 'orbit.3 ∗3',
+        'mirror.0 ∗2₁–∗3', 'mirror.1 ∗2₁–∗2₂', 'mirror.2 ∗2₃–∗3', 'mirror.3 ∗2₂–∗2₃',
+      ]);
       const o3 = seenMotion.find((x) => x.id === 'orbit.3');
       const o20 = seenMotion.find((x) => x.id === 'orbit.2.0');
       const o21 = seenMotion.find((x) => x.id === 'orbit.2.1');
-      assert.ok(o3.orbit && o20.orbit && o21.orbit, '*2223 Orbit 3 and Orbit 2 #1/#2 all run in orbit mode');
+      assert.ok(o3.orbit && o20.orbit && o21.orbit, '*2223 ∗3, ∗2₁ and ∗2₂ all run in orbit mode');
       const distP = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      assert.ok(distP(o3.p, o20.p) > 0.05, 'Orbit 3 and Orbit 2 orbit distinct centers');
-      assert.ok(distP(o20.p, o21.p) > 0.05, 'Orbit 2 #1 and Orbit 2 #2 orbit distinct 2-fold centers');
+      assert.ok(distP(o3.p, o20.p) > 0.05, '∗3 and ∗2₁ orbit distinct centers');
+      assert.ok(distP(o20.p, o21.p) > 0.05, '∗2₁ and ∗2₂ orbit distinct 2-fold centers');
       const mA = seenMotion.find((x) => x.id === 'mirror.0');
       const mB = seenMotion.find((x) => x.id === 'mirror.1');
-      const cut = seenMotion.find((x) => x.id === 'cut');
-      assert.ok(!mA.orbit && !mB.orbit && !cut.orbit && mA.F && mB.F && cut.F, 'Mirror A, Mirror B, Cut run along geodesics');
-      assert.ok(Math.abs(mA.dirDeg - mB.dirDeg) > 5, `Mirror A (${mA.dirDeg}) and Mirror B (${mB.dirDeg}) have distinct directions`);
+      assert.ok(!mA.orbit && !mB.orbit && mA.F && mB.F, 'the sides ∗2₁–∗3 and ∗2₁–∗2₂ run along geodesics');
+      assert.ok(Math.abs(mA.dirDeg - mB.dirDeg) > 5, `∗2₁–∗3 (${mA.dirDeg}) and ∗2₁–∗2₂ (${mB.dirDeg}) have distinct directions`);
     }
   }
 
@@ -514,4 +554,204 @@ test('n-1216-095316 / n-1216-102009 / n-1216-110550: *2223, *642, 23*, 3333, 442
   const a1 = d1.tickPoints.map((p) => p.angle);
   assert.ok(a0.length > 0 && a0.some((v, i) => Math.abs(v - a1[i]) > 1), '442 tickPoints angles update continuously');
   r442.ctrl.stopPlay();
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// One name for a generator, wherever it is chosen (p-1921d119-1217-1148). His words, typed Thu 17 Dec 2026: "I kind of
+// like the generators chosen in the Fenchel–Nielsen. When I'm selecting where to center or what to orbit around, I
+// should use the same names everywhere, similar names and similar styles when showing."
+//
+// The class: every surface the page shows, in the three geometries, with every kind of feature. A frieze and a rosette
+// are in it too: Play follows no generator of theirs but along the strip and round the middle, and their places still
+// light their generators in Reload's list.
+const NAMED = [
+  // the hyperbolic plane
+  '*642', '*2223', '23*', '3333', '237', '2223', '23i', '*238', '*23i', '*33i', 'o22', 'o33', 'oo', 'of', 'off', '222f', 'ff', '23x', 'o*',
+  '2*23', '2*34', '*2*3', '2f*', 'ii*', '**x', 'o*23',
+  // the plane: the wallpapers, the friezes, the rosettes
+  '2222', '442', '632', '333', '*632', '*442', '*333', '*2222', '2*22', '4*2', '22*', '**', '*x', '22x', 'xx', 'o',
+  'ii', '22i', '2*i', '*22i', '*ii', 'ix', '5.', '*3.',
+  // the sphere
+  '532', '432', '332', '33', '222', '*532', '*432', '*332', '*22', '*33', '3*2', '2*3', '3*', '*', 'x', '3x',
+];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const strip = (m) => !!(m.st && (m.st.frieze || m.st.rosette));
+
+test('p-1921d119-1217-1148: Play\'s list, Reload\'s places and Time + Color\'s generators give a generator one name and one mark', () => {
+  for (const sig of NAMED) {
+    const rig = makeRig(sig, {});
+    const m = rig.m, ways = rig.ctrl.pathWays(), places = namedPlaces(m);
+    const d = baseFluidDomain(m), grp = tcGroup(d), sets = tcGenSets(d);
+    const namer = createGenNamer(m, d, grp.p0);
+    // a generator of Time + Color that has a feature's name is a way of Play's list by that name, drawn the same
+    // (a frieze's and a rosette's are not Play's to follow, nor is a round surface's crosscap)
+    (sets && sets.length ? sets : [grp.std]).forEach((set, si) => {
+      for (const n of namesOf(namer, set)) {
+        if (!n.ends.length) continue;
+        const w = ways.find((x) => x.label === n.label);
+        if (!w) { assert.ok(strip(m) || (m.kind === 'S' && n.kind === 'glide'), `${sig} set ${si}: "${n.label}" of Time + Color is a way of Play's list [${ways.map((x) => x.label).join(', ')}]`); continue; }
+        assert.ok(same(w.name.icon, n.icon), `${sig}: "${n.label}" has one mark in Play's list and in Time + Color`);
+        assert.ok(same(w.name.parts, n.parts), `${sig}: "${n.label}" is written the same in Play's list and in Time + Color`);
+        assert.equal(w.name.kind, n.kind, `${sig}: "${n.label}" is one kind of generator in both`);
+      }
+    });
+    // a way that is one place's own has the place's name and the place's mark, as Reload's list draws it
+    for (const w of ways) {
+      const id = rig.ctrl.wayPlace(w.id);
+      if (id === null) continue;
+      const pl = places.find((x) => x.id === id);
+      assert.ok(pl, `${sig} ${w.id}: the place is one of Reload's list`);
+      assert.equal(w.label, pl.label, `${sig} ${w.id}: the way has its place's name`);
+      assert.ok(same(w.name.icon, placeIcon(pl)), `${sig} ${w.id}: and its mark`);
+      assert.deepEqual(w.name.parts, [{ text: pl.label, color: pl.color }], `${sig} ${w.id}: in its colour`);
+    }
+    // every point Reload can bring to the middle is a point Play can orbit, by one name (where Play follows generators)
+    if (!strip(m)) {
+      for (const pl of places) {
+        if (pl.kind !== 'cone' && pl.kind !== 'corner') continue;
+        const own = ways.filter((w) => rig.ctrl.wayPlace(w.id) === pl.id);
+        assert.equal(own.length, 1, `${sig}: the point ${pl.label} is one way of Play's list`);
+        assert.equal(own[0].kind, 'orbit');
+      }
+    }
+  }
+});
+
+// The page's own list of surfaces: the catalogue (principle 1: a gate takes its cases from the page's lists). The
+// table above says what each name is on 64 surfaces; this asks of all of them what must hold of any name.
+test('p-1921d119-1217-1148: on every surface of the catalogue, every choice of Play\'s list and of Reload\'s and every generator of Time + Color has a name of its own: a feature\'s, two features\', a ∗ or the word for its kind', () => {
+  // (a way of Play's that is no generator: a move of the view, and a cut's line by its card's number)
+  const WORD = /^(Mirror|Turn|Rotoreflection|Slide|Glide|Horocycle)( \d+)?$/, VIEW = /^(Spin|Left|Right|CW|CCW)$/, CUT = /^Cut( \d+)?$/;
+  const bare = (s) => s.replace(/[′″‴]+$/, ''), handle = (s) => s.replace(/[⁻⁺]$/, '');
+  let surfaces = 0, ways = 0, places = 0, gens = 0;
+  const noGroup = [];
+  for (const e of FAMOUS.entries) {
+    const sig = e.ascii, rig = makeRig(sig, {}), m = rig.m;
+    if (m.kind === 'B') continue;
+    surfaces++;
+    const pl = namedPlaces(m), plNames = pl.map((p) => p.label);
+    assert.equal(new Set(plNames).size, plNames.length, `${sig}: no two places of Reload's list have one name [${plNames.join(' ')}]`);
+    assert.ok(!plNames.some((l) => !l || /origin/i.test(l)), `${sig}: every place has a name, and none is "Origin"`);
+    const known = new Set([...plNames, ...plNames.map(handle)]);
+    const named = (l) => { const b = bare(l); return WORD.test(b) || /^∗[₀-₉]*$/.test(b) || b.split('–').every((p) => known.has(p)); };
+    const d = baseFluidDomain(m), grp = d ? tcGroup(d) : null;
+    if (!grp) noGroup.push(sig);
+    for (const p of pl) {
+      const M = rig.ctrl.placeMatrix(p.id);
+      if (grp) assert.ok(Array.isArray(M) && M.length === 9 && M.every(Number.isFinite), `${sig}: the place ${p.label} has a generator to light`);
+      else assert.equal(M, null, `${sig}: with no group to draw a generator in, the place ${p.label} lights none (and throws nothing)`);
+      places++;
+    }
+    const list = rig.ctrl.pathWays(), wl = list.map((w) => w.label);
+    assert.equal(new Set(wl).size, wl.length, `${sig}: no two ways of Play's list have one name [${wl.join(' | ')}]`);
+    for (const w of list) {
+      assert.ok(w.label && !/auto/i.test(w.label), `${sig} ${w.id}: a way has a name, and none is "Auto"`);
+      assert.ok(VIEW.test(w.label) || CUT.test(w.label) || named(w.label), `${sig} ${w.id}: "${w.label}" is a feature's name, two of them, a ∗ or the word for its kind [${plNames.join(' ')}]`);
+      const id = rig.ctrl.wayPlace(w.id);
+      if (id !== null) assert.equal(w.label, (pl.find((x) => x.id === id) || {}).label, `${sig} ${w.id}: a way that is a place's own has the place's name`);
+      ways++;
+    }
+    if (!grp) continue;
+    const sets = tcGenSets(d), namer = createGenNamer(m, d, grp.p0);
+    (sets && sets.length ? sets : [grp.std]).forEach((set, si) => {
+      const labs = namesOf(namer, set).map((n) => n.label);
+      assert.equal(new Set(labs).size, labs.length, `${sig} set ${si}: no two generators of Time + Color have one name [${labs.join(' | ')}]`);
+      for (const l of labs) { assert.ok(l && named(l), `${sig} set ${si}: "${l}" is a feature's name, two of them, a ∗ or the word for its kind [${plNames.join(' ')}]`); gens++; }
+    });
+  }
+  // (two rosettes have more mirrors than the fluid's piece holds, so the page has no domain to draw a generator in:
+  //  their one place still comes to the middle, and lights nothing. A surface added to them fails here.)
+  assert.deepEqual(noGroup, ['*7.', '*8.'], 'the surfaces with no group to draw a generator in');
+  assert.ok(surfaces >= 140 && ways > 500 && places > 400 && gens > 400, `the sweep: ${surfaces} surfaces, ${ways} ways, ${places} places, ${gens} generators`);
+});
+
+test('n-1216-160750: every place of Reload\'s list has a generator to light, of the place\'s own kind', () => {
+  const WANT = { cone: ['turn'], corner: ['turn'], cusp: ['limit'], 'ideal-corner': ['limit'], mirror: ['mirror'], crown: ['mirror'], cross: ['glide', 'slide', 'roto'], port: ['slide'], funnel: ['slide'], halfFunnel: ['slide'] };
+  let n = 0;
+  for (const sig of NAMED) {
+    const rig = makeRig(sig, {});
+    const m = rig.m;
+    for (const pl of namedPlaces(m)) {
+      const M = rig.ctrl.placeMatrix(pl.id);
+      assert.ok(Array.isArray(M) && M.length === 9 && M.every(Number.isFinite), `${sig}: the place ${pl.label} has a generator to light`);
+      const what = describeIso(m.kind, M);
+      assert.ok(WANT[pl.kind].includes(what.type), `${sig}: the generator of ${pl.label} (a ${pl.kind}) is a ${WANT[pl.kind].join(' or ')}, got ${what.type}`);
+      if (what.type === 'turn' && Number.isFinite(pl.order)) assert.equal(what.order, pl.order, `${sig}: the turn about ${pl.label} is of its order`);
+      n++;
+    }
+    assert.equal(rig.ctrl.placeMatrix('no-such-place'), null);
+    assert.equal(rig.ctrl.placeMatrix(null), null);
+  }
+  assert.ok(n > 150, `the sweep went over ${n} places`);
+});
+
+test('n-1216-130334: the generator Play follows has a place to be centred on: its own place of Reload\'s list, or the foot of the middle on its line', () => {
+  let byPlace = 0, byLine = 0, none = 0;
+  for (const sig of NAMED) {
+    const rig = makeRig(sig, {});
+    const m = rig.m, places = namedPlaces(m);
+    for (const w of rig.ctrl.pathWays()) {
+      const id = rig.ctrl.wayPlace(w.id);
+      if (id !== null) {
+        // (the page centres it as it centres the place: centre-pop.js's findSpecialTarget)
+        const pl = places.find((x) => x.id === id);
+        const target = findSpecialTarget(m, pl, scene(m, 8, { cache: false }));
+        assert.ok(target && target.kind === m.kind, `${sig} ${w.id}: the place ${pl.label} is found in the picture`);
+        byPlace++;
+        continue;
+      }
+      const t = rig.ctrl.wayTarget(w.id);
+      if (!t) {
+        // a slide of the plane and a spin have no place of their own; a strip's two ways and a rosette's are the view's
+        assert.ok(['handle', 'handle.0', 'handle.1', 'spin', 'cw', 'ccw', 'horo'].includes(w.id), `${sig} ${w.id} ("${w.label}"): a generator with a line or a point has a place to be centred on`);
+        none++;
+        continue;
+      }
+      assert.equal(t.kind, m.kind);
+      assert.ok(t.p.every(Number.isFinite), `${sig} ${w.id}: a finite point`);
+      if (m.kind === 'H') {
+        assert.ok(Math.abs(t.p[2] * t.p[2] - t.p[0] * t.p[0] - t.p[1] * t.p[1] - 1) < 1e-9, `${sig} ${w.id}: a point of the plane`);
+        assert.ok(t.S && t.S.length === 9 && t.S.every(Number.isFinite), `${sig} ${w.id}: with the slide that brings it to the middle`);
+        // moved there, the generator is under the middle: its place is now the middle itself
+        shift(m, t.S);
+        const again = rig.ctrl.wayTarget(w.id);
+        assert.ok(again && Math.acosh(Math.max(1, again.p[2])) < 1e-5, `${sig} ${w.id}: after the move the generator is at the middle (${again && again.p})`);
+        shift(m, inv(t.S));
+      } else if (m.kind === 'S') {
+        assert.ok(Math.abs(Math.hypot(t.p[0], t.p[1], t.p[2]) - 1) < 1e-9 && t.p[2] >= -1e-9, `${sig} ${w.id}: a point of the near side of the sphere`);
+      }
+      byLine++;
+    }
+    // a path that is no generator of the list has no place: a direction of the dial, the page's own path
+    assert.equal(rig.ctrl.wayPlace(90), null);
+    assert.equal(rig.ctrl.wayPlace(null), null);
+    assert.equal(rig.ctrl.wayTarget(null), null);
+  }
+  assert.ok(byPlace > 100 && byLine > 40, `ways centred by their place: ${byPlace}; by their line: ${byLine}; with none: ${none}`);
+  // *238's 8-fold corner is at the middle of the home view: the turn's centre came out a hair under the sheet, and was refused
+  const r = makeRig('*238', {});
+  assert.equal(r.ctrl.wayPlace('orbit.8'), 'k2');
+  // an address's "orbit.3" on a surface with four 3-fold points is the first of them, as Play takes it
+  assert.equal(makeRig('3333', {}).ctrl.wayPlace('orbit.3'), makeRig('3333', {}).ctrl.wayPlace('orbit.3.0'));
+});
+
+test('p-1921d119-1217-1148: Play\'s frames do not pay for the names: the list is named when the dialog asks for it', () => {
+  const rig = makeRig('*642', {});
+  // a frame of Play reads the ways' matrices and never the names
+  rig.ctrl.setPath({ rate: 2, dir: 'orbit.4' }, true);
+  assert.equal(rig.ctrl.goOn(true), true);
+  let t = 0;
+  for (let i = 0; i < 20; i++) { t += 16.67; assert.equal(rig.ctrl.stepPlay(t, 16.67), true); }
+  assert.ok(Array.isArray(rig.ctrl.wayMatrix('mirror.0')), 'a way is found without the list being asked for');
+  // then the dialog opens: the same ways, by the same ids, now with names
+  const ways = rig.ctrl.pathWays();
+  assert.deepEqual(ways.map((w) => w.id), ['orbit.6', 'orbit.4', 'orbit.2', 'mirror.0', 'mirror.1', 'mirror.2']);
+  assert.deepEqual(ways.map((w) => w.label), ['∗6', '∗4', '∗2', '∗6–∗4', '∗6–∗2', '∗4–∗2']);
+  assert.deepEqual(ways[3].name.ends, ['k0', 'k1']);
+  assert.equal(ways[3].name.icon.shape, 'mirror');
+  assert.equal(ways[3].name.icon.colors.length, 2, 'a side between two corners is drawn in both their colours');
+  rig.ctrl.stopPlay();
+  // the list is the caller's own copy: changing it changes no later answer
+  ways.length = 0;
+  assert.equal(rig.ctrl.pathWays().length, 6);
 });

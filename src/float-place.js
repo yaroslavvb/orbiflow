@@ -1,8 +1,9 @@
 // float-place.js — where a thing that floats over the page stands: inside the window, and over no key; and the drawer
 // that a list is on a phone, where it stands in the page under the bar.
 //
-// Three things float that no stylesheet can place, because what is free depends on what is up: the few words a gray key
-// says (page-ui-input.js keyNote), Play's card (path-pop.js) and the card of Time + Color (tc-ui.js). On the iPad the
+// Four things float that no stylesheet can place, because what is free depends on what is up: the few words a gray key
+// says (page-ui-input.js keyNote), Play's card (path-pop.js), the card of Time + Color (tc-ui.js), and Reload's list of
+// places (centre-pop.js), which is a menu at its key (menuSpot) and no card. On the iPad the
 // words of the gray scissors stood on the catalogue's key, on the phone on Unfold's, and Time + Color's card covered the
 // five keys of the bar while the room under them was empty. The rule for all of them is here, in rectangles alone
 // ({ l, t, r, b }, pixels of the window), so that it can be tried without a browser (test/float-place.test.js).
@@ -89,6 +90,30 @@ export function placeUnderBar(card, { key = null } = {}) {
   if (row) places.push({ left: right, top: box(row).b + 8 }, { left: win.l, top: box(row).b + 8 });
   if (!places.length) places.push({ left: right, top: win.t });
   return cardSpot({ w, h, win, keys: keysInSight(doc, { skip: card }), places });
+}
+
+/**
+ * A menu at its key: a short list that goes as soon as one of its lines is chosen (Reload's places, centre-pop.js). It
+ * opens right under the key that was held, whatever else is up, and over what is there, as a menu does; over the key
+ * where under it there is no room for `least` pixels of it and over it there is more. key: the key held; w, h: the
+ * menu's width and the height it would have; win: the window. Returns { left, top, room }, room being how tall it may
+ * be there.
+ * (His note of Thu 17 Dec 2026, 11:05, from the Pixel 10: "the long-press on the reload button, the menu shows up at a
+ * weird place". It was placed as a card is, over no key: with Play's card open it stood under the picture, the whole
+ * screen away from its key; with the phone on its side, under the keys' second row, or left of the cut cards.)
+ */
+export function menuSpot({ key, w, h, win, gap = 8, least = 132 }) {
+  const left = held((key.l + key.r - w) / 2, win.l + gap, Math.max(win.l + gap, win.r - gap - w));
+  const under = Math.max(0, win.b - gap - (key.b + gap)), over = Math.max(0, key.t - gap - (win.t + gap));
+  if (under >= Math.min(h, least) || under >= over) return { left, top: key.b + gap, room: under };
+  const tall = Math.min(h, over);
+  return { left, top: key.t - gap - tall, room: over };
+}
+
+/** Where the menu of a key opens (menuSpot), measured as placeUnderBar measures a card. Returns { left, top, room }. */
+export function placeAtKey(menu, key) {
+  const doc = menu.ownerDocument, b = key.getBoundingClientRect();
+  return menuSpot({ key: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: menu.offsetWidth, h: menu.scrollHeight + 2, win: roomOf(doc) });
 }
 
 const barListeners = new Set();

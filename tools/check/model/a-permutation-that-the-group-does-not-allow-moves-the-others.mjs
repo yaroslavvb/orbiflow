@@ -23,6 +23,9 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     await settled(P);
     const card = () => P.evaluate(() => ({ ...window.orbiflow.tcCard(), text: window.orbiflow.tc().text, index: window.orbiflow.tc().index }));
     const perms = (c) => (c.gens || []).map((x) => x.perm).join(' ');
+    // (the card says who followed by the generator's name, the one its row has: a cone point's for a half turn, two
+    //  corners' for a mirror along a side, since Thu 17 Dec 2026; the letters a, b, c before)
+    const nameOf = (c, i) => ((c.gens || [])[i] || {}).label || '';
     const stripVals = (gen) => P.evaluate((g) => [...document.querySelectorAll(`.tc-perm-strip[data-gen="${g}"] .tc-pchip`)].map((b) => ({ val: b.dataset.val, text: b.textContent.trim(), dots: b.querySelectorAll('.tc-pdot').length, on: b.getAttribute('aria-checked') === 'true' })), gen);
     await P.evaluate(() => window.orbiflow.tcCard('color')); await waitFrames(P, 6);
     await P.check('#tc-generic'); await waitFrames(P, 8);
@@ -34,7 +37,7 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     ok(c0.generic && c0.n === 3 && perms(c0) === 'e e' && c0.gens.length === 2
         && s0.length === 4 && !s0.some((x) => x.val === '1.2.0') && s1.length === 6 && s1.some((x) => x.val === '1.2.0')
         && [...s0, ...s1].every((x) => !/\d/.test(x.text) && (x.val === '0.1.2' ? x.text === 'e' : x.dots >= 2))
-        && perms(c1) === '(1 2) (1 2 3)' && !c1.draft && /^a follows, to fit the group/.test(c1.note) && /^p3\./.test(c1.text),
+        && perms(c1) === '(1 2) (1 2 3)' && !c1.draft && /^[PQ]2$/.test(nameOf(c1, 0)) && c1.note.startsWith(nameOf(c1, 0) + ' follows, to fit the group') && /^p3\./.test(c1.text),
       '22× with three colours, any permutation: each generator shows a compact colour-cycle strip of valid permutations with no numbers; the half turn excludes impossible 3-cycles upfront (4 valid), the glide offers all 6, and clicking (1 2 3) on the glide moves the half turn along by one swap onto the picture at once',
       `(${perms(c0)}; a strip ${s0.length}, b strip ${s1.length}; after b=(1 2 3): ${perms(c1)}, "${c1.note}", on the picture ${c1.text})`);
     await xc.close();
@@ -50,7 +53,7 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     // (the card's line says who followed for a moment, and then clears cleanly — no Index footer line since Mon 14 Dec, 21:11)
     await D.waitForFunction(() => (document.getElementById('tc-note') || {}).textContent === '', null, { timeout: 8000 }).catch(() => null);
     const d2 = await cardD();
-    ok(perms(d1) === '(2 3) e (2 3)' && !d1.draft && /^c follows, to fit the group/.test(d1.note) && d1.text === 'p3.021.012.021' && d2.index === 2 && d2.note === '',
+    ok(perms(d1) === '(2 3) e (2 3)' && !d1.draft && /^∗\d–∗\d$/.test(nameOf(d1, 2)) && d1.note.startsWith(nameOf(d1, 2) + ' follows, to fit the group') && d1.text === 'p3.021.012.021' && d2.index === 2 && d2.note === '',
       '∗632 with three colours: clicking the (2 3) colour-cycle chip on mirror a moves mirror c to the same swap, the simplest coloring that fits (two kinds of copy, where a swap of two others would make six)', `(${perms(d1)}, "${d1.note}", ${d1.text}; then "${d2.note}", index ${d2.index})`);
     await D.uncheck('#tc-generic'); await waitFrames(D, 6);
     const offsets = await cardD();

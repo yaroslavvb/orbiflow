@@ -13,6 +13,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { fracText, genLabel, setLabel, genDiagramSvg, setDiagramHtml, parseCycles, tcSummary, inkCss } from '../src/tc-ui.js';
+import { createGenNamer, namesOf } from '../src/gen-names.js';
+import { genIconHtml, genChipHtml } from '../src/gen-chip.js';
 import { tcGenShapes, motionSteps } from '../src/tc-over.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { tcClear } from '../src/tc-store.js';
@@ -270,7 +272,54 @@ test('n-1213-100718: generator-set selector renders compact SVG diagrams on one 
   }
 
   // Selector markup keeps full description in aria-label/title while CSS enforces one non-wrapping line
-  assert.match(src, /aria-label="\$\{esc\(text\)\}"[\s\S]*?\$\{setDiagramHtml\(s\)\}/);
+  // (each glyph is the mark of the generator's own row since Thu 17 Dec 2026: the set's names go with it)
+  assert.match(src, /aria-label="\$\{esc\(text\)\}"[\s\S]*?\$\{setDiagramHtml\(s, v\.setNames && v\.setNames\[i\]\)\}/);
   assert.match(css, /\.tc-sets \.tc-chips \{ flex-wrap: nowrap; align-items: center; \}/);
   assert.match(css, /\.tc-setchip \{ flex: 0 1 auto; padding: 0 8px; white-space: nowrap; \}/);
+});
+
+// His note of Wed 16 Dec 2026, 13:59, of the icons that list a set's generators: "the mirror icon is kind of ugly ...
+// Can you get rid of the angular marks? ... Vertical mirror icon is fine. Just like the vertical bar. And the
+// translation generator is good as well." (n-1216-135900)
+test('n-1216-135900: the mirror\'s icon is the upright bar alone, and the translation\'s is as it was', () => {
+  const mirror = genDiagramSvg({ type: 'mirror' });
+  assert.deepEqual(mirror.match(/<path[^>]*>/g), ['<path d="M10 2.5v15" stroke-width="2"/>'], 'one stroke: the bar, top to bottom, with no angle beside it');
+  assert.doesNotMatch(mirror, /<circle|<text|<polyline|<line/);
+  assert.match(genDiagramSvg({ type: 'slide' }), /<path d="M3 10h13\.8M12\.2 5\.8 16\.8 10l-4\.6 4\.2" stroke-width="1\.75"\/>/, 'the translation\'s arrow is untouched');
+  // the chip's mirror (gen-chip.js) is a bar too: one stroke, or two halves in the colours of a side's two corners
+  const bar = genIconHtml({ shape: 'mirror', colors: [] });
+  assert.deepEqual(bar.match(/<path[^>]*>/g).map((x) => (x.match(/ d="([^"]*)"/) || [])[1]), ['M0 -6.2V6.2']);
+  const side = genIconHtml({ shape: 'mirror', colors: ['#e6194b', '#3cb44b'] });
+  assert.deepEqual(side.match(/<path[^>]*>/g).map((x) => (x.match(/ d="([^"]*)"/) || [])[1]), ['M0 -6.2V0', 'M0 0V6.2'], 'a side between two corners: the same bar, in two halves');
+  assert.ok(side.includes('stroke="#e6194b"') && side.includes('stroke="#3cb44b"'));
+});
+
+// p-1921d119-1217-1148: a row of the card says its generator as Play's list and Reload's do, by the chip of its
+// Fenchel–Nielsen name; the set selector's glyphs are the rows' own marks; n-1216-142339: Clear unticks "Any permutation".
+test('p-1921d119-1217-1148 / n-1216-142339: the card names a generator by its chip, the selector draws the rows\' marks, and Clear puts the box of permutations down', () => {
+  const src = read('src/tc-ui.js'), css = read('src/page.css');
+  // a set's glyphs with the generators' names: one for each generator, each the mark of that generator's chip
+  for (const sig of ['*642', '*2223', '23*', '3333', '2223', '*632', '4*2', 'o', 'xx', '*532', '332', '3*2']) {
+    tcClear();
+    const m = makeModel(sig), base = baseFluidDomain(m), grp = tcGroup(base), sets = tcGenSets(base);
+    const namer = createGenNamer(m, base, grp.p0);
+    for (const set of sets) {
+      const names = namesOf(namer, set), diag = setDiagramHtml(set, names);
+      assert.equal((diag.match(/<svg class="tc-gdiag"/g) || []).length, set.length, `${sig} (${setLabel(set)}): one glyph for each generator`);
+      names.forEach((n) => assert.ok(diag.includes(genIconHtml(n.icon, 'tc-gdiag')), `${sig}: the glyph of ${n.label} is the mark of its row's chip`));
+      // and the row's chip itself: the mark, then the name, each part in its feature's colour
+      for (const n of names) {
+        const chip = genChipHtml(n);
+        assert.ok(chip.startsWith('<span class="gen-chip">') && chip.includes(genIconHtml(n.icon)) && chip.includes('<span class="gen-name">'), `${sig} ${n.label}: a chip`);
+        assert.equal(chip.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), n.label, `${sig}: the chip reads "${n.label}"`);
+      }
+    }
+  }
+  // the row: the chip where the letter was, the kind beside it; what the checks read of a generator is as it was, with the name added
+  assert.match(src, /<span class="tc-name" title="\$\{esc\(name \+ ': ' \+ genLabel\(g\.what\)\)\}">\$\{genChipHtml\(nm\)\}<\/span><span class="tc-what">\$\{esc\(lab\)\}<\/span>/);
+  assert.match(src, /gens: view\.gens\.map\(\(g, i\) => \(\{ name: nameOf\(g, view\.set\), label: shown\(view, i\)\.label, what: genLabel\(g\.what\),/);
+  assert.doesNotMatch(css, /\.tc-name \{[^}]*background/, 'no badge behind the name: the chip is the mark and the name');
+  assert.match(css, /\.gen-name \{[^}]*font-weight: 700;/, 'the name is bold, as the cut cards write a feature\'s');
+  // Clear: with "Any permutation" on, the colouring is put down and the box with it, where the surface takes offsets
+  assert.match(src, /else if \(v\.a\.generic && v\.turn\) put\(\{ n: countOpen\(v\.rows, v\.k, v\.n\) \? v\.n : v\.turn, col: new Array\(v\.k\)\.fill\(0\), generic: false, perms: \[\] \}\);/);
 });

@@ -21,6 +21,8 @@ import { tcSigOf } from './fluid-domain.js';
 import { sigText } from './model.js';
 import { tcInk } from './jets.js';
 import { outsideOf, placeUnderBar, watchBar } from './float-place.js';
+import { createGenNamer, namesOf, wordName } from './gen-names.js';
+import { genChipHtml, genIconHtml } from './gen-chip.js';
 
 const COLOR_COUNTS = [2, 3, 4, 5, 6, 7, 8], TIME_PARTS = [2, 3, 4, 5, 6, 8, 12];
 const PART_WORDS = { 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' };
@@ -61,7 +63,8 @@ export function setLabel(gens) {
 export function genDiagramSvg(what) {
   const head = '<svg class="tc-gdiag" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">';
   if (what.type === 'mirror') {
-    return head + '<path d="M10 2.5v15" stroke-width="2"/><path d="M4.6 7 7.2 10 4.6 13M15.4 7 12.8 10 15.4 13" stroke-width="1.5"/></svg>';
+    // (the upright bar alone: his note of Wed 16 Dec 2026, 13:59. Until then an angle stood at each side of it.)
+    return head + '<path d="M10 2.5v15" stroke-width="2"/></svg>';
   }
   if (what.type === 'turn' || what.type === 'limit') {
     const label = what.type === 'limit' ? '∞' : (what.order ? String(what.order) : '');
@@ -99,9 +102,12 @@ export function genDiagramSvg(what) {
   return head + `<text x="10" y="10.4" text-anchor="middle" dominant-baseline="central" fill="currentColor" stroke="none" font-size="8.5" font-weight="700">${esc(what.type.slice(0, 2))}</text></svg>`;
 }
 
-/** Compact symbolic diagram for a set of generators: one diagram glyph per generator in the set. */
-export function setDiagramHtml(gens) {
-  return `<span class="tc-setdiag" aria-hidden="true">${gens.map((g) => genDiagramSvg(g.what)).join('')}</span>`;
+/**
+ * Compact symbolic diagram for a set of generators: one glyph per generator in the set. With the generators' names
+ * (gen-names.js) each glyph is the mark of the generator's own chip, so that a set reads as the rows under it do.
+ */
+export function setDiagramHtml(gens, names = null) {
+  return `<span class="tc-setdiag" aria-hidden="true">${gens.map((g, i) => (names && names[i] && names[i].icon ? genIconHtml(names[i].icon, 'tc-gdiag') : genDiagramSvg(g.what))).join('')}</span>`;
 }
 
 /**
@@ -248,6 +254,26 @@ export function createTcDialog(deps) {
   let opening = { sig: '', of: null };           // (openingOf, kept by the surface)
   let whyNot = '', whyTimer = 0;   // (what a press on a gray count was told, for the moment the card's line says it)
 
+  // The names of the generators that are up (gen-names.js): each the Fenchel–Nielsen name of the feature it belongs
+  // to, as Play's list and Reload's say it (his word of Thu 17 Dec 2026: "I should use the same names everywhere").
+  // Until then a row said a letter and a word, "b, 3-fold rotation". Found once for a piece and a set: the namer asks
+  // the picture's scene which feature each generator keeps in place.
+  // (every set of the piece is named in the one pass that makes the namer: it tells the generators by the picture as
+  //  it stands then, and the picture moves)
+  let nameMemo = { base: null, sets: [] };
+  function namesFor(m, base, grp, sets) {
+    if (nameMemo.base === base && nameMemo.sets.length === sets.length) return nameMemo.sets;
+    let namer = null;
+    try { namer = createGenNamer(m, base, grp ? grp.p0 : null); } catch { namer = null; }
+    const named = sets.map((gens) => {
+      let names = null;
+      try { names = namer ? namesOf(namer, gens) : null; } catch { names = null; }
+      return names || gens.map((g) => wordName(g.what.type, 0, g.what.order));
+    });
+    nameMemo = { base, sets: named };
+    return named;
+  }
+
   const mine = () => { const a = tcGet(), m = deps.getModel(); return m && a.sig && a.sig === tcSigOf(m) ? a : tcFresh(); };
   /** The print that is up draws an assignment with no fluid (the Clocks): nothing of the fluid's limits applies. */
   const noFluid = () => typeof deps.noFluid === 'function' && !!deps.noFluid();
@@ -272,7 +298,8 @@ export function createTcDialog(deps) {
     if (opening.sig !== sig) opening = { sig, of: openingOf(rows, k, sets.some((s) => s.length < 2)) };
     const o = opening.of;
     // (the count the card shows where none is chosen yet: the least that gives some generator an offset to take)
-    return { sig, base, grp, sets, set, gens, rows, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
+    const setNames = namesFor(m, base, grp, sets);
+    return { sig, base, grp, sets, set, gens, names: setNames[set] || [], setNames, rows, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
   }
 
   /** Put an assignment on (the fields given replace this surface's). */
@@ -293,8 +320,10 @@ export function createTcDialog(deps) {
     soon = [setTimeout(() => render(), 140), setTimeout(() => render(), 420)];
   }
 
-  /** The names of a set's generators: the standard ones a, b, c; a smaller set's by their words in those. */
+  /** A generator's letters: the standard ones a, b, c; a smaller set's by their words in those. (What the card shows is its name: `shown`.) */
   const nameOf = (g, set) => (set ? wordText(g.word).replace(/ /g, '') : g.name);
+  /** The name the card shows for generator `i` of the view `v`: gen-names.js's ({ label, icon, ends }). */
+  const shown = (v, i) => (v.names && v.names[i]) || wordName(v.gens[i].what.type, 0, v.gens[i].what.order);
 
   /** `none(v)`: the value has nothing to set on this surface, and why, in a few words. Its chip is gray and chooses
    *  nothing, and a press on it is told why (so it is `aria-disabled`, which still hears a press, and not `disabled`,
@@ -355,14 +384,16 @@ export function createTcDialog(deps) {
       h += `<div class="tc-row tc-sets"><span class="tc-lab" id="tc-sets-lab">Generators</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-sets-lab">`
         + v.sets.map((s, i) => {
           const text = setLabel(s);
-          return `<button type="button" class="tc-chip tc-setchip" role="radio" aria-checked="${i === v.set}" tabindex="${i === v.set ? 0 : -1}" data-act="set" data-val="${i}"${dis ? ' disabled' : ''} aria-label="${esc(text)}" title="${esc(text + (i ? ' (minimal set)' : ' (standard set)'))}">${setDiagramHtml(s)}</button>`;
+          return `<button type="button" class="tc-chip tc-setchip" role="radio" aria-checked="${i === v.set}" tabindex="${i === v.set ? 0 : -1}" data-act="set" data-val="${i}"${dis ? ' disabled' : ''} aria-label="${esc(text)}" title="${esc(text + (i ? ' (minimal set)' : ' (standard set)'))}">${setDiagramHtml(s, v.setNames && v.setNames[i])}</button>`;
         }).join('')
         + `</span></div>`;
     }
     if (!bare) h += `<div class="tc-gens" role="group" aria-label="The generators">`;
     if (!bare) v.gens.forEach((g, i) => {
-      const name = nameOf(g, v.set), lab = genLabel(g.what);
-      const head = `<span class="tc-name">${esc(name)}</span><span class="tc-what">${esc(lab)}</span>`;
+      // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
+      //  it is in a word or three, on every row, as before: a hand and the checks find a row by it)
+      const nm = shown(v, i), name = nm.label, lab = genLabel(g.what);
+      const head = `<span class="tc-name" title="${esc(name + ': ' + genLabel(g.what))}">${genChipHtml(nm)}</span><span class="tc-what">${esc(lab)}</span>`;
       const cls = `tc-gen${i === pinned ? ' pinned' : ''}`;
       if (which === 'time') {
         const openVals = !dis ? offsetsOpen(v.rows, v.k, m, i) : [0], cur = a.m === m ? (a.time[i] || 0) % m : 0;
@@ -476,7 +507,7 @@ export function createTcDialog(deps) {
     else if (info.sig === v.sig && info.problem && !tcIsPlain(a)) { note = info.problem; tone = 'warn'; }
     else if (half) note = half.note;
     h += `<div class="tc-foot"><p class="tc-note${tone ? ' ' + tone : ''}" id="tc-note" role="status">${esc(note)}</p>`
-      + (bare ? '' : `<button type="button" class="tc-key" data-act="none"${plainHere && !waits ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time' : 'No coloring'}">Clear</button>`) + `</div>`;
+      + (bare ? '' : `<button type="button" class="tc-key" data-act="none"${plainHere && !waits && !(tab === 'color' && a.generic && v.turn) ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time' : 'No coloring'}">Clear</button>`) + `</div>`;
     pop.innerHTML = h;
     for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen]')) {
       const saved = stripScroll.get(s.dataset.gen);
@@ -538,6 +569,9 @@ export function createTcDialog(deps) {
     draft = null; mendedGens = []; keptPerms = null;
     if (!v || v.off) { tcClear(); if (deps.onChange) deps.onChange(); return; }
     if (which === 'time') put({ time: new Array(v.k).fill(0) });
+    // (the box of "Any permutation" is put down with the colouring: his note of Wed 16 Dec 2026, 14:23. It stays where
+    //  the surface takes no offset at all, 532: permutations are then all there is, and the box cannot be unticked)
+    else if (v.a.generic && v.turn) put({ n: countOpen(v.rows, v.k, v.n) ? v.n : v.turn, col: new Array(v.k).fill(0), generic: false, perms: [] });
     else put({ col: new Array(v.k).fill(0), generic: v.a.generic, perms: [] });
   }
   /** Another set of generators: the same map of the group, said in the other set's generators (nothing, if what is on does not fit). */
@@ -597,7 +631,7 @@ export function createTcDialog(deps) {
     const next = { ...a, n, m: v.m, generic: true, perms, col: new Array(v.k).fill(0), time: a.m === v.m ? pad(a.time, v.k) : new Array(v.k).fill(0) };
     const ck = tcCheck(v.base, v.set, tcImages(next, v.k), next.m);
     if (ck.ok) { draft = null; put({ n, generic: true, perms }); return; }
-    const fix = tcMend(v.base, v.set, tcImages(next, v.k), next.m, gen), name = (i) => nameOf(v.gens[i], v.set);
+    const fix = tcMend(v.base, v.set, tcImages(next, v.k), next.m, gen), name = (i) => shown(v, i).label;
     if (fix.ok) {
       draft = null;
       mendedGens = fix.changed.slice();
@@ -870,7 +904,7 @@ export function createTcDialog(deps) {
       const a = view.a;
       return {
         open: true, tab, sig: view.sig, set: view.set || 0, sets: view.sets.map(setLabel), off: view.off || '', n: view.n, m: view.m, generic: !!a.generic,
-        gens: view.gens.map((g, i) => ({ name: nameOf(g, view.set), what: genLabel(g.what), col: a.n === view.n ? (a.col[i] || 0) % a.n : 0, time: a.m === view.m ? (a.time[i] || 0) % a.m : 0, perm: a.generic ? permCycles(permOf(i)) : null })),
+        gens: view.gens.map((g, i) => ({ name: nameOf(g, view.set), label: shown(view, i).label, what: genLabel(g.what), col: a.n === view.n ? (a.col[i] || 0) % a.n : 0, time: a.m === view.m ? (a.time[i] || 0) % a.m : 0, perm: a.generic ? permCycles(permOf(i)) : null })),
         draft: draft ? draft.bad : '', note: (pop.querySelector('#tc-note') || {}).textContent || '', hover, pinned, armed: null,
       };
     },

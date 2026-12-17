@@ -36,6 +36,7 @@ export function dispatchUiNoop(control, sig = '', reason = 'noop') {
 }
 
 let sharedKeyNoteEl = null, sharedKeyNoteTimer = 0;
+/** A few words beside a key, for the two seconds they take to read: why a press did nothing (float-place.js, noteSpot). */
 function showKeyNote(btn, text, ms = 2200) {
   if (!btn || typeof document === 'undefined') return;
   if (!sharedKeyNoteEl || !sharedKeyNoteEl.isConnected) {
@@ -1415,21 +1416,31 @@ export function createPrintMenuUI(deps) {
   };
 }
 
-export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, closeOthers }) {
+/**
+ * Reload (#reset2). A press brings the picture home; with a generator chosen in Play's list, it brings that generator
+ * to the middle (`centreOnWay`, which says whether it did: his note of Wed 16 Dec 2026, 13:03). A long press or a right
+ * click opens the list of the surface's named places (centre-pop.js), and the one under a mouse or a Pencil has its
+ * generator lit over the picture (`lightPlace`).
+ */
+export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, centreOnWay = null, lightPlace = null, closeOthers }) {
   const key = $('reset2');
+  const canList = () => {
+    const m = getModel();
+    return !figureAlone() && !!m && m.kind !== 'B';
+  };
+  /** The surface has a place to list. One with none (the sphere 1, the strip ∞∞) has no list: a long press there is a press. */
+  const hasPlaces = () => canList() && specialPointsOf(getModel()).length > 0;
+  const home = () => { if (!(typeof centreOnWay === 'function' && centreOnWay())) centre(); };
   const centrePop = createCentrePop({
     pop: $('centre-pop'),
     key,
     points: () => specialPointsOf(getModel()),
-    canOpen: () => {
-      const m = getModel();
-      return !figureAlone() && !!m && m.kind !== 'B';
-    },
+    canOpen: canList,
     onSelect: (pt) => {
-      if (pt.kind === 'origin') centre();
-      else if (typeof centreOn === 'function') centreOn(pt);
+      if (typeof centreOn === 'function') centreOn(pt);
       else centre();
     },
+    onHover: (pt) => { if (typeof lightPlace === 'function') lightPlace(pt); },
     onOpen: closeOthers,
   });
   if (key) {
@@ -1463,7 +1474,8 @@ export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre
         if (!m || m.kind === 'B') return;
         heldOpen = true;
         if (key.dataset) key.dataset.centreHold = '1';
-        openMenu();
+        // (no place to list: the long press does what the press does, there and then, and is not a dead one)
+        if (hasPlaces()) openMenu(); else home();
       }, PATH.hold);
     });
     const letGo = (ev) => {
@@ -1482,19 +1494,22 @@ export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre
       const m = getModel();
       if (!m || m.kind === 'B') return;
       ev.preventDefault();
-      if (ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen') {
+      const byHold = ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen';
+      // (the hold's own timer may have answered already: one press, one answer)
+      const answered = heldOpen;
+      if (byHold) {
         heldOpen = true;
         if (key.dataset) key.dataset.centreHold = '1';
         if (!holding) clearHeldSoon();
       }
-      openMenu();
+      if (hasPlaces()) openMenu(); else if (!answered) home();
     });
     key.addEventListener('click', (ev) => {
       clearTimeout(clearHeldTimer);
       if (heldOpen || key.dataset?.centreHold === '1') { clearHeld(); ev.preventDefault(); return; }
       if (centrePop.isOpen()) centrePop.close(false);
       if (figureAlone()) resetFigure();
-      else centre();
+      else home();
     });
   }
   return { centrePop };

@@ -120,6 +120,7 @@ function makeFakeDom() {
     querySelectorAll: () => [],
     createElement: (tag) => makeEl(tag),
     createElementNS: (_ns, tag) => makeEl(tag),
+    createTextNode: (text) => ({ nodeType: 3, textContent: String(text), parentElement: null }),
     addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
     removeEventListener(type, fn) { const arr = listeners.get(type); if (arr) { const i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); } },
     dispatch(type, props = {}) {
@@ -183,10 +184,17 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
       setPath: (p) => { path = { ...path, ...p }; },
       can: () => ({ rate: true, reverse: true, dir: true }),
       ticks: () => [Math.round(angle), (Math.round(angle) + 180) % 360],
+      // (the list as play-controller.js gives it since Thu 17 Dec 2026: no key "Auto", and each way with the name of
+      //  its generator, gen-names.js: a side of ∗642 between two corners, and the turn about the third)
       ways: () => [
-        { id: null, label: 'Auto', title: 'Auto', kind: 'auto' },
-        { id: 'mirror.0', label: 'Mirror A', title: 'Mirror A', kind: 'line' },
-        { id: 'orbit.2', label: 'Orbit 2', title: 'Orbit 2', kind: 'orbit' },
+        {
+          id: 'mirror.0', label: '∗6–∗4', title: 'Slide along the mirror ∗6–∗4', kind: 'line',
+          name: { kind: 'mirror', label: '∗6–∗4', parts: [{ text: '∗6', color: '#e6194b' }, { text: '–', color: null }, { text: '∗4', color: '#3cb44b' }], icon: { shape: 'mirror', colors: ['#e6194b', '#3cb44b'] }, ends: ['k0', 'k1'] },
+        },
+        {
+          id: 'orbit.2', label: '∗2', title: 'Orbit the 2-fold point ∗2', kind: 'orbit',
+          name: { kind: 'turn', label: '∗2', parts: [{ text: '∗2', color: '#4363d8' }], icon: { shape: 'mark', order: 2, colors: ['#4363d8'] }, ends: ['k2'] },
+        },
       ],
       dialState: () => ({
         ticks: [Math.round(angle), (Math.round(angle) + 180) % 360],
@@ -231,15 +239,53 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
     assert.equal(dom.rate.value, '-0.5');
 
     // Hovering and keyboard focusing a way button emits onWayHover and clears on leave/blur
-    const mirrorBtn = dom.waysBox.children[1];
+    const mirrorBtn = dom.waysBox.children[0], orbitBtn = dom.waysBox.children[1];
     dom.waysBox.dispatch('pointerover', { target: mirrorBtn, pointerType: 'mouse', buttons: 0 });
     assert.equal(hoverLog.at(-1), 'mirror.0');
     dom.waysBox.dispatch('pointerleave', { target: dom.waysBox, pointerType: 'mouse' });
     assert.equal(hoverLog.at(-1), null);
+    // The Pencil's hover lights a way as the mouse's does (n-1216-161057), and a finger's touch lights none
+    dom.waysBox.dispatch('pointermove', { target: orbitBtn, pointerType: 'pen', buttons: 0 });
+    assert.equal(hoverLog.at(-1), 'orbit.2', 'a pen over a way lights it');
+    dom.waysBox.dispatch('pointerleave', { target: dom.waysBox, pointerType: 'pen' });
+    assert.equal(hoverLog.at(-1), null);
+    const before = hoverLog.length;
+    dom.waysBox.dispatch('pointerover', { target: orbitBtn, pointerType: 'touch', buttons: 0 });
+    assert.equal(hoverLog.length, before, 'a finger has no hover: nothing is lit and nothing is put out');
     dom.waysBox.dispatch('focusin', { target: mirrorBtn });
     assert.equal(hoverLog.at(-1), 'mirror.0');
     dom.waysBox.dispatch('focusout', { target: mirrorBtn, relatedTarget: dom.doc.body });
     assert.equal(hoverLog.at(-1), null);
+
+    // n-1217-115320: no key "Auto" (a way with no id); n-p-1921d119-1217-1148: each way is its generator's chip,
+    // the mark and the Fenchel–Nielsen name with each part in its feature's colour, and is read aloud by its title
+    assert.equal(dom.waysBox.children.length, 2, 'two ways, two keys: none for "Auto"');
+    assert.ok(dom.waysBox.children.every((b) => b.dataset.way !== ''), 'no key puts the path down by a name of its own');
+    const textOf = (n) => (n.children && n.children.length ? n.children.map(textOf).join('') : (n.textContent || ''));
+    const chipOf = (b) => b.children.find((c) => String(c.className).split(/\s+/).includes('gen-chip'));
+    for (const [b, label, title, colours] of [[mirrorBtn, '∗6–∗4', 'Slide along the mirror ∗6–∗4', ['#e6194b', null, '#3cb44b']], [orbitBtn, '∗2', 'Orbit the 2-fold point ∗2', ['#4363d8']]]) {
+      const chip = chipOf(b);
+      assert.ok(chip, `${label}: the key holds the chip`);
+      const ico = chip.children.find((c) => c.className === 'gen-ico'), nm = chip.children.find((c) => c.className === 'gen-name');
+      assert.ok(ico && nm, `${label}: a mark and a name`);
+      assert.equal(textOf(nm), label, `${label}: the name is the generator's`);
+      assert.deepEqual(nm.children.map((c) => (c.style && c.style.color) || null), colours, `${label}: each part in its feature's colour`);
+      assert.equal(b.getAttribute('aria-label'), title);
+      assert.equal(b.title, title);
+    }
+    // The key of the way that is on puts it down (the page's own path again); another way's key takes that way
+    assert.equal(path.dir, 'orbit.2');
+    assert.equal(orbitBtn.getAttribute('aria-pressed'), 'true');
+    dom.waysBox.dispatch('click', { target: orbitBtn });
+    assert.equal(path.dir, null, 'pressing the way that is on puts it down');
+    assert.ok(dom.waysBox.children.every((b) => b.getAttribute('aria-pressed') === 'false'), 'with the page\'s own path no key is pressed');
+    dom.waysBox.dispatch('click', { target: mirrorBtn });
+    assert.equal(path.dir, 'mirror.0');
+    assert.equal(mirrorBtn.getAttribute('aria-pressed'), 'true');
+    dom.waysBox.dispatch('click', { target: orbitBtn });
+    assert.equal(path.dir, 'orbit.2', 'a press on another way takes that way, and does not put the path down');
+    assert.equal(orbitBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(mirrorBtn.getAttribute('aria-pressed'), 'false');
 
     // Tooltip toggles on help hover/click
     assert.equal(dom.tipEl.hidden, true);

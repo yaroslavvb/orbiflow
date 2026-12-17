@@ -77,7 +77,7 @@ html.no-topline .fps-row { display: none; }
 .field-key:active { color: var(--accent); }
 /* Conway's cost in dollars beside the orbifold box (his notes of Mon 14 Dec 2026, 13:19 and 13:24): shown when room
    permits without crowding the signature or covering the field's centre; tucked away into #custom-in's title otherwise. */
-.field-cost { position: absolute; right: 39px; top: 50%; transform: translateY(-50%); padding: 2px 4px; border-radius: 5px; color: var(--muted); font-size: 12px; font-weight: 550; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; cursor: default; -webkit-user-select: none; user-select: none; }
+.field-cost { position: absolute; right: 39px; top: 50%; transform: translateY(-50%); padding: 2px 4px; border-radius: 5px; color: var(--faint); font-size: 12px; font-weight: 450; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; cursor: default; -webkit-user-select: none; user-select: none; }
 .custom-in { width: 100%; height: var(--key, 36px); padding: 0 42px 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); font-size: 15px; }
 .custom-field[data-cost="1"] .custom-in { padding-right: var(--cost-pad, 84px); }
 .custom-in::placeholder { color: var(--faint); }
@@ -441,6 +441,9 @@ html.no-topline .fps-row { display: none; }
 .bar-key.go-on .ic-go { position: absolute; will-change: opacity; pointer-events: none; }
 .bar-key.go-on .go-play, .bar-key.go-on[aria-pressed="true"] .go-stop { opacity: 1; }
 .bar-key.go-on .go-stop, .bar-key.go-on[aria-pressed="true"] .go-play { opacity: 0.001; }
+/* (his note of Thu 17 Dec 2026, 11:48: the key at the top is movement, an arrow with its wake, and no triangle: play and
+   pause are the animation's own key, in the picture. While the pattern slides the same arrow is lit.) */
+.bar-key.go-on .go-stop { color: var(--accent); }
 .ctrl-bar[data-dec="1"] .bar-key.go-on, .ctrl-bar[data-kind="B"] .bar-key.go-on { visibility: hidden; }
 .chart-store { display: none !important; }
 .chart-cycle .ic-chart { display: none; }
@@ -1206,6 +1209,12 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .path-pop :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .path-row input[type="range"]:focus-visible { outline-offset: -2px; border-radius: 999px; }
 
+/* The one chip a generator is drawn as (gen-chip.js): in Play's list, in Reload's, in a row of Time + Color. The mark
+   in the feature's colour, the name as the cut cards say a feature's (.feat): bold, in that colour. */
+.gen-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.gen-ico { flex: none; display: block; width: 16px; height: 16px; color: var(--muted); }
+.gen-name { min-width: 0; font-weight: 700; letter-spacing: 0.01em; }
+
 /* Special-points menu on Reload (#reset2, centre-pop.js) */
 .centre-pop { position: fixed; z-index: 41; box-sizing: border-box; min-width: 156px; max-width: min(260px, calc(100vw - 16px)); max-height: min(360px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--hairline); border-radius: 11px; background: var(--ground); color: var(--ink); box-shadow: 0 10px 32px rgba(0,0,0,0.22); font-size: 14.5px; }
 .centre-list { display: flex; flex-direction: column; gap: 2px; }
@@ -1213,8 +1222,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 @media (hover: hover) { .centre-opt:hover { background: var(--card); } }
 .centre-opt:active { background: var(--card); }
 @media (pointer: coarse) { .centre-opt { min-height: 44px; font-size: 15.5px; } }
-.centre-ico { flex: none; display: block; color: var(--muted); }
-.centre-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.centre-opt .gen-chip { gap: 9px; }
 .centre-pop :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* "Time + Color" (tc-ui.js): the card, and the generator drawn over the picture (tc-over.js) */
@@ -1253,8 +1261,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 @media (hover: hover) { .tc-gen:hover { background: var(--card); } }
 .tc-gen:focus-within, .tc-gen.pinned { background: var(--card); }
 .tc-gen.pinned { box-shadow: inset 0 0 0 1px var(--hi); }
-.tc-name { justify-self: start; min-width: 22px; padding: 2px 6px; border-radius: 6px; background: var(--hi); color: #1a1a1f; font-weight: 700; font-size: 13px; text-align: center; font-style: italic; white-space: nowrap; }
-.tc-what { min-width: 0; color: var(--ink); font-size: 13px; }
+.tc-name { justify-self: start; display: inline-flex; align-items: center; min-width: 22px; font-size: 13.5px; white-space: nowrap; }
+.tc-what { min-width: 0; color: var(--muted); font-size: 12.5px; }
 .tc-gen .tc-chips { justify-content: flex-end; max-width: 168px; }
 .tc-gen-perm { grid-template-columns: minmax(26px, auto) minmax(0, 1fr); row-gap: 4px; padding-bottom: 5px; }
 .tc-perm-strip { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: thin; padding: 2px 1px 4px; }

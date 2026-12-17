@@ -127,6 +127,8 @@
     "src/fluid-zoom-gl.js": "fluid",
     "src/frame-clock.js": "motion",
     "src/frame-state.js": "motion",
+    "src/gen-chip.js": "ui",
+    "src/gen-names.js": "model",
     "src/gen-omit.js": "model",
     "src/generator-marks.js": "meters",
     "src/geo-worker-client.js": "sphere3d",
@@ -475,7 +477,12 @@
     "sec:d67a0473c482": ["meters"],
     "sec:e3eab64bdb7e": ["ui"],
     "sec:06ba37984ef5": ["model"],
-    "sec:f28e57cc6399": ["fluid"]
+    "sec:f28e57cc6399": ["fluid"],
+    "sec:56c4f55b45b2": ["model", "motion", "pane"],
+    "sec:17fdc319b0c4": ["model", "motion", "pane"],
+    "sec:96981882c66d": ["motion", "pane"],
+    "sec:59a045d849d4": ["model"],
+    "sec:e2f4e529f8a0": ["model"]
   },
   "retired": {},
   "smoke": {

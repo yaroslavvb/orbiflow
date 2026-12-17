@@ -23,7 +23,7 @@ export function installPageApi(deps) {
   const {
     $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap,
     motionPacer, playCtrl, viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI,
-    chromeUI, pathUI, getPenTaps, getPenHover, getAbout, getZipView, getUnfView, getPrint, getMainTab, isDark, isShown2,
+    chromeUI, pathUI, centreUI, getPenTaps, getPenHover, getAbout, getZipView, getUnfView, getPrint, getMainTab, isDark, isShown2,
     isShown3, activeChart, figured, styleOf, figureTheta, marksOn, fullAddress, ensureGeoFresh,
     ensureLayoutFresh, ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, aim, aims, aimLook, bandState,
     playable, goOn, goLine, choose, setChart, setZoom, setMain, setDecompose, setInfo, setTheme,
@@ -491,6 +491,8 @@ export function installPageApi(deps) {
     goOn: (on, until, speed) => goOn(on, until, speed),
     togglePrintPaused: () => playCtrl.togglePrintPaused(),
     setPrintPaused: (on, time) => { playCtrl.setPrintPaused(on, time); deps.address?.(); return playCtrl.isPrintPaused(); },
+    /** Reload's list of places (centre-pop.js): open it, put it away, and what it lists and which place a hand is on. */
+    centre: { open: () => centreUI.centrePop.open(), close: () => centreUI.centrePop.close(false), state: () => centreUI.centrePop.state() },
     path: { get: () => playCtrl.getPath(), set: (p) => playCtrl.setPath(p), can: () => playCtrl.pathCan(), ticks: () => playCtrl.pathTicks(), open: () => pathPop.open(), close: () => pathPop.close(), state: () => pathPop.state(), link: () => shareLink() },
     goLine: () => {
       const l = goLine();

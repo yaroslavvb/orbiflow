@@ -1,0 +1,48 @@
+// Pins of the interface changes of Thu 17 Dec 2026, read from the source: what the browser sections of
+// tools/check/ui/ (reload-list-at-its-key, after-cut-nothing-is-chosen) try in a page, held where a unit run can see it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+const keyOf = (html, id) => { const i = html.indexOf(`id="${id}"`); assert.ok(i > 0, id + ' is in the page'); return html.slice(i, html.indexOf('</button>', i)); };
+const drawing = (svg) => (svg.match(/<(path|circle|polygon|rect|line)\b[^>]*>/g) || []).map((e) => e.replace(/\s+/g, ' ')).join('');
+
+test("n-1217-114850: Play's key is one drawing of movement, off and on, and no second sign of play", () => {
+  const go = keyOf(read('page.template.html'), 'go2'), svgs = go.match(/<svg[\s\S]*?<\/svg>/g) || [];
+  assert.equal(svgs.length, 2, 'the two stacked drawings the key fades between');
+  assert.match(svgs[0], /class="ic-go go-play"/);
+  assert.match(svgs[1], /class="ic-go go-stop"/);
+  assert.equal(drawing(svgs[0]), drawing(svgs[1]), 'off and on are the same arrow: the colour says which');
+  assert.ok(drawing(svgs[0]).length > 0 && !/polygon|rect|circle|[zZ]"/.test(drawing(svgs[0])), 'an open arrow with its wake: no triangle, no pair of bars');
+  assert.match(read('page.css'), /\.bar-key\.go-on \.go-stop \{ color: var\(--accent\); \}/, 'lit in the accent colour while Play runs');
+});
+
+test("n-1217-114850: Reload's two keys draw a target, the one the cut cards' centring keys have", () => {
+  const html = read('page.template.html');
+  const cards = read('page-cards.js'), target = cards.slice(cards.indexOf("const TARGET = '"), cards.indexOf("';", cards.indexOf("const TARGET = '")));
+  assert.ok(drawing(target).includes('<circle cx="10" cy="10" r="5.2"/>'), "the cut cards' target is still the ring, the ticks and the dot");
+  for (const id of ['reset2', 'reset3']) {
+    const key = keyOf(html, id);
+    assert.match(key, /class="ic-centre"/, id);
+    assert.equal(drawing(key), drawing(target), id + ' has the drawing of the cut cards\' target');
+  }
+});
+
+test('n-1216-141431: Cut lets go of the two it cut between; a tap still points a feature out where no cut is left', () => {
+  const js = read('page.js');
+  const cut = js.slice(js.indexOf('function cutNow() {'), js.indexOf('function joinNow(id) {'));
+  assert.match(cut, /sel = \[\]; pv = null; openCut = r\.id;/, 'what was chosen is let go as the cut is made');
+  // (a guard that let a tap choose nothing where no cut is left was written on Thu 17 Dec 2026 and taken out the same
+  //  day: it took away the pointing out that the older browser sections hold. LESSONS.md, section 2)
+  const choose = js.slice(js.indexOf('function choose(item) {'), js.indexOf('function choose(item) {') + 500);
+  assert.doesNotMatch(choose, /cutLeft\(\)/, 'choose() does not ask what is left to cut');
+  assert.match(js, /if \(look && look\.s\) \{ const tok = endTokens\(m\);/, "an address's chosen features open chosen");
+});
+
+test("Reload's centre-on finds its place in the scene of the home view, not of the view before the move", () => {
+  const js = read('page.js');
+  const f = js.slice(js.indexOf('function centreOn(pt) {'), js.indexOf('function centreOnWay() {'));
+  const home = f.indexOf('centre(keepGo);'), stale = f.indexOf('scStale = true;'), scene = f.indexOf('ensureScene()');
+  assert.ok(home > 0 && stale > home && scene > stale, 'centre(), then the scene told stale, then the scene asked for');
+});

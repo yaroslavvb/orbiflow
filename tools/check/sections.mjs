@@ -284,5 +284,10 @@ export const FILES = [
   'fluid/paused-jets-redraw.mjs',
   'motion/mirror-play-no-drift.mjs',
   'fluid/shock-filter-paused-zoom.mjs',
+  'ui/one-name-for-a-generator.mjs',
+  'ui/hover-lights-the-generator-in-play-and-reload.mjs',
+  'ui/reload-list-at-its-key.mjs',
+  'ui/after-cut-nothing-is-chosen.mjs',
+  'ui/time-color-clear-and-the-quiet-cost.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
