@@ -22052,3 +22052,21 @@ The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. T
 **Related telemetry work.** Hub #372. The same replay checks exposed a pre-existing rejection of surface drawing names containing an underscore. Both the local history and collector now retain these names. No stored data was rewritten.
 
 **Waiting for his look** on Mac at [*642 with generators and paused Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_0.3278807433_0.216647374_-1.1859439676&z=13.913&pan=0.4449776_-1.920818&rate=4&dir=mirror.0&paused=1).
+
+## Thu 17 Dec 2026 · n-1217-122215-1 · Safari reported no new skips during a choppy Pebbles orbit · Hub #370
+
+<!-- orbiflow-report jerk 2026-12-17T12:22:15-08:00 29405 38e8343 -->
+> I saw quite a few skips on [*642 Pebbles] in Safari on M5, without the telemetry reporting it
+
+**Class.** A regular frame clock and zero late starts give no guarantee of smooth presentation. The exact address at 12:22:15 reported 1,583 frames over 26.37 s, zero additional skips, zero late starts, and no presentation feedback. The page account and painted count both held one earlier skip. The lowest reported one-second rate was 59.9 fps.
+
+**Built and checked**
+- 0. Mirror Play on Jets and Orbit 6 at 4× on Pebbles now have repeatable local checks. The focused test map includes the rendering and meter files missing from it.
+- 4. Checked the bar on Mac WebKit at iPad Safari and narrow phone widths.
+- 7. The test reader requires explicit opt-in. No change to normal playback, no screen capture on ordinary visits.
+- 8. The submitted pose and GPU counters are compared in the local test alone.
+- 9. The WebKit line says screen ? while presentation is unknown. With no evidence of loss it uses a neutral indicator. Late starts warn separately.
+- 10. In a 12 s M5 WebKit run at the reported 1457 × 1033 viewport, 721 camera steps and GPU submissions advanced without repeats or empty draws. 16 frame numbers were missing across adjacent compositor readings. The meter added all 16. Two capture gaps were excluded. An 8 s repeat with 481 advances found six. These are independent replays. The original visit's missing display count cannot be reconstructed.
+- 11. Tested with the local WebKit window, without recording the Safari tab. The synthetic reports stayed local. A live comparison needs another matching visit.
+
+**Waiting for his look** on M5 Safari at [paused Pebbles with Orbit 6](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=pebbles&v=0_1.6563943902_0.5326586808_-0.0401337647&z=1.208&pan=0.1397304_0.0501155&rate=4&dir=orbit.6&play=1&paused=1).

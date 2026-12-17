@@ -978,7 +978,8 @@ export function createPageMeter(deps) {
     // Drop ' (page)' from the status bar (his notes of Sun 13 Dec 2026, 14:04 & Mon 14 Dec, 09:04: "page in
     // parentheses. That's unnecessary"). Keep ' (screen off)' only when screen misses were already recorded and
     // display observation stopped.
-    const scope = pageTimingOnly(synced) && synced.screenSkips > 0 ? ' (screen off)' : '';
+    const scope = !pageTimingOnly(synced) ? '' : synced.screenSkips > 0 ? ' (screen off)'
+      : synced.measuresLateStarts ? ' · screen ?' : '';
     const skips = sm.skips || '0 skips', skipTone = sm.skips ? sm.skipTone : st.n === 0 ? 'faint' : 'muted';
     const scr = screenHz(), hz = String(Math.round(scr.hz)), hzTone = scr.sure ? 'muted' : 'faint';
     const fidSt = fidelity.get();
@@ -1041,7 +1042,7 @@ export function createPageMeter(deps) {
       // so that nothing in the line moves when a count or a word in it changes.
       const separator = compact ? '·' : !sm.ring && !f.screens && fpsW < 380 ? '\u200a·\u200a' : ' · ';
       const list = [[f.fps, 1, meterPal[f.fpsTone], rateDigits], [' ' + f.fpsUnit, 0, mu], [separator, 0, mu], [f.hz, 1, meterPal[f.hzTone], rateDigits], [' Hz', 0, mu], [separator, 0, mu], [skipN, 1, meterPal[f.skipTone], digits], [skipWord, 1, meterPal[f.skipTone]]];
-      if (f.scope && !sm.ring && fpsW >= SCOPE_ROOM) list.push([f.scope, 0, mu]);     // (without the room its note says it alone)
+      if (f.scope && !sm.ring && (fpsW >= SCOPE_ROOM || f.scope.includes('?'))) list.push([f.scope, 0, mu]);
       if (f.screens) list.push([', ', 0, mu], [f.screens, 0, meterPal.screen]);
       if (f.late) list.push([separator, 0, mu], [f.late, 1, Number(f.late) ? meterPal.warn : mu, digits], [' late', 0, mu]);
       list.push([separator, 0, mu], [popN, 1, popPaint, digits], [popWord, 1, popPaint]);

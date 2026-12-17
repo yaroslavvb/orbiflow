@@ -1436,7 +1436,8 @@ export function syncMark(st, now = 0) {
   if (!st.frames && !st.skips) return { dot: 'faint', solid: false, ring, rate: 'sync', rateTone: 'faint', skips: '', skipTone: 'faint', screens: '', slow: '' };
   const recent = st.skips > 0 && now - st.lastSkipAt < RECENT_MS, hot = recent ? (st.lastSkipScreen ? 'screen' : 'bad') : 'warn';
   return {
-    dot: st.skips > 0 ? hot : st.frames < 20 ? 'faint' : 'ok',
+    dot: st.skips > 0 ? hot : st.frames < 20 ? 'faint'
+      : st.measuresLateStarts && pageTimingOnly(st) ? (st.webkitBegunLate ? 'warn' : 'muted') : 'ok',
     solid: st.by === 'handover' || st.by === 'shown', ring,
     rate, rateTone: st.frames < 20 && !st.skips ? 'faint' : 'ink',
     skips: st.skips > 0 ? plural(st.skips, 'skip') : '', skipTone: hot,
@@ -1473,6 +1474,7 @@ export function syncTitle(st, { ahead = true } = {}) {
   const rate = `${hzText(st.drawHz || 60)} Hz` + (st.every > 1 ? ` (every ${st.every === 2 ? 'second' : st.every === 3 ? 'third' : st.every + 'th'} refresh of a ${hzText(st.displayHz)} Hz screen)` : '');
   if (pageTimingOnly(st)) {
     out.push('The asterisk marks a rate estimated from page timing. This display can miss a frame after the page hands it over.');
+    if (st.measuresLateStarts) out.push('Screen ? means the display count is unknown. Even with zero skips and zero late starts, playback can look jerky.');
     const gpu = st.causeCounts?.gpu;
     if (gpu > 0) out.push(`The count includes ${plural(gpu, 'skip')} estimated from GPU timing. Timing alone cannot confirm what reached the display.`);
     if (st.screenSkips > 0) out.push('Earlier screen misses are still included.');

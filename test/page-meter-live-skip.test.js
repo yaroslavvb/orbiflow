@@ -86,7 +86,8 @@ test('Safari Play labels page timing and paints late starts even without another
     meter.recordFrame('pattern', at, { hz: 60, div: 1 });
   }
   meter.paintLatency(true);
-  assert.match(paints.at(-1), /fps\*.*0 skips.*2 late/);
+  assert.match(paints.at(-1), /fps\*.*0 skips.*screen \?.*2 late/);
+  assert.equal(meter.syncApi().get().mark.dot, 'warn');
   const events = meter.fidelity.get().anomalies.filter(a => a.kind === 'webkit-late-start');
   assert.equal(events.length, 1, 'sample one timestamp in a 250 ms burst');
   assert.ok(events[0].score > events[0].thresh);
@@ -94,6 +95,16 @@ test('Safari Play labels page timing and paints late starts even without another
   meter.resetReproMetrics();
   meter.paintLatency(true);
   assert.match(paints.at(-1), /0 late/);
+  // #370.2. Paused Pebbles at 4× had a perfect page clock but no evidence
+  // of which frames the compositor used. A green dot would imply certainty.
+  for (let i = 1; i <= 60; i++) {
+    const at = Math.round(3000 + i * 1000 / 60);
+    if (i > 1) meter.syncMon.handed(at, 1);
+    meter.recordFrame('pattern', at, { hz: 60, div: 1 });
+  }
+  meter.paintLatency(true);
+  assert.match(paints.at(-1), /fps\*.*0 skips.*screen \?.*0 late/);
+  assert.equal(meter.syncApi().get().mark.dot, 'muted');
 });
 
 for (const hz of [60, 120]) {

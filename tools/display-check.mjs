@@ -22,10 +22,25 @@ function installStrip() {
   }
   for (const i of [0, 2, 25]) cell(i, '#f0f');
   for (const i of [1, 3, 24]) cell(i, '#0f0');
+  let last;
+  const stats = { samples: 0, repeatedPose: 0, glFrames: 0, repeatedGpuFrame: 0, emptyDraw: 0 };
   window.__orbiflowStrip = {
+    stats,
     sampled: -Infinity,
     watching() { return performance.now() - this.sampled < 1000; },
     mark(sn) {
+      const app = window.orbiflow;
+      const pose = app?.play()?.done, gpu = app?.disc.getGpuMetrics();
+      if (Number.isFinite(pose)) {
+        stats.samples++;
+        if (pose === last?.pose) stats.repeatedPose++;
+      }
+      if (gpu?.gpuFrameSeq > 0) {
+        stats.glFrames++;
+        if (last?.seq === gpu.gpuFrameSeq) stats.repeatedGpuFrame++;
+        if (!gpu.drawCalls) stats.emptyDraw++;
+      }
+      last = { pose, seq: gpu?.gpuFrameSeq };
       const n = sn & 65535;
       const check = ~(n ^ (n >> 4) ^ (n >> 8) ^ (n >> 12)) & 15;
       const bits = (n << 4) | check;
@@ -37,7 +52,10 @@ function installStrip() {
 const args = process.argv.slice(2);
 if (!args.includes('--read-strip')) throw new Error('Pass --read-strip to show a temporary test window and measure its 208×8 point marker with ScreenCaptureKit.');
 const file = args.find(a => a.endsWith('.html')) || 'docs/index.html';
-const hash = args.find(a => a.startsWith('k=')) || 'k=*642&p=k0-k1-k2&c=&print=jets&v=0_1.8738198266_0.3417691545_0.4429036166&dir=mirror.1&play=1&paused=1';
+const pebbles = args.includes('--pebbles');
+const hash = args.find(a => a.startsWith('k=')) || (pebbles
+  ? 'k=*642&p=k0-k1-k2&c=&print=pebbles&v=0_1.6563943902_0.5326586808_-0.0401337647&z=1.208&pan=0.1397304_0.0501155&rate=4&dir=orbit.6&play=1&paused=1'
+  : 'k=*642&p=k0-k1-k2&c=&print=jets&v=0_1.8738198266_0.3417691545_0.4429036166&dir=mirror.1&play=1&paused=1');
 const seconds = Number(args.find(a => a.startsWith('--seconds='))?.split('=')[1] || 10);
 if (!(seconds >= 2 && seconds <= 90)) throw new Error('Use 2 to 90 seconds.');
 const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'orbiflow-strip-'));
@@ -49,14 +67,15 @@ try {
   const html = fs.readFileSync(file, 'utf8').replace('<body>', () => '<body><script>(' + installStrip + ')()</script>');
   const lab = await servePage(Buffer.from(html));
   server = lab.server;
-  // The exact Safari viewport and pixel ratio of the reported Play session.
-  page = await openWebKit({ width: 1349, height: 898, dpr: 2, checkDisplay: true });
+  // Safari viewports and pixel ratios of the two reported Play sessions.
+  page = await openWebKit({ width: pebbles ? 1457 : 1349, height: pebbles ? 1033 : 898, dpr: 2, checkDisplay: true });
   await page.goto(lab.origin + '/?debug=1#' + hash);
   await page.waitForFunction(() => window.orbiflow?.sync.get().frames > 60, null, { timeout: 12000 });
   const read = () => page.evaluate(() => {
     const a = window.orbiflow, s = a.sync.get();
     return { at: performance.now(), frames: s.frames, skips: s.skips, by: s.by, hz: s.displayHz,
-      serial: s.serial, late: s.webkitBegunLate, face: s.mark.face, step: a.fluid()?.stepCount };
+      serial: s.serial, late: s.webkitBegunLate, face: s.mark.face, step: a.fluid()?.stepCount,
+      drawing: window.__orbiflowStrip.stats };
   });
   const before = await read();
   const observer = displayCadence();
@@ -87,7 +106,8 @@ try {
     }
   } finally { clearTimeout(timeout); }
   const after = await read();
-  console.log({ before, after, observed: observer.counts, addedToMeter: counted });
+  const drawing = Object.fromEntries(Object.keys(after.drawing).map(k => [k, after.drawing[k] - before.drawing[k]]));
+  console.log({ before, after, drawing, observed: observer.counts, addedToMeter: counted });
   if (observer.counts.frames < 30) throw new Error('Insufficient readable frame numbers');
   if (after.skips - before.skips < counted) throw new Error('Missing display evidence in the meter');
 } finally {
