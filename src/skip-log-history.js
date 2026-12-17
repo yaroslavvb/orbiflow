@@ -93,7 +93,7 @@ export function historyReadings(r) {
   keep('riemannPole', recordedRiemannPole(r));
   keep('unfoldSeams', recordedUnfoldSeams(r));
   keep('generatorMarks', sanitizeGeneratorMarks(r.generatorMarks, r));
-  if (typeof d.surfaceView === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(d.surfaceView)) out.surfaceView = d.surfaceView;
+  if (typeof d.surfaceView === 'string' && /^[a-z][a-z0-9_-]{0,23}$/.test(d.surfaceView)) out.surfaceView = d.surfaceView;
   if (d.visiblePanes !== undefined) out.visiblePanes = sanitizeVisiblePanes(d.visiblePanes);
   if (d.zoomRange) {
     const { start, min, max, end } = d.zoomRange;

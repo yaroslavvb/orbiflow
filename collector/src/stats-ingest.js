@@ -45,7 +45,7 @@ export function sanitizeStr(val, maxLen = 128) {
 }
 
 export function sanitizeSurfaceView(id) {
-  return typeof id === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(id) ? id : '';
+  return typeof id === 'string' && /^[a-z][a-z0-9_-]{0,23}$/.test(id) ? id : '';
 }
 
 export function sanitizeHash(val, maxLen = 1024) {
