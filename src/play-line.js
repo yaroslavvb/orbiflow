@@ -1,9 +1,164 @@
 // play-line.js — Selects the least-cost upright closed geodesic in the upper half-plane (avoiding deep cusps and excess length).
 
-import { refresh, shift, settle, restand } from './model.js';
-import { ORIGIN, inv, mul, tx, mcross, footOn, frameAt } from './hyp.js';
+import {
+  refresh,
+  shift,
+  settle,
+  refreshView,
+  restand,
+  cuspDepth,
+  funnelDepth,
+  placed,
+  CUSP_DEPTH_MAX_UHP,
+  FUNNEL_DEPTH_MAX,
+} from './model.js';
+import { I3, ORIGIN, apply, inv, mul, tx, mcross, mdot, footOn, frameAt, unitLn, pointOn } from './hyp.js';
+import { tidyHigh, locate, tilesWithin } from './tree.js';
+import { extractTileFeats } from './pattern.js';
 import { linesOf, cuspReach } from './weave.js';
 import { leadUpright } from './play.js';
+
+/**
+ * Find the pattern's own exact geodesic normal near F in m.geo (mirrors or cuts) without global scene scans.
+ * Returns { n, err } with n oriented to match F's normal, or null when no matching pattern line lies within tol.
+ */
+export function findLocalPatternLine(m, F, Fi = inv(F), kind = 'mirror', tol = 1e-3) {
+  if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !F) return null;
+  const nF = [F[1], F[4], F[7]];
+  let best = null;
+  let bestErr = tol;
+  const checkN = (sn) => {
+    if (!sn || !sn.every(Number.isFinite)) return;
+    const d1 = Math.hypot(sn[0] - nF[0], sn[1] - nF[1], sn[2] - nF[2]);
+    const d2 = Math.hypot(sn[0] + nF[0], sn[1] + nF[1], sn[2] + nF[2]);
+    const e = Math.min(d1, d2);
+    if (e < bestErr) {
+      bestErr = e;
+      best = d1 <= d2 ? [sn[0], sn[1], sn[2]] : [-sn[0], -sn[1], -sn[2]];
+    }
+  };
+  const scanTileAndNeighbors = (t0) => {
+    if (!t0) return;
+    const list = [t0];
+    const nbs = m.geo.nb?.[t0.y]?.[t0.par] || [];
+    for (const r of nbs) list.push({ y: r.y, par: r.par, M: tidyHigh(mul(t0.M, r.M)) });
+    for (const t of list) {
+      const tf = extractTileFeats(m.geo, m.st, t);
+      if (kind === 'mirror' || kind === 'any') {
+        if (tf.segs) {
+          for (const sg of tf.segs) {
+            const cr = mcross(sg.a, sg.b);
+            if (mdot(cr, cr) > 1e-24) checkN(unitLn(cr));
+          }
+        }
+        if (tf.lines) {
+          for (const l of tf.lines) if (l.mirror && l.n) checkN(l.n);
+        }
+      }
+      if (kind === 'cut' || kind === 'any') {
+        if (tf.rows) for (const r of tf.rows) if (r.F) checkN([r.F[1], r.F[4], r.F[7]]);
+        if (tf.edges) for (const e of tf.edges) if (e.F) checkN([e.F[1], e.F[4], e.F[7]]);
+        if (tf.lines) for (const l of tf.lines) if (!l.mirror && l.n) checkN(l.n);
+      }
+    }
+  };
+  const foot = [F[2], F[5], F[8]];
+  scanTileAndNeighbors(locate(m.geo, foot, null, 400));
+  // If foot sits on a high-order corner, probe slightly along the geodesic in both directions.
+  if (!best) scanTileAndNeighbors(locate(m.geo, pointOn(F, 0.13), null, 400));
+  if (!best) scanTileAndNeighbors(locate(m.geo, pointOn(F, -0.13), null, 400));
+  return best ? { n: best, err: bestErr } : null;
+}
+
+/**
+ * Compute the tiny corrective hyperbolic motion C that maps a drifted line nPic back onto F's line
+ * (minimizing transverse shift + tilt while preserving along-line position), or null if already exact.
+ */
+export function alignLineToFrame(F, Fi, nPic, tol = 1e-3) {
+  if (!F || !Fi || !nPic) return null;
+  const u0 = apply(Fi, nPic);
+  const u = u0[1] < 0 ? [-u0[0], -u0[1], -u0[2]] : u0;
+  const err = Math.hypot(u[0], u[1] - 1, u[2]);
+  if (!(err > 0 && err < tol)) return null;
+  const foot = footOn(ORIGIN, u);
+  let t = mcross(foot, u);
+  if (t[0] < 0) t = [-t[0], -t[1], -t[2]];
+  const G = frameAt(foot, t);
+  const C = mul(F, mul(inv(G), Fi));
+  return C.every(Number.isFinite) ? C : null;
+}
+
+/**
+ * Lock m.st.view to the exact pattern line matching F after a reroot/settle, suppressing exponential
+ * Lyapunov drift along unstable horocycle modes while keeping TileSet incremental caching intact.
+ */
+export function lockModelToLine(m, F, Fi = inv(F), kind = 'mirror', onRebase = null, tol = 1e-3) {
+  const hit = findLocalPatternLine(m, F, Fi, kind, tol);
+  if (!hit) return false;
+  const C = alignLineToFrame(F, Fi, hit.n, tol);
+  if (!C) return true;
+  const before = m.st.view;
+  m.st.view = tidyHigh(mul(C, m.st.view));
+  refreshView(m);
+  if (m.geo) {
+    m.geo._expectedView = m.st.view.slice();
+    m.geo._expectedRoot = m.st.root;
+  }
+  if (onRebase) onRebase(before, m.st.view);
+  return true;
+}
+
+/**
+ * Find the shortest exact closed period L along the hyperbolic geodesic F (or 0 if open / cusp-blocked).
+ * Uses a 1D stabilized probe walk along F without mutating the live model.
+ */
+export function findGeodesicPeriod(m, F, { maxLen = 24, lockKind = null } = {}) {
+  if (!m || m.kind !== 'H' || !m.geo || !F) return 0;
+  if (m.st.elementary) {
+    const L = m.st.cuts?.[1]?.len || 0;
+    return m.st.elementary === 'fx' ? 2 * L : L;
+  }
+  const probe = refresh({
+    kind: 'H',
+    st: {
+      ...m.st,
+      view: m.st.view.slice(),
+      ...(m.st.colorPerm ? { colorPerm: m.st.colorPerm.slice() } : {}),
+    },
+  });
+  shift(probe, inv(F));
+  settle(probe);
+  if (!placed(probe)) return 0;
+  if (lockKind) lockModelToLine(probe, I3, I3, lockKind);
+  const V0 = probe.st.view.slice();
+  const root0 = probe.st.root;
+  const V0i = inv(V0);
+  const step = 0.3;
+  const S = tx(step);
+  let s = 0;
+  const nSteps = Math.ceil(maxLen / step);
+  for (let k = 1; k <= nSteps; k++) {
+    shift(probe, S);
+    s += step;
+    const c = apply(probe.geo.M[probe.st.root], probe.geo.hex[probe.st.root].centre);
+    if (!(c[2] < Math.cosh(1.8))) {
+      settle(probe);
+      if (lockKind) lockModelToLine(probe, I3, I3, lockKind);
+    }
+    if (!placed(probe) || cuspDepth(probe) > CUSP_DEPTH_MAX_UHP - 0.1 || funnelDepth(probe) > FUNNEL_DEPTH_MAX - 0.1) {
+      return 0;
+    }
+    for (const t of tilesWithin(probe.geo, 2.2)) {
+      if (t.y !== root0 || t.par !== 0) continue;
+      const G = mul(t.M, V0i);
+      if (Math.abs(G[1]) < 1e-4 && Math.abs(G[3]) < 1e-4 && Math.abs(G[5]) < 1e-4 && Math.abs(G[7]) < 1e-4 && G[0] > 0.99 && Math.abs(G[4] - 1) < 1e-4) {
+        const L = s - Math.asinh(G[2]);
+        if (L > 0.05) return L;
+      }
+    }
+  }
+  return 0;
+}
 
 // Verify the frame, including orientation, with the same local tile
 // changes as manual travel. Never disturb the live model or its camera.

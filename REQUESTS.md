@@ -22089,3 +22089,28 @@ The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. T
 - 11. The checks used local storage and intercepted browser posts. No synthetic database visits, physical mobile run or full suite. A fresh user episode is needed to check the production row.
 
 **Waiting for his look** on the [short bar in Orbiflow](https://yaroslavvb.github.io/orbiflow/?debug=1).
+
+## Thu 17 Dec 2026 · n-1217-120755-1 · Mirror Play drifts off Mirror A on ∗642 · Hub #373
+
+<!-- orbiflow-report visual 2026-12-17T12:07:55-08:00 -->
+> When I run this for a minute, it drifts and is no longer centered on Mirror A. So there is some kind of a roundoff or numerical error that accumulates. Track down the source and replace the relevant computation with a numerically stable method.
+
+**Class.** Hyperbolic geodesic Play (`SO+(2,1)` translation `tx(s)`) has Lyapunov exponent `+1` along the unstable horocycle mode `(δy + δθ)`, so `O(1e-15)` incremental matrix-multiply and periodic `reroot` error amplifies as `e^s`. On compact hyperbolic mirror and cut lines where `resolvePlayDir` left `len: 0` (no closed-period lap wrapping), Mirror A drifted off center in under 20 s (`5.8e-16` → `3.5e-12` at 5 s → `2.8e-8` at 10 s → `2.3e-4` at 15 s → `0.42` at 20 s on `∗642` `mirror.0` at `rate=4`).
+
+**Repair.**
+- Added hyperbolic stabilization helpers in `src/play-line.js`: `findLocalPatternLine` (scans tile `segs`/pattern geometry around the geodesic foot), `alignLineToFrame` (minimal transverse + angular alignment `C = F * G^-1 * F^-1` with zero along-line shift), `lockModelToLine` (re-locks `m.st.view`, calls `refreshView`, updates `_expectedView`/`_expectedRoot`), and `findGeodesicPeriod` (1D stabilized probe walk along `F` finding the exact closed period `L`, returning `0` cleanly on open/cusped/funnel lines).
+- Wired `src/play-controller.js` so hyperbolic mirrors (`mirror`, `mirror.i`), cuts without an analytic weave period, nearby canonical dial angles (`dir=deg`), and periodic cusp horocycles resolve exact periods, evaluate non-rerooted steps directly from a pinned `q.anchor` instead of incremental matrix products, and call `lockModelToLine` on every `reroot`, lap retry, and post-drag `stepPlay` resync.
+- Paused Jets (`fluid-hyp-zoom-gl.js`) already reads from `picToDomMatrix` via `pausedAnchor` without accumulating drift.
+
+**Built and checked**
+- 0. Swept all 71 compact hyperbolic mirrors across all `FAMOUS` orbifolds (2,400 frames each), cuts (`3333`, `*2223`), handles (`oo`), glides (`xxx`), horocycles (`23i`), orbits (`*642` `orbit.6`), stretched `*3333` (`cut=7`), off-center `*642`, reversed `rate=-4`, dial angle `dir=90`, 3-colored `*238c`, open/cusped mirrors (`*23i`, `22*i`, `*|*|*`), and hand-drag recovery.
+- 1. Covered `FAMOUS.entries` compact mirror sweep plus unit/browser checks across `mirror`, `cut`, `handle`, `glide`, `horo`, `orbit`, and `deg`.
+- 4. Inspected `*642` Jets paused (`dir=mirror.0`) and `*237` Chain (`dir=mirror.2`) in stepped laptop Chromium (`tools/check/motion/mirror-play-no-drift.mjs`) after verified failure on pre-fix `38e8343`: pre-fix `38e8343` failed 6/11 checks (`len0=0`, `laps=0`, `maxErr=0.2823`, `maxDistOrigin=0.2738` on `*642`; `maxErr=0.5139`, `maxDistDelta=0.4352` on `*237`), whereas post-fix passed 11/11 (`len0=acosh(5)`, `laps=22`, `maxErr=5.91e-15`, `maxDistOrigin=4.76e-15` on `*642`; `laps=21`, `maxErr=4.08e-15`, `maxDistDelta=2.00e-15` on `*237`).
+- 5. Preserved `lockKind`, period `len`, `paused=1`, and post-drag line lock across `goOn`, `stopPlay`, `handOnPlay`, `setPath`, and `startBlend`.
+- 7. Preserved `*238c` color permutations and never snap open/cusped/funnel mirrors (`len=0`).
+- 8. Bounded `periodCache` plus local 1-ring tile lookup adds no per-frame allocation on steady Play frames.
+- 10. Anchor-relative evaluation and reroot re-locking hold Mirror A error below `1e-12` over 60 s (`test/play-stable-geodesic.test.js`) and below `1e-12` over 10,000 frames (`300` hyp units) even with `lockModelToLine` alone without `relap`.
+- 11. Verified in Node (focused Play & guard suite) and headless laptop Chromium (`tools/check/motion/mirror-play-no-drift.mjs` + focused Play/paused-Jets ratchet). Physical iPad/phone hardware, Safari, and the full `npm run gate` were not run in this change.
+
+**Waiting for his look** on Mac at [∗642 Mirror A Play with paused Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.5707963268_1.2909961846_0&rate=4&dir=mirror.0&play=1&paused=1).
+

@@ -282,5 +282,6 @@ export const FILES = [
   'ui/ipad-safari-boot.mjs',
   'fluid/first-swipe-generator-overlay.mjs',
   'fluid/paused-jets-redraw.mjs',
+  'motion/mirror-play-no-drift.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);
