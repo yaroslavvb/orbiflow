@@ -21992,3 +21992,21 @@ Added `tools/check/fluid/first-swipe-generator-overlay.mjs` to the browser suite
 - Principle 4. Required full device resolution at tier 0. Both fixed views held two samples per CSS pixel throughout the swipe.
 - Principle 10. Checked actual transparency in a 256×256 center patch before the browser clears the overlay. The peak mean opacity was 99.6% and 86.1% on 0bb47a6, then 0.33% and 0.41% on 745026b. Suppressing the draw calls in a scratch copy also failed both image checks, even though resolution stayed correct.
 - Principle 11. All six focused browser checks and both existing regression units passed on the mini. The browser used Chromium at iPad Safari dimensions. No physical device, full suite or new deployment for this test-only change.
+
+## Thu 17 Dec 2026 · n-1217-113123-1 · Keep paused Jets visible through a pan · Hub #357
+
+<!-- orbiflow-report visual 2026-12-17T11:31:23-08:00 29106 745026b -->
+> When things are paused, scrolling doesn't re-render the jets. I think it's a bug. Paused should only affect animation, but not the rendering.
+
+The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. Two wheel gestures moved the camera. The page counted 163 frames, zero skips, zero pops and three ghosts. Replaying the gestures after pausing an already running 3333 field reproduced the empty middle and colored rim. The fine grid was copying the previous copy of its dye at each shift. The solver had stopped and repeated filtering erased the dye. Turning off that grid for comparison kept the center visible.
+
+- Principle 0. The same freeze applies to the shared Jets and Fluid renderer. Mock WebGL tests exercise a disc, the upper half-plane, a globe and the Euclidean plane.
+- Principle 2. The browser check sends 80 wheel events, zooms and resumes. It checks camera movement and actual pixel changes during the scroll and zoom.
+- Principle 3. The existing exposure still runs. The final pinch and first iPad swipe checks passed.
+- Principle 4. The original grid stays in place. An off-center 3333 test crosses a wall and returns to the original sampling transform with the same texture. Outside that grid the parent supplies the picture.
+- Principle 7. The solver stayed at step 149 and the clock at 2.483 s until Play, then reached step 157. Opening the saved paused link separately held its freshly seeded field at step 24 through both gestures. The link saves the camera and pause state. A reload seeds fresh dye.
+- Principle 8. Paused camera movement skips grid resizes and reprojecting the dye. Play can synchronize to the most recent view.
+- Principle 10. Meter 01beb3f9 caught two paused dye reprojection alerts in a replay before the fix. With the same stepped pan on both builds at laptop size and 1.4× to open the fine grid, visibly colored samples inside 60% of the disc radius ended at 0.16% before and 26.2% after. The new browser regression fails on 745026b. The recorded scroll at 1× also retained color after the fix.
+- Principle 11. On the mini, 153 focused units and 44 Chromium checks passed. Reviewed 80 Chromium stills at five screen sizes in both themes. No full suite, physical tablet, phone or Safari run.
+
+**Waiting for his look** on Mac Chrome at [the paused 3333 view](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_-0.250592051_1.142319594_1.4907590561&paused=1).

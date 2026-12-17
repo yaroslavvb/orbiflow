@@ -2130,7 +2130,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         let resized2D = false;
         if (currentDomain.kind !== 'S' && (!ensure2DResources(currentDomain.kind) || (asyncCompile && !ensureKindProgramsAsync(currentDomain.kind)))) return false;
         setPassState();
-        if (currentDomain.kind !== 'S' && !deferGridResizeMotion) {
+        if (currentDomain.kind !== 'S' && !args.paused && !deferGridResizeMotion) {
           const prevSim = SIM_RES;
           const prevDye = DYE_RES;
           const wantSimRes = wantAdaptiveSimRes(currentDomain, chart);
@@ -2281,7 +2281,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         renderOut.uhpFold = null;
         renderOut.fidelityChildActive = false; renderOut.fidelityChildSpan = 0;
         renderOut.bloomActive = false; renderOut.bloomPassRef = null;
-        if (currentDomain.kind === 'H' && hypZoomGL && ctx.devGl.isPhone && (hypZoomGL.dyeRes > 768) !== (chart === 'uhp')) {
+        if (!args.paused && currentDomain.kind === 'H' && hypZoomGL && ctx.devGl.isPhone && (hypZoomGL.dyeRes > 768) !== (chart === 'uhp')) {
           ensureHypZoomGL();
         }
         if (kindNow === 'E') renderEuclideanBranch(ctx, renderFrame, renderOut);

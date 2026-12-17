@@ -549,7 +549,7 @@ export function createFluidHypZoomGL(
 
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.002 });
   let curHalfR = 0, curM = I3.slice(), curMDet = 1, curCinv = I3.slice();
-  let lastCamera = I3;
+  let lastCamera = I3, pausedAnchor = null;
   let lastRequested = null;
   const mat3Scratch = new Float32Array(9);
   const splatQBuf = new Float32Array(48 * 3), splatVRBuf = new Float32Array(48 * 3);
@@ -673,6 +673,7 @@ export function createFluidHypZoomGL(
 
   const baseMethods = methods(rt, () => {
     rt.releaseSpareDye();
+    pausedAnchor = null;
     lastRequested = null;
     projectedSize = 0; curHalfR = 0; curM = I3.slice(); curMDet = 1; curCinv = I3.slice();
   });
@@ -686,6 +687,16 @@ export function createFluidHypZoomGL(
     /** The least radius that a texel of the window gives a spot, at the window's corner. */
     leastInk: () => (curHalfR > 0 ? 0.85 * (2 * curHalfR / DYE_RES) * (2 / Math.max(0.08, 1 - 2 * curHalfR * curHalfR)) : 0),
     childInvC: () => curCinv,
+    // Resolve wall crossings relative to the camera at pause. The grid
+    // itself can be far off-centre, so using curM as that camera could
+    // select a different copy on the very first pixel of travel.
+    trackPausedCamera({ M }) {
+      if (maxAbsDiff3(lastCamera, M) <= 1e-10) return;
+      pausedAnchor ??= { camera: lastCamera, lookup: curCinv };
+      const shift = findBestHypShift(pausedAnchor.camera, M, cachedWalls, cachedWallCount);
+      curCinv = hypMul(pausedAnchor.lookup, shift);
+      lastCamera = M.slice();
+    },
 
     applySplatBatch(queue, opts = null) {
       if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
@@ -772,6 +783,7 @@ export function createFluidHypZoomGL(
       hypGateTimes(dev, gateS, gateOut);
       const { highWall, effEnterPpt, effExitPpt, effMinDwell, effExitCooldown } = gateOut;
 
+      pausedAnchor = null;
       const sameDomain = st.valid && st.domainKey === domain.key;
       const sameFamily = !sameDomain && st.valid && st.active && typeof st.domainKey === 'string' && typeof domain.key === 'string'
         && st.domainKey.split('|').slice(0, 3).join('|') === domain.key.split('|').slice(0, 3).join('|');

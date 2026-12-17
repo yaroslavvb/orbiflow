@@ -1174,7 +1174,7 @@ export function createFluidLoop(deps) {
       cy: disc && typeof disc.cy === 'function' ? disc.cy() : undefined,
       Rpx: disc && typeof disc.Rpx === 'function' ? disc.Rpx() : undefined,
       scaleE: disc ? disc.scaleE : undefined,
-      picToDom, dark: deps.isDark(), jets: styledJets(), kind: m.kind,
+      picToDom, dark: deps.isDark(), jets: styledJets(), kind: m.kind, paused: isPrintPaused(),
       riemannView: deps.getRiemannView ? deps.getRiemannView() : null,
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),

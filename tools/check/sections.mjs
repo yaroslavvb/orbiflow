@@ -281,5 +281,6 @@ export const FILES = [
   'motion/play-dialog-polish.mjs',
   'ui/ipad-safari-boot.mjs',
   'fluid/first-swipe-generator-overlay.mjs',
+  'fluid/paused-jets-redraw.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

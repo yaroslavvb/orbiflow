@@ -2319,6 +2319,39 @@ test('zoom children lay fresh ink once while narrow jets still move on every sol
   }
 });
 
+test('paused camera changes never rewrite the dye grids in any geometry', () => {
+  const { viewport: { width: W, height: H }, dpr } = pick('laptop')[0];
+  for (const [sig, chart, active] of [
+    ['3333', 'disc', 'hypZoomActive'], ['of', 'uhp', 'hypZoomActive'],
+    ['*532', 'globe', 'sphereZoomActive'], ['4*2', 'plane', 'zoomActive'],
+  ]) {
+    const env = createMockWebGL2Env({ fboFloatComplete: true });
+    try {
+      resetFlags();
+      const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' });
+      const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m);
+      f.setVisible(true);
+      f.setDomain(d, { preserve: false, burst: false, chart });
+      const view = { W, H, dpr, chart, picToDom: picToDomMatrix(m, d) };
+      f.render({ ...view, zoom: 4 });
+      f.step(1 / 60);
+      f.render({ ...view, zoom: 4 });
+      const before = f.getFidelityMetrics();
+      assert.ok(f.stats()[active] && before.dyeReprojections > 0, chart);
+      for (const zoom of [8, 1, 2, 12]) {
+        assert.ok(f.render({ ...view, zoom, paused: true }), chart);
+        assert.ok(f.stats()[active], chart);
+        const after = f.getFidelityMetrics();
+        assert.equal(after.dyeRes, before.dyeRes, chart);
+        assert.equal(after.dyeReprojections, before.dyeReprojections, chart);
+      }
+      f.step(1 / 60);
+      f.render({ ...view, zoom: 12 });
+      assert.ok(f.getFidelityMetrics().dyeReprojections > before.dyeReprojections, chart + ' resumes');
+    } finally { resetFlags(); env.restore(); }
+  }
+});
+
 test('universal multi-scale: UHP 1x, phone 3333 4x, sphere *532 4x, Euclidean plane 4x, and honest worstPpt fidelity', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {

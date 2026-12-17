@@ -727,6 +727,26 @@ test('tabletHigh hypZoomGL uses simRes=144 and dyeRes=768 by default/scroll, upg
   resetFlags();
 });
 
+test('a paused off-centre 3333 grid follows the camera through a wall and back without resampling', () => {
+  resetFlags();
+  const { gl } = createMockWebGL2();
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const tex = { attach: u => u };
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
+  const domain = buildFluidDomain(makeModel(parseSignature('3333')));
+  const opts = { M: tx(0), C: tx(2), zoom: 4, parentPpt: 4, parentVelTex: tex, parentDyeTex: tex };
+  assert.ok(hz.syncWindow(domain, opts));
+  const writes = hz.dyeReprojections(), dye = hz.dyeTex();
+  for (const [dx, cross] of [[0.001, false], [0.1, true], [-0.05, true], [0, false]]) {
+    hz.trackPausedCamera({ M: cross ? mul(domain.walls[0].g, tx(dx)) : tx(dx) });
+    const expected = tx(dx - 2);
+    assert.ok(hz.childInvC().every((x, i) => Math.abs(x - expected[i]) < 1e-8));
+    assert.equal(hz.dyeReprojections(), writes);
+    assert.equal(hz.dyeTex(), dye);
+  }
+  hz.dispose();
+});
+
 test('the fine Jets window stays on the moving surface as its opacity falls', () => {
   resetFlags();
   const env = createMockWebGL2(), gl = env.gl;

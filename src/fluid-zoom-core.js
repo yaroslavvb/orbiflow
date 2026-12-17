@@ -669,6 +669,7 @@ export function createZoomState({ simRes, dyeRes, minDwellS, detailTau = 0.45, a
       },
       isMultiscale: () => st.multiscale,
       dyeReprojections: () => st.dyeReprojections,
+      matchesDomain: domain => st.domainKey === domain.key,
       isActive: () => rt.isReady() && st.active && st.valid && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
       blendWeight: () => (rt.isReady() && st.active && st.valid ? st.blendAlpha : 0),

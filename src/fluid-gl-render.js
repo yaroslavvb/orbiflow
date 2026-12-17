@@ -830,7 +830,14 @@ function idleStaggerOf(ctx) {
   return plan.idleStaggeredBuild(ctx.dev, idleStaggeredBuildS);
 }
 
-function stepChildLifecycle(ctx, viewKey, existing, ensureFn, wantActive, flagOn, lowTier, tierR, activePlayOrPaint, shut, zooming, activeMovingTouch, needChild = true, allowShutIdle = !shut || activePlayOrPaint, idleStagger = idleStaggerOf(ctx)) {
+function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, wantActive, flagOn, lowTier, tierR, activePlayOrPaint, shut, zooming, activeMovingTouch, needChild = true, allowShutIdle = !shut || activePlayOrPaint, idleStagger = idleStaggerOf(ctx)) {
+  // A frozen field has no solver steps to replenish the detail lost on
+  // each grid shift. Read the original window, or the parent on a cold load.
+  if (frame.args?.paused) {
+    if (flagOn && existing?.isActive() && existing.matchesDomain(ctx.currentDomain)) return 'held';
+    ctx[viewKey] = null;
+    return null;
+  }
   if (wantActive) {
     if (shouldDeferColdChild(ctx, existing, activePlayOrPaint, shut, zooming, activeMovingTouch)) {
       if (needChild) startParallelBgChild(ctx, existing, ensureFn);
@@ -856,6 +863,12 @@ function applyChildStep(ctx, viewKey, existing, step, domain, viewState, syncOpt
     return fadeOutChildWindow(ctx, existing, domain, { ...syncOpts, forceFadeOut: true });
   }
   ctx[viewKey] = { ...viewState, synced: false };
+  if (step === 'held') {
+    // Keep the latest view for the first step after Play. The plane and
+    // sphere already address the retained rect and basis in world space.
+    existing.trackPausedCamera?.(viewState);
+    return true;
+  }
   if (step.isReady()) {
     ctx[viewKey].synced = true;
     return syncReadyChildWindow(ctx, step, domain, syncOpts, shut, activePlayOrPaint, activeMovingTouch);
@@ -1054,7 +1067,7 @@ export function renderSphericalBranch(ctx, frame) {
   sEnter.chart = chart; sEnter.zoom = zoom; sEnter.parentGridS = parentGridS; sEnter.lowTierS = lowTierS; sEnter.sphereFlagOn = sphereFlagOn;
   const { enterPptS, wantSphereEnter } = plan.sphereChildEnter(ctx.dev, sEnter, sphereChildEnterOut);
   const sStep = stepChildLifecycle(
-    ctx, 'lastViewS', existingSphereZoom, ctx.ensureSphereZoomGL,
+    ctx, frame, 'lastViewS', existingSphereZoom, ctx.ensureSphereZoomGL,
     wantSphereEnter || (sphereFlagOn && !lowTierS && sphereWasActive), sphereFlagOn,
     lowTierS, tierR, activePlayOrPaint, shut, zooming, activeMovingTouch || !!frame.movingTouch, true, !shut,
   );
@@ -1356,7 +1369,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const zoomWasActive = !!(existingZoomGL && existingZoomGL.isActive());
   let zoomChildOn = false;
   const eStep = stepChildLifecycle(
-    ctx, 'lastViewE', existingZoomGL, ctx.ensureZoomGL,
+    ctx, frame, 'lastViewE', existingZoomGL, ctx.ensureZoomGL,
     wantChildE || (!lowTierE && zoomWasActive && canStayChildE), true,
     lowTierE, frame.tierR, activePlayOrPaintE, shut, zooming, activeMovingTouch || !!frame.movingTouch,
     !!(existingZoomGL || canChildE), !shut || activePlayOrPaintE, true,
@@ -2043,7 +2056,7 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   const visible = hypPlan.visible !== false;
   let hypChildOn = false;
   const hStep = stepChildLifecycle(
-    ctx, 'lastViewH', existingHypZoom, ctx.ensureHypZoomGL,
+    ctx, frame, 'lastViewH', existingHypZoom, ctx.ensureHypZoomGL,
     visible && (wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay)), hypFlagOn,
     lowTierH, tierR, activePlayOrPaintH, shut, zooming, activeMovingTouch || !!frame.movingTouch, visible,
   );
