@@ -161,6 +161,7 @@ export function createPageFidelity(deps) {
   let skipLog = null, idleSleepCtrl = null, lastActiveAt = 0, idleTicks = 0;
   let fidelityLastZoom = 1, lastGlRendererSeen = '', lastIdleFidelitySampleAt = 0, lastFidZoomAt = -1e9;
   let skippedIdleFidelity = false, lastResKey = '', frameResChanged = false, prevGovTier = -1;
+  let pausedDyeWrites = null;
   let prevNonFluidDrs = 1.0, prevNonFluidPpt = 1.0, prevNonFluidPrint = '', prevNonFluidPath = '';
   let prevLodReduced = null, prevFastCollar = null, prevInLodStill = null, prevNonFluidSliding = null, prevNonFluidZooming = false;
   let lastNonFluidTransitionKind = '';
@@ -998,6 +999,14 @@ export function createPageFidelity(deps) {
     // A running dye solver supplies the scene in both Jets and Fluid.
     // Waves shares the loop but has no advected dye.
     const isWavesNow = isFluidNow && !!fluid.isWaves?.();
+    // The flow meter stops on pause. A moving camera can still erase the
+    // frozen picture by repeatedly filtering its fine dye into a new grid.
+    const fm = isFluidNow && !isWavesNow ? fluid.getFidelityMetrics() : null;
+    const held = fm?.childActive && playCtrl.isPrintPaused?.() && !paintMode() && (fstate.didMove || fstate.zoomChanged);
+    if (held && pausedDyeWrites !== null && fm.dyeReprojections > pausedDyeWrites) {
+      fidelity.recordAnomaly('paused-dye-reprojection', { source: print?.kind, cooldownMs: 2000 });
+    }
+    pausedDyeWrites = held ? fm.dyeReprojections ?? null : null;
     const jets = replayMotion?.jets || (skipLog && !skipLog.isPaused() ? jetMotion : null);
     const trackJets = jets && isFluidNow && !isWavesNow && fstate.fluidRunning && !playCtrl.isPrintPaused?.();
     if (jets && shown2Now && m?.kind === 'E' && disc.euclidChart === 'riemann' &&
@@ -1016,7 +1025,6 @@ export function createPageFidelity(deps) {
     if (isFluidNow) {
       if (!isWavesNow) ensureFidelityGlAttached(fluid);
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-      const fm = !isWavesNow ? fluid.getFidelityMetrics() : null;
       if (fm) fidelity.sampleMetrics(fm, exposurePx);
       else if (isWavesNow) sampleWavesFidelity(exposurePx);
       else sampleNonFluidFidelity({ slidingNow, exposurePx, t });

@@ -16,7 +16,7 @@ const NO_MARKS = { off: true, cones: 0, lines: 0, segs: 0, glides: 0, ideal: 0 }
 const MARKS = { off: false, cones: 12, lines: 4, segs: 0, glides: 0, ideal: 0 };
 
 /** Twelve moving frames of a print on the globe, smeared, with `names` and `marks` over it: what the meter says. */
-function stroke({ fluid, names, marks, sharpMarks = false, generatorDraw = sharpMarks ? 'sharp' : null, shutter = true, overlay = {},
+function stroke({ fluid, paused = false, dyeWrites = () => null, names, marks, sharpMarks = false, generatorDraw = sharpMarks ? 'sharp' : null, shutter = true, overlay = {},
   stats = { flowTaps: { effective: 40, passes: 2, jitter: false, steps: 2 } }, blurNow = !fluid }) {
   let view = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const camAcc = createCameraAccumulator();
@@ -34,9 +34,9 @@ function stroke({ fluid, names, marks, sharpMarks = false, generatorDraw = sharp
       blurInfo: () => ({ blurActive: true, effectiveTaps: 40, blurTaps: 80, blurPasses: 2, blurSteps: 2, drewCones: !sharpMarks, ...(sharpMarks ? { unblurredMarks: true } : {}), ...overlay }),
       marksShown: () => (marks ? MARKS : NO_MARKS), names: () => (names ? NAMES : []), isGlActive: () => true,
     }),
-    getFluid: () => ({ hasDomain: () => fluid, isActive: () => fluid, isWaves: () => false, isPainting: () => false, isRunning: () => fluid, getGlContext: () => null, getSceneTex: () => null, getFidelityMetrics: () => null, getGpuMetrics: () => null, consumeTransitions: () => [], stats: () => stats }),
+    getFluid: () => ({ hasDomain: () => fluid, isActive: () => fluid, isWaves: () => false, isPainting: () => false, isRunning: () => fluid, getGlContext: () => null, getSceneTex: () => null, getFidelityMetrics: dyeWrites, getGpuMetrics: () => null, consumeTransitions: () => [], stats: () => stats }),
     getChainGl: () => null, getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1, drawHz: 60 }), hz: () => 60, div: () => 1, drawHz: () => 60 }),
-    getStage: () => null, getPaneBridge: () => ({ on: false, getGl: () => null }), getPane: () => null, getPlayCtrl: () => ({ getPlay: () => null }),
+    getStage: () => null, getPaneBridge: () => ({ on: false, getGl: () => null }), getPane: () => null, getPlayCtrl: () => ({ getPlay: () => null, isPrintPaused: () => paused }),
     getFluidInitStats: () => ({ isMobile: false, isPhone: false }), getFstate: () => fstate, getLodGov: () => ({ drsTier: 0, velEma: 0.4, lod: 0, justRestored: false }),
     getGlide: () => null, getPendingSlide: () => null, getSlideUntil: () => 0, getSlideSettleFrames: () => 0, decSlideSettleFrames: () => {},
     getFrameDrawCount: () => 10, getLastFrameBlurred: () => true, getLastWheelAt: () => -1e9, isInTick: () => false, isShown2: () => true, isShown3: () => false,
@@ -55,6 +55,15 @@ function stroke({ fluid, names, marks, sharpMarks = false, generatorDraw = sharp
   const g = pf.fidelity.get();
   return { ...g.ghost, anomalies: g.anomalies.map((a) => a.kind), alerts: g.anomalies };
 }
+
+test('paused Jets can lose the centre on a pan even with the solver stopped', () => {
+  for (const paused of [false, true]) for (const writes of [false, true]) {
+    let count = 8;
+    const dyeWrites = () => ({ childActive: true, dyeReprojections: writes ? ++count : count });
+    const result = stroke({ fluid: true, paused, dyeWrites });
+    assert.equal(result.anomalies.includes('paused-dye-reprojection'), paused && writes);
+  }
+});
 
 test('exposed generators can obscure the fluid when a tiny target is stretched across the view', () => {
   const overlay = { drewOverlay: true, pxPerCss: 2 / 1376 };

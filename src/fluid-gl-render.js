@@ -974,7 +974,9 @@ function recordRenderTransitionsAndMetrics(
   const effWorstForSim = childActive ? (pWorst + (worstPpt - pWorst) * blendClamped) : worstPpt;
   const rawDpr = Number.isFinite(frame.args && frame.args.dpr) && frame.args.dpr > 0 ? frame.args.dpr : frame.curDpr;
   const canvasUpscale = frame.curDpr > 0 ? Math.max(1, rawDpr / frame.curDpr) : 1;
+  const child = ctx.currentDomain.kind === 'H' ? ctx.hypZoomGL : ctx.currentDomain.kind === 'S' ? ctx.sphereZoomGL : ctx.zoomGL;
   ctx.lastFidelityMetrics = {
+    dyeReprojections: child?.dyeReprojections?.() ?? 0,
     ppt,
     centerPpt,
     worstPpt,

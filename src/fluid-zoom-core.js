@@ -213,6 +213,7 @@ export function finishZoomReproject(rt, st, simRes, clearVel, clearPressure, run
   if (runVel) runVel();
   else if (clearVel) { rt.clearFbo(vel.read.fbo, simRes); rt.clearFbo(vel.write.fbo, simRes); }
   runDye();
+  st.dyeReprojections++;
   if (clearPressure) { rt.clearFbo(pressure.read.fbo, simRes); rt.clearFbo(pressure.write.fbo, simRes); }
   st.needsStepAfterShift = true;
 }
@@ -632,6 +633,7 @@ export function createZoomState({ simRes, dyeRes, minDwellS, detailTau = 0.45, a
     targetBlend: 0,
     detailTimer: 0,
     stateAge: minDwellS,
+    dyeReprojections: 0,
     needsStepAfterShift: false,
     curViscosity: 0.5,
     curBaseVelFade: 0.985,
@@ -666,6 +668,7 @@ export function createZoomState({ simRes, dyeRes, minDwellS, detailTau = 0.45, a
         if (typeof t.multiscale === 'boolean') st.multiscale = t.multiscale;
       },
       isMultiscale: () => st.multiscale,
+      dyeReprojections: () => st.dyeReprojections,
       isActive: () => rt.isReady() && st.active && st.valid && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
       blendWeight: () => (rt.isReady() && st.active && st.valid ? st.blendAlpha : 0),
