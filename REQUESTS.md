@@ -22010,3 +22010,23 @@ The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. T
 - Principle 11. On the mini, 153 focused units and 44 Chromium checks passed. Reviewed 80 Chromium stills at five screen sizes in both themes. No full suite, physical tablet, phone or Safari run.
 
 **Waiting for his look** on Mac Chrome at [the paused 3333 view](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_-0.250592051_1.142319594_1.4907590561&paused=1).
+
+## Thu 17 Dec 2026 · n-1217-115620-1 · Jerky Mirror Play and the status bar · Hub #370
+
+<!-- orbiflow-report jerk 2026-12-17T11:56:20-08:00 -->
+> I just played the following on my screen, and things are noticeably jerky, but it doesn't seem reflected in my telemetry status bar. Something is wrong with the telemetry. This needs to be fixed.
+
+**Class.** A frame can arrive at the browser on time and miss a display refresh. The 4.35 s clip has 200 frames. Of 140 adjacent pairs one beat apart, the picture repeated seven times and moved roughly twice as far 15 times. Another 59 intervals span more than one beat in the recording itself. That rules out deriving a precise skip count from the movie. The filename and movie creation times differ. Two matching *642 Safari visits on 38e8343 bracket those times, so the tracker leaves the clip unassigned.
+
+**Evidence.** Episode 29262 on the exact view reported 1,831 frames in 30.57 s, 3 skips, 4 late starts and no presentation reports. The bar and its account agreed. Episode 29271 reported 1 skip in 3,084 frames, again without presentation reports. In a 10 s repeat with the local WebKit reader the simulation stayed at step 48, the camera submitted 600 frames and 23 serials were absent between adjacent compositor samples. The meter went from 0 to 23 skips with one reader gap excluded. The independent late-start count stayed at 1. This demonstrates the blind spot without attributing those 23 to his recording.
+
+**Built and checked**
+- 0. Both panes and 60 and 120 Hz clocks share the frame account. Tests cover duplicate reports, suspended sampling, wrap and resets.
+- 4. Inspected 80 Chromium stills at five device sizes in both themes, plus the WebKit bar at tablet and phone widths.
+- 7. Pause and playback are unchanged. Late starts alone never add skips.
+- 8. The local opt-in reader runs only in its guarded WebKit test window. Ordinary visits do no additional pixel reads.
+- 9. The bar shows fps* for unverified rates and late for WebKit starts. The tooltip explains each.
+- 10. The status bar and log share one account. The log also samples timestamps within bursts of late WebKit starts.
+- 11. Tried local Mac WebKit. Physical iPads, Pixels and physical panel scanout were not tested. A post-release comparison needs a new matching visit.
+
+**Waiting for his look** on Mac Safari at [*642 Mirror Play](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_1.8738198266_0.3417691545_0.4429036166&dir=mirror.1&play=1&paused=1).

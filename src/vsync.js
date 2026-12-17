@@ -110,7 +110,7 @@ export function classifySyncCause(e) {
 }
 
 /** Monitor frames drawn on rAF: handover lateness, presentation timing, clock beat, screen helper, GPU overruns. */
-export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false, absSlowShare = 0, maxClockHz, targetHz: targetHz0 = 0, slowScreens = defaultSlowScreens(), onColdStartHitch = null, onFreezeStall = null, onShownGap = null, isFrameClockActive = null, late } = {}) {
+export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false, absSlowShare = 0, maxClockHz, targetHz: targetHz0 = 0, slowScreens = defaultSlowScreens(), onColdStartHitch = null, onFreezeStall = null, onShownGap = null, onLateStart = null, isFrameClockActive = null, late } = {}) {
   const tRaf = new Float64Array(ring), tPres = new Float64Array(ring), work = new Float64Array(ring), beat = new Float64Array(ring), due = new Float64Array(ring);
   const presentation = createPresentationWindow({ tRaf, tPres, due, breakMs: BREAK_MS });
   const handMs = new Float32Array(ring).fill(-1);
@@ -264,7 +264,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     }
   }
 
-  function recordWebkitBegunLate(s) {
+  function recordWebkitBegunLate(s, at, startDelay, handedMs, limit) {
     if (!has(s)) return;
     const i = s % ring;
     if (begunLateSeen[i]) return;
@@ -273,6 +273,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     for (const cp of windowCheckpoints.values()) {
       if (cp.generation === generation && s >= cp.startSerial) cp.webkitBegunLate += 1;
     }
+    // A late start can be followed by an on-time picture. Report the
+    // evidence independently, even when the skip account stays unchanged.
+    onLateStart?.(at, startDelay, handedMs, limit);
   }
 
   function recordFreezeStall(at, dtMs, kind = 'freeze-stall') {
@@ -904,7 +907,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const limit = LATE_SHARE * effDrawBeat + coarseTimerMs;
     if (byBeginning && first && pos[i] > GRACE_FRAMES && t - tRaf[i] <= BREAK_MS && lateMs <= BREAK_MS) {
       const begunLateMs = t - refT;
-      if (begunLateMs > 0.25 && (begunLateMs + lateMs) > limit) recordWebkitBegunLate(serial);
+      if (begunLateMs > 0.25 && (begunLateMs + lateMs) > limit) recordWebkitBegunLate(serial, t, begunLateMs, lateMs, limit);
     }
     const told = () => lose('late', serial, ms, { handedMs: lateMs, rafLagMs });
     if (t - tRaf[i] > 1.6 * effDrawBeat) return told();
@@ -1061,6 +1064,20 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       }, spanMove);
     }
     return false;
+  }
+
+  // The WebKit strip carries the serial itself, unlike the two external
+  // display counters. Charge each missing submitted frame once. A repeated
+  // marker and its subsequent jump describe the same missing picture.
+  function missedSerial(s) {
+    if (!Number.isInteger(s) || !has(s) || s <= resetSerial || s <= stretchFrom + GRACE_FRAMES || trusted()) return false;
+    const i = s % ring;
+    if (!linked[i] || pos[i] <= GRACE_FRAMES) return false;
+    const ms = acc.place() - acc.lostAt(s);
+    if (ms < 0.01) return false;
+    const info = { why: 'the compositor passed over a submitted frame number' };
+    slip('screen', s, 1, info);
+    return lose('screen', s, ms, info);
   }
 
   function screen(t, refreshes = 1, how = 'held', displayHz = 0) {
@@ -1294,7 +1311,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       pageLate: trust ? { frames: besideN, events: beside.map(told) } : null,
       browser: coming ? { frames: shown, counted: trust, reports: trust ? 0 : besideN, latencyMs, events: trust ? [] : beside.map(told) } : null,
       usualMs: usual, worstMs: worstWork, latencyMs,
-      onsetSkips, onsetWorstMs, webkitBegunLate, freezeStalls, freezeMaxMs,
+      onsetSkips, onsetWorstMs, webkitBegunLate, measuresLateStarts: byBeginning, freezeStalls, freezeMaxMs,
       events: entries().map(told), slowFrames: slowFrames.map((f) => ({ ...f })),
     };
   }
@@ -1404,7 +1421,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   return {
     frame, idle, paced, clock, clockHz: () => tickHz, drawHz, drawSerial, cursor, lastEvent, rest, presented, handed, away,
-    noteGpuOverrun, noteGpuQueue, noteDragFrame, screen, ended, reset, setTrust, setTargetHz, trace, windowMax,
+    noteGpuOverrun, noteGpuQueue, noteDragFrame, screen, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
     stats, runStats, fpsLine, skips: acc.skips, lostAt: () => lostAt, frames: () => n, generation: () => generation,
     getPresentation: (startMs = 0) => presentation.read(serial, startMs),
     resetPresentation: () => presentation.reset(serial),
@@ -1432,6 +1449,7 @@ const KIND = { late: 'the page was late for the frame', work: 'frame work exceed
 const KIND_SHOWN = { ...KIND, held: 'the picture came late to the screen', lost: 'a picture never reached the screen' };
 
 function screenSentence(sc) {
+  if (sc?.strip) return 'This WebKit test window is checking the frame numbers seen by the Mac compositor. Gaps in the reader are excluded.';
   if (sc && sc.asked) {
     const name = sc.display?.name || '';
     if (sc.state === 'watching') return `The screen is watched too (sync=screen): a helper on this Mac counts the frames that this display${name ? ` (${name})` : ''} did not show, with nothing recorded. It sees two small squares of its own, not this page.`;
@@ -1454,13 +1472,13 @@ export function syncTitle(st, { ahead = true } = {}) {
   const out = [], byShown = hasPresentation(st), kind = byShown ? KIND_SHOWN : KIND;
   const rate = `${hzText(st.drawHz || 60)} Hz` + (st.every > 1 ? ` (every ${st.every === 2 ? 'second' : st.every === 3 ? 'third' : st.every + 'th'} refresh of a ${hzText(st.displayHz)} Hz screen)` : '');
   if (pageTimingOnly(st)) {
-    out.push('This display can miss a frame after the page hands it over.');
+    out.push('The asterisk marks a rate estimated from page timing. This display can miss a frame after the page hands it over.');
     const gpu = st.causeCounts?.gpu;
     if (gpu > 0) out.push(`The count includes ${plural(gpu, 'skip')} estimated from GPU timing. Timing alone cannot confirm what reached the display.`);
     if (st.screenSkips > 0) out.push('Earlier screen misses are still included.');
   }
-  if (st.webkitBegunLate > 0) {
-    out.push(`${plural(st.webkitBegunLate, 'late WebKit start')} detected. A late start alone cannot confirm a missed picture.`);
+  if (st.measuresLateStarts || st.webkitBegunLate > 0) {
+    out.push(`${plural(st.webkitBegunLate || 0, 'late WebKit start')} detected. Late counts frames that began behind schedule and crossed the handover threshold. A late start alone cannot confirm a missed picture. Late starts and skips can overlap.`);
   }
   if (!st.frames && !st.skips) out.push(`Sync: nothing has moved yet. Drawn at ${rate}.`);
   else if (!st.skips) out.push(`Sync: ${plural(st.frames, 'frame')} at ${rate}, none skipped${pageTimingOnly(st) ? ' by the page’s count' : ''}.`);

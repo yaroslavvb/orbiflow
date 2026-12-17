@@ -71,6 +71,31 @@ function play(t, hz, stream) {
   return { meter, frame, expectOneMore, paints, receipts };
 }
 
+test('Safari Play labels page timing and paints late starts even without another skip', t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vendor: 'Apple Computer, Inc.' } });
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior);
+    else delete globalThis.navigator;
+  });
+  const { meter, paints } = play(t, 60, 'pattern');
+  let at = 1000;
+  for (let i = 0; i < 60; i++) {
+    at = i === 36 ? at + 26 : i === 48 ? at + 27 : Math.round(1000 + i * 1000 / 60);
+    if (i) meter.syncMon.handed(at, 1);
+    meter.recordFrame('pattern', at, { hz: 60, div: 1 });
+  }
+  meter.paintLatency(true);
+  assert.match(paints.at(-1), /fps\*.*0 skips.*2 late/);
+  const events = meter.fidelity.get().anomalies.filter(a => a.kind === 'webkit-late-start');
+  assert.equal(events.length, 1, 'sample one timestamp in a 250 ms burst');
+  assert.ok(events[0].score > events[0].thresh);
+  assert.equal(events[0].handedMs, 1);
+  meter.resetReproMetrics();
+  meter.paintLatency(true);
+  assert.match(paints.at(-1), /0 late/);
+});
+
 for (const hz of [60, 120]) {
   for (const pane of ['pattern', 'surface']) test(`${hz} Hz · ${pane} notifies once when the bar catches up after a seal`, t => {
     const { frame, meter, receipts } = play(t, hz, pane);

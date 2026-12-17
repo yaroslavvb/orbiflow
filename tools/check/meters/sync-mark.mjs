@@ -62,13 +62,13 @@ section('sync mark', async () => {
   await rest(S);
   const s0 = await S.evaluate(() => ({ ...window.orbiflow.sync.get(), title: document.getElementById('fps-meter').title, reb: window.orbiflow.proto.fullRebuilds, swaps: window.orbiflow.proto.aheadSwaps }));
   ok(s0.ahead === true && s0.probe === false && s0.canSee === chromium && s0.skips === 0 && s0.mark && /sync/i.test(s0.title), 'the sync mark is there before anything moves, and frames are drawn ahead', `(frames=${s0.frames})`);
-  ok(/^\S+ fps · \d+ Hz · 0 skips · \d+ pops? · (?:sharp|soft|blurry) · (?:HQ|MQ|LQ)$/.test(s0.mark.face) && !/\(page\)/.test(s0.mark.face) && s0.mark.hz === String(s0.screenHz), 'the line reads one rate, the screen\'s Hertz, the count of skips, the fidelity pops/sharpness, and the quality the page draws at', `("${s0.mark.face}")`);
+  ok(/^\S+ fps\*? · \d+ Hz · 0 skips · \d+ pops? · (?:sharp|soft|blurry) · (?:HQ|MQ|LQ)$/.test(s0.mark.face) && !/\(page\)/.test(s0.mark.face) && s0.mark.hz === String(s0.screenHz), 'the line reads one rate, the screen\'s Hertz, the count of skips, the fidelity pops/sharpness, and the quality the page draws at', `("${s0.mark.face}")`);
   await S.evaluate(() => window.orbiflow.sync.reset());
   await S.click('#go2');
   await S.waitForTimeout(7000);
   const s1 = await S.evaluate(() => ({ ...window.orbiflow.sync.get(), reb: window.orbiflow.proto.fullRebuilds, why: window.orbiflow.proto.lastRebuildWhy, swaps: window.orbiflow.proto.aheadSwaps, el: !!document.querySelector('.sync-probe') }));
   ok(s1.frames >= 250 && s1.drawHz >= 59 && /Hz$/.test(s1.mark.rate), 'Play is counted frame by frame, at the rate the page draws', `(frames=${s1.frames}, ${s1.mark.rate}, skips=${s1.skips}, slow=${s1.slow})`);
-  const f1 = /^(\d+) fps · (\d+) Hz · (\d+) skips? · \d+ pops? · (?:sharp|soft|blurry) · (HQ|MQ|LQ)$/.exec(s1.mark.face);
+  const f1 = /^(\d+) fps\* · (\d+) Hz · (\d+) skips? · \d+ pops? · (?:sharp|soft|blurry) · (HQ|MQ|LQ)$/.exec(s1.mark.face);
   // (the rate is what the skips leave of 60, since his notes of Fri 11 Dec 2026, 21:52: "If it's 59 frames per second, then
   // every [second] I expect a skip", and 22:04: "It's showing 53 frames per second, but nothing is skipping". Until then it
   // was the frame clock's rate, which says nothing of a picture handed over late. The section "one account" holds the two
@@ -454,12 +454,12 @@ section('sync mark', async () => {
     await rest(Z);
     await Z.waitForTimeout(700);      // (the pacer's look at the clock, and the line written after it)
     const z0 = await Z.evaluate(() => window.orbiflow.sync.get());
-    ok(/^\S+ fps · 120 Hz · 0 skips · \d+ pops? · (?:sharp|soft|blurry) · (?:HQ|MQ|LQ)$/.test(z0.mark.face) && z0.screenHz === 120, 'on a screen of 120 Hz the line says 120 Hz before anything has moved', `("${z0.mark.face}")`);
+    ok(/^\S+ fps\*? · 120 Hz · 0 skips · \d+ pops? · (?:sharp|soft|blurry) · (?:HQ|MQ|LQ)$/.test(z0.mark.face) && z0.screenHz === 120, 'on a screen of 120 Hz the line says 120 Hz before anything has moved', `("${z0.mark.face}")`);
     await Z.evaluate(() => window.orbiflow.sync.reset());
     await Z.click('#go2');
     await Z.waitForTimeout(3000);
     const z1 = await Z.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return { ...window.orbiflow.sync.get(), title: b.title }; });
-    const zf = /^(\d+) fps · (\d+) Hz · /.exec(z1.mark.face);
+    const zf = /^(\d+) fps\* · (\d+) Hz · /.exec(z1.mark.face);
     ok(zf && Math.abs(Number(zf[1]) - 60) <= 4 && zf[2] === '120' && z1.clockHz === 120 && z1.displayHz === 120 && z1.every === 2 && /The screen: 120 Hz, by the beat of the browser's frame clock; the page draws every second refresh, 60 frames a second\./.test(z1.title),
       'and under Play there it reads 60 frames a second on 120 Hz: the page draws every second refresh, as the note says', `("${z1.mark.face}", the clock's beat ${z1.clockHz} Hz, every ${z1.every})`);
     await zc.close();

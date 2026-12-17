@@ -105,6 +105,12 @@ npm run perf:ios
 npm run perf:android
 ```
 
+### Checking the status bar on a Mac
+
+`fps*` means the page estimated the rate from its own timing. A picture can still miss the display after handover. WebKit's `late` count shows frames that started behind schedule and crossed the handover threshold. A late start can recover or coincide with a skip, so never add the two counts.
+
+With permission to use Screen Recording on a Mac, run `node tools/display-check.mjs --read-strip --seconds=12`. This opens a temporary WebKit window on the local build with Jets paused and Mirror Play moving. Pass a quoted `k=…` hash without the leading # to replay another moving view. The reader samples only a 208 × 8 point marker in that window. It sends no images, saves none and has no telemetry endpoint. It feeds missing frame numbers back to the test meter only across adjacent compositor timestamps. Repeats alone and gaps in capture provide no such evidence. This checks a compositor marker, not physical scanout. A normal visit cannot start it.
+
 ## Runtime Console API
 
 The page exposes `window.orbiflow` (with a compatibility alias `window.fn = window.orbiflow`) for inspection, scripted gestures, sync/fidelity meters, and perf traces (`window.orbiflow.state()`, `window.orbiflow.sync.get()`, `window.orbiflow.fidelity`, `window.orbiflow.perf`, `window.orbiflow.skipLog`).

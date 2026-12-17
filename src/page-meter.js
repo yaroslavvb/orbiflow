@@ -163,6 +163,15 @@ export function createPageMeter(deps) {
         source: print ? print.kind : '',
       });
     },
+    onLateStart: (t, startMs, handedMs, limit) => {
+      // Keep the whole count in the sync monitor. Sample the timing of
+      // individual late starts so a recording can be matched to the burst.
+      fidelity.recordAnomaly('webkit-late-start', {
+        t, ms: +startMs.toFixed(2), handedMs: +handedMs.toFixed(2),
+        score: +(startMs + handedMs).toFixed(2), thresh: +limit.toFixed(2),
+        source: deps.getPrint?.()?.kind || '', cooldownMs: 250,
+      });
+    },
     onShownGap: (ev) => {
       if (!ev) return;
       const print = deps.getPrint();
@@ -830,6 +839,15 @@ export function createPageMeter(deps) {
     onHeld: (t, n, how, hz) => { const counted = syncMon.screen(t, n, how, hz); if (counted) syncChanged(); return counted; },
     onChange: () => { metaDirty = true; paintLatency(true); syncLatencyMeta(); },
   });
+  // The opt-in WebKit lab stamps the actual submitted serial. An independent
+  // animation callback would keep counting while the page had stopped.
+  const strip = typeof window !== 'undefined' && window.location?.hostname === '127.0.0.1'
+    && window.navigator?.webdriver ? window.__orbiflowStrip : null;
+  if (strip) strip.missed = serial => {
+    if (!syncMon.missedSerial(serial)) return false;
+    syncChanged();
+    return true;
+  };
 
   /** The monitor's numbers, with what the helper says of the screen beside them (what the mark and its note are made from). */
   function syncStats() {
@@ -838,6 +856,7 @@ export function createPageMeter(deps) {
     // establish whether any two eligible reports actually arrived.
     st.stood.probe = !syncProbe ? 'unavailable' : !syncProbeOn ? 'off' : syncTrust ? 'counted' : 'diagnostic';
     st.screen = screenLink.stats();
+    if (strip?.watching()) st.screen = { state: 'watching', asked: true, strip: true };
     return st;
   }
 
@@ -952,6 +971,8 @@ export function createPageMeter(deps) {
     const st = latencyMeter.stats(), synced = syncStats();
     const rate = st.n === 0 ? 0 : syncMon.fpsLine(now), full = synced.fpsFull;
     const fps = fmtFps(rate);
+    const fpsUnit = synced.frames && pageTimingOnly(synced) ? 'fps*' : 'fps';
+    const late = synced.measuresLateStarts ? String(synced.webkitBegunLate) : '';
     const fpsTone = st.n === 0 ? 'faint' : rate < 0.45 * full ? 'bad' : rate < 0.85 * full ? 'warn' : 'ink';
     const sm = syncMark(synced, now);
     // Drop ' (page)' from the status bar (his notes of Sun 13 Dec 2026, 14:04 & Mon 14 Dec, 09:04: "page in
@@ -967,12 +988,12 @@ export function createPageMeter(deps) {
     const ghost = fm.ghostText || '', ghostTone = ghost ? fm.ghostTone : 'muted';
     const quality = qualityName(), qualityTone = qualityNow && qualityNow.tier > 0 ? 'ink' : 'muted';
     return {
-      fps, fpsTone, hz, hzTone, screenHz: scr.hz, skips, skipTone, scope, screens: sm.skips ? sm.screens : '', sm,
+      fps, fpsUnit, fpsTone, late, hz, hzTone, screenHz: scr.hz, skips, skipTone, scope, screens: sm.skips ? sm.screens : '', sm,
       pops, popTone, grade, gradeTone,
       ghostFrames: fm.ghostFrames, ghost, ghostTone,
       ghostGrade: fm.ghostGrade, ghostScore: fm.ghostScore, ghostMax: fm.ghostMax, lastGhostAt: fm.lastGhostAt,
       quality, qualityTone, tcReading,
-      text: `${fps} fps · ${hz} Hz · ${skips}${scope}${sm.skips && sm.screens ? `, ${sm.screens}` : ''} · ${pops} · ${grade}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}${quality ? ` · ${QUALITY_MARKS[quality] || quality}` : ''}`,
+      text: `${fps} ${fpsUnit} · ${hz} Hz · ${skips}${scope}${sm.skips && sm.screens ? `, ${sm.screens}` : ''}${late ? ` · ${late} late` : ''} · ${pops} · ${grade}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}${quality ? ` · ${QUALITY_MARKS[quality] || quality}` : ''}`,
     };
   }
 
@@ -983,7 +1004,7 @@ export function createPageMeter(deps) {
     let f = meterFace(performance.now());
     if (as) f = { ...f, ...as, sm: { ...f.sm, ...(as.sm || {}) } };
     const sm = f.sm;
-    const key = `${f.fps}|${f.fpsTone}|${f.hz}|${f.hzTone}|${f.skips}|${f.scope}|${f.skipTone}|${f.screens}|${f.pops}|${f.popTone}|${f.grade}|${f.gradeTone}|${f.ghost || ''}|${f.ghostTone || ''}|${f.tcReading}|${f.quality}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
+    const key = `${f.fps}|${f.fpsUnit}|${f.late}|${f.fpsTone}|${f.hz}|${f.hzTone}|${f.skips}|${f.scope}|${f.skipTone}|${f.screens}|${f.pops}|${f.popTone}|${f.grade}|${f.gradeTone}|${f.ghost || ''}|${f.ghostTone || ''}|${f.tcReading}|${f.quality}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
     // An early update for one loss mustn't postpone the next regular
     // refresh if more losses follow on a busy screen.
     if (!isolatedSkip || now - lastMeterRefresh >= METER_INTERVAL_MS) lastMeterRefresh = now;
@@ -1019,9 +1040,10 @@ export function createPageMeter(deps) {
       // Use hair spaces around the dots before giving up a number slot. Both go by the width alone,
       // so that nothing in the line moves when a count or a word in it changes.
       const separator = compact ? '·' : !sm.ring && !f.screens && fpsW < 380 ? '\u200a·\u200a' : ' · ';
-      const list = [[f.fps, 1, meterPal[f.fpsTone], rateDigits], [' fps', 0, mu], [separator, 0, mu], [f.hz, 1, meterPal[f.hzTone], rateDigits], [' Hz', 0, mu], [separator, 0, mu], [skipN, 1, meterPal[f.skipTone], digits], [skipWord, 1, meterPal[f.skipTone]]];
+      const list = [[f.fps, 1, meterPal[f.fpsTone], rateDigits], [' ' + f.fpsUnit, 0, mu], [separator, 0, mu], [f.hz, 1, meterPal[f.hzTone], rateDigits], [' Hz', 0, mu], [separator, 0, mu], [skipN, 1, meterPal[f.skipTone], digits], [skipWord, 1, meterPal[f.skipTone]]];
       if (f.scope && !sm.ring && fpsW >= SCOPE_ROOM) list.push([f.scope, 0, mu]);     // (without the room its note says it alone)
       if (f.screens) list.push([', ', 0, mu], [f.screens, 0, meterPal.screen]);
+      if (f.late) list.push([separator, 0, mu], [f.late, 1, Number(f.late) ? meterPal.warn : mu, digits], [' late', 0, mu]);
       list.push([separator, 0, mu], [popN, 1, popPaint, digits], [popWord, 1, popPaint]);
       if (withGrade) list.push([separator, 0, mu], [f.grade, 0, meterPal[f.gradeTone || 'muted'], withSlots ? ['sharp', 'soft', 'blurry'] : 0]);
       if (ghostParts) {
@@ -1153,6 +1175,7 @@ export function createPageMeter(deps) {
       patternDrawPerf[i] = surfaceDrawPerf[i] = NaN;
       receipts[i] = 0;
       if (syncProbe) syncProbe.mark(sn);
+      if (strip) strip.mark(sn);
       loop.armFrameEnd(sn);
     }
     if (stream === 'surface') {

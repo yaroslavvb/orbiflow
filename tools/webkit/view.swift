@@ -16,6 +16,7 @@ let argv = CommandLine.arguments
 if argv.count < 7 { print("{\"event\":\"usage\"}"); exit(2) }
 let width = Double(argv[1]) ?? 1376, height = Double(argv[2]) ?? 894, scale = Double(argv[3]) ?? 1
 let agent = argv[4], touch = argv[5] == "1", hosts = argv[6].split(separator: ",").map(String.init)
+let checkDisplay = argv.count > 7 && argv[7] == "strip"
 
 func say(_ o: [String: Any]) {
   guard JSONSerialization.isValidJSONObject(o), let d = try? JSONSerialization.data(withJSONObject: o), let s = String(data: d, encoding: .utf8) else { print("{\"event\":\"unsayable\"}"); return }
@@ -70,8 +71,14 @@ final class Driver: NSObject, WKNavigationDelegate {
       if !agent.isEmpty { self.view.customUserAgent = agent }
       self.view.navigationDelegate = self
       self.window.contentView = self.view
-      self.window.orderBack(nil)
-      say(["event": "ready"])
+      if checkDisplay {
+        self.window.title = "Orbiflow display check"
+        self.window.center()
+        self.window.orderFrontRegardless()
+      } else {
+        self.window.orderBack(nil)
+      }
+      say(["event": "ready", "window": self.window.windowNumber])
     }
   }
 

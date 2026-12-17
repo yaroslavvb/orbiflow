@@ -61,17 +61,17 @@ export function collectorInReach(hosts) {
  * is blocked, and the page is told that it is driven, so it reports nothing. The collector is never in its reach (his
  * word of Sun 13 Dec 2026, 16:05: its database is for what people did; tools/lib/playwright.mjs).
  */
-export async function openWebKit({ device = null, width = device ? device.viewport.width : 1376, height = device ? device.viewport.height : 894, dpr = device ? device.dpr : 1, agent = device && device.engine === 'webkit' ? IPAD_AGENT : '', touch = !!(device && device.touch), hosts = ['127.0.0.1'], patience = 120000 } = {}) {
+export async function openWebKit({ device = null, width = device ? device.viewport.width : 1376, height = device ? device.viewport.height : 894, dpr = device ? device.dpr : 1, agent = device && device.engine === 'webkit' ? IPAD_AGENT : '', touch = !!(device && device.touch), hosts = ['127.0.0.1'], patience = 120000, checkDisplay = false } = {}) {
   const collector = collectorInReach(hosts);
   if (collector) throw new Error(`the WebKit view may not be given ${collector}: a page could reach the collector through it (tools/lib/playwright.mjs)`);
-  const child = spawn(webkitBinary(), [String(width), String(height), String(dpr), agent, touch ? '1' : '0', hosts.join(',')], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = spawn(webkitBinary(), [String(width), String(height), String(dpr), agent, touch ? '1' : '0', hosts.join(','), checkDisplay ? 'strip' : ''], { stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = new Map(), events = [];
   let n = 0, ready, notReady, gone = false;
   const isReady = new Promise((res, rej) => { ready = res; notReady = rej; });
   const end = (why) => { gone = true; for (const [, w] of waiting) { clearTimeout(w.t); w.rej(new Error(why)); } waiting.clear(); notReady(new Error(why)); };
   readline.createInterface({ input: child.stdout }).on('line', (line) => {
     let o; try { o = JSON.parse(line); } catch { return; }
-    if (o.event === 'ready') return void ready();
+    if (o.event === 'ready') return void ready(o.window);
     if (o.event === 'failed') return void notReady(new Error(o.why));
     if (o.event) return void events.push(o);
     const w = waiting.get(o.id); if (!w) return;
@@ -86,9 +86,10 @@ export async function openWebKit({ device = null, width = device ? device.viewpo
     waiting.set(id, { res, rej, t: setTimeout(() => { waiting.delete(id); rej(new Error(`${what}: no answer in ${ms / 1000} s`)); }, ms) });
     child.stdin.write(JSON.stringify({ id, do: what, ...more }) + '\n');
   });
-  await isReady;
+  const windowNumber = await isReady;
   let load = 0;
   const page = {
+    windowNumber,
     /** A new address loads the page anew, though only what stands after the # is another. */
     goto: (url) => { const u = new URL(url); if (/^https?:$/.test(u.protocol)) u.searchParams.set('load', String(++load)); return ask('open', { url: u.href }); },
     /** A function of one argument, or the text of one's body, in the page; its answer by way of JSON. */
