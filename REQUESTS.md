@@ -22030,3 +22030,25 @@ The 11:31:23 screenshot matches the final address of episode 29106 on 745026b. T
 - 11. Tried local Mac WebKit. Physical iPads, Pixels and physical panel scanout were not tested. A post-release comparison needs a new matching visit.
 
 **Waiting for his look** on Mac Safari at [*642 Mirror Play](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_1.8738198266_0.3417691545_0.4429036166&dir=mirror.1&play=1&paused=1).
+
+## Thu 17 Dec 2026 · n-1217-121505-1 · A generator line flashes during a pan · Hub #371
+
+<!-- orbiflow-report visual 2026-12-17T12:15:05-08:00 29361 38e8343 -->
+> So they change in brightness significantly. This should be counted under pops: things/rendering artifacts that trigger human orientation reflexes and bring to the thing.
+
+**Class.** A sudden, local change that draws attention can happen in a layer painted above an otherwise stable picture. The exact paused Jets wheel episode recorded 105 frames, 2 skips, 0 pops and 0 ghosts. The fluid probe ran before the guides were added. The still painter used 44% mirror opacity. The moving painter compensated for an opaque theme background even though the layer was transparent, leaving about 22% opacity in the dark theme. The light theme changed in the opposite direction.
+
+**Why count it.** Novelty and significance affect [orienting](https://pmc.ncbi.nlm.nih.gov/articles/PMC3645482/). A sudden increase in brightness can pull [the eyes toward an existing object](https://pubmed.ncbi.nlm.nih.gov/10788651/). A change that [stands out in time](https://pubmed.ncbi.nlm.nih.gov/16313663/) matters even when the scene is already moving. Those observations motivate a proxy for visible flashes. No measurement of the observer or universal perceptual cutoff is implied.
+
+**Built and checked**
+- 0. Compared visible mirror and translation strokes across 2D and moving WebGL draws. Swept light and dark ink, clipped and short spans, ordinary motion, missing samples, resets and intentional changes. Crosscap dashes, spherical lines and cones have no separate new sensor.
+- 3. On the moving transparent overlay, convert RGB to linear light and keep the original opacity. Preserve the existing opaque-ground correction on other pictures.
+- 4. Use projected stroke lengths in CSS pixels. Inspected 80 Chromium stills at five sizes across the two themes.
+- 7. Compare successive like strokes only. A path change, zoom, displacement or difference in tile count alone cannot trigger a pop.
+- 8. Reuse the stroke color and visible span supplied to each painter. Only the browser test reads back overlay pixels.
+- 10. The detector requires at least 24 visible CSS pixels and a change in estimated stroke contrast of at least 0.10 on the 0–1 scale and 25% of the larger value. These are tunable engineering thresholds. It groups a blink and immediate return within 250 ms. On the old renderer it detected the drop and the return 300 ms later. On the repaired renderer the same central sample held 497, 497, 497, 498, 498 opaque pixels’ worth of ink instead of 497, 497, 248, 248, 247. No generator pops. Both collector projections preserved the simulated event in local tests.
+- 11. Replayed the supplied view in stepped Chromium at laptop size. The live Safari comparison awaits use.
+
+**Related telemetry work.** Hub #372. The same replay checks exposed a pre-existing rejection of surface drawing names containing an underscore. Both the local history and collector now retain these names. No stored data was rewritten.
+
+**Waiting for his look** on Mac at [*642 with generators and paused Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_0.3278807433_0.216647374_-1.1859439676&z=13.913&pan=0.4449776_-1.920818&rate=4&dir=mirror.0&paused=1).

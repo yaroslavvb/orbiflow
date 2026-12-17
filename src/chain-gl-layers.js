@@ -49,9 +49,13 @@ const WEAVE_BAND_MIN = 0.6;
 const ZERO4 = [0, 0, 0, 0];
 
 const toColor3 = (rgb, sharpLinear) => (sharpLinear ? rgbToLin(rgb) : rgb);
-const toColor4Over = (rgba, sharpLinear, gRgb, gCol) => (
-  sharpLinear ? rgbaOverGroundToLin(rgba, gRgb, gCol) : rgba
-);
+function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
+  if (!sharpLinear) return rgba;
+  // The shutter unpremultiplies transparent ink before encoding it. With
+  // no ground in this layer, linearize RGB and leave coverage untouched.
+  if (gCol === null) return [...rgbToLin(rgba), rgba[3]];
+  return rgbaOverGroundToLin(rgba, gRgb, gCol);
+}
 
 function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   if (uFadeZ === undefined || uFadeZ === null) return;
@@ -1431,7 +1435,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   const isEuclid = params.isEuclid, G = params.G, sharpLinear = params.sharpLinear;
   const zoom = params.zoom ?? 1, scaleE = params.scaleE ?? 1, drawLines = params.drawLines !== false;
 
-  const gRgb = parseHexRgb(params.ground), gCol = toColor3(gRgb, sharpLinear);
+  const gRgb = parseHexRgb(params.ground), gCol = fluidMarks ? null : toColor3(gRgb, sharpLinear);
   const edgeRgb = parseHexRgb(params.edge);
   const hiCol = toColor4Over(params.dark ? HI_DARK : HI_LIGHT, sharpLinear, gRgb, gCol);
   const inkRgb = safeHexRgb(params.ink, params.dark ? DEFAULT_INK_DARK : DEFAULT_INK_LIGHT);
@@ -1471,7 +1475,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     lod: params.lod || 0, sceneR: params.sceneR || 0,
     useBlur: !!params.useBlur, travel: params.travel || 0,
     fluidMarks, submitted: false, generatorLine: null,
-    drawGround: params.drawGround !== false, drawCones: !!params.drawCones,
+    drawGround: !fluidMarks && params.drawGround !== false, drawCones: !!params.drawCones,
     drawLines, useCull: params.useCull !== false, noLines: !!params.noLines, marksOff: !!params.marksOff,
   });
 
