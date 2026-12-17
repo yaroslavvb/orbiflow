@@ -12,6 +12,66 @@ import { matchingClips } from '../tools/jerk-daily/lib/notes.mjs';
 import { pick } from '../tools/lib/devices.mjs';
 import { listed } from '../src/surface-views.js';
 import { createJetMotion, PICTURE_BYTES, PICTURE_COUNT } from '../src/jet-motion.js';
+import { generatorLineSample, mirrorInk4, transInk4 } from '../src/marks.js';
+import { rgbaOverGroundToLin } from '../src/chain-gl-geom.js';
+import { parseHexRgb, rgbToLin } from '../src/gl-math.js';
+
+// #371. Replay the old shader inputs even after the renderer is corrected.
+// An opaque-ground conversion roughly halved the alpha of the night mirror.
+for (const dark of [true, false]) test('generator ink survives a pan through the telemetry pipeline, dark=' + dark, () => {
+  const { tracker, tick, logger } = visit({ sig: '*642', zoom: 13.913, printPaused: true });
+  const ground = parseHexRgb(dark ? '#172220' : '#f3faf8'), ink = mirrorInk4(dark, true);
+  const sample = (color, linear) => generatorLineSample('mirror', color, dark, linear, 600, 500, -10, 10, 480, 10);
+  const sharp = sample(ink, false), faded = sample(rgbaOverGroundToLin(ink, ground, rgbToLin(ground)), true);
+  const observe = (line, path) => tracker.observeGeneratorLine(tick(), line, path, '*642', 'jets', 'disc');
+  try {
+    observe(sharp, 'sharp');
+    tracker.suppress(350, { keepGeneratorLine: true });
+    observe(faded, 'exposed');
+    observe(sharp, 'sharp');
+    assert.equal(tracker.pops(), 1, 'blink and immediate return count once');
+    const ep = logger.flush('burst');
+    assert.equal(ep.pops, 1);
+    const full = throughCollector(ep), compact = throughCollector(ep, true);
+    for (const e of [full.popEvents[0], full.anomalies[0], compact.anomalies[0]]) {
+      assert.equal(e.kind, 'generator-brightness-pop');
+      assert.equal(e.source, 'generators');
+      assert.equal(e.renderPathFrom, 'sharp');
+      assert.equal(e.renderPathTo, 'exposed');
+      assert.equal(e.direction, dark ? 'drop' : 'restore');
+      assert.equal(e.px, 480);
+    }
+    assert.ok(Math.abs(full.popEvents[0].dInk) > 0.1);
+    assert.equal(logger.flush('burst'), null);
+  } finally { logger.close(); }
+});
+
+test('generator meter ignores motion, theme changes, subpixel or clipped marks, empty draws and resets', () => {
+  const { tracker, logger, tick } = visit();
+  const see = (line, path = 'sharp', model = 'o') => tracker.observeGeneratorLine(tick(), line, path, model, 'jets', 'plane');
+  const sample = (ax, bx) => generatorLineSample('translation', transInk4(true, true), true, false, 500, 400, ax, 100, bx, 100);
+  const bright = sample(50, 450), dim = { ...bright, ink: 0.1 };
+  try {
+    assert.equal(sample(-40, -10), null);
+    assert.equal(sample(-40, 10), null);
+    assert.equal(sample(253, 253.1), null);
+    see(bright);
+    see(sample(-60, 250), 'exposed');
+    see(null);
+    see(dim);
+    see({ ...bright, dark: false });
+    see(dim);
+    tracker.reset();
+    see(bright);
+    tracker.suppress(350);
+    see(dim);
+    see(bright, 'sharp', 'other');
+    for (let i = 0; i <= 10; i++) see({ ...bright, ink: 0.5 - i * 0.04 });
+    assert.equal(tracker.pops(), 0);
+    see(bright);
+    assert.equal(tracker.pops(), 1, 'an abrupt change can occur within the same painter');
+  } finally { logger.close(); }
+});
 
 test('an earlier counter update seals once with zero to nine new draws, including before a view change', () => {
   for (const frames of [0, 1, 9, 10]) for (const switchView of [false, true]) {

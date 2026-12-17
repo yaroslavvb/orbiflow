@@ -28,7 +28,7 @@ const pictureAlerts = new Set([
   'sampled-scene-repeat', 'sampled-scene-raised-ground', 'visual-stall', 'center-seam', 'border-stray-ink', 'edge-color-band',
   'disc-rim-gap', 'viewport-clip', 'comma-screen-fill', 'pan-drift', 'play-dir-flip', 'feature-label-jump', 'tc-tab-jump',
   'local-figure-pop', 'cut-band-jagged', 'surface-faceting', 'surface-alias-risk', 'drs-flicker', 'drs-thrash',
-  'zoom-quality-pop', 'severe-ghosting', 'moderate-ghosting', 'generator-ghosting', 'center-pixelated', 'uhp-top-blur',
+  'zoom-quality-pop', 'severe-ghosting', 'moderate-ghosting', 'generator-ghosting', 'generator-brightness-pop', 'center-pixelated', 'uhp-top-blur',
 ]);
 export const isPictureAlert = a => pictureAlerts.has(a?.kind);
 

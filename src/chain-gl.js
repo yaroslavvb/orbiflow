@@ -1879,7 +1879,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     lastDrewSegs = marksRes ? !!marksRes.drewSegs : false;
     lastDrewIdeal = marksRes ? !!marksRes.drewIdeal : false;
     lastDrewOverlay = !!marksRes;
-    if (marksOnly && marks.onGeneratorDraw) marks.onGeneratorDraw(marksRes.submitted, lastBlurActive);
+    if (marksOnly && marks.onGeneratorDraw) marks.onGeneratorDraw(marksRes.submitted, lastBlurActive, marksRes.generatorLine);
     lastDrsScale = patScale;
     lastPxPerCss = (paintMesh ? wPx : marksOnly ? marksSlotW : sourceCanvas.width) / Math.max(1, W);
     drewDefaultFboThisFrame = true;

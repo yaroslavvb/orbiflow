@@ -3,6 +3,7 @@
 
 import { BAND_ID, bandCurve, bandLineScale, project } from './chart.js';
 import { unitPt } from './hyp.js';
+import { lightOut } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
 /** Max mark screen radius (px). */
@@ -226,6 +227,22 @@ export const TRANS_INK = {
 export const transInk = (dark, fluid = false) => { const c = TRANS_INK[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')]; return `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`; };
 /** Translation-generator ink as four numbers from 0 to 1 for WebGL. */
 export const transInk4 = (dark, fluid = false) => { const c = TRANS_INK[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')]; return [c[0] / 255, c[1] / 255, c[2] / 255, c[3]]; };
+
+// The fluid probe runs before the guide layer is composited. Estimate the
+// contrast contributed by a fully covered stroke against black or white.
+// Its integrated ink survives normal shutter spreading. Neither camera
+// displacement nor the number of copies on screen is a contrast change.
+export function generatorLineSample(kind, rgba, dark, linear, W, H, ax, ay, bx, by) {
+  // Only sample a substantial visible run. Reject tiny tiles before clipping.
+  if ((bx - ax) ** 2 + (by - ay) ** 2 < 24 ** 2) return null;
+  const span = clipSegmentRect(ax, ay, bx, by, 0, 0, W, H);
+  if (!span) return null;
+  const px = Math.hypot(span[0][0] - span[1][0], span[0][1] - span[1][1]);
+  if (!(px >= 24)) return null;
+  const r = linear ? lightOut(rgba[0]) : rgba[0], g = linear ? lightOut(rgba[1]) : rgba[1], b = linear ? lightOut(rgba[2]) : rgba[2];
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return { kind, dark, px, ink: rgba[3] * (dark ? luma : 1 - luma) };
+}
 
 /** Default screen size (CSS px) and minimum curve length (CSS px) for directional generator arrowheads. */
 export const ARROW_SIZE = 7.2;

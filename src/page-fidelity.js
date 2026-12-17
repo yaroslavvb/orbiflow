@@ -822,6 +822,10 @@ export function createPageFidelity(deps) {
     governor.sample(t, skipRuns, { isFluid: fluidy() });
 
     const isFluidNow = !!(fluidy() && fluid.hasDomain() && fluid.isActive() && shown2Now);
+    // The generator overlay sits above the fluid readback and can switch
+    // painter after the camera stops, even with the simulation paused.
+    if (activeDraw || !shown2Now) fidelity.observeGeneratorLine(t,
+      shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print?.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const fidSnap = camAcc.fid;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < getSlideUntil() || getSlideSettleFrames() > 0);
@@ -985,7 +989,9 @@ export function createPageFidelity(deps) {
 
     const canvasDimsKey = `${c2El ? c2El.width : 0}x${c2El ? c2El.height : 0}|${c3El ? c3El.width : 0}x${c3El ? c3El.height : 0}`;
     const canvasChanged = prevCanvasDimsKey !== '' && canvasDimsKey !== prevCanvasDimsKey;
-    if (canvasChanged) fidelity.suppress(350);
+    // Switching overlay canvases invalidates pixel histories. The ink
+    // comparison is in CSS units and must span exactly this switch.
+    if (canvasChanged) fidelity.suppress(350, { keepGeneratorLine: true });
     prevCanvasDimsKey = canvasDimsKey;
     const gpuMFrame = activeGpuMetrics();
     // Switching to a preallocated buffer can resize the picture with no

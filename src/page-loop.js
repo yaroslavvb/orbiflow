@@ -616,8 +616,9 @@ export function createPageLoop(deps) {
 
   // A scene list can contain rear-facing or culled marks. Only a fresh
   // painter can say whether this frame issued mark draw commands.
-  function onGeneratorDraw(drawn, exposed = false) {
+  function onGeneratorDraw(drawn, exposed = false, line = null) {
     fstate.generatorDraw = drawn ? (exposed ? 'exposed' : 'sharp') : 'empty';
+    fstate.generatorLine = drawn ? line : null;
   }
 
   function draw2(preRaw = null, motion = null, allowOnlyLines = false) {
@@ -1513,6 +1514,7 @@ export function createPageLoop(deps) {
     if (!getModel()) return;
     fstate.fluidShutNow = false;
     fstate.generatorDraw = null;
+    fstate.generatorLine = null;
     if (fluidy() && fluid.hasDomain() && fluid.isActive() && shown2()) {
       const glide = getGlide();
       const lastGestureTouch = getLastGestureTouch(), activeTouchPtrs = getActiveTouchPtrs();

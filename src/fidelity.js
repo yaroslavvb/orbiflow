@@ -281,6 +281,28 @@ export function createFidelityTracker({
     return recordPop(fields);
   }
 
+  // Compare the ink of like strokes on successive paints, including the
+  // first settled picture after a pan. The thresholds are engineering
+  // safeguards against tiny variations, not human detection thresholds.
+  let previousLine = null;
+  function observeGeneratorLine(t, line, path, model, print, chart) {
+    const prev = previousLine;
+    previousLine = line ? { t, line, path, model, print, chart } : null;
+    // The first swipe can follow a long pause with the same sharp frame
+    // still on screen. Do not bridge a gap between two moving frames.
+    if (!previousLine || !prev || prev.model !== model || prev.print !== print || prev.chart !== chart
+        || prev.line.kind !== line.kind || prev.line.dark !== line.dark || !(t > prev.t)
+        || (t - prev.t > 100 && !(prev.path === 'sharp' && path === 'exposed'))) return;
+    const dInk = line.ink - prev.line.ink, score = Math.abs(dInk);
+    const thresh = Math.max(0.10, 0.25 * Math.max(line.ink, prev.line.ink));
+    if (!(score >= thresh)) return;
+    return noteVisualFault('generator-brightness-pop', {
+      t, score, thresh, dInk, px: Math.min(line.px, prev.line.px),
+      pane: 'pattern', source: 'generators', channel: 'color', direction: dInk < 0 ? 'drop' : 'restore',
+      renderPathFrom: prev.path, renderPathTo: path,
+    });
+  }
+
   function onRedBytes(bytes, meta, nowT) {
     readbacks += 1;
     let sumL2 = 0, sumHF2 = 0, sumFine2 = 0, sumW = 0;
@@ -1321,6 +1343,7 @@ export function createFidelityTracker({
   }
 
   function suppress(ms = 350, opts = null) {
+    if (!opts?.keepGeneratorLine) previousLine = null;
     canvasGeneration++;
     const keepBlankWatch = Boolean(opts?.keepBlankWatch), t = nowFn();
     suppressUntil = Math.max(suppressUntil, t + Math.max(0, Number.isFinite(ms) ? ms : 350));
@@ -1358,6 +1381,7 @@ export function createFidelityTracker({
   }
 
   function reset() {
+    previousLine = null;
     generation += 1;
     canvasGeneration++;
     // A tap resets the counters on the same picture. Ignore pre-reset
@@ -1379,6 +1403,7 @@ export function createFidelityTracker({
   }
 
   function resetMetrics() {
+    previousLine = null;
     aliasWindow++;
     canvasGeneration++;
     pendingHint = ''; pendingHintFrames = 0; drsSnaps.reset();
@@ -1459,6 +1484,7 @@ export function createFidelityTracker({
       grade: effectiveGrade, pops: () => pops, ppt: () => ppt, drsScale: () => drsScale, hasValidSpatial: () => spatial.valid,
       noteLocalFigurePop: detail => noteVisualFault('local-figure-pop', detail),
       noteLabelJump: detail => noteVisualFault('feature-label-jump', detail),
+      observeGeneratorLine,
       noteViewportFault: detail => noteVisualFault('viewport-clip', detail),
       observeSurfaceAlias, observeCutBands,
       noteViewportFit(pane) {

@@ -3,7 +3,7 @@
 import { isOutlineOnlyCollar } from './prints.js';
 import {
   markRadius, marked, markAngle, MARK_UNIT, MARK_FADE, mirrorInk4, transInk4,
-  clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams,
+  clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams, generatorLineSample,
   hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
 } from './marks.js';
 import { projectInto, scaleMax, markAngleChart, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID } from './chart.js';
@@ -1080,6 +1080,10 @@ function drawLinesAndIdealLayer(ctx, frame) {
     b[o + 12] = dashOn; b[o + 13] = dashOff; b[o + 14] = isSeg; b[o + 15] = clipRim;
     writeLineTip(b, o, 16, 24, tip0);
     writeLineTip(b, o, 20, 25, tip1);
+    if (frame.fluidMarks && !frame.generatorLine && (col === mirrorCol || col === transCol)) {
+      frame.generatorLine = generatorLineSample(col === mirrorCol ? 'mirror' : 'translation', col,
+        dark, sharpLinear, W, H, ax, ay, bx, by);
+    }
     lineCount++;
   };
 
@@ -1466,7 +1470,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     scaleE, zoom, scene: params.scene || null, model: params.model || null, view: params.view || null,
     lod: params.lod || 0, sceneR: params.sceneR || 0,
     useBlur: !!params.useBlur, travel: params.travel || 0,
-    fluidMarks, submitted: false,
+    fluidMarks, submitted: false, generatorLine: null,
     drawGround: params.drawGround !== false, drawCones: !!params.drawCones,
     drawLines, useCull: params.useCull !== false, noLines: !!params.noLines, marksOff: !!params.marksOff,
   });
@@ -1484,7 +1488,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // Canvas order and count work actually submitted, even for empty scenes.
     drawConesLayer(ctx, frame);
     drawLinesAndIdealLayer(ctx, frame);
-    return { drewCones: true, drewLines: true, drewSegs: true, drewIdeal: !isEuclid, submitted: frame.submitted };
+    return { drewCones: true, drewLines: true, drewSegs: true, drewIdeal: !isEuclid, submitted: frame.submitted, generatorLine: frame.generatorLine };
   }
   const outlineFirst = isOutlineOnlyCollar(frame.collar);
   drawEuclidOpenTintLayer(ctx, frame);

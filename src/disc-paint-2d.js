@@ -13,8 +13,10 @@ import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funn
 import {
   markShape, markRadius, markAngle, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_BADGE_R,
   mirrorInk, transInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow,
+  mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine,
 } from './marks.js';
+import { parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 
@@ -1508,6 +1510,15 @@ export function createDiscPaint2D() {
   // ---- mirrors, crosscap cores, orthogeodesic arcs, elementary waist rungs, Euclidean mirrors/glides, and crown segs
   function paintLinesAndRungs(ctx, p) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, isDisc, chartScale, dark, isFluid, over, fastLod, sc, selK, linesShown, segsShown, glidesShown, showRungs, glDrewLines, glDrewSegs } = p;
+    p.generatorLine = null;
+    const sample = isFluid && o.onGeneratorDraw && !over;
+    let mirror, translation;
+    function line(kind, ax, ay, bx, by) {
+      const color = kind === 'mirror'
+        ? (mirror ??= parseCssColor(o.mirrorInk, mirrorInk4(dark, o.kind === 'H')))
+        : (translation ??= transInk4(dark, true));
+      p.generatorLine = generatorLineSample(kind, color, dark, false, W, H, ax, ay, bx, by);
+    }
     if (glDrewLines && p.isDomainGL && o.kind === 'H' && !over && selK.size && linesShown && linesShown.length) {
       const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
       const hiStroke = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
@@ -1534,6 +1545,10 @@ export function createDiscPaint2D() {
           const target = selK.has(l.c) ? new Path2D() : mirrorPath;
           traceHypLine(target, l.n, p);
           if (target === mirrorPath) hasMirrors = true; else selMirrors.push(target);
+          if (sample && !p.generatorLine && target === mirrorPath) {
+            const run = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n)[0];
+            if (run?.length) line('mirror', ...run[0], ...run[run.length - 1]);
+          }
         } else if (l.cross) {
           if (selK.has(l.c)) {
             const sp = new Path2D();
@@ -1555,6 +1570,9 @@ export function createDiscPaint2D() {
           traceHypLine(target, l.n, p);
           if (target === transPath) hasTrans = true; else selMirrors.push(target);
           const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
+          if (sample && !p.generatorLine && target === transPath && runs[0]?.length) {
+            line('translation', ...runs[0][0], ...runs[0][runs[0].length - 1]);
+          }
           for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(transHeads, runs[i], arrowOpts)) hasTrans = true;
         } else if (l.arc) {
           const anc = hypAnchors && hypAnchors.get(l);
@@ -1644,6 +1662,7 @@ export function createDiscPaint2D() {
         if (!l.p || !l.t) continue;
         const ax = cx + scaleE * (l.p[0] - l.t[0] * big), ay = cy - scaleE * (l.p[1] - l.t[1] * big);
         const bx = cx + scaleE * (l.p[0] + l.t[0] * big), by = cy - scaleE * (l.p[1] + l.t[1] * big);
+        if (sample && !p.generatorLine && (l.mirror || l.trans)) line(l.mirror ? 'mirror' : 'translation', ax, ay, bx, by);
         if (l.mirror) { mirP.moveTo(ax, ay); mirP.lineTo(bx, by); hasMir = true; }
         else if (l.cross) {
           const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
@@ -1730,6 +1749,7 @@ export function createDiscPaint2D() {
         p.generatorStroke = true;
         const px = Math.hypot(bx - ax, by - ay);
         if (px < 0.35) continue;
+        if (sample && !p.generatorLine && px >= 24) line('mirror', ax, ay, bx, by);
         let path = tips ? fanOf(tips[0]) : plain, next = tips && tips.length > 1 ? fanOf(tips[1]) : null, laid = false;
         if (next === path) next = null;
         path.moveTo(ax, ay);
@@ -2029,7 +2049,7 @@ export function createDiscPaint2D() {
     paintRimAndCusps(ctx, p, ideal);
     if (p.o.onGeneratorDraw && !p.usedGL && !p.over) {
       const marks = p.markStats;
-      p.o.onGeneratorDraw(!!p.generatorStroke || marks.dots > 0 || Object.keys(marks.n).length > 0, p.marksExposed);
+      p.o.onGeneratorDraw(!!p.generatorStroke || marks.dots > 0 || Object.keys(marks.n).length > 0, p.marksExposed, p.generatorLine);
     }
   }
 

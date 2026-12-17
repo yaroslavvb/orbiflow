@@ -492,7 +492,7 @@ export const formatSlideStep = (b, episodeStartMs) => ({
 
 const historyTags = {
   pane: ['pattern', 'surface'], edge: ['top', 'bottom', 'left', 'right'],
-  source: ['viewport', 'stage', 'canvas', 'surface', 'wheel', 'drag', 'pointer', 'touch', 'play'],
+  source: ['viewport', 'stage', 'canvas', 'surface', 'wheel', 'drag', 'pointer', 'touch', 'play', 'generators'],
   direction: ['jump', 'drop', 'restore', 'gap', 'overflow'], channel: ['layout', 'image', 'color'],
   mode: ['play', 'drag', 'coast', 'swipe', 'glide', 'wheel', 'zoom', 'pinch', 'pan', 'paint', 'slide', 'surface-turn'],
 };
