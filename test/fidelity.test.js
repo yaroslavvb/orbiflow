@@ -9,9 +9,14 @@ import {
   computeCameraFidelityMotion,
   computePerceptualGhosting,
   analyzePixelGrid,
+  transportChartPoints,
+  decodeSrgbLuma,
+  extractBackbufferSurveyHits,
+  measureBackbufferStarPatches,
 } from '../src/fidelity.js';
 import { chartGeom, unproject, projectInto, toUhp, uhpBorelMotion } from '../src/chart.js';
 import { apply } from '../src/hyp.js';
+import { psuToSO21Mat } from '../src/fidelity-math.js';
 import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { createChainGpuTimer } from '../src/gpu-monitor.js';
 import { bandBytes } from '../src/jet-bands.js';
@@ -4367,4 +4372,230 @@ test('Clocks spaced 2d-blur coast deceleration uses trapezoidal interval speed w
   assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 150, extra: { restSnap: true } }).some((e) => e.kind === 'luma-pop'));
   assert.ok(runCase({ prevStep: 4, curStep: 3, dt: 150 }).some((e) => e.kind === 'luma-pop'));
   assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 17 }).some((e) => e.kind === 'luma-pop'));
+});
+
+test('analyzePixelGrid tracks rimPeakLuma and outerRimPeakLuma and flags paused fluid rim brightness flicker', () => {
+  const w = 64, h = 64;
+  const makeRimStarsFrame = (starByte) => {
+    const rgba = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const r = Math.hypot(x - 31.5, y - 31.5) / 28;
+        const isStar = r >= 0.80 && r <= 0.96 && (x % 7 === 0) && (y % 7 === 0);
+        const v = isStar ? starByte : (r <= 1.0 ? 22 : 16);
+        rgba[idx] = v; rgba[idx + 1] = v; rgba[idx + 2] = v; rgba[idx + 3] = 255;
+      }
+    }
+    return rgba;
+  };
+  const lo = makeRimStarsFrame(125), hi = makeRimStarsFrame(235);
+  const gLo = analyzePixelGrid(lo, w, h, { discMask: [28 / w, 28 / h, 1, 0.5] });
+  const gHi = analyzePixelGrid(hi, w, h, { discMask: [28 / w, 28 / h, 1, 0.5] });
+  assert.ok(gHi.rimPeakLuma > gLo.rimPeakLuma + 0.12);
+  assert.ok(gHi.outerRimPeakLuma > gLo.outerRimPeakLuma + 0.12);
+
+  // Paused fluid (source: 'fluid-h', paused: true) does not drift like live fluid and must catch rim peak flicker.
+  let now = 2000;
+  const pausedTracker = createFidelityTracker({ nowFn: () => now });
+  const runSeq = (tracker, paused) => {
+    const frames = [lo, lo, hi, lo, hi];
+    for (const f of frames) {
+      now += 17;
+      tracker.sampleCanvasPixels(f, w, h, {
+        t: now, source: 'fluid-h', moving: true, paused, speedPx: 3, discMask: [28 / w, 28 / h, 1, 0.5],
+      });
+    }
+    return tracker.get().events;
+  };
+  const pausedEvents = runSeq(pausedTracker, true);
+  assert.ok(pausedEvents.some((e) => e.channel === 'rim-intensity-pop' || e.kind === 'luma-pop'));
+
+  // Steady paused fluid produces zero pops; unpaused live fluid is free to advect luminance naturally.
+  now = 4000;
+  const steadyPaused = createFidelityTracker({ nowFn: () => now });
+  for (let i = 0; i < 5; i++) {
+    now += 17;
+    steadyPaused.sampleCanvasPixels(lo, w, h, {
+      t: now, source: 'fluid-h', moving: true, paused: true, speedPx: 3, discMask: [28 / w, 28 / h, 1, 0.5],
+    });
+  }
+  assert.deepEqual(steadyPaused.get().events, []);
+
+  now = 6000;
+  const liveTracker = createFidelityTracker({ nowFn: () => now });
+  assert.deepEqual(runSeq(liveTracker, false), []);
+});
+
+test('decodeSrgbLuma, extractBackbufferSurveyHits, measureBackbufferStarPatches, and transportChartPoints handle rim stars across charts', () => {
+  // 1. sRGB linearization & alpha skip
+  const px = new Uint8Array([0, 0, 0, 0, 186, 186, 186, 255, 255, 255, 255, 255]);
+  assert.equal(decodeSrgbLuma(px, 0), 0);
+  const midL = decodeSrgbLuma(px, 1);
+  assert.ok(midL > 0.48 && midL < 0.51);
+  assert.ok(Math.abs(decodeSrgbLuma(px, 2) - 1) < 1e-6);
+
+  // 2. Backbuffer survey prioritizes unsaturated [0.32, 0.62] hits over bright saturation or dark ground
+  const surveyBytes = new Uint8Array(512);
+  const surveyUvs = [];
+  const setPx = (slot, byte) => {
+    surveyBytes[slot * 4] = byte; surveyBytes[slot * 4 + 1] = byte; surveyBytes[slot * 4 + 2] = byte; surveyBytes[slot * 4 + 3] = 255;
+  };
+  for (let i = 0; i < 128; i++) surveyUvs.push({ u: 0.1 + (i % 16) * 0.05, v: 0.1 + Math.floor(i / 16) * 0.1 });
+  setPx(0, 60);   // dark ground (l < 0.05) -> skipped
+  setPx(1, 245);  // saturated (> 0.74) -> skipped
+  setPx(2, 182);  // clean star in [0.32, 0.62] -> picked first
+  setPx(15, 210); // brighter secondary band [0.62, 0.74] -> picked after band 0
+  const hits = extractBackbufferSurveyHits(surveyBytes, surveyUvs, { maxOut: 4, minLuma: 0.28, maxLuma: 0.74, minDistUv: 0.025 });
+  assert.equal(hits.length, 2);
+  assert.deepEqual({ u: hits[0].u, v: hits[0].v }, surveyUvs[2]);
+
+  // 3. 32 x 4 packed patch measurement reports min/max/contrast/grid offset
+  const patchBytes = new Uint8Array(32 * 4 * 4);
+  for (let py = 0; py < 4; py++) {
+    for (let px0 = 0; px0 < 4; px0++) {
+      const idx = py * 32 + 4 + px0; // star index 1 (xBase = 4)
+      const val = (px0 === 2 && py === 1) ? 186 : 90;
+      patchBytes[idx * 4] = val; patchBytes[idx * 4 + 1] = val; patchBytes[idx * 4 + 2] = val; patchBytes[idx * 4 + 3] = 255;
+    }
+  }
+  const meas = measureBackbufferStarPatches(patchBytes, 2, 32, 4);
+  assert.equal(meas.length, 2);
+  assert.equal(meas[0].valid, false);
+  assert.equal(meas[1].valid, true);
+  assert.ok(meas[1].contrast > 0.35);
+  assert.equal(meas[1].dxGrid, 0.5);
+  assert.equal(meas[1].dyGrid, -0.5);
+
+  // 4. Camera point transport preserves rigid hyperbolic/spherical/euclidean positions
+  const W = 800, H = 600;
+  const gH = chartGeom('disc', W, H, 0, 1, W);
+  const pH = unproject(gH, gH.cx + 0.8 * gH.Rpx, gH.cy).p;
+  const gHstep = [Math.cos(0.05), 0, 0, Math.sin(0.05)]; // pure rotation PSU(1,1)
+  const qHNext = projectInto(gH, apply(psuToSO21Mat(gHstep), pH), [0, 0, 0]);
+  const [movedH, offH] = transportChartPoints({
+    kind: 'H', chart: 'disc', W, H, fitW: W, zoom: 1, prevZoom: 1,
+    frameAccH: gHstep, points: [{ u: (gH.cx + 0.8 * gH.Rpx) / W, v: 0.5 }, { u: -0.2, v: 0.5 }],
+  });
+  assert.ok(movedH && Math.abs(movedH.u * W - qHNext[0]) < 1e-6);
+  assert.equal(offH, null);
+
+  const angS = 0.08;
+  const prevS = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const currS = [Math.cos(angS), -Math.sin(angS), 0, Math.sin(angS), Math.cos(angS), 0, 0, 0, 1];
+  const [movedS] = transportChartPoints({
+    kind: 'S', chart: 'globe', W, H, fitW: W, zoom: 1, prevZoom: 1,
+    sphereView: currS, prevSphereView: prevS, points: [{ u: 0.5 + (0.4 * Math.min(W, H) * 0.47) / W, v: 0.5 }],
+  });
+  assert.ok(movedS && movedS.v > 0.5);
+
+  const [movedE] = transportChartPoints({
+    kind: 'E', chart: 'wallpaper', W, H, fitW: W, zoom: 1, prevZoom: 1, scaleE: 100,
+    frameAccE: [1, 0, 0.2, -0.1], points: [{ u: 0.5, v: 0.5 }],
+  });
+  assert.ok(movedE && Math.abs((movedE.u - 0.5) * W - 20) < 1e-6);
+});
+
+test('observePausedStarSamples catches multi-star brightness flicker and ignores steady, single-star, zooming, or unpaused baselines', () => {
+  let now = 1000;
+  const mk = () => createFidelityTracker({ nowFn: () => now });
+  const stepObs = (tr, seq, opts = {}) => {
+    const pops = [];
+    for (const pair of seq) {
+      now += 17;
+      const ev = tr.observePausedStarSamples([
+        { id: 1, valid: true, peakLuma: pair[0] },
+        { id: 2, valid: pair[1] !== null, peakLuma: pair[1] ?? 0 },
+      ], { t: now, source: 'fluid-h', moving: true, zooming: false, speedPx: 3, paused: true, ...opts });
+      if (ev) pops.push(ev);
+    }
+    return pops;
+  };
+
+  // Multi-star paused flicker sequence (~10% oscillations on 2 stars after 1 settling sample): triggers flicker-pop + anomaly.
+  const trHit = mk();
+  const hitPops = stepObs(trHit, [
+    [0.44, 0.50], [0.44, 0.50], // sample 0 creates hist, sample 1 settles
+    [0.50, 0.44], [0.44, 0.50], [0.50, 0.44],
+  ]);
+  assert.equal(hitPops.length, 1);
+  assert.equal(hitPops[0].kind, 'flicker-pop');
+  assert.equal(hitPops[0].subchannel, 'rim-star-luma');
+  assert.equal(hitPops[0].paused, true);
+  assert.ok(trHit.get().anomalies.some((a) => a.kind === 'rim-star-flicker'));
+
+  // Laptop-magnitude (<5.5%) oscillations: zero pops.
+  now = 2000;
+  const trSteady = mk();
+  assert.deepEqual(stepObs(trSteady, [
+    [0.50, 0.52], [0.50, 0.52], [0.515, 0.505], [0.50, 0.52], [0.515, 0.505],
+  ]), []);
+
+  // Single-star edge artifact (second star steady): zero pops.
+  now = 3000;
+  const trOne = mk();
+  assert.deepEqual(stepObs(trOne, [
+    [0.44, 0.52], [0.44, 0.52], [0.52, 0.52], [0.44, 0.52], [0.52, 0.52],
+  ]), []);
+
+  // Unpaused, zooming, or non-fluid source (clocks): zero pops.
+  now = 4000;
+  assert.deepEqual(stepObs(mk(), [[0.44, 0.50], [0.44, 0.50], [0.50, 0.44], [0.44, 0.50]], { paused: false }), []);
+  now = 5000;
+  assert.deepEqual(stepObs(mk(), [[0.44, 0.50], [0.44, 0.50], [0.50, 0.44], [0.44, 0.50]], { zooming: true }), []);
+  now = 6000;
+  assert.deepEqual(stepObs(mk(), [[0.44, 0.50], [0.44, 0.50], [0.50, 0.44], [0.44, 0.50]], { source: 'clocks' }), []);
+});
+
+test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAMEBUFFER and splits paused batches', () => {
+  const gl = createMockWebGL2({ maxBlend: true });
+  const copies = [];
+  const origBind = gl.bindFramebuffer;
+  const readFbos = [], drawFbos = [];
+  gl.READ_FRAMEBUFFER = 0x8ca8;
+  gl.DRAW_FRAMEBUFFER = 0x8ca9;
+  gl.READ_FRAMEBUFFER_BINDING = 0x8caa;
+  gl.DRAW_FRAMEBUFFER_BINDING = 0x8cab;
+  gl.drawingBufferWidth = 640;
+  gl.drawingBufferHeight = 480;
+  let curRead = null, curDraw = { sentinel: true };
+  gl.bindFramebuffer = (target, fbo) => {
+    if (target === gl.READ_FRAMEBUFFER) { curRead = fbo; readFbos.push(fbo); }
+    else if (target === gl.DRAW_FRAMEBUFFER) { curDraw = fbo; drawFbos.push(fbo); }
+    else { curRead = curDraw = fbo; origBind(target, fbo); }
+  };
+  const origGetParam = gl.getParameter;
+  gl.getParameter = (p) => (p === gl.READ_FRAMEBUFFER_BINDING ? curRead : p === gl.DRAW_FRAMEBUFFER_BINDING ? curDraw : origGetParam(p));
+  gl.copyTexSubImage2D = (target, lvl, dx, dy, sx, sy, w, h) => copies.push({ dx, dy, sx, sy, w, h });
+
+  const batches = [];
+  const pipe = createFidelityGL({ maxBlend: true, onRedBytes: (_b, meta) => batches.push(meta) });
+  assert.ok(pipe.attachGL(gl, {}));
+
+  // Toggle paused across deferred sampleFrame calls -> splits batches rather than mixing live and paused frames.
+  curDraw = { sentinel: true };
+  pipe.sampleFrame({}, 640, 480, { deferReadback: true, moving: true, paused: false, speedPx: 3 }, 0); // sets prevValid
+  pipe.sampleFrame({}, 640, 480, { deferReadback: true, moving: true, paused: false, speedPx: 3 }, 16);
+  pipe.sampleFrame({}, 640, 480, { deferReadback: true, moving: true, paused: true, speedPx: 3 }, 33);
+  pipe.pollReadback(40, { flush: true });
+  pipe.pollReadback(45);
+  assert.equal(batches.length, 2);
+  assert.equal(batches[0].paused, false);
+  assert.equal(batches[1].paused, true);
+
+  // Backbuffer probe packs up to 4 concurrent frames, preserves caller's DRAW_FRAMEBUFFER, and cleans up on detach.
+  const got = [];
+  gl.setSyncStatus(gl.TIMEOUT_EXPIRED);
+  curDraw = { sentinel: 'caller' };
+  const boxes = [{ sx: 10, sy: 12, dx: 0, dy: 0, w: 4, h: 4 }];
+  for (let i = 0; i < 4; i++) assert.equal(pipe.sampleBackbuffer(640, 480, { boxes, receive: (b) => got.push(b) }), true);
+  assert.equal(pipe.sampleBackbuffer(640, 480, { boxes, receive: () => {} }), false);
+  assert.equal(curDraw?.sentinel, 'caller');
+  assert.equal(copies.length, 4);
+  gl.setSyncStatus(gl.CONDITION_SATISFIED);
+  pipe.pollReadback(50);
+  assert.equal(got.length, 4);
+  pipe.detachGL();
+  assert.equal(gl.stats.fbosCreated, gl.stats.fbosDeleted);
+  assert.equal(gl.stats.texturesCreated, gl.stats.texturesDeleted);
 });

@@ -4,11 +4,11 @@ import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { chartGeom, projectInto, unproject, BAND_ID } from './chart.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
-import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta } from './sphere-chart.js';
-import { euclidChartGeom } from './euclid-chart.js';
+import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
+import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
 import { ringOuterPx } from './euclidean.js';
 import { apply } from './hyp.js';
-import { genLog, psuMaxTravel, eLog, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
+import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost } from './ghost-model.js';
 
 export const QUAD_VS = `#version 300 es
@@ -352,7 +352,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   let fgCnt = 0, inkMassSum = 0, coreL = 0, coreS = 0, coreFg = 0, coreCnt = 0;
   let rimL = 0, rimS = 0, rimFg = 0, rimCnt = 0, outerRimL = 0, outerRimS = 0, outerRimFg = 0, outerRimCnt = 0;
   let topBandCnt = 0, topBlackCnt = 0, botBandCnt = 0, botBlackCnt = 0;
-  const borderLumas = [], borderSats = [];
+  const borderLumas = [], borderSats = [], rimLumas = [], outerRimLumas = [];
 
   for (let y = 0; y < height; y++) {
     const rowOff = y * width, v = (y + 0.5) / height, inTop = y < topBandEnd, inBot = y >= botBandStart, isBorderY = y === 0 || y === height - 1;
@@ -370,8 +370,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
       if (q < 0.65) {
         coreL += l; coreS += sat; if (isFg) coreFg += 1; coreCnt += 1;
       } else if (q >= 0.70 && q <= (dm ? 0.98 : 0.96)) {
-        rimL += l; rimS += sat; if (isFg) rimFg += 1; rimCnt += 1;
-        if (q >= 0.82) { outerRimL += l; outerRimS += sat; if (isFg) outerRimFg += 1; outerRimCnt += 1; }
+        rimL += l; rimS += sat; if (isFg) rimFg += 1; rimCnt += 1; rimLumas.push(l);
+        if (q >= 0.82) { outerRimL += l; outerRimS += sat; if (isFg) outerRimFg += 1; outerRimCnt += 1; outerRimLumas.push(l); }
       }
     }
   }
@@ -381,8 +381,18 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   const coreCov = coreCnt > 0 ? coreFg / coreCnt : fgCov, coreContrast = Math.abs(coreLuma - bgL);
   const rimLuma = rimCnt > 0 ? rimL / rimCnt : lumaMean, rimSat = rimCnt > 0 ? rimS / rimCnt : satMean;
   const rimCov = rimCnt > 0 ? rimFg / rimCnt : fgCov, rimContrast = Math.abs(rimLuma - bgL);
+  const topFracMean = (vals, frac, fallback) => {
+    if (!vals.length) return fallback;
+    const sorted = vals.slice().sort((a, b) => a - b);
+    const k = Math.max(1, Math.ceil(sorted.length * frac));
+    let sum = 0;
+    for (let i = sorted.length - k; i < sorted.length; i++) sum += sorted[i];
+    return sum / k;
+  };
   const outerRimLuma = outerRimCnt > 0 ? outerRimL / outerRimCnt : rimLuma, outerRimSat = outerRimCnt > 0 ? outerRimS / outerRimCnt : rimSat;
   const outerRimCov = outerRimCnt > 0 ? outerRimFg / outerRimCnt : rimCov, outerRimContrast = Math.abs(outerRimLuma - bgL);
+  const rimPeakLuma = topFracMean(rimLumas, 0.03, rimLuma);
+  const outerRimPeakLuma = outerRimLumas.length > 0 ? topFracMean(outerRimLumas, 0.03, outerRimLuma) : rimPeakLuma;
   let borderFgFrac = 0;
   if (borderLumas.length > 0) {
     const borderBgL = borderLumas.slice().sort((a, b) => a - b)[borderLumas.length >> 1];
@@ -472,8 +482,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     bgLuma: bgL, satMean, rgMean, ybMean, blockRgb, blockChroma,
     fgCov, inkMass, lumaContrast,
     coreLuma, coreSat, coreCov, coreContrast,
-    rimLuma, rimSat, rimCov, rimContrast,
-    outerRimLuma, outerRimSat, outerRimCov, outerRimContrast,
+    rimLuma, rimSat, rimCov, rimContrast, rimPeakLuma,
+    outerRimLuma, outerRimSat, outerRimCov, outerRimContrast, outerRimPeakLuma,
     borderFgFrac,
     hvAniso: Math.abs(inner.sumAbsGx - inner.sumAbsGy) / Math.max(1e-6, inner.sumAbsGx + inner.sumAbsGy),
     diagAniso: Math.abs(inner.sumAbsGd1 - inner.sumAbsGd2) / Math.max(1e-6, inner.sumAbsGd1 + inner.sumAbsGd2),
@@ -623,4 +633,314 @@ export function computeCameraFidelityMotion({
     speedPx: Number.isFinite(speedPx) ? speedPx : 0,
     flowPx: Number.isFinite(flowPx) ? flowPx : 0,
   };
+}
+
+/**
+ * Transport bottom-up WebGL UVs `{ u, v }` by one camera step across H, E, or S charts.
+ * Returns null entries for points that leave the chart domain or viewport margins.
+ */
+export function transportChartPoints({
+  points = [], kind = 'H', chart = 'disc', W = 1, H = 1, fitW = W, scaleE = 1, zoom = 1, prevZoom = 1,
+  uhpAngle = 0, frameAccH = null, frameAccE = null, sphereView = null, prevSphereView = null,
+  peircePan = null, prevPeircePan = null, riemannView = null, prevRiemannView = null,
+  euclidSubtype = 'wallpaper', cellScale = 1,
+} = {}) {
+  if (!Array.isArray(points) || !points.length) return [];
+  const safeW = W > 0 ? W : 1, safeH = H > 0 ? H : 1;
+  const safeZoom = zoom > 0 ? zoom : 1, safePrevZoom = prevZoom > 0 ? prevZoom : safeZoom;
+  const outBuf = [0, 0, 0];
+
+  if (kind === 'H') {
+    const Gprev = chartGeom(chart, safeW, safeH, uhpAngle, safePrevZoom, fitW);
+    const Gcurr = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW);
+    const hasH = Boolean(frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12));
+    const S = hasH ? psuToSO21Mat(frameAccH) : null;
+    return points.map((pt) => {
+      if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) return null;
+      const u0 = unproject(Gprev, pt.u * safeW, (1 - pt.v) * safeH);
+      if (!u0?.p) return null;
+      const pNext = S ? apply(S, u0.p) : u0.p;
+      projectInto(Gcurr, pNext, outBuf);
+      if (!Number.isFinite(outBuf[0]) || !Number.isFinite(outBuf[1])) return null;
+      const u = outBuf[0] / safeW, v = 1 - outBuf[1] / safeH;
+      return (u >= 0.005 && u <= 0.995 && v >= 0.005 && v <= 0.995) ? { u, v } : null;
+    });
+  }
+
+  if (kind === 'S') {
+    const GsPrev = sphereChartGeom(chart, safeW, safeH, prevPeircePan || peircePan, safePrevZoom, fitW);
+    const GsCurr = sphereChartGeom(chart, safeW, safeH, peircePan, safeZoom, fitW);
+    const hasRot = Boolean(sphereView && prevSphereView);
+    const A = sphereView, B = prevSphereView;
+    return points.map((pt) => {
+      if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) return null;
+      const u0 = unprojectSphere(GsPrev, pt.u * safeW, (1 - pt.v) * safeH);
+      if (!u0?.p) return null;
+      let pNext = u0.p;
+      if (hasRot) {
+        const w0 = B[0] * pNext[0] + B[3] * pNext[1] + B[6] * pNext[2];
+        const w1 = B[1] * pNext[0] + B[4] * pNext[1] + B[7] * pNext[2];
+        const w2 = B[2] * pNext[0] + B[5] * pNext[1] + B[8] * pNext[2];
+        pNext = [
+          A[0] * w0 + A[1] * w1 + A[2] * w2,
+          A[3] * w0 + A[4] * w1 + A[5] * w2,
+          A[6] * w0 + A[7] * w1 + A[8] * w2,
+        ];
+      }
+      if (GsCurr.chartId === 0 && pNext[2] < 0.08) return null;
+      projectSphereInto(GsCurr, pNext, outBuf);
+      if (!Number.isFinite(outBuf[0]) || !Number.isFinite(outBuf[1])) return null;
+      const u = outBuf[0] / safeW, v = 1 - outBuf[1] / safeH;
+      return (u >= 0.005 && u <= 0.995 && v >= 0.005 && v <= 0.995) ? { u, v } : null;
+    });
+  }
+
+  if (kind === 'E') {
+    const GePrev = euclidChartGeom(chart, safeW, safeH, {
+      subtype: euclidSubtype, zoom: safePrevZoom, scaleE, cellScale,
+      riemannView: prevRiemannView || riemannView, fitW,
+    });
+    const GeCurr = euclidChartGeom(chart, safeW, safeH, {
+      subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW,
+    });
+    return points.map((pt) => {
+      if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) return null;
+      const u0 = unprojectEuclid(GePrev, pt.u * safeW, (1 - pt.v) * safeH);
+      if (!u0?.z) return null;
+      const wNext = frameAccE ? eApply(frameAccE, u0.z) : u0.z;
+      projectEuclidInto(GeCurr, wNext, outBuf);
+      if (!Number.isFinite(outBuf[0]) || !Number.isFinite(outBuf[1])) return null;
+      const u = outBuf[0] / safeW, v = 1 - outBuf[1] / safeH;
+      return (u >= 0.005 && u <= 0.995 && v >= 0.005 && v <= 0.995) ? { u, v } : null;
+    });
+  }
+
+  return points.map((pt) => (pt && Number.isFinite(pt.u) && Number.isFinite(pt.v) ? { u: pt.u, v: pt.v } : null));
+}
+
+/** Decode linear-scaled sRGB luma from one RGBA pixel produced by TC_INK_FS (`c / (1 + max(c))`). */
+export function decodeTcInkLuma(bytes, pixelIdx) {
+  if (!bytes || pixelIdx < 0) return 0;
+  const o = pixelIdx * 4;
+  if (o + 3 >= bytes.length || bytes[o + 3] === 0) return 0;
+  const r = bytes[o] / 255, g = bytes[o + 1] / 255, b = bytes[o + 2] / 255;
+  const maxC = Math.max(r, g, b);
+  const inv = 1 / Math.max(1 / 255, 1 - maxC);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) * inv;
+}
+
+/** Pick up to `maxStars` separated bright foreground candidates (up to one per sector when labeled) from a discovery readback. */
+export function extractRimStarCandidates(bytes, candUvs, { maxStars = 8, minLuma = 0.14, minDistUv = 0.045 } = {}) {
+  if (!bytes || !Array.isArray(candUvs) || !candUvs.length) return [];
+  const cands = [];
+  const n = Math.min(candUvs.length, Math.floor(bytes.length / 4));
+  for (let i = 0; i < n; i++) {
+    const pt = candUvs[i];
+    if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) continue;
+    const l = decodeTcInkLuma(bytes, i);
+    if (l >= minLuma) cands.push({ u: pt.u, v: pt.v, l, sector: pt.sector });
+  }
+  cands.sort((a, b) => {
+    const aBand = a.l >= 0.42 && a.l <= 0.74 ? 0 : (a.l > 0.74 && a.l <= 0.785 ? 1 : (a.l > 0.785 ? 2 : 3));
+    const bBand = b.l >= 0.42 && b.l <= 0.74 ? 0 : (b.l > 0.74 && b.l <= 0.785 ? 1 : (b.l > 0.785 ? 2 : 3));
+    return aBand !== bBand ? aBand - bBand : b.l - a.l;
+  });
+  const stars = [];
+  const usedSectors = new Set();
+  for (const c of cands) {
+    if (c.sector === undefined || usedSectors.has(c.sector)) continue;
+    if (stars.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= minDistUv)) {
+      usedSectors.add(c.sector);
+      stars.push({ u: c.u, v: c.v, initLuma: c.l });
+      if (stars.length >= maxStars) return stars;
+    }
+  }
+  for (const c of cands) {
+    if (stars.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= minDistUv)) {
+      stars.push({ u: c.u, v: c.v, initLuma: c.l });
+      if (stars.length >= maxStars) break;
+    }
+  }
+  return stars;
+}
+
+/**
+ * Find interior `3x3` local luminance maxima in a `side x side` dense patch readback from `TC_INK_FS`,
+ * filtering to unsaturated foreground peaks (`minLuma <= l <= maxLuma`) so shoulders and saturated
+ * blobs are skipped.
+ */
+export function extractRimTilePeaks(bytes, gridUvs, side = 11, { maxOut = 4, minLuma = 0.28, maxLuma = 0.768, minDistUv = 0.015 } = {}) {
+  const out = [];
+  if (!bytes || !Array.isArray(gridUvs) || gridUvs.length < side * side) return out;
+  const lumas = new Float64Array(side * side);
+  for (let i = 0; i < side * side; i++) lumas[i] = decodeTcInkLuma(bytes, i);
+  const cands = [];
+  for (let py = 1; py < side - 1; py++) {
+    for (let px = 1; px < side - 1; px++) {
+      const idx = py * side + px;
+      const pt = gridUvs[idx];
+      if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) continue;
+      const l = lumas[idx];
+      if (l < minLuma || l > maxLuma) continue;
+      let isPeak = true, maxN = 0;
+      for (let dy = -1; dy <= 1 && isPeak; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nl = lumas[(py + dy) * side + (px + dx)];
+          if (nl > maxN) maxN = nl;
+          if (nl > l) { isPeak = false; break; }
+        }
+      }
+      // Prefer genuine isolated stars in [0.42, 0.74] that actually rise above neighbors.
+      if (isPeak && (l - maxN >= 0.005 || l < 0.75)) cands.push({ u: pt.u, v: pt.v, l });
+    }
+  }
+  cands.sort((a, b) => {
+    const aBand = a.l >= 0.42 && a.l <= 0.74 ? 0 : (a.l > 0.74 ? 1 : 2);
+    const bBand = b.l >= 0.42 && b.l <= 0.74 ? 0 : (b.l > 0.74 ? 1 : 2);
+    return aBand !== bBand ? aBand - bBand : b.l - a.l;
+  });
+  for (const c of cands) {
+    if (out.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= minDistUv)) {
+      out.push({ u: c.u, v: c.v, initLuma: c.l });
+      if (out.length >= maxOut) break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Filter 128 distributed rim survey taps from `TC_INK_FS` down to well-separated
+ * unsaturated foreground hits (`minLuma <= l <= maxLuma`), preferring `[0.44, 0.74]`.
+ */
+export function extractRimSurveyHits(bytes, tapUvs, { maxOut = 8, minLuma = 0.36, maxLuma = 0.74, minDistUv = 0.025 } = {}) {
+  const out = [];
+  if (!bytes || !Array.isArray(tapUvs) || !tapUvs.length) return out;
+  const n = Math.min(tapUvs.length, Math.floor(bytes.length / 4));
+  const cands = [];
+  for (let i = 0; i < n; i++) {
+    const pt = tapUvs[i];
+    if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) continue;
+    const l = decodeTcInkLuma(bytes, i);
+    if (l >= minLuma && l <= maxLuma) cands.push({ u: pt.u, v: pt.v, l });
+  }
+  cands.sort((a, b) => {
+    const aBand = a.l >= 0.44 && a.l <= 0.68 ? 0 : (a.l > 0.68 ? 1 : 2);
+    const bBand = b.l >= 0.44 && b.l <= 0.68 ? 0 : (b.l > 0.68 ? 1 : 2);
+    return aBand !== bBand ? aBand - bBand : Math.abs(a.l - 0.56) - Math.abs(b.l - 0.56);
+  });
+  for (const c of cands) {
+    if (out.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= minDistUv)) {
+      out.push({ u: c.u, v: c.v, initLuma: c.l });
+      if (out.length >= maxOut) break;
+    }
+  }
+  return out;
+}
+
+/** Measure peak brightness and grid peak offset of `count` `side x side` patches from a TC_INK_FS readback. */
+export function measurePausedStarPatches(bytes, count, side = 4) {
+  const perStar = side * side;
+  const out = [];
+  if (!bytes || !(count > 0)) return out;
+  for (let s = 0; s < count; s++) {
+    const base = s * perStar;
+    if ((base + perStar) * 4 > bytes.length) break;
+    let max1 = 0, bestPx = (side - 1) * 0.5, bestPy = (side - 1) * 0.5, valid = 0;
+    for (let py = 0; py < side; py++) {
+      for (let px = 0; px < side; px++) {
+        const idx = base + py * side + px;
+        if (bytes[idx * 4 + 3] === 0) continue;
+        valid++;
+        const l = decodeTcInkLuma(bytes, idx);
+        if (l > max1) {
+          max1 = l; bestPx = px; bestPy = py;
+        }
+      }
+    }
+    out.push({
+      valid: valid > 0,
+      maxLuma: max1,
+      peakLuma: max1,
+      dxGrid: bestPx - (side - 1) * 0.5,
+      dyGrid: bestPy - (side - 1) * 0.5,
+    });
+  }
+  return out;
+}
+
+const SRGB_TO_LIN = Float32Array.from({ length: 256 }, (_, i) => {
+  const c = i / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+});
+
+/** Decode linearized relative luminance from one sRGB RGBA8 pixel (e.g. WebGL backbuffer readback). */
+export function decodeSrgbLuma(bytes, pixelIdx) {
+  if (!bytes || pixelIdx < 0) return 0;
+  const o = pixelIdx * 4;
+  if (o + 3 >= bytes.length || bytes[o + 3] === 0) return 0;
+  return 0.2126 * SRGB_TO_LIN[bytes[o]] + 0.7152 * SRGB_TO_LIN[bytes[o + 1]] + 0.0722 * SRGB_TO_LIN[bytes[o + 2]];
+}
+
+/**
+ * Filter 128 distributed backbuffer rim survey taps (32 x 4 RGBA8) down to separated
+ * unsaturated foreground hits in `[minLuma, maxLuma]` linear luminance, preferring `[0.32, 0.62]`.
+ */
+export function extractBackbufferSurveyHits(bytes, tapUvs, { maxOut = 16, minLuma = 0.28, maxLuma = 0.74, minDistUv = 0.025 } = {}) {
+  const out = [];
+  if (!bytes || !Array.isArray(tapUvs) || !tapUvs.length) return out;
+  const n = Math.min(tapUvs.length, Math.floor(bytes.length / 4));
+  const cands = [];
+  for (let i = 0; i < n; i++) {
+    const pt = tapUvs[i];
+    if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) continue;
+    const l = decodeSrgbLuma(bytes, i);
+    if (l >= minLuma && l <= maxLuma) cands.push({ u: pt.u, v: pt.v, l });
+  }
+  cands.sort((a, b) => {
+    const aBand = a.l >= 0.32 && a.l <= 0.62 ? 0 : (a.l > 0.62 ? 1 : 2);
+    const bBand = b.l >= 0.32 && b.l <= 0.62 ? 0 : (b.l > 0.62 ? 1 : 2);
+    return aBand !== bBand ? aBand - bBand : Math.abs(a.l - 0.45) - Math.abs(b.l - 0.45);
+  });
+  for (const c of cands) {
+    if (out.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= minDistUv)) {
+      out.push({ u: c.u, v: c.v, initLuma: c.l });
+      if (out.length >= maxOut) break;
+    }
+  }
+  return out;
+}
+
+/** Measure linear peak luminance, min luminance, and 4x4 grid peak offset for `count` stars packed horizontally in a 32 x 4 RGBA8 backbuffer readback. */
+export function measureBackbufferStarPatches(bytes, count, strideW = 32, side = 4) {
+  const out = [];
+  if (!bytes || !(count > 0) || bytes.length < strideW * side * 4) return out;
+  const maxStars = Math.min(count, Math.floor(strideW / side));
+  for (let s = 0; s < maxStars; s++) {
+    const xBase = s * side;
+    let max1 = 0, min1 = Infinity, bestPx = (side - 1) * 0.5, bestPy = (side - 1) * 0.5, valid = 0;
+    for (let py = 0; py < side; py++) {
+      for (let px = 0; px < side; px++) {
+        const idx = py * strideW + xBase + px;
+        if (bytes[idx * 4 + 3] === 0) continue;
+        valid++;
+        const l = decodeSrgbLuma(bytes, idx);
+        if (l < min1) min1 = l;
+        if (l > max1) {
+          max1 = l; bestPx = px; bestPy = py;
+        }
+      }
+    }
+    const low = valid > 0 ? min1 : 0;
+    out.push({
+      valid: valid > 0,
+      maxLuma: max1,
+      minLuma: low,
+      contrast: Math.max(0, max1 - low),
+      peakLuma: max1,
+      dxGrid: bestPx - (side - 1) * 0.5,
+      dyGrid: bestPy - (side - 1) * 0.5,
+    });
+  }
+  return out;
 }

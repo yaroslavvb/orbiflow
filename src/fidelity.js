@@ -9,7 +9,7 @@ import { GAP_SEEN_PX } from './ghost-model.js';
 import { readRegionPpt } from './region-ppt.js';
 import { readUhpFold } from './uhp-fold.js';
 
-export { discMaskFor, FIDELITY_SHADERS, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion } from './fidelity-math.js';
+export { discMaskFor, FIDELITY_SHADERS, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeTcInkLuma, decodeSrgbLuma, extractRimStarCandidates, extractRimTilePeaks, extractRimSurveyHits, extractBackbufferSurveyHits, measurePausedStarPatches, measureBackbufferStarPatches } from './fidelity-math.js';
 
 const SHARP_MAX = 1.65;
 const COARSE_FLOW_PX = 9.5;
@@ -71,8 +71,8 @@ const SPATIAL_NUMERIC_KEYS = [
   'lumaMean', 'lumaStd', 'blackFrac', 'whiteFrac', 'flatFrac', 'meanEdge', 'meanFine', 'imgSharpness',
   'centerSharpness', 'edgeSharpness', 'seamScore', 'bgLuma', 'satMean', 'rgMean', 'ybMean',
   'fgCov', 'inkMass', 'lumaContrast', 'coreLuma', 'coreSat', 'coreCov', 'coreContrast',
-  'rimLuma', 'rimEdge', 'rimFine', 'rimSat', 'rimCov', 'rimContrast',
-  'outerRimLuma', 'outerRimSat', 'outerRimCov', 'outerRimContrast',
+  'rimLuma', 'rimEdge', 'rimFine', 'rimSat', 'rimCov', 'rimContrast', 'rimPeakLuma',
+  'outerRimLuma', 'outerRimSat', 'outerRimCov', 'outerRimContrast', 'outerRimPeakLuma',
   'borderFgFrac', 'hvAniso', 'diagAniso', 'topSharpness', 'botSharpness', 'topBlackFrac', 'botBlackFrac',
 ];
 
@@ -279,6 +279,138 @@ export function createFidelityTracker({
     const fields = { ...detail, t, kind };
     if (!recordAnomaly(kind, { ...fields, cooldownMs: REFRACTORY_MS })) return null;
     return recordPop(fields);
+  }
+
+  const pausedStarHist = new Map();
+  const pausedStarReversals = [];
+  function observePausedStarSamples(starObs, opts = {}) {
+    const nowT = Number.isFinite(opts.t) ? opts.t : nowFn();
+    if (!opts.paused || opts.zooming || nowT < suppressUntil || !Array.isArray(starObs) || !starObs.length) {
+      if (opts.zooming || !opts.paused || nowT < suppressUntil) {
+        pausedStarHist.clear();
+        pausedStarReversals.length = 0;
+      }
+      return null;
+    }
+    const srcName = String(opts.source || source || '');
+    if (srcName && !srcName.startsWith('fluid')) return null;
+    let flashUp = 0, flashDown = 0, flashMaxAbs = 0, flashMaxRel = 0;
+    const seenIds = new Set();
+    for (const s of starObs) {
+      if (!s || !s.valid || !Number.isFinite(s.peakLuma)) continue;
+      const id = s.id, l = s.peakLuma;
+      seenIds.add(id);
+      const rec = pausedStarHist.get(id);
+      if (!rec || nowT - rec.lastT > 1000 || l < 0.08) {
+        if (l >= 0.14) pausedStarHist.set(id, { lastT: nowT, lastL: l, anchorL: l, extL: l, dir: 0, settled: false });
+        else pausedStarHist.delete(id);
+        continue;
+      }
+      if (!rec.settled) {
+        // First tracked sample after discovery centers the 4x4 patch; start baseline cleanly from it.
+        rec.settled = true;
+        rec.lastT = nowT;
+        rec.lastL = rec.anchorL = rec.extL = l;
+        continue;
+      }
+      const d = l - rec.lastL;
+      const stepBase = Math.max(0.20, rec.lastL, l);
+      const stepRel = Math.abs(d) / stepBase;
+      if (opts.moving && Math.abs(d) >= 0.08 && stepRel >= 0.12) {
+        if (d > 0) flashUp++;
+        else flashDown++;
+        if (Math.abs(d) > flashMaxAbs) flashMaxAbs = Math.abs(d);
+        if (stepRel > flashMaxRel) flashMaxRel = stepRel;
+      }
+      if (rec.dir === 0) {
+        if (Math.abs(d) >= 0.024 && stepRel >= 0.035) {
+          rec.dir = d > 0 ? 1 : -1;
+          rec.anchorL = rec.lastL;
+          rec.extL = l;
+        } else {
+          rec.anchorL = l;
+          rec.extL = l;
+        }
+      } else if (d * rec.dir >= 0) {
+        rec.extL = rec.dir > 0 ? Math.max(rec.extL, l) : Math.min(rec.extL, l);
+      } else {
+        const leg1Abs = Math.abs(rec.extL - rec.anchorL);
+        const leg2Abs = Math.abs(l - rec.extL);
+        const swingBase = Math.max(0.20, rec.anchorL, rec.extL, l);
+        const leg1Rel = leg1Abs / swingBase;
+        const leg2Rel = leg2Abs / swingBase;
+        if (leg2Abs >= 0.032 && leg2Rel >= 0.055) {
+          if (leg1Abs >= 0.032 && leg1Rel >= 0.055) {
+            pausedStarReversals.push({
+              t: nowT, id, score: Math.min(leg1Rel, leg2Rel), peakRel: Math.max(leg1Rel, leg2Rel),
+              abs: Math.min(leg1Abs, leg2Abs), dir: d >= 0 ? 1 : -1,
+            });
+          }
+          rec.dir = d >= 0 ? 1 : -1;
+          rec.anchorL = rec.extL;
+          rec.extL = l;
+        }
+      }
+      rec.lastL = l;
+      rec.lastT = nowT;
+    }
+    for (const k of pausedStarHist.keys()) {
+      if (!seenIds.has(k) && nowT - pausedStarHist.get(k).lastT > 1000) pausedStarHist.delete(k);
+    }
+    while (pausedStarReversals.length && nowT - pausedStarReversals[0].t > 1200) pausedStarReversals.shift();
+    const speedVal = Number.isFinite(opts.speedPx) ? opts.speedPx : 0;
+    const pptVal = opts.ppt !== undefined ? opts.ppt : ppt;
+    if (pausedStarReversals.length >= 2) {
+      const starsSet = new Set();
+      let bestRev = pausedStarReversals[0];
+      for (const r of pausedStarReversals) {
+        starsSet.add(r.id);
+        if (r.peakRel > bestRev.peakRel) bestRev = r;
+      }
+      const thresh = 0.055, bestScore = bestRev.peakRel;
+      if (bestScore >= thresh && starsSet.size >= 2) {
+        if (bestScore > maxScore) maxScore = bestScore;
+        const revCount = pausedStarReversals.length, starCount = starsSet.size;
+        const emitted = emitOrNearMiss(nowT, 'flicker-pop', bestScore, thresh, {
+          dRimL: bestRev.abs * bestRev.dir, speedPx: speedVal, ppt: pptVal,
+        }, {
+          refT: lastPopAt,
+          refWindow: 120,
+          popExtra: {
+            channel: 'rim-intensity-pop', subchannel: 'rim-star-luma',
+            direction: bestRev.dir >= 0 ? 'restore' : 'drop',
+            flicker: true, paused: true, stars: starCount, reversals: revCount,
+          },
+        });
+        if (emitted) {
+          pausedStarReversals.length = 0;
+          recordAnomaly('rim-star-flicker', {
+            t: nowT, stars: starCount, reversals: revCount,
+            maxRel: +bestScore.toFixed(3), maxAbs: +bestRev.abs.toFixed(3),
+            source: srcName || source,
+          });
+          return emitted;
+        }
+      }
+    }
+    const flashCount = Math.max(flashUp, flashDown);
+    if (flashCount >= 3) {
+      const dir = flashUp >= flashDown ? 1 : -1;
+      if (flashMaxRel > maxScore) maxScore = flashMaxRel;
+      const emitted = emitOrNearMiss(nowT, 'rim-intensity-pop', flashMaxRel, 0.12, {
+        dRimL: flashMaxAbs * dir, speedPx: speedVal, ppt: pptVal,
+      }, {
+        refT: lastPopAt,
+        refWindow: 120,
+        popExtra: {
+          channel: 'rim-intensity-pop', subchannel: 'rim-star-luma',
+          direction: dir >= 0 ? 'restore' : 'drop',
+          flicker: false, paused: true, stars: flashCount, reversals: 0,
+        },
+      });
+      if (emitted) return emitted;
+    }
+    return null;
   }
 
   // Compare the ink of like strokes on successive paints, including the
@@ -503,8 +635,8 @@ export function createFidelityTracker({
       t: nowT, renderPath: curRenderPath, speedPx: speedVal, lumaMean: st.lumaMean, lumaStd: st.lumaStd, lumaContrast: st.lumaContrast,
       bgLuma: st.bgLuma, meanEdge: st.meanEdge, meanFine: st.meanFine, fgCov: st.fgCov, inkMass: st.inkMass,
       satMean: st.satMean, rgMean: st.rgMean, ybMean: st.ybMean, blockRgb: st.blockRgb, blockChroma: st.blockChroma,
-      rimLuma: st.rimLuma, rimSat: st.rimSat, rimCov: st.rimCov, rimContrast: st.rimContrast,
-      outerRimLuma: st.outerRimLuma, outerRimSat: st.outerRimSat, outerRimCov: st.outerRimCov, outerRimContrast: st.outerRimContrast,
+      rimLuma: st.rimLuma, rimSat: st.rimSat, rimCov: st.rimCov, rimContrast: st.rimContrast, rimPeakLuma: st.rimPeakLuma,
+      outerRimLuma: st.outerRimLuma, outerRimSat: st.outerRimSat, outerRimCov: st.outerRimCov, outerRimContrast: st.outerRimContrast, outerRimPeakLuma: st.outerRimPeakLuma,
       hvAniso: st.hvAniso, diagAniso: st.diagAniso, botBlackFrac: st.botBlackFrac, topBlackFrac: st.topBlackFrac,
     };
     if (nowT < suppressUntil || !prevApp) { prevApp = curApp; prevApp2 = null; return; }
@@ -574,6 +706,10 @@ export function createFidelityTracker({
     const dOuterRimC = hasOuterRim ? st.outerRimContrast - prevApp.outerRimContrast : 0;
     const dOuterRimL = hasOuterRim && Number.isFinite(st.outerRimLuma) && Number.isFinite(prevApp.outerRimLuma) ? st.outerRimLuma - prevApp.outerRimLuma : 0;
     const dOuterRimSat = hasOuterRim && Number.isFinite(st.outerRimSat) && Number.isFinite(prevApp.outerRimSat) ? st.outerRimSat - prevApp.outerRimSat : 0;
+    const hasRimPeak = Number.isFinite(st.rimPeakLuma) && Number.isFinite(prevApp.rimPeakLuma) && Math.max(st.rimPeakLuma, prevApp.rimPeakLuma) >= 0.20;
+    const dRimPeak = hasRimPeak ? st.rimPeakLuma - prevApp.rimPeakLuma : 0;
+    const hasOuterRimPeak = Number.isFinite(st.outerRimPeakLuma) && Number.isFinite(prevApp.outerRimPeakLuma) && Math.max(st.outerRimPeakLuma, prevApp.outerRimPeakLuma) >= 0.20;
+    const dOuterRimPeak = hasOuterRimPeak ? st.outerRimPeakLuma - prevApp.outerRimPeakLuma : 0;
 
     let best = null, bestNear = null, uncertainThickness = null;
     // (a picture that moves by itself: the fluid, the Clocks, whose scrolls fill and empty and so change the
@@ -581,8 +717,9 @@ export function createFidelityTracker({
     // goes on as the step before it went is that motion and no pop. With the Clocks on the globe under Play, the
     // colour at the rim went by a tenth to a sixth from one look to the next, as scrolls came round the limb and
     // drained, and the meter counted twelve pops in six seconds of a picture that did nothing at once; the Scrolls
-    // and the Commas, which do not change, gave none.)
-    const drifts = (isFluid && !hasFluidHint) || srcName === 'clocks' || srcName === 'waves' || srcName === 'draw';
+    // and the Commas, which do not change, gave none. When a fluid print is paused, its picture no longer drifts.)
+    const pausedFluid = isFluid && Boolean(meta?.paused);
+    const drifts = (isFluid && !hasFluidHint && !pausedFluid) || srcName === 'clocks' || srcName === 'waves' || srcName === 'draw';
     const consider = (kind, score, thresh, sign, d1, dPrev) => {
       const ratio = thresh > 0 ? score / thresh : 0;
       if (drifts && kind !== 'blank-pop' && kind !== 'partial-blank-pop') {
@@ -661,20 +798,27 @@ export function createFidelityTracker({
       }
 
       const rimVisible = !(Array.isArray(meta?.discMask) && (meta.discMask[0] + Math.abs((meta.discMask[3] ?? 0.5) - 0.5) >= 0.49 || meta.discMask[1] >= 0.49));
-      if (hasDiscMask && rimVisible && hasRim && !meta?.zooming && (st.rimContrast >= 0.03 || prevApp.rimContrast >= 0.03 || (hasOuterRim && (st.outerRimContrast >= 0.03 || prevApp.outerRimContrast >= 0.03)))) {
+      if (hasDiscMask && rimVisible && hasRim && !meta?.zooming && (st.rimContrast >= 0.03 || prevApp.rimContrast >= 0.03 || (hasOuterRim && (st.outerRimContrast >= 0.03 || prevApp.outerRimContrast >= 0.03)) || hasOuterRimPeak)) {
         const flMov = drifts && meta?.moving;
         const minRSat = pathOrSnap ? 0.15 : (flMov ? 0.45 : 0.20), minRC = pathOrSnap ? 0.15 : (flMov ? 0.45 : 0.18), minROut = pathOrSnap ? 0.14 : (flMov ? 0.45 : 0.18);
         const rRimSat = Math.min(Math.abs(dRimSat) / (flMov ? 0.050 : 0.022), (Math.abs(dRimSat) / Math.max(0.05, prevApp.rimSat)) / minRSat);
         const rRimC = Math.min(Math.abs(dRimC) / (flMov ? 0.055 : 0.018), (Math.abs(dRimC) / Math.max(0.05, prevApp.rimContrast)) / minRC, Math.max(Math.abs(dRimL) / (flMov ? 0.050 : 0.015), Math.abs(dRimFg) / 0.06));
         const rOuterC = hasOuterRim ? Math.min(Math.abs(dOuterRimC) / (pathOrSnap ? 0.015 : (flMov ? 0.055 : 0.018)), (Math.abs(dOuterRimC) / Math.max(0.04, prevApp.outerRimContrast)) / minROut, Math.max(Math.abs(dOuterRimL) / (flMov ? 0.050 : 0.012), Math.abs(dOuterRimSat) / (flMov ? 0.050 : 0.018))) : 0;
-        if (rOuterC > rRimSat && rOuterC > rRimC) consider('rim-intensity-pop', rOuterC * minROut, minROut, dOuterRimC >= 0 ? 1 : -1, dOuterRimC, prevDelta('outerRimContrast'));
+        const minPeak = pausedFluid ? 0.08 : 0.22, absPeakMin = pausedFluid ? 0.045 : 0.08;
+        const rRimPeak = (!drifts && hasRimPeak) ? Math.min(Math.abs(dRimPeak) / absPeakMin, (Math.abs(dRimPeak) / Math.max(0.20, prevApp.rimPeakLuma)) / minPeak) : 0;
+        const rOuterPeak = (!drifts && hasOuterRimPeak) ? Math.min(Math.abs(dOuterRimPeak) / absPeakMin, (Math.abs(dOuterRimPeak) / Math.max(0.20, prevApp.outerRimPeakLuma)) / minPeak) : 0;
+        if (rOuterPeak >= rRimPeak && rOuterPeak > rOuterC && rOuterPeak > rRimSat && rOuterPeak > rRimC) {
+          consider('rim-intensity-pop', rOuterPeak * minPeak, minPeak, dOuterRimPeak >= 0 ? 1 : -1, dOuterRimPeak, prevDelta('outerRimPeakLuma'));
+        } else if (rRimPeak > rOuterC && rRimPeak > rRimSat && rRimPeak > rRimC) {
+          consider('rim-intensity-pop', rRimPeak * minPeak, minPeak, dRimPeak >= 0 ? 1 : -1, dRimPeak, prevDelta('rimPeakLuma'));
+        } else if (rOuterC > rRimSat && rOuterC > rRimC) consider('rim-intensity-pop', rOuterC * minROut, minROut, dOuterRimC >= 0 ? 1 : -1, dOuterRimC, prevDelta('outerRimContrast'));
         else if (rRimSat >= rRimC) consider('rim-intensity-pop', rRimSat * minRSat, minRSat, dRimSat >= 0 ? 1 : -1, dRimSat, prevDelta('rimSat'));
         else consider('rim-intensity-pop', rRimC * minRC, minRC, dRimC >= 0 ? 1 : -1, dRimC, prevDelta('rimContrast'));
       }
 
       const lumaSign = (Number.isFinite(st.lumaContrast) && Number.isFinite(prevApp.lumaContrast) && Math.abs(st.lumaContrast - prevApp.lumaContrast) >= 0.015)
         ? (st.lumaContrast >= prevApp.lumaContrast ? 1 : -1) : (dL >= 0 ? 1 : -1);
-      if (!isFluid && allowScalePop) {
+      if ((!isFluid || pausedFluid) && allowScalePop) {
         const hasAux = Math.abs(dFg) >= 0.05 || Math.abs(dSat) >= 0.02 || pathOrSnap, lThresh = hasAux ? 0.026 : 0.045;
         const rLuma = Math.max(Math.abs(dL) / 0.045, hasAux ? Math.abs(dL) / 0.026 : Math.min(Math.abs(dL) / 0.026, Math.max(Math.abs(dFg) / 0.05, Math.abs(dSat) / 0.02)));
         consider('luma-pop', rLuma * lThresh, lThresh, lumaSign, dL, prevDelta('lumaMean'));
@@ -1330,7 +1474,7 @@ export function createFidelityTracker({
     const nowT = Number.isFinite(opts.t) ? opts.t : nowFn();
     if (opts.source) {
       const nextSrc = String(opts.source || '');
-      if (nextSrc !== source) { prevApp = null; prevApp2 = null; lastAppPop = null; }
+      if (nextSrc !== source) { prevApp = null; prevApp2 = null; lastAppPop = null; pausedStarHist.clear(); pausedStarReversals.length = 0; }
       source = nextSrc;
     }
     const age = nowT - pendingHintAt;
@@ -1344,7 +1488,7 @@ export function createFidelityTracker({
     const enableZoomPop = Boolean(opts.zooming || zoomSettled || lodChanged || QUALITY_HINT_RE.test(activeHint));
     const meta = {
       isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette),
-      discMask: opts.discMask || null, moving: Boolean(opts.moving), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
+      discMask: opts.discMask || null, moving: Boolean(opts.moving), paused: Boolean(opts.paused), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
       blurChanged: Boolean(opts.blurChanged), drsChanged: Boolean(opts.drsChanged), lodChanged, zoomSettled,
       zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding),
       blurActive: Boolean(opts.blurActive), renderPath: opts.renderPath ? String(opts.renderPath) : '', causeHint: activeHint,
@@ -1383,6 +1527,7 @@ export function createFidelityTracker({
     empiricalBlurGrade = null;
     blankStreak = partialBlankStreak = uhpTopBlurStreak = whiteSwathStreak = centerBlurStreak = seamStreak = 0;
     prevApp = prevApp2 = lastAppPop = null;
+    pausedStarHist.clear(); pausedStarReversals.length = 0;
     prevGhostStep = 0; lastGhostSampleAt = -Infinity;
     resetDragCadenceWindow(); resetKinCadenceWindow();
   }
@@ -1423,6 +1568,7 @@ export function createFidelityTracker({
     empiricalBlurGrade = null; hadValidFrame = false;
     if (!spatial.valid) prevApp = null;
     prevApp2 = lastAppPop = null;
+    pausedStarHist.clear(); pausedStarReversals.length = 0;
     resetGhostState();
     lastScore = maxScore = maxDL = maxDHF = maxDFine = 0;
     pendingHint = ''; pendingHintFrames = 0; drsSnaps.reset(); keepBlankWatchActive = false;
@@ -1432,6 +1578,7 @@ export function createFidelityTracker({
 
   function resetMetrics() {
     previousLine = null;
+    pausedStarHist.clear(); pausedStarReversals.length = 0;
     aliasWindow++;
     canvasGeneration++;
     pendingHint = ''; pendingHintFrames = 0; drsSnaps.reset();
@@ -1501,7 +1648,7 @@ export function createFidelityTracker({
 
     return {
       sampleMetrics, attachGL: (gl, emptyVao) => glPipe.attachGL(gl, emptyVao), sampleFrame, sampleGhosting,
-      sampleDye: glPipe.sampleDye,
+      sampleDye: glPipe.sampleDye, sampleBackbuffer: glPipe.sampleBackbuffer,
       ghostWindowMax, sampleDragCadence, sampleCanvasPixels, pollReadback,
       canvasGeneration: () => canvasGeneration,
       generation: () => generation, ghostGeneration: () => ghostGeneration, ghostSerial: () => ghostSerial,
@@ -1525,6 +1672,7 @@ export function createFidelityTracker({
         else if (eligible) visibleCopyChecks++;
       },
       noteLayoutCheck(checked) { layoutChecks++; figureChecks += checked; },
+      observePausedStarSamples,
       noteTransition, recordAnomaly, suppress, injectPop, reset, resetMetrics, resetReportWindow, resetImageWindow, dispose: () => glPipe.detachGL(), get,
     };
 }

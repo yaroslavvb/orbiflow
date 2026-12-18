@@ -64,7 +64,7 @@ export function createFidelityGL({
   const dyeSlots = [], dyePending = [];
   let strip = null;
   const dsSlots = [null, null];
-  let redTarget = null, statsTarget = null;
+  let redTarget = null, statsTarget = null, bbTarget = null;
   // One fence covers a comparison and its optional stats. Reserve a third
   // slot for a change that would otherwise overwrite the reduced texture.
   const slots = Array.from({ length: NORMAL_SLOTS + 1 }, () => ({ pbo: null, sync: null, meta: null }));
@@ -75,11 +75,11 @@ export function createFidelityGL({
   const combined = new Uint8Array(useSpatialStats ? 2 * PBO_BYTES : PBO_BYTES);
   const readBuf = combined.subarray(0, PBO_BYTES), statsReadBuf = combined.subarray(PBO_BYTES);
 
-  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, speedPx: 0, flowPx: 0, zooming: false, moving: false, sliding: false, shuttering: false, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false, isUhPlane: false };
+  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, speedPx: 0, flowPx: 0, zooming: false, moving: false, paused: false, sliding: false, shuttering: false, hint: '', ppt: null, discMask: null, aspect: 1, isHyperbolicDisc: false, isUhPlane: false };
 
   function resetBatch(epoch = getEpoch()) {
     batch.count = 0; batch.ready = false; batch.epoch = epoch; batch.speedPx = 0; batch.flowPx = 0;
-    batch.zooming = false; batch.moving = false; batch.sliding = false; batch.shuttering = false;
+    batch.zooming = false; batch.moving = false; batch.paused = false; batch.sliding = false; batch.shuttering = false;
     batch.hint = ''; batch.ppt = null; batch.discMask = null; batch.aspect = 1; batch.isHyperbolicDisc = false; batch.isUhPlane = false;
   }
 
@@ -88,7 +88,7 @@ export function createFidelityGL({
   const snapshotBatchMeta = () => ({
     capturedAt: batch.capturedAt, count: batch.count, skipStats: batch.skipStats,
     epoch: batch.epoch, speedPx: batch.speedPx, flowPx: batch.flowPx,
-    zooming: batch.zooming, moving: batch.moving, sliding: batch.sliding, shuttering: batch.shuttering,
+    zooming: batch.zooming, moving: batch.moving, paused: batch.paused, sliding: batch.sliding, shuttering: batch.shuttering,
     causeHint: batch.hint || 'visual-jump', ppt: batch.ppt, discMask: batch.discMask,
     aspect: batch.aspect, isHyperbolicDisc: batch.isHyperbolicDisc, isUhPlane: batch.isUhPlane,
   });
@@ -120,6 +120,7 @@ export function createFidelityGL({
       dsSlots[1] = deleteTarget(g, dsSlots[1]);
       redTarget = deleteTarget(g, redTarget);
       statsTarget = deleteTarget(g, statsTarget);
+      bbTarget = deleteTarget(g, bbTarget);
       if (dsProg) { try { g.deleteProgram(dsProg); } catch {} dsProg = null; }
       if (redProg) { try { g.deleteProgram(redProg); } catch {} redProg = null; }
       if (statsProg) { try { g.deleteProgram(statsProg); } catch {} statsProg = null; }
@@ -301,12 +302,12 @@ export function createFidelityGL({
       const warpZoom = Number.isFinite(opts.warpZoom) && opts.warpZoom > 0.05 && opts.warpZoom < 20 ? opts.warpZoom : zoomRatio;
       const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0;
       const curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
-      const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curSliding = Boolean(opts.sliding), curShuttering = Boolean(opts.shuttering);
+      const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curSliding = Boolean(opts.sliding), curShuttering = Boolean(opts.shuttering);
       const isUhPlane = !!opts.isUhPlane;
       const maxBatchFrames = Number.isFinite(opts.maxBatchFrames) ? Math.max(1, Math.min(32, Math.round(opts.maxBatchFrames))) : 4;
 
       if (deferReadback && batch.count > 0 && (
-        !hasMaxBlend || isUhPlane !== batch.isUhPlane || curMoving !== batch.moving || curSliding !== batch.sliding || curShuttering !== batch.shuttering || curZooming !== batch.zooming
+        !hasMaxBlend || isUhPlane !== batch.isUhPlane || curMoving !== batch.moving || curPaused !== batch.paused || curSliding !== batch.sliding || curShuttering !== batch.shuttering || curZooming !== batch.zooming
         || (Math.abs(curSpeed - batch.speedPx) > 64 && batch.count >= 4) || Boolean(activeHint) || batch.epoch !== curEpoch
       )) {
         finishBatch(g, prevIdx);
@@ -326,7 +327,7 @@ export function createFidelityGL({
         } else {
           batch.count = 1; batch.epoch = curEpoch;
           batch.speedPx = curSpeed; batch.flowPx = curFlowPx;
-          batch.zooming = curZooming; batch.moving = curMoving; batch.sliding = curSliding; batch.shuttering = curShuttering;
+          batch.zooming = curZooming; batch.moving = curMoving; batch.paused = curPaused; batch.sliding = curSliding; batch.shuttering = curShuttering;
           batch.hint = activeHint;
         }
         batch.capturedAt = nowT;
@@ -361,7 +362,7 @@ export function createFidelityGL({
       if (!deferReadback) {
         submitRedToPbo(g, {
           capturedAt: nowT, count: 1, skipStats: Boolean(opts.skipStats),
-          epoch: curEpoch, speedPx: curSpeed, flowPx: curFlowPx, zooming: curZooming, moving: curMoving,
+          epoch: curEpoch, speedPx: curSpeed, flowPx: curFlowPx, zooming: curZooming, moving: curMoving, paused: curPaused,
           sliding: curSliding, shuttering: curShuttering, causeHint: activeHint || 'visual-jump',
           ppt: curPpt, discMask: curDiscMask, aspect: curAspect, isHyperbolicDisc: curIsHypDisc, isUhPlane,
         }, currIdx);
@@ -478,7 +479,62 @@ export function createFidelityGL({
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.viewport(0, 0, wPx, hPx); g.bindVertexArray(null); g.useProgram(null);
     if (!read || !s.sync) return false;
+    if (request.flush && typeof g.flush === 'function') g.flush();
     s.receive = request.receive; s.epoch = getEpoch();
+    dyePending.push(s);
+    return true;
+  }
+
+  // Sample small sub-pixel-exact patches directly from the composited default
+  // backbuffer (READ_FRAMEBUFFER = null) into a 32x4 RGBA8 scratch target so
+  // post-bloom brightness oscillations remain visible without reading full frames.
+  function sampleBackbuffer(wPx, hPx, request) {
+    const g = glCtx;
+    if (!gpuReady || !g || !request || !Array.isArray(request.boxes) || !request.boxes.length
+      || typeof request.receive !== 'function' || !(wPx > 0 && hPx > 0)) return false;
+    if (typeof g.copyTexSubImage2D !== 'function' || g.READ_FRAMEBUFFER == null) return false;
+    if (g.drawingBufferWidth > 0 && g.drawingBufferHeight > 0
+      && (wPx !== g.drawingBufferWidth || hPx !== g.drawingBufferHeight)) return false;
+    if (!bbTarget) {
+      const prevDraw = safeGetParam(g, g.DRAW_FRAMEBUFFER_BINDING);
+      const prevBindTex = safeGetParam(g, g.TEXTURE_BINDING_2D);
+      bbTarget = makeTexFbo(g, 32, 4);
+      if (prevDraw !== undefined) g.bindFramebuffer(g.DRAW_FRAMEBUFFER, prevDraw);
+      if (prevBindTex !== undefined) g.bindTexture(g.TEXTURE_2D, prevBindTex);
+      if (!bbTarget) return false;
+    }
+    let s = dyeSlots.find(x => x.kind === 'bb' && !x.sync);
+    if (!s) {
+      if (dyeSlots.filter(x => x.kind === 'bb').length >= 4) return false;
+      const pbo = allocPbo(g, 32 * 4 * 4);
+      if (!pbo) return false;
+      dyeSlots.push(s = { pbo, kind: 'bb' });
+    }
+    const prevReadFbo = safeGetParam(g, g.READ_FRAMEBUFFER_BINDING);
+    const prevTex = safeGetParam(g, g.TEXTURE_BINDING_2D);
+    const prevPbo = safeGetParam(g, g.PIXEL_PACK_BUFFER_BINDING);
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, null);
+    g.bindTexture(g.TEXTURE_2D, bbTarget.tex);
+    for (let i = 0; i < request.boxes.length; i++) {
+      const b = request.boxes[i];
+      if (!b || !(b.w > 0) || !(b.h > 0)) continue;
+      if (b.sx < 0 || b.sy < 0 || b.sx + b.w > wPx || b.sy + b.h > hPx) continue;
+      if (b.dx < 0 || b.dy < 0 || b.dx + b.w > 32 || b.dy + b.h > 4) continue;
+      g.copyTexSubImage2D(g.TEXTURE_2D, 0, b.dx, b.dy, b.sx, b.sy, b.w, b.h);
+    }
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, bbTarget.fbo);
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, s.pbo);
+    g.readPixels(0, 0, 32, 4, g.RGBA, g.UNSIGNED_BYTE, 0);
+    s.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    s.size = 512;
+    s.sparse = true;
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, prevPbo !== undefined ? prevPbo : null);
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, prevReadFbo !== undefined ? prevReadFbo : null);
+    if (prevTex !== undefined) g.bindTexture(g.TEXTURE_2D, prevTex);
+    if (!s.sync) return false;
+    if (request.flush && typeof g.flush === 'function') g.flush();
+    s.receive = request.receive;
+    s.epoch = getEpoch();
     dyePending.push(s);
     return true;
   }
@@ -519,7 +575,7 @@ export function createFidelityGL({
     attachGL, detachGL() { failedGl = null; disposeGL(); }, disposeGL, sampleFrame, pollReadback,
     onSuppress(epoch) { prevValid = false; resetBatch(epoch); },
     clearBatch() { resetBatch(getEpoch()); },
-    isGpuReady: () => gpuReady, sampleDye,
+    isGpuReady: () => gpuReady, sampleDye, sampleBackbuffer,
     getKickCount: () => redKickCount,
     getDroppedComparisons: () => droppedComparisons,
     hasPendingReadback: () => queued > 0 || batch.count > 0 || dyePending.length > 0,
