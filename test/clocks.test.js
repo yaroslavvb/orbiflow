@@ -1285,3 +1285,87 @@ test('fillSweep, sweepRungs, emptyRgbOf, and clockMixRgb integrate linear-light 
     assert.ok(sr.slices.length > 0, 'sweepRungs emits active rung slices');
   }
 });
+
+test('hyperbolic clockCopies keeps dyadic z-shell buckets O(1), prunes cache.count, and matches fresh walks (n-1217-114223)', () => {
+  // 1) Stretched 3333 with Time+Color t3.1.0.0 and sibling large-room hyperbolic surfaces across shifted high-z cameras
+  for (const [label, spec, tcText] of [
+    ['3333-stretched', 'k=3333&p=01a.a23&c=2.63392_0_0', 't3.1.0.0'],
+    ['oo', 'k=oo', ''],
+    ['77777777', 'k=77777777', ''],
+    ['237', 'k=237', ''],
+  ]) {
+    const m = decode(spec);
+    if (tcText) tcSet({ ...tcParse(tcText), sig: tcSigOf(m) }); else tcClear();
+    const base = baseFluidDomain(m), grp = tcGroup(base), plan = tcText ? tcPlanOn(m, base) : null;
+    const set = buildClocks(grp, plan ? plan.tc : null, null, !!(base.rosette || base.hasFunnel));
+    tcClear();
+    const cache = {};
+    for (let step = 0; step < 6; step++) {
+      const ch = Math.cosh(step * 0.9), sh = Math.sinh(step * 0.9);
+      const T = [ch, 0, sh, 0, 1, 0, sh, 0, ch];
+      const keep = (_M, p) => {
+        const px = T[0] * p[0] + T[1] * p[1] + T[2] * p[2];
+        const py = T[3] * p[0] + T[4] * p[1] + T[5] * p[2];
+        const z = Math.hypot(1, px, py);
+        const pxReach = (set.r * 450) / (1 + z);
+        return pxReach >= 0.35 ? pxReach : 0;
+      };
+      const seed = (() => {
+        const p = [T[2], T[5], T[8]];
+        const loc = tcLocate(set.tc, p);
+        return { M: loc.g, vi: loc.vi };
+      })();
+      const fresh = clockCopies(set, keep, seed, 600, null, true);
+      const cached = clockCopies(set, keep, seed, 600, cache, true);
+      assert.equal(cached.length, fresh.length, `${label} step=${step}: cached walk count matches fresh (${cached.length} vs ${fresh.length})`);
+      for (let i = 0; i < fresh.length; i++) {
+        assert.ok(cached.has(fresh[i].p), `${label} step=${step}: cached walk contains fresh copy ${i}`);
+      }
+    }
+    let maxBucket = 0, totalNodes = 0;
+    for (const head of cache.seen.values()) {
+      let len = 0;
+      for (let s = head; s; s = s.next) len++;
+      if (len > maxBucket) maxBucket = len;
+      totalNodes += len;
+    }
+    assert.ok(maxBucket <= 8, `${label}: dyadic z-shell bucket length bounded (${maxBucket})`);
+    assert.equal(cache.count, totalNodes, `${label}: cache.count matches exact node count (${cache.count} vs ${totalNodes})`);
+  }
+
+  // 2) Sustained multi-step panning triggers node-count pruning even when bucket count is compact
+  const m3 = decode('k=3333&p=01a.a23&c=2.63392_0_0');
+  tcSet({ ...tcParse('t3.1.0.0'), sig: tcSigOf(m3) });
+  const base3 = baseFluidDomain(m3), set3 = buildClocks(tcGroup(base3), tcPlanOn(m3, base3).tc, null, false);
+  tcClear();
+  const most = 120, cache3 = {};
+  for (let step = 0; step < 25; step++) {
+    const ch = Math.cosh(step * 0.45), sh = Math.sinh(step * 0.45);
+    const T = [ch, 0, -sh, 0, 1, 0, -sh, 0, ch];
+    const pCam = [sh, 0, ch], loc = tcLocate(set3.tc, pCam);
+    const list = clockCopies(set3, (_M, p) => {
+      const px = T[0] * p[0] + T[1] * p[1] + T[2] * p[2];
+      const py = T[3] * p[0] + T[4] * p[1] + T[5] * p[2];
+      const z = Math.hypot(1, px, py);
+      const rpx = (set3.r * 450) / (1 + z);
+      return rpx >= 0.35 ? rpx : 0;
+    }, { M: loc.g, vi: loc.vi }, most, cache3, true);
+    assert.ok(list.length > 0, `pan step ${step} finds copies`);
+  }
+  assert.ok(cache3.count <= 18 * most + 6 * most, `hyperbolic cache.count stays bounded (${cache3.count})`);
+
+  // 3) Shell-boundary lookup: points within tol on opposite sides of 1 + z = 2^b deduplicate via out.has()
+  const list3 = clockCopies(set3, (_M, p) => (p[2] <= 20 ? 1 / p[2] : 0), null, 400);
+  const tol = 0.1 * Math.min(1, set3.room);
+  for (const c of list3) {
+    // Perturb radially by 0.4 * tol so pairs straddling 1 + z = 2^b are tested across shell boundaries
+    const d = 0.4 * tol, ch = Math.cosh(d), sh = Math.sinh(d);
+    const len = Math.hypot(c.p[0], c.p[1]);
+    if (len > 1e-6) {
+      const ux = c.p[0] / len, uy = c.p[1] / len;
+      // Boost along (ux, uy) on hyperboloid
+      const r = len * ch + c.p[2] * sh, q = [ux * r, uy * r, len * sh + c.p[2] * ch];
+      assert.equal(list3.has(q), true, `perturbed copy within 0.4*tol matches across shell boundary (z=${c.p[2].toFixed(3)} -> ${q[2].toFixed(3)})`);
+    }
+  }
+});

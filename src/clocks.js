@@ -832,6 +832,11 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
   const margin = hyp ? 0.5 * tol : tol;
   const cell = 8 * margin, invCell = 1 / cell;
   const hTol = hyp ? 4 * Math.pow(Math.sinh(0.5 * tol), 2) : 0;
+  const eTol = hyp ? Math.exp(tol) : 1, invETol = 1 / eTol;
+  // On H, bucket by dyadic shells of (1 + z) in Poincaré disc coordinates so each bucket covers O(tol)
+  // hyperbolic area regardless of distance z instead of piling high-z copies into boundary cells.
+  const hypEdge = hyp ? 0.5 - Math.min(0.45, eTol * (eTol - 1) * invCell + 1e-4) : 0;
+  const HYP_SHELL_MAX = 26;
   // A table of the places met, by cells of eight tolerances. A cell's key is a number (the walk is made while the
   // picture is dragged: a key written out as text, nine of them a look, was most of its time). A point within a
   // tolerance of a cell's side is looked for in the cell beyond that side too.
@@ -847,9 +852,11 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
       cache.set = set;
       cache.seen = new Map();
       cache.gen = 0;
-    } else if (cache.seen.size > 18 * most) {
+      cache.count = 0;
+    } else if ((cache.count ?? cache.seen.size) > 18 * most) {
       const keepGen = (cache.gen || 0) - 1;
       const nextSeen = new Map();
+      let keptCount = 0;
       for (const [k, head] of cache.seen) {
         let nh = null, nt = null;
         for (let s = head; s; ) {
@@ -864,12 +871,14 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
             }
             if (nt) nt.next = s; else nh = s;
             nt = s;
+            keptCount++;
           }
           s = nxt;
         }
         if (nh) nextSeen.set(k, nh);
       }
       cache.seen = nextSeen;
+      cache.count = keptCount;
     }
     gen = cache.gen = (cache.gen || 0) + 1;
   }
@@ -882,38 +891,69 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
    * which two in three are, costs this one look and nothing more.
    */
   const look = (x, y, z, add) => {
-    const d = hyp ? 1 / (1 + z) : 1;
-    const fx = x * d * invCell, fy = y * d * invCell, fz = sphere ? z * invCell : 0;
-    const ix = Math.round(fx), iy = Math.round(fy), iz = sphere ? Math.round(fz) : 0;
-    const dx = fx - ix, dy = fy - iy, dz = sphere ? fz - iz : 0;
-    const ax = dx > edge ? 1 : dx < -edge ? -1 : 0;
-    const ay = dy > edge ? 1 : dy < -edge ? -1 : 0;
-    const az = !sphere ? 0 : dz > edge ? 1 : dz < -edge ? -1 : 0;
-    const k0 = keyOf(ix, iy, iz);
-    if ((ax | ay | az) === 0) {
-      for (let s = seen.get(k0); s; s = s.next) {
-        const sp = s.p;
-        if (hyp) {
-          const rx = sp[0] - x, ry = sp[1] - y, rz = sp[2] - z;
-          if (rx * rx + ry * ry - rz * rz <= hTol) return s;
-        } else if (Math.abs(sp[0] - x) < tol && Math.abs(sp[1] - y) < tol && Math.abs(sp[2] - z) < tol) return s;
+    let k0;
+    if (hyp) {
+      const z1 = 1 + z, invZ1 = 1 / z1, u = x * invZ1, v = y * invZ1;
+      const b = Math.max(0, Math.min(HYP_SHELL_MAX, Math.floor(Math.log2(z1))));
+      const powB = 1 << b;
+      const checkShell = (sh, sc, saveKey) => {
+        const fx = u * sc, fy = v * sc;
+        const ix = Math.round(fx), iy = Math.round(fy);
+        const dx = fx - ix, dy = fy - iy;
+        const ax = dx > hypEdge ? 1 : dx < -hypEdge ? -1 : 0;
+        const ay = dy > hypEdge ? 1 : dy < -hypEdge ? -1 : 0;
+        const key = keyOf(ix, iy, sh);
+        if (saveKey) k0 = key;
+        if ((ax | ay) === 0) {
+          for (let s = seen.get(key); s; s = s.next) {
+            const sp = s.p, rx = sp[0] - x, ry = sp[1] - y, rz = sp[2] - z;
+            if (rx * rx + ry * ry - rz * rz <= hTol) return s;
+          }
+        } else {
+          for (let a = 0; a <= (ax ? 1 : 0); a++) for (let c = 0; c <= (ay ? 1 : 0); c++) {
+            for (let s = seen.get(keyOf(ix + a * ax, iy + c * ay, sh)); s; s = s.next) {
+              const sp = s.p, rx = sp[0] - x, ry = sp[1] - y, rz = sp[2] - z;
+              if (rx * rx + ry * ry - rz * rz <= hTol) return s;
+            }
+          }
+        }
+        return null;
+      };
+      const hit = checkShell(b, powB * invCell, true);
+      if (hit) return hit;
+      if (b > 0 && z1 < powB * eTol) {
+        const hitLo = checkShell(b - 1, (powB * 0.5) * invCell, false);
+        if (hitLo) return hitLo;
+      } else if (b < HYP_SHELL_MAX && z1 >= 2 * powB * invETol) {
+        const hitHi = checkShell(b + 1, (powB * 2) * invCell, false);
+        if (hitHi) return hitHi;
       }
     } else {
-      for (let a = 0; a <= (ax ? 1 : 0); a++) for (let b = 0; b <= (ay ? 1 : 0); b++) for (let c = 0; c <= (az ? 1 : 0); c++) {
-        for (let s = seen.get(keyOf(ix + a * ax, iy + b * ay, iz + c * az)); s; s = s.next) {
+      const fx = x * invCell, fy = y * invCell, fz = sphere ? z * invCell : 0;
+      const ix = Math.round(fx), iy = Math.round(fy), iz = sphere ? Math.round(fz) : 0;
+      const dx = fx - ix, dy = fy - iy, dz = sphere ? fz - iz : 0;
+      const ax = dx > edge ? 1 : dx < -edge ? -1 : 0;
+      const ay = dy > edge ? 1 : dy < -edge ? -1 : 0;
+      const az = !sphere ? 0 : dz > edge ? 1 : dz < -edge ? -1 : 0;
+      k0 = keyOf(ix, iy, iz);
+      if ((ax | ay | az) === 0) {
+        for (let s = seen.get(k0); s; s = s.next) {
           const sp = s.p;
-          if (hyp) {
-            const rx = sp[0] - x, ry = sp[1] - y, rz = sp[2] - z;
-            if (rx * rx + ry * ry - rz * rz <= hTol) return s;
-          } else if (Math.abs(sp[0] - x) < tol && Math.abs(sp[1] - y) < tol && Math.abs(sp[2] - z) < tol) return s;
+          if (Math.abs(sp[0] - x) < tol && Math.abs(sp[1] - y) < tol && Math.abs(sp[2] - z) < tol) return s;
+        }
+      } else {
+        for (let a = 0; a <= (ax ? 1 : 0); a++) for (let b = 0; b <= (ay ? 1 : 0); b++) for (let c = 0; c <= (az ? 1 : 0); c++) {
+          for (let s = seen.get(keyOf(ix + a * ax, iy + b * ay, iz + c * az)); s; s = s.next) {
+            const sp = s.p;
+            if (Math.abs(sp[0] - x) < tol && Math.abs(sp[1] - y) < tol && Math.abs(sp[2] - z) < tol) return s;
+          }
         }
       }
     }
     if (add) {
-      added = { p: [x, y, z], next: null, visit: null, gen, links: null, raw: null, pose: null };
-      let tail = seen.get(k0);
-      if (tail) { while (tail.next) tail = tail.next; tail.next = added; }
-      else seen.set(k0, added);
+      added = { p: [x, y, z], next: seen.get(k0) || null, visit: null, gen, links: null, raw: null, pose: null };
+      seen.set(k0, added);
+      if (cache) cache.count = (cache.count || 0) + 1;
     }
     return null;
   };
