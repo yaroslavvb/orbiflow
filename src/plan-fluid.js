@@ -688,10 +688,9 @@ export function movingLeastNext(dev, s) {
         if (!shut || !hyp) leastShutScale = 1.0;
         else {
           if (wideTabletUhpShut) least = 0.68;
-          else if (activeMovingTouch) {
-            if (isPhone) least = mAlphaR <= 0.15 ? 1.0 : Math.max(0.67, 1.0 - 0.33 * Math.min(1, (mAlphaR - 0.15) / 0.55));
-            else if (tierR >= 1 && gpuClass !== 'tablet_high') least = 0.75;
-          } else if (wPx * hPx > 1.35e6 && mAlphaR > 0.20) least = Math.max(0.78, 1.0 - 0.22 * Math.min(1, (mAlphaR - 0.20) / 0.35));
+          else if (activeMovingTouch && isPhone) least = mAlphaR <= 0.15 ? 1.0 : Math.max(0.67, 1.0 - 0.33 * Math.min(1, (mAlphaR - 0.15) / 0.55));
+          else if (activeMovingTouch && tierR >= 1 && gpuClass !== 'tablet_high') least = 0.75;
+          else if ((!activeMovingTouch || gpuClass === 'tablet_high') && wPx * hPx > 1.35e6 && mAlphaR > 0.20) least = Math.max(0.78, 1.0 - 0.22 * Math.min(1, (mAlphaR - 0.20) / 0.35));
           const back = least - leastShutScale;
           leastShutScale = back <= 0.02 ? least : leastShutScale + 0.35 * back;
         }

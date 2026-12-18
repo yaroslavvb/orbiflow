@@ -5700,3 +5700,70 @@ test('n-1217-095522: hyperbolic disc & Klein rim use live optical infinity color
     env.restore();
   }
 });
+
+test('n-1205-164909: tablet_high narrow-jet substeps respect pressure caps, avoid double sparks/hold/child passes, and scale disc shutter smoothly during touch drag', async () => {
+  const { SPARK_SHADERS } = await import('../src/fluid-gl.js');
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true, shaders: [FLUID_SHADERS, SPARK_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS] });
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    setFlags({ 'perf.governor': true, 'fluid.hypZoom': true, 'fluid.fastShutter': true, 'fluid.motionSurrogate': true });
+    const origGetExt = env.gl.getExtension.bind(env.gl);
+    const origGetParam = env.gl.getParameter ? env.gl.getParameter.bind(env.gl) : () => 0;
+    env.gl.getExtension = (name) => (name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : origGetExt(name));
+    env.gl.getParameter = (pname) => (pname === 0x9246 ? 'Apple GPU' : origGetParam(pname));
+    globalThis.screen = { width: 1376, height: 894 };
+    globalThis.window = { innerWidth: 1376, innerHeight: 894, matchMedia: () => ({ matches: true }) };
+
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
+    f.setVisible(true);
+    f.setTuning({ multiscale: false });
+
+    const m642 = makeModel(parseSignature('*642'));
+    const d642 = buildFluidDomain(m642);
+    const picToDom = picToDomMatrix(m642, d642);
+    const prevM = { ...picToDom, M: picToDom.M.slice() };
+    prevM.M[2] += 0.14;
+    f.setDomain(d642, { preserve: false, burst: false, chart: 'disc' });
+
+    const narrowPush = { kind: 'H', radius: 0.01, dyeRadius: 0.01, color: [0.4, 0.7, 0.8], sparks: 3, sparkFrom: 0, copies: [{ q: [0, 0, 1], v: [2, 0] }] };
+
+    // 1. Touch drag shutter scale ramps below 1.0 on tablet_high disc (2237x1453 > 1.35e6) without waiting for finger lift
+    let shutScaleTouch = 1.0;
+    for (let i = 0; i < 6; i++) {
+      f.render({ W: 1376, H: 894, dpr: 2, chart: 'disc', zoom: 1, picToDom, before: prevM, open: 1, taps: 8, movingTouch: true, motionAlpha: 0.8, gpuClass: 'tablet_high' });
+      f.queueSplat(narrowPush);
+      f.step(1 / 60, { movingTouch: true, motionAlpha: 0.8, gpuClass: 'tablet_high' });
+      shutScaleTouch = f.stats().shutScale;
+    }
+    assert.ok(shutScaleTouch <= 0.82, `tablet_high disc fast movingTouch scales shutScale <= 0.82 (got ${shutScaleTouch})`);
+
+    // 2. Narrow *642 substeps during motion respect tablet_high 6->4 cap (<=8 total PRESSURE_FS vs 18 before) and run single SPARK_UPDATE
+    env.events.drawsByTag.clear();
+    f.queueSplat(narrowPush);
+    const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+    f.step(1 / 60, { movingTouch: true, motionAlpha: 0.8, gpuClass: 'tablet_high', stepClock });
+    assert.equal(stepClock.steps, 2, 'narrow *642 still runs 2 advection substeps at 60 Hz');
+    assert.ok((env.events.drawsByTag.get('PRESSURE_FS') || 0) <= 8, `tablet_high *642 motion respects capped pressure iters <= 8 (got ${env.events.drawsByTag.get('PRESSURE_FS') || 0})`);
+    assert.equal(env.events.drawsByTag.get('SPARK_UPDATE_FS') || env.events.drawsByTag.get('SPARK_LIT_FS') || 0, 1, 'sparks step once per frame across 2 substeps');
+
+    // 3. When hypZoomGL is active on tablet_high, narrow *642 skips redundant velocity-only child substep
+    for (let i = 0; i < 30; i++) {
+      f.render({ W: 1376, H: 894, dpr: 2, chart: 'disc', zoom: 3.0, picToDom, playing: true, gpuClass: 'tablet_high' });
+      f.step(1 / 60, { playing: true, gpuClass: 'tablet_high' });
+    }
+    assert.equal(f.stats().hypZoomActive, true, 'tablet_high *642 zoom=3 activates hypZoomGL');
+    const zClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+    f.queueSplat(narrowPush);
+    f.step(1 / 60, { movingTouch: true, motionAlpha: 0.8, gpuClass: 'tablet_high', stepClock: zClock });
+    assert.equal(zClock.steps, 2, 'tablet_high zoomed *642 steps 2 parent substeps');
+    assert.equal(zClock.childSteps, 1, 'tablet_high skips redundant velocity-only child substep');
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});

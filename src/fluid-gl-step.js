@@ -918,7 +918,9 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
   const hypZoomGL = ctx.hypZoomGL;
   const zoomGL = ctx.zoomGL;
   if (swipeSurrogateActive && !forceStep && (ctx.surrogate2DTick++ & 1) === 1) {
-    ctx.surrogate2DAccumDt = Math.min(1 / 20, ctx.surrogate2DAccumDt + dt);
+    const skipDt = (stepOpts && Number.isFinite(stepOpts.fullDt)) ? Math.max(dt, stepOpts.fullDt) : dt;
+    ctx.surrogate2DAccumDt = Math.min(1 / 20, ctx.surrogate2DAccumDt + skipDt);
+    state.surrogateSkipped = true;
     // queueSplat already reserves both ticks for Time + Color. Trimming here
     // would discard the first source family on every other swipe tick.
     if (splatQueue.length > 48 && !currentDomain?.jetPacketsPerStep && !currentDomain?.tc?.jetPacketsPerStep) splatQueue.splice(0, splatQueue.length - 48);
@@ -993,8 +995,11 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
   parentStepS.stepRateKnob = ctx.readKnob('fluid.stepRate');
   parentStepS.dyeAdvectKnob = ctx.readKnob('fluid.dyeAdvect');
   const {
-    kIters, pressureIters, highMotion, holdChildPde, tabletTouch, childIters2D, dyeAdvect, childDyeAdvect,
+    kIters, pressureIters: rawPressureIters, highMotion, holdChildPde, tabletTouch, childIters2D, dyeAdvect, childDyeAdvect,
   } = plan.parentStep(devNow, parentStepS, parentStepOut);
+  const pressureIters = (stepOpts && Number.isFinite(stepOpts.pressureSubstepScale))
+    ? Math.max(4, Math.ceil(rawPressureIters * stepOpts.pressureSubstepScale))
+    : rawPressureIters;
   const cuspCadence = ctx.readCuspCadence(stepOpts);
   ctx.lastCuspCadence = cuspCadence;
   const useBatchSplat = !!flag('fluid.batchSplat');
@@ -1112,7 +1117,8 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
     try {
       // ("Time + Color" on a flat or a hyperbolic surface: the flow is drawn towards the film that has the
       // assignment's law, and then given the piece's own symmetries again. fluid-hold-gl.js)
-      if (typeof ctx.holdStep === 'function' && ctx.holdStep(effDt2D)) { ctx.setPassState(); runSyncVel(ctx); }
+      const holdDt = (stepOpts && Number.isFinite(stepOpts.holdDt)) ? stepOpts.holdDt : effDt2D;
+      if (!velOnlySubstep && typeof ctx.holdStep === 'function' && ctx.holdStep(holdDt)) { ctx.setPassState(); runSyncVel(ctx); }
       let u = prep2D(ctx, ctx.curlP, SIM_RES);
       gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
       ctx.blit(ctx.curlFbo.fbo, SIM_RES, SIM_RES);
@@ -1224,8 +1230,11 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
       stepOpts.stepClock.ms += dyeAdvectDt * 1000;
       stepOpts.stepClock.steps++;
     }
-    if (tierNow < 2) sparks.step(effDt2D);
-    else sparks.leave(effDt2D);
+    if (!velOnlySubstep) {
+      const sparkDt = (stepOpts && Number.isFinite(stepOpts.sparkDt)) ? stepOpts.sparkDt : effDt2D;
+      if (tierNow < 2) sparks.step(sparkDt);
+      else sparks.leave(sparkDt);
+    }
 
     if (hasActiveCusps) {
       const anyCuspZoomed = anyCuspZoomedNow;
@@ -1249,7 +1258,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
       ctx.setLastWritten((typeof cuspGL.lastWrittenFbo === 'function' && cuspGL.lastWrittenFbo()) || dyeFbo.read.fbo, ctx.simIsFloat);
     }
     if (mode === 0 && hypZoomGL && hypZoomGL.isActive()) {
-      if (velOnlySubstep && !ctx.multiscale && ctx.isPowerVrD) {
+      if (velOnlySubstep && !ctx.multiscale && (ctx.isPowerVrD || devNow.gpuClass === 'tablet_high' || (hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10)))) {
         ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + childBaseDt2D);
       } else {
         const lvH = ctx.lastViewH;
@@ -1352,6 +1361,7 @@ const stepStateScratch = {
   tierNow: 0,
   forceStep: false,
   dyeOnly: false,
+  surrogateSkipped: false,
 };
 
 export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
@@ -1382,6 +1392,7 @@ export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
   stepStateScratch.tierNow = tierNow;
   stepStateScratch.forceStep = forceStep;
   stepStateScratch.dyeOnly = dyeOnly;
+  stepStateScratch.surrogateSkipped = false;
 
   const nSub = (ctx.currentDomain.kind !== 'S' && !dyeOnly)
     ? fluidSubstepsForQueue(ctx.splatQueue, ctx.currentDomain, dt)
@@ -1397,10 +1408,15 @@ export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
     const origQueue = ctx.splatQueue.slice();
     const subDt = dt / nSub;
     const subScale = 1 / nSub;
-    const baseIters = (stepOpts && Number.isFinite(stepOpts.pressureIters)) ? stepOpts.pressureIters : ctx.PRESSURE_ITERS;
-    const subIters = Math.max(8, Math.ceil(baseIters * 0.6));
-    const velocityOpts = { ...stepOpts, pressureIters: subIters, velOnlySubstep: true };
-    const finalOpts = { ...stepOpts, pressureIters: subIters, velOnlySubstep: false };
+    const totalStepDt = Math.min(1 / 20, dt + ctx.surrogate2DAccumDt);
+    const hasCallerIters = !!(stepOpts && Number.isFinite(stepOpts.pressureIters));
+    const subIters = hasCallerIters ? Math.min(stepOpts.pressureIters, Math.max(4, Math.ceil(stepOpts.pressureIters * 0.6))) : undefined;
+    const velocityOpts = hasCallerIters
+      ? { ...stepOpts, pressureIters: subIters, velOnlySubstep: true, fullDt: dt }
+      : { ...stepOpts, pressureSubstepScale: 0.6, velOnlySubstep: true, fullDt: dt };
+    const finalOpts = hasCallerIters
+      ? { ...stepOpts, pressureIters: subIters, velOnlySubstep: false, holdDt: totalStepDt, sparkDt: totalStepDt }
+      : { ...stepOpts, pressureSubstepScale: 0.6, velOnlySubstep: false, holdDt: totalStepDt, sparkDt: totalStepDt };
     for (let sub = 0; sub < nSub; sub++) {
       ctx.simTime += subDt;
       ctx.splatQueue.length = 0;
@@ -1408,9 +1424,15 @@ export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
       const subQ = buildSubstepSplatQueue(origQueue, subScale, final);
       for (let i = 0; i < subQ.length; i++) ctx.splatQueue.push(subQ[i]);
       if (sub > 0) stepStateScratch.forceStep = true;
+      stepStateScratch.surrogateSkipped = false;
       const stepped = stepTwoDFrame(ctx, subDt, final ? finalOpts : velocityOpts, stepStateScratch);
       if (stepped) {
         ok = true;
+        if (stepStateScratch.surrogateSkipped) {
+          ctx.splatQueue.length = 0;
+          for (let i = 0; i < origQueue.length; i++) ctx.splatQueue.push(origQueue[i]);
+          break;
+        }
       } else if (sub === 0) {
         ctx.splatQueue.length = 0;
         for (let i = 0; i < origQueue.length; i++) ctx.splatQueue.push(origQueue[i]);

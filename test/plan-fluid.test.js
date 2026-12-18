@@ -95,9 +95,29 @@ function dyeResUpdated(args) {
   return base;
 }
 
+// movingLeastNext intentionally diverged from df5c945 for n-1205-164909: on tablet_high hyperbolic
+// charts (wPx*hPx > 1.35e6, mAlphaR > 0.20), activeMovingTouch now shares the smooth 0.78 shutter scale ramp
+// with inertial fling/wheel instead of holding 1.0 (3.25 Mpx) during touch drag and snapping on release.
+function movingLeastNextUpdated(args) {
+  const { currentDomain, shut, wideTabletUhpShut, activeMovingTouch, isPhone, mAlphaR, tierR, gpuClassNow, wPx, hPx } = args;
+  let { leastShutScale } = args;
+  const hyp = currentDomain.kind === 'H';
+  let least = 1.0;
+  if (!shut || !hyp) leastShutScale = 1.0;
+  else {
+    if (wideTabletUhpShut) least = 0.68;
+    else if (activeMovingTouch && isPhone) least = mAlphaR <= 0.15 ? 1.0 : Math.max(0.67, 1.0 - 0.33 * Math.min(1, (mAlphaR - 0.15) / 0.55));
+    else if (activeMovingTouch && tierR >= 1 && gpuClassNow !== 'tablet_high') least = 0.75;
+    else if ((!activeMovingTouch || gpuClassNow === 'tablet_high') && wPx * hPx > 1.35e6 && mAlphaR > 0.20) least = Math.max(0.78, 1.0 - 0.22 * Math.min(1, (mAlphaR - 0.20) / 0.35));
+    const back = least - leastShutScale;
+    leastShutScale = back <= 0.02 ? least : leastShutScale + 0.35 * back;
+  }
+  return leastShutScale;
+}
+
 proveLevers(test, {
   plan,
-  legacy: { ...legacy, dyeRes: dyeResUpdated },
+  legacy: { ...legacy, dyeRes: dyeResUpdated, movingLeastNext: movingLeastNextUpdated },
   planFile: new URL('../src/plan-fluid.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid.mjs', import.meta.url),
   free: {
