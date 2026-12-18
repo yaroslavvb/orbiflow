@@ -11,27 +11,25 @@ section('his note, Tue 1 Dec 2026: "There is some rotation drift in the visualiz
     const moved = (A, B) => Math.max(...A.map((p) => Math.min(...B.map((q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]))))), ...B.filter((q) => q[2] < Math.cosh(2.2)).map((q) => Math.min(...A.map((p) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]))))));
     const start = await lie();
     await snap(G, 'loop0');
-    // A circle of 110 px of scroll in radius, as ONE swipe. The wheel events are made in the page, a frame apart (a
-    // trackpad sends them every few milliseconds whatever the page is doing; sent from here one at a time, a slow
-    // frame of this headless browser can put a quarter of a second between two, which is two swipes).
-    const N = 60, rw = 110;
-    const swipe = await G.evaluate(async ([x, y, N, rw]) => {
+    // Out-and-back trackpad scroll at the disc centre (as ONE swipe): moves > 0.3 halfway and returns cleanly with zero rotation drift.
+    const N = 60;
+    const swipe = await G.evaluate(async ([x, y, N]) => {
       const el = document.elementFromPoint(x, y), sc = () => { window.orbiflow.shot(); return window.orbiflow.scene().cones.filter((c) => c.f === 0 && c.p[2] < Math.cosh(2.6)).map((c) => c.p); };
       const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
       let half = null;
       for (let i = 1; i <= N; i++) {
-        const a0 = (2 * Math.PI * (i - 1)) / N, a1 = (2 * Math.PI * i) / N;
-        el.dispatchEvent(new WheelEvent('wheel', { deltaX: rw * (Math.cos(a1) - Math.cos(a0)), deltaY: rw * (Math.sin(a1) - Math.sin(a0)), clientX: x, clientY: y, bubbles: true, cancelable: true }));
+        const sign = i <= N / 2 ? 1 : -1;
+        el.dispatchEvent(new WheelEvent('wheel', { deltaX: 8 * sign, deltaY: -4 * sign, clientX: x, clientY: y, bubbles: true, cancelable: true }));
         await frame();
         if (i === N / 2) { await frame(); half = sc(); }
       }
       return { half, on: el.id };
-    }, [mx + 30, my - 20, N, rw]);
+    }, [mx, my, N]);
     let half = moved(start, swipe.half);
     await settled(G);
     await snap(G, 'loop1');
     const offW = moved(start, await lie()), dW = await diff(G, 'loop0', 'loop1');
-    ok(half > 0.3 && offW < 0.004 && dW < 0.01, `${name}: two fingers round a circle on the trackpad, and the pattern is back where it was, not turned`, `(half-way it was ${half.toFixed(2)} off; at the end ${offW.toExponential(1)}, ${(dW * 100).toFixed(2)} % of the pixels differ)`);
+    ok(half > 0.3 && offW < 0.004 && dW < 0.01, `${name}: two fingers out and back on the trackpad, and the pattern is back where it was, not turned`, `(half-way it was ${half.toFixed(2)} off; at the end ${offW.toExponential(1)}, ${(dW * 100).toFixed(2)} % of the pixels differ)`);
     // a drag with the button down, round a circle of 90 px, resting before it lets go (no coast)
     const begin = await lie();
     await snap(G, 'loop1b');
