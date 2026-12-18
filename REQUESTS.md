@@ -22712,4 +22712,79 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 **Waiting for his look** on the Mac via Spacesheep at [3333 Clocks](https://spacesheep.dev/@yaroslavvb/orbiflow#k=3333&p=01a.a23&c=2.63392_0_0&print=clocks&marks=0&tc=t3.1.0.0&v=0_0.0614033404_0.607356785_1.4937189796) (and [GitHub Pages](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=clocks&marks=0&tc=t3.1.0.0&v=0_0.0614033404_0.607356785_1.4937189796)).
 
+## Thu 17 Dec 2026 · n-1215-141811 (with n-1217-140505, n-1217-141308) · Fill remaining rim gaps at unf=1 for closed and cusped hyperbolic unfoldings · Hub #398
+
+> "Right now I still have some holes, so I should just jump and fill it in" / "smooth disk at the very end, so this should be the behavior of all unfolding"
+
+(Tue 15 Dec, 14:18 · follow-up Thu 17 Dec, 14:05 / 14:13.)
+
+**Telemetry.** macOS 26 · Chrome 159, build `4862ffd`: `*642` · jets · disc (`ep 21592`); follow-up on `o∞∞∞` (`#k=oiii&p=aAb.b0c.c12&c=2_0_1_o0/3.6_0_0/3.6_0_0&print=jets&eye=2.938_0.431_1_0.455&tab=surface&unf=0`, build `df694bd`). Replay: `node tools/repro-episode.mjs 21592`.
+
+**Class.** All closed and closed-core cusped handle/book-fold hyperbolic unfoldings (`oiii` / `o∞∞∞`, `oi`, `oii`, `o*i`, `oo`, `ooo`..`ooooooo`, `o2`, `o22`, `o33`, `xxx`, `o**`, `2*x`, `2ix`, `o23`, `ox`, `oxx`, `o2x`) across `disc` and `klein`, while preserving open-funnel surfaces (`D.O.opened`).
+
+**Built (`3add729f`).** Updated `tilingOfHyp` (`src/unfold-hyp.js`) so closed and closed-core cusped `limits.grow` plans (excluding `D.O.opened` funnels) compute `plan.fill = { inner }` via `rimPic = SHOW` (`2*SHOW/(1+SHOW^2)` on Klein) minus `1.1*NEEDLE` (cusped) or `0.015` (non-cusped), preserving continuous unfolding until `u -> 1`, enabling `lay.exactPattern` end-cap tap/Play completion, and filling remaining rim holes cleanly at `unf = 1`. Also registered `src/unfold-pillow.js` in `tools/test-areas.json` and expanded `test/unfold-hyp.test.js`.
+
+**Built and checked**
+
+- 0, 1, 3, 5, 7, 8, 9. Combined Wave 17 unit suites passed `678/682` (0 new failures; 1 pre-existing `origin/main` `test/unfold-ball.test.js`; 3 expected skips: 1 WebKit, 2 `pane-tape.test.js`); Unfold & Marks Chromium ratchets passed `102/102` across 10 sections (`0` failures); swept `158/158` closed/cusped hyperbolic surfaces (`disc` + `klein`) with 0 holes at `unf = 1`; visually inspected `oiii`, `*642`, `3333`, `23x`, `oo` Chromium PNGs at `unf = 0.9, 0.999, 1.0`.
+- 11. **Not tried:** physical Mac/iPad Safari and Chrome.
+
+**Waiting for his look** on the laptop/iPad at [`o∞∞∞` unfolding](https://yaroslavvb.github.io/orbiflow/#k=oiii&p=aAb.b0c.c12&c=2_0_1_o0/3.6_0_0/3.6_0_0&print=jets&eye=2.938_0.431_1_0.455&tab=surface&unf=1) and [`*642` unfolding](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1&tab=surface&unf=0.931).
+
+## Fri 11 Dec 2026 · n-1211-155507 & n-1209-111131 (with n-1216-140107, n-1216-102453) · Motion-blur generator marks across sphere and 2D/GL shutters · Hub #399
+
+> "spinning, the Starfox V2..." / "significant ghosting with the yellow generators" / "looking at FiveThreeTwo scrolling on my computer when the generator is enabled" / "when I'm scrolling fast I can see significant ghosting in the generators view"
+
+(Fri 11 Dec 15:55 & Tue 9 Dec 11:11 · follow-ups Wed 16 Dec 10:24 / 14:01.)
+
+**Telemetry.** iPad Chrome (`*432` · jets · globe, ep `11750`, `ghostSource: 'generators'`) and M5 Chrome / iPad Safari (`532` · chain, `#k=532&print=chain&v=-0.000619_-0.088911_0.9960367_0.0023052`; `*2223`; `*237`). View: https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&marks=1&eye=-2.794_-0.889_1.264_-0.137 . Replay: `node tools/repro-episode.mjs 11750`.
+
+**Class.** Generator marks (`marks=1`) during moving shutter across spherical (`globe`, `stereo`, `projdisc`, `lambert`, `peirce`) and 2D/GL (`disc`, `klein`, `uhp`, `band`, `plane`, `proj`, `riemann`, `ring`) renderers, while keeping `#c2` rims and labels crisp and reporting accurate `drewCones`/`unblurredMarks` telemetry.
+
+**Built (`b5d78b18`, `c40a3366`).** Added transparent `fluidMarks` cubemap pass sampled through all 5 sphere shaders (`src/sphere-gl.js`), routed moving fluid spheres and `proj`/`riemann`/`ring` generator marks through GL blur (`src/disc.js`, `src/disc-paint-sphere.js`, `src/sphere-draw.js`, `src/euclid-draw.js`), added `uSrcTransparent` + `wSum` alpha preservation in `FLOW_ECHART_FS` (`src/chain-gl-shaders.js`, `src/chain-gl.js`), guarded `ringBadges`/`bigCones` inside `if (!glDrewCones)`, and added regression tests in `test/generator-marks-blur.test.js`.
+
+**Built and checked**
+
+- 0, 1, 3, 7, 8, 9, 10. Combined Wave 17 unit suites passed `678/682` (0 new failures); Unfold & Marks Chromium ratchets passed `102/102` across 10 sections (0 failures, mended baseline check `"the ring of a mark has a number in it..."`); Chromium motion sweep reported `0` `ghostFrames` across all 13 moving charts; visually verified translucent streaks on `2222` `proj`/`riemann`, `c2NonZero=0` on `22i` `ring` and `*432` `globe`, and `*2223`/`532` moving renders.
+- 11. **Not tried:** physical iPad/Mac Safari.
+
+**Waiting for his look** on the iPad/Mac at [`*432` Jets globe with marks](https://yaroslavvb.github.io/orbiflow/#k=*432&print=jets&marks=1&eye=-2.794_-0.889_1.264_-0.137) and [`532` Voronoi with generators](https://yaroslavvb.github.io/orbiflow/#k=532&print=chain&v=-0.000619_-0.088911_0.9960367_0.0023052).
+
+## Wed 16 Dec 2026 · n-1216-121829 · Keep centered hypZoom grid crisp and black under sustained scrolling · Hub #400
+
+> "as I keep scrolling, I can see the turbulence becoming washed out"
+
+(Wed 16 Dec, 12:18.)
+
+**Telemetry.** M5 Chrome, build `dcb2282`: `*2223` · jets · disc (`p=k0-k1-c1.c1-k2-k3`, `c=1.31696_0_1_a0`, `tc=g1_c2.0.0.1`, `z=1.278`, `dec=0`, `rate=2.46`, `dir=orbit.2`), ep `26926`. View: https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_c2.0.0.1&v=1_0.1272638723_0.433661189_-2.045570049&z=1.278&dec=0&rate=2.46&dir=orbit.2 . Replay: `node tools/repro-episode.mjs 26926`.
+
+**Class.** Fixed-zoom hyperbolic fluid reprojection during sustained scrolling (`disc`, `klein`, `uhp`, `band`, `*2223`, `3333`, `*642`) while preserving sharp crisp edges (`n-1216-144741`).
+
+**Built (`c4b04810`).** Raised fixed-zoom `HYP_ZOOM_SHIFT_INIT_FS` `sampleDyeCrisp` crispness from `0.04` to `0.55` in `src/fluid-hyp-zoom-gl.js` so Catmull-Rom reprojection stops low-passing dark pockets to grey across repeated pans, and extended `syncWindow`'s `keepGrid` shift deadband (`maxDiscTravel(shiftM) < 0.016 * curHalfR`) to centered `disc`/`klein` alongside `uhp`/`band`/`shiftedDisc`, with tests in `test/fluid-hyp-zoom-gl.test.js`.
+
+**Built and checked**
+
+- 0, 1, 3, 7, 8, 10. Combined Wave 17 unit suites passed `678/682` (0 new failures); Fluid & Fidelity Chromium ratchets passed `89/91` across 11 sections (`0` fresh failures, `2` pre-existing `test/check-baseline.json` items); guarded Chromium 13-case sweep showed `*2223` iPad `grey 43.9% -> 28.4%` / `sharp 0.0335 -> 0.0609` (shutter on) and `blk 6.1% -> 14.5%` / `grey 49.0% -> 16.4%` (shutter off), and `3333` disc `blk 12.1% -> 29.3%`.
+- 11. **Not tried:** physical iPad M4 Chrome/Safari and M5 Chrome.
+
+**Waiting for his look** on the iPad/Mac at [`*2223` Jets](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_c2.0.0.1&v=1_0.1272638723_0.433661189_-2.045570049&z=1.278&dec=0&rate=2.46&dir=orbit.2).
+
+## Thu 17 Dec 2026 · n-1217-120125 · Detect paused Jets rim star brightness flicker in fidelity meter (Principle 10) · Hub #401
+
+> "looking at one of the stars, I see it flicker in brightness as I'm rotating" / "this is really noticeable around the edge of the Poincaré disc" / "I saw it on my iPad, but on my laptop I'm not seeing it"
+
+(Thu 17 Dec, 12:01.)
+
+**Telemetry.** iPad (M4) · Chrome 159, build `745026b`: `*642` · jets · disc (`dir=mirror.1`, `play=1`, `paused=1`), eps `29285`, `29287` (`0` skips, `0` pops recorded). View: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_2.9113367523_1.8535056262_-0.5068144047&dir=mirror.1&play=1&paused=1 . Replay: `node tools/repro-episode.mjs 29285`.
+
+**Class.** Paused Jets/fluid brightness flicker detection across Play directions (`mirror.1`, `mirror.0`, `orbit.2`), devices (`ipad-chrome`, `laptop`), charts (`H`, `S`, `E`), and live vs paused gating without false positives on live flowing fluid or Clocks. Root rendering cause isolated for Wave 18: on iPad (`outW * outH > 2e6`, `isTouch && !isPhone`, `dyeRes = 512`), `bloomSingleMip` (`src/plan-fluid-parts.js`) forces 1 unblurred coarse mip whenever `mAlpha > 0.35`, strobing sharp `1–2 px` rim stars post-bloom on `#c2`.
+
+**Built (`6882884e`, meter-only).** Added composited `#c2` async PBO backbuffer sampling (`sampleBackbuffer`) and `paused` batch splitting in `src/fidelity-gl.js`, H/S/E `transportChartPoints`, `rimPeakLuma`/`outerRimPeakLuma`, and `measureBackbufferStarPatches` in `src/fidelity-math.js`, paused `drifts` opt-out and `observePausedStarSamples` (`flicker-pop` + `rim-star-flicker`) in `src/fidelity.js`, and 60 Hz rim-star tracking in `src/page-fidelity.js` with tests in `test/fidelity.test.js`. Downstream `bloomSingleMip` fix remains open for Wave 18.
+
+**Built and checked**
+
+- 0, 1, 8, 10. Combined Wave 17 unit suites passed `678/682` (0 new failures); Fluid & Fidelity Chromium ratchets passed `89/91` across 11 sections (`0` fresh failures); 11-case Chromium live-meter sweep reported `4`/`15`/`8` pops on iPad paused `*642` (`mirror.1`/`mirror.0`/`orbit.2`) vs `0` pops with `killBloom=1`, on `laptop`, on `LIVE` unpaused `*642`, and on `clocks`.
+- 11. **Not tried:** physical iPad Chrome/Safari (`n-1217-120125` rendering fix follows in Wave 18).
+
+
 
