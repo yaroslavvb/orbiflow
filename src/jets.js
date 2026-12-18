@@ -1117,14 +1117,18 @@ export function buildJets(model, domain, sc = null) {
   }
   // Normalize default-view screen turbulence speed across spheres, wallpapers, friezes, and hyperbolic
   // orbifolds relative to the wallpaper baseline (2222: base=0.056 at scaleE=R/2.35).
+  // On S, scale by the hemisphere-to-disc area ratio (1/sqrt(2)) with sqrt-radius scaling (exp=0.5) so
+  // low-order spheres (1, x, *, 22, 2*, *22, 33) keep constant nozzle acceleration u^2/(2r) instead of stalling,
+  // without blowing up high-order spheres (532, *532).
   // Rosettes keep their own calibrated open-plane reach so streams still light all four corners of the 2.88 plane.
   if (!(K === 'E' && domain.rosette)) {
-    const screenScale = K === 'S' ? 1.0 : K === 'E' ? 1 / 2.35 : 0.5;
+    const screenScale = K === 'S' ? Math.SQRT1_2 : K === 'E' ? 1 / 2.35 : 0.5;
     const refProd = 0.056 / 2.35;
+    const exp = K === 'S' ? 0.5 : 0.82;
     for (const j of jets) {
       const prod = (j.base || j.radius) * screenScale;
       if (prod > 1e-6) {
-        const norm = clamp(Math.pow(refProd / prod, 0.82), 0.28, j.up ? 1.0 : 1.85);
+        const norm = clamp(Math.pow(refProd / prod, exp), 0.28, j.up ? 1.0 : 1.85);
         if (Math.abs(norm - 1) >= 1e-3) j.gain *= norm;
       }
     }

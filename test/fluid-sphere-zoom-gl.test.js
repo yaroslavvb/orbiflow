@@ -14,6 +14,7 @@ import {
   snapSphereSpan,
   createFluidSphereZoomGL,
 } from '../src/fluid-sphere-zoom-gl.js';
+import { sphereChartPace } from '../src/fluid-sphere-shaders.js';
 import { createMockGl } from './_gl-mock.js';
 
 function checkBalanced(src, name) {
@@ -468,4 +469,56 @@ test('createFluidSphereZoomGL queues splat shaders alongside core on tablets/des
   szPhone.warmStep(1);
   assert.equal(envPhone.events.programsCompiled, 13, 'phone stages splats via warmStep once core is ready');
   szPhone.dispose();
+});
+
+test('sphereZoomGL scales PDE advection dt and jet splats by chart pace while keeping brush strokes and dissipation wall-clock', () => {
+  resetFlags();
+  const env = createMockWebGL2();
+  const u1f = [];
+  const u3fv = [];
+  let activeTag = '';
+  const origUse = env.gl.useProgram.bind(env.gl);
+  env.gl.useProgram = (p) => { activeTag = (p && p.tag) || ''; origUse(p); };
+  const origUniform1f = env.gl.uniform1f.bind(env.gl);
+  env.gl.uniform1f = (loc, v) => { if (loc) u1f.push({ tag: activeTag, name: loc.name, v }); origUniform1f(loc, v); };
+  const origUniform3fv = env.gl.uniform3fv.bind(env.gl);
+  env.gl.uniform3fv = (loc, v) => { if (loc && loc.name === 'uSplatV3') u3fv.push({ tag: activeTag, v: Array.from(v.slice(0, 6)) }); origUniform3fv(loc, v); };
+
+  const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
+  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
+  const d532 = buildFluidDomain(makeModel(parseSignature('*532')));
+  const dyeCube = { tex: { id: 301 } }, velCube = { tex: { id: 302 } };
+  const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  for (let i = 0; i < 40; i++) {
+    sz.syncWindow(d532, { B: id, wantHalfR: 0.24, zoom: 4.0, parentPpt: 4.5, parentVelTex: velCube, parentDyeTex: dyeCube, dt: 1 / 60 });
+  }
+  sz.setTuning({ multiscale: true });
+  const dt = 1 / 60;
+  for (const chart of ['globe', 'projdisc', 'stereo']) {
+    const pace = sphereChartPace(chart);
+    sz.composite({ wPx: 800, hPx: 600, W: 800, H: 600, cx: 400, cy: 300, Rpx: 260, chart, zoom: 4, picToDom: { view: id } });
+    u1f.length = 0;
+    u3fv.length = 0;
+    sz.applySplatBatch([
+      { kind: 'S', copies: [{ p: [0, 0, 1], v: [0.4, 0, 0] }], radius: 0.05, color: [1, 0, 0] },
+      { kind: 'S', copies: [{ p: [0, 0, 1], v: [0.4, 0, 0] }], radius: 0.05, color: [0, 1, 0], isBrush: true },
+    ]);
+    if (pace === 1) {
+      assert.equal(u3fv.length, 1);
+      assert.ok(Math.abs(u3fv[0].v[0] - 0.4) < 1e-5 && Math.abs(u3fv[0].v[3] - 0.4) < 1e-5, `${chart}: fast path keeps both splats at 1x`);
+    } else {
+      assert.equal(u3fv.length, 2);
+      assert.ok(Math.abs(u3fv[0].v[0] - 0.4) < 1e-5, `${chart}: child jet splat keeps 1x force (advection uDt carries pace ${pace})`);
+      assert.ok(Math.abs(u3fv[1].v[0] - 0.4 / pace) < 1e-5, `${chart}: child brush splat divides by pace`);
+    }
+
+    assert.equal(sz.step({ dt, dyeFade: 0.9955, parentDyeTex: dyeCube, parentVelTex: velCube }), true);
+    const advDt = u1f.filter((x) => x.name === 'uDt' && (x.tag === 'SPHERE_ZOOM_ADVECT_VEL_FS' || x.tag === 'SPHERE_ZOOM_ADVECT_DYE_FS' || x.tag === 'SPHERE_ZOOM_MACCORMACK_DYE_FS'));
+    assert.ok(advDt.length >= 2);
+    for (const u of advDt) assert.ok(Math.abs(u.v - dt * pace) < 1e-6, `${chart} ${u.tag}: uDt=${u.v}`);
+    const dissip = u1f.find((x) => x.tag === 'SPHERE_ZOOM_MACCORMACK_DYE_FS' && x.name === 'uDissip');
+    assert.ok(dissip && Math.abs(dissip.v - 0.9955) < 1e-6, `${chart}: child dyeDissip stays wall-clock`);
+  }
+  sz.dispose();
+  resetFlags();
 });

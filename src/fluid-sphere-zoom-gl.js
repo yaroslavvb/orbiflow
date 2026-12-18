@@ -5,7 +5,7 @@ import { defineFlag, flag } from './flags.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
 import { SHADE_FLUID_GLSL, SAMPLE_CLAMPED_GLSL } from './fluid-shaders-display.js';
 import { sphereChartGeom, PEIRCE_GLSL } from './sphere-chart.js';
-import { sphereChartScreenGLSL } from './fluid-sphere-shaders.js';
+import { sphereChartScreenGLSL, SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 import { toColMajor3, det3, transpose3 } from './gl-math.js';
 import { ONE_SCALE } from './fluid-quality.js';
 import { deviceView } from './device-profile.js';
@@ -484,17 +484,21 @@ export function createFluidSphereZoomGL(
   let lastEffBlend = 0, curHalfR = 0, curB = I3.slice(), curGroupCount = 1, parentVelRes = 0;
   let suppressedByMotion = false, needsResync = false, sphereShutFade = 1;
   let oneScaleVelFresh = false, lastParentVelTex = null;
+  let activeChart = 'globe';
   const ANCHOR_RATE = 2.6;
   const mat3Scratch = new Float32Array(9);
   const splatPRBuf = new Float32Array(24 * 4), splatV3Buf = new Float32Array(24 * 3);
   const splatColBuf = new Float32Array(8 * 4), splatRngBuf = new Float32Array(8 * 2);
   // (a packet's copies, and one copy into the splat buffers: runSplatChunks of src/fluid-zoom-core.js)
   const sphereCopiesOf = (pkt) => pkt.splats || pkt.copies || [];
+  let splatVelScale = 1;
   const packSphereCopy = (slot, cp, push, r, dr) => {
     const o4 = slot * 4;
     const o3 = slot * 3;
     splatPRBuf[o4] = cp.p[0]; splatPRBuf[o4 + 1] = cp.p[1]; splatPRBuf[o4 + 2] = cp.p[2]; splatPRBuf[o4 + 3] = dr;
-    splatV3Buf[o3] = push ? cp.v[0] : 0; splatV3Buf[o3 + 1] = push ? cp.v[1] : 0; splatV3Buf[o3 + 2] = push ? cp.v[2] : 0;
+    splatV3Buf[o3] = push ? cp.v[0] * splatVelScale : 0;
+    splatV3Buf[o3 + 1] = push ? cp.v[1] * splatVelScale : 0;
+    splatV3Buf[o3 + 2] = push ? cp.v[2] * splatVelScale : 0;
   };
 
   function uploadAndBakeFold(domain) {
@@ -628,7 +632,25 @@ export function createFluidSphereZoomGL(
       };
 
       // (at most 8 packets and 24 copies a chunk)
-      return runSplatChunks(queue, 'S', 8, 24, sphereCopiesOf, null, null, packSphereCopy, splatColBuf, splatRngBuf, flushChunk);
+      // Advection dt already scales jet motion by pace; only inverse-scale pointer strokes.
+      const pace = sphereChartPace(activeChart);
+      const hasBrush = queue.some((p) => p && p.isBrush);
+      if (!hasBrush || pace === 1) {
+        splatVelScale = 1;
+        return runSplatChunks(queue, 'S', 8, 24, sphereCopiesOf, null, null, packSphereCopy, splatColBuf, splatRngBuf, flushChunk);
+      }
+      const jetPkts = queue.filter((p) => p && !p.isBrush);
+      const brushPkts = queue.filter((p) => p && p.isBrush);
+      let did = false;
+      if (jetPkts.length) {
+        splatVelScale = 1;
+        did = runSplatChunks(jetPkts, 'S', 8, 24, sphereCopiesOf, null, null, packSphereCopy, splatColBuf, splatRngBuf, flushChunk) || did;
+      }
+      if (brushPkts.length) {
+        splatVelScale = 1 / Math.max(1e-3, pace);
+        did = runSplatChunks(brushPkts, 'S', 8, 24, sphereCopiesOf, null, null, packSphereCopy, splatColBuf, splatRngBuf, flushChunk) || did;
+      }
+      return did;
     },
 
     syncWindow(domain, {
@@ -722,8 +744,10 @@ export function createFluidSphereZoomGL(
       dt = 1 / 60, simTime = 0, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0,
       viscosity = undefined, parentDyeTex = null, parentVelTex = null, parentSimRes = 0,
       parentStepped = true, dyeAdvect = 'maccormack', pressureIters = undefined, dyeOnly = false, suppress = false,
+      chart = undefined,
     } = {}) {
       if (!rt.isReady() || !st.active || !st.valid || !(curHalfR > 0)) return false;
+      if (chart && SPHERE_CHART_PACE[chart]) activeChart = chart;
       if (parentSimRes > 0) parentVelRes = parentSimRes;
       if (parentStepped || parentVelTex !== lastParentVelTex) {
         oneScaleVelFresh = false;
@@ -747,17 +771,19 @@ export function createFluidSphereZoomGL(
       }
       rt.setPassState();
 
-      const { iters, vt, velDissip, dyeDissip } = ps;
+      const { iters, vt, velDissip, dyeDissip, safeDt } = ps;
+      const pace = sphereChartPace(activeChart);
+      const advDt = Math.min(1 / 12, safeDt) * pace;
       const bNowCol = toColMajor3(curB, mat3Scratch);
       const lockFrac = lockFactorNow(st.detailTimer, DETAIL_TAU);
       const anchorRate = st.multiscale ? ANCHOR_RATE : ONE_SCALE.anchorRate;
       const { vel } = rt.getFbos();
 
       runZoomPdeStep({
-        gl, rt, progs, simRes: SIM_RES, dyeRes: DYE_RES, iters, dt, velDissip, dyeDissip,
+        gl, rt, progs, simRes: SIM_RES, dyeRes: DYE_RES, iters, dt: advDt, velDissip, dyeDissip,
         curlScale: smoothCurlScale(st.blendAlpha, st.detailTimer, DETAIL_TAU), vt,
-        velLock: Math.min(0.85, (1.8 + 12.0 * lockFrac) * dt),
-        dyeLock: Math.min(0.78, (anchorRate + 12.0 * lockFrac) * dt),
+        velLock: Math.min(0.85, (1.8 + 12.0 * lockFrac) * advDt),
+        dyeLock: Math.min(0.78, (anchorRate + 12.0 * lockFrac) * advDt),
         anchorRate, seepRate: st.seepRate, seepCap: st.seepCap,
         simTime,
         dyeAdvect,
@@ -824,6 +850,7 @@ export function createFluidSphereZoomGL(
       suppressedByMotion = false;
 
       const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom, fitW || W);
+      activeChart = Gs.chart || 'globe';
       const V = (picToDom && picToDom.view) || I3;
       const { dye } = rt.getFbos();
 

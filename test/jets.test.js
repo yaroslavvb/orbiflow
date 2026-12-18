@@ -1024,20 +1024,24 @@ test('out-of-sync dark contrast plumes alternate with colored plumes in glow loo
 test('cross-orbifold default-view speed normalization keeps spheres, wallpapers, and hyperbolic groups in a calm common band', () => {
   const speedOf = (sig) => {
     const { set } = of(sig);
-    const screenScale = set.kind === 'S' ? 1.0 : set.kind === 'E' ? 1 / 2.35 : 0.5;
+    const screenScale = set.kind === 'S' ? Math.SQRT1_2 : set.kind === 'E' ? 1 / 2.35 : 0.5;
     const j = set.jets[0];
-    return { gain: j.gain, uScreen: TUNE.speed * (j.base || j.radius) * j.gain * screenScale };
+    const u = TUNE.speed * (j.base || j.radius) * j.gain;
+    return { gain: j.gain, u, uScreen: u * screenScale, accel: (u * u) / (2 * j.radius) };
   };
   const base2222 = speedOf('2222');
   assert.ok(Math.abs(base2222.gain - 1) < 1e-9, `2222 baseline gain stays 1 (${base2222.gain})`);
-  for (const sig of ['2*2', '332', '*22', 'oo']) {
+  for (const sig of ['2*2', '*22', 'x', '22', '1', 'oo']) {
     const s = speedOf(sig);
-    assert.ok(s.gain < 0.72, `${sig}: expected damped gain, got ${s.gain.toFixed(3)}`);
+    assert.ok(s.gain < 0.75, `${sig}: expected damped gain, got ${s.gain.toFixed(3)}`);
   }
-  for (const sig of ['2*2', '*432', '*532', '532', '332', '*22', 'oo']) {
+  for (const sig of ['2*2', '*432', '*532', '532', '332', '*22', 'x', '22', '1', 'oo']) {
     const s = speedOf(sig);
-    assert.ok(s.uScreen < base2222.uScreen * 1.45 && s.uScreen > base2222.uScreen * 0.55,
+    assert.ok(s.uScreen < base2222.uScreen * 1.75 && s.uScreen > base2222.uScreen * 0.55,
       `${sig}: nominal screen speed ${s.uScreen.toFixed(3)} out of band around 2222 (${base2222.uScreen.toFixed(3)})`);
+    // Nozzle acceleration u^2/(2r) must stay strong enough not to stall on low-order spheres without blowing up high-order spheres
+    assert.ok(s.accel >= base2222.accel * 0.55 && s.accel <= base2222.accel * 1.15,
+      `${sig}: nozzle accel ${s.accel.toFixed(2)} out of band around 2222 (${base2222.accel.toFixed(2)})`);
   }
   // Rosettes preserve full open-plane reach so streams still illuminate all four corners of the 2.88 plane
   for (const sig of ['3.', '5.', '*5.']) {

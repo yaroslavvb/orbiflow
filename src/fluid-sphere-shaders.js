@@ -11,6 +11,23 @@ export const MAX_SPHERE_SPLAT_BATCH = 8;
 export const MAX_SPHERE_BATCH_COPIES = 64;
 export const MAX_SPHERE_GROUP = 512;
 
+/**
+ * Default-view screen-area advection pace relative to the 3D globe (1.0):
+ * compensates for smaller CSS-px-per-radian scale on projdisc, lambert, stereo, and peirce
+ * without altering wall-clock dye/velocity decay or blowing up high-order spheres.
+ */
+export const SPHERE_CHART_PACE = Object.freeze({
+  globe: 1.0,
+  projdisc: 1.45,
+  lambert: 1.55,
+  stereo: 1.85,
+  peirce: 1.85,
+});
+
+export function sphereChartPace(chart) {
+  return (typeof chart === 'string' && SPHERE_CHART_PACE[chart]) || 1.0;
+}
+
 export const SPHERE_DISPLAY_VS = GLSL_HDR + `
 uniform int uMeshMode;
 uniform vec2 uCenter;

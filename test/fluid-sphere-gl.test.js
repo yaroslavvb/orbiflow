@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createSphereFluidGL,
   globeSheetRadius,
+  SPHERE_CHART_PACE,
+  sphereChartPace,
   SPHERE_FLUID_SHADERS,
   buildSphereMrtShader,
   MAX_SPHERE_SPLAT_COPIES,
@@ -1342,5 +1344,65 @@ test('fluid-sphere shaders, zoom composite, and fluid-sphere-gl support projdisc
     }
   }
   assert.ok(Math.abs(globeSheetRadius(0.3 * 0.5) - globeSheetRadius(0.3)) > 0.05, 'the part exposed, not the whole turn, sets the globe\'s sheet');
+  solver.destroy();
+});
+
+test('spherical chart advection pace normalizes projdisc, lambert, stereo, and peirce while keeping wall-clock decay and brush strokes unchanged', () => {
+  assert.equal(sphereChartPace('globe'), 1.0);
+  assert.ok(sphereChartPace('projdisc') > 1.3 && sphereChartPace('projdisc') <= 1.6);
+  assert.ok(sphereChartPace('lambert') > 1.4 && sphereChartPace('lambert') <= 1.7);
+  assert.ok(sphereChartPace('stereo') > 1.7 && sphereChartPace('stereo') <= 2.0);
+  assert.ok(sphereChartPace('peirce') > 1.7 && sphereChartPace('peirce') <= 2.0);
+
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 0, maxColorAttachments: 0 });
+  const numbers = [];
+  const vec3s = [];
+  let activeTag = '';
+  const origUseProgram = gl.useProgram;
+  gl.useProgram = (p) => { activeTag = (p && p.tag) || ''; return origUseProgram(p); };
+  gl.uniform1f = (loc, v) => { if (loc) numbers.push({ tag: activeTag, name: loc.name, v }); };
+  gl.uniform3fv = (loc, v) => { if (loc && loc.name === 'uSplatV3') vec3s.push({ tag: activeTag, v: Array.from(v.slice(0, 3)) }); };
+
+  const solver = createSphereFluidGL(gl, { isPhone: false, gpuClass: 'desktop_high' });
+  const dx = buildFluidDomain(makeModel(parseSignature('x')));
+  solver.setDomain(dx, { preserve: false });
+  const dt = 1 / 60;
+  const Vid = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const jetSplat = [{ kind: 'S', copies: [{ p: [0, 0, 1], v: [0.5, 0, 0] }], radius: 0.09, color: [0.2, 0.7, 1.0] }];
+  const brushSplat = [{ kind: 'S', copies: [{ p: [0, 0, 1], v: [0.5, 0, 0] }], radius: 0.09, color: [0.2, 0.7, 1.0], isBrush: true }];
+
+  for (const chart of ['globe', 'projdisc', 'lambert', 'stereo', 'peirce']) {
+    const pace = sphereChartPace(chart);
+    assert.equal(solver.render({ wPx: 800, hPx: 600, W: 800, H: 600, cx: 400, cy: 300, Rpx: 260, chart, picToDom: { view: Vid, peircePan: [0, 0] } }), true);
+    numbers.length = 0;
+    vec3s.length = 0;
+    const stepClock = { ms: 0, steps: 0 };
+    assert.equal(solver.step({ dt, splats: jetSplat, velFade: 0.992, dyeFade: 0.9955, viscosity: 1.0, stepClock }), true);
+    assert.ok(Math.abs(stepClock.ms - dt * 1000) < 1e-6, `${chart}: stepClock stays wall-clock`);
+    const advDt = numbers.filter((x) => x.name === 'uDt' && (x.tag === 'ADVECT_VEL_FS' || x.tag === 'ADVECT_DYE_FS' || x.tag === 'MACCORMACK_DYE_FS' || x.tag === 'VORTICITY_FS'));
+    assert.ok(advDt.length >= 3, `${chart}: captures PDE uDt uniforms`);
+    for (const u of advDt) {
+      assert.ok(Math.abs(u.v - dt * pace) < 1e-6, `${chart} ${u.tag}: uDt=${u.v} expected ${(dt * pace).toFixed(6)}`);
+    }
+    const dissip = numbers.find((x) => x.tag === 'MACCORMACK_DYE_FS' && x.name === 'uDissip');
+    assert.ok(dissip && Math.abs(dissip.v - 0.9955) < 1e-6, `${chart}: dyeFade stays wall-clock`);
+    const jetPush = vec3s.find((x) => x.tag === 'SPLAT_VEL_FS');
+    assert.ok(jetPush && Math.abs(jetPush.v[0] - 0.5) < 1e-5, `${chart}: jet splat keeps 1x force (advection uDt carries pace ${pace}, got ${jetPush?.v[0]})`);
+
+    vec3s.length = 0;
+    assert.equal(solver.step({ dt, splats: brushSplat, velFade: 0.992, dyeFade: 0.9955, viscosity: 1.0 }), true);
+    const brushPush = vec3s.find((x) => x.tag === 'SPLAT_VEL_FS');
+    assert.ok(brushPush && Math.abs(brushPush.v[0] - 0.5 / pace) < 1e-5, `${chart}: brush splat divides by pace ${pace} so advection stays 1x (got ${brushPush?.v[0]})`);
+  }
+
+  // Staggered tablet parent steps (dt=1/15) must not be clamped to 1/12 before pace scaling,
+  // otherwise child zoom advects faster than parent cubemap on stereo/peirce.
+  assert.equal(solver.render({ wPx: 800, hPx: 600, W: 800, H: 600, cx: 400, cy: 300, Rpx: 260, chart: 'stereo', picToDom: { view: Vid, peircePan: [0, 0] } }), true);
+  numbers.length = 0;
+  const tabletDt = 1 / 15;
+  const stereoPace = sphereChartPace('stereo');
+  assert.equal(solver.step({ dt: tabletDt, splats: jetSplat, velFade: 0.992, dyeFade: 0.9955, viscosity: 1.0 }), true);
+  const tabletAdvDt = numbers.filter((x) => x.name === 'uDt' && x.tag === 'ADVECT_DYE_FS');
+  assert.ok(tabletAdvDt.length >= 1 && Math.abs(tabletAdvDt[0].v - tabletDt * stereoPace) < 1e-6, `stereo tablet parent uDt=${tabletAdvDt[0]?.v} expected ${(tabletDt * stereoPace).toFixed(6)}`);
   solver.destroy();
 });

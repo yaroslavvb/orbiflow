@@ -23,6 +23,7 @@ import {
 import { shaderCompile } from './shader-compile.js';
 import {
   MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_SPLAT_BATCH, MAX_SPHERE_BATCH_COPIES, MAX_SPHERE_GROUP,
+  SPHERE_CHART_PACE, sphereChartPace,
   SPHERE_DISPLAY_VS, buildFaceShader,
   BAKE_FOLD_SPEC, BAKE_FOLD_DYE_SPEC, SPLAT_VEL_SPEC, SPLAT_DYE_SPEC, SYNC_VEL_SPEC, SYNC_DYE_SPEC,
   CURL_SPEC, VORTICITY_SPEC, DIVERGENCE_SPEC, PRESSURE_SPEC, GRAD_SUB_SPEC,
@@ -36,6 +37,7 @@ import './fluid-flags.js';   // last of the modules: the page's flags keep their
 
 export {
   MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_GROUP,
+  SPHERE_CHART_PACE, sphereChartPace,
   SPHERE_FLUID_SHADERS, buildSphereMrtShader,
 };
 
@@ -126,6 +128,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   let perfHooks = perf || null;
   let lastFbo = null;
   let lastBlurStats = null;
+  let activeChart = 'globe';
 
   const splatQBuf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
   const splatV3Buf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
@@ -1143,7 +1146,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     gl.uniform1i(u.uRes, res);
   }
 
-  function applySplatPackets(splats, psSim, psDye, simMrtW, dyeMrtW) {
+  function applySplatPackets(splats, psSim, psDye, simMrtW, dyeMrtW, velPace = 1) {
     if (!splats || !splats.length || !currentDomain) return;
     const useFold = groupSize > 1 ? 1 : 0;
     const simFold = useFold ? (simMrtW > 1 ? foldSimArr : foldSimFaces) : null;
@@ -1190,6 +1193,9 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         }
         const start = nCopies;
         const radius = pkt.radius || currentDomain.splatRadius || 0.14;
+        // Advection dt already scales jet motion by velPace; scale only pointer strokes inversely
+        // so finger velocity stays locked to screen pointer speed without squaring jet pace.
+        const vScale = isVel && pkt.isBrush ? 1 / Math.max(1e-3, velPace) : 1;
         for (let j = 0; j < cnt; j++) {
           const cp = copies[j];
           const o3 = nCopies * 3;
@@ -1197,9 +1203,9 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
           splatQBuf[o3 + 1] = cp.p[1];
           splatQBuf[o3 + 2] = cp.p[2];
           if (isVel) {
-            splatV3Buf[o3] = cp.v[0];
-            splatV3Buf[o3 + 1] = cp.v[1];
-            splatV3Buf[o3 + 2] = cp.v[2];
+            splatV3Buf[o3] = cp.v[0] * vScale;
+            splatV3Buf[o3 + 1] = cp.v[1] * vScale;
+            splatV3Buf[o3 + 2] = cp.v[2] * vScale;
           }
           nCopies++;
         }
@@ -1325,8 +1331,10 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       forceStep = false,
       holdClock = undefined,
       holdRate = undefined,
+      chart = undefined,
     } = {}) {
       if (!shadersReady || !currentDomain) return false;
+      if (chart && SPHERE_CHART_PACE[chart]) activeChart = chart;
       ensureSimEntry(SIM_RES);
       const playOrPaint = !!(playing || painting);
       const surrogateOn = flag('fluid.motionSurrogate') !== false;
@@ -1379,6 +1387,9 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         if (dyeMrtW === 1 && mrtW > 1) bakeGroupAndFolds(currentDomain, 1);
       }
 
+      const pace = sphereChartPace(activeChart);
+      // Clamp effDt (1/12) before scaling by pace so staggered tablet parent steps match child total advection.
+      const advDt = Math.min(1 / 12, effDt) * pace;
       const ps = getSimProgs(mrtW);
       const psDye = getDyeProgs(dyeMrtW);
       const simFold = useFold ? (mrtW > 1 ? foldSimArr : foldSimFaces) : null;
@@ -1386,7 +1397,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       setPassState();
 
       if (effSplats && effSplats.length > 0) {
-        applySplatPackets(effSplats, ps, psDye, mrtW, dyeMrtW);
+        applySplatPackets(effSplats, ps, psDye, mrtW, dyeMrtW, pace);
       }
 
       // ("Time + Color": the flow is drawn towards what it was a part of the period ago, carried by each generator
@@ -1410,13 +1421,13 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
 
       // 2. Vorticity confinement + shear-triggered spherical curl-noise turbulence on S^2
       const vt = resolveViscosityTuning({ velFade, curl: curlStrength, viscosity, simRes: SIM_RES });
-      simTime += effDt;
+      simTime += advDt;
       gl.useProgram(ps.vorticityP.prog);
       gl.uniform1i(ps.vorticityP.u.uVelocity, velCube.read.attach(0));
       gl.uniform1i(ps.vorticityP.u.uCurl, curlCube.attach(1));
       gl.uniform1i(ps.vorticityP.u.uRes, SIM_RES);
       gl.uniform1f(ps.vorticityP.u.uCurlStrength, vt.curl);
-      gl.uniform1f(ps.vorticityP.u.uDt, effDt);
+      gl.uniform1f(ps.vorticityP.u.uDt, advDt);
       if (ps.vorticityP.u.uTime !== undefined && ps.vorticityP.u.uTime !== null) gl.uniform1f(ps.vorticityP.u.uTime, simTime);
       // (under an assignment that costs something the eddies of noise are left out: they have neither its period nor its symmetry)
       if (ps.vorticityP.u.uCalm !== undefined && ps.vorticityP.u.uCalm !== null) gl.uniform1f(ps.vorticityP.u.uCalm, calm ? 1 : 0);
@@ -1455,7 +1466,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       gl.uniform1i(ps.advectVelP.u.uVelocity, velCube.read.attach(0));
       bindFoldState(ps.advectVelP.u, 1, 2, SIM_RES, false);
       gl.uniform1i(ps.advectVelP.u.uFuseFold, 0);
-      gl.uniform1f(ps.advectVelP.u.uDt, effDt);
+      gl.uniform1f(ps.advectVelP.u.uDt, advDt);
       gl.uniform1f(ps.advectVelP.u.uDissip, velDissip);
       blitCube(velCube.write, ps.advectVelP, mrtW);
       velCube.swap();
@@ -1492,7 +1503,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       };
 
       bindAdvectDye(
-        psDye.advectDyeP, dyeCube, effDt,
+        psDye.advectDyeP, dyeCube, advDt,
         advMode === 'semilag' ? dyeDissip : 1.0,
         fuseDyeSync, fuseSemilagSeep ? effSeep : 0.0, seepCap, reachCos, reachSin
       );
@@ -1517,7 +1528,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         gl.uniform1i(psDye.macCormackDyeP.u.uDyeHat, dyeTmpCube.attach(2));
         bindFoldState(psDye.macCormackDyeP.u, 3, 4, DYE_RES, !!fuseDyeSync);
         gl.uniform1i(psDye.macCormackDyeP.u.uFuseFold, fuseDyeSync);
-        gl.uniform1f(psDye.macCormackDyeP.u.uDt, effDt);
+        gl.uniform1f(psDye.macCormackDyeP.u.uDt, advDt);
         gl.uniform1f(psDye.macCormackDyeP.u.uDissip, dyeDissip);
         gl.uniform1f(psDye.macCormackDyeP.u.uSeepRate, fuse ? effSeep : 0.0);
         gl.uniform1f(psDye.macCormackDyeP.u.uSeepCap, seepCap);
@@ -1549,6 +1560,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       // `stepBeforePx`, the step of the frame drawn before; a caller that names no setting gets the even step.
       const tentT = Math.min(1, exposed > 0 ? exposed : (open > 1.25 ? 0.5 * open : open));
       const Gs = sphereChartGeom(chart, W, H, picToDom && picToDom.peircePan, zoom, fitW || W);
+      activeChart = Gs.chart || 'globe';
       const G = Array.isArray(currentDomain.group) ? currentDomain.group.length : 1;
       renderFacts.curLowTier = curLowTier;
       renderFacts.tier = tier;
