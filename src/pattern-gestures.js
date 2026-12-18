@@ -48,6 +48,26 @@ export function attachPatternGestures(
   let moved = 0, last = null, pend = null, trail = [], run = null, caught = false;
   let mouseSeenInside = false, mouseOutPt = null;
   let twin = null, many = false;
+  const TWIN_SYNC_MS = 22, TWIN_PARTNER_MS = 50;
+  const twinPend = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x0: 0, y0: 0, mx: 0, my: 0, has: false };
+  const twinCarry = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x: 0, y: 0, left: 0 };
+  let twinPairAt = -1e9, twinGapMs = 0, twinBurstGap = 0, twinStepPrev = 0;
+  const resetTwinCadence = () => {
+    twinPend.dx = 0; twinPend.dy = 0; twinPend.turn = 0; twinPend.dLogZ = 0; twinPend.has = false;
+    twinCarry.dx = 0; twinCarry.dy = 0; twinCarry.turn = 0; twinCarry.dLogZ = 0; twinCarry.left = 0;
+    twinPairAt = -1e9; twinGapMs = 0; twinBurstGap = 0; twinStepPrev = 0;
+  };
+  const makeTwin = (ids) => ({
+    ids,
+    was: ids.map((id) => [pts.get(id).x, pts.get(id).y]),
+    dirty: false,
+    mask: 0,
+    moveAt: [-1e9, -1e9],
+    firstAt: 0,
+    solo: 0,
+    tracker: createTwinTracker(),
+    get trail() { return this.tracker.trail; },
+  });
   const SPIN_MAX = (2 * Math.PI) / RUN_TAU;
   const ZOOM_RUN_TAU = 250, ZOOM_RUN_MAX = Math.LN2 / ZOOM_RUN_TAU;
   let twinGo = null;
@@ -89,6 +109,10 @@ export function attachPatternGestures(
     return [((1 - co) * bx - si * by) / det, (si * bx + (1 - co) * by) / det];
   };
   const reachFrom = (x, y) => { const rc = getRect(), W = rc.width || 2 * getCx(), H = rc.height || 2 * getCy(); return Math.max(Math.hypot(x, y), Math.hypot(W - x, y), Math.hypot(x, H - y), Math.hypot(W - x, H - y)); };
+  const onCanvas = (rc, x, y, lockY = false) => {
+    const W = rc.width || 2 * getCx(), H = rc.height || 2 * getCy();
+    return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= W && (lockY || (y >= 0 && y <= H));
+  };
   const twinSpin = (tr) => {
     if (D.lockY || D.kind === 'B') return null;
     const wv = twinWindow(tr, false);
@@ -97,7 +121,7 @@ export function attachPatternGestures(
     let w = wv.da / wv.dt;
     const k = 1 / (2 * Math.tan(wv.da / 2)), rc = getRect();
     let cx = (wv.first.x + wv.end.x) / 2 - wv.sy * k - rc.left, cy = (wv.first.y + wv.end.y) / 2 + wv.sx * k - rc.top;
-    if (!D.toPoint(cx, cy)) { cx = wv.end.x - rc.left; cy = wv.end.y - rc.top; if (!D.toPoint(cx, cy)) return null; }
+    if (!onCanvas(rc, cx, cy) || !D.toPoint(cx, cy)) { cx = wv.end.x - rc.left; cy = wv.end.y - rc.top; if (!D.toPoint(cx, cy)) return null; }
     const far = twinFar(wv.end, rc, cx, cy, false);
     if (Math.abs(w) * far < RUN_MIN) return null;
     if (Math.abs(w) > SPIN_MAX) w = Math.sign(w) * SPIN_MAX;
@@ -107,7 +131,7 @@ export function attachPatternGestures(
     const c = twinStill(spin.first, spin.end, spin.da, zoom.s), rc = getRect();
     if (!c) return;
     const x = c[0] - rc.left, y = c[1] - rc.top;
-    if (!D.toPoint(x, y)) return;
+    if (!onCanvas(rc, x, y) || !D.toPoint(x, y)) return;
     spin.cx = zoom.zx = x; spin.cy = zoom.zy = y; spin.reach = zoom.zreach = reachFrom(x, y);
   };
   const twinZoom = (tr) => {
@@ -120,7 +144,7 @@ export function attachPatternGestures(
     if (!Number.isFinite(z) || !z) return null;
     const rc = getRect(), still = twinStill(wv.first, wv.end, 0, s);
     let zx = (still ? still[0] : wv.end.x) - rc.left, zy = D.lockY ? getCy() : (still ? still[1] : wv.end.y) - rc.top;
-    if (!D.toPoint(zx, zy)) { zx = wv.end.x - rc.left; zy = D.lockY ? getCy() : wv.end.y - rc.top; if (!D.toPoint(zx, zy)) return null; }
+    if (!onCanvas(rc, zx, zy, D.lockY) || !D.toPoint(zx, zy)) { zx = wv.end.x - rc.left; zy = D.lockY ? getCy() : wv.end.y - rc.top; if (!D.toPoint(zx, zy)) return null; }
     const far = twinFar(wv.end, rc, zx, zy, D.lockY);
     if (Math.abs(z) * far < RUN_MIN) return null;
     if (Math.abs(z) > ZOOM_RUN_MAX) z = Math.sign(z) * ZOOM_RUN_MAX;
@@ -396,7 +420,7 @@ export function attachPatternGestures(
     contactSeq++;
     pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY });
     if (pts.size === 1) {
-      moved = 0; pend = null; resetHardDrag(); resetSoftDrag(); invalidateRect(); caught = busy && fast; many = false; twin = null; twinGo = null;
+      moved = 0; pend = null; resetHardDrag(); resetSoftDrag(); resetTwinCadence(); invalidateRect(); caught = busy && fast; many = false; twin = null; twinGo = null;
       clearSwipeTrack();
       const [x, y] = local(ev), t = performance.now(), at = D.toPoint(x, y);
       if (soft) {
@@ -415,7 +439,7 @@ export function attachPatternGestures(
       // (a second finger: the two hold the picture between them, twin above; a third changes nothing, and the two
       // that came first go on. A mouse or a pencil with a finger: nothing moves until one alone is left.)
       flush(); flushSoftDrag(); flushSoftPos(); last = null; trail = []; many = true;
-      if (pts.size === 2 && [...pts.values()].every((q) => q.soft && !q.painting)) { const ids = [...pts.keys()], tracker = createTwinTracker(); twin = { ids, was: ids.map((id) => [pts.get(id).x, pts.get(id).y]), dirty: false, tracker, trail: tracker.trail }; twinGo = null; twinMark(); heldAt = performance.now(); onMotion(); }
+      if (pts.size === 2 && [...pts.values()].every((q) => q.soft && !q.painting)) { resetTwinCadence(); twin = makeTwin([...pts.keys()]); twinGo = null; twinMark(); heldAt = performance.now(); onMotion(); }
     }
   };
   const move = (ev) => {
@@ -439,7 +463,19 @@ export function attachPatternGestures(
     p.x = ev.clientX; p.y = ev.clientY;
     if (pts.size !== 1) {
       last = null;
-      if (twin && twin.ids.includes(ev.pointerId)) { twin.dirty = true; twinMark(ev.pointerId); heldAt = performance.now(); onMotion(); }
+      if (twin && twin.ids.includes(ev.pointerId)) {
+        const idx = twin.ids[0] === ev.pointerId ? 0 : 1;
+        const bit = 1 << idx;
+        const t = performance.now();
+        if (!twin.mask) twin.firstAt = t;
+        else if ((twin.mask & bit) && !(twin.mask & (3 ^ bit))) twin.solo++;
+        twin.mask |= bit;
+        twin.moveAt[idx] = t;
+        twin.dirty = true;
+        twinMark(ev.pointerId);
+        if (twin.mask === 3) queueTwinPair(t);
+        heldAt = t; onMotion();
+      }
       return;
     }
     if (D.kind === 'B') return;
@@ -586,7 +622,7 @@ export function attachPatternGestures(
     // (one of two fingers lets go: what the two did since the last frame is made first, while both are still known.
     // It was asked for after the finger was forgotten, and so was never made: the picture ended a frame's worth of
     // the fingers' way short of them, and a turn or a zoom as much)
-    if (p && !p.painting && twin && twin.ids.includes(ev.pointerId)) stepTwin();
+    if (p && !p.painting && twin && twin.ids.includes(ev.pointerId)) stepTwin(performance.now(), NaN, true);
     // (where the hand is as it lets go, for D.hand: the pair while both are still known, this finger alone)
     const pairHand = p && !p.painting && twin && twin.ids.includes(ev.pointerId) ? handNow() : null;
     const lone = p && !p.painting ? (() => { const r = getRect(); return { x: p.x - r.left, y: p.y - r.top, r: 0, soft: !!p.soft }; })() : null;
@@ -608,7 +644,8 @@ export function attachPatternGestures(
       const spin = lifts ? twinSpin(twin.trail) : null, zoom = lifts ? twinZoom(twin.trail) : null;
       if (spin && zoom) twinJoin(spin, zoom);
       twinGo = { at: performance.now(), go: lifts ? twinSpeed(twin.trail) : null, spin, zoom };
-      twin = null; wayEnds(); onPanEnd();
+      twin = null; wayEnds(); resetTwinCadence();
+      if (pts.size === 0 && !lifts) onPanEnd();
       if (pairHand) handWas = pairHand;
     }
     if (pts.size) {
@@ -645,6 +682,8 @@ export function attachPatternGestures(
           } else {
             onPanEnd();
           }
+        } else {
+          onPanEnd();
         }
       } else if (fling(true, stampOf(ev), null, !!p.pen, softLag, true)) {
         resetSoftDrag();
@@ -1610,14 +1649,26 @@ export function attachPatternGestures(
    * The two fingers' moves since the page was last told of them, made as one: the slide of the point between them,
    * then the turn about the point of the picture that is there now. True if anything was made.
    */
-  const stepTwin = () => {
-    if (!twin || !twin.dirty) return false;
-    twin.dirty = false;
+  const queueTwinPair = (t) => {
+    if (!twin) return;
     const a = pts.get(twin.ids[0]), b = pts.get(twin.ids[1]);
-    if (!a || !b) return false;
+    if (!a || !b) { twin.mask = 0; twin.solo = 0; twin.dirty = false; return; }
     const was = twin.was, now = [[a.x, a.y], [b.x, b.y]];
     twin.was = now;
-    const dx = (now[0][0] + now[1][0] - was[0][0] - was[1][0]) / 2, dy = D.lockY ? 0 : (now[0][1] + now[1][1] - was[0][1] - was[1][1]) / 2;
+    twin.mask = 0;
+    twin.solo = 0;
+    twin.dirty = false;
+    if (twinPairAt > -1e8) {
+      const gap = t - twinPairAt;
+      if (gap > 1 && gap < 120) {
+        twinGapMs = twinGapMs ? 0.65 * twinGapMs + 0.35 * gap : gap;
+        twinBurstGap = gap;
+      }
+    }
+    twinPairAt = t;
+    const rawDx = (now[0][0] + now[1][0] - was[0][0] - was[1][0]) / 2;
+    const rawDy = D.lockY ? 0 : (now[0][1] + now[1][1] - was[0][1] - was[1][1]) / 2;
+    const dx = Math.abs(rawDx) > 1e-9 ? rawDx : 0, dy = Math.abs(rawDy) > 1e-9 ? rawDy : 0;
     const ux = was[1][0] - was[0][0], uy = was[1][1] - was[0][1], vx = now[1][0] - now[0][0], vy = now[1][1] - now[0][1];
     // (the angle from where the line between the two was to where it is: on the glass y runs down, in the picture up.
     // Fingers that all but touch have no line to turn. Frieze strips stay horizontal and vertically centered: lockY
@@ -1626,20 +1677,105 @@ export function attachPatternGestures(
     const turn = (!D.lockY && apart) ? -Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) : 0;
     const rawLogZ = apart ? Math.log(d1 / d0) : 0;
     const dLogZ = Math.abs(rawLogZ) > 1e-6 ? Math.max(-0.5, Math.min(0.5, rawLogZ)) : 0;
-    if (!dx && !dy && !turn && !dLogZ) return false;
+    if (!dx && !dy && !turn && !dLogZ) return;
     const r = getRect();
+    const x0 = (was[0][0] + was[1][0]) / 2 - r.left, y0 = D.lockY ? getCy() : (was[0][1] + was[1][1]) / 2 - r.top;
+    const mx = (now[0][0] + now[1][0]) / 2 - r.left, my = D.lockY ? getCy() : (now[0][1] + now[1][1]) / 2 - r.top;
+    if (!twinPend.has) {
+      twinPend.has = true;
+      twinPend.x0 = x0; twinPend.y0 = y0;
+    }
+    twinPend.dx += dx; twinPend.dy += dy;
+    twinPend.turn += turn; twinPend.dLogZ += dLogZ;
+    twinPend.mx = mx; twinPend.my = my;
+  };
+  const applyTwinSlice = (dx, dy, turn, dLogZ, px0, py0, pmx, pmy) => {
+    if (!dx && !dy && !turn && !dLogZ) return false;
     if (onBand() && (dx || dy)) {
       wayEnds();
-      const x0 = (was[0][0] + was[1][0]) / 2 - r.left, y0 = (was[0][1] + was[1][1]) / 2 - r.top;
-      onPan(bandAt(x0, y0), bandAt(x0 + dx, y0 + dy), true, true);
+      onPan(bandAt(px0, py0), bandAt(px0 + dx, py0 + dy), true, true);
     } else if (D.kind !== 'B' && (dx || dy)) { wayEnds(); slideBy(dx, dy); }
-    const mx = (now[0][0] + now[1][0]) / 2 - r.left, my = D.lockY ? getCy() : (now[0][1] + now[1][1]) / 2 - r.top;
-    if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(dLogZ), mx, my, true) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
+    const py = D.lockY ? getCy() : pmy;
+    if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(dLogZ), pmx, py, true) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
     if (D.kind !== 'B' && !D.lockY && turn) {
-      const at = D.toPoint(mx, my);
+      const at = D.toPoint(pmx, py);
       if (at) onTurn(at.p, turn);
     }
     return true;
+  };
+  const stepTwin = (now = performance.now(), dtOverrideMs = NaN, flushAll = false) => {
+    if (twin && twin.mask) {
+      const other = twin.mask === 1 ? 1 : 0;
+      const partnerActive = twin.moveAt[other] > -1e8 && (now - twin.moveAt[other]) < TWIN_PARTNER_MS;
+      if (flushAll || twin.mask === 3 || twin.solo > 0 || !partnerActive || (now - twin.firstAt) >= TWIN_SYNC_MS) {
+        queueTwinPair(now);
+      }
+    }
+    if (!twinPend.has && twinCarry.left <= 0) {
+      twinStepPrev = now;
+      return false;
+    }
+    let dt = frameMs;
+    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) {
+      dt = Math.min(50, Math.max(2, dtOverrideMs));
+    } else if (twinStepPrev) {
+      const raw = now - twinStepPrev;
+      dt = raw > 0 ? Math.min(50, Math.max(2, raw)) : frameMs;
+    }
+    twinStepPrev = now;
+    if (flushAll || !twin || (twinPairAt > -1e8 && now - twinPairAt >= Math.max(36, 1.8 * dt))) {
+      const sx = twinCarry.dx + twinPend.dx;
+      const sy = twinCarry.dy + twinPend.dy;
+      const st = twinCarry.turn + twinPend.turn;
+      const sz = twinCarry.dLogZ + twinPend.dLogZ;
+      const px0 = twinCarry.left > 0 ? twinCarry.x : twinPend.x0;
+      const py0 = twinCarry.left > 0 ? twinCarry.y : twinPend.y0;
+      const pmx = twinPend.has ? twinPend.mx : twinCarry.x + sx;
+      const pmy = twinPend.has ? twinPend.my : twinCarry.y + sy;
+      twinPend.dx = twinPend.dy = twinPend.turn = twinPend.dLogZ = 0; twinPend.has = false;
+      twinCarry.dx = twinCarry.dy = twinCarry.turn = twinCarry.dLogZ = 0; twinCarry.left = 0;
+      return applyTwinSlice(sx, sy, st, sz, px0, py0, pmx, pmy);
+    }
+    if (!twinPend.has) {
+      const f = 1 / twinCarry.left;
+      const ex = twinCarry.dx * f, ey = twinCarry.dy * f, et = twinCarry.turn * f, ez = twinCarry.dLogZ * f;
+      const px0 = twinCarry.x, py0 = twinCarry.y;
+      twinCarry.dx -= ex; twinCarry.dy -= ey; twinCarry.turn -= et; twinCarry.dLogZ -= ez;
+      twinCarry.x += ex; twinCarry.y += ey;
+      twinCarry.left -= 1;
+      return applyTwinSlice(ex, ey, et, ez, px0, py0, twinCarry.x, twinCarry.y);
+    }
+    const burst = twinBurstGap >= 1.75 * dt ? twinBurstGap : 0;
+    const ratio = Math.max(twinGapMs, burst) > 0 && dt > 0 ? Math.max(twinGapMs, burst) / dt : 1;
+    const k = Math.max(ratio >= 1.45 ? Math.min(3, Math.max(2, Math.round(ratio))) : 1, twinCarry.left > 0 ? twinCarry.left + 1 : 1);
+    if (k <= 1) {
+      const sx = twinCarry.dx + twinPend.dx;
+      const sy = twinCarry.dy + twinPend.dy;
+      const st = twinCarry.turn + twinPend.turn;
+      const sz = twinCarry.dLogZ + twinPend.dLogZ;
+      const px0 = twinCarry.left > 0 ? twinCarry.x : twinPend.x0;
+      const py0 = twinCarry.left > 0 ? twinCarry.y : twinPend.y0;
+      const pmx = twinPend.mx, pmy = twinPend.my;
+      twinPend.dx = twinPend.dy = twinPend.turn = twinPend.dLogZ = 0; twinPend.has = false;
+      twinCarry.dx = twinCarry.dy = twinCarry.turn = twinCarry.dLogZ = 0; twinCarry.left = 0;
+      return applyTwinSlice(sx, sy, st, sz, px0, py0, pmx, pmy);
+    }
+    const totDx = twinCarry.dx + twinPend.dx;
+    const totDy = twinCarry.dy + twinPend.dy;
+    const totTurn = twinCarry.turn + twinPend.turn;
+    const totZ = twinCarry.dLogZ + twinPend.dLogZ;
+    const px0 = twinCarry.left > 0 ? twinCarry.x : twinPend.x0;
+    const py0 = twinCarry.left > 0 ? twinCarry.y : twinPend.y0;
+    const ex = totDx / k, ey = totDy / k, et = totTurn / k, ez = totZ / k;
+    const nx = px0 + ex, ny = py0 + ey;
+    twinCarry.dx = totDx - ex;
+    twinCarry.dy = totDy - ey;
+    twinCarry.turn = totTurn - et;
+    twinCarry.dLogZ = totZ - ez;
+    twinCarry.x = nx; twinCarry.y = ny;
+    twinCarry.left = k - 1;
+    twinPend.dx = twinPend.dy = twinPend.turn = twinPend.dLogZ = 0; twinPend.has = false;
+    return applyTwinSlice(ex, ey, et, ez, px0, py0, nx, ny);
   };
   /**
    * The picture goes by (dx, dy) px of the screen, at once: as a swipe's step does (the middle of the picture goes as
@@ -1677,7 +1813,7 @@ export function attachPatternGestures(
     for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), true, true);
   };
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
-  D.moving = () => wheeling || zooming || turning || !!pend || !!run || !!(twin && twin.dirty) || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
+  D.moving = () => wheeling || zooming || turning || !!pend || !!run || !!(twin && (twin.dirty || twin.mask)) || twinPend.has || twinCarry.left > 0 || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || gest.runs > 0;
   /**
@@ -1874,12 +2010,12 @@ export function attachPatternGestures(
     const hd = stepHardDrag(now, dtOverrideMs);
     stepSoftDrag(now, dtOverrideMs);
     const sp = stepSoftPos(now, dtOverrideMs);
-    const tw = stepTwin(), gs = stepGesture();
+    const tw = stepTwin(now, dtOverrideMs), gs = stepGesture();
     const g = stepRun(now, dtOverrideMs), w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs), tr = stepTurn(now, dtOverrideMs);
-    return g || w || z || tr || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
+    return g || w || z || tr || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
   };
   /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). */
-  D.stop = () => { pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null; run = null; twinGo = null; wheeling = false; resetWheelCadence(); clearPan(); wPrev = 0; zooming = false; zRem = 0; zLead = 0; zm0 = 0; zm1 = 0; zm2 = 0; zPrev = 0; zAnchor = null; zoomWall = 0; clearTurn(); clearTimeout(shiftRest); resetSoftDrag(); clearSwipeTrack(); if (twin) twin.dirty = false; gReset(); gest.turn = 0; gest.made = false; gest.over = false; wayEnds(); };
+  D.stop = () => { pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null; run = null; twinGo = null; wheeling = false; resetWheelCadence(); clearPan(); wPrev = 0; zooming = false; zRem = 0; zLead = 0; zm0 = 0; zm1 = 0; zm2 = 0; zPrev = 0; zAnchor = null; zoomWall = 0; clearTurn(); clearTimeout(shiftRest); resetSoftDrag(); resetTwinCadence(); clearSwipeTrack(); if (twin) { twin.dirty = false; twin.mask = 0; twin.solo = 0; } gReset(); gest.turn = 0; gest.made = false; gest.over = false; wayEnds(); };
   /** For the checks: are two fingers holding the picture? */
   D.twin = () => !!twin;
   canvas.addEventListener('wheel', D.wheel, { passive: false });

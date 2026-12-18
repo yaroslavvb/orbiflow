@@ -54,3 +54,77 @@ test('a last drag applied between frames enters the shutter once, before the coa
     assert.deepEqual(acc.frame.prevSphereView, lifted.sphereView);
   }
 });
+
+test('n-1214-143546: createDisc withZoomStep keeps shutter blur active during off-center setZoomAbout on Disc and Klein while suppressing non-zoom jumps', async (t) => {
+  const { createDisc } = await import('../src/disc.js');
+  const { decode } = await import('../src/model.js');
+  const { fakeCanvas, swapGlobals } = await import('./_dom.js');
+  const { createMockGl } = await import('./_gl-mock.js');
+  const model238 = decode('k=238');
+  const { gl: glMock } = createMockGl({
+    uniforms: 'program',
+    own: () => ({
+      ARRAY_BUFFER: 0x8892,
+      STATIC_DRAW: 0x88e4,
+      LINEAR_MIPMAP_LINEAR: 0x2703,
+      SRGB8_ALPHA8: 0x8c43,
+      TRIANGLE_STRIP: 0x0005,
+      isContextLost: () => false,
+      getExtension: () => null,
+      getParameter: () => 4096,
+      pixelStorei() {},
+      generateMipmap() {},
+      deleteBuffer() {},
+      scissor() {},
+      enableVertexAttribArray() {},
+      vertexAttribPointer() {},
+      vertexAttribDivisor() {},
+      drawArraysInstanced() {},
+      drawElements() {},
+      drawElementsInstanced() {},
+    }),
+  });
+  const noop2d = () => ({
+    setTransform() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+    arc() {}, fillRect() {}, setLineDash() {}, quadraticCurveTo() {}, closePath() {},
+    roundRect() {}, measureText: () => ({ width: 14 }), fillText() {},
+    fill() {}, stroke() {}, moveTo() {}, lineTo() {}, drawImage() {},
+  });
+  const rect = () => ({ left: 0, top: 0, width: 800, height: 600 });
+  const canvas = fakeCanvas({ gl: glMock, width: 1600, height: 1200, className: 'chain-gl', getBoundingClientRect: rect });
+  const overlay = fakeCanvas({ ctx2d: noop2d, width: 1600, height: 1200, parentElement: canvas.parentElement, without: ['style', 'remove'], getBoundingClientRect: rect });
+  const page = swapGlobals({
+    document: { createElement: () => canvas },
+    window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false }) },
+    Path2D: class { moveTo() {} lineTo() {} closePath() {} arc() {} bezierCurveTo() {} quadraticCurveTo() {} rect() {} },
+  });
+  t.after(page.restore);
+  let clock = 2000;
+  t.mock.method(globalThis.performance, 'now', () => clock);
+
+  const disc = createDisc(overlay);
+  const collar = [[{ T: [1, 0, 0, 0, 1, 0, 0, 0, 1], p: [0, 0, 1], poly: [[0, 0, 1], [0.2, 0, 1], [0, 0.2, 1]] }]];
+  const draw = (chart, dtMs = 16.7) => {
+    clock += dtMs;
+    disc.draw({
+      kind: 'H', chart, print: 'chain', model: model238, colors: ['#18a'], names: ['c0'], collar,
+      scene: { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], rims: [], funnels: [] },
+      zoom: disc.zoom, underPaint() {},
+    });
+    return disc.blurInfo();
+  };
+
+  for (const chart of ['disc', 'klein']) {
+    disc.setChart(chart);
+    disc.setViewOffset(0, 0);
+    disc.setZoom(1);
+    draw(chart, 16.7);
+    disc.setZoomAbout(1.22, 180, 140);
+    const pinchBlur = draw(chart, 16.7);
+    assert.equal(pinchBlur.blurActive, true, `${chart}: off-center setZoomAbout keeps zoom shutter active`);
+    disc.setZoomAbout(0.95, 180, 140);
+    disc.setViewOffset(0.35, -0.2);
+    const jumpedBlur = draw(chart, 16.7);
+    assert.equal(jumpedBlur.blurActive, false, `${chart}: explicit viewOffset shift still suppresses zoom shutter`);
+  }
+});

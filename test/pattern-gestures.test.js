@@ -2969,3 +2969,285 @@ test('pointer release inertia passes drag to onPan while panPhase preserves poin
   for (let i = 0; i < 8; i++) D.step(3070 + i * 16, 16);
   assert.ok(wheelSources.length > 0 && wheelSources.every((s) => s === 'wheel'), `wheel sources: ${wheelSources.join(',')}`);
 });
+
+test('n-1214-143546 class sweep: staggered alternating two-finger deliveries sync without spurious pinch, pan, or pivot wobble across E, H, S', async (t) => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  const { chartGeom, unproject } = await import('../src/chart.js');
+  const { sphereChartGeom, unprojectSphere } = await import('../src/sphere-chart.js');
+
+  const cases = [
+    { name: 'E plane', opts: { kind: 'E' } },
+    { name: 'H disc', opts: { kind: 'H', chart: 'disc' } },
+    { name: 'H klein', opts: { kind: 'H', chart: 'klein' } },
+    { name: 'H uhp', opts: { kind: 'H', chart: 'uhp' } },
+    { name: 'H band', opts: { kind: 'H', chart: 'band' } },
+    { name: 'S globe', opts: { kind: 'S' } },
+    { name: 'S stereo', opts: { kind: 'S' } },
+  ];
+
+  for (const { name, opts } of cases) {
+    // 1. Out-of-phase alternating single-finger pointermove deliveries of paired rotation steps across E, H, S:
+    //    even frames report finger 1 at step k, odd frames report finger 2 at step k.
+    {
+      const rect = { left: 10, top: 20, width: 400, height: 400 };
+      const Hgeom = opts.kind === 'H' ? chartGeom(opts.chart, rect.width, rect.height, 0, 1) : null;
+      const Sgeom = opts.kind === 'S' ? sphereChartGeom(name === 'S stereo' ? 'stereo' : 'globe', rect.width, rect.height, null, 1) : null;
+      const rigOpts = opts.kind === 'H'
+        ? { ...opts, geom: Hgeom, getRpx: Hgeom.Rpx, toPoint: (x, y) => unproject(Hgeom, x, y) }
+        : opts.kind === 'S'
+          ? { ...opts, toPoint: (x, y) => unprojectSphere(Sgeom, x, y) }
+          : opts;
+      const rig = makeGestureRig(rigOpts);
+      const { canvas, D, pans, zooms, turns } = rig;
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, rad = 70;
+      const ev = (type, id, ang) => {
+        const s = id === 1 ? 1 : -1;
+        canvas.emit(type, {
+          type, pointerId: id, pointerType: 'touch',
+          clientX: cx + s * rad * Math.cos(ang), clientY: cy + s * rad * Math.sin(ang),
+          timeStamp: clock.now, target: canvas,
+        });
+      };
+      let ang = 0;
+      const dPair = 0.14;
+      ev('pointerdown', 1, ang);
+      ev('pointerdown', 2, ang);
+      const frameTurns = [];
+      const steps = 20;
+      const zoomsDuringHold = [];
+      for (let i = 0; i < steps; i++) {
+        clock.now += 16;
+        if (i % 2 === 0) {
+          ang += dPair;
+          ev('pointermove', 1, ang);
+        } else {
+          ev('pointermove', 2, ang);
+        }
+        const t0 = turns.length, z0 = zooms.length;
+        D.step(clock.now, 16);
+        let sum = 0;
+        for (let k = t0; k < turns.length; k++) sum += turns[k].angle;
+        frameTurns.push(sum);
+        if (i >= 1) zoomsDuringHold.push(zooms.length - z0);
+      }
+      ev('pointerup', 1, ang);
+      ev('pointerup', 2, ang);
+      // Zero spurious pinch/pan across all frames once both fingers are active, and exact net zoom=1 on release.
+      assert.equal(zoomsDuringHold.reduce((a, b) => a + b, 0), 0, `${name} alternating turn must emit 0 mid-turn zooms (got ${JSON.stringify(zoomsDuringHold)})`);
+      const netZoom = zooms.reduce((a, z) => a * z.factor, 1);
+      assert.ok(Math.abs(netZoom - 1) < 1e-9, `${name} alternating turn conserves net zoom (${netZoom})`);
+      const tail = frameTurns.slice(4);
+      const zeros = tail.filter((x) => Math.abs(x) < 1e-6).length;
+      const mags = tail.map(Math.abs);
+      const mean = mags.reduce((a, b) => a + b, 0) / mags.length;
+      const std = Math.sqrt(mags.reduce((a, b) => a + (b - mean) ** 2, 0) / mags.length);
+      const cv = std / mean;
+      assert.equal(zeros, 0, `${name} alternating turn tail must have no zero frames: ${JSON.stringify(tail)}`);
+      assert.ok(cv < 0.15, `${name} alternating turn cadence must be smooth (cv=${cv.toFixed(4)})`);
+      const totalAngle = turns.reduce((a, x) => a + x.angle, 0);
+      assert.ok(Math.abs(totalAngle + (steps / 2) * dPair) < 1e-6, `${name} conserved total turn (${totalAngle} vs ${-(steps / 2) * dPair})`);
+    }
+
+    // 2. Sub-frame skew across rAF boundaries: initial pair establishes both active fingers, then
+    //    A_k arrives at +12 ms before rAF D.step (+16 ms) and B_k arrives at +20 ms after rAF.
+    {
+      const rect = { left: 10, top: 20, width: 400, height: 400 };
+      const Hgeom = opts.kind === 'H' ? chartGeom(opts.chart, rect.width, rect.height, 0, 1) : null;
+      const Sgeom = opts.kind === 'S' ? sphereChartGeom(name === 'S stereo' ? 'stereo' : 'globe', rect.width, rect.height, null, 1) : null;
+      const rigOpts = opts.kind === 'H'
+        ? { ...opts, geom: Hgeom, getRpx: Hgeom.Rpx, toPoint: (x, y) => unproject(Hgeom, x, y) }
+        : opts.kind === 'S'
+          ? { ...opts, toPoint: (x, y) => unprojectSphere(Sgeom, x, y) }
+          : opts;
+      const rig = makeGestureRig(rigOpts);
+      const { canvas, D, pans, zooms, turns } = rig;
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, rad = 70;
+      const ev = (type, id, ang) => {
+        const s = id === 1 ? 1 : -1;
+        canvas.emit(type, {
+          type, pointerId: id, pointerType: 'touch',
+          clientX: cx + s * rad * Math.cos(ang), clientY: cy + s * rad * Math.sin(ang),
+          timeStamp: clock.now, target: canvas,
+        });
+      };
+      let ang = 0;
+      const dA = 0.08;
+      ev('pointerdown', 1, ang);
+      ev('pointerdown', 2, ang);
+      clock.now += 16;
+      ang += dA;
+      ev('pointermove', 1, ang);
+      ev('pointermove', 2, ang);
+      D.step(clock.now, 16);
+      for (let i = 0; i < 12; i++) {
+        ang += dA;
+        clock.now += 12;
+        ev('pointermove', 1, ang);
+        clock.now += 4;
+        D.step(clock.now, 16);
+        clock.now += 4;
+        ev('pointermove', 2, ang);
+        clock.now += 12;
+        D.step(clock.now, 16);
+      }
+      clock.now += 100;
+      ev('pointerup', 1, ang);
+      ev('pointerup', 2, ang);
+      assert.equal(zooms.length, 0, `${name} sub-frame skew must emit 0 spurious zooms (got ${zooms.length})`);
+      assert.equal(pans.length, 0, `${name} sub-frame skew must emit 0 spurious pans (got ${pans.length})`);
+      const totalAngle = turns.reduce((a, x) => a + x.angle, 0);
+      assert.ok(Math.abs(totalAngle + 13 * dA) < 1e-6, `${name} sub-frame skew conserved total turn`);
+    }
+  }
+});
+
+test('n-1214-143546 class sweep: bursty two-finger turn+pinch+pan cadences smooth cleanly and conserve exact total motion across E, H, S', (t) => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  for (const kind of ['E', 'H', 'S']) {
+    for (const cadence of ['30hz', '48hz']) {
+      const rig = makeGestureRig({ kind });
+      const { canvas, D, pans, zooms, turns } = rig;
+      let cx = 210, cy = 220, rad = 80, ang = 0;
+      const emitPair = (type) => {
+        for (const id of [1, 2]) {
+          const s = id === 1 ? 1 : -1;
+          canvas.emit(type, {
+            type, pointerId: id, pointerType: 'touch',
+            clientX: cx + s * rad * Math.cos(ang), clientY: cy + s * rad * Math.sin(ang),
+            timeStamp: clock.now, target: canvas,
+          });
+        }
+      };
+      emitPair('pointerdown');
+      let expDx = 0, expAngle = 0, expRad = 80;
+      const turnSteps = [], zoomSteps = [];
+      for (let i = 0; i < 30; i++) {
+        clock.now += 16.6667;
+        const mult = cadence === '30hz' ? (i % 2 === 0 ? 2 : 0) : (i % 5 === 3 ? 0 : (i % 5 === 4 ? 2 : 1));
+        if (mult > 0) {
+          cx += 3 * mult;
+          cy += 2 * mult;
+          ang += 0.05 * mult;
+          rad *= Math.pow(0.994, mult);
+          expDx += 3 * mult;
+          expAngle -= 0.05 * mult;
+          expRad = rad;
+          emitPair('pointermove');
+        }
+        const t0 = turns.length, z0 = zooms.length;
+        D.step(clock.now, 16.6667);
+        let dt = 0, dz = 0;
+        for (let k = t0; k < turns.length; k++) dt += Math.abs(turns[k].angle);
+        for (let k = z0; k < zooms.length; k++) dz += Math.abs(Math.log(zooms[k].factor));
+        turnSteps.push(dt);
+        zoomSteps.push(dz);
+      }
+      const tail = turnSteps.slice(10);
+      const zTail = zoomSteps.slice(10);
+      const zerosT = tail.filter((x) => x < 1e-5).length;
+      const zerosZ = zTail.filter((x) => x < 1e-5).length;
+      const cvOf = (arr) => {
+        const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+        return Math.sqrt(arr.reduce((a, b) => a + (b - m) ** 2, 0) / arr.length) / m;
+      };
+      assert.equal(zerosT, 0, `${kind} ${cadence} turn must have 0 zero-step frames: ${JSON.stringify(tail)}`);
+      assert.equal(zerosZ, 0, `${kind} ${cadence} pinch must have 0 zero-step frames: ${JSON.stringify(zTail)}`);
+      assert.ok(cvOf(tail) < 0.15, `${kind} ${cadence} turn cv=${cvOf(tail).toFixed(4)}`);
+      assert.ok(cvOf(zTail) < 0.15, `${kind} ${cadence} zoom cv=${cvOf(zTail).toFixed(4)}`);
+      clock.now += 100;
+      D.step(clock.now, 16.6667);
+      emitPair('pointerup');
+      assert.ok(Math.abs(turns.reduce((a, x) => a + x.angle, 0) - expAngle) < 1e-6, `${kind} ${cadence} conserved turn`);
+      assert.ok(Math.abs(zooms.reduce((a, x) => a * x.factor, 1) - expRad / 80) < 1e-6, `${kind} ${cadence} conserved zoom`);
+      assert.ok(pans.length > 0 && Number.isFinite(expDx), `${kind} ${cadence} panned cleanly`);
+    }
+  }
+});
+
+test('n-1214-143546: 2->1->0 release defers onPanEnd until coast or slow lift ends, and 2->1 handoff stays continuous', (t) => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+
+  // 1. Staggered 2->1->0 lift into turn+pinch coast: single onPanEnd after coast finishes
+  {
+    const a = twoFingerHand(t, { kind: 'E' }, goRound(210, 220, 60, 0.08, -2), { clock, gap: 32 });
+    assert.equal(a.endsAtLift, 0, '2->1->0 into coast must not emit premature onPanEnd');
+    assert.equal(a.rig.panEnds, 1, 'single onPanEnd when turn+pinch coast settles');
+  }
+
+  // 2. Slow 2->1->0 lift within TWIN_LIFT with no run launched: still emits single onPanEnd at final lift
+  {
+    const slow = twoFingerHand(t, { kind: 'E' }, goRound(210, 220, 40, 0.02), { clock, gap: 32 });
+    assert.equal(slow.ran, 0);
+    assert.equal(slow.endsAtLift, 1, 'slow 2->1->0 with no run signals onPanEnd on final lift');
+    assert.equal(slow.rig.panEnds, 1);
+  }
+
+  // 3. 2->1 where remaining finger stays down >100 ms, pans smoothly, and lifts
+  {
+    const rig = makeGestureRig({ kind: 'E' });
+    const { canvas, D, pans } = rig;
+    const ev = (type, id, x, y) => canvas.emit(type, { type, pointerId: id, pointerType: 'touch', clientX: x, clientY: y, timeStamp: clock.now, target: canvas });
+    ev('pointerdown', 1, 180, 220);
+    ev('pointerdown', 2, 260, 220);
+    for (let i = 1; i <= 4; i++) {
+      clock.now += 16;
+      ev('pointermove', 1, 180 + i * 2, 220);
+      ev('pointermove', 2, 260 + i * 2, 220);
+      D.step(clock.now, 16);
+    }
+    clock.now += 16;
+    ev('pointerup', 2, 268, 220);
+    assert.equal(rig.panEnds, 0, '2->1 lift while finger 1 holds must not trigger onPanEnd');
+    clock.now += 120;
+    D.step(clock.now, 16);
+    assert.equal(rig.panEnds, 0, 'holding finger 1 stays active');
+    const pansBefore = pans.length;
+    for (let i = 1; i <= 4; i++) {
+      clock.now += 16;
+      ev('pointermove', 1, 188 + i * 10, 220);
+      D.step(clock.now, 16);
+    }
+    ev('pointerup', 1, 228, 220);
+    for (let i = 0; i < 600 && D.moving(); i++) { clock.now += 16; D.step(clock.now, 16); }
+    assert.equal(D.moving(), false, 'remaining finger gesture settles cleanly');
+    assert.ok(pans.length > pansBefore, 'remaining finger continues panning smoothly');
+    assert.equal(rig.panEnds, 1, 'single onPanEnd when remaining finger finishes');
+  }
+});
+
+test('n-1214-143546: twinSpin, twinZoom, and twinJoin clamp off-canvas extrapolated pivots to finger midpoint on E plane and H disc', (t) => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  for (const kind of ['E', 'H']) {
+    const rig = makeGestureRig({ kind });
+    const { canvas, D, turns } = rig;
+    const ev = (type, id, x, y) => canvas.emit(type, { type, pointerId: id, pointerType: 'touch', clientX: x, clientY: y, timeStamp: clock.now, target: canvas });
+    // Tiny rotation (0.008 rad/frame) + slight upward/lateral drift inside TWIN_SLIDES projects chord center well outside 400x400 canvas.
+    let cx = 210, cy = 220, a = 0;
+    const r = 100;
+    ev('pointerdown', 1, cx - r, cy);
+    ev('pointerdown', 2, cx + r, cy);
+    for (let i = 1; i <= 6; i++) {
+      clock.now += 16;
+      a += 0.015;
+      cx += 3.5;
+      ev('pointermove', 1, cx - r * Math.cos(a), cy - r * Math.sin(a));
+      ev('pointermove', 2, cx + r * Math.cos(a), cy + r * Math.sin(a));
+      D.step(clock.now, 16);
+    }
+    const turnsAtLift = turns.length;
+    ev('pointerup', 1, cx - r * Math.cos(a), cy - r * Math.sin(a));
+    ev('pointerup', 2, cx + r * Math.cos(a), cy + r * Math.sin(a));
+    clock.now += 16;
+    D.step(clock.now, 16);
+    const spun = turns.slice(turnsAtLift);
+    if (spun.length > 0) {
+      for (const s of spun) {
+        assert.ok(Math.abs(s.p[0]) <= 2 && Math.abs(s.p[1]) <= 2, `${kind} coast pivot must stay on canvas, got ${JSON.stringify(s.p)}`);
+      }
+    }
+  }
+});

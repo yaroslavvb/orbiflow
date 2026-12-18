@@ -81,6 +81,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   let prevDrawZoom = 0;
   let prevDrawCx = 0;
   let prevDrawCy = 0;
+  let zoomShiftX = 0;
+  let zoomShiftY = 0;
   let prevDrawKind = '';
   let prevDrawChart = '';
   let prevDrawModel = null;
@@ -372,6 +374,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const prevZ = D.zoom;
     const nz = clampPatZoom(z);
     if (Math.abs(nz - prevZ) < 1e-9) return D.zoom;
+    const prevCx = cx, prevCy = cy;
     if (hasViewOffset() && Number.isFinite(x) && Number.isFinite(y) && RpxBase > 0 && prevZ > 0) {
       const f = nz / prevZ;
       const baseCx = fitWidth() / 2, baseCy = H / 2;
@@ -383,6 +386,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     D.zoom = nz;
     if (W > 2 && H > 2) Rpx = RpxBase * D.zoom;
     bumpLayout();
+    zoomShiftX += cx - prevCx;
+    zoomShiftY += cy - prevCy;
     syncUhpViewport();
     return D.zoom;
   };
@@ -394,9 +399,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
     viewOffX = nx;
     viewOffY = ny;
+    zoomShiftX = 0;
+    zoomShiftY = 0;
     bumpLayout();
   };
   D.setChart = (chart, uhpAngle = 0) => {
+    zoomShiftX = 0;
+    zoomShiftY = 0;
     if (isSphereChartName(chart)) {
       D.sphereChart = chart;
       syncCenter();
@@ -423,6 +432,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       const w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       W = r.width; H = r.height; openW = nextOpenW;
+      zoomShiftX = 0; zoomShiftY = 0;
       syncCenter();
       for (let i = 0; i < patPools.length; i++) {
         const pd = patDprOf(i, dpr, W, H);
@@ -602,7 +612,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function withZoomStep(motion, shuts, kind, chartKey, model) {
     const at = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
     let out = motion;
-    const centerShifted = Math.hypot(cx - prevDrawCx, cy - prevDrawCy) > 0.25;
+    // Subtract intentional off-center pinch center drift (D.setZoomAbout) so only pane/layout shifts suppress zoom blur.
+    const centerShifted = Math.hypot(cx - prevDrawCx - zoomShiftX, cy - prevDrawCy - zoomShiftY) > 0.25;
+    zoomShiftX = 0; zoomShiftY = 0;
     if (shuts && !centerShifted && prevDrawZoom > 0 && prevDrawKind === kind && prevDrawChart === chartKey && prevDrawModel === model && (at - prevDrawAt) <= 180) {
       const zoomLog = Math.log(D.zoom / prevDrawZoom);
       if (Math.abs(zoomLog) > 1e-4) {
@@ -1660,10 +1672,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     // (the zoom's own shutter, as a drawn frame has it. A frame that then cannot be moved is drawn, at this same zoom:
     // it is given back what the frame before it had, and takes the step itself)
-    const was = [prevDrawZoom, prevDrawKind, prevDrawChart, prevDrawModel, prevDrawAt];
+    const was = [prevDrawZoom, prevDrawCx, prevDrawCy, prevDrawKind, prevDrawChart, prevDrawModel, prevDrawAt, zoomShiftX, zoomShiftY];
     const stepped = withZoomStep(motion, true, 'H', chart, prevDrawModel);
     const ok = chainGL.reproject({ W, H, dpr, cx, cy, Rpx, chart, uhpAngle, zoom: D.zoom, motion: stepped, reprojPsu });
-    if (!ok) { [prevDrawZoom, prevDrawKind, prevDrawChart, prevDrawModel, prevDrawAt] = was; return false; }
+    if (!ok) { [prevDrawZoom, prevDrawCx, prevDrawCy, prevDrawKind, prevDrawChart, prevDrawModel, prevDrawAt, zoomShiftX, zoomShiftY] = was; return false; }
     drew.renderPath = ROWS.reproject.path;
     const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + cx.toFixed(1) + '|' + cy.toFixed(1) + '|' + Rpx.toFixed(2) + '|' + D.zoom.toFixed(4);
     if (c2RimKey !== rimKey) {
