@@ -424,3 +424,132 @@ test('Play swipeTrack steering, mouse wheel zoom, Shift+wheel turn, and UHP/Band
     assert.ok(pans.length >= 6, `${cfg.kind}/${cfg.chart}: wheel pan works cleanly`);
   }
 });
+
+test('n-1215-141253: off-center/rim trackpad scroll has zero way.straight anew direction snap and matches touch/mouse release inertia', async (t) => {
+  let now = 5000;
+  t.mock.method(globalThis.performance, 'now', () => now);
+  const { createReleaseTurnMeter } = await import('../src/release-turn-meter.js');
+  const { so21StepToPSU, genLog, genExp } = await import('../src/vendor/motion/motion-60hz.js');
+  const { psuToSO21Mat } = await import('../src/fidelity-math.js');
+  const { inv } = await import('../src/hyp.js');
+
+  const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
+  for (const chart of ['disc', 'klein']) {
+    for (const r of [0.15, 0.5, 0.75]) {
+      const W = 800, H = 800, rect = { left: 0, top: 0, width: W, height: H };
+      const G = chartGeom(chart, W, H, 0, 1);
+      const m = makeModel(parseSignature('*642'));
+      let home = ORIGIN.slice(), frameH = I3.slice();
+      const canvas = makeMockCanvas();
+      const D = { kind: 'H', chart, zoom: 1, scaleE: 100, lockY: false, toPoint: (x, y) => unproject(G, x, y), toScreen: (p) => project(G, p), Rpx: () => G.Rpx };
+      attachPatternGestures(canvas, D, {
+        getRect: () => rect, getWheelRect: () => rect, invalidateRect: () => {},
+        getRpx: () => G.Rpx, getCx: () => G.cx, getCy: () => G.cy, geom: () => G, scaleAt: () => G.originScale,
+      }, {
+        onPan: (from, to, _b, anew) => {
+          const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
+          if (anew) home = a.slice();
+          const st = straightStep(home, a, b);
+          frameH = mul(st.S, frameH);
+          m.st.view = mul(st.S, m.st.view);
+          home = anew ? ORIGIN.slice() : st.mid;
+        },
+        onPanEnd: () => settle(m),
+      });
+      const meter = createReleaseTurnMeter(() => now);
+      const box = { width: W, height: H };
+      const ax = G.cx + r * G.Rpx, ay = G.cy;
+      let prevFrameH = null, maxFrameJump = 0;
+      for (let i = 0; i < 24; i++) {
+        now += 16; frameH = I3.slice();
+        D.wheel({ clientX: ax, clientY: ay, deltaMode: 0, deltaX: -6, deltaY: 10, wheelDeltaX: 18, wheelDeltaY: -30, timeStamp: now, preventDefault() {} });
+        D.step(now, 16);
+        const phase = D.panPhase();
+        if (phase) meter.frame(now, phase, m, D, chart, box, { H: so21StepToPSU(frameH) });
+        if (prevFrameH) {
+          const X0 = genLog(so21StepToPSU(prevFrameH), 1), X1 = genLog(so21StepToPSU(frameH), 1);
+          for (let j = 0; j <= 8; j++) {
+            const px = G.cx + (j ? 0.8 * G.Rpx * Math.cos((j * Math.PI) / 4) : 0);
+            const py = G.cy + (j ? 0.8 * G.Rpx * Math.sin((j * Math.PI) / 4) : 0);
+            const pt = unproject(G, px, py)?.p;
+            if (!pt || pt[2] >= 256) continue;
+            const q0 = project(G, apply(psuToSO21Mat(genExp(X0, 0.001)), pt));
+            const q1 = project(G, apply(psuToSO21Mat(genExp(X1, 0.001)), pt));
+            const a0 = Math.atan2(q0[1] - py, q0[0] - px) * (180 / Math.PI);
+            const a1 = Math.atan2(q1[1] - py, q1[0] - px) * (180 / Math.PI);
+            maxFrameJump = Math.max(maxFrameJump, Math.abs(angDiff(a0, a1)));
+          }
+        }
+        prevFrameH = frameH.slice();
+      }
+      for (let i = 0; i < 30; i++) {
+        now += 16; frameH = I3.slice();
+        D.step(now, 16);
+        const phase = D.panPhase();
+        if (phase) meter.frame(now, phase, m, D, chart, box, { H: so21StepToPSU(frameH) });
+        else meter.idle(now);
+      }
+      const snap = meter.snapshot();
+      assert.ok(maxFrameJump < 8, `${chart} r=${r} straight wheel frame-to-frame max jump=${maxFrameJump.toFixed(2)} deg`);
+      assert.ok(!snap || (snap.flagged === 0 && snap.angleDeg < 15), `${chart} r=${r} wheel tail releaseTurn=${snap ? snap.angleDeg : 0} deg`);
+    }
+
+    // Touch drag vs wheel tail parity at rim r=0.75 on *642: equal velocity & direction give matching coast direction & distance
+    const runRimComparison = (mode) => {
+      const W = 800, H = 800, rect = { left: 0, top: 0, width: W, height: H };
+      const G = chartGeom(chart, W, H, 0, 1);
+      let home = ORIGIN.slice(), gone = I3.slice(), coastH = I3.slice();
+      const canvas = makeMockCanvas();
+      const D = { kind: 'H', chart, zoom: 1, scaleE: 100, lockY: false, toPoint: (x, y) => unproject(G, x, y) };
+      attachPatternGestures(canvas, D, {
+        getRect: () => rect, getWheelRect: () => rect, invalidateRect: () => {},
+        getRpx: () => G.Rpx, getCx: () => G.cx, getCy: () => G.cy, geom: () => G, scaleAt: () => G.originScale,
+      }, {
+        onPan: (from, to, _b, anew) => {
+          const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
+          if (anew) home = a.slice();
+          const st = straightStep(home, a, b);
+          gone = mul(st.S, gone);
+          if (D.isAutonomous() || (mode === 'wheel' && !D.panPhase()?.held)) coastH = mul(st.S, coastH);
+          home = anew ? ORIGIN.slice() : st.mid;
+        },
+      });
+      const ax = G.cx + 0.75 * G.Rpx, ay = G.cy;
+      if (mode === 'wheel') {
+        for (let i = 0; i < 16; i++) {
+          now += 16;
+          D.wheel({ clientX: ax, clientY: ay, deltaMode: 0, deltaX: -6, deltaY: 6, wheelDeltaX: 18, wheelDeltaY: -18, timeStamp: now, preventDefault() {} });
+          D.step(now, 16);
+        }
+      } else {
+        let x = ax - 48, y = ay + 48;
+        canvas.emit('pointerdown', { type: 'pointerdown', pointerId: 1, pointerType: mode, button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
+        for (let i = 0; i < 12; i++) {
+          now += 16; x += 6; y -= 6;
+          canvas.emit('pointermove', { type: 'pointermove', pointerId: 1, pointerType: mode, button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
+          D.step(now, 16);
+        }
+        now += 4;
+        canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: mode, button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
+      }
+      const pAnchor = unproject(G, ax, ay).p;
+      let firstCoastAng = null;
+      for (let i = 0; i < 200 && D.moving(); i++) {
+        now += 16;
+        const g0 = gone.slice();
+        D.step(now, 16);
+        if (firstCoastAng === null && (mode !== 'wheel' || !D.panPhase()?.held)) {
+          const dS = mul(gone, inv(g0));
+          const q = project(G, apply(dS, pAnchor));
+          if (Math.hypot(q[0] - ax, q[1] - ay) > 0.5) firstCoastAng = Math.atan2(q[1] - ay, q[0] - ax) * (180 / Math.PI);
+        }
+      }
+      return { firstCoastAng };
+    };
+    const wRes = runRimComparison('wheel');
+    const tRes = runRimComparison('touch');
+    const mRes = runRimComparison('mouse');
+    assert.ok(Math.abs(angDiff(wRes.firstCoastAng, tRes.firstCoastAng)) < 5, `${chart} rim coast wheel(${wRes.firstCoastAng.toFixed(1)}) vs touch(${tRes.firstCoastAng.toFixed(1)})`);
+    assert.ok(Math.abs(angDiff(wRes.firstCoastAng, mRes.firstCoastAng)) < 5, `${chart} rim coast wheel(${wRes.firstCoastAng.toFixed(1)}) vs mouse(${mRes.firstCoastAng.toFixed(1)})`);
+  }
+});

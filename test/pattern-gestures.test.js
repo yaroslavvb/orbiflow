@@ -2511,7 +2511,7 @@ test('Hub #194.1 regressions: touch flick stays straight after off-center home, 
         },
       });
       const emit = (type, id, x, y) => canvas.emit(type, { type, pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
-      let px = 0;
+      let px = 0, targetX = G.cx, handAtUp = null, tripAtUp = 0;
       if (twoFirstGapMs > 0) {
         emit('pointerdown', 41, G.cx - 60, G.cy + 10);
         emit('pointerdown', 42, G.cx + 60, G.cy - 10);
@@ -2527,7 +2527,10 @@ test('Hub #194.1 regressions: touch flick stays straight after off-center home, 
           emit('pointermove', 41, G.cx - 60 + px, G.cy + 10);
           D.step(now, 16);
         }
-        emit('pointerup', 41, G.cx - 60 + px, G.cy + 10);
+        targetX = G.cx - 60 + px;
+        handAtUp = D.hand();
+        tripAtUp = trip;
+        emit('pointerup', 41, targetX, G.cy + 10);
       } else {
         emit('pointerdown', 43, G.cx, G.cy);
         for (let t0 = 16; t0 <= 200; t0 += 16) {
@@ -2535,17 +2538,24 @@ test('Hub #194.1 regressions: touch flick stays straight after off-center home, 
           emit('pointermove', 43, G.cx + px, G.cy);
           D.step(now, 16);
         }
-        emit('pointerup', 43, G.cx + px, G.cy);
+        targetX = G.cx + px;
+        handAtUp = D.hand();
+        tripAtUp = trip;
+        emit('pointerup', 43, targetX, G.cy);
       }
       for (let i = 0; i < 400 && D.moving(); i++) { now += 16; D.step(now, 16); }
-      return trip - px / G.originScale;
+      const lagPx = twoFirstGapMs === 32 ? 0 : Math.max(0, targetX - handAtUp.x);
+      const uRel = (handAtUp.x - G.cx) / G.Rpx, vRel = -(handAtUp.y - G.cy) / G.Rpx;
+      const scaleRel = twoFirstGapMs === 32 ? 1 : 1 / (1 - (uRel * uRel + vRel * vRel));
+      const wantCoast = ((lagPx + TAU * (V - END)) / G.originScale) * scaleRel;
+      return { beyond: trip - px / G.originScale, coast: trip - tripAtUp, wantCoast };
     };
     const b1 = measureFling(0);
     const b30 = measureFling(32);
     const b150 = measureFling(144);
-    assert.ok(Math.abs(b1 / want - 1) < 0.04, `1-finger beyond=${b1.toFixed(3)} vs want=${want.toFixed(3)}`);
-    assert.ok(Math.abs(b30 / want - 1) < 0.04, `2->1 (32ms pairRun) beyond=${b30.toFixed(3)} vs want=${want.toFixed(3)}`);
-    assert.ok(Math.abs(b150 / want - 1) < 0.04, `2->1 (144ms 1-finger) beyond=${b150.toFixed(3)} vs want=${want.toFixed(3)}`);
+    assert.ok(Math.abs(b1.coast / b1.wantCoast - 1) < 0.04, `1-finger coast=${b1.coast.toFixed(3)} vs want=${b1.wantCoast.toFixed(3)}`);
+    assert.ok(Math.abs(b30.beyond / want - 1) < 0.04, `2->1 (32ms pairRun) beyond=${b30.beyond.toFixed(3)} vs want=${want.toFixed(3)}`);
+    assert.ok(Math.abs(b150.coast / b150.wantCoast - 1) < 0.04, `2->1 (144ms 1-finger) coast=${b150.coast.toFixed(3)} vs want=${b150.wantCoast.toFixed(3)}`);
   }
 
   // 3. Fast 40 px/frame stroke startup primes frame 0, bounds step acceleration <= 1.5x, and still settles with 0.00 px slip
@@ -2708,5 +2718,208 @@ test('n-1214-152434 rim anchoring: pen and touch match mouse on near-rim 1-strok
     emit('pointerup', Ge.cx + 0.85 * Ge.Rpx, Ge.cy);
     for (let i = 0; i < 20 && D.moving(); i++) { now += 16; D.step(now, 16); }
     assert.ok(Math.hypot(net[0], net[1], net[2]) < 1e-3, `Riemann cross-rim (${ptr}): net=${Math.hypot(net[0], net[1], net[2]).toFixed(5)}`);
+  }
+});
+
+test('n-1215-141253 class sweep: near-rim release inertia continues in held tangent direction across pointers, hyperbolic/spherical/flat charts, and off-rim lifts', async (t) => {
+  let now = 12000;
+  t.mock.method(globalThis.performance, 'now', () => now);
+  const { chartGeom, unproject, project, uhpBorelMotion, bandMotion } = await import('../src/chart.js');
+  const { sphereChartGeom, unprojectSphere, projectSphere } = await import('../src/sphere-chart.js');
+  const { panSphere } = await import('../src/sphere.js');
+  const { euclidChartGeom, unprojectEuclid, projectEuclid, stepRiemannView } = await import('../src/euclid-chart.js');
+  const { fromDisc, straightStep, I3 } = await import('../src/hyp.js');
+  const { createReleaseTurnMeter } = await import('../src/release-turn-meter.js');
+  const { so21StepToPSU, genLog, genExp } = await import('../src/vendor/motion/motion-60hz.js');
+  const { psuToSO21Mat } = await import('../src/fidelity-math.js');
+  const { rodrigues } = await import('../src/gl-math.js');
+  const { sphereDeltaOmega } = await import('../src/sphere-gl.js');
+
+  const W = 800, H = 800, rect = { left: 0, top: 0, width: W, height: H };
+  const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
+
+  const sweepCases = [
+    ['H', 'disc', '*642', 0.75, 0],
+    ['H', 'klein', '*642', 0.75, 0],
+    ['H', 'uhp', '*642', 0.8, 0.3],
+    ['H', 'band', '*642', 1.2, 1.0],
+    ['S', 'globe', '532', 0.75, 0],
+    ['S', 'stereo', '532', 0.5, 0],
+    ['S', 'projdisc', '*532', 0.75, 0],
+    ['S', 'lambert', '532', 0.75, 0],
+    ['E', 'plane', '2222', 0.5, 0.5],
+    ['E', 'proj', '2222', 0.75, 0],
+    ['E', 'riemann', '2222', 0.75, 0],
+  ];
+
+  for (const [kind, chart, sig, u, v] of sweepCases) {
+    for (const ptr of ['touch', 'pen', 'mouse', 'wheel']) {
+      const m = makeModel(parseSignature(sig));
+      const G = kind === 'H' ? chartGeom(chart, W, H, 0, 1)
+        : kind === 'S' ? sphereChartGeom(chart, W, H, [0, 0], 1)
+        : euclidChartGeom(chart, W, H, { zoom: 1, scaleE: 100 });
+      const toPt = (x, y) => (kind === 'H' ? unproject(G, x, y) : kind === 'S' ? unprojectSphere(G, x, y) : unprojectEuclid(G, x, y));
+      const toScr = (p) => (kind === 'H' ? project(G, p) : kind === 'S' ? projectSphere(G, p) : projectEuclid(G, p));
+      let home = ORIGIN.slice(), bandDepth = 0, frameH = I3.slice(), frameE = [1, 0, 0, 0], frameS0 = m.st.view.slice();
+      const canvas = makeMockCanvas();
+      const D = {
+        kind, chart: kind === 'H' ? chart : 'disc', sphereChart: kind === 'S' ? chart : 'globe',
+        euclidChart: kind === 'E' ? chart : 'plane', zoom: 1, scaleE: G.scaleE || 100, lockY: false,
+        toPoint: toPt, toScreen: toScr, Rpx: () => G.Rpx || 376,
+      };
+      attachPatternGestures(canvas, D, {
+        getRect: () => rect, getWheelRect: () => rect, invalidateRect: () => {},
+        getRpx: () => G.Rpx || 376, getCx: () => G.cx, getCy: () => G.cy,
+        geom: () => G, sphereGeom: () => G, euclidGeom: () => G, scaleAt: () => G.originScale || 100,
+      }, {
+        onPan: (from, to, _b, anew) => {
+          if (kind === 'H') {
+            if (chart === 'uhp') {
+              const st = uhpBorelMotion(0, from, to);
+              if (st) { frameH = mul(st.S, frameH); m.st.view = mul(st.S, m.st.view); }
+            } else if (chart === 'band') {
+              const st = bandMotion(bandDepth, from, to);
+              if (st) { bandDepth = st.depth; frameH = mul(st.S, frameH); m.st.view = mul(st.S, m.st.view); }
+            } else {
+              const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
+              if (anew) home = a.slice();
+              const st = straightStep(home, a, b);
+              frameH = mul(st.S, frameH);
+              m.st.view = mul(st.S, m.st.view);
+              home = anew ? ORIGIN.slice() : st.mid;
+            }
+          } else if (kind === 'S') {
+            panSphere(m.st, from, to);
+          } else if (chart === 'riemann') {
+            m.st.view = stepRiemannView(m.st.view, from, to);
+          } else {
+            frameE[2] += to[0] - from[0];
+            frameE[3] += to[1] - from[1];
+          }
+        },
+        onPanEnd: () => settle(m),
+      });
+
+      const unitScale = kind === 'H' && (chart === 'uhp' || chart === 'band') ? G.S : (G.Rpx || 100);
+      const ax = G.cx + u * unitScale;
+      const ay = kind === 'H' && chart === 'uhp' ? G.y0 - v * G.S : G.cy - v * unitScale;
+      const vx = 5, vy = -5;
+      // Pre-drag off-center so straightStep home != ORIGIN before rim flick
+      canvas.emit('pointerdown', { type: 'pointerdown', pointerId: 1, pointerType: 'mouse', button: 0, clientX: G.cx, clientY: G.cy, timeStamp: now, target: canvas });
+      for (let i = 1; i <= 6; i++) {
+        now += 16;
+        canvas.emit('pointermove', { type: 'pointermove', pointerId: 1, pointerType: 'mouse', button: 0, clientX: G.cx + i * 12, clientY: G.cy + i * 4, timeStamp: now, target: canvas });
+        D.step(now, 16);
+      }
+      now += 150;
+      canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: 'mouse', button: 0, clientX: G.cx + 72, clientY: G.cy + 24, timeStamp: now, target: canvas });
+      for (let i = 0; i < 6; i++) { now += 16; D.step(now, 16); }
+
+      const meter = createReleaseTurnMeter(() => now);
+      const box = { width: W, height: H };
+      const resetSnap = () => { frameH = I3.slice(); frameE = [1, 0, 0, 0]; frameS0 = m.st.view.slice(); };
+      const recordFrame = () => {
+        const phase = D.panPhase();
+        if (phase) {
+          const fid = kind === 'H' ? { H: so21StepToPSU(frameH) } : kind === 'S' ? { prevSphereView: frameS0 } : { E: [1, 0, frameE[2], frameE[3]] };
+          if (chart !== 'riemann' && chart !== 'proj') meter.frame(now, phase, m, D, chart, box, fid);
+        } else meter.idle(now);
+      };
+
+      let heldSnap = null, coastSnap = null;
+      if (ptr === 'wheel') {
+        for (let i = 0; i < 16; i++) {
+          now += 16; resetSnap();
+          D.wheel({ clientX: ax, clientY: ay, deltaMode: 0, deltaX: -vx, deltaY: -vy, wheelDeltaX: 3 * vx, wheelDeltaY: 3 * vy, timeStamp: now, preventDefault() {} });
+          D.step(now, 16);
+          recordFrame();
+          heldSnap = { H: frameH.slice(), S0: frameS0.slice(), S1: m.st.view.slice(), E: frameE.slice() };
+        }
+        for (let i = 0; i < 25; i++) {
+          now += 16; resetSnap();
+          D.step(now, 16);
+          recordFrame();
+          if (!coastSnap) coastSnap = { H: frameH.slice(), S0: frameS0.slice(), S1: m.st.view.slice(), E: frameE.slice() };
+        }
+      } else {
+        let x = ax - 20, y = ay + 20;
+        canvas.emit('pointerdown', { type: 'pointerdown', pointerId: 2, pointerType: ptr, button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
+        for (let i = 0; i < 10; i++) {
+          now += 16; x += vx; y += vy; resetSnap();
+          canvas.emit('pointermove', { type: 'pointermove', pointerId: 2, pointerType: ptr, button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
+          D.step(now, 16);
+          recordFrame();
+          heldSnap = { H: frameH.slice(), S0: frameS0.slice(), S1: m.st.view.slice(), E: frameE.slice() };
+        }
+        now += 4;
+        canvas.emit('pointerup', { type: 'pointerup', pointerId: 2, pointerType: ptr, button: 0, clientX: x, clientY: y, timeStamp: now, target: canvas });
+        for (let i = 0; i < 10; i++) {
+          now += 16; resetSnap();
+          D.step(now, 16);
+          recordFrame();
+          const moved = kind === 'H' ? Math.abs(frameH[8] - 1) > 1e-12 || Math.abs(frameH[1]) > 1e-12
+            : (kind === 'S' || chart === 'riemann') ? !!sphereDeltaOmega(frameS0, m.st.view, 1)
+            : Math.hypot(frameE[2], frameE[3]) > 1e-12;
+          if (moved && !coastSnap) coastSnap = { H: frameH.slice(), S0: frameS0.slice(), S1: m.st.view.slice(), E: frameE.slice() };
+        }
+      }
+
+      const snap = meter.snapshot();
+      assert.ok(!snap || snap.flagged === 0, `${kind}/${chart} (${ptr}): releaseTurn flagged=${snap?.flagged}, angleDeg=${snap?.angleDeg}`);
+      const tangentAt = (s, px, py) => {
+        const pt = toPt(px, py);
+        if (!s || !pt) return null;
+        if (kind === 'H') {
+          const q = toScr(apply(psuToSO21Mat(genExp(genLog(so21StepToPSU(s.H), 1), 0.001)), pt.p));
+          return q ? Math.atan2(q[1] - py, q[0] - px) * (180 / Math.PI) : null;
+        }
+        if (kind === 'S' || chart === 'riemann') {
+          const w = sphereDeltaOmega(s.S0, s.S1, 1);
+          if (!w) return null;
+          const R = rodrigues(0.001 * w.wx, 0.001 * w.wy, 0.001 * w.wz);
+          if (chart === 'riemann') {
+            const p = pt.s2;
+            return Math.atan2(-(R[3] * p[0] + R[4] * p[1] + R[5] * p[2] - p[1]), R[0] * p[0] + R[1] * p[1] + R[2] * p[2] - p[0]) * (180 / Math.PI);
+          }
+          const p = pt.p;
+          const q = toScr([R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]]);
+          return q ? Math.atan2(q[1] - py, q[0] - px) * (180 / Math.PI) : null;
+        }
+        const q = toScr([pt.p[0] + 0.001 * s.E[2], pt.p[1] + 0.001 * s.E[3], 1]);
+        return q ? Math.atan2(q[1] - py, q[0] - px) * (180 / Math.PI) : null;
+      };
+      const hAng = tangentAt(heldSnap, ax, ay), cAng = tangentAt(coastSnap, ax, ay);
+      if (hAng !== null && cAng !== null) {
+        const diff = Math.abs(angDiff(hAng, cAng));
+        assert.ok(diff < 6, `${kind}/${chart} (${ptr}): pointer release tangent jump ${diff.toFixed(2)} deg`);
+      }
+    }
+  }
+
+  // Off-rim lift (pointer exits disc across r=1.05 before pointerup) resolves cleanly inside chart without NaN
+  for (const chart of ['disc', 'klein']) {
+    const G = chartGeom(chart, W, H, 0, 1);
+    const canvas = makeMockCanvas();
+    const pans = [];
+    const D = { kind: 'H', chart, zoom: 1, scaleE: 100, lockY: false, toPoint: (x, y) => unproject(G, x, y) };
+    attachPatternGestures(canvas, D, {
+      getRect: () => rect, getWheelRect: () => rect, invalidateRect: () => {},
+      getRpx: () => G.Rpx, getCx: () => G.cx, getCy: () => G.cy, geom: () => G, scaleAt: () => G.originScale,
+    }, {
+      onPan: (from, to) => {
+        assert.ok(from.every(Number.isFinite) && to.every(Number.isFinite));
+        pans.push({ from: from.slice(), to: to.slice() });
+      },
+    });
+    canvas.emit('pointerdown', { type: 'pointerdown', pointerId: 9, pointerType: 'touch', button: 0, clientX: G.cx + 0.85 * G.Rpx, clientY: G.cy, timeStamp: now, target: canvas });
+    for (let i = 1; i <= 6; i++) {
+      now += 16;
+      canvas.emit('pointermove', { type: 'pointermove', pointerId: 9, pointerType: 'touch', button: 0, clientX: G.cx + (0.85 + 0.035 * i) * G.Rpx, clientY: G.cy, timeStamp: now, target: canvas });
+      D.step(now, 16);
+    }
+    now += 4;
+    canvas.emit('pointerup', { type: 'pointerup', pointerId: 9, pointerType: 'touch', button: 0, clientX: G.cx + 1.06 * G.Rpx, clientY: G.cy, timeStamp: now, target: canvas });
+    for (let i = 0; i < 40 && D.moving(); i++) { now += 16; D.step(now, 16); }
+    assert.ok(pans.length > 0, `${chart}: off-rim lift stayed finite`);
   }
 });
