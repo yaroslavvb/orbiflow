@@ -5,7 +5,7 @@ export const PATH = { min: 0.25, max: 16, detent: 0.07, hold: 500 };
 export const PATH0 = Object.freeze({ rate: 1, dir: null });
 
 const r2 = (x) => Math.round(x * 100) / 100;
-const NAMED_DIR_RE = /^(horo|orbit|mirror|glide|cut|handle|spin|cw|ccw)(?:\.(\d{1,3}))?(?:\.(\d{1,3}))?$/;
+const NAMED_DIR_RE = /^(horo|orbit|mirror|glide|cut|handle|slide|trans|spin|cw|ccw)(?:\.(\d{1,3}))?(?:\.(\d{1,3}))?$/;
 
 /** Parse a `dir` value into `{ kind: 'deg', deg, token }` or `{ kind, param, index, token }`, or null when unset/invalid. */
 export function parseWayDir(dir) {
@@ -60,9 +60,18 @@ export const pathOf = (get) => normPath({ rate: get('rate'), dir: get('dir') });
  * 1, and an address's rate= means what it meant); its track goes on from there to 2.
  */
 export const RATE_SLIDER = Object.freeze({ min: Math.log2(PATH.min) / 2, max: Math.log2(PATH.max) / 2 });
-/** Paces the slider snaps to and marks with clickable ticks below (his notes of Mon 14 Dec 21:59 & Wed 16 Dec 10:34). */
-export const RATE_DETENTS = Object.freeze([0.5, 1, 4, 8]);
-export const sliderOfRate = (rate) => Math.min(RATE_SLIDER.max, Math.max(RATE_SLIDER.min, Math.log2(Math.abs(rate) || 1) / 2));
+/** Exact multiplier for a pace: maps the 0.33 detent (r2(1/3)) to exact 1/3 so 3 cycles traverse 1 generator period. */
+export function exactRate(rate) {
+  const r = Number(rate);
+  if (!Number.isFinite(r) || r === 0) return 1;
+  return Math.abs(Math.abs(r) - 0.33) < 1e-4 || Math.abs(Math.abs(r) - 1 / 3) < 1e-4
+    ? Math.sign(r) / 3
+    : r;
+}
+
+/** Paces the slider snaps to and marks with clickable ticks below (his notes of Mon 14 Dec 21:59, Wed 16 Dec 10:34 & 13:51). */
+export const RATE_DETENTS = Object.freeze([0.33, 0.5, 1, 4, 8]);
+export const sliderOfRate = (rate) => Math.min(RATE_SLIDER.max, Math.max(RATE_SLIDER.min, Math.log2(Math.abs(exactRate(rate)) || 1) / 2));
 export function rateOfSlider(x) {
   const u = Math.min(RATE_SLIDER.max, Math.max(RATE_SLIDER.min, Number(x) || 0));
   for (const r of RATE_DETENTS) {
@@ -108,7 +117,7 @@ export function dirTicks(dirs) {
  *   along it is the step back along the same line.
  */
 export function applyPath(line, path, ctx) {
-  if (!line || isOwnPath(path)) return line;
+  if (isOwnPath(path)) return line;
   const can = pathCan(ctx);
   const parsed = parseWayDir(path.dir);
   let out = line;
@@ -116,11 +125,12 @@ export function applyPath(line, path, ctx) {
     if (typeof ctx?.resolveDir === 'function') {
       const custom = ctx.resolveDir(parsed, out);
       if (custom) out = custom;
-    } else if (parsed.kind === 'deg' && out.t && !out.spin && !out.pan && !ctx?.frieze && !ctx?.rosette) {
+    } else if (out && parsed.kind === 'deg' && out.t && !out.spin && !out.pan && !ctx?.frieze && !ctx?.rosette) {
       const pick = pickDir(ctx.dirs, parsed.deg);
       if (pick) out = { ...out, t: [pick.t[0], pick.t[1]], len: pick.len };
     }
   }
+  if (!out) return null;
   const allowRev = can.reverse || (ctx?.kind === 'H' && ctx?.uhp && parsed !== null);
   if (allowRev && path.rate < 0) {
     if (out.horo || out.orbit || out.spin) out = { ...out, sense: -(out.sense || 1) };

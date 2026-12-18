@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PATH, PATH0, RATE_SLIDER, RATE_DETENTS, normPath, parseWayDir, isOwnPath, pathTokens, pathOf, rateOfSlider, sliderOfRate, pathCan, pickDir, dirTicks, applyPath } from '../src/play-path.js';
+import { PATH, PATH0, RATE_SLIDER, RATE_DETENTS, exactRate, normPath, parseWayDir, isOwnPath, pathTokens, pathOf, rateOfSlider, sliderOfRate, pathCan, pickDir, dirTicks, applyPath } from '../src/play-path.js';
 
 const mul = (A, B) => { const C = new Array(9).fill(0); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) C[i * 3 + j] += A[i * 3 + k] * B[k * 3 + j]; return C; };
 const tx = (s) => [Math.cosh(s), 0, Math.sinh(s), 0, 1, 0, Math.sinh(s), 0, Math.cosh(s)];
@@ -22,6 +22,9 @@ test('a path is made of anything: the pace within its bounds and never 0, the di
   assert.deepEqual(parseWayDir('orbit.4.1'), { kind: 'orbit', param: 4, index: 1, token: 'orbit.4.1' });
   assert.deepEqual(parseWayDir('mirror.2'), { kind: 'mirror', param: 2, index: null, token: 'mirror.2' });
   assert.deepEqual(parseWayDir('handle.0'), { kind: 'handle', param: 0, index: null, token: 'handle.0' });
+  assert.deepEqual(parseWayDir('slide'), { kind: 'slide', param: null, index: null, token: 'slide' });
+  assert.deepEqual(parseWayDir('slide.1'), { kind: 'slide', param: 1, index: null, token: 'slide.1' });
+  assert.deepEqual(parseWayDir('trans.0'), { kind: 'trans', param: 0, index: null, token: 'trans.0' });
   assert.ok(isOwnPath(PATH0) && isOwnPath(normPath({})) && !isOwnPath(normPath({ rate: -1 })) && !isOwnPath(normPath({ dir: 0 })) && !isOwnPath(normPath({ dir: 'horo' })));
 });
 
@@ -30,7 +33,7 @@ test('the address says a path only where it is not the page\'s own, and reads ba
   assert.deepEqual(pathTokens(normPath({ rate: 1.5 })), ['rate=1.5']);
   assert.deepEqual(pathTokens(normPath({ dir: 0 })), ['dir=0']);
   assert.deepEqual(pathTokens(normPath({ dir: 'horo' })), ['dir=horo']);
-  for (const p of [{ rate: -2, dir: 40 }, { rate: 0.25, dir: null }, { rate: 0.5, dir: 'orbit.3' }, { rate: 1, dir: 359 }, { rate: 3.33, dir: 0 }, { rate: 16, dir: null }, { rate: -11.31, dir: 90 }, { rate: 4, dir: 'horo' }, { rate: -2, dir: 'orbit.4.1' }, { rate: 1, dir: 'mirror.2' }, { rate: 1, dir: 'handle.0' }]) {
+  for (const p of [{ rate: -2, dir: 40 }, { rate: 0.25, dir: null }, { rate: 0.33, dir: 'slide' }, { rate: -0.33, dir: 'orbit.6' }, { rate: 0.5, dir: 'orbit.3' }, { rate: 1, dir: 359 }, { rate: 3.33, dir: 0 }, { rate: 16, dir: null }, { rate: -11.31, dir: 90 }, { rate: 4, dir: 'horo' }, { rate: -2, dir: 'orbit.4.1' }, { rate: 1, dir: 'mirror.2' }, { rate: 1, dir: 'handle.0' }, { rate: 1, dir: 'slide.1' }]) {
     const q = new URLSearchParams(pathTokens(normPath(p)).join('&'));
     assert.deepEqual(pathOf((k) => q.get(k)), normPath(p));
   }
@@ -48,8 +51,18 @@ test('the pace slider: a quarter to sixteen times, the page\'s own held at nough
   assert.equal(rateOfSlider(0.05), 1);
   assert.equal(rateOfSlider(-0.05), 1);
   assert.notEqual(rateOfSlider(0.1), 1);
-  // Snaps at ×½ (u=-0.5), ×1 (u=0), ×4 (u=1), and ×8 (u=1.5): his notes of Mon 14 Dec 21:59 & Wed 16 Dec 10:34
-  assert.deepEqual([...RATE_DETENTS], [0.5, 1, 4, 8]);
+  // Snaps at ×⅓ (u=log2(1/3)/2), ×½ (u=-0.5), ×1 (u=0), ×4 (u=1), and ×8 (u=1.5): his notes of Mon 14 Dec 21:59, Wed 16 Dec 10:34 & 13:51
+  assert.deepEqual([...RATE_DETENTS], [0.33, 0.5, 1, 4, 8]);
+  assert.equal(exactRate(0.33), 1 / 3);
+  assert.equal(exactRate(-0.33), -1 / 3);
+  assert.equal(exactRate(0.5), 0.5);
+  const uThird = Math.log2(1 / 3) / 2;
+  assert.ok(Math.abs(sliderOfRate(0.33) - uThird) < 1e-12);
+  assert.equal(rateOfSlider(uThird), 0.33);
+  assert.equal(rateOfSlider(uThird - 0.05), 0.33);
+  assert.equal(rateOfSlider(uThird + 0.05), 0.33);
+  assert.notEqual(rateOfSlider(uThird - 0.09), 0.33);
+  assert.notEqual(rateOfSlider(uThird + 0.09), 0.33);
   assert.equal(rateOfSlider(-0.55), 0.5);
   assert.equal(rateOfSlider(-0.45), 0.5);
   assert.notEqual(rateOfSlider(-0.6), 0.5);
@@ -64,7 +77,7 @@ test('the pace slider: a quarter to sixteen times, the page\'s own held at nough
   assert.notEqual(rateOfSlider(1.6), 8);
   assert.equal(rateOfSlider(7), 16);
   assert.equal(rateOfSlider(-7), 0.25);
-  for (const r of [0.25, 0.5, 1, 2, 4, 8, 16]) assert.ok(Math.abs(rateOfSlider(sliderOfRate(r)) - r) < 1e-9);
+  for (const r of [0.25, 0.33, 0.5, 1, 2, 4, 8, 16]) assert.ok(Math.abs(rateOfSlider(sliderOfRate(r)) - r) < 1e-9);
   assert.equal(sliderOfRate(-2), 0.5);
   assert.equal(sliderOfRate(16), 2);
   assert.equal(sliderOfRate(-16), 2);
@@ -109,6 +122,8 @@ test('the page\'s own path leaves the line as it is: the very same', () => {
   const line = { t: [-1, 0], len: 1 };
   assert.equal(applyPath(line, PATH0, { kind: 'E', dirs: DIRS }), line);
   assert.equal(applyPath(null, normPath({ rate: -1 }), { kind: 'E' }), null);
+  const customResolved = { orbit: true, len: Math.PI / 3 };
+  assert.deepEqual(applyPath(null, normPath({ dir: 'orbit.6' }), { kind: 'H', resolveDir: () => customResolved }), customResolved);
   assert.equal(applyPath(line, normPath({ rate: 2 }), { kind: 'E', dirs: DIRS }), line);
 });
 

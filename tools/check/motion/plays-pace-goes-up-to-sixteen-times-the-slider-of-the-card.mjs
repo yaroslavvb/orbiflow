@@ -57,7 +57,7 @@ section('his note of Wed 9 Dec 2026, 13:41: Play\'s pace goes up to sixteen time
       return rows;
     });
     const up = sweep.every((q, i) => !i || (q.rate >= sweep[i - 1].rate && q.rate / sweep[i - 1].rate < 1.16));
-    const said = sweep.every((q) => q.out === '×' + q.rate && q.v !== null && Math.abs(q.v / v1 - q.rate) < 1e-9);
+    const said = sweep.every((q) => q.out === (q.rate === 0.33 ? '×⅓' : '×' + q.rate) && q.v !== null && Math.abs(q.v / v1 - (q.rate === 0.33 ? 1 / 3 : q.rate)) < 1e-9);
     const still = sweep.every((q) => Math.abs(q.w - sweep[0].w) < 0.01 && Math.abs(q.left - sweep[0].left) < 0.01 && Math.abs(q.card - sweep[0].card) < 0.01);
     ok(sweep.length === 61 && sweep[0].rate === 0.25 && sweep[60].rate === 16 && up, 'moved from end to end in its 60 steps, the slider goes from a quarter to sixteen times, each step a pace no less than the last and no more than a sixth over it', `(${sweep.filter((q, i) => i % 10 === 0).map((q) => q.x + ': ×' + q.rate).join(', ')})`);
     ok(said, 'at every step the card says the pace and Play goes at it');

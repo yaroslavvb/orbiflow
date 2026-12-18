@@ -144,7 +144,7 @@ function makeFakeDom() {
   const rateOut = makeEl('output', 'path-rate-out', 'path-out');
   row.append(rate, rateOut);
   const ticks = makeEl('div', 'path-ticks', 'path-ticks');
-  for (const r of ['0.5', '1', '4', '8']) {
+  for (const r of ['0.33', '0.5', '1', '4', '8']) {
     const b = makeEl('button', '', 'path-detent');
     b.dataset.rate = r;
     ticks.appendChild(b);
@@ -232,11 +232,17 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
     dom.doc.dispatch('pointerdown', { target: dom.doc.body });
     assert.equal(popCtrl.isOpen(), true, 'outside pointerdown leaves #path-pop open');
 
-    // Clicking ×½ detent sets rate to 0.5 and snaps slider to -0.5
-    const halfBtn = dom.ticks.children[0];
+    // Clicking ×⅓ and ×½ detents sets rate to 0.33 / 0.5 and snaps slider cleanly (n-1216-135102)
+    const thirdBtn = dom.ticks.children[0];
+    const halfBtn = dom.ticks.children[1];
+    dom.ticks.dispatch('click', { target: thirdBtn });
+    assert.equal(path.rate, 0.33);
+    assert.ok(Math.abs(Number(dom.rate.value) - Math.log2(1 / 3) / 2) < 1e-9);
+    assert.equal(dom.rateOut.textContent, '×⅓');
     dom.ticks.dispatch('click', { target: halfBtn });
     assert.equal(path.rate, 0.5);
     assert.equal(dom.rate.value, '-0.5');
+    assert.equal(dom.rateOut.textContent, '×0.5');
 
     // Hovering and keyboard focusing a way button emits onWayHover and clears on leave/blur
     const mirrorBtn = dom.waysBox.children[0], orbitBtn = dom.waysBox.children[1];

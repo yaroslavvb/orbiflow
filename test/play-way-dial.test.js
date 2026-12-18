@@ -520,12 +520,13 @@ test('n-1216-095316 / n-1216-102009 / n-1216-110550: *2223, *642, 23*, 3333, 442
     }
     rig.ctrl.stopPlay();
 
-    // *2223's list: the four corners by their names, then the four sides, each between its two corners
+    // *2223's list: the four corners by their names, then the four sides, then its translation Slide
     // (until Thu 17 Dec 2026: Mirror A..D, Cut, Orbit 3, Orbit 2 #1..3)
     if (sig === '*2223') {
       assert.deepEqual(ways.map((w) => w.id + ' ' + w.label), [
         'orbit.2.0 ∗2₁', 'orbit.2.1 ∗2₂', 'orbit.2.2 ∗2₃', 'orbit.3 ∗3',
         'mirror.0 ∗2₁–∗3', 'mirror.1 ∗2₁–∗2₂', 'mirror.2 ∗2₃–∗3', 'mirror.3 ∗2₂–∗2₃',
+        'slide Slide',
       ]);
       const o3 = seenMotion.find((x) => x.id === 'orbit.3');
       const o20 = seenMotion.find((x) => x.id === 'orbit.2.0');
@@ -536,7 +537,9 @@ test('n-1216-095316 / n-1216-102009 / n-1216-110550: *2223, *642, 23*, 3333, 442
       assert.ok(distP(o20.p, o21.p) > 0.05, '∗2₁ and ∗2₂ orbit distinct 2-fold centers');
       const mA = seenMotion.find((x) => x.id === 'mirror.0');
       const mB = seenMotion.find((x) => x.id === 'mirror.1');
+      const sl = seenMotion.find((x) => x.id === 'slide');
       assert.ok(!mA.orbit && !mB.orbit && mA.F && mB.F, 'the sides ∗2₁–∗3 and ∗2₁–∗2₂ run along geodesics');
+      assert.ok(sl && !sl.orbit && sl.F, '*2223 Slide runs along translation geodesic');
       assert.ok(Math.abs(mA.dirDeg - mB.dirDeg) > 5, `∗2₁–∗3 (${mA.dirDeg}) and ∗2₁–∗2₂ (${mB.dirDeg}) have distinct directions`);
     }
   }
@@ -703,7 +706,7 @@ test('n-1216-130334: the generator Play follows has a place to be centred on: it
       const t = rig.ctrl.wayTarget(w.id);
       if (!t) {
         // a slide of the plane and a spin have no place of their own; a strip's two ways and a rosette's are the view's
-        assert.ok(['handle', 'handle.0', 'handle.1', 'spin', 'cw', 'ccw', 'horo'].includes(w.id), `${sig} ${w.id} ("${w.label}"): a generator with a line or a point has a place to be centred on`);
+        assert.ok(['handle', 'handle.0', 'handle.1', 'slide', 'slide.0', 'slide.1', 'spin', 'cw', 'ccw', 'horo'].includes(w.id), `${sig} ${w.id} ("${w.label}"): a generator with a line or a point has a place to be centred on`);
         none++;
         continue;
       }
@@ -754,4 +757,43 @@ test('p-1921d119-1217-1148: Play\'s frames do not pay for the names: the list is
   // the list is the caller's own copy: changing it changes no later answer
   ways.length = 0;
   assert.equal(rig.ctrl.pathWays().length, 6);
+});
+
+test('n-1216-123314: orbifolds with translation generators expose Slide ways without duplicating handles or cuts, and run cleanly', () => {
+  for (const [sig, expectedIds] of [
+    ['*2223', ['slide']],
+    ['2223', ['slide.0', 'slide.1']],
+    ['*2233', ['slide']],
+    ['*2225', ['slide']],
+    ['2225', ['slide.0', 'slide.1']],
+    ['***', ['slide.0', 'slide.1']],
+    ['*22*', ['slide']],
+    ['**', ['slide']],
+  ]) {
+    const rig = makeRig(sig, {});
+    const ways = rig.ctrl.pathWays();
+    const slideWays = ways.filter((w) => w.id === 'slide' || w.id.startsWith('slide.'));
+    assert.deepEqual(slideWays.map((w) => w.id), expectedIds, `${sig}: slide ids`);
+    assert.ok(slideWays.every((w) => /^Slide\b/.test(w.label) && w.name.icon.shape === 'slide'), `${sig}: slide labels and icon`);
+    for (const w of slideWays) {
+      assert.ok(Array.isArray(rig.ctrl.wayMatrix(w.id)), `${sig} ${w.id}: wayMatrix`);
+      const transAlias = w.id.replace(/^slide/, 'trans');
+      assert.deepEqual(rig.ctrl.wayMatrix(transAlias), rig.ctrl.wayMatrix(w.id), `${sig} ${transAlias}: trans alias matches`);
+      rig.ctrl.setPath({ rate: 1, dir: w.id }, true);
+      assert.equal(rig.ctrl.goOn(true), true, `${sig} ${w.id}: goOn`);
+      let t = 0;
+      for (let i = 0; i < 60; i++) {
+        t += 16.67;
+        assert.equal(rig.ctrl.stepPlay(t, 16.67), true, `${sig} ${w.id} frame ${i}`);
+      }
+      const sum = rig.ctrl.playSummary();
+      assert.ok(sum && sum.done > 0 && sum.blocked === 0 && sum.len > 0, `${sig} ${w.id}: ran cleanly`);
+      rig.ctrl.stopPlay();
+    }
+  }
+  // Handle surfaces and funnel surfaces do not emit duplicate Slide entries
+  for (const sig of ['o', 'oo', 'oiii', 'fff', 'ff', '22f', 'off']) {
+    const ways = makeRig(sig, {}).ctrl.pathWays();
+    assert.ok(!ways.some((w) => w.id === 'slide' || w.id.startsWith('slide.')), `${sig}: no duplicate slide way [${ways.map((w) => w.id).join(', ')}]`);
+  }
 });

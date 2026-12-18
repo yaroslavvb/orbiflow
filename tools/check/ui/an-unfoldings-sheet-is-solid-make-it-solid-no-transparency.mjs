@@ -226,7 +226,7 @@ section('his notes of Fri 11 Dec 2026, 20:22 to 22:06, from the iPad and the Pix
           gone: ['path-rev', 'path-copy', 'path-link', 'path-own', 'path-said', 'path-way-row'].filter((id) => document.getElementById(id)).join(' '), head: !!p.querySelector('.path-head'), label: p.getAttribute('aria-label'), title: document.getElementById('go2').title };
       });
       said.push(`${dev} ${sig}: "${g.words}"${g.dial ? ' and the dial' : ''}`);
-      if (!(g.open && g.dir && g.dial === dial && /^Pace×[\d.]+ ×½×1×4×8/.test(g.words) && g.ways >= 2 && g.keys === 6 + g.ways && g.range === 1 && g.gone === '' && !g.head && g.box[0] >= 0 && g.box[2] <= g.vw + 0.5 && g.box[3] <= g.vh + 0.5 && !/path|link/i.test(g.label + g.title)))
+      if (!(g.open && g.dir && g.dial === dial && /^(?:Pace×[\d.]+|Pace×⅓) ×⅓×½×1×4×8/.test(g.words) && g.ways >= 2 && g.keys === 7 + g.ways && g.range === 1 && g.gone === '' && !g.head && g.box[0] >= 0 && g.box[2] <= g.vw + 0.5 && g.box[3] <= g.vh + 0.5 && !/path|link/i.test(g.label + g.title)))
         rows.push(`${dev} ${sig}: open ${g.open}, dir ${g.dir}, dial ${g.dial}, words "${g.words}", ${g.keys} keys (${g.ways} ways), still there: ${g.gone || 'none'}${g.head ? ', a head' : ''}; box ${g.box.map((x) => Math.round(x)).join(',')} in ${g.vw}×${g.vh}; "${g.label}", "${g.title}"`);
       if (dial && dev === 'ipad-chrome' && sig === '333') {
         // (the dial takes a line both ways: a press near a tick, and near the tick across from it)
@@ -238,7 +238,7 @@ section('his notes of Fri 11 Dec 2026, 20:22 to 22:06, from the iPad and the Pix
         const p2 = await P.evaluate(() => window.orbiflow.path.get());
         await P.fill('#path-rate', '1'); await waitFrames(P, 4);
         const p3 = await P.evaluate(() => ({ p: window.orbiflow.path.get(), addr: location.hash, words: window.orbiflow.path.state().words }));
-        if (!(st0.p.dir === null && p1.dir === up && p2.dir === (up + 180) % 360 && p3.p.rate === 4 && /rate=4/.test(p3.addr) && /dir=/.test(p3.addr) && /^Pace×4 ×½×1×4×8/.test(p3.words))) rows.push(`${dev} ${sig}: the dial at ${up}: ${JSON.stringify(p1)}, across: ${JSON.stringify(p2)}; the pace: ${JSON.stringify(p3.p)}, "${p3.words}", ${p3.addr}`);
+        if (!(st0.p.dir === null && p1.dir === up && p2.dir === (up + 180) % 360 && p3.p.rate === 4 && /rate=4/.test(p3.addr) && /dir=/.test(p3.addr) && /^Pace×4 ×⅓×½×1×4×8/.test(p3.words))) rows.push(`${dev} ${sig}: the dial at ${up}: ${JSON.stringify(p1)}, across: ${JSON.stringify(p2)}; the pace: ${JSON.stringify(p3.p)}, "${p3.words}", ${p3.addr}`);
       }
       await xc.close();
     }

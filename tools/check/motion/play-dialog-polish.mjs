@@ -91,7 +91,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     await waitFrames(P, 3);
     const ways = await P.evaluate(() => window.orbiflow.path.state().ways);
     const labels = ways.map((w) => w.label);
-    const wantLabels = ['∗2₁', '∗2₂', '∗2₃', '∗3', '∗2₁–∗3', '∗2₁–∗2₂', '∗2₃–∗3', '∗2₂–∗2₃'];
+    const wantLabels = ['∗2₁', '∗2₂', '∗2₃', '∗3', '∗2₁–∗3', '∗2₁–∗2₂', '∗2₃–∗3', '∗2₂–∗2₃', 'Slide'];
     const hasAll = labels.length === wantLabels.length && wantLabels.every((l, i) => labels[i] === l) && ways.every((w) => w.id !== null && w.id !== 'cut');
     // (what the keys themselves show: the chip's name, as the list's state says it)
     const shown = await P.evaluate(() => [...document.querySelectorAll('#path-ways .path-way')].map((b) => (b.querySelector('.gen-name')?.textContent || '').trim() + (b.querySelector('svg.gen-ico') ? '' : ' (no mark)')));
@@ -103,7 +103,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     });
     await waitFrames(P, 4);
     const snaps = {};
-    for (const id of ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'mirror.0', 'mirror.1', 'mirror.2', 'mirror.3']) {
+    for (const id of ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'slide']) {
       await P.locator(`#path-ways button[data-way="${id}"]`).click();
       await waitFrames(P, 4);
       snaps[id] = await P.evaluate(() => window.orbiflow.play());
@@ -117,17 +117,17 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
       if (d > 180) d = 360 - d;
       return d;
     };
-    const linesDistinct = !snaps['mirror.0']?.orbit && !snaps['mirror.1']?.orbit && !snaps['mirror.2']?.orbit && !snaps['mirror.3']?.orbit
+    const linesDistinct = !snaps['mirror.0']?.orbit && !snaps['mirror.1']?.orbit && !snaps['mirror.2']?.orbit && !snaps['mirror.3']?.orbit && !snaps.slide?.orbit && !!snaps.slide?.F
       && degDiff(snaps['mirror.0'].dirDeg, snaps['mirror.1'].dirDeg) > 5
       && degDiff(snaps['mirror.1'].dirDeg, snaps['mirror.2'].dirDeg) > 5
       && degDiff(snaps['mirror.2'].dirDeg, snaps['mirror.3'].dirDeg) > 5;
     // (the key of the way that is on puts it down: the page's own path again, which "Auto" used to be the key for)
-    await P.locator('#path-ways button[data-way="mirror.3"]').click();
+    await P.locator('#path-ways button[data-way="slide"]').click();
     await waitFrames(P, 3);
     const putDown = await P.evaluate(() => ({ dir: window.orbiflow.path.get().dir, pressed: [...document.querySelectorAll('#path-ways .path-way[aria-pressed="true"]')].length }));
     ok(
       hasAll && shownAll && orbitDistinct && linesDistinct,
-      'n-1216-095316 / n-1216-102009 / n-1216-134357: *2223 lists its four corners and four sides by their names, with no Cut beside a mirror, and switches immediately without no-ops or 90° jumps',
+      'n-1216-095316 / n-1216-102009 / n-1216-134357 / n-1216-123314: *2223 lists its four corners, four sides, and translation Slide by their names, with no Cut beside a mirror, and switches immediately without no-ops or 90° jumps',
       JSON.stringify({ labels, shown, orbitDistinct, linesDistinct }),
     );
     ok(
@@ -138,12 +138,13 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     await xc.close();
   }
 
-  // 5. n-1216-103428: x1/2 (0.5) detent on pace slider in dark & light themes
+  // 5. n-1216-103428 / n-1216-135102: x1/3 (0.33) & x1/2 (0.5) detents on pace slider in dark & light themes
   for (const theme of ['dark', 'light']) {
     const { ctx: xc, page: P } = await openBare(desk, `k=2223&p=01a.a23&c=1.31696_0_0&print=scrolls&rate=0.5&dir=orbit.3&theme=${theme}`);
     await rest(P);
     await P.evaluate(() => window.orbiflow.path.open());
     await waitFrames(P, 3);
+    const thirdBtn = P.locator('#path-ticks .path-detent[data-rate="0.33"]');
     const halfBtn = P.locator('#path-ticks .path-detent[data-rate="0.5"]');
     const oneBtn = P.locator('#path-ticks .path-detent[data-rate="1"]');
     const p0 = await P.evaluate(() => ({
@@ -161,10 +162,19 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
       val: document.getElementById('path-rate')?.value,
       path: window.orbiflow.path.get(),
     }));
+    await thirdBtn.click();
+    await waitFrames(P, 2);
+    const p2 = await P.evaluate(() => ({
+      pressed: document.querySelector('#path-ticks .path-detent[data-rate="0.33"]')?.getAttribute('aria-pressed'),
+      val: document.getElementById('path-rate')?.value,
+      out: document.getElementById('path-rate-out')?.textContent?.trim(),
+      path: window.orbiflow.path.get(),
+    }));
     ok(
-      p0.pressed === 'true' && p0.val === '-0.5' && p0.out === '×0.5' && p0.path.rate === 0.5 && p1.pressed === 'true' && p1.path.rate === 0.5,
-      `n-1216-103428 (${theme}): ×½ pace detent aligns at -0.5 and clicks cleanly`,
-      JSON.stringify({ p0, p1 }),
+      p0.pressed === 'true' && p0.val === '-0.5' && p0.out === '×0.5' && p0.path.rate === 0.5 && p1.pressed === 'true' && p1.path.rate === 0.5
+      && p2.pressed === 'true' && p2.out === '×⅓' && p2.path.rate === 0.33,
+      `n-1216-103428 / n-1216-135102 (${theme}): ×⅓ and ×½ pace detents align and click cleanly`,
+      JSON.stringify({ p0, p1, p2 }),
     );
     await xc.close();
   }

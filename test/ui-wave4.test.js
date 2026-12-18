@@ -111,8 +111,8 @@ test('n-1214-210106 / n-1214-210127: orbifold keypad top row is 1..9 0 with sign
   assert.equal(new Set(all.map((k) => k.id)).size, 22);
 });
 
-test('n-1214-215905 / n-1216-103428: Play pace slider snaps at ×½, ×1, ×4, ×8 and renders clickable ticks aligned with slider positions', () => {
-  assert.deepEqual([...RATE_DETENTS], [0.5, 1, 4, 8]);
+test('n-1214-215905 / n-1216-103428 / n-1216-135102: Play pace slider snaps at ×⅓, ×½, ×1, ×4, ×8 and renders clickable ticks aligned with slider positions', () => {
+  assert.deepEqual([...RATE_DETENTS], [0.33, 0.5, 1, 4, 8]);
   for (const r of RATE_DETENTS) {
     const u = sliderOfRate(r);
     assert.equal(rateOfSlider(u), r);

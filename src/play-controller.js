@@ -10,7 +10,8 @@ import { rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { uprightLine, UPRIGHT, frameOn, findLocalPatternLine, lockModelToLine, findGeodesicPeriod } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
-import { PATH0, normPath, isOwnPath, pathCan, applyPath, dirTicks, parseWayDir, pickDir } from './play-path.js';
+import { PATH0, normPath, isOwnPath, pathCan, applyPath, dirTicks, parseWayDir, pickDir, exactRate } from './play-path.js';
+import { TC_PERIOD } from './tc-store.js';
 import { refoot, snapTo, inSenseOf, lineAt, tooFar, flowAt, reversed } from './play-keep.js';
 import {
   TAU,
@@ -569,13 +570,22 @@ export function createPlayController(deps) {
   const goSpeed = (line = null) => {
     const m = deps.page.view.m;
     const ref = line || (play && play.kind === 'go' ? play : null);
+    const rate = Math.abs(exactRate(path.rate));
+    // Named generators traverse 1 generator period per base animation period (TC_PERIOD) at 1x,
+    // completely decoupled from zoom and viewport pixel scale (n-1216-123314, n-1217-123109).
+    if (typeof path.dir === 'string' && ref) {
+      const genLen = ref.genLen > 0 ? ref.genLen : ref.len;
+      if (genLen > 0 && Number.isFinite(genLen)) {
+        return (rate * genLen) / TC_PERIOD;
+      }
+    }
     const pxPer = playPxPerUnit(m, ref);
-    if (pxPer > 0) return (Math.abs(path.rate) * PLAY.PX_PER_SEC) / pxPer;
+    if (pxPer > 0) return (rate * PLAY.PX_PER_SEC) / pxPer;
     const chartKind = deps.page.view.chartKind;
     const sphereChart = deps.getSphereChart();
     const fluidy = deps.isFluidy();
     const isRosette = deps.isRosette(m);
-    return Math.abs(path.rate) * PLAY.V * (inRing() ? RING_KAPPA * PLAY.RING : 1) * (
+    return rate * PLAY.V * (inRing() ? RING_KAPPA * PLAY.RING : 1) * (
       m && m.kind === 'H' && isHalfPlane(chartKind)
         ? PLAY.UHP
         : m && m.kind === 'H' && chartKind === 'band'
@@ -846,7 +856,7 @@ export function createPlayController(deps) {
     const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane';
     const scChart = typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : 'globe';
     const isRos = deps.isRosette(m), isFr = m.kind === 'E' && deps.isFrieze(m);
-    const meta = { mirrors: [], orbits: new Map(), cuts: [], handles: [], glides: [], horos: [] };
+    const meta = { mirrors: [], orbits: new Map(), cuts: [], handles: [], slides: [], glides: [], horos: [] };
     let namer;
     try { namer = createGenNamer(m, base, grp ? grp.p0 : null); } catch { namer = createGenNamer(m, null); }
     const places = namer.places, feats = featuresOf(m);
@@ -938,6 +948,66 @@ export function createPlayController(deps) {
       });
     };
 
+    const addSlides = () => {
+      if (!grp || !base || isRos || isFr) return;
+      if (m.kind !== 'H' && m.kind !== 'E') return;
+      if (m.kind === 'H' && m.st.elementary) return;
+      const P = picToDomMatrix(m, base);
+      if (!P) return;
+      let sets = [];
+      try { sets = tcGenSets(base) || []; } catch { sets = []; }
+      if (!sets.length) return;
+      const sameAxisH = (a, b) => Math.min(
+        Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+        Math.hypot(a[0] + b[0], a[1] + b[1], a[2] + b[2]),
+      ) < 1e-3;
+      const sameAxisE = (a, b) => Math.abs(a[0] * b[1] - a[1] * b[0]) < 1e-3;
+      const sameSlide = (a, b) => Math.abs(a.len - b.len) < 1e-3
+        && (m.kind === 'H' ? sameAxisH(a.axis, b.axis) : sameAxisE(a.dir, b.dir));
+      const slideInfo = (M) => {
+        const Mpic = toPicIso(m, P, M);
+        const wp = Mpic ? describeIso(m.kind, Mpic) : null;
+        if (!wp || wp.type !== 'slide' || !(wp.length > 1e-6)) return null;
+        return m.kind === 'H' ? { axis: wp.axis, len: wp.length } : { dir: wp.axis.dir, len: wp.length };
+      };
+      const seenSlides = [];
+      for (const h of meta.handles) {
+        const info = h.M ? slideInfo(h.M) : null;
+        if (info) seenSlides.push(info);
+      }
+      const listedCuts = cutsOf(m).filter((c) => c.arc === undefined && !(m.kind === 'H' && c.mir !== undefined && !c.open));
+      const cutMap = new Map(listedCuts.map((c) => [c.id, c.len || 0]));
+      const cutLines = [];
+      for (const l of [...(sc.lines || []), ...(sc.funnels || [])]) {
+        if (l.c === undefined || l.mirror || !cutMap.has(l.c)) continue;
+        const len = cutMap.get(l.c);
+        if (m.kind === 'H' && l.n) cutLines.push({ axis: unitLn(l.n), len });
+        else if (m.kind === 'E' && l.t) {
+          const h = Math.hypot(l.t[0], l.t[1]) || 1;
+          cutLines.push({ dir: [l.t[0] / h, l.t[1] / h], len });
+        }
+      }
+      for (const set of sets) {
+        for (const g of set) {
+          if (g.what?.type !== 'slide') continue;
+          const info = slideInfo(g.M);
+          if (!info) continue;
+          if (seenSlides.some((s) => sameSlide(s, info))) continue;
+          if (cutLines.some((c) => (c.len === 0 || Math.abs(c.len - info.len) < 1e-3)
+            && (m.kind === 'H' ? sameAxisH(c.axis, info.axis) : sameAxisE(c.dir, info.dir)))) continue;
+          seenSlides.push(info);
+          meta.slides.push({ M: g.M });
+        }
+      }
+      if (!meta.slides.length) return;
+      const names = meta.slides.map((s) => named(s.M)), bare = names.filter((n) => !n).length;
+      let k = 0;
+      meta.slides.forEach((_, idx) => {
+        const nm = names[idx] || wordName('slide', bare > 1 ? ++k : 0);
+        lines.push({ id: meta.slides.length === 1 ? 'slide' : `slide.${idx}`, title: `Slide along translation ${nm.label}`, kind: 'line', name: nm });
+      });
+    };
+
     const addGlides = () => {
       if (m.kind === 'H' && !m.st.elementary) {
         const stdGlides = grp ? grp.std.filter((g) => g.what.type === 'glide') : [];
@@ -1015,6 +1085,7 @@ export function createPlayController(deps) {
       addHoros();
       addMirrors();
       addHandles();
+      addSlides();
       addGlides();
       addCuts();
     } else if (m.kind === 'E') {
@@ -1037,6 +1108,7 @@ export function createPlayController(deps) {
         addOrbits();
         addMirrors();
         addHandles();
+        addSlides();
         addGlides();
         addCuts();
         if (ec === 'riemann') moves.push({ id: 'spin', title: 'Spin around pole axis', kind: 'orbit', name: plain('Spin', 'turn') });
@@ -1202,6 +1274,10 @@ export function createPlayController(deps) {
     }
     if (parsed.kind === 'handle') {
       const item = parsed.param !== null ? meta.handles[parsed.param] : meta.handles[0];
+      return item?.M || null;
+    }
+    if (parsed.kind === 'slide' || parsed.kind === 'trans') {
+      const item = parsed.param !== null ? meta.slides[parsed.param] : meta.slides[0];
       return item?.M || null;
     }
     if (parsed.kind === 'glide') {
@@ -1388,6 +1464,46 @@ export function createPlayController(deps) {
     return null;
   }
 
+  function horoPeriod(m, X) {
+    if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !X || !(X[2] > 1e-9)) return 1;
+    const Mi = inv(m.st.view);
+    let best = Infinity;
+    for (const t of tilesWithin(m.geo, 4.5)) {
+      if (t.y !== m.st.root || t.par !== 0) continue;
+      const G = mul(t.M, Mi);
+      if (Math.abs(G[0] + G[4] + G[8] - 3) > 1e-4) continue;
+      const gx = apply(G, X);
+      const k = gx[2] / X[2];
+      if (!(k > 0.5 && k < 2)) continue;
+      if (Math.hypot(gx[0] - k * X[0], gx[1] - k * X[1]) > 1e-3 * (1 + Math.abs(gx[2]))) continue;
+      const s = Math.sqrt(Math.max(0, 2 * (G[8] - 1))) / X[2];
+      if (s > 0.05 && s < best) best = s;
+    }
+    return Number.isFinite(best) ? best : 1;
+  }
+
+  function resolveSlideLine(m, item) {
+    const { base } = getTcBase(m);
+    if (!base || !item?.M) return null;
+    const P = picToDomMatrix(m, base);
+    const Mpic = P ? toPicIso(m, P, item.M) : null;
+    const what = Mpic ? describeIso(m.kind, Mpic) : null;
+    if (!what || what.type !== 'slide') return null;
+    if (m.kind === 'H') {
+      let fr = frameOfLine(what.axis);
+      const len = what.length || 0;
+      if (len > 0) {
+        const fwd = mul(fr.F, mul(tx(len), fr.Fi));
+        const rev = mul(fr.F, mul(tx(-len), fr.Fi));
+        if (matDiff(rev, Mpic) < matDiff(fwd, Mpic)) fr = reversed(fr.F, fr.Fi);
+      }
+      const mirHit = !m.st.elementary ? findLocalPatternLine(m, fr.F, fr.Fi, 'mirror', 1e-3) : null;
+      return mirHit ? { ...fr, len, lockKind: 'mirror' } : { ...fr, len };
+    }
+    if (m.kind === 'E') return { t: what.axis.dir.slice(), len: what.length || 0 };
+    return null;
+  }
+
   function resolvePlayDir(parsed, baseLine) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B' || !parsed) return null;
@@ -1475,7 +1591,7 @@ export function createPlayController(deps) {
       const sc = scene(m, 6, { cache: false });
       const ideal = (sc.ideal || []).filter((c) => !c.tip && (wantF === null || c.f === wantF)).sort((a, b) => a.X[2] - b.X[2]);
       const pick = ideal[0] || (sc.ideal || []).filter((c) => !c.tip).sort((a, b) => a.X[2] - b.X[2])[0];
-      if (pick && pick.X) return { horo: true, X: pick.X.slice(), sense: 1, len: 1 };
+      if (pick && pick.X) return { horo: true, X: pick.X.slice(), sense: 1, len: horoPeriod(m, pick.X) };
       if (uhp) return { horo: true, X: [Math.sin(uhpAngle), Math.cos(uhpAngle), 1], sense: 1, len: 0 };
       return null;
     }
@@ -1562,17 +1678,15 @@ export function createPlayController(deps) {
     }
 
     if (parsed.kind === 'handle') {
-      const { base } = getTcBase(m);
       const item = parsed.param !== null ? meta.handles[parsed.param] : meta.handles[0];
-      if (base && item?.M) {
-        const P = picToDomMatrix(m, base);
-        const Mpic = P ? toPicIso(m, P, item.M) : null;
-        const what = Mpic ? describeIso(m.kind, Mpic) : null;
-        if (what && what.type === 'slide') {
-          if (m.kind === 'H') return { ...frameOfLine(what.axis), len: what.length || 0 };
-          if (m.kind === 'E') return { t: what.axis.dir.slice(), len: what.length || 0 };
-        }
-      }
+      const sl = resolveSlideLine(m, item);
+      if (sl) return sl;
+    }
+
+    if (parsed.kind === 'slide' || parsed.kind === 'trans') {
+      const item = parsed.param !== null ? meta.slides[parsed.param] : meta.slides[0];
+      const sl = resolveSlideLine(m, item);
+      if (sl) return sl;
     }
 
     if (parsed.kind === 'glide') {
@@ -1583,11 +1697,12 @@ export function createPlayController(deps) {
         const Mpic = P ? toPicIso(m, P, item.M) : null;
         const what = Mpic ? describeIso(m.kind, Mpic) : null;
         if (what && what.type === 'glide') {
-          if (m.kind === 'H') return { ...frameOfLine(what.axis), len: 2 * (what.length || 0) };
+          const stepLen = what.length || 0;
+          if (m.kind === 'H') return { ...frameOfLine(what.axis), len: 2 * stepLen, genLen: stepLen };
           if (m.kind === 'E') {
             const t = what.axis.dir;
             const match = !deps.isRosette(m) && !deps.isFrieze(m) ? pickDir(pathDirs(), ((Math.atan2(t[1], t[0]) * 180) / Math.PI + 360) % 360) : null;
-            return { t: [t[0], t[1]], len: match && match.off < 2 ? match.len : 2 * (what.length || 0) };
+            return { t: [t[0], t[1]], len: match && match.off < 2 ? match.len : 2 * stepLen, genLen: stepLen };
           }
         }
       }
@@ -1601,9 +1716,9 @@ export function createPlayController(deps) {
             const c = W.classes[l.k];
             if (!c || !c.glide || !l.n || reach[l.k] > UPRIGHT.DEEP) continue;
             const d = Math.abs(l.n[2]), len = 2 * c.len;
-            if (!best || d < best.d - 1e-6 || (d < best.d + 1e-6 && len < best.len)) best = { d, len, n: l.n };
+            if (!best || d < best.d - 1e-6 || (d < best.d + 1e-6 && len < best.len)) best = { d, len, genLen: c.len, n: l.n };
           }
-          if (best) return { ...frameOfLine(best.n), len: best.len };
+          if (best) return { ...frameOfLine(best.n), len: best.len, genLen: best.genLen };
         }
       } else if (m.kind === 'E') {
         const sc = scene(m, 4, { cache: false });
@@ -1616,7 +1731,8 @@ export function createPlayController(deps) {
         }
         if (best) {
           const h = Math.hypot(best.t[0], best.t[1]) || 1;
-          return { t: [best.t[0] / h, best.t[1] / h], len: baseLine?.len || 0 };
+          const len = baseLine?.len || 0;
+          return { t: [best.t[0] / h, best.t[1] / h], len, genLen: best.step || (len > 0 ? len / 2 : 0) };
         }
       }
     }
@@ -1687,7 +1803,7 @@ export function createPlayController(deps) {
     if (q) {
       if (!q.customV) {
         if (seen()) q.v = goSpeed(q);
-        else if (Math.abs(prevRate) > 0 && q.v > 0) q.v = q.v * (Math.abs(next.rate) / Math.abs(prevRate));
+        else if (Math.abs(exactRate(prevRate)) > 0 && q.v > 0) q.v = q.v * (Math.abs(exactRate(next.rate)) / Math.abs(exactRate(prevRate)));
       }
       const m = deps.page.view.m;
       if (m && m.kind === 'H' && q.F && q.len > 0 && !q.lead && !q.blend && !q.resync && !aimed) {
@@ -2144,6 +2260,7 @@ export function createPlayController(deps) {
           F: (prevPlay.lead?.prev || prevPlay.F).slice(),
           Fi: inv(prevPlay.lead?.prev || prevPlay.F),
           len: prevPlay.len || 0,
+          genLen: prevPlay.genLen || 0,
           lockKind: prevPlay.lockKind || null,
         };
       } else {
@@ -2769,6 +2886,7 @@ export function createPlayController(deps) {
         F: lastStoppedLine.F.slice(),
         Fi: lastStoppedLine.Fi.slice(),
         len: lastStoppedLine.len,
+        genLen: lastStoppedLine.genLen || 0,
         lockKind: lastStoppedLine.lockKind || null,
       };
     }
@@ -2803,6 +2921,7 @@ export function createPlayController(deps) {
       orbitAt: line.orbitAt ? line.orbitAt.slice() : null,
       sense: line.sense || 1,
       len: line.len,
+      genLen: line.genLen > 0 ? line.genLen : 0,
       lockKind: line.lockKind || null,
       anchor: null,
       done: 0,
@@ -3076,7 +3195,7 @@ export function createPlayController(deps) {
             q.F = line.F; q.Fi = line.Fi; q.t = line.t; q.axis = line.axis; q.spin = !!line.spin; q.pan = !!line.pan;
             q.horo = !!line.horo; q.X = line.X ? line.X.slice() : null;
             q.orbit = !!line.orbit; q.p = line.p ? line.p.slice() : null; q.orbitAt = line.orbitAt ? line.orbitAt.slice() : null;
-            q.sense = line.sense || 1; q.len = line.len; q.lockKind = line.lockKind || null; q.anchor = null; q.plan = null;
+            q.sense = line.sense || 1; q.len = line.len; q.genLen = line.genLen > 0 ? line.genLen : 0; q.lockKind = line.lockKind || null; q.anchor = null; q.plan = null;
             if (!q.customV) q.v = goSpeed(q);
             q.dirDeg = computePlayDirDeg(q, m.kind);
             if (m.kind === 'E' || m.kind === 'S') {
@@ -3238,7 +3357,7 @@ export function createPlayController(deps) {
             if (freshLine && (freshLine.F || freshLine.horo || freshLine.orbit)) {
               q.F = freshLine.F; q.Fi = freshLine.Fi; q.horo = !!freshLine.horo; q.X = freshLine.X || null;
               q.orbit = !!freshLine.orbit; q.p = freshLine.p || null; q.sense = freshLine.sense || 1;
-              q.len = freshLine.len; q.lockKind = freshLine.lockKind || null; q.anchor = null; q.lap = null; q.plan = null;
+              q.len = freshLine.len; q.genLen = freshLine.genLen > 0 ? freshLine.genLen : 0; q.lockKind = freshLine.lockKind || null; q.anchor = null; q.lap = null; q.plan = null;
               if (playStep(q, by * 0.5)) { recovered = true; lapFrom(q); }
             }
           }

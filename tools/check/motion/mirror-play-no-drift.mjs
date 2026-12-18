@@ -70,7 +70,7 @@ section('n-1217-120755-1: Mirror Play stays locked on Mirror A and hyperbolic mi
   // Case 1: Exact user URL (*642 dir=mirror.0 paused Jets at rate=4)
   const r1 = await measureMirrorPlay(
     'k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.5707963268_1.2909961846_0&rate=4&dir=mirror.0&play=1&paused=1',
-    3,
+    4,
   );
   const d1 = JSON.stringify({
     kind0: r1.p0?.kind, len0: r1.p0?.len, lapsEnd: r1.pEnd?.laps, doneEnd: r1.pEnd?.done,

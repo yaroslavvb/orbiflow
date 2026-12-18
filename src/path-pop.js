@@ -91,14 +91,14 @@ export function createPathPop(deps) {
   };
 
   const activeWayOf = (p) => {
-    if (!ways.length) return null;
-    if (p.dir === null) return ways.find((w) => w.id === null) || null;
-    const match = ways.find((w) => w.id === p.dir);
+    if (!ways.length || p.dir === null) return p.dir === null ? (ways.find((w) => w.id === null) || null) : null;
+    const dirId = typeof p.dir === 'string' && p.dir.startsWith('trans') ? 'slide' + p.dir.slice(5) : p.dir;
+    const match = ways.find((w) => w.id === dirId);
     if (match) return match;
-    if (typeof p.dir === 'string') {
-      const numbered = ways.find((w) => w.id === p.dir + '.0');
+    if (typeof dirId === 'string') {
+      const numbered = ways.find((w) => w.id === dirId + '.0');
       if (numbered) return numbered;
-      if (p.dir.startsWith('orbit.')) return ways.find((w) => w.id === 'orbit') || null;
+      if (dirId.startsWith('orbit.')) return ways.find((w) => w.id === 'orbit') || null;
     }
     return null;
   };
@@ -246,7 +246,7 @@ export function createPathPop(deps) {
       if (rateOfSlider(rate.value) !== Math.abs(p.rate)) rate.value = String(sliderOfRate(p.rate));
       rate.disabled = !can.rate;
       const absRate = Math.abs(p.rate);
-      rateOut.textContent = '×' + absRate;
+      rateOut.textContent = absRate === 0.33 ? '×⅓' : '×' + absRate;
       for (const b of detentBtns) {
         b.disabled = !can.rate;
         b.setAttribute('aria-pressed', String(absRate === Number(b.dataset.rate)));

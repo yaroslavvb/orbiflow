@@ -12,6 +12,7 @@ import { projectSphereCompat } from '../src/sphere-draw.js';
 import { euclidSubtype, euclidChartsFor, euclidChartGeom, projectEuclid, defaultRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
 import { flatFit, modelOfEuclid, rosetteWhole, ROSETTE_WHOLE, ROSETTE_VIEW } from '../src/euclidean.js';
 import { createPlayController, PLAY } from '../src/play-controller.js';
+import { TC_PERIOD } from '../src/tc-store.js';
 import { apply, mul, tx, ORIGIN } from '../src/hyp.js';
 import { rodrigues, apply3 } from '../src/gl-math.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
@@ -253,4 +254,69 @@ test('n-1214-204449: refreshSpeed and setPath while pattern is hidden do not cor
   rig.ctrl.sightChanged();
   assert.ok(Math.abs(rig.ctrl.getPlay().v / vFull - 4) < 1e-9, 'rate change while hidden scales cleanly');
   rig.ctrl.stopPlay();
+});
+
+test('n-1216-123314 / n-1216-135102 / n-1217-123109: named generators traverse 1 generator period per TC_PERIOD, decouple from zoom, and honor exact 1/2 & 1/3 paces', () => {
+  const cases = [
+    ['*642', 'disc', 'orbit.6', (2 * Math.PI) / 6],
+    ['*642', 'klein', 'orbit.6', (2 * Math.PI) / 6],
+    ['*642', 'disc', 'mirror.0', Math.acosh(5)],
+    ['*2223', 'disc', 'slide', Math.acosh(2)],
+    ['*2223', 'disc', 'mirror.1', Math.acosh(2)],
+    ['2223', 'disc', 'slide.0', null],
+    ['2223', 'disc', 'orbit.3', (2 * Math.PI) / 3],
+    ['23*', 'disc', 'glide', null],
+    ['23i', 'disc', 'horo', 1],
+    ['oo', 'disc', 'handle.0', null],
+    ['22f', 'disc', 'cut', 2.4],
+    ['442', 'plane', 'orbit.4.0', (2 * Math.PI) / 4],
+    ['442', 'riemann', 'orbit.4.0', (2 * Math.PI) / 4],
+    ['4*2', 'plane', 'glide.0', 4],
+    ['**', 'plane', 'slide', 2],
+    ['6.', 'plane', 'ccw', (2 * Math.PI) / 6],
+    ['2*i', 'ring', 'cw', 2],
+    ['*532', 'globe', 'orbit.5', (2 * Math.PI) / 5],
+    ['*532', 'globe', 'spin', 2 * Math.PI],
+  ];
+
+  for (const [sig, chart, dir, expectedGenLen] of cases) {
+    const rig = makePaceRig(sig, chart, { W: 1280, H: 860, zoom: 1 });
+    assert.equal(rig.ctrl.setPath({ rate: 1, dir }, true), true, `${sig} ${chart} ${dir}: setPath`);
+    assert.equal(rig.ctrl.goOn(true), true, `${sig} ${chart} ${dir}: goOn`);
+    const q1 = rig.ctrl.getPlay();
+    const genLen = q1.genLen > 0 ? q1.genLen : q1.len;
+    assert.ok(genLen > 0, `${sig} ${chart} ${dir}: positive generator period (${genLen})`);
+    if (expectedGenLen !== null) {
+      assert.ok(Math.abs(genLen - expectedGenLen) < 1e-6, `${sig} ${chart} ${dir}: genLen=${genLen} expected ${expectedGenLen}`);
+    }
+    const v1 = q1.v;
+    assert.ok(Math.abs(v1 - genLen / TC_PERIOD) < 1e-12, `${sig} ${chart} ${dir}: 1x traverses 1 generator in TC_PERIOD=${TC_PERIOD}s`);
+
+    // Zooming to 3.24x and 8x must NOT alter generator Play speed (n-1217-123109).
+    for (const z of [3.24, 8]) {
+      rig.setZoom(z);
+      rig.ctrl.refreshSpeed();
+      rig.ctrl.stepPlay(1016, 16.67);
+      const vz = rig.ctrl.getPlay().v;
+      assert.ok(Math.abs(vz - v1) < 1e-12, `${sig} ${chart} ${dir} z=${z}: speed stayed ${vz} (expected ${v1})`);
+    }
+
+    // 1/2 (0.5) and 1/3 (0.33 -> exact 1/3) detents traverse exact half & third generator per TC_PERIOD.
+    rig.ctrl.setPath({ rate: 0.5, dir }, true);
+    assert.ok(Math.abs(rig.ctrl.getPlay().v * (2 * TC_PERIOD) - genLen) < 1e-12, `${sig} ${dir} rate=0.5: 2 periods = 1 generator`);
+    rig.ctrl.setPath({ rate: 0.33, dir }, true);
+    assert.ok(Math.abs(rig.ctrl.getPlay().v * (3 * TC_PERIOD) - genLen) < 1e-12, `${sig} ${dir} rate=0.33: 3 periods = 1 generator`);
+    rig.ctrl.stopPlay();
+  }
+
+  // Numeric dial dir=<deg> remains screen-pixel normalized (PLAY.PX_PER_SEC) and scales with zoom.
+  const wall = makePaceRig('333', 'plane', { W: 1280, H: 860, zoom: 1 });
+  wall.ctrl.goOn(true);
+  const vAuto = wall.ctrl.getPlay().v;
+  wall.ctrl.setPath({ rate: 1, dir: 0 }, true);
+  assert.ok(Math.abs(wall.ctrl.getPlay().v - vAuto) < 1e-12, 'numeric dial dir=0 keeps screen-pixel pace');
+  wall.setZoom(2);
+  wall.ctrl.refreshSpeed();
+  assert.ok(Math.abs(wall.ctrl.getPlay().v / vAuto - 0.5) < 1e-9, 'numeric dial dir=0 scales with zoom');
+  wall.ctrl.stopPlay();
 });
