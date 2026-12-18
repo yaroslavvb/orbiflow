@@ -1228,7 +1228,8 @@ export function scene(model, R, opts = null) {
         if (uhpCull.band) {
           // (the same reaches, as the band counts them: along its line by the tanh of how far the picture goes, and every
           // slack less by its cosh)
-          const X = Math.max(vp.cx, vp.W - vp.cx) / S + padPx / S, T = Math.tanh(X), ch = Math.cosh(X);
+          const alongHalf = vp.xHalf > 0 ? vp.xHalf : Math.max(vp.cx, vp.W - vp.cx) / S;
+          const X = alongHalf + padPx / S, T = Math.tanh(X), ch = Math.cosh(X);
           uXMin = -T; uXMax = T;
           tileFrustum = { band: true, xHalf: X, slack: Math.asinh(uTileSh), maxDen: uTileMaxDen, coreZ: uTileCoreZ };
           uFeatSh /= ch; uTileSh /= ch; uSegSh /= ch;

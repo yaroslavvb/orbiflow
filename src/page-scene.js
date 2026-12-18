@@ -365,7 +365,7 @@ export function createSceneHelper(deps) {
           cosA: band ? 1 : G.cosA,
           sinA: band ? 0 : G.sinA,
           maxDen: Math.max(10, (G.S * er) / (marksOnly ? 8.0 : (moving ? 2.5 : 1.0))),
-          uMax: G.W / (2 * G.S) + er * 0.65 + 1.5,
+          uMax: (band && G.upright ? G.H : G.W) / (2 * G.S) + er * 0.65 + 1.5,
           // (how far a band goes from the place its copy is told by, for the walk until the pane has measured it)
           reach: Math.max(reach, fromFrame),
           ...(marksOnly ? { marksOnly: true, apart: !!marksAlone } : null),

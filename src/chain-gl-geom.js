@@ -395,7 +395,9 @@ export function fillPlaneTapMats(out, jitStep, X, tau0, tau1, taps, off, scalePx
  * near its two edges. (The band is the half-plane whose point at infinity is its right end, through a logarithm: chart.js.)
  */
 export function bandMaxTravelPx(G, gW, gH, X, open) {
-  const m = uhpMob4(X, open, 0, 1), xh = gW / (2 * G.S), yh = Math.min(Math.PI / 2 - 4 / G.S, gH / (2 * G.S));
+  const m = uhpMob4(X, open, 0, 1);
+  const along = G.upright ? gH : gW, cross = G.upright ? gW : gH;
+  const xh = along / (2 * G.S), yh = Math.min(Math.PI / 2 - 4 / G.S, cross / (2 * G.S));
   let best = 0;
   for (const fx of [-0.96, -0.5, 0, 0.5, 0.96]) {
     for (const fy of [-0.9, -0.45, 0, 0.45, 0.9]) {

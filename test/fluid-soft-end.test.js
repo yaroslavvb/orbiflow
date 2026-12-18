@@ -357,9 +357,10 @@ test('band Play combines short horizontal reads only and uses soft weights on a 
     try {
       resetFlags();
       f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
+      const spanPx = Math.min(W, H);
       const draw = (px, angle = 0) => {
         draws.length = 0;
-        const M = boost(px * Math.PI / H, angle);
+        const M = boost(px * Math.PI / spanPx, angle);
         assert.ok(f.render({ W, H, dpr: 2, chart: 'band', picToDom: { kind: 'H', M: I3, flip: false },
           before: { kind: 'H', M, flip: false }, open: 2, exposed: 1, taps: 8, shutter: 2 }));
         const ft = f.stats().flowTaps;

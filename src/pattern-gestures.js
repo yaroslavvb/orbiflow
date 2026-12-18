@@ -302,7 +302,7 @@ export function attachPatternGestures(
   // the last place short of them.
   const onBand = () => D.kind === 'H' && D.chart === 'band';
   const BAND_EDGE = 1.5;
-  const bandAt = (x, y) => { const G = geom(); return [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
+  const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
   /** Where the middle's point comes to that goes sx along the strip and sy up, in the plane's own unit. */
   const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
   /** How much faster the middle goes up and down than a hand at the height y does that carries the pattern. */
@@ -1291,7 +1291,7 @@ export function attachPatternGestures(
       const rolls = (mouse || ctrlMouse) && (D.kind === 'S' && D.sphereChart !== 'peirce');
       const freeAnchor = !rolls && (D.kind === 'E' || D.kind === 'H');
       const [ax, ay] = (mouse || ctrlMouse) && onBand()
-        ? [bx, getCy()]
+        ? (geom().upright ? [getCx(), by] : [bx, getCy()])
         : (freeAnchor || (!rolls && D.toPoint(bx, by))) ? [bx, D.lockY ? getCy() : by] : [getCx(), getCy()];
       if (mouse || ctrlMouse) {
         gest.turn = 0;
@@ -1529,19 +1529,21 @@ export function attachPatternGestures(
       return onPan([0, 1], [sx, Math.exp(sy)], false, true, source) !== false;
     }
     if (chart === 'band') {
+      const upright = !!G.upright;
       if (hasAnchor) {
         const S = G.S || G.originScale || 1;
-        const v = (cy - ay) / S;
+        const v = upright ? (cx - ax) / S : (cy - ay) / S;
         if (Math.abs(v) < 1.5708 - 0.004) {
-          const u = (ax - cx) / S;
+          const u = upright ? (cy - ay) / S : (ax - cx) / S;
+          const du = upright ? sy : sx, dv = upright ? -sx : sy;
           let y0 = Math.max(-BAND_EDGE, Math.min(BAND_EDGE, v));
-          if (y0 + sy > BAND_EDGE) y0 = Math.max(-BAND_EDGE, BAND_EDGE - sy);
-          else if (y0 + sy < -BAND_EDGE) y0 = Math.min(BAND_EDGE, -BAND_EDGE - sy);
-          const y1 = Math.max(-BAND_EDGE, Math.min(BAND_EDGE, y0 + sy));
-          return onPan([u, y0], [u + sx, y1], false, true, source) !== false;
+          if (y0 + dv > BAND_EDGE) y0 = Math.max(-BAND_EDGE, BAND_EDGE - dv);
+          else if (y0 + dv < -BAND_EDGE) y0 = Math.min(BAND_EDGE, -BAND_EDGE - dv);
+          const y1 = Math.max(-BAND_EDGE, Math.min(BAND_EDGE, y0 + dv));
+          return onPan([u, y0], [u + du, y1], false, true, source) !== false;
         }
       }
-      return onPan([0, 0], bandStep(sx, sy), false, true, source) !== false;
+      return onPan([0, 0], upright ? bandStep(sy, -sx) : bandStep(sx, sy), false, true, source) !== false;
     }
     if (hasAnchor) {
       const Rpx = G.Rpx || getRpx() || 1;
@@ -1912,7 +1914,7 @@ export function attachPatternGestures(
     }
     const G = geom();
     if (D.chart === 'uhp') { onPan([0, 1], [dx / G.S, Math.exp(-dy / G.S)], true, true); return; }
-    if (onBand()) { onPan([0, 0], bandStep(dx / G.S, -dy / G.S), true, true); return; }
+    if (onBand()) { onPan([0, 0], G.upright ? bandStep(-dy / G.S, -dx / G.S) : bandStep(dx / G.S, -dy / G.S), true, true); return; }
     const k = (D.chart === 'klein' ? 1 : 2) / G.Rpx;
     let sx = dx * k, sy = -dy * k;
     const sd = Math.hypot(sx, sy);

@@ -145,11 +145,21 @@ export function cullHypBall(frame, entry, T, minScale, pad = 0) {
     const c = 1 / Math.sqrt(1 + p0y * p0y), k0 = G.S * c;
     if (k0 * entry.maxScaleMul <= minScale) return -1;
     if (hasBox) {
-      const sx0 = G.cx + G.S * Math.asinh(p0x * c), rx = G.S * Math.asinh(entry.sinhMaxR * c) + pad;
-      if (sx0 + rx < 0 || sx0 - rx > W) return -1;
-      if (G.yTop < 0 || G.y0 > H) {
-        const d0 = Math.asinh(p0y), r = Math.asinh(entry.sinhMaxR);
-        if (G.cy - G.S * Math.atan(Math.sinh(d0 - r)) + pad < 0 || G.cy - G.S * Math.atan(Math.sinh(d0 + r)) - pad > H) return -1;
+      const bx0 = Math.asinh(p0x * c), rAlong = G.S * Math.asinh(entry.sinhMaxR * c) + pad;
+      if (G.upright) {
+        const sy0 = G.cy - G.S * bx0;
+        if (sy0 + rAlong < 0 || sy0 - rAlong > H) return -1;
+        if (G.xLeft < 0 || G.xRight > W) {
+          const d0 = Math.asinh(p0y), r = Math.asinh(entry.sinhMaxR);
+          if (G.cx - G.S * Math.atan(Math.sinh(d0 - r)) + pad < 0 || G.cx - G.S * Math.atan(Math.sinh(d0 + r)) - pad > W) return -1;
+        }
+      } else {
+        const sx0 = G.cx + G.S * bx0;
+        if (sx0 + rAlong < 0 || sx0 - rAlong > W) return -1;
+        if (G.yTop < 0 || G.y0 > H) {
+          const d0 = Math.asinh(p0y), r = Math.asinh(entry.sinhMaxR);
+          if (G.cy - G.S * Math.atan(Math.sinh(d0 - r)) + pad < 0 || G.cy - G.S * Math.atan(Math.sinh(d0 + r)) - pad > H) return -1;
+        }
       }
     }
     return k0;
@@ -207,8 +217,9 @@ function projectPointCulled(ctx, frame, p, euMargin, hypMargin, out) {
     projectInto(G, p, out);
   }
   if (useCull && Number.isFinite(W) && W > 0 && Number.isFinite(H) && H > 0) {
-    const yMax = isUhp || isBand ? G.y0 : H;
-    if (out[0] < -hypMargin || out[0] > W + hypMargin || out[1] < -hypMargin || out[1] > yMax + hypMargin) return false;
+    const xMin = isBand && G.upright ? G.xLeft : 0, xMax = isBand && G.upright ? G.xRight : W;
+    const yMin = isBand && !G.upright ? G.yTop : 0, yMax = isUhp || (isBand && !G.upright) ? G.y0 : H;
+    if (out[0] < xMin - hypMargin || out[0] > xMax + hypMargin || out[1] < yMin - hypMargin || out[1] > yMax + hypMargin) return false;
   }
   return true;
 }
@@ -1478,14 +1489,20 @@ function drawLinesAndIdealLayer(ctx, frame) {
     const inkItems = [], cuspArrows = [];
     for (let i = 0; i < ideal.length; i++) {
       const c = ideal[i], pt = projectIdeal(G, c.X);
-      if (pt.atInf || pt.rad < 2.5 || (useCull && (pt.x < -32 || pt.x > W + 32 || pt.y < (isBand ? G.yTop - 32 : -32) || pt.y > (isUhp || isBand ? G.y0 : H) + 32))) continue;
+      if (pt.atInf || pt.rad < 2.5) continue;
+      if (useCull) {
+        const x0 = isBand && G.upright ? G.xLeft : 0, x1 = isBand && G.upright ? G.xRight : W;
+        const y0 = isBand ? G.yTop : 0, y1 = isUhp || isBand ? G.y0 : H;
+        if (pt.x < x0 - 32 || pt.x > x1 + 32 || pt.y < y0 - 32 || pt.y > y1 + 32) continue;
+      }
       const on = selC.has(c.f);
       if (on) hiCount++;
       inkItems.push(pt.x, pt.y, Math.max(1.3, Math.min(3.6, 0.2 * pt.rad)), on ? 1 : 0);
       if (!frame.marksOff && pt.rad >= 5) {
         let ix = 0, iy = -1;
         if (isBand) {
-          iy = pt.up;
+          if (G.upright) { ix = pt.up; iy = 0; }
+          else iy = pt.up;
         } else if (!isUhp) {
           const dx = G.cx - pt.x, dy = G.cy - pt.y, d = Math.hypot(dx, dy);
           if (d > 1e-3) { ix = dx / d; iy = dy / d; }
@@ -1554,7 +1571,7 @@ function drawConesLayer(ctx, frame) {
     }
     return [nn, isEuclid
       ? markAngle(false, c.T, c.corner ? null : frames && frames[c.f], c.p)
-      : markAngleChart(G.chart, G.uhpAngle, c.T, c.corner ? null : frames && frames[c.f], c.p)];
+      : markAngleChart(G.chart, G.uhpAngle, c.T, c.corner ? null : frames && frames[c.f], c.p, !!G.upright)];
   };
   const projectCone = (p) => {
     if (isEuclidRing && euclidGeom) {

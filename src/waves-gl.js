@@ -167,7 +167,7 @@ vec3 screenToQPic(vec2 pos) {
   }
   if (uChart == 4) {
     // (the band, chart.js: x along its middle line, y = atan(sinh d) across)
-    vec2 b = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uUhp.y;
+    vec2 b = (uSize.y > uSize.x ? vec2(uCenter.y - pos.y, uCenter.x - pos.x) : vec2(pos.x - uCenter.x, uCenter.y - pos.y)) / uUhp.y;
     b.y = clamp(b.y, -1.5688, 1.5688);
     return vec3(sinh(b.x), sin(b.y), cosh(b.x)) / cos(b.y);
   }
@@ -224,7 +224,8 @@ int worstWall(vec3 q) {
   ) + SRGB_GLSL + `
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
-  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? abs(pos.y - uCenter.y) - (uUhp.x - uCenter.y) : (length(pos - uCenter) - uRpx);
+  float bandOff = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y));
+  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : (length(pos - uCenter) - uRpx);
   float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (cov <= 0.002) discard;
   bool isDiscRim = uChart == 0 || uChart == 2;
@@ -234,7 +235,7 @@ void main() {
   if (uChart == 1) {
     upp = 1.0 / (max(0.5, uUhp.x - pos.y) * uDpr);
   } else if (uChart == 4) {
-    upp = 1.0 / (max(0.5, uUhp.y * cos(min(1.5707, abs(pos.y - uCenter.y) / uUhp.y))) * uDpr);
+    upp = 1.0 / (max(0.5, uUhp.y * cos(min(1.5707, bandOff / uUhp.y))) * uDpr);
   } else {
     vec2 z = (pos - uCenter) / uRpx;
     float left = max(5e-4, 1.0 - dot(z, z));
@@ -553,7 +554,8 @@ ${HYP_SCREEN_TO_Q_GLSL}`,
       if (uy <= 0.002) ok = 0.0;
       posAt = vec2(uCenter.x + ux * uUhp.y, uUhp.x - uy * uUhp.y);
     } else if (uChart == 4) {
-      posAt = uCenter + vec2(asinh(qt.x * inversesqrt(1.0 + qt.y * qt.y)), -atan(qt.y)) * uUhp.y;
+      vec2 b = vec2(asinh(qt.x * inversesqrt(1.0 + qt.y * qt.y)), atan(qt.y)) * uUhp.y;
+      posAt = uCenter + (uSize.y > uSize.x ? vec2(-b.y, -b.x) : vec2(b.x, -b.y));
     } else if (uChart == 2) {
       vec2 k = qt.xy / max(1.0, qt.z);
       if (dot(k, k) >= 0.999) ok = 0.0;

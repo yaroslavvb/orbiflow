@@ -33,10 +33,13 @@ export const RIM_INK = Object.freeze({ dark: '#5d6b68', light: '#7d8a87' });
  * kept rim of the hyperbolic plane is written out still: test/pane-tape.test.js spoils that text to prove its tape;
  * sphere-gl.js lays the globe's rim with the same ink in GL.)
  */
-export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, W = 0, isBand = false, yTop = 0) {
+export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, W = 0, isBand = false, yTop = 0, bandUpright = false, xLeft = 0, xRight = 0, H = 0) {
   ctx.beginPath();
   if (isUhp) { ctx.moveTo(0, y0); ctx.lineTo(W, y0); }
-  else if (isBand) { ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.moveTo(0, yTop); ctx.lineTo(W, yTop); }
+  else if (isBand) {
+    if (bandUpright) { ctx.moveTo(xLeft, 0); ctx.lineTo(xLeft, H); ctx.moveTo(xRight, 0); ctx.lineTo(xRight, H); }
+    else { ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.moveTo(0, yTop); ctx.lineTo(W, yTop); }
+  }
   else ctx.arc(cx, cy, Rpx, 0, TAU);
   ctx.lineWidth = width; ctx.strokeStyle = dark ? RIM_INK.dark : RIM_INK.light; ctx.stroke();
 }
@@ -383,7 +386,7 @@ export function computeMarkStatsFromArgs(a) {
     const rr = rRes.r;
     const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN;
     if (!marked(ord) || rr < MARK_SHAPE_MIN || (!c.T && !ring)) { out.dots++; continue; }
-    const ang = ring ? 0 : (hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p));
+    const ang = ring ? 0 : (hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright)) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p));
     recordMarkStat(out, ord, px, py, rr, ang, c.corner);
   }
   return out;
@@ -1348,7 +1351,7 @@ export function createDiscPaint2D() {
     const putMark = (target, c, r, x, y) => {
       const n = ords ? ords[c.f] : 0;
       if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; target.moveTo(x + r, y); target.arc(x, y, r, 0, TAU); return; }
-      const ang = hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p);
+      const ang = hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright)) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p);
       recordMarkStat(markStats, n, x, y, r, ang, c.corner);
       markShape(target, n, x, y, r, ang);
     };
@@ -1893,7 +1896,7 @@ export function createDiscPaint2D() {
   // pattern moves; when the pattern rests the names are picked anew, as a fresh page shows them (see `tags` in
   // disc.js): a name whose copy is still the one stays as it is, another comes up where it belongs, the old one goes.
   function paintNames(ctx, p, funnelArt, ideal) {
-    const { o, G, W, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isDisc, dark, ink, over, fastLod, sc, n, byF, selC, tags } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isDisc, dark, ink, over, fastLod, sc, n, byF, selC, tags } = p;
     if (!o.names) return;
     const textWidth = (t) => { let w = textWidths.get(t); if (w === undefined) { w = ctx.measureText(t).width; textWidths.set(t, w); } return w; };
     const ords = o.orders || null;
@@ -1974,7 +1977,7 @@ export function createDiscPaint2D() {
         if (!vp) continue;
         projectPt2D(G, vp, hyp, isDisc, cx, cy, Rpx, scaleE, _proj);
         const px = _proj[0], py = _proj[1], k = _proj[2];
-        if ((isUhp || isBand) && (px < -20 || px > W + 20 || py < (isBand ? G.yTop + 8 : 8) || py > G.y0 - 4)) continue;
+        if ((isUhp || isBand) && (px < (isBand && G.upright ? G.xLeft + 8 : -20) || px > (isBand && G.upright ? G.xRight - 8 : W + 20) || py < (isBand && !G.upright ? G.yTop + 8 : 8) || py > (isBand && G.upright ? H - 8 : G.y0 - 4))) continue;
         const ringOff = ords && isRingOrder(ords[t.f]) ? 22 : (over ? 19 : 13);
         put(t, px, py - ringOff, ramp((k - k0) / (0.3 * k0)));
       } else if (t.kind === 'x') {
@@ -1985,6 +1988,10 @@ export function createDiscPaint2D() {
           if (pt.atInf) {
             const ly = Math.max(24, Math.min(G.y0 - 22, pt.y - 24));
             put(t, G.cx, ly, pt.y >= 12 && pt.y <= G.y0 - 8 ? 1 : 0);
+          } else if (isBand && G.upright) {
+            if (pt.y >= -pt.rad && pt.y <= H + pt.rad) {
+              put(t, pt.up > 0 ? G.xLeft + pt.rad : G.xRight - pt.rad, pt.y, ramp((pt.rad - 15) / 5));
+            }
           } else if (pt.x >= -pt.rad && pt.x <= W + pt.rad) {
             put(t, pt.x, isBand && pt.up > 0 ? G.yTop + pt.rad : G.y0 - pt.rad, ramp((pt.rad - 15) / 5));
           }
@@ -2005,7 +2012,7 @@ export function createDiscPaint2D() {
         _projV[2] = c.p0[2] * Math.cosh(d) - c.n[2] * Math.sinh(d);
         projectInto(G, _projV, _proj);
         const fx = _proj[0], fy = _proj[1];
-        if ((isUhp || isBand) && (fx < 10 || fx > W - 10 || fy < (isBand ? G.yTop + 10 : 14) || fy > G.y0 - 10)) continue;
+        if ((isUhp || isBand) && (fx < (isBand && G.upright ? G.xLeft + 10 : 10) || fx > (isBand && G.upright ? G.xRight - 10 : W - 10) || fy < (isBand && !G.upright ? G.yTop + 10 : 14) || fy > (isBand && G.upright ? H - 10 : G.y0 - 10))) continue;
         put(t, fx, fy, 1);
       }
     }
@@ -2013,9 +2020,9 @@ export function createDiscPaint2D() {
   }
 
   function paintRimAndCusps(ctx, p, ideal) {
-    const { o, G, W, cx, cy, Rpx, isUhp, isBand, dark, ink, over, marksOff, selC, glDrewIdeal } = p;
+    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, dark, ink, over, marksOff, selC, glDrewIdeal } = p;
     ctx.restore();
-    if (o.kind === 'H' && !over) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop);
+    if (o.kind === 'H' && !over) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H);
     // (and the cusps themselves: a dot on the rim for each whose horocycle is a few pixels across, in its colour when chosen)
     if ((!glDrewIdeal || (p.isDomainGL && selC.size > 0)) && ideal.length) {
       const selOnly = glDrewIdeal && p.isDomainGL;
@@ -2026,7 +2033,7 @@ export function createDiscPaint2D() {
         if (selOnly && !on) continue;
         const pt = projectIdeal(G, c.X);
         if (pt.atInf || pt.rad < 2.5) continue;
-        if ((isUhp || isBand) && (pt.x < -10 || pt.x > W + 10)) continue;
+        if (isBand && G.upright ? (pt.y < -10 || pt.y > H + 10) : ((isUhp || isBand) && (pt.x < -10 || pt.x > W + 10))) continue;
         const x = pt.x, y = pt.y, r = Math.max(1.3, Math.min(3.6, 0.2 * pt.rad));
         if (marksOff && !on) continue;
         if (on) { cuspHi.moveTo(x + r + 2.6, y); cuspHi.arc(x, y, r + 2.6, 0, TAU); hasCuspHi = true; }
@@ -2034,7 +2041,8 @@ export function createDiscPaint2D() {
         if (!marksOff && !over && pt.rad >= 5) {
           let ix = 0, iy = -1;
           if (isBand) {
-            iy = pt.up;
+            if (G.upright) { ix = pt.up; iy = 0; }
+            else iy = pt.up;
           } else if (!isUhp) {
             const dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy);
             if (d > 1e-3) { ix = dx / d; iy = dy / d; }
@@ -2065,7 +2073,7 @@ export function createDiscPaint2D() {
     const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, ground, isFluid, over, usedGL } = p;
     ctx.save();
     ctx.beginPath();
-    if (o.kind === 'H') { if (isUhp) ctx.rect(0, 0, W, G.y0); else if (isBand) ctx.rect(0, G.yTop, W, G.y0 - G.yTop); else ctx.arc(cx, cy, Rpx, 0, TAU); } else ctx.rect(0, 0, W, H);
+    if (o.kind === 'H') { if (isUhp) ctx.rect(0, 0, W, G.y0); else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); } else ctx.arc(cx, cy, Rpx, 0, TAU); } else ctx.rect(0, 0, W, H);
     if (!over && !usedGL && !isFluid) { ctx.fillStyle = ground; ctx.fill(); }
     ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';

@@ -3363,3 +3363,86 @@ test('n-1214-102640 / n-1214-141410: Safari 52-60ms wheel dispatch stalls, queue
     }
   }
 });
+
+test('n-1217-161937: upright band (443x771) drag, slideBy, and wheel anchor pan vertically along endless axis with zero cross drift', () => {
+  const W = 443, H = 771, S = W / Math.PI, cx = W / 2, cy = H / 2;
+  const G = { chartId: 4, upright: true, W, H, cx, cy, y0: H, yTop: 0, xLeft: 0, xRight: W, S, SBase: S, originScale: S, Rpx: S, cosA: 0, sinA: 1 };
+  const canvas = makeMockCanvas();
+  const pans = [];
+  const zooms = [];
+  const rect = { left: 0, top: 0, width: W, height: H };
+  const D = {
+    kind: 'H',
+    chart: 'band',
+    scaleE: S,
+    lockY: false,
+    toPoint: (x, y) => {
+      const bx = (cy - y) / S, by = (cx - x) / S;
+      if (Math.abs(by) >= Math.PI / 2) return null;
+      return { p: [Math.sinh(bx) / Math.cos(by), Math.tan(by), Math.cosh(bx) / Math.cos(by)] };
+    },
+  };
+  attachPatternGestures(
+    canvas,
+    D,
+    {
+      getRect: () => rect,
+      getWheelRect: () => rect,
+      invalidateRect: () => {},
+      getRpx: () => S,
+      getCx: () => cx,
+      getCy: () => cy,
+      geom: () => G,
+      scaleAt: () => S,
+    },
+    {
+      onTap: () => {},
+      onPan: (from, to) => pans.push({ from: from.slice(), to: to.slice() }),
+      onPanEnd: () => {},
+      onTurn: () => {},
+      onZoom: (factor, x, y) => zooms.push({ factor, x, y }),
+      onMotion: () => {},
+      isWheelZoomKey: () => false,
+      isPainting: () => false,
+    },
+  );
+
+  // Pointer vertical drag & flick from (cx, cy) downward maps to pure -bx shift with zero by drift
+  pans.length = 0;
+  canvas.emit('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: cx, clientY: cy, button: 0, timeStamp: 100, preventDefault() {} });
+  canvas.emit('pointermove', { pointerId: 1, pointerType: 'touch', clientX: cx, clientY: cy + 80, button: 0, timeStamp: 116, preventDefault() {} });
+  D.step(116, 16);
+  canvas.emit('pointerup', { pointerId: 1, pointerType: 'touch', clientX: cx, clientY: cy + 80, button: 0, timeStamp: 132, preventDefault() {} });
+  for (let i = 1; i <= 15 && D.moving(); i++) D.step(132 + i * 16, 16);
+  assert.ok(pans.length >= 1);
+  const totalBxV = pans.reduce((s, p) => s + (p.to[0] - p.from[0]), 0);
+  const totalByV = pans.reduce((s, p) => s + (p.to[1] - p.from[1]), 0);
+  assert.ok(totalBxV < -0.1 && Math.abs(totalByV) < 1e-9, `vertical drag+coast gave dbx=${totalBxV}, dby=${totalByV}`);
+
+  // Pointer horizontal drag across strip width maps to pure -by shift with zero bx drift
+  pans.length = 0;
+  canvas.emit('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: cx, clientY: cy, button: 0, timeStamp: 400, preventDefault() {} });
+  canvas.emit('pointermove', { pointerId: 2, pointerType: 'touch', clientX: cx + 40, clientY: cy, button: 0, timeStamp: 416, preventDefault() {} });
+  D.step(416, 16);
+  canvas.emit('pointerup', { pointerId: 2, pointerType: 'touch', clientX: cx + 40, clientY: cy, button: 0, timeStamp: 432, preventDefault() {} });
+  for (let i = 1; i <= 15 && D.moving(); i++) D.step(432 + i * 16, 16);
+  const totalBxH = pans.reduce((s, p) => s + (p.to[0] - p.from[0]), 0);
+  const totalByH = pans.reduce((s, p) => s + (p.to[1] - p.from[1]), 0);
+  assert.ok(Math.abs(totalBxH) < 1e-9 && totalByH < -0.05, `horizontal drag gave dbx=${totalBxH}, dby=${totalByH}`);
+
+  // Trackpad/mouse wheel pan along vertical axis (deltaY < 0 -> fingers swipe down / screen -y -> -bx) with zero by drift
+  pans.length = 0;
+  canvas.emit('wheel', { clientX: cx, clientY: cy, deltaX: 0, deltaY: -120, deltaMode: 0, timeStamp: 700, preventDefault() {} });
+  for (let i = 1; i <= 15 && D.moving(); i++) D.step(700 + i * 16, 16);
+  assert.ok(pans.length >= 1);
+  const wBx = pans.reduce((s, p) => s + (p.to[0] - p.from[0]), 0);
+  const wBy = pans.reduce((s, p) => s + (p.to[1] - p.from[1]), 0);
+  assert.ok(wBx < -0.1 && Math.abs(wBy) < 1e-9, `vertical wheel pan gave dbx=${wBx}, dby=${wBy}`);
+
+  // Mouse wheel zoom anchors along vertical centerline x = cx, keeping pointer y
+  zooms.length = 0;
+  D.wheel({ clientX: cx + 60, clientY: cy - 120, deltaX: 0, deltaY: -120, deltaMode: 1, timeStamp: 2000, preventDefault() {} });
+  for (let i = 1; i <= 40; i++) D.step(2000 + i * 16, 16);
+  assert.ok(zooms.length >= 1);
+  for (const z of zooms) assert.ok(Math.abs(z.x - cx) < 1e-9 && Math.abs(z.y - (cy - 120)) < 1e-9);
+});

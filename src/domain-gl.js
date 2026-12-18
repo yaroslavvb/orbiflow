@@ -191,11 +191,15 @@ void screenToQPicWithDeriv(
   if (chart == 4) {
     // (the band: x along its middle line, y = atan(sinh d) across; the place is (sinh x, sin y, cosh x) / cos y)
     float invS = 1.0 / max(1e-4, uhpParam.y);
-    float x = (pos.x - center.x) * invS, y = clamp((center.y - pos.y) * invS, -1.5698, 1.5698);
+    bool upright = uSize.y > uSize.x;
+    float x = (upright ? (center.y - pos.y) : (pos.x - center.x)) * invS;
+    float y = clamp((upright ? (center.x - pos.x) : (center.y - pos.y)) * invS, -1.5698, 1.5698);
     float ic = 1.0 / cos(y), t = sin(y) * ic, ex = exp(x), sx = 0.5 * (ex - 1.0 / ex), cx = 0.5 * (ex + 1.0 / ex);
     qPic = vec3(sx * ic, t, cx * ic);
-    dqDx = vec3(cx * ic, 0.0, sx * ic) * invS;
-    dqDy = vec3(sx * t, ic, cx * t) * (-ic * invS);
+    vec3 dqDal = vec3(cx * ic, 0.0, sx * ic) * invS;
+    vec3 dqDac = vec3(sx * t, ic, cx * t) * (ic * invS);
+    dqDx = upright ? -dqDac : dqDal;
+    dqDy = upright ? -dqDal : -dqDac;
     return;
   }
   float invR = 1.0 / max(1e-4, rpx);
@@ -241,7 +245,8 @@ int worstWall(vec3 q, int wallCount) {
 }
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
-  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? abs(pos.y - uCenter.y) - (uUhp.x - uCenter.y) : (length(pos - uCenter) - uRpx);
+  float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
+  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx);
   float rimCov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (uOpaqueRim > 0.5 && uChart != 1 && uChart != 4) {
     float padRim = 4.0 / max(1.0, uDpr);

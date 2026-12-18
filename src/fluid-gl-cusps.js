@@ -94,9 +94,10 @@ export function updateCuspVisibility(state, domain, G, cx, cy, Rpx, W, H, M, inr
         qPicX = G.cosA * rx + G.sinA * ry;
         qPicY = -G.sinA * rx + G.cosA * ry;
       } else if (chartId === BAND_ID) {
-        const by = (cy - py) / G.S;
+        const bx = G.upright ? (cy - py) / G.S : (px - cx) / G.S;
+        const by = G.upright ? (cx - px) / G.S : (cy - py) / G.S;
         if (!(Math.abs(by) < 1.56)) continue;
-        const p = bandPoint((px - cx) / G.S, by);
+        const p = bandPoint(bx, by);
         qPicX = p[0]; qPicY = p[1]; qPicZ = p[2];
       } else if (chartId === 2) {
         const kx = (px - cx) / Rpx;
@@ -197,8 +198,8 @@ export function updateCuspVisibility(state, domain, G, cx, cy, Rpx, W, H, M, inr
       }
     } else if (chartId === BAND_ID) {
       const b = toBand([pxH, pyH, pzH]);
-      sx = cx + b[0] * G.S;
-      sy = cy - b[1] * G.S;
+      sx = G.upright ? cx - b[1] * G.S : cx + b[0] * G.S;
+      sy = G.upright ? cy - b[0] * G.S : cy - b[1] * G.S;
     } else if (chartId === 2) {
       sx = cx + (pxH / pzH) * Rpx;
       sy = cy - (pyH / pzH) * Rpx;

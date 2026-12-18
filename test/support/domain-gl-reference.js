@@ -62,12 +62,17 @@ export function computeHypSampleAndJacobian(
     dqDx = [dqDu[0] * invS, dqDu[1] * invS, dqDu[2] * invS];
     dqDy = [-dqDv[0] * invS, -dqDv[1] * invS, -dqDv[2] * invS];
   } else if (chartId === BAND_ID) {
-    const invS = 1 / Math.max(1e-4, chartParams.S), x = (pos[0] - cx) * invS, y0 = (cy - pos[1]) * invS;
+    const invS = 1 / Math.max(1e-4, chartParams.S);
+    const upright = !!(chartParams.upright ?? (chartParams.H > chartParams.W));
+    const x = (upright ? (cy - pos[1]) : (pos[0] - cx)) * invS;
+    const y0 = (upright ? (cx - pos[0]) : (cy - pos[1])) * invS;
     if (!(Math.abs(y0) < Math.PI / 2)) insideRim = false;
     const y = Math.max(-1.5698, Math.min(1.5698, y0)), ic = 1 / Math.cos(y), t = Math.tan(y), sx = Math.sinh(x), chx = Math.cosh(x);
     qPic = [sx * ic, t, chx * ic];
-    dqDx = [chx * ic * invS, 0, sx * ic * invS];
-    dqDy = [-sx * t * ic * invS, -ic * ic * invS, -chx * t * ic * invS];
+    const dqDal = [chx * ic * invS, 0, sx * ic * invS];
+    const dqDac = [sx * t * ic * invS, ic * ic * invS, chx * t * ic * invS];
+    dqDx = upright ? [-dqDac[0], -dqDac[1], -dqDac[2]] : dqDal;
+    dqDy = upright ? [-dqDal[0], -dqDal[1], -dqDal[2]] : [-dqDac[0], -dqDac[1], -dqDac[2]];
   } else if (chartId === 2) {
     const invR = 1 / Math.max(1e-4, Rpx);
     let kx = (pos[0] - cx) * invR;

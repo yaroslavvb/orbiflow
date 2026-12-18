@@ -3,7 +3,9 @@
 // surfaces like OF ... Maybe there is a surface uniquely suited for OF, symmetry, so feel free to add it if so".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bandBeyond, bandCurve, bandLineScale, bandMotion, bandPoint, chartGeom, project, projectIdeal, projectInto, scaleMax, toBand, unproject, viewRadius } from '../src/chart.js';
+import { bandBeyond, bandCurve, bandLineScale, bandMotion, bandPoint, bandReachSeen, chartGeom, cornerRadius, markAngleChart, project, projectIdeal, projectInto, scaleMax, toBand, unproject, viewRadius } from '../src/chart.js';
+import { buildFluidDomain } from '../src/fluid-domain.js';
+import { computeHypSampleAndJacobian } from './support/domain-gl-reference.js';
 import { bandDepthOf, bandLineOf, bandLines, bandPlayLine, heldLevel, layLevel, layPart, levelLineIs, nearerWayUp, standOnBand } from '../src/band-line.js';
 import { cutsOf, featuresOf, fence, makeModel, parseSignature, setLen, setTw, shift } from '../src/model.js';
 import { funnelAt, funnelled } from '../src/tree.js';
@@ -225,4 +227,106 @@ test('the band\'s place of a point is its own: how far along the line, and how f
   }
   assert.ok(matDiff(layLevel([0, 1, 0]), I3) < 1e-12);
   assert.ok(Math.abs(inv(ty(0.5))[5] + ty(0.5)[5]) < 1e-12);
+});
+
+test('n-1217-161937: upright band (H > W) rotates 90 deg CCW conformally with det > 0 while landscape/square stay unchanged', () => {
+  const PORTRAIT = [[443, 771], [448, 875], [1024, 1366]];
+  const LANDSCAPE_SQUARE = [[421, 421], [1376, 894], [1705, 1082]];
+
+  for (const [W, H] of LANDSCAPE_SQUARE) {
+    const G = chartGeom('band', W, H, 0, 1);
+    assert.equal(G.upright, false, `${W}x${H} should stay horizontal`);
+    assert.equal(G.SBase, H / Math.PI);
+    assert.ok(Math.abs(G.yTop) < 1e-12);
+    assert.ok(Math.abs(G.y0 - H) < 1e-12);
+  }
+
+  for (const [W, H] of PORTRAIT) {
+    for (const zoom of [0.75, 1, 2.5, 8]) {
+      const G = chartGeom('band', W, H, 0, zoom);
+      assert.equal(G.upright, true, `${W}x${H} at zoom=${zoom} must be upright`);
+      assert.equal(G.SBase, W / Math.PI);
+      assert.ok(Math.abs(G.S - (W / Math.PI) * zoom) < 1e-12);
+      assert.equal(G.yTop, 0);
+      assert.equal(G.y0, H);
+      assert.ok(Math.abs((G.xRight - G.xLeft) - G.S * Math.PI) < 1e-9);
+      if (zoom === 1) {
+        assert.ok(Math.abs(G.xLeft) < 1e-9 && Math.abs(G.xRight - W) < 1e-9);
+      }
+      assert.ok(viewRadius(G) > Math.asinh(Math.sinh((H / 2) / G.S)));
+      if (zoom <= 1) assert.equal(cornerRadius(G), Infinity);
+      else assert.ok(Math.abs(cornerRadius(G) - Math.acosh(Math.cosh((H / 2) / G.S) / Math.cos((W / 2) / G.S))) < 1e-9);
+
+      // Round-trip + det > 0 conformality across the visible portrait strip
+      const xMin = Math.max(4, G.xLeft + 4), xMax = Math.min(W - 4, G.xRight - 4);
+      for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
+        const sx = xMin + ((xMax - xMin) * i) / 6;
+        const sy = 6 + ((H - 12) * j) / 6;
+        const u = unproject(G, sx, sy);
+        assert.ok(u, `unproject failed at (${sx},${sy}) on ${W}x${H} z=${zoom}`);
+        const p = project(G, u.p);
+        assert.ok(Math.hypot(p[0] - sx, p[1] - sy) < 1e-9, `round-trip drift at (${sx},${sy})`);
+        assert.ok(Math.abs(scaleMax(G, u.p) / p[2] - 1) < 1e-12);
+
+        const bx = (G.cy - sy) / G.S, F = frameAt(u.p, [Math.cosh(bx), 0, Math.sinh(bx)]), e = 1e-5;
+        const at = (a, b) => project(G, apply(F, [Math.sinh(a) * Math.cosh(b), Math.sinh(b), Math.cosh(a) * Math.cosh(b)]));
+        const [p1, p2] = [at(e, 0), at(-e, 0)], [q1, q2] = [at(0, e), at(0, -e)];
+        // Screen math frame (sx, -sy): det = da.x * db.y - da.y * db.x > 0
+        const dax = (p1[0] - p2[0]) / (2 * e * p[2]), day = (p2[1] - p1[1]) / (2 * e * p[2]);
+        const dbx = (q1[0] - q2[0]) / (2 * e * p[2]), dby = (q2[1] - q1[1]) / (2 * e * p[2]);
+        const det2 = dax * dby - day * dbx;
+        assert.ok(Math.abs(det2 - 1) < 1e-7, `det2=${det2} expected +1`);
+        assert.ok(Math.hypot(dbx + day, dby - dax) < 1e-7, 'conformal Cauchy-Riemann check failed');
+      }
+
+      // Ideal points sit on xLeft / xRight rims and move along vertical y
+      const iPos = projectIdeal(G, [0, 1, 1]);
+      const iNeg = projectIdeal(G, [0, -1, 1]);
+      assert.ok(Math.abs(iPos.x - G.xLeft) < 1e-9 && iPos.up === 1);
+      assert.ok(Math.abs(iNeg.x - G.xRight) < 1e-9 && iNeg.up === -1);
+      assert.ok(Math.abs(iPos.y - G.cy) < 1e-9);
+
+      // markAngleChart turns heading 90 deg CCW when upright
+      const hHoriz = markAngleChart('band', Math.PI / 2, I3, null, ORIGIN, false);
+      const hUp = markAngleChart('band', Math.PI / 2, I3, null, ORIGIN, true);
+      assert.ok(Math.abs(hHoriz) < 1e-12);
+      assert.ok(Math.abs(hUp + Math.PI / 2) < 1e-12);
+
+      // bandReachSeen accepts centered and vertically-visible points and rejects far-vertical offscreen
+      assert.equal(bandReachSeen(G, G.cx, G.cy, G.S, 0.2, 0), true);
+      assert.equal(bandReachSeen(G, G.cx, H + 500, G.S, 0.1, 0), false);
+
+      // domain-gl screenToQPicWithDeriv reference matches finite differences on portrait band
+      const dom642 = buildFluidDomain(makeModel(parseSignature('642')));
+      const sx0 = G.cx - 0.35 * G.S, sy0 = G.cy - 0.7 * G.S;
+      const ref = computeHypSampleAndJacobian([sx0, sy0], G, I3, dom642);
+      const eps = 1e-4;
+      const rDx = computeHypSampleAndJacobian([sx0 + eps, sy0], G, I3, dom642);
+      const rDy = computeHypSampleAndJacobian([sx0, sy0 + eps], G, I3, dom642);
+      assert.equal(ref.insideRim, true);
+      assert.ok(Math.hypot((rDx.uv[0] - ref.uv[0]) / eps - ref.duvDposX[0], (rDx.uv[1] - ref.uv[1]) / eps - ref.duvDposX[1]) < 1e-4);
+      assert.ok(Math.hypot((rDy.uv[0] - ref.uv[0]) / eps - ref.duvDposY[0], (rDy.uv[1] - ref.uv[1]) / eps - ref.duvDposY[1]) < 1e-4);
+    }
+
+    // bandCurve, bandBeyond, bandLineScale, bandMaxTravelPx & Play drift on portrait 443x771 / 448x875
+    const G = chartGeom('band', W, H, 0, 1);
+    const Lpts = bandCurve(G, [0, 1, 0]);
+    assert.ok(Lpts && Lpts.length >= 2);
+    for (const pt of Lpts) assert.ok(Math.abs(pt[0] - G.cx) < 1e-6, `level centerline x=${pt[0]} vs cx=${G.cx}`);
+    assert.ok(Lpts[0][1] > Lpts[Lpts.length - 1][1] || Lpts[0][1] < Lpts[Lpts.length - 1][1]);
+    const poly = bandBeyond(G, [0, 1, 0], [0, 0, 1]);
+    assert.ok(poly && poly.length >= 4);
+    assert.ok(bandLineScale(G, [0, 1, 0]) > 0);
+
+    const m = makeModel(parseSignature('642'));
+    const Sstand = standOnBand(m);
+    if (Sstand) shift(m, Sstand);
+    const pl = bandPlayLine(m);
+    assert.ok(pl, 'bandPlayLine must exist for *642');
+    const step = bandMotion(0, [0, 0], [0.4, 0]);
+    const pMoved = project(G, apply(step.S, ORIGIN));
+    assert.ok(Math.abs(pMoved[0] - G.cx) < 1e-9 && pMoved[1] < G.cy, 'Play along-band motion slides purely vertically on upright band');
+    const txTravel = bandMaxTravelPx(G, W, H, { br: 0, bi: 0, tx: 1, ty: 0, tz: 0, k: 0 }, 0.25);
+    assert.ok(txTravel > 0);
+  }
 });

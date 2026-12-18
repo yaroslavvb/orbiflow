@@ -2659,7 +2659,7 @@ function renderHyperbolicShutterComposite(
 
     const runFlowPass = (outFbo, w, h, srcFbo, srcLin, dstLin, rim, tapsCount, tau0, tau1, softNow = 0) => {
       if (G.chartId === BAND_ID && !rim && !softNow && tau0 === -tau1) {
-        const span = bandInnerSpan(flowX, tau1 - tau0, tapsCount, G.S * shutW / W);
+        const span = bandInnerSpan(flowX, tau1 - tau0, tapsCount, G.S * (G.upright ? shutH / H : shutW / W));
         if (span) {
           // Report actual texture reads, keeping the equivalent exposure
           // density and the outer pass's interval spacing unchanged.
@@ -2684,7 +2684,7 @@ function renderHyperbolicShutterComposite(
         // equal weights and matching source and destination texel centres.
         const pairs = rim && !softNow && srcLin && w === shutW && h === shutH &&
           Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12
-          ? bandOuterPairs(bandReads, 2 * flowX.br * G.sinA * tau1 * G.S * w / W, tapsCount) : 0;
+          ? bandOuterPairs(bandReads, 2 * flowX.br * G.sinA * tau1 * G.S * (G.upright ? h / H : w / W), tapsCount) : 0;
         gl.uniform1i(fu.uBandPairs, pairs);
         if (pairs) gl.uniform2fv(fu.uBandReads, bandReads);
       }

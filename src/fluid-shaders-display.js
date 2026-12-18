@@ -585,8 +585,11 @@ vec4 sampleDyeClamped(sampler2D tex, vec2 uv, float res, int filt, float mag, fl
   }
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
-// (the band, chart 4: how many CSS px the plane's unit has at this height of the strip. uhp.y: on its middle line)
-float bandUnit(vec2 pos, vec4 uhp, vec2 center) { return uhp.y * max(0.0, cos(min(1.5707, abs(pos.y - center.y) / uhp.y))); }
+// (the band, chart 4: how many CSS px the plane's unit has across the strip. uhp.y: on its middle line)
+float bandUnit(vec2 pos, vec4 uhp, vec2 center) {
+  float off = uSize.y > uSize.x ? abs(pos.x - center.x) : abs(pos.y - center.y);
+  return uhp.y * max(0.0, cos(min(1.5707, off / uhp.y)));
+}
 float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr) {
   float screenMetric;
   if (chart == 1) {
@@ -651,7 +654,7 @@ vec3 screenToQPic(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
     return vec3(uhpParam.z * rx + uhpParam.w * ry, -uhpParam.w * rx + uhpParam.z * ry, pz);
   }
   if (chart == 4) {
-    vec2 b = vec2(pos.x - center.x, center.y - pos.y) / uhpParam.y;
+    vec2 b = (uSize.y > uSize.x ? vec2(center.y - pos.y, center.x - pos.x) : vec2(pos.x - center.x, center.y - pos.y)) / uhpParam.y;
     b.y = clamp(b.y, -1.5688, 1.5688);
     return vec3(sinh(b.x), sin(b.y), cosh(b.x)) / cos(b.y);
   }
@@ -865,7 +868,8 @@ vec2 mobiusApplyH(vec4 g, vec2 w) {
 
 const rimSetupH = (opaque = false, needSoft = true) => `
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
-  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? abs(pos.y - uCenter.y) - (uUhp.x - uCenter.y) : (length(pos - uCenter) - uRpx);
+  float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
+  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx);
   float rimCov = ${opaque ? 'uOpaqueRim > 0.5 ? (distRim < 2.0 / max(1.0, uDpr) ? 1.0 : 0.0) : ' : ''}clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (rimCov <= 0.002) discard;${needSoft ? `
   float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);` : ''}`;
@@ -1210,7 +1214,9 @@ vec4 finishFlow(vec4 acc, float wSum, vec2 here) {
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
-  float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? abs(cssPos.y - uRect.y) - (uRect.y - uUhp.x) : (length(cssPos - uRect.xy) - uRect.z);
+  bool bandUpright = uCssSize.y > uCssSize.x;
+  float bandRim = abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) - 1.57079632679 * uUhp.y;
+  float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? bandRim : (length(cssPos - uRect.xy) - uRect.z);
   float rimCov = uApplyRim > 0.5 ? clamp(0.5 - distRim * uDpr, 0.0, 1.0) : 1.0;
   if (rimCov <= 0.002) discard;
   vec2 srcScale = max(vec2(1e-4), uSrcScale);
@@ -1222,19 +1228,19 @@ void main() {
   vec2 prev = cssPos;
   vec4 acc = vec4(0.0);
   if (uChart == 4) {
-    // (the band is the half-plane whose point at infinity is its right end, through a logarithm: w = e^x (-sin y, cos y),
-    // and the same matrices move it, chart.js)
-    vec2 z = (cssPos - uRect.xy) / uUhp.y;
+    // (the band is the half-plane whose point at infinity is its endless end, through a logarithm: w = e^x (-sin y, cos y),
+    // and the same matrices move it, chart.js; rotated 90 deg CCW upright when uCssSize.y > uCssSize.x)
+    vec2 z = (bandUpright ? vec2(cssPos.y - uRect.y, uRect.x - cssPos.x) : (cssPos - uRect.xy)) / uUhp.y;
     if (abs(z.y) >= 1.5706) {
       vec4 res = encodeOut(sampleLin(uv0Src));
       o = uApplyRim > 0.5 ? res * rimCov : res;
       return;
     }
-    if (uBandPairs > 0 && min(uv0.x, 1.0 - uv0.x) > 8.0 * uDstInv.x) {
+    if (uBandPairs > 0 && (bandUpright ? min(uv0.y, 1.0 - uv0.y) > 8.0 * uDstInv.y : min(uv0.x, 1.0 - uv0.x) > 8.0 * uDstInv.x)) {
       for (int j = 0; j < 4; j++) {
         if (j >= uBandPairs) break;
         vec2 tap = uBandReads[j];
-        acc += tap.y * sampleLin(uv0Src + vec2(tap.x / srcSz.x, 0.0));
+        acc += tap.y * sampleLin(uv0Src + (bandUpright ? vec2(0.0, tap.x / srcSz.y) : vec2(tap.x / srcSz.x, 0.0)));
       }
       o = encodeOut(acc) * rimCov;
       return;
@@ -1246,10 +1252,12 @@ void main() {
       vec4 m = uTapsMat[j];
       vec2 posj;
       if (abs(m.y) + abs(m.z) < 1e-6) {
-        posj = cssPos + vec2(log(m.x / m.w) * uUhp.y, 0.0);   // (a slide along the strip: every place goes as far)
+        float ds = log(m.x / m.w) * uUhp.y;
+        posj = cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0));   // (a slide along the strip: every place goes as far)
       } else {
         vec2 wj = uhpMobApplyF(m, w0);
-        posj = uRect.xy + vec2(0.5 * log(max(1e-20, dot(wj, wj))), atan(-wj.x, wj.y)) * uUhp.y;
+        vec2 zj = vec2(0.5 * log(max(1e-20, dot(wj, wj))), atan(-wj.x, wj.y)) * uUhp.y;
+        posj = uRect.xy + (bandUpright ? vec2(-zj.y, zj.x) : zj);
       }
       float weight = visibleTap(posj, prev, j, vec2(0.0));
       if (uShaped > 0.5) weight *= uTapW[j];

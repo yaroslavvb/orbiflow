@@ -109,7 +109,7 @@ export function screenScaleAt(kind, G, x, y, scaleE = 0) {
   if (!G) return 0;
   if (G.chartId === 1) return Math.max(0, G.y0 - y);
   if (G.chartId === BAND_ID) {
-    const d = Math.abs(y - G.cy) / Math.max(1, G.S);
+    const d = Math.abs(G.upright ? x - G.cx : y - G.cy) / Math.max(1, G.S);
     return d < 0.5 * Math.PI ? G.S * Math.cos(d) : 0;
   }
   const dx = (x - G.cx) / Math.max(1, G.Rpx), dy = (y - G.cy) / Math.max(1, G.Rpx);

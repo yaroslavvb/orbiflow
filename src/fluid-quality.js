@@ -250,7 +250,8 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
   if (g.chartId === BAND_ID) {
     // (about the picture's middle, as far as its sides and its head and foot go there, told in the disc: the band's
     // middle line is the disc's level diameter, its unit twice that of a disc of the radius 2 S)
-    const along = Math.tanh(W / (4 * g.S)), up = Math.tan(Math.min(1.2, H / (2 * g.S)) / 2);
+    const cross = g.upright ? W : H, alongSpan = g.upright ? H : W;
+    const along = Math.tanh(alongSpan / (4 * g.S)), up = Math.tan(Math.min(1.2, cross / (2 * g.S)) / 2);
     return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: Math.max(0.015, Math.min(0.92, 1.05 * Math.max(along, up))), vCenter: 1, discPxScale: 2 * g.S };
   }
 
@@ -393,9 +394,10 @@ function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypCh
     qPic = [G.cosA * rx + G.sinA * ry, -G.sinA * rx + G.cosA * ry, pz];
     screenPxPerHyp = G.S * v;
   } else if (G.chartId === BAND_ID) {
-    const y = (G.cy - sy) / G.S;
+    const x = G.upright ? (G.cy - sy) / G.S : (sx - G.cx) / G.S;
+    const y = G.upright ? (G.cx - sx) / G.S : (G.cy - sy) / G.S;
     if (!(Math.abs(y) < 1.5)) return null;
-    qPic = bandPoint((sx - G.cx) / G.S, y);
+    qPic = bandPoint(x, y);
     screenPxPerHyp = G.S * Math.cos(y);
   } else if (G.chartId === 2) {
     const kx = (sx - G.cx) / G.Rpx;

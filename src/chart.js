@@ -162,7 +162,8 @@ export function bandCurve(G, n, far = 0, pad = 60) {
   const a0 = (ch * n[2] * n[0]) / h, a1 = (ch * n[2] * n[1]) / h, v0 = (ch * n[1]) / h, v1 = (-ch * n[0]) / h;
   const at = (u) => {                                                // (u from -pi/2 to pi/2 runs the whole curve, its two ends on the rim)
     const s = Math.sin(u), w = Math.max(1e-15, Math.cos(u)), p0 = a0 + v0 * s + sh * w * n[0], p1 = a1 + v1 * s + sh * w * n[1];
-    return [G.cx + G.S * Math.asinh(p0 / Math.max(1e-9, Math.hypot(w, p1))), G.cy - G.S * Math.atan2(p1, w)];
+    const bx = Math.asinh(p0 / Math.max(1e-9, Math.hypot(w, p1))), by = Math.atan2(p1, w);
+    return G.upright ? [G.cx - G.S * by, G.cy - G.S * bx] : [G.cx + G.S * bx, G.cy - G.S * by];
   };
   const out = [], N = 16, gone = (a, b) => (a[0] < -pad && b[0] < -pad) || (a[0] > G.W + pad && b[0] > G.W + pad) || (a[1] < -pad && b[1] < -pad) || (a[1] > G.H + pad && b[1] > G.H + pad);
   const part = (ua, a, ub, b, deep) => {
@@ -180,11 +181,19 @@ export function bandCurve(G, n, far = 0, pad = 60) {
 }
 /** All of the band's picture on the far side of the line with the normal n (where its normal does not point), as the places of its outline, CSS px. */
 export function bandBeyond(G, n) {
-  const curve = bandCurve(G, n), e2 = curve[curve.length - 1], e1 = curve[0], top = G.yTop, foot = G.y0;
-  const L = Math.min(-80, e1[0], e2[0]) - 1, R = Math.max(G.W + 80, e1[0], e2[0]) + 1, near = (a, b) => Math.abs(a - b) < 0.01;
-  // (once round the edge of the strip, from its upper left corner with the clock: where is a place of it?)
-  const round = (p) => (near(p[1], top) ? (p[0] - L) / (R - L) : near(p[1], foot) ? 2 + (R - p[0]) / (R - L) : p[0] > G.cx ? 1 + (p[1] - top) / (foot - top) : 3 + (foot - p[1]) / (foot - top));
-  const corners = [[L, top], [R, top], [R, foot], [L, foot]], from = round(e2), to = round(e1), walk = [];
+  const curve = bandCurve(G, n), e2 = curve[curve.length - 1], e1 = curve[0], near = (a, b) => Math.abs(a - b) < 0.01;
+  let round, corners;
+  if (G.upright) {
+    const left = G.xLeft, right = G.xRight, T = Math.min(-80, e1[1], e2[1]) - 1, B = Math.max(G.H + 80, e1[1], e2[1]) + 1;
+    round = (p) => (near(p[0], left) ? 3 + (B - p[1]) / (B - T) : near(p[0], right) ? 1 + (p[1] - T) / (B - T) : p[1] < G.cy ? (p[0] - left) / (right - left) : 2 + (right - p[0]) / (right - left));
+    corners = [[left, T], [right, T], [right, B], [left, B]];
+  } else {
+    const top = G.yTop, foot = G.y0, L = Math.min(-80, e1[0], e2[0]) - 1, R = Math.max(G.W + 80, e1[0], e2[0]) + 1;
+    // (once round the edge of the strip, from its upper left corner with the clock: where is a place of it?)
+    round = (p) => (near(p[1], top) ? (p[0] - L) / (R - L) : near(p[1], foot) ? 2 + (R - p[0]) / (R - L) : p[0] > G.cx ? 1 + (p[1] - top) / (foot - top) : 3 + (foot - p[1]) / (foot - top));
+    corners = [[L, top], [R, top], [R, foot], [L, foot]];
+  }
+  const from = round(e2), to = round(e1), walk = [];
   for (let k = Math.ceil(from + 1e-9), end = to > from ? to : to + 4; k < end; k++) walk.push(corners[k % 4]);
   const back = [];
   for (let k = Math.floor(from - 1e-9), end = to < from ? to : to - 4; k > end; k--) back.push(corners[((k % 4) + 4) % 4]);
@@ -196,7 +205,7 @@ export function bandBeyond(G, n) {
 }
 /** How many CSS px the plane's unit has on the line with the normal n where it has the most of them in the band's picture; 0 where the line does not come into it. */
 export function bandLineScale(G, n, padPx = 20) {
-  const X = (G.W / 2 + padPx) / G.S, high = (x) => (n[2] * Math.cosh(x) - n[0] * Math.sinh(x)) / n[1];   // (the sine of y over x)
+  const X = ((G.upright ? G.H : G.W) / 2 + padPx) / G.S, high = (x) => (n[2] * Math.cosh(x) - n[0] * Math.sinh(x)) / n[1];   // (the sine of y over x)
   if (Math.abs(n[1]) < 1e-9) return Math.abs(Math.atanh(Math.max(-1 + 1e-15, Math.min(1 - 1e-15, n[2] / n[0])))) <= X ? G.S : 0;
   const t = Math.abs(n[1]) < 1 ? n[2] / n[0] : n[0] / n[2], xc = Math.abs(t) < 1 ? Math.atanh(t) : Infinity;
   const least = xc >= -X && xc <= X ? Math.abs(high(xc)) : Math.min(Math.abs(high(-X)), Math.abs(high(X)));
@@ -265,12 +274,17 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
   const y0Base = H;
   const SBase = Math.max(10, 0.38 * Math.min(W, H - Math.max(10, Math.min(14, Math.round(H * 0.03))) - 8));
   if (c === 'band') {
-    // (the strip is as high as the picture at zoom 1: nothing of the ground shows over it or under it, the same note. y0
-    // is its lower edge and yTop its upper one. cosA and sinA are those of the half-plane it is the logarithm of, the one
-    // whose point at infinity is the strip's right end: toUhp gives w = e^x (-sin y, cos y), and what the painters work
-    // out in a half-plane's own coordinates they work out there)
-    const base = Math.max(10, H) / Math.PI, Sb = base * zm;
-    return { chart: c, chartId, W, H, cx, cy, Rpx, RpxBase, y0: cy + (Sb * Math.PI) / 2, yTop: cy - (Sb * Math.PI) / 2, y0Base, S: Sb, SBase: base, uhpAngle: HALF_PI, cosA: 0, sinA: 1, originScale: Sb, zoom: zm };
+    // (the strip fills the shorter side at zoom 1: nothing of the ground shows beyond its two edges, the same note.
+    // On landscape/square (W >= H) it lies level across H; on portrait (H > W) it turns 90 deg CCW upright along H
+    // with finite width [-pi/2, pi/2] across W. cosA=0, sinA=1 keep toUhp mapping the strip's +bx end to UHP infinity.)
+    const upright = H > W;
+    const base = Math.max(10, upright ? W : H) / Math.PI, Sb = base * zm, halfW = (Sb * Math.PI) / 2;
+    return {
+      chart: c, chartId, W, H, cx, cy, Rpx, RpxBase, upright,
+      y0: upright ? H : cy + halfW, yTop: upright ? 0 : cy - halfW,
+      xLeft: upright ? cx - halfW : 0, xRight: upright ? cx + halfW : W,
+      y0Base, S: Sb, SBase: base, uhpAngle: HALF_PI, cosA: 0, sinA: 1, originScale: Sb, zoom: zm,
+    };
   }
   const cyUhp = y0Base - SBase;
   const S = SBase * zm;
@@ -318,8 +332,14 @@ export function projectInto(G, p, out) {
   }
   if (G.chartId === BAND_ID) {
     const c = 1 / Math.sqrt(1 + p[1] * p[1]);
-    out[0] = G.cx + G.S * Math.asinh(p[0] * c);
-    out[1] = G.cy - G.S * Math.atan(p[1]);
+    const bx = Math.asinh(p[0] * c), by = Math.atan(p[1]);
+    if (G.upright) {
+      out[0] = G.cx - G.S * by;
+      out[1] = G.cy - G.S * bx;
+    } else {
+      out[0] = G.cx + G.S * bx;
+      out[1] = G.cy - G.S * by;
+    }
     out[2] = G.S * c;
     return out;
   }
@@ -393,7 +413,8 @@ export function unproject(G, x, y) {
     return { z: toDisc(p), p };
   }
   if (G.chartId === BAND_ID) {
-    const bx = (x - G.cx) / G.S, by = (G.cy - y) / G.S;
+    const bx = G.upright ? (G.cy - y) / G.S : (x - G.cx) / G.S;
+    const by = G.upright ? (G.cx - x) / G.S : (G.cy - y) / G.S;
     if (!(Math.abs(by) < HALF_PI - 0.004) || !Number.isFinite(bx)) return null;
     const p = bandPoint(bx, by);
     return { z: toDisc(p), p };
@@ -424,8 +445,10 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
     return { z: toDisc(p), p };
   }
   if (G.chartId === BAND_ID) {
-    if (!(G.S > 0) || x < -padPx || x > G.W + padPx) return null;
-    const bx = (x - G.cx) / G.S, by = (G.cy - y) / G.S;
+    if (!(G.S > 0)) return null;
+    if (G.upright ? (y < -padPx || y > G.H + padPx) : (x < -padPx || x > G.W + padPx)) return null;
+    const bx = G.upright ? (G.cy - y) / G.S : (x - G.cx) / G.S;
+    const by = G.upright ? (G.cx - x) / G.S : (G.cy - y) / G.S;
     const lim = HALF_PI + padPx / G.S;
     if (Math.abs(by) < HALF_PI - 0.004 || Math.abs(by) > lim || !Number.isFinite(bx)) return null;
     const p = bandPoint(bx, Math.sign(by || 1) * (HALF_PI - 0.005));
@@ -468,7 +491,9 @@ export function projectIdeal(G, X) {
     // (a point of the rim is on one of the two edges. The two ends of the strip are points of the rim as well: they are
     // never in the picture, and are told as a place far off to that side)
     const up = X[1] >= 0 ? 1 : -1, den = Math.max(Math.abs(X[1]), 1e-9 * X[2]);
-    return { x: G.cx + G.S * Math.asinh(X[0] / den), y: up > 0 ? G.yTop : G.y0, atInf: false, rad: G.S / den, up };
+    const bx = Math.asinh(X[0] / den);
+    if (G.upright) return { x: up > 0 ? G.xLeft : G.xRight, y: G.cy - G.S * bx, atInf: false, rad: G.S / den, up };
+    return { x: G.cx + G.S * bx, y: up > 0 ? G.yTop : G.y0, atInf: false, rad: G.S / den, up };
   }
   const dl = Math.hypot(X[0], X[1]) || 1;
   const rad = G.chartId === 2 ? G.Rpx / (X[2] * X[2] + 1) : G.Rpx / (X[2] + 1);
@@ -483,7 +508,7 @@ export function projectIdeal(G, X) {
 /**
  * Screen angle (radians, y down) of the crystallographic mark's heading (first column of T * C) at p.
  */
-export function markAngleChart(chart, uhpAngle, T, C, p) {
+export function markAngleChart(chart, uhpAngle, T, C, p, upright = false) {
   const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0, c6 = C ? C[6] : 0;
   const v0 = T[0] * c0 + T[1] * c3 + T[2] * c6;
   const v1 = T[3] * c0 + T[4] * c3 + T[5] * c6;
@@ -503,7 +528,7 @@ export function markAngleChart(chart, uhpAngle, T, C, p) {
     const z = p[2];
     return Math.atan2(-(v1 * z - p[1] * v2), v0 * z - p[0] * v2);
   }
-  if (c === 'band') return Math.atan2(-v1, v0 * p[2] - p[0] * v2);
+  if (c === 'band') return upright ? Math.atan2(-(v0 * p[2] - p[0] * v2), -v1) : Math.atan2(-v1, v0 * p[2] - p[0] * v2);
   const w = 1 + p[2];
   return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
 }
@@ -521,6 +546,12 @@ export function uhpReachSeen(G, x, k, r, pad = 0) {
 /** The same on the band, of the place at (x, y) px: all that is r from it goes as far along the strip to either side, and from one height over the line to another. */
 export function bandReachSeen(G, x, y, k, r, pad = 0) {
   const side = G.S * Math.asinh((k * Math.sinh(r)) / G.S) + pad;
+  if (G.upright) {
+    if (y + side < 0 || y - side > G.H) return false;
+    if (G.xLeft >= 0 && G.xRight <= G.W) return true;
+    const d = Math.asinh(Math.tan(Math.max(-1.5707, Math.min(1.5707, (G.cx - x) / G.S)))), at = (h) => G.cx - G.S * Math.atan(Math.sinh(h));
+    return at(d - r) + pad >= 0 && at(d + r) - pad <= G.W;
+  }
   if (x + side < 0 || x - side > G.W) return false;
   if (G.yTop >= 0 && G.y0 <= G.H) return true;
   const d = Math.asinh(Math.tan(Math.max(-1.5707, Math.min(1.5707, (G.cy - y) / G.S)))), at = (h) => G.cy - G.S * Math.atan(Math.sinh(h));
@@ -531,7 +562,8 @@ export function bandReachSeen(G, x, y, k, r, pad = 0) {
 export function cornerRadius(G) {
   if (G.chartId === 1) return Infinity;
   if (G.chartId === BAND_ID) {
-    const y = Math.max(G.cy, G.H - G.cy) / G.S, x = Math.max(G.cx, G.W - G.cx) / G.S;
+    const y = (G.upright ? Math.max(G.cx, G.W - G.cx) : Math.max(G.cy, G.H - G.cy)) / G.S;
+    const x = (G.upright ? Math.max(G.cy, G.H - G.cy) : Math.max(G.cx, G.W - G.cx)) / G.S;
     return y < HALF_PI - 0.01 ? Math.acosh(Math.cosh(x) / Math.cos(y)) : Infinity;
   }
   const r = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
@@ -554,8 +586,9 @@ export function viewRadius(G) {
   }
   if (G.chartId === BAND_ID) {
     // (out to where a unit has 3.2 px, or to the picture's own corner where the edges are out of it)
-    const cMin = Math.max(3.2 / G.S, Math.cos(Math.min(HALF_PI, G.H / (2 * G.S))));
-    return Math.min(6.6, Math.acosh(Math.max(1.5, Math.cosh(G.W / (2 * G.S)) / Math.min(1, cMin))));
+    const cross = G.upright ? G.W : G.H, along = G.upright ? G.H : G.W;
+    const cMin = Math.max(3.2 / G.S, Math.cos(Math.min(HALF_PI, cross / (2 * G.S))));
+    return Math.min(6.6, Math.acosh(Math.max(1.5, Math.cosh(along / (2 * G.S)) / Math.min(1, cMin))));
   }
   if (G.chartId === 2) {
     const zRes = Math.max(1.5, G.Rpx / 3.2);
@@ -584,7 +617,7 @@ export function sightOf(G, half, bandMin = 0.6) {
     const uMax = G.W / (2 * G.S);
     return Math.acosh(Math.max(1.01, ((1 + uMax * uMax) * half * G.S) / bandMin));
   }
-  if (G.chartId === BAND_ID) return Math.acosh(Math.max(1.01, (2 * Math.cosh(G.W / (2 * G.S)) * half * G.S) / bandMin));
+  if (G.chartId === BAND_ID) return Math.acosh(Math.max(1.01, (2 * Math.cosh((G.upright ? G.H : G.W) / (2 * G.S)) * half * G.S) / bandMin));
   if (G.chartId === 2) {
     return Math.acosh(Math.max(1.01, (2 * half * G.Rpx) / bandMin));
   }

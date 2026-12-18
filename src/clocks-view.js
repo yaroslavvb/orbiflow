@@ -151,12 +151,13 @@ export function carrier(disc, kind) {
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
     } else if (G.chartId === 4) {
-      const { cx, cy, S } = G;
+      const { cx, cy, S, upright } = G;
       put = (P, x, out) => {
         const x0 = x[0], x1 = x[1], x2 = x[2];
         const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
-        const c = Math.hypot(1, py);
-        const ox = cx + S * Math.asinh(px / c), oy = cy - S * Math.atan(py), k = S / c;
+        const c = Math.hypot(1, py), bx = Math.asinh(px / c), by = Math.atan(py), k = S / c;
+        const ox = upright ? cx - S * by : cx + S * bx;
+        const oy = upright ? cy - S * bx : cy - S * by;
         out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
@@ -813,11 +814,20 @@ export function createClocksView(deps) {
         if (kind === 'H' && (disc.chart === 'uhp' || disc.chart === 'band')) {
           // The horizon itself has no finite inverse. Step just inside
           // the chart, past the v = .004 numerical limit of unproject. (The band has one at its head as well.)
-          const G = disc.hypGeom(), bottom = Math.min(H, G.y0 - 0.005 * G.S), top = disc.chart === 'band' ? Math.max(0, G.yTop + 0.005 * G.S) : 0;
-          walked.corners = was?.stand === stand && was.corners ? was.corners : [
-            disc.toPoint(0, top).p, disc.toPoint(W, top).p,
-            disc.toPoint(0, bottom).p, disc.toPoint(W, bottom).p,
-          ];
+          const G = disc.hypGeom();
+          if (disc.chart === 'band' && G.upright) {
+            const left = Math.max(0, G.xLeft + 0.005 * G.S), right = Math.min(W, G.xRight - 0.005 * G.S);
+            walked.corners = was?.stand === stand && was.corners ? was.corners : [
+              disc.toPoint(left, 0).p, disc.toPoint(right, 0).p,
+              disc.toPoint(left, H).p, disc.toPoint(right, H).p,
+            ];
+          } else {
+            const bottom = Math.min(H, G.y0 - 0.005 * G.S), top = disc.chart === 'band' ? Math.max(0, G.yTop + 0.005 * G.S) : 0;
+            walked.corners = was?.stand === stand && was.corners ? was.corners : [
+              disc.toPoint(0, top).p, disc.toPoint(W, top).p,
+              disc.toPoint(0, bottom).p, disc.toPoint(W, bottom).p,
+            ];
+          }
         }
         // -- the audit: a copy large enough to see, inside the picture, that one walk has and the other has not,
         // came or went at once. Counted, and told to the page's meter of pops.

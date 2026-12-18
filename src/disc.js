@@ -360,7 +360,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   function syncUhpViewport(G0 = null) {
     if (hypChart() === 'band' && W > 2 && H > 2) {
       const G = G0 || geom();
-      setUhpViewport({ band: true, W: G.W, H: G.H, cx: G.cx, S: G.S, cosA: 1, sinA: 0, xHalf: G.W / (2 * G.S), cMin: Math.cos(Math.min(Math.PI / 2, G.H / (2 * G.S))) });
+      setUhpViewport({ band: true, upright: !!G.upright, W: G.W, H: G.H, cx: G.cx, cy: G.cy, S: G.S, cosA: 1, sinA: 0, xHalf: (G.upright ? G.H : G.W) / (2 * G.S), cMin: Math.cos(Math.min(Math.PI / 2, (G.upright ? G.W : G.H) / (2 * G.S))) });
     } else if (hypChart() === 'uhp' && W > 2 && H > 2) {
       const G = G0 || geom();
       setUhpViewport({
@@ -1534,7 +1534,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         if (o.kind === 'H' && !over) {
           // (strokeRim's stroke, disc-paint-2d.js, written out: test/pane-tape.test.js spoils these two lines' text)
           baseCtx.beginPath();
-          if (isBand) { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); baseCtx.moveTo(0, G.yTop); baseCtx.lineTo(W, G.yTop); }
+          if (isBand) { if (G.upright) { baseCtx.moveTo(G.xLeft, 0); baseCtx.lineTo(G.xLeft, H); baseCtx.moveTo(G.xRight, 0); baseCtx.lineTo(G.xRight, H); } else { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); baseCtx.moveTo(0, G.yTop); baseCtx.lineTo(W, G.yTop); } }
           else if (isUhp) { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); } else baseCtx.arc(cx, cy, Rpx, 0, TAU);
           baseCtx.lineWidth = 1.2; baseCtx.strokeStyle = dark ? '#5d6b68' : '#7d8a87'; baseCtx.stroke();
         }
@@ -1603,7 +1603,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       }
       ctx.save();
       ctx.beginPath();
-      if (o.kind === 'H') { if (isUhp) ctx.rect(0, 0, W, G.y0); else if (isBand) ctx.rect(0, G.yTop, W, G.y0 - G.yTop); else ctx.arc(cx, cy, Rpx, 0, TAU); } else ctx.rect(0, 0, W, H);
+      if (o.kind === 'H') { if (isUhp) ctx.rect(0, 0, W, G.y0); else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); } else ctx.arc(cx, cy, Rpx, 0, TAU); } else ctx.rect(0, 0, W, H);
       ctx.clip();
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     }
