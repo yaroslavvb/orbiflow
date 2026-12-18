@@ -1,7 +1,7 @@
 // page-views.js — the views' key and its list, and the open-funnel aim/rail math extracted from page.js.
 
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
-import { CHARTS, CHART_NAMES, defaultUhpAngle, uhpBorelMotion } from './chart.js';
+import { CHARTS, CHARTS_OFFERED, CHART_NAMES, chartsListed, defaultUhpAngle, uhpBorelMotion } from './chart.js';
 import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsFor, normSphereChart } from './sphere-chart.js';
 import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from './euclid-chart.js';
 import { apply, rot, mcross, footOn, ORIGIN, inv, straightStep } from './hyp.js';
@@ -20,7 +20,13 @@ export const SPHERE_CHART_NEXT = {
   projdisc: 'projective disc',
   lambert: 'equal-area disc',
 };
-export const nextChart = (kind) => CHARTS[(CHARTS.indexOf(kind) + 1) % CHARTS.length];
+/** The chart the key steps to from `kind`: the next one the page offers (from the half-plane, which a link alone opens, Klein's disc, as before). */
+export const nextChart = (kind) => {
+  const at = CHARTS.indexOf(kind);
+  if (at < 0) return CHARTS_OFFERED[0];                                      // (no chart of these: the first, as before)
+  for (let i = at, n = 0; n < CHARTS.length; n++) { i = (i + 1) % CHARTS.length; if (CHARTS_OFFERED.includes(CHARTS[i])) return CHARTS[i]; }
+  return CHARTS_OFFERED[0];
+};
 export const nextSphereChart = (kind, subtype = 'noncentro') => {
   const list = sphereChartsFor(subtype);
   const cur = normSphereChart(kind, subtype);
@@ -59,7 +65,7 @@ export function createViewsUI(deps) {
     }
     if (m.kind === 'E') { const sub = euclidSubtype(m) || 'wallpaper'; return { family: viewFamily('E', sub), ids: euclidChartsFor(sub), now: deps.activeEuclidChart(), nameOf: (id) => euclidChartName(id, sub) }; }
     if (deps.isUnfoldOpen && deps.isUnfoldOpen()) return { family: 'H_unf', ids: ['disc', 'klein'], now: deps.getChartKind() === 'klein' ? 'klein' : 'disc', nameOf: (id) => CHART_NAMES[id] };
-    return { family: 'H', ids: CHARTS, now: deps.getChartKind(), nameOf: (id) => CHART_NAMES[id] };
+    return { family: 'H', ids: chartsListed(deps.getChartKind()), now: deps.getChartKind(), nameOf: (id) => CHART_NAMES[id] };
   }
 
   /** The key's own drawing of a view: a copy of it, for the note. (A frieze's flat view is drawn as a strip.) */

@@ -493,6 +493,10 @@ canvas paints at 1.1 to a CSS pixel, so more copies are too large for a tile, an
 `∗237` at the iPad's size, no picture differs from the painter's by more than the tiles' own check allows ("the picture
 is the painter's own"), and a frame count from his iPad says the same.
 
+(Since Thu 17 Dec 2026 the half-plane is off the list of views: his note of 16:34, the entry of n-1217-163411 in
+`REQUESTS.md`. A link still opens it, so its half of this item stands, for a view the list no longer offers; the disc
+and Klein's chart come first.)
+
 ### 28. Draw goes up to infinity on Riemann's sphere
 
 On Riemann's sphere of a flat pattern Draw walks the copies as the Clocks did until Sat 12 Dec 2026: it stops at 1400 of

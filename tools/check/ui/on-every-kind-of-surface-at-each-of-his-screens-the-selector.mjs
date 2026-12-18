@@ -10,7 +10,7 @@ section('his notes of Thu 10 Dec 2026, 12:44 ("I don\'t need explanation for the
   const err0 = errors.length;
   const { sphereChartsFor, SPHERE_CHART_NAMES } = await import(path.join(here, '..', 'src', 'sphere-chart.js')), { euclidChartsFor, euclidChartName } = await import(path.join(here, '..', 'src', 'euclid-chart.js'));
   const flat = (sub) => euclidChartsFor(sub).map((id) => euclidChartName(id, sub)), ball = (sub) => sphereChartsFor(sub).map((id) => SPHERE_CHART_NAMES[id]);
-  const KINDS = [['3333', 'the hyperbolic plane', CHART.CHARTS.map((id) => CHART.CHART_NAMES[id])], ['532', 'the sphere', ball('noncentro')], ['*532', 'a sphere whose group turns it inside out', ball('centro')], ['333', 'a wallpaper', flat('wallpaper')], ['22i', 'a frieze', flat('frieze')], ['5.', 'a rosette', flat('rosette')]];
+  const KINDS = [['3333', 'the hyperbolic plane', CHART.CHARTS_OFFERED.map((id) => CHART.CHART_NAMES[id])], ['532', 'the sphere', ball('noncentro')], ['*532', 'a sphere whose group turns it inside out', ball('centro')], ['333', 'a wallpaper', flat('wallpaper')], ['22i', 'a frieze', flat('frieze')], ['5.', 'a rosette', flat('rosette')]];
   /** What is seen of the selector: each word painted in its list and on its key, and each tooltip; and the rows, how tall, and one under another. */
   const seen = (pg) => pg.evaluate(() => {
     const note = document.getElementById('views-note'), key = document.getElementById('views-key');

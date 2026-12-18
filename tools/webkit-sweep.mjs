@@ -55,6 +55,8 @@ for (const sig of opt.sigs) {
   const { prints, supported, charts } = await page.evaluate(() => {
     const O = window.orbiflow, first = O.state().chart, seen = [first];
     for (let i = 0; i < 8; i++) { O.nextView(); const c = O.state().chart; if (c === first) break; seen.push(c); }
+    // (the half-plane is out of the page's steps since Thu 17 Dec 2026, and a link still opens it: it is swept where it stood)
+    if (O.state().kind === 'H' && !seen.includes('uhp')) seen.splice(Math.min(1, seen.length), 0, 'uhp');
     const options = [...document.querySelectorAll('.print-opt[data-print]')];
     const active = options.filter(b => !b.hidden && b.getAttribute('aria-disabled') !== 'true');
     return { prints: [...new Set(active.map(b => b.dataset.print))], supported: O.state().prints, charts: seen };

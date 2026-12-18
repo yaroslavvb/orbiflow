@@ -289,5 +289,6 @@ export const FILES = [
   'ui/reload-list-at-its-key.mjs',
   'ui/after-cut-nothing-is-chosen.mjs',
   'ui/time-color-clear-and-the-quiet-cost.mjs',
+  'ui/the-half-plane-is-off-the-list-of-views.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

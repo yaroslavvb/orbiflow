@@ -16,6 +16,15 @@ import { scene } from './pattern.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
+/**
+ * The charts the page offers for a hyperbolic surface, in the order its key steps through them. The half-plane is not
+ * one of them since Thu 17 Dec 2026: his note of 16:34, "I think maybe I don't need the half-plane, just keep the band
+ * view; it's nicer". It is still a chart: a link that names it opens it, and while it is the one in front the list
+ * has it, so that the view on the page stands in its own list; chosen away from, it is not offered again.
+ */
+export const CHARTS_OFFERED = ['disc', 'klein', 'band'];
+/** The list for a surface whose chart in front is `now`: the charts offered, and the one in front where it is another. */
+export const chartsListed = (now) => (CHARTS.includes(now) && !CHARTS_OFFERED.includes(now) ? CHARTS : CHARTS_OFFERED);
 export const CHART_NAMES = {
   disc: 'Poincaré disc',
   uhp: 'Upper half-plane',

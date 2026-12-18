@@ -752,6 +752,9 @@ export function goldenPage(eye, { gw, gh, q, touch = false }) {
     await frames(30);
     const st = o.state(), charts = [st.chart];
     for (let i = 0; i < 8; i++) { o.nextView(); await frames(2); const c = o.state().chart; if (charts.includes(c)) break; charts.push(c); }
+    // (the half-plane is out of the page's steps since Thu 17 Dec 2026, and a link still opens it: it stays in the plan,
+    //  where it stood, so that the frames of a refactor go on covering it and a plan of before is the plan of after)
+    if (st.kind === 'H' && !charts.includes('uhp')) { o.setChart('uhp'); await frames(2); if (o.state().chart === 'uhp') charts.splice(Math.min(1, charts.length), 0, 'uhp'); }
     o.setChart(st.chart); await frames(2);
     const offers = [...document.querySelectorAll('.print-opt')].filter((b) => !b.hidden).map((b) => b.dataset.print);
     const before = said.length;

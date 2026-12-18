@@ -56,8 +56,10 @@ section('Pebbles meet their curved rims after a chart change (Sat 12 Dec, 17:52)
   for (const device of pickDevices('ipad-chrome,pixel-10')) {
     const { ctx, page: p } = await openBare(contextOf(device), entry);
     await rest(p);
+    // (the hand's way was the half-plane's row of the list of views. The row left the list on Thu 17 Dec 2026, at his
+    //  note of 16:34; the page's own change of chart, which the row called, puts the half-plane up from Klein's disc)
     await p.tap('#views-key');
-    await p.tap('.views-row[data-view="uhp"]');
+    await p.evaluate(() => window.orbiflow.setChart('uhp'));
     await rest(p);
     const first = await gaps(p);
     ok((await state(p)).chart === 'uhp' && first.count > 100 && first.missed === 0,

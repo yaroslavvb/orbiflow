@@ -11,10 +11,13 @@ import { uhpFrame } from '../helpers/uhp-frame.mjs';
 // instead of a drop-down, it should be icons, and as I click through them, it cycles through the different
 // visualization types"); then one icon at the top, whose press went to the next of the three. Since his notes of Mon
 // 7 Dec 2026, 11:29 and 16:54, the icon is the key under the picture, and opens the list of them; the page's own
-// step to the next one (orbiflow.nextView) goes through them in that order.
+// step to the next one (orbiflow.nextView) goes through them in that order. The half-plane is off the list and out of
+// the steps since Thu 17 Dec 2026 (his note of 16:34: "I think maybe I don't need the half-plane, just keep the band
+// view; it's nicer"): a link that names it still opens it, and this section puts it up as a link does (setChart).
 section('hyperbolic chart switcher', async () => {
-  /** Step the chart on until it is `kind` (four steps at the most: the band is the fourth since Sun 13 Dec 2026). */
+  /** Step the chart on until it is `kind` (three steps at the most); the half-plane, which no step reaches, is put up as a link puts it up. */
   const toChart = async (pg, kind) => {
+    if (kind === 'uhp') await pg.evaluate(() => window.orbiflow.setChart('uhp'));
     for (let i = 0; i < 4 && (await pg.evaluate(() => window.orbiflow.state().chart)) !== kind; i++) { await pg.evaluate(() => window.orbiflow.nextView()); await waitFrames(pg, 1); }
     await pg.waitForFunction((k) => window.orbiflow.state().chart === k, kind);
   };
@@ -101,11 +104,11 @@ section('hyperbolic chart switcher', async () => {
   const { ctx: cc, page: C } = await open({ viewport: { width: 1280, height: 900 } }, '', true, true);
   await rest(C);
 
-  await C.evaluate(() => window.orbiflow.nextView());
+  await C.evaluate(() => window.orbiflow.setChart('uhp'));
   await rest(C);
   let stC = await state(C);
   let iC = await viewsKeyOf(C);
-  ok(stC.chart === 'uhp' && /&chart=uhp/.test(stC.address) && iC.chart === 'uhp' && iC.shown === 'ic-uhp' && iC.label === 'View: Upper half-plane' && iC.title === 'Upper half-plane', 'a press on the icon goes from the disc to the half-plane: the picture is drawn there, the icon shows a half-plane, and the address says so', `(${stC.address}; "${iC.label}")`);
+  ok(stC.chart === 'uhp' && /&chart=uhp/.test(stC.address) && iC.chart === 'uhp' && iC.shown === 'ic-uhp' && iC.label === 'View: Upper half-plane' && iC.title === 'Upper half-plane', 'the half-plane, put up as a link puts it up: the picture is drawn there, the icon shows a half-plane, and the address says so', `(${stC.address}; "${iC.label}")`);
   for (const pr of ['chain', 'pebbles', 'weave', 'commas']) {
     await pickPrint(C, pr);
     await C.waitForFunction((p) => window.orbiflow.state().print === p && !window.orbiflow.state().moving, pr);
@@ -176,7 +179,7 @@ section('hyperbolic chart switcher', async () => {
   await rest(C);
   stC = await state(C);
   iC = await viewsKeyOf(C);
-  ok(stC.chart === 'klein' && /&chart=klein/.test(stC.address) && iC.chart === 'klein' && iC.shown === 'ic-klein' && iC.label === 'View: Klein disc' && iC.title === 'Klein disc', 'a second press goes on to the Klein disc, and the address says so', `(${stC.address}; "${iC.label}")`);
+  ok(stC.chart === 'klein' && /&chart=klein/.test(stC.address) && iC.chart === 'klein' && iC.shown === 'ic-klein' && iC.label === 'View: Klein disc' && iC.title === 'Klein disc', 'from the half-plane a press goes on to the Klein disc, as it did, and the address says so', `(${stC.address}; "${iC.label}")`);
   for (const pr of ['chain', 'pebbles', 'weave', 'commas']) {
     await pickPrint(C, pr);
     await C.waitForFunction((p) => window.orbiflow.state().print === p && !window.orbiflow.state().moving, pr);
@@ -256,14 +259,18 @@ section('hyperbolic chart switcher', async () => {
   }
 
   // (round again: from the Klein disc a press is the band, and from the band the Poincaré disc, with no chart= in the
-  // address. The band is the fourth since his note of Sat 12 Dec 2026, 22:03, "maybe add some extra interesting views")
+  // address, and from the disc Klein's disc again: the steps never come to the half-plane. The band is there since his
+  // note of Sat 12 Dec 2026, 22:03, "maybe add some extra interesting views")
   await toChart(C, 'klein'); await rest(C);
   await C.evaluate(() => window.orbiflow.nextView()); await rest(C);
   stC = await state(C); iC = await viewsKeyOf(C);
-  ok(stC.chart === 'band' && /&chart=band/.test(stC.address) && iC.chart === 'band' && iC.shown === 'ic-band' && iC.label === 'View: Band' && iC.title === 'Band', 'a third press goes on to the band, and the address says so', `(${stC.address}; "${iC.label}")`);
+  ok(stC.chart === 'band' && /&chart=band/.test(stC.address) && iC.chart === 'band' && iC.shown === 'ic-band' && iC.label === 'View: Band' && iC.title === 'Band', 'from the Klein disc a press goes on to the band, and the address says so', `(${stC.address}; "${iC.label}")`);
   await C.evaluate(() => window.orbiflow.nextView()); await rest(C);
   stC = await state(C); iC = await viewsKeyOf(C);
-  ok(stC.chart === 'disc' && !/chart=/.test(stC.address) && iC.chart === 'disc' && iC.shown === 'ic-disc' && iC.label === 'View: Poincaré disc', 'a fourth press comes round to the Poincaré disc again, and the address drops its chart=', `(${stC.address.replace(/^.*[&]c=[^&]*/, '…')})`);
+  ok(stC.chart === 'disc' && !/chart=/.test(stC.address) && iC.chart === 'disc' && iC.shown === 'ic-disc' && iC.label === 'View: Poincaré disc', 'the next press comes round to the Poincaré disc again, and the address drops its chart=', `(${stC.address.replace(/^.*[&]c=[^&]*/, '…')})`);
+  await C.evaluate(() => window.orbiflow.nextView()); await rest(C);
+  stC = await state(C);
+  ok(stC.chart === 'klein', 'and from the Poincaré disc a press is the Klein disc: the steps go round the three the list has, and never to the half-plane', `(${stC.chart})`);
   await toChart(C, 'klein');
   await rest(C);
   await pick(C, '2222');

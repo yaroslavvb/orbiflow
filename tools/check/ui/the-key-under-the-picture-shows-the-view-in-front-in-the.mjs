@@ -29,7 +29,7 @@ section('his note of Mon 7 Dec 2026, 16:54: the key under the picture shows the 
   //  2026, 12:44: "I just need the, labels, like Poincaré disk. Drop the description")
   for (const [name, view, sig, ids] of [
     ['a desk', { viewport: { width: 1280, height: 860 } }, '333', ['plane', 'proj', 'riemann']],
-    ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', ['disc', 'uhp', 'klein', 'band']],
+    ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', ['disc', 'klein', 'band']],
     ['a phone of 320 by 720', { viewport: { width: 320, height: 720 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '532', ['globe', 'stereo', 'peirce']],
     ['a phone, a frieze', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '22i', ['plane', 'ring']],
     ['a desk, a rosette', { viewport: { width: 1280, height: 860 } }, '5.', ['plane', 'riemann']],

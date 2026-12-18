@@ -982,6 +982,11 @@ Settled by a later note, and kept here because the earlier one is still in the r
   rotation motion."* No way home stops Play now: a place of Reload's list, a press on Reload (which brings a
   generator chosen in Play's list to the middle, 16 Dec 13:03), the keys 0 and Home, a double click on the picture.
   A cut's target and the scissors still stop it.
+- The half-plane: liked under the Pencil on 5 Dec, 17:28 (*"It's working quite nice"*). The band was added on 16 Dec,
+  at his note of 12 Dec, 22:03 (*"maybe add some extra interesting views for weird surfaces like OF"*). 17 Dec 16:34:
+  *"I think maybe I don't need the half-plane, just keep the band view; it's nicer."* It left the list of views and
+  the page's step to the next view. It is still a chart: a link that names it opens it, and the list has it while it
+  is in front.
 
 <a id="counted"></a>
 ## How this was counted

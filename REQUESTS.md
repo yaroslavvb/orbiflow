@@ -22514,3 +22514,34 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 - 11. **Not tried:** his Pixel 10, his iPads, a Pencil, Safari, his Mac's Chrome. A finger's double tap on a phone: the phone's cases press Reload. The keys with the picture itself in focus, and a double click on the picture's upper layer: the unit pin says both are wired to the same act, and neither was pressed in a browser. His own rate through the move: read in the code, not measured.
 
 **Waiting for his look** on the Pixel 10 at [∗642 in the Jets with Play on](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&play=1): drag the picture aside and press Reload. The picture comes home and goes on sliding. Then choose Orbit 6 in Play's list and press Reload again.
+
+## Thu 17 Dec 2026 · n-1217-163411 · The half-plane leaves the list of views; the band stays · Hub #385
+
+> I think maybe I don't need the half-plane, just keep the band view; it's nicer.
+
+(Thu 17 Dec, 16:34, n-1217-163411.)
+
+**Telemetry.** Pixel 10 Pro XL · Chrome 159, build `7b038e0`, on Spacesheep, `*642` · jets · disc; 21 episodes in those minutes, his hand dragging the picture. Nearest episode 30303. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_-1.1306125597_0.3404908611_-1.8961524182 . Replay: `node tools/repro-episode.mjs 30303`
+
+**Class.** Every place the page offers the views of a hyperbolic pattern: the list under the picture, and the page's own step to the next view (which the key at the top made until 7 Dec, and tools make now). On every hyperbolic surface, at each of his screens. What names a view without offering it is another matter: an address, the replay of an episode.
+
+**Read as.** "I think maybe": the view goes from what is offered, and nothing of it is taken out. The half-plane is still a chart of the page, and an address that names it opens it (`chart=uhp`): his older links, the replays of his episodes in it and the checks of its picture all hold. While it is in front the list has it, ticked, so that the view on the page always stands in its own list; chosen away from, it is not offered again.
+
+**Built**
+
+- The list has three views on a hyperbolic surface: Poincaré disc, Klein disc, Band, under "Three views of the pattern" (`CHARTS_OFFERED` and `chartsListed` in `src/chart.js`, `viewsNow` in `src/page-views.js`).
+- The step goes disc, Klein disc, band and round again; from a link's half-plane it goes on to Klein's disc, as it did (`nextChart`).
+- To put it back, `CHARTS_OFFERED` in `src/chart.js` is one line.
+
+**Not built.** The chart's code stays, with its part of the shaders and of the fidelity plan, and a link's half-plane is not opened in the band. Either is the stronger reading of "don't need", and waits for his word.
+
+**Built and checked**
+
+- 0. In a browser (`tools/check/ui/the-half-plane-is-off-the-list-of-views.mjs`, 5 checks): `∗642`, `3333`, `2345`, `23∞`, `∗33∞`, `222f`, `×2222` and `oo` at each of the nine screens of `tools/lib/devices.mjs` (his five devices' sizes and the four in Spacesheep's frame), 72 lists: three views under their names, the disc ticked, and four steps that go round the three. Five links that name the half-plane open it, on the laptop, the Pixel 10 and the iPad: the list then has four, the half-plane ticked; after the band's row or one step it has the three again and no step comes back. The round and the flat surfaces keep their views (four, three, two).
+- 1. The list and the step are the two places the page lists these charts; Unfold's own list (the disc and Klein's disc) never had the half-plane. Ten check files that stepped to the half-plane, pressed its row or counted four views say three now, and put the half-plane up by the page's own change of chart where they are about its picture (eight under `tools/check/ui/`, `tools/check/motion/what-the-page-plays.mjs`, and the Pebbles' rims under `tools/check/ripples/`). The golden frames and the WebKit sweep still take the half-plane (`tools/lib/golden.mjs`, `tools/webkit-sweep.mjs`); `tools/draw-sweep.mjs`, which goes by the list, no longer does.
+- 4. Stills of the list at the Pixel 10, the Pixel 10 in Spacesheep's frame, the iPad and the laptop, dark and light, with the disc, the band and a link's half-plane in front: three rows one under another (four with the link), nothing over the side. Chromium at his sizes, not his devices.
+- 5. A link's half-plane stays in front until he chooses another view.
+- 7. No surface opened in the half-plane of itself, so no view of his changes.
+- 11. **Not tried:** his devices. The run is in the entry above.
+
+**Waiting for his look** on the Pixel 10 at [∗642 in the Jets](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&p=k0-k1-k2&c=&print=jets): the key under the picture lists three views.

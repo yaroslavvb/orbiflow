@@ -7,8 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as NOTE from '../src/views-note.js';
-import { CHART_NEXT, SPHERE_CHART_NEXT, nextSphereChart } from '../src/page-views.js';
-import { CHARTS, CHART_NAMES, chartGeom, project } from '../src/chart.js';
+import { CHART_NEXT, SPHERE_CHART_NEXT, nextChart, nextSphereChart } from '../src/page-views.js';
+import { CHARTS, CHARTS_OFFERED, CHART_NAMES, chartsListed, chartGeom, project } from '../src/chart.js';
 import { SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, SPHERE_CHART_NAMES, sphereChartGeom, projectSphere, s2ToPeirce, peirceToS2, peirceConformalScale, PEIRCE_K } from '../src/sphere-chart.js';
 import { euclidChartsFor, euclidChartName, euclidChartNext, euclidChartGeom, projectEuclid, RING_KAPPA } from '../src/euclid-chart.js';
 
@@ -387,4 +387,24 @@ test('222222222222 print-menu non-clipping responsive layout across iPad/Spacesh
   assert.doesNotMatch(tpl, /data-print="geodesics"/);
   assert.match(css, /\.win-foot\s*\{\s*position:\s*relative;\s*z-index:\s*12;\s*\}/);
   assert.match(css, /\.print-menu\[data-compact="1"\]\s*\{[^}]*grid-template-columns:\s*1fr\s+1fr/);
+});
+
+// His note of Thu 17 Dec 2026, 16:34: "I think maybe I don't need the half-plane, just keep the band view; it's nicer."
+test('the half-plane is not offered: three hyperbolic views in the list and in the steps, and a link\'s half-plane is listed while it is in front', () => {
+  assert.deepEqual(CHARTS_OFFERED, ['disc', 'klein', 'band']);
+  assert.ok(CHARTS.includes('uhp') && CHART_NAMES.uhp === 'Upper half-plane', 'it is still a chart with its name: a link that names it opens it');
+  for (const c of CHARTS_OFFERED) assert.deepEqual(chartsListed(c), CHARTS_OFFERED, c);
+  assert.deepEqual(chartsListed('uhp'), CHARTS, 'in front, it stands in its own list, where it stood');
+  assert.deepEqual(chartsListed('nothing'), CHARTS_OFFERED);
+  assert.equal(viewsHead(chartsListed('disc').length), 'Three views of the pattern');
+  // (the steps go round the three and never come to it; from it they go on to the Klein disc, as they did)
+  const seq = [];
+  for (let c = 'disc', i = 0; i < 6; i++) { c = nextChart(c); seq.push(c); }
+  assert.deepEqual(seq, ['klein', 'band', 'disc', 'klein', 'band', 'disc']);
+  assert.equal(nextChart('uhp'), 'klein');
+  assert.ok(CHARTS.every((c) => nextChart(c) !== 'uhp'));
+  assert.equal(nextChart('nothing'), 'disc', 'from no chart of these, the first: as it was');
+  // (the page's list is asked of chartsListed, and its step of nextChart: no second list)
+  const src = fs.readFileSync(new URL('../src/page-views.js', import.meta.url), 'utf8');
+  assert.match(src, /family: 'H', ids: chartsListed\(deps\.getChartKind\(\)\)/);
 });

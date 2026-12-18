@@ -217,7 +217,7 @@ section('his note of Sun 6 Dec 2026, 22:54: a question mark under the picture sa
   for (const [sig, family, ids, names, count] of [
     ['22i', 'frieze', ['plane', 'ring'], ['Flat strip', 'Conformal ring'], 'Two'],
     ['5.', 'rosette', ['plane', 'riemann'], ['Flat plane', 'Riemann sphere'], 'Two'],
-    ['2345', 'H', ['disc', 'uhp', 'klein', 'band'], ['Poincaré disc', 'Upper half-plane', 'Klein disc', 'Band'], 'Four'],
+    ['2345', 'H', ['disc', 'klein', 'band'], ['Poincaré disc', 'Klein disc', 'Band'], 'Three'],
     ['235', 'S_noncentro', ['globe', 'stereo', 'peirce', 'lambert'], ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Equal-area disc'], 'Four'],
     ['*235', 'S_centro', ['globe', 'stereo', 'peirce', 'projdisc'], ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Projective disc'], 'Four'],
   ]) {
