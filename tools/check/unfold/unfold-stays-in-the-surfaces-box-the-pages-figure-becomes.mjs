@@ -7,7 +7,7 @@ import { GV_PHONE } from '../helpers/gv-phone.mjs';
 import { gvStrip } from '../helpers/gv-strip.mjs';
 
 section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: the page\'s figure becomes the sheet, the sheet opens toward the eye, lies flat, and makes the pattern', async () => {
-  let { ctx: xc, page: P } = await open(GV_PHONE, 'k=2222&tab=surface', true, true);
+  let { ctx: xc, page: P } = await open(GV_PHONE, 'k=2222&tab=surface&sv=figure', true, true);
   await rest(P);
   const err0 = errors.length;
   const us = (pg = P) => pg.evaluate(() => window.orbiflow.unfold.state());

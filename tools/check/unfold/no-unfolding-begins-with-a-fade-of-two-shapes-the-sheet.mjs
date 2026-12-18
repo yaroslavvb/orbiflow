@@ -42,7 +42,7 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
   });
   // (an entry is put up as an address that is typed puts it up, with no reload: the key of its unfolding says which it is)
   const putUp = async (P, sig, o = '', shape = 'k=' + encodeURIComponent(sig)) => {
-    await P.evaluate((h) => { window.location.hash = h; }, '#' + shape + '&tab=surface&unf=0&print=shapes' + (sig === 'o' ? '&sv=figure' : '') + o); await waitFrames(P, 2);
+    await P.evaluate((h) => { window.location.hash = h; }, '#' + shape + '&tab=surface&unf=0&print=shapes' + (['o', '**', '2222', '333', '442', '632'].includes(sig) ? '&sv=figure' : '') + o); await waitFrames(P, 2);
     const key = await P.waitForFunction((want) => { const s = window.orbiflow.state(); return !s.moving && s.sig === want ? { unfold: s.unfold || '' } : null; }, MODEL.sigText(MODEL.makeModel(MODEL.parseSignature(sig))), { timeout: 12000 }).then((h) => h.jsonValue(), () => null);
     if (!key) return 'the page did not put it up';
     if (!key.unfold) return '';

@@ -24,7 +24,7 @@ section('his notes of Fri 11 Dec 2026, 20:22 to 22:06, from the iPad and the Pix
     for (const [sig, solid] of [['*532', true], ['532', true], ['2222', true], ['o', true], ['**', true], ['*x', true], ['237', true], ['*237', true], ['3*4', true], ['o2', true], ['fff', true], ['5.', true], ['*5.', true], ['xx', false], ['22x', false], ['x', false], ['2x', false], ['3x', false]]) {
       for (const at of [0.2, 1]) {
         // Exercise the unfolding sheet renderer for the handle. The live donut uses the surface renderer.
-        await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=' + at + (sig === 'o' ? '&sv=figure' : '')); await P.reload();
+        await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=' + at + (['o', '**', '2222', '333', '442', '632'].includes(sig) ? '&sv=figure' : '')); await P.reload();
         if (!(await upUnfold(P))) { bad.push(`${sig} at ${at}: the view did not open`); continue; }
         await waitFrames(P, 3);
         const u = await us();

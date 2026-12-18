@@ -137,7 +137,7 @@ section('Unfold seam submissions and screen contrast on the guest canvas', async
   for (const [device, start] of [
     ['laptop', 'k=iii&p=012&c=&print=jets&eye=-0.234_0.127_1_0.014'],
     ['pixel-10', 'k=*iii&p=k0-k1-k2&c=&print=jets'],
-    ['pixel-9', 'k=2222&print=chain'],
+    ['pixel-9', 'k=2222&print=chain&sv=figure'],
     ['ipad-chrome', 'k=532&print=chain'],
   ]) {
     const { ctx, page } = await openBare(contextOf(pick(device)[0]), start + '&tab=surface&unf=1', true, { shipped: true });

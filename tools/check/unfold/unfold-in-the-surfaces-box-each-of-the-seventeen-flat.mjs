@@ -19,7 +19,7 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   let worstJump = 0;
   for (const sig of ['o', '2222', '**', 'xx', '*x', '22x', '22*', '*2222', '2*22', '333', '442', '632', '3*3', '4*2', '*333', '*442', '*632']) {
     // The ball with a handle is o's explicit figure. The live donut has its own journey.
-    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (sig === 'o' || sig === '**' ? '&sv=figure' : '')); await P.reload();
+    await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&unf=1' + (['o', '**', '2222', '333', '442', '632'].includes(sig) ? '&sv=figure' : '')); await P.reload();
     const up = await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).then(() => true, () => false);
     if (!up) { const v = await P.evaluate(() => ({ u: window.orbiflow && window.orbiflow.unfold ? window.orbiflow.unfold.state() : null, s: window.orbiflow && window.orbiflow.state ? { sig: window.orbiflow.state().sig, key: window.orbiflow.state().unfold, main: window.orbiflow.state().main, address: window.orbiflow.state().address } : null, hash: location.hash })); bad.push(`${sig} did not open: ${JSON.stringify(v).slice(0, 420)}`); continue; }
     await waitFrames(P, 2);
@@ -191,7 +191,7 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   await xc.close();
 
   // reduced motion: nothing moves by itself, a press goes there at once, and it shuts at once
-  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 }, reducedMotion: 'reduce' }, 'k=333&tab=surface', true, true));
+  ({ ctx: xc, page: P } = await open({ viewport: { width: 900, height: 700 }, reducedMotion: 'reduce' }, 'k=333&tab=surface&sv=figure', true, true));
   await rest(P);
   await P.click('#unf-open'); await P.waitForFunction(() => window.orbiflow.unfold.state().open); await P.waitForTimeout(900);
   let u = await us();
