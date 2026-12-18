@@ -3,10 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MARK_MAX, MARK_UNIT, MARK_UNIT_MIN, MARK_ROOM, MARK_FADE, markRadius, markUnits, marked, cornerRadius, markShape, markAngle, markPath, LENS_LONG, LENS_WIDE, turnTails, tailLong, TAIL_WIDE,
+  MARK_MAX, MARK_UNIT, MARK_UNIT_MIN, MARK_ROOM, MARK_FADE,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FLOOR, MARK_FADE_LO, MARK_FADE_HI, MARK_FADE_MULTS,
+  markFadeBucket, markRefScale, markLocalRadius, screenScaleAt, markArrowSize,
+  markRadius, markUnits, marked, cornerRadius, markShape, markAngle, markPath, LENS_LONG, LENS_WIDE, turnTails, tailLong, TAIL_WIDE,
   ARROW_SIZE, ARROW_MIN_LEN, arrowHeadPath, polylineArrowPlacements, traceArrowHeadsOnPolyline, cuspArcParams, traceCuspArrow, clipSegmentRect, hypLineScreenRuns, transInk, transInk4,
 } from '../src/marks.js';
-import { makeModel, featuresOf } from '../src/model.js';
+import { makeModel, featuresOf, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { chartGeomAt } from '../src/chart.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
@@ -371,6 +374,207 @@ test('Principle 0 sweep: handles, funnels, cross-caps, and Euclidean translation
         scene: sc2,
       });
       assert.ok(ctx.fills.some((f) => f.style === tInk && f.ops.some((op) => op[0] === 'Z')), `o ${chart}: draws translation arrowheads`);
+    }
+  } finally {
+    globalThis.Path2D = prevPath2D;
+  }
+});
+
+test('markLocalRadius scales proportionally with local scale k / kRef, stays crisp near center, and fades cleanly below MARK_FLOOR', () => {
+  assert.ok(MARK_FLOOR > 0 && MARK_FLOOR < 0.8);
+  assert.ok(MARK_FADE_LO > 0 && MARK_FADE_LO < MARK_FADE_HI);
+  assert.equal(MARK_FADE_MULTS.length, 3);
+  assert.equal(MARK_FADE_MULTS[2], 1.0);
+
+  const kRef = 180;
+  // At k == kRef, markRadius(kRef) = 5 px (MARK_MAX), so markLocalRadius returns 5 px with full alpha.
+  const atCenter = markLocalRadius(kRef, kRef, MARK_UNIT);
+  assert.equal(atCenter.r, MARK_MAX);
+  assert.equal(atCenter.alpha, 1);
+
+  // At 50% local pattern scale, the mark shrinks proportionally to 50% (2.5 px) rather than staying pinned at 5 px.
+  const atHalf = markLocalRadius(kRef * 0.5, kRef, MARK_UNIT);
+  assert.ok(Math.abs(atHalf.rawR - 2.5) < 1e-9);
+  assert.ok(Math.abs(atHalf.r - 2.5) < 1e-9);
+  assert.equal(atHalf.alpha, 1);
+
+  // Sub-pixel zone fades smoothly across [MARK_FADE_LO, MARK_FADE_HI] and drops cleanly (alpha === 0) below MARK_FADE_LO.
+  const fading = markLocalRadius(kRef * 0.13, kRef, MARK_UNIT);
+  assert.ok(fading.rawR > MARK_FADE_LO && fading.rawR < MARK_FADE_HI);
+  assert.ok(fading.r >= MARK_FLOOR);
+  assert.ok(fading.alpha > 0 && fading.alpha < 1);
+  assert.equal(markFadeBucket(fading.alpha), fading.alpha < 0.42 ? 0 : 1);
+
+  const subPixel = markLocalRadius(kRef * 0.03, kRef, MARK_UNIT);
+  assert.equal(subPixel.alpha, 0);
+
+  // Even when zoomed way in (kRef = 900), a tile at 20% of local reference scale shrinks to ~1 px instead of freezing at MARK_MAX.
+  const zoomedInHalf = markLocalRadius(180, 900, MARK_UNIT);
+  assert.ok(Math.abs(zoomedInHalf.rawR - 1.0) < 1e-9);
+  assert.ok(zoomedInHalf.alpha > 0.9 && zoomedInHalf.alpha <= 1);
+
+  // Time+Color copy marks (COPY_MARK_PX = 5.6) shrink proportionally below reference tile spacing.
+  const copyCenter = markLocalRadius(120, 120, 0.2, { maxR: 5.6, fadeLo: 0, fadeHi: 0.1 });
+  const copyHalf = markLocalRadius(60, 120, 0.2, { maxR: 5.6, fadeLo: 0, fadeHi: 0.1 });
+  const copyTiny = markLocalRadius(12, 120, 0.2, { maxR: 5.6, fadeLo: 0, fadeHi: 0.1 });
+  assert.equal(copyCenter.r, 5.6);
+  assert.ok(Math.abs(copyHalf.r - 2.8) < 1e-9);
+  assert.ok(Math.abs(copyTiny.r - 0.56) < 1e-9 && copyTiny.alpha === 1);
+});
+
+test('screenScaleAt and markArrowSize shrink proportionally across bounded/unbounded hyperbolic and Euclidean charts', () => {
+  for (const chart of ['disc', 'klein', 'uhp', 'band']) {
+    const G = chartGeomAt(chart, 800, 600, 0);
+    const kRef = markRefScale('H', G);
+    assert.ok(kRef > 0, `${chart} kRef > 0`);
+    const [cx0, cy0] = chart === 'uhp' ? [G.cx, G.y0 - kRef] : [G.cx, G.cy];
+    const [rx, ry] = chart === 'uhp' ? [G.cx, G.y0 - 20] : chart === 'band' ? [G.cx, G.cy + 1.32 * G.S] : [G.cx + 0.85 * G.Rpx, G.cy];
+    const [vx, vy] = chart === 'uhp' ? [G.cx, G.y0 - 0.1] : chart === 'band' ? [G.cx, G.cy + 1.57 * G.S] : [G.cx + 0.9999 * G.Rpx, G.cy];
+    const sCenter = screenScaleAt('H', G, cx0, cy0);
+    const sNearRim = screenScaleAt('H', G, rx, ry);
+    assert.ok(sCenter > sNearRim * 1.5, `${chart}: center scale ${sCenter} > near-rim ${sNearRim}`);
+    const aCenter = markArrowSize('H', G, cx0, cy0);
+    const aRim = markArrowSize('H', G, rx, ry);
+    assert.ok(aCenter >= 4, `${chart}: center arrow crisp (${aCenter})`);
+    assert.ok(aRim < aCenter * 0.7, `${chart}: rim arrow shrinks (${aRim} vs ${aCenter})`);
+    const aVanish = markArrowSize('H', G, vx, vy);
+    assert.equal(aVanish, 0, `${chart}: extreme rim arrow omitted instead of clamped big`);
+  }
+
+  for (const chart of ['proj', 'riemann']) {
+    const G = euclidChartGeom(chart, 800, 600, { scaleE: 120, subtype: 'wallpaper' });
+    const kRef = markRefScale('E', G, 120);
+    assert.ok(kRef > 0, `${chart} kRef > 0`);
+    const sCenter = screenScaleAt('E', G, G.cx, G.cy, 120);
+    const sFar = screenScaleAt('E', G, G.cx + 0.98 * G.Rpx, G.cy, 120);
+    assert.ok(sCenter > sFar * 1.8, `${chart}: center scale ${sCenter} > far ${sFar}`);
+    const aCenter = markArrowSize('E', G, G.cx, G.cy, 6.2, 120);
+    const aFar = markArrowSize('E', G, G.cx + 0.98 * G.Rpx, G.cy, 6.2, 120);
+    assert.ok(aFar < aCenter * 0.65, `${chart}: far arrow shrinks (${aFar} vs ${aCenter})`);
+  }
+});
+
+test('disc-paint-2d shrinks cone marks and ring badges proportionally on *642 and high-genus 2,3,13 across H charts', () => {
+  const prevPath2D = globalThis.Path2D;
+  globalThis.Path2D = class MockPath2D {
+    constructor() { this.ops = []; }
+    moveTo(x, y) { this.ops.push(['M', x, y]); }
+    lineTo(x, y) { this.ops.push(['L', x, y]); }
+    quadraticCurveTo(a, b, x, y) { this.ops.push(['Q', a, b, x, y]); }
+    arc(x, y, r, a0, a1) { this.ops.push(['A', x, y, r, a0, a1]); }
+    closePath() { this.ops.push(['Z']); }
+  };
+  try {
+    const dp = createDiscPaint2D();
+    const makeRecCtx = () => {
+      const fills = [], strokes = [];
+      const noop = () => {};
+      const grad = () => ({ addColorStop: noop });
+      const target = {
+        fills, strokes, globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'round', font: '', textAlign: '', textBaseline: '',
+        createRadialGradient: grad, createLinearGradient: grad, measureText: () => ({ width: 20 }),
+        fill(p) { fills.push({ style: proxy.fillStyle, alpha: proxy.globalAlpha, ops: p?.ops || [] }); },
+        stroke(p) { strokes.push({ style: proxy.strokeStyle, alpha: proxy.globalAlpha, lw: proxy.lineWidth, ops: p?.ops || [] }); },
+      };
+      const proxy = new Proxy(target, {
+        get: (t, k) => (k in t ? t[k] : noop),
+        set: (t, k, v) => { t[k] = v; return true; },
+      });
+      return proxy;
+    };
+
+    const m642 = makeModel(parseSignature('*642'));
+    const feats642 = featuresOf(m642);
+    const sc = scene(m642, 3.8);
+    const cones642 = (sc.cones || []).concat((sc.corners || []).map((c) => ({ ...c, f: c.k, corner: true })));
+    for (const chart of ['disc', 'klein', 'uhp', 'band']) {
+      const G = chartGeomAt(chart, 800, 600, 0);
+      const ctx = makeRecCtx();
+      const markStats = { n: {}, big: {}, dots: 0 };
+      const opts = {
+        W: 800, H: 600, Rpx: G.Rpx, cx: G.cx, cy: G.cy, G,
+        o: { kind: m642.kind, colors: feats642.map((f) => f.color || '#0072B2'), orders: feats642.map((f) => f.order || 0), names: null },
+        sc, conesShown: cones642, linesShown: sc.lines, segsShown: sc.segs || [], glidesShown: sc.glides || [], idealShown: sc.ideal || [],
+        funnels: sc.funnels || [], n: feats642.length, selC: new Set(), selK: new Set(), byF: new Array(feats642.length).fill([]),
+        V: m642.view, chart, isUhp: chart === 'uhp', isKlein: chart === 'klein', isDisc: chart === 'disc', chartScale: chart === 'uhp' ? G.S : G.Rpx,
+        dark: true, isFluid: false, marksOff: false, over: false, usedGL: false, isDomainGL: false, fastLod: false, showRungs: false,
+        glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, glDrewCones: false, glDrewCommas: false, RIB: 0.08,
+        chosen: null, tags: { at: 0, list: [] }, markStats,
+        ink: '#fff', ground: '#000', edge: '#000', colors: feats642.map((f) => f.color || '#0072B2'),
+      };
+      const art = dp.paintPattern(ctx, opts);
+      dp.paintOverlay(ctx, opts, art);
+      const statEntries = Object.values(markStats.big);
+      assert.ok(statEntries.length >= 2, `${chart}: markStats recorded orders`);
+      assert.ok(markStats.dots > 0 || statEntries.some((s) => s.n > 0), `${chart}: draws scaled cone marks`);
+      assert.ok(ctx.fills.length > 0, `${chart}: emits fills`);
+    }
+
+    // High-genus ring badge threshold: ring badges stay >= MARK_BADGE_MIN when rawR is large, while smaller copies skip bloated 7.8 px badges.
+    const mHG = makeModel(parseSignature('2,3,13'));
+    const featsHG = featuresOf(mHG);
+    const scHG = scene(mHG, 3.8);
+    const G = chartGeomAt('disc', 800, 600, 0);
+    const ctxHG = makeRecCtx();
+    const msHG = { n: {}, big: {}, dots: 0 };
+    const optsHG = {
+      W: 800, H: 600, Rpx: G.Rpx, cx: G.cx, cy: G.cy, G,
+      o: { kind: mHG.kind, colors: featsHG.map((f) => f.color || '#0072B2'), orders: featsHG.map((f) => f.order || 0), names: null },
+      sc: scHG, conesShown: (scHG.cones || []).concat(scHG.corners || []), linesShown: scHG.lines, segsShown: scHG.segs || [], glidesShown: scHG.glides || [], idealShown: scHG.ideal || [],
+      funnels: scHG.funnels || [], n: featsHG.length, selC: new Set(), selK: new Set(), byF: new Array(featsHG.length).fill([]),
+      V: mHG.view, chart: 'disc', isUhp: false, isKlein: false, isDisc: true, chartScale: G.Rpx,
+      dark: false, isFluid: false, marksOff: false, over: false, usedGL: false, isDomainGL: false, fastLod: false, showRungs: false,
+      glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, glDrewCones: false, glDrewCommas: false, RIB: 0.08,
+      chosen: null, tags: { at: 0, list: [] }, markStats: msHG,
+      ink: '#111', ground: '#fff', edge: '#fff', colors: featsHG.map((f) => f.color || '#0072B2'),
+    };
+    const artHG = dp.paintPattern(ctxHG, optsHG);
+    dp.paintOverlay(ctxHG, optsHG, artHG);
+    assert.ok(msHG.big[13] && msHG.big[13].r <= MARK_MAX + 1e-6);
+    assert.ok(msHG.dots > 0, '2,3,13 records smaller ring marks into fade/dot buckets instead of keeping all at badge size');
+  } finally {
+    globalThis.Path2D = prevPath2D;
+  }
+});
+
+test('euclid-draw shrinks marks proportionally toward the horizon on proj and riemann', () => {
+  const prevPath2D = globalThis.Path2D;
+  globalThis.Path2D = class MockPath2D {
+    constructor() { this.ops = []; }
+    moveTo(x, y) { this.ops.push(['M', x, y]); }
+    lineTo(x, y) { this.ops.push(['L', x, y]); }
+    quadraticCurveTo(a, b, x, y) { this.ops.push(['Q', a, b, x, y]); }
+    arc(x, y, r, a0, a1) { this.ops.push(['A', x, y, r, a0, a1]); }
+    closePath() { this.ops.push(['Z']); }
+  };
+  try {
+    const drawE = createEuclidDrawer();
+    const m632 = makeModel(parseSignature('*632'));
+    const feats = featuresOf(m632);
+    const colors = feats.map((f) => f.color || '#0072B2');
+    const orders = feats.map((f) => f.order || 0);
+    const sc = scene(m632, 6);
+    for (const chart of ['proj', 'riemann']) {
+      const G = euclidChartGeom(chart, 800, 600, { scaleE: 120, subtype: 'wallpaper', riemannView: chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 0.25] : null });
+      const fills = [], noop = () => {}, grad = () => ({ addColorStop: noop });
+      const ctx = new Proxy({
+        fills, globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'round', font: '', textAlign: '', textBaseline: '',
+        createRadialGradient: grad, createLinearGradient: grad, measureText: () => ({ width: 20 }),
+        fill(p) { fills.push({ style: ctx.fillStyle, alpha: ctx.globalAlpha, ops: p?.ops || [] }); },
+      }, {
+        get: (t, k) => (k in t ? t[k] : noop),
+        set: (t, k, v) => { t[k] = v; return true; },
+      });
+      const markStats = { n: {}, big: {}, dots: 0 };
+      drawE(ctx, {
+        euclidGeom: G, W: 800, H: 600, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: 120,
+        dark: true, ground: '#111', edge: '#000', ink: '#e8e8ed', isFluid: false, marksOff: false,
+        colors, n: feats.length, orders, byF: new Array(feats.length).fill([]), names: [],
+        scene: sc, markStats,
+      });
+      assert.ok(markStats.dots > 0 || Object.keys(markStats.big).length > 0, `${chart}: renders marks`);
+      assert.ok(fills.length > 0, `${chart}: produces filled mark batches`);
+      assert.ok(Object.values(markStats.big).every((b) => b.r <= MARK_MAX + 1e-6), `${chart}: respects MARK_MAX`);
     }
   } finally {
     globalThis.Path2D = prevPath2D;

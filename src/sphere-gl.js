@@ -1967,7 +1967,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       }
     }
     if (markScene.cones && markScene.cones.length) {
-      const markAngRad = Math.max(3.0, Math.min(7.5, markRadius(rRefMarks * 0.72, MARK_UNIT))) / rRefMarks;
+      const markAngRad = markRadius(rRefMarks * 0.72, MARK_UNIT) / rRefMarks;
       const ordsS = o.orders || null;
       for (let i = 0; i < markScene.cones.length; i++) {
         const c = markScene.cones[i];
@@ -2538,7 +2538,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const mInkCol = o.mirrorInk || mirrorInk(dark, false);
     const gInkCol = dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)';
     const dashHalf = pxToHalfAng(1.35);
-    const markAngRad = Math.max(3.0, Math.min(7.5, markRadius(rRef * 0.72, MARK_UNIT))) / rRef;
+    const markAngRad = markRadius(rRef * 0.72, MARK_UNIT) / rRef;
     if (marksInTex && !marksOff && canonScene) {
       const markScene = (o.omitGen && o.omitGen.omit)
         ? filterMarksForOmit(o.omitGen.omit, null, { cones: canonScene.cones, segs: canonScene.segs, glides: canonScene.glides, mirrors: canonScene.mirrors })

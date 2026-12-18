@@ -3,7 +3,7 @@
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
 import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat } from './sphere-draw.js';
-import { markRadius, marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_BADGE_R, mirrorInk } from './marks.js';
+import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk } from './marks.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
 import { roundOutline, mixHex, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
@@ -175,17 +175,17 @@ export function createSpherePainter(labelTracker) {
   let s2x = new Float64Array(64), s2y = new Float64Array(64);
   const _outP = [0, 0, 0], _pq = [0, 0];
 
-  function recordSphereMark(markStats, ctx, ringBadges, c, ord, px, py, r, axes, area = 1) {
+  function recordSphereMark(markStats, ctx, ringBadges, c, ord, px, py, r, axes, area = 1, alpha = 1) {
     const ang = axes ? Math.atan2(axes[1], axes[0]) : 0;
     // The largest visible mark is the one with the greatest projected
     // area. Use its equal-area radius for the meter and the tap probes.
     const displayedR = r * Math.sqrt(area);
-    if (isRingOrder(ord) && r >= MARK_BADGE_R) {
-      if (ringBadges) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f, axes });
+    if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
+      if (ringBadges) ringBadges.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha });
       if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
       return false;
     }
-    if (marked(ord) && r >= 1.6) {
+    if (marked(ord) && r >= MARK_SHAPE_MIN) {
       if (markStats) recordMarkStat(markStats, ord, px, py, displayedR, ang, c.corner);
     } else {
       if (markStats) markStats.dots++;
@@ -218,6 +218,7 @@ export function createSpherePainter(labelTracker) {
       globeMarks(refSc, useViewOnRef ? viewS : null, ordsS, cx, cy, Rpx, markStats);
     } else if (sphereChart === 'stereo' || sphereChart === 'projdisc' || sphereChart === 'lambert') {
       const zLim = sphereChart === 'projdisc' ? -0.02 : (sphereChart === 'lambert' ? -0.995 : G.zCut);
+      const kRefS = markRefScale('S', G);
       for (const c of refSc.cones) {
         if (!c.p) continue;
         const p = useViewOnRef ? apply3(viewS, c.p) : c.p;
@@ -226,18 +227,22 @@ export function createSpherePainter(labelTracker) {
         const px = _outP[0], py = _outP[1], k = _outP[2];
         if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
         const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-        const r = Math.max(1.8, Math.min(9.5, markRadius(k * 0.72, MARK_UNIT)));
+        const rRes = markLocalRadius(k * 0.72, kRefS * 0.72, MARK_UNIT);
+        if (!(rRes.alpha > 0)) continue;
         const T = c.T && useViewOnRef ? mul3(viewS, c.T) : c.T;
-        recordSphereMark(markStats, null, null, c, ord, px, py, r, sphereMarkAxes(G, T, p));
+        recordSphereMark(markStats, null, null, c, ord, px, py, rRes.r, sphereMarkAxes(G, T, p), 1, rRes.alpha);
       }
     } else {
       const markTiles = peirceVisibleTiles(G, 1.2 * PEIRCE_K);
+      const kRefP = markRefScale('S', G);
       for (const c of refSc.cones) {
         if (!c.p) continue;
         const p = useViewOnRef ? apply3(viewS, c.p) : c.p;
         s2ToPeirce(p, _pq);
         const u0 = _pq[0], v0 = _pq[1];
-        const r = Math.max(1.8, Math.min(9.5, markRadius(G.S * peirceConformalScale(p) * 0.72, MARK_UNIT)));
+        const rRes = markLocalRadius(G.S * peirceConformalScale(p) * 0.72, kRefP * 0.72, MARK_UNIT);
+        if (!(rRes.alpha > 0)) continue;
+        const r = rRes.r;
         const ord = ordsS ? ordsS[c.f] : (c.order || 0);
         const onBranch = Math.abs(p[2]) < 1e-4 && (Math.abs(Math.abs(p[0]) - 1) < 1e-4 || Math.abs(Math.abs(p[1]) - 1) < 1e-4);
         for (let ti = 0; ti < markTiles.length; ti++) {
@@ -246,7 +251,7 @@ export function createSpherePainter(labelTracker) {
           const s = tile.even ? 1 : -1;
           const px = G.cx + G.S * (tile.m * PEIRCE_TILE + s * u0 + G.ox), py = G.cy - G.S * (tile.n * PEIRCE_TILE + s * v0 + G.oy);
           if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
-          recordSphereMark(markStats, null, null, c, ord, px, py, r, null);
+          recordSphereMark(markStats, null, null, c, ord, px, py, r, null, 1, rRes.alpha);
         }
       }
     }

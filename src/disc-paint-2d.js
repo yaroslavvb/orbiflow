@@ -11,7 +11,8 @@ import { mcross, mdot, unitPt } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale } from './chart.js';
 import {
-  markShape, markRadius, markAngle, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_BADGE_R,
+  markShape, markAngle, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
   mirrorInk, transInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine,
@@ -116,7 +117,6 @@ function fadeStops(ink, ratio, least = 0) {
 export const EDGE_MIN = 0.8, EDGE_FLOOR = 0.2;
 /** A band of the weave narrower than this where it is widest (px) is left out. */
 export const BAND_MIN = 0.6;
-const MARK_SHAPE_MIN = 1.6; // (px: a mark smaller than this is a dot)
 const TAG_IN = 200, TAG_OUT = 140, TAG_NEAR_H = Math.cosh(0.3), TAG_NEAR_E = 0.3;
 const COPY_TAG_IN = 180, COPY_TAG_OUT = 90;
 
@@ -365,7 +365,8 @@ export function computeMarkStatsFromArgs(a) {
   const out = { n: {}, big: {}, dots: 0 };
   const { conesShown, ords, markFrames, hypK, isDisc, isUhp, isBand, G, W, cx, cy, Rpx, scaleE, chart, uhpAngle, mu, big, over } = a;
   const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-  const rMin = 0.9, _p = [0, 0, 0];
+  const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE);
+  const _p = [0, 0, 0];
   for (let i = 0; i < conesShown.length; i++) {
     const c = conesShown[i];
     if (c.port && !c.corner) continue;
@@ -376,11 +377,12 @@ export function computeMarkStatsFromArgs(a) {
     if ((isUhp || isBand) && (px < -20 || px > W + 20 || py < -20 || py > G.y0 + 20)) continue;
     const isBig = !!(big && big.has(c.f));
     const ord = ords ? ords[c.f] : 0;
-    const r = isBig ? Math.max(1.6, Math.min(8.5, 1.3 * unitOf(c) * k)) : markRadius(k, unitOf(c));
-    if (!isBig && r < rMin) continue;
-    const rr = (!isBig && big) ? r * 0.8 : r;
-    const ring = isRingOrder(ord) && rr >= MARK_BADGE_R;
-    if (!marked(ord) || rr < 1.6 || (!c.T && !ring)) { out.dots++; continue; }
+    const u = unitOf(c);
+    const rRes = markLocalRadius(k, kRef, isBig ? 1.3 * u : (big ? 0.8 : 1) * u, { maxR: isBig ? 8.5 : (big ? 0.8 * MARK_MAX : MARK_MAX) });
+    if (!(rRes.alpha > 0)) continue;
+    const rr = rRes.r;
+    const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN;
+    if (!marked(ord) || rr < MARK_SHAPE_MIN || (!c.T && !ring)) { out.dots++; continue; }
     const ang = ring ? 0 : (hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p));
     recordMarkStat(out, ord, px, py, rr, ang, c.corner);
   }
@@ -1342,12 +1344,13 @@ export function createDiscPaint2D() {
     const ords = o.orders || null, markFrames = (o.commas && o.commas.frames) || null, hypK = o.kind === 'H';
     // (how large a point's mark may be on the surface: less than a tenth of a unit where it has little room, marks.js)
     const mu = o.markUnit || null, unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-    const putMark = (c, r, x, y) => {
+    const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE);
+    const putMark = (target, c, r, x, y) => {
       const n = ords ? ords[c.f] : 0;
-      if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); return; }
+      if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; target.moveTo(x + r, y); target.arc(x, y, r, 0, TAU); return; }
       const ang = hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p);
       recordMarkStat(markStats, n, x, y, r, ang, c.corner);
-      markShape(ctx, n, x, y, r, ang);
+      markShape(target, n, x, y, r, ang);
     };
     const projC = (pt) => {
       projectPt2D(G, pt, hypK, isDisc, cx, cy, Rpx, scaleE, _proj);
@@ -1356,12 +1359,12 @@ export function createDiscPaint2D() {
     };
     if (!glDrewCones) {
       const bigCones = [], selCones = [], ringBadges = [];
-      let hasPlainDots = false;
-      const rMin = 0.9, hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
+      const fadePaths = [new Path2D(), new Path2D(), new Path2D()];
+      const hasFade = [false, false, false];
+      const hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
       if ((isFluid || usedGL) && selC.size) {
         const selPorts = new Path2D();
         let hasSelPort = false;
-        ctx.beginPath();
         for (const c of conesShown) {
           if ((c.corner && !(ords && marked(ords[c.f]))) || !selC.has(c.f) || !projC(c.p)) continue;
           const px = _proj[0], py = _proj[1], k = _proj[2];
@@ -1370,46 +1373,73 @@ export function createDiscPaint2D() {
             if (rp >= 1.2) { selPorts.moveTo(px + rp, py); selPorts.arc(px, py, rp, 0, TAU); hasSelPort = true; }
             continue;
           }
-          const r = markRadius(k, unitOf(c));
-          if (r >= rMin) selCones.push({ c, px, py, r: Math.max(2.2, r) });
+          const rRes = markLocalRadius(k, kRef, unitOf(c));
+          if (rRes.rawR >= 0.7) selCones.push({ c, px, py, r: Math.max(1.6, rRes.r) });
         }
         if (hasSelPort) { ctx.strokeStyle = hiCol; ctx.lineWidth = 3.5; ctx.stroke(selPorts); }
-        if (selCones.length) { ctx.beginPath(); for (const s of selCones) putMark(s.c, s.r, s.px, s.py); ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(); }
+        if (selCones.length) {
+          const selPath = new Path2D();
+          for (const s of selCones) putMark(selPath, s.c, s.r, s.px, s.py);
+          ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(selPath);
+        }
       }
-      ctx.beginPath();
       for (const c of conesShown) {
         if ((c.port && !c.corner) || (c.corner && !(ords && marked(ords[c.f]))) || (over && !(big && big.has(c.f)))) continue;
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
         if (!projC(c.p)) continue;
-        const px = _proj[0], py = _proj[1], r = markRadius(_proj[2], unitOf(c));
-        if (r < rMin) continue;
-        const rr = big ? r * 0.8 : r, ord = ords ? ords[c.f] : 0;
-        if (isRingOrder(ord) && rr >= MARK_BADGE_R) {
-          ringBadges.push({ n: ord, x: px, y: py, r: rr });
+        const px = _proj[0], py = _proj[1], u = unitOf(c);
+        const rRes = markLocalRadius(_proj[2], kRef, (big ? 0.8 : 1) * u, { maxR: big ? 0.8 * MARK_MAX : MARK_MAX });
+        if (!(rRes.alpha > 0)) continue;
+        const rr = rRes.r, ord = ords ? ords[c.f] : 0;
+        if (isRingOrder(ord) && rr >= MARK_BADGE_MIN) {
+          ringBadges.push({ n: ord, x: px, y: py, r: rr, alpha: rRes.alpha });
           recordMarkStat(markStats, ord, px, py, rr, 0, c.corner);
           continue;
         }
-        putMark(c, rr, px, py);
-        hasPlainDots = true;
+        const bi = markFadeBucket(rRes.alpha);
+        putMark(fadePaths[bi], c, rr, px, py);
+        hasFade[bi] = true;
       }
-      if (hasPlainDots) {
+      const baseAlpha = isFluid ? 0.85 : MARK_FADE;
+      for (let bi = 0; bi < 3; bi++) {
+        if (!hasFade[bi]) continue;
+        const mult = MARK_FADE_MULTS[bi], pth = fadePaths[bi];
         if (isFluid) {
-          ctx.lineWidth = 1.4; ctx.strokeStyle = dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)'; ctx.stroke();
-          ctx.fillStyle = ink; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
-        } else { ctx.fillStyle = ink; ctx.globalAlpha = MARK_FADE; ctx.fill(); ctx.globalAlpha = 1; }
+          ctx.lineWidth = mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4;
+          ctx.strokeStyle = dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)';
+          ctx.globalAlpha = mult;
+          ctx.stroke(pth);
+        }
+        ctx.fillStyle = ink; ctx.globalAlpha = baseAlpha * mult; ctx.fill(pth);
       }
-      for (const b of ringBadges) markBadge(ctx, b.n, b.x, b.y, b.r, ink, ground);
+      ctx.globalAlpha = 1;
+      for (const b of ringBadges) {
+        if (b.alpha < 0.99) ctx.globalAlpha = b.alpha;
+        markBadge(ctx, b.n, b.x, b.y, b.r, ink, ground);
+      }
+      ctx.globalAlpha = 1;
       for (const c of bigCones) {
         if (!projC(c.p)) continue;
-        const px = _proj[0], py = _proj[1], R2 = Math.max(1.6, Math.min(8.5, 1.3 * unitOf(c) * _proj[2])), ord = ords ? ords[c.f] : 0;
-        if (isRingOrder(ord) && R2 >= MARK_BADGE_R) { markBadge(ctx, ord, px, py, R2, o.colors[c.f], ground); continue; }
-        ctx.beginPath(); putMark(c, R2, px, py);
-        if ((isFluid || usedGL) && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(); }
-        ctx.fillStyle = o.colors[c.f]; ctx.fill();
-        ctx.lineWidth = Math.max(0.6, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke();
+        const px = _proj[0], py = _proj[1], u = unitOf(c);
+        const rRes = markLocalRadius(_proj[2], kRef, 1.3 * u, { maxR: 8.5 });
+        if (!(rRes.alpha > 0)) continue;
+        const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
+        if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
+          if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
+          markBadge(ctx, ord, px, py, R2, o.colors[c.f], ground);
+          ctx.globalAlpha = 1;
+          continue;
+        }
+        const bp = new Path2D();
+        putMark(bp, c, R2, px, py);
+        if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
+        if ((isFluid || usedGL) && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(bp); }
+        ctx.fillStyle = o.colors[c.f]; ctx.fill(bp);
+        ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke(bp);
+        ctx.globalAlpha = 1;
       }
     } else {
-      const rMin = 0.9, hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
+      const hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
       if (selC.size) {
         const selPorts = new Path2D();
         const selCones = [];
@@ -1422,26 +1452,37 @@ export function createDiscPaint2D() {
             if (rp >= 1.2) { selPorts.moveTo(px + rp, py); selPorts.arc(px, py, rp, 0, TAU); hasSelPort = true; }
             continue;
           }
-          const r = markRadius(k, unitOf(c));
-          if (r >= rMin) selCones.push({ c, px, py, r: Math.max(2.2, r) });
+          const rRes = markLocalRadius(k, kRef, unitOf(c));
+          if (rRes.rawR >= 0.7) selCones.push({ c, px, py, r: Math.max(1.6, rRes.r) });
         }
         if (hasSelPort) { ctx.strokeStyle = hiCol; ctx.lineWidth = 3.5; ctx.stroke(selPorts); }
         if (selCones.length) {
-          ctx.beginPath();
-          for (const s of selCones) putMark(s.c, s.r, s.px, s.py);
-          ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke();
-          ctx.fillStyle = ink; ctx.globalAlpha = MARK_FADE; ctx.fill(); ctx.globalAlpha = 1;
+          const selPath = new Path2D();
+          for (const s of selCones) putMark(selPath, s.c, s.r, s.px, s.py);
+          ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(selPath);
+          ctx.fillStyle = ink; ctx.globalAlpha = MARK_FADE; ctx.fill(selPath); ctx.globalAlpha = 1;
         }
       }
       if (isDomainGL && big && big.size) {
         for (const c of conesShown) {
           if ((c.port && !c.corner) || (c.corner && !(ords && marked(ords[c.f]))) || !big.has(c.f) || !projC(c.p)) continue;
-          const px = _proj[0], py = _proj[1], R2 = Math.max(1.6, Math.min(8.5, 1.3 * unitOf(c) * _proj[2])), ord = ords ? ords[c.f] : 0;
-          if (isRingOrder(ord) && R2 >= MARK_BADGE_R) { markBadge(ctx, ord, px, py, R2, o.colors[c.f], ground); continue; }
-          ctx.beginPath(); putMark(c, R2, px, py);
-          if (selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(); }
-          ctx.fillStyle = o.colors[c.f]; ctx.fill();
-          ctx.lineWidth = Math.max(0.6, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke();
+          const px = _proj[0], py = _proj[1], u = unitOf(c);
+          const rRes = markLocalRadius(_proj[2], kRef, 1.3 * u, { maxR: 8.5 });
+          if (!(rRes.alpha > 0)) continue;
+          const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
+          if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
+            if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
+            markBadge(ctx, ord, px, py, R2, o.colors[c.f], ground);
+            ctx.globalAlpha = 1;
+            continue;
+          }
+          const bp = new Path2D();
+          putMark(bp, c, R2, px, py);
+          if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
+          if (selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(bp); }
+          ctx.fillStyle = o.colors[c.f]; ctx.fill(bp);
+          ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke(bp);
+          ctx.globalAlpha = 1;
         }
       }
       if (hasRingOrder) {
@@ -1449,8 +1490,12 @@ export function createDiscPaint2D() {
           if (c.port && !c.corner) continue;
           const ord = ords ? ords[c.f] : 0;
           if (!isRingOrder(ord) || !projC(c.p)) continue;
-          const r = markRadius(_proj[2], unitOf(c));
-          if (r >= MARK_BADGE_R) markBadge(ctx, ord, _proj[0], _proj[1], r, ink, ground);
+          const rRes = markLocalRadius(_proj[2], kRef, unitOf(c));
+          if (rRes.alpha > 0 && rRes.r >= MARK_BADGE_MIN) {
+            if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
+            markBadge(ctx, ord, _proj[0], _proj[1], rRes.r, ink, ground);
+            ctx.globalAlpha = 1;
+          }
         }
       }
     }
@@ -1478,7 +1523,7 @@ export function createDiscPaint2D() {
     }
     if (!marksOff && !over && funnels && funnels.length) {
       const headByF = new Map();
-      const arrowOpts = { size: 6.2, spacing: 85, minLen: 20, edgeMargin: 16 };
+      const arrowOpts = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, p.scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
       for (const l of funnels) {
         funnelView(G, l.n, Rpx, funnelSeen);
         if (funnelSeen[0]) continue;
@@ -1537,7 +1582,7 @@ export function createDiscPaint2D() {
       const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D(), arcSolid = new Path2D();
       const selMirrors = [];
       let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false, hasArcSolid = false;
-      const arrowOpts = { size: 6.2, spacing: 85, minLen: 20, edgeMargin: 16 };
+      const arrowOpts = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
       const baseHyp = hypBasePx(G);
       const hypAnchors = getHypLineAnchors(sc, o.model);
       for (const l of linesShown || []) {
@@ -1632,7 +1677,7 @@ export function createDiscPaint2D() {
       const big = Math.hypot(W, H) / scaleE + 2;
       const mirP = new Path2D(), crossP = new Path2D(), crossSolidE = new Path2D(), crossHeads = new Path2D();
       const transP = new Path2D(), transHeads = new Path2D();
-      const arrowOptsE = { size: 6.2, spacing: 85, minLen: 20, edgeMargin: 16 };
+      const arrowOptsE = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
       const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false);
       const eView = o.model?.st?.view || null;
       let hasMir = false, hasCr = false, hasCrSolid = false, hasTr = false;

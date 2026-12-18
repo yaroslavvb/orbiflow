@@ -2,7 +2,8 @@
 
 import { isOutlineOnlyCollar } from './prints.js';
 import {
-  markRadius, marked, markAngle, MARK_UNIT, MARK_FADE, mirrorInk4, transInk4,
+  MARK_MAX, MARK_SHAPE_MIN, markRefScale, markLocalRadius, markArrowSize,
+  marked, markAngle, MARK_UNIT, MARK_FADE, mirrorInk4, transInk4,
   clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams, generatorLineSample,
   hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
 } from './marks.js';
@@ -1098,10 +1099,14 @@ function drawLinesAndIdealLayer(ctx, frame) {
   const arrowInsts = [];
   const pushArrowRuns = (runs, size, col) => {
     const arrowOpts = { spacing: 85, minLen: 20, edgeMargin: 16 };
+    const kind = isEuclid ? 'E' : 'H';
+    const minSz = 1.1 * pen;
     for (let r = 0; r < runs.length; r++) {
       const placed = polylineArrowPlacements(runs[r], arrowOpts);
       for (let k = 0; k < placed.length; k++) {
-        arrowInsts.push({ x: placed[k].x, y: placed[k].y, r: size, ang: placed[k].ang, col });
+        const pk = placed[k];
+        const sz = markArrowSize(kind, G, pk.x, pk.y, size, scaleE, minSz);
+        if (sz > 0) arrowInsts.push({ x: pk.x, y: pk.y, r: sz, ang: pk.ang, col });
       }
     }
   };
@@ -1376,7 +1381,7 @@ function drawLinesAndIdealLayer(ctx, frame) {
 // ---- 9. Cone-point & corner marks ----
 
 function drawConesLayer(ctx, frame) {
-  const { drawCones, cones, inkRgb, inkLin, sharpLinear, gRgb, gCol, orders, frames, mark, markUnit, colors, isEuclid, G, pen } = frame;
+  const { drawCones, cones, inkRgb, inkLin, sharpLinear, gRgb, gCol, orders, frames, mark, markUnit, colors, isEuclid, G, pen, scaleE } = frame;
   if (!drawCones) return false;
   if (!cones || !cones.length) return true;
   const { gl, coneP, coneVbo, coneVao, _p3 } = ctx;
@@ -1385,13 +1390,14 @@ function drawConesLayer(ctx, frame) {
   const outline = fluid && toColor4Over(frame.dark ? [12 / 255, 18 / 255, 17 / 255, 0.72] : [1, 1, 1, 0.78], sharpLinear, gRgb, gCol);
   const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], fluid ? 0.85 : MARK_FADE], sharpLinear, gRgb, gCol);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
+  const kRef = markRefScale(isEuclid ? 'E' : 'H', G, scaleE);
   ctx.ensureConeCap(fluid ? 2 * cones.length : cones.length);
   const coneBuf = ctx.coneBuf;
   let count = 0;
   const bigList = [];
   const shapeOf = (c, r) => {
     const nn = orders ? orders[c.f] : 0;
-    if (!marked(nn) || r < 1.6 || !c.T) return [0, 0];
+    if (!marked(nn) || r < MARK_SHAPE_MIN || !c.T) return [0, 0];
     return [nn, isEuclid
       ? markAngle(false, c.T, c.corner ? null : frames && frames[c.f], c.p)
       : markAngleChart(G.chart, G.uhpAngle, c.T, c.corner ? null : frames && frames[c.f], c.p)];
@@ -1401,21 +1407,31 @@ function drawConesLayer(ctx, frame) {
     if ((c.port && !c.corner) || (c.corner && !(orders && marked(orders[c.f])))) continue;
     if (mark && mark.has(c.f)) { bigList.push(c); continue; }
     if (!projectPointCulled(ctx, frame, c.p, 20, 24, _p3)) continue;
-    const r = markRadius(_p3[2] / pen, (markUnit && markUnit[c.f]) || MARK_UNIT);
-    if (r < 0.9) continue;
-    const rad = (mark ? r * 0.8 : r) * pen;
+    const u = (markUnit && markUnit[c.f]) || MARK_UNIT;
+    const rRes = markLocalRadius(_p3[2], kRef, (mark ? 0.8 : 1) * u, { pen, maxR: mark ? 0.8 * MARK_MAX : MARK_MAX });
+    if (!(rRes.alpha > 0)) continue;
+    const rad = rRes.r;
     const [nn, ang] = shapeOf(c, rad);
+    const fill = rRes.alpha < 0.99 ? [coneMarkCol[0], coneMarkCol[1], coneMarkCol[2], coneMarkCol[3] * rRes.alpha] : coneMarkCol;
     // Canvas strokes under the fill on fluid. Keep both in one instanced draw.
-    if (fluid) writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, 1.4, ZERO4, outline, nn, ang);
-    writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, 0, coneMarkCol, ZERO4, nn, ang);
+    if (fluid) {
+      const outCol = rRes.alpha < 0.99 ? [outline[0], outline[1], outline[2], outline[3] * rRes.alpha] : outline;
+      const outSw = Math.min(1.4, Math.max(0.35, rad * 0.38));
+      writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, outSw, ZERO4, outCol, nn, ang);
+    }
+    writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, 0, fill, ZERO4, nn, ang);
   }
   for (let i = 0; i < bigList.length; i++) {
     const c = bigList[i];
     if (!projectPointCulled(ctx, frame, c.p, 20, 24, _p3)) continue;
-    const r2 = pen * Math.max(1.6, Math.min(8.5, 1.3 * ((markUnit && markUnit[c.f]) || MARK_UNIT) * _p3[2] / pen));
+    const u = (markUnit && markUnit[c.f]) || MARK_UNIT;
+    const rRes = markLocalRadius(_p3[2], kRef, 1.3 * u, { pen, maxR: 8.5 });
+    if (!(rRes.alpha > 0)) continue;
+    const r2 = rRes.r;
     const fc = toColor3(safeHexRgb(colors[c.f], inkRgb), sharpLinear);
     const [nn, ang] = shapeOf(c, r2);
-    writeConeInst(coneBuf, count++, _p3[0], _p3[1], r2, Math.max(0.6, r2 * 0.22), [fc[0], fc[1], fc[2], 1], ink4, nn, ang);
+    const strokeCol = rRes.alpha < 0.99 ? [ink4[0], ink4[1], ink4[2], rRes.alpha] : ink4;
+    writeConeInst(coneBuf, count++, _p3[0], _p3[1], r2, Math.max(0.4, r2 * 0.22), [fc[0], fc[1], fc[2], rRes.alpha], strokeCol, nn, ang);
   }
   if (count > 0) {
     frame.submitted = true;

@@ -7,7 +7,10 @@ import {
   s2ToPeirce, peirceConformalScale, peirceLiftCurve, peirceVisibleTiles,
   projectSphereInto, sphereScaleAt, markAngleSphere,
 } from './sphere-chart.js';
-import { markShape, markRadius, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_BADGE_R } from './marks.js';
+import {
+  markShape, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius,
+} from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
 import { mixHex, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
@@ -265,10 +268,21 @@ export function forEachSphereKagomePatch(bands, crossings, viewS, { bothHemisphe
   }
 }
 
-export function paintSphereMarksFlush(ctx, { hasDots, ringBadges, ink, ground, alpha, colors }) {
-  if (hasDots) { ctx.fillStyle = ink; ctx.globalAlpha = alpha; ctx.fill(); ctx.globalAlpha = 1; }
+export function paintSphereMarksFlush(ctx, { hasDots, fadePaths, hasFade, ringBadges, ink, ground, alpha, colors }) {
+  if (fadePaths && hasFade) {
+    ctx.fillStyle = ink;
+    for (let bi = 0; bi < fadePaths.length; bi++) {
+      if (!hasFade[bi]) continue;
+      ctx.globalAlpha = alpha * MARK_FADE_MULTS[bi];
+      ctx.fill(fadePaths[bi]);
+    }
+    ctx.globalAlpha = 1;
+  } else if (hasDots) {
+    ctx.fillStyle = ink; ctx.globalAlpha = alpha; ctx.fill(); ctx.globalAlpha = 1;
+  }
   for (const b of ringBadges) {
     ctx.save();
+    if (b.alpha !== undefined && b.alpha < 0.99) ctx.globalAlpha = b.alpha;
     ctx.transform(...b.axes, b.x, b.y);
     markBadge(ctx, b.n, 0, 0, b.r, colors ? (colors[b.f] || ink) : ink, ground);
     ctx.restore();
@@ -857,7 +871,11 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
 
   // 5. Spherical cone & corner marks (full visible sphere!)
   const ordsS = o.orders || null, ringBadgesS = [];
-  ctx.beginPath();
+  const kRefS = markRefScale('S', G);
+  const useFadeBuckets = typeof Path2D === 'function' && typeof Path2D.prototype.quadraticCurveTo === 'function';
+  const fadePathsS = useFadeBuckets ? [new Path2D(), new Path2D(), new Path2D()] : null;
+  const hasFadeS = [false, false, false];
+  if (!useFadeBuckets) ctx.beginPath();
   let hasDotsS = false;
   for (const c of (!marksOff && markScS && markScS.cones) || []) {
     if (!c.p || c.p[2] < zCut) continue;
@@ -865,20 +883,28 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
     const px = _projTmp[0], py = _projTmp[1], k = _projTmp[2];
     if (px < -24 || px > W + 24 || py < -24 || py > H + 24) continue;
     const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-    const r = Math.max(1.8, Math.min(10.5, markRadius(k * 0.72, MARK_UNIT)));
+    const rRes = markLocalRadius(k * 0.72, kRefS * 0.72, MARK_UNIT);
+    if (!(rRes.alpha > 0)) continue;
+    const r = rRes.r;
     const axes = sphereMarkAxes(G, c.T, c.p), ang = Math.atan2(axes[1], axes[0]);
-    if (isRingOrder(ord) && r >= MARK_BADGE_R) {
-      ringBadgesS.push({ n: ord, x: px, y: py, r, f: c.f, axes });
+    if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
+      ringBadgesS.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha: rRes.alpha });
       recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
       continue;
     }
-    if (marked(ord) && r >= 1.6) {
+    if (marked(ord) && r >= MARK_SHAPE_MIN) {
       recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
     } else markStats.dots++;
-    appendSphereMark(ctx, ord, px, py, r, axes);
+    if (useFadeBuckets) {
+      const bi = markFadeBucket(rRes.alpha);
+      appendSphereMark(fadePathsS[bi], ord, px, py, r, axes);
+      hasFadeS[bi] = true;
+    } else {
+      appendSphereMark(ctx, ord, px, py, r, axes);
+    }
     hasDotsS = true;
   }
-  paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
+  paintSphereMarksFlush(ctx, { hasDots: hasDotsS, fadePaths: fadePathsS, hasFade: hasFadeS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
   o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0);
 
   // 6. Feature name pills when decomposing (smooth copy tracking & handoff)
@@ -1246,7 +1272,11 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
 
   const paintPeirceCones = (targetCtx, coneTiles, tG, pad, doDraw, doStats, colors, alpha) => {
     const badges = [];
-    if (doDraw) targetCtx.beginPath();
+    const kRefP = markRefScale('S', G);
+    const useFade = doDraw && targetCtx === ctx && typeof Path2D === 'function' && typeof Path2D.prototype.quadraticCurveTo === 'function';
+    const fadePathsP = useFade ? [new Path2D(), new Path2D(), new Path2D()] : null;
+    const hasFadeP = [false, false, false];
+    if (doDraw && !useFade) targetCtx.beginPath();
     let hasDots = false;
     for (let ti = 0; ti < coneTiles.length; ti++) {
       const tile = coneTiles[ti], mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, s = tile.even ? 1 : -1;
@@ -1256,24 +1286,29 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
         const px = tG.cx + S * (mu + s * c.u + tG.ox), py = tG.cy - S * (nv + s * c.v + tG.oy);
         if (px < -pad || px > tG.W + pad || py < -pad || py > tG.H + pad) continue;
         const ord = ordsS ? ordsS[c.f] : c.order;
-        const r = Math.max(1.8, Math.min(9.5, markRadius(S * c.kScale * 0.72, MARK_UNIT)));
+        const rRes = markLocalRadius(S * c.kScale * 0.72, kRefP * 0.72, MARK_UNIT);
+        if (!(rRes.alpha > 0)) continue;
+        const r = rRes.r;
         const ang = tile.even ? c.ang : c.ang + Math.PI;
-        if (isRingOrder(ord) && r >= MARK_BADGE_R) {
-          if (doDraw) badges.push({ n: ord, x: px, y: py, r, f: c.f, axes: rotatedAxes(ang) });
+        if (isRingOrder(ord) && r >= MARK_BADGE_MIN) {
+          if (doDraw) badges.push({ n: ord, x: px, y: py, r, f: c.f, axes: rotatedAxes(ang), alpha: rRes.alpha });
           if (doStats) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
           continue;
         }
-        if (marked(ord) && r >= 1.6) {
+        const bi = markFadeBucket(rRes.alpha);
+        const dest = useFade ? fadePathsP[bi] : targetCtx;
+        if (marked(ord) && r >= MARK_SHAPE_MIN) {
           if (doStats) recordMarkStat(markStats, ord, px, py, r, ang, c.corner);
-          if (doDraw) markShape(targetCtx, ord, px, py, r, ang);
+          if (doDraw) markShape(dest, ord, px, py, r, ang);
         } else {
           if (doStats) markStats.dots++;
-          if (doDraw) { targetCtx.moveTo(px + r, py); targetCtx.arc(px, py, r, 0, TAU); }
+          if (doDraw) { dest.moveTo(px + r, py); dest.arc(px, py, r, 0, TAU); }
         }
+        if (useFade) hasFadeP[bi] = true;
         hasDots = true;
       }
     }
-    if (doDraw) paintSphereMarksFlush(targetCtx, { hasDots, ringBadges: badges, ink, ground, alpha, colors });
+    if (doDraw) paintSphereMarksFlush(targetCtx, { hasDots, fadePaths: fadePathsP, hasFade: hasFadeP, ringBadges: badges, ink, ground, alpha, colors });
     return hasDots || badges.length > 0;
   };
 

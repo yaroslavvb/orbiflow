@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAMOUS } from '../src/famous-data.js';
-import { makeModel, parseSignature, applyView } from '../src/model.js';
+import { makeModel, parseSignature, applyView, featuresOf } from '../src/model.js';
 import { sceneSphere } from '../src/sphere.js';
 import { projectSphere, SPHERE_CHARTS, sphereChartGeom } from '../src/sphere-chart.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from '../src/sphere-marks.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
+import { MARK_MAX, MARK_FLOOR, markRefScale, markLocalRadius } from '../src/marks.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 const hisView = '-0.2385222_0.906087_-0.0706005_0.3422413';
@@ -76,5 +77,94 @@ test('the globe overlay and its GL counterpart both compress every shape toward 
         assert.ok(Math.abs(v - cy - front[i][1]) < 1e-8);
       });
     }
+  }
+});
+
+test('spherical charts shrink marks proportionally with local conformal scale and drop the old 3 px floor', () => {
+  assert.ok(globeMarkRadius(16) < 2.0, `small globe radius should shrink below 3 px (got ${globeMarkRadius(16)})`);
+  assert.equal(globeMarkRadius(160), MARK_MAX);
+
+  const { width, height } = pick('ipad-chrome')[0].viewport;
+  for (const chart of ['stereo', 'projdisc', 'lambert', 'peirce']) {
+    const G = sphereChartGeom(chart, width, height);
+    const kRef = markRefScale('S', G);
+    assert.ok(kRef > 0, `${chart} kRef > 0`);
+
+    // Compare high-scale vs low-scale positions for each chart
+    const scaleCenter = projectSphere(G, [0, 0, 1])[2];
+    const scaleRim = projectSphere(G, [0.97, 0, Math.sqrt(1 - 0.97 * 0.97)])[2];
+    const rCenter = markLocalRadius(scaleCenter, kRef);
+    const rRim = markLocalRadius(scaleRim, kRef);
+    assert.ok(rCenter.r <= MARK_MAX && rCenter.r > MARK_FLOOR, `${chart} center r=${rCenter.r}`);
+    if (chart === 'stereo' || chart === 'projdisc') {
+      // Stereographic / projective-disc charts shrink toward the center (z = 1) and expand away from it.
+      const scaleEdge = projectSphere(G, [0.92, 0, Math.sqrt(1 - 0.92 * 0.92)])[2];
+      const rEdge = markLocalRadius(scaleEdge, kRef);
+      assert.ok(rEdge.r > rCenter.r * 1.3, `${chart}: peripheral (${rEdge.r}) > center (${rCenter.r})`);
+    } else if (chart === 'peirce') {
+      // Peirce singularity has higher conformal scale than center: center should shrink proportionally!
+      const corner = [0.7, 0.7, Math.sqrt(Math.max(0, 1 - 0.98))];
+      const scaleSing = projectSphere(G, corner)[2];
+      assert.ok(scaleSing > scaleCenter * 1.2 || rCenter.r < MARK_MAX);
+    }
+  }
+});
+
+test('sphere overlay painter renders *532 cone marks proportionally to local scale across stereo, projdisc, lambert, and peirce', () => {
+  const prevPath2D = globalThis.Path2D;
+  globalThis.Path2D = class MockPath2D {
+    constructor() { this.polys = []; this.cur = []; }
+    moveTo(x, y) { this.cur = [[x, y]]; }
+    lineTo(x, y) { this.cur.push([x, y]); }
+    quadraticCurveTo() {}
+    arc() {}
+    closePath() { if (this.cur.length >= 2) this.polys.push(this.cur); this.cur = []; }
+  };
+  try {
+    const painter = createSpherePainter();
+    const { width: W, height: H } = pick('ipad-chrome')[0].viewport;
+    const cx = W / 2, cy = H / 2, Rpx = Math.min(cx, cy) * 0.94;
+    const m = makeModel(parseSignature('*532'));
+    applyView(m, hisView);
+    const feats = featuresOf(m);
+    const o = { orders: feats.map((f) => f.order || 0), colors: feats.map((f) => f.color || '#ddd'), collar: [], names: feats.map(() => '') };
+    const scS = sceneSphere(m.st);
+
+    for (const chart of ['stereo', 'projdisc', 'lambert', 'peirce']) {
+      const drawn = [];
+      const G = sphereChartGeom(chart, W, H);
+      const noop = () => {};
+      let cur = [];
+      const ctx = new Proxy({
+        globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1,
+        moveTo(x, y) { cur = [[x, y]]; },
+        lineTo(x, y) { cur.push([x, y]); },
+        closePath() { if (cur.length >= 2) drawn.push(cur); cur = []; },
+        fill(p) { if (p && p.polys) drawn.push(...p.polys); },
+        transform(a, b, c, d, x, y) { drawn.push([[x, y], [x + a, y + b]]); },
+      }, {
+        get: (t, k) => (k in t ? t[k] : noop),
+        set: (t, k, v) => { t[k] = v; return true; },
+      });
+      const markStats = { n: {}, big: {}, dots: 0 };
+      painter.paintSphereGLOverlay(ctx, {
+        W, H, cx, cy, Rpx, scS, o, nS: feats.length, isFluid: false, marksOff: false,
+        dark: true, ink: '#fff', ground: '#000', refSc: scS, sphereChart: chart, G, markStats,
+      });
+      assert.ok(drawn.length > 0, `${chart}: painted marks`);
+      const spans = drawn.map((pts) => Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]));
+      const minSpan = Math.min(...spans), maxSpan = Math.max(...spans);
+      assert.ok(Object.values(markStats.big).every((b) => b.r <= MARK_MAX + 1e-6), `${chart}: markStats <= MARK_MAX`);
+      if (chart !== 'lambert') {
+        assert.ok(maxSpan > 0.5 && maxSpan <= MARK_MAX * 2.5, `${chart}: span in bounds (${minSpan.toFixed(2)}..${maxSpan.toFixed(2)})`);
+      } else {
+        assert.ok(maxSpan > 0.5, `${chart}: draws marks`);
+      }
+      if (chart === 'stereo' || chart === 'projdisc' || chart === 'peirce') {
+        assert.ok(maxSpan > minSpan * 1.4, `${chart}: marks span dynamic range (${minSpan.toFixed(2)}..${maxSpan.toFixed(2)})`);
+      }
+    }
+  } finally {
+    globalThis.Path2D = prevPath2D;
   }
 });

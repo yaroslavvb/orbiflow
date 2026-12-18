@@ -14,6 +14,15 @@ export const MARK_FADE = 0.5;
 export const MARK_UNIT = 0.08, MARK_UNIT_MIN = 0.025;
 /** Of the way from a point to the nearest wall of its cell, a mark's radius takes this share at most. */
 export const MARK_ROOM = 0.25;
+/** Minimum screen radius (px) to draw a crystallographic shape instead of a dot, and badge threshold. */
+export const MARK_SHAPE_MIN = 1.6, MARK_BADGE_MIN = 2.5;
+/** Clean sub-pixel radius floor (px) and fade ramp bounds [fadeLo, fadeHi] so tiny marks fade without aliasing. */
+export const MARK_FLOOR = 0.55, MARK_FADE_LO = 0.25, MARK_FADE_HI = 1.05;
+/** Alpha multipliers for 2D canvas fade buckets (weak, mid, full). */
+export const MARK_FADE_MULTS = [0.22, 0.55, 1.0];
+/** Bucket index (0..2) for a mark fade alpha in (0, 1]. */
+export const markFadeBucket = (alpha) => (alpha >= 0.82 ? 2 : alpha >= 0.40 ? 1 : 0);
+
 /**
  * A mark's radius (px) where the picture shows `k` px to a unit of length (disc.js, scaleAt): `unit` of a unit
  * (MARK_UNIT, or less where the point has little room: markUnits), and no more than MARK_MAX. So the copies about the
@@ -21,6 +30,104 @@ export const MARK_ROOM = 0.25;
  * there.
  */
 export const markRadius = (k, unit = MARK_UNIT) => Math.max(0.7, Math.min(MARK_MAX, unit * k));
+
+/**
+ * Reference pattern scale (CSS px per surface unit) for chart geometry `G` of surface kind `'H' | 'E' | 'S'`.
+ * Smooth in chart parameters so marks scale proportionally with the local pattern scale `k / kRef` without pops.
+ */
+export function markRefScale(kind, G, scaleE = 0) {
+  if (kind === 'E') {
+    if (!G || G.chartId === 0) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
+    if (G.chartId === 1) return G.Rpx / Math.max(1e-6, G.projR || 2.6);
+    if (G.chartId === 2) {
+      const vz = G.riemannView ? G.riemannView[8] : 1;
+      const maxInv = vz >= 0 ? 1 : 0.5 * (1 + Math.sqrt(Math.max(0, 1 - vz * vz)));
+      const fore = vz >= 0 ? 0.82 + 0.18 * vz : 0.82;
+      return ((2 * G.Rpx) / Math.max(1e-6, G.stereoR || 2.1)) * maxInv * fore;
+    }
+    if (G.chartId === 3) return Math.max(scaleE > 0 ? scaleE : (G.scaleE || 0), G.ringMid / Math.max(1e-6, G.ringKappa || 1));
+    return scaleE > 0 ? scaleE : (G.scaleE || 0);
+  }
+  if (kind === 'S') {
+    if (!G || G.chartId === 0) return G && G.Rpx > 0 ? G.Rpx : 0;
+    if (G.chartId === 1) return G.S > 0 ? G.S : 0;
+    if (G.chartId === 2) return G.S > 0 ? 1.25 * G.S : 0;
+    if (G.chartId === 3) return G.Rpx > 0 ? G.Rpx : 0;
+    return G.Rpx > 0 ? 0.5 * G.Rpx : 0;
+  }
+  if (!G) return 0;
+  if (G.chartId === 1) return Math.max(G.S || 0, (G.y0 || 0) - 0.5 * (G.H || 0));
+  if (G.chartId === 2) return G.Rpx || 0;
+  if (G.chartId === BAND_ID) return G.S || 0;
+  return 0.5 * (G.Rpx || 0);
+}
+
+/**
+ * Compute mark screen radius `r` (px), unfloored `rawR`, and sub-pixel fade `alpha` in [0, 1] at local scale `k`,
+ * proportional to `k / kRef` relative to the reference mark radius `min(maxR, unit * kRef)`.
+ */
+export function markLocalRadius(k, kRef, unit = MARK_UNIT, opts = null) {
+  const maxR = opts && opts.maxR !== undefined ? opts.maxR : MARK_MAX;
+  const minR = opts && opts.minR !== undefined ? opts.minR : MARK_FLOOR;
+  const fadeLo = opts && opts.fadeLo !== undefined ? opts.fadeLo : MARK_FADE_LO;
+  const fadeHi = opts && opts.fadeHi !== undefined ? opts.fadeHi : MARK_FADE_HI;
+  const pen = opts && opts.pen > 0 ? opts.pen : 1;
+  if (!(k > 0) || !Number.isFinite(k)) return { r: 0, rawR: 0, alpha: 0 };
+  const kEff = k / pen;
+  const refEff = Number.isFinite(kRef) && kRef > 0 ? kRef / pen : 0;
+  const rRef = refEff > 0 ? Math.min(maxR, unit * refEff) : maxR;
+  const rawR = pen * Math.min(maxR, refEff > 0 ? rRef * (kEff / refEff) : unit * kEff);
+  if (!(rawR > fadeLo)) return { r: 0, rawR, alpha: 0 };
+  if (rawR >= fadeHi) return { r: rawR, rawR, alpha: 1 };
+  const t = Math.max(0, Math.min(1, (rawR - fadeLo) / Math.max(1e-6, fadeHi - fadeLo)));
+  return { r: Math.max(minR, rawR), rawR, alpha: t * (0.4 + 0.6 * t) };
+}
+
+/**
+ * Local screen pattern scale (CSS px per surface unit) at screen coordinate `(x, y)` for chart geometry `G`.
+ */
+export function screenScaleAt(kind, G, x, y, scaleE = 0) {
+  if (kind === 'E') {
+    if (!G || G.chartId === 0) return scaleE > 0 ? scaleE : (G && G.scaleE > 0 ? G.scaleE : 0);
+    if (G.chartId === 1) {
+      const dx = (x - G.cx) / Math.max(1, G.Rpx), dy = (y - G.cy) / Math.max(1, G.Rpx);
+      const r2 = dx * dx + dy * dy;
+      return r2 < 1 ? (G.Rpx / Math.max(1e-6, G.projR || 2.6)) * (1 - r2) : 0;
+    }
+    if (G.chartId === 2) {
+      const sx = (x - G.cx) / Math.max(1, G.Rpx), sy = (G.cy - y) / Math.max(1, G.Rpx);
+      const r2 = sx * sx + sy * sy;
+      if (r2 >= 1) return 0;
+      const sz = Math.sqrt(Math.max(0, 1 - r2));
+      const Rv = G.riemannView;
+      const qz = Rv ? Rv[2] * sx + Rv[5] * sy + Rv[8] * sz : sz;
+      return (G.Rpx / Math.max(1e-6, G.stereoR || 2.1)) * Math.max(0, 1 + qz) * (0.82 + 0.18 * sz);
+    }
+    if (G.chartId === 3) return Math.hypot(x - G.cx, y - G.cy) / Math.max(1e-6, G.ringKappa || 1);
+    return scaleE > 0 ? scaleE : (G.scaleE || 0);
+  }
+  if (!G) return 0;
+  if (G.chartId === 1) return Math.max(0, G.y0 - y);
+  if (G.chartId === BAND_ID) {
+    const d = Math.abs(y - G.cy) / Math.max(1, G.S);
+    return d < 0.5 * Math.PI ? G.S * Math.cos(d) : 0;
+  }
+  const dx = (x - G.cx) / Math.max(1, G.Rpx), dy = (y - G.cy) / Math.max(1, G.Rpx);
+  const r2 = dx * dx + dy * dy;
+  if (r2 >= 1) return 0;
+  return G.chartId === 2 ? G.Rpx * Math.pow(1 - r2, 0.75) : 0.5 * G.Rpx * (1 - r2);
+}
+
+/**
+ * Directional arrowhead screen size (px) at `(x, y)` proportional to local pattern scale, or 0 if sub-threshold.
+ */
+export function markArrowSize(kind, G, x, y, baseSize = 6.2, scaleE = 0, minSize = 1.1) {
+  const kRef = markRefScale(kind, G, scaleE);
+  if (!(kRef > 0)) return baseSize;
+  const k = screenScaleAt(kind, G, x, y, scaleE);
+  const sz = baseSize * Math.min(1, k / kRef);
+  return sz >= minSize ? sz : 0;
+}
 
 /**
  * How large each point's mark may be, on the surface: MARK_ROOM of the way to the nearest wall of its cell, taken as
@@ -301,9 +408,16 @@ export function polylineArrowPlacements(pts, { spacing = 78, minLen = ARROW_MIN_
 /** Append arrowheads along a screen polyline `pts` into `path`. Returns number of arrowheads placed. */
 export function traceArrowHeadsOnPolyline(path, pts, opts = {}) {
   const size = opts.size !== undefined ? opts.size : ARROW_SIZE;
+  const sizeAt = typeof opts.sizeAt === 'function' ? opts.sizeAt : null;
   const list = polylineArrowPlacements(pts, opts);
-  for (let i = 0; i < list.length; i++) arrowHeadPath(path, list[i].x, list[i].y, list[i].ux, list[i].uy, size);
-  return list.length;
+  let count = 0;
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i], sz = sizeAt ? sizeAt(p.x, p.y) : size;
+    if (!(sz > 0)) continue;
+    arrowHeadPath(path, p.x, p.y, p.ux, p.uy, sz);
+    count++;
+  }
+  return count;
 }
 
 /**

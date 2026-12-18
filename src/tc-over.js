@@ -15,7 +15,7 @@
 import { mdot as mink } from './hyp.js';
 import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, onH } from './tc-group.js';
 import { createGenOmit } from './gen-omit.js';
-import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements } from './marks.js';
+import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius } from './marks.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve } from './tc-copies.js';
@@ -339,7 +339,8 @@ export function createTcOverlay(deps) {
   function copiesFor(grp, mp, disc, W, H) {
     const fig = shown.fig, set = walkOf(grp), kind = grp.kind, few = fewCopies(grp);
     const stepPx = (x, s) => {
-      const d = kind === 'E' ? [x[0] + 0.1 * set.step, x[1], 1] : kind === 'H' ? between('H', x, gone(x), Math.min(1, 0.1 * set.step)) : x;
+      if (!s) return 0;
+      const d = kind === 'E' ? [x[0] + 0.1 * set.step, x[1], 1] : kind === 'H' ? between('H', x, gone(x), Math.min(1, 0.1 * set.step)) : between('S', x, goneS(x), Math.min(1, 0.1 * set.step));
       const e = mp.at(d);
       return e ? 10 * Math.hypot(e[0] - s[0], e[1] - s[1]) : 0;
     };
@@ -367,10 +368,12 @@ export function createTcOverlay(deps) {
         found.lineDirs.push(l.dir || null);
       }
     }
-    return (shown.copies = { grp, W, H, chart: disc.euclidChart + '|' + disc.chart, mid, at, lineReach: mp.lineReach, px: kind === 'S' ? 1 : stepPx(mid, at), least: list.cut ? list.least : 0, ...found });
+    return (shown.copies = { grp, W, H, chart: disc.euclidChart + '|' + disc.chart, mid, at, lineReach: mp.lineReach, px: stepPx(mid, at), least: list.cut ? list.least : 0, ...found });
   }
   /** A point of the hyperbolic plane one unit from x (any way). */
   const gone = (x) => { const p = onH(x), l = Math.hypot(p[0], p[1]), u = l > 1e-9 ? [-p[1] / l, p[0] / l, 0] : [1, 0, 0], c = Math.cosh(1), k = Math.sinh(1); return onH([c * p[0] + k * u[0], c * p[1] + k * u[1]]); };
+  /** A point on S^2 orthogonal to x. */
+  const goneS = (x) => { const ref = Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]; return unit3(cross3(x, ref)); };
 
   function draw(now) {
     const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup(), disc = deps.getDisc();
@@ -550,13 +553,15 @@ export function createTcOverlay(deps) {
       if (arrowSets.length) arrowheads(arrowSets, 6.5, 2.0, { spacing: 92, minLen: 16, edgeMargin: 12 });
       // (marks closer together than this would cover the picture: the more of them, the smaller and the paler)
       const list = [], crowd = Math.max(mp.globe ? 9 : Math.max(16, Math.sqrt((W * H) / (0.8 * MOST))), 1.1 * c.least);
+      const refPx = c.px > 1 ? Math.max(28, c.px) : 0;
       for (const k of c.marks) {
         const s = at(k.centre), q = s && k.near ? at(k.near[0]) : null;
         if (!s) continue;
         const px = q ? (set.step * Math.hypot(q[0] - s[0], q[1] - s[1])) / Math.max(1e-9, gapOf(kind, k.centre, k.near[0])) : 1e9;
         const alpha = COPY_ALPHA * ramp(px, crowd, 1.8 * crowd);
         if (!(alpha > 0.02)) continue;
-        const t = markAt(k.centre, k.near, Math.min(COPY_MARK_PX, 0.2 * px));
+        const rad = refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px);
+        const t = markAt(k.centre, k.near, rad);
         if (t) { t.alpha = alpha; list.push(t); tally.marks++; }
       }
       marks(list, 2.6);

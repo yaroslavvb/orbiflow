@@ -5,7 +5,7 @@
 import { markAngleSphere } from './sphere-chart.js';
 import { marked, markRadius, markShape, MARK_UNIT } from './marks.js';
 
-export const globeMarkRadius = R => Math.max(3, markRadius(R * 0.72, MARK_UNIT));
+export const globeMarkRadius = R => markRadius(R * 0.72, MARK_UNIT);
 
 export function sphereMarkAxes(G, T, p) {
   if (T && !G?.chartId) return [T[0], -T[3], -T[1], T[4]];
