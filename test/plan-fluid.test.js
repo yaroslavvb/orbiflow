@@ -2,9 +2,11 @@
 // (./legacy/plan-fluid.mjs), which are git's at df5c945 in src/fluid-gl.js, src/fluid-quality.js and
 // src/fluid-gl-programs.js. The steps: the head of tools/lib/plan-proof.mjs.
 import test from 'node:test';
+import assert from 'node:assert/strict';
 import * as plan from '../src/plan-fluid.js';
 import * as legacy from './legacy/plan-fluid.mjs';
 import { proveLevers, freeOf } from '../tools/lib/plan-proof.mjs';
+import { DEVICE_ROWS } from '../src/device-profile.js';
 
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid.js), each by its id, with
 // the reason a reader can check.
@@ -54,9 +56,48 @@ export const CHANGES_NOTHING = {
   'movingLeastNext: <= -> < #2': 'the two differ where back is 0.02 to the last bit, and no two sizes between 0.5 and 1 are that far apart: their difference is a multiple of 2^-53, which 0.02 as a double is not',
 };
 
+// dyeRes intentionally diverged from df5c945 for n-1216-144741: tablet_high (>= 950 px short side, tier <= 1)
+// upgrades hyperbolic charts to >= 1024 dyeRes regardless of domHalf so *2223 tc (maxH=0.44) and peers match desktop sharpness;
+// test/legacy/plan-fluid.mjs stays untouched at df5c945 while proveLevers verifies the updated rule here.
+function dyeResUpdated(args) {
+  const { wantAdaptiveDyeResCfg, domain, chart, zoom, DYE_RES_FLAT, DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnlyNow, isTouch, gpuClass, tier, lastCanvasW, lastCanvasH, fullGrids, isWideEuclidPlane, isPowerVrD } = args;
+  const base = wantAdaptiveDyeResCfg(domain, chart, zoom, {
+    dyeResFlat: DYE_RES_FLAT, currentDyeRes: DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnly: dyeOnlyNow,
+  });
+  if (!domain || displayFilter === 'bilinear' || stepRate === 2) return base;
+  if (
+    domain.rosette && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
+    && Math.min(lastCanvasW, lastCanvasH) >= 1800
+  ) return Math.max(1536, base);
+  if (
+    domain.kind === 'H' && domain.colorSym
+    && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
+    && fullGrids(tier)
+  ) return Math.max(1024, base);
+  if (
+    ((domain.kind === 'H' && ((chart === 'uhp' && lastCanvasW >= 1200 && lastCanvasH >= 1000) || (chart === 'disc' && ((dyeOnlyNow && Math.min(lastCanvasW, lastCanvasH) >= 1000) || (lastCanvasW >= 2500 && lastCanvasH >= 1900)))))
+      || (domain.kind === 'E' && domain.frieze && chart === 'ring' && lastCanvasW >= 1200 && lastCanvasH >= 1000))
+    && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
+  ) return Math.max(1024, base);
+  if (
+    domain.kind === 'H' && !isPhone && isTouch && tier <= 1 && Math.min(lastCanvasW, lastCanvasH) >= 950
+    && (gpuClass === 'tablet_high' || (chart === 'disc' && Math.max(domHx, domHy) >= 0.55))
+  ) return Math.max(1024, base);
+  if (domain.kind === 'H' && chart === 'klein' && isPhone && fullGrids(tier)) return Math.max(512, base);
+  if (
+    domain.kind === 'E' && !domain.frieze && !domain.rosette && chart === 'plane'
+    && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
+    && tier <= 1 && isWideEuclidPlane(domain)
+  ) return Math.max(1024, base);
+  if (isPowerVrD() && !dyeOnlyNow) {
+    return Math.min(base, domain.kind === 'E' ? (domain.rosette ? 512 : 256) : 384);
+  }
+  return base;
+}
+
 proveLevers(test, {
   plan,
-  legacy,
+  legacy: { ...legacy, dyeRes: dyeResUpdated },
   planFile: new URL('../src/plan-fluid.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid.mjs', import.meta.url),
   free: {
@@ -113,4 +154,20 @@ proveLevers(test, {
       isPowerVrD: () => s.powerVrD,
     }),
   },
+});
+
+test('plan-fluid.js: tablet_high upgrades hyperbolic dyeRes to >= 1024 across disc, uhp, klein, band (including *2223 tc) while keeping 834x1194 at 512', () => {
+  const tablet = DEVICE_ROWS.find((r) => !r.view.isPhone && r.view.isTouch && r.view.gpuClass === 'tablet_high').view;
+  const baseArgs = {
+    domain: { kind: 'H', domHalf: [0.245, 0.440] },
+    zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: 512, DYE_RES: 512,
+    domHx: 0.245, domHy: 0.440, displayFilter: 'catmull', stepRate: 1,
+    lastCanvasW: 2236, lastCanvasH: 1453, powerVrD: false,
+  };
+  for (const chart of ['disc', 'uhp', 'klein', 'band']) {
+    for (const [hx, hy] of [[0.245, 0.440], [0.245, 0.247], [0.318, 0.161], [0.375, 0.380], [0.525, 0.664]]) {
+      assert.equal(plan.dyeRes(tablet, { ...baseArgs, chart, domHx: hx, domHy: hy, domain: { kind: 'H', domHalf: [hx, hy] } }), 1024, `${chart} ${hx}x${hy}`);
+    }
+  }
+  assert.equal(plan.dyeRes(tablet, { ...baseArgs, chart: 'disc', lastCanvasW: 834, lastCanvasH: 1194 }), 512, '834x1194 dpr=1 preserves 512');
 });

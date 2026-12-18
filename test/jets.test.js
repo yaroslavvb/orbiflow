@@ -1166,3 +1166,32 @@ test('336 with colorings (c6.2.2, c3.1.2) and peer cone-point orbifolds deduplic
     setJetLook('fill');
   }
 });
+
+test('*2223 tc and peer hyperbolic Jets preserve pure-black dark plumes alternating with bright color plumes', () => {
+  assert.equal(TUNE.darkPlume, 1);
+  const keep = { darkPlume: TUNE.darkPlume };
+  try {
+    setJetLook('glow');
+    for (const [sig, text] of [['*2223', 'g1_c2.0.0.1_t2.0.0.1'], ['*2223', null], ['*642', null], ['3333', null], ['2223', null]]) {
+      tcClear();
+      const m = makeModel(parseSignature(sig));
+      if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
+      const d = buildFluidDomain(m), set = buildJets(m, d);
+      const T = set.tc && set.tc.period > 0 ? set.tc.period : FLASH_SEC;
+      let sawDark = false, sawBright = false;
+      for (let f = 0; f < Math.round(T * 60); f++) {
+        const pks = jetPackets(set, f / 60, 1 / 60);
+        for (const p of pks) {
+          const mx = Math.max(...p.color);
+          if (mx === 0) sawDark = true;
+          if (mx > 0.75) sawBright = true;
+        }
+      }
+      assert.ok(sawDark && sawBright, `${sig}${text ? ' ' + text : ''}: emits pure-black dark plumes and bright colored plumes`);
+    }
+  } finally {
+    tcClear();
+    Object.assign(TUNE, keep);
+    setJetLook('fill');
+  }
+});

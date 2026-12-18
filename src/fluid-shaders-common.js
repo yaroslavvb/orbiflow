@@ -131,8 +131,12 @@ ${dyeOnly ? '    float reliefOn = uDyeOnly != 0 ? 0.0 : 1.0;\n' : ''}    vec3 nr
     float ndl = max(0.0, dot(nrm, vec3(0.38832158, 0.56090895, 0.73349632)));
     float s2 = ndl * ndl, s4 = s2 * s2, s8 = s4 * s4;
     float spec = s8 * s8 * s2 * specMask${off};
+    float edgeSpec = max(0.0, spec - 0.004);
+    float darkEdge = uDark > 1.5
+      ? max(smoothstep(0.08, 0.45, lum), 0.40 * smoothstep(0.006, 0.035, length(vec2(dx, dy))))
+      : smoothstep(0.08, 0.45, lum);
     col = base;
-    if (uDark > 0.5) col += vec3(0.16, 0.20, 0.22) * spec * smoothstep(0.08, 0.45, lum) * inkAmt;
+    if (uDark > 0.5) col += vec3(0.16, 0.20, 0.22) * (uDark > 1.5 ? edgeSpec : spec) * darkEdge * inkAmt;
     else col += vec3(0.12) * spec * smoothstep(0.06, 0.4, inkAmt);
     col = clamp(col, 0.0, 1.0);
   }

@@ -24,6 +24,8 @@ import {
   findBestHypShift,
   createFluidHypZoomGL,
 } from '../src/fluid-hyp-zoom-gl.js';
+import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
+import { inkOverGLSL, fluidDarkMode } from '../src/fluid-shaders-common.js';
 import { createMockGl } from './_gl-mock.js';
 
 function checkBalanced(src, name) {
@@ -994,4 +996,36 @@ test('centered disc keeps grid across small pan steps and uses crisp fixed-zoom 
   }
   assert.ok(shifts > 0 && shifts < 20, `centered disc skips redundant per-frame reprojection (${shifts}/40 frames shifted)`);
   hz.dispose();
+});
+
+test('Jets display and ink shaders preserve uDyeOnly guard, dark-edge relief on black ground, and bounded Catmull-Rom crispness', () => {
+  assert.equal(fluidDarkMode(true, true), 2);
+  assert.equal(fluidDarkMode(true, false), 1);
+  assert.equal(fluidDarkMode(false, true), 0);
+
+  for (const [name, src] of [
+    ['DISPLAY_H_FS', FLUID_SHADERS.DISPLAY_H_FS],
+    ['DISPLAY_H_FAST_FS', FLUID_SHADERS.DISPLAY_H_FAST_FS],
+    ['DISPLAY_CACHED_H_FS', FLUID_SHADERS.DISPLAY_CACHED_H_FS],
+    ['DISPLAY_E_FS', FLUID_SHADERS.DISPLAY_E_FS],
+  ]) {
+    assert.ok(src.includes('reliefOn = uDyeOnly != 0 ? 0.0 : 1.0'), `${name}: keeps uDyeOnly reliefOn guard`);
+    assert.ok(src.includes('darkEdge'), `${name}: includes darkEdge bevel for dark Jets ground`);
+    assert.ok(src.includes('edgeSpec'), `${name}: includes edgeSpec threshold for clean dark ground`);
+    assert.ok(src.includes('gradMag') && src.includes('crowdFade * reliefOn;'), `${name}: includes gradient-coupled micro-contrast fading via reliefOn on zoom`);
+  }
+
+  for (const [name, src] of [
+    ['DISPLAY_H_FS', FLUID_SHADERS.DISPLAY_H_FS],
+    ['DISPLAY_H_FAST_FS', FLUID_SHADERS.DISPLAY_H_FAST_FS],
+    ['DISPLAY_CACHED_H_FS', FLUID_SHADERS.DISPLAY_CACHED_H_FS],
+    ['DISPLAY_E_FS', FLUID_SHADERS.DISPLAY_E_FS],
+  ]) {
+    assert.ok(src.includes('(0.28) * (t2 - 0.25 * (t0 + t1 + t3 + t4))'), `${name}: applies bounded 0.28 Catmull-Rom sharpening`);
+    assert.ok(src.includes('clamp(resCol + (0.28)'), `${name}: clamps sharpened Catmull-Rom sample to [nbMin, nbMax]`);
+    assert.ok(src.includes('nbMin, nbMax)'), `${name}: uses neighbor clamp bounds [nbMin, nbMax]`);
+  }
+
+  const inkSrc = inkOverGLSL('col', 'uDye');
+  assert.ok(inkSrc.includes('uDark > 1.5') && inkSrc.includes('darkEdge') && inkSrc.includes('edgeSpec'), 'inkOverGLSL applies darkEdge/edgeSpec on dark Jets ground');
 });

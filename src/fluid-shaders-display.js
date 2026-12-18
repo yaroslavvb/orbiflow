@@ -487,14 +487,18 @@ vec4 shadeFluidLod(vec4 dye, float dark, float rimCov, float rimSoft, float glob
     float s4 = s2 * s2;
     float s8 = s4 * s4;
     float spec = s8 * s8 * s2 * specMask * (1.0 - 0.85 * lodFade) * crowdFade * reliefOn;
-    // Subtle gradient-coupled micro-contrast along fine turbulent filaments under magnification
-    float gradMag = clamp(length(vec2(dx, dy)) * 14.0, 0.0, 1.0) * mag * (1.0 - lodFade) * reliefOn;
+    float edgeSpec = max(0.0, spec - 0.004);
+    // Gradient-coupled micro-contrast along fine turbulent filaments at native scale (fades out via reliefOn on zoom)
+    float gradMag = clamp(length(vec2(dx, dy)) * 14.0, 0.0, 1.0) * (0.45 + 0.55 * mag) * (1.0 - lodFade) * crowdFade * reliefOn;
+    float darkEdge = dark > 1.5
+      ? max(smoothstep(0.08, 0.45, lum), 0.40 * smoothstep(0.006, 0.035, length(vec2(dx, dy))))
+      : smoothstep(0.08, 0.45, lum);
     if (uOverlay > 0.5) {
       vec3 overInk;
       vec3 specCol;
       if (dark > 0.5) {
         overInk = inkCol * (1.0 + 0.18 * smoothstep(0.15, 0.75, lum) + 0.12 * gradMag);
-        specCol = vec3(0.16, 0.20, 0.22) * spec * (1.0 + 0.35 * mag) * smoothstep(0.08, 0.45, lum) * inkAmt;
+        specCol = vec3(0.16, 0.20, 0.22) * (dark > 1.5 ? edgeSpec : spec) * (1.0 + 0.35 * mag) * darkEdge * inkAmt;
       } else {
         overInk = pow(inkCol, vec3(1.18)) * (0.90 - 0.05 * gradMag);
         specCol = vec3(0.12) * spec * (1.0 + 0.35 * mag) * smoothstep(0.06, 0.4, inkAmt);
@@ -505,7 +509,7 @@ vec4 shadeFluidLod(vec4 dye, float dark, float rimCov, float rimSoft, float glob
     }
     if (dark > 0.5) {
       vec3 litInk = inkCol * (1.0 + 0.18 * smoothstep(0.15, 0.75, lum) + 0.12 * gradMag);
-      col = mix(groundShaded, litInk, inkAmt) + vec3(0.16, 0.20, 0.22) * spec * (1.0 + 0.35 * mag) * smoothstep(0.08, 0.45, lum) * inkAmt;
+      col = mix(groundShaded, litInk, inkAmt) + vec3(0.16, 0.20, 0.22) * (dark > 1.5 ? edgeSpec : spec) * (1.0 + 0.35 * mag) * darkEdge * inkAmt;
     } else {
       vec3 jewel = pow(inkCol, vec3(1.18)) * (0.90 - 0.05 * gradMag);
       col = mix(groundShaded, jewel, inkAmt) + vec3(0.12) * spec * (1.0 + 0.35 * mag) * smoothstep(0.06, 0.4, inkAmt);
@@ -557,6 +561,7 @@ vec4 sampleDyeClamped(sampler2D tex, vec2 uv, float res, int filt, float mag, fl
   uvExpr: 'uv',
   resExpr: 'res',
   prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
+  sharpExpr: '0.28',
 }) + `
   if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
     float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
@@ -619,6 +624,7 @@ vec4 sampleDyeClampedBasic(sampler2D tex, vec2 uv, float res, int filt) {
   uvExpr: 'uv',
   resExpr: 'res',
   prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
+  sharpExpr: '0.28',
 }) + `
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
@@ -1563,6 +1569,7 @@ vec4 sampleDyeChild(sampler2D tex, vec2 uv, float res, int filt, float mag) {
   uvExpr: 'uv',
   resExpr: 'res',
   prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
+  sharpExpr: '0.28',
 }) + `
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
@@ -1612,6 +1619,7 @@ vec4 sampleDyeE(sampler2D tex, vec2 uv, float res, int frieze, int filt, float m
   uvExpr: 'uv',
   resExpr: 'res',
   prepCoords: `  if (frieze != 0) { float hi = 1.0 - eps; tc0.y = clamp(tc0.y, eps, hi); tc12.y = clamp(tc12.y, eps, hi); tc3.y = clamp(tc3.y, eps, hi); }`,
+  sharpExpr: '0.28',
 }) + `
   if (useMip) {
     vec4 area = clamp(textureLod(tex, uv, -log2(ppt)), vec4(0.0), vec4(1.0));

@@ -303,8 +303,8 @@ export function dyeRes(dev, s) {
       && !isPhone && !isTouch && gpuClass === 'desktop_high' && tier === 0
     ) return Math.max(1024, base);
     if (
-      domain.kind === 'H' && chart === 'disc' && !isPhone && isTouch && tier <= 1
-      && Math.min(lastCanvasW, lastCanvasH) >= 950 && Math.max(domHx, domHy) >= 0.55
+      domain.kind === 'H' && !isPhone && isTouch && tier <= 1 && Math.min(lastCanvasW, lastCanvasH) >= 950
+      && (gpuClass === 'tablet_high' || (chart === 'disc' && Math.max(domHx, domHy) >= 0.55))
     ) return Math.max(1024, base);
     if (domain.kind === 'H' && chart === 'klein' && isPhone && fullGrids(dev, s)) return Math.max(512, base);
     if (
