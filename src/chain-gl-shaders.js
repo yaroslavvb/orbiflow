@@ -1471,6 +1471,7 @@ uniform vec4 uLatInv;
 uniform vec4 uLatMode;
 uniform float uTapPhase;
 uniform float uDpr;
+uniform float uSrcTransparent;
 out vec4 o;
 ${SRGB_LINEAR_GLSL}
 // 2: on the screen; 1: on the sphere's front and inside the disc, off the screen; 0: behind the sphere or past the disc
@@ -1502,11 +1503,12 @@ void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv, cssPos = uv0 * uCssSize, invCss = 1.0 / uCssSize;
   vec2 u = (cssPos - uRect.xy) / uRect.z;
   float r2 = dot(u, u);
-  if (r2 >= 1.0) { o = encodeOut(sampleLin(uv0)); return; }
+  if (r2 >= 1.0) { o = uSrcTransparent > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
   bool riem = uRect.w > 1.5;
   vec3 p = vec3(u, sqrt(max(0.0, 1.0 - r2)));
   float ph = uJit.x > 0.5 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715)))) : uTapPhase;
   vec4 acc = vec4(0.0);
+  float wSum = 0.0;
   for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
     if (j >= uTaps) break;
     float fj = float(j) + ph, tau = uSpan.x + fj * uSpan.y;
@@ -1537,8 +1539,14 @@ void main() {
     }
     if (at < 0.5) continue;
     acc += sampleLin(clamp((uRect.xy + u2 * uRect.z) * invCss, vec2(0.0), vec2(1.0)));
+    wSum += 1.0;
+  }
+  float cov = clamp(0.5 - (sqrt(r2) - 1.0) * uRect.z * uDpr, 0.0, 1.0);
+  if (uSrcTransparent > 0.5) {
+    vec4 lin = wSum > 0.0 ? (acc / wSum) : sampleLin(uv0);
+    o = encodeOut(lin * cov);
+    return;
   }
   if (acc.a <= 1e-5) { o = encodeOut(sampleLin(uv0)); return; }
-  float cov = clamp(0.5 - (sqrt(r2) - 1.0) * uRect.z * uDpr, 0.0, 1.0);
   o = encodeOut(vec4(acc.rgb / acc.a * cov, cov));
 }`;

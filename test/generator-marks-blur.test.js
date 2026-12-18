@@ -7,6 +7,7 @@ import { defaultEuclid, sceneEuclid } from '../src/euclidean.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
+import { FLOW_ECHART_FS } from '../src/chain-gl-shaders.js';
 
 function makeGLMock() {
   let id = 1;
@@ -55,6 +56,7 @@ function make2DRecorder() {
     lineTo: () => {},
     arc: () => {},
     rect: () => {},
+    roundRect: () => {},
     clip: () => {},
     clearRect: () => {},
     fillRect: () => {},
@@ -65,6 +67,7 @@ function make2DRecorder() {
     fill: () => ops.push('fill'),
     stroke: () => ops.push('stroke:' + ctx.strokeStyle),
     fillText: (s) => ops.push('text:' + s),
+    strokeText: () => {},
     measureText: (s) => ({ width: String(s || '').length * 7 }),
     createRadialGradient: () => ({ addColorStop() {} }),
   };
@@ -274,9 +277,59 @@ test('drawProjected routes fluid moving proj, riemann, and ring through chainGL 
     assert.ok(echartCall && echartCall.opts.echart.id === expectId, `${chart} passed echart.id=${expectId}`);
     assert.equal(echartCall.opts.srcFlipY, 1);
     assert.equal(echartCall.opts.srcLinear, 0);
+    assert.equal(echartCall.opts.srcTransparent, true, `${chart} sets srcTransparent: true`);
     assert.equal(D.renderPath(), '2d-blur');
     assert.deepEqual(evs, [{ drawn: true, exposed: true }]);
   }
+});
+
+test('FLOW_ECHART_FS supports transparent marks and euclid-draw suppresses ringBadges/bigCones when glDrewCones is true', (t) => {
+  assert.match(FLOW_ECHART_FS, /uniform float uSrcTransparent;/);
+  assert.match(FLOW_ECHART_FS, /float wSum = 0\.0;/);
+  assert.match(FLOW_ECHART_FS, /if \(uSrcTransparent > 0\.5\)\s*\{[\s\S]*?acc \/ wSum/);
+
+  const prevPath = globalThis.Path2D;
+  t.after(() => {
+    if (prevPath === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = prevPath;
+  });
+  globalThis.Path2D = class { moveTo() {} lineTo() {} quadraticCurveTo() {} arc() {} rect() {} closePath() {} };
+
+  const st = defaultEuclid('22i');
+  const sc = sceneEuclid(st, 12);
+  const draw = createEuclidDrawer();
+  const G = euclidChartGeom('ring', 800, 600, { subtype: 'frieze', ringCopies: 4 });
+  const ords = Array(12).fill(2);
+  ords[0] = 13;
+  const { ctx, ops } = make2DRecorder();
+  draw(ctx, {
+    W: 800, H: 600, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: G.scaleE, zoom: 1,
+    dark: true, isFluid: true, over: false, marksOff: false,
+    euclidGeom: G, euclidChart: 'ring', euclidSubtype: 'frieze',
+    view: st.view, scene: sc, n: 3,
+    colors: ['#4af', '#fa4', '#4fa'], orders: ords,
+    conesShown: sc.cones, linesShown: [], segsShown: [], glidesShown: [],
+    names: ['R13', null, null],
+    selC: new Set([0]), mark: new Set([0]),
+    overlayOnly: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true, skipRim: true,
+  });
+  // Ring badge "13" must NOT be painted sharp when glDrewCones is true; only name pill "R13" may appear.
+  const texts = ops.filter((op) => op.startsWith('text:'));
+  assert.ok(!texts.includes('text:13'), 'ringBadges must not paint onto #c2 when glDrewCones is true');
+  assert.ok(texts.includes('text:R13'), 'feature name pill still paints when glDrewCones is true');
+  // At glDrewCones: false, ring badge "13" MUST paint (into pat2d for blurring).
+  const recPat = make2DRecorder();
+  draw(recPat.ctx, {
+    W: 800, H: 600, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: G.scaleE, zoom: 1,
+    dark: true, isFluid: true, over: false, marksOff: false,
+    euclidGeom: G, euclidChart: 'ring', euclidSubtype: 'frieze',
+    view: st.view, scene: sc, n: 3,
+    colors: ['#4af', '#fa4', '#4fa'], orders: ords,
+    conesShown: sc.cones, linesShown: [], segsShown: [], glidesShown: [],
+    names: ['R13', null, null],
+    overlayOnly: false, glDrewCones: false, glDrewLines: false, glDrewSegs: false, skipRim: true, skipNames: true,
+  });
+  assert.ok(recPat.ops.includes('text:13'), 'ringBadges still paint when glDrewCones is false');
 });
 
 test('blurInfo reports unblurredMarks: true whenever sharp marks overlay a blurActive GL frame', async (t) => {

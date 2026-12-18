@@ -1075,7 +1075,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
             const blurRes = chainGL.applyBlurToFbo(srcTex, null, Math.max(2, Math.round(W * dpr)), Math.max(2, Math.round(H * dpr)), {
               W, H, dpr, cx: Ge.cx, cy: Ge.cy, Rpx: Ge.Rpx, scaleE: D.scaleE, zoom: D.zoom,
               kind: 'E', chart: 'plane', echart, motion: o.motion,
-              srcFlipY: 1, srcLinear: 0, srcW: pat2d.width, srcH: pat2d.height,
+              srcFlipY: 1, srcLinear: 0, srcTransparent: true, srcW: pat2d.width, srcH: pat2d.height,
               activate: true, drewCones: true, drewLines: true, drewSegs: true, drewOverlay: true,
               drsScale: patScaleFluid, pxPerCss: dpr * patScaleFluid,
             });

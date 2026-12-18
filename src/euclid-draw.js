@@ -1458,42 +1458,42 @@ export function createEuclidDrawer(labelTracker) {
       if (hasFade0) paintFadeBucket(fadeBuckets[0], MARK_FADE_MULTS[0]);
       if (hasFade1) paintFadeBucket(fadeBuckets[1], MARK_FADE_MULTS[1]);
       if (hasFull) paintFadeBucket(fadeBuckets[2], MARK_FADE_MULTS[2]);
-    }
 
-    for (const b of ringBadges) {
-      if (b.fade < 0.99) ctx.globalAlpha = b.fade;
-      markBadge(ctx, b.n, b.x, b.y, b.r, isFluid ? (colors[b.f] || ink) : ink, ground);
-      if (b.fade < 0.99) ctx.globalAlpha = 1;
-    }
+      for (const b of ringBadges) {
+        if (b.fade < 0.99) ctx.globalAlpha = b.fade;
+        markBadge(ctx, b.n, b.x, b.y, b.r, isFluid ? (colors[b.f] || ink) : ink, ground);
+        if (b.fade < 0.99) ctx.globalAlpha = 1;
+      }
 
-    for (const c of bigCones) {
-      const ord = ords ? ords[c.f] : (c.order || 0);
-      eachConeScreen(c, (px, py, k, foreshort, fade, pForAng) => {
-        const rRes = markLocalRadius(k * foreshort, kRef, 1.3 * unitOf(c), { maxR: 8.5 });
-        const coneFade = rRes.alpha * fade;
-        if (!(coneFade > 0.01)) return;
-        const R2 = rRes.r;
-        if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
+      for (const c of bigCones) {
+        const ord = ords ? ords[c.f] : (c.order || 0);
+        eachConeScreen(c, (px, py, k, foreshort, fade, pForAng) => {
+          const rRes = markLocalRadius(k * foreshort, kRef, 1.3 * unitOf(c), { maxR: 8.5 });
+          const coneFade = rRes.alpha * fade;
+          if (!(coneFade > 0.01)) return;
+          const R2 = rRes.r;
+          if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
+            if (coneFade < 0.99) ctx.globalAlpha = coneFade;
+            markBadge(ctx, ord, px, py, R2, colors[c.f] || ink, ground);
+            if (coneFade < 0.99) ctx.globalAlpha = 1;
+            return;
+          }
+          ctx.beginPath();
+          if (marked(ord) && R2 >= MARK_SHAPE_MIN && c.T) {
+            const ang = euclidMarkAngle(G, pForAng, dirOf(c));
+            recordMarkStat(markStats, ord, px, py, R2, ang, c.corner);
+            markShape(ctx, ord, px, py, R2, ang);
+          } else {
+            markStats.dots++;
+            ctx.moveTo(px + R2, py); ctx.arc(px, py, R2, 0, TAU);
+          }
           if (coneFade < 0.99) ctx.globalAlpha = coneFade;
-          markBadge(ctx, ord, px, py, R2, colors[c.f] || ink, ground);
+          if (isFluid && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(); }
+          ctx.fillStyle = colors[c.f] || ink; ctx.fill();
+          ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke();
           if (coneFade < 0.99) ctx.globalAlpha = 1;
-          return;
-        }
-        ctx.beginPath();
-        if (marked(ord) && R2 >= MARK_SHAPE_MIN && c.T) {
-          const ang = euclidMarkAngle(G, pForAng, dirOf(c));
-          recordMarkStat(markStats, ord, px, py, R2, ang, c.corner);
-          markShape(ctx, ord, px, py, R2, ang);
-        } else {
-          markStats.dots++;
-          ctx.moveTo(px + R2, py); ctx.arc(px, py, R2, 0, TAU);
-        }
-        if (coneFade < 0.99) ctx.globalAlpha = coneFade;
-        if (isFluid && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(); }
-        ctx.fillStyle = colors[c.f] || ink; ctx.fill();
-        ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke();
-        if (coneFade < 0.99) ctx.globalAlpha = 1;
-      });
+        });
+      }
     }
 
     // ---- 8. Cut preview ----

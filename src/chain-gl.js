@@ -694,8 +694,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // scaleE }, from domain-gl.js; the motion's sphere turn is `motion.omega` (page-loop.js, buildFrameMotion), its
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
   function runEChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
+    const { G, gW, gH, motion, echart, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, srcTransparent = 0, jit = false, scissor1x1 = false, phase = 0.5 } = opts;
     const u = beginBlurPass(flowEChartP, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
+    if (u.uSrcTransparent !== undefined && u.uSrcTransparent !== null) gl.uniform1f(u.uSrcTransparent, srcTransparent ? 1.0 : 0.0);
     const X = motion.X || {}, om = echart.id === 2 ? motion.omega : null;
     const rate = om && om.radPerSec > 0 ? om.radPerSec : 0;
     const R = echart.riemannView || ID3;
@@ -1654,6 +1655,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         srcFlipY: opts.srcFlipY ? 1 : 0,
         srcLinear: passSrcLinear,
         dstLinear: opts.dstLinear ? 1 : 0,
+        srcTransparent: opts.srcTransparent ? 1 : 0,
         dpr,
         reprojPsu: opts.reprojPsu || null,
         srcRect: opts.srcRect || null,
