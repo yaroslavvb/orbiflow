@@ -399,17 +399,23 @@ uniform float uMsCascade;
 // Screen-space magnification factor in [0, 1] from domain UV derivatives:
 // 0 at well-sampled regions (e.g. bottom of UHP or normal disc), -> 1 when magnified (top of UHP, Klein o∞, phone *632, or zoomed in).
 // Fold-seam jumps produce huge fwidth(uv) so smoothstep automatically yields 0 on seams (zero wall artifacts).
-float viewMagFromUv(vec2 uv, float res) {
+float viewMagFromUv2(vec2 uv, vec2 res) {
   vec2 duv = max(abs(dFdx(uv)), abs(dFdy(uv))) * res;
   float tpp = min(duv.x, duv.y);
   return 1.0 - smoothstep(0.22, 0.95, tpp);
 }
+float viewMagFromUv(vec2 uv, float res) {
+  return viewMagFromUv2(uv, vec2(res));
+}
 // Physical pixels per base dye texel (0 on fold/wrap seams where UV jumps).
-float viewPptFromUv(vec2 uv, float res) {
+float viewPptFromUv2(vec2 uv, vec2 res) {
   vec2 duv = max(abs(dFdx(uv)), abs(dFdy(uv))) * res;
   if (max(duv.x, duv.y) > 3.5) return 0.0;
   float tpp = min(duv.x, duv.y);
   return 1.0 / max(0.02, tpp);
+}
+float viewPptFromUv(vec2 uv, float res) {
+  return viewPptFromUv2(uv, vec2(res));
 }
 // Multi-scale Kolmogorov curl-noise detail cascade (adapted from turbulence-multi-scale/src/shaders.js).
 // Zero cost at 1x native views (ppt <= 1.35); smoothly reveals orbifold-symmetric fine eddies when zoomed in.
@@ -568,7 +574,7 @@ vec4 sampleDyeClamped(sampler2D tex, vec2 uv, float res, int filt, float mag, fl
   uvExpr: 'uv',
   resExpr: 'res',
   prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
-  sharpExpr: '0.28',
+  sharpExpr: '0.28 * (1.0 - smoothstep(1.6, 2.8, ppt))',
 }) + `
   if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
     float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
@@ -576,6 +582,32 @@ vec4 sampleDyeClamped(sampler2D tex, vec2 uv, float res, int filt, float mag, fl
     float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
     if (act > 0.004) {
       vec3 ms = msCascade(uv, res, ppt, simTime, act);
+      if (dot(ms.xy, ms.xy) > 1e-12) {
+        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
+        resCol = mix(resCol, adv, 0.65);
+        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
+      }
+    }
+  }
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}
+vec4 sampleDyeClamped(sampler2D tex, vec2 uv, vec2 res, int filt, float mag, float ppt, float simTime) {
+  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
+  vec2 eps = 0.5 / res;
+  vec2 lo = eps, hi = 1.0 - eps;
+  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
+  sharpExpr: '0.28 * (1.0 - smoothstep(1.6, 2.8, ppt))',
+}) + `
+  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
+    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
+    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
+    if (act > 0.004) {
+      vec3 ms = msCascade(uv, max(res.x, res.y), ppt, simTime, act);
       if (dot(ms.xy, ms.xy) > 1e-12) {
         vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
         resCol = mix(resCol, adv, 0.65);
@@ -711,6 +743,11 @@ uniform float uHypSparkGain;
 uniform vec2 uHypChildParams; // (halfR > 0 ? 1/(2*halfR) : 0, blendWeight)
 uniform float uHypChildDyeRes;
 uniform mat3 uHypChildInvC;
+uniform int uHypChildMode;
+uniform vec2 uHypChildCenter;
+uniform vec2 uHypChildInv2Half;
+uniform float uHypChildFeather;
+uniform vec2 uHypChildDyeSize;
 `;
 export const HYP_CHILD_SAMPLE_GLSL = `
 // Only dye is simulated in the window. Composite the parent's current
@@ -721,26 +758,58 @@ vec2 gHypSparkUv = vec2(0.0);
 vec4 gHypSparkSum = vec4(0.0);
 float gHypSparkCount = 0.0;
 vec4 hypSpark(vec2 uv) {
-  return clamp(textureLod(uHypSpark, uv, 0.0), 0.0, 1.0) * uHypSparkGain;
+  vec2 sz = vec2(textureSize(uHypSpark, 0));
+  if (sz.x < 4.0 || sz.y < 4.0) return vec4(0.0);
+  vec2 p = uv * sz - 0.5;
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) * (1.0 / 6.0);
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) * (1.0 / 6.0);
+  vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) * (1.0 / 6.0);
+  vec2 w3 = f3 * (1.0 / 6.0);
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 eps = 0.5 / sz;
+  vec2 h0 = clamp((i - 0.5 + w1 / max(vec2(1e-5), g0)) / sz, eps, 1.0 - eps);
+  vec2 h1 = clamp((i + 1.5 + w3 / max(vec2(1e-5), g1)) / sz, eps, 1.0 - eps);
+  vec4 c = g0.y * (g0.x * textureLod(uHypSpark, vec2(h0.x, h0.y), 0.0)
+                 + g1.x * textureLod(uHypSpark, vec2(h1.x, h0.y), 0.0))
+         + g1.y * (g0.x * textureLod(uHypSpark, vec2(h0.x, h1.y), 0.0)
+                 + g1.x * textureLod(uHypSpark, vec2(h1.x, h1.y), 0.0));
+  return clamp(c, vec4(0.0), vec4(1.0)) * uHypSparkGain;
 }
 vec2 screenToZPicH(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
   vec3 qChild = uHypChildInvC * screenToQPic(pos, chart, uhpParam, center, rpx);
   return qChild.xy / max(1.0, 1.0 + qChild.z);
+}
+vec2 hypToLocalUhpH(vec3 q) {
+  float den = q.y > 0.0 ? (1.0 + q.x * q.x) / max(1e-6, q.z + q.y) : max(1e-6, q.z - q.y);
+  den = max(1e-6, den);
+  return vec2(q.x / den, 1.0 / den);
 }
 vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
   if (uHypChildParams.y > 0.001 && uHypChildParams.x > 0.0 && uHypChildDyeRes > 1.0) {
     // Yield to cusp shader ink inside cusps so parent-fed zoom window stays invisible above cusp blend seam.
     float keep = 1.0 - cuspInkShare();
     if (keep <= 0.002) return baseDye;
-    vec2 zChild = screenToZPicH(pos, uChart, uUhp, uCenter, uRpx);
-    vec2 cUv = zChild * uHypChildParams.x + 0.5;
+    vec2 cUv;
+    if (uHypChildMode == 1) {
+      vec3 qChild = uHypChildInvC * screenToQPic(pos, uChart, uUhp, uCenter, uRpx);
+      cUv = (hypToLocalUhpH(qChild) - uHypChildCenter) * uHypChildInv2Half + 0.5;
+    } else {
+      vec2 zChild = screenToZPicH(pos, uChart, uUhp, uCenter, uRpx);
+      vec2 inv2H = uHypChildInv2Half.x > 0.0 ? uHypChildInv2Half : vec2(uHypChildParams.x);
+      cUv = (zChild - uHypChildCenter) * inv2H + 0.5;
+    }
+    float fWidth = uHypChildFeather > 0.0 ? uHypChildFeather : 0.085;
     float edgeMin = min(min(cUv.x, 1.0 - cUv.x), min(cUv.y, 1.0 - cUv.y));
     if (edgeMin > 0.004) {
-      float t = clamp((edgeMin - 0.004) / 0.085, 0.0, 1.0);
+      float t = clamp((edgeMin - 0.004) / fWidth, 0.0, 1.0);
       float edge = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-      float cMag = uFilter == 0 ? viewMagFromUv(cUv, uHypChildDyeRes) : 0.0;
-      float cPpt = uFilter == 0 ? viewPptFromUv(cUv, uHypChildDyeRes) : 0.0;
-      vec4 childCol = sampleDyeClamped(uHypChildDye, cUv, uHypChildDyeRes, uFilter, cMag, cPpt, uSimTime);
+      vec2 cSize = uHypChildDyeSize.x > 1.0 ? uHypChildDyeSize : vec2(uHypChildDyeRes);
+      float cMag = uFilter == 0 ? viewMagFromUv2(cUv, cSize) : 0.0;
+      float cPpt = uFilter == 0 ? viewPptFromUv2(cUv, cSize) : 0.0;
+      vec4 childCol = sampleDyeClamped(uHypChildDye, cUv, cSize, uFilter, cMag, cPpt, uSimTime);
       if (uHypSparkGain > 0.0) {
         vec4 s = gHypSparkCount > 0.0 ? gHypSparkSum / gHypSparkCount : hypSpark(gHypSparkUv);
         childCol = childCol * (1.0 - s.a) + s;

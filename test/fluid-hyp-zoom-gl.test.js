@@ -17,9 +17,13 @@ import {
 import {
   HYP_ZOOM_SHADERS,
   HYP_ZOOM_SPLAT_SHADERS,
+  HYP_ZOOM_INK_SHADERS,
   HYP_ZOOM_TAU_S,
   poincareToHyp,
   hypToPoincare,
+  uhpToHyp,
+  hypToUhp,
+  rectGridSize,
   snapHypSpan,
   findBestHypShift,
   createFluidHypZoomGL,
@@ -648,11 +652,17 @@ test('hypZoomGL at default DYE_RES=1024 uses 512x512 coarse splat + hardware ble
   hz.syncWindow(d, { zoom: 1.5, parentPpt: 2.5, wantHalfR: 0.65, parentVelTex: vel, parentDyeTex: dye, parentDyeRes: 512, dt: 0.1 });
   hz.syncWindow(d, { zoom: 1.5, parentPpt: 2.5, wantHalfR: 0.65, parentVelTex: vel, parentDyeTex: dye, parentDyeRes: 512, dt: 0.2 });
 
+  let lastSplatRes2 = null;
+  const origUniform2i = env.gl.uniform2i;
+  env.gl.uniform2i = (loc, x, y) => {
+    if (loc?.name === 'uRes2') lastSplatRes2 = [x, y];
+    return origUniform2i(loc, x, y);
+  };
   env.events.drawsByTag.clear();
   env.events.uniformsByTag.clear();
   assert.equal(hz.applySplatBatch([{ kind: 'H', radius: 0.06, color: [0.3, 0.8, 0.9], copies: [{ q: [0, 0, 1], v: [2, 0] }] }]), true);
   assert.equal(env.events.drawsByTag.get('HYP_ZOOM_SPLAT_DYE_FS'), 1);
-  assert.equal(env.events.uniformsByTag.get('HYP_ZOOM_SPLAT_DYE_FS').uRes, 512, '1024 child splat renders at 512x512');
+  assert.deepEqual(lastSplatRes2, [512, 512], '1024 child splat renders at 512x512');
   assert.equal(env.events.uniformsByTag.get('HYP_ZOOM_SPLAT_DYE_FS').uAddOnly, 1, 'uses additive-only mode for hardware blend blit');
   assert.equal(env.events.drawsByTag.get('unknown'), 1, 'hardware-blends 512x512 splat result into 1024x1024 dye');
   hz.dispose();
@@ -969,7 +979,7 @@ test('a tablet returns to fine detail after stopping within the margin of a shif
 
 test('centered disc keeps grid across small pan steps and uses crisp fixed-zoom dye reprojection', () => {
   resetFlags();
-  const m = HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS.match(/sampleDyeCrisp\(\s*uSelf\s*,\s*prevUv\s*,\s*float\(uRes\)\s*,\s*[^?]+\?\s*([0-9.]+)\s*:\s*([0-9.]+)\s*\)/);
+  const m = HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS.match(/sampleDyeCrisp2\(\s*uSelf\s*,\s*prevUv\s*,\s*prevResF\s*,\s*[^?]+\?\s*([0-9.]+)\s*:\s*([0-9.]+)\s*\)/);
   assert.ok(m, 'HYP_ZOOM_SHIFT_INIT_FS passes crispness on uSelf dye shift');
   assert.ok(Number(m[1]) >= 0.45 && Number(m[2]) >= 0.45, `fixed-zoom (${m[1]}) and span-change (${m[2]}) reprojection both preserve crisp dye`);
 
@@ -1028,4 +1038,64 @@ test('Jets display and ink shaders preserve uDyeOnly guard, dark-edge relief on 
 
   const inkSrc = inkOverGLSL('col', 'uDye');
   assert.ok(inkSrc.includes('uDark > 1.5') && inkSrc.includes('darkEdge') && inkSrc.includes('edgeSpec'), 'inkOverGLSL applies darkEdge/edgeSpec on dark Jets ground');
+});
+
+test('uhpToHyp/hypToUhp round-trip cleanly including high y, rectGridSize preserves area/bounds, and ink/splat shaders are valid GLSL ES 3.00', () => {
+  for (const u of [[0, 1], [1.25, 0.3], [-2.5, 4.0], [0.4, 150.0], [-0.15, 0.05]]) {
+    const p = uhpToHyp(u);
+    assert.ok(Math.abs(mdot(p, p) + 1) < 1e-10, `hyperboloid norm at uhp ${u}`);
+    const ur = hypToUhp(p);
+    assert.ok(Math.hypot(ur[0] - u[0], ur[1] - u[1]) < 1e-10 * Math.max(1, Math.abs(u[0]), u[1]), `uhp round-trip at ${u}`);
+  }
+  const [w1, h1] = rectGridSize(2560, 1.5, 8192, 256, 64);
+  assert.ok(w1 % 64 === 0 && h1 % 64 === 0 && w1 > h1);
+  assert.ok(Math.abs(w1 * h1 - 2560 * 2560) / (2560 * 2560) < 0.08, `area preserved (${w1}x${h1})`);
+  const [wc, hc] = rectGridSize(1280, 1.8, 1280, 256, 64);
+  assert.ok(wc <= 1280 && hc <= 1280 && wc >= 256 && hc >= 256);
+
+  for (const [name, src] of [...Object.entries(HYP_ZOOM_INK_SHADERS), ...Object.entries(HYP_ZOOM_SPLAT_SHADERS)]) {
+    if (!name.endsWith('_VS') && !name.endsWith('_FS')) continue;
+    assert.ok(src.startsWith('#version 300 es\n'), `${name}: must start with #version 300 es`);
+    assert.ok(/\bvoid\s+main\s*\(\s*\)/.test(src), `${name}: missing void main()`);
+    checkBalanced(src, name);
+  }
+});
+
+test('createFluidHypZoomGL supports rectangular grids and seamless disc <-> local UHP reprojection', () => {
+  resetFlags();
+  const env = createMockWebGL2();
+  const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
+  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false });
+  const parentVelTex = { attach: (u) => u, w: 160, h: 160 };
+  const parentDyeTex = { attach: (u) => u, w: 1024, h: 1024 };
+  const d = buildFluidDomain(makeModel(parseSignature('3333')));
+
+  // Start in disc mode (winMode=0) with rectangular half-span
+  assert.equal(hz.syncWindow(d, {
+    M: mul(tx(0.1), rot(0.1)), wantHalfR: 0.45, zoom: 8, parentPpt: 4,
+    winMode: 0, winCenter: [0, 0], winHalf: [0.45, 0.3], feather: 0.04,
+    parentVelTex, parentDyeTex, parentDyeRes: 1024, dt: 0.1,
+  }), true);
+  const w0 = hz.winInfo();
+  assert.equal(w0.mode, 0);
+  assert.equal(w0.feather, 0.04);
+  assert.ok(w0.dyeW > w0.dyeH, `expected wide disc grid, got ${w0.dyeW}x${w0.dyeH}`);
+  const bBefore = hz.blendWeight();
+  assert.ok(bBefore > 0.25);
+
+  // Switch to local UHP mode (winMode=1) with similar aspect: reprojects cleanly without cold reset
+  env.events.drawsByTag.clear();
+  env.events.uniformsByTag.clear();
+  assert.equal(hz.syncWindow(d, {
+    M: mul(tx(0.12), rot(0.1)), wantHalfR: 0.45, zoom: 12, parentPpt: 4,
+    winMode: 1, winCenter: [0, 1], winHalf: [0.45, 0.3], feather: 0.04,
+    parentVelTex, parentDyeTex, parentDyeRes: 1024, dt: 0.05,
+  }), true);
+  const w1 = hz.winInfo();
+  assert.equal(w1.mode, 1);
+  assert.ok(hz.blendWeight() > bBefore, 'disc -> local UHP switch keeps blendAlpha rising (no pop)');
+  assert.equal(env.events.uniformsByTag.get('HYP_ZOOM_SHIFT_INIT_FS')?.uForceInit, 0, 'reprojects from uSelf across mode switch');
+  assert.ok(hz.leastInk() > 0 && Number.isFinite(hz.leastInk()));
+  hz.dispose();
+  resetFlags();
 });

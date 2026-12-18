@@ -131,6 +131,78 @@ function visibleDisc(G, W, H) {
   };
 }
 
+export const HYP_CHILD_FEATHER = 0.085;
+export const HYP_RIM_FEATHER = 0.04;
+const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
+
+/** Convert a hyperboloid point p in H^2 to local UHP (u, v), rationalized against cancellation for p.y > 0. */
+export function hypToLocalUhp(p) {
+  const den = p[1] > 0
+    ? (1 + p[0] * p[0]) / Math.max(1e-6, p[2] + p[1])
+    : Math.max(1e-6, p[2] - p[1]);
+  const d = Math.max(1e-6, den);
+  return [p[0] / d, 1 / d];
+}
+
+function localUhpWindow(g, crop, x, y, center, W, H) {
+  const vx = x - g.cx;
+  const vy = -(y - g.cy);
+  if (!(vx * vx + vy * vy > 1e-6)) return null;
+  const ang = Math.atan2(vx, -vy);
+  const R = hypRot(-ang);
+  const pm = apply3(R, center.p);
+  const denM = pm[1] > 0
+    ? (1 + pm[0] * pm[0]) / Math.max(1e-6, pm[2] + pm[1])
+    : Math.max(1e-6, pm[2] - pm[1]);
+  if (!(denM > 1e-6) || !Number.isFinite(denM)) return null;
+  const v0 = 1 / denM;
+  const Cinv = hypMul(hypTy(-Math.log(v0)), R);
+  const C = hypInv(Cinv);
+
+  let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity, vPeak = 0;
+  const pts = [];
+  const x0 = crop.left, x1 = crop.right, y0 = crop.top, y1 = crop.bottom;
+  for (let iy = 0; iy <= 8; iy++) {
+    const sy = y0 + ((y1 - y0) * iy) / 8;
+    for (let ix = 0; ix <= 8; ix++) {
+      const sx = x0 + ((x1 - x0) * ix) / 8;
+      const q = unprojectHyp(g, sx, sy);
+      if (!q) continue;
+      const pL = apply3(Cinv, q.p);
+      const [u, v] = hypToLocalUhp(pL);
+      if (!Number.isFinite(u) || !Number.isFinite(v) || v <= 0) continue;
+      if (v > vPeak) vPeak = v;
+      pts.push([u, v]);
+    }
+  }
+  if (pts.length < 3 || !(vPeak > 1e-4) || vPeak > 64) return null;
+  // Drop ultra-compressed rim slivers (where the parent grid is already sub-pixel sharp) so vMin stays bounded.
+  const vKeep = Math.max(0.02, 0.03 * vPeak);
+  for (let i = 0; i < pts.length; i++) {
+    const [u, v] = pts[i];
+    if (v < vKeep) continue;
+    if (u < uMin) uMin = u;
+    if (u > uMax) uMax = u;
+    if (v < vMin) vMin = v;
+    if (v > vMax) vMax = v;
+  }
+  if (!(uMax > uMin) || !(vMax > vMin)) return null;
+  const padU = Math.max(0.02, (uMax - uMin) * (1 / HYP_WIN_OPAQUE - 1) * 0.5);
+  const padV = Math.max(0.02, (vMax - vMin) * (1 / HYP_WIN_OPAQUE - 1) * 0.5);
+  const loU = uMin - padU, hiU = uMax + padU;
+  const loV = Math.max(0.01, vMin - padV), hiV = vMax + padV;
+  const halfU = Math.max(0.01, 0.5 * (hiU - loU));
+  const halfV = Math.max(0.01, 0.5 * (hiV - loV));
+  if (!(halfU < 24 && halfV < 24)) return null;
+  return {
+    C, Cinv,
+    winMode: 1,
+    winCenter: [0.5 * (loU + hiU), 0.5 * (loV + hiV)],
+    winHalf: [halfU, halfV],
+    feather: HYP_RIM_FEATHER,
+  };
+}
+
 function discWindow(g, W, H) {
   const crop = visibleDisc(g, W, H);
   const klein = g.chartId === 2;
@@ -146,7 +218,18 @@ function discWindow(g, W, H) {
   const k = Math.min(klein ? .96 : .92, .52 * Math.max(W, H) / Math.max(10, g.Rpx));
   const centered = Math.max(.015, klein ? k / (1 + Math.sqrt(1 - k * k)) : k);
   if (Math.abs(x - g.cx) + Math.abs(y - g.cy) < 1e-7) {
-    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: centered, vCenter: 1, discPxScale: scale };
+    const winZoomed = g.zoom >= 1.25;
+    let halfX = centered, halfY = centered;
+    if (winZoomed) {
+      const kx = Math.min(klein ? .96 : .92, (0.5 * W) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
+      const ky = Math.min(klein ? .96 : .92, (0.5 * H) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
+      halfX = Math.max(.015, klein ? kx / (1 + Math.sqrt(1 - kx * kx)) : kx);
+      halfY = Math.max(.015, klein ? ky / (1 + Math.sqrt(1 - ky * ky)) : ky);
+    }
+    return {
+      C: I3.slice(), Cinv: I3.slice(), wantHalfR: centered, vCenter: 1, discPxScale: scale,
+      ...(winZoomed ? { winMode: 0, winCenter: [0, 0], winHalf: [halfX, halfY], feather: HYP_RIM_FEATHER } : null),
+    };
   }
   const Cinv = toOrigin(center.p);
   const discPxScale = 2 * scaleMax(g, center.p);
@@ -155,6 +238,7 @@ function discWindow(g, W, H) {
   // The shader is fully opaque to .822 of the half-span. Reserve room
   // for the span quantizer and for small pans on the retained texture.
   let extent = 0;
+  let extX = 0, extY = 0;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     if (!i && !j) continue;
     const q = unprojectHyp(g, x + .41 * i * (crop.right - crop.left), y + .41 * j * (crop.bottom - crop.top));
@@ -163,6 +247,8 @@ function discWindow(g, W, H) {
     // Compressed pixels at the horizon need less detail. Let their
     // influence fall continuously to zero as they leave the picture.
     const weight = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale);
+    extX = Math.max(extX, weight * Math.abs(u));
+    extY = Math.max(extY, weight * Math.abs(v));
     extent = Math.max(extent, weight * Math.max(Math.abs(u), Math.abs(v)));
   }
   // Keep at least the centered framing until the rim compresses it.
@@ -170,6 +256,17 @@ function discWindow(g, W, H) {
   // the local unit disc. The parent fills the surrounding fine repeats.
   const cap = Math.max(.625, .92 * discPxScale / scale);
   const wantHalfR = Math.min(cap, Math.max(centered, extent / .78));
+  // Near the rim (center.p[2] > 1.85), switch the child solver to a local Cayley UHP chart
+  // so texel density stays uniform top-to-bottom instead of magnifying the interior 3x-6x.
+  const uhpWin = center.p[2] > 1.85 ? localUhpWindow(g, crop, x, y, center, W, H) : null;
+  if (uhpWin) {
+    return { C: uhpWin.C, Cinv: uhpWin.Cinv, wantHalfR, vCenter: 1, discPxScale, winMode: 1, winCenter: uhpWin.winCenter, winHalf: uhpWin.winHalf, feather: uhpWin.feather };
+  }
+  if (g.zoom >= 1.25 && extX > 0 && extY > 0) {
+    const hx = Math.min(cap, Math.max(0.015, extX / HYP_WIN_OPAQUE));
+    const hy = Math.min(cap, Math.max(0.015, extY / HYP_WIN_OPAQUE));
+    return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1, discPxScale, winMode: 0, winCenter: [0, 0], winHalf: [hx, hy], feather: HYP_RIM_FEATHER };
+  }
   return { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1, discPxScale };
 }
 
@@ -252,7 +349,13 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
     // middle line is the disc's level diameter, its unit twice that of a disc of the radius 2 S)
     const cross = g.upright ? W : H, alongSpan = g.upright ? H : W;
     const along = Math.tanh(alongSpan / (4 * g.S)), up = Math.tan(Math.min(1.2, cross / (2 * g.S)) / 2);
-    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: Math.max(0.015, Math.min(0.92, 1.05 * Math.max(along, up))), vCenter: 1, discPxScale: 2 * g.S };
+    const wantHalfR = Math.max(0.015, Math.min(0.92, Math.max(along, up) / 0.78));
+    const hx = Math.max(0.015, Math.min(0.92, (g.upright ? up : along) / HYP_WIN_OPAQUE));
+    const hy = Math.max(0.015, Math.min(0.92, (g.upright ? along : up) / HYP_WIN_OPAQUE));
+    return {
+      C: I3.slice(), Cinv: I3.slice(), wantHalfR, vCenter: 1, discPxScale: 2 * g.S,
+      winMode: 0, winCenter: [0, 0], winHalf: [hx, hy], feather: HYP_RIM_FEATHER,
+    };
   }
 
   return discWindow(g, W, H);
@@ -435,20 +538,36 @@ function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypCh
   const parentPpt = texHypParent * screenPxPerHyp;
   if (flow) flow.ppt = parentPpt * flow.parent;
 
-  if (hypChild && hypChild.active && hypChild.halfR > 0 && hypChild.dyeRes > 0) {
+  if (hypChild && hypChild.active && (hypChild.halfR > 0 || (hypChild.half && hypChild.half[0] > 0 && hypChild.half[1] > 0)) && hypChild.dyeRes > 0) {
     const qChild = hypChild.invC ? apply3(hypChild.invC, qPic) : qPic;
-    const qz = Math.hypot(1, qChild[0], qChild[1]);
-    const inv = 1 / (1 + Math.max(1, qz));
-    const zcx = qChild[0] * inv;
-    const zcy = qChild[1] * inv;
-    const extent = Math.max(Math.abs(zcx), Math.abs(zcy));
-    if (extent < hypChild.halfR) {
-      const lamChild = 2 / Math.max(0.08, 1 - (zcx * zcx + zcy * zcy));
-      const texHypChild = ((2 * hypChild.halfR) / hypChild.dyeRes) * lamChild;
+    const mode = hypChild.mode === 1 ? 1 : 0;
+    const cx = hypChild.center ? hypChild.center[0] : 0;
+    const cy = hypChild.center ? hypChild.center[1] : 0;
+    const hx = hypChild.half ? hypChild.half[0] : hypChild.halfR;
+    const hy = hypChild.half ? hypChild.half[1] : hypChild.halfR;
+    const dw = hypChild.dyeW > 0 ? hypChild.dyeW : hypChild.dyeRes;
+    const dh = hypChild.dyeH > 0 ? hypChild.dyeH : hypChild.dyeRes;
+    const feather = hypChild.feather > 0 ? hypChild.feather : HYP_CHILD_FEATHER;
+    let ux, uy, lamChild;
+    if (mode === 1) {
+      [ux, uy] = hypToLocalUhp(qChild);
+      lamChild = 1 / Math.max(0.04, uy);
+    } else {
+      const qz = Math.hypot(1, qChild[0], qChild[1]);
+      const inv = 1 / (1 + Math.max(1, qz));
+      ux = qChild[0] * inv;
+      uy = qChild[1] * inv;
+      lamChild = 2 / Math.max(0.08, 1 - (ux * ux + uy * uy));
+    }
+    const nx = Math.abs(ux - cx) / (2 * hx);
+    const ny = Math.abs(uy - cy) / (2 * hy);
+    const uvRad = Math.max(nx, ny);
+    if (uvRad < 0.5) {
+      const texHypChild = Math.max((2 * hx) / dw, (2 * hy) / dh) * lamChild;
       const childPpt = texHypChild * screenPxPerHyp;
       // applyHypChild uses the same quintic edge as the sphere. A coarse
       // window can displace finer parent samples where the view shrinks.
-      const weight = sphereDyeCoverage(extent / (2 * hypChild.halfR), hypChild.blendWeight ?? 1);
+      const weight = sphereDyeCoverage(uvRad, hypChild.blendWeight ?? 1, feather);
       if (flow) flow.ppt += (childPpt * flow.child - flow.ppt) * weight;
       return parentPpt + (childPpt - parentPpt) * weight;
     }
@@ -481,8 +600,8 @@ export function cubeStepCss(g, inverse, p, world, faceRes, scale) {
 
 // Same edge fade as the sphere zoom compositor. A coarse child can cover
 // a finer cube. Taking the minimum of the two hides that case.
-export function sphereDyeCoverage(uvRadius, blend) {
-  const t = Math.max(0, Math.min(1, (0.5 - uvRadius - 0.004) / 0.085));
+export function sphereDyeCoverage(uvRadius, blend, feather = 0.085) {
+  const t = Math.max(0, Math.min(1, (0.5 - uvRadius - 0.004) / Math.max(1e-4, feather)));
   return t * t * t * (t * (6 * t - 15) + 10) * Math.max(0, Math.min(1, blend));
 }
 
@@ -647,7 +766,12 @@ export function computeViewportPptGrid(domain, chart, opts = {}) {
   const maxFoldSteps = Number.isFinite(opts.maxFoldSteps) ? opts.maxFoldSteps : 24;
   const hypChild = opts.hypChild || null;
   const flow = opts.simRes > 0 && hypChild?.active && hypChild.simRes > 0
-    ? { parent: dyeRes / opts.simRes, child: hypChild.dyeRes / hypChild.simRes, ppt: 0, samples: [] }
+    ? {
+        parent: dyeRes / opts.simRes,
+        child: Math.max((hypChild.dyeW || hypChild.dyeRes) / (hypChild.simW || hypChild.simRes), (hypChild.dyeH || hypChild.dyeRes) / (hypChild.simH || hypChild.simRes)),
+        ppt: 0,
+        samples: [],
+      }
     : null;
   const flatRim = G.chartId === 1 || G.chartId === BAND_ID;
   const clipped = !flatRim && (G.cx - G.Rpx < 0 || G.cx + G.Rpx > W || G.cy - G.Rpx < 0 || G.cy + G.Rpx > H);

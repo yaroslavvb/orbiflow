@@ -402,13 +402,14 @@ export function nearPiece(walls, q, reach) {
   return true;
 }
 
-/** Draw the tiles of a picture of `res` texels a side into `fbo`, over what is there. The program and its uniforms are set. */
-export function drawInkTiles(gl, fbo, res) {
-  const across = Math.ceil(res / INK_TILE);
+/** Draw the tiles of a picture of `w` by `h` texels into `fbo`, over what is there. The program and its uniforms are set. */
+export function drawInkTiles(gl, fbo, w, h = w) {
+  const across = Math.ceil(w / INK_TILE);
+  const down = Math.ceil(h / INK_TILE);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.drawArrays(gl.TRIANGLES, 0, 6 * across * across);
+  gl.drawArrays(gl.TRIANGLES, 0, 6 * across * down);
   gl.disable(gl.BLEND);
 }
 
@@ -466,18 +467,19 @@ export function createZoomInk(gl, { tiles, passes }) {
       return made;
     },
 
-    /** Lay the packed ink into the picture `fbo` of `res` texels a side. `setWindow(u)` gives the program its window. */
-    lay(p, ink, fbo, res, setWindow) {
+    /** Lay the packed ink into the picture `fbo` of `w` by `h` texels. `setWindow(u)` gives the program its window. */
+    lay(p, ink, fbo, w, setWindow, h = w) {
       const n = ink.count();
       rt.setPassState();
       gl.useProgram(p.prog);
-      gl.uniform1i(p.u.uRes, res);
+      if (p.u.uRes != null) gl.uniform1i(p.u.uRes, w);
+      if (p.u.uRes2 != null) rt.setUniform2i(p.u.uRes2, w, h);
       setWindow(p.u);
-      gl.viewport(0, 0, res, res);
+      gl.viewport(0, 0, w, h);
       for (let i = 0; i < n; i++) {
         ink.upload(i);
         gl.uniform1i(p.u.uInkCount, ink.copiesOf(i));
-        drawInkTiles(gl, fbo, res);
+        drawInkTiles(gl, fbo, w, h);
         rt.noteDraw(fbo);
       }
       return n > 0;
@@ -493,4 +495,4 @@ export function createZoomInk(gl, { tiles, passes }) {
   };
 }
 
-export { INK_TILE_VS_GLSL, INK_FS_HEAD, H_NEAR_GLSL, E_NEAR_GLSL, inkLoopGLSL };
+export { INK_BLOCK_GLSL, INK_TILE_VS_GLSL, INK_FS_HEAD, H_NEAR_GLSL, E_NEAR_GLSL, inkLoopGLSL };

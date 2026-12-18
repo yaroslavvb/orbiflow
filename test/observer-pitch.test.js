@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chartGeom, project, scaleMax, unproject } from '../src/chart.js';
 import { snapHypSpan } from '../src/fluid-hyp-zoom-gl.js';
 import { apply, toDisc } from '../src/hyp.js';
-import { computeHypChildPlan, discDetailRadius, regionPpt, computeViewportPptGrid } from '../src/fluid-quality.js';
+import { computeHypChildPlan, discDetailRadius, regionPpt, computeViewportPptGrid, hypToLocalUhp } from '../src/fluid-quality.js';
 import { decode } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcSet, tcParse } from '../src/tc-store.js';
@@ -124,8 +124,14 @@ test('disc and Klein aim at the visible crop across screen sizes, zooms, panels 
             for (const u of [.3, .5, .7]) for (const v of [.3, .5, .7]) {
               const q = unproject(G, W*u, H*v);
               if (!q || scaleMax(G, q.p) < .5 * scaleMax(G, p)) continue;
-              const [a, b] = toDisc(apply(plan.Cinv, q.p));
-              assert.ok(Math.max(Math.abs(a), Math.abs(b)) <= .78 * plan.wantHalfR, label);
+              if (plan.winMode === 1) {
+                const [lu, lv] = hypToLocalUhp(apply(plan.Cinv, q.p));
+                assert.ok(Math.abs(lu - plan.winCenter[0]) <= 0.88 * plan.winHalf[0] + 1e-6, label);
+                assert.ok(Math.abs(lv - plan.winCenter[1]) <= 0.88 * plan.winHalf[1] + 1e-6, label);
+              } else {
+                const [a, b] = toDisc(apply(plan.Cinv, q.p));
+                assert.ok(Math.max(Math.abs(a), Math.abs(b)) <= .78 * plan.wantHalfR, label);
+              }
             }
           }
         }
@@ -160,4 +166,29 @@ test('3333 refines visible dye in the recorded 32x crop and a wide diagonal crop
     assert.ok(fine.worstPpt < .5 * parent.worstPpt);
     assert.ok(fine.samples.every((s,i) => s.ppt <= parent.samples[i].ppt + 1e-8));
   }
+});
+
+test('local UHP rectangular child drastically cuts rim ppt on disc and klein while band keeps full feather margin', () => {
+  const m = decode('k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_0.0555562001_0.1177146014_1.0640250331');
+  const d = buildFluidDomain(m);
+  const { viewport: { width: W, height: H }, dpr } = { viewport: { width: 2065, height: 1541 }, dpr: 2 };
+  const G = chartGeom('disc', W, H, 0, 32, Math.min(W, 1164), -7.2888948 * chartGeom('disc', W, H, 0, 1, Math.min(W, 1164)).Rpx, -30.2867226 * chartGeom('disc', W, H, 0, 1, Math.min(W, 1164)).Rpx);
+  const opts = { W, H, G, dpr, zoom: 32, dyeRes: 1024, simRes: 160, ...picToDomMatrix(m, d) };
+  const plan = computeHypChildPlan('disc', opts);
+  assert.equal(plan.winMode, 1, 'near-rim disc selects local UHP child');
+  assert.equal(plan.feather, 0.04);
+  const fine = computeViewportPptGrid(d, 'disc', {
+    ...opts,
+    hypChild: {
+      active: true, mode: 1, invC: plan.Cinv, center: plan.winCenter, half: plan.winHalf,
+      halfR: Math.max(...plan.winHalf), dyeRes: 3072, dyeW: 3072, dyeH: 2112, simRes: 192, simW: 192, simH: 128, feather: 0.04,
+    },
+  });
+  assert.ok(fine.centerPpt < 1.8 && fine.worstPpt < 2.2, `expected sharp rim ppt, got center=${fine.centerPpt} worst=${fine.worstPpt}`);
+
+  const Gb = chartGeom('band', 1705, 1082, 0, 32);
+  const bp = computeHypChildPlan('band', { W: 1705, H: 1082, G: Gb, zoom: 32 });
+  assert.equal(bp.winMode, 0);
+  assert.equal(bp.feather, 0.04);
+  assert.ok(bp.winHalf[0] > 0 && bp.winHalf[1] > 0);
 });

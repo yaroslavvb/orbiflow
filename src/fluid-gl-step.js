@@ -1266,6 +1266,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
           syncPendingChild(hypZoomGL, lvH, currentDomain, {
             M: lvH.M, C: lvH.C, Cinv: lvH.Cinv, wantHalfR: lvH.wantHalfR, zoom: lvH.zoom, parentPpt: lvH.parentPhysPpt,
             enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand,
+            winMode: lvH.winMode || 0, winCenter: lvH.winCenter || null, winHalf: lvH.winHalf || null, feather: lvH.feather || 0.085,
             parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES, simTime: ctx.simTime, dt: childBaseDt2D,
             forceFadeOut: !!lvH.forceFadeOut, dyeOnly,
           }, pendingTransitions);

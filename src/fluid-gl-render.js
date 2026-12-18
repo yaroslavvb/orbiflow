@@ -893,10 +893,18 @@ function bindHypChildDisplay(ctx, u, hypOn = false, nTaps = 0, mAlphaR = 0, acti
     const targetShutFade = Math.max(0, 1 - Math.min(1, Math.max(tapOver, mOver)));
     ctx.hypShutFade = stepShutFade(ctx.hypShutFade, targetShutFade);
     const bw = hypZoomGL.blendWeight() * ctx.hypShutFade;
+    const wi = typeof hypZoomGL.winInfo === 'function' ? hypZoomGL.winInfo() : null;
+    const hx = wi?.half?.[0] > 0 ? wi.half[0] : hr;
+    const hy = wi?.half?.[1] > 0 ? wi.half[1] : hr;
     ctx.lastHypEffBlend = bw;
     if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, hypZoomGL.dyeTex().attach(6));
     if (u.uHypChildParams != null) gl.uniform2f(u.uHypChildParams, hr > 0 ? 0.5 / hr : 0, bw);
     if (u.uHypChildDyeRes != null) gl.uniform1f(u.uHypChildDyeRes, hypZoomGL.dyeRes);
+    if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, wi?.mode === 1 ? 1 : 0);
+    if (u.uHypChildCenter != null) gl.uniform2f(u.uHypChildCenter, wi?.center?.[0] || 0, wi?.center?.[1] || 0);
+    if (u.uHypChildInv2Half != null) gl.uniform2f(u.uHypChildInv2Half, hx > 0 ? 0.5 / hx : 0, hy > 0 ? 0.5 / hy : 0);
+    if (u.uHypChildFeather != null) gl.uniform1f(u.uHypChildFeather, wi?.feather > 0 ? wi.feather : 0.085);
+    if (u.uHypChildDyeSize != null) gl.uniform2f(u.uHypChildDyeSize, wi?.dyeW || hypZoomGL.dyeRes, wi?.dyeH || hypZoomGL.dyeRes);
     if (u.uHypChildInvC != null) {
       const invC = typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : IDENTITY_MAT3;
       gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(invC, mat3Scratch));
@@ -906,6 +914,11 @@ function bindHypChildDisplay(ctx, u, hypOn = false, nTaps = 0, mAlphaR = 0, acti
     if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, 0);
     if (u.uHypChildParams != null) gl.uniform2f(u.uHypChildParams, 0, 0);
     if (u.uHypChildDyeRes != null) gl.uniform1f(u.uHypChildDyeRes, 0);
+    if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, 0);
+    if (u.uHypChildCenter != null) gl.uniform2f(u.uHypChildCenter, 0, 0);
+    if (u.uHypChildInv2Half != null) gl.uniform2f(u.uHypChildInv2Half, 0, 0);
+    if (u.uHypChildFeather != null) gl.uniform1f(u.uHypChildFeather, 0.085);
+    if (u.uHypChildDyeSize != null) gl.uniform2f(u.uHypChildDyeSize, 0, 0);
     if (u.uHypChildInvC != null) gl.uniformMatrix3fv(u.uHypChildInvC, false, toColMajor3(IDENTITY_MAT3, mat3Scratch));
   }
 }
@@ -2322,10 +2335,19 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   } else if (hStep) {
     const isFade = hStep === 'fade';
     const zH = isFade ? 1.0 : zoom, pPptH = isFade ? 0 : parentPhysPptH;
+    const planWinHalf = hypPlan.winMode === 0 && hypPlan.winHalf && wantHalfR < hypPlan.wantHalfR
+      ? [Math.min(hypPlan.winHalf[0], wantHalfR), Math.min(hypPlan.winHalf[1], wantHalfR)]
+      : hypPlan.winHalf || null;
+    const winOpts = {
+      winMode: hypPlan.winMode || 0,
+      winCenter: hypPlan.winCenter || null,
+      winHalf: planWinHalf,
+      feather: hypPlan.feather || 0.085,
+    };
     hypChildOn = applyChildStep(
       ctx, 'lastViewH', existingHypZoom, hStep, currentDomain,
-      { M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: zH, parentPhysPpt: pPptH, enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: isUhpH, isBand: G.chartId === BAND_ID },
-      { M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: zH, parentPpt: pPptH, enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: isUhpH, isBand: G.chartId === BAND_ID, parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFade ? null : { dyeOnly: ctx.dyeOnly }) },
+      { M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: zH, parentPhysPpt: pPptH, enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: isUhpH, isBand: G.chartId === BAND_ID, ...winOpts },
+      { M, C: hypPlan.C, Cinv: hypPlan.Cinv, wantHalfR, zoom: zH, parentPpt: pPptH, enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: isUhpH, isBand: G.chartId === BAND_ID, ...winOpts, parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: DYE_RES, simTime, dt: ctx.lastStepDt, ...(isFade ? null : { dyeOnly: ctx.dyeOnly }) },
       shut, activePlayOrPaintH, activeMovingTouch,
     );
   }
@@ -2772,12 +2794,14 @@ export function renderHyperbolicBranch(ctx, frame, out) {
     ? (Number.isFinite(ctx.lastHypEffBlend) && ctx.lastHypEffBlend > 0 ? ctx.lastHypEffBlend : hypZoomGLPre.blendWeight())
     : 0;
   const hPreActive = !!(hypChildOn && hypZoomGLPre && hypZoomGLPre.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, hPreBlend));
+  const wiPre = hPreActive && typeof hypZoomGLPre.winInfo === 'function' ? hypZoomGLPre.winInfo() : null;
   const preGridH = hPreActive
     ? computeViewportPptGrid(currentDomain, chart, {
         W, H, zoom, uhpAngle, G, dpr: curDpr, dyeRes: DYE_RES, simRes: ctx.SIM_RES, M, maxFoldSteps: ctx.MAX_FOLD_STEPS,
         hypChild: {
           active: true, halfR: hypZoomGLPre.halfR(), dyeRes: hypZoomGLPre.dyeRes, simRes: hypZoomGLPre.simRes, blendWeight: hPreBlend,
           invC: typeof hypZoomGLPre.childInvC === 'function' ? hypZoomGLPre.childInvC() : hypPlan.Cinv,
+          ...(wiPre ? { mode: wiPre.mode, center: wiPre.center, half: wiPre.half, dyeW: wiPre.dyeW, dyeH: wiPre.dyeH, simW: wiPre.simW, simH: wiPre.simH, feather: wiPre.feather } : null),
         },
       })
     : parentGridH;
@@ -2847,12 +2871,14 @@ export function renderHyperbolicBranch(ctx, frame, out) {
     ? (Number.isFinite(ctx.lastHypEffBlend) ? ctx.lastHypEffBlend : hypZoomGL.blendWeight())
     : 0;
   const hChildActive = !!(hypChildOn && hypZoomGL && hypZoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, hChildBlendRaw));
+  const wiPost = hChildActive && typeof hypZoomGL.winInfo === 'function' ? hypZoomGL.winInfo() : null;
   const fidelityGridH = hChildActive
     ? computeViewportPptGrid(currentDomain, chart, {
         W, H, zoom, uhpAngle, G, dpr: curDpr, dyeRes: DYE_RES, simRes: ctx.SIM_RES, M, maxFoldSteps: ctx.MAX_FOLD_STEPS,
         hypChild: {
           active: true, halfR: hypZoomGL.halfR(), dyeRes: hypZoomGL.dyeRes, simRes: hypZoomGL.simRes, blendWeight: hChildBlendRaw,
           invC: typeof hypZoomGL.childInvC === 'function' ? hypZoomGL.childInvC() : hypPlan.Cinv,
+          ...(wiPost ? { mode: wiPost.mode, center: wiPost.center, half: wiPost.half, dyeW: wiPost.dyeW, dyeH: wiPost.dyeH, simW: wiPost.simW, simH: wiPost.simH, feather: wiPost.feather } : null),
         },
       })
     : parentGridH;

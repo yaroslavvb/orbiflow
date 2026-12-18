@@ -18,18 +18,28 @@ export { GLSL_HDR, clampVelGLSL };
 
 export { QUAD_VS };
 
+/** Create a rectangular 2D FBO with `.size` alias (`max(w, h)`). */
+export function createRectFbo(gl, w, h, fmt, filterOverride = null) {
+  const fbo = glCreateFbo(gl, w, h, fmt.internal, fmt.format, fmt.type, filterOverride ?? fmt.filter);
+  fbo.size = Math.max(w, h);
+  return fbo;
+}
+
 /** Create a square 2D FBO with `.size` alias on top of `gl-utils.createFbo`. */
 export function createSquareFbo(gl, size, fmt, filterOverride = null) {
-  const fbo = glCreateFbo(gl, size, size, fmt.internal, fmt.format, fmt.type, filterOverride ?? fmt.filter);
-  fbo.size = size;
-  return fbo;
+  return createRectFbo(gl, size, size, fmt, filterOverride);
+}
+
+/** Create a rectangular ping-pong double FBO with `.size` alias (`max(w, h)`). */
+function createRectDoubleFbo(gl, w, h, fmt) {
+  const dbl = glCreateDoubleFbo(gl, w, h, fmt.internal, fmt.format, fmt.type, fmt.filter);
+  dbl.size = Math.max(w, h);
+  return dbl;
 }
 
 /** Create a square ping-pong double FBO with `.size` alias on top of `gl-utils.createDoubleFbo`. */
 function createSquareDoubleFbo(gl, size, fmt) {
-  const dbl = glCreateDoubleFbo(gl, size, size, fmt.internal, fmt.format, fmt.type, fmt.filter);
-  dbl.size = size;
-  return dbl;
+  return createRectDoubleFbo(gl, size, size, fmt);
 }
 
 function setUniform2i(gl, loc, x, y) {
@@ -51,9 +61,9 @@ function bindTex(gl, texOrFbo, unit) {
   return unit;
 }
 
-function clearFbo(gl, fbo, size) {
+function clearFbo(gl, fbo, w, h = w) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  gl.viewport(0, 0, size, size);
+  gl.viewport(0, 0, w, h);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
 }
@@ -349,18 +359,21 @@ export function createZoomRuntime(gl, {
   let curlFbo = null;
   let divFbo = null;
   let dyeTmpFbo = null;
-  let curDyeRes = dyeRes;
+  let curDyeW = dyeRes;
+  let curDyeH = dyeRes;
+  let curSimW = simRes;
+  let curSimH = simRes;
   let extraResources = { fbos: [], textures: [] };
   let lastFbo = null;
 
   function allocateNextFboStep() {
-    if (fboWarmStep === 0) { vel = createSquareDoubleFbo(gl, simRes, velFmt); fboWarmStep = 1; return false; }
-    if (fboWarmStep === 1) { dye = createSquareDoubleFbo(gl, curDyeRes, dyeFmt); fboWarmStep = 2; return false; }
-    if (fboWarmStep === 2) { pressure = createSquareDoubleFbo(gl, simRes, scalarFmt); fboWarmStep = 3; return false; }
+    if (fboWarmStep === 0) { vel = createRectDoubleFbo(gl, curSimW, curSimH, velFmt); fboWarmStep = 1; return false; }
+    if (fboWarmStep === 1) { dye = createRectDoubleFbo(gl, curDyeW, curDyeH, dyeFmt); fboWarmStep = 2; return false; }
+    if (fboWarmStep === 2) { pressure = createRectDoubleFbo(gl, curSimW, curSimH, scalarFmt); fboWarmStep = 3; return false; }
     if (fboWarmStep === 3) {
-      curlFbo = createSquareFbo(gl, simRes, scalarFmt, gl.NEAREST);
-      divFbo = createSquareFbo(gl, simRes, scalarFmt, gl.NEAREST);
-      dyeTmpFbo = createSquareFbo(gl, curDyeRes, dyeFmt);
+      curlFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
+      divFbo = createRectFbo(gl, curSimW, curSimH, scalarFmt, gl.NEAREST);
+      dyeTmpFbo = createRectFbo(gl, curDyeW, curDyeH, dyeFmt);
       if (onAllocateExtraFbos) extraResources = onAllocateExtraFbos() || { fbos: [], textures: [] };
       fboWarmStep = 4;
       return true;
@@ -388,36 +401,61 @@ export function createZoomRuntime(gl, {
     deleteFbo(gl, spare.tmp);
   }
 
-  function resizeDye(newRes, keepMs = 0) {
-    const target = Math.max(256, Math.round(newRes));
-    if (!Number.isFinite(target) || target === curDyeRes) return false;
-    const reuse = spareDye?.size === target ? takeSpareDye() : null;
-    if (!reuse) releaseSpareDye();
-    if (keepMs > 0 && dye && dyeTmpFbo) {
-      spareDye = { pair: dye, tmp: dyeTmpFbo, size: curDyeRes, timer: setTimeout(releaseSpareDye, keepMs) };
-      // Context loss invalidates these handles and drops the whole child.
-      // Cancel expiry without deleting old handles on a restored context.
-      gl.canvas?.addEventListener?.('webglcontextlost', takeSpareDye);
-    } else {
-      deleteDoubleFbo(gl, dye);
-      deleteFbo(gl, dyeTmpFbo);
+  function resizeGrid(newDyeW, newDyeH, newSimW = curSimW, newSimH = curSimH, keepMs = 0) {
+    const dw = Math.max(256, Math.round(newDyeW));
+    const dh = Math.max(256, Math.round(newDyeH));
+    const sw = Math.max(64, Math.round(newSimW));
+    const sh = Math.max(64, Math.round(newSimH));
+    if (!Number.isFinite(dw) || !Number.isFinite(dh) || !Number.isFinite(sw) || !Number.isFinite(sh)) return false;
+    const dyeChanged = dw !== curDyeW || dh !== curDyeH;
+    const simChanged = sw !== curSimW || sh !== curSimH;
+    if (!dyeChanged && !simChanged) return false;
+    if (dyeChanged) {
+      const reuse = spareDye?.w === dw && spareDye?.h === dh ? takeSpareDye() : null;
+      if (!reuse) releaseSpareDye();
+      if (keepMs > 0 && dye && dyeTmpFbo) {
+        spareDye = { pair: dye, tmp: dyeTmpFbo, w: curDyeW, h: curDyeH, timer: setTimeout(releaseSpareDye, keepMs) };
+        // Context loss invalidates these handles and drops the whole child.
+        // Cancel expiry without deleting old handles on a restored context.
+        gl.canvas?.addEventListener?.('webglcontextlost', takeSpareDye);
+      } else {
+        deleteDoubleFbo(gl, dye);
+        deleteFbo(gl, dyeTmpFbo);
+      }
+      curDyeW = dw;
+      curDyeH = dh;
+      if (reuse) {
+        dye = reuse.pair;
+        dyeTmpFbo = reuse.tmp;
+        // Match createFbo's zero initial state, including the scratch pass.
+        gl.disable(gl.SCISSOR_TEST);
+        clearFbo(gl, dye.read.fbo, dw, dh);
+        clearFbo(gl, dye.write.fbo, dw, dh);
+        clearFbo(gl, dyeTmpFbo.fbo, dw, dh);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      } else {
+        if (dye) dye = createRectDoubleFbo(gl, dw, dh, dyeFmt);
+        if (dyeTmpFbo) dyeTmpFbo = createRectFbo(gl, dw, dh, dyeFmt);
+      }
     }
-    curDyeRes = target;
-    if (reuse) {
-      dye = reuse.pair;
-      dyeTmpFbo = reuse.tmp;
-      // Match createFbo's zero initial state, including the scratch pass.
-      gl.disable(gl.SCISSOR_TEST);
-      clearFbo(gl, dye.read.fbo, target);
-      clearFbo(gl, dye.write.fbo, target);
-      clearFbo(gl, dyeTmpFbo.fbo, target);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    } else {
-      if (dye) dye = createSquareDoubleFbo(gl, target, dyeFmt);
-      if (dyeTmpFbo) dyeTmpFbo = createSquareFbo(gl, target, dyeFmt);
+    if (simChanged) {
+      if (vel) deleteDoubleFbo(gl, vel);
+      if (pressure) deleteDoubleFbo(gl, pressure);
+      if (curlFbo) deleteFbo(gl, curlFbo);
+      if (divFbo) deleteFbo(gl, divFbo);
+      curSimW = sw;
+      curSimH = sh;
+      if (vel) vel = createRectDoubleFbo(gl, sw, sh, velFmt);
+      if (pressure) pressure = createRectDoubleFbo(gl, sw, sh, scalarFmt);
+      if (curlFbo) curlFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
+      if (divFbo) divFbo = createRectFbo(gl, sw, sh, scalarFmt, gl.NEAREST);
     }
     lastFbo = null;
     return true;
+  }
+
+  function resizeDye(newRes, keepMs = 0) {
+    return resizeGrid(newRes, newRes, curSimW, curSimH, keepMs);
   }
 
   function cleanupCorePending() {
@@ -561,14 +599,16 @@ export function createZoomRuntime(gl, {
     setPerf(p) { perfHooks = p || null; },
     getLastFbo: () => lastFbo,
     setLastFbo(f) { lastFbo = f; },
-    getDyeRes: () => curDyeRes,
-    resizeDye, releaseSpareDye,
+    getDyeRes: () => Math.max(curDyeW, curDyeH),
+    getDyeSize: () => [curDyeW, curDyeH],
+    getSimSize: () => [curSimW, curSimH],
+    resizeDye, resizeGrid, releaseSpareDye,
     getFbos: () => ({ vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo }),
     startBatch,
     linkCompiledItem,
     setPassState() { setPassStateGl(gl, vao); },
-    blit(fbo, size) {
-      drawFullscreen(gl, fbo, size, size, perfHooks);
+    blit(fbo, w, h = w) {
+      drawFullscreen(gl, fbo, w, h, perfHooks);
       lastFbo = fbo;
     },
     /** A draw that was not a blit: the picture it wrote, and one pass more. */
@@ -576,7 +616,7 @@ export function createZoomRuntime(gl, {
       lastFbo = fbo;
       if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
     },
-    clearFbo: (fbo, size) => clearFbo(gl, fbo, size),
+    clearFbo: (fbo, w, h = w) => clearFbo(gl, fbo, w, h),
     bindTex: (texOrFbo, unit) => bindTex(gl, texOrFbo, unit),
     setUniform2i: (loc, x, y) => setUniform2i(gl, loc, x, y),
     pollReady,
@@ -863,16 +903,18 @@ export function buildDyeAnchorBlock({
       cur = clamp(cur + min(bare, uSeepRate * parentCol.a) * vec4(parentCol.rgb / parentCol.a, 1.0), vec4(0.0), vec4(1.0));${postMask ? '\n' + postMask : ''}`;
 }
 
-function buildZoomCurlFS({ commonGlsl = '', lamFn = null } = {}) {
+function buildZoomCurlFS({ commonGlsl = '', lamFn = null, winUniforms = false } = {}) {
   const metric = !!lamFn;
-  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\n${metric ? 'uniform float uHalfR;\n' : ''}out vec4 o;\n${commonGlsl}void main() {
+  const uDecl = winUniforms ? 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;\n' : (metric ? 'uniform float uHalfR;\n' : '');
+  const lCall = (uvExpr) => (winUniforms ? `${lamFn}(${uvExpr}, uWinMode, uWinCenter, uWinHalf)` : `${lamFn}(${uvExpr}, uHalfR)`);
+  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\n${uDecl}out vec4 o;\n${commonGlsl}void main() {
   vec2 uv = gl_FragCoord.xy * uTexelSize;
-${metric ? `  float h = uTexelSize.x; vec2 uvLo = vec2(0.5 * h), uvHi = vec2(1.0 - 0.5 * h);
-  float vL = texture(uVelocity, uv - vec2(h, 0.0)).y, vR = texture(uVelocity, uv + vec2(h, 0.0)).y;
-  float vB = texture(uVelocity, uv - vec2(0.0, h)).x, vT = texture(uVelocity, uv + vec2(0.0, h)).x;
-  float lL = ${lamFn}(clamp(uv - vec2(h, 0.0), uvLo, uvHi), uHalfR), lR = ${lamFn}(clamp(uv + vec2(h, 0.0), uvLo, uvHi), uHalfR);
-  float lB = ${lamFn}(clamp(uv - vec2(0.0, h), uvLo, uvHi), uHalfR), lT = ${lamFn}(clamp(uv + vec2(0.0, h), uvLo, uvHi), uHalfR);
-  float lC = ${lamFn}(uv, uHalfR);
+${metric ? `  float hx = uTexelSize.x, hy = uTexelSize.y; vec2 uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - uvLo;
+  float vL = texture(uVelocity, uv - vec2(hx, 0.0)).y, vR = texture(uVelocity, uv + vec2(hx, 0.0)).y;
+  float vB = texture(uVelocity, uv - vec2(0.0, hy)).x, vT = texture(uVelocity, uv + vec2(0.0, hy)).x;
+  float lL = ${lCall('clamp(uv - vec2(hx, 0.0), uvLo, uvHi)')}, lR = ${lCall('clamp(uv + vec2(hx, 0.0), uvLo, uvHi)')};
+  float lB = ${lCall('clamp(uv - vec2(0.0, hy), uvLo, uvHi)')}, lT = ${lCall('clamp(uv + vec2(0.0, hy), uvLo, uvHi)')};
+  float lC = ${lCall('uv')};
   float curl = 0.5 * ((lR * vR - lL * vL) - (lT * vT - lB * vB)) / (lC * lC);`
     : `  float vL = texture(uVelocity, uv - vec2(uTexelSize.x, 0.0)).y, vR = texture(uVelocity, uv + vec2(uTexelSize.x, 0.0)).y;
   float vB = texture(uVelocity, uv - vec2(0.0, uTexelSize.y)).x, vT = texture(uVelocity, uv + vec2(0.0, uTexelSize.y)).x;
@@ -881,15 +923,17 @@ ${metric ? `  float h = uTexelSize.x; vec2 uvLo = vec2(0.5 * h), uvHi = vec2(1.0
 }`;
 }
 
-function buildZoomDivFS({ commonGlsl = '', lamFn = null } = {}) {
+function buildZoomDivFS({ commonGlsl = '', lamFn = null, winUniforms = false } = {}) {
   const metric = !!lamFn;
-  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\n${metric ? 'uniform float uHalfR;\n' : ''}out vec4 o;\n${commonGlsl}void main() {
+  const uDecl = winUniforms ? 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;\n' : (metric ? 'uniform float uHalfR;\n' : '');
+  const lCall = (uvExpr) => (winUniforms ? `${lamFn}(${uvExpr}, uWinMode, uWinCenter, uWinHalf)` : `${lamFn}(${uvExpr}, uHalfR)`);
+  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\n${uDecl}out vec4 o;\n${commonGlsl}void main() {
   vec2 uv = gl_FragCoord.xy * uTexelSize;
-${metric ? `  float h = uTexelSize.x; vec2 uvLo = vec2(0.5 * h), uvHi = vec2(1.0 - 0.5 * h);
-  float vL = texture(uVelocity, uv - vec2(h, 0.0)).x, vR = texture(uVelocity, uv + vec2(h, 0.0)).x;
-  float vB = texture(uVelocity, uv - vec2(0.0, h)).y, vT = texture(uVelocity, uv + vec2(0.0, h)).y;
-  float lL = ${lamFn}(clamp(uv - vec2(h, 0.0), uvLo, uvHi), uHalfR), lR = ${lamFn}(clamp(uv + vec2(h, 0.0), uvLo, uvHi), uHalfR);
-  float lB = ${lamFn}(clamp(uv - vec2(0.0, h), uvLo, uvHi), uHalfR), lT = ${lamFn}(clamp(uv + vec2(0.0, h), uvLo, uvHi), uHalfR);
+${metric ? `  float hx = uTexelSize.x, hy = uTexelSize.y; vec2 uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - uvLo;
+  float vL = texture(uVelocity, uv - vec2(hx, 0.0)).x, vR = texture(uVelocity, uv + vec2(hx, 0.0)).x;
+  float vB = texture(uVelocity, uv - vec2(0.0, hy)).y, vT = texture(uVelocity, uv + vec2(0.0, hy)).y;
+  float lL = ${lCall('clamp(uv - vec2(hx, 0.0), uvLo, uvHi)')}, lR = ${lCall('clamp(uv + vec2(hx, 0.0), uvLo, uvHi)')};
+  float lB = ${lCall('clamp(uv - vec2(0.0, hy), uvLo, uvHi)')}, lT = ${lCall('clamp(uv + vec2(0.0, hy), uvLo, uvHi)')};
   o = vec4(0.5 * ((lR * vR - lL * vL) + (lT * vT - lB * vB)), 0.0, 0.0, 1.0);`
     : `  float vL = texture(uVelocity, uv - vec2(uTexelSize.x, 0.0)).x, vR = texture(uVelocity, uv + vec2(uTexelSize.x, 0.0)).x;
   float vB = texture(uVelocity, uv - vec2(0.0, uTexelSize.y)).y, vT = texture(uVelocity, uv + vec2(0.0, uTexelSize.y)).y;
@@ -898,8 +942,9 @@ ${metric ? `  float h = uTexelSize.x; vec2 uvLo = vec2(0.5 * h), uvHi = vec2(1.0
 }
 
 function buildZoomPressureFS({ sizeUniform = 'int uRes', damped = true } = {}) {
-  const boundCond = sizeUniform.startsWith('ivec2')
-    ? 'px.x <= 0 || px.y <= 0 || px.x >= uSize.x - 1 || px.y >= uSize.y - 1'
+  const szName = sizeUniform.startsWith('ivec2') ? sizeUniform.trim().split(/\s+/)[1] : '';
+  const boundCond = szName
+    ? `px.x <= 0 || px.y <= 0 || px.x >= ${szName}.x - 1 || px.y >= ${szName}.y - 1`
     : 'px.x <= 0 || px.y <= 0 || px.x >= uRes - 1 || px.y >= uRes - 1';
   return `${GLSL_HDR}uniform sampler2D uPressure;\nuniform sampler2D uDivergence;\nuniform vec2 uTexelSize;\nuniform ${sizeUniform};\nuniform float uWarmScale;\nout vec4 o;\nvoid main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
@@ -915,38 +960,45 @@ ${damped ? `  float p = 0.25 * (pL + pR + pB + pT - div);\n  o = vec4(mix(uWarmS
 }`;
 }
 
-function buildZoomGradSubFS({ commonGlsl = '', lamFn = null } = {}) {
+function buildZoomGradSubFS({ commonGlsl = '', lamFn = null, winUniforms = false } = {}) {
   const metric = !!lamFn;
-  return `${GLSL_HDR}uniform sampler2D uPressure;\nuniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\n${metric ? 'uniform float uHalfR;\n' : ''}out vec4 o;\n${commonGlsl}void main() {
+  const uDecl = winUniforms ? 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;\n' : (metric ? 'uniform float uHalfR;\n' : '');
+  const lCall = winUniforms ? `${lamFn}(uv, uWinMode, uWinCenter, uWinHalf)` : `${lamFn}(uv, uHalfR)`;
+  return `${GLSL_HDR}uniform sampler2D uPressure;\nuniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\n${uDecl}out vec4 o;\n${commonGlsl}void main() {
   vec2 uv = gl_FragCoord.xy * uTexelSize;
   float pL = texture(uPressure, uv - vec2(uTexelSize.x, 0.0)).x, pR = texture(uPressure, uv + vec2(uTexelSize.x, 0.0)).x;
   float pB = texture(uPressure, uv - vec2(0.0, uTexelSize.y)).x, pT = texture(uPressure, uv + vec2(0.0, uTexelSize.y)).x;
   vec2 grad = 0.5 * vec2(pR - pL, pT - pB);
-  vec2 vel = texture(uVelocity, uv).xy - ${metric ? `grad / ${lamFn}(uv, uHalfR)` : 'grad'};
+  vec2 vel = texture(uVelocity, uv).xy - ${metric ? `grad / ${lCall}` : 'grad'};
 ${CLAMP_VEL_GLSL}
   o = vec4(vel, 0.0, 1.0);
 }`;
 }
 
-function rk2TraceGlsl(lamFn, suffix = '', sign = '-') {
+function rk2TraceGlsl(lamFn, suffix = '', sign = '-', winUniforms = false) {
   if (!lamFn) {
     return `  vec2 uvMid${suffix} = clamp(uv ${sign} (0.5 * uDt * uInvSpan) * v0, uvLo, uvHi);
   vec2 vMid${suffix} = texture(uVelocity, uvMid${suffix}).xy;
   vec2 uvOut${suffix} = clamp(uv ${sign} (uDt * uInvSpan) * vMid${suffix}, uvLo, uvHi);`;
   }
+  const lCall = (uvExpr) => (winUniforms ? `${lamFn}(${uvExpr}, uWinMode, uWinCenter, uWinHalf)` : `${lamFn}(${uvExpr}, uHalfR)`);
   return `  vec2 uvMid${suffix} = clamp(uv ${sign} (0.5 * uDt * inv2R / l0) * v0, uvLo, uvHi);
-  float lMid${suffix} = ${lamFn}(uvMid${suffix}, uHalfR);
+  float lMid${suffix} = ${lCall(`uvMid${suffix}`)};
   vec2 vMid${suffix} = texture(uVelocity, uvMid${suffix}).xy;
   vec2 uvOut${suffix} = clamp(uv ${sign} (uDt * inv2R / lMid${suffix}) * vMid${suffix}, uvLo, uvHi);`;
 }
 
-function buildZoomAdvectVelFS({ commonGlsl = '', lamFn = null } = {}) {
+function buildZoomAdvectVelFS({ commonGlsl = '', lamFn = null, winUniforms = false } = {}) {
   const metric = !!lamFn;
-  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\nuniform float uDt;\nuniform ${metric ? 'float uHalfR' : 'float uInvSpan'};\nuniform float uDissip;\nout vec4 o;\n${commonGlsl}void main() {
+  const uDecl = winUniforms ? 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;' : (metric ? 'float uHalfR;' : 'float uInvSpan;');
+  const initInv = winUniforms
+    ? `  vec2 inv2R = 0.5 / max(vec2(1e-4), uWinHalf);\n  float l0 = ${lamFn}(uv, uWinMode, uWinCenter, uWinHalf);`
+    : (metric ? `  float inv2R = 0.5 / max(1e-4, uHalfR);\n  float l0 = ${lamFn}(uv, uHalfR);` : '');
+  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform vec2 uTexelSize;\nuniform float uDt;\n${winUniforms ? uDecl : `uniform ${uDecl}`}\nuniform float uDissip;\nout vec4 o;\n${commonGlsl}void main() {
   vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;
-${metric ? `  float inv2R = 0.5 / max(1e-4, uHalfR);\n  float l0 = ${lamFn}(uv, uHalfR);` : ''}
+${initInv}
   vec2 v0 = texture(uVelocity, uv).xy;
-${rk2TraceGlsl(lamFn)}
+${rk2TraceGlsl(lamFn, '', '-', winUniforms)}
   vec2 vel = uDissip * texture(uVelocity, uvOut).xy;
 ${CLAMP_VEL_GLSL}
   o = vec4(vel, 0.0, 1.0);
@@ -956,15 +1008,19 @@ ${CLAMP_VEL_GLSL}
 const SEEP_UNIFORMS = 'uniform float uSeepRate;\nuniform float uSeepCap;\n';
 
 function buildZoomAdvectDyeFS({
-  commonGlsl = '', extraGlsl = '', lamFn = null, parentSampler = 'sampler2D uParentDye',
+  commonGlsl = '', extraGlsl = '', lamFn = null, winUniforms = false, parentSampler = 'sampler2D uParentDye',
   extraUniforms = '', anchorUniforms = '', anchorCond = 'uAnchorParent != 0', anchorBody = '',
 } = {}) {
   const metric = !!lamFn;
-  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\nuniform ${metric ? 'float uHalfR' : 'float uInvSpan'};\nuniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${extraUniforms}${anchorUniforms}out vec4 o;\n${commonGlsl}${extraGlsl}void main() {
+  const uDecl = winUniforms ? 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;' : `uniform ${metric ? 'float uHalfR' : 'float uInvSpan'};`;
+  const initInv = winUniforms
+    ? `  vec2 inv2R = 0.5 / max(vec2(1e-4), uWinHalf);\n  float l0 = ${lamFn}(uv, uWinMode, uWinCenter, uWinHalf);`
+    : (metric ? `  float inv2R = 0.5 / max(1e-4, uHalfR);\n  float l0 = ${lamFn}(uv, uHalfR);` : '');
+  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\n${uDecl}\nuniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${extraUniforms}${anchorUniforms}out vec4 o;\n${commonGlsl}${extraGlsl}void main() {
   vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;
-${metric ? `  float inv2R = 0.5 / max(1e-4, uHalfR);\n  float l0 = ${lamFn}(uv, uHalfR);` : ''}
+${initInv}
   vec2 v0 = texture(uVelocity, uv).xy;
-${rk2TraceGlsl(lamFn)}
+${rk2TraceGlsl(lamFn, '', '-', winUniforms)}
   vec4 cur = clamp(uDissip * texture(uDye, uvOut), vec4(0.0), vec4(1.0));
   if (${anchorCond}) {\n${anchorBody}\n  }
   o = cur;
@@ -972,19 +1028,23 @@ ${rk2TraceGlsl(lamFn)}
 }
 
 function buildZoomMacCormackDyeFS({
-  commonGlsl = '', extraGlsl = '', lamFn = null, parentSampler = 'sampler2D uParentDye',
+  commonGlsl = '', extraGlsl = '', lamFn = null, winUniforms = false, parentSampler = 'sampler2D uParentDye',
   sizeUniform = 'int uRes', extraUniforms = '', anchorUniforms = '', anchorCond = null, anchorBody = '',
 } = {}) {
   const metric = !!lamFn;
-  const szExpr = sizeUniform.startsWith('ivec2') ? 'uSize' : 'ivec2(uRes)';
+  const szExpr = sizeUniform.startsWith('ivec2') ? (sizeUniform.includes('uSize') ? 'uSize' : sizeUniform.split(/\s+/)[1]) : 'ivec2(uRes)';
   const anchored = anchorCond ? `  if (${anchorCond}) {\n${anchorBody}\n  }` : anchorBody;
-  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform sampler2D uDyeHat;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform ${sizeUniform};\nuniform float uDt;\nuniform ${metric ? 'float uHalfR' : 'float uInvSpan'};\nuniform float uDissip;\n${SEEP_UNIFORMS}${extraUniforms}${anchorUniforms}out vec4 o;\n${commonGlsl}${extraGlsl}void main() {
+  const uDecl = winUniforms ? 'uniform int uWinMode;\nuniform vec2 uWinCenter;\nuniform vec2 uWinHalf;' : `uniform ${metric ? 'float uHalfR' : 'float uInvSpan'};`;
+  const initInv = winUniforms
+    ? `  vec2 inv2R = 0.5 / max(vec2(1e-4), uWinHalf);\n  float l0 = ${lamFn}(uv, uWinMode, uWinCenter, uWinHalf);`
+    : (metric ? `  float inv2R = 0.5 / max(1e-4, uHalfR);\n  float l0 = ${lamFn}(uv, uHalfR);` : '');
+  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform sampler2D uDyeHat;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform ${sizeUniform};\nuniform float uDt;\n${uDecl}\nuniform float uDissip;\n${SEEP_UNIFORMS}${extraUniforms}${anchorUniforms}out vec4 o;\n${commonGlsl}${extraGlsl}void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = (vec2(ij) + 0.5) * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;
-${metric ? `  float inv2R = 0.5 / max(1e-4, uHalfR);\n  float l0 = ${lamFn}(uv, uHalfR);` : ''}
+${initInv}
   vec2 v0 = texture(uVelocity, uv).xy;
-${rk2TraceGlsl(lamFn, 'B', '-')}
-${rk2TraceGlsl(lamFn, 'F', '+')}
+${rk2TraceGlsl(lamFn, 'B', '-', winUniforms)}
+${rk2TraceGlsl(lamFn, 'F', '+', winUniforms)}
   vec4 phi0 = texelFetch(uDye, ij, 0), phiHat = texelFetch(uDyeHat, ij, 0);
   vec4 phiCorr = phiHat + 0.5 * (phi0 - texture(uDyeHat, uvOutF));
   ivec2 sz = ${szExpr};
@@ -1063,14 +1123,16 @@ ${CLAMP_VEL_GLSL}
 
 /** Shared Navier-Stokes PDE step runner for E^2, H^2, and S^2 zoom solvers. */
 export function runZoomPdeStep({
-  gl, rt, progs, simRes, dyeRes, iters, dt, velDissip, dyeDissip, curlScale, vt,
+  gl, rt, progs, simRes, dyeRes, simW = simRes, simH = simRes, dyeW = dyeRes, dyeH = dyeRes, iters, dt, velDissip, dyeDissip, curlScale, vt,
   velLock, dyeLock, anchorRate, simTime, dyeAdvect, multiscale, useOneScaleVel, onOneScaleVel, projectedVel = null,
   bindExtent, bindAdvectVelExtent, bindVorticityExtra, bindPressureSize, onBeforeDyeAnchor,
   bindDyeAdvectExtra, bindDyeMacCormackExtra, dyeOnly = false, seepRate = 0, seepCap = 0,
 }) {
   const { vel, dye, pressure, curlFbo, divFbo, dyeTmpFbo } = rt.getFbos();
-  const invSim = 1 / simRes;
-  const invDye = 1 / dyeRes;
+  const invSimX = 1 / simW;
+  const invSimY = 1 / simH;
+  const invDyeX = 1 / dyeW;
+  const invDyeY = 1 / dyeH;
   const { curlP, vorticityP, divP, pressureP, gradSubP, advectVelP, advectDyeP, macCormackDyeP } = progs;
 
   if (!dyeOnly) {
@@ -1079,16 +1141,16 @@ export function runZoomPdeStep({
     } else {
       gl.useProgram(curlP.prog);
       gl.uniform1i(curlP.u.uVelocity, vel.read.attach(0));
-      gl.uniform2f(curlP.u.uTexelSize, invSim, invSim);
+      gl.uniform2f(curlP.u.uTexelSize, invSimX, invSimY);
       bindExtent(curlP.u);
-      rt.blit(curlFbo.fbo, simRes);
+      rt.blit(curlFbo.fbo, simW, simH);
 
       gl.useProgram(vorticityP.prog);
       gl.uniform1i(vorticityP.u.uVelocity, vel.read.attach(0));
       gl.uniform1i(vorticityP.u.uCurl, curlFbo.attach(1));
       gl.uniform1i(vorticityP.u.uDye, dye.read.attach(2));
-      gl.uniform2f(vorticityP.u.uTexelSize, invSim, invSim);
-      gl.uniform2f(vorticityP.u.uDyeTexelSize, invDye, invDye);
+      gl.uniform2f(vorticityP.u.uTexelSize, invSimX, invSimY);
+      gl.uniform2f(vorticityP.u.uDyeTexelSize, invDyeX, invDyeY);
       gl.uniform1f(vorticityP.u.uDt, dt);
       gl.uniform1f(vorticityP.u.uCurlStrength, vt.curl * curlScale);
       gl.uniform1f(vorticityP.u.uCascadeAmp, vt.cascadeScale * curlScale);
@@ -1096,41 +1158,41 @@ export function runZoomPdeStep({
       setUniform1fIf(gl, vorticityP.u.uVelLock, velLock);
       gl.uniform1f(vorticityP.u.uTime, simTime);
       bindVorticityExtra(vorticityP.u);
-      rt.blit(vel.write.fbo, simRes);
+      rt.blit(vel.write.fbo, simW, simH);
       vel.swap();
 
       gl.useProgram(divP.prog);
       gl.uniform1i(divP.u.uVelocity, vel.read.attach(0));
-      gl.uniform2f(divP.u.uTexelSize, invSim, invSim);
+      gl.uniform2f(divP.u.uTexelSize, invSimX, invSimY);
       bindExtent(divP.u);
-      rt.blit(divFbo.fbo, simRes);
+      rt.blit(divFbo.fbo, simW, simH);
 
       gl.useProgram(pressureP.prog);
       gl.uniform1i(pressureP.u.uDivergence, divFbo.attach(1));
-      gl.uniform2f(pressureP.u.uTexelSize, invSim, invSim);
-      bindPressureSize(pressureP.u, simRes);
+      gl.uniform2f(pressureP.u.uTexelSize, invSimX, invSimY);
+      bindPressureSize(pressureP.u, simW, simH);
       for (let i = 0; i < iters; i++) {
         gl.uniform1i(pressureP.u.uPressure, pressure.read.attach(0));
         gl.uniform1f(pressureP.u.uWarmScale, i === 0 ? 0.8 : 1.0);
-        rt.blit(pressure.write.fbo, simRes);
+        rt.blit(pressure.write.fbo, simW, simH);
         pressure.swap();
       }
 
       gl.useProgram(gradSubP.prog);
       gl.uniform1i(gradSubP.u.uPressure, pressure.read.attach(0));
       gl.uniform1i(gradSubP.u.uVelocity, vel.read.attach(1));
-      gl.uniform2f(gradSubP.u.uTexelSize, invSim, invSim);
+      gl.uniform2f(gradSubP.u.uTexelSize, invSimX, invSimY);
       bindExtent(gradSubP.u);
-      rt.blit(vel.write.fbo, simRes);
+      rt.blit(vel.write.fbo, simW, simH);
       vel.swap();
 
       gl.useProgram(advectVelP.prog);
       gl.uniform1i(advectVelP.u.uVelocity, vel.read.attach(0));
-      gl.uniform2f(advectVelP.u.uTexelSize, invSim, invSim);
+      gl.uniform2f(advectVelP.u.uTexelSize, invSimX, invSimY);
       gl.uniform1f(advectVelP.u.uDt, dt);
       bindAdvectVelExtent(advectVelP.u);
       gl.uniform1f(advectVelP.u.uDissip, velDissip);
-      rt.blit(vel.write.fbo, simRes);
+      rt.blit(vel.write.fbo, simW, simH);
       vel.swap();
     }
   }
@@ -1146,7 +1208,7 @@ export function runZoomPdeStep({
     gl.useProgram(advectDyeP.prog);
     gl.uniform1i(advectDyeP.u.uVelocity, dyeVelocity.attach(0));
     gl.uniform1i(advectDyeP.u.uDye, dye.read.attach(1));
-    gl.uniform2f(advectDyeP.u.uTexelSize, invDye, invDye);
+    gl.uniform2f(advectDyeP.u.uTexelSize, invDyeX, invDyeY);
     gl.uniform1f(advectDyeP.u.uDt, dyeDtArg);
     bindAdvectVelExtent(advectDyeP.u);
     gl.uniform1f(advectDyeP.u.uDissip, dissipArg);
@@ -1155,7 +1217,7 @@ export function runZoomPdeStep({
     if (rateArg !== null) setUniform1fIf(gl, advectDyeP.u.uAnchorRate, rateArg);
     bindSoak(advectDyeP.u);
     extraFn(advectDyeP.u, !!anchorInt);
-    rt.blit(targetFbo, dyeRes);
+    rt.blit(targetFbo, dyeW, dyeH);
     if (swapDye) dye.swap();
   };
 
@@ -1168,7 +1230,7 @@ export function runZoomPdeStep({
     gl.uniform1i(macCormackDyeP.u.uVelocity, dyeVelocity.attach(0));
     gl.uniform1i(macCormackDyeP.u.uDye, dye.read.attach(1));
     gl.uniform1i(macCormackDyeP.u.uDyeHat, dyeTmpFbo.attach(2));
-    gl.uniform2f(macCormackDyeP.u.uTexelSize, invDye, invDye);
+    gl.uniform2f(macCormackDyeP.u.uTexelSize, invDyeX, invDyeY);
     gl.uniform1f(macCormackDyeP.u.uDt, dt);
     bindAdvectVelExtent(macCormackDyeP.u);
     gl.uniform1f(macCormackDyeP.u.uDissip, dyeDissip);
@@ -1176,34 +1238,34 @@ export function runZoomPdeStep({
     setUniform1fIf(gl, macCormackDyeP.u.uAnchorRate, anchorRate);
     bindSoak(macCormackDyeP.u);
     bindDyeMacCormackExtra(macCormackDyeP.u);
-    rt.blit(dye.write.fbo, dyeRes);
+    rt.blit(dye.write.fbo, dyeW, dyeH);
     dye.swap();
   }
 }
 
 export function buildZoomCoreShaders({
-  commonGlsl = '', extraVorticityGlsl = '', extraDyeGlsl = '', lamFn = null, sizeUniform = 'int uRes', damped = true,
+  commonGlsl = '', extraVorticityGlsl = '', extraDyeGlsl = '', lamFn = null, winUniforms = false, sizeUniform = 'int uRes', damped = true,
   parentSampler = 'sampler2D uParentDye', extraVorticityUniforms = '', coordInit = '', parentVelBlock = '',
   flowRefExpr = 'max(length(vel), length(parentVel))', cascadeBody = '', hasParentVel = true,
   postMask = '', lazyNeighbors = false, extraDyeUniforms = '', anchorUniforms = '',
   anchorCond = 'uAnchorParent != 0', anchorBody = '',
 }) {
   return {
-    curl: buildZoomCurlFS({ commonGlsl, lamFn }),
+    curl: buildZoomCurlFS({ commonGlsl, lamFn, winUniforms }),
     vorticity: buildZoomVorticityCascadeFS({
       commonGlsl, extraGlsl: extraVorticityGlsl, extraUniforms: extraVorticityUniforms, coordInit, parentVelBlock,
       flowRefExpr, cascadeBody, hasParentVel, postMask, lazyNeighbors,
     }),
-    div: buildZoomDivFS({ commonGlsl, lamFn }),
+    div: buildZoomDivFS({ commonGlsl, lamFn, winUniforms }),
     pressure: buildZoomPressureFS({ sizeUniform, damped }),
-    gradSub: buildZoomGradSubFS({ commonGlsl, lamFn }),
-    advectVel: buildZoomAdvectVelFS({ commonGlsl, lamFn }),
+    gradSub: buildZoomGradSubFS({ commonGlsl, lamFn, winUniforms }),
+    advectVel: buildZoomAdvectVelFS({ commonGlsl, lamFn, winUniforms }),
     advectDye: buildZoomAdvectDyeFS({
-      commonGlsl, extraGlsl: extraDyeGlsl, lamFn, parentSampler,
+      commonGlsl, extraGlsl: extraDyeGlsl, lamFn, winUniforms, parentSampler,
       extraUniforms: extraDyeUniforms, anchorUniforms, anchorCond, anchorBody: anchorBody('uDye'),
     }),
     macCormackDye: buildZoomMacCormackDyeFS({
-      commonGlsl, extraGlsl: extraDyeGlsl, lamFn, parentSampler, sizeUniform,
+      commonGlsl, extraGlsl: extraDyeGlsl, lamFn, winUniforms, parentSampler, sizeUniform,
       extraUniforms: extraDyeUniforms, anchorUniforms,
       anchorCond: anchorCond === 'uAnchorParent != 0' ? null : anchorCond.replace('uAnchorParent != 0 && ', ''),
       anchorBody: anchorBody('uDyeHat'),

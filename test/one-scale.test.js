@@ -300,7 +300,7 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
   // the window's half span, the flat one not the anchor's default; read in the shaders the windows compile)
   const shadersOf = (table) => Object.values(table).filter((x) => typeof x === 'string');
   const radiusOf = (table) => shadersOf(table).filter((x) => x.includes('rIn = 0.45 * r')).map((x) => /vec2 r = ([^;]+);/.exec(x)[1]);
-  assert.ok(radiusOf(HYP_ZOOM_SHADERS).length && radiusOf(HYP_ZOOM_SHADERS).every((r) => /0\.0028\s*\/\s*max\(\s*0\.02\s*,\s*uHalfR\s*\)/.test(r)), 'the hyperbolic window\'s rings');
+  assert.ok(radiusOf(HYP_ZOOM_SHADERS).length && radiusOf(HYP_ZOOM_SHADERS).every((r) => /0\.0028\s*\/\s*max\(\s*(?:vec2\(\s*0\.02\s*\)\s*,\s*uWinHalf|0\.02\s*,\s*uHalfR)\s*\)/.test(r)), 'the hyperbolic window\'s rings');
   assert.ok(radiusOf(SPHERE_ZOOM_SHADERS).length && radiusOf(SPHERE_ZOOM_SHADERS).every((r) => /0\.0020\s*\/\s*max\(\s*0\.02\s*,\s*uHalfR\s*\)/.test(r)), 'the sphere window\'s rings');
   const flatRings = radiusOf(ZOOM_SHADERS), anchorDefault = /vec2 r = ([^;]+);/.exec(buildDyeAnchorBlock({ guardAndSample: '' }))[1];
   assert.ok(flatRings.length && flatRings.every((r) => r !== anchorDefault), `the flat window's rings are its own (${flatRings[0]})`);
