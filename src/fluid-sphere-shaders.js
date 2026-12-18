@@ -53,7 +53,7 @@ void main() {
 // For uv = gl_FragCoord.xy / float(res) in (0, 1)^2, sampling textureLod(cube, cubeFaceDir(face, uv), 0.0)
 // round-trips to the exact texel across all 6 faces, 12 edges, and 8 corners. (The display shader's copy, below; the
 // face shaders walk the faces with cubeUnitPre.)
-const cubeDirGLSL = (fn) => `vec3 ${fn}(int face, vec2 uv) {
+export const cubeDirGLSL = (fn) => `vec3 ${fn}(int face, vec2 uv) {
   vec2 st = uv * 2.0 - 1.0;
   if (face == 0) return vec3( 1.0, -st.y, -st.x);
   if (face == 1) return vec3(-1.0, -st.y,  st.x);
@@ -63,6 +63,44 @@ const cubeDirGLSL = (fn) => `vec3 ${fn}(int face, vec2 uv) {
   return vec3(-st.x, -st.y, -1.0);
 }
 `;
+
+export const DOMINANT_CUBE_FACE_UV_GLSL = `
+void dominantCubeFaceUv(vec3 p, out int face, out vec2 uv) {
+  vec3 ap = abs(p);
+  vec2 st;
+  if (ap.x >= ap.y && ap.x >= ap.z) {
+    if (p.x >= 0.0) { face = 0; st = vec2(-p.z, -p.y) / max(1e-6, p.x); }
+    else            { face = 1; st = vec2( p.z, -p.y) / max(1e-6, -p.x); }
+  } else if (ap.y >= ap.x && ap.y >= ap.z) {
+    if (p.y >= 0.0) { face = 2; st = vec2( p.x,  p.z) / max(1e-6, p.y); }
+    else            { face = 3; st = vec2( p.x, -p.z) / max(1e-6, -p.y); }
+  } else {
+    if (p.z >= 0.0) { face = 4; st = vec2( p.x, -p.y) / max(1e-6, p.z); }
+    else            { face = 5; st = vec2(-p.x, -p.y) / max(1e-6, -p.z); }
+  }
+  uv = st * 0.5 + 0.5;
+}
+`;
+
+export function buildSampleCubeCrispGLSL({ fnName = 'sampleCubeCrisp', samplerExpr = 'uDyeCube', sharpExpr = 'edgeClean * mix(0.24, 0.64, smoothstep(0.75, 2.2, ppt))', argDecl = 'float ppt', edgeZeroReturn = 'hwLin' } = {}) {
+  return `vec4 ${fnName}(vec3 pWorld, ${argDecl}, float res) {
+  vec4 hwLin = clamp(textureLod(${samplerExpr}, pWorld, 0.0), vec4(0.0), vec4(1.0));
+  if (res <= 1.0) return hwLin;
+  int face; vec2 uv;
+  dominantCubeFaceUv(pWorld, face, uv);
+  float faceEdge = 1.0 - max(abs(uv.x * 2.0 - 1.0), abs(uv.y * 2.0 - 1.0));
+  float edgeClean = smoothstep(0.0, 3.5 / max(1.0, res), faceEdge);
+  if (edgeClean <= 0.001) return ${edgeZeroReturn};
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  sample: (c) => `textureLod(${samplerExpr}, cubeFaceDir(face, ${c}), 0.0)`,
+  sharpExpr,
+}) + `
+  return mix(hwLin, clamp(resCol, vec4(0.0), vec4(1.0)), edgeClean);
+}
+`;
+}
 
 const SPHERE_CUBE_GLSL = `
 vec3 cubeUnitPre(int face, vec2 st, float invLen) {
@@ -579,11 +617,35 @@ export const ADVECT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;\nuniform samplerCube uDye;\n${SPHERE_FOLD_UNIFORMS}
 uniform float uDt;\nuniform float uDissip;\nuniform float uSeepRate;\nuniform float uSeepCap;\nuniform vec2 uReachCS;`,
-  helpers: GROUP_GLSL,
+  helpers: GROUP_GLSL + '\n' + cubeDirGLSL('cubeFaceDir') + DOMINANT_CUBE_FACE_UV_GLSL + `
+vec4 sampleCubeAdvectClamped(samplerCube tex, vec3 p) {
+  vec4 hw = textureLod(tex, p, 0.0);
+  float res = float(textureSize(tex, 0).x);
+  if (res <= 256.0) return hw;
+  int face; vec2 uv;
+  dominantCubeFaceUv(p, face, uv);
+  float faceEdge = 1.0 - max(abs(uv.x * 2.0 - 1.0), abs(uv.y * 2.0 - 1.0));
+  float edgeClean = smoothstep(0.0, 3.5 / res, faceEdge);
+  if (edgeClean <= 0.001) return hw;
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  sample: (c) => `textureLod(tex, cubeFaceDir(face, ${c}), 0.0)`,
+}) + `
+  vec2 f0 = floor(uv * res - 0.5) + 0.5;
+  vec2 loUv = f0 / res, hiUv = (f0 + 1.0) / res;
+  vec4 s00 = textureLod(tex, cubeFaceDir(face, loUv), 0.0);
+  vec4 s10 = textureLod(tex, cubeFaceDir(face, vec2(hiUv.x, loUv.y)), 0.0);
+  vec4 s01 = textureLod(tex, cubeFaceDir(face, vec2(loUv.x, hiUv.y)), 0.0);
+  vec4 s11 = textureLod(tex, cubeFaceDir(face, hiUv), 0.0);
+  vec4 cMin = min(min(s00, s10), min(s01, s11));
+  vec4 cMax = max(max(s00, s10), max(s01, s11));
+  return mix(hw, clamp(resCol, cMin, cMax), edgeClean);
+}`,
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
 ` + foldDyeSetupGLSL('uFuseFold') + `
   vec3 pPrev = rk2Trace(uVelocity, q, -uDt);
-  vec4 cur = clamp(uDissip * textureLod(uDye, pPrev, 0.0), vec4(0.0), vec4(1.0));
+  vec4 cur = clamp(uDissip * sampleCubeAdvectClamped(uDye, pPrev), vec4(0.0), vec4(1.0));
 ` + sphereSeepGLSL('uDye', 'uReachCS.x', 'uReachCS.y', true) + `
   return cur;`,
 };
@@ -756,21 +818,7 @@ ${PEIRCE_LUT_GLSL}
 ${TAP_PHASE_GLSL}
 ${SOFT_LIGHT_GLSL}
 ${cubeDirGLSL('cubeFaceDir')}
-void dominantCubeFaceUv(vec3 p, out int face, out vec2 uv) {
-  vec3 ap = abs(p);
-  vec2 st;
-  if (ap.x >= ap.y && ap.x >= ap.z) {
-    if (p.x >= 0.0) { face = 0; st = vec2(-p.z, -p.y) / max(1e-6, p.x); }
-    else            { face = 1; st = vec2( p.z, -p.y) / max(1e-6, -p.x); }
-  } else if (ap.y >= ap.x && ap.y >= ap.z) {
-    if (p.y >= 0.0) { face = 2; st = vec2( p.x,  p.z) / max(1e-6, p.y); }
-    else            { face = 3; st = vec2( p.x, -p.z) / max(1e-6, -p.y); }
-  } else {
-    if (p.z >= 0.0) { face = 4; st = vec2( p.x, -p.y) / max(1e-6, p.z); }
-    else            { face = 5; st = vec2(-p.x, -p.y) / max(1e-6, -p.z); }
-  }
-  uv = st * 0.5 + 0.5;
-}
+${DOMINANT_CUBE_FACE_UV_GLSL}
 vec4 sampleCubeCrisp(vec3 pWorld, float ppt) {
   vec4 hwLin = clamp(textureLod(uDyeCube, pWorld, 0.0), vec4(0.0), vec4(1.0));
   if (uFilter != 0 || uDyeFaceRes <= 1.0) return hwLin;

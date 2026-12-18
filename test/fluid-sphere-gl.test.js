@@ -945,13 +945,15 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
     assert.equal(stats.deletedPrograms, stats.programsCompiled);
   }
 
-  // Touch / Apple7 M1 iPad stays at 160 (*432) / 128 (222), keeps 512 dyeFaceRes, and keeps hwMrtWidth = 6
+  // Touch / Apple7 M1 iPad stays at 160 (*432) / 128 (222), gets 768 Globe dye resolution at tier 0 (512 at tier 1), and keeps hwMrtWidth = 6
   {
     const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
     const sTouch = createSphereFluidGL(gl, { isPhone: false, isTouch: true, highResTouch: true, gpuClass: 'desktop_high' });
     sTouch.setDomain(d432, { preserve: false });
     assert.equal(sTouch.simFaceRes, 160);
-    assert.equal(sTouch.render({ wPx: 1920, hPx: 1200, W: 960, H: 600, cx: 480, cy: 300, Rpx: 260, chart: 'globe' }), true);
+    assert.equal(sTouch.render({ wPx: 1920, hPx: 1200, W: 960, H: 600, cx: 480, cy: 300, Rpx: 260, chart: 'globe', tier: 0 }), true);
+    assert.equal(sTouch.dyeFaceRes, 768);
+    assert.equal(sTouch.render({ wPx: 1920, hPx: 1200, W: 960, H: 600, cx: 480, cy: 300, Rpx: 260, chart: 'globe', tier: 1 }), true);
     assert.equal(sTouch.dyeFaceRes, 512);
     sTouch.setDomain(d222, { preserve: false });
     assert.equal(sTouch.simFaceRes, 128);
@@ -1416,4 +1418,35 @@ test('spherical chart advection pace normalizes projdisc, lambert, stereo, and p
   assert.equal(subDissip.length, 2);
   assert.ok(Math.abs(subDissip[0].v * subDissip[1].v - Math.pow(0.9955, tabletDt * 60)) < 1e-6, 'semilag substep dyeDissip product matches wall-clock decay');
   solver.destroy();
+});
+
+test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-Rom on >256 cubemaps and hiTablet lifts *532/532/*432/*227 to 768 on tier 0', () => {
+  for (const w of [1, 3, 6]) {
+    const advSrc = w === 1 ? SPHERE_FLUID_SHADERS.ADVECT_DYE_FS : buildSphereMrtShader('ADVECT_DYE_FS', w);
+    assert.ok(advSrc.includes('sampleCubeAdvectClamped(uDye, pPrev)'), `ADVECT_DYE MRT-${w}: uses clamped Catmull-Rom advection`);
+    assert.ok(advSrc.includes('if (res <= 256.0) return hw;'), `ADVECT_DYE MRT-${w}: preserves 256 phone fast path for 08:16 parity`);
+    assert.ok(advSrc.includes('clamp(resCol, cMin, cMax)'), `ADVECT_DYE MRT-${w}: bounds Catmull-Rom to 2x2 texel stencil`);
+    assert.ok(!advSrc.includes('octEncode'), `ADVECT_DYE MRT-${w}: no octahedral shortcuts`);
+  }
+
+  for (const devOpts of [
+    { isPhone: false, isTouch: true, highResTouch: true, gpuClass: 'tablet_high' },
+    { isPhone: false, isTouch: true, highResTouch: true, gpuClass: 'desktop_high' },
+  ]) {
+    const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
+    const s = createSphereFluidGL(gl, devOpts);
+    for (const sig of ['*532', '532', '*432', '*227', '222']) {
+      const dom = buildFluidDomain(makeModel(parseSignature(sig)));
+      s.setDomain(dom, { preserve: false });
+      for (const chart of ['globe', 'stereo', 'projdisc', 'lambert']) {
+        assert.equal(s.render({ wPx: 1800, hPx: 1200, W: 900, H: 600, cx: 450, cy: 300, Rpx: 260, chart, tier: 0 }), true);
+        assert.equal(s.dyeFaceRes, 768, `${devOpts.gpuClass} ${sig} ${chart} tier=0 gets 768 dyeFaceRes`);
+      }
+      assert.equal(s.render({ wPx: 1800, hPx: 1200, W: 900, H: 600, cx: 450, cy: 300, Rpx: 260, chart: 'globe', tier: 1 }), true);
+      assert.equal(s.dyeFaceRes, 512, `${devOpts.gpuClass} ${sig} drops to 512 under tier=1 throttle`);
+      assert.equal(s.render({ wPx: 1800, hPx: 1200, W: 900, H: 600, cx: 450, cy: 300, Rpx: 260, chart: 'peirce', tier: 0 }), true);
+      assert.equal(s.dyeFaceRes, 512, `${devOpts.gpuClass} ${sig} peirce keeps 512`);
+    }
+    s.destroy();
+  }
 });

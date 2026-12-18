@@ -201,9 +201,9 @@ export function velSyncSkip(dev, s) {
 export function dyeFaceRes(dev, s) {
   const { isPhone, isTouch, gpuClass } = dev;
   const { curLowTier, tier, G, Gs, wPx, BASE_DYE_RES } = s;
-      const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && (tier || 0) <= 1;
-      // (a tablet gives up a third of its ink's size at tier 1: 0.7 % of the picture's sharpness, and half of what it costs)
-      const hiTablet = !curLowTier && !isPhone && gpuClass === 'tablet_high' && (tier || 0) === 0 && G < 60;
+      const t = tier || 0;
+      const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && t <= 1;
+      const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
       const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && G >= 2 && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
   return wantDyeRes;
 }

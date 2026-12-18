@@ -310,7 +310,7 @@ test('one scale: with multiscale off the sphere\'s window takes the parent\'s fl
   let b = draws();
   for (const tag of FLOW) assert.ok(since(a, b, tag) >= 1, `multiscale runs ${tag}`);
   assert.equal(since(a, b, 'SPHERE_ZOOM_SHIFT_INIT_FS'), 0, 'and reads nothing afresh from the parent');
-  assert.equal(env.events.uniformsByTag.get('SPHERE_ZOOM_MACCORMACK_DYE_FS').uAnchorRate, 2.6);
+  assert.equal(env.events.uniformsByTag.get('SPHERE_ZOOM_MACCORMACK_DYE_FS').uAnchorRate, 0.85);
 
   sz.setTuning({ multiscale: false });
   assert.equal(sz.isMultiscale(), false);
@@ -341,7 +341,7 @@ test('one scale: with multiscale off the sphere\'s window takes the parent\'s fl
   sz.step(args);
   b = draws();
   for (const tag of FLOW) assert.ok(since(a, b, tag) >= 1, `multiscale again runs ${tag}`);
-  assert.equal(env.events.uniformsByTag.get('SPHERE_ZOOM_MACCORMACK_DYE_FS').uAnchorRate, 2.6);
+  assert.equal(env.events.uniformsByTag.get('SPHERE_ZOOM_MACCORMACK_DYE_FS').uAnchorRate, 0.85);
   sz.dispose();
   resetFlags();
 });
@@ -519,6 +519,42 @@ test('sphereZoomGL scales PDE advection dt and jet splats by chart pace while ke
     const dissip = u1f.find((x) => x.tag === 'SPHERE_ZOOM_MACCORMACK_DYE_FS' && x.name === 'uDissip');
     assert.ok(dissip && Math.abs(dissip.v - 0.9955) < 1e-6, `${chart}: child dyeDissip stays wall-clock`);
   }
+  sz.dispose();
+  resetFlags();
+});
+
+test('sphereZoomGL uses continuous uGroupTex curl cascade, crisp parent init, clamped Catmull semilag (>512), and uMsCascade composite', () => {
+  const { SPHERE_ZOOM_VORTICITY_CASCADE_FS, SPHERE_ZOOM_SHIFT_INIT_FS, SPHERE_ZOOM_ADVECT_DYE_FS, SPHERE_ZOOM_COMPOSITE_FS } = SPHERE_ZOOM_SHADERS;
+  assert.ok(SPHERE_ZOOM_VORTICITY_CASCADE_FS.includes('sSymCurlUnfolded('), 'curl cascade evaluates smooth group-transformed coords without 128x128 NEAREST UV staircasing');
+  assert.ok(SPHERE_ZOOM_VORTICITY_CASCADE_FS.includes('uniform sampler2D uGroupTex;'));
+  assert.ok(SPHERE_ZOOM_VORTICITY_CASCADE_FS.includes('clamp(14.0 / max(0.02, uHalfR), 16.0, 240.0)'));
+  assert.ok(SPHERE_ZOOM_SHIFT_INIT_FS.includes('sampleCubeCrispInit(pWorld, uParentCrisp'));
+  assert.ok(SPHERE_ZOOM_ADVECT_DYE_FS.includes('sampleZoomDyeClamped(uDye, uvOut, uTexelSize)'));
+  assert.ok(SPHERE_ZOOM_ADVECT_DYE_FS.includes('if (sz.x <= 512) return texture(tex, uv);'));
+  assert.ok(SPHERE_ZOOM_COMPOSITE_FS.includes('sampleSphereChildCrisp(uChildDye, cUv, uChildDyeRes'));
+  assert.ok(SPHERE_ZOOM_COMPOSITE_FS.includes('uMsCascade > 0.5 && ppt > 2.2'));
+
+  resetFlags();
+  const env = createMockWebGL2();
+  const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
+  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, isPhone: false, dyeRes: 1280 });
+  const d532 = buildFluidDomain(makeModel(parseSignature('*532')));
+  const dyeCube = { tex: { id: 401 } }, velCube = { tex: { id: 402 } };
+  const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  for (let i = 0; i < 12; i++) {
+    sz.syncWindow(d532, { B: id, wantHalfR: 0.24, zoom: 4.0, parentPpt: 4.5, parentVelTex: velCube, parentDyeTex: dyeCube, dt: 1 / 60 });
+  }
+  const shiftU = env.events.uniformsByTag.get('SPHERE_ZOOM_SHIFT_INIT_FS');
+  assert.equal(shiftU.uParentCrisp, 0.45);
+  assert.equal(sz.step({ dt: 1 / 60, dyeAdvect: 'semilag', parentDyeTex: dyeCube, parentVelTex: velCube }), true);
+  assert.equal(env.events.uniformsByTag.get('SPHERE_ZOOM_ADVECT_DYE_FS').uAnchorRate, 0.85);
+  assert.ok(env.events.uniformsByTag.get('SPHERE_ZOOM_VORTICITY_CASCADE_FS').uGroupTex !== undefined);
+
+  assert.equal(sz.composite({ wPx: 1200, hPx: 800, W: 1200, H: 800, cx: 600, cy: 400, Rpx: 380, chart: 'globe', zoom: 4, picToDom: { view: id } }), true);
+  assert.equal(env.events.uniformsByTag.get('SPHERE_ZOOM_COMPOSITE_FS').uMsCascade, 1.0);
+  sz.setTuning({ multiscale: false });
+  assert.equal(sz.composite({ wPx: 1200, hPx: 800, W: 1200, H: 800, cx: 600, cy: 400, Rpx: 380, chart: 'globe', zoom: 4, picToDom: { view: id } }), true);
+  assert.equal(env.events.uniformsByTag.get('SPHERE_ZOOM_COMPOSITE_FS').uMsCascade, 0.0);
   sz.dispose();
   resetFlags();
 });

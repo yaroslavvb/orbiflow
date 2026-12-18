@@ -2,10 +2,13 @@
 // fine-scale Navier-Stokes child solver for zoomed spherical orbifolds (*532, 532, *432, etc.).
 
 import { defineFlag, flag } from './flags.js';
-import { fluidDarkMode } from './fluid-shaders-common.js';
-import { SHADE_FLUID_GLSL, SAMPLE_CLAMPED_GLSL } from './fluid-shaders-display.js';
+import { fluidDarkMode, buildCatmull5TapGLSL } from './fluid-shaders-common.js';
+import { SHADE_FLUID_GLSL } from './fluid-shaders-display.js';
 import { sphereChartGeom, PEIRCE_GLSL } from './sphere-chart.js';
-import { sphereChartScreenGLSL, SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
+import {
+  sphereChartScreenGLSL, SPHERE_CHART_PACE, sphereChartPace,
+  cubeDirGLSL, DOMINANT_CUBE_FACE_UV_GLSL, buildSampleCubeCrispGLSL,
+} from './fluid-sphere-shaders.js';
 import { toColMajor3, det3, transpose3 } from './gl-math.js';
 import { ONE_SCALE } from './fluid-quality.js';
 import { deviceView } from './device-profile.js';
@@ -125,18 +128,39 @@ void main() {
   o = vec4(domUv, bestDet, clamp(gap * 12.0, 0.0, 1.0));
 }`;
 
+const SAMPLE_CUBE_CRISP_S_GLSL = cubeDirGLSL('cubeFaceDir') + DOMINANT_CUBE_FACE_UV_GLSL
+  + buildSampleCubeCrispGLSL({
+    fnName: 'sampleCubeCrispInit',
+    samplerExpr: 'uParentDye',
+    sharpExpr: 'edgeClean * uParentCrisp',
+    argDecl: 'float uParentCrisp',
+  });
+
 const SPHERE_SYM_CURL_GLSL = ZOOM_NOISE_GLSL + `
-float sSymPsi(vec2 w, float freq, float t, mat3 Bnow, sampler2D foldOctTex, int useFold) {
-  vec3 pWorld = normalize(Bnow * stereoToS2(w));
-  if (useFold == 0) return zStreamRaw(octEncode(pWorld) * freq, t);
-  vec4 f = textureLod(foldOctTex, octEncode(pWorld), 0.0);
-  float detSign = f.z < 0.0 ? -1.0 : 1.0;
-  float seamFade = smoothstep(0.0, 0.18, f.w);
-  return detSign * seamFade * zStreamRaw(f.xy * freq, t);
+float sSymPsiRaw(vec2 w, float freq, float t, mat3 Bnow, vec3 r0, vec3 r1, vec3 r2, int useFold) {
+  vec3 p = normalize(Bnow * stereoToS2(w));
+  if (useFold != 0) p = normalize(vec3(dot(r0, p), dot(r1, p), dot(r2, p)));
+  return zStreamRaw(octEncode(p) * freq, t);
 }
-vec2 sSymCurlNoise(vec2 w, float freq, float t, float epsW, mat3 Bnow, sampler2D foldOctTex, int useFold) {
+vec2 sSymCurlUnfolded(vec2 w, float freq, float t, float epsW, mat3 Bnow, vec3 r0, vec3 r1, vec3 r2, int useFold) {
   float lam = lamSW(w);
-${buildZoomCurlDiffGLSL('sSymPsi', 'w', 'epsW', ', freq, t, Bnow, foldOctTex, useFold', ' * lam')}
+${buildZoomCurlDiffGLSL('sSymPsiRaw', 'w', 'epsW', ', freq, t, Bnow, r0, r1, r2, useFold', ' * lam')}
+}
+vec2 sSymCurlNoise(vec2 w, float freq, float t, float epsW, mat3 Bnow, sampler2D foldOctTex, sampler2D groupTex, int useFold) {
+  float detSign = 1.0, seamFade = 1.0;
+  vec3 r0 = vec3(1.0, 0.0, 0.0), r1 = vec3(0.0, 1.0, 0.0), r2 = vec3(0.0, 0.0, 1.0);
+  if (useFold != 0) {
+    vec3 pC = normalize(Bnow * stereoToS2(w));
+    vec4 f = textureLod(foldOctTex, octEncode(pC), 0.0);
+    seamFade = smoothstep(0.0, 0.18, f.w);
+    if (seamFade <= 0.001) return vec2(0.0);
+    detSign = f.z < 0.0 ? -1.0 : 1.0;
+    int gIdx = max(0, int(abs(f.z) + 0.5) - 1);
+    r0 = texelFetch(groupTex, ivec2(gIdx, 0), 0).xyz;
+    r1 = texelFetch(groupTex, ivec2(gIdx, 1), 0).xyz;
+    r2 = texelFetch(groupTex, ivec2(gIdx, 2), 0).xyz;
+  }
+  return sSymCurlUnfolded(w, freq, t, epsW, Bnow, r0, r1, r2, useFold) * (detSign * seamFade);
 }
 `;
 
@@ -145,6 +169,7 @@ uniform sampler2D uSelf;
 uniform samplerCube uParentDye;
 uniform samplerCube uParentVel;
 uniform sampler2D uFoldOctTex;
+uniform sampler2D uGroupTex;
 uniform int uHasParentDye;
 uniform int uHasParentVel;
 uniform int uUseFold;
@@ -157,10 +182,11 @@ uniform mat3 uBNow;
 uniform mat3 uBPrev;
 uniform float uCurlScale;
 uniform float uCascadeAmp;
+uniform float uParentCrisp;
 uniform float uVelBox;
 uniform float uTime;
 out vec4 o;
-` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SAMPLE_CRISP_S_GLSL + SPHERE_SYM_CURL_GLSL + `
+` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SAMPLE_CRISP_S_GLSL + SAMPLE_CUBE_CRISP_S_GLSL + SPHERE_SYM_CURL_GLSL + `
 void main() {
   ivec2 dst = ivec2(gl_FragCoord.xy);
   vec2 uv = (vec2(dst) + 0.5) / float(uRes);
@@ -200,38 +226,59 @@ ${buildZoomVelBoxGLSL('vec3', 'v3', 'textureLod(uParentVel, normalize(pWorld + (
       v = vec2(dot(v3, eX), dot(v3, eY));
     }
     if (uCascadeAmp > 0.0) {
-      float freq = clamp(6.0 / max(0.02, uHalfR), 6.0, 180.0);
-      v += sSymCurlNoise(w, freq, uTime, 0.004 * uHalfR, uBNow, uFoldOctTex, uUseFold) * (0.45 * clamp(uCascadeAmp, 0.0, 1.5));
+      float freq = clamp(14.0 / max(0.02, uHalfR), 16.0, 240.0);
+      v += sSymCurlNoise(w, freq, uTime, 0.004 * uHalfR, uBNow, uFoldOctTex, uGroupTex, uUseFold) * (0.45 * clamp(uCascadeAmp, 0.0, 1.5));
     }
 ` + clampVelGLSL('v') + `
     o = vec4(v, 0.0, 1.0);
     return;
   }
 
-  o = uHasParentDye != 0 ? clamp(textureLod(uParentDye, pWorld, 0.0), vec4(0.0), vec4(1.0)) : vec4(0.0);
+  o = uHasParentDye != 0 ? sampleCubeCrispInit(pWorld, uParentCrisp, float(textureSize(uParentDye, 0).x)) : vec4(0.0);
 }`;
 
 const S_DYE_EXTRA_UNIFORMS = `uniform int uHasParentDye;\nuniform mat3 uBNow;\n`;
 const S_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\n`;
+const SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL = `
+vec4 sampleZoomDyeClamped(sampler2D tex, vec2 uv, vec2 ts) {
+  ivec2 sz = textureSize(tex, 0);
+  if (sz.x <= 512) return texture(tex, uv);
+  vec2 res = 1.0 / max(vec2(1e-6), ts);
+  vec2 lo = 0.5 * ts, hi = vec2(1.0) - 0.5 * ts;
+  vec2 uvc = clamp(uv, lo, hi);
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uvc',
+  resExpr: 'res',
+  prepCoords: '  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);',
+}) + `
+  ivec2 b0 = clamp(ivec2(floor(uvc * vec2(sz) - 0.5)), ivec2(0), max(ivec2(0), sz - 2));
+  vec4 s00 = texelFetch(tex, b0, 0), s10 = texelFetch(tex, b0 + ivec2(1, 0), 0);
+  vec4 s01 = texelFetch(tex, b0 + ivec2(0, 1), 0), s11 = texelFetch(tex, b0 + ivec2(1, 1), 0);
+  return clamp(resCol, min(min(s00, s10), min(s01, s11)), max(max(s00, s10), max(s01, s11)));
+}
+`;
 const {
   curl: SPHERE_ZOOM_CURL_FS, vorticity: SPHERE_ZOOM_VORTICITY_CASCADE_FS, div: SPHERE_ZOOM_DIV_FS, pressure: SPHERE_ZOOM_PRESSURE_FS,
-  gradSub: SPHERE_ZOOM_GRAD_SUB_FS, advectVel: SPHERE_ZOOM_ADVECT_VEL_FS, advectDye: SPHERE_ZOOM_ADVECT_DYE_FS, macCormackDye: SPHERE_ZOOM_MACCORMACK_DYE_FS,
+  gradSub: SPHERE_ZOOM_GRAD_SUB_FS, advectVel: SPHERE_ZOOM_ADVECT_VEL_FS, advectDye: _SPHERE_ZOOM_ADVECT_DYE_BASE_FS, macCormackDye: SPHERE_ZOOM_MACCORMACK_DYE_FS,
 } = buildZoomCoreShaders({
   commonGlsl: SPHERE_COMMON_GLSL, extraVorticityGlsl: OCT_ENCODE_DECODE_GLSL + SPHERE_SYM_CURL_GLSL, lamFn: 'lamSUv', sizeUniform: 'int uRes', damped: true,
   parentSampler: 'samplerCube uParentDye',
-  extraVorticityUniforms: `uniform sampler2D uFoldOctTex;\nuniform int uUseFold;\nuniform float uHalfR;\nuniform mat3 uBNow;\n`,
+  extraVorticityUniforms: `uniform sampler2D uFoldOctTex;\nuniform sampler2D uGroupTex;\nuniform int uUseFold;\nuniform float uHalfR;\nuniform mat3 uBNow;\n`,
   coordInit: '  vec2 w = uvToW(uv, uHalfR);',
   flowRefExpr: 'max(length(vel), 0.35 * smoothstep(0.04, 0.25, dC.a))',
-  cascadeBody: `      float freq = clamp(6.0 / max(0.02, uHalfR), 6.0, 180.0);\n      vec2 cn = sSymCurlNoise(w, freq, uTime, 0.004 * uHalfR, uBNow, uFoldOctTex, uUseFold);`,
+  cascadeBody: `      float freq = clamp(14.0 / max(0.02, uHalfR), 16.0, 240.0);\n      vec2 cn = sSymCurlNoise(w, freq, uTime, 0.004 * uHalfR, uBNow, uFoldOctTex, uGroupTex, uUseFold);`,
   hasParentVel: false,
   extraDyeUniforms: S_DYE_EXTRA_UNIFORMS,
   anchorUniforms: S_DYE_ANCHOR_UNIFORMS,
   anchorCond: 'uAnchorParent != 0 && uHasParentDye != 0',
   anchorBody: (smoothTex) => buildDyeAnchorBlock({
     guardAndSample: '    vec3 pWorld = normalize(uBNow * stereoToS2(uvToW(uv, uHalfR)));\n    vec4 parentCol = clamp(textureLod(uParentDye, pWorld, 0.0), vec4(0.0), vec4(1.0));',
-    smoothTex, blurRadius: 'max(8.0 * uTexelSize, vec2(min(0.085, 0.0020 / max(0.02, uHalfR))))', edgeWidth: '0.07', edgeMix: '0.55',
+    smoothTex, blurRadius: 'max(10.0 * uTexelSize, vec2(min(0.085, 0.0028 / max(0.02, uHalfR))))', edgeWidth: '0.025', edgeMix: '0.25',
   }),
 });
+const SPHERE_ZOOM_ADVECT_DYE_FS = _SPHERE_ZOOM_ADVECT_DYE_BASE_FS
+  .replace('out vec4 o;\n', 'out vec4 o;\n' + SAMPLE_ZOOM_ADVECT_CLAMPED_GLSL)
+  .replace('texture(uDye, uvOut)', 'sampleZoomDyeClamped(uDye, uvOut, uTexelSize)');
 
 const SPHERE_ZOOM_COMPOSITE_FS = GLSL_HDR + `
 uniform sampler2D uChildDye;
@@ -252,7 +299,32 @@ uniform float uChildDyeRes;
 uniform int uFilter;
 uniform float uSimTime;
 out vec4 o;
-` + PEIRCE_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + `
+` + PEIRCE_GLSL + SHADE_FLUID_GLSL + `
+vec4 sampleSphereChildCrisp(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime) {
+  float eps = 0.5 / max(1.0, res);
+  vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
+  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
+` + buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  prepCoords: '  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);',
+  sharpExpr: 'mix(0.18, 0.42, smoothstep(0.75, 2.2, ppt))',
+}) + `
+  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
+    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
+    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
+    if (act > 0.004) {
+      vec3 ms = msCascade(uv, res, ppt, simTime, act);
+      if (dot(ms.xy, ms.xy) > 1e-12) {
+        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
+        resCol = mix(resCol, adv, 0.65);
+        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
+      }
+    }
+  }
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}
 void main() {
   if (uBlendWeight <= 0.002 || uHalfR <= 0.0) discard;
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
@@ -275,7 +347,7 @@ void main() {
   float edge = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
   float mag = uFilter == 0 ? viewMagFromUv(cUv, uChildDyeRes) : 0.0;
   float ppt = uFilter == 0 ? viewPptFromUv(cUv, uChildDyeRes) : 0.0;
-  vec4 childCol = sampleDyeClamped(uChildDye, cUv, uChildDyeRes, uFilter, mag, ppt, uSimTime);
+  vec4 childCol = sampleSphereChildCrisp(uChildDye, cUv, uChildDyeRes, uFilter, mag, ppt, uSimTime);
   vec4 shaded = shadeFluid(childCol, uDark, rimCov, rimSoft, globeShade, specMask, mag);
   o = shaded * (edge * uBlendWeight);
 }`;
@@ -485,7 +557,8 @@ export function createFluidSphereZoomGL(
   let suppressedByMotion = false, needsResync = false, sphereShutFade = 1;
   let oneScaleVelFresh = false, lastParentVelTex = null;
   let activeChart = 'globe';
-  const ANCHOR_RATE = 2.6;
+  const ANCHOR_RATE = 0.85;
+  const PARENT_CRISP = 0.45;
   const mat3Scratch = new Float32Array(9);
   const splatPRBuf = new Float32Array(24 * 4), splatV3Buf = new Float32Array(24 * 3);
   const splatColBuf = new Float32Array(8 * 4), splatRngBuf = new Float32Array(8 * 2);
@@ -547,6 +620,11 @@ export function createFluidSphereZoomGL(
       gl.uniform1i(p.u.uHasParentVel, parentVelCubeTex ? 1 : 0);
     }
     gl.uniform1i(p.u.uFoldOctTex, foldOctFbo.attach(2));
+    if (p.u.uGroupTex != null) {
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, groupTex);
+      gl.uniform1i(p.u.uGroupTex, 4);
+    }
     gl.uniform1i(p.u.uHasParentDye, parentCubeTex ? 1 : 0);
     gl.uniform1i(p.u.uUseFold, curGroupCount > 1 ? 1 : 0);
     gl.uniform1i(p.u.uRes, size);
@@ -558,6 +636,7 @@ export function createFluidSphereZoomGL(
     gl.uniformMatrix3fv(p.u.uBPrev, false, toColMajor3(prevB, mat3Scratch));
     bindZoomShiftExtras(gl, p.u, st, {
       isVel, multiscale: st.multiscale, velBoxPx: ONE_SCALE.velBox, parentWidth: parentVelRes, velBoxScale: 2,
+      parentCrisp: st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp,
       simRes: SIM_RES, plain, curlScale: smoothCurlScale(st.blendAlpha, st.detailTimer, DETAIL_TAU), cascadeCurlScale: 1, simTime,
     });
     rt.blit(targetDbl.write.fbo, size);
@@ -798,6 +877,11 @@ export function createFluidSphereZoomGL(
         bindAdvectVelExtent: (u) => { gl.uniform1f(u.uHalfR, curHalfR); },
         bindVorticityExtra: (u) => {
           gl.uniform1i(u.uFoldOctTex, foldOctFbo.attach(3));
+          if (u.uGroupTex != null) {
+            gl.activeTexture(gl.TEXTURE4);
+            gl.bindTexture(gl.TEXTURE_2D, groupTex);
+            gl.uniform1i(u.uGroupTex, 4);
+          }
           gl.uniform1i(u.uUseFold, curGroupCount > 1 ? 1 : 0);
           gl.uniform1f(u.uHalfR, curHalfR);
           gl.uniformMatrix3fv(u.uBNow, false, bNowCol);
@@ -876,6 +960,7 @@ export function createFluidSphereZoomGL(
       gl.uniform1f(compositeP.u.uBlendWeight, effWeight);
       gl.uniform1f(compositeP.u.uDark, fluidDarkMode(dark, jets));
       if (compositeP.u.uOverlay != null) gl.uniform1f(compositeP.u.uOverlay, 0.0);
+      if (compositeP.u.uMsCascade != null) gl.uniform1f(compositeP.u.uMsCascade, st.multiscale ? 1.0 : 0.0);
       gl.uniform1f(compositeP.u.uChildDyeRes, DYE_RES);
       gl.uniform1i(compositeP.u.uFilter, filter ? 1 : 0);
       gl.uniform1f(compositeP.u.uSimTime, simTime);

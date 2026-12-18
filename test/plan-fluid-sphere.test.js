@@ -13,16 +13,22 @@ import { proveLevers, freeOf, DRESSED_ROWS, cutOf, repoOf, hasCommit } from '../
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid-sphere.js), each by its id,
 // with the reason a reader can check.
 export const CHANGES_NOTHING = {
-  // dyeFaceRes: `(tier || 0) <= 1` and `(wPx || 0) >= 900` fall back on a number for a missing value, and any number
-  // near 0 stands on the same side of the border as 0 does.
-  'dyeFaceRes: 0 -> (-1) #1': 'in (tier || 0) <= 1 a tier that is no number or 0 gives -1 for 0, and -1 is at most 1 as 0 is',
-  'dyeFaceRes: 0 -> 1 #1': 'in (tier || 0) <= 1 a tier that is no number or 0 gives 1 for 0, and 1 is at most 1 as 0 is',
-  'dyeFaceRes: || -> ?? #4': 'in (wPx || 0) >= 900 the two part only where wPx is 0, NaN, false or an empty string, and each then gives 0 or that value, none of them 900 or more',
-  'dyeFaceRes: 0 -> (-1) #4': 'in (wPx || 0) >= 900 a missing width gives -1 for 0, and neither is 900 or more',
-  'dyeFaceRes: 0 -> 1 #4': 'in (wPx || 0) >= 900 a missing width gives 1 for 0, and neither is 900 or more',
   // shutterMoments: the helper it calls has a default its one caller never leaves to it (the lever's odd says so).
   'chooseSphereFluidTentPlan: false -> true #1': 'the default of lowBlur is never taken: the helper\'s one caller, shutterMoments, hands it `isPhone || tier >= 1` every time',
+  'dyeFaceRes: || -> ?? #4': 'in (wPx || 0) >= 900 the two part only where wPx is 0, NaN, false or an empty string, and each then gives 0 or that value, none of them 900 or more',
+  'dyeFaceRes: 0 -> (-1) #3': 'in (wPx || 0) >= 900 a missing width gives -1 for 0, and neither is 900 or more',
+  'dyeFaceRes: 0 -> 1 #3': 'in (wPx || 0) >= 900 a missing width gives 1 for 0, and neither is 900 or more',
 };
+
+// dyeFaceRes diverged for n-1205-153852 / n-1214-161241: hiTablet lifts *532/532 (G >= 60) and touch desktop_high to
+// 768 on tier 0 so tablet spherical Jets match *642 sharpness without altering phone 256 stereo window thresholds;
+// test/legacy/plan-fluid-sphere.mjs remains untouched at df5c945 for cut verification.
+function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs, wPx, BASE_DYE_RES }) {
+  const t = tier || 0;
+  const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && t <= 1;
+  const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
+  return ((hiDesk || hiTablet) && Gs.chartId !== 2 && G >= 2 && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
+}
 
 // The four sides of a face that src/fluid-sphere-gl.js gave out at BASE (its lines 37-40). They moved into the plan
 // with the lever that reads them; the old lines are handed these, so that a spoiled size in the plan is seen.
@@ -38,7 +44,7 @@ test('plan-fluid-sphere.js: the sizes the old lines of base are handed are git\'
 
 proveLevers(test, {
   plan,
-  legacy,
+  legacy: { ...legacy, dyeFaceRes: dyeFaceResUpdated },
   planFile: new URL('../src/plan-fluid-sphere.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-sphere.mjs', import.meta.url),
   rows: [...DEVICE_ROWS, ...DRESSED_ROWS],
