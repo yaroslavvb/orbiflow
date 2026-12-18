@@ -22976,3 +22976,74 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 **Waiting for his look** on iPad & Mac at [`3*22` Time+Color Jets](https://yaroslavvb.github.io/orbiflow/#k=3*22&c=&print=jets&tc=c2.1.0_t2.1.0), [`2223` Time+Color Jets](https://yaroslavvb.github.io/orbiflow/#k=2223&p=01a.a23&c=1.31696_0_0&print=jets&tc=g1_c2.1.0_t2.0.1&v=1_-2.3711917719_0.4869469295_-2.244111062), and [`*642` Time+Color Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&c=&print=jets&tc=c2.1.0_t2.1.0).
 
+## Fri 18 Dec 2026 · n-1217-120939 (with n-1217-152915) · Sharpen paused zoomed Jets edges across z=4..32 and stabilize shock under scroll · Hub #414
+
+> "I want to be able to get a sharp view without running the simulation" / "when I'm fully zoomed in, the edges are not sharp"
+
+(Thu 17 Dec, 12:09 & 15:29.)
+
+**Class.** Paused zoomed Jets shock sharpening across H (`*642` disc/klein/uhp, `*2223`), S (`*532` globe/stereo), and E (`2222` plane/riemann) from `z=4..32` across dark/light themes, desktop/tablet/phone, and paused scroll.
+
+**Built (`a1d8a3c3`).** Scaled `computeShockPlan` `maxRadius` (up to `14px` desktop/tablet, `7.5px` phone) and `tensorScale` (up to `26px`/`14px`) with `ppt`, kept paused scroll (`mAlpha > 0` when `!shut`) active at `>=0.75` strength with a 4/3-iteration cap, normalized the `SHOCK_STEP_FS` gradient gate by stride with a `0.5*dn` sub-stride monotonicity guard, tightened inflection drive, and tuned tangent smoothing in `src/fluid-shock-gl.js`, with unit tests in `test/fluid-shock-gl.test.js`. (Noted external follow-up: `src/fluid-bloom-gl.js:386` `(1 - 0.65 * mAlpha)` dims `shut=true` wheel scrolling 13–22%.)
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. Combined Wave 20 unit suite (`544/545` pass, `0` fail, `1` skipped WebKit); `plan-mutate src/plan-fluid-parts.js` (`428/428`, `0` lived); Chromium ratchets `08:16` (`13/13` pass1 & `12/13` pass1 + `13/13` pass2, `0` fresh fail) and `fidelity`/`bloom`/`paused Jets`/`shock`/`532`/`spherical` (`113` checks: `105` pass, `2` known baseline, `6` pre-existing `origin/main` `82fcbf50` fails in `sec:40dada8fb2d8` from `6f05a79f`); worker guarded Chromium `z=4..32` sweep & inspected PNG stills (`<0.5%` luma delta).
+- 11. **Not tried:** physical iPad/Mac hardware.
+
+**Waiting for his look** on iPad & Mac at [`*642` paused zoomed Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&paused=1&z=8) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&print=jets&paused=1&z=8)).
+
+## Fri 18 Dec 2026 · n-1205-153852 (with n-1214-151447, n-1214-161241) · Match spherical Jets sharpness on *532 globe and charts to *642 · Hub #415
+
+> "642 diffusion looks quite sharp, whereas if I do STAR 532 it looks quite fuzzy" / "Things are quite blurry, so there's something about the scale."
+
+(Fri 5 Dec, 15:38 · Mon 14 Dec, 15:14 & 16:12.)
+
+**Class.** Spherical Jets sampling, advection sharpness, and zoom child parity across S (`*532`, `532`, `*432` across `globe`, `stereo`, `projdisc`, `lambert`, `peirce`) on iPad, Pixel 10, and laptop.
+
+**Built (`4d5e27bc`, `afdca4c6`).** Added shared `cubeDirGLSL`, `DOMINANT_CUBE_FACE_UV_GLSL`, and `buildSampleCubeCrispGLSL` in `src/fluid-sphere-shaders.js` with `2x2`-clamped 5-tap Catmull-Rom `sampleCubeAdvectClamped` on `>256` cubemaps tapered across seams via `edgeClean` while preserving hardware bilinear on `<=256` phone faces; upgraded `SPHERE_SYM_CURL_GLSL` in `src/fluid-sphere-zoom-gl.js` to continuous `uGroupTex` `texelFetch` with cascade frequencies, added `sampleCubeCrispInit`, `sampleZoomDyeClamped` (`>512`), and composite `sampleSphereChildCrisp` gated on `res > 512.5`; exposed `shadeFluidMagOnly` (`nativeGrad = 0.0`) in `src/fluid-shaders-display.js` so `SPHERE_ZOOM_COMPOSITE_FS` matches `SPHERE_DISPLAY_FS` brightness (`91%..107%` on `pixel-10 532/*532 stereo`); and widened tier-0 `hiTablet` `dyeFaceRes` in `src/plan-fluid-sphere.js` from `512` to `768` for `G >= 2` (excluding `peirce`), with tests in `test/fluid-sphere-gl.test.js`, `test/fluid-sphere-zoom-gl.test.js`, and `test/plan-fluid-sphere.test.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. Combined Wave 20 unit suite (`544/545` pass, `0` fail, `1` skipped WebKit); `plan-mutate src/plan-fluid-sphere.js` (`468/468`, `0` lived); two consecutive Chromium `08:16` ratchets exited `0` (`13/13` pass1; `12/13` pass1 + `13/13` pass2, `0` fresh fail matching `origin/main` `82fcbf50`); Chromium `fidelity`/`bloom`/`paused Jets`/`shock`/`532`/`spherical` ratchet (`113` checks: `105` pass, `2` known baseline, `6` pre-existing `sec:40dada8fb2d8` fails on `82fcbf50` from `6f05a79f`); worker `jets-fidelity-audit` raised `*532/globe` grad `1.81 -> 2.30` and `*432/globe` grad `0.78 -> 1.17` (`emaFrameMs=16.67` across `ipad-chrome`/`laptop`/`pixel-10`).
+- 11. **Not tried:** physical iPad/Pixel hardware.
+
+**Waiting for his look** on iPad at [`*532` globe Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=globe&print=jets) and [`*532` stereo Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=stereo&print=jets) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*532&chart=globe&print=jets)).
+
+## Fri 18 Dec 2026 · n-1212-181332 · Port conformal-ring spin skips and ghosting fix onto main · Hub #5
+
+> "when I'm spinning, I'm seeing significant skipping and ghosting"
+
+(Sat 12 Dec, 18:13.)
+
+**Telemetry.** iPad Chrome (`ep 13555`, `936x864` CSS / `1872x1728` backing): `∞×` · Clocks · conformal ring. Replay: `node tools/repro-episode.mjs 13555`.
+
+**Class.** Conformal-ring spin shutter (`uMode == 5`), GPU analytic arc/symmetry rendering, rotation-cache walk skips, outer-band fidelity ghosting/exposure accounting, and viewport-resize copy-audit stability across all 7 Euclidean friezes (`ii`, `ix`, `i*`, `*ii`, `22i`, `2*i`, `*22i`) on ring/plane charts and static ring prints.
+
+**Built (`6e90a02d`).** Ported outer-band `ringSpinMotion`, `resolveEffectiveGhostHz`, `hasUnblurredPatternMarks`, and `ringSoftEnd`/`ringOuterRadius` into `src/fidelity-math.js`, `src/ghost-model.js`, `src/page-fidelity.js`, `src/exposure.js`, and `src/chain-gl-geom.js`; added `uMode=5` conformal-ring shutter in `src/clocks-shutter-gl.js`, analytic circular arc shaders and GPU symmetry marks in `src/chain-gl-shaders.js`, `src/chain-gl-layers.js`, and `src/chain-gl.js`, plus `ringAnchor` static-frieze GPU rotation caching and ring-period BFS/rewalk skip in `src/disc.js` and `src/clocks-view.js` while also fixing `clocks-view` resize false `lost` increments; added `test/ring-ghosting.test.js` and `test/ring-spin-skips.test.js` plus updates in `test/clocks-warm.test.js` and `test/fidelity.test.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. Combined Wave 20 unit suite (`544/545` pass, `0` fail, `1` skipped WebKit); Chromium `Clocks`/`n-1212-194952`/`18:13`/`inertial`/`rotation drift` ratchet (`150` checks: `147` pass, `1` known baseline `sec:e140585fd350`, `2` pre-existing `origin/main` `82fcbf50` fails in `sec:9916854a2e10` and `sec:e6d2f5d242d3`, `0` fresh regressions); worker guarded Chromium `ep 13555` + 7-frieze sweep on `ipad-chrome` & `laptop` (`clocks mesh 0/7 -> 7/7`, `pops 2 -> 1` iPad & `4 -> 0` laptop, `scrolls ghosts 7 -> 4` iPad & `6 -> 5` laptop).
+- 11. **Not tried:** real iPad hardware.
+
+**Waiting for his look** on iPad at [`∞×` conformal-ring Clocks](https://yaroslavvb.github.io/orbiflow/#k=ix&chart=ring&print=clocks) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=ix&chart=ring&print=clocks)).
+
+## Fri 18 Dec 2026 · n-1216-144741 · Restore *2223 iPad hyperbolic Jets sharpness and dark-edge relief · Hub #416
+
+> "some change today which reduced the sharpness on my iPad"
+
+(Wed 16 Dec, 14:47.)
+
+**Class.** Hyperbolic Jets dye resolution, display Catmull-Rom crispness, and pure-black (`#000000`) / pure-light (`#f3faf8`) relief edge definition across `*2223` (plain + `tc`), `*642`, `3333`, `2223` over `disc`, `uhp`, `klein`, and `band` on tablet (`1376x894` vs `834x1194`), laptop, and phone.
+
+**Built (`f60b7251`, `afdca4c6`).** Raised `tablet_high` hyperbolic `dyeRes` to `>= 1024` across `disc`, `uhp`, `klein`, and `band` in `src/plan-fluid.js` (keeping `834x1194` at `512`); added `0.28` clamped 5-tap Catmull-Rom crispness (`buildCatmullWeightsGLSL` / `buildCatmull5TapGLSL` in `src/fluid-shaders-common.js`) and `reliefOn`-gated gradient micro-contrast + `darkEdge`/`edgeSpec` bevels on `uDark = 2` in `src/fluid-shaders-display.js` (`shadeFluid` / `shadeFluidLod`, leaving `shadeFluidMagOnly` clean for spherical child compositing), with unit tests in `test/fluid-hyp-zoom-gl.test.js`, `test/jets.test.js`, and `test/plan-fluid.test.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. Combined Wave 20 unit suite (`544/545` pass, `0` fail, `1` skipped WebKit); `plan-mutate src/plan-fluid.js` (`1208/1208`, `0` lived); Chromium ratchets `08:16` (`13/13` pass1 & `12/13` pass1 + `13/13` pass2, `0` fresh fail) and `fidelity`/`bloom`/`paused Jets`/`shock`/`532`/`spherical` (`113` checks: `105` pass, `2` known baseline, `6` pre-existing `origin/main` `82fcbf50` fails in `sec:40dada8fb2d8` from `6f05a79f`); worker guarded Chromium (`ipad-chrome`, `laptop`) + inspected PNG stills (`*2223 tc` iPad `dyeRes 512 -> 1024`, `ppt 1.306 -> 0.653`, `grad 0.02655 -> 0.02822`, `groundErr=0`).
+- 11. **Not tried:** physical iPad M4 Safari and full `npm run gate`.
+
+**Waiting for his look** on iPad at [`*2223` Jets](https://yaroslavvb.github.io/orbiflow/#k=*2223&print=jets) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*2223&print=jets)).
+
+
