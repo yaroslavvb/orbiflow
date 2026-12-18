@@ -2923,3 +2923,49 @@ test('n-1215-141253 class sweep: near-rim release inertia continues in held tang
     assert.ok(pans.length > 0, `${chart}: off-rim lift stayed finite`);
   }
 });
+
+test('pointer release inertia passes drag to onPan while panPhase preserves pointer source and wheel passes wheel', async () => {
+  const { chartGeom, unproject } = await import('../src/chart.js');
+  const W = 800, H = 600, rect = { left: 0, top: 0, width: W, height: H };
+  const G = chartGeom('disc', W, H, 0, 1);
+  for (const ptr of ['mouse', 'touch', 'pen']) {
+    const canvas = makeMockCanvas();
+    const sources = [];
+    let releasePhase = null;
+    const D = { kind: 'H', chart: 'disc', zoom: 1, scaleE: 100, lockY: false, toPoint: (x, y) => unproject(G, x, y) };
+    attachPatternGestures(canvas, D, {
+      getRect: () => rect, getWheelRect: () => rect, invalidateRect: () => {},
+      getRpx: () => G.Rpx, getCx: () => G.cx, getCy: () => G.cy, geom: () => G, scaleAt: () => G.originScale,
+    }, {
+      onPan: (_from, _to, _batch, _anew, source) => { sources.push(source); },
+    });
+    let now = 2000;
+    canvas.emit('pointerdown', { type: 'pointerdown', pointerId: 1, pointerType: ptr, button: 0, clientX: G.cx, clientY: G.cy, timeStamp: now, target: canvas });
+    for (let i = 1; i <= 5; i++) {
+      now += 16;
+      canvas.emit('pointermove', { type: 'pointermove', pointerId: 1, pointerType: ptr, button: 0, clientX: G.cx + i * 24, clientY: G.cy + i * 8, timeStamp: now, target: canvas });
+      D.step(now, 16);
+    }
+    now += 4;
+    canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: ptr, button: 0, clientX: G.cx + 120, clientY: G.cy + 40, timeStamp: now, target: canvas });
+    releasePhase = D.panPhase();
+    sources.length = 0;
+    for (let i = 0; i < 12 && D.moving(); i++) { now += 16; D.step(now, 16); }
+    assert.equal(releasePhase?.source, ptr);
+    assert.ok(sources.length > 0 && sources.every((s) => s === 'drag'), `${ptr} release sources: ${sources.join(',')}`);
+  }
+  const wheelCanvas = makeMockCanvas();
+  const wheelSources = [];
+  const D = { kind: 'H', chart: 'disc', zoom: 1, scaleE: 100, lockY: false, toPoint: (x, y) => unproject(G, x, y) };
+  attachPatternGestures(wheelCanvas, D, {
+    getRect: () => rect, getWheelRect: () => rect, invalidateRect: () => {},
+    getRpx: () => G.Rpx, getCx: () => G.cx, getCy: () => G.cy, geom: () => G, scaleAt: () => G.originScale,
+  }, {
+    onPan: (_from, _to, _batch, _anew, source) => { wheelSources.push(source); },
+  });
+  for (let i = 0; i < 4; i++) {
+    wheelCanvas.emit('wheel', { type: 'wheel', clientX: G.cx, clientY: G.cy, deltaX: 20, deltaY: 12, deltaMode: 0, timeStamp: 3000 + i * 16, target: wheelCanvas, preventDefault() {} });
+  }
+  for (let i = 0; i < 8; i++) D.step(3070 + i * 16, 16);
+  assert.ok(wheelSources.length > 0 && wheelSources.every((s) => s === 'wheel'), `wheel sources: ${wheelSources.join(',')}`);
+});

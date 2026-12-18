@@ -1552,8 +1552,8 @@ export function attachPatternGestures(
     const { k, far: decayFar } = dt > 0 ? travel(speed, dt, RUN_TAU, 'tail') : { k: 1, far: 0 };
     const far = leadFar + decayFar;
     const finished = run.tail === 1 || !speed;
-    const src = run.releaseSource || 'drag';
-    const isPair = src === 'pair';
+    const isPair = run.releaseSource === 'pair';
+    const src = 'drag';
     const ax = isPair ? NaN : run.lastX;
     const ay = isPair ? NaN : run.lastY;
     if (run.direct || (D.kind === 'E' && D.euclidChart === 'ring')) {
