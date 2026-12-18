@@ -252,6 +252,14 @@ test('n-1216-093511: print-pair unifies Scrolls + Clocks into one segmented card
   assert.match(css, /\.print-menu\.tuning\s+\.print-pair\s*\{\s*visibility:\s*hidden;/);
 });
 
+test('print-menu direct children do not flex-shrink when Turbulence expands past max-height', () => {
+  const css = read('src/page.css');
+  const ui = read('src/page-ui-input.js');
+  assert.match(css, /\.print-menu\s*>\s*\*\s*\{\s*flex-shrink:\s*0;/);
+  assert.match(css, /\.print-pair\s*\{[^}]*\bflex:\s*none;/);
+  assert.match(ui, /pair\.hidden\s*=\s*\[\.\.\.pair\.querySelectorAll\('\.print-opt'\)\]\.every\(\(b\)\s*=>\s*b\.hidden\)/);
+});
+
 test('n-1216-101756: pen-ring avoids layout thrash and installPenHover uses pointerrawupdate + getCoalescedEvents + translate3d', () => {
   const css = read('src/page.css');
   const ui = read('src/page-ui-input.js');

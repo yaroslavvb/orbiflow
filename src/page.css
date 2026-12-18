@@ -133,8 +133,9 @@ html.no-topline .fps-row { display: none; }
 
 /* Print popover menu */
 .print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(524px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
+.print-menu > * { flex-shrink: 0; }
 .print-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font-size: 14.5px; line-height: 1.25; font-weight: 500; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.print-pair { display: flex; align-items: stretch; gap: 0; width: 100%; min-width: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+.print-pair { display: flex; align-items: stretch; gap: 0; flex: none; width: 100%; min-width: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
 .print-pair > .print-opt { border-radius: 0; }
 .print-pair > [data-print="scrolls"] { flex: 1 1 auto; min-width: 0; width: auto; }
 .print-pair > [data-print="clocks"] { flex: 0 0 auto; width: auto; padding: 6px 10px; gap: 5px; box-shadow: none; color: var(--muted); }

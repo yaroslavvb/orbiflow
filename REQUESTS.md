@@ -23139,3 +23139,22 @@ Wheel and Surface turns accounted for 61.4% of flags. The shutter was active on 
 - Principle 3. The `442` Riemann path exposed 24 of 24 steps around the picture centre and zero of 24 around the canvas centre. A scratch trace confirmed that the moving centre failed the [continuity check](src/fluid-loop.js#L1065). Reuse the disc's measured pivot displacement through both the check and the Riemann shader. Simply relaxing the check would blur about the wrong point.
 - Principle 10. The [ghost model](src/fidelity-math.js#L252) estimates visible copies. More shutter samples alone cannot cover a zoom step that bypasses the shutter.
 - Principle 11. Investigation only. No product changes, visual equivalence claim, physical device runs or full suite.
+
+## Fri 18 Dec 2026 · n-1218-093522-1 · Clocks row crushed in print menu · Hub #425
+
+<!-- orbiflow-report visual 2026-12-18T09:35:22-08:00 -->
+> I'm having a weird artifact in my user interface. This needs to be fixed. It's not showing the clocks view.
+
+Typed in session `de41b838` with screenshot and link `https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=22i&chart=ring&print=jets&visc=1&v=31.8703094_0_0&play=1`.
+
+**Class.** Every direct child of `.print-menu` (`.print-opt`, `.print-pair`, `.print-visc`, `.jet-style`) when constrained by `max-height` in flex-column layout across all device profiles (`tools/lib/devices.mjs`), compact vs non-compact menus, and sibling scrollable flex menus/sheets in `src/page.css` (`.views-note`, `.famous-sheet`/`.famous-body`, `.about-sheet`, `.tc-pop`, `.centre-pop`, `html.toy .app`).
+
+**Cause & fix.** `.print-menu` is a `flex-direction: column` container with `max-height` and `overflow-y: auto`. `.print-pair` (Scrolls | Clocks) had `overflow: hidden` without `flex: none` / `flex-shrink: 0`, so its automatic minimum height resolved to `0`; when Turbulence was expanded on Jets with Dye wells (e.g. `22∞` ring on desktop), Flexbox absorbed the ~22 px overflow by shrinking `.print-pair` from 36 px down to 14 px, clipping Scrolls and Clocks and preventing `computePrintMenuLayout` from seeing `scrollHeight > clientHeight`. Added `.print-menu > * { flex-shrink: 0; }` and `flex: none;` on `.print-pair` in `src/page.css`, and hid empty `.print-pair` containers in `syncPrintUI` (`src/page-ui-input.js`). Audited all other `flex-direction: column` + `overflow-y: auto` containers in `src/page.css`; every sibling already had `flex: none` / `flex-shrink: 0` on non-shrinking children.
+
+**Built and checked**
+
+- 0, 1, 6, 9. Unit tests (`test/centre-pop.test.js` 8/8, `test/jet-style-ui.test.js` + `test/prints.test.js` 13/13, plus 507/512 across all `page.css`/`page-ui-input` test files, the 5 fails pre-existing on `main`); Chromium `ratchet.mjs` on `the Viscosity line of the list of prints` passed **23/23** (including laptop `1705x1082` bleed and narrow `760x480` scrolling flex column with Turbulence expanded + clicking Clocks); 4 additional print-menu UI sections ran (89/94 pass, 5 pre-existing `main` fails); guarded Chromium stills verified across all 9 `DEVICES` profiles (`pairH` 14 px -> 36 px on `laptop`, `laptop-frame`, `laptop-frame-wide`, fitting in 506 px with 0 scroll; 40 px on iPads and Pixels; Clocks renders 16/16 copies on `22∞` ring).
+- 11. **Not tried:** physical laptop/iPad/Pixel browsers, Safari/WebKit, or full `npm run gate`.
+
+**Waiting for his look** on desktop at [`22∞` ring Jets (open Layers → Turbulence)](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=22i&chart=ring&print=jets&visc=1&v=31.8703094_0_0&play=1) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow?debug=1&coi=1#k=22i&chart=ring&print=jets&visc=1&v=31.8703094_0_0&play=1)).
+

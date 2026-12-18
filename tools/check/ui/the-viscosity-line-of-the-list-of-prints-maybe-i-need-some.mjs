@@ -248,5 +248,52 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     await touchTurbulence(T, 'landscape tablet');
     await c4.close();
   }
+
+  // -- Fri 18 Dec 2026: expanding Turbulence on Jets with Dye wells (e.g. 22∞ ring) must never crush the Scrolls/Clocks
+  // print-pair row (overflow: hidden inside a max-height flex column) on desktop bleed or on a scrolling non-compact menu
+  {
+    const pairCheck = async (pg, label) => {
+      const m = await pg.evaluate(() => {
+        const menu = document.getElementById('print-menu');
+        const pair = menu.querySelector('.print-pair');
+        const scrolls = menu.querySelector('.print-opt[data-print="scrolls"]');
+        const clocks = menu.querySelector('.print-opt[data-print="clocks"]');
+        const weave = menu.querySelector('.print-opt[data-print="weave"]');
+        const r = (el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, w: b.width, h: b.height }; };
+        const p = r(pair), s = r(scrolls), c = r(clocks), w = r(weave);
+        return {
+          compact: menu.dataset.compact || null,
+          scrollH: menu.scrollHeight,
+          clientH: menu.clientHeight,
+          pairH: p.h,
+          scrollsH: s.h,
+          clocksH: c.h,
+          clocksW: c.w,
+          unclipped: s.top >= p.top - 0.5 && s.bottom <= p.bottom + 0.5 && c.top >= p.top - 0.5 && c.bottom <= p.bottom + 0.5,
+          clearOfWeave: w.top >= p.bottom - 0.5,
+        };
+      });
+      ok(m.pairH >= 35.5 && m.scrollsH >= 35.5 && m.clocksH >= 35.5 && m.clocksW >= 40 && m.unclipped && m.clearOfWeave,
+        `with Turbulence expanded (${label}), Scrolls and Clocks stay at full row height, unclipped and clear of Weave`,
+        JSON.stringify(m));
+    };
+    const { ctx: c5, page: L } = await open({ viewport: { width: 1705, height: 1082 }, deviceScaleFactor: 2, colorScheme: 'dark' }, 'k=22i&chart=ring&print=jets&visc=1', true, true);
+    await settled(L);
+    await L.click('#print-pick'); await waitFrames(L, 3);
+    await L.click('#jet-style-toggle'); await waitFrames(L, 3);
+    await pairCheck(L, 'laptop 1705x1082 bleed');
+    await L.click('#print-menu .print-opt[data-print="clocks"]'); await waitFrames(L, 4);
+    const chosen = await L.evaluate(() => window.orbiflow.state().print);
+    ok(chosen === 'clocks', 'clicking Clocks with Turbulence expanded switches to Clocks', `(print ${chosen})`);
+    await c5.close();
+
+    // Non-bleed narrow window where #print-menu stays a single-column flex list constrained by max-height
+    const { ctx: c6, page: N } = await open({ viewport: { width: 760, height: 480 }, colorScheme: 'dark' }, 'k=22i&chart=ring&print=jets&visc=1', true, true);
+    await settled(N);
+    await N.click('#print-pick'); await waitFrames(N, 3);
+    await N.click('#jet-style-toggle'); await waitFrames(N, 3);
+    await pairCheck(N, 'narrow 760x480 scrolling flex column');
+    await c6.close();
+  }
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
 }, 10);

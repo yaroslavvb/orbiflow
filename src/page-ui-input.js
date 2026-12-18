@@ -1152,6 +1152,11 @@ export function createPrintMenuUI(deps) {
       b.setAttribute('aria-checked', String(kind === selected));
       b.hidden = noPrintOn(m, kind);
     }
+    if (printMenuEl) {
+      for (const pair of printMenuEl.querySelectorAll('.print-pair')) {
+        pair.hidden = [...pair.querySelectorAll('.print-opt')].every((b) => b.hidden);
+      }
+    }
     if (printViscEl) {
       printViscEl.hidden = isBad || selected !== 'jets';
       syncViscosityUI();
