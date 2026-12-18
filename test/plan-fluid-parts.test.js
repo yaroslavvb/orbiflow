@@ -20,9 +20,21 @@ export const CHANGES_NOTHING = {
   'hypZoomFrameNext: 2.0 -> 1.9 #2': 'where stillFrames >= 8 the first test held in this very call (else the count is 0 there), and it asks zoom >= 2.0: so zoom >= 1.9 holds as well',
 };
 
+// bloomSingleMip intentionally diverged from df5c945 for n-1217-120125 (tablets keep at least a 2-level tent
+// pyramid when fast or in high motion instead of dropping to 1 unblurred coarse mip); test/legacy/plan-fluid-parts.mjs
+// stays untouched at df5c945 for cut verification while proveLevers checks the updated tablet/phone rule here.
+function bloomSingleMipUpdated({ isPhone, isTouch, levels, fast, mAlpha, mips }) {
+  const baseLevels = Number.isFinite(levels) ? Math.max(1, Math.min(4, Math.round(levels))) : 4;
+  const singleMip = (isPhone && (Boolean(fast) || mAlpha > 0.25)) || (!isTouch && Boolean(fast));
+  const activeLevels = singleMip ? 1 : ((fast || mAlpha > 0.35) ? Math.min(2, baseLevels) : baseLevels);
+  const startIdx = (mips[0].w > 640 || mips[0].h > 640) ? 1 : 0;
+  const endIdx = Math.min(4, startIdx + activeLevels);
+  return { baseLevels, singleMip, activeLevels, startIdx, endIdx };
+}
+
 proveLevers(test, {
   plan,
-  legacy,
+  legacy: { ...legacy, bloomSingleMip: bloomSingleMipUpdated },
   planFile: new URL('../src/plan-fluid-parts.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-parts.mjs', import.meta.url),
   rows: [...DEVICE_ROWS, ...DRESSED_ROWS],
@@ -52,4 +64,23 @@ test('plan-fluid-parts.js: computeBloomMipSizes moved whole: its old lines (src/
   assert.ok(fs.readFileSync(planFile, 'utf8').includes(`\n${whole}\n`), 'the plan holds the 24 lines of computeBloomMipSizes, its comment with them, as git has them at BASE');
   const [head, end] = cutOf(repo, plan.BASE, 'src/fluid-bloom-gl.js:118,138');
   assert.deepEqual([head, end], [BLOOM_HEAD, BLOOM_END], 'the first line and the end written here are git\'s');
+});
+
+test('plan-fluid-parts.js: bloomSingleMip keeps 2-level pyramid on tablets under fast/motion while allowing single-mip on phones/desktop fast', () => {
+  const tabletMips = plan.computeBloomMipSizes(2752, 1788, false, true);
+  const tabletRow = DEVICE_ROWS.find((r) => !r.view.isPhone && r.view.isTouch && r.view.gpuClass === 'tablet_high');
+  assert.ok(tabletRow, 'DEVICE_ROWS includes tablet_high');
+  const out = {};
+  for (const [fast, mAlpha] of [[false, 0], [true, 0], [false, 0.8], [true, 0.9]]) {
+    const r = plan.bloomSingleMip(tabletRow.view, { levels: 2, fast, mAlpha, mips: tabletMips }, out);
+    assert.equal(r.singleMip, false, `tablet fast=${fast} mAlpha=${mAlpha} never drops to single unblurred mip`);
+    assert.equal(r.activeLevels, 2);
+    assert.equal(r.startIdx, 0);
+    assert.equal(r.endIdx, 2);
+  }
+  const phoneRow = DEVICE_ROWS.find((r) => r.view.isPhone);
+  const phoneMips = plan.computeBloomMipSizes(842, 842, true, true);
+  const rPhone = plan.bloomSingleMip(phoneRow.view, { levels: 2, fast: true, mAlpha: 0.5, mips: phoneMips }, out);
+  assert.equal(rPhone.singleMip, true);
+  assert.equal(rPhone.activeLevels, 1);
 });

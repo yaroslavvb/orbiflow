@@ -36,7 +36,10 @@ test('BLOOM_SHADERS are valid GLSL ES 3.00 and protect light-mode #f3faf8 ground
     checkBalanced(src, name);
   }
   assert.ok(BLOOM_SHADERS.BLOOM_PREFILTER_FS.includes('smoothstep(0.06, 0.22, length(col - vec3(0.953, 0.980, 0.973)))'));
+  assert.ok(BLOOM_SHADERS.BLOOM_PREFILTER_FS.includes('uniform vec2 uSrcTexelSize;'));
+  assert.ok(BLOOM_SHADERS.BLOOM_PREFILTER_FS.includes('prefilterTap'));
   assert.ok(BLOOM_SHADERS.BLOOM_COMPOSITE_FS.includes('vec4(outRgb, s.a)'));
+  assert.ok(BLOOM_SHADERS.BLOOM_COMPOSITE_FS.includes('uniform vec2 uBloomTexelSize;'));
 });
 
 test('computeBloomMipSizes builds 4 half-res mip levels and caps <= 256 on phones', () => {
@@ -135,7 +138,9 @@ function createMockBloomGL() {
       events.drawsByTag.set(tag, (events.drawsByTag.get(tag) || 0) + 1);
     },
     uniform1i: () => {},
-    uniform2f: () => {},
+    uniform2f: (loc, x, y) => {
+      if (loc) events.uniformHistory.push([loc.name, [x, y]]);
+    },
     uniform1f: (loc, val) => {
       if (loc) events.uniformHistory.push([loc.name, val]);
     },
@@ -281,5 +286,52 @@ test('createFluidBloomPass uses KHR_parallel_shader_compile non-blockingly and c
 
   bloom.dispose();
   assert.equal(env.events.deletedPrograms, 4);
+  resetFlags();
+});
+
+test('large touch canvases keep 2-level bloom pyramid under fast/motion and bind anti-aliased prefilter & composite tent uniforms', () => {
+  resetFlags();
+  const env = createMockBloomGL();
+  const vao = env.gl.createVertexArray();
+  const bloom = createFluidBloomPass(env.gl, vao, { isPhone: false, isTouch: true });
+
+  // iPad Chrome dimensions: 2752x1788 -> mip0 capped at 512x333 (stride ~5.38x)
+  assert.equal(bloom.beginScene(2752, 1788), true);
+  env.events.drawsByTag.clear();
+  env.events.uniformHistory.length = 0;
+  assert.equal(bloom.endAndComposite({ dark: true, wPx: 2752, hPx: 1788, levels: 2, motionAlpha: 0.9, fast: true }), true);
+  assert.equal(env.events.drawsByTag.get('BLOOM_PREFILTER_FS'), 1);
+  assert.equal(env.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS'), 1, 'tablet keeps 2-level downsample instead of single unblurred mip');
+  assert.equal(env.events.drawsByTag.get('BLOOM_UPSAMPLE_FS'), 1, 'tablet keeps 2-level upsample instead of single unblurred mip');
+  assert.equal(env.events.drawsByTag.get('BLOOM_COMPOSITE_FS'), 1);
+
+  const srcTexel = env.events.uniformHistory.find(([n]) => n === 'uSrcTexelSize')[1];
+  assert.ok(Math.abs(srcTexel[0] - 1 / 2752) < 1e-9 && Math.abs(srcTexel[1] - 1 / 1788) < 1e-9, 'prefilter receives scene texel size');
+  const bloomTent = env.events.uniformHistory.find(([n]) => n === 'uBloomTexelSize')[1];
+  assert.ok(Math.abs(bloomTent[0] - 0.5 / 512) < 1e-9 && Math.abs(bloomTent[1] - 0.5 / 333) < 1e-9, 'coarse tablet bloom enables composite tent');
+
+  // Non-coarse 2x multi-level desktop keeps composite tent disabled (0, 0)
+  const deskEnv = createMockBloomGL();
+  const deskBloom = createFluidBloomPass(deskEnv.gl, deskEnv.gl.createVertexArray(), { isPhone: false, isTouch: false });
+  assert.equal(deskBloom.beginScene(1024, 768), true);
+  deskEnv.events.uniformHistory.length = 0;
+  assert.equal(deskBloom.endAndComposite({ dark: true, wPx: 1024, hPx: 768, levels: 4, motionAlpha: 0 }), true);
+  const deskTent = deskEnv.events.uniformHistory.find(([n]) => n === 'uBloomTexelSize')[1];
+  assert.deepEqual(deskTent, [0, 0], '2x multi-level bloom keeps single-tap composite');
+
+  // Single-mip phone motion enables composite tent as well
+  const phoneEnv = createMockBloomGL();
+  const phoneBloom = createFluidBloomPass(phoneEnv.gl, phoneEnv.gl.createVertexArray(), { isPhone: true, isTouch: true });
+  assert.equal(phoneBloom.beginScene(842, 842), true);
+  phoneEnv.events.uniformHistory.length = 0;
+  phoneEnv.events.drawsByTag.clear();
+  assert.equal(phoneBloom.endAndComposite({ dark: true, wPx: 842, hPx: 842, levels: 2, motionAlpha: 0.6, fast: true }), true);
+  assert.equal(phoneEnv.events.drawsByTag.get('BLOOM_DOWNSAMPLE_FS') || 0, 0);
+  const phoneTent = phoneEnv.events.uniformHistory.find(([n]) => n === 'uBloomTexelSize')[1];
+  assert.ok(phoneTent[0] > 0 && phoneTent[1] > 0, 'single-mip phone bloom enables composite tent');
+
+  bloom.dispose();
+  deskBloom.dispose();
+  phoneBloom.dispose();
   resetFlags();
 });
