@@ -10,6 +10,7 @@ import {
   cleanupStagedPrograms,
   createFbo,
   deleteFbo,
+  createLruPool,
 } from './gl-utils.js';
 import {
   GLSL_HDR,
@@ -54,21 +55,24 @@ export function computeShockPlan({
   flagOn = true,
   zooming = false,
   movingTouch = false,
+  seeding = false,
 } = {}) {
   const inactive = { active: false, strength: 0, iters: 0, maxRadius: 1, tensorScale: 1 };
-  if (!paused || !flagOn || overlay || tier >= 2 || !Number.isFinite(ppt) || ppt <= 2.0) return inactive;
+  if (!paused || seeding || !flagOn || overlay || tier >= 2 || !Number.isFinite(ppt) || ppt <= 2.0) return inactive;
 
   const pptWeight = ss(2.0, 5.0, ppt);
   const shutWeight = shut
-    ? Math.max(0, 1 - Math.min(1, (Number.isFinite(shutOpen) && shutOpen > 0 ? shutOpen : 1) * 1.5))
+    ? (1 - ss(0.05, 0.30, Number.isFinite(shutOpen) && shutOpen > 0 ? shutOpen : 1))
     : 1;
   const mAlpha = Number.isFinite(motionAlpha) ? Math.max(0, motionAlpha) : 0;
-  const motionWeight = Math.max(0, 1 - Math.min(1, mAlpha * 1.5));
+  const motionWeight = 1 - ss(0.10, 0.45, mAlpha);
 
   const strength = pptWeight * shutWeight * motionWeight;
   if (!(strength > 0.01)) return inactive;
 
-  const iters = isPhone ? 5 : 8;
+  const maxIters = isPhone ? 5 : 8;
+  let iters = Math.max(3, Math.round(maxIters * (0.45 + 0.55 * strength)));
+  if (zooming) iters = Math.min(iters, maxIters <= 5 ? 3 : 4);
   const maxRadius = Math.max(1.5, Math.min(isPhone ? 4.5 : 6.0, 0.38 * ppt));
   const tensorScale = Math.max(1.5, Math.min(isPhone ? 10.0 : 18.0, ppt));
   return { active: true, strength, iters, maxRadius, tensorScale };
@@ -274,10 +278,11 @@ const SHOCK_TENSOR_FS = GLSL_HDR + `
 uniform sampler2D uSrc;
 uniform sampler2D uVelMap;
 uniform vec2 uTexel;
+uniform vec2 uDstTexel;
 uniform float uStride;
 out vec4 o;
 void main() {
-  vec2 uv = gl_FragCoord.xy * uTexel;
+  vec2 uv = gl_FragCoord.xy * uDstTexel;
   vec2 d = uTexel * uStride;
   vec2 lo = uTexel * 0.5, hi = 1.0 - lo;
   vec4 cC  = texture(uSrc, uv);
@@ -557,6 +562,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
     }
   }
 
+  let activeBundle = null;
   let sceneA = null;
   let sceneB = null;
   let tenA = null;
@@ -565,23 +571,54 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
 
   const allocFbo = (w, h) => createFbo(gl, w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR);
 
+  function freeBundle(b) {
+    if (!b) return;
+    deleteFbo(gl, b.sceneIn);
+    deleteFbo(gl, b.sceneOut);
+    deleteFbo(gl, b.tenA);
+    deleteFbo(gl, b.tenB);
+    deleteFbo(gl, b.velFbo);
+  }
+
+  const bundlePool = createLruPool(2, freeBundle);
+
+  function setActiveBundle(b) {
+    activeBundle = b;
+    sceneA = b ? b.sceneIn : null;
+    sceneB = b ? b.sceneOut : null;
+    tenA = b ? b.tenA : null;
+    tenB = b ? b.tenB : null;
+    velFbo = b ? b.velFbo : null;
+  }
+
   function ensureFbos(wPx, hPx) {
-    const velW = Math.max(64, Math.ceil(wPx / 4));
-    const velH = Math.max(64, Math.ceil(hPx / 4));
-    if (sceneA && sceneA.w === wPx && sceneA.h === hPx && velFbo && velFbo.w === velW && velFbo.h === velH) {
+    const tenW = Math.max(64, Math.ceil(wPx / 2));
+    const tenH = Math.max(64, Math.ceil(hPx / 2));
+    const velW = Math.min(tenW, Math.max(64, Math.ceil(wPx / 4)));
+    const velH = Math.min(tenH, Math.max(64, Math.ceil(hPx / 4)));
+    const key = `${wPx}x${hPx}`;
+    if (activeBundle && activeBundle.key === key) {
       return true;
     }
-    deleteFbo(gl, sceneA);
-    deleteFbo(gl, sceneB);
-    deleteFbo(gl, tenA);
-    deleteFbo(gl, tenB);
-    deleteFbo(gl, velFbo);
-    sceneA = allocFbo(wPx, hPx);
-    sceneB = allocFbo(wPx, hPx);
-    tenA = allocFbo(wPx, hPx);
-    tenB = allocFbo(wPx, hPx);
-    velFbo = allocFbo(velW, velH);
-    return !!(sceneA && sceneB && tenA && tenB && velFbo);
+    const hit = bundlePool.get(key);
+    if (hit) {
+      setActiveBundle(hit);
+      return true;
+    }
+    const sA = allocFbo(wPx, hPx);
+    const sB = allocFbo(wPx, hPx);
+    const tA = allocFbo(tenW, tenH);
+    const tB = allocFbo(tenW, tenH);
+    const vF = allocFbo(velW, velH);
+    if (!sA || !sB || !tA || !tB || !vF) {
+      freeBundle({ sceneIn: sA, sceneOut: sB, tenA: tA, tenB: tB, velFbo: vF });
+      return false;
+    }
+    const bundle = { key, wPx, hPx, tenW, tenH, velW, velH, sceneIn: sA, sceneOut: sB, tenA: tA, tenB: tB, velFbo: vF };
+    bundlePool.set(key, bundle);
+    bundlePool.trim(key);
+    setActiveBundle(bundle);
+    return true;
   }
 
   function bindTex(tex, unit) {
@@ -726,10 +763,13 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
     },
 
     apply({ wPx, hPx, strength = 1, iters = 8, maxRadius = 5, tensorScale = 10, targetFbo = undefined } = {}) {
-      if (failed || !ready || !sceneA || !sceneB || !tenA || !tenB || !velFbo) return null;
-      const w = wPx > 0 ? Math.round(wPx) : sceneA.w;
-      const h = hPx > 0 ? Math.round(hPx) : sceneA.h;
+      if (failed || !ready || !activeBundle || !sceneA || !sceneB || !tenA || !tenB || !velFbo) return null;
+      const w = wPx > 0 ? Math.round(wPx) : activeBundle.wPx;
+      const h = hPx > 0 ? Math.round(hPx) : activeBundle.hPx;
+      const tenW = activeBundle.tenW, tenH = activeBundle.tenH;
       const invW = 1 / w, invH = 1 / h;
+      const invTenW = 1 / tenW, invTenH = 1 / tenH;
+      const tenRatioX = tenW / w, tenRatioY = tenH / h;
       const nIters = Math.max(1, Math.round(iters));
       const baseR = Math.max(1.0, maxRadius);
       const tScale = Math.max(1.5, tensorScale);
@@ -742,14 +782,14 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
 
       const runBlurStage = (bStep) => {
         gl.useProgram(blurP.prog);
-        gl.uniform2f(blurP.u.uTexel, invW, invH);
+        gl.uniform2f(blurP.u.uTexel, invTenW, invTenH);
         gl.uniform1i(blurP.u.uSrc, bindTex(tenA.tex, 0));
-        gl.uniform2f(blurP.u.uStep, bStep * invW, 0);
-        drawPass(tenB.fbo, w, h);
+        gl.uniform2f(blurP.u.uStep, bStep * tenRatioX * invTenW, 0);
+        drawPass(tenB.fbo, tenW, tenH);
 
         gl.uniform1i(blurP.u.uSrc, bindTex(tenB.tex, 0));
-        gl.uniform2f(blurP.u.uStep, 0, bStep * invH);
-        drawPass(tenA.fbo, w, h);
+        gl.uniform2f(blurP.u.uStep, 0, bStep * tenRatioY * invTenH);
+        drawPass(tenA.fbo, tenW, tenH);
       };
 
       for (let it = 0; it < nIters; it++) {
@@ -764,8 +804,9 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
           gl.uniform1i(tensorP.u.uSrc, bindTex(read.tex, 0));
           gl.uniform1i(tensorP.u.uVelMap, bindTex(velFbo.tex, 1));
           gl.uniform2f(tensorP.u.uTexel, invW, invH);
+          if (tensorP.u.uDstTexel != null) gl.uniform2f(tensorP.u.uDstTexel, invTenW, invTenH);
           gl.uniform1f(tensorP.u.uStride, tStride);
-          drawPass(tenA.fbo, w, h);
+          drawPass(tenA.fbo, tenW, tenH);
 
           runBlurStage(Math.max(1.0, Math.min(4.5, 0.25 * tScale * decay)));
           runBlurStage(Math.max(2.0, Math.min(10.0, 0.55 * tScale * decay)));
@@ -815,12 +856,9 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
       }
       allPrograms = [];
       tensorP = blurP = stepP = blitP = null;
-      deleteFbo(gl, sceneA);
-      deleteFbo(gl, sceneB);
-      deleteFbo(gl, tenA);
-      deleteFbo(gl, tenB);
-      deleteFbo(gl, velFbo);
-      sceneA = sceneB = tenA = tenB = velFbo = null;
+      for (const b of bundlePool.values()) freeBundle(b);
+      bundlePool.clear();
+      setActiveBundle(null);
       if (ownsVao && vao && typeof gl.deleteVertexArray === 'function') {
         gl.deleteVertexArray(vao);
       }

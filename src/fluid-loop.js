@@ -227,7 +227,7 @@ export function createFluidLoop(deps) {
   let jetSet = null;
   let wellPlan = null, requestedWells = null;
   let jetClock = 0;
-  let needsSeed = false, brushPending = false;
+  let needsSeed = false, seedRemaining = 0, brushPending = false;
   const paintShines = new Map();
   let shineListDirty = false;
   const discSize = () => {
@@ -612,6 +612,7 @@ export function createFluidLoop(deps) {
     if (printKind === 'clocks') {
       if (overlayEngaged() && !isWaves()) activateClocksGL(next, preserve, remapM);
       needsSeed = false;
+      seedRemaining = 0;
     } else if (!isWaves()) {
       tuningIn.printKind = printKind; tuningIn.jetsTuning = jetEngineFor(next); tuningIn.fluidTuning = fluidTuning();
       fluidGL.setTuning(engineTuning(devLoop, tuningIn));
@@ -623,7 +624,7 @@ export function createFluidLoop(deps) {
         burst: pieceBurst(devLoop, burstIn),
         chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
       });
-      if (!preserve) needsSeed = true;
+      if (!preserve) { needsSeed = true; seedRemaining = 0; }
     }
     fluidNeedsRender = true;
   }
@@ -1182,7 +1183,12 @@ export function createFluidLoop(deps) {
     };
   }
 
-  const SEED_STEPS = 72, SEED_RATE = 60;
+  const SEED_STEPS = 72, SEED_RATE = 60, SEED_MAX_STEPS_PER_FRAME = 2, SEED_BUDGET_MS = 3.0;
+  const seedStepOpts = {
+    stepClock: null, movingTouch: false, playing: false, painting: false,
+    motionAlpha: 0, swipeFast: false, zooming: false, sliderActive: false,
+    px60: 0, tier: 0, forceStep: false, dyeOnly: false, seeding: true,
+  };
   // One mutable reading per renderer. A displayed frame can have no
   // advection at all, or only its zoom patch can have advanced.
   const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
@@ -1190,24 +1196,40 @@ export function createFluidLoop(deps) {
   function runFluidStep(dt, stepOpts) {
     if (fluidGL.isShadersReady && !fluidGL.isShadersReady()) return;
     // A paused print can still be dragged, zoomed, redrawn or captured.
-    // Seed an empty field once. A new brush stroke can lay down ink, but
-    // neither it nor a redraw starts the jets' clock or the echo cycle.
+    // Seed an empty field progressively within the frame budget (or synchronously
+    // on shot capture). A new brush stroke can lay down ink, but neither it
+    // nor a redraw starts the jets' clock or the echo cycle.
     const paused = isPrintPaused();
-    if (paused && !needsSeed && !brushPending) return;
-    // A fresh Jets field has no saved dye. Give the streams a short, fixed
-    // head start before the very first render so they show beyond the nozzles.
-    const seed = paused && needsSeed && isJetsOn();
-    if (seed) {
-      dt = 1 / SEED_RATE;
+    if (!paused && seedRemaining > 0) seedRemaining = 0;
+    if (paused && !needsSeed && seedRemaining <= 0 && !brushPending) return;
+    if (paused && needsSeed && isJetsOn()) {
+      seedRemaining = SEED_STEPS;
       // (a picture made anew while the print is stopped is the one of the moment it stopped at)
-      jetClock = Math.max(0, jetClock - SEED_STEPS * dt);
+      jetClock = Math.max(0, jetClock - SEED_STEPS / SEED_RATE);
+      needsSeed = false;
     }
-    for (let i = 0; i < (seed ? SEED_STEPS : 1); i++) {
-      if (!paused || needsSeed) feedJets(dt);
-      else if (isClocksOverlay() && fluidDomain && fluidDomain.tc) feedBrushEchoes(0);
-      fluidGL.setHoldClock(jetClock);                  // ("Time + Color": the period is counted on the jets' clock)
-      if (!fluidGL.step(dt, stepOpts)) renderedClock = null;
+    if (paused && seedRemaining > 0 && isJetsOn()) {
+      const syncSeed = !!(stepOpts && stepOpts.syncSeed);
+      const seedDt = 1 / SEED_RATE;
+      const t0 = syncSeed ? 0 : readRealNow();
+      seedStepOpts.tier = stepOpts && Number.isFinite(stepOpts.tier) ? stepOpts.tier : 0;
+      seedStepOpts.dyeOnly = !!(stepOpts && stepOpts.dyeOnly);
+      let ran = 0;
+      while (seedRemaining > 0) {
+        feedJets(seedDt);
+        fluidGL.setHoldClock(jetClock);
+        if (!fluidGL.step(seedDt, seedStepOpts)) renderedClock = null;
+        seedRemaining--;
+        ran++;
+        if (!syncSeed && (ran >= SEED_MAX_STEPS_PER_FRAME || (readRealNow() - t0) >= SEED_BUDGET_MS)) break;
+      }
+      if (seedRemaining === 0) brushPending = false;
+      return;
     }
+    if (!paused || needsSeed) feedJets(dt);
+    else if (isClocksOverlay() && fluidDomain && fluidDomain.tc) feedBrushEchoes(0);
+    fluidGL.setHoldClock(jetClock);                  // ("Time + Color": the period is counted on the jets' clock)
+    if (!fluidGL.step(dt, stepOpts)) renderedClock = null;
     needsSeed = brushPending = false;
   }
 
@@ -1326,12 +1348,12 @@ export function createFluidLoop(deps) {
 
     syncPaintShine(readRealNow());
     const frame = buildRenderOpts(r2.width, r2.height, dpr2, pic, curZoom, m, disc, {
-      zooming, movingTouch, playing, painting, motionAlpha, tier: tierNow, dyeOnly: false, overlay: clocksOver, ...(shut || {}),
+      zooming, movingTouch, playing, painting, motionAlpha, tier: tierNow, dyeOnly: false, overlay: clocksOver, seeding: seedRemaining > 0, ...(shut || {}),
     });
     const rendered = fluidGL.render(torusRaster(frame, deps.getTorusCell?.()));
     lastRenderedShut = !!shut && rendered !== false && (fluidGL.wasShut?.() ?? !!fluidGL.stats?.().shut);
     pickStep(true, r2.width, r2.height);
-    fluidNeedsRender = false;
+    fluidNeedsRender = (rendered === false) || seedRemaining > 0;
     stepFrame++;
     return true;
   }
@@ -1349,12 +1371,12 @@ export function createFluidLoop(deps) {
       return;
     }
     flushPaintMoves();
-    if (fluidNeedsRender && fluidDomain) {
+    if ((fluidNeedsRender || needsSeed || seedRemaining > 0) && fluidDomain) {
       const m = deps.getModel();
       const disc = deps.getDisc ? deps.getDisc() : null;
-      runFluidStep(1 / 60, { dyeOnly: false });
+      runFluidStep(1 / 60, { dyeOnly: false, syncSeed: true });
       syncPaintShine(readRealNow());
-      fluidGL.render(buildRenderOpts(box.width, box.height, dpr, picToDomMatrix(m, fluidDomain), disc && Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: clocksOver }));
+      fluidGL.render(buildRenderOpts(box.width, box.height, dpr, picToDomMatrix(m, fluidDomain), disc && Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: clocksOver, seeding: false }));
       fluidNeedsRender = false;
     }
     fluidGL.redraw();
@@ -1387,6 +1409,7 @@ export function createFluidLoop(deps) {
     jetSet = wellPlan = null;
     wavesHeld = false;
     needsSeed = brushPending = false;
+    seedRemaining = 0;
     if (resetStepClock) {
       jetClock = 0;
       strokeRound.clear();
@@ -1933,7 +1956,7 @@ export function createFluidLoop(deps) {
     gl: fluidGL, isFluidPrint, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !fluidDomain || wavesGL.isProgramReady(fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
-      ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || needsSeed || brushPending ||
+      ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || needsSeed || seedRemaining > 0 || brushPending ||
        paintHue.size > 0 || heldPaint.size > 0 || pendingPaintMoves.size > 0 || deferredDomainPending || slackQueued || !!stagedRebuild),
     isJetsOn, isPainting, hasDomain: () => !!fluidDomain, getDomain: () => fluidDomain, getDomainKey: () => fluidDomainKey,
     hasActiveBrush: () => paintHue.size > 0 || heldPaint.size > 0 || pendingPaintMoves.size > 0,

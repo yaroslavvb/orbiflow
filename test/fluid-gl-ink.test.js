@@ -260,3 +260,27 @@ test('a child lays its ink by the tiles or, where a card will not have them, by 
   assert.deepEqual(refused.z.passes().map((p) => p.item), ['a', 'b']);
   assert.ok(build().z.tiles().prog, 'the program');
 });
+
+test('high-jet TC hyperbolic step (*2223 orbit.3) packs into a single ink draw when under INK_COPIES and INK_INKS', () => {
+  tcSetRetryMs(0);
+  const was = jetLook();
+  setJetLook('glow');
+  try {
+    tcSet({ ...tcParse('g1_p4.1032.0213.2310_t2.1.1.0'), sig: tcSigOf(makeModel(parseSignature('*2223'))) });
+    const m = makeModel(parseSignature('*2223'));
+    const d = buildFluidDomain(m);
+    const set = buildJets(m, d);
+    const gl = fakeCard(), ink = createFluidInk(gl);
+    let maxDraws = 0;
+    for (let i = 0; i < 8; i++) {
+      const queue = jetPackets(set, i * 0.17, 1 / 60);
+      const n = ink.pack(queue, d, { least: 0.004 });
+      if (n > maxDraws) maxDraws = n;
+    }
+    assert.equal(maxDraws, 1, `expected *2223 TC to fit in 1 ink draw (copies=${ink.stats().copies}, inks=${ink.stats().inks}), got ${maxDraws}`);
+  } finally {
+    tcClear();
+    tcSetRetryMs(400);
+    setJetLook(was);
+  }
+});

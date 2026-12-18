@@ -47,6 +47,8 @@ test('computeShockPlan gates cleanly on paused, ppt, motion, tier, phone, and ov
   assert.equal(computeShockPlan({ ppt: 10, paused: true, overlay: true }).active, false);
   assert.equal(computeShockPlan({ ppt: 10, paused: true, tier: 2 }).active, false);
   assert.equal(computeShockPlan({ ppt: 10, paused: true, shut: true, shutOpen: 1.0 }).active, false);
+  assert.equal(computeShockPlan({ ppt: 10, paused: true, shut: true, shutOpen: 0.4 }).active, false);
+  assert.equal(computeShockPlan({ ppt: 10, paused: true, seeding: true }).active, false);
 
   const low = computeShockPlan({ ppt: 2.6, paused: true });
   const mid = computeShockPlan({ ppt: 3.8, paused: true });
@@ -55,14 +57,16 @@ test('computeShockPlan gates cleanly on paused, ppt, motion, tier, phone, and ov
   assert.equal(mid.active, true);
   assert.equal(high.active, true);
   assert.ok(low.strength < mid.strength && mid.strength < high.strength && high.strength === 1);
+  assert.ok(low.iters <= high.iters && low.iters >= 3);
   assert.equal(high.iters, 8);
   assert.ok(high.maxRadius <= 6 && high.maxRadius >= 4);
   assert.ok(high.tensorScale >= 14);
 
-  // Paused wheel/touch zoom stays sharp while zooming.
+  // Paused wheel/touch zoom stays sharp while zooming with capped iterations.
   const pausedZoom = computeShockPlan({ ppt: 12, paused: true, zooming: true, movingTouch: true });
   assert.equal(pausedZoom.active, true);
   assert.equal(pausedZoom.strength, 1);
+  assert.equal(pausedZoom.iters, 4);
 
   // Phone budget caps iterations and stride.
   const phoneHigh = computeShockPlan({ ppt: 20, paused: true, isPhone: true });
@@ -192,8 +196,8 @@ test('createFluidShockPass lazily compiles velocity programs, runs RGBA16F passe
   assert.deepEqual(env.events.fboAllocFormats, [
     [env.gl.RGBA16F, 800, 600],
     [env.gl.RGBA16F, 800, 600],
-    [env.gl.RGBA16F, 800, 600],
-    [env.gl.RGBA16F, 800, 600],
+    [env.gl.RGBA16F, 400, 300],
+    [env.gl.RGBA16F, 400, 300],
     [env.gl.RGBA16F, 200, 150],
   ]);
 
@@ -245,6 +249,36 @@ test('createFluidShockPass lazily compiles velocity programs, runs RGBA16F passe
   assert.equal(env.events.deletedFbos, 5);
   assert.equal(env.events.deletedTextures, 5);
   assert.equal(env.events.deletedVaos, 0);
+});
+
+test('createFluidShockPass keeps full-res scene FBOs, half-res tensor FBOs, and pools 2 sizes cleanly', () => {
+  resetFlags();
+  const env = createMockShockGL();
+  const shock = createFluidShockPass(env.gl, env.gl.createVertexArray(), { isFloat: true });
+  assert.equal(shock.beginScene(4266, 2834), true);
+  assert.equal(env.events.fboAllocFormats.length, 5);
+  const [sceneInFmt, sceneOutFmt, tenAFmt, tenBFmt, velFmt] = env.events.fboAllocFormats;
+  assert.deepEqual(sceneInFmt, [env.gl.RGBA16F, 4266, 2834]);
+  assert.deepEqual(sceneOutFmt, [env.gl.RGBA16F, 4266, 2834]);
+  assert.deepEqual(tenAFmt, [env.gl.RGBA16F, 2133, 1417]);
+  assert.deepEqual(tenBFmt, [env.gl.RGBA16F, 2133, 1417]);
+  assert.ok(velFmt[1] <= tenAFmt[1] && velFmt[2] <= tenAFmt[2]);
+
+  // Second size keeps both pooled; returning to 4266x2834 reuses without allocating; third size evicts oldest.
+  env.events.fboAllocFormats.length = 0;
+  assert.equal(shock.beginScene(800, 600), true);
+  assert.equal(env.events.fboAllocFormats.length, 5);
+  assert.equal(env.events.deletedFbos, 0);
+
+  env.events.fboAllocFormats.length = 0;
+  assert.equal(shock.beginScene(4266, 2834), true);
+  assert.equal(env.events.fboAllocFormats.length, 0);
+
+  assert.equal(shock.beginScene(1024, 768), true);
+  assert.equal(env.events.deletedFbos, 5); // evicted 800x600 bundle
+
+  shock.dispose();
+  assert.equal(env.events.deletedFbos, 15); // 5 (800x600) + 5 (4266x2834) + 5 (1024x768)
 });
 
 test('createFluidShockPass respects parallel compile and forceSync on cold paused loads', () => {

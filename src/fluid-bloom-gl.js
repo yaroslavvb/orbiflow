@@ -10,6 +10,7 @@ import {
   cleanupStagedPrograms,
   createFbo,
   deleteFbo,
+  createLruPool,
 } from './gl-utils.js';
 import { GLSL_HDR, setPassStateGl } from './fluid-shaders-common.js';
 import { deviceView } from './device-profile.js';
@@ -195,6 +196,12 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
 
   let scene = null;
   let mips = [];
+  const freePoolEntry = (e) => {
+    if (!e) return;
+    deleteFbo(gl, e.scene);
+    for (const m of e.mips) deleteFbo(gl, m);
+  };
+  const fboPool = createLruPool(2, freePoolEntry);
   const shinePosBuf = new Float32Array(16);
   const shineColBuf = new Float32Array(16);
 
@@ -209,13 +216,25 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
   }
 
   function ensureFbos(wPx, hPx) {
-    if (scene && scene.w === wPx && scene.h === hPx && mips.length === 4) return true;
-    deleteFbo(gl, scene);
-    for (const m of mips) deleteFbo(gl, m);
-    scene = createRgba8Fbo(wPx, hPx);
+    const key = `${wPx}x${hPx}`;
+    if (scene && scene.w === wPx && scene.h === hPx && mips.length === 4) {
+      fboPool.get(key);
+      return true;
+    }
+    const hit = fboPool.get(key);
+    if (hit) {
+      scene = hit.scene;
+      mips = hit.mips;
+      return true;
+    }
+    const nextScene = createRgba8Fbo(wPx, hPx);
     mipsS.wPx = wPx; mipsS.hPx = hPx;
     const sizes = bloomMips(dev, mipsS);
-    mips = sizes.map((s) => createRgba8Fbo(s.w, s.h));
+    const nextMips = sizes.map((s) => createRgba8Fbo(s.w, s.h));
+    fboPool.set(key, { scene: nextScene, mips: nextMips });
+    fboPool.trim(key);
+    scene = nextScene;
+    mips = nextMips;
     return true;
   }
 
@@ -349,9 +368,9 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
       }
       allPrograms = [];
       prefilterP = downsampleP = upsampleP = compositeP = null;
-      deleteFbo(gl, scene);
+      for (const e of fboPool.values()) freePoolEntry(e);
+      fboPool.clear();
       scene = null;
-      for (const m of mips) deleteFbo(gl, m);
       mips = [];
       if (ownsVao && vao && typeof gl.deleteVertexArray === 'function') {
         gl.deleteVertexArray(vao);

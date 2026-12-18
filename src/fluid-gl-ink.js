@@ -31,12 +31,13 @@ defineFlag('fluid.inkTiles', true, {
 /** A tile's side in texels, the copies and the inks of one draw, and how many copies a tile can name. */
 export const INK_TILE = 16;
 export const INK_COPIES = 240;
-export const INK_INKS = 96;
+export const INK_INKS = 240;
 export const INK_LIST = 16;
 const INK_FLOATS = (INK_COPIES + 2 * INK_INKS) * 4;
 const OFF_COL = INK_COPIES * 4;
 const OFF_HOW = OFF_COL + INK_INKS * 4;
 const MAX_COPIES_OF_ONE = 12;
+const keepH = [];
 
 const INK_BLOCK_GLSL = `
 layout(std140) uniform InkBlock {
@@ -363,15 +364,18 @@ export function createFluidInk(gl) {
       const col = pkt.color || [0.3, 0.85, 0.8], gain = inkGain(pkt);
       // (under a colour symmetry the copies lie in the colours of their own places: one ink to a colour, in the order of the passes)
       for (let code = 0; code < (basis ? 6 : 1); code++) {
-        let ink = -1;
+        keepH.length = 0;
         for (let i = 0; i < n; i++) {
           const c = copies[i];
           if (basis && Math.max(0, Math.min(5, Math.round(c.c || 0))) !== code) continue;
           if (!nearPiece(domain.walls, c.q, reach)) continue;
-          if (ink < 0) {
-            const rgb = code ? twistRgb(col, permOf(code), basis) : col;
-            ink = openInk(n, rgb[0], rgb[1], rgb[2], gain, radius);
-          }
+          keepH.push(c);
+        }
+        if (!keepH.length) continue;
+        const rgb = code ? twistRgb(col, permOf(code), basis) : col;
+        const ink = openInk(keepH.length, rgb[0], rgb[1], rgb[2], gain, radius);
+        for (let i = 0; i < keepH.length; i++) {
+          const c = keepH[i];
           addCopy(c.q[0], c.q[1], c.q[2], ink);
         }
       }

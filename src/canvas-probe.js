@@ -24,10 +24,22 @@ const MOST = 4;                         // looks on their way
 const SOURCE = `
   const ctx = new OffscreenCanvas(${SIZE}, ${SIZE}).getContext('2d', { willReadFrequently: true });
   ctx.globalCompositeOperation = 'copy';
+  const q = [];
+  let timer = 0;
+  function drain() {
+    timer = 0;
+    const now = performance.now();
+    while (q.length && q[0].due <= now) {
+      const { image } = q.shift();
+      try { ctx.drawImage(image, 0, 0); } finally { image.close(); }
+      const pixels = ctx.getImageData(0, 0, ${SIZE}, ${SIZE}).data;
+      postMessage(pixels, [pixels.buffer]);
+    }
+    if (q.length) timer = setTimeout(drain, Math.max(1, Math.ceil(q[0].due - performance.now())));
+  }
   onmessage = ({ data: image }) => {
-    try { ctx.drawImage(image, 0, 0); } finally { image.close(); }
-    const pixels = ctx.getImageData(0, 0, ${SIZE}, ${SIZE}).data;
-    postMessage(pixels, [pixels.buffer]);
+    q.push({ image, due: performance.now() + ${PATIENCE_MS} });
+    if (!timer) timer = setTimeout(drain, ${PATIENCE_MS});
   };
 `;
 

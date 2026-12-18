@@ -685,7 +685,15 @@ function fadeOutChildWindow(ctx, child, domain, syncOpts) {
   return active;
 }
 
+function shockForceSyncNow(ctx, frame) {
+  return !!(frame.args?.paused && !frame.shut && !frame.zooming && !ctx.activeMovingTouch && !frame.movingTouch && !(frame.mAlphaR > 0.02));
+}
+
 function planShockForFrame(ctx, frame, ppt) {
+  if (frame.args?.seeding && ppt > 1.8 && ctx.hasParallelCompile && !frame.overlay && frame.tierR < 2 && flag('fluid.shockFilter')) {
+    const spWarm = ctx.ensureShockPass();
+    if (spWarm && !spWarm.isReady()) spWarm.pollReady(false);
+  }
   return computeShockPlan({
     ppt,
     paused: !!frame.args?.paused,
@@ -698,6 +706,7 @@ function planShockForFrame(ctx, frame, ppt) {
     flagOn: !!flag('fluid.shockFilter'),
     zooming: !!frame.zooming,
     movingTouch: !!(ctx.activeMovingTouch || frame.movingTouch),
+    seeding: !!frame.args?.seeding,
   });
 }
 
@@ -714,7 +723,7 @@ function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt = 1) {
     if (out.bloomPassRef) {
       out.bloomActive = !!out.bloomPassRef.ensureTargets(wPx, hPx);
     }
-    out.shockActive = !!out.shockPassRef.beginScene(wPx, hPx, { forceSync: !!frame.args?.paused });
+    out.shockActive = !!out.shockPassRef.beginScene(wPx, hPx, { forceSync: shockForceSyncNow(ctx, frame) });
     if (!out.shockActive) {
       out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx));
     }
@@ -1285,7 +1294,7 @@ export function renderSphericalBranch(ctx, frame) {
   let shockActive = false;
   if (shockPlanS.active && sp) {
     if (bp) bloomActive = !!bp.ensureTargets(wPx, hPx);
-    shockActive = !!sp.beginScene(wPx, hPx, { forceSync: !!frame.args?.paused });
+    shockActive = !!sp.beginScene(wPx, hPx, { forceSync: shockForceSyncNow(ctx, frame) });
     if (!shockActive) {
       bloomActive = !!(bp && bp.beginScene(wPx, hPx));
     }
@@ -1379,7 +1388,7 @@ export function renderSphericalBranch(ctx, frame) {
       dpr: curDpr,
       size: [W, H],
       picToDom: Vt,
-      forceSync: !!frame.args?.paused,
+      forceSync: shockForceSyncNow(ctx, frame),
     });
     shockTexS = sp.apply({
       wPx,
@@ -1664,7 +1673,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
       euclidChart: euclidChartId,
       euclidParam: euclidChartId === 1 ? [Ge.projR, 0, 0, 0] : euclidChartId === 2 ? [Ge.stereoR, 0, 0, 0] : euclidChartId === 3 ? [Ge.ringKappa, Ge.ringMid, 0, 0] : [0, 0, 0, 0],
       riemannT: (Ge && Ge.riemannView) || defaultRiemannView(subtypeE || 'wallpaper'),
-      forceSync: !!frame.args?.paused,
+      forceSync: shockForceSyncNow(ctx, frame),
     });
   }
 
@@ -1958,7 +1967,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
         sChart.tapCap = frame.tapCap; sChart.tierR = frame.tierR; sChart.displayFilterKnob = ctx.readKnob('fluid.displayFilter'); sChart.lowTierE = lowTierE;
         sChart.warm = warm; sChart.nTaps = nTaps; sChart.chartTravelPx = cReachPx; sChart.stepPx = chartTravelPx;
         const { cTaps, cNoJit } = plan.chartShutterTaps(ctx.dev, sChart, chartShutterTapsOut);
-        const fastRiem = euclidChartId === 2 && !warm && expose && chartTravelPx >= 100 && wPx * hPx > 1.5e6 && !!shutChartP.up;
+        const fastRiem = euclidChartId === 2 && !warm && expose && (chartTravelPx >= 100 || (cTaps >= 8 && chartTravelPx >= 18 && wPx * hPx > 4.5e6)) && !!shutChartP.up;
         let outW = wPx, outH = hPx, shutOutFbo = mainOutFbo, fastTarget = null;
         const beginScaledOut = (s) => {
           outW = Math.max(2, Math.round(wPx * s));
@@ -2571,14 +2580,15 @@ function renderHyperbolicShutterComposite(
   const sBlur = hypFlowLowBlurS;
   sBlur.tapCap = tapCap; sBlur.tierR = tierR; sBlur.gpuHot = ctx.gpuHot; sBlur.G = G; sBlur.wPx = wPx; sBlur.hPx = hPx;
   sBlur.displayFilterKnob = ctx.readKnob('fluid.displayFilter'); sBlur.stepRateKnob = ctx.readKnob('fluid.stepRate');
-  const lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur);
+  const lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur) || (wPx * hPx > 6e6 && mAlphaR > 0.20);
   // Allocate shutter FBOs at full device baseline (baseShutScale) once at rest and scale the active
   // viewport + uSrcScale during movingTouch (0.75x on tablet, 0.67x on phone) for zero FBO reallocation
   // and smooth restoration at rest without any pixel-intensity discontinuity.
   const baseW = Math.max(64, Math.round(wPx * baseShutScale));
   const baseH = Math.max(64, Math.round(hPx * baseShutScale));
   if (frame.leastShutScale < 1 && flowX) {
-    ctx.curShutScale = movingScale(flowTravelPx * (stepOpen / Math.max(1e-6, shutOpen)) * curDpr, frame.leastShutScale);
+    const hiResLeast = wPx * hPx > 4e6 ? Math.max(0.55, Math.sqrt(3.6e6 / (wPx * hPx))) : 1.0;
+    ctx.curShutScale = movingScale(flowTravelPx * (stepOpen / Math.max(1e-6, shutOpen)) * curDpr, Math.min(frame.leastShutScale, hiResLeast));
   }
   const curShutScale = ctx.curShutScale;
   const shutW = Math.max(64, Math.min(baseW, Math.round(wPx * curShutScale)));
@@ -2790,7 +2800,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
         inradiusCosh: ctx.inradiusCosh,
         domCenter: [ctx.domCx, ctx.domCy],
         domHalf: [ctx.domHx, ctx.domHy],
-        forceSync: !!frame.args?.paused,
+        forceSync: shockForceSyncNow(ctx, frame),
       });
     };
   }

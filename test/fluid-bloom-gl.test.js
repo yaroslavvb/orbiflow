@@ -191,11 +191,21 @@ test('createFluidBloomPass manages sceneFbo, 4-level mip pyramid, dark/light int
   const lightIntensity = env.events.uniformHistory.find(([n]) => n === 'uIntensity')[1];
   assert.ok(Math.abs(lightIntensity - 0.05) < 1e-6, 'light mode uses 0.10 * intensityScale');
 
-  // Resizing reallocates FBOs cleanly
+  // Resizing to a second size pools the first cleanly; returning to the first reuses it with 0 allocs; a third evicts the LRU entry
   assert.equal(bloom.beginScene(800, 600), true);
-  assert.equal(env.events.deletedFbos, 5);
-  assert.equal(env.events.deletedTextures, 5);
+  assert.equal(env.events.deletedFbos, 0);
+  assert.equal(env.events.deletedTextures, 0);
   assert.equal(bloom.sceneFbo().w, 800);
+
+  env.events.fboAllocSizes.length = 0;
+  assert.equal(bloom.beginScene(1024, 768), true);
+  assert.equal(env.events.fboAllocSizes.length, 0);
+
+  assert.equal(bloom.beginScene(640, 480), true);
+  assert.equal(env.events.deletedFbos, 5); // evicted 800x600
+  assert.equal(env.events.deletedTextures, 5);
+  assert.equal(bloom.beginScene(800, 600), true); // restore 800x600 for rest of test
+  assert.equal(env.events.deletedFbos, 10); // evicted 1024x768
 
   // Motion surrogate: motionAlpha > 0.35 drops to 2 mip levels and smoothly attenuates intensity (1 - 0.65 * motionAlpha)
   env.events.drawsByTag.clear();
@@ -213,8 +223,8 @@ test('createFluidBloomPass manages sceneFbo, 4-level mip pyramid, dark/light int
 
   bloom.dispose();
   assert.equal(env.events.deletedPrograms, 4);
-  assert.equal(env.events.deletedFbos, 10);
-  assert.equal(env.events.deletedTextures, 10);
+  assert.equal(env.events.deletedFbos, 20);
+  assert.equal(env.events.deletedTextures, 20);
   assert.equal(env.events.deletedVaos, 0);
   resetFlags();
 });

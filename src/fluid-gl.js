@@ -2323,7 +2323,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         return drawn;
       } finally {
         gpuMonitor.snapshot(true);
-        updateGpuHot();
+        if (!(args && args.seeding)) updateGpuHot();
         if (perfHooks) perfHooks.endSpan(spanRender, finishFluidGl);
       }
     },

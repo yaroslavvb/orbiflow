@@ -495,8 +495,8 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly =
       const pkt = queue[qIdx];
       if (!pkt || pkt.kind !== 'E') continue;
       if (inkP && (dyeOnly || pkt.inkOnly)) continue;
-      if (jetCount >= MAX_BATCH_JETS || copyCount + symCount > MAX_BATCH_COPIES) {
-        flushChunk(jetCount, velocityCount, velocityCount > 0);
+      if (copyCount + symCount > MAX_BATCH_COPIES || (!inkP && jetCount >= MAX_BATCH_JETS)) {
+        flushChunk(inkP ? 1 : jetCount, velocityCount, velocityCount > 0);
         didAny = true;
         jetCount = 0;
         copyCount = 0;
@@ -532,8 +532,8 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly =
       packBatchJetHeader(splatUboBuf, OFF_COL, OFF_RNG, jetCount, color, push, startIdx, copyCount, radius, dyeRadius);
       jetCount++;
     }
-    if (jetCount > 0) {
-      flushChunk(jetCount, velocityCount, velocityCount > 0);
+    if (inkP || jetCount > 0) {
+      flushChunk(inkP ? 1 : jetCount, velocityCount, velocityCount > 0);
       didAny = true;
     }
     if (inkP && layInk(ctx, inkP, queue, null)) didAny = true;
@@ -547,6 +547,45 @@ export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly =
     : null;
 
   const leastPush = inkP ? leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, ctx.SIM_RES, 1.15) : 0;
+
+  if (inkP) {
+    for (let qIdx = 0; qIdx < queue.length; qIdx++) {
+      const pkt = queue[qIdx];
+      if (!pkt || pkt.kind !== kind) continue;
+      const copies = pkt.copies || [];
+      const count = Math.min(MAX_SPLAT_COPIES, copies.length);
+      if (count === 0 || pkt.inkOnly) continue;
+      const radius = pkt.radius || currentDomain.splatRadius || 0.14;
+      const dyeRadius = pkt.dyeRadius || radius;
+      if (cuspsForCull && isPureCuspWell(pkt, cuspsForCull, count, dyeRadius)) continue;
+      const reach = reachSinh(Math.max(radius, leastPush));
+      for (let i = 0; i < count; i++) {
+        const cp = copies[i];
+        if (!nearPiece(currentDomain.walls, cp.q, reach)) continue;
+        if (copyCount >= MAX_BATCH_COPIES) {
+          flushChunk(1, copyCount, true);
+          didAny = true;
+          copyCount = 0;
+        }
+        const o4 = copyCount * 4;
+        splatUboBuf[OFF_Q + o4] = cp.q[0];
+        splatUboBuf[OFF_Q + o4 + 1] = cp.q[1];
+        splatUboBuf[OFF_Q + o4 + 2] = cp.q[2];
+        splatUboBuf[OFF_Q + o4 + 3] = radius;
+        splatUboBuf[OFF_V + o4] = cp.v[0];
+        splatUboBuf[OFF_V + o4 + 1] = cp.v[1];
+        splatUboBuf[OFF_V + o4 + 2] = dyeRadius;
+        splatUboBuf[OFF_V + o4 + 3] = cp.c || 0;
+        copyCount++;
+      }
+    }
+    if (copyCount > 0) {
+      flushChunk(1, copyCount, true);
+      didAny = true;
+    }
+    if (layInk(ctx, inkP, queue, cuspsForCull)) didAny = true;
+    return didAny;
+  }
 
   for (let qIdx = 0; qIdx < queue.length; qIdx++) {
     const pkt = queue[qIdx];
@@ -659,7 +698,8 @@ function stepSphereFrame(ctx, dt, stepOpts, state) {
   sphereStepS.dt = dt;
   sphereStepS.stepOpts = stepOpts;
   sphereStepS.kAdvS = kAdvS;
-  sphereStepS.gpuHot = ctx.gpuHot;
+  const gpuHotS = (stepOpts && stepOpts.seeding) ? false : ctx.gpuHot;
+  sphereStepS.gpuHot = gpuHotS;
   sphereStepS.stepCount = ctx.stepCount;
   const {
     tabletTouchS, tabletSphereCadence, runParentSphereStep, parentSphereIters, parentSphereDt, parentAdvS,
@@ -745,7 +785,7 @@ function stepSphereFrame(ctx, dt, stepOpts, state) {
     sphereChildStaggerS.playOrPaint = playOrPaint;
     sphereChildStaggerS.sphereMustStep = sphereMustStep;
     sphereChildStaggerS.stepCount = ctx.stepCount;
-    sphereChildStaggerS.gpuHot = ctx.gpuHot;
+    sphereChildStaggerS.gpuHot = gpuHotS;
     const staggerSkipChild = plan.sphereChildStagger(null, sphereChildStaggerS);
     if (sphereSuppressed) {
       sphereZoomGL.step({ suppress: true });
@@ -758,7 +798,7 @@ function stepSphereFrame(ctx, dt, stepOpts, state) {
       sphereChildS.mAlpha = mAlpha;
       sphereChildS.kAdvS = kAdvS;
       sphereChildS.lastShut = ctx.lastShut;
-      sphereChildS.gpuHot = ctx.gpuHot;
+      sphereChildS.gpuHot = gpuHotS;
       sphereChildS.dyeRes = sphereZoomGL.dyeRes;
       const { childItersS, childAdvectS } = plan.sphereChild(devS, sphereChildS, sphereChildOut);
       const childStepDt = ctx.skippedSphereChildDt > 0 ? Math.min(1 / 20, dt + ctx.skippedSphereChildDt) : dt;
@@ -844,7 +884,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
   // (the step's view of the device: its GL context's, under the class the call names where it names one)
   const devNow = withClass(ctx.devGl, stepOpts && stepOpts.gpuClass);
   const isZooming = !!(stepOpts && stepOpts.zooming);
-  const gpuHot = !!ctx.gpuHot;
+  const gpuHot = (stepOpts && stepOpts.seeding) ? false : !!ctx.gpuHot;
   motionGatesS.playOrPaint = playOrPaint;
   motionGatesS.stepOpts = stepOpts;
   motionGatesS.isZooming = isZooming;
@@ -1289,7 +1329,7 @@ export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
   if (!ctx.ready || ctx.lost || !ctx.active || !ctx.currentDomain) return false;
   ctx.gpuMonitor.beginGpuFrameCounters();
   ctx.updateMovingTouchState(stepOpts);
-  ctx.updateGpuHot();
+  if (!(stepOpts && stepOpts.seeding)) ctx.updateGpuHot();
   ctx.updateDrs(stepOpts);
   const dt = Math.max(1 / 240, Math.min(1 / 20, Number.isFinite(dtSec) ? dtSec : 1 / 60));
   const isPlaying = !!(stepOpts && stepOpts.playing);
