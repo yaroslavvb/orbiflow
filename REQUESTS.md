@@ -23046,4 +23046,54 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 **Waiting for his look** on iPad at [`*2223` Jets](https://yaroslavvb.github.io/orbiflow/#k=*2223&print=jets) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*2223&print=jets)).
 
+## Fri 18 Dec 2026 · n-1214-102640 (with n-1214-141410, n-1214-141436) · Smooth bursty macOS Safari wheel pan, zoom, and rotation dispatches · Hub #418
+
+> "scrolling on the 2 star 3 2 in Safari ... significant jitteriness" / "the Star 732 rotation on Safari is quite clunky" / "Star 732 in Safari … Scrolling is really clunky … the telemetry is covering this"
+
+(Mon 14 Dec, 10:26 & 14:14; follows `REQUESTS.md` `#213` which measured dispatch gaps up to `52–60 ms` in `ep 15612` without altering wheel physics.)
+
+**Telemetry.** macOS Safari 26.6 (`ep 15612`): `2*32` · jets · disc (`5` skips, `6` pops / `763` f). View: https://yaroslavvb.github.io/orbiflow/#k=2*32&p=k0-k1-c1.f0-f0t-c1&c=2.4_0.25_1_a0&print=jets&tc=g1_c2.0.1&v=0_0.5371458199_0.1239224205_1.560077113&z=1.039&dec=0 . Replay: `node tools/repro-episode.mjs 15612`.
+
+**Class.** Bursty macOS Safari trackpad wheel pan, pinch/zoom, and `gesturechange`/Shift+wheel rotation across H (`2*32`, `*732`, `*642`), E (`2222`), and S (`*532`), plus discrete mouse-wheel notches and inertial release.
+
+**Built (`23799b39`).** Added shared `createBurstBuffer` in `src/pattern-gestures.js` for trackpad wheel pan (`wBurst`), zoom/pinch (`zBurst`), and twist/rotation (`gTurnBurst`) tracking both `ev.timeStamp` and `performance.now()` arrival gaps so `30–120 ms` JS dispatch stalls spread across nominal rAF frames and drain smoothly back to zero lag on steady cadence; added conservative `>2x` step-acceleration caps in `stepWheel` and `stepZoom` on `50 ms` rAF hitches, deduplicated `swipe()` pixel-to-view scale (`wPxPerUnit`/`vCap`), and guarded `stepGesture()` `if (gest.over && !gTurnBurst.active())` before `onPanEnd()`, with tests in `test/pattern-gestures.test.js` and `test/wheel-pointer-pan.test.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. Combined Wave 21 unit suite (`604/605` pass, `0` fail, `1` skipped WebKit); Chromium ratchets `08:16` + `predicated spherical views` (`36/36` pass, `0` fail) and `fidelity`/`bloom`/`paused Jets`/`532`/`spherical`/`inertial`/`rotation drift`/`wheel` (`205` checks: `200` pass, `3` known baseline, `2` pre-existing `origin/main` `a061ce4e` fails `sec:97ec63cace15` and `sec:e6d2f5d242d3`, `0` fresh regressions); worker & verifier guarded Chromium synthetic `54 ms` Safari burst stress sweep across `2*32`, `*732`, `*642`, `2222`, and `*532` (`0` pan pops, `0` `cadence-jerk-pop` vs `cadence-jerk-pop` on `2079976`).
+- 11. **Not tried:** physical MacBook Safari hardware or WebKit.
+
+**Waiting for his look** on MacBook Safari at [`2*32` Jets (`ep 15612`)](https://yaroslavvb.github.io/orbiflow/#k=2*32&p=k0-k1-c1.f0-f0t-c1&c=2.4_0.25_1_a0&print=jets&tc=g1_c2.0.1&v=0_0.5371458199_0.1239224205_1.560077113&z=1.039&dec=0) and [`*732` Jets](https://yaroslavvb.github.io/orbiflow/#k=*732&print=jets) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*732&print=jets)).
+
+## Fri 18 Dec 2026 · n-1205-164909 (with n-1214-143752) · Reduce iPad *642 narrow-jet substep and shutter pass overhead · Hub #419
+
+> "the Star 642 is quite jerky"
+
+(Fri 5 Dec, 16:49 · Mon 14 Dec, 14:37.)
+
+**Telemetry.** iPad (M4) · Chrome 159 (`ep 16491`): `*642` · jets · disc (`13` skips, `1` pop / `439` f). View: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1&v=0_-0.130804552_0.5032842021_0.0350109492&z=0.955&eye=-0.32_-0.484_1_0.008 . Replay: `node tools/repro-episode.mjs 16491`.
+
+**Class.** Narrow-jet multi-substep fluid pass budgets and tablet touch shutter ramp across `*642` (`disc`, `uhp`, `plain`), `238`, `*237`, `*2223`, and `3333` on iPad (`ipad-chrome`) and laptop.
+
+**Built (`5dcb315f`).** Stopped overriding `stepOpts.pressureIters` above `plan.parentStep` caps on narrow-jet substeps (`nSub = 2`) in `src/fluid-gl-step.js` via `pressureSubstepScale: 0.6` (`8` vs `18` pressure passes/frame in motion); moved `holdStep` + `runSyncVel` and `sparks.step`/`leave` to the final substep only with full frame `dt`; skipped redundant `velOnlySubstep` `hypZoomGL` passes on `tablet_high` and `>=2048px` shutter/motion views; fixed `swipeSurrogateActive` loop break to restore `origQueue` cleanly without halving splats; and allowed `tablet_high` `activeMovingTouch` (`wPx*hPx > 1.35e6`, `mAlphaR > 0.20`) in `src/plan-fluid.js` (`movingLeastNext`) to share the smooth `0.78` shutter scale ramp instead of holding `1.0` during drag and snapping on lift, with unit tests in `test/fluid-gl.test.js` and `test/plan-fluid.test.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. Combined Wave 21 unit suite (`604/605` pass, `0` fail, `1` skipped WebKit); `plan-mutate src/plan-fluid.js` (`1215/1215`, `0` lived); Chromium ratchets `08:16` + `predicated spherical views` (`36/36` pass, `0` fail) and `fidelity`/`bloom`/`paused Jets`/`532`/`spherical`/`inertial`/`rotation drift`/`wheel` (`205` checks: `200` pass, `3` known baseline, `2` pre-existing `origin/main` `a061ce4e` fails, `0` fresh regressions); worker `frame-passes.mjs` (`ipad-chrome` `*642 ep 16491`: `62–65` passes `5.60 ms` best -> `43–46` passes `4.60 ms` best) and guarded Chromium scroll sweep (`0` skips across all 7 touch views & `6/7` wheel views on `ipad-chrome`, preserving `dyeRes=1024`).
+- 11. **Not tried:** physical iPad M4 hardware or WebKit.
+
+**Waiting for his look** on M4 iPad at [`*642` Jets (`ep 16491`)](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1&v=0_-0.130804552_0.5032842021_0.0350109492&z=0.955&eye=-0.32_-0.484_1_0.008) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1&v=0_-0.130804552_0.5032842021_0.0350109492&z=0.955&eye=-0.32_-0.484_1_0.008)).
+
+## Fri 18 Dec 2026 · sec:40dada8fb2d8 · Fix predicated spherical views discMetrics centering and waves readiness · Hub #420
+
+**Class.** Predicated spherical charts (`projdisc` for centrosymmetric `x`/`*532`, `lambert` for non-centrosymmetric `532`, and fallback to `globe`) across all 9 prints and mobile/desktop viewports in `tools/check/ui/predicated-spherical-views-projective-disc-centrosymmetric.mjs` and `test/sphere-gl.test.js`.
+
+**Built (`2baf6d79`).** Updated `discMetrics` and drag centering in `tools/check/ui/predicated-spherical-views-projective-disc-centrosymmetric.mjs` to use `window.orbiflow.paintView()` (`cx`, `cy`, `Rpx`) rather than hardcoded `w/2` (fixing false corner reads after `c2901263` bounded chart centering beside controls), waited for async `wavesGL` compile readiness in `waitPrintReady('waves')`, and updated two stale pass-count assertions (`3 -> 6`) in `test/sphere-gl.test.js` after `b5d78b18`.
+
+**Built and checked**
+
+- 0, 3, 7, 8, 10. Combined Wave 21 unit suite (`604/605` pass, `0` fail, `1` skipped WebKit); Chromium `08:16` + `predicated spherical views` ratchets passed **`36/36`** (`0` fail) and `predicated spherical views` passed `23/23` again inside the 205-check combined Wave 21 ratchet (`0` fresh regressions).
+- 11. **Not tried:** full `npm run gate` or WebKit.
+
+
 
