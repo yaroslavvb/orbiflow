@@ -4909,7 +4909,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     }
     assert.ok(fFrieze.getGpuMetrics().fboPasses <= 26, `i* plane desktop_high <= 26 FBO passes (got ${fFrieze.getGpuMetrics().fboPasses})`);
 
-    // 5. tablet_high 3333 UHP scroll (child faded out / surrogate) <= 24 FBO passes, and 22*i/iff/of capped cleanly
+    // 5. tablet_high 3333 UHP scroll (2-level anti-flicker tablet bloom + 60 Hz zoomed child) <= 26 FBO passes, and 22*i/iff/of capped cleanly
     globalThis.screen = { width: 1376, height: 1000 };
     globalThis.window = { innerWidth: 1376, innerHeight: 1000, matchMedia: () => ({ matches: true }) };
     const fTab = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
@@ -4931,7 +4931,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
       fTab.step(1 / 60, { tier: 1, gpuClass: 'tablet_high', movingTouch: true, swipeFast: true, motionAlpha: 0.7 });
       maxScrollPasses = Math.max(maxScrollPasses, env.events.drawArraysCalls - b0);
     }
-    assert.ok(maxScrollPasses <= 24, `3333 UHP tablet_high scroll passes <= 24 (got ${maxScrollPasses})`);
+    assert.ok(maxScrollPasses <= 26, `3333 UHP tablet_high scroll passes <= 26 (got ${maxScrollPasses})`);
 
     // High-FBO hyperbolic hotspots on tablet_high: 22*i uhp, iff klein, *|*|* klein
     for (const [sig, chart, capMax, capAvg] of [['22*i', 'uhp', 38, 30], ['iff', 'klein', 38, 30], ['*|*|*', 'klein', 27, 27]]) {
