@@ -19,7 +19,8 @@
 //   bakePrint(O, D, { size })       -> setStyle's print: { mode: 3, A, I, O, tex: { size, data, range }, box }
 //   bakeDiscs(discs, box, size)     the same print of any round discs [x, y, r, …] over the square box
 
-import { fromDisc, toDisc, apply, mul, boost, rotation, onSheet, fromKlein } from './h2.js';
+import { fromDisc, toDisc, apply, mul, inv, boost, rotation, onSheet, fromKlein, dist, form } from './h2.js';
+import { buildDomain } from './domain.js';
 
 const RAD = Math.PI / 180;
 /** The comma's cut, in head radii (src/patterns/paisley.js KNOBS.shape and .stout). */
@@ -109,10 +110,184 @@ export function marksOf(O) {
   markCache.set(O.id, marks);
   return marks;
 }
-/** An orbifold nobody grew a print for: one comma in the middle of its kaleidoscope's cell. */
+const PAISLEY_ANGLES = 24;
+
+function centeredSpine(sigma, e, stout, tipFloor, n) {
+  const K = stout ? STOUT : SHAPE;
+  const tip = Math.min(0.5, Math.max(K.tip, tipFloor / sigma));
+  const S = commaSpine(sigma, e, stout, tip, n);
+  const s = [0, 0, 0];
+  for (let i = 0; i <= n; i++) { s[0] += S.c[3 * i]; s[1] += S.c[3 * i + 1]; s[2] += S.c[3 * i + 2]; }
+  const m = onSheet(s), B = inv(boost(m)), pts = new Array(n + 1);
+  for (let i = 0; i <= n; i++) pts[i] = onSheet(apply(B, [S.c[3 * i], S.c[3 * i + 1], S.c[3 * i + 2]]));
+  return { n, pts, R: S.R, m, tip };
+}
+
+function sampleDomainPoints(D, seed, dInr) {
+  const pts = [seed];
+  const Bseed = boost(seed);
+  for (const frac of [0.4, 0.8, 1.25]) {
+    const r = frac * dInr, ch = Math.cosh(r), sh = Math.sinh(r);
+    for (let a = 0; a < 8; a++) {
+      const ang = (Math.PI * a) / 4;
+      const p = onSheet(apply(Bseed, [sh * Math.cos(ang), sh * Math.sin(ang), ch]));
+      if (D.contains(p, -1e-6)) pts.push(p);
+    }
+  }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const v of D.poly) {
+    if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0];
+    if (v[1] < y0) y0 = v[1]; if (v[1] > y1) y1 = v[1];
+  }
+  const N = 11;
+  for (let j = 0; j < N; j++) {
+    const y = y0 + ((j + 0.5) / N) * (y1 - y0);
+    for (let i = 0; i < N; i++) {
+      const x = x0 + ((i + 0.5) / N) * (x1 - x0);
+      if (x * x + y * y >= 0.995) continue;
+      const p = fromKlein(x, y);
+      if (dist(seed, p) <= 4.0 && D.contains(p, -1e-6)) pts.push(p);
+    }
+  }
+  const k = D.verts.length;
+  for (let i = 0; i < k; i++) {
+    if (D.ideal?.[i]) continue;
+    const a = D.verts[i], b = D.verts[(i + 1) % k];
+    const targets = D.ideal?.[(i + 1) % k] ? [a] : [a, onSheet([a[0] + b[0], a[1] + b[1], a[2] + b[2]])];
+    for (const q of targets) {
+      for (const f of [0.35, 0.65]) {
+        const p = onSheet([(1 - f) * seed[0] + f * q[0], (1 - f) * seed[1] + f * q[1], (1 - f) * seed[2] + f * q[2]]);
+        if (D.contains(p, -1e-6)) pts.push(p);
+      }
+    }
+  }
+  return pts;
+}
+
+function makeLocalChecker(p, normals, placed, margin, channel) {
+  const iBP = inv(boost(p));
+  const localN = normals.map((n) => apply(iBP, n));
+  const localP = placed.map((pd) => ({ c: apply(iBP, pd.c), R: pd.R }));
+  return (turn, S) => {
+    const co = Math.cos(turn), si = Math.sin(turn);
+    for (let i = 0; i <= S.n; i++) {
+      const q = S.pts[i], R = S.R[i];
+      const rx = co * q[0] - si * q[1], ry = si * q[0] + co * q[1], rw = q[2];
+      const shW = Math.sinh(R + margin);
+      for (let j = 0; j < localN.length; j++) {
+        const n = localN[j];
+        if (rx * n[0] + ry * n[1] - rw * n[2] < shW) return false;
+      }
+      for (let j = 0; j < localP.length; j++) {
+        const pd = localP[j];
+        const chC = Math.cosh(R + pd.R + channel);
+        if (-(rx * pd.c[0] + ry * pd.c[1] - rw * pd.c[2]) < chC) return false;
+      }
+    }
+    return true;
+  };
+}
+
+function fitCommaInDomain(pts, normals, placed, { margin, channel, tipFloor, curls, minSigma, maxSigma, scale }) {
+  const scored = [];
+  for (const p of pts) {
+    let r = Infinity;
+    for (let j = 0; j < normals.length; j++) r = Math.min(r, Math.asinh(form(p, normals[j])) - margin);
+    for (let j = 0; j < placed.length; j++) r = Math.min(r, dist(p, placed[j].c) - placed[j].R - channel);
+    if (r > minSigma * 0.9) scored.push({ p, r });
+  }
+  scored.sort((a, b) => b.r - a.r);
+  const cands = scored.slice(0, 20);
+  if (!cands.length) return null;
+
+  const firstAngle = (checker, S) => {
+    for (let a = 0; a < PAISLEY_ANGLES; a++) {
+      const ang = (2 * Math.PI * a) / PAISLEY_ANGLES;
+      if (checker(ang, S)) return ang;
+    }
+    return -1;
+  };
+
+  let best = null;
+  for (const { p, r } of cands) {
+    const checker = makeLocalChecker(p, normals, placed, margin, channel);
+    const hiCap = Math.min(r * 0.95, maxSigma);
+    if (hiCap < minSigma) continue;
+    for (const e of curls) {
+      const floor = best ? best.sigma * (e === 0.375 ? 0.97 : 1.02) : minSigma;
+      if (floor > hiCap) continue;
+      if (firstAngle(checker, centeredSpine(floor, e, floor < 0.12 * scale ? 1 : 0, tipFloor, 32)) < 0) continue;
+
+      let lo = floor, hi = hiCap, bestAng = 0;
+      for (let it = 0; it < 10; it++) {
+        const mid = (lo + hi) / 2;
+        const found = firstAngle(checker, centeredSpine(mid, e, mid < 0.12 * scale ? 1 : 0, tipFloor, 32));
+        if (found >= 0) { lo = mid; bestAng = found; } else hi = mid;
+      }
+      const stout = lo < 0.12 * scale ? 1 : 0;
+      let sigma = lo * 0.985;
+      if (sigma < minSigma) continue;
+      let Sfin = centeredSpine(sigma, e, stout, tipFloor, 96);
+      if (!checker(bestAng, Sfin)) {
+        sigma *= 0.95;
+        if (sigma < minSigma) continue;
+        Sfin = centeredSpine(sigma, e, stout, tipFloor, 96);
+        if (!checker(bestAng, Sfin)) continue;
+      }
+      const score = sigma * (e === 0.375 ? 1.03 : e === 0.5 || e === 0.25 ? 1.01 : 1.0);
+      if (!best || score > best.score) best = { p, turn: bestAng, sigma, e, stout, tip: Sfin.tip, m: Sfin.m, score };
+    }
+  }
+  if (!best) return null;
+  const G = mul(boost(best.p), mul(rotation(best.turn), inv(boost(best.m))));
+  const H = onSheet([G[2], G[5], G[8]]);
+  const R = mul(inv(boost(H)), G);
+  const headTurn = Math.atan2(R[3], R[0]);
+  const discH = toDisc(H);
+  return { x: discH[0], y: discH[1], turn: headTurn, sigma: best.sigma, e: best.e, stout: best.stout, tip: best.tip };
+}
+
+/** An orbifold nobody grew a print for: a Paisley motif grown inside its fundamental domain with zero overlap. */
 function fallback(O) {
-  const p = toDisc(O.K.inCentre), t = -(O.turn || 0), co = Math.cos(t), si = Math.sin(t);
-  return [[co * p[0] - si * p[1], si * p[0] + co * p[1], 0.6 + t, 0.42 * O.K.inradius, 0.75, 0, 0]];
+  const t = -(O.turn || 0), co = Math.cos(t), si = Math.sin(t);
+  const toRow = (m) => [co * m.x - si * m.y, si * m.x + co * m.y, m.turn + t, m.sigma, m.e, m.stout, m.tip];
+  const seed = O.seedOf && O.presets && O.presets[0] ? O.seedOf(O.presets[0]) : O.K.inCentre;
+  const D = buildDomain(O, seed);
+  const scale = Math.sqrt(D.area);
+  const normals = D.edges.map((e) => e.normal);
+  const dInr = Math.min(...normals.map((n) => Math.asinh(form(seed, n))));
+  const marginBig = Math.min(0.05 * scale, 0.25 * dInr);
+  const marginSmall = Math.min(0.03 * scale, 0.16 * dInr);
+  const channel = Math.min(0.07 * scale, 0.35 * dInr);
+  const tipFloor = 0.02 * scale;
+  const pts = sampleDomainPoints(D, seed, dInr);
+  const placed = [], marks = [];
+
+  const first = fitCommaInDomain(pts, normals, placed, {
+    margin: marginBig, channel, tipFloor, curls: [0.375, 0.5, 0.25, 0.75, 0, 1],
+    minSigma: Math.min(0.03 * scale, 0.12 * dInr), maxSigma: 0.35 * scale, scale,
+  });
+  if (!first) {
+    const p = toDisc(O.K.inCentre);
+    return [[co * p[0] - si * p[1], si * p[0] + co * p[1], 0.6 + t, 0.15 * Math.min(O.K.inradius, dInr), 0.75, 0, 0]];
+  }
+  marks.push(first);
+  for (const d of commaDiscs(first, 48)) placed.push(d);
+
+  const second = fitCommaInDomain(pts, normals, placed, {
+    margin: marginSmall, channel, tipFloor, curls: [0, 0.25, 0.5, 1],
+    minSigma: Math.max(0.055 * scale, 0.24 * first.sigma), maxSigma: 0.35 * scale, scale,
+  });
+  if (second) {
+    marks.push(second);
+    for (const d of commaDiscs(second, 48)) placed.push(d);
+    const third = fitCommaInDomain(pts, normals, placed, {
+      margin: marginSmall, channel, tipFloor, curls: [0, 0.5, 1],
+      minSigma: Math.max(0.055 * scale, 0.22 * first.sigma), maxSigma: 0.35 * scale, scale,
+    });
+    if (third) marks.push(third);
+  }
+  return marks.map(toRow);
 }
 
 const discCache = new Map();

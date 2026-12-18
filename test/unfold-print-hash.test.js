@@ -20,21 +20,22 @@ import crypto from 'node:crypto';
 import { buildUnfoldHyp } from '../src/unfold-hyp.js';
 
 // a hyperbolic tile (bakePrint): the cone points, the mirrors, the funnels and the cusps of unfold-hyp and unfold-cusp
+// (non-GROWN entries updated after fallback Paisley placement was bounded inside each fundamental domain for n-1216-124234)
 const HYP = {
-  'h:2.3.7': '20a7cb6289998ca6', 'h:2.2.2.3': 'a198bb1caba824db', 'h:3.3.3.3': '272751494c742b49',
-  'h:2.2.2.2.2': 'fcd42891f28f080d', 'h:2.2.2.2.2.2': '7bf55c66a10141e7', 'h:4.3.3': 'cc309ff67e0a3b4b',
-  'h:2.3.13': '3cead3639d2863da', 'h:2.3.30': 'f8459e261ef0a845', 'h:*2.3.7': '7ac9b1da82602dbc',
-  'h:*2.2.2.3': 'b690141ddc830fe7', 'h:*3.3.3.3': '7d84cb35ac5cd0c3', 'h:*2.2.2.2.2': '5403362dd74f5776',
-  'h:3*4': 'c6eb5020fcc78cde', 'h:4*3': '3ba23b5a72546078', 'h:2.3*': '5f662eaa1e40d106',
-  'h:3.3.3*': 'cc8bbf1db0c19f80', 'h:2*2.3': 'ae68143880af8120', 'h:3.3*2.2': '188310b21ce822cd',
-  'h:***': '8d931a805ef28ad4', 'h:*2.2*': '467ca7983af2718b', 'h:*3*': 'eda07a651158a386',
-  'h:2**': '2816b91638f7d4ce', 'h:****': '11541b5f34b82268', 'h:*2*2*2': 'f2beb779232d6781',
-  'h:fff': '6addefab1c35e716', 'h:2.3f': '477d76b3e89b36ce', 'h:2.2.2f': '428b5b194313910b',
-  'h:ffff': 'b8a63c6c41eb85cb', 'h:2*f': '491ceff97ec1dfc0', 'h:*|||': '0a666f5affe55bf2',
-  'h:2.3.i': '0d3d097cd0e72a89', 'h:i.i.i': 'c0195062e11e1c8b', 'h:2.i.i': '030989505ae78731',
-  'h:3.i.i': '27a0142d87e15145', 'h:2.4.i': '3873103ca9d268de', 'h:2.2.2.i': '79dcff921bb6534f',
-  'h:*2.3.i': 'd486242876e0deaa', 'h:*i.i.i': '5063e4486e18793a', 'h:2.2*i': 'b0670c583e4e80de',
-  'h:3.3.3*i': 'f2d0020366a29031', 'h:3*i': 'd699e2749e7a2e7f', 'h:i*2': '828782ce49a709f9',
+  'h:2.3.7': '20a7cb6289998ca6', 'h:2.2.2.3': 'a198bb1caba824db', 'h:3.3.3.3': 'a0ceb81f3202831b',
+  'h:2.2.2.2.2': '9aa4d8a0cf0bff65', 'h:2.2.2.2.2.2': 'f6573515ab4732db', 'h:4.3.3': '38a4478586a916ad',
+  'h:2.3.13': 'c71d9e048dd4cc25', 'h:2.3.30': 'a8ab6132d1cd2014', 'h:*2.3.7': '7ac9b1da82602dbc',
+  'h:*2.2.2.3': '4730e78394b08850', 'h:*3.3.3.3': '2657a94b8b8198f4', 'h:*2.2.2.2.2': '1864da577d7d1b56',
+  'h:3*4': 'c6eb5020fcc78cde', 'h:4*3': 'f014bcad650bdb22', 'h:2.3*': 'a19cfb52e7a15016',
+  'h:3.3.3*': '61e95b5a9a2f97f4', 'h:2*2.3': 'e6b5ed566f71750d', 'h:3.3*2.2': 'ac81fed1a215f4f9',
+  'h:***': 'eb8d465f9866de74', 'h:*2.2*': '938995bbe05ec71b', 'h:*3*': 'b3145e6acdc43c83',
+  'h:2**': '1c1afd88e30dda14', 'h:****': '0ab91c8c31cf039f', 'h:*2*2*2': '7ba087a8bfc13fd0',
+  'h:fff': 'c4d64f7eb4e79fa5', 'h:2.3f': '9451307f97e8e76d', 'h:2.2.2f': '2ea9b1040e1b5f8b',
+  'h:ffff': '3c757da3f6afcb03', 'h:2*f': 'fd651ede43261d1d', 'h:*|||': 'fb4cb17c1ca3e219',
+  'h:2.3.i': '2849599ecf8467db', 'h:i.i.i': '591016f6e5afc90d', 'h:2.i.i': 'e04fa5d06bac46b9',
+  'h:3.i.i': '519008512ad322c2', 'h:2.4.i': '42391f3ebd09e0b9', 'h:2.2.2.i': '7c90aaabefe3daf9',
+  'h:*2.3.i': 'f511e1866df061db', 'h:*i.i.i': 'b623c4368a24ceec', 'h:2.2*i': 'cc44b0efd9898645',
+  'h:3.3.3*i': 'cdbdbce7aa5982e1', 'h:3*i': 'bf8d507348f7b604', 'h:i*2': '41cc5f50840fc29a',
 };
 // a closed surface with handles (bakeDiscs): unfold-handle's
 const HANDLE = {
