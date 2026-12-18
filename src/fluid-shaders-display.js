@@ -1,6 +1,7 @@
 // fluid-shaders-display.js — GLSL ES 3.00 display, shutter, flow-blur, and spark/speck shaders for fluid-gl.js.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
+import { SRGB_GLSL } from './gl-utils.js';
 import {
   GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
@@ -745,6 +746,17 @@ uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;`;
 
+export const LIN_MIP_UNIFORMS_GLSL = `uniform sampler2D uLinMip;
+uniform float uHasLinMip;
+uniform float uLinMipShift;
+`;
+export const LIN_MIP_OPTICAL_GLSL = LIN_MIP_UNIFORMS_GLSL + `
+vec3 linMipOpticalLin(vec4 m, vec3 groundShaded) {
+  vec3 gLin = srgbToLin(clamp(groundShaded, 0.0, 1.0));
+  return clamp(gLin * (1.0 - clamp(m.a, 0.0, 1.0)) + m.rgb, 0.0, 1.0);
+}
+`;
+export const LIN_MIP_HELPER_GLSL = SRGB_GLSL + LIN_MIP_OPTICAL_GLSL;
 const DISPLAY_H_HEADER_GLSL = GLSL_HDR + WALL_UBO_GLSL + `
 uniform sampler2D uDye;
 ` + H_SCREEN_UNIFORMS_GLSL + `
@@ -807,6 +819,22 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
     gHypSparkCount += 1.0;
   }
   float lodTap = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvTap, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && uColorSym == 0 && uHasFunnel == 0 && lodTap > 1.2) {
+    float topLod = log2(max(2.0, float(uDyeRes)));
+    float topLinLod = max(2.0, topLod - uLinMipShift);
+    vec4 m = textureLod(uLinMip, clamp(uvTap, vec2(0.002), vec2(0.998)), max(0.0, lodTap - uLinMipShift));
+    if (lodTap > topLod - 3.2) {
+      vec4 infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
+      m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lodTap));
+    }
+    float ma = clamp(m.a, 0.0, 1.0);
+    if (ma <= 1e-4) return vec4(0.0);
+    vec3 mSrgb = linToSrgb(clamp(m.rgb / ma, 0.0, 1.0));
+    vec4 mDye = vec4(mSrgb * ma, ma);
+    if (lodTap >= 2.6 || uFilter == 1) return mDye;
+    vec4 bDye = sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, 0.0, 0.0);
+    return mix(bDye, mDye, smoothstep(1.2, 2.6, lodTap));
+  }
   return sampleDyeTapLod(uDye, uvTap, float(uDyeRes), uFilter, lodTap, uUseMip);
 }`;
 
@@ -827,9 +855,60 @@ const rimSetupH = (opaque = false, needSoft = true) => `
   float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? abs(pos.y - uCenter.y) - (uUhp.x - uCenter.y) : (length(pos - uCenter) - uRpx);
   float rimCov = ${opaque ? 'uOpaqueRim > 0.5 ? (distRim < 2.0 / max(1.0, uDpr) ? 1.0 : 0.0) : ' : ''}clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (rimCov <= 0.002) discard;${needSoft ? `
-  float rimSoft = ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);` : ''}`;
+  float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);` : ''}`;
 
-const DISPLAY_H_COMMON_GLSL = HYP_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + TAP_PHASE_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
+const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
+vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim, float rimCov, float cuspShare, int colorSym, int isOpaqueRim) {
+  if (uOverlay > 0.5 || uHasFunnel != 0) return shaded;
+  float topLod = log2(max(2.0, float(uDyeRes)));
+  bool isDiscRim = uChart == 0 || uChart == 2;
+  vec3 groundShaded = ${fluidGroundGLSL('uDark')};
+  vec3 gLin = srgbToLin(clamp(groundShaded, 0.0, 1.0));
+  vec3 colLin = srgbToLin(clamp(shaded.rgb / max(1e-4, rimCov), 0.0, 1.0));
+  vec4 infMean = vec4(0.0);
+  bool haveInf = false;
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && colorSym == 0) {
+    float topLinLod = max(2.0, topLod - uLinMipShift);
+    infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
+    haveInf = true;
+    if (lod > 1.2 && (1.0 - cuspShare) > 0.01) {
+      vec4 m = textureLod(uLinMip, clamp(uvDom, vec2(0.002), vec2(0.998)), max(0.0, lod - uLinMipShift));
+      if (lod > topLod - 3.2) m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lod));
+      vec3 mipLin = linMipOpticalLin(m, groundShaded);
+      float lodW = smoothstep(1.2, 2.6, lod) * (1.0 - cuspShare * (1.0 - smoothstep(topLod - 2.5, topLod - 0.5, lod)));
+      colLin = mix(colLin, mipLin, lodW);
+    }
+  } else if (isDiscRim && uUseMip > 0.5) {
+    vec4 dm = sampleDomainInteriorMean(uDye, max(2.0, topLod - 2.5));
+    float da = clamp(dm.a, 0.0, 1.0);
+    if (da > 1e-4) {
+      vec3 dInk = clamp(dm.rgb / da, 0.0, 1.0);
+      if (colorSym != 0) dInk = vec3(dot(dInk, vec3(0.3333333)));
+      vec3 shadedInk = uDark > 0.5
+        ? dInk * (1.0 + 0.18 * smoothstep(0.15, 0.75, dot(dInk, vec3(0.299, 0.587, 0.114))))
+        : pow(dInk, vec3(1.18)) * 0.90;
+      infMean = vec4(da * srgbToLin(clamp(shadedInk, 0.0, 1.0)), da);
+    }
+    haveInf = true;
+  }
+  if (isDiscRim && haveInf && isOpaqueRim == 0 && distRim > -3.0) {
+    float infA = clamp(infMean.a, 0.0, 1.0);
+    float hasInf = smoothstep(0.004, 0.06, infA);
+    if (hasInf > 0.0) {
+      vec3 infLin = clamp(gLin * (1.0 - infA) + infMean.rgb, 0.0, 1.0);
+      vec3 pureInkLin = clamp(infMean.rgb / max(1e-4, infA), 0.0, 1.0);
+      vec3 rimLin = uDark > 0.5
+        ? clamp(infLin * 1.45 + 0.18 * pureInkLin + 0.012, 0.0, 1.0)
+        : mix(infLin, pureInkLin, 0.55);
+      float rimBand = smoothstep(-2.6, -0.5, distRim);
+      colLin = mix(colLin, rimLin, 0.88 * rimBand * hasInf);
+    }
+  }
+  return vec4(linToSrgb(clamp(colLin, 0.0, 1.0)) * rimCov, rimCov);
+}
+`;
+
+const DISPLAY_H_COMMON_GLSL = HYP_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + TAP_PHASE_GLSL + HYP_RIM_FINISH_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
 
 const makeDisplayHRestGlsl = (linearOut = false) => `
     ivec3 permRest = ivec3(uColorPerm0 + 0.5);
@@ -847,7 +926,9 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
       if (symHorizon > 0.0) dye.rgb = mix(dye.rgb, vec3(dot(dye.rgb, vec3(0.3333333))), symHorizon);
     }
     float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
-    o = ${linearOut ? 'maybeLinearOut(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uDstLinear)' : 'shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod)'};
+    float cuspShare = gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
+    vec4 outShaded = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uvDom, lod, distRim, rimCov, cuspShare, uColorSym, 0);
+    o = ${linearOut ? 'maybeLinearOut(outShaded, uDstLinear)' : 'outShaded'};
     return;`;
 
 const hypFoldTapGLSL = (qVar, permVar) => `      for (int step = 0; step < 48; step++) {
@@ -926,7 +1007,7 @@ void main() {` + rimSetupH(false, true) + `
   }
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
   float shutLod = uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0;
-  o = shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod);
+  o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, 0);
 }`;
 
 export const DISPLAY_H_FAST_FS = DISPLAY_H_HEADER_GLSL + `
@@ -1045,7 +1126,7 @@ void main() {` + rimSetupH(true, true) + `
   }
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
   float shutLod = uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0;
-  o = maybeLinearOut(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), uDstLinear);
+  o = maybeLinearOut(applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, uOpaqueRim > 0.5 ? 1 : 0), uDstLinear);
 }`;
 
 // Keep the radius decision outside the hot pan loop. Both paths use the
@@ -1275,7 +1356,7 @@ uniform float uSimTime;
 uniform float uUseMip;
 ` + CUSP_DISPLAY_UNIFORMS_GLSL + HYP_CHILD_UNIFORMS_GLSL + `
 out vec4 o;
-` + SCREEN_TO_QPIC_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + `
+` + SCREEN_TO_QPIC_GLSL + SHADE_FLUID_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + HYP_RIM_FINISH_GLSL + `
 void main() {` + rimSetupH(false, true) + `
   vec4 uvRec = texelFetch(uDisplayUv, ivec2(gl_FragCoord.xy), 0);
   float mag = uFilter == 0 ? viewMagFromUv(uvRec.xy, float(uDyeRes)) : 0.0;
@@ -1308,7 +1389,8 @@ void main() {` + rimSetupH(false, true) + `
   gHypSparkUv = uvRec.xy;
   dye = applyHypChild(dye, pos, mag);
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
-  o = shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod);
+  float cuspShare = gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
+  o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uvRec.xy, lod, distRim, rimCov, cuspShare, 0, 0);
 }`;
 
 // The Euclidean charts' picture is drawn by two shaders, DISPLAY_E_FS below and the charts' shutter
@@ -1362,8 +1444,8 @@ bool zoomTap(vec3 screen, int j, inout float t, out vec3 q, out float scale) {
   return true;
 }
 float riemannLod(float tpp) {
-  // Let the sampler reach its last level (the mean of one dye period).
-  return tpp > 1.28 ? log2(tpp) * smoothstep(1.28, 2.38, tpp) : 0.0;
+  // Offset slightly so filaments stay crisp toward the pole while entering linear-light mips without a dark sRGB gap.
+  return tpp > 1.4 ? max(0.0, log2(tpp) - 0.25) * smoothstep(1.4, 2.6, tpp) : 0.0;
 }
 vec2 screenPosE() { return vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y); }
 vec2 xmOf(vec4 r0, vec4 r1, vec2 wp) { return vec2(r0.x * wp.x + r0.y * wp.y + r0.z, r1.x * wp.x + r1.y * wp.y + r1.z); }
@@ -1472,7 +1554,7 @@ uniform mat3 uRiemannTPrev;
 uniform float uUseMip;
 uniform float uDstLinear;
 out vec4 o;
-` + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + E_CHART_SCREEN_GLSL + `
+` + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + E_CHART_SCREEN_GLSL + LIN_MIP_HELPER_GLSL + `
 vec4 sampleDyeChild(sampler2D tex, vec2 uv, float res, int filt, float mag) {
   float eps = 0.5 / max(1.0, res);
   vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
@@ -1579,10 +1661,46 @@ void main() {
       : float(uDyeRes) * invScalePx * min(length(uInv.xy), length(uInv.zw));
     float magC = (taps <= 1 && uFilter == 0) ? 1.0 - smoothstep(0.22, 0.95, tppC) : 0.0;
     float pptC = (taps <= 1 && (uFilter == 0 || uUseMip > 0.5)) ? (1.0 / max(0.02, tppC)) : 0.0;
+    bool useLinMipE = uEuclidChart == 2 && uFrieze == 0 && uRosette.x <= 0.0 && uHasLinMip > 0.5 && uUseMip > 0.5 && uOverlay <= 0.5;
+    if (taps <= 1 && useLinMipE) {
+      float lodC = riemannLod(tppC);
+      if (lodC > 0.4) {
+        vec2 uvRawC = vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y);
+        vec2 uvMipC = fract(uvRawC);
+        float sfMip = 1.0;
+        vec2 baseUvMip = uSkipSymFold != 0 ? uvMipC : foldSymEWithSeam(uvMipC, 0, sfMip);
+        vec4 mLin = textureLod(uLinMip, baseUvMip, max(0.0, lodC - uLinMipShift));
+        float mipW = smoothstep(0.4, 1.4, lodC);
+        if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
+          vec2 cUvC = (xm - uChildRect.xy) * uChildRect.z;
+          if (cUvC.x > 0.004 && cUvC.x < 0.996 && cUvC.y > 0.004 && cUvC.y < 0.996) {
+            float edgeC = smoothstep(0.004, 0.075, min(min(cUvC.x, 1.0 - cUvC.x), min(cUvC.y, 1.0 - cUvC.y)));
+            mipW *= (1.0 - edgeC * uChildRect.w);
+          }
+        }
+        vec3 groundS = ${fluidGroundGLSL()} * globeShade;
+        vec3 mipLin = linMipOpticalLin(mLin, groundS);
+        if (mipW >= 0.999) {
+          vec3 col = mix(groundS, linToSrgb(mipLin), rimSoft);
+          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
+          return;
+        }
+        if (mipW > 0.0) {
+          dye = evalDyeAtXm(xm, 0, uFilter, magC, pptC, uSimTime, true);
+          vec4 baseOut = shadeFluid(dye, uDark, rimCov, rimSoft, globeShade, specMask, magC);
+          vec3 baseLin = srgbToLin(clamp(baseOut.rgb / max(1e-4, rimCov), 0.0, 1.0));
+          vec3 col = mix(groundS, linToSrgb(mix(baseLin, mipLin, mipW)), rimSoft);
+          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
+          return;
+        }
+      }
+    }
     if (taps > 1) {
       if (uEuclidChart == 2) {
         vec3 qPrev = uRiemannTPrev * pScreen;
         int used = 0;
+        vec3 lightAcc = vec3(0.0);
+        vec3 groundS = ${fluidGroundGLSL()} * globeShade;
         for (int j = 0; j < 8; j++) {
           if (j >= taps) break;
           float tFrac = uOpen * (float(j) + ph) / float(taps);
@@ -1595,10 +1713,29 @@ void main() {
           vec2 wpJ = uEuclidParam.x * riemannPlane(qJ, denomJ);
           float pptJ = uUseMip > 0.5 ? denomJ / scaleJ : 0.0;
           vec2 xmJ = mix(xmOf(uVi0, uVi1, wpJ), xmOf(uVi0p, uVi1p, wpJ), tFrac);
-          dye += evalDyeAtXm(xmJ, uFrieze, uFilter, 0.0, pptJ, 0.0, true);
+          vec4 dJ = evalDyeAtXm(xmJ, uFrieze, uFilter, 0.0, pptJ, 0.0, true);
+          dye += dJ;
+          if (useLinMipE) {
+            float lodJ = riemannLod(scaleJ / denomJ);
+            vec3 tapLin = srgbToLin(clamp(shadeFluid(dJ, uDark, 1.0, 1.0, globeShade, 0.0, 0.0).rgb, 0.0, 1.0));
+            if (lodJ > 0.4) {
+              vec2 uvRawJ = fract(vec2(uInv.x * xmJ.x + uInv.y * xmJ.y, uInv.z * xmJ.x + uInv.w * xmJ.y));
+              float sfJ = 1.0;
+              vec2 bUvJ = uSkipSymFold != 0 ? uvRawJ : foldSymEWithSeam(uvRawJ, 0, sfJ);
+              vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, lodJ - uLinMipShift));
+              float wJ = smoothstep(0.4, 1.4, lodJ);
+              tapLin = mix(tapLin, linMipOpticalLin(mJ, groundS), wJ);
+            }
+            lightAcc += tapLin;
+          }
           used++;
         }
         taps = max(1, used);
+        if (useLinMipE) {
+          vec3 col = mix(groundS, linToSrgb(lightAcc / float(taps)), rimSoft);
+          o = maybeLinearOut(vec4(col * rimCov, rimCov), uDstLinear);
+          return;
+        }
       } else {
         vec2 xp = xmOf(uVi0p, uVi1p, wp);
         for (int j = 0; j < 8; j++) {

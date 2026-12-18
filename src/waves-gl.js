@@ -24,7 +24,7 @@ import { BAND_ID } from './chart.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3 } from './gl-math.js';
-import { GLSL_HEAD, QUAD_VS, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer, createTex2D } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer, createTex2D } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
@@ -221,13 +221,14 @@ int worstWall(vec3 q) {
     'x.x * C.x + x.y * C.y - x.z * C.z',
     'x.x * D.x + x.y * D.y - x.z * D.z',
     'sinh(d)',
-  ) + `
+  ) + SRGB_GLSL + `
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? abs(pos.y - uCenter.y) - (uUhp.x - uCenter.y) : (length(pos - uCenter) - uRpx);
   float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (cov <= 0.002) discard;
-  float soft = smoothstep(0.0, 2.0, -distRim * uDpr);
+  bool isDiscRim = uChart == 0 || uChart == 2;
+  float soft = isDiscRim ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
   // (the plane's measure of one pixel here: each chart's own)
   float upp;
   if (uChart == 1) {
@@ -247,7 +248,42 @@ void main() {
     if (best < 0) break;
     q = overWall(q, best);
   }
-  o = water(rings(q, upp), cov, soft, 1.0);
+  vec4 outCol = water(rings(q, upp), cov, soft, 1.0);
+  if (isDiscRim && (upp * uRing.x > 0.25 || distRim > -3.2)) {
+    float rIn = min(0.85, 0.65 * sqrt(max(0.0, uInradiusCosh * uInradiusCosh - 1.0)));
+    float meanUpp = max(upp, 0.5 * uRing.x);
+    vec3 infLin = vec3(0.0);
+    vec3 inkAccLin = vec3(0.0);
+    float infA = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float ang = float(i) * 2.39996323;
+      float rad = rIn * sqrt((float(i) + 0.5) * 0.125);
+      vec3 qs = vec3(rad * cos(ang), rad * sin(ang), sqrt(1.0 + rad * rad));
+      vec4 rS = rings(qs, meanUpp);
+      vec4 wS = water(rS, 1.0, 1.0, 1.0);
+      infLin += srgbToLin(wS.rgb);
+      float aS = clamp(uLook.z * rS.a, 0.0, 1.0);
+      infA += aS;
+      if (rS.a > 1e-4) inkAccLin += aS * srgbToLin(clamp(rS.rgb / rS.a, 0.0, 1.0));
+    }
+    infLin *= 0.125;
+    infA *= 0.125;
+    inkAccLin *= 0.125;
+    vec3 colLin = srgbToLin(clamp(outCol.rgb / max(1e-4, cov), 0.0, 1.0));
+    float mergeW = smoothstep(0.25, 1.0, upp * uRing.x);
+    colLin = mix(colLin, infLin, mergeW);
+    float hasInf = smoothstep(0.004, 0.06, infA);
+    if (hasInf > 0.0 && distRim > -3.0) {
+      vec3 pureInkLin = clamp(inkAccLin / max(1e-4, infA), 0.0, 1.0);
+      vec3 rimLin = uDark > 0.5
+        ? clamp(infLin * 1.45 + 0.18 * pureInkLin + 0.012, 0.0, 1.0)
+        : mix(infLin, pureInkLin, 0.55);
+      float rimBand = smoothstep(-2.6, -0.5, distRim);
+      colLin = mix(colLin, rimLin, 0.88 * rimBand * hasInf);
+    }
+    outCol = vec4(linToSrgb(clamp(colLin, 0.0, 1.0)) * cov, cov);
+  }
+  o = outCol;
 }`;
 
 const FS_E = HEAD + `

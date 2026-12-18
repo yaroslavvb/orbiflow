@@ -9,7 +9,7 @@ import { defineFlag, flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toDisc as hypToDisc, det as hypDet } from './hyp.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, fluidDarkMode, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
-import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL } from './fluid-shaders-display.js';
+import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
 import { SRGB_GLSL, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, deleteFbo } from './gl-utils.js';
 import {
   CHILD_PPT_THRESHOLD,
@@ -157,7 +157,7 @@ vec4 evalTapEShut(vec2 xmPos, int frieze, float lod) {
   vec4 tc = sampleDyeBilinear(uDye, baseUv, float(uDyeRes), frieze, lod);
   return uChildRect.w > 0.001 ? applyChildDyeE(tc, xmPos, 0.0) : tc;
 }
-` + E_CHART_SCREEN_GLSL + inkBaseGLSL('euclidInkBase') + inkOverGLSL('shadeEuclidInkOver', true);
+` + E_CHART_SCREEN_GLSL + LIN_MIP_OPTICAL_GLSL + inkBaseGLSL('euclidInkBase') + inkOverGLSL('shadeEuclidInkOver', true);
 const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
   float rimCov = 1.0, rimSoft = 1.0, globeShade = 1.0, specMask = 1.0, localScale = max(1.0, uScaleE), infFade = 1.0;
   vec2 pos = screenPosE();
@@ -178,6 +178,7 @@ const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
     bool useSlerp = dQ < 0.9999;
     float om = useSlerp ? acos(dQ) : 0.0;
     float invS = useSlerp ? inversesqrt(max(1e-7, 1.0 - dQ * dQ)) : 1.0;
+    bool useLinMipS = uHasLinMip > 0.5 && uUseMip > 0.5 && uFrieze == 0 && uRosette.x <= 0.0 && uOverlay <= 0.5;
     for (int j = 0; j < 72; j++) {
       if (j >= taps) break;
       float part = (float(j) + ph) / float(taps), wJ = softLight(part), tFrac = uOpen * part;
@@ -198,7 +199,25 @@ const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
       float fadeJ = uFrieze != 0 ? smoothstep(pxFadeF, -0.5 * pxFadeF, abs(xmJ.y) - uStripHalf) : 1.0;
       vec4 dJ = evalTapEShut(xmJ, uFrieze, lodJ) * fadeJ;
       dye += wJ * dJ;
-      if (lit) light += wJ * srgbToLin(clamp(euclidInkBase(dJ, groundS), vec3(0.0), vec3(1.0)));
+      if (lit) {
+        vec3 tapLin = srgbToLin(clamp(euclidInkBase(dJ, groundS), vec3(0.0), vec3(1.0)));
+        if (useLinMipS && lodJ > 0.0) {
+          vec2 uvRawJ = fract(vec2(uInv.x * xmJ.x + uInv.y * xmJ.y, uInv.z * xmJ.x + uInv.w * xmJ.y));
+          float sfJ = 1.0;
+          vec2 bUvJ = uSkipSymFold != 0 ? uvRawJ : foldSymEWithSeam(uvRawJ, 0, sfJ);
+          vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, lodJ - uLinMipShift));
+          float mipWJ = smoothstep(0.4, 1.4, lodJ);
+          if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
+            vec2 cUvJ = (xmJ - uChildRect.xy) * uChildRect.z;
+            if (cUvJ.x > 0.004 && cUvJ.x < 0.996 && cUvJ.y > 0.004 && cUvJ.y < 0.996) {
+              float edgeJ = smoothstep(0.004, 0.075, min(min(cUvJ.x, 1.0 - cUvJ.x), min(cUvJ.y, 1.0 - cUvJ.y)));
+              mipWJ *= (1.0 - edgeJ * uChildRect.w);
+            }
+          }
+          tapLin = mix(tapLin, linMipOpticalLin(mJ, groundS), mipWJ);
+        }
+        light += wJ * tapLin;
+      }
     }
   } else {
     vec2 xp = xmOf(uVi0p, uVi1p, wp);
@@ -255,7 +274,23 @@ vec4 sheetLight(vec3 s, float zPix) {
   }
   vec4 d = evalTapEShut(xm, uFrieze, lod) * fade;
   vec3 ground = ${fluidGroundGLSL()};
-  return vec4(srgbToLin(clamp(euclidInkBase(d, ground), vec3(0.0), vec3(1.0))), clamp(d.a, 0.0, 1.0));
+  vec3 linCol = srgbToLin(clamp(euclidInkBase(d, ground), vec3(0.0), vec3(1.0)));
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && lod > 0.4 && uFrieze == 0 && uRosette.x <= 0.0 && uOverlay <= 0.5) {
+    vec2 uvRawS = fract(vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y));
+    float sfS = 1.0;
+    vec2 bUvS = uSkipSymFold != 0 ? uvRawS : foldSymEWithSeam(uvRawS, 0, sfS);
+    vec4 mS = textureLod(uLinMip, bUvS, max(0.0, lod - uLinMipShift));
+    float mipWS = smoothstep(0.4, 1.4, lod);
+    if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
+      vec2 cUvS = (xm - uChildRect.xy) * uChildRect.z;
+      if (cUvS.x > 0.004 && cUvS.x < 0.996 && cUvS.y > 0.004 && cUvS.y < 0.996) {
+        float edgeS = smoothstep(0.004, 0.075, min(min(cUvS.x, 1.0 - cUvS.x), min(cUvS.y, 1.0 - cUvS.y)));
+        mipWS *= (1.0 - edgeS * uChildRect.w);
+      }
+    }
+    linCol = mix(linCol, linMipOpticalLin(mS, ground), mipWS);
+  }
+  return vec4(linCol, clamp(d.a, 0.0, 1.0));
 }
 // The same from the sheet where the sheet holds the point; behind the rim, near it, or past the sheet's side it is
 // painted here.
@@ -705,6 +740,99 @@ function setMipFilter(gl, fboObj, enable, dirty = true) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, enable ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   if (enable && dirty) gl.generateMipmap(gl.TEXTURE_2D);
   return true;
+}
+
+const LIN_MIP_RES = 512;
+const LIN_MIP_FS = GLSL_HDR + `
+uniform sampler2D uSrc;
+uniform float uDarkMode;
+uniform float uSubStep;
+out vec4 o;
+` + SRGB_GLSL + `
+void main() {
+  vec2 cellCenter = gl_FragCoord.xy / ${LIN_MIP_RES}.0;
+  vec4 acc = vec4(0.0);
+  for (int iy = 0; iy < 2; iy++) {
+    for (int ix = 0; ix < 2; ix++) {
+      vec2 uv = cellCenter + (vec2(float(ix), float(iy)) - 0.5) * uSubStep;
+      vec4 c = clamp(textureLod(uSrc, uv, 0.0), vec4(0.0), vec4(1.0));
+      float a = c.a;
+      if (a > 1e-4) {
+        vec3 ink = clamp(c.rgb / a, 0.0, 1.0);
+        vec3 shaded;
+        if (uDarkMode > 0.5) {
+          float lum = dot(ink, vec3(0.299, 0.587, 0.114));
+          shaded = ink * (1.0 + 0.18 * smoothstep(0.15, 0.75, lum));
+        } else {
+          shaded = pow(ink, vec3(1.18)) * 0.90;
+        }
+        acc += vec4(a * srgbToLin(clamp(shaded, 0.0, 1.0)), a);
+      }
+    }
+  }
+  o = acc * 0.25;
+}`;
+const linMipCache = new WeakMap();
+function prepareLinMip(ctx, srcObj, darkMode, wrapMode, restoreFbo, wPx, hPx) {
+  const gl = ctx.gl;
+  if (!gl || !srcObj?.tex || !gl.LINEAR_MIPMAP_LINEAR || typeof gl.generateMipmap !== 'function') return null;
+  let item = linMipCache.get(gl);
+  if (item === null) return null;
+  try {
+    if (!item) {
+      const ready = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
+      item = { stage: stageProgramSpec(gl, [DISPLAY_VS, LIN_MIP_FS, false]), ready, prog: null, fbo: null, wrap: -1 };
+      linMipCache.set(gl, item);
+      if (item.ready != null && !gl.getProgramParameter(item.stage.prog, item.ready)) return null;
+    }
+    if (!item.prog) {
+      if (item.ready != null && !gl.getProgramParameter(item.stage.prog, item.ready)) return null;
+      item.prog = finalizeStagedProgram(gl, item.stage);
+      item.stage = null;
+    }
+    if (!item.fbo) {
+      const isFloat = !!ctx.simIsFloat;
+      item.fbo = ctx.createFbo(
+        LIN_MIP_RES, LIN_MIP_RES,
+        isFloat ? gl.RGBA16F : gl.RGBA8, gl.RGBA, isFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+        gl.LINEAR, wrapMode
+      );
+      item.wrap = wrapMode;
+    } else if (item.wrap !== wrapMode) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, item.fbo.tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapMode);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapMode);
+      item.wrap = wrapMode;
+    }
+    ctx.setPassState();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, item.fbo.fbo);
+    ctx.syncViewport(LIN_MIP_RES, LIN_MIP_RES);
+    gl.useProgram(item.prog.prog);
+    gl.uniform1i(item.prog.u.uSrc, srcObj.attach(0));
+    gl.uniform1f(item.prog.u.uDarkMode, darkMode);
+    if (item.prog.u.uSubStep != null) {
+      const srcW = srcObj.w || LIN_MIP_RES;
+      gl.uniform1f(item.prog.u.uSubStep, srcW > LIN_MIP_RES ? (1.0 / srcW) : 0.0);
+    }
+    gl.bindVertexArray(ctx.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    setMipFilter(gl, item.fbo, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);
+    ctx.syncViewport(wPx, hPx);
+    return item.fbo;
+  } catch {
+    if (item?.stage) cleanupStagedPrograms(gl, [item.stage]);
+    linMipCache.set(gl, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, restoreFbo);
+    ctx.syncViewport(wPx, hPx);
+    return null;
+  }
+}
+function bindLinMipUniforms(gl, u, linMipObj, dyeRes, unit) {
+  if (u.uHasLinMip != null) gl.uniform1f(u.uHasLinMip, linMipObj ? 1.0 : 0.0);
+  if (u.uLinMip != null) gl.uniform1i(u.uLinMip, linMipObj ? linMipObj.attach(unit) : 0);
+  if (u.uLinMipShift != null) gl.uniform1f(u.uLinMipShift, linMipObj ? Math.max(0, Math.log2(Math.max(1, dyeRes) / LIN_MIP_RES)) : 0.0);
 }
 
 const bloomFastS = { tierR: 0, mAlphaR: 0, childActive: false, shut: false, wPx: 0, hPx: 0 };
@@ -1606,16 +1734,21 @@ export function renderEuclideanBranch(ctx, frame, out) {
   // The zoom patch only covers a finite part of the plane. At infinity
   // even the lean pass needs the parent tile's coarsest mip levels.
   const poleMip = euclidChartId === 2 && subtypeE === 'wallpaper' &&
-    (Ge.riemannView[8] <= 0 || (shut && before?.riemannView?.[8] <= 0));
+    (Ge.riemannView[8] < 0.75 || (shut && before?.riemannView?.[8] < 0.75));
   const canMipE = euclidChartId === 2 && (poleMip || (!zoomChildOn && frame.tierR < 2)) &&
     shownDyeObjE?.tex && typeof gl.generateMipmap === 'function' && gl.LINEAR_MIPMAP_LINEAR;
-  const didMipE = canMipE && setMipFilter(gl, shownDyeObjE, true);
+  const linMipObjE = canMipE && !frame.overlay && subtypeE === 'wallpaper'
+    ? prepareLinMip(ctx, shownDyeObjE, fluidDarkMode(dark, frame.args?.jets), gl.REPEAT, mainOutFbo, wPx, hPx)
+    : null;
+  const mipTargetE = linMipObjE || shownDyeObjE;
+  const didMipE = canMipE && (linMipObjE ? true : setMipFilter(gl, shownDyeObjE, true));
 
   const bindDisplayE = (tapsVal, openVal, turnArg, dstLin = false) => {
     gl.useProgram(displayEP.prog);
     setMeshUniforms(gl, displayEP.u, cx, cy, W, H, 0, 0, H);
     bindEuclidChartUniforms(ctx, frame, displayEP.u);
     gl.uniform1i(displayEP.u.uDye, shownDyeObjE.attach(0));
+    bindLinMipUniforms(gl, displayEP.u, linMipObjE, DYE_RES, 4);
     ctx.setDomainModeUniforms(displayEP.u, skipSymFold);
     gl.uniform1i(displayEP.u.uDyeRes, DYE_RES);
     gl.uniform2f(displayEP.u.uInvPxScale, invPxX, invPxY);
@@ -1863,6 +1996,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
           bindEuclidChartUniforms(ctx, frame, su);
           if (su.uDpr != null && outW !== wPx) gl.uniform1f(su.uDpr, curDpr * (outW / wPx));
           if (su.uDye != null) gl.uniform1i(su.uDye, shownDyeObjE.attach(0));
+          bindLinMipUniforms(gl, su, linMipObjE, DYE_RES, 4);
           ctx.setDomainModeUniforms(su, skipSymFold);
           if (su.uDyeRes != null) gl.uniform1i(su.uDyeRes, DYE_RES);
           if (su.uInvPxScale != null) gl.uniform2f(su.uInvPxScale, W / outW, H / outH);
@@ -2040,7 +2174,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
       }
     }
   } finally {
-    if (didMipE) setMipFilter(gl, shownDyeObjE, false);
+    if (didMipE) setMipFilter(gl, mipTargetE, false);
   }
   setFidelityOut(out, fidelityGridE, parentGridE, eChildActive, eChildActive ? zoomGL.rect().span : 0, W, H);
 }
@@ -2318,10 +2452,11 @@ function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, meshR, mes
   return hypUvScratch;
 }
 
-function bindCommonDisplayHUniforms(ctx, frame, u, shownDyeFbo, meshMode, meshR, meshYMax, outW, outH, dprScale, filterVal, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay) {
+function bindCommonDisplayHUniforms(ctx, frame, u, shownDyeFbo, meshMode, meshR, meshYMax, outW, outH, dprScale, filterVal, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay, linMipObj = null) {
   const gl = ctx.gl;
   bindHypScreenUniforms(ctx, frame, u, meshMode, meshR, meshYMax, outW, outH, dprScale);
   gl.uniform1i(u.uDye, shownDyeFbo.attach(0));
+  bindLinMipUniforms(gl, u, linMipObj, ctx.DYE_RES, 8);
   gl.uniform1f(u.uDark, fluidDarkMode(frame.dark, frame.args?.jets));
   if (u.uOverlay != null) gl.uniform1f(u.uOverlay, frame.overlay ? 1.0 : 0.0);
   gl.uniform1i(u.uDyeRes, ctx.DYE_RES);
@@ -2338,11 +2473,11 @@ function bindCommonDisplayHUniforms(ctx, frame, u, shownDyeFbo, meshMode, meshR,
 function drawDisplayHPass(
   ctx, frame, dispH, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
   hasCusps, showCusps, hypChildOn, useMip, outW, outH, nTaps, shutOpen, turnVal,
-  mAlphaR, activePlay, opaqueRim, dstLinear, prevM, flowX
+  mAlphaR, activePlay, opaqueRim, dstLinear, prevM, flowX, linMipObj = null
 ) {
   const gl = ctx.gl, u = dispH.u;
   gl.useProgram(dispH.prog);
-  bindCommonDisplayHUniforms(ctx, frame, u, ctx.shownDye(), meshMode, meshR, meshYMax, outW, outH, outW / Math.max(1, frame.wPx), frame.shutFilter, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay);
+  bindCommonDisplayHUniforms(ctx, frame, u, ctx.shownDye(), meshMode, meshR, meshYMax, outW, outH, outW / Math.max(1, frame.wPx), frame.shutFilter, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay, linMipObj);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
   frame.uhpPeriod = uhpPeriodPx(ctx.currentDomain, M, frame.G, nTaps > 1 ? prevM : null);
   gl.uniform1f(u.uUhpPeriod, frame.uhpPeriod);
@@ -2409,7 +2544,7 @@ const flowPassesOut = { n0: 1, n1: 0, n2: 0, passes: 2 };
 const bandReads = new Float32Array(8);
 function renderHyperbolicShutterComposite(
   ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
-  mainOutFbo, hasCusps, showCusps, hypChildOn, useMip = false
+  mainOutFbo, hasCusps, showCusps, hypChildOn, useMip = false, linMipObj = null
 ) {
   const {
     W, H, wPx, hPx, cx, cy, Rpx, curDpr, G, before, tierR,
@@ -2467,7 +2602,7 @@ function renderHyperbolicShutterComposite(
     drawDisplayHPass(
       ctx, frame, ctx.displayHFastP, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
       hasCusps, showCusps, hypChildOn, useMip, shutW, shutH, 0, 0.0, 0.0, 0, false,
-      1.0, shutTmpSrgb ? 1.0 : 0.0, null, null
+      1.0, shutTmpSrgb ? 1.0 : 0.0, null, null, linMipObj
     );
 
     // 2. Follow the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
@@ -2589,7 +2724,7 @@ function renderHyperbolicShutterComposite(
       ctx, frame, useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(),
       M, wallCount, meshMode, meshR, meshYMax, drawVerts,
       hasCusps, showCusps, hypChildOn, useMip, wPx, hPx, nTaps, stepOpen, turnVal, mAlphaR, !!frame.playing,
-      0.0, 0.0, shut ? before.M : null, flowX
+      0.0, 0.0, shut ? before.M : null, flowX, linMipObj
     );
   }
 }
@@ -2668,7 +2803,12 @@ export function renderHyperbolicBranch(ctx, frame, out) {
     // half-plane horizon still need the parent pyramid, especially when
     // the shutter's active resolution falls during a fast touch.
     const canMip = !!(gl.LINEAR_MIPMAP_LINEAR && typeof gl.generateMipmap === 'function');
-    const didMip = canMip && setMipFilter(gl, shownDyeFbo, true);
+    const hasColorSymH = !!(currentDomain && currentDomain.colorSym);
+    const linMipObjH = canMip && !frame.overlay && !hasColorSymH && !currentDomain.hasFunnel
+      ? prepareLinMip(ctx, shownDyeFbo, fluidDarkMode(dark, frame.args?.jets), gl.CLAMP_TO_EDGE, mainOutFbo, wPx, hPx)
+      : null;
+    const mipTargetH = linMipObjH || shownDyeFbo;
+    const didMip = canMip && (linMipObjH ? true : setMipFilter(gl, shownDyeFbo, true));
     const cuspMip = didMip && showCusps;
     try {
       if (cuspMip) ctx.cuspGL.displayMip(setMipFilter, true);
@@ -2676,19 +2816,19 @@ export function renderHyperbolicBranch(ctx, frame, out) {
         frame.uhpPeriod = uvCache.uhpPeriod;
         const displayCachedHP = ctx.displayCachedHP;
         gl.useProgram(displayCachedHP.prog);
-        bindCommonDisplayHUniforms(ctx, frame, displayCachedHP.u, shownDyeFbo, meshMode, meshR, meshYMax, wPx, hPx, 1, useBilinear, didMip, hasCusps && needCuspUv, needCuspUv, hypChildOn, 0, 0, false);
+        bindCommonDisplayHUniforms(ctx, frame, displayCachedHP.u, shownDyeFbo, meshMode, meshR, meshYMax, wPx, hPx, 1, useBilinear, didMip, hasCusps && needCuspUv, needCuspUv, hypChildOn, 0, 0, false, linMipObjH);
         gl.uniform1i(displayCachedHP.u.uDisplayUv, uvCache.fbo.attach(5));
         gl.bindVertexArray(ctx.emptyVao);
         gl.drawArrays(gl.TRIANGLES, 0, drawVerts);
       } else {
         renderHyperbolicShutterComposite(
           ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts,
-          mainOutFbo, hasCusps, showCusps, hypChildOn, didMip,
+          mainOutFbo, hasCusps, showCusps, hypChildOn, didMip, linMipObjH,
         );
       }
     } finally {
       if (cuspMip) ctx.cuspGL.displayMip(setMipFilter, false);
-      if (didMip) setMipFilter(gl, shownDyeFbo, false);
+      if (didMip) setMipFilter(gl, mipTargetH, false);
     }
   }
 

@@ -5551,3 +5551,152 @@ test('n-1216-095156: clear() + setDomain(preserve=false) avoids duplicate 2D FBO
     env.restore();
   }
 });
+
+test('n-1213-094926: Euclidean wallpaper Riemann pole uses linear-light mip chain across zoomed/tilted boundary poles', () => {
+  const { DISPLAY_E_FS } = FLUID_SHADERS;
+  assert.ok(DISPLAY_E_FS.includes('linMipOpticalLin('), 'DISPLAY_E_FS blends Riemann mip via linear-light optical helper');
+  assert.ok(DISPLAY_E_FS.includes('log2(tpp) - 0.25'), 'riemannLod delays mip blur slightly so jets stay crisp near the pole');
+  assert.ok(DISPLAY_E_FS.includes('uLinMipShift'), 'DISPLAY_E_FS adjusts mip LOD by uLinMipShift');
+  assert.ok(!DISPLAY_E_FS.includes('uHasLinMip') === false, 'DISPLAY_E_FS declares uHasLinMip');
+
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags();
+    const gl = env.gl;
+    gl.scissor = () => {};
+    gl.LINEAR_MIPMAP_LINEAR = gl.LINEAR_MIPMAP_LINEAR || 0x2703;
+    gl.generateMipmap = () => {};
+    const wraps = [];
+    const origTexParam = gl.texParameteri.bind(gl);
+    gl.texParameteri = (target, pname, param) => {
+      if (pname === gl.TEXTURE_WRAP_S || pname === gl.TEXTURE_WRAP_T) wraps.push(param);
+      return origTexParam(target, pname, param);
+    };
+    const locNames = new WeakMap();
+    const uniformVals = new Map();
+    const origGetUni = gl.getUniformLocation.bind(gl);
+    gl.getUniformLocation = (prog, name) => {
+      const loc = origGetUni(prog, name);
+      if (loc && typeof loc === 'object') locNames.set(loc, name);
+      return loc;
+    };
+    const origU1f = gl.uniform1f.bind(gl);
+    gl.uniform1f = (loc, v) => {
+      const n = (loc && locNames.get(loc)) || loc?.name;
+      if (n) uniformVals.set(n, v);
+      return origU1f(loc, v);
+    };
+    const f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+    for (const sig of ['**', '2222', '3*3', 'o']) {
+      const m = makeModel(parseSignature(sig));
+      const dom = buildFluidDomain(m);
+      const picToDom = picToDomMatrix(m, dom);
+      f.setDomain(dom, { preserve: false, burst: false, chart: 'riemann' });
+      f.step(1 / 60);
+
+      // Warm up linMip staged program across two frames, then verify pole and tilted-boundary poles
+      for (const [r8, wantMip, label] of [
+        [-1, 1, 'pole at screen center'],
+        [0.35, 1, 'tilted pole near rim (0 < R[8] < 0.75)'],
+        [1, 0, 'front pole facing screen (R[8] === 1) skips forced poleMip at tier 2'],
+      ]) {
+        const rv = [1, 0, 0, 0, r8, Math.sqrt(Math.max(0, 1 - r8 * r8)), 0, -Math.sqrt(Math.max(0, 1 - r8 * r8)), r8];
+        const view = {
+          W: 800,
+          H: 600,
+          dpr: 2,
+          chart: 'riemann',
+          zoom: 3.0,
+          dark: true,
+          tier: 2,
+          jets: { on: true },
+          picToDom,
+          riemannView: rv,
+        };
+        f.render(view);
+        uniformVals.clear();
+        f.render(view);
+        const uMip = uniformVals.get('uUseMip');
+        const uLin = uniformVals.get('uHasLinMip');
+        assert.equal(uMip, wantMip, `${sig} (${label}): uUseMip === ${wantMip}`);
+        assert.equal(uLin, wantMip, `${sig} (${label}): uHasLinMip === ${wantMip}`);
+      }
+      assert.ok(wraps.includes(gl.REPEAT), `${sig}: linear-light mip FBO uses REPEAT wrapping for wallpaper tiling`);
+    }
+  } finally {
+    resetFlags();
+    env.restore();
+  }
+});
+
+test('n-1217-095522: hyperbolic disc & Klein rim use live optical infinity color in Jets/Fluid and Waves while excluding funnels', async () => {
+  for (const [label, src] of [
+    ['DISPLAY_H_FS', FLUID_SHADERS.DISPLAY_H_FS],
+    ['DISPLAY_H_FAST_FS', FLUID_SHADERS.DISPLAY_H_FAST_FS],
+    ['DISPLAY_CACHED_H_FS', FLUID_SHADERS.DISPLAY_CACHED_H_FS],
+  ]) {
+    assert.ok(src.includes('applyHyperbolicRimAndMip('), `${label}: applies linear-light rim & infinity continuum`);
+    assert.ok(src.includes('(uChart == 0 || uChart == 2) ? 1.0 :'), `${label}: keeps full rimSoft on disc & Klein while fading UHP/band`);
+  }
+
+  const fs = await import('node:fs');
+  const wavesSrc = fs.readFileSync(new URL('../src/waves-gl.js', import.meta.url), 'utf8');
+  assert.ok(wavesSrc.includes('bool isDiscRim = uChart == 0 || uChart == 2;'), 'waves-gl FS_H gates rim infinity blend to disc & Klein');
+  assert.ok(wavesSrc.includes('srgbToLin(') && wavesSrc.includes('linToSrgb('), 'waves-gl FS_H integrates infinity color in linear light');
+
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags();
+    const gl = env.gl;
+    gl.scissor = () => {};
+    gl.LINEAR_MIPMAP_LINEAR = gl.LINEAR_MIPMAP_LINEAR || 0x2703;
+    gl.generateMipmap = () => {};
+    const wraps = [];
+    const origTexParam = gl.texParameteri.bind(gl);
+    gl.texParameteri = (target, pname, param) => {
+      if (pname === gl.TEXTURE_WRAP_S || pname === gl.TEXTURE_WRAP_T) wraps.push(param);
+      return origTexParam(target, pname, param);
+    };
+    const locNames = new WeakMap();
+    const uniformVals = new Map();
+    const origGetUni = gl.getUniformLocation.bind(gl);
+    gl.getUniformLocation = (prog, name) => {
+      const loc = origGetUni(prog, name);
+      if (loc && typeof loc === 'object') locNames.set(loc, name);
+      return loc;
+    };
+    const origU1f = gl.uniform1f.bind(gl);
+    gl.uniform1f = (loc, v) => {
+      const n = (loc && locNames.get(loc)) || loc?.name;
+      if (n) uniformVals.set(n, v);
+      return origU1f(loc, v);
+    };
+    const f = createFluidGL(env.overlayCanvas);
+    f.setVisible(true);
+
+    for (const [sig, chart, wantLin] of [
+      ['*642', 'disc', 1],
+      ['*642', 'klein', 1],
+      ['2223', 'disc', 1],
+      ['3*4', 'klein', 1],
+      ['23f', 'disc', 0],
+    ]) {
+      const m = makeModel(parseSignature(sig));
+      const dom = buildFluidDomain(m);
+      const picToDom = picToDomMatrix(m, dom);
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      f.step(1 / 60);
+      const view = { W: 800, H: 600, dpr: 2, chart, zoom: 1, dark: true, jets: { on: true }, picToDom };
+      f.render(view);
+      uniformVals.clear();
+      f.render(view);
+      const uLin = uniformVals.get('uHasLinMip');
+      assert.equal(uLin, wantLin, `${sig} (${chart}): uHasLinMip === ${wantLin}`);
+    }
+    assert.ok(wraps.includes(gl.CLAMP_TO_EDGE), 'hyperbolic linear-light mip FBO uses CLAMP_TO_EDGE wrapping');
+  } finally {
+    resetFlags();
+    env.restore();
+  }
+});
