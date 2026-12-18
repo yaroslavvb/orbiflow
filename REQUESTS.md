@@ -22900,3 +22900,79 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 **Waiting for his look** on the iPad at [`*432` Clocks](https://yaroslavvb.github.io/orbiflow/#k=*432&print=clocks&marks=0&tc=g1_c2.1.0_t2.1.0&v=-0.7178879_-0.1140731_0.6475595_0.2286722&eye=-0.445_-0.078_0.683_0.215).
 
+## Fri 18 Dec 2026 · n-1217-120125 (rendering fix) · Eliminate paused Jets rim star brightness flicker via anti-aliased prefilter and 2-level tablet bloom · Hub #409
+
+> "looking at one of the stars, I see it flicker in brightness as I'm rotating" / "this is really noticeable around the edge of the Poincaré disc" / "I saw it on my iPad, but on my laptop I'm not seeing it"
+
+(Thu 17 Dec, 12:01 · follows Wave 17 meter `6882884e`.)
+
+**Telemetry.** iPad (M4) · Chrome 159, build `745026b`: `*642` · jets · disc (`dir=mirror.1`, `play=1`, `paused=1`), eps `29285`, `29287`. View: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_2.9113367523_1.8535056262_-0.5068144047&dir=mirror.1&play=1&paused=1 . Replay: `node tools/repro-episode.mjs 29285`.
+
+**Class.** Coarse-bloom prefilter/upsample aliasing and tablet `bloomSingleMip` drop across H/S/E charts (`disc`, `uhp`, `klein`, `band`, `globe`, `stereo`, `riemann`), dark/light themes, and large touch canvases.
+
+**Built (`ab53ff56`, `c5310ad4`).** Replaced single-point scene reads in `BLOOM_PREFILTER_FS` (`src/fluid-bloom-gl.js`) with adaptive `2x2` (`<=2.2x` stride) / `4x4` Gaussian-weighted `prefilterTap()` over `uSrcTexelSize` retaining rim-boundary alpha and `#f3faf8` light-ground protection; added 4-tap (`±0.5` texel) B-spline tent filtering (`uBloomTexelSize`) in `BLOOM_COMPOSITE_FS` under `singleMip` or coarse stride; kept tablets (`!isPhone && isTouch`) at `>=2` mip levels in `bloomSingleMip` (`src/plan-fluid-parts.js`) with unit coverage in `test/fluid-bloom-gl.test.js`, `test/plan-fluid-parts.test.js`, and combined scroll pass cap update in `test/fluid-gl.test.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. `plan-mutate src/plan-fluid-parts.js` (`428/428`, `0` lived); combined unit tests clean (`0` fail); Chromium ratchets (`fidelity`/`bloom`/`paused Jets`/`532` `44/47` pass1, `0` fresh fail, `3` known baseline); guarded Chromium live flicker sweeps (`ipad-chrome` `desktop_high` & spoofed `Apple GPU` `tablet_high`, `*642` `mirror.1`/`mirror.0`/`orbit.2` dark & light, `uhp`/`klein`/`band`, `*532` `globe`/`stereo`, `2222` `riemann`) drove `flicker-pop` from `6–16` (`origin/main` `e344fa9b`) down to `0` everywhere.
+- 11. **Not tried:** physical iPad Chrome/Safari hardware.
+
+**Waiting for his look** on the iPad at [`*642` paused Play Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_2.9113367523_1.8535056262_-0.5068144047&dir=mirror.1&play=1&paused=1) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&p=k0-k1-k2&c=&print=jets&v=0_2.9113367523_1.8535056262_-0.5068144047&dir=mirror.1&play=1&paused=1)).
+
+## Fri 18 Dec 2026 · n-1211-203052 (cadence fix) · Restore 60 Hz zoomed-Jets update cadence across S/H/E surfaces · Hub #410
+
+> "I just zoomed in on 532 and things are super jerky, but it's also not [showing up]" / "it looks like 30 frames per second, and it's reporting 59"
+
+(Fri 11 Dec, 20:30 · follow-up Mon 14 Dec, 13:25 & 15:14; follows Wave 18 `zoomCadence` meter `dc70e019`.)
+
+**Telemetry.** iPad & Chrome on zoomed `532` / `*532` (`ep 15993`–`15996`). View: https://yaroslavvb.github.io/orbiflow/#k=532&chart=stereo&print=jets&z=4 . Replay: `node tools/repro-episode.mjs 15993`.
+
+**Class.** Visible zoomed child vs throttled parent update cadence across S (`532`, `*532` globe/stereo/peirce), H (`*642` disc/klein/uhp/band, `542`, `*2223` disc/uhp), and E (`2222` plane/riemann) on iPad, Pixel 10, and laptop at rest, drag, zoom, and Play.
+
+**Built (`c2a0e422`, `c5310ad4`).** Removed thermal/swipe half-cadence skips on visible zoomed hyperbolic children (`hypChildHalfCadence = false`) and kept zoomed sphere children stepping during Play/Paint even when `gpuHot` is true (`sphereChildStagger` in `src/plan-fluid-step.js`); decoupled `sphereSuppressed` from stale `lastViewS.suppress` once composite clears suppression/shut-fade and gated parent stepping on `effectiveBlendWeight() >= 0.5` under shutter/motion in `stepSphereFrame` (`src/fluid-gl-step.js`); stepped active non-faded zoom children at single-frame `dt` on odd `swipeSurrogateActive` ticks via `surrogateChildStepped` while keeping throttled full-grid parent work (`stepTwoDFrame`), with tests in `test/plan-fluid-step.test.js` and combined pass cap update in `test/fluid-gl.test.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. `plan-mutate src/plan-fluid-step.js` (`768/768`, `0` lived); combined unit tests clean (`0` fail); Chromium ratchets `08:16` (`13/13` pass1) & `fidelity`/`bloom`/`paused Jets`/`532` (`44/47`, `0` fresh fail); guarded Chromium live `zoomCadence` sweep (`ipad-chrome`, `laptop`, `pixel-10` x S/H/E x rest/drag/zoom) rose from `10–39 fps` (`stale=10..40`, `cadenceDrop=true`) on `origin/main` `e344fa9b` to `135/135` `effFps=60.0` `drop=false` (`132/135` `stale=0`, `3` globe zoom transitions `stale=1`), plus `Play` & `Apple GPU` spoof `9/9` `stale=0` `drop=false`.
+- 11. **Not tried:** physical iPad/Pixel/Safari WebKit hardware.
+
+**Waiting for his look** on iPad/Mac at [`532` zoomed stereo Jets](https://yaroslavvb.github.io/orbiflow/#k=532&chart=stereo&print=jets&z=4) and [`*532` zoomed globe Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=globe&print=jets&z=4).
+
+## Fri 18 Dec 2026 · n-1213-082653 · Verify Cut-to-Surface 2222222222222 swirls and expand multi-pants regression suite · Hub #411
+
+> "when I switched from the cut mode to surface ... something is broken"
+
+(Sun 13 Dec, 08:26.)
+
+**Telemetry.** Pixel 10 Pro XL, build `98330b1`: `2222222222222` · scrolls · disc (`ep 14008`: 4 skips in 24 frames). View: https://yaroslavvb.github.io/orbiflow/#k=2222222222222&p=f0-f1-c1.f8-f9-c2.c2-f10-c3.f11-f12-c4.c3-c4-c5.f4-f3-c6.c5-c7-c8.c1-c8-f2.f6-f5-c9.c7-c9-c10.c10-f7-c6&c=3.35609_0.5_0/3.35609_0_0/5.17261_0_0/3.35609_0_0/6.69945_0.5_0/3.35609_-0.009_1/6.69945_0.18933_0/5.17261_0_0/3.35609_0.006_2/8.36479_-0.22498_0&print=scrolls&marks=0&sf=14.0924968347_21.2606713387_-2.5434336086_1&a=0_0_-1.5708_-1.5708_-1.5708_1.5708_-1.5708_0.5527_0_0_0_0_0&v=4_2.1093719621_1.3786433395_1.2651260661&eye=2.966_0.151_1_2.031&g=0127Z89YX . Replay: `node tools/repro-episode.mjs 14008`.
+
+**Class.** Multi-cut high-order hyperbolic/spherical Cut-to-Surface transitions across `2222222222222` (`N1213` 10-cut + plain), `2222222222`, `333333`, `3333`, `oii`, and `532` across `disc`, `uhp`, `klein`, `globe` and `scrolls`/`clocks`/`jets`/`draw`.
+
+**Built (`24766cd8`, verification & tests).** Reproduced the original `98330b1` `2222222222222` overlapping-swirl defect (`drawn: 81, overlap: 29, fidPops: 3`) vs `origin/main` (`e344fa9b`), confirming `aaeca40f` already resolved it (`drawn: 9..15, lost: 0, pops: 0, overlap: 0, fidPops: 0`). Audited Unfold/Surface modules cleanly (`0` `src/` defects found; noted external `src/clocks-view.js:813,874` cross-viewport `.slot-small`/`.slot-main` resize `lost: 1` audit count on `laptop`) and expanded `test/cut-to-surface.test.js` across multi-pants peers.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. `test/cut-to-surface.test.js` + Unfold/Surface unit suite (`79/80` pass, `1` skipped WebKit); guarded Chromium `pixel-10` & `laptop` Cut->Surface->Unfold transitions (`24/24` clean across dark/light, `0` pops, `0` nonFinite Unfold vertices).
+- 11. **Not tried:** physical Pixel 10 Pro XL / Safari WebKit.
+
+**Waiting for his look** on Pixel 10 / phone at [`2222222222222` 10-cut Scrolls](https://yaroslavvb.github.io/orbiflow/#k=2222222222222&p=f0-f1-c1.f8-f9-c2.c2-f10-c3.f11-f12-c4.c3-c4-c5.f4-f3-c6.c5-c7-c8.c1-c8-f2.f6-f5-c9.c7-c9-c10.c10-f7-c6&c=3.35609_0.5_0/3.35609_0_0/5.17261_0_0/3.35609_0_0/6.69945_0.5_0/3.35609_-0.009_1/6.69945_0.18933_0/5.17261_0_0/3.35609_0.006_2/8.36479_-0.22498_0&print=scrolls&marks=0&sf=14.0924968347_21.2606713387_-2.5434336086_1&a=0_0_-1.5708_-1.5708_-1.5708_1.5708_-1.5708_0.5527_0_0_0_0_0&v=4_2.1093719621_1.3786433395_1.2651260661&eye=2.966_0.151_1_2.031&g=0127Z89YX).
+
+## Fri 18 Dec 2026 · n-1214-090952 (with n-1214-163957, n-1215-095820) · Reduce skips in Jets with Time + Color on iPad and Mac · Hub #412
+
+> "significant jerkiness ... Three star two jets on my iPad" / "22/3 after coloring, and the rotation is quite janky, seeing a lot of skips" / "The color, it's a little jerky."
+
+(Mon 14 Dec, 09:09 & 16:39 · Tue 15 Dec, 09:58.)
+
+**Telemetry.** iPad Chrome (`b55130d`): `3*22` jets disc (`ep 15259`, 108 skips / 11696 f); macOS Chrome (`72f6873`): `*642` jets disc (`ep 19542`, 9 skips, 2 pops / 748 f). View: https://yaroslavvb.github.io/orbiflow/#k=3*22&c=&print=jets&tc=c2.1.0_t2.1.0 . Replay: `node tools/repro-episode.mjs 15259` and `19542`.
+
+**Class.** Time + Color Jets hold-ring resolution/bandwidth, shader branch sampling, LUT baking, and Cayley/point/UI allocations across H (`3*22`, `2223`, `*642`, `23i`, `3333`), S (`*532`), and E (`*632`, `2222`).
+
+**Built (`7b0b67bd`).** Halved hyperbolic hold-ring resolution (`Math.max(64, SIM_RES >> 1)`, `80x80` on `160x160`) and added single-fetch fast paths + single-slot attach in `src/fluid-hold-gl.js` (`HOLD_VEL_FS`/`H`/`S`) plus `HOLD_LUT_H_FS` `uFoldSim` early-out and `G`+`domKey` `lutSlotKeys` caching; replaced `tcGenSets` with cached `tcGens` in `tcKeyOff` (`src/tc-ui.js`); eliminated per-frame allocations in `tcLocate`, `deepPoint`, `pickViewSymmetry` (`src/tc-kernel.js`) and `PointTable` / `cayleyBall` (`src/tc-group.js`), with unit tests in `test/tc-hold.test.js`, `test/tc-kernel.test.js`, `test/tc-ui.test.js`. (Noted external follow-up: `src/plan-fluid.js` `2223 tc g1` `dyeRes=1024` vs `512` on `ipad-chrome`.)
+
+**Built and checked**
+
+- 0, 1, 2, 6, 7, 8, 10. Combined Time+Color unit tests (`193/194`, `1` skipped WebKit); `18:31` / `21:40` / `Time + Color` Chromium ratchets passed **`144/144`** across `11` sections (`0` fail); `tools/tc-period.mjs` Pyragas symmetry `errors: none` (`3s22-half`, `2223-g1`, `s642-half`, `632-a`, `cusp-23i-half`); guarded Chromium profiling cut `ipad-chrome` `3*22 tc` cold spike `90.8ms -> 9.7ms`, `laptop` `*642 tc` Play skips `22 -> 1` (`p95 50ms -> 16.7ms`), wheel skips `40 -> 10`, and `3*22 tc c2` drag skips `12 -> 0`.
+- 11. **Not tried:** physical iPad and MacBook Pro M5 Chrome hardware.
+
+**Waiting for his look** on iPad & Mac at [`3*22` Time+Color Jets](https://yaroslavvb.github.io/orbiflow/#k=3*22&c=&print=jets&tc=c2.1.0_t2.1.0), [`2223` Time+Color Jets](https://yaroslavvb.github.io/orbiflow/#k=2223&p=01a.a23&c=1.31696_0_0&print=jets&tc=g1_c2.1.0_t2.0.1&v=1_-2.3711917719_0.4869469295_-2.244111062), and [`*642` Time+Color Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&c=&print=jets&tc=c2.1.0_t2.1.0).
+
