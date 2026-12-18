@@ -517,6 +517,7 @@ export function createClocksView(deps) {
     return out;
   };
   const spare = new Map(), take = (len) => { const b = spare.get(len); return b && b.length ? b.pop() : new Float32Array(len); };
+  const spareBytes = new Map(), takeBytes = (len) => { const b = spareBytes.get(len); return b && b.length ? b.pop() : new Uint8Array(len); };
   let stamps = 0, pops = 0, popLast = null, lost = 0;         // (lost: audits that could not lay two walks over one another)
   const neighbourhood = {};
   const figures = deps.pop && createFigureAudit(deps.layoutCheck);
@@ -526,10 +527,10 @@ export function createClocksView(deps) {
   let baked = 0, bakedNow = false;                       // (the time of the last picture the pane took through its shutter; 0: the canvas here has the picture)
   // (the sphere's shutter, which is the Clocks' own, and the picture it is given: clocks-shutter-gl.js)
   const shutter = createClocksShutter(canvas);
-  let own = false, ownMarks = false, srcCv = null, why = '', ownTaps = 0;  // (own: the picture is on the shutter's canvas; why: why the last frame was not put there)
+  let own = false, ownSharp = false, ownMarks = false, srcCv = null, why = '', ownTaps = 0;  // (own: the picture is on the shutter's canvas; why: why the last frame was not put there)
   // (the shutter's last frame: its exposure's length in steps, its way in CSS px, and when it was drawn. The soft end
   // of the next frame's exposure reaches no further back than that way: exposure.js)
-  let ownSteps = 1, shutTravelPx = 0, shutAt = -Infinity;
+  let ownSteps = 1, shutTravelPx = 0, shutAt = -Infinity, shutSharpOk = false;
   // (and the painter of a flat surface on Riemann's sphere and the projective disc, with a canvas and a shutter of its own: clocks-ball-gl.js)
   const ball = createBallPainter(canvas);
   // (what does not change while the picture stands, kept as two pictures: the empty scrolls under the colour, their outlines over it)
@@ -605,6 +606,11 @@ export function createClocksView(deps) {
       }
       // Recycle only records made by the plain path. Some clipped globe records
       // also have no pts3, but carry a limb or a back mask into the next chart.
+      if (it.back) {
+        const b = spareBytes.get(it.back.length);
+        if (b) { if (b.length < 4000) b.push(it.back); } else spareBytes.set(it.back.length, [it.back]);
+        it.back = null;
+      }
       if (typeof it.flat === 'boolean' && itemPool.length < 4000) { it.pts = null; it.runs = null; itemPool.push(it); }
     }
   }
@@ -1206,7 +1212,7 @@ export function createClocksView(deps) {
           }
           continue;
         }
-        const pts = take(2 * n), pts3 = mesh && kind === 'S' && chart === 'globe' ? take(3 * n) : null, back = new Uint8Array(n);
+        const pts = take(2 * n), pts3 = mesh && kind === 'S' && chart === 'globe' ? take(3 * n) : null, back = takeBytes(n);
         let shown = 0;
         for (let i = 0; i < n; i++) {
           const st = C.put(P, src[i], o4);
@@ -1702,7 +1708,7 @@ export function createClocksView(deps) {
     clear(size, true);
     if (!flip) {
       shutter.hide(); ball.hide();
-      baked = now(); bakedNow = true; own = false;
+      baked = now(); bakedNow = true; own = false; ownSharp = false;
     }
     return true;
   }
@@ -1749,13 +1755,13 @@ export function createClocksView(deps) {
     const size = paneSize(), had = ball.isShown();
     if (drawBall(size)) {
       if (!had) { clear(size); copies = []; copiesPose = null; laidPose = null; }          // (nothing stands under the ball's canvas)
-      baked = 0; own = false;
+      baked = 0; own = false; ownSharp = false;
       shutter.hide();
       return;
     }
     ball.hide();
     clear(size);
-    baked = 0; own = false;
+    baked = 0; own = false; ownSharp = false;
     shutter.hide();
     const pr = prepare(size);
     if (pr) paint(ctx, pr, true);
@@ -1771,7 +1777,7 @@ export function createClocksView(deps) {
     // (the step before this one, if the shutter drew it and the frame is the next: a frame the shutter did not draw,
     // and one over 60 ms after the last, count as rest, and after rest an exposure has no soft end)
     const at = now(), stepBefore = at - shutAt <= 60 ? shutTravelPx : 0;
-    shutTravelPx = 0; shutAt = at;
+    shutTravelPx = 0; shutAt = at; shutSharpOk = !motion;
     why = !motion ? 'no motion' : motion.kind !== 'S' ? 'not a sphere\'s motion' : !(motion.open > 0) ? 'shutter shut' : '';
     if (why) return false;
     const disc = deps.getDisc(), G = disc && disc.sphereGeom ? disc.sphereGeom() : null;
@@ -1787,7 +1793,7 @@ export function createClocksView(deps) {
     let mode = 2, travel = 0, axis = null, angle = 0, slide = null;
     if (chart === 'peirce') {
       // (the sphere itself turning in Peirce's square: no shutter here for that)
-      if (w * open * G.S > 0.75 || !motion.peirceVel) { why = 'the sphere turns in the square'; return false; }
+      if (w * open * G.S > 0.75 || !motion.peirceVel) { shutSharpOk = w * open * G.S > 0.75; why = 'the sphere turns in the square'; return false; }
       slide = [G.S * motion.peirceVel[0] * open, -G.S * motion.peirceVel[1] * open];
       travel = Math.sqrt(slide[0] * slide[0] + slide[1] * slide[1]);
     } else {
@@ -1797,6 +1803,7 @@ export function createClocksView(deps) {
       axis = [om.wx / w, om.wy / w, om.wz / w];
       travel = angle * (mode === 0 ? G.Rpx : (mode === 3 || mode === 4 ? G.Rpx * 0.5 : G.S));
     }
+    shutSharpOk = travel >= 0.6;
     if (!(travel >= 1.5)) { why = 'under a pixel and a half of travel'; return false; }
     shutTravelPx = travel;
     // (the blur comes on by degrees, as the pane's does: none at a pixel and a half of travel, all of it from three on)
@@ -1818,7 +1825,7 @@ export function createClocksView(deps) {
     // iPads benefit from avoiding the full image transfer above 1 MP.
     if (canvas.width * canvas.height >= 1_000_000 &&
         shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) {
-      baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
+      baked = now(); own = true; ownSharp = false; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
       return true;
     }
     const pr = prepare(size);
@@ -1833,7 +1840,15 @@ export function createClocksView(deps) {
     if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H);
     const done = shutter.blur({ ...opts, src: srcCv });
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
-    baked = now(); own = true; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
+    baked = now(); own = true; ownSharp = false; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
+    return true;
+  }
+  function sphereSharpGL() {
+    if (canvas.width * canvas.height < 1_000_000) return false;
+    const size = paneSize();
+    clear(size, true); ball.hide();
+    if (!shutter.present({ W: size.W, H: size.H, src: canvas, paintMesh })) return false;
+    lastDrawAt = clock(); baked = 0; own = false; ownSharp = true; ownMarks = false; ownTaps = 0; ownSteps = 0;
     return true;
   }
 
@@ -1868,6 +1883,7 @@ export function createClocksView(deps) {
     const { width, height } = source;
     const mesh = !sphere || width * height >= 1_000_000;
     const scene = [width, height, disc.chart, disc.sphereChart, disc.euclidChart].join('|');
+    const size = paneSize();
     function warm(step) {
       warmTimer = 0;
       if (!on || baked || !chain.isReady() || disc.moving() || disc.holding() ||
@@ -1875,12 +1891,12 @@ export function createClocksView(deps) {
       try {
         if (step === 2) {
           rehearsed = { set, scene };
-          if (sphere) shutter.rehearse(width, height, rehearse, disc.sphereChart === 'globe'); else chain.prepareMeshTarget(width, height, rehearse);
+          if (sphere) shutter.rehearse(width, height, rehearse, disc.sphereChart === 'globe', size.W, size.H); else chain.prepareMeshTarget(width, height, rehearse);
           return;
         }
         if (!step) groundBehind(deps.dark ? !!deps.dark() : true);
         if (sphere) {
-          if (!shutter.warm(width, height, step > 0, !mesh && disc.sphereChart === 'globe') && !step) return;
+          if (!shutter.warm(width, height, step > 0, !mesh && disc.sphereChart === 'globe', size.W, size.H) && !step) return;
         } else {
           const warmDots = last.dots >= CLOCK_DOT_BATCH;
           chain.prepareMeshTarget(width, height, step ? (gl, target, w, h) => warmClockMesh(gl, target, w, h, warmDots) : null);
@@ -1938,7 +1954,7 @@ export function createClocksView(deps) {
     if (figures) figures.reset();
     still = staticFill;
     canvas.hidden = !on;
-    baked = 0; bakedNow = false; own = false;
+    baked = 0; bakedNow = false; own = false; ownSharp = false;
     shutter.hide(); ball.hide();
     if (on) {
       syncedAt = -Infinity;
@@ -1971,6 +1987,7 @@ export function createClocksView(deps) {
         }
         return;
       }           // (or through the sphere's shutter)
+      if (o && o.kind === 'S' && !o.rest && shutSharpOk && sphereSharpGL()) return;
       draw();
       warmAtRest(o);
     },
@@ -2000,7 +2017,7 @@ export function createClocksView(deps) {
       g.restore();
       clear(pr, true);
       shutter.hide(); ball.hide();
-      baked = now(); bakedNow = true; own = false;
+      baked = now(); bakedNow = true; own = false; ownSharp = false;
       return true;
     },
     // A key press holds the frame already on screen. Unlike a seek it does not need a redraw.
@@ -2022,7 +2039,7 @@ export function createClocksView(deps) {
       const laidAs = !last.ball && laid ? [laid.slid, laid.flats, [...laid.items, ...laid.faint.flat()]].map((lists) => lists.reduce((a, l) => a + (l ? l.length : 0), 0)) : [0, 0, 0];
       const classes = lastCls ? lastCls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ink: k.ink.map((x) => Math.round(255 * x)) })) : [];
       return {
-        on, still, held: !still && held !== null, ...last, laidAs, classes, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : 'pane') : '', why,
+        on, still, held: !still && held !== null, ...last, laidAs, classes, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : ownSharp ? '' : 'pane') : '', why,
         at: on && set ? copies.slice(0, most).map((c) => {
           const disc = deps.getDisc(), p = (set.kind === 'H' ? onH : (x) => x)(apply3(mul3(copyView, c.M), set.q)), s = disc ? disc.toScreen(p) : null;
           return s ? { x: s[0], y: s[1], px: disc.unitAt ? set.r / disc.unitAt(p) : 0, vi: c.vi } : null;

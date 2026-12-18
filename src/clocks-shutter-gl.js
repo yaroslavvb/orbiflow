@@ -58,6 +58,8 @@ void main() {
   // Draw the transparent layer once into the mesh texture. Texture row
   // zero is the top of the canvas and the bottom row of the framebuffer.
   if (uMode == -1) { gl_FragColor = texture2D(uTex, vec2(vUv.x, 1.0 - vUv.y)); return; }
+  // Sharp WebGL2 mesh copy for unblurred motion frames (keeps the GL layer active without 2D fallback).
+  if (uMode == -2) { gl_FragColor = texture2D(uTex, vUv); return; }
   // Texture row zero is the top of the picture. A short exposure is drawn
   // into another texture, so its output must have that same orientation.
   vec2 uv = uPass == 1 ? vec2(vUv.x, 1.0 - vUv.y) : vUv;
@@ -68,10 +70,12 @@ void main() {
     for (int j = 0; j < 96; j++) {
       if (float(j) >= uTaps) break;
       float u = (1.0 + uSoft) * (float(j) + 0.5) / uTaps, wt = shutW(u);
+      if (uPass == 2) u = float(j) / uTaps;
       acc += wt * light(texture2D(uTex, (s + u * uSlide) / uSize));
       n += wt;
     }
     gl_FragColor = stored(acc / max(n, 1e-5));
+    gl_FragColor.a = 1.0;
     return;
   }
   vec2 q = (s - uGeom.xy) / uGeom.z;
@@ -97,7 +101,7 @@ void main() {
   float speed = length(velocity);
   if (uMode == 0) speed = min(speed, length(velocity.xy) + speed * uAngle);
   float here = uAngle * speed * scaleAtP;
-  float taps = uPass == 0 ? clamp(ceil(here / 0.75), 4.0, uTaps) : uTaps;
+  float taps = uPass == 2 ? uTaps : clamp(ceil(here / 0.75), uPass == 1 ? 1.0 : 4.0, uTaps);
   float dA = uAngle / taps;
   // (a moment's place in the exposure, in steps back from the frame's own: the middle of its part; collected short
   // exposures are the stairs under the same shape)
@@ -112,12 +116,17 @@ void main() {
     if (uMode == 0) {
       if (w.z >= 0.0) {
         o = uGeom.xy + uGeom.z * vec2(w.x, -w.y);
-        // The source edges have already had pixel coverage applied (4x MSAA
-        // or canvas). Narrow the linear sampler's second tent at each texel
-        // centre, leaving the weights positive, symmetric and summing to one.
-        vec2 pixel = o * (uPixels / uSize) - 0.5;
-        vec2 at = floor(pixel) + 0.5 + smoothstep(vec2(0.1), vec2(0.9), fract(pixel));
-        vec4 sampleLight = light(texture2D(uTex, at / uPixels));
+        vec4 sampleLight;
+        if (uPass == 2) {
+          sampleLight = light(texture2D(uTex, o / uSize));
+        } else {
+          // The source edges have already had pixel coverage applied (4x MSAA
+          // or canvas). Narrow the linear sampler's second tent at each texel
+          // centre, leaving the weights positive, symmetric and summing to one.
+          vec2 pixel = o * (uPixels / uSize) - 0.5;
+          vec2 at = floor(pixel) + 0.5 + smoothstep(vec2(0.1), vec2(0.9), fract(pixel));
+          sampleLight = light(texture2D(uTex, at / uPixels));
+        }
         float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);
         acc += weight * sampleLight;
         n += weight;
@@ -131,13 +140,17 @@ void main() {
       if (w.z >= -0.995) {
         float den = sqrt(max(1e-4, 2.0 * (1.0 + w.z)));
         o = uGeom.xy + (uGeom.z / den) * vec2(w.x, -w.y);
-        acc += wt * light(texture2D(uTex, o / uSize));
-        n += wt;
+        vec4 sampleLight = light(texture2D(uTex, o / uSize));
+        float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);
+        acc += weight * sampleLight;
+        n += weight;
       }
     } else if (w.z >= -0.98) {
       o = uGeom.xy + (uGeom.z / (1.0 + w.z)) * vec2(w.x, -w.y);
-      acc += wt * light(texture2D(uTex, o / uSize));
-      n += wt;
+      vec4 sampleLight = light(texture2D(uTex, o / uSize));
+      float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);
+      acc += weight * sampleLight;
+      n += weight;
     }
     w = w * cStep + cross(uAxis, w) * sStep + uAxis * (dot(uAxis, w) * oneMc);
   }
@@ -282,6 +295,12 @@ export function createClocksShutter(under) {
     if (ok) { shortW = w; shortH = h; }
     return ok;
   }
+  function shortSize(w, h, W, H) {
+    if (w * h > 1_200_000 && W > 2 && H > 2 && w > W * 1.2) {
+      return [Math.max(2, Math.round(W)), Math.max(2, Math.round(H))];
+    }
+    return [w, h];
+  }
   function blur(o) {
     if (!o || !o.src || !(o.W > 2) || !(o.H > 2)) return false;
     const w = o.src.width, h = o.src.height;
@@ -356,24 +375,30 @@ export function createClocksShutter(under) {
     gl.uniform1i(loc.uMode, o.mode);
     const ax = o.axis || DEFAULT_AXIS;
     gl.uniform3f(loc.uAxis, ax[0], ax[1], ax[2]);
-    gl.uniform2f(loc.uSlide, o.slide ? o.slide[0] : 0, o.slide ? o.slide[1] : 0);
+    const sx = o.slide ? o.slide[0] : 0, sy = o.slide ? o.slide[1] : 0;
     const taps = Math.max(1, Math.min(96, Math.round(o.taps || 8)));
     // (the moments stand over the whole exposure: the step and, behind it, its soft end)
     const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft);
-    const split = o.mode === 0 && taps >= 24 && prepareShort(w, h) ? globeExposure(taps, soft) : null;
+    const [sw, sh] = shortSize(w, h, o.W, o.H);
+    const canSplit = o.mode >= 0 && o.mode <= 4 && taps >= 16 && prepareShort(sw, sh);
+    const split = canSplit ? globeExposure(taps, soft) : null;
     if (split) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, shortTarget);
+      if (sw !== w || sh !== h) gl.viewport(0, 0, sw, sh);
       gl.uniform1i(loc.uPass, 1);
       gl.uniform1f(loc.uSoft, 0);
       gl.uniform1f(loc.uAngle, reach / split.groups);
+      gl.uniform2f(loc.uSlide, (sx * (1 + soft)) / split.groups, (sy * (1 + soft)) / split.groups);
       gl.uniform1f(loc.uTaps, split.inner);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (sw !== w || sh !== h) gl.viewport(0, 0, w, h);
       gl.bindTexture(gl.TEXTURE_2D, shortTex);
     }
     gl.uniform1i(loc.uPass, split ? 2 : 0);
     gl.uniform1f(loc.uSoft, soft);
     gl.uniform1f(loc.uAngle, reach);
+    gl.uniform2f(loc.uSlide, split ? sx * (1 + soft) : sx, split ? sy * (1 + soft) : sy);
     gl.uniform1f(loc.uTaps, split ? split.groups : taps);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (fence) fence.push();
@@ -404,14 +429,35 @@ export function createClocksShutter(under) {
       timerSupported: false,
     };
   }
-  function warm(w, h, mesh, globe = false) {
+  function present(o) {
+    if (!o || !o.src || !o.paintMesh || !(o.W > 2) || !(o.H > 2)) return false;
+    const w = o.src.width, h = o.src.height;
+    if (!prepare(w, h, true)) return false;
+    if (fence) fence.poll();
+    if (!o.paintMesh(gl, target, w, h, true)) return false;
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(loc.uTex, 0);
+    gl.uniform1i(loc.uMode, -2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (fence) fence.push();
+    frameSeq += 1;
+    passes = 1;
+    moments = 0;
+    if (!shown) { cv.hidden = false; shown = true; }
+    return true;
+  }
+  function warm(w, h, mesh, globe = false, W = 0, H = 0) {
     if (shown || !prepare(w, h, mesh)) return false;
-    if (globe) prepareShort(w, h);   // (the target between a long turn's two passes: where a mesh is laid, rehearse() makes it)
+    if (globe) { const [sw, sh] = shortSize(w, h, W, H); prepareShort(sw, sh); }   // (the target between a long turn's two passes: where a mesh is laid, rehearse() makes it)
     return !mesh || warmClockMesh(gl, target, w, h);
   }
   /** The moving picture once, onto the shutter's own source, while nothing of it shows; on a globe with the target between a long turn's two passes. */
-  function rehearse(w, h, paintMesh, globe = false) {
-    if (shown || !prepare(w, h, true) || (globe && !prepareShort(w, h)) || !paintMesh(gl, target, w, h)) return false;
+  function rehearse(w, h, paintMesh, globe = false, W = 0, H = 0) {
+    const [sw, sh] = shortSize(w, h, W, H);
+    if (shown || !prepare(w, h, true) || !prepareShort(sw, sh) || !paintMesh(gl, target, w, h)) return false;
     if (typeof gl.scissor === 'function' && gl.SCISSOR_TEST !== undefined) {
       // Compile and execute FRAG's GPU pipeline during idle turn 3 (cv stays hidden) so first motion never stalls.
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -437,5 +483,5 @@ export function createClocksShutter(under) {
     }
     return true;
   }
-  return { blur, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+  return { blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
 }

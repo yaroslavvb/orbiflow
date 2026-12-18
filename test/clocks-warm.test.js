@@ -262,10 +262,10 @@ for (const [sig, chart, size] of [['532', 'globe', 'pixel-9'], ['2*', 'globe', '
   });
 }
 
-for (const [sig, chart, motion] of [
-  ['2*', 'globe', { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } }],
-  ['532', 'stereo', { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } }],
-  ['332', 'peirce', { kind: 'S', open: 1/60, peirceVel: [1, 0] }],
+for (const [sig, chart, motion, expectSplit] of [
+  ['2*', 'globe', { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } }, false],
+  ['532', 'stereo', { kind: 'S', open: 1/60, omega: { wx: 1, wy: 0, wz: 0, radPerSec: 1 } }, true],
+  ['332', 'peirce', { kind: 'S', open: 1/60, peirceVel: [1, 0] }, false],
 ]) {
   test(`${sig} ${chart} at >= 1 MP warms and uses the sphere mesh`, t => {
     const { gl, sphere, lenses, view, sync, run, width, height } = setup(t, sig, chart);
@@ -277,7 +277,7 @@ for (const [sig, chart, motion] of [
     sync({ rest: false, motion });
     assert.equal(view.state().shutter, 'own');
     assert.equal(sphere.canvas.hidden, false);
-    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: 3, uploads: 1 });
+    assert.deepEqual(sphere.calls, { links: 2, sizes: [[4, width, height]], draws: expectSplit ? 4 : 3, uploads: expectSplit ? 2 : 1 });
   });
 }
 
@@ -322,7 +322,9 @@ for (const [sig, chart, wantMode, wantMoreTaps] of [
     const travel = (2.5 / 60) * sg.Rpx * 0.5;
     const ramp = Math.min(1, (travel - 1.5) / 1.5);
     const wantTaps = Math.max(6, Math.min(96, Math.ceil(((wantMoreTaps ? 2 * travel : travel) * ramp) / 0.75)));
-    assert.equal(sphere.uniforms.uTaps, wantTaps);
+    const split = wantTaps >= 16 ? globeExposure(wantTaps, 0) : null;
+    assert.equal(sphere.uniforms.uPass, split ? 2 : 0);
+    assert.equal(sphere.uniforms.uTaps, split ? split.groups : wantTaps);
   });
 }
 
@@ -362,13 +364,13 @@ for (const [sig, chart, mode] of [['532', 'globe', 0], ['*532', 'globe', 0], ['5
     const expect = (label, fr, px, soft) => {
       assert.ok(Math.abs(fr.soft - soft) < 1e-9, `${label}: a soft end of ${soft} of a step (${fr.soft})`);
       assert.ok(Math.abs(fr.steps - (1 + soft)) < 1e-9, `${label}: the view says an exposure of ${1 + soft} steps (${fr.steps})`);
-      // a slide is given as the step's own, and the shader goes on over the soft end; a turn as the whole exposure's
-      const wide = mode === 2 ? px : px * (1 + soft);
+      // a slide is given as the step's own in 1-pass (and scaled by (1 + soft) in 2-pass); a turn as the whole exposure's
+      const wide = mode === 2 && !fr.pass ? px : px * (1 + soft);
       assert.ok(Math.abs(fr.wide - wide) < 1e-6 * wide, `${label}: the shutter is given ${wide} px of way (${fr.wide} px)`);
       // the moments lie over the whole length, no thinner than over the step alone
       const asked = Math.max(6, Math.min(96, Math.ceil(most(px) * (1 + soft) / 0.75)));
-      // (a long exposure on the globe is collected from short ones: the stairs under the exposure's shape)
-      const split = mode === 0 && asked >= 24 ? globeExposure(asked, soft) : null;
+      // (a long exposure on every spherical chart is collected from short ones: the stairs under the exposure's shape)
+      const split = asked >= 16 ? globeExposure(asked, soft) : null;
       assert.equal(fr.pass, split ? 2 : 0, `${label}: ${split ? 'short exposures, collected' : 'one pass'}`);
       assert.equal(fr.taps, split ? split.groups : asked, `${label}: taps for ${1 + soft} steps`);
       assert.equal(fr.moments, split ? split.groups * split.inner : asked, `${label}: the moments the view tells the meter`);
@@ -430,8 +432,10 @@ test('clocks-shutter-gl weighs every moment of every chart by the exposure\'s sh
   assert.ok(src.includes('gl.uniform1f(loc.uSoft, 0);\n      gl.uniform1f(loc.uAngle, reach / split.groups);'), 'a short exposure is even, one part of the whole length');
   assert.ok(fs.includes('float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);') && fs.includes('acc += weight * sampleLight;') && fs.includes('n += weight;'));
   // every sample of every chart is weighed, and the average is over the light that was there
-  assert.equal(fs.split('acc += wt * light(').length - 1, 4, 'the slide, the two discs and the stereographic chart');
-  assert.equal(fs.split('n += wt;').length - 1, 4);
+  assert.equal(fs.split('acc += wt * light(').length - 1, 2, 'the slide and projective disc');
+  assert.equal(fs.split('acc += weight * sampleLight;').length - 1, 3, 'the globe, stereographic and Lambert discs');
+  assert.equal(fs.split('n += wt;').length - 1, 2);
+  assert.equal(fs.split('n += weight;').length - 1, 3);
   assert.ok(!/acc \+= light\(/.test(fs) && !/n \+= 1\.0;/.test(fs), 'no sample is left that counts alike whatever the shape');
   // the page tells its meter the exposure's length and the moments in one step of it
   const page = readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
@@ -442,7 +446,7 @@ test('clocks-shutter-gl weighs every moment of every chart by the exposure\'s sh
 
 test('a soft exposure on the globe is collected from up to twelve short ones, as many moments as were asked or more', () => {
   for (const soft of [0.02, 0.25, 0.5, 0.75, 1]) {
-    for (let taps = 24; taps <= 96; taps++) {
+    for (let taps = 16; taps <= 96; taps++) {
       const { groups, inner } = globeExposure(taps, soft), moments = groups * inner;
       assert.ok(groups >= 4 && groups <= 12, `${taps} taps, soft ${soft}: ${groups} stairs`);
       assert.ok(groups + inner <= 21, `${taps} taps, soft ${soft}: ${groups} + ${inner} reads a pixel`);
@@ -611,3 +615,30 @@ test('moving Clocks send each small dot only once with its radius and fading col
   }
   assert.equal(writes.filter(b => b.length === 36).length, 1, 'the disk is shared by every frame');
 });
+
+for (const chart of ['globe', 'stereo', 'projdisc', 'lambert', 'peirce']) {
+  test(`*432 ${chart} stays on WebGL2 via shutter.present during sharp spherical motion without toggling 2D canvas (n-1213-144541)`, t => {
+    const { sphere, lenses, view, sync, run, width, height } = setup(t, '*432', chart, 'ipad-chrome', 'g1_c2.1.0_t2.1.0');
+    assert.ok(width * height >= 1_000_000);
+    sync({ rest: true });
+    run(); run();
+    const shutterCv = lenses[0];
+    assert.equal(shutterCv, sphere.canvas);
+    assert.equal(shutterCv.hidden, true);
+
+    // Sub-threshold spherical motion (0.6..1.5 px travel) keeps WebGL2 sharp frame visible with 0 shutter taps.
+    const smallMotion = chart === 'peirce'
+      ? { kind: 'S', open: 1 / 60, omega: { wx: 0, wy: 0, wz: 0.5, radPerSec: 0.5 }, peirceVel: [0, 0] }
+      : { kind: 'S', open: 1 / 60, omega: { wx: 0.18, wy: 0, wz: 0, radPerSec: 0.18 } };
+    sync({ rest: false, motion: smallMotion });
+    assert.equal(shutterCv.hidden, false, `${chart} sharp motion shows shutter canvas`);
+    assert.equal(sphere.uniforms.uMode, -2, `${chart} sharp motion presents sharp texture via uMode=-2`);
+    assert.equal(view.shuttered(), 0, `${chart} sharp motion reports 0 shutter taps`);
+    assert.equal(view.shutterSteps(), 0, `${chart} sharp motion reports 0 shutter steps`);
+    assert.equal(view.state().shutter, '', `${chart} sharp motion leaves shutter state clear`);
+
+    // Returning to rest hides the shutter canvas cleanly.
+    sync({ rest: true, motion: null });
+    assert.equal(shutterCv.hidden, true, `${chart} rest restores 2D canvas`);
+  });
+}
