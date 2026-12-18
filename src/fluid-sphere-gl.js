@@ -1388,8 +1388,12 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       }
 
       const pace = sphereChartPace(activeChart);
-      // Clamp effDt (1/12) before scaling by pace so staggered tablet parent steps match child total advection.
+      // Clamp effDt (1/12) before scaling by pace so staggered tablet parent steps match child total advection,
+      // then substep semi-Lagrangian PDE passes when pace pushes advDt past 1/12 so coarse stereo/peirce stay matched.
       const advDt = Math.min(1 / 12, effDt) * pace;
+      const nSub = advMode === 'semilag' && advDt > 1 / 12 + 1e-6 ? Math.ceil(advDt * 12) : 1;
+      const subAdvDt = advDt / nSub;
+      const subEffDt = effDt / nSub;
       const ps = getSimProgs(mrtW);
       const psDye = getDyeProgs(dyeMrtW);
       const simFold = useFold ? (mrtW > 1 ? foldSimArr : foldSimFaces) : null;
@@ -1413,71 +1417,11 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         calm = !!hold && sphereHold.getRate() > 0;
       }
 
-      // 1. Curl on S^2
-      gl.useProgram(ps.curlP.prog);
-      gl.uniform1i(ps.curlP.u.uVelocity, velCube.read.attach(0));
-      gl.uniform1i(ps.curlP.u.uRes, SIM_RES);
-      blitCube(curlCube, ps.curlP, mrtW);
-
-      // 2. Vorticity confinement + shear-triggered spherical curl-noise turbulence on S^2
       const vt = resolveViscosityTuning({ velFade, curl: curlStrength, viscosity, simRes: SIM_RES });
-      simTime += advDt;
-      gl.useProgram(ps.vorticityP.prog);
-      gl.uniform1i(ps.vorticityP.u.uVelocity, velCube.read.attach(0));
-      gl.uniform1i(ps.vorticityP.u.uCurl, curlCube.attach(1));
-      gl.uniform1i(ps.vorticityP.u.uRes, SIM_RES);
-      gl.uniform1f(ps.vorticityP.u.uCurlStrength, vt.curl);
-      gl.uniform1f(ps.vorticityP.u.uDt, advDt);
-      if (ps.vorticityP.u.uTime !== undefined && ps.vorticityP.u.uTime !== null) gl.uniform1f(ps.vorticityP.u.uTime, simTime);
-      // (under an assignment that costs something the eddies of noise are left out: they have neither its period nor its symmetry)
-      if (ps.vorticityP.u.uCalm !== undefined && ps.vorticityP.u.uCalm !== null) gl.uniform1f(ps.vorticityP.u.uCalm, calm ? 1 : 0);
-      blitCube(velCube.write, ps.vorticityP, mrtW);
-      velCube.swap();
-
-      // 3. Covariant divergence on S^2
-      gl.useProgram(ps.divP.prog);
-      gl.uniform1i(ps.divP.u.uVelocity, velCube.read.attach(0));
-      gl.uniform1i(ps.divP.u.uRes, SIM_RES);
-      blitCube(divCube, ps.divP, mrtW);
-
-      // 4. Full-sphere damped Jacobi pressure solve (warm-start 0.8 on iter 0, NO domain-copy freeze)
-      gl.useProgram(ps.pressureP.prog);
-      gl.uniform1i(ps.pressureP.u.uDivergence, divCube.attach(1));
-      gl.uniform1i(ps.pressureP.u.uRes, SIM_RES);
-      gl.uniform1f(ps.pressureP.u.uOmega, PRESSURE_OMEGA);
-      for (let i = 0; i < iters; i++) {
-        gl.uniform1f(ps.pressureP.u.uScale, i === 0 ? 0.8 : 1.0);
-        gl.uniform1i(ps.pressureP.u.uPressure, pressureCube.read.attach(0));
-        blitCube(pressureCube.write, ps.pressureP, mrtW);
-        pressureCube.swap();
-      }
-
-      // 5. Pressure gradient subtraction
-      gl.useProgram(ps.gradSubP.prog);
-      gl.uniform1i(ps.gradSubP.u.uPressure, pressureCube.read.attach(0));
-      gl.uniform1i(ps.gradSubP.u.uVelocity, velCube.read.attach(1));
-      gl.uniform1i(ps.gradSubP.u.uRes, SIM_RES);
-      blitCube(velCube.write, ps.gradSubP, mrtW);
-      velCube.swap();
-
-      // 6. Velocity RK2 geodesic advection + exact parallel transport
-      const velDissip = Math.pow(vt.velFade, effDt * 60.0);
-      gl.useProgram(ps.advectVelP.prog);
-      gl.uniform1i(ps.advectVelP.u.uVelocity, velCube.read.attach(0));
-      bindFoldState(ps.advectVelP.u, 1, 2, SIM_RES, false);
-      gl.uniform1i(ps.advectVelP.u.uFuseFold, 0);
-      gl.uniform1f(ps.advectVelP.u.uDt, advDt);
-      gl.uniform1f(ps.advectVelP.u.uDissip, velDissip);
-      blitCube(velCube.write, ps.advectVelP, mrtW);
-      velCube.swap();
-
-      // 7. Orbifold velocity symmetry sync (skipped during high-velocity spin motion surrogate; restored cleanly at rest)
-      if (useFold && !skipSyncVel) runSyncVel(ps, mrtW);
-
-      // 8. Dye RK2 advection predictor (+ fused syncDye when fluid.fusePasses is on)
-      const dyeDissip = Math.pow(dyeFade, effDt * 60.0);
+      const velDissip = Math.pow(vt.velFade, subEffDt * 60.0);
+      const dyeDissip = Math.pow(dyeFade, subEffDt * 60.0);
       const fuseDyeSync = useFold && fuse ? 1 : 0;
-      const effSeep = seepRate > 0 && seepCap > 0 ? 1.0 - Math.pow(1.0 - seepRate, effDt * 60.0) : 0.0;
+      const effSeep = seepRate > 0 && seepCap > 0 ? 1.0 - Math.pow(1.0 - seepRate, subEffDt * 60.0) : 0.0;
       const reachRad = seepReach * (Math.PI / 512.0);
       const fuseSemilagSeep = advMode === 'semilag' && fuse;
       const reachCos = Math.cos(reachRad);
@@ -1502,40 +1446,102 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         }
       };
 
-      bindAdvectDye(
-        psDye.advectDyeP, dyeCube, advDt,
-        advMode === 'semilag' ? dyeDissip : 1.0,
-        fuseDyeSync, fuseSemilagSeep ? effSeep : 0.0, seepCap, reachCos, reachSin
-      );
+      for (let sub = 0; sub < nSub; sub++) {
+        // 1. Curl on S^2
+        gl.useProgram(ps.curlP.prog);
+        gl.uniform1i(ps.curlP.u.uVelocity, velCube.read.attach(0));
+        gl.uniform1i(ps.curlP.u.uRes, SIM_RES);
+        blitCube(curlCube, ps.curlP, mrtW);
 
-      if (advMode === 'semilag') {
-        blitCube(dyeCube.write, psDye.advectDyeP, dyeMrtW, fuseDyeSync ? dyeFold : null, 2);
-        dyeCube.swap();
-        finishUnfusedDye();
-      } else {
-        if (useFold && !fuse) {
-          blitCube(dyeCube.write, psDye.advectDyeP, dyeMrtW);
-          runSyncDye(dyeCube.write, dyeTmpCube, psDye, dyeMrtW);
-        } else {
-          // Fused (or |G| == 1): advected predictor is already symmetric -> write directly to dyeTmpCube!
-          blitCube(dyeTmpCube, psDye.advectDyeP, dyeMrtW, fuseDyeSync ? dyeFold : null, 2);
+        // 2. Vorticity confinement + shear-triggered spherical curl-noise turbulence on S^2
+        simTime += subAdvDt;
+        gl.useProgram(ps.vorticityP.prog);
+        gl.uniform1i(ps.vorticityP.u.uVelocity, velCube.read.attach(0));
+        gl.uniform1i(ps.vorticityP.u.uCurl, curlCube.attach(1));
+        gl.uniform1i(ps.vorticityP.u.uRes, SIM_RES);
+        gl.uniform1f(ps.vorticityP.u.uCurlStrength, vt.curl);
+        gl.uniform1f(ps.vorticityP.u.uDt, subAdvDt);
+        if (ps.vorticityP.u.uTime !== undefined && ps.vorticityP.u.uTime !== null) gl.uniform1f(ps.vorticityP.u.uTime, simTime);
+        // (under an assignment that costs something the eddies of noise are left out: they have neither its period nor its symmetry)
+        if (ps.vorticityP.u.uCalm !== undefined && ps.vorticityP.u.uCalm !== null) gl.uniform1f(ps.vorticityP.u.uCalm, calm ? 1 : 0);
+        blitCube(velCube.write, ps.vorticityP, mrtW);
+        velCube.swap();
+
+        // 3. Covariant divergence on S^2
+        gl.useProgram(ps.divP.prog);
+        gl.uniform1i(ps.divP.u.uVelocity, velCube.read.attach(0));
+        gl.uniform1i(ps.divP.u.uRes, SIM_RES);
+        blitCube(divCube, ps.divP, mrtW);
+
+        // 4. Full-sphere damped Jacobi pressure solve (warm-start 0.8 on iter 0, NO domain-copy freeze)
+        gl.useProgram(ps.pressureP.prog);
+        gl.uniform1i(ps.pressureP.u.uDivergence, divCube.attach(1));
+        gl.uniform1i(ps.pressureP.u.uRes, SIM_RES);
+        gl.uniform1f(ps.pressureP.u.uOmega, PRESSURE_OMEGA);
+        for (let i = 0; i < iters; i++) {
+          gl.uniform1f(ps.pressureP.u.uScale, i === 0 ? 0.8 : 1.0);
+          gl.uniform1i(ps.pressureP.u.uPressure, pressureCube.read.attach(0));
+          blitCube(pressureCube.write, ps.pressureP, mrtW);
+          pressureCube.swap();
         }
 
-        // 9+10+11. MacCormack dye correction (+ fused geodesic seep + fused dye splat + fused symmetry sync)
-        gl.useProgram(psDye.macCormackDyeP.prog);
-        gl.uniform1i(psDye.macCormackDyeP.u.uVelocity, velCube.read.attach(0));
-        gl.uniform1i(psDye.macCormackDyeP.u.uDye, dyeCube.read.attach(1));
-        gl.uniform1i(psDye.macCormackDyeP.u.uDyeHat, dyeTmpCube.attach(2));
-        bindFoldState(psDye.macCormackDyeP.u, 3, 4, DYE_RES, !!fuseDyeSync);
-        gl.uniform1i(psDye.macCormackDyeP.u.uFuseFold, fuseDyeSync);
-        gl.uniform1f(psDye.macCormackDyeP.u.uDt, advDt);
-        gl.uniform1f(psDye.macCormackDyeP.u.uDissip, dyeDissip);
-        gl.uniform1f(psDye.macCormackDyeP.u.uSeepRate, fuse ? effSeep : 0.0);
-        gl.uniform1f(psDye.macCormackDyeP.u.uSeepCap, seepCap);
-        gl.uniform2f(psDye.macCormackDyeP.u.uReachCS, reachCos, reachSin);
-        blitCube(dyeCube.write, psDye.macCormackDyeP, dyeMrtW, fuseDyeSync ? dyeFold : null, 3);
-        dyeCube.swap();
-        finishUnfusedDye();
+        // 5. Pressure gradient subtraction
+        gl.useProgram(ps.gradSubP.prog);
+        gl.uniform1i(ps.gradSubP.u.uPressure, pressureCube.read.attach(0));
+        gl.uniform1i(ps.gradSubP.u.uVelocity, velCube.read.attach(1));
+        gl.uniform1i(ps.gradSubP.u.uRes, SIM_RES);
+        blitCube(velCube.write, ps.gradSubP, mrtW);
+        velCube.swap();
+
+        // 6. Velocity RK2 geodesic advection + exact parallel transport
+        gl.useProgram(ps.advectVelP.prog);
+        gl.uniform1i(ps.advectVelP.u.uVelocity, velCube.read.attach(0));
+        bindFoldState(ps.advectVelP.u, 1, 2, SIM_RES, false);
+        gl.uniform1i(ps.advectVelP.u.uFuseFold, 0);
+        gl.uniform1f(ps.advectVelP.u.uDt, subAdvDt);
+        gl.uniform1f(ps.advectVelP.u.uDissip, velDissip);
+        blitCube(velCube.write, ps.advectVelP, mrtW);
+        velCube.swap();
+
+        // 7. Orbifold velocity symmetry sync (skipped during high-velocity spin motion surrogate; restored cleanly at rest)
+        if (useFold && !skipSyncVel) runSyncVel(ps, mrtW);
+
+        // 8. Dye RK2 advection predictor (+ fused syncDye when fluid.fusePasses is on)
+        bindAdvectDye(
+          psDye.advectDyeP, dyeCube, subAdvDt,
+          advMode === 'semilag' ? dyeDissip : 1.0,
+          fuseDyeSync, fuseSemilagSeep ? effSeep : 0.0, seepCap, reachCos, reachSin
+        );
+
+        if (advMode === 'semilag') {
+          blitCube(dyeCube.write, psDye.advectDyeP, dyeMrtW, fuseDyeSync ? dyeFold : null, 2);
+          dyeCube.swap();
+          finishUnfusedDye();
+        } else {
+          if (useFold && !fuse) {
+            blitCube(dyeCube.write, psDye.advectDyeP, dyeMrtW);
+            runSyncDye(dyeCube.write, dyeTmpCube, psDye, dyeMrtW);
+          } else {
+            // Fused (or |G| == 1): advected predictor is already symmetric -> write directly to dyeTmpCube!
+            blitCube(dyeTmpCube, psDye.advectDyeP, dyeMrtW, fuseDyeSync ? dyeFold : null, 2);
+          }
+
+          // 9+10+11. MacCormack dye correction (+ fused geodesic seep + fused dye splat + fused symmetry sync)
+          gl.useProgram(psDye.macCormackDyeP.prog);
+          gl.uniform1i(psDye.macCormackDyeP.u.uVelocity, velCube.read.attach(0));
+          gl.uniform1i(psDye.macCormackDyeP.u.uDye, dyeCube.read.attach(1));
+          gl.uniform1i(psDye.macCormackDyeP.u.uDyeHat, dyeTmpCube.attach(2));
+          bindFoldState(psDye.macCormackDyeP.u, 3, 4, DYE_RES, !!fuseDyeSync);
+          gl.uniform1i(psDye.macCormackDyeP.u.uFuseFold, fuseDyeSync);
+          gl.uniform1f(psDye.macCormackDyeP.u.uDt, subAdvDt);
+          gl.uniform1f(psDye.macCormackDyeP.u.uDissip, dyeDissip);
+          gl.uniform1f(psDye.macCormackDyeP.u.uSeepRate, fuse ? effSeep : 0.0);
+          gl.uniform1f(psDye.macCormackDyeP.u.uSeepCap, seepCap);
+          gl.uniform2f(psDye.macCormackDyeP.u.uReachCS, reachCos, reachSin);
+          blitCube(dyeCube.write, psDye.macCormackDyeP, dyeMrtW, fuseDyeSync ? dyeFold : null, 3);
+          dyeCube.swap();
+          finishUnfusedDye();
+        }
       }
 
       // A cadence hold above also returns true. Count only the pass

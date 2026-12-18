@@ -1404,5 +1404,16 @@ test('spherical chart advection pace normalizes projdisc, lambert, stereo, and p
   assert.equal(solver.step({ dt: tabletDt, splats: jetSplat, velFade: 0.992, dyeFade: 0.9955, viscosity: 1.0 }), true);
   const tabletAdvDt = numbers.filter((x) => x.name === 'uDt' && x.tag === 'ADVECT_DYE_FS');
   assert.ok(tabletAdvDt.length >= 1 && Math.abs(tabletAdvDt[0].v - tabletDt * stereoPace) < 1e-6, `stereo tablet parent uDt=${tabletAdvDt[0]?.v} expected ${(tabletDt * stereoPace).toFixed(6)}`);
+
+  // When a staggered semi-Lagrangian tablet parent step exceeds 1/12 after pace scaling, split the PDE into substeps <= 1/12 while keeping total advection & wall-clock decay identical.
+  numbers.length = 0;
+  assert.equal(solver.step({ dt: tabletDt, dyeAdvect: 'semilag', splats: jetSplat, velFade: 0.992, dyeFade: 0.9955, viscosity: 1.0 }), true);
+  const subAdvDt = numbers.filter((x) => x.name === 'uDt' && x.tag === 'ADVECT_DYE_FS');
+  assert.equal(subAdvDt.length, 2, `stereo semilag tablet step should split into 2 substeps (got ${subAdvDt.length})`);
+  for (const u of subAdvDt) assert.ok(u.v <= 1 / 12 + 1e-6, `substep uDt=${u.v} exceeds 1/12`);
+  assert.ok(Math.abs(subAdvDt[0].v + subAdvDt[1].v - tabletDt * stereoPace) < 1e-6, 'semilag substep uDt sum equals tabletDt * stereoPace');
+  const subDissip = numbers.filter((x) => x.name === 'uDissip' && x.tag === 'ADVECT_DYE_FS');
+  assert.equal(subDissip.length, 2);
+  assert.ok(Math.abs(subDissip[0].v * subDissip[1].v - Math.pow(0.9955, tabletDt * 60)) < 1e-6, 'semilag substep dyeDissip product matches wall-clock decay');
   solver.destroy();
 });
