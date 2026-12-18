@@ -22412,3 +22412,73 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 - 11. **Not tried:** his Mac's Chrome, his devices. How faint is an agent's choice: the page's own faint ink.
 
 **Waiting for his look** on the Mac at [∗2223 with Time + Color on](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=0.6_0_1_a0&print=jets&tc=g1_t6.0.0.3&dec=0): tick "Any permutation", press Clear; and the `$` in the field.
+
+## Thu 17 Dec 2026 · n-1216-124234 · 2225's unfolding shows overlapping commas: fit fallback Paisley commas inside each fundamental domain · Hub #379
+
+> Feedback, feedback to OrbiFlow: I'm looking at 2225 unfolding, and the pattern is weird. It's supposed to be the comma pattern, but it's like, overlapping. So a single fundamental domain doesn't have the regular Paisley pattern, and you have to use the Paisley pattern there.
+
+(Wed 16 Dec, 12:42.)
+
+**Telemetry**, 12:38 to 12:47 (114 episodes): macOS 26 · Chrome 159 · M5 Max, build `2c725a2` (Orbiflow), on GitHub Pages: `2225` · jets · disc (34 episodes) and `band` (4 episodes). Nearest episode 27175 (ended 12:42:30, 0 skips and 0 pops in 69 frames, tc `g1_p4.1032.2301_t2.1.1`). His view: https://yaroslavvb.github.io/orbiflow/#k=2225&p=01a.a23&c=1.61692_0_0&print=jets&tc=g1_p4.1032.2301_t2.1.1&v=1_1.0388826976_0.1731121466_-2.6050790355&tab=surface&unf=0.007&dir=orbit.5 . Replay: `node tools/repro-episode.mjs 27175`.
+
+**Class.** Every non-`GROWN` hyperbolic orbifold (`2225` and the full `fallback(O)` hyperbolic catalogue) in `src/vendor/folding/hyperbolic/print.js`, while leaving `GROWN` (`237`, `2223`, `3*4`, `*237`), `HANDLE`, `OPEN`, and `SPHERE` intact.
+
+**Built.** Replaced `fallback(O)`'s naive `0.42 * inradius` mark placement (which spanned beyond wall/axis distances on thin fundamental domains like `2225` and overlapped copies) with `buildDomain(O)` + `fitCommaInDomain`: places 1–3 non-overlapping Paisley commas inside the fundamental domain, clearing edges, rotation/mirror axes, and peer commas, and honoring `O.turn` (`db08c367`).
+
+**Built and checked**
+
+- 0, 1. Swept `2225` plus 65+ `FAMOUS` and `defFor*` compact, cusped, funnel, half-funnel, mirror, and turned hyperbolic orbifolds in `test/unfold-paisley.test.js`, and pinned `GROWN`/`HANDLE`/`OPEN`/`SPHERE` texel hashes in `test/unfold-print-hash.test.js`. Combined unit suite passed `300/300` (1 skipped WebKit).
+- 4, 8. Margins (`0.05*scale`, `0.03*scale`), peer clearance (`0.07*scale`), and tip floor (`0.02*scale`) scale uniformly with domain size (`sqrt(D.area)` and inradius); cached in `markCache` (~4.1 ms avg, 14.2 ms max).
+- 11. Guarded Chromium ratchets (`a hyperbolic pillow`, `a surface with a cusp`) passed `28/29` (the single `*iii: 17 in a hundred of the box is the sheet` failure is confirmed pre-existing on clean `origin/main` `1e0442b6`); visually inspected Chromium renders (`2225` exact repro, `unf=0.5`, light theme, `*2223`, `*642`, `2224`, `3333`, `***`, `fff`, `23i`, `i*2`). **Not tried:** real iPad/phone, Safari.
+
+**Waiting for his look** on the Mac at [2225 Surface unfolding](https://yaroslavvb.github.io/orbiflow/#k=2225&p=01a.a23&c=1.61692_0_0&print=jets&tc=g1_p4.1032.2301_t2.1.1&v=1_1.0388826976_0.1731121466_-2.6050790355&tab=surface&unf=1&dir=orbit.5).
+
+## Thu 17 Dec 2026 · n-1217-113747 · Two-finger trackpad scroll in Poincaré and Klein discs moves relative to the pointer · Hub #380
+
+> Request for OrbiFlow. I want to change how the two-finger drag works on the iPad. Uh, it should be different than— Yeah, in the hyperbolic plane. Sorry, in the— I think, uh, in the point curry disk and climb disk, the hyperbolic plane, if I drag with two fingers on my trackpad, the pointer stays in the center. So I should calculate the motions relative to the pointer. Right now the drag is similar to dragging the mouse, but the mouse is different in that if it's close to the edges of the disk, I can see why the motion is fast, whereas with two fingers it's a little confusing. So for the two-fingers trackpad, change how scrolling calculation is done. It should be— Uh, the scroll should be relative to the pointer on the screen.
+
+(Thu 17 Dec, 11:37.)
+
+**Telemetry**, 11:33 to 11:42 (54 episodes): macOS 26 · Chrome 159 · M5 Max, build `745026b` (Orbiflow), on GitHub Pages: `23*` · jets · disc (17 episodes, 40 skips, 12 pops, 32 anomalies incl. `wheel-cadence-jerk`). Nearest episode 29110 (ended 11:37:23, 4 skips and 0 pops in 405 frames, tc `g1_p3.021.120_t6.1.3`). His view: https://yaroslavvb.github.io/orbiflow/#k=23*&p=01a&c=2.4_0_1_m0&print=jets&tc=g1_p3.021.120_t6.1.3&v=0_0.3412861132_0.3942498085_0.2302935624&dir=mirror . Replay: `node tools/repro-episode.mjs 29110`.
+
+**Class.** Two-finger trackpad wheel panning across bounded hyperbolic disc charts (`disc` and `klein`) in `src/pattern-gestures.js`, keeping pointer drags, mouse wheel zoom, Shift+wheel turn, Ctrl+wheel pinch, UHP/Band/Sphere/Euclid charts, and `swipeTrack` Play steering intact.
+
+**Built.** Replaced the hidden `acc` virtual-finger accumulator (which drifted toward the rim and accelerated `2.6x`) with `hypWheelStep` + `wAnchor`: scales two-finger CSS pixel deltas by the local metric Jacobian at pointer `(x, y)` on screen (`1 / (1 - r^2)` on Poincaré `disc`, anisotropic `1 / (1 - r^2)` radial and `1 / sqrt(1 - r^2)` transverse on `klein`, integrated via hyperboloid `exp_p(V)`). Updated two obsolete Dec 1–2 `acc`-circle wheel assertions (`inertial-scrolling-rounds-and-return.mjs` and `there-is-some-rotation-drift-in-the-visualizer-where-if-i.mjs`) to verify metric pointer-relative speed plus mouse-drag circle return, straight out-and-back return, and `sameHome` bearings (`02f28b92`).
+
+**Built and checked**
+
+- 0, 1, 2, 4. Swept center/mid-disc/near-rim/extreme-rim, radial/transverse/diagonal, zoomed/panned, 2-stage and 3-stage filters, and UHP/Band/Sphere/Euclid parity in `test/wheel-pointer-pan.test.js` (combined unit suite `300/300`, 1 skipped WebKit).
+- 7, 8, 10. Smooth exponential wheel filtering preserved without sudden reset jumps; `swipeTrack` and `D.panPhase()` preserved. Guarded Chromium ratchets passed `90/90` across all 9 motion/wheel/zoom/Play sections (`disc ortho/ctr=1.000, rim=2.28 vs 2.29; klein rad=2.28, trn=1.51 vs 1.51`). **Not tried:** physical MacBook trackpad or iPad.
+
+**Waiting for his look** on the Mac at [3333 Poincaré disc](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=disc) and [3333 Klein disc](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=klein) (two-finger scroll near the center vs near the rim).
+
+## Thu 17 Dec 2026 · n-1213-094926 (n-1217-090835) & n-1217-095522 · Draw & Jets Riemann sphere poles + Poincaré/Klein disc rims at infinity in live linear light · Hub #381, #382
+
+> Okay, feedback [for—feedback|∅] for OrbiFlow. I'm [looking,|∅] I'm drawing [the|in the] Riemann sphere version, and there's still a big black hole in the middle. I think I had to do this optimization for clocks where the clocks are completely symmetric. The [JAS|Jets] one, it's only [halfway.|half way] I need to find optimization tricks so that the [JATs|Jets] don't have, like, [this—this—well,|this] in the middle, the [JATs|jets] look like it's not fully rendered. Like, if I zoom in fully, [there's|there is] still [some|a] kind of disk in the middle on the boundary, which doesn't change colors. But, yeah, but in the draw model I [should—maybe|should maybe] I'm not allowed to draw in the middle. [Ugh.|∅] Or maybe I should do some approximation, but the drawer should not have a hole when doing the [Riemann|ribbon] sphere.
+
+(Thu 17 Dec, 09:08 — follow-up verdict on `n-1213-094926`.)
+
+> Feedback to OrbiFlow: maybe I need a special logic to render pixels at the infinite boundary, so in the [point|point-carrier disk] [curry,|∅] [disc|∅] and client [disc,|disk] when things are animated. compute the actual color at infinity and use that for the rim. So the client [disc|disk] and the [point|point-carrier disk] [curry|∅] [disc,|∅] I [want,|∅] yeah, I want the rim to have the color of the location of the, [of|Orbi-Folded] the [OrbiFold|∅] at infinity.
+
+(Thu 17 Dec, 09:55.)
+
+**Telemetry**
+
+- 17 Dec, 09:08: macOS 26 · Chrome 159 · M5 Max, build `745026b` (Orbiflow), on GitHub Pages: `o` · draw · riemann (4 episodes, 19 skips) and `o` · jets · riemann (29 episodes, zoom 1 to 8). Nearest episode 28857 (ended 09:08:29, `o` · draw · riemann, 15 skips in 172 frames). His view: https://yaroslavvb.github.io/orbiflow/#k=o&e=1.41421_0&chart=riemann&print=draw&marks=0&ball=0.9940837_-0.0806422_-0.0335675_0.0645579&z=1.088&pan=-0.0618402_-0.3701292&eye=2.566_-0.344_1_1.145 . Replay: `node tools/repro-episode.mjs 28857`.
+- 17 Dec, 09:55: macOS 26 · Chrome 159 · M5 Max, build `745026b` (Orbiflow), on Spacesheep: `*642` · jets · disc (14 episodes). Nearest episode 29013 (ended 09:55:09, `*642` · jets · disc, 0 skips in 387 frames). His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_2.7747432705_0.1651735979_-1.7034515317 . Replay: `node tools/repro-episode.mjs 29013`.
+
+**Class.** Draw Riemann pole continuum across all 17 flat wallpaper orbifolds (`kind === 'E' && !rosette && !frieze`, including Time+Color), keeping friezes/rosettes/spherical/hyperbolic excluded (`#381`). Jets/Fluid/Waves Riemann pole continuum across flat wallpapers (still, zoomed, and tilted boundary poles) plus live optical infinity rim coloring across closed hyperbolic surfaces on Poincaré `disc` and `klein` in both dark and light themes while keeping `#000000` exterior and excluding funnels (`#382`).
+
+**Built**
+
+- **Draw Riemann pole (`5806796f`)**: Added `poleCell` and `poleCopies` periodic lattice generation in `src/draw-tile.js`, mipmapped WebGL `POLE_FRAG` shader (`textureGrad` + Float64 optical premultiplied mean blend) in `src/draw-tile-gl.js`, and seamless `copyFade` + `preparePole` / `paintPoleInto` cross-fade across 2D stroke mode, WebGL `tiles` mode, `paintInto`, and `meshFrame`/`beside` in `src/draw-view.js`.
+- **Jets Riemann pole & Poincaré/Klein infinity rim (`c49efa05`)**: Widened `poleMip` to `R[8] < 0.75` for zoomed/tilted boundary poles and added a 512×512 `2x2` linear-light mip pyramid (`LIN_MIP_FS` / `prepareLinMip` / `linMipOpticalLin`) across `DISPLAY_E_FS`, `E_CHART_SHUT_FS`, and `E_RIEM_SHEET` (`src/fluid-gl-render.js`, `src/fluid-shaders-display.js`). On closed hyperbolic `disc`/`klein` surfaces (`!hasFunnel`), preserved `rimSoft = 1.0` and added `applyHyperbolicRimAndMip` across `DISPLAY_H_FS`, `DISPLAY_H_FAST_FS`, and `DISPLAY_CACHED_H_FS` plus 8-sample stratified incircle optical mean rim blending in `src/waves-gl.js` `FS_H`.
+
+**Built and checked**
+
+- 0, 1, 2. Tested all 17 wallpapers + deformed sliders + Time+Color + exclusions in `test/draw-riemann-pole.test.js` and pole mip / linear-light shaders in `test/fluid-gl.test.js` (combined unit suite `300/300`, 1 skipped WebKit).
+- 3, 4, 7, 8. Smooth `smoothstep` / `copyFade` transitions in screen CSS px (`pxLo`–`pxHi`, `riemannLod`, `hypConformalLod`), cached static Draw pole canvas (`poleStillCv`, ~2.1–2.3 ms Play frames), one reused 512×512 GL mip FBO per context (`KHR_parallel_shader_compile` staged), exterior kept `0` outside dark discs.
+- 11. Guarded Chromium ratchets passed `59/59` across 6 Draw sections, `45/45` across 7 Jets/Disc/Klein/rim sections, and `24/24` on Riemann Jets turning (`sec:819e0307ae31`); visually inspected Chromium PNGs (`o` `z=1.088` & `z=8`, `*632`, `2222`, `3*3`, `**`, Time+Color, light theme, `2222` Jets `z=2.21`, `**` `z=3`/`z=8`, `*642` disc/Klein dark/light Jets/Fluid/Waves, `23f` funnel control). **Not tried:** physical Mac Chrome, iPad, Pixel 10, Safari.
+
+**Waiting for his look** on the Mac at [o Draw on Riemann](https://yaroslavvb.github.io/orbiflow/#k=o&e=1.41421_0&chart=riemann&print=draw&marks=0&ball=0.9940837_-0.0806422_-0.0335675_0.0645579&z=1.088&pan=-0.0618402_-0.3701292&eye=2.566_-0.344_1_1.145), [2222 Jets on Riemann](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_0&chart=riemann&print=jets&visc=1&tc=t4.2.0.0&v=-0.7294056_6.5216778_0&ball=-0.997736_0.0281029_0.052895_0.03058&z=2.21), and [∗642 Jets disc](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_2.7747432705_0.1651735979_-1.7034515317) (and `&chart=klein` / `&print=waves`).
+
