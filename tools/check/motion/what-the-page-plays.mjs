@@ -57,8 +57,9 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
     await D.click('#reset2'); await rest(D);
     const back = apart(s0, await snap(D));
     ok(moved > 0.05 && back.worst < 1e-9 && back.n > 10, 'after a drag the round arrow brings 23∞ back the way up it opened', `(${moved.toFixed(2)} off after the drag, ${back.worst.toExponential(1)} after the arrow, over ${back.n} points and cusps)`);
-    // (the half-plane sends the nearest cusp to its top: the picture of the books, the half-turn point at i and the points of order 3 at i's two sides)
-    await D.evaluate(() => window.orbiflow.nextView()); await rest(D);
+    // (the half-plane sends the nearest cusp to its top: the picture of the books, the half-turn point at i and the points of order 3 at i's two sides.
+    //  It is put up as a link puts it up: the key's steps do not come to it since Thu 17 Dec 2026, his note of 16:34)
+    await D.evaluate(() => window.orbiflow.setChart('uhp')); await rest(D);
     const hpBox = await D.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return [r.width, r.height]; });
     const hp = await D.evaluate(([W, { y0, S }]) => { const at = (re, im) => window.orbiflow.playable(W / 2 + S * re, y0 - S * im); return { chart: window.orbiflow.state().chart, i: at(0, 1), r: at(0.5, Math.sqrt(3) / 2), l: at(-0.5, Math.sqrt(3) / 2) }; }, [hpBox[0], uhpFrame(hpBox[0], hpBox[1])]);
     ok(hp.chart === 'uhp' && hp.i && hp.i.kind === 'turn' && Math.abs(hp.i.total - Math.PI) < 1e-9 && hp.i.d < 0.02 && [hp.r, hp.l].every((h) => h && h.kind === 'turn' && Math.abs(h.total - (2 * Math.PI) / 3) < 1e-9 && h.d < 0.02),
@@ -148,12 +149,11 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
     await D.waitForFunction(() => !window.orbiflow.play(), null, { timeout: 30000 }); await rest(D);
     const round = apart(b0, await snap(D));
     ok(line && Math.abs(line.len - 2 * Math.acosh(1.5)) < 1e-6 && round.worst < 1e-6 && round.n > 10, 'on 23∞ the slide goes along the shortest closed geodesic (2 arcosh 3/2 long), and after that length the picture is the one it began as', `(length ${line ? line.len.toFixed(6) : '?'}; ${round.worst.toExponential(1)} off over ${round.n} points and cusps)`);
-    // (what stops it: the round arrow and the cutting. Since his Hi-Q ask of Fri 4 Dec 2026 18:04, Play is sticky
-    // across chart, print, slider, and orbifold changes; and since Sat 12 Dec 2026 behind the Surface tab too, which
-    // stopped it until then: the pattern is off the screen there, and Play waits for it.)
+    // (what stops it: the cutting. The round arrow stopped it too until Thu 17 Dec 2026. Since his Hi-Q ask of Fri 4
+    // Dec 2026 18:04, Play is sticky across chart, print, slider, and orbifold changes; and since Sat 12 Dec 2026
+    // behind the Surface tab too, which stopped it until then: the pattern is off the screen there, and Play waits for it.)
     const stops = [];
     for (const [what, act, undo] of [
-      ['the round arrow', () => D.click('#reset2'), null],
       ['the cutting', () => D.evaluate(() => window.orbiflow.setDecompose(true)), () => D.evaluate(() => window.orbiflow.setDecompose(false))],
     ]) {
       await D.click('#go2'); await D.waitForFunction(() => { const p = window.orbiflow.play(); return p && p.kind === 'go' && p.done > 0.02; }, null, { timeout: 3000 });
@@ -164,7 +164,36 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
       if (went || mark !== 'false' || (await playing(D)) || (await pressed(D)) !== 'false') stops.push(what);
       await rest(D);
     }
-    ok(!stops.length, 'the slide is stopped by the round arrow and by the cutting, and it does not start again by itself', stops.length ? `(not by ${stops.join(', ')})` : '');
+    ok(!stops.length, 'the slide is stopped by the cutting, and it does not start again by itself', stops.length ? `(not by ${stops.join(', ')})` : '');
+    // The way home does not stop it, by any hand: his notes of Thu 17 Dec 2026, 09:53 ("it shouldn't stop the
+    // animation; the animation should continue") and 13:51 ("reload button … change the position shouldn't stop the
+    // rotation motion"). The picture, dragged aside and made larger while it slides, is home again at its own size,
+    // and the slide goes on from there with its key pressed: what the picture has moved by since is the slide alone
+    // (a slide by `done` is a motion of trace 1 + 2 cosh(done)). Until then the arrow, the keys and the double click
+    // each stopped the slide.
+    const lie = () => D.evaluate(() => { const p = window.orbiflow.play(), g = window.orbiflow.gone(), st = window.orbiflow.state(); return { on: !!p && p.kind === 'go', done: p ? p.done : 0, L: Math.acosh(Math.max(1, (g[0] + g[4] + g[8] - 1) / 2)), zoom: st.zoom, key: document.getElementById('go2').getAttribute('aria-pressed'), says: /(^|&)play=1(&|$)/.test(st.address) }; });
+    const homes = [], homeTold = [];
+    for (const [what, act] of [
+      ['the round arrow', () => D.click('#reset2')],
+      ['the key 0', () => D.keyboard.press('0')],
+      ['the key Home', () => D.keyboard.press('Home')],
+      ['a double click on the picture', () => D.mouse.dblclick(g.cx + 170, g.cy + 120)],
+    ]) {
+      await D.click('#go2'); await D.waitForFunction(() => { const p = window.orbiflow.play(); return p && p.kind === 'go' && p.done > 0.02; }, null, { timeout: 3000 });
+      await D.mouse.move(g.cx, g.cy); await D.mouse.down(); await D.mouse.move(g.cx + 140, g.cy + 60, { steps: 6 }); await D.mouse.up(); await waitFrames(D, 6);
+      await D.evaluate(() => window.orbiflow.setZoom(2)); await waitFrames(D, 3);
+      const far = await lie();
+      await act(); await waitFrames(D, 4);
+      const now = await lie();
+      await D.evaluate(() => window.orbiflow.goOn(false)); await rest(D);
+      const aside = far.on && Math.abs(far.L - far.done) > 0.05 && far.zoom > 1.5;
+      const home = now.on && now.key === 'true' && now.says && Math.abs(now.L - now.done) < 1e-3 && Math.abs(now.zoom - 1) < 1e-9;
+      if (!aside || !home) homes.push(`${what}: before ${JSON.stringify(far)}, after ${JSON.stringify(now)}`);
+      else homeTold.push(`${what} ${(far.L).toFixed(2)} → ${now.L.toFixed(3)}, ${Math.abs(now.L - now.done).toExponential(0)} off what the slide has gone`);
+      await D.click('#reset2'); await rest(D);
+    }
+    ok(!homes.length, 'the way home does not stop the slide, by the round arrow, the keys 0 and Home or a double click on the picture: the picture, dragged aside and twice as large, is home at its own size, the slide goes on from there, its key stays pressed and the address keeps play=1',
+      homes.length ? `(${homes.join('; ').slice(0, 900)})` : `(how far the picture stood from home, before and after: ${homeTold.join('; ')})`);
     await D.click('#go2'); await D.waitForFunction(() => { const p = window.orbiflow.play(); return p && p.kind === 'go' && p.done > 0.02; }, null, { timeout: 3000 });
     await D.click('#tab-surface'); await waitFrames(D, 4);
     const behind = { at: await playing(D), key: await pressed(D), says: /(^|&)play=1(&|$)/.test((await state(D)).address) };

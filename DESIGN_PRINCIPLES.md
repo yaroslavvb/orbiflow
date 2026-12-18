@@ -495,7 +495,9 @@ black first view of `o` (7 Dec 09:39, principle 4).
   Play's path (`rate`, `dir`) and `play`. `tools/check.mjs` round-trips many of them, a section a note.
 - Since 12 Dec Play waits while the pattern is out of sight and goes on when it is back (`held`, `seen`,
   `sightChanged` in `src/play-controller.js`). Its key stays pressed and the address keeps `play=1`. What stops it:
-  its key, Space, the round arrow over the pattern, a cut's target, the scissors. A new pane or sheet that hides the
+  its key, Space, a cut's target, the scissors. The way home does not, by any hand, since 17 Dec (`wayHome` in
+  `src/page.js`: Reload's press and its list, the keys 0 and Home, a double click on the picture; see "Settled by a
+  later note"). A new pane or sheet that hides the
   pattern calls `playCtrl.sightChanged()` and gets a row in the sweep of twelve ways (`tools/check.mjs`, "his notes
   on Play").
 - Not built: a table of state (key, owner, default, in the address or not, what may change it), and a test that
@@ -797,13 +799,6 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
-- **A plain press on Reload while Play runs.** 17 Dec 09:53, n-1217-095322: *"When the thing is animating and I
-  change a different camera view by a long press on reload, it shouldn't stop the animation; the animation should
-  continue."* Built by those words: a place chosen from Reload's list leaves Play running, and so does a press
-  while Play follows a generator of its list (16 Dec 13:03: *"a single click on the reset should center on the
-  generator, so I can orbit it more clearly"*). A press with no generator chosen still goes home and stops Play, as
-  since the page's first day. Whether that press should leave Play on too he has not said: principle 5 would
-  have it so, and his words name the long press. (`REQUESTS.md`, the entry of Thu 17 Dec on Reload.)
 - **A tap on a feature once no cut is left.** 16 Dec 14:14, n-1216-141431, on 2222 with its one cut made: *"I
   think it's basically because I selected the two things. So the behavior should be: after I select the two corners
   and I click cut, it unselects them."* Cut does let go of the two, and did in his session (14:13:05); two taps
@@ -980,6 +975,13 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - Geodesics: 10 Dec 14:14 wants it in every picker (*"make parity between different places"*); 11 Dec 12:09: *"I
   can get rid of the geodesics."* It left the list then, and the page that afternoon, at his word, typed:
   *"remove geodesics"*.
+- The round arrow under Play: it stopped Play from the page's first days (the record of 4 Dec: "the button and the
+  round arrow stop it"), and was listed with the scissors as what still stops it on 12 Dec. 17 Dec 09:53: *"When the
+  thing is animating and I change a different camera view by a long press on reload, it shouldn't stop the
+  animation; the animation should continue."* 13:51: *"reload button … change the position shouldn't stop the
+  rotation motion."* No way home stops Play now: a place of Reload's list, a press on Reload (which brings a
+  generator chosen in Play's list to the middle, 16 Dec 13:03), the keys 0 and Home, a double click on the picture.
+  A cut's target and the scissors still stop it.
 
 <a id="counted"></a>
 ## How this was counted

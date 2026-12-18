@@ -22321,7 +22321,7 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 - 7. The list no longer moves with what else is open.
 - 11. **Not tried:** his Pixel 10, upright or on its side, in the frame or out of it; his iPads; Safari.
 
-**His to decide.** A press on Reload with no generator chosen still goes home and stops Play, as since the page's first day; his note of 09:53 names the long press. Whether that press should leave Play on too is under "His to decide" in `DESIGN_PRINCIPLES.md`. Nothing is built for it.
+**Asked, and settled by his note of 13:51 that day.** In this build a press on Reload with no generator chosen still went home and stopped Play, as since the page's first day: his note of 09:53 names the long press, and whether the plain press should leave Play on too was put to him. His second note answered it. The entry of n-1217-135114 below has what was built: no way home stops Play.
 
 **Waiting for his look** on the Pixel 10 at [∗642 in the Jets, in Spacesheep's frame](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&p=k0-k1-k2&c=&print=jets) (hold Reload's key, upright and on its side, with Play's card open and shut), and on the Mac at [∗642 with Play about ∗6](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&dir=orbit.6&play=1): drag the picture aside and press Reload, then choose another place from its list.
 
@@ -22482,3 +22482,35 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 **Waiting for his look** on the Mac at [o Draw on Riemann](https://yaroslavvb.github.io/orbiflow/#k=o&e=1.41421_0&chart=riemann&print=draw&marks=0&ball=0.9940837_-0.0806422_-0.0335675_0.0645579&z=1.088&pan=-0.0618402_-0.3701292&eye=2.566_-0.344_1_1.145), [2222 Jets on Riemann](https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_0&chart=riemann&print=jets&visc=1&tc=t4.2.0.0&v=-0.7294056_6.5216778_0&ball=-0.997736_0.0281029_0.052895_0.03058&z=2.21), and [∗642 Jets disc](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_2.7747432705_0.1651735979_-1.7034515317) (and `&chart=klein` / `&print=waves`).
 
+## Thu 17 Dec 2026 · n-1217-135114 · No way home stops Play: Reload's press, the keys 0 and Home, a double click · Hub #366
+
+> changing the button, reload button, but change the position shouldn't, shouldn't stop the rotation motion.
+
+(Thu 17 Dec, 13:51, n-1217-135114: his second note on it that day. The first, of 09:53, is in the entry of n-1217-110549 above, which had put one press to him as a question.)
+
+**Telemetry.** Pixel 10 Pro XL · Chrome 159, build `df694bd`, on GitHub Pages, `*642` · jets · disc, Play about ∗6; 30 episodes in those minutes, his hand on Play's path, on Play and on Time + Color. Nearest episode 29686. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&dir=orbit.6&play=1 . Replay: `node tools/repro-episode.mjs 29686`
+
+**The build first.** He spoke at `df694bd`, where a press on Reload and every place of its list stopped Play. Build `7b038e0`, live two hours later, answered the case he stood on: with Play about ∗6 a press brings ∗6 to the middle and Play goes on, and a place of the list leaves it on. This entry is what that build had left: the press with no place to go to, and the other hands that ask for the way home.
+
+**Class.** The way home, by every hand that asks for it: a press on Reload, its hold where the surface has no place to list, the keys `0` and `Home`, a double click on the picture. Under every path Play can follow: none chosen, a generator with a place of its own, one with none (a slide of the plane, a glide's line). On each geometry, a frieze and a strip.
+
+**Root cause.** Three ways home, two of them older than Reload's list. The keys and the double click called the page's `centre()`, which stops Play and never looked at Play's path. The press went to the generator, and to that same `centre()` where there was none.
+
+**Built**
+
+- One act for all of them, `wayHome` in `src/page.js`. A generator of the list chosen in Play is brought to the middle; with none, or one with no place of its own, the picture goes home. Play is set aside for the move and taken up from where the picture then stands, the way a change of chart takes it up; its path and its rate are not touched.
+- So the keys `0` and `Home` and a double click do what the button does (principle 2): with Play about ∗6 they bring ∗6 to the middle. Before, they went home whatever was chosen.
+- With Play off every way home is what it was.
+
+**Not built.** A cut's target and the scissors still stop Play: each brings a cut under its sliders, which is no change of position. Play's key and Space stop it, as they are there to.
+
+**Built and checked**
+
+- 0. In a browser (`tools/check/ui/reload-list-at-its-key.mjs`, its part 3b, 109 cases): `∗642`, `23∞`, `22×`, `2222`, `∗22∞`, `532` and `∞∞` at the laptop, `∗642` and `2222` at the Pixel 10's size; with no path chosen and with each generator of Play's list chosen there; by the press in every case, and by the two keys and the double click with no path, with the first generator and with the last. The picture, made larger first, is at its own size, Play is on with its key pressed, the address keeps `play=1` and its `dir=`, and the view goes on changing. `22×` opens with the scissors on, where Play is not offered: they are put away first.
+- 2. Every way home is the one act (`test/ui-1217-pins.test.js`). In a browser the four hands on `23∞`, from a picture dragged aside and twice as large: it is home at its own size, and what it has moved by since is the slide alone (`tools/check/motion/what-the-page-plays.mjs`).
+- 5. Play stays on, on its path. Two checks that held the old rule hold this one now: "the round arrow stops it, as before" (`tools/check/motion/a-hand-on-the-pattern-does-not-stop-the-slide-that-goes-on.mjs`), and the list of what stops the slide, which keeps the cutting alone.
+- 7. With Play off nothing changes: the sections that press the way home at rest (the rosettes, the band, the flat and the round charts, the two-finger zoom, `oof`, the famous ones) read as on `main`. Every check that fails in them fails on a clean copy of `main` too, with the same numbers.
+- The run, on the mini, Chrome for Testing 158: 66 sections of the browser checks (987 checks) for this entry and the next. With each failing section run alone 40 checks fail: 39 on a clean copy of `main` `67a40a11` too, and one that was the next entry's new sweep read wrongly (mended, 5 of 5 alone). One check of the Waves on the band at the iPad's size fails beside two other workers and passes alone, as it did in the whole run of this day's batch. The unit suite: 4893 tests, the 26 failures of `main`'s own tree and no other.
+- 11. **Not tried:** his Pixel 10, his iPads, a Pencil, Safari, his Mac's Chrome. A finger's double tap on a phone: the phone's cases press Reload. The keys with the picture itself in focus, and a double click on the picture's upper layer: the unit pin says both are wired to the same act, and neither was pressed in a browser. His own rate through the move: read in the code, not measured.
+
+**Waiting for his look** on the Pixel 10 at [∗642 in the Jets with Play on](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&play=1): drag the picture aside and press Reload. The picture comes home and goes on sliding. Then choose Orbit 6 in Play's list and press Reload again.

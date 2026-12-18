@@ -449,7 +449,7 @@ disc = createDisc($('c2'), {
     });
   },
   onMotion: () => request(),
-  onReset: () => centre(),
+  onReset: () => wayHome(),
   onZoom: (factor, x, y, fromTwin = false, source) => {
     glide = null; unslide();
     const res = zoomPattern(factor, x, y);
@@ -1576,7 +1576,7 @@ function setZoom(z, quiet = false) {
 
 /**
  * The picture is brought home. `keepGo`: Play as it was asked for (playCtrl.asked()), where the caller takes it up
- * again after the move (centreOn, centreOnWay): it is then set aside and not stopped.
+ * again after the move (centreOn, centreOnWay, wayHome): it is then set aside and not stopped.
  */
 function centre(keepGo = null) {
   const sl = pageFidelity.getSkipLog();
@@ -2706,7 +2706,7 @@ function centreOn(pt) {
  * trajectory like orbit 4 or orbit 6, then just a single click on the reset should center on the generator, so I can
  * orbit it more clearly." A generator that is one place's own (the turn about Q3) is centred as that place of Reload's
  * list is: one move for both. Says whether it did: with no generator chosen, or one that has no place of its own (a
- * slide of the plane, a spin), the press is the way home as it was.
+ * slide of the plane, a spin), the caller goes home (wayHome).
  */
 function centreOnWay() {
   if (!m || m.kind === 'B') return false;
@@ -2721,6 +2721,21 @@ function centreOnWay() {
   moveToTarget(playCtrl.wayTarget(dir, tcCardBase()));
   afterCentreOn(keepGo);
   return true;
+}
+/**
+ * The way home, by every hand: a press on Reload (and its hold where the surface has no place to list), the keys 0
+ * and Home, a double click on the picture. A generator of the list chosen in Play is brought to the middle
+ * (centreOnWay); with none, or one that has no place of its own, the picture goes home. Play goes on through either:
+ * his note of Thu 17 Dec 2026, 13:51, "reload button … change the position shouldn't stop the rotation motion". Until
+ * then a press with no place to go to stopped Play (a slide of the plane, a glide, the shortest closed geodesic), and
+ * the keys and the double click stopped it whatever its path and never went to the generator.
+ */
+function wayHome() {
+  if (centreOnWay()) return;
+  const keepGo = playCtrl.asked();
+  centre(keepGo);
+  // (Play as it was asked for, from home: it goes on at once, or waits for the pattern to be in sight with its key pressed)
+  if (keepGo && !playCtrl.takeUp(keepGo)) address();
 }
 /** The generator of a place of Reload's list is lit over the picture while a mouse, a Pencil or the keyboard is on the place (null: none). */
 let placeLit = false;
@@ -2737,7 +2752,7 @@ centreUI = installCentrePop({
   resetFigure,
   centre,
   centreOn,
-  centreOnWay,
+  wayHome,
   lightPlace,
   closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); closeViewsNote(false); tcDialog.close(false); },
 });
@@ -2771,7 +2786,7 @@ const inputUI = installPageInputListeners({
   getPaneBridge: () => paneBridge, getPlayCtrl: () => playCtrl, getGovernor: () => governor,
   getZipView: () => zipView, getUnfView: () => unfView, getAbout: () => about, getFamous: () => catalogUI.famous,
   isDecomposing: () => decomposing, isBoth: both, isShown2: shown2, isShown3: shown3, getMainTab: () => mainTab,
-  cardsAreTabs, setOpenCut: (v) => { openCut = v; }, syncOpen, hitAt, playable, choose, cutNow, setMarks, marksOn, load, centre, figureAlone, resetFigure,
+  cardsAreTabs, setOpenCut: (v) => { openCut = v; }, syncOpen, hitAt, playable, choose, cutNow, setMarks, marksOn, load, wayHome, figureAlone, resetFigure,
   movePattern, settleAll, panePush, refreshPreview, address, handOnPlay, unslide, clearGlide: () => { glide = null; },
   setGoCaught: (v) => { goCaught = v; }, setMain, setDecompose, setInfo, zipUp, unfoldUp,
   bookWalks: () => bookWalks(), bookGo: catalogUI.bookGo, infoUp, fullAddress, flatChartOf, activeChart, setChart,

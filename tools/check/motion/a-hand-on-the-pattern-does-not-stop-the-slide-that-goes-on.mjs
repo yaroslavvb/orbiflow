@@ -76,15 +76,17 @@ section('his note of Sun 6 Dec 2026, 16:01: a hand on the pattern does not stop 
     const under = await going(D);
     ok(off0.kind === '' && off0.pressed === 'false' && alone.kind === '' && far(alone.gone) > 0.5 && on(under) && Math.abs(far(under.gone) - far(alone.gone)) < 0.05 * far(alone.gone),
       'the button stops it; and under the slide the hand moves the picture as it does with the slide off: the same drag takes the middle of the picture as far', `(${far(alone.gone).toFixed(3)} with the slide off, ${far(under.gone).toFixed(3)} under a slide all but still)`);
-    // (the round arrow under the slide: it stops it, as it did ("the button and the round arrow stop it", the record
-    // of Fri 4 Dec), and the picture is back where it opened, at rest)
+    // (the round arrow under the slide: it does not stop it. His notes of Thu 17 Dec 2026, 09:53 and 13:51: "reload
+    // button … change the position shouldn't stop the rotation motion". The picture is back where it opened, and the
+    // slide, all but still here, goes on from there with its button pressed. Until then the arrow stopped it ("the
+    // button and the round arrow stop it", the record of Fri 4 Dec).)
     await D.click('#reset2'); await waitFrames(D, 6);
     const home = await going(D);
-    if (home.kind) await D.evaluate(() => window.orbiflow.goOn(false));          // (not stopped: the check below says so)
+    await D.evaluate(() => window.orbiflow.goOn(false));
     await rest(D);
     const homeAt = await going(D);
-    ok(home.kind === '' && home.pressed === 'false' && far(homeAt.gone) < 1e-9,
-      'the round arrow stops it, as before: the picture comes back to where it opened, at rest, and the button is let go', `(after the round arrow the middle is ${far(homeAt.gone).toExponential(1)} from home)`);
+    ok(on(home) && far(home.gone) < 0.01 && homeAt.kind === '' && homeAt.pressed === 'false' && far(homeAt.gone) < 0.01,
+      'the round arrow does not stop it: the picture comes back to where it opened and the slide goes on from there, its button pressed; the button stops it', `(after the round arrow the slide is ${home.kind === 'go' ? 'on' : 'off'}, its button ${home.pressed === 'true' ? 'pressed' : 'let go'}, and the middle ${far(home.gone).toExponential(1)} from home)`);
     // (a tap on a mark while the slide goes on plays nothing, and stops nothing. The marks move under the slide, so
     // one is found and tapped in one go in the page, with a pointer made there; the same tap with the slide off
     // plays the turn about that mark)

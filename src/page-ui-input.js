@@ -1417,12 +1417,12 @@ export function createPrintMenuUI(deps) {
 }
 
 /**
- * Reload (#reset2). A press brings the picture home; with a generator chosen in Play's list, it brings that generator
- * to the middle (`centreOnWay`, which says whether it did: his note of Wed 16 Dec 2026, 13:03). A long press or a right
- * click opens the list of the surface's named places (centre-pop.js), and the one under a mouse or a Pencil has its
- * generator lit over the picture (`lightPlace`).
+ * Reload (#reset2). A press is the way home (`wayHome`, page.js): the picture goes home, or, with a generator chosen
+ * in Play's list, that generator comes to the middle (his note of Wed 16 Dec 2026, 13:03), and Play goes on through
+ * either (his note of Thu 17 Dec 2026, 13:51). A long press or a right click opens the list of the surface's named
+ * places (centre-pop.js), and the one under a mouse or a Pencil has its generator lit over the picture (`lightPlace`).
  */
-export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, centreOnWay = null, lightPlace = null, closeOthers }) {
+export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, wayHome = null, lightPlace = null, closeOthers }) {
   const key = $('reset2');
   const canList = () => {
     const m = getModel();
@@ -1430,7 +1430,7 @@ export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre
   };
   /** The surface has a place to list. One with none (the sphere 1, the strip ∞∞) has no list: a long press there is a press. */
   const hasPlaces = () => canList() && specialPointsOf(getModel()).length > 0;
-  const home = () => { if (!(typeof centreOnWay === 'function' && centreOnWay())) centre(); };
+  const home = () => { if (typeof wayHome === 'function') wayHome(); else centre(); };
   const centrePop = createCentrePop({
     pop: $('centre-pop'),
     key,
@@ -1649,7 +1649,7 @@ export function installPageInputListeners(deps) {
     setMarks,
     marksOn,
     load,
-    centre,
+    wayHome,
     figureAlone,
     resetFigure,
     movePattern,
@@ -1699,7 +1699,7 @@ export function installPageInputListeners(deps) {
   stage2.addEventListener('wheel', (ev) => { page.hand.lastWheelAt = performance.now(); if (paneBridge.on && disc.wheel(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) stage2.addEventListener(type, (ev) => { if (paneBridge.on && disc.gesture(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage2.addEventListener(type, (ev) => { if ((paneBridge.on || type !== 'pointerdown') && ev.target === p2El && disc.pointer(ev)) ev.stopPropagation(); }, { capture: true });
-  p2El.addEventListener('dblclick', () => { if (paneBridge.on) centre(); });
+  p2El.addEventListener('dblclick', () => { if (paneBridge.on) wayHome(); });
   stage2.addEventListener('contextmenu', (ev) => { if (ev.target === $('c2') || ev.target === p2El || ev.target === stage2) ev.preventDefault(); });
   stage2.addEventListener('selectstart', (ev) => { if (ev.target === $('c2') || ev.target === p2El || ev.target === stage2) ev.preventDefault(); });
   p2El.addEventListener('touchstart', (ev) => { if (ev.target === p2El) ev.preventDefault(); }, { passive: false });
@@ -1739,7 +1739,7 @@ export function installPageInputListeners(deps) {
     if (!d && ev.key !== '0' && ev.key !== 'Home') return;
     if (d && d[0] && !ev.shiftKey && bookWalks()) return;
     ev.preventDefault(); ev.stopPropagation();
-    if (!d) { centre(); return; }
+    if (!d) { wayHome(); return; }
     const r = Math.tanh(0.35 / 2);
     clearGlide(); handOnPlay(); unslide(); disc.stop();
     movePattern([0, 0], [d[0] * r, d[1] * r]);   // (on the band's strip the same number is as far: 2 atan(tanh(d / 2)) up, d along)
@@ -1863,7 +1863,7 @@ export function installPageInputListeners(deps) {
     if (!playCtrl.togglePrintPaused()) emitNoop('anim-pause', 'unavailable');
   });
   if (!deps.centreManaged) {
-    $('reset2').addEventListener('click', () => { if (figureAlone()) resetFigure(); else centre(); });
+    $('reset2').addEventListener('click', () => { if (figureAlone()) resetFigure(); else wayHome(); });
   }
   // (the Surface's one key for Unfold and Zip it up, and the key on each one's strip that goes to the other:
   //  page-guest-kinds.js. A key that is gray says why at a press, in a few words beside it, and opens nothing)
@@ -2003,7 +2003,7 @@ export function installPageInputListeners(deps) {
       ev.preventDefault();
     } else if (ev.key === '0' || ev.key === 'Home') {
       if (surfActive) resetFigure();
-      else if (isShown2()) centre();
+      else if (isShown2()) wayHome();
       else return;
       ev.preventDefault();
     }

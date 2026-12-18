@@ -9,10 +9,14 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 //     should center on the generator";
 //   Thu 17 Dec, 09:53: "When the thing is animating and I change a different camera view by a long press on reload, it
 //     shouldn't stop the animation";
+//   Thu 17 Dec, 13:51, on the Pixel 10 with Play about ∗6 on: "reload button … change the position shouldn't stop the
+//     rotation motion" (a press with no place to go to still stopped Play, and so did the keys 0 and Home and a
+//     double click on the picture, whatever Play's path);
 //   Thu 17 Dec, 11:48: "the icon at the top should represent movement, and also the reload icon maybe should
 //     represent centering".
 // The class of the first is every screen of his times every thing the page can have up when the key is held, not the
-// Pixel 10 with nothing up; of the second every path that is one place's own, on each geometry.
+// Pixel 10 with nothing up; of the second every path that is one place's own, on each geometry; of the fourth every
+// hand that asks for the way home, on each geometry, whatever Play's path is.
 const rectOf = (P, sel) => P.evaluate((s) => {
   const el = document.querySelector(s);
   if (!el || el.hidden) return null;
@@ -181,6 +185,69 @@ section('his note of Thu 17 Dec 2026, 11:05: Reload\'s list opens at its key on 
       JSON.stringify({ before, listed, after, moving, moved: a1 !== a0, goesOn: a2 !== a1 }));
     await ctx.close();
   }
+
+  // 3b. No way home stops Play, by any hand (his note of 13:51). The hands: a press on Reload, the keys 0 and Home, a
+  //     double click on the picture; on a phone a finger's tap on Reload. The paths: none chosen, then each generator
+  //     of Play's list chosen there (one that has a place of its own is brought to the middle, one that has none
+  //     leaves the way home). The picture, made larger first, is at its own size again, Play is on with its key
+  //     pressed, the address keeps play=1 and the view goes on changing.
+  const HANDS = {
+    'a press on Reload': (P, touch) => (touch ? P.tap('#reset2') : P.click('#reset2')),
+    'the key 0': (P) => P.keyboard.press('0'),
+    'the key Home': (P) => P.keyboard.press('Home'),
+    'a double click on the picture': async (P) => { const c = await P.locator('#c2').boundingBox(); await P.mouse.dblclick(c.x + 0.62 * c.width, c.y + 0.6 * c.height); },
+  };
+  const homeBad = [], homeTold = [];
+  let homeN = 0;
+  for (const [id, sig] of [['laptop', '*642'], ['laptop', '23i'], ['laptop', '22x'], ['laptop', '2222'], ['laptop', '*22i'], ['laptop', '532'], ['laptop', 'ii'], ['pixel-10', '*642'], ['pixel-10', '2222']]) {
+    const opts = contextOf(pickDevices(id)[0]), touch = !!opts.hasTouch, name = pickDevices(id)[0].name;
+    const { ctx, page: P } = await openBare(opts, 'k=' + sig + '&print=jets');
+    await rest(P).catch(() => {});
+    // (22× opens with the scissors on, and Play is not offered under them: they are put away first, as he would)
+    if (await P.evaluate(() => !!window.orbiflow.state().dec)) { await P.evaluate(() => window.orbiflow.setDecompose(false)); await rest(P).catch(() => {}); }
+    const press = (sel) => (touch ? P.tap(sel) : P.click(sel));
+    await P.evaluate(() => window.orbiflow.path.open());
+    await waitFrames(P, 3);
+    const listed = await P.evaluate(() => [...document.querySelectorAll('#path-ways [data-way]')].map((b) => b.dataset.way));
+    await P.evaluate(() => window.orbiflow.path.close());
+    await waitFrames(P, 2);
+    const ways = ['', ...listed];
+    let cases = 0;
+    for (const way of ways) {
+      if (way) {
+        await P.evaluate(() => window.orbiflow.path.open());
+        await waitFrames(P, 3);
+        await press('#path-ways [data-way="' + way + '"]');
+        await waitFrames(P, 3);
+        await P.evaluate(() => window.orbiflow.path.close());
+        await waitFrames(P, 2);
+      }
+      const hands = touch ? ['a press on Reload'] : way === '' || way === ways[1] || way === ways[ways.length - 1] ? Object.keys(HANDS) : ['a press on Reload'];
+      for (const hand of hands) {
+        if (!(await playing(P))) { await P.evaluate(() => window.orbiflow.goOn(true)); await P.waitForFunction(() => { const p = window.orbiflow.play(); return !!p && p.kind === 'go'; }, null, { timeout: 5000 }).catch(() => {}); }
+        const was = await playing(P);
+        await P.evaluate(() => window.orbiflow.setZoom(1.6));
+        await waitFrames(P, 3);
+        const z0 = await P.evaluate(() => window.orbiflow.state().zoom);
+        await HANDS[hand](P, touch);
+        await P.waitForTimeout(500);
+        await waitFrames(P, 3);
+        const after = await P.evaluate(() => { const p = window.orbiflow.play(), st = window.orbiflow.state(); return { on: !!p && p.kind === 'go', key: document.getElementById('go2').getAttribute('aria-pressed'), says: /(^|&)play=1(&|$)/.test(st.address), zoom: st.zoom, dir: (st.address.match(/(?:^|&)dir=([^&]*)/) || [])[1] || '', a: st.address }; });
+        await P.waitForTimeout(300);
+        const a2 = await addressOf(P);
+        homeN++; cases++;
+        if (!(was && z0 > 1.5 && after.on && after.key === 'true' && after.says && Math.abs(after.zoom - 1) < 1e-9 && a2 !== after.a && after.dir === way)) {
+          homeBad.push(`${name}, ${sig}, ${way || 'no path chosen'}, ${hand}: ${JSON.stringify({ was, z0, on: after.on, key: after.key, says: after.says, zoom: after.zoom, dir: after.dir, goesOn: a2 !== after.a })}`);
+        }
+      }
+    }
+    homeTold.push(`${name} ${sig} ${cases}`);
+    await P.evaluate(() => window.orbiflow.goOn(false));
+    await ctx.close();
+  }
+  ok(homeBad.length === 0 && homeN > 60,
+    'no way home stops Play: a press on Reload, the keys 0 and Home and a double click on the picture bring the picture to its own size and place (or its generator to the middle) and Play goes on, its key pressed and play=1 in the address, on a hyperbolic, a flat and a round surface, a frieze and a strip, with no path chosen and with each generator of Play\'s list',
+    homeBad.length ? `${homeBad.length} of ${homeN}: ${homeBad.slice(0, 5).join('; ')}` : `(${homeN} cases: ${homeTold.join(', ')})`);
 
   // 4. A surface with no place to list has no list, and no dead press: held or right-clicked, Reload brings the view home.
   for (const [id, sig] of [['laptop', '1'], ['laptop', 'ii'], ['pixel-10', '1'], ['pixel-10', 'ii']]) {
