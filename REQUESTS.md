@@ -22636,3 +22636,80 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 **Waiting for his look** on the iPad/Mac at [632 unfolding from 0.023](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&tc=c2.1.0_t2.1.0&v=0_0_-2.5936195&eye=-0.258_0.064_1_0.001&tab=surface&unf=0.023&rate=0.5&dir=orbit.6) (and `442`, `333`, `2222` from `unf=0` through `unf=1`).
 
+## Wed 16 Dec 2026 · n-1216-121804 · Detect external machine load in telemetry so optimization hotspots skip overloaded runs · Hub #393
+
+> Good. Back to OrbiFlow. Uh, I realized that the skipping is caused by another copy of Chrome doing the testing, so make sure the telemetry includes this kind of information. I don't want to over-optimize for the case when the computer is overloaded.
+
+(Wed 16 Dec, 12:18.)
+
+**Telemetry.** M5 Chrome, build `dcb2282`: `*642` · jets · disc (`tc=c2.0.0.1_t2.0.0.1`, `dir=orbit.4`, `play=1`). Episodes `26844`, `26852`, `26858`, `26889`, `26926`. View: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&dir=orbit.4&play=1 . Replay: `node tools/repro-episode.mjs 26926`.
+
+**Class.** Host/external CPU & scheduler contention detection across client (`PressureObserver` + 250 ms timer/scheduler lag), Cloudflare collector reports (`assessMachineLoad`, `loadedHotspots`, `/agent.md`), and daily scorer (`tools/jerk-daily`), across browsers with or without `PressureObserver` (Chrome, Safari, Firefox), without suppressing visual complaints or pops.
+
+**Built (`369d4b51`).** Decoupled 250 ms timer-lag probing from 1,000 ms pressure sampling (`lagLate16`, `schedLagCount`, `schedLagMaxMs`) in `src/load-context.js`, `src/skip-log.js`, and `src/skip-log-format.js` while keeping meter-tape determinism; added `assessMachineLoad` (`cpu-pressure`, `scheduler-lag`, `timer-lag`) and separated machine-loaded-only skip combos into `loadedHotspots` / Markdown "Machine-Loaded Hotspots" in `collector/src/load-context.js`, `stats-episodes.js`, and `stats-reports.js` (while retaining visual faults/pops in Top Hotspots); propagated `load.external` in `tools/jerk-daily/lib/*`.
+
+**Built and checked**
+
+- 0, 1, 5, 7, 10. Combined Wave 16 unit suite passed `1,845/1,847` (`collector/` `149/149`; Wave 16 `test/` + `tools/jerk-daily/test/` `1,696/1,698`, 2 skipped Playwright WebKit); collector deploy & post-push `/agent.json` verification run on push.
+- 11. **Not tried:** physical multi-browser loaded runs on M5 Chrome, Safari, and Firefox.
+
+**Waiting for his look** on the Mac at [`*642` Jets Play](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&dir=orbit.4&play=1) and telemetry [`/agent.md`](https://fn-telemetry.mathornament.workers.dev/agent.md).
+
+## Tue 15 Dec 2026 · n-1215-171013 · Fix conformal ring wrap period for Time+Color friezes · Hub #394
+
+> to, feedback to OrbiFlow. I just I just took one of the freezes, and I opened the conformal ring and it doesn't match up, so I think the conformal ring visualization is broken for this kind of, this kind of visualization, so maybe look at my history to fix it.
+
+(Tue 15 Dec, 17:10.)
+
+**Telemetry.** Build history: `∞*` · jets · ring (`tc=c3.0.1_t5.0.1`, `v=1.6264367_0_0`, `z=1.077`). Episodes `22748`, `22751`. View: https://yaroslavvb.github.io/orbiflow/#k=i*&chart=ring&print=jets&tc=c3.0.1_t5.0.1&v=1.6264367_0_0&z=1.077 . Replay: `node tools/repro-episode.mjs 22751`.
+
+**Class.** All 7 friezes (`∞∞`, `∞*`, `∞×`, `*∞∞`, `22∞`, `2*∞`, `*22∞`) with plain and Time+Color assignments on `chart=ring` across all prints (Jets, Scrolls, Clocks, Draw), 2D outlines/marks, fluid splat wrapping, and ring Play pacing.
+
+**Built (`39495493`).** Computed `ringCopies(period) = 8` when `period` divides `8` else `max(1, round(8 / period)) * period` in `src/euclid-chart.js` and propagated it through `src/disc.js`, `src/euclid-draw.js`, `src/fluid-domain-splats.js`, `src/fluid-gl.js`, `src/page.js`, and `src/play-controller.js`, so every frieze and Time+Color assignment closes cleanly at `θ = ±π`.
+
+**Built and checked**
+
+- 0, 1, 2, 4, 7, 8, 9, 10. Combined Wave 16 unit suite passed `1,845/1,847` (2 skipped WebKit); Ring/Frieze Chromium ratchets passed `34/34` across 5 sections; Chromium screenshots of `∞*` (dark, light, zoomed, playing) and all 7 friezes on `chart=ring` checked with `hits=0`.
+- 11. **Not tried:** physical iPad/Mac Safari.
+
+**Waiting for his look** on the Mac/iPad at [`∞*` Jets on conformal ring](https://yaroslavvb.github.io/orbiflow/#k=i*&chart=ring&print=jets&tc=c3.0.1_t5.0.1&v=1.6264367_0_0&z=1.077).
+
+## Tue 15 Dec 2026 · n-1215-141253 · Unify pointer-anchored release inertia across touch, pen, mouse, and wheel · Hub #395
+
+> Feedback for OrbiFlow: there's something weird about the inertia in Star 642, so when I drag a finger, uh, and— and there's some motion when I'm dragging a finger. When I let go, I expect things to go in the same direction. Right now, on my laptop, when I— when I drag and let go with my— on my iPad, it feels like the direction is changing... refactor[ed] the logic so that the two-finger scrolling on computer and my iPad reuse some of the functionality, so I don't have this discrepancy.
+
+(Tue 15 Dec, 14:12.)
+
+**Telemetry.** `*642` · jets · disc (`v=0_-0.1774999703_0.2060683384_-1.5359041049`). Episodes `21548`, `21535`. View: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_-0.1774999703_0.2060683384_-1.5359041049 . Replay: `node tools/repro-episode.mjs 21535`.
+
+**Class.** Release inertia & trackpad wheel scrolling across hyperbolic (`disc`, `klein`, `uhp`, `band`), spherical (`globe`, `stereo`, `projdisc`, `lambert`), and Euclidean (`plane`, `proj`, `riemann`, `ring`) charts, for trackpad wheel, touch, pen, and mouse, plus Play steering.
+
+**Built (`ed3b80fc`, `c8c54740`).** Unified pointer-anchored chart Jacobian stepping across `stepWheel` and `stepRun` via `stepAnchoredHyp`, `stepAnchoredS2`, and `stepAnchoredProj` in `src/pattern-gestures.js`, keeping `straightStep` home continuous across off-center frames and release transitions without resetting to center origin; fixed spaced `2d-blur` Clocks deceleration travel estimation in `src/fidelity.js` (`0.5 * (speedVal + prevApp.speedPx)`) uncovered by combined `× Clocks globe` (`n-1213-090452`) testing.
+
+**Built and checked**
+
+- 0, 1, 2, 4, 7, 10. Combined Wave 16 unit suite passed `1,845/1,847` (2 skipped WebKit); Inertia/Wheel Chromium ratchets passed `40/40` across 5 sections; `n-1212-194952` Chromium ratchet passed `5/6` (`0` fresh failures; `× Clocks globe` `shutter=true copyPops=0 fidPops=0 events=`; 1 pre-existing baseline failure on `3333 UHP Scrolls Play x16`); guarded Chromium `*642` Jets `releaseTurn` meter at `r=0.75` measured `0°` wheel / `0.6°` touch / `5.9°` mouse on disc and `0°` / `1.2°` / `1.3°` on klein (`flagged=0`).
+- 11. **Not tried:** physical iPad touch drag and Mac trackpad.
+
+**Waiting for his look** on the iPad/Mac at [`*642` Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_-0.1774999703_0.2060683384_-1.5359041049).
+
+## Thu 17 Dec 2026 · n-1217-114223 · Eliminate 3333 Clocks scroll work-freezes with dyadic z-shell spatial hashing · Hub #396
+
+> Feedback to OrbiFlow: I'm scrolling the 3333 on my Mac right now through Spaceship, and I'm observing significant jerks.
+
+(Thu 17 Dec, 11:42.)
+
+**Telemetry.** Mac · Spacesheep: `3333` · clocks (`p=01a.a23`, `c=2.63392_0_0`, `tc=t3.1.0.0`). Episodes `29166`, `29167`. View: https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=clocks&marks=0&tc=t3.1.0.0&v=0_0.0614033404_0.607356785_1.4937189796 . Replay: `node tools/repro-episode.mjs 29167`.
+
+**Class.** Hyperbolic `clockCopies()` spatial deduplication and pruning across all high-`z` hyperbolic surfaces (`3333`, `oo`, `77777777`, `*2223`, etc.) and charts (`disc`, `klein`, `uhp`, `band`).
+
+**Built (`9dafab72`).** Bucketed hyperbolic points in `clockCopies()` (`src/clocks.js`) by dyadic `z`-shell `b = floor(log2(1 + z))` with exact boundary shell overlap checks, O(1) bucket-head prepends, and `cache.count` pruning at `18 * most` so high-`z` walks never collapse into boundary buckets or scan unpruned lists.
+
+**Built and checked**
+
+- 0, 1, 3, 7, 10. Combined Wave 16 unit suite passed `1,845/1,847` (2 skipped WebKit); Clocks Chromium ratchets (`18` sections, `143` checks) passed all non-baseline checks (`0` fresh failures after `c8c54740`; `1` baseline `3333 UHP Scrolls Play x16`, `2` pre-existing `*2222 waves riemann` and `let go STILL held`, `1` flaky pass1-only `632 riemann` already present on `abfb63ce`); headless Chromium HiDPI (`3048×1858`) `3333` profiling improved `walkMax 244.1ms -> 4.6ms`, `clkMax 244.5ms -> 6.9ms`, `clkP95 78.3ms -> 2.4ms`, `skips 276 -> 2` (`clkPops 0`), and `3333-band` `walkMax 1857.1ms -> 8.0ms`, `freezeMaxMs 2152.9ms -> 0ms`.
+- 11. **Not tried:** physical MacBook Pro M5 Max Chrome + Spacesheep iframe.
+
+**Waiting for his look** on the Mac via Spacesheep at [3333 Clocks](https://spacesheep.dev/@yaroslavvb/orbiflow#k=3333&p=01a.a23&c=2.63392_0_0&print=clocks&marks=0&tc=t3.1.0.0&v=0_0.0614033404_0.607356785_1.4937189796) (and [GitHub Pages](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=clocks&marks=0&tc=t3.1.0.0&v=0_0.0614033404_0.607356785_1.4937189796)).
+
+
