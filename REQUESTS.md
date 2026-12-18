@@ -23116,3 +23116,26 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 
 
+
+## Fri 18 Dec 2026 · Ghosting during camera motion · Hub #424
+
+> Look in the telemetry reports for ghosting, and summarize the reason if it's something that's easy to fix. Look at the telemetry reports over the last couple of days.
+
+**Scope.** From 09:31 PT on Dec 16 through 09:31 PT on Dec 18 the collector returned 5,337 Orbiflow episodes. Excluding 154 with incomplete detail and those without motion samples left 2,410 episodes. The model flagged 12,865 of 564,489 samples (2.28%). The rates use episode counts. The bar is cumulative and the reports contain no visual confirmation of ghosting. The mix of gestures and builds changed over the two days.
+
+| Primary action | Flagged samples | Samples | Flagged share |
+| --- | ---: | ---: | ---: |
+| Wheel | 4,148 | 62,984 | 6.59% |
+| Surface turn | 3,754 | 12,402 | 30.27% |
+| Drag | 1,784 | 73,076 | 2.44% |
+| Pinch zoom | 1,208 | 5,819 | 20.76% |
+| Play | 102 | 314,664 | 0.03% |
+
+Wheel and Surface turns accounted for 61.4% of flags. The shutter was active on 10,058 of 10,128 eligible Surface turn samples. Large motion between draws can still leave distinct edges in the estimated exposure. The meter attributed 2,772 flags across all actions to sharp generator overlays, overlapping the table. CPU pressure was nominal during episodes accounting for 8,408 flags and unavailable for the rest.
+
+**Narrowest fix to try.** On build `3f271c1`, one `432` Jets globe wheel zoom went from 0.801× to 8×. It flagged 25 of 27 samples and had no shutter on any of 26 eligible steps. A guarded Chromium replay gave 8 of 37 flags with 26 of 26 covered, so the recording alone did not reproduce the missing exposure.
+
+- Principle 0. A controlled two-way pinch in Chromium at laptop size exposed only 2 of 27 moving steps on the globe, against 30 of 30 on the `*642` disc. With the pointer at the globe centre it exposed zero of 27. The [fluid shutter](src/fluid-loop.js#L1055) takes radial motion from the disc, Klein and Riemann paths. Spherical Jets lack that input. Include radius changes alongside rotation in the spherical exposure.
+- Principle 3. The `442` Riemann path exposed 24 of 24 steps around the picture centre and zero of 24 around the canvas centre. A scratch trace confirmed that the moving centre failed the [continuity check](src/fluid-loop.js#L1065). Reuse the disc's measured pivot displacement through both the check and the Riemann shader. Simply relaxing the check would blur about the wrong point.
+- Principle 10. The [ghost model](src/fidelity-math.js#L252) estimates visible copies. More shutter samples alone cannot cover a zoom step that bypasses the shutter.
+- Principle 11. Investigation only. No product changes, visual equivalence claim, physical device runs or full suite.
