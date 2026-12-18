@@ -59,20 +59,30 @@ test('computeShockPlan gates cleanly on paused, ppt, motion, tier, phone, and ov
   assert.ok(low.strength < mid.strength && mid.strength < high.strength && high.strength === 1);
   assert.ok(low.iters <= high.iters && low.iters >= 3);
   assert.equal(high.iters, 8);
-  assert.ok(high.maxRadius <= 6 && high.maxRadius >= 4);
-  assert.ok(high.tensorScale >= 14);
+  assert.ok(high.maxRadius <= 14 && high.maxRadius >= 8);
+  assert.ok(high.tensorScale >= 16);
 
-  // Paused wheel/touch zoom stays sharp while zooming with capped iterations.
+  // Paused wheel/touch zoom & gentle scroll stay sharp while capping iterations for 60 Hz headroom.
   const pausedZoom = computeShockPlan({ ppt: 12, paused: true, zooming: true, movingTouch: true });
   assert.equal(pausedZoom.active, true);
   assert.equal(pausedZoom.strength, 1);
   assert.equal(pausedZoom.iters, 4);
 
+  const pausedScroll = computeShockPlan({ ppt: 20, paused: true, motionAlpha: 0.6, shut: false });
+  assert.equal(pausedScroll.active, true);
+  assert.ok(pausedScroll.strength >= 0.75 && pausedScroll.strength <= 1);
+  assert.equal(pausedScroll.iters, 4);
+
+  const phoneScroll = computeShockPlan({ ppt: 20, paused: true, isPhone: true, motionAlpha: 0.6, shut: false });
+  assert.equal(phoneScroll.active, true);
+  assert.ok(phoneScroll.strength >= 0.75);
+  assert.equal(phoneScroll.iters, 3);
+
   // Phone budget caps iterations and stride.
   const phoneHigh = computeShockPlan({ ppt: 20, paused: true, isPhone: true });
   assert.equal(phoneHigh.iters, 5);
-  assert.equal(phoneHigh.maxRadius, 4.5);
-  assert.equal(phoneHigh.tensorScale, 10);
+  assert.equal(phoneHigh.maxRadius, 7.5);
+  assert.equal(phoneHigh.tensorScale, 14);
 });
 
 function createMockShockGL({ parallelCompile = false } = {}) {
@@ -158,7 +168,12 @@ function createMockShockGL({ parallelCompile = false } = {}) {
       events.drawsByTag.set(tag, (events.drawsByTag.get(tag) || 0) + 1);
     },
     uniform1i: () => {},
-    uniform1f: () => {},
+    uniform1f: (loc, val) => {
+      if (loc) {
+        events.uniform1fCalls ??= [];
+        events.uniform1fCalls.push([curProg?.tag || '', loc.name, val]);
+      }
+    },
     uniform2f: () => {},
     uniform4f: () => {},
     uniformMatrix3fv: () => {},
@@ -297,4 +312,46 @@ test('createFluidShockPass respects parallel compile and forceSync on cold pause
 
   shock.dispose();
   assert.equal(env.events.deletedVaos, 1, 'disposes self-created VAO');
+});
+
+test('shock filter scales stride/tensor across zoom depths (z=4..32), conserves scroll (mAlpha > 0) strength, and keeps dark/light parity', () => {
+  resetFlags();
+  // 1. Zoom-depth scaling across ppt in [4, 8, 16, 24, 36]
+  const ppts = [4, 8, 16, 24, 36];
+  const plans = ppts.map((ppt) => computeShockPlan({ ppt, paused: true }));
+  for (let i = 1; i < plans.length; i++) {
+    assert.ok(plans[i].maxRadius >= plans[i - 1].maxRadius, `maxRadius non-decreasing from ppt=${ppts[i - 1]} to ${ppts[i]}`);
+    assert.ok(plans[i].tensorScale >= plans[i - 1].tensorScale, `tensorScale non-decreasing from ppt=${ppts[i - 1]} to ${ppts[i]}`);
+  }
+  assert.ok(plans[3].maxRadius >= 12 && plans[4].maxRadius === 14, 'high-zoom desktop/tablet reaches 14px multi-scale stride');
+  assert.ok(plans[4].tensorScale === 26, 'high-zoom desktop/tablet reaches 26px tensor smoothing');
+
+  // 2. Scroll stability (mAlpha > 0): stays active with bounded 4-iter budget and >= 0.75 strength
+  for (const mAlpha of [0, 0.15, 0.35, 0.6, 0.9, 1.0]) {
+    const p = computeShockPlan({ ppt: 22, paused: true, motionAlpha: mAlpha, shut: false });
+    assert.equal(p.active, true, `active at mAlpha=${mAlpha}`);
+    assert.ok(p.strength >= 0.75, `strength stays >= 0.75 at mAlpha=${mAlpha} (got ${p.strength})`);
+    assert.equal(p.iters, mAlpha > 0.15 ? 4 : 8, `iters bounded at mAlpha=${mAlpha}`);
+    assert.equal(p.maxRadius, Math.min(14, 0.62 * 22));
+  }
+
+  // 3. Shader invariants: sub-stride monotonic ramp guard, stride-normalized edgeGate, curveBias guard, dark/light symmetry
+  const stepSrc = SHOCK_SHADERS.SHOCK_STEP_FS;
+  assert.ok(stepSrc.includes('0.5 * dn'), 'sub-stride monotonicity guard protects thin crisp features');
+  assert.ok(stepSrc.includes('gNorm'), 'stride-normalized gradient gate prevents soft mist terracing');
+  assert.ok(stepSrc.includes('tensorTangentAt') && stepSrc.includes('tDiff'), 'curved streamline tangent smoothing preserves contour continuity');
+  assert.ok(!stepSrc.includes('lightIn('), 'inflection detection stays in display color space for dark/light parity');
+
+  // 4. Mock-GL uniform verification for zoomed (maxRadius=14, tensorScale=26) vs mid (maxRadius=5, tensorScale=10)
+  const env = createMockShockGL();
+  const shock = createFluidShockPass(env.gl, env.gl.createVertexArray(), { isFloat: true });
+  assert.equal(shock.beginScene(1600, 1200), true);
+  shock.apply({ wPx: 1600, hPx: 1200, strength: 1, iters: 8, maxRadius: 14, tensorScale: 26 });
+  const stepStrides = env.events.uniform1fCalls.filter(([tag, name]) => tag === 'SHOCK_STEP_FS' && name === 'uStride').map(([, , v]) => v);
+  const tensorStrides = env.events.uniform1fCalls.filter(([tag, name]) => tag === 'SHOCK_TENSOR_FS' && name === 'uStride').map(([, , v]) => v);
+  assert.equal(stepStrides.length, 8);
+  assert.equal(stepStrides[0], 14);
+  assert.equal(stepStrides[7], 1);
+  assert.ok(tensorStrides[0] > 6 && tensorStrides[0] <= 10, `zoomed tensor stride scaled cleanly: ${tensorStrides[0]}`);
+  shock.dispose();
 });

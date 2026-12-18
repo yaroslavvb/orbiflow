@@ -41,7 +41,9 @@ const ss = (a, b, x) => {
 /**
  * Pure per-frame plan for whether and how strongly the shock filter runs.
  * Requires `paused === true` and `ppt > 2.0`, guaranteeing zero live program compiles or FBO
- * passes while playing, panning, or zooming live views. Ramps smoothly across ppt in [2.0, 5.0].
+ * passes while playing, panning, or zooming live views. Ramps smoothly across ppt in [2.0, 5.0],
+ * scales stride/tensor reach with `ppt` up to z=32+, and keeps paused scroll/pan active (with
+ * bounded iterations) whenever motion blur shutter is not heavy.
  */
 export function computeShockPlan({
   ppt = 1,
@@ -65,16 +67,18 @@ export function computeShockPlan({
     ? (1 - ss(0.05, 0.30, Number.isFinite(shutOpen) && shutOpen > 0 ? shutOpen : 1))
     : 1;
   const mAlpha = Number.isFinite(motionAlpha) ? Math.max(0, motionAlpha) : 0;
-  const motionWeight = 1 - ss(0.10, 0.45, mAlpha);
+  // Keep shock active during gentle/settling paused scroll so sharpness and intensity do not drop out
+  // as soon as motionAlpha rises above 0.10; gently taper at high motionAlpha while capping iters.
+  const motionWeight = 1 - 0.25 * ss(0.20, 0.90, mAlpha);
 
   const strength = pptWeight * shutWeight * motionWeight;
   if (!(strength > 0.01)) return inactive;
 
   const maxIters = isPhone ? 5 : 8;
   let iters = Math.max(3, Math.round(maxIters * (0.45 + 0.55 * strength)));
-  if (zooming) iters = Math.min(iters, maxIters <= 5 ? 3 : 4);
-  const maxRadius = Math.max(1.5, Math.min(isPhone ? 4.5 : 6.0, 0.38 * ppt));
-  const tensorScale = Math.max(1.5, Math.min(isPhone ? 10.0 : 18.0, ppt));
+  if (zooming || movingTouch || mAlpha > 0.15) iters = Math.min(iters, maxIters <= 5 ? 3 : 4);
+  const maxRadius = Math.max(1.5, Math.min(isPhone ? 7.5 : 14.0, 0.62 * ppt));
+  const tensorScale = Math.max(1.5, Math.min(isPhone ? 14.0 : 26.0, 1.15 * ppt));
   return { active: true, strength, iters, maxRadius, tensorScale };
 }
 
@@ -385,7 +389,7 @@ void main() {
   float tr = jxx + jyy;
   float diff = jxx - jyy;
   float disc = sqrt(max(0.0, diff * diff + 4.0 * jxy * jxy));
-  float coh = disc / (tr + 1e-6);
+  float coh = disc / (tr + 2e-4);
 
   float ang = 0.5 * atan(2.0 * jxy, diff);
   vec2 n = vec2(cos(ang), sin(ang));
@@ -404,10 +408,24 @@ void main() {
     vec3 dir = delta / g;
     float dp = dot(cp.rgb - c0.rgb, dir);
     float dm = dot(c0.rgb - cm.rgb, dir);
-    float mono = smoothstep(0.0, 0.008, min(dp, dm));
-    float asym = (dp - dm) / (dp + dm + 1e-4);
-    float edgeGate = smoothstep(0.015, 0.10, g) * smoothstep(0.15, 0.55, coh);
-    float w = clamp(smoothstep(0.0, 0.30, abs(asym)) * uShockGain * edgeGate * mono * pairSafe, 0.0, 0.42);
+    float rampOk = 1.0;
+    if (uStride > 1.75) {
+      vec4 cpm = texture(uSrc, clamp(uv + 0.5 * dn, lo, hi));
+      vec4 cmm = texture(uSrc, clamp(uv - 0.5 * dn, lo, hi));
+      pairSafe *= smoothstep(0.92, 0.995, min(cpm.a, cmm.a));
+      float d1 = dot(cmm.rgb - cm.rgb, dir);
+      float d2 = dot(c0.rgb - cmm.rgb, dir);
+      float d3 = dot(cpm.rgb - c0.rgb, dir);
+      float d4 = dot(cp.rgb - cpm.rgb, dir);
+      float minSub = min(min(d1, d2), min(d3, d4));
+      rampOk = smoothstep(-0.005, 0.025, minSub / g);
+    }
+    float mono = smoothstep(0.0, 0.035, min(dp, dm) / g) * rampOk;
+    float asym = (dp - dm) / (abs(dp) + abs(dm) + 1e-4);
+    float asymDrive = smoothstep(0.0, 0.14, abs(asym));
+    float gNorm = g / (1.0 + 0.15 * max(0.0, uStride - 1.0));
+    float edgeGate = smoothstep(0.015, 0.080, gNorm) * smoothstep(0.12, 0.46, coh);
+    float w = clamp(asymDrive * uShockGain * edgeGate * mono * pairSafe, 0.0, 0.45);
     vec3 target = asym < 0.0 ? cp.rgb : cm.rgb;
     col = mix(col, target, w);
   }
@@ -430,9 +448,9 @@ void main() {
     vec4 cm2 = texture(uSrc, m2);
     float tSafe = pairSafe * smoothstep(0.92, 0.995, min(min(cp1.a, cp2.a), min(cm1.a, cm2.a)));
     float tDiff = max(length(cp1.rgb - cm1.rgb), 0.7 * length(cp2.rgb - cm2.rgb));
-    float tGate = (1.0 - smoothstep(0.22, 0.60, tDiff)) * smoothstep(0.22, 0.68, cohBoost);
     vec3 tAvg = 0.28 * col + 0.24 * (cp1.rgb + cm1.rgb) + 0.12 * (cp2.rgb + cm2.rgb);
-    col = mix(col, tAvg, clamp(uTanGain * tGate * tSafe, 0.0, 0.55));
+    float tGate = (1.0 - smoothstep(0.16, 0.46, tDiff)) * smoothstep(0.18, 0.58, cohBoost);
+    col = mix(col, tAvg, clamp(uTanGain * tGate * tSafe, 0.0, 0.52));
   }
 
   o = vec4(clamp(col, 0.0, c0.a), c0.a);
@@ -773,7 +791,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
       const nIters = Math.max(1, Math.round(iters));
       const baseR = Math.max(1.0, maxRadius);
       const tScale = Math.max(1.5, tensorScale);
-      const tBase = Math.max(1.2, Math.min(6.0, 0.35 * tScale));
+      const tBase = Math.max(1.2, Math.min(8.0, 0.35 * tScale));
       const refreshAt = Math.floor(nIters / 2);
 
       setPassStateGl(gl, vao);
@@ -799,7 +817,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
 
         if (it === 0 || it === refreshAt) {
           const decay = it === 0 ? 1.0 : 0.7;
-          const tStride = Math.max(1.0, Math.min(4.5, 0.28 * tScale * decay));
+          const tStride = Math.max(1.0, Math.min(10.0, 0.32 * tScale * decay));
           gl.useProgram(tensorP.prog);
           gl.uniform1i(tensorP.u.uSrc, bindTex(read.tex, 0));
           gl.uniform1i(tensorP.u.uVelMap, bindTex(velFbo.tex, 1));
@@ -808,12 +826,12 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
           gl.uniform1f(tensorP.u.uStride, tStride);
           drawPass(tenA.fbo, tenW, tenH);
 
-          runBlurStage(Math.max(1.0, Math.min(4.5, 0.25 * tScale * decay)));
-          runBlurStage(Math.max(2.0, Math.min(10.0, 0.55 * tScale * decay)));
+          runBlurStage(Math.max(1.0, Math.min(8.5, 0.28 * tScale * decay)));
+          runBlurStage(Math.max(2.0, Math.min(18.0, 0.58 * tScale * decay)));
         }
 
-        const stepShock = (it < 2 ? 0.36 : 0.68) * strength;
-        const stepTan = (it < 2 ? 0.72 : 0.48) * strength;
+        const stepShock = (it < 2 ? 0.62 : it < nIters - 2 ? 0.78 : 0.65) * strength;
+        const stepTan = (it < 2 ? 0.56 : it < nIters - 2 ? 0.40 : 0.28) * strength;
         gl.useProgram(stepP.prog);
         gl.uniform1i(stepP.u.uSrc, bindTex(read.tex, 0));
         gl.uniform1i(stepP.u.uTensor, bindTex(tenA.tex, 1));
