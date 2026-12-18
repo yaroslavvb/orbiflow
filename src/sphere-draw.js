@@ -905,7 +905,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
     hasDotsS = true;
   }
   paintSphereMarksFlush(ctx, { hasDots: hasDotsS, fadePaths: fadePathsS, hasFade: hasFadeS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
-  o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0);
+  o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0, !!o.marksExposed);
 
   // 6. Feature name pills when decomposing (smooth copy tracking & handoff)
   const chartName = G.chartId === 3 ? 'projdisc' : (G.chartId === 4 ? 'lambert' : 'stereo');
@@ -1368,6 +1368,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
     }
     usedOverlayTile = true;
     if (!o.motion && C.cones.length) paintPeirceCones(null, markTiles, G, 20, false, true, null, 1);
+    o.onGeneratorDraw?.(C.mirrors.length > 0 || C.glides.length > 0 || C.cones.length > 0, !!o.marksExposed);
   }
 
   if (!usedOverlayTile) {
@@ -1392,7 +1393,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
       }
     }
     const drewCones = !marksOff && C.cones.length && paintPeirceCones(ctx, markTiles, G, 20, true, true, isFluid ? o.colors : null, isFluid ? 0.78 : MARK_FADE);
-    o.onGeneratorDraw?.(stroked || !!drewCones);
+    o.onGeneratorDraw?.(stroked || !!drewCones, !!o.marksExposed);
   }
 
   // 6. Feature name pills (smooth copy tracking & handoff across visible tiles)

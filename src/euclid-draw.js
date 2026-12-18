@@ -9,7 +9,7 @@ import { BAND } from './euclidean.js';
 import {
   markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
-  mirrorInk, transInk, traceArrowHeadsOnPolyline,
+  mirrorInk, mirrorInk4, transInk, transInk4, generatorLineSample, traceArrowHeadsOnPolyline,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
@@ -343,11 +343,16 @@ export function createEuclidDrawer(labelTracker) {
     const ink = o.ink || (dark ? '#e8e8ee' : '#22222a');
     const isFluid = !!o.isFluid;
     const overlayOnly = !!o.overlayOnly;
+    const skipRim = !!o.skipRim;
+    const skipNames = !!o.skipNames;
     const over = !!o.over;
     const marksOff = o.marksOff !== undefined ? !!o.marksOff : o.marks === false;
     const glDrewCones = !!o.glDrewCones;
     const glDrewLines = !!o.glDrewLines;
     const glDrewSegs = !!o.glDrewSegs;
+    let genStroked = false;
+    let genConeDrawn = false;
+    let generatorLine = null;
     const sc = o.scene || {};
     const colors = o.colors || NONE;
     const n = o.n !== undefined ? o.n : (colors.length && o.names ? o.names.length : (o.collar ? o.collar.length : 0));
@@ -1187,6 +1192,9 @@ export function createEuclidDrawer(labelTracker) {
       const cInkE = isFluid
         ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)')
         : (dark ? 'rgba(235,196,136,0.72)' : 'rgba(130,78,38,0.62)');
+      const sampleLine = isFluid && !over && (!!o.onGeneratorDraw || !!o.wantGenResult);
+      const mInk4 = sampleLine ? mirrorInk4(dark, true) : null;
+      const tInk4 = sampleLine ? transInk4(dark, true) : null;
       const mW = isFluid ? 1.1 : 1.3;
       const mirB = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
       const crossB = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
@@ -1203,13 +1211,24 @@ export function createEuclidDrawer(labelTracker) {
       for (const l of linesShown || NONE) {
         if (!l || !l.p || !l.t) continue;
         const step = l.step > 0 ? l.step : 0;
+        let drawnMask = 0;
         if (l.mirror) {
           if (selK.has(l.c)) {
             const pth = new Path2D();
             traceLineInto(pth, l.p, l.t);
             selMirrors.push(pth);
+            drawnMask = 8;
           } else {
-            mirMask |= traceLineInto(mirB, l.p, l.t, null, step);
+            drawnMask = traceLineInto(mirB, l.p, l.t, null, step);
+            mirMask |= drawnMask;
+          }
+          if (sampleLine && !generatorLine && drawnMask) {
+            const aPt = [l.p[0] - 0.5 * l.t[0], l.p[1] - 0.5 * l.t[1], 1];
+            const bPt = [l.p[0] + 0.5 * l.t[0], l.p[1] + 0.5 * l.t[1], 1];
+            projectEuclidInto(G, aPt, _proj);
+            const ax = _proj[0], ay = _proj[1];
+            projectEuclidInto(G, bPt, _proj);
+            generatorLine = generatorLineSample('mirror', mInk4, dark, false, W, H, ax, ay, _proj[0], _proj[1]);
           }
         } else if (l.cross) {
           if (selK.has(l.c)) {
@@ -1224,8 +1243,18 @@ export function createEuclidDrawer(labelTracker) {
             const pth = new Path2D();
             traceLineInto(pth, l.p, l.t, transHeads);
             selMirrors.push(pth);
+            drawnMask = 8;
           } else {
-            transMask |= traceLineInto(transB, l.p, l.t, transHeads, step);
+            drawnMask = traceLineInto(transB, l.p, l.t, transHeads, step);
+            transMask |= drawnMask;
+          }
+          if (sampleLine && !generatorLine && drawnMask) {
+            const aPt = [l.p[0] - 0.5 * l.t[0], l.p[1] - 0.5 * l.t[1], 1];
+            const bPt = [l.p[0] + 0.5 * l.t[0], l.p[1] + 0.5 * l.t[1], 1];
+            projectEuclidInto(G, aPt, _proj);
+            const ax = _proj[0], ay = _proj[1];
+            projectEuclidInto(G, bPt, _proj);
+            generatorLine = generatorLineSample('translation', tInk4, dark, false, W, H, ax, ay, _proj[0], _proj[1]);
           }
         }
       }
@@ -1282,6 +1311,7 @@ export function createEuclidDrawer(labelTracker) {
           ctx.fill(crossHeads);
         }
       }
+      if (mirMask || transMask || crossMask || selMirrors.length) genStroked = true;
       for (const p of selMirrors) {
         ctx.lineWidth = 6; ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.stroke(p);
         ctx.lineWidth = mW; ctx.strokeStyle = mInkE; ctx.stroke(p);
@@ -1411,6 +1441,7 @@ export function createEuclidDrawer(labelTracker) {
     }
 
     if (!glDrewCones) {
+      if (hasFade0 || hasFade1 || hasFull || ringBadges.length || bigCones.length) genConeDrawn = true;
       const baseAlpha = isFluid ? 0.85 : MARK_FADE;
       const paintFadeBucket = (pth, mult) => {
         if (isFluid) {
@@ -1493,7 +1524,7 @@ export function createEuclidDrawer(labelTracker) {
     }
 
     // ---- 9. Feature name pills ----
-    if (o.names && o.names.some(Boolean)) {
+    if (!skipNames && o.names && o.names.some(Boolean)) {
       const plate = dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)';
       ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
       ctx.textAlign = 'center';
@@ -1575,8 +1606,13 @@ export function createEuclidDrawer(labelTracker) {
     ctx.restore();
 
     // ---- 10. Crisp circular border for proj & riemann ----
-    if (isDiscChart && !over) strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
+    if (!skipRim && isDiscChart && !over) strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
 
-    return { markStats, commaStats };
+    const genDrawn = genStroked || genConeDrawn || markStats.dots > 0 || Object.keys(markStats.n).length > 0;
+    if (o.onGeneratorDraw && !over) {
+      o.onGeneratorDraw(genDrawn, !!o.marksExposed, generatorLine);
+    }
+
+    return { markStats, commaStats, genDrawn, generatorLine };
   };
 }

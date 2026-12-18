@@ -329,6 +329,8 @@ export function createSpherePainter(labelTracker) {
     paintSphereNamePills(ctx, labelChooser, labelTracker, {
       chart: sphereChart, G, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink,
       cones: refSc.cones || [], useViewOnRef,
+      peirceCones: sphereChart === 'peirce' ? (refSc.cones || []) : null,
+      markTiles: sphereChart === 'peirce' ? peirceVisibleTiles(G, 1.2 * PEIRCE_K) : null,
     });
   }
 
@@ -604,7 +606,7 @@ export function createSpherePainter(labelTracker) {
     ctx.beginPath();
     const hasDotsS = !marksOff && globeMarks(markScS, null, o.orders, cx, cy, Rpx, markStats, ctx, ringBadgesS);
     paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: isFluid ? 0.78 : MARK_FADE, colors: isFluid ? o.colors : null });
-    o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0);
+    o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0, !!o.marksExposed);
 
     // Selected cones & feature name pills on front hemisphere when decomposing
     paintSphereNamePills(ctx, labelChooser, labelTracker, {

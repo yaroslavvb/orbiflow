@@ -823,7 +823,10 @@ export function buildDashedRibbons(pts, dashAng, gapAng, closed = true) {
  * Draw a cone/corner mark at canonical S^2 point `p` with frame `T` onto a cubemap face using
  * the exact local 2x2 gnomonic Jacobian so marks stay 100% conformal across cube edges & corners.
  */
-function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S) {
+/**
+ * Draw a spherical cone/corner mark projected onto one cube face.
+ */
+function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = MARK_FADE, colors = null) {
   const p = c.p;
   if (!p) return;
   const F = face.F, R = face.R, D = face.D;
@@ -865,13 +868,14 @@ function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S) {
     cy,
   );
   if (isRingOrder(ord)) {
-    markBadge(ctx, ord, 0, 0, UNIT_R, ink, ground);
+    const bCol = (colors && colors[c.f]) ? colors[c.f] : ink;
+    markBadge(ctx, ord, 0, 0, UNIT_R, bCol, ground);
   } else {
     ctx.beginPath();
     if (marked(ord)) markShape(ctx, ord, 0, 0, UNIT_R, 0);
     else ctx.arc(0, 0, UNIT_R, 0, TAU);
     ctx.fillStyle = ink;
-    ctx.globalAlpha = MARK_FADE;
+    ctx.globalAlpha = alpha;
     ctx.fill();
   }
   ctx.restore();
@@ -1088,8 +1092,37 @@ uniform sampler2D uZoomTex;
 uniform mat3 uZoomBasis;
 uniform float uZoomInvTan;
 uniform float uZoomSrgb;
+uniform float uFluidMarks;
 
-vec3 sampleSphere(vec3 q) {
+vec4 cubeFluidLin(vec3 q) {
+  vec4 s = texture(uCube, q);
+  if (s.a <= 1e-4) return vec4(0.0);
+  return vec4(srgbToLin(clamp(s.rgb / s.a, 0.0, 1.0)) * s.a, s.a);
+}
+
+vec4 sampleSphere4(vec3 q) {
+  if (uFluidMarks > 0.5) {
+    if (uZoomOn != 0) {
+      vec3 loc = uZoomBasis * q;
+      if (loc.z > 0.12) {
+        vec2 g = (loc.xy / loc.z) * uZoomInvTan;
+        float m = max(abs(g.x), abs(g.y));
+        if (m < 0.985) {
+          vec2 uv = 0.5 + 0.5 * g;
+          vec4 zc = texture(uZoomTex, uv);
+          vec4 zLin = zc.a > 1e-4
+            ? vec4((uZoomSrgb > 0.5 ? clamp(zc.rgb / zc.a, 0.0, 1.0) : srgbToLin(clamp(zc.rgb / zc.a, 0.0, 1.0))) * zc.a, zc.a)
+            : vec4(0.0);
+          if (m > 0.92) {
+            float w = smoothstep(0.985, 0.92, m);
+            return mix(cubeFluidLin(q), zLin, w);
+          }
+          return zLin;
+        }
+      }
+    }
+    return cubeFluidLin(q);
+  }
   if (uZoomOn != 0) {
     vec3 loc = uZoomBasis * q;
     if (loc.z > 0.12) {
@@ -1101,14 +1134,16 @@ vec3 sampleSphere(vec3 q) {
         vec3 zLin = uZoomSrgb > 0.5 ? zc : srgbToLin(zc);
         if (m > 0.92) {
           float w = smoothstep(0.985, 0.92, m);
-          return mix(texture(uCube, q).rgb, zLin, w);
+          return vec4(mix(texture(uCube, q).rgb, zLin, w), 1.0);
         }
-        return zLin;
+        return vec4(zLin, 1.0);
       }
     }
   }
-  return texture(uCube, q).rgb;
+  return vec4(texture(uCube, q).rgb, 1.0);
 }
+
+vec3 sampleSphere(vec3 q) { return sampleSphere4(q).rgb; }
 `;
 
 // Tight circumscribed 12-gon bounding mesh for 3D Globe (skips all background pixels without discard!)
@@ -1170,7 +1205,7 @@ const GLOBE_RIM_COV_GLSL = `
   float dRim = length(cssPos - uCenter) - uRpx;
   float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
   float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
-  if (rimCov <= 0.002 && rimLine <= 0.002) discard;`;
+  if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;`;
 
 const GLOBE_COMPOSITE_GLSL = `
   vec3 srgb = linToSrgb(rgbLin);
@@ -1178,6 +1213,11 @@ const GLOBE_COMPOSITE_GLSL = `
   vec4 outC = vec4(srgb * rimCov, rimCov);
   outC = vec4(rimSrgb * rimLine, rimLine) + outC * (1.0 - rimLine);
   o = outC;`;
+
+const FLUID_COMPOSITE_GLSL = `
+  vec3 fluidSrgb = acc4.a > 1e-4 ? linToSrgb(clamp(acc4.rgb / acc4.a, 0.0, 1.0)) : vec3(0.0);
+  float fa = clamp(acc4.a * rimCov, 0.0, 1.0);
+  o = vec4(fluidSrgb * fa, fa);`;
 
 // 3D Globe: 4-tap RGSSAA at rest or the shutter directly from the mipmapped SRGB8_ALPHA8 cubemap.
 // Kept separate from PEIRCE_GLSL so initial 3D Globe load compiles in < 5 ms (no Jacobi theta trig loops!).
@@ -1210,9 +1250,30 @@ vec3 globePoint(vec2 cssPos) {
 }
 
 vec3 sampleGlobeAt(vec2 cssPos) { return sampleSphere(uViewT * globePoint(cssPos)); }
+vec4 sampleGlobeAt4(vec2 cssPos) { return sampleSphere4(uViewT * globePoint(cssPos)); }
 
 void main() {${GLOBE_RIM_COV_GLSL}
   float px = 1.0 / max(1.0, uDpr);
+  if (uFluidMarks > 0.5) {
+    vec4 acc4 = vec4(0.0);
+    if (uTaps > 0) {
+      const vec2 offset[4] = vec2[4](vec2(0.375, 0.125), vec2(-0.375, -0.125),
+                                     vec2(-0.125, 0.375), vec2(0.125, -0.375));
+      for (int i = 0; i < 4; i++) {
+        vec3 q = uFirstCan[i] * globePoint(cssPos + offset[i] * px);
+        for (int j = 0; j < 24; j += 4) {
+          if (j >= uTaps) break;
+          acc4 += sampleSphere4(q);
+          q = uStrideCan * q;
+        }
+      }
+      acc4 /= float(uTaps);
+    } else {
+      acc4 = ${rgss4('sampleGlobeAt4')};
+    }
+    ${FLUID_COMPOSITE_GLSL}
+    return;
+  }
   vec3 rgbLin;
   if (uTaps > 0) {
     const vec2 offset[4] = vec2[4](vec2(0.375, 0.125), vec2(-0.375, -0.125),
@@ -1287,6 +1348,38 @@ vec3 sampleLambertAt(vec2 cssPos) {
   return sampleSphere(uViewT * p);
 }
 
+vec4 sampleStereoAt4(vec2 cssPos) {
+  vec2 uv = (cssPos - uCenter) / uSphereScale;
+  float r2 = dot(uv, uv);
+  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+  return sampleSphere4(uViewT * p);
+}
+vec4 samplePeirceAt4(vec2 cssPos) {
+  vec2 z = (cssPos - uCenter) / uSphereScale - uPeircePan;
+  vec3 p = peirceToS2Fast(z, uPeirceLut, uUsePeirceLut);
+  return sampleSphere4(uViewT * p);
+}
+vec4 sampleProjDiscAt4(vec2 cssPos) {
+  vec2 uv = (cssPos - uCenter) / uSphereScale;
+  float r2 = dot(uv, uv);
+  if (r2 >= 0.9999) {
+    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
+    r2 = dot(uv, uv);
+  }
+  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+  return sampleSphere4(uViewT * p);
+}
+vec4 sampleLambertAt4(vec2 cssPos) {
+  vec2 uv = (cssPos - uCenter) / uSphereScale;
+  float r2 = dot(uv, uv);
+  if (r2 >= 0.9999) {
+    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
+    r2 = dot(uv, uv);
+  }
+  vec3 p = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
+  return sampleSphere4(uViewT * p);
+}
+
 void main() {
   vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
   float px = 1.0 / max(1.0, uDpr);
@@ -1294,9 +1387,20 @@ void main() {
     float dRim = length(cssPos - uCenter) - uSphereScale;
     float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
     float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
-    if (rimCov <= 0.002 && rimLine <= 0.002) discard;
+    if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;
+    if (uFluidMarks > 0.5) {
+      vec4 acc4 = uSphereChart == 3 ? ${rgss4('sampleProjDiscAt4')} : ${rgss4('sampleLambertAt4')};
+      ${FLUID_COMPOSITE_GLSL}
+      return;
+    }
     vec3 rgbLin = uSphereChart == 3 ? ${rgss4('sampleProjDiscAt')} : ${rgss4('sampleLambertAt')};
     ${GLOBE_COMPOSITE_GLSL}
+    return;
+  }
+  if (uFluidMarks > 0.5) {
+    vec4 acc4 = uSphereChart == 1 ? ${rgss4('sampleStereoAt4')} : ${rgss4('samplePeirceAt4')};
+    float rimCov = 1.0;
+    ${FLUID_COMPOSITE_GLSL}
     return;
   }
   vec3 rgbLin = uSphereChart == 1 ? ${rgss4('sampleStereoAt')} : ${rgss4('samplePeirceAt')};
@@ -1328,10 +1432,22 @@ void main() {
   vec2 boxHalf = uBox.z > 1e-4 ? uBox.zw : vec2(rMax);
   vec2 s = uBox.xy + (uv * 2.0 - 1.0) * boxHalf;
   float r2 = dot(s, s);
-  if (r2 > uReach * uReach) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  if (r2 > uReach * uReach) { o = uFluidMarks > 0.5 ? vec4(0.0) : vec4(0.0, 0.0, 0.0, 1.0); return; }
   vec3 pScreen = vec3(s * sqrt(max(0.0, 1.0 - 0.25 * r2)), 1.0 - 0.5 * r2);
 
   vec3 q = uStartCan * pScreen;
+  if (uFluidMarks > 0.5) {
+    vec4 acc4 = vec4(0.0);
+    for (int j = 0; j < ${SPHERE_MAX_TAPS}; j++) {
+      if (j >= uTaps) break;
+      acc4 += sampleSphere4(q);
+      q = uStepCan * q;
+    }
+    acc4 /= float(uTaps);
+    vec3 st = acc4.a > 1e-4 ? clamp(acc4.rgb / acc4.a, 0.0, 1.0) : vec3(0.0);
+    o = vec4(uDstSrgb > 0.5 ? st : linToSrgb(st), clamp(acc4.a, 0.0, 1.0));
+    return;
+  }
   vec3 acc = vec3(0.0);
   for (int j = 0; j < ${SPHERE_MAX_TAPS}; j++) {
     if (j >= uTaps) break;
@@ -1379,9 +1495,34 @@ void main() {${GLOBE_RIM_COV_GLSL}
   }
   vec3 pScreen = vec3(q.x, q.y, sqrt(max(0.0, 1.0 - r2)));
   vec3 pj = uStartRot * pScreen;
-  vec3 acc = vec3(0.0);
   float invSpan = uInvSpan > 0.001 ? uInvSpan : ${(0.5 / GLOBE_MAP_RMAX).toFixed(8)};
   vec2 invHalf = uInvBox.z > 1e-4 ? uInvBox.zw : vec2(invSpan);
+  if (uFluidMarks > 0.5) {
+    vec4 acc4 = vec4(0.0);
+    for (int j = 0; j < ${SPHERE_MAX_TAPS}; j++) {
+      if (j >= uTaps) break;
+      float den = 1.0 + pj.z;
+      vec4 got4;
+      if (den > 0.56) {
+        vec2 s = pj.xy * sqrt(2.0 / den);
+        vec2 uv = 0.5 + (s - uInvBox.xy) * invHalf;
+        if (uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998) {
+          vec4 tc = texture(uTmp, uv * uMapPart);
+          vec3 lin = (uSrcSrgb > 0.5 ? tc.rgb : srgbToLin(tc.rgb)) * tc.a;
+          got4 = vec4(lin, tc.a);
+        } else {
+          got4 = sampleSphere4(uViewT * pj);
+        }
+      } else {
+        got4 = sampleSphere4(uViewT * pj);
+      }
+      acc4 += uW[j] * got4;
+      pj = uStepRot * pj;
+    }
+    ${FLUID_COMPOSITE_GLSL}
+    return;
+  }
+  vec3 acc = vec3(0.0);
   for (int j = 0; j < ${SPHERE_MAX_TAPS}; j++) {
     if (j >= uTaps) break;
     float den = 1.0 + pj.z;
@@ -1462,7 +1603,7 @@ void main() {
     float dRim = length(cssPos - uCenter) - uSphereScale;
     float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
     float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
-    if (rimCov <= 0.002 && rimLine <= 0.002) discard;
+    if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;
     vec2 uv = baseZ;
     float r2 = dot(uv, uv);
     if (r2 >= 0.9999) {
@@ -1472,6 +1613,20 @@ void main() {
     vec3 pScreen = uSphereChart == 3
       ? vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2)
       : vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
+    if (uFluidMarks > 0.5) {
+      vec4 acc4 = vec4(0.0);
+      for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
+        if (j >= uTaps) break;
+        float u = (float(j) + ph) * invT;
+        vec3 pRot = rotVec(uOmegaT * u, pScreen);
+        float w = shutW(u);
+        acc4 += w * sampleSphere4(uViewT * pRot);
+        wSum += w;
+      }
+      acc4 /= max(1e-5, wSum);
+      ${FLUID_COMPOSITE_GLSL}
+      return;
+    }
     for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float u = (float(j) + ph) * invT;
@@ -1482,6 +1637,36 @@ void main() {
     }
     vec3 rgbLin = acc / max(1e-5, wSum);
     ${GLOBE_COMPOSITE_GLSL}
+    return;
+  }
+
+  if (uFluidMarks > 0.5) {
+    vec4 acc4 = vec4(0.0);
+    if (uSphereChart == 1) {
+      float r2 = dot(baseZ, baseZ);
+      vec3 pScreen = vec3(2.0 * baseZ, 1.0 - r2) / (1.0 + r2);
+      for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
+        if (j >= uTaps) break;
+        float u = (float(j) + ph) * invT;
+        vec3 pRot = rotVec(uOmegaT * u, pScreen);
+        float w = shutW(u);
+        acc4 += w * sampleSphere4(uViewT * pRot);
+        wSum += w;
+      }
+    } else {
+      for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
+        if (j >= uTaps) break;
+        float u = (float(j) + ph) * invT;
+        vec3 pSc = peirceToS2Fast(baseZ - (uPeircePan - uPeirceDelta * u), uPeirceLut, uUsePeirceLut);
+        vec3 pRot = rotVec(uOmegaT * u, pSc);
+        float w = shutW(u);
+        acc4 += w * sampleSphere4(uViewT * pRot);
+        wSum += w;
+      }
+    }
+    acc4 /= max(1e-5, wSum);
+    float rimCov = 1.0;
+    ${FLUID_COMPOSITE_GLSL}
     return;
   }
 
@@ -1589,6 +1774,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
   let warmZoomVbo = null;
   let zoomActiveNow = false;
+  let fluidMarksNow = false;
   let zoomTex = null;
   let zoomFbo = null;
   let zoomMsaaFbo = null;
@@ -1613,6 +1799,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.bindTexture(gl.TEXTURE_2D, (zoomActiveNow && zoomTex) ? zoomTex : dummyZoomTex);
     if (u.uZoomTex !== undefined && u.uZoomTex !== null) gl.uniform1i(u.uZoomTex, 2);
     if (u.uZoomOn !== undefined && u.uZoomOn !== null) gl.uniform1i(u.uZoomOn, (zoomActiveNow && zoomTex) ? 1 : 0);
+    if (u.uFluidMarks !== undefined && u.uFluidMarks !== null) gl.uniform1f(u.uFluidMarks, fluidMarksNow ? 1.0 : 0.0);
     if (zoomActiveNow && zoomTex) {
       if (u.uZoomBasis !== undefined && u.uZoomBasis !== null) gl.uniformMatrix3fv(u.uZoomBasis, false, zoomBasisMat);
       if (u.uZoomInvTan !== undefined && u.uZoomInvTan !== null) gl.uniform1f(u.uZoomInvTan, 1 / Math.max(1e-4, zoomTanHalf));
@@ -1788,6 +1975,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
   let faceCanvas = null;
   let faceCtx = null;
+  let fluidFaceCanvas = null;
+  let fluidFaceCtx = null;
   let bareCanvases = null;
   let bareCtxs = null;
   let bareSize = 0;
@@ -2185,6 +2374,14 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     faceCtx = faceCanvas.getContext('2d', { alpha: false });
   }
 
+  function ensureFluidFaceCanvas(faceSize) {
+    if (fluidFaceCanvas && fluidFaceCanvas.width === faceSize && fluidFaceCanvas.height === faceSize) return;
+    fluidFaceCanvas = document.createElement('canvas');
+    fluidFaceCanvas.width = faceSize;
+    fluidFaceCanvas.height = faceSize;
+    fluidFaceCtx = fluidFaceCanvas.getContext('2d', { alpha: true });
+  }
+
   function ensureBareCanvases(faceSize) {
     if (bareCanvases && bareSize === faceSize) return;
     bareCanvases = [];
@@ -2505,6 +2702,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
    */
   function bakeCubemap(targetTex, o, canonScene, faceSize, RpxRef, marksInTex = false, buildMesh = !marksInTex) {
     const S = faceSize;
+    const isFluid = !!o.fluidMarks;
     const dark = !!o.dark;
     const ground = o.ground || (dark ? '#172220' : '#f4fbf9');
     const edge = o.edge || (dark ? '#070b0b' : '#ffffff');
@@ -2513,14 +2711,16 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const colors = o.colors || [];
     const rRef = Math.max(80, RpxRef || 220);
     const pxToHalfAng = (wPx) => Math.max(0.0012, (0.5 * wPx) / rRef);
-    const bareKey = buildBakeKey(o, canonScene, S, RpxRef, false);
-    const reuseBare = !!(marksInTex && lastBareKey === bareKey && bareSize === S && bareCanvases);
+    const bareKey = isFluid ? '' : buildBakeKey(o, canonScene, S, RpxRef, false);
+    const reuseBare = !!(!isFluid && marksInTex && lastBareKey === bareKey && bareSize === S && bareCanvases);
     let layers = null;
-    if (!reuseBare) {
+    if (!isFluid && !reuseBare) {
       layers = precomputeSphereLayers(o, canonScene, rRef);
     }
     const { weaveBandsPre, kagomePatchesPre, collarTiersPre, hiStroke } = layers || { weaveBandsPre: null, kagomePatchesPre: null, collarTiersPre: null, hiStroke: '' };
-    if (reuseBare) {
+    if (isFluid) {
+      ensureFluidFaceCanvas(S);
+    } else if (reuseBare) {
       ensureFaceCanvas(S);
     } else if (!marksInTex) {
       ensureBareCanvases(S);
@@ -2535,9 +2735,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const mirrorRibbonsPre = [];
     const glideRibbonsPre = [];
     const coneMarksPre = [];
-    const mInkCol = o.mirrorInk || mirrorInk(dark, false);
-    const gInkCol = dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)';
-    const dashHalf = pxToHalfAng(1.35);
+    const mInkCol = o.mirrorInk || mirrorInk(dark, isFluid);
+    const gInkCol = isFluid
+      ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)')
+      : (dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)');
+    const dashHalf = pxToHalfAng(isFluid ? 1.15 : 1.35);
+    const coneAlpha = isFluid ? 0.78 : MARK_FADE;
     const markAngRad = markRadius(rRef * 0.72, MARK_UNIT) / rRef;
     if (marksInTex && !marksOff && canonScene) {
       const markScene = (o.omitGen && o.omitGen.omit)
@@ -2594,15 +2797,17 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, targetTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, isFluid);
 
     for (let fi = 0; fi < 6; fi++) {
       const face = CUBE_FACES[fi];
-      const dstCanvas = (!marksInTex && !reuseBare) ? bareCanvases[fi] : faceCanvas;
-      const ctx = (!marksInTex && !reuseBare) ? bareCtxs[fi] : faceCtx;
+      const dstCanvas = isFluid ? fluidFaceCanvas : ((!marksInTex && !reuseBare) ? bareCanvases[fi] : faceCanvas);
+      const ctx = isFluid ? fluidFaceCtx : ((!marksInTex && !reuseBare) ? bareCtxs[fi] : faceCtx);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
-      if (reuseBare) {
+      if (isFluid) {
+        ctx.clearRect(0, 0, S, S);
+      } else if (reuseBare) {
         ctx.drawImage(bareCanvases[fi], 0, 0);
       } else {
         ctx.fillStyle = ground;
@@ -2781,14 +2986,15 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       if (coneMarksPre.length) {
         for (let i = 0; i < coneMarksPre.length; i++) {
           const cm = coneMarksPre[i];
-          drawFaceMark(ctx, cm.c, cm.ord, markAngRad, ink, ground, face, S);
+          drawFaceMark(ctx, cm.c, cm.ord, markAngRad, ink, ground, face, S, coneAlpha, isFluid ? colors : null);
         }
       }
 
-      gl.texImage2D(targets[fi], 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, dstCanvas);
+      gl.texImage2D(targets[fi], 0, isFluid ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, dstCanvas);
     }
 
-    if (!marksInTex && !reuseBare) lastBareKey = bareKey;
+    if (isFluid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (!isFluid && !marksInTex && !reuseBare) lastBareKey = bareKey;
     gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
 
@@ -2819,7 +3025,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     }).join('|') : '';
     const weaveKey = o.sphereWeave ? `w${o.sphereWeave.bands ? o.sphereWeave.bands.length : 0}:${o.woven ? 1 : 0}` : '';
     const commaKey = o.sphereCommas ? `c${o.sphereCommas.count || 0}:${o.sphereCommas.size ? o.sphereCommas.size.toFixed(4) : ''}:${o.sphereCommas.key || ''}` : '';
-    const marksKey = marksInTex ? `m1:${o.mirrorInk || ''}:${Array.isArray(o.orders) ? o.orders.join(',') : ''}:${o.omitGen && o.omitGen.omit ? o.omitGen.omit.key : ''}` : 'm0';
+    const marksKey = marksInTex ? `${o.fluidMarks ? 'f1' : 'm1'}:${o.mirrorInk || ''}:${Array.isArray(o.orders) ? o.orders.join(',') : ''}:${o.omitGen && o.omitGen.omit ? o.omitGen.omit.key : ''}` : 'm0';
     return [
       canonScene ? canonScene.key : '',
       faceSize,
@@ -2886,8 +3092,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     lastTravelPx = hasMotion ? blurTravel : 0;
     lastTravelAt = nowMs;
     const globePlan = (chartId === 0 && hasMotion && omega) ? chooseSphereBlurPlan(globeTravelPx, { lowTier, soft: softWant, phone: isPhone }) : { passes: 0, n1: 0, n2: 0, effective: 1, soft: 0, steps: 1 };
+    const fluidMarks = !!(o && o.fluidMarks);
     const wantChartBlur = chartId !== 0 && hasMotion && chartTravel >= 0.75;
     const blurActiveNow = chartId === 0 ? globePlan.passes === 2 : wantChartBlur;
+    if (fluidMarks && !blurActiveNow) return null;
     const blurRamp = blurActiveNow
       ? (blurTravel >= 2.5 ? 1 : (() => { const r = Math.min(1, Math.max(0, (blurTravel - 0.75) / 1.75)); return r * r * (3 - 2 * r); })())
       : 0;
@@ -2970,7 +3178,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     );
     const pxDiam = 2 * (chartId === 0 ? Rpx : localScaleCss) * dpr;
     const wantZoomSize = (lowTier || isPhone) ? Math.min(1536, maxTexSize) : Math.min(2560, maxTexSize);
-    const wantZoomPatch = !!(chartId === 0 && zoomPatchP && pxDiam > 1.05 * faceSize && tanCorner < 1.15);
+    const wantZoomPatch = !fluidMarks && !!(chartId === 0 && zoomPatchP && pxDiam > 1.05 * faceSize && tanCorner < 1.15);
 
     // At deep zoom where zoomTex covers the full viewport, render motion-blurred marks directly into
     // zoomTex at exact screen-matched angular scale instead of baking bloated z=1 cubemap marks!
@@ -2987,7 +3195,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const acq = acquireCubeTex(key, faceSize, maxCache);
     const cubeTex = acq.tex;
     const cubeEntry = acq.entry;
-    const isBareKey = key === m0Key;
+    const isBareKey = !fluidMarks && key === m0Key;
     if (!acq.hit) {
       const meshMeta = bakeCubemap(cubeTex, o, canonScene, faceSize, rBucket, !isBareKey, wantZoomPatch && isBareKey);
       if (meshMeta && cubeEntry) {
@@ -3069,7 +3277,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
     // Pre-warm motion PSOs & full-capacity FBOs once on first static sphere load to eliminate
     // 50+ ms first-drag and mid-zoom buffer/pipeline stalls on Metal.
-    if (!warmed || !zoomWarmed) warmMotionPipelines(maxTmpSide, wantZoomSize, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr);
+    if (!warmed || !zoomWarmed) { fluidMarksNow = false; warmMotionPipelines(maxTmpSide, wantZoomSize, cubeTex, W, H, wPx, hPx, cx, cyUp, Rpx, dpr); }
+    fluidMarksNow = fluidMarks;
+    const effectiveMarksInTex = marksInTex && (!wantZoomPatch || zoomActiveNow);
 
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -3123,7 +3333,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
           effectiveTaps: plan.effective,
           blurSteps: plan.steps,
           blurJitter: false,
-          marksInTex,
+          marksInTex: effectiveMarksInTex,
           faceSize,
           effectiveFaceSize: blurEffFace,
           ppt: +(pxDiam / Math.max(1, blurEffFace)).toFixed(3),
@@ -3171,7 +3381,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
         blurTaps: taps,
         effectiveTaps: taps || 4,
         blurJitter: false,
-        marksInTex,
+        marksInTex: effectiveMarksInTex,
         faceSize,
         effectiveFaceSize,
         ppt: effPpt,
@@ -3189,7 +3399,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.bindVertexArray(emptyVao);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, wPx, hPx);
-    if (chartId === 3 || chartId === 4) {
+    if (chartId === 3 || chartId === 4 || fluidMarks) {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
@@ -3215,7 +3425,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       effectiveTaps: wantChartBlur ? chooseChartBlurTaps(chartTravel, { lowTier, soft: softNow }).effective : 4,
       blurSteps: wantChartBlur ? 1 + softNow : 0,
       blurJitter: wantChartBlur,
-      marksInTex,
+      marksInTex: effectiveMarksInTex,
       faceSize,
       effectiveFaceSize,
       ppt: effPpt,
