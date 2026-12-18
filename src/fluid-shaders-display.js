@@ -461,7 +461,7 @@ vec3 msCascade(vec2 uv, float res, float ppt, float simTime, float activity) {
 }
 uniform int uDyeOnly;
 uniform float uOverlay;
-vec4 shadeFluidLod(vec4 dye, float dark, float rimCov, float rimSoft, float globeShade, float specMask, float mag, float lod) {
+vec4 shadeFluidCore(vec4 dye, float dark, float rimCov, float rimSoft, float globeShade, float specMask, float mag, float lod, float nativeGrad) {
   float inkAmt = clamp(dye.a, 0.0, 1.0);
   if (uOverlay > 0.5 && inkAmt <= 1e-4) return vec4(0.0);
   vec3 ground = ${fluidGroundGLSL('dark')};
@@ -488,8 +488,9 @@ vec4 shadeFluidLod(vec4 dye, float dark, float rimCov, float rimSoft, float glob
     float s8 = s4 * s4;
     float spec = s8 * s8 * s2 * specMask * (1.0 - 0.85 * lodFade) * crowdFade * reliefOn;
     float edgeSpec = max(0.0, spec - 0.004);
-    // Gradient-coupled micro-contrast along fine turbulent filaments at native scale (fades out via reliefOn on zoom)
-    float gradMag = clamp(length(vec2(dx, dy)) * 14.0, 0.0, 1.0) * (0.45 + 0.55 * mag) * (1.0 - lodFade) * crowdFade * reliefOn;
+    // Gradient-coupled micro-contrast along fine turbulent filaments (native floor omitted on spherical child composite)
+    float gradScale = nativeGrad > 0.0 ? (nativeGrad + (1.0 - nativeGrad) * mag) : mag;
+    float gradMag = clamp(length(vec2(dx, dy)) * 14.0, 0.0, 1.0) * gradScale * (1.0 - lodFade) * crowdFade * reliefOn;
     float darkEdge = dark > 1.5
       ? max(smoothstep(0.08, 0.45, lum), 0.40 * smoothstep(0.006, 0.035, length(vec2(dx, dy))))
       : smoothstep(0.08, 0.45, lum);
@@ -519,8 +520,14 @@ vec4 shadeFluidLod(vec4 dye, float dark, float rimCov, float rimSoft, float glob
   col = mix(groundShaded, col, rimSoft);
   return vec4(col * rimCov, rimCov);
 }
+vec4 shadeFluidLod(vec4 dye, float dark, float rimCov, float rimSoft, float globeShade, float specMask, float mag, float lod) {
+  return shadeFluidCore(dye, dark, rimCov, rimSoft, globeShade, specMask, mag, lod, 0.45);
+}
 vec4 shadeFluid(vec4 dye, float dark, float rimCov, float rimSoft, float globeShade, float specMask, float mag) {
-  return shadeFluidLod(dye, dark, rimCov, rimSoft, globeShade, specMask, mag, 0.0);
+  return shadeFluidCore(dye, dark, rimCov, rimSoft, globeShade, specMask, mag, 0.0, 0.45);
+}
+vec4 shadeFluidMagOnly(vec4 dye, float dark, float rimCov, float rimSoft, float globeShade, float specMask, float mag) {
+  return shadeFluidCore(dye, dark, rimCov, rimSoft, globeShade, specMask, mag, 0.0, 0.0);
 }
 vec4 maybeLinearOut(vec4 col, float dstLin) {
   if (dstLin <= 0.5 || col.a <= 1e-4) return col;

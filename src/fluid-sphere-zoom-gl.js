@@ -308,7 +308,7 @@ vec4 sampleSphereChildCrisp(sampler2D tex, vec2 uv, float res, int filt, float m
   uvExpr: 'uv',
   resExpr: 'res',
   prepCoords: '  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);',
-  sharpExpr: 'mix(0.18, 0.42, smoothstep(0.75, 2.2, ppt))',
+  sharpExpr: 'res > 512.5 ? mix(0.18, 0.42, smoothstep(0.75, 2.2, ppt)) : mix(0.0, 0.28, smoothstep(1.2, 2.5, ppt))',
 }) + `
   if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
     float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
@@ -348,7 +348,7 @@ void main() {
   float mag = uFilter == 0 ? viewMagFromUv(cUv, uChildDyeRes) : 0.0;
   float ppt = uFilter == 0 ? viewPptFromUv(cUv, uChildDyeRes) : 0.0;
   vec4 childCol = sampleSphereChildCrisp(uChildDye, cUv, uChildDyeRes, uFilter, mag, ppt, uSimTime);
-  vec4 shaded = shadeFluid(childCol, uDark, rimCov, rimSoft, globeShade, specMask, mag);
+  vec4 shaded = shadeFluidMagOnly(childCol, uDark, rimCov, rimSoft, globeShade, specMask, mag);
   o = shaded * (edge * uBlendWeight);
 }`;
 
