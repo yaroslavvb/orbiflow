@@ -1501,6 +1501,7 @@ uniform vec4 uVi1;
 uniform vec4 uVi0p;
 uniform vec4 uVi1p;
 uniform float uZoomLogDelta; // Riemann only, log(current radius / previous radius)
+uniform vec2 uZoomOffset;   // Riemann only, current centre minus pivot, sphere radii, Y up
 ` + E_SYM_UNIFORMS_GLSL.replace('uniform vec4 uSymA[12];\n', '') + `uniform int uFrieze;
 uniform float uStripHalf;
 `;
@@ -1522,7 +1523,7 @@ float riemannDyeScale(float z) {
 // A pixel first exposed at this frame's rim always gets its present ink.
 bool zoomTap(vec3 screen, int j, inout float t, out vec3 q, out float scale) {
   float gain = exp(uZoomLogDelta * t);
-  vec3 p = radialPoint(screen.xy * gain);
+  vec3 p = radialPoint(screen.xy * gain + uZoomOffset * (gain - 1.0));
   if (p.z < 0.0) {
     if (j > 0) return false;
     p = screen;

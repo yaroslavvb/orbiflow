@@ -4,6 +4,8 @@
 
 import { chartGeom } from './chart.js';
 import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
+import { isSphereDiscChart } from './sphere-chart.js';
+import { radialTravelPx } from './exposure.js';
 import { defineFlag, flag } from './flags.js';
 import { knob, knobDefs } from './knobs.js';
 import { classifyGpu, readGlRenderer } from './governor.js';
@@ -162,6 +164,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     // the next frame's exposure reaches no further back than that (exposure.js). 0 for a frame drawn sharp.
     stepNowPx: 0,
     stepZoomDelta: 0,
+    stepZoomPivotX: 0,
+    stepZoomPivotY: 0,
     stepNowAt: -Infinity,
     lastHypFlow: { at: -1, domain: -1, chart: -1, angle: 0, X: null, radial: 0 },
     lastPlaneFlow: { at: -1, domain: -1, chart: -1, x: 0, y: 0, spin: 0 },
@@ -2211,7 +2215,10 @@ export function createFluidGL(overlayCanvas, opts = {}) {
           const V = picToDom.view, B = before.view;
           const tr = V[0] * B[0] + V[1] * B[1] + V[2] * B[2] + V[3] * B[3] + V[4] * B[4] + V[5] * B[5] + V[6] * B[6] + V[7] * B[7] + V[8] * B[8];
           const ang = Math.acos(Math.max(-1, Math.min(1, 0.5 * (tr - 1))));
-          const travelPx = ang * Rpx * shutOpen;
+          let travelPx = ang * Rpx * shutOpen;
+          if (before.zoomLogDelta) {
+            travelPx += radialTravelPx(before.zoomLogDelta, isSphereDiscChart(chart) ? Rpx : Infinity, cx, cy, W, H) * shutOpen;
+          }
           // (the exposures the turn adds: src/plan-fluid.js, `sphereTaps`)
           renderS.wPx = wPx; renderS.hPx = hPx; renderS.zoom = zoom; renderS.travelPx = travelPx; renderS.nTaps = nTaps;
           nTaps = fluidPlan.sphereTaps(devView, renderS);
@@ -2220,11 +2227,20 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         //  the pane's own shutter takes for rest, chain-gl.js stepBefore)
         const drawnAt = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
         renderFrame.stepBeforePx = drawnAt - ctx.stepNowAt <= 6.5 * 1000 / 60 ? ctx.stepNowPx : 0;
-        // The soft end looks back along this step. A pinch reversal or a
+        // The soft end looks back along this step. A pinch reversal, pivot jump, or a
         // transition between zoom and pan cannot extend into the old path.
         const stepZoom = shut ? before.zoomLogDelta || 0 : 0;
-        if ((stepZoom || ctx.stepZoomDelta) && stepZoom * ctx.stepZoomDelta <= 0) renderFrame.stepBeforePx = 0;
+        const stepPivotX = stepZoom ? cx - (before.zoomOffsetX || 0) : 0;
+        const stepPivotY = stepZoom ? cy - (before.zoomOffsetY || 0) : 0;
+        if ((stepZoom || ctx.stepZoomDelta)
+            && (stepZoom * ctx.stepZoomDelta <= 0
+              || Math.abs(stepPivotX - ctx.stepZoomPivotX) > 0.25
+              || Math.abs(stepPivotY - ctx.stepZoomPivotY) > 0.25)) {
+          renderFrame.stepBeforePx = 0;
+        }
         ctx.stepZoomDelta = stepZoom;
+        ctx.stepZoomPivotX = stepPivotX;
+        ctx.stepZoomPivotY = stepPivotY;
         renderFrame.shutFrames = shut && shutter > 0 ? shutter : 0;
         ctx.stepNowPx = 0;
         ctx.stepNowAt = drawnAt;

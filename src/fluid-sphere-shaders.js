@@ -808,6 +808,7 @@ uniform int uDirect;
 uniform mat3 uStartRot;
 uniform mat3 uStepRot;
 uniform float uOpen;
+uniform float uZoomLogDelta;
 uniform float uTurn;
 uniform float uDyeFaceRes;
 uniform int uFilter;
@@ -867,6 +868,55 @@ ${SPHERE_TENT_SCREEN_SETUP_GLSL}
       }
       dye /= float(taps);
       light /= float(taps);
+    } else if (taps > 1 && uZoomLogDelta != 0.0) {
+      vec2 uvBase = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
+      float fSpan = tentT;
+      if (uSphereChart != 1 && uZoomLogDelta > 0.0) {
+        float r0 = length(uvBase);
+        fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;
+      }
+      int zoomTaps = fSpan < tentT ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
+      float wSum = 0.0, invT = 1.0 / float(max(1, zoomTaps));
+      vec3 groundS = ground * globeShade;
+      if (fSpan > 1e-6) {
+        for (int j = 0; j < 64; j++) {
+          if (j >= zoomTaps) break;
+          float u = (float(j) + ph) * invT, f = u * fSpan, wJ = softLight(f / tentT);
+          float gain = exp(uZoomLogDelta * f);
+          vec2 uvT = uvBase * gain;
+          float r2T = dot(uvT, uvT);
+          vec3 pT;
+          float fT = f;
+          if (uSphereChart != 1 && r2T >= 1.0) {
+            if (j > 0) break;
+            pT = pScreen;
+            fT = 0.0;
+          } else if (uSphereChart == 0) {
+            pT = vec3(uvT, sqrt(max(0.0, 1.0 - r2T)));
+          } else if (uSphereChart == 4) {
+            pT = vec3(2.0 * sqrt(max(0.0, 1.0 - r2T)) * uvT, 1.0 - 2.0 * r2T);
+          } else {
+            pT = vec3(2.0 * uvT, 1.0 - r2T) / (1.0 + r2T);
+          }
+          vec3 w0 = normalize(uPicToDom * pT);
+          vec3 w1 = normalize(uPicToDomPrev * pT);
+          float cT = clamp(dot(w0, w1), -1.0, 1.0);
+          vec3 dT = w1 - cT * w0;
+          float sT = length(dT);
+          vec3 dir = sT > 1e-5 ? normalize(cos(atan(sT, cT) * fT) * w0 + sin(atan(sT, cT) * fT) * (dT / sT)) : w0;
+          vec4 d = textureLod(uDyeCube, dir, 0.0);
+          dye += wJ * d;
+          if (lit) light += wJ * sphereInkLight(d, groundS);
+          wSum += wJ;
+        }
+      }
+      if (wSum > 0.0) {
+        dye /= wSum;
+        light /= wSum;
+      } else {
+        dye = textureLod(uDyeCube, pWorld, 0.0);
+        if (lit) light = sphereInkLight(dye, groundS);
+      }
     } else if (taps > 1) {
       vec3 pBefore = normalize(uPicToDomPrev * pScreen);
       float cTh = clamp(dot(pWorld, pBefore), -1.0, 1.0);
@@ -896,10 +946,13 @@ ${SPHERE_TENT_SCREEN_SETUP_GLSL}
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     if (taps > 1) {
       float wSum = 0.0, invT = 1.0 / float(taps);
+      float gainDen = abs(uZoomLogDelta) > 1e-4 ? (exp(uZoomLogDelta) - 1.0) : 0.0;
       for (int j = 0; j < 64; j++) {
         if (j >= taps) break;
         float u = (float(j) + ph) * invT, wJ = softLight(u), f = u * tentT;
-        vec3 pSc = peirceToS2Fast(baseZ - mix(uPeircePan, uPeircePanPrev, f), uPeirceLut, uUsePeirceLut);
+        float gain = uZoomLogDelta != 0.0 ? exp(uZoomLogDelta * f) : 1.0;
+        float panF = gainDen != 0.0 ? (gain - 1.0) / gainDen : f;
+        vec3 pSc = peirceToS2Fast(baseZ * gain - mix(uPeircePan, uPeircePanPrev, panF), uPeirceLut, uUsePeirceLut);
         vec4 d = textureLod(uDyeCube, normalize(mix(uPicToDom * pSc, uPicToDomPrev * pSc, f)), 0.0);
         dye += wJ * d;
         if (lit) light += wJ * sphereInkLight(d, ground);

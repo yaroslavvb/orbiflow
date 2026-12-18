@@ -13,8 +13,8 @@ import { buildFluidDomain } from '/src/fluid-domain.js';
 import { makeModel, parseSignature } from '/src/model.js';
 import { buildJets, jetPackets, setJetLook, JET_ENGINE } from '/src/jets.js';
 import { defaultRiemannView, euclidChartGeom } from '/src/euclid-chart.js';
-import { sphereChartGeom, sphereScaleAt, unprojectSphere } from '/src/sphere-chart.js';
-import { softEnd } from '/src/exposure.js';
+import { sphereChartGeom, sphereScaleAt, unprojectSphere, isSphereDiscChart } from '/src/sphere-chart.js';
+import { softEnd, radialTravelPx } from '/src/exposure.js';
 import { psuMaxTravel } from '/src/vendor/motion/motion-60hz.js';
 import { setFlags } from '/src/flags.js';
 
@@ -90,12 +90,26 @@ export async function movingAgainstSharp(o) {
                          cy: H / 2 + (1 - factor) * pivot[1] * R * zoom }),
         };
       }
+      if (zooming && K === 'S') {
+        const factor = Math.exp(-u * Math.log1p(px / 100));
+        const ang = u * pan;
+        return {
+          picToDom: { kind: 'S', view: mul(turnY(ang), ASLANT), peircePan: [chart === 'peirce' ? u * pan * 0.4 : 0, 0] },
+          zooming: true, zoom: zoom * factor,
+        };
+      }
       if (K === 'H') return { picToDom: { kind: 'H', M: way === 'turn' ? turnZ((u * px) / (0.7 * R * zoom)) : slide(u * (chart === 'uhp' ? px / (0.5 * Math.min(W, H) * zoom) : 2 * Math.atanh(px / (R * zoom)))), flip: false } };
       if (K === 'S') return { picToDom: { kind: 'S', view: mul(turnY((-u * px) / (R * zoom)), ASLANT), peircePan: [0, 0] } };
       const mid = J.domain.rosette ? J.domain.rosette.cell / 2 : 0;
       if (zooming) {
         const factor = Math.exp(-u * Math.log1p(px / 100));
-        return { picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] }, riemannView: V0, zooming: true, zoom: zoom * factor, scaleE: J.scaleE * factor };
+        return {
+          picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] },
+          riemannView: pan ? mul(turnY(u * pan), V0) : V0,
+          zooming: true, zoom: zoom * factor, scaleE: J.scaleE * factor,
+          ...(pivot && { cx: W / 2 + (1 - factor) * pivot[0] * R * zoom,
+                         cy: H / 2 + (1 - factor) * pivot[1] * R * zoom }),
+        };
       }
       if (!flat) return { picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] }, riemannView: mul(turnY((-u * px) / (R * zoom)), V0) };
       const a = way === 'turn' ? (u * px) / (0.35 * Math.min(W, H)) : 0;
@@ -105,7 +119,7 @@ export async function movingAgainstSharp(o) {
       const now = pose(u, px), was = pose(u + 1, px);
       const before = { ...was.picToDom, riemannView: was.riemannView, travel: 0.05 };
       if (zooming) before.zoomLogDelta = Math.log(now.zoom / was.zoom);
-      if (pivot) {
+      if (pivot && (K === 'H' || K === 'E')) {
         before.zoomOffsetX = now.cx - (W / 2 + pivot[0] * R * zoom);
         before.zoomOffsetY = now.cy - (H / 2 + pivot[1] * R * zoom);
       }
@@ -138,9 +152,16 @@ export async function movingAgainstSharp(o) {
       const panTravel = pan ? (chart === 'klein' ? 2 : 1) * psuMaxTravel({ k: 0, br: pan / 2, bi: 0 }, 1) : 0;
       const zoomStep = (u) => {
         const radius = R * pose(u, px).zoom;
+        if (K === 'S') {
+          const Gs = sphereChartGeom(chart, W, H, pose(u, px).picToDom.peircePan, pose(u, px).zoom);
+          const spScale = Gs.chartId === 0 ? radius : (Gs.chartId === 3 || Gs.chartId === 4 ? (Gs.originScale || 0.5 * radius) : Gs.S);
+          const panPx = Gs.chartId === 2 ? Math.abs(pan * 0.4) * Gs.S : 0;
+          return radialTravelPx(Math.log1p(px / 100), isSphereDiscChart(chart) ? radius : Infinity, W / 2, H / 2, W, H) + Math.abs(pan) * (Gs.originScale || spScale) + panPx;
+        }
         const [x, y] = pivot || [0, 0];
         const corner = Math.hypot(W / 2 + Math.abs(x) * R * zoom, H / 2 + Math.abs(y) * R * zoom);
-        return Math.abs(Math.log1p(px / 100)) * Math.min(radius * (1 + Math.hypot(x, y)), corner) + panTravel * radius;
+        const panPx = K === 'H' ? panTravel * radius : Math.abs(pan) * radius;
+        return Math.abs(Math.log1p(px / 100)) * Math.min(radius * (1 + Math.hypot(x, y)), corner) + panPx;
       };
       const stepPx = zooming ? zoomStep(0) : st.stepPx || st.tentTravel || px;
       const row = { name, plan: [st.n0, st.n1, st.n2].filter((x) => x > 1).join(' x '), moments: st.total || 0, reads: st.reads || st.total || 0, passes: st.passes || 1, sheet: st.sheet || 0, steps: st.steps || 1, rule: 1 + softEnd(stepPx, 2, zooming ? zoomStep(1) : Infinity, Math.min(W, H)),

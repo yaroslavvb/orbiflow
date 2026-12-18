@@ -11,7 +11,7 @@ import {
 import { sphereChartGeom, createPeirceLut, wrapPeirceDelta } from './sphere-chart.js';
 import { det3, toColMajor3, mul3 } from './gl-math.js';
 import { resolveViscosityTuning } from './fluid-quality.js';
-import { softEnd, exposureWeights } from './exposure.js';
+import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { createSphereHoldGL } from './fluid-hold-gl.js';
 import { fluidDarkMode, setPassStateGl } from './fluid-shaders-common.js';
@@ -1630,6 +1630,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       let peirceTravelPx = 0;
       let peircePanDelta = 0;
       let stepPx = 0, softWant = 0;
+      const radial = (nTaps > 1 && open > 0 && before && before.zoomLogDelta) ? before.zoomLogDelta : 0;
       if (nTaps > 1 && open > 0 && before && before.view) {
         const B = before.view;
         const Rrel = mul3(V, [B[0], B[3], B[6], B[1], B[4], B[7], B[2], B[5], B[8]]);
@@ -1637,17 +1638,19 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
         const sx = Rrel[7] - Rrel[5], sy = Rrel[2] - Rrel[6], sz = Rrel[3] - Rrel[1];
         const sLen = Math.hypot(sx, sy, sz);
         const th = Math.atan2(0.5 * sLen, cosTh);
+        const isDisc = Gs.chartId === 0 || Gs.chartId === 3 || Gs.chartId === 4;
+        const radialStepPx = radial ? radialTravelPx(radial, isDisc ? Rpx : Infinity, cx, cy, W, H) * tentT : 0;
         const spScale = Gs.chartId === 0 ? Rpx : (Gs.chartId === 3 || Gs.chartId === 4 ? (Gs.originScale || 0.5 * Rpx) : Gs.S);
-        travelPx = th * spScale * tentT;
+        travelPx = th * spScale * tentT + radialStepPx;
         if (Gs.chartId === 2) {
           const bp = before.peircePan || [Gs.ox, Gs.oy];
           const dux = wrapPeirceDelta(bp[0] - Gs.ox), duy = wrapPeirceDelta(bp[1] - Gs.oy);
           peircePanDelta = Math.hypot(dux, duy) * Gs.S * tentT;
           peirceTravelPx = travelPx + peircePanDelta;
         }
-        const canTentChart = Gs.chartId === 0 || Gs.chartId === 1 || Gs.chartId === 3 || Gs.chartId === 4 || (Gs.chartId === 2 && peircePanDelta < 0.25);
+        const canTentChart = !radial && (Gs.chartId === 0 || Gs.chartId === 1 || Gs.chartId === 3 || Gs.chartId === 4 || (Gs.chartId === 2 && peircePanDelta < 0.25));
         // (the step by the scale in the middle of the view, as the other prints' shutter on the sphere measures it)
-        stepPx = th * (Gs.originScale || spScale) * tentT + peircePanDelta;
+        stepPx = th * (Gs.originScale || spScale) * tentT + peircePanDelta + radialStepPx;
         softWant = shutter > 0 ? softEnd(stepPx, shutter, stepBeforePx, Math.min(W, H)) : 0;
         renderFacts.canTentChart = canTentChart;
         renderFacts.travelPx = travelPx;
@@ -1736,19 +1739,29 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       let dispTaps = directTaps || nTaps;
       let dispNoJit = directTaps > 0, dispSoft = 0;
       if (nTaps > 1 && open > 0 && before) {
-        // (the soft end where Peirce's chart slides; the plan's taps are handed the way over the whole exposure where
-        //  they were handed the slide's, and the slide's beside it: a phone and a tablet count their moments by that)
-        dispSoft = Gs.chartId === 2 && peirceTravelPx > 0.35 ? softWant : 0;
+        // (the soft end where Peirce's chart slides or any spherical chart zooms; the plan's taps are handed the way over
+        //  the whole exposure where they were handed the slide's, and the slide's beside it)
+        const onePassStepPx = Gs.chartId === 2 ? peirceTravelPx : travelPx;
+        dispSoft = (Gs.chartId === 2 || radial) && onePassStepPx > 0.35 ? softWant : 0;
+        const onePassReachPx = onePassStepPx * (1 + dispSoft);
         renderFacts.Gs = Gs;
-        renderFacts.peirceTravelPx = peirceTravelPx * (1 + dispSoft);
-        renderFacts.peirceStepPx = peirceTravelPx;
+        renderFacts.peirceTravelPx = onePassReachPx;
+        renderFacts.peirceStepPx = onePassStepPx;
         renderFacts.nTaps = nTaps;
         renderFacts.dispTaps = dispTaps;
         renderFacts.dispNoJit = dispNoJit;
         peirceTaps(dev, renderFacts, peirceOut);
         dispTaps = peirceOut.dispTaps;
         dispNoJit = peirceOut.dispNoJit;
-        const fbTravel = Gs.chartId === 2 ? peirceTravelPx : travelPx;
+        if (radial && Gs.chartId !== 2 && onePassReachPx > 0.35) {
+          const cap = dev.isPhone ? 24 : 64;
+          dispTaps = Math.max(nTaps, Math.min(cap, Math.ceil(onePassReachPx / TAP_PITCH_PX)));
+          if ((dev.isPhone || dev.isTouch) && onePassReachPx >= 1.5 * onePassStepPx) {
+            dispTaps = Math.max(nTaps, Math.min(cap, Math.ceil(onePassStepPx / TAP_PITCH_PX)));
+          }
+          dispNoJit = (onePassReachPx / dispTaps) <= 1.8;
+        }
+        const fbTravel = onePassStepPx;
         lastBlurStats = { n1: dispTaps, n2: 0, total: dispTaps, effective: Math.floor(dispTaps / (1 + dispSoft) + 1e-9), passes: 1, jitter: !dispNoJit, stepPx, steps: 1 + dispSoft, ...(fbTravel > 0 ? { tentTravel: fbTravel } : null) };
       }
 
@@ -1766,6 +1779,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       gl.uniform1i(displayP.u.uTaps, dispTaps);
       // (the one pass reads its exposure from uOpen by the rule above: handed the part itself, it keeps it)
       gl.uniform1f(displayP.u.uOpen, open > 0 ? tentT : 0);
+      if (displayP.u.uZoomLogDelta != null) gl.uniform1f(displayP.u.uZoomLogDelta, radial);
       if (displayP.u.uSoft != null) gl.uniform1f(displayP.u.uSoft, dispSoft);
       gl.uniform1f(displayP.u.uTurn, turn);
       if (displayP.u.uNoJit != null) gl.uniform1f(displayP.u.uNoJit, dispNoJit ? 1.0 : 0.0);

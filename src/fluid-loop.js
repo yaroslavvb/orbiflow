@@ -29,6 +29,7 @@ import { request as defaultRequest, later as defaultLater, cancelLater as defaul
 import { speedAfter, swipeGain } from './swipe-force.js';
 import { PICK, canPick, pickBegin, pickRead, pickDrop, inkFor, isDim, sparkTint } from './paint-pick.js';
 import { deviceView } from './device-profile.js';
+import { isSphereDiscChart } from './sphere-chart.js';
 import { radialTravelPx } from './exposure.js';
 import { engineRetuning, engineTuning, pieceBurst, jetsSlice, specksOn, sparkOff, shutterMostNext, belowBlur, shutterTaps, motionTarget, motionAlphaNext, enterBurst, brushSparksOff } from './plan-fluid-loop.js';
 
@@ -1052,20 +1053,21 @@ export function createFluidLoop(deps) {
     // A pinch or wheel can change the projected radius without a pan or turn.
     // Only expose the step the gesture actually made. A reset, a new address or a missed frame
     // can put the previous picture at a different zoom. Ripples has its own fixed-radius shader.
+    const riemannZoom = pic.kind === 'E' && chartKind === 'riemann';
+    const sphereZoom = pic.kind === 'S';
     const zoomStep = dZoom !== 0 && !isWaves()
-      && ((pic.kind === 'E' && chartKind === 'riemann') ||
-          (pic.kind === 'H' && (chartKind === 'disc' || chartKind === 'klein')))
+      && (riemannZoom || sphereZoom || (pic.kind === 'H' && (chartKind === 'disc' || chartKind === 'klein')))
       && Number.isFinite(frameMotion?.zoomLogDelta) && frameMotion.zoomLogDelta !== 0
       && Math.abs(frameMotion.zoomLogDelta - dZoom) < 1e-8;
     const allowZoomChange = zoomStep || (exactStep !== null && Math.abs(dZoom) < 0.12);
     // A zoom about a pointer moves both the radius and centre. Match
     // their measured changes to the input accumulated since the last draw.
     // Holding a stationary pinch cannot reuse that displacement.
-    const discZoom = zoomStep && pic.kind === 'H';
+    const pivotZoom = zoomStep && (pic.kind === 'H' || riemannZoom);
     const sameShutState = (obj, allowZoom = false) => !!obj
       && obj.key === fluidDomainKey && obj.chart === chartKind && obj.uhp === uhpAngle
       && obj.W === W && obj.H === H
-      && (discZoom && allowZoom
+      && (pivotZoom && allowZoom
         ? Math.abs(obj.baseRadius - baseRadius) < 1e-6
           && Math.abs(cx - obj.cx - (frameMotion.zoomDx ?? 0)) < 1e-6
           && Math.abs(cy - obj.cy - (frameMotion.zoomDy ?? 0)) < 1e-6
@@ -1098,13 +1100,16 @@ export function createFluidLoop(deps) {
     if (!before) { fluidShutLog.apart++; lastShutHold = null; return null; }
     if (pic.kind === 'E') before = { ...before, riemannView: was ? was.riemannView : null };
     if (zoomStep) {
-      if (discZoom) {
+      if (pivotZoom) {
         // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
         // the previous draw. Keep this in CSS pixels until sampling.
         const fraction = -Math.expm1(-dZoom);
         before.zoomOffsetX = (cx - was.cx) / fraction;
         before.zoomOffsetY = (cy - was.cy) / fraction;
-        camPx += radialTravelPx(dZoom, radiusNow, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
+        const radius = (riemannZoom && disc.euclidGeom?.()?.Rpx) || radiusNow;
+        camPx += radialTravelPx(dZoom, radius, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
+      } else if (sphereZoom) {
+        camPx += radialTravelPx(dZoom, isSphereDiscChart(chartKind) ? radiusNow : Infinity, cx, cy, W, H);
       } else {
         const Ge = disc.euclidGeom?.();
         const radius = Ge?.Rpx || radiusNow;

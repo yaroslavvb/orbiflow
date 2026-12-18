@@ -1529,7 +1529,7 @@ function zoomPattern(factor, x = NaN, y = NaN) {
     disc.setZoomAbout(patZoom, x, y);
     // Only the displacement caused by this gesture can be exposed.
     // A layout change or a recentre between draws must stay sharp.
-    if (m.kind === 'H') {
+    if (m.kind === 'H' || (m.kind === 'E' && ec === 'riemann')) {
       zoomDx = disc.cx() - cx;
       zoomDy = disc.cy() - cy;
     }

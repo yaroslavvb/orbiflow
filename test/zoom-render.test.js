@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { defaultRiemannView } from '../src/euclid-chart.js';
 import { chartGeom, chartGeomAt, cornerRadius, defaultUhpAngle, projectInto, uhpBorelMotion, viewRadius } from '../src/chart.js';
 import { clampPatZoom } from '../src/chain-gl-geom.js';
 import { createSceneHelper, rimsMapToCollar } from '../src/page-scene.js';
@@ -287,6 +288,7 @@ function createMinimalFluidGLMockEnv() {
     texParameteri: () => {},
     texImage2D: () => {},
     texSubImage2D: () => {},        // (the Jets' sparks are laid into their row with it, and drawn with a blend)
+    scissor: () => {},
     enable: () => {},
     blendFunc: () => {},
     blendColor: () => {},
@@ -491,6 +493,100 @@ for (const [chart, sig, print] of [['disc', '*2223', 'jets'], ['klein', '3333', 
     assert.equal(draw(), undefined, 'reset cannot carry a gesture across views');
   });
 }
+
+test('off-centre zoom exposes only the recorded gesture on riemann jets and all five sphere charts expose radial zoom', t => {
+  const env = createMinimalFluidGLMockEnv();
+  t.after(env.restore);
+  resetFlags();
+  const { width, height } = pick('laptop-frame')[0].viewport;
+
+  // 1. Off-centre Riemann zoom (reuses disc's pivot displacement check and offset).
+  {
+    const m = makeModel('442');
+    const V = defaultRiemannView('wallpaper');
+    let cx = width / 2, cy = height / 2;
+    const disc = {
+      rect: () => ({ width, height }), zoom: 1.823, cx: () => cx, cy: () => cy,
+      scaleE: 200,
+      Rpx: () => 0.47 * Math.min(width, height) * disc.zoom,
+      euclidGeom: () => ({ chart: 'riemann', chartId: 2, cx, cy, Rpx: 0.47 * Math.min(width, height) * disc.zoom, riemannView: V }),
+      paintView: () => ({ W: width, H: height, targetPx: 20, originScale: 200 * disc.zoom }),
+    };
+    const loop = createFluidLoop({
+      canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => 'jets', getProgramme: () => 'jets',
+      getDisc: () => disc, getChartKind: () => 'riemann', getUhpAngle: () => 0, getRiemannView: () => V,
+      isShown2: () => true, isDark: () => true, isDecomposing: () => false, getMotionShutter: () => 2, request() {},
+    });
+    loop.applyOnLoad();
+    const render = t.mock.method(loop.gl, 'render');
+    const draw = motion => {
+      render.mock.resetCalls();
+      assert.equal(loop.stepAndRender(1 / 60, { stepSec: 1 / 60, openSec: 1 / 60 }, motion), true);
+      const { before } = render.mock.calls.at(-1).arguments[0];
+      assert.equal(loop.wasShut(), !!before);
+      return before;
+    };
+    const zoomAbout = (ratio, x, y) => {
+      const oldX = cx, oldY = cy;
+      cx = x + ratio * (cx - x);
+      cy = y + ratio * (cy - y);
+      disc.zoom *= ratio;
+      return { zoomLogDelta: Math.log(ratio), zoomDx: cx - oldX, zoomDy: cy - oldY };
+    };
+    assert.equal(draw(), undefined);
+    for (const [ratio, x, y] of [[1.15, width * 0.65, height * 0.35], [0.88, width * 0.36, height * 0.62]]) {
+      const motion = zoomAbout(ratio, x, y);
+      const before = draw({ ...motion, holding: true });
+      assert.ok(before, 'off-centre Riemann zoom must engage shutter');
+      assert.ok(Math.abs(before.zoomLogDelta - Math.log(ratio)) < 1e-10);
+      assert.ok(Math.abs(before.zoomOffsetX - (cx - x)) < 1e-6);
+      assert.ok(Math.abs(before.zoomOffsetY - (cy - y)) < 1e-6);
+      assert.equal(draw({ holding: true }), undefined, 'stationary Riemann pinch stays sharp');
+    }
+    for (const key of ['zoomDx', 'zoomDy', 'zoomLogDelta']) {
+      const step = zoomAbout(1.05, width / 3, height / 4);
+      assert.equal(draw({ ...step, [key]: -step[key] }), undefined, `mismatched Riemann ${key}`);
+    }
+    const next = zoomAbout(1.05, width / 3, height / 4);
+    assert.equal(draw({ zoomLogDelta: next.zoomLogDelta }), undefined, 'unreported Riemann centre displacement');
+    cx = width / 2; cy = height / 2; disc.zoom = 1.823;
+    assert.equal(draw(), undefined, 'reset cannot carry Riemann zoom across views');
+  }
+
+  // 2. All 5 spherical charts expose radial zoom, hold sharp, and clear on reset.
+  for (const [chart, sig] of [['globe', '432'], ['stereo', '*432'], ['projdisc', '*432'], ['lambert', '432'], ['peirce', '*432']]) {
+    const m = makeModel(sig);
+    const disc = {
+      rect: () => ({ width, height }), zoom: 1.2, cx: () => width / 2, cy: () => height / 2,
+      Rpx: () => 0.47 * Math.min(width, height) * disc.zoom,
+      paintView: () => ({ W: width, H: height, targetPx: 20, originScale: 200 * disc.zoom }),
+    };
+    const loop = createFluidLoop({
+      canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => 'jets', getProgramme: () => 'jets',
+      getDisc: () => disc, getChartKind: () => chart, getUhpAngle: () => 0,
+      isShown2: () => true, isDark: () => true, isDecomposing: () => false, getMotionShutter: () => 2, request() {},
+    });
+    loop.applyOnLoad();
+    const render = t.mock.method(loop.gl, 'render');
+    const draw = motion => {
+      render.mock.resetCalls();
+      assert.equal(loop.stepAndRender(1 / 60, { stepSec: 1 / 60, openSec: 1 / 60 }, motion), true);
+      const { before } = render.mock.calls.at(-1).arguments[0];
+      assert.equal(loop.wasShut(), !!before, `${chart}: wasShut matches before`);
+      return before;
+    };
+    assert.equal(draw(), undefined);
+    for (const ratio of [1.15, 0.87]) {
+      disc.zoom *= ratio;
+      const before = draw({ zoomLogDelta: Math.log(ratio), holding: true });
+      assert.ok(before, `${chart}: radial zoom ratio ${ratio} engages shutter`);
+      assert.ok(Math.abs(before.zoomLogDelta - Math.log(ratio)) < 1e-10, `${chart}: zoomLogDelta preserved`);
+      assert.equal(draw({ holding: true }), undefined, `${chart}: stationary hold stays sharp`);
+    }
+    disc.zoom = 1.2;
+    assert.equal(draw(), undefined, `${chart}: reset stays sharp`);
+  }
+});
 
 test('a turning globe reuses the bare rim and repaints after overlay or layout changes', (t) => {
   const { canvas, restore, emit } = makeMock2DCanvas(400, 400, 2);

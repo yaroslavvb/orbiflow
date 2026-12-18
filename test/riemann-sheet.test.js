@@ -404,7 +404,7 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
   // the two shaders' weights are the module's: a tent over two strides, and a step's worth of ones over the soft end
   assert.ok(src.includes('float wI = float(n1 - abs(i - (n1 - 1)));') && src.includes('vec3 q = turnBy(mid, -float(n1 - 1) * uSheetStepAngle);') && src.includes('if (i >= 2 * n1 - 1) break;'));
   assert.ok(src.includes('float wJ = min(fj, uSpanSteps.y) - min(max(0.0, fj - uSpanSteps.x), uSpanSteps.y);') && src.includes('gl.uniform2f(mu.uSpanSteps, Math.max(1, sN), sSoft * Math.max(1, sN))'));
-  assert.ok(src.includes('vec3 pj = turnBy(pScreen, (float(clamp(uSpanN, 1, 16)) + ph) * uSheetStepAngle);') && src.includes('sheetStep(axis, Math.max(1, sN1) * stepAngle, radial, sheetStrideMat)'), 'the strides begin one stride from the pose');
+  assert.ok(src.includes('vec3 pj = turnBy(pScreen, (float(clamp(uSpanN, 1, 16)) + ph) * uSheetStepAngle);') && src.includes('sheetStep(axis, Math.max(1, sN1) * stepAngle, radial, sheetStrideMat, uOx, uOy)'), 'the strides begin one stride from the pose');
   assert.ok(src.includes('for (int j = 1; j < 32; j++) {') && src.includes('int nodes = clamp(uTaps, 1, 31);') && src.includes('for (int i = 0; i < 31; i++) {') && src.includes('int n1 = clamp(uSpanN, 1, 16);'), 'the loops take the plan\'s most');
   assert.equal(SHEET_STRIDE_MAX, 16);
   assert.equal(SHEET_NODES_MAX, 31);

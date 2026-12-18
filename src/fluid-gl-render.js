@@ -306,13 +306,16 @@ vec4 sheetAt(vec3 s, float zPix) {
 // The sheet follows a rotation or a pure zoom. In the latter case a step
 // is a log-radius interval. Both compose, even for a two-pass exposure.
 vec3 turnBy(vec3 p, float a) {
-  if (uZoomLogDelta != 0.0) return radialPoint(p.xy * exp(a));
+  if (uZoomLogDelta != 0.0) {
+    float g = exp(a);
+    return radialPoint(p.xy * g + uZoomOffset * (g - 1.0));
+  }
   float c = cos(a), s = sin(a);
   return p * c + cross(uSheetAxis, p) * s + uSheetAxis * (dot(uSheetAxis, p) * (1.0 - c));
 }
 vec3 advanceSheet(vec3 p, mat3 stepMat) {
-  vec3 q = stepMat * p;
-  return uZoomLogDelta == 0.0 ? q : radialPoint(q.xy);
+  if (uZoomLogDelta == 0.0) return stepMat * p;
+  return radialPoint((stepMat * vec3(p.xy, 1.0)).xy);
 }
 // (the point of the screen's sphere a texel of a sheet is: the sheet begins a margin before the picture's corner)
 vec2 sheetTexelU() {
@@ -548,22 +551,37 @@ const sheetStrideMat = new Array(9).fill(0);
 const sheetShutterTapsOut = { cTaps: 0, cNoJit: false, n1: 0, n: 0, nodes: 0, few: 0, soft: 0, reads: 0 };
 const sheetReachOut = [0, 0, 0, 0];
 const sheetGrowOut = [0, 0, 0, 0];
-function sheetStep(axis, step, radial, out) {
+function sheetStep(axis, step, radial, out, ox = 0, oy = 0) {
   if (!radial) return turnAbout(axis, step, out);
+  const e = Math.exp(step), d = e - 1;
   out.fill(0);
-  out[0] = out[4] = Math.exp(step);
+  out[0] = out[4] = e;
+  out[6] = ox * d;
+  out[7] = oy * d;
   out[8] = 1;
   return out;
 }
 
-// Look back along rays from the projected centre. For an expanding disc,
-// the source may be outside the screen but never beyond the disc itself.
-function zoomReach(d, cx, cy, radius, w, h, kx, ky, out) {
-  const gain = Math.max(0, Math.expm1(d));
-  out[0] = kx * Math.min(cx, radius) * gain;
-  out[1] = kx * Math.min(w - cx, radius) * gain;
-  out[2] = ky * Math.min(h - cy, radius) * gain;
-  out[3] = ky * Math.min(cy, radius) * gain;
+// Look back along rays from the zoom pivot. For an expanding disc, the source
+// may be outside the screen but never beyond the disc itself; for a shrinking
+// off-screen pivot, pixels can still be pulled past the edge toward it.
+function zoomReach(d, cx, cy, radius, w, h, kx, ky, out, ox = 0, oy = 0) {
+  const px = cx - ox, py = cy - oy;
+  const x0 = Math.max(0, cx - radius), x1 = Math.min(w, cx + radius);
+  const y0 = Math.max(0, cy - radius), y1 = Math.min(h, cy + radius);
+  const g = Math.expm1(d);
+  if (g >= 0) {
+    out[0] = kx * Math.max(0, px - x0) * g;
+    out[1] = kx * Math.max(0, x1 - px) * g;
+    out[2] = ky * Math.max(0, y1 - py) * g;
+    out[3] = ky * Math.max(0, py - y0) * g;
+  } else {
+    const sg = -g, keep = 1 - sg;
+    out[0] = kx * Math.max(0, -(x0 * keep + px * sg));
+    out[1] = kx * Math.max(0, x1 * keep + px * sg - w);
+    out[2] = ky * Math.max(0, y1 * keep + py * sg - h);
+    out[3] = ky * Math.max(0, -(y0 * keep + py * sg));
+  }
   return out;
 }
 const sheetLayoutOut = { ox: 0, oy: 0, x0: 0, y0: 0, w: 0, h: 0, ax0: 0, ay0: 0, aw: 0, ah: 0, cu: 0, cv: 0, ku: 0, kv: 0, ulo: 0, vlo: 0, uhi: 0, vhi: 0, aulo: 0, avlo: 0, auhi: 0, avhi: 0 };
@@ -636,7 +654,7 @@ function euclidChartTravelPx(Ge, euclidChartId, Vi, before, open, W, H) {
   const cx = Ge.cx != null ? Ge.cx : 0.5 * W;
   const cy = Ge.cy != null ? Ge.cy : 0.5 * H;
   const zoomPx = euclidChartId === 2 && before.zoomLogDelta
-    ? radialTravelPx(before.zoomLogDelta, Rpx, cx, cy, W, H) * open
+    ? radialTravelPx(before.zoomLogDelta, Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * open
     : 0;
   let travelPx = 0;
   if (euclidChartId === 2 && Array.isArray(before.riemannView) && before.riemannView.length === 9) {
@@ -1102,7 +1120,16 @@ function bindEuclidChartUniforms(ctx, frame, u) {
   const mat3Scratch = ctx.mat3Scratch;
   const { Ge, euclidChartId, Rpx, curDpr, cx, cy, subtypeE, shut, before } = frame;
   if (u.uEuclidChart != null) gl.uniform1i(u.uEuclidChart, euclidChartId);
-  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, shut && euclidChartId === 2 ? before?.zoomLogDelta || 0 : 0);
+  const rpxE = Ge ? Ge.Rpx : Rpx;
+  const zoomR = shut && euclidChartId === 2 ? before?.zoomLogDelta || 0 : 0;
+  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, zoomR);
+  if (u.uZoomOffset != null) {
+    gl.uniform2f(
+      u.uZoomOffset,
+      zoomR ? (before.zoomOffsetX || 0) / Math.max(1e-6, rpxE) : 0,
+      zoomR ? -(before.zoomOffsetY || 0) / Math.max(1e-6, rpxE) : 0,
+    );
+  }
   if (u.uRpx != null) gl.uniform1f(u.uRpx, Ge ? Ge.Rpx : Rpx);
   if (u.uDpr != null) gl.uniform1f(u.uDpr, curDpr);
   if (u.uCenter != null) gl.uniform2f(u.uCenter, Ge ? Ge.cx : cx, Ge ? Ge.cy : cy);
@@ -2069,7 +2096,10 @@ export function renderEuclideanBranch(ctx, frame, out) {
         if (sheetP && Rnow && (warm ? !sheetP.drawn : turned)) {
           const th = warm ? 0 : sheetTurn(Rnow, Rwas, sheetTurnOut);
           const radial = warm ? 0 : before.zoomLogDelta || 0;
+          const ox = radial ? before.zoomOffsetX || 0 : 0;
+          const oy = radial ? before.zoomOffsetY || 0 : 0;
           const kx = wPx / W, ky = hPx / H, rCss = Ge.Rpx || Rpx, had = sheetP.fbo;
+          const uOx = ox / Math.max(1e-6, rCss), uOy = -oy / Math.max(1e-6, rCss);
           // (the sheet's own count, beside the one pass's for this frame, which is the plan's by device and level. In
           //  one pass the moments share the whole exposure. In two a step of the picture is sN strides of sN1 moments,
           //  and the exposure the strides that carry light and one more: riemann-sheet.js, sheetSpanWeights)
@@ -2083,10 +2113,11 @@ export function renderEuclideanBranch(ctx, frame, out) {
           const sheet = canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, warm) : null;
           // (how far from its pixel a moment of this exposure can stand, towards each side: a drag reaches to one; and
           //  how far from its middle a moment of a short exposure stands, either way)
-          const reach = radial ? zoomReach(whole, Ge.cx, Ge.cy, rCss, W, H, kx, ky, sheetReachOut)
+          const zoomSpanR = rCss + Math.hypot(ox, oy);
+          const reach = radial ? zoomReach(whole, Ge.cx, Ge.cy, rCss, W, H, kx, ky, sheetReachOut, ox, oy)
             : sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut);
           const halfSpan = (sN1 - 1) * Math.abs(stepAngle);
-          const grow = !two ? 0 : 1 + (radial ? rCss * Math.max(kx, ky) * Math.expm1(halfSpan)
+          const grow = !two ? 0 : 1 + (radial ? zoomSpanR * Math.max(kx, ky) * Math.expm1(halfSpan)
             : Math.max(...sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut)));
           let L = sheet ? sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, sheetLayoutOut) : null;
           // (making a target leaves the frame's own unbound: it is bound again here, and below once the sheets are painted)
@@ -2096,9 +2127,9 @@ export function renderEuclideanBranch(ctx, frame, out) {
             if (fastRiem) {
               beginScaledOut(0.5);
               const fkx = outW / W, fky = outH / H;
-              const fReach = radial ? zoomReach(whole, Ge.cx, Ge.cy, rCss, W, H, fkx, fky, sheetReachOut)
+              const fReach = radial ? zoomReach(whole, Ge.cx, Ge.cy, rCss, W, H, fkx, fky, sheetReachOut, ox, oy)
                 : sheetReach(axis, whole, rCss * fkx, rCss * fky, sheetReachOut);
-              const fGrow = !two ? 0 : 1 + (radial ? rCss * Math.max(fkx, fky) * Math.expm1(halfSpan)
+              const fGrow = !two ? 0 : 1 + (radial ? zoomSpanR * Math.max(fkx, fky) * Math.expm1(halfSpan)
                 : Math.max(...sheetReach(axis, halfSpan, rCss * fkx, rCss * fky, sheetGrowOut)));
               L = sheetLayout(outW, outH, Ge.cx * fkx, (H - Ge.cy) * fky, rCss * fkx, rCss * fky, fReach, fGrow, sheet.w, sheet.h, sheetLayoutOut);
               rMin = rCss * Math.min(fkx, fky);
@@ -2114,7 +2145,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
               if (u.uSheetLinear != null) gl.uniform1f(u.uSheetLinear, sheet.srgb ? 1.0 : 0.0);
               if (u.uSheetAxis != null) gl.uniform3f(u.uSheetAxis, axis[0], axis[1], axis[2]);
               if (u.uSheetStepAngle != null) gl.uniform1f(u.uSheetStepAngle, stepAngle);
-              if (u.uSheetStep != null) gl.uniformMatrix3fv(u.uSheetStep, false, sheetStep(axis, stepAngle, radial, sheetStepMat));
+              if (u.uSheetStep != null) gl.uniformMatrix3fv(u.uSheetStep, false, sheetStep(axis, stepAngle, radial, sheetStepMat, uOx, uOy));
               if (u.uSheetOff != null) gl.uniform2f(u.uSheetOff, L.ox, L.oy);
               if (u.uSpanN != null) gl.uniform1i(u.uSpanN, Math.max(1, sN1));
               return u;
@@ -2146,7 +2177,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
               if (mu.uSpanBox != null) gl.uniform4f(mu.uSpanBox, L.aulo, L.avlo, L.auhi, L.avhi);
               if (mu.uSpanSteps != null) gl.uniform2f(mu.uSpanSteps, Math.max(1, sN), sSoft * Math.max(1, sN));
               if (mu.uSpanFew != null) gl.uniform1i(mu.uSpanFew, warm ? 2 : sFew);
-              if (mu.uSpanStride != null) gl.uniformMatrix3fv(mu.uSpanStride, false, sheetStep(axis, Math.max(1, sN1) * stepAngle, radial, sheetStrideMat));
+              if (mu.uSpanStride != null) gl.uniformMatrix3fv(mu.uSpanStride, false, sheetStep(axis, Math.max(1, sN1) * stepAngle, radial, sheetStrideMat, uOx, uOy));
               if (warm) drawClipped(); else gl.drawArrays(gl.TRIANGLES, 0, 3);
             }
             if (warm || !two) {

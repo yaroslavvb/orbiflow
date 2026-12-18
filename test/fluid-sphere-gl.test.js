@@ -1450,3 +1450,61 @@ test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-
     s.destroy();
   }
 });
+
+test('all five spherical charts expose radial zoom through DISPLAY_FS, adapt taps and soft end, and clear uZoomLogDelta on the next turn', () => {
+  const dispFs = SPHERE_FLUID_SHADERS.DISPLAY_FS;
+  assert.ok(dispFs.includes('uniform float uZoomLogDelta;'));
+  assert.ok(dispFs.includes('fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;'));
+  assert.ok(dispFs.includes('float gainDen = abs(uZoomLogDelta) > 1e-4 ? (exp(uZoomLogDelta) - 1.0) : 0.0;'));
+
+  const Vid = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const ang = 0.08, Vrot = [Math.cos(ang), 0, Math.sin(ang), 0, 1, 0, -Math.sin(ang), 0, Math.cos(ang)];
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 0, maxColorAttachments: 0 });
+  const seen = new Map();
+  const orig1f = gl.uniform1f;
+  gl.uniform1f = (loc, v) => { if (loc && loc.name) seen.set(loc.name, v); return orig1f(loc, v); };
+  const solver = createSphereFluidGL(gl, { isPhone: false, gpuClass: 'desktop_high' });
+  const dom = buildFluidDomain(makeModel(parseSignature('*432')));
+  solver.setDomain(dom, { preserve: false });
+  solver.step({ dt: 1 / 60, splats: starterSplats(dom), tier: 0 });
+  solver.warmStep(20);
+
+  for (const chart of ['globe', 'stereo', 'projdisc', 'lambert', 'peirce']) {
+    for (const delta of [0.15, -0.15]) {
+      seen.clear();
+      assert.equal(solver.render({
+        wPx: 1200, hPx: 800, W: 600, H: 400, cx: 300, cy: 200, Rpx: 200, zoom: 1.2, chart,
+        picToDom: { view: Vid, peircePan: [0, 0] },
+        before: { view: Vid, peircePan: [0, 0], zoomLogDelta: delta },
+        nTaps: 8, open: 2, exposed: 1, shutter: 2, stepBeforePx: 0, tier: 0,
+      }), true);
+      const first = solver.lastBlurStats();
+      assert.equal(first.passes, 1, `${chart} ${delta}: bypasses SO(3) 2-pass tent`);
+      assert.equal(first.steps, 1, `${chart} ${delta}: no soft end without prior step`);
+      assert.ok(first.tentTravel > 20, `${chart} ${delta}: radial travel recorded (${first.tentTravel})`);
+      assert.equal(seen.get('uZoomLogDelta'), delta, `${chart} ${delta}: binds uZoomLogDelta`);
+
+      seen.clear();
+      assert.equal(solver.render({
+        wPx: 1200, hPx: 800, W: 600, H: 400, cx: 300, cy: 200, Rpx: 200, zoom: 1.2, chart,
+        picToDom: { view: Vid, peircePan: [0, 0] },
+        before: { view: Vid, peircePan: [0, 0], zoomLogDelta: delta },
+        nTaps: 8, open: 2, exposed: 1, shutter: 2, stepBeforePx: first.stepPx, tier: 0,
+      }), true);
+      const second = solver.lastBlurStats();
+      assert.equal(second.passes, 1);
+      assert.ok(second.steps > 1.5, `${chart} ${delta}: soft end active on second frame (${second.steps})`);
+      assert.ok(second.total >= 24 && second.total <= 64, `${chart} ${delta}: adapted taps (${second.total})`);
+    }
+    // Subsequent pure rotation clears uZoomLogDelta back to 0.
+    seen.clear();
+    assert.equal(solver.render({
+      wPx: 1200, hPx: 800, W: 600, H: 400, cx: 300, cy: 200, Rpx: 200, zoom: 1.2, chart,
+      picToDom: { view: Vrot, peircePan: [0, 0] },
+      before: { view: Vid, peircePan: [0, 0] },
+      nTaps: 8, open: 2, exposed: 1, shutter: 2, tier: 0,
+    }), true);
+    assert.equal(seen.get('uZoomLogDelta') || 0, 0, `${chart}: no zoom leaks into next rotation`);
+  }
+  solver.destroy();
+});

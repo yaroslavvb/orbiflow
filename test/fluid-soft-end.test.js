@@ -905,11 +905,11 @@ test('Riemann zoom strides compose to the previous radius and mixed turns leave 
     try {
       resetFlags();
       f.setDomain(buildFluidDomain(makeModel(parseSignature('442'))), { preserve: false, burst: false });
-      function draw(delta, view = V) {
+      function draw(delta, view = V, ox = 0, oy = 0) {
         draws.length = 0;
         assert.ok(f.render({ W, H, dpr: 2, chart: 'riemann', subtype: 'wallpaper', zoom: 1.823,
           riemannView: view, picToDom: { kind: 'E', Vi },
-          before: { kind: 'E', Vi, riemannView: V, zoomLogDelta: delta },
+          before: { kind: 'E', Vi, riemannView: V, zoomLogDelta: delta, zoomOffsetX: ox, zoomOffsetY: oy },
           open: 2, exposed: 1, taps: 8, shutter: 2 }));
         return f.stats().flowTaps;
       }
@@ -925,11 +925,31 @@ test('Riemann zoom strides compose to the previous radius and mixed turns leave 
         assert.ok(Math.abs(Math.log(M[0]) * repeat - delta) < 1e-4);
         if (taps.passes === 2) assert.ok(Math.abs(read.u.uSpanStride[0] - M[0] ** taps.n1) < 1e-5);
       }
+      // Off-centre Riemann zoom passes Y-up normalised uZoomOffset and affine step translations.
+      const ox = W * 0.18, oy = -H * 0.11, rpx = 0.47 * Math.min(W, H) * 1.823;
+      assert.equal(draw(0.15, V, ox, oy).steps, 1, 'pivot change resets soft end');
+      const offTaps = draw(0.15, V, ox, oy);
+      assert.ok(offTaps.sheet > 0 && offTaps.steps > 1);
+      const offRead = draws.find(d => !d.clip && d.u.uSheetStep);
+      assert.ok(Math.abs(offRead.u.uZoomOffset[0] - ox / rpx) < 1e-6);
+      assert.ok(Math.abs(offRead.u.uZoomOffset[1] + oy / rpx) < 1e-6);
+      const dStep = offRead.u.uSheetStep[0] - 1;
+      assert.ok(Math.abs(offRead.u.uSheetStep[6] - offRead.u.uZoomOffset[0] * dStep) < 1e-6);
+      assert.ok(Math.abs(offRead.u.uSheetStep[7] - offRead.u.uZoomOffset[1] * dStep) < 1e-6);
+      if (offTaps.passes === 2) {
+        const dStride = offRead.u.uSpanStride[0] - 1;
+        assert.ok(Math.abs(offRead.u.uSpanStride[6] - offRead.u.uZoomOffset[0] * dStride) < 1e-6);
+        assert.ok(Math.abs(offRead.u.uSpanStride[7] - offRead.u.uZoomOffset[1] * dStride) < 1e-6);
+      }
+      assert.equal(draw(0.15, V, -ox, -oy).steps, 1, 'pivot flip resets soft end');
       const turned = mul(V, yaw(0.05));
-      assert.ok(!draw(0.08, turned).sheet, 'rotation with zoom is evaluated directly');
-      assert.ok(draws.some(d => !d.clip && d.u.uZoomLogDelta === 0.08 && d.u.uTaps > 1));
+      assert.ok(!draw(0.08, turned, ox, oy).sheet, 'rotation with off-centre zoom is evaluated directly');
+      const mixed = draws.find(d => !d.clip && d.u.uZoomLogDelta === 0.08 && d.u.uTaps > 1);
+      assert.ok(mixed);
+      assert.ok(Math.abs(mixed.u.uZoomOffset[0] - ox / rpx) < 1e-6);
+      assert.ok(Math.abs(mixed.u.uZoomOffset[1] + oy / rpx) < 1e-6);
       assert.ok(draw(0, turned).sheet > 0);
-      assert.ok(draws.every(d => !d.u.uZoomLogDelta), 'no radius leaks into the next turn');
+      assert.ok(draws.every(d => !d.u.uZoomLogDelta && (!d.u.uZoomOffset || (d.u.uZoomOffset[0] === 0 && d.u.uZoomOffset[1] === 0))), 'no radius or pivot leaks into the next turn');
     } finally { resetFlags(); restore(); }
   }
 });

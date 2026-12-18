@@ -10,6 +10,7 @@ section('Riemann Jets zoom follows the mean of sharp frames in both directions',
     ['laptop', [
       ['442', 'riemann', 'zoom', [15, -15], 1.823],
       ['442', 'riemann', 'zoom', [20, -20], 1.823, [0.35, 0]],
+      ['442', 'riemann', 'zoom', [15, -15], 1.823, null, 0, [0.28, -0.22]],
       ['2222', 'riemann', 'zoom', [10, -10], 3, [-0.35, 0]],
     ]],
     ['pixel-10', [
@@ -43,31 +44,36 @@ section('Riemann Jets zoom follows the mean of sharp frames in both directions',
 // Exercise the input and loop as well as the renderer. The camera can
 // change radius here without either an in-plane pan or a sphere turn.
 section('Riemann pinch exposes the moving radius on 442 Jets', async () => {
-  const { page, ctx } = await stepped('k=442&chart=riemann&print=jets&ball=0.9585849_0.2845909_-0.0013655_0.0110099&z=1.823', 'laptop');
-  try {
-    const r = await page.evaluate(async () => {
-      const f = window.orbiflow, S = window.__step, c = document.getElementById('c2'), b = c.getBoundingClientRect();
-      await S.frames(45);
-      f.fidelity.reset();
-      let moving = 0, covered = 0, sheet = 0, up = 0, down = 0;
-      for (const dir of [-1, 1]) {
-        for (let i = 0; i < 15; i++) {
-          const prev = f.state().zoom;
-          await S.frame(() => c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true,
-            ctrlKey: true, deltaY: dir * 24, deltaMode: 0, clientX: b.left + b.width/2, clientY: b.top + b.height/2 })));
-          const delta = Math.log(f.state().zoom / prev);
-          if (Math.abs(delta) < 0.005) continue;
-          if (delta > 0) up++; else down++;
-          moving++;
-          const taps = f.fluid().flowTaps;
-          if (taps?.total > 1) covered++;
-          if (taps?.sheet > 0) sheet++;
+  for (const [label, offset] of [['view centre', null], ['canvas centre', 'box'], ['off centre', [0.15, -0.10]]]) {
+    const { page, ctx } = await stepped('k=442&chart=riemann&print=jets&ball=0.9585849_0.2845909_-0.0013655_0.0110099&z=1.823', 'laptop');
+    try {
+      const r = await page.evaluate(async (offset) => {
+        const f = window.orbiflow, S = window.__step, c = document.getElementById('c2'), b = c.getBoundingClientRect();
+        await S.frames(45);
+        const pv = f.paintView();
+        const x = offset === 'box' ? b.left + b.width / 2 : Array.isArray(offset) ? b.left + pv.cx + offset[0] * b.width : b.left + pv.cx;
+        const y = offset === 'box' ? b.top + b.height / 2 : Array.isArray(offset) ? b.top + pv.cy + offset[1] * b.height : b.top + pv.cy;
+        f.fidelity.reset();
+        let moving = 0, covered = 0, sheet = 0, up = 0, down = 0;
+        for (const dir of [-1, 1]) {
+          for (let i = 0; i < 15; i++) {
+            const prev = f.state().zoom;
+            await S.frame(() => c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true,
+              ctrlKey: true, deltaY: dir * 24, deltaMode: 0, clientX: x, clientY: y })));
+            const delta = Math.log(f.state().zoom / prev);
+            if (Math.abs(delta) < 0.005) continue;
+            if (delta > 0) up++; else down++;
+            moving++;
+            const taps = f.fluid().flowTaps;
+            if (taps?.total > 1) covered++;
+            if (taps?.sheet > 0) sheet++;
+          }
         }
-      }
-      const g = f.fidelity.get().ghost;
-      return { moving, covered, sheet, up, down, ghosts: g.ghostFrames, measured: g.movingFrames, coverage: g.shutterCoveredPct };
-    });
-    ok(r.up >= 4 && r.down >= 4 && r.covered >= r.moving - 1 && r.sheet > 0 && r.ghosts < r.moving / 2 && r.coverage > 90,
-      'both directions of a trackpad pinch use the shutter on the shared 442 view', JSON.stringify(r));
-  } finally { await ctx.close(); }
+        const g = f.fidelity.get().ghost;
+        return { moving, covered, sheet, up, down, ghosts: g.ghostFrames, measured: g.movingFrames, coverage: g.shutterCoveredPct };
+      }, offset);
+      ok(r.up >= 4 && r.down >= 4 && r.covered === r.moving && r.sheet > 0 && r.ghosts < r.moving / 2 && r.coverage > 90,
+        `both directions of a trackpad pinch use the shutter on 442 Riemann (${label})`, JSON.stringify(r));
+    } finally { await ctx.close(); }
+  }
 });
