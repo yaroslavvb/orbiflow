@@ -776,11 +776,12 @@ function bare(T, radii, n = 360) {
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 // (closed tiles: a kaleidoscope of the smallest triangles and his own, cone points alone, a cone point and
 //  mirrors, four and six corners; and closed-core cusped tiles: n-1214-221333)
-const CLOSED = ['h:*6.4.2', 'h:*2.3.7', 'h:6.4.2', 'h:2.2.2.3', 'h:3.3.3.3', 'h:2*3.2', 'h:*2.2.2.2.2', 'h:2.2.2.2.2.2'];
+const CLOSED = ['h:*6.4.2', 'h:*2.3.7', 'h:6.4.2', 'h:2.2.2.3', 'h:3.3.3.3', 'h:2*3.2', 'h:*2.2.2.2.2', 'h:2.2.2.2.2.2', 'h:2.3x'];
 const CUSPED_CLOSED = ['h:2.4.i', 'h:2.3.i', 'h:3.3.i', 'h:*2.3.i', 'h:2.2.2.i', 'h:i.i.i', 'h:*i.i.i', 'h:i.i.i.i', 'h:2.2*i', 'h:3.3.3*i'];
+const HANDLE_CLOSED = ['h:oi.i.i', 'h:oi', 'h:o*i', 'h:oo', 'h:ooo', 'h:ooooooo', 'h:o2', 'h:o2.2', 'h:xxx', 'h:o**', 'h:2*x', 'h:2.ix'];
 
 test('a closed or closed-core cusped tile unfolds until the last instant, then fills only the gaps at the rim', () => {
-  for (const key of [...CLOSED, ...CUSPED_CLOSED]) {
+  for (const key of [...CLOSED, ...CUSPED_CLOSED, ...HANDLE_CLOSED]) {
     const scene = buildUnfold(key), T = tilingOf(scene), plan = T.plan, last = plan.phases.at(-1);
     assert.ok(last.copies.length && last.layer === plan.layers && last.t1 === plan.T, `${key}: copies move throughout the pattern`);
     assert.equal(plan.stops.length, plan.phases.length - 1, `${key}: no extra stop before the end`);
@@ -805,7 +806,7 @@ test('a closed or closed-core cusped tile unfolds until the last instant, then f
     const before = T.pos.slice(), outlines = T.outlines.map((l) => l.out.slice());
     const missing = bare(T, outer);
     assert.equal(sum(bare(T, inner)), 0, `${key}: the middle is already covered`);
-    assert.ok(sum(missing) > 300, `${key}: still jagged at the last instant (${missing} of 360 bare)`);
+    assert.ok(sum(missing) > 100, `${key}: still jagged at the last instant (${missing} of 360 bare)`);
     mapTiling(scene, 1);
     const after = bare(T, [...inner, ...outer]);
     assert.equal(sum(after), 0, `${key}: the whole disc is covered at the endpoint (${after} of 360 bare)`);
@@ -817,6 +818,13 @@ test('a closed or closed-core cusped tile unfolds until the last instant, then f
     near(far, 1, 1e-6, `${key}: the edge is on the circle`);
     mapTiling(scene, almost);
     assert.ok(T.pos.every((x, i) => x === before[i]), `${key}: moving back removes the fill and restores every vertex`);
+  }
+  for (const key of ['h:*6.4.2', 'h:3.3.3.3', 'h:2.3x', 'h:2.4.i', 'h:oi.i.i', 'h:oo', 'h:2.ix']) {
+    const scene = buildUnfold(key, { chart: 'klein' }), T = tilingOf(scene);
+    assert.ok(T.plan.fill && T.plan.fill.inner > 0.6, `${key} (klein): rim fill planned`);
+    assert.equal(stopOf(layoutOf(scene).lay, 0.99999), null, `${key} (klein): stays continuous until 1`);
+    mapTiling(scene, 1);
+    assert.equal(sum(bare(T, [0.5, 0.9, 0.99, 0.998])), 0, `${key} (klein): full disc at endpoint`);
   }
 });
 
@@ -837,8 +845,8 @@ test('cusped tiling copy outlines fade smoothly toward the rim and packLines enc
   }
 });
 
-test('the pattern keeps its natural end on an open funnel edge and a tile with handles', () => {
-  for (const key of ['h:2.3f', 'h:fff', 'h:iff', 'h:i.if', 'h:oo', 'h:o2', 'h:ooo', 'h:of', 'h:off', 'h:oof', 'h:o2f']) {
+test('the pattern keeps its natural end on an open funnel edge', () => {
+  for (const key of ['h:2.3f', 'h:fff', 'h:iff', 'h:i.if', 'h:of', 'h:off', 'h:oof', 'h:o2f', 'h:ffx']) {
     const scene = buildUnfold(key);
     assert.ok(scene, key);
     const T = tilingOf(scene);

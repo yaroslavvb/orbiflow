@@ -290,6 +290,7 @@
     "src/unfold-lead.js": "unfold",
     "src/unfold-open.js": "unfold",
     "src/unfold-outline-check.js": "unfold",
+    "src/unfold-pillow.js": "unfold",
     "src/unfold-probe.js": "unfold",
     "src/unfold-projective.js": "unfold",
     "src/unfold-seam-meter.js": "meters",

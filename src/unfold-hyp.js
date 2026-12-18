@@ -6,12 +6,12 @@ import { tangentialPolygon, polygonVertices } from './vendor/folding/hyperbolic/
 import { buildDomain, tilePoints } from './vendor/folding/hyperbolic/domain.js';
 import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
 import { createFold } from './vendor/folding/hyperbolic/fold.js';
-import { buildPlan, buildTiling, mapTiling, planCaption, rimFrame, START_S } from './vendor/folding/hyperbolic/tiling.js';
+import { buildPlan, buildTiling, mapTiling, planCaption, rimFrame, START_S, NEEDLE } from './vendor/folding/hyperbolic/tiling.js';
 import { bakePrint } from './vendor/folding/hyperbolic/print.js';
 import { classColor, hexToRgb, CREASE_COLOR } from './vendor/folding/palette.js';
 import { form, apply } from './vendor/folding/hyperbolic/h2.js';
 import {
-  handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle,
+  handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle, SHOW,
   clamp01, smooth, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS, CREASE_GONE,
   EYE_STEPS, bakeDiscSize, initHypScene, pushBaseEdges, finalizeEyeWay, smoothEyeWay, evalEyeFrame, toKleinInPlace,
 } from './unfold-handle.js';
@@ -262,7 +262,16 @@ export function tilingOfHyp(scene) {
   if (scene.tiling) return scene.tiling;
   if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
   const { O, D, mesh, flat } = scene.hyp, chart = scene.hyp.chart || 'disc';
-  const plan = buildPlan(O, D, { ...(scene.hyp.limits || {}), chart });
+  const limits = scene.hyp.limits || {};
+  const plan = buildPlan(O, D, { ...limits, chart });
+  // Closed and closed-core cusped book/handle tilings use limits.grow (out to SHOW in the Poincaré disc) so
+  // buildPlan leaves plan.fill null; supply the matching endpoint rim band so every closed hyperbolic unfolding
+  // finishes as a smooth full disc at unf = 1 without deforming before the endpoint.
+  if (!plan.fill && typeof limits.grow === 'function' && !(D.O && D.O.opened) && limits.fill !== false && plan.layers >= 2) {
+    const rimPic = chart === 'klein' ? (2 * SHOW) / (1 + SHOW * SHOW) : SHOW;
+    const inner = D.cusped ? rimPic - 1.1 * NEEDLE : rimPic - 0.015;
+    if (inner > 0.6) plan.fill = { inner };
+  }
   const T = buildTiling(O, D, plan, { tileMesh: mesh, tileDisc: [flat.center[0], flat.center[1], flat.radius], meshOf: scene.hyp.meshOf, chart });
   T.radius = flat.radius;
   T.copies = plan.copies; T.layers = plan.layers;
