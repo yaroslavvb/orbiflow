@@ -22824,3 +22824,79 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 
 
+## Fri 18 Dec 2026 · n-1214-222628 · Normalize spherical Jets speed to screen chart area (x projdisc & peers) · Hub #404
+
+> "the jets should be normalized to the area on screen … They're very slow"
+
+(Mon 14 Dec, 22:26.)
+
+**Telemetry.** M5 Chrome, build `e887fc9`: `x` · jets · `projdisc` (`ep 18825`). View: https://yaroslavvb.github.io/orbiflow/#k=x&chart=projdisc&print=jets&visc=1&tc=c2.1_t2.1&v=-0.3949466_-0.2929796_-0.8682404_0.0658688&z=0.929&eye=-0.057_-0.037_1_2.498 . Replay: `node tools/repro-episode.mjs 18825`.
+
+**Class.** Low-order and flat spherical Jets screen speed across `1`, `x`, `*`, `22`, `2*`, `*22`, `33` and all spherical charts (`globe`, `projdisc`, `lambert`, `stereo`, `peirce`).
+
+**Built (`6f05a79f`, `78dec3e6`).** Adjusted spherical `buildJets` speed normalization (`src/jets.js`, `screenScale = Math.SQRT1_2`, `exp = 0.5`) so low-order spheres keep nozzle acceleration without blowing up `532`/`*532`; exported `SPHERE_CHART_PACE` (`projdisc: 1.45`, `lambert: 1.55`, `stereo: 1.85`, `peirce: 1.85`) scaling parent and zoom advection `dt` in `src/fluid-sphere-shaders.js`, `src/fluid-sphere-gl.js`, and `src/fluid-sphere-zoom-gl.js` while keeping dissipation, seep, hold, `stepClock`, and brush strokes wall-clock; substepped staggered semi-Lagrangian tablet parent PDE passes when `advDt > 1/12` (`78dec3e6`) so `ipad-chrome` `*227 stereo` fine-window copy lighting stays even.
+
+**Built and checked**
+
+- 0, 1, 2, 3, 5, 7, 8, 10. Focused Jets/sphere unit suites passed `85/85` (`0` fail, `1` skipped WebKit Playwright) after `78dec3e6`; two consecutive `08:16` (`sec:cce8f46bc45e`) Chromium ratchets passed `13/13` on `pass1` (`ipad-chrome *227 stereo` `94%–118%`); earlier Wave 18 `543/546` unit tests and 5 focused sphere/fidelity Chromium sections clean; physical M5 Chrome and iPad not run.
+- 11. **Not tried:** physical MacBook Pro M5 Max Chrome and iPad Chrome/Safari.
+
+**Waiting for his look** on M5/iPad at [`x` Projdisc Jets](https://yaroslavvb.github.io/orbiflow/#k=x&chart=projdisc&print=jets&visc=1&tc=c2.1_t2.1&v=-0.3949466_-0.2929796_-0.8682404_0.0658688&z=0.929&eye=-0.057_-0.037_1_2.498) (and `stereo` / `lambert` / `peirce`).
+
+## Fri 18 Dec 2026 · n-1211-203052 · Measure effective zoomed-Jets picture cadence vs display fps (Principle 10) · Hub #405
+
+> "I just zoomed in on 532 and things are super jerky, but it's also not [showing up]" / "it looks like 30 frames per second, and it's reporting 59"
+
+(Fri 11 Dec, 20:30 · follow-up Mon 14 Dec, 13:25 & 15:14.)
+
+**Telemetry.** iPad & Chrome on zoomed `532` / `*532` (`ep 15993`–`15996`). Downstream rendering fix follows in Wave 19 (`src/plan-fluid-step.js`, `src/fluid-gl-step.js`, `src/fluid-loop.js`).
+
+**Class.** Zoomed Jets / fluid effective picture update rate vs display rAF cadence across H/S/E charts, at rest and during pan/zoom/swipe.
+
+**Built (`dc70e019`, meter-only).** Added 12-frame GPU pixel cadence shader & async PBO readback (`CADENCE_FS` in `src/fidelity-gl.js`) plus per-frame `stepClock` cadence tracking (`zoomCadence`) across `src/fidelity-math.js`, `src/fidelity.js`, `src/page-fidelity.js`, and `src/skip-log-format.js`. Tracks active zoomed child cadence separately from throttled parent cubemap steps so 60 Hz zoomed baselines stay clean while 30/15 Hz repeated-frame cadences report `effectiveFps`, `staleFrames`, `cadenceDrop`, and `sampled-scene-repeat`.
+
+**Built and checked**
+
+- 0, 1, 8, 10. Wave 18 unit tests passed `543/546` (`0` fail, `3` expected skips); Fidelity & Canaries Chromium ratchets clean; guarded Chromium sweep on `ipad-chrome`/`laptop` `532`/`*532`/`542` (`z=2.281..6`, rest/drag/`stepRate=2`) verified 60 Hz clean vs `cadence-drop` detection; downstream cadence fix queued next.
+- 11. **Not tried:** physical iPad Chrome/Safari (`n-1211-203052` cadence fix follows in Wave 19).
+
+**Waiting for his look** on telemetry/skip-log cadence reporting at [`532` zoomed Jets](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets&z=4) and [`*532` zoomed Jets](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&z=4) while Wave 19 lands the 60 Hz cadence fix.
+
+## Fri 18 Dec 2026 · n-1214-143546 · Smooth two-finger pair sync, burst cadence, 2->1 release, and off-center zoom shutter · Hub #406
+
+> "on my iPad, the rotation is a little clunky, and I see it in skips"
+
+(Mon 14 Dec, 14:35.)
+
+**Telemetry.** iPad (M4) · Chrome 159, build `06002d6`: `238` · jets · disc (`ep 16471`, `16472`: 2 skips, 7 pops / 697 f; two-finger turn + pinch). View: https://yaroslavvb.github.io/orbiflow/#k=238&p=012&c=&print=jets&tc=c2.1.0&v=0_-2.5236499353_0.726080137_-1.2794780214&eye=-0.32_-0.484_1_0.008 . Replay: `node tools/repro-episode.mjs 16471`.
+
+**Class.** Multi-touch two-finger pan/turn/pinch synchronization, burst cadence smoothing, 2→1 finger release continuity, and off-center zoom shutter preservation across H/S/E charts.
+
+**Built (`c63a4751`).** Updated `src/pattern-gestures.js` and `src/disc.js` with tests in `test/pattern-gestures.test.js` and `test/exposure-motions.test.js` to eliminate alternating-finger pivot/zoom jitter, bursty 30/48 Hz drag cadence skips, premature 2→1 `onPanEnd()` settle frames before inertia coast, off-canvas extrapolated `twinSpin`/`twinZoom` pivots, and off-center `setZoomAbout` center-shift suppression of zoom shutter blur. (Follow-up note for next wave: `src/fluid-gl-render.js:2528` `previousFlowTravel` zeroing under combined `radial !== 0` + pivot shift and `src/page-loop.js:1413` `|zoomLogDelta| >= 0.05` remain untouched in Wave 18.)
+
+**Built and checked**
+
+- 0, 1, 6, 8, 10. Wave 18 combined unit tests passed `543/546` (`0` fail, `3` skips); `inertial` and `rotation drift` Chromium ratchets passed `12/12` across `3` sections after `78dec3e6`; guarded Chromium `ipad-chrome` 8-chart check (`disc`, `klein`, `uhp`, `band`, `globe`, `stereo`, `plane`, `ring`).
+- 11. **Not tried:** physical iPad two-finger touch gesture.
+
+**Waiting for his look** on the iPad at [`238` Jets](https://yaroslavvb.github.io/orbiflow/#k=238&p=012&c=&print=jets&tc=c2.1.0&v=0_-2.5236499353_0.726080137_-1.2794780214&eye=-0.32_-0.484_1_0.008) (and [`*642` Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets)).
+
+## Fri 18 Dec 2026 · n-1213-144541 · Keep Clocks spherical motion on WebGL2 and cut shutter GPU cost (*432) · Hub #407
+
+> "noticeable jitteriness which is not being reported" / "did a spin and I'm seeing jerkiness on my iPad, but it wasn't reported"
+
+(Sun 13 Dec, 14:45.)
+
+**Telemetry.** iPad Chrome, build `dadbe22`: `*432` · clocks (`ep 14943`, `14950`). View: https://yaroslavvb.github.io/orbiflow/#k=*432&print=clocks&marks=0&tc=g1_c2.1.0_t2.1.0&v=-0.7178879_-0.1140731_0.6475595_0.2286722&eye=-0.445_-0.078_0.683_0.215 . Replay: `node tools/repro-episode.mjs 14943`.
+
+**Class.** Spherical Clocks WebGL2 mesh continuity and 2-pass shutter GPU cost across all spherical charts (`globe`, `stereo`, `lambert`, `projdisc`, `peirce`).
+
+**Built (`12cad9a4`).** Generalized 2-pass short-exposure shutter split in `src/clocks-shutter-gl.js` across spherical modes (`0..4`) at `taps >= 16`, ran pass 1 at `1x` CSS resolution at `>= 1.2 MP` (pre-allocated in `rehearse()`), adapted pass-1 taps near spin axes, skipped smoothstep on pre-blurred `shortTex` in pass 2, pooled per-copy `Uint8Array` buffers in `prepare()`, and added `uMode == -2` `shutter.present()` + `sphereSharpGL()` in `src/clocks-view.js` so `>= 1 MP` spherical motion stays on the WebGL2 mesh instead of toggling back to 2D Canvas while keeping idle clock animation active when motion pauses.
+
+**Built and checked**
+
+- 0, 1, 2, 4, 8, 10. Wave 18 unit tests passed `543/546` (`0` fail, `3` skips); Clocks & `n-1212-194952` Chromium ratchets after `78dec3e6` ran `139` checks across `17` sections (`137` pass, `1` known baseline `3333 UHP Scrolls Play x16`, `1` pre-existing `origin/main` `sec:e6d2f5d242d3` `let go STILL held`, `0` fresh regressions); guarded Chromium `ipad-chrome` `*432` live rAF + 5-chart unit coverage in `test/clocks-warm.test.js`.
+- 11. **Not tried:** physical iPad Chrome spin.
+
+**Waiting for his look** on the iPad at [`*432` Clocks](https://yaroslavvb.github.io/orbiflow/#k=*432&print=clocks&marks=0&tc=g1_c2.1.0_t2.1.0&v=-0.7178879_-0.1140731_0.6475595_0.2286722&eye=-0.445_-0.078_0.683_0.215).
+
