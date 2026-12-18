@@ -24,11 +24,33 @@ function evalCatmullH2(p0, p1, p2, p3, t) {
   return [x * invN, y * invN, z * invN];
 }
 
-function evalCatmullE2(p0, p1, p2, p3, t) {
-  const t2 = t * t, t3 = t2 * t;
-  const w0 = 0.5 * (-t + 2 * t2 - t3), w1 = 0.5 * (2 - 5 * t2 + 3 * t3);
-  const w2 = 0.5 * (t + 4 * t2 - 3 * t3), w3 = 0.5 * (-t2 + t3);
-  return [w0 * p0[0] + w1 * p1[0] + w2 * p2[0] + w3 * p3[0], w0 * p0[1] + w1 * p1[1] + w2 * p2[1] + w3 * p3[1], 1];
+// Centripetal Catmull-Rom (alpha = 0.5, Barry-Goldman): never forms cusps or self-intersections
+// across non-uniform segment lengths (e.g. short split-corner edges next to long flat sides).
+function evalCatmullE2(p0, p1, p2, p3, u) {
+  const d0 = Math.sqrt(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]));
+  const d1 = Math.sqrt(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]));
+  const d2 = Math.sqrt(Math.hypot(p3[0] - p2[0], p3[1] - p2[1]));
+  if (!(d1 > 1e-9)) return [p1[0], p1[1], 1];
+  const t0 = 0, t1 = d0, t2 = t1 + d1, t3 = t2 + d2;
+  const t = t1 + u * d1;
+  const has0 = d0 > 1e-9, has2 = d2 > 1e-9;
+  const w0 = has0 ? (t - t0) / d0 : 1;
+  const a1x = has0 ? p0[0] + w0 * (p1[0] - p0[0]) : p1[0];
+  const a1y = has0 ? p0[1] + w0 * (p1[1] - p0[1]) : p1[1];
+  const a2x = p1[0] + u * (p2[0] - p1[0]);
+  const a2y = p1[1] + u * (p2[1] - p1[1]);
+  const w2 = has2 ? (t - t2) / d2 : 0;
+  const a3x = has2 ? p2[0] + w2 * (p3[0] - p2[0]) : p2[0];
+  const a3y = has2 ? p2[1] + w2 * (p3[1] - p2[1]) : p2[1];
+  const dt02 = t2 - t0;
+  const u02 = dt02 > 1e-9 ? (t - t0) / dt02 : 1;
+  const b1x = a1x + u02 * (a2x - a1x);
+  const b1y = a1y + u02 * (a2y - a1y);
+  const dt13 = t3 - t1;
+  const u13 = dt13 > 1e-9 ? (t - t1) / dt13 : 0;
+  const b2x = a2x + u13 * (a3x - a2x);
+  const b2y = a2y + u13 * (a3y - a2y);
+  return [b1x + u * (b2x - b1x), b1y + u * (b2y - b1y), 1];
 }
 
 // The outer neighbours of the piece from p1 = poly[i] to p2, the point after it: the point before p1, and the one after
@@ -148,8 +170,8 @@ export function subdivideH2(poly, opts = {}) {
 }
 
 /**
- * Adaptively subdivide a closed or open Euclidean polyline in E^2 ([x, y, 1]) using uniform Catmull-Rom
- * interpolation. Returns { pts, sub }.
+ * Adaptively subdivide a closed or open Euclidean polyline in E^2 ([x, y, 1]) using centripetal Catmull-Rom
+ * interpolation (alpha = 0.5) so non-uniform segment lengths never produce cusps or spikes. Returns { pts, sub }.
  */
 export function subdivideE2(poly, opts = {}) {
   const maxSeg = opts.maxSeg ?? 0.03;
@@ -177,9 +199,8 @@ export function subdivideE2(poly, opts = {}) {
     const d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
     let sub = d > maxSeg ? Math.ceil(d / maxSeg) : 1;
     if (d > 1e-4) {
-      const mx = 0.5625 * (p1[0] + p2[0]) - 0.0625 * (p0[0] + p3[0]);
-      const my = 0.5625 * (p1[1] + p2[1]) - 0.0625 * (p0[1] + p3[1]);
-      const sag = Math.hypot(mx - 0.5 * (p1[0] + p2[0]), my - 0.5 * (p1[1] + p2[1]));
+      const mid = evalCatmullE2(p0, p1, p2, p3, 0.5);
+      const sag = Math.hypot(mid[0] - 0.5 * (p1[0] + p2[0]), mid[1] - 0.5 * (p1[1] + p2[1]));
       if (sag > sagTarget) {
         const sSag = Math.ceil(Math.sqrt(sag / sagTarget));
         if (sSag > sub) sub = sSag;

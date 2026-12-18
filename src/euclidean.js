@@ -1080,15 +1080,35 @@ function roundSlidingCell(poly, radius) {
   }
   const h = radius / 2;  // one quarter of the shorter side of a rectangle
   if (edges.length < 3 || !(h > 0 && h < length / 2)) return roundConvexPolyE(poly);
-  const ts = [];
+  const ivs = [];
   for (const edge of edges) {
-    // Six segments across a quadratic, including its endpoints.
-    for (let i = -3; i <= 3; i++) ts.push((edge.t + i * h / 3 + length) % length);
+    const a = edge.t - h, b = edge.t + h;
+    if (a < 0) ivs.push([a + length, length], [0, b]);
+    else if (b > length) ivs.push([a, length], [0, b - length]);
+    else ivs.push([a, b]);
+  }
+  ivs.sort((p, q) => p[0] - q[0]);
+  const merged = [];
+  for (const [a, b] of ivs) {
+    if (merged.length && a <= merged.at(-1)[1] + 1e-9) merged.at(-1)[1] = Math.max(merged.at(-1)[1], b);
+    else merged.push([a, b]);
+  }
+  // Sample each merged curved interval uniformly (even count keeps an isolated corner's midpoint exact),
+  // so two corners meeting across a tiny edge never emit double-knots or faceted bends.
+  const wrapped = merged.length > 1 && merged[0][0] <= 1e-9 && merged.at(-1)[1] >= length - 1e-9;
+  const arcs = wrapped ? [[merged.at(-1)[0], length + merged[0][1]], ...merged.slice(1, -1)] : merged;
+  const step = h / 6;
+  const ts = [];
+  for (const [a, b] of arcs) {
+    const span = b - a;
+    const n = Math.min(256, Math.max(2, 2 * Math.round(span / (2 * step))));
+    for (let k = 0; k <= n; k++) ts.push((a + (span * k) / n) % length);
   }
   ts.sort((a, b) => a - b);
   const out = [];
   let side = 0;
   function at(t) {
+    if (t < edges[side].t) side = 0;
     while (side + 1 < edges.length && t >= edges[side + 1].t) side++;
     const e = edges[side];
     let x = e.x + e.dx * (t - e.t), y = e.y + e.dy * (t - e.t);
@@ -1107,10 +1127,10 @@ function roundSlidingCell(poly, radius) {
     out.push([x, y, 1]);
   }
   for (let i = 0; i < ts.length; i++) {
-    const t = ts[i], gap = (ts[i + 1] ?? length) - t;
-    if (gap < 1e-8) continue;
+    const t = ts[i], gap = (i + 1 < ts.length ? ts[i + 1] : length + ts[0]) - t;
+    if (gap < 1e-6) continue;
     const n = Math.min(24, Math.max(1, Math.floor(gap / Math.max(0.12, 0.7 * radius))));
-    for (let j = 0; j < n; j++) at(t + gap * j / n);
+    for (let j = 0; j < n; j++) at((t + (gap * j) / n) % length);
   }
   return out;
 }

@@ -23158,3 +23158,23 @@ Typed in session `de41b838` with screenshot and link `https://yaroslavvb.github.
 
 **Waiting for his look** on desktop at [`22∞` ring Jets (open Layers → Turbulence)](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=22i&chart=ring&print=jets&visc=1&v=31.8703094_0_0&play=1) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow?debug=1&coi=1#k=22i&chart=ring&print=jets&visc=1&v=31.8703094_0_0&play=1)).
 
+## Fri 18 Dec 2026 · n-1218-101007-1 · Sawtooth spikes on torus chain loops · Hub #427
+
+<!-- orbiflow-report visual 2026-12-18T10:10:07-08:00 -->
+> There are visual artifacts here. Track them down and fix them.
+
+Typed in session `d2b9c19d` with screenshot and link `https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=o&e=1.41421_-0.001&print=chain&marks=0&dec=1`.
+
+**Class.** Every Euclidean collar polyline subdivided through `subdivideE2` (`src/smooth.js`), shared by `chain-gl.js`, `euclid-draw.js`, and `disc-paint-2d.js`, across all 16 wallpapers (`EUCLID_WALLPAPERS`), all 7 friezes (`EUCLID_FRIEZES`), rosettes, and `2222` (`src/flat.js`), through `plane`, `proj`, and `riemann` charts, dark and light themes, and slider positions including vanishing/splitting Voronoi edges (`roundSlidingCell` in `src/euclidean.js`).
+
+**Cause & fix.** Two interacting bugs produced outer sawtooth spikes at the bottom-left and top-right corners of `o` at `tw = -0.001` (and also hit `o` at `tw = 0.01` and sibling `2*22` at `len = √2`):
+1. `evalCatmullE2` in `src/smooth.js` used uniform Catmull-Rom interpolation, which overshoots into cusps and 180° reversals whenever a short edge sits next to a longer one (`o` at `tw = -0.001`: `cos = -0.9987`; `o` at `tw = 0.01`: `cos = -0.9990`; `2*22` at `len = √2`: `cos = -0.4062`). Switched `evalCatmullE2` to centripetal Catmull-Rom (`α = 0.5`, Barry–Goldman) with duplicate-point guards and matching midpoint sag calculation.
+2. `roundSlidingCell` in `src/euclidean.js` emitted duplicated knot grids shifted by the tiny split-edge length (`~0.0012`), creating double-knot facets after smoothing and sub-`1e-6` Float32 collisions at `|tw| < 1e-6`. Merged overlapping corner arcs (`[edge.t - h, edge.t + h]`, including seam wrap-around), sampled each merged arc uniformly with an even segment count (`step = h / 6`, `Math.round` so corners stay continuous across `tw = 0` without premature jumps), and raised the redundant-knot skip from `1e-8` to `1e-6`. Regenerated `src/geo-worker-data.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 10, 11. Expanded `test/smooth.test.js` across all 16 wallpapers (variable `len` and `tw` from `-0.5` to `0.499` including `±1e-8..±1e-6`), all 7 friezes, rosettes, `2222`, and Float32 quantization checks (plus duplicate-point and `o -0.001` corner-angle regressions). Swept `subdivideH2` across all 155 precoded hyperbolic surfaces (`rims` and `collars`) and stretched sliders (0 regressions). Unit tests: `test/smooth.test.js` + `test/euclidean.test.js` (`17/17`), `test/euclid-chart.test.js` + `test/euclid-gl.test.js` + `test/euclid-ring.test.js` + `test/chain-gl.test.js` + `test/slider-rest.test.js` + `test/collector-guard.test.js` (`59/60`, 1 WebKit skip; prior to the final `roundSlidingCell` edit, then `test/smooth.test.js` + `test/euclidean.test.js` re-ran `17/17`). Chromium `ratchet.mjs` on 5 sections (`n-1205-222544`/`n-1214-210921`, `the picture at rest and in motion is one picture`, `Euclidean & Rosette charts`, `on the projective chart and Riemann's sphere`, `n-1213-125555`): `54/55` pass (`1` known baseline fail, `0` fresh regressions). Guarded Chromium stills verified at desktop (`1512×982` @ 2×) and `pixel-10` mobile size across dark/light themes, `tw = -0.001`/`0.01`, `2*22` before/after, `proj`, and `riemann`.
+- **Not tried:** physical desktop/iPad/Pixel browsers, Safari/WebKit, or full `npm run gate`.
+
+**Waiting for his look** on desktop at [`o` chain `e=1.41421_-0.001`](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=o&e=1.41421_-0.001&print=chain&marks=0&dec=1) and [`2*22` chain `e=1.414214`](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=2*22&e=1.414214&print=chain&marks=0) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow?debug=1&coi=1#k=o&e=1.41421_-0.001&print=chain&marks=0&dec=1)).
+

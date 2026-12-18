@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { subdivideH2, subdivideE2 } from '../src/smooth.js';
+import { EUCLID_WALLPAPERS, EUCLID_FRIEZES, collarsEuclid } from '../src/euclidean.js';
+import { setLengthFlat, setTwistFlat } from '../src/flat.js';
 import { rims, collars, scene } from '../src/pattern.js';
 import { decode, makeModel, parseSignature, featuresOf } from '../src/model.js';
 import { apply, mul, rot, tx, ty, horo, dist } from '../src/hyp.js';
@@ -146,4 +148,87 @@ test('subdivideE2 smooths 2222 Euclidean collars cleanly with finite z=1 points'
       assert.equal(q[2], 1);
     }
   }
+});
+
+test('subdivideE2 adds no cusps or sharper turns across all Euclidean wallpapers, friezes, rosettes, and 2222', () => {
+  const minTurnCos = (poly) => {
+    const m = poly.length, open = !!poly.open;
+    let worst = 1, info = null;
+    for (let i = open ? 1 : 0; i < (open ? m - 1 : m); i++) {
+      const a = poly[(i + m - 1) % m], b = poly[i], c = poly[(i + 1) % m];
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+      const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      if (lu < 1e-12 || lv < 1e-12) continue;
+      const cos = (ux * vx + uy * vy) / (lu * lv);
+      if (cos < worst) { worst = cos; info = { i, lu, lv, cos }; }
+    }
+    return { worst, info };
+  };
+  const checkFloat32 = (poly, label) => {
+    const m = poly.length, open = !!poly.open;
+    for (let i = open ? 1 : 0; i < (open ? m - 1 : m); i++) {
+      const a = poly[(i + m - 1) % m], b = poly[i], c = poly[(i + 1) % m];
+      const ux64 = b[0] - a[0], uy64 = b[1] - a[1], vx64 = c[0] - b[0], vy64 = c[1] - b[1];
+      const lu64 = Math.hypot(ux64, uy64), lv64 = Math.hypot(vx64, vy64);
+      const ux = Math.fround(b[0]) - Math.fround(a[0]), uy = Math.fround(b[1]) - Math.fround(a[1]);
+      const vx = Math.fround(c[0]) - Math.fround(b[0]), vy = Math.fround(c[1]) - Math.fround(b[1]);
+      const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      if (lu < 1e-6 || lv < 1e-6 || lu64 < 1e-12 || lv64 < 1e-12) continue;
+      const cos64 = (ux64 * vx64 + uy64 * vy64) / (lu64 * lv64);
+      const cos32 = (ux * vx + uy * vy) / (lu * lv);
+      assert.ok(cos32 >= cos64 - 0.05, `${label} f32 vertex ${i} degraded: f64=${cos64.toFixed(4)} f32=${cos32.toFixed(4)} lu=${lu.toExponential(2)} lv=${lv.toExponential(2)}`);
+    }
+  };
+  const varLen = new Set(['o', '**', '*x', 'xx', '22*', '22x', '*2222', '2*22']);
+  for (const key of EUCLID_WALLPAPERS) {
+    const dim = key === 'o' ? 2 : (varLen.has(key) ? 1 : 0);
+    const lens = varLen.has(key) ? [0.5, 0.7, 1.0, 1.2, Math.SQRT2, 1.6, 2.0, 2.8, 3.5] : [2.0];
+    const tws = key === 'o'
+      ? [-0.5, -0.25, -0.05, -0.01, -0.005, -0.001, -0.0001, -1e-6, -1e-7, -1e-8, 0, 1e-8, 1e-7, 1e-6, 0.0001, 0.001, 0.005, 0.01, 0.05, 0.25, 0.499]
+      : [0];
+    for (const len of lens) {
+      for (const tw of tws) {
+        const cols = collarsEuclid({ key, len, tw, dim });
+        for (let f = 0; f < cols.length; f++) {
+          const raw = cols[f];
+          if (!raw || raw.length < 3) continue;
+          const label = `${key} len=${len.toFixed(3)} tw=${tw} f=${f}`;
+          checkFloat32(raw, label);
+          const sub = subdivideE2(raw).pts;
+          const r = minTurnCos(raw), s = minTurnCos(sub);
+          assert.ok(s.worst >= r.worst - 1e-3, `${label}: subdivideE2 sharpened turn from cos=${r.worst.toFixed(4)} to ${s.worst.toFixed(4)} (${JSON.stringify(s.info)})`);
+          assert.ok(s.worst > 0.85, `${label}: subdivideE2 turn too sharp cos=${s.worst.toFixed(4)} (${JSON.stringify(s.info)})`);
+        }
+      }
+    }
+  }
+  for (const key of [...EUCLID_FRIEZES, '.', '2.', '3.', '4.', '*3.']) {
+    const cols = collarsEuclid({ key, len: key.endsWith('.') ? 6.4 : 2, tw: 0, dim: 0 });
+    for (let f = 0; f < cols.length; f++) {
+      const raw = cols[f];
+      if (!raw || raw.length < 3) continue;
+      const r = minTurnCos(raw), s = minTurnCos(subdivideE2(raw).pts);
+      assert.ok(s.worst >= r.worst - 1e-3, `${key} f=${f}: cos ${r.worst.toFixed(4)} -> ${s.worst.toFixed(4)}`);
+    }
+  }
+  for (const len of [0.5, 0.7, 1.0, Math.SQRT2, 2.0, 2.8, 3.5]) {
+    for (const tw of [-0.5, -0.01, -0.001, 0, 0.001, 0.01, 0.499]) {
+      const m = makeModel(parseSignature('2222'));
+      m.st = setLengthFlat(m.st, len);
+      m.st = setTwistFlat(m.st, tw);
+      const cols = collars(m);
+      for (let f = 0; f < cols.length; f++) {
+        const raw = cols[f];
+        if (!raw || raw.length < 3) continue;
+        const r = minTurnCos(raw), s = minTurnCos(subdivideE2(raw).pts);
+        assert.ok(s.worst >= r.worst - 1e-3 && s.worst > 0.85, `2222 len=${len} tw=${tw} f=${f}: cos ${r.worst.toFixed(4)} -> ${s.worst.toFixed(4)}`);
+      }
+    }
+  }
+  // Exact regression for o at e=1.41421_-0.001: smooth corners with no double-knot facets or spikes.
+  const oSub = subdivideE2(collarsEuclid({ key: 'o', len: 1.41421, tw: -0.001, dim: 2 })[0]).pts;
+  assert.ok(minTurnCos(oSub).worst > Math.cos((6 * Math.PI) / 180), `o -0.001 corner turn too sharp: cos=${minTurnCos(oSub).worst.toFixed(4)}`);
+  // Exact regression for degenerate duplicate adjacent control points (no NaN).
+  const dup = subdivideE2([[0, 0, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1]]);
+  for (const q of dup.pts) assert.ok(Number.isFinite(q[0]) && Number.isFinite(q[1]) && q[2] === 1);
 });
