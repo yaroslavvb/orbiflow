@@ -6,7 +6,7 @@ His words of Fri 11 Dec 2026: "in a year, when new models come out, I want to po
 
 This is the public copy. Public: his words as the public page shows them; an ask it shows as a summary alone has "words": null, its summary and the reason ("why"), and an excerpt says so ("shown": "excerpt").
 
-Window: 2026-11-24 to 2026-12-16, up to 2026-12-17T05:48:50-08:00; animated-groups-fable at `0d781c4205e9d7ab6c47bc46826fedb4639e76a0`, Orbiflow at `5fbc8df1d0cac08dcfdee936e39c8e8995755673`. 1601 asks: 740 prompts and 861 voice notes; 1116 led to at least one commit. The page: https://yaroslavvb.github.io/orbiflow/making-of/
+Window: 2026-11-24 to 2026-12-18, up to 2026-12-18T05:48:24-08:00; animated-groups-fable at `0d781c4205e9d7ab6c47bc46826fedb4639e76a0`, Orbiflow at `00c47df2ea32e3ceb3529b792b0fbb67fe4ce118`. 1648 asks: 761 prompts and 887 voice notes; 1161 led to at least one commit. The page: https://yaroslavvb.github.io/orbiflow/making-of/
 
 ## How to replay it
 
@@ -15,15 +15,15 @@ Window: 2026-11-24 to 2026-12-16, up to 2026-12-17T05:48:50-08:00; animated-grou
 3. A prompt's session has a tier (session.tier): "core" sessions built the app itself, "support" sessions made a tool, a measure or a test page for it, and "roots" sessions worked on the pages it grew out of. The core prompts are the app; take the others where they help it.
 4. A voice note is feedback on the app as it stood when he spoke it, on the device and build named where the page knows them: if your app already does what it asks, move on.
 5. The commits are what an earlier model did with the ask, not the answer: read them to see what was meant, then do it your own way, better where you can.
-6. The app this record ends at is Orbiflow at commit 5fbc8df1 (https://github.com/yaroslavvb/orbiflow/tree/5fbc8df1d0cac08dcfdee936e39c8e8995755673) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends.
+6. The app this record ends at is Orbiflow at commit 00c47df2 (https://github.com/yaroslavvb/orbiflow/tree/00c47df2ea32e3ceb3529b792b0fbb67fe4ce118) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends.
 
 ## Read first
 
-- Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository: https://github.com/yaroslavvb/orbiflow/blob/5fbc8df1d0cac08dcfdee936e39c8e8995755673/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md as kept now
-- Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back): https://github.com/yaroslavvb/orbiflow/blob/5fbc8df1d0cac08dcfdee936e39c8e8995755673/QUALITY_GUIDELINES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md as kept now
+- Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository: https://github.com/yaroslavvb/orbiflow/blob/00c47df2ea32e3ceb3529b792b0fbb67fe4ce118/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md as kept now
+- Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back): https://github.com/yaroslavvb/orbiflow/blob/00c47df2ea32e3ceb3529b792b0fbb67fe4ce118/QUALITY_GUIDELINES.md as the record ends; https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md as kept now
 - The same principles as first written, in animated-groups-fable, whose page was frozen when Orbiflow took it: https://github.com/yaroslavvb/animated-groups-fable/blob/0d781c4205e9d7ab6c47bc46826fedb4639e76a0/standalone/fenchel-nielsen/DESIGN_PRINCIPLES.md as the record ends; https://github.com/yaroslavvb/animated-groups-fable/blob/main/standalone/fenchel-nielsen/DESIGN_PRINCIPLES.md as kept now
 
-The final app: Orbiflow at commit `5fbc8df1d0cac08dcfdee936e39c8e8995755673`, https://github.com/yaroslavvb/orbiflow/tree/5fbc8df1d0cac08dcfdee936e39c8e8995755673, where this record ends. Its main branch, https://github.com/yaroslavvb/orbiflow (branch `main`), is where the app went after; live at https://yaroslavvb.github.io/orbiflow/.
+The final app: Orbiflow at commit `00c47df2ea32e3ceb3529b792b0fbb67fe4ce118`, https://github.com/yaroslavvb/orbiflow/tree/00c47df2ea32e3ceb3529b792b0fbb67fe4ce118, where this record ends. Its main branch, https://github.com/yaroslavvb/orbiflow (branch `main`), is where the app went after; live at https://yaroslavvb.github.io/orbiflow/.
 
 ## Fields
 
@@ -4199,6 +4199,10 @@ Commits:
 - `881e8fdf` orbiflow: Measure projected sphere dye through the cube and zoom fade (https://github.com/yaroslavvb/orbiflow/commit/881e8fdfd34b2af1d5348b6b608fc9b9fd7e7287; commit-body, message)
 - `6a504b7c` orbiflow: Match fuzzy comparisons to the view that lost detail (https://github.com/yaroslavvb/orbiflow/commit/6a504b7c636ede8a1f0efd8796763ba406c4b7f2; commit-body, message)
 - `a3cc3bd4` orbiflow: Publish projected dye readings in build 881e8fd (https://github.com/yaroslavvb/orbiflow/commit/a3cc3bd4d76cfc88125d21cc66b4742a68db2028; commit-body, message)
+- `4d5e27bc` orbiflow: Sharpen spherical Jets across globe and charts to match *642 crispness (https://github.com/yaroslavvb/orbiflow/commit/4d5e27bc586839b05ad23930ffb074a5c53341ab; commit-body, message)
+- `afdca4c6` orbiflow: Keep spherical child composite and <=512 unsharp mask matched with parent cubemap (https://github.com/yaroslavvb/orbiflow/commit/afdca4c6ccafd1a24676b37a61d2c80318c8df94; commit-body, message)
+- `20799767` orbiflow: Record Wave 20 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/20799767e6d9a3c5e4778ce858c2c511073e91c9; commit-body, message)
+- `a061ce4e` orbiflow: Stamp built Orbiflow release artifacts (20799767) (https://github.com/yaroslavvb/orbiflow/commit/a061ce4e7a9e2662756dfe8933112291a668c240; commit-body, message)
 
 ### 466. 15:39 · voice note · `n-1205-153943`
 
@@ -4342,6 +4346,9 @@ Commits:
 - `2c8e1f01` orbiflow: Record whether the pacer deferred a draw at a frame-clock gap (https://github.com/yaroslavvb/orbiflow/commit/2c8e1f01d94cc78b63f7edc453dc5dddf564a708; commit-body, message)
 - `5b84a7ac` orbiflow: Publish 2c8e1f0 with frame-clock and pacing evidence (https://github.com/yaroslavvb/orbiflow/commit/5b84a7ac142a289dcb4a401616400040e199618d; commit-body, message)
 - `b1d123ff` orbiflow: Pin unknown shutter coverage, clock-gap attribution and wheel timestamps (https://github.com/yaroslavvb/orbiflow/commit/b1d123ff30e1c9a16cde2db98112e536b616cba4; commit-body, message)
+- `5dcb315f` orbiflow: Reduce iPad *642 narrow-jet substep and shutter pass overhead (https://github.com/yaroslavvb/orbiflow/commit/5dcb315fb6bc011068d63cf683ea82fc08866f96; commit-body, message)
+- `612ee79a` orbiflow: Record Wave 21 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/612ee79a3f052e2a9fa19364a5b0db50bef2e2d6; commit-body, message)
+- `00c47df2` orbiflow: Stamp built Orbiflow release artifacts (612ee79a) (https://github.com/yaroslavvb/orbiflow/commit/00c47df2ea32e3ceb3529b792b0fbb67fe4ce118; commit-body, message)
 
 ### 482. 16:55 · voice note · `n-1205-165521`
 
@@ -7963,6 +7970,10 @@ Commits:
 - `db247b7f` orbiflow: Carry moving fluid generator marks through the plane and hyperbolic shutter (https://github.com/yaroslavvb/orbiflow/commit/db247b7fe95a1baee2ba72a5fd22687568d43e15; commit-body, message)
 - `0a3b8386` orbiflow: Stamp Orbiflow db247b7 with generator exposure and Time + Color evidence (https://github.com/yaroslavvb/orbiflow/commit/0a3b8386ec7402efa04bf5599000deda48f646b8; commit-body, message)
 - `0f93e4d6` orbiflow: Check generator draw options in the Pattern plan reference (https://github.com/yaroslavvb/orbiflow/commit/0f93e4d6466d00ddbb013419f55c4936c3d7307d; commit-body, message)
+- `b5d78b18` orbiflow: Blur generator marks with shutter exposure across sphere and 2D/GL charts (https://github.com/yaroslavvb/orbiflow/commit/b5d78b18d1686a275d2d64a0a897e4754732c76b; commit-body, message)
+- `c40a3366` orbiflow: Preserve transparent marks alpha in FLOW_ECHART_FS and guard ringBadges/bigCones on #c2 (https://github.com/yaroslavvb/orbiflow/commit/c40a3366ca9f9a61c0c31317bc12bf262202585d; commit-body, message)
+- `dd9b7248` orbiflow: Record Wave 17 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/dd9b72484e96061b4c430139697982d9934ad00f; commit-body, message)
+- `2f56ce22` orbiflow: Stamp built Orbiflow release artifacts (dd9b7248) (https://github.com/yaroslavvb/orbiflow/commit/2f56ce221ce9fb2089a66cbe05e88437dfca99ce; commit-body, message)
 
 ### 825. 11:18 · voice note · `n-1209-111830`
 
@@ -9488,6 +9499,10 @@ Commits:
 - `d8944238` orbiflow: Count generator draws and exposure with each episode's ghost samples (https://github.com/yaroslavvb/orbiflow/commit/d8944238c124214dfbcfcf34a722661ef3512b6f; commit-body, message)
 - `0a3b8386` orbiflow: Stamp Orbiflow db247b7 with generator exposure and Time + Color evidence (https://github.com/yaroslavvb/orbiflow/commit/0a3b8386ec7402efa04bf5599000deda48f646b8; commit-body, message)
 - `d3832cea` orbiflow: Match visual complaints and later visits by view, iPad model and gesture (https://github.com/yaroslavvb/orbiflow/commit/d3832cea9d00146b0a68804f36ab56dffcbc0cb3; commit-body, message)
+- `b5d78b18` orbiflow: Blur generator marks with shutter exposure across sphere and 2D/GL charts (https://github.com/yaroslavvb/orbiflow/commit/b5d78b18d1686a275d2d64a0a897e4754732c76b; commit-body, message)
+- `c40a3366` orbiflow: Preserve transparent marks alpha in FLOW_ECHART_FS and guard ringBadges/bigCones on #c2 (https://github.com/yaroslavvb/orbiflow/commit/c40a3366ca9f9a61c0c31317bc12bf262202585d; commit-body, message)
+- `dd9b7248` orbiflow: Record Wave 17 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/dd9b72484e96061b4c430139697982d9934ad00f; commit-body, message)
+- `2f56ce22` orbiflow: Stamp built Orbiflow release artifacts (dd9b7248) (https://github.com/yaroslavvb/orbiflow/commit/2f56ce221ce9fb2089a66cbe05e88437dfca99ce; commit-body, message)
 
 ### 969. 16:12 · voice note · `n-1211-161241`
 
@@ -10005,6 +10020,13 @@ Commits:
 - `14b36e7f` orbiflow: Centre the fine dye on the visible sphere and advance it on parent updates (https://github.com/yaroslavvb/orbiflow/commit/14b36e7f330461ac43145f278e7af327f2842984; commit-body, message)
 - `e654a378` orbiflow: Stamp Orbiflow 14b36e7 for the spherical zoom correction (https://github.com/yaroslavvb/orbiflow/commit/e654a3784199346070819066343b3c3026fdffa9; commit-body, message)
 - `9267a166` orbiflow: Exercise tablet batch readback on a live bloom texture and refuse stale frames (https://github.com/yaroslavvb/orbiflow/commit/9267a1668d0483fbce6f49d4e99eedfa35ca0cb4; commit-body, message)
+- `dc70e019` orbiflow: fidelity: measure zoomed Jets picture cadence and repeated-frame drops (https://github.com/yaroslavvb/orbiflow/commit/dc70e0196b83e64412fc332f4ff977273f01bc00; commit-body, message)
+- `885f397b` orbiflow: Record Wave 18 builds in REQUESTS.md (n-1214-222628, n-1211-203052, n-1214-143546, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/885f397b924616db00c751d0f4105c0d5735f0c3; commit-body, message)
+- `e344fa9b` orbiflow: Stamp built Orbiflow release artifacts (885f397b) (https://github.com/yaroslavvb/orbiflow/commit/e344fa9b8e80708e18273c24b468e08aa82c24aa; commit-body, message)
+- `c2a0e422` orbiflow: Restore 60 Hz zoomed-Jets update cadence across S/H/E surfaces (https://github.com/yaroslavvb/orbiflow/commit/c2a0e422c97117b626c7665f34892e60e98ea318; commit-body, message)
+- `c5310ad4` orbiflow: Raise 3333 UHP tablet_high scroll pass bound to 26 for 2-level bloom + 60 Hz zoom child (https://github.com/yaroslavvb/orbiflow/commit/c5310ad4472e2e5e804edf384159abc79ff4e2ed; commit-body, message)
+- `298868fe` orbiflow: Record Wave 19 builds in REQUESTS.md (n-1217-120125, n-1211-203052, n-1213-082653, n-1214-090952) (https://github.com/yaroslavvb/orbiflow/commit/298868fe504d5a158616b51fe3f3af5ff018ef3b; commit-body, message)
+- `82fcbf50` orbiflow: Stamp built Orbiflow release artifacts (298868fe) (https://github.com/yaroslavvb/orbiflow/commit/82fcbf50daa527c9f8fb38ce8d18de70c9b9caa8; commit-body, message)
 
 ### 1013. 20:31 · voice note · `n-1211-203154`
 
@@ -11121,6 +11143,11 @@ Summary: Says spinning ∞× in the ring view skips and ghosts a lot (speed, fix
 
 > I'm looking to feedback for RB Flow. I'm looking at the Infinity X visualization in the controller ring, and when I'm spinning, I'm seeing significant skipping and ghosting
 
+Commits:
+- `6e90a02d` orbiflow: Port conformal-ring spin skips & ghosting fix onto main (Wave 20 Track 3) (https://github.com/yaroslavvb/orbiflow/commit/6e90a02dbfededd76f075193f4d3c5feb60d1120; commit-body, message)
+- `20799767` orbiflow: Record Wave 20 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/20799767e6d9a3c5e4778ce858c2c511073e91c9; commit-body, message)
+- `a061ce4e` orbiflow: Stamp built Orbiflow release artifacts (20799767) (https://github.com/yaroslavvb/orbiflow/commit/a061ce4e7a9e2662756dfe8933112291a668c240; commit-body, message)
+
 ### 1107. 18:15 · voice note · `n-1212-181541`
 
 Voice note: read back as built.
@@ -11286,6 +11313,16 @@ Commits:
 - `ebcac463` orbiflow: Keep short WebKit late starts with the view and show them beside skip totals (https://github.com/yaroslavvb/orbiflow/commit/ebcac463b22fe2909d5e7c8e86a08ff4b67bd330; commit-body, message)
 - `9fd5e903` orbiflow: Stamp Orbiflow ebcac46 for measured replay and late WebKit starts (https://github.com/yaroslavvb/orbiflow/commit/9fd5e9031e46142a4130ec9f691c8e179c0fc580; commit-body, message)
 - `ee5d3799` orbiflow: Measure ground, motion and rim changes around the fitted disc centre (https://github.com/yaroslavvb/orbiflow/commit/ee5d379980c557d07f056b1aa68b2f029299a950; commit-body, message)
+- `c8c54740` orbiflow: Use trapezoidal interval speed in spaced 2d-blur Clocks pop guard (https://github.com/yaroslavvb/orbiflow/commit/c8c547407d66f062673ec8bc9511f405e5a5967c; commit-body, message)
+- `ece94ca7` orbiflow: Record Wave 16 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ece94ca7206384d57ebcae51e34c103d375b6406; commit-body, message)
+- `0b2f3190` orbiflow: Stamp built Orbiflow release artifacts (ece94ca7) (https://github.com/yaroslavvb/orbiflow/commit/0b2f319084d4ec9f15f68c673624b624de694322; commit-body, message)
+- `fd05a905` orbiflow: Stamp built Orbiflow release artifacts (5c112305) (https://github.com/yaroslavvb/orbiflow/commit/fd05a9059d2f78a44cf8aee688f67c34bc1c109d; commit-body, message)
+- `12cad9a4` orbiflow: clocks: stay on WebGL2 for spherical sharp motion and cut shutter GPU cost (*432, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/12cad9a4f7a3c31f851d2c9eb095c8379f97f6de; commit-body, message)
+- `885f397b` orbiflow: Record Wave 18 builds in REQUESTS.md (n-1214-222628, n-1211-203052, n-1214-143546, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/885f397b924616db00c751d0f4105c0d5735f0c3; commit-body, message)
+- `e344fa9b` orbiflow: Stamp built Orbiflow release artifacts (885f397b) (https://github.com/yaroslavvb/orbiflow/commit/e344fa9b8e80708e18273c24b468e08aa82c24aa; commit-body, message)
+- `6e90a02d` orbiflow: Port conformal-ring spin skips & ghosting fix onto main (Wave 20 Track 3) (https://github.com/yaroslavvb/orbiflow/commit/6e90a02dbfededd76f075193f4d3c5feb60d1120; commit-body, message)
+- `20799767` orbiflow: Record Wave 20 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/20799767e6d9a3c5e4778ce858c2c511073e91c9; commit-body, message)
+- `a061ce4e` orbiflow: Stamp built Orbiflow release artifacts (20799767) (https://github.com/yaroslavvb/orbiflow/commit/a061ce4e7a9e2662756dfe8933112291a668c240; commit-body, message)
 
 ### 1123. 19:50 · voice note · `n-1212-195049`
 
@@ -11703,6 +11740,9 @@ Summary: Says switching from Cut to Surface while editing broke the visualizatio
 Commits:
 - `c5684086` orbiflow: Add regression coverage for Cut-to-Surface swirl jump on 2222222222222 (https://github.com/yaroslavvb/orbiflow/commit/c5684086044f99df4b5d9e08afd05828714b0860; commit-body, message)
 - `22159fc1` orbiflow: Stamp built Orbiflow release artifacts (6d776218) (https://github.com/yaroslavvb/orbiflow/commit/22159fc1b5a88f81e320cc9b87b52075680bd8bf; commit-body, message)
+- `24766cd8` orbiflow: Expand Cut-to-Surface Unfold and peer regression coverage for 2222222222222 (https://github.com/yaroslavvb/orbiflow/commit/24766cd8feaff74300d70e61246f16deb75c0108; commit-body, message)
+- `298868fe` orbiflow: Record Wave 19 builds in REQUESTS.md (n-1217-120125, n-1211-203052, n-1213-082653, n-1214-090952) (https://github.com/yaroslavvb/orbiflow/commit/298868fe504d5a158616b51fe3f3af5ff018ef3b; commit-body, message)
+- `82fcbf50` orbiflow: Stamp built Orbiflow release artifacts (298868fe) (https://github.com/yaroslavvb/orbiflow/commit/82fcbf50daa527c9f8fb38ce8d18de70c9b9caa8; commit-body, message)
 
 ### 1163. 08:42 · prompt · `p-f32107fa-1213-0842`
 
@@ -11836,6 +11876,7 @@ Commits:
 - `45d363ee` orbiflow: Use exact inverse SHUTTER_LIGHT_GLSL in clocks-shutter-gl so moving dark ground matches rest (https://github.com/yaroslavvb/orbiflow/commit/45d363ee1d1938976ac0faed39f61fa95ddbdac6; commit-body, message)
 - `a1b0d065` orbiflow: Optimize 3333 UHP Scrolls Play x16 walk/lay/mesh CPU and add Wave 2 browser sweep + REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/a1b0d0657e0498baccf2f1d281c6445dc9b635a1; commit-body, message)
 - `553d5d08` orbiflow: Stamp built Orbiflow release artifacts (6f8e788) (https://github.com/yaroslavvb/orbiflow/commit/553d5d08a894c0cb522e848da8e6263f60663bb3; commit-body, message)
+- `c8c54740` orbiflow: Use trapezoidal interval speed in spaced 2d-blur Clocks pop guard (https://github.com/yaroslavvb/orbiflow/commit/c8c547407d66f062673ec8bc9511f405e5a5967c; commit-body, message)
 
 ### 1175. 09:06 · voice note · `n-1213-090649`
 
@@ -11960,6 +12001,10 @@ Commits:
 - `22b1eca7` orbiflow: Distinguish sparse or unresolved ink from an empty cap (https://github.com/yaroslavvb/orbiflow/commit/22b1eca779ac52fc62a9dc047acfc65f20a9c503; commit-body, message)
 - `0d37dd09` orbiflow: Keep detail during zoom return, protect fast pans and measure callback delays (https://github.com/yaroslavvb/orbiflow/commit/0d37dd096d03300fdd5a284005dbd1d4f2e0f81d; commit-body, message)
 - `a8796ae5` orbiflow: Build Orbiflow 0d37dd0 with Riemann pole coverage, sharper Jets and callback timing (https://github.com/yaroslavvb/orbiflow/commit/a8796ae58555a0b293c9d13ffba204a4fc351b82; commit-body, message)
+- `5806796f` orbiflow: Fill Draw Riemann sphere pole continuum for wallpaper orbifolds (https://github.com/yaroslavvb/orbiflow/commit/5806796f5acf9764d8d17d7ddb775ca3a69b40c9; commit-body, message)
+- `c49efa05` orbiflow: Render Riemann pole and Poincaré/Klein disc rims in live linear light (https://github.com/yaroslavvb/orbiflow/commit/c49efa05d7e4f134c2cb13f4b9691257f8f6ff68; commit-body, message)
+- `7ade8ac4` orbiflow: REQUESTS: Wave 14 (2225 Paisley unfolding, Poincaré/Klein wheel pan, Draw/Jets Riemann poles, disc infinity rim) (https://github.com/yaroslavvb/orbiflow/commit/7ade8ac4fb96e7b955cba11769d8b492a6d0d9be; commit-body, message)
+- `52f00f4f` orbiflow: Stamp built Orbiflow release artifacts (7ade8ac4) (https://github.com/yaroslavvb/orbiflow/commit/52f00f4fb7a461c4eaf38cf46a9299518ed812bd; commit-body, message)
 
 ### 1188. 10:01 · voice note · `n-1213-100125`
 
@@ -13074,6 +13119,9 @@ Commits:
 - `504503ad` orbiflow: Fix client telemetry findability and Pixel/iPad slowness capture (https://github.com/yaroslavvb/orbiflow/commit/504503ad7df74ea21122cfef37e8b781564d6e11; commit-body, message)
 - `d3ad7338` orbiflow: Keep long draw intervals with their own views even at zero skips (https://github.com/yaroslavvb/orbiflow/commit/d3ad733831e1837713f9b9275fa2b94f9f9474d8; commit-body, message)
 - `df086a66` orbiflow: Stamp Orbiflow 4184cf1 with rendered motion, solver time and raw draw intervals (https://github.com/yaroslavvb/orbiflow/commit/df086a664508b5d7a51d9a73751725f046217b7f; commit-body, message)
+- `12cad9a4` orbiflow: clocks: stay on WebGL2 for spherical sharp motion and cut shutter GPU cost (*432, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/12cad9a4f7a3c31f851d2c9eb095c8379f97f6de; commit-body, message)
+- `885f397b` orbiflow: Record Wave 18 builds in REQUESTS.md (n-1214-222628, n-1211-203052, n-1214-143546, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/885f397b924616db00c751d0f4105c0d5735f0c3; commit-body, message)
+- `e344fa9b` orbiflow: Stamp built Orbiflow release artifacts (885f397b) (https://github.com/yaroslavvb/orbiflow/commit/e344fa9b8e80708e18273c24b468e08aa82c24aa; commit-body, message)
 
 ### 1266. 14:46 · voice note · `n-1213-144642`
 
@@ -13655,6 +13703,9 @@ Summary: Says 3∗22's Jets are significantly jerky on his iPad (speed, fix)
 
 Commits:
 - `be174b9d` orbiflow: jerk-daily: paid-plan sync, M1/Safari/Pixel matching, slowness metrics, and note-verdict fixes (https://github.com/yaroslavvb/orbiflow/commit/be174b9ddce4a818d5a179c47897782b4a341e1d; commit-body, message)
+- `7b0b67bd` orbiflow: Reduce Time+Color Jets CPU/GPU stalls and skips (https://github.com/yaroslavvb/orbiflow/commit/7b0b67bd8e4644bc76979dc7c8583225ea38410a; commit-body, message)
+- `298868fe` orbiflow: Record Wave 19 builds in REQUESTS.md (n-1217-120125, n-1211-203052, n-1213-082653, n-1214-090952) (https://github.com/yaroslavvb/orbiflow/commit/298868fe504d5a158616b51fe3f3af5ff018ef3b; commit-body, message)
+- `82fcbf50` orbiflow: Stamp built Orbiflow release artifacts (298868fe) (https://github.com/yaroslavvb/orbiflow/commit/82fcbf50daa527c9f8fb38ce8d18de70c9b9caa8; commit-body, message)
 
 ### 1287. 09:11 · voice note · `n-1214-091112`
 
@@ -13943,6 +13994,9 @@ Commits:
 - `ae20c271` orbiflow: Retain clock runs, browser holds and clipped edges across mixed gestures (https://github.com/yaroslavvb/orbiflow/commit/ae20c271efa910f63156cfcb769a3ae81f3e580b; commit-body, message)
 - `92c9383b` orbiflow: Keep later input peaks and show delayed responses in the daily review (https://github.com/yaroslavvb/orbiflow/commit/92c9383b532307787102cba93b7f5066fbd64f70; commit-body, message)
 - `8147e26c` orbiflow: Keep wheel input on its view and match delayed frames to the pane that drew them (https://github.com/yaroslavvb/orbiflow/commit/8147e26ca67dc86c8c202b8c508e6b35266e4f46; commit-body, message)
+- `23799b39` orbiflow: Smooth bursty macOS Safari wheel pan, zoom, and rotation dispatches (https://github.com/yaroslavvb/orbiflow/commit/23799b3991f5c8bcbff19e2ed07ae50eb3698b7b; commit-body, message)
+- `612ee79a` orbiflow: Record Wave 21 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/612ee79a3f052e2a9fa19364a5b0db50bef2e2d6; commit-body, message)
+- `00c47df2` orbiflow: Stamp built Orbiflow release artifacts (612ee79a) (https://github.com/yaroslavvb/orbiflow/commit/00c47df2ea32e3ceb3529b792b0fbb67fe4ce118; commit-body, message)
 
 ### 1309. 10:27 · voice note · `n-1214-102714`
 
@@ -14582,6 +14636,7 @@ Summary: Says rotating ∗732 in Safari is quite clunky (speed, fix)
 
 Commits:
 - `148e3b44` orbiflow: Match motion complaints to the recorded gesture and keep unmeasured drift visible (https://github.com/yaroslavvb/orbiflow/commit/148e3b44d3049b6391d3a0e53d55d05803f89a70; commit-body, message)
+- `23799b39` orbiflow: Smooth bursty macOS Safari wheel pan, zoom, and rotation dispatches (https://github.com/yaroslavvb/orbiflow/commit/23799b3991f5c8bcbff19e2ed07ae50eb3698b7b; commit-body, message)
 
 ### 1338. 14:14 · voice note · `n-1214-141436`
 
@@ -14592,6 +14647,7 @@ Summary: Says scrolling ∗732 in Safari with animations stopped is really clunk
 
 Commits:
 - `148e3b44` orbiflow: Match motion complaints to the recorded gesture and keep unmeasured drift visible (https://github.com/yaroslavvb/orbiflow/commit/148e3b44d3049b6391d3a0e53d55d05803f89a70; commit-body, message)
+- `23799b39` orbiflow: Smooth bursty macOS Safari wheel pan, zoom, and rotation dispatches (https://github.com/yaroslavvb/orbiflow/commit/23799b3991f5c8bcbff19e2ed07ae50eb3698b7b; commit-body, message)
 
 ### 1339. 14:15 · prompt · `p-01a26d99-1214-1415`
 
@@ -14701,6 +14757,9 @@ Summary: Says rotating on his iPad is a little clunky, and the skips show it (sp
 Commits:
 - `c27abddf` orbiflow: Record paired touch paths, replay simultaneous turns and flag missing gestures (https://github.com/yaroslavvb/orbiflow/commit/c27abddff65be22c55e20ce76ca50ac21d41c2ad; commit-body, message)
 - `a432226e` orbiflow: Publish c27abdd with paired turns and partial recording warnings (https://github.com/yaroslavvb/orbiflow/commit/a432226e0bdd07ef828c1bca9f61e638f86eea16; commit-body, message)
+- `c63a4751` orbiflow: Smooth two-finger pair sync, burst cadence, 2->1 release, and off-center zoom shutter (https://github.com/yaroslavvb/orbiflow/commit/c63a4751910ab50ac8935268abc010125fae5bae; commit-body, message)
+- `885f397b` orbiflow: Record Wave 18 builds in REQUESTS.md (n-1214-222628, n-1211-203052, n-1214-143546, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/885f397b924616db00c751d0f4105c0d5735f0c3; commit-body, message)
+- `e344fa9b` orbiflow: Stamp built Orbiflow release artifacts (885f397b) (https://github.com/yaroslavvb/orbiflow/commit/e344fa9b8e80708e18273c24b468e08aa82c24aa; commit-body, message)
 
 ### 1348. 14:37 · voice note · `n-1214-143752`
 
@@ -14712,6 +14771,7 @@ Summary: Says ∗642 is quite jerky (speed, fix)
 Commits:
 - `2c8e1f01` orbiflow: Record whether the pacer deferred a draw at a frame-clock gap (https://github.com/yaroslavvb/orbiflow/commit/2c8e1f01d94cc78b63f7edc453dc5dddf564a708; commit-body, message)
 - `5b84a7ac` orbiflow: Publish 2c8e1f0 with frame-clock and pacing evidence (https://github.com/yaroslavvb/orbiflow/commit/5b84a7ac142a289dcb4a401616400040e199618d; commit-body, message)
+- `5dcb315f` orbiflow: Reduce iPad *642 narrow-jet substep and shutter pass overhead (https://github.com/yaroslavvb/orbiflow/commit/5dcb315fb6bc011068d63cf683ea82fc08866f96; commit-body, message)
 
 ### 1349. 14:42 · voice note · `n-1214-144244`
 
@@ -14800,6 +14860,7 @@ Commits:
 - `a3cc3bd4` orbiflow: Publish projected dye readings in build 881e8fd (https://github.com/yaroslavvb/orbiflow/commit/a3cc3bd4d76cfc88125d21cc66b4742a68db2028; commit-body, message)
 - `7c0129a1` orbiflow: Carry sharpness, ghost, blank and pop evidence into matching return visits (https://github.com/yaroslavvb/orbiflow/commit/7c0129a1cf3615e3a352b896b3dd93cb3fc8e260; commit-body, message)
 - `67d4b2bf` orbiflow: Judge sharpness comparisons on the affected recording (https://github.com/yaroslavvb/orbiflow/commit/67d4b2bf6be2ca1c091628ec3f3ee4bbaf3bdfe3; commit-body, message)
+- `4d5e27bc` orbiflow: Sharpen spherical Jets across globe and charts to match *642 crispness (https://github.com/yaroslavvb/orbiflow/commit/4d5e27bc586839b05ad23930ffb074a5c53341ab; commit-body, message)
 
 ### 1356. 15:16 · prompt · `p-d6179450-1214-1516`
 
@@ -14829,6 +14890,8 @@ Commits:
 - `720e2b8b` orbiflow: Fix three soft-pointer regressions from n-1214-152434 (Hub #194.1) (https://github.com/yaroslavvb/orbiflow/commit/720e2b8bd8343eefdb9569302b2a37c921798f5e; commit-body, message)
 - `fc30bade` orbiflow: Keep pen/touch/mouse anchored at disc rim and preserve tc fountain colors (https://github.com/yaroslavvb/orbiflow/commit/fc30baded23c3779318e4eb2b39c98e4f510e036; commit-body, message)
 - `d8a66080` orbiflow: Stamp built Orbiflow release artifacts (63aae254) (https://github.com/yaroslavvb/orbiflow/commit/d8a66080c15473d83bfb898fdecd559e99b6e9b1; commit-body, message)
+- `ed3b80fc` orbiflow: Unify pointer-anchored release inertia for wheel, touch, pen, and mouse (https://github.com/yaroslavvb/orbiflow/commit/ed3b80fcc929011ce0c4ed6de5945ebf70b271bb; commit-body, message)
+- `c8c54740` orbiflow: Use trapezoidal interval speed in spaced 2d-blur Clocks pop guard (https://github.com/yaroslavvb/orbiflow/commit/c8c547407d66f062673ec8bc9511f405e5a5967c; commit-body, message)
 
 ### 1359. 15:29 · prompt · `p-d6179450-1214-1529`
 
@@ -14912,6 +14975,8 @@ Commits:
 - `720e2b8b` orbiflow: Fix three soft-pointer regressions from n-1214-152434 (Hub #194.1) (https://github.com/yaroslavvb/orbiflow/commit/720e2b8bd8343eefdb9569302b2a37c921798f5e; commit-body, message)
 - `aba359d9` orbiflow: Show visual warnings even when the fault itself registers a pop (https://github.com/yaroslavvb/orbiflow/commit/aba359d9779e149225197cf80a1388b3a8558fe0; commit-body, message)
 - `fc30bade` orbiflow: Keep pen/touch/mouse anchored at disc rim and preserve tc fountain colors (https://github.com/yaroslavvb/orbiflow/commit/fc30baded23c3779318e4eb2b39c98e4f510e036; commit-body, message)
+- `ed3b80fc` orbiflow: Unify pointer-anchored release inertia for wheel, touch, pen, and mouse (https://github.com/yaroslavvb/orbiflow/commit/ed3b80fcc929011ce0c4ed6de5945ebf70b271bb; commit-body, message)
+- `c8c54740` orbiflow: Use trapezoidal interval speed in spaced 2d-blur Clocks pop guard (https://github.com/yaroslavvb/orbiflow/commit/c8c547407d66f062673ec8bc9511f405e5a5967c; commit-body, message)
 
 ### 1368. 16:08 · voice note · `n-1214-160818`
 
@@ -14942,6 +15007,9 @@ Voice note: read back as not built.
 Summary: Make 63∞ as sharp as the Escher Circle Limits; it and its sparkles look blurry (speed, fix)
 
 > I'm looking at SX3 Infinity, and it's currently looking at the 3 generator. Things are quite blurry, so there's something about the scale. I want things to be in a similar sharpness as when doing the Escher—uh, Escher circle limit symmetries. Actually, my telemetry is correctly detecting it as soft. But also, I can see the sparkles are also quite soft. So something is wrong with the scale.
+
+Commits:
+- `4d5e27bc` orbiflow: Sharpen spherical Jets across globe and charts to match *642 crispness (https://github.com/yaroslavvb/orbiflow/commit/4d5e27bc586839b05ad23930ffb074a5c53341ab; commit-body, message)
 
 ### 1371. 16:14 · voice note · `n-1214-161411`
 
@@ -15002,6 +15070,7 @@ Summary: Says rotating 2223 after coloring is quite janky, with many skips (spee
 
 Commits:
 - `3348dd58` orbiflow: The record of Draw's edit, a pinch's exposure, and the Jets at 120 Hz (https://github.com/yaroslavvb/orbiflow/commit/3348dd580a9003ba9efb66aef79d93b472ece799; commit-body, message)
+- `7b0b67bd` orbiflow: Reduce Time+Color Jets CPU/GPU stalls and skips (https://github.com/yaroslavvb/orbiflow/commit/7b0b67bd8e4644bc76979dc7c8583225ea38410a; commit-body, message)
 
 ### 1377. 16:45 · voice note · `n-1214-164525`
 
@@ -15618,6 +15687,10 @@ Commits:
 - `e2dbbba3` orbiflow: Show visual reports that the daily meter table leaves out (https://github.com/yaroslavvb/orbiflow/commit/e2dbbba3eb7aade164b68e818cdb009ffda1353e; commit-body, message)
 - `72f6873a` orbiflow: Keep the slowest matching return and identify the cut actually sampled (https://github.com/yaroslavvb/orbiflow/commit/72f6873af8088260f524c9ac7e19bbeacca1e482; commit-body, message)
 - `dea11e14` orbiflow: Carry the original measurement gaps into the daily fix queue (https://github.com/yaroslavvb/orbiflow/commit/dea11e14417dc4b207da214e8ffb9e50c12e68cd; commit-body, message)
+- `6f05a79f` orbiflow: Normalize spherical Jets pace to screen chart area (x projdisc & peers) (https://github.com/yaroslavvb/orbiflow/commit/6f05a79f01a8d8799ebcd198a0df06c5eb754ef9; commit-body, message)
+- `78dec3e6` orbiflow: Substep staggered semilag sphere parent advection above 1/12 after pace scaling (https://github.com/yaroslavvb/orbiflow/commit/78dec3e6077c6d727f06afa5875a01492ef9ee55; commit-body, message)
+- `885f397b` orbiflow: Record Wave 18 builds in REQUESTS.md (n-1214-222628, n-1211-203052, n-1214-143546, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/885f397b924616db00c751d0f4105c0d5735f0c3; commit-body, message)
+- `e344fa9b` orbiflow: Stamp built Orbiflow release artifacts (885f397b) (https://github.com/yaroslavvb/orbiflow/commit/e344fa9b8e80708e18273c24b468e08aa82c24aa; commit-body, message)
 
 ### 1426. 22:30 · voice note · `n-1214-223038`
 
@@ -15783,6 +15856,9 @@ Voice note: read back as not built.
 Summary: Says the color is a little jerky (speed, fix)
 
 > The color, it's a little jerky.
+
+Commits:
+- `7b0b67bd` orbiflow: Reduce Time+Color Jets CPU/GPU stalls and skips (https://github.com/yaroslavvb/orbiflow/commit/7b0b67bd8e4644bc76979dc7c8583225ea38410a; commit-body, message)
 
 ### 1440. 11:20 · prompt · `p-ff1f9540-1215-1120`
 
@@ -16119,6 +16195,12 @@ Summary: Says ∗642's inertia turns after a laptop's two-finger scroll, unlike 
 Commits:
 - `eadf8e23` orbiflow: Track camera direction across a drag release or wheel filter tail (https://github.com/yaroslavvb/orbiflow/commit/eadf8e2352fd0617cc61d40da8f995743e36e8a4; commit-body, message)
 - `5ab1da68` orbiflow: Build Orbiflow eadf8e2 with two rosette views and direction telemetry (https://github.com/yaroslavvb/orbiflow/commit/5ab1da687ec92da91fa584e470803d8dbdc5067f; commit-body, message)
+- `ed3b80fc` orbiflow: Unify pointer-anchored release inertia for wheel, touch, pen, and mouse (https://github.com/yaroslavvb/orbiflow/commit/ed3b80fcc929011ce0c4ed6de5945ebf70b271bb; commit-body, message)
+- `c8c54740` orbiflow: Use trapezoidal interval speed in spaced 2d-blur Clocks pop guard (https://github.com/yaroslavvb/orbiflow/commit/c8c547407d66f062673ec8bc9511f405e5a5967c; commit-body, message)
+- `ece94ca7` orbiflow: Record Wave 16 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ece94ca7206384d57ebcae51e34c103d375b6406; commit-body, message)
+- `0b2f3190` orbiflow: Stamp built Orbiflow release artifacts (ece94ca7) (https://github.com/yaroslavvb/orbiflow/commit/0b2f319084d4ec9f15f68c673624b624de694322; commit-body, message)
+- `5c112305` orbiflow: Keep pointer release inertia onPan action source as 'drag' (https://github.com/yaroslavvb/orbiflow/commit/5c11230537e8821476650a1765b8906b1af4ee99; commit-body, message)
+- `fd05a905` orbiflow: Stamp built Orbiflow release artifacts (5c112305) (https://github.com/yaroslavvb/orbiflow/commit/fd05a9059d2f78a44cf8aee688f67c34bc1c109d; commit-body, message)
 
 ### 1477. 14:16 · prompt · `p-01a26d99-1215-1416`
 
@@ -16137,6 +16219,9 @@ Summary: Keep unfolding to the slider's end, then snap and fill the gaps, rather
 Commits:
 - `1461c499` orbiflow: Keep unfolding until the endpoint and fill only the remaining rim gaps (https://github.com/yaroslavvb/orbiflow/commit/1461c49930dccd722b52ae65324c41b9bb11eb4b; commit-body, message)
 - `8357b8b1` orbiflow: Stamp built Orbiflow release artifacts (1461c49) (https://github.com/yaroslavvb/orbiflow/commit/8357b8b1fd5c8996628f20c19d5a84b77bbf82d4; commit-body, message)
+- `3add729f` orbiflow: Fill remaining rim gaps at unf=1 for closed/cusped handle and book-fold hyperbolic unfoldings (https://github.com/yaroslavvb/orbiflow/commit/3add729f9c5c67f2eb3903d28bd0a23dd43f2819; commit-body, message)
+- `dd9b7248` orbiflow: Record Wave 17 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/dd9b72484e96061b4c430139697982d9934ad00f; commit-body, message)
+- `2f56ce22` orbiflow: Stamp built Orbiflow release artifacts (dd9b7248) (https://github.com/yaroslavvb/orbiflow/commit/2f56ce221ce9fb2089a66cbe05e88437dfca99ce; commit-body, message)
 
 ### 1479. 14:29 · voice note · `n-1215-142936`
 
@@ -16368,6 +16453,10 @@ Summary: Says a frieze's conformal ring doesn't match up; fix the ring view, per
 Commits:
 - `98cc9ef5` orbiflow: Measure ring alignment and repeated color steps separately across telemetry (https://github.com/yaroslavvb/orbiflow/commit/98cc9ef59bcacbbe3d34688eed7eea62461adcce; commit-body, message)
 - `da0bd478` orbiflow: Build Orbiflow 98cc9ef with conformal ring telemetry (https://github.com/yaroslavvb/orbiflow/commit/da0bd47849989b184e0d3a458cb7cfa940238a22; commit-body, message)
+- `39495493` orbiflow: Fix conformal ring wrap period for Time+Color friezes (https://github.com/yaroslavvb/orbiflow/commit/39495493eef79c9741e8d3cfebe0e0f50c940ff5; commit-body, message)
+- `ece94ca7` orbiflow: Record Wave 16 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ece94ca7206384d57ebcae51e34c103d375b6406; commit-body, message)
+- `0b2f3190` orbiflow: Stamp built Orbiflow release artifacts (ece94ca7) (https://github.com/yaroslavvb/orbiflow/commit/0b2f319084d4ec9f15f68c673624b624de694322; commit-body, message)
+- `fd05a905` orbiflow: Stamp built Orbiflow release artifacts (5c112305) (https://github.com/yaroslavvb/orbiflow/commit/fd05a9059d2f78a44cf8aee688f67c34bc1c109d; commit-body, message)
 
 ### 1504. 17:17 · prompt · `p-01a26d99-1215-1717`
 
@@ -16624,14 +16713,7 @@ Commits:
 
 ## Wed 16 Dec 2026
 
-### 1522. 08:34 · prompt · `p-01a26d99-1216-0834`
-
-Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
-Summary: Sets Codex's goal: keep working to reduce skips (speed, steer)
-
-> /goal continue working to reduce skips
-
-### 1523. 08:44 · prompt · `p-01a26d99-1216-0844`
+### 1522. 08:44 · prompt · `p-01a26d99-1216-0844`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Lets the M5 be used for its tests (eng, steer)
@@ -16641,7 +16723,7 @@ Summary: Lets the M5 be used for its tests (eng, steer)
 Commits:
 - `392c1dbb` orbiflow: Build Orbiflow 30cca27 with paced scrolling and four-copy cusp support (https://github.com/yaroslavvb/orbiflow/commit/392c1dbb1087a6207cb02155f5dccaf6854b0aac; time, busy)
 
-### 1524. 09:09 · prompt · `p-01a26d99-1216-0909`
+### 1523. 09:09 · prompt · `p-01a26d99-1216-0909`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Adds ghosting's sources to the goal; use the telemetry to find the cases that matter (speed, steer)
@@ -16656,19 +16738,19 @@ Commits:
 - `e9aa5ad5` orbiflow: Record printed torus sampling cost and the first iPad turns on 8845ee4 (https://github.com/yaroslavvb/orbiflow/commit/e9aa5ad5ccb35b88c1e37267d15d3b6548fc05bf; time, busy)
 - `9eb78a0d` orbiflow: Smooth pointer-anchored wheel zoom, animated 15° Shift+wheel rotation, and print pause UI (https://github.com/yaroslavvb/orbiflow/commit/9eb78a0d04ea9646d8aea008578185cc94c38321; time, busy)
 
-### 1525. 09:35 · voice note · `n-1216-093511`
+### 1524. 09:35 · voice note · `n-1216-093511`
 
 Voice note: read back as built.
 Summary: Says Scrolls and Clocks look weird on phones; make them one card, simplify the layer menu (look, fix)
 
-> the scrolls clocks looks weird on mobile, so I think, uh, I think it should be part of a single-looking card. Scrolls, maybe vertical bar, uh, clocks. Or maybe scrolls, vertical bar, animated. Or maybe animated, or moving in parentheses. But, right now, the layout looks weird, and that menu in the layer selector needs to be simplified.
+> the scrolls clocks looks weird on mobile, so I think , uh, I think it should be part of a single-looking card. Scrolls, maybe vertical bar, uh, clocks. Or maybe scrolls, vertical bar, animated. Or maybe animated, or moving in parentheses. But, right now, the layout looks weird, and that menu in the layer selector needs to be simplified.
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `98194886` orbiflow: Unify mobile print pair, zero-lag pen hover, Reload special points, and Space unfold (https://github.com/yaroslavvb/orbiflow/commit/98194886f472bf08dfbb02d8def8c7edfbd70ff0; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1526. 09:41 · voice note · `n-1216-094103`
+### 1525. 09:41 · voice note · `n-1216-094103`
 
 Voice note: read back as not built.
 Summary: Says ∗642 jerks on the iPad about once a second, yet the telemetry counts no skips (speed, fix)
@@ -16678,19 +16760,19 @@ Summary: Says ∗642 jerks on the iPad about once a second, yet the telemetry co
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1527. 09:50 · voice note · `n-1216-095037`
+### 1526. 09:50 · voice note · `n-1216-095037`
 
 Voice note: read back as built.
 Summary: Says the long-press Play orbit preview moves its dots once a second; move them smoothly (speed, fix)
 
-> I have a new Orbit Visualizer. If I long-press on play, there's a— there's a new Orbit Visualizer thing, and right now when I'm doing Orbit 2, there are some dots being drawn around the orbit, but the dots are not being updated in real time. They're updated like once a second, so I want to make sure things are updated smoothly.
+> I have a new Orbit Visualizer. If I long-press on play, there's a — there's a new Orbit Visualizer thing, and right now when I'm doing Orbit 2, uh, there are some dots being drawn around the orbit, but the dots are not being updated in real time. They're updated like once a second, so I want to make sure things are updated smoothly.
 
 Commits:
 - `b26d6030` orbiflow: Wave 12 Play trajectory dialog & pace polish (https://github.com/yaroslavvb/orbiflow/commit/b26d60304023414627a1e81c7d4f7e6c70292320; commit-body, message)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1528. 09:51 · voice note · `n-1216-095156`
+### 1527. 09:51 · voice note · `n-1216-095156`
 
 Voice note: read back as built.
 Summary: Says the iPad freezes about half a second when switching to a new symmetry (speed, fix)
@@ -16702,7 +16784,7 @@ Commits:
 - `1a9dc001` orbiflow: Optimize UHP Jets on Pixel 10 & laptop and eliminate symmetry-switch stalls (cw-13) (https://github.com/yaroslavvb/orbiflow/commit/1a9dc00119975cbce27eb024925a42ab097288e3; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1529. 09:52 · voice note · `n-1216-095216`
+### 1528. 09:52 · voice note · `n-1216-095216`
 
 Voice note: read back as built.
 Summary: Keep the Play trajectory selector open until Play is pressed again, not dismissed outside (look, fix)
@@ -16714,19 +16796,19 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1530. 09:52 · voice note · `n-1216-095237`
+### 1529. 09:52 · voice note · `n-1216-095237`
 
 Voice note: read back as built.
 Summary: Or keep the trajectory selector open with a small dismiss button (look, fix)
 
-> Uh, feedback to OrbitFlow, or actually maybe keep it there until— and then like have a little dismiss button, because I want to be able to— Got it. Behavior of the trajectory selector.
+> Uh, feedback to OrbitFlow, or actually maybe keep it there until— and then like have a little dismiss button, because I want to be able to. Got it. Behavior of the trajectory selector.
 
 Commits:
 - `b26d6030` orbiflow: Wave 12 Play trajectory dialog & pace polish (https://github.com/yaroslavvb/orbiflow/commit/b26d60304023414627a1e81c7d4f7e6c70292320; commit-body, message)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1531. 09:53 · voice note · `n-1216-095316`
+### 1530. 09:53 · voice note · `n-1216-095316`
 
 Voice note: read back as built.
 Summary: Says switching Play's selector between Orbit 3 and Orbit 2 has no effect (look, fix)
@@ -16738,7 +16820,7 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1532. 09:58 · voice note · `n-1216-095800`
+### 1531. 09:58 · voice note · `n-1216-095800`
 
 Voice note: read back as built.
 Summary: Says animating in the half-plane jerks visibly on his phone (speed, fix)
@@ -16750,19 +16832,19 @@ Commits:
 - `1a9dc001` orbiflow: Optimize UHP Jets on Pixel 10 & laptop and eliminate symmetry-switch stalls (cw-13) (https://github.com/yaroslavvb/orbiflow/commit/1a9dc00119975cbce27eb024925a42ab097288e3; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1533. 09:58 · voice note · `n-1216-095827`
+### 1532. 09:58 · voice note · `n-1216-095827`
 
 Voice note: read back as built.
 Summary: Says the debug view confirms the phone's skips; optimize the half-plane animation (speed, fix)
 
-> Uh, I just checked the debug, and this is reflected and skips, so yeah, my phone is skipping. This part needs to be optimized.
+> Uh, I just checked the debug, and this is reflected and skips, so yeah, my phone is skipping. This part needs to be optimiz ed.
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `1a9dc001` orbiflow: Optimize UHP Jets on Pixel 10 & laptop and eliminate symmetry-switch stalls (cw-13) (https://github.com/yaroslavvb/orbiflow/commit/1a9dc00119975cbce27eb024925a42ab097288e3; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1534. 10:08 · voice note · `n-1216-100833`
+### 1533. 10:08 · voice note · `n-1216-100833`
 
 Voice note: read back as not built.
 Summary: Says the iPad shows obvious skips that the skip counter doesn't record (speed, fix)
@@ -16772,7 +16854,7 @@ Summary: Says the iPad shows obvious skips that the skip counter doesn't record 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1535. 10:09 · voice note · `n-1216-100916`
+### 1534. 10:09 · voice note · `n-1216-100916`
 
 Voice note: read back as built.
 Summary: Says the page takes a couple of seconds to open in Safari; speed up startup (speed, fix)
@@ -16784,7 +16866,7 @@ Commits:
 - `06d7b826` orbiflow: perf(boot): defer unused GL engines and skip default-rate COI double-boot (cw-04, cw-11) (https://github.com/yaroslavvb/orbiflow/commit/06d7b826b87b62de95d588bbe94157070561752a; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1536. 10:14 · voice note · `n-1216-101451`
+### 1535. 10:14 · voice note · `n-1216-101451`
 
 Summary: Compares ∗2223's skips in the debug status and the telemetry; they may agree after all (speed, question)
 
@@ -16793,14 +16875,14 @@ Summary: Compares ∗2223's skips in the debug status and the telemetry; they ma
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1537. 10:17 · prompt · `p-208886f8-1216-1017`
+### 1536. 10:17 · prompt · `p-208886f8-1216-1017`
 
 Session: Claude Code, “A question: what improved in Orbiflow from Monday to Wednesday, read from the sessions and the requests board” (`208886f8`, support): https://spacesheep.dev/sessions/claude-code/208886f8-d39d-5059-b60a-9a4c59e74592
 Summary: Asks which major areas of Orbiflow improved over the last couple of days (share, question)
 
 > Look at my latest sessions, the last couple of days, and tell me major areas of functionality that have been improved in orbiflow check the […]  and latest Spaceship documents posted. I think there was some coordination, maybe in […] 
 
-### 1538. 10:17 · voice note · `n-1216-101756`
+### 1537. 10:17 · voice note · `n-1216-101756`
 
 Voice note: read back as built.
 Summary: Says the circle under a hovering Pencil lags behind; make it follow faster (speed, fix)
@@ -16812,7 +16894,7 @@ Commits:
 - `98194886` orbiflow: Unify mobile print pair, zero-lag pen hover, Reload special points, and Space unfold (https://github.com/yaroslavvb/orbiflow/commit/98194886f472bf08dfbb02d8def8c7edfbd70ff0; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1539. 10:18 · voice note · `n-1216-101847`
+### 1538. 10:18 · voice note · `n-1216-101847`
 
 Voice note: read back as built.
 Summary: Says turning on the generators (G) drops the frame rate to 20 a second (speed, fix)
@@ -16824,7 +16906,7 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1540. 10:19 · voice note · `n-1216-101918`
+### 1539. 10:19 · voice note · `n-1216-101918`
 
 Voice note: read back as built.
 Summary: Says only scrolling slows with the generators on; speed it up (speed, fix)
@@ -16836,7 +16918,7 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1541. 10:20 · voice note · `n-1216-102009`
+### 1540. 10:20 · voice note · `n-1216-102009`
 
 Voice note: read back as built.
 Summary: List every generator in long-press Play, mirrors by name; mirror and Cut switch confusingly (look, fix)
@@ -16848,7 +16930,7 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1542. 10:21 · voice note · `n-1216-102112`
+### 1541. 10:21 · voice note · `n-1216-102112`
 
 Voice note: read back as built.
 Summary: Explain the trajectory selector with a tooltip, and move its orbit dots smoothly (look, fix)
@@ -16860,7 +16942,7 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1543. 10:22 · voice note · `n-1216-102217`
+### 1542. 10:22 · voice note · `n-1216-102217`
 
 Voice note: read back as built.
 Summary: Long-press Reload to list special points, such as Wythoff or generator points, to centre on (features, new)
@@ -16872,7 +16954,7 @@ Commits:
 - `98194886` orbiflow: Unify mobile print pair, zero-lag pen hover, Reload special points, and Space unfold (https://github.com/yaroslavvb/orbiflow/commit/98194886f472bf08dfbb02d8def8c7edfbd70ff0; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1544. 10:24 · voice note · `n-1216-102420`
+### 1543. 10:24 · voice note · `n-1216-102420`
 
 Voice note: read back as built.
 Summary: Says the generators' dashes seem to crawl; they should look painted on the surface (look, fix)
@@ -16884,7 +16966,7 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1545. 10:24 · voice note · `n-1216-102453`
+### 1544. 10:24 · voice note · `n-1216-102453`
 
 Voice note: read back as not built.
 Summary: Says fast scrolling with the generators on ghosts badly, despite the one-frame refactor (speed, fix)
@@ -16894,7 +16976,7 @@ Summary: Says fast scrolling with the generators on ghosts badly, despite the on
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1546. 10:26 · voice note · `n-1216-102607`
+### 1545. 10:26 · voice note · `n-1216-102607`
 
 Voice note: read back as partly built.
 Summary: Says the surface view runs below 60 frames a second on the M5, with jerks (speed, fix)
@@ -16903,30 +16985,32 @@ Summary: Says the surface view runs below 60 frames a second on the M5, with jer
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
+- `a760883e` orbiflow: Eliminate M5 Max and priority frame skips across Jets seeding, shock/shutter rendering, ink batching, and surface readbacks (https://github.com/yaroslavvb/orbiflow/commit/a760883eae0f7a4f65c2dd9236e4b8b8b4f02604; commit-body, message)
+- `19204319` orbiflow: Stamp built Orbiflow release artifacts (a760883e) (https://github.com/yaroslavvb/orbiflow/commit/19204319a960715908e008614ee3a438b82144df; commit-body, message)
 
-### 1547. 10:28 · voice note · `n-1216-102810`
+### 1546. 10:28 · voice note · `n-1216-102810`
 
 Voice note: read back as built.
 Summary: Make Voronoi the default texture of the double torus's unfolding views (look, new)
 
-> I think the double "twice-punched" torus should use—uh, should use the Voronoi as the default texture in the unfolding views.
+> I think the double "twice-punched" torus should use— uh, should use the Voronoi as the default texture in the unfolding views.
 
 Commits:
 - `4f4070f7` orbiflow: Default oo unfolding to Voronoi and restore two-sided Plain colouring (https://github.com/yaroslavvb/orbiflow/commit/4f4070f7a59cd8a30200976ce5fe75440f8b6fee; commit-body, message)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1548. 10:32 · voice note · `n-1216-103230`
+### 1547. 10:32 · voice note · `n-1216-103230`
 
 Voice note: read back as not built.
 Summary: Says ∗2223's Orbit 3 spin skips on the MacBook and its monitor, uncounted; improve the telemetry (speed, fix)
 
-> I just opened 2-2-2-3 on my MacBook, and I did Orbit 3, and I'm following the outer rim with my eyes. Let's see. And I've seen—yeah, I've just seen—observed a skip, and it wasn't counted. Another skip. So there are some skips in spinning which are not counted, so the telemetry needs to be improved to count these. Yep, yet another skip. Yep, one more. Yeah, so I'm viewing this on the external monitor. Let me try closing the laptop. So I just closed it, and I'm seeing—I'm seeing skips still, and they're still not being reported. So the telemetry needs to be improved to record the skips properly.
+> I just opened 2-2-2-3 on my MacBook, and I did Orbit 3, and I'm following the outer rim with my eyes. Let's see. And I've seen—yeah, I've just seen—observed a skip, and it wasn't counted. Another skip. So there are some skips in spinning which are not counted, so the telemetry needs to be improved to count thes e. Yep, yet another skip. Yep, one more. Yeah, so I'm viewing this on the external monitor. Let me try closing the laptop. So I just closed it, and I'm seeing—I'm seeing skips still, and they're still not being reported. So the telemetry needs to be improved to record the skips properly.
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1549. 10:34 · voice note · `n-1216-103428`
+### 1548. 10:34 · voice note · `n-1216-103428`
 
 Voice note: read back as built.
 Summary: Add a mark for ×½ on the Play speed selector, beside ×1, ×4 and ×8 (look, new)
@@ -16938,19 +17022,19 @@ Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1550. 11:00 · voice note · `n-1216-110055`
+### 1549. 11:00 · voice note · `n-1216-110055`
 
 Voice note: read back as built.
 Summary: Stop animating, and sending telemetry, after five minutes, to spare the telemetry server (eng, new)
 
-> Read-back to OrbiFlow: make sure things stop animating after 5 minutes. Yeah, there should be. It should stop animating after 5 minutes and stop sending telemetry. I don't want to overload the telemetry server. Read-back for OrbiFlow.
+> Readback to OrbiFlow: make sure things stop animating after 5 minutes. Yeah, there should be. It should stop animating after 5 minutes and stop sending telemetry. I don't want to overload the telemetry server.
 
 Commits:
 - `2b7af09e` orbiflow: Pause all continuous animations and cut off telemetry after 5 minutes idle regardless of focus (https://github.com/yaroslavvb/orbiflow/commit/2b7af09eba37858d62c32b5fec4b4019a7187f55; commit-body, message)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1551. 11:04 · voice note · `n-1216-110419`
+### 1550. 11:04 · voice note · `n-1216-110419`
 
 Voice note: read back as built.
 Summary: On ×, the projective plane, Space should unfold after a click anywhere in the main pane (look, fix)
@@ -16962,7 +17046,7 @@ Commits:
 - `98194886` orbiflow: Unify mobile print pair, zero-lag pen hover, Reload special points, and Space unfold (https://github.com/yaroslavvb/orbiflow/commit/98194886f472bf08dfbb02d8def8c7edfbd70ff0; commit-body, message)
 - `01ab5f30` orbiflow: Stamp built Orbiflow release artifacts (06d7b826) (https://github.com/yaroslavvb/orbiflow/commit/01ab5f303a7abafe8708c44b5367754f32e4ef70; commit-body, message)
 
-### 1552. 11:05 · voice note · `n-1216-110550`
+### 1551. 11:05 · voice note · `n-1216-110550`
 
 Voice note: read back as partly built.
 Summary: Hovering a Play path like Orbit 3 highlights its generator, as in Time + Color (look, new)
@@ -16973,8 +17057,9 @@ Commits:
 - `b26d6030` orbiflow: Wave 12 Play trajectory dialog & pace polish (https://github.com/yaroslavvb/orbiflow/commit/b26d60304023414627a1e81c7d4f7e6c70292320; commit-body, message)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
 
-### 1553. 11:06 · voice note · `n-1216-110631`
+### 1552. 11:06 · voice note · `n-1216-110631`
 
 Voice note: read back as not built.
 Summary: Says playing Orbit 3 with the pace dialog open skips nonstop, yet one skip is counted (speed, fix)
@@ -16984,26 +17069,26 @@ Summary: Says playing Orbit 3 with the pace dialog open skips nonstop, yet one s
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1554. 11:08 · voice note · `n-1216-110837`
+### 1553. 11:08 · voice note · `n-1216-110837`
 
 Voice note: read back as built.
 Summary: Give the new surfaces' Plain layer the others' colouring, as on o×, front and back apart (look, fix)
 
-> Um, I had the original Bayeslier comma pattern, which was quite nice, and then a couple of new visualizers, like the torus or the double torus, I replaced it with plain. So the plain version should reuse the coloring that's used for all the other OrbiFlows, like OX. I like that it has a different color for front and back.
+> Um, I had the original Bayesian common pattern, which was quite nice, and then a couple of new visualizers, like the torus or the double torus, I replaced it with plain. So the plain version should reuse the coloring that's used for all the other OrbiFlows, like OX. I like that it has a different color for front and back.
 
 Commits:
 - `4f4070f7` orbiflow: Default oo unfolding to Voronoi and restore two-sided Plain colouring (https://github.com/yaroslavvb/orbiflow/commit/4f4070f7a59cd8a30200976ce5fe75440f8b6fee; commit-body, message)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 - `6d86644a` orbiflow: Stamp built Orbiflow release artifacts (10103086) (https://github.com/yaroslavvb/orbiflow/commit/6d86644ae99be839416d7b806573e56c4d72c9d9; commit-body, message)
 
-### 1555. 11:17 · prompt · `p-01a26d99-1216-1117`
+### 1554. 11:17 · prompt · `p-01a26d99-1216-1117`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Asks why ∗632's Jets under a time + colour choice look sparse, with jets missing (look, fix)
 
 > I'm confused why [https://yaroslavvb.github.io/orbiflow/#k=\*632&print=jets&tc=g1_p6.103254.120453_t2.1.0&v=-2.4520094\_-1.756086_0](https://yaroslavvb.github.io/orbiflow/#k=*632\&print=jets\&tc=g1_p6.103254.120453_t2.1.0\&v=-2.4520094_-1.756086_0) the rendering is so sparse. Most of the area is black space. It feels like some jets are missing.
 
-### 1556. 11:21 · prompt · `p-01a26d99-1216-1121`
+### 1555. 11:21 · prompt · `p-01a26d99-1216-1121`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Says ∗2223's Jets under a time + colour choice show the same sparseness (look, fix)
@@ -17019,14 +17104,14 @@ Commits:
 - `2c725a29` orbiflow: Yield to queued draws, bound meter retries and stop plane Jets trails at turns (https://github.com/yaroslavvb/orbiflow/commit/2c725a29a4798368d7471bf04cc9228fcae90255; time, busy)
 - `3370099e` orbiflow: Build Orbiflow 2c725a2 with bounded GPU polling and shorter trails at turns (https://github.com/yaroslavvb/orbiflow/commit/3370099e525f1151d0bfafedd87d8a2795f23efa; time, busy)
 
-### 1557. 12:11 · prompt · `p-50936e64-1216-1211`
+### 1556. 12:11 · prompt · `p-50936e64-1216-1211`
 
 Session: Antigravity, “The time + colour explorer: cell sizes, cyclic colouring, time generators, a link to Jets and the search kept in its address” (`50936e64`, support): https://spacesheep.dev/sessions/antigravity/50936e64-ac57-4b08-95a6-6fa8b191260d
 Summary: Let the time + colour explorer filter by minimum and maximum cell size and cyclic colouring (features, new)
 
 > Modify […]  to let me select the minimum cell size, the maximum cell size, and whether coloring is cyclic.
 
-### 1558. 12:12 · voice note · `n-1216-121209`
+### 1557. 12:12 · voice note · `n-1216-121209`
 
 Summary: Says scrolling skips a little, and the skips are reported correctly (speed, fix)
 
@@ -17035,7 +17120,7 @@ Summary: Says scrolling skips a little, and the skips are reported correctly (sp
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1559. 12:12 · voice note · `n-1216-121225`
+### 1558. 12:12 · voice note · `n-1216-121225`
 
 Summary: Says rotating about a generator, from its click, skips (speed, fix)
 
@@ -17044,7 +17129,7 @@ Summary: Says rotating about a generator, from its click, skips (speed, fix)
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1560. 12:12 · voice note · `n-1216-121252`
+### 1559. 12:12 · voice note · `n-1216-121252`
 
 Summary: Says the animated Clocks skip a lot while he browses his Chrome history alongside (speed, fix)
 
@@ -17053,14 +17138,14 @@ Summary: Says the animated Clocks skip a lot while he browses his Chrome history
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1561. 12:14 · prompt · `p-e88ddcea-1216-1214`
+### 1560. 12:14 · prompt · `p-e88ddcea-1216-1214`
 
 Session: Antigravity, “Antigravity on the mini: which groups have a translation among their generators, ∗632's copy limit (raised to 48, never committed), orbifolds by area” (`e88ddcea`, core): https://spacesheep.dev/sessions/antigravity/e88ddcea-1847-47bc-bf62-9f2eddbf8d05
 Summary: Asks which groups have a translation among their minimal generators, as ∗2223 does (math, question)
 
 > I'm looking at a group *2223, which has AD translation as one of the generators. Can you tell me more about which groups have translation as one of the generators in the minimal set?
 
-### 1562. 12:16 · voice note · `n-1216-121627`
+### 1561. 12:16 · voice note · `n-1216-121627`
 
 Summary: Says the default page skips on the M5; asks why (speed, fix)
 
@@ -17069,7 +17154,7 @@ Summary: Says the default page skips on the M5; asks why (speed, fix)
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1563. 12:17 · voice note · `n-1216-121724`
+### 1562. 12:17 · voice note · `n-1216-121724`
 
 Voice note: read back as built.
 Summary: Says the trajectory selector sometimes ignores a switch between Orbit 4 and Orbit 2 (look, fix)
@@ -17080,7 +17165,7 @@ Commits:
 - `b26d6030` orbiflow: Wave 12 Play trajectory dialog & pace polish (https://github.com/yaroslavvb/orbiflow/commit/b26d60304023414627a1e81c7d4f7e6c70292320; verdict, read-back)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
 
-### 1564. 12:18 · voice note · `n-1216-121804`
+### 1563. 12:18 · voice note · `n-1216-121804`
 
 Voice note: read back as partly built.
 Summary: Says another Chrome's tests caused the skips; have the telemetry record such load (eng, fix)
@@ -17089,8 +17174,12 @@ Summary: Says another Chrome's tests caused the skips; have the telemetry record
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
+- `369d4b51` orbiflow: Detect external machine load via scheduler/timer lag and skip from optimization hotspots (https://github.com/yaroslavvb/orbiflow/commit/369d4b51542d60e77088c5bbc0d6b83d3a6c1104; commit-body, message)
+- `ece94ca7` orbiflow: Record Wave 16 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ece94ca7206384d57ebcae51e34c103d375b6406; commit-body, message)
+- `0b2f3190` orbiflow: Stamp built Orbiflow release artifacts (ece94ca7) (https://github.com/yaroslavvb/orbiflow/commit/0b2f319084d4ec9f15f68c673624b624de694322; commit-body, message)
+- `fd05a905` orbiflow: Stamp built Orbiflow release artifacts (5c112305) (https://github.com/yaroslavvb/orbiflow/commit/fd05a9059d2f78a44cf8aee688f67c34bc1c109d; commit-body, message)
 
-### 1565. 12:18 · voice note · `n-1216-121829`
+### 1564. 12:18 · voice note · `n-1216-121829`
 
 Voice note: read back as not built.
 Summary: Says long scrolling on ∗2223 washes out the turbulence until it stops; a rendering bug (look, fix)
@@ -17099,60 +17188,66 @@ Summary: Says long scrolling on ∗2223 washes out the turbulence until it stops
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
+- `c4b04810` orbiflow: Keep centered hypZoom grid crisp and black under sustained scrolling (https://github.com/yaroslavvb/orbiflow/commit/c4b04810d6453d2a8d9677427c7fcf56a5171e82; commit-body, message)
+- `dd9b7248` orbiflow: Record Wave 17 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/dd9b72484e96061b4c430139697982d9934ad00f; commit-body, message)
+- `2f56ce22` orbiflow: Stamp built Orbiflow release artifacts (dd9b7248) (https://github.com/yaroslavvb/orbiflow/commit/2f56ce221ce9fb2089a66cbe05e88437dfca99ce; commit-body, message)
 
-### 1566. 12:20 · prompt · `p-50936e64-1216-1220`
+### 1565. 12:20 · prompt · `p-50936e64-1216-1220`
 
 Session: Antigravity, “The time + colour explorer: cell sizes, cyclic colouring, time generators, a link to Jets and the search kept in its address” (`50936e64`, support): https://spacesheep.dev/sessions/antigravity/50936e64-ac57-4b08-95a6-6fa8b191260d
 Summary: Link the explorer's entries to Jets too, now that up to 36 cells are allowed (features, new)
 
 > Make sure I have a link to Jets as well. I just updated the maximum cell repetition to 36, so some of the some of the entries in the screenshot attached should have JustLinked connected to them.
 
-### 1567. 12:23 · prompt · `p-50936e64-1216-1223`
+### 1566. 12:23 · prompt · `p-50936e64-1216-1223`
 
 Session: Antigravity, “The time + colour explorer: cell sizes, cyclic colouring, time generators, a link to Jets and the search kept in its address” (`50936e64`, support): https://spacesheep.dev/sessions/antigravity/50936e64-ac57-4b08-95a6-6fa8b191260d
 Summary: Add an explorer filter for time generators, on by default, beside non-cyclic times (features, new)
 
 > Also, add an option to select time generators, whether it has time offsets or not, and default to yes. When I'm searching, I can select non-cyclical times, and also I can select to have time generators.
 
-### 1568. 12:27 · prompt · `p-e88ddcea-1216-1227`
+### 1567. 12:27 · prompt · `p-e88ddcea-1216-1227`
 
 Session: Antigravity, “Antigravity on the mini: which groups have a translation among their generators, ∗632's copy limit (raised to 48, never committed), orbifolds by area” (`e88ddcea`, core): https://spacesheep.dev/sessions/antigravity/e88ddcea-1847-47bc-bf62-9f2eddbf8d05
 Summary: Asks why ∗632's Jets reject a colouring as over 36 copies when the explorer counts 24 (math, question)
 
 > For https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&tc=g1_p4.0132.1203_t2.1.1, Why do I see? "Too many different copies (more than 36) for the fluid to keep. My […]  says there are 24 is the cell of the fundamental size (48 if I'm not allowed to do time shifts), why are there too many different copies?
 
-### 1569. 12:27 · prompt · `p-50936e64-1216-1227`
+### 1568. 12:27 · prompt · `p-50936e64-1216-1227`
 
 Session: Antigravity, “The time + colour explorer: cell sizes, cyclic colouring, time generators, a link to Jets and the search kept in its address” (`50936e64`, support): https://spacesheep.dev/sessions/antigravity/50936e64-ac57-4b08-95a6-6fa8b191260d
 Summary: Default the explorer to four colours; a quick change, no testing needed (look, new)
 
 > Make the default to four colors. This is a quick change. No need to do testing.
 
-### 1570. 12:29 · prompt · `p-e88ddcea-1216-1229`
+### 1569. 12:29 · prompt · `p-e88ddcea-1216-1229`
 
 Session: Antigravity, “Antigravity on the mini: which groups have a translation among their generators, ∗632's copy limit (raised to 48, never committed), orbifolds by area” (`e88ddcea`, core): https://spacesheep.dev/sessions/antigravity/e88ddcea-1847-47bc-bf62-9f2eddbf8d05
 Summary: Raise the fluid's copy limit to 48; a quick change, no testing needed (features, fix)
 
 > raise the limit to 48 (this is a quick change. No need to do testing)
 
-### 1571. 12:31 · prompt · `p-50936e64-1216-1231`
+### 1570. 12:31 · prompt · `p-50936e64-1216-1231`
 
 Session: Antigravity, “The time + colour explorer: cell sizes, cyclic colouring, time generators, a link to Jets and the search kept in its address” (`50936e64`, support): https://spacesheep.dev/sessions/antigravity/50936e64-ac57-4b08-95a6-6fa8b191260d
 Summary: Keep the explorer's search in its address, so it can be sent to others (features, new)
 
 > Make the encode the result of the search in the URL so I can copy-paste it to others.
 
-### 1572. 12:33 · voice note · `n-1216-123314`
+### 1571. 12:33 · voice note · `n-1216-123314`
 
 Voice note: read back as not built.
 Summary: Add the translation as a Play path, its ×1 pace one full period of the generator (features, new)
 
-> I want the trajectories to also align. Yes, I'm looking at star 2223, and I have a time offset on the translation. I want to have a way to also have animations where I'm moving along the translation. So, in my play trajectory dialog, I want— I want the translation to be one of the directions, and also I want to be able to sync it to the period where. Maybe have an extra checkbox, like normalized base, where the normalized base— Actually, it should be normalized by default. So, I think if I select the trajectory in the play along the generator, 1x means the period of the animation would also correspond to the period of traversing the generator fully.
+> I want the trajectories to also align . Yes, I'm looking at star 2223, and I have a time offset on the translation. I want to have a way to also have animations where I'm moving along the translation. So, in my play trajectory dialog, I want— I want the translation to be one of the directions, and also I want to be able to sync it to the period wher e. Maybe have an extra checkbox, like normalized base, where the normalized base— Actually, it should be normalized by default. So, I think if I select the trajectory in the play along the generator, 1x means the period of the animation would also correspond to the period of traversing the generator fully.
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
+- `2ebfc9f4` orbiflow: Normalize Play generator period speed, decouple from zoom, add Slide & 1/3 pace (https://github.com/yaroslavvb/orbiflow/commit/2ebfc9f4aadf67393f40d8c441ac748f773a0d84; commit-body, message)
+- `c2c29665` orbiflow: REQUESTS: Wave 15 (period Play pace & zoom decoupling, local mark scale, Clocks motion blur, printed pillow unfolding) (https://github.com/yaroslavvb/orbiflow/commit/c2c29665dbde6c79bd1fbccb9aae366b6be86275; commit-body, message)
+- `abfb63ce` orbiflow: Stamp built Orbiflow release artifacts (c2c29665) (https://github.com/yaroslavvb/orbiflow/commit/abfb63ced8f04b238211578a8b7321c22acce431; commit-body, message)
 
-### 1573. 12:40 · prompt · `p-01a26d99-1216-1240`
+### 1572. 12:40 · prompt · `p-01a26d99-1216-1240`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Says ∗2223's Jets refuse a colouring as over 24 copies; check the limit and fix it (features, fix)
@@ -17164,8 +17259,9 @@ Commits:
 - `c93b315d` orbiflow: Build Orbiflow 9557cf5 for 48-copy Jets and smoother Clocks (https://github.com/yaroslavvb/orbiflow/commit/c93b315dc230d17034005d22143cccdccb670525; time, busy)
 - `0781de75` orbiflow: Skip distant hyperbolic dye and simplify full-disc Jets exposures (https://github.com/yaroslavvb/orbiflow/commit/0781de75136cedbd7c72f81c75d0cc6ef237b706; time, busy)
 - `0b843c1a` orbiflow: Build Orbiflow 0781de7 for smoother Jets orbits and wheel motion (https://github.com/yaroslavvb/orbiflow/commit/0b843c1a65de6d45167f18fad01ccbacdf516648; time, busy)
+- `8d92cfe9` orbiflow: Non-blocking async shader compilation, FXC speedup, and progress bar (https://github.com/yaroslavvb/orbiflow/commit/8d92cfe9af2e75d895fecfb679bf131caf8c8a0e; time, busy)
 
-### 1574. 12:42 · voice note · `n-1216-124234`
+### 1573. 12:42 · voice note · `n-1216-124234`
 
 Voice note: read back as not built.
 Summary: Says 2225's unfolding overlaps its Commas; each fundamental domain should hold one regular paisley (look, fix)
@@ -17174,29 +17270,35 @@ Summary: Says 2225's unfolding overlaps its Commas; each fundamental domain shou
 
 Commits:
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message-range)
+- `db08c367` orbiflow: Unfold hyperbolic Paisley: fit fallback commas inside each fundamental domain (https://github.com/yaroslavvb/orbiflow/commit/db08c3670ef1fcbfd01635cc1e88701a4db79acd; commit-body, message)
+- `7ade8ac4` orbiflow: REQUESTS: Wave 14 (2225 Paisley unfolding, Poincaré/Klein wheel pan, Draw/Jets Riemann poles, disc infinity rim) (https://github.com/yaroslavvb/orbiflow/commit/7ade8ac4fb96e7b955cba11769d8b492a6d0d9be; commit-body, message)
+- `52f00f4f` orbiflow: Stamp built Orbiflow release artifacts (7ade8ac4) (https://github.com/yaroslavvb/orbiflow/commit/52f00f4fb7a461c4eaf38cf46a9299518ed812bd; commit-body, message)
 
-### 1575. 12:48 · prompt · `p-e88ddcea-1216-1248`
+### 1574. 12:48 · prompt · `p-e88ddcea-1216-1248`
 
 Session: Antigravity, “Antigravity on the mini: which groups have a translation among their generators, ∗632's copy limit (raised to 48, never committed), orbifolds by area” (`e88ddcea`, core): https://spacesheep.dev/sessions/antigravity/e88ddcea-1847-47bc-bf62-9f2eddbf8d05
 Summary: Asks for a table of the orbifolds, listed by area (math, question)
 
 > Can you give me a table of orbifolds listed by area?
 
-### 1576. 12:51 · prompt · `p-e88ddcea-1216-1251`
+### 1575. 12:51 · prompt · `p-e88ddcea-1216-1251`
 
 Session: Antigravity, “Antigravity on the mini: which groups have a translation among their generators, ∗632's copy limit (raised to 48, never committed), orbifolds by area” (`e88ddcea`, core): https://spacesheep.dev/sessions/antigravity/e88ddcea-1847-47bc-bf62-9f2eddbf8d05
 Summary: Asks what an orbifold's area means, and why one is called the smallest kaleidoscope (math, question)
 
 > Actually, can you explain to me what area means? There's some article which says they're the smallest kaleidoscope. What does it mean? It's the smallest.
 
-### 1577. 13:03 · voice note · `n-1216-130334`
+### 1576. 13:03 · voice note · `n-1216-130334`
 
 Voice note: read back as not built.
 Summary: With an orbit chosen for Play, one click on reset should centre on its generator (look, new)
 
 > if I selected a trajectory like orbit 4 or orbit 6, then just a single click on the reset should center on the generator, so I can orbit it more clearly.
 
-### 1578. 13:05 · prompt · `p-01a26d99-1216-1305`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1577. 13:05 · prompt · `p-01a26d99-1216-1305`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Says a saved ∗2223 view lost its look in a recent update; report why it changed (look, question)
@@ -17204,75 +17306,88 @@ Summary: Says a saved ∗2223 view lost its look in a recent update; report why 
 > There's something that happened where I saved the thing [https://yaroslavvb.github.io/orbiflow/#k=\*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&v=1_1.698585733_1.1531954316\_-2.7243886367&dec=0&dir=orbit.3&play=1](https://yaroslavvb.github.io/orbiflow/#k=*2223\&p=k0-k1-c1.c1-k2-k3\&c=1.31696_0_1_a0\&print=jets\&tc=g1_p4.1032.0213.2310_t2.1.1.0\&v=1_1.698585733_1.1531954316_-2.7243886367\&dec=0\&dir=orbit.3\&play=1) It looked quite pretty this morning, but in the last couple of hours, there was an update that made it look much less exciting. Can you check whether there are any changes that could have changed the rendering significantly? Maybe make a report called "Why the rendering of \*2223 changed."
 
 Commits:
-- `8d92cfe9` orbiflow: Non-blocking async shader compilation, FXC speedup, and progress bar (https://github.com/yaroslavvb/orbiflow/commit/8d92cfe9af2e75d895fecfb679bf131caf8c8a0e; time, busy)
 - `dee855bc` orbiflow: Explain the changed *2223 flow with matched frames and a restoration link (https://github.com/yaroslavvb/orbiflow/commit/dee855bcc8d73ffedee5044478cee747b2c55e25; commit-body, message)
 - `4e6da7b6` orbiflow: Check GPU durations against elapsed time and recover the original *2223 camera after Wave 12 (https://github.com/yaroslavvb/orbiflow/commit/4e6da7b6eb1cef5e01ed3f0c199ad33dc54a4dff; time, busy)
 - `028ae3fc` orbiflow: Build Orbiflow 4e6da7b with matched GPU timing and fewer transfers (https://github.com/yaroslavvb/orbiflow/commit/028ae3fc3b6031dd90a8c5a5b603c9fd9c61d936; time, busy)
 
-### 1579. 13:43 · voice note · `n-1216-134357`
+### 1578. 13:43 · voice note · `n-1216-134357`
 
 Voice note: read back as not built.
 Summary: Says Play's paths list Cut and mirror B, which look alike; simplify the list (look, fix)
 
 > Feedback, feedback to OrbiFlow. Uh, feedback to OrbiFlow. In my trajectory selector I have a cut and a mirror B; they look like the same thing, so why do I have cut there? Simplify this.
 
-### 1580. 13:48 · prompt · `p-01a26d99-1216-1348`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1579. 13:48 · prompt · `p-01a26d99-1216-1348`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Add a Jets slider, below opacity, snapping to preset dye-well counts; 4 and 44 for ∗2223 (features, new)
 
 > Actually, instead of restoring the morning appearance, add an extra slider for jets, which lets me choose between different die well configurations. It should be a slider below the opacity slider. Look at the orbifolds I have in the catalog and the orbifolds I've accessed before in the telemetry, and come up with a nice selection strategy to select different types of die wells. I mean different numbers of D wells. Add an extra slider, like the time slider, with preset categories I can snap to. I don't need it to be continuous. Just have a slider that gets a number of precomputed D wells, and I want both 4 and 44 to be available for the Star 2223.
 
-### 1581. 13:51 · voice note · `n-1216-135102`
+### 1580. 13:51 · voice note · `n-1216-135102`
 
 Voice note: read back as not built.
 Summary: Make ×1 cross ∗642's mirror B once per period; offer ½ and ⅓ paces too (features, new)
 
-> Yeah, I need the— I need the way to synchronize the speed of the scrolling to the period. So, as an example, I'm looking at *642*, I select it in the— in the play selector box, I select the animation along mirror B, and it's going at 1x. But this speed, 1x, it's— well, I think this mirror, it goes between two kaleidoscopic centers of degree 6, but it's doing it not synchronized to the period. So, I think I need to be able to select the speed where speed 1x would go, um, would do it in one period. But I also have an option: when I have time symmetries of one-half and one-third, I should also have an option to have this rotation speed to also be one-half and one-third, so that should affect the marks I'm using.
+> Yeah, I need the— I need the way to synchronize the speed of the scrolling to the period. So, as an example, I'm looking at *642*, I select it in the — in the play selector box, I select the animation along mirror B, and it's going at 1x. But this speed, 1x, it's— well, I think this mirror, it goes between two kaleidoscopic centers of degree 6, but it's doing it not synchronized to the period. So, I think I need to be able to select the speed where speed 1x would go, um, would do it in one period. But I also have an option: when I have time symmetries of one-half and one-third, I should also have an option to have this rotation speed to also be one-half and one-third, so that should affect the marks I'm using.
 
-### 1582. 13:52 · voice note · `n-1216-135245`
+Commits:
+- `2ebfc9f4` orbiflow: Normalize Play generator period speed, decouple from zoom, add Slide & 1/3 pace (https://github.com/yaroslavvb/orbiflow/commit/2ebfc9f4aadf67393f40d8c441ac748f773a0d84; commit-body, message)
+- `c2c29665` orbiflow: REQUESTS: Wave 15 (period Play pace & zoom decoupling, local mark scale, Clocks motion blur, printed pillow unfolding) (https://github.com/yaroslavvb/orbiflow/commit/c2c29665dbde6c79bd1fbccb9aae366b6be86275; commit-body, message)
+- `abfb63ce` orbiflow: Stamp built Orbiflow release artifacts (c2c29665) (https://github.com/yaroslavvb/orbiflow/commit/abfb63ced8f04b238211578a8b7321c22acce431; commit-body, message)
+
+### 1581. 13:52 · voice note · `n-1216-135245`
 
 Voice note: read back as not built.
 Summary: Says ∗642 skips at the rim on his computer, and the telemetry misses them (speed, fix)
 
 > I'm looking at Star 642 on my computer right now, and— And I'm following, uh, the outer rim, and I see— I see some skips, uh, yeah, I see skips which are not being reflected in, in my skip, in my telemetry.
 
-### 1583. 13:57 · prompt · `p-01a26d99-1216-1357`
+### 1582. 13:57 · prompt · `p-01a26d99-1216-1357`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Compare his plain Jets with Pavel's WebGL fluid in a report; suggest ways to match it (look, question)
 
 > Compare rendering with no symmetry in [https://yaroslavvb.github.io/orbiflow/#k=.&print=jets&visc=0](https://yaroslavvb.github.io/orbiflow/#k=.\&print=jets\&visc=0) to [https://paveldogreat.github.io/WebGL-Fluid-Simulation/](https://paveldogreat.github.io/WebGL-Fluid-Simulation/) . I kind of like the pavel's approach: The rendering was crisp and dynamic. Give a report which compares the difference between my turbulence and his. Maybe give some optional suggestions on what I can do to make it look more like his. I kind of like the speed, the crispness, and the contrast that his is showing. Make a report on Spaceship called "My Turbulence versus Spivals."
 
-### 1584. 13:57 · prompt · `p-01a26d99-1216-1357a`
+### 1583. 13:57 · prompt · `p-01a26d99-1216-1357a`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Corrects the report's title: My Turbulence vs Pavel's (look, steer)
 
 > I mean my turbulence vs Pavel's
 
-### 1585. 13:58 · voice note · `n-1216-135805`
+### 1584. 13:58 · voice note · `n-1216-135805`
 
 Voice note: read back as not built.
 Summary: Make Conway's dollar cost in the Orbiflow bar less prominent: dimmer, another colour (look, fix)
 
 > the dollar cost in the OrbiFloat bar[…]  should be less prominent. Maybe make it slightly different color and slightly less apparent. Maybe reduce the brightness a bit.
 
-### 1586. 13:59 · voice note · `n-1216-135900`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1585. 13:59 · voice note · `n-1216-135900`
 
 Voice note: read back as not built.
 Summary: Says Time + Color's mirror icon is ugly; drop its angled marks, keep a vertical bar (look, fix)
 
 > Okay, going back to OrbiFlow. I have icons which list generator types; the mirror icon is kind of ugly, so in the time-and-color dialog box I'm selecting generators. The mirror icon is kind of ugly. Can you get rid of the angular marks? Uh, just the vertical. Vertical mirror icon is fine. Just like the vertical bar. And the translation generator is good as well.
 
-### 1587. 14:01 · voice note · `n-1216-140107`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1586. 14:01 · voice note · `n-1216-140107`
 
 Voice note: read back as not built.
 Summary: Says fast scrolling ghosts ∗2223's yellow generators in the Cut view; blur everything alike (speed, fix)
 
-> I select the cut view is currently active, and I'm scrolling fast on start 2, 2, 2, 3, and I'm seeing significant ghosting with the yellow generators. Uh, I thought the motion— I thought there was a single frame where motion blur is applied. I think I need to simplify the motion blur so that it's automatically available for everything, including the yellow generators, which currently aren't blurred properly.
+> I select the cut view is currently active, and I'm scrolling fast on start 2223, and I'm seeing significant ghosting with the yellow generators. Uh, I thought the motion— I thought there was a single frame where motion blur is applied. I think I need to simplify the motion blur so that it's automatically available for everything, including the yellow generators, which currently aren't blurred properly.
 
-### 1588. 14:05 · prompt · `p-01a26d99-1216-1405`
+### 1587. 14:05 · prompt · `p-01a26d99-1216-1405`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Explain what the repository's first pull request does, and merge it (eng, steer)
@@ -17283,27 +17398,30 @@ Commits:
 - `6a7273b3` orbiflow: Compare Orbiflow and Pavel’s turbulence on a matching clock and brush path (https://github.com/yaroslavvb/orbiflow/commit/6a7273b33c57534542cecf3eedee8366c9660d7f; time, busy)
 - `9e970558` orbiflow: Build Orbiflow 6a7273b with async shaders, anchored zoom, pause and dye wells (https://github.com/yaroslavvb/orbiflow/commit/9e9705586bbba14f091d3bc968963143a4b96294; time, busy)
 
-### 1589. 14:12 · voice note · `n-1216-141229`
+### 1588. 14:12 · voice note · `n-1216-141229`
 
 Voice note: read back as not built.
 Summary: Add a second Cut button in the main pane, near the two points picked (look, new)
 
 > No, to OrbiFlow. I need another cut button in the main OrbiFlow pane, so when I'm doing the Fenshaw-Nielsen decomposition I should be able to select the two points in the OrbiFlow pane and then edit them there, so I need another cut so the mouse doesn't go all the way to the side.
 
-### 1590. 14:13 · voice note · `n-1216-141319`
+### 1589. 14:13 · voice note · `n-1216-141319`
 
 Summary: Says cutting 2222 confuses: only some labelled cone points show their generator; show each one's (look, fix)
 
 > Okay, feedback, feedback to OrbiFlow: I'm doing cutoff the 2222 OrbiFold, and it's confusing because I have a layer of generators, below. And then when I'm moving, the P2 and Q2 have a generator below them, but S2 and R2 don't have a generator below them, so the gen- those generators aren't being drawn. So this needs to be fixed to remove reduce confusion. Like, the things, the cone points that are labeled should also have the corresponding crystallographic symbol under them.
 
-### 1591. 14:14 · voice note · `n-1216-141431`
+### 1590. 14:14 · voice note · `n-1216-141431`
 
 Voice note: read back as not built.
 Summary: Withdraws the last note; after picking two corners and pressing Cut, unselect them (look, fix)
 
 > ignore the previous suggestion. I think it's basically because I selected the two things. So the behavior should be: after I select the two corners and I click cut, it unselects them. So, yeah, this will make things less confusing.
 
-### 1592. 14:20 · prompt · `p-01a26d99-1216-1420`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1591. 14:20 · prompt · `p-01a26d99-1216-1420`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Make the Jets' background pure black, as Pavel's, and add controls to tune them like his (look, fix)
@@ -17319,28 +17437,37 @@ Commits:
 - `49fc4d13` orbiflow: Prepare both hyperbolic Jets shutter targets before the first zoom (https://github.com/yaroslavvb/orbiflow/commit/49fc4d1305b7e5d44b15552977a543c93765a494; time, busy)
 - `8e225392` orbiflow: Build Orbiflow 49fc4d1 with first-zoom shader preparation (https://github.com/yaroslavvb/orbiflow/commit/8e225392f3307a29195c82073610b1f66f565353; time, busy)
 
-### 1593. 14:23 · voice note · `n-1216-142339`
+### 1592. 14:23 · voice note · `n-1216-142339`
 
 Voice note: read back as not built.
 Summary: Clear in Time + Color should untick Any permutation; Play along a mirror drifts off it (look, fix)
 
 > in the Time & Color menu: when I click "Clear," it should also untick the "Any permutation" box to give me the default cycle selector. Also, feedback to OrbiFlow: I selected my animation to go along the mirror, but over time it lost precision and it stopped going along the mirror, so maybe I need to fix the correctness there...
 
-### 1594. 14:47 · voice note · `n-1216-144741`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1593. 14:47 · voice note · `n-1216-144741`
 
 Voice note: read back as not built.
 Summary: Says a change today made ∗2223 fuzzier on his iPad than before (speed, fix)
 
 > I think there was some change today which reduced the sharpness on my iPad. I'm looking at star 2223, and it's looking kind of fuzzy relative to what I used to see.
 
-### 1595. 15:30 · prompt · `p-01a26d99-1216-1530`
+Commits:
+- `f60b7251` orbiflow: Restore iPad hyperbolic Jets sharpness and dark-edge relief on pure-black ground (https://github.com/yaroslavvb/orbiflow/commit/f60b725152887ef2ddcc337d22faee088970d2dd; commit-body, message)
+- `afdca4c6` orbiflow: Keep spherical child composite and <=512 unsharp mask matched with parent cubemap (https://github.com/yaroslavvb/orbiflow/commit/afdca4c6ccafd1a24676b37a61d2c80318c8df94; commit-body, message)
+- `20799767` orbiflow: Record Wave 20 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/20799767e6d9a3c5e4778ce858c2c511073e91c9; commit-body, message)
+- `a061ce4e` orbiflow: Stamp built Orbiflow release artifacts (20799767) (https://github.com/yaroslavvb/orbiflow/commit/a061ce4e7a9e2662756dfe8933112291a668c240; commit-body, message)
+
+### 1594. 15:30 · prompt · `p-01a26d99-1216-1530`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Asks why the fine simulation runs offscreen; its grid should follow the zoomed view (speed, question)
 
 > Why is the detailed simulation running offscreen? Shouldn't the high-resolution grid follow the part of the disc I'm actually looking at when I zoom in?
 
-### 1596. 15:32 · prompt · `p-01a26d99-1216-1532`
+### 1595. 15:32 · prompt · `p-01a26d99-1216-1532`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Go ahead and fix these bugs as recommended (speed, steer)
@@ -17350,35 +17477,41 @@ Summary: Go ahead and fix these bugs as recommended (speed, steer)
 Commits:
 - `cc41574e` orbiflow: Measure hyperbolic sharpness over the visible disc crop (https://github.com/yaroslavvb/orbiflow/commit/cc41574ee3b0f8b85d19db8e523822b394d10626; time, busy)
 
-### 1597. 16:07 · voice note · `n-1216-160750`
+### 1596. 16:07 · voice note · `n-1216-160750`
 
 Voice note: read back as not built.
 Summary: Hovering an entry of Reload's long-press menu should highlight its generator, as elsewhere (look, new)
 
 > the long-press on reload button should also— When I hover, it should also give a highlight the generator, like it does for the— for in some other places.
 
-### 1598. 16:10 · voice note · `n-1216-161000`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1597. 16:10 · voice note · `n-1216-161000`
 
 Voice note: read back as not built.
 Summary: Says Play's motion about a generator still isn't normalized to the animation's period (features, fix)
 
 > Okay, back to OrbiFlow. I still don't have this, the feature implementation which normalizes, the motion around the generator to the period of the animation.
 
-### 1599. 16:10 · voice note · `n-1216-161057`
+### 1598. 16:10 · voice note · `n-1216-161057`
 
 Voice note: read back as not built.
 Summary: Says hovering shows the orbits' generators with a mouse but not with the Pencil (look, fix)
 
 > It's feedback to OrbiFlow, actually. I have it when I hover. When I hover using my— on my computer, when I hover, it displays fine. I'm talking about the orbits, the generators, but when I'm hovering in, when I'm hovering using the pencil, it doesn't display.
 
-### 1600. 16:46 · prompt · `p-01a26d99-1216-1646`
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1599. 16:46 · prompt · `p-01a26d99-1216-1646`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Says scrolling on the iPad turns the whole screen white since today; find the cause (look, fix)
 
 > Currently, when I scroll on my iPad, the whole screen turns white. This is a new behavior that happened today. Figure out the cause of it.
 
-### 1601. 17:20 · prompt · `p-01a26d99-1216-1720`
+### 1600. 17:20 · prompt · `p-01a26d99-1216-1720`
 
 Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
 Summary: Confirms the fix; add a test so this regression can't return (eng, steer)
@@ -17387,4 +17520,542 @@ Summary: Confirms the fix; add a test so this regression can't return (eng, stee
 
 Commits:
 - `5fbc8df1` orbiflow: Check generator resolution and ink coverage on the first iPad swipe (https://github.com/yaroslavvb/orbiflow/commit/5fbc8df1d0cac08dcfdee936e39c8e8995755673; time, busy)
+
+## Thu 17 Dec 2026
+
+### 1601. 09:08 · voice note · `n-1217-090835`
+
+Voice note: read back as built.
+Summary: Draw still leaves a black hole in the middle of Riemann's sphere; fill it, even approximately (look, fix)
+
+> Okay, feedback for—feedback for OrbiFlow. I'm looking, I'm drawing the Riemann sphere version, and there's still a big black hole in the middle. I think I had to do this optimization for clocks where the clocks are completely symmetric. The JAS one, it's only halfway. I need to find optimization tricks so that the JATs don't have, like, this—this—well, in the middle, the JATs look like it's not fully rendered. Like, if I zoom in fully, there's still some kind of disk in the middle on the boundary, which doesn't change colors. But, yeah, but in the draw model I should—maybe I'm not allowed to draw in the middle. Ugh. Or maybe I should do some approximation, but the drawer should not have a hole when doing the Riemann sphere.
+
+Commits:
+- `5806796f` orbiflow: Fill Draw Riemann sphere pole continuum for wallpaper orbifolds (https://github.com/yaroslavvb/orbiflow/commit/5806796f5acf9764d8d17d7ddb775ca3a69b40c9; verdict, read-back)
+- `c49efa05` orbiflow: Render Riemann pole and Poincaré/Klein disc rims in live linear light (https://github.com/yaroslavvb/orbiflow/commit/c49efa05d7e4f134c2cb13f4b9691257f8f6ff68; verdict, read-back)
+- `7ade8ac4` orbiflow: REQUESTS: Wave 14 (2225 Paisley unfolding, Poincaré/Klein wheel pan, Draw/Jets Riemann poles, disc infinity rim) (https://github.com/yaroslavvb/orbiflow/commit/7ade8ac4fb96e7b955cba11769d8b492a6d0d9be; commit-body, message)
+- `52f00f4f` orbiflow: Stamp built Orbiflow release artifacts (7ade8ac4) (https://github.com/yaroslavvb/orbiflow/commit/52f00f4fb7a461c4eaf38cf46a9299518ed812bd; commit-body, message)
+
+### 1602. 09:30 · prompt · `p-4640ff71-1217-0930`
+
+Session: Antigravity, “A brainstorm: turbulence on an orbifold's surface in 3D, unfolded to the plane, and which groups allow it without distortion” (`4640ff71`, support): https://spacesheep.dev/sessions/antigravity/4640ff71-b6a6-4056-87b4-ad917e214629
+Summary: Brainstorm low-distortion turbulence on a wallpaper orbifold in 3D, unfolded to the plane: feasible, done before? (math, question)
+
+> I'm interested in coming up with more animations of turbulence on a surface, similar to how I did on the torus. One of the issues is that I want things to be low-distortion, so help me brainstorm through the issues. I want to take an Orbifold and visualize it in 3d and then unfold it to get turbulence in 2D, I only care about wallpaper groups. Tell me if it's feasible or if somebody has done work on this.
+
+### 1603. 09:32 · prompt · `p-4640ff71-1217-0932`
+
+Session: Antigravity, “A brainstorm: turbulence on an orbifold's surface in 3D, unfolded to the plane, and which groups allow it without distortion” (`4640ff71`, support): https://spacesheep.dev/sessions/antigravity/4640ff71-b6a6-4056-87b4-ad917e214629
+Summary: Do spherical or hyperbolic orbifolds make sense as a 3D surface, each domain shown once? (math, question)
+
+> What about symmetries? Other symmetries, like the spherical ones or hyperbolic, does it make sense to talk about a three-dimensional surface for those ones? The idea is that the fundamental domain only occurs once.
+
+### 1604. 09:53 · voice note · `n-1217-095322`
+
+Voice note: read back as built.
+Summary: Choosing another place from Reload's long press shouldn't stop Play (look, fix)
+
+> Feedback, feedback to OrbiFlow. When the thing is animating and I change a different, camera view by a long press on reload, it shouldn't stop the animation; the animation should continue.
+
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+- `8ae73f66` orbiflow: No way home stops Play: Reload's press, the keys 0 and Home and a double click are one act (https://github.com/yaroslavvb/orbiflow/commit/8ae73f66175108b5f6e1865db5bb148681706472; commit-body, message)
+
+### 1605. 09:55 · voice note · `n-1217-095522`
+
+Voice note: read back as built.
+Summary: Draw the rim of the Poincaré and Klein discs in the orbifold's actual colour at infinity (look, new)
+
+> maybe I need a special logic to render pixels at the infinite boundary, so in the point curry, disc and client disc, when things are animated. compute the actual color at infinity and use that for the rim. So the client disc and the point curry disc, I want, yeah, I want the rim to have the color of the location of the, of the OrbiFold at infinity.
+
+Commits:
+- `c49efa05` orbiflow: Render Riemann pole and Poincaré/Klein disc rims in live linear light (https://github.com/yaroslavvb/orbiflow/commit/c49efa05d7e4f134c2cb13f4b9691257f8f6ff68; commit-body, message)
+- `7ade8ac4` orbiflow: REQUESTS: Wave 14 (2225 Paisley unfolding, Poincaré/Klein wheel pan, Draw/Jets Riemann poles, disc infinity rim) (https://github.com/yaroslavvb/orbiflow/commit/7ade8ac4fb96e7b955cba11769d8b492a6d0d9be; commit-body, message)
+- `52f00f4f` orbiflow: Stamp built Orbiflow release artifacts (7ade8ac4) (https://github.com/yaroslavvb/orbiflow/commit/52f00f4fb7a461c4eaf38cf46a9299518ed812bd; commit-body, message)
+
+### 1606. 11:05 · voice note · `n-1217-110549`
+
+Voice note: read back as built.
+Summary: Reload's long-press menu opens in an odd place on his Pixel 10; name generators alike everywhere (look, fix)
+
+> the long-press on the reload button, the menu shows up at a weird place on my Pixel 10 phone. And the second feedback to TensorFlow: the terminology between the long-press—yeah, the generator terminology—is not consistent. So there are several places generators are used, in selecting the trajectory, selecting the location, and selecting the color symmetries. Currently, the terminology isn't consistent, so I need to use consistent terminology. Maybe similar terminology is used for Fentchel-Nielson cut, so I have mirror P, rotation Q, etc., so maybe reuse those terms.
+
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1607. 11:30 · prompt · `p-1921d119-1217-1130`
+
+Session: Claude Code, “Claude on the Intel: the board's interface requests: one name and one chip for a generator everywhere, Reload's menu at its key, and no way home stops Play” (`1921d119`, core): https://spacesheep.dev/sessions/claude-code/1921d119-9071-50c9-8518-5a5cb635ed45
+Summary: Update the requests page, then build its open requests about the interface (look, steer)
+
+> Update the requests page […]  And then implement unfinished requests that are related to the user interface.
+
+### 1608. 11:33 · prompt · `p-01a26d99-1217-1133`
+
+Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
+Summary: While paused, scrolling doesn't redraw the Jets; pause should stop only the animation (look, fix)
+
+> &#x20;[https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1\_-0.250592051_1.142319594_1.4907590561&paused=1](https://yaroslavvb.github.io/orbiflow/?debug=1\&coi=1#k=3333\&p=01a.a23\&c=2.63392_0_0\&print=jets\&v=1_-0.250592051_1.142319594_1.4907590561\&paused=1) When things are paused, scrolling doesn't re-render the jets. I think it's a bug. Paused should only affect animation, but not the rendering.
+>
+> […] 
+
+### 1609. 11:37 · voice note · `n-1217-113747`
+
+Voice note: read back as built.
+Summary: Two-finger trackpad pans of the hyperbolic discs should follow the pointer, not the centre (look, new)
+
+> I want to change how the two-finger drag works on the iPad. Uh, it should be different than— Yeah, in the hyperbolic plane. Sorry, in the— I think, uh, in the point curry disk and climb disk, the hyperbolic plane, if I drag with two fingers on my trackpad, the pointer stays in the center. So I should calculate the motions relative to the pointer. Right now the drag is similar to dragging the mouse, but the mouse is different in that if it's close to the edges of the disk, I can see why the motion is fast, whereas with two fingers it's a little confusing. So for the two-fingers trackpad, change how scrolling calculation is done. It should be— Uh, the scroll should be relative to the pointer on the screen.
+
+Commits:
+- `02f28b92` orbiflow: Pan Poincaré and Klein discs relative to pointer on two-finger trackpad scroll (https://github.com/yaroslavvb/orbiflow/commit/02f28b92a41c632c35e4aa782a1bde81dd430390; commit-body, message)
+- `7ade8ac4` orbiflow: REQUESTS: Wave 14 (2225 Paisley unfolding, Poincaré/Klein wheel pan, Draw/Jets Riemann poles, disc infinity rim) (https://github.com/yaroslavvb/orbiflow/commit/7ade8ac4fb96e7b955cba11769d8b492a6d0d9be; commit-body, message)
+- `52f00f4f` orbiflow: Stamp built Orbiflow release artifacts (7ade8ac4) (https://github.com/yaroslavvb/orbiflow/commit/52f00f4fb7a461c4eaf38cf46a9299518ed812bd; commit-body, message)
+
+### 1610. 11:42 · voice note · `n-1217-114223`
+
+Voice note: read back as built.
+Summary: Scrolling 3333 on his Mac through spacesheep jerks badly (speed, fix)
+
+> I'm scrolling the 3333 on my Mac right now through Spaceship, and I'm observing significant jerks.
+
+Commits:
+- `9dafab72` orbiflow: Use dyadic z-shell spatial hash and node-count pruning in hyperbolic clockCopies (https://github.com/yaroslavvb/orbiflow/commit/9dafab72ebd259bbb8c468f7fd5ddd09e2622a6b; commit-body, message)
+- `ece94ca7` orbiflow: Record Wave 16 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ece94ca7206384d57ebcae51e34c103d375b6406; commit-body, message)
+- `0b2f3190` orbiflow: Stamp built Orbiflow release artifacts (ece94ca7) (https://github.com/yaroslavvb/orbiflow/commit/0b2f319084d4ec9f15f68c673624b624de694322; commit-body, message)
+- `fd05a905` orbiflow: Stamp built Orbiflow release artifacts (5c112305) (https://github.com/yaroslavvb/orbiflow/commit/fd05a9059d2f78a44cf8aee688f67c34bc1c109d; commit-body, message)
+
+### 1611. 11:43 · prompt · `p-39a12484-1217-1143`
+
+Session: Claude Code, “A question: which view is new in Orbiflow in the last day or two” (`39a12484`, support): https://spacesheep.dev/sessions/claude-code/39a12484-2def-57f1-9e21-c95e036e56df
+Summary: Asks for another view added to the repository in the last day or two (features, question)
+
+> Give me another view that was done on this repo in the last day or two.
+
+### 1612. 11:46 · voice note · `n-1217-114632`
+
+Voice note: read back as built.
+Summary: The Clocks have no motion blur and an edge moves; one motion blur for all motion (speed, new)
+
+> If you're in the back for "Orbit Flow," for the clock animation, it seems like the clock—uh, there is no motion blur in the clock, so there is an edge moving. I think there should be, like, a universal motion blur solution that touches all the motion.
+
+Commits:
+- `baa604e8` orbiflow: Integrate Clocks phase sweep into linear-light motion blur across all charts (https://github.com/yaroslavvb/orbiflow/commit/baa604e8eb0bcb5ff079bead8f6a80d6f8995794; commit-body, message)
+- `c2c29665` orbiflow: REQUESTS: Wave 15 (period Play pace & zoom decoupling, local mark scale, Clocks motion blur, printed pillow unfolding) (https://github.com/yaroslavvb/orbiflow/commit/c2c29665dbde6c79bd1fbccb9aae366b6be86275; commit-body, message)
+- `abfb63ce` orbiflow: Stamp built Orbiflow release artifacts (c2c29665) (https://github.com/yaroslavvb/orbiflow/commit/abfb63ced8f04b238211578a8b7321c22acce431; commit-body, message)
+
+### 1613. 11:48 · prompt · `p-1921d119-1217-1148`
+
+Session: Claude Code, “Claude on the Intel: the board's interface requests: one name and one chip for a generator everywhere, Reload's menu at its key, and no way home stops Play” (`1921d119`, core): https://spacesheep.dev/sessions/claude-code/1921d119-9071-50c9-8518-5a5cb635ed45
+Summary: One set of generator names and styles everywhere: cuts, trajectory, location, colouring (look, new)
+
+> One example of the UI improvements I want you to address is the consistency when specifying generators. Currently, there are several places they come up: the decomposition, the Fenchel cut decomposition. It comes up in selecting the trajectory, in selecting the location, and maybe in the coloring.
+>
+> I want some consistency. I kind of like the generators chosen in the Fenchel–Nielsen. When I'm selecting where to center or what to orbit around, I should use the same names everywhere, similar names and similar styles when showing.
+
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; transcript, command)
+- `0bcd7aaa` orbiflow: Build Orbiflow 7b038e0 with one name for a generator, Reload's menu at its key and new move and centre keys (https://github.com/yaroslavvb/orbiflow/commit/0bcd7aaa7373474b8a600465ebde70ba08dc9606; transcript, command)
+- `1e0442b6` orbiflow: REQUESTS: the release build's own checks for the interface batch, and which half of a note the Clear entry answers (https://github.com/yaroslavvb/orbiflow/commit/1e0442b66e33857bcf9bf1cd28e92069aa73ebc5; transcript, command)
+
+### 1614. 11:48 · voice note · `n-1217-114850`
+
+Voice note: read back as built.
+Summary: He likes stopping Play under the Jets; movement and centring need new icons of their own (look, new)
+
+> I like this new UI, which allows me to stop, uh, to play, start, and stop the animations under jets. I feel like maybe I need a different icon for the moving at the top. Um, because there's play and there's movement, so the icon at the top should represent movement, and also the reload icon maybe should represent centering. So maybe these two icons need to be redone.
+
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1615. 11:51 · voice note · `n-1217-115134`
+
+Voice note: read back as built.
+Summary: Hovering a Play path with the mouse should light its generator, as the Pencil does (look, fix)
+
+> Feedback, feedback to OrbiFlow. Um, right now hovering over the pencil hover in the pace dialog. Highlights the generators in the trajectory selection, but hovering with a mouse on my computer it does nothing. So it needs to be consistent. I need to be able to hover over a thing to select the generator.
+
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1616. 11:53 · voice note · `n-1217-115320`
+
+Voice note: read back as built.
+Summary: The long press on location and trajectory offers auto and origin; unclear, maybe remove them (look, fix)
+
+> Feeding back to OrbiFlow, currently the long-press on location and long-press on trajectory has auto and origin options; it's unclear what they do, maybe they need to be removed.
+
+Commits:
+- `7b038e0f` orbiflow: One name and one chip for a generator in Play, Reload and Time + Color; Reload's list at its key (https://github.com/yaroslavvb/orbiflow/commit/7b038e0fadd0d41df2d8072d20d3cb5e69866cec; commit-body, message)
+
+### 1617. 11:59 · prompt · `p-1921d119-1217-1159`
+
+Session: Claude Code, “Claude on the Intel: the board's interface requests: one name and one chip for a generator everywhere, Reload's menu at its key, and no way home stops Play” (`1921d119`, core): https://spacesheep.dev/sessions/claude-code/1921d119-9071-50c9-8518-5a5cb635ed45
+Summary: Each request on the board should say which device he used and what he was doing (eng, new)
+
+> Modify the request generation instructions on the page to format requests with original information. IE, look at my Chrome browsing history to see what page I was looking at, and if it was on the computer, also may use […]  to look at the screenshots of my screen. Each request I issue should include extra information, like which device it was and what I was doing at the time.
+
+### 1618. 11:59 · prompt · `p-1921d119-1217-1159a`
+
+Session: Claude Code, “Claude on the Intel: the board's interface requests: one name and one chip for a generator everywhere, Reload's menu at its key, and no way home stops Play” (`1921d119`, core): https://spacesheep.dev/sessions/claude-code/1921d119-9071-50c9-8518-5a5cb635ed45
+Summary: Withdraws the instruction on the request page (eng, steer)
+
+> Ignore the previous instruction around "modify the request generation page"
+
+Commits:
+- `8ae73f66` orbiflow: No way home stops Play: Reload's press, the keys 0 and Home and a double click are one act (https://github.com/yaroslavvb/orbiflow/commit/8ae73f66175108b5f6e1865db5bb148681706472; transcript, line)
+- `63145379` orbiflow: The half-plane leaves the list of views and the step to the next view; a link still opens it (https://github.com/yaroslavvb/orbiflow/commit/63145379c49e0b91c7c4cc4c578348f9f6dfd5cf; transcript, push)
+- `27921f1f` orbiflow: Build Orbiflow 6314537 with no way home stopping Play and the half-plane off the list of views (https://github.com/yaroslavvb/orbiflow/commit/27921f1f4608c8c89183de5930cb283b7b497d93; transcript, command)
+- `af1c028d` orbiflow: REQUESTS: the release tree's checks for the way home and the half-plane, after the rebase onto Wave 14 (https://github.com/yaroslavvb/orbiflow/commit/af1c028da59b9828956c3ad7747ee987cc2919b1; transcript, command)
+
+### 1619. 12:01 · voice note · `n-1217-120125`
+
+Voice note: read back as built.
+Summary: ∗642's stars flicker in brightness as he turns the disc on his iPad, Play stopped (speed, fix)
+
+> Request feedback for OrbiFlow. I'm looking at Star 642 on my iPad with animation stopped, and I see some temporal aliasing. So, looking at one of the stars, I see it flicker in brightness as I'm rotating.
+
+Commits:
+- `6882884e` orbiflow: Pause Jets rim star brightness flicker meter and composited backbuffer probe (https://github.com/yaroslavvb/orbiflow/commit/6882884e8247e9bac2b460d3d27a4a3a12ff9391; commit-body, message)
+- `dd9b7248` orbiflow: Record Wave 17 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/dd9b72484e96061b4c430139697982d9934ad00f; commit-body, message)
+- `2f56ce22` orbiflow: Stamp built Orbiflow release artifacts (dd9b7248) (https://github.com/yaroslavvb/orbiflow/commit/2f56ce221ce9fb2089a66cbe05e88437dfca99ce; commit-body, message)
+- `ab53ff56` orbiflow: Eliminate paused Jets rim star brightness flicker via anti-aliased prefilter and 2-level tablet bloom (https://github.com/yaroslavvb/orbiflow/commit/ab53ff565a2eba160a96f5146529368717d3d1c7; commit-body, message)
+- `c5310ad4` orbiflow: Raise 3333 UHP tablet_high scroll pass bound to 26 for 2-level bloom + 60 Hz zoom child (https://github.com/yaroslavvb/orbiflow/commit/c5310ad4472e2e5e804edf384159abc79ff4e2ed; commit-body, message)
+- `298868fe` orbiflow: Record Wave 19 builds in REQUESTS.md (n-1217-120125, n-1211-203052, n-1213-082653, n-1214-090952) (https://github.com/yaroslavvb/orbiflow/commit/298868fe504d5a158616b51fe3f3af5ff018ef3b; commit-body, message)
+- `82fcbf50` orbiflow: Stamp built Orbiflow release artifacts (298868fe) (https://github.com/yaroslavvb/orbiflow/commit/82fcbf50daa527c9f8fb38ce8d18de70c9b9caa8; commit-body, message)
+
+### 1620. 12:01 · voice note · `n-1217-120145`
+
+Voice note: read back as built.
+Summary: The flicker shows most at the Poincaré disc's edge (speed, fix)
+
+> this is really noticeable around the edge of the Point-Curie disc.
+
+Commits:
+- `6882884e` orbiflow: Pause Jets rim star brightness flicker meter and composited backbuffer probe (https://github.com/yaroslavvb/orbiflow/commit/6882884e8247e9bac2b460d3d27a4a3a12ff9391; verdict, read-back)
+- `ab53ff56` orbiflow: Eliminate paused Jets rim star brightness flicker via anti-aliased prefilter and 2-level tablet bloom (https://github.com/yaroslavvb/orbiflow/commit/ab53ff565a2eba160a96f5146529368717d3d1c7; verdict, read-back)
+
+### 1621. 12:02 · voice note · `n-1217-120206`
+
+Summary: The flicker is on his iPad; his laptop shows none (speed, steer)
+
+> the previous comment, I saw it on my iPad, but on my laptop I'm not seeing it on my laptop. It looks to be going without flickering.
+
+### 1622. 12:02 · prompt · `p-01a26d99-1217-1202`
+
+Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
+Summary: Play on ∗642 looks jerky, but the telemetry bar doesn't show it; fix the telemetry (eng, fix)
+
+> I just played the following on my screen, and things are noticeably jerky, but it doesn't seem reflected in my telemetry status bar. Something is wrong with the telemetry. This needs to be fixed. [https://yaroslavvb.github.io/orbiflow/#k=\*642&p=k0-k1-k2&c=&print=jets&v=0_1.8738198266_0.3417691545_0.4429036166&dir=mirror.1&play=1&paused=1](https://yaroslavvb.github.io/orbiflow/#k=*642\&p=k0-k1-k2\&c=\&print=jets\&v=0_1.8738198266_0.3417691545_0.4429036166\&dir=mirror.1\&play=1\&paused=1)
+
+### 1623. 12:06 · voice note · `n-1217-120630`
+
+Voice note: read back as built.
+Summary: Generator marks should shrink along with everything around them (look, fix)
+
+> Okay, see the bag to OrbiFlow. I'm looking at the animation with the generators turned on. I think the generators should shrink with size, so as the— as everything around it shrinks, the generator size should also shrink.
+
+Commits:
+- `058e344d` orbiflow: Scale generator marks proportionally with local pattern scale (https://github.com/yaroslavvb/orbiflow/commit/058e344d9244d142fc7eedb016a39ff9ed70160f; commit-body, message)
+- `c2c29665` orbiflow: REQUESTS: Wave 15 (period Play pace & zoom decoupling, local mark scale, Clocks motion blur, printed pillow unfolding) (https://github.com/yaroslavvb/orbiflow/commit/c2c29665dbde6c79bd1fbccb9aae366b6be86275; commit-body, message)
+- `abfb63ce` orbiflow: Stamp built Orbiflow release artifacts (c2c29665) (https://github.com/yaroslavvb/orbiflow/commit/abfb63ced8f04b238211578a8b7321c22acce431; commit-body, message)
+
+### 1624. 12:07 · prompt · `p-002ec85d-1217-1207`
+
+Session: Antigravity, “Antigravity on the mini: Play along ∗642's Mirror A drifts after a minute; the geodesic made numerically stable” (`002ec85d`, core): https://spacesheep.dev/sessions/antigravity/002ec85d-f78d-44ab-aa00-203e902767db
+Summary: Play drifts off ∗642's Mirror A after a minute; use a numerically stable method (math, fix)
+
+> When I run this for a minute, it drifts and is no longer centered on Mirror A. So there is some kind of a roundoff or numerical error that accumulates. Track down the source and replace the relevant computation with a numerically stable method. https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.5707963268_1.2909961846_0&rate=4&dir=mirror.0&play=1&paused=1
+
+Commits:
+- `a25ffa1b` orbiflow: Stabilize hyperbolic Play geodesics and mirrors against exponential drift (https://github.com/yaroslavvb/orbiflow/commit/a25ffa1be38603b4b69d227d4779836bb0272350; transcript, line)
+- `502285c2` orbiflow: Build Orbiflow a25ffa1 with stabilized hyperbolic Mirror Play (https://github.com/yaroslavvb/orbiflow/commit/502285c2230102a0edd2069c4da5d7e29e72bdbd; transcript, line)
+
+### 1625. 12:08 · voice note · `n-1217-120831`
+
+Voice note: read back as built.
+Summary: Scrolling with the generators shown dims and brightens them again: an old bug come back (look, fix)
+
+> as I'm scrolling with the generator view turned on, my generator's— When I'm scrolling, the generator intensity drops and then rises again. I think I've seen this bug before; this is a regression. This is feedback for OrbiFlow: make sure the generator's— The motion looks consistent. There's no, uh, sharp jerks in motion quality.
+
+Commits:
+- `262dc674` orbiflow: Count a sudden change in visible generator ink even when the fluid is paused (https://github.com/yaroslavvb/orbiflow/commit/262dc674d6934199ffb8324e7ecd3f54b8ac8425; verdict, read-back)
+- `b65e553f` orbiflow: Preserve generator opacity as paused pans switch to motion blur (https://github.com/yaroslavvb/orbiflow/commit/b65e553fc56a58b4fb4a64d2242c35fa4b705b7c; verdict, read-back)
+
+### 1626. 12:09 · voice note · `n-1217-120939`
+
+Voice note: read back as built.
+Summary: Paused, zoomed Jets are blurry and aliased; render them sharp without running the simulation again (speed, new)
+
+> Feedback for to OrbiFlow currently: I stopped the animation, and I'm zooming in to individual details on a Star 642 on my screen. It would be nice to render—uh, have some kind of adaptive rendering on Zoom so that it's not blurry. Right now I paused the jets, and when I zoom in, the details are quite blurry. I want them to be, um, cleaner. And there's also aliasing, so I wonder if it can be rendered in a more sharp way. Maybe. Yeah, I'm not sure if it needs to rerun simulation. Maybe there's a—maybe there's a trick to render without rerunning the simulation. So when I zoom in, I want to be able to get a sharp view without running the simulation, so I have something that's... that's plausible-looking but without the blurring. Uh, blurring artifacts.
+
+Commits:
+- `54506535` orbiflow: Add velocity-guided coherence-enhancing shock filter and 60 Hz paused Jets seed (https://github.com/yaroslavvb/orbiflow/commit/54506535deb1ecd98acf1a8b561d62f54013e4a9; verdict, read-back)
+- `a1d8a3c3` orbiflow: Sharpen paused zoomed Jets edges across z=4..32 and stabilize shock under scroll (https://github.com/yaroslavvb/orbiflow/commit/a1d8a3c3b90fe1c38ca37bbe2bfe8b36d23b7ac8; commit-body, message)
+- `20799767` orbiflow: Record Wave 20 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/20799767e6d9a3c5e4778ce858c2c511073e91c9; commit-body, message)
+- `a061ce4e` orbiflow: Stamp built Orbiflow release artifacts (20799767) (https://github.com/yaroslavvb/orbiflow/commit/a061ce4e7a9e2662756dfe8933112291a668c240; commit-body, message)
+
+### 1627. 12:14 · prompt · `p-9db70e38-1217-1214`
+
+Session: Antigravity, “Antigravity on the mini: a shock filter that keeps paused, zoomed Jets sharp; then a /goal to get rid of frame skips, the M5 first” (`9db70e38`, core): https://spacesheep.dev/sessions/antigravity/9db70e38-422a-41e5-a662-cc2450847908
+Summary: Why do paused, zoomed Jets show ugly artifacts, and what would work around them? (speed, question)
+
+> Currently, when I zoom in on the jets (ie https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.8101262198_0.4036101738_1.9005417554&z=13.913&pan=0.4449776_-1.920818&rate=4&dir=mirror.0&paused=1), with the animation paused I see some visually unpleasant artifacts. Can you describe the reason for them and ways to work around them?
+
+### 1628. 12:16 · prompt · `p-01a26d99-1217-1216`
+
+Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
+Summary: Count the generator lines' sudden brightness changes as pops; research what triggers the orienting reflex (eng, new)
+
+> Another request: when I scroll with my fingers on [https://yaroslavvb.github.io/orbiflow/#k=\*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_0.3278807433_0.216647374\_-1.1859439676&z=13.913&pan=0.4449776\_-1.920818&rate=4&dir=mirror.0&paused=1](https://yaroslavvb.github.io/orbiflow/#k=*642\&p=k0-k1-k2\&c=\&print=jets\&marks=1\&v=0_0.3278807433_0.216647374_-1.1859439676\&z=13.913\&pan=0.4449776_-1.920818\&rate=4\&dir=mirror.0\&paused=1), the generator lines visually pop. So they change in brightness significantly. This should be counted under pops: things/rendering artifacts that trigger human orientation reflexes and bring to the thing. Do some research on what triggers the orientation reflex, and include: modify my pops count to count the sharp transitions so that this generator pop can be counted correctly.
+
+### 1629. 12:23 · prompt · `p-01a26d99-1217-1223`
+
+Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
+Summary: ∗642's Pebbles skip in Safari on the M5 and the telemetry misses it (eng, fix)
+
+> here's another one, I saw quite a few skips on [https://yaroslavvb.github.io/orbiflow/#k=\*642&p=k0-k1-k2&c=&print=pebbles&v=0_1.6563943902_0.5326586808\_-0.0401337647&z=1.208&pan=0.1397304_0.0501155&rate=4&dir=orbit.6&play=1&paused=1](https://yaroslavvb.github.io/orbiflow/#k=*642\&p=k0-k1-k2\&c=\&print=pebbles\&v=0_1.6563943902_0.5326586808_-0.0401337647\&z=1.208\&pan=0.1397304_0.0501155\&rate=4\&dir=orbit.6\&play=1\&paused=1) in Safari on M5, without the telemetry reporting it
+
+### 1630. 12:30 · prompt · `p-9db70e38-1217-1230`
+
+Session: Antigravity, “Antigravity on the mini: a shock filter that keeps paused, zoomed Jets sharp; then a /goal to get rid of frame skips, the M5 first” (`9db70e38`, core): https://spacesheep.dev/sessions/antigravity/9db70e38-422a-41e5-a662-cc2450847908
+Summary: Trade-offs of refining only while paused: its cost, and whether the simulation must run again (speed, question)
+
+> Tell me more about the trade-offs of implementing the refinement strategy that works only while paused. How expensive is it? What are the pros and cons? Will it cause the resulting zoom to be paused, or do I need to rerun the temporal simulation as well?
+
+### 1631. 12:31 · voice note · `n-1217-123109`
+
+Voice note: read back as built.
+Summary: Zooming in slows ∗642's turn about a generator on the iPad; keep one speed (features, fix)
+
+> when I zoomed in, the speed of rotation—so I just—on Star 642 on the iPad I selected "rotate around one of the generators," and when I zoomed in it slowed down the rotation speed significantly. This should be decoupled; it should rotate at the same speed regardless of zoom.
+
+Commits:
+- `2ebfc9f4` orbiflow: Normalize Play generator period speed, decouple from zoom, add Slide & 1/3 pace (https://github.com/yaroslavvb/orbiflow/commit/2ebfc9f4aadf67393f40d8c441ac748f773a0d84; commit-body, message)
+- `c2c29665` orbiflow: REQUESTS: Wave 15 (period Play pace & zoom decoupling, local mark scale, Clocks motion blur, printed pillow unfolding) (https://github.com/yaroslavvb/orbiflow/commit/c2c29665dbde6c79bd1fbccb9aae366b6be86275; commit-body, message)
+- `abfb63ce` orbiflow: Stamp built Orbiflow release artifacts (c2c29665) (https://github.com/yaroslavvb/orbiflow/commit/abfb63ced8f04b238211578a8b7321c22acce431; commit-body, message)
+
+### 1632. 12:35 · prompt · `p-9db70e38-1217-1235`
+
+Session: Antigravity, “Antigravity on the mini: a shock filter that keeps paused, zoomed Jets sharp; then a /goal to get rid of frame skips, the M5 first” (`9db70e38`, core): https://spacesheep.dev/sessions/antigravity/9db70e38-422a-41e5-a662-cc2450847908
+Summary: Not physical fidelity: zooming should look sharp or smooth, without artifacts; brainstorm approaches (speed, steer)
+
+> I actually don't care about the physical fidelity. What I care about is that zooming in produces nice, visually appealing things: sharp edges when those exist. Or smooth gradients when those exist can you brainstorm some approaches with this in mind? The goal is that when I zoom in, I want something that represents what's seen on the screen, but it doesn't create artifacts, but remains smooth/not blurry
+
+Commits:
+- `0c78087d` orbiflow: Shorten the Orbiflow bar and record the last canvas reading alongside the calculated counts (https://github.com/yaroslavvb/orbiflow/commit/0c78087d8b8c58cf615ee866d417bd5793bc8c96; commit-body, message)
+- `98895485` orbiflow: Build Orbiflow 0c78087 with a shorter telemetry line (https://github.com/yaroslavvb/orbiflow/commit/9889548503f4425ae287d767fe4f0ca1e6f3a614; commit-body, message)
+
+### 1633. 12:35 · prompt · `p-01a26d99-1217-1235`
+
+Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
+Summary: Shorten the telemetry line, and report it to the telemetry database (eng, new)
+
+> Simplify the telemetry line so it's shorter. Right now, there's too much stuff in there. And make sure it's reported in the telemetry database.
+
+Commits:
+- `0c78087d` orbiflow: Shorten the Orbiflow bar and record the last canvas reading alongside the calculated counts (https://github.com/yaroslavvb/orbiflow/commit/0c78087d8b8c58cf615ee866d417bd5793bc8c96; commit-body, message)
+- `98895485` orbiflow: Build Orbiflow 0c78087 with a shorter telemetry line (https://github.com/yaroslavvb/orbiflow/commit/9889548503f4425ae287d767fe4f0ca1e6f3a614; commit-body, message)
+
+### 1634. 12:37 · prompt · `p-9db70e38-1217-1237`
+
+Session: Antigravity, “Antigravity on the mini: a shock filter that keeps paused, zoomed Jets sharp; then a /goal to get rid of frame skips, the M5 first” (`9db70e38`, core): https://spacesheep.dev/sessions/antigravity/9db70e38-422a-41e5-a662-cc2450847908
+Summary: Go ahead: build the coherence-enhancing shock filter (speed, steer)
+
+> Okay, implement the coherence-enhancing shock filter.
+
+Commits:
+- `0c78087d` orbiflow: Shorten the Orbiflow bar and record the last canvas reading alongside the calculated counts (https://github.com/yaroslavvb/orbiflow/commit/0c78087d8b8c58cf615ee866d417bd5793bc8c96; commit-body, message)
+- `98895485` orbiflow: Build Orbiflow 0c78087 with a shorter telemetry line (https://github.com/yaroslavvb/orbiflow/commit/9889548503f4425ae287d767fe4f0ca1e6f3a614; commit-body, message)
+- `54506535` orbiflow: Add velocity-guided coherence-enhancing shock filter and 60 Hz paused Jets seed (https://github.com/yaroslavvb/orbiflow/commit/54506535deb1ecd98acf1a8b561d62f54013e4a9; transcript, line-subject, turn)
+- `58336dd2` orbiflow: Build Orbiflow 5450653 with velocity-guided shock filter and 60 Hz paused seed (https://github.com/yaroslavvb/orbiflow/commit/58336dd269c4a4aba5c7f6fc492538ce783ad4a7; transcript, line, turn)
+
+### 1635. 12:41 · prompt · `p-9db70e38-1217-1241`
+
+Session: Antigravity, “Antigravity on the mini: a shock filter that keeps paused, zoomed Jets sharp; then a /goal to get rid of frame skips, the M5 first” (`9db70e38`, core): https://spacesheep.dev/sessions/antigravity/9db70e38-422a-41e5-a662-cc2450847908
+Summary: The shock filter should be guided by the velocity field (speed, steer)
+
+> clarification, implement the coherence-enhancing shock filter, make it velocity guded
+
+Commits:
+- `54506535` orbiflow: Add velocity-guided coherence-enhancing shock filter and 60 Hz paused Jets seed (https://github.com/yaroslavvb/orbiflow/commit/54506535deb1ecd98acf1a8b561d62f54013e4a9; transcript, line-subject)
+- `58336dd2` orbiflow: Build Orbiflow 5450653 with velocity-guided shock filter and 60 Hz paused seed (https://github.com/yaroslavvb/orbiflow/commit/58336dd269c4a4aba5c7f6fc492538ce783ad4a7; transcript, line)
+
+### 1636. 13:26 · prompt · `p-bbc4d28f-1217-1326`
+
+Session: Antigravity, “A lab page: 15 motion-blur methods on ∗642's Jets side by side, the box and the tent filter among them” (`bbc4d28f`, support): https://spacesheep.dev/sessions/antigravity/bbc4d28f-5d6a-45a5-93a7-ae67f4bc421c
+Summary: Build motion-blur methods side by side on ∗642's Jets; box or tent filter? (speed, new)
+
+> I'm looking at this animation https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2A642&p=k0-k1-k2&c=&print=jets&dir=orbit.6&play=1&paused=1, Can you implement some state-of-the-art techniques for motion blur on this animation example and let me compare them side by side? In particular, I'm curious about the difference between the box filter and tent.
+
+### 1637. 13:29 · prompt · `p-01a26d99-1217-1329`
+
+Session: Codex, “Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view” (`01a26d99`, core)
+Summary: Play on ∗642 still jumps now and then, and the count doesn't show it (eng, fix)
+
+> I'm looking at this [https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2A642&p=k0-k1-k2&c=&print=jets&marks=1&v=0\_-1.9966316666_0.563319113\_-0.4453469767&dir=orbit.6&play=1&paused=1](https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2A642\&p=k0-k1-k2\&c=\&print=jets\&marks=1\&v=0_-1.9966316666_0.563319113_-0.4453469767\&dir=orbit.6\&play=1\&paused=1) And occasionally, I still see jumps or jerks, which do not reflect in the count.
+
+Commits:
+- `476a51e7` orbiflow: Measure skipped Safari frame numbers locally and expose missed timing warnings (https://github.com/yaroslavvb/orbiflow/commit/476a51e7e62c89bac03d144e2b0e558d2198cb1b; commit-body, message)
+- `df694bd2` orbiflow: Draw paused Jets camera playback in the Mac Safari animation callback (https://github.com/yaroslavvb/orbiflow/commit/df694bd28583ca1e49004b14de24848259f5aa1f; commit-body, message)
+- `67a40a11` orbiflow: Build Orbiflow df694bd with Safari Play pacing and late-start warnings (https://github.com/yaroslavvb/orbiflow/commit/67a40a11b396c7b06db1bbbf023583b4cc219a48; commit-body, message)
+
+### 1638. 14:02 · voice note · `n-1217-140250`
+
+Summary: He can't tell the box filter from the tent filter in the motion-blur lab (speed, steer)
+
+> I just looked at the box filter versus tent filter, and I really couldn't tell a difference between them.
+
+### 1639. 14:05 · voice note · `n-1217-140505`
+
+Voice note: read back as partly built.
+Summary: o∞∞∞'s unfolding ends with holes to fill in; its later creases are blurred away (features, fix)
+
+> I just looked at the unfolding of O Infinity Infinity Infinity, and I think I had an earlier request to. When I do the unfolding at the very last, there's a bit which fills in the last few bits. Right now I still have some holes, so I should just jump and fill it in. And second, some of the creases are not visible, so the first couple are visible but then the rest are sort of blurred into nothing.
+
+Commits:
+- `3add729f` orbiflow: Fill remaining rim gaps at unf=1 for closed/cusped handle and book-fold hyperbolic unfoldings (https://github.com/yaroslavvb/orbiflow/commit/3add729f9c5c67f2eb3903d28bd0a23dd43f2819; commit-body, message)
+
+### 1640. 14:05 · voice note · `n-1217-140559`
+
+Voice note: read back as built.
+Summary: Costa's minimal surface stands under o∞∞∞ but shows no cone points; shouldn't it? (math, question)
+
+> the question "minimal surface"—um, it's showing up for Oh, infinity, infinity, infinity, but there's no cone points, so that's a little surprising. Shouldn't there be cone points? I think it's going into infinity.
+
+### 1641. 14:13 · voice note · `n-1217-141308`
+
+Voice note: read back as built.
+Summary: 23×'s unfolding ends in a smooth disc; every unfolding should end like that (features, new)
+
+> I'm looking at the unfolding of 23x, and it implements the infinity behavior correctly. It, uh, I get the smooth disk at the very end, so this should be the behavior of all unfolding.
+
+Commits:
+- `3add729f` orbiflow: Fill remaining rim gaps at unf=1 for closed/cusped handle and book-fold hyperbolic unfoldings (https://github.com/yaroslavvb/orbiflow/commit/3add729f9c5c67f2eb3903d28bd0a23dd43f2819; commit-body, message)
+
+### 1642. 14:28 · voice note · `n-1217-142839`
+
+Voice note: read back as built.
+Summary: When 236 unfolds, its pattern should be on the shape from the start, not appear later (features, fix)
+
+> Back. Feedback to OrbiFlow: I'm looking at 236, which has a nice unfolding animation, and right now the commas appear later. Can you transform— First of all, can you make nicer shapes for— Actually, can you— There's a smooth animation of the surface transforming, but can you also map the pattern so that when I'm unfolding things like 236, the pattern doesn't gradually appear? The pattern is there to start with, in the initial phase of unfolding, in the shape view.
+
+Commits:
+- `d054e464` orbiflow: Wrap live patterns onto flat spherical pillows from unf=0 through tiling (https://github.com/yaroslavvb/orbiflow/commit/d054e4641572fb1f9fdcc6cd20397eef047e38f3; commit-body, message)
+- `e3f7adf0` orbiflow: Check: pass sv=figure in legacy Figure-unfold checks for printed Euclidean pillows (https://github.com/yaroslavvb/orbiflow/commit/e3f7adf0fae9ff5056255d8d79664de4dfb9270b; commit-body, message)
+- `c2c29665` orbiflow: REQUESTS: Wave 15 (period Play pace & zoom decoupling, local mark scale, Clocks motion blur, printed pillow unfolding) (https://github.com/yaroslavvb/orbiflow/commit/c2c29665dbde6c79bd1fbccb9aae366b6be86275; commit-body, message)
+- `abfb63ce` orbiflow: Stamp built Orbiflow release artifacts (c2c29665) (https://github.com/yaroslavvb/orbiflow/commit/abfb63ced8f04b238211578a8b7321c22acce431; commit-body, message)
+
+### 1643. 15:28 · voice note · `n-1217-152836`
+
+Voice note: read back as built.
+Summary: Scrolling ∗642 on the M5 skips, and the skips are counted; reduce them (speed, fix)
+
+> I'm scrolling around on Star 642 on my M5, and I'm seeing some skips, which are annoying, but they're— they're being detected properly. So, yeah, I need to figure out a way to reduce the skips.
+
+Commits:
+- `a760883e` orbiflow: Eliminate M5 Max and priority frame skips across Jets seeding, shock/shutter rendering, ink batching, and surface readbacks (https://github.com/yaroslavvb/orbiflow/commit/a760883eae0f7a4f65c2dd9236e4b8b8b4f02604; commit-body, message)
+- `19204319` orbiflow: Stamp built Orbiflow release artifacts (a760883e) (https://github.com/yaroslavvb/orbiflow/commit/19204319a960715908e008614ee3a438b82144df; commit-body, message)
+
+### 1644. 15:29 · voice note · `n-1217-152915`
+
+Voice note: read back as partly built.
+Summary: Scrolling changes the Jets' intensity; fully zoomed, sharpen edges with the velocity field (speed, fix)
+
+> In the backdrop, the audio flow—when I scroll, I see it changing intensity. It may have to do something with my approximation method, so this should be improved. And also, when I'm fully zoomed in, the edges are not sharp. Can't I use the velocity field to get a sharper version of turbulence? When I zoom in, along the lines of what antigravity did earlier.
+
+Commits:
+- `a1d8a3c3` orbiflow: Sharpen paused zoomed Jets edges across z=4..32 and stabilize shock under scroll (https://github.com/yaroslavvb/orbiflow/commit/a1d8a3c3b90fe1c38ca37bbe2bfe8b36d23b7ac8; commit-body, message)
+
+### 1645. 16:10 · prompt · `p-da233710-1217-1610`
+
+Session: Antigravity, “Antigravity on the mini: a /swarm on the simpler requests, then a /goal to close every request on the board” (`da233710`, core): https://spacesheep.dev/sessions/antigravity/da233710-9cd2-44c1-8654-5bf60c3b4a26
+Summary: Look at the request board again and go on fulfilling requests (eng, steer)
+
+> Look at the request hub again, and continue fulfilling requests.
+
+Commits:
+- `db08c367` orbiflow: Unfold hyperbolic Paisley: fit fallback commas inside each fundamental domain (https://github.com/yaroslavvb/orbiflow/commit/db08c3670ef1fcbfd01635cc1e88701a4db79acd; transcript, line)
+- `02f28b92` orbiflow: Pan Poincaré and Klein discs relative to pointer on two-finger trackpad scroll (https://github.com/yaroslavvb/orbiflow/commit/02f28b92a41c632c35e4aa782a1bde81dd430390; transcript, line)
+- `5806796f` orbiflow: Fill Draw Riemann sphere pole continuum for wallpaper orbifolds (https://github.com/yaroslavvb/orbiflow/commit/5806796f5acf9764d8d17d7ddb775ca3a69b40c9; transcript, line)
+- `c49efa05` orbiflow: Render Riemann pole and Poincaré/Klein disc rims in live linear light (https://github.com/yaroslavvb/orbiflow/commit/c49efa05d7e4f134c2cb13f4b9691257f8f6ff68; transcript, line)
+- `7ade8ac4` orbiflow: REQUESTS: Wave 14 (2225 Paisley unfolding, Poincaré/Klein wheel pan, Draw/Jets Riemann poles, disc infinity rim) (https://github.com/yaroslavvb/orbiflow/commit/7ade8ac4fb96e7b955cba11769d8b492a6d0d9be; transcript, line)
+- `52f00f4f` orbiflow: Stamp built Orbiflow release artifacts (7ade8ac4) (https://github.com/yaroslavvb/orbiflow/commit/52f00f4fb7a461c4eaf38cf46a9299518ed812bd; transcript, line)
+- `baa604e8` orbiflow: Integrate Clocks phase sweep into linear-light motion blur across all charts (https://github.com/yaroslavvb/orbiflow/commit/baa604e8eb0bcb5ff079bead8f6a80d6f8995794; transcript, line)
+- `058e344d` orbiflow: Scale generator marks proportionally with local pattern scale (https://github.com/yaroslavvb/orbiflow/commit/058e344d9244d142fc7eedb016a39ff9ed70160f; transcript, line)
+- `2ebfc9f4` orbiflow: Normalize Play generator period speed, decouple from zoom, add Slide & 1/3 pace (https://github.com/yaroslavvb/orbiflow/commit/2ebfc9f4aadf67393f40d8c441ac748f773a0d84; transcript, line)
+- `d054e464` orbiflow: Wrap live patterns onto flat spherical pillows from unf=0 through tiling (https://github.com/yaroslavvb/orbiflow/commit/d054e4641572fb1f9fdcc6cd20397eef047e38f3; transcript, line)
+- `e3f7adf0` orbiflow: Check: pass sv=figure in legacy Figure-unfold checks for printed Euclidean pillows (https://github.com/yaroslavvb/orbiflow/commit/e3f7adf0fae9ff5056255d8d79664de4dfb9270b; transcript, line-subject)
+- `c2c29665` orbiflow: REQUESTS: Wave 15 (period Play pace & zoom decoupling, local mark scale, Clocks motion blur, printed pillow unfolding) (https://github.com/yaroslavvb/orbiflow/commit/c2c29665dbde6c79bd1fbccb9aae366b6be86275; transcript, line)
+- `abfb63ce` orbiflow: Stamp built Orbiflow release artifacts (c2c29665) (https://github.com/yaroslavvb/orbiflow/commit/abfb63ced8f04b238211578a8b7321c22acce431; transcript, line)
+- `9dafab72` orbiflow: Use dyadic z-shell spatial hash and node-count pruning in hyperbolic clockCopies (https://github.com/yaroslavvb/orbiflow/commit/9dafab72ebd259bbb8c468f7fd5ddd09e2622a6b; transcript, line)
+- `ed3b80fc` orbiflow: Unify pointer-anchored release inertia for wheel, touch, pen, and mouse (https://github.com/yaroslavvb/orbiflow/commit/ed3b80fcc929011ce0c4ed6de5945ebf70b271bb; transcript, line)
+- `369d4b51` orbiflow: Detect external machine load via scheduler/timer lag and skip from optimization hotspots (https://github.com/yaroslavvb/orbiflow/commit/369d4b51542d60e77088c5bbc0d6b83d3a6c1104; transcript, line)
+- `39495493` orbiflow: Fix conformal ring wrap period for Time+Color friezes (https://github.com/yaroslavvb/orbiflow/commit/39495493eef79c9741e8d3cfebe0e0f50c940ff5; transcript, line)
+- `c8c54740` orbiflow: Use trapezoidal interval speed in spaced 2d-blur Clocks pop guard (https://github.com/yaroslavvb/orbiflow/commit/c8c547407d66f062673ec8bc9511f405e5a5967c; transcript, line)
+- `ece94ca7` orbiflow: Record Wave 16 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/ece94ca7206384d57ebcae51e34c103d375b6406; transcript, line)
+- `0b2f3190` orbiflow: Stamp built Orbiflow release artifacts (ece94ca7) (https://github.com/yaroslavvb/orbiflow/commit/0b2f319084d4ec9f15f68c673624b624de694322; transcript, line)
+- `5c112305` orbiflow: Keep pointer release inertia onPan action source as 'drag' (https://github.com/yaroslavvb/orbiflow/commit/5c11230537e8821476650a1765b8906b1af4ee99; transcript, line)
+- `fd05a905` orbiflow: Stamp built Orbiflow release artifacts (5c112305) (https://github.com/yaroslavvb/orbiflow/commit/fd05a9059d2f78a44cf8aee688f67c34bc1c109d; transcript, line)
+- `c4b04810` orbiflow: Keep centered hypZoom grid crisp and black under sustained scrolling (https://github.com/yaroslavvb/orbiflow/commit/c4b04810d6453d2a8d9677427c7fcf56a5171e82; transcript, line)
+- `3add729f` orbiflow: Fill remaining rim gaps at unf=1 for closed/cusped handle and book-fold hyperbolic unfoldings (https://github.com/yaroslavvb/orbiflow/commit/3add729f9c5c67f2eb3903d28bd0a23dd43f2819; transcript, line)
+- `b5d78b18` orbiflow: Blur generator marks with shutter exposure across sphere and 2D/GL charts (https://github.com/yaroslavvb/orbiflow/commit/b5d78b18d1686a275d2d64a0a897e4754732c76b; transcript, line)
+- `c40a3366` orbiflow: Preserve transparent marks alpha in FLOW_ECHART_FS and guard ringBadges/bigCones on #c2 (https://github.com/yaroslavvb/orbiflow/commit/c40a3366ca9f9a61c0c31317bc12bf262202585d; transcript, line)
+- `6882884e` orbiflow: Pause Jets rim star brightness flicker meter and composited backbuffer probe (https://github.com/yaroslavvb/orbiflow/commit/6882884e8247e9bac2b460d3d27a4a3a12ff9391; transcript, line)
+- `dd9b7248` orbiflow: Record Wave 17 entries in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/dd9b72484e96061b4c430139697982d9934ad00f; transcript, line)
+- `2f56ce22` orbiflow: Stamp built Orbiflow release artifacts (dd9b7248) (https://github.com/yaroslavvb/orbiflow/commit/2f56ce221ce9fb2089a66cbe05e88437dfca99ce; transcript, line)
+- `dc70e019` orbiflow: fidelity: measure zoomed Jets picture cadence and repeated-frame drops (https://github.com/yaroslavvb/orbiflow/commit/dc70e0196b83e64412fc332f4ff977273f01bc00; transcript, line)
+- `c63a4751` orbiflow: Smooth two-finger pair sync, burst cadence, 2->1 release, and off-center zoom shutter (https://github.com/yaroslavvb/orbiflow/commit/c63a4751910ab50ac8935268abc010125fae5bae; transcript, line)
+- `6f05a79f` orbiflow: Normalize spherical Jets pace to screen chart area (x projdisc & peers) (https://github.com/yaroslavvb/orbiflow/commit/6f05a79f01a8d8799ebcd198a0df06c5eb754ef9; transcript, line)
+- `12cad9a4` orbiflow: clocks: stay on WebGL2 for spherical sharp motion and cut shutter GPU cost (*432, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/12cad9a4f7a3c31f851d2c9eb095c8379f97f6de; transcript, line)
+- `78dec3e6` orbiflow: Substep staggered semilag sphere parent advection above 1/12 after pace scaling (https://github.com/yaroslavvb/orbiflow/commit/78dec3e6077c6d727f06afa5875a01492ef9ee55; transcript, line)
+- `885f397b` orbiflow: Record Wave 18 builds in REQUESTS.md (n-1214-222628, n-1211-203052, n-1214-143546, n-1213-144541) (https://github.com/yaroslavvb/orbiflow/commit/885f397b924616db00c751d0f4105c0d5735f0c3; transcript, line)
+- `e344fa9b` orbiflow: Stamp built Orbiflow release artifacts (885f397b) (https://github.com/yaroslavvb/orbiflow/commit/e344fa9b8e80708e18273c24b468e08aa82c24aa; transcript, line)
+- `ab53ff56` orbiflow: Eliminate paused Jets rim star brightness flicker via anti-aliased prefilter and 2-level tablet bloom (https://github.com/yaroslavvb/orbiflow/commit/ab53ff565a2eba160a96f5146529368717d3d1c7; transcript, line)
+- `24766cd8` orbiflow: Expand Cut-to-Surface Unfold and peer regression coverage for 2222222222222 (https://github.com/yaroslavvb/orbiflow/commit/24766cd8feaff74300d70e61246f16deb75c0108; transcript, line)
+- `7b0b67bd` orbiflow: Reduce Time+Color Jets CPU/GPU stalls and skips (https://github.com/yaroslavvb/orbiflow/commit/7b0b67bd8e4644bc76979dc7c8583225ea38410a; transcript, line)
+- `c2a0e422` orbiflow: Restore 60 Hz zoomed-Jets update cadence across S/H/E surfaces (https://github.com/yaroslavvb/orbiflow/commit/c2a0e422c97117b626c7665f34892e60e98ea318; transcript, line)
+- `c5310ad4` orbiflow: Raise 3333 UHP tablet_high scroll pass bound to 26 for 2-level bloom + 60 Hz zoom child (https://github.com/yaroslavvb/orbiflow/commit/c5310ad4472e2e5e804edf384159abc79ff4e2ed; transcript, command)
+- `298868fe` orbiflow: Record Wave 19 builds in REQUESTS.md (n-1217-120125, n-1211-203052, n-1213-082653, n-1214-090952) (https://github.com/yaroslavvb/orbiflow/commit/298868fe504d5a158616b51fe3f3af5ff018ef3b; transcript, line)
+- `82fcbf50` orbiflow: Stamp built Orbiflow release artifacts (298868fe) (https://github.com/yaroslavvb/orbiflow/commit/82fcbf50daa527c9f8fb38ce8d18de70c9b9caa8; transcript, line)
+- `a1d8a3c3` orbiflow: Sharpen paused zoomed Jets edges across z=4..32 and stabilize shock under scroll (https://github.com/yaroslavvb/orbiflow/commit/a1d8a3c3b90fe1c38ca37bbe2bfe8b36d23b7ac8; transcript, line)
+- `f60b7251` orbiflow: Restore iPad hyperbolic Jets sharpness and dark-edge relief on pure-black ground (https://github.com/yaroslavvb/orbiflow/commit/f60b725152887ef2ddcc337d22faee088970d2dd; transcript, line)
+- `4d5e27bc` orbiflow: Sharpen spherical Jets across globe and charts to match *642 crispness (https://github.com/yaroslavvb/orbiflow/commit/4d5e27bc586839b05ad23930ffb074a5c53341ab; transcript, line)
+- `6e90a02d` orbiflow: Port conformal-ring spin skips & ghosting fix onto main (Wave 20 Track 3) (https://github.com/yaroslavvb/orbiflow/commit/6e90a02dbfededd76f075193f4d3c5feb60d1120; transcript, line)
+- `afdca4c6` orbiflow: Keep spherical child composite and <=512 unsharp mask matched with parent cubemap (https://github.com/yaroslavvb/orbiflow/commit/afdca4c6ccafd1a24676b37a61d2c80318c8df94; transcript, command)
+- `20799767` orbiflow: Record Wave 20 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/20799767e6d9a3c5e4778ce858c2c511073e91c9; transcript, line)
+- `a061ce4e` orbiflow: Stamp built Orbiflow release artifacts (20799767) (https://github.com/yaroslavvb/orbiflow/commit/a061ce4e7a9e2662756dfe8933112291a668c240; transcript, line)
+- `2baf6d79` orbiflow: Fix sec:40dada8fb2d8 discMetrics centering and waves readiness, plus sphere-gl test loop counts (https://github.com/yaroslavvb/orbiflow/commit/2baf6d79720dd1ce5cbdc91e0e28c993998ad406; transcript, line)
+- `23799b39` orbiflow: Smooth bursty macOS Safari wheel pan, zoom, and rotation dispatches (https://github.com/yaroslavvb/orbiflow/commit/23799b3991f5c8bcbff19e2ed07ae50eb3698b7b; transcript, line)
+- `5dcb315f` orbiflow: Reduce iPad *642 narrow-jet substep and shutter pass overhead (https://github.com/yaroslavvb/orbiflow/commit/5dcb315fb6bc011068d63cf683ea82fc08866f96; transcript, line)
+- `612ee79a` orbiflow: Record Wave 21 fixes and verification in REQUESTS.md (https://github.com/yaroslavvb/orbiflow/commit/612ee79a3f052e2a9fa19364a5b0db50bef2e2d6; transcript, line)
+- `00c47df2` orbiflow: Stamp built Orbiflow release artifacts (612ee79a) (https://github.com/yaroslavvb/orbiflow/commit/00c47df2ea32e3ceb3529b792b0fbb67fe4ce118; transcript, line)
+
+### 1646. 16:19 · voice note · `n-1217-161937`
+
+Voice note: read back as not built.
+Summary: Full screen on the phone, stand the band chart upright, its endless sides along the edges (look, new)
+
+> Okay, I'm back for audio flow. I think maybe in a full-screen mode on the phone, the band visualization should be rotated 90 degrees, so the infinite strips should be on the long sides and everything else toward the middle.
+
+### 1647. 16:34 · voice note · `n-1217-163411`
+
+Voice note: read back as built.
+Summary: Perhaps drop the half-plane and keep the band view, which is nicer (look, steer)
+
+> I think maybe I don't need the half-plane, just keep the band view; it's nicer.
+
+Commits:
+- `63145379` orbiflow: The half-plane leaves the list of views and the step to the next view; a link still opens it (https://github.com/yaroslavvb/orbiflow/commit/63145379c49e0b91c7c4cc4c578348f9f6dfd5cf; commit-body, message)
+- `27921f1f` orbiflow: Build Orbiflow 6314537 with no way home stopping Play and the half-plane off the list of views (https://github.com/yaroslavvb/orbiflow/commit/27921f1f4608c8c89183de5930cb283b7b497d93; commit-body, message)
+
+### 1648. 21:54 · prompt · `p-9db70e38-1217-2154`
+
+Session: Antigravity, “Antigravity on the mini: a shock filter that keeps paused, zoomed Jets sharp; then a /goal to get rid of frame skips, the M5 first” (`9db70e38`, core): https://spacesheep.dev/sessions/antigravity/9db70e38-422a-41e5-a662-cc2450847908
+Summary: A goal: get rid of frame skips, from his notes and the telemetry, the M5 first (speed, steer)
+
+> /goal Get rid of frame skips. Look at the voice notes/requests and latest telemetry: identify problems with skipping and continue iterating until those are gone. Especially focusing on the M5
+
+Commits:
+- `a760883e` orbiflow: Eliminate M5 Max and priority frame skips across Jets seeding, shock/shutter rendering, ink batching, and surface readbacks (https://github.com/yaroslavvb/orbiflow/commit/a760883eae0f7a4f65c2dd9236e4b8b8b4f02604; transcript, line-subject)
+- `19204319` orbiflow: Stamp built Orbiflow release artifacts (a760883e) (https://github.com/yaroslavvb/orbiflow/commit/19204319a960715908e008614ee3a438b82144df; transcript, line)
 
