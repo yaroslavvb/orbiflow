@@ -22230,7 +22230,7 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 - 9. A chip is a mark and a name. "Auto" and "Origin" are gone, not explained.
 - 11. **Not tried:** his Pixel 10, his iPads, Safari, his Mac's Chrome.
 
-**The whole suite, for the six entries of this batch** (the mini, Thu 17 Dec, Chrome for Testing 158). The units: 4,891, of which 26 fail, the same 26 that a clean copy of `origin/main` `67a40a11` fails. The browser suite, 309 sections and 3,484 checks: with each failing section run again alone, 114 checks failed, and the clean copy of main fails 96 of them too. Of the other 18, 13 were the line in `choose` of the entry "After Cut nothing stays chosen", which is out again; 2 were an older check of the Time + Color card that read the letters `a` and `c` where the card now says a generator's name, and reads the name now; 3 are measures of the Jets that pass when run again. The 21 sections concerned were run again on the mended tree: no check fails there that main's tree passes. Main's own failures are not this batch's to mend, and are told in the Hub.
+**The whole suite, for the six entries of this batch** (the mini, Thu 17 Dec, Chrome for Testing 158). The units: 4,891, of which 26 fail, the same 26 that a clean copy of `origin/main` `67a40a11` fails. The browser suite, 309 sections and 3,484 checks: with each failing section run again alone, 114 checks failed, and the clean copy of main fails 96 of them too. Of the other 18, 13 were the line in `choose` of the entry "After Cut nothing stays chosen", which is out again; 2 were an older check of the Time + Color card that read the letters `a` and `c` where the card now says a generator's name, and reads the name now; 3 are measures of the Jets that pass when run again. The 21 sections concerned were run again on the mended tree: no check fails there that main's tree passes. And once more on the release build `7b038e0` itself: 425 checks, 7 failing outside the baseline when run again alone, each of them one the clean copy of main fails too; none was accepted into the baseline. The build's contact sheet: 80 stills at his five screens in both themes, no page off the side (four looked at; Chromium at his sizes, not his devices). Main's own failures are not this batch's to mend, and are told in the Hub.
 
 **His to say.** Where the cut row has no name to reuse, the choice is an agent's: the words for a generator of no feature (`Slide 1`, `Glide 2`, `Rotoreflection`), `∗` and `∗′` for the mirrors of a surface with one corner, the prime for a second side between the same corners, and a handle's waist `o` in the colour of its first port.
 
@@ -22387,7 +22387,7 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 
 > in the Time and Color menu: when I click "Clear," it should also untick the "Any permutation" box to give me the default cycle selector.
 
-(Wed 16 Dec, 14:23, n-1216-142339.)
+(Wed 16 Dec, 14:23, n-1216-142339: the second half of the note. Its first half, Play along a mirror that leaves the mirror with time, is not this entry's: the entry of Thu 17 Dec, n-1217-120755-1, "Mirror Play drifts off Mirror A on ∗642", is about that drift (`a25ffa1b`).)
 
 > the dollar cost in the OrbiFlo[w] bar, like the $2, should be less prominent. Maybe make it slightly different color and slightly less apparent. Maybe reduce the brightness a bit.
 
