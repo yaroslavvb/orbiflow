@@ -730,12 +730,93 @@ export function attachPatternGestures(
   const MOUSE_PAN_TAU = 52, MOUSE_PAN_EPS = 1e-5;
   const MOUSE_TURN_TAU = 52, MOUSE_TURN_EPS = 1e-4;
   const WHEEL_STEPPED_MIN_MS = 22, WHEEL_STEPPED_GAP_MS = 250;
-  let lastWheel = -1e9, rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, frameMs = 8.3333, frameN = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
-  let zRem = 0, zLead = 0, zm0 = 0, zm1 = 0, zm2 = 0, zPrev = 0, zooming = false, zAnchor = null, zoomWall = 0;
+  let lastWheel = -1e9, rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, frameMs = 8.3333, frameN = 0, lastGoodDt = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
+  let wPxPerUnit = 0, wPrevPx = 0;
+  let zRem = 0, zLead = 0, zm0 = 0, zm1 = 0, zm2 = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
   let tm0 = 0, tm1 = 0, tm2 = 0, tPrev = 0, turning = false, tAnchor = null;
+  const createBurstBuffer = (minStallMs = 36) => {
+    const pend = { b0: 0, b1: 0, r0: 0, r1: 0, count: 0, minT: Infinity, maxT: -Infinity, has: false };
+    const carry = { b0: 0, b1: 0, r0: 0, r1: 0, left: 0 };
+    let evAt = -1e9, recvAt = -1e9, burstGap = 0, idleFrames = 0;
+    const reset = () => {
+      pend.b0 = pend.b1 = pend.r0 = pend.r1 = 0;
+      pend.count = 0; pend.minT = Infinity; pend.maxT = -Infinity; pend.has = false;
+      carry.b0 = carry.b1 = carry.r0 = carry.r1 = 0; carry.left = 0;
+      burstGap = 0; idleFrames = 0;
+    };
+    const hardReset = () => { reset(); evAt = -1e9; recvAt = -1e9; };
+    const push = (b0, b1, r0, r1, evT, recvT) => {
+      const evGap = (evAt > -1e8 && evT >= evAt) ? evT - evAt : 0;
+      const recvGap = (recvAt > -1e8 && recvT >= recvAt) ? recvT - recvAt : 0;
+      if (evAt <= -1e8 || evGap >= 120 || recvGap >= 120) {
+        burstGap = 0; idleFrames = 0;
+      } else {
+        const g = Math.max(evGap, recvGap);
+        if (g > 0) burstGap = Math.max(burstGap, g);
+      }
+      evAt = evT; recvAt = recvT;
+      pend.b0 += b0; pend.b1 += b1; pend.r0 += r0; pend.r1 += r1;
+      pend.count += 1;
+      if (evT < pend.minT) pend.minT = evT;
+      if (evT > pend.maxT) pend.maxT = evT;
+      pend.has = true;
+    };
+    const take = (nomDt) => {
+      const hasCarry = carry.left > 0 || Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1) > 1e-9;
+      if (!pend.has && !hasCarry) { idleFrames += 1; return null; }
+      if (!pend.has) {
+        const f = carry.left > 1 ? 1 / carry.left : 1;
+        const b0 = carry.b0 * f, b1 = carry.b1 * f, r0 = carry.r0 * f, r1 = carry.r1 * f;
+        carry.b0 -= b0; carry.b1 -= b1; carry.r0 -= r0; carry.r1 -= r1;
+        carry.left = carry.left > 1 ? carry.left - 1 : 0;
+        if (carry.left === 0) carry.b0 = carry.b1 = carry.r0 = carry.r1 = 0;
+        idleFrames = 0;
+        return { b0, b1, r0, r1 };
+      }
+      const batchSpan = pend.count > 1 ? Math.max(0, pend.maxT - pend.minT) : 0;
+      const idleGap = (idleFrames > 0 && idleFrames * nomDt < 120) ? idleFrames * nomDt : 0;
+      const stall = Math.max(burstGap, batchSpan, idleGap);
+      let b0, b1, r0, r1;
+      if (stall >= Math.max(minStallMs, 1.75 * nomDt) && stall < 120) {
+        const k = Math.min(5, Math.max(2, Math.round(stall / nomDt)));
+        const totB0 = carry.b0 + pend.b0, totB1 = carry.b1 + pend.b1;
+        const totR0 = carry.r0 + pend.r0, totR1 = carry.r1 + pend.r1;
+        b0 = totB0 / k; b1 = totB1 / k; r0 = totR0 / k; r1 = totR1 / k;
+        carry.b0 = totB0 - b0; carry.b1 = totB1 - b1;
+        carry.r0 = totR0 - r0; carry.r1 = totR1 - r1;
+        carry.left = k - 1;
+      } else {
+        // Normal cadence resumed: deliver new input immediately and bleed any prior burst carry smoothly to zero lag.
+        const bleed = !hasCarry ? 1
+          : (Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1) < 1e-6) ? 1
+          : (carry.b0 * pend.b0 + carry.b1 * pend.b1 + carry.r0 * pend.r0 + carry.r1 * pend.r1 < 0) ? 1
+          : 0.15;
+        const cb0 = carry.b0 * bleed, cb1 = carry.b1 * bleed, cr0 = carry.r0 * bleed, cr1 = carry.r1 * bleed;
+        carry.b0 -= cb0; carry.b1 -= cb1; carry.r0 -= cr0; carry.r1 -= cr1;
+        const leftMag = Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1);
+        carry.left = leftMag > 1e-6 ? Math.max(1, carry.left - 1) : 0;
+        if (carry.left === 0) carry.b0 = carry.b1 = carry.r0 = carry.r1 = 0;
+        b0 = pend.b0 + cb0; b1 = pend.b1 + cb1; r0 = pend.r0 + cr0; r1 = pend.r1 + cr1;
+      }
+      pend.b0 = pend.b1 = pend.r0 = pend.r1 = 0;
+      pend.count = 0; pend.minT = Infinity; pend.maxT = -Infinity; pend.has = false;
+      burstGap = 0; idleFrames = 0;
+      return { b0, b1, r0, r1 };
+    };
+    const drainAll = () => {
+      const out = { b0: carry.b0 + pend.b0, b1: carry.b1 + pend.b1, r0: carry.r0 + pend.r0, r1: carry.r1 + pend.r1 };
+      reset();
+      return out;
+    };
+    const active = () => pend.has || carry.left > 0 || Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1) > 1e-9;
+    return { push, take, drainAll, active, reset, hardReset };
+  };
+  const wBurst = createBurstBuffer(36), zBurst = createBurstBuffer(36), gTurnBurst = createBurstBuffer(28);
   const clearPan = () => {
     rem = [0, 0]; lead = [0, 0];
     wm0x = wm1x = wm2x = wm0y = wm1y = wm2y = 0;
+    wPrevPx = 0;
+    wBurst.reset();
     wAnchor = null;
   };
   const clearTurn = () => {
@@ -751,6 +832,7 @@ export function attachPatternGestures(
       frameN++;
     }
   };
+  const nominalFrameMs = (dt) => (frameN > 0 ? frameMs : (lastGoodDt > 0 ? lastGoodDt : (dt <= 35 ? dt : 16.6667)));
   // Held-finger/pen touch cadence smoother + screen-space point-under-pointer tracker (n-1214-152434):
   // spreads out-of-phase 60/120 Hz pointermove bursts across ~1 frame and smoothly advances the local screen point
   // through a 2-stage 24 ms filter before mapping `(old, next)` via `D.toPoint` + `coordAt` -> `onPan(from, to)`,
@@ -966,11 +1048,17 @@ export function attachPatternGestures(
   // Wheel easing can continue well after the capture timeout. The
   // changing zoom is still an effect of the original wheel samples.
   let zoomSource;
-  const queueZoom = (dLogZ, x, y, bridge = 0, source) => {
+  const queueZoom = (dLogZ, x, y, bridge = 0, source, when = NaN, recvNow = NaN) => {
     if (!Number.isFinite(dLogZ) || !dLogZ) return;
     if (!wheeling) clearSwipeTrack();
-    zm0 += dLogZ * bridge;
-    zRem += dLogZ * (1 - bridge);
+    if ((source === 'wheel' || source === 'gesture') && bridge < 1) {
+      const tW = Number.isFinite(when) ? when : performance.now();
+      const tR = Number.isFinite(recvNow) ? recvNow : performance.now();
+      zBurst.push(dLogZ * bridge, 0, dLogZ * (1 - bridge), 0, tW, tR);
+    } else {
+      zm0 += dLogZ * bridge;
+      zRem += dLogZ * (1 - bridge);
+    }
     zAnchor = [x, y];
     zoomSource = source;
     if (!zooming) { zooming = true; zPrev = 0; }
@@ -1026,7 +1114,7 @@ export function attachPatternGestures(
   };
   /** A swipe goes on by (dx, dy), as a wheel tells of it (css pixels; the picture goes the other way), at the time `when`. */
   let panSource = 'drag';
-  const swipe = (dx, dy, when, bridge = 0, source = 'drag', ax = NaN, ay = NaN) => {
+  const swipe = (dx, dy, when, bridge = 0, source = 'drag', ax = NaN, ay = NaN, recvNow = NaN) => {
     if (D.kind === 'B') return;
     if (D.lockY) { dy = 0; if (!dx) return; }
     const curChart = activeChart();
@@ -1060,7 +1148,7 @@ export function attachPatternGestures(
     if (wheelKind !== D.kind || wheelChart !== curChart) { clearPan(); wheelKind = D.kind; wheelChart = curChart; }
     if (Number.isFinite(ax) && Number.isFinite(ay)) wAnchor = [ax, ay];
     lastWheel = when;
-    let vx, vy;
+    let vx, vy, vCap = 0;
     if (D.kind === 'H') {
       const G = geom();
       wayGoes(dx, dy, when);
@@ -1071,8 +1159,7 @@ export function attachPatternGestures(
       } else {
         vx = (-2 * dx) / G.Rpx; vy = (2 * dy) / G.Rpx;
       }
-      const vd = Math.hypot(vx, vy);
-      if (vd > 12) { vx *= 12 / vd; vy *= 12 / vd; }
+      vCap = 12;
     } else if (D.kind === 'S') {
       const Gs = getSphereGeom();
       if (Gs.chartId === 2) {
@@ -1080,21 +1167,18 @@ export function attachPatternGestures(
       } else {
         const sc = Gs.originScale || getRpx();
         vx = -dx / sc; vy = dy / sc;
-        const vd = Math.hypot(vx, vy);
-        if (vd > 6) { vx *= 6 / vd; vy *= 6 / vd; }
+        vCap = 6;
       }
     } else {
       const Ge = getEuclidGeom();
       if (Ge.chartId === 1) {
         const sc = Ge.originScale || D.scaleE;
         vx = -dx / sc; vy = dy / sc;
-        const vd = Math.hypot(vx, vy);
-        if (vd > 12) { vx *= 12 / vd; vy *= 12 / vd; }
+        vCap = 12;
       } else if (Ge.chartId === 2) {
         const sc = Ge.originScale || getRpx();
         vx = -dx / sc; vy = dy / sc;
-        const vd = Math.hypot(vx, vy);
-        if (vd > 6) { vx *= 6 / vd; vy *= 6 / vd; }
+        vCap = 6;
       } else if (Ge.chartId === 3) {
         const sc = Ge.ringMid || 0.54 * getRpx();
         vx = -dx / sc; vy = 0;
@@ -1102,8 +1186,16 @@ export function attachPatternGestures(
         vx = -dx / D.scaleE; vy = dy / D.scaleE;
       }
     }
-    wm0x += vx * bridge; wm0y += vy * bridge;
-    rem[0] += vx * (1 - bridge); rem[1] += vy * (1 - bridge);
+    const pxMag = Math.hypot(dx, dy), vMag = Math.hypot(vx, vy);
+    if (vMag > 1e-12 && pxMag > 0) wPxPerUnit = pxMag / vMag;
+    if (vCap > 0 && vMag > vCap) { vx *= vCap / vMag; vy *= vCap / vMag; }
+    if (source === 'wheel' && lastWheelKind !== 'mouse') {
+      const tR = Number.isFinite(recvNow) ? recvNow : performance.now();
+      wBurst.push(vx * bridge, vy * bridge, vx * (1 - bridge), vy * (1 - bridge), when, tR);
+    } else {
+      wm0x += vx * bridge; wm0y += vy * bridge;
+      rem[0] += vx * (1 - bridge); rem[1] += vy * (1 - bridge);
+    }
     if (!wheeling) { wheeling = true; wPrev = 0; onMotion(); }
   };
   /** A wheel event over the disc: true if it was taken (the page then scrolls nothing). */
@@ -1115,7 +1207,8 @@ export function attachPatternGestures(
   D.wheel = (ev) => {
     const r = wheeling || zooming || turning ? getWheelRect() : getRect();
     // (a mouse's wheel, or two fingers on a trackpad: every event is read, so that a swipe is one stream)
-    const tWheel = Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now();
+    const tRecv = performance.now();
+    const tWheel = Number.isFinite(ev.timeStamp) ? ev.timeStamp : tRecv;
     const pinch = wheelIsPinch(ev);
     // Keep browser trackpad pinches (ctrlKey + 120-notch wheelDeltaY) from poisoning wheelOf into 'mouse'.
     lastWheelKind = pinch ? 'pad' : wheelOf.kind(ev, tWheel);
@@ -1168,9 +1261,9 @@ export function attachPatternGestures(
       const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 120 : 1;
       const d = Math.max(-240, Math.min(240, (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) * unit));
       if (!d) return true;
-      gest.x = x; gest.y = y; gest.turn += d * SHIFT_TURN;
+      gest.x = x; gest.y = y; gTurnBurst.push(0, 0, d * SHIFT_TURN, 0, tWheel, tRecv);
       clearTimeout(shiftRest);
-      shiftRest = setTimeout(() => { if ((gest.made || gest.turn) && !gest.over) { gest.over = true; onMotion(); } }, SHIFT_REST);
+      shiftRest = setTimeout(() => { if ((gest.made || gest.turn || gTurnBurst.active()) && !gest.over) { gest.over = true; onMotion(); } }, SHIFT_REST);
       onMotion();
       return true;
     }
@@ -1205,7 +1298,7 @@ export function attachPatternGestures(
         if (wheeling) { wheeling = false; clearPan(); wPrev = 0; clearSwipeTrack(); }
       }
       run = null;
-      queueZoom(dLogZ, ax, ay, (smoothMouse || ctrlMouse) ? 1 : steppedShare(tWheel, does), 'wheel');
+      queueZoom(dLogZ, ax, ay, (smoothMouse || ctrlMouse) ? 1 : steppedShare(tWheel, does), 'wheel', tWheel, tRecv);
       return true;
     }
     const at = D.toPoint(x, y);
@@ -1228,10 +1321,10 @@ export function attachPatternGestures(
       const Ge = getEuclidGeom();
       const rx = x - getCx(), ry = y - getCy(), rMin = 0.25 * (Ge.Rpx || getRpx()), r2 = Math.max(rx * rx + ry * ry, rMin * rMin);
       const w = (ry * dx - rx * dy) / r2;                                  // (the fingers go by (-dx, -dy))
-      swipe(-w * (Ge.ringMid || 0.54 * getRpx()), 0, tWheel, panBridge, 'wheel');
+      swipe(-w * (Ge.ringMid || 0.54 * getRpx()), 0, tWheel, panBridge, 'wheel', NaN, NaN, tRecv);
       return true;
     }
-    swipe(dx, dy, tWheel, panBridge, 'wheel', x, y);
+    swipe(dx, dy, tWheel, panBridge, 'wheel', x, y, tRecv);
     return true;
   };
   // Two fingers on a Mac's trackpad (his note, Fri 4 Dec 2026, in Safari: "The two-finger thing on my macOS still
@@ -1263,12 +1356,16 @@ export function attachPatternGestures(
     x: 0, y: 0, ax: 0, ay: 0, hasPos: false,
     made: false, over: false,
   };
+  let gTurnPrev = 0;
   const gReset = () => {
     gest.runs = 0; gest.rot = 0; gest.scale = 1; gest.rotAcc = 0; gest.zoomAcc = 0;
     gest.rotTrail.length = 0; gest.zoomTrail.length = 0;
     gest.seamZm = false; gest.seamRo = false; gest.hasPos = false;
+    gTurnBurst.reset(); gTurnPrev = 0;
   };
   const gForget = () => {
+    const remTurn = gTurnBurst.drainAll().r0;
+    if (remTurn) gest.turn += remTurn;
     gReset();
     if ((gest.made || gest.turn) && !gest.over) { gest.over = true; onMotion(); }
   };
@@ -1288,6 +1385,8 @@ export function attachPatternGestures(
       if (pts.size) return true;
       gest.runs = Math.max(0, gest.runs - 1);
       if (gest.runs > 0) { gest.seamZm = true; gest.seamRo = true; return true; }
+      const remTurn = gTurnBurst.drainAll().r0;
+      if (remTurn) gest.turn += remTurn;
       flushGestureTurn();
       const canSpin = D.kind !== 'B' && !D.lockY;
       const canZoom = D.kind !== 'B';
@@ -1305,7 +1404,7 @@ export function attachPatternGestures(
       gReset();
       if (w || z) {
         // Hand off smoothly to iPad-matched spin/zoom inertia (n-1214-141808); clear smoother buffer on zoom handoff.
-        if (z) { zRem = zLead = zm0 = zm1 = zm2 = 0; zooming = false; zPrev = 0; zAnchor = null; }
+        if (z) { zRem = zLead = zm0 = zm1 = zm2 = 0; zooming = false; zPrev = 0; zPrevLog = 0; zBurst.reset(); zAnchor = null; }
         if (w) clearTurn();
         gest.made = false; gest.over = false;
         run = {
@@ -1368,25 +1467,34 @@ export function attachPatternGestures(
       gest.zoomAcc += dZm;
       gest.zoomTrail.push({ x: gest.zoomAcc * GEST_R, y: 0, t, s });
       while (gest.zoomTrail.length > 2 && t - gest.zoomTrail[0].t > 140) gest.zoomTrail.shift();
-      run = null; queueZoom(dZm, ax, ay); any = true;
+      run = null; queueZoom(dZm, ax, ay, 0, 'gesture', s, t); any = true;
     }
     if (dRo) {
       gest.rotAcc += dRo * DEG;
       gest.rotTrail.push({ x: gest.rotAcc * GEST_R, y: 0, t, s });
       while (gest.rotTrail.length > 2 && t - gest.rotTrail[0].t > 140) gest.rotTrail.shift();
-      gest.turn -= dRo * DEG; gest.x = x; gest.y = y; any = true;
+      gTurnBurst.push(0, 0, -dRo * DEG, 0, s, t); gest.x = x; gest.y = y; any = true;
     }
     if (any) onMotion();
     return true;
   };
   /** The turn two fingers on a trackpad have made since the page was last told, made as one. True if anything was made. */
-  const stepGesture = () => {
+  const stepGesture = (now = performance.now(), dtOverrideMs = NaN) => {
+    const dt = stepDt(now, gTurnPrev, dtOverrideMs);
+    gTurnPrev = now;
+    const fed = gTurnBurst.take(nominalFrameMs(dt));
+    if (fed) gest.turn += fed.r0;
     const any = flushGestureTurn();
-    if (gest.over) { gest.over = false; if (gest.made) { gest.made = false; onPanEnd(); } }
+    if (!gTurnBurst.active()) gTurnPrev = 0;
+    if (gest.over && !gTurnBurst.active()) { gest.over = false; if (gest.made) { gest.made = false; onPanEnd(); } }
     return any;
   };
   const stepDt = (now, prev, dtOverrideMs) => {
-    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) return Math.min(50, Math.max(2, dtOverrideMs));
+    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) {
+      const clamped = Math.min(50, Math.max(2, dtOverrideMs));
+      if (clamped >= 3 && clamped <= 35) lastGoodDt = clamped;
+      return clamped;
+    }
     if (prev) { const raw = now - prev; sampleFrameMs(raw); return raw > 0 ? Math.min(40, Math.max(2, raw)) : frameMs; }
     return frameMs;
   };
@@ -1813,7 +1921,7 @@ export function attachPatternGestures(
     for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), true, true);
   };
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
-  D.moving = () => wheeling || zooming || turning || !!pend || !!run || !!(twin && (twin.dirty || twin.mask)) || twinPend.has || twinCarry.left > 0 || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
+  D.moving = () => wheeling || zooming || turning || !!pend || !!run || !!(twin && (twin.dirty || twin.mask)) || twinPend.has || twinCarry.left > 0 || !!gest.turn || gest.over || gTurnBurst.active() || wBurst.active() || zBurst.active() || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || gest.runs > 0;
   /**
@@ -1839,7 +1947,7 @@ export function attachPatternGestures(
   // Wheel events can already contain OS inertia. Only the end of input to
   // our filter is observable. Never interpret that as a finger lifting.
   D.panPhase = () => {
-    if (zooming || turning || gest.turn || pts.size > 2) return null;
+    if (zooming || turning || gest.turn || gTurnBurst.active() || pts.size > 2) return null;
     if (pts.size) {
       const p = pts.values().next().value;
       if (p.painting) return null;
@@ -1866,14 +1974,13 @@ export function attachPatternGestures(
     if (!zooming) return false;
     const dt = stepDt(now, zPrev, dtOverrideMs);
     zPrev = now;
+    const fed = zBurst.take(nominalFrameMs(dt));
+    if (fed) { zm0 += fed.b0; zRem += fed.r0; }
     let step = 0;
-    let moreCrisp = Math.abs(zRem) >= ZOOM_EPS || Math.abs(zLead) >= ZOOM_EPS;
     if (zRem || zLead) {
       const a = 1 - Math.exp(-dt / ZOOM_TAU);
       const m = zRem * a; zRem -= m; zLead += m;
       const s = zLead * a; zLead -= s; step += s;
-      moreCrisp = Math.abs(zRem) >= ZOOM_EPS || Math.abs(zLead) >= ZOOM_EPS;
-      if (!moreCrisp) { step += zRem + zLead; zRem = zLead = 0; }
     }
     let moreMouse = Math.abs(zm0) + Math.abs(zm1) + Math.abs(zm2) >= MOUSE_ZOOM_EPS;
     if (zm0 || zm1 || zm2) {
@@ -1884,7 +1991,18 @@ export function attachPatternGestures(
       moreMouse = Math.abs(zm0) + Math.abs(zm1) + Math.abs(zm2) >= MOUSE_ZOOM_EPS;
       if (!moreMouse) { step += zm0 + zm1 + zm2; zm0 = zm1 = zm2 = 0; }
     }
-    const more = moreCrisp || moreMouse;
+    if (!moreMouse && zPrevLog > 0) {
+      const cap = Math.max(0.025, zPrevLog * 2.0);
+      if (Math.abs(step) > cap) {
+        const keep = cap / Math.abs(step);
+        zLead += step * (1 - keep);
+        step *= keep;
+      }
+    }
+    let moreCrisp = Math.abs(zRem) >= ZOOM_EPS || Math.abs(zLead) >= ZOOM_EPS;
+    if (!moreCrisp && (zRem || zLead)) { step += zRem + zLead; zRem = zLead = 0; }
+    const more = moreCrisp || moreMouse || zBurst.active();
+    zPrevLog = Math.abs(step);
     if (step) {
       const ax = zAnchor ? zAnchor[0] : getCx();
       const ay = D.lockY ? getCy() : (zAnchor ? zAnchor[1] : getCy());
@@ -1896,15 +2014,17 @@ export function attachPatternGestures(
         // At a zoom ceiling or floor (e.g. z=8 on sphere/plane, z=32 on H, z=0.35 min), drop any remaining
         // queued zoom pushing into the same wall so zooming does not hold D.moving()/paneAnimating() true
         // across frames that draw nothing and freeze Clocks/Draw animation (n-1212-195919).
-        const rest = zRem + zLead + zm0 + zm1 + zm2;
+        const restZ = zBurst.active() ? zBurst.drainAll() : null;
+        const rest = zRem + zLead + zm0 + zm1 + zm2 + (restZ ? restZ.b0 + restZ.r0 : 0);
         if (step * rest >= 0) {
           zRem = zLead = zm0 = zm1 = zm2 = 0;
-          zooming = false; zPrev = 0; zAnchor = null; onPanEnd();
+          zooming = false; zPrev = 0; zPrevLog = 0; zAnchor = null; zBurst.reset(); onPanEnd();
           return false;
         }
+        if (restZ) zBurst.push(restZ.b0, 0, restZ.r0, 0, now, now);
       }
     }
-    if (!more) { zooming = false; zPrev = 0; zAnchor = null; onPanEnd(); }
+    if (!more) { zooming = false; zPrev = 0; zPrevLog = 0; zAnchor = null; zBurst.reset(); onPanEnd(); }
     return more;
   };
   /** One frame of discrete mouse Shift+wheel rotation played out via 3-stage C1 smoothing; true while more to come. */
@@ -1943,32 +2063,16 @@ export function attachPatternGestures(
     if (!wheeling) return false;
     const dt = stepDt(now, wPrev, dtOverrideMs);
     wPrev = now;
+    const fed = wBurst.take(nominalFrameMs(dt));
+    if (fed) { wm0x += fed.b0; wm0y += fed.b1; rem[0] += fed.r0; rem[1] += fed.r1; }
     if (D.lockY) { rem[1] = 0; lead[1] = 0; wm0y = wm1y = wm2y = 0; }
     let sx = 0, sy = 0;
     const eps = wheelKind === 'H' ? WHEEL_EPS : 2.5e-5;
-    let moreCrisp = Math.hypot(rem[0], rem[1]) >= eps || Math.hypot(lead[0], lead[1]) >= eps;
     if (rem[0] || rem[1] || lead[0] || lead[1]) {
       const a = 1 - Math.exp(-dt / WHEEL_TAU), mx = rem[0] * a, my = rem[1] * a;
       rem[0] -= mx; rem[1] -= my; lead[0] += mx; lead[1] += my;
       const stepX = lead[0] * a, stepY = lead[1] * a;
       lead[0] -= stepX; lead[1] -= stepY; sx += stepX; sy += stepY;
-      // A steady finger may deliver one sample on this tick and three
-      // on the next. Redistribute only travel already queued in lead.
-      // Debiting it here keeps both the endpoint and D.hand exact. Leave
-      // starts, catches and reversals alone.
-      if (pts.size === 1 && !twin && now - softMoveAt < 36) {
-        const change = Math.hypot(sx - softLastX, sy - softLastY);
-        const last = Math.hypot(softLastX, softLastY);
-        if (++softFrames > 8 && last > eps && change > 0 && change < 0.5 * last) {
-          const share = Math.min(0.55, 3 * (0.5 - change / last), 0.35 * Math.hypot(lead[0], lead[1]) / change);
-          const dx = share * (softLastX - sx), dy = share * (softLastY - sy);
-          sx += dx; sy += dy;
-          lead[0] -= dx; lead[1] -= dy;
-        }
-        softLastX = sx; softLastY = sy;
-      } else softLastX = softLastY = softFrames = 0;
-      moreCrisp = Math.hypot(rem[0], rem[1]) >= eps || Math.hypot(lead[0], lead[1]) >= eps;
-      if (!moreCrisp) { sx += rem[0] + lead[0]; sy += rem[1] + lead[1]; rem = [0, 0]; lead = [0, 0]; }
     }
     let moreMousePan = Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y) >= MOUSE_PAN_EPS;
     if (wm0x || wm0y || wm1x || wm1y || wm2x || wm2y) {
@@ -1979,7 +2083,21 @@ export function attachPatternGestures(
       moreMousePan = Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y) >= MOUSE_PAN_EPS;
       if (!moreMousePan) { sx += wm0x + wm1x + wm2x; sy += wm0y + wm1y + wm2y; wm0x = wm1x = wm2x = wm0y = wm1y = wm2y = 0; }
     }
-    const more = moreCrisp || moreMousePan;
+    if (!moreMousePan && wPrevPx > 0 && wPxPerUnit > 0) {
+      const magPx = Math.hypot(sx, sy) * wPxPerUnit;
+      const capPx = Math.max(8, wPrevPx * 2.0);
+      if (magPx > capPx) {
+        const keep = capPx / magPx;
+        lead[0] += sx * (1 - keep);
+        lead[1] += sy * (1 - keep);
+        sx *= keep;
+        sy *= keep;
+      }
+    }
+    const moreCrisp = Math.hypot(rem[0], rem[1]) >= eps || Math.hypot(lead[0], lead[1]) >= eps;
+    if (!moreCrisp && (rem[0] || rem[1] || lead[0] || lead[1])) { sx += rem[0] + lead[0]; sy += rem[1] + lead[1]; rem = [0, 0]; lead = [0, 0]; }
+    const more = moreCrisp || moreMousePan || wBurst.active();
+    wPrevPx = wPxPerUnit > 0 ? Math.hypot(sx, sy) * wPxPerUnit : 0;
     const ax = wAnchor ? wAnchor[0] : NaN, ay = wAnchor ? wAnchor[1] : NaN;
     if (wheelKind === 'H') {
       if (sx || sy) {
@@ -1998,7 +2116,7 @@ export function attachPatternGestures(
       if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, panSource);
       else onPan([0, 0], [sx, sy], false, false, panSource);
     }
-    if (!more) { wheeling = false; wPrev = 0; wAnchor = null; onPanEnd(); }
+    if (!more) { wheeling = false; wPrev = 0; wPrevPx = 0; wAnchor = null; wBurst.reset(); onPanEnd(); }
     return more;
   };
   /**
@@ -2010,12 +2128,12 @@ export function attachPatternGestures(
     const hd = stepHardDrag(now, dtOverrideMs);
     stepSoftDrag(now, dtOverrideMs);
     const sp = stepSoftPos(now, dtOverrideMs);
-    const tw = stepTwin(now, dtOverrideMs), gs = stepGesture();
+    const tw = stepTwin(now, dtOverrideMs), gs = stepGesture(now, dtOverrideMs);
     const g = stepRun(now, dtOverrideMs), w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs), tr = stepTurn(now, dtOverrideMs);
-    return g || w || z || tr || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
+    return g || w || z || tr || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active() || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
   };
   /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). */
-  D.stop = () => { pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null; run = null; twinGo = null; wheeling = false; resetWheelCadence(); clearPan(); wPrev = 0; zooming = false; zRem = 0; zLead = 0; zm0 = 0; zm1 = 0; zm2 = 0; zPrev = 0; zAnchor = null; zoomWall = 0; clearTurn(); clearTimeout(shiftRest); resetSoftDrag(); resetTwinCadence(); clearSwipeTrack(); if (twin) { twin.dirty = false; twin.mask = 0; twin.solo = 0; } gReset(); gest.turn = 0; gest.made = false; gest.over = false; wayEnds(); };
+  D.stop = () => { pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null; run = null; twinGo = null; wheeling = false; resetWheelCadence(); clearPan(); wBurst.hardReset(); wPrev = 0; zooming = false; zRem = 0; zLead = 0; zm0 = 0; zm1 = 0; zm2 = 0; zPrev = 0; zPrevLog = 0; zBurst.hardReset(); zAnchor = null; zoomWall = 0; clearTurn(); clearTimeout(shiftRest); resetSoftDrag(); resetTwinCadence(); clearSwipeTrack(); if (twin) { twin.dirty = false; twin.mask = 0; twin.solo = 0; } gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false; wayEnds(); };
   /** For the checks: are two fingers holding the picture? */
   D.twin = () => !!twin;
   canvas.addEventListener('wheel', D.wheel, { passive: false });

@@ -11,6 +11,7 @@ import { tilesWithin } from '../src/tree.js';
 import { lapOf } from '../src/play.js';
 import { ORIGIN, apply, mul, inv, det, footOn, mcross, frameAt, tx, tidy } from '../src/hyp.js';
 import { rosetteTurn } from '../src/euclidean.js';
+import { createFidelityTracker } from '../src/fidelity.js';
 
 function makeMockCanvas() {
   const listeners = new Map();
@@ -3248,6 +3249,117 @@ test('n-1214-143546: twinSpin, twinZoom, and twinJoin clamp off-canvas extrapola
       for (const s of spun) {
         assert.ok(Math.abs(s.p[0]) <= 2 && Math.abs(s.p[1]) <= 2, `${kind} coast pivot must stay on canvas, got ${JSON.stringify(s.p)}`);
       }
+    }
+  }
+});
+
+test('n-1214-102640 / n-1214-141410: Safari 52-60ms wheel dispatch stalls, queued HID bursts, and rAF stalls smooth across E, H, S without wheel/zoom cadence pops', (t) => {
+  const clock = { now: 1000 };
+  t.mock.method(globalThis.performance, 'now', () => clock.now);
+  const anoms = [];
+  const stepDist = (kind, p) => (kind === 'H' ? Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1]) * 100
+    : kind === 'S' ? Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1]) * 200
+    : Math.hypot((p.to[0] - p.from[0]) * 100, (p.to[1] - p.from[1]) * 100));
+
+  for (const kind of ['E', 'H', 'S']) {
+    // 1. Queued HID timestamps (~16.7 ms apart) delivered in 52 ms dispatch bursts
+    {
+      const rig = makeGestureRig({ kind, scaleE: 100 });
+      const { D, pans } = rig;
+      anoms.length = 0;
+      const fid = createFidelityTracker({ now: () => clock.now, onAnomaly: (a) => anoms.push(a) });
+      let evT = clock.now, lastBurst = clock.now, sent = 0;
+      const steps = [];
+      for (let f = 0; f < 45; f++) {
+        clock.now += 16.6667;
+        if (clock.now - lastBurst >= 52) {
+          while (evT <= clock.now) {
+            D.wheel({ clientX: 210, clientY: 220, deltaMode: 0, deltaX: -8, deltaY: 12, wheelDeltaX: 24, wheelDeltaY: -36, timeStamp: evT, preventDefault() {} });
+            evT += 16.6667;
+            sent++;
+          }
+          lastBurst = clock.now;
+        }
+        const p0 = pans.length;
+        D.step(clock.now, 16.6667);
+        const stepPx = pans.slice(p0).reduce((s, p) => s + stepDist(kind, p), 0);
+        steps.push(stepPx);
+        fid.sampleDragCadence({ holding: false, moving: D.moving(), wheeling: true, wheelKind: D.wheelKind(), zooming: false, drew: true, stepPx, dtMs: 16.6667, t: clock.now });
+      }
+      assert.equal(fid.pops(), 0, `${kind} 52ms HID burst: 0 pops (anoms=${JSON.stringify(anoms)})`);
+      assert.equal(anoms.filter((a) => a.kind === 'wheel-cadence-jerk').length, 0, `${kind} 52ms HID burst: 0 wheel-cadence-jerk`);
+      const steady = steps.slice(12);
+      const mean = steady.reduce((a, b) => a + b, 0) / steady.length;
+      const cv = Math.sqrt(steady.reduce((a, b) => a + (b - mean) ** 2, 0) / steady.length) / mean;
+      assert.ok(cv < 0.08, `${kind} 52ms HID burst steady cv=${cv.toFixed(4)}`);
+      assert.ok(sent > 20);
+      for (let i = 0; i < 120 && D.moving(); i++) { clock.now += 16.6667; D.step(clock.now, 16.6667); }
+      assert.equal(D.moving(), false, `${kind} settles cleanly`);
+    }
+
+    // 2. Alternating 16.7ms frames and 55ms stall + burst, plus simultaneous 53ms rAF stall
+    {
+      const rig = makeGestureRig({ kind, scaleE: 100 });
+      const { D, pans } = rig;
+      anoms.length = 0;
+      const fid = createFidelityTracker({ now: () => clock.now, onAnomaly: (a) => anoms.push(a) });
+      for (let f = 0; f < 45; f++) {
+        let dt = 16.6667;
+        if (f > 4 && f % 6 === 0) {
+          dt = 50;
+          clock.now += 53;
+          D.wheel({ clientX: 210, clientY: 220, deltaMode: 0, deltaX: -24, deltaY: 36, wheelDeltaX: 72, wheelDeltaY: -108, timeStamp: clock.now - 35, preventDefault() {} });
+          D.wheel({ clientX: 210, clientY: 220, deltaMode: 0, deltaX: -12, deltaY: 18, wheelDeltaX: 36, wheelDeltaY: -54, timeStamp: clock.now, preventDefault() {} });
+        } else {
+          clock.now += 16.6667;
+          D.wheel({ clientX: 210, clientY: 220, deltaMode: 0, deltaX: -12, deltaY: 18, wheelDeltaX: 36, wheelDeltaY: -54, timeStamp: clock.now, preventDefault() {} });
+        }
+        const p0 = pans.length;
+        D.step(clock.now, dt);
+        const stepPx = pans.slice(p0).reduce((s, p) => s + stepDist(kind, p), 0);
+        fid.sampleDragCadence({ holding: false, moving: D.moving(), wheeling: true, wheelKind: D.wheelKind(), zooming: false, drew: true, stepPx, dtMs: dt, t: clock.now });
+      }
+      assert.equal(fid.pops(), 0, `${kind} 53ms rAF+wheel burst: 0 pops (anoms=${JSON.stringify(anoms)})`);
+      assert.equal(anoms.filter((a) => a.kind === 'wheel-cadence-jerk').length, 0, `${kind} 53ms rAF+wheel burst: 0 wheel-cadence-jerk`);
+    }
+
+    // 3. Safari gesturechange rotation + pinch with 50ms dispatch stalls (conserves exact total + 0 zoom pops + smooth turn)
+    {
+      const rig = makeGestureRig({ kind, scaleE: 100 });
+      const { D, turns, zooms } = rig;
+      anoms.length = 0;
+      const fid = createFidelityTracker({ now: () => clock.now, onAnomaly: (a) => anoms.push(a) });
+      D.gesture({ type: 'gesturestart', clientX: 210, clientY: 220, timeStamp: clock.now, preventDefault() {} });
+      let rot = 0, logS = 0;
+      const rotSteps = [];
+      for (let f = 0; f < 40; f++) {
+        clock.now += 16.6667;
+        const mod = f % 4;
+        if (mod === 0 || mod === 1) {
+          rot += 2; logS += 0.025;
+          D.gesture({ type: 'gesturechange', clientX: 210, clientY: 220, scale: Math.exp(logS), rotation: rot, timeStamp: clock.now, preventDefault() {} });
+        } else if (mod === 3) {
+          rot += 4; logS += 0.05;
+          D.gesture({ type: 'gesturechange', clientX: 210, clientY: 220, scale: Math.exp(logS), rotation: rot, timeStamp: clock.now, preventDefault() {} });
+        }
+        const t0 = turns.length, z0 = zooms.length;
+        D.step(clock.now, 16.6667);
+        const turnPx = turns.slice(t0).reduce((s, x) => s + Math.abs(x.angle) * 200, 0);
+        const zoomPx = zooms.slice(z0).reduce((s, z) => s + Math.abs(Math.log(z.factor)) * 300, 0);
+        if (f >= 3) rotSteps.push(turnPx);
+        fid.sampleDragCadence({ holding: false, moving: D.moving(), wheeling: true, wheelKind: 'pad', zooming: true, drew: true, stepPx: zoomPx, dtMs: 16.6667, t: clock.now });
+      }
+      assert.equal(fid.pops(), 0, `${kind} stalled gesturechange pinch: 0 pops`);
+      assert.equal(anoms.filter((a) => a.kind === 'zoom-cadence-jerk').length, 0, `${kind} stalled gesturechange pinch: 0 zoom-cadence-jerk`);
+      const maxRot = Math.max(...rotSteps), minRot = Math.min(...rotSteps);
+      assert.ok(maxRot < 10 && minRot > 2, `${kind} stalled gesturechange rotation stays bounded (${minRot.toFixed(1)}..${maxRot.toFixed(1)} px) without 0->21 jump`);
+      clock.now += 120;
+      D.gesture({ type: 'gestureend', clientX: 210, clientY: 220, scale: Math.exp(logS), rotation: rot, timeStamp: clock.now, preventDefault() {} });
+      for (let i = 0; i < 120 && D.moving(); i++) { clock.now += 16.6667; D.step(clock.now, 16.6667); }
+      const totalRot = turns.reduce((s, x) => s + x.angle, 0);
+      const totalZoom = zooms.reduce((s, z) => s * z.factor, 1);
+      assert.ok(Math.abs(totalRot + (rot * Math.PI) / 180) < 1e-6, `${kind} conserved rotation ${totalRot}`);
+      assert.ok(Math.abs(totalZoom - Math.exp(logS)) < 1e-4, `${kind} conserved pinch zoom ${totalZoom}`);
     }
   }
 });

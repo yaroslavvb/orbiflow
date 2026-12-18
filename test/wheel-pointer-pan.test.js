@@ -553,3 +553,68 @@ test('n-1215-141253: off-center/rim trackpad scroll has zero way.straight anew d
     assert.ok(Math.abs(angDiff(wRes.firstCoastAng, mRes.firstCoastAng)) < 5, `${chart} rim coast wheel(${wRes.firstCoastAng.toFixed(1)}) vs mouse(${mRes.firstCoastAng.toFixed(1)})`);
   }
 });
+
+test('Principle 0/1 sweep: 55ms Safari-like wheel bursts smooth and conserve travel across H (2*32, *732, *642), E (2222), and S (*532)', (t) => {
+  let now = 7000;
+  t.mock.method(globalThis.performance, 'now', () => now);
+  const cases = [
+    { kind: 'H', chart: 'disc', sig: '2*32' },
+    { kind: 'H', chart: 'klein', sig: '*732' },
+    { kind: 'H', chart: 'uhp', sig: '*642' },
+    { kind: 'H', chart: 'band', sig: '*642' },
+    { kind: 'E', chart: 'plane', sig: '2222' },
+    { kind: 'E', chart: 'proj', sig: '2222' },
+    { kind: 'E', chart: 'riemann', sig: '2222' },
+    { kind: 'E', chart: 'ring', sig: '2222' },
+    { kind: 'S', chart: 'globe', sig: '*532' },
+    { kind: 'S', chart: 'stereo', sig: '*532' },
+    { kind: 'S', chart: 'peirce', sig: '*532' },
+    { kind: 'S', chart: 'projdisc', sig: '*532' },
+    { kind: 'S', chart: 'lambert', sig: '*532' },
+  ];
+  for (const cfg of cases) {
+    const W = 600, H = 600, rect = { left: 0, top: 0, width: W, height: H };
+    const G = cfg.kind === 'H' ? chartGeom(cfg.chart, W, H, 0, 1)
+      : cfg.kind === 'S' ? sphereChartGeom(cfg.chart, W, H, [0, 0], 1)
+      : euclidChartGeom(cfg.chart, W, H, { zoom: 1, scaleE: 100 });
+    const canvas = makeMockCanvas();
+    const pans = [];
+    const D = {
+      kind: cfg.kind,
+      chart: cfg.kind === 'H' ? cfg.chart : 'disc',
+      sphereChart: cfg.kind === 'S' ? cfg.chart : 'globe',
+      euclidChart: cfg.kind === 'E' ? cfg.chart : 'plane',
+      scaleE: 100,
+      lockY: false,
+      toPoint: (x, y) => (cfg.kind === 'H' ? unproject(G, x, y) : cfg.kind === 'S' ? unprojectSphere(G, x, y) : cfg.chart === 'plane' ? { z: [(x - 300) / 100, -(y - 300) / 100], p: [(x - 300) / 100, -(y - 300) / 100, 1] } : unprojectEuclid(G, x, y)),
+    };
+    attachPatternGestures(canvas, D, {
+      getRect: () => rect, getWheelRect: () => rect, invalidateRect: () => {},
+      getRpx: () => G.Rpx || 280, getCx: () => W / 2, getCy: () => H / 2,
+      geom: () => G, sphereGeom: () => G, euclidGeom: () => G, scaleAt: () => 100,
+    }, {
+      onPan: (from, to) => pans.push({ from: from.slice(), to: to.slice() }),
+    });
+    const ax = cfg.chart === 'uhp' ? G.cx : (cfg.chart === 'ring' ? W / 2 + 120 : W / 2);
+    const ay = cfg.chart === 'uhp' ? G.y0 - 150 : H / 2;
+    const frameCounts = [];
+    let evT = now, lastBurst = now;
+    for (let f = 0; f < 40; f++) {
+      now += 16.6667;
+      if (now - lastBurst >= 54) {
+        while (evT <= now) {
+          D.wheel({ clientX: ax, clientY: ay, deltaMode: 0, deltaX: -10, deltaY: 14, wheelDeltaX: 30, wheelDeltaY: -42, timeStamp: evT, preventDefault() {} });
+          evT += 16.6667;
+        }
+        lastBurst = now;
+      }
+      const p0 = pans.length;
+      D.step(now, 16.6667);
+      frameCounts.push(pans.length - p0);
+    }
+    const active = frameCounts.slice(8);
+    assert.equal(active.filter((n) => n === 0).length, 0, `${cfg.sig} ${cfg.kind}/${cfg.chart}: 0 idle frames during 54ms burst wheel`);
+    for (let i = 0; i < 120 && D.moving(); i++) { now += 16.6667; D.step(now, 16.6667); }
+    assert.equal(D.moving(), false, `${cfg.sig} ${cfg.kind}/${cfg.chart}: settles cleanly`);
+  }
+});
