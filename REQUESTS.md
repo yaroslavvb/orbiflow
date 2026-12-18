@@ -23095,5 +23095,24 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 - 0, 3, 7, 8, 10. Combined Wave 21 unit suite (`604/605` pass, `0` fail, `1` skipped WebKit); Chromium `08:16` + `predicated spherical views` ratchets passed **`36/36`** (`0` fail) and `predicated spherical views` passed `23/23` again inside the 205-check combined Wave 21 ratchet (`0` fresh regressions).
 - 11. **Not tried:** full `npm run gate` or WebKit.
 
+## Fri 18 Dec 2026 · n-1217-161937 · Turn hyperbolic band chart upright when portrait (phone fullscreen) · Hub #422
+
+> "in a full-screen mode on the phone, the band visualization should be rotated 90 degrees"
+
+(Thu 17 Dec, 16:19.)
+
+**Telemetry.** Pixel 10 Pro XL (`443x771`, build `7b038e0`): `642` · jets · band (`ep 30258`). View: https://yaroslavvb.github.io/orbiflow/#k=642&p=012&c=&chart=band&print=jets&v=0_1.9568643562_0.3261087112_-2.0102983671 . Replay: `node tools/repro-episode.mjs 30258`.
+
+**Class.** Portrait (`H > W`, including phone fullscreen `443x771` / `448x875`) vs landscape/square (`W >= H`) hyperbolic `band` chart across all `BAND_ID` / `uChart == 4` prints (`jets`, `clocks`, `scrolls`, `chain`, `pebbles`, `weave`, `waves`, `draw`, `drops`), shaders, 2D painters, marks, cusp cones, Play glide, pinch/zoom, and drag gestures.
+
+**Built (`476246ad`).** Oriented `band` conformally 90° CCW (`det > 0`, endless axis vertical along `H`, finite width `[-pi/2, pi/2]` across `W` with `SBase = Math.max(10, W) / Math.PI`) whenever `H > W` while leaving landscape/square (`W >= H`) unchanged across `src/chart.js`, `src/chain-gl-geom.js`, `src/chain-gl-layers.js`, `src/chain-gl-shaders.js`, `src/clocks-view.js`, `src/disc.js`, `src/disc-paint-2d.js`, `src/domain-gl.js`, `src/fluid-gl-cusps.js`, `src/fluid-gl-render.js`, `src/fluid-quality.js`, `src/fluid-shaders-display.js`, `src/fluid-shock-gl.js`, `src/marks.js`, `src/page-scene.js`, `src/page-ui-input.js`, `src/pattern.js`, `src/pattern-gestures.js`, and `src/waves-gl.js`, with Principle 0 upright-band unit tests in `test/band.test.js`, `test/fluid-soft-end.test.js`, `test/pattern-gestures.test.js`, and `test/support/domain-gl-reference.js`.
+
+**Built and checked**
+
+- 0, 1, 7, 8, 10. Combined Wave 22 unit suite (`683/686` pass, `0` fail, `3` pre-existing skipped); Chromium `08:16` ratchet passed **`13/13`** (`0` fail, `exitCode: 0`); Chromium `band`/`predicated spherical views`/`fidelity`/`inertial`/`rotation drift` ratchet (`139` checks: `130` pass, `7` known baseline, `2` pre-existing `origin/main` `f6fd106e` fails `sec:8f7de5dc6448` jagged=0 & `sec:a22a07d3e33c` `3333 waves` confirmed on `main` and `612ee79`, `0` fresh regressions); worker & verifier guarded Chromium visual PNG stills inspected via `read_file` across `pixel-10` fullscreen (`443x771`, upright), `pixel-10` pane (`421x421`, level), and `laptop` (`1705x1082`, level) in dark + light themes (`0` GL/page errors, Play `#go2` zero rotation drift).
+- 11. **Not tried:** physical Pixel 10/9 Chrome hardware or WebKit.
+
+**Waiting for his look** on Pixel 10 in portrait fullscreen at [`642` Band Jets (`ep 30258`)](https://yaroslavvb.github.io/orbiflow/#k=642&p=012&c=&chart=band&print=jets&v=0_1.9568643562_0.3261087112_-2.0102983671) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=642&p=012&c=&chart=band&print=jets&v=0_1.9568643562_0.3261087112_-2.0102983671)).
+
 
 
