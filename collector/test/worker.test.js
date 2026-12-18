@@ -5066,6 +5066,178 @@ test('device load context follows the episode through compact, detail and bulk r
   assert.match(await (await callApi(worker, env, '/api/export?format=md')).text(), /3 skips already in totals/);
 });
 
+test('external machine load flags M5 scheduler-lag and Safari/Firefox timer-lag without hiding visual faults', async () => {
+  const now = 1796750000000;
+  const { worker, env } = makeTestEnv(now);
+  const mkEp = (idx, overrides = {}) => ({
+    sessionId: 'ml-' + idx,
+    deviceId: overrides.deviceId || 'm5-chrome',
+    app: 'orbiflow',
+    sig: overrides.sig || ('100' + idx),
+    print: overrides.print || 'jets',
+    kind: 'H',
+    chart: 'disc',
+    frames: 120,
+    hz: 120,
+    fps: 110,
+    primaryAction: 'drag',
+    ts: now - 10000 + idx * 100,
+    ...overrides,
+  });
+
+  const episodes = [
+    // 0: M5 Chrome nominal PressureObserver + explicit client schedLag
+    mkEp(0, {
+      deviceId: 'm5-chrome', sig: '1000', print: 'jets', skips: 4,
+      diagnostics: {
+        longTasks: 0, maxLongTaskMs: 0,
+        loadContext: {
+          v: 1, logicalCores: 18, cpuStatus: 'observed', cpuPeak: 'nominal', cpuLast: 'nominal',
+          cpuAgeMs: 400, cpuUpdates: 2, lagSamples: 12, lagLate: 0, lagLate16: 1, lagMaxMs: 18.4,
+          schedLagCount: 2, schedLagMaxMs: 24.5, longTaskSupported: true, longTaskTotalMs: 0,
+        },
+      },
+    }),
+    // 1: Historical Dec-16 M5 Chrome episode (nominal pressure, rafLagMs in skipEvents + slowNotes)
+    mkEp(1, {
+      deviceId: 'm5-chrome', sig: '1001', print: 'modular', skips: 3,
+      skipEvents: [{ t: 100, dt: 41.2, maxDt: 41.2, rafLagMs: 19.2, jsMs: 2.1, gpuMs: 1.5, gpuQueueMs: 0 }],
+      slowNotes: ['overlap with prior draw 0.0 ms, queue 0.0 ms, its script began 24.6 ms late'],
+      diagnostics: {
+        longTasks: 0, maxLongTaskMs: 0,
+        loadContext: {
+          v: 1, logicalCores: 18, cpuStatus: 'observed', cpuPeak: 'nominal', cpuLast: 'nominal',
+          cpuAgeMs: 500, cpuUpdates: 1, lagSamples: 5, lagLate: 0, lagMaxMs: 4.2,
+          longTaskSupported: true, longTaskTotalMs: 0,
+        },
+      },
+    }),
+    // 2: Safari unsupported PressureObserver + unexplained >16ms timer lag
+    mkEp(2, {
+      deviceId: 'safari-mac', sig: '1002', print: 'hyperbolic', skips: 5,
+      diagnostics: {
+        longTasks: 0, maxLongTaskMs: 0,
+        loadContext: {
+          v: 1, logicalCores: 8, cpuStatus: 'unsupported', cpuUpdates: 0,
+          lagSamples: 20, lagLate: 0, lagLate16: 3, lagMaxMs: 31.4,
+          longTaskSupported: false,
+        },
+      },
+    }),
+    // 3: Clean unloaded baseline (should rank at top of optimization hotspots)
+    mkEp(3, {
+      deviceId: 'm5-chrome', sig: '1003', print: 'punctured_torus', skips: 2,
+      diagnostics: {
+        longTasks: 0, maxLongTaskMs: 0,
+        loadContext: {
+          v: 1, logicalCores: 18, cpuStatus: 'observed', cpuPeak: 'nominal', cpuLast: 'nominal',
+          cpuAgeMs: 300, cpuUpdates: 2, lagSamples: 20, lagLate: 0, lagLate16: 0, lagMaxMs: 4.1,
+          longTaskSupported: true, longTaskTotalMs: 0,
+        },
+      },
+    }),
+    // 4: Machine-loaded Firefox WITH pops (Principle 10: MUST remain in optimization hotspots!)
+    mkEp(4, {
+      deviceId: 'firefox-mac', sig: '1004', print: 'schottky', skips: 4, pops: 2,
+      diagnostics: {
+        longTasks: 0, maxLongTaskMs: 0,
+        loadContext: {
+          v: 1, logicalCores: 12, cpuStatus: 'stale', cpuUpdates: 0,
+          lagSamples: 16, lagLate: 2, lagLate16: 4, lagMaxMs: 68.2,
+          longTaskSupported: false,
+        },
+      },
+    }),
+    // 5: App's own heavy JS stall (longTask + high jsMs, zero rafLag) -> NOT external machine load
+    mkEp(5, {
+      deviceId: 'm5-chrome', sig: '1005', print: 'kleinian', skips: 1,
+      diagnostics: {
+        longTasks: 1, maxLongTaskMs: 140,
+        loadContext: {
+          v: 1, logicalCores: 18, cpuStatus: 'observed', cpuPeak: 'nominal', cpuLast: 'nominal',
+          cpuAgeMs: 200, cpuUpdates: 2, lagSamples: 10, lagLate: 1, lagMaxMs: 92.0,
+          longTaskSupported: true, longTaskTotalMs: 140,
+        },
+        skipEvents: [{ t: 300, dt: 150, maxDt: 150, rafLagMs: 0, jsMs: 141, gpuMs: 1 }],
+      },
+    }),
+  ];
+
+  const ingest = await callApi(worker, env, '/api/ingest', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ episodes }),
+  });
+  assert.equal(ingest.status, 200);
+  const { ids } = await ingest.json();
+
+  const json = async path => (await callApi(worker, env, path)).json();
+  // Verify summary SQL vs JS parity holds strictly
+  const sqlSummary = await json('/api/summary');
+  const refSummary = await json('/api/summary?useSql=0');
+  assert.deepEqual(sqlSummary.kpis, refSummary.kpis);
+  assert.deepEqual(sqlSummary.byCombo, refSummary.byCombo);
+
+  // Verify loadContext sanitization keeps lagLate16, schedLagCount, schedLagMaxMs
+  const ep0 = await json('/api/episodes/' + ids[0]);
+  assert.equal(ep0.loadContext.lagLate16, 1);
+  assert.equal(ep0.loadContext.schedLagCount, 2);
+  assert.equal(ep0.loadContext.schedLagMaxMs, 24.5);
+
+  // Verify both /agent.json (SQL) and /agent.json?useSql=0 match on hotspot separation & machineLoad
+  for (const agentPath of ['/agent.json?recent=20', '/agent.json?useSql=0&recent=20']) {
+    const rep = await json(agentPath);
+    assert.equal(rep.kpis.machineLoad.loadedEpisodes, 4, agentPath);
+    assert.equal(rep.kpis.machineLoad.loadedSkips, 16, agentPath);
+    assert.equal(rep.kpis.machineLoad.schedulerLagEpisodes, 2, agentPath);
+    assert.equal(rep.kpis.machineLoad.timerLagEpisodes, 2, agentPath);
+
+    const optPrints = rep.hotspots.map(h => h.print);
+    assert.ok(optPrints.includes('punctured_torus'), 'unloaded baseline in hotspots');
+    assert.ok(optPrints.includes('kleinian'), 'own JS stall stays in hotspots');
+    assert.ok(optPrints.includes('schottky'), 'Principle 10: loaded combo with pops MUST stay in hotspots');
+    assert.ok(!optPrints.includes('jets'), 'loaded-only jets skipped from hotspots');
+    assert.ok(!optPrints.includes('modular'), 'loaded-only modular skipped from hotspots');
+    assert.ok(!optPrints.includes('hyperbolic'), 'loaded-only hyperbolic skipped from hotspots');
+
+    const loadedPrints = rep.loadedHotspots.map(h => h.print);
+    assert.deepEqual(new Set(loadedPrints), new Set(['jets', 'modular', 'hyperbolic']), agentPath);
+    for (const h of rep.loadedHotspots) assert.equal(h.machineLoaded, true);
+
+    const slow0 = rep.recentSkippedEpisodes.find(e => e.id === ids[0]);
+    const slow1 = rep.recentSkippedEpisodes.find(e => e.id === ids[1]);
+    const slow2 = rep.recentSkippedEpisodes.find(e => e.id === ids[2]);
+    const slow5 = rep.recentSkippedEpisodes.find(e => e.id === ids[5]);
+    assert.equal(slow0.machineLoaded, true);
+    assert.deepEqual(slow0.machineLoadReasons, ['scheduler-lag']);
+    assert.equal(slow1.machineLoaded, true);
+    assert.deepEqual(slow1.machineLoadReasons, ['scheduler-lag']);
+    assert.equal(slow2.machineLoaded, true);
+    assert.deepEqual(slow2.machineLoadReasons, ['timer-lag']);
+    assert.equal(slow5.machineLoaded, undefined);
+  }
+
+  // Verify Markdown agent brief & episode detail (markdownOnly omits skip_events_json, so legacy ep1 stays counted in JSON/export)
+  const agentMd = await (await callApi(worker, env, '/agent.md?recent=20')).text();
+  assert.match(agentMd, /\*\*Machine load\*\* · [34] machine-loaded episode\(s\) \(1[36] skips:/);
+  assert.match(agentMd, /## Machine-Loaded Hotspots \(Skipped from Optimization\)/);
+  assert.match(agentMd, /punctured_torus[\s\S]*## Machine-Loaded Hotspots/);
+  assert.match(agentMd, /schottky.*firefox-mac \[timer-lag\]/);
+  assert.match(agentMd, /machine-loaded \(scheduler-lag\)/);
+  assert.match(agentMd, /machine-loaded \(timer-lag\)/);
+
+  const ep0Md = await (await callApi(worker, env, '/api/episodes/' + ids[0] + '?format=md')).text();
+  assert.match(ep0Md, /Machine load detected during this episode.*scheduler-lag/);
+  assert.match(ep0Md, /schedLagCount=2/);
+  assert.match(ep0Md, /schedLagMaxMs=24\.5/);
+
+  const ep2Md = await (await callApi(worker, env, '/api/episodes/' + ids[2] + '?format=md')).text();
+  assert.match(ep2Md, /Machine load detected during this episode.*timer-lag/);
+
+  const exportMd = await (await callApi(worker, env, '/api/export?format=md')).text();
+  assert.match(exportMd, /\*\*Machine load\*\* · 4 machine-loaded episode\(s\) \(16 skips:/);
+  assert.match(exportMd, /## Machine-Loaded Hotspots \(Skipped from Optimization\)/);
+});
+
 test('disc-rim-gap preserves the Clocks rim measurement on compact and detail reads', async () => {
   const now = 1796700000000;
   const { worker, env } = makeTestEnv(now);

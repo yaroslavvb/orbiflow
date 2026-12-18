@@ -2,7 +2,8 @@
 // Compute Pressure reports state changes, not CPU usage or which process caused them.
 // A foreground timer measures scheduling delay only. It can be late because of us.
 const STATES = ['nominal', 'fair', 'serious', 'critical'];
-const INTERVAL = 1000;
+const PRESSURE_INTERVAL = 1000;
+const LAG_INTERVAL = 250;
 const CARRY_MS = 5000;
 const round = x => Math.round(x * 10) / 10;
 
@@ -21,13 +22,13 @@ export function createLoadContext({ nav, win, doc, now }) {
 
   let active = false, observer = null, timer = null, due = null, status = 'unsupported';
   let start = now(), visibleSince = start, lastAt = -Infinity, last = null, peak = -1, updates = 0;
-  let samples = 0, late = 0, maxLag = 0;
+  let samples = 0, late = 0, late16 = 0, maxLag = 0;
   function reset(t = now()) {
     start = t;
     // Do not infer "healthy" from silence. Carry a recent state across a
     // quick view switch, never across a background or a long idle period.
     peak = lastAt <= t && t - lastAt <= CARRY_MS ? STATES.indexOf(last) : -1;
-    updates = samples = late = maxLag = 0;
+    updates = samples = late = late16 = maxLag = 0;
   }
   function consume(records) {
     for (const r of records) {
@@ -62,7 +63,7 @@ export function createLoadContext({ nav, win, doc, now }) {
         if (active && current === observer && !doc?.hidden) consume(records);
       });
       observer = current;
-      Promise.resolve(current.observe('cpu', { sampleInterval: INTERVAL })).catch(fail);
+      Promise.resolve(current.observe('cpu', { sampleInterval: PRESSURE_INTERVAL })).catch(fail);
     } catch (e) {
       if (current) fail(e);
       else status = 'error';
@@ -73,18 +74,19 @@ export function createLoadContext({ nav, win, doc, now }) {
     const lag = Math.max(0, now() - due);
     samples++;
     if (lag >= 50) late++;
+    if (lag >= 16) late16++;
     maxLag = Math.max(maxLag, lag);
     due = null;
   }
   function schedule() {
-    due = now() + INTERVAL;
+    due = now() + LAG_INTERVAL;
     timer = win.setTimeout(() => {
       timer = null;
       if (!active || doc?.hidden) return;
       // A callback due before this episode is not evidence against it.
       measureTimer();
       schedule();
-    }, INTERVAL);
+    }, LAG_INTERVAL);
     timer?.unref?.();
   }
   function setActive(enabled) {
@@ -108,7 +110,7 @@ export function createLoadContext({ nav, win, doc, now }) {
   function snapshot() {
     // A view switch can flush the episode before a blocked timer gets
     // control. Its lateness at flush is already a lower bound.
-    if (due !== null && now() - due >= 50) measureTimer();
+    if (due !== null && now() - due >= 16) measureTimer();
     try { if (observer?.takeRecords) consume(observer.takeRecords()); } catch {}
     // Only an update in this episode establishes its peak for the whole
     // episode. A carried reading must still be fresh when we report it.
@@ -119,6 +121,7 @@ export function createLoadContext({ nav, win, doc, now }) {
       ...(observed ? { cpuPeak: STATES[peak], cpuLast: last } : {}),
       ...(last ? { cpuAgeMs: Math.max(0, Math.round(now() - lastAt)) } : {}),
       cpuUpdates: updates, lagSamples: samples, lagLate: late,
+      ...(late16 ? { lagLate16: late16 } : {}),
       ...(samples ? { lagMaxMs: round(maxLag) } : {}),
     };
   }

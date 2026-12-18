@@ -28,7 +28,7 @@ import { readTcTabs } from './tc-tabs.mjs';
 import { readCutBands } from './cut-bands.mjs';
 import { ATTENDED_WINDOW_MS, addGrade, annotateAttended, compareIds, hasHand, hasLongDrawGap, isUserEpisode, newQuality, producerOf, sessionKey } from './interaction.mjs';
 export { ATTENDED_WINDOW_MS, NOT_HAND, annotateAttended, compareIds, hasHand, isHandAct, isUserEpisode, sessionKey, watched } from './interaction.mjs';
-import { countLoad, loadFields, slimLoad } from './load-context.mjs';
+import { assessMachineLoad, countLoad, loadFields, slimLoad } from './load-context.mjs';
 import { probeMode, sustainedLatency, slimPresentation } from './presentation.mjs';
 import { slimJetMotion } from './jet-motion.mjs';
 import { jetsBackground } from './jets-background.mjs';
@@ -725,6 +725,14 @@ export function slim(raw, config) {
     // events themselves. Count the same sample only once.
     for (const [k, v] of Object.entries(positiveMap(r.popKinds ?? r.popCauses))) popKinds[k] = v;
   }
+  const ml = r.machineLoad?.loaded ? r.machineLoad : assessMachineLoad({
+    ...r,
+    loadContext,
+    frameWorkMaxMs: workMax,
+    longTasks: int(r.longTasks ?? diag.longTasks),
+    maxLongTaskMs: round(r.maxLongTaskMs ?? diag.maxLongTaskMs, 1),
+  });
+  const extReasons = (ml.reasons || []).filter((x) => x !== 'cpu-pressure');
   const ep = {
     id: r.id ?? null,
     ...(producer ? { producer } : {}),
@@ -737,6 +745,7 @@ export function slim(raw, config) {
     devModel: str(r.devModel) || deviceModelOf(r, devKey),
     browser: browserOf(r),
     ...(loadContext ? { loadContext } : {}),
+    ...(extReasons.length > 0 ? { machineLoad: { loaded: true, reasons: extReasons } } : {}),
     ...(presentation ? { presentation } : {}),
     ...(presentationProbe && { presentationProbe }),
     ...(jetMotion ? { jetMotion } : {}),
@@ -1403,11 +1412,14 @@ export function aggregate(slimEpisodes, config, { date = null, recent = null } =
       skips: O.att.skips + O.un.skips, per1k: per1k(O.att.skips + O.un.skips, O.att.frames + O.un.frames),
       attended: sideOut(O.att), unattended: sideOut(O.un),
     } : null;
+    const unloadedSkipsOf = (x) => Math.max(0, x.skips - (x.load?.pressure?.skips ?? 0) - (x.load?.external?.skips ?? 0));
     const worstViews = [...B.views.entries()]
       .filter(([, x]) => x.skips > 0)
       .map(([view, x]) => ({ view, frames: x.frames, skips: x.skips, per1k: per1k(x.skips, x.frames), url: x.best?.url || '',
         ...loadFields(x, per1k) }))
-      .sort((a, b) => (b.skips - a.skips) || ((b.per1k ?? 0) - (a.per1k ?? 0)) || (b.frames - a.frames) || (a.view < b.view ? -1 : 1))
+      .sort((a, b) => ((unloadedSkipsOf(b) > 0 ? 1 : 0) - (unloadedSkipsOf(a) > 0 ? 1 : 0))
+        || (unloadedSkipsOf(b) - unloadedSkipsOf(a))
+        || (b.skips - a.skips) || ((b.per1k ?? 0) - (a.per1k ?? 0)) || (b.frames - a.frames) || (a.view < b.view ? -1 : 1))
       .slice(0, WORST_VIEWS);
     const buildsBySkips = Object.entries(B.builds)
       .map(([build, x]) => ({ build, episodes: x.episodes, frames: x.frames, skips: x.skips, per1k: per1k(x.skips, x.frames) }))

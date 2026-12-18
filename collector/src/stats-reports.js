@@ -10,7 +10,7 @@ import { describeReleaseTurn, readReleaseTurn } from '../../src/release-turn.js'
 import { describeRingWrap, ringWrapJump } from '../../src/ring-wrap.js';
 import { describeUnfoldSeams, recordedUnfoldSeams, unfoldSeamGap } from '../../src/unfold-seams.js';
 import { describeRiemannPole, recordedRiemannPole, riemannPoleGap } from '../../src/riemann-pole.js';
-import { cpuPressureCode } from './load-context.js';
+import { cpuPressureCode, assessMachineLoad } from './load-context.js';
 import { readFringe, describeFringe, FRINGE_PATCH_LIMIT } from '../../tools/jerk-daily/lib/fringe.mjs';
 import { readGround, describeGround, GROUND_LIMIT } from '../../tools/jerk-daily/lib/jet-ground.mjs';
 import { JET_MOTION_FIELDS, TC_INK_FIELDS, FRINGE_FIELDS, BAND_FIELDS, GROUND_FIELDS, jetMotionSummary } from './jet-motion.js';
@@ -110,6 +110,15 @@ function createAggSlot(base) {
     sampleHost: '',
     sampleApp: 'cut',
     _bestScore: -1,
+    _bestRank: -1,
+    loadedEpisodes: 0,
+    loadedSkips: 0,
+    loadedSlowEpisodes: 0,
+    unloadedEpisodes: 0,
+    unloadedSkips: 0,
+    unloadedFrames: 0,
+    unloadedSlowEpisodes: 0,
+    _loadReasons: {},
     _stageStats: new Map(),
     _causes: {},
     _skipBreakdown: emptySkipBreakdown(),
@@ -180,13 +189,30 @@ function accumulateSlot(slot, row, ep) {
   if (delay > slot.maxDelayMs) slot.maxDelayMs = round2(delay);
   if (Number(row.ts) > slot.lastTs) slot.lastTs = Number(row.ts);
 
+  const ml = ep._machineLoad || assessMachineLoad(ep);
+  if (ml.loaded) {
+    slot.loadedEpisodes += 1;
+    slot.loadedSkips += Number(row.skips || 0);
+    if (isSlow) slot.loadedSlowEpisodes += 1;
+    for (const r of ml.reasons) slot._loadReasons[r] = (slot._loadReasons[r] || 0) + 1;
+  } else {
+    slot.unloadedEpisodes += 1;
+    slot.unloadedSkips += Number(row.skips || 0);
+    slot.unloadedFrames += Number(row.frames || 0);
+    if (isSlow) slot.unloadedSlowEpisodes += 1;
+  }
+
   // Pick the most representative worst episode as the sample for 1-click replay
   // A visual reading beats a trace bonus and ordinary jitter. Keep the
   // higher weights for skips, pops, alerts and severe ghosting unchanged.
+  // Prefer unloaded or visual-fault episodes over machine-loaded skip-only episodes.
   const quietReading = !ep.skips && !ep.pops && !ep.anomalyCount && !(ep.ghostMax >= 0.70) &&
     ((deltaBlank && ep.blankFrames > 0) || visualPriority(ep) > 0);
+  const visualFault = quietReading || (ep.pops || 0) > 0 || (ep.anomalyCount || 0) > 0 || (ep.ghostMax || 0) >= 0.70;
+  const sampleRank = (ml.loaded && !visualFault) ? 0 : 1;
   const score = (quietReading ? 100 : 0) + (Number(row.skips || 0) * 1000) + ((ep.pops || 0) * 800) + ((ep.anomalyCount || 0) * 700) + ((ep.ghostMax || 0) >= 0.70 ? 500 : 0) + ((ep.tierChanges || 0) * 200) + (isSlow ? 250 : 0) + delay + ((ep.trace.length || row.has_trace) ? 50 : 0);
-  if (slot.sampleEpisodeId === null || score > slot._bestScore) {
+  if (slot.sampleEpisodeId === null || sampleRank > slot._bestRank || (sampleRank === slot._bestRank && score > slot._bestScore)) {
+    slot._bestRank = sampleRank;
     slot._bestScore = score;
     slot.sampleEpisodeId = Number(row.id);
     slot.sampleStartHash = ep.startUrlHash;
@@ -336,6 +362,49 @@ function finalizeSlot(slot, includeDetails = false) {
     };
   }
   return base;
+}
+
+const summaryMachineLoad = new WeakMap();
+const comboMachineLoad = new WeakMap();
+
+const NON_VISUAL_ANOMALY_KINDS = new Set(['draw-gap', 'cold-start-hitch']);
+
+function hasNonTimingAnomaly(c) {
+  const kinds = c?.anomalyKinds && typeof c.anomalyKinds === 'object' ? Object.entries(c.anomalyKinds) : [];
+  if (kinds.some(([k, n]) => Number(n) > 0 && !NON_VISUAL_ANOMALY_KINDS.has(k))) return true;
+  if ((c?.totalAnomalies || 0) > 0 && kinds.length === 0) return true;
+  return false;
+}
+
+function hasComboVisualFault(c) {
+  if (!c) return false;
+  return (c.pops || 0) > 0 || (c.poppedEpisodes || 0) > 0 || (c.severeGhostEpisodes || 0) > 0
+    || (c.blurryEpisodes || 0) > 0 || (c.softEpisodes || 0) > 0
+    || (c.totalBlankFrames || 0) > 0 || (c.tierChanges || 0) > 0
+    || hasNonTimingAnomaly(c);
+}
+
+function comboKeyOf(c) {
+  const act = !c?.primaryAction || c.primaryAction === '-' ? '' : c.primaryAction;
+  return `${c?.sig || '?'}|${c?.print || '?'}|${c?.chart || '?'}|${c?.mode || ''}|${act}|${c?.deviceId || ''}`;
+}
+
+function epComboKey(ep) {
+  const v = ep?.view || ep;
+  const d = ep?.device || ep;
+  const act = !ep?.primaryAction || ep.primaryAction === '-' ? '' : ep.primaryAction;
+  return `${v?.sig || '?'}|${v?.print || '?'}|${v?.chart || '?'}|${v?.mode || ''}|${act}|${d?.deviceId || ''}`;
+}
+
+function epLoadLabel(ep) {
+  const load = ep?.diagnostics?.loadContext || ep?.loadContext;
+  const ml = ep?.machineLoaded ? { loaded: true, reasons: ep.machineLoadReasons || [], pressureCode: cpuPressureCode(load) }
+    : assessMachineLoad(ep);
+  const parts = [];
+  if (ml.pressureCode === 2) parts.push('high CPU pressure');
+  const other = ml.reasons.filter((r) => r !== 'cpu-pressure');
+  if (other.length) parts.push(`machine-loaded (${other.join(', ')})`);
+  return parts.join(', ');
 }
 
 function sortGroupsDesc(a, b) {
@@ -538,6 +607,15 @@ export function buildSummary({
   const byBuildMap = new Map();
 
   const cpuPressure = { observedEpisodes: 0, unknownEpisodes: 0, confoundedEpisodes: 0, confoundedSkips: 0 };
+  const machineLoad = {
+    loadedEpisodes: 0,
+    loadedSkips: 0,
+    unloadedEpisodes: 0,
+    unloadedSkips: 0,
+    cpuPressureEpisodes: 0,
+    schedulerLagEpisodes: 0,
+    timerLagEpisodes: 0,
+  };
   const decodedByRow = new Map();
   for (const row of episodeRows) {
     const ep = rowToEpisode(row, deviceMap);
@@ -548,6 +626,18 @@ export function buildSummary({
     if (pressure === 2) {
       cpuPressure.confoundedEpisodes++;
       cpuPressure.confoundedSkips += ep.skips;
+    }
+    const ml = assessMachineLoad(ep);
+    ep._machineLoad = ml;
+    if (ml.loaded) {
+      machineLoad.loadedEpisodes++;
+      machineLoad.loadedSkips += ep.skips;
+      if (ml.reasons.includes('cpu-pressure')) machineLoad.cpuPressureEpisodes++;
+      if (ml.reasons.includes('scheduler-lag')) machineLoad.schedulerLagEpisodes++;
+      if (ml.reasons.includes('timer-lag')) machineLoad.timerLagEpisodes++;
+    } else {
+      machineLoad.unloadedEpisodes++;
+      machineLoad.unloadedSkips += ep.skips;
     }
     totalEpisodes += 1;
     if (ep.skips > 0) skippedEpisodes += 1;
@@ -1033,8 +1123,22 @@ export function buildSummary({
   }
 
   const finalSkipBreakdown = finalizeSkipBreakdown(skipBreakdown);
+  const byCombo = [...comboMap.values()].map((s) => {
+    const out = finalizeSlot(s, 'combo');
+    comboMachineLoad.set(out, {
+      loadedEpisodes: s.loadedEpisodes,
+      loadedSkips: s.loadedSkips,
+      unloadedEpisodes: s.unloadedEpisodes,
+      unloadedSkips: s.unloadedSkips,
+      unloadedFrames: s.unloadedFrames,
+      loadedSlowEpisodes: s.loadedSlowEpisodes,
+      unloadedSlowEpisodes: s.unloadedSlowEpisodes,
+      loadReasons: s._loadReasons,
+    });
+    return out;
+  }).sort(sortGroupsDesc);
 
-  return {
+  const summaryOut = {
     window,
     windowStartTs,
     windowEndTs,
@@ -1103,7 +1207,7 @@ export function buildSummary({
       bucketTo,
       episodeRows,
     }),
-    byCombo: [...comboMap.values()].map((s) => finalizeSlot(s, 'combo')).sort(sortGroupsDesc),
+    byCombo,
     byAction: [...actionMap.values()].map((s) => ({ action: s.action, ...finalizeSlot(s) })).sort(sortGroupsDesc),
     byPrint: [...printMap.values()].map((s) => ({ print: s.print, ...finalizeSlot(s, 'sample') })).sort(sortGroupsDesc),
     byOrbifold: [...orbifoldMap.values()].map((s) => ({ sig: s.sig, kind: s.kind, ...finalizeSlot(s, 'sample') })).sort(sortGroupsDesc),
@@ -1111,6 +1215,8 @@ export function buildSummary({
     devices,
     sessions,
   };
+  summaryMachineLoad.set(summaryOut, machineLoad);
+  return summaryOut;
 }
 
 export function buildLegacyByView(episodes) {
@@ -1191,7 +1297,8 @@ function riemannPoleOf(ep) {
 
 export function episodesToCsv(episodes) {
   const loadKeys = ['logicalCores', 'memoryGiB', 'cpuStatus', 'cpuPeak', 'cpuLast', 'cpuAgeMs', 'cpuUpdates',
-    'lagSamples', 'lagMaxMs', 'lagLate', 'longTaskSupported', 'longTaskTotalMs'];
+    'lagSamples', 'lagMaxMs', 'lagLate', 'longTaskSupported', 'longTaskTotalMs',
+    'lagLate16', 'schedLagCount', 'schedLagMaxMs'];
   const headers = [
     'id', 'ts', 'episodeStartTs', 'isoTime', 'deviceId', 'deviceLabel', 'deviceClass', 'os', 'browser', 'gpu',
     'host', 'app', 'buildId', 'reason', 'sig', 'kind', 'print', 'chart', 'mode', 'jetsLook',
@@ -1317,8 +1424,21 @@ export function episodesToCsv(episodes) {
   return lines.join('\n') + '\n';
 }
 
-function pressureBrief(p) {
-  return p ? [`- **CPU pressure** · ${p.observedEpisodes} episodes observed, ${p.unknownEpisodes} unknown. ${p.confoundedEpisodes} serious or critical episodes contain ${p.confoundedSkips} skips already in totals. Compare under lighter load before attributing them.`] : [];
+function pressureBrief(p, ml = null) {
+  const lines = [];
+  if (p) lines.push(`- **CPU pressure** · ${p.observedEpisodes} episodes observed, ${p.unknownEpisodes} unknown. ${p.confoundedEpisodes} serious or critical episodes contain ${p.confoundedSkips} skips already in totals. Compare under lighter load before attributing them.`);
+  if (ml && (ml.loadedEpisodes > 0 || ml.loadedHotspotsCount > 0)) {
+    const parts = [
+      ml.cpuPressureEpisodes > 0 ? `cpu-pressure=${ml.cpuPressureEpisodes}` : '',
+      ml.schedulerLagEpisodes > 0 ? `scheduler-lag=${ml.schedulerLagEpisodes}` : '',
+      ml.timerLagEpisodes > 0 ? `timer-lag=${ml.timerLagEpisodes}` : '',
+    ].filter(Boolean);
+    const detail = ml.loadedEpisodes > 0
+      ? `${ml.loadedEpisodes} machine-loaded episode(s) (${ml.loadedSkips ?? 0} skips${parts.length ? `: ${parts.join(', ')}` : ''})`
+      : `${ml.loadedHotspotsCount} machine-loaded-only hotspot(s)`;
+    lines.push(`- **Machine load** · ${detail}. Machine-loaded-only skip combos are separated from Top Hotspots (visual faults are never hidden).`);
+  }
+  return lines;
 }
 
 function isLegacyFenchelNielsenApp(app) {
@@ -1328,6 +1448,7 @@ function isLegacyFenchelNielsenApp(app) {
 
 export function buildExportMarkdown(summary, episodes, filters = {}) {
   const k = summary.kpis;
+  const exportMl = summaryMachineLoad.get(summary) || k.machineLoad || null;
   const briefTitle = isLegacyFenchelNielsenApp(filters.app)
     ? '# Fenchel–Nielsen Telemetry Perf Brief'
     : '# Orbiflow Telemetry Perf Brief';
@@ -1335,7 +1456,7 @@ export function buildExportMarkdown(summary, episodes, filters = {}) {
     briefTitle,
     '',
     `- **Window:** \`${summary.window}\`${filters.device ? `, device=\`${filters.device}\`` : ''}${filters.host && filters.host !== 'all' ? `, host=\`${filters.host}\`` : ''}`,
-    ...pressureBrief(k.cpuPressure),
+    ...pressureBrief(k.cpuPressure, exportMl),
     `- **Operations:** ${k.totalEpisodes} total (${k.skippedEpisodes} skipped / ${k.skippedPct}%, ${k.smoothEpisodes} with zero recorded skips)`,
     `- **Visual observations** · ${k.totalPops || 0} pops, ${k.totalAnomalies || 0} anomaly records. Counts can overlap.`,
     ...(kindCounts(k.popCauses) ? [`- **Retained pop samples** · ${kindCounts(k.popCauses)}`] : []),
@@ -1346,17 +1467,47 @@ export function buildExportMarkdown(summary, episodes, filters = {}) {
   ];
 
   if (summary.byCombo.length) {
-    lines.push(
-      '',
-      '## Top Hotspots',
-      '',
-      '| View | Action | Device | Skips | Rate/1k | Max HO | Max Work | Max Int | Repro |',
-      '|---|---|---|---:|---:|---:|---:|---:|---|'
-    );
-    for (const c of summary.byCombo.slice(0, 12)) {
+    const optCombos = [];
+    const loadedOnlyCombos = [];
+    for (const c of summary.byCombo) {
+      const cml = comboMachineLoad.get(c);
+      const isLoadedOnly = cml
+        ? cml.loadedEpisodes > 0 && cml.unloadedSkips === 0 && cml.unloadedSlowEpisodes === 0 && !hasComboVisualFault(c)
+        : false;
+      if (isLoadedOnly) loadedOnlyCombos.push({ c, cml });
+      else optCombos.push({ c, cml });
+    }
+    if (optCombos.length) {
       lines.push(
-        `| \`${c.sig}\` · ${c.print} · ${c.chart} | ${c.primaryAction} | ${c.deviceLabel} | ${c.skips} | ${c.skipRatePer1kFrames} | ${c.maxHandoverMs} ms | ${c.maxWorkMs} ms | ${c.maxIntervalMs} ms | \`repro-episode.mjs ${c.sampleEpisodeId}\` |`
+        '',
+        '## Top Hotspots',
+        '',
+        '| View | Action | Device | Skips | Rate/1k | Max HO | Max Work | Max Int | Repro |',
+        '|---|---|---|---:|---:|---:|---:|---:|---|'
       );
+      for (const { c, cml } of optCombos.slice(0, 12)) {
+        const skipsCell = cml && cml.loadedSkips > 0 && cml.unloadedSkips !== undefined
+          ? `${c.skips} (${cml.unloadedSkips} unloaded)`
+          : `${c.skips}`;
+        lines.push(
+          `| \`${c.sig}\` · ${c.print} · ${c.chart} | ${c.primaryAction} | ${c.deviceLabel} | ${skipsCell} | ${c.skipRatePer1kFrames} | ${c.maxHandoverMs} ms | ${c.maxWorkMs} ms | ${c.maxIntervalMs} ms | \`repro-episode.mjs ${c.sampleEpisodeId}\` |`
+        );
+      }
+    }
+    if (loadedOnlyCombos.length) {
+      lines.push(
+        '',
+        '## Machine-Loaded Hotspots (Skipped from Optimization)',
+        '',
+        '| View | Action | Device | Skips | Rate/1k | Load Reasons | Repro |',
+        '|---|---|---|---:|---:|---|---|'
+      );
+      for (const { c, cml } of loadedOnlyCombos.slice(0, 12)) {
+        const reasons = Object.keys(cml?.loadReasons || {}).join(', ') || 'machine-loaded';
+        lines.push(
+          `| \`${c.sig}\` · ${c.print} · ${c.chart} | ${c.primaryAction} | ${c.deviceLabel} | ${c.skips} | ${c.skipRatePer1kFrames} | ${reasons} | \`repro-episode.mjs ${c.sampleEpisodeId}\` |`
+        );
+      }
     }
   }
 
@@ -1373,8 +1524,9 @@ export function buildExportMarkdown(summary, episodes, filters = {}) {
   if (worstEps.length) {
     lines.push('', '## Worst Episodes', '');
     for (const ep of worstEps) {
+      const loadTag = epLoadLabel(ep);
       lines.push(
-        `- **#${ep.id}** (${new Date(ep.ts).toISOString()}): \`${ep.sig}\` · ${ep.print} · ${ep.chart} · ${ep.deviceLabel}${cpuPressureCode(ep.loadContext) === 2 ? ' · high CPU pressure' : ''}${ep.gpuEstimatedSkips ? ' · ' + presentationSummary(ep) : ''} — **${ep.skips} skips** / ${ep.frames} frames, maxDelay=${ep.maxDelayMs} ms → \`${reproCliFor(ep.page || pageOf(ep), ep.id)}\``
+        `- **#${ep.id}** (${new Date(ep.ts).toISOString()}): \`${ep.sig}\` · ${ep.print} · ${ep.chart} · ${ep.deviceLabel}${loadTag ? ` · ${loadTag}` : ''}${ep.gpuEstimatedSkips ? ' · ' + presentationSummary(ep) : ''} — **${ep.skips} skips** / ${ep.frames} frames, maxDelay=${ep.maxDelayMs} ms → \`${reproCliFor(ep.page || pageOf(ep), ep.id)}\``
       );
     }
   }
@@ -1505,6 +1657,10 @@ function formatAgentEpisode(ep, baseUrl) {
       ...('inputToShownMs' in ep ? { inputToShownMs: ep.inputToShownMs } : {}),
     },
     ...(ep.stood ? { stood: ep.stood } : {}),
+    ...(() => {
+      const ml = ep._machineLoad || assessMachineLoad(ep);
+      return ml.loaded ? { machineLoaded: true, machineLoadReasons: ml.reasons } : {};
+    })(),
     ...(ep.gpuAttributedOnly ? { gpuAttributedOnly: true } : {}),
     ...(ep.gpuEstimatedSkips > 0 ? { gpuEstimatedSkips: ep.gpuEstimatedSkips } : {}),
     primaryAction: ep.primaryAction,
@@ -1572,18 +1728,179 @@ export function buildAgentReport({
     || (c.maxIntervalMs || 0) >= 45
     || (c.maxWorkMs || 0) >= 40
     || (c.gpuQueueMsMax || 0) >= 30;
-  const hotspotsSorted = [...(summary.byCombo || [])].sort(
-    (a, b) =>
+
+  const hydratedById = new Map();
+  const hydratedByCombo = new Map();
+  for (const list of [worstEpisodes, recentSkippedEpisodes, recentSlowEpisodes, worstPoppedEpisodes,
+    worstGhostEpisodes, recentAnomalyEpisodes, recentPoppedEpisodes, recentIssueEpisodes, recentVisualEpisodes]) {
+    for (const ep of list || []) {
+      if (!ep) continue;
+      if (ep.id !== undefined && ep.id !== null) hydratedById.set(ep.id, ep);
+      const ck = epComboKey(ep);
+      let arr = hydratedByCombo.get(ck);
+      if (!arr) { arr = []; hydratedByCombo.set(ck, arr); }
+      if (!arr.includes(ep)) arr.push(ep);
+    }
+  }
+
+  const classifyCombo = (c) => {
+    const ck = c.key || comboKeyOf(c);
+    const eps = hydratedByCombo.get(ck) || [];
+    const hasVisual = hasComboVisualFault(c) || eps.some((e) => visualPriority(e) > 0);
+    const cml = comboMachineLoad.get(c);
+    if (cml) {
+      const loadedOnly = (cml.loadedEpisodes || 0) > 0 && cml.unloadedSkips === 0 && (cml.unloadedSlowEpisodes || 0) === 0 && !hasVisual;
+      const reasons = Object.keys(cml.loadReasons || {});
+      return {
+        loadedOnly,
+        hasLoaded: (cml.loadedEpisodes || 0) > 0,
+        reasons,
+        optSkips: cml.unloadedSkips,
+        optSlow: cml.unloadedSlowEpisodes || 0,
+        loadedEpisodes: cml.loadedEpisodes,
+        loadedSkips: cml.loadedSkips,
+        unloadedSkips: cml.unloadedSkips,
+      };
+    }
+    const sampleEp = c.sampleEpisodeId != null ? hydratedById.get(c.sampleEpisodeId) : null;
+    const sampleMl = sampleEp ? assessMachineLoad(sampleEp) : null;
+    const loadedEps = eps.filter((e) => assessMachineLoad(e).loaded);
+    const unloadedIssueEps = eps.filter((e) => !assessMachineLoad(e).loaded && ((e.skips || 0) > 0 || isSlowOrStalledEpisode(e)));
+    const reasonSet = new Set();
+    if (sampleMl?.loaded) for (const r of sampleMl.reasons) reasonSet.add(r);
+    for (const e of loadedEps) for (const r of assessMachineLoad(e).reasons) reasonSet.add(r);
+    const hasLoaded = reasonSet.size > 0;
+    const loadedOnly = !hasVisual && hasLoaded && unloadedIssueEps.length === 0 && (sampleMl ? sampleMl.loaded : true);
+    return {
+      loadedOnly,
+      hasLoaded,
+      reasons: [...reasonSet],
+      optSkips: loadedOnly ? 0 : c.skips,
+      optSlow: loadedOnly ? 0 : (c.slowEpisodes || 0),
+      loadedEpisodes: null,
+      loadedSkips: null,
+      unloadedSkips: null,
+    };
+  };
+
+  const classifiedCombos = (summary.byCombo || []).map((c) => ({ c, ml: classifyCombo(c) }));
+  const optCombos = classifiedCombos.filter(({ ml }) => !ml.loadedOnly).sort(
+    ({ c: a, ml: ma }, { c: b, ml: mb }) =>
       (isComboIssue(b) ? 1 : 0) - (isComboIssue(a) ? 1 : 0) ||
-      b.skips - a.skips ||
+      mb.optSkips - ma.optSkips ||
       b.pops - a.pops ||
       b.totalAnomalies - a.totalAnomalies ||
       b.severeGhostEpisodes - a.severeGhostEpisodes ||
       b.tierChanges - a.tierChanges ||
+      mb.optSlow - ma.optSlow ||
+      b.maxDelayMs - a.maxDelayMs ||
+      b.lastTs - a.lastTs
+  );
+  const loadedOnlyCombos = classifiedCombos.filter(({ c, ml }) => ml.loadedOnly && isComboIssue(c)).sort(
+    ({ c: a }, { c: b }) =>
+      b.skips - a.skips ||
       (b.slowEpisodes || 0) - (a.slowEpisodes || 0) ||
       b.maxDelayMs - a.maxDelayMs ||
       b.lastTs - a.lastTs
   );
+
+  const loadedHydratedIds = new Set();
+  let loadedHydratedSkips = 0, loadedCpuCnt = 0, loadedSchedCnt = 0, loadedTimerCnt = 0;
+  for (const ep of hydratedById.values()) {
+    const ml = assessMachineLoad(ep);
+    if (!ml.loaded || loadedHydratedIds.has(ep.id)) continue;
+    loadedHydratedIds.add(ep.id);
+    loadedHydratedSkips += Number(ep.skips || 0);
+    if (ml.reasons.includes('cpu-pressure')) loadedCpuCnt++;
+    if (ml.reasons.includes('scheduler-lag')) loadedSchedCnt++;
+    if (ml.reasons.includes('timer-lag')) loadedTimerCnt++;
+  }
+  const sumMl = summaryMachineLoad.get(summary) || k.machineLoad;
+  const machineLoadKpi = sumMl
+    ? { ...sumMl, loadedHotspotsCount: loadedOnlyCombos.length }
+    : {
+      loadedEpisodes: Math.max(k.cpuPressure?.confoundedEpisodes || 0, loadedHydratedIds.size),
+      loadedSkips: Math.max(k.cpuPressure?.confoundedSkips || 0, loadedHydratedSkips),
+      cpuPressureEpisodes: Math.max(k.cpuPressure?.confoundedEpisodes || 0, loadedCpuCnt),
+      schedulerLagEpisodes: loadedSchedCnt,
+      timerLagEpisodes: loadedTimerCnt,
+      loadedHotspotsCount: loadedOnlyCombos.length,
+    };
+
+  const formatHotspot = ({ c, ml }, idx) => {
+    const repro = c.reproUrls || buildReproUrls({
+      id: c.sampleEpisodeId,
+      startUrlHash: c.sampleStartHash,
+      app: c.sampleApp,
+    });
+    return {
+      rank: idx + 1,
+      sig: c.sig,
+      kind: c.kind,
+      print: c.print,
+      chart: c.chart,
+      mode: c.mode,
+      primaryAction: c.primaryAction,
+      deviceId: c.deviceId,
+      deviceLabel: c.deviceLabel,
+      deviceClass: c.deviceClass,
+      skips: c.skips,
+      episodes: c.episodes,
+      skippedEpisodes: c.skippedEpisodes,
+      pops: c.pops || 0,
+      poppedEpisodes: c.poppedEpisodes || 0,
+      popCauses: c.popCauses || {},
+      totalAnomalies: c.totalAnomalies || 0,
+      anomalyEpisodes: c.anomalyEpisodes || 0,
+      anomalyKinds: c.anomalyKinds || {},
+      totalBlankFrames: c.totalBlankFrames || 0,
+      slowEpisodes: c.slowEpisodes || 0,
+      longDrawGapEpisodes: c.longDrawGapEpisodes || 0,
+      webkitBegunLate: c.webkitBegunLate ?? null,
+      frames: c.frames,
+      skipRatePer1kFrames: c.skipRatePer1kFrames,
+      avgFps: c.avgFps,
+      avgHz: c.avgHz || 0,
+      avgDrawHz: c.avgDrawHz || 0,
+      maxPacerDiv: c.maxPacerDiv || 0,
+      delaysMs: {
+        handoverMax: c.maxHandoverMs,
+        frameWorkMax: c.maxWorkMs,
+        intervalWorst: c.maxIntervalMs,
+        shownLateMax: c.maxShownLateMs,
+      },
+      causes: c.causes || {},
+      skipBreakdown: c.skipBreakdown || finalizeSkipBreakdown(emptySkipBreakdown()),
+      gpuMetrics: {
+        gpuMsP95: c.gpuMsP95 ?? null,
+        gpuMsMax: c.gpuMsMax ?? null,
+        gpuQueueMsMax: c.gpuQueueMsMax || 0,
+        gpuInFlightMax: c.gpuInFlightMax || 0,
+        fboPassesMax: c.fboPassesMax || 0,
+        drawCallsMax: c.drawCallsMax || 0,
+      },
+      topStages: (c.topStages || []).slice(0, 6),
+      slowNotes: (c.slowNotes || []).slice(0, 4),
+      ...(ml.loadedOnly ? { machineLoaded: true, machineLoadReasons: ml.reasons } : {}),
+      ...(ml.hasLoaded && !ml.loadedOnly ? {
+        machineLoad: {
+          loadedEpisodes: ml.loadedEpisodes,
+          loadedSkips: ml.loadedSkips,
+          unloadedSkips: ml.unloadedSkips,
+          reasons: ml.reasons,
+        },
+      } : {}),
+      lastSeenIso: c.lastTs ? new Date(c.lastTs).toISOString() : null,
+      sampleEpisodeId: c.sampleEpisodeId || null,
+      repro: c.sampleEpisodeId ? {
+        githubPagesUrl: repro.githubPages,
+        spacesheepUrl: repro.spacesheep,
+        episodeApiUrl: `${cleanBase}/api/episodes/${c.sampleEpisodeId}`,
+        cli: reproCliFor(pageOf({ app: c.sampleApp }), c.sampleEpisodeId),
+        repo: reproRepoFor(pageOf({ app: c.sampleApp })),
+      } : null,
+    };
+  };
 
   const formattedCache = new Map();
   const fmtEp = (ep) => {
@@ -1664,6 +1981,7 @@ export function buildAgentReport({
         ghostCopies: 'Estimated visible stroboscopic ghost copies across ~55ms persistence window.',
         mprtBlurPx: 'Sample-and-hold MPRT blur width in CSS pixels.',
         cpuPressure: 'Observed serious or critical CPU pressure confounds attribution. These skips remain in totals. Unknown includes stale or unsupported pressure. Timer lag and page long tasks are separate signals.',
+        machineLoad: 'Episodes with serious/critical CPU pressure, external rAF/scheduler lag (without own heavy JS/GPU), or unexplained timer lag are flagged as machine-loaded and separated from Top Hotspots unless they carry a visual fault.',
         min1sFps: 'Minimum 1-second frame rate observed during active motion.',
         maxStallMs: 'Longest single frame or interaction stall duration in milliseconds.',
         onsetSkips: 'Skips occurring during gesture/motion onset.',
@@ -1768,6 +2086,7 @@ export function buildAgentReport({
     kpis: {
       interaction: k.interaction,
       cpuPressure: k.cpuPressure,
+      machineLoad: machineLoadKpi,
       totalEpisodes: k.totalEpisodes || 0,
       skippedEpisodes: k.skippedEpisodes || 0,
       smoothEpisodes: k.smoothEpisodes || 0,
@@ -1881,71 +2200,8 @@ export function buildAgentReport({
         maxDelayMs: h.maxDelayMs,
       })),
     },
-    hotspots: hotspotsSorted.slice(0, topN).map((c, idx) => {
-      const repro = c.reproUrls || buildReproUrls({
-        id: c.sampleEpisodeId,
-        startUrlHash: c.sampleStartHash,
-        app: c.sampleApp,
-      });
-      return {
-        rank: idx + 1,
-        sig: c.sig,
-        kind: c.kind,
-        print: c.print,
-        chart: c.chart,
-        mode: c.mode,
-        primaryAction: c.primaryAction,
-        deviceId: c.deviceId,
-        deviceLabel: c.deviceLabel,
-        deviceClass: c.deviceClass,
-        skips: c.skips,
-        episodes: c.episodes,
-        skippedEpisodes: c.skippedEpisodes,
-        pops: c.pops || 0,
-        poppedEpisodes: c.poppedEpisodes || 0,
-        popCauses: c.popCauses || {},
-        totalAnomalies: c.totalAnomalies || 0,
-        anomalyEpisodes: c.anomalyEpisodes || 0,
-        anomalyKinds: c.anomalyKinds || {},
-        totalBlankFrames: c.totalBlankFrames || 0,
-        slowEpisodes: c.slowEpisodes || 0,
-        longDrawGapEpisodes: c.longDrawGapEpisodes || 0,
-        webkitBegunLate: c.webkitBegunLate ?? null,
-        frames: c.frames,
-        skipRatePer1kFrames: c.skipRatePer1kFrames,
-        avgFps: c.avgFps,
-        avgHz: c.avgHz || 0,
-        avgDrawHz: c.avgDrawHz || 0,
-        maxPacerDiv: c.maxPacerDiv || 0,
-        delaysMs: {
-          handoverMax: c.maxHandoverMs,
-          frameWorkMax: c.maxWorkMs,
-          intervalWorst: c.maxIntervalMs,
-          shownLateMax: c.maxShownLateMs,
-        },
-        causes: c.causes || {},
-        skipBreakdown: c.skipBreakdown || finalizeSkipBreakdown(emptySkipBreakdown()),
-        gpuMetrics: {
-          gpuMsP95: c.gpuMsP95 ?? null,
-          gpuMsMax: c.gpuMsMax ?? null,
-          gpuQueueMsMax: c.gpuQueueMsMax || 0,
-          gpuInFlightMax: c.gpuInFlightMax || 0,
-          fboPassesMax: c.fboPassesMax || 0,
-          drawCallsMax: c.drawCallsMax || 0,
-        },
-        topStages: (c.topStages || []).slice(0, 6),
-        slowNotes: (c.slowNotes || []).slice(0, 4),
-        lastSeenIso: c.lastTs ? new Date(c.lastTs).toISOString() : null,
-        sampleEpisodeId: c.sampleEpisodeId || null,
-        repro: c.sampleEpisodeId ? {
-          githubPagesUrl: repro.githubPages,
-          spacesheepUrl: repro.spacesheep,
-          episodeApiUrl: `${cleanBase}/api/episodes/${c.sampleEpisodeId}`,
-          cli: reproCliFor(pageOf({ app: c.sampleApp }), c.sampleEpisodeId),
-          repo: reproRepoFor(pageOf({ app: c.sampleApp })),
-        } : null,
-      };
-    }),
+    hotspots: optCombos.slice(0, topN).map(formatHotspot),
+    ...(loadedOnlyCombos.length ? { loadedHotspots: loadedOnlyCombos.slice(0, topN).map(formatHotspot) } : {}),
     skipBreakdown: summary.skipBreakdown || k.skipBreakdown || finalizeSkipBreakdown(emptySkipBreakdown()),
     gpuHotspots: (summary.gpuHotspots || []).slice(0, topN),
     byBuildId: summary.byBuildId || [],
@@ -2138,7 +2394,7 @@ export function buildAgentMarkdown(report) {
     ...(f.popKind ? [`- **popKind** \`${detectorTag(f.popKind) || 'other'}\` · Episodes with this retained pop include their other measurements.`] : []),
     ...(f.anomalyKind ? [`- **anomalyKind** \`${detectorTag(f.anomalyKind) || 'other'}\` · Matching episodes include their other detector records.`] : []),
     ...(near ? [`- **During use** (input in this selection or under ${near.windowMs / 1000} s after it in the same session) · ${near.skips} skips / ${near.frames} frames (${near.skipRatePer1kFrames ?? '—'} skips/1k) · ${near.blurryEpisodes} blurry and ${near.softEpisodes} soft out of ${near.gradedEpisodes} graded episodes`] : []),
-    ...pressureBrief(k.cpuPressure),
+    ...pressureBrief(k.cpuPressure, k.machineLoad),
     `- **Totals:** ${k.totalEpisodes} ops (${k.skippedEpisodes} skipped / ${k.skippedPct}%, ${k.smoothEpisodes} with zero recorded skips${k.slowEpisodes > 0 ? `, ${k.slowEpisodes} slow/stalled` : ''}; ${k.hz60Episodes || 0}@60Hz / ${k.hz120Episodes || 0}@120Hz${k.hzOtherEpisodes ? ` / ${k.hzOtherEpisodes}@other` : ''}), **${k.totalSkips} skips** / ${k.totalFrames} frames (**${k.skipRatePer1kFrames} skips/1k**)`,
     ...(report.skipBreakdown ? [`- **Skip Breakdown:** ${Object.entries(report.skipBreakdown).filter(([, v]) => v > 0).map(([bk, bv]) => `${bk}=${bv}`).join(', ') || 'none'}`] : []),
     `- **Pops & Quality:** **${k.totalPops || 0} pops** (${k.poppedEpisodes || 0} ops, maxScore=${k.maxPopScore || 0}), ${k.totalTierChanges || 0} tier shifts (${k.tierChangedEpisodes || 0} ops), ${k.softEpisodes || 0} soft / ${k.blurryEpisodes || 0} blurry ops`,
@@ -2164,7 +2420,23 @@ export function buildAgentMarkdown(report) {
       const d = h.delaysMs || {};
       const reproCmd = h.repro ? `\`${h.repro.cli}\`` : '-';
       const retained = kindCounts(h.anomalyKinds), pops = kindCounts(h.popCauses);
-      lines.push(`| ${h.rank} | \`${h.sig}\` · ${h.print} · ${h.chart} | ${h.primaryAction || '-'} | ${h.deviceLabel} | ${h.skips} | ${h.skipRatePer1kFrames} | ${h.pops}${pops ? ' · ' + pops : ''} | ${h.totalAnomalies}${retained ? ' · ' + retained : ''} | ${h.totalBlankFrames} | ${d.handoverMax}/${d.frameWorkMax}/${d.intervalWorst}/${d.shownLateMax} ms | ${stages} | ${reproCmd} |`);
+      const skipsCell = h.machineLoad && h.machineLoad.unloadedSkips != null && h.machineLoad.loadedSkips > 0
+        ? `${h.skips} (${h.machineLoad.unloadedSkips} unloaded)`
+        : `${h.skips}`;
+      const devCell = h.machineLoad?.reasons?.length
+        ? `${h.deviceLabel} [${h.machineLoad.reasons.join(',')}]`
+        : h.deviceLabel;
+      lines.push(`| ${h.rank} | \`${h.sig}\` · ${h.print} · ${h.chart} | ${h.primaryAction || '-'} | ${devCell} | ${skipsCell} | ${h.skipRatePer1kFrames} | ${h.pops}${pops ? ' · ' + pops : ''} | ${h.totalAnomalies}${retained ? ' · ' + retained : ''} | ${h.totalBlankFrames} | ${d.handoverMax}/${d.frameWorkMax}/${d.intervalWorst}/${d.shownLateMax} ms | ${stages} | ${reproCmd} |`);
+    }
+  }
+
+  if (report.loadedHotspots?.length) {
+    lines.push('', '## Machine-Loaded Hotspots (Skipped from Optimization)', '', '| # | View | Action | Device | Skips | Rate/1k | Load Reasons | Max HO / Work / Int / Late | Repro |', '|---:|---|---|---|---:|---:|---|---|---|');
+    for (const h of report.loadedHotspots) {
+      const d = h.delaysMs || {};
+      const reproCmd = h.repro ? `\`${h.repro.cli}\`` : '-';
+      const reasons = (h.machineLoadReasons || []).join(', ') || 'machine-loaded';
+      lines.push(`| ${h.rank} | \`${h.sig}\` · ${h.print} · ${h.chart} | ${h.primaryAction || '-'} | ${h.deviceLabel} | ${h.skips} | ${h.skipRatePer1kFrames} | ${reasons} | ${d.handoverMax}/${d.frameWorkMax}/${d.intervalWorst}/${d.shownLateMax} ms | ${reproCmd} |`);
     }
   }
 
@@ -2198,11 +2470,12 @@ export function buildAgentMarkdown(report) {
       const m = ep.metrics;
       const stages = (ep.topStages || []).slice(0, 3).map((s) => `${s.name}:${s.ms}ms`).join(', ');
       const epUi = ep.diagnostics?.ui;
+      const loadLabel = epLoadLabel(ep);
       const uiFlags = [
         epUi && epUi.focused === false ? 'unfocused' : '',
         epUi && epUi.hidden ? 'hidden' : '',
         epUi && epUi.idleSleep ? 'idle-sleep' : '',
-        cpuPressureCode(ep.diagnostics?.loadContext) === 2 ? 'high CPU pressure' : '',
+        loadLabel,
       ].filter(Boolean);
       const qMs = Number(ep.gpuMetrics?.gpuQueueMsMax || 0);
       const timing = presentationSummary(ep);
@@ -2219,7 +2492,7 @@ export function buildAgentMarkdown(report) {
       const m = ep.metrics;
       const qMs = Number(ep.gpuMetrics?.gpuQueueMsMax || 0);
       const flags = [
-        cpuPressureCode(ep.diagnostics?.loadContext) === 2 ? 'high CPU pressure' : '',
+        epLoadLabel(ep),
         m.min1sFps !== undefined && m.min1sFps !== null && m.min1sFps < 45 ? `min1s=${m.min1sFps}fps` : '',
         m.longDrawGap ? `long draw gap (${m.verySlowFrames == null ? 'inferred' : 'verySlowFrames=' + m.verySlowFrames})` : '',
         m.intervalWorstMs >= 45 || (m.longDrawGap && m.intervalWorstMs > 0) ? `iWorst=${m.intervalWorstMs}ms` : '',

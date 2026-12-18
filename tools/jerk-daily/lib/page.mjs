@@ -399,7 +399,7 @@ function slownessFact(d) {
 
 function pressureFacts(load, repeat) {
   if (!load) return esc(loadBreakdown(load));
-  const rows = [['Serious or critical', load.pressure], ['Nominal or fair', load.lower], ['Unknown', load.unknown]]
+  const rows = [['Serious or critical', load.pressure], ['Nominal or fair', load.lower], ['Unknown', load.unknown], ['External load', load.external]]
     .filter(([, b]) => b?.episodes)
     .map(([name, b]) => `<div><dt>${name}</dt><dd><strong>${b.per1k == null ? '–' : esc(b.per1k)}</strong></dd>
 <dd>${fmtInt(b.skips)} skips in ${fmtInt(b.frames)} frames</dd></div>`).join('');
@@ -813,7 +813,8 @@ function gridSection(summary, config) {
       const inner = `${few ? '' : icon(lvl, 11)}${fmtRate(c.per1k)}${up}${few ? '<span class="few">few frames</span>' : ''}`;
       const content = addr ? `<a href="${esc(addr)}" target="_blank" rel="noopener" title="${esc(tip)}">${inner}</a>` : `<span title="${esc(tip)}">${inner}</span>`;
       const sx = (c.skips ?? 0) === 0 && (cs?.zeroSkipSlowEpisodes ?? 0) > 0 ? `<span class="scell" title="${esc(slowTip || 'zero-skip slowness')}">slow</span>` : '';
-      const cpu = c.load?.pressure?.episodes ? `<span class="scell" title="${esc(loadBreakdown(c.load))}">CPU pressure</span>` : '';
+      const cpu = c.load?.pressure?.episodes ? `<span class="scell" title="${esc(loadBreakdown(c.load))}">CPU pressure</span>`
+        : c.load?.external?.episodes ? `<span class="scell" title="${esc(loadBreakdown(c.load))}">machine load</span>` : '';
       const pan = c.panDrift?.alertedEpisodes ? `<span class="scell" title="${esc(panSummary(c.panDrift))}">pan drift</span>` : '';
       return `<td class="c-${few ? 'few' : lvl}">${content}${cpu}${pan}${sx}${gx}</td>`;
     }).join('');

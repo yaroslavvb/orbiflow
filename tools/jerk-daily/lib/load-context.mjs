@@ -3,6 +3,63 @@
 const status = new Set(['observed', 'pending', 'unsupported', 'blocked', 'error', 'stale']);
 const peak = ['nominal', 'fair', 'serious', 'critical'];
 
+const SCRIPT_LATE_RE = /overlap with prior draw ([0-9.]+) ms,\s*queue ([0-9.]+) ms,\s*its script began ([0-9.]+) ms late/i;
+
+function hasExternalSchedLagEvent(ev) {
+  const rafLag = Number(ev?.rafLagMs);
+  if (!Number.isFinite(rafLag) || rafLag < 12) return false;
+  if (ev.compiled || ev.fboAlloc) return false;
+  const js = Number(ev.jsMs), draw = Number(ev.drawTimes?.draw), maxDraw = Number(ev.maxDrawMs);
+  if (js >= 8 || draw >= 8 || maxDraw >= 8) return false;
+  if (Number.isFinite(ev.workMs) && ev.workMs > 0 && ev.workMs - rafLag >= 10) return false;
+  if (Number(ev.gpuQueueMs) >= 20) return false;
+  if (ev.gpuMsSource !== 'snapshot' && Number(ev.gpuMs) >= 14) return false;
+  return true;
+}
+
+function hasExternalSchedLagNote(note) {
+  if (typeof note !== 'string') return false;
+  const m = SCRIPT_LATE_RE.exec(note);
+  return !!m && Number(m[1]) < 2 && Number(m[2]) < 20 && Number(m[3]) >= 12;
+}
+
+// Identify external machine load even when PressureObserver is nominal, stale,
+// or unsupported (Safari/Firefox). Own long tasks or heavy JS/GPU draws alone never count.
+export function assessMachineLoad(epOrLoad, epOpt = null) {
+  const looksLikeEp = epOrLoad && typeof epOrLoad === 'object' && (
+    'skips' in epOrLoad || 'metrics' in epOrLoad || 'diagnostics' in epOrLoad ||
+    'skipEvents' in epOrLoad || 'slowNotes' in epOrLoad || 'loadContext' in epOrLoad
+  );
+  const ep = epOpt ?? (looksLikeEp ? epOrLoad : null);
+  const load = ep?.diagnostics?.loadContext || ep?.loadContext || (epOrLoad?.v === 1 ? epOrLoad : null);
+  const m = ep?.metrics ?? ep;
+  const pressureCode = load?.v === 1 && load.cpuStatus === 'observed' && peak.includes(load.cpuPeak)
+    ? (load.cpuPeak === 'serious' || load.cpuPeak === 'critical' ? 2 : 1)
+    : 0;
+  const reasons = [];
+  if (pressureCode === 2) reasons.push('cpu-pressure');
+
+  const skipEvents = Array.isArray(ep?.skipEvents) ? ep.skipEvents : ep?.diagnostics?.skipEvents;
+  const slowNotes = Array.isArray(ep?.slowNotes) ? ep.slowNotes : ep?.diagnostics?.slowNotes;
+  const clientSched = load?.v === 1 && load.schedLagCount > 0 && Number.isFinite(load.schedLagMaxMs) && load.schedLagMaxMs >= 12;
+  const eventSched = Array.isArray(skipEvents) && skipEvents.some(hasExternalSchedLagEvent);
+  const noteSched = Array.isArray(slowNotes) && slowNotes.some(hasExternalSchedLagNote);
+  if (clientSched || eventSched || noteSched) reasons.push('scheduler-lag');
+
+  if (load?.v === 1) {
+    const hasTimerLag = (load.lagLate >= 1) || (load.lagLate16 >= 2 && (load.lagMaxMs ?? 0) >= 16);
+    if (hasTimerLag) {
+      const ownLongTask = (load.longTaskTotalMs > 0) || ((m?.longTasks ?? 0) > 0) || ((m?.maxLongTaskMs ?? 0) >= 25);
+      const maxSkipJs = Array.isArray(skipEvents)
+        ? skipEvents.reduce((mx, ev) => Math.max(mx, Number(ev?.jsMs) || 0, Number(ev?.drawTimes?.draw) || 0), 0)
+        : 0;
+      const ownHeavyWork = maxSkipJs >= 16 || (!skipEvents?.length && !reasons.includes('scheduler-lag') && (m?.frameWorkMaxMs ?? 0) >= 25);
+      if (!ownLongTask && !ownHeavyWork) reasons.push('timer-lag');
+    }
+  }
+  return { loaded: reasons.length > 0, reasons, pressureCode, pressureUnknown: pressureCode === 0 };
+}
+
 // The collector keeps it in diagnostics on export and at top level on compact rows.
 // Keep this allowlist narrow, including when re-reading older slim data.
 export function slimLoad(ctx) {
@@ -16,12 +73,16 @@ export function slimLoad(ctx) {
   for (const k of ['cpuUpdates', 'lagSamples', 'lagLate']) {
     if (Number.isSafeInteger(ctx[k]) && ctx[k] >= 0) out[k] = ctx[k];
   }
-  for (const k of ['cpuAgeMs', 'lagMaxMs', 'longTaskTotalMs']) {
+  for (const k of ['lagLate16', 'schedLagCount']) {
+    if (Number.isSafeInteger(ctx[k]) && ctx[k] > 0) out[k] = ctx[k];
+  }
+  for (const k of ['cpuAgeMs', 'lagMaxMs', 'longTaskTotalMs', 'schedLagMaxMs']) {
     if (Number.isFinite(ctx[k]) && ctx[k] >= 0) out[k] = ctx[k];
   }
   if (typeof ctx.longTaskSupported === 'boolean') out.longTaskSupported = ctx.longTaskSupported;
   if (!out.longTaskSupported) delete out.longTaskTotalMs;
-  if (!out.lagSamples) delete out.lagMaxMs;
+  if (!out.lagSamples) { delete out.lagMaxMs; delete out.lagLate16; }
+  if (!out.schedLagCount) delete out.schedLagMaxMs;
   return out;
 }
 
@@ -41,6 +102,21 @@ export function countLoad(acc, ep, frames, skips, pops) {
   const group = loadGroup(ctx);
   const b = load[group];
   b.episodes++; b.frames += frames; b.skips += skips; b.pops += pops;
+  const ml = ep.machineLoad?.loaded ? ep.machineLoad : assessMachineLoad(ep);
+  const extReasons = ml.reasons.filter(r => r !== 'cpu-pressure');
+  if (extReasons.length > 0 && group !== 'pressure') {
+    load.reported = true;
+    const ext = load.external ??= bucket();
+    ext.episodes++; ext.frames += frames; ext.skips += skips; ext.pops += pops;
+    if (group === 'lower') {
+      ext.lowerFrames = (ext.lowerFrames ?? 0) + frames;
+      ext.lowerSkips = (ext.lowerSkips ?? 0) + skips;
+    }
+    for (const r of extReasons) (load.externalReasons ??= new Set()).add(r);
+    if (skips > (load.externalReplay?.skips ?? 0) && /^\d+$/.test(String(ep.id))) {
+      load.externalReplay = { id: ep.id, skips, url: ep.url, build: ep.build, browser: ep.browser, view: ep.view };
+    }
+  }
   if (!ctx) return;
   load.reported = true;
   if (group === 'pressure' && skips > (load.replay?.skips ?? 0) && /^\d+$/.test(String(ep.id))) {
@@ -54,17 +130,23 @@ export function countLoad(acc, ep, frames, skips, pops) {
   if (timed(ctx)) {
     load.lagSamples = (load.lagSamples ?? 0) + ctx.lagSamples;
     load.lagLate = (load.lagLate ?? 0) + ctx.lagLate;
+    if (ctx.lagLate16 > 0) load.lagLate16 = (load.lagLate16 ?? 0) + ctx.lagLate16;
     if (Number.isFinite(ctx.lagMaxMs)) load.lagMaxMs = Math.max(load.lagMaxMs ?? 0, ctx.lagMaxMs);
+  }
+  if (ctx.schedLagCount > 0) {
+    load.schedLagCount = (load.schedLagCount ?? 0) + ctx.schedLagCount;
+    if (Number.isFinite(ctx.schedLagMaxMs)) load.schedLagMaxMs = Math.max(load.schedLagMaxMs ?? 0, ctx.schedLagMaxMs);
   }
   if (Number.isFinite(ctx.longTaskTotalMs)) load.longTaskTotalMs = (load.longTaskTotalMs ?? 0) + ctx.longTaskTotalMs;
 }
 
 export function loadFields(acc, per1k) {
   if (!acc.load?.reported) return {};
-  const { reported, logicalCores, memoryGiB, ...load } = acc.load;
+  const { reported, logicalCores, memoryGiB, externalReasons, ...load } = acc.load;
   if (logicalCores) load.logicalCores = [...logicalCores].sort((a, b) => a - b);
   if (memoryGiB) load.memoryGiB = [...memoryGiB].sort((a, b) => a - b);
-  for (const b of [load.pressure, load.lower, load.unknown]) b.per1k = per1k(b.skips, b.frames);
+  if (externalReasons) load.externalReasons = [...externalReasons].sort();
+  for (const b of [load.pressure, load.lower, load.unknown, load.external].filter(Boolean)) b.per1k = per1k(b.skips, b.frames);
   return { load };
 }
 
@@ -72,6 +154,10 @@ function tabDetails(c, stallsOnly = false) {
   return [
     timed(c) && (!stallsOnly || c.lagLate > 0) && c.lagLate + '/' + c.lagSamples + ' timers late' +
       (c.lagMaxMs != null ? ' (max ' + Math.round(c.lagMaxMs) + ' ms)' : ''),
+    timed(c) && !(c.lagLate > 0) && c.lagLate16 > 0 && c.lagLate16 + '/' + c.lagSamples + ' timers ≥16 ms' +
+      (c.lagMaxMs != null ? ' (max ' + Math.round(c.lagMaxMs) + ' ms)' : ''),
+    c.schedLagCount > 0 && c.schedLagCount + ' external rAF lags' +
+      (c.schedLagMaxMs != null ? ' (max ' + Math.round(c.schedLagMaxMs) + ' ms)' : ''),
     c.longTaskTotalMs != null && (!stallsOnly || c.longTaskTotalMs > 0) && Math.round(c.longTaskTotalMs) + ' ms in long tasks',
   ].filter(Boolean);
 }
@@ -128,5 +214,6 @@ export function loadBreakdown(load) {
     line('serious or critical', load.pressure),
     line('nominal or fair', load.lower),
     line('unknown', load.unknown),
+    load.external?.episodes && line('external machine load', load.external),
   ].filter(Boolean).join(' · ');
 }

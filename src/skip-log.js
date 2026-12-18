@@ -1228,6 +1228,7 @@ export function createSkipLogger(deps = {}) {
     const {
       causes: batchCauses, skipBreakdown, maxHandoverMs: rawMaxHandoverMs,
       maxShownLateMs, maxSlowFrameMs, lostRefreshes: batchLostRefreshes, skipEvents,
+      schedLagCount, schedLagMaxMs,
     } = formatSkipEventsBatch(
       newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote,
       { skipContextMap, fallbackGpu: gmFlush },
@@ -1519,6 +1520,7 @@ export function createSkipLogger(deps = {}) {
     diagnostics.loadContext = {
       ...loadContext.snapshot(), longTaskSupported,
       ...(longTaskSupported ? { longTaskTotalMs: round1(longTaskTotalMs) } : {}),
+      ...(schedLagCount > 0 ? { schedLagCount, schedLagMaxMs } : {}),
     };
 
     if (account.note) slowNotes.push(account.note);      // (one more than the notes' own number, so that it pushes none of them out)

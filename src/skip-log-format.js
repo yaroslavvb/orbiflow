@@ -6,6 +6,7 @@ import { hasVisualWarning, historyReadings, isPictureAlert, presentationCounts }
 import { sampleKey } from './visual-samples.js';
 import { createScaleReversalTracker } from './scale-reversals.js';
 import { regionReadings } from './region-ppt.js';
+import { hasExternalSchedLagEvent, hasExternalSchedLagNote } from '../collector/src/load-context.js';
 
 export const DEFAULT_TELEMETRY_ENDPOINT = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
 export const DEFAULT_DASHBOARD_URL = 'https://fn-telemetry.mathornament.workers.dev/';
@@ -778,6 +779,8 @@ export function formatSkipAccount(st, before = null, deltaFrames = null) {
 export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote, opts = {}) {
   const causes = {}, skipBreakdown = makeEmptyBreakdown(), skipEvents = [];
   let maxHandoverMs = 0, maxShownLateMs = 0, maxSlowFrameMs = 0, lostRefreshes = 0;
+  let schedLagCount = 0, schedLagMaxMs = 0;
+  const schedEventTimes = [];
   const ctxMap = opts?.skipContextMap instanceof Map ? opts.skipContextMap : null;
   const fallbackGpu = opts?.fallbackGpu || null;
 
@@ -836,6 +839,23 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     const isCadence = causeKey === 'drag-cadence' || causeKey.endsWith('-cadence') || (!isScreen && !isGpu && !isWork && !isHeldOrLate && !!kindsArr?.includes('cadence'));
 
     const hasMeasuredGpu = (gpuMsSource !== 'snapshot' && gpuMs > 0) || queueMs > 0;
+    const rafLag = hm > 0 && Number.isFinite(ev.rafLagMs) && ev.rafLagMs >= 0 && ev.rafLagMs <= hm ? ev.rafLagMs : null;
+    if (rafLag !== null && hasExternalSchedLagEvent({
+      rafLagMs: rafLag,
+      compiled: compiled ?? ev.compiled,
+      fboAlloc: fboAlloc ?? ev.fboAlloc,
+      jsMs,
+      drawTimes: ev.drawTimes,
+      maxDrawMs: ev.maxDrawMs,
+      workMs: wmVal,
+      gpuQueueMs: queueMs,
+      gpuMs,
+      gpuMsSource,
+    })) {
+      schedLagCount++;
+      if (rafLag > schedLagMaxMs) schedLagMaxMs = rafLag;
+      if (Number.isFinite(ev.at)) schedEventTimes.push(ev.at);
+    }
     if (weight > 0) {
       if (isScreen) skipBreakdown.displayExternal += weight;
       else if (isCadence) skipBreakdown.inputCadence += weight;
@@ -894,11 +914,22 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
   }
 
   for (const sf of newSlowFrames) {
-    if (sf?.what) addSlowNote(sf.what);
+    if (sf?.what) {
+      addSlowNote(sf.what);
+      const usual = Number.isFinite(sf.usualMs) ? sf.usualMs : 0;
+      if (usual < 8 && hasExternalSchedLagNote(sf.what)) {
+        const m = /its script began ([0-9.]+) ms late/i.exec(sf.what);
+        const beganMs = m ? Number(m[1]) : 0;
+        const nearEvent = Number.isFinite(sf.at) && schedEventTimes.some(t => Math.abs(t - sf.at) <= 5);
+        if (!nearEvent) schedLagCount++;
+        if (beganMs > schedLagMaxMs) schedLagMaxMs = beganMs;
+      }
+    }
     const sms = Number(sf?.ms);
     if (Number.isFinite(sms) && sms > maxSlowFrameMs) maxSlowFrameMs = sms;
   }
-  return { causes, skipBreakdown, maxHandoverMs, maxShownLateMs, maxSlowFrameMs, lostRefreshes, skipEvents };
+  return { causes, skipBreakdown, maxHandoverMs, maxShownLateMs, maxSlowFrameMs, lostRefreshes, skipEvents,
+    schedLagCount, schedLagMaxMs: round1(schedLagMaxMs) };
 }
 
 const POP_DIAG_NUM_FIELDS = ['dFg', 'dSat', 'dRimL', 'dRimSat', 'dRimC', 'cv', 'zeroFrac',

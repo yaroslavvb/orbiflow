@@ -19,7 +19,7 @@ function fake() {
       takeRecords() { return this.queue.splice(0); }
       disconnect() { disconnects++; }
     },
-    setTimeout(cb, ms) { assert.equal(ms, 1000); timer = cb; return 11; },
+    setTimeout(cb, ms) { assert.equal(ms, 250); timer = cb; return 11; },
     clearTimeout(id) { assert.equal(id, 11); timer = null; },
   };
   const now = () => t;
@@ -34,19 +34,19 @@ test('worst pressure and latest state are separate, with no stale high-pressure 
   const f = fake(), c = f.context;
   c.setActive(true);
   assert.equal(c.snapshot().cpuStatus, 'pending');
-  f.time(900);
+  f.time(200);
   f.report('serious', 80);
-  f.report('critical', 300);
+  f.report('critical', 120);
   f.report('nonsense');
-  f.observer().queue.push({source: 'cpu', state:'nominal', time:800});
+  f.observer().queue.push({source: 'cpu', state:'nominal', time:180});
   assert.deepEqual(c.snapshot(), { v:1, logicalCores:12, memoryGiB:8, cpuStatus:'observed',
-    cpuPeak:'critical', cpuLast:'nominal', cpuAgeMs:100, cpuUpdates:3, lagSamples:0, lagLate:0 });
+    cpuPeak:'critical', cpuLast:'nominal', cpuAgeMs:20, cpuUpdates:3, lagSamples:0, lagLate:0 });
   c.reset();
   assert.equal(c.snapshot().cpuPeak, 'nominal');
   assert.equal(c.snapshot().cpuUpdates, 0);
-  f.report('serious', 750);
+  f.report('serious', 150);
   assert.equal(c.snapshot().cpuPeak, 'nominal');
-  f.time(6100); c.reset();
+  f.time(5400); c.reset();
   assert.equal(c.snapshot().cpuStatus, 'stale');
   assert.equal(c.snapshot().cpuPeak, undefined);
   f.report('fair');
@@ -71,15 +71,20 @@ test('foreground lag does not imply CPU pressure and is counted once across a la
   const f = fake(), c = f.context;
   delete f.win.PressureObserver;
   c.setActive(true);
-  f.time(1006); f.fire();
+  f.time(256); f.fire();
   assert.equal(c.snapshot().lagMaxMs, 6);
-  f.time(2120);
-  assert.deepEqual(c.snapshot(), {v:1, logicalCores:12, memoryGiB:8, cpuStatus:'unsupported', cpuUpdates:0, lagSamples:2, lagLate:1, lagMaxMs:114});
+  assert.equal(c.snapshot().lagLate16, undefined);
+  f.time(620);
+  assert.deepEqual(c.snapshot(), {v:1, logicalCores:12, memoryGiB:8, cpuStatus:'unsupported', cpuUpdates:0, lagSamples:2, lagLate:1, lagLate16:1, lagMaxMs:114});
   c.reset(); f.fire();
   assert.equal(c.snapshot().lagSamples, 0);
   assert.equal(c.snapshot().lagMaxMs, undefined);
-  f.time(3170); f.fire();
+  f.time(890); f.fire();
+  assert.equal(c.snapshot().lagLate, 0);
+  assert.equal(c.snapshot().lagLate16, 1);
+  f.time(1200); f.fire();
   assert.equal(c.snapshot().lagLate, 1);
+  assert.equal(c.snapshot().lagLate16, 2);
 });
 
 test('a hidden tab, disconnect and resumed tab do not inherit measurements', () => {
@@ -94,7 +99,7 @@ test('a hidden tab, disconnect and resumed tab do not inherit measurements', () 
   old.cb([{source:'cpu',state:'critical',time:40000}]);
   f.report('critical', 35000);
   assert.equal(c.snapshot().cpuStatus, 'pending');
-  f.time(41000); f.fire();
+  f.time(40250); f.fire();
   assert.equal(c.snapshot().lagMaxMs, 0);
   c.setActive(false); c.setActive(false);
   assert.equal(f.stops(), 2);
@@ -144,8 +149,8 @@ function loggingFixture(t) {
 
 test('long tasks, foreground lag and CPU state follow the episode without erasing raw skips', t => {
   const { f, logger, queue, sync } = loggingFixture(t);
-  f.time(1200); f.report('serious');
-  queue.push({startTime:60,duration:100},{startTime:600,duration:85.5});
+  f.time(450); f.report('serious');
+  queue.push({startTime:60,duration:100},{startTime:200,duration:85.5});
   Object.assign(sync,{frames:60,skips:3});
   const first = logger.flush('manual');
   assert.equal(first.skips,3);
@@ -156,8 +161,10 @@ test('long tasks, foreground lag and CPU state follow the episode without erasin
   assert.equal(load.longTaskSupported,true);
   assert.equal(load.longTaskTotalMs,185.5);
   assert.equal(load.lagMaxMs,200);
-  f.time(2500); f.report('nominal');
-  queue.push({startTime:10,duration:130},{startTime:1170,duration:60});
+  assert.equal(load.lagLate,1);
+  assert.equal(load.lagLate16,1);
+  f.time(1000); f.report('nominal');
+  queue.push({startTime:10,duration:130},{startTime:420,duration:60});
   sync.frames+=60;
   const next = logger.flush('manual');
   assert.equal(next.diagnostics.longTasks,1);
@@ -196,4 +203,40 @@ test('only foreground intervals of long tasks belong to the report, even with de
   f.time(13000); sync.frames += 60;
   queue.push({ startTime: 10500, duration: 240 }, { startTime: 11990, duration: 85 });
   assert.equal(logger.flush('manual').diagnostics.loadContext.longTaskTotalMs, 75);
+});
+
+test('external rAF and script-entry lags are recorded on loadContext while heavy JS and heavy GPU draws stay excluded', t => {
+  const { f, logger, sync } = loggingFixture(t);
+  f.time(150); f.report('nominal');
+  Object.assign(sync, {
+    frames: 300, skips: 5,
+    events: [
+      // External rAF delay like ep 26852 / 26889: light JS & light GPU, big rafLagMs.
+      { id: 1, at: 50, n: 2, lost: 2, handedMs: 25.9, rafLagMs: 25.7, workMs: 30.4, jsMs: 4.5, gpuMs: 4.1, gpuMsSource: 'frame', kinds: ['late', 'clock'], cause: 'clock' },
+      // Real heavy JS like ep 26926: must NOT be flagged as external load.
+      { id: 2, at: 80, n: 2, lost: 2, handedMs: 18, rafLagMs: 15, workMs: 148, jsMs: 141, kinds: ['work'], cause: 'work-overrun' },
+      // Real heavy GPU like ep 26919: must NOT be flagged as external load.
+      { id: 3, at: 110, n: 2, lost: 2, handedMs: 40.9, rafLagMs: 40.9, workMs: 41.7, jsMs: 0.5, gpuMs: 20.9, gpuQueueMs: 49.8, gpuMsSource: 'frame', kinds: ['gpu', 'late'], cause: 'gpu' },
+    ],
+    slowFrames: [
+      // Duplicate at same frame time as event 1 (must not double count) + separate quiet slowFrame.
+      { at: 50, frame: 10, ms: 30.4, usualMs: 4.7, what: 'overlap with prior draw 0.0 ms, queue 0.0 ms, its script began 25.7 ms late' },
+      { at: 140, frame: 20, ms: 25.1, usualMs: 0.8, what: 'overlap with prior draw 0.0 ms, queue 0.0 ms, its script began 24.6 ms late' },
+    ],
+  });
+  const ep = logger.flush('manual');
+  assert.equal(ep.diagnostics.loadContext.cpuPeak, 'nominal');
+  assert.equal(ep.diagnostics.loadContext.schedLagCount, 2);
+  assert.equal(ep.diagnostics.loadContext.schedLagMaxMs, 25.7);
+
+  // Heavy JS / GPU only must not emit schedLagCount.
+  f.time(200);
+  sync.frames += 60; sync.skips += 2;
+  sync.events.push(
+    { id: 4, at: 180, n: 1, lost: 1, handedMs: 18, rafLagMs: 16, workMs: 22, jsMs: 12, kinds: ['work'], cause: 'work-overrun' },
+    { id: 5, at: 190, n: 1, lost: 1, handedMs: 20, rafLagMs: 19, compiled: true, jsMs: 2, kinds: ['late'], cause: 'shader' },
+  );
+  const clean = logger.flush('manual');
+  assert.equal(clean.diagnostics.loadContext.schedLagCount, undefined);
+  assert.equal(clean.diagnostics.loadContext.schedLagMaxMs, undefined);
 });

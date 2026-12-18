@@ -8,7 +8,7 @@ import { aggregate, slim, isZeroSkipSlow } from '../lib/telemetry.mjs';
 import { joinNotes } from '../lib/notes.mjs';
 import { score, rollHistory, fixQueueMarkdown } from '../lib/score.mjs';
 import { renderPage } from '../lib/page.mjs';
-import { episodeLoad, loadGroup, replayLoad, returnLoad } from '../lib/load-context.mjs';
+import { episodeLoad, loadGroup, replayLoad, returnLoad, slimLoad, loadBreakdown } from '../lib/load-context.mjs';
 import { DEVICES } from '../../lib/devices.mjs';
 
 const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url)));
@@ -295,4 +295,100 @@ test('only a selected problem recording supplies replay load, including unknown 
   for (const ctx of [null, { ...high, v: 2 }, { ...high, cpuStatus: 'unsafe' }])
     assert.equal(replayLoad({ ...selected, loadContext: ctx }), 'System CPU pressure unknown (unreported)');
   assert.match(replayLoad({ ...selected, loadContext: { ...high, cpuPeak: 'invalid' } }), /unknown \(missing peak\)/);
+});
+
+test('external scheduler and timer load tracks in load.external, diverts timing regressions, and keeps visual complaints', () => {
+  const cleaned = slimLoad({
+    ...low, cpuPeak: 'nominal', cpuLast: 'nominal',
+    lagLate: 0, lagLate16: 2, lagMaxMs: 28.4,
+    schedLagCount: 3, schedLagMaxMs: 24.6,
+    longTaskSupported: true, longTaskTotalMs: 0,
+  });
+  assert.equal(cleaned.lagLate16, 2);
+  assert.equal(cleaned.schedLagCount, 3);
+  assert.equal(cleaned.schedLagMaxMs, 24.6);
+  assert.equal(slimLoad({ ...low, lagSamples: 0, lagLate16: 2, schedLagCount: 0, schedLagMaxMs: 20 }).lagLate16, undefined);
+  assert.equal(slimLoad({ ...low, schedLagCount: 0, schedLagMaxMs: 20 }).schedLagMaxMs, undefined);
+
+  // Baseline history for m5-jets so m5-jets jump triggers load-check vs regression
+  const hist = ['13', '14', '15'].reduce((h, day) => rollHistory(h, daily([
+    episode(1, { ...low, cpuPeak: 'nominal', lagMaxMs: 4, longTaskTotalMs: 0 }, { skips: 0, pops: 0, sig: '332', print: 'jets' }),
+  ], { date: '2026-12-' + day })), null);
+
+  // Episode 10: M5 Chrome nominal PressureObserver + client schedLag -> external load (lower group)
+  const epSched = episode(10, {
+    ...low, cpuPeak: 'nominal', cpuLast: 'nominal', lagLate: 0, lagLate16: 0, lagMaxMs: 4.5,
+    schedLagCount: 2, schedLagMaxMs: 24.5, longTaskSupported: true, longTaskTotalMs: 0,
+  }, { skips: 40, pops: 0, sig: '332', print: 'jets', urlHash: 'k=332&print=jets&chart=stereo' });
+
+  // Episode 11: M5 Chrome historical Dec-16 rafLagMs without schedLagCount
+  const epLegacyRaf = episode(11, {
+    ...low, cpuPeak: 'nominal', cpuLast: 'nominal', lagLate: 0, lagMaxMs: 4.5,
+    longTaskSupported: true, longTaskTotalMs: 0,
+  }, {
+    skips: 30, pops: 0, sig: '333', print: 'modular', urlHash: 'k=333&print=modular&chart=stereo',
+    skipEvents: [{ t: 100, dt: 40, rafLagMs: 18.5, jsMs: 2.0, gpuMs: 1.0, gpuQueueMs: 0 }],
+  });
+
+  // Episode 12: Safari unsupported PressureObserver + unexplained >16ms timer lag
+  const epSafari = episode(12, {
+    v: 1, logicalCores: 8, cpuStatus: 'unsupported', cpuUpdates: 0,
+    lagSamples: 12, lagLate: 0, lagLate16: 3, lagMaxMs: 31.4, longTaskSupported: false,
+  }, {
+    skips: 50, pops: 0, sig: '334', print: 'hyperbolic', urlHash: 'k=334&print=hyperbolic&chart=stereo',
+    deviceLabel: 'macOS 26 · Safari 26.2 · M5 Max',
+  });
+
+  // Episode 13: Unloaded view with real skips -> should be preferred in worstViews / worstLiveView
+  const epUnloaded = episode(13, {
+    ...low, cpuPeak: 'nominal', cpuLast: 'nominal', lagLate: 0, lagLate16: 0, lagMaxMs: 4.2,
+    longTaskSupported: true, longTaskTotalMs: 0,
+  }, { skips: 12, pops: 0, sig: '335', print: 'punctured_torus', urlHash: 'k=335&print=punctured_torus&chart=stereo' });
+
+  // Episode 14: Own JS stall (longTaskTotalMs > 0) -> NOT external load
+  const epOwnJs = episode(14, {
+    ...low, cpuPeak: 'nominal', cpuLast: 'nominal', lagLate: 1, lagMaxMs: 80.0,
+    longTaskSupported: true, longTaskTotalMs: 120.0,
+  }, { skips: 10, pops: 0, sig: '336', print: 'kleinian', urlHash: 'k=336&print=kleinian&chart=stereo' });
+
+  assert.equal(epSched.machineLoad.loaded, true);
+  assert.deepEqual(epSched.machineLoad.reasons, ['scheduler-lag']);
+  assert.equal(epLegacyRaf.machineLoad.loaded, true);
+  assert.deepEqual(epLegacyRaf.machineLoad.reasons, ['scheduler-lag']);
+  assert.equal(epSafari.machineLoad.loaded, true);
+  assert.deepEqual(epSafari.machineLoad.reasons, ['timer-lag']);
+  assert.equal(epUnloaded.machineLoad, undefined);
+  assert.equal(epOwnJs.machineLoad, undefined);
+
+  // Check s.devices.m5.live.load.external, loadBreakdown, and fixQueue diversion on externally loaded regression
+  const s = daily([epSched, epLegacyRaf, epSafari, epUnloaded, epOwnJs], { history: hist });
+  assert.equal(s.devices.m5.live.load.external.episodes, 3);
+  assert.equal(s.devices.m5.live.load.external.skips, 120);
+  assert.match(loadBreakdown(s.devices.m5.live.load), /external machine load 120\/14400/);
+
+  // worstViews and worstLiveView put unloaded punctured_torus (12 skips) ahead of externally loaded views (50 skips)
+  assert.match(s.devices.m5.live.worstViews[0].view, /punctured_torus/);
+  const devFix = s.fixQueue.find(q => q.devKey === 'm5' && /view/.test(q.kind));
+  assert.ok(devFix);
+  assert.match(devFix.view, /punctured_torus/);
+
+  // When only externally loaded episodes regress, score diverts to load-check instead of regression
+  const sLoadedOnly = daily([epSched], { history: hist });
+  assert.equal(sLoadedOnly.loadChecks.length > 0, true);
+  assert.equal(sLoadedOnly.regressions.length, 0);
+  const loadedFix = sLoadedOnly.fixQueue.find(q => q.title.includes('jets'));
+  assert.equal(loadedFix?.kind, 'load-check');
+
+  // Principle 10: visual fault + complaint on an externally loaded episode stays non-load-check / never hidden
+  const visualNote = joinNotes([{
+    id: 'n-vis', text: 'Feedback for Orbiflow. The picture is blurry on my laptop.', ts,
+  }], [epSched], config);
+  const sVisual = daily([epSched, epUnloaded], { history: hist, notes: visualNote });
+  const visFix = sVisual.fixQueue.find(q => q.noteIds?.includes('n-vis'));
+  assert.ok(visFix);
+  assert.notEqual(visFix.kind, 'load-check');
+  const html = renderPage({ summary: s, config });
+  assert.match(html, /<dt>External load<\/dt>/);
+  assert.match(html, /external rAF lags/);
+  assert.match(html, /machine load/);
 });

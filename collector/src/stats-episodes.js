@@ -44,7 +44,7 @@ import {
   sanitizeTransportTrim,
   sanitizeStr,
 } from './stats-ingest.js';
-import { sanitizeLoadContext, cpuPressureCode } from './load-context.js';
+import { sanitizeLoadContext, cpuPressureCode, assessMachineLoad } from './load-context.js';
 import { GROUND_FIELDS, sanitizeJetMotion, jetMotionSummary } from './jet-motion.js';
 import { validTouchPair, validTouchPath } from './touch-path.js';
 import { episodeBreakdown, episodeCauses } from './skip-breakdown.js';
@@ -1280,6 +1280,12 @@ export function formatEpisodeMarkdown(ep) {
         ? '- **High CPU pressure during this episode.** Compare with lighter load before attributing skips. The source of pressure is unknown.'
         : cpuPressureCode(load) === 1 ? '- CPU pressure did not reach serious during observations.' : '- CPU pressure unknown.',
     ] : []),
+    ...(() => {
+      const ml = assessMachineLoad(ep);
+      return ml.loaded && ml.pressureCode !== 2
+        ? [`- **Machine load detected during this episode** (${ml.reasons.join(', ')}). Compare with an unloaded machine before attributing skips.`]
+        : [];
+    })(),
     `- **Host / App:** ${ep.host} / \`${ep.app}\` (session \`${ep.sessionId || '-'}\`)`,
     `- **View:** sig=\`${ep.sig || '-'}\`, kind=\`${ep.kind || '-'}\`, print=\`${ep.print || '-'}\`, chart=\`${ep.chart || '-'}\`, mode=\`${ep.mode || '-'}\`, jetsLook=\`${ep.jetsLook || '-'}\`, zoom=${ep.zoom}, tier=${tierLabel}, toy=${ep.toy ? 1 : 0}, decomposing=${ep.decomposing ? 1 : 0}, playing=${ep.playing ? 1 : 0}`,
     ...(ep.markFace ? [`- **Calculated top bar** · \`${ep.markFace}\``] : []),

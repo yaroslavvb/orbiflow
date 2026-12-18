@@ -299,8 +299,11 @@ function worstLiveView(live, summary, devKey, S, green = -Infinity) {
     rows = (summary?.views ?? []).map((v) => ({ view: v.view, ...(v.perDevice?.[devKey] ?? {}) }));
   }
   const skipsOf = (r) => (Number.isFinite(r.skips) ? r.skips : (r.per1k * (r.frames ?? 0)) / 1000);
+  const unloadedSkipsOf = (r) => Math.max(0, skipsOf(r) - (r.load?.pressure?.skips ?? 0) - (r.load?.external?.skips ?? 0));
   rows = rows.filter((r) => r && r.view && (r.frames ?? 0) >= S.minFrames && Number.isFinite(r.per1k) && r.per1k > green);
-  rows.sort((a, b) => skipsOf(b) - skipsOf(a) || b.per1k - a.per1k || (b.frames ?? 0) - (a.frames ?? 0));
+  rows.sort((a, b) => ((unloadedSkipsOf(b) > 0 ? 1 : 0) - (unloadedSkipsOf(a) > 0 ? 1 : 0))
+    || unloadedSkipsOf(b) - unloadedSkipsOf(a)
+    || skipsOf(b) - skipsOf(a) || b.per1k - a.per1k || (b.frames ?? 0) - (a.frames ?? 0));
   const w = rows[0];
   if (!w) return null;
   return { view: w.view, frames: w.frames, load: w.load, skips: w.skips ?? Math.round((w.per1k * w.frames) / 1000), per1k: w.per1k,
@@ -699,16 +702,19 @@ function isRise(from, to, green, S) {
 // The day's scope for its views: attended when telemetry split its devices so (views follow the devices).
 const dayScope = (devices) => (Object.values(devices ?? {}).some((d) => d?.scope === 'attended') ? 'attended' : 'all');
 
-// A rise established at observed nominal/fair pressure stands on its own.
+// A rise established at observed nominal/fair pressure (without external load) stands on its own.
 // Also ask whether the ordinary score still rises after removing *only*
-// the serious/critical episodes. One skip in those must not hide a rise
+// the serious/critical and external machine-loaded episodes. One skip in those must not hide a rise
 // on browsers without pressure support. Keep their readings unknown.
 function needsLoadCheck(load, S, exceeds) {
-  if (!(load?.pressure?.skips > 0)) return false;
-  const { lower, unknown } = load;
-  if (lower?.frames >= S.minFrames && exceeds(lower.per1k)) return false;
-  const frames = (lower?.frames ?? 0) + (unknown?.frames ?? 0);
-  const skips = (lower?.skips ?? 0) + (unknown?.skips ?? 0);
+  const loadedSkips = (load?.pressure?.skips ?? 0) + (load?.external?.skips ?? 0);
+  if (!(loadedSkips > 0)) return false;
+  const { lower, unknown, external } = load;
+  const lowerUnloadedFrames = (lower?.frames ?? 0) - (external?.lowerFrames ?? 0);
+  const lowerUnloadedSkips = (lower?.skips ?? 0) - (external?.lowerSkips ?? 0);
+  if (lowerUnloadedFrames >= S.minFrames && exceeds(rate(lowerUnloadedSkips, lowerUnloadedFrames))) return false;
+  const frames = (lower?.frames ?? 0) + (unknown?.frames ?? 0) - (external?.frames ?? 0);
+  const skips = (lower?.skips ?? 0) + (unknown?.skips ?? 0) - (external?.skips ?? 0);
   return frames < S.minFrames || !exceeds(rate(skips, frames));
 }
 
@@ -1957,7 +1963,7 @@ function promptFor(it, rank, summary, config) {
     steps.push(`Verify on that device class (${label}): this view with ${targetWords(t)} and no new pops${notes.length ? ', and what the note describes gone' : ''}; give the numbers before and after.${missed ? ' The instruments missed it: add or tune a detector that would have caught it, and show it catching the replayed episode.' : ''} ${telemetryEnds}`);
   }
   if (it.kind !== 'load-check' && notes.some(n =>
-    n.category === 'jerk' && replayLoad(n) && loadGroup(n.loadContext) !== 'lower')) {
+    n.category === 'jerk' && replayLoad(n) && (loadGroup(n.loadContext) !== 'lower' || n.machineLoad?.loaded))) {
     steps.push('Before attributing slowness to a build, compare the same action, view, browser, device and build at nominal or fair CPU pressure if available. Missing readings cannot rule out overload. High pressure can include the page itself.');
   }
   const cites = [...notes.map((n) => `Note ${n.id}, ${noteWhen(n, config)}, ${noteDevice(config, n.devKey).short}: "${clip(n.text, 200)}" ${pageAddress(config, noteUrl(n, summary)) ?? addr ?? ''}`.trim()),
@@ -2020,11 +2026,12 @@ export function fixQueue(summary, config) {
   // or no single view reached the frame floor. Never divert a detector note.
   for (const r of summary.loadChecks ?? []) {
     const d = summary.devices[r.devKey];
-    const w = !r.view && d?.live?.worstViews?.find(x => x.load?.pressure?.skips);
-    const view = r.view || w?.view || d?.live?.load?.replay?.view || null;
+    const w = !r.view && d?.live?.worstViews?.find(x => x.load?.pressure?.skips || x.load?.external?.skips);
+    const view = r.view || w?.view || d?.live?.load?.replay?.view || d?.live?.load?.externalReplay?.view || null;
+    const onlyExt = !(d?.live?.load?.pressure?.skips > 0) && (d?.live?.load?.external?.skips > 0);
     add({
       kind: 'load-check', devKey: r.devKey, view, url: r.url ?? w?.url ?? null,
-      title: `${d.short}${view ? ' · ' + displayView(view) : ''} — repeat under lower CPU pressure`,
+      title: `${d.short}${view ? ' · ' + displayView(view) : ''} — repeat under lower ${onlyExt ? 'machine load' : 'CPU pressure'}`,
       evidence: [r.why, ...(!r.view ? ['Whole device. ' + loadBreakdown(d.live?.load)] : [])],
       noteIds: [], episodes: [], build: d.buildsBySkips?.[0]?.build ?? null,
     });
@@ -2051,12 +2058,13 @@ export function fixQueue(summary, config) {
     if (load) it.evidence.push('This view. ' + loadBreakdown(load));
     if (it.kind === 'load-check' || it.also.includes('load-check')) {
       it.evidence.push('High CPU pressure may include the page itself. Check the same view at lower pressure before attributing a change to the build.');
-      const replay = load?.replay ?? (d?.live?.load?.replay?.view === it.view ? d?.live?.load?.replay : null);
+      const replay = load?.replay ?? load?.externalReplay ?? (d?.live?.load?.replay?.view === it.view ? d?.live?.load?.replay : d?.live?.load?.externalReplay?.view === it.view ? d?.live?.load?.externalReplay : null);
       if (it.kind === 'load-check' && replay && !it.noteIds.length) {
         it.episodes.push(replay.id);
         it.url = replay.url || it.url;
         it.build = replay.build || it.build;
-        it.evidence.push(`Episode ${replay.id}${replay.browser ? ' in ' + replay.browser : ''} recorded ${replay.skips} skips under high pressure.`);
+        const loadDesc = load?.pressure?.skips || !(load?.external?.skips) ? 'high pressure' : 'machine load';
+        it.evidence.push(`Episode ${replay.id}${replay.browser ? ' in ' + replay.browser : ''} recorded ${replay.skips} skips under ${loadDesc}.`);
       }
     }
     for (const id of it.noteIds) {
