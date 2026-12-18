@@ -22547,3 +22547,92 @@ Corners of one order are numbered (`∗2223`: `∗2₁ ∗2₂ ∗2₃ ∗3`), a
 - 11. **Not tried:** his devices. The run is in the entry above.
 
 **Waiting for his look** on the Pixel 10 at [∗642 in the Jets](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&p=k0-k1-k2&c=&print=jets): the key under the picture lists three views.
+
+## Thu 17 Dec 2026 · n-1216-123314, n-1216-135102 & n-1217-123109 · Period-normalized Play pace (1x = 1 period, 1/2 & 1/3 marks, Slide direction) decoupled from zoom · Hub #388
+
+> Feedback to OrbiFlow: I want the trajectories to also align. Yes, I'm looking at star 2223, and I have a time offset on the translation. I want to have a way to also have animations where I'm moving along the translation. So, in my play trajectory dialog, I want— I want the translation to be one of the directions, and also I want to be able to sync it to the period where. Maybe have an extra checkbox, like normalized base, where the normalized base— Actually, it should be normalized by default. So, I think if I select the trajectory in the play along the generator, 1x means the period of the animation would also correspond to the period of traversing the generator fully.
+
+(Wed 16 Dec, 12:33, n-1216-123314.)
+
+> Feedback for Orbiflow. Yeah, I need the— I need the way to synchronize the speed of the scrolling to the period. So, as an example, I'm looking at *642*, I select it in the— in the play selector box, I select the animation along mirror B, and it's going at 1x. But this speed, 1x, it's— well, I think this mirror, it goes between two kaleidoscopic centers of degree 6, but it's doing it not synchronized to the period. So, I think I need to be able to select the speed where speed 1x would go, um, would do it in one period. But I also have an option: when I have time symmetries of one-half and one-third, I should also have an option to have this rotation speed to also be one-half and one-third, so that should affect the marks I'm using.
+
+(Wed 16 Dec, 13:51, n-1216-135102.)
+
+> Feedback to OrbiFlow: when I zoomed in, the speed of rotation—so I just—on Star 642 on the iPad I selected "rotate around one of the generators," and when I zoomed in it slowed down the rotation speed significantly. This should be decoupled; it should rotate at the same speed regardless of zoom.
+
+(Thu 17 Dec, 12:31, n-1217-123109.)
+
+**Telemetry**
+
+- 16 Dec, 12:33: macOS 26 · Chrome 159 · M5 Max, build `2c725a2`, on GitHub Pages: `*2223` · clocks · disc. Nearest episode 27063 (6 skips, 0 pops in 397 frames, tc `g1_p4.0123.0132.1203_t2.0.0.1`). View: https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=clocks&tc=g1_p4.0123.0132.1203_t2.0.0.1&dec=0&dir=mirror . Replay: `node tools/repro-episode.mjs 27063`.
+- 16 Dec, 13:51: iPad (M4) · Safari 27.2, build `2c725a2`, on GitHub Pages: `*2223` · jets · disc. Nearest episode 27736 (1 skip, 0 pops in 720 frames, rate `2.46`). Replay: `node tools/repro-episode.mjs 27736`.
+- 17 Dec, 12:31: iPad (M4) · Chrome 159, build `f573ff1`, on GitHub Pages: `*642` · jets · disc (`z=3.24`). Nearest episode 29445 (0 skips, 0 pops in 124 frames). View: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_1.1803634558_0.1546850677_0.6816719518&z=3.24&dir=orbit.6&play=1&paused=1 . Replay: `node tools/repro-episode.mjs 29445`.
+
+**Class.** Every named generator trajectory (`orbit`, `mirror`, `glide`, `slide`/`trans`, `cut`, `handle`, `horo`, `spin`, `cw`, `ccw`) across hyperbolic, flat, spherical, and frieze orbifolds, plus `#path-pop` pace detents (`0.33` / `×⅓`, `0.5` / `×½`, `1`, `4`, `8`) and deduplicated `Slide` translation ways for orbifolds with translation generators (`*2223`, `***`, `*22*`, `**`, `2223`, `2225`, `*2225`, `*2233`, wallpapers), leaving numeric `dir=<deg>` and auto `dir=null` at `PLAY.PX_PER_SEC`.
+
+**Built (`2ebfc9f4`).** Normalized named generator ways to traverse one generator period per `TC_PERIOD` (6 s) scaled by `exactRate(rate)` (mapping `0.33` to exact `1/3`) and completely decoupled from zoom (`src/play-controller.js`). Added `Slide` (`slide` / `trans` tokens) to `buildOrbifoldWays` and `0.33` (`×⅓`) to `RATE_DETENTS` (`src/play-path.js`, `src/path-pop.js`, `src/page.template.html`), updating the 6 unit and 5 browser check files whose old assertions hardcoded `[0.5, 1, 4, 8]` or `*2223`'s 8-way count.
+
+**Built and checked**
+
+- 0, 1, 2, 4, 5, 7, 8, 9, 10. Combined unit suite passed `351/351` (1 skipped WebKit); guarded Chromium Play ratchets passed `69/69` across all 5 sections (`*642` `dir=orbit.6` stayed `0.174` rad/s across `z=1, 3.24, 8`; `*2223` showed 9 ways ending in `Slide` with `1x` `0.2195`, `0.5` `0.1097`, `0.33` `0.0732` rad/s; `#path-pop` PNGs inspected dark+light).
+- 11. **Not tried:** physical iPad/Pixel/Safari.
+
+**Waiting for his look** on the iPad/Mac at [∗642 orbit 6 zoomed 3.24×](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_1.1803634558_0.1546850677_0.6816719518&z=3.24&dir=orbit.6&play=1&paused=1) and [∗2223 Slide at ×⅓](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=clocks&tc=g1_p4.0123.0132.1203_t2.0.0.1&dec=0&dir=slide&rate=0.33).
+
+## Thu 17 Dec 2026 · n-1217-120630 · Generator marks shrink with the pattern around them · Hub #389
+
+> Feedback to OrbiFlow. I'm looking at the animation with the generators turned on. I think the generator should shrink with size, so as everything around it shrinks, the generator size should also shrink.
+
+(Thu 17 Dec, 12:06.)
+
+**Telemetry.** macOS 10.15 · Safari 26.6, build `38e8343`, on GitHub Pages: `*642` · jets · disc (`marks=1`). Nearest episode 29323 (1 skip, 0 pops in 745 frames, 745 blurred mark draws). His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.5707963268_0.988268922_0&dir=mirror.0&play=1&paused=1 . Replay: `node tools/repro-episode.mjs 29323`.
+
+**Class.** Generator marks (cone points, mirror corners, high-genus ring badges, directional arrowheads, sub-pixel dots, Time+Color copy marks) across all 2D and WebGL2 mark painters (`disc`, `klein`, `uhp`, `band`, `plane`, `proj`, `riemann`, `ring`, `globe`, `stereo`, `projdisc`, `lambert`, `peirce`, `tc-over`).
+
+**Built (`058e344d`).** Added shared analytical local-scale helpers (`markRefScale`, `markLocalRadius`, `screenScaleAt`, `markFadeBucket`, `markArrowSize`) in `src/marks.js` and wired `k / kRef` proportional sizing across `disc-paint-2d.js`, `disc-paint-sphere.js`, `chain-gl-layers.js`, `euclid-draw.js`, `sphere-draw.js`, `sphere-gl.js`, `sphere-marks.js`, and `tc-over.js`, matching `window.orbiflow.marks()` stats with analytic `C^0` Riemann `riemannView[8]` reference and smooth sub-pixel fade (`[MARK_FADE_LO, MARK_FADE_HI]`).
+
+**Built and checked**
+
+- 0, 1, 2, 4, 7, 10. Combined unit suite passed `351/351` (1 skipped WebKit); `2(13)(13)` ring-badge moving ratchet failure mended; Chromium screenshots + `window.orbiflow.marks()` inspected across `*642` `disc`/`klein`/`band`/`uhp`, `*632` `proj`/`riemann`, `*532` spherical charts, and `2345` `tc-over`. Note: the 6 `fresh` failures in `the marks` and `dashed mirror and glide` match the pre-existing `origin/main` baseline `52f00f4f`.
+- 11. **Not tried:** physical iPad/Mac Safari.
+
+**Waiting for his look** on the Mac/iPad at [∗642 Jets with marks on](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.5707963268_0.988268922_0&dir=mirror.0&play=1&paused=1) (and `&chart=klein`, `&chart=band`, `[∗632 Riemann](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&marks=1&chart=riemann)`, `[∗532 Globe](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&marks=1&chart=globe)`).
+
+## Thu 17 Dec 2026 · n-1217-114632 · Unified linear-light motion blur for Clocks' own animation · Hub #390
+
+> Feedback for OrbiFlow: for the clock animation, it seems like the clock, there is no motion blur in the clock, so there is an edge moving. I think there should be, like, a universal motion blur solution that touches all the motion.
+
+(Thu 17 Dec, 11:46.)
+
+**Telemetry.** macOS 26 · Chrome 159 · M5 Max, build `745026b`, on GitHub Pages: `3333` · clocks · uhp (`tc=t3.1.0.0`). Nearest episode 29196 (53 skips, 7 pops in 252 frames). His view: https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&chart=uhp&print=clocks&marks=0&tc=t3.1.0.0&v=1_-0.9839968786_0.8402143455_-1.5341878322 . Replay: `node tools/repro-episode.mjs 29196`.
+
+**Class.** Every Clocks rendering path (2D, WebGL mesh, sphere shutter, Riemann/projective ball GL) at rest and coupled with camera pan/zoom/turn across all charts, Time+Color offsets, and themes.
+
+**Built (`baa604e8`).** Integrated Clocks' phase sweep `deltaPhi` over the same trailing shutter `[t - (1 + soft)*open, t]` in linear light (`fillSweep`, `clockMixRgb`, `clocksExposure`, `BALL_FS`/`CELL_FS` `frontFull` coupled with `us`) in `src/clocks.js`, `src/clocks-view.js`, `src/clocks-mesh-gl.js`, and `src/clocks-ball-gl.js`, keeping `shutter=0`/`still:true` exact and `ball.taps()`/`steps()`/`scale` meters unchanged during rest hand blur.
+
+**Built and checked**
+
+- 0, 1, 3, 7, 8, 10. Combined unit suite passed `351/351` (1 skipped WebKit); combined Clocks Chromium ratchets passed `141/143` across 18 sections (the 2 failures, `A print that moves by itself` `let go STILL held` and baseline `3333 UHP Scrolls Play x16`, are pre-existing on `origin/main` `52f00f4f`); visually inspected Chromium `mblur=0` vs `mblur=2` renders across `3333` UHP, `*632` disc/band, `2222` plane/proj/Riemann, and `*532` globe (dark+light).
+- 11. **Not tried:** physical iPad/Android devices.
+
+**Waiting for his look** on the Mac at [3333 Clocks UHP](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&chart=uhp&print=clocks&marks=0&tc=t3.1.0.0&v=1_-0.9839968786_0.8402143455_-1.5341878322).
+
+## Thu 17 Dec 2026 · n-1217-142839 · Unfolding 632 and Euclidean pillows show the active pattern on the shape from the start · Hub #391
+
+> Feedback to OrbiFlow: I'm looking at 236, which has a nice unfolding animation, and right now the commas appear later. Can you transform— There's a smooth animation of the surface transforming, but can you also map the pattern so that when I'm unfolding things like 236, the pattern doesn't gradually appear? The pattern is there to start with, in the initial phase of unfolding, in the shape view.
+
+(Thu 17 Dec, 14:28.)
+
+**Telemetry.** iPad (M4) · Chrome 159, build `df694bd`, on GitHub Pages: `632` · jets · plane (`tc=c2.1.0_t2.1.0`, `rate=0.5`, `dir=orbit.6`). Nearest episode 29994 (0 skips, 0 pops in 33 frames). View: https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&tc=c2.1.0_t2.1.0&v=0_0_-2.5936195&eye=-0.258_0.064_1_0.001&tab=surface&rate=0.5&dir=orbit.6 . Replay: `node tools/repro-episode.mjs 29994`.
+
+**Class.** All four flat Euclidean spherical-topology pillows (`632`, `442`, `333`, `2222`) across dark/light themes, Time+Color, and active prints (`jets`, `weave`, `clocks`, `plain`), while preserving `o`, `**`, `oo`, hyperbolic/spherical surfaces, and `sv=figure`.
+
+**Built (`d054e464`, `e3f7adf0`).** Added `createPillow` in `src/unfold-pillow.js` and wired `pillow` into `printedShapes`, `printedUnfold`, `torusPrint`, `gl3Printed`, `pageLoop`, and `unfoldView` so flat spherical pillows wrap the live periodic sublattice directly onto the 3D shape from `unf=0` through unfolding and tiling, keeping continuous `C^0` morph (`MORPH_T=0.68`) and outward CCW shading. Updated the 5 legacy Figure-unfold check scripts (`e3f7adf0`) to pass `&sv=figure` on `632`/`442`/`333`/`2222` where testing legacy Figure behavior (matching `o`/`**`).
+
+**Built and checked**
+
+- 0, 1, 2, 4, 5, 7, 8, 9. Combined unit suite passed `351/351` (1 skipped WebKit); Chromium printed-pillow / `sv-key` / Plain / Figure-unfold ratchets passed `50/50` (`Donut`, `Plain replaces`, `upper-left key`, `oo defaults`, `Plain uses two-sided`, `Unfold on o`, `o inherits`) plus `17/17` on `Unfold in the Surface's box`, plus `unfold stays in the Surface's box`, `an unfolding's sheet is solid`, and `Unfold seam submissions` (pre-existing `oo` fade and `532` ball evenness failures remain on `origin/main` `52f00f4f`); visually inspected 15 Chromium PNGs across `632`, `442`, `333`, `2222`, `o`, `**`, `oo` from `unf=0` to `unf=1`.
+- 11. **Not tried:** physical iPad/Android devices.
+
+**Waiting for his look** on the iPad/Mac at [632 unfolding from 0.023](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&tc=c2.1.0_t2.1.0&v=0_0_-2.5936195&eye=-0.258_0.064_1_0.001&tab=surface&unf=0.023&rate=0.5&dir=orbit.6) (and `442`, `333`, `2222` from `unf=0` through `unf=1`).
+
