@@ -3897,3 +3897,52 @@ test('skip-log: setIdleSleeping(true) cuts off all periodic/burst/idle/lifecycle
     if (prevSendBeacon !== undefined && globalThis.navigator) globalThis.navigator.sendBeacon = prevSendBeacon;
   }
 });
+
+test('skip-log: zoom cadence telemetry preserves effectiveFps, staleFrames, and sampled-scene-repeat idempotently', () => {
+  let clock = 50_000;
+  let syncState = { skips: 0, frames: 60, clockHz: 60, by: 'handover', events: [], slowFrames: [] };
+  let fidState = {
+    pops: 0, grade: 'sharp', events: [], nearMisses: [],
+    anomalies: [{ seq: 1, t: 50_200, kind: 'sampled-scene-repeat', severity: 'medium', effectiveFps: 30, freshFrames: 6, staleFrames: 6, samples: 12, zeroFrac: 0.5, streak: 1, displayHz: 60 }],
+    cadence: {
+      frames: 12, freshFrames: 6, staleFrames: 6, cadenceRatio: 0.5, effectiveFps: 30,
+      displayHz: 60, maxStaleRun: 1, subRate: 'half', cadenceDrop: true,
+      parentEffectiveFps: 10, childEffectiveFps: 30, pixelEffectiveFps: 30,
+    },
+  };
+  const logger = createSkipLogger({
+    storage: makeMemoryStorage(),
+    now: () => clock,
+    flushDelayMs: 0,
+    idleFlushDelayMs: 0,
+    attachLifecycle: false,
+    getSync: () => syncState,
+    getView: () => ({ sig: '532', kind: 'S', print: 'jets', chart: 'globe', zoom: 4, tier: 0, playing: true, url: '#k=532' }),
+    getFidelity: () => fidState,
+  });
+
+  clock += 500;
+  const ep = logger.flush('manual');
+  assert.ok(ep);
+  assert.equal(ep.effectiveFps, 30);
+  assert.equal(ep.staleFrames, 6);
+  assert.equal(ep.cadenceFrames, 12);
+  assert.equal(ep.cadenceDrop, true);
+  assert.equal(ep.fidelity.effectiveFps, 30);
+  assert.equal(ep.fidelity.parentEffectiveFps, 10);
+  assert.equal(ep.fidelity.childEffectiveFps, 30);
+  assert.ok(ep.slowNotes.some(n => n.startsWith('cadence:30fps 6/12held')));
+  const repAnom = ep.anomalies.find(a => a.kind === 'sampled-scene-repeat');
+  assert.ok(repAnom);
+  assert.equal(repAnom.effectiveFps, 30);
+  assert.equal(repAnom.staleFrames, 6);
+
+  const c1 = compactReportForStorage(ep);
+  const c2 = compactReportForStorage(c1);
+  assert.deepEqual(c2, c1, 'compactReportForStorage must remain idempotent with cadence fields');
+  assert.equal(c1.effectiveFps, 30);
+  assert.equal(c1.staleFrames, 6);
+  assert.equal(c1.cadenceFrames, 12);
+  assert.equal(c1.cadenceDrop, true);
+  logger.close();
+});

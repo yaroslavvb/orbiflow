@@ -944,3 +944,220 @@ export function measureBackbufferStarPatches(bytes, count, strideW = 32, side = 
   }
   return out;
 }
+
+export const CADENCE_STALE_DIFF = 0.0010;
+export const CADENCE_DROP_RATIO = 0.72;
+
+export const CADENCE_FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uCurr;
+uniform sampler2D uPrev;
+uniform vec2 uShiftUv;
+uniform float uZoomRatio;
+uniform vec4 uDiscMask;
+uniform float uRotRad;
+uniform float uAspect;
+out vec4 o;
+void main() {
+  float invZoom = 1.0 / max(0.05, uZoomRatio);
+  float cRot = cos(uRotRad), sRot = sin(uRotRad), asp = max(0.05, uAspect);
+  vec2 centre = vec2(uDiscMask.w > 0.0 ? uDiscMask.w : 0.5, 0.5);
+  float sumAll = 0.0, cntAll = 0.0;
+  float sumCenter = 0.0, cntCenter = 0.0;
+  float sumOuter = 0.0, cntOuter = 0.0;
+  for (int iy = 0; iy < 16; iy++) {
+    for (int ix = 0; ix < 16; ix++) {
+      vec2 uv = (vec2(float(ix), float(iy)) + 0.5) / 16.0;
+      vec2 shift = uShiftUv;
+      bool inCenter = false;
+      if (uDiscMask.x > 0.0 && uDiscMask.y > 0.0) {
+        vec2 q = (uv - centre) / uDiscMask.xy;
+        float q2 = dot(q, q);
+        if (q2 > 0.88) continue;
+        float wFlow = max(0.0, 1.0 - q2);
+        shift *= (uDiscMask.z < 0.75 ? sqrt(wFlow) : wFlow);
+        inCenter = q2 <= 0.25;
+      } else {
+        vec2 dc = uv - vec2(0.5);
+        inCenter = dot(dc, dc) <= 0.09;
+      }
+      vec2 dp = uv - centre;
+      if (abs(uRotRad) > 1e-5) {
+        dp.x *= asp;
+        dp = vec2(cRot * dp.x + sRot * dp.y, -sRot * dp.x + cRot * dp.y);
+        dp.x /= asp;
+      }
+      vec2 prevUv = centre + (dp - shift) * invZoom;
+      if (prevUv.x < 0.015 || prevUv.x > 0.985 || prevUv.y < 0.015 || prevUv.y > 0.985) continue;
+      vec4 c = textureLod(uCurr, uv, 0.0);
+      vec4 p = textureLod(uPrev, prevUv, 0.0);
+      vec4 d = abs(c - p);
+      float diff = (d.r + d.g + d.b + 0.5 * d.a) / 3.5;
+      sumAll += diff; cntAll += 1.0;
+      if (inCenter) { sumCenter += diff; cntCenter += 1.0; }
+      else { sumOuter += diff; cntOuter += 1.0; }
+    }
+  }
+  if (cntAll <= 0.0) { o = vec4(0.0); return; }
+  float wholeDiff = sumAll / cntAll;
+  float centerDiff = cntCenter > 0.0 ? sumCenter / cntCenter : wholeDiff;
+  float outerDiff = cntOuter > 0.0 ? sumOuter / cntOuter : wholeDiff;
+  o = vec4(clamp(wholeDiff * 16.0, 0.0, 1.0), clamp(centerDiff * 16.0, 0.0, 1.0), clamp(outerDiff * 16.0, 0.0, 1.0), clamp(cntAll / 256.0, 0.0, 1.0));
+}`;
+
+/** Decode a 1D RGBA8 cadence burst readback into normalized per-interval diff samples. */
+export function decodeCadenceBurstBytes(bytes, metaList = []) {
+  if (!bytes || bytes.length < 4) return [];
+  const n = Math.min(Math.floor(bytes.length / 4), Array.isArray(metaList) ? metaList.length : Math.floor(bytes.length / 4));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const off = i * 4;
+    const m = (Array.isArray(metaList) && metaList[i]) ? metaList[i] : {};
+    out.push({
+      ...m,
+      wholeDiff: bytes[off] / (255 * 16),
+      centerDiff: bytes[off + 1] / (255 * 16),
+      outerDiff: bytes[off + 2] / (255 * 16),
+      validFrac: bytes[off + 3] / 255,
+    });
+  }
+  return out;
+}
+
+/**
+ * Summarize per-frame picture freshness/cadence from GPU diff samples and/or step clocks.
+ * Distinguishes 60 Hz live frames from 30/15 Hz repeated-frame cadences while ignoring
+ * completely still/paused/unseeded scenes.
+ */
+export function summarizeCadenceSamples(samples, opts = {}) {
+  const list = Array.isArray(samples) ? samples : [];
+  const staleThresh = Number.isFinite(opts.staleDiff) && opts.staleDiff > 0 ? opts.staleDiff : CADENCE_STALE_DIFF;
+  const dropRatio = Number.isFinite(opts.dropRatio) && opts.dropRatio > 0 ? opts.dropRatio : CADENCE_DROP_RATIO;
+  const minValidFrac = Number.isFinite(opts.minValidFrac) ? opts.minValidFrac : 0.20;
+  const dts = [];
+  let peakWholeDiff = 0, peakCenterDiff = 0;
+  for (const s of list) {
+    if (!s || s.paused || s.running === false) continue;
+    if (Number.isFinite(s.dtMs) && s.dtMs >= 4 && s.dtMs <= 250) dts.push(s.dtMs);
+    if (Number.isFinite(s.wholeDiff) && (s.validFrac === undefined || s.validFrac >= minValidFrac)) {
+      if (s.wholeDiff > peakWholeDiff) peakWholeDiff = s.wholeDiff;
+      if (Number.isFinite(s.centerDiff) && s.centerDiff > peakCenterDiff) peakCenterDiff = s.centerDiff;
+    }
+  }
+  dts.sort((a, b) => a - b);
+  const medianDt = dts.length ? dts[dts.length >> 1] : 16.67;
+  const displayHz = Number.isFinite(opts.displayHz) && opts.displayHz > 0
+    ? opts.displayHz
+    : clampVal(1000 / Math.max(4, medianDt), 20, 240);
+
+  let frames = 0, freshFrames = 0, staleFrames = 0, totalMs = 0, curStale = 0, maxStaleRun = 0;
+  let parentFrames = 0, parentFreshFrames = 0, parentTotalMs = 0;
+  let childFrames = 0, childFreshFrames = 0, childTotalMs = 0;
+  let pixelFrames = 0, pixelFreshFrames = 0, pixelTotalMs = 0;
+  let hasExplicitStepDrop = false, hasMovingRun = false;
+
+  for (const s of list) {
+    if (!s || s.paused || s.running === false) continue;
+    const dt = clampVal(Number.isFinite(s.dtMs) && s.dtMs > 0 ? s.dtMs : medianDt, 4, 250);
+    const hasPixel = Number.isFinite(s.wholeDiff) && (s.validFrac === undefined || s.validFrac >= minValidFrac);
+    const hasSteps = s.steps !== undefined && s.steps !== null && Number.isFinite(s.steps);
+    const hasChildSteps = Boolean(s.childActive) && (s.childBlend === undefined || s.childBlend >= 0.5) && s.childSteps !== undefined && s.childSteps !== null && Number.isFinite(s.childSteps);
+    const isMoving = Boolean(s.moving || s.zooming || (Number.isFinite(s.speedPx) && s.speedPx >= 0.15));
+    if (isMoving) hasMovingRun = true;
+
+    let pixelFresh = null;
+    if (hasPixel) {
+      const childDom = Boolean(s.childActive) && (s.childBlend === undefined || s.childBlend >= 0.5) && Number.isFinite(s.centerDiff);
+      const metric = childDom ? (isMoving ? Math.max(s.wholeDiff, s.centerDiff) : s.centerDiff) : s.wholeDiff;
+      const peakMetric = childDom ? Math.max(peakWholeDiff, peakCenterDiff) : peakWholeDiff;
+      const thresh = isMoving ? Math.max(staleThresh, 0.10 * peakMetric) : staleThresh;
+      pixelFresh = metric >= thresh;
+      pixelFrames++;
+      pixelTotalMs += dt;
+      if (pixelFresh) pixelFreshFrames++;
+    }
+
+    if (hasSteps) {
+      parentFrames++;
+      parentTotalMs += dt;
+      if (s.steps > 0) parentFreshFrames++;
+    }
+    if (hasChildSteps) {
+      childFrames++;
+      childTotalMs += dt;
+      if (s.childSteps > 0) childFreshFrames++;
+    }
+
+    let fresh = null;
+    if (typeof s.changed === 'boolean') {
+      fresh = s.changed;
+    } else if (hasChildSteps && (s.childBlend === undefined || s.childBlend >= 0.5)) {
+      fresh = s.childSteps > 0;
+      if (!fresh) hasExplicitStepDrop = true;
+      if (pixelFresh === false && !isMoving) fresh = false;
+    } else if (hasSteps) {
+      fresh = s.steps > 0 || (hasChildSteps && s.childSteps > 0);
+      if (!fresh) hasExplicitStepDrop = true;
+      if (pixelFresh === false && !isMoving) fresh = false;
+    } else if (pixelFresh !== null) {
+      fresh = pixelFresh;
+    }
+    if (fresh === null) continue;
+
+    frames++;
+    totalMs += dt;
+    if (fresh) {
+      freshFrames++;
+      curStale = 0;
+    } else {
+      staleFrames++;
+      curStale++;
+      if (curStale > maxStaleRun) maxStaleRun = curStale;
+    }
+  }
+
+  const cadenceRatio = frames > 0 ? freshFrames / frames : 1;
+  const effectiveFps = frames > 0 && totalMs > 0 ? (1000 * freshFrames) / totalMs : null;
+  const parentStaleFrames = parentFrames - parentFreshFrames;
+  const parentEffectiveFps = parentFrames > 0 && parentTotalMs > 0 ? (1000 * parentFreshFrames) / parentTotalMs : null;
+  const childStaleFrames = childFrames - childFreshFrames;
+  const childEffectiveFps = childFrames > 0 && childTotalMs > 0 ? (1000 * childFreshFrames) / childTotalMs : null;
+  const pixelStaleFrames = pixelFrames - pixelFreshFrames;
+  const pixelEffectiveFps = pixelFrames > 0 && pixelTotalMs > 0 ? (1000 * pixelFreshFrames) / pixelTotalMs : null;
+
+  const hasEvidenceOfLife = freshFrames >= 1 || (hasExplicitStepDrop && (hasMovingRun || parentFreshFrames >= 1 || childFreshFrames >= 1));
+  const dropByOverall = frames >= 6 && staleFrames >= 2 && hasEvidenceOfLife && effectiveFps !== null && effectiveFps <= displayHz * dropRatio;
+  const dropByChild = childFrames >= 6 && childStaleFrames >= 2 && (childFreshFrames >= 1 || hasMovingRun) && childEffectiveFps !== null && childEffectiveFps <= displayHz * dropRatio;
+  const cadenceDrop = Boolean(dropByOverall || dropByChild);
+  const subRate = frames === 0 ? null
+    : (freshFrames === 0 && !hasExplicitStepDrop) ? 'still'
+    : !cadenceDrop ? 'full'
+    : cadenceRatio <= 0.32 ? 'quarter'
+    : cadenceRatio <= 0.62 ? 'half'
+    : 'reduced';
+
+  return {
+    frames,
+    freshFrames,
+    staleFrames,
+    cadenceRatio,
+    effectiveFps,
+    displayHz,
+    maxStaleRun,
+    subRate,
+    cadenceDrop,
+    parentFrames,
+    parentFreshFrames,
+    parentStaleFrames,
+    parentEffectiveFps,
+    childFrames,
+    childFreshFrames,
+    childStaleFrames,
+    childEffectiveFps,
+    pixelFrames,
+    pixelFreshFrames,
+    pixelStaleFrames,
+    pixelEffectiveFps,
+  };
+}

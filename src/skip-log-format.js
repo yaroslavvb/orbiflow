@@ -566,6 +566,10 @@ export function compactReportForStorage(entry) {
         lumaMean: entry.lumaMean, lumaStd: entry.lumaStd, blackFrac: entry.blackFrac }),
     }),
     ...(entry.gpuMetrics ? { gpuMetrics: entry.gpuMetrics } : {}),
+    ...(Number.isFinite(entry.effectiveFps) ? { effectiveFps: round1(entry.effectiveFps) } : {}),
+    ...(Number.isFinite(entry.staleFrames) ? { staleFrames: Math.round(entry.staleFrames) } : {}),
+    ...(Number.isFinite(entry.cadenceFrames) ? { cadenceFrames: Math.round(entry.cadenceFrames) } : {}),
+    ...(entry.cadenceDrop ? { cadenceDrop: true } : {}),
     ...(d.skipBreakdown ? { skipBreakdown: d.skipBreakdown } : {}),
     ...(Array.isArray(entry.anomalies) && entry.anomalies.length ? { anomalies: compactSamples(entry.anomalies, 8) } : {}),
     ...(Array.isArray(entry.popEvents) && entry.popEvents.length ? { popEvents: compactSamples(entry.popEvents, 4) } : {}),
@@ -939,7 +943,7 @@ const POP_DIAG_NUM_FIELDS = ['dFg', 'dSat', 'dRimL', 'dRimSat', 'dRimC', 'cv', '
 const HISTORY_NUMBERS = [...POP_DIAG_NUM_FIELDS, 'score', 'thresh', 'dL', 'dHF', 'dFine', 'handleErrorPx',
   'durationMs', 'heldFrames', 'missedFrames', 'meanStepPx', 'maxStepPx', 'streak', 'dtMs', 'dP',
   'samples', 'driftPx', 'dxPx', 'dyPx', 'lumaMean', 'lumaStd', 'topBlackFrac', 'whiteFrac',
-  'topSharpness', 'seamScore', 'borderFgFrac'];
+  'topSharpness', 'seamScore', 'borderFgFrac', 'effectiveFps', 'freshFrames', 'staleFrames', 'displayHz'];
 
 function pickPopDiagnostics(ev) {
   const out = {};
@@ -1081,9 +1085,19 @@ export function formatFidelityAndDiagnostics({
   const fidWorstPpt = episodeWorstPpt !== null ? episodeWorstPpt : (fid && Number.isFinite(fid.worstPpt) && fid.worstPpt > 0 ? round2(fid.worstPpt) : fidPpt);
   const simPptVal = fid && Number.isFinite(fid.simPpt) && fid.simPpt > 0 ? round2(fid.simPpt) : fidPpt;
 
+  const cad = fid?.cadence && typeof fid.cadence === 'object' && (fid.cadence.frames > 0 || fid.cadence.pixelFrames > 0) ? fid.cadence : null;
+
   const shared = {
     ...(fid?.dyeFootprintCssPx > 0 && { dyeFootprintCssPx: round3(fid.dyeFootprintCssPx) }),
     ...(fid?.peakDyeFootprintCssPx > 0 && { peakDyeFootprintCssPx: round3(fid.peakDyeFootprintCssPx) }),
+    ...(cad && Number.isFinite(cad.effectiveFps) ? { effectiveFps: round1(cad.effectiveFps) } : {}),
+    ...(cad && Number.isFinite(cad.cadenceRatio) ? { cadenceRatio: round3(cad.cadenceRatio) } : {}),
+    ...(cad && Number.isFinite(cad.staleFrames) ? { staleFrames: Math.round(cad.staleFrames) } : {}),
+    ...(cad && Number.isFinite(cad.frames) ? { cadenceFrames: Math.round(cad.frames) } : {}),
+    ...(cad && Number.isFinite(cad.parentEffectiveFps) ? { parentEffectiveFps: round1(cad.parentEffectiveFps) } : {}),
+    ...(cad && Number.isFinite(cad.childEffectiveFps) ? { childEffectiveFps: round1(cad.childEffectiveFps) } : {}),
+    ...(cad && Number.isFinite(cad.pixelEffectiveFps) ? { pixelEffectiveFps: round1(cad.pixelEffectiveFps) } : {}),
+    ...(cad?.cadenceDrop ? { cadenceDrop: true } : {}),
     simRes: fid && Number.isFinite(fid.simRes) ? Math.round(fid.simRes) : 0,
     dyeRes: fid && Number.isFinite(fid.dyeRes) ? Math.round(fid.dyeRes) : 0,
     drsScale: fid && Number.isFinite(fid.drsScale) ? round2(fid.drsScale) : 1,
@@ -1134,6 +1148,9 @@ export function formatFidelityAndDiagnostics({
   if (fidWorstGrade === 'soft' || fidWorstGrade === 'blurry') addSlowNote(`fid:${fidWorstGrade}${fidWorstPpt ? ` ppt=${fidWorstPpt}` : ''}`);
   if ((GHOST_RANK[ghostGrade] || 0) >= 2) addSlowNote(`ghost:${ghostGrade}${ghostFrames > 0 ? ` ${ghostFrames}f` : ''} ${ghostStepPx}px`);
   for (const an of anomaliesOut) addSlowNote(`anom:${an.kind}`);
+  if (cad?.cadenceDrop && Number.isFinite(cad.effectiveFps)) {
+    addSlowNote(`cadence:${round1(cad.effectiveFps)}fps ${Math.round(cad.staleFrames || 0)}/${Math.round(cad.frames || 0)}held`);
+  }
 
   const pacerDiv = Number.isFinite(pacerDivOverride) && pacerDivOverride >= 1
     ? Math.round(pacerDivOverride)

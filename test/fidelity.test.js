@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FIDELITY_SHADERS,
+  CADENCE_FS,
+  CADENCE_BURST_LEN,
+  decodeCadenceBurstBytes,
+  summarizeCadenceSamples,
   createFidelityTracker,
   fidelityMark,
   fidelityTitle,
@@ -4598,4 +4602,148 @@ test('fidelity-gl sampleBackbuffer uses 4 async slots without mutating DRAW_FRAM
   pipe.detachGL();
   assert.equal(gl.stats.fbosCreated, gl.stats.fbosDeleted);
   assert.equal(gl.stats.texturesCreated, gl.stats.texturesDeleted);
+});
+
+test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 Hz repeated frames', () => {
+  checkBalanced(CADENCE_FS, 'CADENCE_FS');
+  assert.ok(CADENCE_FS.includes('#version 300 es'));
+  assert.ok(!/\btexture2D\b/.test(CADENCE_FS));
+  assert.ok(!/\bgl_FragColor\b/.test(CADENCE_FS));
+  assert.equal(Object.keys(FIDELITY_SHADERS).length, 4);
+
+  // 1) Healthy 60 Hz full-rate stream and zoomed iPad child-covered stream (parent throttled to 10 Hz, child at 60 Hz)
+  let nowT = 1000;
+  const tracker = createFidelityTracker({ now: () => nowT });
+  for (let i = 0; i < 24; i++) {
+    nowT += 16.67;
+    tracker.samplePictureCadence({
+      t: nowT, dtMs: 16.67,
+      steps: (i % 6) === 0 ? 1 : 0,
+      childSteps: 1,
+      childActive: true,
+      childBlend: 1,
+      moving: i >= 12,
+      speedPx: i >= 12 ? 4 : 0,
+      source: 'fluid-s',
+    });
+  }
+  const healthy = tracker.get();
+  assert.equal(healthy.cadence.cadenceDrop, false, '60 Hz zoomed child must not trigger cadenceDrop when parent runs at 10 Hz');
+  assert.equal(healthy.cadence.subRate, 'full');
+  assert.ok(healthy.cadence.effectiveFps >= 58, `expected ~60 effectiveFps, got ${healthy.cadence.effectiveFps}`);
+  assert.ok(healthy.cadence.parentEffectiveFps <= 15, `expected throttled parentEffectiveFps <= 15, got ${healthy.cadence.parentEffectiveFps}`);
+  assert.equal(healthy.anomalies.filter(a => a.kind === 'sampled-scene-repeat').length, 0);
+  // fidelityMark omits cadence badge fields when cadence is healthy
+  assert.equal('cadenceText' in fidelityMark(healthy, nowT), false);
+
+  // 2) Still / unmoving and paused baselines must never false-alarm
+  const stillSamples = Array.from({ length: 12 }, (_, i) => ({ t: i * 16.67, dtMs: 16.67, wholeDiff: 0, centerDiff: 0 }));
+  const stillSum = summarizeCadenceSamples(stillSamples);
+  assert.equal(stillSum.subRate, 'still');
+  assert.equal(stillSum.cadenceDrop, false);
+  const pausedSum = summarizeCadenceSamples([{ dtMs: 16.67, steps: 0, paused: true }]);
+  assert.equal(pausedSum.frames, 0);
+
+  // 3) 30 Hz half-rate zoomed Jets (both rest and pan/zoom) drops effectiveFps to ~30 and raises sampled-scene-repeat
+  tracker.reset();
+  for (let i = 0; i < 12; i++) {
+    nowT += 16.67;
+    tracker.samplePictureCadence({
+      t: nowT, dtMs: 16.67,
+      steps: (i % 6) === 0 ? 1 : 0,
+      childSteps: (i % 2) === 0 ? 1 : 0,
+      childActive: true,
+      childBlend: 1,
+      moving: i >= 6,
+      zooming: i >= 6,
+      speedPx: i >= 6 ? 6 : 0,
+      source: 'fluid-s',
+    });
+  }
+  const half = tracker.get({ episode: true });
+  assert.equal(half.cadence.cadenceDrop, true);
+  assert.equal(half.cadence.subRate, 'half');
+  assert.equal(half.cadence.staleFrames, 6);
+  assert.ok(half.cadence.effectiveFps >= 28 && half.cadence.effectiveFps <= 32, `expected ~30 fps, got ${half.cadence.effectiveFps}`);
+  assert.ok(half.anomalies.some(a => a.kind === 'sampled-scene-repeat'));
+  const markHalf = fidelityMark(half, nowT);
+  assert.equal(markHalf.cadenceText, '30 fps');
+  assert.equal(markHalf.cadenceTone, 'warn');
+  assert.match(fidelityTitle(half), /picture: 30\.0\/60 fps, 6\/12 held/);
+
+  // 4) 15 Hz quarter-rate zoomed Jets raises cadenceTone='bad' and subRate='quarter'
+  tracker.reset();
+  for (let i = 0; i < 12; i++) {
+    nowT += 16.67;
+    tracker.samplePictureCadence({
+      t: nowT, dtMs: 16.67,
+      steps: (i % 4) === 0 ? 1 : 0,
+      childSteps: (i % 4) === 0 ? 1 : 0,
+      childActive: true,
+      childBlend: 1,
+      source: 'fluid-s',
+    });
+  }
+  const quarter = tracker.get();
+  assert.equal(quarter.cadence.cadenceDrop, true);
+  assert.equal(quarter.cadence.subRate, 'quarter');
+  assert.equal(quarter.cadence.staleFrames, 9);
+  assert.equal(fidelityMark(quarter, nowT).cadenceTone, 'bad');
+
+  // 5) GPU async PBO cadence burst catches repeated pixel frames even if stepClock reports 60 Hz steps
+  const gl = createMockWebGL2({ maxBlend: true });
+  const glTracker = createFidelityTracker({ now: () => nowT });
+  assert.ok(glTracker.attachGL(gl, {}));
+  // Override readPixels so cadence 12x1 bursts receive alternating live/frozen pixel diffs while maxBlend 4x4 still works
+  const origReadPixels = gl.readPixels;
+  const cadenceBytes = new Uint8Array(CADENCE_BURST_LEN * 4);
+  for (let i = 0; i < CADENCE_BURST_LEN; i++) {
+    const fresh = (i % 2) === 0;
+    cadenceBytes[i * 4] = fresh ? 96 : 0;      // wholeDiff: ~0.0235 vs 0
+    cadenceBytes[i * 4 + 1] = fresh ? 104 : 0; // centerDiff
+    cadenceBytes[i * 4 + 2] = 0;               // outerDiff
+    cadenceBytes[i * 4 + 3] = 255;             // validFrac = 1
+  }
+  let boundPboRef = null;
+  const origBindBuf = gl.bindBuffer;
+  gl.bindBuffer = (target, buf) => {
+    if (target === gl.PIXEL_PACK_BUFFER) boundPboRef = buf;
+    return origBindBuf(target, buf);
+  };
+  gl.readPixels = (x, y, w, h, fmt, type, dst) => {
+    if (h === 1 && w === CADENCE_BURST_LEN) {
+      boundPboRef.data.set(cadenceBytes, dst);
+      gl.stats.readPixelsCalls.push({ x, y, w, h, pboBound: !!boundPboRef, dstType: typeof dst });
+      return;
+    }
+    return origReadPixels(x, y, w, h, fmt, type, dst);
+  };
+  // Prime downsample baseline first, then send 12-frame burst with optimistic 60 Hz steps
+  nowT += 16.67;
+  glTracker.sampleFrame({}, 800, 600, { t: nowT, dtMs: 16.67, deferReadback: true, skipCompare: true });
+  for (let slot = 0; slot < CADENCE_BURST_LEN; slot++) {
+    nowT += 16.67;
+    glTracker.sampleFrame({}, 800, 600, {
+      t: nowT, dtMs: 16.67, deferReadback: true, maxBatchFrames: 16,
+      cadenceSlot: slot, cadenceFlush: slot === CADENCE_BURST_LEN - 1,
+      childActive: true, childBlend: 1, steps: 1, childSteps: 1, source: 'fluid-s',
+    });
+  }
+  glTracker.pollReadback(nowT + 5, { flush: true });
+  const burstReport = glTracker.get({ episode: true });
+  assert.equal(burstReport.cadence.pixelBursts, 1);
+  assert.equal(burstReport.cadence.pixelFrames, CADENCE_BURST_LEN);
+  assert.equal(burstReport.cadence.pixelStaleFrames, 6);
+  assert.equal(burstReport.cadence.cadenceDrop, true, 'GPU pixel burst must flag repeated frames even if steps reported 1');
+  assert.ok(burstReport.cadence.effectiveFps <= 32, `expected pixel-verified <= 32 fps, got ${burstReport.cadence.effectiveFps}`);
+  assert.ok(burstReport.anomalies.some(a => a.kind === 'sampled-scene-repeat'));
+  // decodeCadenceBurstBytes sanity + detach cleanup
+  const decoded = decodeCadenceBurstBytes(cadenceBytes, Array.from({ length: CADENCE_BURST_LEN }, () => ({ dtMs: 16.67 })));
+  assert.equal(decoded.length, CADENCE_BURST_LEN);
+  assert.ok(decoded[0].wholeDiff > 0.02 && decoded[1].wholeDiff === 0);
+  glTracker.dispose();
+  assert.equal(gl.stats.fbosCreated, gl.stats.fbosDeleted);
+  assert.equal(gl.stats.texturesCreated, gl.stats.texturesDeleted);
+  assert.equal(gl.stats.programsCreated, gl.stats.programsDeleted);
+  assert.equal(gl.stats.buffersCreated, gl.stats.buffersDeleted);
 });

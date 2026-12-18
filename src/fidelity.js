@@ -1,15 +1,16 @@
 // fidelity.js — asynchronous GPU perceptual pop detector and sharpness tracker.
 
-import { clampVal, computePerceptualGhosting, analyzePixelGrid } from './fidelity-math.js';
+import { clampVal, computePerceptualGhosting, analyzePixelGrid, CADENCE_STALE_DIFF, decodeCadenceBurstBytes, summarizeCadenceSamples } from './fidelity-math.js';
 import { usesScrollLayout } from './motifs.js';
-import { createFidelityGL } from './fidelity-gl.js';
+import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { appendSample, sampleKey } from './visual-samples.js';
 import { createScaleReversalTracker } from './scale-reversals.js';
 import { GAP_SEEN_PX } from './ghost-model.js';
 import { readRegionPpt } from './region-ppt.js';
 import { readUhpFold } from './uhp-fold.js';
 
-export { discMaskFor, FIDELITY_SHADERS, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeTcInkLuma, decodeSrgbLuma, extractRimStarCandidates, extractRimTilePeaks, extractRimSurveyHits, extractBackbufferSurveyHits, measurePausedStarPatches, measureBackbufferStarPatches } from './fidelity-math.js';
+export { CADENCE_BURST_LEN };
+export { discMaskFor, FIDELITY_SHADERS, CADENCE_FS, CADENCE_STALE_DIFF, CADENCE_DROP_RATIO, decodeCadenceBurstBytes, summarizeCadenceSamples, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeTcInkLuma, decodeSrgbLuma, extractRimStarCandidates, extractRimTilePeaks, extractRimSurveyHits, extractBackbufferSurveyHits, measurePausedStarPatches, measureBackbufferStarPatches } from './fidelity-math.js';
 
 const SHARP_MAX = 1.65;
 const COARSE_FLOW_PX = 9.5;
@@ -182,6 +183,7 @@ export function createFidelityTracker({
     peakDyeFootprintCssPx = null;
     peakRegionPpt = {};
     worstFold = null;
+    resetCadenceWindow();
   }
 
   let grade = 'sharp', empiricalBlurGrade = null, ppt = null, pptEma = null, worstPpt = null, curWorstPpt = null, simPpt = null;
@@ -213,6 +215,23 @@ export function createFidelityTracker({
   let kinHead = 0, kinCount = 0, kinStreak = 0, kinStillMs = 0, kinLastT = -Infinity, kinMovedAt = -Infinity;
   let kinDx = 0, kinDy = 0, kinTurn = 0, playRun = 0, playDrawRun = 0, playHold = null;
   let kinMode = '', kinEma = 0, kinWarmFrames = 0, kinZeroRun = 0, prevKinStep = 0, kinPendingImpulse = null;
+  const CADENCE_PIC_WIN = 24;
+  const picCadenceBuf = [];
+  let cadDisplayHz = 60;
+  let cadPicFrames = 0, cadPicFreshFrames = 0, cadPicStaleFrames = 0, cadPicTotalMs = 0, cadPicCurStale = 0, cadPicMaxStaleRun = 0;
+  let cadPicParentFrames = 0, cadPicParentFresh = 0, cadPicParentMs = 0;
+  let cadPicChildFrames = 0, cadPicChildFresh = 0, cadPicChildMs = 0;
+  let cadPixelBursts = 0, cadPixelDrops = 0, cadPixelFrames = 0, cadPixelFresh = 0, cadPixelStale = 0, cadPixelTotalMs = 0, cadPixelMaxStaleRun = 0;
+  let cadStepDrops = 0, cadLastBurst = null, cadLastBurstAt = -Infinity;
+
+  function resetCadenceWindow() {
+    picCadenceBuf.length = 0;
+    cadPicFrames = cadPicFreshFrames = cadPicStaleFrames = cadPicTotalMs = cadPicCurStale = cadPicMaxStaleRun = 0;
+    cadPicParentFrames = cadPicParentFresh = cadPicParentMs = 0;
+    cadPicChildFrames = cadPicChildFresh = cadPicChildMs = 0;
+    cadPixelBursts = cadPixelDrops = cadPixelFrames = cadPixelFresh = cadPixelStale = cadPixelTotalMs = cadPixelMaxStaleRun = 0;
+    cadStepDrops = 0; cadLastBurst = null; cadLastBurstAt = -Infinity;
+  }
   let canvasGeneration = 0;
   let suppressUntil = -Infinity, suppressEpoch = 0, keepBlankWatchActive = false, pendingHint = '', pendingHintFrames = 0;
   let pendingHintAt = -Infinity;
@@ -488,6 +507,70 @@ export function createFidelityTracker({
     }
   }
 
+  function onCadenceBytes(bytes, meta, capturedAt) {
+    const decoded = decodeCadenceBurstBytes(bytes, meta);
+    if (!decoded.length) return null;
+    const summary = summarizeCadenceSamples(decoded);
+    if (!summary || summary.frames === 0) return summary;
+    const nowT = Number.isFinite(capturedAt) ? capturedAt : nowFn();
+    cadPixelBursts += 1;
+    cadLastBurst = summary;
+    cadLastBurstAt = nowT;
+    if (Number.isFinite(summary.displayHz) && summary.displayHz >= 20 && summary.displayHz <= 240) {
+      cadDisplayHz = summary.displayHz;
+    }
+    const burstMs = decoded.reduce((acc, s) => acc + clampVal(Number.isFinite(s.dtMs) && s.dtMs > 0 ? s.dtMs : 1000 / cadDisplayHz, 4, 250), 0);
+    const pxFrames = summary.pixelFrames > 0 ? summary.pixelFrames : summary.frames;
+    const pxFresh = summary.pixelFrames > 0 ? summary.pixelFreshFrames : summary.freshFrames;
+    const pxStale = Math.max(0, pxFrames - pxFresh);
+    cadPixelFrames += pxFrames;
+    cadPixelFresh += pxFresh;
+    cadPixelStale += pxStale;
+    cadPixelTotalMs += burstMs;
+    if (summary.maxStaleRun > cadPixelMaxStaleRun) cadPixelMaxStaleRun = summary.maxStaleRun;
+    const pxEffFps = summary.pixelEffectiveFps ?? summary.effectiveFps;
+    const confirmedPixelDrop = summary.cadenceDrop && summary.staleFrames >= 3 && summary.freshFrames >= 1;
+    if (confirmedPixelDrop) cadPixelDrops += 1;
+    // When samplePictureCadence wasn't fed independently (e.g., direct GL burst), mirror into overall counters.
+    const hadRecentStepClock = cadPicFrames > 0 && decoded.some((s) => Number.isFinite(s.steps) || Number.isFinite(s.childSteps));
+    if (!hadRecentStepClock) {
+      cadPicFrames += summary.frames;
+      cadPicFreshFrames += summary.freshFrames;
+      cadPicStaleFrames += summary.staleFrames;
+      cadPicTotalMs += burstMs;
+      if (summary.maxStaleRun > cadPicMaxStaleRun) cadPicMaxStaleRun = summary.maxStaleRun;
+      if (summary.parentFrames > 0) {
+        cadPicParentFrames += summary.parentFrames;
+        cadPicParentFresh += summary.parentFreshFrames;
+        cadPicParentMs += burstMs;
+      }
+      if (summary.childFrames > 0) {
+        cadPicChildFrames += summary.childFrames;
+        cadPicChildFresh += summary.childFreshFrames;
+        cadPicChildMs += burstMs;
+      }
+    }
+    if (confirmedPixelDrop && nowT >= suppressUntil) {
+      const repSource = decoded.find((s) => s?.source)?.source || source || '';
+      const anyChild = decoded.some((s) => Boolean(s?.childActive));
+      recordAnomaly('sampled-scene-repeat', {
+        t: nowT,
+        source: repSource,
+        effectiveFps: pxEffFps !== null ? +pxEffFps.toFixed(1) : null,
+        displayHz: +summary.displayHz.toFixed(1),
+        freshFrames: pxFresh,
+        staleFrames: pxStale,
+        samples: pxFrames,
+        zeroFrac: +(pxStale / Math.max(1, pxFrames)).toFixed(3),
+        streak: summary.maxStaleRun,
+        subRate: summary.subRate,
+        childActive: anyChild,
+        cooldownMs: 3000,
+      });
+    }
+    return summary;
+  }
+
   const glPipe = createFidelityGL({
     useSpatialStats: Boolean(spatialStats),
     isQualityHint: (hint) => QUALITY_HINT_RE.test(hint || ''),
@@ -495,6 +578,7 @@ export function createFidelityTracker({
     getPpt: () => ppt,
     onRedBytes,
     onStatsBytes: (bytes, nowT, meta) => ingestSpatialStatsBytes(bytes, nowT, meta),
+    onCadenceBytes,
   });
 
   // Globe Play on *532, 532 and *225 retained only 59–61% of the
@@ -1245,6 +1329,154 @@ export function createFidelityTracker({
     };
   }
 
+  function samplePictureCadence(sampleOrList) {
+    const items = Array.isArray(sampleOrList) ? sampleOrList : (sampleOrList ? [sampleOrList] : []);
+    if (!items.length) return getCadenceSnapshot(false);
+    let lastT = -Infinity;
+    for (let i = 0; i < items.length; i++) {
+      const s = items[i];
+      if (!s || s.paused || s.running === false) { cadPicCurStale = 0; continue; }
+      const nowT = Number.isFinite(s.t) ? s.t : nowFn();
+      if (nowT < suppressUntil) { cadPicCurStale = 0; continue; }
+      lastT = nowT;
+      if (Number.isFinite(s.displayHz) && s.displayHz >= 20 && s.displayHz <= 240) cadDisplayHz = s.displayHz;
+      const dt = clampVal(Number.isFinite(s.dtMs) && s.dtMs > 0 ? s.dtMs : (1000 / Math.max(20, cadDisplayHz)), 4, 250);
+      if (Number.isFinite(s.dtMs) && s.dtMs >= 4 && s.dtMs <= 250) {
+        const instHz = 1000 / s.dtMs;
+        if (instHz >= 20 && instHz <= 240) cadDisplayHz += 0.1 * (instHz - cadDisplayHz);
+      }
+      const norm = { ...s, t: nowT, dtMs: dt };
+      picCadenceBuf.push(norm);
+      if (picCadenceBuf.length > CADENCE_PIC_WIN) picCadenceBuf.shift();
+
+      const hasSteps = norm.steps !== undefined && norm.steps !== null && Number.isFinite(norm.steps);
+      const hasChildSteps = Boolean(norm.childActive) && (norm.childBlend === undefined || norm.childBlend >= 0.5) && norm.childSteps !== undefined && norm.childSteps !== null && Number.isFinite(norm.childSteps);
+      const isMoving = Boolean(norm.moving || norm.zooming || (Number.isFinite(norm.speedPx) && norm.speedPx >= 0.15));
+      if (hasSteps) {
+        cadPicParentFrames += 1;
+        cadPicParentMs += dt;
+        if (norm.steps > 0) cadPicParentFresh += 1;
+      }
+      if (hasChildSteps) {
+        cadPicChildFrames += 1;
+        cadPicChildMs += dt;
+        if (norm.childSteps > 0) cadPicChildFresh += 1;
+      }
+
+      let fresh = null;
+      if (typeof norm.changed === 'boolean') fresh = norm.changed;
+      else if (hasChildSteps && (norm.childBlend === undefined || norm.childBlend >= 0.5)) {
+        fresh = norm.childSteps > 0;
+        if (Number.isFinite(norm.wholeDiff) && norm.wholeDiff < CADENCE_STALE_DIFF && !isMoving) fresh = false;
+      } else if (hasSteps) {
+        fresh = norm.steps > 0 || (hasChildSteps && norm.childSteps > 0);
+        if (Number.isFinite(norm.wholeDiff) && norm.wholeDiff < CADENCE_STALE_DIFF && !isMoving) fresh = false;
+      } else if (Number.isFinite(norm.wholeDiff)) {
+        const rollingPeek = summarizeCadenceSamples(picCadenceBuf, { displayHz: cadDisplayHz });
+        if (rollingPeek.pixelFrames > 0) fresh = rollingPeek.pixelFreshFrames > 0 && norm.wholeDiff >= CADENCE_STALE_DIFF;
+      }
+      if (fresh === null) continue;
+      cadPicFrames += 1;
+      cadPicTotalMs += dt;
+      if (fresh) { cadPicFreshFrames += 1; cadPicCurStale = 0; }
+      else { cadPicStaleFrames += 1; cadPicCurStale += 1; if (cadPicCurStale > cadPicMaxStaleRun) cadPicMaxStaleRun = cadPicCurStale; }
+    }
+
+    const rolling = summarizeCadenceSamples(picCadenceBuf, { displayHz: cadDisplayHz });
+    if (rolling.cadenceDrop && rolling.frames >= 8 && rolling.staleFrames >= 3 && rolling.freshFrames >= 1) {
+      cadStepDrops += 1;
+      const evT = lastT > -1e8 ? lastT : nowFn();
+      if (evT >= suppressUntil) {
+        const rep = picCadenceBuf[picCadenceBuf.length - 1] || {};
+        recordAnomaly('sampled-scene-repeat', {
+          t: evT,
+          source: rep.source || source || '',
+          effectiveFps: rolling.effectiveFps !== null ? +rolling.effectiveFps.toFixed(1) : null,
+          displayHz: +rolling.displayHz.toFixed(1),
+          freshFrames: rolling.freshFrames,
+          staleFrames: rolling.staleFrames,
+          samples: rolling.frames,
+          zeroFrac: +(rolling.staleFrames / Math.max(1, rolling.frames)).toFixed(3),
+          streak: rolling.maxStaleRun,
+          subRate: rolling.subRate,
+          childActive: Boolean(rep.childActive),
+          cooldownMs: 3000,
+        });
+      }
+    }
+    return getCadenceSnapshot(false);
+  }
+
+  function getCadenceSnapshot(isEpisode = false) {
+    const rolling = summarizeCadenceSamples(picCadenceBuf, { displayHz: cadDisplayHz });
+    const frames = cadPicFrames > 0 ? cadPicFrames : cadPixelFrames;
+    const freshFrames = cadPicFrames > 0 ? cadPicFreshFrames : cadPixelFresh;
+    const staleFrames = cadPicFrames > 0 ? cadPicStaleFrames : cadPixelStale;
+    const totalMs = cadPicFrames > 0 ? cadPicTotalMs : cadPixelTotalMs;
+    const maxStaleRun = Math.max(cadPicMaxStaleRun, cadPixelMaxStaleRun);
+    if (frames === 0 && cadPixelFrames === 0) return null;
+
+    const epEffFps = frames > 0 && totalMs > 0 ? (1000 * freshFrames) / totalMs : null;
+    const pixelEffFps = cadPixelFrames > 0 && cadPixelTotalMs > 0 ? (1000 * cadPixelFresh) / cadPixelTotalMs : null;
+    const lastBurstDrop = Boolean(cadLastBurst?.cadenceDrop);
+    const recentBurstDrop = lastBurstDrop && (isEpisode || (nowFn() - cadLastBurstAt) < 4000);
+    const rollingActive = rolling.frames >= 6;
+    const epRatio = frames > 0 ? freshFrames / frames : 1;
+    const parentEffFps = cadPicParentFrames > 0 && cadPicParentMs > 0 ? (1000 * cadPicParentFresh) / cadPicParentMs : null;
+    const childEffFps = cadPicChildFrames > 0 && cadPicChildMs > 0 ? (1000 * cadPicChildFresh) / cadPicChildMs : null;
+
+    const epStepDrop = Boolean(
+      (frames >= 6 && staleFrames >= 3 && freshFrames >= 1 && epEffFps !== null && epEffFps <= cadDisplayHz * 0.72)
+      || (cadPicChildFrames >= 6 && (cadPicChildFrames - cadPicChildFresh) >= 3 && cadPicChildFresh >= 1 && childEffFps !== null && childEffFps <= cadDisplayHz * 0.72)
+    );
+    const drop = isEpisode
+      ? Boolean(epStepDrop || cadPixelDrops > 0 || cadStepDrops > 0)
+      : Boolean((rollingActive ? rolling.cadenceDrop : epStepDrop) || recentBurstDrop);
+
+    let effectiveFps = isEpisode
+      ? epEffFps
+      : (rollingActive && rolling.effectiveFps !== null ? rolling.effectiveFps : epEffFps);
+    if ((recentBurstDrop || (isEpisode && cadPixelDrops > 0)) && cadLastBurst?.pixelEffectiveFps != null) {
+      const burstFps = isEpisode && pixelEffFps !== null ? pixelEffFps : cadLastBurst.pixelEffectiveFps;
+      effectiveFps = effectiveFps !== null ? Math.min(effectiveFps, burstFps) : burstFps;
+    }
+
+    const effRatio = isEpisode
+      ? (cadPixelDrops > 0 && cadPixelFrames > 0 ? Math.min(epRatio, cadPixelFresh / cadPixelFrames) : epRatio)
+      : (recentBurstDrop && cadLastBurst ? Math.min(rollingActive ? rolling.cadenceRatio : epRatio, cadLastBurst.cadenceRatio) : (rollingActive ? rolling.cadenceRatio : epRatio));
+
+    const usePixelCounts = cadPixelFrames > 0 && (cadPicFrames === 0 || (cadPixelDrops > 0 && !epStepDrop));
+    const outFrames = usePixelCounts ? cadPixelFrames : frames;
+    const outFresh = usePixelCounts ? cadPixelFresh : freshFrames;
+    const outStale = usePixelCounts ? cadPixelStale : staleFrames;
+    const subRate = outFrames === 0 ? null
+      : (outFresh === 0 && cadPixelDrops === 0 && cadStepDrops === 0 && !drop) ? 'still'
+      : !drop ? 'full'
+      : effRatio <= 0.32 ? 'quarter'
+      : effRatio <= 0.62 ? 'half'
+      : 'reduced';
+
+    return {
+      frames: outFrames,
+      freshFrames: outFresh,
+      staleFrames: outStale,
+      cadenceRatio: +clampVal(effRatio, 0, 1).toFixed(3),
+      effectiveFps: effectiveFps !== null ? +effectiveFps.toFixed(1) : null,
+      displayHz: +cadDisplayHz.toFixed(1),
+      maxStaleRun,
+      subRate,
+      cadenceDrop: drop,
+      ...(parentEffFps !== null && { parentEffectiveFps: +parentEffFps.toFixed(1) }),
+      ...(childEffFps !== null && { childEffectiveFps: +childEffFps.toFixed(1) }),
+      ...(cadPixelFrames > 0 && {
+        pixelBursts: cadPixelBursts,
+        pixelFrames: cadPixelFrames,
+        pixelStaleFrames: cadPixelStale,
+        ...(pixelEffFps !== null && { pixelEffectiveFps: +pixelEffFps.toFixed(1) }),
+      }),
+    };
+  }
+
   function resetDragCadenceWindow() { cadHead = 0; cadCount = 0; cadStreak = 0; cadStillMs = 0; cadLastT = -Infinity; }
   function resetKinCadenceWindow() {
     kinDx = kinDy = kinTurn = playRun = playDrawRun = 0; playHold = null;
@@ -1529,6 +1761,7 @@ export function createFidelityTracker({
     prevApp = prevApp2 = lastAppPop = null;
     pausedStarHist.clear(); pausedStarReversals.length = 0;
     prevGhostStep = 0; lastGhostSampleAt = -Infinity;
+    picCadenceBuf.length = 0; cadPicCurStale = 0;
     resetDragCadenceWindow(); resetKinCadenceWindow();
   }
 
@@ -1601,12 +1834,14 @@ export function createFidelityTracker({
     Object.assign(spatial, makeDefaultSpatial());
     prevApp = prevApp2 = lastAppPop = null;
     resetGhostState();
+    resetCadenceWindow();
   }
 
   const episodeWorstPpt = () => reportWorstPpt ?? curWorstPpt;
 
   function get(options) {
     const reportRegions = options?.episode && Object.keys(peakRegionPpt).length > 0;
+    const cadenceSnap = getCadenceSnapshot(Boolean(options?.episode));
     return {
       generation, ghostGeneration, ghostSerial,
       pops, grade: effectiveGrade(), ppt, pptEma,
@@ -1642,12 +1877,14 @@ export function createFidelityTracker({
       ...(options?.episode && { imageSamples, ...(imageSamples > 0 && { imageSource }) }),
       spatial: options?.episode && imageSamples === 0 ? makeDefaultSpatial() : { ...spatial },
       dragCadence: { jerks: cadJerks, worstCv: +cadWorstCv.toFixed(3), worstZeroFrac: +cadWorstZeroFrac.toFixed(3) },
+      ...(cadenceSnap && { cadence: cadenceSnap }),
       lastPopAt, gpuReady: glPipe.isGpuReady(),
     };
   }
 
     return {
       sampleMetrics, attachGL: (gl, emptyVao) => glPipe.attachGL(gl, emptyVao), sampleFrame, sampleGhosting,
+      samplePictureCadence,
       sampleDye: glPipe.sampleDye, sampleBackbuffer: glPipe.sampleBackbuffer,
       ghostWindowMax, sampleDragCadence, sampleCanvasPixels, pollReadback,
       canvasGeneration: () => canvasGeneration,
@@ -1687,12 +1924,20 @@ export function fidelityMark(st, now = performance.now()) {
   const ghostGrade = g?.grade || ghostGradeOf(ghostMax);
   const ghostFrames = Number.isFinite(g?.ghostFrames) ? Math.max(0, Math.round(g.ghostFrames)) : (ghostMax >= 0.40 ? 1 : 0);
   const hasGhost = ghostFrames > 0, ghostSevere = ghostGrade === 'severe' || ghostMax >= 0.70;
+  const cad = st?.cadence && typeof st.cadence === 'object' ? st.cadence : null;
+  const cadDrop = Boolean(cad?.cadenceDrop && Number.isFinite(cad?.effectiveFps));
+  const cadExtra = cadDrop ? {
+    effectiveFps: cad.effectiveFps,
+    cadenceText: `${Math.round(cad.effectiveFps)} fps`,
+    cadenceTone: cad.effectiveFps <= (cad.displayHz || 60) * 0.42 ? 'bad' : 'warn',
+  } : null;
   return {
     popsText: pops === 1 ? '1 pop' : `${pops} pops`,
     popTone: pops > 0 ? (now - lastPopAt < RECENT_MARK_MS ? 'bad' : 'warn') : 'muted',
     grade, gradeTone: grade === 'blurry' ? 'bad' : grade === 'soft' ? 'warn' : 'muted',
     ghostFrames, ghostText: hasGhost ? (ghostFrames === 1 ? '1 ghost' : `${ghostFrames} ghosts`) : '',
     ghostTone: hasGhost ? (ghostSevere ? 'bad' : 'warn') : 'muted', ghostGrade, ghostScore, ghostMax, lastGhostAt,
+    ...(cadExtra || {}),
   };
 }
 
@@ -1729,6 +1974,11 @@ export function fidelityTitle(st) {
     const countPart = gFrames > 0 ? `${gFrames === 1 ? '1 ghost' : `${gFrames} ghosts`}, ` : '';
     const stepStr = Number.isFinite(st.ghost.stepPx) ? `, ${st.ghost.stepPx.toFixed(1)}px` : '';
     parts.push(`ghost: ${countPart}${st.ghost.grade || 'moderate'} (${st.ghost.maxScore.toFixed(2)}${stepStr})`);
+  }
+  if (st.cadence && st.cadence.frames > 0 && Number.isFinite(st.cadence.effectiveFps)) {
+    const hz = Number.isFinite(st.cadence.displayHz) ? Math.round(st.cadence.displayHz) : 60;
+    const held = st.cadence.staleFrames > 0 ? `, ${st.cadence.staleFrames}/${st.cadence.frames} held` : '';
+    parts.push(`picture: ${st.cadence.effectiveFps.toFixed(1)}/${hz} fps${held}`);
   }
   const ak = recentKinds(st.anomalies, 2);
   if (ak.length) parts.push(`anomalies: ${ak.join(', ')}`);

@@ -1,9 +1,11 @@
 // fidelity-gl.js — WebGL2 downsample/reduce with ordered, asynchronous readback.
 
-import { QUAD_VS, DOWNSAMPLE_FS, REDUCE_FS, STATS_FS, TC_INK_FS } from './fidelity-math.js';
+import { QUAD_VS, DOWNSAMPLE_FS, REDUCE_FS, STATS_FS, TC_INK_FS, CADENCE_FS } from './fidelity-math.js';
 import { compileProgramBatch, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms } from './gl-utils.js';
 import { LOOK_BYTES, PICTURE_COUNT, PICTURE_BYTES } from './jet-motion.js';
 import { BAND_MAX, bandBytes } from './jet-bands.js';
+
+export const CADENCE_BURST_LEN = 12;
 
 const DS_SIZE = 64;
 const BLK_SIZE = 4;
@@ -53,11 +55,17 @@ export function createFidelityGL({
   getPpt = () => null,
   onRedBytes = () => {},
   onStatsBytes = () => {},
+  onCadenceBytes = () => {},
 } = {}) {
   let glCtx = null, failedGl = null, vao = null, ownsVao = false, gpuReady = false;
   let dsProg = null, dsLocSrc = null, dsLocTexel = null;
   let redProg = null, redLocCurr = null, redLocPrev = null, redLocShift = null, redLocZoom = null, redLocDiscMask = null, redLocRot = null, redLocAspect = null;
   let statsProg = null, statsLocCurr = null;
+  let cadenceProg = null, cadenceFailed = false;
+  let cadLocCurr = null, cadLocPrev = null, cadLocShift = null, cadLocZoom = null, cadLocDiscMask = null, cadLocRot = null, cadLocAspect = null;
+  let cadenceTarget = null;
+  const cadenceSlots = [], cadencePending = [];
+  let cadenceMeta = [], cadenceEpoch = 0;
   let tcPending = null;
   let tcInk; // undefined until first requested, null if unsupported on this context
   let dyeScale = null, dyeBytes = null;
@@ -107,6 +115,11 @@ export function createFidelityGL({
       try { g.deleteBuffer(s.pbo); } catch {}
     }
     dyePending.length = dyeSlots.length = 0;
+    for (const s of cadenceSlots) {
+      if (s.sync) { try { g.deleteSync(s.sync); } catch {} }
+      try { g.deleteBuffer(s.pbo); } catch {}
+    }
+    cadencePending.length = cadenceSlots.length = cadenceMeta.length = 0;
     strip = null;
     dyeScale = dyeBytes = null;
     for (const slot of slots) {
@@ -121,19 +134,23 @@ export function createFidelityGL({
       redTarget = deleteTarget(g, redTarget);
       statsTarget = deleteTarget(g, statsTarget);
       bbTarget = deleteTarget(g, bbTarget);
+      cadenceTarget = deleteTarget(g, cadenceTarget);
       if (dsProg) { try { g.deleteProgram(dsProg); } catch {} dsProg = null; }
       if (redProg) { try { g.deleteProgram(redProg); } catch {} redProg = null; }
       if (statsProg) { try { g.deleteProgram(statsProg); } catch {} statsProg = null; }
+      if (cadenceProg) { try { g.deleteProgram(cadenceProg); } catch {} cadenceProg = null; }
       if (tcPending) cleanupStagedPrograms(g, [tcPending]);
       if (tcInk) { try { g.deleteProgram(tcInk.program); } catch {} }
       if (ownsVao && vao) { try { g.deleteVertexArray(vao); } catch {} }
     }
     tcPending = null;
     tcInk = undefined;
+    cadenceFailed = false;
     glCtx = null; vao = null; ownsVao = false; gpuReady = false; prevValid = false; hasMaxBlend = false;
     resetBatch();
     dsWriteSlot = 0;
     dsLocSrc = dsLocTexel = redLocCurr = redLocPrev = redLocShift = redLocZoom = redLocDiscMask = redLocRot = redLocAspect = statsLocCurr = null;
+    cadLocCurr = cadLocPrev = cadLocShift = cadLocZoom = cadLocDiscMask = cadLocRot = cadLocAspect = null;
   }
 
   function allocPbo(g, bytes) {
@@ -370,6 +387,16 @@ export function createFidelityGL({
         batch.ready ||= !hasMaxBlend || (!opts.deferKick && (batch.count >= maxBatchFrames || Boolean(activeHint))) || Boolean(opts.flushReadback);
         if (batch.ready && queued < NORMAL_SLOTS) finishBatch(g, currIdx);
       }
+
+      const cadSlot = opts.cadenceSlot;
+      if (Number.isInteger(cadSlot) && cadSlot >= 0 && cadSlot < CADENCE_BURST_LEN) {
+        recordCadenceSample(g, currTarget.tex, prevTarget.tex, cadSlot, {
+          sx, sy, warpZoom, rotRad: Number.isFinite(opts.rotRad) ? opts.rotRad : 0, curAspect, curDiscMask,
+          epoch: curEpoch, capturedAt: nowT, dtMs: opts.dtMs, moving: curMoving, zooming: curZooming,
+          paused: curPaused, speedPx: curSpeed, childActive: Boolean(opts.childActive), childBlend: opts.childBlend,
+          steps: opts.steps, childSteps: opts.childSteps, source: opts.source || '', flush: Boolean(opts.cadenceFlush),
+        });
+      }
     }
 
     prevValid = true; dsWriteSlot = prevIdx;
@@ -539,6 +566,111 @@ export function createFidelityGL({
     return true;
   }
 
+  function ensureCadence(g) {
+    if (cadenceFailed) return false;
+    if (cadenceProg && cadenceTarget) return true;
+    const prevFbo = safeGetParam(g, g.FRAMEBUFFER_BINDING);
+    const prevTex = safeGetParam(g, g.TEXTURE_BINDING_2D);
+    try {
+      if (!cadenceProg) {
+        const [cad] = compileProgramBatch(g, [[QUAD_VS, CADENCE_FS, { label: 'fidelity-cadence' }]]);
+        cadenceProg = cad?.prog || null;
+        if (!cadenceProg) { cadenceFailed = true; return false; }
+        cadLocCurr = g.getUniformLocation(cadenceProg, 'uCurr');
+        cadLocPrev = g.getUniformLocation(cadenceProg, 'uPrev');
+        cadLocShift = g.getUniformLocation(cadenceProg, 'uShiftUv');
+        cadLocZoom = g.getUniformLocation(cadenceProg, 'uZoomRatio');
+        cadLocDiscMask = g.getUniformLocation(cadenceProg, 'uDiscMask');
+        cadLocRot = g.getUniformLocation(cadenceProg, 'uRotRad');
+        cadLocAspect = g.getUniformLocation(cadenceProg, 'uAspect');
+      }
+      if (!cadenceTarget) cadenceTarget = makeTexFbo(g, CADENCE_BURST_LEN, 1);
+      if (!cadenceTarget) { cadenceFailed = true; return false; }
+      return true;
+    } catch {
+      cadenceFailed = true;
+      return false;
+    } finally {
+      if (prevFbo !== undefined) g.bindFramebuffer(g.FRAMEBUFFER, prevFbo);
+      if (prevTex !== undefined) g.bindTexture(g.TEXTURE_2D, prevTex);
+    }
+  }
+
+  function recordCadenceSample(g, currTex, prevTex, slotIdx, info) {
+    if (!ensureCadence(g)) return false;
+    if (slotIdx === 0 || cadenceEpoch !== info.epoch) {
+      cadenceMeta = [];
+      cadenceEpoch = info.epoch;
+    }
+    if (slotIdx !== cadenceMeta.length) {
+      cadenceMeta = [];
+      return false;
+    }
+    g.bindFramebuffer(g.FRAMEBUFFER, cadenceTarget.fbo);
+    g.viewport(slotIdx, 0, 1, 1);
+    g.useProgram(cadenceProg);
+    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, currTex);
+    if (cadLocCurr !== null) g.uniform1i(cadLocCurr, 0);
+    g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, prevTex);
+    if (cadLocPrev !== null) g.uniform1i(cadLocPrev, 1);
+    if (cadLocShift !== null) g.uniform2f(cadLocShift, info.sx, info.sy);
+    if (cadLocZoom !== null) g.uniform1f(cadLocZoom, info.warpZoom);
+    if (cadLocRot !== null) g.uniform1f(cadLocRot, info.rotRad);
+    if (cadLocAspect !== null) g.uniform1f(cadLocAspect, info.curAspect);
+    if (cadLocDiscMask !== null && typeof g.uniform4f === 'function') {
+      const m = info.curDiscMask;
+      g.uniform4f(cadLocDiscMask,
+        m && Number.isFinite(m[0]) ? m[0] : 0,
+        m && Number.isFinite(m[1]) ? m[1] : 0,
+        m && Number.isFinite(m[2]) ? m[2] : 0,
+        m && Number.isFinite(m[3]) ? m[3] : 0.5);
+    }
+    g.drawArrays(g.TRIANGLES, 0, 3);
+    cadenceMeta.push({
+      t: info.capturedAt, dtMs: info.dtMs, moving: info.moving, zooming: info.zooming, paused: info.paused,
+      speedPx: info.speedPx, childActive: info.childActive, childBlend: info.childBlend,
+      steps: info.steps, childSteps: info.childSteps, source: info.source,
+    });
+    const submit = slotIdx === CADENCE_BURST_LEN - 1 || info.flush;
+    if (!submit) return true;
+    const count = cadenceMeta.length;
+    const metaCopy = cadenceMeta.slice();
+    cadenceMeta.length = 0;
+    let s = cadenceSlots.find((x) => !x.sync);
+    if (!s) {
+      if (cadenceSlots.length >= 2) return false;
+      const pbo = allocPbo(g, Math.max(64, CADENCE_BURST_LEN * 4));
+      if (!pbo) return false;
+      cadenceSlots.push(s = { pbo, sync: null, count: 0, meta: null, epoch: 0, capturedAt: 0 });
+    }
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, s.pbo);
+    g.readPixels(0, 0, count, 1, g.RGBA, g.UNSIGNED_BYTE, 0);
+    s.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+    if (!s.sync) return false;
+    s.count = count; s.meta = metaCopy; s.epoch = info.epoch; s.capturedAt = info.capturedAt;
+    cadencePending.push(s);
+    if (info.flush && typeof g.flush === 'function') g.flush();
+    return true;
+  }
+
+  function pollCadence() {
+    const g = glCtx;
+    while (cadencePending.length) {
+      const s = cadencePending[0], status = g.clientWaitSync(s.sync, 0, 0);
+      if (status === g.TIMEOUT_EXPIRED) return;
+      cadencePending.shift(); g.deleteSync(s.sync); s.sync = null;
+      const meta = s.meta, count = s.count, epoch = s.epoch, capturedAt = s.capturedAt;
+      s.meta = null;
+      if (epoch !== getEpoch() || (status !== g.ALREADY_SIGNALED && status !== g.CONDITION_SATISFIED)) continue;
+      g.bindBuffer(g.PIXEL_PACK_BUFFER, s.pbo);
+      const bytes = new Uint8Array(count * 4);
+      g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, bytes);
+      g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+      onCadenceBytes(bytes, meta, capturedAt);
+    }
+  }
+
   function pollDye() {
     const g = glCtx;
     while (dyePending.length) {
@@ -560,6 +692,7 @@ export function createFidelityGL({
   function pollReadback(t, opts = {}) {
     pollPendingPBOs();
     if (gpuReady && dyePending.length) pollDye();
+    if (gpuReady && cadencePending.length) pollCadence();
     if (gpuReady && glCtx && batch.count > 0 && queued < NORMAL_SLOTS
       && (batch.ready || opts.flush || (opts.flushStale && t - batch.capturedAt >= 32))) {
       const g = glCtx;
@@ -573,12 +706,12 @@ export function createFidelityGL({
 
   return {
     attachGL, detachGL() { failedGl = null; disposeGL(); }, disposeGL, sampleFrame, pollReadback,
-    onSuppress(epoch) { prevValid = false; resetBatch(epoch); },
+    onSuppress(epoch) { prevValid = false; resetBatch(epoch); cadenceMeta.length = 0; cadenceEpoch = epoch; },
     clearBatch() { resetBatch(getEpoch()); },
     isGpuReady: () => gpuReady, sampleDye, sampleBackbuffer,
     getKickCount: () => redKickCount,
     getDroppedComparisons: () => droppedComparisons,
-    hasPendingReadback: () => queued > 0 || batch.count > 0 || dyePending.length > 0,
-    hasPendingPbo: () => queued > 0 || dyePending.length > 0,
+    hasPendingReadback: () => queued > 0 || batch.count > 0 || dyePending.length > 0 || cadencePending.length > 0,
+    hasPendingPbo: () => queued > 0 || dyePending.length > 0 || cadencePending.length > 0,
   };
 }

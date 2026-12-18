@@ -3,7 +3,7 @@
 import { createGovernor, readGlRenderer } from './governor.js';
 import { getKnobs } from './knobs.js';
 import { createPageMeter, isLocalDevHost, QUALITY_TRANSITION_KINDS } from './page-meter.js';
-import { computeCameraFidelityMotion, discMaskFor, transportChartPoints, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity.js';
+import { CADENCE_BURST_LEN, computeCameraFidelityMotion, discMaskFor, transportChartPoints, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity.js';
 import { createTorusMeter } from './fidelity-torus.js';
 import { watchViewportFidelity } from './viewport-fidelity.js';
 import { createSkipLogger, DEFAULT_TELEMETRY_ENDPOINT } from './skip-log.js';
@@ -161,6 +161,7 @@ export function createPageFidelity(deps) {
   let skipLog = null, idleSleepCtrl = null, lastActiveAt = 0, idleTicks = 0;
   let fidelityLastZoom = 1, lastGlRendererSeen = '', lastIdleFidelitySampleAt = 0, lastFidZoomAt = -1e9;
   let skippedIdleFidelity = false, lastResKey = '', frameResChanged = false, prevGovTier = -1;
+  let cadenceBurstPos = -1, lastCadenceBurstAt = -1e9, hasSceneBaseline = false;
   let pausedDyeWrites = null;
   let prevNonFluidDrs = 1.0, prevNonFluidPpt = 1.0, prevNonFluidPrint = '', prevNonFluidPath = '';
   let prevLodReduced = null, prevFastCollar = null, prevInLodStill = null, prevNonFluidSliding = null, prevNonFluidZooming = false;
@@ -1019,6 +1020,11 @@ export function createPageFidelity(deps) {
     // The flow meter stops on pause. A moving camera can still erase the
     // frozen picture by repeatedly filtering its fine dye into a new grid.
     const fm = isFluidNow && !isWavesNow ? fluid.getFidelityMetrics() : null;
+    const stepClock = isFluidNow && !isWavesNow ? fluid.getStepClock?.() : null;
+    if (!isFluidNow || isWavesNow || !activeDraw || dimensionsChanged || canvasChanged) {
+      cadenceBurstPos = -1;
+      if (!isFluidNow || isWavesNow || dimensionsChanged || canvasChanged) hasSceneBaseline = false;
+    }
     const held = fm?.childActive && playCtrl.isPrintPaused?.() && !paintMode() && (fstate.didMove || fstate.zoomChanged);
     if (held && pausedDyeWrites !== null && fm.dyeReprojections > pausedDyeWrites) {
       fidelity.recordAnomaly('paused-dye-reprojection', { source: print?.kind, cooldownMs: 2000 });
@@ -1067,7 +1073,7 @@ export function createPageFidelity(deps) {
         const fixed = steady && !paintMode();
         const solver = m.kind === 'S' ? 'sphere' : m.kind === 'H' ? 'hyperbolic' : 'flat';
         const sample = jets.frame(t, solver, fixed, box?.width, box?.height,
-          !!fm?.childActive && fm.childBlend > 0, fluid.getStepClock?.());
+          !!fm?.childActive && fm.childBlend > 0, stepClock);
         if (sample && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, sample)) scheduleFidelityReadback();
         const moving = !!(fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow || stepPxCombined >= 0.01);
         const ground = shown2Now && isHyperbolicDisc && discMask?.[2] === 1 &&
@@ -1075,7 +1081,7 @@ export function createPageFidelity(deps) {
           fluid.isJetsOn?.() && fluid.getJetsLook?.() === 'glow' && isDark() && !paintMode() &&
           (moving ? 'moving' : fixed ? 'still' : null);
         const picture = jets.picture(t, fixed, sceneTex && fm.wPx, sceneTex && fm.hPx, patZoom >= 1.25, ground);
-        if (picture && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, picture)) scheduleFidelityReadback();
+        if (picture && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, picture)) scheduleFidelityReadback(picture.index === 8);
         if (tcDye && fm?.wPx > 0 && fm?.hPx > 0) {
           const ink = jets.tc.request(t, tcDye, moving);
           if (ink) {
@@ -1315,10 +1321,31 @@ export function createPageFidelity(deps) {
           }
         }
       }
+      const pausedNowFluid = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
+      if (isFluidNow && !isWavesNow && activeDraw && !pausedNowFluid && fstate.fluidRunning && stepClock) {
+        const movingCad = Boolean(
+          fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow
+          || fstate.zoomChanged || (camMotion && (Math.abs(camMotion.zoomRatio - 1) > 1e-3 || camMotion.speedPx >= 0.15))
+        );
+        fidelity.samplePictureCadence({
+          t,
+          dtMs: (ctx.dtSec || 1 / 60) * 1000,
+          steps: stepClock.steps,
+          childSteps: stepClock.childSteps,
+          childActive: Boolean(fm?.childActive),
+          childBlend: Number.isFinite(fm?.childBlend) ? fm.childBlend : 0,
+          moving: movingCad,
+          zooming: fidZoomingNow,
+          speedPx: camMotion ? camMotion.speedPx : 0,
+          paused: false,
+          running: true,
+          source: fm?.source || print?.kind || '',
+        });
+      }
       if (sceneTex && fm?.wPx > 0 && fm?.hPx > 0 && camMotion) {
         const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
         const zoomRatio = camMotion.zoomRatio;
-        const pausedNow = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
+        const pausedNow = pausedNowFluid;
         const velFallbackPx = lodGov ? lodGov.velEma * 400 * (ctx.dtSec || 1 / 60) : 0;
         const activeFidCapture = Boolean(
           playCtrl.getPlay()?.kind === 'go' || paintMode() || fstate.didMove || fstate.zoomChanged
@@ -1326,10 +1353,34 @@ export function createPageFidelity(deps) {
           || disc.moving() || disc.holding() || glide
         );
         const mobileFid = isMobileFidelityDevice();
-        if (!mobileFid || activeFidCapture || (t - lastIdleFidelitySampleAt >= 1200)) {
+        const cadenceEligible = activeDraw && !pausedNow && fstate.fluidRunning && !hadQualityTransition && !dimensionsChanged;
+        if (cadenceEligible && lastCadenceBurstAt < -1e8) lastCadenceBurstAt = t;
+        if (!cadenceEligible) cadenceBurstPos = -1;
+        const cadenceInProgress = cadenceEligible && cadenceBurstPos >= 0 && cadenceBurstPos < CADENCE_BURST_LEN;
+        const cadenceWantsStart = cadenceEligible && cadenceBurstPos < 0 && (t - lastCadenceBurstAt >= 1000);
+        if (!mobileFid || activeFidCapture || cadenceInProgress || cadenceWantsStart || (t - lastIdleFidelitySampleAt >= 1200)) {
           lastIdleFidelitySampleAt = t;
-          const skipCompare = skippedIdleFidelity && !hadQualityTransition;
+          const skipCompare = (skippedIdleFidelity || !hasSceneBaseline) && !hadQualityTransition;
           skippedIdleFidelity = false;
+          hasSceneBaseline = true;
+          let cadenceSlot;
+          if (cadenceInProgress && !skipCompare) {
+            cadenceSlot = cadenceBurstPos++;
+            if (cadenceBurstPos >= CADENCE_BURST_LEN) {
+              cadenceBurstPos = -1;
+              lastCadenceBurstAt = t;
+            }
+          } else if (cadenceWantsStart) {
+            if (!skipCompare) {
+              cadenceSlot = 0;
+              cadenceBurstPos = 1;
+              lastCadenceBurstAt = t;
+            } else {
+              cadenceBurstPos = 0;
+              lastCadenceBurstAt = t;
+            }
+          }
+          const cadenceDone = cadenceSlot === CADENCE_BURST_LEN - 1;
           const hasValidSpatial = fidelity.hasValidSpatial();
           const kickIdx = typeof fidelity.pboKicks === 'function' ? fidelity.pboKicks() : (++mobileFidBatchSeq);
           fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
@@ -1346,10 +1397,23 @@ export function createPageFidelity(deps) {
             flushReadback: hadQualityTransition,
             skipStats: Boolean(!pausedNow && mobileFid && activeFidCapture && !hadQualityTransition && hasValidSpatial && ((kickIdx % 3) !== 0)),
             maxBatchFrames: hadQualityTransition ? 1 : (pausedNow ? (mobileFid ? 6 : 4) : (mobileFid ? (activeFidCapture ? 24 : 16) : 8)), skipCompare,
+            ...(cadenceSlot !== undefined ? {
+              cadenceSlot,
+              cadenceFlush: cadenceDone && !(mobileFid && activeFidCapture),
+              childActive: Boolean(fm.childActive),
+              childBlend: Number.isFinite(fm.childBlend) ? fm.childBlend : 0,
+              steps: stepClock ? stepClock.steps : undefined,
+              childSteps: stepClock ? stepClock.childSteps : undefined,
+              source: fm.source || print?.kind || '',
+            } : {}),
           });
-          if (fidelity.hasPendingReadback()) scheduleFidelityReadback(hadQualityTransition);
+          if (fidelity.hasPendingReadback()) scheduleFidelityReadback(hadQualityTransition || cadenceDone);
         } else skippedIdleFidelity = true;
-      } else if (isWavesNow) {
+      } else {
+        cadenceBurstPos = -1;
+        if (!sceneTex) hasSceneBaseline = false;
+      }
+      if (!sceneTex && isWavesNow) {
         const { wStats: wStatsProbe, wBlur: wBlurProbe } = readWavesGl(fluid);
         captureWavesProbe(fluid, {
           source: print ? print.kind : 'waves', renderPath: 'waves-gl',
