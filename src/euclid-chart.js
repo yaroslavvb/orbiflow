@@ -23,6 +23,20 @@ export const EUCLID_CHART_IDS = {
 export const EUCLID_RING_COPIES = 8;
 export const RING_KAPPA = (EUCLID_RING_COPIES * 2) / (2 * Math.PI); // 8 / Math.PI
 
+/** Choose the smallest multiple of `period` near `EUCLID_RING_COPIES` so the conformal ring closes seamlessly. */
+export function ringCopies(period = 1) {
+  const p = Number.isFinite(period) ? Math.max(1, Math.round(period)) : 1;
+  if (p <= 1 || EUCLID_RING_COPIES % p === 0) return EUCLID_RING_COPIES;
+  return Math.max(1, Math.round(EUCLID_RING_COPIES / p)) * p;
+}
+
+/** Extract the Time+Color lattice repeat period (in base frieze cells) from a fluid domain. */
+export function ringPeriodOf(domain) {
+  const pa = domain?.tc?.lat?.pa;
+  const p = Array.isArray(pa) ? pa.length : 1;
+  return Number.isFinite(p) && p >= 1 ? Math.round(p) : 1;
+}
+
 const ZOOM_MIN = 0.35;
 const ZOOM_MAX = 8.0;
 const DEG = Math.PI / 180;
@@ -240,7 +254,11 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
   const riemannView = o.riemannView && Array.isArray(o.riemannView) && o.riemannView.length === 9
     ? fixSO3(o.riemannView)
     : defaultRiemannView(subtype);
-  const ringKappa = RING_KAPPA;
+  const copies = Number.isFinite(o.ringCopies) && o.ringCopies >= 1
+    ? Math.round(o.ringCopies)
+    : ringCopies(o.ringPeriod);
+  const ringHalf = copies;
+  const ringKappa = ringHalf / Math.PI;
   const ringMid = 0.54 * Rpx;
 
   let originScale;
@@ -266,6 +284,8 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
     projR,
     stereoR,
     riemannView,
+    ringCopies: copies,
+    ringHalf,
     ringKappa,
     ringMid,
   };
@@ -448,7 +468,7 @@ export function euclidViewRadius(G) {
   const id = G.chartId;
   if (id === 1) return Math.min(18, G.projR * 4.5);
   if (id === 2) return Math.min(18, G.stereoR * 4.5);
-  if (id === 3) return 8.5;
+  if (id === 3) return (G.ringHalf || EUCLID_RING_COPIES) + 0.5;
   return Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.scaleE + 0.5;
 }
 

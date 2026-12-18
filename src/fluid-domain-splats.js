@@ -9,7 +9,7 @@ import { permCode, untwistRgb } from './color-sym.js';
 import { wrapPeirceDelta, sphereScaleAt } from './sphere-chart.js';
 import { scaleAt as chartScaleAt } from './chart.js';
 import { computeBrushNormalization } from './fluid-quality.js';
-import { euclidScaleAt, EUCLID_RING_COPIES } from './euclid-chart.js';
+import { euclidScaleAt, ringCopies, ringPeriodOf } from './euclid-chart.js';
 import { tcViewInto, tcMoves, tcLocate } from './tc-kernel.js';
 import { dot3, norm3, det3, transpose3, apply3, mul3 } from './gl-math.js';
 
@@ -1115,7 +1115,10 @@ export function strokeSplats(model, domain, fromPt, toPt, colorRgb, opts = {}) {
     const r0 = viewSplatRadius(domain, pFrom, o), r1 = viewSplatRadius(domain, pTo, o);
     const rMinStep = Math.min(r0, r1);
     const w0 = apply(Vi, pFrom), w1 = apply(Vi, pTo);
-    const period = EUCLID_RING_COPIES * 2;
+    const ringHalf = o.euclidGeom && o.euclidGeom.ringHalf > 0
+      ? o.euclidGeom.ringHalf
+      : (o.euclidGeom && o.euclidGeom.ringKappa > 0 ? Math.PI * o.euclidGeom.ringKappa : ringCopies(ringPeriodOf(domain)));
+    const period = ringHalf * 2;
     let dx = w1[0] - w0[0], pDx = pTo[0] - pFrom[0];
     if (o.chart === 'ring') {
       dx -= Math.round(dx / period) * period;

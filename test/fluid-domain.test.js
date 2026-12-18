@@ -19,6 +19,11 @@ import {
   starterSplats,
 } from '../src/fluid-domain.js';
 import { FAMOUS } from '../src/famous-data.js';
+import { euclidChartGeom, projectEuclid, ringCopies, ringPeriodOf } from '../src/euclid-chart.js';
+import { tcSigOf } from '../src/fluid-domain.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { createRingWrapMeter } from '../src/ring-wrap-meter.js';
+import { ringWrapConflict } from '../src/ring-wrap.js';
 import { modelOfEuclid, EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclidean.js';
 import { chartGeom, defaultUhpAngle, scaleAt, unproject } from '../src/chart.js';
 import {
@@ -1199,4 +1204,48 @@ test('fluidSubstepsForQueue and buildSubstepSplatQueue: substep fast narrow corn
   const fakeS = { kind: 'S', inkOnly: false, radius: 0.01, copies: [{ p: [0, 0, 1], v: [1, 0, 0] }] };
   const sSub1 = buildSubstepSplatQueue([fakeS], 0.5, false);
   assert.deepEqual(sSub1[0].copies[0].v, [0.5, 0, 0], '3D sphere copy velocities scale uniformly');
+});
+
+test('all seven friezes on conformal ring choose closed copy counts for Time+Color and wrap splats seamlessly across theta = +-pi', () => {
+  const cases = [
+    ['ii', 'c3.1_t5.1', 15],
+    ['ix', 'c3.1', 3],
+    ['i*', 'c3.0.1_t5.0.1', 15],
+    ['i*', 'c4.0.1_t4.0.1', 4],
+    ['*ii', 'p3.102.021', 3],
+    ['22i', 'p3.102.021', 3],
+    ['2*i', 'p3.102.021', 3],
+    ['*22i', 'p3.021.102.012_t2.0.0.1', 3],
+  ];
+  try {
+    for (const [sig, tcText, expectedPeriod] of cases) {
+      tcClear();
+      const m = makeModel(parseSignature(sig));
+      tcSet({ ...tcParse(tcText), sig: tcSigOf(m) });
+      const d = buildFluidDomain(m);
+      const period = ringPeriodOf(d);
+      assert.equal(period, expectedPeriod, `${sig} ${tcText} lattice period`);
+      const copies = ringCopies(period);
+      assert.equal(copies % period, 0, `${sig} ${tcText} copies=${copies} divides period=${period}`);
+      const geom = euclidChartGeom('ring', 800, 600, { subtype: 'frieze', ringPeriod: period });
+      const meter = createRingWrapMeter();
+      meter.frame({ t: 0, domain: d, geom, width: 800, height: 600, view: m.st.view, inspect: true });
+      const snap = meter.snapshot();
+      assert.equal(snap.copies, copies, `${sig} ${tcText} meter copies`);
+      assert.equal(snap.period, period, `${sig} ${tcText} meter period`);
+      assert.equal(snap.shift, 0, `${sig} ${tcText} zero color shift at seam`);
+      assert.equal(snap.moved, 0, `${sig} ${tcText} zero time shift at seam`);
+      assert.equal(ringWrapConflict(snap), false, `${sig} ${tcText} no ring-wrap conflict`);
+
+      // Stroke crossing 6 o'clock seam (from theta = pi - 0.03 to -pi + 0.03) must wrap modulo 2*copies, not 16.
+      const p0 = projectEuclid(geom, [copies - 0.1, 0]);
+      const p1 = projectEuclid(geom, [-copies + 0.1, 0]);
+      const fromPt = { z: [copies - 0.1, 0], p: [copies - 0.1, 0, 1], px: [p0[0], p0[1]] };
+      const toPt = { z: [-copies + 0.1, 0], p: [-copies + 0.1, 0, 1], px: [p1[0], p1[1]] };
+      const splats = strokeSplats(m, d, fromPt, toPt, { chart: 'ring', euclidGeom: geom });
+      assert.ok(splats.length >= 1 && splats.length <= 6, `${sig} ${tcText} seam-crossing stroke stays short (${splats.length} steps)`);
+    }
+  } finally {
+    tcClear();
+  }
 });

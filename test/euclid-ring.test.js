@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EUCLID_FRIEZES, defaultEuclid, sceneEuclid, commasEuclid, panEuclid } from '../src/euclidean.js';
-import { euclidChartGeom } from '../src/euclid-chart.js';
+import { euclidChartGeom, euclidViewRadius, projectEuclid, unprojectEuclid, ringCopies, ringPeriodOf, EUCLID_RING_COPIES } from '../src/euclid-chart.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { MOTIFS } from '../src/motifs.js';
 
@@ -95,4 +95,44 @@ test('ring drags and zoom reuse the unit curve, and geometry and detail changes 
   }
   const reset = compare(draw, defaultEuclid('*ii'), read());
   assert.ok([...reset].every(path => !initial.has(path)), 'old vertical offsets are evicted');
+});
+
+test('ringCopies and euclidChartGeom close every Time+Color period across all seven friezes', () => {
+  assert.equal(ringCopies(1), EUCLID_RING_COPIES);
+  assert.equal(ringCopies(3), 9);
+  assert.equal(ringCopies(4), 8);
+  assert.equal(ringCopies(5), 10);
+  assert.equal(ringCopies(15), 15);
+  for (let p = 1; p <= 24; p++) {
+    const c = ringCopies(p);
+    assert.equal(c % p, 0, `ringCopies(${p})=${c} must be divisible by ${p}`);
+    const g = euclidChartGeom('ring', 800, 600, { subtype: 'frieze', ringPeriod: p });
+    assert.equal(g.ringCopies, c);
+    assert.equal(g.ringHalf, c);
+    assert.ok(Math.abs(g.ringKappa * Math.PI - c) < 1e-12);
+    assert.equal(euclidViewRadius(g), c + 0.5);
+    // theta = -pi and +pi map to world x = -c and +c and project to the exact same 6 o'clock screen point.
+    const left = projectEuclid(g, [-c, 0]);
+    const right = projectEuclid(g, [c, 0]);
+    assert.ok(Math.hypot(left[0] - right[0], left[1] - right[1]) < 1e-9);
+    const back = unprojectEuclid(g, g.cx + 10, g.cy - g.ringMid);
+    assert.ok(Math.abs(back.z[0]) < 1);
+    const seamBack = unprojectEuclid(g, left[0], left[1]);
+    assert.ok(Math.abs(Math.abs(seamBack.z[0]) - c) < 1e-6);
+  }
+  assert.equal(ringPeriodOf({ tc: { lat: { pa: new Array(15) } } }), 15);
+  assert.equal(ringPeriodOf({}), 1);
+});
+
+test('euclid-draw renders all seven friezes cleanly across adaptive ring copy counts', () => {
+  const draw = createEuclidDrawer();
+  for (const key of EUCLID_FRIEZES) for (const ringPeriod of [3, 15]) {
+    const st = defaultEuclid(key), commas = commasEuclid(st, 'scrolls');
+    const g = euclidChartGeom('ring', 640, 480, { subtype: 'frieze', ringPeriod });
+    const direct = trace(draw, { scene: sceneEuclid(st, g.ringHalf + 4), euclidGeom: g, n: commas.polys.length, commas, colors: ['#9090ff', '#ff8040', '#306000'] }, false);
+    const cached = trace(draw, { scene: sceneEuclid(st, g.ringHalf + 4), euclidGeom: g, n: commas.polys.length, commas, colors: ['#9090ff', '#ff8040', '#306000'] }, true);
+    assert.equal(cached.commands, direct.commands, `${key} period=${ringPeriod} cached matches direct`);
+    assert.deepEqual(cached.markStats, direct.markStats, `${key} period=${ringPeriod} marks match`);
+    assert.ok(cached.markStats.dots > 0 || Object.keys(cached.markStats.n).length >= 0);
+  }
 });

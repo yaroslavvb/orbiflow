@@ -519,6 +519,11 @@ export function createPlayController(deps) {
     return !!m && m.kind === 'E' && deps.isFrieze(m)
       && typeof deps.activeEuclidChart === 'function' && deps.activeEuclidChart() === 'ring';
   };
+  const ringKappaNow = () => {
+    const disc = deps.getDisc?.();
+    const ge = (disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null) || deps.page.view.euclidGeom;
+    return ge && ge.ringKappa > 0 ? ge.ringKappa : RING_KAPPA;
+  };
 
   function playPxPerUnit(m, line = null) {
     const disc = deps.getDisc();
@@ -585,7 +590,7 @@ export function createPlayController(deps) {
     const sphereChart = deps.getSphereChart();
     const fluidy = deps.isFluidy();
     const isRosette = deps.isRosette(m);
-    return rate * PLAY.V * (inRing() ? RING_KAPPA * PLAY.RING : 1) * (
+    return rate * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * (
       m && m.kind === 'H' && isHalfPlane(chartKind)
         ? PLAY.UHP
         : m && m.kind === 'H' && chartKind === 'band'
@@ -2065,14 +2070,14 @@ export function createPlayController(deps) {
   // time after the first tick to lay out the rest of the acceleration and the one
   // step repeated at speed. A new line always replaces its frame, axis or vector.
   // Store no image or absolute pose: the hand and the live print still go first.
-  function preparedStep(q, m, by, ring) {
+  function preparedStep(q, m, by, ring, rk) {
     if (!deps.deferPlay || q.coast || q.resync || q.blend || q.blocked) return null;
     const plan = q.plan;
     const sense = q.sense || 1;
     if (plan && plan.m === m && plan.F === q.F && plan.Fi === q.Fi && plan.t === q.t && plan.axis === q.axis &&
         plan.spin === q.spin && plan.pan === q.pan && plan.horo === !!q.horo && plan.X === q.X &&
         plan.orbit === !!q.orbit && plan.p === q.p && plan.orbitAt === q.orbitAt && plan.sense === sense &&
-        plan.ring === ring && plan.dt === q.lastMs && plan.v === q.v) {
+        plan.ring === ring && (!ring || plan.rk === rk) && plan.dt === q.lastMs && plan.v === q.v) {
       const step = plan.steps.get(by);
       if (step) { q.prepared++; return step; }
     }
@@ -2082,7 +2087,7 @@ export function createPlayController(deps) {
         q.preparing = false;
         if (play !== q || m !== deps.page.view.m || q.coast || q.resync || q.blend || q.lead || q.blocked) return;
         const { F, Fi, t, axis, spin, pan, horo, X, orbit, p, orbitAt, lastMs: dt, v } = q;
-        const steps = new Map(), ring = inRing();
+        const steps = new Map(), ring = inRing(), curRk = ring ? ringKappaNow() : 0;
         const add = (ms) => {
           const d = (v * ms) / 1000;
           if (m.kind === 'H') {
@@ -2093,12 +2098,12 @@ export function createPlayController(deps) {
           } else if (m.kind === 'E' && axis) {
             steps.set(d, { riemann: riemannAxisStep(axis, d) });
           } else if (spin || (orbit && orbitAt)) steps.set(d, { rotation: [Math.cos(sense * d), Math.sin(sense * d)] });
-          else steps.set(d, { to: ring ? [(t[0] * d) / RING_KAPPA, 0] : [t[0] * d, t[1] * d] });
+          else steps.set(d, { to: ring ? [(t[0] * d) / curRk, 0] : [t[0] * d, t[1] * d] });
         };
         // Bound the preparation even for a synthetic clock with tiny intervals.
         for (let r = q.rise, i = 0; r < PLAY_RISE_MS && i < 80; r += dt, i++) add(slideTime(r + dt) - slideTime(r));
         add(dt);
-        q.plan = { m, F, Fi, t, axis, spin, pan, horo: !!horo, X, orbit: !!orbit, p, orbitAt, sense, ring, dt, v, steps };
+        q.plan = { m, F, Fi, t, axis, spin, pan, horo: !!horo, X, orbit: !!orbit, p, orbitAt, sense, ring, rk: curRk, dt, v, steps };
       });
     }
     return null;
@@ -2108,7 +2113,8 @@ export function createPlayController(deps) {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return false;
     const ring = m.kind === 'E' && inRing();
-    const ready = q.kind === 'go' ? preparedStep(q, m, by, ring) : null;
+    const rk = ring ? ringKappaNow() : 0;
+    const ready = q.kind === 'go' ? preparedStep(q, m, by, ring, rk) : null;
     const sense = q.sense || 1;
     if (m.kind === 'S') {
       if (q.kind === 'go' && q.pan) deps.movePattern([0, 0], ready?.to || [q.t[0] * by, q.t[1] * by], true);
@@ -2127,7 +2133,7 @@ export function createPlayController(deps) {
         const V = m.st.view;
         deps.turnPattern([V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1], sense * by, true, false, ready?.rotation);
       } else {
-        deps.movePattern([0, 0], ready?.to || (ring ? [(q.t[0] * by) / RING_KAPPA, 0] : [q.t[0] * by, q.t[1] * by]), true);
+        deps.movePattern([0, 0], ready?.to || (ring ? [(q.t[0] * by) / rk, 0] : [q.t[0] * by, q.t[1] * by]), true);
       }
       return true;
     }

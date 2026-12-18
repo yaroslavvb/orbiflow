@@ -3,7 +3,7 @@
 // supporting Poincaré disc, upper half-plane, and Klein disc charts.
 
 import { chartGeom } from './chart.js';
-import { euclidChartGeom } from './euclid-chart.js';
+import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
 import { defineFlag, flag } from './flags.js';
 import { knob, knobDefs } from './knobs.js';
 import { classifyGpu, readGlRenderer } from './governor.js';
@@ -2132,6 +2132,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
               scaleE,
               cellScale: args.cellScale || 1,
               riemannView: args.riemannView,
+              ringPeriod: ringPeriodOf(currentDomain),
               fitW: args.fitW || W,
             })
           : null;

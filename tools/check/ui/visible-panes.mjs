@@ -98,16 +98,16 @@ section('Upper half-plane edge fold telemetry for Jets and Fluid', async () => {
   }
 });
 
-// n-1215-171013. Compare the saved slide with a slide whose time and
-// color orders divide the eight copies around this same ring.
+// n-1215-171013. Every conformal ring chooses a whole-period copy count around the ring so both
+// plain and Time+Color friezes close seamlessly at theta = +-pi with zero color or seam jump.
 section('Conformal ring join telemetry for Jets and Fluid', async () => {
   if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw new Error('Local build required');
   const pose = 'k=i*&chart=ring&print=jets&v=1.6264367_0_0&z=1.077&tc=';
-  for (const [device, hash, period, shift] of [
-    ['laptop', pose + 'c3.0.1_t5.0.1', 15, 3],
-    ['laptop', pose + 'c4.0.1_t4.0.1', 4, 0],
-    ['pixel-10', 'k=*22i&chart=ring&print=jets&tc=p3.021.102.012_t2.0.0.1&v=0.2508167_0_0&z=1.037', 3, 0],
-    ['pixel-10', 'k=i*&chart=ring&print=fluid', 1, 0],
+  for (const [device, hash, period, copies] of [
+    ['laptop', pose + 'c3.0.1_t5.0.1', 15, 15],
+    ['laptop', pose + 'c4.0.1_t4.0.1', 4, 8],
+    ['pixel-10', 'k=*22i&chart=ring&print=jets&tc=p3.021.102.012_t2.0.0.1&v=0.2508167_0_0&z=1.037', 3, 9],
+    ['pixel-10', 'k=i*&chart=ring&print=fluid', 1, 8],
   ]) {
     const { ctx, page } = await openBare(contextOf(pick(device)[0]), hash, true, { shipped: true });
     try {
@@ -119,12 +119,10 @@ section('Conformal ring join telemetry for Jets and Fluid', async () => {
         return log.list().filter(r => r.chart === 'ring' && r.frames > 0 &&
           ['both', 'pattern'].includes(r.diagnostics?.visiblePanes)).map(r => r.diagnostics.ringWrap).filter(Boolean);
       });
-      ok(records.some(m => m.period === period && m.shift === shift && m.copies === 8 && m.probes >= 2),
-        device + ' records a sampled ring with repeat length ' + period, JSON.stringify(records));
-      if (period === 15 || period === 4) {
-        ok(records.some(m => m.hits >= 2) === (period === 15),
-          'repeated color step on the reported ring only, period ' + period, JSON.stringify(records));
-      }
+      ok(records.some(m => m.period === period && m.shift === 0 && m.copies === copies && m.probes >= 2),
+        device + ' records a closed ring with repeat length ' + period + ' across ' + copies + ' copies', JSON.stringify(records));
+      ok(records.every(m => m.hits === 0),
+        'no repeated color/seam jump on conformal ring for period ' + period, JSON.stringify(records));
     } finally { await ctx.close(); }
   }
 });

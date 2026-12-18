@@ -334,6 +334,7 @@ export function createEuclidDrawer(labelTracker) {
     if (!G || G.chartId === 0) return { markStats: o.markStats || { n: {}, big: {}, dots: 0 }, commaStats: o.commaStats || { round: 0, plain: 0, sizes: [] } };
 
     const chartId = G.chartId; // 1: proj, 2: riemann, 3: ring
+    const ringHalf = G.ringHalf || (G.ringKappa > 0 ? Math.PI * G.ringKappa : RING_HALF);
     const W = o.W ?? G.W, H = o.H ?? G.H;
     const cx = o.cx ?? G.cx, cy = o.cy ?? G.cy, Rpx = o.Rpx ?? G.Rpx;
     const dark = !!o.dark;
@@ -511,13 +512,13 @@ export function createEuclidDrawer(labelTracker) {
         // Ring: horizontal lines wrap modulo 16 in x
         const pts = [];
         if (Math.abs(uy) < 1e-4) {
-          const y0 = l.p[1], N = 72;
+          const y0 = l.p[1], N = Math.max(72, Math.round(9 * ringHalf));
           for (let i = 0; i <= N; i++) {
-            const x = -RING_HALF + (2 * RING_HALF * i) / N;
+            const x = -ringHalf + (2 * ringHalf * i) / N;
             pts.push([x, y0 - half, 1]);
           }
           for (let i = N; i >= 0; i--) {
-            const x = -RING_HALF + (2 * RING_HALF * i) / N;
+            const x = -ringHalf + (2 * ringHalf * i) / N;
             pts.push([x, y0 + half, 1]);
           }
           return pts;
@@ -574,7 +575,7 @@ export function createEuclidDrawer(labelTracker) {
     const traceBandItem = (path, l, half) => {
       if (chartId === 3 && l.a && l.b) {
         const xm = 0.5 * (l.a[0] + l.b[0]);
-        if (xm < -RING_HALF - 1e-6 || xm >= RING_HALF - 1e-6) return;
+        if (xm < -ringHalf - 1e-6 || xm >= ringHalf - 1e-6) return;
       }
       if (chartId === 2 && !(l.a && l.b)) {
         const sPts = buildLineBandE2(l, half);
@@ -675,7 +676,7 @@ export function createEuclidDrawer(labelTracker) {
                 if (lb.bounded && (sb < -0.1 || sb > lb.len + 0.1)) continue;
                 const ix = la.px + sa * la.ux, iy = la.py + sa * la.uy;
                 if (chartId === 1 && Math.hypot(ix, iy) > PROJ_MAX_R) continue;
-                if (chartId === 3 && (ix < -RING_HALF - 0.5 || ix >= RING_HALF - 0.5)) continue;
+                if (chartId === 3 && (ix < -ringHalf - 0.5 || ix >= ringHalf - 0.5)) continue;
                 if (chartId === 2) {
                   const s2 = euclidToS2View(G, ix, iy);
                   if (s2[2] < -0.15) continue;
@@ -770,7 +771,7 @@ export function createEuclidDrawer(labelTracker) {
           }
           for (const c of list) {
             if (over && !selC.has(f)) continue;
-            if (chartId === 3 && (c.p[0] < -RING_HALF - 1e-6 || c.p[0] >= RING_HALF - 1e-6)) continue;
+            if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) continue;
             if (chartId === 1 && Math.hypot(c.p[0], c.p[1]) > PROJ_MAX_R) continue;
             const T = c.T;
             const T0 = T[0], T1 = T[1], T2 = T[2];
@@ -941,7 +942,7 @@ export function createEuclidDrawer(labelTracker) {
           const radE = getSubE2Rad(spE);
 
           for (const c of at) {
-            if (chartId === 3 && (c.p[0] < -RING_HALF - 1e-6 || c.p[0] >= RING_HALF - 1e-6)) continue;
+            if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) continue;
             if (chartId === 1 && Math.hypot(c.p[0], c.p[1]) > PROJ_MAX_R) continue;
 
             const kCenter = euclidScaleAt(G, c.p);
@@ -1161,7 +1162,7 @@ export function createEuclidDrawer(labelTracker) {
     const traceSegInto = (path, a, b) => {
       if (chartId === 3) {
         const xm = 0.5 * (a[0] + b[0]);
-        if (xm < -RING_HALF - 1e-6 || xm >= RING_HALF - 1e-6) return;
+        if (xm < -ringHalf - 1e-6 || xm >= ringHalf - 1e-6) return;
       }
       const N = 16;
       if (chartId === 2) {
@@ -1299,7 +1300,7 @@ export function createEuclidDrawer(labelTracker) {
     // Iterate over projected visible instances of each cone `c`
     const eachConeScreen = (c, fn) => {
       if (!c || !c.p) return;
-      if (chartId === 3 && (c.p[0] < -RING_HALF - 1e-6 || c.p[0] >= RING_HALF - 1e-6)) return;
+      if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) return;
       if (chartId === 1 && Math.hypot(c.p[0], c.p[1]) > PROJ_MAX_R) return;
       if (chartId === 2) {
         const ax = c.p[0] / G.stereoR, ay = c.p[1] / G.stereoR;
@@ -1536,7 +1537,7 @@ export function createEuclidDrawer(labelTracker) {
         };
         for (const c of byF[f] || NONE) {
           if (!c || c.cusp || !c.p) continue;
-          if (chartId === 3 && (c.p[0] < -RING_HALF - 1e-6 || c.p[0] >= RING_HALF - 1e-6)) continue;
+          if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) continue;
           if (chartId === 2) {
             const s2 = euclidToS2View(G, c.p[0], c.p[1]);
             if (s2[2] < 0.15) continue;

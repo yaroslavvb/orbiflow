@@ -17,7 +17,7 @@ import { apply, mdot } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
 import { projectSphereCompat, scaleSphereCompat } from './sphere-draw.js';
-import { EUCLID_CHARTS, normEuclidChart, defaultRiemannView, euclidChartGeom, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
+import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, ringOuterPx } from './euclidean.js';
 import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
@@ -171,7 +171,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return patScale;
   };
   const uhpCollarInfoCache = new WeakMap();
-  const D = { canvas, kind: 'H', chart: 'disc', sphereChart: 'globe', peircePan: [0, 0], euclidChart: 'plane', euclidSubtype: 'wallpaper', riemannView: defaultRiemannView('wallpaper'), uhpAngle: 0, scaleE: 1, zoom: 1, cover: 0, whole: 0, cellScale: 1 };
+  const D = { canvas, kind: 'H', chart: 'disc', sphereChart: 'globe', peircePan: [0, 0], euclidChart: 'plane', euclidSubtype: 'wallpaper', riemannView: defaultRiemannView('wallpaper'), uhpAngle: 0, scaleE: 1, zoom: 1, cover: 0, whole: 0, cellScale: 1, ringCopies: EUCLID_RING_COPIES };
   const labelTracker = createFeatureLabelTracker();
   D.takeLabelJump = labelTracker.take;
   const spherePainter = createSpherePainter(labelTracker);
@@ -243,6 +243,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     D.cellScale = v;
     bumpLayout();
   };
+  /** Set the conformal ring copy count so colored/timed friezes close seamlessly at theta = +-pi. */
+  D.setRingCopies = (copies) => {
+    const v = Number.isFinite(copies) && copies >= 1 ? Math.round(copies) : EUCLID_RING_COPIES;
+    if (v === D.ringCopies) return;
+    D.ringCopies = v;
+    bumpLayout();
+  };
   /** The picture's half-width and half-height in a flat pattern's own measure, as it now stands. */
   D.halfE = () => { ensureSize(); return [W / (2 * D.scaleE), H / (2 * D.scaleE)]; };
   // The chart of the hyperbolic plane (the disc, the half-plane, Klein's disc) and the half-plane's turn belong to a
@@ -297,6 +304,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scaleE: D.scaleE,
       cellScale: D.cellScale,
       riemannView: D.riemannView,
+      ringCopies: D.ringCopies,
       fitW: fitWidth(),
       panX: off ? viewOffX * RpxBase : 0,
       panY: off ? viewOffY * RpxBase : 0,
@@ -972,7 +980,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
       gap: o.gap || 0.5, levelGap: o.levelGap || 0,
       chart: D.euclidChart, euclidChart: D.euclidChart, euclidSubtype: D.euclidSubtype,
-      riemannView: D.riemannView, cellScale: D.cellScale,
+      riemannView: D.riemannView, cellScale: D.cellScale, ringCopies: D.ringCopies,
       uhpAngle: 0, lod, drsTier, sceneR: o.sceneR || 0, captureSharp: !!o.captureSharp,
     });
     if (domainGLPass.canRender(domProbe)) {

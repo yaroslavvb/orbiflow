@@ -23,7 +23,7 @@ import { createFluidLoop } from './fluid-loop.js';
 import { CHARTS, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
 import { toBandView, standOnBand, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs, nearerWayUp, layPart } from './band-line.js';
 import { SPHERE_CHARTS, sphereSubtype, normSphereChart, sphereChartOf } from './sphere-chart.js';
-import { EUCLID_CHARTS, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
+import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { apply, mul, inv, frameToward, dist, fromDisc, footOn, pointOn, rot, tidy, turnOf, unitPt, straightStep, partStep, turnAbout, horoDist, ORIGIN } from './hyp.js';
 import { keyOf, cusped, funnelAt, funnelled } from './tree.js';
@@ -705,10 +705,25 @@ const setActiveEuclidChart = (c) => {
 };
 let riemannView = defaultRiemannView('wallpaper'), lastRiemannSubtype = 'wallpaper';
 const activeChart = () => (m && m.kind === 'S' ? activeSphereChart() : m && m.kind === 'E' ? activeEuclidChart() : chartKind);
+const activeRingCopies = () => {
+  if (!m || m.kind !== 'E' || !isFrieze(m)) return EUCLID_RING_COPIES;
+  if (!takesTc(print.kind)) return EUCLID_RING_COPIES;
+  const d = tcFluidDomain();
+  if (d) return ringCopies(ringPeriodOf(d));
+  const base = tcBase();
+  const plan = base ? clocksPlan(m, base) : null;
+  return ringCopies(ringPeriodOf(plan));
+};
+const syncRingCopies = () => {
+  const copies = activeRingCopies();
+  if (disc.setRingCopies) disc.setRingCopies(copies);
+  return copies;
+};
 const activeEuclidGeom = () => {
   const box = disc.rect();
+  const copies = syncRingCopies();
   return euclidChartGeom(activeEuclidChart(), box && box.width > 0 ? box.width : 400, box && box.height > 0 ? box.height : 400, {
-    subtype: euclidSubtype(m) || 'wallpaper', zoom: patZoom, scaleE: disc.scaleE, cellScale: disc.cellScale, riemannView,
+    subtype: euclidSubtype(m) || 'wallpaper', zoom: patZoom, scaleE: disc.scaleE, cellScale: disc.cellScale, riemannView, ringCopies: copies,
   });
 };
 const syncLockY = () => { disc.lockY = isFrieze(m) && activeEuclidChart() === 'plane'; };
@@ -809,6 +824,7 @@ function setChart(kind, quiet = false) {
     setActiveEuclidChart(nc);
     if (lastRiemannSubtype !== sub) { riemannView = defaultRiemannView(sub); lastRiemannSubtype = sub; }
     if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
+    syncRingCopies();
     disc.setChart(nc);
     if (disc.setRiemannView) disc.setRiemannView(riemannView);
     syncLockY();
@@ -1603,6 +1619,7 @@ function centre(keepGo = null) {
     riemannView = defaultRiemannView(sub); lastRiemannSubtype = sub;
     if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
     if (disc.setRiemannView) disc.setRiemannView(riemannView);
+    syncRingCopies();
     syncLockY();
   }
   aim.top = aim.bot = false;
@@ -2230,6 +2247,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
     if (em && em.det > 4.01) cellScale = 2 / Math.sqrt(em.det);
   }
   disc.setCellScale(cellScale);
+  syncRingCopies();
   disc.setChart(activeChart(), uhpAngle);
   disc.setViewOffset(...(look?.viewOffset ?? []));
   if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
@@ -2298,6 +2316,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   printMenuUI.syncTimeColorKey();
   if (m.kind === 'B' || !takesTc(print.kind)) tcDialog.close(false); else tcDialog.sync();
   clocksSync();
+  syncRingCopies();
   playCtrl.syncAnimPause();
   if (look) marksHis = typeof look.marks === 'boolean' ? look.marks : marksDefault();
   else if (marksHis === null) marksHis = marksDefault();
@@ -2568,6 +2587,7 @@ function clocksSync() {
 tcListen((a, how) => {
   printMenuUI.syncTimeColorKey();
   if (!m) return;
+  syncRingCopies();
   // (the same assignment said in the generators of a reshaped surface is no change of the picture: the address alone)
   // The pane is drawn again whatever the print: a stopped one has no clock to draw it by, and the Clocks stood with
   // the old offsets until something else moved (his note of Sat 12 Dec 2026, 21:53: "If my animation is stopped ...
@@ -2593,6 +2613,7 @@ function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) 
   if (!takesTc(print.kind)) tcDialog.close(false);                          // (a print that takes no assignment)
   else tcDialog.sync(true);                                                 // (and says what it says in the print's own words)
   clocksSync();
+  syncRingCopies();
   playCtrl.syncAnimPause();
   const skipLog = pageFidelity.getSkipLog();
   if (skipLog) skipLog.onViewChange('print');
