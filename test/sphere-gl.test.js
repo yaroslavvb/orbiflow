@@ -209,7 +209,7 @@ test('sphere-gl: the moving globe\'s two passes lay n1 * n2 moments at equal dis
   // and no shader keeps the tent over [-0.5, 1.5]
   const card = cardPass();
   card.frame({ sphereChart: 'stereo' });
-  assert.equal(card.fragment('chartBlur').split('float u = (float(j) + ph) * invT;').length - 1, 3, 'the one-pass views lay their moments over [0, 1] of the step, in every chart\'s loop');
+  assert.equal(card.fragment('chartBlur').split('float u = (float(j) + ph) * invT;').length - 1, 6, 'the one-pass views lay their moments over [0, 1] of the step, in every chart\'s loop (plain + fluidMarks)');
   for (const kind of ['rest', 'pass1', 'pass2', 'chartRest', 'chartBlur']) {
     const fs = card.fragment(kind);
     assert.ok(fs && !fs.includes('float u = -0.5 + 2.0 * s;') && !fs.includes('1.0 - abs(u - 0.5)'), `${kind}: no longer a tent over [-0.5, 1.5]`);
@@ -435,11 +435,12 @@ test('sphere-gl: the flat sphere charts\' one pass takes the soft end too: weigh
   assert.ok(fs.includes('uniform float uSoft;'));
   assert.ok(fs.includes('float invT = (1.0 + uSoft) / float(uTaps);'), 'the moments lie over 1 + uSoft steps');
   assert.ok(fs.includes('return uSoft > 1e-4 ? clamp(min(u, 1.0 + uSoft - u) / uSoft, 0.0, 1.0) : 1.0;'), 'weighed by the exposure\'s shape');
-  // every chart's loop: the stereographic, Peirce's, and the two discs (one loop for both)
-  assert.equal(fs.split(`for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {`).length - 1, 3);
-  assert.equal(fs.split('float w = shutW(u);').length - 1, 3);
+  // every chart's loop: the stereographic, Peirce's, and the two discs (one loop for both, in plain + fluidMarks paths)
+  assert.equal(fs.split(`for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {`).length - 1, 6);
+  assert.equal(fs.split('float w = shutW(u);').length - 1, 6);
   assert.equal(fs.split('acc += w * sampleSphere(uViewT * pRot);').length - 1, 3);
-  assert.equal(fs.split('wSum += w;').length - 1, 3);
+  assert.equal(fs.split('acc4 += w * sampleSphere4(uViewT * pRot);').length - 1, 3);
+  assert.equal(fs.split('wSum += w;').length - 1, 6);
   assert.ok(!/for \(int j = 0; j < 12; j\+\+\)/.test(fs), 'no loop is left that stops at twelve');
 });
 

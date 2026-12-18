@@ -20,9 +20,13 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
 
   const discMetrics = (pg) => pg.evaluate(() => {
     const sh = window.orbiflow.shot();
+    const pv = window.orbiflow.paintView ? window.orbiflow.paintView() : null;
     const w = sh.w, h = sh.data.length / (4 * w);
-    const cx = w / 2, cy = h / 2, m = Math.min(w, h);
-    const rIn2 = (0.43 * m) ** 2, rOut2 = (0.50 * m) ** 2;
+    const scale = pv && pv.W > 0 ? w / pv.W : 1;
+    const cx = pv && Number.isFinite(pv.cx) ? pv.cx * scale : w / 2;
+    const cy = pv && Number.isFinite(pv.cy) ? pv.cy * scale : h / 2;
+    const Rpx = pv && Number.isFinite(pv.Rpx) ? pv.Rpx * scale : 0.47 * Math.min(w, h);
+    const rIn2 = ((0.43 / 0.47) * Rpx) ** 2, rOut2 = (Rpx + 6 * scale) ** 2;
     const inside = new Set(), corners = new Set();
     let bgR = -1, bgG = -1, bgB = -1, discNonBg = 0;
     for (let y = 8; y < h - 8; y += 3) {
@@ -58,8 +62,10 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
       await pg.evaluate(() => { if (typeof window.orbiflow.jetsStep === 'function') window.orbiflow.jetsStep(120); });
       await waitFrames(pg, 2);
     } else if (pr === 'waves') {
-      await pg.waitForFunction(() => !!window.orbiflow.waves().on, null, { timeout: 12000 }).catch(() => null);
-      await pg.evaluate(() => { if (typeof window.orbiflow.jetsStep === 'function') window.orbiflow.jetsStep(120); });
+      await pg.waitForFunction(() => {
+        const w = window.orbiflow.waves();
+        return !!(w && w.on && w.gl && w.gl.active && w.gl.frames > 0 && ((w.drops && w.drops.length > 0) || w.gl.count > 0));
+      }, null, { timeout: 12000 }).catch(() => null);
       await waitFrames(pg, 2);
     } else if (pr === 'clocks') {
       await pg.waitForFunction(() => { const c = window.orbiflow.clocks(); return c.on && (c.drawn + c.dots) > 0; }, null, { timeout: 8000 }).catch(() => null);
@@ -214,8 +220,10 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
     // Drag inside disc in chainmail
     await waitPrintReady(V, 'chain');
     const b2 = await V.locator('#c2').boundingBox();
-    const mx = b2.x + b2.width / 2, my = b2.y + b2.height / 2;
-    const dxSpan = Math.min(b2.width, b2.height) * 0.16;
+    const pv = await V.evaluate(() => (window.orbiflow.paintView ? window.orbiflow.paintView() : null));
+    const mx = b2.x + (pv && Number.isFinite(pv.cx) ? pv.cx : b2.width / 2);
+    const my = b2.y + (pv && Number.isFinite(pv.cy) ? pv.cy : b2.height / 2);
+    const dxSpan = (pv && Number.isFinite(pv.Rpx) ? pv.Rpx / 0.47 : Math.min(b2.width, b2.height)) * 0.16;
     await snap(V, `ps_d0_${sig}`);
     await V.mouse.move(mx - dxSpan, my);
     await V.mouse.down();
