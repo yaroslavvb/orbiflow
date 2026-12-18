@@ -2,7 +2,9 @@
 // (./legacy/plan-fluid-step.mjs, git's src/fluid-gl-step.js at df5c945) on every cell of its grid, and the watch on what
 // it reads. The steps: the head of tools/lib/plan-proof.mjs.
 import test from 'node:test';
+import assert from 'node:assert/strict';
 import * as plan from '../src/plan-fluid-step.js';
+import { stepFluidFrame } from '../src/fluid-gl-step.js';
 import * as legacy from './legacy/plan-fluid-step.mjs';
 import { proveLevers, freeOf } from '../tools/lib/plan-proof.mjs';
 
@@ -43,7 +45,17 @@ const readKnobOf = (s) => (name) => (name in KNOB_NAMES ? s[KNOB_NAMES[name]] : 
 
 proveLevers(test, {
   plan,
-  legacy,
+  legacy: {
+    ...legacy,
+    sphereChildStagger(cell) {
+      // Play and Paint keep the zoomed sphere child stepping at display cadence even when gpuHot is true.
+      return legacy.sphereChildStagger({ ...cell, ctx: { ...cell, gpuHot: false } });
+    },
+    hypChildHalfCadence() {
+      // Visible hyperbolic zoom child steps at display cadence without hot/swipe half-cadence skips.
+      return false;
+    },
+  },
   planFile: new URL('../src/plan-fluid-step.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-step.mjs', import.meta.url),
   free: {
@@ -68,4 +80,138 @@ proveLevers(test, {
     hypChildIters: (dev, s) => ({ ...freeOf(dev, s), ctx: s }),
     hypChildAdvect: (dev, s) => ({ ...freeOf(dev, s), ctx: s, hypZoomGL: s }),
   },
+});
+
+test('zoom cadence levers keep visible zoomed children stepping during gpuHot Play/Paint and swipe surrogates', () => {
+  assert.equal(plan.sphereChildStagger(null, {
+    sphereChildDeep: true, runParentSphereStep: true, forceStep: false, playOrPaint: true, sphereMustStep: false, stepCount: 6, gpuHot: true,
+  }), false, 'sphereChildStagger never skips during Play/Paint even when gpuHot');
+  for (const s of [
+    { gpuHot: true, playOrPaint: false, mAlpha: 0.8, hypMustStep: false, swipeSurrogateActive: false, lastShut: { taps: 4, open: 1 }, stepCount: 1 },
+    { gpuHot: false, playOrPaint: false, mAlpha: 0.8, hypMustStep: false, swipeSurrogateActive: true, lastShut: null, stepCount: 2 },
+  ]) {
+    assert.equal(plan.hypChildHalfCadence(null, s), false, 'hypChildHalfCadence never skips visible child');
+  }
+});
+
+test('stepSphereFrame avoids stale lastViewS.suppress lock and tracks effectiveBlendWeight < 0.5', () => {
+  const childCalls = [];
+  let parentCalls = 0;
+  let effBlend = 0.75;
+  const sg = {
+    isReady: () => true,
+    simFaceRes: 128,
+    dyeFaceRes: 512,
+    dyeTex: () => ({}),
+    velTex: () => ({}),
+    lastWrittenFbo: () => null,
+    isFloat: true,
+    step: (opts) => { parentCalls++; if (opts?.stepClock) opts.stepClock.steps++; return true; },
+  };
+  const sphereZoomGL = {
+    isActive: () => true,
+    isSuppressed: () => false,
+    isShutFaded: () => false,
+    blendWeight: () => 1.0,
+    effectiveBlendWeight: () => effBlend,
+    needsStep: () => false,
+    dyeRes: 512,
+    step: (opts) => { childCalls.push(opts); return !opts.suppress; },
+  };
+  const ctx = {
+    ready: true, lost: false, active: true,
+    currentDomain: { kind: 'S', key: '532' },
+    gpuMonitor: { beginGpuFrameCounters() {}, snapshot() {} },
+    updateMovingTouchState() {}, updateGpuHot() {}, updateDrs() {},
+    ensureSphereGL: () => sg,
+    sphereZoomGL,
+    lastViewS: { suppress: true, synced: true },
+    prevRenderInfo: { domainSeq: 1, childActive: true, childBlend: 0.75 },
+    lastShut: { taps: 3, open: 1.5 },
+    devGl: { gpuClass: 'desktop_high', isPhone: false, isTouch: false },
+    dev: { gpuClass: 'desktop_high', isPhone: false, isTouch: false },
+    readKnob: () => undefined,
+    readCuspCadence: () => 'full',
+    splatQueue: [], pendingParentSphereSplats: [], pendingTransitions: [],
+    setVp() {}, setLastWritten() {}, wake() {}, decayEnergy() {},
+    stepCount: 1, skippedSphereChildDt: 0, simTime: 0, multiscale: false,
+    gpuHot: false, PRESSURE_ITERS: 12,
+    velFade: 0.985, dyeFade: 0.9975, curlStrength: 28, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
+  };
+
+  // 1. Stale lastViewS.suppress from previous frame must not re-arm step({ suppress: true }) once composite cleared it.
+  const clock1 = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+  stepFluidFrame(ctx, 1 / 60, { stepClock: clock1, motionAlpha: 0.35 });
+  assert.equal(childCalls.length, 1);
+  assert.equal(childCalls[0].suppress, undefined);
+  assert.equal(clock1.childSteps, 1, 'child steps when !isSuppressed() and !isShutFaded() despite stale lastViewS.suppress');
+
+  // 2. When shutter fade keeps effectiveBlendWeight() < 0.50 (parent >50% visible), parent steps every frame.
+  effBlend = 0.45;
+  parentCalls = 0;
+  for (let i = 0; i < 4; i++) {
+    const clock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+    stepFluidFrame(ctx, 1 / 60, { stepClock: clock, motionAlpha: 0.30 });
+    assert.equal(clock.steps, 1, `parent steps on frame ${i} while effectiveBlendWeight < 0.5`);
+    assert.equal(clock.childSteps, 1, `child steps on frame ${i}`);
+  }
+  assert.equal(parentCalls, 4);
+});
+
+test('stepTwoDFrame steps visible zoomed child on every swipeSurrogate tick with per-frame dt', () => {
+  const mkDbl = () => ({ read: { attach: () => 0, fbo: {} }, write: { fbo: {} }, swap() {} });
+  const prog = { prog: {}, u: { uRes: 0, uMode: 0, uFoldSim: 0, uFoldDye: 0, uVelocity: 0, uDye: 0, uDiv: 0, uDivergence: 0, uPressure: 0, uCurl: 0, uCurlStrength: 0, uVelSmooth: 0, uPrevScale: 0, uValue: 0, uDt: 0, uDissip: 0, uRate: 0, uCap: 0, uReach: 0, uVel: 0, uDyeSrc: 0, uDyeTmp: 0, uSeepRate: 0, uSeepCap: 0, uSeepReach: 0, uHasFold: 0, uUseFold: 0 } };
+  const childDts = [];
+  const hypZoomGL = {
+    isActive: () => true,
+    needsStep: () => false,
+    dyeRes: 512,
+    lastWrittenFbo: () => ({}),
+    step: (opts) => { childDts.push(opts.dt); return true; },
+  };
+  const ctx = {
+    ready: true, lost: false, active: true,
+    currentDomain: { kind: 'H', key: '*2223', walls: [] },
+    gpuMonitor: { beginGpuFrameCounters() {}, snapshot() {} },
+    updateMovingTouchState() {}, updateGpuHot() {}, updateDrs() {},
+    ensure2DResources: () => true,
+    modeOfDomain: () => 0,
+    setPassState() {},
+    setDomainModeUniforms() {},
+    blit() {},
+    gl: { useProgram() {}, uniform1i() {}, uniform1f() {}, activeTexture() {}, bindTexture() {} },
+    velFbo: mkDbl(), dyeFbo: mkDbl(), pressureFbo: mkDbl(),
+    divFbo: { attach: () => 0, fbo: {} }, curlFbo: { attach: () => 0, fbo: {} },
+    foldSimFbo: { attach: () => 0 }, foldDyeFbo: { attach: () => 0 }, dyeTmpFbo: { attach: () => 0, fbo: {} },
+    divP: prog, curlP: prog, vorticityP: prog, pressureP: prog, gradSubP: prog,
+    advectVelP: prog, advectDyeP: prog, macCormackDyeP: prog,
+    syncVelP: prog, syncDyeP: prog,
+    ensureClearP: () => prog, ensureSyncDyeP: () => prog, ensureSeepDyeP: () => prog,
+    sparks: { step() {}, leave() {} },
+    hypZoomGL, zoomGL: null, cuspGL: null, cuspState: null,
+    dev: { gpuClass: 'mobile_mid', isPhone: true, isTouch: true },
+    devGl: { gpuClass: 'mobile_mid', isPhone: true, isTouch: true },
+    readKnob: () => undefined,
+    readCuspCadence: () => 'full',
+    splatQueue: [], pendingTransitions: [],
+    setVp() {}, setLastWritten() {}, wake() {}, decayEnergy() {},
+    SIM_RES: 128, DYE_RES: 256, BASE_SIM_RES: 128, PRESSURE_ITERS: 10, simIsFloat: true, jetRadius: 0.04,
+    stepCount: 0, surrogate2DTick: 1, surrogate2DAccumDt: 0, surrogateChildStepped: false, skippedHypChildDt: 0,
+    simTime: 0, multiscale: false, gpuHot: false, swipeSurrogateFrames: 0, fastTouchDragActive: true,
+    lastHypEffBlend: 0.9, lastShut: null, lastRenderChart: 'disc', lastCanvasW: 443, lastCanvasH: 771,
+    velFade: 0.985, dyeFade: 0.9975, curlStrength: 28, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
+  };
+
+  const dt = 1 / 60;
+  const oddClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+  const evenClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+  const opts = { tier: 1, motionAlpha: 0.7, movingTouch: true, swipeFast: true, px60: 10 };
+  stepFluidFrame(ctx, dt, { ...opts, stepClock: oddClock });
+  stepFluidFrame(ctx, dt, { ...opts, stepClock: evenClock });
+  assert.equal(oddClock.steps, 0, 'odd surrogate tick skips full parent 2D grid');
+  assert.equal(oddClock.childSteps, 1, 'odd surrogate tick steps active zoomed child');
+  assert.equal(evenClock.steps, 1, 'even surrogate tick steps parent 2D grid');
+  assert.equal(evenClock.childSteps, 1, 'even surrogate tick steps active zoomed child');
+  assert.equal(childDts.length, 2);
+  assert.ok(Math.abs(childDts[0] - dt) < 1e-6 && Math.abs(childDts[1] - dt) < 1e-6, 'child takes single-frame dt on both odd and even ticks');
 });

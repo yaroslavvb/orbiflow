@@ -689,8 +689,20 @@ function stepSphereFrame(ctx, dt, stepOpts, state) {
   const useFuseS = !!flag('fluid.fusePasses');
   const hadSplats = splatQueue.length > 0;
   const sphereZoomGL = ctx.sphereZoomGL;
-  const childCoveredS = !!(sphereZoomGL && sphereZoomGL.isActive() && sphereZoomGL.blendWeight() > 0.25 && !isPainting);
-  const sphereChildDeep = !!(childCoveredS && sphereZoomGL.blendWeight() > 0.70);
+  const lastViewS = ctx.lastViewS;
+  const sphereSuppressed = !!(sphereZoomGL && (
+    (typeof sphereZoomGL.isSuppressed === 'function' && sphereZoomGL.isSuppressed())
+    || (typeof sphereZoomGL.isShutFaded === 'function' && sphereZoomGL.isShutFaded())
+  ));
+  const shutFadeChild = !playOrPaint && ((ctx.lastShut && ctx.lastShut.taps >= 6) || mAlpha > 0.45);
+  const shutOrMotionS = !!(ctx.lastShut || mAlpha > 0);
+  const hasSphereRender = !!(ctx.prevRenderInfo && ctx.prevRenderInfo.domainSeq >= 0);
+  const effChildBlendS = (shutOrMotionS && hasSphereRender && typeof sphereZoomGL?.effectiveBlendWeight === 'function')
+    ? sphereZoomGL.effectiveBlendWeight()
+    : (sphereZoomGL ? sphereZoomGL.blendWeight() : 0);
+  const childCoveredS = !!(sphereZoomGL && sphereZoomGL.isActive() && !sphereSuppressed && !shutFadeChild
+    && sphereZoomGL.blendWeight() > 0.25 && (!shutOrMotionS || effChildBlendS >= 0.5) && !isPainting);
+  const sphereChildDeep = !!(childCoveredS && sphereZoomGL.blendWeight() > 0.70 && (!shutOrMotionS || effChildBlendS > 0.70));
   sphereStepS.childCoveredS = childCoveredS;
   sphereStepS.sphereChildDeep = sphereChildDeep;
   sphereStepS.forceStep = forceStep;
@@ -764,7 +776,6 @@ function stepSphereFrame(ctx, dt, stepOpts, state) {
   if (sphereZoomGL && sphereZoomGL.isActive()) {
     const sParentTex = typeof sg.dyeTex === 'function' ? sg.dyeTex() : null;
     const sParentVelTex = typeof sg.velTex === 'function' ? sg.velTex() : null;
-    const lastViewS = ctx.lastViewS;
     if (lastViewS && !lastViewS.synced) {
       syncPendingChild(sphereZoomGL, lastViewS, ctx.currentDomain, {
         B: lastViewS.B, wantHalfR: lastViewS.wantHalfR, zoom: lastViewS.zoom, parentPpt: lastViewS.parentPpt,
@@ -772,8 +783,6 @@ function stepSphereFrame(ctx, dt, stepOpts, state) {
         forceFadeOut: !!lastViewS.forceFadeOut, suppress: !!lastViewS.suppress, dyeOnly: state.dyeOnly,
       }, pendingTransitions);
     }
-    const sphereSuppressed = !!((lastViewS && lastViewS.suppress)
-      || (typeof sphereZoomGL.isSuppressed === 'function' && sphereZoomGL.isSuppressed()));
     // At one scale the window reuses the parent's velocity. It has no
     // pressure solve to stagger, and holding the dye on a parent update
     // would make the centre pause every fourth or sixth draw.
@@ -915,13 +924,31 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
     if (splatQueue.length > 48 && !currentDomain?.jetPacketsPerStep && !currentDomain?.tc?.jetPacketsPerStep) splatQueue.splice(0, splatQueue.length - 48);
     const modeEarly = ctx.modeOfDomain(currentDomain);
     const childZoom = modeEarly === 0 ? hypZoomGL : (modeEarly === 1 ? zoomGL : null);
-    if (childZoom && childZoom.isActive() && typeof childZoom.needsStep === 'function' && childZoom.needsStep()) {
-      heldChildItersS.tierNow = tierNow;
-      stepTwoDChild(
-        ctx, childZoom, Math.min(1 / 20, dt + ctx.surrogate2DAccumDt), 'semilag',
-        plan.heldChildIters(devNow, heldChildItersS),
-        dyeOnly, false, stepOpts?.stepClock
-      );
+    if (childZoom && childZoom.isActive()) {
+      let cuspFullCovEarly = false;
+      if (modeEarly === 0 && cuspState && ctx.cuspGL && ctx.cuspGL.count() > 0 && cuspState.visCov60 && anyCuspZoomedState(cuspState, ctx.cuspGL.count())) {
+        for (let ci = 0; ci < Math.min(4, ctx.cuspGL.count()); ci++) {
+          if (cuspState.visCov60[ci] >= 0.95) { cuspFullCovEarly = true; break; }
+        }
+      }
+      const childFaded = modeEarly === 0
+        ? (cuspFullCovEarly || (Number.isFinite(ctx.lastHypEffBlend) && ctx.lastHypEffBlend < 0.03 && !playOrPaint && (!!ctx.lastShut || mAlpha > 0.25)))
+        : !!((ctx.lastViewE && ctx.lastViewE.suppress) || (typeof childZoom.isSuppressed === 'function' && childZoom.isSuppressed()));
+      if (!childFaded) {
+        const childDt = modeEarly === 0 && ctx.skippedHypChildDt > 0
+          ? Math.min(1 / 20, dt + ctx.skippedHypChildDt)
+          : dt;
+        if (modeEarly === 0) ctx.skippedHypChildDt = 0;
+        heldChildItersS.tierNow = tierNow;
+        stepTwoDChild(
+          ctx, childZoom, childDt, 'semilag',
+          plan.heldChildIters(devNow, heldChildItersS),
+          dyeOnly, false, stepOpts?.stepClock
+        );
+        ctx.surrogateChildStepped = true;
+      } else if (modeEarly === 0 && !cuspFullCovEarly) {
+        ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + dt);
+      }
     }
     ctx.decayEnergy(dt);
     ctx.stepCount++;
@@ -930,6 +957,9 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
 
   const effDt2D = ctx.surrogate2DAccumDt > 0 ? Math.min(1 / 20, dt + ctx.surrogate2DAccumDt) : dt;
   ctx.surrogate2DAccumDt = 0;
+  const childSteppedOdd = !!ctx.surrogateChildStepped;
+  ctx.surrogateChildStepped = false;
+  const childBaseDt2D = childSteppedOdd ? dt : effDt2D;
 
   const kdIters2D = knobDefs()['fluid.pressureIters'];
   const kdAdv2D = knobDefs()['fluid.dyeAdvect'];
@@ -1220,14 +1250,14 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
     }
     if (mode === 0 && hypZoomGL && hypZoomGL.isActive()) {
       if (velOnlySubstep && !ctx.multiscale && ctx.isPowerVrD) {
-        ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + effDt2D);
+        ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + childBaseDt2D);
       } else {
         const lvH = ctx.lastViewH;
         if (lvH && !lvH.synced) {
           syncPendingChild(hypZoomGL, lvH, currentDomain, {
             M: lvH.M, C: lvH.C, Cinv: lvH.Cinv, wantHalfR: lvH.wantHalfR, zoom: lvH.zoom, parentPpt: lvH.parentPhysPpt,
             enterPpt: lvH.enterPpt, exitPpt: lvH.exitPpt, isUhp: !!lvH.isUhp, isBand: !!lvH.isBand,
-            parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES, simTime: ctx.simTime, dt: effDt2D,
+            parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES, simTime: ctx.simTime, dt: childBaseDt2D,
             forceFadeOut: !!lvH.forceFadeOut, dyeOnly,
           }, pendingTransitions);
         }
@@ -1249,12 +1279,11 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
         hypChildHalfCadenceS.swipeSurrogateActive = swipeSurrogateActive;
         hypChildHalfCadenceS.lastShut = ctx.lastShut;
         hypChildHalfCadenceS.stepCount = ctx.stepCount;
-        const hypSkipHotStep = plan.hypChildHalfCadence(null, hypChildHalfCadenceS)
-          || (gpuHot && ctx.devGl.isPhone && !!ctx.lastShut && (ctx.stepCount & 1) === 1);
+        const hypSkipHotStep = plan.hypChildHalfCadence(null, hypChildHalfCadenceS);
         if ((hypFadedOut || hypSkipHotStep) && !forceStep) {
-          ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + effDt2D);
+          ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + childBaseDt2D);
         } else if (hypZoomGL.isActive() && !cuspFullCov) {
-          const hypStepDt = ctx.skippedHypChildDt > 0 ? Math.min(1 / 20, effDt2D + ctx.skippedHypChildDt) : effDt2D;
+          const hypStepDt = ctx.skippedHypChildDt > 0 ? Math.min(1 / 20, childBaseDt2D + ctx.skippedHypChildDt) : childBaseDt2D;
           ctx.skippedHypChildDt = 0;
           hypChildItersS.wallCount2D = wallCount2D;
           hypChildItersS.gpuHot = gpuHot;
@@ -1290,7 +1319,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
         syncPendingChild(zoomGL, lvE, currentDomain, {
           camX: lvE.camX, camY: lvE.camY, wantSpan: lvE.wantSpan, zoom: lvE.zoom,
           parentVelTex: velFbo.read, parentDyeTex: dyeFbo.read, parentDyeRes: DYE_RES,
-          simTime: ctx.simTime, dt: effDt2D, forceFadeOut: !!lvE.forceFadeOut,
+          simTime: ctx.simTime, dt: childBaseDt2D, forceFadeOut: !!lvE.forceFadeOut,
         }, pendingTransitions);
       }
       if (zoomGL.isActive()) {
@@ -1299,7 +1328,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
         flatChildAdvectS.tierNow = tierNow;
         flatChildAdvectS.childDyeAdvect = childDyeAdvect;
         stepTwoDChild(
-          ctx, zoomGL, effDt2D,
+          ctx, zoomGL, childBaseDt2D,
           plan.flatChildAdvect(ctx.dev, flatChildAdvectS),
           childIters2D, false, true, stepOpts?.stepClock,
         );

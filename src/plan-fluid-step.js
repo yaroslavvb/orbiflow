@@ -111,12 +111,12 @@ export function sphereHeldSplatCap(dev, s) {
 }
 
 /**
- * Whether the sphere's zoom window sits out the frame in which the whole grid steps: deep inside the window, and while
- * playing or painting only when the card is hot.
+ * Whether the sphere's zoom window sits out the frame in which the whole grid steps: deep inside the window, and never
+ * while playing or painting (even when the card is hot).
  */
 export function sphereChildStagger(dev, s) {
   const { sphereChildDeep, runParentSphereStep, forceStep, playOrPaint, sphereMustStep } = s, ctx = s;
-    const staggerSkipChild = sphereChildDeep && runParentSphereStep && ctx.stepCount > 0 && !forceStep && !(playOrPaint && !ctx.gpuHot) && !sphereMustStep;
+    const staggerSkipChild = sphereChildDeep && runParentSphereStep && ctx.stepCount > 0 && !forceStep && !playOrPaint && !sphereMustStep;
   return staggerSkipChild;
 }
 
@@ -306,15 +306,11 @@ export function cuspStep(dev, s, out) {
 }
 
 /**
- * Whether the hyperbolic zoom window sits out this step: every other frame while the card is hot and the view moves
- * (unless the window must step), and in every frame of the half-cadence regime.
+ * Whether the hyperbolic zoom window sits out this step: never for thermal throttling or swipe surrogates so the
+ * visible zoomed child holds display cadence while the parent grid stays throttled.
  */
 export function hypChildHalfCadence(dev, s) {
-  const { gpuHot, playOrPaint, mAlpha, hypMustStep, swipeSurrogateActive } = s, ctx = s;
-      const hypHotMotion = gpuHot && !playOrPaint && (mAlpha > 0.15 || !!ctx.lastShut);
-      const hypSkipHotStep = (hypHotMotion && !hypMustStep && (ctx.stepCount & 1) === 1)
-        || (swipeSurrogateActive && !playOrPaint);
-  return hypSkipHotStep;
+  return false;
 }
 
 /**
@@ -419,7 +415,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-step.js:693',
     dev: 'none',
     when: 'frame',
-    reads: ['sphereChildDeep', 'runParentSphereStep', 'forceStep', 'playOrPaint', 'sphereMustStep', 'stepCount', 'gpuHot'],
+    reads: ['sphereChildDeep', 'runParentSphereStep', 'forceStep', 'playOrPaint', 'sphereMustStep', 'stepCount'],
     edges: {
       sphereChildDeep: [false, true],
       runParentSphereStep: [false, true],
@@ -427,9 +423,8 @@ export const LEVERS = Object.freeze({
       playOrPaint: [false, true],
       sphereMustStep: [false, true],
       stepCount: [0, 1, 2],
-      gpuHot: [false, true],
     },
-    odd: '',
+    odd: 'Play and Paint keep the zoomed sphere child stepping even when gpuHot is true (n-1211-203052)',
   },
   sphereChild: {
     from: 'src/fluid-gl-step.js:699-707',
@@ -547,17 +542,9 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-step.js:1102-1104',
     dev: 'none',
     when: 'frame',
-    reads: ['gpuHot', 'playOrPaint', 'mAlpha', 'hypMustStep', 'swipeSurrogateActive', 'lastShut', 'stepCount'],
-    edges: {
-      gpuHot: [false, true],
-      playOrPaint: [false, true],
-      mAlpha: [0, 0.14, 0.15, 0.16, 1],
-      hypMustStep: [false, true],
-      swipeSurrogateActive: [false, true],
-      lastShut: [null, false, { taps: 4, open: 1 }],
-      stepCount: [0, 1, 2, 3],
-    },
-    odd: '',
+    reads: [],
+    edges: {},
+    odd: 'visible zoomed hyperbolic child always steps at display cadence without hot/swipe half-cadence skips (n-1211-203052)',
   },
   hypChildIters: {
     from: 'src/fluid-gl-step.js:1110-1113',
