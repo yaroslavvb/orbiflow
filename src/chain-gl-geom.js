@@ -54,6 +54,21 @@ export function rampedMotion(motion, ramp) {
   return m;
 }
 
+/**
+ * Conformal-ring (`chart=ring`) maximum arc travel in CSS pixels over duration `tau`:
+ * clamped to the visible frieze ring outer radius `ringMid * exp((stripHalf + ringY) / ringKappa)` (or the viewport
+ * corner radius when zoomed in) so empty screen corners do not inflate tap count or falsely trigger `softEnd`.
+ */
+export function ringTravelPx(X, tau, Ge, W, H, cx, cy, stripHalf = 1.5, ringY = 0) {
+  if (!X || !(tau > 0) || !Ge || !(Ge.ringMid > 0) || !(Ge.ringKappa > 0)) return 0;
+  const k = Math.abs(X.k || 0);
+  if (!(k > 1e-12)) return 0;
+  const cornerR = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+  const edge = (Number.isFinite(stripHalf) ? stripHalf : 1.5) + (Number.isFinite(ringY) ? ringY : 0);
+  const outerR = Math.min(cornerR, Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, edge / Ge.ringKappa))));
+  return 2 * k * tau * outerR;
+}
+
 // ---- the soft end of a fast frame's exposure
 // Above a step of 24 CSS px the one-step box is averaged once more over a part of the step, behind it: a trapezoid
 // (1 + eps) steps long, a tent of two steps at eps = 1 (exposure.js has the rule and its reasons). In the two passes
@@ -348,10 +363,10 @@ export function uhpMob4(X, tau, cosA, sinA) {
  * Returns whether the motion is a pure slide (no turn and no zoom): its maps are then [1, 0, slide in pixels].
  * Allocates nothing.
  */
-export function fillPlaneTapMats(out, jitStep, X, tau0, tau1, taps, off, scalePx, z0 = 0, z1 = 0) {
+export function fillPlaneTapMats(out, jitStep, X, tau0, tau1, taps, off, scalePx, z0 = 0, z1 = 0, baseTheta = 0) {
   const k = X.k || 0, br = X.br || 0, bi = X.bi || 0;
   const hasZoom = Math.abs(z0) + Math.abs(z1) > 1e-6;
-  const pureTrans = Math.abs(k) < 1e-6 && !hasZoom;
+  const pureTrans = Math.abs(k) < 1e-6 && Math.abs(baseTheta) < 1e-6 && !hasZoom;
   const dt = (tau1 - tau0) / taps, dz = (z1 - z0) / taps;
   if (pureTrans) {
     jitStep[0] = dt * br * scalePx; jitStep[1] = dt * bi * scalePx; jitStep[2] = 0; jitStep[3] = 0;
@@ -362,7 +377,7 @@ export function fillPlaneTapMats(out, jitStep, X, tau0, tau1, taps, off, scalePx
   } else {
     jitStep[0] = 2 * k * dt; jitStep[1] = br; jitStep[2] = bi; jitStep[3] = dt;
     for (let j = 0; j < taps; j++) {
-      const tau = tau0 + (j + off) * dt, th = 2 * k * tau;
+      const tau = tau0 + (j + off) * dt, th = baseTheta + 2 * k * tau;
       const zScale = hasZoom ? Math.exp(z0 + (j + off) * dz) : 1;
       const c = Math.cos(th), s = Math.sin(th);
       const A = Math.abs(th) > 1e-4 ? s / th : 1 - (th * th) / 6;

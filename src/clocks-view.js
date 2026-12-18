@@ -28,7 +28,9 @@ import { tcInk } from './jets.js';
 import { projectInto } from './chart.js';
 import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
 import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
-import { projectEuclidInto } from './euclid-chart.js';
+import { projectEuclidInto, EUCLID_RING_COPIES } from './euclid-chart.js';
+import { FRIEZE_PERIOD } from './euclidean.js';
+const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 import { buildClocks, clockCopies, walkPlaces, clockPhase, clockColour, fillRungs, fillShare, fillSweep, sweepRungs, emptyRgbOf, clockMixRgb, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge, clockRimRing, clockRimColor } from './clocks.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { isRingOrder } from './marks.js';
@@ -230,12 +232,13 @@ export function carrier(disc, kind) {
         },
       };
     }
+    const ring = G.chartId === 3 ? G : null;
     // (the plane as a disc: its larger scale, across the way to the middle, at the nearest place the scroll reaches)
     const reach = G.chartId === 1 ? (P, x, r) => {
       at(P, x);
       return (r * G.Rpx) / Math.hypot(G.projR, Math.max(0, Math.hypot(t[0], t[1]) - r));
     } : base.reach;
-    return { ...base, reach, put: (P, x, out) => { at(P, x); projectEuclidInto(G, t, out); out[3] = 1; return fine(out) && out[2] > 0 ? 1 : 0; } };
+    return { ...base, ring, reach, put: (P, x, out) => { at(P, x); projectEuclidInto(G, t, out); out[3] = 1; return fine(out) && out[2] > 0 ? 1 : 0; } };
   }
   if (kind === 'E') {
     // (the plane as it lies: a place and a scale, read off two points)
@@ -689,7 +692,9 @@ export function createClocksView(deps) {
         if (!again && Math.hypot(midX - (walked.midX ?? midX), midY - (walked.midY ?? midY)) > REWALK_PX) again = true;
       }
       const walkBasePad = C.uhp ? UHP_PAD : WALK_PAD, rewalkLim = C.uhp ? UHP_REWALK : REWALK_PX;
-      if (!again && walked.ref) {
+      if (!again && C.ring) {
+        again = !!(set.on && Math.abs(T[2] - (walked.ringTx || 0)) > 0.25);
+      } else if (!again && walked.ref) {
         const s0 = disc.toScreen(fix0(kind, F.toPic(walked.ref)));
         again = !s0 || ((s0[0] - midX) * (s0[0] - midX) + (s0[1] - midY) * (s0[1] - midY)) > rewalkLim * rewalkLim;
       }
@@ -727,9 +732,44 @@ export function createClocksView(deps) {
         const taken = walkTaken, side = Math.max(W, H);
         const eNegR = Math.exp(-set.r), uhpDownK = 1 - eNegR, uhpUpK = Math.exp(set.r) - 1, uhpXK = Math.sinh(set.r);
         const uhpStepDownK = eNegR * (1 - Math.exp(-(set.span || 0))), span2 = 2 * (set.span || 0);
+        // (from the copy in the middle of the picture; on a frieze's ring at 12 o'clock on the ring midline, avoiding
+        // the centre hole; on Riemann's sphere from more places, for the plane's infinity may stand in the middle,
+        // where every copy is too small to draw: walkPlaces, clocks.js)
+        const seeds = [];
+        let ref = null;
+        if (kind !== 'S') {
+          const places = C.ring ? [[C.ring.cx, C.ring.cy - C.ring.ringMid]] : walkPlaces(W, H, limb);
+          // The controls can leave the disc well to one side. Start at
+          // the same centre used to measure travel, even with a pane open.
+          if (!C.ring && (C.rim || pv)) places[0] = [midX, midY];
+          // At strong zoom a single tile can exceed the viewport; also seed the viewport corners
+          // so any neighbouring scroll intruding at an edge is reached directly without vanishing.
+          if (!C.ring && !limb && (disc.zoom || 1) >= 4) {
+            const uhpBottom = C.uhp
+              ? Math.min(H - 2, disc.hypGeom().y0 - 0.005 * disc.hypGeom().S) : H - 2;
+            const bot = Math.max(2, uhpBottom);
+            places.push([2, 2], [W - 2, 2], [W - 2, bot], [2, bot]);
+          }
+          places.forEach(([x, y], i) => {
+            const mid = disc.toPoint(x, y);
+            if (!mid || !mid.p) return;
+            const p = F.toPiece(mid.p), loc = tcLocate(set.tc, p);
+            if (!i) ref = p;
+            seeds.push({ M: loc.g, vi: loc.vi });
+          });
+        }
+        const ringHalf = C.ring ? (C.ring.ringHalf || DEFAULT_RING_HALF) : DEFAULT_RING_HALF;
+        const seedQ = C.ring ? (seeds[0] ? apply3(seeds[0].M, set.q) : set.q) : null;
+        const ringX0 = C.ring
+          ? ((set.on && ref ? 0 : (T[0] * seedQ[0] + T[1] * seedQ[1] + T[2] * seedQ[2])) + 1.37e-3)
+          : 0;
         // how large a copy is drawn (its reach, css pixels), or 0 where the picture has no use for it
         const wanted = (M, centre) => {
           if (kind === 'S') return 1;
+          if (C.ring) {
+            const dxRing = (T[0] * centre[0] + T[1] * centre[1] + T[2] * centre[2]) - ringX0;
+            if (dxRing < -ringHalf || dxRing >= ringHalf) return 0;
+          }
           const st = C.put(T, centre, w3);
           if (!st) return 0;
           const sx = w3[0], sy = w3[1], px = set.r * w3[2];
@@ -753,46 +793,23 @@ export function createClocksView(deps) {
             if (!(sx > -pad && sx < W + pad && sy > -pad && sy < H + pad)) return 0;
           }
           // (a chart that winds the plane round, as a frieze's ring does, shows many copies at one place: one of them is drawn)
-          const spot = Math.round(sx * 2) * 65536 + Math.round(sy * 2);
-          if (taken.has(spot)) return 0;
-          if (kind === 'H' && px >= 1.5) {
-            const spot2 = Math.floor(sx * 2) * 65536 + Math.floor(sy * 2);
-            if (taken.has(spot2)) return 0;
-            taken.add(spot2);
+          if (!C.ring) {
+            const spot = Math.round(sx * 2) * 65536 + Math.round(sy * 2);
+            if (taken.has(spot)) return 0;
+            if (kind === 'H' && px >= 1.5) {
+              const spot2 = Math.floor(sx * 2) * 65536 + Math.floor(sy * 2);
+              if (taken.has(spot2)) return 0;
+              taken.add(spot2);
+            }
+            taken.add(spot);
           }
-          taken.add(spot);
           return px;
         };
-        // (from the copy in the middle of the picture; on Riemann's sphere from more places, for the plane's infinity may
-        // stand in the middle, where every copy is too small to draw: walkPlaces, clocks.js)
-        const seeds = [];
-        let ref = null;
-        if (kind !== 'S') {
-          const places = walkPlaces(W, H, limb);
-          // The controls can leave the disc well to one side. Start at
-          // the same centre used to measure travel, even with a pane open.
-          if (C.rim || pv) places[0] = [midX, midY];
-          // At strong zoom a single tile can exceed the viewport; also seed the viewport corners
-          // so any neighbouring scroll intruding at an edge is reached directly without vanishing.
-          if (!limb && (disc.zoom || 1) >= 4) {
-            const uhpBottom = C.uhp
-              ? Math.min(H - 2, disc.hypGeom().y0 - 0.005 * disc.hypGeom().S) : H - 2;
-            const bot = Math.max(2, uhpBottom);
-            places.push([2, 2], [W - 2, 2], [W - 2, bot], [2, bot]);
-          }
-          places.forEach(([x, y], i) => {
-            const mid = disc.toPoint(x, y);
-            if (!mid || !mid.p) return;
-            const p = F.toPiece(mid.p), loc = tcLocate(set.tc, p);
-            if (!i) ref = p;
-            seeds.push({ M: loc.g, vi: loc.vi });
-          });
-        }
         const was = walked, list = clockCopies(set, wanted, seeds, MOST, neighbourhood, true);
         const cam = kind === 'H' && deps.cameraMark ? deps.cameraMark() : null;
         // (on the plane as it lies every copy is one size, and a size to go by would leave out all of them at once: in a
         // picture under 370 px the finest wallpapers had no scroll at all at the least zoom. The walk stops at the farthest there)
-        walked = { stand, set, ref, list, chartKey, zoom, midX, midY, rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
+        walked = { stand, W, H, set, ref, ringTx: T[2], list, chartKey, zoom, midX, midY, rpx, cut: list.cut && !C.rigid ? CUT_ROOM * list.least : 0, toPic: Array.from(T), serial: cam ? cam.serial : 0 };
         if (kind === 'H' && (disc.chart === 'uhp' || disc.chart === 'band')) {
           // The horizon itself has no finite inverse. Step just inside
           // the chart, past the v = .004 numerical limit of unproject. (The band has one at its head as well.)
@@ -810,7 +827,7 @@ export function createClocksView(deps) {
         // frame with it; there the last walk's copies are carried here by the picture's own motion since (the
         // page's count of it, cameraMark): where a copy stood in the picture then, moved as the picture has moved,
         // is where it stands now, and that place read in this walk's frame is the copy's place here.
-        if (was && was.set === set && was.chartKey === chartKey && kind !== 'S' && (kind !== 'H' || (cam && cam.serial === was.serial))) {
+        if (was && was.set === set && was.chartKey === chartKey && was.W === W && was.H === H && kind !== 'S' && !C.ring && (kind !== 'H' || (cam && cam.serial === was.serial))) {
           const here = kind === 'H' ? mul3(mul3(invIso('H', T), cam.M), was.toPic) : null, there = here ? invIso('H', here) : null;
           const sameFrame = !here || (
             Math.abs(here[0] - 1) < 1e-6 && Math.abs(here[4] - 1) < 1e-6 && Math.abs(here[8] - 1) < 1e-6
@@ -1876,8 +1893,10 @@ export function createClocksView(deps) {
     if (!chain?.isReady()) return;
     const sphere = o.kind === 'S';
     // The disc can draw ordinary marks in the mesh pass. Ring badges need the overlay.
-    const marksOverlay = o.marks && (o.kind !== 'H' || o.orders?.some(isRingOrder));
-    if (!sphere && ((o.kind !== 'H' && o.chart !== 'plane') || o.over || marksOverlay || o.preview ||
+    const hasRingOrd = !!(o.marks && o.orders?.some(isRingOrder) && o.scene?.cones?.length);
+    const hasRungs = !!(o.marks && o.kind === 'H' && o.scene?.rungs?.length);
+    const marksOverlay = o.marks && (o.chart === 'ring' ? hasRingOrd : (o.kind !== 'H' || o.orders?.some(isRingOrder)));
+    if (!sphere && ((o.kind !== 'H' && o.chart !== 'plane' && o.chart !== 'ring') || o.over || marksOverlay || hasRungs || o.preview ||
         (o.kind !== 'H' && o.names?.some(Boolean)) || o.sel?.cones?.size || o.sel?.cuts?.size || o.mark?.size || o.scene?.funnels?.length)) return;
     const source = sphere ? canvas : disc.canvas;
     const { width, height } = source;

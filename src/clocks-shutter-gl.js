@@ -27,6 +27,7 @@
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { SHUTTER_LIGHT_GLSL } from './gl-utils.js';
+import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 
 const VERT = `
 attribute vec2 aPos;
@@ -37,8 +38,8 @@ const FRAG = `
 precision highp float;
 uniform sampler2D uTex;
 uniform vec2 uSize;      // the picture, css pixels
-uniform vec3 uGeom;      // the chart's middle, and its scale (the globe's radius; the stereographic chart's unit)
-uniform int uMode;       // 0 the globe, 1 the stereographic chart, 2 a slide, 3 projective disc, 4 equal-area disc
+uniform vec3 uGeom;      // the chart's middle, and its scale (the globe's radius; the stereographic chart's unit; ring's outer radius)
+uniform int uMode;       // 0 the globe, 1 the stereographic chart, 2 a slide, 3 projective disc, 4 equal-area disc, 5 conformal ring
 uniform vec3 uAxis;      // the turn's axis
 uniform float uAngle;    // the turn over this pass's whole exposure (radians): the step and its soft end, or one short exposure
 uniform vec2 uSlide;     // the slide over that time (css pixels)
@@ -76,6 +77,44 @@ void main() {
     }
     gl_FragColor = stored(acc / max(n, 1e-5));
     gl_FragColor.a = 1.0;
+    return;
+  }
+  if (uMode == 5) {
+    vec2 d = s - uGeom.xy;
+    float r = length(d);
+    float here = abs(uAngle) * r;
+    if (r < 1.5 || (uPass == 0 && here < 0.5)) {
+      gl_FragColor = texture2D(uTex, uv);
+      gl_FragColor.a = 1.0;
+      return;
+    }
+    float taps = uPass == 0 ? clamp(ceil(here / 0.75), 4.0, uTaps) : uTaps;
+    float dA = uAngle / taps;
+    float du = (1.0 + uSoft) / taps;
+    float cStep = cos(dA), sStep = sin(dA);
+    float c0 = cos(0.5 * dA), s0 = sin(0.5 * dA);
+    vec2 w = uPass == 2 ? d : vec2(d.x * c0 - d.y * s0, d.x * s0 + d.y * c0);
+    for (int j = 0; j < 128; j++) {
+      if (float(j) >= taps) break;
+      vec2 o = uGeom.xy + w;
+      if (o.x >= 0.0 && o.x <= uSize.x && o.y >= 0.0 && o.y <= uSize.y) {
+        vec4 sampleLight;
+        if (uPass == 2) {
+          sampleLight = light(texture2D(uTex, o / uSize));
+        } else {
+          vec2 pixel = o * (uPixels / uSize) - 0.5;
+          vec2 at = floor(pixel) + 0.5 + smoothstep(vec2(0.1), vec2(0.9), fract(pixel));
+          sampleLight = light(texture2D(uTex, at / uPixels));
+        }
+        float wt = shutW((float(j) + 0.5) * du);
+        float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);
+        acc += weight * sampleLight;
+        n += weight;
+      }
+      w = vec2(w.x * cStep - w.y * sStep, w.x * sStep + w.y * cStep);
+    }
+    gl_FragColor = n > 1e-5 ? stored(acc / n) : texture2D(uTex, uv);
+    gl_FragColor.a = uPass == 1 ? (n > 1e-5 ? n / taps : 1.0) : 1.0;
     return;
   }
   vec2 q = (s - uGeom.xy) / uGeom.z;
@@ -376,11 +415,12 @@ export function createClocksShutter(under) {
     const ax = o.axis || DEFAULT_AXIS;
     gl.uniform3f(loc.uAxis, ax[0], ax[1], ax[2]);
     const sx = o.slide ? o.slide[0] : 0, sy = o.slide ? o.slide[1] : 0;
-    const taps = Math.max(1, Math.min(96, Math.round(o.taps || 8)));
+    const maxCap = o.mode === 5 ? 128 : 96;
+    const taps = Math.max(1, Math.min(maxCap, Math.round(o.taps || 8)));
     // (the moments stand over the whole exposure: the step and, behind it, its soft end)
     const soft = o.soft > 0 ? Math.min(1, o.soft) : 0, reach = (o.angle || 0) * (1 + soft);
     const [sw, sh] = shortSize(w, h, o.W, o.H);
-    const canSplit = o.mode >= 0 && o.mode <= 4 && taps >= 16 && prepareShort(sw, sh);
+    const canSplit = ((o.mode >= 0 && o.mode <= 4) || (o.mode === 5 && !(soft > 0))) && taps >= 16 && prepareShort(sw, sh);
     const split = canSplit ? globeExposure(taps, soft) : null;
     if (split) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, shortTarget);
@@ -484,4 +524,51 @@ export function createClocksShutter(under) {
     return true;
   }
   return { blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+}
+
+/**
+ * Pure conformal-ring shutter exposure plan (`uMode == 5`):
+ *   - measures travel at the outer frieze band (`ringOuterRadius`, never empty viewport corners)
+ *   - ramps smoothly from 1.5 to 3.0 CSS px
+ *   - adds trailing trapezoid `soft` above `softSizes(spanPx).from`, bounded by `prevStepPx`
+ *   - chooses up to 128 radius-adaptive taps (`<= 0.90 CSS px` spacing even on 112 px flicks).
+ */
+export function planRingShutter({
+  dTh = 0,
+  ringMid = 0,
+  ringKappa = 0,
+  W = 0,
+  H = 0,
+  cx = W * 0.5,
+  cy = H * 0.5,
+  shutter = 2,
+  prevStepPx = Infinity,
+  stripHalf = RING_BAND_HALF,
+  maxTaps = 128,
+} = {}) {
+  const corner = W > 0 && H > 0 ? Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) : Infinity;
+  const outerR = ringOuterRadius(ringMid, ringKappa, stripHalf, corner);
+  const ang = Number.isFinite(dTh) ? dTh : 0;
+  const rawStepPx = Math.abs(ang) * outerR;
+  if (!(rawStepPx >= 1.5) || !(shutter > 0)) return null;
+  const scale = Math.min(1, shutter);
+  const ramp = Math.min(1, (rawStepPx - 1.5) / 1.5);
+  const stepPx = rawStepPx * scale * ramp;
+  const angle = ang * scale * ramp;
+  const spanPxScreen = W > 0 && H > 0 ? Math.min(W, H) : SOFT_SPAN_PX;
+  const soft = softEnd(stepPx, shutter, prevStepPx, spanPxScreen);
+  const spanPx = stepPx * (1 + soft);
+  const cap = Math.max(6, Math.min(128, Math.round(maxTaps || 128)));
+  const taps = Math.max(6, Math.min(cap, Math.ceil(spanPx / 0.75)));
+  return {
+    W,
+    H,
+    mode: 5,
+    geom: [cx, cy, outerR],
+    angle,
+    soft,
+    taps,
+    stepPx,
+    spanPx,
+  };
 }

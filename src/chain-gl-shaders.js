@@ -733,7 +733,17 @@ void main() {
   vec4 arcInfo = vec4(0.0);
 
   if (uChart == 2 || uChart == 3) {
-    pos = obbQuad(aEndA.xy, aEndA.zw, padPx);
+    if (uChart == 3 && aP0.z > 0.0) {
+      if (uArcStrip > 0.5 && aP0.z > padPx + 2.0) {
+        pos = arcStripPos(aP0.xy, aP0.z, padPx, aEndA.x, aEndA.y);
+      } else {
+        vec2 lo = max(vec2(0.0), aP0.xy - vec2(aP0.z + padPx));
+        vec2 hi = max(lo, min(uSize, aP0.xy + vec2(aP0.z + padPx)));
+        pos = mix(lo, hi, 0.5 * aCorner + 0.5);
+      }
+    } else {
+      pos = obbQuad(aEndA.xy, aEndA.zw, padPx);
+    }
   } else if (uChart == 4) {
     vec3 n = vec3(aP0.y, -aP0.x, aP0.z);
     float h = length(n.xy);
@@ -851,23 +861,38 @@ void main() {
   float dPerp, sPx = 0.0, sMul = 1.0, sSurf = 0.0, kPx = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   if (uChart == 2 || uChart == 3) {
-    vec2 pa = vCssPos - vEndA.xy, ba = vEndA.zw - vEndA.xy;
-    float ba2 = max(1e-8, dot(ba, ba)), projT = dot(pa, ba);
-    dPerp = length(pa - ba * clamp(projT / ba2, 0.0, 1.0));
-    if (surfDash) {
-      if (uChart == 3) {
-        kPx = max(1e-5, vTip0.w);
-        sSurf = vTip0.z + (projT / sqrt(ba2)) / kPx;
-      } else {
-        vec2 uv = vUv;
-        float r2 = clamp(dot(uv, uv), 0.0, 0.99998);
-        float w = max(1e-5, length(vP0.xy));
-        vec2 tUv = normalize(vec2(ba.x, -ba.y));
-        sSurf = asinh((vP0.y * uv.x - vP0.x * uv.y) / (w * sqrt(1.0 - r2)));
-        kPx = uRpx * (1.0 - r2) * inversesqrt(max(1e-6, 1.0 - pow(uv.x * tUv.y - uv.y * tUv.x, 2.0)));
+    if (uChart == 3 && vP0.z > 0.0) {
+      vec2 dpC = vCssPos - vP0.xy;
+      dPerp = abs(length(dpC) - vP0.z);
+      if (vDash.x > 0.0) {
+        float ang = atan(dpC.y, dpC.x);
+        if (ang < 0.0) ang += 6.28318530718;
+        if (surfDash) {
+          kPx = max(1e-5, vTip0.w);
+          sSurf = vTip0.z + (vP0.z * ang) / kPx;
+        } else {
+          sPx = vP0.z * ang;
+        }
       }
-    } else if (vDash.x > 0.0) {
-      sPx = projT / sqrt(ba2);
+    } else {
+      vec2 pa = vCssPos - vEndA.xy, ba = vEndA.zw - vEndA.xy;
+      float ba2 = max(1e-8, dot(ba, ba)), projT = dot(pa, ba);
+      dPerp = length(pa - ba * clamp(projT / ba2, 0.0, 1.0));
+      if (surfDash) {
+        if (uChart == 3) {
+          kPx = max(1e-5, vTip0.w);
+          sSurf = vTip0.z + (projT / sqrt(ba2)) / kPx;
+        } else {
+          vec2 uv = vUv;
+          float r2 = clamp(dot(uv, uv), 0.0, 0.99998);
+          float w = max(1e-5, length(vP0.xy));
+          vec2 tUv = normalize(vec2(ba.x, -ba.y));
+          sSurf = asinh((vP0.y * uv.x - vP0.x * uv.y) / (w * sqrt(1.0 - r2)));
+          kPx = uRpx * (1.0 - r2) * inversesqrt(max(1e-6, 1.0 - pow(uv.x * tUv.y - uv.y * tUv.x, 2.0)));
+        }
+      } else if (vDash.x > 0.0) {
+        sPx = projT / sqrt(ba2);
+      }
     }
   } else {
     vec2 uv = uChart == 4 ? bandW(vCssPos) : vUv;

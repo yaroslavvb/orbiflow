@@ -6,10 +6,9 @@ import { chartGeom, projectInto, unproject, BAND_ID } from './chart.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSphereDiscChart, wrapPeirceDelta, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-chart.js';
-import { ringOuterPx } from './euclidean.js';
 import { apply } from './hyp.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
-import { GAP_SEEN_PX, exposureGhost } from './ghost-model.js';
+import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 
 export const QUAD_VS = `#version 300 es
 precision highp float;
@@ -581,8 +580,17 @@ export function computeCameraFidelityMotion({
         }
       }
     } else if (chart === 'ring') {
-      const dTh = Ge.ringKappa > 0 ? ((frameAccE?.[2] || 0) / Ge.ringKappa) : 0;
-      rotRad = -dTh; flowPx = Math.abs(dTh) * ringOuterPx(Ge, ringY);
+      const spin = ringSpinMotion({
+        txDelta: frameAccE?.[2] || 0,
+        ringMid: Ge.ringMid,
+        ringKappa: Ge.ringKappa,
+        W: safeW,
+        H: safeH,
+        cx: Ge.cx,
+        cy: Ge.cy,
+        ringY,
+      });
+      rotRad = spin.rotRad; flowPx = spin.flowPx;
     } else if (frameAccE) {
       const aSigned = Math.atan2(frameAccE[1] || 0, frameAccE[0] || 1);
       rotRad = aSigned;

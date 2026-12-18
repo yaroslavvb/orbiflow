@@ -18,9 +18,10 @@ import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRi
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
 import { projectSphereCompat, scaleSphereCompat } from './sphere-draw.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
-import { flatFit, ringOuterPx } from './euclidean.js';
+import { flatFit, BAND, ringOuterPx } from './euclidean.js';
 import { createEuclidDrawer } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
+import { ringTravelPx } from './chain-gl-geom.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { isRingOrder, mirrorInk } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
@@ -74,6 +75,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   });
   let pat2d = patPools[0].canvas;
   let pat2dCtx = patPools[0].ctx;
+  let ringFullCanvas = null;
+  let ringFullCtx = null;
+  let lastRingRest = null;
   /** What the pane drew, kept from draw to draw (src/pane-report.js, DREW): the readers below answer from it. */
   const drew = createDrew();
   let c2RimKey = '';
@@ -173,8 +177,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     canonicalRenderOpts: o.canonicalRenderOpts || null,
   });
   const resetBaseCtx = () => {
+    lastRingRest = null;
     baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     baseCtx.clearRect(0, 0, W, H);
+  };
+  const clearRingBaseOnce = () => {
+    const emptyKey = `E|ring|empty|${W}|${H}|${dpr}`;
+    if (c2RimKey !== emptyKey) {
+      resetBaseCtx();
+      c2RimKey = emptyKey;
+    }
   };
   const syncChainGLSize = () => {
     const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
@@ -1034,32 +1046,64 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const emptyRingOverlay = c2RimKey === 'ring-empty';
     c2RimKey = '';
     let patScale = 1.0;
+    const isRingChart = D.euclidChart === 'ring';
+    const hasRingNames = !!(o.names && o.names.some(Boolean));
+    const hasRingPreview = !!(o.preview && o.preview.a);
+    const hasRingOrdE = !!(o.orders && o.orders.some(isRingOrder)) && conesShown.length > 0;
+    const hasRingSel = selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
+    const ringY = viewE?.[5] || 0;
+    const rOuterRing = isRingChart ? Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, (BAND + ringY) / Ge.ringKappa))) : 0;
+    const ringAnchorable = !!(
+      isRingChart && !isFluid && !underPaint && !over && (rOuterRing + 4 <= Math.min(cx, cy))
+      && !hasRingPreview && !hasRingSel && !hasRingNames && !(marksOff && f.chosen)
+      && Array.isArray(viewE) && viewE.length >= 6
+    );
+    const ringAnchorKey = ringAnchorable
+      ? [
+          'ringA', W, H, dpr, D.zoom.toFixed(5), (D.cellScale || 1).toFixed(4),
+          dark ? 1 : 0, marksOff ? 1 : 0, o.print || '', o.woven ? 1 : 0,
+          (o.gap || 0.5).toFixed(4), (o.levelGap || 0).toFixed(4), RIB.toFixed(4),
+          o.st?.key || '',
+          (o.theta || []).map((v) => Number(v || 0).toFixed(4)).join(','),
+          (o.colors || []).join(','),
+          (o.orders || []).join(','),
+          viewE[0].toFixed(5), viewE[1].toFixed(5), viewE[3].toFixed(5), viewE[4].toFixed(5), viewE[5].toFixed(5),
+        ].join('|')
+      : '';
+    const ringTx = ringAnchorable ? viewE[2] : 0;
+    f.isRingChart = isRingChart; f.ringAnchorable = ringAnchorable; f.ringAnchorKey = ringAnchorKey; f.ringTx = ringTx;
     if (plan.ring) {
       // The source is already projected into the ring. Turn it about
       // the screen centre using the same angular shutter on either path.
-      // The 2D pool is capped at 1.1 px/CSS px on a wide screen even
-      // at tier zero. A plain moving print can draw straight into the
-      // full-size shutter texture instead. Keep the projected painter
-      // for band tint, marks, selections, names and cut previews.
-      const blur = { W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane',
-        uhpAngle: 0, motion: o.motion, travelPx: plan.ringTravel };
-      f.blur = blur; f.emptyRingOverlay = emptyRingOverlay;
-      if (plan.mesh && P.get('mesh').draw(o, f)) return;
-      patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
-      if (underPaint) underPaint(pat2dCtx);
-      drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: !!underPaint, overlayOnly: false });
-      f.patScale = patScale;
-      if (P.get('2d-blur').draw(o, f)) return;
+      // Clocks render mesh + analytic ring marks directly into the shutter FBO;
+      // static frieze prints anchor once at rest and rotate purely on GPU.
+      const ringTravel = ringTravelPx(o.motion.X, o.motion.open, Ge, W, H, cx, cy, 1.5, ringY);
+      if (ringTravel >= 1.5) {
+        const blur = { W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane',
+          euclidChart: 'ring', euclidGeom: Ge, uhpAngle: 0, motion: o.motion, travelPx: ringTravel };
+        const canMeshMarksRing = marksOff ? !f.chosen : (!hasRingOrdE && !hasRingSel);
+        f.blur = blur; f.emptyRingOverlay = emptyRingOverlay; f.hasRingNames = hasRingNames;
+        f.ringMarksOpts = marksOff ? null : {
+          ground, edge, dark, ribbon: RIB, byF, colors: o.colors, selC, selK, n,
+          cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
+          orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
+          lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, lod: 0, sceneR: o.sceneR || 0,
+          onGeneratorDraw: o.onGeneratorDraw,
+        };
+        if (plan.mesh && P.get('mesh').draw(o, f)) return;
+        if (underPaint && o.underMesh && canMeshMarksRing && !hasRingPreview && meshRing(o, f)) return;
+        if (P.get('2d-blur').draw(o, f)) return;
+      }
     }
     if (isFluid && !underPaint && !over && !marksOff && !o.fluidOverlaySkip && o.exposeGenerators !== false && !o.captureSharp && o.motion && o.motion.open > 0 && chainGL && chainGL.isReady()) {
       const hasNamesE = !!(o.names && o.names.some(Boolean));
       const hasOverlayExtras = hasNamesE || selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0) || !!(o.preview && o.preview.a);
       if (D.euclidChart === 'ring') {
-        const ringTravel = Math.abs(2 * ((o.motion.X && o.motion.X.k) || 0)) * o.motion.open * ringOuterPx(Ge, viewE?.[5]);
+        const ringTravel = ringTravelPx(o.motion.X, o.motion.open, Ge, W, H, cx, cy, 1.5, ringY);
         if (ringTravel >= 1.5) {
           const patScaleFluid = prep2DPool(lod, drsTier);
           const genRes = drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: true, overlayOnly: false, skipRim: true, skipNames: true, wantGenResult: true, onGeneratorDraw: null });
-          if (genRes.genDrawn && chainGL.blurCanvas2D({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: 'E', chart: 'plane', uhpAngle: 0, motion: o.motion, travelPx: ringTravel, sourceCanvas: pat2d, patScale: patScaleFluid }) && chainGL.blurInfo()?.blurActive) {
+          if (genRes.genDrawn && chainGL.blurCanvas2D({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, drsTier, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: Ge, uhpAngle: 0, motion: o.motion, travelPx: ringTravel, sourceCanvas: pat2d, patScale: patScaleFluid }) && chainGL.blurInfo()?.blurActive) {
             resetBaseCtx();
             ctx = baseCtx;
             if (hasOverlayExtras) {
@@ -1174,15 +1218,22 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * shutter, #c2 left empty. drawProjected's lines as they stood; true where the shutter took it.
    */
   function meshRing(o, f) {
-    const { blur, emptyRingOverlay } = f;
-    if (!chainGL.blurCanvas2D({ ...blur, paintMesh: o.underMesh })) return false;
+    const { blur, emptyRingOverlay, ringMarksOpts, hasRingNames, euclidBaseOpts } = f;
+    if (!chainGL.blurCanvas2D({ ...blur, paintMesh: o.underMesh, marks: ringMarksOpts || null })) return false;
     drew.pendingMarkStats = null;
     drew.markStats = { n: {}, big: {}, dots: 0 };
     // Clearing a transparent full-screen layer every tick causes
     // compositor work even when the drawing is entirely in GL.
-    if (!emptyRingOverlay) resetBaseCtx();
-    c2RimKey = 'ring-empty';
+    if (hasRingNames) {
+      c2RimKey = '';
+      resetBaseCtx();
+      drawEuclidProjected(baseCtx, { ...euclidBaseOpts, lod: 0, isFluid: true, overlayOnly: true, glDrewCones: true, glDrewLines: true, glDrewSegs: true });
+    } else if (!emptyRingOverlay) {
+      resetBaseCtx();
+    }
+    if (!hasRingNames) c2RimKey = 'ring-empty';
     chainGL.setVisible?.(true);
+    drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false;
     drew.renderPath = ROWS.mesh.path; drew.patScale = 1;
     return true;
   }
@@ -1192,11 +1243,55 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * drawProjected's lines as they stood; true where the shutter took it.
    */
   function blurRing(o, f) {
-    const { blur, patScale } = f;
-    if (chainGL.blurCanvas2D({ ...blur, sourceCanvas: pat2d, patScale })) {
-      resetBaseCtx();
+    const { blur, underPaint, lod, drsTier, euclidBaseOpts, ringAnchorable, ringAnchorKey, ringTx } = f;
+    let usedScale = 0;
+    let ok = false;
+    if (ringAnchorable && chainGL.hasRingAnchor) {
+      if (!chainGL.hasRingAnchor(ringAnchorKey) && lastRingRest && lastRingRest.key === ringAnchorKey && chainGL.captureRingAnchor) {
+        chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);
+      }
+      if (chainGL.hasRingAnchor(ringAnchorKey)) {
+        if (chainGL.blurCanvas2D({ ...blur, reuseRingAnchor: true, ringAnchorKey, ringAnchorTx: ringTx, patScale: 1.0 })) {
+          if (o.commas && o.commas.polys) { drew.commaStats.round = o.commas.polys.reduce((s, p) => s + (p ? p.length : 0), 0); drew.commaStats.plain = 0; }
+          drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false;
+          usedScale = 1.0;
+          ok = true;
+        }
+      }
+      if (!ok) {
+        const wFull = Math.max(2, Math.round(W * dpr)), hFull = Math.max(2, Math.round(H * dpr));
+        if (!ringFullCanvas) {
+          ringFullCanvas = document.createElement('canvas');
+          ringFullCtx = ringFullCanvas.getContext('2d');
+        }
+        if (ringFullCanvas.width !== wFull || ringFullCanvas.height !== hFull) {
+          ringFullCanvas.width = wFull;
+          ringFullCanvas.height = hFull;
+        }
+        ringFullCtx.setTransform(wFull / W, 0, 0, hFull / H, 0, 0);
+        ringFullCtx.clearRect(0, 0, W, H);
+        drawEuclidProjected(ringFullCtx, { ...euclidBaseOpts, lod: 0, isFluid: false, overlayOnly: false });
+        if (chainGL.blurCanvas2D({ ...blur, sourceCanvas: ringFullCanvas, ringAnchorKey, ringAnchorTx: ringTx, patScale: 1.0 })) {
+          drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false;
+          usedScale = 1.0;
+          ok = true;
+        }
+      }
+    }
+    if (!ok) {
+      const patScale = underPaint ? prep2DPool(0, 0) : prep2DPool(lod, drsTier);
+      if (underPaint) underPaint(pat2dCtx);
+      drawEuclidProjected(pat2dCtx, { ...euclidBaseOpts, isFluid: !!underPaint, overlayOnly: false });
+      f.patScale = patScale;
+      if (chainGL.blurCanvas2D({ ...blur, sourceCanvas: pat2d, patScale })) {
+        usedScale = patScale;
+        ok = true;
+      }
+    }
+    if (ok) {
+      clearRingBaseOnce();
       if (chainGL.setVisible) chainGL.setVisible(true);
-      drew.renderPath = ROWS['2d-blur'].path; drew.patScale = patScale;
+      drew.renderPath = ROWS['2d-blur'].path; drew.patScale = usedScale;
       return true;
     }
     return false;
@@ -1208,6 +1303,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   function poolProjected(o, f) {
     if (chainGL) chainGL.setVisible(false);
+    c2RimKey = '';
     drew.patScale = 1.0;
     resetBaseCtx();
     baseCtx.drawImage(pat2d, 0, 0, W, H);
@@ -1216,12 +1312,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
 
   /** The row 'flat-2d': a flat surface in its chart, painted on #c2. drawProjected's lines as they stood. */
   function rowFlat2D(o, f) {
-    const { isFluid, euclidBaseOpts } = f;
+    const { isFluid, euclidBaseOpts, isRingChart, ringAnchorable, ringAnchorKey, ringTx } = f;
     if (chainGL) chainGL.setVisible(false);
+    c2RimKey = '';
     drew.patScale = 1.0;
+    if (isRingChart) { drew.lod = 0; drew.drsTier = 0; drew.coarseCollar = false; }
     resetBaseCtx();
     ctx = baseCtx;
-    drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid, overlayOnly: false });
+    drawEuclidProjected(ctx, { ...euclidBaseOpts, ...(isRingChart ? { lod: 0 } : {}), isFluid, overlayOnly: false });
+    if (ringAnchorable) lastRingRest = { key: ringAnchorKey, tx: ringTx };
     return true;
   }
 
@@ -1622,6 +1721,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (chainGL.warmPixelProbe) chainGL.warmPixelProbe();
     if (chainGL.warmSpherePass) {
       chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, isPhone: phoneForGlobeDraw() });
+    }
+    if (lastRingRest && chainGL.captureRingAnchor && (!chainGL.hasRingAnchor || !chainGL.hasRingAnchor(lastRingRest.key))) {
+      chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);
     }
     return true;
   };

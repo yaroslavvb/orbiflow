@@ -4246,10 +4246,11 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
 
   // Feed 8x Play motion through afterFrameFidelity even with fluidShutNow=true:
   // waves().gl 2-pass 90-tap non-jittered shutter overrides fluidGL fallback and attenuates ghosting (< 0.40)
+  const wavesT0 = performance.now() + 5000;
   for (let i = 0; i < 6; i++) {
     wavesPan[0] += 0.14;
     pfWaves.afterFrameFidelity(
-      { t: 9000 + i * 16.67, dtSec: 1 / 60, pace: { hz: 60, div: 1 } },
+      { t: wavesT0 + i * 16.67, dtSec: 1 / 60, pace: { hz: 60, div: 1 } },
       { blurNow: false, activeDraw: true, camAcc: wavesCamAcc, cameraSnap: { sphereView: wavesModel.st.view, peircePan: [...wavesPan] } },
     );
   }

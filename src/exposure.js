@@ -159,3 +159,40 @@ export function radialTravelPx(delta, radius, cx, cy, W, H, offsetX = 0, offsetY
   const corner = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
   return Math.abs(delta) * Math.min(radius + Math.hypot(offsetX, offsetY), corner);
 }
+
+/** Half-width of the Euclidean frieze band |y| <= 1.5 mapped conformally by w = ringMid * exp(z / ringKappa). */
+export const RING_BAND_HALF = 1.5;
+
+/**
+ * Outer pattern radius of the conformal ring (`chart=ring`) in CSS pixels (~1.802 * ringMid, ~0.973 * Rpx).
+ * Measuring rotation travel here rather than at empty viewport corners prevents false soft-end triggering at
+ * moderate Play speeds while sizing fast-spin taps for the outer scrolls.
+ */
+export function ringOuterRadius(ringMid, ringKappa, stripHalf = RING_BAND_HALF, maxRadius = Infinity) {
+  const mid = Number.isFinite(ringMid) && ringMid > 0 ? ringMid : 0;
+  if (!(mid > 0)) return 0;
+  const half = Number.isFinite(stripHalf) && stripHalf >= 0 ? stripHalf : RING_BAND_HALF;
+  const outer = Number.isFinite(ringKappa) && ringKappa > 0 ? mid * Math.exp(half / ringKappa) : mid;
+  return Number.isFinite(maxRadius) && maxRadius > 0 ? Math.min(maxRadius, outer) : outer;
+}
+
+/** Arc travel (CSS px) of the conformal ring's outer frieze band over an angular turn of `angleRad` radians. */
+export function ringSpinStepPx(angleRad, ringMid, ringKappa, stripHalf = RING_BAND_HALF, maxRadius = Infinity) {
+  const ang = Number.isFinite(angleRad) ? Math.abs(angleRad) : 0;
+  if (!(ang > 0)) return 0;
+  return ang * ringOuterRadius(ringMid, ringKappa, stripHalf, maxRadius);
+}
+
+/** Soft-end fraction [0, 1] for a conformal-ring spin step of `angleRad` radians. */
+export function ringSoftEnd(
+  angleRad,
+  ringMid,
+  ringKappa,
+  shutter = 2,
+  prevStepPx = Infinity,
+  stripHalf = RING_BAND_HALF,
+  maxRadius = Infinity,
+  spanPx = SOFT_SPAN_PX,
+) {
+  return softEnd(ringSpinStepPx(angleRad, ringMid, ringKappa, stripHalf, maxRadius), shutter, prevStepPx, spanPx);
+}

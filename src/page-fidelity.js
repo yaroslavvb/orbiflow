@@ -14,7 +14,7 @@ import { later } from './loop.js';
 import { sigText } from './model.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
-import { printEdges } from './ghost-model.js';
+import { hasUnblurredPatternMarks, printEdges, resolveEffectiveGhostHz } from './ghost-model.js';
 import { usesScrollLayout } from './motifs.js';
 import { createPanDrift } from './pan-drift.js';
 import { createReleaseTurnMeter } from './release-turn-meter.js';
@@ -910,13 +910,21 @@ export function createPageFidelity(deps) {
         // sharp too, to be read, and are a few letters: they say nothing of the picture. Until Sun 13 Dec one name in
         // sight had all of it graded so: the Pebbles of *237 with Decompose on read 0.90 on every moving frame ("it
         // looks super smooth. even though the ghosting thing is going up, it's actually looking very nice", 10:11).
-        const estimatedSharp = isFluidNow ? marksVisibleNow
-          : bInfo?.unblurredMarks || (marksVisibleNow && (!blurNow || (pathForGhost !== 'sphere-gl' && !bInfo?.drewCones)));
+        const estimatedSharp = hasUnblurredPatternMarks({
+          isFluid: isFluidNow,
+          blurActive: blurNow,
+          renderPath: pathForGhost,
+          marksShown: mShown,
+          marksVisible: marksVisibleNow,
+          namesVisible: false,
+          blurInfo: bInfo,
+        });
         const unblurredGenNow = generatorDraw && generatorDraw !== 'unknown'
           ? generatorDraw === 'sharp' : Boolean(estimatedSharp);
+        const dtMsNow = (ctx.dtSec || 1 / 60) * 1000;
         const ghostRes = fidelity.sampleGhosting({
-          stepPx: ghostStepPx, zoomPx: camMotion.zoomPx, t, dtMs: (ctx.dtSec || 1 / 60) * 1000,
-          drawHz: syncMon.drawHz() || 60, screenHz: syncMon.clockHz() || 60,
+          stepPx: ghostStepPx, zoomPx: camMotion.zoomPx, t, dtMs: dtMsNow,
+          drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMsNow), screenHz: syncMon.clockHz() || 60,
           dpr: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1,
           isPhone: !!fluidInitStats?.isPhone, blurActive: blurActiveNow,
           generatorDraw,

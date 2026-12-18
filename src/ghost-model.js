@@ -211,3 +211,102 @@ export function ghostScore(jnd) {
   if (!(jnd > 1)) return 0;
   return Math.min(2, 0.40 * Math.log10(jnd) / Math.log10(GHOST_COUNT_JND));
 }
+
+/** Half-width of the Euclidean frieze strip |y| <= 1.5 mapped conformally by w = ringMid * exp(z / ringKappa). */
+export const RING_BAND_HALF = 1.5;
+
+/**
+ * Outer pattern radius of the conformal ring in CSS pixels.
+ * On friezes (`chart=ring`), the strip |y| <= bandHalf (shifted vertically by `ringY`) expands outward to
+ * ringMid * exp((bandHalf + ringY) / ringKappa) (~1.802 * ringMid at ringY = 0, ~0.973 * Rpx), bounded by
+ * the farthest viewport corner from (cx, cy).
+ */
+export function ringOuterRadiusPx(
+  ringMid,
+  ringKappa,
+  W = 0,
+  H = 0,
+  cx = W * 0.5,
+  cy = H * 0.5,
+  bandHalf = RING_BAND_HALF,
+  ringY = 0,
+) {
+  const mid = Number.isFinite(ringMid) && ringMid > 0 ? ringMid : 0;
+  if (!(mid > 0)) return 0;
+  const half = (Number.isFinite(bandHalf) && bandHalf >= 0 ? bandHalf : RING_BAND_HALF) + (Number.isFinite(ringY) ? ringY : 0);
+  const outer = Number.isFinite(ringKappa) && ringKappa > 0 ? mid * Math.exp(Math.max(-6, Math.min(6, half / ringKappa))) : mid;
+  if (W > 0 && H > 0) {
+    const corner = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+    if (corner > 0) return Math.min(corner, outer);
+  }
+  return outer;
+}
+
+/**
+ * Screen-space angular turn and outer-ring pixel step for a Euclidean horizontal translation delta `txDelta`
+ * on `chart=ring` (+txDelta turns clockwise -> negative screen-space `rotRad`, matching computeCameraFidelityMotion).
+ */
+export function ringSpinMotion({
+  txDelta = 0,
+  ringMid = 0,
+  ringKappa = 0,
+  W = 0,
+  H = 0,
+  cx = W * 0.5,
+  cy = H * 0.5,
+  bandHalf = RING_BAND_HALF,
+  ringY = 0,
+} = {}) {
+  const dTh = Number.isFinite(ringKappa) && ringKappa > 0 && Number.isFinite(txDelta) ? txDelta / ringKappa : 0;
+  const outerRadiusPx = ringOuterRadiusPx(ringMid, ringKappa, W, H, cx, cy, bandHalf, ringY);
+  const mid = Number.isFinite(ringMid) && ringMid > 0 ? ringMid : 0;
+  return {
+    dTh,
+    rotRad: -dTh,
+    outerRadiusPx,
+    midStepPx: Math.abs(dTh) * mid,
+    flowPx: Math.abs(dTh) * outerRadiusPx,
+  };
+}
+
+/**
+ * Instantaneous effective sample-and-hold draw rate (Hz) for stroboscopic ghosting when a frame skips refreshes.
+ * When `dtMs` exceeds 1.35x the nominal period of `drawHz` (e.g. a 33-51 ms skipped frame while `drawHz` EMA
+ * still reads ~60 Hz), the prior image persisted on screen for `dtMs`, so effective refresh rate is `1000 / dtMs`.
+ */
+export function resolveEffectiveGhostHz(drawHz, dtMs) {
+  const safeDt = Number.isFinite(dtMs) && dtMs > 0 ? Math.max(4, Math.min(250, dtMs)) : (1000 / 60);
+  const nomHz = Number.isFinite(drawHz) && drawHz > 0 ? drawHz : (1000 / safeDt);
+  const instHz = 1000 / safeDt;
+  return safeDt > 1.35 * (1000 / nomHz) ? Math.min(nomHz, instHz) : nomHz;
+}
+
+/**
+ * True when visible generator marks or decomposition names bypass the active motion-blur shutter
+ * (including cone-free friezes like ∞×, ∞∞, ∞*, *∞∞ where `drewCones` is vacuously true while
+ * glide/mirror lines or crown segments remain unblurred on #c2).
+ */
+export function hasUnblurredPatternMarks({
+  isFluid = false,
+  blurActive = false,
+  renderPath = '',
+  marksShown = null,
+  marksVisible = false,
+  namesVisible = false,
+  blurInfo = null,
+} = {}) {
+  if (isFluid) return Boolean(marksVisible || namesVisible);
+  if (blurInfo?.unblurredMarks || namesVisible) return true;
+  if (!marksVisible) return false;
+  if (!blurActive) return true;
+  if (renderPath === 'sphere-gl') return false;
+  if (!blurInfo?.drewCones) return true;
+  if (renderPath === '2d-blur') {
+    return Boolean(blurInfo?.marksInTex === false && !blurInfo?.drewOverlay);
+  }
+  const hasLinesOrGlides = ((marksShown?.lines || 0) + (marksShown?.glides || 0)) > 0;
+  if (hasLinesOrGlides && !blurInfo?.drewLines && !blurInfo?.drewOverlay) return true;
+  const hasSegs = (marksShown?.segs || 0) > 0;
+  if (hasSegs && !blurInfo?.drewSegs && !blurInfo?.drewOverlay) return true;
+  return false;
+}

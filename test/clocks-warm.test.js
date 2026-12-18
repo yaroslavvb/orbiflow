@@ -179,7 +179,7 @@ for (const [sig, chart] of [...CHARTS.map((c) => ['222x', c]), ['*442', 'plane']
 test('Clocks cancels idle work for an overlay, new gesture, resize or print change', t => {
   const { gl, disc, prepareMeshTarget, sync, view, run } = setup(t, '*442', 'plane');
   for (const opts of [{ marks: true }, { preview: {} }, { names: ['x'] }, { over: true }, { rest: false },
-    { sel: { cuts: new Set([1]) } }, { scene: { funnels: [{}] } }, { motion: {} }, { chart: 'ring' }]) {
+    { sel: { cuts: new Set([1]) } }, { scene: { funnels: [{}] } }, { motion: {} }, { chart: 'proj' }]) {
     sync(opts); run();
   }
   sync(); disc.canvas.width++; run();
@@ -433,9 +433,9 @@ test('clocks-shutter-gl weighs every moment of every chart by the exposure\'s sh
   assert.ok(fs.includes('float weight = wt * (uPass == 2 ? sampleLight.a : 1.0);') && fs.includes('acc += weight * sampleLight;') && fs.includes('n += weight;'));
   // every sample of every chart is weighed, and the average is over the light that was there
   assert.equal(fs.split('acc += wt * light(').length - 1, 2, 'the slide and projective disc');
-  assert.equal(fs.split('acc += weight * sampleLight;').length - 1, 3, 'the globe, stereographic and Lambert discs');
+  assert.equal(fs.split('acc += weight * sampleLight;').length - 1, 4, 'the globe, stereographic, Lambert discs, and conformal ring');
   assert.equal(fs.split('n += wt;').length - 1, 2);
-  assert.equal(fs.split('n += weight;').length - 1, 3);
+  assert.equal(fs.split('n += weight;').length - 1, 4);
   assert.ok(!/acc \+= light\(/.test(fs) && !/n \+= 1\.0;/.test(fs), 'no sample is left that counts alike whatever the shape');
   // the page tells its meter the exposure's length and the moments in one step of it
   const page = readFileSync(new URL('../src/page.js', import.meta.url), 'utf8');
