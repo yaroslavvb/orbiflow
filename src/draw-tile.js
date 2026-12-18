@@ -447,3 +447,81 @@ export function tileCell(r, dpr, most, over = 1.25) {
   const want = Math.max(48, 2 * r * dpr * over), stepped = Math.pow(1.25, Math.ceil(Math.log(want) / Math.log(1.25) - 1e-9));
   return Math.max(32, Math.min(Math.floor(most), Math.ceil(stepped)));
 }
+
+/** The shortest two sides of the lattice that a and b span. */
+function shortest(a, b) {
+  const d = (u, v) => u[0] * v[0] + u[1] * v[1];
+  for (let k = 0; k < 60; k++) {
+    if (d(a, a) > d(b, b)) [a, b] = [b, a];
+    const m = Math.round(d(a, b) / (d(a, a) || 1));
+    if (!m) break;
+    b = [b[0] - m * a[0], b[1] - m * a[1]];
+  }
+  return [a, b];
+}
+
+/**
+ * The periodic cell of a flat wallpaper surface (`set`: buildClocks) for the Riemann sphere pole fill:
+ * { o, a, b, Li, la, lb, det, reps } or null for non-wallpaper surfaces (frieze, rosette, hyperbolic, spherical).
+ * Each `rep` in `reps` is a fundamental copy whose anchor lies in [0, 1)^2 of (o, a, b): { M, vi, u0, v0, si, sj }.
+ */
+export function poleCell(set) {
+  if (!set || set.kind !== 'E' || !set.walls || !set.walls.length || !set.tc || !set.tc.lat || set.tc.lat.frieze) return null;
+  const lat = set.tc.lat, N = set.N || 1, mul = set.mul;
+  const { e1, e2, pa, pb } = lat, oa = pa.length, ob = pb.length;
+  const home = (i, j) => mul[pa[i % oa] * N + pb[j % ob]] === 0;
+  let i0 = 1, j0 = 1, i1 = 0;
+  while (i0 < oa && !home(i0, 0)) i0++;
+  out: for (; j0 <= ob; j0++) for (i1 = 0; i1 < i0; i1++) if (home(i1, j0)) break out;
+  if (j0 > ob) return null;
+  const [a, b] = shortest([i0 * e1[0], i0 * e1[1]], [i1 * e1[0] + j0 * e2[0], i1 * e1[1] + j0 * e2[1]]);
+  const o = [set.p0[0] - 0.5 * (a[0] + b[0]), set.p0[1] - 0.5 * (a[1] + b[1])];
+  const det = a[0] * b[1] - a[1] * b[0];
+  if (!(Math.abs(det) > 1e-12)) return null;
+  const Li = [b[1] / det, -b[0] / det, -a[1] / det, a[0] / det];
+  const la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
+  const reach = la + lb + 2 * (set.span || 0) + 1;
+  const near = clockCopies(set, (M, p) => (Math.hypot(p[0] - set.p0[0], p[1] - set.p0[1]) < reach ? 1 : 0), null, 60000);
+  const seen = new Map(), reps = [];
+  const there = (fu, fv) => {
+    for (const i of [Math.floor(fu), Math.ceil(fu)]) for (const j of [Math.floor(fv), Math.ceil(fv)]) if (seen.has(i * 65536 + j)) return true;
+    return false;
+  };
+  for (const k of near) {
+    const dx = k.p[0] - o[0], dy = k.p[1] - o[1];
+    const u = Li[0] * dx + Li[1] * dy, v = Li[2] * dx + Li[3] * dy;
+    const mi = Math.floor(u + 1e-6), mj = Math.floor(v + 1e-6);
+    const u0 = u - mi, v0 = v - mj;
+    const fu = 8192 * u0 + 0.25, fv = 8192 * v0 + 0.25;
+    if (there(fu, fv)) continue;
+    seen.set(Math.round(fu) * 65536 + Math.round(fv), k);
+    reps.push({ M: k.M, vi: k.vi, u0, v0, si: -mi, sj: -mj });
+  }
+  return { o, a, b, Li, la, lb, det: Math.abs(det), reps };
+}
+
+/**
+ * Every copy of the piece whose ink (reaching `reach` from its place) can touch the periodic cell [0, 1)^2,
+ * formatted for `paint()` with scale `scale` (cell-canvas pixels per world unit).
+ */
+export function poleCopies(cell, reach, scale) {
+  const { a, b, la, lb, det, reps } = cell;
+  const pad = Math.max(0.05, reach + 0.05);
+  const ru = (pad * lb) / det, rv = (pad * la) / det;
+  const out = [];
+  for (let r = 0; r < reps.length; r++) {
+    const rep = reps[r], M = rep.M;
+    const di0 = Math.ceil(-ru - rep.u0), di1 = Math.floor(1 + ru - rep.u0);
+    const dj0 = Math.ceil(-rv - rep.v0), dj1 = Math.floor(1 + rv - rep.v0);
+    for (let di = di0; di <= di1; di++) {
+      for (let dj = dj0; dj <= dj1; dj++) {
+        const si = rep.si + di, sj = rep.sj + dj;
+        const tx = si * a[0] + sj * b[0], ty = si * a[1] + sj * b[1];
+        const PM = M.slice();
+        PM[2] += tx; PM[5] += ty;
+        out.push({ PM, vi: rep.vi, px: 1e9, off: false, k: scale });
+      }
+    }
+  }
+  return out;
+}

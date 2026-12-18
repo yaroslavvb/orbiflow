@@ -85,6 +85,64 @@ void main() {
   o = ink * vA;
 }`;
 
+const POLE_VERT = `#version 300 es
+layout(location=0) in vec2 aPos;
+uniform vec2 uScale;
+uniform float uUp;
+out vec2 vPos;
+void main() {
+  vPos = aPos;
+  gl_Position = vec4(aPos.x * uScale.x - 1.0, uUp * (1.0 - aPos.y * uScale.y), 0.0, 1.0);
+}`;
+
+const POLE_FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec4 uGeom;
+uniform vec4 uPx;
+uniform mat3 uR;
+uniform vec4 uPieceA;
+uniform vec4 uPieceB;
+uniform vec2 uCellO;
+uniform vec4 uCellLi;
+uniform vec4 uMean;
+uniform float uMaxLod;
+in vec2 vPos;
+out vec4 o;
+vec2 picToUv(vec2 pic) {
+  vec2 w = vec2(uPieceA.x * pic.x + uPieceA.y * pic.y + uPieceA.z, uPieceB.x * pic.x + uPieceB.y * pic.y + uPieceB.z) - uCellO;
+  return vec2(dot(uCellLi.xy, w), dot(uCellLi.zw, w));
+}
+void main() {
+  vec2 d = vPos - uGeom.xy;
+  float r = length(d), Rpx = uGeom.z;
+  float rim = clamp((Rpx - r) * uPx.x + 0.5, 0.0, 1.0);
+  if (rim <= 0.0) discard;
+  vec2 u = vec2(d.x, -d.y) / Rpx;
+  float pz = sqrt(max(0.0, 1.0 - dot(u, u)));
+  vec3 q = uR * vec3(u, pz);
+  float px = uPx.y * (Rpx / uGeom.w) * (1.0 + q.z) * (0.82 + 0.18 * pz);
+  if (px >= uPx.w) discard;
+  float w = 1.0 - smoothstep(uPx.z, uPx.w, px);
+  float rxy2 = dot(q.xy, q.xy);
+  float denom = q.z < 0.0 ? max(1.0e-12, rxy2 / (1.0 - q.z)) : (1.0 + q.z);
+  vec2 uv = picToUv(uGeom.w * q.xy / denom);
+  float pzSafe = max(1.0e-3, pz);
+  vec3 d0 = uR * vec3(1.0, 0.0, -u.x / pzSafe), d1 = uR * vec3(0.0, -1.0, u.y / pzSafe);
+  float inv = 1.0 / max(1.0e-5, 1.0 + q.z), k = uGeom.w * inv / (Rpx * uPx.x);
+  vec2 pDx = k * (d0.xy - q.xy * inv * d0.z), pDy = k * (d1.xy - q.xy * inv * d1.z);
+  vec2 mDx = vec2(uPieceA.x * pDx.x + uPieceA.y * pDx.y, uPieceB.x * pDx.x + uPieceB.y * pDx.y);
+  vec2 mDy = vec2(uPieceA.x * pDy.x + uPieceA.y * pDy.y, uPieceB.x * pDy.x + uPieceB.y * pDy.y);
+  vec2 uvDx = vec2(dot(uCellLi.xy, mDx), dot(uCellLi.zw, mDx));
+  vec2 uvDy = vec2(dot(uCellLi.xy, mDy), dot(uCellLi.zw, mDy));
+  vec4 texCol = textureGrad(uTex, uv, uvDx, uvDy);
+  float texSize = exp2(uMaxLod);
+  vec2 tx = uvDx * texSize, ty = uvDy * texSize;
+  float lod = 0.5 * log2(max(1.0, max(dot(tx, tx), dot(ty, ty))));
+  vec4 col = mix(texCol, uMean, smoothstep(uMaxLod - 2.5, uMaxLod - 0.5, lod));
+  o = col * (w * rim);
+}`;
+
 /**
  * { ok() (whether the chip can be asked: makes the context the first time),
  *   setTiles(cell, layers, paint) (the tiles' pictures: `paint(v, g)` paints the layer v on the 2D context g of a
@@ -99,8 +157,9 @@ void main() {
 export function createTileGl(doc = typeof document !== 'undefined' ? document : null, ext = null) {
   let cv = null, gl = null, dead = false, tried = false, prog = null, U = null, vao = null, vbo = null, ibo = null;
   let overP = null, overU = null, overVao = null, layerTex = null, layerFbo = null, layerW = 0, layerH = 0, madeIn = null;
+  let poleP = null, poleU = null, poleVao = null, poleVbo = null, poleTex = null, poleDead = false;
   let tex = null, texCell = 0, texLayers = 0, vCap = 0, iCap = 0, scratch = null, made = 0, uploads = 0, draws = 0, aniso = null;
-  const wallBuf = new Float32Array(4 * TILE_WALLS_MOST);
+  const wallBuf = new Float32Array(4 * TILE_WALLS_MOST), poleVerts = new Float32Array(8), poleR = new Float32Array(9);
 
   function compile(type, src) {
     const s = gl.createShader(type);
@@ -156,7 +215,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
         if (typeof ext.createVertexArray !== 'function' || ext.isContextLost()) { tried = false; return false; }
         gl = ext;
         if (!init()) { dead = true; gl = null; return false; }
-        if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', () => { gl = null; prog = null; overP = null; tex = null; texCell = 0; texLayers = 0; layerTex = null; layerFbo = null; layerW = 0; layerH = 0; vCap = 0; iCap = 0; tried = false; }, { once: true });
+        if (gl.canvas && gl.canvas.addEventListener) gl.canvas.addEventListener('webglcontextlost', () => { gl = null; prog = null; overP = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null; poleDead = false; tex = null; texCell = 0; texLayers = 0; layerTex = null; layerFbo = null; layerW = 0; layerH = 0; vCap = 0; iCap = 0; tried = false; }, { once: true });
         made++;
         return true;
       } catch { dead = true; gl = null; return false; }
@@ -166,7 +225,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
       cv.width = 2; cv.height = 2;
       gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
       if (!gl) { dead = true; return false; }
-      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; prog = null; tex = null; texCell = 0; texLayers = 0; dead = true; });
+      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; prog = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null; poleDead = false; tex = null; texCell = 0; texLayers = 0; dead = true; });
       cv.addEventListener('webglcontextrestored', () => { dead = false; tried = false; });
       if (!init()) { dead = true; gl = null; return false; }
       made++;
@@ -315,6 +374,125 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     return !gl.isContextLost();
   }
 
+  function ensurePole() {
+    if (poleP) return true;
+    if (poleDead || !ok()) return false;
+    poleP = gl.createProgram();
+    const vs = compile(gl.VERTEX_SHADER, POLE_VERT), fs = compile(gl.FRAGMENT_SHADER, POLE_FRAG);
+    gl.attachShader(poleP, vs); gl.attachShader(poleP, fs);
+    gl.linkProgram(poleP);
+    gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(poleP, gl.LINK_STATUS)) { gl.deleteProgram(poleP); poleP = null; poleDead = true; return false; }
+    poleU = {
+      scale: gl.getUniformLocation(poleP, 'uScale'), up: gl.getUniformLocation(poleP, 'uUp'), tex: gl.getUniformLocation(poleP, 'uTex'),
+      geom: gl.getUniformLocation(poleP, 'uGeom'), px: gl.getUniformLocation(poleP, 'uPx'), R: gl.getUniformLocation(poleP, 'uR'),
+      pieceA: gl.getUniformLocation(poleP, 'uPieceA'), pieceB: gl.getUniformLocation(poleP, 'uPieceB'),
+      cellO: gl.getUniformLocation(poleP, 'uCellO'), cellLi: gl.getUniformLocation(poleP, 'uCellLi'),
+      mean: gl.getUniformLocation(poleP, 'uMean'), maxLod: gl.getUniformLocation(poleP, 'uMaxLod'),
+    };
+    const wasVao = ext ? gl.getParameter(gl.VERTEX_ARRAY_BINDING) : null;
+    const wasBuf = ext ? gl.getParameter(gl.ARRAY_BUFFER_BINDING) : null;
+    poleVao = gl.createVertexArray(); poleVbo = gl.createBuffer();
+    gl.bindVertexArray(poleVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, poleVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, 32, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(wasVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, wasBuf);
+    return true;
+  }
+
+  function setPole(canvas) {
+    const side = canvas ? canvas.width : 0;
+    if (!ok() || !(side > 0) || canvas.height !== side || !ensurePole()) return false;
+    if (side > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return false;
+    const was = ext ? { unit: gl.getParameter(gl.ACTIVE_TEXTURE), prem: gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), flipY: gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL) } : null;
+    if (was) gl.activeTexture(gl.TEXTURE0);
+    const was2d = was ? gl.getParameter(gl.TEXTURE_BINDING_2D) : null;
+    if (!poleTex) {
+      poleTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, poleTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+    } else gl.bindTexture(gl.TEXTURE_2D, poleTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    uploads++;
+    gl.bindTexture(gl.TEXTURE_2D, was2d);
+    if (was) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, was.prem); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, was.flipY); gl.activeTexture(was.unit); }
+    return !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+  }
+
+  function layPole(o, up = 1) {
+    const [cx, cy, Rpx, stereoR] = o.geom;
+    const x0 = Math.max(0, cx - Rpx - 2), y0 = Math.max(0, cy - Rpx - 2);
+    const x1 = Math.min(o.W, cx + Rpx + 2), y1 = Math.min(o.H, cy + Rpx + 2);
+    if (!(x1 > x0 && y1 > y0)) return;
+    poleVerts[0] = x0; poleVerts[1] = y0; poleVerts[2] = x1; poleVerts[3] = y0;
+    poleVerts[4] = x0; poleVerts[5] = y1; poleVerts[6] = x1; poleVerts[7] = y1;
+    const R = o.R;
+    poleR[0] = R[0]; poleR[1] = R[1]; poleR[2] = R[2];
+    poleR[3] = R[3]; poleR[4] = R[4]; poleR[5] = R[5];
+    poleR[6] = R[6]; poleR[7] = R[7]; poleR[8] = R[8];
+    gl.useProgram(poleP);
+    gl.uniform2f(poleU.scale, 2 / o.W, 2 / o.H);
+    gl.uniform1f(poleU.up, up);
+    gl.uniform4f(poleU.geom, cx, cy, Rpx, stereoR);
+    gl.uniform4f(poleU.px, o.pxW / o.W, o.span, o.pxLo, o.pxHi);
+    gl.uniformMatrix3fv(poleU.R, false, poleR);
+    gl.uniform4f(poleU.pieceA, o.pieceA[0], o.pieceA[1], o.pieceA[2], 0);
+    gl.uniform4f(poleU.pieceB, o.pieceB[0], o.pieceB[1], o.pieceB[2], 0);
+    gl.uniform2f(poleU.cellO, o.cellO[0], o.cellO[1]);
+    gl.uniform4f(poleU.cellLi, o.cellLi[0], o.cellLi[1], o.cellLi[2], o.cellLi[3]);
+    gl.uniform4f(poleU.mean, o.mean[0], o.mean[1], o.mean[2], o.mean[3]);
+    gl.uniform1f(poleU.maxLod, o.maxLod);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, poleTex);
+    gl.uniform1i(poleU.tex, 0);
+    gl.bindVertexArray(poleVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, poleVbo);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, poleVerts);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    draws++;
+  }
+
+  function drawPole(o) {
+    if (ext || !ok() || !poleP || !poleTex || !(o.pxW > 0) || !(o.pxH > 0)) return null;
+    if (cv.width !== o.pxW || cv.height !== o.pxH) { cv.width = o.pxW; cv.height = o.pxH; }
+    gl.viewport(0, 0, o.pxW, o.pxH);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.disable(gl.BLEND);
+    layPole(o, 1);
+    return gl.isContextLost() ? null : cv;
+  }
+
+  function layPoleOnto(o, dst) {
+    if (!ext || !ok() || !poleP || !poleTex || !(o.pxW > 0) || !(o.pxH > 0)) return false;
+    const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
+    gl.activeTexture(gl.TEXTURE0);
+    const was2d = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst);
+    gl.viewport(0, 0, o.pxW, o.pxH);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    layPole(o, o.flip ? -1 : 1);
+    gl.disable(gl.BLEND);
+    gl.bindTexture(gl.TEXTURE_2D, was2d);
+    gl.activeTexture(unit);
+    return !gl.isContextLost();
+  }
+
   /**
    * For a check: this module's own context taken away as a browser takes it (a tab put away on a phone loses its
    * pictures), and given back a moment later. False where the context is another module's, or there is none.
@@ -327,5 +505,5 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     setTimeout(() => { try { e.restoreContext(); } catch { /* gone for good */ } }, 0);
     return true;
   }
-  return { ok, setTiles, draw, layOnto, lose, lost: () => dead, counts: () => ({ made, uploads, draws, cell: texCell, layers: texLayers, madeIn }) };
+  return { ok, setTiles, draw, layOnto, setPole, drawPole, layPoleOnto, lose, lost: () => dead, counts: () => ({ made, uploads, draws, cell: texCell, layers: texLayers, madeIn }) };
 }
