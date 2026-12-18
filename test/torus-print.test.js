@@ -26,7 +26,7 @@ test('o defaults to the donut, preserves an explicit figure and keeps Cut on the
   assert.equal(views.front(), 'torus');
   views.load('figure');
   assert.equal(views.now(), '');
-  for (const [sig, id] of [['oo','double'], ['**','cylinder']]) {
+  for (const [sig, id] of [['oo','double'], ['**','cylinder'], ['632','pillow'], ['442','pillow'], ['333','pillow'], ['2222','pillow']]) {
     m = makeModel(sig);
     views.load('');
     assert.equal(views.front(), id);
@@ -42,7 +42,7 @@ test('o defaults to the donut, preserves an explicit figure and keeps Cut on the
     assert.equal(views.front(), id);
     assert.equal(torusCell(m, 'jets'), null);
   }
-  for (const other of ['*642','ooo','o**','*632','o2','2222','333','x']) {
+  for (const other of ['*642','ooo','o**','*632','o2','x']) {
     m = makeModel(other);
     views.load('');
     assert.equal(views.now(), '', other);

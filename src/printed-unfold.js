@@ -6,6 +6,7 @@ import { doubleDomain } from './double-domain.js';
 import { createDoubleCopies } from './double-copies.js';
 import { createDoubleMesh } from './double-mesh.js';
 import { createCylinder } from './mirror-cylinder.js';
+import { createPillow } from './unfold-pillow.js';
 import { handleWorld, tileMesh } from './unfold-handle.js';
 import { flatFit } from './euclidean.js';
 import { I3, inv, mul, rot, tx, toOrigin } from './hyp.js';
@@ -45,11 +46,12 @@ export function printedUnfold(model, cell) {
       },
     };
   }
-  if (id !== 'cylinder') return null;
+  if (id !== 'cylinder' && id !== 'pillow') return null;
   const [a,b,c,d] = cell.inverse;
   // World -> Pattern's saved camera -> CSS (y down) -> UV in the exact
   // colour/time repeat. Adjacent mirror images can carry different inks.
   const view = mul([a,-c,0.5, b,-d,0.5, 0,0,1], model.st.view);
+  if (id === 'pillow') return { id, ...createPillow(model), view };
   const cylinder = createCylinder(model);
   // Once flat, every strip copy is affine. Four corners suffice even
   // during the projected half-turn about a mirror.
@@ -69,7 +71,7 @@ export function printFrame({ shape, t, tile, zoom, cellScale }, width, height, o
   const camera = shape.camera(tile);
   const shift = fw / width - 1;
   const shiftX = disc ? shift : shift * (1 - ease((tile - 0.8) / 0.2));
-  return { disc, full, x: scale/width, y: scale/height, shiftX, camera,
+  return { disc, full, x: scale/width, y: scale/height, shiftX, camera, start: shape.start,
     read: full ? mul(shape.view, disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(1 - t/0.85) };
 }

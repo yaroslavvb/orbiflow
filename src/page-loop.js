@@ -1488,7 +1488,7 @@ export function createPageLoop(deps) {
     }
   }, { order: 20, perfSpan: false });
 
-  const torusPrint = createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark, onCellChange: () => { setDirty2(true); request(); } });
   const paintingTorus = () => getPrint()?.torusMode === 'paint';
   function renderSurface(ctx) {
     if (!getModel() || !shown3()) return;

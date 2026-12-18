@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel } from '../src/model.js';
+import { makeModel, decode } from '../src/model.js';
 import { lookOf } from '../src/page-address.js';
 import { apply, inv, matDiff, mul, rot, tx, I3 } from '../src/hyp.js';
 import { discView, printFrame, printedUnfold } from '../src/printed-unfold.js';
@@ -20,7 +20,12 @@ function colourAxes(frame, camera, width, height, openW = width) {
 }
 
 test('folded motion triangles use the colour pass orientation, normals and index order', () => {
-  for (const shape of [printedUnfold(makeModel('oo')), printedUnfold(makeModel('**'), { inverse: [0.5,0,0,-0.5] })]) {
+  for (const shape of [
+    printedUnfold(makeModel('oo')),
+    printedUnfold(makeModel('**'), { inverse: [0.5,0,0,-0.5] }),
+    printedUnfold(makeModel('632'), { inverse: [0.5,0,0,-0.5] }),
+    printedUnfold(makeModel('2222'), { inverse: [0.5,0,0,-0.5] }),
+  ]) {
     const mesh = shape.mesh.at(1);
     const { width, height } = pick('laptop')[0].viewport;
     const axes = colourAxes({ shape, t: 1, tile: 0, zoom: 1, cellScale: 1 }, { q: [0, 0, 0, 1] }, width, height);
@@ -46,7 +51,14 @@ test('folded motion triangles use the colour pass orientation, normals and index
 
 test('partly unfolded motion follows the printed vertices through alignment and flattening', () => {
   const { width, height } = pick('pixel-10')[0].viewport, openW = width * 0.8;
-  const shapes = [printedUnfold(makeModel('oo')), printedUnfold(makeModel('**'), { inverse: [0.5,0,0,-0.5] })];
+  const shapes = [
+    printedUnfold(makeModel('oo')),
+    printedUnfold(makeModel('**'), { inverse: [0.5,0,0,-0.5] }),
+    printedUnfold(makeModel('632'), { inverse: [0.5,0,0,-0.5] }),
+    printedUnfold(makeModel('442'), { inverse: [0.5,0,0,-0.5] }),
+    printedUnfold(makeModel('333'), { inverse: [0.5,0,0,-0.5] }),
+    printedUnfold(makeModel('2222'), { inverse: [0.5,0,0,-0.5] }),
+  ];
   const out = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) };
   const clip = (m, p) => [0,1,2,3].map(i => m[i]*p[0] + m[i+4]*p[1] + m[i+8]*p[2] + m[i+12]);
   const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -101,10 +113,10 @@ test('the path back to the saved disc stays an isometry, including a pure rotati
 });
 
 test('the final sheet keeps its scale and orientation on each screen, and returns to the saved camera', () => {
-  const h = makeModel('oo'), e = makeModel('**');
+  const h = makeModel('oo'), e = makeModel('**'), p = makeModel('632');
   h.st.view = mul(rot(0.75), tx(1.3));
   const cell = { inverse: [0.5,0,0,-0.5] };
-  const shapes = [printedUnfold(h), printedUnfold(e, cell)];
+  const shapes = [printedUnfold(h), printedUnfold(e, cell), printedUnfold(p, cell)];
   for (const shape of shapes) for (const device of pick('pages')) {
     const { width, height } = device.viewport;
     const zoom = 1.25, cellScale = 0.8;
@@ -115,5 +127,65 @@ test('the final sheet keeps its scale and orientation on each screen, and return
     if (f.disc) assert.ok(matDiff(f.read,I3) < 1e-8);
     // CSS y points down. The inverse basis also reverses y, so both axes grow here.
     else assert.deepEqual(apply(f.read,[0.5,0.25,1]),[0.75,0.625,1]);
+  }
+});
+
+test('all four flat Euclidean pillows wrap the pattern from closed ball to tiled plane', () => {
+  const signedVol = (pos, tri) => {
+    let v = 0;
+    for (let i = 0; i < tri.length; i += 3) {
+      const a = tri[i]*3, b = tri[i+1]*3, c = tri[i+2]*3;
+      v += pos[a]*(pos[b+1]*pos[c+2] - pos[b+2]*pos[c+1])
+        - pos[a+1]*(pos[b]*pos[c+2] - pos[b+2]*pos[c])
+        + pos[a+2]*(pos[b]*pos[c+1] - pos[b+1]*pos[c]);
+    }
+    return v / 6;
+  };
+  const signedAreaXY = (xy, tri, stride = 2) => {
+    let a = 0;
+    for (let i = 0; i < tri.length; i += 3) {
+      const i0 = tri[i]*stride, i1 = tri[i+1]*stride, i2 = tri[i+2]*stride;
+      a += (xy[i1]-xy[i0])*(xy[i2+1]-xy[i0+1]) - (xy[i1+1]-xy[i0+1])*(xy[i2]-xy[i0]);
+    }
+    return a / 2;
+  };
+  const apply2 = (M, x, y) => [M[0]*x + M[1]*y + M[2], M[3]*x + M[4]*y + M[5]];
+  for (const hash of ['#k=632&v=0_0_-2.5936195', '#k=442', '#k=333', '#k=2222', '#k=2222&e=01.23_3.4_0.4_0']) {
+    const m = decode(hash);
+    assert.equal(printedShape(m), 'pillow', hash);
+    const shape = printedUnfold(m, { inverse: [0.5,0,0,-0.5] });
+    const m1 = shape.mesh.at(1);
+    assert.ok(m1.tri instanceof Uint16Array, hash + ' mesh.tri must be Uint16Array for UNSIGNED_SHORT');
+    assert.ok(shape.flat.tri instanceof Uint16Array, hash + ' flat.tri must be Uint16Array for UNSIGNED_SHORT');
+    assert.ok(signedVol(m1.pos, m1.tri) > 0.5, hash + ' outward ball volume');
+    const m0 = shape.mesh.at(0);
+    assert.ok(signedAreaXY(m0.pos, m0.tri, 3) > 0.2, hash + ' CCW flat sheet');
+    assert.ok(signedAreaXY(shape.flat.uv, shape.flat.tri, 2) > 0, hash + ' CCW flat tile');
+    const cam0 = shape.camera(0);
+    for (let i = 0; i < m0.uv.length / 2; i++) {
+      const [qx, qy] = apply2(cam0, m0.uv[2*i], m0.uv[2*i+1]);
+      assert.ok(Math.hypot(qx - m0.pos[3*i], qy - m0.pos[3*i+1]) < 1e-5, hash + ' flat alignment');
+      assert.ok(Math.abs(m0.pos[3*i+2]) < 1e-6, hash + ' flat z=0');
+    }
+    // Check continuity across MORPH_T = 0.68
+    const a = new Float32Array(shape.mesh.at(0.68).pos);
+    const b = shape.mesh.at(0.67999).pos;
+    for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-3, hash + ' morph continuity');
+    // Check saved Pattern camera at tile=1
+    assert.deepEqual(shape.camera(1), m.st.view);
+    // Check tile=0.8 coverage of [-2.2, 2.2]^2
+    const cam8 = shape.camera(0.8);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let c = 0; c < shape.copies.count; c++) {
+      const g = shape.copies.at(c, 0.8);
+      assert.ok(g, hash + ' landed copy ' + c);
+      for (let i = 0; i < shape.flat.uv.length; i += 2) {
+        const [px, py] = apply2(g, shape.flat.uv[i], shape.flat.uv[i+1]);
+        const [sx, sy] = apply2(cam8, px, py);
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx);
+        y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+    }
+    assert.ok(x0 <= -2.2 && x1 >= 2.2 && y0 <= -2.2 && y1 >= 2.2, `${hash} tile=0.8 bounds [${x0},${x1}]x[${y0},${y1}]`);
   }
 });

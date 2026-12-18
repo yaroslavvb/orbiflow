@@ -4,6 +4,7 @@
 import { printedUnfold } from './printed-unfold.js';
 import { printedShape } from './printed-shapes.js';
 import { modelOfEuclid } from './euclidean.js';
+import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 
 export function torusCell(model, print) {
@@ -12,7 +13,8 @@ export function torusCell(model, print) {
 }
 
 function periodCell(model, print) {
-  const [a, b] = planeSublatticeVectors(model, modelOfEuclid(model.st), print);
+  const fm = model.euclid ? modelOfEuclid(model.st) : modelOf(model.st);
+  const [a, b] = planeSublatticeVectors(model, fm, print);
   if (!a || !b) return null;
   const V = model.st.view;
   // CSS y points down. Translation of the camera changes only the phase
@@ -22,14 +24,16 @@ function periodCell(model, print) {
   const span = Math.max(Math.abs(ax) + Math.abs(bx), Math.abs(ay) + Math.abs(by));
   const det = ax*by - ay*bx;
   if (!(Math.abs(det) > 1e-9 && Number.isFinite(span))) return null;
+  const k = model.euclid ? model.st.key : '2222';
+  const key = `${k}|${print}|${a[0]},${a[1]}|${b[0]},${b[1]}|${V[0]},${V[1]},${V[2]},${V[3]},${V[4]},${V[5]}|${model.st.len ?? ''}|${model.st.tw ?? ''}`;
   // Inverse basis, for un-shearing the flat parallelogram into a UV tile.
-  return { basis: [ax, ay, bx, by], inverse: [by/det, -ay/det, -bx/det, ax/det], span };
+  return { basis: [ax, ay, bx, by], inverse: [by/det, -ay/det, -bx/det, ax/det], span, key };
 }
 
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No readPixels, style/label overlays, extra solver step or page screenshot.
-export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark }) {
+export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark, onCellChange }) {
   let tile, ctx, shape = null, cell = null, journey = null, zoom = 1;
   function updateRoll() {
     const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale };
@@ -57,6 +61,14 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
   }
   function paint() {
     if (!cell || getPrint().torusMode !== 'paint') return;
+    if (!cell.disc) {
+      const next = periodCell(getModel(), getPrint().kind);
+      if (next && next.key !== cell.key) {
+        reset(getPrint().torusMode, zoom);
+        onCellChange?.();
+        return;
+      }
+    }
     // The fluid display pass has already made the complete tile. Upload
     // before WebGL discards it, with no intermediate Canvas2D resampling.
     if (fluidCell()) {

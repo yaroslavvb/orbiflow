@@ -12,7 +12,7 @@ const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
 const band = qmul([0, Math.sin(1.15), 0, Math.cos(1.15)], home);
 
 function printAxes(f, q) {
-  const start = f.disc ? home : band;
+  const start = f.start ?? (f.disc ? home : band);
   return axesOf(qmul(qpow(qmul(q, qconj(start)), f.align), start));
 }
 
@@ -42,7 +42,7 @@ export function printedHullCamera(f, c, out) {
 // At t=1 the vertex shader's axes are constant and its flat mix is zero.
 export function emitPrintedHull(G, shape) {
   const { pos, norm, tri } = shape.mesh.at(1);
-  const { r, u, e } = axesOf(shape.id === 'double' ? home : band);
+  const { r, u, e } = axesOf(shape.start ?? (shape.id === 'double' ? home : band));
   const p = [0, 0, 0], n = [0, 0, 0], unused = [0, 0, 0, 0];
   const base = G.pn();
   G.room(pos.length / 3, tri.length);

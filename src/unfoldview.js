@@ -568,7 +568,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     open(key, { at = null, from = null } = {}) {
       const asked = performance.now();
       const chart = hypChartOf();
-      const drawing = ({ o: 'torus', 'h:oo': 'double', '**': 'cylinder' })[key];
+      const drawing = ({ o: 'torus', 'h:oo': 'double', '**': 'cylinder', '632': 'pillow', '442': 'pillow', '333': 'pillow', '2222': 'pillow' })[key];
       const printed = drawing && !!host.torus?.();
       const next = printed ? { printed, drawing, group: { shape: drawing === 'double' ? 'double torus' : drawing, fold: drawing },
         duration: key === 'h:oo' ? 8 : 6, cones: [], edges: [] }
@@ -669,7 +669,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     setChart(nextChart) {
       if (!open || !scene) return false;
       const chart = nextChart === 'klein' ? 'klein' : 'disc';
-      const drawing = ({ o: 'torus', 'h:oo': 'double', '**': 'cylinder' })[id];
+      const drawing = ({ o: 'torus', 'h:oo': 'double', '**': 'cylinder', '632': 'pillow', '442': 'pillow', '333': 'pillow', '2222': 'pillow' })[id];
       const wantPrinted = !!(drawing && host.torus?.());
       if (wantPrinted !== !!scene.printed) return api.open(id, { at: timeline.get(), from: back });
       if (!isHypChartScene(scene)) return false;
