@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCROLLS, fillPoly, fillRungs, fillShare, clockBody, clockEdge, clockRimRing, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED } from '../src/clocks.js';
+import { SCROLLS, fillPoly, fillRungs, fillShare, fillSweep, sweepRungs, emptyRgbOf, clockMixRgb, clockBody, clockEdge, clockRimRing, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED } from '../src/clocks.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
 
 const paint = (phase, ink = [0.2, 0.4, 0.6]) => ({
@@ -384,4 +384,40 @@ test('rimRing emits concentric merged rim strips once in empty stage up to Rpx +
   near(minR, ring.rStart, 0.05);
   near(maxR, 151.0, 0.05);
   assert.ok(hasOpaqueOuter && hasZeroInner, 'rimRing transitions from alpha 0 at rStart to alpha 255 at Rpx + rimPad');
+});
+
+test('cls[v].sweep emits linear-light slices + solids across partial, crossing, and multi-run scrolls in dark and light themes (n-1217-114632)', () => {
+  const mesh = createClockMesh();
+  const m = SCROLLS[1];
+  const pts = Float32Array.from(m.poly.flatMap(([x, y]) => [400 + CLOCK_EDGED * x, 400 - CLOCK_EDGED * y]));
+  const ink = [0.8, 0.2, 0.4];
+  const packRgb = (rgb) => (((Math.round(255 * rgb[0]) << 24) | (Math.round(255 * rgb[1]) << 16) | (Math.round(255 * rgb[2]) << 8) | 0xff) >>> 0);
+  const fillRgba = packRgb(ink);
+
+  for (const [dark, rimBg] of [[true, [19, 19, 23]], [false, [255, 255, 255]]]) {
+    const emptyRgb = emptyRgbOf(rimBg, dark);
+    for (const [ph, dPhi, soft] of [[0.25, 0.03, 0], [0.51, 0.04, 0.5], [0.75, 0.03, 0.4], [0.02, 0.05, 0]]) {
+      const sw = fillSweep(ph, dPhi, soft, 8);
+      const cls = [{
+        ink,
+        part: sw.part,
+        span: SCROLLS.map((mm) => fillRungs(ph, mm)),
+        sweep: SCROLLS.map((mm) => sweepRungs(sw, mm)),
+      }];
+      const scene = layout([{ lod: 1, px: CLOCK_EDGED, pts }]);
+      const tris = triangles(vertices(mesh.build(scene, cls, dark, -1, { skipCoveredEmpty: true, rimBg })));
+      const emptyHex = dark ? 0xffffff1a : 0x141e2d17;
+      const lineHex = dark ? 0xffffff6b : 0x141e2d80;
+      assert.ok(tris.some((t) => t.rgba === emptyHex), `partial sweep keeps empty band (${dark}, ph=${ph})`);
+      assert.ok(tris.some((t) => t.rgba === lineHex), `outline emitted (${dark}, ph=${ph})`);
+      if (sw.solids.length > 0) assert.ok(tris.some((t) => t.rgba === fillRgba), `solid triangles emitted (${dark}, ph=${ph})`);
+      const expectedSliceRgbas = new Set(sw.slices.map((sl) => packRgb(clockMixRgb(emptyRgb, ink, sl.a))));
+      const emittedSliceTris = tris.filter((t) => expectedSliceRgbas.has(t.rgba));
+      assert.ok(emittedSliceTris.length > 0, `linear-light slice triangles emitted (${dark}, ph=${ph})`);
+
+      // Multi-run item (e.g. Peirce/stereo branch) also builds sweep slices cleanly
+      const runTris = triangles(vertices(mesh.build(layout([{ lod: 1, px: CLOCK_EDGED, pts, runs: [0, 12, 16, m.rl.length - 1] }]), cls, dark, -1, { rimBg })));
+      assert.ok(runTris.some((t) => expectedSliceRgbas.has(t.rgba)), `multi-run emits sweep slices (${dark}, ph=${ph})`);
+    }
+  }
 });

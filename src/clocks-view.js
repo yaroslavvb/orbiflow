@@ -29,7 +29,7 @@ import { projectInto } from './chart.js';
 import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
 import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
-import { buildClocks, clockCopies, walkPlaces, clockPhase, clockColour, fillRungs, fillShare, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge, clockRimRing, clockRimColor } from './clocks.js';
+import { buildClocks, clockCopies, walkPlaces, clockPhase, clockColour, fillRungs, fillShare, fillSweep, sweepRungs, emptyRgbOf, clockMixRgb, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge, clockRimRing, clockRimColor } from './clocks.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { isRingOrder } from './marks.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
@@ -540,9 +540,38 @@ export function createClocksView(deps) {
   // every frame however long the frame's work took: his note of Fri 11 Dec 2026, 11:48, "visible jerkiness")
   const clock = () => (typeof document !== 'undefined' && document.timeline && typeof document.timeline.currentTime === 'number' ? document.timeline.currentTime : now());
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
+  let animPrevMs = -Infinity, animCurrMs = -Infinity, cachedExpo = null, syncMotionOpen = 0, syncMotionMs = -Infinity;
+  const resetAnimClock = () => { animPrevMs = animCurrMs = -Infinity; cachedExpo = null; };
   function holdAt(t) {
-    if (t != null) held = Number(t) || 0;
-    else if (held !== null) { t0 = clock() - held * 1000; held = null; }
+    if (t != null) { held = Number(t) || 0; resetAnimClock(); }
+    else if (held !== null) { t0 = clock() - held * 1000; held = null; resetAnimClock(); }
+  }
+  function clocksExposure(W, H, maxPx) {
+    if (rehearsing || still || held !== null) {
+      if (!rehearsing) resetAnimClock();
+      return { open: 0, dPhi: 0, soft: 0, nSlices: 0 };
+    }
+    const shutter = deps.shutterFrames ? deps.shutterFrames() : 2;
+    if (!(shutter > 0)) { resetAnimClock(); return { open: 0, dPhi: 0, soft: 0, nSlices: 0 }; }
+    const frameMs = clock();
+    if (cachedExpo && cachedExpo.ms === frameMs && cachedExpo.maxPx === maxPx && cachedExpo.shutter === shutter) {
+      return cachedExpo;
+    }
+    if (frameMs !== animCurrMs) {
+      animPrevMs = (frameMs > animCurrMs && frameMs - animCurrMs <= 200) ? animCurrMs : -Infinity;
+      animCurrMs = frameMs;
+    }
+    const stepSec = (animPrevMs > -Infinity && animCurrMs > animPrevMs) ? (animCurrMs - animPrevMs) / 1000 : 0;
+    const open = (syncMotionMs === frameMs && syncMotionOpen > 0)
+      ? syncMotionOpen
+      : (stepSec > 0 ? (shutter >= 1 ? stepSec : Math.min(stepSec, shutter / 60)) : 0);
+    const dPhi = set && set.period > 0 ? open / set.period : 0;
+    const maxFrontPx = 2 * dPhi * SCROLLS[1].total * maxPx;
+    const prevFrontPx = cachedExpo && frameMs - cachedExpo.ms <= 200 ? cachedExpo.maxFrontPx : 0;
+    const soft = maxFrontPx > 0 ? softEnd(maxFrontPx, shutter, prevFrontPx, Math.min(W, H)) : 0;
+    const sweepPx = maxFrontPx * (1 + soft);
+    const nSlices = sweepPx >= 0.25 ? Math.max(4, Math.min(24, Math.ceil(sweepPx / 0.75))) : 0;
+    return (cachedExpo = { ms: frameMs, open, dPhi, soft, nSlices, maxFrontPx, maxPx, shutter });
   }
 
   /** The picture's frame against the piece's: { toPicM (a point of the piece's frame to the picture), toPieceM }. */
@@ -595,7 +624,7 @@ export function createClocksView(deps) {
     const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
     if (!set || setFor !== base || set.tc !== (tc || set.tc) || (!!tc) !== set.on) {
       const flat = base.kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, stripHalf: base.stripHalf || 0, scrollAngle: base.scrollAngle } : null;
-      set = buildClocks(grp, tc, flat, !!(base.rosette || base.hasFunnel)); setFor = base; copiesPose = null; laidPose = null;
+      set = buildClocks(grp, tc, flat, !!(base.rosette || base.hasFunnel)); setFor = base; copiesPose = null; laidPose = null; resetAnimClock();
     }
     if (!set) { last.problem = 'no room'; return null; }
     const F = frames(m, base, tc);
@@ -879,7 +908,7 @@ export function createClocksView(deps) {
         dots: Array.from({ length: N0 }, () => []), drawn: 0, dotted: 0, fitted: 0, parts: 0,
         rimRing: at.closed && C.rim && set.cover > 0 ? clockRimRing(C.rim, set.r, leastPx, dotFull, W, H) : null,
         rimCover: set.cover || 0,
-        frames: 0, stamp: ++stamps, leastPx,
+        frames: 0, stamp: ++stamps, leastPx, maxPx: 0,
       };
       const f = fScratch, o4 = o4Scratch, q3 = q3Scratch, zb = zbScratch, canon = canonPaths(), co = coScratch;
       const uhpDownL = C.uhp ? 1 - Math.exp(-set.r) : 0, uhpUpL = C.uhp ? Math.exp(set.r) - 1 : 0, uhpXL = C.uhp ? Math.sinh(set.r) : 0;
@@ -956,6 +985,7 @@ export function createClocksView(deps) {
           }
           copies.push(a, (o4[0] - sx) / px, sx, b, (o4[1] - sy) / px, sy);
           if (audit) figures.add(ci, sx, sy, px);
+          if (px > laid.maxPx) laid.maxPx = px;
           laid.drawn++; laid.fitted++;
           continue;
         }
@@ -996,6 +1026,7 @@ export function createClocksView(deps) {
                 const path = laidIn(px).both;
                 if (path) path.addPath(canon[lod], sl.mat);
                 laid.slid[c.vi].push(sl);
+                if (px > laid.maxPx) laid.maxPx = px;
                 laid.drawn++; laid.fitted++;
                 continue;
               }
@@ -1029,6 +1060,7 @@ export function createClocksView(deps) {
           if (!it) it = { lod: 0, px: 0, pts: null, runs: null, flat: false };
           it.lod = lod; it.px = px; it.pts = pts; it.runs = runs0; it.flat = flat;
           targetList.push(it);
+          if (px > laid.maxPx) laid.maxPx = px;
           laid.drawn++;
           continue;
         }
@@ -1155,6 +1187,7 @@ export function createClocksView(deps) {
             const runs = layPieces(laidIn(px), M, pts, null, far, LL.near);
             if (!runs.length) continue;
             itemsOf(c.vi, px).push({ lod, px, pts, runs });
+            if (px > laid.maxPx) laid.maxPx = px;
             laid.drawn++;
           }
           if (cellsOn.length) {
@@ -1205,12 +1238,14 @@ export function createClocksView(deps) {
             L.edge.addPath(path);
           }
           itemsOf(c.vi, px).push(it);
+          if (px > laid.maxPx) laid.maxPx = px;
           laid.drawn++;
           continue;
         }
         const runs = layPieces(laidIn(px), M, pts, back, chart === 'lambert' ? 0.65 * limb.R : Math.max(4 * rim, 2 * px));
         if (!runs.length) continue;
         itemsOf(c.vi, px).push({ lod, px, pts, runs });
+        if (px > laid.maxPx) laid.maxPx = px;
         laid.drawn++;
       }
       if (audit) {
@@ -1328,19 +1363,30 @@ export function createClocksView(deps) {
    * places on each ladder it is full. Halfway through its period a band is full, and every scroll of the still print
    * stands there, whatever offset in time its copy has.
    */
-  function kindsAt(t, spans = false) {
+  function kindsAt(t, spans = false, expo = null) {
     const cls = [], phases = [], inks = [];
+    const useSweep = !!(expo && expo.dPhi > 1e-6 && expo.nSlices > 0);
     for (let v = 0; v < set.N; v++) {
       // Several group elements can have the same offset or show the same colour.
       // Only the offset moves the fill front. Keep the class order for painting.
       const offset = still || !set.m ? 0 : set.vals[v].t, colour = clockColour(set, v);
       if (!phases[offset]) {
         const ph = still ? 0.5 : clockPhase(set, v, t);
-        phases[offset] = { ph, part: fillShare(ph), span: spans ? SCROLLS.map((M) => fillRungs(ph, M)) : null };
+        if (useSweep) {
+          const sw = fillSweep(ph, expo.dPhi, expo.soft, expo.nSlices);
+          phases[offset] = {
+            ph,
+            part: sw.part,
+            span: spans ? SCROLLS.map((M) => fillRungs(ph, M)) : null,
+            sweep: spans ? SCROLLS.map((M) => sweepRungs(sw, M)) : null,
+          };
+        } else {
+          phases[offset] = { ph, part: fillShare(ph), span: spans ? SCROLLS.map((M) => fillRungs(ph, M)) : null, sweep: null };
+        }
       }
-      const { ph, part, span } = phases[offset];
+      const { ph, part, span, sweep } = phases[offset];
       const ink = inks[colour] ??= clockInk(set.n, colour);
-      cls.push({ ph, ink, part, colour, span });
+      cls.push({ ph, ink, part, colour, span, sweep });
     }
     return cls;
   }
@@ -1349,7 +1395,9 @@ export function createClocksView(deps) {
   function paint(g, pr, layers, target = null) {
     const { W, H, dark, kind } = pr, tLay = now();
     // -- what each kind of copy shows now: its colour, and between which two places on its ladder it is full
-    const t = still ? CLOCK_PERIOD / 2 : time(), N = set.N, cls = kindsAt(t, true);
+    const t = still ? CLOCK_PERIOD / 2 : time(), N = set.N;
+    const expo = clocksExposure(W, H, laid.maxPx || 0);
+    const cls = kindsAt(t, true, expo);
     if (target) {
       const { gl, dst, w, h, flip, bg } = target;
       if (!drawClockMesh(gl, dst, w, h, flip, pr, laid, cls, bg)) return false;
@@ -1410,39 +1458,133 @@ export function createClocksView(deps) {
       if (rgb) paintRimRing2D(g, laid.rimRing, rgb);
     }
     if (kept) g.drawImage(under, 0, 0, W, H); else empties(g);
+    const emptyRgb = emptyRgbOf(groundRgb(dark), dark);
+    const frontFactor = 2 * expo.dPhi * (1 + expo.soft) * SCROLLS[1].total;
+    const flatSweep = frontFactor * FLAT_PX >= 0.35;
     for (let v = 0; v < N; v++) {
       const k = cls[v], dotsV = laid.dots[v], flats = laid.flats[v] || [], slid = laid.slid[v] || [];
       if ((flats.length || slid.length) && typeof Path2D === 'function') {
-        // The small scrolls of this kind, drawn with straight sides. Their fronts move a fraction of a pixel a
-        // frame (the largest of them is FLAT_PX in reach, some fifty pixels of band, which the colour runs along in
-        // three seconds), so their full parts are worked out once for each hundred-and-twentieth of the period
-        // and filled from one kept path until the next: while the picture stands, one frame in three.
-        // (one path for the scrolls that are all there, the last, and one for each step of size below them)
-        const stepKey = Math.floor(120 * k.ph);
-        let kp = laid.flatKept[v];
-        if (!kp || kp.step !== stepKey) {
+        if (k.sweep && flatSweep) {
+          const sw0 = k.sweep[0];
+          for (let si = 0; si < sw0.slices.length; si++) {
+            const paths = [], into = (px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
+            for (const it of flats) {
+              const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
+              if (!sl) continue;
+              const pad = it.px >= CLOCK_WHOLE ? 0.35 * (sl.r1 - sl.r0) : 0;
+              const lo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
+              const hi = sl.dir > 0 ? Math.min(M.rl.length - 1, sl.r1 + pad) : sl.r1;
+              if (hi > lo + 1e-9) band(into(it.px), it, M, lo, hi, 0, M.rl.length - 1);
+            }
+            if (slid.length) {
+              const own = SCROLLS.map((M, lod) => {
+                const sl = k.sweep[lod].slices[si];
+                if (!sl || !(sl.r1 > sl.r0 + 1e-9)) return null;
+                const q = new Path2D();
+                band(q, { pts: canonPoints()[lod], flat: true }, M, sl.r0, sl.r1, 0, M.rl.length - 1);
+                return q;
+              });
+              for (const it of slid) if (own[it.lod]) into(it.px).addPath(own[it.lod], it.mat);
+            }
+            const mix = clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a);
+            for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(mix, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(paths[b]); }
+          }
           const paths = [], into = (px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
           for (const it of flats) {
-            const span = k.span[it.lod];
-            if (span && span[1] > span[0] + 1e-9) band(into(it.px), it, SCROLLS[it.lod], span[0], span[1], 0, SCROLLS[it.lod].rl.length - 1);
+            const M = SCROLLS[it.lod];
+            for (const [lo, hi] of k.sweep[it.lod].solids) if (hi > lo + 1e-9) band(into(it.px), it, M, lo, hi, 0, M.rl.length - 1);
           }
           if (slid.length) {
-            // (the full part of the scroll's own outline, once for each fineness, then stretched and slid to every such scroll)
-            const own = SCROLLS.map((M, lod) => { const span = k.span[lod]; if (!span || !(span[1] > span[0] + 1e-9)) return null; const q = new Path2D(); band(q, { pts: canonPoints()[lod], flat: true }, M, span[0], span[1], 0, M.rl.length - 1); return q; });
+            const own = SCROLLS.map((M, lod) => {
+              const slds = k.sweep[lod].solids;
+              if (!slds.length) return null;
+              const q = new Path2D();
+              for (const [lo, hi] of slds) if (hi > lo + 1e-9) band(q, { pts: canonPoints()[lod], flat: true }, M, lo, hi, 0, M.rl.length - 1);
+              return q;
+            });
             for (const it of slid) if (own[it.lod]) into(it.px).addPath(own[it.lod], it.mat);
           }
-          kp = laid.flatKept[v] = { step: stepKey, paths };
+          for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(k.ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(paths[b]); }
+        } else {
+          // The small scrolls of this kind, drawn with straight sides. Their fronts move a fraction of a pixel a
+          // frame (the largest of them is FLAT_PX in reach, some fifty pixels of band, which the colour runs along in
+          // three seconds), so their full parts are worked out once for each hundred-and-twentieth of the period
+          // and filled from one kept path until the next: while the picture stands, one frame in three.
+          // (one path for the scrolls that are all there, the last, and one for each step of size below them)
+          const stepKey = Math.floor(120 * k.ph);
+          let kp = laid.flatKept[v];
+          if (!kp || kp.step !== stepKey) {
+            const paths = [], into = (px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
+            for (const it of flats) {
+              const span = k.span[it.lod];
+              if (span && span[1] > span[0] + 1e-9) band(into(it.px), it, SCROLLS[it.lod], span[0], span[1], 0, SCROLLS[it.lod].rl.length - 1);
+            }
+            if (slid.length) {
+              // (the full part of the scroll's own outline, once for each fineness, then stretched and slid to every such scroll)
+              const own = SCROLLS.map((M, lod) => { const span = k.span[lod]; if (!span || !(span[1] > span[0] + 1e-9)) return null; const q = new Path2D(); band(q, { pts: canonPoints()[lod], flat: true }, M, span[0], span[1], 0, M.rl.length - 1); return q; });
+              for (const it of slid) if (own[it.lod]) into(it.px).addPath(own[it.lod], it.mat);
+            }
+            kp = laid.flatKept[v] = { step: stepKey, paths };
+          }
+          for (let b = 0; b <= SIZES; b++) if (kp.paths[b]) { g.fillStyle = css(k.ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(kp.paths[b]); }
         }
-        for (let b = 0; b <= SIZES; b++) if (kp.paths[b]) { g.fillStyle = css(k.ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(kp.paths[b]); }
       }
       for (let b = -1; b < laid.faint[v].length; b++) {
-        const items = b < 0 ? laid.items[v] : laid.faint[v][b], ink = css(k.ink, b < 0 ? 1 : clockBody(sizePx(b)));
+        const bodyA = b < 0 ? 1 : clockBody(sizePx(b));
+        const items = b < 0 ? laid.items[v] : laid.faint[v][b], ink = css(k.ink, bodyA);
         if (!items || !items.length) continue;
+        const sw0 = k.sweep ? k.sweep[0] : null;
+        if (sw0 && sw0.slices.length) {
+          for (let si = 0; si < sw0.slices.length; si++) {
+            const sliceCol = css(clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a), bodyA);
+            let any = false, overSlice = null;
+            g.beginPath();
+            for (const it of items) {
+              const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
+              if (!sl) continue;
+              if (it.cells) {
+                const cs = it.cells;
+                for (let q = 0; q < cs.length; q += 12) {
+                  const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(sl.r0, s0), hi = Math.min(sl.r1, s1);
+                  if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
+                  const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
+                  const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
+                  g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
+                  g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
+                  any = true;
+                }
+                continue;
+              }
+              if (frontFactor * (it.px || 0) < 0.4) continue;
+              const pad = b < 0 ? 0.35 * (sl.r1 - sl.r0) : 0;
+              const sLo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
+              const sHi = sl.dir > 0 ? Math.min(M.rl.length - 1, sl.r1 + pad) : sl.r1;
+              for (let r = 0; r < it.runs.length; r += 2) {
+                const lo = Math.max(sLo, it.runs[r]), hi = Math.min(sHi, it.runs[r + 1]);
+                if (!(hi > lo + 1e-9)) continue;
+                if (it.pole !== undefined && it.pole > lo && it.pole < hi) { (overSlice || (overSlice = [])).push(it, M, lo, hi); continue; }
+                band(g, it, M, lo, hi, it.runs[r], it.runs[r + 1]);
+                any = true;
+              }
+            }
+            if (any) { g.fillStyle = sliceCol; g.fill(); }
+            for (let q = 0; overSlice && q < overSlice.length; q += 4) {
+              const it = overSlice[q], lim = it.limb;
+              g.beginPath();
+              band(g, it, overSlice[q + 1], overSlice[q + 2], overSlice[q + 3], 0, overSlice[q + 1].rl.length - 1);
+              g.moveTo(lim.cx + lim.R, lim.cy); g.arc(lim.cx, lim.cy, lim.R, 0, TAU);
+              g.fillStyle = sliceCol; g.fill('evenodd');
+            }
+          }
+        }
         let over0 = null, kept0 = null;
         g.beginPath();
         for (const it of items) {
           const span = k.span[it.lod], M = SCROLLS[it.lod], runs = it.runs;
-          if (!span) continue;
+          const sw = k.sweep ? k.sweep[it.lod] : null;
+          const useStaticSpan = !sw || (!it.cells && frontFactor * (it.px || 0) < 0.4);
+          const solids = useStaticSpan ? (span ? [span] : []) : sw.solids;
+          if (!solids.length) continue;
           if (it.cells) {
             // (cells round a branch point: of each, the part between the two fronts; a cell runs from the place
             // cs[q + 8] to the place cs[q + 9] along the band, its first two corners on the one side of it)
@@ -1450,7 +1592,8 @@ export function createClocksView(deps) {
             // The cells of the pieces that are full from end to end are the same from frame to frame until a front
             // comes to the next rung: they are kept as one path (it.kept) and filled from there; the cells of the
             // two pieces the fronts are in go into the frame's own path.
-            const fullLo = Math.ceil(span[0] - 1e-9), fullHi = Math.floor(span[1] + 1e-9);
+            const solid = solids[0];
+            const fullLo = Math.ceil(solid[0] - 1e-9), fullHi = Math.floor(solid[1] + 1e-9);
             if (fullHi > fullLo && typeof Path2D === 'function') {
               if (!it.kept || it.kept.lo !== fullLo || it.kept.hi !== fullHi) {
                 const path = new Path2D();
@@ -1463,24 +1606,28 @@ export function createClocksView(deps) {
               }
               (kept0 || (kept0 = [])).push(it.kept.path);
             }
-            for (let q = 0; q < cs.length; q += 12) {
-              const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(span[0], s0), hi = Math.min(span[1], s1);
-              if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-              if (fullHi > fullLo && s0 >= fullLo - 1e-6 && s1 <= fullHi + 1e-6) continue;       // (in the kept path)
-              const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
-              const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
-              g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
-              g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
+            for (const [rLo, rHi] of solids) {
+              for (let q = 0; q < cs.length; q += 12) {
+                const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
+                if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
+                if (fullHi > fullLo && s0 >= fullLo - 1e-6 && s1 <= fullHi + 1e-6) continue;       // (in the kept path)
+                const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
+                const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
+                g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
+                g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
+              }
             }
             continue;
           }
           // (of each stretch of the ladder that the chart shows, the part between the two fronts)
-          for (let r = 0; r < runs.length; r += 2) {
-            const lo = Math.max(span[0], runs[r]), hi = Math.min(span[1], runs[r + 1]);
-            if (!(hi > lo + 1e-9)) continue;
-            // (the full part lies over a globe's far point: it is drawn by itself, inside out)
-            if (it.pole !== undefined && it.pole > lo && it.pole < hi) { (over0 || (over0 = [])).push(it, M, lo, hi); continue; }
-            band(g, it, M, lo, hi, runs[r], runs[r + 1]);
+          for (const [rLo, rHi] of solids) {
+            for (let r = 0; r < runs.length; r += 2) {
+              const lo = Math.max(rLo, runs[r]), hi = Math.min(rHi, runs[r + 1]);
+              if (!(hi > lo + 1e-9)) continue;
+              // (the full part lies over a globe's far point: it is drawn by itself, inside out)
+              if (it.pole !== undefined && it.pole > lo && it.pole < hi) { (over0 || (over0 = [])).push(it, M, lo, hi); continue; }
+              band(g, it, M, lo, hi, runs[r], runs[r + 1]);
+            }
           }
         }
         g.fillStyle = ink;
@@ -1583,8 +1730,9 @@ export function createClocksView(deps) {
     const t1 = now(), dark = deps.dark ? !!deps.dark() : true, bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
     const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(t), tLay = now();
+    const expo = clocksExposure(size.W, size.H, 0);
     const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-    if (!ball.draw({ set, W: size.W, H: size.H, dpr, G: disc.euclidGeom(), V: at.F.toPicM, kinds: cls, still, dark, ground: bg, shutter: deps.shutterFrames ? deps.shutterFrames() : 0, at: t1, tier: deps.getTier ? deps.getTier() : 0 })) return false;
+    if (!ball.draw({ set, W: size.W, H: size.H, dpr, G: disc.euclidGeom(), V: at.F.toPicM, kinds: cls, still, dark, ground: bg, shutter: deps.shutterFrames ? deps.shutterFrames() : 0, open: expo.open, period: set.period, at: t1, tier: deps.getTier ? deps.getTier() : 0 })) return false;
     const b = ball.stats();
     lastCls = cls;
     last = {
@@ -1635,6 +1783,7 @@ export function createClocksView(deps) {
     // frame that came late has a longer way, none is longer than what was travelled, and a shutter set to less
     // than a frame is shorter than the step. One reading for every shutter: exposureSpan, chain-gl-geom.js)
     const open = exposureSpan(motion);
+    if (open > 0) { syncMotionOpen = open; syncMotionMs = clock(); }
     let mode = 2, travel = 0, axis = null, angle = 0, slide = null;
     if (chart === 'peirce') {
       // (the sphere itself turning in Peirce's square: no shutter here for that)
@@ -1785,6 +1934,7 @@ export function createClocksView(deps) {
     if (raf) { cancelTick(raf); raf = 0; }
     endIdleAnim();
     on = want;
+    resetAnimClock();
     if (figures) figures.reset();
     still = staticFill;
     canvas.hidden = !on;
@@ -1809,6 +1959,7 @@ export function createClocksView(deps) {
       if (!on) return;
       cancelWarm();
       syncedAt = clock();
+      if (o?.motion?.open > 0) { syncMotionOpen = exposureSpan(o.motion); syncMotionMs = syncedAt; }
       // A static print needs only the sharp-frame recovery after a shutter.
       if (still && !raf && (bakedNow || o?.motion)) raf = reqTick(tick);
       if (baked > 0 && bakedNow) { bakedNow = false; return; }              // (they are in the pane's own picture)

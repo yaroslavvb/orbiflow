@@ -24,6 +24,8 @@
 import { apply3, mul3, invIso } from './tc-group.js';
 import { TC_PERIOD } from './tc-store.js';
 import { scrollSpine } from './motifs.js';
+import { lightIn, lightOut } from './gl-math.js';
+import { exposureShare } from './exposure.js';
 
 export const CLOCK_PERIOD = TC_PERIOD;
 /**
@@ -276,6 +278,136 @@ export function fillSpan(ph) {
 }
 /** How much of the band is full at the part `ph` of the period: 0 at the turn of the period, 1 half way. */
 export const fillShare = (ph) => { const [a, b] = fillSpan(ph); return b - a; };
+
+/** Normalized sRGB [r, g, b] (0..1) of an empty scroll laid over the stage ground `bg` (0..255). */
+export function emptyRgbOf(bg, dark) {
+  const g = bg && bg.length >= 3 ? bg : (dark ? [19, 19, 23] : [255, 255, 255]);
+  const a = dark ? 0.10 : 0.09, tr = dark ? 1 : 20 / 255, tg = dark ? 1 : 30 / 255, tb = dark ? 1 : 45 / 255;
+  return [
+    (g[0] / 255) * (1 - a) + tr * a,
+    (g[1] / 255) * (1 - a) + tg * a,
+    (g[2] / 255) * (1 - a) + tb * a,
+  ];
+}
+
+/** Linear-light mix of `emptyRgb` and `ink` (both normalized 0..1 sRGB) at fullness fraction `a` in [0, 1]. */
+export function clockMixRgb(emptyRgb, ink, a) {
+  if (!(a > 0)) return emptyRgb;
+  if (a >= 1) return ink;
+  const w = 1 - a;
+  return [
+    Math.max(0, Math.min(1, lightOut(w * lightIn(emptyRgb[0]) + a * lightIn(ink[0])))),
+    Math.max(0, Math.min(1, lightOut(w * lightIn(emptyRgb[1]) + a * lightIn(ink[1])))),
+    Math.max(0, Math.min(1, lightOut(w * lightIn(emptyRgb[2]) + a * lightIn(ink[2])))),
+  ];
+}
+
+/**
+ * Time-averaged fullness profile along [0, 1] of the scroll band over a trailing shutter exposure
+ * [t - (1 + soft) * open, t], where `ph` is frac(t / period - offset) and `dPhi` = open / period.
+ * Returns `{ solids: [[s0, s1], ...], slices: [{ s0, s1, a, dir }], part }`.
+ */
+export function fillSweep(ph, dPhi, soft = 0, nSlices = 12) {
+  const sf = soft > 0 ? Math.min(1, soft) : 0;
+  const U = 1 + sf;
+  const spanPhi = dPhi > 0 ? U * dPhi : 0;
+  if (!(spanPhi > 1e-6)) {
+    const [a, b] = fillSpan(ph);
+    return { solids: b - a > 1e-6 ? [[a, b]] : [], slices: [], part: b - a };
+  }
+  const phiTop = frac(ph);
+  const clampedSpan = Math.min(spanPhi, 1);
+  const phiBot = phiTop - clampedSpan;
+  const effDPhi = clampedSpan / U;
+  const pieces = [];
+  for (let h = Math.ceil(phiTop * 2) - 1; 0.5 * (h + 1) > phiBot + 1e-12; h--) {
+    const hi = Math.min(phiTop, 0.5 * (h + 1));
+    const lo = Math.max(phiBot, 0.5 * h);
+    if (!(hi > lo + 1e-12)) continue;
+    const uA = (phiTop - hi) / effDPhi;
+    const uB = (phiTop - lo) / effDPhi;
+    const isFill = ((h % 2) + 2) % 2 === 0;
+    const fLo = Math.max(0, Math.min(1, 2 * (lo - 0.5 * h)));
+    const fHi = Math.max(0, Math.min(1, 2 * (hi - 0.5 * h)));
+    const w = exposureShare(uB, sf) - exposureShare(uA, sf);
+    pieces.push({ uA, uB, isFill, fLo, fHi, w });
+  }
+  const alphaAt = (s) => {
+    let sum = 0;
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (p.isFill) {
+        if (s <= p.fLo) sum += p.w;
+        else if (s < p.fHi) {
+          const u = p.uA + ((p.fHi - s) / (p.fHi - p.fLo)) * (p.uB - p.uA);
+          sum += exposureShare(u, sf) - exposureShare(p.uA, sf);
+        }
+      } else {
+        if (s >= p.fHi) sum += p.w;
+        else if (s > p.fLo) {
+          const u = p.uA + ((p.fHi - s) / (p.fHi - p.fLo)) * (p.uB - p.uA);
+          sum += exposureShare(p.uB, sf) - exposureShare(u, sf);
+        }
+      }
+    }
+    return Math.max(0, Math.min(1, sum));
+  };
+  const rawPts = [0, 1];
+  for (let i = 0; i < pieces.length; i++) rawPts.push(pieces[i].fLo, pieces[i].fHi);
+  rawPts.sort((x, y) => x - y);
+  const pts = [rawPts[0]];
+  for (let i = 1; i < rawPts.length; i++) if (rawPts[i] - pts[pts.length - 1] > 1e-7) pts.push(rawPts[i]);
+
+  const solids = [], ramps = [];
+  let maxRampSpan = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], d = b - a;
+    if (!(d > 1e-6)) continue;
+    const a0 = alphaAt(a + 1e-6 * d), aM = alphaAt(0.5 * (a + b)), a1 = alphaAt(b - 1e-6 * d);
+    if (a0 <= 1e-6 && aM <= 1e-6 && a1 <= 1e-6) continue;
+    if (a0 >= 1 - 1e-6 && aM >= 1 - 1e-6 && a1 >= 1 - 1e-6) {
+      if (solids.length && Math.abs(solids[solids.length - 1][1] - a) <= 1e-6) solids[solids.length - 1][1] = b;
+      else solids.push([a, b]);
+    } else {
+      ramps.push([a, b]);
+      if (d > maxRampSpan) maxRampSpan = d;
+    }
+  }
+  const slices = [];
+  for (let r = 0; r < ramps.length; r++) {
+    const [a, b] = ramps[r], d = b - a;
+    const k = Math.max(1, Math.min(nSlices, Math.ceil((nSlices * d) / Math.max(1e-6, maxRampSpan))));
+    for (let i = 0; i < k; i++) {
+      const s0 = a + (i / k) * d, s1 = a + ((i + 1) / k) * d;
+      const v0 = alphaAt(s0 + 1e-6 * (s1 - s0)), v1 = alphaAt(s1 - 1e-6 * (s1 - s0));
+      const av = alphaAt(0.5 * (s0 + s1));
+      if (av > 1e-4) slices.push({ s0, s1, a: av, dir: v1 > v0 + 1e-6 ? 1 : v0 > v1 + 1e-6 ? -1 : 0 });
+    }
+  }
+  slices.sort((x, y) => x.a - y.a);
+  let part = 0;
+  const Q = 16;
+  let prevShare = 0;
+  for (let i = 0; i < Q; i++) {
+    const uNext = ((i + 1) / Q) * U, sh = i + 1 < Q ? exposureShare(uNext, sf) : 1;
+    const uMid = ((i + 0.5) / Q) * U;
+    part += (sh - prevShare) * fillShare(phiTop - uMid * effDPhi);
+    prevShare = sh;
+  }
+  return { solids, slices, part };
+}
+
+/** Convert a normalized `fillSweep` result into ladder rung coordinates for scroll model `M`. */
+export function sweepRungs(sweep, M = SCROLL) {
+  const solids = sweep.solids.map(([a, b]) => [rungAt(M, a * M.total), rungAt(M, b * M.total)]);
+  const slices = sweep.slices.map(({ s0, s1, a, dir }) => ({
+    r0: rungAt(M, s0 * M.total),
+    r1: rungAt(M, s1 * M.total),
+    a,
+    dir,
+  }));
+  return { solid: solids.length === 1 ? solids[0] : null, solids, slices, part: sweep.part };
+}
 
 /** Where on the scroll's ladder the distance `level` along the band is: a rung's number, or a place between two. */
 function rungAt(M, level) {

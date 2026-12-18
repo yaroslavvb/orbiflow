@@ -1,7 +1,7 @@
 // Draw the same projected ladders as clocks-view straight into the shutter's
 // source. Uploading a whole 2D canvas forces WebKit to finish all its paths
 // synchronously. Here only positions and colours cross that boundary.
-import { SCROLLS, clockBody, clockEdge, clockRimColor } from './clocks.js';
+import { SCROLLS, clockBody, clockEdge, clockRimColor, emptyRgbOf, clockMixRgb } from './clocks.js';
 
 const contexts = new WeakMap();
 // A separate draw repays its submission cost in a dense rim. At 256 dots
@@ -724,6 +724,7 @@ export function createClockMesh() {
     // (the empty scroll's tint: laid over what is there, or, where the ground is given, that tint on the ground, whole)
     const emptyOf = (k) => (ground === undefined ? tint(emptyA * k) : k < 1 ? ((ground & 0xffffff) | (Math.round(255 * k) << 24)) >>> 0 : ground);
     const empty0 = emptyOf(1);
+    const emptyRgb = emptyRgbOf(opts?.rimBg || null, dark);
     globeMeta.length = 0;
     for (const stage of stages) {
       const doEmpty = stage !== 'rest', doRest = stage !== 'empty';
@@ -734,17 +735,26 @@ export function createClockMesh() {
       let gIdx = 0;
       for (let v = 0; v < cls.length; ++v) {
         if (phase >= 0 && phase !== v) continue;
-        const { part, span, ink } = cls[v];
+        const { part, span, ink, sweep } = cls[v];
         const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
         const fill0 = pack(r, g, b, 1);
+        const sliceMix = sweep ? sweep[0].slices.map((sl) => {
+          const mc = clockMixRgb(emptyRgb, ink, sl.a);
+          return [Math.round(255 * mc[0]), Math.round(255 * mc[1]), Math.round(255 * mc[2])];
+        }) : null;
         for (const list of [layout.items[v], layout.flats[v], layout.slid[v]]) for (const it of list) {
-          const M = SCROLLS[it.lod], range = span[it.lod], last = M.rl.length - 1;
+          const M = SCROLLS[it.lod], range = span[it.lod], sw = sweep ? sweep[it.lod] : null, last = M.rl.length - 1;
+          const solidRange = sw ? sw.solid : range;
+          const solids = sw ? sw.solids : (range ? [range] : []);
+          const slices = sw ? sw.slices : null;
+          const hasFill = solids.length > 0 || !!(slices && slices.length > 0);
           // (how much of the scroll there is at its size, and of its outline: clocks.js. A globe's outline is whole at any size)
           const body = it.px === undefined ? 1 : clockBody(it.px), drawn = it.px === undefined ? 1 : it.limb ? body : clockEdge(it.px);
           const empty = body < 1 ? emptyOf(body) : empty0, fill = body < 1 ? pack(r, g, b, body) : fill0;
           const line = drawn < 1 ? tint(lineA * drawn) : line0, half = 0.375 + 0.125 * drawn;
+          const sliceColor = (si) => { const mc = sliceMix[si]; return pack(mc[0], mc[1], mc[2], body); };
           // SC7: when opaque fill covers the full ladder [0, last], the empty band underneath is wholly occluded.
-          const needEmpty = doEmpty && !(skipCoveredEmpty && body === 1 && range && range[0] <= 0 && range[1] >= last);
+          const needEmpty = doEmpty && !(skipCoveredEmpty && body === 1 && solidRange && solidRange[0] <= 0 && solidRange[1] >= last);
           if (it.cells) {
             const cs = it.cells;
             if (needEmpty) {
@@ -754,17 +764,21 @@ export function createClockMesh() {
                 vertex(cs[q + 6], cs[q + 7], empty); vertex(cs[q + 4], cs[q + 5], empty);
               }
             }
-            if (doRest && range) {
-              for (let q = 0; q < cs.length; q += 12) {
-                const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(range[0], s0), hi = Math.min(range[1], s1);
-                if (!(s1 > s0) || !(hi > lo)) continue;
-                const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
-                const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
-                begin(ax + fa * (bx - ax), ay + fa * (by - ay), fill);
-                vertex(ax + fb * (bx - ax), ay + fb * (by - ay), fill);
-                vertex(dx + fa * (cx - dx), dy + fa * (cy - dy), fill);
-                vertex(dx + fb * (cx - dx), dy + fb * (cy - dy), fill);
-              }
+            if (doRest && hasFill) {
+              const emitCells = (rLo, rHi, col) => {
+                for (let q = 0; q < cs.length; q += 12) {
+                  const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
+                  if (!(s1 > s0) || !(hi > lo)) continue;
+                  const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
+                  const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
+                  begin(ax + fa * (bx - ax), ay + fa * (by - ay), col);
+                  vertex(ax + fb * (bx - ax), ay + fb * (by - ay), col);
+                  vertex(dx + fa * (cx - dx), dy + fa * (cy - dy), col);
+                  vertex(dx + fb * (cx - dx), dy + fb * (cy - dy), col);
+                }
+              };
+              if (slices) for (let si = 0; si < slices.length; si++) emitCells(slices[si].r0, slices[si].r1, sliceColor(si));
+              for (let sr = 0; sr < solids.length; sr++) emitCells(solids[sr][0], solids[sr][1], fill);
             }
             if (doRest && drawn > 0) {
               for (let q = 0; q < cs.length; q += 12) {
@@ -779,11 +793,14 @@ export function createClockMesh() {
             const cols = it.cols || (it.px > 160 ? 6 : it.px > 96 ? 4 : it.px > 24 ? 2 : 1);
             const idx = gIdx++;
             let grid = globeMeta[idx];
-            if (!grid && (needEmpty || (doRest && range))) {
+            if (!grid && (needEmpty || (doRest && hasFill))) {
               grid = globeMeta[idx] = buildSphereGrid(idx, it.pts3, M, cols);
             }
             if (needEmpty) band3D(grid, it.pts3, M, 0, last, empty, it.limb, cols);
-            if (doRest && range) band3D(grid, it.pts3, M, range[0], range[1], fill, it.limb, cols);
+            if (doRest && hasFill) {
+              if (slices) for (let si = 0; si < slices.length; si++) band3D(grid, it.pts3, M, slices[si].r0, slices[si].r1, sliceColor(si), it.limb, cols);
+              for (let sr = 0; sr < solids.length; sr++) band3D(grid, it.pts3, M, solids[sr][0], solids[sr][1], fill, it.limb, cols);
+            }
             if (doRest && drawn > 0) edge3D(it.pts3, M.n, half, line, it.limb, it.px || 0);
             continue;
           }
@@ -798,21 +815,30 @@ export function createClockMesh() {
           const runs = it.runs, smooth = !it.flat && (it.px || 0) >= SMOOTH_MIN_PX;
           if (runs && (runs.length !== 2 || runs[0] !== 0 || runs[1] !== last)) {
             if (needEmpty) for (let r0 = 0; r0 < runs.length; r0 += 2) band(pts, M.n, M.tip, runs[r0], runs[r0 + 1], empty, it.back, smooth, viewW, viewH, runs[r0], runs[r0 + 1]);
-            if (doRest && range) for (let r0 = 0; r0 < runs.length; r0 += 2) {
-              const lo = Math.max(range[0], runs[r0]), hi = Math.min(range[1], runs[r0 + 1]);
-              if (hi > lo) band(pts, M.n, M.tip, lo, hi, fill, it.back, smooth, viewW, viewH, runs[r0], runs[r0 + 1]);
+            if (doRest && hasFill) {
+              const emitRuns = (rLo, rHi, col) => {
+                for (let r0 = 0; r0 < runs.length; r0 += 2) {
+                  const lo = Math.max(rLo, runs[r0]), hi = Math.min(rHi, runs[r0 + 1]);
+                  if (hi > lo) band(pts, M.n, M.tip, lo, hi, col, it.back, smooth, viewW, viewH, runs[r0], runs[r0 + 1]);
+                }
+              };
+              if (slices) for (let si = 0; si < slices.length; si++) emitRuns(slices[si].r0, slices[si].r1, sliceColor(si));
+              for (let sr = 0; sr < solids.length; sr++) emitRuns(solids[sr][0], solids[sr][1], fill);
             }
             if (doRest && drawn > 0) edgeRuns(pts, M.n, M.tip, last, runs, it.back, half, line, smooth, viewW, viewH);
           } else {
             if (needEmpty) {
               // A filling or draining clock covers whole rungs from one end.
               // Keep the entire interval at the fractional front underneath it.
-              const trim = skipCoveredEmpty && body === 1 && !it.back && !it.limb && range;
-              const lo = trim && range[0] === 0 ? Math.floor(range[1]) : 0;
-              const hi = trim && range[1] === last ? Math.ceil(range[0]) : last;
+              const trim = skipCoveredEmpty && body === 1 && !it.back && !it.limb && solidRange;
+              const lo = trim && solidRange[0] === 0 ? Math.floor(solidRange[1]) : 0;
+              const hi = trim && solidRange[1] === last ? Math.ceil(solidRange[0]) : last;
               band(pts, M.n, M.tip, lo, hi, empty, it.back, smooth, viewW, viewH);
             }
-            if (doRest && range) band(pts, M.n, M.tip, range[0], range[1], fill, it.back, smooth, viewW, viewH);
+            if (doRest && hasFill) {
+              if (slices) for (let si = 0; si < slices.length; si++) band(pts, M.n, M.tip, slices[si].r0, slices[si].r1, sliceColor(si), it.back, smooth, viewW, viewH);
+              for (let sr = 0; sr < solids.length; sr++) band(pts, M.n, M.tip, solids[sr][0], solids[sr][1], fill, it.back, smooth, viewW, viewH);
+            }
             if (doRest && drawn > 0) edge(pts, M.n, it.back, half, line, smooth, viewW, viewH);
           }
         }

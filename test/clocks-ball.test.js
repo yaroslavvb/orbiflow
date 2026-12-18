@@ -184,7 +184,7 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
     shaderSource() {}, compileShader() {}, attachShader() {}, deleteShader() {}, linkProgram() {},
     getProgramParameter: (_, p) => (p === 3 ? true : 22),
     getActiveUniform: (_, i) => ({
-      name: ['uScroll', 'uPose', 'uKind', 'uGrid', 'uO', 'uA', 'uB', 'uN', 'uTotal', 'uGround', 'uTint', 'uGroundL', 'uEmptyL', 'uEmpty', 'uLineA', 'uSrgb', 'uSide', 'uCell', 'uLi', 'uMid', 'uDpr', 'uStereo', 'uReach', 'uPeriodic', 'uChart', 'uTaps', 'uLight', 'uAt', 'uRim', 'uR', 'uV', 'uT'][i] || `u${i}`,
+      name: ['uScroll', 'uPose', 'uKind', 'uGrid', 'uO', 'uA', 'uB', 'uN', 'uTotal', 'uGround', 'uTint', 'uGroundL', 'uEmptyL', 'uEmpty', 'uLineA', 'uSrgb', 'uSide', 'uCell', 'uLi', 'uMid', 'uDpr', 'uStereo', 'uReach', 'uPeriodic', 'uChart', 'uTaps', 'uLight', 'uAt', 'uRim', 'uR', 'uV', 'uT', 'uSpine', 'uDPhi', 'uBack', 'uBackA', 'uBackB'][i] || `u${i}`,
     }),
     getUniformLocation: (_, name) => name,
     createVertexArray: () => ({}), bindVertexArray() {},
@@ -208,7 +208,7 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
     uniform4fv(loc, v) { uniforms.set(loc, Array.from(v)); },
     uniformMatrix3fv(loc, _t, v) { uniforms.set(loc, Array.from(v)); },
   };
-  fakeGl.getProgramParameter = (_, p) => (p === 3 ? true : 32);
+  fakeGl.getProgramParameter = (_, p) => (p === 3 ? true : 37);
   const oldDoc = globalThis.document;
   t.after(() => { if (oldDoc === undefined) delete globalThis.document; else globalThis.document = oldDoc; });
   const parent = { insertBefore() {} };
@@ -272,4 +272,34 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(P.stats().cellDraws, 2, 'changing Clocks phase rebakes cell');
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Gproj, V: [1, 0, 0, 0, 1, 0, 0, 0, 1], kinds: kindsMoved, still: false, dark: false, ground: [255, 255, 255], shutter: 2, at: 166.7 }), true);
   assert.equal(P.stats().cellDraws, 3, 'changing theme rebakes cell');
+
+  // 6) Resting Clocks phase sweep engages shader front blur while keeping spatial camera meters sharp (P.taps() === 0, scale === 1)
+  const kRest1 = [{ ink: [0.95, 0.55, 0.2], ph: 0.30 }, { ink: [0.25, 0.7, 0.95], ph: 0.80 }];
+  const kRest2 = [{ ink: [0.95, 0.55, 0.2], ph: 0.303 }, { ink: [0.25, 0.7, 0.95], ph: 0.803 }];
+  const V0 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  P.forget();
+  P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: V0, kinds: kRest1, still: false, dark: true, ground: [19, 19, 23], shutter: 2, open: 0, period: 6, at: 200 });
+  uniforms.clear();
+  assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: V0, kinds: kRest2, still: false, dark: true, ground: [19, 19, 23], shutter: 2, open: 0.0167, period: 6, at: 216.7 }), true);
+  assert.ok(uniforms.get('uTaps') >= 1, `rest phase sweep enables shader taps (${uniforms.get('uTaps')})`);
+  assert.ok(uniforms.get('uDPhi') > 0, `rest phase sweep passes positive uDPhi (${uniforms.get('uDPhi')})`);
+  assert.ok(uniforms.get('uBackA') > 0, `cell bake receives uBackA (${uniforms.get('uBackA')})`);
+  assert.equal(P.taps(), 0, 'rest phase sweep keeps spatial camera shutter meter taps === 0');
+  assert.equal(P.steps(), 0, 'rest phase sweep keeps spatial camera shutter steps === 0');
+  assert.equal(P.stats().scale, 1, 'rest phase sweep keeps full 1:1 resolution');
+
+  // 7) Coupled camera pan + phase sweep populates trailing uBack array and uDPhi alongside P.taps() > 0
+  uniforms.clear();
+  const kRest3 = [{ ink: [0.95, 0.55, 0.2], ph: 0.306 }, { ink: [0.25, 0.7, 0.95], ph: 0.806 }];
+  const Vpan3 = [1, 0, 0.12, 0, 1, 0, 0, 0, 1];
+  assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: Vpan3, kinds: kRest3, still: false, dark: true, ground: [19, 19, 23], shutter: 2, open: 0.0167, period: 6, at: 233.4 }), true);
+  assert.ok(P.taps() > 0 && uniforms.get('uTaps') >= 1, 'coupled pan + phase sweep drives taps');
+  assert.ok(uniforms.get('uDPhi') > 0, 'coupled pan + phase sweep keeps uDPhi > 0');
+  assert.ok(uniforms.get('uBack').some((v) => v > 0), 'coupled pan + phase sweep passes non-zero trailing uBack');
+
+  // 8) shutter=0 disables both spatial and phase sweeps
+  uniforms.clear();
+  assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: [1, 0, 0.24, 0, 1, 0, 0, 0, 1], kinds: kRest3, still: false, dark: true, ground: [19, 19, 23], shutter: 0, open: 0.0167, period: 6, at: 250 }), true);
+  assert.equal(uniforms.get('uTaps'), 0);
+  assert.equal(uniforms.get('uDPhi'), 0);
 });

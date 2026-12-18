@@ -23,7 +23,7 @@ import { tcSet, tcClear, tcParse, tcInfo, tcImages, tcGet } from '../src/tc-stor
 import { tcGroup, tcGens, tcLocate } from '../src/tc-kernel.js';
 import { apply3, mul3, invIso } from '../src/tc-group.js';
 import {
-  SCROLL, SCROLLS, fillSpan, fillShare, fillRungs, fillPoly, outlineAt, inScroll, alongScroll, buildClocks, clockCopies, clockPhase, clockColour, clockAt, clockDist,
+  SCROLL, SCROLLS, fillSpan, fillShare, fillRungs, fillPoly, fillSweep, sweepRungs, emptyRgbOf, clockMixRgb, outlineAt, inScroll, alongScroll, buildClocks, clockCopies, clockPhase, clockColour, clockAt, clockDist,
   frameAt, outFrom, seenFrom, roomAt, roomiest, wallDist, pieceRays, openAngle, ROOM_RAYS, ROOM_OPEN, CLOCK_PERIOD, CLOCK_FILL, CLOCK_SPHERE_MOST, CLOCK_HYP_MOST,
   CLOCK_DOT, CLOCK_WHOLE, clockBody, clockRimCover, clockRimRing, clockRimColor,
 } from '../src/clocks.js';
@@ -1228,5 +1228,60 @@ test('distant BFS walls pair as exact inverses and Poincare-disc dedup avoids ph
     const { set } = lay(sig);
     const copies = clockCopies(set, (_M, p) => (p[2] <= 12 ? 1 / p[2] : 0), null, 600);
     assert.ok(copies.length > 0 && copies.length <= 600, `${sig}: finite bounded clockCopies (${copies.length})`);
+  }
+});
+
+test('fillSweep, sweepRungs, emptyRgbOf, and clockMixRgb integrate linear-light trailing exposure across phase sweeps and crossings (n-1217-114632)', () => {
+  // 1) Linear-light mix stays physically brighter at alpha=0.5 than sRGB midpoint on dark ground, and matches endpoints
+  const darkEmpty = emptyRgbOf([19, 19, 23], true);
+  const lightEmpty = emptyRgbOf([255, 255, 255], false);
+  assert.ok(darkEmpty[0] > 0.05 && darkEmpty[0] < 0.25, `dark empty base ${darkEmpty}`);
+  assert.ok(lightEmpty[0] > 0.85 && lightEmpty[2] > 0.9, `light empty base ${lightEmpty}`);
+  const ink = [0.95, 0.25, 0.15];
+  const m0 = clockMixRgb(darkEmpty, ink, 0), m1 = clockMixRgb(darkEmpty, ink, 1), mid = clockMixRgb(darkEmpty, ink, 0.5);
+  assert.ok(Math.abs(m0[0] - darkEmpty[0]) < 1e-6 && Math.abs(m1[0] - ink[0]) < 1e-6);
+  const srgbMidR = 0.5 * (darkEmpty[0] + ink[0]);
+  assert.ok(mid[0] > srgbMidR + 0.05, `linear-light midpoint ${mid[0].toFixed(3)} exceeds sRGB midpoint ${srgbMidR.toFixed(3)}`);
+
+  // 2) Zero deltaPhi produces empty slices and matches fillSpan/fillRungs
+  const sw0 = fillSweep(0.3, 0);
+  assert.deepEqual(sw0.slices, []);
+  assert.deepEqual(sw0.solids, [[0, 0.6]]);
+  const sr0 = sweepRungs(sw0, SCROLL);
+  assert.deepEqual(sr0.slices, []);
+  assert.deepEqual(sr0.solids, [fillRungs(0.3, SCROLL)]);
+
+  // 3) Filling sweep (ph=0.25, dPhi=0.02 -> trailing edge [0.46, 0.50] behind front 0.50)
+  const swFill = fillSweep(0.25, 0.02, 0, 8);
+  assert.equal(swFill.solids.length, 1);
+  assert.ok(Math.abs(swFill.solids[0][0]) < 1e-9 && Math.abs(swFill.solids[0][1] - 0.46) < 1e-9);
+  assert.equal(swFill.slices.length, 8);
+  assert.equal(swFill.slices[0].dir, -1);
+  assert.ok(swFill.slices[0].a < swFill.slices[swFill.slices.length - 1].a, 'slices sorted ascending by alpha');
+  // Conservation of time-averaged fill fraction = integrated weighted slice length + solid length
+  const integralOf = (sw) => sw.solids.reduce((acc, [a, b]) => acc + (b - a), 0)
+    + sw.slices.reduce((acc, sl) => acc + sl.a * (sl.s1 - sl.s0), 0);
+  assert.ok(Math.abs(integralOf(swFill) - swFill.part) < 2e-3, `fill integral matches part: ${integralOf(swFill)} vs ${swFill.part}`);
+
+  // 4) Draining sweep (ph=0.75, dPhi=0.02 -> draining edge [0.46, 0.50] moving toward 1)
+  const swDrain = fillSweep(0.75, 0.02, 0, 8);
+  assert.equal(swDrain.solids.length, 1);
+  assert.ok(Math.abs(swDrain.solids[0][0] - 0.50) < 1e-9 && Math.abs(swDrain.solids[0][1] - 1) < 1e-9);
+  assert.equal(swDrain.slices.length, 8);
+  assert.equal(swDrain.slices[0].dir, 1);
+  assert.ok(swDrain.slices[swDrain.slices.length - 1].a > swDrain.slices[0].a, 'draining sweep fades down toward trailing edge');
+  assert.ok(Math.abs(integralOf(swDrain) - swDrain.part) < 2e-3, `drain integral matches part: ${integralOf(swDrain)} vs ${swDrain.part}`);
+
+  // 5) Half-turn (0.5) and wrap (0.0) crossings stay bounded in [0, 1] and conserve integral + soft end
+  for (const [ph, dPhi, soft] of [[0.51, 0.04, 0], [0.51, 0.04, 0.7], [0.02, 0.05, 0], [0.02, 0.05, 0.8]]) {
+    const sw = fillSweep(ph, dPhi, soft, 16);
+    assert.ok(sw.slices.length > 0, `crossing ph=${ph} soft=${soft} produces slices`);
+    for (const sl of sw.slices) {
+      assert.ok(sl.s0 >= -1e-9 && sl.s1 <= 1 + 1e-9 && sl.s1 > sl.s0, `slice bounds valid: [${sl.s0}, ${sl.s1}]`);
+      assert.ok(sl.a >= 0 && sl.a <= 1, `slice alpha valid: ${sl.a}`);
+    }
+    assert.ok(Math.abs(integralOf(sw) - sw.part) < 5e-3, `crossing integral matches part (${ph}, ${soft}): ${integralOf(sw)} vs ${sw.part}`);
+    const sr = sweepRungs(sw, SCROLL);
+    assert.ok(sr.slices.length > 0, 'sweepRungs emits active rung slices');
   }
 });
