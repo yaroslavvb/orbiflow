@@ -281,7 +281,11 @@ export function tcChecker(base, set) {
     for (const { w, n: ord } of orders) {
       if (!valIsId(pow(valueOfWord(w, std, m), ord))) return { ok: false, bad: said(Array.from({ length: ord }, () => w).flat()) + ' would not come back to where it began', std: null };
     }
-    ball ??= cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 8, maxCount: 5000, reach: grp.reach, scale: grp.scale });
+    let ball = grp._checkBall;
+    if (!ball) {
+      ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 8, maxCount: 5000, reach: grp.reach, scale: grp.scale });
+      grp._checkBall = ball;
+    }
     const r = mapBall(ball, std, m);
     return r.ok ? { ok: true, bad: '', std } : { ok: false, bad: said(reduceWord(r.bad, ball)) + ' would not come back to where it began', std: null };
   };
@@ -905,42 +909,63 @@ export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) =
  * of g, and vi the number of g's value. (x in the coordinates of the fluid's domain.) A walk across the walls,
  * each step to the nearer copy of p0; on a flat surface whole slides of the lattice are taken off first.
  */
+const _locF = new Array(9);
+const _locTmp = new Array(9);
+
 export function tcLocate(tc, x) {
   const N = tc.N, kind = tc.kind, walls = tc.walls;
-  let f = I3, vi = 0, q;
-  if (kind === 'H') q = [x[0], x[1], Math.hypot(1, x[0], x[1])];
-  else if (kind === 'S') { const l = Math.hypot(x[0], x[1], x[2]) || 1; q = [x[0] / l, x[1] / l, x[2] / l]; } else {
+  let stepped = false, vi = 0, qx, qy, qz;
+  let fCur = _locF, fAlt = _locTmp;
+  if (kind === 'H') { qx = x[0]; qy = x[1]; qz = Math.hypot(1, qx, qy); }
+  else if (kind === 'S') { const l = Math.hypot(x[0], x[1], x[2]) || 1; qx = x[0] / l; qy = x[1] / l; qz = x[2] / l; }
+  else {
     const L = tc.lat, o = tc.p0, dx = x[0] - o[0], dy = x[1] - o[1];
     const i = L ? Math.round(L.inv[0] * dx + L.inv[1] * dy) : 0, j = !L || L.frieze ? 0 : Math.round(L.inv[2] * dx + L.inv[3] * dy);
-    q = [x[0], x[1], 1];
+    qx = x[0]; qy = x[1]; qz = 1;
     if (i || j) {
       const sx = i * L.e1[0] + j * L.e2[0], sy = i * L.e1[1] + j * L.e2[1], oa = L.pa.length, ob = L.pb.length;
-      q = [x[0] - sx, x[1] - sy, 1];
-      f = slideE(-sx, -sy);
+      qx = x[0] - sx; qy = x[1] - sy;
+      fCur[0] = 1; fCur[1] = 0; fCur[2] = -sx;
+      fCur[3] = 0; fCur[4] = 1; fCur[5] = -sy;
+      fCur[6] = 0; fCur[7] = 0; fCur[8] = 1;
+      stepped = true;
       vi = tc.mul[L.pa[((i % oa) + oa) % oa] * N + L.pb[((j % ob) + ob) % ob]];
     }
   }
-  const p0 = tc.p0, tol = kind === 'E' ? 1e-9 * tc.scale * tc.scale : 0;
+  const p0 = tc.p0, p00 = p0[0], p01 = p0[1], p02 = p0[2];
+  const tol = kind === 'E' ? 1e-9 * tc.scale * tc.scale : 0;
+  const nw = walls.length;
   for (let s = 0; s < 400; s++) {
     // (how near q is to p0, and whether a wall's copy of p0 is nearer: the larger this measure, the farther)
     let best = null, bd;
-    if (kind === 'H') bd = q[2] * (1 - 1e-9);
-    else if (kind === 'S') bd = -(q[0] * p0[0] + q[1] * p0[1] + q[2] * p0[2]) - 1e-12;
-    else bd = (q[0] - p0[0]) * (q[0] - p0[0]) + (q[1] - p0[1]) * (q[1] - p0[1]) - tol;
-    for (const wl of walls) {
-      const w = wl.w;
-      const d = kind === 'H' ? q[2] * w[2] - q[0] * w[0] - q[1] * w[1]
-        : kind === 'S' ? -(q[0] * w[0] + q[1] * w[1] + q[2] * w[2])
-        : (q[0] - w[0]) * (q[0] - w[0]) + (q[1] - w[1]) * (q[1] - w[1]);
+    if (kind === 'H') bd = qz * (1 - 1e-9);
+    else if (kind === 'S') bd = -(qx * p00 + qy * p01 + qz * p02) - 1e-12;
+    else bd = (qx - p00) * (qx - p00) + (qy - p01) * (qy - p01) - tol;
+    for (let wi = 0; wi < nw; wi++) {
+      const wl = walls[wi], w = wl.w;
+      const d = kind === 'H' ? qz * w[2] - qx * w[0] - qy * w[1]
+        : kind === 'S' ? -(qx * w[0] + qy * w[1] + qz * w[2])
+        : (qx - w[0]) * (qx - w[0]) + (qy - w[1]) * (qy - w[1]);
       if (d < bd) { bd = d; best = wl; }
     }
     if (!best) break;
     const gi = best.gInv;
-    q = apply3(gi, q);
-    if (kind === 'H') q[2] = Math.hypot(1, q[0], q[1]);
-    f = mul3(gi, f);
+    const nx = gi[0] * qx + gi[1] * qy + gi[2] * qz;
+    const ny = gi[3] * qx + gi[4] * qy + gi[5] * qz;
+    const nz = gi[6] * qx + gi[7] * qy + gi[8] * qz;
+    qx = nx; qy = ny;
+    qz = kind === 'H' ? Math.hypot(1, nx, ny) : nz;
+    if (!stepped) {
+      for (let k = 0; k < 9; k++) fCur[k] = gi[k];
+      stepped = true;
+    } else {
+      mulInto(fAlt, gi, fCur);
+      const sw = fCur; fCur = fAlt; fAlt = sw;
+    }
     vi = tc.mul[vi * N + best.vi];
   }
+  if (!stepped) return { g: I3, f: I3, vi: 0 };
+  const f = fCur.slice();
   return { g: invIso(kind, f), f, vi };
 }
 
@@ -975,27 +1000,32 @@ export function tcMirrorBeside(tc, x) {
  * may stand close to one.
  */
 function deepPoint(walls) {
-  const slack = (q) => {
+  const nw = walls.length;
+  const wx = new Float64Array(nw), wy = new Float64Array(nw), wz1 = new Float64Array(nw);
+  let far = 0;
+  for (let i = 0; i < nw; i++) {
+    const w = walls[i].w, k = Math.sqrt(Math.max(1e-300, 2 * (w[2] - 1)));
+    wx[i] = w[0] / k; wy[i] = w[1] / k; wz1[i] = (w[2] - 1) / k;
+    far = Math.max(far, Math.acosh(Math.max(1, w[2])));
+  }
+  const slack = (qx, qy, qz) => {
     let least = Infinity;
-    for (const wl of walls) {
-      const w = wl.w, k = Math.sqrt(Math.max(1e-300, 2 * (w[2] - 1)));
+    for (let i = 0; i < nw; i++) {
       // (the sine of the distance to the wall, on the origin's side: the wall's normal is (w − o) / |w − o|)
-      const sd = -(w[0] * q[0] + w[1] * q[1] - (w[2] - 1) * q[2]) / k;
+      const sd = -(wx[i] * qx + wy[i] * qy - wz1[i] * qz);
       if (sd < least) least = sd;
     }
     return least;
   };
-  let far = 0;
-  for (const wl of walls) far = Math.max(far, Math.acosh(Math.max(1, wl.w[2])));
-  let best = [0, 0, 1], bs = slack(best);
+  let bestX = 0, bestY = 0, bestZ = 1, bs = slack(0, 0, 1);
   const G = 28, R = Math.min(3, 0.75 * far + 0.2);
   for (let i = -G; i <= G; i++) for (let j = -G; j <= G; j++) {
     const x = (R * i) / G, y = (R * j) / G, r = Math.hypot(x, y);
     if (!(r > 0) || r > R) continue;
-    const sh = Math.sinh(r) / r, q = [x * sh, y * sh, Math.cosh(r)], sl = slack(q);
-    if (sl > bs) { bs = sl; best = q; }
+    const sh = Math.sinh(r) / r, qx = x * sh, qy = y * sh, qz = Math.cosh(r), sl = slack(qx, qy, qz);
+    if (sl > bs) { bs = sl; bestX = qx; bestY = qy; bestZ = qz; }
   }
-  return best;
+  return [bestX, bestY, bestZ];
 }
 
 const STEP_RING_CAP = 256;
@@ -1026,33 +1056,29 @@ function carriedStepSince(sinceSeq) {
 // (one per orientation). A slider or assignment change builds a new plan, even with the same uid.
 const viewTables = new WeakMap();
 
-function viewCandidates(tc, loc, detD) {
-  const N = tc.N;
-  const cands = [];
+function viewBaseCandidates(tc) {
+  const N = tc.N, cands = [];
   const push = (g, vi) => {
-    if ((det(g) < 0 ? -1 : 1) !== detD) return;
     for (let i = 0; i < cands.length; i++) {
       const c = cands[i].g;
       if (Math.abs(c[2] - g[2]) + Math.abs(c[5] - g[5]) + Math.abs(c[8] - g[8]) + Math.abs(c[0] - g[0]) < 1e-5) return;
     }
-    cands.push({ g, vi });
+    cands.push({ g, vi, det: det(g) < 0 ? -1 : 1 });
   };
   push(I3, 0);
-  push(loc.g, loc.vi);
   const walls = tc.walls || [];
   for (let i = 0; i < walls.length; i++) {
     const w1 = walls[i];
     push(w1.g, w1.vi);
-    const g1 = mul3(loc.g, w1.g), v1 = tc.mul[loc.vi * N + w1.vi];
-    push(g1, v1);
     for (let j = 0; j < walls.length; j++) {
       const w2 = walls[j];
       push(mul3(w1.g, w2.g), tc.mul[w1.vi * N + w2.vi]);
-      push(mul3(g1, w2.g), tc.mul[v1 * N + w2.vi]);
     }
   }
   return cands;
 }
+
+const _viewSc = new Array(9), _viewTmp = new Array(9), _viewTrTiDiLoc = new Array(9);
 
 /**
  * Pick the discrete deck transformation `gamma` in `T = gamma * tr.T * inv(S_uncarried)` matching `det(D)`
@@ -1061,28 +1087,41 @@ function viewCandidates(tc, loc, detD) {
  */
 function pickViewSymmetry(tc, tr, D, table) {
   const detD = det(D) < 0 ? -1 : 1, loc = tcLocate(tc, apply3(D, table.q));
-  // tcLocate leaves f at the original I3 only if it crossed no wall. The same colour/time
-  // value alone cannot tell us that. Rebuild in the original tie order after any crossing.
-  const side = detD < 0 ? 'negative' : 'positive';
-  const cands = loc.f === I3
-    ? (table[side] ??= viewCandidates(tc, loc, detD))
-    : viewCandidates(tc, loc, detD);
-  if (!cands.length) return loc.vi;
-  let best = cands[0], bestScore = Infinity;
-  const trTi = invIso('H', tr.T), Di = invIso('H', D);
-  const trTiDi = mul3(trTi, Di), Sc = new Array(9);
-  for (let i = 0; i < cands.length; i++) {
-    const c = cands[i];
-    mulInto(Sc, trTiDi, mulInto(Sc, c.g, tr.T));
-    const dS = Math.acosh(Math.max(1, Sc[8]));
+  const base = (table.base ??= viewBaseCandidates(tc));
+  if (!base.length) return loc.vi;
+  let bestVi = loc.vi, bestScore = Infinity, bestCosh = Infinity;
+  const trT = tr.T, trTi = invIso('H', trT), Di = invIso('H', D);
+  const trTiDi = mul3(trTi, Di), c2 = trT[2], c5 = trT[5], c8 = trT[8];
+  const sameSide = loc.f === I3;
+  const detLoc = sameSide ? 1 : (det(loc.g) < 0 ? -1 : 1);
+  const trTiDiLoc = sameSide ? null : mulInto(_viewTrTiDiLoc, trTiDi, loc.g);
+  const N = tc.N, Sc = _viewSc, tmp = _viewTmp;
+  const scoreMat = (M, left, vi) => {
+    const t2 = M[0] * c2 + M[1] * c5 + M[2] * c8;
+    const t5 = M[3] * c2 + M[4] * c5 + M[5] * c8;
+    const t8 = M[6] * c2 + M[7] * c5 + M[8] * c8;
+    const sc8 = left[6] * t2 + left[7] * t5 + left[8] * t8;
+    if (sc8 > bestCosh + 1e-9) return false;
+    const dS = Math.acosh(Math.max(1, sc8));
     // Turning can only add to the score. The first candidate wins a tie.
-    if (dS >= bestScore) continue;
+    if (dS >= bestScore) return false;
+    mulInto(Sc, left, mulInto(tmp, M, trT));
     const ang = Math.abs(turnOf(Sc));
     const score = dS + 2.0 * ang;
-    if (score === 0) return c.vi;
-    if (score < bestScore) { bestScore = score; best = c; }
+    if (score === 0) { bestVi = vi; bestScore = 0; return true; }
+    if (score < bestScore) {
+      bestScore = score;
+      bestVi = vi;
+      bestCosh = bestScore < 50 ? Math.cosh(bestScore) : Infinity;
+    }
+    return false;
+  };
+  for (let i = 0; i < base.length; i++) {
+    const b = base[i];
+    if (b.det === detD && scoreMat(b.g, trTiDi, b.vi)) return bestVi;
+    if (!sameSide && detLoc * b.det === detD && scoreMat(b.g, trTiDiLoc, tc.mul[loc.vi * N + b.vi])) return bestVi;
   }
-  return best.vi;
+  return bestVi;
 }
 
 /**

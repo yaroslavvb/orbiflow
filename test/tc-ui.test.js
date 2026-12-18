@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { fracText, genLabel, setLabel, genDiagramSvg, setDiagramHtml, parseCycles, tcSummary, inkCss } from '../src/tc-ui.js';
+import { fracText, genLabel, setLabel, genDiagramSvg, setDiagramHtml, parseCycles, tcSummary, inkCss, tcKeyOff } from '../src/tc-ui.js';
 import { createGenNamer, namesOf } from '../src/gen-names.js';
 import { genIconHtml, genChipHtml } from '../src/gen-chip.js';
 import { tcGenShapes, motionSteps } from '../src/tc-over.js';
@@ -322,4 +322,19 @@ test('p-1921d119-1217-1148 / n-1216-142339: the card names a generator by its ch
   assert.match(css, /\.gen-name \{[^}]*font-weight: 700;/, 'the name is bold, as the cut cards write a feature\'s');
   // Clear: with "Any permutation" on, the colouring is put down and the box with it, where the surface takes offsets
   assert.match(src, /else if \(v\.a\.generic && v\.turn\) put\(\{ n: countOpen\(v\.rows, v\.k, v\.n\) \? v\.n : v\.turn, col: new Array\(v\.k\)\.fill\(0\), generic: false, perms: \[\] \}\);/);
+});
+
+test('tcKeyOff avoids tcGenSets and caches across rebuilt base domains of the same surface', () => {
+  tcClear();
+  const sig = '*642';
+  const m1 = makeModel(sig), b1 = baseFluidDomain(m1);
+  const m2 = makeModel(sig), b2 = baseFluidDomain(m2);
+  assert.equal(tcKeyOff(m1, b1, { still: false }), '');
+  assert.equal(tcKeyOff(m2, b2, { still: false }), '');
+  // Verify caching didn't alias rigid surfaces vs active surfaces
+  const mRigid = makeModel('532'), bRigid = baseFluidDomain(mRigid);
+  assert.equal(tcKeyOff(mRigid, bRigid, { still: false }), 'No offsets here');
+  const mStillOnly = makeModel('(11).'), bStillOnly = baseFluidDomain(mStillOnly);
+  assert.equal(tcKeyOff(mStillOnly, bStillOnly, { still: false }), '');
+  assert.equal(tcKeyOff(mStillOnly, bStillOnly, { still: true }), 'No offsets here');
 });

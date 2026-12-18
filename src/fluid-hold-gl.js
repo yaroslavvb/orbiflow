@@ -44,6 +44,15 @@ export const HOLD_RATE = 1.2;
  */
 export const HOLD_RATE_H = 3;
 const MAX_GENS = 3, MAX_SLOTS = 36;
+const HOLD_UNIS = [
+  ['uPastA0', 'uPastB0', 'uMixW0', 'uGM0', 'uGT0', 'uGA0'],
+  ['uPastA1', 'uPastB1', 'uMixW1', 'uGM1', 'uGT1', 'uGA1'],
+  ['uPastA2', 'uPastB2', 'uMixW2', 'uGM2', 'uGT2', 'uGA2'],
+];
+const LUT_UNIS = ['uLut0', 'uLut1', 'uLut2'];
+const SPHERE_PAST_UNIS = ['uPastA0', 'uPastB0', 'uPastA1', 'uPastB1', 'uPastA2', 'uPastB2'];
+const SPHERE_MIX_UNIS = ['uMixW0', 'uMixW1', 'uMixW2'];
+const SPHERE_G_UNIS = ['uG0', 'uG1', 'uG2'];
 
 export const HOLD_VEL_FS = `${GLSL_HEAD}
 uniform sampler2D uVelocity;
@@ -58,7 +67,7 @@ uniform float uRate;
 out vec4 o;
 vec2 pull(sampler2D a, sampler2D b, vec2 mw, vec4 M, vec2 T, vec4 A, vec2 uv) {
   vec2 src = fract(vec2(M.x * uv.x + M.y * uv.y + T.x, M.z * uv.x + M.w * uv.y + T.y));
-  vec2 v = mix(texture(a, src).xy, texture(b, src).xy, mw.x);
+  vec2 v = mw.x <= 0.0 ? texture(a, src).xy : (mw.x >= 1.0 ? texture(b, src).xy : mix(texture(a, src).xy, texture(b, src).xy, mw.x));
   return vec2(A.x * v.x + A.z * v.y, A.y * v.x + A.w * v.y);
 }
 void main() {
@@ -81,6 +90,8 @@ void main() {
  * (off the disc; a place whose way did not come home).
  */
 export const HOLD_LUT_H_FS = GLSL_HDR + WALL_UBO_GLSL + `
+uniform sampler2D uFoldSim;
+uniform int uHasFoldSim;
 uniform int uWallCount;
 uniform int uMaxFoldSteps;
 uniform float uInradiusCosh;
@@ -91,6 +102,10 @@ uniform mat3 uPreM;
 uniform float uPreDet;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + worstWallGLSL('worstWallHold') + `
 void main() {
+  if (uHasFoldSim == 1) {
+    vec4 fs = texelFetch(uFoldSim, ivec2(gl_FragCoord.xy), 0);
+    if (fs.x < -1.5 || dot(fs.zw, fs.zw) >= 0.25) { o = vec4(-2.0, 0.0, 0.0, 0.0); return; }
+  }
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec2 z = uvToZ(uv, uDomCenter, uDomHalf);
   if (dot(z, z) >= 0.94) { o = vec4(-2.0, 0.0, 0.0, 0.0); return; }
@@ -135,7 +150,7 @@ vec3 pull(sampler2D lut, sampler2D a, sampler2D b, vec2 mw, ivec2 ij) {
   if (f.x < -1.5) return vec3(0.0);
   float sigma = f.x < 0.0 ? -1.0 : 1.0;
   vec2 src = vec2(abs(f.x), f.y);
-  vec2 u = mix(texture(a, src).xy, texture(b, src).xy, mw.x);
+  vec2 u = mw.x <= 0.0 ? texture(a, src).xy : (mw.x >= 1.0 ? texture(b, src).xy : mix(texture(a, src).xy, texture(b, src).xy, mw.x));
   return vec3(f.z * u.x + f.w * u.y, sigma * (-f.w * u.x + f.z * u.y), 1.0);
 }
 void main() {
@@ -178,7 +193,7 @@ uniform int uCopy;
 uniform float uRate;`,
   helpers: `vec3 pullS(samplerCube a, samplerCube b, vec2 mw, mat3 G, vec3 p) {
   vec3 q = normalize(G * p);
-  vec3 u = mix(textureLod(a, q, 0.0).xyz, textureLod(b, q, 0.0).xyz, mw.x);
+  vec3 u = mw.x <= 0.0 ? textureLod(a, q, 0.0).xyz : (mw.x >= 1.0 ? textureLod(b, q, 0.0).xyz : mix(textureLod(a, q, 0.0).xyz, textureLod(b, q, 0.0).xyz, mw.x));
   return transpose(G) * u;
 }
 `,
@@ -256,8 +271,10 @@ export function createHoldGL(deps) {
   let clock = 0, lastShot = -1e9, rate = null, pulls = 0, shots = 0, lastWeights = [0, 0, 0], lastKey = '', lastKind = '';
   const rateNow = (kind = lastKind) => (rate === null ? (kind === 'H' ? HOLD_RATE_H : HOLD_RATE) : rate);
   // (the tables of a hyperbolic piece's generators)
-  let luts = [], lutRes = 0, lutFmt = '', lutKey = '', bakes = 0;
+  let luts = [], lutRes = 0, lutFmt = '', lutDomKey = '', lutSlotKeys = [], bakes = 0;
+  let flatSamplersDirty = false;
   const mat3 = new Float32Array(9);
+  const plan = Array.from({ length: MAX_GENS }, () => ({ g: null, w: 0, mixAB: 0, a: -1, b: -1 }));
 
   let progs = {};
   const failed = new Set();
@@ -276,50 +293,71 @@ export function createHoldGL(deps) {
   function dropLuts() {
     for (const list of lutPool.values()) free(list);
     lutPool.clear();
-    luts = []; lutRes = 0; lutFmt = ''; lutKey = '';
+    luts = []; lutRes = 0; lutFmt = ''; lutDomKey = ''; lutSlotKeys.length = 0;
   }
 
   /**
    * The tables of a hyperbolic piece's generators, baked when the piece, the assignment or the grid is another:
    * one pass per generator in the assignment. Keep spare targets in the grid's bank for later reuse.
    */
-  function ensureLuts(ctx, hold, list, domain) {
+  function ensureLuts(ctx, list, nGens, domain) {
     const SIM = ctx.SIM_RES, box = ctx.domainBox(domain), fmt = ctx.lutFmt, walls = Array.isArray(domain.walls) ? domain.walls.length : 0;
     if (!fmt || !box || !walls) return false;
     const fk = `${fmt.internal}|${fmt.format}|${fmt.type}`;
-    const key = [hold.key, list.length, SIM, fk, box.cx, box.cy, box.hx, box.hy, walls, ctx.inradiusCosh].join('|');
-    if (key === lutKey && luts.length >= list.length) return true;
-    if (luts.length < list.length || lutRes !== SIM || lutFmt !== fk) {
-      luts = bankOf(lutPool, `${SIM}|${fk}`); lutKey = '';
-      try { while (luts.length < list.length) luts.push(deps.createFbo(SIM, SIM, fmt.internal, fmt.format, fmt.type, gl.NEAREST)); } catch { dropLuts(); return false; }
+    const domKey = `${SIM}|${fk}|${box.cx}|${box.cy}|${box.hx}|${box.hy}|${walls}|${ctx.inradiusCosh}`;
+    if (domKey !== lutDomKey) { lutSlotKeys.length = 0; lutDomKey = domKey; }
+    if (luts.length < nGens || lutRes !== SIM || lutFmt !== fk) {
+      luts = bankOf(lutPool, `${SIM}|${fk}`);
+      lutSlotKeys.length = 0;
+      try { while (luts.length < nGens) luts.push(deps.createFbo(SIM, SIM, fmt.internal, fmt.format, fmt.type, gl.NEAREST)); } catch { dropLuts(); return false; }
       lutRes = SIM; lutFmt = fk;
     }
+    let needBake = false;
+    for (let i = 0; i < nGens; i++) {
+      const G = list[i].G;
+      const gk = `${G[0]},${G[1]},${G[2]},${G[3]},${G[4]},${G[5]},${G[6]},${G[7]},${G[8]}`;
+      if (lutSlotKeys[i] !== gk) { needBake = true; break; }
+    }
+    if (!needBake) return true;
     const p = program('table');
     if (!p) return false;
     const u = p.u;
     gl.useProgram(p.prog);
+    if (u.uHasFoldSim !== undefined) {
+      if (ctx.foldSimFbo && typeof ctx.foldSimFbo.attach === 'function') {
+        gl.uniform1i(u.uFoldSim, ctx.foldSimFbo.attach(0));
+        gl.uniform1i(u.uHasFoldSim, 1);
+      } else {
+        gl.uniform1i(u.uHasFoldSim, 0);
+      }
+    }
     gl.uniform2f(u.uDomCenter, box.cx, box.cy);
     gl.uniform2f(u.uDomHalf, box.hx, box.hy);
     gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, walls));
     gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS || 40);
     gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
     gl.uniform1i(u.uRes, SIM);
-    for (let i = 0; i < list.length; i++) {
+    let bakedNow = false;
+    for (let i = 0; i < nGens; i++) {
       const G = list[i].G;
+      const gk = `${G[0]},${G[1]},${G[2]},${G[3]},${G[4]},${G[5]},${G[6]},${G[7]},${G[8]}`;
+      if (lutSlotKeys[i] === gk) continue;
       const det = G[0] * (G[4] * G[8] - G[5] * G[7]) - G[1] * (G[3] * G[8] - G[5] * G[6]) + G[2] * (G[3] * G[7] - G[4] * G[6]);
       gl.uniformMatrix3fv(u.uPreM, false, toColMajor3(G, mat3));
       gl.uniform1f(u.uPreDet, det < 0 ? -1 : 1);
       ctx.blit(luts[i].fbo, SIM, SIM);
+      lutSlotKeys[i] = gk;
+      bakedNow = true;
     }
-    lutKey = key; bakes++;
+    if (bakedNow) bakes++;
     return true;
   }
   function reset() { head = 0; count = 0; lastShot = -1e9; }
 
   /** The ring, for the fluid's grid as it is now. A place in it is made when its first picture is kept, not all in one frame. */
   function ensureRing(ctx, slots) {
-    // (half the fluid's grid each way; the whole of a small grid, as a hyperbolic piece has)
-    const res = ctx.SIM_RES <= 256 ? ctx.SIM_RES : Math.max(32, ctx.SIM_RES >> 1), fmt = ctx.velFmt, key = `${fmt.internal}|${fmt.format}|${fmt.type}`;
+    // (half the fluid's grid each way, at least 64 on a side)
+    const res = Math.max(64, ctx.SIM_RES >> 1), fmt = ctx.velFmt, key = `${fmt.internal}|${fmt.format}|${fmt.type}`;
     if (ring.length === slots && ringRes === res && ringFmt === key) return true;
     bank = bankOf(ringPool, `${res}|${key}`);
     ring = Array.from({ length: slots }, (_, i) => bank[i] || null);
@@ -345,17 +383,24 @@ export function createHoldGL(deps) {
     // (each is asked for, so that the card makes them side by side)
     const p = program('flat'), pH = isH ? program('plane') : null, pT = isH ? program('table') : null;
     if (!p || (isH && (!domain || !pH || !pT))) return false;
-    const list = hold.list.slice(0, MAX_GENS);
+    const list = hold.list, nGens = Math.min(MAX_GENS, list.length);
     let far = 0;
-    for (const g of list) far = Math.max(far, (g.parts || 0) * hold.part);
-    // (a picture of the flow about thirty times in the longest part: the flow changes little in a tenth of a second)
-    const every = far > 0 ? Math.max(1 / 30, far / (MAX_SLOTS - 4)) : 1e9;
+    for (let i = 0; i < nGens; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);
+    // (a picture of the flow about two dozen times in the longest part: the flow changes little in a tenth of a second)
+    const every = far > 0 ? Math.max(1 / 24, far / (MAX_SLOTS - 4)) : 1e9;
     const slots = far > 0 ? Math.min(MAX_SLOTS, Math.ceil(far / every) + 3) : 2;
     if (!ensureRing(ctx, slots)) return false;
     const u = p.u, velFbo = ctx.velFbo, SIM = ctx.SIM_RES;
     // 1. the flow as it is now, kept (before the hand has touched it this step)
     if (far > 0 && clock - lastShot >= every - 1e-6 && placeInRing(ctx, head)) {
       gl.useProgram(p.prog);
+      if (flatSamplersDirty) {
+        for (let i = 0; i < MAX_GENS; i++) {
+          gl.uniform1i(u[HOLD_UNIS[i][0]], 0);
+          gl.uniform1i(u[HOLD_UNIS[i][1]], 0);
+        }
+        flatSamplersDirty = false;
+      }
       gl.uniform1i(u.uRes, ringRes);
       gl.uniform1i(u.uCopy, 1);
       gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
@@ -364,28 +409,26 @@ export function createHoldGL(deps) {
       lastShot = clock; shots++;
     }
     // 2. the pull: first which kept pictures each generator reads, and whether any has its past yet
-    const plan = [];
     let any = false;
     for (let i = 0; i < MAX_GENS; i++) {
-      const g = list[i];
+      const g = i < nGens ? list[i] : null, slot = plan[i];
       let w = 0, mixAB = 0, a = -1, b = -1;
       if (g) {
         const delay = (g.parts || 0) * hold.part;
         if (!(delay > 0)) w = 1;                                                    // (no time: the flow as it is now)
         else {
           const br = holdBracket(times, head, count, clock - delay);
-          if (br && ring[br.a] && ring[br.b]) { w = 1; mixAB = br.mix; a = br.a; b = br.b; }
+          if (br && ring[br.a] && ring[br.b]) { w = 1; a = br.a; b = br.b; mixAB = a === b ? 0 : br.mix; }
         }
       }
       lastWeights[i] = w;
       if (w > 0) any = true;
-      plan.push({ g, w, mixAB, a, b });
+      slot.g = g; slot.w = w; slot.mixAB = mixAB; slot.a = a; slot.b = b;
     }
     if (!any) return false;
     // (the hyperbolic plane: the generators' tables, baked now that there is something to pull with, so that a
     // slider, under which the flow's past starts again with every shape, bakes none for a generator that costs time)
-    if (isH && !ensureLuts(ctx, hold, list, domain)) return false;
-    const names = [['uPastA0', 'uPastB0', 'uMixW0', 'uGM0', 'uGT0', 'uGA0'], ['uPastA1', 'uPastB1', 'uMixW1', 'uGM1', 'uGT1', 'uGA1'], ['uPastA2', 'uPastB2', 'uMixW2', 'uGM2', 'uGT2', 'uGA2']];
+    if (isH && !ensureLuts(ctx, list, nGens, domain)) return false;
     // (the units: the flat pull has the flow at 0 and the pasts from 1; the hyperbolic one the flow at 0, the piece's
     // own fold at 1, the generators' tables at 2 to 4 and the pasts from 5)
     const pu = isH ? pH : p, first = isH ? 5 : 1;
@@ -394,17 +437,24 @@ export function createHoldGL(deps) {
       gl.uniform1i(pu.u.uFoldSim, ctx.foldSimFbo.attach(1));
       // The unused samplers have zero weight. Point them at the first live table on every pull,
       // including the first one after changing to a shorter list.
-      for (let i = 0; i < MAX_GENS; i++) gl.uniform1i(pu.u['uLut' + i], i < list.length ? luts[i].attach(2 + i) : 2);
+      for (let i = 0; i < MAX_GENS; i++) gl.uniform1i(pu.u[LUT_UNIS[i]], i < nGens ? luts[i].attach(2 + i) : 2);
     } else {
       gl.uniform1i(u.uRes, SIM);
       gl.uniform1i(u.uCopy, 0);
+      flatSamplersDirty = true;
     }
     gl.uniform1i(pu.u.uVelocity, velFbo.read.attach(0));
     for (let i = 0; i < MAX_GENS; i++) {
-      const { g, w, mixAB, a: ia, b: ib } = plan[i], nm = names[i];
+      const { g, w, mixAB, a: ia, b: ib } = plan[i], nm = HOLD_UNIS[i];
       // (a sampler that is not used still names a unit that holds a picture of the right kind: the flow's own)
-      gl.uniform1i(pu.u[nm[0]], ia >= 0 ? ring[ia].attach(first + 2 * i) : 0);
-      gl.uniform1i(pu.u[nm[1]], ib >= 0 ? ring[ib].attach(first + 1 + 2 * i) : 0);
+      let ua = 0, ub = 0;
+      if (ia >= 0 && ib >= 0) {
+        if (mixAB <= 0) { ua = ring[ia].attach(first + 2 * i); ub = ua; }
+        else if (mixAB >= 1) { ub = ring[ib].attach(first + 1 + 2 * i); ua = ub; }
+        else { ua = ring[ia].attach(first + 2 * i); ub = ring[ib].attach(first + 1 + 2 * i); }
+      }
+      gl.uniform1i(pu.u[nm[0]], ua);
+      gl.uniform1i(pu.u[nm[1]], ub);
       gl.uniform2f(pu.u[nm[2]], mixAB, w);
       if (g && !isH) {
         gl.uniform4f(u[nm[3]], g.M[0], g.M[1], g.M[2], g.M[3]);
@@ -425,7 +475,7 @@ export function createHoldGL(deps) {
     setRate: (k) => { rate = k === null || k === undefined ? null : Math.max(0, Math.min(4, Number(k) || 0)); return rateNow(); },
     getRate: () => rateNow(),
     dispose: () => { drop(); dropLuts(); progs = {}; failed.clear(); },
-    lost: () => { ringPool.clear(); lutPool.clear(); bank = []; ring = []; ringRes = 0; ringFmt = ''; luts = []; lutRes = 0; lutFmt = ''; lutKey = ''; progs = {}; failed.clear(); head = 0; count = 0; lastShot = -1e9; },
+    lost: () => { ringPool.clear(); lutPool.clear(); bank = []; ring = []; ringRes = 0; ringFmt = ''; luts = []; lutRes = 0; lutFmt = ''; lutDomKey = ''; lutSlotKeys.length = 0; flatSamplersDirty = false; progs = {}; failed.clear(); head = 0; count = 0; lastShot = -1e9; },
     stats: () => ({ rate: rateNow(), clock, kept: count, slots: ring.length, res: ringRes, pulls, shots, weights: lastWeights.slice(), ready: !!progs.flat, kind: lastKind, tables: lastKind === 'H' ? bakes : 0 }),
   };
 }
@@ -483,10 +533,10 @@ export function createSphereHoldGL(deps) {
     if (!(rateNow() > 0)) return false;
     const p = program(mrtW);
     if (!p) return false;
-    const list = hold.list.slice(0, MAX_GENS), u = p.u;
+    const list = hold.list, nGens = Math.min(MAX_GENS, list.length), u = p.u;
     let far = 0;
-    for (const g of list) far = Math.max(far, (g.parts || 0) * hold.part);
-    const every = far > 0 ? Math.max(1 / 30, far / (MAX_SLOTS - 4)) : 1e9;
+    for (let i = 0; i < nGens; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);
+    const every = far > 0 ? Math.max(1 / 24, far / (MAX_SLOTS - 4)) : 1e9;
     const slots = far > 0 ? Math.min(MAX_SLOTS, Math.ceil(far / every) + 3) : 2;
     if (!ensureRing(simRes, fmt, slots)) return false;
     // (the new place is made before anything is bound: making it takes the texture unit that is in use)
@@ -494,9 +544,9 @@ export function createSphereHoldGL(deps) {
     gl.useProgram(p.prog);
     // (every sampler names a unit that holds a cube: the flow's own, until a kept picture is put there)
     gl.uniform1i(u.uVelocity, velCube.read.attach(0));
-    for (const nm of ['uPastA0', 'uPastB0', 'uPastA1', 'uPastB1', 'uPastA2', 'uPastB2']) gl.uniform1i(u[nm], 0);
     // 1. the flow as it is now, kept
     if (keep) {
+      for (let i = 0; i < SPHERE_PAST_UNIS.length; i++) gl.uniform1i(u[SPHERE_PAST_UNIS[i]], 0);
       gl.uniform1i(u.uRes, ringResOf(simRes));
       gl.uniform1i(u.uCopy, 1);
       deps.blitCube(ring[head], p, mrtW);
@@ -508,22 +558,28 @@ export function createSphereHoldGL(deps) {
     gl.uniform1i(u.uRes, simRes);
     gl.uniform1i(u.uCopy, 0);
     for (let i = 0; i < MAX_GENS; i++) {
-      const g = list[i];
+      const g = i < nGens ? list[i] : null;
       let w = 0, mixAB = 0, ua = 0, ub = 0;
       if (g) {
         const delay = (g.parts || 0) * hold.part;
         if (!(delay > 0)) w = 1;                                                    // (no time: the flow as it is now)
         else {
           const br = holdBracket(times, head, count, clock - delay);
-          if (br && ring[br.a] && ring[br.b]) { w = 1; mixAB = br.mix; ua = ring[br.a].attach(1 + 2 * i); ub = ring[br.b].attach(2 + 2 * i); }
+          if (br && ring[br.a] && ring[br.b]) {
+            w = 1;
+            mixAB = br.a === br.b ? 0 : br.mix;
+            if (mixAB <= 0) { ua = ring[br.a].attach(1 + 2 * i); ub = ua; }
+            else if (mixAB >= 1) { ub = ring[br.b].attach(2 + 2 * i); ua = ub; }
+            else { ua = ring[br.a].attach(1 + 2 * i); ub = ring[br.b].attach(2 + 2 * i); }
+          }
         }
-        gl.uniformMatrix3fv(u['uG' + i], false, toColMajor3(g.G, mat3));
+        gl.uniformMatrix3fv(u[SPHERE_G_UNIS[i]], false, toColMajor3(g.G, mat3));
       }
       lastWeights[i] = w;
       if (w > 0) any = true;
-      gl.uniform1i(u['uPastA' + i], w > 0 ? ua : 0);
-      gl.uniform1i(u['uPastB' + i], w > 0 ? ub : 0);
-      gl.uniform2f(u['uMixW' + i], mixAB, w);
+      gl.uniform1i(u[SPHERE_PAST_UNIS[2 * i]], w > 0 ? ua : 0);
+      gl.uniform1i(u[SPHERE_PAST_UNIS[2 * i + 1]], w > 0 ? ub : 0);
+      gl.uniform2f(u[SPHERE_MIX_UNIS[i]], mixAB, w);
     }
     if (!any) return false;
     gl.uniform1f(u.uRate, 1 - Math.exp(-rateNow() * Math.max(0, Math.min(0.1, dt))));

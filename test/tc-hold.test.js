@@ -682,3 +682,57 @@ test('the hand starts unseen: it waits for its programs while the card makes the
     assert.ok(st.slots > st.kept, 'and the rest of the ring is not made before it is wanted');
   }
 });
+
+test('hyperbolic LUTs bind uFoldSim and skip re-baking when only hold.key or parts change; single-shot pull attaches once per generator', () => {
+  const tables = [], baked = [], uniforms = {};
+  let attached = [];
+  const noop = () => {}, u = new Proxy({}, { get: (_, k) => k });
+  const gl = new Proxy({
+    NEAREST: 1, LINEAR: 2, REPEAT: 3,
+    uniform1i: (name, value) => { uniforms[name] = value; },
+    uniform2f: (name, x, y) => { uniforms[name] = [x, y]; },
+  }, { get: (t, k) => (k in t ? t[k] : noop) });
+  let nextId = 1;
+  const makeFbo = (isTable) => {
+    const id = nextId++;
+    if (isTable) tables.push(id);
+    return { tex: id, fbo: id, attach(unit) { attached.push([unit, id]); return unit; } };
+  };
+  const hand = createHoldGL({
+    gl, program: name => ({ prog: name, u }),
+    createFbo(_w, _h, _internal, _format, _type, filter) { return makeFbo(filter === gl.NEAREST); },
+  });
+  const fmt = { internal: 1, format: 2, type: 3 };
+  const foldSim = makeFbo(false), velRead = makeFbo(false);
+  const ctx = {
+    SIM_RES: 160, velFmt: fmt, lutFmt: fmt, foldSimFbo: foldSim, velFbo: { read: velRead, write: {}, swap: noop },
+    domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), inradiusCosh: 1,
+    blit(target) { if (tables.includes(target)) baked.push(target); },
+  };
+  try {
+    const d1 = lay('*642', 't2.0.0.1').d;
+    const d2 = lay('*642', 'c2.0.0.1_t2.0.0.1').d; // new hold.key, identical generator G
+    const h1 = d1.tc.hold, h2 = { ...d2.tc.hold, key: h1.key + '-alt', list: h2ListWithSameG(d2.tc.hold.list) };
+    function h2ListWithSameG(list) { return list.map(g => ({ ...g, parts: 2 })); }
+    hand.setClock(0); hand.step(ctx, 1 / 60, h1, d1);
+    hand.setClock(h1.part);
+    assert.equal(hand.step(ctx, 1 / 60, h1, d1), true);
+    assert.equal(baked.length, 1, 'initial bake happens once');
+    assert.equal(uniforms.uHasFoldSim, 1, 'ensureLuts passes uHasFoldSim=1 when foldSimFbo is present');
+    assert.equal(hand.stats().res, 80, 'hyperbolic ring runs at half SIM_RES (80 on 160)');
+
+    // Exact bracket match (clock - delay === shot time) binds one past texture slot (>= 5 on H) instead of two
+    attached = [];
+    hand.setClock(h1.part);
+    assert.equal(hand.step(ctx, 1 / 60, h1, d1), true);
+    const pastAttachCount = attached.filter(([unit]) => unit >= 5).length;
+    assert.equal(pastAttachCount, 1, 'single-bind fast path attaches only one past slot when mixAB <= 0');
+
+    // Changing only hold.key / parts on the same generator G and domain does not re-bake the LUT
+    baked.length = 0;
+    hand.setClock(0); hand.step(ctx, 1 / 60, h2, d2);
+    hand.setClock(h2.part * 2);
+    hand.step(ctx, 1 / 60, h2, d2);
+    assert.equal(baked.length, 0, 'LUT slot cache keyed by G + domain avoids re-baking across key/parts changes');
+  } finally { hand.dispose(); tcClear(); }
+});

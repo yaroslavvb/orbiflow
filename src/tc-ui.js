@@ -15,7 +15,7 @@
 // that does not fit the relations is kept in the card and not put on the picture until it does.
 
 import { tcGet, tcSet, tcClear, tcListen, tcImages, tcIsPlain, tcInfo, tcFresh } from './tc-store.js';
-import { tcGroup, tcGenSets, tcRows, tcCheck, tcMend, tcValidPerms, valueOfWord } from './tc-kernel.js';
+import { tcGroup, tcGenSets, tcGens, tcRows, tcCheck, tcMend, tcValidPerms, valueOfWord } from './tc-kernel.js';
 import { offsetsWith, offsetsOpen, offsetsFit, countOpen, permId, permShift, permCycles, wordText, gcd } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
 import { sigText } from './model.js';
@@ -202,7 +202,7 @@ export function tcSummary(a = tcGet(), timed = true) {
   return out.join(' · ');
 }
 
-const keyOffMemo = { base: null, still: false, off: '' };
+const keyOffCache = new Map();
 /**
  * Why the bar's Time + Color key has nothing to set on this surface and print, or '' when something can be set
  * (or an assignment is already active and can be viewed or cleared). His note of Mon 14 Dec 2026, 21:17:
@@ -219,15 +219,21 @@ export function tcKeyOff(m, base, { still = false, a = tcGet() } = {}) {
     if (!plainCol || (!still && !plainTime)) return '';
   }
   if (!base) return '';
-  if (keyOffMemo.base === base && keyOffMemo.still === still) return keyOffMemo.off;
-  const grp = tcGroup(base), sets = grp ? tcGenSets(base) : [], gens = sets[0] || [];
+  const ckey = sig
+    ? `${sig}|${still ? 1 : 0}|${base.kind || ''}|${base.tc ? 1 : 0}|${base.walls ? base.walls.length : 0}|${base.syms ? base.syms.length : 0}|${base.group ? base.group.length : 0}|${base.rosette ? 1 : 0}|${base.frieze ? 1 : 0}`
+    : '';
+  if (ckey && keyOffCache.has(ckey)) return keyOffCache.get(ckey);
+  const grp = tcGroup(base), gens = grp ? (tcGens(base, 0) || []) : [];
   let off = '';
   if (!grp || !gens.length) off = 'No offsets here';
   else {
-    const o = openingOf(tcRows(base, 0), gens.length, sets.some((s) => s.length < 2));
+    const o = openingOf(tcRows(base, 0), gens.length, gens.length < 2);
     if (still ? !o.turn : (!o.part && !o.turn)) off = 'No offsets here';
   }
-  keyOffMemo.base = base; keyOffMemo.still = still; keyOffMemo.off = off;
+  if (ckey) {
+    if (keyOffCache.size >= 64) keyOffCache.clear();
+    keyOffCache.set(ckey, off);
+  }
   return off;
 }
 

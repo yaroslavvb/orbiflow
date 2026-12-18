@@ -16,7 +16,7 @@
 // for permutations they are checked on a ball of the Cayley graph, where every relation shows as a closed walk.
 // Pure: no DOM, no WebGL.
 
-import { I3, mul as mul3, apply as apply3, det as det3 } from './hyp.js';
+import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3 } from './hyp.js';
 
 // (the 3 x 3 products are hyp.js's, the same sums in the same order: the Time + Color files and the Clocks take them
 // from here as mul3 and apply3)
@@ -59,27 +59,40 @@ class PointTable {
   constructor(h = 1e-3, tol = 2e-6) { this.h = h; this.tol = tol; this.map = new Map(); this.pts = []; }
   _cell(c) { return Math.round(c / this.h); }
   _key(i, j, k, f) { return (((i + 32768) * 65536 + (j + 32768)) * 65536 + (k + 32768)) * 2 + (f ? 1 : 0); }
-  _alts(c) {
-    const x = c / this.h, i = Math.round(x), d = x - i;
-    return Math.abs(d) > 0.5 - 4e-3 ? [i, i + (d > 0 ? 1 : -1)] : [i];
-  }
-  find(c, flip) {
-    const A = this._alts(c[0]), B = this._alts(c[1]), C = this._alts(c[2]), tol = this.tol;
-    for (const i of A) for (const j of B) for (const k of C) {
-      const list = this.map.get(this._key(i, j, k, flip));
-      if (!list) continue;
-      for (const idx of list) {
-        const p = this.pts[idx];
-        if (Math.abs(p[0] - c[0]) < tol && Math.abs(p[1] - c[1]) < tol && Math.abs(p[2] - c[2]) < tol) return idx;
-      }
+  _match(i, j, k, flip, x, y, z) {
+    const list = this.map.get(this._key(i, j, k, flip));
+    if (!list) return -1;
+    const pts = this.pts, tol = this.tol;
+    for (let m = 0; m < list.length; m++) {
+      const idx = list[m], b = idx * 3;
+      if (Math.abs(pts[b] - x) < tol && Math.abs(pts[b + 1] - y) < tol && Math.abs(pts[b + 2] - z) < tol) return idx;
     }
     return -1;
   }
-  add(c, flip, idx) {
-    const key = this._key(this._cell(c[0]), this._cell(c[1]), this._cell(c[2]), flip), list = this.map.get(key);
-    this.pts[idx] = c;
+  find3(x, y, z, flip) {
+    const ih = 1 / this.h, ax = x * ih, ay = y * ih, az = z * ih;
+    const i0 = Math.round(ax), j0 = Math.round(ay), k0 = Math.round(az);
+    const dx = ax - i0, dy = ay - j0, dz = az - k0;
+    const hx = Math.abs(dx) > 0.5 - 4e-3, hy = Math.abs(dy) > 0.5 - 4e-3, hz = Math.abs(dz) > 0.5 - 4e-3;
+    const hit = this._match(i0, j0, k0, flip, x, y, z);
+    if (hit >= 0 || (!hx && !hy && !hz)) return hit;
+    const i1 = i0 + (dx > 0 ? 1 : -1), j1 = j0 + (dy > 0 ? 1 : -1), k1 = k0 + (dz > 0 ? 1 : -1);
+    const ni = hx ? 2 : 1, nj = hy ? 2 : 1, nk = hz ? 2 : 1;
+    for (let a = 0; a < ni; a++) for (let b = 0; b < nj; b++) for (let c = 0; c < nk; c++) {
+      if (a === 0 && b === 0 && c === 0) continue;
+      const idx = this._match(a ? i1 : i0, b ? j1 : j0, c ? k1 : k0, flip, x, y, z);
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  }
+  add3(x, y, z, flip, idx) {
+    const key = this._key(this._cell(x), this._cell(y), this._cell(z), flip), list = this.map.get(key);
+    const b = idx * 3;
+    this.pts[b] = x; this.pts[b + 1] = y; this.pts[b + 2] = z;
     if (list) list.push(idx); else this.map.set(key, [idx]);
   }
+  find(c, flip) { return this.find3(c[0], c[1], c[2], flip); }
+  add(c, flip, idx) { this.add3(c[0], c[1], c[2], flip, idx); }
 }
 
 /**
@@ -102,15 +115,29 @@ export function cayleyBall(kind, p0, gens, { maxDepth = 6, maxCount = 6000, reac
     if (!own) steps.push({ M: Mi, g, sgn: -1, flip: fl });
   });
   const table = new PointTable(), list = [{ M: I3.slice(), par: -1, via: -1, depth: 0, flip: false }];
-  table.add(coordsOf(kind, p0, p0, scale), false, 0);
-  const far = (w) => {
-    if (!(reach < Infinity)) return false;
-    if (kind === 'H') return w[2] * p0[2] - w[0] * p0[0] - w[1] * p0[1] > Math.cosh(reach);
-    if (kind === 'S') return false;
-    return Math.hypot(w[0] - p0[0], w[1] - p0[1]) > reach;
+  const p00 = p0[0], p01 = p0[1], p02 = p0[2], invScale = 1 / scale;
+  const isH = kind === 'H', isS = kind === 'S', hasReach = reach < Infinity, coshReach = isH && hasReach ? Math.cosh(reach) : Infinity;
+  const addCoord = (wx, wy, wz, flip, idx) => {
+    if (isH) table.add3(Math.asinh(wx), Math.asinh(wy), 0, flip, idx);
+    else if (isS) table.add3(wx, wy, wz, flip, idx);
+    else table.add3((wx - p00) * invScale, (wy - p01) * invScale, 0, flip, idx);
   };
-  const find = (M, flip = flipsIso(kind, M)) => table.find(coordsOf(kind, apply3(M, p0), p0, scale), flip);
-  const ns = steps.length, edges = [];
+  const findCoord = (wx, wy, wz, flip) => (
+    isH ? table.find3(Math.asinh(wx), Math.asinh(wy), 0, flip)
+      : isS ? table.find3(wx, wy, wz, flip)
+        : table.find3((wx - p00) * invScale, (wy - p01) * invScale, 0, flip)
+  );
+  addCoord(p00, p01, p02, false, 0);
+  const tmpM = new Array(9), tmpW = new Array(3);
+  const find = (M, flip = flipsIso(kind, M)) => {
+    applyInto(tmpW, M, p0);
+    return findCoord(tmpW[0], tmpW[1], tmpW[2], flip);
+  };
+  const ns = steps.length;
+  const useTypedEdges = maxCount <= 32768 && ns > 0;
+  const edges = useTypedEdges ? new Int32Array(maxCount * ns) : [];
+  let edgeLen = 0;
+  const pushEdge = useTypedEdges ? (v) => { edges[edgeLen++] = v; } : (v) => { edges.push(v); };
   let full = true, missing = want ? want.length : 0;
   const wantIdx = want ? want.map(() => -1) : null;
   const note = (idx) => {
@@ -126,18 +153,25 @@ export function cayleyBall(kind, p0, gens, { maxDepth = 6, maxCount = 6000, reac
     const el = list[head];
     if (el.depth >= maxDepth || (want && !missing)) break;
     for (let si = 0; si < ns; si++) {
-      const s = steps[si], M = mul3(el.M, s.M), w = apply3(M, p0);
-      if (!w.every(Number.isFinite) || far(w)) { edges.push(-1); continue; }
-      const flip = el.flip !== s.flip, c = coordsOf(kind, w, p0, scale);
-      let idx = table.find(c, flip);
+      const s = steps[si];
+      mulInto(tmpM, el.M, s.M);
+      applyInto(tmpW, tmpM, p0);
+      const wx = tmpW[0], wy = tmpW[1], wz = tmpW[2];
+      if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(wz)) { pushEdge(-1); continue; }
+      if (hasReach) {
+        if (isH) { if (wz * p02 - wx * p00 - wy * p01 > coshReach) { pushEdge(-1); continue; } }
+        else if (!isS && Math.hypot(wx - p00, wy - p01) > reach) { pushEdge(-1); continue; }
+      }
+      const flip = el.flip !== s.flip;
+      let idx = findCoord(wx, wy, wz, flip);
       if (idx < 0) {
-        if (list.length >= maxCount) { full = false; edges.push(-1); continue; }
+        if (list.length >= maxCount) { full = false; pushEdge(-1); continue; }
         idx = list.length;
-        list.push({ M, par: head, via: si, depth: el.depth + 1, flip });
-        table.add(c, flip, idx);
+        list.push({ M: tmpM.slice(), par: head, via: si, depth: el.depth + 1, flip });
+        addCoord(wx, wy, wz, flip, idx);
         note(idx);
       }
-      edges.push(idx);
+      pushEdge(idx);
     }
   }
   // (the elements that were not walked on from: where their steps lead, as far as that is in the ball)
@@ -145,11 +179,15 @@ export function cayleyBall(kind, p0, gens, { maxDepth = 6, maxCount = 6000, reac
   for (let e = expanded; e < list.length; e++) {
     const el = list[e];
     for (let si = 0; si < ns; si++) {
-      const s = steps[si], M = mul3(el.M, s.M), w = apply3(M, p0);
-      edges.push(w.every(Number.isFinite) ? table.find(coordsOf(kind, w, p0, scale), el.flip !== s.flip) : -1);
+      const s = steps[si];
+      mulInto(tmpM, el.M, s.M);
+      applyInto(tmpW, tmpM, p0);
+      const wx = tmpW[0], wy = tmpW[1], wz = tmpW[2];
+      pushEdge(Number.isFinite(wx) && Number.isFinite(wy) && Number.isFinite(wz) ? findCoord(wx, wy, wz, el.flip !== s.flip) : -1);
     }
   }
-  return { kind, p0, k: gens.length, steps, list, edge: Int32Array.from(edges), find, full, expanded, wantIdx };
+  const edge = useTypedEdges ? edges.slice(0, edgeLen) : Int32Array.from(edges);
+  return { kind, p0, k: gens.length, steps, list, edge, find, full, expanded, wantIdx };
 }
 
 /** The word of an element of a ball: the steps from the identity to it, as [generator, +1 or -1] pairs. */

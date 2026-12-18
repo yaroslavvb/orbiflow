@@ -6,7 +6,7 @@ import { makeModel, decode, shift, settle, refreshView } from '../src/model.js';
 import { straightStep, fromDisc, ORIGIN, apply, dist, inv, tx, ty, reflect } from '../src/hyp.js';
 import { buildFluidDomain, tcSigOf, tcPlanOn, domainShapeKey, picToDomMatrix, foldPoint, foldSpherePoint, tcLatticeRemap } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcInfo, tcParse, tcText, tcImages } from '../src/tc-store.js';
-import { tcGens, tcGenSets, tcRows, tcLocate, tcViewInto, tcNoteStep } from '../src/tc-kernel.js';
+import { tcGroup, tcGens, tcGenSets, tcRows, tcCheck, tcLocate, tcViewInto, tcNoteStep } from '../src/tc-kernel.js';
 import { buildJets, jetPackets, TC_MAX_JETS } from '../src/jets.js';
 import { apply3, mul3, offsetsFit, offsetsOpen } from '../src/tc-group.js';
 
@@ -482,5 +482,30 @@ test('n-1214-152434: tcViewInto preserves fountain coset across rim drags and re
     const maxDiff = Math.max(...P0.M.map((v, i) => Math.abs(v - PEnd.M[i])));
     assert.ok(maxDiff < 1e-8, `${label}: carried rim+reroot round trip restored matrix & coset (${maxDiff})`);
   }
+  tcClear();
+});
+
+test('tcCheck reuses _checkBall on tcGroup and tcLocate preserves identity & multi-step inverses', () => {
+  const m = makeModel('*642'), base = buildFluidDomain(m), grp = tcGroup(base);
+  const gens = tcGens(base, 0);
+  const good = gens.map((_, i) => ({ p: [1, 0], t: i === 2 ? 1 : 0 }));
+  const bad = gens.map(() => ({ p: [1, 2, 0], t: 0 }));
+  assert.equal(tcCheck(base, 0, good, 2).ok, true);
+  const ball1 = grp._checkBall;
+  assert.ok(ball1 && ball1.list.length > 0, '_checkBall cached on grp');
+  assert.equal(tcCheck(base, 0, bad, 2).ok, false);
+  assert.equal(grp._checkBall, ball1, 'second tcCheck reuses cached _checkBall');
+
+  tcClear();
+  tcSet({ ...tcParse('c2.0.0.1_t2.0.0.1'), sig: tcSigOf(m) });
+  const dom = buildFluidDomain(m);
+  const home = tcLocate(dom.tc, [0, 0, 1]);
+  assert.equal(home.vi, 0);
+  assert.deepEqual(home.f, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const far = fromDisc(0.92, 0.25);
+  const loc = tcLocate(dom.tc, far);
+  const back = apply3(loc.f, far);
+  const round = apply3(loc.g, back);
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(round[i] - far[i]) < 1e-9, 'loc.g * loc.f restores crossed point');
   tcClear();
 });
