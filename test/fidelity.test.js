@@ -4333,3 +4333,38 @@ test('Time + Color sparsely samples after link, uses two slots, and retains inde
   pipe.detachGL();
   assert.equal(gl.stats.programsCreated, gl.stats.programsDeleted);
 });
+
+test('Clocks spaced 2d-blur coast deceleration uses trapezoidal interval speed while preserving ground/snap/slow/adjacent pops', () => {
+  const w = 32, h = 32;
+  const makeScrolls = (fgFrac, bg = 0, fg = 220) => {
+    const rgba = new Uint8Array(w * h * 4);
+    const cut = Math.round(w * h * fgFrac);
+    for (let i = 0; i < w * h; i++) {
+      const v = i < cut ? fg : bg;
+      rgba[i * 4] = v; rgba[i * 4 + 1] = v; rgba[i * 4 + 2] = v; rgba[i * 4 + 3] = 255;
+    }
+    return rgba;
+  };
+  const hi = makeScrolls(0.18), lo = makeScrolls(0.05), bgJump = makeScrolls(0.18, 45);
+
+  const runCase = (opts) => {
+    let now = 1000;
+    const tracker = createFidelityTracker({ nowFn: () => now });
+    const sample = (bytes, dt, extra = {}) => {
+      now += dt;
+      tracker.sampleCanvasPixels(bytes, w, h, { t: now, source: 'clocks', renderPath: '2d-blur', ...extra });
+    };
+    sample(hi, 0, { stepPx: opts.prevStep, moving: true });
+    sample(hi, 150, { stepPx: opts.prevStep, moving: true });
+    sample(opts.nextFrame || lo, opts.dt, { stepPx: opts.curStep, moving: true, ...opts.extra });
+    return tracker.get().events;
+  };
+
+  // Spaced 150ms Clocks 2d-blur coast from fast motion (50px -> 3px) traveled >200px: no false luma-pop.
+  assert.deepEqual(runCase({ prevStep: 50, curStep: 3, dt: 150 }), []);
+  // Ground luma shift, pathOrSnap, slow speed, and adjacent frames must still fire luma-pop.
+  assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 150, nextFrame: bgJump }).some((e) => e.kind === 'luma-pop'));
+  assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 150, extra: { restSnap: true } }).some((e) => e.kind === 'luma-pop'));
+  assert.ok(runCase({ prevStep: 4, curStep: 3, dt: 150 }).some((e) => e.kind === 'luma-pop'));
+  assert.ok(runCase({ prevStep: 50, curStep: 3, dt: 17 }).some((e) => e.kind === 'luma-pop'));
+});

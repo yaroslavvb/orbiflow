@@ -498,8 +498,9 @@ export function createFidelityTracker({
 
   function evaluateAppearancePop(st, nowT, meta = null, opts = {}) {
     const curRenderPath = String(meta?.renderPath || '');
+    const speedVal = Number.isFinite(meta?.stepPx) ? meta.stepPx : (Number.isFinite(meta?.speedPx) ? meta.speedPx : 0);
     const curApp = {
-      t: nowT, renderPath: curRenderPath, lumaMean: st.lumaMean, lumaStd: st.lumaStd, lumaContrast: st.lumaContrast,
+      t: nowT, renderPath: curRenderPath, speedPx: speedVal, lumaMean: st.lumaMean, lumaStd: st.lumaStd, lumaContrast: st.lumaContrast,
       bgLuma: st.bgLuma, meanEdge: st.meanEdge, meanFine: st.meanFine, fgCov: st.fgCov, inkMass: st.inkMass,
       satMean: st.satMean, rgMean: st.rgMean, ybMean: st.ybMean, blockRgb: st.blockRgb, blockChroma: st.blockChroma,
       rimLuma: st.rimLuma, rimSat: st.rimSat, rimCov: st.rimCov, rimContrast: st.rimContrast,
@@ -516,7 +517,6 @@ export function createFidelityTracker({
 
     const prevRenderPath = String(prevApp.renderPath || '');
     const renderPathChanged = Boolean(curRenderPath && prevRenderPath && curRenderPath !== prevRenderPath);
-    const speedVal = Number.isFinite(meta?.stepPx) ? meta.stepPx : (Number.isFinite(meta?.speedPx) ? meta.speedPx : 0);
     const pptVal = meta?.ppt ?? ppt;
     const hasBg = Number.isFinite(st.bgLuma) && Number.isFinite(prevApp.bgLuma);
     const groundVisible = (!Number.isFinite(st.fgCov) || st.fgCov < 0.75) && (!Number.isFinite(prevApp.fgCov) || prevApp.fgCov < 0.75);
@@ -624,7 +624,8 @@ export function createFidelityTracker({
       // different part of the orbifold rather than a single-frame pop (e.g. rotating ×'s two giant scrolls, n-1213-090452,
       // or fast Play x16 in 3333 UHP). Ground shifts (bgGroundPop above), blank frames, path/LOD snaps, and adjacent frames
       // still fire normally.
-      if (blurToBlur && !pathOrSnap && dtMs >= 50 && speedVal * (dtMs / 16.67) >= 120) {
+      const blurSpeed = Number.isFinite(prevApp.speedPx) ? 0.5 * (speedVal + prevApp.speedPx) : speedVal;
+      if (blurToBlur && !pathOrSnap && dtMs >= 50 && blurSpeed * (dtMs / 16.67) >= 120) {
         prevApp2 = prevApp; prevApp = curApp; return;
       }
       // On Riemann's sphere/ball (clocks-ball-gl), a late frame during continuous motion turns the ball further
