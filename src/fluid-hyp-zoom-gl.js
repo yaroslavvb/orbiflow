@@ -222,7 +222,7 @@ void main() {
     float margin = 1.5 / float(max(1, uRes));
     if (prevUv.x > margin && prevUv.x < 1.0 - margin && prevUv.y > margin && prevUv.y < 1.0 - margin) {
       if (uIsVel == 0) {
-        o = sampleDyeCrisp(uSelf, prevUv, float(uRes), abs(uHalfR - uPrevHalfR) < 1e-4 ? 0.04 : 0.45);
+        o = sampleDyeCrisp(uSelf, prevUv, float(uRes), abs(uHalfR - uPrevHalfR) < 1e-4 ? 0.55 : 0.45);
         return;
       }
       vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
@@ -864,7 +864,7 @@ export function createFluidHypZoomGL(
       // shift is measured from the retained grid, including wall changes.
       // Recenter within a tenth of the soft border (0.085 of the texture).
       const shiftEps = Math.max(1e-4, 0.5 * curHalfR / Math.max(64, DYE_RES));
-      const keepGrid = (isUhp || isBand || shiftedDisc) && sameDomain && !coldInit && !octaveChanged
+      const keepGrid = sameDomain && !coldInit && !octaveChanged
         && maxDiscTravel(shiftM) < 0.016 * curHalfR;
       const needReproject = !keepGrid && (coldInit || octaveChanged || maxAbsDiff3(shiftM, I3) > shiftEps);
       if (needReproject || !sameDomain) anchorDirty = true;

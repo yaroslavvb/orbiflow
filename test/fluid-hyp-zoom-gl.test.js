@@ -964,3 +964,34 @@ test('a tablet returns to fine detail after stopping within the margin of a shif
   assert.equal(hz.dyeRes, 1024);
   hz.dispose();
 });
+
+test('centered disc keeps grid across small pan steps and uses crisp fixed-zoom dye reprojection', () => {
+  resetFlags();
+  const m = HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS.match(/sampleDyeCrisp\(\s*uSelf\s*,\s*prevUv\s*,\s*float\(uRes\)\s*,\s*[^?]+\?\s*([0-9.]+)\s*:\s*([0-9.]+)\s*\)/);
+  assert.ok(m, 'HYP_ZOOM_SHIFT_INIT_FS passes crispness on uSelf dye shift');
+  assert.ok(Number(m[1]) >= 0.45 && Number(m[2]) >= 0.45, `fixed-zoom (${m[1]}) and span-change (${m[2]}) reprojection both preserve crisp dye`);
+
+  const env = createMockWebGL2(), gl = env.gl;
+  const fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const tex = { attach: u => u };
+  const hz = createFluidHypZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt });
+  const d = buildFluidDomain(makeModel(parseSignature('*2223')));
+  const opts = { wantHalfR: 0.78, zoom: 1.5, parentPpt: 2.6, parentVelTex: tex, parentDyeTex: tex };
+  const draws = () => env.events.drawsByTag.get('HYP_ZOOM_SHIFT_INIT_FS') || 0;
+  assert.ok(hz.syncWindow(d, { ...opts, M: tx(0) }));
+  let anchor = 0, shifts = 0;
+  for (let i = 1; i <= 40; i++) {
+    const camera = 0.0025 * i;
+    const before = draws();
+    assert.ok(hz.syncWindow(d, { ...opts, M: tx(camera) }));
+    if (draws() > before) {
+      assert.equal(draws() - before, 2, 'recentering shifts both vel and dye once');
+      anchor = camera;
+      shifts++;
+    }
+    const expected = tx(camera - anchor);
+    assert.ok(hz.childInvC().every((x, j) => Math.abs(x - expected[j]) < 1e-8), `centered disc frame ${i} tracks camera`);
+  }
+  assert.ok(shifts > 0 && shifts < 20, `centered disc skips redundant per-frame reprojection (${shifts}/40 frames shifted)`);
+  hz.dispose();
+});
