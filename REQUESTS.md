@@ -23327,3 +23327,38 @@ Typed in session `756abbf1` (Antigravity on `mini`).
 - Principle 11. Unit tests (`test/hyp-deep-zoom.test.js`, `test/chart.test.js`, `test/fluid-hyp-zoom-gl.test.js`, `test/zoom-render.test.js`, `test/pattern-gestures.test.js`, `test/view-offset-address.test.js`, `test/collector-guard.test.js`, `test/telemetry-page.test.js`): **137/138 pass** (1 skipped: WebKit not installed); 3 fails in broader sweep (`test/one-scale.test.js` lines 232 & 304, `test/waves.test.js:643`) confirmed pre-existing on clean `d03380a3`. Deep-zoom `contact-sheet.mjs` (`lz=115.129255`, `dr=0.45`, `*642` Jets) passed **10/10** stills across `laptop`, `ipad-chrome`, `ipad-safari`, `pixel-10`, `pixel-9` × dark/light (0 overflow, 0 errors; laptop/iPad/Pixel stills visually inspected). **Not tried:** physical M5/iPad/Pixel devices, Safari/WebKit, full `npm run gate`, 2D mirror-line overlays skipped in deep mode, or `weave` on a surface with active weave bands (`*642`/`3333`/`2223` returned `bands: 0` even at `Z = 1`).
 
 **Waiting for his look** on desktop/iPad at [`*642` Jets (scroll in forever at the edge)](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&dir=mirror.1) and [`*642` Jets at `Z = 10^50`](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&print=jets&tc=c2.0.0.1_t2.0.0.1&lz=115.129255&dr=0.45&da=0&dm=1_0_0_0_1_0_0_0_1) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&dir=mirror.1)).
+
+## Fri 18 Dec 2026 · n-1218-133216 · At the pattern the edges between tiles go out to the rim · Hub #432
+
+> I just unfolded 732 on my iPad and I'm looking at the edges between tiles and they cut off at some point, so I want the edges between tiles to extend all the way to infinity.
+
+(Fri 18 Dec, 13:32, n-1218-133216.)
+
+**Telemetry.** iPad (M4) · Chrome 159, build `e5edf57`, on GitHub Pages, `732` · jets · disc, the Surface with Unfold open; 43 episodes in those minutes, 27 of them on that view. Nearest episode 31436. His view: https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&v=0_-1.4626219412_0.1069534909_0.9610198873&eye=-0.304_0.259_1_-0.099&tab=surface&unf=0.034 . Replay: `node tools/repro-episode.mjs 31436`
+
+**Reproduced** on the live page (build `43d294f`), in headless Chromium at his iPad's size: at `unf=1` the edges of 732 end about nine tenths of the way out, some in half-drawn stars, and the commas go on to the rim without them.
+
+**Class.** The edges between the copies of the tile at the pattern, on every hyperbolic unfolding: cone points (732, 2223), mirrors (∗732), a mirror with a cone point (3∗4), a handle (o2), a funnel (23f); in the disc and in Klein's chart; at each of his screens. A flat or a round surface shows all its copies' edges already.
+
+**Root cause.** A budget, and no word of his: the pattern kept at most 2200 edges, the longest first, and none shorter than 0.015 of the disc's radius (`OUTLINE`, `OUTLINE_MAX` in `src/vendor/folding/hyperbolic/tiling.js`). 732 has 4151 copies of 5 edges, so the cut fell at about 0.88 of the radius; on ∗732, with 8274 copies, the mirrors ended there too.
+
+**Built**
+
+- Where the tile does not reach the rim, every edge of every copy is an outline (`whole` in `buildTiling`): 20,750 on 732, of which 11,622 are drawn, an edge that two copies share being drawn once. One shorter than 0.045 of the radius pales with its length, and no further than 0.3 (`OUTLINE_FAINT`): the net thins toward the rim and does not stop. One shorter than 0.02 is drawn by its two ends.
+- A kaleidoscope's small mirrors are thinner toward the rim (`tilingLinesHyp` in `src/unfold-hyp.js`), so that the rim is a net of them and no band of red.
+- The seam audit is told by the tiling whether its edges were cut by the budget (`capped`); it had gone by their count (`src/unfold-outline-check.js`).
+- The Unfold view's state says how many edges the last draw handed to the renderer, the palest, and how far out they go (`outlines`), for the checks.
+
+**Not built, and his to say.** A tile that reaches the rim (24∞, 23∞, ∗23∞, ∞∞∞) keeps its cut and its fade toward the rim. On Mon 14 Dec, 22:13, on 24∞, he asked that there "after a couple of recursions, the edges are essentially invisible", and that stands. Whether those should go out to the rim too is under "His to decide" in `DESIGN_PRINCIPLES.md`.
+
+**Built and checked**
+
+- 0. A new section, `tools/check/unfold/the-edges-between-tiles-go-out-to-the-rim.mjs`: 732, ∗732, 2223, 3∗4, o2, 23f and 732 in Klein's chart, at the iPad, the laptop and the Pixel 10 (21 patterns): every edge of every copy is handed to the renderer, none paler than 0.3, the farthest within 3 in a hundred of the rim (a funnel's: 10); 24∞ and ∗23∞ keep their cut. In node (`test/unfold-hyp.test.js`): the same on nine keys, and four whose tile reaches the rim.
+- 10. By the picture, on 732: of 720 places on the circle at 0.955 of the radius, those that show a line across it were 46, 28 and 22 on the iPad, the laptop and the Pixel 10, and are 149, 106 and 162. The check asks 80.
+- 7. A tile that reaches the rim is drawn as it was: the stills of 24∞ and ∗23∞ are the same picture, pixel for pixel. In Klein's chart 732 changes little: there the outer edges were long enough to be drawn already.
+- 8. The cost, in CPU time on the mini: over the last tenth of the way to the pattern, a frame's lines take 1.2 ms on 732 where they took 0.4, and 1.7 ms on ∗732 where they took 0.4. Nothing at rest, and nothing on a surface with fewer copies (3333: as before).
+- One check's floor moved. "The last layer is still unfolding at 99.9%" counts, of 360 places at 0.992 of the radius, those that still show the ground a thousandth before the end. The edges' lines now lie over part of that ring: ∗642 had 147 such places and has 68, ∗237 152 and 37, 2223 209 and 112, 2∗32 145 and 74, 222222 209 and 193. The floor was 60 and is 20; after the end none shows the ground, as before.
+- The run, on the mini, Chrome for Testing 158, on the tree of this entry and the next together: the 45 sections of the Unfold area (598 checks). Ten fail there: nine that a clean copy of `main` `cc1d8b90` fails too (eight with the same numbers, one a tenth of a second apart), and one of the next entry's, its check of the ball's light, which is mended there. The unit suite: 5009 tests, the 48 failures of `main`'s own tree and no other.
+- 11. **Not tried:** his iPad, his phones, Safari, his Mac's Chrome. Chromium at his sizes, not his devices.
+
+**Waiting for his look** on the iPad at [732 unfolded](https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&tab=surface&unf=1): the edges between the tiles go out to the rim.

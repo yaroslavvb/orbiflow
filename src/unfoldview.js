@@ -729,6 +729,21 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         solid: sheetIsSolid(scene), marksOf: points.length,
         // (the red line where the sheet passes through itself, as the last draw handed it to the renderer: how many lines, how long together in The Folding's units, the palest of them, and a few of its points for probe())
         cross: crossNow || { lines: 0, length: 0, alpha: 0, at: [] },
+        // (the edges between the copies, as the last draw handed them to the renderer: how many, the palest, and how far
+        //  out the farthest goes in the pattern's own disc of radius 1; whole: every edge of every copy is among them, out
+        //  to the rim (tiling.js, OUTLINE_FAINT). Counted when asked for: a pattern has thousands)
+        get outlines() {
+          const T = submitted && submitted.tiling, list = T && Array.isArray(T.outlines) ? T.outlines : null;
+          if (!list) return { n: 0, of: 0, far: 0, faintest: 0, whole: false, capped: false };
+          let n = 0, far = 0, faintest = 1;
+          for (const L of list) {
+            if (!L.shown || !L.out) continue;
+            n++;
+            if (typeof L.alpha === 'number' && L.alpha < faintest) faintest = L.alpha;
+            for (let i = 0; i + 1 < L.out.length; i += 3) { const r = Math.hypot(L.out[i], L.out[i + 1]); if (r > far) far = r; }
+          }
+          return { n, of: list.length, far, faintest: n ? faintest : 0, whole: !!T.whole, capped: !!T.capped };
+        },
         view: scene.printed ? host.camera() : R ? R.getView() : null, stats: !scene.printed && R && R.stats ? { triangles: R.stats.triangles, vertices: R.stats.vertices, frames: R.stats.frames, printUploads: R.stats.printUploads, solid: !!R.stats.solid, sortMs: R.stats.sortMs || 0, moments: R.stats.moments || 0, cpuMs: R.stats.cpuMs || 0 } : null,
         // (blur: the shutter's word on the frame shown: render3d.js, R.blurInfo; marksSmeared: the marks that frame drew over their ways)
         blur: exposure(), marksSmeared,

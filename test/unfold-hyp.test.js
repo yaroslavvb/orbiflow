@@ -14,6 +14,7 @@ import {
 import { hypUnfoldKey, canUnfoldHyp, buildUnfoldHyp, patternDisc, DENSITY, HORN_MOUTH } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
 import { __test as R3 } from '../src/vendor/zipper/render3d.js';
+import { OUTLINE, OUTLINE_MAX, OUTLINE_FAINT, OUTLINE_ALL } from '../src/vendor/folding/hyperbolic/tiling.js';
 import { build, pose } from '../src/figure.js';
 import { marked } from '../src/marks.js';
 
@@ -943,6 +944,55 @@ test('every visible copy seam stays outlined at full opacity and clear contrast 
     const tl = tilingLines(sc, 1, 1, pageLook(DARK_THEME, true));
     assert.ok(tl.length > sc.edges.length && tl.every((l) => finite(l.points) && l.width > 0 && (l.alpha === undefined || l.alpha > 0)), `${id} pattern`);
   }
+});
+
+// His note of Fri 18 Dec 2026, 13:32, on 732 unfolded on the iPad: "I'm looking at the edges between tiles and they cut
+// off at some point, so I want the edges between tiles to extend all the way to infinity." The class: the pattern of
+// every hyperbolic unfolding whose tile does not reach the rim (cone points, mirrors, a funnel, a handle), in the disc
+// and in Klein's chart. A tile that reaches the rim keeps its cut and its fade: his note of Mon 14 Dec 2026, 22:13,
+// on 24∞ ("after a couple of recursions, the edges are essentially invisible").
+test('a tile that does not reach the rim has every edge of every copy out to the rim; a tile that reaches it keeps its cut (n-1218-133216)', () => {
+  const spanOf = (o) => { let len = 0; for (let i = 1, n = o.out.length / 3; i < n; i++) len += Math.hypot(o.out[3 * i] - o.out[3 * (i - 1)], o.out[3 * i + 1] - o.out[3 * (i - 1) + 1]); return len; };
+  const farOf = (o) => { let far = 0; for (let i = 0, n = o.out.length / 3; i < n; i++) far = Math.max(far, Math.hypot(o.out[3 * i], o.out[3 * i + 1])); return far; };
+  const said = [];
+  for (const [key, chart] of [['h:7.3.2', 'disc'], ['h:7.3.2', 'klein'], ['h:*7.3.2', 'disc'], ['h:2.2.2.3', 'disc'], ['h:3.3.3.3', 'disc'], ['h:3*4', 'disc'], ['h:2.3*', 'disc'], ['h:o2', 'disc'], ['h:2.3f', 'disc']]) {
+    const sc = buildUnfold(key, { chart });
+    assert.ok(sc, key);
+    const T = tilingOf(sc), copies = T.plan.copies, per = T.levels.at(-1).mesh.boundary.length, name = `${key} (${chart})`;
+    assert.equal(T.whole, true, `${name}: the tile does not reach the rim`);
+    assert.ok((copies.length - 1) * per <= OUTLINE_ALL, `${name}: its edges are within the most that are drawn (${(copies.length - 1) * per})`);
+    assert.equal(T.capped, false, `${name}: none is cut`);
+    assert.equal(T.outlines.length, (copies.length - 1) * per, `${name}: every edge of every copy is an outline`);
+    assert.ok(T.outlines.every((o) => o.alpha >= OUTLINE_FAINT && o.alpha <= 1), `${name}: none pales further than ${OUTLINE_FAINT}`);
+    mapUnfold(sc, 0);
+    mapTiling(sc, 1);
+    const shown = T.outlines.filter((o) => o.shown);
+    // every copy has its edges drawn, by itself or by the neighbour that shares one (dup)
+    const drawn = new Set(shown.map((o) => o.copy));
+    const lone = copies.filter((c) => c.index > 0 && !drawn.has(c.index) && !T.outlines.some((o) => o.copy === c.index && o.dup >= 0));
+    assert.equal(lone.length, 0, `${name}: no copy is left without an edge`);
+    const small = shown.filter((o) => spanOf(o) < OUTLINE[0]);
+    if (copies.length > 1000) assert.ok(small.length > 500, `${name}: the edges shorter than ${OUTLINE[0]}, which were cut, are drawn (${small.length})`);
+    const far = Math.max(...shown.map(farOf)), reach = Math.max(...copies.map((c) => Math.hypot(c.disc[0], c.disc[1]) + c.disc[2]));
+    if (!sc.hyp.funnels && !key.includes('f')) assert.ok(far > 0.97 && far > Math.min(1, reach) - 0.02, `${name}: the edges go as far out as the copies do (${far.toFixed(4)} of the radius; the copies ${reach.toFixed(4)})`);
+    for (const look of [pageLook(THEME, false), pageLook({ front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95] }, true)]) {
+      const lines = tilingLines(sc, 1, 1, look);
+      assert.ok(lines.length >= shown.length, `${name}: every shown edge is handed to the renderer (${lines.length} lines for ${shown.length})`);
+      assert.ok(lines.every((l) => finite(l.points) && l.width > 0 && (l.alpha === undefined || l.alpha >= OUTLINE_FAINT - 1e-9 || l.points.length > 6)), `${name}: no hairline too faint to see`);
+    }
+    said.push(`${name} ${T.outlines.length} edges, ${small.length} short, out to ${far.toFixed(3)}`);
+  }
+  for (const key of ['h:2.3.i', 'h:2.4.i', 'h:*2.3.i', 'h:i.i.i']) {
+    const sc = buildUnfold(key);
+    assert.ok(sc, key);
+    const T = tilingOf(sc);
+    assert.equal(T.whole, false, `${key}: the tile reaches the rim`);
+    assert.ok(T.outlines.length <= OUTLINE_MAX, `${key}: at most ${OUTLINE_MAX} outlines (${T.outlines.length})`);
+    mapUnfold(sc, 0);
+    mapTiling(sc, 1);
+    assert.ok(T.outlines.every((o) => T.plan.copies[o.copy].depth === 1 || spanOf(o) > OUTLINE[0] - 1e-3), `${key}: an edge shorter than ${OUTLINE[0]} is still left out`);
+  }
+  assert.ok(said.length === 9, said.join('; '));
 });
 
 test('standard, cusped, and funnel hyperbolic tilings keep staggered non-colliding z tiers and ball bounds (n-1214-160818)', () => {

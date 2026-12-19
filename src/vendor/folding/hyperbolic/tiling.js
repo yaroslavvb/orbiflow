@@ -56,6 +56,17 @@ const OVER_STEP = 0.22;
 export const START_S = 1e-4;
 /** The outlines of the copies: drawn for every edge whose disc span exceeds OUTLINE[0], full from OUTLINE[1]; at most OUTLINE_MAX edges (always including first-layer copies). */
 export const OUTLINE = Object.freeze([0.015, 0.045]), OUTLINE_MAX = 2200;
+/**
+ * A tile that does not reach the rim: the edges between its copies go out to the rim with them. His note of Fri 18 Dec
+ * 2026, 13:32, on 732 unfolded: "the edges between tiles ... cut off at some point, so I want the edges between tiles
+ * to extend all the way to infinity." Every edge of every copy is an outline there: one shorter than OUTLINE[1] pales
+ * with its length and no further than OUTLINE_FAINT, so the net thins toward the rim and never stops; an edge shorter
+ * than OUTLINE_STRAIGHT is drawn by its two ends. At most OUTLINE_ALL of them, the longest first.
+ * A tile that reaches the rim keeps the rule above: its outer edges hug the horocycles and pack into blobs, and he
+ * asked that they be "essentially invisible" after a couple of recursions (Mon 14 Dec 2026, 22:13, on 24∞;
+ * unfold-hyp.js, CUSP_EDGE_FADE).
+ */
+export const OUTLINE_FAINT = 0.3, OUTLINE_STRAIGHT = 0.02, OUTLINE_ALL = 40000;
 
 const LIFT_RAMP = 0.20;
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -585,18 +596,19 @@ export function buildTiling(O, D, plan, opts = {}) {
     const dm = 1 / (base + g[6] * xm + g[7] * ym + g[8] * wm);
     return { len, mx: (g[0] * xm + g[1] * ym + g[2] * wm) * dm, my: (g[3] * xm + g[4] * ym + g[5] * wm) * dm };
   };
+  // (whole: a tile that does not reach the rim has every edge of every copy, out to the rim: OUTLINE_FAINT)
+  const whole = !D.cusped, most = whole ? OUTLINE_ALL : OUTLINE_MAX;
   const cands = [];
   for (let k = 1; k < copies.length; k++) {
     const c = copies[k], g = c.g;
-    if (c.depth > 1 && !D.cusped && !(D.O && D.O.opened) && c.disc[2] < 0.005) continue;
     for (const b of rim) {
       const { len, mx, my } = edgeSpan(g, b);
-      if (c.depth === 1 || len > OUTLINE[0]) cands.push({ c, b, len, mx, my });
+      if (c.depth === 1 || whole || len > OUTLINE[0]) cands.push({ c, b, len, mx, my });
     }
   }
   cands.sort((a, b) => (b.c.depth === 1 ? 1 : 0) - (a.c.depth === 1 ? 1 : 0) || b.len - a.len || a.c.r - b.c.r || a.c.index - b.c.index);
-  const want = cands.slice(0, OUTLINE_MAX);
-  const s0 = cands.length > OUTLINE_MAX ? Math.max(OUTLINE[0], cands[OUTLINE_MAX].len) : OUTLINE[0], s1 = Math.max(OUTLINE[1], s0 + 0.01);
+  const want = cands.slice(0, most), capped = cands.length > most;
+  const s0 = capped ? Math.max(OUTLINE[0], cands[most].len) : OUTLINE[0], s1 = Math.max(OUTLINE[1], s0 + 0.01);
   const byCopy = new Map();
   for (const item of want) {
     let list = byCopy.get(item.c.index);
@@ -605,9 +617,9 @@ export function buildTiling(O, D, plan, opts = {}) {
   }
   const outlines = [];
   for (const { c, b, len, mx, my } of want) {
-    const alpha = Math.max(0, Math.min(1, (len - s0) / (s1 - s0)));
-    const every = len > 0.25 ? 1 : len > 0.1 ? 2 : 4;
+    const alpha = whole ? Math.max(OUTLINE_FAINT, Math.min(1, len / OUTLINE[1])) : Math.max(0, Math.min(1, (len - s0) / (s1 - s0)));
     const k = b.piece.length, idx = [];
+    const every = len > 0.25 ? 1 : len > 0.1 ? 2 : whole && len < OUTLINE_STRAIGHT ? Math.max(1, k - 1) : 4;
     for (let i = 0; i < k; i += every) idx.push(i);
     if (idx[idx.length - 1] !== k - 1) idx.push(k - 1);
     const X = new Float64Array(3 * idx.length);
@@ -629,7 +641,9 @@ export function buildTiling(O, D, plan, opts = {}) {
   // frame the folded tile ends on) so the eye does not step where the fold hands over to the pattern
   const discs = copies.map((c) => c.disc);
   if (opts.tileDisc) discs[0] = [opts.tileDisc[0], opts.tileDisc[1], opts.tileDisc[2]];
-  return { O, D, plan, levels: all, level, off, toff, n, m, pos, tri, uv, fade, outlines, state, discs, rimPoints, sOf: new Float32Array(K), frame: null, shown: 0, u: -1,
+  // (whole: every edge of every copy is an outline, out to the rim; capped: the plan had more edges than are drawn, so a
+  // missing one is a cut of the budget and no fault: unfold-outline-check.js)
+  return { O, D, plan, levels: all, level, off, toff, n, m, pos, tri, uv, fade, outlines, whole, capped, state, discs, rimPoints, sOf: new Float32Array(K), frame: null, shown: 0, u: -1,
     size: Math.sqrt(D.area), tolerance: tol, rims, turned };
 }
 

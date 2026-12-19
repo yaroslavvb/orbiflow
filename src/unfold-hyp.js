@@ -307,7 +307,10 @@ export function tilingLinesHyp(scene, u, k = 1, look = {}) {
     const e = byEdge.get(L.edge);
     lines.push({ points: L.out, color: first && e ? seamColour(e) : look.copy || COPY_RGB, width: (first ? UNFOLD_WIDTHS.copyMoving : UNFOLD_WIDTHS.copy) * thin, alpha: first ? 1 : L.alpha, xray: L.under ? 0 : 0.25, ...(edgeFade && !first ? { fade: edgeFade } : {}) });
   }
-  for (const L of T.outlines) if (L.shown && L.kind === 'mirror' && L.alpha > 0.004) lines.push({ points: L.out, color: look.mirror || ink, width: UNFOLD_WIDTHS.copyMirror * thin * (0.5 + 0.5 * L.alpha), alpha: L.alpha, xray: L.under ? 0 : 0.3, ...(edgeFade && !L.moving ? { fade: edgeFade } : {}) });
+  // (a tile that does not reach the rim has its mirrors out to the rim, tiling.js OUTLINE_FAINT: the small ones are thinner
+  // there, so that the rim is a net of them and no band of their colour)
+  const thinOf = T.whole ? (a) => 0.3 + 0.7 * a : (a) => 0.5 + 0.5 * a;
+  for (const L of T.outlines) if (L.shown && L.kind === 'mirror' && L.alpha > 0.004) lines.push({ points: L.out, color: look.mirror || ink, width: UNFOLD_WIDTHS.copyMirror * thin * thinOf(L.alpha), alpha: L.alpha, xray: L.under ? 0 : 0.3, ...(edgeFade && !L.moving ? { fade: edgeFade } : {}) });
   pushBaseEdges(lines, scene, k, look, seamColour);
   return lines;
 }

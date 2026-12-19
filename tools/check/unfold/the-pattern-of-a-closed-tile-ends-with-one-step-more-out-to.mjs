@@ -32,6 +32,12 @@ section('the pattern of a closed tile ends as a whole disc only at the last poin
   // (the list: his own surface, ∗642, with the print he had on it; the smallest triangles; cone points alone; a
   // cone point with mirrors; six corners. And two whose pattern has an end of its own, which have no such step)
   const rows = [], said = [];
+  // How many of the 360 places must still show the ground a thousandth before the end. Since Fri 18 Dec 2026 the edges
+  // between the copies go out to the rim with them (his note of 13:32 on 732: "I want the edges between tiles to extend
+  // all the way to infinity"; tiling.js, OUTLINE_FAINT), and their lines lie over part of the ring that the last step
+  // fills. Of 360 places, before the end: ∗642 147 and now 68, ∗237 152 and 37, 2223 209 and 112, 2∗32 145 and 74, 222222
+  // 209 and 193 (the floor was 60). After the end none, as before: that is what the check is for.
+  const BARE_BEFORE = 20;
   const { ctx: xc, page: P } = await open(ipad, 'k=*642&tab=surface&print=jets&marks=0', true, true);
   for (const [sig, extra] of [['*642', '&print=jets&marks=0'], ['*642', '&print=pebbles&marks=0'], ['*237', ''], ['2223', ''], ['2*32', ''], ['222222', '']]) {
     await P.goto(baseFor() + '#k=' + encodeURIComponent(sig) + '&tab=surface&theme=light' + extra); await P.reload();
@@ -47,7 +53,7 @@ section('the pattern of a closed tile ends as a whole disc only at the last poin
     await P.mouse.click(box.x + box.width - 2, box.y + box.height / 2); await waitFrames(P, 6);
     const after = await ringOf(P, 0.992), w1 = await P.evaluate(() => window.orbiflow.unfold.state());
     said.push(`${sig}${extra} ${before.bare}, ${after.bare} of ${after.seen}`);
-    if (!(before.seen >= 340 && after.seen >= 340 && before.bare >= 60 && after.bare === 0 && w0.shown === w0.copies && w1.shown === w1.copies && w1.j === 1 && w1.stop === 'pattern' && w0.words === `layer ${w0.layers} of ${w0.layers}`)) {
+    if (!(before.seen >= 340 && after.seen >= 340 && before.bare >= BARE_BEFORE && after.bare === 0 && w0.shown === w0.copies && w1.shown === w1.copies && w1.j === 1 && w1.stop === 'pattern' && w0.words === `layer ${w0.layers} of ${w0.layers}`)) {
       rows.push(`${sig}${extra}: of ${after.seen} places at 0.992 of the radius ${before.bare} showed the ground just before Pattern ("${w0.words}") and ${after.bare} after tapping the end (j=${w1.j}, ${w1.shown} of ${w1.copies} copies)`);
     }
   }

@@ -3,6 +3,9 @@
 import { apply, toDisc } from './vendor/folding/hyperbolic/h2.js';
 import { OUTLINE_MAX } from './vendor/folding/hyperbolic/tiling.js';
 
+// Was the plan's list of edges cut by its budget? A tiling says so itself (`capped`); one made before it did is taken by its count.
+const cut = T => (typeof T.capped === 'boolean' ? T.capped : T.outlines.length >= OUTLINE_MAX);
+
 const COPY_EDGES = 192, SITES = 16, LONG_ARC = 0.09;
 const distance = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 
@@ -54,7 +57,7 @@ function faint(line, paper, copy) {
 // lower bound on arc length. Ignore deliberate level-of-detail cuts.
 function omittedArcs(T, visit) {
   const rim = T.levels?.at(-1)?.mesh?.boundary, copies = T.plan?.copies;
-  if (!rim?.length || !copies || !T.state || T.outlines.length >= OUTLINE_MAX) return;
+  if (!rim?.length || !copies || !T.state || cut(T)) return;
   const kept = new Uint8Array(COPY_EDGES);
   for (const L of T.outlines) {
     const i = (L.copy - 1) * rim.length + L.edge;
@@ -110,7 +113,7 @@ export function checkOutlines({ scene, tiling, lines, project, width, height, ph
         // Ignore intentional fades near the rim or cap. A long landed
         // arc on an uncapped disc should never fade with copy center.
         const p = L.out, j = p?.length - 3;
-        if (!tiling.levels || L.moving || outlines.length >= OUTLINE_MAX || !(j > 0) ||
+        if (!tiling.levels || L.moving || cut(tiling) || !(j > 0) ||
             Math.hypot(p[0] - p[j], p[1] - p[j + 1]) <= LONG_ARC) continue;
       }
       visit(L.out, !L.moving && !L.mirror && L.kind !== 'mirror');

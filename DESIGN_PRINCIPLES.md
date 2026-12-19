@@ -809,6 +809,14 @@ stands and say so.
   cut that cannot be made? That takes the pointing out away on every surface with nothing to cut (∗642, 532, any
   surface cut all the way). A guard that did it was written on 17 Dec and taken out the same day. Kept as it
   stands. (`REQUESTS.md`, the entry of Thu 17 Dec, "After Cut nothing stays chosen".)
+- **The edges of a pattern whose tile reaches the rim.** 14 Dec 22:13, n-1214-221333, on 24∞ unfolded: *"currently,
+  the edges are lost a little bit, so I want, like, after a couple of recursions, the edges are essentially
+  invisible."* Built: where the tile reaches the rim, the copies' edges pale to nothing between 0.85 and 0.96 of the
+  radius. 18 Dec 13:32, n-1218-133216, on 732 unfolded: *"they cut off at some point, so I want the edges between
+  tiles to extend all the way to infinity."* Built for every tile that does not reach the rim. Both notes say that
+  an edge may not stop in the middle of the picture; they differ on what it does there. Should 24∞ and its kind
+  carry their edges to the rim now, as 732 does? Kept as it stands. (`REQUESTS.md`, the entry of Fri 18 Dec, "At
+  the pattern the edges between tiles go out to the rim".)
 - **Generators on a spinning globe.** 11 Dec 15:55, n-1211-155507, ∗432 on the iPad. Does “turn off” mean
   the marks vanished, or should they hide during fast turns? Asked 15 Dec. Record draw and exposure counts
   while waiting. No change to the globe's behavior pending his word.
