@@ -23491,3 +23491,17 @@ The checks that stood made their zoom with a wheel, or about a point that stands
 - 11. **Not tried:** his laptop, his iPad, his phones, Safari; a frame's time on any of them.
 
 **Waiting for his look** on the laptop at [o's Jets under Decompose](https://yaroslavvb.github.io/orbiflow/#k=o&e=1.41421_0.461&print=jets&dec=1), dragging the twist: the ink shears with the cut on every frame.
+
+## Fri 18 Dec 2026 · n-1218-100234 · A zoom with no end on the flat and the round surfaces: a question for him
+
+> It would be nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere.
+
+(Fri 18 Dec, 10:02, n-1218-100234. His typed ask of the same day for an endless middle-mouse zoom on hyperbolic surfaces is the entry "Infinite middle-mouse zoom on hyperbolic orbifolds", Hub #431, built in `43d294f6`.)
+
+**Telemetry.** macOS 26 · Chrome 159 · M5 Max, build `77bdf55`, on GitHub Pages, `2222` · Jets · Riemann's sphere, zoom 0.65 to 8 (its end), picture 4010x2992; 14 episodes in those minutes. Nearest episode 31052, ended 10:02:27. His view at the zoom's end: https://yaroslavvb.github.io/orbiflow/#k=2222&e=01.32_2_0_0&chart=riemann&print=jets&ball=-0.9285592_-0.3706037_-0.0111765_0.0174883&z=8&pan=0.3044445_0.0144974 . Replay: `node tools/repro-episode.mjs 31052`
+
+**Looked at**, his view at the laptop's size (a still, Chromium on the mini): he faces the point at infinity. The copies stream in toward it, finer and finer, and the middle of the picture is an even haze about 200 px in radius, where a copy is a few pixels across and less.
+
+**Two readings, and why nothing is built.** On a hyperbolic disc the rim looks the same at every zoom, so a zoom with no end goes on showing more. The point at infinity of Riemann's sphere does not: the copies there get finer faster than a zoom opens them (a copy's size on the screen goes down as the zoom goes up), so the haze grows as the square root of the zoom, two and a half times as wide at 50 and three and a half at 100, where it fills most of the picture. Away from that point, and on a round surface, a zoom past 8 shows a part of one copy and the ink's own grain. So the end could be taken off the zoom there as it was on the disc, and the wheel would never stop, but the picture would not go on showing more. Whether he wants that, or means something else that the zoom into that point should show, is his to say: `DESIGN_PRINCIPLES.md`, "His to decide". The flat and the round surfaces keep the zoom's end at 8.
+
+**Found on the way, in the endless zoom of the disc** (not mended; `QUEUE.md`, item 23; Hub #431.4): past a zoom of 8 a one-finger drag has no shutter, and the top line counts every frame there as a ghost.

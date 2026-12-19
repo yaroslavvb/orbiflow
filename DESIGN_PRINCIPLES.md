@@ -817,6 +817,18 @@ stands and say so.
   an edge may not stop in the middle of the picture; they differ on what it does there. Should 24∞ and its kind
   carry their edges to the rim now, as 732 does? Kept as it stands. (`REQUESTS.md`, the entry of Fri 18 Dec, "At
   the pattern the edges between tiles go out to the rim".)
+- **A zoom with no end on a flat or a round surface, above all at Riemann's point at infinity.** 18 Dec 10:02,
+  n-1218-100234, on the Jets of 2222 on Riemann's sphere, at the zoom's end (8), facing the point at infinity: *"It
+  would be nice to have Infinite Zoom at some point, especially zooming into the Riemann sphere."* A hyperbolic
+  disc's rim looks the same at every zoom, and its zoom has had no end since 18 Dec (`43d294f6`). The point at
+  infinity does not: the copies there get finer faster than a zoom opens them (a copy's size on the screen goes down
+  as the zoom goes up). At 8 the middle of his picture is already an even haze, about 200 px in radius at his
+  laptop's size, and the haze grows as the square root of the zoom: two and a half times as wide at 50, three and a
+  half at 100, where it fills most of the picture. Away from that point, and on a round surface, a zoom past 8
+  shows a part of one copy and the ink's own grain. So with its end taken off, the zoom there would not go on showing
+  more, as the disc's does. Does he want the end taken off all the same, so that no wheel ever stops, or is it
+  something else that the zoom into that point should show? Kept as it stands (8) on the flat and the round surfaces
+  until he says; `REQUESTS.md`, the entry of that note.
 - **Generators on a spinning globe.** 11 Dec 15:55, n-1211-155507, ∗432 on the iPad. Does “turn off” mean
   the marks vanished, or should they hide during fast turns? Asked 15 Dec. Record draw and exposure counts
   while waiting. No change to the globe's behavior pending his word.
