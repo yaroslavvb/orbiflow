@@ -1,0 +1,5355 @@
+{
+  "meta": {
+    "curvature": -1,
+    "formula": "A = −2πχ = 2π(cost − 2)",
+    "total": 100,
+    "finiteCount": 87,
+    "infiniteCount": 13,
+    "inCatalogCount": 81,
+    "notInCatalogCount": 19,
+    "localCatalogCount": 26,
+    "sharedCatalogCount": 55,
+    "print": "pebbles",
+    "marks": 1,
+    "kindCounts": {
+      "triangles": 36,
+      "cusped": 23,
+      "pillows": 12,
+      "closed": 16,
+      "funnels": 13
+    },
+    "smallestFinite": {
+      "id": "star-237",
+      "sig": "∗237",
+      "piText": "π/42"
+    },
+    "largestFinite": {
+      "id": "ooooooo",
+      "sig": "ooooooo",
+      "piText": "24π"
+    },
+    "largestCore": {
+      "id": "oof",
+      "sig": "oof",
+      "corePiText": "6π"
+    }
+  },
+  "entries": [
+    {
+      "rank": 1,
+      "section": "finite",
+      "id": "star-237",
+      "sig": "∗237",
+      "ascii": "*237",
+      "token": "*237",
+      "canonicalKey": "*237",
+      "name": "Siegel’s Minimal-Area Orbifold",
+      "aka": [
+        "[2,3,7]",
+        "(2,3,7) reflection triangle",
+        "Klein quartic reflection"
+      ],
+      "imageName": "Siegel's (2,3,7) reflection triangle in the Poincaré disc (∗237)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "In 1878 Felix Klein drew this tiling of 90°–60°–(180/7)° triangles to display the symmetries of his genus-3 quartic, which takes 336 copies. In 1945 Carl Ludwig Siegel proved at Princeton that no hyperbolic orbifold has smaller area than ∗237. The tiling also underlies the game HyperRogue (2011) and superconducting heptagonal circuit lattices built at Princeton in 2019.",
+      "sources": [
+        {
+          "t": "(2,3,7) triangle group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/%282,3,7%29_triangle_group"
+        },
+        {
+          "t": "Carl Ludwig Siegel (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Siegel/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*237&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-237.webp",
+      "area": {
+        "num": 1,
+        "den": 42,
+        "piText": "π/42",
+        "decimal": 0.07479982508547126,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 42,
+        "corePiText": "π/42",
+        "coreDecimal": 0.07479982508547126,
+        "chiText": "−1/84",
+        "costText": "$2.01",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0
+    },
+    {
+      "rank": 2,
+      "section": "finite",
+      "id": "star-238",
+      "sig": "∗238",
+      "ascii": "*238",
+      "token": "*238",
+      "canonicalKey": "*238",
+      "name": "Bolza–Dyck Reflection Triangle",
+      "aka": [
+        "[2,3,8]",
+        "(2,3,8) Coxeter group"
+      ],
+      "imageName": "Bolza–Dyck (2,3,8) reflection triangle and octagon tiling (∗238)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "Second smallest among all hyperbolic orbifolds, its triangles assemble into regular octagons meeting three at a corner. In 1880 Walther Dyck closed twelve such octagons (192 triangles) into a genus-3 surface, while six close into Bolza’s genus-2 surface. Colors aside, Escher’s Circle Limit II and III (1959) sit on this octagonal frame.",
+      "sources": [
+        {
+          "t": "Bolza surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bolza_surface"
+        },
+        {
+          "t": "Dyck graph (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Dyck_graph"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*238&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-238.webp",
+      "area": {
+        "num": 1,
+        "den": 24,
+        "piText": "π/24",
+        "decimal": 0.1308996938995747,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 24,
+        "corePiText": "π/24",
+        "coreDecimal": 0.1308996938995747,
+        "chiText": "−1/48",
+        "costText": "$2.02",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 2,
+      "tieGroup": "π/24",
+      "logPos": 0.0809
+    },
+    {
+      "rank": 3,
+      "section": "finite",
+      "id": "star-238c",
+      "sig": "∗238c",
+      "ascii": "*238c",
+      "token": "*238c",
+      "canonicalKey": "*238:star238c",
+      "name": "Octagon kaleidoscope in three colours",
+      "aka": [
+        "3-colour *238",
+        "*238 over *248"
+      ],
+      "imageName": "Three-colour octagon kaleidoscope tiling (∗238c)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Geometric tile is ∗238 (π/24); index-3 color-preserving subgroup ∗248 has area π/8."
+      },
+      "history": "The ∗238 octagon kaleidoscope equipped with a symmetric 3-colouring of its octagons so no touching pair shares a colour. Following Bartel van der Waerden and Johann Jakob Burckhardt’s 1961 theory of polychromatic symmetry, its mirrors generate all six permutations of the three colours, with the index-3 colour-preserving subgroup ∗248 fixing one colour.",
+      "sources": [
+        {
+          "t": "Polychromatic symmetry (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Polychromatic_symmetry"
+        },
+        {
+          "t": "Circle Limit III (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Circle_Limit_III"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*238c&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-238c.webp",
+      "area": {
+        "num": 1,
+        "den": 24,
+        "piText": "π/24",
+        "decimal": 0.1308996938995747,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 24,
+        "corePiText": "π/24",
+        "coreDecimal": 0.1308996938995747,
+        "chiText": "−1/48",
+        "costText": "$2.02",
+        "dimT": 0,
+        "note": "Geometric tile is ∗238 (area π/24); the index-3 color-preserving subgroup ∗248 has area π/8."
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "note": "Geometric tile is ∗238 (area π/24); the index-3 color-preserving subgroup ∗248 has area π/8.",
+      "tieCount": 2,
+      "tieGroup": "π/24",
+      "logPos": 0.0809
+    },
+    {
+      "rank": 4,
+      "section": "finite",
+      "id": "237",
+      "sig": "237",
+      "ascii": "237",
+      "token": "237",
+      "canonicalKey": "237",
+      "name": "Hurwitz (2,3,7) Triangle Group",
+      "aka": [
+        "Δ(2,3,7)",
+        "Klein quartic PSL(2,7)",
+        "Macbeath group"
+      ],
+      "imageName": "Hurwitz (2,3,7) chiral triangle tiling of the Poincaré disc (237)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "In 1878 Felix Klein discovered a genus-3 surface with 168 orientation-preserving symmetries folding onto 237, and in 1893 Adolf Hurwitz proved the general 84(g − 1) bound attained by every surface covering it. Robert Fricke found the next example (genus 7, 504 symmetries) in 1899, and Murray Macbeath proved in 1961 that infinitely many exist. In 2001 Robert Wilson showed the Monster sporadic simple group is a Hurwitz group.",
+      "sources": [
+        {
+          "t": "Hurwitz’s automorphisms theorem (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Hurwitz%27s_automorphisms_theorem"
+        },
+        {
+          "t": "Klein quartic (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Klein_quartic"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=237&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/237.webp",
+      "area": {
+        "num": 1,
+        "den": 21,
+        "piText": "π/21",
+        "decimal": 0.1495996501709425,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 21,
+        "corePiText": "π/21",
+        "coreDecimal": 0.1495996501709425,
+        "chiText": "−1/42",
+        "costText": "$2.02",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.1002
+    },
+    {
+      "rank": 5,
+      "section": "finite",
+      "id": "star-245",
+      "sig": "∗245",
+      "ascii": "*245",
+      "token": "*245",
+      "canonicalKey": "*245",
+      "name": "Bring’s Curve Reflection Triangle",
+      "aka": [
+        "[2,4,5]",
+        "Aut(Bring) order 240"
+      ],
+      "imageName": "Bring's (2,4,5) reflection triangle tiling (∗245)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "With mirrors at 90°, 45°, and 36°, only two hyperbolic orbifolds are smaller. In 1895 Anders Wiman proved Bring’s curve achieves the maximum 120 orientation-preserving (240 full) symmetries for genus 4, one per triangle. On Kisao Takeuchi’s 1977 list, it is arithmetic over the golden ratio’s number field; in 2022 Lyle Ramshaw identified Bring’s curve with the moduli space of equilateral plane pentagons.",
+      "sources": [
+        {
+          "t": "Bring’s curve (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bring%27s_curve"
+        },
+        {
+          "t": "H. W. Braden, L. Disney-Hogg, Bring’s curve: old and new (2022)",
+          "u": "https://arxiv.org/abs/2208.13692"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*245&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-245.webp",
+      "area": {
+        "num": 1,
+        "den": 20,
+        "piText": "π/20",
+        "decimal": 0.15707963267948966,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 20,
+        "corePiText": "π/20",
+        "coreDecimal": 0.15707963267948966,
+        "chiText": "−1/40",
+        "costText": "$2.03",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.1073
+    },
+    {
+      "rank": 6,
+      "section": "finite",
+      "id": "nc-star-239",
+      "sig": "∗239",
+      "ascii": "*239",
+      "token": "*239",
+      "canonicalKey": "*239",
+      "name": "(2,3,9) Reflection Triangle",
+      "aka": [
+        "∗(2,3,9)",
+        "Δ∗(2,3,9)",
+        "[3,9]"
+      ],
+      "imageName": "(2,3,9) hyperbolic reflection triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "A hyperbolic triangle with angles 90°, 60° and 20° (π/2, π/3, π/9), giving the fourth smallest compact reflection triangle after ∗237, ∗238 and ∗245. Its symmetry group generates the regular {3,9} and {9,3} tilings and is arithmetic over the degree-3 totally real field Q(cos π/9), appearing on Kisao Takeuchi’s 1977 classification of all 85 arithmetic triangle groups.",
+      "sources": [
+        {
+          "t": "Triangle group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Triangle_group"
+        },
+        {
+          "t": "Takeuchi (1977), Arithmetic triangle groups",
+          "u": "https://doi.org/10.2969/jmsj/02910091"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*239&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-239.webp",
+      "area": {
+        "num": 1,
+        "den": 18,
+        "piText": "π/18",
+        "decimal": 0.17453292519943295,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 18,
+        "corePiText": "π/18",
+        "coreDecimal": 0.17453292519943295,
+        "chiText": "−1/36",
+        "costText": "$2.03",
+        "dimT": 0
+      },
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.1225
+    },
+    {
+      "rank": 7,
+      "section": "finite",
+      "id": "nc-star-2-3-10",
+      "sig": "∗2,3,10",
+      "ascii": "*2,3,10",
+      "token": "*2.3.10",
+      "canonicalKey": "*23(10)",
+      "name": "(2,3,10) Reflection Triangle",
+      "aka": [
+        "∗(2,3,10)",
+        "Δ∗(2,3,10)",
+        "[3,10]"
+      ],
+      "imageName": "(2,3,10) hyperbolic reflection triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "A hyperbolic reflection triangle with angles 90°, 60° and 18° (π/2, π/3, π/10), fifth smallest among compact reflection triangles. Six copies tile each equilateral triangle of the regular {3,10} tiling (whose face reflection group is ∗555), and Kisao Takeuchi’s 1977 list places it among the quadratic arithmetic triangle groups over Q(√5).",
+      "sources": [
+        {
+          "t": "Schwarz triangle (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Schwarz_triangle"
+        },
+        {
+          "t": "Takeuchi (1977), Arithmetic triangle groups",
+          "u": "https://doi.org/10.2969/jmsj/02910091"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*2.3.10&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-2-3-10.webp",
+      "area": {
+        "num": 1,
+        "den": 15,
+        "piText": "π/15",
+        "decimal": 0.20943951023931953,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 15,
+        "corePiText": "π/15",
+        "coreDecimal": 0.20943951023931953,
+        "chiText": "−1/30",
+        "costText": "$2.03",
+        "dimT": 0
+      },
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.1489
+    },
+    {
+      "rank": 8,
+      "section": "finite",
+      "id": "nc-star-2-3-12",
+      "sig": "∗2,3,12",
+      "ascii": "*2,3,12",
+      "token": "*2.3.12",
+      "canonicalKey": "*23(12)",
+      "name": "(2,3,12) Reflection Triangle",
+      "aka": [
+        "∗(2,3,12)",
+        "Δ∗(2,3,12)",
+        "[3,12]"
+      ],
+      "imageName": "(2,3,12) hyperbolic reflection triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "A hyperbolic reflection triangle with angles 90°, 60° and 15° (π/2, π/3, π/12), tying ∗642 and ∗433 in area at π/12. Its group generates the regular {3,12} and {12,3} tilings and is arithmetic over Q(√3) in Kisao Takeuchi’s 1977 classification.",
+      "sources": [
+        {
+          "t": "Triangle group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Triangle_group"
+        },
+        {
+          "t": "Takeuchi (1977), Arithmetic triangle groups",
+          "u": "https://doi.org/10.2969/jmsj/02910091"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*2.3.12&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-2-3-12.webp",
+      "area": {
+        "num": 1,
+        "den": 12,
+        "piText": "π/12",
+        "decimal": 0.2617993877991494,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 12,
+        "corePiText": "π/12",
+        "coreDecimal": 0.2617993877991494,
+        "chiText": "−1/24",
+        "costText": "$2.04",
+        "dimT": 0
+      },
+      "tieCount": 5,
+      "tieGroup": "π/12",
+      "logPos": 0.1811
+    },
+    {
+      "rank": 9,
+      "section": "finite",
+      "id": "star-433",
+      "sig": "∗433",
+      "ascii": "*433",
+      "token": "*433",
+      "canonicalKey": "*334",
+      "name": "Circle Limit III Kaleidoscope",
+      "aka": [
+        "∗Δ(3,3,4)",
+        "Index 2 in ∗238"
+      ],
+      "imageName": "Alternated octagonal {4,3,3} square-and-triangle kaleidoscope (∗433)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "Three hyperbolic squares and three equilateral triangles alternate around every vertex in this 45°–60°–60° kaleidoscope, index 2 in ∗238. Listed among Kisao Takeuchi’s 85 arithmetic triangle groups (1977) over √2, it supplies the mirror lattice underlying Escher’s Circle Limit III (1959). In 2006 Douglas Dunham constructed symmetric fish families restoring these mirrors.",
+      "sources": [
+        {
+          "t": "Alternated octagonal tiling (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Alternated_octagonal_tiling"
+        },
+        {
+          "t": "D. Dunham, More “Circle Limit III” patterns (Bridges, 2006)",
+          "u": "https://www.d.umn.edu/~ddunham/dunbrid06.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*433&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-433.webp",
+      "area": {
+        "num": 1,
+        "den": 12,
+        "piText": "π/12",
+        "decimal": 0.2617993877991494,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 12,
+        "corePiText": "π/12",
+        "coreDecimal": 0.2617993877991494,
+        "chiText": "−1/24",
+        "costText": "$2.04",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 5,
+      "tieGroup": "π/12",
+      "logPos": 0.1811
+    },
+    {
+      "rank": 10,
+      "section": "finite",
+      "id": "star-642",
+      "sig": "∗642",
+      "ascii": "*642",
+      "token": "*642",
+      "canonicalKey": "*246",
+      "name": "Regular {6,4} Coxeter Tiling",
+      "aka": [
+        "[6,4]",
+        "Coxeter precursor to Circle Limit"
+      ],
+      "imageName": "Coxeter {6,4} reflection triangle tiling sent to Escher (∗642)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "After meeting M. C. Escher in Amsterdam in 1954, H. S. M. Coxeter printed this 30°–45°–90° disc tiling in 1957 as Figure 7 of his Royal Society of Canada address. Escher wrote that it “gave me quite a shock” and used it to create Circle Limit I–IV. In 1980 Douglas Dunham began reproducing Coxeter’s tilings by computer plotter with David Witte and John Lindgren.",
+      "sources": [
+        {
+          "t": "D. Schattschneider, The mathematical side of M. C. Escher (Notices of the AMS, 2010)",
+          "u": "https://www.ams.org/notices/201006/rtx100600706p.pdf"
+        },
+        {
+          "t": "D. Dunham, Creating repeating hyperbolic patterns: old and new (Notices of the AMS, 2003)",
+          "u": "https://www.d.umn.edu/~ddunham/notices/paper.html"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*642&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-642.webp",
+      "area": {
+        "num": 1,
+        "den": 12,
+        "piText": "π/12",
+        "decimal": 0.2617993877991494,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 12,
+        "corePiText": "π/12",
+        "coreDecimal": 0.2617993877991494,
+        "chiText": "−1/24",
+        "costText": "$2.04",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 5,
+      "tieGroup": "π/12",
+      "logPos": 0.1811
+    },
+    {
+      "rank": 11,
+      "section": "finite",
+      "id": "3-star-4",
+      "sig": "3∗4",
+      "ascii": "3*4",
+      "token": "3*4",
+      "canonicalKey": "3*4",
+      "name": "Escher Circle Limit II",
+      "aka": [
+        "Circle Limit II (1959)",
+        "3∗4",
+        "3-colour kernel ∗444"
+      ],
+      "imageName": "Escher's Circle Limit II octagon-cross tiling (3∗4)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Escher triangle / mirror",
+        "kindNote": "Combines an interior rotation center with a mirrored boundary."
+      },
+      "history": "Cut in 1959 four months after Circle Limit I, Escher’s least-known hyperbolic woodcut sets red and black four-armed crosses inside octagons meeting three at a corner. Colours aside, its symmetry keeps half of ∗238. Douglas Dunham calls it the first repeating hyperbolic pattern with perfect three-colour symmetry, as formalized by van der Waerden and Burckhardt in 1961.",
+      "sources": [
+        {
+          "t": "D. Dunham, Transformation of hyperbolic Escher patterns, section 5",
+          "u": "https://www.d.umn.edu/~ddunham/isis4/section5.html"
+        },
+        {
+          "t": "D. Dunham, M. C. Escher’s use of the Poincaré models of hyperbolic geometry (slides, 2010)",
+          "u": "https://www.d.umn.edu/~ddunham/dunesma10tk.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=3*4&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/3-star-4.webp",
+      "area": {
+        "num": 1,
+        "den": 12,
+        "piText": "π/12",
+        "decimal": 0.2617993877991494,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 12,
+        "corePiText": "π/12",
+        "coreDecimal": 0.2617993877991494,
+        "chiText": "−1/24",
+        "costText": "$2.04",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 5,
+      "tieGroup": "π/12",
+      "logPos": 0.1811
+    },
+    {
+      "rank": 12,
+      "section": "finite",
+      "id": "238",
+      "sig": "238",
+      "ascii": "238",
+      "token": "238",
+      "canonicalKey": "238",
+      "name": "Bolza–Dyck (2,3,8) Triangle Group",
+      "aka": [
+        "Δ(2,3,8)",
+        "Bolza surface Aut⁺ (order 48)"
+      ],
+      "imageName": "Bolza–Dyck (2,3,8) chiral triangle tiling (238)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "Next smallest mirror-free hyperbolic orbifold after 237, it is the quotient of Bolza’s surface—described by Oskar Bolza in 1887 with 48 orientation-preserving symmetries, the maximum for genus 2. In 1993 Robert Wilson showed the smallest surface with Baby Monster symmetry folds onto 238. In 2021 Joseph Maciejko and Steven Rayan used Bolza’s surface as the unit cell for hyperbolic band theory.",
+      "sources": [
+        {
+          "t": "Bolza surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bolza_surface"
+        },
+        {
+          "t": "Oskar Bolza (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Oskar_Bolza"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=238&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/238.webp",
+      "area": {
+        "num": 1,
+        "den": 12,
+        "piText": "π/12",
+        "decimal": 0.2617993877991494,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 12,
+        "corePiText": "π/12",
+        "coreDecimal": 0.2617993877991494,
+        "chiText": "−1/24",
+        "costText": "$2.04",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 5,
+      "tieGroup": "π/12",
+      "logPos": 0.1811
+    },
+    {
+      "rank": 13,
+      "section": "finite",
+      "id": "star-552",
+      "sig": "∗552",
+      "ascii": "*552",
+      "token": "*552",
+      "canonicalKey": "*255",
+      "name": "Self-Dual {5,5} Tiling",
+      "aka": [
+        "[5,5]",
+        "Self-dual pentagonal tiling"
+      ],
+      "imageName": "Self-dual {5,5} pentagonal reflection tiling (∗552)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "Five regular pentagons meet at every corner; twelve close up into Kepler’s small stellated dodecahedron, described in Harmonice Mundi (1619) and rediscovered by Louis Poinsot (1809). Felix Klein (1877) identified it as a genus-4 surface (Bring’s curve), and William Threlfall (1932) laid out its hyperbolic pentagons. Escher pictured the solid in Gravitation (1952), and in 2018 Jonathan Conrad and colleagues built an 8-qubit quantum code on its 30 edges.",
+      "sources": [
+        {
+          "t": "M. Weber, Kepler’s small stellated dodecahedron as a Riemann surface (Pacific J. Math., 2005)",
+          "u": "https://msp.org/pjm/2005/220-1/pjm-v220-n1-p09-s.pdf"
+        },
+        {
+          "t": "Kepler–Poinsot polyhedron (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Kepler%E2%80%93Poinsot_polyhedron"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*552&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-552.webp",
+      "area": {
+        "num": 1,
+        "den": 10,
+        "piText": "π/10",
+        "decimal": 0.3141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 10,
+        "corePiText": "π/10",
+        "coreDecimal": 0.3141592653589793,
+        "chiText": "−1/20",
+        "costText": "$2.05",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 2,
+      "tieGroup": "π/10",
+      "logPos": 0.2075
+    },
+    {
+      "rank": 14,
+      "section": "finite",
+      "id": "245",
+      "sig": "245",
+      "ascii": "245",
+      "token": "245",
+      "canonicalKey": "245",
+      "name": "Bring’s (2,4,5) Triangle Group",
+      "aka": [
+        "Δ(2,4,5)",
+        "Aut⁺(Bring) = S₅ (order 120)"
+      ],
+      "imageName": "Bring's (2,4,5) chiral triangle tiling (245)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "Erland Bring reduced the general quintic to three terms in 1786 (independently rediscovered by George Jerrard in 1832–35), and Charles Hermite solved it via elliptic functions in 1858. In 1884 Felix Klein interpreted the roots as a genus-4 curve named after Bring. Its 120 orientation-preserving symmetries match S₅ and fold the curve onto 245.",
+      "sources": [
+        {
+          "t": "Erland Bring (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Bring/"
+        },
+        {
+          "t": "George Jerrard (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Jerrard/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=245&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/245.webp",
+      "area": {
+        "num": 1,
+        "den": 10,
+        "piText": "π/10",
+        "decimal": 0.3141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 10,
+        "corePiText": "π/10",
+        "coreDecimal": 0.3141592653589793,
+        "chiText": "−1/20",
+        "costText": "$2.05",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 2,
+      "tieGroup": "π/10",
+      "logPos": 0.2075
+    },
+    {
+      "rank": 15,
+      "section": "finite",
+      "id": "nc-star-247",
+      "sig": "∗247",
+      "ascii": "*247",
+      "token": "*247",
+      "canonicalKey": "*247",
+      "name": "(2,4,7) Reflection Triangle",
+      "aka": [
+        "∗(2,4,7)",
+        "Δ∗(2,4,7)",
+        "[4,7]"
+      ],
+      "imageName": "(2,4,7) hyperbolic reflection triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "A hyperbolic right triangle with angles 90°, 45° and π/7 (about 25.7°), generating the regular {4,7} and {7,4} tilings. It appears on Kisao Takeuchi’s 1977 finite list of 85 arithmetic triangle groups, with invariant trace field Q(cos π/7) of degree 3.",
+      "sources": [
+        {
+          "t": "Schwarz triangle (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Schwarz_triangle"
+        },
+        {
+          "t": "Takeuchi (1977), Arithmetic triangle groups",
+          "u": "https://doi.org/10.2969/jmsj/02910091"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*247&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-247.webp",
+      "area": {
+        "num": 3,
+        "den": 28,
+        "piText": "3π/28",
+        "decimal": 0.3365992128846207,
+        "isInfinite": false,
+        "coreNum": 3,
+        "coreDen": 28,
+        "corePiText": "3π/28",
+        "coreDecimal": 0.3365992128846207,
+        "chiText": "−3/56",
+        "costText": "$2.05",
+        "dimT": 0
+      },
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.2175
+    },
+    {
+      "rank": 16,
+      "section": "finite",
+      "id": "nc-239",
+      "sig": "239",
+      "ascii": "239",
+      "token": "239",
+      "canonicalKey": "239",
+      "name": "(2,3,9) Rotation Triangle",
+      "aka": [
+        "Δ⁺(2,3,9)",
+        "von Dyck group D(2,3,9)"
+      ],
+      "imageName": "Orientation-preserving (2,3,9) hyperbolic triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "The index-2 orientation-preserving (von Dyck) subgroup of ∗239, built by gluing two reflected (π/2, π/3, π/9) triangles into a sphere with cone points of orders 2, 3 and 9. It is arithmetic over Q(cos π/9) in Kisao Takeuchi’s 1977 classification of all 85 arithmetic triangle groups.",
+      "sources": [
+        {
+          "t": "Von Dyck group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Von_Dyck_group"
+        },
+        {
+          "t": "Takeuchi (1977), Arithmetic triangle groups",
+          "u": "https://doi.org/10.2969/jmsj/02910091"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=239&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-239.webp",
+      "area": {
+        "num": 1,
+        "den": 9,
+        "piText": "π/9",
+        "decimal": 0.3490658503988659,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 9,
+        "corePiText": "π/9",
+        "coreDecimal": 0.3490658503988659,
+        "chiText": "−1/18",
+        "costText": "$2.06",
+        "dimT": 0
+      },
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.2227
+    },
+    {
+      "rank": 17,
+      "section": "finite",
+      "id": "star-248",
+      "sig": "∗248",
+      "ascii": "*248",
+      "token": "*248",
+      "canonicalKey": "*248",
+      "name": "Octagonal Bolza Subgroup Kaleidoscope",
+      "aka": [
+        "∗Δ(2,4,8)",
+        "Index 3 in ∗238"
+      ],
+      "imageName": "Octagonal Bolza subgroup reflection triangle (∗248)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "Mirrors at 90°, 45°, and 22.5° form a triangle tiled by three copies of ∗238 around a 60° corner, as catalogued in David Singerman’s 1972 list of non-normal triangle inclusions. Kisao Takeuchi included it among the 85 arithmetic triangle groups in 1977 over √2. In 2023 Leonardo Ferrari showed the corresponding genus-3 surface bounds a hyperbolic 3-manifold built from eight right-angled polyhedra.",
+      "sources": [
+        {
+          "t": "S. Nugent, J. Voight, On the arithmetic dimension of triangle groups (arXiv, 2016)",
+          "u": "https://arxiv.org/html/1510.04637v2"
+        },
+        {
+          "t": "L. Ferrari, Geometric bordisms of the Accola–Maclachlan, Kulkarni and Wiman Type II surfaces (arXiv, 2023)",
+          "u": "https://arxiv.org/html/2312.01821v2"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*248&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-248.webp",
+      "area": {
+        "num": 1,
+        "den": 8,
+        "piText": "π/8",
+        "decimal": 0.39269908169872414,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 8,
+        "corePiText": "π/8",
+        "coreDecimal": 0.39269908169872414,
+        "chiText": "−1/16",
+        "costText": "$2.06",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.2398
+    },
+    {
+      "rank": 18,
+      "section": "finite",
+      "id": "star-335",
+      "sig": "∗335",
+      "ascii": "*335",
+      "token": "*335",
+      "canonicalKey": "*335",
+      "name": "Pentagonal Triangle Kaleidoscope",
+      "aka": [
+        "∗Δ(3,3,5)",
+        "Index 2 in ∗552"
+      ],
+      "imageName": "Alternated pentagon-and-triangle kaleidoscope (∗335)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "Mirrors at 60°, 60°, and 36° generate a uniform tiling where three regular pentagons and three equilateral triangles alternate at each corner—the fivefold cousin of ∗433. It belongs to the golden-ratio family in Kisao Takeuchi’s 1977 list of 85 arithmetic triangle groups. Robert Wilson (2001) notes that halving the isosceles triangle yields the right-angled group giving the smallest surface for the Mathieu group M₁₂.",
+      "sources": [
+        {
+          "t": "Uniform tilings in hyperbolic plane (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Uniform_tilings_in_hyperbolic_plane"
+        },
+        {
+          "t": "S. Nugent, J. Voight, On the arithmetic dimension of triangle groups (arXiv, 2016)",
+          "u": "https://arxiv.org/html/1510.04637v2"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*335&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-335.webp",
+      "area": {
+        "num": 2,
+        "den": 15,
+        "piText": "2π/15",
+        "decimal": 0.41887902047863906,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 15,
+        "corePiText": "2π/15",
+        "coreDecimal": 0.41887902047863906,
+        "chiText": "−1/15",
+        "costText": "$2.07",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.2491
+    },
+    {
+      "rank": 19,
+      "section": "finite",
+      "id": "star-2223",
+      "sig": "∗2223",
+      "ascii": "*2223",
+      "token": "*2223",
+      "canonicalKey": "*2223",
+      "name": "Lambert Quadrilateral (60°)",
+      "aka": [
+        "∗□(2,2,2,3)",
+        "Three right angles and 60°"
+      ],
+      "imageName": "Ibn al-Haytham–Lambert 60° quadrilateral tiling (∗2223)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Reflection polygon",
+        "kindNote": "Compact hyperbolic 4-gon bounded by mirrors."
+      },
+      "history": "Three right-angled mirror corners and one 60° corner give the smallest deformable hyperbolic mirror quadrilateral. Ibn al-Haytham studied this three-right-angle figure in Cairo around 1025, Johann Heinrich Lambert analyzed the acute case in 1766 (printed posthumously in 1786 by Johann III Bernoulli and Carl Friedrich Hindenburg), and historian Boris Rozenfeld proposed honoring both names in 1988.",
+      "sources": [
+        {
+          "t": "Lambert quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Lambert_quadrilateral"
+        },
+        {
+          "t": "Ibn al-Haytham (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Ibn_al-Haytham"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*2223&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-2223.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 1
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 20,
+      "section": "finite",
+      "id": "star-23i",
+      "sig": "∗23∞",
+      "ascii": "*23i",
+      "token": "*23i",
+      "canonicalKey": "*23∞",
+      "name": "Extended Modular PGL(2,ℤ)",
+      "aka": [
+        "PGL(2,ℤ)",
+        "Smallest cusped orbifold"
+      ],
+      "imageName": "Extended modular PGL(2,ℤ) Artin billiard triangle (∗23∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped reflection triangle",
+        "kindNote": "Finite-area reflection triangle with at least one ideal vertex."
+      },
+      "history": "In 1945 Carl Ludwig Siegel proved ∗23∞ has the smallest area of any cusped hyperbolic orbifold. Emil Artin (1924) read geodesic trajectories bouncing in this mirror triangle as continued fractions, linking dynamics to Lagrange’s (1770) periodic quadratics and Gauss’s (1800) digit distribution. Each point of the triangle represents a lattice shape up to reflection.",
+      "sources": [
+        {
+          "t": "Artin billiard (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Artin_billiard"
+        },
+        {
+          "t": "Simple continued fraction (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Simple_continued_fraction"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*23i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-23i.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 21,
+      "section": "finite",
+      "id": "nc-star-344",
+      "sig": "∗344",
+      "ascii": "*344",
+      "token": "*344",
+      "canonicalKey": "*344",
+      "name": "(3,4,4) Reflection Triangle",
+      "aka": [
+        "∗(3,4,4)",
+        "Δ∗(3,4,4)",
+        "[(4,4,3)]"
+      ],
+      "imageName": "(3,4,4) hyperbolic isosceles reflection triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "An isosceles hyperbolic reflection triangle with angles 60°, 45° and 45° (π/3, π/4, π/4). Joining two copies of the ∗642 right triangle (π/2, π/4, π/6) along the edge opposite π/4 produces it, so ∗344 sits as an index-2 subgroup of ∗642 (the symmetry group of the regular {6,4} and {4,6} tilings) and is arithmetic over Q.",
+      "sources": [
+        {
+          "t": "Order-6 square tiling (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Order-6_square_tiling"
+        },
+        {
+          "t": "Triangle group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Triangle_group"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*344&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-344.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 0
+      },
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 22,
+      "section": "finite",
+      "id": "2-star-32",
+      "sig": "2∗32",
+      "ascii": "2*32",
+      "token": "2*32",
+      "canonicalKey": "2*23",
+      "name": "Escher Circle Limit I",
+      "aka": [
+        "Circle Limit I (1958)",
+        "2∗32"
+      ],
+      "imageName": "Escher's Circle Limit I white-and-black fish tiling (2∗32)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Escher triangle / mirror",
+        "kindNote": "Combines an interior rotation center with a mirrored boundary."
+      },
+      "history": "M. C. Escher cut Circle Limit I in November 1958, laying black and white fish backbones along mirrors of Coxeter’s {6,4} tiling to preserve half its symmetry. Disappointed that rows met head-to-head and tail-to-tail without “traffic flow,” he fixed the issue in Circle Limit III the next year. Unlike rigid triangles, its mirrored 60°–90°–60°–90° room admits one continuous shape parameter.",
+      "sources": [
+        {
+          "t": "D. Dunham, More “Circle Limit III” patterns (Bridges, 2006)",
+          "u": "https://www.d.umn.edu/~ddunham/dunbrid06.pdf"
+        },
+        {
+          "t": "D. Dunham, Transformation of hyperbolic Escher patterns, section 5",
+          "u": "https://www.d.umn.edu/~ddunham/isis4/section5.html"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2*32&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/2-star-32.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 1
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 23,
+      "section": "finite",
+      "id": "4-star-3",
+      "sig": "4∗3",
+      "ascii": "4*3",
+      "token": "4*3",
+      "canonicalKey": "4*3",
+      "name": "Escher Circle Limit IV (Apparent)",
+      "aka": [
+        "Circle Limit IV outlines",
+        "Heaven and Hell",
+        "Index 2 in ∗642"
+      ],
+      "imageName": "Escher's Circle Limit IV Heaven and Hell outline tiling (4∗3)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Escher triangle / mirror",
+        "kindNote": "Combines an interior rotation center with a mirrored boundary."
+      },
+      "history": "Escher carried his tessellating angels and devils from the Euclidean plane (1941) and a carved maple sphere (1942) to his final Circle Limit woodcut in July 1960. Keeping only the outlines yields the symmetry 4∗3, index 2 in ∗642. In 2009 Douglas Dunham showed that Escher’s asymmetrical black/white fills and initials leave far less exact symmetry than the outlines suggest.",
+      "sources": [
+        {
+          "t": "D. Dunham, The symmetry of “Circle Limit IV” and related patterns (Bridges, 2009)",
+          "u": "https://archive.bridgesmathart.org/2009/bridges2009-163.html"
+        },
+        {
+          "t": "M. C. Escher gallery: recognition and success, 1955–1972 (mcescher.com)",
+          "u": "https://mcescher.com/gallery/recognition-success/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=4*3&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/4-star-3.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 24,
+      "section": "finite",
+      "id": "nc-2-3-12",
+      "sig": "2,3,12",
+      "ascii": "2,3,12",
+      "token": "2.3.12",
+      "canonicalKey": "23(12)",
+      "name": "(2,3,12) Rotation Triangle",
+      "aka": [
+        "Δ⁺(2,3,12)",
+        "von Dyck group D(2,3,12)"
+      ],
+      "imageName": "Orientation-preserving (2,3,12) hyperbolic triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "The orientation-preserving index-2 subgroup of ∗2,3,12, arithmetic over Q(√3) in Kisao Takeuchi’s 1977 list. In 1993, Paul Schmutz identified a genus-3 closed hyperbolic surface M3 built from (2,3,12) triangles, with systole length 2 arccosh(2 + √3) ≈ 3.9833, longer than the Klein quartic’s.",
+      "sources": [
+        {
+          "t": "Systoles of surfaces (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Systoles_of_surfaces"
+        },
+        {
+          "t": "Takeuchi (1977), Arithmetic triangle groups",
+          "u": "https://doi.org/10.2969/jmsj/02910091"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2.3.12&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-2-3-12.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 0
+      },
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 25,
+      "section": "finite",
+      "id": "433",
+      "sig": "433",
+      "ascii": "433",
+      "token": "433",
+      "canonicalKey": "334",
+      "name": "Escher Circle Limit III",
+      "aka": [
+        "Circle Limit III (1959)",
+        "Δ(4,3,3)",
+        "A₄ 4-colouring"
+      ],
+      "imageName": "Escher's Circle Limit III fish-backbone tiling (433)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "M. C. Escher cut Circle Limit III in December 1959: ignoring colours, four fish meet at right fins, three at left fins, and three at noses with no mirrors. Coxeter mistakenly called the white arcs impossible before reversing himself in 1964, and in 1979 proved those equidistant curves meet the boundary at 80°. Twenty-four fish close up into Bolza’s surface, and 433 is the sole non-right-angled entry in Robert Wilson’s table of sporadic group quotients (M₂₄).",
+      "sources": [
+        {
+          "t": "Circle Limit III (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Circle_Limit_III"
+        },
+        {
+          "t": "D. Schattschneider, The mathematical side of M. C. Escher (Notices of the AMS, 2010)",
+          "u": "https://www.ams.org/notices/201006/rtx100600706p.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=433&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/433.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 26,
+      "section": "finite",
+      "id": "642",
+      "sig": "642",
+      "ascii": "642",
+      "token": "642",
+      "canonicalKey": "246",
+      "name": "Dyck’s {6,4} Rotation Group",
+      "aka": [
+        "Δ(2,4,6)",
+        "Accola–Maclachlan 8g+8",
+        "Order 48 on genus 3"
+      ],
+      "imageName": "Dyck's {6,4} chiral rotation tiling (642)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "The orientation-preserving turns of Coxeter’s {6,4} tiling, named a von Dyck group after Walther Dyck’s 1882 study of triangle-group presentations. It is the genus-2 entry of the Accola–Maclachlan 8g + 8 lower bound (proved independently in 1968 and 1969), and sits first among the five arithmetic entries in that row on Takeuchi’s 1977 list. In 2022 Weixuan Zhang, Xiangdong Zhang, and colleagues wired a {6,4} circuit lattice exhibiting hyperbolic Chern insulator edge states.",
+      "sources": [
+        {
+          "t": "Regular map (graph theory) (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Regular_map_%28graph_theory%29"
+        },
+        {
+          "t": "L. Ferrari, Geometric bordisms of the Accola–Maclachlan, Kulkarni and Wiman surfaces (2023)",
+          "u": "https://arxiv.org/abs/2312.01821"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=642&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/642.webp",
+      "area": {
+        "num": 1,
+        "den": 6,
+        "piText": "π/6",
+        "decimal": 0.5235987755982988,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 6,
+        "corePiText": "π/6",
+        "coreDecimal": 0.5235987755982988,
+        "chiText": "−1/12",
+        "costText": "$2.08",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 8,
+      "tieGroup": "π/6",
+      "logPos": 0.2814
+    },
+    {
+      "rank": 27,
+      "section": "finite",
+      "id": "nc-2-3-13",
+      "sig": "2,3,13",
+      "ascii": "2,3,13",
+      "token": "2.3.13",
+      "canonicalKey": "23(13)",
+      "name": "First Non-Arithmetic (2,3,n) Group",
+      "aka": [
+        "Δ⁺(2,3,13)",
+        "von Dyck group D(2,3,13)"
+      ],
+      "imageName": "Orientation-preserving (2,3,13) hyperbolic triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "The smallest integer n for which the hyperbolic triangle group (2,3,n) is non-arithmetic, as settled by Kisao Takeuchi’s 1977 complete classification of the 85 arithmetic triangle groups. Its invariant trace field Q(cos π/13) has degree 6 over Q, and at a non-identity real embedding the defining reflection Gram matrix fails to be positive definite.",
+      "sources": [
+        {
+          "t": "Arithmetic Fuchsian group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Arithmetic_Fuchsian_group"
+        },
+        {
+          "t": "Takeuchi (1977), Arithmetic triangle groups",
+          "u": "https://doi.org/10.2969/jmsj/02910091"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2.3.13&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-2-3-13.webp",
+      "area": {
+        "num": 7,
+        "den": 39,
+        "piText": "7π/39",
+        "decimal": 0.5638756044904757,
+        "isInfinite": false,
+        "coreNum": 7,
+        "coreDen": 39,
+        "corePiText": "7π/39",
+        "coreDecimal": 0.5638756044904757,
+        "chiText": "−7/78",
+        "costText": "$2.09",
+        "dimT": 0
+      },
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.2921
+    },
+    {
+      "rank": 28,
+      "section": "finite",
+      "id": "552",
+      "sig": "552",
+      "ascii": "552",
+      "token": "552",
+      "canonicalKey": "255",
+      "name": "Regular {5,5} Rotation Group",
+      "aka": [
+        "Δ(2,5,5)",
+        "Self-dual pentagons"
+      ],
+      "imageName": "Regular {5,5} chiral pentagonal tiling (552)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "The orientation-preserving turns of the self-dual {5,5} tiling of 72° pentagons meeting five at a corner, studied as a genus-4 Riemann surface by Felix Klein (1877) and tiled hyperbolically by William Threlfall (1932). Keeping only the 60 even permutations inside Bring’s curve (A₅, icosahedral turns) folds it 60-to-1 onto 552. It appears on Kisao Takeuchi’s 1977 arithmetic list over √5.",
+      "sources": [
+        {
+          "t": "Order-5 pentagonal tiling (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Order-5_pentagonal_tiling"
+        },
+        {
+          "t": "M. Weber, Kepler’s small stellated dodecahedron as a Riemann surface (Pacific J. Math., 2005)",
+          "u": "https://msp.org/pjm/2005/220-1/pjm-v220-n1-p09-s.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=552&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/552.webp",
+      "area": {
+        "num": 1,
+        "den": 5,
+        "piText": "π/5",
+        "decimal": 0.6283185307179586,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 5,
+        "corePiText": "π/5",
+        "coreDecimal": 0.6283185307179586,
+        "chiText": "−1/10",
+        "costText": "$2.10",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.3077
+    },
+    {
+      "rank": 29,
+      "section": "finite",
+      "id": "nc-star-2224",
+      "sig": "∗2224",
+      "ascii": "*2224",
+      "token": "*2224",
+      "canonicalKey": "*2224",
+      "name": "Lambert Quadrilateral (45°)",
+      "aka": [
+        "45° hyperbolic Lambert quadrilateral"
+      ],
+      "imageName": "45-degree hyperbolic Lambert quadrilateral tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Reflection polygon",
+        "kindNote": "Compact hyperbolic 4-gon bounded by mirrors."
+      },
+      "history": "A hyperbolic quadrilateral with three right angles and one 45° (π/4) angle, named for Johann Heinrich Lambert, who analysed such figures in his 1766 manuscript Theorie der Parallellinien (published in 1895). Unlike the rigid triangles, ∗2224 has a 1-parameter family of shapes; at its symmetric point, four copies form one square of the regular {4,8} tiling.",
+      "sources": [
+        {
+          "t": "Lambert quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Lambert_quadrilateral"
+        },
+        {
+          "t": "Orbifold notation (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold_notation"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*2224&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-2224.webp",
+      "area": {
+        "num": 1,
+        "den": 4,
+        "piText": "π/4",
+        "decimal": 0.7853981633974483,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 4,
+        "corePiText": "π/4",
+        "coreDecimal": 0.7853981633974483,
+        "chiText": "−1/8",
+        "costText": "$2.13",
+        "dimT": 1
+      },
+      "tieCount": 5,
+      "tieGroup": "π/4",
+      "logPos": 0.34
+    },
+    {
+      "rank": 30,
+      "section": "finite",
+      "id": "nc-star-24i",
+      "sig": "∗24∞",
+      "ascii": "*24i",
+      "token": "*24i",
+      "canonicalKey": "*24∞",
+      "name": "Extended Hecke Group G₄∗",
+      "aka": [
+        "∗(2,4,∞)",
+        "H₄∗",
+        "[4,∞]"
+      ],
+      "imageName": "Extended Hecke G4 reflection triangle tiling (π/2, π/4, 0) in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped reflection triangle",
+        "kindNote": "Finite-area reflection triangle with at least one ideal vertex."
+      },
+      "history": "The reflection extension of Erich Hecke’s 1936 triangle group G₄ (24∞), whose orientation-preserving subgroup is generated by z ↦ −1/z and z ↦ z + √2 (with λ₄ = 2 cos π/4 = √2). Adding a reflection across a side of the (π/2, π/4, 0) triangle puts G₄ inside ∗24∞ as an index-2 subgroup.",
+      "sources": [
+        {
+          "t": "Modular group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Modular_group"
+        },
+        {
+          "t": "Triangle group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Triangle_group"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*24i&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-24i.webp",
+      "area": {
+        "num": 1,
+        "den": 4,
+        "piText": "π/4",
+        "decimal": 0.7853981633974483,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 4,
+        "corePiText": "π/4",
+        "coreDecimal": 0.7853981633974483,
+        "chiText": "−1/8",
+        "costText": "$2.13",
+        "dimT": 0
+      },
+      "tieCount": 5,
+      "tieGroup": "π/4",
+      "logPos": 0.34
+    },
+    {
+      "rank": 31,
+      "section": "finite",
+      "id": "star-288",
+      "sig": "∗288",
+      "ascii": "*288",
+      "token": "*288",
+      "canonicalKey": "*288",
+      "name": "Regular {8,8} Octagonal Tiling",
+      "aka": [
+        "[8,8]",
+        "Poincaré genus-2 octagon"
+      ],
+      "imageName": "Self-dual {8,8} Poincaré octagon reflection tiling (∗288)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "Sixteen 90°–22.5°–22.5° triangles fill one regular 45° octagon, eight meeting at every corner. Henri Poincaré (1882) glued opposite sides of that octagon into a genus-2 surface, which Oskar Bolza (1887) showed carries 96 full symmetries dividing each ∗288 triangle into six of ∗238. Listed by Kisao Takeuchi (1977) over √2, it serves as the hyperbolic analogue of the square grid in Maciejko and Rayan’s band theory (2021) and Beijing circuit lattices (2023).",
+      "sources": [
+        {
+          "t": "Bolza surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bolza_surface"
+        },
+        {
+          "t": "J. Maciejko, S. Rayan, Hyperbolic band theory (Science Advances, 2021)",
+          "u": "https://arxiv.org/abs/2008.05489"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*288&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-288.webp",
+      "area": {
+        "num": 1,
+        "den": 4,
+        "piText": "π/4",
+        "decimal": 0.7853981633974483,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 4,
+        "corePiText": "π/4",
+        "coreDecimal": 0.7853981633974483,
+        "chiText": "−1/8",
+        "costText": "$2.13",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 5,
+      "tieGroup": "π/4",
+      "logPos": 0.34
+    },
+    {
+      "rank": 32,
+      "section": "finite",
+      "id": "nc-star-444",
+      "sig": "∗444",
+      "ascii": "*444",
+      "token": "*444",
+      "canonicalKey": "*444",
+      "name": "45° Equilateral Hyperbolic Triangle",
+      "aka": [
+        "∗(4,4,4)",
+        "Δ∗(4,4,4)",
+        "[(4,4,4)]"
+      ],
+      "imageName": "45-degree equilateral hyperbolic triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "An equilateral hyperbolic triangle with three 45° (π/4) angles, forming each tile of the regular order-8 triangular tiling {3,8}. It is subdivided into six congruent (π/2, π/3, π/8) right triangles, so ∗444 is an index-6 subgroup of ∗238 and is arithmetic over Q(√2).",
+      "sources": [
+        {
+          "t": "Order-8 triangular tiling (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Order-8_triangular_tiling"
+        },
+        {
+          "t": "Schwarz triangle (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Schwarz_triangle"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*444&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-444.webp",
+      "area": {
+        "num": 1,
+        "den": 4,
+        "piText": "π/4",
+        "decimal": 0.7853981633974483,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 4,
+        "corePiText": "π/4",
+        "coreDecimal": 0.7853981633974483,
+        "chiText": "−1/8",
+        "costText": "$2.13",
+        "dimT": 0
+      },
+      "tieCount": 5,
+      "tieGroup": "π/4",
+      "logPos": 0.34
+    },
+    {
+      "rank": 33,
+      "section": "finite",
+      "id": "248",
+      "sig": "248",
+      "ascii": "248",
+      "token": "248",
+      "canonicalKey": "248",
+      "name": "Genus-3 Hyperelliptic Automorphisms",
+      "aka": [
+        "Δ(2,4,8)",
+        "Order 32 on genus 3"
+      ],
+      "imageName": "Accola–Maclachlan (2,4,8) chiral triangle tiling (248)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "Robert Accola (1968) and Colin Maclachlan (1969) independently proved every genus g ≥ 2 admits a curve with at least 8g + 8 orientation-preserving symmetries; at genus 3 that bound of 32 folds onto 248, first classified by Anders Wiman in 1895. In 1991 Ravi Kulkarni found a second genus-3 twin folding onto 248 whose symmetries extend to 96 on Dyck’s surface. It sits among the five arithmetic entries of Takeuchi’s (1977) census in this row.",
+      "sources": [
+        {
+          "t": "L. Ferrari, Geometric bordisms of the Accola–Maclachlan, Kulkarni and Wiman Type II surfaces (arXiv, 2023)",
+          "u": "https://arxiv.org/html/2312.01821v2"
+        },
+        {
+          "t": "S. Nugent, J. Voight, On the arithmetic dimension of triangle groups (arXiv, 2016)",
+          "u": "https://arxiv.org/html/1510.04637v2"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=248&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/248.webp",
+      "area": {
+        "num": 1,
+        "den": 4,
+        "piText": "π/4",
+        "decimal": 0.7853981633974483,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 4,
+        "corePiText": "π/4",
+        "coreDecimal": 0.7853981633974483,
+        "chiText": "−1/8",
+        "costText": "$2.13",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 5,
+      "tieGroup": "π/4",
+      "logPos": 0.34
+    },
+    {
+      "rank": 34,
+      "section": "finite",
+      "id": "2-3-30",
+      "sig": "2,3,30",
+      "ascii": "2,3,30",
+      "token": "2.3.30",
+      "canonicalKey": "23(30)",
+      "name": "Largest Arithmetic (2,3,n) Triangle",
+      "aka": [
+        "Δ(2,3,30)",
+        "Takeuchi maximal arithmetic"
+      ],
+      "imageName": "Largest arithmetic (2,3,30) triangle tiling (2,3,30)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "The largest finite-order entry in the (2,3,n) arithmetic row printed by Robert Fricke and Felix Klein in 1897 and classified completely by Kisao Takeuchi in 1977. Among Takeuchi’s 85 arithmetic triangle groups, no compact entry carries a corner order above 30. In 1992 Bogomolny, Georgeot, Giannoni, and Schmit traced anomalous Poisson-like quantum energy spacings in hyperbolic triangle billiards to such arithmetic groups.",
+      "sources": [
+        {
+          "t": "K. Takeuchi, Arithmetic triangle groups (J. Math. Soc. Japan, 1977)",
+          "u": "https://www.jstage.jst.go.jp/article/jmath1948/29/1/29_1_91/_article"
+        },
+        {
+          "t": "Bogomolny, Georgeot, Giannoni, Schmit, Chaotic billiards generated by arithmetic groups (1992)",
+          "u": "https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.69.1477"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2.3.30&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/2-3-30.webp",
+      "area": {
+        "num": 4,
+        "den": 15,
+        "piText": "4π/15",
+        "decimal": 0.8377580409572781,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 15,
+        "corePiText": "4π/15",
+        "coreDecimal": 0.8377580409572781,
+        "chiText": "−2/15",
+        "costText": "$2.13",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 2,
+      "tieGroup": "4π/15",
+      "logPos": 0.3493
+    },
+    {
+      "rank": 35,
+      "section": "finite",
+      "id": "335",
+      "sig": "335",
+      "ascii": "335",
+      "token": "335",
+      "canonicalKey": "335",
+      "name": "Pentagonal Triangle Turns",
+      "aka": [
+        "Δ(3,3,5)",
+        "Icosahedral hyperbolic cousin"
+      ],
+      "imageName": "Dunham's five-fin pentagonal triangle fish tiling (335)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "Two third-turns and a fifth-turn with no mirrors, listed in Kisao Takeuchi’s 1977 census of 85 arithmetic triangle groups in the golden-ratio quaternion family shared with 245. For Mathematics Awareness Month in April 2003, Douglas Dunham designed a Circle Limit III-style poster with this symmetry, where five fish meet at right fins and six colours are required instead of four.",
+      "sources": [
+        {
+          "t": "D. Dunham, 2003 MAM Poster Essay: Hyperbolic Art and the Poster Design",
+          "u": "https://www.d.umn.edu/~ddunham/mam/essay1.html"
+        },
+        {
+          "t": "D. Dunham, More “Circle Limit III” patterns (Bridges, 2006)",
+          "u": "https://www.d.umn.edu/~ddunham/dunbrid06.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=335&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/335.webp",
+      "area": {
+        "num": 4,
+        "den": 15,
+        "piText": "4π/15",
+        "decimal": 0.8377580409572781,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 15,
+        "corePiText": "4π/15",
+        "coreDecimal": 0.8377580409572781,
+        "chiText": "−2/15",
+        "costText": "$2.13",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 2,
+      "tieGroup": "4π/15",
+      "logPos": 0.3493
+    },
+    {
+      "rank": 36,
+      "section": "finite",
+      "id": "star-2225",
+      "sig": "∗2225",
+      "ascii": "*2225",
+      "token": "*2225",
+      "canonicalKey": "*2225",
+      "name": "Lambert Quadrilateral (36°)",
+      "aka": [
+        "∗□(2,2,2,5)",
+        "Three right angles and 36°"
+      ],
+      "imageName": "Lambert 36° right-angled mirror quadrilateral (∗2225)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Reflection polygon",
+        "kindNote": "Compact hyperbolic 4-gon bounded by mirrors."
+      },
+      "history": "An unnamed mirror quadrilateral with three right angles and one 36° corner, carrying a single length parameter that fixes all four sides. Reflecting it across the side opposite the 36° corner produces a 36° Saccheri quadrilateral.",
+      "sources": [
+        {
+          "t": "Lambert quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Lambert_quadrilateral"
+        },
+        {
+          "t": "Non-Euclidean geometry (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Non-Euclidean_geometry"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*2225&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-2225.webp",
+      "area": {
+        "num": 3,
+        "den": 10,
+        "piText": "3π/10",
+        "decimal": 0.9424777960769379,
+        "isInfinite": false,
+        "coreNum": 3,
+        "coreDen": 10,
+        "corePiText": "3π/10",
+        "coreDecimal": 0.9424777960769379,
+        "chiText": "−3/20",
+        "costText": "$2.15",
+        "dimT": 1
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.3664
+    },
+    {
+      "rank": 37,
+      "section": "finite",
+      "id": "star-2233",
+      "sig": "∗2233",
+      "ascii": "*2233",
+      "token": "*2233",
+      "canonicalKey": "*2233",
+      "name": "Saccheri Quadrilateral (60°)",
+      "aka": [
+        "∗□(2,2,3,3)",
+        "Two right angles and two 60°"
+      ],
+      "imageName": "Khayyam–Saccheri 60° quadrilateral tiling (∗2233)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Reflection polygon",
+        "kindNote": "Compact hyperbolic 4-gon bounded by mirrors."
+      },
+      "history": "Two right-angled base corners and two 60° summit corners make this the mirror room central to non-Euclidean prehistory: Omar Khayyam proved the summit angles equal in 1077, Girolamo Saccheri explored the acute-angle hypothesis in Euclid Freed of Every Flaw (1733), and Eugenio Beltrami rediscovered Saccheri’s book in 1889. Its symmetry axis bisects it into two congruent ∗2223 Lambert quadrilaterals.",
+      "sources": [
+        {
+          "t": "Saccheri quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Saccheri_quadrilateral"
+        },
+        {
+          "t": "Omar Khayyam (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Omar_Khayyam"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*2233&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-2233.webp",
+      "area": {
+        "num": 1,
+        "den": 3,
+        "piText": "π/3",
+        "decimal": 1.0471975511965976,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 3,
+        "corePiText": "π/3",
+        "coreDecimal": 1.0471975511965976,
+        "chiText": "−1/6",
+        "costText": "$2.17",
+        "dimT": 1
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 6,
+      "tieGroup": "π/3",
+      "logPos": 0.3816
+    },
+    {
+      "rank": 38,
+      "section": "finite",
+      "id": "nc-star-26i",
+      "sig": "∗26∞",
+      "ascii": "*26i",
+      "token": "*26i",
+      "canonicalKey": "*26∞",
+      "name": "Extended Hecke Group G₆∗",
+      "aka": [
+        "∗(2,6,∞)",
+        "H₆∗",
+        "[6,∞]"
+      ],
+      "imageName": "Extended Hecke G6 reflection triangle tiling (π/2, π/6, 0) in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped reflection triangle",
+        "kindNote": "Finite-area reflection triangle with at least one ideal vertex."
+      },
+      "history": "The reflection extension of Erich Hecke’s 1936 triangle group G₆ (26∞), generated in PSL(2,R) by z ↦ −1/z and z ↦ z + √3 (with λ₆ = 2 cos π/6 = √3). It contains G₆ as an index-2 subgroup, and along with G₃ (the modular group) and G₄, G₆ is one of the only three arithmetic Hecke groups.",
+      "sources": [
+        {
+          "t": "Modular group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Modular_group"
+        },
+        {
+          "t": "Triangle group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Triangle_group"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*26i&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-26i.webp",
+      "area": {
+        "num": 1,
+        "den": 3,
+        "piText": "π/3",
+        "decimal": 1.0471975511965976,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 3,
+        "corePiText": "π/3",
+        "coreDecimal": 1.0471975511965976,
+        "chiText": "−1/6",
+        "costText": "$2.17",
+        "dimT": 0
+      },
+      "tieCount": 6,
+      "tieGroup": "π/3",
+      "logPos": 0.3816
+    },
+    {
+      "rank": 39,
+      "section": "finite",
+      "id": "23-star",
+      "sig": "23∗",
+      "ascii": "23*",
+      "token": "23*",
+      "canonicalKey": "23*",
+      "name": "Two-Cone Mirror Disc",
+      "aka": [
+        "23∗",
+        "Half-turn, third-turn, mirror rim"
+      ],
+      "imageName": "Two-cone mirror disc tiling (23∗)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Coned mirror disc",
+        "kindNote": "Disc with interior cone points and a mirror boundary."
+      },
+      "history": "An unnamed one-parameter mirror disc containing an order-2 and an order-3 cone point inside a smooth mirror boundary. Doubling it across the mirror yields the mirror-symmetric slice of the pillow 2233; it shares the exact area π/3 of 23∞ and 23×.",
+      "sources": [
+        {
+          "t": "Orbifold notation (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold_notation"
+        },
+        {
+          "t": "Orbifold (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=23*&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/23-star.webp",
+      "area": {
+        "num": 1,
+        "den": 3,
+        "piText": "π/3",
+        "decimal": 1.0471975511965976,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 3,
+        "corePiText": "π/3",
+        "coreDecimal": 1.0471975511965976,
+        "chiText": "−1/6",
+        "costText": "$2.17",
+        "dimT": 1
+      },
+      "cat": "surfaces-moduli",
+      "sub": "conway-nonorientable",
+      "tieCount": 6,
+      "tieGroup": "π/3",
+      "logPos": 0.3816
+    },
+    {
+      "rank": 40,
+      "section": "finite",
+      "id": "2223",
+      "sig": "2223",
+      "ascii": "2223",
+      "token": "2223",
+      "canonicalKey": "2223",
+      "name": "Smallest Deformable Closed Orientable Pillow",
+      "aka": [
+        "2223",
+        "Minimal 2D hyperbolic sphere-orbifold"
+      ],
+      "imageName": "Smallest deformable closed orientable pillow (2223)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Hyperbolic pillow",
+        "kindNote": "Deformable sphere with 4 cone points."
+      },
+      "history": "Sharpening one corner of the flat pillowcase 2222 from 180° to 120° produces the smallest deformable closed orientable hyperbolic orbifold. Sewing two copies of Johann Heinrich Lambert’s 1766 quadrilateral—with three right angles and one 60° angle—along their edges builds 2223.",
+      "sources": [
+        {
+          "t": "Lambert quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Lambert_quadrilateral"
+        },
+        {
+          "t": "Johann Heinrich Lambert (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Lambert/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2223&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/2223.webp",
+      "area": {
+        "num": 1,
+        "den": 3,
+        "piText": "π/3",
+        "decimal": 1.0471975511965976,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 3,
+        "corePiText": "π/3",
+        "coreDecimal": 1.0471975511965976,
+        "chiText": "−1/6",
+        "costText": "$2.17",
+        "dimT": 2
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 6,
+      "tieGroup": "π/3",
+      "logPos": 0.3816
+    },
+    {
+      "rank": 41,
+      "section": "finite",
+      "id": "23i",
+      "sig": "23∞",
+      "ascii": "23i",
+      "token": "23i",
+      "canonicalKey": "23∞",
+      "name": "Modular Surface PSL(2,ℤ)\\H²",
+      "aka": [
+        "PSL(2,ℤ)",
+        "Modular curve",
+        "SL(2,ℤ)/{±I}"
+      ],
+      "imageName": "Dedekind's modular fundamental domain tiling (23∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped triangle group",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "The modular surface PSL(2,ℤ)\\H² parametrizes flat torus shapes up to rotation and scale; Richard Dedekind described its j-function in an 1877 letter, and Felix Klein printed the classic keyhole tiling in May 1878. Its q-expansion sparked Kurt Heegner’s 1952 class-number proof and Monstrous Moonshine—John McKay (1978), John Conway and Simon Norton (1979), proved by Richard Borcherds (1992). Étienne Ghys (2006) linked its closed geodesics to Lorenz attractor knots.",
+      "sources": [
+        {
+          "t": "Modular group (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Modular_group"
+        },
+        {
+          "t": "Monstrous moonshine (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Monstrous_moonshine"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=23i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/23i.webp",
+      "area": {
+        "num": 1,
+        "den": 3,
+        "piText": "π/3",
+        "decimal": 1.0471975511965976,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 3,
+        "corePiText": "π/3",
+        "coreDecimal": 1.0471975511965976,
+        "chiText": "−1/6",
+        "costText": "$2.17",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "altUrl": "https://yaroslavvb.github.io/orbiflow/#k=23i&chart=uhp&print=pebbles&marks=1",
+      "altLabel": "Upper half-plane",
+      "tieCount": 6,
+      "tieGroup": "π/3",
+      "logPos": 0.3816
+    },
+    {
+      "rank": 42,
+      "section": "finite",
+      "id": "23x",
+      "sig": "23×",
+      "ascii": "23x",
+      "token": "23x",
+      "canonicalKey": "23×",
+      "name": "Conway’s Hyperbolic Opener",
+      "aka": [
+        "23×",
+        "Conway p. 219",
+        "1D"
+      ],
+      "imageName": "Conway's hyperbolic opener crosscap tiling (23×)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Crosscap with cones",
+        "kindNote": "Non-orientable compact orbifold combining crosscaps and cone points."
+      },
+      "history": "An unnamed orbifold swapping the modular surface’s cusp for a crosscap (Conway, p. 219). Without mirrors, no deformable hyperbolic orbifold has smaller area than 23×, which has one real shape parameter.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=23x&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/23x.webp",
+      "area": {
+        "num": 1,
+        "den": 3,
+        "piText": "π/3",
+        "decimal": 1.0471975511965976,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 3,
+        "corePiText": "π/3",
+        "coreDecimal": 1.0471975511965976,
+        "chiText": "−1/6",
+        "costText": "$2.17",
+        "dimT": 1
+      },
+      "cat": "surfaces-moduli",
+      "sub": "conway-nonorientable",
+      "tieCount": 6,
+      "tieGroup": "π/3",
+      "logPos": 0.3816
+    },
+    {
+      "rank": 43,
+      "section": "finite",
+      "id": "337",
+      "sig": "337",
+      "ascii": "337",
+      "token": "337",
+      "canonicalKey": "337",
+      "name": "Index-2 Hurwitz Subgroup",
+      "aka": [
+        "Δ(3,3,7)",
+        "Klein quartic triangles"
+      ],
+      "imageName": "Index-8 Hurwitz subgroup (3,3,7) triangle tiling (337)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "In 1972 David Singerman identified this non-normal index-8 inclusion inside the Hurwitz group 237. Listed among Kisao Takeuchi’s 85 arithmetic triangle groups in 1977, it shares its cubic number field with 237. Klein’s quartic folds 21-to-1 onto 337, and in 2010 Kenji Hoshino computed the explicit Belyi map and dessin d’enfant for the inclusion.",
+      "sources": [
+        {
+          "t": "K. Hoshino, The Belyi functions and dessin d’enfants corresponding to the non-normal inclusions of triangle groups (2010)",
+          "u": "https://www.math.okayama-u.ac.jp/mjou/mjou52/_03_hoshino.pdf"
+        },
+        {
+          "t": "S. Nugent, J. Voight, On the arithmetic dimension of triangle groups (arXiv, 2016)",
+          "u": "https://arxiv.org/html/1510.04637v2"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=337&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/337.webp",
+      "area": {
+        "num": 8,
+        "den": 21,
+        "piText": "8π/21",
+        "decimal": 1.19679720136754,
+        "isInfinite": false,
+        "coreNum": 8,
+        "coreDen": 21,
+        "corePiText": "8π/21",
+        "coreDecimal": 1.19679720136754,
+        "chiText": "−4/21",
+        "costText": "$2.19",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "hurwitz-extremal",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.4009
+    },
+    {
+      "rank": 44,
+      "section": "finite",
+      "id": "nc-star-555",
+      "sig": "∗555",
+      "ascii": "*555",
+      "token": "*555",
+      "canonicalKey": "*555",
+      "name": "36° Equilateral Hyperbolic Triangle",
+      "aka": [
+        "∗(5,5,5)",
+        "Δ∗(5,5,5)",
+        "[(5,5,5)]"
+      ],
+      "imageName": "36-degree equilateral hyperbolic triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Compact reflection triangle",
+        "kindNote": "Rigid hyperbolic triangle bounded by three mirrors."
+      },
+      "history": "An equilateral hyperbolic triangle with three 36° (π/5) angles, forming each face of the regular order-10 triangular tiling {3,10}. Six copies of ∗2,3,10 fill one triangle, so ∗555 is an index-6 subgroup of ∗2,3,10 and is arithmetic over Q(√5).",
+      "sources": [
+        {
+          "t": "Schwarz triangle (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Schwarz_triangle"
+        },
+        {
+          "t": "Hyperbolic triangle (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Hyperbolic_triangle"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*555&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-555.webp",
+      "area": {
+        "num": 2,
+        "den": 5,
+        "piText": "2π/5",
+        "decimal": 1.2566370614359172,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 5,
+        "corePiText": "2π/5",
+        "coreDecimal": 1.2566370614359172,
+        "chiText": "−1/5",
+        "costText": "$2.20",
+        "dimT": 0
+      },
+      "tieCount": 2,
+      "tieGroup": "2π/5",
+      "logPos": 0.408
+    },
+    {
+      "rank": 45,
+      "section": "finite",
+      "id": "nc-2-5-10",
+      "sig": "2,5,10",
+      "ascii": "2,5,10",
+      "token": "2.5.10",
+      "canonicalKey": "25(10)",
+      "name": "Wiman’s Genus-2 Type I Triangle",
+      "aka": [
+        "Δ⁺(2,5,10)",
+        "von Dyck group D(2,5,10)"
+      ],
+      "imageName": "Orientation-preserving (2,5,10) hyperbolic triangle tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "In 1895, Anders Wiman proved that the largest cyclic automorphism group of a compact Riemann surface of genus g ≥ 2 has order 4g + 2. For genus 2, 4g + 2 = 10, realised by the hyperelliptic curve y² = x⁵ − 1 (the Wiman curve of type I), whose quotient by its cyclic group of order 10 is this (2,5,10) orbifold.",
+      "sources": [
+        {
+          "t": "Hurwitz’s automorphisms theorem (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Hurwitz%27s_automorphisms_theorem"
+        },
+        {
+          "t": "Bolza surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bolza_surface"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2.5.10&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-2-5-10.webp",
+      "area": {
+        "num": 2,
+        "den": 5,
+        "piText": "2π/5",
+        "decimal": 1.2566370614359172,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 5,
+        "corePiText": "2π/5",
+        "coreDecimal": 1.2566370614359172,
+        "chiText": "−1/5",
+        "costText": "$2.20",
+        "dimT": 0
+      },
+      "tieCount": 2,
+      "tieGroup": "2π/5",
+      "logPos": 0.408
+    },
+    {
+      "rank": 46,
+      "section": "finite",
+      "id": "star-22222",
+      "sig": "∗22222",
+      "ascii": "*22222",
+      "token": "*22222",
+      "canonicalKey": "*22222",
+      "name": "Right-Angled Hyperbolic Pentagon",
+      "aka": [
+        "∗22222",
+        "2D moduli"
+      ],
+      "imageName": "Right-angled hyperbolic pentagon tiling (∗22222)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Right-angled 5-gon",
+        "kindNote": "Compact hyperbolic 5-gon with all angles 90°."
+      },
+      "history": "No Euclidean pentagon has five right angles, whereas the hyperbolic plane supports a two-parameter family of them. The hyperbolic cosine relations linking its five sides mirror the exact five equations Carl Friedrich Gauss derived for John Napier’s 1614 spherical Pentagramma mirificum.",
+      "sources": [
+        {
+          "t": "Pentagramma mirificum (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Pentagramma_mirificum"
+        },
+        {
+          "t": "John Napier (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/John_Napier"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*22222&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-22222.webp",
+      "area": {
+        "num": 1,
+        "den": 2,
+        "piText": "π/2",
+        "decimal": 1.5707963267948966,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 2,
+        "corePiText": "π/2",
+        "coreDecimal": 1.5707963267948966,
+        "chiText": "−1/4",
+        "costText": "$2.25",
+        "dimT": 2
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 4,
+      "tieGroup": "π/2",
+      "logPos": 0.4402
+    },
+    {
+      "rank": 47,
+      "section": "finite",
+      "id": "nc-star-222i",
+      "sig": "∗222∞",
+      "ascii": "*222i",
+      "token": "*222i",
+      "canonicalKey": "*222∞",
+      "name": "Singly-Ideal Lambert Quadrilateral",
+      "aka": [
+        "ideal Lambert quadrilateral"
+      ],
+      "imageName": "Singly-ideal Lambert quadrilateral tiling with three right angles and one cusp",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped reflection polygon",
+        "kindNote": "Finite-area reflection polygon with one or more ideal vertices."
+      },
+      "history": "The limiting case of a hyperbolic Lambert quadrilateral in which the acute fourth angle shrinks to 0°, pushing that vertex to the boundary at infinity as a cusp. It forms a 1-parameter family indexed by the length of a finite side between right angles; at its symmetric shape, the diagonal from the cusp to the opposite right angle splits it into two copies of the extended Hecke triangle ∗24∞.",
+      "sources": [
+        {
+          "t": "Lambert quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Lambert_quadrilateral"
+        },
+        {
+          "t": "Hyperbolic triangle (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Hyperbolic_triangle"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*222i&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-222i.webp",
+      "area": {
+        "num": 1,
+        "den": 2,
+        "piText": "π/2",
+        "decimal": 1.5707963267948966,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 2,
+        "corePiText": "π/2",
+        "coreDecimal": 1.5707963267948966,
+        "chiText": "−1/4",
+        "costText": "$2.25",
+        "dimT": 1
+      },
+      "tieCount": 4,
+      "tieGroup": "π/2",
+      "logPos": 0.4402
+    },
+    {
+      "rank": 48,
+      "section": "finite",
+      "id": "24i",
+      "sig": "24∞",
+      "ascii": "24i",
+      "token": "24i",
+      "canonicalKey": "24∞",
+      "name": "Hecke Group G₄",
+      "aka": [
+        "G₄",
+        "λ = √2",
+        "Arithmetic Hecke"
+      ],
+      "imageName": "Hecke group G₄ fundamental domain tiling (24∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped triangle group",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "Introduced by Erich Hecke in 1936 with translation step √2, G₄ is one of only three arithmetic Hecke triangle groups, proved by Armin Leutbecher in 1967. It is the genus-0 moonshine curve for an order-2 element of the Monster—first in Andrew Ogg’s 1975 Jack Daniel’s problem. Ramanujan’s famous 1914 π series with 1103 comes from a singular value on 24∞, pushed to 17 million digits by Bill Gosper in 1985.",
+      "sources": [
+        {
+          "t": "Monstrous moonshine (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Monstrous_moonshine"
+        },
+        {
+          "t": "J. Duncan and K. Ono, The Jack Daniels problem (arXiv, 2014)",
+          "u": "https://arxiv.org/abs/1411.5354"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=24i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/24i.webp",
+      "area": {
+        "num": 1,
+        "den": 2,
+        "piText": "π/2",
+        "decimal": 1.5707963267948966,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 2,
+        "corePiText": "π/2",
+        "coreDecimal": 1.5707963267948966,
+        "chiText": "−1/4",
+        "costText": "$2.25",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "hecke-crowns",
+      "tieCount": 4,
+      "tieGroup": "π/2",
+      "logPos": 0.4402
+    },
+    {
+      "rank": 49,
+      "section": "finite",
+      "id": "288",
+      "sig": "288",
+      "ascii": "288",
+      "token": "288",
+      "canonicalKey": "288",
+      "name": "Regular {8,8} Rotation Group",
+      "aka": [
+        "Δ(2,8,8)",
+        "Poincaré genus-2 octagon turns"
+      ],
+      "imageName": "Regular {8,8} chiral octagonal tiling (288)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Chiral triangle group",
+        "kindNote": "Orientation-preserving index-2 double of the matching reflection triangle."
+      },
+      "history": "A half-turn and two eighth-turns give the rotation group of the self-dual {8,8} tiling of 45° octagons. Henri Poincaré (1882) glued opposite sides of one octagon to build a genus-2 surface folding 8-to-1 onto 288, and six triangles of Bolza’s 238 tile each 288 triangle. Listed among Takeuchi’s 85 arithmetic triangle groups (1977) over √2, it underlies the 2023 octagonal hyperbolic band-topology circuits of Weixuan Zhang and Xiangdong Zhang.",
+      "sources": [
+        {
+          "t": "Bolza surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bolza_surface"
+        },
+        {
+          "t": "W. Zhang and others, Hyperbolic band topology with non-trivial second Chern numbers (arXiv, 2023)",
+          "u": "https://arxiv.org/abs/2302.13217"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=288&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/288.webp",
+      "area": {
+        "num": 1,
+        "den": 2,
+        "piText": "π/2",
+        "decimal": 1.5707963267948966,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 2,
+        "corePiText": "π/2",
+        "coreDecimal": 1.5707963267948966,
+        "chiText": "−1/4",
+        "costText": "$2.25",
+        "dimT": 0
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 4,
+      "tieGroup": "π/2",
+      "logPos": 0.4402
+    },
+    {
+      "rank": 50,
+      "section": "finite",
+      "id": "2225",
+      "sig": "2225",
+      "ascii": "2225",
+      "token": "2225",
+      "canonicalKey": "2225",
+      "name": "Fivefold Hyperbolic Pillow",
+      "aka": [
+        "□(2,2,2,5)",
+        "Three half-turns and 72°"
+      ],
+      "imageName": "Fivefold hyperbolic pillow from two 36° Lambert tiles (2225)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Hyperbolic pillow",
+        "kindNote": "Deformable sphere with 4 cone points."
+      },
+      "history": "An unnamed two-modulus pillow formed by sharpening one corner of the flat pillowcase 2222 to 72°. Equivalently, sewing two copies of the 36° Lambert quadrilateral ∗2225 along all four edges joins their corners into three 180° cones and one 72° cone.",
+      "sources": [
+        {
+          "t": "Lambert quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Lambert_quadrilateral"
+        },
+        {
+          "t": "Orbifold notation (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold_notation"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2225&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/2225.webp",
+      "area": {
+        "num": 3,
+        "den": 5,
+        "piText": "3π/5",
+        "decimal": 1.8849555921538759,
+        "isInfinite": false,
+        "coreNum": 3,
+        "coreDen": 5,
+        "corePiText": "3π/5",
+        "coreDecimal": 1.8849555921538759,
+        "chiText": "−3/10",
+        "costText": "$2.30",
+        "dimT": 2
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 2,
+      "tieGroup": "3π/5",
+      "logPos": 0.4666
+    },
+    {
+      "rank": 51,
+      "section": "finite",
+      "id": "25i",
+      "sig": "25∞",
+      "ascii": "25i",
+      "token": "25i",
+      "canonicalKey": "25∞",
+      "name": "Hecke Group G₅ (Golden Ratio)",
+      "aka": [
+        "G₅",
+        "λ = φ",
+        "First non-arithmetic Hecke"
+      ],
+      "imageName": "Hecke group G₅ golden-ratio tiling (25∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped triangle group",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "With translation step equal to the golden ratio φ, Erich Hecke’s 1936 group G₅ is the first non-arithmetic member of the 2,n,∞ row. In 1989 William Veech proved that gluing two regular pentagons yields a translation surface whose symmetry group is governed by G₅, forcing regular pentagonal billiards to satisfy Veech dichotomy. In 2012 Diana Davis won Science magazine’s Dance Your Ph.D. prize choreographing this double-pentagon surface.",
+      "sources": [
+        {
+          "t": "Translation surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Translation_surface"
+        },
+        {
+          "t": "William A. Veech (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/William_A._Veech"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=25i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/25i.webp",
+      "area": {
+        "num": 3,
+        "den": 5,
+        "piText": "3π/5",
+        "decimal": 1.8849555921538759,
+        "isInfinite": false,
+        "coreNum": 3,
+        "coreDen": 5,
+        "corePiText": "3π/5",
+        "coreDecimal": 1.8849555921538759,
+        "chiText": "−3/10",
+        "costText": "$2.30",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "hecke-crowns",
+      "tieCount": 2,
+      "tieGroup": "3π/5",
+      "logPos": 0.4666
+    },
+    {
+      "rank": 52,
+      "section": "finite",
+      "id": "star-3333",
+      "sig": "∗3333",
+      "ascii": "*3333",
+      "token": "*3333",
+      "canonicalKey": "*3333",
+      "name": "Escher Circle Limit IV (True Periodic)",
+      "aka": [
+        "Circle Limit IV true group",
+        "Index 4 in 4∗3"
+      ],
+      "imageName": "Four-mirror 60° quadrilateral tiling of Circle Limit IV (∗3333)",
+      "orbifoldKind": {
+        "kindGroup": "triangles",
+        "kindLabel": "Escher kaleidoscope polygon",
+        "kindNote": "Compact reflection polygon from the Escher / Coxeter family."
+      },
+      "history": "Four mirror walls meeting at 60° enclose a deformable hyperbolic quadrilateral with one length parameter; the square case sits inside the outlines of Escher’s Circle Limit IV. In a 2009 Bridges paper, Douglas Dunham acknowledged he had earlier assumed ∗3333 was Circle Limit IV’s symmetry group, and drew a corrected angels-and-devils pattern that truly obeys it.",
+      "sources": [
+        {
+          "t": "D. Dunham, The symmetry of “Circle Limit IV” and related patterns (Bridges, 2009)",
+          "u": "https://archive.bridgesmathart.org/2009/bridges2009-163.html"
+        },
+        {
+          "t": "M. C. Escher gallery: recognition and success, 1955–1972 (mcescher.com)",
+          "u": "https://mcescher.com/gallery/recognition-success/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*3333&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-3333.webp",
+      "area": {
+        "num": 2,
+        "den": 3,
+        "piText": "2π/3",
+        "decimal": 2.0943951023931953,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 3,
+        "corePiText": "2π/3",
+        "coreDecimal": 2.0943951023931953,
+        "chiText": "−1/3",
+        "costText": "$2.33",
+        "dimT": 1
+      },
+      "cat": "hyperbolic-triangles",
+      "sub": "escher-coxeter",
+      "tieCount": 5,
+      "tieGroup": "2π/3",
+      "logPos": 0.4818
+    },
+    {
+      "rank": 53,
+      "section": "finite",
+      "id": "nc-star-3-star",
+      "sig": "∗3∗",
+      "ascii": "*3*",
+      "token": "*3*",
+      "canonicalKey": "**3",
+      "name": "Order-3 Hyperbolic Mirror Annulus",
+      "aka": [
+        "∗∗3"
+      ],
+      "imageName": "Hyperbolic annulus with one plain mirror and one 60° mirror corner",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Mirror annulus",
+        "kindNote": "Compact annulus bounded by two mirror circles."
+      },
+      "history": "In John H. Conway’s orbifold notation (1992), two asterisks denote an annulus bounded by two separate mirrors: one plain closed mirror and one with a single 60° (order-3) corner. The Euclidean parallel-mirror annulus ∗∗ is rigid in angle and flat, whereas adding one order-3 corner makes the annulus hyperbolic with one real shape modulus (the distance between its two mirrors).",
+      "sources": [
+        {
+          "t": "Orbifold notation (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold_notation"
+        },
+        {
+          "t": "Orbifold (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*3*&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-star-3-star.webp",
+      "area": {
+        "num": 2,
+        "den": 3,
+        "piText": "2π/3",
+        "decimal": 2.0943951023931953,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 3,
+        "corePiText": "2π/3",
+        "coreDecimal": 2.0943951023931953,
+        "chiText": "−1/3",
+        "costText": "$2.33",
+        "dimT": 1
+      },
+      "tieCount": 5,
+      "tieGroup": "2π/3",
+      "logPos": 0.4818
+    },
+    {
+      "rank": 54,
+      "section": "finite",
+      "id": "2233",
+      "sig": "2233",
+      "ascii": "2233",
+      "token": "2233",
+      "canonicalKey": "2233",
+      "name": "Saccheri Hyperbolic Pillow",
+      "aka": [
+        "□(2,2,3,3)",
+        "Two 180° and two 120° cones"
+      ],
+      "imageName": "Saccheri two-180° two-120° hyperbolic pillow (2233)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Hyperbolic pillow",
+        "kindNote": "Deformable sphere with 4 cone points."
+      },
+      "history": "A two-modulus sphere with two half-turn cones and two 120° cones, obtained by folding 3333 by a half-turn swapping its cones in pairs. In 2008 Peter Buser, Nicole Flach, and Klaus-Dieter Semmler (with an arithmetic appendix by Colin Maclachlan and Gerhard Rosenberger) proved spectral rigidity: no two distinct 2233 pillows share the same Laplacian spectrum.",
+      "sources": [
+        {
+          "t": "B. Linowitz, J. Voight, Small isospectral and nonisometric orbifolds of dimension 2 and 3 (arXiv, 2015)",
+          "u": "https://arxiv.org/html/1408.2001v2"
+        },
+        {
+          "t": "Saccheri quadrilateral (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Saccheri_quadrilateral"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2233&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/2233.webp",
+      "area": {
+        "num": 2,
+        "den": 3,
+        "piText": "2π/3",
+        "decimal": 2.0943951023931953,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 3,
+        "corePiText": "2π/3",
+        "coreDecimal": 2.0943951023931953,
+        "chiText": "−1/3",
+        "costText": "$2.33",
+        "dimT": 2
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 5,
+      "tieGroup": "2π/3",
+      "logPos": 0.4818
+    },
+    {
+      "rank": 55,
+      "section": "finite",
+      "id": "26i",
+      "sig": "26∞",
+      "ascii": "26i",
+      "token": "26i",
+      "canonicalKey": "26∞",
+      "name": "Hecke Group G₆",
+      "aka": [
+        "G₆",
+        "λ = √3",
+        "Arithmetic Hecke"
+      ],
+      "imageName": "Hecke group G₆ fundamental domain tiling (26∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped triangle group",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "Hecke’s group with translation step √3 is a twofold quotient of Γ₀(3) (3∞∞). In 1967 Armin Leutbecher proved G₆ is the last arithmetic member of the Hecke family 2,n,∞; from n = 7 onward none are arithmetic. In Monstrous Moonshine (Conway and Norton, 1979) it answers to an order-3 element of the Monster and the prime 3 in Ogg’s 1975 puzzle.",
+      "sources": [
+        {
+          "t": "J. Duncan and K. Ono, The Jack Daniels problem (arXiv, 2014)",
+          "u": "https://arxiv.org/abs/1411.5354"
+        },
+        {
+          "t": "A. Leutbecher, Über die Heckeschen Gruppen (1967)",
+          "u": "https://doi.org/10.1007/BF02992399"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=26i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/26i.webp",
+      "area": {
+        "num": 2,
+        "den": 3,
+        "piText": "2π/3",
+        "decimal": 2.0943951023931953,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 3,
+        "corePiText": "2π/3",
+        "coreDecimal": 2.0943951023931953,
+        "chiText": "−1/3",
+        "costText": "$2.33",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "hecke-crowns",
+      "tieCount": 5,
+      "tieGroup": "2π/3",
+      "logPos": 0.4818
+    },
+    {
+      "rank": 56,
+      "section": "finite",
+      "id": "33i",
+      "sig": "33∞",
+      "ascii": "33i",
+      "token": "33i",
+      "canonicalKey": "33∞",
+      "name": "Index-2 Modular Subgroup Γ²",
+      "aka": [
+        "Γ²",
+        "Weber γ₂ = j^(1/3)",
+        "Heegner–Stark"
+      ],
+      "imageName": "Index-2 modular subgroup Γ² double cover (33∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped triangle group",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "The unique double cover of the modular surface, tied to Richard Dedekind’s eta function (1877) and Heinrich Weber’s class-field invariants (1891, 1908). Kurt Heegner used Weber’s functions in 1952 to attack Gauss’s nine-field class-number-1 problem; after Alan Baker’s 1966 proof, Harold Stark proved it again in 1967 and vindicated Heegner’s paper in 1969. In 1993 Atkin and Morain harnessed Weber functions for elliptic-curve primality proving.",
+      "sources": [
+        {
+          "t": "Stark–Heegner theorem (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Stark%E2%80%93Heegner_theorem"
+        },
+        {
+          "t": "Weber modular function (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Weber_modular_function"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=33i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/33i.webp",
+      "area": {
+        "num": 2,
+        "den": 3,
+        "piText": "2π/3",
+        "decimal": 2.0943951023931953,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 3,
+        "corePiText": "2π/3",
+        "coreDecimal": 2.0943951023931953,
+        "chiText": "−1/3",
+        "costText": "$2.33",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 5,
+      "tieGroup": "2π/3",
+      "logPos": 0.4818
+    },
+    {
+      "rank": 57,
+      "section": "finite",
+      "id": "star-222222",
+      "sig": "∗222222",
+      "ascii": "*222222",
+      "token": "*222222",
+      "canonicalKey": "*222222",
+      "name": "Right-Angled Hyperbolic Hexagon",
+      "aka": [
+        "∗222222",
+        "Löbell building block",
+        "3D moduli"
+      ],
+      "imageName": "Right-angled hyperbolic hexagon Löbell tile (∗222222)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Right-angled 6-gon",
+        "kindNote": "Compact hyperbolic 6-gon with all angles 90°."
+      },
+      "history": "Two right-angled hexagons glued along alternating seams build every hyperbolic pair of pants—formalized by Werner Fenchel and Jakob Nielsen (1938), William Thurston (1978), and Peter Buser (1992). Frank Löbell (1931) used regular right-angled hexagons to cap the first closed orientable hyperbolic 3-manifold. In 2015 Nikolas Breuckmann and Barbara Terhal used the {6,4} tiling for quantum codes storing 8 logical qubits in 36 physical ones.",
+      "sources": [
+        {
+          "t": "Pair of pants (mathematics) (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Pair_of_pants_%28mathematics%29"
+        },
+        {
+          "t": "Frank Löbell (German Wikipedia)",
+          "u": "https://de.wikipedia.org/wiki/Frank_L%C3%B6bell"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*222222&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-222222.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 3
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 58,
+      "section": "finite",
+      "id": "star-22-star",
+      "sig": "∗22∗",
+      "ascii": "*22*",
+      "token": "*22*",
+      "canonicalKey": "**22",
+      "name": "Right-Angled Mirror Ring",
+      "aka": [
+        "∗22∗",
+        "Two mirror rims, two 90° corners"
+      ],
+      "imageName": "Right-angled mirror ring annulus tiling (∗22∗)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Mirror annulus",
+        "kindNote": "Compact annulus bounded by two mirror circles."
+      },
+      "history": "An unnamed compact hyperbolic annulus bounded by one smooth mirror circle and one mirror with two 90° corners, carrying two shape parameters. Gluing two copies along both mirror rims produces the twice-half-turned torus orbifold o22.",
+      "sources": [
+        {
+          "t": "Orbifold notation (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold_notation"
+        },
+        {
+          "t": "Hyperbolic geometry (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Hyperbolic_geometry"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*22*&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/star-22-star.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 2
+      },
+      "cat": "surfaces-moduli",
+      "sub": "conway-nonorientable",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 59,
+      "section": "finite",
+      "id": "star-iii",
+      "sig": "∗∞∞∞",
+      "ascii": "*iii",
+      "token": "*iii",
+      "canonicalKey": "*∞∞∞",
+      "name": "Ideal Triangle Reflection",
+      "aka": [
+        "[∞,∞,∞]",
+        "Farey & Apollonian reflection"
+      ],
+      "imageName": "Ideal-triangle Farey reflection tiling (∗∞∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Ideal reflection triangle",
+        "kindNote": "All three vertices lie at infinity (zero angles)."
+      },
+      "history": "An ideal reflection triangle with all three vertices at infinity generates the Farey tessellation of the hyperbolic plane. Charles Haros discovered the mediant rule in 1802, John Farey asked about it in 1816, and Augustin-Louis Cauchy proved it that year (predated visually by an 1824 Gunma sangaku tablet for touching circles). Lester Ford (1938) placed tangent circles at every rational fraction along the boundary.",
+      "sources": [
+        {
+          "t": "Farey sequence (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Farey_sequence"
+        },
+        {
+          "t": "Charles Haros (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Charles_Haros"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*iii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-iii.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 60,
+      "section": "finite",
+      "id": "22stari",
+      "sig": "22∗∞",
+      "ascii": "22*i",
+      "token": "22*i",
+      "canonicalKey": "22*∞",
+      "name": "Half-Pillow with Ideal Crown",
+      "aka": [
+        "22∗∞",
+        "2D crown"
+      ],
+      "imageName": "Half-pillow with ideal crown tiling (22∗∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Ideal crown",
+        "kindNote": "Mirror boundary meets itself at an ideal (zero-angle) vertex."
+      },
+      "history": "An unnamed hyperbolic orbifold obtained by adding one more half-turn cone point to the Euclidean frieze 2∗∞. That single extra corner breaks flatness and opens a two-dimensional moduli space combining two interior order-2 points with a mirrored boundary meeting itself at infinity.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=22*i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/22stari.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 2
+      },
+      "cat": "modular-cusped",
+      "sub": "hecke-crowns",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 61,
+      "section": "finite",
+      "id": "22222",
+      "sig": "22222",
+      "ascii": "22222",
+      "token": "22222",
+      "canonicalKey": "22222",
+      "name": "Five-Half-Turn Pillow",
+      "aka": [
+        "22222",
+        "15 local-flip groupings",
+        "4D"
+      ],
+      "imageName": "Five-half-turn hyperbolic pillow tiling (22222)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Hyperbolic pillow",
+        "kindNote": "Deformable sphere with 5 cone points."
+      },
+      "history": "Adding a fifth half-turn point to the flat pillowcase turns it hyperbolic with four moduli. Its ten distinct curves separating two cone points correspond to the ten vertices of the Petersen graph (drawn by Alfred Kempe in 1886 and printed by Julius Petersen in 1898), with edges joining pairs whose loops are disjoint.",
+      "sources": [
+        {
+          "t": "Petersen graph (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Petersen_graph"
+        },
+        {
+          "t": "Julius Petersen (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Julius_Petersen"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=22222&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/22222.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 4
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 62,
+      "section": "finite",
+      "id": "222i",
+      "sig": "222∞",
+      "ascii": "222i",
+      "token": "222i",
+      "canonicalKey": "222∞",
+      "name": "Once-Punctured Pillow",
+      "aka": [
+        "222∞",
+        "T_{0,4} orbifold",
+        "2D moduli"
+      ],
+      "imageName": "Once-punctured hyperbolic pillow tiling (222∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped orbifold",
+        "kindNote": "Finite-area hyperbolic orbifold with cusps at infinity."
+      },
+      "history": "No historical name is attached to 222∞, which arises by folding the once-punctured torus o∞ by its elliptic involution—the map given by Karl Weierstrass’s ℘-function from his 1860s lectures. Placing the puncture at one of the four branch points leaves three order-2 cone points and one cusp. It carries a two-dimensional moduli space.",
+      "sources": [
+        {
+          "t": "Weierstrass elliptic function (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Weierstrass_elliptic_function"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=222i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/222i.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 2
+      },
+      "cat": "modular-cusped",
+      "sub": "hecke-crowns",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 63,
+      "section": "finite",
+      "id": "2ii",
+      "sig": "2∞∞",
+      "ascii": "2ii",
+      "token": "2ii",
+      "canonicalKey": "2∞∞",
+      "name": "Congruence Subgroup Γ₀(2)",
+      "aka": [
+        "Γ₀(2)",
+        "Hecke-index-3 modular"
+      ],
+      "imageName": "Congruence subgroup Γ₀(2) tiling (2∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped triangle group",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "A three-to-one cover of the modular surface, Γ₀(2)\\H² encodes pairs of lattices with an index-2 sublattice—the basis of Gauss’s 1799 arithmetic–geometric mean and the Brent–Salamin π algorithm (1975). In 1986 Ken Ribet proved Gerhard Frey’s curve from a hypothetical Fermat counterexample would lower to level 2, which carries no cusp form because 2∞∞ has genus zero. Andrew Wiles (with Richard Taylor, 1994) closed the proof.",
+      "sources": [
+        {
+          "t": "Ribet’s theorem (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Ribet%27s_theorem"
+        },
+        {
+          "t": "Wiles’s proof of Fermat’s Last Theorem (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Wiles%27s_proof_of_Fermat%27s_Last_Theorem"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2ii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/2ii.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 64,
+      "section": "finite",
+      "id": "o2",
+      "sig": "o2",
+      "ascii": "o2",
+      "token": "o2",
+      "canonicalKey": "o2",
+      "name": "Once-Coned Torus",
+      "aka": [
+        "Torus + order-2 cone",
+        "2D moduli"
+      ],
+      "imageName": "Once-coned torus with order-2 cone (o2)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Coned torus",
+        "kindNote": "Torus carrying 1 cone point."
+      },
+      "history": "No historical name is attached to o2. Adding a single order-2 cone point to a flat torus forces it hyperbolic while retaining the torus’s two real shape parameters.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=o2&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/o2.webp",
+      "area": {
+        "num": 1,
+        "den": 1,
+        "piText": "π",
+        "decimal": 3.141592653589793,
+        "isInfinite": false,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 2
+      },
+      "cat": "surfaces-moduli",
+      "sub": "closed-surfaces",
+      "tieCount": 8,
+      "tieGroup": "π",
+      "logPos": 0.5405
+    },
+    {
+      "rank": 65,
+      "section": "finite",
+      "id": "3333",
+      "sig": "3333",
+      "ascii": "3333",
+      "token": "3333",
+      "canonicalKey": "3333",
+      "name": "Symmetric Four-Cone Pillow",
+      "aka": [
+        "3333",
+        "2D PQRS flagship"
+      ],
+      "imageName": "Symmetric four-120°-cone hyperbolic pillow (3333)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Hyperbolic pillow",
+        "kindNote": "Deformable sphere with 4 cone points."
+      },
+      "history": "An unnamed hyperbolic pillow formed by four 120° cone points on a sphere. While three 120° cones lie flat (wallpaper group p3, 333), the fourth forces negative curvature and opens a two-dimensional moduli space.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/3333.webp",
+      "area": {
+        "num": 4,
+        "den": 3,
+        "piText": "4π/3",
+        "decimal": 4.1887902047863905,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 3,
+        "corePiText": "4π/3",
+        "coreDecimal": 4.1887902047863905,
+        "chiText": "−2/3",
+        "costText": "$2.67",
+        "dimT": 2
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 3,
+      "tieGroup": "4π/3",
+      "logPos": 0.5821
+    },
+    {
+      "rank": 66,
+      "section": "finite",
+      "id": "3ii",
+      "sig": "3∞∞",
+      "ascii": "3ii",
+      "token": "3ii",
+      "canonicalKey": "3∞∞",
+      "name": "Congruence Subgroup Γ₀(3)",
+      "aka": [
+        "Γ₀(3)",
+        "Index-4 modular"
+      ],
+      "imageName": "Congruence subgroup Γ₀(3) tiling (3∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped triangle group",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "A fourfold cover of the modular surface parametrizing index-3 sublattices. In 1914 Srinivasa Ramanujan wrote a single cryptic line pointing to cubic analogues of classical elliptic theories alongside two series for π. In 1991 Jonathan and Peter Borwein discovered the cubic AGM algorithm tripling digits of π each step, and in 1995 Berndt, Bhargava, and Garvan worked out Ramanujan’s cubic theory in full.",
+      "sources": [
+        {
+          "t": "Borwein’s algorithm (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Borwein%27s_algorithm"
+        },
+        {
+          "t": "J. Borwein, P. Borwein and D. Bailey, Ramanujan, modular equations, and approximations to pi (1989)",
+          "u": "https://www.davidhbailey.com/dhbpapers/jmb-pbb-dhb.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=3ii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/3ii.webp",
+      "area": {
+        "num": 4,
+        "den": 3,
+        "piText": "4π/3",
+        "decimal": 4.1887902047863905,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 3,
+        "corePiText": "4π/3",
+        "coreDecimal": 4.1887902047863905,
+        "chiText": "−2/3",
+        "costText": "$2.67",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 3,
+      "tieGroup": "4π/3",
+      "logPos": 0.5821
+    },
+    {
+      "rank": 67,
+      "section": "finite",
+      "id": "nc-o3",
+      "sig": "o3",
+      "ascii": "o3",
+      "token": "o3",
+      "canonicalKey": "o3",
+      "name": "Torus with an Order-3 Cone Point",
+      "aka": [
+        "○3"
+      ],
+      "imageName": "Hyperbolic once-coned torus tiling with a 120° cone point in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Coned torus",
+        "kindNote": "Torus carrying 1 cone point."
+      },
+      "history": "A closed orientable genus-1 surface carrying a single order-3 cone point (cone angle 120°), sitting immediately after the order-2 coned torus o2 and before the once-punctured torus o∞ as the cone angle tightens from 180° through 120° to 0°. Its Teichmüller space has real dimension 2 (matching a once-punctured torus).",
+      "sources": [
+        {
+          "t": "Teichmüller space (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Teichm%C3%BCller_space"
+        },
+        {
+          "t": "Orbifold (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=o3&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-o3.webp",
+      "area": {
+        "num": 4,
+        "den": 3,
+        "piText": "4π/3",
+        "decimal": 4.1887902047863905,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 3,
+        "corePiText": "4π/3",
+        "coreDecimal": 4.1887902047863905,
+        "chiText": "−2/3",
+        "costText": "$2.67",
+        "dimT": 2
+      },
+      "tieCount": 3,
+      "tieGroup": "4π/3",
+      "logPos": 0.5821
+    },
+    {
+      "rank": 68,
+      "section": "finite",
+      "id": "star-star-star",
+      "sig": "∗∗∗",
+      "ascii": "***",
+      "token": "***",
+      "canonicalKey": "***",
+      "name": "Three-Mirror Pair of Pants",
+      "aka": [
+        "Σ_{0,3} mirrored",
+        "Compact pair of pants",
+        "3D"
+      ],
+      "imageName": "Three-mirror compact pair of pants tiling (∗∗∗)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Compact pair of pants",
+        "kindNote": "Compact three-mirror building block (finite area 2π)."
+      },
+      "history": "While one mirror bounds a spherical hemisphere and two bound a flat annulus, three disjoint smooth mirrors turn the sphere hyperbolic with finite area 2π and a three-dimensional shape space. In 1882 Felix Klein folded real algebraic curves along their ovals (bounded in number by Axel Harnack, 1876); a genus-2 curve with three real ovals folds onto ∗∗∗.",
+      "sources": [
+        {
+          "t": "Harnack’s curve theorem (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Harnack%27s_curve_theorem"
+        },
+        {
+          "t": "Klein surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Klein_surface"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=***&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-star-star.webp",
+      "area": {
+        "num": 2,
+        "den": 1,
+        "piText": "2π",
+        "decimal": 6.283185307179586,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 3
+      },
+      "cat": "funnels-schottky",
+      "sub": "pants-building-blocks",
+      "tieCount": 7,
+      "tieGroup": "2π",
+      "logPos": 0.6407
+    },
+    {
+      "rank": 69,
+      "section": "finite",
+      "id": "222222",
+      "sig": "222222",
+      "ascii": "222222",
+      "token": "222222",
+      "canonicalKey": "222222",
+      "name": "Six-Half-Turn Hyperelliptic Quotient",
+      "aka": [
+        "222222",
+        "T_{0,6} ≅ T₂",
+        "6D"
+      ],
+      "imageName": "Six-half-turn hyperelliptic genus-2 pillow (222222)",
+      "orbifoldKind": {
+        "kindGroup": "pillows",
+        "kindLabel": "Hyperbolic pillow",
+        "kindNote": "Deformable sphere with 6 cone points."
+      },
+      "history": "Every closed genus-2 surface admits a unique hyperelliptic half-turn folding it 2-to-1 onto this six-cone sphere pillow. In 1971 Joan Birman and Hugh Hilden showed this fold identifies the genus-2 moduli space and mapping class group with braided configurations of six points on the sphere (later publishing a 2017 correction for other covers that leaves 222222 intact). Setting the six cones at an octahedron’s vertices yields Bolza’s surface.",
+      "sources": [
+        {
+          "t": "J. Birman, My favorite paper (2016)",
+          "u": "https://www.math.columbia.edu/~jb/favorite-paper.pdf"
+        },
+        {
+          "t": "Margalit and Winarski, The Birman–Hilden theory (arXiv)",
+          "u": "https://arxiv.org/abs/1703.03448"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=222222&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/222222.webp",
+      "area": {
+        "num": 2,
+        "den": 1,
+        "piText": "2π",
+        "decimal": 6.283185307179586,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 6
+      },
+      "cat": "surfaces-moduli",
+      "sub": "pillows-polygons",
+      "tieCount": 7,
+      "tieGroup": "2π",
+      "logPos": 0.6407
+    },
+    {
+      "rank": 70,
+      "section": "finite",
+      "id": "22ii",
+      "sig": "22∞∞",
+      "ascii": "22ii",
+      "token": "22ii",
+      "canonicalKey": "22∞∞",
+      "name": "Modular Curve X₀(5) (Γ₀(5))",
+      "aka": [
+        "Γ₀(5)",
+        "X₀(5)",
+        "Rogers–Ramanujan"
+      ],
+      "imageName": "Modular curve X₀(5) Rogers–Ramanujan tiling (22∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Cusped orbifold",
+        "kindNote": "Finite-area hyperbolic orbifold with cusps at infinity."
+      },
+      "history": "The genus-0 modular curve Γ₀(5)\\H² hosts the functions behind the identities and continued fraction published by Leonard James Rogers (1894), rediscovered by Srinivasa Ramanujan (mailed to G. H. Hardy in 1913), and proved independently by Issai Schur (1917). Ramanujan’s 1919 proof that p(5n + 4) is divisible by 5 also lives at level 5. In 1980 Rodney Baxter used the Rogers–Ramanujan functions to solve the hard-hexagon model.",
+      "sources": [
+        {
+          "t": "Rogers–Ramanujan identities (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Rogers%E2%80%93Ramanujan_identities"
+        },
+        {
+          "t": "Rogers–Ramanujan continued fraction (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Rogers%E2%80%93Ramanujan_continued_fraction"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=22ii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/22ii.webp",
+      "area": {
+        "num": 2,
+        "den": 1,
+        "piText": "2π",
+        "decimal": 6.283185307179586,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 2
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 7,
+      "tieGroup": "2π",
+      "logPos": 0.6407
+    },
+    {
+      "rank": 71,
+      "section": "finite",
+      "id": "iii",
+      "sig": "∞∞∞",
+      "ascii": "iii",
+      "token": "iii",
+      "canonicalKey": "∞∞∞",
+      "name": "Thrice-Punctured Sphere Γ(2)",
+      "aka": [
+        "Γ(2)",
+        "λ-modular surface",
+        "Three-cusped sphere"
+      ],
+      "imageName": "Thrice-punctured sphere Γ(2) ideal-triangle pair (∞∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Punctured sphere",
+        "kindNote": "Rigid finite-area orbifold with one or more cusps at infinity."
+      },
+      "history": "The unique rigid thrice-punctured sphere Γ(2)\\H² enabled Émile Picard (1879) to prove an entire function omitting two values must be constant. Felix Klein drew line-tracks (Linienzüge) over its three punctures in 1879, and Gennady Belyi (1979) proved every algebraic curve over the algebraic numbers covers it branched only at those punctures—foundation for Alexander Grothendieck’s dessins d’enfants (1984). In 1994 Seiberg and Witten’s supersymmetric ground states formed the same surface.",
+      "sources": [
+        {
+          "t": "Picard theorem (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Picard_theorem"
+        },
+        {
+          "t": "Dessin d’enfant (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Dessin_d%27enfant"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=iii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/iii.webp",
+      "area": {
+        "num": 2,
+        "den": 1,
+        "piText": "2π",
+        "decimal": 6.283185307179586,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 0
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 7,
+      "tieGroup": "2π",
+      "logPos": 0.6407
+    },
+    {
+      "rank": 72,
+      "section": "finite",
+      "id": "o22",
+      "sig": "o22",
+      "ascii": "o22",
+      "token": "o22",
+      "canonicalKey": "o22",
+      "name": "Twice-Half-Turned Torus",
+      "aka": [
+        "22o",
+        "Torus with two order-2 cones"
+      ],
+      "imageName": "Twice-half-turned torus quotient tiling (o22)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Coned torus",
+        "kindNote": "Torus carrying 2 cone points."
+      },
+      "history": "Any non-hyperelliptic involution on a genus-2 surface fixes two points and folds the surface onto this one-handle orbifold with two 180° cone points and four moduli. In 2026 Victor Kalvin decomposed the Laplacian spectral determinant of Bolza’s surface through o22, whose underlying torus carries complex multiplication of discriminant −8.",
+      "sources": [
+        {
+          "t": "V. Kalvin, Spectral determinants of the Bolza surface and the Klein quartic (arXiv, 2026)",
+          "u": "https://arxiv.org/html/2608.01611v2"
+        },
+        {
+          "t": "Bolza surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bolza_surface"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=o22&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/o22.webp",
+      "area": {
+        "num": 2,
+        "den": 1,
+        "piText": "2π",
+        "decimal": 6.283185307179586,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 4
+      },
+      "cat": "surfaces-moduli",
+      "sub": "closed-surfaces",
+      "tieCount": 7,
+      "tieGroup": "2π",
+      "logPos": 0.6407
+    },
+    {
+      "rank": 73,
+      "section": "finite",
+      "id": "oi",
+      "sig": "o∞",
+      "ascii": "oi",
+      "token": "oi",
+      "canonicalKey": "o∞",
+      "name": "Once-Punctured Torus",
+      "aka": [
+        "[PSL(2,ℤ), PSL(2,ℤ)]",
+        "Markoff modular torus",
+        "2D moduli"
+      ],
+      "imageName": "Once-punctured torus Markov tiling (o∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Punctured surface",
+        "kindNote": "Finite-area genus-1 surface with 1 cusp."
+      },
+      "history": "A torus with one cusp whose simple closed geodesic lengths encode the Markov numbers (1, 2, 5, 13, 29, …) studied by Andrey Markov in 1879, as Harvey Cohn discovered in 1955. Georg Frobenius’s 1913 uniqueness conjecture for Markov triples remains open. In 1991 Greg McShane found a curve sum invariant across all shapes, which Maryam Mirzakhani (2004 thesis) generalized to compute moduli-space volumes.",
+      "sources": [
+        {
+          "t": "Markov number (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Markov_number"
+        },
+        {
+          "t": "McShane’s identity (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/McShane%27s_identity"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=oi&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/oi.webp",
+      "area": {
+        "num": 2,
+        "den": 1,
+        "piText": "2π",
+        "decimal": 6.283185307179586,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 2
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 7,
+      "tieGroup": "2π",
+      "logPos": 0.6407
+    },
+    {
+      "rank": 74,
+      "section": "finite",
+      "id": "xxx",
+      "sig": "×××",
+      "ascii": "xxx",
+      "token": "xxx",
+      "canonicalKey": "×××",
+      "name": "Dyck’s Non-Orientable Surface N₃",
+      "aka": [
+        "N₃",
+        "Conway p. 231",
+        "3D"
+      ],
+      "imageName": "Dyck's non-orientable genus-3 surface N₃ (×××)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Closed non-orientable surface",
+        "kindNote": "Smooth connected sum of 3 projective planes (N3)."
+      },
+      "history": "The smallest closed non-orientable hyperbolic surface, formed as the connected sum of three projective planes (or a torus plus one crosscap). In 1888 Walther Dyck proved that alongside a crosscap, a handle trades for two crosscaps, completing the classification of closed surfaces.",
+      "sources": [
+        {
+          "t": "Surface (topology) (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Surface_%28topology%29"
+        },
+        {
+          "t": "Walther von Dyck (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Von_Dyck/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=xxx&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/xxx.webp",
+      "area": {
+        "num": 2,
+        "den": 1,
+        "piText": "2π",
+        "decimal": 6.283185307179586,
+        "isInfinite": false,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 3
+      },
+      "cat": "surfaces-moduli",
+      "sub": "conway-nonorientable",
+      "tieCount": 7,
+      "tieGroup": "2π",
+      "logPos": 0.6407
+    },
+    {
+      "rank": 75,
+      "section": "finite",
+      "id": "o33",
+      "sig": "o33",
+      "ascii": "o33",
+      "token": "o33",
+      "canonicalKey": "o33",
+      "name": "Handle with Two 3-Cones",
+      "aka": [
+        "o33",
+        "4D flagship handle family"
+      ],
+      "imageName": "Torus with two order-3 cone points (o33)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Coned torus",
+        "kindNote": "Torus carrying 2 cone points."
+      },
+      "history": "An unnamed compact hyperbolic orbifold combining one handle with two 120° cone points. Its deformation space takes four real parameters.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=o33&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/o33.webp",
+      "area": {
+        "num": 8,
+        "den": 3,
+        "piText": "8π/3",
+        "decimal": 8.377580409572781,
+        "isInfinite": false,
+        "coreNum": 8,
+        "coreDen": 3,
+        "corePiText": "8π/3",
+        "coreDecimal": 8.377580409572781,
+        "chiText": "−4/3",
+        "costText": "$3.33",
+        "dimT": 4
+      },
+      "cat": "surfaces-moduli",
+      "sub": "closed-surfaces",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.6823
+    },
+    {
+      "rank": 76,
+      "section": "finite",
+      "id": "333stari",
+      "sig": "333∗∞",
+      "ascii": "333*i",
+      "token": "333*i",
+      "canonicalKey": "333*∞",
+      "name": "Three Cones with Ideal Crown",
+      "aka": [
+        "333∗∞",
+        "4D cone-star3"
+      ],
+      "imageName": "Three 3-cones with ideal crown tiling (333∗∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Ideal crown",
+        "kindNote": "Mirror boundary meets itself at an ideal (zero-angle) vertex."
+      },
+      "history": "An unnamed finite-area orbifold forming the limiting case of the family 333∗2, 333∗3, 333∗4, … as the corner on the mirror boundary escapes to infinity. Three order-3 cone points and one ideal mirror corner give it a four-dimensional shape space.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=333*i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/333stari.webp",
+      "area": {
+        "num": 3,
+        "den": 1,
+        "piText": "3π",
+        "decimal": 9.42477796076938,
+        "isInfinite": false,
+        "coreNum": 3,
+        "coreDen": 1,
+        "corePiText": "3π",
+        "coreDecimal": 9.42477796076938,
+        "chiText": "−3/2",
+        "costText": "$3.50",
+        "dimT": 4
+      },
+      "cat": "modular-cusped",
+      "sub": "hecke-crowns",
+      "tieCount": 2,
+      "tieGroup": "3π",
+      "logPos": 0.6993
+    },
+    {
+      "rank": 77,
+      "section": "finite",
+      "id": "ostari",
+      "sig": "o∗∞",
+      "ascii": "o*i",
+      "token": "o*i",
+      "canonicalKey": "o*∞",
+      "name": "Handle with Ideal Crown",
+      "aka": [
+        "o∗∞",
+        "4D handle-crown"
+      ],
+      "imageName": "One-handle ideal crown tiling (o∗∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Ideal crown",
+        "kindNote": "Mirror boundary meets itself at an ideal (zero-angle) vertex."
+      },
+      "history": "An unnamed orbifold forming the simplest hyperbolic surface with both a handle and a mirror boundary meeting itself at an ideal (zero-angle) vertex. Its deformation space takes four real parameters.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=o*i&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/ostari.webp",
+      "area": {
+        "num": 3,
+        "den": 1,
+        "piText": "3π",
+        "decimal": 9.42477796076938,
+        "isInfinite": false,
+        "coreNum": 3,
+        "coreDen": 1,
+        "corePiText": "3π",
+        "coreDecimal": 9.42477796076938,
+        "chiText": "−3/2",
+        "costText": "$3.50",
+        "dimT": 4
+      },
+      "cat": "modular-cusped",
+      "sub": "hecke-crowns",
+      "tieCount": 2,
+      "tieGroup": "3π",
+      "logPos": 0.6993
+    },
+    {
+      "rank": 78,
+      "section": "finite",
+      "id": "iiii",
+      "sig": "∞∞∞∞",
+      "ascii": "iiii",
+      "token": "iiii",
+      "canonicalKey": "∞∞∞∞",
+      "name": "Four-Times Punctured Sphere Γ(3)",
+      "aka": [
+        "Γ(3)",
+        "T_{0,4}",
+        "2D moduli"
+      ],
+      "imageName": "Four-times punctured sphere Γ(3) moduli tiling (∞∞∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Punctured sphere",
+        "kindNote": "Finite-area sphere with 4 punctures."
+      },
+      "history": "Its two-dimensional shape space is parametrized by the cross-ratio of its four punctures—named “rapport anharmonique” by Michel Chasles (1837) and “cross-ratio” by William Kingdon Clifford (1878). Otto Hesse studied the related pencil of cubics through nine inflection points in 1844, and Karl Heun wrote the four-singular-point differential equation in 1888. John Conway used rational tangles on four punctured ends for his rope trick, adapted to DNA recombination by Ernst and Sumners (1990).",
+      "sources": [
+        {
+          "t": "Cross-ratio (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Cross-ratio"
+        },
+        {
+          "t": "Hesse pencil (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Hesse_pencil"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=iiii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/iiii.webp",
+      "area": {
+        "num": 4,
+        "den": 1,
+        "piText": "4π",
+        "decimal": 12.566370614359172,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 1,
+        "corePiText": "4π",
+        "coreDecimal": 12.566370614359172,
+        "chiText": "−2",
+        "costText": "$4.00",
+        "dimT": 2
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 5,
+      "tieGroup": "4π",
+      "logPos": 0.7409
+    },
+    {
+      "rank": 79,
+      "section": "finite",
+      "id": "oo",
+      "sig": "oo",
+      "ascii": "oo",
+      "token": "oo",
+      "canonicalKey": "oo",
+      "name": "Genus-2 Double Torus",
+      "aka": [
+        "Σ₂",
+        "Bolza surface host",
+        "6D Teichmüller space"
+      ],
+      "imageName": "Genus-2 double torus Bolza host tiling (oo)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Closed orientable surface",
+        "kindNote": "Smooth genus-2 surface; area 4π(g − 1) by Gauss–Bonnet."
+      },
+      "history": "Bernhard Riemann counted the six moduli of a genus-2 surface in 1857, and Oskar Bolza found its maximally symmetric form (48 orientation-preserving symmetries) in 1887. Oswald Teichmüller mapped its deformation space to ℝ⁶ in 1939. Jacques Hadamard (1898) showed its geodesic flow is unstable—later studied as quantum chaos by Martin Gutzwiller—and Maryam Mirzakhani (2008) showed 1 in 49 long simple closed curves separate it.",
+      "sources": [
+        {
+          "t": "Bolza surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bolza_surface"
+        },
+        {
+          "t": "Bernhard Riemann (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Riemann/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=oo&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/oo.webp",
+      "area": {
+        "num": 4,
+        "den": 1,
+        "piText": "4π",
+        "decimal": 12.566370614359172,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 1,
+        "corePiText": "4π",
+        "coreDecimal": 12.566370614359172,
+        "chiText": "−2",
+        "costText": "$4.00",
+        "dimT": 6
+      },
+      "cat": "surfaces-moduli",
+      "sub": "closed-surfaces",
+      "tieCount": 5,
+      "tieGroup": "4π",
+      "logPos": 0.7409
+    },
+    {
+      "rank": 80,
+      "section": "finite",
+      "id": "o-star-star",
+      "sig": "o∗∗",
+      "ascii": "o**",
+      "token": "o**",
+      "canonicalKey": "o**",
+      "name": "Twice-Punched Torus",
+      "aka": [
+        "Conway’s twice-punched torus",
+        "Torus with two mirror boundaries"
+      ],
+      "imageName": "Conway's twice-punched torus tiling (o∗∗)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Punched surface",
+        "kindNote": "Genus-1 surface with 2 mirror boundaries."
+      },
+      "history": "John Conway’s name for a torus with two smooth mirror boundaries cut into it. Doubling it along both mirror rims closes into a genus-2 orientable surface.",
+      "sources": [
+        {
+          "t": "Orbifold notation (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Orbifold_notation"
+        },
+        {
+          "t": "Euler characteristic (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Euler_characteristic"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=o**&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/o-star-star.webp",
+      "area": {
+        "num": 4,
+        "den": 1,
+        "piText": "4π",
+        "decimal": 12.566370614359172,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 1,
+        "corePiText": "4π",
+        "coreDecimal": 12.566370614359172,
+        "chiText": "−2",
+        "costText": "$4.00",
+        "dimT": 6
+      },
+      "cat": "surfaces-moduli",
+      "sub": "conway-nonorientable",
+      "tieCount": 5,
+      "tieGroup": "4π",
+      "logPos": 0.7409
+    },
+    {
+      "rank": 81,
+      "section": "finite",
+      "id": "oii",
+      "sig": "o∞∞",
+      "ascii": "oii",
+      "token": "oii",
+      "canonicalKey": "o∞∞",
+      "name": "Modular Curve X₀(11) (Twice-Punctured Torus)",
+      "aka": [
+        "Γ₀(11)",
+        "X₀(11)",
+        "First genus-1 modular curve"
+      ],
+      "imageName": "Twice-punctured torus X₀(11) tiling (o∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Punctured surface",
+        "kindNote": "Finite-area genus-1 surface with 2 cusps."
+      },
+      "history": "Mapped by Felix Klein and Robert Fricke in 1890–92, X₀(11) is the smallest-level modular curve of genus 1 and the elliptic curve of smallest conductor (11) over ℚ. Martin Eichler (1954) and Goro Shimura (1958) tied its zeta function to modular forms, and Barry Mazur (1977) used level 11 to introduce the Eisenstein ideal and classify rational torsion. Maryam Mirzakhani (2007) computed its moduli-space volume explicitly.",
+      "sources": [
+        {
+          "t": "Modular curve (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Modular_curve"
+        },
+        {
+          "t": "Elliptic curve 11a1 (LMFDB)",
+          "u": "https://www.lmfdb.org/EllipticCurve/Q/11/a/2"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=oii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/oii.webp",
+      "area": {
+        "num": 4,
+        "den": 1,
+        "piText": "4π",
+        "decimal": 12.566370614359172,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 1,
+        "corePiText": "4π",
+        "coreDecimal": 12.566370614359172,
+        "chiText": "−2",
+        "costText": "$4.00",
+        "dimT": 4
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 5,
+      "tieGroup": "4π",
+      "logPos": 0.7409
+    },
+    {
+      "rank": 82,
+      "section": "finite",
+      "id": "nc-xxxx",
+      "sig": "××××",
+      "ascii": "xxxx",
+      "token": "xxxx",
+      "canonicalKey": "××××",
+      "name": "Non-Orientable Genus-4 Surface N₄",
+      "aka": [
+        "N₄",
+        "4RP²",
+        "4 crosscaps"
+      ],
+      "imageName": "Closed non-orientable genus-4 surface tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Closed non-orientable surface",
+        "kindNote": "Smooth connected sum of 4 projective planes (N4)."
+      },
+      "history": "The connected sum of four real projective planes, one step beyond Walther von Dyck’s N₃ (×××) in his 1888 classification of closed non-orientable surfaces. It has Euler characteristic χ = −2, a 6-dimensional Teichmüller space, and a closed orientable genus-3 double cover (ooo).",
+      "sources": [
+        {
+          "t": "Non-orientable surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Non-orientable_surface"
+        },
+        {
+          "t": "Closed surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Closed_surface"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=xxxx&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-xxxx.webp",
+      "area": {
+        "num": 4,
+        "den": 1,
+        "piText": "4π",
+        "decimal": 12.566370614359172,
+        "isInfinite": false,
+        "coreNum": 4,
+        "coreDen": 1,
+        "corePiText": "4π",
+        "coreDecimal": 12.566370614359172,
+        "chiText": "−2",
+        "costText": "$4.00",
+        "dimT": 6
+      },
+      "tieCount": 5,
+      "tieGroup": "4π",
+      "logPos": 0.7409
+    },
+    {
+      "rank": 83,
+      "section": "finite",
+      "id": "nc-ooi",
+      "sig": "oo∞",
+      "ascii": "ooi",
+      "token": "ooi",
+      "canonicalKey": "oo∞",
+      "name": "Once-Punctured Genus-2 Surface",
+      "aka": [
+        "Σ₂,₁",
+        "○○∞"
+      ],
+      "imageName": "Once-punctured genus-2 hyperbolic surface tiling in the Poincaré disc",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Punctured surface",
+        "kindNote": "Finite-area genus-2 surface with 1 cusp."
+      },
+      "history": "A genus-2 surface with one cusp (puncture), having Euler characteristic χ = −3. By the Teichmüller dimension formula 6g − 6 + 2n for genus g and n punctures, its space of marked hyperbolic structures has real dimension 8 (four Fenchel–Nielsen length-twist pairs), decomposing into three ideal-or-closed pairs of pants.",
+      "sources": [
+        {
+          "t": "Teichmüller space (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Teichm%C3%BCller_space"
+        },
+        {
+          "t": "Closed surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Closed_surface"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=ooi&print=pebbles&marks=1",
+      "inCatalog": false,
+      "local": false,
+      "tile": "tiles/nc-ooi.webp",
+      "area": {
+        "num": 6,
+        "den": 1,
+        "piText": "6π",
+        "decimal": 18.84955592153876,
+        "isInfinite": false,
+        "coreNum": 6,
+        "coreDen": 1,
+        "corePiText": "6π",
+        "coreDecimal": 18.84955592153876,
+        "chiText": "−3",
+        "costText": "$5.00",
+        "dimT": 8
+      },
+      "tieCount": 2,
+      "tieGroup": "6π",
+      "logPos": 0.7995
+    },
+    {
+      "rank": 84,
+      "section": "finite",
+      "id": "oiii",
+      "sig": "o∞∞∞",
+      "ascii": "oiii",
+      "token": "oiii",
+      "canonicalKey": "o∞∞∞",
+      "name": "Thrice-Punctured Torus (Costa’s Surface)",
+      "aka": [
+        "Σ_{1,3}",
+        "Costa’s minimal surface",
+        "Three-punctured torus"
+      ],
+      "imageName": "Thrice-punctured torus Costa's minimal surface quotient (o∞∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "cusped",
+        "kindLabel": "Punctured surface",
+        "kindNote": "Finite-area genus-1 surface with 3 cusps."
+      },
+      "history": "For two centuries after Jean-Baptiste Meusnier found the helicoid (1776), only three complete embedded minimal surfaces of finite topology were known (plane, catenoid, helicoid). In his 1982 IMPA thesis under Manfredo do Carmo, Celso Costa constructed a genus-1, three-ended minimal surface with this underlying topology. In 1985 David Hoffman and William Meeks, guided by computer graphics, proved it never intersects itself.",
+      "sources": [
+        {
+          "t": "Costa’s minimal surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Costa%27s_minimal_surface"
+        },
+        {
+          "t": "D. Hoffman and W. Meeks, A complete embedded minimal surface (1985)",
+          "u": "https://doi.org/10.4310/jdg/1214439535"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=oiii&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/oiii.webp",
+      "area": {
+        "num": 6,
+        "den": 1,
+        "piText": "6π",
+        "decimal": 18.84955592153876,
+        "isInfinite": false,
+        "coreNum": 6,
+        "coreDen": 1,
+        "corePiText": "6π",
+        "coreDecimal": 18.84955592153876,
+        "chiText": "−3",
+        "costText": "$5.00",
+        "dimT": 6
+      },
+      "cat": "modular-cusped",
+      "sub": "modular-classics",
+      "tieCount": 2,
+      "tieGroup": "6π",
+      "logPos": 0.7995
+    },
+    {
+      "rank": 85,
+      "section": "finite",
+      "id": "ooo",
+      "sig": "ooo",
+      "ascii": "ooo",
+      "token": "ooo",
+      "canonicalKey": "ooo",
+      "name": "Genus-3 Surface (Klein Quartic Host)",
+      "aka": [
+        "Σ₃",
+        "Klein quartic host",
+        "12D"
+      ],
+      "imageName": "Klein quartic's 24-heptagon genus-3 quotient (ooo)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Closed orientable surface",
+        "kindNote": "Smooth genus-3 surface; area 4π(g − 1) by Gauss–Bonnet."
+      },
+      "history": "A genus-3 surface with 12 moduli; its most symmetric form is Klein’s quartic, found by Felix Klein in 1878 with 168 orientation-preserving symmetries (24 heptagons meeting three per corner). Walther Dyck built a 12-octagon genus-3 surface with 96 symmetries in 1880. In 1991 Margaret Thurston sewed a cloth model, and in 1993 Helaman Ferguson unveiled the Carrara marble sculpture The Eightfold Way at MSRI in Berkeley.",
+      "sources": [
+        {
+          "t": "Klein quartic (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Klein_quartic"
+        },
+        {
+          "t": "The Eightfold Way, edited by S. Levy (MSRI Publications 35, 1999)",
+          "u": "https://library.slmath.org/books/Book35/contents.html"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=ooo&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/ooo.webp",
+      "area": {
+        "num": 8,
+        "den": 1,
+        "piText": "8π",
+        "decimal": 25.132741228718345,
+        "isInfinite": false,
+        "coreNum": 8,
+        "coreDen": 1,
+        "corePiText": "8π",
+        "coreDecimal": 25.132741228718345,
+        "chiText": "−4",
+        "costText": "$6.00",
+        "dimT": 12
+      },
+      "cat": "surfaces-moduli",
+      "sub": "closed-surfaces",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.8411
+    },
+    {
+      "rank": 86,
+      "section": "finite",
+      "id": "oooo",
+      "sig": "oooo",
+      "ascii": "oooo",
+      "token": "oooo",
+      "canonicalKey": "oooo",
+      "name": "Genus-4 Surface (Bring’s Curve Host)",
+      "aka": [
+        "Σ₄",
+        "Bring’s curve host",
+        "18D"
+      ],
+      "imageName": "Bring's curve 12-pentagon genus-4 host (oooo)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Closed orientable surface",
+        "kindNote": "Smooth genus-4 surface; area 4π(g − 1) by Gauss–Bonnet."
+      },
+      "history": "A closed genus-4 surface with 18 moduli, uniquely maximized in symmetry by Bring’s curve with 120 orientation-preserving symmetries—proved by Anders Wiman in 1895 (far below Hurwitz’s 252). Its geometry matches Kepler’s small stellated dodecahedron (1619, inlaid at St Mark’s, Venice, c. 1430), studied as a genus-4 surface via Erland Bring’s 1786 quintic reduction and Felix Klein’s 1884 Lectures on the Icosahedron.",
+      "sources": [
+        {
+          "t": "Bring’s curve (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Bring%27s_curve"
+        },
+        {
+          "t": "Erland Bring (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Bring/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=oooo&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/oooo.webp",
+      "area": {
+        "num": 12,
+        "den": 1,
+        "piText": "12π",
+        "decimal": 37.69911184307752,
+        "isInfinite": false,
+        "coreNum": 12,
+        "coreDen": 1,
+        "corePiText": "12π",
+        "coreDecimal": 37.69911184307752,
+        "chiText": "−6",
+        "costText": "$8.00",
+        "dimT": 18
+      },
+      "cat": "surfaces-moduli",
+      "sub": "closed-surfaces",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.8998
+    },
+    {
+      "rank": 87,
+      "section": "finite",
+      "id": "ooooooo",
+      "sig": "ooooooo",
+      "ascii": "ooooooo",
+      "token": "ooooooo",
+      "canonicalKey": "ooooooo",
+      "name": "Genus-7 Surface (Macbeath’s Hurwitz Host)",
+      "aka": [
+        "Σ₇",
+        "Macbeath surface host",
+        "36D"
+      ],
+      "imageName": "Macbeath's 504-symmetry genus-7 Hurwitz host (ooooooo)",
+      "orbifoldKind": {
+        "kindGroup": "closed",
+        "kindLabel": "Closed orientable surface",
+        "kindNote": "Smooth genus-7 surface; area 4π(g − 1) by Gauss–Bonnet."
+      },
+      "history": "The second Hurwitz surface after Klein’s quartic, with 7 handles, 36 moduli, and 504 orientation-preserving symmetries forming the simple group PSL(2,8). Robert Fricke drew it in 1899 in response to a note by William Burnside, Murray Macbeath rediscovered it independently in 1965, and Jean-Pierre Serre confirmed they matched in 1990. Jarke van Wijk visualized it in 2014 and Jürgen Bokowski and Michael Cuntz built an embedded flat-faced model in 2018.",
+      "sources": [
+        {
+          "t": "Macbeath surface (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Macbeath_surface"
+        },
+        {
+          "t": "A. M. Macbeath, Hurwitz groups and surfaces (in The Eightfold Way, 1999)",
+          "u": "https://library.slmath.org/books/Book35/files/macbeath.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=ooooooo&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/ooooooo.webp",
+      "area": {
+        "num": 24,
+        "den": 1,
+        "piText": "24π",
+        "decimal": 75.39822368615503,
+        "isInfinite": false,
+        "coreNum": 24,
+        "coreDen": 1,
+        "corePiText": "24π",
+        "coreDecimal": 75.39822368615503,
+        "chiText": "−12",
+        "costText": "$14.00",
+        "dimT": 36
+      },
+      "cat": "surfaces-moduli",
+      "sub": "closed-surfaces",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 1
+    },
+    {
+      "rank": 88,
+      "section": "infinite",
+      "id": "22f",
+      "sig": "22f",
+      "ascii": "22f",
+      "token": "22f",
+      "canonicalKey": "22f",
+      "name": "Hyperbolic 22 Funnel",
+      "aka": [
+        "22f",
+        "Hyperbolic twin of frieze 22∞",
+        "1D"
+      ],
+      "imageName": "Hyperbolic 22 funnelled strip tiling (22f)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Funnelled orbifold",
+        "kindNote": "Infinite area; flares out past one or more closed geodesic cuffs."
+      },
+      "history": "The simplest hyperbolic orbifold mixing cone points and a funnel, with convex-core area 0. It is the curved twin of the Euclidean frieze 22∞ (a row of the letter S): whereas scale is the only freedom on the flat strip, the spacing of the two half-turns becomes a genuine hyperbolic length equal to half the funnel cuff.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=22f&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/22f.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 0,
+        "coreDen": 1,
+        "corePiText": "0",
+        "coreDecimal": 0,
+        "chiText": "0",
+        "costText": "$2.00",
+        "dimT": 1
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 2,
+      "tieGroup": "0",
+      "logPos": 0
+    },
+    {
+      "rank": 89,
+      "section": "infinite",
+      "id": "ff",
+      "sig": "ff",
+      "ascii": "ff",
+      "token": "ff",
+      "canonicalKey": "ff",
+      "name": "Hyperbolic Cylinder (Two-Funnel Tube)",
+      "aka": [
+        "ff",
+        "Elementary funnel tube",
+        "1D"
+      ],
+      "imageName": "Hyperbolic cylinder two-funnel tube tiling (ff)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Hyperbolic cylinder",
+        "kindNote": "Infinite area; convex core is a single closed waist geodesic (area 0)."
+      },
+      "history": "The elementary hyperbolic cylinder—one closed waist geodesic flaring into two funnels, with convex-core area 0. Ferdinand Minding identified its hourglass-shaped constant-negative-curvature embedding in 1839, and Walther Dyck built a commercial plaster model in Munich in 1877. In 1992 Bañados, Teitelboim, and Zanelli found that a constant-time slice of the (2+1)D BTZ black hole has this exact geometry.",
+      "sources": [
+        {
+          "t": "Surface of revolution of constant negative curvature, hyperboloid type (Kharkiv University, collection of models)",
+          "u": "https://touch-geometry.karazin.ua/m/surface-of-revolution-of-constant-negative-gaussian-curvature-hyperboloid-type"
+        },
+        {
+          "t": "Ferdinand Minding (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Minding/"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=ff&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/ff.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 0,
+        "coreDen": 1,
+        "corePiText": "0",
+        "coreDecimal": 0,
+        "chiText": "0",
+        "costText": "$2.00",
+        "dimT": 1
+      },
+      "cat": "funnels-schottky",
+      "sub": "pants-building-blocks",
+      "tieCount": 2,
+      "tieGroup": "0",
+      "logPos": 0
+    },
+    {
+      "rank": 90,
+      "section": "infinite",
+      "id": "23f",
+      "sig": "23f",
+      "ascii": "23f",
+      "token": "23f",
+      "canonicalKey": "23f",
+      "name": "Super-Critical Modular Funnel",
+      "aka": [
+        "23f",
+        "Infinite-area Hecke",
+        "1D"
+      ],
+      "imageName": "Super-critical modular funnel tiling (23f)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Funnelled orbifold",
+        "kindNote": "Infinite area; flares out past one or more closed geodesic cuffs."
+      },
+      "history": "No historical name is attached to 23f, the one-parameter continuation of the modular surface 23∞ past the cusp threshold. Pulling the order-2 and order-3 cone points farther apart opens the cusp into a flaring funnel, corresponding to super-critical Hecke groups with translation step above 2.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=23f&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/23f.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 1,
+        "coreDen": 3,
+        "corePiText": "π/3",
+        "coreDecimal": 1.0471975511965976,
+        "chiText": "−1/6",
+        "costText": "$2.17",
+        "dimT": 1
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 0.0556
+    },
+    {
+      "rank": 91,
+      "section": "infinite",
+      "id": "star-bar-3",
+      "sig": "∗|∗|∗",
+      "ascii": "*|*|*",
+      "token": "*_*_*",
+      "canonicalKey": "*|*|*",
+      "name": "Three-Disk Chaotic Scattering",
+      "aka": [
+        "Three-disk billiard",
+        "Reflection Schottky orbifold",
+        "3D"
+      ],
+      "imageName": "Three-disk reflection Schottky chaotic scattering tiling (∗|∗|∗)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Reflection half-funnel",
+        "kindNote": "Infinite area; mirror walls alternate with open half-funnels."
+      },
+      "history": "Three disjoint mirrors that never meet even at infinity model classical chaotic pinball scattering. Bruno Eckhardt proposed the three-disk billiard in 1987, analyzed independently in 1989 by Gaspard–Rice and Cvitanović–Eckhardt. Curtis McMullen (1997) computed the trapped-ray limit set’s Hausdorff dimension, and Northeastern University physicists measured its microwave cavity resonances in 1999.",
+      "sources": [
+        {
+          "t": "D. Sweet, E. Ott and J. A. Yorke, Topology in chaotic scattering (Nature, 1999)",
+          "u": "https://www.nature.com/articles/20573"
+        },
+        {
+          "t": "B. Eckhardt and others, Pinball scattering",
+          "u": "https://cns.gatech.edu/~predrag//papers/CERRS.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*_*_*&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/star-bar-3.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 3
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 3,
+      "tieGroup": "π",
+      "logPos": 0.1667
+    },
+    {
+      "rank": 92,
+      "section": "infinite",
+      "id": "2fstar",
+      "sig": "2f∗",
+      "ascii": "2f*",
+      "token": "2f*",
+      "canonicalKey": "2f*",
+      "name": "Mixed Funnel & Mirror",
+      "aka": [
+        "2f∗",
+        "2D"
+      ],
+      "imageName": "Mixed cone, funnel, and mirror pair of pants (2f∗)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Funnel & mirror",
+        "kindNote": "Infinite area; open funnel boundary combined with a mirror edge."
+      },
+      "history": "An unnamed hyperbolic pair of pants combining three distinct boundary features on a single compact building block: one order-2 cone point, one flaring funnel, and one smooth mirror rim. Its shape takes two real parameters.",
+      "sources": [],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=2f*&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/2fstar.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 2
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 3,
+      "tieGroup": "π",
+      "logPos": 0.1667
+    },
+    {
+      "rank": 93,
+      "section": "infinite",
+      "id": "222f",
+      "sig": "222f",
+      "ascii": "222f",
+      "token": "222f",
+      "canonicalKey": "222f",
+      "name": "Funnelled Pillow",
+      "aka": [
+        "222f",
+        "Hyperelliptic one-holed torus quotient",
+        "3D"
+      ],
+      "imageName": "Funnelled three-half-turn pillow tiling (222f)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Funnelled orbifold",
+        "kindNote": "Infinite area; flares out past one or more closed geodesic cuffs."
+      },
+      "history": "Every one-holed torus carries a hyperelliptic half-turn symmetry; quotienting by it yields this three-cone funnelled pillow with a three-dimensional moduli space. By Joan Birman and Hugh Hilden’s 1973 theorem, braiding its three cone points around one another with the funnel rim fixed corresponds one-to-one with mapping classes of the one-holed torus.",
+      "sources": [
+        {
+          "t": "D. Margalit and R. Winarski, The Birman–Hilden theory (arXiv, 2017)",
+          "u": "https://arxiv.org/abs/1703.03448"
+        },
+        {
+          "t": "Joan Birman (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Joan_Birman"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=222f&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/222f.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 1,
+        "coreDen": 1,
+        "corePiText": "π",
+        "coreDecimal": 3.141592653589793,
+        "chiText": "−1/2",
+        "costText": "$2.50",
+        "dimT": 3
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 3,
+      "tieGroup": "π",
+      "logPos": 0.1667
+    },
+    {
+      "rank": 94,
+      "section": "infinite",
+      "id": "fff",
+      "sig": "fff",
+      "ascii": "fff",
+      "token": "fff",
+      "canonicalKey": "fff",
+      "name": "Hyperbolic Pair of Pants",
+      "aka": [
+        "Σ_{0,3}",
+        "3-funnel sphere",
+        "3D pants"
+      ],
+      "imageName": "Hyperbolic pair of pants three-funnel tiling (fff)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Hyperbolic pair of pants",
+        "kindNote": "Infinite area; three flaring funnels around a convex core of area 2π."
+      },
+      "history": "Every hyperbolic surface of genus ≥ 2 decomposes into pairs of pants, each fixed by its three cuff lengths—parametrized by Werner Fenchel and Jakob Nielsen in Copenhagen after 1933 and popularized by William Thurston in 1975. Allen Hatcher and Thurston (1980) connected all pants decompositions by elementary moves. Dieter Brill (1995) modeled a three-black-hole slice in (2+1)D gravity with it, and David Borthwick (2013) plotted its resonance chains.",
+      "sources": [
+        {
+          "t": "Pair of pants (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Pair_of_pants_%28mathematics%29"
+        },
+        {
+          "t": "D. Brill, Multi-black-hole geometries in (2+1)-dimensional gravity (arXiv, 1995)",
+          "u": "https://arxiv.org/abs/gr-qc/9511022"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=fff&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/fff.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 3
+      },
+      "cat": "funnels-schottky",
+      "sub": "pants-building-blocks",
+      "tieCount": 4,
+      "tieGroup": "2π",
+      "logPos": 0.3333
+    },
+    {
+      "rank": 95,
+      "section": "infinite",
+      "id": "ffi",
+      "sig": "ff∞",
+      "ascii": "ffi",
+      "token": "iff",
+      "canonicalKey": "∞ff",
+      "name": "Two-Funnel One-Cusp Pants",
+      "aka": [
+        "ff∞",
+        "2D degenerate pants"
+      ],
+      "imageName": "Two-funnel one-cusp pair of pants tiling (ff∞)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Mixed funnel & cusp",
+        "kindNote": "Infinite area; combines flaring funnel ends with zero-angle cusps."
+      },
+      "history": "A degenerate pair of pants mixing two flaring funnels and one zero-angle cusp. In 1997 Curtis McMullen proved that when the two funnels match, the cusp keeps the limit set’s Hausdorff dimension strictly above 1/2 regardless of funnel width. David Borthwick’s 2007 monograph Spectral Theory of Infinite-Area Hyperbolic Surfaces studies scattering resonances on such mixed surfaces.",
+      "sources": [
+        {
+          "t": "D. Borthwick, Spectral Theory of Infinite-Area Hyperbolic Surfaces (Birkhäuser, 2007)",
+          "u": "https://link.springer.com/book/10.1007/978-0-8176-4653-0"
+        },
+        {
+          "t": "M. Zworski, Resonances in physics and geometry (Notices of the AMS, 1999)",
+          "u": "https://www.ams.org/notices/199903/zworski.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=iff&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/ffi.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 2
+      },
+      "cat": "funnels-schottky",
+      "sub": "pants-building-blocks",
+      "tieCount": 4,
+      "tieGroup": "2π",
+      "logPos": 0.3333
+    },
+    {
+      "rank": 96,
+      "section": "infinite",
+      "id": "fii",
+      "sig": "f∞∞",
+      "ascii": "fii",
+      "token": "iif",
+      "canonicalKey": "∞∞f",
+      "name": "One-Funnel Two-Cusp Pants",
+      "aka": [
+        "f∞∞",
+        "1D degenerate pants"
+      ],
+      "imageName": "One-funnel two-cusp pair of pants tiling (f∞∞)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Mixed funnel & cusp",
+        "kindNote": "Infinite area; combines flaring funnel ends with zero-angle cusps."
+      },
+      "history": "With one shape parameter, shrinking the funnel cuff collapses f∞∞ into the rigid thrice-punctured sphere ∞∞∞. Ivan Sanov (1947) proved two parabolic shears of step 2 generate a free group giving ∞∞∞, and Joel Brenner (1955) proved the same for every step above 2, opening one cusp into a funnel. Whether any rational step below 2 stays free remains open since Lyndon and Ullman asked in 1969.",
+      "sources": [
+        {
+          "t": "R. C. Lyndon and J. L. Ullman, Groups generated by two parabolic linear fractional transformations (1969)",
+          "u": "https://doi.org/10.4153/CJM-1969-153-1"
+        },
+        {
+          "t": "The theory of one-relator groups: history and recent progress (arXiv, 2025)",
+          "u": "https://arxiv.org/abs/2501.18306"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=iif&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/fii.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 1
+      },
+      "cat": "funnels-schottky",
+      "sub": "pants-building-blocks",
+      "tieCount": 4,
+      "tieGroup": "2π",
+      "logPos": 0.3333
+    },
+    {
+      "rank": 97,
+      "section": "infinite",
+      "id": "of",
+      "sig": "of",
+      "ascii": "of",
+      "token": "of",
+      "canonicalKey": "of",
+      "name": "One-Holed Torus (Fricke–Klein Space)",
+      "aka": [
+        "Σ_{1,1}",
+        "Fricke–Klein surface",
+        "3D"
+      ],
+      "imageName": "One-holed torus Fricke–Klein space tiling (of)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Holed surface",
+        "kindNote": "Infinite area; genus-1 surface with 1 open funnel."
+      },
+      "history": "Opening a flaring hole in a torus turns it hyperbolic with three shape parameters, charted by Robert Fricke and Felix Klein in 1897 via three loop traces tied by one cubic equation. Peter Buser and Klaus-Dieter Semmler (1988) proved its closed-geodesic length spectrum fixes its shape uniquely, William Goldman (2003) analyzed the modular-group action on real characters, and Maryam Mirzakhani (2004) extended McShane’s identity to it.",
+      "sources": [
+        {
+          "t": "Robert Fricke (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Fricke/"
+        },
+        {
+          "t": "W. Goldman, The modular group action on real characters of a one-holed torus (arXiv, 2003)",
+          "u": "https://arxiv.org/abs/math/0305096"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=of&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/of.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 2,
+        "coreDen": 1,
+        "corePiText": "2π",
+        "coreDecimal": 6.283185307179586,
+        "chiText": "−1",
+        "costText": "$3.00",
+        "dimT": 3
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 4,
+      "tieGroup": "2π",
+      "logPos": 0.3333
+    },
+    {
+      "rank": 98,
+      "section": "infinite",
+      "id": "ffff",
+      "sig": "ffff",
+      "ascii": "ffff",
+      "token": "ffff",
+      "canonicalKey": "ffff",
+      "name": "Four-Funnel Sphere (Rank-3 Schottky)",
+      "aka": [
+        "Σ_{0,4}",
+        "Rank-3 classical Schottky",
+        "6D"
+      ],
+      "imageName": "Four-funnel sphere rank-3 Schottky tiling (ffff)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Schottky sphere",
+        "kindNote": "Infinite area; sphere with 4 flaring funnels."
+      },
+      "history": "Pairing six disjoint circles on the boundary line realizes this four-funnel sphere as a rank-3 classical Schottky group, following Friedrich Schottky’s 1875 thesis (printed 1877). Max Dehn discovered a relation among seven Dehn twists on the four-holed sphere in 1938; Dennis Johnson independently rediscovered it in 1979 as the lantern relation, a staple generator of mapping-class-group relations.",
+      "sources": [
+        {
+          "t": "Friedrich Schottky (MacTutor)",
+          "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Schottky/"
+        },
+        {
+          "t": "E. Hironaka, Generalized lantern relations and planar line arrangements (arXiv, 2011)",
+          "u": "https://arxiv.org/abs/1107.0476"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=ffff&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/ffff.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 4,
+        "coreDen": 1,
+        "corePiText": "4π",
+        "coreDecimal": 12.566370614359172,
+        "chiText": "−2",
+        "costText": "$4.00",
+        "dimT": 6
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 2,
+      "tieGroup": "4π",
+      "logPos": 0.6667
+    },
+    {
+      "rank": 99,
+      "section": "infinite",
+      "id": "off",
+      "sig": "off",
+      "ascii": "off",
+      "token": "off",
+      "canonicalKey": "off",
+      "name": "Twice-Holed Torus",
+      "aka": [
+        "Σ_{1,2}",
+        "Two-boundary genus-1 surface",
+        "6D"
+      ],
+      "imageName": "Twice-holed torus two-boundary tiling (off)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Holed surface",
+        "kindNote": "Infinite area; genus-1 surface with 2 open funnels."
+      },
+      "history": "The smallest bordered surface with two distinct pants decompositions, governed by a six-dimensional moduli space. Allen Hatcher and William Thurston (1980) connected pants decompositions by two moves, and Hatcher, Lochak, and Schneps (2000) found the unique 6-step loop mixing both moves lives on this surface. In 2019 Saad, Shenker, and Stanford weighted it as a genus-1 wormhole in 2D quantum gravity.",
+      "sources": [
+        {
+          "t": "Pair of pants (mathematics) (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Pair_of_pants_%28mathematics%29"
+        },
+        {
+          "t": "A. Hatcher, Pants decompositions of surfaces (excerpt from Hatcher, Lochak and Schneps, 2000)",
+          "u": "https://pi.math.cornell.edu/~hatcher/Papers/pantsdecomp.pdf"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=off&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": true,
+      "tile": "tiles/off.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 4,
+        "coreDen": 1,
+        "corePiText": "4π",
+        "coreDecimal": 12.566370614359172,
+        "chiText": "−2",
+        "costText": "$4.00",
+        "dimT": 6
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 2,
+      "tieGroup": "4π",
+      "logPos": 0.6667
+    },
+    {
+      "rank": 100,
+      "section": "infinite",
+      "id": "oof",
+      "sig": "oof",
+      "ascii": "oof",
+      "token": "oof",
+      "canonicalKey": "oof",
+      "name": "One-Holed Genus-2 Surface",
+      "aka": [
+        "Σ_{2,1}",
+        "Two handles + funnel",
+        "9D"
+      ],
+      "imageName": "One-holed genus-2 surface tiling (oof)",
+      "orbifoldKind": {
+        "kindGroup": "funnels",
+        "kindLabel": "Holed surface",
+        "kindNote": "Infinite area; genus-2 surface with 1 open funnel."
+      },
+      "history": "A genus-2 surface with one flaring boundary hole and nine shape parameters—topologically the minimal-genus Seifert surface spanning the five-crossing cinquefoil knot. In 2007 Maryam Mirzakhani proved its Weil–Petersson moduli-space volume is a polynomial in the boundary length (giving a new proof of Witten’s conjecture), and in 2008 determined the asymptotic share of separating simple closed curves.",
+      "sources": [
+        {
+          "t": "A. Wright, A tour through Mirzakhani’s work on moduli spaces of Riemann surfaces (arXiv, 2019)",
+          "u": "https://arxiv.org/abs/1905.01753"
+        },
+        {
+          "t": "Cinquefoil knot (Wikipedia)",
+          "u": "https://en.wikipedia.org/wiki/Cinquefoil_knot"
+        }
+      ],
+      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=oof&print=pebbles&marks=1",
+      "inCatalog": true,
+      "local": false,
+      "tile": "tiles/oof.webp",
+      "area": {
+        "num": null,
+        "den": null,
+        "piText": "∞",
+        "decimal": null,
+        "isInfinite": true,
+        "coreNum": 6,
+        "coreDen": 1,
+        "corePiText": "6π",
+        "coreDecimal": 18.84955592153876,
+        "chiText": "−3",
+        "costText": "$5.00",
+        "dimT": 9
+      },
+      "cat": "funnels-schottky",
+      "sub": "schottky-fricke",
+      "tieCount": 1,
+      "tieGroup": null,
+      "logPos": 1
+    }
+  ]
+}
