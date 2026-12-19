@@ -23574,7 +23574,7 @@ deep zooms into dark water.
   and 1.8 to 2.1 px (funnels and cusps; `QUEUE.md`, item 33).
 - 10. `tools/check/fluid/resting-jets-sharp-on-a-desk.mjs`, the class as a check at the laptop's size: ten discs of
   every family that rested soft, the seven friezes, the plain sphere on the globe and on Lambert's disc, and a disc
-  that was sharp already keeps its window shut. 6 of 6; on the live build 3 of 6.
+  that was sharp already keeps its window shut. 6 of 6; on the build before (`484fd0c`) 3 of 6.
 - In node: the three rules' proofs against their old lines hold the new rule in the old lines' place, with a test
   each of what moved and what stayed (`test/plan-fluid-render.test.js`, `test/plan-fluid.test.js`,
   `test/plan-fluid-sphere.test.js`); `node tools/plan-mutate.mjs` on each of the three plan files: every spoiling
@@ -23601,6 +23601,11 @@ deep zooms into dark water.
 - 11. **Not tried:** his laptop, his iPads, his phones, Safari; a frame's time on any of them; the sweeps at the
   iPad's and the phone's sizes (the three rules change a desk alone: the proofs hold every other device to what it
   had).
+
+**Live** in build `5d1c8b5` on both hosts since Sat 19 Dec 2026, 13:41 (source `5d1c8b52`). The release build's
+own run of the new section: 6 of 6. Its contact sheet at his five screens in both themes, 70 stills of the seven
+views the change touches (`∗488`, `oo`, `22∞`, the plain sphere twice, `∗642`'s Clocks and Scrolls): none runs off
+the side, no error, and the stills looked at are whole.
 
 **Waiting for his look** on the laptop: [∗488's Jets](https://yaroslavvb.github.io/orbiflow/#k=*488&print=jets) at
 rest (the top line says sharp, and the plumes' edges are as crisp as ∗642's), [a frieze](https://yaroslavvb.github.io/orbiflow/#k=22i&print=jets),
