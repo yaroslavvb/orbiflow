@@ -643,6 +643,16 @@ vec3 linToSrgb(vec3 c) {
   vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
   return clamp(mix(hi, lo, lessThanEqual(c, vec3(0.0031308))), 0.0, 1.0);
 }
+// A picture placed between pixels as a canvas places it (uSrcLinear 2): the card mixes the four texels as they are
+// shown, and each moment is then counted as light by a power of 2.25, whose root below is its exact way back, so that
+// what does not move comes out as it went in. The sRGB curve is within two parts in 255 of it over a mix.
+vec3 shownToLight(vec3 c) {
+  c = max(c, vec3(0.0));
+  return c * c * sqrt(sqrt(c));
+}
+vec3 lightToShown(vec3 x) {
+  return clamp(pow(max(x, vec3(0.0)), vec3(4.0 / 9.0)), 0.0, 1.0);
+}
 vec4 texelToLin(ivec2 p, ivec2 mx) {
   vec4 t = texelFetch(uSrc, clamp(p, ivec2(0), mx), 0);
   if (t.a <= 1e-4) return vec4(0.0, 0.0, 0.0, t.a);
@@ -650,6 +660,11 @@ vec4 texelToLin(ivec2 p, ivec2 mx) {
 }
 vec4 sampleLin(vec2 uv) {
   vec2 q = uSrcFlipY > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv;
+  if (uSrcLinear > 1.5) {
+    vec4 t = texture(uSrc, q);
+    if (t.a <= 1e-4) return vec4(0.0, 0.0, 0.0, t.a);
+    return vec4(shownToLight(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a);
+  }
   if (uSrcLinear > 0.5) return texture(uSrc, q);
   ivec2 sz = textureSize(uSrc, 0);
   vec2 tc = q * vec2(sz) - 0.5;
@@ -664,7 +679,7 @@ vec4 sampleLin(vec2 uv) {
 }
 vec4 encodePremul(vec4 lin) {
   if (lin.a <= 1e-4) return vec4(0.0);
-  vec3 rgb = linToSrgb(clamp(lin.rgb / lin.a, 0.0, 1.0));
+  vec3 rgb = uSrcLinear > 1.5 ? lightToShown(lin.rgb / lin.a) : linToSrgb(clamp(lin.rgb / lin.a, 0.0, 1.0));
   float a = clamp(lin.a, 0.0, 1.0);
   return vec4(rgb * a, a);
 }

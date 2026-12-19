@@ -438,7 +438,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     });
   }
 
-  function ensureChartSlot(arr, idx, w, h, withTmp = true, uploadSrgb = false, wantSharpSrgb = null) {
+  function ensureChartSlot(arr, idx, w, h, withTmp = true, uploadSrgb = false, wantSharpSrgb = null, wantTmpSrgb = null) {
     const rw = Math.max(2, w | 0), rh = Math.max(2, h | 0), isUpload = !!uploadSrgb;
     const useSharpSrgb = wantSharpSrgb === null ? isUpload : !!wantSharpSrgb;
     let slot = arr[idx];
@@ -460,7 +460,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, slot.sharpTex, 0);
     }
     if (withTmp) {
-      const useTmpSrgb = isSrgbFboSupported();
+      const useTmpSrgb = wantTmpSrgb === null ? isSrgbFboSupported() : !!wantTmpSrgb;
       slot.tmpTex = makeChartTex(rw, rh, useTmpSrgb);
       gl.bindFramebuffer(gl.FRAMEBUFFER, slot.tmpFbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, slot.tmpTex, 0);
@@ -590,7 +590,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const u = progObj.u;
     gl.uniform1i(u.uSrc, 0);
     gl.uniform1f(u.uSrcFlipY, srcFlipY ? 1.0 : 0.0);
-    if (u.uSrcLinear !== undefined && u.uSrcLinear !== null) gl.uniform1f(u.uSrcLinear, srcLinear ? 1.0 : 0.0);
+    if (u.uSrcLinear !== undefined && u.uSrcLinear !== null) gl.uniform1f(u.uSrcLinear, srcLinear === 2 ? 2.0 : srcLinear ? 1.0 : 0.0);
     if (u.uDstLinear !== undefined && u.uDstLinear !== null) gl.uniform1f(u.uDstLinear, dstLinear ? 1.0 : 0.0);
     if (u.uTapPhase !== undefined && u.uTapPhase !== null) gl.uniform1f(u.uTapPhase, phase);
     gl.uniform2f(u.uCssSize, gW, gH);
@@ -793,7 +793,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     });
     runPass(tmp.tex, dstFbo, dstW, dstH, {
       ...baseArgs, tau0: 0, tau1: parts * T / n1, z0: 0, z1: parts * zLog / n1, taps: n2, phase: 0.5,
-      srcFlipY: 0, srcLinear: tmp.srgb ? 1 : 0, dstLinear, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
+      srcFlipY: 0, srcLinear: tmp.srgb ? 1 : (srcLinear === 2 ? 2 : 0), dstLinear, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
     });
     return {
       passes: 2, taps: Math.max(n1, n2), effective: parts > 1 ? plan.effective : n1 * n2, jitter: false, span: T,
@@ -807,8 +807,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const s = activeChartSlot || chartSlots[0];
     if (!s || !s.sharpTex || !s.tmpTex || !motion || !(motion.open > 0)) return false;
     const plan = blurPlanFor(motion, travelPx, Math.min(gW, gH));
-    const linTex = !s.sharpSrgb ? linearizeTex(s.sharpTex, s.w, s.h) : null;
-    const srcTex = linTex || s.sharpTex, srcLinear = linTex || s.sharpSrgb ? 1 : 0;
+    const linTex = !s.sharpSrgb && !s.gammaLerp ? linearizeTex(s.sharpTex, s.w, s.h) : null;
+    const srcTex = linTex || s.sharpTex, srcLinear = s.gammaLerp ? 2 : (linTex || s.sharpSrgb ? 1 : 0);
     const res = runPlannedBlur(
       runPass, srcTex, null, dstW, dstH,
       { fbo: s.tmpFbo, tex: s.tmpTex, w: s.w, h: s.h, srgb: s.tmpSrgb },
@@ -1711,7 +1711,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // Canvas2D. Put the resolved opaque picture in an sRGB texture once.
   // Otherwise every exposure sample decodes and mixes four texels by hand.
   function meshSlot(w, h) {
-    return ensureChartSlot(meshSlots, 0, w, h, true, false, false);
+    return ensureChartSlot(meshSlots, 0, w, h, true, false, false, false);
   }
 
   function ensureMeshCopyProg() {
@@ -1779,6 +1779,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function linearMeshSource(slot) {
+    if (slot && slot.sharpTex && !slot.sharpSrgb && !slot.tmpSrgb) return { ...slot, gammaLerp: true };
     const dst = prepareMeshCopy(slot);
     if (!dst) return slot;
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
@@ -1855,7 +1856,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
           useBlur: true, travel: effTravel2d,
           drawGround: false, drawCones: true, drawLines: true, useCull: true,
         });
-        marksRes = renderSceneContent(layerCtx, overlayParams, false);
+        marksRes = renderSceneContent(layerCtx, overlayParams, true);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       activeChartSlot = linearMeshSource(slot);

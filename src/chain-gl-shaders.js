@@ -1480,7 +1480,7 @@ void main() {
   // uniform weights and no jitter we can sample all the taps together.
   // Mask out the samples that left the viewport, keeping the same edge
   // normalization and exposure as the general plane pass below.
-  if (mode == 0.0 && uPureTrans == 0 && uShaped == 0.0 && uJit.x == 0.0 && uSrcLinear > 0.5 && uSrcFlipY < 0.5) {
+  if (mode == 0.0 && uPureTrans == 0 && uShaped == 0.0 && uJit.x == 0.0 && uSrcLinear > 0.5 && uSrcLinear < 1.5 && uSrcFlipY < 0.5) {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       vec4 m = uTapsMat[j];
