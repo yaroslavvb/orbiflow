@@ -852,6 +852,7 @@ export function createPageFidelity(deps) {
         kind: m ? m.kind : 'H', chart: activeChart(),
         W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,
         Rpx: disc.Rpx?.() || 0, fitW: disc.fitW?.(), scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
+        deep: m?.kind === 'H' ? (disc.deep?.() || null) : null,
         dtSec: ctx.dtSec || 1 / 60, uhpAngle: getUhpAngle(), frameAccH: fidSnap.H, frameAccE: fidSnap.E,
         sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
         peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
@@ -957,7 +958,7 @@ export function createPageFidelity(deps) {
     let discMask = camMotion ? camMotion.discMask : null;
     if (!discMask && shown2Now) {
       const probeBox = box || disc.rect(), effRpx = disc.Rpx?.() || 0;
-      const isCircular = !!m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein'))
+      const isCircular = !!m && !(m.kind === 'H' && disc.deep?.()) && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein'))
         || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj')));
       discMask = (isCircular && effRpx > 0)
         ? discMaskFor(effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600,

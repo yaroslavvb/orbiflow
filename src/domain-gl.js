@@ -8,6 +8,7 @@ import { I3 } from './hyp.js';
 import { geometry, isGeoStale } from './tree.js';
 import { featuresOf } from './model.js';
 import { chartGeomAt, straightRim, BAND_ID } from './chart.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { euclidChartGeom, euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { scene } from './pattern.js';
 import { framesOf } from './commas.js';
@@ -63,7 +64,7 @@ const CONVERT_BAKE_SRGB_GLSL = `if (uBakeLinear > 0.5 && uDstLinear < 0.5) {
     c.rgb = srgbToLin(c.rgb);
   }`;
 
-export const DOMAIN_H_FS = `${GLSL_HEAD}` + WALL_UBO_GLSL + `
+export const DOMAIN_H_FS = `${GLSL_HEAD}` + WALL_UBO_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `
 uniform sampler2D uBakeTex;
 uniform int uChart;        // 0: Disc, 1: UHP, 2: Klein, 4: Band
 uniform vec4 uUhp;         // (y0, S, cosA, sinA) in CSS px Y-down
@@ -161,6 +162,13 @@ void screenToQPicWithDeriv(
   vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx,
   out vec3 qPic, out vec3 dqDx, out vec3 dqDy
 ) {
+  if (uDeepAxis.z > 0.5) {
+    float h = 0.25;
+    qPic = deepScreenToQPic(pos, uSize);
+    dqDx = (deepScreenToQPic(pos + vec2(h, 0.0), uSize) - deepScreenToQPic(pos - vec2(h, 0.0), uSize)) * (0.5 / h);
+    dqDy = (deepScreenToQPic(pos + vec2(0.0, h), uSize) - deepScreenToQPic(pos - vec2(0.0, h), uSize)) * (0.5 / h);
+    return;
+  }
   if (chart == 1) {
     float S = max(1e-4, uhpParam.y);
     float invS = 1.0 / S;
@@ -246,9 +254,9 @@ int worstWall(vec3 q, int wallCount) {
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
-  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx);
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx));
   float rimCov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-  if (uOpaqueRim > 0.5 && uChart != 1 && uChart != 4) {
+  if (uOpaqueRim > 0.5 && uDeepAxis.z < 0.5 && uChart != 1 && uChart != 4) {
     float padRim = 4.0 / max(1.0, uDpr);
     if (distRim > padRim) discard;
     if (distRim > -0.5 / max(1.0, uDpr)) {
@@ -307,7 +315,7 @@ void main() {
 
   // (how many CSS px the plane's unit has here: in the half-plane as many as the pixel stands over the rim, on the band
   // the strip's own measure by the cosine of how far up it is)
-  float unit = uChart == 4 ? uUhp.y * inversesqrt(1.0 + qPic.y * qPic.y) : uUhp.x - pos.y;
+  float unit = uDeepAxis.z > 0.5 ? deepPxPerUnitAt(pos, uSize) : (uChart == 4 ? uUhp.y * inversesqrt(1.0 + qPic.y * qPic.y) : uUhp.x - pos.y);
   vec4 c = textureGrad(uBakeTex, uv, ddx, ddy);
   if (uLines > 0) {
     // (as the other painter has them, chain-gl-shaders.js, RIBBON_WIDTH_GLSL with uThin 3; where a copy of the plane's unit
@@ -321,7 +329,7 @@ void main() {
     // whose atlas has the bands at their whole width, from where the thinnest is under a pixel; on the disc, whose
     // atlas has them too thin out there, in the last pixels before the rim; on Klein's chart, where the copies are flat
     // against the rim and still long, nearer to it)
-    float k = max(1e-3, uChart == 1 || uChart == 4 ? unit : uRpx / (uChart == 2 ? qPic.z * qPic.z : 1.0 + qPic.z));
+    float k = max(1e-3, uDeepAxis.z > 0.5 || uChart == 1 || uChart == 4 ? unit : uRpx / (uChart == 2 ? qPic.z * qPic.z : 1.0 + qPic.z));
     float seen = uChart == 1 || uChart == 4 ? smoothstep(0.5, 0.75, 2.0 * uBandLeast * k) : uChart == 2 ? smoothstep(0.8, 1.6, k) : smoothstep(1.5, 3.0, k);
     vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy);
     c = mix(c, b + uBandOver * c * (1.0 - b.a), uBandLaw.y * seen);
@@ -1577,7 +1585,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (!opts || !opts.W || !opts.H) return false;
     const dpr = opts.dpr || (typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1);
     const bakeSize = resolvedBakeSize(opts);
-    const G = chartGeomAt(opts.chart || 'disc', opts.W, opts.H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom || 1);
+    const G = chartGeomAt(opts.chart || 'disc', opts.W, opts.H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom || 1, opts.deep || null);
     if (opts.kind === 'H') {
       if (G.chartId === 1) return false; // UHP top can magnify arbitrarily
       const dom = resolveDomain(opts);
@@ -1644,7 +1652,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.uniform1i(u.uChart, p.chartId);
     gl.uniform4f(u.uUhp, p.y0, p.S, p.cosA, p.sinA);
     gl.uniform2f(u.uCenter, p.cx, p.cy);
-    gl.uniform1f(u.uRpx, p.Rpx);
+    gl.uniform1f(u.uRpx, p.deep ? 1 : p.Rpx);
+    bindDeepUniforms(gl, u, p.deep ? { deep: p.deep } : null);
     gl.uniform1f(u.uDpr, p.fboDpr);
     gl.uniform2f(u.uSize, p.W, p.H);
     gl.uniform2f(u.uInvPxScale, p.invPxScaleX, p.invPxScaleY);
@@ -1794,7 +1803,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const dpr = opts.dpr || 1;
     const wPx = Math.max(2, Math.round(W * dpr));
     const hPx = Math.max(2, Math.round(H * dpr));
-    const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom || 1);
+    const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom || 1, opts.deep || null);
     const scaleE = opts.scaleE || 1;
     const subE = domain.kind === 'E'
       ? (opts.euclidSubtype || (opts.model ? euclidSubtype(opts.model) : null) || 'wallpaper')
@@ -1837,6 +1846,11 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           travel = zoomT > 0 ? Math.hypot(t0, zoomT) : t0;
           useBlur = travel >= 0.75;
         }
+      } else if (G.deep) {
+        const sD = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx);
+        const t0 = psuMaxTravel(motion.X, motion.open) * sD;
+        travel = zoomT > 0 ? Math.hypot(t0, zoomT) : t0;
+        useBlur = false; // sharp cancellation-free frame when deep-zoomed (blur shader follows in chain-gl)
       } else {
         const rawT = psuMaxTravel(motion.X, motion.open) * (G.chartId === 1 ? G.S : G.Rpx);
         const t0 = G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : G.chartId === 1 ? Math.max(rawT, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawT;
@@ -1923,8 +1937,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         toColMajor3(M, mat3Buf);
         submitDomainHPass(domain, entry, {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
-          cx: G.cx, cy: G.cy, Rpx: G.Rpx, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
-          opaqueRim: (useBlur && G.chartId !== 1 && G.chartId !== BAND_ID) ? 1.0 : 0.0,
+          cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
+          opaqueRim: (useBlur && !G.deep && G.chartId !== 1 && G.chartId !== BAND_ID) ? 1.0 : 0.0,
           groundLin, groundSrgb, colorSym: domain.colorSym, permD,
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: (G.chartId === 1 || G.chartId === BAND_ID) && opts.marks !== false ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,

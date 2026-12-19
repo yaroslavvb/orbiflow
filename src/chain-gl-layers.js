@@ -93,7 +93,7 @@ function bindChartProgram(ctx, frame, progObj, vao = null, isEuclid = frame.isEu
   if (vao) gl.bindVertexArray(vao);
   gl.uniform2f(progObj.u.uSize, W, H);
   gl.uniform2f(progObj.u.uCenter, G.cx, G.cy);
-  gl.uniform1f(progObj.u.uRpx, rpx);
+  gl.uniform1f(progObj.u.uRpx, !isEuclid && G.deep ? 1 : rpx);
   gl.uniform1f(progObj.u.uDpr, fboDpr);
   ctx.setChartUniforms(progObj.u, G, isEuclid);
   setFadeZUniform(gl, progObj.u.uFadeZ, isEuclid, G, sceneR, open);
@@ -106,7 +106,7 @@ function uploadSubBuf(gl, vbo, buf, floatCount, byteOff = 0) {
 
 function writeInstMat3(buf, idx, T, G = null) {
   const o = idx * 9;
-  if (G && G.chartId === 1) {
+  if (G && G.chartId === 1 && !G.deep) {
     // Rotate into the UHP frame and form den = pz - ry in float64 so Float32
     // projection in PROJ_GLSL avoids catastrophic cancellation near UHP infinity.
     const cosA = G.cosA ?? 1, sinA = G.sinA ?? 0;
@@ -134,7 +134,7 @@ function writeConeInst(buf, idx, px, py, r, sw, fill, stroke, nn = 0, ang = 0) {
 /** Hyp Disc/UHP/Klein ball-bound frustum/scale cull; returns k0 (>= 0) or -1 if culled. */
 export function cullHypBall(frame, entry, T, minScale, pad = 0) {
   const { G, W, isDisc, isUhp, isBand, isKlein, useCull } = frame;
-  if (!useCull || frame.isEuclid || T[8] < 1) return 0;
+  if (!useCull || frame.isEuclid || G?.deep || T[8] < 1) return 0;
   const chartId = isUhp ? 1 : isKlein ? 2 : isDisc ? 0 : G?.chartId;
   if (chartId !== 0 && chartId !== 1 && chartId !== 2 && chartId !== BAND_ID) return 0;
   const p0x = T[2], p0y = T[5], p0z = T[8];
@@ -487,7 +487,12 @@ function packWeaveLines(ctx, frame, ls, maxMul, skipHyp = null) {
       if (!(nn > 1e-9)) continue;
       n0 /= nn; n1 /= nn; n2 /= nn;
       if (skipHyp && skipHyp(n0, n1, n2)) continue;
-      if (isBand) {
+      if (G.deep) {
+        if (n2 < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
+        weaveBuf[o] = n0; weaveBuf[o + 1] = n1; weaveBuf[o + 2] = n2; weaveBuf[o + 3] = l.half;
+        weaveBuf[o + 4] = 0; weaveBuf[o + 5] = 0; weaveBuf[o + 6] = 0; weaveBuf[o + 7] = 0;
+        cnt++;
+      } else if (isBand) {
         if (2 * l.half * bandLineScale(G, [n0, n1, n2], 60) < WEAVE_BAND_MIN) continue;
         weaveBuf[o] = -n1; weaveBuf[o + 1] = n0; weaveBuf[o + 2] = n2; weaveBuf[o + 3] = l.half;
         weaveBuf[o + 4] = 0; weaveBuf[o + 5] = 0; weaveBuf[o + 6] = 0; weaveBuf[o + 7] = 0;
@@ -1571,7 +1576,7 @@ function drawConesLayer(ctx, frame) {
     }
     return [nn, isEuclid
       ? markAngle(false, c.T, c.corner ? null : frames && frames[c.f], c.p)
-      : markAngleChart(G.chart, G.uhpAngle, c.T, c.corner ? null : frames && frames[c.f], c.p, !!G.upright)];
+      : markAngleChart(G.chart, G.uhpAngle, c.T, c.corner ? null : frames && frames[c.f], c.p, !!G.upright, G.deep || null)];
   };
   const projectCone = (p) => {
     if (isEuclidRing && euclidGeom) {

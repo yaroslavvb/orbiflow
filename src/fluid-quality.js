@@ -204,6 +204,13 @@ function localUhpWindow(g, crop, x, y, center, W, H) {
 }
 
 function discWindow(g, W, H) {
+  if (g.deep) {
+    // In deep mode, local coordinates are already O(1) normalized UHP (modes 1,3,4) or conformal disc (mode 2).
+    if (g.deep.mode === 2) {
+      return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.5, vCenter: 1, discPxScale: 2 * g.deep.scalePx, visible: true };
+    }
+    return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.92, vCenter: 1, discPxScale: 2 * g.deep.vRefPx, visible: false };
+  }
   const crop = visibleDisc(g, W, H);
   const klein = g.chartId === 2;
   const scale = (klein ? 2 : 1) * g.Rpx;
@@ -277,7 +284,7 @@ function discWindow(g, W, H) {
  */
 export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoom = 1, G = null } = {}) {
   const g = G || chartGeom(chart, W, H, uhpAngle, zoom);
-  if (g.chartId === 1) {
+  if (g.chartId === 1 && !g.deep) {
     // At large zoom the entire viewport fits inside the fine window.
     // Center at the geometric mean of the extreme heights so the top
     // and bottom are equidistant in the disc. For horizontal offset x
@@ -344,7 +351,7 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
     return { C, Cinv, wantHalfR, vCenter, discPxScale: 2 * g.S * vCenter };
   }
 
-  if (g.chartId === BAND_ID) {
+  if (g.chartId === BAND_ID && !g.deep) {
     // (about the picture's middle, as far as its sides and its head and foot go there, told in the disc: the band's
     // middle line is the disc's level diameter, its unit twice that of a disc of the radius 2 S)
     const cross = g.upright ? W : H, alongSpan = g.upright ? H : W;
@@ -486,7 +493,25 @@ export function sampleUhpFold(G, M, walls, wallCount, inradiusCosh, maxSteps, pe
 function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypChild, flow) {
   let qPic = null;
   let screenPxPerHyp = 0;
-  if (G.chartId === 1) {
+  if (G.deep) {
+    const unp = unprojectHyp(G, sx, sy);
+    if (!unp) return null;
+    qPic = unp.p;
+    if (G.deep.mode === 2) {
+      screenPxPerHyp = Math.max(1, G.deep.scalePx);
+    } else {
+      const dx = sx - 0.5 * G.W, dy = sy - 0.5 * G.H;
+      const tx = dx * G.deep.ny - dy * G.deep.nx;
+      const eps = G.deep.h0Px - (dx * G.deep.nx + dy * G.deep.ny);
+      const kap = Math.max(0, G.deep.kap);
+      if (G.deep.mode === 4) {
+        screenPxPerHyp = Math.max(0.12, kap > 1e-12 ? Math.sin(Math.max(0, Math.min(Math.PI, eps * kap))) / kap : eps);
+      } else {
+        const numer = Math.max(0.12, eps - 0.5 * kap * (tx * tx + eps * eps));
+        screenPxPerHyp = G.deep.mode === 3 && kap > 0 ? Math.sqrt((2 * numer) / kap) : numer;
+      }
+    }
+  } else if (G.chartId === 1) {
     if (sy < 2 || sy >= G.y0 - 2) return null;
     const u = (sx - G.cx) / G.S;
     const v = Math.max(0.02, (G.y0 - sy) / G.S);

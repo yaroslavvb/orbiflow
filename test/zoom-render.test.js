@@ -105,7 +105,7 @@ test('disc.setZoom clamps zoom and updates Rpx, scaleE, radius, toPoint, unitAt,
     assert.equal(disc.Rpx(), RpxBase);
     assert.ok(Math.abs(disc.scaleE - scaleEBase) < 1e-12);
 
-    // Clamp bounds (8.0 for non-H, 32.0 for hyperbolic 'H')
+    // Clamp bounds (8.0 for non-H, unbounded for hyperbolic 'H')
     assert.equal(disc.setZoom(0.05), 0.35);
     assert.equal(disc.zoom, 0.35);
     disc.kind = 'S';
@@ -114,8 +114,10 @@ test('disc.setZoom clamps zoom and updates Rpx, scaleE, radius, toPoint, unitAt,
     disc.kind = 'H';
     assert.equal(disc.setZoom(25), 25);
     assert.equal(disc.zoom, 25);
-    assert.equal(disc.setZoom(40), 32.0);
-    assert.equal(disc.zoom, 32.0);
+    assert.equal(disc.setZoom(40), 40);
+    assert.equal(disc.zoom, 40);
+    assert.equal(disc.setZoom(1e12), 1e12);
+    assert.equal(disc.zoom, 1e12);
     assert.equal(disc.setZoom(1), 1);
 
     // H - disc

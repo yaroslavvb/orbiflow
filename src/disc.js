@@ -65,7 +65,9 @@ const NONE = Object.freeze([]);
 const isCompatSphere = (Gs) => Gs.chartId === 3 || Gs.chartId === 4;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
-  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, Math.min(D.kind === 'H' ? 32.0 : 8.0, z)) : 1);
+  const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, D.kind === 'H' ? z : Math.min(8.0, z)) : 1);
+  let deepState = null;
+  let logZoom = 0;
   const collarWmax = (poly) => (poly.wmax || 11) * Math.max(1, D.zoom);
   const baseCtx = canvas.getContext('2d');
   let ctx = baseCtx;
@@ -309,8 +311,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const hypChart = () => (D.kind === 'H' ? D.chart : 'disc');
   const hypAngle = () => (D.kind === 'H' ? D.uhpAngle : 0);
   const geom = () => {
-    const off = D.kind === 'H' && D.chart !== 'uhp';
-    return chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0);
+    const off = D.kind === 'H' && D.chart !== 'uhp' && !deepState;
+    return chartGeom(hypChart(), W, H, hypAngle(), D.zoom, fitWidth(), off ? viewOffX * RpxBase : 0, off ? viewOffY * RpxBase : 0, D.kind === 'H' ? deepState : null);
   };
   const isSphereChartName = (c) => c === 'projdisc' || c === 'lambert' || SPHERE_CHARTS.includes(c);
   const sphereGeom = () => {
@@ -371,11 +373,35 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       setUhpViewport(null);
     }
   }
+  D.deep = () => deepState;
+  D.setDeep = (d) => {
+    deepState = d || null;
+    if (d && Number.isFinite(d.logZ)) {
+      logZoom = d.logZ;
+      D.zoom = Math.exp(Math.min(690, d.logZ));
+      if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
+    }
+    bumpLayout();
+    syncUhpViewport();
+  };
+  D.logZoom = () => logZoom;
+  D.setLogZoom = (lz) => {
+    if (!Number.isFinite(lz)) return logZoom;
+    logZoom = lz;
+    D.zoom = Math.exp(Math.min(690, lz));
+    if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
+    bumpLayout();
+    syncUhpViewport();
+    return logZoom;
+  };
+  D.RpxBase = () => { ensureSize(); return RpxBase; };
+  D.SBase = () => { ensureSize(); return geom().SBase; };
   D.setZoom = (z) => {
     const nz = clampPatZoom(z);
-    if (Math.abs(nz - D.zoom) < 1e-9) return D.zoom;
+    if (Math.abs(nz - D.zoom) < 1e-9 && (!deepState || Math.abs(Math.log(nz) - logZoom) < 1e-9)) return D.zoom;
     D.zoom = nz;
-    if (W > 2 && H > 2) Rpx = RpxBase * D.zoom;
+    logZoom = Math.log(nz);
+    if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
     bumpLayout();
     syncUhpViewport();
     return D.zoom;
@@ -396,7 +422,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       viewOffY = (nextCy - baseCy) / RpxBase;
     }
     D.zoom = nz;
-    if (W > 2 && H > 2) Rpx = RpxBase * D.zoom;
+    logZoom = Math.log(nz);
+    if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
     bumpLayout();
     zoomShiftX += cx - prevCx;
     zoomShiftY += cy - prevCy;
@@ -1361,7 +1388,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const plan = ask(planPlane(view), questions);
     if (plan.glRows) {
       const commonGLOpts = {
-        W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, kind: o.kind, ground, edge, dark, ribbon: RIB,
+        W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, deep: o.kind === 'H' ? deepState : null, kind: o.kind, ground, edge, dark, ribbon: RIB,
         byF, rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
@@ -1528,10 +1555,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     planeDrew.tagsFresh = tags.fresh; planeDrew.tagsForce = tags.force; planeDrew.hasRingOrder = hasRingOrder;
     planeDrew.hasSelOverlay = hasSelOverlay;
     if (planOverlay('plane', planeDrew) === 'rim') {
-      const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + cx.toFixed(1) + '|' + cy.toFixed(1) + '|' + Rpx.toFixed(2) + '|' + D.zoom.toFixed(4);
+      const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + (deepState ? `d${deepState.mode}:${deepState.logZ.toFixed(3)}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
       if (c2RimKey !== rimKey) {
         resetBaseCtx();
-        if (o.kind === 'H' && !over) {
+        if (o.kind === 'H' && !over && !deepState) {
           // (strokeRim's stroke, disc-paint-2d.js, written out: test/pane-tape.test.js spoils these two lines' text)
           baseCtx.beginPath();
           if (isBand) { if (G.upright) { baseCtx.moveTo(G.xLeft, 0); baseCtx.lineTo(G.xLeft, H); baseCtx.moveTo(G.xRight, 0); baseCtx.lineTo(G.xRight, H); } else { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); baseCtx.moveTo(0, G.yTop); baseCtx.lineTo(W, G.yTop); } }
@@ -1765,7 +1792,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * keeping its rim; the pane's door to it is D.reprojectGL. D.reprojectGL's lines as they stood; true where it moved.
    */
   function rowReproject({ chart = D.chart, uhpAngle = D.uhpAngle, dark = false, motion = null, zoom = D.zoom, reprojPsu = null } = {}) {
-    if (!drew.usedRimOnly || !chainGL || !chainGL.reproject || !reprojPsu) return false;
+    if (deepState || !drew.usedRimOnly || !chainGL || !chainGL.reproject || !reprojPsu) return false;
     ensureSize();
     if (Number.isFinite(zoom) && zoom > 0 && zoom !== D.zoom) {
       D.zoom = zoom;
@@ -1779,10 +1806,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const ok = chainGL.reproject({ W, H, dpr, cx, cy, Rpx, chart, uhpAngle, zoom: D.zoom, motion: stepped, reprojPsu });
     if (!ok) { [prevDrawZoom, prevDrawCx, prevDrawCy, prevDrawKind, prevDrawChart, prevDrawModel, prevDrawAt, zoomShiftX, zoomShiftY] = was; return false; }
     drew.renderPath = ROWS.reproject.path;
-    const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + cx.toFixed(1) + '|' + cy.toFixed(1) + '|' + Rpx.toFixed(2) + '|' + D.zoom.toFixed(4);
+    const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + (deepState ? `d${deepState.mode}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
     if (c2RimKey !== rimKey) {
       resetBaseCtx();
-      strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark);
+      if (!deepState) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark);
       c2RimKey = rimKey;
     }
     drew.patScale = 1.0;

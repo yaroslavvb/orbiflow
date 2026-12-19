@@ -529,19 +529,21 @@ export function discMaskFor(radius, width, height, exponent, fitW = width) {
 
 /** Compute screen-space UV shift and visual flow speedPx across H, E, S charts. */
 export function computeCameraFidelityMotion({
-  kind = 'H', chart = 'disc', W = 1, H = 1, fitW = W, Rpx = 0, scaleE = 1, zoom = 1, prevZoom = 1, dtSec = 1 / 60,
+  kind = 'H', chart = 'disc', W = 1, H = 1, fitW = W, Rpx = 0, scaleE = 1, zoom = 1, prevZoom = 1, deep = null, dtSec = 1 / 60,
   uhpAngle = 0, frameAccH = null, frameAccE = null, sphereView = null, prevSphereView = null,
   peircePan = null, prevPeircePan = null, riemannView = null, prevRiemannView = null,
   ringY = 0, euclidSubtype = 'wallpaper', cellScale = 1, hadSlide = false, slideDelta = 0,
 } = {}) {
   const safeW = W > 0 ? W : 1, safeH = H > 0 ? H : 1, safeDt = dtSec > 1e-6 ? dtSec : 1 / 60;
   const safeZoom = zoom > 0 ? zoom : 1, safePrevZoom = prevZoom > 0 ? prevZoom : safeZoom;
-  const zoomRatio = safeZoom / safePrevZoom, effRpx = Rpx > 0 ? Rpx : 0.47 * Math.min(safeW, safeH) * safeZoom;
+  const zoomRatio = safeZoom / safePrevZoom;
+  const deepScale = deep ? (deep.mode === 2 ? Math.max(1, deep.scalePx) : Math.max(1, deep.vRefPx)) : 0;
+  const effRpx = deepScale > 0 ? deepScale : (Rpx > 0 ? Rpx : 0.47 * Math.min(safeW, safeH) * safeZoom);
   let dx = 0, dy = 0, rotRad = 0, flowPx = 0, warpScale = 1, turnPx = 0;
 
   if (kind === 'H') {
     if (frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12)) {
-      const G = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW), S = psuToSO21Mat(frameAccH);
+      const G = chartGeom(chart, safeW, safeH, uhpAngle, safeZoom, fitW, 0, 0, deep), S = psuToSO21Mat(frameAccH);
       let p0 = [0, 0, 1];
       if (G.chartId === 1) { const u0 = unproject(G, G.cx, G.cy); if (u0?.p) p0 = u0.p; }
       const out = projectInto(G, apply(S, p0), [0, 0, 0]);

@@ -21,6 +21,7 @@ import {
   worstWallGLSL,
 } from './fluid-shaders-common.js';
 import { SCREEN_TO_QPIC_GLSL } from './fluid-shaders-display.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import {
   PEIRCE_GLSL,
   PEIRCE_LUT_GLSL,
@@ -98,12 +99,12 @@ uniform float uInradiusCosh;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
 out vec4 o;
-` + HYP_MINKOWSKI_GLSL + SCREEN_TO_QPIC_GLSL + worstWallGLSL('worstWallShock', 'wallCount') + `
+` + HYP_MINKOWSKI_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + SCREEN_TO_QPIC_GLSL + worstWallGLSL('worstWallShock', 'wallCount') + `
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - uCenter.x) / uUhpPeriod);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
-  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx);
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx));
   if (distRim >= 0.0) { o = vec4(0.0); return; }
 
   vec3 qC = screenToQPic(pos, uChart, uUhp, uCenter, uRpx);
@@ -694,7 +695,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
     clearVel,
 
     renderVelocityH({
-      velTex, chartId, uhp, center, rpx, size, picToDom, uhpPeriod = 0,
+      velTex, chartId, uhp, center, rpx, deep = null, size, picToDom, uhpPeriod = 0,
       wallCount = 0, maxFoldSteps = 40, inradiusCosh = 1.0, domCenter, domHalf, forceSync = false,
     } = {}) {
       if (!velFbo || !velTex) { clearVel(); return false; }
@@ -707,6 +708,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
       gl.uniform4f(p.u.uUhp, uhp[0], uhp[1], uhp[2], uhp[3]);
       gl.uniform2f(p.u.uCenter, center[0], center[1]);
       gl.uniform1f(p.u.uRpx, rpx);
+      bindDeepUniforms(gl, p.u, deep ? { deep } : null);
       gl.uniform2f(p.u.uSize, size[0], size[1]);
       gl.uniform2f(p.u.uInvPxScale, size[0] / velFbo.w, size[1] / velFbo.h);
       gl.uniformMatrix3fv(p.u.uPicToDom, false, toCol3(picToDom));

@@ -5,6 +5,7 @@ import { rimRects } from './disc-rim-gap.js';
 import { createFlowBlurPass, psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt, BAND_ID } from './chart.js';
+import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
 import { createSphereCubemapPass } from './sphere-gl.js';
@@ -831,6 +832,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function setChartUniforms(u, G, isEuclid = false) {
     if (u.uChart !== undefined && u.uChart !== null) gl.uniform1i(u.uChart, isEuclid ? 3 : G.chartId);
     if (u.uUhp !== undefined && u.uUhp !== null) gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
+    bindDeepUniforms(gl, u, isEuclid ? null : G);
   }
 
   function makeStripVao(segs, data) {
@@ -1417,6 +1419,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function computeMotionTravel(kind, G, W, H, scalePx, motion) {
     if (!motion || !(motion.open > 0)) return 0;
     const isEuclid = kind === 'E';
+    if (!isEuclid && G.deep) {
+      const sD = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx);
+      const rawD = psuMaxTravel(motion.X, motion.open) * sD;
+      const zTD = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;
+      return zTD > 0 ? Math.hypot(rawD, zTD) : rawD;
+    }
     const raw0 = isEuclid
       ? eMaxTravelPx(motion.X, motion.open, W, H, G.cx, G.cy, scalePx)
       : (G.chartId === 1
@@ -1440,10 +1448,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
       motion = null, cones = null, mark = null, ink = null, mirrorInk = null, funnels = null, orders = null, frames = null, markUnit = null,
       lines = null, segs = null, glides = null, ideal = null, sceneIdeal = null, marksOff = false,
       weave = null, woven = false, gap = 0.5, levelGap = 0, commas = null,
-      chart = 'disc', uhpAngle = 0, zoom = 1, magnify = false, lod = 0, drsTier = 0, sceneR = 0,
+      chart = 'disc', uhpAngle = 0, zoom = 1, deep = null, magnify = false, lod = 0, drsTier = 0, sceneR = 0,
     } = args;
     const isEuclid = kind === 'E';
-    const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom);
+    const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, isEuclid ? null : deep);
     const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));
     ensureCanvasActive(wPx, hPx);
     ensureDrsPools(wPx, hPx, dpr);
@@ -1454,7 +1462,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const useFastBlur = !motion || !(motion.gate > 0);
     const useChartBlur = !isEuclid && G.chartId !== 0;
     const gatedFlow = (!useChartBlur && !useFastBlur) ? ensureFlowBlur() : null;
-    const blurCapable = useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(gatedFlow && gatedFlow.isReady()));
+    const blurCapable = !G.deep && (useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(gatedFlow && gatedFlow.isReady())));
     const travel = computeMotionTravel(kind, G, W, H, chartScale, motion);
     let useBlur = !!(motion && motion.open > 0 && blurCapable && travel >= 1.5);
     const blurRamp = useBlur ? blurOnsetRamp(travel) : 0;
@@ -1574,7 +1582,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const H = Number.isFinite(opts.H) && opts.H > 0 ? opts.H : rh;
     const fboDpr = Number.isFinite(opts.dpr) && opts.dpr > 0 ? opts.dpr * (rw / Math.max(1e-6, W * opts.dpr)) : rw / W;
     const kind = opts.kind || 'H', isEuclid = kind === 'E', zoom = opts.zoom ?? 1, scaleE = opts.scaleE ?? 1;
-    const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, zoom);
+    const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, zoom, opts.deep || null);
     const scOpt = opts.scene || null, colors = opts.colors || [], collar = opts.collar || NONE;
     const n = Number.isFinite(opts.n) ? opts.n : (collar.length || colors.length);
     let byF = opts.byF || null;
@@ -1638,7 +1646,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const H = Number.isFinite(opts.H) && opts.H > 0 ? opts.H : dstH / dpr;
     const kind = opts.kind || 'H', isEuclid = kind === 'E', scaleE = opts.scaleE ?? 1;
     const ech = isEuclid && opts.echart && isDiscChart(opts.echart.id) ? opts.echart : null;
-    const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom ?? 1);
+    const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom ?? 1, opts.deep || null);
     const useChartBlur = !isEuclid && G.chartId !== 0;
     if (ech ? !ensureEChartProg() : useChartBlur ? !flowChartP : !(flowDiscFastP && flowPlaneFastP)) return false;
 
@@ -1794,15 +1802,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
     sourceCanvas, paintMesh, marks = null, W, H, dpr, cx, cy, Rpx, scaleE,
     kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null,
     reuseRingAnchor = false, ringAnchorKey = '', ringAnchorTx = 0,
-    uhpAngle = 0, zoom = 1, drsTier = 0, motion = null, travelPx = null, patScale = 1.0,
+    uhpAngle = 0, zoom = 1, deep = null, drsTier = 0, motion = null, travelPx = null, patScale = 1.0,
   }) {
     clearAnchor();
     const failBlur2D = (resetMarks = false) => { resetBlurMeta(); resetDrewMeta(resetMarks || lastMarksInTex); return false; };
-    const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom);
+    const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, kind === 'E' ? null : deep);
     const isRingE = kind === 'E' && euclidChart === 'ring' && !!euclidGeom;
     const useFastBlur = !motion || !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== 0;
     const gatedFlow = (!useChartBlur && !useFastBlur) ? ensureFlowBlur() : null;
-    const blurCapable = useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(gatedFlow && gatedFlow.isReady()));
+    const blurCapable = !(kind === 'H' && G.deep) && (useChartBlur ? !!flowChartP : (useFastBlur ? !!(flowDiscFastP && flowPlaneFastP) : !!(gatedFlow && gatedFlow.isReady())));
     const marksOnly = !!marks?.marksOnly && !paintMesh;
     const hasRingSlot = !!(reuseRingAnchor && isRingE && ringAnchorKey && ringAnchorMeta && ringAnchorMeta.key === ringAnchorKey && ringAnchorSlots[0]?.sharpTex);
     const native = !!paintMesh || marksOnly;
@@ -1991,11 +1999,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     invalidateRingAnchor: clearRingAnchor,
     reproject(args) {
       if (!inited || !ready || lost) return false;
-      const { W, H, dpr, cx, cy, Rpx, chart = 'disc', uhpAngle = 0, zoom = 1, motion = null, reprojPsu = null } = args || {};
-      if (!sharpAnchorSlot || !sharpAnchorSlot.sharpTex || !sharpAnchorMeta || !reprojPsu || !W || !H) return false;
+      const { W, H, dpr, cx, cy, Rpx, chart = 'disc', uhpAngle = 0, zoom = 1, deep = null, motion = null, reprojPsu = null } = args || {};
+      if (!sharpAnchorSlot || !sharpAnchorSlot.sharpTex || !sharpAnchorMeta || !reprojPsu || !W || !H || deep) return false;
       const meta = sharpAnchorMeta;
       if (meta.W !== W || meta.H !== H || meta.dpr !== dpr) return false;
-      const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom);
+      const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, deep);
       if (G.chartId !== meta.chartId || (G.chartId !== 0 && G.chartId !== 2)) return false;
       if (G.chartId === 0 ? !flowDiscFastP : !flowChartP) return false;
       const wPx = Math.max(2, Math.round(W * dpr)), hPx = Math.max(2, Math.round(H * dpr));

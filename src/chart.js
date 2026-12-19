@@ -13,6 +13,9 @@
 import { mul, rot, ty, fromDisc, toDisc } from './hyp.js';
 import { makeModel, sigOf, sigText } from './model.js';
 import { scene } from './pattern.js';
+import {
+  deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
+} from './hyp-deep-zoom.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
@@ -38,7 +41,7 @@ export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
 
 export const ZOOM_MIN = 0.35;
 export const ZOOM_MAX = 8.0;
-export const HYP_ZOOM_MAX = 32.0;
+export const HYP_ZOOM_MAX = Infinity;
 export const clampZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) : 1);
 export const clampHypZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(HYP_ZOOM_MAX, z)) : 1);
 /** UHP minimum zoom = 1 keeps the real-axis boundary at the viewport floor (avoids blank region below the rim). */
@@ -258,7 +261,7 @@ export function defaultUhpAngle(m) {
 /**
  * Screen geometry and projection parameters for a chart on a W x H CSS-pixel canvas.
  */
-export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 0, panY = 0) {
+export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 0, panY = 0, deep = null) {
   const c = normChart(chart);
   const chartId = c === 'uhp' ? 1 : c === 'klein' ? 2 : c === 'band' ? BAND_ID : 0;
   const fw = !straightRim(c) && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
@@ -266,7 +269,7 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
   const cy = H / 2 + (!straightRim(c) && Number.isFinite(panY) ? panY : 0);
   const zm = clampHypZoom(zoom);
   const RpxBase = Math.max(10, (0.94 * Math.min(fw, H)) / 2);
-  const Rpx = RpxBase * zm;
+  const Rpx = deep ? Math.min(1e300, RpxBase * Math.exp(Math.min(690, deep.logZ))) : RpxBase * zm;
   // (the half-plane's rim is at the foot of the picture itself. His note of Fri 11 Dec 2026, 16:40, on 3333:
   // "right now there is a black strip at the bottom. I think the position can be changed so that I don't have
   // this strip". Until then the rim's line stood 10 to 14 px above the foot, and under it the plane has nothing.
@@ -283,7 +286,8 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
       chart: c, chartId, W, H, cx, cy, Rpx, RpxBase, upright,
       y0: upright ? H : cy + halfW, yTop: upright ? 0 : cy - halfW,
       xLeft: upright ? cx - halfW : 0, xRight: upright ? cx + halfW : W,
-      y0Base, S: Sb, SBase: base, uhpAngle: HALF_PI, cosA: 0, sinA: 1, originScale: Sb, zoom: zm,
+      y0Base, S: Sb, SBase: base, uhpAngle: HALF_PI, cosA: 0, sinA: 1, originScale: deep ? deep.scalePx : Sb, zoom: zm,
+      ...(deep ? { deep } : null),
     };
   }
   const cyUhp = y0Base - SBase;
@@ -291,8 +295,11 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
   const y0 = Math.max(y0Base, cyUhp + S);
   const cosA = Math.cos(uhpAngle);
   const sinA = Math.sin(uhpAngle);
-  const originScale = c === 'uhp' ? S : c === 'klein' ? Rpx : Rpx / 2;
-  return { chart: c, chartId, W, H, cx, cy, Rpx, RpxBase, y0, y0Base, S, SBase, uhpAngle, cosA, sinA, originScale, zoom: zm };
+  const originScale = deep ? deep.scalePx : (c === 'uhp' ? S : c === 'klein' ? Rpx : Rpx / 2);
+  return {
+    chart: c, chartId, W, H, cx, cy, Rpx, RpxBase, y0, y0Base, S, SBase, uhpAngle, cosA, sinA, originScale, zoom: zm,
+    ...(deep ? { deep } : null),
+  };
 }
 
 /**
@@ -301,8 +308,8 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
  * as chartGeom reads them. The folding pass (domain-gl.js) and chain-gl.js lay their pictures by it: until Mon 14 Dec
  * 2026 each had a resolveChartGeom of its own, giving the same numbers to what each of them is handed.
  */
-export function chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom = 1) {
-  const G = chartGeom(chart || 'disc', W, H, uhpAngle, zoom || 1);
+export function chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom = 1, deep = null) {
+  const G = chartGeom(chart || 'disc', W, H, uhpAngle, zoom || 1, W, 0, 0, deep);
   if (cx !== undefined) G.cx = cx;
   if (cy !== undefined) G.cy = cy;
   if (Rpx !== undefined) G.Rpx = Rpx;
@@ -313,6 +320,7 @@ export function chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom = 1) {
  * Project a hyperboloid point p into an existing [sx, sy, k] array `out` (zero-allocation hot path).
  */
 export function projectInto(G, p, out) {
+  if (G.deep) return deepProjectInto(G.deep, G.W, G.H, p, out);
   if (G.chartId === 1) {
     const rx = G.cosA * p[0] - G.sinA * p[1];
     const ry = G.sinA * p[0] + G.cosA * p[1];
@@ -361,6 +369,11 @@ export function project(G, p) {
  * Maximum directional screen scale (px per hyperbolic unit) at hyperboloid point p.
  */
 export function scaleMax(G, p) {
+  if (G.deep) {
+    const tmp = [0, 0, 0];
+    deepProjectInto(G.deep, G.W, G.H, p, tmp);
+    return Math.max(0.12, deepPixelScale(G.deep, G.W, G.H, tmp[0], tmp[1]));
+  }
   if (G.chartId === 1) {
     return G.S / Math.max(1e-6, p[2] - (G.sinA * p[0] + G.cosA * p[1]));
   }
@@ -392,6 +405,7 @@ export function toUhp(G, p) {
  * Unproject CSS pixel coordinates (x, y) back to { z, p } (Poincaré disc z and hyperboloid p), or null outside chart.
  */
 export function unproject(G, x, y) {
+  if (G.deep) return deepUnproject(G.deep, G.W, G.H, x, y, false);
   if (G.chartId === 1) {
     const u = (x - G.cx) / G.S;
     const v = (G.y0 - y) / G.S;
@@ -431,6 +445,7 @@ export function unproject(G, x, y) {
  */
 export function unprojectNearRim(G, x, y, padPx = 8) {
   if (!G) return null;
+  if (G.deep) return deepUnproject(G.deep, G.W, G.H, x, y, true);
   if (G.chartId === 1) {
     if (!(G.S > 0) || x < -padPx || x > G.W + padPx) return null;
     const u = (x - G.cx) / G.S;
@@ -508,7 +523,8 @@ export function projectIdeal(G, X) {
 /**
  * Screen angle (radians, y down) of the crystallographic mark's heading (first column of T * C) at p.
  */
-export function markAngleChart(chart, uhpAngle, T, C, p, upright = false) {
+export function markAngleChart(chart, uhpAngle, T, C, p, upright = false, deep = null) {
+  if (deep) return deepMarkAngle(deep, T, C, p);
   const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0, c6 = C ? C[6] : 0;
   const v0 = T[0] * c0 + T[1] * c3 + T[2] * c6;
   const v1 = T[3] * c0 + T[4] * c3 + T[5] * c6;
@@ -560,6 +576,7 @@ export function bandReachSeen(G, x, y, k, r, pad = 0) {
 
 /** How far the picture's farthest corner lies from the middle, on the disc and on Klein's chart: Infinity where it lies outside them. */
 export function cornerRadius(G) {
+  if (G.deep) return deepCornerRadius(G.deep, G.W, G.H);
   if (G.chartId === 1) return Infinity;
   if (G.chartId === BAND_ID) {
     const y = (G.upright ? Math.max(G.cx, G.W - G.cx) : Math.max(G.cy, G.H - G.cy)) / G.S;
@@ -574,6 +591,7 @@ export function cornerRadius(G) {
  * Hyperbolic scene radius needed to cover the chart viewport.
  */
 export function viewRadius(G) {
+  if (G.deep) return deepViewRadius(G.deep, G.W, G.H);
   if (G.chartId === 1) {
     const uMax = G.W / (2 * G.S);
     const vMinRes = 3.2 / G.S;
@@ -613,6 +631,10 @@ export function viewRadius(G) {
  * Hyperbolic reach within which a weave band of half-width `half` stays at least `bandMin` px wide.
  */
 export function sightOf(G, half, bandMin = 0.6) {
+  if (G.deep) {
+    const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : Math.max(1, G.deep.vRefPx);
+    return Math.min(6.6, Math.acosh(Math.max(1.01, (2 * half * Math.max(G.W, G.H, s)) / bandMin)));
+  }
   if (G.chartId === 1) {
     const uMax = G.W / (2 * G.S);
     return Math.acosh(Math.max(1.01, ((1 + uMax * uMax) * half * G.S) / bandMin));
@@ -634,6 +656,14 @@ export function sightOf(G, half, bandMin = 0.6) {
  * Allocates nothing.
  */
 export function funnelView(G, n, Rpx, out) {
+  if (G.deep) {
+    // In local deep UHP coordinates, act as a UHP view with scale = vRefPx
+    const a = n[2] - n[1], rho = Math.max(1, G.deep.vRefPx) / Math.max(1e-9, Math.abs(a));
+    out[0] = a < 0 && rho < 1.5 ? 1 : 0;
+    out[1] = rho >= 30 || a >= 0 ? 1 : 0;
+    out[2] = rho;
+    return out;
+  }
   if (G.chartId === 1) {
     const a = n[2] - (G.sinA * n[0] + G.cosA * n[1]), rho = G.S / Math.max(1e-9, Math.abs(a));
     out[0] = a < 0 && rho < 1.5 ? 1 : 0;

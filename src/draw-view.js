@@ -243,7 +243,9 @@ export function createDrawView(deps) {
     // (what moves this chart's picture without moving the view, by the plan: src/plan-draw.js)
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const peirce = C.peirce;
-    const key = [W, H, disc.zoom || 1, disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
+    const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
+    const deepKey = deepNow ? `d${deepNow.mode}_${deepNow.logZ.toFixed(4)}_${deepNow.h0Px.toFixed(1)}_${deepNow.nx.toFixed(4)}_${deepNow.ny.toFixed(4)}` : '';
+    const key = [W, H, deepKey || (disc.zoom || 1), disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
     const T = F.toPicM, w3 = [0, 0, 0, 0];
     if (key !== copiesKey) {
       copiesKey = key;

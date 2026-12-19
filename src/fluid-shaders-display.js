@@ -2,6 +2,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
 import { SRGB_GLSL } from './gl-utils.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import {
   GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
@@ -624,7 +625,9 @@ float bandUnit(vec2 pos, vec4 uhp, vec2 center) {
 }
 float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr) {
   float screenMetric;
-  if (chart == 1) {
+  if (uDeepAxis.z > 0.5) {
+    screenMetric = 1.0 / deepPxPerUnitAt(pos, uSize);
+  } else if (chart == 1) {
     screenMetric = 1.0 / max(0.12, uhp.x - pos.y);
   } else if (chart == 4) {
     screenMetric = 1.0 / max(0.12, bandUnit(pos, uhp, center));
@@ -677,6 +680,7 @@ vec4 sampleDyeClampedLod(sampler2D tex, vec2 uv, float res, int filt, float mag,
 
 export const SCREEN_TO_QPIC_GLSL = `
 vec3 screenToQPic(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
+  if (uDeepAxis.z > 0.5) return deepScreenToQPic(pos, uSize);
   if (chart == 1) {
     vec2 uhp = vec2((pos.x - center.x) / uhpParam.y, max(0.002, (uhpParam.x - pos.y) / uhpParam.y));
     float r2 = dot(uhp, uhp);
@@ -829,7 +833,7 @@ uniform float uDpr;
 uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;`;
+uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL;
 
 export const LIN_MIP_UNIFORMS_GLSL = `uniform sampler2D uLinMip;
 uniform float uHasLinMip;
@@ -938,7 +942,7 @@ vec2 mobiusApplyH(vec4 g, vec2 w) {
 const rimSetupH = (opaque = false, needSoft = true) => `
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
-  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx);
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx));
   float rimCov = ${opaque ? 'uOpaqueRim > 0.5 ? (distRim < 2.0 / max(1.0, uDpr) ? 1.0 : 0.0) : ' : ''}clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (rimCov <= 0.002) discard;${needSoft ? `
   float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);` : ''}`;
@@ -1028,15 +1032,26 @@ const hypFoldTapGLSL = (qVar, permVar) => `      for (int step = 0; step < 48; s
 // Trace the centre as well as the radius. This keeps the same point
 // under the fingers in each sample, including the rim visibility test.
 const zoomSampleH = `float ratio = exp(-uZoomLogDelta * t);
-        float radius = uRpx * ratio;
-        vec2 center = uCenter + uZoomOffset * (ratio - 1.0);
-        if (length(pos - center) > radius) {
-          if (j > 0) break;
-          t = 0.0;
-          radius = uRpx;
-          center = uCenter;
-        }
-        vec3 p = screenToFoldQ(pos, uChart, uUhp, center, radius);`;
+        vec3 p;
+        if (uDeepAxis.z > 0.5) {
+          vec2 posP = uZoomOffset + (pos - uZoomOffset) / max(1e-4, ratio);
+          if (deepDistRimAt(posP, uSize) > 0.0) {
+            if (j > 0) break;
+            t = 0.0;
+            posP = pos;
+          }
+          p = deepScreenToQPic(posP, uSize);
+        } else {
+          float radius = uRpx * ratio;
+          vec2 center = uCenter + uZoomOffset * (ratio - 1.0);
+          if (length(pos - center) > radius) {
+            if (j > 0) break;
+            t = 0.0;
+            radius = uRpx;
+            center = uCenter;
+          }
+          p = screenToFoldQ(pos, uChart, uUhp, center, radius);
+        }`;
 
 export const DISPLAY_H_FS = DISPLAY_H_HEADER_GLSL + `
 out vec4 o;
@@ -1092,7 +1107,7 @@ void main() {` + rimSetupH(false, true) + `
   } else {` + makeDisplayHRestGlsl(false) + `
   }
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
-  float shutLod = uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0;
+  float shutLod = uDeepAxis.z > 0.5 ? clamp(log2(max(1.0, 24.0 / deepPxPerUnitAt(pos, uSize))), 0.0, 8.0) : (uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0);
   o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, 0);
 }`;
 
@@ -1211,7 +1226,7 @@ void main() {` + rimSetupH(true, true) + `
   } else {` + makeDisplayHRestGlsl(true) + `
   }
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
-  float shutLod = uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0;
+  float shutLod = uDeepAxis.z > 0.5 ? clamp(log2(max(1.0, 24.0 / deepPxPerUnitAt(pos, uSize))), 0.0, 8.0) : (uChart == 1 || uChart == 4 ? clamp(log2(max(1.0, 24.0 / max(0.12, uChart == 1 ? uUhp.x - pos.y : bandUnit(pos, uUhp, uCenter)))), 0.0, 8.0) : 0.0);
   o = maybeLinearOut(applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, uOpaqueRim > 0.5 ? 1 : 0), uDstLinear);
 }`;
 
@@ -1257,7 +1272,7 @@ uniform vec4 uTapsMat[24];
 uniform float uTapW[24];
 uniform float uShaped;
 out vec4 o;
-` + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + `
+` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + `
 vec2 uhpMobApplyF(vec4 m, vec2 z) {
   float dr = m.z * z.x + m.w;
   float di = m.z * z.y;
@@ -1283,6 +1298,35 @@ vec4 finishFlow(vec4 acc, float wSum, vec2 here) {
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
+  if (uDeepAxis.z > 0.5) {
+    vec2 srcScaleD = max(vec2(1e-4), uSrcScale);
+    vec2 srcSzD = vec2(textureSize(uSrc, 0));
+    vec2 halfSrcPxD = 0.5 / max(vec2(1.0), srcSzD);
+    vec2 uvSrcMaxD = max(halfSrcPxD, srcScaleD - halfSrcPxD);
+    vec2 uv0SrcD = clamp(uv0 * srcScaleD, halfSrcPxD, uvSrcMaxD);
+    vec2 invCssD = 1.0 / uCssSize;
+    vec2 posD = vec2(cssPos.x, uCssSize.y - cssPos.y);
+    float dRim = deepDistRimAt(posD, uCssSize);
+    float rc = uApplyRim > 0.5 ? clamp(0.5 - dRim * uDpr, 0.0, 1.0) : 1.0;
+    if (rc <= 0.002) discard;
+    vec4 accD = vec4(0.0);
+    float wSumD = 0.0;
+    float gainD = uRadiusStep.x;
+    for (int j = 0; j < 24; j++) {
+      if (j >= uTaps) break;
+      vec2 posj = uZoomOffset + (cssPos - uZoomOffset) * gainD;
+      gainD *= uRadiusStep.y;
+      vec2 posjD = vec2(posj.x, uCssSize.y - posj.y);
+      if (deepDistRimAt(posjD, uCssSize) > 0.0) continue;
+      if (posj.x < 0.0 || posj.x > uCssSize.x || posj.y < 0.0 || posj.y > uCssSize.y) continue;
+      float wj = uShaped > 0.5 ? uTapW[j] : 1.0;
+      accD += wj * sampleLin(clamp((posj * invCssD) * srcScaleD, halfSrcPxD, uvSrcMaxD));
+      wSumD += wj;
+    }
+    vec4 resD = finishFlow(accD, wSumD, uv0SrcD);
+    o = uApplyRim > 0.5 ? resD * rc : resD;
+    return;
+  }
   bool bandUpright = uCssSize.y > uCssSize.x;
   float bandRim = abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) - 1.57079632679 * uUhp.y;
   float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? bandRim : (length(cssPos - uRect.xy) - uRect.z);

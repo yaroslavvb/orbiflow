@@ -21,6 +21,7 @@
 
 import { PEIRCE_GLSL } from './sphere-chart.js';
 import { BAND_ID } from './chart.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3 } from './gl-math.js';
@@ -151,12 +152,13 @@ vec4 water(vec4 acc, float cov, float soft, float globe) {
   return vec4(col * cov, cov);
 }`;
 
-const HYP_SCREEN_TO_Q_GLSL = `vec3 fromDisc(vec2 z) {
+const HYP_SCREEN_TO_Q_GLSL = DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `vec3 fromDisc(vec2 z) {
   float r2 = dot(z, z);
   float k = 1.0 / max(1e-5, 1.0 - r2);
   return vec3(2.0 * z.x * k, 2.0 * z.y * k, (1.0 + r2) * k);
 }
 vec3 screenToQPic(vec2 pos) {
+  if (uDeepAxis.z > 0.5) return deepScreenToQPic(pos, uSize);
   if (uChart == 1) {
     vec2 uhp = vec2((pos.x - uCenter.x) / uUhp.y, max(0.002, (uUhp.x - pos.y) / uUhp.y));
     float r2 = dot(uhp, uhp);
@@ -225,14 +227,16 @@ int worstWall(vec3 q) {
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandOff = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y));
-  float distRim = uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : (length(pos - uCenter) - uRpx);
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : (length(pos - uCenter) - uRpx));
   float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (cov <= 0.002) discard;
   bool isDiscRim = uChart == 0 || uChart == 2;
   float soft = isDiscRim ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
   // (the plane's measure of one pixel here: each chart's own)
   float upp;
-  if (uChart == 1) {
+  if (uDeepAxis.z > 0.5) {
+    upp = 1.0 / (deepPxPerUnitAt(pos, uSize) * uDpr);
+  } else if (uChart == 1) {
     upp = 1.0 / (max(0.5, uUhp.x - pos.y) * uDpr);
   } else if (uChart == 4) {
     upp = 1.0 / (max(0.5, uUhp.y * cos(min(1.5707, bandOff / uUhp.y))) * uDpr);
@@ -1091,9 +1095,10 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         packWalls(domain);
         gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
         gl.uniform2f(u.uCenter, G.cx, G.cy);
-        gl.uniform1f(u.uRpx, G.Rpx);
+        gl.uniform1f(u.uRpx, G.deep ? 1 : G.Rpx);
         gl.uniform1i(u.uChart, G.chartId);
         gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
+        bindDeepUniforms(gl, u, G);
         gl.uniformMatrix3fv(u.uPicToDom, false, colMajor(picToDom.M));
         gl.uniform1i(u.uWallCount, wallCount);
         gl.uniform1i(u.uMaxFoldSteps, maxFoldSteps);
@@ -1126,7 +1131,8 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       let shutTaps = 0, shutN1 = 0, shutN2 = 0, blurPasses = 0, blurJitter = false;
-      if (fbo) {
+      const deepSkipBlur = K === 'H' && view.geom && view.geom.deep;
+      if (fbo && !deepSkipBlur) {
         const bp = blurProgramFor(K);
         const bu = bp.u;
         const bef = shut.before;

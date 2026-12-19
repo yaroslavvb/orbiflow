@@ -40,6 +40,7 @@ export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, 
     if (bandUpright) { ctx.moveTo(xLeft, 0); ctx.lineTo(xLeft, H); ctx.moveTo(xRight, 0); ctx.lineTo(xRight, H); }
     else { ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.moveTo(0, yTop); ctx.lineTo(W, yTop); }
   }
+  else if (Rpx > 1e6) return;
   else ctx.arc(cx, cy, Rpx, 0, TAU);
   ctx.lineWidth = width; ctx.strokeStyle = dark ? RIM_INK.dark : RIM_INK.light; ctx.stroke();
 }
@@ -386,7 +387,7 @@ export function computeMarkStatsFromArgs(a) {
     const rr = rRes.r;
     const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN;
     if (!marked(ord) || rr < MARK_SHAPE_MIN || (!c.T && !ring)) { out.dots++; continue; }
-    const ang = ring ? 0 : (hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright)) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p));
+    const ang = ring ? 0 : (hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright), G && G.deep) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p));
     recordMarkStat(out, ord, px, py, rr, ang, c.corner);
   }
   return out;
@@ -1351,7 +1352,7 @@ export function createDiscPaint2D() {
     const putMark = (target, c, r, x, y) => {
       const n = ords ? ords[c.f] : 0;
       if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; target.moveTo(x + r, y); target.arc(x, y, r, 0, TAU); return; }
-      const ang = hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright)) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p);
+      const ang = hypK ? markAngleChart(chart, uhpAngle, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p, !!(G && G.upright), G && G.deep) : markAngle(false, c.T, c.corner ? null : markFrames && markFrames[c.f], c.p);
       recordMarkStat(markStats, n, x, y, r, ang, c.corner);
       markShape(target, n, x, y, r, ang);
     };
@@ -1546,6 +1547,7 @@ export function createDiscPaint2D() {
   }
 
   const traceHypLine = (target, n, { G, W, cx, cy, Rpx, isUhp, isBand, isKlein }) => {
+    if (G && G.deep) return;
     if (isUhp) traceUhpGeodesic(target, G, W, n, true);
     else if (isBand) { if (bandLineScale(G, n)) layPts(target, bandCurve(G, n)); }
     else if (isKlein) {
@@ -1580,7 +1582,7 @@ export function createDiscPaint2D() {
         ctx.lineWidth = 1.3; ctx.strokeStyle = mInk; ctx.stroke(sp);
       }
     }
-    if (!glDrewLines && o.kind === 'H' && !over) {
+    if (!glDrewLines && o.kind === 'H' && !over && !(G && G.deep)) {
       const mirrorPath = new Path2D(), crossPath = new Path2D(), crossSolid = new Path2D(), crossHeads = new Path2D();
       const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D(), arcSolid = new Path2D();
       const selMirrors = [];
@@ -1761,7 +1763,7 @@ export function createDiscPaint2D() {
       }
     }
     // (the mirror of a crown: stretches of line from corner to corner)
-    if (!glDrewSegs && o.kind === 'H' && !over && segsShown && segsShown.length) {
+    if (!glDrewSegs && o.kind === 'H' && !over && !(G && G.deep) && segsShown && segsShown.length) {
       const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, segInk = o.mirrorInk || mirrorInk(dark, isFluid), stops = fadeStops(segInk, FADE_HI / FADE_LO);
       const plain = new Path2D(), fans = new Map(), tipPathCache = new Map();
       const fanOf = (T) => {
@@ -2022,7 +2024,7 @@ export function createDiscPaint2D() {
   function paintRimAndCusps(ctx, p, ideal) {
     const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, dark, ink, over, marksOff, selC, glDrewIdeal } = p;
     ctx.restore();
-    if (o.kind === 'H' && !over) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H);
+    if (o.kind === 'H' && !over && !(G && G.deep)) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H);
     // (and the cusps themselves: a dot on the rim for each whose horocycle is a few pixels across, in its colour when chosen)
     if ((!glDrewIdeal || (p.isDomainGL && selC.size > 0)) && ideal.length) {
       const selOnly = glDrewIdeal && p.isDomainGL;
@@ -2073,7 +2075,34 @@ export function createDiscPaint2D() {
     const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, ground, isFluid, over, usedGL } = p;
     ctx.save();
     ctx.beginPath();
-    if (o.kind === 'H') { if (isUhp) ctx.rect(0, 0, W, G.y0); else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); } else ctx.arc(cx, cy, Rpx, 0, TAU); } else ctx.rect(0, 0, W, H);
+    if (o.kind === 'H') {
+      if (G && G.deep) {
+        if (G.deep.mode === 2) {
+          ctx.rect(0, 0, W, H);
+        } else {
+          // Clip cleanly against the local horizon line/arc without passing huge Rpx to ctx.arc.
+          const { nx, ny, h0Px, kap } = G.deep;
+          const span = Math.hypot(W, H) + 8;
+          const hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px;
+          const tx0 = ny, ty0 = -nx; // tangent along rim
+          const steps = 24;
+          for (let i = 0; i <= steps; i++) {
+            const s = -span + (2 * span * i) / steps;
+            const eps = kap > 0 && G.deep.mode !== 4 && Math.abs(kap * s) < 0.99
+              ? (kap * s * s) / (1 + Math.sqrt(1 - kap * kap * s * s))
+              : 0;
+            const px = hcx + tx0 * s - nx * eps;
+            const py = hcy + ty0 * s - ny * eps;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.lineTo(hcx + tx0 * span - nx * span * 2, hcy + ty0 * span - ny * span * 2);
+          ctx.lineTo(hcx - tx0 * span - nx * span * 2, hcy - ty0 * span - ny * span * 2);
+          ctx.closePath();
+        }
+      } else if (isUhp) ctx.rect(0, 0, W, G.y0);
+      else if (isBand) { if (G.upright) ctx.rect(G.xLeft, 0, G.xRight - G.xLeft, H); else ctx.rect(0, G.yTop, W, G.y0 - G.yTop); }
+      else ctx.arc(cx, cy, Rpx, 0, TAU);
+    } else ctx.rect(0, 0, W, H);
     if (!over && !usedGL && !isFluid) { ctx.fillStyle = ground; ctx.fill(); }
     ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';

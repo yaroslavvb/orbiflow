@@ -424,7 +424,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   const symTBuf = new Float32Array(12 * 2);
   const symABuf = new Float32Array(12 * 4);
   const uvCache = {
-    key: new Float64Array(22),
+    key: new Float64Array(29),
     uhpPeriod: 0,
     streak: 0,
     valid: false,
@@ -2117,7 +2117,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         const zoom = Number.isFinite(args.zoom) && args.zoom > 0 ? args.zoom : 1;
         lastRenderChart = chart;
         lastRenderZoom = zoom;
-        const G = chartGeom(chart, W, H, uhpAngle, zoom, args.fitW || W);
+        const G = chartGeom(chart, W, H, uhpAngle, zoom, args.fitW || W, 0, 0, currentDomain.kind === 'H' ? args.deep || null : null);
         if (args.cx !== undefined) G.cx = args.cx;
         if (args.cy !== undefined) G.cy = args.cy;
         if (args.Rpx !== undefined) G.Rpx = args.Rpx;

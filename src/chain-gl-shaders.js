@@ -2,6 +2,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
 import { GLSL_HEAD, QUAD_VS, HYP_EDGE_FADE_GLSL } from './gl-utils.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
 
 export const FLOW_MAX_TAPS = 44;
 
@@ -11,7 +12,7 @@ uniform float uRpx;
 uniform float uDpr;
 uniform int uChart;
 uniform vec4 uUhp;
-`;
+${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}${DEEP_H_PROJECT_GLSL}`;
 
 // The band (uChart == 4, chart.js): the half-plane whose point at infinity is the strip's endless end, through a logarithm,
 // w = e^(x + i y) turned by a quarter. On portrait canvases (uSize.y > uSize.x) the strip is rotated 90 deg CCW upright.
@@ -65,6 +66,7 @@ vec2 bandStrip(vec3 p0, vec3 v, vec3 n, float ch, float sh, float u0, float u1, 
 const CHART_RIM_COV_GLSL = `
 float chartRimCov(vec2 cssPos) {
   if (uChart == 3) return 1.0;
+  if (uDeepAxis.z > 0.5) return clamp(0.5 - deepDistRimAt(cssPos, uSize) * uDpr, 0.0, 1.0);
   if (uChart == 4) {
     float d = abs(uSize.y > uSize.x ? (cssPos.x - uCenter.x) : (cssPos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
     return clamp(0.5 - d * uDpr, 0.0, 1.0);
@@ -85,6 +87,7 @@ vec2 proj(vec3 p, out float k) {
     k = uRpx;
     return vec2(uCenter.x + uRpx * p.x, uCenter.y - uRpx * p.y);
   }
+  if (uDeepAxis.z > 0.5) return deepProject(p, uSize, k);
   if (uChart == 1) {
     k = uUhp.y / max(1e-9, p.z);
     return vec2(uCenter.x + k * p.x, uUhp.x - k);
@@ -1027,7 +1030,19 @@ void main() {
     float halfW = aBand.w * uHalfMul + uHalfAdd;
     float ch = cosh(halfW), sh = sinh(halfW);
     vsh = sh;
-    if (uChart == 4) {
+    if (uDeepAxis.z > 0.5) {
+      float h = sqrt(1.0 + vn.z * vn.z);
+      vec3 p0 = vec3(vn.z * vn.x, vn.z * vn.y, 1.0 + vn.z * vn.z) / h, v = vec3(vn.y, -vn.x, 0.0) / h;
+      float theta = aStrip.x * 1.57075, cosT = cos(theta), sinT = sin(theta);
+      vec3 C3 = p0 + v * sinT, E3 = C3 * ch + (aStrip.y * sh * cosT) * vn;
+      float kC, kE;
+      vec2 pC = deepProject(C3, uSize, kC);
+      vec2 pE = deepProject(E3, uSize, kE);
+      vec2 d = pE - pC;
+      float dl = length(d);
+      vec2 outDir = dl > 1e-4 ? (d / dl) : vec2(0.0, aStrip.y);
+      pos = pE + outDir * (2.0 / uDpr + 1.5);
+    } else if (uChart == 4) {
       vec3 n = vec3(vn.y, -vn.x, vn.z);
       float h = length(n.xy), padPx = 2.0 / uDpr + 1.0;
       vec3 p0 = vec3(n.z * n.xy / h, h), v = vec3(n.y / h, -n.x / h, 0.0);
@@ -1085,6 +1100,10 @@ void main() {
   if (uChart == 3) {
     vec2 dp = vCssPos - vN.xy, nm = vec2(-vUv.y, vUv.x);
     sd = vN.z - abs(dot(dp, nm));
+  } else if (uDeepAxis.z > 0.5) {
+    vec3 q = deepScreenToQPic(vCssPos, uSize);
+    float signedD = q.x * vN.x + q.y * vN.y - q.z * vN.z;
+    sd = (asinh(vSh) - asinh(abs(signedD))) * deepPxPerUnitAt(vCssPos, uSize);
   } else if (uChart == 2) {
     float L = vN.z - dot(vN.xy, vUv), r2 = dot(vUv, vUv), s2 = vSh * vSh;
     sd = ((s2 * (1.0 - r2) - L * L) / (2.0 * max(1e-5, length(L * vN.xy - s2 * vUv)))) * uRpx;

@@ -1037,9 +1037,10 @@ export function createFluidLoop(deps) {
     const cy = disc && typeof disc.cy === 'function' ? disc.cy() : H * 0.5;
     const riemannView = deps.getRiemannView ? deps.getRiemannView() : null;
     const rvCopy = Array.isArray(riemannView) && riemannView.length === 9 ? riemannView.slice() : null;
+    const deepNow = pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null;
     const radiusNow = (typeof disc?.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H) * zoom;
     const baseRadius = radiusNow / zoom;
-    fluidWas = { pic, key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, cx, cy, baseRadius, W, H, at, shut: false, riemannView: rvCopy };
+    fluidWas = { pic, key: fluidDomainKey, chart: chartKind, uhp: uhpAngle, zoom, deep: !!deepNow, cx, cy, baseRadius, W, H, at, shut: false, riemannView: rvCopy };
     shutMostIn.was = was; shutMostIn.p = p;
     shutterMostNext(devLoop, shutMostIn, shutMostOut);
     SHUT_MOST.late = shutMostOut.late; SHUT_MOST.fine = shutMostOut.fine; SHUT_MOST.wait = shutMostOut.wait; fluidShutLog.most = shutMostOut.most;
@@ -1064,14 +1065,17 @@ export function createFluidLoop(deps) {
     // their measured changes to the input accumulated since the last draw.
     // Holding a stationary pinch cannot reuse that displacement.
     const pivotZoom = zoomStep && (pic.kind === 'H' || riemannZoom);
+    const deepFlip = !!deepNow !== !!(was && was.deep);
     const sameShutState = (obj, allowZoom = false) => !!obj
       && obj.key === fluidDomainKey && obj.chart === chartKind && obj.uhp === uhpAngle
       && obj.W === W && obj.H === H
-      && (pivotZoom && allowZoom
+      && ((deepNow || deepFlip) && allowZoom
         ? Math.abs(obj.baseRadius - baseRadius) < 1e-6
-          && Math.abs(cx - obj.cx - (frameMotion.zoomDx ?? 0)) < 1e-6
-          && Math.abs(cy - obj.cy - (frameMotion.zoomDy ?? 0)) < 1e-6
-        : Math.abs(obj.cx - cx) < 0.25 && Math.abs(obj.cy - cy) < 0.25)
+        : pivotZoom && allowZoom
+          ? Math.abs(obj.baseRadius - baseRadius) < 1e-6
+            && Math.abs(cx - obj.cx - (frameMotion.zoomDx ?? 0)) < 1e-6
+            && Math.abs(cy - obj.cy - (frameMotion.zoomDy ?? 0)) < 1e-6
+          : Math.abs(obj.cx - cx) < 0.25 && Math.abs(obj.cy - cy) < 0.25)
       && (obj.zoom === zoom || allowZoom);
     if (was && !sameShutState(was, allowZoomChange)) { lastShutHold = null; return null; }
     const gapMs = was ? (at - was.at) : 0;
@@ -1101,13 +1105,19 @@ export function createFluidLoop(deps) {
     if (pic.kind === 'E') before = { ...before, riemannView: was ? was.riemannView : null };
     if (zoomStep) {
       if (pivotZoom) {
-        // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
-        // the previous draw. Keep this in CSS pixels until sampling.
-        const fraction = -Math.expm1(-dZoom);
-        before.zoomOffsetX = (cx - was.cx) / fraction;
-        before.zoomOffsetY = (cy - was.cy) / fraction;
-        const radius = (riemannZoom && disc.euclidGeom?.()?.Rpx) || radiusNow;
-        camPx += radialTravelPx(dZoom, radius, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
+        if (deepNow || deepFlip) {
+          before.zoomOffsetX = deepNow ? (frameMotion.zoomDx || 0) : 0;
+          before.zoomOffsetY = deepNow ? (frameMotion.zoomDy || 0) : 0;
+          camPx += radialTravelPx(dZoom, Math.hypot(W, H) * 0.5, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
+        } else {
+          // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
+          // the previous draw. Keep this in CSS pixels until sampling.
+          const fraction = -Math.expm1(-dZoom);
+          before.zoomOffsetX = (cx - was.cx) / fraction;
+          before.zoomOffsetY = (cy - was.cy) / fraction;
+          const radius = (riemannZoom && disc.euclidGeom?.()?.Rpx) || radiusNow;
+          camPx += radialTravelPx(dZoom, radius, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
+        }
       } else if (sphereZoom) {
         camPx += radialTravelPx(dZoom, isSphereDiscChart(chartKind) ? radiusNow : Infinity, cx, cy, W, H);
       } else {
@@ -1127,7 +1137,9 @@ export function createFluidLoop(deps) {
     // half under a shutter of two frames, open 1.33, which read as "half of open" left the last third of the step out.
     const exposed = Math.min(1, p.openSec / p.stepSec) * gapScale;
     // (the band's middle line is drawn as a disc's of twice its unit is)
-    const chartScale = pic.kind === 'H' && chartKind === 'klein' ? 2.0 : pic.kind === 'H' && chartKind === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radiusNow : 1.0;
+    const deepNowS = pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null;
+    const effRadiusNow = deepNowS ? (deepNowS.mode === 2 ? Math.max(1, deepNowS.scalePx) : Math.max(1, deepNowS.vRefPx)) : radiusNow;
+    const chartScale = deepNowS ? 1.0 : (pic.kind === 'H' && chartKind === 'klein' ? 2.0 : pic.kind === 'H' && chartKind === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radiusNow : 1.0);
     let px = 0;
     if (pic.kind === 'E' && chartKind === 'ring') {
       const Ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
@@ -1136,7 +1148,7 @@ export function createFluidLoop(deps) {
       const r1 = rMid * Math.exp(((fluidDomain && fluidDomain.stripHalf) || 1.5) / rk);
       px = ((before.travel || 0) / rk) * r1 * open;
     } else {
-      px = (before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : radiusNow) + camPx) * open;
+      px = (before.travel * chartScale * (pic.kind === 'E' ? (disc && Number.isFinite(disc.scaleE) ? disc.scaleE : 1) : effRadiusNow) + camPx) * open;
     }
     lastFramePx = open > 0 ? px / open : 0;
     const fastShut = !!flag('fluid.fastShutter');
@@ -1184,6 +1196,7 @@ export function createFluidLoop(deps) {
       riemannView: deps.getRiemannView ? deps.getRiemannView() : null,
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
+      deep: m.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null,
       ...(extra || {}),
     };
   }

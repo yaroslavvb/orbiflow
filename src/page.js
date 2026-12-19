@@ -21,6 +21,10 @@ import { parseHexRgb } from './gl-math.js';
 import { createDisc } from './disc.js';
 import { createFluidLoop } from './fluid-loop.js';
 import { CHARTS, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
+import {
+  DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom,
+  enterDeepFromChart, exitDeepToChart, stepDeepZoom, maybePushCheckpoint,
+} from './hyp-deep-zoom.js';
 import { toBandView, standOnBand, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs, nearerWayUp, layPart } from './band-line.js';
 import { SPHERE_CHARTS, sphereSubtype, normSphereChart, sphereChartOf } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
@@ -183,10 +187,10 @@ const clocksCam = { M: [1, 0, 0, 0, 1, 0, 0, 0, 1], serial: 0 };
 const clocksCamAnew = () => { clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCam.serial++; };
 let playRide = null, trip = 0, moves = 0;
 let movedAt = 0;
-const PAT_ZOOM_MIN = 0.35, PAT_ZOOM_MAX = 8.0, PAT_ZOOM_MAX_H = 32.0;
+const PAT_ZOOM_MIN = 0.35, PAT_ZOOM_MAX = 8.0, PAT_ZOOM_MAX_H = Infinity;
 const patZoomMax = (kind = (m ? m.kind : 'H')) => (kind === 'H' ? PAT_ZOOM_MAX_H : (kind === 'E' && typeof activeEuclidChart === 'function' && activeEuclidChart() === 'ring' ? 3.2 : PAT_ZOOM_MAX));
 const clampPatZoom = (z, kind) => (Number.isFinite(z) && z > 0 ? Math.max(PAT_ZOOM_MIN, Math.min(patZoomMax(kind), z)) : 1);
-let patZoom = 1, zKeyHeld = false;
+let patZoom = 1, patLogZoom = 0, zKeyHeld = false;
 const paintingTorus = () => print.torusMode === 'paint';
 const patternNeeded = () => shown2() || paintingTorus() || print.torusMode === 'tiled';
 const renderChart = () => paintingTorus() ? (m.kind === 'H' ? 'disc' : 'plane') : activeChart();
@@ -450,9 +454,9 @@ disc = createDisc($('c2'), {
   },
   onMotion: () => request(),
   onReset: () => wayHome(),
-  onZoom: (factor, x, y, fromTwin = false, source) => {
+  onZoom: (factor, x, y, fromTwin = false, source, dLogZ = NaN) => {
     glide = null; unslide();
-    const res = zoomPattern(factor, x, y);
+    const res = zoomPattern(factor, x, y, dLogZ);
     const sl = pageFidelity.getSkipLog();
     if (sl) {
       if (typeof sl.recordZoom === 'function') {
@@ -829,6 +833,15 @@ function setChart(kind, quiet = false) {
     if (disc.setRiemannView) disc.setRiemannView(riemannView);
     syncLockY();
   } else {
+    const deepWas = disc.deep ? disc.deep() : null;
+    if (changed && deepWas) {
+      const boxS = disc.rect();
+      const ex = exitDeepToChart({ ...deepWas, logZ: Math.min(deepWas.logZ, Math.log(16)) }, boxS.width, boxS.height, disc.RpxBase(), disc.SBase());
+      disc.setDeep(null);
+      if (m && m.kind === 'H') { applyDeepShift(ex.T_exit); forgetCam(m); }
+      patLogZoom = ex.logZ; patZoom = safeLinearZoom(patLogZoom);
+      if (disc.setZoom) disc.setZoom(patZoom);
+    }
     if (changed && chartKind === 'band') leaveBand(kind);
     chartKind = kind;
     if (patZoom < patZoomMin()) { setZoom(patZoomMin(), true); pageFidelity.resetFidelityZoom(patZoom); }
@@ -1359,6 +1372,28 @@ function movePattern(from, to, batch = false, anew = false, sample = null, ancho
   }
   const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]);
   if (!(a[2] >= 1) || !(b[2] >= 1) || !Number.isFinite(a[2] + b[2])) return false;
+  const deepNow = disc.deep ? disc.deep() : null;
+  if (deepNow && deepNow.mode !== 2) {
+    // In local deep UHP modes (1: disc/uhp, 3: klein, 4: band), drag via exact drift-free uhpBorelMotion.
+    const toLocalUhp = (p) => {
+      const den = p[1] > 0 ? (1 + p[0] * p[0]) / Math.max(1e-12, p[2] + p[1]) : Math.max(1e-12, p[2] - p[1]);
+      return [p[0] / den, 1 / den];
+    };
+    const step = uhpBorelMotion(0, toLocalUhp(a), toLocalUhp(b));
+    if (step) {
+      deepNow.checkpoints = null;
+      return moveStep({ ...step, allowExcursion: true }, 0, batch, true, sample);
+    }
+    return false;
+  }
+  if (deepNow && deepNow.mode === 2) {
+    deepNow.checkpoints = null;
+    if (anew) home = a.slice();
+    const step = straightStep(home, a, b);
+    const moved = moveStep({ ...step, allowExcursion: true }, 0, batch, true, sample);
+    if (anew) home = ORIGIN.slice();
+    return moved;
+  }
   const aboutSide = anchor ? null : aimedDisc(!(to[1] - from[1] > Math.abs(to[0] - from[0])));
   if (aboutSide !== null) {
     if (sample) sample.excluded = true; // A rail or aimed slide can deliberately change the endpoint.
@@ -1471,12 +1506,38 @@ function standing() {
   return m.st.view.every(Number.isFinite) && placed(m);
 }
 
-function zoomPattern(factor, x = NaN, y = NaN) {
+function applyDeepShift(S_picToOld) {
+  if (!m || m.kind !== 'H' || !S_picToOld || !S_picToOld.every(Number.isFinite)) return;
+  const S = inv(S_picToOld);
+  shift(m, S);
+  gone = tidy(mul(S, gone));
+  if (!(Math.abs(gone[8]) < 1e12)) gone = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  clocksCam.M = mul(S, clocksCam.M);
+  if (playRide) playRide(S);
+  if (pv && pv.a) { pv.a = apply(S, pv.a); pv.b = apply(S, pv.b); if (pv.line) pv.line = apply(S, pv.line); }
+  if (glide) { glide.p = apply(S, glide.p); if (glide.lay) glide.lay = apply(S, glide.lay); }
+  disc.carry(S);
+  settleAll();
+  forgetCam(m);
+  moves++;
+}
+
+function restoreDeepCheckpoint(cp) {
+  if (!cp || !m || m.kind !== 'H') return;
+  m.st.view = cp.view.slice();
+  m.st.root = cp.root;
+  if (cp.colorPerm && m.st.colorSym) m.st.colorPerm = cp.colorPerm.slice();
+  refreshView(m);
+  forgetCam(m);
+  moves++;
+}
+
+function zoomPattern(factor, x = NaN, y = NaN, dLogZArg = NaN) {
   if (!Number.isFinite(factor) || !(factor > 0)) return false;
   // The catalog's closed UHP line can travel indefinitely in either direction
   // with the rim at the foot. A sideways pan leaves that line (moveStep).
   // Free views and explicit optical zooms keep the pointer as their pivot.
-  if (zoomAxis && patZoom === 1 && !playCtrl.getPlay()) {
+  if (zoomAxis && patZoom === 1 && !(disc.deep && disc.deep()) && !playCtrl.getPlay()) {
     if (Math.abs(factor - 1) < 1e-9) return false;
     if (!inTick) pageLoop.beforePan();
     const moved = movePattern([0, 1], [0, factor], false, true, null, true);
@@ -1484,6 +1545,99 @@ function zoomPattern(factor, x = NaN, y = NaN) {
     return moved;
   }
   const isPlaying = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');
+  const dLogZIn = Number.isFinite(dLogZArg) ? dLogZArg : Math.log(factor);
+  if (m && m.kind === 'H' && (dLogZIn > 0 || dLogZIn < 0)) {
+    const deepCur = disc.deep ? disc.deep() : null;
+    const minLogZ = Math.log(patZoomMin());
+    const targetLogZ = Math.max(minLogZ, patLogZoom + dLogZIn);
+    if (deepCur || targetLogZ > DEEP_ENTER_LOG_Z) {
+      if (Math.abs(targetLogZ - patLogZoom) < 1e-11) return false;
+      if (!inTick) pageLoop.beforePan();
+      const boxD = disc.rect();
+      const Wd = boxD.width, Hd = boxD.height;
+      const RpxBaseD = disc.RpxBase(), SBaseD = disc.SBase();
+      const ax = !isPlaying && Number.isFinite(x) ? x : 0.5 * Wd;
+      const ay = !isPlaying && Number.isFinite(y) ? y : 0.5 * Hd;
+      let d = deepCur;
+      let stepUsed = targetLogZ - patLogZoom;
+      if (!d) {
+        // Enter deep mode at the current view first, saving exact reversible entry checkpoint.
+        const G0 = disc.hypGeom();
+        const ent = enterDeepFromChart(G0, Wd, Hd, patLogZoom);
+        d = ent.deep;
+        d.checkpoints = [{
+          logZ: patLogZoom, nx: d.nx, ny: d.ny, h0Px: d.h0Px, kap: d.kap, mode: d.mode,
+          vRefPx: d.vRefPx, logScalePx: d.logScalePx, scalePx: d.scalePx,
+          view: m.st.view.slice(), root: m.st.root,
+          colorPerm: m.st.colorPerm ? m.st.colorPerm.slice() : null,
+          exitChart: { viewOffset: disc.viewOffset().slice(), patZoom, patLogZoom },
+        }];
+        applyDeepShift(ent.T_enter);
+        disc.setDeep(d);
+      }
+      if (targetLogZ <= DEEP_EXIT_LOG_Z) {
+        const entry = d.checkpoints && d.checkpoints[0] && d.checkpoints[0].exitChart ? d.checkpoints[0] : null;
+        if (entry) {
+          restoreDeepCheckpoint(entry);
+          disc.setDeep(null);
+          disc.setViewOffset(...entry.exitChart.viewOffset);
+          patLogZoom = entry.exitChart.patLogZoom;
+          patZoom = safeLinearZoom(patLogZoom);
+          if (disc.setZoom) disc.setZoom(patZoom);
+          if (targetLogZ < patLogZoom - 1e-6) {
+            return zoomPattern(Math.exp(targetLogZ - patLogZoom), x, y, targetLogZ - patLogZoom);
+          }
+        } else {
+          const ex = exitDeepToChart({ ...d, logZ: targetLogZ }, Wd, Hd, RpxBaseD, SBaseD);
+          applyDeepShift(ex.T_exit);
+          disc.setDeep(null);
+          disc.setViewOffset(ex.viewOffX, ex.viewOffY);
+          patLogZoom = ex.logZ;
+          patZoom = safeLinearZoom(patLogZoom);
+          if (disc.setZoom) disc.setZoom(patZoom);
+        }
+      } else {
+        // Restore saved checkpoint if zooming straight back down past one (zero drift on reversible zooms).
+        const cpLast = d.checkpoints && d.checkpoints.length > 1 ? d.checkpoints[d.checkpoints.length - 1] : null;
+        if (stepUsed < 0 && cpLast && targetLogZ <= cpLast.logZ) {
+          d.checkpoints.pop();
+          const st = stepDeepZoom(cpLast, Wd, Hd, targetLogZ - cpLast.logZ, ax, ay, RpxBaseD, SBaseD);
+          st.deep.checkpoints = d.checkpoints;
+          restoreDeepCheckpoint(cpLast);
+          applyDeepShift(st.S_picToOld);
+          d = st.deep;
+        } else {
+          // Chunk large zoom jumps so every incremental S_picToOld stays O(1) and settles safely.
+          let rem = stepUsed;
+          const maxChunk = 1.0;
+          while (Math.abs(rem) > 1e-12) {
+            const chunk = Math.abs(rem) > maxChunk ? Math.sign(rem) * maxChunk : rem;
+            const st = stepDeepZoom(d, Wd, Hd, chunk, ax, ay, RpxBaseD, SBaseD);
+            st.deep.checkpoints = d.checkpoints;
+            applyDeepShift(st.S_picToOld);
+            d = st.deep;
+            if (chunk > 0) maybePushCheckpoint(d, m.st.view, m.st.root, m.st.colorPerm);
+            rem -= chunk;
+          }
+        }
+        disc.setDeep(d);
+        patLogZoom = d.logZ;
+        patZoom = safeLinearZoom(patLogZoom);
+      }
+      governor.suppressMotionAdaptation(1500);
+      sharpAnchor = null;
+      if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
+      if (pane && pane.setZoom) pane.setZoom(patZoom, { sync: false });
+      pageLoop.camAcc.addZoom(stepUsed, 0.5 * Wd - ax, 0.5 * Hd - ay);
+      if (!inTick) { if (paneBridge.on) panePush(false); touch(); }
+      scStale = true;
+      dirty2 = true;
+      if (fluid) fluid.markDirty();
+      movedAt = performance.now();
+      request();
+      return true;
+    }
+  }
   const ec = m && m.kind === 'E' ? activeEuclidChart() : null;
   const hasPointer = !isPlaying && Number.isFinite(x) && Number.isFinite(y) && m && m.kind !== 'B';
   // Pure Euclidean screen-space zoom (scales chart center (cx, cy) and radius Rpx around (x, y) with zero hyperbolic
@@ -1522,6 +1676,7 @@ function zoomPattern(factor, x = NaN, y = NaN) {
   // animation tick. Include its pivot correction even for a fixed midpoint.
   if (!inTick) pageLoop.beforePan();
   patZoom = nextZoom;
+  patLogZoom = Math.log(nextZoom);
   governor.suppressMotionAdaptation(1500);
   let zoomDx = 0, zoomDy = 0;
   if (screenZoom && disc.setZoomAbout) {
@@ -1573,8 +1728,18 @@ function zoomPattern(factor, x = NaN, y = NaN) {
 }
 
 function setZoom(z, quiet = false) {
-  patZoom = Math.max(patZoomMin(), clampPatZoom(z));
+  const nz = Math.max(patZoomMin(), clampPatZoom(z));
+  const deepWas = disc.deep ? disc.deep() : null;
+  if (m && m.kind === 'H' && (deepWas || nz > Math.exp(DEEP_ENTER_LOG_Z))) {
+    const dLog = Math.log(nz) - patLogZoom;
+    zoomPattern(nz / Math.max(1e-12, patZoom), NaN, NaN, dLog);
+    if (!quiet) address();
+    return patZoom;
+  }
+  patZoom = nz;
+  patLogZoom = Math.log(nz);
   governor.suppressMotionAdaptation(1500);
+  if (disc.setDeep) disc.setDeep(null);
   if (disc.setZoom) disc.setZoom(patZoom);
   if (pane && pane.setZoom) pane.setZoom(patZoom, { sync: false });
   if (paneBridge.on) panePush(false);
@@ -1606,6 +1771,8 @@ function centre(keepGo = null) {
   if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
   glide = null; if (keepGo) playCtrl.clearPlay(); else stopPlay(); unslide(); probedSlideId = null; tagsSeeded = false;
   patZoom = 1;
+  patLogZoom = 0;
+  if (disc.setDeep) disc.setDeep(null);
   if (disc.setViewOffset) disc.setViewOffset(0, 0);
   if (disc.setZoom) disc.setZoom(1);
   if (pane && pane.setZoom) pane.setZoom(1, { sync: false });
@@ -2144,7 +2311,12 @@ function fullAddress() {
     m, viewOf, fresh, L, chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn,
     print, marksOn: marksOn(), marksDefault: marksDefault(),
     jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), jetWells: fluid.wellOverride(), jetStyle: fluid.getJetStyle(), tc: tcAddressText(m), waveInks: fluid.getWaveInks(),
-    patZoom, viewOffset: disc.viewOffset(), riemannView, stageView: stage.view, eye0: EYE0, sv: surfaceViews.addressId(mainTab),
+    patZoom, viewOffset: disc.viewOffset(),
+    deepZoom: disc.deep ? disc.deep() : null,
+    deepView: m && m.kind === 'H' && m.st ? m.st.view : null,
+    deepPerm: m && m.kind === 'H' && m.st ? m.st.colorPerm : null,
+    deepBaseUnit: disc.RpxBase ? disc.RpxBase() : 400,
+    riemannView, stageView: stage.view, eye0: EYE0, sv: surfaceViews.addressId(mainTab),
     unpainted: print.torusMode === 'plane', sel, mainTab, defaultTabOf,
     decomposing, aboutToken: about ? about.token() : '', toyAsked, toy,
     guestKind: guestKinds.kind(),
@@ -2255,10 +2427,37 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   disc.setCellScale(cellScale);
   syncRingCopies();
   disc.setChart(activeChart(), uhpAngle);
+  if (disc.setDeep) disc.setDeep(null);
   disc.setViewOffset(...(look?.viewOffset ?? []));
   if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
-  patZoom = Math.max(patZoomMin(), look ? look.zoom : 1);
-  if (disc.setZoom) disc.setZoom(patZoom);
+  if (m.kind === 'H' && look && look.deep) {
+    const ld = look.deep;
+    const baseUnit = disc.RpxBase();
+    const chartId = chartKind === 'uhp' ? 1 : chartKind === 'klein' ? 2 : chartKind === 'band' ? 4 : 0;
+    const mode = ld.ls !== null ? 2 : (chartId === 2 ? 3 : chartId === 4 ? 4 : 1);
+    const nx = Math.sin(ld.da), ny = Math.cos(ld.da);
+    const h0Px = ld.dr * baseUnit;
+    const kap = chartId === 1 ? 0 : Math.exp(-ld.logZ) / Math.max(1, (chartId === 4 ? disc.SBase() : baseUnit));
+    const logScalePx = ld.ls !== null ? (ld.ls + Math.log(baseUnit)) : Math.log(Math.max(1, h0Px));
+    const dOpen = {
+      mode, chartId, nx, ny, h0Px, kap, vRefPx: baseUnit,
+      logZ: ld.logZ, logScalePx, scalePx: Math.exp(Math.min(690, logScalePx)),
+    };
+    if (ld.dm && m.st) { m.st.view = ld.dm.slice(); if (ld.dp && m.st.colorSym) m.st.colorPerm = ld.dp.slice(); refreshView(m); }
+    disc.setDeep(dOpen);
+    patLogZoom = ld.logZ;
+    patZoom = safeLinearZoom(patLogZoom);
+  } else {
+    patZoom = Math.max(patZoomMin(), look ? look.zoom : 1);
+    patLogZoom = Math.log(patZoom);
+    if (disc.setZoom) disc.setZoom(patZoom);
+    if (m.kind === 'H' && patLogZoom > DEEP_ENTER_LOG_Z) {
+      const boxE = disc.rect();
+      const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, patLogZoom);
+      applyDeepShift(ent.T_enter);
+      disc.setDeep(ent.deep);
+    }
+  }
   if (pane && pane.setZoom) pane.setZoom(patZoom, { sync: false });
   if (isRosette(m)) fenceFlat();
   syncChartUI();

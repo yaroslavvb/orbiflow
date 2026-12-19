@@ -1152,7 +1152,10 @@ export function attachPatternGestures(
     if (D.kind === 'H') {
       const G = geom();
       wayGoes(dx, dy, when);
-      if (D.chart === 'uhp' || D.chart === 'band') {
+      if (G.deep) {
+        const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : G.deep.mode === 3 ? Math.sqrt(Math.max(1, G.deep.vRefPx)) : Math.max(1, G.deep.vRefPx);
+        vx = -dx / s; vy = dy / s;
+      } else if (D.chart === 'uhp' || D.chart === 'band') {
         vx = -dx / G.S; vy = dy / G.S;
       } else if (D.chart === 'klein') {
         vx = -dx / G.Rpx; vy = dy / G.Rpx;
@@ -1676,7 +1679,8 @@ export function attachPatternGestures(
       }
       if (run.z) {
         const zoom = travel(Math.abs(run.z) * run.zreach, dt, ZOOM_RUN_TAU, 'zoomTail');
-        const took = onZoom(Math.exp(run.z * zoom.far), run.zx, run.zy, !!run.fromTwin);
+        const dLogZRun = run.z * zoom.far;
+        const took = onZoom(Math.exp(Math.max(-2, Math.min(2, dLogZRun))), run.zx, run.zy, !!run.fromTwin, undefined, dLogZRun);
         run.z = took === false ? 0 : run.z * zoom.k;
       }
       if (!run.w && !run.z) { run = null; onPanEnd(); return false; }
@@ -1806,7 +1810,7 @@ export function attachPatternGestures(
       onPan(bandAt(px0, py0), bandAt(px0 + dx, py0 + dy), true, true);
     } else if (D.kind !== 'B' && (dx || dy)) { wayEnds(); slideBy(dx, dy); }
     const py = D.lockY ? getCy() : pmy;
-    if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(dLogZ), pmx, py, true) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
+    if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(Math.max(-2, Math.min(2, dLogZ))), pmx, py, true, undefined, dLogZ) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
     if (D.kind !== 'B' && !D.lockY && turn) {
       const at = D.toPoint(pmx, py);
       if (at) onTurn(at.p, turn);
@@ -2008,7 +2012,7 @@ export function attachPatternGestures(
     if (step) {
       const ax = zAnchor ? zAnchor[0] : getCx();
       const ay = D.lockY ? getCy() : (zAnchor ? zAnchor[1] : getCy());
-      const took = onZoom(Math.exp(step), ax, ay, false, zoomSource) !== false;
+      const took = onZoom(Math.exp(Math.max(-2, Math.min(2, step))), ax, ay, false, zoomSource, step) !== false;
       if (took) {
         zoomWall = 0;
       } else {

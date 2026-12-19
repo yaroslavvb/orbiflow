@@ -3,6 +3,7 @@
 // Lie-group shutter composite (the even average along the step), and render telemetry.
 
 import { unproject as unprojectHyp, BAND_ID } from './chart.js';
+import { bindDeepUniforms } from './hyp-deep-zoom.js';
 import { sphereChartGeom } from './sphere-chart.js';
 import { defaultRiemannView, unprojectEuclid, projectEuclidInto, euclidScaleAt } from './euclid-chart.js';
 import { defineFlag, flag } from './flags.js';
@@ -77,7 +78,8 @@ function bindTapLight(ctx, u, taps, soft) {
   if (u.uShaped != null) gl.uniform1f(u.uShaped, soft > 0 ? 1.0 : 0.0);
   if (soft > 0 && u.uTapW != null) gl.uniform1fv(u.uTapW, exposureWeights(taps, soft, taps, ctx.flowLightBuf));
 }
-const _staticUvCand = new Float64Array(22);
+const _staticUvCand = new Float64Array(29);
+const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
 const CUSP_DYE_UNIFORMS = ['uCuspDye0', 'uCuspDye1', 'uCuspDye2', 'uCuspDye3'];
 
 // Pre-allocated scratch containers reused across render() frames (zero hot-path allocations).
@@ -1083,12 +1085,13 @@ function isChildActiveNow(prevActive, raw) {
 function bindHypScreenUniforms(ctx, frame, u, meshMode, meshR, meshYMax, outW, outH, dprScale) {
   const { W, H, cx, cy, Rpx, curDpr, G } = frame;
   const gl = ctx.gl;
-  setMeshUniforms(gl, u, cx, cy, W, H, meshMode, meshR, meshYMax);
+  setMeshUniforms(gl, u, cx, cy, W, H, G.deep ? 0 : meshMode, meshR, meshYMax);
   gl.uniform1i(u.uChart, G.chartId);
   gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
-  gl.uniform1f(u.uRpx, Rpx);
+  gl.uniform1f(u.uRpx, G.deep ? 1 : Rpx);
   gl.uniform1f(u.uDpr, curDpr * dprScale);
   gl.uniform2f(u.uInvPxScale, W / outW, H / outH);
+  bindDeepUniforms(gl, u, G);
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
 }
@@ -2395,7 +2398,7 @@ function syncHyperbolicChild(ctx, frame, M, lowTierH) {
 // translates x by 1, including both mirrors of an ideal corner. A Time
 // + Color cover has its own (often longer) periods in kernelCusps.
 export function uhpPeriodPx(domain, M, G, before = null) {
-  if (G.chartId !== 1 || domain.colorSym) return 0;
+  if (G.deep || G.chartId !== 1 || domain.colorSym) return 0;
   const ends = domain.tc ? domain.ends : domain.allCusps;
   if (!ends?.length) return 0;
   const { sinA, cosA, S, W } = G;
@@ -2432,10 +2435,17 @@ function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, meshR, mes
   const cand = _staticUvCand;
   cand[0] = domainSeq; cand[1] = wPx; cand[2] = hPx; cand[3] = W; cand[4] = H;
   cand[5] = G.chartId; cand[6] = G.y0; cand[7] = G.S; cand[8] = G.cosA; cand[9] = G.sinA;
-  cand[10] = cx; cand[11] = cy; cand[12] = Rpx;
+  cand[10] = cx; cand[11] = cy; cand[12] = G.deep ? 0 : Rpx;
   for (let i = 0; i < 9; i++) cand[13 + i] = M[i];
+  if (G.deep) {
+    cand[22] = G.deep.mode; cand[23] = G.deep.nx; cand[24] = G.deep.ny;
+    cand[25] = G.deep.h0Px; cand[26] = G.deep.kap; cand[27] = G.deep.vRefPx;
+    cand[28] = G.deep.mode === 2 ? G.deep.scalePx : 0;
+  } else {
+    cand[22] = 0; cand[23] = 0; cand[24] = 0; cand[25] = 0; cand[26] = 0; cand[27] = 0; cand[28] = 0;
+  }
   let sameKey = !shut;
-  for (let i = 0; sameKey && i < 22; i++) sameKey = staticUvKey[i] === cand[i];
+  for (let i = 0; sameKey && i < 29; i++) sameKey = staticUvKey[i] === cand[i];
   if (sameKey) {
     uvCache.streak++;
   } else {
@@ -2547,7 +2557,13 @@ function drawDisplayHPass(
   gl.uniform1f(u.uOpen, shutOpen);
   gl.uniform1f(u.uTurn, turnVal);
   if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && frame.G.chartId !== 1 && frame.G.chartId !== BAND_ID ? frame.before?.zoomLogDelta || 0 : 0);
-  if (u.uZoomOffset != null && nTaps > 1) gl.uniform2f(u.uZoomOffset, frame.before?.zoomOffsetX || 0, frame.before?.zoomOffsetY || 0);
+  if (u.uZoomOffset != null && nTaps > 1) {
+    if (frame.G.deep) {
+      gl.uniform2f(u.uZoomOffset, frame.W * 0.5 - (frame.before?.zoomOffsetX || 0), frame.H * 0.5 - (frame.before?.zoomOffsetY || 0));
+    } else {
+      gl.uniform2f(u.uZoomOffset, frame.before?.zoomOffsetX || 0, frame.before?.zoomOffsetY || 0);
+    }
+  }
   if (prevM) gl.uniformMatrix3fv(u.uPicToDomPrev, false, toColMajor3(prevM, ctx.mat3Scratch));
   gl.uniform1i(u.uWallCount, wallCount);
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
@@ -2587,8 +2603,10 @@ function previousFlowTravel(ctx, frame, X, radial) {
       || p.chart !== frame.G.chartId || p.angle !== frame.uhpAngle) return 0;
   // Equal changes of radius about different points can move the
   // same pixel in opposite directions. End the trail at a pivot change.
-  if (radial && (Math.abs(frame.cx - (frame.before.zoomOffsetX || 0) - p.pivotX) > 0.25
-      || Math.abs(frame.cy - (frame.before.zoomOffsetY || 0) - p.pivotY) > 0.25)) return 0;
+  const pivotBaseX = frame.G.deep ? frame.W * 0.5 : frame.cx;
+  const pivotBaseY = frame.G.deep ? frame.H * 0.5 : frame.cy;
+  if (radial && (Math.abs(pivotBaseX - (frame.before.zoomOffsetX || 0) - p.pivotX) > 0.25
+      || Math.abs(pivotBaseY - (frame.before.zoomOffsetY || 0) - p.pivotY) > 0.25)) return 0;
   const dot = flowDot(X, radial, p.X, p.radial);
   if (!(dot > 0)) return 0;
   const scale = Math.sqrt(flowDot(X, radial, X, radial) * flowDot(p.X, p.radial, p.X, p.radial));
@@ -2623,7 +2641,16 @@ function renderHyperbolicShutterComposite(
   const { tabletUhpFlow, shortPasses } = plan.flowShortPasses(frame.devNow, sShort, flowShortPassesOut);
   let flowX = null;
   let flowTravelPx = 0;
-  if (shut && useFastShutter && before && before.M && M) {
+  if (shut && useFastShutter && G.deep && radial) {
+    flowX = ZERO_FLOW_X;
+    const pvX = W * 0.5 - (before.zoomOffsetX || 0);
+    const pvY = H * 0.5 - (before.zoomOffsetY || 0);
+    const maxR = Math.max(
+      Math.hypot(pvX, pvY), Math.hypot(W - pvX, pvY),
+      Math.hypot(pvX, H - pvY), Math.hypot(W - pvX, H - pvY)
+    );
+    flowTravelPx = maxR * Math.abs(radial) * stepOpen;
+  } else if (!G.deep && shut && useFastShutter && before && before.M && M) {
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
     flowX = genLog(so21StepToPSU(Sstep), 1.0);
     flowTravelPx = hypFlowTravelPx(G, W, H, flowX, stepOpen, Rpx);
@@ -2697,13 +2724,20 @@ function renderHyperbolicShutterComposite(
     // The disc and Klein flows stay inside the disc. Clamping a tap to the
     // viewport also stays inside when the centre is on screen. Leave room
     // for the final AA edge and two bilinear reads at the active resolution.
-    const boundDisc = !isUhpF && cx >= 0 && cx <= W && cy >= 0 && cy <= H
+    const boundDisc = !G.deep && !isUhpF && cx >= 0 && cx <= W && cy >= 0 && cy <= H
       && Rpx < Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
     const guard = 4 * Math.max(W / shutW, H / shutH, 1 / curDpr);
     setMeshUniforms(gl, fu, cx, cy, W, H, boundDisc ? meshMode : 0, (Rpx + guard) / COS_PI_12, H);
     gl.uniform1i(fu.uChart, G.chartId);
-    gl.uniform4f(fu.uRect, cx, H - cy, Rpx, radial);
-    if (radial) gl.uniform2f(fu.uZoomOffset, (before.zoomOffsetX || 0) / Rpx, -(before.zoomOffsetY || 0) / Rpx);
+    bindDeepUniforms(gl, fu, G);
+    gl.uniform4f(fu.uRect, cx, H - cy, G.deep ? 1 : Rpx, radial);
+    if (radial) {
+      if (G.deep) {
+        gl.uniform2f(fu.uZoomOffset, W * 0.5 - (before.zoomOffsetX || 0), H * 0.5 + (before.zoomOffsetY || 0));
+      } else {
+        gl.uniform2f(fu.uZoomOffset, (before.zoomOffsetX || 0) / Rpx, -(before.zoomOffsetY || 0) / Rpx);
+      }
+    }
     gl.uniform4f(fu.uUhp, H - G.y0, G.S, G.cosA, G.sinA);
     gl.uniform2f(fu.uCssSize, W, H);
     if (fu.uSrcScale != null) gl.uniform2f(fu.uSrcScale, shutW / baseW, shutH / baseH);
@@ -2773,8 +2807,8 @@ function renderHyperbolicShutterComposite(
     history.angle = frame.uhpAngle;
     history.X = flowX;
     history.radial = radial;
-    history.pivotX = cx - (before.zoomOffsetX || 0);
-    history.pivotY = cy - (before.zoomOffsetY || 0);
+    history.pivotX = (G.deep ? W * 0.5 : cx) - (before.zoomOffsetX || 0);
+    history.pivotY = (G.deep ? H * 0.5 : cy) - (before.zoomOffsetY || 0);
     if (ctx.perfHooks && typeof ctx.perfHooks.addCount === 'function') ctx.perfHooks.addCount('fboPasses', passes);
   } else {
     ctx.lastFlowTaps = shut ? {
@@ -2812,10 +2846,10 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const { hypPlan, parentGridH, hypChildOn } = syncHyperbolicChild(ctx, frame, M, lowTierH);
 
   const isUhp = G.chartId === 1 || G.chartId === BAND_ID;   // (a picture that is a rectangle of the plane, and no round)
-  const meshMode = isUhp ? 2 : 1;
-  const meshR = isUhp ? 0 : (Rpx + 3.0 / curDpr) / COS_PI_12;
-  const meshYMax = isUhp ? Math.max(0, Math.min(H, G.y0 + 3.0 / curDpr)) : H;
-  const drawVerts = isUhp ? 6 : 30;
+  const meshMode = G.deep ? 0 : (isUhp ? 2 : 1);
+  const meshR = (G.deep || isUhp) ? 0 : (Rpx + 3.0 / curDpr) / COS_PI_12;
+  const meshYMax = G.deep ? H : (isUhp ? Math.max(0, Math.min(H, G.y0 + 3.0 / curDpr)) : H);
+  const drawVerts = G.deep ? 3 : (isUhp ? 6 : 30);
 
   const { showCusps, needCuspUv, canCacheUv } = maybeBakeStaticDisplayUv(
     ctx, frame, M, wallCount, meshMode, meshR, meshYMax, drawVerts, isUhp, hasCusps,
@@ -2846,7 +2880,8 @@ export function renderHyperbolicBranch(ctx, frame, out) {
         chartId: G.chartId,
         uhp: [G.y0, G.S, G.cosA, G.sinA],
         center: [cx, cy],
-        rpx: Rpx,
+        rpx: G.deep ? 1 : Rpx,
+        deep: G.deep || null,
         size: [W, H],
         picToDom: M,
         uhpPeriod: frame.uhpPeriod || 0,

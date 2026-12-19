@@ -531,11 +531,12 @@ export function createPageLoop(deps) {
       || (m.kind === 'S' && !isSphereDiscChart(chartNow));
     const cx = typeof disc.cx === 'function' ? disc.cx() : box.width * 0.5;
     const cy = typeof disc.cy === 'function' ? disc.cy() : box.height * 0.5;
-    let zoomKey = patZoom.toFixed(4);
+    const deepNow = typeof disc.deep === 'function' ? disc.deep() : null;
+    let zoomKey = deepNow ? `d${deepNow.mode}_${deepNow.logZ.toFixed(4)}_${deepNow.h0Px.toFixed(1)}_${deepNow.nx.toFixed(4)}_${deepNow.ny.toFixed(4)}` : patZoom.toFixed(4);
     let posKey = '';
     if (noRim) {
       zoomKey = 'norim';
-    } else if ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein')) || (m.kind === 'S' && isSphereDiscChart(chartNow))) {
+    } else if (!deepNow && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein')) || (m.kind === 'S' && isSphereDiscChart(chartNow)))) {
       const rpx = typeof disc.Rpx === 'function' ? disc.Rpx() : 0;
       const cornerR = Math.hypot(Math.max(cx, box.width - cx), Math.max(cy, box.height - cy)) + 2;
       if (rpx > cornerR) zoomKey = 'offscreen';
@@ -885,7 +886,10 @@ export function createPageLoop(deps) {
     const reprojectPlan = ask(planReproject(view, phase, painter, { anchor: sharpAnchor, anchorKey, geo: m.geo, moves, builtCollars, jsEma: lodGov.jsEma }), {
       fading,
       canReproject,
-      travelPx: () => psuMaxTravel(motion.X, motion.open) * disc.Rpx(),
+      travelPx: () => {
+        const d = typeof disc.deep === 'function' ? disc.deep() : null;
+        return psuMaxTravel(motion.X, motion.open) * (d ? (d.mode === 2 ? d.scalePx : d.vRefPx) : disc.Rpx());
+      },
       mobile: () => pageFidelity.isMobileFidelityDevice(),
     });
     if (reprojectPlan.reproject) {

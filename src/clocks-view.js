@@ -26,6 +26,7 @@ import { tcGroup, tcLocate, tcViewInto } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
 import { tcInk } from './jets.js';
 import { projectInto } from './chart.js';
+import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
 import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
 import { projectEuclidInto, EUCLID_RING_COPIES } from './euclid-chart.js';
@@ -119,6 +120,18 @@ export function carrier(disc, kind) {
       return G.chartId === 2 ? far * Math.sqrt(Math.max(1, P[6] * x[0] + P[7] * x[1] + P[8] * x[2])) : far;
     };
     let put;
+    if (G.deep) {
+      const pTmp = [0, 0, 1];
+      put = (P, x, out) => {
+        const x0 = x[0], x1 = x[1], x2 = x[2];
+        const px = P[0] * x0 + P[1] * x1 + P[2] * x2, py = P[3] * x0 + P[4] * x1 + P[5] * x2;
+        pTmp[0] = px; pTmp[1] = py; pTmp[2] = Math.sqrt(1 + px * px + py * py);
+        deepProjectInto(G.deep, G.W, G.H, pTmp, out);
+        out[3] = 1;
+        return Number.isFinite(out[0]) && Number.isFinite(out[1]) && Math.abs(out[0]) < 1e7 && Math.abs(out[1]) < 1e7 ? 1 : 0;
+      };
+      return { ...base, uhp: false, rim: null, reach, put };
+    }
     if (G.chartId === 1) {
       const { cosA, sinA, S, cx, y0 } = G;
       put = Math.abs(sinA) < 1e-12 && cosA > 0
@@ -665,13 +678,15 @@ export function createClocksView(deps) {
     // These camera moves change the projection without changing the model's matrix.
     const projection = kind === 'H' && disc.chart === 'uhp' ? disc.uhpAngle
       : kind === 'E' && disc.euclidChart === 'riemann' ? disc.riemannView : '';
-    const chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection;
-    const zoom = disc.zoom || 1, ox = peirce ? peirce.ox : 0, oy = peirce ? peirce.oy : 0;
+    const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
+    const deepKey = deepNow ? `|d${deepNow.mode}_${deepNow.logZ.toFixed(4)}_${deepNow.h0Px.toFixed(1)}_${deepNow.nx.toFixed(4)}_${deepNow.ny.toFixed(4)}` : '';
+    const chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + deepKey;
+    const zoom = deepNow ? deepNow.logZ : (disc.zoom || 1), ox = peirce ? peirce.ox : 0, oy = peirce ? peirce.oy : 0;
     const w3 = w3Scratch, PM = pmScratch, T = F.toPicM;
     // (a copy's matrix in the picture: the picture's matrix times the copy's, with nothing made on the way)
     const inPic = (M) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) PM[3 * i + j] = T[3 * i] * M[j] + T[3 * i + 1] * M[3 + j] + T[3 * i + 2] * M[6 + j]; return PM; };
     const travelBefore = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null, popsBefore = pops;
-    const isHypDisc = kind === 'H' && disc.chart === 'disc';
+    const isHypDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     if (!sameViewPose(copiesPose, W, H, zoom, chartKey, T, ox, oy)) {
       const pv = typeof disc.paintView === 'function' ? disc.paintView() : null;
       const midX = pv ? pv.cx : W / 2, midY = pv ? pv.cy : H / 2, rpx = pv ? pv.Rpx : 0;

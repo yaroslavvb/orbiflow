@@ -186,13 +186,15 @@ export function exposureGhost({ stepPx = 0, steps = 1, ppd = 45, hz = 60, spanPx
   let rest = ghostMemo.get(key);
   if (rest === undefined) {
     // over the waves from GHOST_FROM of a cycle a frame up to half a cycle a CSS px, where the drawing has little left
-    const d = 1 / 16, top = Math.min(0.5, 60 / ppd) * s;
+    // Cap integration span so pathological huge steps (e.g., deep zoom or unguarded callers) never stall the main thread.
+    const sInt = Math.min(s, 4096);
+    const d = 1 / 16, top = Math.min(0.5, 60 / ppd) * sInt;
     let sum = 0;
     for (let phi = GHOST_FROM + 0.5 * d; phi < top; phi += d) {
-      const u = phi / s, g = exposureGain(phi, steps, 0, box), g2 = g * g, r = apart ? exposureGain(phi, steps, apart, box) : 0;
+      const u = phi / sInt, g = exposureGain(phi, steps, 0, box), g2 = g * g, r = apart ? exposureGain(phi, steps, apart, box) : 0;
       sum += edgePower(u) * (g2 + COMB_SEEN * Math.max(0, r * r - g2)) * seenWeight(u * ppd, phi - Math.round(phi), hz);
     }
-    rest = Math.sqrt(EDGE_LIGHT * sum * d / s);
+    rest = Math.sqrt(EDGE_LIGHT * sum * d / sInt);
     if (ghostMemo.size > 2048) ghostMemo.clear();
     ghostMemo.set(key, rest);
   }
