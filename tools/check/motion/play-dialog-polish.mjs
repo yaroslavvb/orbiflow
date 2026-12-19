@@ -102,16 +102,20 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
       window.orbiflow.goOn(true);
     });
     await waitFrames(P, 4);
-    const snaps = {};
+    const snaps = {}, views = {};
     for (const id of ['orbit.3', 'orbit.2.0', 'orbit.2.1', 'mirror.0', 'mirror.1', 'mirror.2', 'mirror.3', 'slide']) {
       await P.locator(`#path-ways button[data-way="${id}"]`).click();
       await waitFrames(P, 4);
       snaps[id] = await P.evaluate(() => window.orbiflow.play());
+      views[id] = await P.evaluate(() => (window.orbiflow.state().address.match(/(?:^|&)v=([^&]*)/) || ['', ''])[1].split('_').slice(1, 3).map((x) => (+x).toFixed(2)).join('_'));
     }
     const distP = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // (Since Fri 18 Dec 2026 a way chosen here brings its point to the picture's middle, n-1218-092432: the three orbits
+    // differ by the view each one left, and each turns about the middle.)
+    const mid = [0, 0, 1];
     const orbitDistinct = snaps['orbit.3']?.orbit && snaps['orbit.2.0']?.orbit && snaps['orbit.2.1']?.orbit
-      && distP(snaps['orbit.3'].p, snaps['orbit.2.0'].p) > 0.05
-      && distP(snaps['orbit.2.0'].p, snaps['orbit.2.1'].p) > 0.05;
+      && ['orbit.3', 'orbit.2.0', 'orbit.2.1'].every((id) => distP(snaps[id].p, mid) < 0.05)
+      && new Set(['orbit.3', 'orbit.2.0', 'orbit.2.1'].map((id) => views[id])).size === 3;
     const degDiff = (a, b) => {
       let d = Math.abs(a - b) % 360;
       if (d > 180) d = 360 - d;
@@ -171,8 +175,8 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
       path: window.orbiflow.path.get(),
     }));
     ok(
-      p0.pressed === 'true' && p0.val === '-0.5' && p0.out === '×0.5' && p0.path.rate === 0.5 && p1.pressed === 'true' && p1.path.rate === 0.5
-      && p2.pressed === 'true' && p2.out === '×⅓' && p2.path.rate === 0.33,
+      p0.pressed === 'true' && p0.val === '-0.5' && p0.out === '½' && p0.path.rate === 0.5 && p1.pressed === 'true' && p1.path.rate === 0.5
+      && p2.pressed === 'true' && p2.out === '⅓' && p2.path.rate === 0.33,
       `n-1216-103428 / n-1216-135102 (${theme}): ×⅓ and ×½ pace detents align and click cleanly`,
       JSON.stringify({ p0, p1, p2 }),
     );

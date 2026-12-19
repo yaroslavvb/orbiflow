@@ -155,6 +155,27 @@ test('n-1216-160750 / n-1216-161057 / n-1217-115134: Reload\'s list is the gener
     assert.equal(lit.at(-1), null, 'the light is put out when the list closes');
     assert.equal(ctl.state().hovered, null);
 
+    // n-1218-093718: the place Reload goes to is lit in the list, and no other; with none kept, none is lit
+    {
+      let kept = null;
+      const d2 = fakeDom(), picked = [];
+      const c2 = createCentrePop({ pop: d2.pop, key: d2.key, points: () => specialPointsOf(m), kept: () => kept, onSelect: (pt) => { picked.push(pt.id); kept = kept === pt.id ? null : pt.id; } });
+      c2.open();
+      const o2 = () => d2.pop.querySelectorAll('.centre-opt');
+      assert.deepEqual(o2().map((b) => b.getAttribute('aria-checked')), ['false', 'false', 'false']);
+      assert.ok(o2().every((b) => b.getAttribute('role') === 'menuitemradio'));
+      assert.equal(c2.state().kept, null);
+      d2.pop.dispatch('click', { target: o2()[1] });
+      c2.open();
+      assert.deepEqual(o2().map((b) => b.getAttribute('aria-checked')), ['false', 'true', 'false'], 'the kept place is lit when the list comes up again');
+      assert.equal(c2.state().kept, 'k1');
+      d2.pop.dispatch('click', { target: o2()[1] });
+      assert.deepEqual(picked, ['k1', 'k1'], 'the lit place is handed over again: the page puts it down');
+      c2.open();
+      assert.deepEqual(o2().map((b) => b.getAttribute('aria-checked')), ['false', 'false', 'false']);
+      c2.close();
+    }
+
     // a surface with no named place: the list does not open (the page then does what a press does)
     const none = fakeDom();
     const empty = createCentrePop({ pop: none.pop, key: none.key, points: () => specialPointsOf(makeModel('ii')), onSelect() {}, onHover() {} });

@@ -27,10 +27,10 @@ section('his note of Wed 9 Dec 2026, 13:41: Play\'s pace goes up to sixteen time
     v1 = ((await P.evaluate(P0)).play || {}).v || 0;
     await slide(P, 1);
     let s = await P.evaluate(P0);
-    ok(s.path.rate === 4 && /(^|&)rate=4(&|$)/.test(s.addr) && await out(P) === '×4', 'four times is where it was on the slider, at 1', `(${JSON.stringify(s.path)}, ${await out(P)})`);
+    ok(s.path.rate === 4 && /(^|&)rate=4(&|$)/.test(s.addr) && await out(P) === '4', 'four times is where it was on the slider, at 1', `(${JSON.stringify(s.path)}, ${await out(P)})`);
     const got = await slide(P, 2);
     s = await P.evaluate(P0);
-    ok(got === '2' && s.path.rate === 16 && /(^|&)rate=16(&|$)/.test(s.addr) && await out(P) === '×16', 'the slider at its end is sixteen times the pace, the card says ×16 and the address rate=16', `(the slider at ${got}, ${JSON.stringify(s.path)}, ${await out(P)}, ${s.addr})`);
+    ok(got === '2' && s.path.rate === 16 && /(^|&)rate=16(&|$)/.test(s.addr) && await out(P) === '16', 'the slider at its end is sixteen times the pace, the card says 16 and the address rate=16', `(the slider at ${got}, ${JSON.stringify(s.path)}, ${await out(P)}, ${s.addr})`);
     ok(!!s.play && v1 > 0 && Math.abs(s.play.v / v1 - 16) < 1e-9 && s.open, 'Play then goes at sixteen times its speed, with the card still open', `(${v1} → ${s.play && s.play.v})`);
     // -- and the pattern is seen to go sixteen times as far in a frame (measured again once if frames came late)
     let ratio = 0, d1 = 0, d16 = 0;
@@ -57,7 +57,7 @@ section('his note of Wed 9 Dec 2026, 13:41: Play\'s pace goes up to sixteen time
       return rows;
     });
     const up = sweep.every((q, i) => !i || (q.rate >= sweep[i - 1].rate && q.rate / sweep[i - 1].rate < 1.16));
-    const said = sweep.every((q) => q.out === (q.rate === 0.33 ? '×⅓' : '×' + q.rate) && q.v !== null && Math.abs(q.v / v1 - (q.rate === 0.33 ? 1 / 3 : q.rate)) < 1e-9);
+    const said = sweep.every((q) => q.out === (q.rate === 0.33 ? '⅓' : q.rate === 0.5 ? '½' : q.rate === 0.25 ? '¼' : String(q.rate)) && q.v !== null && Math.abs(q.v / v1 - (q.rate === 0.33 ? 1 / 3 : q.rate)) < 1e-9);
     const still = sweep.every((q) => Math.abs(q.w - sweep[0].w) < 0.01 && Math.abs(q.left - sweep[0].left) < 0.01 && Math.abs(q.card - sweep[0].card) < 0.01);
     ok(sweep.length === 61 && sweep[0].rate === 0.25 && sweep[60].rate === 16 && up, 'moved from end to end in its 60 steps, the slider goes from a quarter to sixteen times, each step a pace no less than the last and no more than a sixth over it', `(${sweep.filter((q, i) => i % 10 === 0).map((q) => q.x + ': ×' + q.rate).join(', ')})`);
     ok(said, 'at every step the card says the pace and Play goes at it');
@@ -84,7 +84,7 @@ section('his note of Wed 9 Dec 2026, 13:41: Play\'s pace goes up to sixteen time
     // -- the other way at sixteen times (a pace below nought: the card has no key for it since Fri 11 Dec 2026)
     await slide(P, 2); await P.evaluate(() => { const p = window.orbiflow.path.get(); window.orbiflow.path.set({ ...p, rate: -p.rate }); }); await waitFrames(P, 4);
     s = await P.evaluate(P0);
-    ok(s.path.rate === -16 && /rate=-16/.test(s.addr) && await out(P) === '×16' && !!s.play && Math.abs(s.play.v / v1 - 16) < 1e-9 && await P.inputValue('#path-rate') === '2', 'the other way at sixteen times: the address says rate=-16, the slider stays at its end', `(${s.addr})`);
+    ok(s.path.rate === -16 && /rate=-16/.test(s.addr) && await out(P) === '16' && !!s.play && Math.abs(s.play.v / v1 - 16) < 1e-9 && await P.inputValue('#path-rate') === '2', 'the other way at sixteen times: the address says rate=-16, the slider stays at its end', `(${s.addr})`);
     await xc.close();
   }
   { // -- an address
@@ -94,7 +94,7 @@ section('his note of Wed 9 Dec 2026, 13:41: Play\'s pace goes up to sixteen time
     let s = await P.evaluate(P0);
     ok(s.path.rate === 16 && !!s.play && s.play.kind === 'go' && Math.abs(s.play.v / v1 - 16) < 1e-9, 'an address with rate=16 and play=1 opens with Play going at sixteen times', `(${JSON.stringify(s.path)}, v ${s.play && s.play.v})`);
     await P.evaluate(() => window.orbiflow.path.open()); await waitFrames(P, 2);
-    ok(await P.inputValue('#path-rate') === '2' && await out(P) === '×16', 'and the card, opened, has its slider at the end');
+    ok(await P.inputValue('#path-rate') === '2' && await out(P) === '16', 'and the card, opened, has its slider at the end');
     await xc.close();
     const { ctx: yc, page: Q } = await openBare(desk, 'k=333&print=chain&rate=40');
     await rest(Q);
@@ -108,7 +108,7 @@ section('his note of Wed 9 Dec 2026, 13:41: Play\'s pace goes up to sixteen time
     await P.evaluate(() => window.orbiflow.path.open()); await waitFrames(P, 2);
     const boxes = [];
     for (const x of [0, 1.75, 2]) { await slide(P, x); await waitFrames(P, 1); boxes.push(await P.evaluate(() => { const b = document.getElementById('path-rate').getBoundingClientRect(), c = document.getElementById('path-pop').getBoundingClientRect(), o = document.getElementById('path-rate-out').getBoundingClientRect(); return { w: b.width, left: b.left, cl: c.left, cr: c.right, cb: c.bottom, or: o.right, text: document.getElementById('path-rate-out').textContent.trim() }; })); }
-    ok(boxes[1].text === '×11.31' && boxes[2].text === '×16' && boxes.every((b) => Math.abs(b.w - boxes[0].w) < 0.01 && Math.abs(b.left - boxes[0].left) < 0.01 && b.cl >= 0 && b.cr <= 390 && b.cb <= 844 && b.or <= b.cr), 'on a phone the card is whole on the screen at every pace, and its slider keeps its length', `(${boxes.map((b) => b.text + ': ' + b.w.toFixed(1) + ' px').join(', ')})`);
+    ok(boxes[1].text === '11.31' && boxes[2].text === '16' && boxes.every((b) => Math.abs(b.w - boxes[0].w) < 0.01 && Math.abs(b.left - boxes[0].left) < 0.01 && b.cl >= 0 && b.cr <= 390 && b.cb <= 844 && b.or <= b.cr), 'on a phone the card is whole on the screen at every pace, and its slider keeps its length', `(${boxes.map((b) => b.text + ': ' + b.w.toFixed(1) + ' px').join(', ')})`);
     await xc.close();
   }
 }, 8);

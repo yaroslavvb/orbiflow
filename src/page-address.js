@@ -19,6 +19,14 @@ import { pathTokens, pathOf } from './play-path.js';
  * cut that was made (not a handle's waist, a mirror or a crown's neck, which are there from the start), or a feature
  * chosen. So an address written before Thu 3 Dec 2026 opens with its cuts' cards as it did, and a bare one stays bare.
  */
+/**
+ * The place Reload goes to (page.js, centreAt) as a word of the address, `at=`: a named place's id (gen-names.js: f0,
+ * k2, c3, c1-, c1+) with its sign spelt m or p, since an address reads + as a space. '' for none, or for no id.
+ */
+export const centreAtToken = (id) => (typeof id === 'string' && /^[fkc]\d{1,3}[-+]?$/.test(id) ? id.replace('+', 'p').replace('-', 'm') : '');
+/** The id an address's `at=` names, or null. */
+export const centreAtOf = (word) => (typeof word === 'string' && /^[fkc]\d{1,3}[pm]?$/.test(word) ? word.replace(/p$/, '+').replace(/m$/, '-') : null);
+
 export const madeCut = (c) => c.o === undefined && c.mir === undefined && c.crown === undefined;
 export const decByDefault = (model, chosen) => chosen || cutsOf(model).some(madeCut);
 /** What the address says of Decompose: nothing where it is as a page opened there would have it. */
@@ -118,6 +126,7 @@ export function fullAddress(state) {
     zipPos,
     unfPos,
     playPath,
+    centreAt,
     isPlayingGo,
     printPaused,
     printTime,
@@ -176,6 +185,7 @@ export function fullAddress(state) {
     parts.push('unf=' + (at === '1' && unfPos < 1 ? unfPos : at));
   }
   parts.push(...pathTokens(playPath));                                      // (Play's path, where it is not the page's own: play-path.js)
+  { const at = centreAtToken(centreAt); if (at) parts.push('at=' + at); }               // (the place Reload goes to, where one is kept)
   if (isPlayingGo) parts.push('play=1');                                   // (the slide that goes on is going: a page opened on this sets it going)
   if (printPaused) {
     parts.push('paused=1');
@@ -225,6 +235,7 @@ export function lookOf(hash, model, opts) {
     printPaused,
     printTime: printPaused && time >= 0 && time <= 1e9 ? time : null,
     path: pathOf((k) => q.get(k)),
+    centreAt: centreAtOf(q.get('at')),
     marks: q.has('marks') ? q.get('marks') !== '0' : null,
     jets: q.get('jets') === 'fill' ? 'fill' : q.get('jets') === 'glow' ? 'glow' : null,
     jetStyle: q.get('print') === 'jets' ? parseJetStyle(q.get('tune')) : null,

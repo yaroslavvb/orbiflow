@@ -31,11 +31,11 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     //  a copy-link/other-way/own button or head; since Sun 6 Dec / Mon 14 Dec n-1206-184125, it also shows named surface
     //  ways beside the dial.)
     const goneKeys = await P.evaluate(() => ['path-rev', 'path-copy', 'path-link', 'path-own'].filter((id) => document.getElementById(id)).join(' '));
-    ok(s.dirShown && s.dialShown && /^Pace×1 ×⅓×½×1×4×8/.test(s.words) && Array.isArray(s.ways) && s.ways.some((w) => w.id === 'orbit.3' || String(w.id || '').startsWith('orbit.3.')) && goneKeys === '' && s.ticks.length >= 6 && s.ticks.every((t) => s.ticks.some((u) => Math.abs(((u - t - 180 + 540) % 360) - 180) <= 1)) && s.focus === 'path-rate', 'on a wallpaper it has the pace, clickable ×⅓/×½/×1/×4/×8 ticks below it, the dial of canonical & closed directions, and the surface\'s named ways, with no dead chrome', `(${s.ticks.length} directions: ${s.ticks.join(' ')}; ways: ${(s.ways || []).map((w) => w.label).join(',')}; its words "${s.words}"; still there: ${goneKeys || 'none'})`);
+    ok(s.dirShown && s.dialShown && /^Pace1 ⅓½148/.test(s.words) && Array.isArray(s.ways) && s.ways.some((w) => w.id === 'orbit.3' || String(w.id || '').startsWith('orbit.3.')) && goneKeys === '' && s.ticks.length >= 6 && s.ticks.every((t) => s.ticks.some((u) => Math.abs(((u - t - 180 + 540) % 360) - 180) <= 1)) && s.focus === 'path-rate', 'on a wallpaper it has the pace, clickable ×⅓/×½/×1/×4/×8 ticks below it, the dial of canonical & closed directions, and the surface\'s named ways, with no dead chrome', `(${s.ticks.length} directions: ${s.ticks.join(' ')}; ways: ${(s.ways || []).map((w) => w.label).join(',')}; its words "${s.words}"; still there: ${goneKeys || 'none'})`);
     // -- the pace
     await slide(P, 0.5);
     s = await P.evaluate(P0);
-    ok(s.path.rate === 2 && /(^|&)rate=2(&|$)/.test(s.addr) && (await P.textContent('#path-rate-out')).trim() === '×2', 'the slider half-way up is twice the pace, and the address says rate=2', `(${s.addr})`);
+    ok(s.path.rate === 2 && /(^|&)rate=2(&|$)/.test(s.addr) && (await P.textContent('#path-rate-out')).trim() === '2', 'the slider half-way up is twice the pace, and the address says rate=2', `(${s.addr})`);
     await P.evaluate(() => window.orbiflow.goOn(true)); await waitFrames(P, 3);
     s = await P.evaluate(P0);
     ok(s.play && Math.abs(s.play.v / v1 - 2) < 1e-9 && s.open, 'Play then goes at twice its speed, with the card still open', `(${v1} → ${s.play && s.play.v})`);
@@ -50,7 +50,7 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     await P.evaluate(() => { const p = window.orbiflow.path.get(); window.orbiflow.path.set({ ...p, rate: -p.rate }); }); await waitFrames(P, 6);
     s = await P.evaluate(P0);
     let d1 = await drift(P);
-    ok(s.path.rate === -1 && /rate=-1/.test(s.addr) && s.play && s.play.t[0] === -t1[0] && d0[0] * d1[0] < 0 && (await P.textContent('#path-rate-out')).trim() === '×1', 'a pace below nought is the other way: the pattern slides back along the same line, and the card says the pace as it is', `(${d0.map((x) => x.toFixed(3))} → ${d1.map((x) => x.toFixed(3))})`);
+    ok(s.path.rate === -1 && /rate=-1/.test(s.addr) && s.play && s.play.t[0] === -t1[0] && d0[0] * d1[0] < 0 && (await P.textContent('#path-rate-out')).trim() === '1', 'a pace below nought is the other way: the pattern slides back along the same line, and the card says the pace as it is', `(${d0.map((x) => x.toFixed(3))} → ${d1.map((x) => x.toFixed(3))})`);
     await P.evaluate(() => { const p = window.orbiflow.path.get(); window.orbiflow.path.set({ ...p, rate: -p.rate }); }); await waitFrames(P, 6);
     // -- the line
     const up = s.ticks.reduce((b, t) => (Math.abs(t - 90) < Math.abs(b - 90) ? t : b), s.ticks[0]);
@@ -83,7 +83,7 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     await P.evaluate(() => window.orbiflow.goOn(true));
     await P.evaluate(() => window.orbiflow.path.set(null)); await P.waitForTimeout(500); await waitFrames(P, 2);   // (the card looks at the path again every 0.4 s)
     s = await P.evaluate(P0);
-    ok(s.path.rate === 1 && s.path.dir === null && !/rate=|dir=/.test(s.addr) && s.play.v === v1 && Math.abs(s.play.t[0] - t1[0]) < 1e-9 && (await P.textContent('#path-rate-out')).trim() === '×1', 'the page\'s own path put back (by a script: the card has no key for it any more): the page\'s line and pace, no word in the address, and the card says ×1');
+    ok(s.path.rate === 1 && s.path.dir === null && !/rate=|dir=/.test(s.addr) && s.play.v === v1 && Math.abs(s.play.t[0] - t1[0]) < 1e-9 && (await P.textContent('#path-rate-out')).trim() === '1', 'the page\'s own path put back (by a script: the card has no key for it any more): the page\'s line and pace, no word in the address, and the card says 1');
     await P.keyboard.press('Escape'); await waitFrames(P, 2);
     s = await P.evaluate(P0);
     ok(!s.open && s.focus === 'go2' && s.play && await P.getAttribute('#go2', 'aria-expanded') === 'false', 'Escape shuts the card and gives the keyboard back to the key; Play goes on');
@@ -111,7 +111,7 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
       await P.evaluate(() => { window.orbiflow.path.set({ rate: -2 }); window.orbiflow.goOn(true); }); await waitFrames(P, 30);
       const b = await P.evaluate(P0), v1 = await view(P);
       const moved = v0.some((x, i) => Math.abs(x - v1[i]) > 1e-6) || what === 'the half-plane';
-      ok(s.open && /^Pace×1 ×⅓×½×1×4×8/.test(s.words) && s.dirShown === dir && s.dialShown === dial && Array.isArray(s.ways) && s.ways.length >= 2 && s.can.reverse === way && b.play && b.play.kind === 'go' && moved && /rate=-2/.test(b.addr), `${what}: the pace with ×⅓/×½/×1/×4/×8 ticks, view dial & named ways; Play runs with the path, a pace below nought${way ? ' the other way' : ' too'}`, `(${JSON.stringify({ can: s.can, dirShown: s.dirShown, dialShown: s.dialShown, ways: (s.ways || []).map((w) => w.id) })})`);
+      ok(s.open && /^Pace1 ⅓½148/.test(s.words) && s.dirShown === dir && s.dialShown === dial && Array.isArray(s.ways) && s.ways.length >= 2 && s.can.reverse === way && b.play && b.play.kind === 'go' && moved && /rate=-2/.test(b.addr), `${what}: the pace with ×⅓/×½/×1/×4/×8 ticks, view dial & named ways; Play runs with the path, a pace below nought${way ? ' the other way' : ' too'}`, `(${JSON.stringify({ can: s.can, dirShown: s.dirShown, dialShown: s.dialShown, ways: (s.ways || []).map((w) => w.id) })})`);
       await xc.close();
     }
     // (the disc: the other way is the same line backwards)

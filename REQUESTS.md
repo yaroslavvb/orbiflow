@@ -23225,3 +23225,54 @@ Typed in session `cea4fb08` with screenshot, matched to live M5 Max (`macOS 26 �
 
 **Waiting for his look** on laptop/iPad at [`432` globe Jets](https://yaroslavvb.github.io/orbiflow/#k=432&chart=globe&print=jets&z=1.2) and [`442` Riemann Jets](https://yaroslavvb.github.io/orbiflow/#k=442&chart=riemann&print=jets&ball=0.9585849_0.2845909_-0.0013655_0.0110099&z=1.823) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=432&chart=globe&print=jets&z=1.2)).
 
+
+## Fri 18 Dec 2026 · n-1218-092309, n-1218-092432, n-1218-093718, n-1216-141229 · The keys beside the picture: a pace with no × mark, a path chosen in Play centres on it, Reload keeps its place, Cut has a second key · Hub #429
+
+Four spoken notes of one morning, all at build `3f271c1`; none of what they ask had shipped by `d03380a`.
+
+> you can drop the X mark from the 1.5 … actually, you can drop the X mark at all, so it should just say 1, 4, and 8 without an X.
+
+(09:23, n-1218-092309. Nearest episode 30827 on iPad (M4) · Chrome 159, `*642` · jets · band, on Spacesheep. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&chart=band&print=jets&v=0_0.7382430518_0.3853570357_-2.1643718048&z=1.182&rate=0.33&dir=orbit.6 . Replay: `node tools/repro-episode.mjs 30827`)
+
+> choosing a motion after the long press, like the ∗6 or the ∗4, should automatically center the page appropriately, so the motion selector also activates an appropriate centering command.
+
+(09:24, n-1218-092432. Nearest episode 30836, the same iPad and view, `dir=mirror.2`. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&chart=band&print=jets&v=0_-0.8116304169_0.349326355_-2.3186733786&dir=mirror.2 . Replay: `node tools/repro-episode.mjs 30836`)
+
+> the long press on "Centering" … it should remember it, so clicking the center again should center at the same point.
+
+(09:37, n-1218-093718. Nearest episode 30983 on macOS 26 · Chrome 159 · M5 Max, `246` · jets · disc, on GitHub Pages. His view: https://yaroslavvb.github.io/orbiflow/#k=246&p=012&c=&print=jets&visc=1&tc=t2.1.0 . Replay: `node tools/repro-episode.mjs 30983`)
+
+> I'm looking at 2222 on my phone, trying to do the cut. If I'm selecting the handles in the right menu, there should also be a cut button in the right, so I need a second copy of the cut button.
+
+(10:11, n-1218-101106, which asks again for n-1216-141229 of Wed 16 Dec, taken back that day. His words name the phone, and it reported nothing in those minutes; the laptop was on `2222` · chain with a cut chosen. The row's view: https://yaroslavvb.github.io/orbiflow/#k=2222&print=scrolls&marks=0&tab=surface&dec=1 )
+
+**Class.**
+
+- The pace: every place Play's card writes one. The five keys, the number beside the slider over its whole run (¼ to 16), the labels a reader of the screen is told, the tip.
+- The motion: every path of Play's list that has a place or a line of its own, on each geometry, by a mouse and a finger, with Play on and off. A path aimed on the dial (a slide of the plane) has no place and moves nothing.
+- Reload's memory: every place of its list, on each geometry; every hand that asks for the way home (a press, the keys 0 and Home, a double click); the address; and what puts the place down.
+- Cut: every screen of his, either picture in front, each surface that takes a cut, each state the first key has (gray, lit, nothing left to cut).
+
+**Built**
+
+- **A pace is a number.** The keys say ⅓ ½ 1 4 8, and the number beside the slider says ¼ … 16 (a half is ½ there too, where it said ×0.5). `paceText` in `src/path-pop.js`.
+- **A path chosen in Play's list comes to the middle** (`wayChosen`, `src/page.js`): what a press on Reload did for that path until now (his note of Wed 16 Dec, 13:03), done at once. Play goes on if it was on, the card stays up, and the path's own key still puts it down and moves nothing.
+- **Reload keeps the place chosen from its list** (`centreAt`, `src/page.js`). A press on Reload, the keys 0 and Home and a double click come back to it. The list shows it lit, and its own key puts it down, as Play's list puts a path down; the picture then goes home (or to Play's generator, where one is chosen). It is a piece of state: the address keeps it as `at=` (`src/page-address.js`), so a link reopens it. What changes it: a place chosen, its own key, a path chosen in Play's list (the later choice of the two wins), another surface, an address.
+- **Cut has a second key**, `#cut2`, at the end of the row of the features, after the last of them. The two are one key: one handler, one state. It goes with the scissors. It was first built as a key of its own beside the row: there it took a line from the features, and the page ran past the screen on a tablet on its side after two cuts of `222222` (the check of his note of Fri 11 Dec, 18:15, found it). In the row it takes a line of its own only where the last line of features has under 54 px left.
+
+**Changed on purpose.** With a path chosen in Play and then a place chosen from Reload's list, a press on Reload now comes back to the place, not to the path's generator (`test/ratchet/wave13-ui-pen-reload-space.test.js` held the other). Choosing the kept place a second time puts it down and goes home, where it centred on it again (`tools/check/ui/reload-list-at-its-key.mjs` chose twice).
+
+**His to say, if it reads wrong.** Whether the lit place's own key should put it down (as built, by Play's list's rule), or centre on it again and leave another way home. Nothing else is built on it.
+
+**Checked** (Chromium on the mini at his sizes from `tools/lib/devices.mjs`; not his devices)
+
+- 0, 1. A new browser section, `tools/check/ui/reload-keeps-its-place.mjs`, sweeps the four classes: 10 surfaces × 2 places kept (the address, Reload, the key 0, a link, the lit key, another surface); 3 screens with Play on; 19 paths on 13 surfaces by a mouse and a finger; the second Cut on 7 screens × 4 views; the pace on 3 screens.
+- 5. The kept place: owner, default, address word and what changes it are written at `centreAt`; `test/centre-at-address.test.js` reads every named place of the catalogue back from its word.
+- 6. The second Cut is gray, lit and "nothing left to cut" with the first, in every state of the sweep.
+- 7. The second Cut stays where it was when two are chosen and it lights (held in the sweep). A cut adds a feature to the row before it, so across a cut it can move by one feature, or to the next line; on his phone the row is as wide as the window and it stays at the right edge. A path chosen moves the picture in one step, as Reload does.
+- 9. Names only: no word added to any key.
+- 2, 3, 4, 8, 10: not touched.
+- The unit suite on the mini: 4996 tests, 45 fail, the same 45 a clean `d03380a` fails. The 57 browser sections that touch Play's card, Reload, the feature row and Cut, through the ratchet: 1250 checks; 38 fail outside the baseline, 35 of them the ones a clean `d03380a` fails in the same sections and 3 a hint's distance now measured from the row's Cut key too, which pass rerun. The first run found what was mine: eleven checks that still expected a × in the pace, and the page 24 px taller than a tablet's screen with the key beside the row.
+- 11. **Not tried:** his phone, his iPad, Safari, and the whole gate.
+
+**Waiting for his look**: on the iPad at [∗642 Jets in the band](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&chart=band&print=jets) (hold Play: the pace keys, then press ∗4); on the Mac at [246 Jets](https://yaroslavvb.github.io/orbiflow/#k=246&p=012&c=&print=jets) (hold Reload, choose a place, drag away, press Reload); on the phone at [2222 with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&print=scrolls&marks=0&tab=surface&dec=1) (Cut beside P2 Q2 R2 S2).

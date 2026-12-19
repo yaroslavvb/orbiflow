@@ -6,6 +6,10 @@
 // wherever it is chosen (gen-chip.js). Until Thu 17 Dec 2026 "Origin" stood first in the list; his note of that day,
 // 11:53: "the long-press on location and long-press on trajectory has auto and origin options; it's unclear what they
 // do, maybe they need to be removed". A press on Reload itself is still the way home.
+//
+// The place chosen is kept: it is lit in the list, a press on Reload goes to it again, and a press on the lit place
+// puts it down (as Play's list puts a path down, path-pop.js). His note of Fri 18 Dec 2026, 09:37: "it should remember
+// it, so clicking the center again should center at the same point."
 
 import { conePoint } from './tree.js';
 import { apply, footOn, horoFoot, slide, ORIGIN } from './hyp.js';
@@ -106,7 +110,8 @@ export function findSpecialTarget(m, pt, sc = null) {
 
 /**
  * Patterned after src/path-pop.js + src/float-place.js: compact popover listing all special points of the current surface.
- * deps: { pop, key, points(), onSelect(pt), onHover?(pt | null), canOpen?() -> bool, onOpen?(), onClose?() }
+ * deps: { pop, key, points(), kept?() -> id | null, onSelect(pt), onHover?(pt | null), canOpen?() -> bool, onOpen?(), onClose?() }
+ * kept: the id of the place Reload goes to (null: none); its key is lit.
  * onHover: the place under a mouse or a Pencil held over the list, or the one the keyboard is on (null: none), so that
  * the page can light its generator over the picture, as Play's list does (path-pop.js, onWayHover).
  */
@@ -137,7 +142,7 @@ export function createCentrePop(deps) {
       const b = doc.createElement('button');
       b.type = 'button';
       b.className = 'centre-opt';
-      b.setAttribute('role', 'menuitem');
+      b.setAttribute('role', 'menuitemradio');
       b.dataset.idx = String(i);
       b.dataset.centreId = pt.id;
       if (pt.title) { b.title = pt.title; b.setAttribute('aria-label', pt.title); }
@@ -146,6 +151,11 @@ export function createCentrePop(deps) {
       listEl.appendChild(b);
     }
     setHover(-1, '');
+  }
+  /** The kept place's key is lit, and no other. */
+  function syncKept() {
+    const kept = typeof deps.kept === 'function' ? deps.kept() : null;
+    for (const b of listEl.children) b.setAttribute('aria-checked', String(kept !== null && b.dataset.centreId === kept));
   }
 
   /** The place under the pointer or the keyboard (-1: none) is told to the page, once for each change. */
@@ -229,6 +239,7 @@ export function createCentrePop(deps) {
     if (typeof deps.canOpen === 'function' && !deps.canOpen()) return;
     sync();
     if (!items.length) return;
+    syncKept();
     // (the other cards go first: what is up when the list is placed is what stays up beside it)
     if (deps.onOpen) deps.onOpen();
     open = true;
@@ -262,6 +273,6 @@ export function createCentrePop(deps) {
     close,
     sync,
     isOpen: () => open,
-    state: () => ({ open, hovered: hovered >= 0 && items[hovered] ? items[hovered].id : null, items: items.map((x) => ({ id: x.id, label: x.label, kind: x.kind })) }),
+    state: () => ({ open, kept: typeof deps.kept === 'function' ? deps.kept() : null, hovered: hovered >= 0 && items[hovered] ? items[hovered].id : null, items: items.map((x) => ({ id: x.id, label: x.label, kind: x.kind })) }),
   };
 }

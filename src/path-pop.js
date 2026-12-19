@@ -16,14 +16,20 @@ import { genChipEl } from './gen-chip.js';
 const NS = 'http://www.w3.org/2000/svg';
 const rad = (d) => (d * Math.PI) / 180;
 const CARDINALS = Object.freeze([[0, '→'], [90, '↑'], [180, '←'], [270, '↓']]);
-const TIP_TEXT = 'Set Play pace (×¼–×16), drag the dial to aim, or pick a generator to follow; press it again to let it go. Drag the pattern anytime while open.';
+/**
+ * A pace as the card writes it: the number alone, a fraction for a third, a half and a quarter. His note of Fri 18 Dec
+ * 2026, 09:23: "you can drop the X mark … should just say 1, 4, and 8 without an X." Until then ×⅓, ×1, ×8.
+ */
+export const paceText = (r) => (r === 0.33 ? '⅓' : r === 0.5 ? '½' : r === 0.25 ? '¼' : String(r));
+const TIP_TEXT = 'Set Play pace (¼–16), drag the dial to aim, or pick a generator to follow; press it again to let it go. Drag the pattern anytime while open.';
 
 /**
  * deps: { pop, key, getPath, setPath, can() → { rate, reverse, dir }, ticks() → degrees,
  *         lineTicks?() → degrees, ways?() → [{ id, label, title, kind }],
  *         dialState?() → { ticks, lineTicks, tickPoints, ownDir, activeDir, orbitDeg },
  *         ownDir() → degrees | null, activeDir?() → degrees | null,
- *         onWayHover?(wayId | null), onOpen(), onClose() }
+ *         onWayHover?(wayId | null), onWayChosen?(dir), onOpen(), onClose() }
+ * onWayChosen: a path was chosen in the list by its key (not put down, and not aimed on the dial).
  */
 export function createPathPop(deps) {
   const pop = deps.pop;
@@ -246,7 +252,7 @@ export function createPathPop(deps) {
       if (rateOfSlider(rate.value) !== Math.abs(p.rate)) rate.value = String(sliderOfRate(p.rate));
       rate.disabled = !can.rate;
       const absRate = Math.abs(p.rate);
-      rateOut.textContent = absRate === 0.33 ? '×⅓' : '×' + absRate;
+      rateOut.textContent = paceText(absRate);
       for (const b of detentBtns) {
         b.disabled = !can.rate;
         b.setAttribute('aria-pressed', String(absRate === Number(b.dataset.rate)));
@@ -333,7 +339,9 @@ export function createPathPop(deps) {
       //  "Auto" stood first in the list for that; his note of 11:53: "it's unclear what they do")
       const on = activeWayOf(deps.getPath());
       if (on && on.id !== null && String(on.id) === raw) { set({ dir: null }); return; }
-      set({ dir: raw === '' ? null : (/^\d+$/.test(raw) ? Number(raw) : raw) });
+      const dir = raw === '' ? null : (/^\d+$/.test(raw) ? Number(raw) : raw);
+      set({ dir });
+      if (dir !== null && typeof deps.onWayChosen === 'function') deps.onWayChosen(dir);
     });
   }
   if (closeBtn) closeBtn.addEventListener('click', (ev) => close(ev.detail === 0));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { swapGlobals } from './_dom.js';
-import { createPathPop } from '../src/path-pop.js';
+import { createPathPop, paceText } from '../src/path-pop.js';
 import { installPathPop } from '../src/page-ui-input.js';
 
 function makeFakeDom() {
@@ -176,10 +176,11 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
   try {
     let path = { rate: 1, dir: 'orbit.2' };
     let angle = 12.5, orbitDeg = -10;
-    const hoverLog = [];
+    const hoverLog = [], chosenWays = [];
     const popCtrl = createPathPop({
       pop: dom.pop,
       key: dom.key,
+      onWayChosen: (dir) => chosenWays.push(dir),
       getPath: () => path,
       setPath: (p) => { path = { ...path, ...p }; },
       can: () => ({ rate: true, reverse: true, dir: true }),
@@ -238,11 +239,11 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
     dom.ticks.dispatch('click', { target: thirdBtn });
     assert.equal(path.rate, 0.33);
     assert.ok(Math.abs(Number(dom.rate.value) - Math.log2(1 / 3) / 2) < 1e-9);
-    assert.equal(dom.rateOut.textContent, '×⅓');
+    assert.equal(dom.rateOut.textContent, '⅓');
     dom.ticks.dispatch('click', { target: halfBtn });
     assert.equal(path.rate, 0.5);
     assert.equal(dom.rate.value, '-0.5');
-    assert.equal(dom.rateOut.textContent, '×0.5');
+    assert.equal(dom.rateOut.textContent, '½');
 
     // Hovering and keyboard focusing a way button emits onWayHover and clears on leave/blur
     const mirrorBtn = dom.waysBox.children[0], orbitBtn = dom.waysBox.children[1];
@@ -284,6 +285,7 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
     assert.equal(orbitBtn.getAttribute('aria-pressed'), 'true');
     dom.waysBox.dispatch('click', { target: orbitBtn });
     assert.equal(path.dir, null, 'pressing the way that is on puts it down');
+    assert.deepEqual(chosenWays, [], 'n-1218-092432: a path put down is not a path chosen: the page is not asked to centre');
     assert.ok(dom.waysBox.children.every((b) => b.getAttribute('aria-pressed') === 'false'), 'with the page\'s own path no key is pressed');
     dom.waysBox.dispatch('click', { target: mirrorBtn });
     assert.equal(path.dir, 'mirror.0');
@@ -292,6 +294,11 @@ test('n-1216-095037 / n-1216-095216 / n-1216-095237 / n-1216-102112 / n-1216-103
     assert.equal(path.dir, 'orbit.2', 'a press on another way takes that way, and does not put the path down');
     assert.equal(orbitBtn.getAttribute('aria-pressed'), 'true');
     assert.equal(mirrorBtn.getAttribute('aria-pressed'), 'false');
+    // n-1218-092432: each path chosen by its key is told to the page, after it is set, so that the page centres on it
+    assert.deepEqual(chosenWays, ['mirror.0', 'orbit.2']);
+    // n-1218-092309: the pace is written with no × mark, on the keys' side of the card as in its number
+    assert.equal(paceText(1), '1'); assert.equal(paceText(4), '4'); assert.equal(paceText(8), '8'); assert.equal(paceText(16), '16');
+    assert.equal(paceText(0.33), '⅓'); assert.equal(paceText(0.5), '½'); assert.equal(paceText(0.25), '¼'); assert.equal(paceText(2.83), '2.83');
 
     // Tooltip toggles on help hover/click
     assert.equal(dom.tipEl.hidden, true);

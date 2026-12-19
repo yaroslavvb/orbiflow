@@ -288,6 +288,7 @@ export const FILES = [
   'ui/one-name-for-a-generator.mjs',
   'ui/hover-lights-the-generator-in-play-and-reload.mjs',
   'ui/reload-list-at-its-key.mjs',
+  'ui/reload-keeps-its-place.mjs',
   'ui/after-cut-nothing-is-chosen.mjs',
   'ui/time-color-clear-and-the-quiet-cost.mjs',
   'ui/the-half-plane-is-off-the-list-of-views.mjs',

@@ -239,13 +239,25 @@ test('n-1216-102217: long-press & right-click on Reload (#reset2) opens #centre-
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const addrPress = await page.evaluate(() => window.orbiflow.state().address);
       assert.equal(await page.evaluate(() => document.getElementById('centre-pop').hidden), true, 'a press opens no list');
-      assert.notEqual(viewOf(addrPress), viewOf(addrQ3), 'the press moved the picture off Q3');
+      // (since Fri 18 Dec 2026, n-1218-093718, the place chosen from the list is kept: the press comes back to Q3, the
+      //  later choice of the two; Q3's own key puts it down, and Reload then goes to Play's generator, P3)
+      assert.equal(viewOf(addrPress), viewOf(addrQ3), 'the press comes back to Q3, the place kept');
+      assert.match(addrPress, /(?:^|&)at=f1(?:&|$)/, 'the kept place is in the address');
+      await page.click('#reset2', { button: 'right' });
+      await page.waitForFunction(() => !document.getElementById('centre-pop').hidden);
+      assert.equal(await page.getAttribute('#centre-pop .centre-opt[data-centre-id="f1"]', 'aria-checked'), 'true', 'Q3 is lit in the list');
+      await page.click('#centre-pop .centre-opt[data-centre-id="f1"]');
+      await page.waitForFunction(() => document.getElementById('centre-pop').hidden);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const addrDown = await page.evaluate(() => window.orbiflow.state().address);
+      assert.doesNotMatch(addrDown, /(?:^|&)at=/, 'Q3 put down by its own key');
+      assert.notEqual(viewOf(addrDown), viewOf(addrQ3), 'putting Q3 down moved the picture off it');
       await page.click('#reset2', { button: 'right' });
       await page.waitForFunction(() => !document.getElementById('centre-pop').hidden);
       await page.click('#centre-pop .centre-opt[data-centre-id="f0"]');
       await page.waitForFunction(() => document.getElementById('centre-pop').hidden);
       const addrP3 = await page.evaluate(() => window.orbiflow.state().address);
-      assert.equal(viewOf(addrPress), viewOf(addrP3), 'with dir=orbit.3 chosen, a press on Reload centres on P3 as the list\'s P3 does');
+      assert.equal(viewOf(addrDown), viewOf(addrP3), 'with dir=orbit.3 chosen and no place kept, Reload centres on P3 as the list\'s P3 does');
 
       // Outside click dismisses
       await page.click('#reset2', { button: 'right' });

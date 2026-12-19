@@ -19,7 +19,7 @@ section('"Tap two features" said three times over, found with the scissors on on
     for (const e of document.querySelectorAll('button, [role="group"]')) for (const a of ['title', 'aria-label']) {
       if (/\btap (two|features|another)\b/i.test(e.getAttribute(a) || '') && seen(e)) out.push({ at: home(e) + ' ' + a, text: e.getAttribute(a) });
     }
-    const s = window.orbiflow.state(), sub = document.getElementById('sub3').getBoundingClientRect(), chips = [...document.querySelectorAll('#feats .feat')].map((e) => e.getBoundingClientRect()), empty = document.querySelector('#cards .empty');
+    const s = window.orbiflow.state(), sub = document.getElementById('sub3').getBoundingClientRect(), chips = [...document.querySelectorAll('#feats .feat, #feats #cut2')].map((e) => e.getBoundingClientRect()), empty = document.querySelector('#cards .empty');
     return {
       out, sig: s.sig, main: s.main, dec: s.dec, cuts: s.cuts.length, sel: s.sel.length, canCut: s.canCut, sub: document.getElementById('sub3').textContent.trim(), status: document.getElementById('status').textContent.trim(), empty: empty && seen(empty) ? empty.textContent.trim() : null,
       off: chips.length ? Math.round(Math.min(...chips.map((c) => Math.hypot(Math.max(0, sub.left - c.right, c.left - sub.right), Math.max(0, sub.top - c.bottom, c.top - sub.bottom))))) : null,

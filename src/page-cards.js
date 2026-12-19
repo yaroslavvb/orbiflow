@@ -55,6 +55,8 @@ function buildFeats(deps) {
   const m = deps.getModel();
   const feats = deps.getFeats();
   const box = deps.getFeatsEl(), ps = piecesOf(m), open = ps.filter((p) => (p.ends || []).length >= 4);
+  // (the second Cut key ends the row, after the features and the cuts: page.css, #cut2)
+  const cut2 = box.querySelector('#cut2'), cut2Held = !!cut2 && document.activeElement === cut2;
   box.textContent = '';
   for (const x of feats) {
     const b = document.createElement('button');
@@ -85,6 +87,7 @@ function buildFeats(deps) {
     b.addEventListener('click', () => deps.choose(deps.promote({ c: c.id })));
     box.appendChild(b);
   });
+  if (cut2) { box.appendChild(cut2); if (cut2Held) cut2.focus({ preventScroll: true }); }
   syncCards(deps);
 }
 

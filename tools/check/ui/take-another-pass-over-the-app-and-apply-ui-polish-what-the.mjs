@@ -169,7 +169,7 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
     await page.evaluate(() => window.orbiflow.setDecompose(true)); await rest(page);
     // (the words that stand in the figure's box, apart from the names of its points and Cut)
     const over = () => page.evaluate(() => {
-      const s = document.getElementById('stage3'), b = s.getBoundingClientRect(), sub = document.getElementById('sub3').getBoundingClientRect(), chips = [...document.querySelectorAll('#feats .feat')].map((e) => e.getBoundingClientRect());
+      const s = document.getElementById('stage3'), b = s.getBoundingClientRect(), sub = document.getElementById('sub3').getBoundingClientRect(), chips = [...document.querySelectorAll('#feats .feat, #feats #cut2')].map((e) => e.getBoundingClientRect());
       const words = [...s.querySelectorAll('*')].filter((e) => !e.closest('#labels3, #cut, svg') && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible').map((e) => e.textContent.trim());
       return { slot: s.parentElement.id, w: b.width, words, line: document.getElementById('sub3').textContent.trim(), off: Math.min(...chips.map((c) => Math.hypot(Math.max(0, sub.left - c.right, c.left - sub.right), Math.max(0, sub.top - c.bottom, c.top - sub.bottom)))) };
     });

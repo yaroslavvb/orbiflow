@@ -172,7 +172,7 @@ function ensureLayoutFresh() {
   now3 = L;
 }
 
-const sub3El = $('sub3'), statusEl = $('status'), cutBtnEl = $('cut');
+const sub3El = $('sub3'), statusEl = $('status'), cutBtnEl = $('cut'), cutBtn2El = $('cut2');
 let twisting = null, twistOff = 0;
 let active = null, glide = null, goCaught = false, probe = null, probedSlideId = null, slid = null;
 let home = ORIGIN.slice(), gone = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -1908,6 +1908,11 @@ function say(text = null, tone = '') {
   if (cutBtn.disabled !== !ready) cutBtn.disabled = !ready;
   const none = !ready && !cutLeft();
   if (cutBtn.dataset.none !== (none ? '1' : '0')) { cutBtn.dataset.none = none ? '1' : '0'; cutBtn.title = none ? 'Nothing is left to cut on this surface' : ''; }
+  // (the second Cut key, beside the features of the cut row, says what the first says: page-ui-input.js, onCut)
+  if (cutBtn2El) {
+    if (cutBtn2El.disabled !== cutBtn.disabled) cutBtn2El.disabled = cutBtn.disabled;
+    if (cutBtn2El.dataset.none !== cutBtn.dataset.none) { cutBtn2El.dataset.none = cutBtn.dataset.none; cutBtn2El.title = cutBtn.title; }
+  }
   // (a surface with nothing to cut and no cut to adjust has no number of its own: the scissors are gray, and a press
   //  says so. His note of Thu 10 Dec 2026, 17:28: "if an orbifold has no adjustable parameter, the cut button should
   //  look grayed out. And when I click it, maybe it'll give a message, something like no adjustable parameters")
@@ -2145,7 +2150,7 @@ function fullAddress() {
     guestKind: guestKinds.kind(),
     zipPos: zipView && zipView.isOpen() ? zipView.pos() : null,
     unfPos: unfView && unfView.isOpen() ? unfView.pos() : null,
-    playPath: playCtrl.getPath(), isPlayingGo: playCtrl.isOn(),
+    playPath: playCtrl.getPath(), centreAt: keptPlace()?.id ?? null, isPlayingGo: playCtrl.isOn(),
     printPaused: playCtrl.isPrintPaused(),
     printTime: print.kind === 'clocks' ? clocksView.pausedAt() : isDrawPrint(print.kind) ? drawView.pausedAt() : fluid.getWaveTime(),
   });
@@ -2225,6 +2230,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   fluid.resetOnLoad(look?.wells ?? null); sceneCtrl.resetKagome(); closePrintMenu(false);
   if (look) playCtrl.setPrintPaused(look.printPaused, look.print === 'clocks' || look.print === 'draw' ? look.printTime : null);
   if (look) playCtrl.setPath(look.path || null, true); else if (!m || sigText(m) !== sigText(model)) playCtrl.setPath(null, true);
+  if (look) centreAt = look.centreAt || null; else if (!m || sigText(m) !== sigText(model)) centreAt = null;
   m = model;
   if (look && m.kind === 'H' && look.chart) chartKind = look.chart;
   if (look && m.kind === 'S' && look.sphereChart) sphereChart = look.sphereChart;
@@ -2666,7 +2672,7 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 }) : null;
 
 sigFieldCtrl = installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot, page });
-const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase });
+const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase, onWayChosen: wayChosen });
 /** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
 function moveToTarget(target) {
   if (!target) return;
@@ -2752,11 +2758,46 @@ function centreOnWay() {
  * the keys and the double click stopped it whatever its path and never went to the generator.
  */
 function wayHome() {
+  const kept = keptPlace();
+  if (kept) { centreOn(kept); return; }
   if (centreOnWay()) return;
   const keepGo = playCtrl.asked();
   centre(keepGo);
   // (Play as it was asked for, from home: it goes on at once, or waits for the pattern to be in sight with its key pressed)
   if (keepGo && !playCtrl.takeUp(keepGo)) address();
+}
+/**
+ * The place Reload goes to, by its id among the surface's named places (null: none, and Reload goes to Play's
+ * generator or home). His note of Fri 18 Dec 2026, 09:37, of Reload's list: "it should remember it, so clicking the
+ * center again should center at the same point."
+ * One piece of state (DESIGN_PRINCIPLES.md, 5). Its owner is this file; it opens as none; the address keeps it as
+ * `at=`. What changes it: a place chosen in Reload's list (kept); the kept place's own key pressed again (put down,
+ * as Play's list puts a path down); a path chosen in Play's list (put down: Reload then goes to that path's
+ * generator, the later choice of the two); another surface (put down); an address. A cut that takes the place away
+ * leaves the id with no place, which is none.
+ */
+let centreAt = null;
+function keptPlace() {
+  if (centreAt === null || !m || m.kind === 'B') return null;
+  return specialPointsOf(m).find((x) => x.id === centreAt) || null;
+}
+/** A place was chosen in Reload's list: it comes to the middle and is kept; the kept one, pressed again, is put down and the picture goes home. */
+function placeChosen(pt) {
+  if (pt && pt.id === centreAt) { centreAt = null; wayHome(); touch(); return; }
+  centreAt = pt ? pt.id : null;
+  centreOn(pt);
+  touch();
+}
+/**
+ * A path was chosen in Play's list by its key: its generator comes to the middle, as a press on Reload brought it
+ * until now, and Play goes on if it was on. His note of Fri 18 Dec 2026, 09:24: "choosing a motion after the long
+ * press, like the ∗6 or the ∗4, should automatically center the page appropriately, so the motion selector also
+ * activates an appropriate centering command." A path with no place of its own (a slide of the plane) moves nothing.
+ */
+function wayChosen() {
+  centreAt = null;
+  centreOnWay();
+  touch();
 }
 /** The generator of a place of Reload's list is lit over the picture while a mouse, a Pencil or the keyboard is on the place (null: none). */
 let placeLit = false;
@@ -2772,9 +2813,10 @@ centreUI = installCentrePop({
   figureAlone,
   resetFigure,
   centre,
-  centreOn,
+  centreOn: placeChosen,
   wayHome,
   lightPlace,
+  kept: () => keptPlace()?.id ?? null,
   closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); closeViewsNote(false); tcDialog.close(false); },
 });
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });

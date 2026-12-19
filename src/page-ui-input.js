@@ -768,7 +768,7 @@ export function createCatalogAndBook(deps) {
   };
 }
 
-export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null }) {
+export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null, onWayChosen = null }) {
   function shareLink() {
     const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1' && w !== 'paused=1' && !w.startsWith('time='));
     parts.push('play=1');
@@ -805,6 +805,7 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
         clearOverlay();
       }
     },
+    onWayChosen: (dir) => { if (typeof onWayChosen === 'function') onWayChosen(dir); },
     onClose: clearOverlay,
   });
   const key = $('go2');
@@ -1427,7 +1428,7 @@ export function createPrintMenuUI(deps) {
  * either (his note of Thu 17 Dec 2026, 13:51). A long press or a right click opens the list of the surface's named
  * places (centre-pop.js), and the one under a mouse or a Pencil has its generator lit over the picture (`lightPlace`).
  */
-export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, wayHome = null, lightPlace = null, closeOthers }) {
+export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, wayHome = null, lightPlace = null, kept = null, closeOthers }) {
   const key = $('reset2');
   const canList = () => {
     const m = getModel();
@@ -1441,6 +1442,7 @@ export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre
     key,
     points: () => specialPointsOf(getModel()),
     canOpen: canList,
+    kept: () => (typeof kept === 'function' ? kept() : null),
     onSelect: (pt) => {
       if (typeof centreOn === 'function') centreOn(pt);
       else centre();
@@ -1854,13 +1856,17 @@ export function installPageInputListeners(deps) {
     document.addEventListener('pointercancel', () => { disabledDown = null; }, true);
   }
 
-  $('cut').addEventListener('click', () => {
+  // (Cut has two keys, one by the picture and one beside the features of the cut row, and they are one key: his note
+  //  of Fri 18 Dec 2026, 10:11, "If I'm selecting the handles in the right menu, there should also be a cut button in
+  //  the right, so I need a second copy of the cut button.")
+  const onCut = () => {
     const u = getUnfView(), z = getZipView();
     if ((u && u.isOpen()) || (z && z.isOpen())) { emitNoop('cut', 'guest-open'); return; }
     const beforeAddr = fullAddress();
     const res = cutNow();
     if (res === false || fullAddress() === beforeAddr) emitNoop('cut', 'cannot-cut');
-  });
+  };
+  for (const id of ['cut', 'cut2']) { const b = $(id); if (b) b.addEventListener('click', onCut); }
   $('startover').addEventListener('click', () => load(makeModel(sigOf(page.view.m))));
   // (the round arrow puts back what is in front: the pattern to the middle, the figure to the view it opens with;
   //  when installCentrePop is wired, it owns #reset2's click + long-press + contextmenu.)

@@ -129,7 +129,11 @@ section('his note of Thu 17 Dec 2026, 11:05: Reload\'s list opens at its key on 
       await rest(A.page).catch(() => {});
       return viewOf(await addressOf(A.page));
     };
-    const chosen = await choose(), chosenAgain = await choose();
+    // (since Fri 18 Dec 2026 the place chosen is kept, and its own key puts it down, which is the way home: the place
+    //  is chosen, put down, and chosen again; ui/reload-keeps-its-place.mjs holds what the keeping does)
+    const chosen = await choose();
+    await choose();
+    const chosenAgain = await choose();
     await A.ctx.close();
     const B = await openBare(desk, 'k=' + sig + '&print=jets&dir=' + way);
     await rest(B.page).catch(() => {});
