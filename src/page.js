@@ -68,7 +68,7 @@ import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-a
 import { createPaneBridge } from './page-pane.js';
 import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
-import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, createPrintMenuUI, installPenHover, installPageInputListeners } from './page-ui-input.js';
+import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, installViewPop, createPrintMenuUI, installPenHover, installPageInputListeners } from './page-ui-input.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 import { printedShape } from './printed-shapes.js';
 import { createSurfaceViews } from './page-surface-views.js';
@@ -740,10 +740,14 @@ const viewsUI = createViewsUI({
   getWorkEl: () => $('work'), getC2El: () => $('c2'), getTabPatternEl: () => $('tab-pattern'),
   isUnfoldOpen: () => !!(unfView && unfView.isOpen()),
   setChart: (kind) => setChart(kind), closePrintMenu: (r) => closePrintMenu(r), hostFoot: () => chromeUI.hostFoot(),
-  onViewsNoteChange: (open) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('views-note', { to: open ? 'open' : 'close' }); },
+  // (the list and the view's card are not up together: the list, opened, puts the card away)
+  onViewsNoteChange: (open) => { if (open && viewUI) viewUI.viewPop.close(false); const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('views-note', { to: open ? 'open' : 'close' }); },
   page,
 });
-const { closeViewsNote, syncChartUI } = viewsUI;
+const { syncChartUI } = viewsUI;
+/** The view's card (view-pop.js, installViewPop below): what puts the views' list away puts the card away with it. */
+let viewUI = null;
+const closeViewsNote = (restoreFocus = false) => { viewsUI.closeViewsNote(restoreFocus); if (viewUI) viewUI.viewPop.close(false); };
 
 // The marks of the group, shown or hidden. They had a key in the bar from Fri 4 Dec 2026; since his note of Tue 8 Dec
 // 2026, 14:36, a letter does it: "get rid of the generator icon and instead ... I can press G to ... turn it on and G
@@ -2633,7 +2637,8 @@ const tcDialog = createTcDialog({
   // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
   // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
   still: () => print.kind === 'scrolls',
-  onOpen: () => printMenuUI.syncTimeColorKey(),
+  // (the view's card stands where this one does: it goes as this one opens)
+  onOpen: () => { if (viewUI) viewUI.viewPop.close(false); printMenuUI.syncTimeColorKey(); },
   onClose: () => printMenuUI.syncTimeColorKey(),
   onTabSwitch: detail => pageFidelity.getSkipLog()?.recordEvent('tc-tab', detail),
   page,
@@ -2871,7 +2876,7 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 }) : null;
 
 sigFieldCtrl = installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot, page });
-const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase, onWayChosen: wayChosen });
+const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase, onWayChosen: wayChosen, onOpen: () => { if (viewUI) viewUI.viewPop.close(false); } });
 /** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
 function moveToTarget(target) {
   if (!target) return;
@@ -3017,6 +3022,32 @@ centreUI = installCentrePop({
   lightPlace,
   kept: () => keptPlace()?.id ?? null,
   closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); closeViewsNote(false); tcDialog.close(false); },
+});
+/**
+ * The card of the view: the views' key held (view-pop.js). Its zoom is the + and − keys' and its turn the wheel's, about
+ * the picture's middle and through its shutter (pattern-gestures.js, D.zoomBy and D.turnBy); its places are Reload's.
+ */
+viewUI = installViewPop({
+  $,
+  views: () => { const v = viewsUI.viewsNow(); return { ...v, picOf: (id) => viewsUI.viewPic(v.family, id) }; },
+  setView: (id) => setChart(id),
+  // (the slider ends at 8, where a flat and a round picture's zoom ends; a hyperbolic one goes on under a wheel)
+  zoom: () => (m && m.kind !== 'B' ? { z: patZoom, min: patZoomMin(), max: Math.min(patZoomMax(), PAT_ZOOM_MAX) } : null),
+  zoomBy: (d) => { if (disc.zoomBy) disc.zoomBy(d); },
+  // (as turnPattern has it: a band and a frieze's strip lie level, and a frieze turns only as a ring or on the ball)
+  canTurn: () => !!m && m.kind !== 'B' && !disc.lockY && !(m.kind === 'H' && chartKind === 'band')
+    && !(m.kind === 'E' && isFrieze(m) && activeEuclidChart() !== 'ring' && activeEuclidChart() !== 'riemann'),
+  // (the card's wheel counts clockwise on the screen, as the hand goes round it; the pane's own turn counts the other way)
+  turnBy: (a) => { if (disc.turnBy) disc.turnBy(-a); },
+  places: () => (!figureAlone() && m && m.kind !== 'B' ? specialPointsOf(m) : []),
+  kept: () => keptPlace()?.id ?? null,
+  goPlace: placeChosen,
+  // (home itself: a place that Reload was keeping is put down first)
+  goHome: () => { centreAt = null; wayHome(); touch(); },
+  lightPlace,
+  shown: () => shown2() && !figureAlone(),
+  closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); viewsUI.closeViewsNote(false); tcDialog.close(false); if (centreUI) centreUI.centrePop.close(false); },
+  onChange: (open) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('view-card', { to: open ? 'open' : 'close' }); },
 });
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });
 
@@ -3169,7 +3200,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 
 installPageApi({
   $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap, motionPacer, playCtrl,
-  viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI,
+  viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI, viewUI,
   getPenTaps: inputUI.penTaps, getPenHover, getAbout: () => about, getZipView: () => zipView, getUnfView: () => unfView,
   getModel: () => m, getFeats: () => feats, getPrint: () => print, getSel: () => sel, getCollar: () => collar,
   getHome: () => home, getGone: () => gone, getTrip: () => trip, getPhases: () => phases, getGlide: () => glide,

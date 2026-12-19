@@ -306,6 +306,7 @@
     "src/vendor/psu.js": "model",
     "src/vendor/sym/**": "model",
     "src/vendor/zipper/**": "unfold",
+    "src/view-pop.js": "ui",
     "src/viewport-fidelity.js": "meters",
     "src/views-note.js": "ui",
     "src/viscosity.js": "fluid",

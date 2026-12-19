@@ -78,9 +78,11 @@ export function roomOf(doc) {
 /**
  * Where a card opens (Time + Color's; Play's, with the key it belongs to): right under its key, else under the bar of
  * keys, else beside the column where that is full of keys (the scissors on), and over none of them. It is measured with
- * its styles' own height, so it is asked for before a height is set on it. Returns { left, top, room }.
+ * its styles' own height, so it is asked for before a height is set on it. `least`: how much of it a place must hold
+ * to be taken (the rest of it scrolls there): the view's card asks for less than a card's 300 px, so that on a phone it
+ * stands under the bar, where the picture stays in sight, and not over the picture. Returns { left, top, room }.
  */
-export function placeUnderBar(card, { key = null } = {}) {
+export function placeUnderBar(card, { key = null, least = 300 } = {}) {
   const doc = card.ownerDocument, box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
   const win = roomOf(doc), w = card.offsetWidth, h = card.scrollHeight + 2, right = win.r - 8 - w;
   const bar = doc.querySelector('.win-foot'), row = doc.getElementById('ctrl-bar'), B = bar ? box(bar) : null, places = [];
@@ -89,7 +91,7 @@ export function placeUnderBar(card, { key = null } = {}) {
   if (B) places.push({ left, top: B.b + 14 }, { left: B.l - 16 - w, top: B.t }, { left: B.l - 16 - w, top: win.t });
   if (row) places.push({ left: right, top: box(row).b + 8 }, { left: win.l, top: box(row).b + 8 });
   if (!places.length) places.push({ left: right, top: win.t });
-  return cardSpot({ w, h, win, keys: keysInSight(doc, { skip: card }), places });
+  return cardSpot({ w, h, win, keys: keysInSight(doc, { skip: card }), places, least });
 }
 
 /**

@@ -23662,6 +23662,85 @@ telemetry comparison (new print).
 **Waiting for his look**: [ooooooo Quotient](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&print=quotient)
 and [oo Quotient](https://yaroslavvb.github.io/orbiflow/#k=oo&print=quotient) (desktop and mobile).
 
+## Sat 19 Dec 2026, typed in a session · The view's card: the views' key held opens the views, the zoom, the turn and the places · Hub #438
+
+> Also I want you to design a menu that pops up on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for perspective and ways to customize it
+
+(Sat 19 Dec, about 12:20, typed to the session that was looking for the holes in the picture's quality. No note
+of his and no episode goes with it.)
+
+**Read as.** "The perspective menu" is the views' key (the drawing of the view in front: under the picture on a
+phone, in the bar on a wide window) and the list a press on it opens: Poincaré disc, Klein disc, Band; 3D globe,
+Stereographic, Peirce; Flat plane, Projective disc, Riemann sphere, Conformal ring. A long press "on the menu" may
+be on the key or on a line of the open list: both are built, with the hands that stand for a long press where there
+is no finger (a mouse held, its right button, the keyboard's menu key). "Many options for perspective" goes past
+what the page has: the card is built from what it has, and what would be new to the picture is asked (below).
+
+**Class.** A hold on a key that already answers a press: each of his screens × each hand × the key and every line
+of its list. What the card holds: each geometry × each view of it. How a card of the page is put away: its key,
+Escape, a tap elsewhere, another card or list opening, its key going out of sight.
+
+**Built** (`src/view-pop.js`; `installViewPop` and `holdOpens` in `src/page-ui-input.js`)
+
+- **The card.** The views' key held half a second, pressed with the right button or the menu key, or a line of the
+  views' list held (that view comes in front first), opens a card under the bar of keys:
+  - **the views**, the list's own, each as its drawing, the one in front lit, with its name;
+  - **Zoom**: a slider that goes by doublings, marks at ½, 1, 2, 4 and 8, and the number. It is the + and − keys'
+    zoom, eased through the shutter, and it shows a zoom made by a wheel or two fingers meanwhile;
+  - **Turn**: a wheel. The picture turns as far as the hand carries the knob and the way the hand goes; the arrow
+    keys turn it 5 degrees, with Shift 45, and Home turns it back. Not there on a band and on a frieze's strip,
+    which do not turn;
+  - **Centre**: Home and Reload's places, as the same chips. One chosen is kept and lit, as from Reload's list.
+- **A press is the list still.** One press, one answer: the click that ends a hold is taken before the key hears
+  it, so a hold never opens the list as well.
+- **Put away** by the key held again, its ✕, Escape (the key gets the keyboard back), a tap anywhere else (his note
+  of Fri 11 Dec, 21:57: "tapping or clicking outside of the dialog should dismiss it"), the list opened, Play's
+  card, Reload's list or Time + Color opened, and the Surface's tab coming in front. A stroke over the picture
+  leaves it up: the picture is slid, pinched and turned with the card open.
+- **On a phone** the card is three short rows, 128 px, under the bar with the picture whole over it, in Spacesheep's
+  frame too (132 px are left there); with the phone on its side it stands under the keys at the right.
+- **Nothing new in the address.** The card changes what the address already holds (the view, `z=`, `v=`, `at=`).
+  In the telemetry its opening and closing are the event `view-card`.
+
+**Not built: his to say** (`DESIGN_PRINCIPLES.md`, "His to decide"). More options than these are new to the
+picture: (a) a perspective that slides between the views, by one number (Klein's disc through Poincaré's and on
+outward; a globe through the stereographic view to the gnomonic one), which is a chart with a number in every
+painter; (b) more views in the card than in the short list: the half-plane, off the list at his word of 17 Dec,
+and the maps that wait on unlanded branches since his word of 13 Dec (Lee's and Mercator's maps of the ball, the
+Drum, Klein's prints); (c) a view's own settings (which line a band lies along, the far side of a ball seen through
+it, how a globe is tilted, how wide a ring is); (d) keeping a view (a name, a list of kept ones, a link to copy).
+
+**Built and checked** (Chromium at his sizes on the mini; not his devices)
+
+- **Its own section**, `tools/check/ui/the-views-key-held-opens-its-card.mjs`, 14 of 14. At the laptop, the laptop
+  in Spacesheep's frame, the iPad in Chrome and in the frame, the Pixel 10 and in the frame, the Pixel 9, and the
+  Pixel 10 on its side: a press is the list; a hold, the right button and a held line of the list open the card in
+  its place; the key held again, Escape, a tap on the picture, the list and each other card put it away; a stroke
+  over the picture does not. On a hyperbolic, a round and a flat surface: the card's views, the zoom's marks and
+  number, the wheel's way and Home, the places.
+- `test/view-pop.test.js`, 11 of 11: the zoom's doublings, marks and numbers; the wheel's angle; the card's place on
+  a phone; a hold answered once, with the click that ends it swallowed; the right button and the menu key; what is
+  no hold.
+- The unit suite and the whole browser suite ran on the tree that also holds the radial views, the commit after
+  this one: the entry "Radial views of the hyperbolic plane" has their numbers.
+- **Stills looked at**: the card at the laptop, the iPad, the Pixel 10 (in the frame too), the Pixel 9 and the
+  phone on its side, dark and light.
+- **Not tried**: his devices. Safari and the iPad's WebKit, where a finger's long press also raises the system's
+  callout (`-webkit-touch-callout: none` is set, not seen there). A pen. A trackpad's two-finger tap as the right
+  button.
+- **Principles.** 0: swept over his screens, the hands and three kinds of surface, as listed. 2: the card's hold is
+  `holdOpens`, one function for a key and a list's line; Play's and Reload's keys keep holds of their own
+  (`QUEUE.md`, item 34). 5: the card changes only what the address already holds. 6: the card has no dead control;
+  where a view cannot be chosen (a radial view under six of the prints, the entry after this) it is gray and says
+  why in four words. 7: the zoom eases through the shutter; the card moves nothing when it opens. 9:
+  names and icons, no sentence (the check reads the card's words). 10: its opening and closing are the telemetry's
+  event `view-card`. 11: waits for his look, below.
+
+**Waiting for his look** on the Pixel 10 and on the laptop, at
+[∗642's Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets): hold the views' key (the drawing of the
+disc; on the laptop the right button does it too). Then turn the wheel, take a zoom mark, and choose ∗4.
+
+
 ## Sat 19 Dec 2026, typed in a session · A serious refactor: why the code is several times too large, and the structure that ends it · Hub #442
 
 *"Help me figure out a plan for refactoring. This application grew to half a million lines of code, which is too

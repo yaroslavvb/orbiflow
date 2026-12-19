@@ -799,6 +799,22 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **What the view's card should hold past what the page already has.** Typed, 19 Dec: *"design a menu that pops up
+  on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for
+  perspective and ways to customize it"*. Built from what the page had: the views' key held opens a card with the
+  views, the zoom, the turn and the places to centre on (`src/view-pop.js`). Each further option is new to the
+  picture, and which of them he means is his to say:
+  (a) **a perspective that slides between views**: one number, the eye's distance, from Klein's disc through
+  Poincaré's and on outward; on a sphere from the globe through the stereographic view to the gnomonic one. Every
+  painter names its charts one by one today (the fluid's shaders, the mesh, the 2D painters, the hand's mapping), so
+  this is a chart with a number in each of them;
+  (b) **more views in the card than in the short list**: the half-plane (off the list at his word of 17 Dec; a link
+  still opens it), and the maps that wait on unlanded branches, paused at his word of 13 Dec (Lee's and Mercator's
+  maps of the ball, the Drum, Klein's prints);
+  (c) **a view's own settings**: which line a band lies along, the far side of a ball seen through it, how a globe is
+  tilted, how wide a ring is;
+  (d) **keeping a view**: a name for it, a list of kept ones, a link to copy.
+  None of the four is built. (`REQUESTS.md`, the entry of Sat 19 Dec, "The view's card".)
 - **A tap on a feature once no cut is left.** 16 Dec 14:14, n-1216-141431, on 2222 with its one cut made: *"I
   think it's basically because I selected the two things. So the behavior should be: after I select the two corners
   and I click cut, it unselects them."* Cut does let go of the two, and did in his session (14:13:05); two taps

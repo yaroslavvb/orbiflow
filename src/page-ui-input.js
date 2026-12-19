@@ -5,6 +5,7 @@ import { makeModel, parseSignature, sigOf, sigText } from './model.js';
 import { PATH } from './play-path.js';
 import { createPathPop } from './path-pop.js';
 import { createCentrePop, specialPointsOf } from './centre-pop.js';
+import { createViewPop } from './view-pop.js';
 import { afterTap, barMoved, createDrawer, dismissOutside, keysInSight, noteSpot, onKey, outsideOf, roomOf } from './float-place.js';
 import { PAD_ROWS, padKey, padPress, formatTypedSig } from './sig-pad.js';
 import { chartOf } from './chart.js';
@@ -768,7 +769,7 @@ export function createCatalogAndBook(deps) {
   };
 }
 
-export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null, onWayChosen = null }) {
+export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null, onWayChosen = null, onOpen = null }) {
   function shareLink() {
     const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1' && w !== 'paused=1' && !w.startsWith('time='));
     parts.push('play=1');
@@ -806,6 +807,8 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
       }
     },
     onWayChosen: (dir) => { if (typeof onWayChosen === 'function') onWayChosen(dir); },
+    // (what may not stand beside Play's card is put away as it opens: the view's card, which stands where it does)
+    onOpen: () => { if (typeof onOpen === 'function') onOpen(); },
     onClose: clearOverlay,
   });
   const key = $('go2');
@@ -1420,6 +1423,86 @@ export function createPrintMenuUI(deps) {
     isPrintTuning: () => !!printTuning,
     getListed: () => (printMenuEl ? printOpts().map((b) => b.dataset.print) : []),
   };
+}
+
+/**
+ * A key, or a line of a list, that answers a hold (PATH.hold), the right button or the menu key with `open(el, ev)`,
+ * and a plain press as it did before. One press, one answer: the click that ends a hold that was answered is taken
+ * away before the key's own listeners hear it. `find(target)`: the element of `root` the press is on (root itself,
+ * or one of its lines), or null; `can(el)`: whether a hold on it opens anything now.
+ * (Play's key and Reload's have this each in their own words, above and below: a third hand of it is written once.)
+ */
+export function holdOpens(root, { find = () => root, can = () => true, open, hold = PATH.hold }) {
+  if (!root) return () => {};
+  let timer = 0, at = null, ptr = null, answered = null, x0 = 0, y0 = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  const down = (ev) => {
+    stop(); answered = null;
+    if (ev.isPrimary === false) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    const el = find(ev.target);
+    if (!el || !can(el)) return;
+    at = el; ptr = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY;
+    timer = setTimeout(() => { timer = 0; if (!at || !can(at)) return; answered = at; open(at, ev); }, hold);
+  };
+  // (a press that slides off its key, or is taken by a scroll, is no hold)
+  const move = (ev) => { if (timer && ev.pointerId === ptr && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) stop(); };
+  const up = (ev) => { if (ptr !== null && ev.pointerId !== ptr) return; stop(); at = null; ptr = null; if (answered) setTimeout(() => { answered = null; }, 400); };
+  const menu = (ev) => {
+    const el = find(ev.target);
+    if (!el || !can(el)) return;
+    ev.preventDefault();
+    stop();
+    // (a touch screen's own long press comes as this event too: the hold's timer may have answered already. The
+    //  finger is still down then, and its leaving must not count as a press; the keyboard's menu key has no pointer
+    //  down and no click to come, so nothing of it is kept to swallow a later press of Enter.)
+    const was = answered;
+    if (ptr !== null && (ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen')) answered = el;
+    if (!was) open(el, ev);
+  };
+  const click = (ev) => {
+    if (!answered) return;
+    answered = null;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  };
+  root.addEventListener('pointerdown', down);
+  root.addEventListener('pointermove', move);
+  root.addEventListener('pointerup', up);
+  root.addEventListener('pointerleave', up);
+  root.addEventListener('pointercancel', up);
+  root.addEventListener('contextmenu', menu);
+  root.addEventListener('click', click, true);
+  return () => {
+    stop();
+    root.removeEventListener('pointerdown', down); root.removeEventListener('pointermove', move);
+    root.removeEventListener('pointerup', up); root.removeEventListener('pointerleave', up); root.removeEventListener('pointercancel', up);
+    root.removeEventListener('contextmenu', menu); root.removeEventListener('click', click, true);
+  };
+}
+
+/**
+ * The card of the view (view-pop.js): the views' key held, pressed with the right button or the menu key; or a line of
+ * the views' list held, which first puts that view in front. A press on the key is the list, as it was.
+ */
+export function installViewPop({ $, views, setView, zoom, zoomBy, canTurn, turnBy, places, kept, goPlace, goHome, lightPlace = null, shown = null, closeOthers = null, onChange = null }) {
+  const key = $('views-key'), rows = $('views-rows');
+  const viewPop = createViewPop({
+    pop: $('view-pop'), key,
+    views, setView, zoom, zoomBy, canTurn, turnBy, places, kept, goPlace, goHome,
+    onPlaceHover: (pt) => { if (typeof lightPlace === 'function') lightPlace(pt); },
+    shown,
+    onOpen: () => { if (typeof closeOthers === 'function') closeOthers(); if (typeof onChange === 'function') onChange(true); },
+    onClose: () => { if (typeof onChange === 'function') onChange(false); },
+  });
+  const can = () => !!views().family && !(key && key.disabled) && (typeof shown !== 'function' || shown());
+  // (held again with the card up, the key puts it away: no hold of it does nothing, and no browser's menu comes over it)
+  holdOpens(key, { can, open: () => { if (viewPop.isOpen()) viewPop.close(true); else viewPop.open(); } });
+  holdOpens(rows, {
+    find: (t) => (t instanceof Element ? t.closest('.views-row') : null),
+    can: (el) => can() && !!el.dataset.view,
+    open: (el) => { if (el.dataset.view !== views().now) setView(el.dataset.view); viewPop.open(); },
+  });
+  return { viewPop };
 }
 
 /**

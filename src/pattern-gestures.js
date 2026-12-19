@@ -1076,6 +1076,9 @@ export function attachPatternGestures(
     onMotion();
   };
   D.zoomBy = (dLogZ, x = getCx(), y = getCy()) => queueZoom(dLogZ, x, y);
+  /** A turn asked for by a control (the view's card): played out as the wheel's turn is, about the picture's middle.
+   *  A positive turn takes the picture anticlockwise on the screen. */
+  D.turnBy = (dTurn, x = getCx(), y = getCy()) => queueTurn(dTurn, x, y);
   const fingerAt = (v) => { const d = Math.hypot(v[0], v[1]); if (d < 1e-12) return [0, 0]; const r = Math.tanh(d / 2) / d; return [v[0] * r, v[1] * r]; };
   /** Map a wheel-filter step (sx, sy) at normalized disc/klein pointer (u, v) via the chart Jacobian to a geodesic step. */
   const hypWheelStep = (chart, u, v, sx, sy) => {

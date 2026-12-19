@@ -343,6 +343,10 @@ export function createViewsUI(deps) {
     closeViewsNote,
     syncChartUI,
     viewsApiState,
+    // (for the view's card, view-pop.js: the same views, and the same drawing of each)
+    viewsNow,
+    viewPic,
+    isNoteOpen: () => viewsOpen,
   };
 }
 

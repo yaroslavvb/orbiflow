@@ -253,6 +253,15 @@
   <div class="path-row path-dir" id="path-dir-row" hidden><svg class="path-dial" id="path-dial" viewBox="-50 -50 100 100" width="112" height="112" role="slider" tabindex="0" aria-label="The way Play goes: the closed line it follows, by its direction" title="Drag or click to aim Play; dots show closed lines" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></svg></div>
 </div>
 <div class="centre-pop" id="centre-pop" role="menu" aria-label="Centre on special point" hidden></div>
+<div class="path-pop view-pop" id="view-pop" role="dialog" aria-label="The view" hidden>
+  <div class="path-bar"><button class="btn-icon path-shut" type="button" id="view-close" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
+  <div class="view-views" id="view-views" role="radiogroup" aria-label="The view in front"></div>
+  <p class="view-now" id="view-now" aria-hidden="true"></p>
+  <label class="path-row" id="view-zoom-row"><span class="path-lab">Zoom</span><input type="range" id="view-zoom" min="-1.5" max="3" step="0.01" value="0" aria-label="Zoom"><output class="path-out" id="view-zoom-out">1</output></label>
+  <div class="path-ticks" id="view-zoom-ticks" role="group" aria-label="Zoom presets"><button class="path-detent" type="button" data-zoom="0.5" aria-label="Zoom ½" aria-pressed="false">&frac12;</button><button class="path-detent" type="button" data-zoom="1" aria-label="Zoom 1" aria-pressed="true">1</button><button class="path-detent" type="button" data-zoom="2" aria-label="Zoom 2" aria-pressed="false">2</button><button class="path-detent" type="button" data-zoom="4" aria-label="Zoom 4" aria-pressed="false">4</button><button class="path-detent" type="button" data-zoom="8" aria-label="Zoom 8" aria-pressed="false">8</button></div>
+  <div class="path-row view-turn" id="view-turn-row"><span class="path-lab">Turn</span><svg class="path-dial view-dial" id="view-dial" viewBox="-56 -56 112 112" width="112" height="112" role="slider" tabindex="0" aria-label="Turn the picture" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></svg></div>
+  <div class="path-row view-places-row" id="view-places-row"><span class="path-lab">Centre</span><div class="path-ways view-places" id="view-places" role="group" aria-label="Centre the picture on"></div></div>
+</div>
 <div class="tc-pop" id="tc-pop" role="dialog" aria-label="Time + Color" hidden></div>
 <dialog class="famous" id="famous" aria-label="Famous orbifolds" data-level="0">
   <div class="famous-sheet">
