@@ -23362,3 +23362,39 @@ Typed in session `756abbf1` (Antigravity on `mini`).
 - 11. **Not tried:** his iPad, his phones, Safari, his Mac's Chrome. Chromium at his sizes, not his devices.
 
 **Waiting for his look** on the iPad at [732 unfolded](https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&tab=surface&unf=1): the edges between the tiles go out to the rim.
+
+## Fri 18 Dec 2026 · n-1218-133313 · In the zip proof a cone point is a spike, as on the Surface's own figure · Hub #433
+
+> when I'm doing the zip proof, I want the endpoints to be more pointed, like in the original visualization of the shape.
+
+(Fri 18 Dec, 13:33, n-1218-133313: his second note on it. The first, of Tue 15 Dec, 13:27, n-1215-132756, is above: "they should zip up to cone points." It was answered with a mark where the zipped edges meet.)
+
+**Telemetry.** iPad (M4) · Chrome 159, build `e5edf57`, on GitHub Pages, `732` · the Surface with Zip it up open at its first picture; 44 episodes in those minutes, 28 of them on the iPad's 732. Nearest episode 31450. His view: https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&v=0_-1.4626219412_0.1069534909_0.9610198873&eye=-0.197_0.435_1_-0.081&tab=surface&gk=zip&zip=0 . Replay: `node tools/repro-episode.mjs 31450`
+
+**Reproduced** on the live page (build `43d294f`), in headless Chromium at his iPad's size: at 4 of 4 the zip of 732 is a round ball with its three cone points as flat marks on it. The Surface's own figure of 732, "the original visualization of the shape", has a spike at each.
+
+**Class.** A cone point in Zip it up, wherever one is zipped: a sphere with cone points (732, 2222, 236), with a cusp (23∞), a rosette (5•), a handle or a crosscap beside them (o33, 22×); in the picture after each step, while a step plays, and at the end; at each of his screens, by night and by day.
+
+**Read as.** "The endpoints": the points where the zipped edges end, which is what his note of 15 Dec called cone points. "Like in the original visualization": the Surface's figure draws a cone point as a spike, the cone of angle 2π / order (`spikeOf` in `src/figure.js`). So Zip it up draws the same spike, on its own ball. It does not end on the Surface's figure itself: whether it should is still his to say (`DESIGN_PRINCIPLES.md`, "How far Zip it up plays an unfolding's motion").
+
+**Built**
+
+- A zipped cone point is a spike on the ball, of the figure's own height and foot for its order (`src/zipspike.js`: `spikeDims`, `addSpike`), its tip in the point's colour and its mark beyond the tip. A cusp is a horn, 0.62 of the figure's.
+- It rises as its two edges are zipped, at the corner where they meet, and over the last two fifths of the step goes to its place on the ball. The next picture has it where the step left it: its mark used to leap there.
+- Its place. On a ball that the points have to themselves they stand far out, seen from the side as on the figure, and laid by the screen so that none points down into the strip of keys: one point up, two left and right, three up and down to the sides. With a handle or a crosscap to come they keep to the ring round the first site, and are 0.62 of the size.
+- The frame has room for the spikes and their marks from the ball's first picture, with the bare ball's room above the strip, so no zip of a point moves the eye.
+- Zip it up's state says, for each spike on the stage, where its foot and its tip stand and how high it is (`cones`), for the checks.
+
+**Not built.** The zipper's own motion of the two edges is as it was: the corner does not roll up into the cone as paper would. The spike's wall lets the ball show through it, as all of the zipper's sheet does (its opacity is 0.8), so a spike's foot is a paler round on the ball.
+
+**Built and checked**
+
+- 0. `tools/check/unfold/zip-cone-points.mjs`, three new checks beside the marks': on 2222, 333, 236, 244, 442, 237, 22×, o33, 5•, (12)• and 23∞, on the laptop and the Pixel 10, by night and by day (44 pictures), every point is a spike of its order's height (0.30, 0.49 and 0.62 ball radii for orders 2, 3 and 4 up; 0.62 of that beside a handle or a crosscap), its tip in the picture, its mark beyond the tip; `o` and `×` have none. In node (`test/zip-spike.test.js`): the spike's dimensions against the figure's for eight orders and three ball sizes, its faces outward, its tip's tint, the ring on eleven surfaces with no two spikes in each other's foot.
+- 10. By the picture: on the nine surfaces whose points have the ball to themselves, 96 spikes, 36 to 215 px long: half way up each the sheet is drawn, and beyond its tip the ground.
+- 7. No leap at the end of a step: over the last fiftieth of the step that zips it, a point's tip moves 2 px at the most (237 and 2222, both screens), at its whole height.
+- 4. Stills at the Pixel 10, the iPad and the laptop, by night and by day, of 237, 2222, o33, 22× and 5•: the spikes and their marks are in the box and clear of the strip. On the phone the first build had the lowest spike under the strip; the ring is laid by the screen since.
+- One check learned of the spikes. "The closed ball of Zip it up shows one light at one place of its round, whichever way a hand has turned it" (532, 432, 2222, 23∞) took the ball's round from what was drawn and measured every place in it, so with spikes on the ball it measured them. It takes the ball's round from the page now (`ball` in Zip it up's state) and leaves out the places under a spike. The ball's own light is as it was: within 0.2 of 255 at 99 places in a hundred. It compares 18,528 to 29,072 places where it compared 79,528; its floor for them was 50,000 and is 12,000.
+- The run is in the entry above. The nine sections of Zip it up with the edges' and the rim's, on the final tree: 108 of 108 checks.
+- 11. **Not tried:** his iPad, his phones, Safari, his Mac's Chrome. Chromium at his sizes, not his devices. A view turned by hand can bring a spike over the strip: the room is for the view as it opens.
+
+**Waiting for his look** on the iPad at [732 in Zip it up, all zipped](https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&tab=surface&gk=zip&zip=4), and from [its first picture](https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&tab=surface&gk=zip&zip=0) with the key pressed: each point rises as its edges are zipped.

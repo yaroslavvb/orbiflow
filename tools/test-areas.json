@@ -320,6 +320,7 @@
     "src/zip-unfold.js": "unfold",
     "src/zippieces.js": "unfold",
     "src/ziprail.js": "unfold",
+    "src/zipspike.js": "unfold",
     "src/zipview.js": "unfold",
     "src/zipword.js": "unfold",
     "cards/**": "ui",

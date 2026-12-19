@@ -16,7 +16,7 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
   // -- the ball of Zip it up, every pair zipped, spun by a hand. A round ball shows the same light at the same place of its
   // round however it is turned, so each place is set against the middle of what it showed at eight turns. On the code
   // before, its light came from flat triangles: the highlight was cut off along the edges of the mesh, and they turned with it.
-  const uneven = [], said = [];
+  const uneven = [], said = [], PLACES = 12000;
   for (const sig of ['532', '432', '2222', '23i']) {
     await up(`k=${sig}&print=jets&tab=surface&zip=9`);
     await P.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.open && z.drawn && z.pos === z.steps && !z.busy; }, null, { timeout: 30000 });
@@ -35,14 +35,23 @@ section('his note of Fri 11 Dec 2026, 20:35, where he was ("When I spin the sphe
         // (the still is drawn again in the task that reads it: the step set to itself)
         const Z = window.orbiflow.zip; Z.to(Z.state().pos); const { w, h, d } = window.__read('zipc');
         let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) if (d[4 * (j * w + i) + 3] > 150) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
-        window.__ballAt = window.__ballAt || [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2]; const [cx, cy, r] = window.__ballAt, G = 60, L = new Float32Array((2 * G + 1) ** 2).fill(-1);
-        for (let i = -G; i <= G; i++) for (let j = -G; j <= G; j++) { if (i * i + j * j > 0.88 * G * G) continue; let s = 0; for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const q = 4 * ((Math.round(cy + (j * r) / G) + c) * w + Math.round(cx + (i * r) / G) + a); s += 0.2126 * d[q] + 0.7152 * d[q + 1] + 0.0722 * d[q + 2]; } L[(i + G) * (2 * G + 1) + j + G] = s / 4; }
+        // (the ball's round: by the page's own word, since a cone point stands out of it as a spike from Fri 18 Dec 2026
+        //  (zipspike.js); by what is drawn where the page does not say)
+        const st = Z.state(), kpx = w / document.getElementById('zipc').getBoundingClientRect().width;
+        window.__ballAt = window.__ballAt || (st.ball ? [st.ball.c[0] * kpx, st.ball.c[1] * kpx, st.ball.r * kpx] : [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2]); const [cx, cy, r] = window.__ballAt, G = 60, L = new Float32Array((2 * G + 1) ** 2).fill(-1);
+        // (its spikes as they stand at this turn: a place under one, from its foot's round to its tip, is not the ball's own
+        //  light, and is left out at every turn)
+        const caps = (st.cones || []).filter((c) => c.foot && c.tip).map((c) => ({ ax: c.foot[0] * kpx, ay: c.foot[1] * kpx, bx: c.tip[0] * kpx, by: c.tip[1] * kpx, rad: (Math.sin(c.wide) * (st.ball ? st.ball.r : 0) + 5) * kpx }));
+        const under = (px, py) => caps.some((c) => { const vx = c.bx - c.ax, vy = c.by - c.ay, l2 = vx * vx + vy * vy, s = l2 > 0 ? Math.max(0, Math.min(1, ((px - c.ax) * vx + (py - c.ay) * vy) / l2)) : 0; return Math.hypot(px - c.ax - s * vx, py - c.ay - s * vy) < c.rad; });
+        for (let i = -G; i <= G; i++) for (let j = -G; j <= G; j++) { if (i * i + j * j > 0.88 * G * G || under(cx + (i * r) / G, cy + (j * r) / G)) continue; let s = 0; for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const q = 4 * ((Math.round(cy + (j * r) / G) + c) * w + Math.round(cx + (i * r) / G) + a); s += 0.2126 * d[q] + 0.7152 * d[q + 1] + 0.0722 * d[q + 2]; } L[(i + G) * (2 * G + 1) + j + G] = s / 4; }
         window.__light.push(L); window.__ballPx = r;
       });
     }
     const r = await P.evaluate(() => { const A = window.__light, off = []; for (let i = 0; i < A[0].length; i++) { const v = A.map((L) => L[i]).filter((q) => q >= 0).sort((p, q) => p - q); if (v.length < A.length) continue; const m = (v[3] + v[4]) / 2; for (const q of v) off.push(Math.abs(q - m)); } off.sort((p, q) => p - q); return { n: off.length, most99: off[Math.floor(0.99 * off.length)], over2: off.filter((q) => q > 2).length / Math.max(1, off.length), px: window.__ballPx }; });
-    said.push(`${sig} ${r.most99.toFixed(1)}, ${(100 * r.over2).toFixed(1)} %`);
-    if (!(r.n > 50000 && r.px > 200 && r.most99 < 2.5 && r.over2 < 0.011)) uneven.push(`${sig}: of ${r.n} places on a ball of ${Math.round(r.px)} px, the light is within ${r.most99.toFixed(1)} of 255 at 99 in a hundred, and off by over 2 at ${(100 * r.over2).toFixed(1)} %`);
+    said.push(`${sig} ${r.most99.toFixed(1)}, ${(100 * r.over2).toFixed(1)} % of ${r.n}`);
+    // (places: 79,528 while the ball was bare; those that a spike never covers in the eight turns are fewer: 18,528 on
+    //  2222, with four spikes)
+    if (!(r.n > PLACES && r.px > 200 && r.most99 < 2.5 && r.over2 < 0.011)) uneven.push(`${sig}: of ${r.n} places on a ball of ${Math.round(r.px)} px, the light is within ${r.most99.toFixed(1)} of 255 at 99 in a hundred, and off by over 2 at ${(100 * r.over2).toFixed(1)} %`);
   }
   ok(uneven.length === 0 && said.length === 4, 'at the iPad\'s size the closed ball of Zip it up shows one light at one place of its round, whichever way a hand has turned it: on 532, where he spoke, 432, 2222 and 23∞', uneven.length ? uneven.join('; ') : `(of 255, at 99 places in a hundred; places off by over 2, its points among them: ${said.join('; ')})`);
 

@@ -956,6 +956,11 @@ stands and say so.
   motion took 3.4 s. The flag `zip.unfold` puts the zipper's own back. On the other surfaces Zip it up ends on a ball
   and Unfold on the Surface's figure, so an unfolding can be reused there only if Zip it up ends on the Surface's
   figure too. Whether it should, he has not said. (`REQUESTS.md`, the entry of Sun 13 Dec, 09:06 & 12:28.)
+  18 Dec 13:33, on 732: *"when I'm doing the zip proof, I want the endpoints to be more pointed, like in the original
+  visualization of the shape."* That settles the cone points and no more: on Zip it up's ball a zipped cone point is
+  the spike the Surface's figure gives it (`src/zipspike.js`), where it was a flat mark. The ball is still the
+  zipper's own, with its handles and crosscaps at their sites, and the question above stands for them.
+  (`REQUESTS.md`, the entry of Fri 18 Dec, "In the zip proof a cone point is a spike".)
 - **The red line where a sheet passes through itself.** 14 Dec 10:14: *"mark it with a red line so I can see a red
   line indicating where the self-intersection is happening."* Built for every unfolding whose sheet does (×, 2×, 3×,
   22×, ××) and for the zip of × that plays its unfolding. His to say: whether the seam Zip it up rests on, gray like

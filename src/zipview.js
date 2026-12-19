@@ -25,6 +25,7 @@ import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
 import { pageShutter } from './api.js';
 import { defineFlag, flag } from './flags.js';
 import { crossFilm, isCrossDisc } from './zip-unfold.js';
+import { addSpike, coneRing, coneDir, spikeDims, dirBetween, roomFor, MARK_BEYOND } from './zipspike.js';
 import { crossShown } from './unfold.js';
 
 // One press of the key plays every step that is left, one after another, with a moment's rest after each; a press on
@@ -115,7 +116,11 @@ export function phasesOf(s, colorOf, point = null) {
 export function createZipView(els, { isDark = () => false, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
   // (pos: the steps that are done; part, 0 .. 1: how far the next one has come, where a hand or a key has left it)
   let stage = null, patch = null, all = null, pos = 0, part = 0, busy = null, open = false, closing = false, picks = [], name = '', back = null, plays = 0, zipZHeld = false, endFade = null;
-  let markLayer = null, activeMarks = null;
+  let markLayer = null, activeMarks = null, activeCones = null;   // (activeCones: the spikes on the stage now, for the checks)
+  // (the cone points of the patch: the ring they stand on and how large their spikes are, the colours of their tips
+  //  for the renderer, and the points themselves, each with how far its mark's far side is from its ball's middle,
+  //  in ball radii: zipspike.js)
+  let ring = coneRing(null), tips = [], points = [];
   const markEls = [];
   // (auto: the key's play is on, step after step; restTimer: the rest between two of its steps is running)
   let auto = false, restTimer = 0;
@@ -191,7 +196,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   function syncTheme() {
     if (!stage) return;
     setDark(!!isDark());
-    stage.R.setStyle({ front: THEME.front, back: THEME.back, opacity: THEME.opacity, background: null });
+    stage.R.setStyle({ front: THEME.front, back: THEME.back, opacity: THEME.opacity, background: null, palette: tips.map((rgb) => ({ front: rgb, back: rgb })) });
   }
   function ensureMarkLayer() {
     if (markLayer || typeof document === 'undefined') return;
@@ -405,20 +410,77 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
   }
   /**
    * The cone points (and cusps) zipped among the first k steps, on the ball that `looks` draws. A cone point is where
-   * its seam ended; the tidy picture keeps no seam, so the marks stand in a ring round the place where the patch's rim
-   * was when they were zipped (site 0 of the ball: the rim stays there while the points are zipped), in the patch's
-   * order. They ride the ball: it is turned anew whenever what stands on it changes.
+   * its seam ended; the tidy picture keeps no seam, so the points stand in a ring about the place where the patch's
+   * rim was when they were zipped (site 0 of the ball: the rim stays there while the points are zipped), in the
+   * patch's order. They ride the ball: it is turned anew whenever what stands on it changes. Each is a spike in the
+   * shape the Surface's own figure gives a cone point, its mark beyond the tip (zipspike.js): his note of Fri 18 Dec
+   * 2026, 13:33, "I want the endpoints to be more pointed, like in the original visualization of the shape."
    */
-  function coneMarksFor(k, looks) {
+  const coneSite = (looks) => { const slot = slots(looks.length).list[0]; return { slot, site: ballOf(slot, 20, aimedLooks(looks, true)[0]).sites[0].site }; };
+  /** A cone point as it stands on that ball: its place, its order (a cusp: without end) and the tint of its tip. */
+  const coneAt = (z, { slot, site }) => ({ id: z.id, kind: z.kind, order: z.order, spike: z.kind === 'cusp' ? Infinity : z.order, color: z.color, c: slot.center, R: slot.R, dir: coneDir(site, ring.psi, z.index, z.of), tint: z.tip || 0 });
+  function conesFor(k, looks) {
     if (!all || !looks.length || looks[0].kind !== 'ball') return [];
     const pts = [];
     for (let i = 0; i < k && i < all.steps.length; i++) { const z = patch.zips.get(all.steps[i].id); if (z.kind === 'cone' || z.kind === 'cusp') pts.push(z); }
     if (!pts.length) return [];
-    const slot = slots(looks.length).list[0], site = ballOf(slot, 20, aimedLooks(looks, true)[0]).sites[0].site, rho = 0.55 * slot.R;
-    return pts.map((z) => {
-      const phi = Math.PI / 2 + (2 * Math.PI * z.index) / Math.max(1, z.of);
-      return { id: z.id, kind: z.kind, order: z.order, color: z.color, p: site.point(rho * Math.cos(phi), rho * Math.sin(phi), 0.012 * slot.R), alpha: 1, xray: 0.3 };
-    });
+    const where = coneSite(looks);
+    return pts.map((z) => coneAt(z, where));
+  }
+  /** The spike of a cone point as a part of a scene: where it stands now, and how far it has risen. */
+  const spikeOn = (scene, cn, dir = () => cn.dir, grow = () => 1) => addSpike(scene, { c: cn.c, R: cn.R, order: cn.spike, k: ring.k, dir, grow, tint: cn.tint });
+  /** The mark of a cone point: beyond its spike's tip. */
+  const markOf = (cn, spike, alpha = 1) => ({ id: cn.id, kind: cn.kind, order: cn.order, color: cn.color, p: spike.beyond(), alpha, xray: 0.3 });
+  /**
+   * Room in a ball's frame for the spikes and the marks beyond them: all the patch's points, as they stand on the ball
+   * that `looks` draws, whether zipped yet or not. So a ball of a patch with cone points is framed with that room from
+   * its first picture, and no zip of a point moves the eye. The view's strip of keys lies over the foot of the box, so
+   * what points down has the room the bare ball has there (zipspike.js, roomFor).
+   */
+  function withRoom(frame, looks) {
+    if (!frame || !points.length || !looks || !looks.length || looks[0].kind !== 'ball') return frame;
+    const where = coneSite(looks), slot = where.slot, c = frame.center;
+    const need = roomFor(points.map(({ z, far }) => ({ dir: coneDir(where.site, ring.psi, z.index, z.of), far })), slots(1).frame.radius);
+    return { center: c, radius: Math.max(frame.radius, Math.hypot(slot.center[0] - c[0], slot.center[1] - c[1], slot.center[2] - c[2]) + need * slot.R) };
+  }
+  /**
+   * The spikes of a step's phase, added to its scene once: those of the points zipped before, as they stand; and, in
+   * the phase that zips a point, that point's own. It rises where the two edges meet (the corner of the purse:
+   * moves.js) as the purse closes, and goes from there to its place on the ring, so that the tidy picture after the
+   * step finds it where the step left it. -> the marks of that scene, read at every frame.
+   */
+  function spikesOf(ph, prev, z, after) {
+    const sc = ph.scene;
+    if (!sc.zipSpikes) {
+      const live = { u: 0 }, kit = { live, prev: prev.map((cn) => ({ cn, spike: spikeOn(sc, cn) })), own: null };
+      if (sc.coneFns.length && after && (z.kind === 'cone' || z.kind === 'cusp')) {
+        const cn = coneAt(z, after);
+        // (the corner on the purse's rim, from the ball's middle; before the mark is there: the point's place on the ring)
+        const meet = () => {
+          const m = sc.positions ? sc.coneMarks()[0] : null;
+          if (!m || !m.p) return null;
+          const v = [m.p[0] - cn.c[0], m.p[1] - cn.c[1], m.p[2] - cn.c[2]], l = Math.hypot(v[0], v[1], v[2]);
+          return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : null;
+        };
+        // (it stands at the corner while the purse closes, and goes to its place over the last two fifths, as the seam's
+        //  arrows go: moves.js fades them from 0.7)
+        const dir = () => { const from = meet(); return from ? dirBetween(from, cn.dir, smooth((live.u - 0.6) / 0.4)) : cn.dir; };
+        const spike = spikeOn(sc, cn, dir, () => smooth((live.u - 0.1) / 0.75));
+        kit.own = { cn, spike, alpha: () => smooth(Math.min(1, live.u / 0.25)) };
+      }
+      sc.zipSpikes = kit;
+    }
+    const kit = sc.zipSpikes;
+    if (!kit.prev.length && !kit.own) return { live: kit.live, marks: null, cones: null };
+    return {
+      live: kit.live,
+      marks: () => {
+        const out = kit.prev.map(({ cn, spike }) => markOf(cn, spike));
+        if (kit.own) { const a = kit.own.alpha(); if (a > 0.01) out.push(markOf(kit.own.cn, kit.own.spike, a)); }
+        return out;
+      },
+      cones: () => (kit.own ? [...kit.prev, kit.own] : kit.prev),
+    };
   }
 
   /**
@@ -457,7 +519,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     lie = { j: pcs.steps.map((_, s) => (s < pos ? 1 : 0)), v: 0 };
     const live = lie;
     picks = [];
-    activeMarks = null;
+    activeMarks = null; activeCones = null;
     stage.extraMarkers = pieceLabels(live);
     stage.setScene(piecesScene(live), { center: [0, 0, 0], radius: FLAT * lay.extent }, reframe);
     placeMarks();
@@ -479,7 +541,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     if (own) {
       const rest = own.tidy();
       picks = [];
-      activeMarks = null;
+      activeMarks = null; activeCones = null;
       stage.extraMarkers = null;
       stage.setScene(rest.scene, rest.frame, reframe);
       placeMarks();
@@ -487,13 +549,15 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       return;
     }
     const { state, looks } = all.hist[pos - T];
-    const cones = coneMarksFor(pos - T, looks);
+    const cones = conesFor(pos - T, looks);
     const built = buildScene(state, aimedLooks(looks, cones.length > 0), { colorOf, hot: nextId, n: state.comps.length > 2 ? 30 : 40 });
     picks = built.picks;
-    activeMarks = cones.length ? () => cones : null;
+    const spikes = cones.map((cn) => spikeOn(built.scene, cn));
+    activeMarks = cones.length ? () => cones.map((cn, i) => markOf(cn, spikes[i])) : null;
+    activeCones = cones.length ? () => cones.map((cn, i) => ({ cn, spike: spikes[i] })) : null;
     stage.extraMarkers = null;
     const flat = looks.every((l) => l.kind === 'poly');
-    stage.setScene(built.scene, flat ? { center: built.frame.center, radius: built.frame.radius * 0.8 } : built.frame, reframe);
+    stage.setScene(built.scene, flat ? { center: built.frame.center, radius: built.frame.radius * 0.8 } : withRoom(built.frame, looks), reframe);
     placeMarks();
     panel();
   }
@@ -598,18 +662,21 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     return rows.get(k);
   }
   function zipRow(e) {
-    const s = all.steps[e], prev = coneMarksFor(e, s.looks0);
-    return capture(s).map((ph) => ({
-      scene: ph.scene,
-      frame: ph.frame,
-      marks: null,
-      coneMarks: ph.scene && (prev.length || ph.scene.coneFns.length)
-        ? () => [...prev, ...ph.scene.coneMarks()]
-        : prev.length ? () => prev : null,
-      seconds: ph.seconds,
-      rest: !ph.scene,
-      set: ph.step,
-    }));
+    const s = all.steps[e], z = patch.zips.get(s.id), prev = conesFor(e, s.looks0);
+    const after = s.looksAfter && s.looksAfter.length && s.looksAfter[0].kind === 'ball' ? coneSite(s.looksAfter) : null;
+    return capture(s).map((ph) => {
+      const kit = ph.scene ? spikesOf(ph, prev, z, after) : null;
+      return {
+        scene: ph.scene,
+        frame: withRoom(ph.frame, after ? s.looksAfter : s.looks0),
+        marks: null,
+        coneMarks: kit ? kit.marks : null,
+        cones: kit ? kit.cones : null,
+        seconds: ph.seconds,
+        rest: !ph.scene,
+        set: kit ? (u) => { kit.live.u = u; ph.step(u); } : ph.step,
+      };
+    });
   }
   /** Piece-assembly before the zips: a group joins the middle, and after the last of them the whole settles into the regular patch. */
   function joinRow(k) {
@@ -624,6 +691,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
     ph.set(u);
     if (ph.live) lie = ph.live;
     activeMarks = ph.coneMarks || null;
+    activeCones = ph.cones || null;
     const frame = ph.radius ? { center: [0, 0, 0], radius: ph.radius(toward) } : ph.frame;
     if (cut || !shown || shown.scene !== ph.scene) { stage.extraMarkers = ph.marks; stage.setScene(ph.scene, frame, cut); }
     else { if (ph.radius) stage.R.setFrame(frame, false); stage.refresh(); }
@@ -848,6 +916,16 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       if (busy) busy.halt();                                 // (a step of the patch before this one: it ends where it is)
       patch = p; name = nm; back = from;
       for (const z of patch.zips.values()) z.rgb = rgbOf(z.color);
+      // (the cone points: their ring; a tint for each colour of theirs, 4 and up, sixteen at the most; and each with
+      //  how far out its mark stands. A mark is some 12 px across: a twentieth of the ball's radius on his smallest screen.)
+      ring = coneRing(patch); tips = []; points = [];
+      { const seen = new Map();
+        for (const z of patch.zips.values()) {
+          if (z.kind !== 'cone' && z.kind !== 'cusp') continue;
+          if (!seen.has(z.color) && tips.length < 16) { seen.set(z.color, tips.length); tips.push(z.rgb); }
+          z.tip = seen.has(z.color) ? 4 + seen.get(z.color) : 0;
+          points.push({ z, far: 1 + spikeDims(z.kind === 'cusp' ? Infinity : z.order, 1, ring.k).h + MARK_BEYOND + 0.06 });
+        } }
       all = stepsOf(patch);
       pcs = piecesOf(patch); lay = pcs ? layoutOf(pcs, 1) : null; T = pcs ? pcs.steps.length : 0;
       rows = new Map(); shown = null; held = false; want = null; drawn = '';
@@ -895,7 +973,7 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       if (els.key) els.key.setAttribute('aria-pressed', 'false');
       // (the Surface's figure comes back as the patch goes; the strip goes at once)
       if (endFade) { endFade(); endFade = null; }
-      const under = (els.under || []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
+      const under = (els.under || []).filter(Boolean), shut = () => { endFade = null; closing = false; if (open) return; activeMarks = null; activeCones = null; placeMarks(); els.root.hidden = true; delete els.root.dataset.closing; if (els.stageEl) els.stageEl.style.opacity = ''; };
       closing = true;
       els.root.dataset.closing = '1';
       endFade = fade([{ els: [els.stageEl], from: 1, to: 0 }, { els: under, from: 0, to: 1 }], now || !stage || stage.R.reducedMotion ? 0 : SWAP_MS, shut);
@@ -930,6 +1008,24 @@ export function createZipView(els, { isDark = () => false, onChange = () => {}, 
       closing: els.root.dataset.closing === '1', spinning: spin.active(), q: stage && stage.R.getView ? stage.R.getView().q : null,
       // (blur: the shutter's word on the frame shown; frames, moments: the renderer's count of frames and the last one's moments)
       blur: stage && stage.R && typeof stage.R.blurInfo === 'function' ? stage.R.blurInfo() : null, frames: stage && stage.R && stage.R.stats ? stage.R.stats.frames : 0, moments: stage && stage.R && stage.R.stats ? stage.R.stats.moments || 0 : 0,
+      // (ball: the first ball of the picture, where its middle stands in the canvas and how wide its round is there, css px;
+      //  null while the patch is still flat. For the checks that look at the ball's own light, beside its spikes.)
+      get ball() {
+        const looks = all && stage && stage.R.project && pos >= T ? all.hist[Math.min(pos - T, all.hist.length - 1)].looks : null;
+        if (!looks || !looks.length || looks[0].kind !== 'ball') return null;
+        const slot = slots(looks.length).list[0], c = slot.center, o = stage.R.project(c);
+        if (!o || !o[2]) return null;
+        let r = 0;
+        for (const e of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const q = stage.R.project([c[0] + slot.R * e[0], c[1] + slot.R * e[1], c[2] + slot.R * e[2]]); if (q && q[2]) r = Math.max(r, Math.hypot(q[0] - o[0], q[1] - o[1])); }
+        return { c: [Math.round(10 * o[0]) / 10, Math.round(10 * o[1]) / 10], r: Math.round(10 * r) / 10 };
+      },
+      // (cones: the spikes of the cone points on the stage now: where each one's foot and tip stand in the canvas, css px,
+      //  how high it has risen, in ball radii, and how wide its foot is, as an angle of the ball. Worked out when asked for.)
+      get cones() {
+        if (!stage || !activeCones || !stage.R.project) return [];
+        const at = (p) => { const s = stage.R.project(p); return s && s[2] ? [Math.round(10 * s[0]) / 10, Math.round(10 * s[1]) / 10] : null; };
+        return activeCones().map(({ cn, spike }) => { const f = spike.foot(), q = spike.tip(); return { id: cn.id, kind: cn.kind, order: cn.order, foot: at(f), tip: at(q), height: Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]) / cn.R, wide: spike.dims.th0 }; });
+      },
       marks: els.canvas ? markEls.filter((el) => el._c && el._c.vis).map((el) => { const r = el.getBoundingClientRect(), c = els.canvas.getBoundingClientRect(); return { id: el.dataset.id || '', kind: el.dataset.kind || '', order: Number(el.dataset.order), alpha: el.style.opacity === '' ? 1 : Number(el.style.opacity), x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top, fill: el.firstChild ? el.firstChild.style.fill : '' }; }) : [] }),
   };
   return api;
