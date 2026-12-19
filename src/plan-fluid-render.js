@@ -304,9 +304,13 @@ export function hypChildEnterPpt(dev, s, out) {
   const centerDetail = highWall && chart === 'disc' && gpuClassNow === 'desktop_high' && tierR === 0;
   const highWall1xH = highWall && !isUhpH && !centerDetail && zoom <= 1.38;
   const phoneKleinTier2 = isPhone && tierR >= 2 && chart === 'klein' && zoom <= 1.25;
-  // On a native desktop disc a 512² parent can already be soft at 1.65 px/texel
-  // (3333 in a wide laptop frame). Keep the extra headroom on costlier paths.
-  const refineDisc = chart === 'disc' && !isDyeOnlyH && DYE_RES === 512 && wallCountH < 12
+  // On a native desktop disc the parent can already be soft at 1.65 px/texel
+  // (3333 in a wide laptop frame at 512², ∗488 and the pieces as wide as the disc at 1024²).
+  // (not of BASE: the page calls a picture soft from 1.65, fidelity.js SHARP_MAX, and the window opened at 2.15 unless
+  //  the parent was 512² and the piece had under twelve walls: between the two a resting disc stayed soft for good, 18
+  //  of the catalogue's 88 hyperbolic surfaces in the laptop's window, Sat 19 Dec 2026. Now by the chart, the class and
+  //  the level alone. Keep the extra headroom on costlier paths.)
+  const refineDisc = chart === 'disc' && !isDyeOnlyH
     && gpuClassNow === 'desktop_high' && tierR === 0;
   const enterPptH = phoneKleinTier2 ? 4.0 : deferDyeOnlyDiscH ? 3.5 : highWall1xH ? 4.50
     : highCuspTabletUhp ? 1.95 : isPhone ? (zoom <= 1.2 ? 2.75 : 2.50) : isTouch ? 2.05 : refineDisc ? 1.65 : 2.15;

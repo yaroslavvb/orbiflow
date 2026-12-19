@@ -295,5 +295,6 @@ export const FILES = [
   'unfold/the-edges-between-tiles-go-out-to-the-rim.mjs',
   'fluid/pinch-soft-end.mjs',
   'fluid/slider-follows-every-frame.mjs',
+  'fluid/resting-jets-sharp-on-a-desk.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

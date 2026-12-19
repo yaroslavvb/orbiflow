@@ -2,9 +2,11 @@
 // (./legacy/plan-fluid-render.mjs), which are git's lines of src/fluid-gl-render.js at df5c945.
 // The steps: the head of tools/lib/plan-proof.mjs.
 import test from 'node:test';
+import assert from 'node:assert/strict';
 import * as plan from '../src/plan-fluid-render.js';
 import * as legacy from './legacy/plan-fluid-render.mjs';
 import { proveLevers, freeOf } from '../tools/lib/plan-proof.mjs';
+import { DEVICE_ROWS } from '../src/device-profile.js';
 
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid-render.js), each by its id,
 // with the reason.
@@ -72,10 +74,13 @@ proveLevers(test, {
     // For a high-wall disc on a full-quality desktop, expect the same
     // thresholds as the ordinary disc. Keep the historical inputs and
     // thresholds for every other combination.
+    // (Sat 19 Dec 2026: and on that desktop every disc opens its window where the page begins to call the picture
+    //  soft, 1.65, whatever its ink grid and its walls: the old lines gave that to a 512² grid under twelve walls
+    //  alone, so they are asked as for such a disc. test/legacy/plan-fluid-render.mjs stays as it was at df5c945.)
     const { chart, frame, wallCountH, DYE_RES, tierR } = cell;
-    const centerDetail = chart === 'disc' && !frame.args?.dyeOnly && wallCountH >= 12 &&
-      DYE_RES >= 1024 && frame.gpuClassNow === 'desktop_high' && tierR === 0;
-    const reference = centerDetail ? { ...cell, wallCountH: 11 } : cell;
+    const deskDisc = chart === 'disc' && !frame.args?.dyeOnly && frame.gpuClassNow === 'desktop_high' && tierR === 0;
+    const centerDetail = deskDisc && wallCountH >= 12 && DYE_RES >= 1024;
+    const reference = deskDisc ? { ...cell, wallCountH: Math.min(wallCountH, 11), DYE_RES: 512 } : cell;
     return { ...legacy.hypChildEnterPpt(reference), centerDetail };
   }, flowShortPasses(cell) {
     const { tabletUhpFlow, shortPasses } = legacy.flowShortPasses(cell);
@@ -84,4 +89,27 @@ proveLevers(test, {
   planFile: new URL('../src/plan-fluid-render.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-render.mjs', import.meta.url),
   free: Object.fromEntries(Object.keys(plan.LEVERS).map((name) => [name, cellOf(STAND_INS[name])])),
+});
+
+// The class of the note that set 1.65 for one case (3333 in a wide laptop frame, a 512² grid): a resting disc that the
+// page calls soft gets its window on a desk at the full level, whatever the grid and the walls; and nothing else moved.
+test('plan-fluid-render.js: on a desk at the full level every disc opens its window at 1.65, where the page begins to call it soft', () => {
+  const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
+  const desk = view(false, false, 'desktop_high'), touchDesk = view(false, true, 'desktop_high'), tablet = view(false, true, 'tablet_high'), phone = view(true, true, 'mobile_mid');
+  const at = (dev, more) => plan.hypChildEnterPpt(dev, { chart: 'disc', args: null, cuspCount: 0, zoom: 1, wallCountH: 8, DYE_RES: 1024, tierR: 0, ...more }, {});
+  for (const DYE_RES of [512, 1024, 1536]) for (const wallCountH of [3, 8, 11, 12, 18]) {
+    const got = at(desk, { DYE_RES, wallCountH });
+    assert.equal(got.enterPptH, 1.65, `the disc, ${DYE_RES}², ${wallCountH} walls`);
+    assert.ok(Math.abs(got.stayPptH - 1.35) < 1e-9, `the disc stays to 1.35, ${DYE_RES}², ${wallCountH} walls`);
+  }
+  // (the other charts, a lowered level, the ink-only mode and the other devices keep what they had)
+  assert.equal(at(desk, { chart: 'klein' }).enterPptH, 2.15);
+  assert.equal(at(desk, { chart: 'band' }).enterPptH, 2.15);
+  assert.equal(at(desk, { chart: 'uhp' }).enterPptH, 2.15);
+  assert.equal(at(desk, { chart: 'klein', wallCountH: 12 }).enterPptH, 4.5);
+  assert.equal(at(desk, { tierR: 1 }).enterPptH, 2.15);
+  assert.equal(at(desk, { args: { dyeOnly: true } }).enterPptH, 3.5);
+  assert.equal(at(touchDesk, {}).enterPptH, 2.05);
+  assert.equal(at(tablet, {}).enterPptH, 2.05);
+  assert.equal(at(phone, {}).enterPptH, 2.75);
 });

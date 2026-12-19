@@ -312,6 +312,13 @@ export function dyeRes(dev, s) {
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
       && tier <= 1 && isWideEuclidPlane(dev, s)
     ) return Math.max(1024, base);
+    // (not of BASE: a frieze in the plane on a desk, as a wallpaper has had it. Its 512 texels were 2.5 device px to a
+    //  texel in the laptop's window, which the page calls soft, on each of the seven friezes, Sat 19 Dec 2026.)
+    if (
+      domain.kind === 'E' && domain.frieze && chart === 'plane'
+      && DEVICE_PREDICATES.desktopHighNoTouch(dev)
+      && tier === 0 && Math.min(lastCanvasW, lastCanvasH) >= 900
+    ) return Math.max(1024, base);
     if (powerVrD && !dyeOnlyNow) {
       return Math.min(base, domain.kind === 'E' ? (domain.rosette ? 512 : 256) : 384);
     }

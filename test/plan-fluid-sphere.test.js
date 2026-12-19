@@ -27,7 +27,9 @@ function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs
   const t = tier || 0;
   const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && t <= 1;
   const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
-  return ((hiDesk || hiTablet) && Gs.chartId !== 2 && G >= 2 && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
+  // (Sat 19 Dec 2026: a desk gives the sphere with no symmetry, the group of order 1, the large cube too)
+  const anyGroup = hiDesk ? G >= 1 : G >= 2;
+  return ((hiDesk || hiTablet) && Gs.chartId !== 2 && anyGroup && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
 }
 
 // The four sides of a face that src/fluid-sphere-gl.js gave out at BASE (its lines 37-40). They moved into the plan
@@ -51,4 +53,18 @@ proveLevers(test, {
   free: {
     base: (dev, s) => ({ ...freeOf(dev, s), ...SIZES_AT_BASE }),
   },
+});
+
+test('plan-fluid-sphere.js: a desk gives the sphere with no symmetry the large cube, as it gives every group', () => {
+  const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
+  const desk = view(false, false, 'desktop_high'), tablet = view(false, true, 'tablet_high'), phone = view(true, true, 'mobile_mid');
+  const args = { curLowTier: false, tier: 0, G: 1, Gs: { chartId: 0 }, wPx: 3410, BASE_DYE_RES: 512 };
+  for (const chartId of [0, 1, 3, 4]) assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId } }), 768, `chart ${chartId}`);
+  assert.equal(plan.dyeFaceRes(desk, { ...args, tier: 1 }), 768, 'the desk\'s first lowered level');
+  assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId: 2 } }), 512, 'Peirce\'s chart keeps the small cube');
+  assert.equal(plan.dyeFaceRes(desk, { ...args, wPx: 899 }), 512, 'a narrow picture');
+  assert.equal(plan.dyeFaceRes(desk, { ...args, tier: 2 }), 512, 'a level lowered twice');
+  assert.equal(plan.dyeFaceRes(tablet, args), 512, 'a tablet keeps the small cube for the group of order 1');
+  assert.equal(plan.dyeFaceRes(tablet, { ...args, G: 2 }), 768, 'a tablet, a group');
+  assert.equal(plan.dyeFaceRes(phone, { ...args, BASE_DYE_RES: 256 }), 256, 'a phone');
 });

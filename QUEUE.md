@@ -615,6 +615,71 @@ line where an unfolding sheet passes through itself"): `src/self-cross.js` finds
 
 **Done when** the bottle has its line all the way, and a found line begins at a point and ends on the rim.
 
+### 33. The holes in the picture's quality that the sweeps of Sat 19 Dec 2026 left
+
+His typed ask that day: "Look for holes in rendering quality and find ways to improve them". What was mended is in
+`REQUESTS.md` (the entry of that day): a desk's resting discs, the friezes, the plain sphere, and the style of the
+marks over the Clocks. Three sweeps found the rest, in Chromium on the mini at his laptop's size (1705x1082 at 2):
+the Jets of the catalogue's 155 surfaces at rest in every chart, read by the page's own meter (469 views); every
+2D print's light at rest against under a hand, every device pixel counted as light (110 views of `∗642`, `2222`,
+`532`); and the Jets at rest with the finer window as the page chooses and with it off. Worst first, each with its
+measure and a way to mend it:
+
+- **The band of a hyperbolic surface rests blurry**: 67 of 88 surfaces, 5.7 to 12.4 device px to a sample of ink
+  (the meter says blurry from 2.6), with the finer window open. The band shows the whole length of a geodesic at
+  one size; the ink's grid is even in the piece's own disc, and the window is a disc about the middle of the
+  picture, so both thin out along the band: with the window 2.4 px in the middle and 5.7 to 6.8 at the sides, where
+  on some surfaces it is coarser than the grid it covers (`3333`: 3.7 at the sides without it, 5.65 with). A way: a
+  window that is even in the band's own coordinates, a third shape beside the disc's and the half-plane's
+  (`src/fluid-hyp-zoom-gl.js`, `winMode`): 2560 by 1440 of ink is 1.3 px in the laptop's window. Until then, at
+  the sides, the finer of window and grid should show.
+- **Klein rests soft**: 73 of 88, 2.1 px in the middle and 2.5 to 2.8 at worst with the window open. The chart
+  shows the middle twice as large as the disc does, and the window is held to 1536² under a zoom of 1.45
+  (`hypZoomDyeRes`, `src/plan-fluid-parts.js`), a rule that goes by the zoom and not by the chart. A way: cap it by
+  what the chart shows (Klein at 1 is the disc at 2): 2048² is 1.58. That is 1.8 times the window's passes: time it
+  on his laptop first. And a piece of twelve walls or more opens no window in Klein under 4.5 px (`oo`, `o22`,
+  `o∗∗`, `oof` rest blurry at 3.6 to 3.9 where the page opens on Klein).
+- **The stereographic view of a round surface rests blurry at its sides** (27 of 27: 3.0 px at the sides, 1.07 in
+  the middle), and its finer window is open at 1 to no gain: the meter reads the same with it and without (the
+  middle, the sides, the ink's footprint 2.33), the middle of the picture holds less fine detail with it (the mean
+  step of light between neighbouring pixels: 26.8 and 24.5 with it, 41.4 and 33.9 without, taken in turn), and it
+  runs a second fluid. A way: cap its entry by the middle, as Peirce's is (`sphereChildEnter`,
+  `src/plan-fluid-render.js`). It is the same waste on a tablet and a phone, whose window is coarser still.
+- **Peirce's four branch points** are smears 110 to 170 px wide (5.5 px at the meter's samples, which stand on
+  them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3). A way: the large cube
+  for Peirce on a desk (`dyeFaceRes`) halves them, and a small window at each point would do the rest. The meter
+  should count area and not samples that stand on a point.
+- **Thin-line prints lose light in motion on the sphere's flat charts** (sphere-gl's shutter): the Commas, the
+  Drops and the Pinwheels 9 to 11 parts in a hundred on Lambert's disc, 17 to 28 on Peirce's square and 13 to 21
+  on the stereographic view; Ripples, Rings, Weave and Kagome 3 to 5 on Lambert.
+- **On the band two painters take turns**: chain-gl at rest and domain-gl in motion. The Rings lose 16 parts in a
+  hundred of their light when the hand moves, the Ripples gain 9.
+- **Kagome through the pool** loses 5 (disc), 8 (band) and 4 (Klein): a moving picture painted on a canvas is
+  painted at 1.1 px to the CSS px (`PAT_PX_PER_CSS_MIN`, `src/disc.js`) for a screen of 2.
+- **The Clocks and the Scrolls gain light in motion**: 6 and 4 parts in a hundred on `∗642`'s disc, 4 on its band,
+  2 in Klein; his laptop counted 49 pops in 53 episodes of `∗642`'s Clocks that morning. The marks' own style is
+  mended. What is left: the shutter places the mesh's picture between pixels as light, where the canvas at rest
+  smooths an edge as it is shown, so a thin bright line comes out bolder. Tried and measured: placed as shown, and
+  the exposure still added up as light (`sampleLin`, a third way of reading, `uSrcLinear` 2; the two passes keep a
+  picture as shown between them): 6 becomes 2.5 on the disc and nothing in Klein. But it costs the card 5 to 10
+  parts in a hundred more at a slow drag and 30 at a fast one (the mini's M4 at 3410x2164: 8.0 to 8.6 ms, 14.3 to
+  19.2 ms), and the Clocks have stalled his laptop before. So: in one pass, for slow motion only, where it is seen.
+  The trial is the branch `claude/shutter-placement-experiment`.
+- **The Clocks' mesh is smoothed with two samples to a pixel above 5 million pixels** (his laptop's window), four
+  below (`src/clocks-mesh-gl.js`): its outlines are beaded while they move. Four there was not timed on his laptop.
+- **The meter.** (a) `luma-pop` on the ground goes by the mean of the darker sixteenths of the picture, which a
+  blur of the figures raises while the ground stands (measured pixel for pixel, the ground holds exactly): the
+  ground should be read from the picture's own darkest pixels. (b) `blank-screen` and `content-vanished` from the
+  Surface tab where the figure is small in its pane (Costa's surface of `o∞∞∞` zoomed out: 5 parts in a hundred of
+  the pane; seven records in three minutes on Thu 17 Dec): 84 such records in the week, about half of this kind,
+  the rest the half-plane (no longer offered), the Jets' first frames and deep zooms into dark water. (c) The
+  analytic audit (`tools/perceptual-audit.mjs --analytic`) goes by thresholds and screens that are not the page's.
+- Not swept: the wheel's cadence (910 `wheel-jerk-pop` in the week), `chroma-pop` (4,568, the most of any kind),
+  `center-pixelated` (2,024), the zoom's pops; any zoom but 1 at rest.
+
+**Done when** each line above is mended or has its reason to stay, and the three sweeps run as tools under `tools/`
+at his three screens.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

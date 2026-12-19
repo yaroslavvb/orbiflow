@@ -23505,3 +23505,104 @@ The checks that stood made their zoom with a wheel, or about a point that stands
 **Two readings, and why nothing is built.** On a hyperbolic disc the rim looks the same at every zoom, so a zoom with no end goes on showing more. The point at infinity of Riemann's sphere does not: the copies there get finer faster than a zoom opens them (a copy's size on the screen goes down as the zoom goes up), so the haze grows as the square root of the zoom, two and a half times as wide at 50 and three and a half at 100, where it fills most of the picture. Away from that point, and on a round surface, a zoom past 8 shows a part of one copy and the ink's own grain. So the end could be taken off the zoom there as it was on the disc, and the wheel would never stop, but the picture would not go on showing more. Whether he wants that, or means something else that the zoom into that point should show, is his to say: `DESIGN_PRINCIPLES.md`, "His to decide". The flat and the round surfaces keep the zoom's end at 8.
 
 **Found on the way, in the endless zoom of the disc** (not mended; `QUEUE.md`, item 23; Hub #431.4): past a zoom of 8 a one-finger drag has no shutter, and the top line counts every frame there as a ghost.
+
+## Sat 19 Dec 2026, typed in a session · Holes in the picture's quality: swept, and the first four mended · Hub #436
+
+> Look for holes in rendering quality and find ways to improve them
+
+(Sat 19 Dec, about 10:40, typed to the session that had mended the pinch and the slider the night before. No note
+of his names a view; the class is the ask.)
+
+**Telemetry.** His laptop that morning (macOS 26 · Chrome 159 · M5 Max, build `484fd0c`, 104 episodes by then):
+`∗488`'s Jets rested soft (episodes 32014 to 32016: 1.81 to 1.99 device px to a sample of ink, 1024² of ink, no
+finer window); `∗642`'s Clocks counted 49 pops in 53 episodes, most of them `luma-pop` between the painter of rest
+and the painter of motion (episode 32040: 16 under two wheel slides). The week before, all devices: 1,403 blurry and
+1,385 soft of 11,326 graded episodes during use, and 13,658 pops.
+
+**How it was looked for** (Chromium on the mini at his laptop's size, 1705x1082 at 2 px to the CSS px; frame by
+frame behind the collector's guard; stills looked at pixel for pixel):
+
+- **At rest, by the page's own meter**: the Jets of every surface of the catalogue (155) in every chart the page
+  lists for it, 469 views. 227 sharp, 111 soft, 131 blurry (the meter says soft from 1.65 device px to a sample of
+  ink, blurry from 2.6). By chart, not sharp: the band 78 of 88, Klein 77 of 88, the disc 24 of 88, the plane 7 of
+  40, Peirce's square 27 of 27, the stereographic view 27 of 27, the globe 1 of 27, Lambert's disc 1 of 18.
+- **Light at rest against under a hand**, every device pixel counted as light: each 2D print on `∗642`, `2222` and
+  `532` in every chart, 110 views. (A first count from a picture the browser had halved read a blurred picture as
+  brighter than it is: that count is not used.)
+- **The finer window on and off**: the hyperbolic and the round surfaces at rest, the page's choice against the
+  window switched off.
+- **The week's records of a blank or vanished picture** (84 episodes), one replayed (29775) and looked at.
+
+**Class.** What a picture of the page shows of its own content: how fine it is at rest (surface × chart × screen),
+whether it holds its light and its lines' weight between rest and motion (print × chart), and whether any part of
+it is missing. Beside it and not this ask: the pace of the pictures, the wheel's cadence, ghosts.
+
+**Built** (a desk at the full level: no touch, the strongest class of card; a tablet and a phone keep what they had)
+
+- **A disc that the page would call soft opens its finer window.** The window opened at 2.15 px to a sample
+  unless the ink's grid was 512² under twelve walls, a rule made for one earlier case (`3333` in a wide laptop
+  frame). Between 1.65 and 2.15 a resting disc stayed soft for good: 18 of the 88 hyperbolic surfaces, `∗488` on
+  his laptop that morning among them. Now by the chart, the class and the level alone (`hypChildEnterPpt`,
+  `src/plan-fluid-render.js`).
+- **A frieze in the plane gets the wallpaper's grid**: 1024² of ink where it had 512², 2.54 px to a sample (`dyeRes`,
+  `src/plan-fluid.js`). All seven.
+- **The sphere with no symmetry gets the large cube** (768 a face), which every group's sphere had: `1` was soft on
+  the globe and blurry on Lambert's disc (`dyeFaceRes`, `src/plan-fluid-sphere.js`).
+- **The marks over the Clocks keep their style when the hand moves.** At rest a mirror over the Clocks (and over
+  the Draw print) is stroked 1.1 px wide in the fluid's ink; in motion chain-gl drew it into the shutter in the
+  plain style, 1.3 px. Measured on `∗642`'s middle mirror: 2.0 device px of line at rest, 2.62 moving, 12 parts in a
+  hundred more light; now 2.30 (`blurCanvas2D`, `src/chain-gl.js`).
+
+**Not built**, each with its measure and a way: `QUEUE.md`, item 33. In short: the band rests blurry on 67 of 88
+surfaces and needs a window of its own shape; Klein rests soft because the window is capped by the zoom and not by
+the chart; the stereographic view's window is open at 1 to no gain; Peirce's four branch points smear; thin-line
+prints lose 9 to 28 parts in a hundred of their light in motion on the sphere's flat charts; two painters take
+turns on the band (the Rings lose 16); Kagome loses 5 to 8 through the low pool; the Clocks still gain 5 in motion
+(a cure was tried and costs the card too much as it stands); three of the meter's own readings mislead.
+
+**Looked at and found whole**: the week's 84 records of a blank or vanished picture. The Surface tab's (about
+half) are the meter reading a small figure in a large pane: Costa's surface of `o∞∞∞`, replayed and turned, draws
+at every frame. The rest: the half-plane (no longer offered), the Jets' first frames before the ink spreads, and
+deep zooms into dark water.
+
+**Built and checked** (Chromium at his sizes on the mini; not his devices)
+
+- 0. The sweep at rest, again on the change, 469 views at the laptop's size: 251 sharp, 92 soft, 126 blurry, where
+  it was 227, 111 and 131. The disc 79 sharp of 88 (was 64), the plane 40 of 40 (33), the globe 27 of 27 (26),
+  Lambert's disc 18 of 18 (17); four Klein views that were blurry are soft where the page comes to them from the
+  disc with the window open. No view is graded lower than it was. The eight discs still soft have the window open
+  and 1.8 to 2.1 px (funnels and cusps; `QUEUE.md`, item 33).
+- 10. `tools/check/fluid/resting-jets-sharp-on-a-desk.mjs`, the class as a check at the laptop's size: ten discs of
+  every family that rested soft, the seven friezes, the plain sphere on the globe and on Lambert's disc, and a disc
+  that was sharp already keeps its window shut. 6 of 6; on the live build 3 of 6.
+- In node: the three rules' proofs against their old lines hold the new rule in the old lines' place, with a test
+  each of what moved and what stayed (`test/plan-fluid-render.test.js`, `test/plan-fluid.test.js`,
+  `test/plan-fluid-sphere.test.js`); `node tools/plan-mutate.mjs` on each of the three plan files: every spoiling
+  fails its test or is listed with its reason. `test/mesh-marks-style.test.js`: the marks over a mesh print go into
+  the shutter in the fluid's style in the disc, Klein, the half-plane, the band and the flat plane.
+- 8. What the window costs where it now opens: on a disc of that kind the fluid's scripts take about a third more
+  a frame under a hand (14.4 to 14.8 ms against 19.5 to 20.7 in the stepped browser on the loaded mini, where times
+  read several times high: the share is the measure). Not timed on his laptop. The governor lowers the level when
+  frames run late, and under the full level the old threshold stands.
+- 7. What he did not ask stays: a tablet and a phone are handed what they were (the proofs, on every device row);
+  a pan over `∗488` and `oo`: one `child-init` on `∗488` where the window comes in again after the hand, none on
+  `oo`, which rested blurry at 6.0 px after the same pan on the live build and now rests sharp.
+- The run (the mini, Chrome for Testing 158). The sections of the fluid's and the pane's areas with the smoke, 125
+  sections and 1,353 checks, the new one among them: 71 fail at the first pass with three workers, 46 of them outside
+  the baseline after a second pass alone. A clean copy of main fails 67 of the 461 checks of the 38 sections those
+  stand in, 43 outside the baseline, and the three that differ are main's own to fail on some runs: the rosette
+  `∗5•`'s count of sharp looks in Spacesheep's laptop frame (10 to 22 of 24 on the clean copy, 14 to 20 here, against
+  a bar of 16; the walk through its six surfaces gives the same grid, window and sharpness on both trees), a pop
+  under Riemann's sheet at 100 px a frame, and the Ripples on the band at the iPad's size, each of which failed alone
+  on the clean copy too. The whole unit suite, 5,018 tests: 48 fail, by name main's own 47 (the clean copy, the same
+  hour: 47 of 5,013) and the collector's test of 3,000 episodes, which fails while the suite itself loads the machine
+  and passes alone (its file, 106 of 106). The whole browser suite was not run: the batch's full run is shared
+  (Hub #436).
+- 11. **Not tried:** his laptop, his iPads, his phones, Safari; a frame's time on any of them; the sweeps at the
+  iPad's and the phone's sizes (the three rules change a desk alone: the proofs hold every other device to what it
+  had).
+
+**Waiting for his look** on the laptop: [∗488's Jets](https://yaroslavvb.github.io/orbiflow/#k=*488&print=jets) at
+rest (the top line says sharp, and the plumes' edges are as crisp as ∗642's), [a frieze](https://yaroslavvb.github.io/orbiflow/#k=22i&print=jets),
+and [∗642's Clocks](https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks) under a slow drag: the mirrors no
+longer swell (the scrolls' own outlines still do a little).

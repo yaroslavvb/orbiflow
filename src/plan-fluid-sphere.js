@@ -204,7 +204,10 @@ export function dyeFaceRes(dev, s) {
       const t = tier || 0;
       const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && t <= 1;
       const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
-      const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && G >= 2 && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
+      // (not of BASE: `G >= 2` left the sphere with no symmetry, 1, on the small cube: soft on the globe and blurry on
+      //  Lambert's disc in the laptop's window, Sat 19 Dec 2026. A desk gives it the large cube as it gives every group.)
+      const anyGroup = hiDesk ? G >= 1 : G >= 2;
+      const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && anyGroup && (wPx || 0) >= 900) ? 768 : BASE_DYE_RES;
   return wantDyeRes;
 }
 
@@ -416,7 +419,7 @@ export const LEVERS = Object.freeze({
     edges: {
       curLowTier: [false, true],
       tier: [undefined, NaN, -1, 0, 0.5, 1, 2, 3],
-      G: [1, 2, 3, 59, 60, 61],
+      G: [0, 1, 2, 3, 59, 60, 61],
       Gs: [{ chartId: 0 }, { chartId: 1 }, { chartId: 2 }, { chartId: 3 }, { chartId: 4 }],
       wPx: [undefined, NaN, 0, 899, 900, 901],
       BASE_DYE_RES: [256, 512],

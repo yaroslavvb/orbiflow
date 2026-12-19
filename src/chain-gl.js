@@ -1855,7 +1855,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
           useBlur: true, travel: effTravel2d,
           drawGround: false, drawCones: true, drawLines: true, useCull: true,
         });
-        marksRes = renderSceneContent(layerCtx, overlayParams, false);
+        // (the marks over a print that paints its own mesh, the Clocks and the Draw print, in the style the resting
+        //  overlay gives them over such a print, disc-paint-2d.js `isFluid`: the thinner line and its ink. They were
+        //  drawn in the plain style here, 1.3 px wide against 1.1 at rest, and swelled whenever the hand moved.)
+        marksRes = renderSceneContent(layerCtx, overlayParams, true);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       activeChartSlot = linearMeshSource(slot);

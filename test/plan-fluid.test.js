@@ -89,6 +89,13 @@ function dyeResUpdated(args) {
     && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
     && tier <= 1 && isWideEuclidPlane(domain)
   ) return Math.max(1024, base);
+  // (Sat 19 Dec 2026: a frieze in the plane on a desk at the full level gets the wallpaper's 1024, in a picture 900 px
+  //  or more on its shorter side; every other cell as before)
+  if (
+    domain.kind === 'E' && domain.frieze && chart === 'plane'
+    && !isPhone && !isTouch && gpuClass === 'desktop_high'
+    && tier === 0 && Math.min(lastCanvasW, lastCanvasH) >= 900
+  ) return Math.max(1024, base);
   if (isPowerVrD() && !dyeOnlyNow) {
     return Math.min(base, domain.kind === 'E' ? (domain.rosette ? 512 : 256) : 384);
   }
@@ -190,4 +197,24 @@ test('plan-fluid.js: tablet_high upgrades hyperbolic dyeRes to >= 1024 across di
     }
   }
   assert.equal(plan.dyeRes(tablet, { ...baseArgs, chart: 'disc', lastCanvasW: 834, lastCanvasH: 1194 }), 512, '834x1194 dpr=1 preserves 512');
+});
+
+test('plan-fluid.js: a frieze in the plane gets the wallpaper\'s 1024 on a desk at the full level, and 512 elsewhere', () => {
+  const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
+  const desk = view(false, false, 'desktop_high'), touchDesk = view(false, true, 'desktop_high'), tablet = view(false, true, 'tablet_high'), phone = view(true, true, 'mobile_mid');
+  const args = {
+    domain: { kind: 'E', frieze: true, e1: [1, 0], e2: [0, 6] }, chart: 'plane', zoom: 1, tier: 0, dyeOnlyNow: false,
+    DYE_RES_FLAT: 512, DYE_RES: 512, domHx: 0.96, domHy: 0.96, displayFilter: 'catmull', stepRate: 1,
+    lastCanvasW: 3410, lastCanvasH: 2164, powerVrD: false,
+  };
+  assert.equal(plan.dyeRes(desk, args), 1024, 'the laptop\'s window');
+  assert.equal(plan.dyeRes(desk, { ...args, lastCanvasW: 1200, lastCanvasH: 900 }), 1024, 'a picture 900 px high');
+  assert.equal(plan.dyeRes(desk, { ...args, lastCanvasW: 1200, lastCanvasH: 899 }), 512, 'a picture under 900 px');
+  assert.equal(plan.dyeRes(desk, { ...args, tier: 1 }), 512, 'a lowered level');
+  assert.equal(plan.dyeRes(desk, { ...args, chart: 'ring', lastCanvasW: 1100 }), 512, 'the ring under its own rule\'s width');
+  assert.equal(plan.dyeRes(touchDesk, args), 512, 'a desk with a touch screen');
+  assert.equal(plan.dyeRes(tablet, args), 512, 'a tablet');
+  assert.equal(plan.dyeRes(phone, { ...args, DYE_RES_FLAT: 256, DYE_RES: 256 }), 256, 'a phone');
+  // (a wallpaper keeps its own rule)
+  assert.equal(plan.dyeRes(desk, { ...args, domain: { kind: 'E', e1: [1, 0], e2: [0, 1] } }), 1024, 'a wallpaper');
 });
