@@ -18,6 +18,7 @@ import { createReproRunner } from './repro.js';
 import { tcSigOf, tcAddressText } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
+import { subtilingInfo } from './subtiling.js';
 
 export function installPageApi(deps) {
   const {
@@ -309,6 +310,7 @@ export function installPageApi(deps) {
         pane: paneBridge.on,
         chainGL: disc.chainGL(),
         print: print.kind,
+        subtiling: print.kind === 'quotient' ? subtilingInfo(m) : null,
         surfacePrint: print.surfacePrint || '',
         zipSteps: page.figure.zipSteps,
         guest: typeof deps.getGuest === 'function' ? deps.getGuest() : null,

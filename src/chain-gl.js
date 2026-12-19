@@ -1444,7 +1444,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function drawFrame(args) {
     if (!ready || lost) return false;
     const {
-      W, H, dpr, cx, cy, Rpx, scaleE = 1, kind = 'H', ground, edge, dark, ribbon, collar, byF, rims, colors, selC, selK = null, n,
+      W, H, dpr, cx, cy, Rpx, scaleE = 1, kind = 'H', ground, edge, dark, ribbon, collar, byF, collarByF = null, rims, colors, selC, selK = null, n,
       motion = null, cones = null, mark = null, ink = null, mirrorInk = null, funnels = null, orders = null, frames = null, markUnit = null,
       lines = null, segs = null, glides = null, ideal = null, sceneIdeal = null, marksOff = false,
       weave = null, woven = false, gap = 0.5, levelGap = 0, commas = null,
@@ -1502,7 +1502,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const sharpLinear = !!((useSlotBlur || useCaptureSharp) && (chartSlots[tierIdx] || chartSlots[0])?.sharpSrgb);
     Object.assign(sceneParams, {
       W, H, targetW, targetH, fboDpr, G, isEuclid, sharpLinear,
-      ground, edge, dark, ribbon, collar, byF, rims, colors, selC, selK, litBands: null, n,
+      ground, edge, dark, ribbon, collar, byF, collarByF, rims, colors, selC, selK, litBands: null, n,
       cones, mark, ink, mirrorInk, funnels, orders, frames, markUnit,
       lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
       scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
@@ -1611,7 +1611,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       W, H, targetW: rw, targetH: rh, fboDpr, G, isEuclid, sharpLinear: !!opts.srgb,
       ground: opts.ground || (opts.dark ? '#0c1211' : '#f3faf8'),
       edge: opts.edge || (opts.dark ? '#111817' : '#1d1d24'),
-      dark: !!opts.dark, ribbon: opts.ribbon || 0.075, collar, byF,
+      dark: !!opts.dark, ribbon: opts.ribbon || 0.075, collar, byF, collarByF: opts.collarByF || null,
       rims: opts.rims !== undefined ? opts.rims : (scOpt && scOpt.rims) || null,
       colors, selC: opts.selC || EMPTY_SET, selK: opts.selK || null, litBands: opts.litBands || null, n,
       cones: opts.cones !== undefined ? opts.cones : (scOpt && scOpt.cones) || null,

@@ -1080,8 +1080,11 @@ export function createDiscPaint2D() {
   // A feature's entry is its rim (the chainmail), or a list of strands (prints.js): each a ribbon with a dark
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
   function paintCollars(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, selC, RIB } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB } = p;
     if (usedGL || isFluid) return;
+    const tileMode = !!(collarByF && o.collar && o.collar.byTile);
+    const activeByF = tileMode ? collarByF : byF;
+    const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     const levelGap = o.levelGap || 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
@@ -1128,17 +1131,17 @@ export function createDiscPaint2D() {
     const pxStepTarget = 2.4 + 1.6 * lod, subThresh = 2.0 + 1.5 * lod;
     const viewE = o.kind !== 'H' && o.model && o.model.st && o.model.st.view;
     const viewFlipE = !!(viewE && (viewE[0] * viewE[4] - viewE[1] * viewE[3] < 0));
-    for (let f = n - 1; f >= 0; f--) {
+    for (let f = activeN - 1; f >= 0; f--) {
       const got = o.collar ? o.collar[f] : null;
       if (!got) continue;
       const strands = got.strands ? got : [got];
-      const baseCol = o.colors[f];
+      const baseCol = o.colors[f % Math.max(1, o.colors.length)] || '#0072B2';
       const flipCol = got.flipColor ? got.flipColor : null;
       const cosetCols = got.cosetColors || null;
       const hasStrandColors = strands.some((s) => s && (s.color || s.flipColor));
       const multiColor = !!(flipCol || cosetCols || hasStrandColors);
       // (a mirror's or a neck's rim is laid along its line turn by turn: where, the scene says in `rims`)
-      const at = sc.rims && sc.rims.length ? byF[f].concat(sc.rims.filter((c) => c.f === f)) : byF[f];
+      const at = !tileMode && sc.rims && sc.rims.length ? activeByF[f].concat(sc.rims.filter((c) => c.f === f)) : (activeByF[f] || []);
       if (!at.length) continue;
       const buckets = new Map(), lines = new Map(), plains = new Map();
       let body = null;

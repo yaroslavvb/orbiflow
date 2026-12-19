@@ -165,7 +165,7 @@ const edgePower = (u) => Math.exp(-((Math.PI * u) ** 2)) / (EDGE_FROM * EDGE_FRO
  * Voronoi: a print of drawn lines is the likelier kind, and a ghost counted that is not seen costs less than one
  * seen and not counted. The Scrolls and the Drops were not measured (QUEUE.md).
  */
-export const PRINT_EDGES = Object.freeze({ chain: 1, clocks: 0.9, jets: 0.8, fluid: 0.37, pebbles: 0.28, waves: 0.25, commas: 0.08 });
+export const PRINT_EDGES = Object.freeze({ chain: 1, clocks: 0.9, jets: 0.8, fluid: 0.37, quotient: 0.35, pebbles: 0.28, waves: 0.25, commas: 0.08 });
 export const printEdges = (kind) => (Object.prototype.hasOwnProperty.call(PRINT_EDGES, kind) ? PRINT_EDGES[kind] : 1);
 
 const ghostMemo = new Map();

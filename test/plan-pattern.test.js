@@ -762,7 +762,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   // other painter draws such a surface always. It has few copies in the picture.
   const cellTooLarge = !!(domainGLSupported && m.kind === 'H' && !symPainted && disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts));
   const manyFigures = () => { const area = figured(print.kind) && chartNow !== 'uhp' ? areaOfState(m.st) : 0; return area > 0 && area < 1; };
-  const strandsOnly = cellTooLarge || (decomposing && (m.kind === 'E'
+  const strandsOnly = cellTooLarge || (m.kind === 'H' && print.kind === 'quotient') || (decomposing && (m.kind === 'E'
     ? isWallpaper && activeEuclidChart() === 'plane'
     : m.kind === 'H' && !symPainted && !!m.st.cuts && Object.keys(m.st.cuts).length > 0 && !manyFigures()));
   // The Voronoi of the hyperbolic plane and of the flat one goes by one rule under Play, in its last exposure and at
@@ -1654,7 +1654,7 @@ function plannedStage() {
 }
 
 // ══════════════════════════════════════ a combination, and a run of it ═══════════════════════════════════════════
-const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'fluid', 'jets', 'waves', 'clocks'];   // (page.js, PRINTS)
+const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'fluid', 'jets', 'waves', 'clocks'];   // (page.js, PRINTS)
 // (page.js: figured, strandy, fluidy, woven, as they stand there)
 const jetsLike = (kind) => kind === 'jets' || kind === 'waves';
 const figuredOf = (kind) => kind === 'commas' || (isMotifReal(kind) && !usesScrollLayoutReal(kind));

@@ -13,7 +13,7 @@
 // ribbons, lines, filled shapes); `weave`, bands along lines, lies under them. (Until Wed 2 Dec 2026 the cuts could
 // be drawn as dark belts on top, a tick box: he asked for it to go.)
 
-import { apply, mdot } from './hyp.js';
+import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
 import { projectSphereCompat, scaleSphereCompat } from './sphere-draw.js';
@@ -817,6 +817,18 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const sc = o.scene, n = o.colors.length && o.names ? o.names.length : o.collar.length, selC = (o.sel && o.sel.cones) || new Set(), selK = (o.sel && o.sel.cuts) || new Set();
     const byF = Array.from({ length: n }, () => []);
     for (const c of sc.cones) byF[c.f].push(c);
+    let collarByF = null;
+    if (o.collar && o.collar.byTile && sc.tiles && o.model && o.model.geo && o.model.geo.C) {
+      collarByF = Array.from({ length: o.collar.length }, () => []);
+      const C = o.model.geo.C;
+      for (let i = 0; i < sc.tiles.length; i++) {
+        const t = sc.tiles[i];
+        if (!t || t.y < 0 || t.y >= collarByF.length || !C[t.y]) continue;
+        const T = t.Mc || (t.M ? mul(t.M, C[t.y]) : (t.Ma ? mul(t.Ma, C[t.y]) : null));
+        if (!T) continue;
+        collarByF[t.y].push({ f: t.y, T, p: [T[2], T[5], T[8]] });
+      }
+    }
     // (what of the scene is drawn as marks: all of it; or, with the marks off, what the scissors have chosen)
     const lit = o.mark || null, chosen = marksOff && (selC.size > 0 || selK.size > 0 || !!(lit && lit.size));
     let conesShown = !marksOff ? sc.cones : chosen ? sc.cones.filter((c) => selC.has(c.f) || !!(lit && lit.has(c.f))) : NONE;
@@ -840,7 +852,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const idealShown = !marksOff ? sc.ideal || null : chosen && sc.ideal ? sc.ideal.filter((c) => selC.has(c.f)) : null;
     drew.shownRef = { off: marksOff, cones: conesShown, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown };
     const RIB = o.ribbon || 0.075;
-    f.underPaint = underPaint; f.over = over; f.sc = sc; f.n = n; f.selC = selC; f.selK = selK; f.byF = byF;
+    f.underPaint = underPaint; f.over = over; f.sc = sc; f.n = n; f.selC = selC; f.selK = selK; f.byF = byF; f.collarByF = collarByF;
     f.chosen = chosen; f.conesShown = conesShown; f.linesShown = linesShown; f.segsShown = segsShown;
     f.glidesShown = glidesShown; f.idealShown = idealShown; f.RIB = RIB;
 
@@ -1389,7 +1401,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (plan.glRows) {
       const commonGLOpts = {
         W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, deep: o.kind === 'H' ? deepState : null, kind: o.kind, ground, edge, dark, ribbon: RIB,
-        byF, rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
+        byF, collarByF: f.collarByF, rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
@@ -1612,7 +1624,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       chart, uhpAngle, isUhp, isBand, isKlein, isDisc, chartScale,
       baseS: G.SBase || G.S, baseR: G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
-      sc, n, byF, selC, selK, RIB,
+      sc, n, byF, collarByF: f.collarByF, selC, selK, RIB,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
       funnels, showRungs,
       usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, glDrewIdeal, hasRingOrder,

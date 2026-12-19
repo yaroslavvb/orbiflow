@@ -279,7 +279,7 @@ export function createSceneHelper(deps) {
     for (const x of feats) starts[x.key] = print.theta[x.i] || 0;
     // (another print of the same cells: a list of strands for every feature)
     if (kind === 'outlines') { const made = voronoiOutlineOf(m, starts); const out = feats.map((x) => made[x.key] || null); out.outlineOnly = true; return out; }
-    if (kind !== 'chain') { const made = printOf(m, starts, kind); return feats.map((x) => made[x.key] || null); }
+    if (kind !== 'chain') { const made = printOf(m, starts, kind); return made && made.byTile ? made : feats.map((x) => made[x.key] || null); }
     const got = rims(m, starts, undefined, opts);
     // (a ribbon is no wider than the gap its rim has to its neighbours': pattern.js, ribOf. A rim that is a point, a
     // cone point on another feature's line, is a dot as wide as a ribbon ever is)

@@ -10,6 +10,7 @@ import { I3 } from './hyp.js';
 import { modelOfEuclid, rippleStepEuclid } from './euclidean.js';
 import { rippleStepSphere, sceneSphere } from './sphere.js';
 import { spherePebbles, bandPebbles } from './pebbles.js';
+import { subtilingOf } from './subtiling.js';
 import { det } from './vendor/sym/geom.js';
 
 /** How far a pebble comes towards its cell's walls (1: all the way; the mail goes 1.08 of it). */
@@ -447,6 +448,7 @@ export function printOf(model, starts, kind) {
     }
     return out;
   }
+  if (kind === 'quotient') return subtilingOf(model, starts);
   if (kind === 'ripples') return run(1, { own: 1, raw: true, make: rippleOf(rippleStep(model)) });
   throw new Error('printOf: no print called ' + kind);
 }

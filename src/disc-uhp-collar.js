@@ -13,6 +13,7 @@ import { apply, mdot } from './hyp.js';
  * alone where there is neither; null where there is nothing to hand. `usedGL`: whether a GL painter drew the frame.
  */
 export function uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache) {
+  if (o.collar && o.collar.byTile) return null;
   const hasWeave = !!(o.weave && o.weave.length);
   const cacheKey = (o.collar && o.collar.length ? o.collar : null) || (o.commas && o.commas.polys ? o.commas : null);
   if (cacheKey) {

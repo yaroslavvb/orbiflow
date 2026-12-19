@@ -23611,3 +23611,53 @@ the side, no error, and the stills looked at are whole.
 rest (the top line says sharp, and the plumes' edges are as crisp as ∗642's), [a frieze](https://yaroslavvb.github.io/orbiflow/#k=22i&print=jets),
 and [∗642's Clocks](https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks) under a slow drag: the mirrors no
 longer swell (the scrolls' own outlines still do a little).
+
+## Sat 19 Dec 2026, typed in a session: Quotient layer (sub-tiling by a symmetric quotient)
+
+*"Implement Sub-tiling by a symmetric quotient as another layer option in orbiflow"*
+
+**The class.** A new print (`print=quotient`) across every geometry and surface family the Layers menu serves:
+hyperbolic pants decompositions (including high-area surfaces such as `oo`, `ooo`, `oooo`, `ooooooo`, `o∞∞∞`,
+and `fff`, plus 1-pants triangles, elementary cylinders `ff`/`fx`/`f*`, and zero-area waist `22f`), all 17
+Euclidean wallpapers and 7 friezes, and spherical orbifolds including the bare sphere `1` (rosettes and bad
+orbifolds return empty/null). Charts swept on `ooooooo`: disc, band, Klein, and UHP.
+
+**Built.**
+
+- `src/subtiling.js`: `QUOTIENT_PALETTE` (6 colorblind-friendly light/deep stained-glass pairs, one hue pair per
+  pants piece), `subtilingOf(model, starts)`, and `subtilingInfo(model)`.
+  - Non-elementary hyperbolic surfaces emit pants-indexed sub-tiles (`byTile = true`) subdividing each convex
+    `geo.hex[y]` from its center to vertices and edge midpoints (`2m` alternating triangles that flip parity
+    across interior rays, reflection seams/mirrors, and orientation-preserving cuffs). 1-pants triangles use
+    exact altitude bisection (isosceles) or 6-fold barycentric subdivision (equilateral). Zero-area waist
+    degenerates (`22f`, and the `cone,cone,cuff` ends of `22222`/`222222`) emit no degenerate fill triangles
+    (with `22f` falling back to strip triangles via `subtilingElementary`, and `subtilingInfo` matching `2 ×`
+    emitted fills).
+  - Euclidean wallpapers/friezes use Voronoi-cell reflection subdivision (open frieze fans clamped to 3–6
+    segments).
+  - Spherical orbifolds use Voronoi-cell great-circle subdivision; bare sphere `1` uses an exact 48-triangle
+    octahedral `∗432` quotient covering all 8 octants with outward CCW winding and alternating parity across
+    all 12 octahedron edges.
+- Native rendering without new shaders: `src/disc.js` builds `collarByF` using `t.Mc` (with `t.M`/`t.Ma`
+  fallback) so `src/chain-gl.js` / `src/chain-gl-layers.js` (WebGL2) and `src/disc-paint-2d.js` (2D fallback)
+  instance the pre-centered sub-tiles directly; `src/disc-uhp-collar.js` yields on `byTile`; `src/plan-pattern.js`
+  routes hyperbolic `quotient` to `chain-gl` (`strands-gl`). `CELL_PRINTS` stays `['pebbles', 'rings', 'ripples']`.
+- UI & state wiring: `src/prints.js`, `src/page.js`, `src/page.template.html` (`Quotient` button between
+  `Pebbles` and `Draw`), `src/page.css` (2×2 mobile bottom grid), `src/page-scene.js`, `src/ghost-model.js`
+  (`quotient: 0.35`), and `src/page-api.js` (`state().subtiling`).
+- `test/subtiling.test.js`, plus `'quotient'` wired in `test/all-patterns-wired.test.js` and
+  `test/plan-pattern.test.js`.
+
+**Checks** (mini, Node v26.13.0, Chrome for Testing via `tools/lib/playwright.mjs`; not his devices).
+
+- `node --test test/subtiling.test.js test/all-patterns-wired.test.js test/pebbles-spacing-and-menu.test.js test/plain-layer-label.test.js test/collector-guard.test.js`: 28/28 pass (1 WebKit skipped; `subtiling.test.js` 6/6 after `22f` `subtilingInfo` fallback fix).
+- Earlier `test/plan-pattern.test.js` run passed all 194,306 parity combinations; 1 pre-existing `origin/main` drift failure at `test/plan-pattern.test.js:1906` (`travelPx` in `src/page-loop.js`) was left untouched.
+- Built bundle visual sweep (27 stills across `ooooooo` light/dark/band/Klein/UHP, `oo`, `ooo`, `oooo`, `o∞∞∞`, `fff`, `∞∞∞`, `22222`, `222222`, `3333`, `∗22222`, `∗222222`, `∗3333`, `∗237`, `∗238`, `23∞`, `ff`, `22f`, `o`, `632`, `22∞`, `532`, `1`, plus desktop & mobile `#print-menu`): all hyperbolic views render on `chain-gl`, spherical on `sphere-gl`; `menu-desktop overflow=0`, `menu-mobile overflow=-15`, `checked=quotient`. Inspected `22222`, `222222`, `3333`, `∗22222`, `∗222222`, `∗3333`, `1`, and `22∞`: zero gaps, full sphere coverage on `1`, clean fans on `22∞`.
+- Interactive check on `oo` (`#k=oo&print=quotient&marks=1`): `goOn(true)` animating on `chain-gl` (`sub=48`), reload preserves `print=quotient`, 0 `pageerror`s.
+- Focused browser ratchet `node tools/ratchet.mjs --filter "what stands where"`: 6/6 pass, 0 failures.
+
+**Not tried.** Physical iPad, phone, and Safari WebKit; full `npm run gate`; frame timing on mobile devices; live
+telemetry comparison (new print).
+
+**Waiting for his look**: [ooooooo Quotient](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&print=quotient)
+and [oo Quotient](https://yaroslavvb.github.io/orbiflow/#k=oo&print=quotient) (desktop and mobile).

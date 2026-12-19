@@ -427,7 +427,8 @@ function drawCommasLayer(ctx, frame) {
       writeInstMat3(useHi ? instBuf : loInstBuf, useHi ? hiCount++ : loCount++, c.T, isUhp ? G : null);
     }
     if (!hiCount && !loCount) continue;
-    const colRgb = parseHexRgb(colors[f]);
+    const fallbackCol = colors[f % Math.max(1, colors.length)] || '#0072B2';
+    const colRgb = parseHexRgb(fallbackCol);
     const col = toColor3(colRgb, sharpLinear);
     bindChartProgram(ctx, frame, commaP);
     if (loCount) uploadSubBuf(gl, loInstVbo, loInstBuf, loCount * 9);
@@ -915,8 +916,12 @@ function runRibbonPassList(ctx, frame, batches, wantLook, minAdd, mulAdd, r, g, 
 }
 
 export function drawRibbonsLayer(ctx, frame) {
-  const { collar, n, byF, rimByF, isEuclid, lod, useBlur, colors, sharpLinear, edgeRgb, gRgb, dark, selC, litBands = selC, hiCol } = frame;
+  const { collar, n, byF, collarByF = null, rimByF, isEuclid, lod, useBlur, colors, sharpLinear, edgeRgb, gRgb, dark, selC, litBands = selC, hiCol } = frame;
   if (!collar || !collar.length) return;
+  const tileMode = !!(collarByF && collar.byTile);
+  const activeByF = tileMode ? collarByF : byF;
+  const activeRimByF = tileMode ? null : rimByF;
+  const activeN = tileMode ? collar.length : n;
   const { gl, instVbo, loInstVbo, midInstVbo, tinyInstVbo, _strandCounts } = ctx;
   const cullPxMin = 0.9, hiPxMin = 1.8 + 2.4 * lod, allowStripLod = !isEuclid && (useBlur || lod > 0);
   const activeStrands = ctx._activeStrands || (ctx._activeStrands = []);
@@ -927,11 +932,11 @@ export function drawRibbonsLayer(ctx, frame) {
   const tierVbos = [tinyInstVbo, midInstVbo, loInstVbo, instVbo];
   const tierKeys = ['tiny', 'mid', 'lo', 'hi'];
 
-  for (let f = n - 1; f >= 0; f--) {
+  for (let f = activeN - 1; f >= 0; f--) {
     const got = collar[f];
     if (!got) continue;
     const strands = got.strands ? got : [got];
-    const baseList = byF[f] || [], extraList = rimByF ? rimByF[f] : null;
+    const baseList = activeByF[f] || [], extraList = activeRimByF ? activeRimByF[f] : null;
     const totalAt = baseList.length + (extraList ? extraList.length : 0);
     if (!totalAt) continue;
 
@@ -959,7 +964,8 @@ export function drawRibbonsLayer(ctx, frame) {
     }
     if (!activeStrands.length && !fillStrands.length) continue;
 
-    const colRgb = parseHexRgb(colors[f]);
+    const fallbackCol = colors[f % Math.max(1, colors.length)] || '#0072B2';
+    const colRgb = parseHexRgb(fallbackCol);
     const colLin = toColor3(colRgb, sharpLinear);
     const borderLin = toColor3(mixRgb(colRgb, edgeRgb, 0.62), sharpLinear);
     // (the faint outline of each piece, under the prints of figures, is as bright here as in the atlas of domain-gl.js,
@@ -1000,7 +1006,7 @@ export function drawRibbonsLayer(ctx, frame) {
         uploadSubBuf(gl, tierVbos[t], bufs[t], tierTotals[t] * 9);
         for (let bi = 0; bi < tierBatches[t].length; bi++) batches.push(tierBatches[t][bi]);
       }
-      if (litBands.has(f)) {
+      if (!tileMode && litBands.has(f)) {
         runRibbonPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
         runRibbonPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
         runRibbonPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol[0], hiCol[1], hiCol[2], hiCol[3]);
@@ -1031,7 +1037,7 @@ export function drawRibbonsLayer(ctx, frame) {
       const addList = (list, isFill) => {
         for (let si = 0; si < list.length; si++) {
           const sInfo = list[si], p = sInfo.poly;
-          const uCol = p.color || colors[f];
+          const uCol = p.color || fallbackCol;
           const fCol = p.flipColor || flipHex || null;
           if (fCol && fCol !== uCol) {
             pushTo(1, uCol, isFill, sInfo);
@@ -1045,9 +1051,9 @@ export function drawRibbonsLayer(ctx, frame) {
       addList(activeStrands, false);
       for (const g of groups.values()) runGroup(g.active, g.fill, g.ff, -1, g.hex);
     } else if (!flipHex) {
-      runGroup(activeStrands, fillStrands, 0, -1, colors[f]);
+      runGroup(activeStrands, fillStrands, 0, -1, fallbackCol);
     } else {
-      runGroup(activeStrands, fillStrands, 1, -1, colors[f]);
+      runGroup(activeStrands, fillStrands, 1, -1, fallbackCol);
       runGroup(activeStrands, fillStrands, -1, -1, flipHex);
     }
   }
@@ -1668,7 +1674,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     sharpLinear, pen: params.magnify && zoom > 0 ? zoom : 1, zWmax: params.wholeBands ? 1e4 : params.magnify && zoom > 0 ? zoom : Math.max(1, Number.isFinite(zoom) && zoom > 0 ? zoom : 1),
     chartScale: isEuclid ? scaleE : (G.chartId === 1 || G.chartId === BAND_ID ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
     gRgb, gCol, edgeRgb, hiCol, inkRgb, inkLin, rimByF,
-    dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF,
+    dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF, collarByF: params.collarByF || null,
     colors: params.colors, selC: params.selC, selK: params.selK, litBands: params.litBands || params.selC, n,
     cones: params.cones, mark: params.mark, mirrorInk: params.mirrorInk,
     funnels: params.funnels, orders: params.orders, frames: params.frames, markUnit: params.markUnit,
