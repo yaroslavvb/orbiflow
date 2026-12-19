@@ -24,7 +24,7 @@ import {
 import { so21StepToPSU, genLog, psuMaxTravel, eLog, eMaxTravelPx, buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { resolveBlurPlan, TAP_PITCH_PX, fillPlaneTapMats } from './chain-gl-geom.js';
-import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
+import { softEnd, exposureWeights, radialTravelPx, zoomPivotHolds } from './exposure.js';
 import {
   toColMajor3,
   invO21Mul,
@@ -2602,11 +2602,12 @@ function previousFlowTravel(ctx, frame, X, radial) {
   if (!(frame.stepBeforePx > 0) || p.at !== ctx.renderCount - 1 || p.domain !== ctx.domainSeq
       || p.chart !== frame.G.chartId || p.angle !== frame.uhpAngle) return 0;
   // Equal changes of radius about different points can move the
-  // same pixel in opposite directions. End the trail at a pivot change.
+  // same pixel in opposite directions. End the trail at a pivot change,
+  // unless the two ways part by less than can be told (exposure.js).
   const pivotBaseX = frame.G.deep ? frame.W * 0.5 : frame.cx;
   const pivotBaseY = frame.G.deep ? frame.H * 0.5 : frame.cy;
-  if (radial && (Math.abs(pivotBaseX - (frame.before.zoomOffsetX || 0) - p.pivotX) > 0.25
-      || Math.abs(pivotBaseY - (frame.before.zoomOffsetY || 0) - p.pivotY) > 0.25)) return 0;
+  if (radial && !zoomPivotHolds(pivotBaseX - (frame.before.zoomOffsetX || 0) - p.pivotX,
+    pivotBaseY - (frame.before.zoomOffsetY || 0) - p.pivotY, radial)) return 0;
   const dot = flowDot(X, radial, p.X, p.radial);
   if (!(dot > 0)) return 0;
   const scale = Math.sqrt(flowDot(X, radial, X, radial) * flowDot(p.X, p.radial, p.X, p.radial));

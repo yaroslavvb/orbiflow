@@ -280,7 +280,16 @@ resting eye sees of the page and of the motion; `REQUESTS.md`, the entry of Fri 
   no exposure", Mon 14 Dec 2026; one episode of his iPad that afternoon graded "severe" at 28 px a frame). Wanted, in
   order: a pinch for the frame reader, and the frames read; then the zoom's exposure where a shutter can lay one
   already (the Clocks, the Scrolls and Draw on the plane and in the hyperbolic charts); then the sphere's charts and
-  the flat surface's others; then the Jets.
+  the flat surface's others; then the Jets. **Built since, for the Jets:** the zoom is exposed on the disc and Klein's
+  (`22465101`, Wed 16 Dec), on a sphere's charts and Riemann's sphere (`e5edf574`, Fri 18 Dec), and under two fingers
+  it has the soft end there (his note of Fri 18 Dec, 08:54, *"Zoom should also have motion blur"*: `REQUESTS.md`, that
+  entry; `tools/check/fluid/pinch-soft-end.mjs` makes the hand's pinch on the page). **Still open,** by the same pinch
+  at 6 % a frame at the iPad's size, in frames of 48 the page counts as ghosts: the Jets on the flat plane 42 (the
+  slide is exposed, the zoom is not), on the flat surfaces' projective disc 48 (no shutter), on the band 42; the
+  Voronoi, the Weave, the Pebbles, the Ripples and the Clocks 27 to 48 with no frame exposed on the disc, on Klein's,
+  on a sphere's four charts, on Riemann's sphere and the projective disc. They are clean on the flat plane and the band
+  (0 of 48, the Clocks excepted). The flat plane's Jets are the next. Not tried: every motion of that chart is a
+  similarity of the screen, the kind of step the sheet of Riemann's sphere lays (`src/riemann-sheet.js`).
 
 **Done when** each of these stands at its yardstick in the night's table (item 16), or has a line here that
 says why it cannot.
@@ -424,6 +433,18 @@ the rim open: `openKernelPiece` (`src/fluid-domain.js`) finds such walls and cou
   of `22222` at zoom 2.27, 5.7 % for 5. A copy comes in there a frame later than it might: the walk, or the check's limit.
 - Two unit tests fail by turns on a busy machine, by its clock: `test/famous-desktop-swipe.test.js`, and "how long no loop had
   waited" in `test/ahead.test.js` at a load over 130.
+- **Past a zoom of 8** (the endless zoom of `43d294f6`, Fri 18 Dec 2026), found Sat 19 Dec while a pinch was measured, not
+  mended: a one-finger drag of 5 px a frame on the Jets of `*642` at the iPad's size has no shutter at zoom 18.6 and 56.9
+  (0 of 23 frames), and the meter takes the picture's step for 3,888 and 12,314 px and counts every frame as a ghost. Two
+  stills 100 px of drag apart show the picture under the finger about 115 px on, so the hand is followed and the meter's
+  step is not the screen's (not looked into; it may be the fastest place of the whole disc, most of which is off the screen
+  at such a zoom). At zoom 532 the shutter is on with no way to go (travel 0) and 23 of 23 are counted. And the same pinch
+  to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs, two of each),
+  so a check of the picture past a zoom of 8 will not repeat as it stands.
+  Done when a drag past a zoom of 8 is exposed as one below it is, and the meter's step there is the screen's.
+- Three unit files fail by the machine's load alone when the whole suite runs beside a browser run (a load of 10 to 19 on the
+  mini, Sat 19 Dec 2026), and pass alone: `collector/test/dashboard.test.js` (a wait of 30 s runs out), the 3,000-episode test
+  of `collector/test/worker.test.js`, and the idle-sleep test of `test/skip-log.test.js`.
 
 ### 24. The page counts what his eye sees in a picture that flickers
 

@@ -5,7 +5,7 @@
 import { chartGeom } from './chart.js';
 import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
 import { isSphereDiscChart } from './sphere-chart.js';
-import { radialTravelPx } from './exposure.js';
+import { radialTravelPx, zoomPivotHolds } from './exposure.js';
 import { defineFlag, flag } from './flags.js';
 import { knob, knobDefs } from './knobs.js';
 import { classifyGpu, readGlRenderer } from './governor.js';
@@ -2228,14 +2228,14 @@ export function createFluidGL(overlayCanvas, opts = {}) {
         const drawnAt = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
         renderFrame.stepBeforePx = drawnAt - ctx.stepNowAt <= 6.5 * 1000 / 60 ? ctx.stepNowPx : 0;
         // The soft end looks back along this step. A pinch reversal, pivot jump, or a
-        // transition between zoom and pan cannot extend into the old path.
+        // transition between zoom and pan cannot extend into the old path. A pivot that
+        // two fingers carry along a little each frame can (exposure.js, zoomPivotHolds).
         const stepZoom = shut ? before.zoomLogDelta || 0 : 0;
         const stepPivotX = stepZoom ? cx - (before.zoomOffsetX || 0) : 0;
         const stepPivotY = stepZoom ? cy - (before.zoomOffsetY || 0) : 0;
         if ((stepZoom || ctx.stepZoomDelta)
             && (stepZoom * ctx.stepZoomDelta <= 0
-              || Math.abs(stepPivotX - ctx.stepZoomPivotX) > 0.25
-              || Math.abs(stepPivotY - ctx.stepZoomPivotY) > 0.25)) {
+              || !zoomPivotHolds(stepPivotX - ctx.stepZoomPivotX, stepPivotY - ctx.stepZoomPivotY, stepZoom))) {
           renderFrame.stepBeforePx = 0;
         }
         ctx.stepZoomDelta = stepZoom;

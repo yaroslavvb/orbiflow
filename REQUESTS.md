@@ -23399,3 +23399,51 @@ Typed in session `756abbf1` (Antigravity on `mini`).
 - 11. **Not tried:** his iPad, his phones, Safari, his Mac's Chrome. Chromium at his sizes, not his devices. A view turned by hand can bring a spike over the strip: the room is for the view as it opens.
 
 **Waiting for his look** on the iPad at [732 in Zip it up, all zipped](https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&tab=surface&gk=zip&zip=4), and from [its first picture](https://yaroslavvb.github.io/orbiflow/#k=732&p=012&c=&print=jets&tab=surface&gk=zip&zip=0) with the key pressed: each point rises as its edges are zipped.
+
+## Fri 18 Dec 2026 · n-1218-085443 · A pinch of two fingers has the soft end of its exposure, as a pan has · Hub #434
+
+> Two-fingered … Zoom should also have motion blur.
+
+(Fri 18 Dec, 08:54, n-1218-085443: spoken while he pinched, with no "feedback" before it. The engines heard its first words two ways, "Two-fingered, two-fingered" and "I have two finger down"; the sentence after them is the same in both.)
+
+**Telemetry.** iPad (M4) · Chrome 159, build `3f271c1`, on Spacesheep, `*642` · Jets · disc, zoom 0.7 to 3.3; 17 episodes in those ten minutes, 435 skips, 30 pops, 35.1 pictures a second. Nearest episode 30790, ended 08:54:36: five pinches in three seconds, between 0.63 and 3.33; 33 skips and 6 pops in 280 frames. The shutter was open on 120 of its 120 moving frames, and the page counted 21 of them as ghosts, up to 0.84 at a step of 20 px. His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&v=0_-1.7107957149_0.550630401_0.0185172761&z=1.665&pan=-0.0260678_0.0000155 . Replay: `node tools/repro-episode.mjs 30790`
+
+**What it was.** The zoom had a shutter. The disc's and Klein's zoom has been exposed since Wed 16 Dec (`22465101`), his build had that, and his iPad's own episode says the same: 120 of 120. Frame by frame in Chromium at the iPad's size, the build of his note and the live one (`907bab4`) expose every frame of a pinch alike, and a still in the middle of one shows the streaks running out from the point between the fingers.
+
+What a pinch did not have is the soft end (principle 3: a step too long for an eye to follow also fades at both ends). The soft end follows this step's zoom on behind the step, and it was given up wherever the point the zoom is made about had moved a quarter of a pixel since the frame before, so that a zoom about another point would leave no trail from the old one. Two fingers carry the point between them along with every frame, so a pinch had the plain box on every frame, where a wheel's zoom, whose pointer stands, and a pan have the tent of two steps. Reproduced on the live build, a pinch of 5 % a frame (his were 4 to 6.5 %) for 24 frames at the iPad's size, by the page's own model:
+
+| the point between the fingers | the exposure | frames counted as ghosts |
+|---|---|---|
+| stands | 2 steps | 0 of 24 (0.19) |
+| slides 0.2 px a frame | 2 steps | 0 of 24 (0.19) |
+| slides 0.5 px a frame | 1 step | 16 of 24 (0.53) |
+| slides 1.5 px, or 4 px | 1 step | 16 of 24 (0.53) |
+| the fingers' line turns, the point stands | 2 steps | 0 of 24 (0.20) |
+| a hand: slides 1.8 px and turns | 1 step | 16 of 24 (0.53) |
+
+The checks that stood made their zoom with a wheel, or about a point that stands, which is why they passed.
+
+**Class.** A zoom made about a point that moves between frames: two fingers on glass, and a wheel or a trackpad's pinch while the pointer drifts; in every chart where the Jets' and the Fluid's zoom is exposed about a point (the hyperbolic disc and Klein's, Riemann's sphere); apart and together; the point sliding, the fingers' line turning; at the iPad's, the Pixel 10's and the laptop's sizes. Beside it, the charts whose zoom is made about their middle (a sphere's): they had the soft end and keep it. Beyond it, the charts and prints whose zoom has no exposure at all: below, "Not built".
+
+**Built**
+
+- The rule goes by what the picture shows (`src/exposure.js`, `zoomPivotHolds`). Where the point has moved by d since the step before, the soft end would stand, at its far end, d × |1 − exp(−the step's zoom)| from where the picture came: a tenth of a pixel for a pinch of 5 % whose point slides 2 px, 5 px for a zoom begun again 100 px away. It is given up where that is more than 1.4 px, which is how far apart two moments must stand to be told apart (`GAP_SEEN_PX` in `src/ghost-model.js`). Nothing that kept its soft end before loses it.
+- The two places that held the old rule take the new one: `src/fluid-gl.js`, for every chart, and the hyperbolic flow's own trail (`previousFlowTravel` in `src/fluid-gl-render.js`). A pinch that turns round, a zoom after a pan, and the first frame from rest have no soft end, as before.
+
+**Not built**
+
+- **The zoom where it has no exposure.** The same pinch at 6 % a frame, the Jets: on the flat plane the slide is exposed and the zoom is not (42 frames of 48 counted, as many as with no shutter); the flat surfaces' projective disc has no shutter under a pinch (48 of 48); the band exposes 41 of 48 and counts 42. The other prints (Voronoi, Weave, Pebbles, Ripples, Clocks): no frame exposed on the hyperbolic disc, on Klein's, on a sphere's four charts, on Riemann's sphere and the projective disc (27 of 48 counted, the Ripples 48); exposed and clean on the flat plane and the band (0 of 48), the Clocks excepted. That is the table of Mon 14 Dec ("Under a pinch most prints have no exposure") with the Jets' column mended since in the charts above, and it stays `QUEUE.md`, item 17, "A pinch".
+- **His episode's skips and pops.** 33 pictures lost and 6 pops in five seconds: the fine window of the zoom coming and going with each pinch (`child-init`, `zoom-blur-pop`) and two frames of 147 and 192 ms. Not looked into here.
+- **At a zoom past 8** (the endless zoom of `43d294f6`), found on the way and not mended: a one-finger drag of 5 px a frame on `*642`'s Jets has no shutter at zoom 18.6 and 56.9 (0 of 23 frames), and the meter takes the step for 3,888 and 12,314 px and counts every frame as a ghost, where the picture under the finger moves about as far as the finger does (two stills, 100 px of drag). `QUEUE.md`, item 23.
+
+**Built and checked** (Chromium at his sizes, frame by frame on the mini; not his devices)
+
+- 0. Swept: the hand (a point that stands, slides 0.2, 0.5, 1.5 and 4 px a frame, a line that turns, both; apart and together), the charts (`*642` on the disc and Klein's, `3333`, `442` and `2222` on Riemann's sphere, `532` on the globe and `*532` stereographic), three screens. Not swept: the Fluid print (the Jets' engine), a wheel with a drifting pointer on the page itself (the engine's rule is the same one), the Spacesheep frame's sizes.
+- 3. `tools/check/fluid/pinch-soft-end.mjs`, by the page: a hand's pinch of 48 frames, on those seven views at the iPad's, the Pixel 10's and the laptop's sizes: every moving frame exposed (48 of 48), the exposure over a step and a half on 44 of the 44 frames that have a step before them (least 1.95), and at most 2 frames counted as ghosts. On the live build the same section fails: 0 of 44 on the disc, Klein's and Riemann's sphere, and 26 to 31 frames counted at the iPad's size, 33 to 35 at the laptop's, 5 to 13 at the Pixel 10's.
+- 10. By the picture (`tools/lib/jets-bench.js`, `movingAgainstSharp`, which now takes a pivot that comes so many pixels a step and lets the sharp pictures follow each step about its own): at the laptop's and the Pixel 10's sizes, eleven views each taken about a point that stood and about one that came 1.5 to 3.4 px a step, at 5 % in and 15 % out, with and without a slide of the picture: the frame is as long (within 0.02 of a step), as light (within 0.24 %) and as near the mean of 72 sharp pictures (within 0.08 % of white) as about the point that stood. At the rule's edge, 9 px a step at 15 %, where the two ways part by 1.2 px: 0.31 % from the mean beside 0.18 % at the laptop's size, 0.78 % beside 0.59 % at the phone's, against 17 % for a sharp frame. A zoom begun 60 px from the last has no soft end.
+- 8. The cost is a pan's: a pinch's frame takes the plan a pan of that speed takes. Reads a pixel in the middle of the pinch, before and after: 10 and 12 on the Pixel 10's size, 14 and 14 or 15 on the iPad's, 27 and 27 on the laptop's, in as many passes. Not timed on a device.
+- In node: `test/fluid-soft-end.test.js`, one new test: the rule's numbers, and the engine on a phone, a tablet and a desktop keeping the soft end on the disc, Klein's and Riemann's sphere while the point slides four times, and losing it at a zoom begun far off. It fails on the old rule.
+- The run (the mini, Chrome for Testing 158). The whole unit suite, 5,010 tests: main's own 48 failures by name; three more failed while the machine stood at a load of 10 to 19 and pass alone (`QUEUE.md`, item 23). The fluid's and the meters' 107 sections, 1,117 checks, the two new ones among them (11 of 11 and 8 of 8): 42 fail with four workers, 5 of them only then, and 34 alone. Of the 34, the Riemann sheet's pop check passed on a third run, and a clean copy of main (`611299fa`) fails the other 33 alone too. One section's failures are not the same from run to run on either tree, the strokes' colour in the Jets (Mon 7 Dec, 22:11): 3, 3 and 4 of its checks here, 3, 1 and 4 on main. The whole browser suite was not run on this change. On main `611299fa` its first pass that night had 3,479 of 3,612 pass, 107 of the failures outside the baseline, on a busy machine.
+- 11. **Not tried:** his iPad, his phones, Safari, his Mac's Chrome and trackpad; a frame's time on any of them.
+
+**Waiting for his look** on the iPad at [∗642's Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets), pinching with two fingers: the picture streaks out from between the fingers for two frames' way and fades at both ends, as it does under a one-finger drag.

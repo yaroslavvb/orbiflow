@@ -160,6 +160,32 @@ export function radialTravelPx(delta, radius, cx, cy, W, H, offsetX = 0, offsetY
   return Math.abs(delta) * Math.min(radius + Math.hypot(offsetX, offsetY), corner);
 }
 
+// A zoom is made about a point, and the soft end follows this step's zoom on behind the step, about this step's
+// point. The picture came about the point of the step before. Where the two points stand (dx, dy) CSS px apart, the two
+// ways part, at the far end of a whole soft end, by that distance times the part of itself a ray grew or shrank over
+// the step, |1 - exp(-logZoom)|: a pinch of 5% a frame whose fingers also slide 2 px a frame parts them by a tenth of
+// a pixel; a zoom begun again 100 px away, by 5 px. The soft end is given up where they part by more than moments can
+// be told apart (ghost-model.js, GAP_SEEN_PX; test/fluid-soft-end.test.js holds the two numbers equal).
+//
+// Until Sat 19 Dec 2026 it was given up wherever the point itself had moved a quarter of a pixel, so that a zoom about
+// another point would leave no trail from the old one. Two fingers on glass never hold the point between them that
+// still, so a pinch had the plain box on every frame, where a wheel's zoom and a pan have the soft end: his note of
+// Fri 18 Dec 2026, 08:54, pinching the Jets of *642 on the iPad, "Zoom should also have motion blur". At his rate, 5%
+// a frame with the point sliding 1.8 px a frame, the page's own model counted 16 frames of 24 as ghosts (0.53) and
+// none (0.19) about a point that stood. Nothing that kept its soft end before loses it: a quarter of a pixel parts
+// the two ways by less than this at any zoom a frame can make.
+export const PIVOT_PARTS_PX = 1.4;
+
+/** How far the soft end of a zoom of `logZoom` would stand from where the picture came, CSS px, its point moved by (dx, dy). */
+export function zoomPivotParts(dx, dy, logZoom) {
+  return Math.hypot(dx, dy) * Math.abs(Math.expm1(-logZoom));
+}
+
+/** May the soft end of a zoom reach back along this step, its point having moved by (dx, dy) CSS px since the step before? */
+export function zoomPivotHolds(dx, dy, logZoom) {
+  return !(zoomPivotParts(dx, dy, logZoom) > PIVOT_PARTS_PX);
+}
+
 /** Half-width of the Euclidean frieze band |y| <= 1.5 mapped conformally by w = ringMid * exp(z / ringKappa). */
 export const RING_BAND_HALF = 1.5;
 

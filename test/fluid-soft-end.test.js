@@ -18,8 +18,8 @@ import { FLOW_MAX_TAPS } from '../src/chain-gl-shaders.js';
 import { TAP_PITCH_PX } from '../src/chain-gl-geom.js';
 import { SOFT_LIGHT_GLSL } from '../src/fluid-shaders-common.js';
 import { softFlowPlan } from '../src/fluid-quality.js';
-import { exposureShare, exposureWeights, softEnd, softSizes } from '../src/exposure.js';
-import { EDGE_FROM, EDGE_LIGHT, GHOST_FROM, exposureGhost, seenWeight } from '../src/ghost-model.js';
+import { PIVOT_PARTS_PX, exposureShare, exposureWeights, softEnd, softSizes, zoomPivotHolds, zoomPivotParts } from '../src/exposure.js';
+import { EDGE_FROM, EDGE_LIGHT, GAP_SEEN_PX, GHOST_FROM, exposureGhost, seenWeight } from '../src/ghost-model.js';
 import { computePerceptualGhosting } from '../src/fidelity-math.js';
 import { buildFluidDomain, starterSplats } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
@@ -951,6 +951,82 @@ test('Riemann zoom strides compose to the previous radius and mixed turns leave 
       assert.ok(draw(0, turned).sheet > 0);
       assert.ok(draws.every(d => !d.u.uZoomLogDelta && (!d.u.uZoomOffset || (d.u.uZoomOffset[0] === 0 && d.u.uZoomOffset[1] === 0))), 'no radius or pivot leaks into the next turn');
     } finally { resetFlags(); restore(); }
+  }
+});
+
+// His note of Fri 18 Dec 2026, 08:54, pinching the Jets of *642 on the iPad: "Zoom should also have motion blur". Two
+// fingers carry the point between them along a little each frame. Until Sat 19 Dec 2026 any move of that point over a
+// quarter of a pixel dropped the soft end, so a pinch had the plain box on every frame, where a wheel's zoom and a pan
+// have the tent. The rule goes by how far the two ways part (src/exposure.js, zoomPivotHolds).
+test('a pinch whose point slides a little each frame keeps the soft end; a zoom begun somewhere else has none (n-1218-085443)', () => {
+  assert.equal(PIVOT_PARTS_PX, GAP_SEEN_PX, 'the two ways may part by what moments can be told apart by');
+  assert.ok(Math.abs(zoomPivotParts(1.5, -1, 0.05) - Math.hypot(1.5, 1) * (1 - Math.exp(-0.05))) < 1e-12);
+  assert.ok(Math.abs(zoomPivotParts(3, 4, -0.1) - 5 * (Math.exp(0.1) - 1)) < 1e-12, 'a zoom out grows the rays behind it');
+  // (his pinches: 5% to 6.5% a frame; the fastest, 18% a frame with the point sliding 3.4 px)
+  for (const [dx, dy, z] of [[1.5, -1, 0.05], [4, 0, 0.065], [3.4, 0, 0.18], [-3.4, 1, -0.18], [22, 0, 0.065]]) assert.ok(zoomPivotHolds(dx, dy, z), `${dx},${dy} at ${z}`);
+  for (const [dx, dy, z] of [[100, 0, 0.05], [30, 0, -0.05], [0, 12, 0.15], [300, 200, 0.01]]) assert.ok(!zoomPivotHolds(dx, dy, z), `${dx},${dy} at ${z}`);
+  // (nothing that held under the old rule, a quarter of a pixel each way, parts at any zoom a frame can make)
+  for (const z of [-1, -0.5, -0.05, 0.05, 0.5, 1]) assert.ok(zoomPivotHolds(0.25, 0.25, z));
+
+  const Vi = [1, 0, 0, 0, 1, 0], V = defaultRiemannView('wallpaper');
+  for (const device of ['phone', 'tablet', 'desktop']) {
+    // the hyperbolic disc and Klein's
+    {
+      const { f, draws, size: [W, H], restore } = flatEngine(device);
+      try {
+        resetFlags();
+        f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
+        const draw = (chart, delta, ox, oy) => {
+          draws.length = 0;
+          assert.ok(f.render({ W, H, dpr: 2, chart, zoom: 1.29,
+            picToDom: { kind: 'H', M: I3 }, before: { kind: 'H', M: I3, zoomLogDelta: delta, zoomOffsetX: ox, zoomOffsetY: oy },
+            open: 2, exposed: 1, taps: 8, shutter: 2, movingTouch: device !== 'desktop' }));
+          return f.stats().flowTaps;
+        };
+        for (const chart of ['disc', 'klein']) for (const delta of [0.05, -0.05, 0.18]) {
+          let ox = W * 0.18, oy = -H * 0.11;
+          draw(chart, -delta, ox, oy);                                        // (the other way: what follows starts with no trail)
+          assert.equal(draw(chart, delta, ox, oy).steps, 1, `${device} ${chart} ${delta}: the first step of a pinch has no trail`);
+          for (const [dx, dy] of [[1.5, -1], [3, 2], [-2.5, 1.5], [3.4, -1]]) {
+            ox -= dx; oy -= dy;                                               // (the offset is the centre less the point)
+            const ft = draw(chart, delta, ox, oy);
+            assert.ok(ft.steps > 1.5 && ft.steps <= 2 && ft.prevTravel > 0, `${device} ${chart} ${delta}: the point slid ${dx},${dy} and the soft end is ${ft.steps}`);
+            // (and the passes are still made about this frame's point)
+            for (const { u } of draws.filter((d) => d.u.uTapsMat && !d.clip)) {
+              assert.ok(Math.abs(u.uZoomOffset[0] * u.uRect[2] - ox) < 1e-4 && Math.abs(u.uZoomOffset[1] * u.uRect[2] + oy) < 1e-4);
+            }
+          }
+          assert.equal(draw(chart, delta, ox - 0.4 * W, oy).steps, 1, `${device} ${chart} ${delta}: a zoom begun far from the last has no trail`);
+        }
+      } finally { resetFlags(); restore(); }
+    }
+    // Riemann's sphere
+    {
+      const { f, draws, size: [W, H], restore } = flatEngine(device);
+      try {
+        resetFlags();
+        f.setDomain(buildFluidDomain(makeModel(parseSignature('442'))), { preserve: false, burst: false });
+        const draw = (delta, ox, oy) => {
+          draws.length = 0;
+          assert.ok(f.render({ W, H, dpr: 2, chart: 'riemann', subtype: 'wallpaper', zoom: 1.823,
+            riemannView: V, picToDom: { kind: 'E', Vi },
+            before: { kind: 'E', Vi, riemannView: V, zoomLogDelta: delta, zoomOffsetX: ox, zoomOffsetY: oy },
+            open: 2, exposed: 1, taps: 8, shutter: 2 }));
+          return f.stats().flowTaps;
+        };
+        for (const delta of [0.05, -0.05, 0.17]) {
+          let ox = W * 0.18, oy = -H * 0.11;
+          draw(-delta, ox, oy);
+          assert.equal(draw(delta, ox, oy).steps, 1, `${device} riemann ${delta}: the first step of a pinch has no trail`);
+          for (const [dx, dy] of [[1.5, -1], [3, 2], [-2.5, 1.5], [3.4, -1]]) {
+            ox -= dx; oy -= dy;
+            const ft = draw(delta, ox, oy);
+            assert.ok(ft.sheet > 0 && ft.steps > 1 && ft.steps <= 2, `${device} riemann ${delta}: the point slid ${dx},${dy} and the soft end is ${ft.steps}`);
+          }
+          assert.equal(draw(delta, ox - 0.4 * W, oy).steps, 1, `${device} riemann ${delta}: a zoom begun far from the last has no trail`);
+        }
+      } finally { resetFlags(); restore(); }
+    }
   }
 });
 
