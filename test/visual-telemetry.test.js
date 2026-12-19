@@ -20,7 +20,7 @@ import { parseHexRgb, rgbToLin } from '../src/gl-math.js';
 // An opaque-ground conversion roughly halved the alpha of the night mirror.
 for (const dark of [true, false]) test('generator ink survives a pan through the telemetry pipeline, dark=' + dark, () => {
   const { tracker, tick, logger } = visit({ sig: '*642', zoom: 13.913, printPaused: true });
-  const ground = parseHexRgb(dark ? '#172220' : '#f3faf8'), ink = mirrorInk4(dark, true);
+  const ground = parseHexRgb(dark ? '#000000' : '#f3faf8'), ink = mirrorInk4(dark, true);
   const sample = (color, linear) => generatorLineSample('mirror', color, dark, linear, 600, 500, -10, 10, 480, 10);
   const sharp = sample(ink, false), faded = sample(rgbaOverGroundToLin(ink, ground, rgbToLin(ground)), true);
   const observe = (line, path) => tracker.observeGeneratorLine(tick(), line, path, '*642', 'jets', 'disc');

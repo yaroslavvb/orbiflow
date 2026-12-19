@@ -2210,7 +2210,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
     if (wantMarks && canonScene) {
       const dark = !!o.dark;
-      const ground = o.ground || (dark ? '#172220' : '#f4fbf9');
+      const ground = o.ground || (dark ? '#000000' : '#f4fbf9');
       const ink = o.ink || (dark ? '#eef7f4' : '#0f1c19');
       ensureMarksZoomVbo(o, canonScene, rRefMarks, rRefMarks / Math.max(1, zMarkBucket), dark, ink, ground);
       if (marksZoomVbo && marksZoomVerts > 0) {
@@ -2399,7 +2399,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
   function precomputeSphereLayers(o, canonScene, rRef) {
     const dark = !!o.dark;
-    const ground = o.ground || (dark ? '#172220' : '#f4fbf9');
+    const ground = o.ground || (dark ? '#000000' : '#f4fbf9');
     const edge = o.edge || (dark ? '#070b0b' : '#ffffff');
     const ink = o.ink || (dark ? '#eef7f4' : '#0f1c19');
     const colors = o.colors || [];
@@ -2704,7 +2704,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const S = faceSize;
     const isFluid = !!o.fluidMarks;
     const dark = !!o.dark;
-    const ground = o.ground || (dark ? '#172220' : '#f4fbf9');
+    const ground = o.ground || (dark ? '#000000' : '#f4fbf9');
     const edge = o.edge || (dark ? '#070b0b' : '#ffffff');
     const ink = o.ink || (dark ? '#eef7f4' : '#0f1c19');
     const marksOff = o.marks === false;
@@ -3448,7 +3448,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // the first frame of the turn.
     if (patchMarksR > 0) {
       const dark = !!o.dark;
-      ensureMarksZoomVbo(o, canonScene, patchMarksR, patchMarksR / Math.max(1, patchMarksBucket), dark, o.ink || (dark ? '#eef7f4' : '#0f1c19'), o.ground || (dark ? '#172220' : '#f4fbf9'));
+      ensureMarksZoomVbo(o, canonScene, patchMarksR, patchMarksR / Math.max(1, patchMarksBucket), dark, o.ink || (dark ? '#eef7f4' : '#0f1c19'), o.ground || (dark ? '#000000' : '#f4fbf9'));
       return true;
     }
     const key = buildBakeKey(o, canonScene, faceSize, rBucket, true);

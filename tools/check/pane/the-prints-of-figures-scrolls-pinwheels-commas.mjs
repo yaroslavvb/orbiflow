@@ -6,7 +6,7 @@ import {
 
 section('the prints of figures: Scrolls, Pinwheels, Commas', async () => {
   const STYLES = ['scrolls', 'pinwheels', 'drops'];
-  const GROUND = { dark: '#172220', light: '#f3faf8' }, EDGE = { dark: '#0c1211', light: '#1d1d24' };
+  const GROUND = { dark: '#000000', light: '#f3faf8' }, EDGE = { dark: '#0c1211', light: '#1d1d24' };
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const toHex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
   const mix = (a, b, t) => toHex(hex(a).map((v, i) => v * (1 - t) + hex(b)[i] * t));

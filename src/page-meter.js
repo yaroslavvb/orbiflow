@@ -564,7 +564,7 @@ export function createPageMeter(deps) {
     const c3El = typeof deps.getC3El === 'function' ? deps.getC3El() : null;
     if (!c3El || c3El.width < 32 || c3El.height < 32 || typeof document === 'undefined') return false;
     const dark = typeof deps.isDark === 'function' && deps.isDark();
-    const paint = (g) => { g.fillStyle = dark ? '#172220' : '#f3faf8'; g.fillRect(0, 0, 32, 32); g.drawImage(c3El, 0, 0, 32, 32); };
+    const paint = (g) => { g.fillStyle = dark ? '#000000' : '#f3faf8'; g.fillRect(0, 0, 32, 32); g.drawImage(c3El, 0, 0, 32, 32); };
     const meta = { source: 'surface', moving: !!ctx.moving, t: Number.isFinite(ctx.t) ? ctx.t : nowMs };
     const here = inTurn(), got = (pixels) => here(() => {
       if (deps.isShown2() || (typeof deps.isShown3 === 'function' && !deps.isShown3()) || isSurfaceGuestNow()) return;

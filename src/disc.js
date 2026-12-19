@@ -200,7 +200,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const dark = !!o.dark;
     return {
       dark,
-      ground: dark ? '#172220' : '#f3faf8',
+      ground: dark ? '#000000' : '#f3faf8',
       ink: o.ink || (dark ? '#e8e8ee' : '#22222a'),
       edge: dark ? '#0c1211' : '#1d1d24',
     };

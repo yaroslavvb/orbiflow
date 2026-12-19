@@ -338,7 +338,7 @@ export function createEuclidDrawer(labelTracker) {
     const W = o.W ?? G.W, H = o.H ?? G.H;
     const cx = o.cx ?? G.cx, cy = o.cy ?? G.cy, Rpx = o.Rpx ?? G.Rpx;
     const dark = !!o.dark;
-    const ground = o.ground || (dark ? '#172220' : '#f3faf8');
+    const ground = o.ground || (dark ? '#000000' : '#f3faf8');
     const edge = o.edge || (dark ? '#0c1211' : '#1d1d24');
     const ink = o.ink || (dark ? '#e8e8ee' : '#22222a');
     const isFluid = !!o.isFluid;

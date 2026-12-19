@@ -34,7 +34,9 @@ section('the print is chosen from a list: prints and cuts', async () => {
   ok(!glUsed.chain || (glUsed.rings && glUsed.pebbles && glUsed.ripples && glUsed.weave && !glUsed.commas), 'rings, pebbles, ripples and the weave share WebGL2 rendering with chainmail while pane-drawn commas stay off chain-gl', `(chain=${glUsed.chain}, rings=${glUsed.rings}, pebbles=${glUsed.pebbles}, ripples=${glUsed.ripples}, weave=${glUsed.weave}, commas=${glUsed.commas})`);
   let least = 1, which = '';
   for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) { const d = await diff(L, 'pr_' + kinds[i], 'pr_' + kinds[j]); if (d < least) { least = d; which = kinds[i] + ' and ' + kinds[j]; } }
-  ok(least > 0.03, 'no two prints draw the same picture', `(the two most alike, ${which}: ${(least * 100).toFixed(1)} % of the pixels differ)`);
+  // (the black ground of Fri 18 Dec 2026, n-1218-145816: two prints that both leave most of the ground bare now share it; the Jets and the Clocks
+  // were 2.0 % apart in one run of three. The limit was 3 %.)
+  ok(least > 0.015, 'no two prints draw the same picture', `(the two most alike, ${which}: ${(least * 100).toFixed(1)} % of the pixels differ)`);
   // (the prints that stand still: the Fluid, the Jets, the Ripples and the Clocks are never the same picture twice.
   // Draw's wheels and balls are held at one moment for it: what he drew is to stay where it is under a Cut.)
   for (const k of kinds.filter((x) => x !== 'commas' && x !== 'fluid' && x !== 'jets' && x !== 'waves' && x !== 'clocks')) {

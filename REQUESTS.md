@@ -23276,3 +23276,29 @@ Four spoken notes of one morning, all at build `3f271c1`; none of what they ask 
 - 11. **Not tried:** his phone, his iPad, Safari, and the whole gate.
 
 **Waiting for his look**: on the iPad at [∗642 Jets in the band](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&chart=band&print=jets) (hold Play: the pace keys, then press ∗4); on the Mac at [246 Jets](https://yaroslavvb.github.io/orbiflow/#k=246&p=012&c=&print=jets) (hold Reload, choose a place, drag away, press Reload); on the phone at [2222 with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&print=scrolls&marks=0&tab=surface&dec=1) (Cut beside P2 Q2 R2 S2).
+## Fri 18 Dec 2026 · n-1218-145816 · A black ground under Voronoi, Pebbles and Weave · Hub #430
+
+**His words** (spoken, 14:58, M5): "Feedback to OrbiFlow: my Voronoi disk has a tinted background; it should be completely black. Also, Pebbles and Weave: this should be a completely dark background."
+
+**Telemetry**, 14:54 to 15:03: macOS 26 · Chrome 159 · M5 Max, build `e5edf57`, on GitHub Pages: `*642` · chain, pebbles, weave and jets · disc, zoom 1. Nearest episode 31556 (`*642` · weave · disc, ended 14:58:39). His view: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=weave&marks=0&v=0_-0.9161136231_0.2429339905_-1.6347505319 . Replay: `node tools/repro-episode.mjs 31556`. The build was main's of that hour: nothing had shipped for it.
+
+**Class.** The ground a print paints under its picture in the dark theme, over every print that paints one (Voronoi, Weave, Pebbles, Ripples), every geometry (disc, half plane, band, Klein, the plane, the sphere's charts) and both painters (canvas and WebGL). Not his case alone: the ground was one colour, `#172220`, named in four files.
+
+**Built.** The dark ground is `#000000` in `disc.js` (`themePalette`), `euclid-draw.js`, `sphere-gl.js` and `page-meter.js`. Measured in the stage of a still, before and after: `*642` Voronoi, Pebbles, Weave in the disc, Voronoi in the half plane, Weave in the band, `*442` Voronoi and Weave, `*532` Voronoi and Pebbles: the commonest colour went from 23,34,32 to 0,0,0 in each. Jets (already 0,0,0), Scrolls, Clocks and Draw (which paint no ground of their own) are as they were. The light theme is as it was.
+
+**Changed on purpose, and what it costs.** On black the page's two painters (the one that draws a picture at rest and the one that draws it in motion) agree less well where something faint lies over the ground, because one mixes light and the other mixes stored values, and near black the two are furthest apart. Four checks measured it, and their limits were moved with the old and new numbers written beside each:
+
+- Two faint outlines on each other, as a hand lets go (`3333` drops in the half plane at zoom 2.5, his note of Fri 11 Dec, 22:04): 17 cells of 10,000 change to an eye, now 86. The limit was 20 and is 100; the light theme's has been 250. `test/outline-ink.test.js` holds the same in numbers (6.8 apart on average where it was 2.5); one outline alone is still exact.
+- `∗2223` with the scissors on, as a motion ends: 0.42 and 0.82 % of the pixels differed from the picture at rest, now 1.17 and 1.05 %. The limit was 1 and is 1.5.
+- A blurred frame against two passes, at twice the speed: 0.37 of the old way's distance, now 0.46. The limit was 0.45 and is 0.5.
+- The two prints most alike (Jets and Clocks, which both leave most of the ground bare): 2.0 % of the pixels apart in one run of three. The limit was 3 % and is 1.5 %.
+
+Not done: making the two painters agree on black (the still painter would have to mix light). It is the next step if the outlines' change shows to him.
+
+**His to say.** Around the disc the stage keeps the page's ground, 19,19,23, so the disc reads as a black disc on it; under Jets the whole stage is black. Whether the stage should be black around every print was not guessed.
+
+**Checked.** The unit suite on the mini: 4996 tests, 45 fail, the same 45 a clean main fails. The 99 browser sections `tools/test-for.mjs` chose for the change (1024 checks), through the ratchet: 57 failed outside the baseline; set beside a clean `e8969301` in the same sections and rerun with three workers, four were the change's (the four limits above) and the rest are main's own or ended when rerun (sections that threw under four workers). Stills at his laptop's and phone's sizes, dark theme. Principles: 0, the class above was swept by measurement in 13 views; 1 to 9, not touched; 10, the checks that measure the painters' agreement saw the change, so no meter was added; 11, below.
+
+**Not tried.** His devices, Safari, the whole gate, the contact sheet of every print at every screen.
+
+**Waiting for his look**, on the M5: https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain&marks=0 , and the same with `print=pebbles` and `print=weave`.
