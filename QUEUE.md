@@ -442,9 +442,16 @@ the rim open: `openKernelPiece` (`src/fluid-domain.js`) finds such walls and cou
   to a zoom of 43, made twice frame by frame on one build, shows one of two different pictures there (four runs, two of each),
   so a check of the picture past a zoom of 8 will not repeat as it stands.
   Done when a drag past a zoom of 8 is exposed as one below it is, and the meter's step there is the screen's.
+- **A slider on a hyperbolic surface** still hands the fluid its new shape once in nine or ten frames (`src/slider-pace.js`;
+  his note of Fri 18 Dec 2026, 10:09, on `o`, where a flat surface's ink now follows every frame: `REQUESTS.md`, that entry).
+  On `o2` and `oo` the Jets' picture changes on 4 or 5 frames of 36 of a twist. Each rebuild there samples the ink anew into
+  the new piece (`runRemap`), which softens it, and takes 1.7 to 2.1 ms on an M4. Done when the ink of a hyperbolic piece is
+  carried by the change of shape without being sampled again at every step (or is sampled once, from the piece the scrub began
+  in), and its picture changes on most frames of a scrub with no more softening than now.
 - Three unit files fail by the machine's load alone when the whole suite runs beside a browser run (a load of 10 to 19 on the
   mini, Sat 19 Dec 2026), and pass alone: `collector/test/dashboard.test.js` (a wait of 30 s runs out), the 3,000-episode test
-  of `collector/test/worker.test.js`, and the idle-sleep test of `test/skip-log.test.js`.
+  of `collector/test/worker.test.js`, and the idle-sleep test of `test/skip-log.test.js`. The first two failed again that night
+  with nothing beside the suite but its own workers (a load of 17), where they had passed in the evening's run.
 
 ### 24. The page counts what his eye sees in a picture that flickers
 

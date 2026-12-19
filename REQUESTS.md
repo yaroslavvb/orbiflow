@@ -23448,3 +23448,45 @@ The checks that stood made their zoom with a wheel, or about a point that stands
 - 11. **Not tried:** his iPad, his phones, Safari, his Mac's Chrome and trackpad; a frame's time on any of them.
 
 **Waiting for his look** on the iPad at [∗642's Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets), pinching with two fingers: the picture streaks out from between the fingers for two frames' way and fades at both ends, as it does under a one-finger drag.
+
+## Fri 18 Dec 2026 · n-1218-100908 · Under a slider the Jets of a flat surface follow every frame · Hub #435
+
+> I'm applying the twist right now in O, and the jets are moving nice, but they're jerky. Find a way to move this motion with less jerkiness.
+
+(Fri 18 Dec, 10:09, n-1218-100908.)
+
+**Telemetry.** macOS 26 · Chrome 159 · M5 Max, build `77bdf55`, on GitHub Pages, `o` · Jets · plane, zoom 1, picture 3410x3082; 7 episodes in those minutes, the hand on a slider: 20 skips, 4 pops, 58.4 pictures a second. Nearest episode 31105, ended 10:09:29: 1 skip and no pop in 119 frames, 60 pictures a second. His view: https://yaroslavvb.github.io/orbiflow/#k=o&e=1.41421_0.461&print=jets&dec=1 . Replay: `node tools/repro-episode.mjs 31105`
+
+**What it was.** Not the pace of the pictures: his laptop drew 60 a second through the episode of the note, with one skip. It was how often the Jets were handed the new shape. While a slider moves, the lines and the marks are drawn from the new shape in every frame. The fluid's piece of the surface (its lattice, the Jets' sources, the table on the card) was made anew in the slack after a frame, in three slices a turn apart, and begun no sooner than six frames after the last (`SLIDER_SLACK_STRIDE`, which the build of his note had). So the ink took the twist once in nine or ten frames, six times a second, in jumps, beside a cut that turned sixty times a second.
+
+**Reproduced** on the live build (`247f05e`), Chromium on the mini at his laptop's size:
+
+- The page in real time, the twist dragged to and fro for 180 frames: the piece was made anew on 19 of them.
+- By the picture, frame by frame, with the print stopped so that only the slider changes it: over 48 frames of the twist the Jets' own canvas changed on 5, each time by 14.2 of 255 (the mean change of a channel of a pixel). At the iPad's size 5 of 48 (19.5), at the Pixel 10's 5 of 48 (20.7).
+
+**Class.** A slider that changes the surface's shape while a print of the fluid's is up. The sliders: the twist and the length of `o`; the one length of `∗2222`, `22∗`, `∗∗`, `××`, `∗×` and `22×` (every flat surface that shows a slider under Decompose). The prints: the Jets and the Fluid. The screens: the laptop, the iPad, the phone. Beside it: the Ripples on a flat surface, which were already made anew in the frame itself. Beyond it: a hyperbolic surface's sliders: below, "Not built".
+
+**Built**
+
+- The pace goes by what a rebuild costs (`src/slider-pace.js`, `sliderWait` and `sliceSharesTurn`). A flat surface's piece is a lattice: a whole rebuild takes a third to a half of a millisecond on an M4, and the ink is kept as it lies in the lattice's own coordinates, so it shears with the twist and is not sampled again. Its three slices share one turn of the slack while the turn is under 1.5 ms, and the next rebuild is begun in the very next frame while a whole one takes no more than 1.5 ms; after one frame up to 3 ms, after two up to 5, and after six, as before, beyond that or where none has been timed yet on this surface.
+- The loop asks that rule and times each whole rebuild (`src/fluid-loop.js`, `runSliderSlackSlice`); `orbiflow.fluid()` says how many it has made, what the last took and the wait in use (`slackCommits`, `sliderCostMs`, `sliderWait`).
+- The map of areas has its line for `src/hyp-deep-zoom.js`, which main's own tree lacked (one of its failing unit tests).
+
+**Not built**
+
+- **A hyperbolic surface's sliders** (`o2`, `oo` and their kind) keep the six frames: 4 or 5 frames of 36 in the same reading, before and after. There each rebuild samples the ink anew into the new piece, which softens it a little each time, and costs 1.7 to 2.1 ms on an M4: made thirty times a second it would wash the plumes out. It needs a rebuild that leaves the ink where it lies. `QUEUE.md`, item 23.
+- **The ink is a frame behind the lines.** The piece is made in the slack after the frame that drew the lines from the new shape, as before.
+- **A hand on the picture while another moves a slider.** The frame after a rebuild has no frame for the Jets' shutter to look back to, so a drag made during a scrub is drawn sharp: one frame in nine before, every frame of the scrub now. Play does not run under Decompose, where the sliders are, so Play and a slider do not meet.
+
+**Built and checked** (Chromium at his sizes on the mini; not his devices)
+
+- 0. Swept, by the picture with the print stopped, 36 frames of a slow scrub of each slider in sight: `o` (length, twist), `∗2222`, `22∗`, `∗∗`, `××`, `∗×`, `22×` (length), under the Jets and the Fluid, at the laptop's size: the fluid's picture changed on 4 or 5 of the 36 before and on 35 now, on every one of the sixteen. `o`'s two sliders at the iPad's and the Pixel 10's sizes: 35 of 36. Not swept: `2222`, which shows no slider under Decompose; the Clocks' and the Ripples' own pictures.
+- 10. `tools/check/fluid/slider-follows-every-frame.mjs`, that reading as a check, twenty sliders: at least 33 of 36 frames changed, and no frame's change more than two and a half times the middle one's (even steps: `o`'s twist 1.68 against 1.63, where it was 9.66 six times less often). On the live build it fails: 4 or 5 of 36.
+- The page in real time, 180 frames of the twist to and fro, twice: the piece made anew on 140 and 143 of them where it was 19; never more than 2 frames in a row without (7 before). The frames it misses are those whose slack had no room before the next frame, in a headless browser on a shared machine.
+- 8. What it costs, on the mini's M4, the page in real time, 240 frames of the scrub: the rebuilds 0.31 ms each, 0.25 ms a frame of slack where it was 0.04; the frame's own script 2.08 ms for 1.97 (1.50 at rest), its hand-over 4.98 ms for 4.99; frame times alike (the middle one 17.3 ms for 17.1, the 95th of a hundred 23.2 for 22.8, the worst 24.8 for 25.6). The card's part of a rebuild (two passes over the fold table, two over the fields) is not timed: a headless Chrome has no timer for it.
+- 7. What he did not ask stays: the hyperbolic sliders read the same before and after, frame for frame; the Jets hold as much ink after a scrub as they did (within 2 or 3 parts in a hundred, running, 60 frames of twist).
+- In node: `test/slider-pace.test.js`, three tests: the wait for each cost, with a cost not yet known (which is not a cost of nothing), every kind of surface, and that the loop asks the rule.
+- The run (the mini, Chrome for Testing 158). The fluid's and the meters' 108 sections, 1,121 checks, the new one among them (5 of 5): 39 fail with four workers, 4 of them only then, and 32 alone; a clean copy of main fails each of the 32 alone too (the runs of the entry above), and none fails here that did not fail on the tree before this change. The whole unit suite, 5,013 tests: 47 of main's own 48 failures (the area map's is mended), and two of the collector's tests that fail while the suite itself loads the machine and pass alone (`QUEUE.md`, item 23). The whole browser suite was not run on this change.
+- 11. **Not tried:** his laptop, his iPad, his phones, Safari; a frame's time on any of them.
+
+**Waiting for his look** on the laptop at [o's Jets under Decompose](https://yaroslavvb.github.io/orbiflow/#k=o&e=1.41421_0.461&print=jets&dec=1), dragging the twist: the ink shears with the cut on every frame.

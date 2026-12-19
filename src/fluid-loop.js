@@ -31,6 +31,7 @@ import { PICK, canPick, pickBegin, pickRead, pickDrop, inkFor, isDim, sparkTint 
 import { deviceView } from './device-profile.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { radialTravelPx } from './exposure.js';
+import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
 import { engineRetuning, engineTuning, pieceBurst, jetsSlice, specksOn, sparkOff, shutterMostNext, belowBlur, shutterTaps, motionTarget, motionAlphaNext, enterBurst, brushSparksOff } from './plan-fluid-loop.js';
 
 defineFlag('fluid.deferSliderDomain', true, { desc: 'Pace fluid domain and jets rebuilds during continuous slider drag, snapping immediately at rest' });
@@ -38,7 +39,7 @@ defineFlag('fluid.sliderDomainSlack', true, { desc: 'Run deferred slider domain,
 defineFlag('fluid.coalescePaint', true, { desc: 'Coalesce high-rate pointermove paint events to one strokeSplats call per pointer per frame' });
 
 const SLIDER_DOMAIN_STRIDE = 4;
-const SLIDER_SLACK_STRIDE = 6;
+// (the slack's own wait between two rebuilds: src/slider-pace.js, sliderWait; SLIDER_SLOW_WAIT where a rebuild is dear)
 const NOOP_GPU = () => {};
 const DARK_FLUID_INK = [0.04, 0.05, 0.09];
 const JET_HOT = JET_TUNE.hot;      // (how white the ink of a jet's flash is on a dark ground: jets.js, TUNE.hot)
@@ -313,6 +314,8 @@ export function createFluidLoop(deps) {
   let lastSeenDomainKey = '', deferredDomainPending = false, pendingOldPicToDom = null;
   let stagedRebuild = null, slackQueued = false, pendingSlackMs = 0;
   let slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, lastUiKey = '';
+  // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
+  let rebuildCostMs = 0, lastRebuildCostMs = null, slackCommits = 0;
 
   let stepTick = 0, accumDt = 0;
 
@@ -689,92 +692,110 @@ export function createFluidLoop(deps) {
   };
 
   const sliceIn = { printKind: '' };
+  /** One slice of the staged rebuild. True: another slice is staged behind it. */
+  function sliderSlice(m) {
+    // Slice 1 (after Frame N handover): pure CPU domain + picToDom build, then yield so
+    // Slice 1b (buildJets when in Jets mode) and Slice 2 (WebGL remap + LUT bake + commit)
+    // each stay well inside a single 120 Hz touch slack window on mobile CPUs. (A flat
+    // surface's three slices are short enough to share a turn: slider-pace.js.)
+    if (!stagedRebuild) {
+      const nextKey = domainShapeKey(m);
+      if (nextKey === fluidDomainKey) {
+        clearDeferredDomain();
+        return false;
+      }
+      const nextTopo = domainTopologyKey(m, nextKey);
+      if (nextTopo !== fluidDomainTopo) {
+        stagedRebuild = null;
+        return false;
+      }
+      const next = buildFluidDomain(m);
+      if (!next) {
+        resetDomainEmpty(nextKey);
+        return false;
+      }
+      const printKind = deps.getPrintKind();
+      let newPicToDom = null;
+      if (fluidDomain.kind === 'H' && next.kind === 'H') {
+        newPicToDom = picToDomMatrix(m, next);
+      }
+      sliceIn.printKind = printKind;
+      stagedRebuild = {
+        domain: next,
+        key: nextKey,
+        topo: nextTopo,
+        newPicToDom,
+        jets: null,
+        needsJets: jetsSlice(devLoop, sliceIn),
+      };
+      return true;
+    }
+
+    // Slice 1b (Jets only): build new jet packets on its own slack turn so buildFluidDomain + buildJets never stack.
+    if (stagedRebuild.needsJets) {
+      stagedRebuild.needsJets = false;
+      if (deps.getPrintKind() === 'jets') {
+        stagedRebuild.jets = buildSet(m, stagedRebuild.domain);
+      }
+      return true;
+    }
+
+    // Slice 2: upload & remap GL domain and commit state.
+    const staged = stagedRebuild;
+    stagedRebuild = null;
+    if (!fluidDomain || fluidDomain.kind !== staged.domain.kind || fluidDomainTopo !== staged.topo) {
+      return false;
+    }
+    const prevHadDomain = !!fluidDomain;
+    const remapM = computeRemapH(fluidDomain, staged.domain, pendingOldPicToDom, staged.newPicToDom);
+    commitDomain(m, staged.domain, staged.key, staged.topo, true, remapM, staged.jets);
+    const printKind = deps.getPrintKind();
+    const nextUiKey = `${printKind}|${usesFluidLayer() && !!fluidDomain ? 1 : 0}|${inkMode()}`;
+    if (!prevHadDomain || nextUiKey !== lastUiKey) syncFluidUI();
+
+    const curKey = domainShapeKey(m);
+    if (curKey !== staged.key) {
+      deferredDomainPending = true;
+      pendingOldPicToDom = staged.newPicToDom || captureOldPicToDom();
+    } else {
+      deferredDomainPending = false;
+      pendingOldPicToDom = null;
+    }
+    slackCommits++;
+    reqFrame('fluid-domain-slack');
+    return false;
+  }
+
   function runSliderSlackSlice() {
     slackQueued = false;
     const m = deps.getModel();
     if (!usesFluidLayer() || !engineLive() || !m || !fluidDomain || fluidDomain.kind !== m.kind) {
       clearDeferredDomain();
+      rebuildCostMs = 0;
       return false;
     }
 
     const tSlack0 = readRealNow();
     perf.startSpan(spanDomainSlack);
+    let more = false, closed = false;
     try {
-      // Slice 1 (after Frame N handover): pure CPU domain + picToDom build, then yield so
-      // Slice 1b (buildJets when in Jets mode) and Slice 2 (WebGL remap + LUT bake + commit)
-      // each stay well inside a single 120 Hz touch slack window on mobile CPUs.
-      if (!stagedRebuild) {
-        const nextKey = domainShapeKey(m);
-        if (nextKey === fluidDomainKey) {
-          clearDeferredDomain();
-          return false;
-        }
-        const nextTopo = domainTopologyKey(m, nextKey);
-        if (nextTopo !== fluidDomainTopo) {
-          stagedRebuild = null;
-          return false;
-        }
-        const next = buildFluidDomain(m);
-        if (!next) {
-          resetDomainEmpty(nextKey);
-          return false;
-        }
-        const printKind = deps.getPrintKind();
-        let newPicToDom = null;
-        if (fluidDomain.kind === 'H' && next.kind === 'H') {
-          newPicToDom = picToDomMatrix(m, next);
-        }
-        sliceIn.printKind = printKind;
-        stagedRebuild = {
-          domain: next,
-          key: nextKey,
-          topo: nextTopo,
-          newPicToDom,
-          jets: null,
-          needsJets: jetsSlice(devLoop, sliceIn),
-        };
-        slackQueued = true;
-        return true;
+      for (;;) {
+        const commits = slackCommits;
+        more = sliderSlice(m);
+        slackSlices++;
+        const turnMs = Math.max(0, readRealNow() - tSlack0);
+        // (what a whole rebuild took: the turns before this one, and this one up to its upload)
+        if (slackCommits !== commits) lastRebuildCostMs = rebuildCostMs + turnMs;
+        if (!more) { closed = true; break; }                        // (made, or given up)
+        if (!sliceSharesTurn(m.kind, turnMs)) break;                // (the next slice waits for the next frame's slack)
       }
-
-      // Slice 1b (Jets only): build new jet packets on its own slack turn so buildFluidDomain + buildJets never stack.
-      if (stagedRebuild.needsJets) {
-        stagedRebuild.needsJets = false;
-        if (deps.getPrintKind() === 'jets') {
-          stagedRebuild.jets = buildSet(m, stagedRebuild.domain);
-        }
-        slackQueued = true;
-        return true;
-      }
-
-      // Slice 2: upload & remap GL domain and commit state.
-      const staged = stagedRebuild;
-      stagedRebuild = null;
-      if (!fluidDomain || fluidDomain.kind !== staged.domain.kind || fluidDomainTopo !== staged.topo) {
-        return false;
-      }
-      const prevHadDomain = !!fluidDomain;
-      const remapM = computeRemapH(fluidDomain, staged.domain, pendingOldPicToDom, staged.newPicToDom);
-      commitDomain(m, staged.domain, staged.key, staged.topo, true, remapM, staged.jets);
-      const printKind = deps.getPrintKind();
-      const nextUiKey = `${printKind}|${usesFluidLayer() && !!fluidDomain ? 1 : 0}|${inkMode()}`;
-      if (!prevHadDomain || nextUiKey !== lastUiKey) syncFluidUI();
-
-      const curKey = domainShapeKey(m);
-      if (curKey !== staged.key) {
-        deferredDomainPending = true;
-        pendingOldPicToDom = staged.newPicToDom || captureOldPicToDom();
-      } else {
-        deferredDomainPending = false;
-        pendingOldPicToDom = null;
-      }
-      reqFrame('fluid-domain-slack');
-      return false;
+      if (more) slackQueued = true;
+      return more;
     } finally {
       perf.endSpan(spanDomainSlack, NOOP_GPU);
       const dtSlack = Math.max(0, readRealNow() - tSlack0);
+      rebuildCostMs = closed ? 0 : rebuildCostMs + dtSlack;
       pendingSlackMs += dtSlack;
-      slackSlices++;
       slackTotalMs += dtSlack;
       if (dtSlack > slackMaxMs) slackMaxMs = dtSlack;
     }
@@ -832,7 +853,7 @@ export function createFluidLoop(deps) {
         }
         // Start the next Ripples search as soon as the previous one is
         // done. It has no simulation texture to upload between searches.
-        if (!slackQueued && (isWaves() || sinceRebuild >= SLIDER_SLACK_STRIDE || sinceChange >= 1)) {
+        if (!slackQueued && (isWaves() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
           scheduleSliderSlack();
         }
         return fluidDomain;
@@ -848,6 +869,7 @@ export function createFluidLoop(deps) {
 
     const effectiveOldPicToDom = pendingOldPicToDom || oldPicToDom;
     clearDeferredDomain();
+    if (fluidDomainTopo !== nextTopo) lastRebuildCostMs = null;   // (another surface: its rebuild has not been timed)
 
     perf.startSpan(spanDomain);
     try {
@@ -1964,7 +1986,8 @@ export function createFluidLoop(deps) {
       pxPerTexel,
       tc,
       viscosity: jetsViscosity,
-      slackSlices, slackTotalMs, slackMaxMs, echoes: strokeEchoStats(),
+      slackSlices, slackTotalMs, slackMaxMs, slackCommits, sliderCostMs: lastRebuildCostMs,
+      sliderWait: fluidDomain ? sliderWait(fluidDomain.kind, lastRebuildCostMs) : SLIDER_SLOW_WAIT, echoes: strokeEchoStats(),
     };
   };
   const glCall = (name, fb = null) => (typeof fluidGL[name] === 'function' ? fluidGL[name]() : fb);
