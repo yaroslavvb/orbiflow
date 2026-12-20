@@ -23736,6 +23736,9 @@ it, how a globe is tilted, how wide a ring is); (d) keeping a view (a name, a li
   names and icons, no sentence (the check reads the card's words). 10: its opening and closing are the telemetry's
   event `view-card`. 11: waits for his look, below.
 
+**Live** in build `84caca4` (Sat 19 Dec 2026, 17:46 PT) on both hosts: each shows that build and reports as
+Orbiflow, and the card's section passes against the live page, 14 of 14.
+
 **Waiting for his look** on the Pixel 10 and on the laptop, at
 [∗642's Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets): hold the views' key (the drawing of the
 disc; on the laptop the right button does it too). Then turn the wheel, take a zoom mark, and choose ∗4.
@@ -23884,9 +23887,17 @@ Should it open at one reach on every surface?
   measured. 9: names, and one slider with its number. 10: the meters' px to a sample and their round mask know the
   views; no trial against his eye. 11: waits for his look, below.
 
-**Waiting for his look** on the laptop: [oooooo in the equidistant disc](https://yaroslavvb.github.io/orbiflow/#k=oooooo&chart=equi&print=jets&marks=1),
+**Live** in build `84caca4` (Sat 19 Dec 2026, 17:46 PT) on both hosts. On the release build's own bytes: the two
+own sections, 22 of 22, and the contact sheet, 90 stills at his five screens in both themes, none off the side and
+no error (the Pixel 10's and the laptop's in the dark and the iPad's in the light were looked at). Against the live
+page on GitHub Pages: the two sections again, 22 of 22.
+
+**Waiting for his look** on the laptop and the Pixel 10:
+[`oooooo`, the Quotient's tiles in the soft disc](https://yaroslavvb.github.io/orbiflow/#k=oooooo&chart=soft&print=quotient),
 then hold the views' key (or press it with the right button) for the other three and the Reach slider;
-[∗642 in the soft disc](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=soft&print=jets).
+[its Pebbles in the log-radial disc](https://yaroslavvb.github.io/orbiflow/#k=oooooo&chart=log&print=pebbles);
+[its Jets in the equidistant disc](https://yaroslavvb.github.io/orbiflow/#k=oooooo&chart=equi&print=jets&marks=1);
+[∗642's Pebbles in the equal-area disc](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=area&print=pebbles).
 
 ## Sat 19 Dec 2026, typed in a session · A serious refactor: why the code is several times too large, and the structure that ends it · Hub #442
 
