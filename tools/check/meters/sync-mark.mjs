@@ -102,11 +102,23 @@ section('sync mark', async () => {
   ok(s3.skips >= s2.skips && (s3.skips > s2.skips || s3.mark.dot === 'warn'), 'the count stays, in amber, once the skip is a second and a half old', `(${s3.mark.dot}, ${s3.mark.skips})`);
   // a frame held up for 12 ms inside the browser's call: the picture drawn before it is handed over late, and that is a skip which says so
   const w0 = s3.slow, k3 = s3.skips;
-  await S.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const t = performance.now(); while (performance.now() - t < 12) { /* held up */ } done(); })));
+  const heldAt = await S.evaluate(() => new Promise(done => requestAnimationFrame(stamp => {
+    const t = performance.now();
+    while (performance.now() - t < 12) { /* hold this handover */ }
+    done(stamp);
+  })));
   await S.waitForTimeout(300);
-  const s4 = await S.evaluate(() => window.orbiflow.sync.get());
-  const e4 = s4.events[s4.events.length - 1] || { kinds: [], cause: '' };
-  okT(s4.skips >= k3 + 1 && e4.kinds.includes('late') && /handed over 1\d\.\d ms after the frame's time/.test(e4.cause) && s4.handoverMs.worst >= 12, 'a frame held up for 12 ms hands its picture over late: a skip, with how late', `(skips ${k3} -> ${s4.skips}: ${e4.kinds.join('+')}; ${e4.cause})`);
+  // The handover belongs to the preceding draw. A busy browser can log a
+  // different delay in the 300 ms before we read the ring.
+  const { s4, held } = await S.evaluate(stamp => {
+    const sync = window.orbiflow.sync;
+    return { s4: sync.get(), held: sync.frames().findLast(frame => frame[1] < stamp) };
+  }, heldAt);
+  const e4 = s4.events.find(e => held && e.first <= held[0] && e.last >= held[0] && e.kinds.includes('late'));
+  okT(s4.skips >= k3 + 1 && held?.[4] >= 12 && e4?.handedMs >= held[4] && s4.handoverMs.worst >= held[4]
+    && e4.cause.includes(`handed over ${e4.handedMs.toFixed(1)} ms after the frame's time`),
+    'a frame held up for 12 ms hands its picture over late: a skip, with how late',
+    `(skips ${k3} -> ${s4.skips}, delay ${held?.[4]} ms, ${e4?.cause || 'no matching event'})`);
   ok(s4.slow >= w0 && s4.mark.slow === '', 'a long drawing is not on the face of the mark: only skips are');
   // the note has one count of skips, the sync mark's: the frame-rate part said "0/278 skips" beside "1 skip" (a picture
   // handed over late in a frame that came on time is no late frame to the frame clock)
