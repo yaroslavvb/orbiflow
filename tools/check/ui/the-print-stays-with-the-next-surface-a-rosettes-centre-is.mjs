@@ -1,6 +1,6 @@
 import { readPace } from '../helpers/play-pace.mjs';
 import { section, errors, ok, waitFrames, openBare, open, pickPrint, rest } from '../harness.mjs';
-import { MENU_IDS, MENU_LABELS } from '../helpers/print-menu.mjs';
+import { MENU_IDS, MENU_LABELS, menuIdsOn, menuLabelsOn } from '../helpers/print-menu.mjs';
 
 // ---- his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print he chose stays, a rosette's centre is tied to the middle, the top line goes at Command+D, the half-plane's slide is slower
 section('his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print stays with the next surface, a rosette\'s centre is tied to the middle, Command+D puts the top line away, the half-plane slides slower', async () => {
@@ -86,11 +86,12 @@ section('his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print stays with the n
         if (sig === '2222') await type(P, sig, sig);
         const s = await up(P), m = await menu();
         if (s.sig !== sig || s.print !== id || !named(s.address, id) || m.checked !== id
-          || m.ids !== [...MENU_IDS, id].join() || m.labels !== [...MENU_LABELS, name].join()) wrong.push(`${sig} ${id}: ${s.address}, ${m.labels}, checked ${m.checked}`);
+          || m.ids !== [...menuIdsOn(sig === '3333'), id].join() || m.labels !== [...menuLabelsOn(sig === '3333'), name].join()) wrong.push(`${sig} ${id}: ${s.address}, ${m.labels}, checked ${m.checked}`);
       }
       await pickPrint(P, 'pebbles');
       const s = await up(P), m = await menu();
-      if (s.print !== 'pebbles' || m.checked !== 'pebbles' || m.ids !== MENU_IDS.join() || m.labels !== MENU_LABELS.join()) wrong.push(`after ${id}: ${m.labels}, checked ${m.checked}`);
+      // (the flat 2222 is up: no pairs of pants, and so no Pants in its list)
+      if (s.print !== 'pebbles' || m.checked !== 'pebbles' || m.ids !== menuIdsOn(false).join() || m.labels !== menuLabelsOn(false).join()) wrong.push(`after ${id}: ${m.labels}, checked ${m.checked}`);
     }
     ok(!wrong.length, 'Commas and Ripples links keep one checked row across surfaces. Choosing Pebbles restores the default menu.', wrong.join(' | '));
     await ctx.close();

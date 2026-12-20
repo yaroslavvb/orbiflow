@@ -161,6 +161,8 @@ export function fullAddress(state) {
   if (takesTc(print.kind) && tc) parts.push('tc=' + tc);
   // (the Ripples' colours: said only where every feature has its own. They open with one colour for each kind.)
   if (print.kind === 'waves' && waveInks === 'own') parts.push('inks=own');
+  // (the Pants layer's cut: said only where it is one of the ready-made ones, by its name. pants-cuts.js)
+  if (print.kind === 'pants' && print.cut && print.cut !== 'own') parts.push('cut=' + print.cut);
   if (print.scrollFrame) parts.push('sf=' + print.scrollFrame.map(t => +t.toFixed(10)).join('_'));
   if (print.theta.some((t) => Math.abs(t) > 5e-4)) parts.push('a=' + print.theta.map((t) => String(Math.round(t * 1e4) / 1e4)).join('_'));
   const v = viewToken(m);
@@ -261,5 +263,6 @@ export function lookOf(hash, model, opts) {
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? lim(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
     inks: q.get('inks') === 'own' ? 'own' : q.get('inks') === 'kind' ? 'kind' : null,
+    cut: /^[a-z][a-z0-9]{1,15}$/.test(q.get('cut') || '') ? q.get('cut') : '',
   };
 }

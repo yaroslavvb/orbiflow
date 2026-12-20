@@ -268,7 +268,10 @@ html.no-topline .fps-row { display: none; }
   .print-menu .print-opt:not([aria-checked="true"]) .print-chk { display: none; }
   .print-menu .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
   .print-menu .print-opt[data-print="jets"], .print-menu .print-opt[data-print="chain"] { grid-column: span 3; }
-  .print-menu .print-opt[data-print="weave"], .print-menu .print-opt[data-print="pebbles"], .print-menu .print-opt[data-print="quotient"], .print-menu .print-opt[data-print="draw"] { grid-column: span 3; }
+  .print-menu .print-opt[data-print="weave"], .print-menu .print-opt[data-print="pebbles"] { grid-column: span 3; }
+  /* (Quotient, Pants and Draw share the next line, so the list is no taller for the Pants. Where a surface has no
+     pairs of pants and the Pants are not listed, the other two share it as they did.) */
+  .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="quotient"], .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="draw"] { grid-column: span 3; }
   .print-menu .print-pair { grid-column: 1 / -1; background: var(--card); }
   .print-menu .print-pair > .print-opt { grid-column: auto; flex: 1 1 0; justify-content: center; background: transparent; box-shadow: none; border-radius: 0; }
   .print-menu .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }

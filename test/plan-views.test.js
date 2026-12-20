@@ -25,7 +25,7 @@ const read = (name) => fs.readFileSync(new URL(`../src/${name}`, import.meta.url
 const DRAWN = {
   jets: 'fluid', fluid: 'fluid',
   chain: 'strands', commas: 'strands', pinwheels: 'strands', drops: 'strands',
-  pebbles: 'strands', rings: 'strands', ripples: 'strands', quotient: 'strands',
+  pebbles: 'strands', rings: 'strands', ripples: 'strands', quotient: 'strands', pants: 'strands',
 };
 /** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. */
 const NOT_DRAWN = {

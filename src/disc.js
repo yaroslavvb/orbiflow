@@ -825,12 +825,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (o.collar && o.collar.byTile && sc.tiles && o.model && o.model.geo && o.model.geo.C) {
       collarByF = Array.from({ length: o.collar.length }, () => []);
       const C = o.model.geo.C;
+      // (byPar: the print has an entry for a pair of pants' front tiles and another, that many further on, for its
+      // back tiles: the Pants layer, whose ready-made cuts lie otherwise in the two. pants-print.js)
+      const back = o.collar.byPar | 0;
       for (let i = 0; i < sc.tiles.length; i++) {
         const t = sc.tiles[i];
-        if (!t || t.y < 0 || t.y >= collarByF.length || !C[t.y]) continue;
+        if (!t || t.y < 0 || !C[t.y]) continue;
+        const k = back && t.par ? t.y + back : t.y;
+        if (k >= collarByF.length) continue;
         const T = t.Mc || (t.M ? mul(t.M, C[t.y]) : (t.Ma ? mul(t.Ma, C[t.y]) : null));
         if (!T) continue;
-        collarByF[t.y].push({ f: t.y, T, p: [T[2], T[5], T[8]] });
+        collarByF[k].push({ f: k, T, p: [T[2], T[5], T[8]] });
       }
     }
     // (what of the scene is drawn as marks: all of it; or, with the marks off, what the scissors have chosen)

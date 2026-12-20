@@ -32,6 +32,7 @@ export const RADIAL_PAINTER = Object.freeze({
   rings: 'strands',
   ripples: 'strands',
   quotient: 'strands',
+  pants: 'strands',
 });
 
 /** Does a radial view draw this print? (A name the table does not hold, or no name at all: no.) */

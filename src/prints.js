@@ -11,6 +11,7 @@ import { modelOfEuclid, rippleStepEuclid } from './euclidean.js';
 import { rippleStepSphere, sceneSphere } from './sphere.js';
 import { spherePebbles, bandPebbles } from './pebbles.js';
 import { subtilingOf } from './subtiling.js';
+import { pantsOf } from './pants-print.js';
 import { det } from './vendor/sym/geom.js';
 
 /** How far a pebble comes towards its cell's walls (1: all the way; the mail goes 1.08 of it). */
@@ -419,9 +420,9 @@ function tagBandPebbleColors(entries) {
 /**
  * A print made of the cells: kind is 'rings', 'pebbles' or 'ripples'. starts: as rims (hyperbolic: by the feature's
  * key) or collars (flat: by the cone point's number) take it. Returns what they return, with the print's entries:
- * { key: entry } (hyperbolic) or [entry, ...] (flat).
+ * { key: entry } (hyperbolic) or [entry, ...] (flat). opts: what a print takes beyond its name (the Pants' `cut`).
  */
-export function printOf(model, starts, kind) {
+export function printOf(model, starts, kind, opts = null) {
   if (model.kind === 'B') return [];
   const run = (overlap, opts) => (model.kind === 'H' ? rims(model, starts, overlap, opts) : collars(model, overlap, starts, opts));
   if (kind === 'rings') return run(OVERLAP, { raw: true, make: ringOf });
@@ -449,6 +450,8 @@ export function printOf(model, starts, kind) {
     return out;
   }
   if (kind === 'quotient') return subtilingOf(model, starts);
+  // (the Pants layer: every pair of pants in its own colour, in the cut `opts.cut` names: pants-print.js)
+  if (kind === 'pants') return pantsOf(model, opts && opts.cut);
   if (kind === 'ripples') return run(1, { own: 1, raw: true, make: rippleOf(rippleStep(model)) });
   throw new Error('printOf: no print called ' + kind);
 }

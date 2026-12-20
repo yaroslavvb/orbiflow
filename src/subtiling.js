@@ -63,7 +63,7 @@ function hypCentroid(pts) {
 }
 
 /** Sample a hyperbolic geodesic segment from `a` to `b` into `steps + 1` unit hyperboloid points. */
-function sampleHypSeg(a, b, steps = SEG_SAMPLES_LINE) {
+export function sampleHypSeg(a, b, steps = SEG_SAMPLES_LINE) {
   const ch = -mdot(a, b);
   if (!(ch > 1 + 1e-10)) {
     const out = [];
@@ -149,7 +149,7 @@ function hypTriFillStrand(a, b, c, color, flipColor, segs = SEG_SAMPLES_FILL) {
 }
 
 /** Build an open hyperbolic geodesic line strand from `a` to `b`. */
-function hypLineStrand(a, b, { look = 'edge', rib = SUB_EDGE_RIB, wmax = SUB_EDGE_WMAX, color = null, segs = SEG_SAMPLES_LINE } = {}) {
+export function hypLineStrand(a, b, { look = 'edge', rib = SUB_EDGE_RIB, wmax = SUB_EDGE_WMAX, color = null, segs = SEG_SAMPLES_LINE } = {}) {
   const d = dist(a, b);
   if (!(d > 1e-5)) return null;
   const pts = sampleHypSeg(a, b, segs);

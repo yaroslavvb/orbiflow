@@ -24,6 +24,7 @@ import { parseTierConfig } from './governor.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { JET_KICK, JET_TRAILS } from './jet-style.js';
 import { wheelSlide } from './wheel-slide.js';
+import { hasPants, pantsCutNames } from './pants-cuts.js';
 
 const PEN_SLOP = 16;
 const PEN_LONG = 800;
@@ -952,6 +953,7 @@ export function createPrintMenuUI(deps) {
   const printPickBtn = $('print-pick'), printMenuEl = $('print-menu');
   const printViscEl = $('print-visc'), viscRangeEl = $('visc-range'), viscOutEl = $('visc-out');
   const printWellsEl = $('print-wells'), wellsRangeEl = $('wells-range'), wellsOutEl = $('wells-out'), wellsStopsEl = $('wells-stops');
+  const printCutEl = $('print-cut'), cutRangeEl = $('cut-range'), cutOutEl = $('cut-out'), cutStopsEl = $('cut-stops');
   const jetStyleEl = $('jet-style'), jetToggle = $('jet-style-toggle'), jetPanel = $('jet-style-panel');
   const jetKick = $('jet-style-kick'), jetReset = $('jet-style-reset'), jetFresh = $('jet-fresh');
   const jetRanges = ['curl', 'speed', 'kick', 'trail'].map(key => ({
@@ -1013,6 +1015,59 @@ export function createPrintMenuUI(deps) {
     wellsRangeEl.value = String(counts.indexOf(count));
     wellsOutEl.textContent = String(count);
     wellsRangeEl.setAttribute('aria-valuetext', count + (count === 1 ? ' dye well' : ' dye wells') + (count === natural ? ' (default)' : ''));
+  }
+
+  /**
+   * The Pants layer's slider, "Cut": which of the surface's ready-made cuts into pairs of pants the layer shows
+   * (pants-cuts.js; his ask of Sat 19 Dec 2026, "extra control (similar to how jets have a control) to let me choose
+   * between different pairs of pants"). Its stops are the cuts this surface has just now, the surface's own first. It
+   * is there under the Pants where the surface has more than one, and nowhere else: a surface that is one pair of
+   * pants, or whose every piece is one, has nothing to choose. The cut belongs to the print (print.cut), is said in
+   * the address (`cut`), and changes nothing of the surface: the scissors' cuts, the figure and the sliders stay.
+   */
+  const showsPants = () => getPrint().kind === 'pants' && getPrint().surfacePrint !== 'plane' && hasPants(page.view.m);
+  const CUT_SAID = { own: 'the surface\'s own', linked: 'neighbours linked', paired: 'neighbours paired', chain: 'one after another', chain2: 'one after another, from the second', cross: 'the first with the third' };
+  let cutKey = '';
+  function syncPantsCutUI() {
+    if (!printCutEl || !cutRangeEl) return;
+    const names = showsPants() ? pantsCutNames(page.view.m) : null;
+    const hidden = !names || names.length < 2;
+    if (hidden && printTuning === printCutEl) setPrintTuning(false);
+    if (printCutEl.hidden !== hidden) {
+      printCutEl.hidden = hidden;
+      if (printMenuOpen) placePrintMenu();
+    }
+    cutRangeEl.disabled = hidden;
+    if (hidden) return;
+    const key = names.join(',');
+    if (key !== cutKey) {
+      cutKey = key;
+      cutRangeEl.max = String(names.length - 1);
+      cutStopsEl.replaceChildren(...names.map((name, i) => {
+        const option = document.createElement('option');
+        option.value = String(i);
+        option.label = String(i + 1);
+        return option;
+      }));
+    }
+    const at = Math.max(0, names.indexOf(getPrint().cut));
+    cutRangeEl.value = String(at);
+    cutOutEl.textContent = (at + 1) + '/' + names.length;
+    cutRangeEl.setAttribute('aria-valuetext', 'cut ' + (at + 1) + ' of ' + names.length + ': ' + (CUT_SAID[names[at]] || names[at]));
+  }
+
+  /** Show another of the surface's cuts (by its name; one it has not got leaves the cut as it is). Gives the cut shown. */
+  function setPantsCut(name, { commit = true } = {}) {
+    const print = getPrint(), m = page.view.m;
+    if (!hasPants(m) || !pantsCutNames(m).includes(name) || name === print.cut) return print.cut;
+    getSkipLog()?.recordEvent?.('pantsCut', { from: print.cut, to: name });
+    print.cut = name;
+    // (the layer's strands are made again for the new cut; the picture does not move, and nothing else is asked)
+    page.pane.collarFor = '';
+    syncPantsCutUI();
+    if (commit) address(); else touch();
+    page.pane.dirty2 = true; request();
+    return print.cut;
   }
 
   function showJetPanel(open) {
@@ -1172,6 +1227,7 @@ export function createPrintMenuUI(deps) {
       syncViscosityUI();
     }
     syncJetWellsUI();
+    syncPantsCutUI();
     syncJetStyle();
     syncTimeColorKey();
   }
@@ -1322,6 +1378,7 @@ export function createPrintMenuUI(deps) {
     printMenuEl.addEventListener('keydown', (ev) => {
       const opts = printOpts().filter((o) => !o.hidden), stops = [...opts, ...(viscStop() ? [viscRangeEl] : [])];
       if (wellsRangeEl && !wellsRangeEl.disabled) stops.push(wellsRangeEl);
+      if (cutRangeEl && !cutRangeEl.disabled) stops.push(cutRangeEl);
       if (jetStyleEl && !jetStyleEl.hidden) {
         stops.push(jetToggle);
         if (!jetPanel.hidden) stops.push(jetKick, jetReset, ...jetRanges.map(o => o.range), jetFresh);
@@ -1374,6 +1431,18 @@ export function createPrintMenuUI(deps) {
       });
       wellsRangeEl.addEventListener('change', () => address());
     }
+    if (cutRangeEl) {
+      const tuneCut = () => setPrintTuning(true, printCutEl);
+      cutRangeEl.addEventListener('pointerdown', tuneCut);
+      wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });
+      cutRangeEl.addEventListener('input', () => {
+        const name = cutRangeEl.disabled ? undefined : pantsCutNames(page.view.m)[Number(cutRangeEl.value)];
+        if (name === undefined || name === getPrint().cut) return;
+        tuneCut();
+        setPantsCut(name, { commit: false });
+      });
+      cutRangeEl.addEventListener('change', () => address());
+    }
     if (jetStyleEl) {
       jetToggle.addEventListener('click', () => {
         const open = jetPanel.hidden;
@@ -1418,6 +1487,8 @@ export function createPrintMenuUI(deps) {
     getMultiscale,
     setMultiscale,
     syncJetWellsUI,
+    syncPantsCutUI,
+    setPantsCut,
     syncJetStyle,
     syncTimeColorKey,
     listed,

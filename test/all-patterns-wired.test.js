@@ -289,7 +289,7 @@ test('page.template.html and page.js expose print options compatible with all th
   // The menu and the link vocabulary differ. Keep the retired prints in
   // the geometry sweep above and verify the actual choices here.
   const inList = [...pageHtml.matchAll(/class="print-opt"[^>]*data-print="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(inList, ['jets', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'draw']);
+  assert.deepEqual(inList, ['jets', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'pants', 'draw']);
   assert.match(pageHtml, /data-print="draw"[^>]*>(?:(?!<\/button>)[\s\S])*class="print-name">Draw</, 'by the name he gave it');
   assert.ok(!/pinwheels/i.test(pageHtml), 'the Pinwheels are named nowhere in the template');
   assert.ok(!/print-note|data-dim/.test(pageHtml), 'and no entry of it is tagged or grayed');
@@ -298,7 +298,7 @@ test('page.template.html and page.js expose print options compatible with all th
   const pageJs = ['../src/page.js', '../src/page-ui-input.js']
     .map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
   assert.match(pageJs, /function listed\(kind\) \{\s*\n\s*if \(!PRINTS\.includes\(kind\)\) return;/, 'page.js still lists a print an address names');
-  assert.match(pageJs, /const PRINTS = \['chain', 'commas', \.\.\.MOTIFS, 'weave', 'kagome', \.\.\.CELL_PRINTS, 'quotient', 'fluid', 'jets', 'waves', 'clocks', 'draw'\];/, 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, and Draw, on Sun 13 Dec), and no Geodesics');
+  assert.match(pageJs, /const PRINTS = \['chain', 'commas', \.\.\.MOTIFS, 'weave', 'kagome', \.\.\.CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'\];/, 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, Draw, on Sun 13 Dec, and the Pants, on Sat 19 Dec), and no Geodesics');
   assert.match(pageJs, /const entryOf = \(kind\) => \(kind === 'kagome' \? 'weave' : kind === 'commas' \? 'drops' : kind\);/, 'the Kagome weave is listed under the Weave, the old commas under the Commas');
   assert.match(pageJs, /const FIGURE_PRINT = MOTIFS\[0\];/, 'a frieze, and a rosette without a fluid, open in the first print of figures');
   assert.match(pageJs, /print\.kind !== 'commas' \|\| cusped\(m\.st\) \|\| funnelled\(m\.st\)\) \{ paneOff\(\); return null; \}/, 'only the old commas are handed to the pane of Two features, two handles: every print of figures is drawn by the page itself');

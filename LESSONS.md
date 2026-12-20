@@ -676,6 +676,34 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   looked like every other. A thing and its image by a symmetry that costs (a part of the period, a colour) must
   not read as one thing: stand them apart, or beside a symmetry that costs nothing. Measure the law first; then
   look at each thing that stands on, or beside, what a costly symmetry keeps in place.
+- **A strand's points are laid for the curve the painters draw through them.** The painters lay a smooth curve
+  through a strand's points and take every step between two as equally long (`src/smooth.js`). The Pants layer's first
+  filled pieces had one more point 0.02 from each corner, between steps of 0.4: the curve ran past each corner and back,
+  the mesh maker no longer saw the whole piece from its middle, cut it by its corners instead, and took the cut of
+  another piece with as many points: sides came out as straight chords, in the first still (Sat 19 Dec 2026). No step
+  may be more than four times its neighbour (`fillStrand`, `src/pants-print.js`: the points close in on a corner by a
+  quarter at a time). Before the first still of a new kind of strand, make its mesh in Node and set its area beside the
+  piece's in Klein's disc, where straight sides are straight (`test/pants-layer.test.js`, "the mesh of a piece is the
+  piece").
+- **Whatever a print finds by a search is swept under the surface's own sliders, each kind of slider by itself.** A
+  ready-made cut of the Pants layer is made by the scissors, and made afresh at every step of a twist slider it came
+  and went: on `ooo` the scissors refuse a cut round two handles' ends between a quarter and a third of a turn of a
+  waist, and again near two fifths. A sweep of 61 steps a slider said so in a minute; nothing in the picture at rest
+  did. A twist is the same twist in any pairs of pants that have the cut, so the cut is now made once on the
+  untwisted shape and the twists are given back to it (`src/pants-cuts.js`, `untwisted`). A length slider still
+  makes it again at each step: see the entry in `REQUESTS.md`.
+- **A sum that every tiling passes says nothing of which tiling it is.** The pieces a ready-made cut lays in one of
+  the surface's own tiles add up to the tile wherever the cut stands, so that sum holds the cutting and not the cut's
+  place. That it is the surface's own pattern is another question, asked of the group: the motions that carry the
+  surface's root tile onto its copies must carry each tile of the cut onto a tile of the cut of the same kind, middle
+  onto middle (`offPattern`, `test/pants-layer.test.js`).
+- **A walk goes through a tile that has no area.** A pair of pants with two cone points of order 2 is squeezed onto a
+  segment, and beyond it lies the same neighbour again, turned about the segment. The walk that lays a cut's tiles in
+  the surface's own skipped such tiles as having nothing to lay, and `22222` cut `cross` lost three tenths of a tile.
+  The sum of the pieces found it; no still had that surface in that cut.
+- **A search that nobody asked for has a budget.** The scissors walk up to 80 000 tiles for the nearest copy of an
+  end before they refuse a cut: 35 s on `oooo` between two ends too far apart. A hand that asked for that cut waits;
+  a list of cuts tried one by one does not (`WALK_MAX`, `src/carve.js`; `PANTS_WALK`, `src/pants-cuts.js`).
 
 ## 6. Beside other sessions
 

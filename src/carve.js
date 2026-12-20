@@ -44,6 +44,14 @@ class Heap {
   pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { let m = i; const l = 2 * i + 1, r = l + 1; if (l < a.length && a[l].lb < a[m].lb) m = l; if (r < a.length && a[r].lb < a[m].lb) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; }
 }
 
+/**
+ * How many tiles a search for the nearest copy of an end walks before it gives up. The scissors take all of it: a
+ * hand asked for that cut, and waits. A caller that tries cuts nobody asked for one by one (pants-cuts.js, the Pants
+ * layer's ready-made cuts) passes less as `walkMax`: between ends far apart the search took 35 s to say no (oooo,
+ * a long cut to the far handle's end, Sat 19 Dec 2026).
+ */
+export const WALK_MAX = 80000;
+
 /** The piece that has both x and y as ends. */
 export function canCut(st, x, y) {
   if (st.elementary || st.mirrorDouble) return { ok: false, why: 'nothing is left to cut on this surface' };
@@ -145,7 +153,7 @@ function reach(start, target, anywhere = false) {
  * allowed(c): may the walk cross the cut c; limit: how far to look (tiles farther off are not walked: their number
  * grows like e^distance). Returns { d, a, b, tile, i, end } or null.
  */
-function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = 80000) {
+function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX) {
   const seen = new TileSet(), heap = new Heap();
   const add = (t) => { const H = geo.hex[t.y]; if (!seen.add(t.y, t.par, apply(t.M, H.centre))) return; t.lb = gapTo(start, H, t.M); if (t.lb <= limit) heap.push(t); };
   add({ y: from.y, par: from.par, M: from.M });
@@ -323,7 +331,7 @@ function refine(st, geo, fr, start, hit, accept, cross) {
  * The shortest arc between x and y in their piece, and the pair of pants and the cut it gives. a, b (the arc's ends),
  * K (the cut's frame), line (its normal) are in the picture's coordinates; `loc` holds the same in the walk's own.
  */
-export function findArc(st, x, y, geo = null) {
+export function findArc(st, x, y, geo = null, walkMax = WALK_MAX) {
   const can = canCut(st, x, y);
   if (!can.ok) throw new Error(can.why);
   geo = geo || geometry(st);
@@ -340,7 +348,7 @@ export function findArc(st, x, y, geo = null) {
   }
   // (no farther than the arc of a cut of the greatest length this page makes)
   const reachMax = seamLength(sx, sy, { cuff: CUT_LEN_MAX }) + 1e-6;
-  let hit = nearest(st, geo, start, [y], hidden, fr.from, reachMax);
+  let hit = nearest(st, geo, start, [y], hidden, fr.from, reachMax, walkMax);
   if (!hit) throw new Error('these two are too far apart: the cut round them would be longer than this page goes to (' + CUT_LEN_MAX + ')');
   if (start.kind === 'seg') {
     const r = refine(st, geo, fr, start, hit, inP, hidden);
@@ -380,14 +388,14 @@ export const CUT_LEN_MAX = 12;
  * Make the cut. A cut that this arithmetic cannot make exactly (the shape is too stretched: something that must
  * close does not, to the last digits it should) is refused with that reason, like one that would move the pattern.
  */
-export function cut(st, x, y) {
-  try { return cutRaw(st, x, y); } catch (e) {
+export function cut(st, x, y, { walkMax = WALK_MAX } = {}) {
+  try { return cutRaw(st, x, y, walkMax); } catch (e) {
     if (/^carve: /.test(e.message) && !/not parted from the rest/.test(e.message)) throw new Error('this cut cannot be made exactly here: the shape is too stretched (' + e.message.slice(7) + ')');
     throw e;
   }
 }
-function cutRaw(st, x, y) {
-  const A = findArc(st, x, y), { geo, inPiece, hit, fr } = A;
+function cutRaw(st, x, y, walkMax = WALK_MAX) {
+  const A = findArc(st, x, y, null, walkMax), { geo, inPiece, hit, fr } = A;
   if (A.tooLong) throw new Error('these two are too far apart: the cut round them would be ' + A.len.toFixed(1) + ' long (this page goes to ' + CUT_LEN_MAX + ')');
   const hiddenIn = (c) => !st.cuts[c].vis, inP = (t) => inPiece(t.y);
   const born = (st.born || 0) + 1;
@@ -469,7 +477,7 @@ function cutRaw(st, x, y) {
   // the nearest free end beyond `cur`, measured from close by (and from the line held again there)
   const next = () => {
     const s = curStart();
-    let h = nearest(st, geo, s, free, within, fr.from, CHAIN_REACH);
+    let h = nearest(st, geo, s, free, within, fr.from, CHAIN_REACH, walkMax);
     if (!h) return null;
     const r = refine(st, geo, fr, s, h, inZt, within);
     if (r) {

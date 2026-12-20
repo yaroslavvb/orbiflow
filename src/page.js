@@ -13,6 +13,7 @@ import { getKnobs, onKnobsChange } from './knobs.js';
 import { makeModel, parseSignature, cutsOf, piecesOf, preview, doCut, doJoin, pan, shift, fence, recentre, forgetCam, refresh, refreshView, encode, decode, viewToken, endTokens, featuresOf, sigOf, sigText, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, COLORS } from './model.js';
 import { scene, playableNearH, pick, setSceneDefer } from './pattern.js';
 import { CELL_PRINTS } from './prints.js';
+import { hasPants } from './pants-cuts.js';
 import { sizesFor, cornerSizes, placesFor, polysFor, figuresFor, cornerFigure, retie, kaleidoPolys, CORNER_SIZE } from './commas.js';
 import { MOTIFS, isMotif, usesScrollLayout, takesTc } from './motifs.js';
 import { build, planCut, planJoin, retarget, layoutToken, layoutFrom, pose } from './figure.js';
@@ -206,8 +207,17 @@ const print = {
   torusMode: '', unpainted: false,
   get surfacePrint() { return this.torusMode === 'plane' ? 'plane' : this.torusMode && this.kind; },
   kind: 'chain', theta: [], size: [], shift: [], polys: [], under: null, corner: [], cornerUnder: null, cornerSize: [],
+  // (the Pants layer's cut: 'own', the surface's, or one of its ready-made cuts by name. pants-cuts.js. Owned by the
+  // slider "Cut" in the list of prints; set by an address's `cut`, and back to 'own' when another surface is opened.)
+  cut: 'own',
 };
-const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'fluid', 'jets', 'waves', 'clocks', 'draw'];
+const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'];
+/**
+ * The Pants layer (`pants-print.js`; his typed ask of Sat 19 Dec 2026: "Add the pairs of pants view from Klein's
+ * surface, and also add extra control (similar to how jets have a control) to let me choose between different pairs
+ * of pants"): every pair of pants in a colour of its own, its cuts as bold lines. It is listed where a surface has
+ * pairs of pants: the hyperbolic ones that are no bare tube (pants-cuts.js, hasPants).
+ */
 // (The Geodesics print, travellers along straight lines from every feature on the Jets' engine, came on Wed 9 Dec
 // 2026 and left the page on Fri 11 Dec: his note of 12:09, "I can get rid of the geodesics. Geodesics looks kind of
 // weird", then his word that afternoon, "remove geodesics". An address that still names it opens the surface's own
@@ -255,8 +265,8 @@ const rosetteFlows = (model) => isRosette(model) && rosetteStreams(model.st.rose
 const defaultPrintOf = (model) => (isRosette(model) ? (rosetteFlows(model) ? 'jets' : FIGURE_PRINT) : isFrieze(model) ? FIGURE_PRINT : 'chain');
 // (the Clocks stand on a rosette that has the fluid's piece, a scroll in each of its wedges: tc-kernel.js, tcGroup.
 // One of more than twelve symmetries has no such piece, and the Clocks would be a choice that draws nothing.)
-const noPrintOn = (model, kind) => isRosette(model) && kind !== 'scrolls' && !isDrawPrint(kind) &&
-  !figured(kind) && (!(kind === 'fluid' || jetsLike(kind) || isClocksPrint(kind)) || !rosetteFlows(model));
+const noPrintOn = (model, kind) => (kind === 'pants' && !hasPants(model)) || (isRosette(model) && kind !== 'scrolls' && !isDrawPrint(kind) &&
+  !figured(kind) && (!(kind === 'fluid' || jetsLike(kind) || isClocksPrint(kind)) || !rosetteFlows(model)));
 const HOME_PRINT = 'jets';
 const HOME_HASH = 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1';
 const FN_PRINT = 'pebbles';
@@ -267,7 +277,9 @@ const poorOnFrieze = (kind) => !figured(kind) && kind !== 'fluid' && !jetsLike(k
 const strandy = () => !figured(print.kind) && print.kind !== 'weave' && print.kind !== 'kagome' && print.kind !== 'fluid' && !jetsLike(print.kind) && !usesScrollLayout(print.kind);
 const fluidy = () => print.kind === 'fluid' || jetsLike(print.kind);
 let marksHis = null;
-const marksDefault = () => !(print.kind === 'jets' && !!(fluid && fluid.hasDomain()));
+// (the Pants open without the group's marks, as the Jets do: a handle's waist is one of the layer's own cuts, and its
+// mark is a second line of another colour along it, on some of the cuts and not on the others)
+const marksDefault = () => !((print.kind === 'jets' && !!(fluid && fluid.hasDomain())) || print.kind === 'pants');
 const marksOn = () => (marksHis === null ? marksDefault() : marksHis);
 const woven = () => print.kind === 'weave' || print.kind === 'kagome';
 
@@ -2532,6 +2544,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   const n = feats.length;
   print.scrollFrame = look?.scrollFrame || null;
   print.theta = look ? look.theta : new Array(n).fill(0);
+  print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
   if (look && look.named) {
     print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print;
     printWant = entryOf(look.print);

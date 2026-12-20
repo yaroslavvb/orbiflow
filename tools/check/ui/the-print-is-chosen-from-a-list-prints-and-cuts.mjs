@@ -57,12 +57,16 @@ section('the print is chosen from a list: prints and cuts', async () => {
     await setRange(L, 1, 0.22); await settled(L); await waitFrames(L, 2);
     await snap(L, 'k2');
     const twisted = await diff(L, 'k1', 'k2');
-    ok((await state(L)).cuts.length === 1 && moved < 0.003 && marked > 0.001 && twisted > 0.004, `${k}: a Cut does not move it, a Twist does, and a feature that is chosen is marked in it`, `(after the Cut ${(moved * 100).toFixed(3)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %; after the Twist ${(twisted * 100).toFixed(1)} %)`);
+    // (the Pants are the one print a Cut is meant to change: they show the surface's own cut, pants-print.js, and open
+    // without the group's marks)
+    if (k === 'pants') ok((await state(L)).cuts.length === 1 && moved > 0.05 && twisted > 0.004, 'pants: a Cut is seen in them (they show the cut the surface stands in), and a Twist moves them', `(after the Cut ${(moved * 100).toFixed(1)} % of the pixels differ; after the Twist ${(twisted * 100).toFixed(1)} %)`);
+    else ok((await state(L)).cuts.length === 1 && moved < 0.003 && marked > 0.001 && twisted > 0.004, `${k}: a Cut does not move it, a Twist does, and a feature that is chosen is marked in it`, `(after the Cut ${(moved * 100).toFixed(3)} % of the pixels differ; with P chosen ${(marked * 100).toFixed(2)} %; after the Twist ${(twisted * 100).toFixed(1)} %)`);
     if (k === 'draw') await L.evaluate(() => window.orbiflow.draw(null));
   }
   {
     let bad = '';
     for (const sig of ['2222', 'o33', '23i', '333*', '22*i']) for (const k of kinds.filter((x) => x !== 'commas' && x !== 'chain')) {
+      if (k === 'pants' && sig === '2222') continue;                          // (the flat 2222 has no pairs of pants to show, and no Pants)
       await L.evaluate((h) => { location.hash = h; }, `k=${sig}&print=${k}`);
       await L.waitForFunction(([sig, k]) => { const s = window.orbiflow.state(); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*') === sig && s.print === k && !s.moving; }, [sig, k]);
       await waitFrames(L, 2);

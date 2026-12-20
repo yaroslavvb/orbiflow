@@ -19,6 +19,7 @@ import { tcSigOf, tcAddressText } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
 import { subtilingInfo } from './subtiling.js';
+import { pantsInfo } from './pants-print.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 
 export function installPageApi(deps) {
@@ -314,6 +315,8 @@ export function installPageApi(deps) {
         chainGL: disc.chainGL(),
         print: print.kind,
         subtiling: print.kind === 'quotient' ? subtilingInfo(m) : null,
+        // (the Pants layer: the cut shown by its name, the cuts this surface has, the pairs of pants and the filled pieces)
+        pants: print.kind === 'pants' ? pantsInfo(m, print.cut) : null,
         surfacePrint: print.surfacePrint || '',
         zipSteps: page.figure.zipSteps,
         guest: typeof deps.getGuest === 'function' ? deps.getGuest() : null,
@@ -442,6 +445,8 @@ export function installPageApi(deps) {
     setChart,
     setZoom,
     setPrint: (kind, listed = false) => setPrint(kind, !listed),
+    // (the Pants layer's cut, by its name: pants-cuts.js. Without a name: the cut shown)
+    pantsCut: (name) => (name === undefined ? getPrint().cut : printMenuUI.setPantsCut(name)),
     paintView: () => disc.paintView(),
     setMain,
     setDecompose,

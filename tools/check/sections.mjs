@@ -298,5 +298,6 @@ export const FILES = [
   'fluid/resting-jets-sharp-on-a-desk.mjs',
   'ui/the-views-key-held-opens-its-card.mjs',
   'ui/the-radial-views.mjs',
+  'pane/the-pants-layer-each-pair-of-pants-in-its-own-colour-a-slider.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

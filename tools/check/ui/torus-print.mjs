@@ -1,5 +1,5 @@
 import { section, ok, openBare, rest, state, waitFrames } from '../harness.mjs';
-import { MENU_IDS } from '../helpers/print-menu.mjs';
+import { menuIdsOn } from '../helpers/print-menu.mjs';
 import { contextOf, pick } from '../../lib/devices.mjs';
 
 // Read the presented colour on the visible donut, independently of the menu and state.
@@ -58,12 +58,12 @@ section('o inherits Layers on its torus and Plane leaves the flat print intact',
       back.chart === 'riemann' && again.join() === flat.join(), 'Plane reopens and returning to Pattern keeps the original print, chart and zoom');
     await tap('#print-pick'); await tap('#tab-surface');
     const bad = [];
-    for (const k of MENU_IDS) {
+    for (const k of menuIdsOn(false)) {                      // (a flat torus has no pairs of pants: every line but the Pants)
       await menu(); await choose(k);
       const s = await state(page);
       if (s.surfacePrint !== s.print || ![k, ...(k === 'weave' ? ['kagome'] : [])].includes(s.print)) bad.push(k);
     }
-    ok(!bad.length, 'all seven layer selections update the donut', bad.join());
+    ok(!bad.length, 'every layer the torus lists updates the donut', bad.join());
     await page.evaluate(() => window.orbiflow.surfaceViews.set('figure'));
     const figure = await state(page);
     ok(!figure.surfacePrint && /sv=figure/.test(figure.address) && !(await page.locator('#print-pick').isVisible()),

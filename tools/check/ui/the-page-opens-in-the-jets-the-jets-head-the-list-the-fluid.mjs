@@ -1,4 +1,4 @@
-import { MENU_IDS, MENU_LABELS } from '../helpers/print-menu.mjs';
+import { MENU_IDS, MENU_LABELS, menuIdsOn } from '../helpers/print-menu.mjs';
 import {
   base, section, browser, errors, ok, waitFrames, aboutRest, openBare, open, state, pickPrint, rest, inked,
 } from '../harness.mjs';
@@ -25,6 +25,9 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
   // (the Geodesics stood at its foot from Wed 9 Dec 2026, his note of Tue 8 Dec, 22:40, "add it to the list of patterns",
   //  to Fri 11 Dec, his note of 12:09, "I can get rid of the geodesics")
   const LIST = MENU_IDS.join(' '), NAMES = MENU_LABELS.join(', ');
+  // (a surface without pairs of pants to show hides the Pants: the page's own opening surface, a round one, a frieze.
+  // BARE is the list as listOf says it there, the hidden line marked; SEEN the lines in sight)
+  const BARE = MENU_IDS.map((id) => (id === 'pants' ? 'pants:no' : id)).join(' '), SEEN = menuIdsOn(false).join(' ');
 
   // -- the page with no address
   const { ctx, page: P } = await open(desk, '', true, true);
@@ -41,7 +44,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     await P.click('#print-pick'); await P.waitForFunction(() => !document.getElementById('print-menu').hidden); await waitFrames(P, 2);
     const g = await P.evaluate(() => { const m = document.getElementById('print-menu').getBoundingClientRect(); const o = [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { k: b.dataset.print, y: r.top, h: r.height }; }); return { top: o.map((x) => x.k).join(' '), rising: o.every((x, i) => !i || (x.k === 'clocks' ? Math.abs(x.y - o[i - 1].y) < 1 : x.y > o[i - 1].y)), least: Math.min(...o.map((x) => x.h)), inside: m.top >= 0 && m.left >= 0 && m.right <= innerWidth + 0.5 && m.bottom <= innerHeight + 0.5, focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.print : '' }; });
     await P.keyboard.press('Escape'); await waitFrames(P, 2);
-    ok(l0.values === LIST && l0.names === NAMES && g.top === LIST && g.rising && g.inside && g.focus === 'jets', 'the list of prints has the Jets at its head, then Voronoi, Scrolls and Clocks on one line, Weave, Pebbles and Draw; the Fluid is not in it, nor the Pinwheels since Sun 6 Dec 2026 ("rearrange it so jets is at the top, and ... get rid of the ... other one")', `(${l0.names}; opened by its key, the one in focus is ${g.focus})`);
+    ok(l0.values === BARE && l0.names === NAMES && g.top === SEEN && g.rising && g.inside && g.focus === 'jets', 'the list of prints has the Jets at its head, then Voronoi, Scrolls and Clocks on one line, Weave, Pebbles and Draw; the Fluid is not in it, nor the Pinwheels since Sun 6 Dec 2026 ("rearrange it so jets is at the top, and ... get rid of the ... other one")', `(${l0.names}; opened by its key, the one in focus is ${g.focus})`);
   }
 
   // -- a surface typed, and one picked from the book, comes up in the Jets
@@ -98,7 +101,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
       if (hash === 'k=3333') { const t = await type(A, '237', '237'); got.push(['typed 237 after it', t.print, 'jets', /(^|&)print=jets(&|$)/.test(t.address), (await listOf(A)).values]); }
       await ac.close();
     }
-    ok(got.every(([hash, p, want, fine, menu]) => p === want && fine && menu === (hash === 'k=5.' ? 'jets scrolls clocks draw' : LIST)), 'an address that names no print opens in the print the page opens in, the Jets (a hyperbolic surface, a sphere, a frieze, a rosette), with that print ticked and named in the address the page then writes; a surface typed on such a page comes up in the Jets too', `(${got.map(([h, p]) => `${h}: ${p}`).join('; ')})`);
+    ok(got.every(([hash, p, want, fine, menu]) => p === want && fine && menu === (hash === 'k=5.' ? 'jets scrolls clocks draw' : /3333|237/.test(hash) ? LIST : SEEN)), 'an address that names no print opens in the print the page opens in, the Jets (a hyperbolic surface, a sphere, a frieze, a rosette), with that print ticked and named in the address the page then writes; a surface typed on such a page comes up in the Jets too', `(${got.map(([h, p]) => `${h}: ${p}`).join('; ')})`);
   }
 
   // -- the Fluid: off the list, and still shown by an address that names it, which puts its name back in the list
@@ -114,7 +117,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     await G.evaluate(() => window.orbiflow.setPrint('fluid'));
     await G.waitForFunction(() => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return s.print === 'fluid' && fl.ready && fl.active; }, null, { timeout: 20000 }).catch(() => null);
     const gs = await state(G), gl = await listOf(G);
-    ok(s.print === 'fluid' && /&print=fluid$/.test(s.address) && l.values === LIST + ' fluid' && l.names === NAMES + ', Fluid' && l.ticked === 'fluid' && pencil && j && l2.ticked === 'jets' && l2.values === LIST + ' fluid' && gs.print === 'fluid' && gl.values === LIST + ' fluid' && gl.ticked === 'fluid', 'the Fluid has left the list, and the page can still show it: an address that names it opens it, with the pencil, and the list then has its name at the foot (as with Rings and Ripples); the Jets are one tap away', `(${l.names}; ticked ${l.ticked}, then ${l2.ticked})`);
+    ok(s.print === 'fluid' && /&print=fluid$/.test(s.address) && l.values === LIST + ' fluid' && l.names === NAMES + ', Fluid' && l.ticked === 'fluid' && pencil && j && l2.ticked === 'jets' && l2.values === LIST + ' fluid' && gs.print === 'fluid' && gl.values === BARE + ' fluid' && gl.ticked === 'fluid', 'the Fluid has left the list, and the page can still show it: an address that names it opens it, with the pencil, and the list then has its name at the foot (as with Rings and Ripples); the Jets are one tap away', `(${l.names}; ticked ${l.ticked}, then ${l2.ticked})`);
     await fc.close(); await gc.close();
   }
 
@@ -156,7 +159,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     const g = await M.evaluate(() => { const m = document.getElementById('print-menu').getBoundingClientRect(); const o = [...document.querySelectorAll('#print-menu .print-opt')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { k: b.dataset.print, h: r.height }; }); const seg = document.querySelector('#ctrl-bar .seg'); return { top: o.map((x) => x.k).join(' '), least: Math.min(...o.map((x) => x.h)), inside: m.top >= 0 && m.left >= 0 && m.right <= innerWidth + 0.5 && m.bottom <= innerHeight + 0.5, wide: document.documentElement.scrollWidth, vw: innerWidth, row: seg.getBoundingClientRect().height }; });
     await M.tap('#print-menu .print-opt[data-print="chain"]'); await M.waitForFunction(() => window.orbiflow.state().print === 'chain'); await waitFrames(M, 3);
     const sc = await state(M);
-    ok(upM && sm.print === 'jets' && g.top === LIST && g.inside && g.least >= 40 && g.wide <= g.vw + 0.5 && g.row < 60 && sc.print === 'chain' && (await inked(M, 'c2')) > 12, 'on a phone too: the page opens in the Jets, the list has the Jets at its head and stands inside the screen with each name tall enough for a finger, and a tap on Voronoi brings the chainmail', `(${g.top}; each ${Math.round(g.least)} px tall)`);
+    ok(upM && sm.print === 'jets' && g.top === SEEN && g.inside && g.least >= 40 && g.wide <= g.vw + 0.5 && g.row < 60 && sc.print === 'chain' && (await inked(M, 'c2')) > 12, 'on a phone too: the page opens in the Jets, the list has the Jets at its head and stands inside the screen with each name tall enough for a finger, and a tap on Voronoi brings the chainmail', `(${g.top}; each ${Math.round(g.least)} px tall)`);
     await pc.close();
   }
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
