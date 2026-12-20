@@ -12,7 +12,7 @@ const sample = `
   struct Sample {
     vec3 tile, p;
     vec2 xy, uv;
-    float time, phase, offset, direction, pixel, edge, parity, hue;
+    float time, phase, offset, direction, pixel, edge, parity, ink;
     int wall;
     mat3 transform;
   };
@@ -24,11 +24,7 @@ const sample = `
   uniform vec3 lens[${samples}];
   uniform vec4 copies[${samples}];
 
-  vec3 hueShift(vec3 c, float turns) {
-    vec3 k = vec3(.577350269);
-    float a = TAU * turns;
-    return clamp(c*cos(a) + cross(k,c)*sin(a) + k*dot(k,c)*(1.-cos(a)),0.,1.);
-  }
+  int colorIndex(Sample s, int base) { return colorIndex(s.ink,base); }
 `;
 
 const exposure = `
@@ -48,11 +44,11 @@ const exposure = `
     s.parity = copy.w;
     s.xy = tangent(local*s.p);
     s.uv = grid(project(s.p));
-    s.hue = fract(copy.x);
+    s.ink = copy.x;
     s.offset = copy.y; s.direction = copy.z;
     s.time = copy.z*clockTime + ${period}*copy.y;
     s.phase = fract(s.time/${period});
-    vec3 color = hueShift(paint(s), s.hue);
+    vec3 color = paint(s);
     if (showMarks > 0 || highlight >= 0) color = mark(s,color);
     return mix(vec3(.32,.38,.37),color,smoothstep(.25,1.45,rim));
   }
@@ -73,21 +69,21 @@ export function renderer(canvas,run) {
   function configure(state) {
     const { scene, field, print, chart, tc } = state;
     const reset = previous.scene !== scene || previous.print !== print ||
-      (field.create && previous.tc !== tc);
-    if (!reset && previous.chart === chart && previous.tc === tc) return;
+      (field.create && previous.shifts !== tc.shifts);
+    if (!reset && previous.chart === chart && previous.shifts === tc.shifts) return;
     const next = gpu(canvas);
     const pool = reset ? gpu(canvas) : simulation;
     try {
       const nextMaterial = reset ? field.create?.(pool,scene,run,tc) : material;
       const code = [scene.glsl, chartShader(state.projection), sample, field.glsl, marks, exposure].join('\n');
-      const pass = next.pass(code, { ...scene.uniforms(tc), ...field.setup?.(scene), ...markings(scene,next) });
+      const pass = next.pass(code, { ...scene.uniforms(tc), ...field.setup?.(scene,tc), ...markings(scene,next) });
       picture?.dispose();
       if (reset) simulation?.dispose();
       picture = next;
       simulation = pool;
       material = nextMaterial;
       draw = pass;
-      previous = { scene, print, chart, tc };
+      previous = { scene, print, chart, shifts:tc.shifts };
     } catch (error) {
       next.dispose();
       if (reset) pool.dispose();
@@ -100,7 +96,7 @@ export function renderer(canvas,run) {
     const textures = material?.advance(frame);
     const dpr = run('display',{ size, ratio:devicePixelRatio }, w=>Math.min(w.ratio,2.5));
     draw(null, {
-      ...textures, size, count:exposure.samples, clockTime:time, dpr, showMarks:show, highlight,
+      ...textures, ...frame.uniforms, size, count:exposure.samples, clockTime:time, dpr, showMarks:show, highlight,
       camera: views.map(v=>v.matrix), lens:views.flatMap(v=>[...v.center,v.radius]),
       copies: views.flatMap(v=>v.copy),
     });

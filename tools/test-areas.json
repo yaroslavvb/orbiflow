@@ -159,6 +159,7 @@
     "src/jet-velocity-grid.js": "fluid",
     "src/jet-well-sites.js": "fluid",
     "src/jet-wells.js": "fluid",
+    "src/ink-palette.js": "fluid",
     "src/jets.js": "fluid",
     "src/kagome-geom.js": "pane",
     "src/kaleido.js": "pane",

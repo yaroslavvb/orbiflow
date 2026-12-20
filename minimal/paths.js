@@ -1,3 +1,4 @@
+import { describeIso } from '../src/tc-group.js';
 import { TC_PERIOD } from '../src/tc-store.js';
 import { apply, axisFrame, compose, det, horo, inv, mul, rebase, rotation } from './geometry.js';
 
@@ -11,6 +12,13 @@ function path(id, name, frame, step, distance, generator) {
   return { id, name, frame, center, motion, generator };
 }
 
+export function bearing({world,G,scale}, degrees) {
+  // Dial angles are measured in the viewer's frame, after any pan or turn.
+  const way = path(String(degrees),degrees+'°',world,
+    d=>G.translate(G.origin,G.polar(d,degrees*tau/360)),4*scale);
+  return { ...way, bearing:degrees };
+}
+
 export function paths(scene) {
   const { G, features, generators, world, walls, scale } = scene;
   const slide = d => G.translate(G.origin, G.polar(d, 0));
@@ -18,7 +26,7 @@ export function paths(scene) {
   const add = (...args) => list.push(path(...args));
   // Place each cone/corner in the home tile. Flipping the heading rather
   // than the normal keeps a cusp on the right of its horocycle.
-  for (const { kind, order, D } of features) {
+  for (const { kind, order, D, fi, sub } of features) {
     const cusp = kind === 'cusp' || kind === 'ideal-corner';
     if (!cusp && kind !== 'cone' && kind !== 'corner') continue;
     const { matrix } = rebase(scene, null, { matrix:D });
@@ -33,6 +41,7 @@ export function paths(scene) {
     if (cusp) add('horo', 'Horocycle', frame, horo, local ? local[2] : 1, generator);
     else add('orbit.' + order, 'Orbit ' + order, frame, rotation,
       local ? Math.atan2(local[3], local[0]) : tau / order, generator);
+    list.at(-1).place = scene.namer.places.find(p => sub == null ? p.f === fi : p.k === sub);
   }
   generators.forEach((g, i) => {
     if (list.some(p => p.generator === i)) return;
@@ -59,7 +68,13 @@ export function paths(scene) {
       if (id.startsWith('orbit.') || id === 'horo') p.name += ' #' + (i + 1);
     });
   }
+  // The product of a hyperbolic triangle's three mirrors is a glide.
+  if (scene.kind === 'H' && generators.length === 3 && generators.every(g=>g.what.type==='mirror')) {
+    const matrix = compose(...generators.map(g=>g.matrix));
+    const what = describeIso('H',matrix);
+    if (what.type === 'glide') add('glide','Glide',axisFrame(scene,{matrix,what}),slide,2*what.length);
+  }
   add('spin', 'Spin', world, rotation, tau);
-  for (const a of [0, 90]) add(String(a), a + '°', mul(world, rotation(a * tau/360)), slide, 4*scale);
+  list.push(bearing(scene,0),bearing(scene,90));
   return list;
 }

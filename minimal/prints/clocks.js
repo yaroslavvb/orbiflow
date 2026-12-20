@@ -1,11 +1,18 @@
+import { clockInk } from '../../src/ink-palette.js';
+import { paper } from '../palette.js';
+
 // The Scrolls motif (src/motifs.js), evaluated in the tangent plane. Its
 // straight stem feeds a tapered Archimedean spiral of 1.15 revolutions.
 export default {
   id: 'clocks', name: 'Clocks', animated: true,
+  setup(scene, { n }) {
+    return { clockInks:Array.from({ length:n }, (_,i)=>clockInk(n,i)).flat() };
+  },
   glsl: `
+    uniform vec3 clockInks[8];
     vec3 paint(Sample s) {
-      vec3 paper = vec3(.0745, .0745, .0902);
-      vec3 ink = vec3(.155, .687, .985);
+      vec3 paper = ${paper};
+      vec3 ink = clockInks[colorIndex(s,0)];
       vec2 p = s.xy * vec2(1.4, -1.4) + vec2(.183, .136);
       float pixel = max(1e-5, 1.4 * s.pixel);
 

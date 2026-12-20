@@ -4,7 +4,17 @@
 
 Start with [∗642 Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&tc=c2.0.0.1_t2.0.0.1&print=jets). Open **Layers** to try Clocks, Pebbles or Quotient. Type an orbifold symbol and press Enter, or open the book. Try `oo`, `∗∞∞∞`, `o` and `*532`. The View menu follows the geometry.
 
-Drag or scroll to move. Pinch or use the wheel to zoom. Twist or use Shift + wheel to turn. Choose a trajectory to center it, then press Play to move along it. **R** recenters. **Space** freezes the pattern clock. Camera gestures and Play remain available. **G** shows generators. **View → Shutter** controls camera blur from 0 to 100 ms.
+Drag or scroll to move. Pinch or use the wheel to zoom. Twist or use Shift + wheel to turn. **Space** pauses the pattern while you move the camera. **G** shows generators.
+
+| Control | Press | Hold, right-click or press ↓ on the key |
+| --- | --- | --- |
+| Play | Start or stop moving | Choose a pace, aim with the dial or follow a named generator. Select it again to release it. |
+| Centre | Return to the chosen place, also **R** | Choose a corner, cone or other named place. Select it again to clear it. |
+| View | Choose a projection | Adjust Zoom, Reach or Pull where applicable, Turn, Centre and the 0–100 ms Shutter. |
+
+Try [3333 in log-radial view](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=3333&chart=log&print=jets). Its initial Reach is 2.75. The [original radial functions](../src/radial-chart.js) choose a starting distance from the area of each surface. Moving the slider sets a personal value for that projection. Return to the marked default to let the surface choose again. Links use `reach` or `pull`.
+
+**Time + Color** appears for Jets and Clocks. Select a tab, then a number and a colored generator chip. The picture and link update immediately. Related offsets can move together to satisfy the group relations. Clear resets the active tab. Try [a saved four-color ∗2223](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0) and switch between generator sets to describe the same picture in different ways.
 
 ## The path from a symbol to a pixel
 
@@ -33,6 +43,7 @@ Start in [main.js](main.js). A command constructs a candidate in [view.js](view.
 | Symbols, domains, named generators | [surface.js](surface.js), adapter to the full viewer's parser, model and group |
 | Hyperbolic, Euclidean or spherical math | [geometry.js](geometry.js), shared metric, GPU fold and camera rebasing |
 | Where to look | [paths.js](paths.js), [camera.js](camera.js), [charts.js](charts.js) |
+| Original popovers and their bindings | [navigation.js](ui/navigation.js), [chart-settings.js](ui/chart-settings.js), [card markup and styles](build.mjs) |
 | What to paint | [prints/](prints/), [marks.js](marks.js), [render.js](render.js) |
 | Color and time constraints | [symmetry.js](symmetry.js), [solver controls](ui/solver.js) |
 | How much motion to integrate | [shutter.js](shutter.js) |
@@ -83,9 +94,13 @@ flowchart LR
 
 A tile crossing changes orientation, color and the clock. The CPU reduces the camera to a nearby tile. The shader reduces each pixel by the same wall actions. A local pixel footprint is measured before the fold, so seams between adjacent texture addresses do not inflate the blur radius.
 
-**Time + Color** accepts up to eight cyclic colors and twelve time steps. Integers pin values and Auto lets the shared relation solver fill a column. Reverse changes how time offsets compose. An impossible assignment leaves the previous solution in place and displays the error. General color permutations and the special intrinsic coloring `*238c` remain in the full viewer.
+**Color and time.** Each generator acts on up to eight inks and on a clock with up to twelve divisions. **Any permutation** lets a mirror exchange two colors while keeping a third fixed. A reversal also changes how delays compose. The [editor](ui/solver.js) uses the original relation solver and generator names. An impossible choice leaves the last valid view and link intact and explains the problem in the card. The specialized intrinsic coloring `*238c` remains in the full viewer.
 
-Jets simulates a finite tile atlas, one tile per required time phase and direction. The boundary lookup transports velocity and dye to the adjoining copy. Each step injects the original ribbon ink, updates vorticity, projects velocity and advects dye. The camera samples that field at every zoom. Time shifts and reversals drive the nozzles. A dissipative fluid does not retrace its previous states exactly. Very high magnification can still show the grid's limits. Links save the view, not fluid history. Minimal uses its own `camera` record, and accepts `z` and `pan` but does not import the original viewer's `v` pose.
+**Inks.** [The shared palette](../src/ink-palette.js) defines the original two-tone inks, the order for each palette size and the Clocks blend. [The ink assignment](palette.js) keeps a feature’s own ink for timing-only symmetries. When colors move, a nozzle along a mirror takes a color the mirror fixes if possible. Pebbles uses the original feature colors and Quotient uses the original pairs of light and dark tones across cuts.
+
+**Jets.** Time phases and reversals occupy separate tiles in the simulation texture. Dye colors share the same velocity field. The boundary lookup carries velocity and dye between neighboring copies. Each step injects ribbon ink, updates vorticity, projects velocity and advects dye. The camera samples that field at every zoom. Time reversals drive the nozzles backwards. Dissipating dye cannot retrace its entire history. Minimal keeps its own nozzle placement and finite grid, so plume shapes and fine detail can differ from the full viewer.
+
+**Links.** Minimal imports the original `v` orientation, `z` and `pan` and saves its complete pose in `camera`. A link records the view and settings. Fluid history, the full app’s deep zoom and extra Peirce offsets are outside this format.
 
 Quotient tests symmetries of the cell and its side pairings. Scalene mirror triangles are already chambers. Where this smaller construction finds no exact subdivision, the menu says **Quotient · fan**. The full viewer has additional constructions for famous shapes.
 

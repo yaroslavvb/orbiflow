@@ -39,20 +39,30 @@ function save(now, immediate = false) {
 function change(patch) {
   const next = update(state,patch,prints);
   display.configure(next);
-  const reset = state.scene !== next.scene || state.chart !== next.chart;
-  const switched = state.tc !== next.tc;
+  const reset = state.scene !== next.scene;
+  const reproject = state.chart !== next.chart || 'chartParam' in patch;
+  const switched = state.tc?.shifts !== next.tc.shifts;
   Object.assign(state,next);
   if (reset) eye.reset(false,patch);
-  else if (switched) eye.reset(true);
+  else if (switched) {
+    // A new assignment starts in its identity copy at the current camera.
+    const {matrix:frame,pan} = eye.pose();
+    eye.reset(true,{frame,pan});
+  }
+  else if (reproject) eye.reproject();
   mark(Object.keys(patch)[0]);
   ui?.error('');
   ui?.sync();
   save(performance.now(),true);
 }
-function reset() { eye.reset(); save(performance.now(),true); }
+function reset() {
+  const frame = state.places.find(p=>p.id===state.centerId)?.frame;
+  eye.reset(false,{frame,dir:state.dir});
+  save(performance.now(),true);
+}
 function focus(dir) {
-  change({ dir });
-  eye.reset(true);
+  change({ dir,centerId:null });
+  if (state.path.bearing == null) eye.reset(!!dir,{dir});
   save(performance.now(),true);
 }
 function open() {
@@ -69,7 +79,7 @@ function open() {
 }
 
 const message = open();
-ui = shell({ state,change,reset,focus,catalog:__CATALOG__,
+ui = shell({ state,eye,change,reset,focus,catalog:__CATALOG__,
   preview(i) { state.preview=i; } });
 ui.error(message);
 gestures(canvas,{ ...eye, reset },()=>change({ paused:!state.paused }));

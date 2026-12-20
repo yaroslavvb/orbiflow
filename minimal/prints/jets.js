@@ -1,18 +1,20 @@
 import { TC_PERIOD } from '../../src/tc-store.js';
 import { projection } from '../../docs/orbiflow-minimal-slow/projection.js';
 import { ZOOM_SPLAT_INK_GLSL } from '../../src/stream-ink.js';
+import { jetPalette } from '../palette.js';
 import { apply, rebase } from '../geometry.js';
 
 // Phase copies share one atlas. A wall crossing changes the clock in
 // the boundary stencil exactly as it does in the final picture.
 const atlas = `
-  uniform float side, divisions;
-  vec2 page(float offset, float signTime) {
+  uniform float side, divisions, phases;
+  uniform int planes;
+  uniform vec3 inkA[8], inkB[8];
+  vec2 page(float id, float width) { return vec2(mod(id,width),floor(id/width)); }
+  float pageId(vec2 p) { return dot(floor(p*side),vec2(1.,side)); }
+  vec2 address(vec2 p, float offset, float signTime, int slot) {
     float id = mod(round(offset*divisions),divisions) + (signTime < 0. ? divisions : 0.);
-    return vec2(mod(id,side), floor(id/side));
-  }
-  vec2 address(vec2 p, float offset, float signTime) {
-    return (page(offset,signTime) + clamp(p,.001,.999)) / side;
+    return (page(id + phases*float(slot),side) + clamp(p,.001,.999)) / side;
   }`;
 
 // Bake the neighbour lookup once. A conformal map needs one unit vector
@@ -23,7 +25,7 @@ const boundary = `
     // The rectangular grid can extend past infinity for cusped pieces.
     // Keep those texels out of every pressure and transport stencil.
     if (curvature < 0. && dot(z,z) > 3.94) { result=vec4(0.); return; }
-    float id = tile.x + tile.y*side;
+    float id = mod(pageId(uv),phases);
     vec4 copy = vec4(0.,mod(id,divisions)/divisions,id<divisions?1.:-1.,1.);
     mat3 M; float edge; int face;
     vec3 hit = fold(lift(z),copy,face,edge,M);
@@ -32,14 +34,23 @@ const boundary = `
     vec3 v = local*M*world*vec3(1.-curvature*z.x*z.x*.5*conformal(z),
        -curvature*z.y*z.x*.5*conformal(z), -curvature*z.x*conformal(z));
     vec2 t = normalize(v.xy-.5*project(hit)*v.z);
-    result = vec4(address(p,copy.y,copy.z),t*(copy.w<0.?2.:1.));
+    // Which home ink flows into this slot on the far side of the wall?
+    int slot = 0, wanted = int(pageId(uv)/phases);
+    for (int i=0; i<planes; i++) if (colorIndex(copy.x,i)==wanted) slot = i;
+    result = vec4(address(p,copy.y,copy.z,slot),t*(copy.w<0.?2.:1.));
   }`;
 
 const fluid = `
   uniform sampler2D velocity, pressure, curl, divergence, prediction, dye, lookup;
   uniform vec2 dx, dy, aspect;
   uniform float dt, retain;
-  vec2 flow(vec2 p) { return texture(velocity,p).xy; }
+  // All pigments at a given time share one velocity field.
+  uniform float flowSide;
+  vec2 flowUV(vec2 p) {
+    if (side==flowSide && planes==1) return p;
+    return (page(mod(pageId(p),phases),flowSide)+fract(p*side))/flowSide;
+  }
+  vec2 flow(vec2 p) { return texture(velocity,flowUV(p)).xy; }
   float scale(vec2 p) { return conformal(disc(fract(p*side))); }
   vec2 flux(vec2 p) { return scale(p)*flow(p); }
   vec2 drift(vec2 p) { return dt*flow(p)/(scale(p)*span*side); }
@@ -51,15 +62,15 @@ const fluid = `
 
 const injection = `
   ${ZOOM_SPLAT_INK_GLSL}
-  uniform vec4 sources[16];
+  uniform vec4 sources[16], labels[4];
   uniform int sourceCount;
   uniform float seconds, radius;
   vec4 inject(vec2 p, bool ink) {
-    vec2 tile = floor(p*side), xy = disc(fract(p*side));
-    float id = tile.x + tile.y*side;
+    vec2 xy = disc(fract(p*side)), v = flowUV(p);
+    float id = mod(pageId(p),phases);
     float phase = fract((id<divisions?1.:-1.)*seconds/${TC_PERIOD.toFixed(1)} + mod(id,divisions)/divisions);
     vec4 value = ink ? texture(dye,p) : vec4(flow(p),0.,0.);
-    vec2 rank = vec2(0.), back = -dt*zInkFlow(velocity,p);
+    vec2 rank = vec2(0.), back = -dt*zInkFlow(velocity,v);
     float b2 = dot(back,back), cell = scale(p)*max(span.x,span.y)*side/float(textureSize(dye,0).x);
     for (int i=0; i<sourceCount; i++) {
       vec4 nozzle = sources[i];
@@ -80,12 +91,17 @@ const injection = `
       zStreamNozzle(width,cell,coarse,b2,dt,1.,nz,cut);
       vec3 acc = vec3(0.), dom = vec3(0.);
       zStreamCopy(acc,dom,dot(delta,delta),dot(delta,back)*cut,b2*cut*cut,nz);
-      vec3 color = .56+.47*cos(vec3(0.,4.19,2.09)+float(i)*2.39+.7*sin(a)+3.3);
-      color = mix(color*1.18,vec3(1.),smoothstep(.88,1.,pulse));
-      color *= smoothstep(.13,.28,pulse);
-      vec2 mid = (tile+grid(nozzle.xy))/side;
+      int slot = int(labels[i/4][i%4]);
+      // Like jetPackets, fit whole pairs of light and deep bands in a period.
+      float band = mod(10.*phase+.37*float(i),2.);
+      float tone = smoothstep(.3,.7,1.-abs(band-1.));
+      float white = .6*smoothstep(.88,1.,pulse);
+      vec3 weights = vec3((1.-white)*vec2(1.-tone,tone),white)*smoothstep(.13,.28,pulse);
+      vec3 color = planes==1 ? weights.x*inkA[slot]+weights.y*inkB[slot]+weights.z
+        : slot==int(pageId(p)/phases) ? weights : vec3(0.);
+      vec2 mid = (page(id,flowSide)+grid(nozzle.xy))/flowSide;
       value = zStreamInk(value,rank,acc,dom,b2*cut*cut,cut,nz,cell,coarse,velocity,
-        mid,p,back/(scale(p)*span*side),1.,color,0.);
+        mid,v,back/(scale(p)*span*flowSide),1.,color,0.);
     }
     return value;
   }`;
@@ -112,18 +128,22 @@ export function nozzles(scene,tc) {
 
 // Pick the grid only on allocation. Each subsequent pass may choose a
 // different algorithm without discarding the live velocity or dye.
-function grid({ side }) {
-  const width = n => Math.floor(n/Math.sqrt(side))*side;
-  return { simRes:width(160), dyeRes:width(640) };
+function grid({ side, inkSide }) {
+  const width = (n,s) => Math.floor(Math.min(1280,n*Math.sqrt(s))/s)*s;
+  return { simRes:width(160,side), dyeRes:width(640,inkSide) };
 }
 
 function create(gpu, scene, run, tc) {
   const divisions = tc.time.some(Boolean) ? tc.m : 1;
-  const side = Math.ceil(Math.sqrt(divisions*(tc.rev.some(Boolean)?2:1)));
-  const { simRes, dyeRes } = run('grid',{ scene, side, divisions },grid);
+  const phases = divisions*(tc.rev.some(Boolean)?2:1);
   const width = (scene.span[0]+scene.span[1])/2, jets = nozzles(scene,tc);
-  const dt = 1/60;
-  const config = { ...scene.uniforms(tc), side, divisions, dt, radius:.15*scene.inradius,
+  const dt = 1/60, radius = .15*scene.inradius;
+  const { planes, inkA, inkB, slots } = jetPalette(scene,tc,jets,radius);
+  const side = Math.ceil(Math.sqrt(phases)), inkSide = Math.ceil(Math.sqrt(phases*planes));
+  const { simRes, dyeRes } = run('grid',{ scene, side, inkSide, divisions },grid);
+  const pigments = { side:inkSide, planes, inkA, inkB, divisions, phases };
+  const config = { ...scene.uniforms(tc), side, divisions, phases, dt, radius,
+    planes:1, inkA, inkB, labels:slots.concat(Array(16-slots.length).fill(0)), flowSide:side,
     sourceCount:jets.length, sources:jets.flat(), dx:[1/simRes,0], dy:[0,1/simRes],
     aspect:scene.span.map(w=>width/w) };
   const flow = () => gpu.field(simRes);
@@ -135,7 +155,7 @@ function create(gpu, scene, run, tc) {
   const lookup = flow(), inkLookup = gpu.field(dyeRes);
   const map = gpu.pass(geometry+boundary,config);
   map(lookup);
-  map(inkLookup);
+  map(inkLookup,pigments);
   const passes = new Map();
   function write(target, expression, inputs) {
     if (!passes.has(expression)) {
@@ -150,7 +170,8 @@ function create(gpu, scene, run, tc) {
           result = pack(${expression},back);
         }`,config));
     }
-    passes.get(expression)(target,{ ...inputs, lookup:target.size===dyeRes ? inkLookup : lookup });
+    const ink = target===dye || target===predicted || target===painted;
+    passes.get(expression)(target,{ ...inputs, ...(ink && pigments), lookup:ink ? inkLookup : lookup });
   }
   const fields = { write, velocity, dye, forced, painted, scalar, predicted };
   function force({ seconds }) {
@@ -191,7 +212,7 @@ function create(gpu, scene, run, tc) {
       while (pending>=dt) { pending-=dt; step(time-pending); }
       gpu.filter(dye);
     }
-    return { dye, side, divisions };
+    return { dye, ...pigments };
   } };
 }
 
@@ -200,13 +221,19 @@ export default {
   glsl: atlas + `
     uniform sampler2D dye;
     vec3 paint(Sample s) {
-      vec2 p = address(s.uv,s.offset,s.direction);
+
       // Derivatives of atlas addresses jump at seams. Pick the mip level
       // from the continuous area a screen pixel covers before folding.
       float width = cellScale*s.pixel / conformal(disc(s.uv));
       float lod = log2(max(1.,width*float(textureSize(dye,0).x)/(side*sqrt(span.x*span.y))));
-      vec3 c = textureLod(dye,p,lod).rgb;
-      vec3 glow = textureLod(dye,p,max(lod,3.5)).rgb;
+      vec3 c = vec3(0.), glow = vec3(0.);
+      for (int i=0; i<planes; ++i) {
+        vec2 p = address(s.uv,s.offset,s.direction,i);
+        int slot = colorIndex(s,i);
+        mat3 tones = planes==1 ? mat3(1.) : mat3(inkA[slot],inkB[slot],vec3(1.));
+        c += tones*textureLod(dye,p,lod).rgb;
+        glow += tones*textureLod(dye,p,max(lod,3.5)).rgb;
+      }
       float l = dot(c,vec3(.30,.59,.11));
       vec3 n = normalize(vec3(-18.*dFdx(l),18.*dFdy(l),1.));
       float shine = pow(max(0.,dot(n,normalize(vec3(.39,.56,.73)))),18.);

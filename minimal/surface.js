@@ -2,6 +2,8 @@
 import { formatConwayCost, parseSignature } from '../src/signature.js';
 import { decode, encode, makeModel } from '../src/model.js';
 import { scrollLayoutDomain } from '../src/fluid-domain.js';
+import { createGenNamer } from '../src/gen-names.js';
+import { areaOfState } from '../src/tree.js';
 import { featureFrames } from '../src/jets.js';
 import { wall, matDiff } from './geometry.js';
 import { cellPoint, dirichletCell } from '../src/tc-group.js';
@@ -79,5 +81,7 @@ export function surface(input) {
   });
   const cost = formatConwayCost(signature).text;
   const features = featureFrames(model, base);
-  return { sig: spec.sig, spec, cost, kind, center, scale, inradius, walls, vertices, generators, features, base };
+  const namer = createGenNamer(model,base,center);
+  const area = kind==='H' ? areaOfState(model.st) : 0;
+  return { model, namer, area, sig: spec.sig, spec, cost, kind, center, scale, inradius, walls, vertices, generators, features, base };
 }

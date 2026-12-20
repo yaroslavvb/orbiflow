@@ -43,8 +43,16 @@ async function probe() {
     await page.waitForFunction(()=>minimal.frame().view.sig==='*642');
     await page.click('#anim-pause');
     await page.click('#marks');
-    await page.click('#path-key');
-    await page.click('[data-dir="mirror.1"]');
+    assert.equal(await page.locator('#path-key').count(),0);
+    await page.click('#reset2',{button:'right'});
+    assert.equal(await page.locator('.centre-opt').count(),3);
+    await page.locator('.centre-opt').first().click();
+    await page.click('#go2',{delay:620});
+    await page.click('#path-pop [data-way="mirror.1"]');
+    await page.click('#path-pop [data-rate="8"]');
+    assert.match(await page.evaluate(()=>minimal.link()),/dir=mirror.1.*rate=8/);
+    assert.equal(await page.getAttribute('#go2','aria-pressed'),'false');
+    await page.keyboard.press('Escape');
     await page.click('#go2');
     await page.waitForFunction(()=>minimal.frame().exposure.samples>1);
     const frame = await page.evaluate(()=>minimal.frame());
@@ -55,6 +63,12 @@ async function probe() {
     await page.mouse.move(viewport.width/2,viewport.height/2);
     await page.mouse.wheel(0,-120);
     await page.waitForFunction(()=>minimal.frame().view.zoom>1 && minimal.frame().exposure.samples===1);
+    await page.click('#views-key',{button:'right'});
+    await page.click('#view-pop [data-view="log"]');
+    assert.equal(await page.inputValue('#view-param'),'2');
+    await page.locator('#view-param').press('ArrowRight');
+    assert.match(await page.evaluate(()=>minimal.link()),/reach=2\.0/);
+    await page.keyboard.press('Escape');
     await page.click('#views-key');
     await page.click('[data-chart="band"]');
     for (const { id:print } of [...prints.slice(1),prints[0]]) {
@@ -71,16 +85,35 @@ async function probe() {
     }
     await page.click('#print-tc');
     // A mirror can translate the clock by half a turn, never a third.
-    await page.selectOption('[aria-label="Time steps"]','3');
-    await page.locator('.offsets select').nth(1).selectOption('1');
-    await page.click('.solver .primary');
-    await page.waitForSelector('#notice');
-    assert.match(await page.innerText('#notice'),/No solution/);
-    await page.locator('.offsets select').nth(1).selectOption('0');
-    await page.selectOption('[aria-label="Time steps"]','2');
-    await page.locator('.offsets select').nth(5).selectOption('1');
-    await page.click('.solver .primary');
+    await page.click('#tc-tab-time');
+    await page.click('[data-act=m][data-val="3"]');
+    const saved = await page.evaluate(()=>minimal.link());
+    await page.click('[data-act=time][data-gen="0"][data-val="1"]');
+    assert.match(await page.innerText('#tc-note'),/No solution/);
+    assert.equal(await page.evaluate(()=>minimal.link()),saved);
+    await page.click('[data-act=m][data-val="2"]');
+    await page.click('[data-act=time][data-gen="2"][data-val="1"]');
     assert.match(await page.evaluate(()=>minimal.link()),/t2.0.0.1/);
+    await page.click('#tc-tab-color');
+    await page.check('#tc-generic');
+    await page.click('[data-act=n][data-val="3"]');
+    await page.click('[data-act=perm][data-gen="0"][data-val="021"]');
+    assert.match(await page.evaluate(()=>minimal.link()),/p3\.021.*_t2.0.0.1/);
+    await page.reload();
+    await page.waitForFunction(()=>window.minimal?.frame()?.id>8);
+    assert.match(await page.evaluate(()=>minimal.link()),/p3\.021.*_t2.0.0.1/);
+    await page.click('#print-tc');
+    assert.equal(await page.locator('#tc-generic').isChecked(),true);
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>minimal.change({sig:'*2223',tc:'g1_p4.1032.0213.2310_t2.1.1.0'}));
+    await page.click('#print-tc');
+    const selected = page.locator('[data-act=perm][aria-checked=true]');
+    assert.equal(await selected.count(),3);
+    assert.ok(await selected.evaluateAll(buttons=>buttons.every(b=>{
+      const chip = b.getBoundingClientRect(), strip = b.parentElement.getBoundingClientRect();
+      return chip.left >= strip.left-1 && chip.right <= strip.right+1;
+    })));
+    await page.keyboard.press('Escape');
     await page.evaluate(()=>{
       minimal.change({sig:'3333', p:'02a.a13',c:'2.8_0_0'});
       minimal.change({c:'2.8_0.1_0'});
@@ -88,7 +121,7 @@ async function probe() {
     await page.reload();
     await page.waitForFunction(()=>window.minimal?.frame()?.view.sig==='3333');
     assert.match(await page.evaluate(()=>minimal.link()),/p=02a.a13&c=2.8_0.1_0/);
-    assert.equal(await page.innerText('output'),'');
+    assert.equal(await page.innerText('body > output'),'');
     assert.deepEqual(errors,[]);
     console.log('Minimal viewer OK. Cusp dye, family filter, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
   } finally { await browser.close(); }

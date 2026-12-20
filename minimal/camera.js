@@ -1,9 +1,22 @@
-import { I3, compose, inv, mul, rebase, rotation } from './geometry.js';
+import { I3, compose, det, inv, mul, rebase, rotation } from './geometry.js';
 import { shutter } from './shutter.js';
+import { exactRate } from '../src/play-path.js';
+import { decode } from '../src/model.js';
+import { picToDomMatrix } from '../src/fluid-domain.js';
 
 const clamp = (x, min, max) => Math.max(min, Math.min(x, max));
 const mix = (a,b,t) => a+(b-a)*t;
 const vector = (a,b,t) => a.map((x,i) => mix(x,b[i],t));
+
+// The full viewer's v= describes a camera in the surface's own coordinates.
+// Read it on a separate model so a saved pose never moves the fluid atlas.
+function opening({ scene, chart }, v) {
+  const { sig:k, ...params } = scene.spec;
+  const model = v && decode(new URLSearchParams({k,...params,chart,v}));
+  const { M, Vi, view } = picToDomMatrix(model || scene.model,scene.base);
+  const frame = M ?? Vi ?? inv(view);
+  return frame.every(x=>Math.abs(x)<=1e4) ? frame : scene.world;
+}
 
 // The camera looks from chart coordinates into the current tile. Rebase
 // the trajectory with the camera so a reflected orbit keeps its direction.
@@ -11,40 +24,52 @@ export function camera(canvas, state, changed) {
   const lens = shutter();
   let wheel;
   let pose, trajectory = I3, width, height, unit, lastInput = 0, travel = 0;
+  const zoomFor = z => clamp(z,...(state.chartParameter?.zoom ?? [.18,128]));
   function view(p = pose) {
     return { ...p, center: [width/2 + p.pan[0]*unit, height/2 + p.pan[1]*unit], radius: unit*p.zoom };
   }
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    unit = .47*Math.min(width,height);
+    unit = Math.max(10,.47*Math.min(width,height));
+    lens.clear();
+  }
+  function reproject() {
+    wheel = null;
+    travel = 0;
+    const zoom = zoomFor(pose.zoom);
+    // When a chart has a nearer zoom limit, keep the same point in the
+    // middle. Otherwise a panned disc could end up entirely off-screen.
+    if (zoom !== pose.zoom) pose = { ...pose, zoom, pan:pose.pan.map(x=>x*zoom/pose.zoom) };
     lens.clear();
   }
   function reset(keepZoom = false, restore = {}) {
     const { scene } = state;
-    wheel = null;
-    travel = 0;
     trajectory = I3;
-    const frame = state.path?.frame || scene.world;
+    const follow = !restore.v && state.path?.bearing == null && (restore.dir || keepZoom);
+    const frame = restore.pose?.matrix ?? restore.frame ??
+      (follow && state.path ? state.path.frame : opening(state,restore.v));
     const zoom = scene.kind === 'E' ? 1 / (scene.scale*3.4) : 1;
-    pose = restore.pose || { matrix: frame, copy:[0,0,1,1],
+    pose = restore.pose || { matrix: frame, copy:[0,0,1,det(frame)<0 ? -1 : 1],
       zoom: restore.zoom ?? (keepZoom ? pose.zoom : zoom), pan:restore.pan || [0,0] };
     resize();
+    reproject();
     changed('reset');
   }
   function point(pixel, p) {
     const { center, radius } = view(p);
-    const z = [(pixel[0]-center[0])/radius, (center[1]-pixel[1])/radius];
-    const projection = state.projection;
-    if (projection.edge(z) < .04) {
+    let z = [(pixel[0]-center[0])/radius, (center[1]-pixel[1])/radius];
+    const { projection, chartParameter } = state;
+    const inset = chartParameter?.inset ?? .04;
+    if (projection.edge(z) < inset) {
       let lo = 0, hi = 1;
       for (let i=0; i<12; i++) {
         const m = (lo+hi)/2;
-        if (projection.edge(z.map(x=>x*m)) < .04) hi=m; else lo=m;
+        if (projection.edge(z.map(x=>x*m)) < inset) hi=m; else lo=m;
       }
-      return projection.toModel(z.map(x=>x*lo));
+      z = z.map(x=>x*lo);
     }
-    return projection.toModel(z);
+    return projection.toModel(z,chartParameter?.value);
   }
   function commit(time, sample, distance, action, duration = 1000/60) {
     const next = sample(1);
@@ -60,7 +85,7 @@ export function camera(canvas, state, changed) {
     time = Math.max(lastInput, time <= performance.now() ? time : performance.now());
     lastInput = time;
     const before = pose, { G } = state.scene, anchor = point(from, before);
-    const z = clamp(before.zoom*scale, .18, 128), start = G.translate(G.origin,anchor);
+    const z = zoomFor(before.zoom*scale), start = G.translate(G.origin,anchor);
     const pan = before.pan.map((x,i) => x+(1-z/before.zoom)*(from[i]-view(before).center[i])/unit);
     const turn = Math.atan2(Math.sin(angle),Math.cos(angle));
     // Interpolate gesture anchors. Interpolating the rebased endpoint
@@ -89,18 +114,26 @@ export function camera(canvas, state, changed) {
     }
     const way = state.path;
     if (state.playing && way && dt > 0 && now-lastInput > 100) {
-      const before = pose, basis = trajectory, back = mul(inv(basis),before.matrix);
-      const duration = dt*state.rate;
+      const before = pose, dial = way.bearing != null;
+      const basis = dial ? mul(before.matrix,state.scene.local) : trajectory;
+      const back = dial ? state.scene.world : mul(inv(basis),before.matrix);
+      const duration = dt*exactRate(state.rate);
       commit(now,t => ({ ...before, matrix: compose(basis,way.motion(t*duration),back) }),
-        unit*duration,'play',dt*1000);
+        unit*Math.abs(duration),'play',dt*1000);
       // Transport the path origin too. A hyperbolic slide relative to a
       // fixed, ever more distant origin would lose precision exponentially.
-      trajectory = state.scene.G.fix(mul(trajectory,way.motion(duration)));
+      if (!dial) trajectory = state.scene.G.fix(mul(trajectory,way.motion(duration)));
     }
     const views = lens.expose(pose,now,state.shutter,count).map(view);
     const step = travel;
     travel = 0;
-    return { views, step, size:[width,height] };
+    return { views, step, size:[width,height], uniforms:state.chartParameter?.uniforms };
   }
-  return { view, reset, resize, move, wheelZoom, expose, clear:lens.clear, pose:()=>pose };
+  function direction() {
+    if (state.path.bearing != null) return state.path.bearing;
+    const relative = mul(inv(trajectory),pose.matrix);
+    const step = compose(inv(relative),state.path.motion(.001),relative);
+    return Math.hypot(step[2],step[5]) < 1e-8 ? null : Math.atan2(step[5],step[2])*180/Math.PI;
+  }
+  return { view, direction, reset, reproject, resize, move, wheelZoom, expose, clear:lens.clear, pose:()=>pose };
 }

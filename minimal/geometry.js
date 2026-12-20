@@ -46,12 +46,33 @@ export function axisFrame({ G, center, world }, { matrix, what }) {
   return G.frame(p,apply(matrix,p));
 }
 
-// One row per wall, used verbatim by the camera and every shader. The
-// inverse clock action subtracts its offset before reversing direction.
-export function wallActions(scene, walls, n, m) {
-  return walls.map(({ color,time,reverse },i) =>
-    [color/n, -time/m, reverse ? -1 : 1, Math.sign(det(scene.walls[i].matrix))]);
+// A cyclic shift is measured in turns. An arbitrary permutation occupies
+// at most 8 three-bit entries, exactly representable in a highp float.
+// Zero means identity in both encodings, including the initial camera.
+export const pack = perm => perm.reduce((bits,v,i)=>bits | v << (3*i),0);
+export const colorAt = (bits,i) => bits ? bits >> (3*i) & 7 : i;
+export function wallActions(scene, walls, n, m, generic) {
+  return walls.map(({ color,perm,time,reverse },i) =>
+    [generic ? pack(perm) : color/n, -time/m, reverse ? -1 : 1, Math.sign(det(scene.walls[i].matrix))]);
 }
+
+// Walking through A then B shows A(B(ink)). The clock transforms in
+// the opposite direction, from the viewer's time to the tile's time.
+const colorActions = `
+  precision highp int;
+  uniform int paletteSize, noncyclic;
+  int colorIndex(float code, int base) {
+    if (noncyclic == 1) return code == 0. ? base : (int(code) >> (3*base)) & 7;
+    return int(mod(float(base) + round(code * float(paletteSize)),float(paletteSize)));
+  }
+  float crossColor(float outer, float inner) {
+    if (noncyclic == 0) return outer+inner;
+    if (outer == 0.) return inner;
+    int code = 0;
+    for(int i=0;i<paletteSize;i++)
+      code |= colorIndex(outer,colorIndex(inner,i)) << (3*i);
+    return float(code);
+  }`;
 
 // Each fold crosses the most violated wall, breaking ties by index.
 // Float shaders need a wider tolerance at a mirror than doubles do.
@@ -69,7 +90,9 @@ export function rebase({ G, walls }, tc, pose) {
     matrix = mul(walls[face].matrix,matrix);
     if (tc) {
       const [color,time,sign,hand] = tc.shifts[face];
-      copy = [(copy[0]+color)%1, sign*(copy[1]+time)%1, sign*copy[2], hand*copy[3]];
+      const combined = tc.generic
+        ? pack(tc.walls[face].perm.map(i=>colorAt(copy[0],i))) : (copy[0]+color)%1;
+      copy = [combined, sign*(copy[1]+time)%1, sign*copy[2], hand*copy[3]];
     }
   }
   return { ...pose, matrix: G.fix(matrix), copy };
@@ -94,6 +117,7 @@ export function kernel(surface) {
   const span = bounds.map(([a,b]) => (b-a)*1.12);
   const low = bounds.map(([a,b],i) => (b+a-span[i])/2);
   const glsl = `
+    ${colorActions}
     const float PI = 3.14159265359, TAU = 2.*PI;
     const float curvature = ${k}.0;
     const int MAX_WALLS = ${Math.max(walls.length,3)};
@@ -135,13 +159,14 @@ export function kernel(surface) {
         p = M*p;
         transform = M*transform;
         vec4 act = shifts[face];
-        copy = vec4(copy.xy + act.xy, copy.zw)*vec4(1.,act.z,act.zw);
+        copy = vec4(crossColor(copy.x,act.x), (copy.y+act.y)*act.z, copy.zw*act.zw);
       }
       return p;
     }`;
   return { ...surface, G, glsl, project, local, world, low, span,
     uniforms(tc) {
       return { center, local, world, cellScale:inradius, low, span,
+        paletteSize:tc.n, noncyclic:tc.generic ? 1 : 0,
         wallCount:walls.length, walls:walls.length ? walls.flatMap(w=>w.normal) : [0,0,0],
         crossWall:walls.length ? walls.map(w=>w.matrix) : [I3],
         shifts:walls.length ? tc.shifts.flat() : [0,0,1,1] };

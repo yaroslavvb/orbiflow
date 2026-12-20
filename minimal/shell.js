@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
-import { button, el, key, range } from './ui/controls.js';
+import { button, el, key } from './ui/controls.js';
 import { solver } from './ui/solver.js';
+import { hold, navigation } from './ui/navigation.js';
 import './shell.css';
 
 const geometry = { H: 'Hyperbolic', E: 'Euclidean', S: 'Spherical' };
@@ -9,17 +10,17 @@ const signature = sig => sig.replaceAll('*', '∗');
 // Only the open sheet and unfinished edits live here. Committed controls,
 // shortcuts and links all read the same viewer state.
 export function shell(viewer) {
-  const { state, change, reset, focus, preview, catalog } = viewer;
+  const { state, change, reset, preview, catalog } = viewer;
   const panel = el('section', { id: 'sheet', hidden: true });
   const message = el('div', { id: 'notice', role: 'alert', hidden: true });
   const meter = el('div', { id: 'fps-meter', title: 'Estimated from browser frame times' });
-  const heading = el('span');
   const cost = el('span', { id: 'sig-cost', title: 'Conway cost' });
   const field = el('input', {
     id: 'custom-in', ariaLabel: 'Orbifold signature', title: 'Type a signature and press Enter',
     enterKeyHint: 'go', autocapitalize: 'none', autocomplete: 'off', spellcheck: false, maxLength: 40,
   });
-  const go = key('go2', 'go', 'Play trajectory', togglePlay);
+  const go = key('go2', 'go', 'Play', () => { show(null); change({playing:!state.playing}); });
+  const home = key('reset2','center','Centre (R) · Hold to choose a place',()=>{ show(null); reset(); });
   const marks = key('marks', 'marks', 'Generator marks (G)', () => change({ marks: !state.marks }));
   const pause = key('anim-pause', 'pause', 'Pause animation', () => change({ paused: !state.paused }));
   const exit = key('exit-full', 'exit', 'Show controls', () => full(false));
@@ -28,7 +29,7 @@ export function shell(viewer) {
       show(active === opener ? null : opener);
       if (active && !event.detail) {
         const selection = panel.querySelector('[aria-pressed=true]') || panel.querySelector('select, input, button');
-        selection.focus();
+        selection?.focus();
       }
     });
     opener.setAttribute('aria-controls', panel.id);
@@ -38,23 +39,22 @@ export function shell(viewer) {
   };
   const sheets = new Map();
   const book = menu('famous-key', 'book', 'Orbifold catalog', surfaces);
-  const paths = menu('path-key', 'orbit', 'Trajectory', trajectories);
   const prints = menu('print-pick', 'layers', 'Layers', () => choices(state.prints, 'print'));
-  const views = menu('views-key', 'disc', 'View', perspectives);
-  const tc = menu('print-tc', 'time', 'Time + Color', () => solver(viewer, values => {
-    if (apply({ tc: values })) show(tc);
-  }));
+  const views = menu('views-key', 'disc', 'View', () => choices(state.charts, 'chart'));
+  views.title = 'View · Hold for settings';
+  const tc = menu('print-tc','time','Time + Color',close=>solver(viewer,values=>change({tc:values}),close));
   const about = menu('info-btn', 'info', 'About this view', help);
   const entry = el('form', { className: 'signature' }, field, cost, book);
   const dock = el('aside', { id: 'dock', ariaLabel: 'Pattern controls' },
-    el('header', {}, meter, el('h1', {}, 'Orbiflow', heading),
-      el('div', { className: 'bar' }, entry, go, key('reset2', 'center', 'Center trajectory (R)', () => reset()),
+    el('header', {id:'ctrl-bar'}, meter, el('h1', {}, 'Orbiflow'),
+      el('div', { className: 'bar' }, entry, go, home,
         key('full-btn', 'full', 'Picture only (Esc to return)', () => full(true))),
-      el('div', { className: 'tools' }, marks, paths, prints, views, tc, about)),
+      el('div', { className: 'tools win-foot' }, marks, prints, views, tc, about)),
     message, panel);
-  let active, openedFor, hold, held;
+  let active, openedFor;
   document.body.append(dock, pause, exit);
   exit.hidden = true;
+  const cards = navigation(viewer,go,home,views,card=>show(null,card));
 
   function error(text) {
     message.textContent = text;
@@ -70,7 +70,8 @@ export function shell(viewer) {
       return false;
     }
   }
-  function show(next) {
+  function show(next, keep) {
+    cards.close(keep);
     error('');
     if (active) {
       active.ariaExpanded = 'false';
@@ -79,12 +80,14 @@ export function shell(viewer) {
     active = next;
     openedFor = state.scene;
     panel.hidden = !next;
-    if (!next) return;
+    if (!next) { panel.replaceChildren(); return; }
     next.ariaExpanded = 'true';
     const { title, make } = sheets.get(next);
     const close = key('close-sheet', 'close', 'Close', () => { show(null); next.focus(); });
     panel.ariaLabel = title;
-    panel.replaceChildren(el('h2', {}, title, close), make());
+    panel.dataset.menu = next.id;
+    const heading = next === book || next === about ? [el('h2', {}, title, close)] : [];
+    panel.replaceChildren(...heading, make(close));
     panel.scrollTop = 0;
   }
   function full(on) {
@@ -100,16 +103,6 @@ export function shell(viewer) {
       field.blur();
     }
   };
-  function togglePlay(event) {
-    if (held && event.detail) { held = false; return; }
-    change({ playing: !state.playing });
-  }
-  go.onpointerdown = () => {
-    held = false;
-    hold = setTimeout(() => { held = true; show(paths); }, 460);
-  };
-  go.onpointerup = go.onpointercancel = go.onpointerleave = () => clearTimeout(hold);
-  go.oncontextmenu = event => event.preventDefault();
   document.addEventListener('pointerdown', event => {
     if (active && !dock.contains(event.target)) show(null);
   });
@@ -133,32 +126,26 @@ export function shell(viewer) {
     return el('div', { className: 'choices catalog' }, ...catalog.map(sig =>
       button(signature(sig), () => apply({ sig }), { ariaPressed: String(sig === state.scene.sig) })));
   }
-  function choices(items, name, choose = id => apply({ [name]: id })) {
-    return el('div', { className: 'choices' }, ...items.map(item => {
-      const b = button(item.name, () => choose(item.id), { ariaPressed: String(item.id === state[name]) });
+  function choices(items, name) {
+    return el('div', { className:'choices' }, ...items.map(item => {
+      const select = () => apply({[name]:item.id});
+      const b = button(item.name, select, { ariaPressed: String(item.id === state[name]) });
       b.dataset[name] = item.id;
-      if (name === 'chart') b.insertAdjacentHTML('afterbegin', icon(item.id));
-      if (item.generator != null) {
-        b.onpointerenter = b.onfocus = () => preview(item.generator);
-        b.onpointerleave = b.onblur = () => preview(-1);
+      if (name==='chart') {
+        b.insertAdjacentHTML('afterbegin', icon(item.id));
+        b.title = 'Hold for settings';
+        hold(b,()=>{ if (select()) cards.settings(); });
       }
       return b;
     }));
-  }
-  function trajectories() {
-    return el('div', {},
-      range('path-rate', 'Pace', 0.25, 4, 0.25, state.rate, '×', rate => change({ rate })),
-      choices(state.paths, 'dir', id => { focus(id); show(null); }));
-  }
-  function perspectives() {
-    return el('div', {}, choices(state.charts, 'chart'),
-      range('shutter', 'Shutter', 0, 100, 1, state.shutter, ' ms', shutter => change({ shutter })));
   }
   function help() {
     const rows = [
       [signature(state.scene.sig), geometry[state.scene.kind] + ' · ' + state.scene.cost],
       ['Pan', 'Drag or scroll'], ['Zoom', 'Pinch or wheel'], ['Turn', 'Twist or Shift + wheel'],
-      ['Trajectory', 'Choose an orbit, then play'], ['Center', 'Double-click or R'],
+      ['Pace and direction', 'Hold Play'], ['Centre', 'Double-click or R'],
+      ['Choose a place', 'Hold Centre'], ['View settings', 'Hold View'],
+      ['Hold shortcuts', 'Right-click or ↓'],
       ['Generators', 'G'], ['Pause animation', 'Space'], ['Show controls', 'Esc'],
     ];
     return el('dl', {}, ...rows.flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
@@ -170,15 +157,16 @@ export function shell(viewer) {
     if (document.activeElement !== field) field.value = scene.sig;
     cost.textContent = scene.cost;
     cost.hidden = scene.sig.length > 6;
-    heading.textContent = state.field.name;
+    cards.sync();
     views.innerHTML = icon(state.chart);
     marks.ariaPressed = String(state.marks);
     go.ariaPressed = String(playing);
-    go.disabled = paths.disabled = !state.paths.length;
-    go.title = go.ariaLabel = playing ? 'Stop trajectory' : 'Play trajectory';
+    go.innerHTML = icon(playing ? 'stop' : 'go');
+    go.title = go.ariaLabel = (playing ? 'Stop' : 'Play') + ' · Hold for pace and direction';
     pause.innerHTML = icon(paused ? 'play' : 'pause');
     pause.title = pause.ariaLabel = (paused ? 'Resume' : 'Pause') + ' animation (Space)';
-    tc.hidden = !scene.generators.length;
+    tc.hidden = !scene.generators.length || !['jets','clocks'].includes(state.print);
+    if (tc.hidden && active === tc) show(null);
   }
   function report({ fps, skips, beat }) {
     const rate = fps == null ? 'Idle' : `≈ ${Math.round(fps)} fps`;

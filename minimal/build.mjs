@@ -25,7 +25,18 @@ try {
   const js = await asset('js'), css = await asset('css');
   if (/dev_[0-9a-f]{16}/i.test(js)) throw Error('Unexpected device constant in bundle.');
   const page = await readFile(join(REPO_ROOT,'minimal/page.html'),'utf8');
-  const html = page.replace('/* CSS */',()=>css).replace('/* JS */',()=>js.replaceAll('</script','<\\/script'));
+  // Ship the original cards with their controllers. Fail loudly if the
+  // full page moves a boundary, so the two viewers cannot drift silently.
+  async function section(file, start, end) {
+    const text = await readFile(join(REPO_ROOT,'src',file),'utf8');
+    const a = text.indexOf(start), b = text.indexOf(end,a);
+    if (a < 0 || b <= a) throw Error('Missing navigation cards in '+file);
+    return text.slice(a,b);
+  }
+  const cards = await section('page.template.html','<div class="path-pop" id="path-pop"','<div class="tc-pop" id="tc-pop"');
+  const styles = await section('page.css','#go2, #reset2 { -webkit-touch-callout','/* "Time + Color" (tc-ui.js)');
+  const html = page.replace('<!-- Controls -->',()=>cards).replace('/* CSS */',()=>styles+css)
+    .replace('/* JS */',()=>js.replaceAll('</script','<\\/script'));
   await writeFile(join(dir,'index.html'),html);
   console.log('Minimal Slow',revision,html.length,'characters');
 } finally { await rm(scratch,{ recursive:true }); }

@@ -9,11 +9,12 @@
   body { margin:0; background:black; overscroll-behavior:none; }
   canvas { display:block; width:100vw; height:100dvh; touch-action:none; cursor:grab; }
   canvas:active { cursor:grabbing; }
-  output:not(:empty) { position:fixed; inset:auto 1rem 4rem; padding:.75rem; background:#20161b; color:white; font:15px system-ui; overflow-wrap:anywhere; }
+  body > output:not(:empty) { position:fixed; inset:auto 1rem 4rem; padding:.75rem; background:#20161b; color:white; font:15px system-ui; overflow-wrap:anywhere; }
   /* CSS */
 </style>
 <canvas aria-label="Orbiflow pattern. Drag to move, pinch or wheel to zoom, Space to pause, R to center."></canvas>
 <output role="alert"></output>
+<!-- Controls -->
 <script>window.addEventListener('error', e => document.querySelector('output').textContent = e.message)</script>
 <script type="module">/* JS */</script>
 </html>

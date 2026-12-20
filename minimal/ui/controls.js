@@ -15,7 +15,7 @@ export const key = (id, name, label, onclick) => el('button', {
 });
 
 export function range(id, name, min, max, step, value, unit, update) {
-  const label = el('span', {}, value + unit);
+  const label = el('span', { id:id+'-out' }, value + unit);
   const input = el('input', { type: 'range', ariaLabel: name, id, min, max, step, value });
   input.oninput = () => {
     label.textContent = input.value + unit;

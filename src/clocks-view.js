@@ -24,7 +24,8 @@ import { apply3, mul3, invIso } from './tc-group.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup, tcLocate, tcViewInto } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
-import { tcInk } from './jets.js';
+import { clockInk } from './ink-palette.js';
+export { clockInk };
 import { projectInto } from './chart.js';
 import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
@@ -296,12 +297,6 @@ export function peirceOf(p, out) {
   if (z < 0) { const t = u; u = PEIRCE_K - v; v = PEIRCE_K - t; }
   out[0] = x < 0 ? -u : u; out[1] = y < 0 ? -v : v;
   return out;
-}
-
-/** The colour a copy's scroll fills with: the Jets' ink of that number, between its two tones. */
-export function clockInk(n, c) {
-  const k = tcInk(Math.max(2, n), c);
-  return [0.3 * k.a[0] + 0.7 * k.b[0], 0.3 * k.a[1] + 0.7 * k.b[1], 0.3 * k.a[2] + 0.7 * k.b[2]].map((x) => Math.min(1, x));
 }
 
 function ptInPoly(px, py, pts, n) {

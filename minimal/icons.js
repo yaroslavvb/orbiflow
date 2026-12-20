@@ -10,10 +10,10 @@ const paths = {
   exit: 'M3.5 7.5h4v-4M12.5 3.5v4h4M16.5 12.5h-4v4M7.5 16.5v-4h-4',
   marks: 'M10 5 6.5 3 3 5v4l3.5 2L10 9zM10 5l3.5-2L17 5v4l-3.5 2L10 9M6.5 11v4l3.5 2 3.5-2v-4',
   play: 'M6.5 4.25v11.5L15.75 10z',
+  stop: 'M5 5h10v10H5z',
   pause: 'M5.75 4.5h2.5v11h-2.5zM11.75 4.5h2.5v11h-2.5z',
   close: 'M5 5l10 10M15 5 5 15',
   layers: 'M10 2.8l7.2 3.7L10 10.2 2.8 6.5zM2.8 10l7.2 3.7 7.2-3.7M2.8 13.5l7.2 3.7 7.2-3.7',
-  orbit: 'M14 4.2c-2.4.6-5.2 2.2-7.7 4.7-3.3 3.3-4.8 6.7-3.4 8.1s5-.2 8.2-3.4 4.2-5.1 4.7-7.3',
   time: 'M10 6.4V10l2.6 1.8',
   info: 'M10 9.3v4.5',
   disc: 'M10 2.4A13.16 13.16 0 0 1 3.42 13.8A13.16 13.16 0 0 1 16.58 13.8A13.16 13.16 0 0 1 10 2.4',
@@ -28,7 +28,6 @@ const paths = {
 };
 const detail = {
   info: ring + point(6.4), center: '<circle cx="10" cy="10" r="5.2"/>' + point(10),
-  orbit: '<circle cx="15.6" cy="4.4" r="2"/><circle cx="10" cy="10" r="6.1"/>',
   disc: ring, klein: ring, stereo: '<circle cx="10" cy="9.8" r="5.6"/>',
   area: rings(4.4, 1.9), equi: rings(5.07, 2.53), log: rings(6.3, 4.3), soft: ring,
   peirce: '<rect x="2.8" y="2.8" width="14.4" height="14.4"/>',
@@ -36,7 +35,7 @@ const detail = {
   time: '<g stroke-width="2.2"><path stroke="#26abfb" d="M12.07 2.79A7.5 7.5 0 0 1 17.28 11.81"/><path stroke="#fd8223" d="M15.21 15.40A7.5 7.5 0 0 1 4.79 15.40"/><path stroke="#46cd7c" d="M2.72 11.81A7.5 7.5 0 0 1 7.93 2.79"/></g>',
 };
 export function icon(name) {
-  const fill = name === 'play' || name === 'pause' ? 'currentColor' : 'none';
+  const fill = name === 'play' || name === 'pause' || name === 'stop' ? 'currentColor' : 'none';
   const path = paths[name] ? `<path d="${paths[name]}"/>` : '';
   return `<svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="${fill}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${detail[name] || ''}${path}</svg>`;
 }

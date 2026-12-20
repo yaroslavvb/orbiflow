@@ -1,6 +1,10 @@
 // A chart has no knowledge of the surface, gesture, layer or framebuffer.
 // Coordinates are in view radii, y up. A negative edge means outside.
 import { PEIRCE_GLSL, PEIRCE_K, peirceToS2, s2ToPeirce } from '../src/sphere-chart.js';
+import { CHART_NAMES, radialSeen, ZOOM_MIN, ZOOM_MAX } from '../src/chart.js';
+import {
+  RADIAL_GLSL, RADIAL_RANGE, radialIndex, radialNorm, radialR, radialRho, radialStart,
+} from '../src/radial-chart.js';
 
 const norm = p => Math.hypot(...p);
 const along = (p, r) => p.map(v => v * r / (norm(p) || 1));
@@ -8,22 +12,47 @@ const discEdge = { edge: p => 1 - norm(p), edgeGLSL: '1. - length(z)' };
 const infinite = { edge: () => 1, edgeGLSL: '1.' };
 const halfPi = Math.PI / 2;
 
-
-function radial(id, name, distance, radius, formula) {
+function disc(id, distance, radius, formula) {
   return {
-    id, name, kind: 'H', ...discEdge,
-    toModel(p) {
-      const d = distance(Math.min(0.99997, norm(p)));
+    id, name:CHART_NAMES[id], kind:'H', ...discEdge,
+    toModel(p, value) {
+      const d = distance(Math.min(formula ? .99997 : .99995, norm(p)), value);
       return [...along(p, Math.sinh(d)), Math.cosh(d)];
     },
-    fromModel: ([x,y]) => along([x,y], radius(Math.asinh(Math.hypot(x,y)))),
-    glsl: `float r = min(length(z), .99997), d = ${formula};
-      return vec3(z * sinh(d) / max(length(z), 1e-7), cosh(d));`,
+    fromModel: ([x,y], value) => along([x,y], radius(Math.asinh(Math.hypot(x,y)), value)),
+    prelude: formula ? '' : RADIAL_GLSL,
+    glsl: formula ? `float r = min(length(z), .99997), d = ${formula};
+      return vec3(z * sinh(d) / max(length(z), 1e-7), cosh(d));` : 'return radialToQ(z);',
+  };
+}
+
+function radial(id) {
+  const k = radialIndex(id), { start } = RADIAL_RANGE[id];
+  return disc(id, (r,a=start) => radialRho(k,a,r), (d,a=start) => radialR(k,a,d));
+}
+
+// Use the full viewer's projection functions without sharing its mutable
+// settings. Only explicit overrides follow the viewer to the next surface.
+export function configureChart(state, requested) {
+  const { chart, scene } = state, range = RADIAL_RANGE[chart];
+  state.chartParameter = null;
+  if (!range) return;
+  const own = radialStart(chart,scene.area), k = radialIndex(chart);
+  const raw = requested ?? state.chartParams?.[chart];
+  const value = raw !== '' && Number.isFinite(+raw)
+    ? Math.min(range.max,Math.max(range.min,+raw)) : own;
+  state.chartParams = { ...state.chartParams };
+  if (Math.abs(value-own) < 1e-9) delete state.chartParams[chart];
+  else state.chartParams[chart] = value;
+  state.chartParameter = {
+    ...range, own, value, zoom:[ZOOM_MIN,ZOOM_MAX],
+    inset:1 - .999 * radialR(k,value,radialSeen({rk:k,ra:value})),
+    uniforms:{ uRadial:[k,value,radialNorm(k,value),0] },
   };
 }
 
 const band = {
-  id: 'band', name: 'Conformal band', kind: 'H', edge: ([,y]) => 1 - Math.abs(y), edgeGLSL:'1. - abs(z.y)',
+  id: 'band', name: CHART_NAMES.band, kind: 'H', edge: ([,y]) => 1 - Math.abs(y), edgeGLSL:'1. - abs(z.y)',
   toModel([x,y]) {
     const u = halfPi * x, v = halfPi * Math.max(-.9999, Math.min(.9999,y));
     return [Math.sinh(u) / Math.cos(v), Math.tan(v), Math.cosh(u) / Math.cos(v)];
@@ -33,7 +62,7 @@ const band = {
     return vec3(sinh(a.x), sin(a.y), cosh(a.x)) / max(.0001, cos(a.y));`,
 };
 const halfPlane = {
-  id: 'uhp', name: 'Upper half-plane', kind: 'H', edge: ([,y]) => 1 + y, edgeGLSL:'1. + z.y',
+  id: 'uhp', name: CHART_NAMES.uhp, kind: 'H', edge: ([,y]) => 1 + y, edgeGLSL:'1. + z.y',
   toModel([x,y]) {
     const v = Math.max(.0001, 1+y), q = (x*x + v*v + 1) / (2*v);
     return [x/v, q-1/v, q];
@@ -44,14 +73,14 @@ const halfPlane = {
 };
 
 export const charts = [
-  radial('disc', 'Poincaré disc', r => 2*Math.atanh(r), d => Math.tanh(d/2), '2.*atanh(r)'),
+  disc('disc', r => 2*Math.atanh(r), d => Math.tanh(d/2), '2.*atanh(r)'),
+  disc('klein', Math.atanh, Math.tanh, 'atanh(r)'),
   band,
-  radial('log', 'Log-radial', r => Math.expm1(r*Math.log(7)), d => Math.log1p(d)/Math.log(7), 'pow(7.,r)-1.'),
-  radial('klein', 'Klein disc', Math.atanh, Math.tanh, 'atanh(r)'),
+  radial('equi'),
+  radial('log'),
+  radial('area'),
+  radial('soft'),
   halfPlane,
-  radial('area', 'Equal area', r => 2*Math.asinh(6*r), d => Math.sinh(d/2)/6, '2.*asinh(6.*r)'),
-  radial('equi', 'Equidistant', r => 5*r, d => d/5, '5.*r'),
-  radial('soft', 'Soft disc', r => 4*Math.atanh(r), d => Math.tanh(d/4), '4.*atanh(r)'),
   { id: 'plane', name: 'Plane', kind: 'E', ...infinite,
     toModel: z => [...z,1], fromModel: p => p.slice(0,2), glsl: 'return vec3(z,1.);' },
   { id: 'globe', name: 'Globe', kind: 'S', ...discEdge,

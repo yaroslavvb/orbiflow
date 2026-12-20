@@ -24843,3 +24843,28 @@ The 116 source files include whole imports with unused exports. Counted the temp
 - 11. Saved regression tests. Native Safari, physical Pixels, iPads, the laptop display and the full gate were not tried.
 
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Shared frame and compute guide](minimal/README.md)
+
+## Sun 20 Dec 2026 · typed · Original controls and colors in Minimal Slow · Hub #458
+
+> I want you to reuse the interface from the original app. Currently the— I'm not sure what is this new trajectories— button and also the interface for specifying color and time symmetries. It's different. Also, the log normal view, the parameters are different, so for the interface reuse the setting that we used before. Also, reuse the color selection principles. So I want to keep the same colors as in the old app.
+
+**Class.** Keep familiar controls and color meanings across the supported 2D projections, symmetries and prints. Read “log normal” as Orbiflow’s Log-radial disc.
+
+**Built.** Hold or right-click Play, Centre or View for the original cards. The extra trajectory key is gone. Time + Color uses the original tabs, chips, generator names and solver functions with a Minimal adapter. Changing between equivalent generator sets preserves the camera and dye. Reach and Pull use the original functions, defaults and link parameters. The two viewers share the palette and Clocks blend. Jets respects a fixed color beside a mirror, Pebbles colors features and Quotient follows the original cuts. The [guide](minimal/README.md) explains the controls and the limits of the smaller renderer.
+
+**Checks against the principles.** On the mini, 174 focused tests and 58 checks in three original-viewer browser sections passed.
+
+- 0. Exercised all four prints on the twelve projections plus four other surface and assignment combinations, 64 WebGL cases in all.
+- 1. Swept all 126 supported catalog entries including Quotient cut coverage and all three geometry families.
+- 2. Checked hold, right-click, wheel, keyboard and camera movement during pause. Tested bearings after a turn in all three geometries.
+- 3. Checked every layer shares the exposure. All 166 original frames matched before and after sharing the palette in a Jets drag and a Clocks zoom.
+- 4. Reviewed Chromium stills at five device and four frame sizes in both color preferences. Checked log-radial starting distances against the original.
+- 5. Reopened edited cuts and a three-color permutation with a half-period shift. Checked the four-color ∗2223 generator sets.
+- 6. An impossible offset shows a message in the card. Selected permutations are visible even in long rows.
+- 7. Confirmed a rejected choice leaves the saved view alone. The smaller fluid simulation still uses its own nozzle placement and finite grid.
+- 8. Checked that color planes share velocity and that renaming generators keeps the simulation. No speed benchmark.
+- 9. Compared the controls with the original screenshots. The reduced layer list and the Shutter slider remain.
+- 10. The shared frame and episode tests passed. Browser probes kept automated events out of the database.
+- 11. Added regression tests for the editor, projections, camera and palettes. Native Safari, physical iPads, Pixels, the laptop display and the full gate were not tried.
+
+**Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Log-radial 3333](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=3333&chart=log&print=jets)
