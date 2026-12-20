@@ -24139,3 +24139,25 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 **Not tried.** His phone, his iPad, his laptop's own screen, Safari. Play, flicks, pinches and the deep zoom under the layer. The Surface tab's painted shapes. Surfaces of more than five handles. A length slider under a ready-made cut on any surface but `ooo`. Below 7 beyond a cusp's horocycle the layer shows the ground (the half plane can stand 12 deep).
 
 **Waiting for his look** · [`ooo`, its own cut](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=pants) · [`ooo`, linked](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=pants&cut=linked) · [Klein's surface](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=3.93595_0.375_1_o0/3.93595_0.375_2_o1/3.93595_0.375_3_o2/3.93595_0.375_0/3.93595_0.375_0/3.93595_0.375_0&print=pants) · [`3333`, the first with the third](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pants&cut=cross), on the laptop, the iPad and the phone.
+
+## Sat 19 Dec 2026, typed in a session · Orbiflow Minimal Slow · Hub #449
+
+> Take the Orbiflow minimal example in the repo and refactor it for conciseness and modular future development. I want to see if there are parts of the complexity which can be reduced, if it can be refactored to be more modular and modifiable. Maybe first create a version "orbiflow minimal slow" which doesn't have performance optimization but just tries to make the code as concise and beautiful as possible
+
+**Class.** Separate the legible reference for a single pattern from the machinery needed to run the full interactive page. The supplied Antigravity session identified the [optimized example](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal). Its published HTML at 90ab56d95eb2 matched the author's file byte for byte. It lived outside this checkout.
+
+**Result.** [Source and guide](docs/orbiflow-minimal-slow/README.md) for a separate ∗642 example, 766 lines in HTML and eight directly loaded modules versus 8,312 in that original. One solver grid, a dye grid, explicit reflection at each step and the actual half-period history. No build or dependencies for the example. The optimized example and production renderer stay intact. Deliberately omitted the extra zoom hierarchy, particles, motion blur, inertial input, device-specific scheduling and quality adaptation. No claim of identical frames or speed.
+
+- 0. Compared all six sources across 720 time steps. Checked the four wells, three mirrors, repeated half-cycle feedback and the camera separately.
+- 2. Tried drag, wheel, Shift-turn and a two-finger pinch with twist in Chromium.
+- 3. There is no shutter in this version. Checked that paused pixels repeat and the camera still works.
+- 4. Inspected the standalone page in Chromium at five device sizes on the mini, with the disc at 47% of the short side in radius.
+- 5. Like Minimal, it has no saved settings. Reset returned to exactly the same paused pixels.
+- 6. Space resumed a changing picture after the camera checks.
+- 7. Preserved the six jet positions, velocities, radii and inks. Shared wells now keep both scheduled arrivals. Zoom is limited to 0.35–128×.
+- 8. One direct path, with a larger history cost and less detail at high zoom. No speed benchmark.
+- 9. One canvas with an accessible description. The guide includes an example rhythm edit.
+- 10. No telemetry or meter in the example. Inspected WebGL errors and screenshots locally.
+- 11. Four focused tests and Chromium checks at all five sizes. No full gate, physical phones or iPads, or native Safari.
+
+**Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/)

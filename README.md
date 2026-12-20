@@ -3,6 +3,7 @@
 Explore surfaces using Conway's Orbifold notation.
 - **GitHub Pages:** https://yaroslavvb.github.io/orbiflow/ (Spacesheep [mirror](https://spacesheep.dev/@yaroslavvb/orbiflow))
 - **How it was made:** https://yaroslavvb.github.io/orbiflow/making-of/
+- **[Orbiflow Minimal Slow](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/)** runs the ∗642 Jets view in eight small JavaScript modules. [Read and modify the example](docs/orbiflow-minimal-slow/README.md) or [compare with the optimized version](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal).
 
 
 # For agents
