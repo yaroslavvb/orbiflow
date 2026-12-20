@@ -43,12 +43,11 @@ export function display(gpu, scene, dye) {
       result = vec4(mix(vec3(0.32, 0.38, 0.37), color, smoothstep(0.3, 1.5, edge)), 1);
     }`, { ...tile(scene), dye, glow });
 
-  return function draw(view) {
-    // Near the rim a single pixel covers many dye samples. Average them
-    // before sampling so tiny flowers fade into a band instead of flickering.
+  // These depend only on the dye. Pan, zoom and pause reuse the same glow.
+  function refresh() {
     gpu.filter(dye);
     blur(horizontal, { ink: dye, axis: [1 / dye.size, 0] });
     blur(glow, { ink: horizontal, axis: [0, 1 / dye.size] });
-    picture(null, view);
-  };
+  }
+  return { refresh, draw: view => picture(null, view) };
 }

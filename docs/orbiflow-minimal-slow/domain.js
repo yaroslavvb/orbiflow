@@ -1,20 +1,17 @@
-import { dot, project, reflection, transform } from './geometry.js';
+import { boost, dot, localAxes, multiply, originOf, reflection, transform } from './geometry.js';
 
-// Extend each Gaussian across nearby mirrors. A reflected velocity has its
-// normal component reversed, whereas colour is unchanged.
+// Reflect the whole frame so the velocity turns with the point.
 export function images(packet, walls) {
   const copies = [packet];
   const reach = Math.sinh(4 * Math.max(packet.radius, packet.dyeRadius));
   for (const { point, velocity } of copies) {
     for (const wall of walls) {
       if (Math.abs(dot(point, wall)) > reach) continue;
-      const image = transform(reflection(wall), point);
+      const pose = multiply(reflection(wall), boost(point));
+      const image = originOf(pose);
       if (copies.some(c => -dot(c.point, image) < 1 + 1e-9)) continue;
-      const z = project(point);
-      const normal = z.map((v, i) => wall[i] - wall[2] * v);
-      const [x, y] = normal, [u, v] = velocity;
-      const k = 2 * (u*x + v*y) / (x*x + y*y);
-      copies.push({ ...packet, point: image, velocity: [u - k*x, v - k*y] });
+      const [u, v] = transform(localAxes(pose, image), [...velocity, 0]);
+      copies.push({ ...packet, point: image, velocity: [u, v] });
     }
   }
   return copies;

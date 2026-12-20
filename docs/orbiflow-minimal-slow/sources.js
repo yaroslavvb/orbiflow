@@ -1,6 +1,6 @@
 // A jet pushes the flow and paints it. A well only paints. Both use the
 // same clock, measured in turns, so changing the period keeps them together.
-import { boost, multiply, originOf, rotation, toOrigin, transform } from './geometry.js';
+import { boost, localAxes, multiply, originOf, rotation, transform } from './geometry.js';
 
 const azure = [[0.05, 0.47, 0.95], [0.20, 0.78, 1.00]];
 const vermilion = [[0.98, 0.30, 0.10], [1.00, 0.62, 0.16]];
@@ -31,7 +31,7 @@ function nozzle(vertex, { order, heading, side }) {
   const offset = 3 * Math.sinh(radius) / Math.sin(0.75 * wedge);
   const step = boost([offset, 0, Math.hypot(1, offset)]);
   const aim = rotation(heading + side * 0.25 * wedge);
-  const frame = [boost(vertex), aim, step, rotation(side * 0.2)].reduce(multiply);
+  const frame = multiply(boost(vertex), aim, step, rotation(side * 0.2));
   return { frame, radius, sway: Math.min(0.55, 0.42 * wedge + 0.12) };
 }
 
@@ -67,7 +67,7 @@ function well({ point, inks, index }, phase, live) {
   const color = bright ? mix(tint, white, 0.54 * (1 - pulse / 0.16)) : black;
   const radius = baseRadius * 1.5 * (0.2 + 0.8 * live);
   const amount = live && (bright || dark) ? 0.14 : 0;
-  return { point, velocity: [0, 0], radius, dyeRadius: radius, hard: true, color, amount };
+  return { point, radius, color, amount };
 }
 
 export function sources({ matrix, partner, vertices, period }) {
@@ -80,7 +80,7 @@ export function sources({ matrix, partner, vertices, period }) {
     return halves.map(({ view, ink, delay }) => {
       const pose = multiply(view, frame);
       const point = originOf(pose);
-      const axes = multiply(toOrigin(point), pose);
+      const axes = localAxes(pose, point);
       return { point, axes, radius, sway, index, ink, delay: delay + corner.delay };
     });
   });
@@ -97,9 +97,9 @@ export function sources({ matrix, partner, vertices, period }) {
   return function sample(time, dt) {
     const live = smooth(time / 0.8);
     const phase = time / period;
-    return [
-      ...jets.map(site => jet(site, phase - site.delay, dt, live)),
-      ...wells.map(site => well(site, phase - site.delay, live)),
-    ];
+    return {
+      jets: jets.map(site => jet(site, phase - site.delay, dt, live)),
+      wells: wells.map(site => well(site, phase - site.delay, live)),
+    };
   };
 }

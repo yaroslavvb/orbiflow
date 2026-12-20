@@ -11,14 +11,16 @@ export const transpose = m => m[0].map((_, i) => m.map(row => row[i]));
 export const transform = (m, [x, y, z]) => m.map(([a, b, c]) => a*x + b*y + c*z);
 export const originOf = m => m.map(row => row[2]);
 
-export function multiply(a, b) {
-  const columns = transpose(b);
-  return a.map(row => transform(columns, row));
+export function multiply(...maps) {
+  return maps.reduce((a, b) => {
+    const columns = transpose(b);
+    return a.map(row => transform(columns, row));
+  });
 }
 
-export function rotation(angle) {
+export function rotation(angle, orientation = 1) {
   const c = Math.cos(angle), s = Math.sin(angle);
-  return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+  return [[c, -s * orientation, 0], [s, c * orientation, 0], [0, 0, 1]];
 }
 
 // Translate the origin to a point without twisting, or return from it.
@@ -27,6 +29,9 @@ export function boost([x, y, z]) {
   return [[1+k*x*x, k*x*y, x], [k*x*y, 1+k*y*y, y], [x, y, z]];
 }
 export const toOrigin = ([x, y, z]) => boost([-x, -y, z]);
+
+// At the origin the two spatial coordinates are the local velocity axes.
+export const localAxes = (pose, point = originOf(pose)) => multiply(toOrigin(point), pose);
 
 export function reflection([x, y, z]) {
   return [

@@ -1,4 +1,4 @@
-import { boost, dot, lift, multiply, originOf, reflection, rotation, toOrigin } from './geometry.js';
+import { boost, dot, lift, localAxes, multiply, originOf, reflection, rotation, toOrigin } from './geometry.js';
 
 // A camera maps screen pixels to a disc, then the disc to the simulated tile.
 // Zoom changes the first map. Panning and turning change the second.
@@ -36,10 +36,8 @@ export function camera(canvas, scene) {
     }
     const [x, y] = originOf(matrix);
     const center = [x, y, Math.hypot(1, x, y)];
-    const [[a, b], [c, d]] = multiply(toOrigin(center), matrix);
-    const turn = rotation(Math.atan2(c, a));
-    const mirrored = a*d < b*c;
-    matrix = multiply(boost(center), mirrored ? multiply(turn, reflection([0, 1, 0])) : turn);
+    const [[a, b], [c, d]] = localAxes(matrix, center);
+    matrix = multiply(boost(center), rotation(Math.atan2(c, a), a*d < b*c ? -1 : 1));
   }
 
   function move(from, to, scale = 1, angle = 0) {
@@ -56,8 +54,7 @@ export function camera(canvas, scene) {
     // Carry the final anchor back to the initial one. Screen angles increase
     // clockwise, hence a positive angle in the inverse map with y up.
     const end = point(to, view());
-    const step = multiply(boost(start), multiply(rotation(angle), toOrigin(end)));
-    matrix = multiply(matrix, step);
+    matrix = multiply(matrix, boost(start), rotation(angle), toOrigin(end));
     rebase();
   }
 
@@ -68,6 +65,9 @@ export function camera(canvas, scene) {
 export function gestures(canvas, { view, move, reset }, pause) {
   const fingers = new Map();
   let previous;
+  function on(events, listener) {
+    for (const type of events.split(' ')) canvas.addEventListener(type, listener, { passive: false });
+  }
   function position({ clientX, clientY }) {
     const { left, top } = canvas.getBoundingClientRect();
     return [clientX - left, clientY - top];
@@ -80,36 +80,32 @@ export function gestures(canvas, { view, move, reset }, pause) {
     return { at, span: Math.max(1, Math.hypot(dx, dy)), angle: Math.atan2(dy, dx) };
   }
 
-  canvas.addEventListener('pointerdown', event => {
+  on('pointerdown', event => {
     if (event.button !== 0 || fingers.size === 2) return;
     canvas.setPointerCapture(event.pointerId);
     fingers.set(event.pointerId, position(event));
   });
-  canvas.addEventListener('pointermove', event => {
+  on('pointermove', event => {
     if (!fingers.has(event.pointerId)) return;
     const before = gesture();
     fingers.set(event.pointerId, position(event));
     const after = gesture();
     move(before.at, after.at, after.span / before.span, after.angle - before.angle);
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(type, event => fingers.delete(event.pointerId));
-  }
+  on('pointerup pointercancel lostpointercapture', event => fingers.delete(event.pointerId));
 
   // Safari exposes trackpad pinch and twist as absolute gesture readings.
-  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
-    canvas.addEventListener(type, event => {
-      event.preventDefault();
-      if (type === 'gesturechange' && previous && !fingers.size) {
-        const at = Number.isFinite(event.clientX) ? position(event) : view().center;
-        const angle = ((event.rotation || 0) - (previous.rotation || 0)) * Math.PI / 180;
-        move(at, at, event.scale / previous.scale, angle);
-      }
-      previous = type === 'gestureend' ? null : event;
-    });
-  }
+  on('gesturestart gesturechange gestureend', event => {
+    event.preventDefault();
+    if (event.type === 'gesturechange' && previous && !fingers.size) {
+      const at = Number.isFinite(event.clientX) ? position(event) : view().center;
+      const angle = ((event.rotation || 0) - (previous.rotation || 0)) * Math.PI / 180;
+      move(at, at, event.scale / previous.scale, angle);
+    }
+    previous = event.type === 'gestureend' ? null : event;
+  });
 
-  canvas.addEventListener('wheel', event => {
+  on('wheel', event => {
     event.preventDefault();
     if (previous || fingers.size) return;
     const at = position(event);
@@ -122,14 +118,14 @@ export function gestures(canvas, { view, move, reset }, pause) {
       const speed = event.ctrlKey ? 0.01 : 0.0014;
       move(at, at, Math.exp(-dy * unit * speed));
     } else move(at, [at[0] - dx, at[1] - dy]);
-  }, { passive: false });
+  });
 
   function home() {
     fingers.clear();
     previous = null;
     reset();
   }
-  canvas.addEventListener('dblclick', home);
+  on('dblclick', home);
   window.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey) return;
     if (event.code === 'KeyR') home();

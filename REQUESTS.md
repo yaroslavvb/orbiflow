@@ -24176,4 +24176,20 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 - 10. No added telemetry. Checked WebGL errors locally.
 - 11. Tested Chromium on the mini. No full gate, physical phones or iPads, or native Safari.
 
+**Third pass, Sat 19 Dec.** “Try to make it even more beautiful and concise. Find redundant functionality or repeated stuff.”
+
+**Class and result.** Keep each rule in one place and compute only what changed. A single `write` call now names each solver stage and its inputs. The camera, nozzles and reflected jets use the same frame math. Dye-only wells skip the force calculation. Two temporary grids are reused and changing the view reuses the existing glow. The example went from 753 to 741 lines.
+
+- 0. Across 720 steps the number of reflected jets varied with the brush widths. Kept that calculation dynamic. All 143,055 scalar comparisons of the shared frame math matched at GPU precision.
+- 2. Checked wheel, drag, turn and pinch with twist in Chromium.
+- 3. Paused zoom still redraws at every camera change. No motion blur added.
+- 4. Inspected the default disc at five standalone sizes. Pinch anchors passed at all nine screen profiles.
+- 5. Reset restored the same pixels, with no new state to save.
+- 6. Pause and resume worked around the camera gestures.
+- 7. All 36 fixed-time captures matched `c834c42f`, 24 using 14 pressure iterations and 12 using three.
+- 8. Measured 180 → 60 WebGL draws and 60 → 0 mipmap builds over 60 paused zoom frames on the mini. Two fewer 160² RGBA16F grids save 400 KiB of texture storage. No frame rate claim.
+- 9. No new controls. The [guide](docs/orbiflow-minimal-slow/README.md#follow-a-frame) explains which work follows the camera and which follows the fluid.
+- 10. The comparison counted WebGL calls locally. No telemetry was added.
+- 11. Seven focused tests plus Chromium on the mini. No full suite, physical devices or native Safari.
+
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/)

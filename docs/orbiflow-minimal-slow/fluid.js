@@ -5,6 +5,11 @@ import { domain, images, tile } from './domain.js';
 
 const maxImages = 48;
 const equations = `
+// Reflect vectors back to the requested tile. Scalars and dye are unchanged.
+vec4 pack(vec2 v, mat2 back) { return vec4(back * v, 0, 0); }
+vec4 pack(float s, mat2 back) { return vec4(s); }
+vec4 pack(vec4 dye, mat2 back) { return dye; }
+
 uniform sampler2D velocity, dye, pressure, divergence, curl, prediction, past;
 uniform mat3 partner;
 uniform float dt, pull, retain;
@@ -42,16 +47,12 @@ vec2 hold(vec2 p) {
   vec2 there = grid(mirror * disc(p));
   return mix(flow(p), mirror * texture(past, there).xy, pull);
 }
-float spin(vec2 p) {
-  float x = aspect.x * (flux(p+dx).y - flux(p-dx).y);
-  float y = aspect.y * (flux(p+dy).x - flux(p-dy).x);
-  return 0.5 * (x-y) / (scale(p) * scale(p));
-}
-float spread(vec2 p) {
-  float x = aspect.x * (flux(p+dx).x - flux(p-dx).x);
-  float y = aspect.y * (flux(p+dy).y - flux(p-dy).y);
-  return 0.5 * (x+y);
-}
+
+vec2 fluxX(vec2 p) { return aspect.x * (flux(p+dx) - flux(p-dx)); }
+vec2 fluxY(vec2 p) { return aspect.y * (flux(p+dy) - flux(p-dy)); }
+float spin(vec2 p) { return 0.5 * (fluxX(p).y - fluxY(p).x) / (scale(p) * scale(p)); }
+float spread(vec2 p) { return 0.5 * (fluxX(p).x + fluxY(p).y); }
+
 float strength(vec2 p) { return abs(texture(curl, p).r); }
 vec2 stir(vec2 p) {
   vec2 gradient = aspect * vec2(strength(p+dx) - strength(p-dx), strength(p+dy) - strength(p-dy));
@@ -91,13 +92,12 @@ vec4 correct(vec2 p) {
   return 0.9955 * clamp(corrected, lo, hi);
 }`;
 
-function brush(packets, walls, cell) {
-  const copies = packets.flatMap(packet => images(packet, walls));
+function brush(copies, cell) {
   if (copies.length > maxImages) throw new Error('Too many source images for the paint shader.');
   return {
     count: copies.length,
     sites: copies.flatMap(s => [...s.point, Math.max(s.radius, 1.15 * cell * (1 + s.point[2]))]),
-    pushes: copies.flatMap(s => [...s.velocity, s.dyeRadius, Number(!!s.hard)]),
+    pushes: copies.flatMap(s => s.velocity ? [...s.velocity, s.dyeRadius, 0] : [0, 0, s.radius, 1]),
     paints: copies.flatMap(s => [...s.color, s.amount]),
   };
 }
@@ -111,32 +111,23 @@ export function fluid(gpu, scene, { resolution, dyeSize, iterations, dt }) {
     aspect: span.map(width => meanWidth / width),
   };
 
-  // Every pass writes reflected neighbours. Vectors turn with the mirror.
-  // Curl changes sign on reflection. Scalars and colours are unchanged.
-  const equation = expr => gpu.pass(`${domain}${equations}
-    void main() {
-      mat2 back;
-      vec2 p = fold(lift(disc(uv)), back);
-      result = ${expr};
-    }`, grid);
-  const vector = expr => equation(`vec4(back * (${expr}), 0, 0)`);
-
-  const force = vector('inject(p, false).xy');
-  const color = equation('inject(p, true)');
-  const hold = vector('hold(p)');
-  const spin = equation('vec4(determinant(back) * spin(p))');
-  const confine = vector('stir(p)');
-  const spread = equation('vec4(spread(p))');
-  const relax = equation('vec4(jacobi(p))');
-  const project = vector('subtractGradient(p)');
-  const carry = vector('0.986 * flow(p - drift(p))');
-  const predict = equation('texture(dye, p - drift(p))');
-  const correct = equation('correct(p)');
+  // Compile each formula once. All passes sample the same reflected tile.
+  const passes = new Map();
+  function write(target, formula, inputs) {
+    if (!passes.has(formula)) {
+      passes.set(formula, gpu.pass(`${domain}${equations}
+        void main() {
+          mat2 back;
+          vec2 p = fold(lift(disc(uv)), back);
+          result = pack(${formula}, back);
+        }`, grid));
+    }
+    passes.get(formula)(target, inputs);
+  }
 
   const flow = () => gpu.field(resolution);
-  const working = flow(), velocity = flow();
-  const curl = flow(), divergence = flow();
-  let head = flow(), next = flow();
+  const velocity = flow(), scalar = flow(); // Curl gives way to divergence.
+  let head = flow(), working = flow(); // The projection can reuse the old pressure grid.
   const dye = gpu.field(dyeSize, { mipmaps: true });
   const painted = gpu.field(dyeSize), prediction = gpu.field(dyeSize);
 
@@ -146,27 +137,31 @@ export function fluid(gpu, scene, { resolution, dyeSize, iterations, dt }) {
   const history = [];
   let forced = flow();
 
-  function step(packets) {
-    const ink = { velocity, dye, ...brush(packets, walls, meanWidth / resolution) };
-    force(forced, ink);
-    color(painted, ink);
+  function step({ jets, wells }) {
+    // A corner well sits on its own mirror image and only deposits dye.
+    const nozzles = jets.flatMap(jet => images(jet, walls));
+    const active = [...nozzles, ...wells.filter(well => well.amount > 0)];
+    const ink = { velocity, dye, ...brush(active, meanWidth / resolution) };
+    write(forced, 'inject(p, false).xy', { ...ink, count: nozzles.length });
+    write(painted, 'inject(p, true)', ink);
 
     const past = history.length === delay ? history.shift() : null;
-    hold(working, { velocity: forced, past: past ?? forced, pull: past ? 1 - Math.exp(-3 * dt) : 0 });
+    const pull = past ? 1 - Math.exp(-3 * dt) : 0;
+    write(working, 'hold(p)', { velocity: forced, past: past ?? forced, pull });
     history.push(forced);
     forced = past ?? flow();
 
-    spin(curl, { velocity: working });
-    confine(velocity, { velocity: working, curl });
-    spread(divergence, { velocity });
+    write(scalar, 'determinant(back) * spin(p)', { velocity: working });
+    write(velocity, 'stir(p)', { velocity: working, curl: scalar });
+    write(scalar, 'spread(p)', { velocity });
     for (let i = 0; i < iterations; i++) {
-      relax(next, { pressure: head, divergence, retain: i === 0 ? 0.8 : 1 });
-      [head, next] = [next, head];
+      write(working, 'jacobi(p)', { pressure: head, divergence: scalar, retain: i === 0 ? 0.8 : 1 });
+      [head, working] = [working, head];
     }
-    project(working, { velocity, pressure: head });
-    carry(velocity, { velocity: working });
-    predict(prediction, { velocity, dye: painted });
-    correct(dye, { velocity, dye: painted, prediction });
+    write(working, 'subtractGradient(p)', { velocity, pressure: head });
+    write(velocity, '0.986 * flow(p - drift(p))', { velocity: working });
+    write(prediction, 'texture(dye, p - drift(p))', { velocity, dye: painted });
+    write(dye, 'correct(p)', { velocity, dye: painted, prediction });
   }
   return { step, dye };
 }

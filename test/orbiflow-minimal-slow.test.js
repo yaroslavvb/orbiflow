@@ -4,6 +4,7 @@ import { dot, lift, project, reflection, star642, transform } from '../docs/orbi
 import { images } from '../docs/orbiflow-minimal-slow/domain.js';
 import { sources } from '../docs/orbiflow-minimal-slow/sources.js';
 import { fluid } from '../docs/orbiflow-minimal-slow/fluid.js';
+import { display } from '../docs/orbiflow-minimal-slow/display.js';
 import { camera } from '../docs/orbiflow-minimal-slow/camera.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
@@ -55,50 +56,95 @@ test('six jets and four wells keep their timing across the whole cycle', () => {
   for (let frame = 60; frame < 420; frame++) {
     const t = frame * dt;
     const now = emit(t, dt), half = emit(t + 3, dt), repeat = emit(t + 6, dt);
-    assert.equal(now.length, 10);
-    now.forEach((packet, i) => {
-      const partner = half[i < 8 ? i ^ 1 : i];
-      close(transform(scene.partner, packet.point), partner.point);
-      close(transform(scene.partner, [...packet.velocity, 0]), [...partner.velocity, 0]);
-      close([packet.amount, packet.dyeRadius], [partner.amount, partner.dyeRadius]);
-      close([...packet.color, ...packet.velocity], [...repeat[i].color, ...repeat[i].velocity]);
+    assert.equal(now.jets.length, 6);
+    assert.equal(now.wells.length, 4);
+    now.jets.forEach((jet, i) => {
+      const partner = half.jets[i ^ 1];
+      close(transform(scene.partner, jet.point), partner.point);
+      close(transform(scene.partner, [...jet.velocity, 0]), [...partner.velocity, 0]);
+      close([jet.dyeRadius], [partner.dyeRadius]);
+      close([...jet.color, ...jet.velocity], [...repeat.jets[i].color, ...repeat.jets[i].velocity]);
+    });
+    now.wells.forEach((well, i) => {
+      const partner = half.wells[i < 2 ? i ^ 1 : i];
+      close(transform(scene.partner, well.point), partner.point);
+      close([well.amount, well.radius], [partner.amount, partner.radius]);
+      close(well.color, repeat.wells[i].color);
     });
   }
 });
 
-test('reflected nozzles keep their speed and corner wells are painted once', () => {
-  for (const [index, packet] of emit(2, dt).entries()) {
-    const copies = images(packet, scene.walls);
-    if (index < 6) assert.ok(copies.length > 1);
-    else assert.equal(copies.length, 1);
+test('reflections preserve jet speed and each corner well coincides with its own images', () => {
+  const { jets, wells } = emit(2, dt);
+  for (const jet of jets) {
+    const copies = images(jet, scene.walls);
+    assert.ok(copies.length > 1);
     for (const copy of copies) {
-      close([Math.hypot(...copy.velocity)], [Math.hypot(...packet.velocity)]);
+      close([Math.hypot(...copy.velocity)], [Math.hypot(...jet.velocity)]);
       close([dot(copy.point, copy.point)], [-1]);
     }
   }
-});
-
-test('feedback reads exactly half a cycle earlier, never its current render target', () => {
-  // Track texture identities without a GPU. The arithmetic is exercised in Chromium.
-  const steps = [];
-  const gpu = {
-    field: size => ({ size }),
-    pass: () => (target, inputs) => {
-      assert.ok(!Object.values(inputs).includes(target));
-      if (inputs.past) steps.push(inputs);
-    },
-    filter() {},
-  };
-  const settings = { resolution: 160, dyeSize: 512, iterations: 2, dt };
-  const solver = fluid(gpu, scene, settings);
-  for (let frame = 1; frame <= 400; frame++) solver.step(emit(frame * dt, dt));
-  assert.equal(steps.length, 400);
-  for (const [i, step] of steps.entries()) {
-    if (i < 180) assert.equal(step.pull, 0);
-    else {
-      assert.ok(step.pull > 0);
-      assert.equal(step.past, steps[i - 180].velocity);
-      assert.notEqual(step.past, step.velocity);
-    }
+  for (const well of wells) {
+    const probe = { ...well, velocity: [0, 0], dyeRadius: well.radius };
+    assert.equal(images(probe, scene.walls).length, 1);
   }
 });
+
+// Track the actual data flow. No shader may sample its current render target.
+function trace() {
+  const fields = [], draws = [];
+  const gpu = {
+    field(size) {
+      const field = { size };
+      fields.push(field);
+      return field;
+    },
+    pass: () => (target, inputs) => {
+      assert.ok(!Object.values(inputs).includes(target));
+      draws.push({ target, ...inputs });
+    },
+    filter: field => draws.push({ filter: field }),
+  };
+  return { gpu, fields, draws };
+}
+
+test('redrawing a frozen field reuses its glow', () => {
+  const { gpu, draws } = trace();
+  const dye = gpu.field(512);
+  const { refresh, draw } = display(gpu, scene, dye);
+  refresh();
+  assert.equal(draws.length, 3); // Mipmaps and two blur passes
+  draw({ radius: 10 });
+  draw({ radius: 20 });
+  assert.deepEqual(draws.slice(3), [{ target: null, radius: 10 }, { target: null, radius: 20 }]);
+});
+
+for (const iterations of [3, 14]) {
+  test(`feedback and pressure survive scratch reuse at ${iterations} iterations`, () => {
+    const { gpu, fields, draws } = trace();
+    const solver = fluid(gpu, scene, { resolution: 160, dyeSize: 512, iterations, dt });
+    const history = [];
+    let pressure;
+    for (let frame = 0; frame < 400; frame++) {
+      draws.length = 0;
+      const input = emit((frame + 1) * dt, dt);
+      solver.step(input);
+      const [force, paint, hold] = draws;
+      assert.equal(paint.count - force.count, input.wells.filter(w => w.amount > 0).length);
+      assert.equal(hold.velocity, force.target);
+      assert.equal(hold.pull > 0, frame >= 180);
+      if (frame >= 180) assert.equal(hold.past, history[frame - 180]);
+      history.push(force.target);
+      const solves = draws.filter(d => d.retain);
+      assert.equal(solves.length, iterations);
+      for (const pass of solves) {
+        if (pressure) assert.equal(pass.pressure, pressure);
+        pressure = pass.target;
+      }
+      const projection = draws.find(pass => pass.pressure && pass.velocity);
+      assert.equal(projection.pressure, pressure);
+    }
+    // Four live flow fields, half a cycle of snapshots, and a fresh force target.
+    assert.equal(fields.filter(f => f.size === 160).length, 4 + 180 + 1);
+  });
+}
