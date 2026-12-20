@@ -709,7 +709,9 @@ test('what the fluid is held to: the half of the group that keeps time\'s direct
   }
   // the page says it on the picture, before anything it would say of the hold
   const loop = read('src/fluid-loop.js');
-  assert.match(loop, /if \(tc\.turns\) return partial \|\| 'Only the sources follow the time reversal\. A fluid cannot run backwards\.';/);
+  // (where the engine shows the fluid of the forward copies as a film run backwards in the others, nothing need be
+  // said: fluid-turn-gl.js, test/tc-turn.test.js; a sphere, a frieze and a rosette have the sources alone, and say so)
+  assert.match(loop, /if \(tc\.turns\) return partial \|\| \(turnFor\(fluidDomain\) \? '' : 'Only the sources follow the time reversal\. The fluid does not run backwards on this surface yet\.'\);/);
   assert.ok(loop.indexOf('if (tc.holdProblem) return tc.holdProblem;') < loop.indexOf('if (tc.turns) return partial') && loop.indexOf('if (tc.turns) return partial') < loop.indexOf("return 'Only the sources follow the offsets."),
     'after a loop that was not found, before what it says of offsets alone; and sources that could not all be placed are said first');
   assert.match(loop, /strokeEchoes\(fluidDomain, splats, echoNow\(\)\)/, 'and the pencil\'s copies are planned by the clock of the picture they stand in: the Jets\' here');

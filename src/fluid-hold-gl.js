@@ -406,7 +406,9 @@ export function createHoldGL(deps) {
     if (off && !count) return batch.fail('Loop feedback is off.');
     // (each is asked for, so that the card makes them side by side)
     const p = program('flat'), pH = isH ? program('plane') : null, pT = isH ? program('table') : null;
-    if (!p || (isH && (!domain || !pH || !pT))) return batch.fail('Loop feedback is unavailable.');
+    // (a program the card is still making is no problem yet, and nothing is said of it: the line under the picture
+    // would show for a moment at every opening; one that the card could not make is)
+    if (!p || (isH && (!domain || !pH || !pT))) return batch.fail(failed.size || (isH && !domain) ? 'Loop feedback is unavailable.' : '');
     const list = hold.list, nGens = Math.min(MAX_GENS, list.length);
     let far = 0;
     for (let i = 0; i < list.length; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);
@@ -562,7 +564,8 @@ export function createSphereHoldGL(deps) {
     const off = !(rateNow() > 0);
     if (off && !count) return batch.fail('Loop feedback is off.');
     const p = program(mrtW);
-    if (!p) return batch.fail('Loop feedback is unavailable.');
+    // (as on the other surfaces: said of a program that could not be made, not of one still being made)
+    if (!p) return batch.fail(progs.has(mrtW) ? 'Loop feedback is unavailable.' : '');
     const list = hold.list, nGens = Math.min(MAX_GENS, list.length), u = p.u;
     let far = 0;
     for (let i = 0; i < list.length; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);

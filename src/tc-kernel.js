@@ -12,7 +12,9 @@
 // a space-time crystal's (Xu and Wu, arXiv:1703.03388). A value of φ then has a direction too ({ p, t, r }), the values
 // multiply as motions of the period's circle (tc-group.js), and nothing else here changes: K is still what costs
 // nothing, and a copy whose value turns time round runs its jets' round backwards (jets.js, clocks.js). What the fluid
-// itself can be held to is the half of the group that keeps time's direction (heldSet).
+// itself can be held to is the half of the group that keeps time's direction (heldSet). The other half is not worked
+// out as a fluid: the copies that turn time round are shown the film of the others, run backwards (tcTurnOf,
+// fluid-turn-gl.js).
 //
 // This module finds the generators (from the walls of the surface's own piece), checks an assignment, and gives
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
@@ -24,6 +26,7 @@ import {
   standardGens, smallerSets, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd,
 } from './tc-group.js';
 import { tcGet, tcImages, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
+import { TURN_MAX_WALLS } from './tc-turn.js';
 
 /** Default bound on the number of copies of the surface's piece in the fluid's. */
 export const TC_MAX_INDEX = 24;
@@ -922,6 +925,8 @@ function planOf(base, sig, link, clocks) {
     tc.deep = deepPoint(tc.walls);
     // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
     tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
+    // (and the film run backwards in the copies that turn time round: fluid-turn-gl.js)
+    tc.turn = tcTurnOf(tc);
     return { kind, index: N, tc };
   }
   // (the value of a symmetry: the copy of the surface's piece that it carries p0 into)
@@ -932,6 +937,7 @@ function planOf(base, sig, link, clocks) {
     if (group.length * N !== grp.els.length) return fail('The symmetries that cost nothing are not one in ' + N + ' of all.');
     // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
     tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
+    tc.turn = tcTurnOf(tc);
     return { kind, index: N, tc, domain: { ...base, group, tc } };
   }
 
@@ -1044,6 +1050,8 @@ function planOf(base, sig, link, clocks) {
     tc.hold = null;
     tc.holdProblem = 'No loop found. A generator does not preserve this grid.';
   }
+  // (and the film run backwards in the copies that turn time round, fluid-turn-gl.js: a wallpaper's torus only)
+  tc.turn = frieze ? null : tcTurnOf(tc, { inv, E1, E2 });
   const domain = { ...base, e1: E1, e2: E2, inv, area: (base.area || Math.abs(baseDet)) * N, syms, uv0, tc, tcCells: cells };
   return { kind, index: N, tc, domain };
 }
@@ -1135,6 +1143,105 @@ const heldTo = (kind, part, list, uid) => ({ kind, part, list, uid, key: uid + '
 
 /** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain.js, openDomainH). */
 export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) => ({ ...g, G: mul3(mul3(S, g.G), Si) })), h.uid);
+
+/**
+ * The film run backwards ("Time + Color" with a time reversal; fluid-turn-gl.js). Half of the copies of the surface's
+ * piece have a value that turns time round. A fluid cannot run backwards, and a film of it can: the engine works the
+ * fluid out in the copies that run forwards, keeps one period of that film, and shows it in the others, carried over by
+ * one symmetry ρ that turns time round and read at the time ρ's value says. What it needs of the assignment:
+ *   { kind, vi, G, at, part, period, p, n, walls, p0, lat, flat, pre, key }
+ *   vi      the number of ρ's value: one that moves no colour where there is one, and of those the nearest copy
+ *   G       ρ⁻¹ as a motion of the model, by rows, in the frame of the fluid's piece
+ *   at      the parts of the period in ρ's value, each `part` seconds: a place y of a copy that runs backwards shows at
+ *           the time s what the place ρ⁻¹ y showed at the time  at · part − s  (tc-group.js: a value's part in time)
+ *   p       how ρ moves the colours (null: not at all), of `n`
+ *   walls   the walls of the surface's own piece: { w, gInv, r }, r = 1 where the symmetry across turns time round
+ *   p0      the point they are the walls about
+ *   lat     a flat surface's own lattice: { e1, e2, inv, ra, rb }, ra and rb = 1 where its slide turns time round
+ *   flat    a flat surface: ρ⁻¹ in the torus's own coordinates, u ↦ M u + t, and its linear part in the plane A (by rows)
+ *   pre     where the fluid's piece has a frame of its own: the motion from that frame to the surface's (tcTurnMoved)
+ * Null where no value turns time round, where the piece has more walls than the walk keeps, or where ρ does not keep
+ * the fluid's torus. `cell`: that torus, { inv, E1, E2 }, on a flat surface.
+ */
+export function tcTurnOf(tc, cell = null) {
+  if (!tc || !tc.turns || !tc.reps || tc.walls.length > TURN_MAX_WALLS) return null;
+  const { kind, vals, reps, N, m } = tc, still = (v) => v.p.every((x, c) => x === c);
+  let vi = -1, least = Infinity;
+  for (let v = 0; v < N; v++) {
+    if (!vals[v].r) continue;
+    const score = (still(vals[v]) ? 0 : 1e6) + moveOf(kind, reps[v], tc.p0);
+    if (score < least) { least = score; vi = v; }
+  }
+  if (vi < 0) return null;
+  const v = vals[vi], G = invIso(kind, reps[vi]);
+  const turn = {
+    kind, vi, G, at: v.t, part: tc.period / m, period: tc.period, p: still(v) ? null : v.p.slice(), n: tc.n,
+    walls: tc.walls.map((wl) => ({ w: Array.from(wl.w), gInv: Array.from(wl.gInv), r: vals[wl.vi].r ? 1 : 0 })),
+    p0: Array.from(tc.p0), lat: null, flat: null, pre: null, uid: tc.uid, key: '',
+  };
+  if (kind === 'E') {
+    const L = tc.lat;
+    if (!L || L.frieze || !cell) return null;
+    // (a slide's value: the first power in its table, the identity where the table has no more)
+    const rOf = (tab) => (tab.length > 1 && vals[tab[1]].r ? 1 : 0);
+    turn.lat = { e1: L.e1.slice(), e2: L.e2.slice(), inv: L.inv.slice(), ra: rOf(L.pa), rb: rOf(L.pb) };
+    const { inv, E1, E2 } = cell, A = [G[0], G[1], G[3], G[4]];
+    const AE = [A[0] * E1[0] + A[1] * E1[1], A[0] * E2[0] + A[1] * E2[1], A[2] * E1[0] + A[3] * E1[1], A[2] * E2[0] + A[3] * E2[1]];
+    const M = [inv[0] * AE[0] + inv[1] * AE[2], inv[0] * AE[1] + inv[1] * AE[3], inv[2] * AE[0] + inv[3] * AE[2], inv[2] * AE[1] + inv[3] * AE[3]];
+    const Mr = M.map((x) => Math.round(x));
+    if (M.some((x, j) => Math.abs(x - Mr[j]) > 1e-6)) return null;         // (it does not keep the torus)
+    const t = [inv[0] * G[2] + inv[1] * G[5], inv[2] * G[2] + inv[3] * G[5]].map((x) => x - Math.floor(x + 1e-12));
+    turn.flat = { M: Mr, t, A };
+  }
+  turn.key = turnKey(turn);
+  return turn;
+}
+const turnKey = (t) => t.uid + '|' + t.kind + '|' + t.vi + '|' + t.at + '|' + t.G.map((x) => x.toFixed(7)).join(',')
+  + (t.flat ? '|' + t.flat.M.join(',') + '/' + t.flat.t.map((x) => x.toFixed(6)).join(',') : '') + (t.pre ? '|moved' : '');
+
+/** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain.js, openDomainH). */
+export function tcTurnMoved(turn, S, Si) {
+  const out = { ...turn, G: mul3(mul3(S, turn.G), Si), pre: Array.from(Si) };
+  out.key = turnKey(out);
+  return out;
+}
+
+/**
+ * Which way the copy of the surface's piece at the point x runs, by a turn's own account: 1 where its value turns
+ * time round, 0 where it does not. (x in the frame of the fluid's piece.) tcLocate's walk, with nothing kept of it but
+ * that: the shader that marks the copies (fluid-turn-gl.js) walks the same way, and this is what it is checked against.
+ */
+export function tcTurnSide(turn, x, most = 96) {
+  const kind = turn.kind, walls = turn.walls, p0 = turn.p0;
+  let qx = x[0], qy = x[1], qz = x[2] === undefined ? 1 : x[2], side = 0;
+  if (turn.pre) { const P = turn.pre, a = P[0] * qx + P[1] * qy + P[2] * qz, b = P[3] * qx + P[4] * qy + P[5] * qz; qx = a; qy = b; }
+  if (kind === 'H') qz = Math.hypot(1, qx, qy);
+  else if (kind === 'S') { const l = Math.hypot(qx, qy, qz) || 1; qx /= l; qy /= l; qz /= l; }
+  else {
+    const L = turn.lat, dx = qx - p0[0], dy = qy - p0[1];
+    const i = L ? Math.round(L.inv[0] * dx + L.inv[1] * dy) : 0, j = L ? Math.round(L.inv[2] * dx + L.inv[3] * dy) : 0;
+    if (i || j) { qx -= i * L.e1[0] + j * L.e2[0]; qy -= i * L.e1[1] + j * L.e2[1]; side = (Math.abs(i) * L.ra + Math.abs(j) * L.rb) & 1; }
+    qz = 1;
+  }
+  for (let s = 0; s < most; s++) {
+    let best = null, bd;
+    if (kind === 'H') bd = qz * (1 - 1e-9);
+    else if (kind === 'S') bd = -(qx * p0[0] + qy * p0[1] + qz * p0[2]) - 1e-12;
+    else bd = (qx - p0[0]) * (qx - p0[0]) + (qy - p0[1]) * (qy - p0[1]) - 1e-9;
+    for (const wl of walls) {
+      const w = wl.w;
+      const d = kind === 'H' ? qz * w[2] - qx * w[0] - qy * w[1]
+        : kind === 'S' ? -(qx * w[0] + qy * w[1] + qz * w[2])
+        : (qx - w[0]) * (qx - w[0]) + (qy - w[1]) * (qy - w[1]);
+      if (d < bd) { bd = d; best = wl; }
+    }
+    if (!best) break;
+    const gi = best.gInv, nx = gi[0] * qx + gi[1] * qy + gi[2] * qz, ny = gi[3] * qx + gi[4] * qy + gi[5] * qz, nz = gi[6] * qx + gi[7] * qy + gi[8] * qz;
+    qx = nx; qy = ny; qz = kind === 'H' ? Math.hypot(1, nx, ny) : nz;
+    side ^= best.r;
+  }
+  return side;
+}
 
 /**
  * Which copy of the surface's own piece the point x lies in: { g, f, vi } with x in g · (the piece), f the inverse

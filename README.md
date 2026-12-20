@@ -53,6 +53,7 @@ orbiflow/
 │   ├── clocks-sweep.mjs      # The Clocks in a browser: at rest, dragged fast and slowly, let go, under Play
 │   ├── steady.mjs            # The same for the Voronoi's rims, on one address
 │   ├── tc-period.mjs         # Time + Color in a browser: has the Jets' film the law of its assignment? (by hand)
+│   ├── jets-turn.mjs         # The same under a time reversal: do the copies that run backwards show the film? (by hand)
 │   ├── pen-width.mjs         # The pencil's width on the screen, surface by surface
 │   ├── notes-telemetry.mjs   # His spoken notes for the page, each with the telemetry episodes around it
 │   ├── telemetry-hosts.mjs   # After a publish: does the live page report as Orbiflow from both hosts?

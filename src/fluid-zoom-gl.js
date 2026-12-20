@@ -177,7 +177,12 @@ ${buildZoomVelBoxGLSL('vec2', 'v', 'textureLod(uParent, zWrapDomainUv(rawUv + ve
 }`;
 
 const E_DYE_EXTRA_UNIFORMS = `uniform vec2 uOrigin;\nuniform float uSpan;\nuniform vec4 uInv;\nuniform float uParentRes;\nuniform int uDomainType;\nuniform vec2 uRosette;\n`;
-const E_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\n`;
+const E_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\nuniform sampler2D uTurnMask;\nuniform float uTurnGain;\n`;
+// ("Time + Color" with a time reversal, fluid-turn-gl.js: in the copies that run backwards the piece's ink is a film of
+// the others, laid into it at every step. A window carries its own ink along the flow, which there would be no film:
+// in those copies its ink is the piece's. uTurnMask: the mark of those copies, a picture of the piece; uTurnGain: how
+// much of the film is shown, nothing where there is none.)
+const E_TURN_TAKE = '    if (uTurnGain > 0.0) cur = mix(cur, parentCol, smoothstep(0.5, 0.9, textureLod(uTurnMask, zWrapDomainUv(rawUv, uDomainType), 0.0).r) * uTurnGain);\n';
 
 const {
   curl: ZOOM_CURL_FS, vorticity: ZOOM_VORTICITY_CASCADE_FS, div: ZOOM_DIV_FS, pressure: ZOOM_PRESSURE_FS,
@@ -197,7 +202,7 @@ const {
     smoothTex,
     blurRadius: 'max(10.0 * uTexelSize, vec2(clamp(1.45 / max(1.0, max(64.0, uParentRes) * uSpan * max(1e-4, min(length(uInv.xy), length(uInv.zw)))), 0.006, 0.085)))',
     edgeWidth: '0.07', edgeMix: '0.55',
-    postMask: '    if (uDomainType == 1) cur *= zFriezeMask(rawUv.y);\n    else if (uDomainType == 2 && uRosette.x > 0.0) cur *= zRosetteInk(rawUv, uRosette);',
+    postMask: E_TURN_TAKE + '    if (uDomainType == 1) cur *= zFriezeMask(rawUv.y);\n    else if (uDomainType == 2 && uRosette.x > 0.0) cur *= zRosetteInk(rawUv, uRosette);',
   }),
 });
 
@@ -682,9 +687,16 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     step({
       dt = 1 / 60, simTime = 0, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0,
       viscosity = undefined, parentVelTex, parentDyeTex, parentDyeRes = 1024,
-      dyeAdvect = 'maccormack', pressureIters = undefined,
+      dyeAdvect = 'maccormack', pressureIters = undefined, turn = null,
     }) {
       if (!rt.isReady() || !st.active || !st.valid || !(span > 0) || suppressedByMotion) return false;
+      // (the film run backwards, where it is shown: the mark of its copies, on a unit of its own)
+      const filmOn = !!(turn && turn.tex && turn.gain > 0);
+      const bindTurn = (u, unit) => {
+        if (u.uTurnGain == null) return;
+        gl.uniform1f(u.uTurnGain, filmOn ? turn.gain : 0);
+        if (filmOn && u.uTurnMask != null) gl.uniform1i(u.uTurnMask, rt.bindTex(turn.tex, unit));
+      };
       const ps = prepareZoomStep(st, {
         dt, clampDt: false, velFade, dyeFade, curlStrength, viscosity,
         simRes: SIM_RES, blendTau: BLEND_TAU, detailTau: DETAIL_TAU, targetThreshold: 0.001,
@@ -719,13 +731,14 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
         bindDyeAdvectExtra: (u, anchored) => {
           gl.uniform1i(u.uParentDye, parentDyeTex.attach(2));
           bindDyeDomainUniforms(u, parentDyeRes);
-          if (anchored) setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
+          if (anchored) { setUniform1fIf(gl, u.uParentCrisp, parentCrisp); bindTurn(u, 3); }
         },
         bindDyeMacCormackExtra: (u) => {
           gl.uniform1i(u.uParentDye, parentDyeTex.attach(3));
           rt.setUniform2i(u.uSize, DYE_RES, DYE_RES);
           bindDyeDomainUniforms(u, parentDyeRes);
           setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
+          bindTurn(u, 4);
         },
       });
       return true;

@@ -772,6 +772,46 @@ Done when he has looked at his view on the laptop and an iPad and said the sides
 a second or with uneven frames draws a ribbon without shards, the tracker and the collector name the new kind, and a
 zoom past the window is either given a window or ends there.
 
+### 37. The Jets' backward fluid: the surfaces that have none, and what the film left
+
+Under a time reversal the copies of the piece that turn time round show the film of the others, run backwards
+(`src/fluid-turn-gl.js`, `src/tc-turn.js`; `REQUESTS.md`, the entry of Sat 19 Dec 2026, 22:57, "The Jets' fluid runs
+backwards where time is turned round"). What that first build did not reach, from its own looks and measurements:
+
+- **The sphere, the friezes and the rosettes have none.** The sources alone follow the reversal there, and the
+  picture says so (`turnFor`). The film needs the mark's walk and the carrying map on the sphere's charts and on a
+  ring. A piece with more than 40 walls (`TURN_MAX_WALLS`) gets the same sentence.
+- **Under a zoom's window a copy that runs backwards is soft.** The film is as fine as the piece's own ink grid and
+  no finer than its memory allows (`turnInkRes`): 832 px across the piece at the laptop's size, 512 at the iPad's and
+  in the band, 256 to 512 at a phone's. A forward copy in the window has the window's ink, 2,560 px over what the
+  screen shows. The half plane and the band have a window from their opening view, so their large copies show it at
+  once: on ∗642 at the laptop's size the copies at the top that run backwards are out of focus beside their
+  neighbours. Not tried: a film of the window's own ink. It would keep the window's ink as the piece's is kept, and a
+  place of the window in a copy that runs backwards would read it at its partner's place in the window (the fold to
+  the piece, the table of the partner, and a map back from the piece to a place of the window, laid by a scatter pass
+  whenever the view moves), with the piece's film where the partner is out of the window. It costs memory (42
+  pictures of 1,024 px are 176 MB) and is lost at every pan, so a copy would come into focus a period after the hand
+  rests. Also not tried: a piece's grid kept finer while a film is on; fewer pictures a period, each finer; the
+  laptop's 120 MB on an iPad, whose film is held to 48 (no iPad was at hand to say what it bears).
+- **The solve under a window is slow.** Every step of the solve also works the window's fluid. At the laptop's size, in headless Chrome on the mini, it took 4.5 s in the disc, 8 to 9 s in the band and in Klein's chart, 15 s in the half plane (a window of 2,560 px) and 14 s on a torus's 3D tab. Not tried:
+  the window waiting through the steps of a frame that are not drawn, and carried once for the frame.
+- **Up a cusp**, past where the zoom's window stands aside for the cusp's own picture: not looked at.
+- **His devices.** Every number is headless Chrome on the mini or the M5 at his screens' sizes. The laptop's own
+  screen, the iPads, the phones and Safari were not tried; this Mac's WebKit made the film and was not measured.
+- **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
+  longer than a few minutes.
+- **The pencil under a finger and a pencil**, and a stroke drawn while a solve runs.
+- **No meter sees it.** No meter counts a seam where time alone turns round, and none reads how sharp a copy that
+  runs backwards is under a zoom. `orbiflow.jetsTurn()` is the page's account; the telemetry's episodes do not say
+  that a film was shown.
+  A frame of the solve that comes late is counted as a skip like any other, and the pace makes a few on purpose (a
+  late frame is its sign to take one step fewer), so an episode cannot tell a solve's skips from the picture's own.
+- **The 3D tab** was looked at on a torus alone: the film is drawn on it, with its seam.
+
+Done when he has looked at a reversal on the laptop and an iPad and said what he wants of it, the half plane's large
+copies are as sharp backwards as forwards or he has said they need not be, and the sphere and the friezes either have
+their film or keep their sentence at his word.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

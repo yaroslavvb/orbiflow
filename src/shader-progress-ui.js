@@ -1,5 +1,11 @@
-// shader-progress-ui.js — Non-blocking progress bar overlay for async WebGL2 shader compilation.
+// shader-progress-ui.js — Non-blocking progress bar overlay for async WebGL2 shader compilation, and for whatever
+// else of the page takes long enough to be told of (the solve of a time reversal: fluid-loop.js, turnSolveProgress).
 // Uses macrotask timers only (never requestAnimationFrame) so it never competes with the frame pacer.
+//
+// A source of progress is { subscribe(fn, { immediate }), getState() }, and a state { active, label, total, done,
+// elapsedMs } with, where the source is not the shaders' compiler: doneLabel (what the bar says when it is done),
+// counts: false (a part of a hundred alone, where `done` of `total` are no things a reader counts), aria (the
+// bar's name for a screen reader) and dropped (the work was given up and not done: the bar goes without a word).
 
 const formatElapsed = (ms) => {
   if (!(ms >= 1500)) return '';
@@ -7,8 +13,8 @@ const formatElapsed = (ms) => {
   return ` · ${sec}s`;
 };
 
-const formatLabel = (raw, active) => {
-  if (!active) return 'Shaders ready';
+const formatLabel = (raw, active, done) => {
+  if (!active) return done || 'Shaders ready';
   const base = String(raw || 'Compiling shaders').replace(/[\s.…]+$/, '');
   return `${base}…`;
 };
@@ -37,6 +43,7 @@ export function createShaderProgressUI(rootEl, compiler, {
   let fadeTimer = 0;
   let tickTimer = 0;
   let lastSnap = compiler.getState();
+  let ariaName = 'Shader compilation progress';
 
   function clearTimer(id) {
     if (id) clearSchedule(id);
@@ -62,13 +69,15 @@ export function createShaderProgressUI(rootEl, compiler, {
       : 1;
 
     if (rootEl.dataset) rootEl.dataset.active = snap.active ? '1' : '0';
-    if (labelEl) labelEl.textContent = formatLabel(snap.label, snap.active);
+    if (labelEl) labelEl.textContent = formatLabel(snap.label, snap.active, snap.doneLabel);
     if (metaEl) {
-      const countText = total > 0 ? `${done} / ${total} · ${pct}%` : `${pct}%`;
+      const countText = total > 0 && snap.counts !== false ? `${done} / ${total} · ${pct}%` : `${pct}%`;
       metaEl.textContent = snap.active ? `${countText}${formatElapsed(snap.elapsedMs)}` : countText;
     }
     if (barEl && typeof barEl.setAttribute === 'function') {
       barEl.setAttribute('aria-valuenow', String(pct));
+      const name = snap.aria || 'Shader compilation progress';
+      if (name !== ariaName) { ariaName = name; barEl.setAttribute('aria-label', name); }
     }
     if (fillEl && fillEl.style) {
       fillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
@@ -139,6 +148,8 @@ export function createShaderProgressUI(rootEl, compiler, {
     showTimer = clearTimer(showTimer);
     tickTimer = clearTimer(tickTimer);
     if (!visible) return;
+    // (work that was given up is not said to be done)
+    if (snap.dropped) { hideImmediately(); return; }
 
     render(snap);
     hideTimer = clearTimer(hideTimer);
@@ -169,5 +180,40 @@ export function createShaderProgressUI(rootEl, compiler, {
       unsub();
       hideImmediately();
     },
+  };
+}
+
+/**
+ * Several sources of progress as one, for one bar: the first of them that is busy is the one the bar shows, and when
+ * none is, the one that was busy last (it says what was done). `add(source)` takes another, later.
+ */
+export function firstBusy(...sources) {
+  const list = [], subs = new Set(), offs = [];
+  let lastBusy = null;
+  const getState = () => {
+    for (const s of list) {
+      const st = s.getState();
+      if (st && st.active) { lastBusy = s; return st; }
+    }
+    const st = (lastBusy || list[0])?.getState();
+    return st ? { ...st, active: false } : { active: false, label: '', total: 0, done: 0, elapsedMs: 0 };
+  };
+  const tell = () => { const snap = getState(); for (const fn of subs) fn(snap); };
+  const add = (source) => {
+    if (!source || typeof source.subscribe !== 'function' || typeof source.getState !== 'function') return;
+    list.push(source);
+    offs.push(source.subscribe(tell, { immediate: false }));
+    if (subs.size) tell();
+  };
+  for (const s of sources) add(s);
+  return {
+    add, getState,
+    subscribe(fn, { immediate = false } = {}) {
+      if (typeof fn !== 'function') return () => {};
+      subs.add(fn);
+      if (immediate) fn(getState());
+      return () => subs.delete(fn);
+    },
+    dispose() { for (const off of offs) { try { off(); } catch { /* its own */ } } offs.length = 0; subs.clear(); },
   };
 }

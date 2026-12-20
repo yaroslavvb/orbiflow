@@ -9,7 +9,7 @@ import { Seen, acquireSeen, releaseSeen, foldPoint } from './fluid-domain-splats
 import { norm3 } from './gl-math.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { SYM_INKS, inkBasis } from './color-sym.js';
-import { tcPlan, tcApplies, tcLocate, tcHoldMoved } from './tc-kernel.js';
+import { tcPlan, tcApplies, tcLocate, tcHoldMoved, tcTurnMoved } from './tc-kernel.js';
 import { valKey } from './tc-group.js';
 import { TIP_INK, FLARE_FADE, rowAt, besideCuff } from './fluid-veil.js';
 import { tcGet, tcText, tcIsPlain, tcSetInfo, tcInfo, tcLive, tcUid } from './tc-store.js';
@@ -914,6 +914,7 @@ function openDomainH(base, tc, copies) {
   lastOpen = best.out ? { sig: tc.sig, uid: tc.uid, S: best.S, flare: best.out.flare } : null;
   if (!best.out) return copies + best.why;
   if (best.S && tc.hold) tc.hold = tcHoldMoved(tc.hold, best.S, best.out.midInv);
+  if (best.S && tc.turn) tc.turn = tcTurnMoved(tc.turn, best.S, best.out.midInv);
   return best.out;
 }
 

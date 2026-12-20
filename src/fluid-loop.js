@@ -14,7 +14,9 @@ import { createFluidGL, SPARK_EMITTERS, SPECK_N } from './fluid-gl.js';
 import { createStrokeRound, strokePeriod, BRUSH_SLOTS } from './stroke-round.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
-import { buildJets, carryJets, easeJets, jetPackets, jetRadius, setJetLook, tcRecolour, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
+import { buildJets, carryJets, easeJets, jetPackets, jetRadius, setJetLook, tcRecolour, tcInk, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
+import { turnFor, turnHues, turnSolveSteps, createTurnPace, TURN_SOLVE } from './tc-turn.js';
+import { tcTurnSide } from './tc-kernel.js';
 import { jetWellPresets } from './jet-wells.js';
 import { tcInfo, tcUid } from './tc-store.js';
 import { sigToken } from './model.js';
@@ -245,8 +247,10 @@ export function createFluidLoop(deps) {
     // (a symmetry that turns time round is no law of a flow, which loses its motion to friction whichever way its
     //  film is run: the sources keep it, each copy running its round backwards, and the flow is held to the
     //  symmetries that keep time's direction. Said on the picture, as every constraint the flow cannot keep is;
-    //  and where the sources themselves are not all placed, that is said, for then they do not keep it either.)
-    if (tc.turns) return partial || 'Only the sources follow the time reversal. A fluid cannot run backwards.';
+    //  and where the sources themselves are not all placed, that is said, for then they do not keep it either.
+    //  Where the engine can, the copies whose value turns time round show the fluid of the others as a film run
+    //  backwards, and nothing need be said: fluid-turn-gl.js. A sphere, a frieze and a rosette have the sources alone.)
+    if (tc.turns) return partial || (turnFor(fluidDomain) ? '' : 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.');
     if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
       return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
     return partial;
@@ -256,9 +260,13 @@ export function createFluidLoop(deps) {
     return scheduleProblem || feedbackProblem || wellPlan?.problem(jetSet.wells) || '';
   }
   function checkFeedback() {
-    if (!fluidDomain?.tc?.hold || !jetSet || jetSet.waves || jetClock < nextFeedbackCheck) return;
+    const tc = fluidDomain?.tc;
+    if (!tc || (!tc.hold && !turnWanted()) || !jetSet || jetSet.waves || jetClock < nextFeedbackCheck) return;
     nextFeedbackCheck = jetClock + 0.5;
-    const message = fluidGL.holdStats?.()?.problem || '';
+    // (a card that cannot keep the film: said once it is known, and the sources go on following the reversal alone)
+    const turned = turnWanted() ? fluidGL.turnStats() : null;
+    const message = (turned && turned.stuck ? 'Only the sources follow the time reversal. ' + turned.problem : '')
+      || (tc.hold ? fluidGL.holdStats?.()?.problem : '') || '';
     if (message !== feedbackProblem) {
       feedbackProblem = message;
       deps.onLoopStatus?.();
@@ -266,6 +274,72 @@ export function createFluidLoop(deps) {
   }
   let jetClock = 0;
   let needsSeed = false, seedRemaining = 0, brushPending = false;
+  // "Time + Color" with a time reversal, the Jets: the copies of the piece whose value turns time round show the
+  // fluid of the others as a film run backwards (fluid-turn-gl.js), and the two are found together by the solve
+  // (tc-turn.js, TURN_SOLVE): the fluid run on at several steps to a frame, with a bar that says how far it has come.
+  //   turnGain    how much of the film is shown: nothing till the engine holds a period of it, then all of it
+  //   turnBack    for each jet, whether its copy is one that is shown as a film: its nozzle then lays nothing
+  //   solveLeft   the steps the solve has still to take, of solveTotal; solveArmedAt: when a piece that wants a
+  //               solve came (the solve begins once it has stood a while: not under a slider), or -1
+  let turnGain = 0, turnClockWas = 0, turnBack = null;
+  let solveLeft = 0, solveTotal = 0, solveArmedAt = -1, solveFrameAt = 0, solveBeganAt = 0, solveToldAt = 0, solvePace = null, solveSaid = -1, solveDueMs = 1000 / 60;
+  let solveDropped = false;                           // (the last solve was given up for a new piece, not run to its end)
+  const solveSubs = new Set();
+  const turnWanted = () => deps.getPrintKind() === 'jets' && !isWaves() && !!turnFor(fluidDomain);
+  const solveState = () => ({
+    active: solveLeft > 0, label: 'Solving the time reversal', doneLabel: 'Time reversal solved', counts: false,
+    aria: 'Progress of the time reversal solve', total: solveTotal, done: Math.max(0, solveTotal - solveLeft), dropped: solveDropped && solveLeft <= 0,
+    elapsedMs: solveLeft > 0 ? Math.max(0, readRealNow() - solveBeganAt) : 0,
+  });
+  /** The bar hears of the solve where it begins and ends, and at every twentieth of it. */
+  function solveSay(force = false) {
+    const part = solveLeft > 0 && solveTotal > 0 ? Math.floor((20 * (solveTotal - solveLeft)) / solveTotal) : -1;
+    if (!force && part === solveSaid) return;
+    solveSaid = part;
+    if (!solveSubs.size) return;
+    const snap = solveState();
+    for (const fn of solveSubs) { try { fn(snap); } catch { /* a listener's own */ } }
+  }
+  /** What the progress bar listens to (shader-progress-ui.js): { subscribe(fn, { immediate }), getState() }. */
+  const turnSolveProgress = {
+    getState: solveState,
+    subscribe(fn, { immediate = false } = {}) {
+      if (typeof fn !== 'function') return () => {};
+      solveSubs.add(fn);
+      if (immediate) fn(solveState());
+      return () => solveSubs.delete(fn);
+    },
+  };
+  function solveBegin(steps) {
+    solveLeft = solveTotal = Math.max(1, steps | 0);
+    solveDropped = false;
+    solveArmedAt = -1; solveFrameAt = 0; solveBeganAt = solveToldAt = readRealNow();
+    // (a device under a finger takes fewer steps a frame: the film's own word for it, by which it is sized too)
+    solvePace = createTurnPace(!!fluidGL.turnStats().touch);
+    // (the page is told, now, twice a second while the solve runs and at its end: its frames are no measure of the
+    // device, and a picture that runs on several steps a frame is no fault of the picture's)
+    deps.onTurnSolve?.();
+    solveSay(true);
+  }
+  function solveEnd() {
+    if (solveLeft <= 0 && solveArmedAt < 0) return;
+    const was = solveLeft > 0;
+    solveLeft = 0; solveArmedAt = -1;
+    if (was) { solveDropped = true; solveSay(true); }
+  }
+  /** Before each step of the fluid: the film's clock, and how much of the film is shown. */
+  function turnDrive() {
+    if (typeof fluidGL.setTurn !== 'function') return;
+    if (!turnWanted()) {
+      if (turnGain !== 0 || turnClockWas !== -1) { turnGain = 0; turnClockWas = -1; fluidGL.setTurn({ on: false, gain: 0 }); }
+      return;
+    }
+    const st = fluidGL.turnStats();
+    const gone = turnClockWas < 0 ? 0 : Math.max(0, Math.min(0.1, jetClock - turnClockWas));
+    turnClockWas = jetClock;
+    turnGain = st.ready ? Math.min(1, turnGain + gone / TURN_SOLVE.ramp) : 0;
+    fluidGL.setTurn({ on: true, clock: jetClock, gain: turnGain, flip: 0 });
+  }
   const paintShines = new Map();
   let shineListDirty = false;
   const discSize = () => {
@@ -309,6 +383,13 @@ export function createFluidLoop(deps) {
     wellPlan = set && !set.waves ? jetWellPresets(set, fluidDomain, sigToken(m)) : null;
     if (wellPlan && requestedWells !== null) set = { ...set, wells: applyWellCount(requestedWells) };
     jetSet = set && carrySet(jetSet, set);
+    turnBack = null;
+    const turn = jetSet && !jetSet.waves ? turnFor(fluidDomain) : null;
+    if (turn) {
+      const vals = fluidDomain.tc.vals;
+      turnBack = jetSet.jets.map((j) => (vals[j.tcv] && vals[j.tcv].r ? 1 : 0));
+      if (turn.p && turn.hues === undefined) turn.hues = turnHues(fluidDomain.tc.n, turn.p, tcInk);
+    }
     statusUid = tcUid();
     scheduleProblem = scheduleStatus(m, jetSet);
     feedbackProblem = '';
@@ -670,6 +751,9 @@ export function createFluidLoop(deps) {
       });
       if (!preserve) { needsSeed = true; seedRemaining = 0; }
     }
+    // (the film is of the piece that went: the solve, where one ran, is over, and the new piece's begins when it has stood)
+    solveEnd();
+    if (turnWanted()) solveArmedAt = readRealNow();
     fluidNeedsRender = true;
   }
 
@@ -1045,7 +1129,11 @@ export function createFluidLoop(deps) {
       JET_TUNE.sparkDay = onLight ? 1 : 0;             // (and so would a white spark: there it is its jet's colour, deep)
       sparkOffIn.hasTier = !!deps.getTier; sparkOffIn.tier = deps.getTier ? deps.getTier() : undefined;
       JET_TUNE.sparkOff = sparkOff(devLoop, sparkOffIn);
-      for (const pk of jetPackets(jetSet, jetClock, dt, styledJets() ? styleOverrides.speed : undefined)) fluidGL.queueSplat(pk);
+      const packets = jetPackets(jetSet, jetClock, dt, styledJets() ? styleOverrides.speed : undefined);
+      // (a copy that is shown as a film has its ink and its flow from the film, which has its partner's nozzle in it,
+      // run backwards: its own lays nothing. The first packets are the jets', in their order: jets.js)
+      const mute = turnGain > 0 && turnBack ? turnBack : null;
+      for (let i = 0; i < packets.length; i++) if (!(mute && mute[i])) fluidGL.queueSplat(packets[i]);
     } finally {
       perf.endSpan(spanJetsFeed, NOOP_GPU);
     }
@@ -1292,38 +1380,72 @@ export function createFluidLoop(deps) {
     // nor a redraw starts the jets' clock or the echo cycle.
     const paused = isPrintPaused();
     if (!paused && seedRemaining > 0) seedRemaining = 0;
-    if (paused && !needsSeed && seedRemaining <= 0 && !brushPending) return;
+    if (paused && !needsSeed && seedRemaining <= 0 && solveLeft <= 0 && !brushPending) return;
     if (paused && needsSeed && isJetsOn()) {
-      seedRemaining = SEED_STEPS;
+      // (a piece half of whose copies show the fluid backwards: its stopped picture is the solve's, tc-turn.js)
+      const solving = turnWanted();
+      const steps = solving ? turnSolveSteps(fluidDomain.tc.turn.period) : SEED_STEPS;
+      if (solving) { solveBegin(steps); seedRemaining = 0; } else seedRemaining = steps;
       // (a picture made anew while the print is stopped is the one of the moment it stopped at)
-      jetClock = Math.max(0, jetClock - SEED_STEPS / SEED_RATE);
+      jetClock = Math.max(0, jetClock - steps / SEED_RATE);
       needsSeed = false;
     }
-    if (paused && seedRemaining > 0 && isJetsOn()) {
+    const solving = solveLeft > 0 && isJetsOn();
+    // (the steps a frame of the solve takes: as many as its frames have borne, tc-turn.js; a shot waits for all of them)
+    let solveSteps = 0;
+    if (solving) {
+      const now = readRealNow();
+      solveSteps = solvePace.next(solveFrameAt > 0 ? now - solveFrameAt : NaN, solveDueMs);
+      solveFrameAt = now;
+      if (now - solveToldAt > 500) { solveToldAt = now; deps.onTurnSolve?.(); }
+    }
+    if (paused && (seedRemaining > 0 || solving) && isJetsOn()) {
       const syncSeed = !!(stepOpts && stepOpts.syncSeed);
       const seedDt = 1 / SEED_RATE;
       const t0 = syncSeed ? 0 : readRealNow();
       seedStepOpts.tier = stepOpts && Number.isFinite(stepOpts.tier) ? stepOpts.tier : 0;
       seedStepOpts.dyeOnly = !!(stepOpts && stepOpts.dyeOnly);
       let ran = 0;
-      while (seedRemaining > 0) {
+      while (solving ? solveLeft > 0 : seedRemaining > 0) {
         feedJets(seedDt);
         fluidGL.setHoldClock(jetClock);
+        turnDrive();
         if (!fluidGL.step(seedDt, seedStepOpts)) renderedClock = null;
         checkFeedback();
-        seedRemaining--;
+        if (solving) solveLeft--; else seedRemaining--;
         ran++;
-        if (!syncSeed && (ran >= SEED_MAX_STEPS_PER_FRAME || (readRealNow() - t0) >= SEED_BUDGET_MS)) break;
+        if (!syncSeed && (solving ? ran >= solveSteps : (ran >= SEED_MAX_STEPS_PER_FRAME || (readRealNow() - t0) >= SEED_BUDGET_MS))) break;
       }
-      if (seedRemaining === 0) brushPending = false;
+      if (solving) { solveSay(solveLeft <= 0); if (solveLeft <= 0) deps.onTurnSolve?.(); }
+      if (seedRemaining === 0 && solveLeft <= 0) brushPending = false;
       return;
     }
     if (!paused || needsSeed) feedJets(dt);
     else if (isClocksOverlay() && fluidDomain && fluidDomain.tc) feedBrushEchoes(0);
     fluidGL.setHoldClock(jetClock);                  // ("Time + Color": the period is counted on the jets' clock)
+    turnDrive();
     if (!fluidGL.step(dt, stepOpts)) renderedClock = null;
     checkFeedback();
     needsSeed = brushPending = false;
+    // (the solve while the print runs: this frame's own step, and the rest of the frame's share after it. What the
+    // frame then shows is several steps on from the last, which is no reading of the fluid's pace.)
+    if (solving && !paused) {
+      seedStepOpts.tier = stepOpts && Number.isFinite(stepOpts.tier) ? stepOpts.tier : 0;
+      seedStepOpts.dyeOnly = !!(stepOpts && stepOpts.dyeOnly);
+      solveLeft--;
+      for (let ran = 1; ran < solveSteps && solveLeft > 0; ran++) {
+        feedJets(1 / SEED_RATE);
+        fluidGL.setHoldClock(jetClock);
+        turnDrive();
+        fluidGL.step(1 / SEED_RATE, seedStepOpts);
+        checkFeedback();
+        solveLeft--;
+      }
+      renderedClock = null;
+      solveSay(solveLeft <= 0);
+      // (told once more at its end: the film then comes into the copies that run backwards over a little while)
+      if (solveLeft <= 0) deps.onTurnSolve?.();
+    }
   }
 
   /** What the Ripples' renderer is handed for one frame of the picture as it stands (W, H: the picture's size). */
@@ -1410,6 +1532,12 @@ export function createFluidLoop(deps) {
     const swipeFast = !zooming && !playing && !painting && !!(frameMotion && (frameMotion.movingTouch || frameMotion.swiping));
 
     const sliderActive = !!(deferredDomainPending || stagedRebuild || (stepFrame - lastDomainKeyChangeFrame) <= 8);
+    // (the time the pacer gives a picture, by which a frame of the solve is on time or late: motion-60hz.js)
+    solveDueMs = pace && pace.hz > 0 ? (1000 * (pace.div > 0 ? pace.div : 1)) / pace.hz : 1000 / 60;
+    // (the solve of a time reversal begins once its piece has stood a while: not at every step of a slider. A print
+    // that is stopped keeps its picture, and solves when it is made anew or runs again.)
+    if (solveArmedAt >= 0 && solveLeft <= 0 && !sliderActive && !isPrintPaused() && turnWanted()
+      && readRealNow() - solveArmedAt >= TURN_SOLVE.standMs) solveBegin(turnSolveSteps(fluidDomain.tc.turn.period));
     // Reset before the outer cadence gate. A held draw is a measured
     // zero. A paused seed, a shot or a failed step is not a reading.
     stepClock.ms = stepClock.steps = stepClock.childMs = stepClock.childSteps = 0;
@@ -1441,12 +1569,12 @@ export function createFluidLoop(deps) {
 
     syncPaintShine(readRealNow());
     const frame = buildRenderOpts(r2.width, r2.height, dpr2, pic, curZoom, m, disc, {
-      zooming, movingTouch, playing, painting, motionAlpha, tier: tierNow, dyeOnly: false, overlay: clocksOver, seeding: seedRemaining > 0, ...(shut || {}),
+      zooming, movingTouch, playing, painting, motionAlpha, tier: tierNow, dyeOnly: false, overlay: clocksOver, seeding: seedRemaining > 0 || solveLeft > 0, ...(shut || {}),
     });
     const rendered = fluidGL.render(torusRaster(frame, deps.getTorusCell?.()));
     lastRenderedShut = !!shut && rendered !== false && (fluidGL.wasShut?.() ?? !!fluidGL.stats?.().shut);
     pickStep(true, r2.width, r2.height);
-    fluidNeedsRender = (rendered === false) || seedRemaining > 0;
+    fluidNeedsRender = (rendered === false) || seedRemaining > 0 || solveLeft > 0;
     stepFrame++;
     return true;
   }
@@ -1464,7 +1592,7 @@ export function createFluidLoop(deps) {
       return;
     }
     flushPaintMoves();
-    if ((fluidNeedsRender || needsSeed || seedRemaining > 0) && fluidDomain) {
+    if ((fluidNeedsRender || needsSeed || seedRemaining > 0 || solveLeft > 0) && fluidDomain) {
       const m = deps.getModel();
       const disc = deps.getDisc ? deps.getDisc() : null;
       runFluidStep(1 / 60, { dyeOnly: false, syncSeed: true });
@@ -1503,6 +1631,11 @@ export function createFluidLoop(deps) {
     wavesHeld = false;
     needsSeed = brushPending = false;
     seedRemaining = 0;
+    solveEnd();
+    turnBack = null;
+    // (the film's pictures are let go with the piece they were of)
+    turnGain = 0; turnClockWas = -1;
+    if (typeof fluidGL.setTurn === 'function') fluidGL.setTurn({ on: false, gain: 0 });
     if (resetStepClock) {
       jetClock = 0;
       strokeRound.clear();
@@ -1960,11 +2093,51 @@ export function createFluidLoop(deps) {
     for (; k < n && isJetsOn() && engineLive(); k++) {
       feedJets(dt);
       fluidGL.setHoldClock(jetClock);
-      if (!isWaves()) fluidGL.step(dt);
+      if (!isWaves()) { turnDrive(); fluidGL.step(dt); }
     }
     fluidNeedsRender = true;
     reqFrame('jets-step');
     return k;
+  }
+
+  /**
+   * "Time + Color" with a time reversal, for the checks: what the film run backwards is doing (fluid-turn-gl.js, stats),
+   * how much of it the loop shows, how many of the jets stand in copies that are shown as a film (their nozzles lay
+   * nothing), and the solve: { left, total, steps (a frame), armed }. With { solve: true } the solve is run to its end
+   * now, as a shot does it; with { band } the band at the walls is another; with { at: [[x, y]…] }, points of the
+   * picture in css pixels, `sides` says of each whether the copy it lies in runs backwards (1), forwards (0), or
+   * that it is no point of the picture (-1).
+   */
+  function turnSideAt(x, y) {
+    const m = deps.getModel(), d = fluidDomain, t = turnFor(d), disc = deps.getDisc ? deps.getDisc() : null, pt = disc ? disc.toPoint(x, y) : null;
+    if (!t || !m || !pt || !pt.p) return -1;
+    const pic = picToDomMatrix(m, d);
+    const q = d.kind === 'H' ? foldPoint(d, apply(pic.M, pt.p)).q : apply(pic.Vi, [pt.p[0], pt.p[1], 1]);
+    return q && q.every(Number.isFinite) ? tcTurnSide(t, q) : -1;
+  }
+  function jetsTurn(o = null) {
+    if (o && o.band) fluidGL.setTurn({ band: o.band });
+    if (o && o.solve && turnWanted() && engineLive()) {
+      ensureFluidDomain(true, null, { force: true });
+      if (solveLeft <= 0) solveBegin(turnSolveSteps(fluidDomain.tc.turn.period));
+      while (solveLeft > 0 && isJetsOn()) {
+        feedJets(1 / SEED_RATE);
+        fluidGL.setHoldClock(jetClock);
+        turnDrive();
+        fluidGL.step(1 / SEED_RATE, seedStepOpts);
+        solveLeft--;
+      }
+      solveEnd(); solveSay(true);
+      fluidNeedsRender = true;
+      reqFrame('jets-turn');
+    }
+    const st = typeof fluidGL.turnStats === 'function' ? fluidGL.turnStats() : null;
+    return {
+      ...(st || {}), wanted: turnWanted(), shown: turnGain, clock: jetClock,
+      back: turnBack ? turnBack.reduce((a, b) => a + b, 0) : 0, jets: jetSet && jetSet.jets ? jetSet.jets.length : 0,
+      solve: { left: solveLeft, total: solveTotal, steps: solvePace ? solvePace.n : 0, armed: solveArmedAt >= 0 },
+      ...(o && Array.isArray(o.at) ? { sides: o.at.map((q) => turnSideAt(q[0], q[1])) } : null),
+    };
   }
 
   /** Ripples simulation/evaluation state for tests and inspector overlays. */
@@ -2054,7 +2227,7 @@ export function createFluidLoop(deps) {
     gl: fluidGL, isFluidPrint, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !fluidDomain || wavesGL.isProgramReady(fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
-      ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || needsSeed || seedRemaining > 0 || brushPending ||
+      ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || needsSeed || seedRemaining > 0 || solveLeft > 0 || brushPending ||
        paintHue.size > 0 || heldPaint.size > 0 || pendingPaintMoves.size > 0 || deferredDomainPending || slackQueued || !!stagedRebuild),
     isJetsOn, isPainting, hasDomain: () => !!fluidDomain, getDomain: () => fluidDomain, getDomainKey: () => fluidDomainKey,
     hasActiveBrush: () => paintHue.size > 0 || heldPaint.size > 0 || pendingPaintMoves.size > 0,
@@ -2080,10 +2253,10 @@ export function createFluidLoop(deps) {
     getTcDye: () => glCall('getTcDye'),
     getGlContext: () => glCall('getGlContext'),
     consumeTransitions: () => glCall('consumeTransitions', []),
-    jetsState, jetsTune, jetsStep, fluidShutter: readShutLog, painted: paintedState,
+    jetsState, jetsTune, jetsStep, jetsTurn, turnSolveProgress, fluidShutter: readShutLog, painted: paintedState,
     getWaveTime: () => jetSet?.waves ? jetSet.t : null,
     apiSlice: () => ({
-      setFluidMode, fluid: engineStats, fluidBurst, jets: jetsState, jetsTune, jetsStep,
+      setFluidMode, fluid: engineStats, fluidBurst, jets: jetsState, jetsTune, jetsStep, jetsTurn,
       waves: wavesState, specks: specksState, fluidShutter: readShutLog, painted: paintedState,
     }),
   };

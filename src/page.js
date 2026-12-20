@@ -79,7 +79,7 @@ import { createGuestKinds } from './page-guest-kinds.js';
 import { installPageApi } from './page-api.js';
 import { createPageState } from './page-state.js';
 import { shaderCompile } from './shader-compile.js';
-import { createShaderProgressUI } from './shader-progress-ui.js';
+import { createShaderProgressUI, firstBusy } from './shader-progress-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const INITIAL_SEARCH = typeof location !== 'undefined' ? (location.search || '') : '';
@@ -372,7 +372,9 @@ let eyeAt = null, guestEye = null, guestFrame = null, guestFigure = null, guestO
 let inTick = false, lastPanAddrAt = -Infinity, lastWheelAt = -Infinity, lastInputAt = 0, lastGestureTouch = false;
 const activeTouchPtrs = new Set(), activeAllPtrs = new Set();
 
-createShaderProgressUI($('shader-progress'), shaderCompile);
+// (one bar for what takes long: the shaders' making, and the solve of a time reversal in the Jets, added below)
+const longWork = firstBusy(shaderCompile);
+createShaderProgressUI($('shader-progress'), longWork);
 
 const stage = createStage3($('c3'), $('labels3'), {
   asyncCompile: true,
@@ -409,6 +411,10 @@ fluid = createFluidLoop({
   onJetStyle: () => printMenuUI.syncJetStyle(),
   onJetWells: () => { printMenuUI.syncJetWellsUI(); printMenuUI.syncTimeColorKey(); },
   onLoopStatus: () => printMenuUI.syncTimeColorKey(),
+  // (the solve of a time reversal runs the fluid at several steps a frame for a few seconds: a frame of it that comes
+  // late is the solve's own, and no reason to draw the picture coarser from then on; and a picture that runs on that
+  // fast, under a bar that says so, is no pop of the picture's for the meter to count)
+  onTurnSolve: () => { governor.suppressMotionAdaptation(1500); pageFidelity.fidelity.suppress(1500); },
   getProgramme: () => (isWavesPrint(print.kind) ? 'waves' : 'jets'),
   isPrintPaused: () => playCtrl.isPrintPaused(),
   getChartKind: renderChart,
@@ -431,6 +437,7 @@ fluid = createFluidLoop({
   request,
   perf,
 });
+longWork.add(fluid.turnSolveProgress);
 knobsSnap = getKnobs();
 // ("Time + Color", tc-store.js: an assignment is looked at under the prints that take one alone: motifs.js, takesTc)
 tcSetLiveTest(() => takesTc(print.kind));

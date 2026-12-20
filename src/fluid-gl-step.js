@@ -849,6 +849,8 @@ function stepTwoDChild(ctx, child, dt, dyeAdvect, pressureIters, dyeOnly, trackL
     curlStrength: ctx.curlStrength, viscosity: ctx.viscosity,
     parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
     dyeAdvect, pressureIters, dyeOnly,
+    // ("Time + Color" with a time reversal: the copies that run backwards, where the window takes the piece's ink)
+    turn: typeof ctx.turnMark === 'function' ? ctx.turnMark() : null,
   });
   if (advanced && !dyeOnly) recordZoomStep(clock, dt);
   ctx.setVp(0, 0);
@@ -1134,6 +1136,9 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
       // assignment's law, and then given the piece's own symmetries again. fluid-hold-gl.js)
       const holdDt = (stepOpts && Number.isFinite(stepOpts.holdDt)) ? stepOpts.holdDt : effDt2D;
       if (!velOnlySubstep && typeof ctx.holdStep === 'function' && ctx.holdStep(holdDt)) { ctx.setPassState(); runSyncVel(ctx); }
+      // ("Time + Color" with a time reversal: the copies whose value turns time round take the flow of the film run
+      // backwards, so that the fluid of the others feels it across the walls. fluid-turn-gl.js)
+      if (!velOnlySubstep && typeof ctx.turnFlow === 'function' && ctx.turnFlow()) ctx.setPassState();
       let u = prep2D(ctx, ctx.curlP, SIM_RES);
       gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
       ctx.blit(ctx.curlFbo.fbo, SIM_RES, SIM_RES);
@@ -1239,6 +1244,10 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
     }
 
     if (!useFuse) runSyncDye(ctx);
+
+    // ("Time + Color" with a time reversal: the ink of the copies whose value turns time round is the film's, run
+    // backwards; and the fluid as it is now is kept for the film. fluid-turn-gl.js)
+    if (!velOnlySubstep && typeof ctx.turnInk === 'function') { ctx.turnInk(); ctx.setPassState(); }
 
     // The predictor and corrector together advance the dye once.
     if (stepOpts?.stepClock && dyeAdvectDt > 0) {

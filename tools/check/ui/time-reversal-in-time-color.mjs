@@ -237,28 +237,39 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
     `("${x0.problem}"; on the picture: "${x0.loop}"; ${x0.clocksIndex} kind)`);
   await shut(c7);
 
-  // ---- the Jets: each copy's nozzles run their round their own way, and the page says what the fluid cannot do
-  const { ctx: c8, page: J } = await open(desk, 'k=*642&print=jets&tc=t4.r1.0.r2', true, true);
-  await settled(J);
-  await until(J, () => window.orbiflow.tc().index === 8 && !!window.orbiflow.tc().info.loopProblem && window.orbiflow.jets().jets.length > 0);
-  const j0 = await J.evaluate(() => {
+  // ---- the Jets: each copy's nozzles run their round their own way. Where the fluid itself is run backwards (his
+  // ask of Sat 19 Dec 2026, 22:57, in a section of its own: "the Jets' fluid runs backwards") the page has nothing to warn
+  // of; on a surface where it is not yet, a sphere, the page says that only the sources follow the reversal.
+  const jetsSay = (pg) => pg.evaluate(() => {
     const t = window.orbiflow.tc(), s = window.orbiflow.jets(), w = document.getElementById('tc-warning'), key = document.getElementById('print-tc');
     const r = w.getBoundingClientRect();
-    return { text: t.text, index: t.index, loop: t.info.loopProblem, problem: t.info.problem, jets: s ? s.jets.length : 0, back: s ? s.jets.filter((x) => x.back).length : 0, parts: s ? [...new Set(s.jets.map((x) => Math.round(1000 * (x.part || 0)) / 1000))].sort((p, q) => p - q) : [],
-      warn: w.textContent, shown: !w.hidden && r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5, role: w.getAttribute('role'), keyName: key.getAttribute('aria-label') || '' };
+    return { text: t.text, index: t.index, loop: t.info.loopProblem || '', problem: t.info.problem, jets: s ? s.jets.length : 0, back: s ? s.jets.filter((x) => x.back).length : 0, parts: s ? [...new Set(s.jets.map((x) => Math.round(1000 * (x.part || 0)) / 1000))].sort((p, q) => p - q) : [],
+      warn: w.textContent, hidden: !!w.hidden, shown: !w.hidden && r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 && r.top >= 0 && r.bottom <= window.innerHeight + 0.5, role: w.getAttribute('role'), keyName: key.getAttribute('aria-label') || '' };
   });
-  const WARN = 'Only the sources follow the time reversal. A fluid cannot run backwards.';
+  const { ctx: c8, page: J } = await open(desk, 'k=*642&print=jets&tc=t4.r1.0.r2', true, true);
+  await settled(J);
+  await until(J, () => window.orbiflow.tc().index === 8 && window.orbiflow.jets().jets.length > 0);
+  const j0 = await jetsSay(J);
   ok(j0.text === 't4.r1.0.r2' && j0.index === 8 && j0.problem === '' && j0.jets > 0 && j0.jets % 8 === 0 && j0.back === j0.jets / 2 && j0.parts.join() === '0,0.25,0.5,0.75',
     'under the Jets the same address lays the nozzles in eight kinds of copy, a quarter of the period apart, and half of them run their round backwards',
     `(${j0.text}; ${j0.jets} jets, ${j0.back} backwards; parts ${j0.parts.join(', ')})`);
-  ok(j0.loop === WARN && j0.warn === WARN && j0.shown && j0.role === 'status' && j0.keyName.includes(WARN),
-    'and the page says on the picture what a fluid cannot do: only the sources follow the time reversal; the key\'s name carries the same sentence',
-    `("${j0.warn}", ${j0.shown ? 'in sight' : 'not in sight'}; the key: "${j0.keyName}")`);
+  ok(j0.loop === '' && j0.warn === '' && !j0.shown && !/Only the sources/.test(j0.keyName),
+    'and where the fluid itself is run backwards (∗642) the page warns of nothing: no sentence on the picture, and none in the key\'s name',
+    `(on the picture: "${j0.warn}"; the key: "${j0.keyName}")`);
   // the card under the Jets is the same card
   await cardOpen(J);
   const j1 = await card(J);
   ok(onSwitch(j1) === 'BFB' && j1.strip.length === 8 && (j1.strip.find((s) => s.on) || {}).val === '101', 'under the Jets the card has the same switches and the same row', `(${onSwitch(j1)}; ${j1.strip.length} ways)`);
   await shut(c8);
+  const { ctx: c8s, page: JS } = await open(desk, 'k=*532&print=jets&tc=t2.r0.r0.r0', true, true);
+  await settled(JS);
+  await until(JS, () => !!window.orbiflow.tc().info.loopProblem && window.orbiflow.jets().jets.length > 0);
+  const sph = await jetsSay(JS);
+  const WARN = 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.';
+  ok(sph.problem === '' && sph.index === 2 && sph.jets > 0 && sph.back === sph.jets / 2 && sph.loop === WARN && sph.warn === WARN && sph.shown && sph.role === 'status' && sph.keyName.includes(WARN),
+    'on a sphere (∗532, every mirror turning time round), where the fluid is not run backwards yet, half the nozzles run their round backwards and the page says on the picture that only the sources follow the time reversal; the key\'s name carries the same sentence',
+    `(${sph.text}: ${sph.index} kinds, ${sph.back} of ${sph.jets} jets backwards; "${sph.warn}", ${sph.shown ? 'in sight' : 'not in sight'}; the key: "${sph.keyName}")`);
+  await shut(c8s);
 
   // ---- his touch screens: the card fits each, with the row and the switches in it, and a finger works them
   for (const id of ['pixel-10', 'pixel-9', 'pixel-10-frame', 'ipad-chrome']) {

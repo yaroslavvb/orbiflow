@@ -302,5 +302,6 @@ export const FILES = [
   'pane/the-pants-layer-on-the-flat-surfaces-a-cut-parts-in-two.mjs',
   'ui/time-reversal-in-time-color.mjs',
   'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
+  'fluid/the-jets-fluid-runs-backwards-where-time-is-turned-round.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

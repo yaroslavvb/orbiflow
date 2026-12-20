@@ -324,6 +324,29 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   frame is read at 60, 30 and 25 frames a second before it ships (`window.__step.ms` sets the stepped clock's frame,
   `tools/lib/stepped-page.mjs`), and looked at once in an engine that draws slowly and unevenly: frames of uneven
   length are a third case, which a steady clock does not show.
+- **A check's assignment is one the group takes.** A check of what ends the Jets' film set `t4.1.0.2` on `∗442`: a
+  quarter of the period on a mirror, which no mirror can have. The page said "No solution found", and the check
+  failed for that and not for what it was written to try (Sun 20 Dec 2026). A check that sets an assignment reads
+  `orbiflow.tc().info.problem` before it reads anything else.
+- **The session's record keeps its times in UTC.** A message of his typed Sat 19 Dec, 22:57 Pacific, stands there as
+  the 20th, 06:57, and two section names and a comment were dated a day late before the record was read again. His
+  day is the Pacific one: turn a time from the record before it goes into an entry, a commit or a check's name.
+- **A test that main already fails can hide a failure of your own.** The unit suite failed the same 50 names on
+  the tree of the Jets' backward fluid and on clean main, and two of those were worse in that tree: two new files of
+  `src/` had no line in `tools/test-areas.json`, and one new line asked the device in a loop, two places more than
+  `test/by-case.test.js` allows (Sun 20 Dec 2026). Both tests fail on main for main's own reasons, so the names
+  agreed. Set what each failing test says beside what it says on clean main, with the paths, the line numbers and
+  the times taken out, before "the same failures" is written anywhere.
+- **Read back the address the page took before you read its picture.** A look at the reversed Jets under three
+  charts handed `#k=…` to a helper that puts the `#` on itself. The page read none of it and opened its opening
+  surface, which was the one asked for, with no assignment: "no film under Klein's chart, the band and the half
+  plane" was the helper's doing (Sun 20 Dec 2026). `location.hash` and `orbiflow.state.sig` say at once what the
+  page took.
+- **"At the laptop's size" is the size in `tools/lib/devices.mjs`.** The solve's time, the film's memory and a
+  step's cost were first read in a window of 1000 by 800, and written down as the laptop's. The fluid's grids go by
+  the picture's size: under the half plane the piece's ink is 512 cells in that window and 1,024 at the laptop's
+  1705 by 1082, and the film with it, 512 px or 832. A number or a still that speaks of one of his screens is taken
+  at that screen's size.
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion
@@ -753,6 +776,40 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   lies on a mirror (`allMirSeams`, `src/pattern.js`); round a cone point in a crown the seams between the cone point
   and its image do not. The Pants' thin lines for mirrors were first drawn along every seam of all four, and on
   `2∗33` three ran where no mirror is. A unit test that named a crown said so before any still was taken.
+- **A zoom's window is a second fluid, and there are two of them.** What the fluid's piece is made to show after its
+  step (a film in half of its copies, Sat 19 Dec 2026) a zoom's window does not show unless it is told: the flat
+  window and the hyperbolic one each carry a finer ink of their own and work it forwards everywhere. At the home view
+  the picture had the law to 3 parts of 255. Seven notches of zoom in, the copies that run backwards stood dim beside
+  the others, and no check said so, for none zoomed. Whatever is laid into the piece's ink or flow is laid into both
+  windows too (`src/fluid-zoom-gl.js`, `src/fluid-hyp-zoom-gl.js`), and it is looked at under a zoom, on a flat
+  surface and on a hyperbolic one, before its first still is believed.
+- **What runs when a program is ready runs at once where programs are made at once.** Chrome makes shaders in the
+  background, so a callback of a window's set-up ran after the lines below it. Node's stand-in for the card runs it
+  inside the call, and so does a browser without the background compile: two names declared further down were used
+  before they were made (Sun 20 Dec 2026). Thirty unit tests of the windows said so, and no browser run could. After
+  a change to a window's set-up, run the windows' unit files before the browser.
+- **The meters count what the page does on purpose, unless they are told.** A solve that runs the fluid on at
+  several steps a frame is a jump to the pop meter: one to three at each solve, on a page that had done nothing
+  wrong (Sun 20 Dec 2026). What the page does on purpose it says to the meter where it begins and where it ends
+  (`fidelity.suppress`, the governor's `suppressMotionAdaptation`), and a new thing of that kind is run with
+  `orbiflow.fidelity.get()` read before and after.
+- **A pace that falls when a frame is late must know what late is on that screen.** The solve took one step fewer
+  after a frame longer than 1.6 pictures' time. On a screen that gives 30 pictures a second every frame is that
+  long, whatever the page does: the pace fell to one step a frame, and the solve took 39 s where a screen of 60 took
+  3, half as fast as the fluid running by itself (Sun 20 Dec 2026; found by reading section 2's lesson on slow
+  screens and then running the tool at every second refresh). A frame is judged beside the shortest frame of the
+  same run (`createTurnPace`, `src/tc-turn.js`). Anything that adapts to late frames is run once on a slow screen.
+- **A measure across copies is coarser far from the middle.** The law of a symmetry is read by setting a copy against
+  the home piece. Where the copy stands near the rim, a blur of the same width covers four times as much of the
+  surface there as in the middle, and the number is the larger for it: three funnels gave 11 against 35 where the
+  other surfaces gave 2 to 6, and 7 against 44 read three times finer, which is what `∗642` gives read so. Before a
+  larger number is called a fault of the picture, read it finer (`tools/jets-turn.mjs --px=480`).
+- **What is laid into the piece's ink is looked at under every chart.** The half plane and the band have a zoom's
+  window from their opening view: the window carries the picture there, and the piece's own ink is only what feeds
+  it. The film of the reversed Jets is as fine as the piece's ink, so its copies stood out of focus beside the
+  window's in those two charts at once, where the disc and Klein's chart showed nothing of it until they were zoomed
+  (Sun 20 Dec 2026, found after the checks had passed). A thing that lives in the piece's grid is opened in the half
+  plane and in the band before it is called sharp.
 
 ## 6. Beside other sessions
 

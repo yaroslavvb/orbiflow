@@ -1,0 +1,135 @@
+import { tcParse, tcImages } from '../../../src/tc-store.js';
+import { tcRecolour } from '../../../src/jets.js';
+
+// ---- The law of a symmetry that turns time round, read off the Jets' own picture ("Time + Color" with a time
+// reversal; src/tc-turn.js has the law and what a fluid can keep of it, src/fluid-turn-gl.js the film that keeps it).
+//
+//     picture(g x, s)  =  σ(g) · picture(x, τ(g) − s)
+//
+// g: the first generator of the card that turns time round; τ(g): its part of the period; σ(g): the turn of the
+// colours it moves. The print is stopped, so the fluid goes only as far as this steps it: the same pictures on every
+// run, whatever else the machine does.
+
+/** How far an ink of each hue (whole degrees) is turned where the generator `gen` carries it; null where it moves no colour. */
+export function turnsOf(text, gen, k) {
+  const a = tcParse(text), im = a && a.n > 1 ? tcImages(a, k)[gen] : null;
+  if (!im || im.p.every((x, c) => x === c)) return null;
+  const pure = (h) => { const x = h / 60, f = x - Math.floor(x), q = 1 - f; return [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][Math.floor(x) % 6]; };
+  const hue = ([r, g, b]) => { const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); return 60 * (mx === r ? (g - b) / d : mx === g ? (b - r) / d + 2 : (r - g) / d + 4); };
+  return Array.from({ length: 360 }, (_, h) => hue(tcRecolour(a.n, pure(h), im.p)) - h);
+}
+
+/**
+ * The stopped Jets stepped through a period and a half, the picture read `PER` times a period, small and blurred
+ * (160 px across). For each reading of the last half period, the mean absolute difference of the colours (0..255)
+ * over the places the generator carries to a place the picture shows:
+ *
+ *   turned   the picture at g x now against the picture at x at the time τ − s: the law. Where the generator moves
+ *            the colours, the picture at x has every ink turned as far as its colour is moved on, and `plain` is the
+ *            same without the inks' turn
+ *   onward   against the picture at x at the time s − τ: what a symmetry that keeps time's way would ask
+ *   still    against the picture at x now
+ *   half     the picture against itself half a period before: how much there is to see
+ *
+ * Gives { gen, name, tau, turned, plain, onward, still, half, lit, readings } or { why }.
+ */
+export async function turnLaw(page, { reach = 1.6, PER = 24 } = {}) {
+  await page.evaluate(() => window.orbiflow.tcCard('time'));
+  await page.waitForSelector('#tc-pop .tc-gen');
+  const card = await page.evaluate(() => { const t = window.orbiflow.tc(); return { gens: t.card.gens, m: t.card.m, text: t.text, period: t.period }; });
+  const gi = card.gens.findIndex((g) => g.back);
+  if (gi < 0) { await page.evaluate(() => window.orbiflow.tcCard(false)); return { why: 'no generator of the card turns time round' }; }
+  await page.hover(`.tc-gen[data-gen="${gi}"] .tc-name`);
+  // (where the generator carries the places of the picture: the page's own map, once the pointer is on its row)
+  let grid = null;
+  for (let i = 0; i < 40 && !grid; i++) {
+    await page.waitForTimeout(100);
+    grid = await page.evaluate(({ reach }) => {
+      const box = document.getElementById('stage2').getBoundingClientRect(), W = 160, H = Math.round(160 * box.height / box.width);
+      const sx = W / box.width, sy = H / box.height, pts = [];
+      for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2) pts.push([(x + 0.5) / sx, (y + 0.5) / sy]);
+      const to = window.orbiflow.tcCarry(pts, reach);
+      return to ? to.map((q) => (q ? [q[0] * sx - 0.5, q[1] * sy - 0.5] : null)) : null;
+    }, { reach });
+  }
+  await page.evaluate(() => window.orbiflow.tcCard(false));
+  await page.mouse.move(5, 5);
+  if (!grid) return { why: 'the page gave no map of the generator' };
+  const gen = card.gens[gi];
+  const res = await page.evaluate(async ({ PER, tauK, grid, turns, T }) => {
+    const f = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), W = 160, H = Math.round(160 * box.height / box.width);
+    const small = document.createElement('canvas'); small.width = W; small.height = H;
+    const g = small.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    const mid = document.createElement('canvas'); mid.width = 2 * W; mid.height = 2 * H;
+    const gm = mid.getContext('2d'); gm.imageSmoothingEnabled = true; gm.imageSmoothingQuality = 'high';
+    let full = null, gf = null;
+    const read = () => {
+      const sh = f.shot(), w = sh.w, h = sh.data.length / 4 / w;
+      if (!full || full.width !== w || full.height !== h) { full = document.createElement('canvas'); full.width = w; full.height = h; gf = full.getContext('2d'); }
+      gf.putImageData(new ImageData(sh.data, w, h), 0, 0);
+      gm.drawImage(full, 0, 0, mid.width, mid.height); g.filter = 'blur(1.6px)'; g.drawImage(mid, 0, 0, W, H); g.filter = 'none';
+      return g.getImageData(0, 0, W, H).data;
+    };
+    // (the readings stand at whole parts of the period on the Jets' own clock, counted in its steps)
+    const step = Math.round(60 * T / PER), clock = () => Math.round(60 * f.jets().clock);
+    const pre = (step - (clock() % step)) % step;
+    if (pre) f.jetsStep(pre);
+    const frames = [], total = PER + PER / 2 + 1;
+    for (let i = 0; i < total; i++) {
+      if (i) f.jetsStep(step);
+      frames.push({ k: Math.round(clock() / step), px: read() });
+      if (i % 6 === 5) await new Promise((r) => setTimeout(r, 0));          // (the page's own turn, now and then)
+    }
+    const byK = new Map(frames.map((fr) => [fr.k, fr]));
+    // (this frame at g x against the other frame at x)
+    const diff = (A, B, carried) => {
+      let sum = 0, n = 0, k = 0;
+      for (let y = 8; y < H - 8; y += 2) for (let x = 8; x < W - 8; x += 2, k++) {
+        const q = grid[k];
+        if (!q) continue;
+        const u = q[0], v = q[1], u0 = Math.floor(u), v0 = Math.floor(v), fu = u - u0, fv = v - v0;
+        if (u0 < 8 || v0 < 8 || u0 + 1 >= W - 8 || v0 + 1 >= H - 8) continue;
+        const i = 4 * (y * W + x);
+        for (let ch = 0; ch < 3; ch++) {
+          const at = (X, Y) => A[4 * (Y * W + X) + ch];
+          const a = carried ? (1 - fu) * (1 - fv) * at(u0, v0) + fu * (1 - fv) * at(u0 + 1, v0) + (1 - fu) * fv * at(u0, v0 + 1) + fu * fv * at(u0 + 1, v0 + 1) : A[i + ch];
+          sum += Math.abs(a - B[i + ch]); n++;
+        }
+      }
+      return n ? sum / n : null;
+    };
+    // (a picture with every ink turned as far as the generator moves its colour on)
+    const inked = (px) => {
+      if (!turns) return px;
+      const out = new Uint8ClampedArray(px.length);
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i], g2 = px[i + 1], b = px[i + 2], mx = Math.max(r, g2, b), mn = Math.min(r, g2, b), d = mx - mn;
+        if (d < 1) { out[i] = r; out[i + 1] = g2; out[i + 2] = b; continue; }
+        const h = ((60 * (mx === r ? (g2 - b) / d : mx === g2 ? (b - r) / d + 2 : (r - g2) / d + 4)) % 360 + 360) % 360;
+        const x = (((h + turns[Math.floor(h) % 360]) % 360 + 360) % 360) / 60, k = Math.floor(x) % 6, fr = x - Math.floor(x), q = mx - d * fr, t = mn + d * fr;
+        const c = [[mx, t, mn], [q, mx, mn], [mn, mx, t], [mn, q, mx], [t, mn, mx], [mx, mn, q]][k];
+        out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2];
+      }
+      return out;
+    };
+    const mod = (a) => ((a % PER) + PER) % PER;
+    const acc = { turned: 0, plain: 0, onward: 0, still: 0, half: 0 }, cnt = { turned: 0, plain: 0, onward: 0, still: 0, half: 0 };
+    const add = (name, v) => { if (v !== null) { acc[name] += v; cnt[name]++; } };
+    for (const fr of frames) {
+      if (fr.k < frames[0].k + PER) continue;                                 // (the readings that have a period behind them)
+      const lag = mod(2 * fr.k - tauK), a = byK.get(fr.k - lag), b = byK.get(fr.k - mod(tauK)), h = byK.get(fr.k - PER / 2);
+      if (a) { add('turned', diff(fr.px, inked(a.px), true)); if (turns) add('plain', diff(fr.px, a.px, true)); }
+      if (b) add('onward', diff(fr.px, inked(b.px), true));
+      add('still', diff(fr.px, inked(fr.px), true));
+      if (h) add('half', diff(fr.px, h.px, false));
+    }
+    const px = frames[frames.length - 1].px;
+    let lit = 0;
+    for (let i = 0; i < px.length; i += 4) lit += px[i] + px[i + 1] + px[i + 2];
+    const out = { lit: lit / (px.length / 4), readings: cnt.turned };
+    for (const k of Object.keys(acc)) out[k] = cnt[k] ? acc[k] / cnt[k] : null;
+    return out;
+  }, { PER, tauK: Math.round(PER * gen.time / card.m), grid, turns: turnsOf(card.text, gi, card.gens.length), T: card.period || 6 });
+  return { gen: gi, name: gen.name, what: gen.what, tau: gen.time / card.m, ...res };
+}

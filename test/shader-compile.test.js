@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createShaderCompileManager, shaderCompile } from '../src/shader-compile.js';
-import { createShaderProgressUI } from '../src/shader-progress-ui.js';
+import { createShaderProgressUI, firstBusy } from '../src/shader-progress-ui.js';
 import { createDomainGLPass } from '../src/domain-gl.js';
 import { createFluidCuspGL } from '../src/fluid-cusp-gl.js';
 
@@ -417,6 +417,71 @@ test('createShaderProgressUI avoids flicker for fast loads and shows/updates/hid
   assert.equal(dom.rootEl.hidden, true);
   assert.equal(ui.isVisible(), false);
   ui.dispose();
+});
+
+test('one bar for several sources of progress: the first that is busy is shown, in its own words', () => {
+  const sched = makeFakeScheduler();
+  const mgr = createShaderCompileManager(sched);
+  // (a source that is no compiler: the solve of a time reversal, fluid-loop.js, turnSolveProgress)
+  const subs = new Set();
+  let solve = { active: false, label: 'Solving the time reversal', doneLabel: 'Time reversal solved', counts: false, aria: 'Progress of the time reversal solve', total: 1150, done: 0, elapsedMs: 0 };
+  const solver = { getState: () => solve, subscribe(fn, { immediate = false } = {}) { subs.add(fn); if (immediate) fn(solve); return () => subs.delete(fn); } };
+  const say = (patch) => { solve = { ...solve, ...patch }; for (const fn of subs) fn(solve); };
+  const both = firstBusy(mgr);
+  const dom = makeFakeProgressDom();
+  const ui = createShaderProgressUI(dom.rootEl, both, { showDelayMs: 0, completeHoldMs: 200, fadeOutMs: 150, tickMs: 250, schedule: sched.schedule, clearSchedule: sched.clearSchedule });
+  both.add(solver);                                                   // (the page adds it once the fluid's loop is made)
+  assert.equal(dom.rootEl.hidden, true);
+
+  // the solve alone: its own words, a part of a hundred and no count of steps, its own name for a screen reader
+  say({ active: true, done: 230 });
+  assert.equal(dom.rootEl.hidden, false);
+  assert.equal(dom.labelEl.textContent, 'Solving the time reversal…');
+  assert.equal(dom.metaEl.textContent, '20%');
+  assert.equal(dom.barEl.getAttribute('aria-valuenow'), '20');
+  assert.equal(dom.barEl.getAttribute('aria-label'), 'Progress of the time reversal solve');
+  say({ done: 1150 });
+  assert.equal(dom.barEl.getAttribute('aria-valuenow'), '99', 'not a hundred until it is over');
+
+  // the shaders' making begins meanwhile: it is the first of the two, and the bar is its own until it ends
+  const job = mgr.beginTask('Compiling fluid shaders', 4);
+  job.advance(1);
+  assert.equal(dom.labelEl.textContent, 'Compiling fluid shaders…');
+  assert.match(dom.metaEl.textContent, /1 \/ 4 · 25%/);
+  assert.equal(dom.barEl.getAttribute('aria-label'), 'Shader compilation progress');
+  job.finish();
+  assert.equal(dom.labelEl.textContent, 'Solving the time reversal…', 'and then the solve\'s again, which is still going');
+  assert.equal(dom.rootEl.dataset.active, '1');
+
+  // the solve ends: its own last word, then the bar goes
+  say({ active: false, done: 1150 });
+  assert.equal(dom.labelEl.textContent, 'Time reversal solved');
+  assert.equal(dom.metaEl.textContent, '100%');
+  assert.equal(dom.rootEl.dataset.active, '0');
+  sched.flushAll();
+  assert.equal(dom.rootEl.hidden, true);
+
+  // a solve that was given up (a new piece came while it ran) is not said to be solved: the bar goes at once
+  say({ active: true, done: 300, dropped: false });
+  assert.equal(dom.rootEl.hidden, false);
+  assert.equal(dom.labelEl.textContent, 'Solving the time reversal…');
+  say({ active: false, done: 300, dropped: true });
+  assert.equal(dom.rootEl.hidden, true, 'no word of a solve that did not end');
+  assert.equal(dom.labelEl.textContent, 'Solving the time reversal…', 'and "solved" was never written');
+  say({ active: true, done: 10, dropped: false });
+  assert.equal(dom.rootEl.hidden, false, 'the next solve is shown as any other');
+  say({ active: false, done: 1150, dropped: false });
+  assert.equal(dom.labelEl.textContent, 'Time reversal solved');
+  sched.flushAll();
+  assert.equal(dom.rootEl.hidden, true);
+
+  // with nothing busy the state is the last busy source's, at rest; and a source that is none is not taken
+  assert.equal(both.getState().active, false);
+  assert.equal(both.getState().doneLabel, 'Time reversal solved');
+  both.add(null); both.add({});
+  assert.equal(firstBusy().getState().active, false);
+  ui.dispose();
+  both.dispose();
 });
 
 test('createDomainGLPass and createFluidCuspGL support asyncCompile: true without blocking construction', async () => {

@@ -300,6 +300,7 @@ all groups"* (23:44). Each ask got a tool for the print or the fault of that day
 | `tools/clocks-sweep.mjs` (11 Dec) | the Clocks in a browser: 27 cases, his own views and one of each chart, each at rest, under a fast drag and a slow one, let go, and eight of them under Play |
 | `tools/steady.mjs` | every slider of one surface, given as an address; the Voronoi's rims |
 | `tools/tc-period.mjs` (10 Dec; 11 Dec 18:08) | Time + Color: the Jets' film against its assignment's law, a generator at a time, on the cases of a list; by hand, in real time. On 11 Dec: 11 cases of mirrors, turns and a slide on the plane, one on the sphere, two on the hyperbolic plane |
+| `tools/jets-turn.mjs` (19 Dec) | Time + Color with a time reversal: do the copies that run backwards show the others' film, run backwards? The running Jets on 17 surfaces with a film (mirrors, turns, slides and glides of the plane; mirrors, handles, a cusp and funnels of the hyperbolic plane; the colours moved) and on a sphere and a frieze, where only the sources follow; by hand, in real time |
 | `tools/perf/play-all-views-gate.mjs` | Jets on 18 named surfaces (`24∞` and `3333` of his 7 Dec notes among them), Pebbles on 2 |
 | `tools/perf/ghosting-metric.mjs` | nine named cases in `chain`, `jets`, `pebbles`, `commas` |
 | `tools/perceptual-audit.mjs` | the whole catalogue by formula, for the Jets' sharpness; in a browser, a few named cases |
@@ -819,19 +820,6 @@ stands and say so.
   there is a cut. And whether a crown's mirror (`2∗33`) and a half-funnel's are to be drawn thin, as a mirror's
   polygon's now are.
 
-- **What the Jets do where time is turned round.** Typed, 19 Dec: *"I also can do negation of time … give a
-  corresponding solver which works with clocks and jets"*. Built (`REQUESTS.md`, that day, "Time reversal in
-  Time + Color"): the Clocks draw the law exactly. In the Jets the sources follow it (where a jet stands, when it
-  fires, which way its rounds run), the fluid is held to the half of the group that keeps time's direction, and the
-  picture says *"Only the sources follow the time reversal. A fluid cannot run backwards."* A fluid loses what it
-  carried (it fades, it mixes), so its film played backwards is no fluid's film. Which of these he means is his to
-  say:
-  (a) **what stands**: the sources keep the law, and the page says what the fluid cannot;
-  (b) **a recorded period played backwards** in the copies that run backwards: the picture would then have the law
-  exactly, and those copies would no longer be a live fluid (a stroke of the pencil or a push of the hand would not
-  stir them until the next recording);
-  (c) **a fluid that loses nothing** under a reversal (no fading, no viscosity), for which backwards is again a flow:
-  another picture than the Jets he approved, and one that does not settle into a loop.
 - **What the view's card should hold past what the page already has.** Typed, 19 Dec: *"design a menu that pops up
   on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for
   perspective and ways to customize it"*. Built from what the page had: the views' key held opens a card with the
@@ -1069,6 +1057,16 @@ Settled by a later note, and kept here because the earlier one is still in the r
   *"I think maybe I don't need the half-plane, just keep the band view; it's nicer."* It left the list of views and
   the page's step to the next view. It is still a chart: a link that names it opens it, and the list has it while it
   is in front.
+
+- What the Jets do where time is turned round: on 19 Dec the sources alone followed a reversal, the picture said
+  *"Only the sources follow the time reversal. A fluid cannot run backwards."*, and three readings stood here for
+  him. Typed that night, 22:57: *"introduce the fluid running backwards, so have some parts of the picture run
+  forward and some backwards, and a way to solve for it. This is for the Jets."* And 23:21: *"It's fine to have a
+  delay when solving it … give a progress bar to show it's computing."* It is the second reading: the copies whose
+  value turns time round show the film of the others, run backwards, the pair is found by a solve under the page's
+  bar, and the picture has the law (`REQUESTS.md`, the entry of that night, Hub #451). The sphere, the friezes and
+  the rosettes keep the reversal in their sources and say so. The third reading, a fluid that loses nothing, was
+  not built.
 
 <a id="counted"></a>
 ## How this was counted

@@ -62,6 +62,8 @@ import {
 import { detectDevice, toColMajor3, DEFAULT_E_SYMS, buildFallbackBurst, POWERVR_D_RE } from './fluid-gl-programs.js';
 import { createCuspState, readCuspCadence as readCuspCadenceRaw } from './fluid-gl-cusps.js';
 import { createHoldGL, HOLD_PROGRAMS, HOLD_RATE as HOLD_RATE_DEFAULT, HOLD_RATE_S } from './fluid-hold-gl.js';
+import { createTurnGL, TURN_PROGRAMS } from './fluid-turn-gl.js';
+import { turnFor } from './tc-turn.js';
 import {
   renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, finishTwoDRender, shutterStepOf,
 } from './fluid-gl-render.js';
@@ -367,6 +369,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       setHoldClock: () => {},
       setHold: () => 0,
       holdStats: () => ({ on: false, rate: 0, kept: 0, slots: 0, pulls: 0, weights: [0, 0, 0], ready: false }),
+      setTurn: () => {},
+      turnStats: () => ({ on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: 0, flip: 0, bytes: 0, problem: '', stuck: false, want: false, can: false, touch: false }),
       render: () => false,
       redraw: () => false,
       isAwake: () => false,
@@ -489,6 +493,33 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     return holdGL.step(ctx, dt, h, currentDomain);
   }
 
+  // ("Time + Color" with a time reversal: the film run backwards in the copies whose value turns time round,
+  // fluid-turn-gl.js. Made when the loop asks for it on a piece of surface that has such copies (the Jets do, setTurn),
+  // and let go with its pictures when that is no longer so.)
+  let turnGL = null, turnOn = false, turnClock = 0, turnGain = 0, turnFlip = 0;
+  function turnNow() {
+    const t = turnOn ? turnFor(currentDomain) : null;
+    if (!t) { if (turnGL) { turnGL.dispose(); turnGL = null; } return null; }
+    if (!turnGL) turnGL = createTurnGL({ gl, program: turnProgram, createFbo });
+    turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setFlip(turnFlip);
+    return t;
+  }
+  const turnFlow = () => { const t = turnNow(); return t ? turnGL.flow(ctx, t, currentDomain) : false; };
+  const turnInk = () => { const t = turnNow(); return t ? turnGL.ink(ctx, t, currentDomain) : false; };
+  // (what a zoom window is handed while the film is shown: the mark of the copies that run backwards, as a picture of
+  // the fluid's piece, and how much of the film is shown. The window's ink there is the piece's, which is the film's.)
+  const turnMarkOut = { tex: null, res: 0, key: '', gain: 0 };
+  const turnMark = () => {
+    const m = turnGL && turnGain > 0 ? turnGL.showing() : null;
+    if (!m) return null;
+    turnMarkOut.tex = m.tex; turnMarkOut.res = turnGL.markRes(); turnMarkOut.key = turnGL.markKey(); turnMarkOut.gain = turnGain;
+    return turnMarkOut;
+  };
+  const turnProgs = { mask: null, shot: null, vel: null, dye: null };
+  const turnEntry = (key) => ({
+    key: 'turn.' + key, spec: TURN_PROGRAMS[key], when: (d) => !!turnFor(d), get: () => turnProgs[key], assign: (p) => { turnProgs[key] = p; },
+  });
+
   const holdProgs = { flat: null, table: null, plane: null };
   const canHold = (d) => !!d && (d.kind === 'E' ? !d.frieze && !d.rosette : d.kind === 'H');      // (a piece with cusps takes an offset too since Sat 12 Dec 2026)
   const holdEntry = (key, when) => ({
@@ -515,6 +546,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     holdEntry('flat', canHold),
     holdEntry('table', (d) => canHold(d) && d.kind === 'H'),
     holdEntry('plane', (d) => canHold(d) && d.kind === 'H'),
+    turnEntry('mask'), turnEntry('shot'), turnEntry('vel'), turnEntry('dye'),
   ];
   const notNow = (entry) => !!entry.when && !entry.when(currentDomain);
 
@@ -530,15 +562,19 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     }
   }
 
-  /** A program of the hand: null while the card is still making it, so that no frame waits for one (fluid-hold-gl.js). */
-  function holdProgram(name) {
-    const idx = LAZY_WARM_LIST.findIndex((e) => e.key === 'hold.' + name), entry = LAZY_WARM_LIST[idx];
+  /** A program of the list above, by its key: null while the card is still making it, so that no frame waits for one. */
+  function waitedProgram(key) {
+    const idx = LAZY_WARM_LIST.findIndex((e) => e.key === key), entry = LAZY_WARM_LIST[idx];
     if (entry.get() || !hasParallelCompile) return ensureLazyProgram(idx);
     const at = lazyPending.findIndex((it) => it.entry === entry);
     if (at < 0) { lazyPending.push({ entry, st: stageProgramSpec(entry.spec) }); return null; }
     if (!gl.getProgramParameter(lazyPending[at].st.prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
     return takeStagedItem(lazyPending.splice(at, 1)[0].st, entry.assign, true);
   }
+  /** A program of the hand (fluid-hold-gl.js). */
+  const holdProgram = (name) => waitedProgram('hold.' + name);
+  /** A program of the film run backwards (fluid-turn-gl.js); the table of a hyperbolic piece is the hand's. */
+  const turnProgram = (name) => waitedProgram(name === 'table' ? 'hold.table' : 'turn.' + name);
 
   function ensureLazyProgram(idx) {
     const entry = LAZY_WARM_LIST[idx];
@@ -979,8 +1015,10 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       inkHP = inkEP = inkGL = null;
       inkFailed = false;
       if (holdGL) holdGL.lost();
+      if (turnGL) turnGL.lost();
       veil.lost();
       holdProgs.flat = holdProgs.table = holdProgs.plane = null;
+      turnProgs.mask = turnProgs.shot = turnProgs.vel = turnProgs.dye = null;
       curShutScale = leastShutScale = 1.0;
       activeMovingTouch = false;
       gpuHotCoolFrames = 0;
@@ -1779,7 +1817,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get domHx() { return domHx; }, get domHy() { return domHy; },
     get simIsFloat() { return simIsFloat; },
     get velFbo() { return velFbo; }, get dyeFbo() { return dyeFbo; }, get dyeTmpFbo() { return dyeTmpFbo; },
-    get velFmt() { return velFmtNow; }, get lutFmt() { return lutFmtNow; }, holdStep,
+    get velFmt() { return velFmtNow; }, get lutFmt() { return lutFmtNow; }, holdStep, turnFlow, turnInk, turnMark,
     get holdClock() { return holdClock; }, get holdRate() { return holdRate === null ? undefined : holdRate; },
     get pressureFbo() { return pressureFbo; }, get divFbo() { return divFbo; }, get curlFbo() { return curlFbo; },
     get foldSimFbo() { return foldSimFbo; }, get foldDyeFbo() { return foldDyeFbo; },
@@ -2062,6 +2100,34 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     setHoldClock(t) { if (Number.isFinite(t)) holdClock = t; },
     /** How strongly the hand pulls (a second⁻¹; 0: not at all; null: as it opens). Gives the strength. */
     setHold(k) { holdRate = k === null || k === undefined ? null : Math.max(0, Math.min(4, Number(k) || 0)); return holdGL ? holdGL.setRate(holdRate) : (holdRate === null ? HOLD_RATE_DEFAULT : holdRate); },
+    /**
+     * "Time + Color" with a time reversal, the film run backwards (fluid-turn-gl.js): whether the film is kept at all
+     * (`on`: it is not until it is asked for, and its pictures are let go when it is asked for no longer), the jets'
+     * clock at the end of the step that follows, how much of the film is shown (0: the fluid's own everywhere, while
+     * the film is kept), and whether the other half of the copies is the one shown backwards. Only what is given is changed.
+     */
+    setTurn({ on, clock, gain, flip, band } = {}) {
+      if (on !== undefined) {
+        turnOn = !!on;
+        if (!turnOn && turnGL) { turnGL.dispose(); turnGL = null; }
+      }
+      if (Number.isFinite(clock)) turnClock = clock;
+      if (Number.isFinite(gain)) turnGain = Math.max(0, Math.min(1, gain));
+      if (flip !== undefined) turnFlip = flip ? 1 : 0;
+      if (band && turnGL) turnGL.setBand(band);
+    },
+    /**
+     * What the film is doing: { on (the piece asks for it and the engine can), ready (a period of it is kept), covered,
+     * need, kept, slots, gain, flip, bytes, problem, touch }. `touch`: the film is sized for a device under a finger
+     * (fluid-turn-gl.js, turnInkRes); the loop gives its solve that device's pace by the same word, and asks no
+     * device of its own.
+     */
+    turnStats() {
+      const want = turnOn && !!(currentDomain && currentDomain.tc && currentDomain.tc.turns), can = turnOn && !!turnFor(currentDomain);
+      const touch = !!(ctx.dev && ctx.dev.isTouch);
+      const none = { on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: turnGain, flip: turnFlip, bytes: 0, problem: '', stuck: false };
+      return turnGL && can ? { ...turnGL.stats(), want, can, touch } : { ...none, want, can, touch };
+    },
     /** What the hand is doing: { on, rate, kept, slots, pulls, weights } (on: the piece of surface asks for it). */
     holdStats() {
       if (currentDomain && currentDomain.kind === 'S') {

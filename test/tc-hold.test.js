@@ -687,6 +687,12 @@ test('the hand starts unseen: it waits for its programs while the card makes the
     let t = 0;
     const step = () => { t += 1 / 60; hand.setClock(t); const before = made; hand.step(ctx, 1 / 60, hold, kind === 'H' ? { walls: [], domCenter: [0, 0], domHalf: [1, 1] } : null); return made - before; };
     for (let i = 0; i < 30; i++) assert.equal(step(), 0, `${kind}: nothing is made before the programs are there`);
+    // (the line under the picture would show for a moment at every opening: Sun 20 Dec 2026)
+    assert.equal(hand.stats().problem, '', `${kind}: and nothing is said of programs the card is still making`);
+    const broken = createHoldGL({ gl, program: () => { throw new Error('no program'); }, createFbo: fbo });
+    broken.setClock(1);
+    broken.step(ctx, 1 / 60, hold, kind === 'H' ? { walls: [], domCenter: [0, 0], domHalf: [1, 1] } : null);
+    assert.equal(broken.stats().problem, 'Loop feedback is unavailable.', `${kind}: a program the card could not make is said`);
     assert.deepEqual([...asked].sort(), kind === 'H' ? ['flat', 'plane', 'table'] : ['flat'], `${kind}: all that it needs is asked for at once`);
     ready = true;
     let most = 0;
