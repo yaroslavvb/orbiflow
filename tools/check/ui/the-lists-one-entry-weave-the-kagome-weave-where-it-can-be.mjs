@@ -1,4 +1,4 @@
-import { MENU_LABELS } from '../helpers/print-menu.mjs';
+import { MENU_LABELS, fanned } from '../helpers/print-menu.mjs';
 import {
   section, ok, waitFrames, openBare, open, state, pickPrint, pickWeave, checkedPrint, rest, pick, inked, setRange,
 } from '../harness.mjs';
@@ -27,7 +27,8 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
       };
     });
   };
-  const one = (l) => l.names === MENU_LABELS.join('|') && l.ticked === 'weave' && l.gray === 0;
+  // (fan: the surface is cut into the fan, as 3333 and 33333 are, and the Quotient's line is named Fan there)
+  const one = (l, fan = false) => l.names === (fan ? fanned(MENU_LABELS) : MENU_LABELS).join('|') && l.ticked === 'weave' && l.gray === 0;
   const to = async (sig) => { await pick(M, sig); await M.waitForFunction((sig) => window.orbiflow.state().sig === sig && !window.orbiflow.state().moving, sig); await rest(M); return state(M); };
   const chain = async () => { await pickPrint(M, 'chain'); await M.waitForFunction(() => window.orbiflow.state().print === 'chain' && !window.orbiflow.state().moving); };
   const note = () => M.evaluate(() => { const i = document.querySelector('#status i'); return i ? i.textContent : ''; });
@@ -36,7 +37,7 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
   await M.keyboard.press('Escape');
   const closedEsc = await M.evaluate(() => document.getElementById('print-menu').hidden);
   const s3333 = await state(M);
-  ok(one(l3333) && closedEsc && s3333.print === 'kagome' && s3333.kagomeOk, 'on 3333 in the Kagome weave the list has one entry for the two weaves, "Weave", and it is the ticked one; no entry is grayed or tagged; Escape closes the list', `(${l3333.names}; ticked: ${l3333.ticked}; grayed or tagged: ${l3333.gray})`);
+  ok(one(l3333, true) && closedEsc && s3333.print === 'kagome' && s3333.kagomeOk, 'on 3333 in the Kagome weave the list has one entry for the two weaves, "Weave", and it is the ticked one; no entry is grayed or tagged; Escape closes the list', `(${l3333.names}; ticked: ${l3333.ticked}; grayed or tagged: ${l3333.gray})`);
 
   // (a surface the Kagome weave cannot be drawn on, picked while he is in it: the Weave, under the same entry)
   const s23i = await to('23∞'), l23i = await readList();
@@ -54,7 +55,7 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
   const s5 = await to('33333'), l5 = await readList();
   await M.mouse.click(20, 20); // (a click outside closes the list)
   const closedOut = await M.evaluate(() => document.getElementById('print-menu').hidden);
-  ok(s5.print === 'kagome' && s5.kagomeOk && /&print=kagome(&|$)/.test(s5.address) && one(l5) && closedOut, '33333 picked next is in the Kagome weave, and a click outside closes the list', `(${s5.print}; ${s5.address.slice(-24)})`);
+  ok(s5.print === 'kagome' && s5.kagomeOk && /&print=kagome(&|$)/.test(s5.address) && one(l5, true) && closedOut, '33333 picked next is in the Kagome weave, and a click outside closes the list', `(${s5.print}; ${s5.address.slice(-24)})`);
   const s22f = await to('22f'), s632 = await to('*632'), l632 = await readList();
   await M.keyboard.press('Escape');
   ok(s22f.print === 'weave' && !s22f.kagomeOk && s632.print === 'weave' && s632.kagomeReason === 'euclidean' && one(l632), '22f and the wallpaper ∗632, where no Kagome weave is drawn, are in the Weave', `(22f: ${s22f.print}, ${s22f.kagomeReason}; ∗632: ${s632.print}, ${s632.kagomeReason})`);
@@ -118,7 +119,7 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
     await P.waitForFunction(() => window.orbiflow.state().print === 'kagome' && !window.orbiflow.state().moving, null, { timeout: 15000 }).catch(() => null);
     await rest(P);
     const ps = await state(P);
-    ok(g.names === MENU_LABELS.join('|') && g.least >= 40 && g.inside && ps.print === 'kagome' && (await checkedPrint(P)) === 'weave' && (await inked(P, 'c2')) > 6, 'on a phone the list has the same seven entries, each tall enough to tap and all on the screen, and "Weave" on 2345 is the Kagome weave', `(${g.names}; the least ${Math.round(g.least)} px tall; ${ps.print})`);
+    ok(g.names === fanned(MENU_LABELS).join('|') && g.least >= 40 && g.inside && ps.print === 'kagome' && (await checkedPrint(P)) === 'weave' && (await inked(P, 'c2')) > 6, 'on a phone the list has the same seven entries, each tall enough to tap and all on the screen, and "Weave" on 2345 is the Kagome weave', `(${g.names}; the least ${Math.round(g.least)} px tall; ${ps.print})`);
     await pc.close();
   }
 }, 12);

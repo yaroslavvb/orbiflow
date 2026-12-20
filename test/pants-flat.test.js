@@ -322,5 +322,5 @@ test('the cut of a flat surface is in the address, and the page hands it to the 
   assert.equal(typeof fullAddress, 'function');
   assert.match(read('src/page-scene.js'), /if \(kind !== 'chain'\) return printOf\(m, print\.theta, kind, kind === 'pants' \? \{ cut: print\.cut \} : null\);/, 'a flat surface\'s print is asked for with the cut');
   assert.match(read('src/page-ui-input.js'), /across: 'across the surface\\'s own'/, 'the stop has its words for a reader of the screen');
-  assert.match(read('src/plan-pattern.js'), /\(\(v\.kind === 'H' \|\| v\.kind === 'E'\) && v\.print === 'pants'\)/, 'one painter draws the layer at rest and in motion, on the flat surfaces too');
+  assert.match(read('src/plan-pattern.js'), /\(\(v\.kind === 'H' \|\| v\.kind === 'E'\) && \(v\.print === 'quotient' \|\| v\.print === 'pants'\)\)/, 'one painter draws the layer at rest and in motion, on the flat surfaces too');
 });

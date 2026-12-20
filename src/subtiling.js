@@ -1,27 +1,42 @@
-// subtiling.js — "Quotient" layer: sub-tiling by a symmetric quotient.
+// subtiling.js — the "Quotient" layer, and the "Fan" where a surface has no quotient to draw.
 //
-// Fills hyperbolic, Euclidean, and spherical orbifolds (especially large-area surfaces such as oo, ooo, oooo,
-// ooooooo, o∞∞∞, and fff whose internal pairs of pants carry no cones or ports) with a Γ-invariant reflection-quotient
-// geodesic sub-tiling.
+// His ask, Sun 20 Dec 2026, of the six steps picked on the page "A pattern for famous orbifolds: your choices":
+// "Implement fixes for quotient. … Choice 2, use hues for different pants. Choice 3. mirror can give different shade".
+// What the layer draws since:
 //
-// On hyperbolic surfaces, scene(model, R) already exposes `sc.tiles`: every visible copy `{ y, par, M }` of each
-// half-pants polygon `geo.hex[y]`. Subdividing a convex polygon (V_0..V_{m-1}) from its hyperbolic center O to its
-// vertices V_i and edge midpoints E_i = mid(V_i, V_{i+1}) produces 2m triangles that alternate parity across every
-// interior ray, every reflection seam/mirror (where `par` flips 0 <-> 1), AND every orientation-preserving cuff
-// (where ROT_PI about E_i swaps V_i <-> V_{i+1}). Setting `out.byTile = true` lets both WebGL2 (chain-gl) and 2D
-// (disc-paint-2d) instance those pre-centered sub-tiles natively with full One Shutter motion blur and zero new shaders.
+//   A REAL QUOTIENT wherever the surface is made of whole copies of a bigger group's piece (`name: 'Quotient'`):
+//     a rigid surface of the hyperbolic plane, one pair of pants with three points for ends (237, ∗237, 23∞, 4∗3):
+//       the triangle itself, cut along its own lines of symmetry and no others: none where its three corners differ
+//       (∗237 is its own triangles), one where two are alike, three where all are;
+//     a flat surface and a round one: the triangles of the bigger group it opens in (kaleido.js);
+//     a surface standing at a famous shape (Klein's, Bolza's …): the triangles of its group there (famous-shapes.js);
+//     a tube (ff, f×, f∗) and a pair of pants squeezed onto its waist (22f): the half-strips between the mirror
+//       along the waist and the mirrors across it, drawn as far from the waist as the tube's other prints reach.
+//   THE FAN elsewhere (`name: 'Fan'`): each pair of pants' two hexagons cut from the middle to the corners and to the
+//     middles of the sides. It is the fill of the first Quotient layer (Sat 19 Dec 2026); its pieces are the flags
+//     of the hexagons, and copies of one another under no group, so it has a name of its own.
 //
-// When a rigid 1-pants triangle cover is at its default geometry, exact symmetric triangle quotient subdivisions
-// eliminate arbitrary fan diagonals.
+// In both: a HUE for each pair of pants (no two that share a cut alike), LIGHT AND DEEP for a piece and its mirror
+// image, on a surface with a mirror too (his word: "mirror can give different shade"); the CUTS between the pairs of
+// pants drawn in ink, as the Pants layer draws them, so that a hue has its key in the picture; and NO GROUND showing
+// through: a piece is cut exactly, out to the end of a cusp's horn.
+//
+//   subtilingOf(model, starts)  -> the layer's strands: by tile (hyperbolic: an entry for each pair of pants, with
+//                                  .byTile), by feature (flat, round, a bare tube)
+//   subtilingInfo(model)        -> { name, label, quotient, tilesPerDomain, exact } for the page's state
+//   subtilingName(model)        -> 'Quotient' | 'Fan': the name of the layer's line in the list, on this surface
 
-import { I3, ORIGIN, apply, dist, mdot, mul, unitPt } from './hyp.js';
-import { featuresOf } from './model.js';
-import { collars, rims } from './pattern.js';
+import { I3, apply, dist, mdot, mul, unitPt, frameToward, leftOf } from './hyp.js';
+import { clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLineStrand, sampleHypSeg, pantsColouring, shapeKey } from './hyp-pieces.js';
+import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
+import { kaleidoOf, kaleidoInfo } from './kaleido.js';
+import { famousOf, famousInfo } from './famous-shapes.js';
+
+export { sampleHypSeg, hypLineStrand };
 
 /**
- * Six harmonious, colorblind-friendly [lightHex, deepHex] stained-glass pairs.
- * Adjacent sub-triangles strictly alternate lightHex <-> deepHex across every ray, seam, mirror, and cuff.
- * On multi-pants hyperbolic surfaces, each pair of pants (area 2π) takes its own hue pair so the decomposition is legible.
+ * Six harmonious, colorblind-friendly [lightHex, deepHex] stained-glass pairs: a pair of pants' hue, light for a
+ * piece and deep for its mirror image.
  */
 export const QUOTIENT_PALETTE = Object.freeze([
   Object.freeze(['#4A89B8', '#1F5580']), // cerulean
@@ -32,634 +47,323 @@ export const QUOTIENT_PALETTE = Object.freeze([
   Object.freeze(['#7AA36B', '#486C3B']), // sage
 ]);
 
-const SUB_EDGE_RIB = 0.008;
-const SUB_EDGE_WMAX = 1.6;
-const BOUND_RIB = 0.014;
-const BOUND_WMAX = 2.6;
-const SEG_SAMPLES_FILL = 5;
-const SEG_SAMPLES_LINE = 4;
+/** A line between two pieces: half its width on the surface, and its width on the screen at most (px). */
+export const SUB_EDGE_RIB = 0.008, SUB_EDGE_WMAX = 1.6;
+/** A seam, the side a hexagon shares with its own mirror image. */
+export const BOUND_RIB = 0.014, BOUND_WMAX = 2.6;
 
-/** Exact hyperbolic midpoint of two unit hyperboloid points. */
-function hypMid(a, b) {
-  const sx = a[0] + b[0], sy = a[1] + b[1], sz = a[2] + b[2];
-  const nn = sz * sz - sx * sx - sy * sy;
-  if (!(nn > 1e-18)) return null;
-  const k = 1 / Math.sqrt(nn);
-  return [sx * k, sy * k, sz * k];
+const segsOf = (a, b) => Math.max(2, Math.min(16, Math.ceil(dist(a, b) / 0.4)));
+const thinLine = (a, b, color) => hypLineStrand(a, b, { look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color, segs: segsOf(a, b) });
+const seamLine = (a, b, color) => hypLineStrand(a, b, { look: 'plain', rib: BOUND_RIB, wmax: BOUND_WMAX, color, segs: segsOf(a, b) });
+const cutLine = (a, b) => { const s = hypLineStrand(a, b, { look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, segs: segsOf(a, b) }); if (s) s.flipColor = PANTS_INK; return s; };
+const entryOf = (strands) => {
+  let reach = 0;
+  for (const s of strands) if (s.reach > reach) reach = s.reach;
+  return Object.assign(strands, { strands: true, reach });
+};
+
+// ---- a rigid surface: one pair of pants whose three ends are points
+
+/**
+ * What an end of a hexagon is, to be near to or far from: a cone point or a corner is its point, a cusp its null
+ * vector (pants.js: the one whose horocycle of length 1 the hexagon holds). null for a cuff.
+ */
+const endThing = (e) => (e.kind === 'cusp' ? e.X : e.kind === 'cone' ? e.P : null);
+
+/**
+ * Is this surface rigid: one pair of pants with a point at each end (237, ∗237, 23∞, a cone point in a crown of one
+ * corner)? Then its hexagon is a triangle, the surface has no slider, and it is made of whole triangles of a mirror
+ * group: { H, things, orders }. null otherwise.
+ */
+export function rigidTriangle(st, geo) {
+  if (!st || !geo || st.elementary || !st.pants || st.pants.length !== 1) return null;
+  const H = geo.hex[0];
+  if (!H || H.flat) return null;
+  const things = H.end.map(endThing);
+  if (things.some((w) => !w)) return null;
+  return { H, things, orders: H.end.map((e) => (e.kind === 'cusp' ? Infinity : e.order)) };
 }
 
-/** Exact hyperbolic barycenter of an array of unit hyperboloid points. */
-function hypCentroid(pts) {
-  let sx = 0, sy = 0, sz = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i];
-    if (!p) continue;
-    sx += p[0]; sy += p[1]; sz += p[2];
+/**
+ * The pieces of a rigid surface's triangle, in the tile's own coordinates: the triangle cut along its lines of
+ * symmetry. Each line is the set of points as near to one corner as to another of the same order (for a cusp: as deep
+ * into the one's horocycle as into the other's). Where the three orders differ there is no such line, and the piece
+ * is the triangle; two alike give one line and two pieces; three alike give three lines and six pieces, light and
+ * deep in turn round the middle. Those are the triangles of the biggest group the surface is a quotient of: ∗pqr,
+ * ∗2p(2r) for (p, p, r), ∗23(2p) for (p, p, p).
+ */
+function rigidPieces(tri, Ci) {
+  const region = wholeOf(tri.H).map((v) => apply(Ci, v)), W = tri.things.map((w) => apply(Ci, w)), [a, b, c] = tri.orders;
+  // (the inner side of this line: nearer to the corner i than to the corner j)
+  const nearer = (i, j) => [W[j][0] - W[i][0], W[j][1] - W[i][1], W[j][2] - W[i][2]];
+  if (a === b && b === c) {
+    return [[0, 1, 2, 0], [1, 2, 0, 0], [2, 0, 1, 0], [0, 2, 1, 1], [2, 1, 0, 1], [1, 0, 2, 1]]
+      .map(([i, j, k, odd]) => ({ poly: clipConvex(region, [nearer(i, j), nearer(j, k)]), odd }));
   }
-  const nn = sz * sz - sx * sx - sy * sy;
-  if (!(nn > 1e-18)) return ORIGIN.slice();
-  const k = 1 / Math.sqrt(nn);
-  return [sx * k, sy * k, sz * k];
+  const apex = a === b ? 2 : b === c ? 0 : a === c ? 1 : -1;
+  if (apex < 0) return [{ poly: region, odd: 0 }];
+  const i = (apex + 1) % 3, j = (apex + 2) % 3;
+  return [{ poly: clipConvex(region, [nearer(i, j)]), odd: 0 }, { poly: clipConvex(region, [nearer(j, i)]), odd: 1 }];
+}
+/** The mirror group a rigid surface is made of, by its sign, and how many of its triangles one triangle of the surface holds. */
+function rigidGroup(orders) {
+  const s = (n) => (n === Infinity ? '∞' : n >= 10 ? `(${n})` : String(n)), [a, b, c] = orders;
+  if (a === b && b === c) return { sign: `∗23${s(2 * a)}`, pieces: 6 };
+  const apex = a === b ? 2 : b === c ? 0 : a === c ? 1 : -1;
+  if (apex < 0) return { sign: '∗' + [...orders].sort((p, q) => p - q).map(s).join(''), pieces: 1 };
+  const p = orders[(apex + 1) % 3], r = orders[apex];
+  return { sign: `∗2${s(p)}${s(2 * r)}`, pieces: 2 };
 }
 
-/** Sample a hyperbolic geodesic segment from `a` to `b` into `steps + 1` unit hyperboloid points. */
-export function sampleHypSeg(a, b, steps = SEG_SAMPLES_LINE) {
-  const ch = -mdot(a, b);
-  if (!(ch > 1 + 1e-10)) {
-    const out = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      out.push(unitPt([a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t]));
+// ---- the fan: a hexagon cut from its middle to its corners and to the middles of its sides
+
+const unit2 = (v) => { const r = Math.hypot(v[0], v[1]) || 1; return [v[0] / r, v[1] / r]; };
+const midOf = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+/**
+ * The directions of a fan's lines from the tile's middle (the origin of its own coordinates), counter-clockwise:
+ * to every corner ('v') and to the middle of every side ('e'), in turn. A cusp is one corner, at the end of the
+ * plane: one line runs to it, in place of the three to its chord's two ends and its middle (pants.js cuts a hexagon
+ * off at a chord there, to measure it; the fan runs on into the horn).
+ */
+function fanRays(H, Ci) {
+  const n = H.verts.length, V = H.verts.map((v) => apply(Ci, v)), rays = [];
+  for (let k = 0; k < n; k++) {
+    const side = H.sides.find((s) => s.from === k);
+    if (side && side.chord !== undefined) {
+      rays.push({ kind: 'v', dir: unit2(apply(Ci, H.end[side.chord].X)) });
+      rays.push({ kind: 'e', dir: unit2(midOf(V[(k + 1) % n], V[(k + 2) % n])) });
+      k++;
+      continue;
     }
-    return out;
+    rays.push({ kind: 'v', dir: unit2(V[k]) });
+    rays.push({ kind: 'e', dir: unit2(midOf(V[k], V[(k + 1) % n])) });
   }
-  const d = Math.acosh(ch);
-  const sh = Math.sinh(d);
-  if (!(sh > 1e-12) || !Number.isFinite(sh)) {
-    return [a.slice(), b.slice()];
-  }
-  const out = new Array(steps + 1);
-  out[0] = [a[0], a[1], a[2]];
-  out[steps] = [b[0], b[1], b[2]];
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    const w0 = Math.sinh((1 - t) * d) / sh;
-    const w1 = Math.sinh(t * d) / sh;
-    out[i] = [w0 * a[0] + w1 * b[0], w0 * a[1] + w1 * b[1], w0 * a[2] + w1 * b[2]];
+  return rays;
+}
+/** The fan's pieces of a hexagon: what of it lies between each two of the fan's lines, light and deep in turn. */
+function fanPieces(H, Ci) {
+  const region = wholeOf(H).map((v) => apply(Ci, v));
+  if (region.length < 3) return [];
+  const rays = fanRays(H, Ci), out = [];
+  for (let i = 0; i < rays.length; i++) {
+    const a = rays[i].dir, b = rays[(i + 1) % rays.length].dir;
+    // (left of the one line and right of the next)
+    out.push({ poly: clipConvex(region, [[a[1], -a[0], 0], [-b[1], b[0], 0]]), odd: rays[i].kind === 'e' ? 0 : 1 });
   }
   return out;
 }
 
-/** Ensure valid non-degenerate point triples in the Poincaré disc and return signed area. */
-function triSignedAreaDisc(a, b, c) {
-  const wa = 1 / (1 + a[2]), wb = 1 / (1 + b[2]), wc = 1 / (1 + c[2]);
-  const ax = a[0] * wa, ay = a[1] * wa;
-  const bx = b[0] * wb, by = b[1] * wb;
-  const cx = c[0] * wc, cy = c[1] * wc;
-  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-}
+// ---- a tile's entry: its pieces, the lines between them, its seams and its cuts
 
 /**
- * Build a filled hyperbolic triangle strand `(a, b, c)` with densely sampled geodesic edges so Catmull-Rom smoothing
- * inside `buildHypFillMeshData` hugs the straight hyperbolic sides and sharp corners without leaving wedges.
+ * pieces: [{ poly, odd }] in the tile's own coordinates. Each is filled light (deep where odd), and deep (light) in
+ * a copy that is a mirror image. The lines between the pieces are drawn thin, once each: every side of a piece that
+ * is no side of the tile. Then the tile's seams, and over them its cuts, in ink. strips: what a tile with no area
+ * shows beyond its cuff (squeezedStrips), under those lines.
  */
-function hypTriFillStrand(a, b, c, color, flipColor, segs = SEG_SAMPLES_FILL) {
-  const dAB = dist(a, b), dBC = dist(b, c), dCA = dist(c, a);
-  if (!(dAB > 1e-5 && dBC > 1e-5 && dCA > 1e-5)) return null;
-  const signed = triSignedAreaDisc(a, b, c);
-  if (!(Math.abs(signed) > 1e-8)) return null;
-  let v0 = a, v1 = b, v2 = c;
-  if (signed < 0) { v1 = c; v2 = b; }
-
-  const pts = [];
-  const pushEdge = (p, q) => {
-    const seg = sampleHypSeg(p, q, segs);
-    // Keep corners crisp under closed Catmull-Rom subdivision by adding near-corner anchors.
-    const d = dist(p, q);
-    if (d > 1e-3 && segs >= 3) {
-      const sh = Math.sinh(d);
-      const tA = 0.04, tB = 0.96;
-      const near = (t) => {
-        const w0 = Math.sinh((1 - t) * d) / sh, w1 = Math.sinh(t * d) / sh;
-        return [w0 * p[0] + w1 * q[0], w0 * p[1] + w1 * q[1], w0 * p[2] + w1 * q[2]];
-      };
-      pts.push(seg[0], near(tA));
-      for (let i = 1; i < seg.length - 1; i++) pts.push(seg[i]);
-      pts.push(near(tB));
-    } else {
-      for (let i = 0; i < seg.length - 1; i++) pts.push(seg[i]);
+function tileEntry(H, Ci, pieces, [light, deep], strips = null) {
+  const strands = strips ? strips.fills.slice() : [], lines = strips ? strips.lines.slice() : [], drawn = new Set(), whole = wholeOf(H).map((v) => apply(Ci, v));
+  const sides = whole.length >= 3 ? normalsOf(whole) : [];
+  const onRim = (m) => sides.some((n) => Math.abs(mdot(m, n)) < 1e-7 * (1 + m[2]));
+  let fills = 0;
+  for (const { poly, odd } of pieces) {
+    const f = poly.length >= 3 ? fillStrand(poly, odd ? deep : light, odd ? light : deep) : null;
+    if (!f) continue;
+    strands.push(f); fills++;
+    for (let k = 0; k < poly.length; k++) {
+      const p = poly[k], q = poly[(k + 1) % poly.length], m = midOf(p, q), s = Math.sqrt(Math.max(1e-300, m[2] * m[2] - m[0] * m[0] - m[1] * m[1]));
+      if (onRim([m[0] / s, m[1] / s, m[2] / s])) continue;
+      const [u, v] = p[0] + p[1] < q[0] + q[1] ? [p, q] : [q, p], key = [u[0], u[1], v[0], v[1]].map((z) => Math.round(z * 1e6)).join(':');
+      if (drawn.has(key)) continue;
+      drawn.add(key);
+      const ln = thinLine(p, q, deep);
+      if (ln) lines.push(ln);
     }
-  };
-  pushEdge(v0, v1);
-  pushEdge(v1, v2);
-  pushEdge(v2, v0);
-  if (pts.length < 3) return null;
-
-  let maxZ = 1;
-  for (let i = 0; i < pts.length; i++) if (pts[i][2] > maxZ) maxZ = pts[i][2];
-  const reach = Math.acosh(Math.max(1, maxZ));
-  return Object.assign(pts, {
-    open: false,
-    look: 'fill',
-    color,
-    flipColor,
-    reach,
-    h: Math.max(dAB, dBC, dCA) / Math.max(1, segs),
-  });
+  }
+  const { cuffs, seams } = partsOf(H);
+  for (const [a, b] of seams) { const ln = seamLine(apply(Ci, a), apply(Ci, b), deep); if (ln) lines.push(ln); }
+  for (const [a, b] of cuffs) { const ln = cutLine(apply(Ci, a), apply(Ci, b)); if (ln) lines.push(ln); }
+  return { entry: entryOf([...strands, ...lines]), fills: fills + (strips ? strips.fills.length : 0), strips: strips ? strips.fills.length : 0 };
 }
 
-/** Build an open hyperbolic geodesic line strand from `a` to `b`. */
-export function hypLineStrand(a, b, { look = 'edge', rib = SUB_EDGE_RIB, wmax = SUB_EDGE_WMAX, color = null, segs = SEG_SAMPLES_LINE } = {}) {
-  const d = dist(a, b);
-  if (!(d > 1e-5)) return null;
-  const pts = sampleHypSeg(a, b, segs);
-  let maxZ = 1;
-  for (let i = 0; i < pts.length; i++) if (pts[i][2] > maxZ) maxZ = pts[i][2];
-  const obj = {
-    open: true,
-    look,
-    rib,
-    wmax,
-    reach: Math.acosh(Math.max(1, maxZ)),
-    h: d / segs,
-  };
-  if (color) obj.color = color;
-  return Object.assign(pts, obj);
+/** What the layer is for a hyperbolic model with pairs of pants: built once for a shape, kept with the model while the shape stands. */
+function builtHyperbolic(model) {
+  const { st, geo } = model, key = shapeKey(st);
+  if (model._quotient && model._quotient.key === key) return model._quotient.made;
+  const keep = (made) => { model._quotient = { key, made }; return made; };
+  const P = st.pants.length, out = new Array(P), hue = pantsColouring(st, geo.sides, QUOTIENT_PALETTE.length);
+  out.byTile = true;
+  const famous = famousOf(model, hue, QUOTIENT_PALETTE);
+  if (famous) return keep(famous);
+  const tri = rigidTriangle(st, geo);
+  let fills = 0, strips = 0, filled = 0;
+  for (let y = 0; y < P; y++) {
+    const H = geo.hex[y], Ci = geo.Ci[y] || I3;
+    const made = tileEntry(H, Ci, tri ? rigidPieces(tri, Ci) : fanPieces(H, Ci), QUOTIENT_PALETTE[hue[y]], P === 1 ? squeezedStrips(st, y, H, Ci, QUOTIENT_PALETTE[hue[y]]) : null);
+    out[y] = made.entry; fills += made.fills; strips += made.strips;
+    if (made.fills) filled++;
+  }
+  const group = tri ? rigidGroup(tri.orders) : null;
+  return keep({ out, fills, strips, filled, name: tri || strips ? 'Quotient' : 'Fan', group });
 }
 
-/** Maximum hyperbolic distance from ORIGIN across a list of unit hyperboloid points. */
-function maxReachOf(pts) {
-  let maxZ = 1;
-  for (let i = 0; i < pts.length; i++) if (pts[i] && pts[i][2] > maxZ) maxZ = pts[i][2];
-  return Math.acosh(Math.max(1, maxZ));
-}
+// ---- a tube (ff, f×, f∗), and a pair of pants squeezed onto its waist (22f): half-strips along the waist
+//
+// A tube is the plane rolled up along one line, its waist; 22f is the plane folded up along one by two half turns.
+// Neither has a piece with area between its features, but each is made of whole copies of one piece all the same:
+// the half-strip between the mirror ALONG the waist and two mirrors ACROSS it. The mirrors across stand half a turn
+// of the waist apart (a quarter where the waist is a crosscap's: its glide is half a turn long, and a glide is two
+// mirrors across and the one along), and on 22f through its two points. A half-strip runs on to the end of the
+// plane; it is drawn as far from the waist as the tube's other prints reach, and no line closes it there.
 
+/** How far from the waist a half-strip is drawn: what the other prints of a tube reach (collars-h.js, rims). */
+const stripHeight = (len) => Math.min(0.65, Math.max(0.28, 0.28 * len));
+/** The point u along the waist (the first axis of the frame it is given in) and q off it, to the left. */
+const offWaist = (u, q) => [Math.sinh(u) * Math.cosh(q), Math.sinh(q), Math.cosh(u) * Math.cosh(q)];
 /**
- * Push 2-colored reflection-quotient subdivision of a convex hyperbolic polygon `(verts, center)`:
- *   - 2m alternating triangles `(O, E_{i-1}, V_i)` [light/deep] and `(O, V_i, E_i)` [deep/light]
- *   - thin interior rays `O -> V_i` and `O -> E_i` (`look: 'edge'`)
- *   - slightly stronger boundary segments `V_i -> V_{i+1}` (`look: 'plain'`)
- * Returns the strand array with `.strands = true` and `.reach`.
+ * The half-strip between the mirrors across the waist at u0 and at u1, from the waist to h off it (to the right of
+ * the waist where h < 0), in the frame F: its sides are the waist, the two mirrors, and the curve that keeps h off
+ * the waist, which is no straight line.
  */
-function subdivideHypPolygon(verts, center, lightHex, deepHex, opts = {}) {
-  const m = verts.length;
-  const strands = [];
-  if (m < 3) return Object.assign(strands, { strands: true, reach: 0 });
-  const mids = new Array(m);
-  for (let i = 0; i < m; i++) mids[i] = hypMid(verts[i], verts[(i + 1) % m]);
-  const lineCol = opts.lineColor || deepHex;
-  const boundCol = opts.boundColor || null;
-  const boundRib = opts.boundRib ?? BOUND_RIB;
-  const boundWmax = opts.boundWmax ?? BOUND_WMAX;
-  const subRib = opts.subRib ?? SUB_EDGE_RIB;
-  const subWmax = opts.subWmax ?? SUB_EDGE_WMAX;
-  const fillSegs = opts.fillSegs ?? SEG_SAMPLES_FILL;
-  const lineSegs = opts.lineSegs ?? SEG_SAMPLES_LINE;
-  const emitBoundary = opts.emitBoundary !== false;
-  const parityOffset = opts.parityOffset | 0;
-
-  // Fill pass first (so ribs & boundaries draw cleanly on top in 2D and WebGL2).
-  for (let i = 0; i < m; i++) {
-    const v = verts[i];
-    const ePrev = mids[(i - 1 + m) % m];
-    const eNext = mids[i];
-    if (ePrev) {
-      const c0 = (parityOffset & 1) ? deepHex : lightHex;
-      const f0 = (parityOffset & 1) ? lightHex : deepHex;
-      const tri = hypTriFillStrand(center, ePrev, v, c0, f0, fillSegs);
-      if (tri) strands.push(tri);
-    }
-    if (eNext) {
-      const c1 = (parityOffset & 1) ? lightHex : deepHex;
-      const f1 = (parityOffset & 1) ? deepHex : lightHex;
-      const tri = hypTriFillStrand(center, v, eNext, c1, f1, fillSegs);
-      if (tri) strands.push(tri);
-    }
-  }
-  // Interior sub-tile rays.
-  for (let i = 0; i < m; i++) {
-    const rayV = hypLineStrand(center, verts[i], { look: 'edge', rib: subRib, wmax: subWmax, color: lineCol, segs: lineSegs });
-    if (rayV) strands.push(rayV);
-    if (mids[i]) {
-      const rayE = hypLineStrand(center, mids[i], { look: 'edge', rib: subRib, wmax: subWmax, color: lineCol, segs: lineSegs });
-      if (rayE) strands.push(rayE);
-    }
-  }
-  // Outer parent-tile boundary lines.
-  if (emitBoundary) {
-    for (let i = 0; i < m; i++) {
-      const edge = hypLineStrand(verts[i], verts[(i + 1) % m], {
-        look: 'plain',
-        rib: boundRib,
-        wmax: boundWmax,
-        color: boundCol || lineCol,
-        segs: lineSegs,
-      });
-      if (edge) strands.push(edge);
-    }
-  }
-
-  return Object.assign(strands, { strands: true, reach: maxReachOf(verts.concat([center])) });
+function stripFill(F, u0, u1, h, color, flipColor) {
+  const [a, b] = h > 0 ? [u0, u1] : [u1, u0], w = Math.abs(u1 - u0), at = (u, q) => apply(F, offWaist(u, q));
+  return curveFill([
+    { len: w, at: (t) => at(a + t * (b - a), 0) },
+    { len: Math.abs(h), at: (t) => at(b, t * h) },
+    { len: w * Math.cosh(h), at: (t) => at(b + t * (a - b), h) },
+    { len: Math.abs(h), at: (t) => at(a, (1 - t) * h) },
+  ], color, flipColor);
 }
 
 /**
- * Exact altitude bisection + light/dark coloring for an isosceles hyperbolic triangle `(apex, base0, base1)`.
- * Splits along the geodesic from `apex` to `mid(base0, base1)`, giving 2 right triangles (and if `depth > 0`,
- * subdivides each right triangle from its barycenter for crisp visual richness on large triangles).
+ * A tube's half-strips for one of its features, in the frame the painters lay the feature's entry in (the waist its
+ * first axis, the feature's own side to the left, one turn of the waist long): `cells` of them, light and deep in
+ * turn, the mirrors across as thin lines, and (once for a tube) the waist in ink.
  */
-function subdivideIsoscelesTriangle(apex, base0, base1, lightHex, deepHex, opts = {}) {
-  const mBase = hypMid(base0, base1);
-  if (!mBase) return subdivideHypPolygon([apex, base0, base1], hypCentroid([apex, base0, base1]), lightHex, deepHex, opts);
-  const strands = [];
-  const lineCol = opts.lineColor || deepHex;
-  const boundCol = opts.boundColor || lineCol;
-  const t0 = hypTriFillStrand(apex, base0, mBase, lightHex, deepHex, SEG_SAMPLES_FILL);
-  const t1 = hypTriFillStrand(apex, mBase, base1, deepHex, lightHex, SEG_SAMPLES_FILL);
-  if (t0) strands.push(t0);
-  if (t1) strands.push(t1);
-  const alt = hypLineStrand(apex, mBase, { look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: lineCol, segs: SEG_SAMPLES_LINE });
-  if (alt) strands.push(alt);
-  const sides = [[apex, base0], [base0, base1], [base1, apex]];
-  for (const [a, b] of sides) {
-    const e = hypLineStrand(a, b, { look: 'plain', rib: BOUND_RIB, wmax: BOUND_WMAX, color: boundCol, segs: SEG_SAMPLES_LINE });
-    if (e) strands.push(e);
+function tubeEntry(len, cells, [light, deep], waist) {
+  const d = len / cells, h = stripHeight(len), fills = [], lines = [];
+  for (let j = 0; j < cells; j++) {
+    const u0 = -len / 2 + j * d;
+    fills.push(stripFill(I3, u0, u0 + d, h, j & 1 ? deep : light, j & 1 ? light : deep));
+    lines.push(thinLine(offWaist(u0, 0), offWaist(u0, h), deep));
   }
-  return Object.assign(strands, { strands: true, reach: maxReachOf([apex, base0, base1]) });
+  if (waist) lines.push(cutLine(offWaist(-len / 2, 0), offWaist(len / 2, 0)));
+  return entryOf([...fills, ...lines].filter(Boolean));
 }
+/** How many half-strips one turn of a tube's waist holds on one side, and one copy of the tube in all. */
+const TUBE = { ff: { cells: 2, perCopy: 4 }, 'f*': { cells: 2, perCopy: 2 }, fx: { cells: 4, perCopy: 4 } };
 
-/** Order signature of a 1-pants triangle (cone/corner/cusp orders, sorted). */
-function triangleOrders(st) {
-  if (!st || st.pants.length !== 1 || st.H || st.X || st.F || st.halfFunnels) return null;
-  if (st.mirrorDouble === 'poly' && (st.corners || []).length === 3) {
-    return { orders: st.corners.slice(), mirror: true };
-  }
-  if (!st.mirrorDouble && (st.B || 0) === 0 && (st.orders || []).length === 3) {
-    return { orders: st.orders.slice(), mirror: false };
-  }
-  return null;
-}
-
-/** Check if an array of 3 orders has an exact isosceles pair `[a, b, c]` and return apex index, or `-1`. */
-function isoscelesApexIndex(orders) {
-  const [a, b, c] = orders;
-  if (a === b && b === c) return -1; // equilateral -> 6-fold barycentric
-  if (b === c) return 0;
-  if (a === c) return 1;
-  if (a === b) return 2;
-  return -1;
-}
-
-/** Build a feature-keyed quotient sub-tiling for elementary hyperbolic cylinders (`ff`, `fx`, `f*`). */
-function subtilingElementary(model) {
-  const [lightHex, deepHex] = QUOTIENT_PALETTE[0];
-  return rims(model, {}, 1, {
-    own: 1,
-    make: (info) => {
-      const { n, rs, open } = info;
-      const strands = [];
-      if (n < 2) return Object.assign(strands, { strands: true, reach: 0 });
-      const steps = Math.max(4, Math.min(12, Math.floor(n / 2)));
-      const innerR = 0.0;
-      const stepN = n / steps;
-      for (let i = 0; i < steps; i++) {
-        const k0 = i * stepN, k1 = (i + 1) * stepN, km = 0.5 * (k0 + k1);
-        const r0 = Math.max(0.08, rs[Math.min(n - 1, Math.round(k0))] * 0.96);
-        const r1 = Math.max(0.08, rs[Math.min(n - 1, Math.round(k1))] * 0.96);
-        const rm = Math.max(0.08, rs[Math.min(n - 1, Math.round(km))] * 0.96);
-        const p0 = info.pt(k0, innerR);
-        const p1 = info.pt(k1, innerR);
-        const q0 = info.pt(k0, r0);
-        const q1 = info.pt(k1, r1);
-        const qm = info.pt(km, rm);
-        const tA = hypTriFillStrand(p0, q0, qm, lightHex, deepHex, 2);
-        const tB = hypTriFillStrand(p0, qm, p1, deepHex, lightHex, 2);
-        const tC = hypTriFillStrand(p1, qm, q1, lightHex, deepHex, 2);
-        if (tA) strands.push(tA);
-        if (tB) strands.push(tB);
-        if (tC) strands.push(tC);
-        const l0 = hypLineStrand(p0, qm, { look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deepHex, segs: 2 });
-        const l1 = hypLineStrand(p1, qm, { look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deepHex, segs: 2 });
-        const b0 = hypLineStrand(q0, q1, { look: 'plain', rib: BOUND_RIB, wmax: BOUND_WMAX, color: deepHex, segs: 2 });
-        if (l0) strands.push(l0);
-        if (l1) strands.push(l1);
-        if (b0) strands.push(b0);
-        if (open && i === 0) {
-          const e0 = hypLineStrand(p0, q0, { look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deepHex, segs: 2 });
-          if (e0) strands.push(e0);
-        }
-      }
-      return Object.assign(strands, { strands: true, reach: info.reach(Math.max(0.1, ...rs)) });
-    },
-  });
+/** The layer on a bare tube, by feature: both funnels of ff (the painters lay the second turned half round), the one line of f∗ and of f×. */
+function subtilingTube(model) {
+  const st = model.st, len = st.cuts[1].len, kind = TUBE[st.elementary];
+  if (!kind || !(len > 0)) return {};
+  if (st.elementary === 'ff') return { 'c1-': tubeEntry(len, kind.cells, QUOTIENT_PALETTE[0], true), 'c1+': tubeEntry(len, kind.cells, QUOTIENT_PALETTE[0], false) };
+  return { c1: tubeEntry(len, kind.cells, QUOTIENT_PALETTE[0], true) };
 }
 
 /**
- * Hyperbolic quotient sub-tiling indexed by pants polygon (`out.byTile = true`), except for elementary cylinders
- * (`ff`, `fx`, `f*`) which return a feature-keyed map.
+ * What a pair of pants with no area shows where it is the whole surface (22f: two points of order 2 and a funnel,
+ * the hexagon squeezed onto the stretch of the waist between the points): the half-strip beyond its cuff, between
+ * the mirrors across the waist through the two points. The tile's copies lay one on each side of every stretch, a
+ * mirror image deep. { fills, lines } in the tile's own coordinates; null for any other tile.
+ */
+function squeezedStrips(st, y, H, Ci, [light, deep]) {
+  if (!H.flat) return null;
+  const side = H.sides.find((x) => x.cuff !== undefined), end = side && st.pants[y][side.cuff], cut = end && end.c !== undefined ? st.cuts[end.c] : null;
+  if (!side || !cut || !cut.open) return null;
+  const n = H.verts.length, a = H.verts[side.from], b = H.verts[(side.from + 1) % n], w = dist(a, b);
+  if (!(w > 1e-6)) return null;
+  // (a frame at the middle of the stretch, heading along it; the funnel is beyond the cuff, where its normal points)
+  const F0 = frameToward(unitPt([a[0] + b[0], a[1] + b[1], a[2] + b[2]]), b), F = mul(Ci, F0), out = mdot(leftOf(F0), side.n) > 0 ? 1 : -1;
+  const h = out * stripHeight(cut.len), fill = stripFill(F, -w / 2, w / 2, h, light, deep);
+  if (!fill) return null;
+  const at = (u, q) => apply(F, offWaist(u, q));
+  return { fills: [fill], lines: [thinLine(at(-w / 2, 0), at(-w / 2, h), deep), thinLine(at(w / 2, 0), at(w / 2, h), deep)].filter(Boolean) };
+}
+
+/**
+ * Hyperbolic layer indexed by pair of pants (`out.byTile = true`), except for a bare tube (`ff`, `fx`, `f*`), which
+ * has no pair of pants and returns a map by feature.
  */
 function subtilingHyperbolic(model) {
   const { st, geo } = model;
   if (!st || !geo) return [];
-  if (st.elementary) return subtilingElementary(model);
-
-  const P = st.pants.length;
-  const out = new Array(P);
-  out.byTile = true;
-
-  // 1. Exact 1-pants triangle cover (equilateral -> 6-fold barycentric, isosceles -> altitude bisection).
-  const tri = triangleOrders(st);
-  if (tri && geo.hex[0] && geo.hex[0].verts.length === 3) {
-    const H0 = geo.hex[0];
-    const Ci0 = geo.Ci[0] || I3;
-    const verts = H0.verts.map((v) => unitPt(apply(Ci0, v)));
-    const center = hypCentroid(verts);
-    const [lightHex, deepHex] = QUOTIENT_PALETTE[0];
-    const apex = isoscelesApexIndex(tri.orders);
-    out[0] = apex >= 0
-      ? subdivideIsoscelesTriangle(verts[apex], verts[(apex + 1) % 3], verts[(apex + 2) % 3], lightHex, deepHex, { lineColor: deepHex })
-      : subdivideHypPolygon(verts, center, lightHex, deepHex, { lineColor: deepHex });
-    return out;
-  }
-
-  // 2. General reflection-quotient subdivision on every pants polygon geo.hex[y] (handles, cusps, funnels, crosscaps, crowns).
-  let totalFills = 0;
-  for (let y = 0; y < P; y++) {
-    const H = geo.hex[y];
-    if (!H || !H.verts || H.verts.length < 3) {
-      out[y] = Object.assign([], { strands: true, reach: 0 });
-      continue;
-    }
-    const Ci = geo.Ci[y] || I3;
-    const verts = H.verts.map((v) => unitPt(apply(Ci, v)));
-    const center = ORIGIN.slice();
-    const [lightHex, deepHex] = QUOTIENT_PALETTE[y % QUOTIENT_PALETTE.length];
-    const tile = subdivideHypPolygon(verts, center, lightHex, deepHex, {
-      lineColor: deepHex,
-      boundColor: deepHex,
-      boundRib: BOUND_RIB,
-      boundWmax: BOUND_WMAX,
-    });
-    for (let i = 0; i < tile.length; i++) if (tile[i].look === 'fill') totalFills++;
-    out[y] = tile;
-  }
-  // Zero-area waist degenerates (such as 22f, whose two order-2 cones sit on the funnel cuff) fall back to strip triangles.
-  if (totalFills === 0) return subtilingElementary(model);
-  return out;
+  if (st.elementary) return subtilingTube(model);
+  return builtHyperbolic(model).out;
 }
 
-/** Build a Euclidean Voronoi-cell reflection-quotient subdivision from `collars` `info`. */
-function subtileCellE(info, paletteIdx = 0) {
-  const { n, rs, open } = info;
-  const [lightHex, deepHex] = QUOTIENT_PALETTE[paletteIdx % QUOTIENT_PALETTE.length];
-  const strands = [];
-  if (n < 3) return Object.assign(strands, { strands: true, reach: 0 });
-  const center = [0, 0, 1];
-  // Use a clean angular decimation (multiple of order if available) so triangles stay bold and crisp.
-  const order = Math.max(1, info.order || 1);
-  const kBase = order > 1 ? order * (order <= 3 ? 2 : 1) : 6;
-  const count = open ? Math.max(3, Math.min(6, Math.round(n / 6))) : Math.max(4, Math.min(16, kBase));
-  const step = n / count;
-  const verts = new Array(open ? count + 1 : count);
-  for (let i = 0; i < verts.length; i++) {
-    const idx = Math.min(n - 1, Math.round(i * step));
-    const r = Math.max(0.01, rs[open ? idx : idx % n]);
-    verts[i] = info.pt(open ? idx : idx % n, r);
-  }
-  const lim = open ? count : count;
-  for (let i = 0; i < lim; i++) {
-    const a = verts[i];
-    const b = verts[open ? i + 1 : (i + 1) % count];
-    const mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]), 1];
-    const t0 = [center, a, mid];
-    const t1 = [center, mid, b];
-    const tri0 = Object.assign(t0, { open: false, look: 'fill', color: lightHex, flipColor: deepHex });
-    const tri1 = Object.assign(t1, { open: false, look: 'fill', color: deepHex, flipColor: lightHex });
-    strands.push(tri0, tri1);
-    strands.push(Object.assign([center, a], { open: true, look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deepHex }));
-    strands.push(Object.assign([center, mid], { open: true, look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deepHex }));
-    strands.push(Object.assign([a, b], { open: true, look: 'plain', rib: BOUND_RIB, wmax: BOUND_WMAX, color: deepHex }));
-  }
-  if (open && verts.length >= 2) {
-    strands.push(Object.assign([center, verts[verts.length - 1]], { open: true, look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deepHex }));
-  }
-  let top = 0;
-  for (let i = 0; i < rs.length; i++) if (rs[i] > top) top = rs[i];
-  return Object.assign(strands, { strands: true, reach: info.reach(top) });
-}
-
-/** Euclidean quotient sub-tiling across all 17 wallpapers and 7 friezes (rosettes return []). */
-function subtilingEuclid(model, starts) {
+/** The flat layer: the triangles of the bigger group (kaleido.js). A rosette has none. */
+function subtilingEuclid(model) {
   if (model.euclid && model.st && model.st.rosette) return [];
-  let idx = 0;
-  return collars(model, 1, starts, {
-    own: 1,
-    make: (info) => subtileCellE(info, idx++),
-  });
+  return kaleidoOf(model, QUOTIENT_PALETTE) || [];
 }
 
-/** Normalize a 3D sphere vector to unit length. */
-function sNorm(v) {
-  const L = Math.hypot(v[0], v[1], v[2]) || 1;
-  return [v[0] / L, v[1] / L, v[2] / L];
-}
-
-/** Spherical Voronoi-cell reflection-quotient subdivision from `collars` `info`. */
-function subtileCellS(info, paletteIdx = 0) {
-  const { n, rs, open } = info;
-  const [lightHex, deepHex] = QUOTIENT_PALETTE[paletteIdx % QUOTIENT_PALETTE.length];
-  const strands = [];
-  if (n < 3) return Object.assign(strands, { strands: true, reach: 0 });
-  const center = sNorm(info.pt(0, 0));
-  const order = Math.max(1, info.order || 1);
-  const kBase = order > 1 ? order * (order <= 2 ? 4 : order <= 3 ? 2 : 1) : 12;
-  const count = Math.max(6, Math.min(24, open ? Math.max(4, Math.round(n / 4)) : kBase));
-  const step = n / count;
-  const verts = new Array(open ? count + 1 : count);
-  for (let i = 0; i < verts.length; i++) {
-    const idx = Math.min(n - 1, Math.round(i * step));
-    const r = Math.min(Math.PI * 0.48, Math.max(0.02, rs[open ? idx : idx % n]));
-    verts[i] = sNorm(info.pt(open ? idx : idx % n, r));
-  }
-  for (let i = 0; i < count; i++) {
-    const a = verts[i];
-    const b = verts[open ? i + 1 : (i + 1) % count];
-    const mid = sNorm([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
-    // Sample midpoint along each edge slightly so spherical triangles hug great circles.
-    const ca = sNorm([center[0] + a[0], center[1] + a[1], center[2] + a[2]]);
-    const cm = sNorm([center[0] + mid[0], center[1] + mid[1], center[2] + mid[2]]);
-    const cb = sNorm([center[0] + b[0], center[1] + b[1], center[2] + b[2]]);
-    const tri0 = Object.assign([center, ca, a, mid, cm], { open: false, look: 'fill', color: lightHex, flipColor: deepHex });
-    const tri1 = Object.assign([center, cm, mid, b, cb], { open: false, look: 'fill', color: deepHex, flipColor: lightHex });
-    strands.push(tri0, tri1);
-    strands.push(Object.assign([center, ca, a], { open: true, look: 'edge', rib: 0.012, wmax: 1.8, color: deepHex }));
-    strands.push(Object.assign([center, cm, mid], { open: true, look: 'edge', rib: 0.012, wmax: 1.8, color: deepHex }));
-    strands.push(Object.assign([a, mid, b], { open: true, look: 'plain', rib: 0.018, wmax: 2.6, color: deepHex }));
-  }
-  if (open && verts.length >= 2) {
-    const last = verts[verts.length - 1];
-    const cl = sNorm([center[0] + last[0], center[1] + last[1], center[2] + last[2]]);
-    strands.push(Object.assign([center, cl, last], { open: true, look: 'edge', rib: 0.012, wmax: 1.8, color: deepHex }));
-  }
-  let top = 0;
-  for (let i = 0; i < rs.length; i++) if (rs[i] > top) top = rs[i];
-  return Object.assign(strands, { strands: true, reach: info.reach(top) });
-}
-
-/** Exact octahedral ∗432 quotient covering all 8 octants of S² (48 alternating spherical triangles). */
-function octahedralQuotientStrands() {
-  const [lightHex, deepHex] = QUOTIENT_PALETTE[0];
-  const strands = [];
-  const sampleArc = (p, q, steps = 4) => {
-    const out = new Array(steps + 1);
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      out[i] = sNorm([p[0] * (1 - t) + q[0] * t, p[1] * (1 - t) + q[1] * t, p[2] * (1 - t) + q[2] * t]);
-    }
-    return out;
-  };
-  const fills = [];
-  const subEdges = [];
-  const boundEdges = [];
-  for (const sx of [1, -1]) {
-    for (const sy of [1, -1]) {
-      for (const sz of [1, -1]) {
-        const X = [sx, 0, 0];
-        const Y = [0, sy, 0];
-        const Z = [0, 0, sz];
-        // Outward CCW winding around the octant centroid.
-        const [a, b, c] = (sx * sy * sz > 0) ? [X, Y, Z] : [X, Z, Y];
-        const O = sNorm([a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]]);
-        const mAB = sNorm([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
-        const mBC = sNorm([b[0] + c[0], b[1] + c[1], b[2] + c[2]]);
-        const mCA = sNorm([c[0] + a[0], c[1] + a[1], c[2] + a[2]]);
-        const ring = [a, mAB, b, mBC, c, mCA];
-        for (let i = 0; i < 6; i++) {
-          const p = ring[i];
-          const q = ring[(i + 1) % 6];
-          const op = sNorm([O[0] + p[0], O[1] + p[1], O[2] + p[2]]);
-          const pq = sNorm([p[0] + q[0], p[1] + q[1], p[2] + q[2]]);
-          const qo = sNorm([q[0] + O[0], q[1] + O[1], q[2] + O[2]]);
-          const col = (i & 1) === 0 ? lightHex : deepHex;
-          const flip = (i & 1) === 0 ? deepHex : lightHex;
-          fills.push(Object.assign([O, op, p, pq, q, qo], { open: false, look: 'fill', color: col, flipColor: flip }));
-          subEdges.push(Object.assign(sampleArc(O, p, 3), { open: true, look: 'edge', rib: 0.012, wmax: 1.8, color: deepHex }));
-        }
-        boundEdges.push(
-          Object.assign(sampleArc(a, b, 4), { open: true, look: 'plain', rib: 0.018, wmax: 2.6, color: deepHex }),
-          Object.assign(sampleArc(b, c, 4), { open: true, look: 'plain', rib: 0.018, wmax: 2.6, color: deepHex }),
-          Object.assign(sampleArc(c, a, 4), { open: true, look: 'plain', rib: 0.018, wmax: 2.6, color: deepHex }),
-        );
-      }
-    }
-  }
-  strands.push(...fills, ...subEdges, ...boundEdges);
-  return Object.assign(strands, { strands: true, reach: Math.PI });
-}
-
-/** Spherical quotient sub-tiling across all spherical orbifolds including bare sphere `1`. */
-function subtilingSphere(model, starts) {
-  if (model.st && model.st.spec && (model.st.spec.trivial || model.st.spec.sig === '1')) {
-    return [octahedralQuotientStrands()];
-  }
-  let idx = 0;
-  return collars(model, 1, starts, {
-    own: 1,
-    make: (info) => subtileCellS(info, idx++),
-  });
+/** The round layer: the triangles of the bigger group (kaleido.js). */
+function subtilingSphere(model) {
+  return kaleidoOf(model, QUOTIENT_PALETTE) || [];
 }
 
 /**
- * Compute the "Quotient" layer sub-tiling for any orbifold model (`H`, `E`, `S`, or `B`).
- * For non-elementary hyperbolic surfaces, returns a pants-indexed array with `.byTile = true`.
- * For elementary hyperbolic cylinders (`ff`, `fx`, `f*`), returns a feature-keyed object.
- * For Euclidean and spherical orbifolds, returns a feature-indexed array.
+ * The layer's strands for any model. For a hyperbolic surface with pairs of pants an array by pair of pants with
+ * `.byTile = true`; for a bare tube a map by feature; for a flat or a round one an array by feature. The pieces
+ * stand where the surface's own points and lines are: where a feature's mark has been turned to changes nothing.
  */
-export function subtilingOf(model, starts = null) {
+export function subtilingOf(model) {
   if (!model || model.kind === 'B') return [];
   if (model.kind === 'H') return subtilingHyperbolic(model);
-  if (model.kind === 'E') return subtilingEuclid(model, starts);
-  if (model.kind === 'S') return subtilingSphere(model, starts);
+  if (model.kind === 'E') return subtilingEuclid(model);
+  if (model.kind === 'S') return subtilingSphere(model);
   return [];
 }
 
-/** Known named exact quotient descriptors for read-only telemetry / API inspection. */
-function exactQuotientName(st) {
-  if (!st.mirrorDouble && (st.B || 0) === 0 && !st.H && !st.X && !st.F && !st.halfFunnels) {
-    const os = (st.orders || []).slice().sort((a, b) => (a === Infinity ? 1e9 : a) - (b === Infinity ? 1e9 : b));
-    if (os.length === 3) {
-      if (os[0] === Infinity) return '∗23∞';
-      if (os[0] === os[1] && os[1] === os[2]) return `∗23${2 * os[0]}`;
-    }
-  }
-  return null;
+/**
+ * 'Quotient' or 'Fan': what the layer is on this surface, for the name its line has in the list. It builds nothing
+ * (the list asks at every surface, whatever is drawn), and says what subtilingInfo says. null where the layer draws
+ * nothing.
+ */
+export function subtilingName(model) {
+  if (!model || model.kind === 'B') return null;
+  if (model.kind === 'E' || model.kind === 'S') return model.kind === 'E' && model.euclid && model.st && model.st.rosette ? null : 'Quotient';
+  const { st, geo } = model;
+  if (!st || !geo) return null;
+  if (st.elementary) return TUBE[st.elementary] ? 'Quotient' : null;
+  if (famousInfo(model) || rigidTriangle(st, geo)) return 'Quotient';
+  // (a pair of pants squeezed onto its waist, where it is the whole surface: 22f, squeezedStrips)
+  if (st.pants.length === 1 && geo.hex[0] && geo.hex[0].flat) return 'Quotient';
+  return 'Fan';
 }
 
 /**
- * Return concise metadata about the Quotient sub-tiling for `model` (`window.orbiflow.state().subtiling`).
- * `{ label, quotient, tilesPerDomain, exact }` or `null` on bad orbifolds / rosettes.
+ * What the layer is on this surface, for the page's state (`window.orbiflow.state().subtiling`) and its list:
+ *   name            'Fan' where the pieces are the flags of the hexagons, 'Quotient' everywhere else
+ *   label           one line that says which, and of what
+ *   quotient        the bigger group by its sign (∗237); '' for the fan, and for a tube's mirrors, whose group the
+ *                   page has no sign for
+ *   tilesPerDomain  how many pieces one copy of the surface holds
+ *   exact           every piece is a copy of one piece under one group: not so for the fan, nor for a flat surface
+ *                   whose slider has left the shape it opened in (its triangles are then the opening's, stretched)
+ * null where the layer draws nothing (a rosette, a bad signature).
  */
 export function subtilingInfo(model) {
   if (!model || model.kind === 'B') return null;
-  if (model.kind === 'E') {
-    if (model.euclid && model.st && model.st.rosette) return null;
-    const feats = featuresOf(model).length;
-    return {
-      label: `Cell reflection quotient (${Math.max(1, feats)} cells)`,
-      quotient: '∗2',
-      tilesPerDomain: Math.max(1, feats) * 12,
-      exact: false,
-    };
-  }
-  if (model.kind === 'S') {
-    if (model.st && model.st.spec && (model.st.spec.trivial || model.st.spec.sig === '1')) {
-      return {
-        label: 'Octahedral ∗432 quotient (48 sub-tiles)',
-        quotient: '∗432',
-        tilesPerDomain: 48,
-        exact: true,
-      };
-    }
-    const feats = featuresOf(model).length;
-    return {
-      label: `Spherical cell quotient (${Math.max(1, feats)} cells)`,
-      quotient: model.st && model.st.spec && model.st.spec.sig ? model.st.spec.sig : '∗',
-      tilesPerDomain: Math.max(1, feats) * 12,
-      exact: false,
-    };
+  if (model.kind === 'E' || model.kind === 'S') {
+    if (model.kind === 'E' && model.euclid && model.st && model.st.rosette) return null;
+    return kaleidoInfo(model);
   }
   const { st, geo } = model;
   if (!st || !geo) return null;
-  if (st.elementary) {
-    return {
-      label: 'Cylinder strip quotient (24 sub-tiles)',
-      quotient: '∗2',
-      tilesPerDomain: 24,
-      exact: false,
-    };
-  }
-  const P = st.pants.length;
-  const tri = triangleOrders(st);
-  if (tri && geo.hex[0] && geo.hex[0].verts.length === 3) {
-    const apex = isoscelesApexIndex(tri.orders);
-    const mult = tri.mirror ? 1 : 2;
-    const subPerHex = apex >= 0 ? 2 : 6;
-    const tilesPerDomain = subPerHex * mult;
-    const q = exactQuotientName(st) || (apex >= 0 ? `∗2${tri.orders[apex]}${2 * tri.orders[(apex + 1) % 3]}` : '∗');
-    return {
-      label: `${apex >= 0 ? 'Isosceles altitude' : 'Triangle barycentric'} quotient (${tilesPerDomain} sub-tiles)`,
-      quotient: q,
-      tilesPerDomain,
-      exact: !!exactQuotientName(st) || apex >= 0,
-    };
-  }
-  let subPerHexSum = 0;
-  for (let y = 0; y < P; y++) {
-    const h = geo.hex[y];
-    if (!h || !h.verts || h.verts.length < 3) continue;
-    const Ci = geo.Ci[y] || I3;
-    const verts = h.verts.map((v) => unitPt(apply(Ci, v)));
-    const m = verts.length;
-    for (let i = 0; i < m; i++) {
-      const a = verts[i], b = verts[(i + 1) % m];
-      const mid = hypMid(a, b);
-      if (!mid) continue;
-      if (dist(ORIGIN, a) > 1e-5 && dist(a, mid) > 1e-5 && dist(mid, ORIGIN) > 1e-5 && Math.abs(triSignedAreaDisc(ORIGIN, a, mid)) > 1e-8) subPerHexSum++;
-      if (dist(ORIGIN, mid) > 1e-5 && dist(mid, b) > 1e-5 && dist(b, ORIGIN) > 1e-5 && Math.abs(triSignedAreaDisc(ORIGIN, mid, b)) > 1e-8) subPerHexSum++;
-    }
-  }
-  if (subPerHexSum === 0) {
-    return {
-      label: 'Cylinder strip quotient (24 sub-tiles)',
-      quotient: '∗2',
-      tilesPerDomain: 24,
-      exact: false,
-    };
-  }
-  const tilesPerDomain = subPerHexSum * 2;
-  return {
-    label: `Pants reflection quotient (${tilesPerDomain} sub-tiles)`,
-    quotient: '∗',
-    tilesPerDomain,
-    exact: false,
-  };
+  // (a tube's mirrors make a group with no sign on this page: a half-strip has one open end, and the page writes
+  // an open end between two mirrors only where there are two of them, ∗|∗)
+  const strips = (n) => ({ name: 'Quotient', label: `Quotient: ${n} half-strips between the mirror along the waist and the mirrors across it`, quotient: '', tilesPerDomain: n, exact: true });
+  if (st.elementary) return TUBE[st.elementary] ? strips(TUBE[st.elementary].perCopy) : null;
+  const made = builtHyperbolic(model);
+  if (made.info) return made.info;
+  // (a copy of the surface is a front and a back tile of each pair of pants; where the back IS the front in a mirror
+  // of the surface, a mirror's polygon and a crown's, it is the front tiles alone)
+  const perCopy = made.fills * (st.mirrorDouble ? 1 : 2);
+  if (made.strips) return strips(perCopy);
+  if (made.group) return { name: 'Quotient', label: `Quotient: ${perCopy} ${perCopy === 1 ? 'triangle' : 'triangles'} of ${made.group.sign}`, quotient: made.group.sign, tilesPerDomain: perCopy, exact: true };
+  // (a pair of pants with two points of order 2 has no area, and no flags: 22222 has three pairs of pants and one with area)
+  const P = st.pants.length, of = made.filled === P ? (P === 1 ? 'the pair of pants' : `${P} pairs of pants`) : `the ${made.filled === 1 ? 'one pair of pants that has' : `${made.filled} pairs of pants that have`} area, of ${P}`;
+  return { name: 'Fan', label: `Fan: ${perCopy} pieces, the flags of ${of}`, quotient: '', tilesPerDomain: perCopy, exact: false };
 }

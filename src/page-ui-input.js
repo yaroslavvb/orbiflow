@@ -927,6 +927,7 @@ export function createPrintMenuUI(deps) {
     figured,
     fluidy,
     enginePrint = (k) => k,
+    quotientName = () => 'Quotient',
     marksDefault,
     marksOn,
     getPrint,
@@ -1216,6 +1217,9 @@ export function createPrintMenuUI(deps) {
       }
       b.setAttribute('aria-checked', String(kind === selected));
       b.hidden = noPrintOn(m, kind);
+      // (the Quotient's line is named for what the layer is on this surface: "Fan" where its pieces are copies of
+      // one another under no group. His pick of Sun 20 Dec 2026: "The fan stays for the rest, under its own name".)
+      if (kind === 'quotient') { const nm = b.querySelector('.print-name'), want = (m && quotientName(m)) || 'Quotient'; if (nm && nm.textContent !== want) nm.textContent = want; }
     }
     if (printMenuEl) {
       for (const pair of printMenuEl.querySelectorAll('.print-pair')) {

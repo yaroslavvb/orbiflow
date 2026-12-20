@@ -762,7 +762,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   // other painter draws such a surface always. It has few copies in the picture.
   const cellTooLarge = !!(domainGLSupported && m.kind === 'H' && !symPainted && disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts));
   const manyFigures = () => { const area = figured(print.kind) && chartNow !== 'uhp' ? areaOfState(m.st) : 0; return area > 0 && area < 1; };
-  const strandsOnly = cellTooLarge || (m.kind === 'H' && print.kind === 'quotient') || ((m.kind === 'H' || m.kind === 'E') && print.kind === 'pants') || (decomposing && (m.kind === 'E'
+  const strandsOnly = cellTooLarge || ((m.kind === 'H' || m.kind === 'E') && (print.kind === 'quotient' || print.kind === 'pants')) || (decomposing && (m.kind === 'E'
     ? isWallpaper && activeEuclidChart() === 'plane'
     : m.kind === 'H' && !symPainted && !!m.st.cuts && Object.keys(m.st.cuts).length > 0 && !manyFigures()));
   // The Voronoi of the hyperbolic plane and of the flat one goes by one rule under Play, in its last exposure and at

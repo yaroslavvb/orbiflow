@@ -27,137 +27,16 @@
 //                            no pairs of pants
 //   pantsInfo(model, cut) -> { cut, cuts, pants, pieces } for the page's state and the checks
 
-import { apply, mul, inv, mdot, mcross, unitPt, unitLn, dist, triArea } from './hyp.js';
+import { apply, mul, inv, dist } from './hyp.js';
 import { geometry, TileSet, locate, inCollar } from './tree.js';
-import { sampleHypSeg, hypLineStrand } from './subtiling.js';
+import { HORN, normalsOf, clipConvex, clipSegment, areaOf, partsOf, hypLineStrand, fillStrand, pantsColouring } from './hyp-pieces.js';
 import { PANTS_CUTS, pantsCutState, pantsCutNames, hasTreePants, memoOf } from './pants-cuts.js';
 import { hasPantsFlat, pantsOfFlat, pantsInfoFlat } from './pants-flat.js';
 import { PANTS_PALETTE, PANTS_INK, CUT_RIB, CUT_WMAX, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
 
 export { PANTS_PALETTE, PANTS_INK };
-/**
- * How far beyond its horocycle of length 1 a cusp's horn is filled. There the horn is a thousandth of a unit wide.
- * Deeper, a tile's own coordinates grow like e^depth, and the painters' tests of a piece (which way round it runs,
- * whether its middle sees all of it) are products of three such numbers: at 10 they no longer tell. The half plane
- * can stand 12 deep in a cusp (model.js, CUSP_DEPTH_MAX_UHP): below this depth the layer shows the ground there.
- */
-export const HORN = 7;
-const TOL = 1e-10;
+export { HORN, clipConvex, clipSegment, areaOf };
 
-// ---- convex pieces of the hyperbolic plane, as lists of points of the hyperboloid, counter-clockwise
-
-/** The outward normals of a convex polygon's sides (side k from point k to the next). */
-function normalsOf(verts) {
-  const n = verts.length, out = new Array(n);
-  for (let k = 0; k < n; k++) {
-    let ln = unitLn(mcross(verts[k], verts[(k + 1) % n])), far = 0;
-    // (outward: every other corner lies on its inner side; the one farthest from the line says which side that is)
-    for (let j = 0; j < n; j++) { if (j === k || j === (k + 1) % n) continue; const d = mdot(verts[j], ln) / (1 + verts[j][2]); if (Math.abs(d) > Math.abs(far)) far = d; }
-    if (far > 0) ln = [-ln[0], -ln[1], -ln[2]];
-    out[k] = ln;
-  }
-  return out;
-}
-const within = (x, n) => mdot(x, n) <= TOL * (1 + Math.abs(x[2]));
-/** Where the side from a (inside) to b (outside), or the other way, crosses the line n. */
-function crossing(a, b, da, db) { return unitPt([a[0] * db - b[0] * da, a[1] * db - b[1] * da, a[2] * db - b[2] * da]); }
-
-/** What of the convex polygon `poly` lies on the inner side of every line of `normals`: a convex polygon, or []. */
-export function clipConvex(poly, normals) {
-  let cur = poly;
-  for (const n of normals) {
-    if (cur.length < 3) return [];
-    const out = [];
-    for (let i = 0; i < cur.length; i++) {
-      const a = cur[i], b = cur[(i + 1) % cur.length], da = mdot(a, n), db = mdot(b, n), ina = within(a, n), inb = within(b, n);
-      if (ina) out.push(a);
-      if (ina !== inb && da * db < 0) out.push(crossing(a, b, da, db));
-    }
-    cur = out;
-  }
-  const kept = [];
-  for (const p of cur) if (!kept.length || dist(kept[kept.length - 1], p) > MERGE) kept.push(p);
-  while (kept.length > 1 && dist(kept[0], kept[kept.length - 1]) <= MERGE) kept.pop();
-  return kept.length >= 3 ? kept : [];
-}
-/** What of the stretch from a to b lies on the inner side of every line: [a, b], or null. */
-export function clipSegment(a, b, normals) {
-  for (const n of normals) {
-    const da = mdot(a, n), db = mdot(b, n), ina = within(a, n), inb = within(b, n);
-    if (!ina && !inb) return null;
-    if (ina === inb) continue;
-    if (!(da * db < 0)) { if (ina) b = a; else a = b; continue; }
-    const x = crossing(a, b, da, db);
-    if (ina) b = x; else a = x;
-  }
-  return dist(a, b) > 1e-6 ? [a, b] : null;
-}
-/** The area of a convex polygon. */
-export function areaOf(poly) {
-  let s = 0;
-  for (let i = 1; i + 1 < poly.length; i++) s += triArea(poly[0], poly[i], poly[i + 1]);
-  return Math.abs(s);
-}
-
-/**
- * A hexagon as convex pieces, in its standard position: its polygon (cut off at a cusp's chord, pants.js), and for
- * every cusp the horn beyond that chord, between the two seams that run to the cusp, HORN deep. (A pair of pants
- * squeezed onto a segment has no area: no piece.) And its cuffs, each the stretch [from, to].
- */
-function partsOf(H) {
-  const regions = [], cuffs = [], seams = [], n = H.verts.length;
-  if (!H.flat && n >= 3) regions.push(H.verts);
-  for (let i = 0; i < 3; i++) {
-    const e = H.end[i];
-    if (e.kind !== 'cusp' || H.flat) continue;
-    const k = Math.exp(-HORN), sh = Math.sinh(HORN), deep = (p) => [k * p[0] + sh * e.X[0], k * p[1] + sh * e.X[1], k * p[2] + sh * e.X[2]];
-    regions.push([e.ta, deep(e.a), deep(e.b), e.tb]);
-    seams.push([e.ta, deep(e.a)], [e.tb, deep(e.b)]);
-  }
-  for (const s of H.sides) {
-    if (s.cuff !== undefined) cuffs.push([H.verts[s.from], H.verts[(s.from + 1) % n]]);
-    else if (s.seam !== undefined) seams.push([H.verts[s.from], H.verts[(s.from + 1) % n]]);
-  }
-  return { regions, cuffs, seams };
-}
-
-// ---- strands (the painters' own: subtiling.js)
-
-/** Corners nearer each other than this are one corner: a side that short would need its own fine points, and shows as nothing. */
-const MERGE = 1e-4;
-/**
- * A filled convex piece. The painters lay a smooth curve through a strand's points (smooth.js: Catmull-Rom, every
- * step taken as equally long), so a side's points are not laid evenly: towards each corner they close in by a
- * quarter at a time, down to a 64th of the step of the shorter of the two sides that meet there. Then a corner stays
- * a corner (the curve cuts it by less than a thousandth of a step), and no stretch is more than four times its
- * neighbour: the curve never runs past a point and back. Where it did (one more point 0.02 from each corner, between
- * steps of 0.4: first try, Sat 19 Dec 2026) the mesh maker no longer saw the whole piece from its middle, cut it by
- * its corners instead, and took the cut of another piece with as many points: sides came out as straight chords.
- */
-function fillStrand(verts, color) {
-  const n = verts.length;
-  if (n < 3 || !(areaOf(verts) > 1e-7)) return null;
-  const len = new Array(n), step = new Array(n), segs = new Array(n);
-  for (let i = 0; i < n; i++) { len[i] = dist(verts[i], verts[(i + 1) % n]); segs[i] = Math.max(2, Math.min(24, Math.ceil(len[i] / 0.45))); step[i] = len[i] / segs[i]; }
-  const pts = [], LOG4 = Math.log(4);
-  let maxZ = 1, top = 0;
-  for (let i = 0; i < n; i++) {
-    const p = verts[i], q = verts[(i + 1) % n], d = len[i], s = step[i], sh = Math.sinh(d);
-    pts.push(p);
-    if (!(d > 0) || !(sh > 0) || !Number.isFinite(sh)) continue;
-    const at = (u) => { const w0 = Math.sinh((1 - u) * d) / sh, w1 = Math.sinh(u * d) / sh; return [w0 * p[0] + w1 * q[0], w0 * p[1] + w1 * q[1], w0 * p[2] + w1 * q[2]]; };
-    // (how many quarterings bring this side's step down to the corner's: three at least, ten at most)
-    const fine = (other) => Math.max(3, Math.min(10, Math.ceil(Math.log((64 * s) / Math.min(s, other)) / LOG4 - 1e-9)));
-    const k0 = fine(step[(i + n - 1) % n]), k1 = fine(step[(i + 1) % n]);
-    for (let k = k0; k >= 1; k--) pts.push(at(s / 4 ** k / d));
-    for (let j = 1; j < segs[i]; j++) pts.push(at(j / segs[i]));
-    for (let k = 1; k <= k1; k++) pts.push(at(1 - s / 4 ** k / d));
-    if (s > top) top = s;
-  }
-  if (pts.length < 3) return null;
-  for (const p of pts) if (p[2] > maxZ) maxZ = p[2];
-  return Object.assign(pts, { open: false, look: 'fill', color, flipColor: color, reach: Math.acosh(Math.max(1, maxZ)), h: top });
-}
 /**
  * Has a pair of pants of this state a tone for its back? Not where its back tile is its front tile seen in one of the
  * surface's own mirrors: a pattern in two tones there has lost that mirror ("∗pqr's show two colors, and break the
@@ -192,23 +71,8 @@ const entryOf = (strands) => {
   return Object.assign(strands, { strands: true, reach });
 };
 
-/**
- * A colour for every pair of pants of a state: of the palette's colours that no pair of pants across one of its cuts
- * has, the one given least so far. So each has a colour of its own while the palette lasts (Klein's four), and where
- * there are more, two that share a cut still differ.
- */
-export function pantsColours(st, sides) {
-  const P = st.pants.length, N = PANTS_PALETTE.length, near = st.pants.map(() => new Set()), col = new Array(P).fill(-1), given = new Array(N).fill(0);
-  for (const c of Object.keys(sides)) { const s = sides[c]; if (s && s[0] && s[1] && s[0].y !== s[1].y) { near[s[0].y].add(s[1].y); near[s[1].y].add(s[0].y); } }
-  for (let y = 0; y < P; y++) {
-    const used = new Set([...near[y]].map((z) => col[z]));
-    let best = -1;
-    for (let k = 0; k < N; k++) if (!used.has(k) && (best < 0 || given[k] < given[best])) best = k;
-    col[y] = best < 0 ? y % N : best;
-    given[col[y]] += 1;
-  }
-  return col;
-}
+/** A colour of the palette for every pair of pants of a state: no two that share a cut alike (hyp-pieces.js). */
+export const pantsColours = (st, sides) => pantsColouring(st, sides, PANTS_PALETTE.length);
 
 /** The surface's own cut: each tile is its hexagon, whole. */
 function ownEntries(geo) {

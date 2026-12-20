@@ -800,6 +800,47 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **The Quotient, redone: what was taken as said, and what is still his.** Typed, 20 Dec: *"Implement fixes for
+  quotient. … Choice 2, use hues for different pants. Choice 3. mirror can give different shade"*, of six steps picked
+  on the page "A pattern for famous orbifolds: your choices", and while it was made: *"Some of these look quite bad,
+  so make sure the ones which have holes in them. I think the whole quotient can basically be redone."* Built
+  (`REQUESTS.md`, the entry of that day, Hub #452): real copies of a bigger group wherever there is one, the fan
+  elsewhere under the name Fan, a hue for each pair of pants, light and deep for a piece and its mirror image, no
+  ground through a fill. Still his to say:
+  (a) **A lit piece in each copy.** The fourth of the six steps was "One lit piece per copy". It was the page's
+  other answer to Choice 2, which he answered with the hues, so it was not built. It can go on top of the hues (one
+  piece of every copy of the surface a shade brighter, so that the copies can be counted): only on his word.
+  (b) **A flat surface whose slider has left the shape it opened in.** `2222`, `∗2222`, `2∗22`, `o`, `∗∗`, `∗×`,
+  `××`, `22∗` and `22×` open on a square grid and are made of the triangles of `∗442` there. Under a Length or a
+  Twist the same triangles are carried along with the surface and go unequal; the line is still named Quotient, and
+  the page's state says "stretched … no longer alike". The other ways: the fan of the surface's own cell away from
+  the opening shape; or another name for the line there.
+  (c) **Which bigger group, where a surface is made of several.** A rigid surface shows the biggest: `333` the
+  triangles of `∗632`, twelve to a copy, its three points at 6-fold points of that group; `444` those of `∗238`; `222`
+  those of `∗432`; `442` those of the `∗442` in which its 2-fold point is a 4-fold one. Then three alike points look
+  alike. The other way is the surface's own mirror double (`∗333` for `333`: two triangles to a copy), which is
+  coarser and says less.
+  (d) **How far a tube's half-strips are drawn.** A half-strip of `ff`, `f∗`, `f×` or `22f` runs to the end of the
+  plane. It is drawn 0.28 to 0.65 from the waist, as far as the tube's other prints reach, with no line where it
+  stops; a frieze's is drawn one unit. Drawn to the end, the whole picture of a tube would be fills.
+  (e) **The word Fan.** It is this page's word for the pieces a hexagon is cut into from its middle; he has not
+  used it. The list shows it on every hyperbolic surface that is no rigid triangle and no tube.
+  (f) **The door to a famous shape.** The fifth step was "Famous shapes become places a surface can go to". Two
+  were found and are places now: Bolza's surface, where `oo` is 96 triangles of `∗238`, and Klein's, where `ooo` is
+  336 of `∗237` (`src/famous-shapes.js`). The page opens each by its address and the Quotient draws the triangles
+  there; nothing on the page leads to them yet. Bolza's is the page's own `oo` with its three Lengths at 3.0571,
+  3.0571 and 4.8969 and no Twist, but a hand does not stop a slider within the 5 parts in 100,000 that count as
+  standing there; Klein's has other pairs of pants than `ooo` opens with, and six Twists of three eighths. The ways in, each new to the page: (1) the book's own lines for the hosts ("Genus-3
+  Surface (Klein Quartic Host)") open at the shape; (2) a line of its own in the book for each shape; (3) one key in
+  the list of prints, shown under the Quotient on a surface that has such a shape, that goes there and comes back;
+  (4) the Length and Twist sliders hold at a shape's values as they pass. Which, if any, is his to say. Bring's
+  surface (`oooo`, 240 triangles of `∗245`) and Macbeath's (`ooooooo`, 1008 of `∗237`) are not found: their pairs of
+  pants, Lengths and Twists are not known to this page (`tools/famous-shape.mjs` confirms a guess in seconds).
+  (g) **The group's marks over the Quotient.** The Pants open without the group's marks; the Quotient opens with
+  them, as it did. At Klein's shape the marks of its three shown cuts are thin coloured lines that cross the
+  triangles, and read as faults of the picture. The letter G takes them off. Now that the Quotient has the Pants'
+  hues and ink, it could open without the marks as they do.
+
 - **What a zoom into the Jets shows past the original scale's picture.** Typed, 19 Dec, 13:07 and a little later:
   *"figure out ways I can maintain the aesthetic quality when I zoom in on turbulence"*, then *"I want to avoid blur
   and keep edges sharp, but I don't necessarily need to create a faithful illustration of turbulence. Turbulence at

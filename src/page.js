@@ -14,6 +14,7 @@ import { makeModel, parseSignature, cutsOf, piecesOf, preview, doCut, doJoin, pa
 import { scene, playableNearH, pick, setSceneDefer } from './pattern.js';
 import { CELL_PRINTS } from './prints.js';
 import { hasPants } from './pants-cuts.js';
+import { subtilingName } from './subtiling.js';
 import { sizesFor, cornerSizes, placesFor, polysFor, figuresFor, cornerFigure, retie, kaleidoPolys, CORNER_SIZE } from './commas.js';
 import { MOTIFS, isMotif, usesScrollLayout, takesTc } from './motifs.js';
 import { build, planCut, planJoin, retarget, layoutToken, layoutFrom, pose } from './figure.js';
@@ -2645,6 +2646,7 @@ function syncTorus(force = false) {
 }
 const printMenuUI = createPrintMenuUI({
   $, PRINTS, entryOf, noPrintOn, defaultPrintOf, isWoven, figured, fluidy, enginePrint, marksDefault, marksOn,
+  quotientName: (model) => subtilingName(model) || 'Quotient',
   setMarksHis: (v) => { marksHis = v; }, getModel: () => m, getPrint: () => print,
   setPrintWant: (v) => { printWant = v; }, getFluid: () => fluid, getGovernor: () => governor,
   getFidelity: () => fidelity, getPageFidelity: () => pageFidelity, getSkipLog: () => pageFidelity.getSkipLog(),

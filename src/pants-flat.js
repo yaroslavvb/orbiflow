@@ -91,6 +91,25 @@ export function flatCells(m, cut = 'own') {
   return [{ c: [0, 0], e, n, he, hn, piece: 1, front: -1, mirrors: 'walls' }, corner, { ...corner }];
 }
 
+/**
+ * Which of the surface's own two pairs of pants holds the point x of the model's plane (0 or 1, as flatCells counts
+ * them), and how far x is from the cut. For a layer that colours by pair of pants (subtiling.js). null where the
+ * surface has none.
+ */
+export function flatPantsAt(m, x) {
+  if (isPillow(m)) {
+    const mo = modelOf(m.st), o = mo.pts[m.st.pair[0]], v = (x[1] - o[1]) / mo.h, r = Math.round(v);
+    return { piece: ((r % 2) + 2) % 2, off: (0.5 - Math.abs(v - r)) * mo.h };
+  }
+  if (!isPlate(m)) return null;
+  const a = m.st.len, plate = m.st.key === '*2222', b = ((plate ? 1 : 2) * AREA) / a;
+  // (folded into the rectangle of mirrors, a by b)
+  const u = ((x[1] % (2 * b)) + 2 * b) % (2 * b), Y = u > b ? 2 * b - u : u;
+  if (plate) return { piece: Y < b / 2 ? 0 : 1, off: Math.abs(Y - b / 2) };
+  const d = Math.abs(Y / b - 0.5);
+  return { piece: d < 0.25 ? 1 : 0, off: Math.abs(d - 0.25) * b };
+}
+
 // ---- strands (the flat painters': points [x, y, 1])
 
 /**
@@ -102,10 +121,10 @@ const LOG4 = Math.log(4);
 
 /**
  * A filled convex piece. The painters lay a smooth curve through a strand's points (smooth.js), so a side's points
- * close in on each corner by a quarter at a time, as the hyperbolic layer's do (pants-print.js, fillStrand): a corner
- * stays a corner, and a side stays straight.
+ * close in on each corner by a quarter at a time, as the hyperbolic layer's do (hyp-pieces.js, fillStrand): a corner
+ * stays a corner, and a side stays straight. flipColor: its colour in a copy that is a mirror image.
  */
-function fill(verts, color) {
+export function flatFill(verts, color, flipColor = color) {
   const n = verts.length, len = new Array(n), step = new Array(n), segs = new Array(n), pts = [];
   for (let i = 0; i < n; i++) {
     const p = verts[i], q = verts[(i + 1) % n];
@@ -124,8 +143,9 @@ function fill(verts, color) {
     for (let k = 1; k <= k1; k++) pts.push(at(1 - s / 4 ** k / d));
     if (s > top) top = s;
   }
-  return Object.assign(pts, { open: false, look: 'fill', color, flipColor: color, h: top });
+  return Object.assign(pts, { open: false, look: 'fill', color, flipColor, h: top });
 }
+const fill = flatFill;
 /**
  * A straight line from a to b: a cut (bold) or a mirror (thin). It runs on a little past both ends, along itself:
  * the next cell's stretch of the same line begins where this one ends, and two ends that only touch leave a nick in

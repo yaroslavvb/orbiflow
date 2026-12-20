@@ -580,6 +580,13 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   product's grows as the square. A far symmetry is made again from the walls of the surface's own piece.
 - **A copied piece may have a middle of its own** (`domain.mid`, `midInv`). Whatever is told in the surface's frame (nozzles,
   copies, generators, the view) goes through it.
+- **Mirror a piece by a word in its first mirrors, never in a line through its own carried corners.** The triangles
+  of `∗238` were walked by mirroring each triangle in the line through two of its corners as the last mirroring had
+  left them. The line's normal is as large as the line is far, so each step squares the error: corners were 4e-11 off
+  the plane at 3 from the middle, 5e-9 at 4 and 2e-6 at 4.8; there the same triangle came back as a new one and the
+  walk filled its 60 000 with copies (Sun 20 Dec 2026). Keep the word's matrix, a product of the three mirrors of the
+  first triangle in its own frame, and take the next triangle as that matrix times one mirror
+  (`trianglesWithin`, `src/famous-shapes.js`): 1e-11 at 5.
 
 ## 5. Adding a print
 
@@ -820,6 +827,41 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   window's in those two charts at once, where the disc and Klein's chart showed nothing of it until they were zoomed
   (Sun 20 Dec 2026, found after the checks had passed). A thing that lives in the piece's grid is opened in the half
   plane and in the band before it is called sharp.
+- **A layer that must cover the picture is made of pieces of the picture, never of pieces of cells.** The first
+  Quotient cut each feature's own cell from the feature to a fixed count of corners. The cells are the Voronoi cells
+  of the features only roughly, a cell's rim is no polygon, and a cusp's cell has no corners at all: ground showed
+  between the pieces on `632`, on every flat and round surface and at every cusp (his note of Sat 19 Dec 2026: *"the
+  632 view: I have holes"*, and of the next day, *"Some of these look quite bad"*). What covers a picture is made
+  whole and then handed out: the pieces of the bigger group are found by mirroring one piece in its sides, and each
+  whole piece is given to the copy of ONE feature nearest its middle (`anchor`, `src/kaleido.js`). Nothing is clipped,
+  so no two fills meet along a line that only they share; a tile of the hyperbolic plane is cut by straight lines into
+  pieces that add up to it (`clipConvex`, `src/hyp-pieces.js`).
+- **A hexagon stops at a cusp's chord; the tile goes on.** `pants.js` cuts a hexagon off at a chord where it has a
+  cusp, to measure it. A fill made from those corners left a white disc round every cusp. A filled tile is the hexagon
+  with each chord pushed out to the end of the horn (`wholeOf`), and a line from the tile's middle to a cusp is one
+  line to the point at infinity, not three to the chord.
+- **A check that tells the ground by its colour says which theme it reads, and shows that it can see ground.** The
+  Quotient's browser section called a pixel ground where it was pale. The harness's page came up dark, the holes of
+  a fan with a piece left out were dark too, and the section passed with a tenth of the picture bare: found only
+  because the layer was broken on purpose and the section run on it (Sun 20 Dec 2026). The section now sets the light
+  theme itself, and reads a tube, most of whose picture is bare, to prove it sees ground at all. A check of an
+  absence is run once on the thing it is meant to find.
+- **A thin line is not drawn in the colour it is given.** The strand painters mix an `edge` line's colour toward the
+  theme's edge ink (`mixHex(col, edge, 0.62)`, `src/disc-paint-2d.js`). A pixel reader that took "near the ink" for a
+  cut found ink on `632`, which has none: 1.6 % of its pixels are thin lines near that ink. What tells a cut from a
+  line is its width: 5 px between two hues, 2 px inside one.
+- **A still that is its own mirror image with the SAME shades is not wrong.** The triangles of `∗442` are isosceles,
+  so the tiling has a mirror through each triangle that the group has not: `442` read 99.9 % "same" in the upright
+  line through its middle. And no rigid surface of the hyperbolic plane opens with a mirror of its group through the
+  middle of the picture: `444` read 94.8 % there. The two shades are asked to change places only in a line that IS a
+  mirror of the layer's group, taken from the layer's own lines (`lineOfLayer`, the Quotient's section), and of
+  points well inside a piece: the image of a pixel is a pixel only to the nearest one.
+- **`orbiflow.shot()` is the whole pane; the picture is a disc inside it.** A count over the shot called 56 % of
+  `237` ground: the pane beyond the disc. `orbiflow.paintView()` gives the picture's middle and radius.
+- **A fallback that draws what the request called broken hides the failure.** The rewrite kept the old cells as what
+  to draw where the new pieces could not be made. Nothing reached it, and had anything, the holes would have been
+  back with every check of the new code green. It went; the tests sweep every flat key, frieze and round family for
+  pieces instead.
 
 ## 6. Beside other sessions
 
