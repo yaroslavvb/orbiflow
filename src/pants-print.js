@@ -10,7 +10,11 @@
 // symmetry of the surface: his rule of Tue 17 Nov 2026, after Chaim Goodman-Strauss, that a pattern has exactly its
 // signature's symmetry). Where the back IS the front's image in a mirror of the surface, two tones would break that
 // mirror instead, so there is one: on a surface that is a mirror's polygon, or a crown's, and in a crown's collar
-// (tree.js: mirrorDouble, inCollar).
+// (tree.js: mirrorDouble, inCollar). On a mirror's polygon (∗2223, ∗3333: every feature a corner) the polygon's sides
+// are then drawn as thin lines: they are the seams of its pairs of pants, and one tone on both sides shows none.
+//
+// The flat surfaces that a cut parts in two (2222, ∗2222, 2∗22) have no tree of pairs of pants: their layer is made
+// in pants-flat.js, and pantsOf and pantsInfo hand a flat model on to it.
 //
 // The cut shown is the surface's own, or a ready-made one (pants-cuts.js). A ready-made cut is another tiling of
 // the same pattern, so it is not walked a second time: every tile of it is cut along the surface's own tiles, and
@@ -26,17 +30,11 @@
 import { apply, mul, inv, mdot, mcross, unitPt, unitLn, dist, triArea } from './hyp.js';
 import { geometry, TileSet, locate, inCollar } from './tree.js';
 import { sampleHypSeg, hypLineStrand } from './subtiling.js';
-import { PANTS_CUTS, pantsCutState, pantsCutNames, hasPants, memoOf } from './pants-cuts.js';
+import { PANTS_CUTS, pantsCutState, pantsCutNames, hasTreePants, memoOf } from './pants-cuts.js';
+import { hasPantsFlat, pantsOfFlat, pantsInfoFlat } from './pants-flat.js';
+import { PANTS_PALETTE, PANTS_INK, CUT_RIB, CUT_WMAX, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
 
-/** A pair of pants' colour: [front, back]. No two pairs of pants that share a cut have the same one. */
-const HUES = ['#4A89B8', '#D99445', '#8869B0', '#7AA36B', '#C46B6B', '#44A08C'];   // cerulean, ochre, plum, sage, terracotta, teal
-const BACK = 0.87;
-const darker = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-export const PANTS_PALETTE = Object.freeze(HUES.map((h) => Object.freeze([h, darker(h, BACK)])));
-/** The cuts' ink: one dark line over every colour, in the light page and the dark one. */
-export const PANTS_INK = '#17212b';
-/** A cut's line: half its width on the surface, and its width on the screen at most (px). */
-const CUT_RIB = 0.028, CUT_WMAX = 4.2;
+export { PANTS_PALETTE, PANTS_INK };
 /**
  * How far beyond its horocycle of length 1 a cusp's horn is filled. There the horn is a thousandth of a unit wide.
  * Deeper, a tile's own coordinates grow like e^depth, and the painters' tests of a piece (which way round it runs,
@@ -107,16 +105,20 @@ export function areaOf(poly) {
  * squeezed onto a segment has no area: no piece.) And its cuffs, each the stretch [from, to].
  */
 function partsOf(H) {
-  const regions = [], cuffs = [], n = H.verts.length;
+  const regions = [], cuffs = [], seams = [], n = H.verts.length;
   if (!H.flat && n >= 3) regions.push(H.verts);
   for (let i = 0; i < 3; i++) {
     const e = H.end[i];
     if (e.kind !== 'cusp' || H.flat) continue;
     const k = Math.exp(-HORN), sh = Math.sinh(HORN), deep = (p) => [k * p[0] + sh * e.X[0], k * p[1] + sh * e.X[1], k * p[2] + sh * e.X[2]];
     regions.push([e.ta, deep(e.a), deep(e.b), e.tb]);
+    seams.push([e.ta, deep(e.a)], [e.tb, deep(e.b)]);
   }
-  for (const s of H.sides) if (s.cuff !== undefined) cuffs.push([H.verts[s.from], H.verts[(s.from + 1) % n]]);
-  return { regions, cuffs };
+  for (const s of H.sides) {
+    if (s.cuff !== undefined) cuffs.push([H.verts[s.from], H.verts[(s.from + 1) % n]]);
+    else if (s.seam !== undefined) seams.push([H.verts[s.from], H.verts[(s.from + 1) % n]]);
+  }
+  return { regions, cuffs, seams };
 }
 
 // ---- strands (the painters' own: subtiling.js)
@@ -171,6 +173,19 @@ function cutStrand(a, b) {
   if (s) s.flipColor = PANTS_INK;
   return s;
 }
+/**
+ * A mirror's stretch, as a thin line. On a surface that is a mirror's polygon the seams of its pairs of pants are the
+ * polygon's sides: a pair of pants meets its own image there, in the one tone they share (toned), and only a line
+ * shows where it ends. (Seen first on the flat ∗2222, which without it was plain stripes: his note of Sat 19 Dec
+ * 2026, "why don't I have this view showing up for *2222?")
+ */
+function mirrorStrand(a, b) {
+  const d = dist(a, b);
+  if (!(d > 1e-6)) return null;
+  const s = hypLineStrand(a, b, { look: 'edge', rib: MIRROR_RIB, wmax: MIRROR_WMAX, color: PANTS_INK, segs: Math.max(2, Math.min(16, Math.ceil(d / 0.4))) });
+  if (s) s.flipColor = PANTS_INK;
+  return s;
+}
 const entryOf = (strands) => {
   let reach = 0;
   for (const s of strands) if (s.reach > reach) reach = s.reach;
@@ -200,12 +215,16 @@ function ownEntries(geo) {
   const st = geo.st, P = st.pants.length, col = pantsColours(st, geo.sides), out = new Array(2 * P);
   let pieces = 0;
   for (let y = 0; y < P; y++) {
-    const H = geo.hex[y], Ci = geo.Ci[y], { regions, cuffs } = partsOf(H);
+    const H = geo.hex[y], Ci = geo.Ci[y], { regions, cuffs, seams } = partsOf(H);
+    // (a mirror's polygon: its sides, thin, under the cuts. There every seam lies on a mirror (pattern.js, allMirSeams);
+    // round a cone point in a crown the seams between the cone point and its image do not, and nothing is drawn.
+    // Both the tile and its image bring each side, so the one painted last has the whole line over its own colour.)
+    const mirrors = st.mirrorDouble === 'poly' ? seams.map(([a, b]) => mirrorStrand(apply(Ci, a), apply(Ci, b))).filter(Boolean) : [];
     const lines = cuffs.map(([a, b]) => cutStrand(apply(Ci, a), apply(Ci, b))).filter(Boolean);
     for (const par of [0, 1]) {
       const fills = regions.map((r) => fillStrand(r.map((v) => apply(Ci, v)), PANTS_PALETTE[col[y]][toned(st, y) ? par : 0])).filter(Boolean);
       pieces += fills.length;
-      out[y + par * P] = entryOf([...fills, ...lines]);
+      out[y + par * P] = entryOf([...fills, ...mirrors, ...lines]);
     }
   }
   return { out, pieces, pants: P };
@@ -308,7 +327,9 @@ function built(model, cut) {
  * or a cut the surface has not got, shows the surface's own.
  */
 export function pantsOf(model, cut = 'own') {
-  if (!hasPants(model)) return [];
+  // (a flat surface's pieces are laid feature by feature, as the flat painters take every print: pants-flat.js)
+  if (hasPantsFlat(model)) return pantsOfFlat(model, cut);
+  if (!hasTreePants(model)) return [];
   const made = built(model, cut), out = made.out;
   out.byTile = true;
   out.byPar = model.st.pants.length;
@@ -318,7 +339,8 @@ export function pantsOf(model, cut = 'own') {
 
 /** What the layer shows, in numbers: the cut by its name, the cuts the surface has, how many pairs of pants and how many filled pieces. */
 export function pantsInfo(model, cut = 'own') {
-  if (!hasPants(model)) return null;
+  if (hasPantsFlat(model)) return pantsInfoFlat(model, cut);
+  if (!hasTreePants(model)) return null;
   const made = built(model, cut);
   return { cut: made.cut, cuts: pantsCutNames(model).slice(), pants: made.pants, pieces: made.pieces };
 }

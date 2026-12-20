@@ -275,7 +275,7 @@ export function createSceneHelper(deps) {
       if (kind !== 'chain') return printOf(m, print.theta, kind);
       return collars(m, undefined, null, opts);
     }
-    if (m.kind === 'E') { if (kind === 'outlines') return voronoiOutlineOf(m, print.theta); if (kind !== 'chain') return printOf(m, print.theta, kind); const got = collars(m, undefined, print.theta, opts); for (const p of got) if (p && p.room) { p.rib = ribOf(p.room); p.fine = true; } return got; }
+    if (m.kind === 'E') { if (kind === 'outlines') return voronoiOutlineOf(m, print.theta); if (kind !== 'chain') return printOf(m, print.theta, kind, kind === 'pants' ? { cut: print.cut } : null); const got = collars(m, undefined, print.theta, opts); for (const p of got) if (p && p.room) { p.rib = ribOf(p.room); p.fine = true; } return got; }
     const starts = {};
     for (const x of feats) starts[x.key] = print.theta[x.i] || 0;
     // (another print of the same cells: a list of strands for every feature)

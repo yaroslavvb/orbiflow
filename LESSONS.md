@@ -704,6 +704,23 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - **A search that nobody asked for has a budget.** The scissors walk up to 80 000 tiles for the nearest copy of an
   end before they refuse a cut: 35 s on `oooo` between two ends too far apart. A hand that asked for that cut waits;
   a list of cuts tried one by one does not (`WALK_MAX`, `src/carve.js`; `PANTS_WALK`, `src/pants-cuts.js`).
+- **A print is listed by what the surface has, not by which engine holds it.** The Pants were listed where a surface
+  is hyperbolic, because the layer read the hyperbolic tree of pairs of pants. `∗2222` has two pairs of pants and no
+  tree, and his note came within the hour: *"why don't I have this view showing up for \*2222? Pairs of pants should
+  apply here no?"* (Sat 19 Dec 2026). Before a predicate ships, say it in words about the surface ("a cut parts it
+  into pairs of pants") and go down the page's own lists of surfaces, the flat and the round ones too, asking where
+  the words are true (`hasPants`, `src/pants-cuts.js`; the flat ones are made in `src/pants-flat.js`).
+- **Two fills that only touch have a hair of ground between them, and two lines that end on each other a nick.** The
+  flat painters paint one feature's entry at a time and smooth every edge on its own. Where two fills of one colour
+  meet, and where a line's stretch in one cell ends on the next cell's, the ground shows through: the first still of
+  `2222` under the Pants had a nick in the cut at every wall. A fill reaches a little over the wall into a neighbour
+  of its own colour and tone, and never into another's; a line runs on a little past both ends; where two tones meet
+  inside one entry, the one is painted under the other (`LAP`, `src/pants-flat.js`).
+- **`mirrorDouble` is four things, and two of them are a mirror's polygon.** A surface built as a mirror's double
+  (`src/tree.js`) is a polygon, a half-funnel, a cone point in a crown, or two borders. In the first two every seam
+  lies on a mirror (`allMirSeams`, `src/pattern.js`); round a cone point in a crown the seams between the cone point
+  and its image do not. The Pants' thin lines for mirrors were first drawn along every seam of all four, and on
+  `2∗33` three ran where no mirror is. A unit test that named a crown said so before any still was taken.
 
 ## 6. Beside other sessions
 

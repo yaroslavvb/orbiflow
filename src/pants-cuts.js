@@ -12,6 +12,10 @@
 //   PANTS_CUTS                the names, in the order of the slider's stops; 'own' is the cut the surface stands in
 //   pantsCutState(m, name)    one of them made: a state (tree.js), laid on m's picture; null where it cannot be made
 //   pantsCutNames(m)          those this surface has just now, 'own' first, no two alike
+//   hasPants(m)               has the surface pairs of pants for the layer to show
+//
+// The flat surfaces that a cut parts in two (2222, ∗2222, 2∗22) have their cuts by formula, in pants-flat.js: the
+// names and the predicate here take them in, so the page asks one place.
 //
 // What the others are. In each piece with four ends or more (what the visible cuts leave: a surface nobody has cut
 // is one piece), the ends are taken in the order of the features, a handle's two ends side by side:
@@ -22,13 +26,15 @@
 //   chain    one end after another, from the first: every pair of pants but two has one end and two cuts
 //   chain2   the same from the second end
 //   cross    the first end with the third; the rest as the scissors chain it (the nearest end next)
+//   across   on a flat plate of mirrors (∗2222, 2∗22): the arc across the surface's own (pants-flat.js)
 // A cut that comes out as one already listed is left out (the surface's own is often `paired` or `chain`).
 
 import { mul, inv, apply, tidy } from './hyp.js';
 import { cut } from './carve.js';
 import { pieces, partKeys, cloneState, geometry, locate, tidyHigh, wrapTw, isWaist, isMirror, isCross, isArc } from './tree.js';
+import { hasPantsFlat, pantsCutNamesFlat } from './pants-flat.js';
 
-export const PANTS_CUTS = Object.freeze(['own', 'linked', 'paired', 'chain', 'chain2', 'cross']);
+export const PANTS_CUTS = Object.freeze(['own', 'linked', 'paired', 'chain', 'chain2', 'cross', 'across']);
 
 /**
  * How many tiles one of these searches may walk (carve.js, WALK_MAX). On the surfaces tried (handles alone up to five,
@@ -139,12 +145,18 @@ function baseOf(m) {
 }
 
 /**
- * Has this surface pairs of pants to show? A hyperbolic one that is no bare tube. And not a mirror's polygon that
+ * Has this hyperbolic surface pairs of pants to show? One that is no bare tube. And not a mirror's polygon that
  * nothing cuts (∗642, ∗237, a cone point in a crown of one corner): it is one piece in one tone (pants-print.js), and
  * the layer would be one colour from rim to rim.
  */
-export const hasPants = (m) => !!m && m.kind === 'H' && !!m.st && !m.st.elementary && !!m.st.pants && m.st.pants.length > 0 && !!m.geo
+export const hasTreePants = (m) => !!m && m.kind === 'H' && !!m.st && !m.st.elementary && !!m.st.pants && m.st.pants.length > 0 && !!m.geo
   && !(m.st.mirrorDouble && Object.keys(m.st.cuts || {}).length === 0);
+/**
+ * Has this surface pairs of pants for the layer to show? The hyperbolic ones above, and the flat ones a cut parts in
+ * two (pants-flat.js: 2222, ∗2222, 2∗22). His note of Sat 19 Dec 2026, on the layer's first evening: "why don't I
+ * have this view showing up for *2222? Pairs of pants should apply here no?"
+ */
+export const hasPants = (m) => hasTreePants(m) || hasPantsFlat(m);
 
 /**
  * A cut made on an earlier picture of the untwisted shape, carried to where m's picture stands now. The scissors lay
@@ -178,7 +190,7 @@ function standOn(st, x) {
  * untwisted shape and kept with m: a slide of the picture, or of a twist, makes nothing again.
  */
 export function pantsCutState(m, name) {
-  if (!hasPants(m)) return null;
+  if (!hasTreePants(m)) return null;
   if (name === 'own' || !name) return m.st;
   const make = RECIPES[name];
   if (!make) return null;
@@ -202,7 +214,8 @@ export function pantsCutState(m, name) {
  * asks nothing again, and the list is the same at every twist.)
  */
 export function pantsCutNames(m) {
-  if (!hasPants(m)) return [];
+  if (hasPantsFlat(m)) return pantsCutNamesFlat(m);
+  if (!hasTreePants(m)) return [];
   const { memo } = baseOf(m);
   if (memo.list) return memo.list;
   const list = ['own'], seen = [cutSignature(m.st)];

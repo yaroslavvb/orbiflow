@@ -1026,7 +1026,7 @@ export function createPrintMenuUI(deps) {
    * the address (`cut`), and changes nothing of the surface: the scissors' cuts, the figure and the sliders stay.
    */
   const showsPants = () => getPrint().kind === 'pants' && getPrint().surfacePrint !== 'plane' && hasPants(page.view.m);
-  const CUT_SAID = { own: 'the surface\'s own', linked: 'neighbours linked', paired: 'neighbours paired', chain: 'one after another', chain2: 'one after another, from the second', cross: 'the first with the third' };
+  const CUT_SAID = { own: 'the surface\'s own', linked: 'neighbours linked', paired: 'neighbours paired', chain: 'one after another', chain2: 'one after another, from the second', cross: 'the first with the third', across: 'across the surface\'s own' };
   let cutKey = '';
   function syncPantsCutUI() {
     if (!printCutEl || !cutRangeEl) return;

@@ -103,7 +103,7 @@ section('his ask of Sat 19 Dec 2026 ("Add the pairs of pants view from Klein\'s 
     none.push({ hash, print: st.print, pants: st.pants, listed: ls.seen.split(',').includes('pants'), row: ls.row });
     await cx.close();
   }
-  ok(none.every((x) => x.print !== 'pants' && x.pants === null && !x.listed && !x.row), 'a flat surface, a mirror\'s polygon that nothing cuts and a round one have no pairs of pants to show: no Pants in their lists, and an address that names them opens the surface\'s own print',
+  ok(none.every((x) => x.print !== 'pants' && x.pants === null && !x.listed && !x.row), 'a flat surface that is one piece, a mirror\'s polygon that nothing cuts and a round one have nothing for a cut to part: no Pants in their lists, and an address that names them opens the surface\'s own print',
     `(${none.map((x) => `${x.hash}: ${x.print}${x.listed ? ', LISTED' : ''}`).join('; ')})`);
   ok(errors.length === err0, 'and the page logged no error', errors.slice(err0).join(' | '));
 }, 12);

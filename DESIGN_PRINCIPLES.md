@@ -799,6 +799,17 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **The Pants on a surface that is one pair of pants, flat or round.** Typed, 19 Dec, from `∗2222`: *"why don't I
+  have this view showing up for \*2222? Pairs of pants should apply here no?"* Built for the flat surfaces a cut
+  parts in two, `∗2222`, `2222` and `2∗22` (`src/pants-flat.js`; `REQUESTS.md`, the entry of that evening, Hub #450).
+  Left as they stood: `632`, `442`, `333`, `22∗`, `22×` and the round `532`, `432`, `332`, `22n` are one pair of
+  pants each, with no cut to show, and have no Pants in their lists; the hyperbolic ones of that kind (`237`) have
+  had them since the layer's first evening, in one colour and two tones. One rule for the three geometries is his to
+  say: listed wherever a surface is one pair of pants or more (then on `632` the layer is the two-tone triangles of
+  `∗632` in one colour, and on `22∗` and `22×` a plain chequerboard, which has the symmetry of `2∗22`), or only where
+  there is a cut. And whether a crown's mirror (`2∗33`) and a half-funnel's are to be drawn thin, as a mirror's
+  polygon's now are.
+
 - **What the view's card should hold past what the page already has.** Typed, 19 Dec: *"design a menu that pops up
   on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for
   perspective and ways to customize it"*. Built from what the page had: the views' key held opens a card with the

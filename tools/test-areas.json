@@ -169,6 +169,8 @@
     "src/open-end.js": "motion",
     "src/orbiflow-coi-sw.js": "ui",
     "src/pants-cuts.js": "pane",
+    "src/pants-flat.js": "pane",
+    "src/pants-look.js": "pane",
     "src/pants-print.js": "pane",
     "src/page-address.js": "ui",
     "src/page-api.js": "ui",

@@ -66,7 +66,6 @@ section('the print is chosen from a list: prints and cuts', async () => {
   {
     let bad = '';
     for (const sig of ['2222', 'o33', '23i', '333*', '22*i']) for (const k of kinds.filter((x) => x !== 'commas' && x !== 'chain')) {
-      if (k === 'pants' && sig === '2222') continue;                          // (the flat 2222 has no pairs of pants to show, and no Pants)
       await L.evaluate((h) => { location.hash = h; }, `k=${sig}&print=${k}`);
       await L.waitForFunction(([sig, k]) => { const s = window.orbiflow.state(); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*') === sig && s.print === k && !s.moving; }, [sig, k]);
       await waitFrames(L, 2);

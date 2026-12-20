@@ -86,12 +86,13 @@ section('his notes of Sat 5 Dec 2026, 17:19 to 17:30: the print stays with the n
         if (sig === '2222') await type(P, sig, sig);
         const s = await up(P), m = await menu();
         if (s.sig !== sig || s.print !== id || !named(s.address, id) || m.checked !== id
-          || m.ids !== [...menuIdsOn(sig === '3333'), id].join() || m.labels !== [...menuLabelsOn(sig === '3333'), name].join()) wrong.push(`${sig} ${id}: ${s.address}, ${m.labels}, checked ${m.checked}`);
+          || m.ids !== [...menuIdsOn(true), id].join() || m.labels !== [...menuLabelsOn(true), name].join()) wrong.push(`${sig} ${id}: ${s.address}, ${m.labels}, checked ${m.checked}`);
       }
       await pickPrint(P, 'pebbles');
       const s = await up(P), m = await menu();
-      // (the flat 2222 is up: no pairs of pants, and so no Pants in its list)
-      if (s.print !== 'pebbles' || m.checked !== 'pebbles' || m.ids !== menuIdsOn(false).join() || m.labels !== menuLabelsOn(false).join()) wrong.push(`after ${id}: ${m.labels}, checked ${m.checked}`);
+      // (the flat 2222 is up: a cut parts it in two pairs of pants, so the Pants are in its list too, since his note of
+      // Sat 19 Dec 2026: "why don't I have this view showing up for *2222?")
+      if (s.print !== 'pebbles' || m.checked !== 'pebbles' || m.ids !== menuIdsOn(true).join() || m.labels !== menuLabelsOn(true).join()) wrong.push(`after ${id}: ${m.labels}, checked ${m.checked}`);
     }
     ok(!wrong.length, 'Commas and Ripples links keep one checked row across surfaces. Choosing Pebbles restores the default menu.', wrong.join(' | '));
     await ctx.close();

@@ -24201,3 +24201,46 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 - 11. Checked the guide links and local serving path. Documentation only. No runtime changes, browser suite or device tests.
 
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/)
+
+## Sat 19 Dec 2026, typed in a session, about 20:00 · Pants on the flat surfaces a cut parts in two: ∗2222, 2222, 2∗22 · Hub #450
+
+> why don't I have this view showing up for *2222? Pairs of pants should apply here no?
+
+Typed an hour after the Pants layer landed (the entry of that evening, Hub #447), from `∗2222`, whose list had no Pants.
+
+**Why it was not there.** The layer was listed where a surface is hyperbolic. It drew the pairs of pants of the hyperbolic tree (`src/tree.js`), and the flat surfaces are held by two other engines that have no such tree. The predicate said which engine draws the layer, not what a surface has. `∗2222` has four corners, and an arc from one side to the opposite one leaves two pieces with two corners each: pairs of pants do apply.
+
+**Class.** The surfaces where pairs of pants apply and the layer was not listed. **Narrowed on purpose** to the flat surfaces a cut parts in two: `∗2222`, `2222` and `2∗22` (the pillow, and the pillow seen in one mirror and in another). Left as they were, and his to settle:
+- the surfaces that are **one** pair of pants and are flat or round (`632`, `442`, `333`, `22∗`, `22×`; `532`, `432`, `332`, `22n`). There is no cut to show or to choose there. The hyperbolic ones of that kind (`237`) have had the layer since its first evening, in one colour and two tones, so the two geometries differ in this. On `22∗` and `22×` such a picture would be a plain chequerboard, which has the symmetry of `2∗22`.
+- a mirror's polygon that nothing cuts (`∗632`, `∗442`, `∗333`, `4∗2`, `3∗3`), a tube (`o`, `∗∗`, `∗×`, `××`), the friezes and the rosettes: no pairs of pants.
+
+**Built.** `Pants` now stands in the list of `∗2222`, `2222` and `2∗22` (`hasPants`, `src/pants-cuts.js`; the flat layer is `src/pants-flat.js`). Each of the two pairs of pants is a band of its own colour between two copies of the cut, and the cut is a dark line, as on the hyperbolic surfaces.
+
+- `∗2222`: the rectangle in two halves, each with two corners. One tone each: a mirror carries each half onto its other half. Two stops on the slider: the arc that runs along the side whose length the Length slider sets (the one the Surface tab's figure shows dashed), and `across`, the arc across it.
+- `2222`: the pillow in two tubes, each folded flat at one end, front and back in two tones. Three stops: round its waist, `linked` (round a cone point of the one fold and one of the other) and `cross` (round the other such pair).
+- `2∗22`: the two corners in one piece, in one tone, and the cone point in the other, in two tones. Two stops, as `∗2222`.
+
+**A flat cut is a formula.** A cut of a flat surface is a straight line and its pieces are bands, so the scissors are not asked: on the pillow the three cuts are the closed straight lines of the classes v1, v2 and v1 + v2 of the pattern's lattice (v1 once round the waist, v2 from fold to fold and back), and on the plates they are the two arcs square to the mirrors. Nothing is searched for, nothing can be refused, and every cut moves without a leap under the surface's Length and Twist: the slider has the same stops at every shape. (On the hyperbolic surfaces a length slider can still make a ready-made cut leave: the entry of that evening, principle 7.)
+
+**The mirrors are drawn, thin.** Where a pair of pants meets its own image in a mirror the two have one tone, and nothing showed where one ended: `∗2222` cut in two was plain stripes with no rectangle in them. The layer now draws a surface's mirrors as thin lines in the cuts' ink: on the two flat plates, and on the hyperbolic mirror's polygons (`∗2223`, `∗22222`, `∗3333`: every feature a corner), whose pictures had the same gap since the first evening. That changes what those hyperbolic surfaces showed an hour ago: the polygon's sides are now seen. A cone point in a crown (`2∗33`), a half-funnel and two borders are as they were: not every seam lies on a mirror there, and a crown's mirror is not drawn yet.
+
+**One painter.** On a flat surface the layer is drawn by the strand painter at rest and in motion, in the plane, in the disc of the whole plane and on its sphere (`src/plan-pattern.js`): the folding painter draws a line as wide as it is in the cell's own picture, and a drag would have begun and ended with the lines changing. A fill reaches a hair over the wall into its neighbour of the same colour, and a line runs a hair past its ends: two that only touch leave the ground showing between them (`LESSONS.md`, section 5).
+
+- 0. The class above, and what was left out of it on purpose. The siblings looked at: Quotient on the flat surfaces (a list of strands for every feature, which the flat painters carry to every copy: the Pants are laid the same way); the hyperbolic Pants (the same colours, ink and widths: `src/pants-look.js`).
+- 1. Charts: the plane, the disc of the whole plane (`proj`) and its sphere (`riemann`), stills at the laptop's size; at rest, and one drag read in the middle of the motion in the browser section. Play, a flick, a pinch and the deep zoom were not tried. The prints' sweeps over the flat surfaces now take the Pants on `2222`: the 20 sections that read the list of prints or sweep prints over the flat surfaces were run (principle 11).
+- 2. Nothing new for the hand: the slider is the one of that evening.
+- 3. No shutter of its own; no frame through the shutter was looked at.
+- 4. The cut's line as on the hyperbolic surfaces (0.028 wide, 4.2 px at most); a mirror's line 0.011 wide, 1.7 px at most.
+- 5. `print.cut` as before; one name more, `across`, read from an address and written to it under the Pants.
+- 6. Listed on the three surfaces, absent on the other flat ones; no gray line. `2222` has three stops and the two plates two.
+- 7. No leap under a slider: in Node, 240 steps of each surface's Length and of the pillow's Twist (at two lengths) move every cell by less than 0.09 a step and keep the same stops; in the browser, the Length of `∗2222` from end to end under `across` and the Twist of `2222` under `cross`. The thin lines are new on three kinds of hyperbolic surface he may have looked at an hour before: a change he did not ask for by name, made so that the flat and the hyperbolic polygons read alike.
+- 8. No frame count from any device.
+- 9. No new word on the page. A reader of the screen hears "across the surface's own" at the new stop.
+- 10. As that evening: the ghost meter has no measured number for the layer. The page's state says the cut, the cuts and two pairs of pants.
+- 11. On the mini. The whole unit suite, 5,097 tests: 4,995 pass and 50 fail, and the same 50 fail on a clean copy of `94c6bc09`. The flat layer's 8 new tests and the first layer's 15 pass. In Chromium: the flat layer's new section, 13 of 13, and the first layer's, 10 of 10; the 20 sections that read the list of prints or sweep prints over the flat surfaces, 326 checks, 10 fail, each of them on clean `94c6bc09` too (the seven of that evening, and three of the marks' section, run there to see). 70 stills at his five sizes in both themes, read: the three flat surfaces in five of their cuts, `∗3333` and `∗2223`; the disc of the whole plane and its sphere at the laptop's size; the list opened at the Pixel 10's size on `∗2222`. No whole gate.
+
+**The rule of the picture** (a pattern has its signature's symmetry, 17 Nov). Nothing in the picture changes under the surface's own motions: a unit test compares the colour at a point and at its images, on the three surfaces in every cut. `2∗22` has no symmetry more. `∗2222` has one mirror more than the surface, the one down the middle of each half, which carries each piece onto itself; so has the pillow while its Twist is 0. A picture of the pieces alone cannot lose it.
+
+**Not tried.** His phone, his iPad, his laptop's own screen, Safari. Play, flicks, pinches and the deep zoom under the layer. A frame through the shutter. The Unfold and Zip it up of these surfaces with the layer on.
+
+**Waiting for his look** · [`∗2222`, its own arc](https://yaroslavvb.github.io/orbiflow/#k=*2222&print=pants) · [`∗2222`, the arc across](https://yaroslavvb.github.io/orbiflow/#k=*2222&print=pants&cut=across) · [`2222`, cross](https://yaroslavvb.github.io/orbiflow/#k=2222&print=pants&cut=cross) · [`2∗22`](https://yaroslavvb.github.io/orbiflow/#k=2*22&print=pants) · [`∗3333`, its sides now drawn](https://yaroslavvb.github.io/orbiflow/#k=*3333&print=pants), on the laptop, the iPad and the phone.

@@ -40,17 +40,19 @@ function assertStrands(out, label) {
       for (const p of s) assert.ok(p.length === 3 && p.every(Number.isFinite), `${label}[${k}]: finite points`);
       assert.match(s.color, /^#[0-9A-Fa-f]{6}$/, `${label}[${k}]: a colour of its own`);
       assert.equal(s.flipColor, s.color, `${label}[${k}]: the same colour in a mirrored copy (the tone is the tile's, not the copy's)`);
-      assert.ok(s.look === 'fill' ? !s.open : s.open && s.look === 'plain', `${label}[${k}]: a filled piece, or a cut's line`);
+      assert.ok(s.look === 'fill' ? !s.open : s.open && (s.look === 'plain' || s.look === 'edge'), `${label}[${k}]: a filled piece, a cut's line, or a mirror's thin one`);
     }
   }
 }
 
 test('the names of the cuts, and where the layer is listed', () => {
-  assert.deepEqual([...PANTS_CUTS], ['own', 'linked', 'paired', 'chain', 'chain2', 'cross']);
+  assert.deepEqual([...PANTS_CUTS], ['own', 'linked', 'paired', 'chain', 'chain2', 'cross', 'across']);
   assert.ok(PANTS_WALK < WALK_MAX / 4, 'a ready-made cut may walk far less than a cut the hand asked for');
   const listed = (sig) => hasPants(makeModel(sig));
   for (const sig of ['ooo', 'oo', '3333', '237', '23∞', 'o*', '33x', 'fff', '*2223', '2*33', '*3*3']) assert.equal(listed(sig), true, `${sig} has pairs of pants to show`);
-  for (const sig of ['632', '*532', 'o', '2222', '22', 'ff', 'f*', 'fx']) assert.equal(listed(sig), false, `${sig}: flat, round or a bare tube: no pairs of pants`);
+  for (const sig of ['632', '*532', 'o', '22*', '22', 'ff', 'f*', 'fx']) assert.equal(listed(sig), false, `${sig}: one piece or none, flat or round, or a bare tube: nothing for a cut to part`);
+  // (the flat surfaces a cut parts in two have it since his note of the same evening: test/pants-flat.test.js)
+  for (const sig of ['2222', '*2222', '2*22']) assert.equal(listed(sig), true, `${sig}: flat, and two pairs of pants`);
   for (const sig of ['*642', '*237', '*23∞']) assert.equal(listed(sig), false, `${sig}: a mirror's polygon that nothing cuts would be one colour from rim to rim`);
   assert.deepEqual(pantsOf(makeModel('632')), [], 'and there the layer is nothing');
   assert.equal(pantsInfo(makeModel('*642')), null);

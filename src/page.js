@@ -216,7 +216,8 @@ const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS,
  * The Pants layer (`pants-print.js`; his typed ask of Sat 19 Dec 2026: "Add the pairs of pants view from Klein's
  * surface, and also add extra control (similar to how jets have a control) to let me choose between different pairs
  * of pants"): every pair of pants in a colour of its own, its cuts as bold lines. It is listed where a surface has
- * pairs of pants: the hyperbolic ones that are no bare tube (pants-cuts.js, hasPants).
+ * pairs of pants: the hyperbolic ones that are no bare tube, and the flat ones a cut parts in two, 2222, ∗2222 and
+ * 2∗22 (pants-cuts.js, hasPants; his note of the same evening: "why don't I have this view showing up for *2222?").
  */
 // (The Geodesics print, travellers along straight lines from every feature on the Jets' engine, came on Wed 9 Dec
 // 2026 and left the page on Fri 11 Dec: his note of 12:09, "I can get rid of the geodesics. Geodesics looks kind of

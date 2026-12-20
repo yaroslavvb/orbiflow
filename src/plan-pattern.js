@@ -247,7 +247,9 @@ export function* planPainter(v, phase) {
   // And except where the cell is so large that its picture is coarse at the cell's ends (domain-gl.js, farTexels): the
   // other painter draws such a surface always. It has few copies in the picture.
   const cellTooLarge = !!(domainGLSupported && v.kind === 'H' && !symPainted && (yield 'coarse'));
-  const strandsOnly = cellTooLarge || (v.kind === 'H' && (v.print === 'quotient' || v.print === 'pants')) || (v.decomposing && (v.kind === 'E'
+  // (the Pants on a flat surface too: its cut is a line held to a few pixels on the screen, which the folding painter
+  // draws as wide as it is in the cell's own picture: a motion would begin and end with the lines changing)
+  const strandsOnly = cellTooLarge || (v.kind === 'H' && v.print === 'quotient') || ((v.kind === 'H' || v.kind === 'E') && v.print === 'pants') || (v.decomposing && (v.kind === 'E'
     ? isWallpaper && v.euclidChart === 'plane'
     : v.kind === 'H' && !symPainted && !!v.st.cuts && Object.keys(v.st.cuts).length > 0 && !(yield* manyFigures(v))));
   // The Voronoi of the hyperbolic plane and of the flat one goes by one rule under Play, in its last exposure and at
