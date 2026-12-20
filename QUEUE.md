@@ -725,6 +725,53 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
 Done when a print's radial view passes the ink-or-shape check of `tools/check/ui/the-radial-views.mjs` for that
 print, and the table of `src/plan-views.js` has its line.
 
+### 36. A zoomed stream's ink: what the ribbon left
+
+In a zoom's window a jet's ink is a ribbon with a side (`STREAM_INK`, `src/fluid-zoom-core.js`; `REQUESTS.md`, the
+entry of Sat 19 Dec 2026, "A zoomed stream of the Jets is a ribbon with a sharp, even side"). What that change did
+not reach, from its own measurements:
+
+- **His devices.** Every number is Chromium on the mini at his screens' sizes. The laptop itself, the iPads, the
+  phones and Safari were not tried. A window's ink reads the flow up to three times to a sample, each by four reads of
+  a texture, where the soft spots read none: what that costs on an iPad's or a phone's chip is not known.
+- **A screen that draws 20 pictures a second, or frames of uneven length.** On a steady clock of 45, 30 and 25
+  pictures a second the ribbon has no ribbed line (`STREAM_INK.late`, `LONG_FRAME_S`). At 20 it swells and breaks
+  into shards downstream: 5 ribbed lines at his view on the laptop, where the soft spots had none and were soft. With
+  frames of a thirtieth and a twentieth of a second by turns it does the same: this Mac's WebKit off the screen draws
+  his view so, and its still shows ribbons that break into teeth. Not tried: carry and ink a window in steps no
+  longer than a sixtieth of a second, with a lay after each carry, so that a lay never has more than a sixtieth's
+  way to bridge. No check holds either case.
+- **The plane at 30 pictures a second.** ∗632 in two colours shows a faint comb at a lobe's inner edge there (no
+  ribbed line of the picture), and none at sixty.
+- **The sphere's window keeps the soft spot.** Its samples are 3.2 to 4.1 device pixels on the laptop and the iPad
+  and 2 on a phone at the deepest zoom it has (8×). A ribbon there made the sides steeper by 0 to 7 levels a pixel
+  and failed two checks at the scale of the whole sphere. A zoomed sphere wants a finer window first.
+- **A nozzle too fine for a ribbon keeps the soft spot** (`STREAM_INK.fine`): three samples of radius or less at the
+  window's coarsest place. A view whose nozzles are that fine in the window shows its steps as it did.
+- **Past 16× in the band and near the rim there is no fine window**: the picture there is the original scale's,
+  magnified, and soft as before (the plane and the sphere stop at 8×). A window there, or a zoom that ends where the
+  window does.
+- **The meter's new kind is not known downstream.** An episode says `sampled-scene-ribs`; the collector's reader and
+  labels and the daily tracker's alert table do not name it. The tracker's reader of a typed report's link knows no
+  `chart=band`, `tune` or `dir` either, so his note of 19 Dec is taken with its episode and without its view. The
+  tracker's two are device code: a change there runs on no device until he approves it.
+- **The meter sees a stream that runs along a row, a column or a diagonal.** Ribs show to a line that runs with the
+  stream, and the sampler has those four directions. A stream between them shows its ribs to none.
+- **A well and a stroke of the pencil keep the soft spot** in a window. Whether a stroke drawn while zoomed shows its
+  steps was not looked at.
+- **A nozzle that stands outside the window** has its pace asked at the window's edge (the place is held to the
+  window's square).
+- **A ragged side that is no row of spots**: a line of the picture with one train of ridges and no neighbours with
+  one is not counted as ribbed. His view on the iPad's size has 8 such lines, under Play 7, the laptop 2.
+- **The light**: the picture's mean is within +7 % of the soft spots' in every view read, and a ribbon's middle is
+  whole ink, so more of the picture is at full light (his view: 1.2 % above level 230 → 3.8 %).
+- **The plane's streams** are broad lobes whose sides the flow makes: their sides are little sharper than they were
+  (23.1 → 28.0 levels a pixel).
+
+Done when he has looked at his view on the laptop and an iPad and said the sides are right, a screen at 20 pictures
+a second or with uneven frames draws a ribbon without shards, the tracker and the collector name the new kind, and a
+zoom past the window is either given a window or ends there.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

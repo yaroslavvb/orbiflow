@@ -23204,6 +23204,10 @@ Typed in session `cea4fb08` with screenshot, matched to live M5 Max (`macOS 26 �
 
 **Waiting for his look** on `macOS 26 · Chrome 159 · M5 Max` at [`3333` disc Jets `z=32` rim](https://yaroslavvb.github.io/orbiflow/?debug=1&coi=1#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_0.0555562001_0.1177146014_1.0640250331&z=32&pan=-7.2888948_-30.2867226) (also via [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow?debug=1&coi=1#k=3333&p=01a.a23&c=2.63392_0_0&print=jets&v=1_0.0555562001_0.1177146014_1.0640250331&z=32&pan=-7.2888948_-30.2867226)).
 
+**Follow-up, Sat 19 Dec 2026 (Hub #439).** His typed note of that day, from the band view of ∗238 at 9.2×, is the
+pixelation that was left once the window's grid was mended, the ink that is laid in that grid:
+[A zoomed stream of the Jets is a ribbon with a sharp, even side](#sat-19-dec-2026--n-1219-130728-1--a-zoomed-stream-of-the-jets-is-a-ribbon-with-a-sharp-even-side--hub-439).
+
 ## Fri 18 Dec 2026 · Spherical and off-center Riemann Jets zoom exposure · Hub #428 (from #424)
 
 > Fix ghosting issues pointed out by ChatGPT. (Follows [`#424`](#fri-18-dec-2026--ghosting-during-camera-motion--hub-424): spherical globe radial zoom missed exposure, off-center Riemann zoom broke shutter continuity, and fast 3D rotations flagged despite active shutter.)
@@ -24314,3 +24318,198 @@ The Clocks draw it exactly: a copy that runs backwards sweeps the other way, in 
 **Not tried.** His phone, his iPad and his laptop's own screen; Safari itself (this Mac's WebKit, off the screen at the iPad's size, drew the card, the law and the Jets the same, but with a mouse's keys: line 11); a hand, a pencil on the card; a frame count. The ring-wrap meter does not count a seam where time alone turns round (line 10), and `tools/tc-period.mjs` measures forward offsets only. The sets of generators other than a surface's first were not pressed in a browser. The pencil's backward copy was read as a time it is due at, not off the picture.
 
 **Waiting for his look** · [∗642 Clocks, two mirrors turned](https://yaroslavvb.github.io/orbiflow/#k=*642&print=clocks&tc=t4.r1.0.r2) · [the same in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2) · [∗333, all three turned, a third apart](https://yaroslavvb.github.io/orbiflow/#k=*333&print=clocks&tc=t3.r1.r2.r0) · [two handles, sixteen ways](https://yaroslavvb.github.io/orbiflow/#k=oo&print=clocks&tc=t2.r0.r0.r0.r0) · [33∗23, the half that does not fit](https://yaroslavvb.github.io/orbiflow/#k=33*23&print=jets&tc=t6.3.0.0.0), with the card's Time tab open, on the laptop, the iPad and the phone.
+
+## Sat 19 Dec 2026 · n-1219-130728-1 · A zoomed stream of the Jets is a ribbon with a sharp, even side · Hub #439
+
+<!-- orbiflow-report visual 2026-12-19T13:07:28-08:00 32448 484fd0c -->
+> when I Zoom in on https://yaroslavvb.github.io/orbiflow/#k=*238&p=k0-k1-k2&c=&chart=band&print=jets&tune=12_28_2.5_0.7_1&visc=1&tc=g1_c2.0.1_t2.1.1&v=0_2.5151751624_0.6935647083_1.3148683619&z=9.215&eye=-0.686_-0.156_0.751_0.676&dir=orbit.8, I see significant pixelation. I think I applied a shock filter so that things look smoother, but figure out ways I can maintain the aesthetic quality when I zoom in on turbulence.
+
+Typed in session `9c378d1c` at 13:07 PT, from the laptop, with a screenshot (streaks of the Jets on black, each a row of
+soft spots). A little later, while the work ran: *"Basically, I want to avoid blur and keep edges sharp, but I don't
+necessarily need to create a faithful illustration of turbulence. Turbulence at the original scale should work."* And at
+about 17:00: *"feel free to use m5 for tests"*.
+
+The episode of that view is `32448`, on build `484fd0c` (`node tools/repro-episode.mjs 32448`): the page called it
+`sharp`, at 0.88 device pixels to a sample of ink, and counted nothing. It follows
+[the note of Fri 18 Dec on pixellated edges](#fri-18-dec-2026--blocking-and-pixellated-edges-on-high-zoom-hyperbolic-jets--hub-426)
+(Hub #426), which mended the window's grid. This one is the ink that is laid in that grid.
+
+**Class.** A zoomed view of the Jets whose window has many texels to a nozzle's width. That is every surface with a
+window: a hyperbolic one in each view that has a window (the band, the two discs, the half-plane and the four radial
+views), a flat one and the sphere. With Time + Color and without, with his tune and with the page's own Jets, at rest
+and under Play, at any age of the flow, at each of his screens, and at any rate of pictures: a screen that draws fewer
+than sixty a second lays ink less often (5 under "Built"). The sphere is in the class and is left as it was: its
+window is too coarse for this cure (4 under "Built").
+
+**Two readings, and which was built.** (A) The picture at a zoom is the picture of the original scale, magnified, with
+crisp and even sides: no finer turbulence is made, and nothing is blurred. (B) The picture at a zoom holds turbulence as
+fine on the screen as the home view's, made anew at each scale. His second message reads as (A) to me (*"I don't
+necessarily need to create a faithful illustration of turbulence. Turbulence at the original scale should work"*), and
+(A) is what was built. (B) is his to say: it stands under "His to decide" in `DESIGN_PRINCIPLES.md`, beside the question
+the refactor's entry of the same day left ("A zoomed Jets picture: a finer fluid in a window, as now, three times over,
+or detail made where the picture is drawn").
+
+**Cause.** The grid was not the limit: the window's ink had 1024 samples across the picture, 0.88 device pixels each.
+The shock filter he remembered runs only when the picture is paused and coarser than 2 px a sample, so never at this
+view. The pixelation was the ink's law. A jet lays a round soft spot at every step of the fluid. At the original scale
+a spot is a few samples wide and the steps run together. In a zoom's window a spot is tens of samples wide, and a fast
+stream showed its steps one by one: a row of spots 9 to 12 device pixels apart, each as soft as the spot is wide, and
+with Time + Color a stair of bands where the colour changes. Nothing the page measured saw it.
+
+**Built.**
+
+1. *The meter first* (`8f9b809a`, principle 10). The sampler that reads a zoomed Jets picture once a second looks for
+   a train of ribs: six or more even, shallow ridges at one pitch, in three lines side by side. It reads four more
+   strips along the diagonals, because ribs show only to a line that runs with the stream. An episode carries
+   `jetMotion.ribs` and says `sampled-scene-ribs`. His screenshot's strip is the test's fixture. On the old ink the
+   page's own sampler flagged 11 of 38 three-second episodes at his window's size.
+2. *The ink* (`06700032`; `STREAM_INK`, `zStreamInk` in `src/fluid-zoom-core.js`; the hyperbolic and the flat windows,
+   by tiles and by passes). A window no longer lays a jet's ink as spots. It paints whole the fluid that passed inside
+   a line round the nozzle since ink was last laid, in the colour the ink had at the moment the fluid left. The line
+   stands where a ribbon of whole ink carries the light the soft spots gave a stream of that pace, so a slow stream is
+   still a broad lobe and a fast one a thin ribbon. The side is three samples wide at any zoom. Fluid is painted once,
+   the flow is read as a smooth surface, and the way back goes by the flow at its middle. A well, a stroke of the
+   pencil and the piece's own picture at the original scale keep the soft spot.
+3. *Where a ribbon has no room, the soft spot stays* (`STREAM_INK.fine`, `zStreamCoarse`). A nozzle whose radius is
+   three samples or less at the window's coarsest place is laid as the soft spot it always was, and from six samples
+   on as a ribbon. It is one law to a window, so that every copy of a jet is laid alike. His view has the thinner
+   nozzle 27 samples wide on the laptop, 10.7 on the iPad and 6.8 on a phone: a ribbon on each.
+4. *The sphere's window is as it was.* Its samples are 3.2 to 4.1 device pixels on the laptop and the iPad and 2 on
+   a phone, too few to show a ribbon's side. Measured with a ribbon in it: the soft spots had left no ribbed line in
+   six deep views of the sphere (its zoom ends at 8×); the ribbon made the sides steeper by 0 to 7 levels a pixel
+   there; and at the scale of the whole sphere it failed two checks (below). A zoomed sphere wants a finer window
+   first (`QUEUE.md`, item 36).
+5. *A screen that draws fewer than sixty pictures a second* (`STREAM_INK.late`, `LONG_FRAME_S`). The fluid goes at
+   its own pace whatever the screen's rate is, so at thirty pictures a second a lay of ink has twice the way to
+   bridge. Two rules. A lay that comes late follows the fluid's way back as far as the fluid went, up to three times
+   a sixtieth's reach, and a window's tiles list a stream's copy as far. And a frame of the fluid longer than a
+   fiftieth of a second carries the window's dye once and not twice, because ink is laid once a frame along one way.
+   At a sixtieth neither rule acts: the programs are handed the number one and do what they did.
+
+**Measured**, the ink as it was and as it is, in Chromium on the mini at his screens' sizes, from the fluid's own
+picture after seven seconds on a clock that the machine's load does not move, at sixty pictures a second:
+
+| | before | after |
+|---|---|---|
+| ribbed lines, his view on the laptop | 85 | 0 |
+| in Spacesheep's frame, on the iPad | 80, 74 | 0, 0 |
+| the page's own Jets with no Time + Color | 25 | 0 |
+| ∗642 at 6× | 13 | 0 |
+| his view under Play | 226 | 0 |
+| the phones, the discs, the half-plane, the plane | 0 | 0 |
+| the sides' steepest thousandth, levels a device pixel: his view at his five screens | 12.6 to 27.9 | 53.3 to 68.1 |
+| the other hyperbolic views with his tune | 13.1 to 32.9 | 48.8 to 62.4 |
+| the page's own Jets; the plane | 20.0; 23.1 and 38.0 | 26.4; 28.0 and 48.5 |
+| the sphere, ∗532 at 7× (not changed: the same picture, sample for sample in its measures) | 0 ribbed, 21.5 | 0 ribbed, 21.5 |
+| how far one stream's side strays from an even line | 1.00 px | 0.14 px |
+| the picture's mean light, his view (every view within +7 %) | 21.2 | 21.9 |
+
+The four radial views came to main the same afternoon: 0 ribbed lines and sides of 56.9 to 59.4 after; the old ink was
+not read in them.
+
+On a clock of fewer pictures a second, each frame equally long (ribbed lines of the picture):
+
+| | soft spots | the ribbon's first form | now |
+|---|---|---|---|
+| his view on the laptop at 45, 30 and 25 a second | 34, 49, 11 | 0, 12, 8 | 0, 0, 0 |
+| on the iPad at 30 and 25 | 17, 0 | 0, 13 | 0, 0 |
+| at a phone's size at 30 and 25 | 0, 0 | 0, 0, with teeth that the count did not see | 0, 0, and none to the eye |
+| ∗238 on the disc at 6× and 9×, at 30 | 90, 105 | 0, 0 | 0, 0 |
+| the page's own Jets, and the plane with his tune, at 30 | 0, 0 | 0, 0 | 0, 0 |
+| his view on the laptop at 20 | 0, and soft (sides 24.6) | 6 | 5: not mended |
+
+**What was dropped on the way**, each measured at his view (the list with its numbers is the comment of `STREAM_INK`):
+a line by the piece's own rate (twice as wide, half as much light again); less ink in a fast stream (every step's front
+stayed in the picture); the line by each sample's own pace (a tooth to a step on the side, 0.5 to 0.7 px); one line
+for every pace (a slow lobe became a thin tube); the pace asked where the fluid passed, however far out (even at his
+view, but in the first seconds of a slow flow on the plane a second band stood outside the ribbon with a tooth to a
+step: 3 to 5 ribbed lines where the soft spots had none); the pace between two flows by when the fluid passed (the
+same teeth); the pace at the nozzle's middle (no teeth, and a ribbon far too thin with a dark core). The last three
+were found after the first form had been measured as done, by looking at a flow two seconds old. What stands asks
+the pace where the fluid passes, and no further from the nozzle's middle than 1.1 radii.
+
+**Two checks that failed, and what was behind them.** The first run of the 82 browser sections on the ribbon in all
+three windows failed two checks that clean main passes, both in the sphere's window at the iPad's size, at the scale
+of the whole sphere: the copies of one jet were lit 92 to 120 in a hundred of each other where 90 to 120 is the bound
+(main: 95.5 to 117.1), and a step of quality moved the picture's sharpness by 4.66 in a hundred in one frame where
+4.5 is the bound (main: 3.63). Behind them stood a worse case that no check named, because main fails that check's
+first row on a phone too: at a phone's size the copies were 77.8 to 112.6 (main: 89.9 to 104.1). Three causes, each
+measured by itself:
+
+- *Two laws in one window.* A fade from spot to ribbon by each sample's own size drew the ribbon at one copy and the
+  spot at another (the sphere's whole picture has samples a third as wide at its rim as at its middle), and the two
+  differ by a tenth in the light of a young flow: 93.6 to 123.5 at the iPad's size. Now a window asks its coarsest
+  sample and lays every copy by one law.
+- *The spot laid more than once a lay.* The fallback's soft spot was laid for the time the dye had been carried, and
+  the sphere's flatter charts carry it 1.85 sixtieths of a second in a step: 1.85 spots a lay, and a picture a
+  twentieth lighter than every window drew it. It is one spot a lay, as it was.
+- *The ribbon itself.* A crisper window is more to lose when the quality steps down and the window is drawn back
+  toward the coarser picture under it: 4.65 with the ribbon however the first two stood, and 4.68 with the bounds of
+  the fade at 4 and 8 samples.
+
+The first two are mended and stay, for the hyperbolic and the flat windows fall back the same way. The third is why
+the sphere's window keeps the soft spot. With that, the sphere's programs are main's text, a jet's copies read as on
+clean main (95.1 to 110.2 and 95.5 to 117.1, each tree in two runs), and the step of quality reads 3.63 again.
+
+**A slow screen notched the ribbon, and what was behind it.** Found late, and by looking: a still of his view in this
+Mac's own WebKit, which draws it off the screen at about 25 pictures a second, showed the new ribbon with a notch to
+a frame, where every count at sixty pictures a second had said none. Read then on a clock of 30 pictures a second, the
+ribbon's first form had 12 ribbed lines at his view on the laptop. Two causes, each tried by itself. The lay followed
+the fluid back only as far as a sixtieth of a second takes it: a longer reach alone left 13 lines. And the window's
+dye was carried twice between two lays, a way of two legs where the lay asks one: one carry alone mended the laptop
+and left a phone toothed. Carrying once at every rate was tried and dropped: at sixty pictures a second it left 3 and
+4 ribbed lines in two of fourteen views. So the second rule holds for a long frame only, and at sixty pictures a
+second every number of the first table is the same as before the two rules.
+
+**Not mended.** At 20 pictures a second the ribbon swells and breaks into shards downstream: 5 ribbed lines at his
+view on the laptop, where the soft spots had none and were soft. Where frames come at uneven times it does the same:
+in this Mac's WebKit off the screen (about 25 a second with hitches, frames of a thirtieth and a twentieth of a second
+by turns) the still of his view shows ribbons that swell and break into teeth downstream, and the counts on a steady
+clock say nothing of that. On the plane, ∗632 in two colours at 30 pictures a second shows a faint comb at a lobe's
+inner edge, with no ribbed line, and none at sixty. The cure that was not tried: carry and ink a window in steps no
+longer than a sixtieth of a second, with a lay after each carry (`QUEUE.md`, item 36).
+
+**Built and checked**
+
+- Principle 0. The class above is the browser section "his note of Sat 19 Dec 2026, 13:07": 17 views at rest (his
+  view at his five screens, without his tune and colours, ∗642, the disc, Klein's disc, the half-plane, the four
+  radial views, the plane twice, and the sphere as a guard that it is as it was), his view under Play, four views
+  of a flow two and four seconds old, and seven views on a clock of 45, 30 and 25 pictures a second.
+  On the final tree it passes 9 of 9 on the mini, with no ribbed line in any of its 29 views.
+- Principle 1. Both ways a window lays ink (tiles and passes) in the hyperbolic and the flat window have the law,
+  and a unit test reads each program for it. The sphere's window and the piece's own ink programs are read for its
+  absence.
+- Principle 3. Under Play, with the camera in motion: 226 ribbed lines → 0, sides 13.5 → 49.3. The shutter's own
+  passes were not changed.
+- Principle 4. The side's width is in the window's samples, so in device pixels at any zoom; every size is from
+  `tools/lib/devices.mjs`. Stills of six views (his, the disc, ∗642, the plane, the sphere
+  and the Jets' first view) at his nine screens' sizes in both themes, 108 in all, were made on the M5 and looked
+  at: ribbons with an even side in the dark and the light theme, and nothing off the side of a screen. They are
+  Chromium at his sizes and not his devices.
+- Principle 7. The original scale is drawn as it was (the piece's own ink is untouched). In a window the streams keep
+  their widths and the picture its light: within +7 % in every view read. A stream's colour is brighter in its
+  middle than the soft spots made it, since the ribbon is whole ink: the share of his view above level 230 goes
+  from 1.2 % to 3.8 %.
+- Principle 8. A window's ink reads the flow up to three times to a sample, each by four reads of a texture, on the
+  tiles near a nozzle, where the soft spots read none. Stepped on the mini at the laptop's size, main's build and
+  this one: his view, script 17.8 and 18.0 ms a frame at the middle (19.1 and 18.8 at the 95th in a hundred), the
+  wait for the GPU 0.20 and 0.20 ms; the plane, 14.3 and 14.9 ms, 0.10 and 0.20 ms. The mini's chip does not
+  resolve the ink's own cost, and an iPad's or a phone's was not tried: this build's skips to a thousand frames
+  beside build `dd1db77`'s, in the telemetry's table by build, will say once he has used it.
+- Principle 10. The meter came first and has his screenshot as its test. The tracker's alert table and the
+  collector's labels do not know `sampled-scene-ribs` yet (`QUEUE.md`, item 36).
+- Principle 11. Chromium on the mini only. The 83 browser sections the selector names for the change, through the
+  ratchet on the mini: 802 checks, 30 fail, 19 outside the baseline. Eighteen of the 19 fail by the same name on a
+  clean copy of main (`9e86b0d7`), run beside it on the same machine; the other was a 30 s timeout under four jobs
+  in "fidelity tracking, zoom sharpness, bloom and Peirce", which passes 12 of 12 alone. One more check failed in
+  the crowded pass and passed alone, the top line's "sharp" of a rosette's Jets on the wide laptop frame: clean
+  main's build reads that view blurry 13 times of 24, so it is main's. Nothing was accepted into the baseline. The
+  205 unit files the selector names, on the M5: 2,885 tests, 2,795 pass, 51 skipped, 39 fail, the same 39 by name
+  as clean main there.
+
+**Not tried, not fixed** (`QUEUE.md`, item 36): his laptop itself, the iPads, the phones and Safari; a screen at 20
+pictures a second or with frames of uneven length (above); the sphere, whose zoomed picture is as soft as it was; a
+zoom past 16× in the band and near the rim, where there is no fine window and the picture is the original scale's; a
+nozzle that stands outside the window; a well's and a stroke's ink, which keep the soft spot; reading (B).
+
+**Waiting for his look** · [his view](https://yaroslavvb.github.io/orbiflow/#k=*238&p=k0-k1-k2&c=&chart=band&print=jets&tune=12_28_2.5_0.7_1&visc=1&tc=g1_c2.0.1_t2.1.1&v=0_2.5151751624_0.6935647083_1.3148683619&z=9.215&eye=-0.686_-0.156_0.751_0.676&dir=orbit.8) on the laptop (also on [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*238&p=k0-k1-k2&c=&chart=band&print=jets&tune=12_28_2.5_0.7_1&visc=1&tc=g1_c2.0.1_t2.1.1&v=0_2.5151751624_0.6935647083_1.3148683619&z=9.215&eye=-0.686_-0.156_0.751_0.676&dir=orbit.8)): each streak a ribbon with a crisp side and no row of spots, at rest and while it plays.

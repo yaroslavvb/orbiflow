@@ -316,6 +316,14 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   fit. No check found either: a check opens a fresh page at one shape. A reading of the change by a second pair of
   eyes did (19 Dec). An answer that goes by places is kept with the piece (its relations, its group), and a new one
   is tried along a slider that reorders the generators before it ships.
+- **A stepped clock is one rate, and a screen is not.** The Jets' ribbon in a zoom's window (19 Dec) was measured on
+  the stepped clock, a sixtieth of a second a frame, in fourteen views with no ribbed line in any, and written up as
+  done. A still by this Mac's own WebKit, which draws the view at about 25 pictures a second off the screen, showed a
+  notch to a frame: the fluid goes at its own pace, so a slower screen lays ink less often and each lay has further to
+  bridge. On a clock of 30 frames a second his own view had 12 ribbed lines. What is laid, carried or stepped once a
+  frame is read at 60, 30 and 25 frames a second before it ships (`window.__step.ms` sets the stepped clock's frame,
+  `tools/lib/stepped-page.mjs`), and looked at once in an engine that draws slowly and unevenly: frames of uneven
+  length are a third case, which a steady clock does not show.
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion

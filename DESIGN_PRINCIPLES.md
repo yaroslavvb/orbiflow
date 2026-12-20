@@ -799,6 +799,15 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **What a zoom into the Jets shows past the original scale's picture.** Typed, 19 Dec, 13:07 and a little later:
+  *"figure out ways I can maintain the aesthetic quality when I zoom in on turbulence"*, then *"I want to avoid blur
+  and keep edges sharp, but I don't necessarily need to create a faithful illustration of turbulence. Turbulence at
+  the original scale should work."* Built as the first of two readings: the picture of the original scale, magnified,
+  with crisp and even sides, and no finer turbulence made (`REQUESTS.md`, the entry "A zoomed stream of the Jets is a
+  ribbon with a sharp, even side"). The other reading was not built: at a zoom the picture holds turbulence as fine
+  on the screen as the home view's, made anew at each scale. It is the question the refactor's entry of the same day
+  leaves of the windows themselves ("a finer fluid in a window, as now, three times over, or detail made where the
+  picture is drawn"). Which of the two, and if the second by which means, is his to say.
 - **The Pants on a surface that is one pair of pants, flat or round.** Typed, 19 Dec, from `∗2222`: *"why don't I
   have this view showing up for \*2222? Pairs of pants should apply here no?"* Built for the flat surfaces a cut
   parts in two, `∗2222`, `2222` and `2∗22` (`src/pants-flat.js`; `REQUESTS.md`, the entry of that evening, Hub #450).
