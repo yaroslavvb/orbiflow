@@ -24244,3 +24244,30 @@ Typed an hour after the Pants layer landed (the entry of that evening, Hub #447)
 **Not tried.** His phone, his iPad, his laptop's own screen, Safari. Play, flicks, pinches and the deep zoom under the layer. A frame through the shutter. The Unfold and Zip it up of these surfaces with the layer on.
 
 **Waiting for his look** · [`∗2222`, its own arc](https://yaroslavvb.github.io/orbiflow/#k=*2222&print=pants) · [`∗2222`, the arc across](https://yaroslavvb.github.io/orbiflow/#k=*2222&print=pants&cut=across) · [`2222`, cross](https://yaroslavvb.github.io/orbiflow/#k=2222&print=pants&cut=cross) · [`2∗22`](https://yaroslavvb.github.io/orbiflow/#k=2*22&print=pants) · [`∗3333`, its sides now drawn](https://yaroslavvb.github.io/orbiflow/#k=*3333&print=pants), on the laptop, the iPad and the phone.
+
+## Sat 19 Dec 2026 · n-1219-215331-1 · Panning in Minimal Slow · Hub #449
+
+<!-- orbiflow-report jerk 2026-12-19T21:53:31-08:00 -->
+> Is there an elegant way to incorporate motion blur without adding too much code complexity? The main use cases: I do a lot of panning, so right now I see ghosting.
+
+> Maybe it can be part of the rendering. I accumulate, so I have a fixed camera and a 60 ms shutter, and it accumulates the motion that happens while I'm moving.
+
+**Class.** Camera motion in the standalone [Minimal Slow](docs/orbiflow-minimal-slow/README.md) example. A single sharp instant per frame can leave distinct copies as the eye follows the pattern. The example has no collector or frame history. No recording or device was identified.
+
+**Measurement.** Added the offline pixel check first in `7f5099bf`. On the mini, in Chromium at the Pixel 10 CSS size and 1×, it freezes the dye, pans by 3, 12 or 30 px every 15 ms and compares the centre of the canvas to 64 sharp views integrated over the same motion. The original moving frames and stopped frames had identical root mean square RGB errors of 56.32, 74.14 and 75.37 on a 0–255 scale. With the shutter the moving errors were 1.23, 2.61 and 5.08. At 60 ms after stopping the original sharp errors returned. This measures the image drawn. Display persistence was outside the test.
+
+**Built.** For each output pixel, one draw averages light from 24 evenly spaced views over the last 60 ms. Reconstruct each gesture before the camera changes its coordinates at a mirror. Estimate the first event as one 60 Hz step, then follow the input timestamps. All samples use the latest dye and glow. A stationary camera keeps the original shader. No fluid history, additional solver steps, controls or changes to the full app. At extreme speeds the finite sample count can still leave visible steps.
+
+- 0. Covered pan, pinch, turn, zoom, reversal, pause, reset and resize. The uneven reversal test covers all nine viewport profiles.
+- 2. Tried mouse, wheel and two-finger input in Chromium across the five standalone profiles.
+- 3. Dye, highlights, glow and rim share the exposure. A separate pixel comparison with a reversal and a 31 ms event gap gave errors of 0.52, 2.96 and 6.94.
+- 4. Inspected the disc and zoom at mobile and desktop widths. Kept CSS anchors and full drawing resolution.
+- 5. [Shutter off](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/?shutter=0) reproduced the baseline at all three speeds. Reset and resize discard previous movement.
+- 6. The view kept responding while paused. Reset restored the frozen frame and resume advanced the fluid.
+- 7. All 24 fixed-time and settled captures matched the earlier demo byte for byte at laptop and Pixel 10 widths.
+- 8. Rest draws once, with no extra textures. A short Chromium run on the mini averaged 60 animation callbacks per second with either setting at laptop and Pixel 10 resolutions. No physical display timing measured.
+- 9. No new panel or on-screen control. Updated the guide and frame diagram.
+- 10. Nine focused units passed. The browser check reads pixels with the collector blocked and asserts at least a fourfold error reduction at every speed.
+- 11. Chromium on the mini only. No native Safari, physical phone or iPad, and no full gate.
+
+**Waiting for his look.** [Pause and pan in Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) on the device where he saw the ghosting.

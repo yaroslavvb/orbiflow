@@ -37,7 +37,7 @@
       <text x="158" y="163">emit()</text>
       <text x="467" y="163">step()</text>
       <text x="792" y="163">refresh()</text>
-      <text x="467" y="355">eye.view()</text>
+      <text x="467" y="355" font-size="22">eye.exposure()</text>
       <text x="792" y="355">draw()</text>
     </g>
     <text x="812" y="240" text-anchor="start" font-size="19" fill="#ffbc8e">Dye + glow</text>

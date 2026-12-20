@@ -12,7 +12,8 @@ window.addEventListener('error', event => {
 const canvas = document.querySelector('canvas');
 const scene = star642();
 const device = gpu(canvas);
-const eye = camera(canvas, scene);
+const shutter = new URLSearchParams(location.search).get('shutter') === '0' ? 0 : 60;
+const eye = camera(canvas, scene, shutter);
 const emit = sources(scene);
 const dt = 1 / 60;
 const { step, dye } = fluid(device, scene, { resolution: 160, dyeSize: 512, iterations: 14, dt });
@@ -24,6 +25,7 @@ let last = performance.now(), pending = 0;
 gestures(canvas, eye, () => { paused = !paused; });
 
 function tick(now) {
+  const views = eye.exposure();
   if (!paused) pending += Math.min(0.05, (now - last) / 1000);
   last = now;
   const previous = frame;
@@ -32,7 +34,7 @@ function tick(now) {
     pending -= dt;
   }
   if (frame !== previous) refresh();
-  draw(eye.view());
+  draw(views);
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

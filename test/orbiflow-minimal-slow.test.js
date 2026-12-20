@@ -5,7 +5,7 @@ import { images } from '../docs/orbiflow-minimal-slow/domain.js';
 import { sources } from '../docs/orbiflow-minimal-slow/sources.js';
 import { fluid } from '../docs/orbiflow-minimal-slow/fluid.js';
 import { display } from '../docs/orbiflow-minimal-slow/display.js';
-import { camera } from '../docs/orbiflow-minimal-slow/camera.js';
+import { camera, samples } from '../docs/orbiflow-minimal-slow/camera.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
 const scene = star642();
@@ -49,6 +49,49 @@ test('pinching keeps the anchor fixed and reset restores the camera at every scr
     assert.equal(eye.view().radius, home.radius * 0.35);
     eye.reset();
     assert.deepEqual(eye.view(), home);
+  }
+});
+
+test('one 60 ms shutter follows a reversal across mirrors at uneven input intervals', () => {
+  for (const { viewport: { width, height } } of DEVICES) {
+    const eye = camera({ clientWidth: width, clientHeight: height }, scene, 60);
+    const { center, radius } = eye.view();
+    const pan = (dx, time) => eye.move(center, [center[0] + dx * radius, center[1]], 1, 0, time);
+    pan(0, 0);
+    const start = eye.view().matrix;
+    pan(0.6, 35);
+    const turn = eye.view().matrix;
+    pan(-0.6, 60);
+    const views = eye.exposure(60);
+    assert.equal(views.length, samples);
+    views.forEach(({ matrix }, i) => {
+      const t = (i + 0.5) * 60 / samples;
+      const dx = t < 35 ? 0.6 * t / 35 : -0.6 * (t - 35) / 25;
+      // The point under the moving finger stays put, even when the endpoint
+      // lands in a reflected tile and the next segment changes coordinates.
+      close(transform(matrix, lift([dx, 0])), transform(t < 35 ? start : turn, lift([0, 0])));
+    });
+    assert.deepEqual(eye.exposure(120), [eye.view()]);
+  }
+});
+
+test('reset, resize, idle and shutter=0 leave a single sharp view', () => {
+  const { width, height } = DEVICES[0].viewport;
+  const canvas = { clientWidth: width, clientHeight: height };
+  for (const duration of [0, 60]) {
+    const eye = camera(canvas, scene, duration);
+    const { center } = eye.view();
+    const move = t => eye.move(center, center, 1.5, 0.2, t);
+    move(10);
+    assert.equal(eye.exposure(10).length, duration ? samples : 1);
+    eye.reset();
+    assert.deepEqual(eye.exposure(11), [eye.view()]);
+    move(12);
+    canvas.clientWidth = height;
+    assert.deepEqual(eye.exposure(13), [eye.view()]);
+    canvas.clientWidth = width;
+    move(1000);
+    assert.deepEqual(eye.exposure(1061), [eye.view()]);
   }
 });
 
@@ -114,9 +157,17 @@ test('redrawing a frozen field reuses its glow', () => {
   const { refresh, draw } = display(gpu, scene, dye);
   refresh();
   assert.equal(draws.length, 3); // Mipmaps and two blur passes
-  draw({ radius: 10 });
-  draw({ radius: 20 });
-  assert.deepEqual(draws.slice(3), [{ target: null, radius: 10 }, { target: null, radius: 20 }]);
+  const { width, height } = DEVICES[0].viewport;
+  const eye = camera({ clientWidth: width, clientHeight: height }, scene, 60);
+  const { center } = eye.view();
+  eye.move(center, center, 2, 0, 20);
+  draw(eye.exposure(20));
+  draw(eye.exposure(80));
+  assert.equal(draws.length, 5);
+  assert.equal(draws[3].target, null);
+  assert.equal(draws[3].rows.length, 9 * samples);
+  assert.equal(draws[3].lens.length, 3 * samples);
+  assert.deepEqual(draws[4], { target: null, ...eye.view() });
 });
 
 for (const iterations of [3, 14]) {

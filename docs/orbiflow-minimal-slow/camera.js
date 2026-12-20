@@ -1,10 +1,14 @@
 import { boost, dot, lift, localAxes, multiply, originOf, reflection, rotation, toOrigin } from './geometry.js';
 
+export const samples = 24;
+
 // A camera maps screen pixels to a disc, then the disc to the simulated tile.
 // Zoom changes the first map. Panning and turning change the second.
-export function camera(canvas, scene) {
+export function camera(canvas, scene, shutter = 0) {
+  const path = [];
   let matrix, zoom, offset;
   function reset() {
+    path.length = 0;
     matrix = scene.matrix;
     zoom = 1;
     offset = [0, 0];
@@ -40,8 +44,17 @@ export function camera(canvas, scene) {
     matrix = multiply(boost(center), rotation(Math.atan2(c, a), a*d < b*c ? -1 : 1));
   }
 
-  function move(from, to, scale = 1, angle = 0) {
-    const before = view();
+  // Only gestures inside this shutter and in the same viewport still matter.
+  function snapshot(time) {
+    const current = view();
+    while (path.length && path[0].time <= time - shutter) path.shift();
+    if (path.length && path[0].size.some((n, i) => n !== current.size[i])) path.length = 0;
+    return current;
+  }
+
+  function move(from, to, scale = 1, angle = 0, time = performance.now()) {
+    time = Math.max(time, path.at(-1)?.time ?? 0);
+    const before = snapshot(time);
     if (!before.radius || !Number.isFinite(scale + angle)) return;
     const start = point(from, before);
     if (scale !== 1) {
@@ -53,12 +66,36 @@ export function camera(canvas, scene) {
     }
     // Carry the final anchor back to the initial one. Screen angles increase
     // clockwise, hence a positive angle in the inverse map with y up.
-    const end = point(to, view());
-    matrix = multiply(matrix, boost(start), rotation(angle), toOrigin(end));
+    const after = view();
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+    // Follow the gesture itself. The rebased matrices can be mirror images.
+    function pose(t) {
+      const mix = (a, b) => a + (b - a) * t;
+      const center = before.center.map((x, i) => mix(x, after.center[i]));
+      const radius = mix(before.radius, after.radius);
+      const anchor = point(from.map((x, i) => mix(x, to[i])), { center, radius });
+      const matrix = multiply(before.matrix, boost(start), rotation(t * turn), toOrigin(anchor));
+      return { matrix, center, radius, size: before.size };
+    }
+    // Only the first event lacks a previous timestamp. Assume one 60 Hz step.
+    const begin = path.at(-1)?.time ?? time - 1000 / 60;
+    const at = t => t <= begin ? before : pose((t - begin) / (time - begin));
+    if (shutter) path.push({ time, at, size: before.size });
+    matrix = pose(1).matrix;
     rebase();
   }
 
-  return { view, move, reset };
+  // A fixed pixel sees equal intervals of time, even if events arrive in bursts.
+  function exposure(now = performance.now()) {
+    const current = snapshot(now);
+    if (!path.length) return [current];
+    return Array.from({ length: samples }, (_, i) => {
+      const t = now - shutter + shutter * (i + 0.5) / samples;
+      return path.find(move => move.time > t)?.at(t) ?? current;
+    });
+  }
+
+  return { view, move, reset, exposure };
 }
 
 // Drag, pinch and twist all describe the same motion between two anchors.
@@ -67,6 +104,10 @@ export function gestures(canvas, { view, move, reset }, pause) {
   let previous;
   function on(events, listener) {
     for (const type of events.split(' ')) canvas.addEventListener(type, listener, { passive: false });
+  }
+  function apply(event, from, to, scale, angle) {
+    const now = performance.now();
+    move(from, to, scale, angle, event.timeStamp <= now ? event.timeStamp : now);
   }
   function position({ clientX, clientY }) {
     const { left, top } = canvas.getBoundingClientRect();
@@ -90,7 +131,7 @@ export function gestures(canvas, { view, move, reset }, pause) {
     const before = gesture();
     fingers.set(event.pointerId, position(event));
     const after = gesture();
-    move(before.at, after.at, after.span / before.span, after.angle - before.angle);
+    apply(event, before.at, after.at, after.span / before.span, after.angle - before.angle);
   });
   on('pointerup pointercancel lostpointercapture', event => fingers.delete(event.pointerId));
 
@@ -100,7 +141,7 @@ export function gestures(canvas, { view, move, reset }, pause) {
     if (event.type === 'gesturechange' && previous && !fingers.size) {
       const at = Number.isFinite(event.clientX) ? position(event) : view().center;
       const angle = ((event.rotation || 0) - (previous.rotation || 0)) * Math.PI / 180;
-      move(at, at, event.scale / previous.scale, angle);
+      apply(event, at, at, event.scale / previous.scale, angle);
     }
     previous = event.type === 'gestureend' ? null : event;
   });
@@ -113,11 +154,11 @@ export function gestures(canvas, { view, move, reset }, pause) {
     // Browsers report trackpad scrolling and mouse notches through one event.
     const notch = deltaMode || (!dx && (wheelDeltaY ? wheelDeltaY % 120 === 0 : Math.abs(dy) >= 100));
     const unit = deltaMode === 1 ? 30 : deltaMode === 2 ? 100 : 1;
-    if (event.shiftKey) move(at, at, 1, -(dy || dx) * unit * Math.PI / 520);
+    if (event.shiftKey) apply(event, at, at, 1, -(dy || dx) * unit * Math.PI / 520);
     else if (notch || event.ctrlKey || event.altKey || event.metaKey) {
       const speed = event.ctrlKey ? 0.01 : 0.0014;
-      move(at, at, Math.exp(-dy * unit * speed));
-    } else move(at, [at[0] - dx, at[1] - dy]);
+      apply(event, at, at, Math.exp(-dy * unit * speed));
+    } else apply(event, at, [at[0] - dx, at[1] - dy]);
   });
 
   function home() {

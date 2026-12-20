@@ -77,6 +77,7 @@ if (process.argv[2] === '--probe') {
     for (const { moving, still, glError } of results) {
       assert.equal(glError, 0);
       assert.ok(still > 10, 'the pan must cross visible detail');
+      assert.ok(moving < still / 4, 'moving pixels must follow the shutter reference');
     }
   } finally {
     await browser.close();

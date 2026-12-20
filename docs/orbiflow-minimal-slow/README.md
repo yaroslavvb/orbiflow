@@ -34,8 +34,8 @@ Drag or scroll on a trackpad to pan. Pinch or use the wheel to zoom. Twist or us
 | [domain.js](domain.js) | `images`, `fold` | Reflects nearby jets across walls in JavaScript. Maps samples back inside the tile in the shader. |
 | [fluid.js](fluid.js) | `step` → `write` | Updates the velocity, pressure and dye fields. Exposes the dye texture to the display. |
 | [gpu.js](gpu.js) | `field`, `pass` | Allocates textures and runs a fragment shader over a grid or the canvas. |
-| [camera.js](camera.js) | `gestures` → `move` | Converts input into a centre, radius and transformation matrix for the view. |
-| [display.js](display.js) | `refresh`, `draw` | Prepares filtered dye and glow, then draws the disc with lighting and a thin rim. |
+| [camera.js](camera.js) | `move` → `exposure` | Turns gestures into a path of views. Each view has a centre, radius and transformation matrix. |
+| [display.js](display.js) | `refresh`, `draw` | Prepares dye and glow once, then draws a sharp view or a motion exposure. |
 
 ## Follow a frame
 
@@ -45,9 +45,17 @@ Drag or scroll on a trackpad to pan. Pinch or use the wheel to zoom. Twist or us
 
 1. **Advance.** Accumulate up to 50 ms of new elapsed time. For each whole step due, `emit` samples the sources and `step` updates the fluid. A display frame can contain zero to three steps.
 2. **Refresh.** If any steps ran, build smaller copies of the dye texture (mipmaps) for sampling near the rim. Blur the dye horizontally and then vertically into a separate glow texture.
-3. **Draw.** Read `eye.view()` and project the latest dye and glow onto the canvas.
+3. **Draw.** Project the latest dye and glow onto the canvas using the views sampled by `eye.exposure()` at the start of the frame.
 
 Try **Space**, drag the pattern and press **R**. While paused, `tick` stops adding simulation time. The last step still supplies the dye, and the camera still responds. Reset brings back the same frozen picture.
+
+### A 60 ms shutter
+
+Pause the fluid and pan slowly. Imagine holding a finger on one screen pixel. What colours passed under it in the last 60 ms? The renderer samples that pixel at 24 evenly spaced times and combines the results in one draw. For comparison, [try the same pan with the shutter off](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/?shutter=0).
+
+- **Follow the hand.** Each gesture records how to move its anchor between two input times. Only the first move needs an estimate of its duration, one 60 Hz frame. At a mirror, the camera can switch to an equivalent reflected tile. Sampling the gesture before that switch keeps the path continuous.
+- **Average the light.** Every sample draws the current dye, glow, highlights and rim from its own view. The shader approximates light by squaring each colour channel, then takes the square root of the mean. It never feeds an old picture back into the next one.
+- **Stop.** After 60 ms without movement the original sharp shader draws a single view. Reset and resize clear the path immediately. Fluid motion alone stays sharp. The shutter adds no solver steps or dye snapshots.
 
 ## Why two triangles suffice
 
@@ -99,18 +107,19 @@ Here `p` is a texture coordinate inside the tile. The shader reads neighbouring 
 | Change the source period | Set `period` in [geometry.js](geometry.js). Choose a whole number of simulation steps per half cycle. The feedback delay follows the sources. |
 | Compare pressure solves | Adjust `iterations` in [main.js](main.js) or replace `jacobi` in [fluid.js](fluid.js). |
 | Change highlights and glow | Edit [display.js](display.js). The dye field is the only simulation output the display reads. |
-| Try another gesture | In [camera.js](camera.js), map a new input to `move(from, to, scale, angle)` in `gestures`. Use canvas pixels for the anchors and radians for the turn. |
+| Try another gesture | In [camera.js](camera.js), call `apply(event, from, to, scale, angle)` in `gestures`. Use canvas pixels for the anchors and radians for the turn. |
+| Change motion blur | Set the shutter duration in milliseconds in [main.js](main.js). The `samples` constant in [camera.js](camera.js) controls the cost and smoothness of that exposure. |
 
 Changing the surface requires more than editing the corner orders. The placement of the nozzles, the walls in `star642` and the feedback reflection in `hold` all depend on the same geometry. In particular, BC passes through the origin of the centred disc, so a single reflection matrix works for velocities everywhere.
 
 ## What became smaller
 
-The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example has 741 lines across the HTML and eight JavaScript modules, including comments and blank lines. It specialises in the starting ∗642 view.
+The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example has 811 lines across the HTML and eight JavaScript modules, including comments and blank lines. It specialises in the starting ∗642 view.
 
 - A fixed clock replaces refresh detection, input prediction and frame scheduling. A slow device can fall behind real time.
 - One velocity grid and one dye grid replace additional grids for deep zoom. You can zoom from 0.35× to 128×, with less detail at high magnification.
 - Each step computes reflections directly and keeps the last half cycle of velocity fields. At 60 steps per second that history costs about 35 MiB. A production version can cache the reflection maps or sample the history less frequently.
-- Direct gestures, simple glow and filtered texture sampling replace inertial motion, motion blur, particles and the multi-level bloom pipeline. The picture will differ from the optimized example.
+- The camera follows the hand without inertia. The display uses one glow texture and omits particles and multi-level bloom. The picture will differ from the optimized example.
 
 ## Check a change
 
@@ -120,4 +129,4 @@ From the repository root, run the focused tests.
 node --test test/orbiflow-minimal-slow.test.js
 ```
 
-They check the geometry, timing, reflections, pinch anchors and order of GPU operations. The solver tests use a stand-in for WebGL. For a shader edit, also open the example, let it run past three seconds so feedback starts, then pause, zoom, reset and resume.
+They check the geometry, timing, reflections, pinch anchors, shutter and order of GPU operations. The solver tests use a stand-in for WebGL. With Chrome for Testing and Playwright available, `node test/minimal-shutter.browser.mjs --probe` compares three pan speeds against 64 sharp views of the same frozen dye and checks that the picture settles after 60 ms.
