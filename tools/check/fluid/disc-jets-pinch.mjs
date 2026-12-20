@@ -4,9 +4,14 @@ import { stepped } from '../helpers/stepped.mjs';
 // A pinch off centre also moves the pattern under the fingers. The radial
 // component alone should cover the visible part of the disc in the step.
 section('Disc pinch includes radius changes on Jets', async () => {
-  for (const [chart, sig, anchor] of [['disc', '*642', 0], ['klein', '3333', 0.11]]) {
-    const { page, ctx } = await stepped('k=' + sig + '&chart=' + chart + '&print=jets&z=1.29', 'laptop');
+  for (const [chart, sig, anchor, off = false] of [
+    ['disc', '*642', 0], ['klein', '3333', 0.11],
+    ['globe', '432', 0], ['globe', '432', 0, true],
+  ]) {
+    const zoom = chart === 'globe' ? 0.801 : 1.29;
+    const { page, ctx } = await stepped(`k=${sig}&chart=${chart}&print=jets&z=${zoom}`, 'laptop');
     try {
+      if (off) await page.evaluate(() => window.orbiflow.motion.set({ shutter: 0 }));
       const r = await page.evaluate(async offset => {
         const f = window.orbiflow, S = window.__step;
         const c = document.getElementById('c2'), b = c.getBoundingClientRect();
@@ -26,9 +31,17 @@ section('Disc pinch includes radius changes on Jets', async () => {
             if (taps?.tentTravel >= radius * Math.abs(delta) * 0.95) followed++;
           }
         }
-        const g = f.fidelity.get().ghost;
-        return { up, down, followed, ghosts: g.ghostFrames, measured: g.movingFrames, coverage: g.shutterCoveredPct };
+        const { ghost: g, anomalies } = f.fidelity.get();
+        const alerts = anomalies.filter(a => a.kind.endsWith('-ghosting')).length;
+        return { up, down, followed, ghosts: g.ghostFrames, measured: g.movingFrames, coverage: g.shutterCoveredPct, alerts };
       }, anchor);
+      if (chart === 'globe') {
+        const correct = off ? r.coverage === 0 && r.ghosts === r.measured && r.alerts > 0
+          : r.coverage === 100 && r.ghosts === 0 && r.alerts === 0;
+        ok(r.up >= 4 && r.down >= 4 && r.measured >= 20 && correct,
+          '432 globe zoom detects missing blur with shutter ' + (off ? 'off' : 'on'), JSON.stringify(r));
+        continue;
+      }
       ok(r.up >= 4 && r.down >= 4 && r.followed >= r.up + r.down - 1 && r.ghosts < (r.up + r.down) / 2 && r.coverage > 90,
         sig + ' ' + chart + ' follows inward and outward wheel zoom', JSON.stringify(r));
     } finally { await ctx.close(); }

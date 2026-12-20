@@ -257,6 +257,14 @@ The original counters remain valid but a replay may be partial. Full JSON carrie
 the episode's `fidelity.ghostFrames`, `ghostSamples` and any `ghostLostDetail` flag.
 Zero samples or lost detail cannot establish a clean interval.
 
+After the Dec 19 ghost meter revision (Hub #444), `ghostFrames`, `ghostMax`,
+the grade and ghost anomalies require evidence of missing or incomplete motion
+blur. Earlier builds also counted predicted double images from sample spacing
+or shutter shape alone. Compare like builds. `ghostShutterFrames` counts moving
+frames with a multi-sample shutter, including partial exposures and frames
+where a separate overlay stayed sharp. It cannot prove that the whole picture
+was covered. The browser cannot confirm what reached the physical display.
+
 ## Highlighted cut bands
 
 `diagnostics.cutBands` describes one settled mesh sample. Compact reads expose

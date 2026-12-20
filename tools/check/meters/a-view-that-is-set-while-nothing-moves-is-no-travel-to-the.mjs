@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, openBare, rest } from '../harness.mjs';
+import { stepped } from '../helpers/stepped.mjs';
 
 // ---- the ghost meter at rest (found by tools/draw-sweep.mjs, Sun 13 Dec 2026) ----
 // The meter measures a sphere's travel, Peirce's pan and a flat pattern's Riemann view between
@@ -38,3 +39,36 @@ section('a view that is set while nothing moves is no travel to the ghost meter:
   ok(out.every((o) => o.well), 'the sphere of 532 in its stereographic chart, under the Clocks, Voronoi and Draw: Play, the opening address opened again, a look of a second, Play: neither Play counts a ghost frame, and the second one\'s worst picture is far from one', out.map((o) => o.say).join('; '));
   ok(errors.length === err0, 'and nothing is logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 12);
+
+// Quotient can resize its render target at touch-down. The whole drag
+// fits inside the 350 ms pause for stale pixel comparisons.
+section('Ghost meter follows a short Quotient drag through a render target resize', async () => {
+  for (const shutter of [2, 0]) {
+    const { ctx, page } = await stepped('k=*642&print=quotient&chart=klein&marks=0', 'ipad-chrome');
+    try {
+      const result = await page.evaluate(async shutter => {
+        const f = window.orbiflow, S = window.__step, c = document.getElementById('c2'), b = c.getBoundingClientRect();
+        f.motion.set({ shutter });
+        await S.frames(45);
+        f.fidelity.reset();
+        let x = b.left + b.width * 0.21;
+        const touch = type => c.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, cancelable: true, composed: true, clientX: x, clientY: b.top + b.height / 2,
+          pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, pressure: 0.5,
+        }));
+        await S.frame(() => touch('pointerdown'));
+        for (let i = 0; i < 15; i++) {
+          x += 52 * Math.min(1, (i + 1) / 3);
+          await S.frame(() => touch('pointermove'));
+        }
+        const { movingFrames, shutterCoveredFrames, ghostFrames, stepPx } = f.fidelity.get().ghost;
+        return { movingFrames, shutterCoveredFrames, ghostFrames, stepPx };
+      }, shutter);
+      const { movingFrames, shutterCoveredFrames, ghostFrames, stepPx } = result;
+      const correct = shutter ? shutterCoveredFrames === movingFrames && ghostFrames === 0
+        : shutterCoveredFrames === 0 && ghostFrames >= movingFrames - 1;
+      ok(movingFrames >= 12 && stepPx > 20 && correct,
+        'Quotient measures the first 250 ms with blur ' + (shutter ? 'on' : 'off'), JSON.stringify(result));
+    } finally { await ctx.close(); }
+  }
+});

@@ -271,12 +271,16 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
       ghostNotified = pf.fidelity.get().ghost.ghostFrames;
     };
 
-    // 1. Degraded 12-tap shutter under moderate spin (dTh = 0.068 rad/frame) MUST count ghost frames across all 7 friezes.
+    // 1. The model predicts a comb on this spin (tested above). The same
+    // motion with the shutter disabled must still set off the live meter.
     pf.fidelity.reset();
     t += 1200;
     spinFrames(6, 0.068, 1 / 60, true);
-    assert.ok(ghostNotified >= 4, `${entry.sig} (12-tap moderate spin): expected >=4 ghost frames, got ${ghostNotified}`);
-    assert.ok(pf.fidelity.get().ghost.maxScore >= 0.70, `${entry.sig}: expected severe score >= 0.70, got ${pf.fidelity.get().ghost.maxScore}`);
+    assert.equal(ghostNotified, 0, `${entry.sig}: the 12-tap shutter ran`);
+    assert.equal(pf.fidelity.get().ghost.maxScore, 0);
+    spinFrames(6, 0.068, 1 / 60, false);
+    assert.equal(ghostNotified, 6, `${entry.sig}: every sharp frame counts`);
+    assert.ok(pf.fidelity.get().ghost.maxScore >= 0.70);
 
     // 2. Dense 600-tap two-step tent shutter (blurSteps = 2) with marks inside the shutter texture MUST count 0 ghost frames even at peak flick (dTh = 0.28).
     pf.fidelity.reset();
@@ -299,6 +303,7 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
     t += 1200;
     fluidMode = true;
     fstate.fluidRunning = true;
+    fstate.generatorDraw = 'sharp';
     marksOff = false;
     spinFrames(5, 0.08, 1 / 60, false);
     assert.ok(ghostNotified >= 3, `${entry.sig} (waves + marks=1): expected generator ghost frames, got ${ghostNotified}`);

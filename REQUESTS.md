@@ -23808,3 +23808,23 @@ readers' counts were checked only where this entry says "by script".
 **Waiting for his look** · [Chain on *642](https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain) and the [visual comparison](https://yaroslavvb.github.io/orbiflow/reports/reading-the-meter/) on the laptop or iPad.
 
 **Release follow-up.** Source `084afff4`, Pages `25d6643e`, matching Spacesheep build `084afff` and the updated collector were verified. Both hosts submitted visit and drag payloads to the intercepted check. The first live observation was a hidden load with zero frames and a stored zero hitch count, insufficient for a motion comparison. The 40 ms delay check now finds the measured value. An M5 rerun exposed a different timing assumption in the 12 ms hold check. When the clock reports another gap soon afterwards, the last event no longer describes the held frame. The test now checks the specific preceding draw, its measured delay and the matching event. The focused mini run found the 13.2 ms handover despite several later losses. No new release is needed for this test.
+
+## Sat 19 Dec 2026, typed at 16:56 PT · Ghost warnings should catch broken motion blur · Hub #444
+
+> The reason ghosting was there is that it was before motion blur. If motion blur is broken, ghosting should detect it. Right now, ghosting may be a false positive, so check if that's true and, if so, remove it.
+
+**Class.** Motion across Pattern, Surface, Unfold and Zip. The live warning needs evidence that the renderer left some motion sharp. This is a meter request, with no new visual sighting.
+
+**Evidence.** In a sample of the latest 200 Quotient episodes in the preceding day, 1,637 of 1,692 warnings fell in intervals where the shutter ran on every moving frame. This doesn't prove every layer was blurred. On build 084afff the 432 globe Jets zoom gave 16 warnings on 27 moving frames with the shutter working and 27 with it disabled. The prior [96-pose comparison](https://yaroslavvb.github.io/orbiflow/reports/reading-the-meter/#ghost) showed small edge errors but no clear second outline. A separate 250 ms Quotient drag uncovered a miss. On touch-down the canvas changed resolution and silenced the motion meter for 350 ms, even with blur off.
+
+**Change.** Use the renderer's current exposure, effective sample count and overlay draw. The raw model remains available for quality comparisons. A possible double edge inferred from speed, sample spacing or profile alone no longer increments the bar, the episode peak or the anomaly list. Older records retain their meanings. Missing blur, a single picture, an appreciably short exposure, a lost Surface gather and sharp marks can still trigger a warning. A backing-store resize keeps the motion history while pixel comparisons pause. View changes still suppress both.
+
+- 0. Swept all seven friezes, spherical charts, 3D panes, fluid and ordinary prints, the first fast step, sustained motion and recovery.
+- 3. Tested full and shortened shutter spans independently of the number of samples. Covered generator marks, marks left sharp and missing draw evidence.
+- 7. Only measurement and help text changed in the app. No shader, motion setting or rendered image changed.
+- 8. The page uses the current renderer statistics. No extra image readback, sampling timer or network request.
+- 9. The short label stays hidden at zero. Checked the report's controls and width on phone, iPad and laptop layouts and inspected the phone layout.
+- 10. Stepped Chromium at 60 Hz on the mini gave 0 of 27 warnings on the Jets zoom with blur on, 27 of 27 off. The short Quotient drag gave 0 of 15 on, 14 of 15 off. Disc and Klein pinches each had one alert with one uncovered moving frame. Tested the threshold, peaks, checkpoints, reset, handover to episode reporting and invalid samples.
+- 11. 400 focused unit checks passed. The Playwright WebKit guard was skipped because WebKit was unavailable. All 9 browser checks in 3 sections passed. These are Chromium runs at configured sizes. No physical iPad, Pixel, Safari or display capture was tried. A shader that silently ignores its inputs can still fool a renderer-based check.
+
+**Waiting for his look** · [432 Jets](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&z=0.801) and [Quotient](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&chart=klein&marks=0) on laptop or iPad.

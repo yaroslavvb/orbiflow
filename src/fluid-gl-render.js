@@ -1907,7 +1907,9 @@ export function renderEuclideanBranch(ctx, frame, out) {
       //  over the whole of `open`. `steps`: the whole exposure in those steps; `effective`: the moments in one of them)
       ctx.lastFlowTaps = {
         n0, n1, n2, total: (n0 > 1 ? n0 : 0) + n1 + n2, effective: Math.floor(momentsE / (1 + soft) + 1e-9), passes: passesE, jitter: useJitE,
-        tentTravel: tentTravelE, prevTravel, steps: 1 + soft,
+        // A rotation cap can shorten the base step. Keep the actual
+        // camera span separate from the normalized profile above.
+        tentTravel: tentTravelE, prevTravel, steps: 1 + soft, coveredSteps: reachE,
       };
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, shutSharpFbo.fbo);
@@ -2193,8 +2195,8 @@ export function renderEuclideanBranch(ctx, frame, out) {
               //  rule's in two passes too: the soft end's last stride takes the part of a stride that is left of it.
               //  `reads` is what a pixel of the frame costs, `sheet` the texels painted)
               ctx.lastFlowTaps = two
-                ? { n1: sN1, n2: sNodes, total: sTaps, effective: sN * sN1, passes: 2, jitter: !sNoJit, tentTravel: chartTravelPx, steps: 1 + sSoft, sheet: L.w * L.h, reads: 2 * sN1 - 1 + sNodes }
-                : { n1: sTaps, n2: 0, total: sTaps, effective: Math.floor(sTaps / (1 + cSoft) + 1e-9), passes: 1, jitter: !sNoJit, tentTravel: chartTravelPx, steps: 1 + cSoft, sheet: L.w * L.h, reads: sTaps };
+                ? { n1: sN1, n2: sNodes, total: sTaps, effective: sN * sN1, passes: 2, jitter: !sNoJit, tentTravel: chartTravelPx, steps: 1 + sSoft, coveredSteps: fbOpenE * (1 + sSoft), sheet: L.w * L.h, reads: 2 * sN1 - 1 + sNodes }
+                : { n1: sTaps, n2: 0, total: sTaps, effective: Math.floor(sTaps / (1 + cSoft) + 1e-9), passes: 1, jitter: !sNoJit, tentTravel: chartTravelPx, steps: 1 + cSoft, coveredSteps: openAll, sheet: L.w * L.h, reads: sTaps };
               sheetDrew = true;
             }
             sheetP.drawn = true;
@@ -2207,7 +2209,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
           else {
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             if (fastRiem) finishScaledOut();
-            ctx.lastFlowTaps = { n1: cTaps, n2: 0, total: cTaps, effective: Math.floor(cTaps / (1 + cSoft) + 1e-9), passes: 1, jitter: !cNoJit, tentTravel: chartTravelPx, steps: 1 + cSoft };
+            ctx.lastFlowTaps = { n1: cTaps, n2: 0, total: cTaps, effective: Math.floor(cTaps / (1 + cSoft) + 1e-9), passes: 1, jitter: !cNoJit, tentTravel: chartTravelPx, steps: 1 + cSoft, coveredSteps: openAll };
           }
           shutChartP.drawn = true;
         }
@@ -2225,7 +2227,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
         }
       }
       if (!expose) {
-        ctx.lastFlowTaps = shut ? { n1: nTaps, n2: 0, total: nTaps, effective: nTaps, passes: 1, jitter: true, ...(chartTravelPx > 0 ? { tentTravel: chartTravelPx } : null) } : null;
+        ctx.lastFlowTaps = shut ? { n1: nTaps, n2: 0, total: nTaps, effective: nTaps, passes: 1, jitter: true, coveredSteps: fbOpenE, ...(chartTravelPx > 0 ? { tentTravel: chartTravelPx } : null) } : null;
         bindDisplayE(nTaps, fbOpenE, turnVal, false);
       }
     }

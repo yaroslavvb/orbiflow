@@ -233,6 +233,7 @@ export function createFidelityTracker({
     cadStepDrops = 0; cadLastBurst = null; cadLastBurstAt = -Infinity;
   }
   let canvasGeneration = 0;
+  let ghostSuppressUntil = -Infinity;
   let suppressUntil = -Infinity, suppressEpoch = 0, keepBlankWatchActive = false, pendingHint = '', pendingHintFrames = 0;
   let pendingHintAt = -Infinity;
   const drsSnaps = createScaleReversalTracker(2500);
@@ -1136,63 +1137,67 @@ export function createFidelityTracker({
     const step = Number.isFinite(opts.stepPx) && opts.stepPx > 0 ? opts.stepPx : 0;
     const defaultContrast = spatial.valid ? clampVal(Math.max(spatial.meanEdge * 6.0, spatial.lumaStd * 3.5, 0.65), 0.65, 1.0) : 0.85;
     const g = computePerceptualGhosting({ ...opts, edgeContrast: opts.edgeContrast !== undefined ? opts.edgeContrast : defaultContrast });
-    // Repeated-frame strobing needs two steps. Distinct samples within
-    // one exposure can leave copies on the very first frame (15764).
-    // Require known spacing, and retain the existing score threshold.
-    const minDensity = opts.blurBox && opts.blurSteps > 0 ? 2 / opts.blurSteps : 2;
-    const sparse = opts.blurActive && Number.isFinite(opts.blurTaps) && opts.blurTaps >= minDensity
-      && step > GAP_SEEN_PX * opts.blurTaps;
-    const register = (step >= 1.5 && prevGhostStep >= 1.5) || ((!opts.blurActive || !!opts.unblurredMarks || sparse) && step >= 18);
-    const activeGhost = register && ghostT >= suppressUntil;
+    // The model can predict double edges even on a correctly integrated
+    // exposure. Only raise a live warning with evidence of a blur failure.
+    // exposureSteps is zero for a sharp frame, a single sample or a sharp
+    // overlay. A Surface without its motion gather can leave separate poses.
+    const uncovered = step * Math.max(0, 1 - g.exposureSteps);
+    const missingGather = opts.missingGather && step > GAP_SEEN_PX * opts.blurTaps;
+    const blurFailure = uncovered > GAP_SEEN_PX || missingGather;
+    const score = blurFailure ? g.score : 0;
+    const copies = blurFailure ? g.copies : 1;
+    const register = step >= 18 || (step >= 1.5 && prevGhostStep >= 1.5);
+    const activeMotion = register && ghostT >= ghostSuppressUntil;
     // A densely exposed first step also contributes to peak travel.
-    const measuredStep = ghostT >= suppressUntil ? step : 0;
+    const measuredStep = ghostT >= ghostSuppressUntil ? step : 0;
     prevGhostStep = step; lastGhostSampleAt = ghostT;
 
-    const effScore = activeGhost ? g.score : Math.min(g.score, 0.25), effGrade = ghostGradeOf(effScore), counted = activeGhost && effScore >= 0.40;
-    if (ghostT >= suppressUntil) ghostScore += 0.25 * (effScore - ghostScore);
+    const effScore = activeMotion ? score : Math.min(score, 0.25);
+    const effGrade = ghostGradeOf(effScore), counted = activeMotion && effScore >= 0.40;
+    if (ghostT >= ghostSuppressUntil) ghostScore += 0.25 * (effScore - ghostScore);
     if (measuredStep > ghostStepPx) ghostStepPx = measuredStep;
-    if (activeGhost) {
+    if (activeMotion) {
       if (effScore > ghostMax) { ghostMax = effScore; ghostGrade = effGrade; }
-      if (g.copies > ghostCopies) ghostCopies = g.copies;
+      if (copies > ghostCopies) ghostCopies = copies;
       if (g.mprtBlurPx > mprtBlurPx) mprtBlurPx = g.mprtBlurPx;
       if (g.velPxPerSec > scrollVelPx) scrollVelPx = g.velPxPerSec;
       if (counted) { ghostFrames += 1; totalGhostFrames += 1; lastGhostAt = Math.max(lastGhostAt, ghostT); }
-    } else if (ghostT >= suppressUntil && g.score > ghostMax && ghostMax === 0) {
+    } else if (ghostT >= ghostSuppressUntil && score > ghostMax && ghostMax === 0) {
       ghostScore = Math.min(ghostScore, 0.25);
     }
-    if (step >= 3.0) { movingFrames += 1; if (opts.blurActive) shutterCoveredFrames += 1; }
-    const gen = generatorFlags(opts.generatorDraw, opts.blurActive, counted);
+    if (step >= 3.0) { movingFrames += 1; if (g.shutterActive) shutterCoveredFrames += 1; }
+    const gen = generatorFlags(opts.generatorDraw, g.shutterActive, counted);
     if (gen) addGeneratorSample(generatorTotals, gen);
     for (const cp of ghostCheckpoints.values()) {
       if (gen) addGeneratorSample(cp.generators, gen);
       cp.samples += 1;
       if (measuredStep > cp.maxStep) cp.maxStep = measuredStep;
-      if (activeGhost) {
+      if (activeMotion) {
         if (effScore > cp.maxScore) cp.maxScore = effScore;
-        if (g.copies > cp.maxCopies) cp.maxCopies = g.copies;
+        if (copies > cp.maxCopies) cp.maxCopies = copies;
         if (g.mprtBlurPx > cp.maxMprt) cp.maxMprt = g.mprtBlurPx;
         if (g.velPxPerSec > cp.maxVel) cp.maxVel = g.velPxPerSec;
         if (counted) cp.ghostFrames += 1;
       }
-      if (step >= 3.0) { cp.mvCnt += 1; if (opts.blurActive) cp.shCnt += 1; }
+      if (step >= 3.0) { cp.mvCnt += 1; if (g.shutterActive) cp.shCnt += 1; }
     }
     const gSlot = ghostRingPos;
     ghostRingPos = (ghostRingPos + 1) % GHOST_RING;
     gSerialBuf[gSlot] = ++ghostSerial;
-    gScoreBuf[gSlot] = activeGhost ? effScore : 0; gStepBuf[gSlot] = measuredStep;
-    gCopiesBuf[gSlot] = activeGhost ? g.copies : 1; gMprtBuf[gSlot] = activeGhost ? g.mprtBlurPx : 0;
-    gVelBuf[gSlot] = activeGhost ? g.velPxPerSec : 0;
-    gShutBuf[gSlot] = gen | (step >= 3.0 ? 1 : 0) | (step >= 3.0 && opts.blurActive ? 2 : 0);
+    gScoreBuf[gSlot] = activeMotion ? effScore : 0; gStepBuf[gSlot] = measuredStep;
+    gCopiesBuf[gSlot] = activeMotion ? copies : 1; gMprtBuf[gSlot] = activeMotion ? g.mprtBlurPx : 0;
+    gVelBuf[gSlot] = activeMotion ? g.velPxPerSec : 0;
+    gShutBuf[gSlot] = gen | (step >= 3.0 ? 1 : 0) | (step >= 3.0 && g.shutterActive ? 2 : 0);
     gCumFramesBuf[gSlot] = totalGhostFrames;
 
     if (counted) {
       const isGenGhost = gen ? !!(gen & GEN_RISK) : Boolean(opts.unblurredMarks || opts.ghostSource === 'generators');
       const gDetail = {
         t: ghostT, ghostMax: +effScore.toFixed(3), stepPx: +g.stepPx.toFixed(2),
-        copies: +g.copies.toFixed(2), velPxPerSec: Math.round(g.velPxPerSec), drawHz: Math.round(g.drawHz),
+        copies: +copies.toFixed(2), velPxPerSec: Math.round(g.velPxPerSec), drawHz: Math.round(g.drawHz),
         // These belong to the flagged frame. The fastest step and
         // highest score over the whole episode can be different frames.
-        ...(!opts.blurActive ? { blurSteps: 0, blurTaps: 0, blurPasses: 0 } : {
+        ...(!g.shutterActive ? { blurSteps: 0, blurTaps: 0, blurPasses: 0 } : {
           ...(Number.isFinite(opts.blurSteps) ? { blurSteps: +opts.blurSteps.toFixed(4) } : {}),
           ...(Number.isFinite(opts.blurTaps) ? { blurTaps: opts.blurTaps } : {}),
           ...(Number.isFinite(opts.blurPasses) ? { blurPasses: opts.blurPasses } : {}),
@@ -1211,7 +1216,7 @@ export function createFidelityTracker({
         if (lastSevereAt === undefined || ghostT - lastSevereAt >= ANOMALY_COOLDOWN_MS) recordAnomaly('moderate-ghosting', gDetail);
       }
     }
-    return activeGhost ? { ...g, counted, ghostFrames } : { ...g, score: effScore, grade: effGrade, counted: false, ghostFrames };
+    return { ...g, score: effScore, grade: effGrade, copies, counted, ghostFrames };
   }
 
   function registerGhostCheckpoint(atSerial = ghostSerial) {
@@ -1750,7 +1755,12 @@ export function createFidelityTracker({
     if (!opts?.keepGeneratorLine) previousLine = null;
     canvasGeneration++;
     const keepBlankWatch = Boolean(opts?.keepBlankWatch), t = nowFn();
-    suppressUntil = Math.max(suppressUntil, t + Math.max(0, Number.isFinite(ms) ? ms : 350));
+    const until = t + Math.max(0, Number.isFinite(ms) ? ms : 350);
+    suppressUntil = Math.max(suppressUntil, until);
+    if (!opts?.keepGhostMotion) {
+      ghostSuppressUntil = Math.max(ghostSuppressUntil, until);
+      prevGhostStep = 0; lastGhostSampleAt = -Infinity;
+    }
     suppressEpoch += 1; keepBlankWatchActive = keepBlankWatch;
     glPipe.onSuppress(suppressEpoch);
     pendingHint = ''; pendingHintFrames = 0; drsSnaps.reset();
@@ -1760,7 +1770,6 @@ export function createFidelityTracker({
     blankStreak = partialBlankStreak = uhpTopBlurStreak = whiteSwathStreak = centerBlurStreak = seamStreak = 0;
     prevApp = prevApp2 = lastAppPop = null;
     pausedStarHist.clear(); pausedStarReversals.length = 0;
-    prevGhostStep = 0; lastGhostSampleAt = -Infinity;
     picCadenceBuf.length = 0; cadPicCurStale = 0;
     resetDragCadenceWindow(); resetKinCadenceWindow();
   }

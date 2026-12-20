@@ -199,7 +199,10 @@ test('a print is weighed by its own edges: an even step at Play x16 is counted i
   const base = { dtMs: 1000 / 60, drawHz: 60, screenHz: 60, dpr: 2, edgeContrast: 0.67, blurActive: true, blurPasses: 2, blurJitter: false, blurTaps: 132, blurSteps: 1 };
   const read = { chain: 12.6, clocks: 11.6, jets: 10.4, fluid: 4.7, pebbles: 3.8, waves: 2.8, commas: 1.1 };
   const counted = { ipad: ['chain', 'clocks', 'jets'], laptop: ['chain', 'clocks'] };   // (the Jets in the laptop's small window: 7.5 jnd)
-  assert.deepEqual(Object.keys(PRINT_EDGES).sort(), Object.keys(read).sort());
+  // Quotient has a configured weight but no measured reference in this set.
+  assert.deepEqual(Object.keys(PRINT_EDGES).sort(), [...Object.keys(read), 'quotient'].sort());
+  assert.equal(printEdges('quotient'), 0.35);
+  assert.ok(computePerceptualGhosting({ ...base, ...IPAD, edges: printEdges('quotient') }).score < 0.40);
   for (const [kind, jnd] of Object.entries(read)) {
     const at = computePerceptualGhosting({ ...base, ...IPAD, edges: printEdges(kind) });
     // (the frames' windows went 29 to 48 px a frame, the page's own step 49: within a factor 1.4 of the reading)

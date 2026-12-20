@@ -663,6 +663,11 @@ test('the one-pass charts (Riemann\'s sphere and the projective disc): the shade
         draw();
         assert.equal(draw({ shutter: undefined }).steps, 1, `${label}: a caller that names no shutter`);
         assert.ok(draws.filter((d) => d.src.includes('softLight(') && !d.clip).every((d) => !(d.u.uSoft > 0)), label);
+        const short = draw({ exposed: 0.5, shutter: 1 });
+        assert.equal(short.coveredSteps, 0.5, label);
+        const shortU = draws.filter(d => d.src.includes('softLight(') && !d.clip).at(-1).u;
+        assert.equal(short.coveredSteps, shortU.uOpen, label);
+        assert.equal(short.effective, shortU.uTaps, label);
       }
     } finally { resetFlags(); restore(); }
   }
@@ -691,12 +696,15 @@ test('the sphere\'s charts: the two passes\' turns and weights make the step and
     s.step({ dt: 1 / 60, splats: starterSplats(d), tier: 0 });
     for (let i = 0; i < 4; i++) s.warmStep(50);
     const V = yaw(ang + 0.2), Vt = rows(V);
-    const draw = (stepBeforePx, shutter = 2) => {
+    const draw = (stepBeforePx, shutter = 2, exposed = 1) => {
       draws.length = 0;
-      assert.equal(s.render({ W, H, wPx: 2 * W, hPx: 2 * H, cx: W / 2, cy: H / 2, Rpx: R, chart, picToDom: { view: V, peircePan: [0, 0] }, before: { view: yaw(0.2), peircePan: [0, 0] }, nTaps: 8, open: 2, exposed: 1, shutter, stepBeforePx, tier: 0, dark }), true);
+      assert.equal(s.render({ W, H, wPx: 2 * W, hPx: 2 * H, cx: W / 2, cy: H / 2, Rpx: R, chart, picToDom: { view: V, peircePan: [0, 0] }, before: { view: yaw(0.2), peircePan: [0, 0] }, nTaps: 8, open: 2, exposed, shutter, stepBeforePx, tier: 0, dark }), true);
       return s.lastBlurStats();
     };
     const label = `${phone ? 'a phone' : 'a desktop'}, ${dark ? 'dark' : 'light'}, ${chart}, a turn of ${ang}`;
+    const short = draw(0, 1, 0.5);
+    assert.equal(short.coveredSteps, 0.5, label);
+    assert.ok(short.effective >= 2, label);
     for (const [stepBefore, shutter] of [[1e6, 2], [0, 2], [1e6, 1], [1e6, 0]]) {
       const st = draw(stepBefore, shutter), here = `${label}, the step before ${stepBefore}, a shutter of ${shutter}`;
       const soft = st.steps - 1, want = shutter > 0 ? softEnd(st.stepPx, shutter, stepBefore, Math.min(W, H)) : 0;

@@ -1732,7 +1732,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
           gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
           lastFbo = null;
-          lastBlurStats = { n1: plan.n1, n2: plan.n2, total: plan.n1 + plan.n2, effective: plan.effective, passes: 2, jitter: false, tentTravel: travelPx, stepPx, steps: 1 + plan.soft };
+          lastBlurStats = { n1: plan.n1, n2: plan.n2, total: plan.n1 + plan.n2, effective: plan.effective, passes: 2, jitter: false, tentTravel: travelPx, stepPx, steps: 1 + plan.soft, coveredSteps: reachT };
           return true;
         }
       }
@@ -1762,7 +1762,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
           dispNoJit = (onePassReachPx / dispTaps) <= 1.8;
         }
         const fbTravel = onePassStepPx;
-        lastBlurStats = { n1: dispTaps, n2: 0, total: dispTaps, effective: Math.floor(dispTaps / (1 + dispSoft) + 1e-9), passes: 1, jitter: !dispNoJit, stepPx, steps: 1 + dispSoft, ...(fbTravel > 0 ? { tentTravel: fbTravel } : null) };
+        lastBlurStats = { n1: dispTaps, n2: 0, total: dispTaps, effective: Math.floor(dispTaps / (1 + dispSoft) + 1e-9), passes: 1, jitter: !dispNoJit, stepPx, steps: 1 + dispSoft, coveredSteps: tentT * (1 + dispSoft), ...(fbTravel > 0 ? { tentTravel: fbTravel } : null) };
       }
 
       prepMainOut();

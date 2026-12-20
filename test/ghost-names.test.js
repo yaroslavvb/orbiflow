@@ -85,7 +85,10 @@ test('Jets ghosting uses the rendered exposure even if a disc overlay reports bl
     const alert = g.alerts.find(a => a.kind.endsWith('-ghosting'));
     assert.deepEqual([alert.blurSteps, alert.blurTaps, alert.blurPasses], [0, 0, 0]);
   }
-  const slow = stroke({ fluid: true, stats: { flowTaps: { effective: 4, passes: 1, steps: 0.6, tentTravel: 14.4, prevTravel: 5.13 } } });
+  const failed = stroke({ fluid: true, stats: { flowTaps: { effective: 0, n2: 32 }, shut: { taps: 64 } } });
+  assert.equal(failed.shutterCoveredFrames, 0);
+  assert.ok(failed.ghostFrames >= 8);
+  const slow = stroke({ fluid: true, stats: { flowTaps: { effective: 4, passes: 1, steps: 1, coveredSteps: 0.6, tentTravel: 14.4, prevTravel: 5.13 } } });
   assert.equal(slow.shutterCoveredFrames, 12);
   const alert = slow.alerts.find(a => a.kind.endsWith('-ghosting'));
   assert.deepEqual([alert.blurSteps, alert.blurTaps, alert.blurPasses, alert.tentTravel], [0.6, 4, 1, 14.4]);
@@ -98,12 +101,12 @@ test('moving Jets distinguish sharp marks, empty draws, unverified overlays and 
   const sharp = stroke({ ...opts, generatorDraw: 'sharp' });
   assert.deepEqual(sharp.generatorMarks, { samples: 12, drawn: 12, empty: 0, sharp: 12, exposed: 0, ghostFrames: sharp.ghostFrames });
   assert.ok(sharp.ghostFrames >= 8);
-  for (const generatorDraw of ['empty', 'exposed', null]) {
+  for (const generatorDraw of ['empty', 'exposed', 'unknown', null]) {
     const g = stroke({ ...opts, generatorDraw });
     const exposed = generatorDraw === 'exposed' ? 12 : 0;
     assert.deepEqual(g.generatorMarks, { samples: 12, drawn: exposed, empty: generatorDraw === 'empty' ? 12 : 0, sharp: 0, exposed, ghostFrames: 0 });
     assert.ok(!g.anomalies.includes('generator-ghosting'));
-    if (generatorDraw) assert.equal(g.ghostFrames, 0);
+    assert.equal(g.ghostFrames, 0, 'only a confirmed sharp draw is evidence of missing overlay blur');
   }
   const off = stroke({ ...opts, generatorDraw: 'sharp', shutter: false });
   assert.ok(off.ghostFrames > 0 && !off.anomalies.includes('generator-ghosting'));

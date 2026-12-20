@@ -2013,41 +2013,83 @@ test('spherical fluid empirical blur detection upgrades *432 and 2*2 views promp
   meter.fidelity.dispose();
 });
 
-test('15764: a sparse shutter can show separate copies on the very first step, including after a long pause', () => {
-  // Sweep the fast-gesture range and both density budgets. At 60 Hz
-  // poor sampling within a frame is visible even without a preceding
-  // step. Repeated-frame ghosts still require evidence of repetition.
-  for (const stepPx of [360, 400, 482]) for (const blurTaps of [8, 182, 420]) {
+test('full blur stays quiet across zoom, pan and drag even when the model predicts separated samples', () => {
+  // 432 globe Jets, Quotient, and fast pans like 15764. The raw score
+  // remains useful to compare exposure methods outside the live meter.
+  for (const [stepPx, blurTaps, blurSteps] of [
+    [58.66, 43, 1.4587], [244, 32, 2], [99.44, 8, 1],
+    ...[360, 400, 482].flatMap(step => [8, 182, 420].map(taps => [step, taps, 1])),
+  ]) {
     let t = 1000;
     const alerts = [];
     const f = createFidelityTracker({ nowFn: () => t, onAnomaly: ev => alerts.push(ev) });
-    const step = () => f.sampleGhosting({ stepPx, blurTaps, blurPasses: blurTaps === 8 ? 1 : 2,
-      t, dtMs: 1000 / 60, drawHz: 60, edgeContrast: .85, blurActive: true, blurSteps: 1,
-      prevTravel: 0, tentTravel: stepPx });
-    const sparse = blurTaps !== 420;
+    const full = { stepPx, blurTaps, blurPasses: blurTaps < 100 ? 1 : 2, blurSteps,
+      dtMs: 1000 / 60, drawHz: 60, edgeContrast: 1, blurActive: true };
+    if (blurTaps !== 420) assert.ok(computePerceptualGhosting(full).score >= 0.40);
     for (const pause of [0, 2200]) {
       t += pause;
       const before = f.ghostWindowMax(Infinity);
-      assert.equal(step().counted, sparse);
-      const window = f.ghostWindowMax(before);
-      assert.equal(window.stepPx, stepPx);
-      assert.equal(window.ghostFrames, +sparse);
-      assert.equal(f.ghostWindowMax(-1).stepPx, stepPx);
-      assert.equal(f.get().ghost.stepPx, stepPx);
+      for (let i = 0; i < 3; i++) {
+        const sample = f.sampleGhosting({ ...full, t: t += 17 });
+        assert.equal(sample.counted, false);
+        assert.equal(sample.score, 0);
+      }
+      for (const g of [f.ghostWindowMax(before), f.ghostWindowMax(-1), f.get().ghost]) {
+        assert.equal(g.ghostFrames, 0);
+        assert.equal(g.maxScore, 0);
+        assert.equal(g.grade, 'none');
+        assert.ok(Math.abs(g.stepPx - stepPx) < 1e-4);
+        assert.equal(g.shutterCoveredPct, 100);
+      }
     }
-    assert.equal(alerts.length, sparse ? 2 : 0);
-    for (const event of alerts) {
-      assert.equal(event.stepPx, stepPx);
-      assert.equal(event.prevTravel, 0);
-      assert.equal(event.blurTaps, blurTaps);
-    }
+    assert.equal(alerts.length, 0);
+    const before = f.ghostWindowMax(Infinity);
+    const sharp = f.sampleGhosting({ ...full, blurActive: false, t: t += 17 });
+    assert.equal(sharp.counted, true);
+    assert.equal(f.ghostWindowMax(before).ghostFrames, 1);
+    assert.ok(alerts.some(a => a.kind === 'severe-ghosting'));
+    const recovered = f.ghostWindowMax(Infinity);
+    f.sampleGhosting({ ...full, t: t += 17 });
+    assert.equal(f.ghostWindowMax(recovered).maxScore, 0);
+    assert.equal(f.get().ghost.ghostFrames, 1);
     f.reset();
     f.suppress(500);
-    t += 10;
-    assert.equal(step().counted, false);
+    assert.equal(f.sampleGhosting({ ...full, blurActive: false, t: t += 10 }).counted, false);
     assert.equal(f.ghostWindowMax(-1).stepPx, 0);
     f.dispose();
   }
+});
+
+test('a blur flag cannot conceal a missing exposure, a single pose or an incomplete step', () => {
+  const f = createFidelityTracker({ nowFn: () => 1000 });
+  let t = 1000;
+  const sample = (opts) => f.sampleGhosting({ stepPx: 42, t: t += 17, blurTaps: 96, blurSteps: 1, blurActive: true, ...opts });
+  for (const broken of [{ blurTaps: 1 }, { blurTaps: 0 }, { blurSteps: 0 }, { blurSteps: NaN }]) {
+    const result = sample(broken);
+    assert.equal(result.counted, true);
+    assert.equal(result.shutterActive, false);
+  }
+  assert.equal(f.get().ghost.shutterCoveredFrames, 0);
+  assert.equal(sample({ blurSteps: 0.5 }).counted, true);
+  assert.equal(sample({ blurSteps: 0.999 }).counted, false);
+  assert.equal(sample({ unblurredMarks: true }).counted, true);
+  assert.equal(f.get().ghost.shutterCoveredFrames, 3);
+  f.dispose();
+});
+
+test('a target resize preserves motion history and respects existing view-change suppression', () => {
+  let t = 1000;
+  const f = createFidelityTracker({ nowFn: () => t });
+  const drag = () => f.sampleGhosting({ t: t += 17, stepPx: 7, blurActive: false });
+  assert.equal(drag().counted, false);
+  f.suppress(350, { keepGhostMotion: true });
+  assert.equal(drag().counted, true);
+  f.suppress(100);
+  f.suppress(350, { keepGhostMotion: true });
+  assert.equal(drag().counted, false);
+  t += 100;
+  assert.equal(drag().counted, true);
+  f.dispose();
 });
 
 test('zoom/wheel ghosting: 180ms gap reset, unblurred single-step >= 18px jump, cooldown anomalies, and page-meter surface/reset', async () => {
@@ -3280,7 +3322,7 @@ test('R2 fixes: clean monotonic wheel flick onset, steady-Play chroma-pop, nativ
     // planScene), and what the order stood for is tested as what draw2 does: test/plan-pattern.test.js runs the real
     // draw2 with features chosen and the marks off, and holds that the painter is handed the mark units they need.)
     assert.ok(pageSrc.includes('fstate.drewSurface3'), 'page.js tracks freshly drawn #c3 surface frames');
-    assert.ok(pageSrc.includes('bInfo.effectiveTaps || bInfo.blurTaps || 0'), 'page.js passes effectiveTaps to sampleGhosting');
+    assert.ok(pageSrc.includes('bInfo?.effectiveTaps ?? bInfo?.blurTaps ?? 0'), 'page.js passes effectiveTaps to sampleGhosting');
     assert.ok(pageSrc.includes('tiler.epochSync'), 'page.js keeps tiler epoch synced across skipped domain-gl scenes');
     assert.ok(pageSrc.includes("document.addEventListener('visibilitychange'"), 'page.js forces surface redraw on visibilitychange');
   }
@@ -3637,6 +3679,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
     let curSphereView = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     let lodStateNow = { reduced: false, scale: 1.0, ppt: 1.0, source: 'full', renderPath: 'sphere-gl' };
     const fstate = {
+      generatorDraw: 'sharp',
       didMove: true, zoomChanged: false, hadSlide: false, hadPhase: false,
       restSnap: false, fluidRunning: true, fluidShutNow: true, drewNonFluid2: false, drewSurface3: false,
       fastCollar: false, inLodStill: false,

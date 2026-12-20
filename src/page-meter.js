@@ -1126,7 +1126,7 @@ export function createPageMeter(deps) {
     const tcNote = !tcReading ? '' : tcReading === '…'
       ? ' Time + Color (TC) is waiting for comparable samples at the requested time shifts.'
       : ` Time + Color (TC) discrepancy is about ${tcReading} on a 0–255 scale. It estimates the mean absolute difference in compressed dye RGB after the expected time and color shifts. Lower means closer.`;
-    const syncTxt = 'Pops flag abrupt image or rendering changes. Ghost risk counts frames where motion could produce a double image. Both are estimates. ' + syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + tcNote + ' ' + fidelityTitle(fidelity.get());
+    const syncTxt = 'Pops flag abrupt image or rendering changes. Ghost risk flags motion where blur was missing or incomplete. Both are estimates. ' + syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + tcNote + ' ' + fidelityTitle(fidelity.get());
     // (the Hertz in the tooltip: the screen's rate by the frame clock, and how the page's pacer stands to it)
     const scr = screenHz();
     const scopeNote = pageTimingOnly(synced)

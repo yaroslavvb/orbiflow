@@ -402,6 +402,9 @@ export function createPageFidelity(deps) {
       paneKey: 'gl3', q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02,
       w, h, blurActive: !!b3?.blurActive, blurTaps: Number(b3?.taps) || 0,
       blurSteps: b3?.steps, blurSamples: b3?.samples,
+      // gl3 reports a single sample per camera pose when it couldn't
+      // gather the requested intermediate samples along the motion hull.
+      missingGather: b3?.taps > 1 && b3.moments >= 2 && b3.samples === b3.moments,
     };
   }
 
@@ -428,6 +431,7 @@ export function createPageFidelity(deps) {
       isPhone: !!fi?.isPhone,
       unblurredMarks: false,
       ...ghostExposureFields(snap, stepPx),
+      missingGather: snap.missingGather,
       spanPx: Math.min(snap.w > 0 ? snap.w : 800, snap.h > 0 ? snap.h : 600),
       edges: printEdges(getPrint()?.kind),
     });
@@ -872,8 +876,8 @@ export function createPageFidelity(deps) {
         // Only the renderer of this picture can vouch for its shutter.
         // The disc overlay can still report a previous non-fluid exposure.
         const flow = flStats?.flowTaps;
-        const fluidTaps = isWavesFrame ? (wBlur?.effectiveTaps || wBlur?.blurTaps || wStats?.shutTaps || 0)
-          : (flow?.effective || flow?.n2 || flStats?.shut?.taps || 0);
+        const fluidTaps = isWavesFrame ? (wBlur?.effectiveTaps ?? wBlur?.blurTaps ?? wStats?.shutTaps ?? 0)
+          : (flow?.effective ?? flow?.n2 ?? flStats?.shut?.taps ?? 0);
         const fluidPasses = isWavesFrame ? (wBlur?.blurPasses || 0)
           : (flow?.passes || (flow ? 2 : fluidTaps ? 1 : 0));
         const fluidJitter = isWavesFrame ? !!wBlur?.blurJitter : (flow ? !!flow.jitter : fluidTaps > 0);
@@ -889,9 +893,8 @@ export function createPageFidelity(deps) {
           : Boolean(uiSnap?.marksOn);
         const pathForGhost = activeRenderPath(disc, print?.kind);
         // Submitted geometry can be culled or come from a cached frame.
-        // On fluid prints use the current overlay painter's report. Unknown
-        // keeps the existing scene-based estimate, without attributing an
-        // unconfirmed risk to generator marks in the episode.
+        // On fluid prints use the current overlay painter's report.
+        // Enabled marks alone don't establish that any sharp ink was drawn.
         const scrollSphere = m?.kind === 'S' && usesScrollLayout(print?.kind);
         let generatorDraw = (isFluidNow || scrollSphere) && (uiSnap?.marksOn ?? (mShown?.off === false))
           ? (fstate.generatorDraw || 'unknown') : null;
@@ -920,8 +923,7 @@ export function createPageFidelity(deps) {
           namesVisible: false,
           blurInfo: bInfo,
         });
-        const unblurredGenNow = generatorDraw && generatorDraw !== 'unknown'
-          ? generatorDraw === 'sharp' : Boolean(estimatedSharp);
+        const unblurredGenNow = generatorDraw ? generatorDraw === 'sharp' : Boolean(estimatedSharp);
         const dtMsNow = (ctx.dtSec || 1 / 60) * 1000;
         const ghostRes = fidelity.sampleGhosting({
           stepPx: ghostStepPx, zoomPx: camMotion.zoomPx, t, dtMs: dtMsNow,
@@ -931,15 +933,13 @@ export function createPageFidelity(deps) {
           generatorDraw,
           unblurredMarks: unblurredGenNow,
           ...(unblurredGenNow ? { ghostSource: 'generators' } : {}),
-          blurTaps: isFluidNow ? fluidTaps : (bInfo ? (bInfo.effectiveTaps || bInfo.blurTaps || 0) : 0),
+          blurTaps: isFluidNow ? fluidTaps : (bInfo?.effectiveTaps ?? bInfo?.blurTaps ?? 0),
           blurPasses: isFluidNow ? fluidPasses : (bInfo?.blurPasses || 0),
           blurJitter: isFluidNow ? fluidJitter : !!bInfo?.blurJitter,
           tentTravel: flow?.tentTravel, prevTravel: flow?.prevTravel,
           // the exposure's length in steps, as the shutter that drew the frame says it (1: even over the step; 2: a
           // tent of two; ghost-model.js), and the picture's shorter side: what the eye has to follow a point across
-          blurSteps: isFluidNow
-            ? (wBlur?.blurSteps > 0 ? wBlur.blurSteps : (flStats?.flowTaps?.steps > 0 ? flStats.flowTaps.steps : 1))
-            : (bInfo?.blurSteps > 0 ? bInfo.blurSteps : 1),
+          blurSteps: isFluidNow ? (wBlur?.blurSteps ?? flow?.coveredSteps ?? flow?.steps ?? 1) : (bInfo?.blurSteps ?? 1),
           spanPx: Math.min(box?.width > 0 ? box.width : 800, box?.height > 0 ? box.height : 600),
           edges: printEdges(print?.kind),
         });
@@ -1009,9 +1009,9 @@ export function createPageFidelity(deps) {
 
     const canvasDimsKey = `${c2El ? c2El.width : 0}x${c2El ? c2El.height : 0}|${c3El ? c3El.width : 0}x${c3El ? c3El.height : 0}`;
     const canvasChanged = prevCanvasDimsKey !== '' && canvasDimsKey !== prevCanvasDimsKey;
-    // Switching overlay canvases invalidates pixel histories. The ink
-    // comparison is in CSS units and must span exactly this switch.
-    if (canvasChanged) fidelity.suppress(350, { keepGeneratorLine: true });
+    // A drag can resize the render target on contact. Only pixel histories
+    // go stale. Ink and camera travel are measured in CSS pixels.
+    if (canvasChanged) fidelity.suppress(350, { keepGeneratorLine: true, keepGhostMotion: true });
     prevCanvasDimsKey = canvasDimsKey;
     const gpuMFrame = activeGpuMetrics();
     if (activeDraw) meter.onStripSubmission?.(gpuMFrame);

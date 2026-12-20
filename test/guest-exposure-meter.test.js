@@ -4,19 +4,16 @@
 // ghosting, but it's not showing up in the telemetry." The spin has been counted since that night
 // (sampleSurface3dGhosting, test/fidelity.test.js). What is held here is the other half: the count stops only when
 // the renderer says the pixels of the frame were exposed (render3d.js, blurInfo), and it does not stop for a frame
-// drawn sharp, for the page's shutter turned off, or for a cap that left the moments too far apart.
+// drawn sharp, for the page's shutter turned off, or for a Surface that lost its motion gather.
 //
 // The list the case belongs to, and what of it is swept below: the panes (Unfold by its own eye, Unfold led by the
 // Surface's eye, Zip, the Surface with and without its motion hull); the renderer's words
 // (nothing said, drawn sharp, shutter off, one moment, moments 1 px apart, a cap binding at 2 to 6 px); the speeds
 // (3 to 120 css px a frame); the size of the pane (his: 921 x 876 css px, drawn 1588 x 1511).
 //
-// His words, Sat 12 Dec 2026, on the globe's Voronoi at Play x16, every frame exposed evenly over its whole step by
-// 132 moments: "I'm seeing ghosting there, but the ghosting detector isn't logging them". So moments 1 px apart are
-// no longer the end of the count. An even step turns each edge into a ribbon with two hard ends, and where no eye
-// can follow the picture the ends are counted (src/ghost-model.js): far under the frame left sharp, and over the
-// line. The renderer's word has one more part, `steps`: the exposure's length in steps of the view (1: even; 2: a
-// tent of two, which is not counted).
+// Keep the model of possible double edges (his *532 report, Sat 12 Dec)
+// separate from the live blur failure count (his follow-up, Sat 19 Dec).
+// The same exposure may have a high estimated risk with no missing blur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -188,7 +185,7 @@ test('a turning Surface counts the camera samples that contributed, including th
   assert.equal(single.shutterCoveredPct, 0);
   assert.ok(single.ghostFrames >= 8);
   const fast = spin({ pane: 'gl3', stepPx: 359, info: { ...info, steps: 1.18, taps: 32, samples: 192 } });
-  assert.ok(fast.ghostFrames >= 8, 'even six full gathers can leave gaps on a fast capped turn');
+  assert.equal(fast.ghostFrames, 0, 'a fast turn alone does not establish a failed gather');
 });
 
 test('his case, 532 with Unfold open and a spin of 41 css px a frame: ghosting unless the frame was exposed', () => {
@@ -250,10 +247,10 @@ test('the page counts the spin of each guest pane by what its renderer says of t
     assert.equal(off.ghostFrames, before.ghostFrames, `${pane}: the page's shutter off, counted as before`);
     assert.equal(off.shutterCoveredPct, 0);
 
-    // an even step with moments 1 px apart: at 41 px a frame its hard ends are counted, at under half the score
+    // The model above predicts hard edges here, but the shutter ran.
     const full = spin({ pane, info: blurOf(46, 0.99) });
-    assert.ok(full.ghostFrames >= 8, `${pane}: an even step at 41 px a frame, its ends counted (${full.ghostFrames} frames, ${full.maxScore})`);
-    assert.ok(full.maxScore >= 0.40 && full.maxScore < 0.5 * before.maxScore, `${pane}: ${full.maxScore} against ${before.maxScore} with no word`);
+    assert.equal(full.ghostFrames, 0);
+    assert.equal(full.maxScore, 0);
     assert.equal(full.shutterCoveredPct, 100);
     // the same step as a tent of two: nothing to count
     const soft = spin({ pane, info: softOf(46, 0.99) });
@@ -267,7 +264,7 @@ test('the page counts the spin of each guest pane by what its renderer says of t
     assert.equal(slow.shutterCoveredPct, 100);
 
     const capped = spin({ pane, info: blurOf(16, 2.84, { capped: true }) });
-    assert.ok(capped.ghostFrames >= 8, `${pane}: the comb of a cap that binds is counted (${capped.ghostFrames})`);
+    assert.equal(capped.ghostFrames, 0, `${pane}: the sampling cap alone is not a failed exposure`);
     assert.equal(capped.shutterCoveredPct, 100, 'and the frames are known to have been exposed');
   }
 });
@@ -286,7 +283,8 @@ test('Unfold led by the Surface\'s eye: the picture in the pane is still the Unf
   assert.equal(full.ghostFrames, 0);
   assert.equal(full.shutterCoveredPct, 100);
   const even = spin({ led: true, info: blurOf(46, 0.99) });
-  assert.ok(even.ghostFrames >= 8 && even.maxScore < 0.5 * before.maxScore, `led, an even step: its ends counted, under half the sharp score (${even.maxScore})`);
+  assert.equal(even.ghostFrames, 0);
+  assert.equal(even.maxScore, 0);
 });
 
 

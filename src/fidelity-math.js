@@ -213,7 +213,9 @@ export function computePerceptualGhosting({
   const effPasses = Number.isFinite(blurPasses) ? Math.max(0, Math.round(blurPasses)) : 0;
   const effSteps = Number.isFinite(blurSteps) && blurSteps > 0 ? clampVal(blurSteps, blurBox ? 0 : 0.05, 3) : 1;
   // A two-step box can contain just two pictures, one sample per step. It still has a gap to measure.
-  const exposed = blurActive && !unblurredMarks && effTaps >= (blurBox ? 2 / effSteps : 2);
+  const shutterActive = Boolean(blurActive && Number.isFinite(blurSteps) && blurSteps > 0
+    && effTaps >= (blurBox ? 2 / effSteps : 2));
+  const exposed = shutterActive && !unblurredMarks;
   const tapGap = effTaps >= 1 || (blurBox && exposed) ? step / effTaps : step;
   let shutterAtten = 1.0;
   if (exposed) {
@@ -269,7 +271,7 @@ export function computePerceptualGhosting({
   const grade = score >= 0.70 ? 'severe' : score >= 0.40 ? 'moderate' : score >= 0.15 ? 'mild' : 'none';
   return {
     score, grade, stepPx: step, stepArcmin, copies, mprtBlurPx: step, velPxPerSec, velDegPerSec,
-    shutterAtten, combTerm, drawHz: effHz,
+    shutterActive, shutterAtten, combTerm, drawHz: effHz,
     leakScore: leak ? leak.score : 0, leakJnd: leak ? leak.jnd : 0, follow: leak ? leak.follow : null, exposureSteps: exposed ? effSteps : 0,
     screenHz: Number.isFinite(screenHz) && screenHz > 0 ? screenHz : effHz,
     dpr: Number.isFinite(dpr) && dpr > 0 ? dpr : 1,
