@@ -7,13 +7,13 @@
   "page": "https://yaroslavvb.github.io/orbiflow/making-of/",
   "window": {
    "from": "2026-11-24",
-   "to": "2026-12-19",
-   "until": "2026-12-19T05:48:29-08:00",
-   "days": 26
+   "to": "2026-12-20",
+   "until": "2026-12-20T05:48:39-08:00",
+   "days": 27
   },
   "pin": {
    "animated-groups-fable": "0d781c4205e9d7ab6c47bc46826fedb4639e76a0",
-   "orbiflow": "f25e9013f7ffb23e8b2d10256d82ae4019c97b3f"
+   "orbiflow": "89acd6a929ebd46414957f1801c5e132d29d3b03"
   },
   "repositories": {
    "animated-groups-fable": "https://github.com/yaroslavvb/animated-groups-fable",
@@ -23,12 +23,12 @@
    {
     "name": "Design principles (written Fri 11 Dec 2026 from the asks that kept coming back), the copy kept up to date in Orbiflow's repository",
     "url": "https://github.com/yaroslavvb/orbiflow/blob/main/DESIGN_PRINCIPLES.md",
-    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/f25e9013f7ffb23e8b2d10256d82ae4019c97b3f/DESIGN_PRINCIPLES.md"
+    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/89acd6a929ebd46414957f1801c5e132d29d3b03/DESIGN_PRINCIPLES.md"
    },
    {
     "name": "Orbiflow's quality guidelines (the perceptual gates every rendering change must clear, drawn from the regressions that kept coming back)",
     "url": "https://github.com/yaroslavvb/orbiflow/blob/main/QUALITY_GUIDELINES.md",
-    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/f25e9013f7ffb23e8b2d10256d82ae4019c97b3f/QUALITY_GUIDELINES.md"
+    "pinned": "https://github.com/yaroslavvb/orbiflow/blob/89acd6a929ebd46414957f1801c5e132d29d3b03/QUALITY_GUIDELINES.md"
    },
    {
     "name": "The same principles as first written, in animated-groups-fable, whose page was frozen when Orbiflow took it",
@@ -38,8 +38,8 @@
   ],
   "final_app": {
    "repository": "https://github.com/yaroslavvb/orbiflow",
-   "commit": "f25e9013f7ffb23e8b2d10256d82ae4019c97b3f",
-   "tree": "https://github.com/yaroslavvb/orbiflow/tree/f25e9013f7ffb23e8b2d10256d82ae4019c97b3f",
+   "commit": "89acd6a929ebd46414957f1801c5e132d29d3b03",
+   "tree": "https://github.com/yaroslavvb/orbiflow/tree/89acd6a929ebd46414957f1801c5e132d29d3b03",
    "branch": "main",
    "site": "https://yaroslavvb.github.io/orbiflow/",
    "note": "the record ends at this commit; the main branch is where the app went after"
@@ -50,7 +50,7 @@
    "3. A prompt's session has a tier (session.tier): \"core\" sessions built the app itself, \"support\" sessions made a tool, a measure or a test page for it, and \"roots\" sessions worked on the pages it grew out of. The core prompts are the app; take the others where they help it.",
    "4. A voice note is feedback on the app as it stood when he spoke it, on the device and build named where the page knows them: if your app already does what it asks, move on.",
    "5. The commits are what an earlier model did with the ask, not the answer: read them to see what was meant, then do it your own way, better where you can.",
-   "6. The app this record ends at is Orbiflow at commit f25e9013 (https://github.com/yaroslavvb/orbiflow/tree/f25e9013f7ffb23e8b2d10256d82ae4019c97b3f) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends."
+   "6. The app this record ends at is Orbiflow at commit 89acd6a9 (https://github.com/yaroslavvb/orbiflow/tree/89acd6a929ebd46414957f1801c5e132d29d3b03) (final_app): compare yours with it, on a phone, an iPad and a desktop, at 60 Hz. Orbiflow's main branch (https://github.com/yaroslavvb/orbiflow) is where the app went after the record ends."
   ],
   "fields": {
    "seq": "the ask's place in time order, from 1",
@@ -70,23 +70,23 @@
    "build": "the build of the app on that device (a commit id, sometimes with a date), null where unknown"
   },
   "counts": {
-   "asks": 1699,
-   "prompts": 801,
-   "voice_notes": 898,
-   "with_commits": 1182,
-   "commits_linked": 1938,
-   "commits_in_window": 2063,
-   "sessions": 169,
+   "asks": 1765,
+   "prompts": 837,
+   "voice_notes": 928,
+   "with_commits": 1205,
+   "commits_linked": 1980,
+   "commits_in_window": 2105,
+   "sessions": 176,
    "prompts_by_tier": {
     "roots": 126,
-    "core": 496,
-    "support": 179
+    "core": 531,
+    "support": 180
    },
    "words_null": 28,
-   "verdicts": 642,
+   "verdicts": 672,
    "with_device": 232
   },
-  "generated": "2026-12-19T06:18:21-08:00"
+  "generated": "2026-12-20T06:20:31-08:00"
  },
  "asks": [
   {
@@ -72101,6 +72101,1746 @@
     "tier": "support"
    },
    "commits": []
+  },
+  {
+   "seq": 1700,
+   "id": "p-1921d119-1219-1042",
+   "ts": "2026-12-19T10:42:17-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Look for holes in rendering quality and find ways to improve them",
+   "shown": "full",
+   "summary": "Look for holes in the rendering quality, and find ways to improve them",
+   "direction": "speed",
+   "intent": "fix",
+   "session": {
+    "key": "claude-code:1921d119-9071-50c9-8518-5a5cb635ed45",
+    "short": "1921d119",
+    "url": "https://spacesheep.dev/sessions/claude-code/1921d119-9071-50c9-8518-5a5cb635ed45",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: the board's interface requests: one name and one chip for a generator everywhere, Reload's menu at its key, and no way home stops Play",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "5d1c8b522f993c1d8f8806223a0dcc329a011f32",
+     "short": "5d1c8b52",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5d1c8b522f993c1d8f8806223a0dcc329a011f32",
+     "subject": "A desk's resting Jets are sharp where the page called them soft, and the Clocks' marks keep their weight in motion",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "02141092de6fe332c106a0e04883cdd24a99ae49",
+     "short": "02141092",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/02141092de6fe332c106a0e04883cdd24a99ae49",
+     "subject": "Build Orbiflow 5d1c8b5 with a desk's resting Jets sharp where they were soft, and the Clocks' marks keeping their weight in motion",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1701,
+   "id": "p-078defbd-1219-1211",
+   "ts": "2026-12-19T12:11:00-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "/swarm list of hyperbolic orbifolds, sorted by the area of the central tile. For each, include a few details: what kind of orbifold it is, its history, the name of the image, and a link to the Orbiflow. Call it something like \"Hyperbolic orbifolds sorted by tile area.\" All the orbifolds in our catalog, and maybe some other notable ones which are not. Also mark whether it's in the catalog or not.",
+   "shown": "full",
+   "summary": "A page of the catalog's hyperbolic orbifolds, and notable others, sorted by their tile's area",
+   "direction": "share",
+   "intent": "new",
+   "session": {
+    "key": "antigravity:078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "short": "078defbd",
+    "url": "https://spacesheep.dev/sessions/antigravity/078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: 100 hyperbolic orbifolds by the area of the middle tile, then Quotient, a print that cuts every tile into light and dark triangles",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "72dd6e9c5cd89bd536e1a7c2b7066b1bab10e8e7",
+     "short": "72dd6e9c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/72dd6e9c5cd89bd536e1a7c2b7066b1bab10e8e7",
+     "subject": "Add Hyperbolic orbifolds sorted by tile area companion page",
+     "how": "transcript",
+     "via": "line"
+    }
+   ]
+  },
+  {
+   "seq": 1702,
+   "id": "n-1219-121612",
+   "ts": "2026-12-19T12:16:12-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "in the trajectory selection screen, when I click one of the things, it should automatically start—uh, it should center and start that trajectory right away.",
+   "shown": "full",
+   "summary": "Clicking a motion in Play's list should centre it and start it at once",
+   "direction": "look",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "partly built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1703,
+   "id": "p-1921d119-1219-1219",
+   "ts": "2026-12-19T12:19:25-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Also I want you to design a menu that pops up on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for perspective and ways to customize it",
+   "shown": "full",
+   "summary": "A long press on the views' key should open a rich menu to customize perspective",
+   "direction": "look",
+   "intent": "new",
+   "session": {
+    "key": "claude-code:1921d119-9071-50c9-8518-5a5cb635ed45",
+    "short": "1921d119",
+    "url": "https://spacesheep.dev/sessions/claude-code/1921d119-9071-50c9-8518-5a5cb635ed45",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: the board's interface requests: one name and one chip for a generator everywhere, Reload's menu at its key, and no way home stops Play",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "038520e389523bc4184ba5b300902c87640dc359",
+     "short": "038520e3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/038520e389523bc4184ba5b300902c87640dc359",
+     "subject": "REQUESTS: the quality release's own checks (build 5d1c8b5)",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "436fd52de59c14e9f6d60a47eadb1b9d73801eee",
+     "short": "436fd52d",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/436fd52de59c14e9f6d60a47eadb1b9d73801eee",
+     "subject": "The view's card: the views' key held opens the views, the zoom, the turn and the places",
+     "how": "transcript",
+     "via": "push"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ea390f1c20938b855d7c283ac4e1e68b87e777af",
+     "short": "ea390f1c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ea390f1c20938b855d7c283ac4e1e68b87e777af",
+     "subject": "Build Orbiflow 84caca4 with the view's card and four radial views of the hyperbolic plane",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "efed9a337f3da92b08a68d0d2e878c6efe7918df",
+     "short": "efed9a33",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/efed9a337f3da92b08a68d0d2e878c6efe7918df",
+     "subject": "REQUESTS: the view's card and the radial views are live in build 84caca4",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
+  },
+  {
+   "seq": 1704,
+   "id": "n-1219-125537",
+   "ts": "2026-12-19T12:55:37-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "the unfolding that I have in the shape view should also have the same perspective choices as in the pattern view, so maybe also the band view should be there.",
+   "shown": "full",
+   "summary": "The Surface's unfolding should offer the pattern view's charts too, the band among them",
+   "direction": "features",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1705,
+   "id": "n-1219-125855",
+   "ts": "2026-12-19T12:58:55-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "when I right-click on the generator, like in any place where the generator is highlighted, I can right-click on the current menu and center. So, for instance, in the time and color dialog I can look at 2, 3 mirror, so I should be able to click it and it becomes centered.",
+   "shown": "full",
+   "summary": "Right-clicking a generator wherever it's lit, Time + Color's list too, should centre the view",
+   "direction": "look",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1706,
+   "id": "n-1219-125937",
+   "ts": "2026-12-19T12:59:37-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "If I do shift-drag, it should rotate the circle, and it should snap to points of interest. So if there are points of symmetry, it should automatically snap to them.",
+   "shown": "full",
+   "summary": "Shift-drag should rotate the disc, snapping to the points of symmetry",
+   "direction": "look",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1707,
+   "id": "n-1219-130019",
+   "ts": "2026-12-19T13:00:19-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "in some shapes like *238*, I start with a circle with a shape, and then I swap, swap to a different shape pillow, almost identical, so you can skip the original one. Just start with this pillow, which has the generators painted in the corners. You can get rid of the original few seconds, which gives another triangle, which I think is left over from legacy work.",
+   "shown": "full",
+   "summary": "∗238's unfolding should start on the pillow with painted generators, skipping the leftover first triangle",
+   "direction": "features",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1708,
+   "id": "n-1219-130503",
+   "ts": "2026-12-19T13:05:03-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "rotating. I see significant skips when I'm rotating in the band view.",
+   "shown": "full",
+   "summary": "Significant skips when rotating in the band view",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1709,
+   "id": "p-9c378d1c-1219-1307",
+   "ts": "2026-12-19T13:07:28-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "when I Zoom in on https://yaroslavvb.github.io/orbiflow/#k=*238&p=k0-k1-k2&c=&chart=band&print=jets&tune=12_28_2.5_0.7_1&visc=1&tc=g1_c2.0.1_t2.1.1&v=0_2.5151751624_0.6935647083_1.3148683619&z=9.215&eye=-0.686_-0.156_0.751_0.676&dir=orbit.8, I see significant pixelation. I think I applied a shock filter so that things look smoother, but figure out ways I can maintain the aesthetic quality when I zoom in on turbulence.",
+   "shown": "full",
+   "summary": "∗238's Jets pixelate when zoomed in the band; keep turbulence looking good at any zoom",
+   "direction": "speed",
+   "intent": "fix",
+   "session": {
+    "key": "claude-code:9c378d1c-a02d-5784-9f5a-dfcf6f624d8a",
+    "short": "9c378d1c",
+    "url": "https://spacesheep.dev/sessions/claude-code/9c378d1c-a02d-5784-9f5a-dfcf6f624d8a",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: a zoomed stream of the Jets drawn as a ribbon with a sharp, even side",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "8f9b809a46328e042810327fa42737d674808b06",
+     "short": "8f9b809a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8f9b809a46328e042810327fa42737d674808b06",
+     "subject": "Count a zoomed stream that shows the fluid's steps as a row of spots",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "90b7abb2c5ae682b1863c7cf7c5626ff5aa38e23",
+     "short": "90b7abb2",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/90b7abb2c5ae682b1863c7cf7c5626ff5aa38e23",
+     "subject": "Record the zoomed Jets' ribbon: his note, what was built, what it left, and the question that is his",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "681fa414f73f7403aff5b5ff5266925b3c07f06f",
+     "short": "681fa414",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/681fa414f73f7403aff5b5ff5266925b3c07f06f",
+     "subject": "Build Orbiflow 90b7abb with a sharp, even ribbon for a zoomed stream of the Jets",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1710,
+   "id": "p-9c378d1c-1219-1308",
+   "ts": "2026-12-19T13:08:59-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Basically, I want to avoid blur and keep edges sharp, but I don't necessarily need to create a faithful illustration of turbulence. Turbulence at the original scale should work.",
+   "shown": "full",
+   "summary": "Avoid blur and keep edges sharp; the original scale's turbulence is enough",
+   "direction": "speed",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:9c378d1c-a02d-5784-9f5a-dfcf6f624d8a",
+    "short": "9c378d1c",
+    "url": "https://spacesheep.dev/sessions/claude-code/9c378d1c-a02d-5784-9f5a-dfcf6f624d8a",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: a zoomed stream of the Jets drawn as a ribbon with a sharp, even side",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "8f9b809a46328e042810327fa42737d674808b06",
+     "short": "8f9b809a",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/8f9b809a46328e042810327fa42737d674808b06",
+     "subject": "Count a zoomed stream that shows the fluid's steps as a row of spots",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "06700032a6894740208bc7061172f2f953c393bb",
+     "short": "06700032",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/06700032a6894740208bc7061172f2f953c393bb",
+     "subject": "A zoomed stream of the Jets is a ribbon with a sharp, even side",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "90b7abb2c5ae682b1863c7cf7c5626ff5aa38e23",
+     "short": "90b7abb2",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/90b7abb2c5ae682b1863c7cf7c5626ff5aa38e23",
+     "subject": "Record the zoomed Jets' ribbon: his note, what was built, what it left, and the question that is his",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "681fa414f73f7403aff5b5ff5266925b3c07f06f",
+     "short": "681fa414",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/681fa414f73f7403aff5b5ff5266925b3c07f06f",
+     "subject": "Build Orbiflow 90b7abb with a sharp, even ribbon for a zoomed stream of the Jets",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1711,
+   "id": "p-efe57f74-1219-1313",
+   "ts": "2026-12-19T13:13:27-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "/swarm An in-depth study of the source code and see if there are any redundancies or opportunities for refactoring. Publish this as a report called \"The State of Bloat.\" Interested in knowing how the code grew to almost half a million lines? How many of these are redundant? What is most reasonable to eliminate as other sources of duplicated functionality?",
+   "shown": "full",
+   "summary": "A report on the source's redundancies, \"The State of Bloat\": how it grew, what to cut",
+   "direction": "eng",
+   "intent": "new",
+   "session": {
+    "key": "antigravity:efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "short": "efe57f74",
+    "url": "https://spacesheep.dev/sessions/antigravity/efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: The State of Bloat, what 540,868 lines are made of, then Orbiflow Minimal, the opening view cut out as a page of its own",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1712,
+   "id": "p-078defbd-1219-1409",
+   "ts": "2026-12-19T14:09:08-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "are there alternative visualizations that could make orbifolds with large central tile area better to visualize?",
+   "shown": "full",
+   "summary": "Are there other ways to draw orbifolds whose central tile is large?",
+   "direction": "math",
+   "intent": "question",
+   "session": {
+    "key": "antigravity:078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "short": "078defbd",
+    "url": "https://spacesheep.dev/sessions/antigravity/078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: 100 hyperbolic orbifolds by the area of the middle tile, then Quotient, a print that cuts every tile into light and dark triangles",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1713,
+   "id": "p-1921d119-1219-1411",
+   "ts": "2026-12-19T14:11:27-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Regarding the projection menu, I want to experiment with views which make it easier to visualize orbifolds, with the central tile taking excessive space, such as oooooo, so maybe […] Give me an option to select some of those.",
+   "shown": "excerpt",
+   "summary": "Offer views that suit a large central tile, like oooooo's: equidistant, log-radial, equal-area, soft",
+   "direction": "features",
+   "intent": "new",
+   "session": {
+    "key": "claude-code:1921d119-9071-50c9-8518-5a5cb635ed45",
+    "short": "1921d119",
+    "url": "https://spacesheep.dev/sessions/claude-code/1921d119-9071-50c9-8518-5a5cb635ed45",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: the board's interface requests: one name and one chip for a generator everywhere, Reload's menu at its key, and no way home stops Play",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "84caca4789c285743484c94d0e2896a2f77900a3",
+     "short": "84caca47",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/84caca4789c285743484c94d0e2896a2f77900a3",
+     "subject": "Four radial views of the hyperbolic plane, chosen in the view's card",
+     "how": "transcript",
+     "via": "push"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ea390f1c20938b855d7c283ac4e1e68b87e777af",
+     "short": "ea390f1c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ea390f1c20938b855d7c283ac4e1e68b87e777af",
+     "subject": "Build Orbiflow 84caca4 with the view's card and four radial views of the hyperbolic plane",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "efed9a337f3da92b08a68d0d2e878c6efe7918df",
+     "short": "efed9a33",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/efed9a337f3da92b08a68d0d2e878c6efe7918df",
+     "subject": "REQUESTS: the view's card and the radial views are live in build 84caca4",
+     "how": "transcript",
+     "via": "command"
+    }
+   ],
+   "why": "the list of views an agent had given him, pasted in, is left off"
+  },
+  {
+   "seq": 1714,
+   "id": "p-078defbd-1219-1440",
+   "ts": "2026-12-19T14:40:03-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Implement Sub-tiling by a symmetric quotient as another layer option in orbiflow",
+   "shown": "full",
+   "summary": "Add sub-tiling by a symmetric quotient as another print in the layer list",
+   "direction": "features",
+   "intent": "new",
+   "session": {
+    "key": "antigravity:078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "short": "078defbd",
+    "url": "https://spacesheep.dev/sessions/antigravity/078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: 100 hyperbolic orbifolds by the area of the middle tile, then Quotient, a print that cuts every tile into light and dark triangles",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "1b17372c30551b0a8775af983ca258a923fdd65e",
+     "short": "1b17372c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/1b17372c30551b0a8775af983ca258a923fdd65e",
+     "subject": "Add Quotient layer: sub-tiling by a symmetric quotient",
+     "how": "transcript",
+     "via": "line"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "62119233eef79166a949aa993030ae41fc9373c3",
+     "short": "62119233",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/62119233eef79166a949aa993030ae41fc9373c3",
+     "subject": "Build Orbiflow 1b17372 with the Quotient sub-tiling layer",
+     "how": "transcript",
+     "via": "line"
+    }
+   ]
+  },
+  {
+   "seq": 1715,
+   "id": "n-1219-144244",
+   "ts": "2026-12-19T14:42:44-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "I'm looking at clocks animation on my iPad and scrolling in the band mode is extremely slow.",
+   "shown": "full",
+   "summary": "On the iPad, scrolling the Clocks on the band is extremely slow",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1716,
+   "id": "n-1219-151116",
+   "ts": "2026-12-19T15:11:16-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "Feedback to UrbiFlow: the coercion to you for OO under unfold is a little blurry on the green side, and this needs to be fixed.",
+   "shown": "full",
+   "summary": "oo's Quotient under Unfold is a little blurry on the green side; fix it",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1717,
+   "id": "n-1219-151141",
+   "ts": "2026-12-19T15:11:41-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "Feedback to UrbiFlow: in the caution view and the band visualization, with the generators turned on, as I'm moving around, the generator arrows are drifting. The generator arrows should look like they're part of the surface, so the calculation needs to be relative to the other features of the surface.",
+   "shown": "full",
+   "summary": "On the band the generators' arrows drift as it moves; pin them to the surface",
+   "direction": "look",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1718,
+   "id": "n-1219-151402",
+   "ts": "2026-12-19T15:14:02-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "Feedback to Arby Flow: the quotient view for the 2:2F looks a little weird, like it's— it feels a little broken.",
+   "shown": "full",
+   "summary": "22f's Quotient view looks a little broken",
+   "direction": "features",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1719,
+   "id": "p-078defbd-1219-1515",
+   "ts": "2026-12-19T15:15:15-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Tell me more about the subtitling quotient view.",
+   "shown": "full",
+   "summary": "Asks to hear more about the sub-tiling quotient view",
+   "direction": "features",
+   "intent": "question",
+   "session": {
+    "key": "antigravity:078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "short": "078defbd",
+    "url": "https://spacesheep.dev/sessions/antigravity/078defbd-aeb1-4a26-8417-2cd31c0b1f64",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: 100 hyperbolic orbifolds by the area of the middle tile, then Quotient, a print that cuts every tile into light and dark triangles",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1720,
+   "id": "n-1219-151551",
+   "ts": "2026-12-19T15:15:51-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "the quotient view looks nice, but it's extremely slow; it's like 29 frames per second on my iPad.",
+   "shown": "full",
+   "summary": "Quotient looks nice but is extremely slow, about 29 frames a second on his iPad",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1721,
+   "id": "n-1219-151759",
+   "ts": "2026-12-19T15:17:59-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "when the doing-o-o-then-Chill Nielsen drags, it would be nice to also visualize the corresponding coercion view on the surface, so I see how the surface transforms.",
+   "shown": "full",
+   "summary": "While oo's Fenchel–Nielsen sliders drag, show the Quotient on the surface as it transforms",
+   "direction": "features",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1722,
+   "id": "n-1219-152223",
+   "ts": "2026-12-19T15:22:23-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "the projective sphere view X looks kind of weird on the quotient view; can you re-examine that?",
+   "shown": "full",
+   "summary": "×'s projective sphere looks odd under Quotient; check it again",
+   "direction": "features",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1723,
+   "id": "p-efe57f74-1219-1529",
+   "ts": "2026-12-19T15:29:46-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Can you augment the state of bloat by giving a breakdown of the code by function area? I have several areas in the UI, including unfolding functionality and the jets functionality. Give me a breakdown, maybe an interactive browsing breakdown, of which lines of code require which functionality. Also, give an estimate of the smallest number of lines of code needed to reproduce the starting view. When I first open the program, there is a 642 with color symmetry. Maybe try to give a minimal example that reproduces just that animation, allowing me to zoom in and scroll, but it's kind of fixed to that particular animation. So call it Orbiflow Minimal. It's the animation that opens by default. In that view, all I care about is just a single one with no controls, and maybe the space bar starts or stops the animation.\n\nCreate this thing and estimate how many lines it is. The important thing is that the zooming works and the speed works, so all of the performance optimizations are there. I should be able to just browse around it.",
+   "shown": "full",
+   "summary": "Break the code down by function, and build Orbiflow Minimal: only the opening view, fast",
+   "direction": "eng",
+   "intent": "new",
+   "session": {
+    "key": "antigravity:efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "short": "efe57f74",
+    "url": "https://spacesheep.dev/sessions/antigravity/efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: The State of Bloat, what 540,868 lines are made of, then Orbiflow Minimal, the opening view cut out as a page of its own",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1724,
+   "id": "n-1219-153741",
+   "ts": "2026-12-19T15:37:41-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "when I switched to quotient mode, it lost my debug mode, so that's obviously a bug.",
+   "shown": "full",
+   "summary": "Switching to Quotient turns his debug mode off: a bug",
+   "direction": "look",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1725,
+   "id": "p-cf67c826-1219-1544a",
+   "ts": "2026-12-19T15:44:37-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Help me brainstorm on a good pattern to use to visualize orbifolds. I just tried the quotient view (https://spacesheep.dev/sessions/antigravity/078defbd-aeb1-4a26-8417-2cd31c0b1f64) and it's nice, but some things are still unexplained. For instance, the 632 view: I have holes. And in oooo I have multiple colors but overall, I like the direction. I want a good pattern I can use to visualize famous orbifolds. Help me brainstorm on the choices I have.",
+   "shown": "full",
+   "summary": "Brainstorm a good pattern for famous orbifolds; Quotient is nice but leaves holes on 632",
+   "direction": "features",
+   "intent": "question",
+   "session": {
+    "key": "claude-code:cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "short": "cf67c826",
+    "url": "https://spacesheep.dev/sessions/claude-code/cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: which pattern suits the famous orbifolds, with what the literature draws; then Pants, every pair of pants in its own colour, with a slider of ready-made cuts",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1726,
+   "id": "p-a39a7cee-1219-1618",
+   "ts": "2026-12-19T16:18:39-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Help me figure out a plan for refactoring. This application grew to half a million lines of code, which is too large. I want to see if there are general principles I can use to seriously refactor things. As far as I can see, the components are:\n\n* the Orbiflow rendering engine\n* the different views\n* the motion blur and telemetry functionality. Is there a way to structure things so that these are independent? Motion blur is applied everywhere separately from all the special views. In particular, I'm interested in if I just keep the jets and the clocks visualizations and all the views, if there's something I can do to significantly make this simpler. The important thing is fast rendering, so I want to support universal zoom and smoothness. Also, I want to capture telemetry problems so I can capture problems with motion blur not being applied correctly, something that can help me capture visual artifacts when I'm scrolling. Also, I want to use all the lessons of before to capture when there is jerkiness. Give me a high-level overview. What can be done to do a serious refactor? I can even start from scratch and just port the necessary functionality, but give me the high-level structure of the things that can be done here. Because right now, it seems like this is at least 10 times larger than it would be.",
+   "shown": "full",
+   "summary": "A plan for a serious refactor: independent engine, views, motion blur and telemetry, maybe from scratch",
+   "direction": "eng",
+   "intent": "question",
+   "session": {
+    "key": "claude-code:a39a7cee-c60d-5996-94fd-1a634526465a",
+    "short": "a39a7cee",
+    "url": "https://spacesheep.dev/sessions/claude-code/a39a7cee-c60d-5996-94fd-1a634526465a",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: why the code is several times too large, and a plan to rebuild it around a small core",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "b038f4dccc5cef0c3396af207eedc01dfc53b241",
+     "short": "b038f4dc",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/b038f4dccc5cef0c3396af207eedc01dfc53b241",
+     "subject": "REQUESTS: a serious refactor, why the code is several times too large and the structure that ends it",
+     "how": "transcript",
+     "via": "push"
+    }
+   ]
+  },
+  {
+   "seq": 1727,
+   "id": "p-efe57f74-1219-1619",
+   "ts": "2026-12-19T16:19:32-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "The minimal example motion didn't transfer correctly. I want the same operation with fingers, with scrolling, and with the pencil. Right now, it's the reverse: the motion blurs in reverse. Troubleshoot why this mistake was made, make sure it doesn't happen, and update the minimal thing.",
+   "shown": "full",
+   "summary": "Orbiflow Minimal's motion and blur run in reverse; fix them and find out why",
+   "direction": "speed",
+   "intent": "fix",
+   "session": {
+    "key": "antigravity:efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "short": "efe57f74",
+    "url": "https://spacesheep.dev/sessions/antigravity/efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: The State of Bloat, what 540,868 lines are made of, then Orbiflow Minimal, the opening view cut out as a page of its own",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1728,
+   "id": "p-01a26d99-1219-1623",
+   "ts": "2026-12-19T16:23:23-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "I need to simplify telemetry. I have skips, pops, lates, late, and ghosting. Look at the telemetry where those things have occurred and see if it can be unified. In particular, the skips and late should probably be unified.\\\n\\\nAlso, I want to understand the pops and ghost better. Investigate those cases, see if they're still valid, and maybe reproduce it as something I can look at visually.",
+   "shown": "full",
+   "summary": "Simplify the telemetry: join skips and lates, and check whether pops and ghosts are real",
+   "direction": "eng",
+   "intent": "new",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "084afff4d94d5f2cd5e5f3d34bca55473b2a67ab",
+     "short": "084afff4",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/084afff4d94d5f2cd5e5f3d34bca55473b2a67ab",
+     "subject": "Count a late or skipped draw once and separate ghost risk from visible pops",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "25d6643e60d76246f20e1feddf48c92b0e65f80b",
+     "short": "25d6643e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/25d6643e60d76246f20e1feddf48c92b0e65f80b",
+     "subject": "Publish Orbiflow 084afff and Reading the meter with paired frame replays",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "ea91a803e38ab76f3bea723a6ebb72585a4e8940",
+     "short": "ea91a803",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/ea91a803e38ab76f3bea723a6ebb72585a4e8940",
+     "subject": "Verify the held draw instead of a later clock event in the meter check",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1729,
+   "id": "n-1219-162710",
+   "ts": "2026-12-19T16:27:10-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "the general principles. I want to catch, things like ghosting; it's to catch it when it appears during rotational things, for instance.",
+   "shown": "full",
+   "summary": "A general principle: the ghost meter should catch ghosting during turns too",
+   "direction": "eng",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "partly built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1730,
+   "id": "n-1219-164630",
+   "ts": "2026-12-19T16:46:30-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "I just did an analysis in Fable, it's called \"Refactoring Strategy for Large Codebase,\" and it seems like there are 11 separate implementations of motion blur. yeah, I think maybe that needs to be, unified in one place.",
+   "shown": "full",
+   "summary": "The refactor study found 11 separate motion blurs; they should be one",
+   "direction": "eng",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1731,
+   "id": "p-01a26d99-1219-1656",
+   "ts": "2026-12-19T16:56:50-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "The reason ghosting was there is that it was before motion blur. If motion blur is broken, ghosting should detect it. Right now, ghosting may be a false positive, so check if that's true and, if so, remove it.",
+   "shown": "full",
+   "summary": "Ghosting should warn only when motion blur breaks; remove it if it's a false alarm",
+   "direction": "eng",
+   "intent": "fix",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "13df7560505d2d7816cf6658eb55313aaee661fe",
+     "short": "13df7560",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/13df7560505d2d7816cf6658eb55313aaee661fe",
+     "subject": "Count ghost risks only when motion blur misses part of the picture",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "4af16006bb0409d46d2d42e99975bf84c6ff88eb",
+     "short": "4af16006",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/4af16006bb0409d46d2d42e99975bf84c6ff88eb",
+     "subject": "Publish Orbiflow 13df756 and compare working and missing blur",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
+  },
+  {
+   "seq": 1732,
+   "id": "p-9c378d1c-1219-1658",
+   "ts": "2026-12-19T16:58:40-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "feel free to use m5 for tests",
+   "shown": "full",
+   "summary": "Says to use the M5 for the tests",
+   "direction": "eng",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:9c378d1c-a02d-5784-9f5a-dfcf6f624d8a",
+    "short": "9c378d1c",
+    "url": "https://spacesheep.dev/sessions/claude-code/9c378d1c-a02d-5784-9f5a-dfcf6f624d8a",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: a zoomed stream of the Jets drawn as a ribbon with a sharp, even side",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1733,
+   "id": "p-cf67c826-1219-1700",
+   "ts": "2026-12-19T17:00:25-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Actually, can you check what people in the literature are doing? I want to reuse some of the previous visualizations for this.",
+   "shown": "full",
+   "summary": "Check which pictures the literature draws, to reuse some of them",
+   "direction": "features",
+   "intent": "question",
+   "session": {
+    "key": "claude-code:cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "short": "cf67c826",
+    "url": "https://spacesheep.dev/sessions/claude-code/cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: which pattern suits the famous orbifolds, with what the literature draws; then Pants, every pair of pants in its own colour, with a slider of ready-made cuts",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1734,
+   "id": "p-efe57f74-1219-1721",
+   "ts": "2026-12-19T17:21:04-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "status?",
+   "shown": "full",
+   "summary": "Asks for the status",
+   "direction": "eng",
+   "intent": "question",
+   "session": {
+    "key": "antigravity:efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "short": "efe57f74",
+    "url": "https://spacesheep.dev/sessions/antigravity/efe57f74-b8ae-44ad-823b-898f8629c63b",
+    "harness": "Antigravity",
+    "title": "Antigravity on the mini, with a swarm: The State of Bloat, what 540,868 lines are made of, then Orbiflow Minimal, the opening view cut out as a page of its own",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1735,
+   "id": "p-cf67c826-1219-1736",
+   "ts": "2026-12-19T17:36:33-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Add the pairs of pants view from Klein's surface, and also add extra control (similar to how jets have a control) to let me choose between different pairs of pants",
+   "shown": "full",
+   "summary": "Add a pairs-of-pants print, with a control to choose between ways of cutting",
+   "direction": "features",
+   "intent": "new",
+   "session": {
+    "key": "claude-code:cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "short": "cf67c826",
+    "url": "https://spacesheep.dev/sessions/claude-code/cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: which pattern suits the famous orbifolds, with what the literature draws; then Pants, every pair of pants in its own colour, with a slider of ready-made cuts",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "c9d36d2b3b53bcd1dc2f643fefa7edd9ac730a22",
+     "short": "c9d36d2b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c9d36d2b3b53bcd1dc2f643fefa7edd9ac730a22",
+     "subject": "Pants: every pair of pants in its own colour, and a slider of ready-made cuts",
+     "how": "transcript",
+     "via": "push"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "75491a8c7c6033a46b1302a37530d2d86e8959ab",
+     "short": "75491a8c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/75491a8c7c6033a46b1302a37530d2d86e8959ab",
+     "subject": "Build Orbiflow c9d36d2 with the Pants layer and its slider of ready-made cuts",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1736,
+   "id": "n-1219-173857",
+   "ts": "2026-12-19T17:38:57-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "Feedback to overflow, OrbiFlow. I just did a very fast rotation, and when I stopped, my jets looked pixelated and weird, and it took a few seconds to sort that out.",
+   "shown": "full",
+   "summary": "After a very fast turn the Jets look pixelated for a few seconds",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1737,
+   "id": "p-745a4b97-1219-1746",
+   "ts": "2026-12-19T17:46:05-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "To my color and time controls, also support generic space-time crystal. It's not only that I have offsets, but I also can do negation of time (as described in https://arxiv.org/abs/1703.03388). Under the color/time control, design a proper UI that lets me all explore time reversal symmetries, and give a corresponding solver which works with clocks and jets.",
+   "shown": "full",
+   "summary": "Time + Color should also offer time reversal, with its own controls and a solver",
+   "direction": "features",
+   "intent": "new",
+   "session": {
+    "key": "claude-code:745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "short": "745a4b97",
+    "url": "https://spacesheep.dev/sessions/claude-code/745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: time reversal in Time + Color, and Jets whose fluid runs backwards where time is turned round",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "dd1db773e5b99e594e4a946056d6baa743bc2001",
+     "short": "dd1db773",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/dd1db773e5b99e594e4a946056d6baa743bc2001",
+     "subject": "Time + Color: a generator may turn time round (space-time crystals)",
+     "how": "transcript",
+     "via": "push"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "9e86b0d78a5febbbdd51094cb579b3377d2722fb",
+     "short": "9e86b0d7",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/9e86b0d78a5febbbdd51094cb579b3377d2722fb",
+     "subject": "Build Orbiflow dd1db77 with time reversal in Time + Color",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1738,
+   "id": "n-1219-174718",
+   "ts": "2026-12-19T17:47:18-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "specifying 4 colors in 344, things are unexpectedly soft.",
+   "shown": "full",
+   "summary": "344 with four colours looks unexpectedly soft",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1739,
+   "id": "n-1219-174925",
+   "ts": "2026-12-19T17:49:25-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "currently I'll looking at Star 6 for 2. yeah, I'm generally enjoying the quality, although when I zoom in I see blurriness.",
+   "shown": "full",
+   "summary": "∗642 looks good on the whole, but blurs when zoomed in",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "06700032a6894740208bc7061172f2f953c393bb",
+     "short": "06700032",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/06700032a6894740208bc7061172f2f953c393bb",
+     "subject": "A zoomed stream of the Jets is a ribbon with a sharp, even side",
+     "how": "verdict",
+     "via": "read-back"
+    }
+   ],
+   "verdict": "built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1740,
+   "id": "p-01a26d99-1219-1750",
+   "ts": "2026-12-19T17:50:43-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Can you audit my looping solver with the time offsets? Does it make sense to add some controls because the solution is not unique? What degrees of freedom do I have?",
+   "shown": "full",
+   "summary": "Audit the looping solver's time offsets: which freedoms could become controls?",
+   "direction": "features",
+   "intent": "question",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "f3e6d5838087eeb134578dbceae32e110c338d42",
+     "short": "f3e6d583",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/f3e6d5838087eeb134578dbceae32e110c338d42",
+     "subject": "Audit loop timing choices in Jets and Draw",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1741,
+   "id": "p-01a26d99-1219-1811",
+   "ts": "2026-12-19T18:11:18-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Solve the major problems uncovered, like losing time offsets and constraints being silently ignored. Try to not ignore them if possible, but if it's not possible, make sure it surfaces that there is no solution being found.",
+   "shown": "full",
+   "summary": "Fix the solver's faults: offsets lost, constraints silently ignored; say when no solution exists",
+   "direction": "features",
+   "intent": "fix",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "a5f9e851ec5ff956e73f49ecfab0ad59a364cb06",
+     "short": "a5f9e851",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/a5f9e851ec5ff956e73f49ecfab0ad59a364cb06",
+     "subject": "Keep delayed well pulses and cover every active loop constraint",
+     "how": "time",
+     "via": "busy"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "3a8e5efcaf6d22f1ef5e47733ddd85bc368c0d1e",
+     "short": "3a8e5efc",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/3a8e5efcaf6d22f1ef5e47733ddd85bc368c0d1e",
+     "subject": "Build Orbiflow a5f9e85 with complete loop schedules and visible solver warnings",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1742,
+   "id": "n-1219-181300",
+   "ts": "2026-12-19T18:13:00-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "This is back for OrbiFlow, doing the coefficient visualization. Some of the edges are missing, which makes it look a little inconsistent. Some triangles have edges, but it's not true that always three edges have highlighting.",
+   "shown": "full",
+   "summary": "In Quotient some triangles lack an edge, so not every one shows all three",
+   "direction": "features",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1743,
+   "id": "n-1219-184233",
+   "ts": "2026-12-19T18:42:33-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "I'm looking at 550000 on my computer, and the arrows—uh, as I'm moving around, the arrows are— The arrowheads are moving, so the arrowheads need to look like they are, they are, you know, part of the—part of the pattern.",
+   "shown": "full",
+   "summary": "The generators' arrowheads move as the picture does; they should belong to the pattern",
+   "direction": "look",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1744,
+   "id": "p-a4f1254b-1219-1955",
+   "ts": "2026-12-19T19:55:44-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "for *2222 symmetry with 4 colors, tell me what the different color symmetries I have, order them by the size of the basic translation cell",
+   "shown": "full",
+   "summary": "Which four-colour symmetries does ∗2222 have, ordered by the size of the translation cell?",
+   "direction": "math",
+   "intent": "question",
+   "session": {
+    "key": "antigravity:a4f1254b-966f-4431-a36f-72c1e2df0f80",
+    "short": "a4f1254b",
+    "url": "https://spacesheep.dev/sessions/antigravity/a4f1254b-966f-4431-a36f-72c1e2df0f80",
+    "harness": "Antigravity",
+    "title": "A question: the four-colour symmetries of ∗2222, by the size of their repeating cell",
+    "tier": "support"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1745,
+   "id": "n-1219-195809",
+   "ts": "2026-12-19T19:58:09-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "Okay, feedback to OrbiFlow: I just clicked the generator rotation and it was really slow on my iPad.",
+   "shown": "full",
+   "summary": "Turning about a generator picked in Play is very slow on his iPad",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1746,
+   "id": "n-1219-200219",
+   "ts": "2026-12-19T20:02:19-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "Feedback to RBFlow: I'm looking at STAR 632 on my computer, and I'm receiving, observing significant hitches.",
+   "shown": "full",
+   "summary": "∗632 shows significant hitches on his computer",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1747,
+   "id": "n-1219-200824",
+   "ts": "2026-12-19T20:08:24-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "I'm scrolling for star 842 in the quotient visualization and it's quite slow, but it's still showing up as 60 fps, which is obviously false.",
+   "shown": "full",
+   "summary": "∗842's Quotient scrolls slowly while the bar still says 60 fps, which is false",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1748,
+   "id": "n-1219-200852",
+   "ts": "2026-12-19T20:08:52-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "yeah. I made it play in fast motion, and it's very slow.",
+   "shown": "full",
+   "summary": "Under fast Play it is very slow",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1749,
+   "id": "p-745a4b97-1219-2010",
+   "ts": "2026-12-19T20:10:32-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Feel free to do the full browser run on M5 or […] , they are fast",
+   "shown": "full",
+   "summary": "Says to run the full browser tests on the M5 or another fast machine",
+   "direction": "eng",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "short": "745a4b97",
+    "url": "https://spacesheep.dev/sessions/claude-code/745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: time reversal in Time + Color, and Jets whose fluid runs backwards where time is turned round",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1750,
+   "id": "p-01a26d99-1219-2013",
+   "ts": "2026-12-19T20:13:24-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Take the Orbiflow minimal example in the repo and refactor it for conciseness and modular future development. I want to see if there are parts of the complexity which can be reduced, if it can be refactored to be more modular and modifiable. Maybe first create a version \"orbiflow minimal slow\" which doesn't have performance optimization but just tries to make the code as concise and beautiful as possible",
+   "shown": "full",
+   "summary": "Refactor the minimal example for brevity and modules; first a slow, beautiful version, Minimal Slow",
+   "direction": "eng",
+   "intent": "new",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1751,
+   "id": "p-01a26d99-1219-2015",
+   "ts": "2026-12-19T20:15:57-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "(For background, this is the session which produced Orbifold Minimal [[session link]]([session link]), You can also find it in […] )",
+   "shown": "full",
+   "summary": "Points to the session that made Orbiflow Minimal",
+   "direction": "eng",
+   "intent": "steer",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "fbfa040e5ab91bb93609b2fe34f6ebc171b8527a",
+     "short": "fbfa040e",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/fbfa040e5ab91bb93609b2fe34f6ebc171b8527a",
+     "subject": "Add Orbiflow Minimal Slow as an editable eight-module ∗642 example",
+     "how": "time",
+     "via": "busy"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "4c848a7c0dd6a1159b5ee3b5560cdaf33afdde82",
+     "short": "4c848a7c",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/4c848a7c0dd6a1159b5ee3b5560cdaf33afdde82",
+     "subject": "Stamp Orbiflow build fbfa040 alongside the Minimal Slow example",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1752,
+   "id": "n-1219-202057",
+   "ts": "2026-12-19T20:20:57-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "I just looked at the third pair last pair of pants for 000, and there's some, gaps in the— in the cut line, so the line which cuts has some gaps.",
+   "shown": "full",
+   "summary": "The cut line of ooo's last pair of pants has gaps",
+   "direction": "features",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1753,
+   "id": "p-cf67c826-1219-2023",
+   "ts": "2026-12-19T20:23:56-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "why don't I have this view showing up for *2222? Pairs of apnts should apple here no?",
+   "shown": "full",
+   "summary": "Why is Pants missing on ∗2222? Pairs of pants should apply there",
+   "direction": "features",
+   "intent": "fix",
+   "session": {
+    "key": "claude-code:cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "short": "cf67c826",
+    "url": "https://spacesheep.dev/sessions/claude-code/cf67c826-8026-5687-b1bb-eceecb0d8c8e",
+    "harness": "Claude Code",
+    "title": "Claude on the Intel: which pattern suits the famous orbifolds, with what the literature draws; then Pants, every pair of pants in its own colour, with a slider of ready-made cuts",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "d5a7e74b2bb92bf14715fe586ad8f6e7a06ec0b6",
+     "short": "d5a7e74b",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/d5a7e74b2bb92bf14715fe586ad8f6e7a06ec0b6",
+     "subject": "Pants on the flat surfaces a cut parts in two: ∗2222, 2222 and 2∗22, their mirrors drawn thin",
+     "how": "transcript",
+     "via": "push"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "84ef8b05964567974cb625ee75754217a023f5b4",
+     "short": "84ef8b05",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/84ef8b05964567974cb625ee75754217a023f5b4",
+     "subject": "Build Orbiflow d5a7e74 with the Pants on the flat surfaces ∗2222, 2222 and 2∗22",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1754,
+   "id": "p-01a26d99-1219-2024",
+   "ts": "2026-12-19T20:24:34-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "The reason I gave you the Antigravity session is to see the original intent. The intent was to give a minimal version that just reproduces the original thing with all the controls dropped, so this is the intent.",
+   "shown": "full",
+   "summary": "The intent: a minimal version that reproduces the original with all the controls dropped",
+   "direction": "eng",
+   "intent": "steer",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1755,
+   "id": "p-01a26d99-1219-2026",
+   "ts": "2026-12-19T20:26:43-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Orbiflow minimal slow is actually quite nice and fast. Try to refactor it to make it more concise/beautiful",
+   "shown": "full",
+   "summary": "Minimal Slow is nice and fast; make it more concise and beautiful",
+   "direction": "eng",
+   "intent": "new",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "c834c42ff858661c1e9d4b738e77ae3f428254ed",
+     "short": "c834c42f",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/c834c42ff858661c1e9d4b738e77ae3f428254ed",
+     "subject": "Separate Minimal Slow camera input and make jet timing and flow equations explicit",
+     "how": "time",
+     "via": "busy"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "94c6bc092641cfac40bbe71d732b0aa4ddc3886b",
+     "short": "94c6bc09",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/94c6bc092641cfac40bbe71d732b0aa4ddc3886b",
+     "subject": "Stamp Orbiflow build c834c42 alongside the Minimal Slow refactor",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1756,
+   "id": "p-01a26d99-1219-2039",
+   "ts": "2026-12-19T20:39:36-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Try to make it even more beautiful and concise. Find redundant functionality or repeated stuff.",
+   "shown": "full",
+   "summary": "Make it more beautiful and concise still; find what repeats",
+   "direction": "eng",
+   "intent": "new",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "1f6d15e8850560a7d5406db0950243e0d2ceb7cd",
+     "short": "1f6d15e8",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/1f6d15e8850560a7d5406db0950243e0d2ceb7cd",
+     "subject": "Remove duplicate flow stages and camera-only glow work in Minimal Slow",
+     "how": "time",
+     "via": "busy"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "0f7fe6178ec4d2a2de55d2e8c773b87435b2e1a3",
+     "short": "0f7fe617",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/0f7fe6178ec4d2a2de55d2e8c773b87435b2e1a3",
+     "subject": "Stamp Orbiflow build 1f6d15e for the Minimal Slow cleanup",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1757,
+   "id": "p-01a26d99-1219-2119",
+   "ts": "2026-12-19T21:19:17-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Readme should also explain the structure of the code and the functionality. Add an explanation of how the code works, including diagrams to make it more understandable. in the readme",
+   "shown": "full",
+   "summary": "The README should explain the code's structure and how it works, with diagrams",
+   "direction": "eng",
+   "intent": "new",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "98651639ba6485a367bf73d79254788397a66151",
+     "short": "98651639",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/98651639ba6485a367bf73d79254788397a66151",
+     "subject": "Illustrate how Orbiflow Minimal Slow draws a disc from one tile",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1758,
+   "id": "p-01a26d99-1219-2153",
+   "ts": "2026-12-19T21:53:21-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Is there an elegant way to incorporate motion blur without adding too much code complexity? The main use cases: I do a lot of panning, so right now I see ghosting.",
+   "shown": "full",
+   "summary": "Can Minimal Slow have motion blur without much code? Panning shows ghosting",
+   "direction": "speed",
+   "intent": "new",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": []
+  },
+  {
+   "seq": 1759,
+   "id": "p-01a26d99-1219-2154",
+   "ts": "2026-12-19T21:54:22-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Maybe it can be part of the rendering. I accumulate, so I have a fixed camera and a 60 ms shutter, and it accumulates the motion that happens while I'm moving.",
+   "shown": "full",
+   "summary": "Perhaps in the rendering: a fixed camera with a 60 ms shutter that accumulates the motion",
+   "direction": "speed",
+   "intent": "steer",
+   "session": {
+    "key": null,
+    "short": "01a26d99",
+    "url": null,
+    "harness": "Codex",
+    "title": "Codex on the M5: requests from the board, 50 in one evening; what to refactor; then a /goal: every fault he sees made visible in the telemetry, and sharpness in every view",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "7f5099bffd0f170ba6667511f74107806a81047b",
+     "short": "7f5099bf",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/7f5099bffd0f170ba6667511f74107806a81047b",
+     "subject": "Measure panning in Minimal Slow against a 64-view exposure",
+     "how": "time",
+     "via": "busy"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "de34bb3276068400228163796799744662a95aa6",
+     "short": "de34bb32",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/de34bb3276068400228163796799744662a95aa6",
+     "subject": "Integrate a 60 ms camera shutter into Minimal Slow’s disc renderer",
+     "how": "time",
+     "via": "busy"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "23750d714ce7e00b4fd5bb731b3260dbf71181be",
+     "short": "23750d71",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/23750d714ce7e00b4fd5bb731b3260dbf71181be",
+     "subject": "Stamp Orbiflow build de34bb3 alongside the Minimal Slow shutter",
+     "how": "time",
+     "via": "busy"
+    }
+   ]
+  },
+  {
+   "seq": 1760,
+   "id": "n-1219-224940",
+   "ts": "2026-12-19T22:49:40-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "the pierce, the pierce—concuneal projection when I highlight the generator in the clocks view; the lines are not rendered correctly.",
+   "shown": "full",
+   "summary": "In Peirce's projection a lit generator's lines are drawn wrong under the Clocks",
+   "direction": "features",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1761,
+   "id": "n-1219-225232",
+   "ts": "2026-12-19T22:52:32-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "I also want to implement for the— For the spherical ones, also add some extra ones, like the Mercator projection.",
+   "shown": "full",
+   "summary": "Add more projections for the spherical patterns, such as Mercator",
+   "direction": "features",
+   "intent": "new",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1762,
+   "id": "p-745a4b97-1219-2257",
+   "ts": "2026-12-19T22:57:20-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "Is it possible to have some kind of time reversal simulation? In other words, introduce the fluid running backwards, so have some parts of the picture run forward and some backwards, and a way to solve for it. This is for the Jets.",
+   "shown": "full",
+   "summary": "Can the Jets' fluid run backwards in parts of the picture, with a solve for it?",
+   "direction": "features",
+   "intent": "new",
+   "session": {
+    "key": "claude-code:745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "short": "745a4b97",
+    "url": "https://spacesheep.dev/sessions/claude-code/745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: time reversal in Time + Color, and Jets whose fluid runs backwards where time is turned round",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "81296b31a3b4a96ba60507f2d95a96e12850d872",
+     "short": "81296b31",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/81296b31a3b4a96ba60507f2d95a96e12850d872",
+     "subject": "Jets: the fluid runs backwards where time is turned round, found by a solve",
+     "how": "transcript",
+     "via": "push"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5cbfa0e35ea4e00dff273c75dd284bffdde67763",
+     "short": "5cbfa0e3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5cbfa0e35ea4e00dff273c75dd284bffdde67763",
+     "subject": "Build Orbiflow 81296b3 with a fluid that runs backwards where time is turned round",
+     "how": "transcript",
+     "via": "command"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "89acd6a929ebd46414957f1801c5e132d29d3b03",
+     "short": "89acd6a9",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/89acd6a929ebd46414957f1801c5e132d29d3b03",
+     "subject": "Lessons: two runs each do not tell a check that goes by the clock",
+     "how": "transcript",
+     "via": "command"
+    }
+   ]
+  },
+  {
+   "seq": 1763,
+   "id": "p-745a4b97-1219-2321",
+   "ts": "2026-12-19T23:21:40-08:00",
+   "day": "2026-12-19",
+   "kind": "prompt",
+   "words": "It's fine to have a delay when solving it, so maybe if it's compute-intensive, give a progress bar to show it's computing. \\",
+   "shown": "full",
+   "summary": "A wait while it solves is fine; show a progress bar",
+   "direction": "features",
+   "intent": "steer",
+   "session": {
+    "key": "claude-code:745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "short": "745a4b97",
+    "url": "https://spacesheep.dev/sessions/claude-code/745a4b97-e49f-54e1-8802-39fcba6b979b",
+    "harness": "Claude Code",
+    "title": "Claude on the mini: time reversal in Time + Color, and Jets whose fluid runs backwards where time is turned round",
+    "tier": "core"
+   },
+   "commits": [
+    {
+     "repo": "orbiflow",
+     "sha": "81296b31a3b4a96ba60507f2d95a96e12850d872",
+     "short": "81296b31",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/81296b31a3b4a96ba60507f2d95a96e12850d872",
+     "subject": "Jets: the fluid runs backwards where time is turned round, found by a solve",
+     "how": "commit-body",
+     "via": "message"
+    },
+    {
+     "repo": "orbiflow",
+     "sha": "5cbfa0e35ea4e00dff273c75dd284bffdde67763",
+     "short": "5cbfa0e3",
+     "url": "https://github.com/yaroslavvb/orbiflow/commit/5cbfa0e35ea4e00dff273c75dd284bffdde67763",
+     "subject": "Build Orbiflow 81296b3 with a fluid that runs backwards where time is turned round",
+     "how": "commit-body",
+     "via": "message"
+    }
+   ]
+  },
+  {
+   "seq": 1764,
+   "id": "n-1219-232657",
+   "ts": "2026-12-19T23:26:57-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "Okay, feedback to OrbiFlow: I just opened the— I just opened the thing, and when I'm scrolling— originally when I'm scrolling there's a first— when I stop scrolling there's a first couple of seconds when the quality seems bad of the jet view...",
+   "shown": "full",
+   "summary": "After a scroll stops, the Jets look bad for the first couple of seconds",
+   "direction": "speed",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
+  },
+  {
+   "seq": 1765,
+   "id": "n-1219-233346",
+   "ts": "2026-12-19T23:33:46-08:00",
+   "day": "2026-12-19",
+   "kind": "voice",
+   "words": "I kind of like the log radial disk, and I'm, Yeah, the generator lines are showing outside of the disk, which is a bug.",
+   "shown": "full",
+   "summary": "He likes the log-radial disc, but generator lines show outside it: a bug",
+   "direction": "features",
+   "intent": "fix",
+   "session": null,
+   "commits": [],
+   "verdict": "not built",
+   "device": null,
+   "build": null
   }
  ]
 }
