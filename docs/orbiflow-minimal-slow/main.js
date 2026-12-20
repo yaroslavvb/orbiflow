@@ -2,41 +2,33 @@ import { star642 } from './geometry.js';
 import { sources } from './sources.js';
 import { gpu } from './gpu.js';
 import { fluid } from './fluid.js';
-import { camera } from './camera.js';
+import { camera, gestures } from './camera.js';
 import { display } from './display.js';
 
 const settings = { resolution: 160, dyeSize: 512, iterations: 14, dt: 1 / 60 };
 
 function start(canvas) {
   const scene = star642();
-  const emit = sources(scene);
   const device = gpu(canvas);
-  const simulation = fluid(device, scene, settings);
-  const view = camera(canvas, scene);
-  const draw = display(device, canvas, scene, simulation.dye);
+  const emit = sources(scene);
+  const { step, dye } = fluid(device, scene, settings);
+  const draw = display(device, scene, dye);
+  const eye = camera(canvas, scene);
 
-  let paused = false;
-  let frame = 0;
-  let last = performance.now();
-  let pending = 0;
+  // Fixed steps keep the half-cycle delay exact. The camera runs even on pause.
   const { dt } = settings;
+  let paused = false, frame = 0;
+  let last = performance.now(), pending = 0;
+  gestures(canvas, eye, () => { paused = !paused; });
 
-  window.addEventListener('keydown', event => {
-    if (event.code !== 'Space' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-    event.preventDefault();
-    paused = !paused;
-  });
-
-  // The flow owns a fixed clock. The camera is free to move while it is stopped.
   function tick(now) {
     if (!paused) pending += Math.min(0.05, (now - last) / 1000);
     last = now;
     while (pending >= dt) {
-      frame++;
-      simulation.step(emit(frame * dt, dt));
+      step(emit(++frame * dt, dt));
       pending -= dt;
     }
-    draw(view());
+    draw(eye.view());
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

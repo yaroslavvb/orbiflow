@@ -1,14 +1,15 @@
 // A jet pushes the flow and paints it. A well only paints. Both use the
 // same clock, measured in turns, so changing the period keeps them together.
-import { boost, multiply, rotation, transform } from './geometry.js';
+import { boost, multiply, originOf, rotation, toOrigin, transform } from './geometry.js';
 
 const azure = [[0.05, 0.47, 0.95], [0.20, 0.78, 1.00]];
 const vermilion = [[0.98, 0.30, 0.10], [1.00, 0.62, 0.16]];
 const black = [0, 0, 0], white = [1, 1, 1];
+// A delay is a fraction of the cycle, shared by both jets at that corner.
 const corners = [
-  { order: 6, heading: Math.PI / 2, side: 1 },
-  { order: 4, heading: -Math.PI / 2, side: -1 },
-  { order: 2, heading: -Math.PI / 3, side: 1 },
+  { order: 6, heading: Math.PI / 2, side: 1, delay: 0 },
+  { order: 4, heading: -Math.PI / 2, side: -1, delay: 0 },
+  { order: 2, heading: -Math.PI / 3, side: 1, delay: 0 },
 ];
 
 const baseRadius = 0.056 * Math.sqrt(Math.PI / 36); // triangle area per corner
@@ -34,8 +35,7 @@ function nozzle(vertex, { order, heading, side }) {
   return { frame, radius, sway: Math.min(0.55, 0.42 * wedge + 0.12) };
 }
 
-function jet(site, phase, dt, live) {
-  const { point, axes, radius, sway, index, ink } = site;
+function jet({ point, axes, radius, sway, index, ink }, phase, dt, live) {
   const pulse = fraction(phase + stagger * index);
   const flash = pulse < 0.07 ? smooth(pulse / 0.07) : Math.exp((0.07 - pulse) / 0.2);
   const dark = smooth((pulse - 0.46) / 0.04) * smooth((0.94 - pulse) / 0.04);
@@ -70,31 +70,33 @@ function well({ point, inks, index }, phase, live) {
   return { point, velocity: [0, 0], radius, dyeRadius: radius, hard: true, color, amount };
 }
 
-export function sources(scene) {
-  const jets = [], wells = [];
-  const views = [scene.matrix, multiply(scene.partner, scene.matrix)];
-  const palette = [azure, vermilion];
-  corners.forEach((corner, index) => {
-    const vertex = scene.vertices[index];
-    const { frame, radius, sway } = nozzle(vertex, corner);
-    views.forEach((view, copy) => {
+export function sources({ matrix, partner, vertices, period }) {
+  const halves = [
+    { view: matrix, ink: azure, delay: 0 },
+    { view: multiply(partner, matrix), ink: vermilion, delay: 0.5 },
+  ];
+  const jets = corners.flatMap((corner, index) => {
+    const { frame, radius, sway } = nozzle(vertices[index], corner);
+    return halves.map(({ view, ink, delay }) => {
       const pose = multiply(view, frame);
-      const point = transform(pose, [0, 0, 1]);
-      const [x, y, z] = point;
-      // Bring the nozzle back to the origin to read its local tangent axes.
-      const axes = multiply(boost([-x, -y, z]), pose);
-      const delay = copy / 2;
-      const ink = palette[copy];
-      jets.push({ point, axes, radius, sway, index, ink, delay });
-
-      if (index === 0) wells.push({ point: transform(view, vertex), inks: [ink], index, delay });
-      else if (copy === 0) wells.push({ point: transform(view, vertex), inks: palette, index, delay });
+      const point = originOf(pose);
+      const axes = multiply(toOrigin(point), pose);
+      return { point, axes, radius, sway, index, ink, delay: delay + corner.delay };
     });
   });
 
+  // The sixfold corner has two copies. The other two lie on the shared edge.
+  const palette = halves.map(half => half.ink);
+  const wells = [
+    ...halves.map(({ view, ink, delay }) =>
+      ({ point: transform(view, vertices[0]), inks: [ink], index: 0, delay })),
+    ...[1, 2].map(index =>
+      ({ point: transform(matrix, vertices[index]), inks: palette, index, delay: 0 })),
+  ];
+
   return function sample(time, dt) {
     const live = smooth(time / 0.8);
-    const phase = time / scene.period;
+    const phase = time / period;
     return [
       ...jets.map(site => jet(site, phase - site.delay, dt, live)),
       ...wells.map(site => well(site, phase - site.delay, live)),

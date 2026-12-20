@@ -4,6 +4,8 @@ import { dot, lift, project, reflection, star642, transform } from '../docs/orbi
 import { images } from '../docs/orbiflow-minimal-slow/domain.js';
 import { sources } from '../docs/orbiflow-minimal-slow/sources.js';
 import { fluid } from '../docs/orbiflow-minimal-slow/fluid.js';
+import { camera } from '../docs/orbiflow-minimal-slow/camera.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 const scene = star642();
 const emit = sources(scene);
@@ -27,6 +29,26 @@ test('the three vertices, mirrors and colour exchange survive a round trip', () 
   const [a, b, c] = scene.vertices.map(p => transform(scene.matrix, p));
   for (const p of [b, c]) close(transform(scene.partner, p), p);
   assert.ok(dot(a, transform(scene.partner, a)) < -2.99);
+});
+
+test('pinching keeps the anchor fixed and reset restores the camera at every screen size', () => {
+  for (const { viewport: { width, height } } of DEVICES) {
+    const eye = camera({ clientWidth: width, clientHeight: height }, scene);
+    const home = eye.view();
+    const x = width / 2 - 0.17 * home.radius, y = height / 2 - 0.24 * home.radius;
+    function underFinger() {
+      const { center, radius, matrix } = eye.view();
+      return transform(matrix, lift([(x - center[0]) / radius, (center[1] - y) / radius]));
+    }
+    const initial = underFinger();
+    for (const factor of [2, 2, 32, 2, 1 / 128, 0.1]) {
+      eye.move([x, y], [x, y], factor);
+      close(underFinger(), initial);
+    }
+    assert.equal(eye.view().radius, home.radius * 0.35);
+    eye.reset();
+    assert.deepEqual(eye.view(), home);
+  }
 });
 
 test('six jets and four wells keep their timing across the whole cycle', () => {

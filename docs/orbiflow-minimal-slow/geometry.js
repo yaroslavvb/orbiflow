@@ -1,5 +1,4 @@
-// Geometry lives on x² + y² − z² = −1. All matrices here act on column
-// vectors and are stored row by row. Only the GPU adapter transposes them.
+// Points live on x² + y² − z² = −1. A matrix is three rows acting on a column.
 export const dot = (a, b) => a[0]*b[0] + a[1]*b[1] - a[2]*b[2];
 export const project = ([x, y, z]) => [x / (1 + z), y / (1 + z)];
 
@@ -8,36 +7,32 @@ export function lift([x, y]) {
   return [k*x, k*y, k - 1];
 }
 
-export function transform(m, [x, y, z]) {
-  return [0, 3, 6].map(i => m[i]*x + m[i+1]*y + m[i+2]*z);
-}
+export const transpose = m => m[0].map((_, i) => m.map(row => row[i]));
+export const transform = (m, [x, y, z]) => m.map(([a, b, c]) => a*x + b*y + c*z);
+export const originOf = m => m.map(row => row[2]);
 
 export function multiply(a, b) {
-  const result = [];
-  for (let i = 0; i < 9; i += 3) {
-    for (let j = 0; j < 3; j++) {
-      result.push(a[i]*b[j] + a[i+1]*b[j+3] + a[i+2]*b[j+6]);
-    }
-  }
-  return result;
+  const columns = transpose(b);
+  return a.map(row => transform(columns, row));
 }
 
 export function rotation(angle) {
   const c = Math.cos(angle), s = Math.sin(angle);
-  return [c, -s, 0, s, c, 0, 0, 0, 1];
+  return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
 }
 
-// The translation taking the origin to p without a twist.
+// Translate the origin to a point without twisting, or return from it.
 export function boost([x, y, z]) {
   const k = 1 / (1 + z);
-  return [1+k*x*x, k*x*y, x, k*x*y, 1+k*y*y, y, x, y, z];
+  return [[1+k*x*x, k*x*y, x], [k*x*y, 1+k*y*y, y], [x, y, z]];
 }
+export const toOrigin = ([x, y, z]) => boost([-x, -y, z]);
 
 export function reflection([x, y, z]) {
   return [
-    1-2*x*x,  -2*x*y, 2*x*z,
-     -2*x*y, 1-2*y*y, 2*y*z,
-     -2*x*z,  -2*y*z, 1+2*z*z,
+    [1-2*x*x,  -2*x*y, 2*x*z],
+    [ -2*x*y, 1-2*y*y, 2*y*z],
+    [ -2*x*z,  -2*y*z, 1+2*z*z],
   ];
 }
 
@@ -55,7 +50,7 @@ export function star642() {
   const corners = [a, b, transform(mirror, a)];
   const sum = corners.reduce((u, v) => u.map((x, i) => x + v[i]));
   const length = Math.sqrt(-dot(sum, sum));
-  const matrix = boost([-sum[0]/length, -sum[1]/length, sum[2]/length]);
+  const matrix = toOrigin(sum.map(v => v / length));
   const local = p => transform(matrix, p);
   const walls = [left, right, transform(mirror, right)].map(local);
 

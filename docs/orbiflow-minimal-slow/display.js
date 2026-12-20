@@ -1,7 +1,7 @@
-import { domain } from './domain.js';
+import { domain, tile } from './domain.js';
 
 // Paint the disc by reflecting each pixel into the simulated tile.
-export function display(gpu, canvas, scene, dye) {
+export function display(gpu, scene, dye) {
   const blur = gpu.pass(`
     uniform sampler2D ink;
     uniform vec2 axis;
@@ -41,21 +41,14 @@ export function display(gpu, canvas, scene, dye) {
       float shine = pow(max(0.0, dot(normal, normalize(vec3(0.39, 0.56, 0.73)))), 18.0);
       color += 0.18 * ink.a * shine;
       result = vec4(mix(vec3(0.32, 0.38, 0.37), color, smoothstep(0.3, 1.5, edge)), 1);
-    }`);
+    }`, { ...tile(scene), dye, glow });
 
   return function draw(view) {
-    const width = canvas.clientWidth, height = canvas.clientHeight;
-    const w = Math.round(width * devicePixelRatio), h = Math.round(height * devicePixelRatio);
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
     // Near the rim a single pixel covers many dye samples. Average them
     // before sampling so tiny flowers fade into a band instead of flickering.
     gpu.filter(dye);
     blur(horizontal, { ink: dye, axis: [1 / dye.size, 0] });
     blur(glow, { ink: horizontal, axis: [0, 1 / dye.size] });
-    const { low, span, walls } = scene;
-    picture(null, { ...view, low, span, walls: walls.flat(), size: [width, height], dye, glow });
+    picture(null, view);
   };
 }

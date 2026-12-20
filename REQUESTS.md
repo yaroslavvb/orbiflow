@@ -24160,4 +24160,20 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 - 10. No telemetry or meter in the example. Inspected WebGL errors and screenshots locally.
 - 11. Four focused tests and Chromium checks at all five sizes. No full gate, physical phones or iPads, or native Safari.
 
+**His verdict, Sat 19 Dec.** “The intent was to give a minimal version that just reproduces the original thing with all the controls dropped, so this is the intent.” Then “Orbiflow minimal slow is actually quite nice and fast. Try to refactor it to make it more concise/beautiful”.
+
+**Second pass.** Use the first Minimal Slow (`fbfa040e`) as the visual reference. Keep the canvas and gestures. Separate the camera math from event handling, share the tile and matrix operations, collect the flow equations and put the delay of each jet pair on its own corner. [Follow a frame](docs/orbiflow-minimal-slow/README.md#follow-a-frame) shows the two calls that advance and display the pattern. The example now has 753 lines, including comments and spacing.
+
+- 0. Ran five focused tests. The new pinch test checks the anchor and reset at all nine standalone and embedded sizes.
+- 2. Exercised drag, wheel, Shift-turn and two-finger pinch with twist at the same five standalone Chromium profiles.
+- 3. The fluid stays paused across changes of camera. No motion blur added.
+- 4. Compared laptop and phone pixels, including first paint and the start of feedback. Inspected the five-size sheet.
+- 5. Reset restored the paused image exactly. No new saved state.
+- 6. Resuming changed the image after each interaction check.
+- 7. All 24 fixed-time captures matched the first Minimal Slow byte for byte, including pan, zoom and rotation on pause.
+- 8. Same grids, delay, simulation steps and draw path. No speed claim or benchmark.
+- 9. No visible controls. The guide now gives a one-number rhythm edit.
+- 10. No added telemetry. Checked WebGL errors locally.
+- 11. Tested Chromium on the mini. No full gate, physical phones or iPads, or native Safari.
+
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/)

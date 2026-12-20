@@ -22,6 +22,7 @@ export function images(packet, walls) {
 
 // The same fold is used for simulation boundaries and the final picture.
 // "back" carries tangent vectors from the home tile to the requested point.
+export const tile = ({ low, span, walls }) => ({ low, span, walls: walls.flat() });
 export const domain = `
 uniform vec3 walls[3];
 uniform vec2 low, span;
