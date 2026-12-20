@@ -71,7 +71,7 @@ if (process.argv[2] === '--probe') {
       performance.now = () => window.time;
       window.requestAnimationFrame = callback => { window.tick = callback; };
     });
-    await page.goto('http://127.0.0.1/index.html');
+    await page.goto('http://127.0.0.1/classic.html');
     const results = await page.evaluate(measure);
     console.table(results);
     for (const { moving, still, glError } of results) {

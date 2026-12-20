@@ -24753,3 +24753,30 @@ The quoted part is the page "A pattern for famous orbifolds: your choices", writ
 **Not tried.** His phone, his iPad, his laptop's own screen, Safari. Play, flicks, pinches and the deep zoom under the layer. A frame through the shutter. The Unfold and Zip it up with the layer on. A frame's time on any device of his. Bring's and Macbeath's shapes.
 
 **Waiting for his look** · [`632`, where the holes were](https://yaroslavvb.github.io/orbiflow/#k=632&print=quotient) · [`237`, its own triangles](https://yaroslavvb.github.io/orbiflow/#k=237&print=quotient) · [`oooo`, the Fan in the hues of its pairs of pants](https://yaroslavvb.github.io/orbiflow/#k=oooo&print=quotient) · [`23∞`, filled to its cusp](https://yaroslavvb.github.io/orbiflow/#k=23i&print=quotient) · [`2222`, two hues and the cut](https://yaroslavvb.github.io/orbiflow/#k=2222&print=quotient) · [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=quotient) · [`22f`](https://yaroslavvb.github.io/orbiflow/#k=22f&print=quotient) · [Bolza's surface, 96 triangles of `∗238`](https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=3.057141838962_0_1_o0/3.057141838962_0_2_o1/4.896904895356_0_0&print=quotient&marks=0) · [Klein's surface, 336 of `∗237`](https://yaroslavvb.github.io/orbiflow/#k=ooo&p=adC.beA.cfB.def&c=3.93594624883_0.375_1_o0/3.93594624883_0.375_2_o1/3.93594624883_0.375_3_o2/3.93594624883_0.375_0/3.93594624883_0.375_0/3.93594624883_0.375_0&print=quotient&marks=0), on the laptop, the iPad and the phone.
+
+## Sun 20 Dec 2026 · typed · A generic 2D Orbiflow Minimal Slow · Hub #455
+
+**His words.** “Just focus on the two-dimensional pattern view.” “For the layers, maybe just start with jets, clocks, pebbles and quotient. But I want to keep the smooth zooming and scrolling functionality.” “For the jets, the current trajectory centering and the generator functionality, and also the solver, which lets me do colors and times.” “One record of each frame, one count, one shutter etc.” “Make sure the orbifold description, the generic orbifold The generic orbifold surface parser has support for orbifold parameters.” “Skip the rosette and frieze views for now”.
+
+**Class and result.** [Minimal Slow](minimal/README.md) now has a single path from parameterized Conway notation through a tile and generator relations to four patterns and twelve charts. Separate surface, projection, pattern, gesture, shutter and measurement interfaces follow the [blueprint](docs/reports/refactoring-blueprint/index.html). Uses the original ribbon ink and solver relations. Preserved the [small teaching example](docs/orbiflow-minimal-slow/classic.html). Full Orbiflow retains all of its geometries.
+
+**Usage.** Of 3,551 distinct Orbiflow episodes in the 24 hours ending around 14:12 Pacific, 3,110 remained after excluding surface, fold and drawing modes. The seven leading projections accounted for 2,988 of those. Jets had 1,967 episodes, Quotient 504, Clocks 233 and Pebbles 78. This informed the selection before the narrower geometry request.
+
+**Checks against the principles.** Ran 30 focused Node tests, the classic shutter comparison and the new viewer probe on the mini.
+
+- 0. Swept the 126 entries in the new catalog and 909 paths across H, E and S.
+- 1. Checked all 17 wallpaper groups and excluded all seven frieze families plus rosette examples. Hyperbolic cusps remained usable.
+- 2. Shared gesture adapter for mouse, touch and wheel. Tested wheel and pinch math, with real fingers untried.
+- 3. One exposure for marks and patterns. Exercised pauses, mirror crossings, reversals and the zero shutter.
+- 4. Examined Chromium stills at the five device sizes and checked layout at those sizes and four host frames, with both browser color preferences. The viewer has one dark theme.
+- 5. Reloaded a modified cut and checked a partial edit with time shifts and a custom shutter.
+- 6. Tried controls and verified visible errors for an impossible mirror assignment and excluded signatures.
+- 7. Rejected changes leave the working view in place. No 3D, drawing, unfolding or cut editor.
+- 8. A stationary view takes one sample. Camera motion can reduce tap count. No speed benchmark.
+- 9. Reused the compact controls and icon layout. The smaller Quotient construction identifies decorative fans.
+- 10. Shared timing account under simulated 60 and 120 Hz. Browser timing estimates only. Exercised the collector encoder, saved-view links and automation guard in memory.
+- 11. Added repeatable unit and WebGL checks. Physical Pixels, iPads, the laptop display, native Safari and the full suite were not tried.
+
+**Limits.** Colors are cyclic. Time reversal acts on the jet forcing and does not rewind a turbulent state. The dye grid has finite detail. The viewer saves its own camera and parameters without replaying the original page's camera or gesture trace.
+
+**Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [3333 with a cut](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets)

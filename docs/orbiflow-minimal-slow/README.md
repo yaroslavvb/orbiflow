@@ -1,6 +1,6 @@
-# Orbiflow Minimal Slow
+# Orbiflow Minimal Slow · the original ∗642 example
 
-[Run on GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [Run on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Compare with Orbiflow Minimal](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal)
+[Run the teaching example](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/classic.html) · [Open the generic viewer](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Extend the generic viewer](../../minimal/README.md)
 
 Six jets and four dye wells paint the entire ∗642 disc. **The simulation covers one tile.** To draw the repeating pattern, the renderer works backwards from each screen pixel to a point in that tile.
 
@@ -18,13 +18,13 @@ From the repository root, serve the files over HTTP so the browser can import th
 python3 -m http.server 8000 --directory docs
 ```
 
-Open [the example](http://localhost:8000/orbiflow-minimal-slow/) in a browser with WebGL 2 and `EXT_color_buffer_float`. There are no packages to install or build steps to run.
+Open [the example](http://localhost:8000/orbiflow-minimal-slow/classic.html) in a browser with WebGL 2 and `EXT_color_buffer_float`. There are no packages to install or build steps to run.
 
 Drag or scroll on a trackpad to pan. Pinch or use the wheel to zoom. Twist or use Shift and the wheel to turn. **Space** pauses the fluid. **R** or a double-click resets the camera.
 
 ## Code map
 
-[index.html](index.html) provides the canvas and loads [main.js](main.js). Start with `tick()` at the bottom of that file, then follow the part you want to change.
+[classic.html](classic.html) provides the canvas and loads [main.js](main.js). Start with `tick()` at the bottom of that file, then follow the part you want to change.
 
 | Module | Start here | Responsibility |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Changing the surface requires more than editing the corner orders. The placement
 
 ## What became smaller
 
-The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example has 811 lines across the HTML and eight JavaScript modules, including comments and blank lines. It specialises in the starting ∗642 view.
+The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example uses eight JavaScript modules and specialises in the starting ∗642 view.
 
 - A fixed clock replaces refresh detection, input prediction and frame scheduling. A slow device can fall behind real time.
 - One velocity grid and one dye grid replace additional grids for deep zoom. You can zoom from 0.35× to 128×, with less detail at high magnification.

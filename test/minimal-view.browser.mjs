@@ -1,0 +1,89 @@
+// Run with node test/minimal-view.browser.mjs --probe after building Minimal Slow.
+import assert from 'node:assert/strict';
+import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
+import { DEVICES } from '../tools/lib/devices.mjs';
+
+async function probe() {
+  const { chromium } = await loadPlaywright();
+  const browser = await chromium.launch({ executablePath:resolveChromeBin(), headless:true,
+    args:['--enable-webgl','--ignore-gpu-blocklist','--use-angle=metal'] });
+  const errors = [];
+  try {
+    const { viewport } = DEVICES.find(d=>d.id==='pixel-10');
+    const page = await browser.newPage({ viewport });
+    page.on('pageerror',e=>errors.push(e.message));
+    page.setDefaultTimeout(10000);
+    const url = new URL('../docs/orbiflow-minimal-slow/index.html',import.meta.url);
+    await page.goto(url.href+'#k=*iii&chart=uhp&print=jets');
+    await page.waitForFunction(()=>window.minimal?.frame()?.id>30);
+    // Sample the drawing buffer while it is still valid, before compositing.
+    const pixels = () => page.evaluate(()=>new Promise(resolve=>{
+      requestAnimationFrame(()=>{
+        const gl = document.querySelector('canvas').getContext('webgl2');
+        const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+        const rgba = new Uint8Array(w*h*4);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+        let bright = 0;
+        for (let i=0;i<rgba.length;i+=4) if (rgba[i]+rgba[i+1]+rgba[i+2]>140) bright++;
+        resolve(gl.getError() ? -1 : bright/(w*h));
+      });
+    }));
+    assert.ok(await pixels()>.005,'cusped tile must emit dye');
+    const field = page.locator('#custom-in');
+    const before = await page.evaluate(()=>minimal.link());
+    for (const text of ['*22i', '5•']) {
+      await field.fill(text);
+      await field.press('Enter');
+      assert.match(await page.innerText('#notice'),/full Orbiflow/);
+      assert.equal(await page.evaluate(()=>minimal.link()),before);
+    }
+    await field.fill('*642');
+    await field.press('Enter');
+    await page.waitForFunction(()=>minimal.frame().view.sig==='*642');
+    await page.click('#anim-pause');
+    await page.click('#marks');
+    await page.click('#path-key');
+    await page.click('[data-dir="mirror.1"]');
+    await page.click('#go2');
+    await page.waitForFunction(()=>minimal.frame().exposure.samples>1);
+    const frame = await page.evaluate(()=>minimal.frame());
+    assert.ok(frame.view.paused && frame.view.playing);
+    assert.deepEqual(frame.layers.map(l=>l.id),['jets','marks']);
+    assert.ok(frame.layers.every(l=>l.given===60));
+    await page.click('#go2');
+    await page.mouse.move(viewport.width/2,viewport.height/2);
+    await page.mouse.wheel(0,-120);
+    await page.waitForFunction(()=>minimal.frame().view.zoom>1 && minimal.frame().exposure.samples===1);
+    await page.click('#views-key');
+    await page.click('[data-chart="band"]');
+    for (const print of ['clocks','pebbles','quotient','jets']) {
+      await page.click('#print-pick');
+      await page.click('[data-print="'+print+'"]');
+      await page.waitForFunction(id=>minimal.frame().view.print===id,print);
+    }
+    await page.click('#print-tc');
+    // A mirror can translate the clock by half a turn, never a third.
+    await page.selectOption('[aria-label="Time steps"]','3');
+    await page.locator('.offsets select').nth(1).selectOption('1');
+    await page.click('.solver .primary');
+    await page.waitForSelector('#notice');
+    assert.match(await page.innerText('#notice'),/No solution/);
+    await page.locator('.offsets select').nth(1).selectOption('0');
+    await page.selectOption('[aria-label="Time steps"]','2');
+    await page.locator('.offsets select').nth(5).selectOption('1');
+    await page.click('.solver .primary');
+    assert.match(await page.evaluate(()=>minimal.link()),/t2.0.0.1/);
+    await page.evaluate(()=>{
+      minimal.change({sig:'3333', p:'02a.a13',c:'2.8_0_0'});
+      minimal.change({c:'2.8_0.1_0'});
+    });
+    await page.reload();
+    await page.waitForFunction(()=>window.minimal?.frame()?.view.sig==='3333');
+    assert.match(await page.evaluate(()=>minimal.link()),/p=02a.a13&c=2.8_0.1_0/);
+    assert.equal(await page.innerText('output'),'');
+    assert.deepEqual(errors,[]);
+    console.log('Minimal viewer OK. Cusp dye, family filter, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
+  } finally { await browser.close(); }
+}
+
+if (process.argv.includes('--probe')) await probe();

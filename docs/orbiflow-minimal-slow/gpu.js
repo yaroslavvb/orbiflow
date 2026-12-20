@@ -16,6 +16,20 @@ export function gpu(canvas) {
   }
 
   const texture2D = gl.TEXTURE_2D;
+  const cleanup = [];
+  function dispose() {
+    for (const release of cleanup.splice(0)) release();
+  }
+  function texture(canvas) {
+    const texture = gl.createTexture();
+    cleanup.push(() => gl.deleteTexture(texture));
+    gl.bindTexture(texture2D, texture);
+    gl.texImage2D(texture2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.texParameteri(texture2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(texture2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(texture2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { texture };
+  }
   function field(size, { mipmaps = false } = {}) {
     const texture = gl.createTexture();
     gl.bindTexture(texture2D, texture);
@@ -25,6 +39,7 @@ export function gpu(canvas) {
     gl.texParameteri(texture2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(texture2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const buffer = gl.createFramebuffer();
+    cleanup.push(() => { gl.deleteTexture(texture); gl.deleteFramebuffer(buffer); });
     gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture2D, texture, 0);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
@@ -42,14 +57,18 @@ export function gpu(canvas) {
   }
 
   const triangle = shader(gl.VERTEX_SHADER, vertex);
+  cleanup.push(() => gl.deleteShader(triangle));
+  const columns = ([a,b,c,d,e,f,g,h,i]) => [a,d,g,b,e,h,c,f,i];
   const setters = {
     [gl.INT]: gl.uniform1i, [gl.FLOAT]: gl.uniform1f,
     [gl.FLOAT_VEC2]: gl.uniform2fv, [gl.FLOAT_VEC3]: gl.uniform3fv, [gl.FLOAT_VEC4]: gl.uniform4fv,
-    [gl.FLOAT_MAT3]: (loc, matrix) => gl.uniformMatrix3fv(loc, false, transpose(matrix).flat()),
+    [gl.FLOAT_MAT3]: (loc, m) => gl.uniformMatrix3fv(loc, false,
+      m[0]?.length === 9 ? m.flatMap(columns) : m.length === 9 ? columns(m) : transpose(m).flat()),
   };
 
   function pass(source, defaults = {}) {
     const program = gl.createProgram();
+    cleanup.push(() => gl.deleteProgram(program));
     const fragment = shader(gl.FRAGMENT_SHADER, `#version 300 es
       precision highp float;
       precision highp sampler2D;
@@ -71,9 +90,9 @@ export function gpu(canvas) {
       return { key: name.replace('[0]', ''), type, location };
     });
 
-    return (target, inputs) => {
+    return (target, inputs = {}) => {
       if (!target) {
-        const [width, height] = inputs.size.map(n => Math.round(n * devicePixelRatio));
+        const [width, height] = inputs.size.map(n => Math.round(n * (inputs.dpr ?? devicePixelRatio)));
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
       }
@@ -98,5 +117,5 @@ export function gpu(canvas) {
     gl.bindTexture(texture2D, field.texture);
     gl.generateMipmap(texture2D);
   }
-  return { field, pass, filter };
+  return { field, pass, filter, texture, dispose, gl };
 }

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbiflow Minimal Slow</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; background: #131317; overscroll-behavior: none; }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  output { position: fixed; inset: 1rem 1rem auto; color: white; font: 1rem system-ui; white-space: pre-wrap; }
+  output:empty { display: none; }
+</style>
+<canvas aria-label="Orbiflow ∗642 jets. Drag to pan, pinch or wheel to zoom, Shift and wheel to turn, Space to pause, R to reset the view."></canvas>
+<output></output>
+<script type="module" src="./main.js"></script>
+</html>

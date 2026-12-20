@@ -1,0 +1,104 @@
+#dock, #anim-pause, #exit-full {
+  --ink: #ececf0; --muted: #b4b4bd; --line: #2f2f37; --card: #1e1e24;
+  --ground: #131317; --accent: #3cb8ab; --wash: #3cb8ab2e;
+  --key: 42px; --right: max(8px, env(safe-area-inset-right));
+  position: fixed; z-index: 2; right: var(--right);
+  font: 14px/1.35 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  color: var(--ink); color-scheme: dark; user-select: none;
+}
+#dock *, #anim-pause, #exit-full { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+#dock[hidden], #dock [hidden], #anim-pause[hidden], #exit-full[hidden] { display: none; }
+#dock {
+  --top: max(8px, env(safe-area-inset-top));
+  top: var(--top); width: clamp(300px, min(27vw, 50vw - 32vh), 360px);
+  max-width: calc(100vw - var(--right) - max(8px, env(safe-area-inset-left)));
+  max-height: calc(100dvh - var(--top) - max(12px, env(safe-area-inset-bottom)) - var(--key) - 8px);
+  display: flex; flex-direction: column; gap: 6px;
+}
+#dock > *, #anim-pause, #exit-full {
+  background: var(--ground); border: 1px solid var(--line); border-radius: 14px;
+  padding: 8px; box-shadow: 0 8px 28px #0003;
+}
+#dock header { flex: none; padding-top: 5px; }
+#fps-meter { height: 16px; color: var(--muted); font: 11px/16px ui-monospace, Menlo, monospace; }
+#fps-meter:not(:empty)::before {
+  content: ''; display: inline-block; margin: 0 7px 1px 3px; width: 6px; height: 6px;
+  background: #5dd494; border-radius: 50%;
+}
+#fps-meter[data-state=idle]::before { background: var(--muted); }
+#fps-meter[data-state=slow]::before { background: #ffb086; }
+#dock h1 { margin: 0 0 5px; font-size: clamp(22px, 3.2vw, 28px); line-height: 1.15; font-weight: 680; letter-spacing: -.015em; }
+#dock h1 span { margin-left: 9px; color: var(--muted); font-size: 14px; letter-spacing: 0; font-weight: 500; }
+#dock :is(.bar, .tools, h2, .range, label, .actions, .counts, .signature) { display: flex; align-items: center; gap: 6px; }
+#dock button, #anim-pause, #exit-full {
+  display: grid; place-items: center; padding: 0; border-radius: 9px; cursor: pointer;
+  touch-action: manipulation; -webkit-touch-callout: none;
+}
+#dock :is(button, input, select) { font: inherit; min-width: 0; color: inherit; accent-color: var(--accent); }
+#dock button { border: 0; background: transparent; color: var(--muted); width: var(--key); height: var(--key); }
+#dock .bar > button, #anim-pause, #exit-full { color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+#anim-pause, #exit-full { bottom: max(12px, env(safe-area-inset-bottom)); width: var(--key); height: var(--key); }
+#dock .signature {
+  flex: 1; min-width: 0; gap: 0; padding: 0 2px 0 11px; height: var(--key);
+  border-radius: 8px; background: var(--wash); box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+#custom-in { flex: 1; border: none; background: none; padding: 0; height: 100%; }
+#dock #custom-in { font-size: 16px; }
+#dock #famous-key { width: 37px; height: calc(var(--key) - 5px); border-radius: 6px; }
+#sig-cost { color: var(--muted); font-size: 12px; }
+#dock .signature:focus-within #sig-cost { display: none; }
+#dock .tools { margin-top: 6px; gap: 4px; }
+#dock .tools button { height: calc(var(--key) - 4px); }
+#dock #path-key { margin-right: auto; }
+#dock :is(button, select, input):focus-visible, :is(#anim-pause, #exit-full):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#dock #custom-in:focus-visible { outline: 0; }
+#dock .signature:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+#dock button:disabled { cursor: default; opacity: .48; }
+@media (hover:hover) {
+  #dock button:enabled:hover, #anim-pause:hover, #exit-full:hover { color: var(--ink); background: var(--card); }
+}
+#dock button:is([aria-pressed=true], [aria-expanded=true]) {
+  background: var(--wash); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+#dock #notice { color: #ffb086; font-size: 13px; overflow: auto; overflow-wrap: anywhere; max-height: 6em; flex: none; }
+#sheet { overflow: auto; overscroll-behavior: contain; }
+#sheet h2 { margin: 0 0 4px; padding: 0 0 4px 8px; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 600; justify-content: space-between; }
+#sheet #close-sheet { width: 36px; height: 34px; }
+#sheet .choices { display: grid; gap: 3px; }
+#sheet .choices button { width: 100%; padding: 0 10px; display: flex; align-items: center; gap: 10px; color: var(--ink); }
+#sheet .choices button[aria-pressed=true]::after { content: '✓'; color: var(--accent); margin-left: auto; }
+#sheet .catalog { grid-template-columns: repeat(auto-fit, minmax(65px, 1fr)); }
+#sheet .catalog button { display: block; padding: 0 1px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+#sheet .catalog button::after { display: none; }
+#sheet .range { padding: 7px; gap: 12px; min-height: var(--key); }
+#sheet .range input { margin: 0; flex: 1; }
+#sheet .range span { text-align: right; width: 4em; color: var(--accent); }
+#sheet dl { margin: 10px 8px; display: grid; grid-template-columns: auto 1fr; gap: 10px; font-size: 13px; }
+#sheet dd { text-align: right; margin: 0; color: var(--muted); }
+#sheet :is(.counts, .actions) { justify-content: space-between; padding-top: 6px; }
+#sheet select { height: 38px; background: var(--card); border: 1px solid var(--line); padding: 0 4px; border-radius: 7px; }
+#sheet select:invalid { border-color: #ffb086; }
+#sheet .offsets { display: grid; grid-template-columns: auto repeat(2, 1fr) auto; gap: 5px; align-items: center; margin: 12px 0 8px; text-align: center; }
+#sheet .offsets span { color: var(--muted); font-size: 12px; }
+#sheet .offsets :is(label, button) { width: 100%; height: 38px; justify-content: center; cursor: pointer; }
+#sheet .offsets button { color: var(--accent); background: var(--wash); }
+#sheet .offsets input { width: 18px; height: 18px; cursor: pointer; }
+#sheet .actions button { width: auto; padding: 0 14px; background: var(--card); }
+#sheet .actions .primary { background: var(--accent); color: #06201d; font-weight: 650; }
+@media (pointer:coarse) {
+  #dock, #anim-pause, #exit-full { --key: 46px; }
+  #sheet select { font-size: 16px; }
+}
+@media (max-width: 640px) {
+  #dock { width: 100%; }
+  #dock .tools { justify-content: space-between; }
+  #dock #path-key { margin-right: 0; }
+}
+@media (max-width: 355px) {
+  #dock { --key: 40px; }
+  #sig-cost { display: none; }
+}
+@media (max-height: 460px) {
+  #dock h1 { display: none; }
+  #dock { --key: 40px; }
+}

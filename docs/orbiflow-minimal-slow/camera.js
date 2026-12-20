@@ -99,7 +99,7 @@ export function camera(canvas, scene, shutter = 0) {
 }
 
 // Drag, pinch and twist all describe the same motion between two anchors.
-export function gestures(canvas, { view, move, reset }, pause) {
+export function gestures(canvas, { view, move, wheelZoom, reset }, pause) {
   const fingers = new Map();
   let previous;
   function on(events, listener) {
@@ -157,7 +157,9 @@ export function gestures(canvas, { view, move, reset }, pause) {
     if (event.shiftKey) apply(event, at, at, 1, -(dy || dx) * unit * Math.PI / 520);
     else if (notch || event.ctrlKey || event.altKey || event.metaKey) {
       const speed = event.ctrlKey ? 0.01 : 0.0014;
-      apply(event, at, at, Math.exp(-dy * unit * speed));
+      const amount = -dy * unit * speed;
+      if (wheelZoom && notch && !event.ctrlKey) wheelZoom(at, amount);
+      else apply(event, at, at, Math.exp(amount));
     } else apply(event, at, [at[0] - dx, at[1] - dy]);
   });
 
@@ -168,7 +170,8 @@ export function gestures(canvas, { view, move, reset }, pause) {
   }
   on('dblclick', home);
   window.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey ||
+        event.target.closest?.('button,input,select,textarea,[contenteditable]')) return;
     if (event.code === 'KeyR') home();
     if (event.code === 'Space' && !event.repeat && !event.altKey) {
       event.preventDefault();
