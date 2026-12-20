@@ -43,7 +43,25 @@ export const HOLD_RATE = 1.2;
  * 6.9 at 4), where on the flat surfaces 2.4 and 4 found nothing more than 1.2 and made `∗632` come round less well.
  */
 export const HOLD_RATE_H = 3;
+// Three input slots per shader pass, not a limit on the assignment. A cyclic
+// window of three consecutive generators gives each the same number of visits.
+// The full list determines the history horizon and the cached table indices.
 const MAX_GENS = 3, MAX_SLOTS = 36;
+function holdWindow() {
+  let next = 0, start = 0, size = 0, problem = '';
+  return {
+    reset() { next = start = size = 0; problem = ''; },
+    begin(n) {
+      size = n;
+      start = n > MAX_GENS ? next % n : 0;
+      next = n > MAX_GENS ? (start + MAX_GENS) % n : 0;
+      problem = '';
+      return start;
+    },
+    fail(reason) { problem = reason; return false; },
+    stats: () => ({ firstGenerator: start, generators: size, problem }),
+  };
+}
 const HOLD_UNIS = [
   ['uPastA0', 'uPastB0', 'uMixW0', 'uGM0', 'uGT0', 'uGA0'],
   ['uPastA1', 'uPastB1', 'uMixW1', 'uGM1', 'uGT1', 'uGA1'],
@@ -352,7 +370,9 @@ export function createHoldGL(deps) {
     if (bakedNow) bakes++;
     return true;
   }
-  function reset() { head = 0; count = 0; lastShot = -1e9; }
+  const batch = holdWindow();
+  function clearHistory() { head = 0; count = 0; lastShot = -1e9; }
+  function reset() { batch.reset(); clearHistory(); }
 
   /** The ring, for the fluid's grid as it is now. A place in it is made when its first picture is kept, not all in one frame. */
   function ensureRing(ctx, slots) {
@@ -363,7 +383,7 @@ export function createHoldGL(deps) {
     ring = Array.from({ length: slots }, (_, i) => bank[i] || null);
     ringRes = res; ringFmt = key;
     times = new Float64Array(slots);              // (as many times as pictures: the ring goes round both alike)
-    reset();
+    clearHistory();
     return true;
   }
   function placeInRing(ctx, i) {
@@ -379,20 +399,25 @@ export function createHoldGL(deps) {
     const key = hold.key || '', isH = hold.kind === 'H';
     if (key !== lastKey) { reset(); lastKey = key; }
     lastKind = isH ? 'H' : 'E';
-    if (!(rateNow() > 0)) return false;
+    const start = batch.begin(hold.list.length);
+    // A strength of zero stops the pull. Keep an existing history current
+    // so restoring the strength never interpolates across a gap.
+    const off = !(rateNow() > 0);
+    if (off && !count) return batch.fail('Loop feedback is off.');
     // (each is asked for, so that the card makes them side by side)
     const p = program('flat'), pH = isH ? program('plane') : null, pT = isH ? program('table') : null;
-    if (!p || (isH && (!domain || !pH || !pT))) return false;
+    if (!p || (isH && (!domain || !pH || !pT))) return batch.fail('Loop feedback is unavailable.');
     const list = hold.list, nGens = Math.min(MAX_GENS, list.length);
     let far = 0;
-    for (let i = 0; i < nGens; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);
+    for (let i = 0; i < list.length; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);
     // (a picture of the flow about two dozen times in the longest part: the flow changes little in a tenth of a second)
     const every = far > 0 ? Math.max(1 / 24, far / (MAX_SLOTS - 4)) : 1e9;
     const slots = far > 0 ? Math.min(MAX_SLOTS, Math.ceil(far / every) + 3) : 2;
-    if (!ensureRing(ctx, slots)) return false;
+    if (!ensureRing(ctx, slots)) return batch.fail('No loop found. Velocity history is unavailable.');
     const u = p.u, velFbo = ctx.velFbo, SIM = ctx.SIM_RES;
     // 1. the flow as it is now, kept (before the hand has touched it this step)
-    if (far > 0 && clock - lastShot >= every - 1e-6 && placeInRing(ctx, head)) {
+    if (far > 0 && clock - lastShot >= every - 1e-6) {
+      if (!placeInRing(ctx, head)) return batch.fail('No loop found. Velocity history is unavailable.');
       gl.useProgram(p.prog);
       if (flatSamplersDirty) {
         for (let i = 0; i < MAX_GENS; i++) {
@@ -408,10 +433,11 @@ export function createHoldGL(deps) {
       times[head] = clock; head = (head + 1) % ring.length; count = Math.min(ring.length, count + 1);
       lastShot = clock; shots++;
     }
+    if (off) return batch.fail('Loop feedback is off.');
     // 2. the pull: first which kept pictures each generator reads, and whether any has its past yet
     let any = false;
     for (let i = 0; i < MAX_GENS; i++) {
-      const g = i < nGens ? list[i] : null, slot = plan[i];
+      const g = i < nGens ? list[(start + i) % list.length] : null, slot = plan[i];
       let w = 0, mixAB = 0, a = -1, b = -1;
       if (g) {
         const delay = (g.parts || 0) * hold.part;
@@ -428,7 +454,7 @@ export function createHoldGL(deps) {
     if (!any) return false;
     // (the hyperbolic plane: the generators' tables, baked now that there is something to pull with, so that a
     // slider, under which the flow's past starts again with every shape, bakes none for a generator that costs time)
-    if (isH && !ensureLuts(ctx, list, nGens, domain)) return false;
+    if (isH && !ensureLuts(ctx, list, list.length, domain)) return batch.fail('No loop found. The symmetry map is unavailable.');
     // (the units: the flat pull has the flow at 0 and the pasts from 1; the hyperbolic one the flow at 0, the piece's
     // own fold at 1, the generators' tables at 2 to 4 and the pasts from 5)
     const pu = isH ? pH : p, first = isH ? 5 : 1;
@@ -437,7 +463,7 @@ export function createHoldGL(deps) {
       gl.uniform1i(pu.u.uFoldSim, ctx.foldSimFbo.attach(1));
       // The unused samplers have zero weight. Point them at the first live table on every pull,
       // including the first one after changing to a shorter list.
-      for (let i = 0; i < MAX_GENS; i++) gl.uniform1i(pu.u[LUT_UNIS[i]], i < nGens ? luts[i].attach(2 + i) : 2);
+      for (let i = 0; i < MAX_GENS; i++) gl.uniform1i(pu.u[LUT_UNIS[i]], i < nGens ? luts[(start + i) % list.length].attach(2 + i) : 2);
     } else {
       gl.uniform1i(u.uRes, SIM);
       gl.uniform1i(u.uCopy, 0);
@@ -475,8 +501,8 @@ export function createHoldGL(deps) {
     setRate: (k) => { rate = k === null || k === undefined ? null : Math.max(0, Math.min(4, Number(k) || 0)); return rateNow(); },
     getRate: () => rateNow(),
     dispose: () => { drop(); dropLuts(); progs = {}; failed.clear(); },
-    lost: () => { ringPool.clear(); lutPool.clear(); bank = []; ring = []; ringRes = 0; ringFmt = ''; luts = []; lutRes = 0; lutFmt = ''; lutDomKey = ''; lutSlotKeys.length = 0; flatSamplersDirty = false; progs = {}; failed.clear(); head = 0; count = 0; lastShot = -1e9; },
-    stats: () => ({ rate: rateNow(), clock, kept: count, slots: ring.length, res: ringRes, pulls, shots, weights: lastWeights.slice(), ready: !!progs.flat, kind: lastKind, tables: lastKind === 'H' ? bakes : 0 }),
+    lost: () => { batch.reset(); ringPool.clear(); lutPool.clear(); bank = []; ring = []; ringRes = 0; ringFmt = ''; luts = []; lutRes = 0; lutFmt = ''; lutDomKey = ''; lutSlotKeys.length = 0; flatSamplersDirty = false; progs = {}; failed.clear(); head = 0; count = 0; lastShot = -1e9; },
+    stats: () => ({ ...batch.stats(), rate: rateNow(), clock, kept: count, slots: ring.length, res: ringRes, pulls, shots, weights: lastWeights.slice(), ready: !!progs.flat, kind: lastKind, tables: lastKind === 'H' ? bakes : 0 }),
   };
 }
 
@@ -509,7 +535,9 @@ export function createSphereHoldGL(deps) {
     ringPool.clear(); bank = [];
     ring = []; ringKey = ''; head = 0; count = 0; lastShot = -1e9;
   }
-  function reset() { head = 0; count = 0; lastShot = -1e9; }
+  const batch = holdWindow();
+  function clearHistory() { head = 0; count = 0; lastShot = -1e9; }
+  function reset() { batch.reset(); clearHistory(); }
   // (a kept picture is a cube of six faces: at most 96 a side, so that the ring stays under 16 MB on a fine sphere)
   const ringResOf = (simRes) => Math.min(simRes, 96);
   function ensureRing(simRes, fmt, slots) {
@@ -518,7 +546,7 @@ export function createSphereHoldGL(deps) {
     bank = bankOf(ringPool, key);
     ring = Array.from({ length: slots }, (_, i) => bank[i] || null);
     ringKey = key; times = new Float64Array(slots);
-    reset();
+    clearHistory();
     return true;
   }
   function placeInRing(simRes, fmt, i) {
@@ -530,17 +558,20 @@ export function createSphereHoldGL(deps) {
     if (!on) { if (count) reset(); lastKey = ''; return false; }
     const key = hold.key || '';
     if (key !== lastKey) { reset(); lastKey = key; }
-    if (!(rateNow() > 0)) return false;
+    const start = batch.begin(hold.list.length);
+    const off = !(rateNow() > 0);
+    if (off && !count) return batch.fail('Loop feedback is off.');
     const p = program(mrtW);
-    if (!p) return false;
+    if (!p) return batch.fail('Loop feedback is unavailable.');
     const list = hold.list, nGens = Math.min(MAX_GENS, list.length), u = p.u;
     let far = 0;
-    for (let i = 0; i < nGens; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);
+    for (let i = 0; i < list.length; i++) far = Math.max(far, (list[i].parts || 0) * hold.part);
     const every = far > 0 ? Math.max(1 / 24, far / (MAX_SLOTS - 4)) : 1e9;
     const slots = far > 0 ? Math.min(MAX_SLOTS, Math.ceil(far / every) + 3) : 2;
-    if (!ensureRing(simRes, fmt, slots)) return false;
+    if (!ensureRing(simRes, fmt, slots)) return batch.fail('No loop found. Velocity history is unavailable.');
     // (the new place is made before anything is bound: making it takes the texture unit that is in use)
-    const keep = far > 0 && clock - lastShot >= every - 1e-6 && !!placeInRing(simRes, fmt, head);
+    const keep = far > 0 && clock - lastShot >= every - 1e-6;
+    if (keep && !placeInRing(simRes, fmt, head)) return batch.fail('No loop found. Velocity history is unavailable.');
     gl.useProgram(p.prog);
     // (every sampler names a unit that holds a cube: the flow's own, until a kept picture is put there)
     gl.uniform1i(u.uVelocity, velCube.read.attach(0));
@@ -553,12 +584,13 @@ export function createSphereHoldGL(deps) {
       times[head] = clock; head = (head + 1) % ring.length; count = Math.min(ring.length, count + 1);
       lastShot = clock; shots++;
     }
+    if (off) return batch.fail('Loop feedback is off.');
     // 2. the pull
     let any = false;
     gl.uniform1i(u.uRes, simRes);
     gl.uniform1i(u.uCopy, 0);
     for (let i = 0; i < MAX_GENS; i++) {
-      const g = i < nGens ? list[i] : null;
+      const g = i < nGens ? list[(start + i) % list.length] : null;
       let w = 0, mixAB = 0, ua = 0, ub = 0;
       if (g) {
         const delay = (g.parts || 0) * hold.part;
@@ -596,7 +628,7 @@ export function createSphereHoldGL(deps) {
     setRate: (k) => { rate = k === null || k === undefined ? null : Math.max(0, Math.min(4, Number(k) || 0)); return rateNow(); },
     getRate: () => rateNow(),
     dispose: () => { drop(); for (const p of progs.values()) if (p && p.prog) gl.deleteProgram(p.prog); progs.clear(); },
-    lost: () => { ringPool.clear(); bank = []; ring = []; ringKey = ''; progs.clear(); head = 0; count = 0; lastShot = -1e9; },
-    stats: () => ({ rate: rateNow(), clock, kept: count, slots: ring.length, res: ring[0] ? ring[0].res : 0, pulls, shots, weights: lastWeights.slice(), ready: progs.size > 0, kind: on ? 'S' : '', tables: 0 }),
+    lost: () => { batch.reset(); ringPool.clear(); bank = []; ring = []; ringKey = ''; progs.clear(); head = 0; count = 0; lastShot = -1e9; },
+    stats: () => ({ ...batch.stats(), rate: rateNow(), clock, kept: count, slots: ring.length, res: ring[0] ? ring[0].res : 0, pulls, shots, weights: lastWeights.slice(), ready: progs.size > 0, kind: on ? 'S' : '', tables: 0 }),
   };
 }

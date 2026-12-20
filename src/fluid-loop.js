@@ -16,6 +16,7 @@ import { MULTISCALE_DEFAULT } from './fluid-quality.js';
 import { defaultJetStyle, jetOverrides, jetDyeFade } from './jet-style.js';
 import { buildJets, carryJets, easeJets, jetPackets, jetRadius, setJetLook, tcRecolour, TUNE as JET_TUNE, JET_ENGINE } from './jets.js';
 import { jetWellPresets } from './jet-wells.js';
+import { tcInfo, tcUid } from './tc-store.js';
 import { sigToken } from './model.js';
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { JETS_VISCOSITY } from './viscosity.js';
@@ -229,6 +230,35 @@ export function createFluidLoop(deps) {
   let fluidNeedsRender = true;
   let jetSet = null;
   let wellPlan = null, requestedWells = null;
+  let scheduleProblem = '', feedbackProblem = '', statusUid = -1, nextFeedbackCheck = 0;
+  // Keep an unsuccessful plan's reason with the committed picture. A different
+  // print can ask the shared planner for the same surface at a higher limit.
+  function scheduleStatus(m, set) {
+    if (!set || set.waves || !tcAddressText(m)) return '';
+    const tc = fluidDomain?.tc;
+    if (!tc) return 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.');
+    if (tc.holdProblem) return tc.holdProblem;
+    if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
+      return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
+    const perSource = new Map();
+    for (const j of set.jets) perSource.set(j.src, (perSource.get(j.src) || 0) + 1);
+    if ([...perSource.values()].some(n => n !== tc.N))
+      return 'No complete loop found. Some jet copies could not be placed.';
+    return '';
+  }
+  function loopProblem() {
+    if (statusUid !== tcUid() || !jetSet || deps.getPrintKind() !== 'jets') return '';
+    return scheduleProblem || feedbackProblem || wellPlan?.problem(jetSet.wells) || '';
+  }
+  function checkFeedback() {
+    if (!fluidDomain?.tc?.hold || !jetSet || jetSet.waves || jetClock < nextFeedbackCheck) return;
+    nextFeedbackCheck = jetClock + 0.5;
+    const message = fluidGL.holdStats?.()?.problem || '';
+    if (message !== feedbackProblem) {
+      feedbackProblem = message;
+      deps.onLoopStatus?.();
+    }
+  }
   let jetClock = 0;
   let needsSeed = false, seedRemaining = 0, brushPending = false;
   const paintShines = new Map();
@@ -274,6 +304,10 @@ export function createFluidLoop(deps) {
     wellPlan = set && !set.waves ? jetWellPresets(set, fluidDomain, sigToken(m)) : null;
     if (wellPlan && requestedWells !== null) set = { ...set, wells: applyWellCount(requestedWells) };
     jetSet = set && carrySet(jetSet, set);
+    statusUid = tcUid();
+    scheduleProblem = scheduleStatus(m, jetSet);
+    feedbackProblem = '';
+    nextFeedbackCheck = 0;
     deps.onJetWells?.();
   }
 
@@ -1260,6 +1294,7 @@ export function createFluidLoop(deps) {
         feedJets(seedDt);
         fluidGL.setHoldClock(jetClock);
         if (!fluidGL.step(seedDt, seedStepOpts)) renderedClock = null;
+        checkFeedback();
         seedRemaining--;
         ran++;
         if (!syncSeed && (ran >= SEED_MAX_STEPS_PER_FRAME || (readRealNow() - t0) >= SEED_BUDGET_MS)) break;
@@ -1271,6 +1306,7 @@ export function createFluidLoop(deps) {
     else if (isClocksOverlay() && fluidDomain && fluidDomain.tc) feedBrushEchoes(0);
     fluidGL.setHoldClock(jetClock);                  // ("Time + Color": the period is counted on the jets' clock)
     if (!fluidGL.step(dt, stepOpts)) renderedClock = null;
+    checkFeedback();
     needsSeed = brushPending = false;
   }
 
@@ -2007,7 +2043,7 @@ export function createFluidLoop(deps) {
     getJetsLook: () => jetsLook, setJetsLook, getViscosity, setViscosity, getMultiscale, setMultiscale,
     getJetStyle, setJetStyle,
     onThemeChange: () => { if (styledJets() && fluidDomain) applyEngineTuning('theme'); },
-    getJetWells, setJetWells, wellOverride: () => requestedWells,
+    getJetWells, setJetWells, loopProblem, wellOverride: () => requestedWells,
     getWaveInks, setWaveInks, wasShut: () => lastRenderedShut,
     getOverlayDirty: () => fluidOverlayDirty, setOverlayDirty: (v) => { fluidOverlayDirty = !!v; },
     getNeedsRender: () => fluidNeedsRender, setNeedsRender: (v) => { fluidNeedsRender = !!v; },

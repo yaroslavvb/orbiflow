@@ -45,7 +45,10 @@ export function makeTcProbes(domain, box) {
         !domain.walls.every(w => finite(w?.w, 3) && finite(w?.gInv, 9))) return null;
   } else if (domain.kind !== 'E' || domain.frieze || domain.rosette || hold.kind) return null;
 
-  const list = hold.list.slice(0, 3), slots = [];
+  // Each row holds x and three transformed points. Interleave rows for
+  // larger plans so every generator is checked in the same 512-byte read.
+  const list = hold.list, slots = [], groups = Math.ceil(list.length / 3);
+  if (groups > ROWS) return null;
   for (const g of list) {
     if (!g || (isH ? !finite(g.G, 9) : !finite(g.M, 4) || !finite(g.t, 2))) return null;
     const lag = g.parts * hold.part;
@@ -69,14 +72,15 @@ export function makeTcProbes(domain, box) {
       point = fromDisc(x, y);
       if (!interior(domain.walls, point)) continue;
     }
-    const row = [u, v];
-    for (const g of list) {
+    const row = [u, v], first = 3 * (count % groups), end = Math.min(list.length, first + 3);
+    for (let j = first; j < end; j++) {
+      const g = list[j];
       const src = isH ? sourceH(domain, box, g.G, point) : sourceE(g, u, v);
       if (!src || !inGrid(src[0]) || !inGrid(src[1])) break;
       row.push(src[0], src[1]);
     }
-    if (row.length !== 2 + 2 * slots.length) continue;
+    if (row.length !== 2 + 2 * (end - first)) continue;
     uv.set(row, count++ * STRIDE);
   }
-  return count ? { uv, count, slots, period: tc.period } : null;
+  return count >= groups ? { uv, count, slots, period: tc.period } : null;
 }

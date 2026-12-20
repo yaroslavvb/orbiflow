@@ -93,3 +93,19 @@ test('unsupported domains and off-grid samples leave the measurement unavailable
   assert.equal(makeTcProbes(d, { ...box, cx: NaN }), null);
   assert.equal(makeTcProbes(d, { ...box, cx: 0, hy: 0 }), null);
 });
+
+test('the fourth mirror carries the only delay and has sampled rows of its own', () => {
+  const d = domainFor('*2222', 'c2.1.1.1.0_t2.0.0.0.1');
+  const { uv, count, slots } = makeTcProbes(d);
+  assert.equal(uv.length, 256);
+  assert.equal(count, 32);
+  assert.deepEqual(slots.map(s => s.lag), [0, 0, 0, 3]);
+  for (let i = 0; i < count; i++) {
+    const r = i * 8, { M, t } = d.tc.hold.list[i % 2 ? 3 : 0];
+    for (let j = 0; j < 2; j++) {
+      const diff = M[2*j] * uv[r] + M[2*j+1] * uv[r+1] + t[j] - uv[r+2+j];
+      assert.ok(Math.abs(diff - Math.round(diff)) < 1e-6);
+    }
+    if (i % 2) assert.deepEqual([...uv.slice(r + 4, r + 8)], [0, 0, 0, 0]);
+  }
+});

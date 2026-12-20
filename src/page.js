@@ -49,7 +49,7 @@ import { hypUnfoldKey } from './unfold-hyp.js';
 import { sphUnfoldKey } from './unfold-sph.js';
 import { openUnfoldKey } from './unfold-open.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, picToDomMatrix, tcPlanOn, picToPieceRaw } from './fluid-domain.js';
-import { tcGet, tcSet, tcClear, tcParse, tcListen, tcSetLiveTest, tcUid } from './tc-store.js';
+import { tcGet, tcSet, tcClear, tcParse, tcListen, tcSetLiveTest, tcUid, tcInfo } from './tc-store.js';
 import { scrollFrameAfter, scrollToPiece } from './scroll-frame.js';
 import { tcGroup } from './tc-kernel.js';
 import { createTcDialog, tcKeyOff } from './tc-ui.js';
@@ -394,7 +394,8 @@ fluid = createFluidLoop({
   getModel: () => m,
   getPrintKind: () => enginePrint(print.kind),
   onJetStyle: () => printMenuUI.syncJetStyle(),
-  onJetWells: () => printMenuUI.syncJetWellsUI(),
+  onJetWells: () => { printMenuUI.syncJetWellsUI(); printMenuUI.syncTimeColorKey(); },
+  onLoopStatus: () => printMenuUI.syncTimeColorKey(),
   getProgramme: () => (isWavesPrint(print.kind) ? 'waves' : 'jets'),
   isPrintPaused: () => playCtrl.isPrintPaused(),
   getChartKind: renderChart,
@@ -2632,6 +2633,7 @@ const printMenuUI = createPrintMenuUI({
   toggleTimeColor: () => tcDialog.toggle(),
   isTimeColorOpen: () => tcDialog.isOpen(),
   getTcKeyOff: (still) => tcKeyOff(m, tcCardBase(), { still }),
+  currentLoopProblem,
   page,
 });
 const { getViscosity, setViscosity, getMultiscale, listed, syncPrintUI, closePrintMenu } = printMenuUI;
@@ -2682,14 +2684,23 @@ const tcDialog = createTcDialog({
 });
 // (the Clocks print, clocks-view.js: the assignment's plan on the surface's own piece. Where the Jets' fluid holds a
 // piece of this very assignment the plan is the fluid's own, so that both prints count the copies alike.)
-let clocksPlanMemo = { base: null, uid: -1, plan: null };
+let clocksPlanMemo = { base: null, uid: -1, plan: null, problem: '' };
+function currentLoopProblem() {
+  if (print.kind === 'jets') return fluid.loopProblem();
+  if (print.kind !== 'draw' && print.kind !== 'clocks') return '';
+  return m && clocksPlanMemo.problem && clocksPlanMemo.uid === tcUid() && clocksPlanMemo.base === scrollBase() ? clocksPlanMemo.problem : '';
+}
 function clocksPlan(model, base) {
   const uid = tcUid(), d = tcFluidDomain();
   if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };
   if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
     let plan = null;
     try { plan = tcPlanOn(model, base); } catch { plan = null; }
-    clocksPlanMemo = { base, uid, plan };
+    const problem = !plan && tcAddressText(model)
+      ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
+    const previous = clocksPlanMemo.problem;
+    clocksPlanMemo = { base, uid, plan, problem };
+    if (previous || problem) printMenuUI.syncTimeColorKey();
   }
   return clocksPlanMemo.plan;
 }
@@ -2759,6 +2770,7 @@ const drawView = createDrawView({
 const drawHandOn = () => isDrawPrint(print.kind) && drawView.isOn() && shown2();
 const drawUi = createDrawUi({
   bar: $('draw-bar'), stage: stage2, view: drawView, store: drawStore, dark: isDark,
+  currentLoopProblem,
   isOn: drawHandOn,
   cutTap: (p, unit) => { if (!decomposing) return false; const hit = hitAt(p, unit); if (!hit) return false; choose(promote(hit)); return true; },
   // (where a pointer's event is on the picture: a pencil reports several places between two frames)
@@ -3249,6 +3261,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 
 installPageApi({
+  currentLoopProblem,
   $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap, motionPacer, playCtrl,
   viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI, viewUI,
   getPenTaps: inputUI.penTaps, getPenHover, getAbout: () => about, getZipView: () => zipView, getUnfView: () => unfView,

@@ -17,6 +17,7 @@
 // Pure: no DOM, no WebGL.
 
 import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3 } from './hyp.js';
+import { solveOffsets } from './tc-offset-solve.js';
 
 // (the 3 x 3 products are hyp.js's, the same sums in the same order: the Time + Color files and the Clocks take them
 // from here as mul3 and apply3)
@@ -291,14 +292,8 @@ export function offsetsWith(rows, d, n, i, v) {
       if (offsetsFit(rows, t, n)) return t;
     }
   }
-  // (any at all: the others one by one, each tried through its n values)
-  const t = base.slice();
-  const go = (pos) => {
-    if (pos === others.length) return offsetsFit(rows, t, n);
-    for (let x = 0; x < n; x++) { t[others[pos]] = x; if (go(pos + 1)) return true; }
-    return false;
-  };
-  return others.length <= 6 && go(0) ? t : null;
+  const fit = solveOffsets(rows, base, others, n);
+  return fit && offsetsFit(rows, fit, n) ? fit : null;
 }
 
 /** The offsets generator i can have in some fitting map into Z/n (a subgroup of Z/n, as a sorted list). */

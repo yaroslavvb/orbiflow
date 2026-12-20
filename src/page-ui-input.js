@@ -1090,7 +1090,13 @@ export function createPrintMenuUI(deps) {
     if (why) printTcEl.dataset.why = why; else delete printTcEl.dataset.why;
     const dis = String(off);
     if (printTcEl.getAttribute('aria-disabled') !== dis) printTcEl.setAttribute('aria-disabled', dis);
-    const name = (still ? 'Color' : 'Time + Color') + (on ? ': ' + on : why ? ': ' + why : '');
+    const problem = !printTcEl.hidden ? deps.currentLoopProblem?.() || '' : '';
+    const warning = printTcEl.ownerDocument?.getElementById('tc-warning');
+    if (warning && warning.textContent !== problem) {
+      warning.textContent = problem;
+      warning.hidden = !problem;
+    }
+    const name = (still ? 'Color' : 'Time + Color') + (on ? ': ' + on : why ? ': ' + why : '') + (problem ? '. ' + problem : '');
     if (printTcEl.getAttribute('aria-label') !== name) { printTcEl.setAttribute('aria-label', name); printTcEl.title = name; }
   }
 

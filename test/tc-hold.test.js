@@ -650,6 +650,21 @@ test('hyperbolic holds bake only the assigned generators and reuse the grid afte
       assert.equal(step(h.part + 1 / 60), true);
       assert.equal(baked.length, n, 'no more bakes while panning');
     }
+    const d = lay('*2223', 't2.1.1.1.1').d;
+    const h = d.tc.hold;
+    baked.length = 0;
+    hand.setClock(0);
+    hand.step(ctx, 1 / 60, h, d);
+    const visited = new Set();
+    for (let i = 0; i < 4; i++) {
+      hand.setClock(h.part + i / 60);
+      assert.equal(hand.step(ctx, 1 / 60, h, d), true);
+      assert.equal(baked.length, 4, 'bake once for all four constraints');
+      const first = hand.stats().firstGenerator;
+      visited.add(first);
+      for (let j = 0; j < 3; j++) assert.equal(units[uniforms['uLut' + j]], baked[(first + j) % 4]);
+    }
+    assert.equal(visited.size, 4);
   } finally { hand.dispose(); tcClear(); }
   assert.deepEqual(freedTex.sort((a, b) => a - b), made);
   assert.deepEqual(freedFbo.sort((a, b) => a - b), made);
@@ -735,4 +750,51 @@ test('hyperbolic LUTs bind uFoldSim and skip re-baking when only hold.key or par
     hand.step(ctx, 1 / 60, h2, d2);
     assert.equal(baked.length, 0, 'LUT slot cache keyed by G + domain avoids re-baking across key/parts changes');
   } finally { hand.dispose(); tcClear(); }
+});
+
+test('a rotating hold retains every mirror, sizes history for the last one and reports unavailable storage', () => {
+  const noop = () => {}, u = new Proxy({}, { get: (_, k) => k });
+  const used = [], fmt = { internal: 1, format: 2, type: 3 };
+  const gl = new Proxy({ uniform1i(name, unit) { if (name.startsWith('uPastA') && unit) used.push(name); } },
+    { get: (t, k) => t[k] || noop });
+  const fbo = () => ({ attach: i => i });
+  const ctx = { SIM_RES: 160, velFmt: fmt, velFbo: { read: fbo(), write: {}, swap: noop }, blit: noop };
+  const deps = { gl, program: () => ({ prog: {}, u }), createFbo: fbo };
+  try {
+    const h = lay('*2222', 'c2.1.1.1.0_t2.0.0.0.1').d.tc.hold;
+    assert.deepEqual(h.list.map(g => g.parts), [0, 0, 0, 1]);
+    const ctl = createHoldGL(deps), seen = [0, 0, 0, 0];
+    for (let frame = 0; frame < 184; frame++) {
+      ctl.setClock(frame / 60);
+      assert.ok(ctl.step(ctx, 1 / 60, h));
+      const { slots, firstGenerator, generators, weights, problem } = ctl.stats();
+      assert.equal(generators, 4);
+      assert.equal(slots, 35);
+      assert.equal(problem, '');
+      if (frame < 180) continue;
+      for (let i = 0; i < weights.length; i++) seen[(firstGenerator + i) % 4] += weights[i];
+    }
+    assert.deepEqual(seen, [3, 3, 3, 3]);
+    assert.deepEqual(new Set(used), new Set(['uPastA0', 'uPastA1', 'uPastA2']));
+    const before = ctl.stats();
+    ctl.setRate(0);
+    for (let i = 184; i < 900; i++) {
+      ctl.setClock(i / 60);
+      assert.equal(ctl.step(ctx, 1/60, h), false);
+    }
+    assert.equal(ctl.stats().pulls, before.pulls);
+    assert.ok(ctl.stats().shots - before.shots > before.slots, 'replace all history across a long break');
+    assert.match(ctl.stats().problem, /off/);
+    ctl.setRate(null);
+    used.length = 0;
+    for (let i = 0; i < 4; i++) {
+      ctl.setClock(15 + i / 60);
+      ctl.step(ctx, 1/60, h);
+    }
+    assert.equal(ctl.stats().problem, '');
+    assert.equal(used.length, 3, 'resume with real delayed samples');
+    const broken = createHoldGL({ ...deps, createFbo: () => null });
+    assert.equal(broken.step(ctx, 1/60, h), false);
+    assert.match(broken.stats().problem, /history is unavailable/);
+  } finally { tcClear(); }
 });

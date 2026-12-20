@@ -118,7 +118,7 @@ export function installPageApi(deps) {
       const a = tcGet(), d = fluid.getDomain();
       return {
         text: m ? tcAddressText(m) : '', sig: a.sig, n: a.n, m: a.m, set: a.set, generic: !!a.generic,
-        info: { ...tcInfo() }, index: d && d.tc ? d.tc.N : 1, kind: d ? d.kind : null, period: d && d.tc ? d.tc.period : 0,
+        info: { ...tcInfo(), loopProblem: deps.currentLoopProblem?.() || '' }, index: d && d.tc ? d.tc.N : 1, kind: d ? d.kind : null, period: d && d.tc ? d.tc.period : 0,
         card: deps.tcDialog ? deps.tcDialog.state() : { open: false }, over: deps.tcOverlay ? deps.tcOverlay.state() : { on: false },
       };
     },

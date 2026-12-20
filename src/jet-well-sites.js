@@ -91,7 +91,7 @@ export function extraJetWells(set, domain, count) {
       if (!at) continue;
       const key = 'extra:' + jet.name;
       const { fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tph } = jet;
-      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tph,
+      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tph, siteRound: k,
         radius, index: taken.length, key, name: 'well:' + key + ':' + k };
       taken.push(w);
       extra.push(w);

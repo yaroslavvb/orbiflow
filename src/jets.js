@@ -1199,8 +1199,12 @@ export function buildJets(model, domain, sc = null) {
       o.tph = ((tc.vals[o.tcv].t + (o.tct || 0)) % tc.m) / tc.m;
       if (colored) { o.tccNow = tcColorOf(tc, o.tcv, o.tcc); o.hue = tcInk(tc.n, o.tccNow); }
     }
-    // Deduplicate tc wells that fold onto the same point in the tc domain (e.g. shared cone points like 336 c6.2.2 / c3.1.2).
-    // When multiple copies with different colors land on one fixed point, mark `mixedTc` so glow mode does not blend them into gray mud.
+    // A cone or mirror corner can be fixed in space but shifted in time.
+    // Keep one physical site and all its distinct arrival times. mixedTc on
+    // the site groups presets as before. On each arrival it means that the
+    // *same instant* has conflicting colours, not that later flashes change hue.
+    const pulseOf = ({ tph, tcv, tccNow, hue, ink, fi, tone, mixedTc }) =>
+      ({ tph, tcv, tccNow, hue, ink, fi, tone, mixedTc });
     const keptWells = [];
     const wellSamePlace = (a, b) => {
       if (Math.abs(a.radius - b.radius) > 1e-6) return false;
@@ -1222,12 +1226,21 @@ export function buildJets(model, domain, sc = null) {
     for (const w of wells) {
       const prev = keptWells.find((o) => o.key === w.key && wellSamePlace(o, w));
       if (prev) {
+        if (!prev.phases && prev.tph !== w.tph) prev.phases = [pulseOf(prev)];
+        if (prev.phases) {
+          const pulse = prev.phases.find(p => p.tph === w.tph);
+          if (!pulse) prev.phases.push(pulseOf(w));
+          else if (colored && pulse.tccNow !== w.tccNow) pulse.mixedTc = true;
+        }
         if (colored && prev.tccNow !== w.tccNow) prev.mixedTc = true;
       } else {
         keptWells.push(w);
       }
     }
-    keptWells.forEach((w, i) => { w.index = i; });
+    keptWells.forEach((w, i) => {
+      w.index = i;
+      if (w.phases) w.phases.sort((a, b) => a.tph - b.tph);
+    });
     tc.jetPacketsPerStep = jets.length + keptWells.length;
     const coverage = { sources: sources.length, copies: tc.N, expected: sources.length * tc.N, placed: jets.length };
     return { kind: K, key: domain.key || '', radius: jetRadius(tc.base), jets, wells: keptWells, tc: { period: tc.period, n: tc.n, m: tc.m, N: tc.N, text: tc.text, coverage } };
@@ -1382,9 +1395,15 @@ const smooth = (x) => x * x * (3 - 2 * x);
 /** How long a well's ink takes to go from one tone of its colour to the other and back (seconds). */
 export const WELL_SEC = 11;
 
+// At a simultaneous colour conflict a neutral is invariant under every
+// permutation. Keep the two tone levels of the palette for Fill and daylight.
+const grayTone = key => Array(3).fill(JET_INKS.reduce((s, ink) => s + ink[key][0] + ink[key][1] + ink[key][2], 0) / (3 * JET_INKS.length));
+const neutralWellInk = { a: grayTone('a'), b: grayTone('b') };
+const wellInk = w => w.mixedTc ? neutralWellInk : inkOfJet(w);
+
 /** The colour of a well at the time t: its feature's ink, drifting slowly between its two tones (a well that changed tone with the bands would blink). `period`: under a timing, the one period everything keeps (seconds). */
 export function wellColor(jet, t, period = 0) {
-  const ink = inkOfJet(jet);
+  const ink = wellInk(jet);
   return mix3(ink.a, ink.b, 0.5 + (jet.tone ? -0.5 : 0.5) * Math.sin((TAU * t) / (period > 0 ? period : WELL_SEC + 0.7 * (jet.fi || 0)) + 1.3 * (jet.fi || 0)));
 }
 
@@ -1448,6 +1467,22 @@ export function sparkTint(ink) {
 }
 /** Where in its round the well of number i is at the time t: it gives ink while this is under WELL_ON. */
 export const wellPhase = (i, t) => frac(t / (WELL_FLASH_SEC + 0.37 * (i % 7)) + GOLD * i + 0.31);
+
+// Fit a full bright/dark cycle between successive arrivals at a shared
+// site. Each flash starts at its requested time, while the total duty and
+// packet budget stay those of one well. The last interval wraps through 0.
+function sharedWellClock(w, period, t) {
+  const a = w.phases, lead = GOLD * (w.src || 0) + 0.31;
+  // Give identical boundary samples the same side of a flash even when
+  // subtracting a third of a period rounds in opposite directions.
+  const now = frac(t / period + lead + 1e-12);
+  let i = a.length - 1;
+  while (i > 0 && a[i].tph > now) i--;
+  if (now < a[i].tph) i = a.length - 1;
+  const pulse = a[i], next = a[(i + 1) % a.length];
+  const ph = frac(now - pulse.tph) / frac(next.tph - pulse.tph);
+  return { pulse, next, ph, tl: (ph - lead) * period };
+}
 
 const mixTo = (c, target, w) => { c[0] += (target[0] - c[0]) * w; c[1] += (target[1] - c[1]) * w; c[2] += (target[2] - c[2]) * w; };
 const mixWhite = (c, w) => { c[0] += (1 - c[0]) * w; c[1] += (1 - c[1]) * w; c[2] += (1 - c[2]) * w; };
@@ -1521,13 +1556,17 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
   for (const wl of set.wells || []) {
     if ((tick + 3 * wl.index) % every) continue;
     const live = wl.live === undefined ? 1 : smooth(clamp(wl.live, 0, 1));
-    const wck = tcT > 0 ? tcClock(tcT, wl.tph, t) : null;
-    const wph = !flashing ? 0 : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);
+    const shared = tcT > 0 && wl.phases ? sharedWellClock(wl, tcT, t) : null;
+    const pulse = shared ? shared.pulse : wl;
+    const wck = shared || (tcT > 0 ? tcClock(tcT, wl.tph, t) : null);
+    const wph = !flashing ? 0 : shared ? shared.ph : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);
     const darkWell = flashing && hot > 0 && TUNE.darkPlume > 0 && !wl.deep && wph >= 0.46 && wph < 0.88;
-    const brightWell = !flashing || (wph < WELL_ON && !(flashing && hot > 0 && wl.mixedTc));
+    const brightWell = !flashing || (wph < WELL_ON && !(hot > 0 && pulse.mixedTc));
     if (!(live > 0) || !(brightWell || darkWell)) continue;
     const R = wl.radius * (0.2 + 0.8 * live);
-    const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(wl, wck.tl, tcT) : wellColor(wl, t));
+    const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(pulse, wck.tl, tcT) : wellColor(wl, t));
+    // Fill is continuous, so carry the colour to the next pulse without a jump.
+    if (!flashing && shared && wellInk(pulse) !== wellInk(shared.next)) mixTo(color, wellColor(shared.next, shared.tl, tcT), smooth(shared.ph));
     if (!darkWell && hot > 0) mixWhite(color, hot * (wl.deep > 0 ? 0.25 : 1) * 0.9 * (1 - wph / WELL_ON));
     const pkt = set.kind === 'E'
       ? { kind: 'E', uv: wl.uv, v: [0, 0], color, radius: R, dyeRadius: R, inkOnly: true }
@@ -1538,7 +1577,7 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
       const n = Math.floor((wl.sparkAcc = (wl.sparkAcc || 0) + sparkWell * step * every));
       if (n > 0) {
         wl.sparkAcc -= n;
-        Object.assign(pkt, { sparks: n, sparkFrom: wellSlot0 + wl.index, sparkRadial: 1, sparkKick: TUNE.sparkWellKick * wl.radius, sparkRho: 0.5 * wl.radius, sparkSize: (TUNE.sparkSize * wl.radius) / Math.max(0.5, TUNE.well), sparkTint: sparkTint(inkOfJet(wl)) });
+        Object.assign(pkt, { sparks: n, sparkFrom: wellSlot0 + wl.index, sparkRadial: 1, sparkKick: TUNE.sparkWellKick * wl.radius, sparkRho: 0.5 * wl.radius, sparkSize: (TUNE.sparkSize * wl.radius) / Math.max(0.5, TUNE.well), sparkTint: sparkTint(wellInk(pulse)) });
       }
     }
     out.push(pkt);

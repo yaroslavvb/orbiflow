@@ -58,7 +58,7 @@ export function closeWheel(el) {
  * the ball's speed whatever the way: a slow cannon came out with a life of 50 periods and more, the model read it
  * back with 48, and it stood open; and it had 100 to 500 balls in the air in every copy.)
  *   life: the periods a ball lasts; speed: how far it goes in a period; n: the balls fired in a period
- *   flights: the most times between two balls that the ball of a solved cannon is in the air
+ *   flights: the largest shot index after the copy's offset that Solve considers
  *   inAir: the most balls of one cannon in the air at once, in each copy: n · life. A solved cannon has `flights`
  *     and n times its copy's offset, which is less than a period: no more than flights + nMost.
  */
@@ -76,22 +76,23 @@ export const pulseLifeMost = (n) => Math.min(PULSE.lifeMost, PULSE.inAir / Math.
  * null where there is none (a way too long for the fastest ball, or too short for the slowest).
  */
 export function cannonTiming(len, speedWas, n, tau = 0) {
-  if (!(len > 0) || !(n >= 1) || !(tau >= 0)) return null;
-  const at = (j) => {
+  if (!(len > 0) || !Number.isInteger(n) || n < 1 || n > CANNON.nMost || !(tau >= 0) || !Number.isFinite(tau)) return null;
+  // A destination firing at tau also fires every 1/n before it. An earlier
+  // shot (j < 0) is usable whenever the ball gets there after it launched.
+  // Rounding a travel time can miss the nearest speed, so try every fit.
+  const before = Math.floor(tau * n), longest = cannonLifeMost(n);
+  const target = Number.isFinite(speedWas) ? speedWas : 0;
+  let best = null;
+  for (let i = 0; i <= CANNON.inAir; i++) {
+    const j = i - before;
     const life = j / n + tau;
-    if (!(life >= CANNON.lifeLeast) || life > cannonLifeMost(n)) return null;
+    if (j > CANNON.flights || life > longest) break;
+    if (life < CANNON.lifeLeast) continue;
     const speed = len / life;
-    return speed >= CANNON.speedLeast && speed <= CANNON.speedMost ? { j, life, speed } : null;
-  };
-  const kept = Math.round((len / speedWas - tau) * n);
-  const j0 = Math.max(0, Math.min(CANNON.flights, Number.isFinite(kept) ? kept : CANNON.flights));
-  for (let k = 0; k <= CANNON.flights; k++) {
-    const up = j0 + k <= CANNON.flights ? at(j0 + k) : null;
-    if (up) return up;
-    const down = k > 0 && j0 - k >= 0 ? at(j0 - k) : null;
-    if (down) return down;
+    if (speed < CANNON.speedLeast || speed > CANNON.speedMost) continue;
+    if (!best || Math.abs(speed - target) < Math.abs(best.speed - target)) best = { j, life, speed };
   }
-  return null;
+  return best;
 }
 
 /**
@@ -388,6 +389,12 @@ function newton(resid, z0, hOf, S, { most = 40, tol = 1e-9 } = {}) {
   return { ok, z, f, steps };
 }
 
+// Solve and reload must use the same offset, including for callers without a card.
+function firingOffset(set, hv) {
+  const tc = set.on ? set.tc : null;
+  return tc && tc.m > 1 ? tc.vals[hv].t / tc.m : 0;
+}
+
 /**
  * Solve for one cannon: its place moved, its aim turned and the ball's way made longer or shorter, until the ball
  * comes in at a copy of the cannon along that copy's own aim. Then the speed, so that it comes in as that copy
@@ -409,7 +416,7 @@ function newton(resid, z0, hOf, S, { most = 40, tol = 1e-9 } = {}) {
  *     cannon as solved; the one given where it failed), gap, why }
  * `tauOf(hv)`: the part of the period the copies of the value hv stand later by (0 where no offset is on).
  */
-export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = () => 0, most = 40, tol = 1e-9, tries = 72, runs = 520 } = {}) {
+export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = hv => firingOffset(set, hv), most = 40, tol = 1e-9, tries = 72, runs = 520 } = {}) {
   const kind = set.kind, q0 = el.q, d0 = el.dir, len0 = el.speed * el.life, unit = kind === 'E' ? (set.scale || 1) : 1;
   // (the turn counts as a length by how far a turn of the aim moves the end of the way)
   const reach = Math.max(0.05 * unit, Math.min(4 * unit, kind === 'E' ? len0 : kind === 'H' ? Math.sinh(Math.min(len0, 3)) : Math.abs(Math.sin(len0)) + 0.2));
@@ -508,7 +515,7 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = () => 0,
     const solved = { ...back, life, speed, closed: { len: s.len, legs: c.legs.length, gap: c.gap, hv: c.hv } };
     return { ok: true, steps, el: solved, gap: c.gap, why: '', moved: Math.hypot(w.run.z[0], w.run.z[1]) };
   }
-  return fail(untimed ? 'no way that closes is one a ball can fly in time' : lookedAt ? 'no way closes near this aim' : 'no way closes on this surface');
+  return fail(untimed ? 'No valid flight time found for the paths tried.' : 'No closed path found near this aim.');
 }
 
 /**
@@ -532,9 +539,9 @@ export function closedOf(set, locate, el) {
   if (!(len > 0)) return null;
   const c = closing(set, locate, el.q, el.dir, len, 1);
   if (!(c.gap <= closedWithin(set, len))) return null;
-  const tc = set.on ? set.tc : null, tau = tc && tc.m > 1 ? tc.vals[c.hv].t / tc.m : 0;
+  const tau = firingOffset(set, c.hv);
   const k = (el.life - tau) * el.n, whole = Math.round(k);
-  if (whole < 0 || Math.abs(k - whole) > 1e-6 * Math.max(1, Math.abs(k))) return null;
+  if (!Number.isFinite(k) || Math.abs(k - whole) > 1e-6 * Math.max(1, Math.abs(k))) return null;
   return { len, legs: c.legs.length, gap: c.gap, hv: c.hv };
 }
 const mul3x = (A, B) => [

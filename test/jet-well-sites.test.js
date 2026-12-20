@@ -148,3 +148,22 @@ test('catalogue presets retain the exact native set and precompute every offered
     assert.equal(jetWellPresets({ ...set, waves: true }, d, ascii), null);
   }
 });
+
+test('prefer entire families, warn when an explicit count cuts one and recover on a complete stop', () => {
+  try {
+    const { d, set } = layout('*642', 'c2.0.0.1_t2.0.0.1');
+    const plan = jetWellPresets(set, d, '*642');
+    assert.equal(plan.choose(1)[0].phases.length, 2);
+    assert.equal(plan.problem(plan.choose(1)), '');
+    assert.deepEqual(plan.choose(2).map(w => w.tph).sort(), [0, 0.5]);
+    const saved = layout('*2223', 'g1_p4.1032.0213.2310_t2.1.1.0');
+    const star = jetWellPresets(saved.set, saved.d, '*2223');
+    assert.match(star.problem(star.choose(4)), /4 wells.*8/);
+    for (const k of [8, 20, 32, 44, 0]) assert.equal(star.problem(star.choose(k)), '');
+    const torus = layout('o', 't3.2.0'), extra = jetWellPresets(torus.set, torus.d, 'o');
+    assert.ok(extra.counts.includes(3));
+    assert.equal(extra.problem(extra.choose(3)), '');
+    assert.equal(new Set(extra.choose(3).map(w => w.tcv)).size, 3);
+    assert.match(extra.problem(extra.choose(2)), /Try 3\./);
+  } finally { tcClear(); }
+});

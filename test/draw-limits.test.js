@@ -38,7 +38,7 @@ test('the limits hold together: what Solve may give is what the model reads, for
   assert.ok(cannonLifeMost(8) >= 1 && pulseLifeMost(6) >= 1, 'what the bar makes is within them');
 });
 
-test('the time a solved cannon is given: the whole number of intervals nearest the speed it had, of those a cannon may have; none where there is none', () => {
+test('a solved cannon chooses the nearest attainable speed across all legal flight times', () => {
   const lens = [1e-5, 1e-3, 0.02, 0.3, 1, 2.7, 9, 40, 300, 4000, 1e5];
   const speeds = [1e-3, 0.02, 0.06, 0.5, 2, 16, 200];
   const taus = [0, 1 / 50, 1 / 7, 0.5, 0.99, 1.5];
@@ -47,7 +47,7 @@ test('the time a solved cannon is given: the whole number of intervals nearest t
     const got = cannonTiming(len, v, n, tau), what = `a way ${len} long, a ball at ${v}, ${n} a period, an offset of ${tau}`;
     // every time a cannon may have, by trying them all
     const fits = [];
-    for (let j = 0; j <= CANNON.flights; j++) {
+    for (let j = -CANNON.inAir; j <= CANNON.flights; j++) {
       const life = j / n + tau, speed = len / life;
       if (life >= CANNON.lifeLeast && life <= cannonLifeMost(n) && speed >= CANNON.speedLeast && speed <= CANNON.speedMost) fits.push(j);
     }
@@ -57,8 +57,8 @@ test('the time a solved cannon is given: the whole number of intervals nearest t
     assert.equal(got.life, got.j / n + tau, `${what}: the life`);
     assert.equal(got.speed, len / got.life, `${what}: the speed`);
     assert.ok(n * got.life <= CANNON.inAir + 1e-9, `${what}: ${n * got.life} balls in the air, at most ${CANNON.inAir}`);
-    const keeps = Math.max(0, Math.min(CANNON.flights, Math.round((len / v - tau) * n)));
-    assert.equal(Math.abs(got.j - keeps), Math.min(...fits.map((j) => Math.abs(j - keeps))), `${what}: the nearest to the speed it had (j ${got.j}; ${keeps} keeps it; ${fits} fit)`);
+    const best = Math.min(...fits.map(j => Math.abs(len / (j / n + tau) - v)));
+    assert.equal(Math.abs(got.speed - v), best, `${what}: the nearest speed among shots ${fits}`);
     if (got.speed > 1.5 * v) faster++;
     if (got.speed < v / 1.5) slower++;
     // and the model reads that cannon as it is
@@ -71,6 +71,13 @@ test('the time a solved cannon is given: the whole number of intervals nearest t
   assert.ok(faster > 100 && slower > 100, `and balls that had to be made faster (${faster}) and slower (${slower})`);
   for (const bad of [[0, 1, 2, 0], [-1, 1, 2, 0], [NaN, 1, 2, 0], [1, 1, 0, 0], [1, 1, 2, -0.1], [1, 1, 2, NaN]]) assert.equal(cannonTiming(...bad), null, `nothing for ${bad}`);
   for (const v of [0, -1, NaN, Infinity]) { const got = cannonTiming(2, v, 2, 0); assert.ok(got && got.speed >= CANNON.speedLeast && got.speed <= CANNON.speedMost, `a ball that had no speed (${v}) is given one`); }
+});
+
+test('the best speed can come from a later arrival or from a shot before the offset', () => {
+  assert.deepEqual(cannonTiming(1, 1.1, 1, 0.5), { j: 1, life: 1.5, speed: 2 / 3 });
+  assert.deepEqual(cannonTiming(1, 4, 4, 0.5), { j: -1, life: 0.25, speed: 4 });
+  // Only the early shot clears the minimum speed on this short route.
+  assert.deepEqual(cannonTiming(0.00025, 1, 4, 0.5), { j: -1, life: 0.25, speed: 0.001 });
 });
 
 test('a cannon Solve has closed is the same cannon when the store gives it back: slow ones and fast ones, one ball a period to twelve, on every surface of the catalogue', () => {

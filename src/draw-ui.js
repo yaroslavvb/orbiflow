@@ -36,7 +36,7 @@ import {
   undo, redo, canUndo, canRedo, clearDrawing, thinLine, makeStroke, makeElement, addItem, replaceItem, replaceItems,
   removeItems, foldItem, foldedItems, unfolded, hitItems, packDrawing, unpackDrawing, starterDrawing, copyNear, gripOn, sameCopy, movedItem, sizedItem,
 } from './draw-model.js';
-import { DRAW_PERIOD, CANNON, solveCannon, closeWheel, gapsOf, restand, closesSomewhere } from './draw-motion.js';
+import { DRAW_PERIOD, CANNON, solveCannon, closeWheel, gapsOf, restand } from './draw-motion.js';
 import { inkCss } from './draw-view.js';
 import { wheelSlide } from './wheel-slide.js';
 
@@ -430,15 +430,23 @@ export function createDrawUi(deps) {
     if (solving) return;
     const s = gaps();
     if (!s) { chip.textContent = ''; solveKey.hidden = true; rowState.hidden = lost.hidden; return; }
+    const problem = deps.currentLoopProblem?.();
+    if (problem) {
+      solveKey.hidden = true;
+      chip.textContent = 'No loop found';
+      chip.title = problem;
+      rowState.hidden = false;
+      return;
+    }
     solveKey.hidden = !s.todo;
     bar.dataset.loop = s.loop ? '1' : '0';
     if (!s.moving) chip.textContent = '';
+    else if (s.never && !s.todo) chip.textContent = 'No cannon loop';
     else {
       const head = s.loop ? `loop ${DRAW_PERIOD} s` : 'free';
       chip.textContent = s.todo ? `${head} · gap ${gapText(s.g.worst)}` : s.closed ? `${head} · closed` : head;
     }
-    // (why no Solve stands beside a cannon on a rosette: a reason for the one who asks, not a line of the page)
-    chip.title = s.never && !s.todo ? 'No way closes on this pattern: it has no slide for a ball to come back along.' : '';
+    chip.title = s.never && !s.todo ? 'This pattern has no translation that can return a ball to its cannon.' : '';
     rowState.hidden = !chip.textContent && solveKey.hidden && lost.hidden;
   }
 
@@ -713,13 +721,15 @@ export function createDrawUi(deps) {
   function solve({ show = true } = {}) {
     const fr = frame();
     if (!fr || !cur || solving) return Promise.resolve(null);
-    const tc = fr.tc, tauOf = (hv) => (tc && tc.m > 1 ? tc.vals[hv].t / tc.m : 0);
+    // Never solve on the unshifted fallback after the requested plan failed.
+    const problem = deps.currentLoopProblem?.();
+    if (problem) return Promise.resolve({ closed: 0, failed: 1, problem });
     const plans = [], changes = [];
     for (const f of foldedItems(cur, fr.set, fr.locate)) {
       const it = f.of;
       if (it.type === 'wheel' && fr.loop) { const next = closeWheel(it); if (next.speed !== it.speed) changes.push([it.id, next]); }
       if (it.type === 'stroke' && it.beads > 0 && fr.loop && Math.abs(it.speed - Math.round(it.speed)) > 1e-9) changes.push([it.id, { ...it, speed: Math.round(it.speed) || (it.speed < 0 ? -1 : 1) }]);
-      if (it.type === 'cannon' && !f.closed && closesSomewhere(fr.set)) plans.push({ f, res: solveCannon(fr.set, fr.locate, f, DRAW_PERIOD, { tauOf }) });
+      if (it.type === 'cannon' && !f.closed) plans.push({ f, res: solveCannon(fr.set, fr.locate, f, DRAW_PERIOD) });
     }
     const wheels = changes.length;
     const finish = () => {
@@ -734,9 +744,12 @@ export function createDrawUi(deps) {
       if (changes.length) { mine(); replaceItems(cur, changes); }
       changed('solve');
       if (plans.length) {
-        chip.textContent = failed
-          ? `${closed ? `${closed} closed · ` : ''}${failed} not closed`
-          : `${fr.loop ? `loop ${DRAW_PERIOD} s` : 'free'} · closed in ${steps} step${steps === 1 ? '' : 's'}`;
+        if (failed) {
+          chip.textContent = closed ? `${closed} closed · ${failed} failed` : 'No cannon loop found';
+          chip.title = plans.find(p => !p.res.ok).res.why;
+        } else {
+          chip.textContent = `${fr.loop ? `loop ${DRAW_PERIOD} s` : 'free'} · closed in ${steps} step${steps === 1 ? '' : 's'}`;
+        }
       }
       return { closed, failed, steps, gap, wheels };
     };

@@ -17,6 +17,7 @@
 import { tcGet, tcSet, tcClear, tcListen, tcImages, tcIsPlain, tcInfo, tcFresh } from './tc-store.js';
 import { tcGroup, tcGenSets, tcGens, tcRows, tcCheck, tcMend, tcValidPerms, valueOfWord } from './tc-kernel.js';
 import { offsetsWith, offsetsOpen, offsetsFit, countOpen, permId, permShift, permCycles, wordText, gcd } from './tc-group.js';
+import { retimeOffsets } from './tc-offset-solve.js';
 import { tcSigOf } from './fluid-domain.js';
 import { sigText } from './model.js';
 import { tcInk } from './jets.js';
@@ -556,16 +557,27 @@ export function createTcDialog(deps) {
   };
   function setCount(which, val) {
     const v = view, a = v.a;
+    const time = which === 'm' && retimeOffsets(pad(a.time, v.k), a.m, val);
+    if (which === 'm' && (!time || !offsetsFit(v.rows, time, val))) {
+      sayFor(`No solution with these delays in ${val} parts. Clear Time first to start over`);
+      return;
+    }
     draft = null; mendedGens = [];
     if (which === 'n' && val !== v.n) keptPerms = null;
     if (which === 'n') put({ n: val, col: a.generic ? new Array(v.k).fill(0) : carried(v, a.col, a.n, val), generic: a.generic, perms: [] });
-    else put({ m: val, time: carried(v, a.time, a.m, val) });
+    else put({ m: val, time });
   }
   function setOffset(which, gen, val) {
     const v = view, a = v.a, mod = which === 'col' ? v.n : v.m, was = which === 'col' ? a.n : a.m;
     const cur = was === mod ? pad(which === 'col' ? a.col : a.time, v.k) : new Array(v.k).fill(0);
     const next = offsetsWith(v.rows, cur, mod, gen, val);
-    if (!next) return;
+    if (!next) { sayFor('No solution found for this offset'); return; }
+    // Filling in linked rows on an empty card is visible in the chips.
+    // Call out edits that replace an existing delay elsewhere.
+    if (which === 'time' && cur.some((x, j) => x && j !== gen && x !== next[j])) {
+      const changed = next.flatMap((x, j) => j !== gen && x !== cur[j] ? [j] : []);
+      sayFor(changed.length === 1 ? 'One other delay changed to fit the symmetry' : `${changed.length} other delays changed to fit the symmetry`);
+    }
     if (which === 'col' && val !== cur[gen]) keptPerms = null;
     put(which === 'col' ? { n: mod, col: next } : { m: mod, time: next });
   }
@@ -580,7 +592,7 @@ export function createTcDialog(deps) {
     else if (v.a.generic && v.turn) put({ n: countOpen(v.rows, v.k, v.n) ? v.n : v.turn, col: new Array(v.k).fill(0), generic: false, perms: [] });
     else put({ col: new Array(v.k).fill(0), generic: v.a.generic, perms: [] });
   }
-  /** Another set of generators: the same map of the group, said in the other set's generators (nothing, if what is on does not fit). */
+  /** Change generators only when the current assignment can be expressed in them. */
   function setSet(s) {
     const v = view, a = v.a;
     if (s === v.set || !v.sets[s]) return;
@@ -588,7 +600,7 @@ export function createTcDialog(deps) {
     const kNew = v.sets[s].length, zero = { set: s, col: new Array(kNew).fill(0), time: new Array(kNew).fill(0), perms: [] };
     if (tcIsPlain(a)) { put(zero); return; }
     const ck = tcCheck(v.base, v.set, tcImages(a, v.k), a.m);
-    if (!ck.ok) { put(zero); return; }
+    if (!ck.ok) { sayFor('No solution found. Fix the offsets before changing generators'); return; }
     const vals = s === 0 ? ck.std : v.sets[s].map((g) => valueOfWord(g.word, ck.std, a.m));
     put({ set: s, time: vals.map((x) => x.t), col: vals.map((x) => x.p[0]), perms: a.generic ? vals.map((x) => x.p.slice()) : [] });
   }

@@ -24082,3 +24082,27 @@ readers' counts were checked only where this entry says "by script".
 - 9. Inspected the labels and timeline at both widths.
 - 10. Measured velocity recurrence separately from rendered repeats and generator agreement. The older ∗236 well check failed and the isolated jet checks passed.
 - 11. This was an audit and prototype. No full gate, Safari, physical iPad or Pixel tests, or fluid checks on the sphere.
+
+## Sat 19 Dec 2026, typed in a session · Keep loop constraints or say where they fail · Hub #448
+
+> Solve the major problems uncovered, like losing time offsets and constraints being silently ignored. Try to not ignore them if possible, but if it's not possible, make sure it surfaces that there is no solution being found.
+
+**Class.** Preserve the chosen delays from the card through source placement, feedback, measurement and Draw's search. This follows the [timing audit](reports/loop-timing-audit/README.md).
+
+**Result.** One dye well can now flash at every required phase. Its pulses share the site's total duty and packet budget. Simultaneous incompatible inks retain the neutral or dark treatment. Explicit counts prefer complete families. A partial selection such as four on the saved ∗2223 remains available with a visible warning and a complete alternative. The delayed feedback visits all active generators in groups of up to three, keeps history for the longest delay and continues sampling an existing history while the pull is off. Flat and hyperbolic dye checks share the same readback across the full list. This does not guarantee convergence or exact pixel repetition.
+
+A modular solve replaces the six-variable cutoff. The card retains exact fractions or refuses a divisor change with an explanation. A failed transfer to another generating set keeps the old assignment. Rejected plans show a reason on the picture. Friezes and rosettes still lack velocity feedback and say so. Draw declines to solve on a rejected assignment. It now considers earlier firings with positive flight times, chooses the closest allowed speed for the route and reports unsuccessful searches. Its route search remains bounded. No new creative controls or change to the default schedule.
+
+- 0. Checked 6,732 assignments, 1,015 edits, the eight-mirror case and smaller systems against enumeration through divisor 12. Checked all three nonzero ∗632 schedules with dye wells.
+- 1. Checked both sets of ∗632 generators, whole families and counts including 4 and 44 on ∗2223.
+- 3. Compared the same simulation instants across the delayed mirrors. The largest packet difference in the ∗632 check was below 1e−13.
+- 4. Reviewed the 90 Chromium stills at five sizes in both themes on the mini, plus phone warnings and the card at phone and laptop widths.
+- 5. Verified that halves become quarters exactly, thirds leave halves intact and Clear allows a new divisor. Checked saved addresses.
+- 6. Tried invalid assignments in Jets, Clocks and Draw, verified Solve refuses the fallback and warning text clears after correction.
+- 7. Retained the explicit four-well choice. The warning clears at eight. Pausing the feedback pull keeps real history for resumption.
+- 8. Tested one cached map per hyperbolic generator and one emission per shared site. No device speed evaluation.
+- 9. Read the visible reason and suggested count on the phone layout. No extra controls.
+- 10. Checked that mirror four is measured even when it carries the only nonzero delay. Missing samples cannot score a match. No spherical dye probe added.
+- 11. 215 of 216 focused unit checks passed. The status meter scope assertion also fails on clean f3e6d583. Six browser sections with affected sections rerun after adjustments, ten menu and Draw failures reproduced on clean main. Compared using a temporary baseline only. No full gate, physical Pixels, iPads or Safari.
+
+**Waiting for his look** · [∗2222, only the fourth mirror delayed](https://yaroslavvb.github.io/orbiflow/#k=*2222&print=jets&tc=c2.1.1.1.0_t2.0.0.0.1) · [∗632, incompatible delays](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&tc=t2.1.0.0) · [∗2223, four wells](https://yaroslavvb.github.io/orbiflow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&wells=4)

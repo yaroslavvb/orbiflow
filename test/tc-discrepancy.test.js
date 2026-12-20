@@ -82,3 +82,18 @@ test('flush resets the aggregate while retaining only local comparison history a
   jets.reset();
   assert.equal(tc.snapshot(), null);
 });
+
+test('a discrepancy in the fourth generator alone is measured, after its delay', () => {
+  const slots = [0, 0, 0, 3].map(lag => ({ lag, perm: [0] }));
+  const tc = createTcDiscrepancy({ probes: () => ({ slots, count: 2 }) });
+  const domain = { tc: { hold: {} } };
+  const frame = x => row(...[10, 10, 10, 10, 10, x].map(grey));
+  tc.request(0, { domain, clock: 0 }).receive(frame(90));
+  assert.equal(tc.snapshot(), null);
+  tc.request(3000, { domain, clock: 3 }).receive(frame(10));
+  const got = tc.snapshot();
+  assert.equal(got.pairs, 4);
+  assert.equal(got.delayed, 1);
+  assert.equal(got.delayError, 80);
+  assert.equal(got.maxLag, 3);
+});

@@ -220,6 +220,34 @@ test('how exact a surface is: most to the last digit, a surface with handles as 
   }
 });
 
+test('an arrival before the half-period offset closes at an earlier shot and survives a reload', () => {
+  const { set, locate, tc } = lay('o', 't2.1.0');
+  const { g } = set.walls.find(w => tc.vals[w.vi].t === 1);
+  const len = Math.hypot(g[2], g[5]), aim = [g[2] / len, g[5] / len, 0];
+  for (const n of [3, 4, 6, 8, 12]) {
+    const life = 0.5 - 1 / n;
+    const el = cannonAt(set, locate, set.p0, aim, { n, speed: len / life, life });
+    assert.ok(el.closed, `${n} shots: the destination also fires one shot before the offset`);
+    const solved = solveCannon(set, locate, el);
+    assert.ok(solved.ok, solved.why);
+    close(solved.el.life, life, 1e-9, 'Solve uses the offset stored on the surface');
+    const dr = createDrawing();
+    addItem(dr, unfolded('E', solved.el));
+    const copy = unpackDrawing(JSON.parse(JSON.stringify(packDrawing(dr, 'E'))), 'E');
+    assert.ok(foldItem(copy.items[0], set, locate).closed);
+  }
+});
+
+test('search exhaustion does not imply that the surface has no closed paths', () => {
+  const { set, locate } = lay('o');
+  const el = cannonAt(set, locate, set.p0, [1, 0, 0], { n: 1, speed: 1, life: 1 });
+  const limited = solveCannon(set, locate, el, T, { runs: 0 });
+  assert.equal(limited.ok, false);
+  assert.match(limited.why, /No closed path found/);
+  assert.equal(limited.el, el);
+  assert.ok(solveCannon(set, locate, el).ok);
+});
+
 test('Solve under an offset in time: the ball comes in when the copy it reaches fires, that copy\'s offset counted', () => {
   let opened = 0;
   for (const [sig, text] of [['2222', 't2.1.0.0'], ['*442', 't2.1.0.0'], ['333', 't3.1.2'], ['433', 't3.0.1'], ['332', 't3.1.2'], ['*237', 't2.1.1.1']]) {

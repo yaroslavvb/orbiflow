@@ -26,14 +26,15 @@ function past(history, at) {
 // missing counterpart counts. A blank grid is not evidence of a match.
 function compare(plan, history, clock, bytes) {
   let pairs = 0, sum = 0, delayed = 0, delaySum = 0;
+  const groups = Math.ceil(plan.slots.length / 3);
   for (const [i, slot] of plan.slots.entries()) {
     const bracket = past(history, clock - slot.lag);
     if (!bracket) return null;
     const { a, b, f } = bracket;
     const before = k => (a[k] + (b[k] - a[k]) * f) / 255;
     let used = 0;
-    for (let r = 0; r < plan.count; r++) {
-      const j = 16 * r, k = j + 4 * (i + 1);
+    for (let r = Math.floor(i / 3); r < plan.count; r += groups) {
+      const j = 16 * r, k = j + 4 * (i % 3 + 1);
       if (!bytes[j + 3] || !a[k + 3] || !b[k + 3]) continue;
       const rgb = [before(k), before(k + 1), before(k + 2)];
       if (Math.max(bytes[j], bytes[j + 1], bytes[j + 2], 255 * Math.max(...rgb)) < 2) continue;
