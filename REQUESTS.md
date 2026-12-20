@@ -24065,3 +24065,20 @@ readers' counts were checked only where this entry says "by script".
 - 11. 400 focused unit checks passed. The Playwright WebKit guard was skipped because WebKit was unavailable. All 9 browser checks in 3 sections passed. These are Chromium runs at configured sizes. No physical iPad, Pixel, Safari or display capture was tried. A shader that silently ignores its inputs can still fool a renderer-based check.
 
 **Waiting for his look** · [432 Jets](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&z=0.801) and [Quotient](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&chart=klein&marks=0) on laptop or iPad.
+
+## Sat 19 Dec 2026, typed in a session · Audit the looping solver and its controls · Hub #445
+
+> Can you audit my looping solver with the time offsets? Does it make sense to add some controls because the solution is not unique? What degrees of freedom do I have?
+
+**Class.** Which time offsets the surface allows, which source timings the artist can choose and how the Jets and Draw solvers select a response.
+
+**Result.** [Which loops can you choose?](reports/loop-timing-audit/README.md) records the measurements on `efed9a33` and its published app `84caca4`. Two initial velocity fields approached the same response on ∗642 and 733. Changing the relative timing of the three ∗642 sources produced two distinct repeating responses with different forcing. A local, offline preview of ∗642 compares Original, Together and Relay, two relative jet delays and a well delay. Draw has several genuine choices of route and flight time. The audit found lost phases at coincident wells, a missing fourth generator and a timing preference in Draw that can pick a larger speed change. No production solver change or release. The findings went into Discussion for the time-offset work.
+
+- 0. Checked schedules across flat and hyperbolic examples, jet and well inputs, the two trajectories and the separate Draw solver. No exhaustive catalogue or uniqueness claim.
+- 4. The local preview opens at the default ∗642 timing. Checked laptop and Pixel 10 layouts in Chromium at scale 1 on the mini.
+- 5. Timing edits are temporary in this preview. Reset or reload restores the original timing. No production address change.
+- 6. Tried all three presets, slider keys, Pause, Resume, Reset and disabling wells in the preview.
+- 7. The prototype preserves the three-second delay between the two jets of each pair. The existing well issue is documented and reproducible with wells on.
+- 9. Inspected the labels and timeline at both widths.
+- 10. Measured velocity recurrence separately from rendered repeats and generator agreement. The older ∗236 well check failed and the isolated jet checks passed.
+- 11. This was an audit and prototype. No full gate, Safari, physical iPad or Pixel tests, or fluid checks on the sphere.
