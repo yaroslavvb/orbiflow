@@ -28,12 +28,15 @@ export function gpu(canvas) {
     gl.texParameteri(texture2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return { texture };
   }
-  function field(size, { mipmaps = false } = {}) {
+  function field(size, { mipmaps = false, lookup = false } = {}) {
     const texture = gl.createTexture();
     gl.bindTexture(texture2D, texture);
     const levels = mipmaps ? 1 + Math.floor(Math.log2(size)) : 1;
-    gl.texStorage2D(texture2D, levels, gl.RGBA16F, size, size);
-    gl.texParameteri(texture2D, gl.TEXTURE_MIN_FILTER, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    // A half-float atlas address can drift nearly half a texel on every
+    // pass. Addresses are read exactly once per pixel, without filtering.
+    gl.texStorage2D(texture2D, levels, lookup ? gl.RGBA32F : gl.RGBA16F, size, size);
+    if (lookup) gl.texParameteri(texture2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(texture2D, gl.TEXTURE_MIN_FILTER, lookup ? gl.NEAREST : mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(texture2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(texture2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const buffer = gl.createFramebuffer();

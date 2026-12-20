@@ -69,7 +69,9 @@ const injection = `
     vec2 xy = disc(fract(p*side)), v = flowUV(p);
     float id = mod(pageId(p),phases);
     float phase = fract((id<divisions?1.:-1.)*seconds/${TC_PERIOD.toFixed(1)} + mod(id,divisions)/divisions);
-    vec4 value = ink ? texture(dye,p) : vec4(flow(p),0.,0.);
+    // A neighbouring texel may live on a different clock or ink page.
+    // Only the display can use mipmaps. The solver needs the previous step.
+    vec4 value = ink ? textureLod(dye,p,0.) : vec4(flow(p),0.,0.);
     vec2 rank = vec2(0.), back = -dt*zInkFlow(velocity,v);
     float b2 = dot(back,back), cell = scale(p)*max(span.x,span.y)*side/float(textureSize(dye,0).x);
     for (int i=0; i<sourceCount; i++) {
@@ -152,7 +154,7 @@ function create(gpu, scene, run, tc) {
   const dye = gpu.field(dyeRes,{ mipmaps:true });
   const predicted = gpu.field(dyeRes), painted = gpu.field(dyeRes);
   const geometry = scene.glsl + atlas;
-  const lookup = flow(), inkLookup = gpu.field(dyeRes);
+  const lookup = gpu.field(simRes,{ lookup:true }), inkLookup = gpu.field(dyeRes,{ lookup:true });
   const map = gpu.pass(geometry+boundary,config);
   map(lookup);
   map(inkLookup,pigments);
@@ -162,7 +164,7 @@ function create(gpu, scene, run, tc) {
       const code = geometry + fluid + (expression.startsWith('inject') ? injection : '');
       passes.set(expression,gpu.pass(code+`
         void main() {
-          vec4 warp = texture(lookup,uv);
+          vec4 warp = texelFetch(lookup,ivec2(gl_FragCoord.xy),0);
           if (dot(warp.zw,warp.zw) < .25) { result=vec4(0.); return; }
           vec2 p = warp.xy, t = normalize(warp.zw);
           float sign = length(warp.zw)>1.5 ? -1. : 1.;

@@ -24868,3 +24868,39 @@ The 116 source files include whole imports with unused exports. Counted the temp
 - 11. Added regression tests for the editor, projections, camera and palettes. Native Safari, physical iPads, Pixels, the laptop display and the full gate were not tried.
 
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Log-radial 3333](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=3333&chart=log&print=jets)
+
+## Sun 20 Dec 2026 · typed · Minimal Slow navigation and title · Hub #459
+
+> Also, reuse the navigation from the main Wispr Flow app. There is pencil-to-finger navigation, and I want the same kind of inertial behavior to exist in the new app. Also, give me the number of lines in Orbiflow as part of the title. When I'm playing around with it, I want to be aware of how many lines there are, rounded to the nearest thousand.
+
+**Class.** Share the main Orbiflow viewer's input across the supported geometries and keep the size of Minimal Slow visible.
+
+**Built.** Minimal Slow uses the original gesture controller. A new contact can catch the glide, a finger can continue a Pencil stroke, and a pinch can pan, turn and zoom in one exposure. Both the heading and tab title show the rounded source size. This build has 44,552 lines across 138 files and the borrowed sections of HTML and CSS, shown as 45k lines. The [guide](minimal/README.md) defines the count. See the combined checks below.
+
+**Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow)
+
+## Sun 20 Dec 2026 · n-1220-152755-1 · Hard color boundary in Minimal Slow Jets · Hub #459
+
+<!-- orbiflow-report visual 2026-12-20T15:27:55-08:00 -->
+> Also, I think the solver isn't quite right. The color symmetries don't restrict the color of a copy of a fundamental cell. It just says that the colors are permuted. Currently, there is a hard boundary between two different copies of the cell.
+
+**Class.** Dye transport and independent feature inks across color permutations, including simultaneous clock changes.
+
+**Built.** Reproduced the orange and blue split in the supplied ∗642 camera. Its third mirror swaps both colors and shifts time by half a period. The solver accepted the right action. Every nozzle had started in slot zero, and adjacent texture lookups across the mirror could select a coarse mipmap of unrelated clock and pigment pages. Jets now starts each nozzle in its feature ink, retaining the preference for an invariant ink beside a mirror. Transport always samples the base level with full-precision lookup coordinates. The display keeps its mipmaps. This leaves the original assignment and clock intact. No edge mask or extra blur.
+
+**Combined checks against the principles.** 153 focused tests and three browser probes passed on the mini.
+
+- 0. Exercised all twelve charts for navigation and all four patterns for layout. Covered plain, timed, cyclic and arbitrary color assignments in unit tests.
+- 1. Used the chart registry, three geometry families and the existing catalog and palette tests.
+- 2. Simulated pen and finger throws, catching, overlapping handoff, stationary lift, simultaneous pan, pinch and twist. Checked wheel navigation.
+- 3. The camera composes moves on a single path before exposure. Tested movement with the pattern paused and shared samples for marks.
+- 4. Reviewed Chromium stills and checked controls at five device and four embedded sizes in both color preferences.
+- 5. Reopened the reported camera and its original color and time token. The view probe also reloaded cuts.
+- 6. Checked fresh contact after catching a fling and existing panel controls. Physical Pencil contact remains untried.
+- 7. Verified a matching pair of complementary pigment and phase pages across the mirror. The smaller solver still simulates the phases forward.
+- 8. Counted the title at build time. Full-precision lookup textures cost eight extra bytes per grid point. No speed benchmark.
+- 9. Checked that the short line count agrees in the dock and browser tab, with a separate rounding test.
+- 10. Measured 400 neighboring pixel pairs across a controlled bright spot in the saved view. The 95th percentile of the largest RGB channel jump fell from 42 to 1 out of 255. The maximum fell from 85 to 2. Automated browser probes used the collector guard.
+- 11. Saved the input and bright-spot regression checks. Native Safari, actual iPads, Pencil, Pixels, the laptop display and the full gate were not tried.
+
+**Waiting for his look** · [Reported ∗642 Jets view](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&p=k0-k1-k2&c=&print=jets&chart=disc&tc=c2.0.0.1_t2.0.0.1&camera=2.8591752329_0.040728981_-0.1001976661_-0.4456228028_0.8995354891_0.0879987419_-0.947823826_-0.4398922402_0.3031092017_-0.3113674477_-0.0516650677_1.048627182_0_0_1_1)

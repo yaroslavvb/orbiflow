@@ -27,20 +27,24 @@ export function jetPalette(scene, tc, jets, radius) {
   const planes = colored ? tc.n : 1;
   const inks = colored ? Array.from({ length:tc.n }, (_,i)=>tcInk(tc.n,i)) : JET_INKS;
   const inkA = inks.flatMap(k=>k.a), inkB = inks.flatMap(k=>k.b);
-  if (!colored) return { planes, inkA, inkB, slots:featureSlots(scene.features,jets.length,inks.length) };
+  const slots = featureSlots(scene.features,jets.length,inks.length);
+  if (!colored) return { planes, inkA, inkB, slots };
 
-  // A plume beside a mirror and its reflection should share an ink whenever
-  // the permutation has a fixed point. Else the home copy starts at slot 0.
+  // A symmetry permutes the feature inks. It never assigns a single ink
+  // to a whole cell. Prefer an invariant ink for a plume beside a mirror.
   const mirrors = scene.walls.flatMap(({ matrix:M },vi) =>
     det(M)<0 && mul(M,M).every((x,i)=>Math.abs(x-I3[i])<1e-6) ? [{ M,vi }] : []);
-  const slots = jets.map(([x,y],i) => {
+  jets.forEach(([x,y],i) => {
     const f = 1/(1+scene.G.sgn*(x*x+y*y)/4);
     const p = apply(scene.world,[x*f,y*f,2*f-1]);
     const near = tcMirrorBeside({ kind:scene.kind,mirrors },p);
     const kind = scene.features[i]?.kind;
-    if (!near || (kind!=='corner' && kind!=='mirror' && near.dist>=2*radius)) return 0;
+    if (!near || (kind!=='corner' && kind!=='mirror' && near.dist>=2*radius)) return;
     const perm = tc.walls[near.vi].perm;
-    return Math.max(0, perm?.findIndex((v,k)=>v===k) ?? 0);
+    if (perm && perm[slots[i]] !== slots[i]) {
+      const fixed = perm.findIndex((v,k)=>v===k);
+      if (fixed>=0) slots[i] = fixed;
+    }
   });
   return { planes, inkA, inkB, slots };
 }

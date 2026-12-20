@@ -46,7 +46,8 @@ export function shell(viewer) {
   const about = menu('info-btn', 'info', 'About this view', help);
   const entry = el('form', { className: 'signature' }, field, cost, book);
   const dock = el('aside', { id: 'dock', ariaLabel: 'Pattern controls' },
-    el('header', {id:'ctrl-bar'}, meter, el('h1', {}, 'Orbiflow'),
+    el('header', {id:'ctrl-bar'}, meter, el('h1', {}, 'Orbiflow',
+      el('small', { title:'Source lines including dependencies, rounded to the nearest thousand' }, ' · __SOURCE_SIZE__')),
       el('div', { className: 'bar' }, entry, go, home,
         key('full-btn', 'full', 'Picture only (Esc to return)', () => full(true))),
       el('div', { className: 'tools win-foot' }, marks, prints, views, tc, about)),

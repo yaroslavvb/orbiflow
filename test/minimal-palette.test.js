@@ -45,6 +45,16 @@ test('Jets and Clocks use Orbiflow’s palette order for every colour count', ()
   }
 });
 
+test('Symmetry permutes independent jet colours within a cell, including with delayed copies', () => {
+  for (const token of ['c2.0.0.1','c2.0.0.1_t2.0.0.1']) {
+    const scene = kernel(surface('*642')), tc = solve(scene,token);
+    const jets = nozzles(scene,tc);
+    const { slots } = jetPalette(scene,tc,jets,.15*scene.inradius);
+    assert.deepEqual(slots,featureSlots(scene.features,jets.length,2));
+    assert.deepEqual(new Set(slots),new Set([0,1]));
+  }
+});
+
 test('A corner jet uses the fixed ink of the neighbouring mirror', () => {
   const scene = kernel(surface('*642'));
   const tc = { n:3,walls:scene.walls.map(()=>({ perm:[1,0,2] })) };

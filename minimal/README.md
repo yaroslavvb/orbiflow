@@ -4,7 +4,7 @@
 
 Start with [∗642 Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&tc=c2.0.0.1_t2.0.0.1&print=jets). Open **Layers** to try Clocks, Pebbles or Quotient. Type an orbifold symbol and press Enter, or open the book. Try `oo`, `∗∞∞∞`, `o` and `*532`. The View menu follows the geometry.
 
-Drag or scroll to move. Pinch or use the wheel to zoom. Twist or use Shift + wheel to turn. **Space** pauses the pattern while you move the camera. **G** shows generators.
+Drag with a Pencil, finger or mouse. Lift while moving to glide, then touch again to catch the picture. You can put a finger down before lifting the Pencil and continue from there. A two-finger slide pans, a pinch zooms and a twist turns. Scroll with a trackpad to pan or use a mouse wheel to zoom. Shift + wheel turns. **Space** pauses the pattern while you move the camera. **G** shows generators.
 
 | Control | Press | Hold, right-click or press ↓ on the key |
 | --- | --- | --- |
@@ -15,6 +15,8 @@ Drag or scroll to move. Pinch or use the wheel to zoom. Twist or use Shift + whe
 Try [3333 in log-radial view](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=3333&chart=log&print=jets). Its initial Reach is 2.75. The [original radial functions](../src/radial-chart.js) choose a starting distance from the area of each surface. Moving the slider sets a personal value for that projection. Return to the marked default to let the surface choose again. Links use `reach` or `pull`.
 
 **Time + Color** appears for Jets and Clocks. Select a tab, then a number and a colored generator chip. The picture and link update immediately. Related offsets can move together to satisfy the group relations. Clear resets the active tab. Try [a saved four-color ∗2223](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0) and switch between generator sets to describe the same picture in different ways.
+
+The title shows the source size rounded to the nearest thousand. [The build](build.mjs) counts each source file in the viewer’s dependency graph once, including shared imports, comments, blank lines and exports that the bundler later drops. It includes the page template and just the borrowed sections of the original HTML and CSS. It excludes tests, build scripts and generated bundles. The build log gives the exact count.
 
 ## The path from a symbol to a pixel
 
@@ -42,6 +44,7 @@ Start in [main.js](main.js). A command constructs a candidate in [view.js](view.
 | --- | --- |
 | Symbols, domains, named generators | [surface.js](surface.js), adapter to the full viewer's parser, model and group |
 | Hyperbolic, Euclidean or spherical math | [geometry.js](geometry.js), shared metric, GPU fold and camera rebasing |
+| How the hand moves the picture | [input.js](input.js) connects the [original gesture controller](../src/pattern-gestures.js) to the camera. Pan, turn and zoom share one shutter path. |
 | Where to look | [paths.js](paths.js), [camera.js](camera.js), [charts.js](charts.js) |
 | Original popovers and their bindings | [navigation.js](ui/navigation.js), [chart-settings.js](ui/chart-settings.js), [card markup and styles](build.mjs) |
 | What to paint | [prints/](prints/), [marks.js](marks.js), [render.js](render.js) |
@@ -52,7 +55,7 @@ Start in [main.js](main.js). A command constructs a candidate in [view.js](view.
 
 The scope is spherical surfaces, Euclidean wallpaper groups and hyperbolic surfaces. Rosettes and the seven frieze groups open in [full Orbiflow](https://yaroslavvb.github.io/orbiflow/). Hyperbolic cusps such as `*iii` stay available here.
 
-[catalog.js](catalog.js) picks the supported names at build time. [surface.js](surface.js) uses the original parameter codec, group construction and feature positions. [geometry.js](geometry.js) is the single geometry interface for the viewer. It gives the camera, paths, patterns and generator labels the same metric and wall table. JavaScript and GLSL use the same crossing order, limit and signed color and time shifts. Their tolerances differ because shader floats have less precision. The teaching example contributes only gesture handling, WebGL utilities and the fluid equations.
+[catalog.js](catalog.js) picks the supported names at build time. [surface.js](surface.js) uses the original parameter codec, group construction and feature positions. [geometry.js](geometry.js) is the single geometry interface for the viewer. It gives the camera, paths, patterns and generator labels the same metric and wall table. JavaScript and GLSL use the same crossing order, limit and signed color and time shifts. Their tolerances differ because shader floats have less precision. The teaching example contributes the WebGL utilities and the fluid equations.
 
 ### Parameters for a future cut editor
 
@@ -96,9 +99,9 @@ A tile crossing changes orientation, color and the clock. The CPU reduces the ca
 
 **Color and time.** Each generator acts on up to eight inks and on a clock with up to twelve divisions. **Any permutation** lets a mirror exchange two colors while keeping a third fixed. A reversal also changes how delays compose. The [editor](ui/solver.js) uses the original relation solver and generator names. An impossible choice leaves the last valid view and link intact and explains the problem in the card. The specialized intrinsic coloring `*238c` remains in the full viewer.
 
-**Inks.** [The shared palette](../src/ink-palette.js) defines the original two-tone inks, the order for each palette size and the Clocks blend. [The ink assignment](palette.js) keeps a feature’s own ink for timing-only symmetries. When colors move, a nozzle along a mirror takes a color the mirror fixes if possible. Pebbles uses the original feature colors and Quotient uses the original pairs of light and dark tones across cuts.
+**Inks.** [The shared palette](../src/ink-palette.js) defines the original two-tone inks, the order for each palette size and the Clocks blend. [The ink assignment](palette.js) keeps a feature’s own ink for timing-only symmetries. Each nozzle starts with its feature’s ink. Near a mirror it prefers a color the mirror keeps, when one exists. In the default ∗642, two inks are present in each cell. A crossing of the third mirror swaps both inks and shifts the clock by half a period. Pebbles uses the original feature colors and Quotient uses the original pairs of light and dark tones across cuts.
 
-**Jets.** Time phases and reversals occupy separate tiles in the simulation texture. Dye colors share the same velocity field. The boundary lookup carries velocity and dye between neighboring copies. Each step injects ribbon ink, updates vorticity, projects velocity and advects dye. The camera samples that field at every zoom. Time reversals drive the nozzles backwards. Dissipating dye cannot retrace its entire history. Minimal keeps its own nozzle placement and finite grid, so plume shapes and fine detail can differ from the full viewer.
+**Jets.** Time phases and reversals occupy separate tiles in the simulation texture. Dye colors share the same velocity field. The boundary lookup stores full-precision coordinates and carries velocity and dye between neighboring copies. The solver reads the finest dye grid even when adjacent pixels lie far apart in texture memory. Only the final picture uses coarser levels for small details and glow. Each step injects ribbon ink, updates vorticity, projects velocity and advects dye. The camera samples that field at every zoom. Time reversals drive the nozzles backwards. Dissipating dye cannot retrace its entire history. Minimal keeps its own nozzle placement and finite grid, so plume shapes and fine detail can differ from the full viewer.
 
 **Links.** Minimal imports the original `v` orientation, `z` and `pan` and saves its complete pose in `camera`. A link records the view and settings. Fluid history, the full app’s deep zoom and extra Peirce offsets are outside this format.
 
@@ -197,6 +200,8 @@ python3 -m http.server 8000 --directory docs
 ```sh
 node --test test/minimal-*.test.js test/orbiflow-minimal-slow.test.js
 node test/minimal-view.browser.mjs --probe
+node test/minimal-input.browser.mjs --probe
+node test/minimal-jets.browser.mjs --probe
 ```
 
 `minimal.frame()` shows the latest frame, including per-layer exposure, step, timing and skip count. `minimal.episodes()` shows recent completed episodes. The short meter estimates timing from browser callbacks. One shared skip account feeds the bar and collector. Human visits on the two production hosts report under `orbiflow-minimal-slow`. Automated and local checks stay out of the database. Saved reports reopen the starting view without replaying gestures.

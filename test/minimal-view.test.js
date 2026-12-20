@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEVICES } from '../tools/lib/devices.mjs';
+import { input } from '../minimal/input.js';
 import { camera } from '../minimal/camera.js';
 import { charts, chartShader } from '../minimal/charts.js';
 import { apply, dot, kernel } from '../minimal/geometry.js';
@@ -80,10 +81,12 @@ test('wheel zoom settles at the pointer on all screens, even when paused', () =>
   for (const {viewport} of DEVICES) {
     const eye = eyeFor(state,viewport);
     const z = eye.view().radius, at = [viewport.width*.44,viewport.height*.49];
-    eye.wheelZoom(at,Math.log(2));
-    eye.expose(100,1/60,6);
+    const hand = input({addEventListener(){},getBoundingClientRect:()=>({...viewport,left:0,top:0})},state,eye);
+    const step = now=>eye.expose(now,1/60,6,hand.step(now,1/60));
+    hand.zoomBy(Math.log(2),...at);
+    step(100);
     assert.ok(eye.view().radius>z && eye.view().radius<z*2);
-    for (let i=1;i<=30;i++) eye.expose(100+i*17,1/60,6);
+    for (let i=1;i<=60;i++) step(100+i*17);
     assert.ok(Math.abs(eye.view().radius/z-2)<1e-8);
     assert.ok(Math.abs(eye.view().center[0]-(viewport.width-at[0]))<1e-6);
   }

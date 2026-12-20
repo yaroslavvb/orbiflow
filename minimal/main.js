@@ -1,6 +1,6 @@
 import '../src/frame-clock.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
-import { gestures } from '../docs/orbiflow-minimal-slow/gestures.js';
+import { input } from './input.js';
 import { decode, encode, update } from './view.js';
 import { camera } from './camera.js';
 import { renderer } from './render.js';
@@ -20,6 +20,7 @@ const monitor = telemetry(__BUILD__);
 const display = renderer(canvas,run);
 let last = 0, id = 0, time = 0, action = '', dirty = true, ui;
 const eye = camera(canvas,state,mark);
+const hand = input(canvas,state,eye,reset);
 let lastAddress = 0, hash = '';
 
 function mark(event) {
@@ -42,6 +43,7 @@ function change(patch) {
   const reset = state.scene !== next.scene;
   const reproject = state.chart !== next.chart || 'chartParam' in patch;
   const switched = state.tc?.shifts !== next.tc.shifts;
+  if (reset || switched || reproject || 'dir' in patch || 'playing' in patch) hand.stop();
   Object.assign(state,next);
   if (reset) eye.reset(false,patch);
   else if (switched) {
@@ -56,6 +58,7 @@ function change(patch) {
   save(performance.now(),true);
 }
 function reset() {
+  hand.stop();
   const frame = state.places.find(p=>p.id===state.centerId)?.frame;
   eye.reset(false,{frame,dir:state.dir});
   save(performance.now(),true);
@@ -79,17 +82,19 @@ function open() {
 }
 
 const message = open();
-ui = shell({ state,eye,change,reset,focus,catalog:__CATALOG__,
+ui = shell({ state,eye,hand,change,reset,focus,catalog:__CATALOG__,
   preview(i) { state.preview=i; } });
 ui.error(message);
-gestures(canvas,{ ...eye, reset },()=>change({ paused:!state.paused }));
 window.addEventListener('keydown',event=>{
-  if (event.code==='KeyG' && !event.metaKey && !event.ctrlKey && !event.repeat &&
-      !event.target.closest?.('button,input,select,textarea')) change({ marks:!state.marks });
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.repeat ||
+      event.target.closest?.('button,input,select,textarea,[contenteditable]')) return;
+  if (event.code==='KeyG') change({ marks:!state.marks });
+  if (event.code==='KeyR') reset();
+  if (event.code==='Space') { event.preventDefault(); change({ paused:!state.paused }); }
 });
 window.addEventListener('hashchange',()=>ui.error(open()));
 new ResizeObserver(eye.resize).observe(canvas);
-document.addEventListener('visibilitychange',()=>{ last=0; eye.clear(); pacer.resetCadence(); });
+document.addEventListener('visibilitychange',()=>{ last=0; hand.stop(); eye.clear(); pacer.resetCadence(); });
 window.addEventListener('pagehide',event=>{
   save(performance.now(),true);
   if (!event.persisted) monitor.close();
@@ -103,7 +108,8 @@ function tick(now) {
   last = now;
   const delta = state.paused ? 0 : dt;
   time += delta;
-  const camera = eye.expose(start,dt,taps.choose(run,state.shutter));
+  const navigating = hand.step(start,dt);
+  const camera = eye.expose(start,dt,taps.choose(run,state.shutter),navigating);
   save(now);
   const picture = frame(state,camera,{
     id:++id, now, beat, delta, time, zoom:eye.pose().zoom, hash,

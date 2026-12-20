@@ -23,10 +23,6 @@ export function viewCard(viewer, key, closeOthers, center) {
   parameter.onkeydown = () => { stepping = true; };
   parameter.onkeyup = parameter.onblur = () => { stepping = false; };
 
-  function adjust(scale, angle) {
-    const { center } = eye.view();
-    eye.move(center,center,scale,angle);
-  }
   function syncShutter() {
     row.querySelector('input').value = state.shutter;
     row.lastElementChild.textContent = state.shutter + ' ms';
@@ -40,9 +36,9 @@ export function viewCard(viewer, key, closeOthers, center) {
     }),
     setView:chart=>change({chart}),
     zoom:() => ({ z:eye.pose().zoom, min:chartZoomMin(state.chart), max:ZOOM_MAX }),
-    zoomBy:d=>adjust(Math.exp(d),0),
+    zoomBy:viewer.hand.zoomBy,
     canTurn:()=>state.chart!=='band',
-    turnBy:angle=>adjust(1,angle),
+    turnBy:a=>viewer.hand.turnBy(-a),
     param:() => {
       const p = state.chartParameter;
       return p && { ...p, v:p.value, snap:stepping ? 0 : RADIAL_SNAP };
