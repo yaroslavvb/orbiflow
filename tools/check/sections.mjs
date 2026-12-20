@@ -301,5 +301,6 @@ export const FILES = [
   'pane/the-pants-layer-each-pair-of-pants-in-its-own-colour-a-slider.mjs',
   'pane/the-pants-layer-on-the-flat-surfaces-a-cut-parts-in-two.mjs',
   'ui/time-reversal-in-time-color.mjs',
+  'fluid/a-zoomed-stream-is-a-ribbon-with-a-sharp-side.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

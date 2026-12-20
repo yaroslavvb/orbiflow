@@ -21,6 +21,13 @@ import {
 import { withClass } from './device-profile.js';
 import * as plan from './plan-fluid-step.js';
 
+/**
+ * A frame of the fluid longer than this, in seconds, carries a window's dye once (stepTwoDFrame, longFrameFirstHalf).
+ * Not at a sixtieth: there the window carried once left 3 and 4 ribbed lines in two of fourteen zoomed views, where
+ * two carries leave none (Sat 19 Dec 2026).
+ */
+export const LONG_FRAME_S = 1 / 50;
+
 function packBatchJetHeader(buf, offCol, offRng, jetIdx, color, push, startIdx, copyCount, radius, dyeRadius) {
   const j4 = jetIdx * 4;
   buf[offCol + j4] = color[0];
@@ -424,7 +431,8 @@ function layInk(ctx, p, queue, cusps) {
   const isH = currentDomain.kind === 'H';
   const child = isH && ctx.hypZoomGL && ctx.hypZoomGL.isActive() && typeof ctx.hypZoomGL.leastInk === 'function' ? ctx.hypZoomGL.leastInk() : 0;
   const least = isH ? Math.max(leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, DYE_RES, 0.85), child) : 0;
-  const n = ink.pack(queue, currentDomain, { cusps, least });
+  const late = isH && ctx.hypZoomGL && ctx.hypZoomGL.isActive() && typeof ctx.hypZoomGL.inkLate === 'function' ? ctx.hypZoomGL.inkLate() : 1;
+  const n = ink.pack(queue, currentDomain, { cusps, least, late });
   if (!n) return false;
   gl.useProgram(p.prog);
   gl.uniform1i(p.u.uRes, DYE_RES);
@@ -937,10 +945,10 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
         ? (cuspFullCovEarly || (Number.isFinite(ctx.lastHypEffBlend) && ctx.lastHypEffBlend < 0.03 && !playOrPaint && (!!ctx.lastShut || mAlpha > 0.25)))
         : !!((ctx.lastViewE && ctx.lastViewE.suppress) || (typeof childZoom.isSuppressed === 'function' && childZoom.isSuppressed()));
       if (!childFaded) {
-        const childDt = modeEarly === 0 && ctx.skippedHypChildDt > 0
-          ? Math.min(1 / 20, dt + ctx.skippedHypChildDt)
-          : dt;
+        const waited = modeEarly === 0 ? ctx.skippedHypChildDt : ctx.skippedFlatChildDt;
+        const childDt = waited > 0 ? Math.min(1 / 20, dt + waited) : dt;
         if (modeEarly === 0) ctx.skippedHypChildDt = 0;
+        else ctx.skippedFlatChildDt = 0;
         heldChildItersS.tierNow = tierNow;
         stepTwoDChild(
           ctx, childZoom, childDt, 'semilag',
@@ -1006,6 +1014,13 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
   const useFuse = !!flag('fluid.fusePasses');
   const mode = ctx.modeOfDomain(currentDomain);
   const velOnlySubstep = !!(stepOpts && stepOpts.velOnlySubstep);
+  // A frame of the fluid longer than a fiftieth of a second (a screen that draws under sixty pictures a second),
+  // in its first half. The window's dye then waits for the second half and is carried once, by the whole frame:
+  // a stream's ink is laid once a frame, along the one way that its flow says the dye went since the last lay
+  // (zStreamNozzle), and two carries between two lays go a way of two legs. At a sixtieth the two ways differ by
+  // less than the ribbon's side is wide, and two short carries keep the older ink truer; at a thirtieth the piece
+  // a lay drew ended beside the piece before it, a notch to a frame (STREAM_INK.late).
+  const longFrameFirstHalf = velOnlySubstep && !ctx.multiscale && Number.isFinite(stepOpts.fullDt) && stepOpts.fullDt > LONG_FRAME_S;
   const hasCuspsOnDomain = mode === 0 && cuspCount > 0;
   const cuspReady = hasCuspsOnDomain && (!cuspGL.isReady || cuspGL.isReady(true));
   const cuspBypassed = !cuspReady || cuspCadence === 'off' || (cuspCadence === 'zoom' && !anyCuspZoomedState(cuspState, cuspCount));
@@ -1258,7 +1273,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
       ctx.setLastWritten((typeof cuspGL.lastWrittenFbo === 'function' && cuspGL.lastWrittenFbo()) || dyeFbo.read.fbo, ctx.simIsFloat);
     }
     if (mode === 0 && hypZoomGL && hypZoomGL.isActive()) {
-      if (velOnlySubstep && !ctx.multiscale && (ctx.isPowerVrD || devNow.gpuClass === 'tablet_high' || (hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10)))) {
+      if (velOnlySubstep && !ctx.multiscale && (longFrameFirstHalf || ctx.isPowerVrD || devNow.gpuClass === 'tablet_high' || (hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10)))) {
         ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + childBaseDt2D);
       } else {
         const lvH = ctx.lastViewH;
@@ -1332,13 +1347,17 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
           simTime: ctx.simTime, dt: childBaseDt2D, forceFadeOut: !!lvE.forceFadeOut,
         }, pendingTransitions);
       }
-      if (zoomGL.isActive()) {
+      if (zoomGL.isActive() && longFrameFirstHalf) {
+        ctx.skippedFlatChildDt = Math.min(1 / 20, ctx.skippedFlatChildDt + childBaseDt2D);
+      } else if (zoomGL.isActive()) {
+        const flatStepDt = ctx.skippedFlatChildDt > 0 ? Math.min(1 / 20, childBaseDt2D + ctx.skippedFlatChildDt) : childBaseDt2D;
+        ctx.skippedFlatChildDt = 0;
         flatChildAdvectS.dyeOnly = dyeOnly;
         flatChildAdvectS.highMotion = highMotion;
         flatChildAdvectS.tierNow = tierNow;
         flatChildAdvectS.childDyeAdvect = childDyeAdvect;
         stepTwoDChild(
-          ctx, zoomGL, childBaseDt2D,
+          ctx, zoomGL, flatStepDt,
           plan.flatChildAdvect(ctx.dev, flatChildAdvectS),
           childIters2D, false, true, stepOpts?.stepClock,
         );

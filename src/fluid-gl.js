@@ -182,6 +182,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     fastTouchDragActive: false,
     skippedSphereChildDt: 0,
     skippedHypChildDt: 0,
+    skippedFlatChildDt: 0,
     lastWrittenFbo: null,
     lastWrittenIsFloat: false,
     lastSceneTex: null,
@@ -314,6 +315,10 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       drsScale, isPhone, gpuClass, multiscale,
       dyeOnly: ctx.dyeOnly,
       hypZoomActive: !!(hypZoomGL && hypZoomGL.isActive()),
+      // (the hyperbolic window as it stands: its grids, its half-extent in its own frame, and how often its ink was laid anew)
+      hypZoomWin: hypZoomGL && hypZoomGL.isActive() && typeof hypZoomGL.winInfo === 'function'
+        ? { ...hypZoomGL.winInfo(), halfR: hypZoomGL.halfR(), reprojections: hypZoomGL.dyeReprojections() }
+        : null,
       sphereZoomActive: !!(sphereZoomGL && sphereZoomGL.isActive()),
       bloomActive: !!flag('fluid.bloom'),
       shockActive: !!ctx.shockActive,

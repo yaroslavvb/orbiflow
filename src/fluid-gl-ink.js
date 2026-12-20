@@ -23,6 +23,7 @@ import { createGlBuffer } from './gl-utils.js';
 import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { twistRgb, permOf } from './color-sym.js';
+import { packInkWas } from './fluid-zoom-core.js';
 
 defineFlag('fluid.inkTiles', true, {
   desc: 'Lay the ink of a step in one draw over the tiles it falls on, instead of passes over the whole picture',
@@ -85,20 +86,21 @@ void placeCorner(vec2 lo, vec2 hi, bool all) {
 // copies before fetching the ink's radius and colour. The widest spot uses the
 // same grid floor as the final test, with room above the soft cutoff of 14.
 // Copies are ordered by ink, so skipping a zero weight can only delay a flush.
-const hypReach = `
+// (`late`: how many times further a window lists a stream's copy when its lay comes late, STREAM_INK.late)
+const hypReach = (late) => `
     float widest = max(uInkHow[0].y, minR);
-    float reach2 = 14.1 * max(1e-6, widest * widest);`;
+    float reach2 = 14.1 * ${late ? `${late} * ${late} * ` : ''}max(1e-6, widest * widest);`;
 const hypDistance = `
       float d2 = 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
       if (d2 > reach2) continue;`;
 
 /** Which of a tile's copies a texel asks, and the ink of one after another, in the order of the queue. */
-const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false }) => `
+const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false, stream = null }) => `
   vec4 cur = vec4(0.0);
   {
     int ink = -1;
     float wSum = 0.0, r2Inv = 1.0;
-    bool hard = false;${hyperbolic ? hypReach : ''}
+    bool hard = false;${stream ? `\n    bool swept = false;\n    ${stream.vars}` : ''}${hyperbolic ? hypReach(stream && stream.late) : ''}
     int most = vAll != 0 ? ${INK_COPIES} : ${INK_LIST};
     for (int n = 0; n < ${INK_COPIES}; n++) {
       if (n >= most) break;
@@ -114,8 +116,8 @@ ${lay}
         wSum = 0.0;
         float r = max(uInkHow[of].x, ${radius});
         r2Inv = 1.0 / max(1e-6, r * r);
-        hard = uInkCol[of].w >= 0.5;
-      }
+        hard = uInkCol[of].w >= 0.5;${stream ? `\n        swept = uInkHow[of].z > 0.5;\n        if (swept) { ${stream.open} }` : ''}
+      }${stream ? `\n      if (swept) { ${stream.copy} wSum = 1.0; continue; }` : ''}
       float arg = ${hyperbolic ? 'd2 * r2Inv' : arg};
       if (hard) { if (arg < 1.0) wSum += 1.0 - smoothstep(0.42, 1.0, arg); }
       else if (arg < 14.0) wSum += exp(-arg);
@@ -210,7 +212,8 @@ void main() {
 
 /** The ink of the piece's own picture on the plane: every image of a spot is listed, and the cell is its own neighbour. */
 const E_NEAR_GLSL = `
-void nameNearE(vec2 uv, float circle, float minR, vec2 e1, vec2 e2, bool wrapX, bool wrapY) {
+// late: how many times further a stream's copy is listed (a window whose lay comes late, STREAM_INK.late).
+void nameNearE(vec2 uv, float circle, float minR, vec2 e1, vec2 e2, bool wrapX, bool wrapY, float late) {
   int ink = -1;
   float reach = 0.0;
   for (int i = 0; i < ${INK_COPIES}; i++) {
@@ -219,7 +222,7 @@ void nameNearE(vec2 uv, float circle, float minR, vec2 e1, vec2 e2, bool wrapX, 
     int of = int(at.w + 0.5);
     if (of != ink) {
       ink = of;
-      float r = max(uInkHow[of].x, minR) * (uInkCol[of].w >= 0.5 ? 1.0 : 3.7417) + circle;
+      float r = max(uInkHow[of].x, minR) * (uInkCol[of].w >= 0.5 ? 1.0 : (uInkHow[of].z > 0.5 ? 3.7417 * late : 3.7417)) + circle;
       reach = r * r * 1.001;
     }
     vec2 d = uv - at.xy;
@@ -230,6 +233,9 @@ void nameNearE(vec2 uv, float circle, float minR, vec2 e1, vec2 e2, bool wrapX, 
     vec2 a = d.x * e1 + d.y * e2, b = a + s.x * e1, c = a + s.y * e2, e = b + s.y * e2;
     if (min(min(dot(a, a), dot(b, b)), min(dot(c, c), dot(e, e))) <= reach) nameCopy(i);
   }
+}
+void nameNearE(vec2 uv, float circle, float minR, vec2 e1, vec2 e2, bool wrapX, bool wrapY) {
+  nameNearE(uv, circle, minR, e1, e2, wrapX, wrapY, 1.0);
 }
 `;
 
@@ -279,11 +285,13 @@ export function createFluidInk(gl) {
   let cur = null;
   const openChunk = () => { cur = chunkAt(pack.n++); cur.copies = 0; cur.inks = 0; };
   const closeEmpty = () => { if (cur && !cur.copies) pack.n--; cur = null; };
-  function openInk(need, r, g, b, gain, radius) {
+  function openInk(need, r, g, b, gain, radius, stream, was) {
     if (!cur || cur.inks >= INK_INKS || cur.copies + need > INK_COPIES) openChunk();
     const o = cur.inks * 4, f = cur.buf;
     f[OFF_COL + o] = r; f[OFF_COL + o + 1] = g; f[OFF_COL + o + 2] = b; f[OFF_COL + o + 3] = gain;
-    f[OFF_HOW + o] = radius; f[OFF_HOW + o + 1] = 0; f[OFF_HOW + o + 2] = 0; f[OFF_HOW + o + 3] = 0;
+    // (.z: the ink of a nozzle that stands in a stream, which a window lays as a ribbon with a side; .w: how its
+    // colour has changed since the step before, packInkWas: zStreamInk of fluid-zoom-core.js)
+    f[OFF_HOW + o] = radius; f[OFF_HOW + o + 1] = 0; f[OFF_HOW + o + 2] = stream ? 1 : 0; f[OFF_HOW + o + 3] = stream ? was : 0;
     // First .y holds the largest packed radius of this draw. Chunks are reused.
     f[OFF_HOW + 1] = o ? Math.max(f[OFF_HOW + 1], f[OFF_HOW + o]) : f[OFF_HOW];
     return cur.inks++;
@@ -298,14 +306,15 @@ export function createFluidInk(gl) {
 
     /**
      * Read the queue: every spot's colour once, and the copies of it that come near the piece.
-     * `least`: the largest of the radii that the grids' own cells give a spot (H).
+     * `least`: the largest of the radii that the grids' own cells give a spot (H). `late`: how many times further
+     * a stream's copy is kept, for a window whose lay comes late (STREAM_INK.late).
      */
-    pack(queue, domain, { cusps = null, least = 0 } = {}) {
+    pack(queue, domain, { cusps = null, least = 0, late = 1 } = {}) {
       pack.n = 0; pack.copies = 0; pack.listed = 0; pack.inks = 0; pack.kind = domain ? domain.kind : '';
       cur = null; onCard = -1;
       if (!domain || !queue || !queue.length) return 0;
       if (domain.kind === 'E') packE(queue, domain);
-      else if (domain.kind === 'H') packH(queue, domain, cusps, least);
+      else if (domain.kind === 'H') packH(queue, domain, cusps, least, late);
       closeEmpty();
       for (let i = 0; i < pack.n; i++) { pack.copies += chunks[i].copies; pack.inks += chunks[i].inks; }
       return pack.n;
@@ -338,7 +347,7 @@ export function createFluidInk(gl) {
       const pkt = queue[qi];
       if (!pkt || pkt.kind !== 'E') continue;
       const col = pkt.color || [0.3, 0.85, 0.8], uv = pkt.uv || [0.5, 0.5];
-      const ink = openInk(n, col[0], col[1], col[2], inkGain(pkt), pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14);
+      const ink = openInk(n, col[0], col[1], col[2], inkGain(pkt), pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14, !!pkt.stream, packInkWas(col, pkt.colorWas));
       pack.listed += n;
       for (let k = 0; k < n; k++) {
         const s = syms[k];
@@ -350,7 +359,7 @@ export function createFluidInk(gl) {
     }
   }
 
-  function packH(queue, domain, cusps, least) {
+  function packH(queue, domain, cusps, least, late) {
     const basis = domain.colorSym ? domain.colorSym.basis : null;
     for (let qi = 0; qi < queue.length; qi++) {
       const pkt = queue[qi];
@@ -360,7 +369,7 @@ export function createFluidInk(gl) {
       const radius = pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14;
       if (cusps && isPureCuspWell(pkt, cusps, n, radius)) continue;
       pack.listed += n;
-      const reach = reachSinh(Math.max(radius, least), !!pkt.inkOnly);
+      const reach = reachSinh(Math.max(radius, least), !!pkt.inkOnly, pkt.stream ? late : 1);
       const col = pkt.color || [0.3, 0.85, 0.8], gain = inkGain(pkt);
       // (under a colour symmetry the copies lie in the colours of their own places: one ink to a colour, in the order of the passes)
       for (let code = 0; code < (basis ? 6 : 1); code++) {
@@ -373,7 +382,8 @@ export function createFluidInk(gl) {
         }
         if (!keepH.length) continue;
         const rgb = code ? twistRgb(col, permOf(code), basis) : col;
-        const ink = openInk(keepH.length, rgb[0], rgb[1], rgb[2], gain, radius);
+        const was = code && pkt.colorWas ? twistRgb(pkt.colorWas, permOf(code), basis) : pkt.colorWas;
+        const ink = openInk(keepH.length, rgb[0], rgb[1], rgb[2], gain, radius, !!pkt.stream, packInkWas(rgb, was));
         for (let i = 0; i < keepH.length; i++) {
           const c = keepH[i];
           addCopy(c.q[0], c.q[1], c.q[2], ink);
@@ -386,9 +396,12 @@ export function createFluidInk(gl) {
 /** What the child's blend reads of a spot besides its colour: its strength over one, or 1 where it has an edge. */
 const inkGain = (pkt) => (pkt.inkOnly ? 1.0 : Math.min(0.48, Math.max(-0.4, (pkt.alphaGain || 1) - 1)));
 
-/** How far a spot of radius r is ink at all (where the weight is cut: arg 14, or 1 with an edge), as a sinh, a little over. */
-export function reachSinh(r, hard = false) {
-  const c = (hard ? 0.5 : 7) * r * r * 1.02 + 1e-6;
+/**
+ * How far a spot of radius r is ink at all (where the weight is cut: arg 14, or 1 with an edge), as a sinh, a little
+ * over. `late`: how many times further, for a stream's copy in a window whose lay comes late (STREAM_INK.late).
+ */
+export function reachSinh(r, hard = false, late = 1) {
+  const c = (hard ? 0.5 : 7 * late * late) * r * r * 1.02 + 1e-6;
   return Math.sqrt(c * (c + 2));
 }
 

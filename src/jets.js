@@ -1548,6 +1548,26 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
   const wellSlot0 = Math.max(MAX_JETS, nj), sparkSlots = SPARK_EMITTERS - 4;
   // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
   const jetSparkSlots = set.tc ? sparkSlots - sparkSlots % set.tc.N : sparkSlots;
+  // The colour of a jet's ink where its bands, its flash and its dark part stand: its two tones in turn with a soft
+  // edge between them, drawn to black through the dark part of its round and to white in its flash.
+  const darkOf = (dark) => ((flashing && hot > 0 && TUNE.darkPlume > 0) ? clamp(TUNE.darkPlume, 0, 1) * dark : 0);
+  const shade = (ink, ph, fl, darkMix) => {
+    const tri = ph < 1 ? ph : 2 - ph, color = mix3(ink.a, ink.b, smooth(clamp((tri - 0.3) / 0.4, 0, 1)));
+    if (darkMix > 0) mixTo(color, DARK_PLUME_INK, darkMix);
+    else if (hot > 0 && fl > 0) mixWhite(color, hot * fl * fl);
+    return color;
+  };
+  // The colour it had a step before. A window lays a stream's ink in the colour of the moment the fluid left the
+  // nozzle, between the two (zStreamInk of fluid-zoom-core.js): a ramp of colour laid whole at every step is a stair.
+  // (Not asked on the sphere, whose window lays the soft spot.)
+  const shadeWas = (j, k, ink) => {
+    const tt = t - step;
+    if (tcT > 0) {
+      const s = j.src || 0, ck = tcClock(tcT, j.tph, tt), fph = frac(ck.ph + GOLD * s);
+      return shade(ink, frac(0.5 * (tcBands * ck.ph + 0.37 * s)) * 2, flashing ? flashAt(fph) : 0, darkOf(flashing ? darkAt(fph) : 0));
+    }
+    return shade(ink, (tt * invBand + 0.37 * k) % 2, flashing ? jetFlash(k, tt) : 0, darkOf(flashing ? jetDarkMix(k, tt) : 0));
+  };
   for (let ji = 0; ji < nj; ji++) {
     const j = jets[ji];
     const k = j.index, r = j.wide === undefined ? j.radius : j.wide, live = j.live === undefined ? 1 : smooth(clamp(j.live, 0, 1));
@@ -1571,14 +1591,11 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
     const push = ((u * u) / (2 * r)) * step * wave * live;
     const ca = push * Math.cos(ang), sa = push * Math.sin(ang);
     const ink = inkOfJet(j);
-    const tri = ph < 1 ? ph : 2 - ph;
-    const color = mix3(ink.a, ink.b, smooth(clamp((tri - 0.3) / 0.4, 0, 1)));
-    const darkMix = (flashing && hot > 0 && TUNE.darkPlume > 0) ? clamp(TUNE.darkPlume, 0, 1) * dark : 0;
-    if (darkMix > 0) mixTo(color, DARK_PLUME_INK, darkMix);
-    else if (hot > 0 && fl > 0) mixWhite(color, hot * fl * fl);
+    const darkMix = darkOf(dark);
+    const color = shade(ink, ph, fl, darkMix), colorWas = kind === 'S' ? null : shadeWas(j, k, ink);
     const dyeRadius = inkTune * r * (0.34 + 0.66 * live) * (flashing ? (darkMix > 0 ? 0.84 + 0.26 * darkMix : 0.8 + 0.45 * fl) : 1);
     if (kind === 'E') {
-      out[ji] = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, radius: r, dyeRadius };
+      out[ji] = { kind: 'E', uv: j.uv, v: [ca * j.ahead[0] + sa * j.left[0], ca * j.ahead[1] + sa * j.left[1]], color, colorWas, radius: r, dyeRadius, stream: true };
     } else {
       const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
       for (let ci = 0; ci < nc; ci++) {
@@ -1587,7 +1604,8 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
           ? (c.c !== undefined ? { q: c.q, v: [vx, vy], c: c.c } : { q: c.q, v: [vx, vy] })
           : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
       }
-      out[ji] = isH ? { kind: 'H', copies, color, radius: r, dyeRadius } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius };
+      // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
+      out[ji] = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius };
     }
     if (sparkRate > 0 && kind !== 'S' && fl > 0.15 && live > 0.5 && ji < jetSparkSlots) {
       const n = Math.floor((j.sparkAcc = (j.sparkAcc || 0) + sparkRate * fl * fl * step));

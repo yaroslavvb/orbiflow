@@ -1,5 +1,5 @@
-// stepped-page.mjs — The page on a clock of its own: every frame is a sixtieth of a second later than the last, however
-// busy the machine is. Two pages led by the same hand then go through the same frames, and their pictures can be laid
+// stepped-page.mjs — The page on a clock of its own: every frame is a sixtieth of a second later than the last (or as
+// much later as `ms` says, for a screen that draws fewer pictures), however busy the machine is. Two pages led by the same hand then go through the same frames, and their pictures can be laid
 // side by side; and what a frame makes (programs, framebuffers, draws) and takes (script, the graphics card) can be
 // counted frame by frame. For the checks (tools/check.mjs) and for the measure by passes (tools/perf/frame-passes.mjs).
 //
@@ -14,10 +14,12 @@
  *   card    what the graphics card says it is (the page picks its class by it), or '' for the machine's own
  *   ipad    the browser says it is an iPad: five fingers, the platform, the pointer is the context's
  *   alike   two pages must do the same in the same frame: no program is ready "some frames later", nothing is timed
+ *   ms      how much later each frame is than the last, in milliseconds: a sixtieth of a second, or a slower screen's
+ *           (window.__step.ms, which a page may also set before its first frame)
  */
-export function steppedInit({ card = '', ipad = false, alike = true } = {}) {
+export function steppedInit({ card = '', ipad = false, alike = true, ms = 1000 / 60 } = {}) {
   const real = performance.now.bind(performance), P = WebGL2RenderingContext.prototype, RawChannel = window.MessageChannel;
-  const S = (window.__step = { real, task: 0, gls: [], sources: new WeakMap(), programs: 0, framebuffers: 0, draws: 0, sizes: [], onDraw: null });
+  const S = (window.__step = { real, task: 0, ms, gls: [], sources: new WeakMap(), programs: 0, framebuffers: 0, draws: 0, sizes: [], onDraw: null });
   if (card) {
     const get = P.getParameter;
     P.getParameter = function (p) { return p === 0x9246 ? card : p === 0x9245 ? card.split(' ')[0] + ' Inc.' : get.call(this, p); };
@@ -102,7 +104,7 @@ export function steppedInit({ card = '', ipad = false, alike = true } = {}) {
     S.task = 0; S.sizes = [];
     const was = [S.programs, S.framebuffers, S.draws], a = real();
     if (before) before();
-    advance(1000 / 60);
+    advance(S.ms);
     const script = real() - a;
     await tasksDone(); await tasksDone();
     const b = real();

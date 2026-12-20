@@ -21,7 +21,7 @@ import {
   createRectFbo, createSquareFbo, createNearestDataTex, createZoomRuntime, createZoomState,
   assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, runSplatChunks,
   finishZoomReproject, buildZoomSplatPktLoopGLSL, advanceEnterRamp, runZoomPdeStep,
-  evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL,
+  evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, streamInkGap, streamInkLate,
   lockFactorNow, smoothCurlScale, setUniform1fIf, snapHalfSpan,
 } from './fluid-zoom-core.js';
 import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
@@ -404,6 +404,43 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
+// A stream's ink in the window (zStreamCopy of fluid-zoom-core.js). The fluid at a texel was, when ink was last laid,
+// where the flow that carried the dye since had it: the way of runZoomPdeStep's trace, one step of it. Both places
+// come home by the texel's own element, and the nozzle's copies are asked there, by differences: a product of two
+// places on the hyperboloid loses a rim of three texels where the window is small.
+const HYP_STREAM_GLSL = `
+// domAt: the copy that gives most of the level, where the texel's own element has it.
+void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, float back2, float cut, vec4 nz) {
+  vec3 e = q - at;
+  if (zStreamCopy(acc, dom, max(0.0, mdot(e, e)), cut * mdot(e, back), cut * cut * back2, nz)) domAt = at;
+}
+// Where a place that came home by \`home\` lies in the window's square: back by that element (the inverse of an
+// element of the group is its transpose between two turns of the time axis), and through the window's chart.
+vec2 hStreamUv(mat3 home, vec3 at) {
+  vec3 p = vec3(at.xy, -at.z) * home;
+  p.z = sqrt(1.0 + dot(p.xy, p.xy));
+  return 0.5 * ((toWin(p, uWinMode) - uWinCenter) / uWinHalf + 1.0);
+}
+// The window's coarsest texel on a grid of \`resF\`, in the plane's own length (zStreamCoarse): in the disc its
+// corner farthest from the middle, in the half-plane its lowest row.
+float hStreamWide(vec2 resF) {
+  vec2 corner = uWinMode != 0 ? vec2(uWinCenter.x, uWinCenter.y - uWinHalf.y) : abs(uWinCenter) + uWinHalf;
+  return max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(corner, uWinMode);
+}
+vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float back2, out vec2 backUv) {
+  // (by the flow at the middle of the way, as the dye's own trace goes; backUv: the same way in the window's square)
+  vec2 wMid = wNow - (0.5 * uInkGap / lam) * zInkFlow(uInkFlow, uvNow);
+  vec2 uvMid = clamp(0.5 * ((wMid - uWinCenter) / uWinHalf + 1.0), vec2(0.0), vec2(1.0));
+  vec2 wWas = wNow - (uInkGap / lamWin(wMid, uWinMode)) * zInkFlow(uInkFlow, uvMid);
+  vec3 was = home * fromWin(wWas, uWinMode);
+  backUv = 0.5 * (wWas - wNow) / uWinHalf;
+  was.z = sqrt(1.0 + dot(was.xy, was.xy));
+  vec3 back = was - q;
+  back2 = max(0.0, mdot(back, back));
+  return back;
+}
+`;
+
 const HYP_ZOOM_SPLAT_DYE_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
 ${H_WALL_UNIFORMS}uniform ivec2 uRes2;
@@ -416,8 +453,8 @@ uniform int uAddOnly;
 uniform vec4 uSplatQR[48];
 uniform vec4 uPktColor[12];
 uniform vec2 uPktRange[12];
-out vec4 o;
-` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + `
+${STREAM_INK_UNIFORMS}out vec4 o;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 resF = vec2(max(ivec2(1), uRes2));
@@ -425,9 +462,13 @@ void main() {
   vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);
   vec4 cur = uAddOnly != 0 ? vec4(0.0) : texelFetch(uTarget, ij, 0);
   if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) { o = cur; return; }
-  vec3 q; mat3 dummyM; float dummyDet, dummyD;
-  foldHypDomain(uMNow * fromWin(wNow, uWinMode), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, false, false, q, dummyM, dummyDet, dummyD);
-  float minR = 0.85 * max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(wNow, uWinMode);
+  vec3 q; mat3 home; float dummyDet, dummyD;
+  foldHypDomain(uMNow * fromWin(wNow, uWinMode), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, home, dummyDet, dummyD);
+  float lam = lamWin(wNow, uWinMode);
+  float cell = max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lam, minR = 0.85 * cell, back2;
+  mat3 homeWin = home * uMNow;
+  vec2 backUv;
+  vec3 back = hStreamBack(homeWin, q, wNow, uv, lam, back2, backUv);
 ` + buildZoomSplatPktLoopGLSL({
   maxPkt: 12,
   maxCopy: 48,
@@ -435,6 +476,10 @@ void main() {
   argExpr: '2.0 * max(0.0, q.z * uSplatQR[i].z - q.x * uSplatQR[i].x - q.y * uSplatQR[i].y - 1.0) / r2',
   boostScale: '1.05',
   boostCap: '0.50',
+  stream: 'hStreamCopy(acc, dom, domAt, q, uSplatQR[i].xyz, back, back2, cut, nz);',
+  streamVars: 'vec3 domAt = vec3(0.0, 0.0, 1.0);',
+  streamMid: 'hStreamUv(homeWin, domAt)',
+  streamWide: 'hStreamWide(resF)',
 }) + `
   o = cur;
 }`;
@@ -466,8 +511,10 @@ void nameCopy(int i) {
 ${H_WALL_UNIFORMS}uniform int uWinMode;
 uniform vec2 uWinCenter;
 uniform vec2 uWinHalf;
+uniform float uInkLate;
 flat out mat3 vHome;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
+// (a stream's copy is listed uInkLate times as far as a soft spot's ink goes: STREAM_INK.late)
 void nameNearP(vec3 q, float circle, float minR) {
   float sinhC = sqrt(circle * (circle + 2.0));
   int ink = -1;
@@ -478,7 +525,7 @@ void nameNearP(vec3 q, float circle, float minR) {
     int of = int(at.w + 0.5);
     if (of != ink) {
       ink = of;
-      float r = max(uInkHow[of].x, minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : 7.0) * r * r;
+      float r = max(uInkHow[of].x, minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : (uInkHow[of].z > 0.5 ? 7.0 * uInkLate * uInkLate : 7.0)) * r * r;
       reach = c + circle + c * circle + sqrt(c * (c + 2.0)) * sinhC;
     }
     float away = q.z * at.z - q.x * at.x - q.y * at.y - 1.0;
@@ -521,24 +568,36 @@ ${H_WALL_UNIFORMS}uniform ivec2 uRes2;
 uniform int uWinMode;
 uniform vec2 uWinCenter;
 uniform vec2 uWinHalf;
-flat in mat3 vHome;
-` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + `
+${STREAM_INK_UNIFORMS}flat in mat3 vHome;
+` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {
   vec2 resF = vec2(max(ivec2(1), uRes2));
-  vec2 wNow = uvToWin(gl_FragCoord.xy / resF, uWinCenter, uWinHalf);
+  vec2 uvNow = gl_FragCoord.xy / resF;
+  vec2 wNow = uvToWin(uvNow, uWinCenter, uWinHalf);
   if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) { o = vec4(0.0); return; }
   vec3 pNow = fromWin(wNow, uWinMode);
   vec3 q;
+  mat3 home = vHome;
   if (vAll != 0) {
-    mat3 m; float d, e;
-    foldHypDomain(uMNow * pNow, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, false, false, q, m, d, e);
+    float d, e;
+    foldHypDomain(uMNow * pNow, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, home, d, e);
+    home = home * uMNow;
   } else {
     q = vHome * pNow;
     q.z = sqrt(1.0 + dot(q.xy, q.xy));
   }
-  float minR = 0.85 * max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(wNow, uWinMode);` + inkLoopGLSL({
+  float lam = lamWin(wNow, uWinMode);
+  float cell = max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lam, minR = 0.85 * cell, back2;
+  vec2 backUv;
+  vec3 back = hStreamBack(home, q, wNow, uvNow, lam, back2, backUv);` + inkLoopGLSL({
   hyperbolic: true,
-  lay: '          cur = zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
+  stream: {
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    vec4 nz = vec4(0.0);\n    float cut = 1.0, coarse = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF)); zStreamNozzle(r, cell, coarse, back2, uInkGap, uInkLate, nz, cut);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, back2, cut, nz);',
+    late: 'uInkLate',
+  },
+  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, hStreamUv(home, domAt), uvNow, backUv, 1.0, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
 }) + `
   o = cur;
 }`;
@@ -718,6 +777,7 @@ export function createFluidHypZoomGL(
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.002 });
   let curHalfR = 0, curWinMode = 0, curWinCenter = [0, 0], curWinHalf = [0, 0], curFeather = 0.085, curPitch = 0;
   let curM = I3.slice(), curMDet = 1, curCinv = I3.slice();
+  let sinceInk = 0;   // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamNozzle)
   let lastCamera = I3, pausedAnchor = null;
   let lastRequested = null;
   const mat3Scratch = new Float32Array(9);
@@ -760,6 +820,16 @@ export function createFluidHypZoomGL(
     if (u.uWinHalf != null) gl.uniform2f(u.uWinHalf, curWinHalf[0], curWinHalf[1]);
     if (u.uHalfR != null) gl.uniform1f(u.uHalfR, curHalfR);
     gl.uniformMatrix3fv(u.uMNow, false, toColMajor3(curM, mat3Scratch));
+    bindStreamInk(u, 1);
+  }
+
+  /** What a stream's ink asks: the flow that last carried the window's dye (the fine projection where the step made
+   *  one at one scale, else the window's own grid), and for how long. */
+  function bindStreamInk(u, unit) {
+    if (u.uInkFlow == null) return;
+    gl.uniform1i(u.uInkFlow, (!st.multiscale && projectedSize && splatTmpFbo ? splatTmpFbo : rt.getFbos().vel.read).attach(unit));
+    gl.uniform1f(u.uInkGap, streamInkGap(sinceInk));
+    if (u.uInkLate != null) gl.uniform1f(u.uInkLate, streamInkLate(streamInkGap(sinceInk)));
   }
 
   function ensureHiResSplatHelper() {
@@ -873,6 +943,7 @@ export function createFluidHypZoomGL(
     lastRequested = null;
     projectedSize = 0; curHalfR = 0; curWinMode = 0; curWinCenter = [0, 0]; curWinHalf = [0, 0]; curFeather = 0.085; curPitch = 0;
     curM = I3.slice(); curMDet = 1; curCinv = I3.slice();
+    sinceInk = 0;
   });
   return {
     ...baseMethods,
@@ -891,6 +962,8 @@ export function createFluidHypZoomGL(
       simH: SIM_H,
       feather: curFeather,
     }),
+    /** How many times further the window's next lay follows a stream back, and lists its copies (STREAM_INK.late). */
+    inkLate: () => (st.active && st.valid ? streamInkLate(streamInkGap(sinceInk)) : 1),
     /** The least radius that a texel of the window gives a spot, at the window's worst corner. */
     leastInk: () => {
       if (!(curWinHalf[0] > 0 && curWinHalf[1] > 0)) return 0;
@@ -916,7 +989,11 @@ export function createFluidHypZoomGL(
       const dyeOnly = !!(opts && opts.dyeOnly);
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
-      if (tiles) return splats.lay(tiles, opts.ink, rt.getFbos().dye.read.fbo, DYE_W, setInkWindow, DYE_H);
+      if (tiles) {
+        const laid = splats.lay(tiles, opts.ink, rt.getFbos().dye.read.fbo, DYE_W, setInkWindow, DYE_H);
+        if (laid) sinceInk = 0;
+        return laid;
+      }
       const passes = splats.passes();
       if (!passes) return false;
       const [splatVelP, splatDyeP] = passes;
@@ -924,6 +1001,7 @@ export function createFluidHypZoomGL(
       rt.setPassState();
       const { vel, dye } = rt.getFbos();
       const mNowCol = toColMajor3(curM, mat3Scratch);
+      let laidDye = false;
 
       const flushChunk = (copyCount, pktCount, hasPush) => {
         if (hasPush && st.multiscale && !dyeOnly) {
@@ -962,6 +1040,8 @@ export function createFluidHypZoomGL(
         gl.uniform4fv(splatDyeP.u.uSplatQR, splatQRBuf);
         gl.uniform4fv(splatDyeP.u.uPktColor, splatColBuf);
         gl.uniform2fv(splatDyeP.u.uPktRange, splatRngBuf);
+        bindStreamInk(splatDyeP.u, 2);
+        laidDye = true;
         if (useCoarseSplat) {
           rt.blit(splatTmpFbo.fbo, splatW, splatH);
           gl.enable(gl.BLEND);
@@ -978,7 +1058,9 @@ export function createFluidHypZoomGL(
       };
 
       // (at most 12 packets and 48 copies a chunk; a pure cusp well is left out)
-      return runSplatChunks(queue, 'H', 12, 48, hypCopiesOf, isPureCuspWell, cusps, packHypCopy, splatColBuf, splatRngBuf, flushChunk);
+      const didAny = runSplatChunks(queue, 'H', 12, 48, hypCopiesOf, isPureCuspWell, cusps, packHypCopy, splatColBuf, splatRngBuf, flushChunk);
+      if (laidDye) sinceInk = 0;
+      return didAny;
     },
 
     syncWindow(domain, {
@@ -1224,6 +1306,7 @@ export function createFluidHypZoomGL(
         if (u.uWinHalf != null) gl.uniform2f(u.uWinHalf, curWinHalf[0], curWinHalf[1]);
         if (u.uHalfR != null) gl.uniform1f(u.uHalfR, curHalfR);
       };
+      if (!dyeOnly) sinceInk += dt;
       runZoomPdeStep({
         gl, rt, progs, simRes: Math.max(SIM_W, SIM_H), dyeRes: DYE_RES,
         simW: SIM_W, simH: SIM_H, dyeW: DYE_W, dyeH: DYE_H, iters, dt, velDissip, dyeDissip,

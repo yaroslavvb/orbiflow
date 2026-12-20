@@ -12,7 +12,7 @@ import {
   buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
   createZoomRuntime, createZoomState, assignZoomCoreProgs, bindZoomShiftExtras,
   prepareZoomStep, finishZoomReproject, encodeSplatGain, runZoomPdeStep,
-  evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL,
+  evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, streamInkGap, streamInkLate,
   lockFactorNow, smoothCurlScale, advanceBlend, setUniform1fIf,
 } from './fluid-zoom-core.js';
 
@@ -264,12 +264,30 @@ void main() {
   o = vec4(vel, 0.0, 1.0);
 }`;
 
+// A stream's ink in the window (zStreamCopy of fluid-zoom-core.js): the fluid at a texel was, when ink was last laid,
+// back along the flow that carried the dye since, and on the plane that is one vector for every copy of the nozzle.
+const E_STREAM_GLSL = `
+// e: from the copy to the texel, on the plane. mid: where the copy that gives most of the level stands in the
+// window's square (uv: where the texel does; span: the window's side).
+void eStreamCopy(inout vec3 acc, inout vec3 dom, inout vec2 mid, vec2 uv, float span, vec2 e, vec2 back, float back2, float cut, vec4 nz) {
+  if (zStreamCopy(acc, dom, dot(e, e), cut * dot(e, back), cut * cut * back2, nz)) mid = uv - e / span;
+}
+// The way to where a texel's fluid was when ink was last laid, by the flow at the middle of that way, as the dye's own
+// trace goes (runZoomPdeStep). backUv: the same way in the window's own square.
+vec2 eStreamBack(vec2 uv, float span, out vec2 backUv) {
+  vec2 mid = uv - (0.5 * uInkGap / span) * zInkFlow(uInkFlow, uv);
+  vec2 back = -uInkGap * zInkFlow(uInkFlow, clamp(mid, vec2(0.0), vec2(1.0)));
+  backUv = back / span;
+  return back;
+}
+`;
+
 const ZOOM_SPLAT_DYE_FS = E_SPLAT_HEADER + `
 uniform int uSplatCount;
 uniform vec4 uSplatUVR[16];
 uniform vec4 uSplatColH[16];
-out vec4 o;
-` + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + `
+${STREAM_INK_UNIFORMS}out vec4 o;
+` + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + E_STREAM_GLSL + `
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = (vec2(ij) + 0.5) / vec2(uSize);
@@ -278,13 +296,27 @@ void main() {
   if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0); return; }
   vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);
   vec4 cur = texelFetch(uTarget, ij, 0);
-  float minR = 0.85 * (uSpan / float(uSize.x));
+  float cell = uSpan / float(uSize.x), minR = 0.85 * cell;
   float friezeMask = uDomainType == 1 ? zFriezeMask(rawUv.y) : 1.0;
   float rosMask = (uDomainType == 2 && uRosette.x > 0.0) ? zRosetteInk(rawUv, uRosette) : 1.0;
+  vec2 backUv, back = eStreamBack(uv, uSpan, backUv);
+  float back2 = dot(back, back);
+  vec2 rank = vec2(0.0);
   for (int i = 0; i < 16; i++) {
     if (i >= uSplatCount) break;
     vec4 sr = uSplatUVR[i], colH = uSplatColH[i];
-    float isHard = colH.w >= 0.5 ? 1.0 : 0.0, rEff = max(sr.w, minR), r2Inv = 1.0 / max(1e-6, rEff * rEff), wSum = 0.0;` +
+    float isHard = colH.w >= 0.5 ? 1.0 : 0.0, rEff = max(sr.w, minR), r2Inv = 1.0 / max(1e-6, rEff * rEff), wSum = 0.0;
+    if (colH.w < -0.6) {
+      vec3 acc = vec3(0.0), dom = vec3(0.0);
+      vec4 nz;
+      vec2 mid = vec2(0.5);
+      // (the plane's window has one texel's width everywhere: its own is its coarsest)
+      float cut, coarse = zStreamCoarse(rEff, cell);
+      zStreamNozzle(rEff, cell, coarse, back2, uInkGap, uInkLate, nz, cut);` +
+    splatESymLoopGLSL('', 'eStreamCopy(acc, dom, mid, uv, uSpan, d, back, back2, cut, nz);') + `
+      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, mid, uv, backUv, friezeMask * rosMask, colH.rgb, -1.0 - colH.w);
+      continue;
+    }` +
     splatESymLoopGLSL('', 'if (isHard > 0.5) { if (arg < 1.0) wSum += 1.0 - smoothstep(0.42, 1.0, arg); } else if (arg < 14.0) wSum += exp(-arg);') + `
     cur = zBlendSplatInk(cur, min(1.2, wSum) * friezeMask * rosMask, colH, 1.05, 0.50);
   }
@@ -306,7 +338,7 @@ uniform vec4 uInv;
 uniform vec2 uE1;
 uniform vec2 uE2;
 `;
-const ZOOM_INK_VS = GLSL_HDR + INK_TILE_VS_GLSL + ZOOM_INK_UNIFORMS + ZOOM_DOMAIN_GLSL + E_NEAR_GLSL + `
+const ZOOM_INK_VS = GLSL_HDR + INK_TILE_VS_GLSL + ZOOM_INK_UNIFORMS + 'uniform float uInkLate;\n' + ZOOM_DOMAIN_GLSL + E_NEAR_GLSL + `
 void main() {
   vec2 lo, hi;
   tileTexels(lo, hi);
@@ -314,25 +346,36 @@ void main() {
   vec2 uv = zWorldToRawUv(uOrigin + 0.5 * (lo + hi) / res * uSpan, uInv, uDomainType);
   // (a strip's or a rosette's coordinate is held a thousandth inside its end)
   float circle = 0.7072 * (${INK_TILE}.0 + 1.0) / res * uSpan + (uDomainType != 0 ? 0.0015 * (length(uE1) + length(uE2)) : 0.0);
-  nameNearE(uv, circle, 0.85 * (uSpan / res), uE1, uE2, uDomainType != 2, uDomainType == 0);
+  nameNearE(uv, circle, 0.85 * (uSpan / res), uE1, uE2, uDomainType != 2, uDomainType == 0, uInkLate);
   placeCorner(lo, hi, false);
 }`;
-const ZOOM_INK_FS = INK_FS_HEAD + ZOOM_INK_UNIFORMS + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + `
-float far2(vec2 uv, vec2 at) {
+const ZOOM_INK_FS = INK_FS_HEAD + ZOOM_INK_UNIFORMS + STREAM_INK_UNIFORMS + ZOOM_DOMAIN_GLSL + ZOOM_SPLAT_INK_GLSL + E_STREAM_GLSL + `
+vec2 farE(vec2 uv, vec2 at) {
   vec2 duv = uv - at;
   if (uDomainType != 2) duv.x -= floor(duv.x + 0.5);
   if (uDomainType == 0) duv.y -= floor(duv.y + 0.5);
-  vec2 d = duv.x * uE1 + duv.y * uE2;
+  return duv.x * uE1 + duv.y * uE2;
+}
+float far2(vec2 uv, vec2 at) {
+  vec2 d = farE(uv, at);
   return dot(d, d);
 }
 void main() {
-  vec2 rawUv = zWorldToRawUv(uOrigin + gl_FragCoord.xy / float(uRes) * uSpan, uInv, uDomainType);
+  vec2 uvNow = gl_FragCoord.xy / float(uRes);
+  vec2 rawUv = zWorldToRawUv(uOrigin + uvNow * uSpan, uInv, uDomainType);
   if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0); return; }
   vec2 uvDom = zWrapDomainUv(rawUv, uDomainType);
-  float minR = 0.85 * (uSpan / float(uRes));
-  float mask = (uDomainType == 1 ? zFriezeMask(rawUv.y) : 1.0) * ((uDomainType == 2 && uRosette.x > 0.0) ? zRosetteInk(rawUv, uRosette) : 1.0);` + inkLoopGLSL({
+  float cell = uSpan / float(uRes), minR = 0.85 * cell;
+  float mask = (uDomainType == 1 ? zFriezeMask(rawUv.y) : 1.0) * ((uDomainType == 2 && uRosette.x > 0.0) ? zRosetteInk(rawUv, uRosette) : 1.0);
+  vec2 backUv, back = eStreamBack(uvNow, uSpan, backUv);
+  float back2 = dot(back, back);` + inkLoopGLSL({
   arg: 'far2(uvDom, at.xy) * r2Inv',
-  lay: '          cur = zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',
+  stream: {
+    vars: 'vec2 rank = vec2(0.0), mid = vec2(0.5);\n    vec3 acc = vec3(0.0), dom = vec3(0.0);\n    vec4 nz = vec4(0.0);\n    float cut = 1.0, coarse = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, cell); zStreamNozzle(r, cell, coarse, back2, uInkGap, uInkLate, nz, cut);',
+    copy: 'eStreamCopy(acc, dom, mid, uvNow, uSpan, farE(uvDom, at.xy), back, back2, cut, nz);',
+  },
+  lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, nz, cell, coarse, uInkFlow, mid, uvNow, backUv, mask, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum) * mask, uInkCol[ink], 1.05, 0.50);',
 }) + `
   o = cur;
 }`;
@@ -401,6 +444,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
   const symMBuf = new Float32Array(12 * 4);
   const symTBuf = new Float32Array(12 * 2);
   const symABuf = new Float32Array(12 * 4);
+  let sinceInk = 0;   // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamNozzle)
   let cachedSymCount = 1, cachedDomainType = 0, cachedRosette = [0, 0];
   let cachedInv = [1, 0, 0, 1], cachedE1 = [1, 0], cachedE2 = [0, 1], cachedDomCenter = [0.5, 0.5];
   const ANCHOR_RATE = 0.85, PARENT_CRISP = 0.45;
@@ -451,8 +495,16 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     gl.uniform4f(u.uInv, cachedInv[0], cachedInv[1], cachedInv[2], cachedInv[3]);
     gl.uniform2f(u.uE1, cachedE1[0], cachedE1[1]);
     gl.uniform2f(u.uE2, cachedE2[0], cachedE2[1]);
+    bindStreamInk(u, 0);
   }
 
+  /** What a stream's ink asks: the flow that last carried the window's dye, and for how long. */
+  function bindStreamInk(u, unit) {
+    if (u.uInkFlow == null) return;
+    gl.uniform1i(u.uInkFlow, rt.getFbos().vel.read.attach(unit));
+    gl.uniform1f(u.uInkGap, streamInkGap(sinceInk));
+    if (u.uInkLate != null) gl.uniform1f(u.uInkLate, streamInkLate(streamInkGap(sinceInk)));
+  }
   function bindDyeDomainUniforms(u, parentDyeRes) {
     gl.uniform2f(u.uOrigin, originX, originY);
     gl.uniform1f(u.uSpan, span);
@@ -490,7 +542,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
   }
 
   let suppressedByMotion = false;
-  const baseMethods = methods(rt, () => { span = 0; suppressedByMotion = false; });
+  const baseMethods = methods(rt, () => { span = 0; suppressedByMotion = false; sinceInk = 0; });
   return {
     ...baseMethods,
     isSplatReady: splats.ready,
@@ -500,7 +552,11 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
       if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
-      if (tiles) return splats.lay(tiles, opts.ink, rt.getFbos().dye.read.fbo, DYE_RES, setInkWindow);
+      if (tiles) {
+        const laid = splats.lay(tiles, opts.ink, rt.getFbos().dye.read.fbo, DYE_RES, setInkWindow);
+        if (laid) sinceInk = 0;
+        return laid;
+      }
       const passes = splats.passes();
       if (!passes) return false;
       const [splatVelP, splatDyeP] = passes;
@@ -509,6 +565,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
       let didAny = false;
       let count = 0;
       let hasPush = false;
+      let laidDye = false;
       const flushChunk = () => {
         if (count <= 0) return;
         if (hasPush && st.multiscale) {
@@ -534,8 +591,10 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
           gl.uniform1i(splatDyeP.u.uSplatCount, count);
           gl.uniform4fv(splatDyeP.u.uSplatUVR, splatUvrBuf);
           gl.uniform4fv(splatDyeP.u.uSplatColH, splatColHBuf);
+          bindStreamInk(splatDyeP.u, 1);
           rt.blit(dye.write.fbo, DYE_RES);
           dye.swap();
+          laidDye = true;
         }
         didAny = true;
         count = 0;
@@ -563,6 +622,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
         count++;
       }
       if (count > 0) flushChunk();
+      if (laidDye) sinceInk = 0;
       return didAny;
     },
 
@@ -639,6 +699,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
       const parentCrisp = parentCrispNow();
       const { vel } = rt.getFbos();
 
+      sinceInk += dt;
       runZoomPdeStep({
         gl, rt, progs, simRes: SIM_RES, dyeRes: DYE_RES, iters, dt, velDissip, dyeDissip,
         curlScale: smoothCurlScale(st.blendAlpha), vt,

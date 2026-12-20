@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { measureJetBands, measureJetRibs } from '../tools/lib/jet-bands.mjs';
+import { measureJetBands, measureJetRibs, measureInkSides, measureSideWobble } from '../tools/lib/jet-bands.mjs';
 
 import { measureBandSample, bandBytes, ribLength, ribTrain, ribsFlagged, readRibs, RIB, RIB_PROFILES, SCENE_BANDS_GLSL } from '../src/jet-bands.js';
 import { createJetMotion, PICTURE_COUNT, PICTURE_BYTES } from '../src/jet-motion.js';
@@ -280,6 +280,67 @@ test('a whole picture shows its ribs to the lines that run with the stream, rows
     assert.equal(measureJetRibs(ribbon({ along }), { diagonals: false }).ribbed > 0, !(along[0] && along[1]), String(along));
     assert.equal('ribbed' in measureJetBands(ribbon({ along })), false);
   }
+});
+
+// A band of white ink 120 px deep across a picture, each of its sides a ramp `side` px wide.
+function band({ side, size = 240, deep = 120 }) {
+  const rgba = new Uint8ClampedArray(4 * size * size);
+  for (let y = 0; y < size; y++) {
+    const value = 200 * Math.max(0, Math.min(1, (deep / 2 - Math.abs(y + 0.5 - size / 2)) / side + 0.5));
+    for (let x = 0; x < size; x++) rgba.set([value, value, value, 255], 4 * (y * size + x));
+  }
+  return { width: size, height: size, rgba };
+}
+
+test('how sharp the ink\'s sides are: the steepest of them in levels a pixel, read where there is ink', () => {
+  const soft = measureInkSides(band({ side: 40 })), sharp = measureInkSides(band({ side: 2 }));
+  // (a ramp of 200 levels over 40 px; and one over 2 px, read across the 4 px that the measure looks over: no side
+  // reads steeper than 255 / 4)
+  assert.ok(Math.abs(soft.steep - 5) <= 0.5 && Math.abs(soft.p99 - 5) <= 0.5, JSON.stringify(soft));   // (whole levels: 5 or 5.25)
+  assert.deepEqual([sharp.steep, sharp.p99], [50, 50], JSON.stringify(sharp));
+  // (lit: where the ink is over 24 levels; a soft side reaches 15 px further out than a sharp one)
+  assert.ok(Math.abs(sharp.lit - 0.5) < 0.05 && Math.abs(soft.lit - 150 / 240) < 0.05, JSON.stringify([soft.lit, sharp.lit]));
+  // The same band in a picture four times as large: less of it lit, and its sides as steep, for the dark is not read.
+  const far = measureInkSides(band({ side: 2, size: 480 }));
+  assert.ok(Math.abs(far.lit - 0.25) < 0.03 && far.steep === sharp.steep && far.p99 === sharp.p99, JSON.stringify(far));
+  assert.deepEqual(measureInkSides({ width: 64, height: 64, rgba: new Uint8ClampedArray(4 * 64 * 64) }), { lit: 0, p99: 0, steep: 0 });
+});
+
+// A ribbon of ink that runs down to the right across a picture, dark above it: its upper side a ramp 3 px wide that
+// falls `slope` px a column and bends by `bend` px over the picture, with teeth `tooth` px high, one to `pitch` columns.
+function slanted({ slope = 1.1, bend = 0, tooth = 0, pitch = 14, size = 320 }) {
+  const rgba = new Uint8ClampedArray(4 * size * size);
+  for (let x = 0; x < size; x++) {
+    const u = x / size, saw = tooth * (2 * ((x % pitch) / pitch) - 1);
+    const side = 40 + slope * x * 0.6 + bend * u * u + saw;
+    for (let y = 0; y < size; y++) {
+      const value = 220 * Math.max(0, Math.min(1, (y + 0.5 - side) / 3 + 0.5)) * (y < side + 90 ? 1 : 0);
+      rgba.set([value, 0.6 * value, 0.2 * value, 255], 4 * (y * size + x));
+    }
+  }
+  return { width: size, height: size, rgba };
+}
+
+test('how far a ribbon\'s side strays from an even line: a tenth of a pixel when it is straight or bent, the teeth when it has them', () => {
+  const box = { x0: 0.1, x1: 0.9, y0: 0, y1: 1 };
+  const straight = measureSideWobble(slanted({}), box), bent = measureSideWobble(slanted({ bend: 30 }), box);
+  assert.equal(straight.found, 1);
+  assert.ok(straight.rms < 0.05 && bent.rms < 0.05, JSON.stringify([straight, bent]));
+  // A sawtooth of 1.3 px either way, one tooth to 14 columns (what a line by each texel's own pace drew on Sat 19 Dec
+  // 2026): its root mean square is 1.3 / sqrt(3) = 0.75 px, and the measure reads it within a tenth.
+  const teeth = measureSideWobble(slanted({ tooth: 1.3 }), box);
+  assert.ok(Math.abs(teeth.rms - 1.3 / Math.sqrt(3)) < 0.1 && teeth.found === 1, JSON.stringify(teeth));
+  // Small teeth read small: the measure is in pixels, and no count of anything.
+  const fine = measureSideWobble(slanted({ tooth: 0.25 }), box);
+  assert.ok(Math.abs(fine.rms - 0.25 / Math.sqrt(3)) < 0.05, JSON.stringify(fine));
+  // A part of the picture with no ribbon in it says so, and gives no number.
+  const none = measureSideWobble({ width: 64, height: 64, rgba: new Uint8ClampedArray(4 * 64 * 64) }, box);
+  assert.equal(none.found, 0);
+  assert.ok(Number.isNaN(none.rms));
+  // A box that the ribbon leaves halfway is read where it has the side (the last columns see less than the ribbon's
+  // whole height, and read their side a little low).
+  const half = measureSideWobble(slanted({}), { x0: 0.1, x1: 0.9, y0: 0, y1: 0.4 });
+  assert.ok(half.found > 0.3 && half.found < 0.9 && half.rms < 0.15, JSON.stringify(half));
 });
 
 test('the sampler reads two strips of rows, two of columns and two along each diagonal, inside any texture', () => {
