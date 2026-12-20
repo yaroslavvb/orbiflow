@@ -3,7 +3,7 @@
 // Two looks at the same sixteen patches, separated by about 100 ms, use
 // one coordinate system (CSS pixels). No pixel data leaves the page.
 import { FRINGE_CONTRAST, FRINGE_PATCH_LIMIT } from '../tools/jerk-daily/lib/fringe.mjs';
-import { BAND_MAX, bandBytes, measureBandSample } from './jet-bands.js';
+import { BAND_MAX, RIB, bandBytes, measureBandSample, ribsFlagged } from './jet-bands.js';
 import { GROUND_LIMIT, GROUND_LUMA } from '../tools/jerk-daily/lib/jet-ground.mjs';
 export const PATCH_COUNT = 16, SIDE = 16, LOOK_BYTES = PATCH_COUNT * SIDE * SIDE;
 // A burst spans two whole cycles when the picture advances only on
@@ -290,6 +290,16 @@ export function createJetMotion({ emit, tc } = {}) {
         total.profiles += reading.profiles;
         total.matched += reading.matched;
         total.longestSpanPx = Math.max(total.longestSpanPx, reading.longestSpanPx);
+        // A stream that shows the fluid's steps as a row of spots (RIB of jet-bands.js): the picture is not as
+        // sharp as its sampling says, and the episode says so by name.
+        const ribs = m.ribs ??= { profiles: 0, ribbed: 0 };
+        ribs.profiles += reading.ribs.profiles;
+        ribs.ribbed += reading.ribs.ribbed;
+        const kind = 'sampled-scene-ribs';
+        if (ribsFlagged(ribs) && !reported.has(kind)) {
+          reported.add(kind);
+          emit?.(kind, { t, score: ribs.ribbed, thresh: RIB.run, severity: 'low', source: 'scene' });
+        }
       }
       pixels = pixels.subarray(0, size);
       if (sampleGround(m, b.frames, pixels)) {
@@ -321,6 +331,7 @@ export function createJetMotion({ emit, tc } = {}) {
     const m = { ...window };
     if (m.fringe) m.fringe = { ...m.fringe };
     if (m.bands) m.bands = { ...m.bands };
+    if (m.ribs) m.ribs = { ...m.ribs };
     if (m.ground) m.ground = { ...m.ground };
     if (m.pairs) m.travelPct = Math.round(m.travelPct * 1e6) / 1e6;
     const ink = tc?.snapshot();

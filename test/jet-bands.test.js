@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { measureJetBands } from '../tools/lib/jet-bands.mjs';
+import { readFileSync } from 'node:fs';
+import { measureJetBands, measureJetRibs } from '../tools/lib/jet-bands.mjs';
 
-import { measureBandSample, bandBytes } from '../src/jet-bands.js';
+import { measureBandSample, bandBytes, ribLength, ribTrain, ribsFlagged, readRibs, RIB, RIB_PROFILES, SCENE_BANDS_GLSL } from '../src/jet-bands.js';
 import { createJetMotion, PICTURE_COUNT, PICTURE_BYTES } from '../src/jet-motion.js';
 import { hasVisualWarning } from '../src/skip-log-history.js';
 import { readBands } from '../tools/jerk-daily/lib/bands.mjs';
@@ -63,13 +64,13 @@ test('a ridge present in all three channels counts only once per profile', () =>
   assert.equal(measureJetBands(img).matched, 16);
 });
 
-function strips(length, options = {}, include = () => true) {
+function strips(length, options = {}, include = () => true, diagonal = false) {
   const { rgba } = swatch({ ...options, transpose: true });
   const bytes = new Uint8Array(bandBytes(length));
   for (let i = 0; i < 16; i++) {
     if (!include(i)) continue;
     const src = i * 8 * 256 * 4;
-    bytes.set(rgba.subarray(src, src + 256 * 4), i * length * 4);
+    bytes.set(rgba.subarray(src, src + 256 * 4), (diagonal ? 16 * length + i * ribLength(length) : i * length) * 4);
   }
   return bytes;
 }
@@ -77,16 +78,28 @@ function strips(length, options = {}, include = () => true) {
 test('packed RGB profiles keep no coordinates and never join unrelated groups', () => {
   for (const length of [320, 657, 1024]) for (const channel of [0, 1, 2]) for (const invert of [true, false]) {
     const m = measureBandSample(strips(length, { channel, invert, jitter: 2 }));
-    assert.deepEqual(m, { profiles: 16, matched: 16, longestSpanPx: 24 });
+    assert.deepEqual(m, { profiles: 16, matched: 16, longestSpanPx: 24, ribs: { profiles: 32, ribbed: 0 } });
   }
   assert.deepEqual(measureBandSample(strips(400, {}, i => i === 3 || i === 4)),
-    { profiles: 16, matched: 2, longestSpanPx: 0 });
+    { profiles: 16, matched: 2, longestSpanPx: 0, ribs: { profiles: 32, ribbed: 0 } });
+  // The four strips along the diagonals are read for ribs alone: the same contours there are no wide contour.
+  assert.deepEqual(measureBandSample(strips(657, {}, () => true, true)),
+    { profiles: 16, matched: 0, longestSpanPx: 0, ribs: { profiles: 32, ribbed: 0 } });
+  assert.equal(measureBandSample(strips(657)).matched, 16);
   for (const opts of [{ sigma: 1 }, { edge: 26 }, { bands: 0 }, { bands: 2 }]) {
     assert.equal(measureBandSample(strips(400, opts)).matched, 0);
   }
-  for (const bytes of [0, bandBytes(319), bandBytes(320) - 1, bandBytes(1025)]) {
-    assert.equal(measureBandSample(new Uint8Array(bytes)), null);
+  // A sample is sixteen profiles of its length and sixteen of three fifths of it, and nothing between two lengths.
+  for (const bytes of [0, bandBytes(319), bandBytes(320) - 1, bandBytes(320) + 4, bandBytes(322) - 64, bandBytes(324) - 64, bandBytes(325) - 64, bandBytes(1025)]) {
+    assert.equal(measureBandSample(new Uint8Array(bytes)), null, String(bytes));
   }
+  for (const length of [320, 321, 322, 323, 324, 657, 1023, 1024]) {
+    assert.equal(bandBytes(length), 64 * (length + Math.floor(0.6 * length)));
+    assert.equal(bandBytes(length) % 64, 0);
+    assert.deepEqual(measureBandSample(new Uint8Array(bandBytes(length))), { profiles: 16, matched: 0, longestSpanPx: 0, ribs: { profiles: 32, ribbed: 0 } });
+  }
+  // With the nine pictures before it, the longest sample stands in the 2048 rows every WebGL2 offers its textures.
+  assert.ok(260 + 9 * 16 + bandBytes(1024) / 64 <= 2048);
 });
 
 test('a zoomed Jets burst can see broad contours with zero bright pairs and no automatic alert', () => {
@@ -134,5 +147,226 @@ test('only complete groups and possible aligned spans can enter a tracker readin
   for (const invalid of [{ profiles: 0 }, { profiles: 17 }, { profiles: 1e6 + 16 }, { matched: 17 },
     { matched: -1 }, { matched: 2 }, { longestSpanPx: 9 }, { longestSpanPx: 32 }]) {
     assert.equal(readBands({ ...sample, ...invalid }), null);
+  }
+});
+
+// ---- Ribs: a stream that shows the fluid's steps as a row of spots (his typed note of Sat 19 Dec 2026, 13:07).
+
+const his = JSON.parse(readFileSync(new URL('./fixtures/jet-ribs-2026-12-19.json', import.meta.url), 'utf8'));
+const hisRgb = Uint8Array.from(Buffer.from(his.rgb, 'base64'));
+/** One channel of one line of his strip, smoothed as the meter smooths a profile. */
+function hisLine(line, channel) {
+  const at = k => hisRgb[3 * (line * his.length + k) + channel], s = new Float32Array(his.length);
+  s[0] = at(0); s[his.length - 1] = at(his.length - 1);
+  for (let k = 1; k < his.length - 1; k++) s[k] = (at(k - 1) + at(k) + at(k + 1)) / 3;
+  return s;
+}
+/** The sampler's thirty-two profiles, with these lines of his strip in one of its eight strips and nothing elsewhere.
+ * The first four strips are as long as the sample, the four along the diagonals three fifths of it. */
+function hisSample(strip, lines = [0, 1, 2, 3], length = 700, bytes = new Uint8Array(bandBytes(length))) {
+  const along = strip < 4 ? length : ribLength(length), from = strip < 4 ? strip * 4 * length : 16 * length + (strip - 4) * 4 * along;
+  assert.ok(along >= his.length, `a strip of ${along} cannot hold his ${his.length} samples`);
+  for (let i = 3; i < bytes.length; i += 4) bytes[i] = 255;
+  for (const line of lines) for (let k = 0; k < his.length; k++) {
+    bytes.set(hisRgb.subarray(3 * (line * his.length + k), 3 * (line * his.length + k) + 3), 4 * (from + line * along + k));
+  }
+  return bytes;
+}
+const wave = (n, f) => Float32Array.from({ length: n }, (_, k) => f(k));
+const bell = (x, radius) => Math.exp(-0.5 * (x / radius) ** 2);
+
+test('the stream he zoomed into on Sat 19 Dec 2026 holds a train of ribs on each of four lines along it', () => {
+  assert.equal(hisRgb.length, 3 * his.length * his.lines);
+  for (let line = 0; line < his.lines; line++) {
+    const train = ribTrain(hisLine(line, 2));
+    assert.ok(train && train.peaks >= 7 && train.pitchPx >= 12 && train.pitchPx <= 15, `line ${line}: ${JSON.stringify(train)}`);
+    // The stream is blue, and its red holds no train.
+    assert.equal(ribTrain(hisLine(line, 0)), null);
+  }
+});
+
+test('his strip counts as ribbed in any of the sampler\'s eight strips, at any length, and flags the episode', () => {
+  assert.equal(RIB_PROFILES, 32);
+  for (const strip of [0, 1, 2, 3, 4, 5, 6, 7]) for (const length of strip < 4 ? [400, 657, 1024] : [667, 801, 1024]) {
+    const m = measureBandSample(hisSample(strip, [0, 1, 2, 3], length));
+    // The meter of wide contours had read such a strip and found nothing in it: the page had no word for this.
+    assert.deepEqual(m, { profiles: 16, matched: 0, longestSpanPx: 0, ribs: { profiles: 32, ribbed: 4 } });
+    assert.ok(ribsFlagged(m.ribs));
+  }
+});
+
+test('ribs count where three lines side by side hold a train: one line or two is a ragged side', () => {
+  const count = lines => measureBandSample(hisSample(4, lines)).ribs.ribbed;
+  assert.equal(RIB.run, 3);
+  for (const lines of [[], [0], [3], [0, 1], [2, 3], [0, 2], [0, 3], [0, 1, 3], [0, 2, 3]]) assert.equal(count(lines), 0, lines.join());
+  assert.equal(count([0, 1, 2]), 3);
+  assert.equal(count([1, 2, 3]), 3);
+  assert.equal(count([0, 1, 2, 3]), 4);
+  // Two strips never join: the last two lines of one and the first of the next are not three in a row.
+  assert.equal(measureBandSample(hisSample(5, [0], 700, hisSample(4, [2, 3]))).ribs.ribbed, 0);
+  assert.equal(measureBandSample(hisSample(1, [0], 700, hisSample(0, [2, 3]))).ribs.ribbed, 0);
+  assert.equal(measureBandSample(hisSample(4, [0], 700, hisSample(3, [2, 3]))).ribs.ribbed, 0);
+  assert.equal(measureBandSample(hisSample(7, [0, 1, 2], 700, hisSample(0, [1, 2, 3]))).ribs.ribbed, 6);
+});
+
+test('an episode\'s rib counts are whole bursts, and one ribbed strip is enough to say so', () => {
+  assert.deepEqual(readRibs({ profiles: 64, ribbed: 3, pixels: [255] }), { profiles: 64, ribbed: 3 });
+  assert.deepEqual(readRibs({ profiles: 32, ribbed: 0 }), { profiles: 32, ribbed: 0 });
+  for (const invalid of [null, undefined, [], 'ribs', {}, { profiles: 32 }, { profiles: 0, ribbed: 0 }, { profiles: 33, ribbed: 0 }, { profiles: 16, ribbed: 0 },
+    { profiles: 1e6 + 32, ribbed: 0 }, { profiles: 32, ribbed: -1 }, { profiles: 32, ribbed: 1 }, { profiles: 32, ribbed: 2 },
+    { profiles: 32, ribbed: 33 }, { profiles: 32, ribbed: 3.5 }, { profiles: '32', ribbed: 3 }]) {
+    assert.equal(readRibs(invalid), null, JSON.stringify(invalid));
+    assert.equal(ribsFlagged(invalid), false);
+  }
+  assert.equal(ribsFlagged({ profiles: 32, ribbed: 0 }), false);
+  assert.equal(ribsFlagged({ profiles: 32, ribbed: 3 }), true);
+});
+
+test('a train of ribs is six even shallow ridges on one bright run, and nothing less', () => {
+  const stream = k => 150 * bell(k - 150, 90);
+  const ribs = (depth, pitch) => k => stream(k) * (1 - depth * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / pitch)));
+  const level = (depth, pitch, n = 300) => wave(n, k => 150 * (1 - depth * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / pitch))));
+  for (const pitch of [8, 13, 20]) {
+    const train = ribTrain(wave(300, ribs(0.08, pitch)));
+    assert.ok(train && train.peaks >= 6 && Math.abs(train.pitchPx - pitch) <= 1, `pitch ${pitch}: ${JSON.stringify(train)}`);
+  }
+  // A long level stream, as narrow and as wide a pitch as the meter takes.
+  for (const pitch of [6, 40, 64]) assert.deepEqual(ribTrain(level(0.08, pitch, 12 * pitch)), { peaks: 12, pitchPx: pitch });
+  const none = {
+    'a smooth stream': wave(300, stream),
+    'a ramp': wave(300, k => 20 + k / 2),
+    'five ridges': wave(300, k => (k >= 100 && k < 190 ? 120 + 6 * Math.cos(2 * Math.PI * (k - 100) / 20) : 120)),
+    'strokes with ground between them': wave(300, ribs(0.9, 20)),
+    'a dim stream': wave(300, k => 0.2 * ribs(0.3, 20)(k)),
+    'ripples below the swing': level(0.015, 20),
+    'ridges closer than the least pitch': level(0.2, 4),
+    'ridges wider than the greatest pitch': level(0.1, 80, 960),
+    'uneven ridges': wave(300, k => 150 * (1 - 0.1 * (0.5 - 0.5 * Math.cos(2 * Math.PI * (k + 9 * Math.sin(k / 7)) / 20)))),
+    'one valley five times as deep as the next': wave(300, k => 150 * (1 - (Math.floor(k / 20) % 2 ? 0.04 : 0.25) * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / 20)))),
+  };
+  for (const [name, s] of Object.entries(none)) assert.equal(ribTrain(s), null, name);
+  // Each of those is one step from a train: a sixth ridge, a brighter stream, a deeper ripple, a pitch the meter takes.
+  assert.deepEqual(ribTrain(wave(300, k => (k >= 100 && k < 200 ? 120 + 6 * Math.cos(2 * Math.PI * (k - 100) / 20) : 120))), { peaks: 6, pitchPx: 20 });
+  assert.ok(ribTrain(wave(300, k => 0.4 * ribs(0.3, 20)(k))));
+  assert.ok(ribTrain(level(0.03, 20)));
+  assert.ok(ribTrain(level(0.2, 6)));
+  assert.ok(ribTrain(level(0.1, 64, 960)));
+  // Only the first n samples are read.
+  assert.equal(ribTrain(level(0.08, 20), 100), null);
+  assert.ok(ribTrain(level(0.08, 20), 140));
+});
+
+// A ribbon 44 px wide along one direction, with or without ribs 18 px apart along it.
+function ribbon({ along, ribs = true, size = 320 }) {
+  const rgba = new Uint8ClampedArray(4 * size * size), [ax, ay] = along, norm = Math.hypot(ax, ay);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = x - size / 2, dy = y - size / 2;
+    const t = (dx * ax + dy * ay) / norm, across = (dx * ay - dy * ax) / norm;
+    const value = 170 * bell(across, 22) * bell(t, 220) * (ribs ? 1 - 0.07 * (0.5 - 0.5 * Math.cos(2 * Math.PI * t / 18)) : 1);
+    const at = 4 * (y * size + x);
+    rgba[at] = 0.3 * value; rgba[at + 1] = 0.6 * value; rgba[at + 2] = value; rgba[at + 3] = 255;
+  }
+  return { width: size, height: size, rgba };
+}
+
+test('a whole picture shows its ribs to the lines that run with the stream, rows and columns or either diagonal', () => {
+  for (const along of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    const ribbed = measureJetRibs(ribbon({ along })), smooth = measureJetRibs(ribbon({ along, ribs: false }));
+    assert.ok(ribbed.ribbed >= RIB.run && ribbed.trains >= ribbed.ribbed, `${along}: ${JSON.stringify(ribbed)}`);
+    assert.ok(Math.abs(ribbed.pitchPx - (along[0] && along[1] ? 18 / Math.SQRT2 : 18)) <= 1, `${along}: ${JSON.stringify(ribbed)}`);
+    assert.deepEqual({ trains: smooth.trains, ribbed: smooth.ribbed, pitchPx: smooth.pitchPx }, { trains: 0, ribbed: 0, pitchPx: 0 });
+    assert.equal(ribbed.profiles, smooth.profiles);
+    // Rows and columns alone miss a stream on a diagonal: his were, and the page had counted none.
+    assert.equal(measureJetRibs(ribbon({ along }), { diagonals: false }).ribbed > 0, !(along[0] && along[1]), String(along));
+    assert.equal('ribbed' in measureJetBands(ribbon({ along })), false);
+  }
+});
+
+test('the sampler reads two strips of rows, two of columns and two along each diagonal, inside any texture', () => {
+  // The shader's own arithmetic, as GLSL does it (ints truncate, fract of a float).
+  assert.match(SCENE_BANDS_GLSL, /int past = k - len \* 16;/);
+  assert.match(SCENE_BANDS_GLSL, /int run = len \* 3 \/ 5, slant = past \/ \(run \* 4\);/);
+  assert.match(SCENE_BANDS_GLSL, /slant % 2 == 0 \? along : run - 1 - along/);
+  assert.match(SCENE_BANDS_GLSL, /bool vertical = groupId >= 2;/);
+  const fract = x => x - Math.floor(x);
+  function texel(k, phase, [w, h]) {
+    const len = Math.min(1024, w, h), past = k - 16 * len;
+    if (past >= 0) {
+      const run = Math.floor(len * 3 / 5), slant = Math.floor(past / (run * 4)), along = past % run, line = (Math.floor(past / run) % 4) * 8;
+      const sx = fract(phase * 0.75487766 + 0.125 + 0.25 * slant), sy = fract(phase * 0.56984029 + (4 + slant) * 0.38196601);
+      const fx = Math.floor(sx * (Math.max(w - (run + 24), 0) + 1)) + line, fy = Math.floor(sy * (Math.max(h - run, 0) + 1));
+      return [fx + along, fy + (slant % 2 === 0 ? along : run - 1 - along), 4 + slant, along];
+    }
+    const strip = Math.floor(k / (len * 4)), along = k % len, line = (Math.floor(k / len) % 4) * 8;
+    const sx = fract(phase * 0.75487766 + strip * 0.5), sy = fract(phase * 0.56984029 + strip * 0.38196601);
+    const [a, b] = strip >= 2 ? [h, w] : [w, h];
+    const px = Math.floor(sx * (Math.max(a - len, 0) + 1)) + along, py = Math.floor(sy * (Math.max(b - 25, 0) + 1)) + line;
+    return strip >= 2 ? [py, px, strip, along] : [px, py, strip, along];
+  }
+  for (const size of [[320, 581], [651, 337], [1027, 1100], [2494, 1354], [1354, 2494], [320, 320], [1024, 1024], [323, 4000]]) {
+    const len = Math.min(1024, ...size), run = ribLength(len);
+    // As many samples as the readback holds, in whole rows of sixteen.
+    assert.equal(16 * (len + run) * 4, bandBytes(len));
+    for (const phase of [1, 10, 19, 4096]) {
+      const seen = [0, 0, 0, 0, 0, 0, 0, 0];
+      for (let k = 0; k < 16 * (len + run); k += 1) {
+        const [x, y, strip, along] = texel(k, phase, size);
+        // No clamp is ever needed: every sample is a texel of its own, inside the texture.
+        assert.ok(x >= 0 && y >= 0 && x < size[0] && y < size[1], `${size} phase ${phase} k ${k}: ${x},${y}`);
+        seen[strip]++;
+        if (along) {
+          const [px, py] = texel(k - 1, phase, size);
+          assert.deepEqual([x - px, y - py], [[1, 0], [1, 0], [0, 1], [0, 1], [1, 1], [1, -1], [1, 1], [1, -1]][strip], `${size} phase ${phase} k ${k}`);
+        }
+      }
+      assert.deepEqual(seen, [4 * len, 4 * len, 4 * len, 4 * len, 4 * run, 4 * run, 4 * run, 4 * run]);
+      // The four diagonal strips start at four places across a picture that has the room.
+      const starts = new Set([0, 1, 2, 3].map(g => texel(16 * len + g * 4 * run, phase, size)[0]));
+      if (size[0] >= run + 24 + 400) assert.equal(starts.size, 4, `${size} phase ${phase}: ${[...starts]}`);
+    }
+  }
+});
+
+test('an episode whose sampler reads his strip says so once, by name, and a ragged line never does', () => {
+  for (const solver of ['sphere', 'flat', 'hyperbolic']) {
+    const events = [];
+    const m = createJetMotion({ emit: (kind, detail) => events.push({ kind, ...detail }) });
+    let start = 0;
+    function burst(tail) {
+      let pic;
+      for (let i = 0; i < PICTURE_COUNT; i++) {
+        const t = start + i * 16;
+        m.frame(t, solver, true, 1600, 1600, true);
+        pic = m.picture(t, true, 1600, 1600, true);
+      }
+      const offset = PICTURE_COUNT * PICTURE_BYTES, bytes = new Uint8Array(offset + tail.length);
+      bytes.set(tail, offset);
+      start += 1100;
+      pic.receive(bytes);
+    }
+    const seen = () => events.map(e => [e.kind, e.score, e.thresh, e.severity, e.source]);
+    burst(hisSample(5, [1], 1024));
+    burst(hisSample(4, [0, 3], 1024));
+    assert.deepEqual(m.snapshot().ribs, { profiles: 64, ribbed: 0 });
+    assert.deepEqual(seen(), []);
+    assert.equal(hasVisualWarning({ frames: 18, jetMotion: { ribs: m.snapshot().ribs } }), false);
+    burst(hisSample(5, [0, 1, 2, 3], 1024));
+    burst(hisSample(1, [0, 1, 2], 1024));
+    const { ribs, bands } = m.snapshot();
+    assert.deepEqual(ribs, { profiles: 128, ribbed: 7 });
+    // The wide contours' own count goes on as it was, by its sixteen profiles a burst.
+    assert.deepEqual(bands, { profiles: 64, matched: 0, longestSpanPx: 0 });
+    assert.deepEqual(readBands(bands), bands);
+    assert.deepEqual(seen(), [['sampled-scene-ribs', 4, RIB.run, 'low', 'scene']]);
+    assert.ok(hasVisualWarning({ frames: 36, jetMotion: { ribs } }));
+    assert.ok(hasVisualWarning({ frames: 36, anomalies: [{ kind: 'sampled-scene-ribs' }] }));
+    assert.equal(hasVisualWarning({ frames: 36, jetMotion: { ribs: { profiles: 128, ribbed: 2 } } }), false);
+    // A snapshot is a copy, and the next episode starts its own count and says it again.
+    burst(hisSample(0, [0, 1, 2, 3], 1024));
+    assert.equal(ribs.ribbed, 7);
+    m.reset();
+    burst(hisSample(0, [0, 1, 2, 3], 1024));
+    assert.deepEqual(m.snapshot().ribs, { profiles: 32, ribbed: 4 });
+    assert.equal(seen().length, 2);
   }
 });

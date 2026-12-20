@@ -136,7 +136,7 @@ function compare([vs, fs, statsVs, statsFs, anchorFs, ringFs]) {
   const stats = use(statsVs, statsFs), target = gl.createRenderbuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
   gl.bindRenderbuffer(gl.RENDERBUFFER, target);
-  gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 16, 1428);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 16, 2042);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, target);
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Incomplete stats target');
   gl.viewport(0, 260, 16, 16);
@@ -165,31 +165,43 @@ function compare([vs, fs, statsVs, statsFs, anchorFs, ringFs]) {
     return { rgbOK, low: Math.min(...alpha), high: Math.max(...alpha) };
   }
   const ridges = ['x', 'y'].map(axis => ({ axis, aligned: pairs(axis, 0), shifted: pairs(axis, 1) }));
-  // Last of nine pictures followed by four sets of four profiles. Encode
-  // the coordinates in RG so a wrap, transpose or gap fails the check.
+  // Last of nine pictures followed by eight strips of four profiles: two of rows and two of columns, as the wide
+  // contours read them, then four along the diagonals, falling and rising by turns and three fifths as long (a
+  // stream's ribs show to the line that runs with it). Encode the coordinates in RGB so a wrap, a transpose, a gap
+  // or a texel outside the texture fails the check: every sample is a texel of its own.
   function profiles(w, h, phase) {
-    const len = Math.min(1024, w, h), y0 = 260 + 8 * 16;
+    const len = Math.min(1024, w, h), run = Math.floor(len * 3 / 5), y0 = 260 + 8 * 16;
     const tex = new Uint8Array(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = 4 * (y * w + x);
-      tex[i] = x; tex[i + 1] = y; tex[i + 2] = 77;
+      tex[i] = x; tex[i + 1] = y; tex[i + 2] = (x >> 8) | (y >> 8) << 4;
     }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, tex);
-    gl.viewport(0, y0, 16, 16 + len);
+    gl.viewport(0, y0, 16, 16 + len + run);
     gl.uniform4f(stats('uDyeScale'), -phase, y0, 0.9, 0.9);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const data = new Uint8Array(4 * 16 * len);
-    gl.readPixels(0, y0 + 16, 16, len, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    for (let i = 0; i < 16; ++i) {
-      const base = 4 * len * (i - i % 4);
-      for (let j = 0; j < len; ++j) {
-        const p = 4 * (len * i + j), step = 8 * (i % 4);
-        if (data[p] !== ((data[base] + (i < 8 ? j : step)) & 255) ||
-            data[p + 1] !== ((data[base + 1] + (i < 8 ? step : j)) & 255) ||
-            data[p + 2] !== 77 || data[p + 3] !== 255) return false;
+    const data = new Uint8Array(4 * 16 * (len + run));
+    gl.readPixels(0, y0 + 16, 16, len + run, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    // (sample j of line i: sixteen lines of len, then sixteen of run)
+    const at = (i, j) => {
+      const p = 4 * (i < 16 ? len * i + j : 16 * len + run * (i - 16) + j);
+      return data[p + 3] === 255 ? [data[p] + 256 * (data[p + 2] & 15), data[p + 1] + 256 * (data[p + 2] >> 4)] : null;
+    };
+    const starts = new Set();
+    for (let i = 0; i < 32; ++i) {
+      const strip = i >> 2, step = 8 * (i % 4), base = at(i - i % 4, 0);
+      if (!base) return false;
+      if (strip >= 4 && !step) starts.add(base[0]);
+      for (let j = 0; j < (strip < 4 ? len : run); ++j) {
+        const want = strip < 2 ? [base[0] + j, base[1] + step] : strip < 4 ? [base[0] + step, base[1] + j]
+          : [base[0] + step + j, base[1] + (strip % 2 === 0 ? j : -j)];
+        const got = at(i, j);
+        if (!got || got[0] !== want[0] || got[1] !== want[1] ||
+            want[0] < 0 || want[1] < 0 || want[0] >= w || want[1] >= h) return false;
       }
     }
-    return gl.getError() === gl.NO_ERROR;
+    // The four diagonal strips start at four places across a texture that has the room.
+    return gl.getError() === gl.NO_ERROR && (w < run + 24 + 400 || starts.size === 4);
   }
   const wide = profiles(320, 581, 10) && profiles(651, 337, 19) && profiles(1027, 1100, 4097);
   return { themes, ridges, edge, amplitude, band, fixed, wide };
@@ -200,7 +212,7 @@ section('Zoomed Jets fringes stay absent when a smooth edge moves one pixel', as
   try {
     const page = await context.newPage();
     const { themes, ridges, edge, amplitude, band, fixed, wide } = await page.evaluate(compare, [QUAD_VS, ramp, STATS_VS, STATS_FS, anchor, ring]);
-    ok(wide, 'native horizontal and vertical profiles stay inside narrow, wide and capped scene textures');
+    ok(wide, 'native profiles along rows, columns and both diagonals stay inside narrow, wide and capped scene textures');
     ok(band.top === 255 && band.bottom === 0, 'the ring probe detects a fine window covering only the top', JSON.stringify(band));
     ok(fixed.low === 255, 'the same fine ink covers all 64 angles along all three *22i radii', JSON.stringify(fixed));
     const [zero, two, six] = fixed.green;

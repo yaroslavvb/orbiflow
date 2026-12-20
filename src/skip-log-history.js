@@ -5,6 +5,7 @@ import { readCutBands } from '../tools/jerk-daily/lib/cut-bands.mjs';
 import { readTcTabs } from '../tools/jerk-daily/lib/tc-tabs.mjs';
 import { FRINGE_PATCH_LIMIT, readFringe } from '../tools/jerk-daily/lib/fringe.mjs';
 import { BAND_SPAN_LIMIT, readBands } from '../tools/jerk-daily/lib/bands.mjs';
+import { ribsFlagged } from './jet-bands.js';
 import { GROUND_LIMIT, readGround } from '../tools/jerk-daily/lib/jet-ground.mjs';
 import { surfaceAliasCounts } from '../tools/jerk-daily/lib/surface-alias.mjs';
 import { figureCounts } from '../tools/jerk-daily/lib/figure-checks.mjs';
@@ -24,7 +25,7 @@ import { recordedUnfoldSeams, unfoldSeamGap } from './unfold-seams.js';
 // anomaly stream also includes slow startup, no-op clicks and GL errors.
 const pictureAlerts = new Set([
   'drag-cadence-jerk', 'wheel-cadence-jerk', 'zoom-cadence-jerk', 'motion-cadence-jerk',
-  'blank-screen', 'content-vanished', 'partial-blank', 'white-swath', 'sampled-scene-pulse', 'sampled-scene-fringe',
+  'blank-screen', 'content-vanished', 'partial-blank', 'white-swath', 'sampled-scene-pulse', 'sampled-scene-fringe', 'sampled-scene-ribs',
   'sampled-scene-repeat', 'sampled-scene-raised-ground', 'visual-stall', 'center-seam', 'border-stray-ink', 'edge-color-band',
   'disc-rim-gap', 'viewport-clip', 'comma-screen-fill', 'pan-drift', 'play-dir-flip', 'feature-label-jump', 'tc-tab-jump',
   'local-figure-pop', 'cut-band-jagged', 'surface-faceting', 'surface-alias-risk', 'drs-flicker', 'drs-thrash',
@@ -67,6 +68,7 @@ export function hasVisualWarning(r) {
   if (ringWrapJump(localRingWrap(r, d))) return true;
   if (readFringe(d.jetMotion?.fringe)?.ridges >= FRINGE_PATCH_LIMIT) return true;
   if (readBands(d.jetMotion?.bands)?.longestSpanPx >= BAND_SPAN_LIMIT) return true;
+  if (ribsFlagged(d.jetMotion?.ribs)) return true;
   if (readGround(d.jetMotion?.ground)?.raised >= GROUND_LIMIT) return true;
   return (validGhostScore(r.ghostMax) && r.ghostMax >= 0.4)
     || [r.fidGrade, r.fidWorstGrade].some(g => g === 'soft' || g === 'blurry')

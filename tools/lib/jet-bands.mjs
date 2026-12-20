@@ -7,9 +7,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePng } from './png.mjs';
 
-import { measureJetBands } from '../../src/jet-bands.js';
-export { measureJetBands };
+import { measureJetBands, measureJetRibs } from '../../src/jet-bands.js';
+export { measureJetBands, measureJetRibs };
 
+// `ribs`: the profiles (rows, columns and both diagonals) that hold a stream's steps as a train of even ridges.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  for (const path of process.argv.slice(2)) console.log(JSON.stringify(measureJetBands(decodePng(readFileSync(path)))));
+  for (const path of process.argv.slice(2)) {
+    const picture = decodePng(readFileSync(path));
+    console.log(JSON.stringify({ ...measureJetBands(picture), ribs: measureJetRibs(picture) }));
+  }
 }
