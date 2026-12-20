@@ -62,8 +62,8 @@ section('sync mark', async () => {
   await rest(S);
   const s0 = await S.evaluate(() => ({ ...window.orbiflow.sync.get(), title: document.getElementById('fps-meter').title, reb: window.orbiflow.proto.fullRebuilds, swaps: window.orbiflow.proto.aheadSwaps }));
   ok(s0.ahead === true && s0.probe === false && s0.canSee === chromium && s0.skips === 0 && s0.mark && /sync/i.test(s0.title), 'the sync mark is there before anything moves, and frames are drawn ahead', `(frames=${s0.frames})`);
-  const shortLine = /^(\S+) fps(\*?) · (\d+) skips? · (\d+) pops?(?: · [1-9]\d* ghosts?)?$/;
-  ok(shortLine.test(s0.mark.face) && / · 0 skips · /.test(s0.mark.face) && s0.mark.hz === String(s0.screenHz), 'only the frame rate and counts appear on the line, with Hertz available from the API', s0.mark.face);
+  const shortLine = /^(\S+) fps(\*?) · (\d+) hitch(?:es)? · (\d+) pops?(?: · [1-9]\d* ghost risks?)?$/;
+  ok(shortLine.test(s0.mark.face) && / · 0 hitches · /.test(s0.mark.face) && s0.mark.hz === String(s0.screenHz), 'only the frame rate and counts appear on the line, with Hertz available from the API', s0.mark.face);
   await S.evaluate(() => window.orbiflow.sync.reset());
   await S.click('#go2');
   await S.waitForTimeout(7000);
@@ -74,7 +74,7 @@ section('sync mark', async () => {
   // every [second] I expect a skip", and 22:04: "It's showing 53 frames per second, but nothing is skipping". Until then it
   // was the frame clock's rate, which says nothing of a picture handed over late. The section "one account" holds the two
   // together; here the line is read against the monitor's own number, and against the clock's where this machine is in time)
-  ok(f1 && f1[2] === '*' && Math.abs(Number(f1[1]) - s1.fpsLine) <= 1 && Number(f1[3]) === s1.skips, 'under Play the asterisk flags page timing and the displayed rate and skip count match the monitor', `("${s1.mark.face}")`);
+  ok(f1 && f1[2] === '*' && Math.abs(Number(f1[1]) - s1.fpsLine) <= 1 && Number(f1[3]) === s1.hitches, 'under Play the asterisk flags page timing and the displayed rate and hitch count match the monitor', `("${s1.mark.face}")`);
   okT(f1 && Math.abs(Number(f1[1]) - s1.drawHz) <= 3, 'and with nothing left out that rate is the one the page draws at', `(${f1 ? f1[1] : '?'} fps, drawn at ${s1.drawHz.toFixed(1)} by the clock, ${s1.lostPictures} pictures lost in ${s1.frames} frames)`);
   // the Hertz: the beat of the browser's frame clock, which the monitor measures for itself while the page moves
   const n1 = await S.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return b.title; });
@@ -96,7 +96,7 @@ section('sync mark', async () => {
   await S.evaluate(() => { const t = performance.now(); while (performance.now() - t < 70) { /* held */ } });
   await S.waitForTimeout(400);
   const s2 = await S.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return { ...window.orbiflow.sync.get(), title: b.title }; });
-  ok(s2.skips >= k0 + 1 && /skip/.test(s2.mark.skips) && Number(shortLine.exec(s2.mark.face)?.[3]) === s2.skips && s2.mark.dot === 'bad' && /\d+ skips? in \d+ frames/.test(s2.title) && s2.events[s2.events.length - 1].kinds.includes('late'), 'a held main thread shows as a skip beside the rate, in red, and the tooltip names it', `(skips ${k0} -> ${s2.skips}: ${s2.events[s2.events.length - 1].kinds.join('+')})`);
+  ok(s2.skips >= k0 + 1 && /skip/.test(s2.mark.skips) && Number(shortLine.exec(s2.mark.face)?.[3]) === s2.hitches && s2.mark.dot === 'bad' && /\d+ skips? in \d+ frames/.test(s2.title) && s2.events[s2.events.length - 1].kinds.includes('late'), 'a held main thread shows as a hitch beside the rate, in red, and the tooltip names it', `(skips ${k0} -> ${s2.skips}: ${s2.events[s2.events.length - 1].kinds.join('+')})`);
   await S.waitForTimeout(1900);
   const s3 = await S.evaluate(() => window.orbiflow.sync.get());
   ok(s3.skips >= s2.skips && (s3.skips > s2.skips || s3.mark.dot === 'warn'), 'the count stays, in amber, once the skip is a second and a half old', `(${s3.mark.dot}, ${s3.mark.skips})`);
@@ -117,7 +117,7 @@ section('sync mark', async () => {
   // the note one ahead of the count read before it)
   const s4n = await S.evaluate(() => window.orbiflow.sync.get());
   const n4 = said4.length === 1 ? Number(/\d+/.exec(said4[0])[0]) : -1;
-  ok(said4.length === 1 && n4 >= s4.skips && n4 <= s4n.skips && said4[0] === `${n4} skip${n4 === 1 ? '' : 's'}` && /\d+ of them came late\)/.test(t4) && !/\d+\/\d+ skips/.test(t4), 'the note gives one count of skips, the one on the face', `(${said4.join(', ')}, the face ${s4.skips} before and ${s4n.skips} after; "${(/Of the last \d+ \([^)]*\)/.exec(t4) || [''])[0]}")`);
+  ok(said4.length === 1 && n4 >= s4.skips && n4 <= s4n.skips && said4[0] === `${n4} skip${n4 === 1 ? '' : 's'}` && /\d+ of them came late\)/.test(t4) && !/\d+\/\d+ skips/.test(t4), 'the note gives one raw count of skipped pictures', `(${said4.join(', ')}, the face ${s4.skips} before and ${s4n.skips} after; "${(/Of the last \d+ \([^)]*\)/.exec(t4) || [''])[0]}")`);
   ok(/^\d+ frames a second over the last \d+ frames of motion/.test(t4) && /worst \S+ fps \([^)]*\), 1% \S+ fps/.test(t4), 'the worst, the 1% and the 5% that stood in the line are in the note', `("${t4.slice(0, 64)}…")`);
   // and one held up for 2 ms is in time: no skip
   await S.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const t = performance.now(); while (performance.now() - t < 2) { /* held up a little */ } done(); })));
@@ -128,7 +128,7 @@ section('sync mark', async () => {
   await S.evaluate(() => document.addEventListener('click', () => { window.__cleared = window.orbiflow.sync.get(); }, { once: true }));
   await S.click('#fps-meter');
   const s5 = await S.evaluate(() => window.__cleared);
-  ok(s5.skips === 0 && s5.slow === 0 && !s5.mark.skips && /^\S+ fps · 0 skips · 0 pops$/.test(s5.mark.face) && s5.clockHz === s1.clockHz, 'a click on the meter clears the skips with the rate: the count stands at 0 again, and the screen\'s Hertz stays', `("${s5.mark.face}")`);
+  ok(s5.skips === 0 && s5.slow === 0 && !s5.mark.skips && /^\S+ fps · 0 hitches · 0 pops$/.test(s5.mark.face) && s5.clockHz === s1.clockHz, 'a click on the meter clears the skips with the rate: the count stands at 0 again, and the screen\'s Hertz stays', `("${s5.mark.face}")`);
   await sc.close();
 
   // a hand on the pattern: the page takes it itself (stage2's listeners, disc.pointer and disc.wheel), so a drag, the
@@ -226,7 +226,7 @@ section('sync mark', async () => {
     }
     const said3 = x3.title.match(/\d+ skips?\b/g) || [];
     okT(x3.skips === k0x + 1 && e3.kinds.includes('screen') && /its old picture stayed for a refresh/.test(e3.cause) && x3.screenSkips === 1 && x3.mark.screens === '1 the screen\'s' && x3.mark.dot === 'screen' && x3.screen.counted === 1
-      && Number(shortLine.exec(x3.mark.face)?.[3]) === x3.skips && x3.mark.face.includes(' fps · '),
+      && Number(shortLine.exec(x3.mark.face)?.[3]) === x3.hitches && x3.mark.face.includes(' fps · '),
       'a screen skip under Play appears once in the total, with its origin available separately', `(skips ${k0x} -> ${x3.skips}: ${e3.kinds.join('+')}; "${x3.mark.skips}, ${x3.mark.screens}"; ${e3.cause})`);
     okT((k0x > 0 || x3.mark.skipTone === 'screen') && said3.length === 1 && said3[0] === `${x3.skips} skip${x3.skips === 1 ? '' : 's'}` && /the screen's own: the page's picture was handed over in time/.test(x3.title),
       'it shows in blue while fresh, and the note says it is the screen\'s own, still with one count of skips', `(${x3.mark.skipTone}; ${said3.join(', ')})`);
@@ -408,8 +408,11 @@ section('sync mark', async () => {
     await A.waitForTimeout(700);
     const a2 = await told(A), e2 = a2.events[a2.events.length - 1] || { kinds: [], cause: '' };
     const said2 = a2.title.match(/\d+ skips?\b/g) || [];
-    okT(a2.skips >= ak + 1 && (e2.kinds.includes('held') || e2.kinds.includes('lost')) && /^\d+ ms late/.test(e2.cause) && Number(shortLine.exec(a2.mark.face)?.[3]) === a2.skips, 'a frame held up for 40 ms there: its picture came late to the screen, and that is the skip, with how late', `(skips ${ak} -> ${a2.skips}: ${e2.kinds.join('+')}; ${e2.cause})`);
-    ok(said2.length === 1 && said2[0] === `${a2.skips} skip${a2.skips === 1 ? '' : 's'}`, 'its note has one count of skips too, the one on the face', `(${said2.join(', ')})`);
+    // Per-stage timings can precede presentation evidence in the same event.
+    // Match the delay to its numeric observation wherever it appears.
+    const shownDelay = e2.shownMs > 0 && e2.cause.split(/, |: /).includes(`${Math.round(e2.shownMs)} ms late`);
+    okT(a2.skips >= ak + 1 && (e2.kinds.includes('held') || e2.kinds.includes('lost')) && shownDelay && Number(shortLine.exec(a2.mark.face)?.[3]) === a2.hitches, 'a frame held up for 40 ms there: its picture came late to the screen, and that is the skip, with how late', `(skips ${ak} -> ${a2.skips}: ${e2.kinds.join('+')}; ${e2.cause})`);
+    ok(said2.length === 1 && said2[0] === `${a2.skips} skip${a2.skips === 1 ? '' : 's'}`, 'its note has one count of skipped pictures too', `(${said2.join(', ')})`);
     ok(shortLine.exec(a2.mark.face)?.[2] === '' && Number(a2.mark.hz) === a2.screenHz && a2.clockHz > 0 && /The screen: \d+ Hz, by the beat of the browser's frame clock[.;]/.test(a2.title) && /On a phone the browser may run that clock slower than the panel refreshes[^.]*\), and a page cannot see the panel itself\./.test(a2.title), 'presentation timing removes the asterisk and the tooltip distinguishes browser rate from panel refresh', `("${a2.mark.face}")`);
     const fr = await A.evaluate(() => window.orbiflow.sync.frames());
     ok(fr.length > 60 && fr.every((r) => r.length === 5) && fr.filter((r) => r[3] > 0).length >= 0.8 * fr.length && fr.filter((r) => Math.abs(r[2] - 1000 / 60) < 0.6).length > 0.5 * fr.length && fr[fr.length - 1][0] - fr[0][0] === fr.length - 1, 'fn.sync.frames() lists each frame with its time, what it was due after, and the browser\'s time for its picture (what tools/sync-android.mjs reads)', `(${fr.length} frames)`);

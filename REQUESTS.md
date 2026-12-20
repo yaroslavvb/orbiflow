@@ -23775,3 +23775,34 @@ hyperbolic surface and on the sphere, and that one shutter serves the charts tha
 square, Riemann's sphere, the ring), are the two bets of the plan and are not shown: the first two weeks of a
 port would show them. The sizes after the change are estimates from what each part does, not counts. The
 readers' counts were checked only where this entry says "by script".
+
+## Sat 19 Dec 2026, typed at 16:23 PT · One timing count and visible examples of pops and ghosts · Hub #443
+
+> I need to simplify telemetry. I have skips, pops, lates, late, and ghosting. Look at the telemetry where those things have occurred and see if it can be unified. In particular, the skips and late should probably be unified.
+>
+> Also, I want to understand the pops and ghost better. Investigate those cases, see if they're still valid, and maybe reproduce it as something I can look at visually.
+
+**Class.** One event can have several timing witnesses. Sudden visual changes and predicted double images need different evidence. This is a request for an instrument and an investigation, with no new sighting to pin to a particular episode.
+
+**Evidence.** The 48 hours ending 19 Dec at 16:23 PT contained 3,016 Orbiflow episodes across 134 sessions. 557 episodes had both skips and WebKit late starts. Another 109 had 405 late starts and zero skips. The old reports do not support deduplicating all 32,865 skipped pictures and 10,830 late starts by frame. No historical conversion. The live bar counts one hitch at the first loss or qualifying late start on a draw, including a partial loss. Other evidence for that draw cannot add to it. The frame rate and raw missed-picture counts retain their units. A recovered start can count as a hitch with no lost picture.
+
+**Built.** [Reading the meter](https://yaroslavvb.github.io/orbiflow/reports/reading-the-meter/) has paired input and control replays, weak warnings, a shutter comparison, totals and limits. Compact and full episodes retain the episode delta, current bar total and last paint separately. The episode inspector leads with hitches when present. Raw timing details and older reports stay readable. The app still flags possible pops, and calls the model's count ghost risks.
+
+**What the pictures established.** On 1b17372, the second touch in a Chain glide cleared motion for a single frame. In the paired control the identical first frame stayed blurred into the next one. Touching again cut mean luma from 18.43% to 12.18% before returning to 20.26%. With no second touch it went to 18.31% and 18.20%. A separate Chain rim warning compared frames 533 ms apart and a Quotient drawing switch had a 14-frame probe gap. Both looked smooth on adjacent frames. In the busiest Clocks recording all 16 retained examples of 186 warnings were changes in tile coverage. This cannot establish 186 visible flashes.
+
+**Why the counters stay separate.** Across 439 episodes there were 2,087 pop warnings. Of these episodes 232 also had ghost risk, while another 154 had ghost risk alone. Ghost risk flagged 10,273 of 175,572 samples with complete detail. A 432 Jets zoom gave 16 warnings over 27 moving frames with exposure on every one. Separate frozen-fluid renders showed rim speckle and no distinct second edge in the inspected comparison to a 96-pose reference. They cannot say what the eye saw on a moving display. Fast Quotient drags remain a priority. No changes to the shutter, solver, pop thresholds or risk model. Next, keep already-travelled motion when the hand interrupts a glide, and compare adjacent pictures around suspected transitions.
+
+**Checks by principle**
+
+- 0. Covered overlapping and disjoint signals, delayed observations, partial losses, multi-picture gaps, repeated reports, ring reuse and reset with pattern and surface cases.
+- 3. Compared exposed globe zooms with a shutter-off control and a linear-light reference. No physical display capture.
+- 4. Inspected 90 Chromium stills across nine views, both themes and five configured device sizes. Exercised the report controls and image loading at all five widths.
+- 7. The longer ghost label initially displaced other readings. Proportional labels with reserved plural widths passed the 21 focused layout checks.
+- 8. One flag per draw in the existing bounded history. No new GPU reads or database query. The collector’s 3,000-row local timing check exceeded 10 ms on both the base and the change.
+- 9. One compact timing label. Zero ghost risks stay hidden. The hover text and accessible description explain timing and visual estimates.
+- 10. Checked late-only windows, lost frames, transport trimming, compact and detail database reads, pending paints, replay, reset and the dashboard. The dashboard test now queries its fixture's timestamp so a slow test setup cannot move the search window.
+- 11. Controlled Chromium and synthetic clock checks only. No physical iPad, Pixel, Safari or external presentation measurement in this pass. The real-time Chromium check on the M5 was erratic, including an 11.4 ms median start delay on a blank page. A paired real-use comparison requires fresh reports. No full gate.
+
+**Validation.** Focused Node run on M5, 481/482 passed. For the one failing collector speed check, matched runs took 11.57 ms before and 11.86 ms after for a compact list with a 10 ms target. Mini Chromium ran 99 checks in six sections with one existing Jets zoom failure. The dashboard passed its laptop and phone checks. The separate matched M5 timing check passed 62/63 on both versions. The common failed assertion looked for a delay only at the beginning of a sentence. With per-stage draw times also present, the delay occurs later in that sentence. The updated test compares the reported number with the presentation delay. No thresholds or baselines changed.
+
+**Waiting for his look** · [Chain on *642](https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain) and the [visual comparison](https://yaroslavvb.github.io/orbiflow/reports/reading-the-meter/) on the laptop or iPad.

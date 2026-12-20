@@ -1684,7 +1684,8 @@ async function run() {
     await page.waitForFunction(() => document.getElementById('kpi-ops')?.textContent?.trim() === '4');
 
     // 5c. Verify "At time" (#filter-around) voice-note timestamp overlap lookup + clear chip
-    const ep101Ts = await page.evaluate(() => Date.now() - 4 * 60_000);
+    // On a busy machine the earlier checks can outlast the lookup window.
+    const ep101Ts = store.getEpisodes().find(e => e.id === 101).ts;
     await page.fill('#filter-around', String(ep101Ts));
     await page.press('#filter-around', 'Enter');
     await page.waitForSelector('[data-clear-chip="around"]');

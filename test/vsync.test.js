@@ -1740,6 +1740,79 @@ test('mr-01 canary: 8 ms and 12 ms stalls held across a refresh increment webkit
   }
 });
 
+test('hitches count a late start once across streams and later display evidence', () => {
+  for (const direct of [true, false]) {
+    const mon = createSyncMonitor({ late: true, targetHz: 60 });
+    const { t, s } = run(mon, 1000, 24);
+    const before = mon.windowMax(Infinity);
+    const at = t + T + 7.5;
+    if (direct) {
+      assert.equal(mon.frame('pattern', at, 60, 1, true), s + 1);
+      assert.equal(mon.frame('surface', at, 60, 1, true), s + 1);
+    } else {
+      // The handover still belongs to s, before the next draw.
+      mon.handed(at, 0.8);
+      mon.handed(at, 0.8);
+      mon.frame('pattern', at, 60, 1);
+    }
+    const lateSerial = direct ? s + 1 : s;
+    assert.equal(mon.stats().webkitBegunLate, 1);
+    assert.equal(mon.skips(), 0);
+    assert.equal(mon.hitches(), 1);
+    assert.match(syncTitle(mon.stats()), /1 hitch, 0 skips.*1 late WebKit start/);
+    run(mon, t + 2 * T, 3);
+    const after = mon.windowMax(before);
+    assert.equal(after.hitches, 1);
+    assert.equal(mon.missedSerial(lateSerial), true);
+    assert.equal(mon.missedSerial(lateSerial), false);
+    assert.equal(mon.windowMax(after).hitches, 0, 'the delay already counted before the checkpoint');
+    assert.equal(mon.stats().hitches, 1);
+    assert.equal(syncMark(mon.stats()).skips, '1 skip');
+    assert.equal(mon.missedSerial(lateSerial - 1), true);
+    assert.equal(mon.windowMax(after).hitches, 1, 'fresh evidence on an older draw counts on arrival');
+    assert.equal(mon.windowMax(before).hitches, 2);
+    assert.equal(mon.cursor().hitches, 2);
+    assert.equal(mon.runStats().hitches, 2);
+    assert.equal(mon.skips(), 2);
+  }
+});
+
+test('a late handover and a skip on the same serial are one hitch in either order', () => {
+  for (const missedFirst of [false, true]) {
+    const mon = createSyncMonitor({ late: true });
+    const { t, s } = run(mon, 1000, 24);
+    if (missedFirst) assert.equal(mon.missedSerial(s), true);
+    mon.handed(t + T + 7.5, missedFirst ? 0.8 : 8);
+    const st = mon.stats();
+    assert.equal(st.hitches, 1);
+    assert.equal(st.webkitBegunLate, 1);
+    assert.equal(st.skips, 1);
+    assert.match(syncTitle(st), /Hitches count affected frames once.*1 late WebKit start.*1 skip in/);
+  }
+});
+
+test('hitches track affected draws across partial losses, long gaps, ring reuse and reset', () => {
+  const mon = createSyncMonitor({ ring: 16, late: false, targetHz: 60 });
+  const draw = t => mon.frame('pattern', t, 120, 2);
+  const { t, s } = run(mon, 1000, 32, { hz: 120, div: 2 });
+  const start = mon.windowMax(Infinity);
+  draw(t + 1.5 * T);
+  draw(t + 3 * T);
+  assert.equal(mon.skips(), 1, 'two half-picture losses');
+  assert.equal(mon.hitches(), 2);
+  assert.equal(mon.windowMax(s - 1).hitches, 2, 'unregistered window reads the ring');
+  draw(t + 6 * T);
+  assert.equal(mon.skips(), 3, 'two more pictures lost on one draw');
+  assert.equal(mon.hitches(), 3);
+  const end = run(mon, t + 7 * T, 13, { hz: 120, div: 2 });
+  draw(end.t + 2 * T);
+  assert.equal(mon.windowMax(start).hitches, 4, 'the first slot was reused');
+  assert.equal(mon.windowMax(-1).hitches, 4);
+  mon.reset();
+  assert.equal(mon.stats().hitches, 0);
+  assert.equal(mon.windowMax(start).hitches, 0);
+});
+
 test('automatic direct Play is confined to Mac Safari with no sync override', () => {
   const mac = { userAgent: 'Macintosh Version/26.6 Safari/605.1.15', vendor: 'Apple Computer, Inc.', maxTouchPoints: 0 };
   assert.equal(autoDirectPlay(mac, '?debug=1', '#play=1&paused=1'), true);

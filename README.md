@@ -107,7 +107,9 @@ npm run perf:android
 
 ### Checking the status bar on a Mac
 
-`fps*` means the page estimated the rate from its own timing. The bar keeps skips and pops visible and adds ghosts when detected. Hover or focus the bar for refresh rate, quality, sharpness and timing details. In WebKit the display count can be unknown. A picture can still miss the display after handover. A nonzero `late` count appears when WebKit starts behind schedule and the delay exceeds the timing threshold. The delay includes handover time when available. A late start can recover or coincide with a skip, so never add the two counts.
+The bar shows the frame rate, **hitches** and **pops**. It adds **ghost risks** when motion could leave a double image. One hitch is one affected draw, even if WebKit starts it late and multiple pictures are missed. Pops flag abrupt image changes or renderer transitions. A pop or ghost warning needs visual confirmation. [Compare the captured frames](docs/reports/reading-the-meter/).
+
+`fps*` means the page estimated the rate from its own timing. A picture can still miss the display after handover. Hover or focus the bar for refresh rate, quality, sharpness, skipped pictures and late starts. The separate measurements can overlap. Earlier builds lack the per-frame information needed to reconstruct hitches.
 
 Mac Safari draws paused Jets directly in the animation callback during automatic camera playback. The usual scheduling resumes when Play stops, the fluid runs or the hand takes over. The frame pacer still controls the rate. For paired runs, add `&sync=ahead` or `&sync=direct` to the hash. An explicit scheduling setting takes precedence.
 

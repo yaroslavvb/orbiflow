@@ -132,7 +132,7 @@ export function createSkipLogger(deps = {}) {
   let episodeSeq = 0;
   const sealedJsonByEntry = new WeakMap();
   let lastReportedSyncGen = null, lastReportedFrames = 0, lastReportedSkips = 0, lastReportedLostRefreshes = 0, lastReportedSlowFrames = 0;
-  let lastReportedOnsetSkips = 0, lastReportedWebkitBegunLate = 0;
+  let lastReportedHitches = 0, lastReportedOnsetSkips = 0, lastReportedWebkitBegunLate = 0;
   let lastReportedSyncSerial = -1, lastReportedSyncEventSeq = 0, lastReportedCounts = null;
   let lastReportedCauseCounts = {};
   let lastReportedFidGen = null, lastReportedPops = 0, lastReportedBlankFrames = 0, lastReportedBlankProbes = 0, lastReportedReadbacks = 0;
@@ -565,11 +565,12 @@ export function createSkipLogger(deps = {}) {
   }
 
   // A short burst can finish before even ten frames have arrived.
-  // Keep startup and WebKit late-start counts with their original view
+  // Keep partial losses and late starts with their original view
   // even at zero steady skips.
-  function hasLateStart(st) {
+  function hasTimingIssue(st) {
     const reset = Number.isFinite(st?.generation) && lastReportedSyncGen !== null && st.generation !== lastReportedSyncGen;
-    return st?.onsetSkips > (reset ? 0 : lastReportedOnsetSkips) ||
+    return st?.hitches > (reset ? 0 : lastReportedHitches) ||
+      st?.onsetSkips > (reset ? 0 : lastReportedOnsetSkips) ||
       st?.webkitBegunLate > (reset ? 0 : lastReportedWebkitBegunLate);
   }
 
@@ -584,7 +585,7 @@ export function createSkipLogger(deps = {}) {
     const curPops = fid ? (Number(fid.pops) || 0) : lastReportedPops;
     const deltaPo = curPops >= lastReportedPops ? (curPops - lastReportedPops) : curPops;
     const hasRealTrace = episodeTrace.some((step) => !entryTraceSteps.has(step));
-    const hasRealPendingData = deltaSk > 0 || deltaPo > 0 || hasLateStart(st) || recentActions.length > 0 || hasRealTrace
+    const hasRealPendingData = deltaSk > 0 || deltaPo > 0 || hasTimingIssue(st) || recentActions.length > 0 || hasRealTrace
       || episodeSwipes.length > 0 || openSwipe !== null || episodeTierEvents.length > 0
       || hasPendingVisualEvidence(fid, deltaF) || hasUiEventInEpisode || episodeJsErrors > 0 || episodeLongTasks > 0;
     const canDropStrayFrames = allowDropSubThresholdFrames && deltaF > 0 && deltaF < 10;
@@ -933,6 +934,7 @@ export function createSkipLogger(deps = {}) {
       lastReportedFrames = Number(st.frames) || 0;
       lastReportedLostRefreshes = Number(st.lostRefreshes) || 0;
       lastReportedOnsetSkips = Number(st.onsetSkips) || 0;
+      lastReportedHitches = Number(st.hitches) || 0;
       lastReportedWebkitBegunLate = Number(st.webkitBegunLate) || 0;
       lastReportedCounts = formatSkipAccount(st).counts;
       lastReportedCauseCounts = st.causeCounts && typeof st.causeCounts === 'object' ? { ...st.causeCounts } : {};
@@ -1033,7 +1035,7 @@ export function createSkipLogger(deps = {}) {
         const gFb = readGhostFallbackWindow(fid);
         if (gFb && gFb.samples > 0 && (Number(gFb.maxScore) || 0) >= 0.40) hasGhosting = true;
       }
-      if (deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence || episodeSwipes.length > 0 || hasGhosting || hasLateStart(st) || hasDrawGap(deltaFrames) || pendingPresentationIssue() || hasCounterCompletion()) {
+      if (deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence || episodeSwipes.length > 0 || hasGhosting || hasTimingIssue(st) || hasDrawGap(deltaFrames) || pendingPresentationIssue() || hasCounterCompletion()) {
         consecutiveSmoothPeriodic = 0; flush('periodic');
       } else if (deltaFrames >= 60) {
         const uiSnap = snapshotUiState();
@@ -1119,7 +1121,7 @@ export function createSkipLogger(deps = {}) {
     const skipReset = syncReset || totalSkips < lastReportedSkips;
     if (syncReset) {
       lastReportedSkips = lastReportedFrames = lastReportedLostRefreshes = lastReportedSlowFrames = 0;
-      lastReportedOnsetSkips = lastReportedWebkitBegunLate = 0;
+      lastReportedOnsetSkips = lastReportedHitches = lastReportedWebkitBegunLate = 0;
       lastReportedCauseCounts = {}; lastReportedCounts = null;
       lastReportedSyncSerial = -1; lastReportedSyncEventSeq = 0;
       resetRingCursor(eventCursor); resetRingCursor(slowCursor);
@@ -1186,7 +1188,7 @@ export function createSkipLogger(deps = {}) {
       (!boundView || !differentView(boundView, liveView)) &&
       ['auto', 'manual', 'periodic', 'burst', 'idle', 'visit', 'marker'].includes(reason);
     const hasAnyIssueOrSwipeBase = deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence
-      || episodeSwipes.length > 0 || hasGhosting || hasLateStart(st) || measuredMovement(openMotions)
+      || episodeSwipes.length > 0 || hasGhosting || hasTimingIssue(st) || measuredMovement(openMotions)
       || hasPresentationIssue(presentation) || skipMeter?.carriedWaitMs != null;
     const allowStaticVisit = reason === 'visit' || hasUiEventInEpisode || episodeJsErrors > 0 || ((reason === 'hidden' || reason === 'pagehide') && !visitLoggedForView && Math.max(0, tNow - episodeStartMs) >= 1200);
     let hasShortSlowSignal = episodeViewSwitchMs >= 150 || episodeLongTasks > 0;
@@ -1482,6 +1484,11 @@ export function createSkipLogger(deps = {}) {
       onsetWorstMs: epOnsetWorstMs,
       webkitBegunLate: epWebkitBegunLate,
     });
+    // A handover can arrive between two reports at the same draw serial.
+    // Difference the deduplicated counter, using the window on clock reclassification.
+    if (!skipReset && Number.isSafeInteger(st.hitches) && st.hitches >= lastReportedHitches) {
+      diagnostics.hitches = st.hitches - lastReportedHitches;
+    } else if (Number.isSafeInteger(wm?.hitches) && wm.hitches >= 0) diagnostics.hitches = wm.hitches;
     const drift = deps.panDrift?.snapshot();
     if (drift) diagnostics.panDrift = drift;
     if (turn) diagnostics.releaseTurn = turn;
@@ -1573,6 +1580,7 @@ export function createSkipLogger(deps = {}) {
     if (totalSlowNum !== null) lastReportedSlowFrames = totalSlowNum;
     lastReportedOnsetSkips = totalOnsetSkips;
     lastReportedWebkitBegunLate = totalWebkitBegunLate;
+    lastReportedHitches = Number(st.hitches) || 0;
     if (totalLostRefreshes !== null) lastReportedLostRefreshes = totalLostRefreshes;
     if (st.causeCounts && typeof st.causeCounts === 'object') lastReportedCauseCounts = { ...st.causeCounts };
 
@@ -1968,7 +1976,7 @@ export function createSkipLogger(deps = {}) {
       const hasActionsOrTrace = recentActions.length > 0 || episodeTrace.length > 0 || episodeSwipes.length > 0 || openSwipe !== null || episodeTierEvents.length > 0 || currentView.playing || hasUiEventInEpisode;
       // A short gesture can change the picture before the usual visit threshold.
       const moved = openSwipe || episodeSwipes.length || measuredMovement(gestureCapture.openPointerMotions());
-      if (moved || deltaSkips > 0 || deltaPops > 0 || hasPendingVisualEvidence(fid, deltaFrames, fidGenReset) || episodeTierEvents.length > 0 || hasDeltaGhost || deltaFrames >= 10 || hasUiEventInEpisode || (elapsed >= 1500 && hasActionsOrTrace) || hasLateStart(st) || hasDrawGap(deltaFrames) || pendingPresentationIssue() || hasCounterCompletion()) {
+      if (moved || deltaSkips > 0 || deltaPops > 0 || hasPendingVisualEvidence(fid, deltaFrames, fidGenReset) || episodeTierEvents.length > 0 || hasDeltaGhost || deltaFrames >= 10 || hasUiEventInEpisode || (elapsed >= 1500 && hasActionsOrTrace) || hasTimingIssue(st) || hasDrawGap(deltaFrames) || pendingPresentationIssue() || hasCounterCompletion()) {
         flush(reason, { ...leavingView, tier: next.tier ?? leavingView.tier });
       } else {
         clearTimers(); syncCursors(st, fid);
@@ -2008,7 +2016,7 @@ export function createSkipLogger(deps = {}) {
   function onSyncReset() {
     flush('reset');
     lastReportedAnomalies = 0;
-    lastReportedSkips = lastReportedFrames = lastReportedLostRefreshes = lastReportedSlowFrames = lastReportedOnsetSkips = lastReportedWebkitBegunLate = lastReportedPops = lastReportedBlankFrames = lastReportedBlankProbes = lastReportedReadbacks = 0;
+    lastReportedSkips = lastReportedFrames = lastReportedLostRefreshes = lastReportedSlowFrames = lastReportedOnsetSkips = lastReportedHitches = lastReportedWebkitBegunLate = lastReportedPops = lastReportedBlankFrames = lastReportedBlankProbes = lastReportedReadbacks = 0;
     lastReportedGhostFidFrames = sameViewAnomOnlyBursts = sameViewGhostOnlyBursts = lastCapturedEventIdx = lastCapturedEventId = 0;
     lastReportedCounts = null;
     lastReportedSyncSerial = lastReportedGhostSerial = lastCapturedEventFirst = -1;

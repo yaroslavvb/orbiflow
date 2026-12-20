@@ -11,31 +11,31 @@ const WIDE = { m: 9, w: 9, l: 3, i: 3, f: 4, t: 4, r: 4, ' ': 3, '·': 3, ',': 3
 const measure = (t, kind) => (kind ? 6.6 * [...t].length : [...t].reduce((s, ch) => s + (WIDE[ch] || 6), 0));
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
-const line = (readings = {}) => meterParts({ fps: '60', fpsUnit: 'fps', skips: '0 skips', pops: '0 pops', ...readings }, {});
-const AT = { fps: 0, skips: 3, skipWord: 4, pops: 6, popWord: 7 };
+const line = (readings = {}) => meterParts({ fps: '60', fpsUnit: 'fps', hitchText: '0 hitches', pops: '0 pops', ...readings }, {});
+const AT = { fps: 0, hitchText: 3, hitchWord: 4, pops: 6, popWord: 7 };
 
 test('the short line only expands for active readings and nonzero warnings', () => {
   const ink = extra => line(extra).map(part => part[0]).join('');
-  assert.equal(ink({ hz: '120', grade: 'blurry', quality: 'low', lateStarts: 2 }), '60 fps · 0 skips · 0 pops');
-  assert.equal(ink({ fpsUnit: 'fps*', lateWarning: '10 late' }).replace(/\s*·\s*/g, ' · '), '60 fps* · 0 skips · 0 pops · 10 late');
-  assert.equal(ink({ fpsUnit: 'fps*', ghost: '2 ghosts', tcReading: '0.1' }), '60 fps* · 0 skips · 0 pops · 2 ghosts · TC 0.1');
+  assert.equal(ink({ hz: '120', grade: 'blurry', quality: 'low', lateStarts: 2 }), '60 fps · 0 hitches · 0 pops');
+  assert.equal(ink({ fpsUnit: 'fps*', lateStarts: 10 }).replace(/\s*·\s*/g, ' · '), '60 fps* · 0 hitches · 0 pops');
+  assert.equal(ink({ fpsUnit: 'fps*', ghost: '2 ghost risks', tcReading: '0.1' }), '60 fps* · 0 hitches · 0 pops · 2 ghost risks · TC 0.1');
 });
 
 test('meter diagnostics keep false and zero and omit unknown or invalid observations', () => {
-  const good = { paintedLine: 'x'.repeat(120), pageTimingOnly: false, ghostFrames: 0 };
+  const good = { paintedLine: 'x'.repeat(120), pageTimingOnly: false, ghostFrames: 0, hitches: 7, paintedHitches: 0 };
   assert.deepEqual(readTopline({ ...good, paintedLine: 'x'.repeat(256), lateStarts: -1, screenHz: null,
     screenSkips: 0.3, sharpnessGrade: 'other', unknown: 'ignored' }), good);
   assert.deepEqual(readTopline({}), {});
 });
 
 test('a count of one takes the room of its plural, and no other text is touched', () => {
-  assert.equal(evenCount('1 skip'), '1 skip ');
+  assert.equal(evenCount('1 hitch'), '1 hitch  ');
   assert.equal(evenCount('1 pop'), '1 pop ');
-  assert.equal(evenCount('1 ghost'), '1 ghost ');
-  assert.equal(measure(evenCount('1 skip'), 1), measure('2 skips', 1));
+  assert.equal(evenCount('1 ghost risk'), '1 ghost risk ');
+  assert.equal(measure(evenCount('1 hitch'), 1), measure('2 hitches', 1));
   assert.equal(measure(evenCount('1 pop'), 1), measure('0 pops', 1));
   assert.equal(measure(evenCount('1 ghost'), 1), measure('2 ghosts', 1));
-  for (const t of ['0 skips', '2 skips', '11 skips', '21 skips', '0 pops', '31 pops', '2 ghosts', '12 ghosts', '1 the screen\'s', '', '1', '1 skips']) assert.equal(evenCount(t), t);
+  for (const t of ['0 hitches', '2 hitches', '11 hitches', '21 hitches', '0 pops', '31 pops', '2 ghosts', '12 ghosts', '1 the screen\'s', '', '1', '1 hitches']) assert.equal(evenCount(t), t);
 });
 
 test('a part with no slot takes its own width', () => {
@@ -71,32 +71,32 @@ test('a rate of one figure, two or three: the same', () => {
   }
 });
 
-test('one skip or two, one pop or none: what stands after the count keeps its place', () => {
-  const a = placeLine(line({ skips: '1 skip', pops: '1 pop' }), measure), b = placeLine(line({ skips: '2 skips', pops: '0 pops' }), measure);
+test('one hitch or two, one pop or none: what stands after the count keeps its place', () => {
+  const a = placeLine(line({ hitchText: '1 hitch', pops: '1 pop' }), measure), b = placeLine(line({ hitchText: '2 hitches', pops: '0 pops' }), measure);
   a.at.forEach((p, i) => assert.ok(near(p.x, b.at[i].x), `part ${i}`));
   assert.ok(near(a.width, b.width));
 });
 
 test('a count apart from its word: the number, and the word with the space before it', () => {
-  assert.deepEqual(countParts('0 skips'), ['0', ' skips']);
-  assert.deepEqual(countParts('12 skips'), ['12', ' skips']);
-  assert.deepEqual(countParts('1 skip'), ['1', ' skip '], 'the word of one is as wide as the plural');
+  assert.deepEqual(countParts('0 hitches'), ['0', ' hitches']);
+  assert.deepEqual(countParts('12 hitches'), ['12', ' hitches']);
+  assert.deepEqual(countParts('1 hitch'), ['1', ' hitch  '], 'the word of one is as wide as the plural');
   assert.deepEqual(countParts('1 pop'), ['1', ' pop ']);
   assert.deepEqual(countParts('1 ghost'), ['1', ' ghost ']);
   assert.deepEqual(countParts('12 ghosts'), ['12', ' ghosts']);
   assert.deepEqual(countParts('345 pops'), ['345', ' pops']);
   assert.deepEqual(countParts("2 the screen's"), ['2', " the screen's"]);
-  for (const t of ['', 'skips', '— skips', '1', '12', 'no skips', ' 3 skips', '1.5 skips']) assert.deepEqual(countParts(t), [t, ''], `"${t}" is no count`);
-  for (const t of ['0 skips', '1 skip', '7 pops', '1 pop', '999 skips']) { const [n, w] = countParts(t); assert.equal(n + w, evenCount(t), `"${t}" is all there`); }
+  for (const t of ['', 'hitches', '— hitches', '1', '12', 'no hitches', ' 3 hitches', '1.5 hitches']) assert.deepEqual(countParts(t), [t, ''], `"${t}" is no count`);
+  for (const t of ['0 hitches', '1 hitch', '7 pops', '1 pop', '999 hitches']) { const [n, w] = countParts(t); assert.equal(n + w, evenCount(t), `"${t}" is all there`); }
   assert.equal(COUNT_DIGITS, 3);
 });
 
-test('a count that gains a figure moves nothing that stands after it: 9, 10, 100 and 999 skips or pops', () => {
-  const base = placeLine(line({ skips: '9 skips', pops: '9 pops' }), measure, 14);
+test('a count that gains a figure moves nothing that stands after it: 9, 10, 100 and 999 hitches or pops', () => {
+  const base = placeLine(line({ hitchText: '9 hitches', pops: '9 pops' }), measure, 14);
   for (const n of ['0', '1', '10', '57', '100', '999']) {
-    for (const which of ['skips', 'pops']) {
-      const one = n === '1' ? which.slice(0, -1) : which;
-      const l = placeLine(line({ skips: '9 skips', pops: '9 pops', [which]: `${n} ${one}` }), measure, 14);
+    for (const which of ['hitchText', 'pops']) {
+      const one = which === 'hitchText' ? (n === '1' ? 'hitch' : 'hitches') : (n === '1' ? 'pop' : 'pops');
+      const l = placeLine(line({ hitchText: '9 hitches', pops: '9 pops', [which]: `${n} ${one}` }), measure, 14);
       l.at.forEach((p, i) => { if (i !== AT[which]) assert.ok(near(p.x, base.at[i].x) && near(p.left, base.at[i].left), `${n} ${one}: part ${i}`); });
       assert.ok(near(l.width, base.width), `${n} ${one}: the line is as long`);
       const a = l.at[AT[which]], b = base.at[AT[which]];
@@ -107,10 +107,10 @@ test('a count that gains a figure moves nothing that stands after it: 9, 10, 100
 });
 
 test('a count past 999 takes its own width, and only then does what stands after it move, by one figure', () => {
-  const a = placeLine(line({ skips: '999 skips' }), measure), b = placeLine(line({ skips: '1000 skips' }), measure);
+  const a = placeLine(line({ hitchText: '999 hitches' }), measure), b = placeLine(line({ hitchText: '1000 hitches' }), measure);
   assert.ok(near(b.width - a.width, 6.6));
-  assert.ok(near(a.at[AT.skips].left, b.at[AT.skips].left) && near(b.at[AT.skips].x, b.at[AT.skips].left), 'the number begins where its slot begins');
-  assert.ok(near(b.at[AT.skipWord].x - a.at[AT.skipWord].x, 6.6) && near(b.at[AT.popWord].x - a.at[AT.popWord].x, 6.6));
+  assert.ok(near(a.at[AT.hitchText].left, b.at[AT.hitchText].left) && near(b.at[AT.hitchText].x, b.at[AT.hitchText].left), 'the number begins where its slot begins');
+  assert.ok(near(b.at[AT.hitchWord].x - a.at[AT.hitchWord].x, 6.6) && near(b.at[AT.popWord].x - a.at[AT.popWord].x, 6.6));
   assert.ok(near(a.at[2].x, b.at[2].x), 'and nothing before it moves');
 });
 

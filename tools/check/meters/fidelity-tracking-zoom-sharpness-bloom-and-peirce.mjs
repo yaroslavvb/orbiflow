@@ -118,7 +118,7 @@ section('fidelity tracking, zoom sharpness, bloom and Peirce', async () => {
     for (let i = 0; i < c.width; i++) for (let j = 0; j < c.height; j++) if (d[4 * (j * c.width + i) + 3] > 40) { last = i; break; }
     return { right: r.right, inkTo: last / c.width, wide: document.documentElement.scrollWidth - window.innerWidth, face: window.orbiflow.sync.get().mark.face };
   });
-  ok(mf.right <= 360 && mf.wide <= 0 && mf.inkTo > 0.3 && mf.inkTo < 0.97 && / · \d+ skips? · \d+ pops?$/.test(mf.face), '360px phone top bar fits skips and pops cleanly with zero cutoff', `(inkTo=${(100 * mf.inkTo).toFixed(0)}%, "${mf.face}")`);
+  ok(mf.right <= 360 && mf.wide <= 0 && mf.inkTo > 0.3 && mf.inkTo < 0.97 && / · \d+ hitch(?:es)? · \d+ pops?$/.test(mf.face), '360px phone top bar fits skips and pops cleanly with zero cutoff', `(inkTo=${(100 * mf.inkTo).toFixed(0)}%, "${mf.face}")`);
   await mc.close();
   await fc.close();
 }, 8);

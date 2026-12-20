@@ -438,6 +438,7 @@ function extractOriginalStats(ep) {
   if (!ep || typeof ep !== 'object') return null;
   const recordedDurationMs = resolveRecordedDurationMs(ep);
   const playSpec = resolvePlaySpec(ep, null);
+  const hitches = ep.hitches ?? ep.diagnostics?.hitches;
   const starts = ep.webkitBegunLate ?? ep.diagnostics?.webkitBegunLate;
   const ringWrap = recordedRingWrap(ep);
   const riemannPole = recordedRiemannPole(ep);
@@ -448,6 +449,7 @@ function extractOriginalStats(ep) {
     ...(unfoldSeams && { unfoldSeams }),
     skips: Number(ep.skips) || 0, frames: Number(ep.frames) || 0, fps: Number(ep.fps) || 0, hz: Number(ep.hz) || 0,
     ...(Number.isFinite(ep.fpsMotion) && { fpsMotion: ep.fpsMotion }),
+    ...(Number.isSafeInteger(hitches) && hitches >= 0 && { hitches }),
     ...(Number.isSafeInteger(starts) && starts >= 0 && { webkitBegunLate: starts }),
     ...visualReadings(ep),
     ...(recordedDurationMs !== null ? { durationMs: recordedDurationMs } : {}),
@@ -1629,6 +1631,7 @@ export function createReproRunner(deps = {}) {
           ...motion,
           ...account,
           ...startup,
+          ...(Number.isSafeInteger(st.hitches) && { hitches: st.hitches }),
           ...(st.webkitBegunLate > 0 && { webkitBegunLate: st.webkitBegunLate }),
           ...(Number.isFinite(lat?.n) && { drawIntervals: lat.n }),
           ...(gapTiming && { gapTiming }),

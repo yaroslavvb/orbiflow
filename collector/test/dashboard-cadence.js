@@ -100,7 +100,7 @@ export async function checkCadence({ page, phone, laptop, screenshotDir }) {
       frames: 648, slowFrames: 2, intervalWorstMs: 42, longDrawGap: true },
     { ...base, id: 218, sig: '*532', print: 'chain', chart: 'globe', by: 'handover',
       skips: 0, lostPictures: 0, skipRuns: 0, webkitBegunLate: 2, diagnostics: { webkitBegunLate: 2 } },
-    { ...base, id: 219, webkitBegunLate: 0 },
+    { ...base, id: 219, webkitBegunLate: 1, hitches: 1 },
     { ...base, id: 220, diagnostics: { webkitBegunLate: 1 } },
     // Window observations can arrive without an event, even after the last draw.
     { ...quiet, id: 221, ...surface, frames: 0, fidGrade: 'soft', fidWorstGrade: 'sharp', mode: 'surface' },
@@ -199,6 +199,7 @@ export async function checkCadence({ page, phone, laptop, screenshotDir }) {
     assert.deepEqual(await row(218).locator('.badge-webkit').allTextContents(), ['WebKit · 2 late starts']);
     assert.match(await row(218).textContent(), /0 skips/);
     assert.equal(await row(219).locator('.badge-webkit').count(), 0);
+    assert.match(await row(219).textContent(), /1 hitch\b/);
     assert.equal(await row(17894).locator('.badge-webkit').count(), 0);
     assert.deepEqual(await row(220).locator('.badge-webkit').allTextContents(), ['WebKit · 1 late start']);
     assert.equal(await page.textContent('#filter-anomaly option[value="tc-tab-jump"]'), 'Time + Color tab jump');

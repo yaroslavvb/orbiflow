@@ -108,7 +108,7 @@ export function historyReadings(r) {
   if (r.ghostLostDetail === true) out.ghostLostDetail = true;
   for (const k of ['ghostFrames', 'ghostSamples', 'ghostMovingFrames', 'ghostShutterFrames', 'anomalyCount', 'popReadbacks'])
     if (count(r[k])) out[k] = r[k];
-  for (const k of ['patternViewportFits', 'surfaceViewportFits', 'longTasks', 'verySlowFrames', 'stallCount', 'onsetSkips', 'webkitBegunLate'])
+  for (const k of ['patternViewportFits', 'surfaceViewportFits', 'longTasks', 'verySlowFrames', 'stallCount', 'onsetSkips', 'hitches', 'webkitBegunLate'])
     if (count(d[k])) out[k] = d[k];
   for (const k of ['intervalP50Ms', 'intervalP95Ms', 'intervalP99Ms', 'intervalWorstMs', 'shownLatencyMs', 'maxShownLateMs', 'drawHz'])
     if (within(r[k], 86400000)) out[k] = r[k];

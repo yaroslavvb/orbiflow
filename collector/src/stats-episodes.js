@@ -535,7 +535,7 @@ export const COMPACT_EPISODE_SELECT = `
            '$.visiblePanes',
            '$.cameraResponse',
            '$.visibleCopyChecks',
-           '$.releaseTurn', '$.ringWrap', '$.unfoldSeams', '$.riemannPole'
+           '$.releaseTurn', '$.ringWrap', '$.unfoldSeams', '$.riemannPole', '$.hitches'
          )),
          (CASE WHEN json_type(diagnostics_json, '$.min1sFps') IS NOT NULL THEN 1 ELSE 0 END)
          + (CASE WHEN json_type(diagnostics_json, '$.firstInteractionMs') IS NOT NULL THEN 2 ELSE 0 END)
@@ -881,6 +881,7 @@ export function rowToEpisode(row, deviceMap = null, { compact = false, geoMap = 
         const pole = d[46] && recordedRiemannPole({ chart: base.chart, print: base.print, frames: row.frames,
           visiblePanes: base.visiblePanes, riemannPole: d[46] });
         if (pole) base.riemannPole = pole;
+        if (Number.isSafeInteger(d[47]) && d[47] >= 0) base.hitches = d[47];
         if (['jets', 'fluid'].includes(base.print) && Number.isFinite(zr?.min) &&
             Number.isFinite(zr?.max) && zr.min !== zr.max) base.jetsZoomChanged = true;
       }
@@ -975,6 +976,7 @@ export function rowToEpisode(row, deviceMap = null, { compact = false, geoMap = 
   if (typeof parsedDiag.maxStallMs === 'number' && Number.isFinite(parsedDiag.maxStallMs)) base.maxStallMs = parsedDiag.maxStallMs;
   if (typeof parsedDiag.onsetSkips === 'number' && Number.isFinite(parsedDiag.onsetSkips)) base.onsetSkips = parsedDiag.onsetSkips;
   if (typeof parsedDiag.onsetWorstMs === 'number' && Number.isFinite(parsedDiag.onsetWorstMs)) base.onsetWorstMs = parsedDiag.onsetWorstMs;
+  if (Number.isSafeInteger(parsedDiag.hitches) && parsedDiag.hitches >= 0) base.hitches = parsedDiag.hitches;
   if (typeof parsedDiag.webkitBegunLate === 'number' && Number.isFinite(parsedDiag.webkitBegunLate)) base.webkitBegunLate = parsedDiag.webkitBegunLate;
   if (typeof parsedDiag.longTasks === 'number' && Number.isFinite(parsedDiag.longTasks)) base.longTasks = parsedDiag.longTasks;
   if (typeof parsedDiag.maxLongTaskMs === 'number' && Number.isFinite(parsedDiag.maxLongTaskMs)) base.maxLongTaskMs = parsedDiag.maxLongTaskMs;
@@ -1288,9 +1290,10 @@ export function formatEpisodeMarkdown(ep) {
     })(),
     `- **Host / App:** ${ep.host} / \`${ep.app}\` (session \`${ep.sessionId || '-'}\`)`,
     `- **View:** sig=\`${ep.sig || '-'}\`, kind=\`${ep.kind || '-'}\`, print=\`${ep.print || '-'}\`, chart=\`${ep.chart || '-'}\`, mode=\`${ep.mode || '-'}\`, jetsLook=\`${ep.jetsLook || '-'}\`, zoom=${ep.zoom}, tier=${tierLabel}, toy=${ep.toy ? 1 : 0}, decomposing=${ep.decomposing ? 1 : 0}, playing=${ep.playing ? 1 : 0}`,
+    ...(ep.hitches != null ? [`- **Hitches in this episode** · ${ep.hitches} affected frames, counting overlapping timing signals once`] : []),
     ...(ep.markFace ? [`- **Calculated top bar** · \`${ep.markFace}\``] : []),
     ...(ep.ui?.paintedLine && ep.ui.paintedLine !== ep.markFace ? [`- **Last painted top bar** · \`${ep.ui.paintedLine}\``] : []),
-    ...(ep.diagnostics?.skipMeter ? [`- **Counter at flush** · ${describeSkipMeter(ep.diagnostics.skipMeter)}. Counts accumulate since reset. Canvas timing ends at text submission. Display timing is separate.`] : []),
+    ...(ep.diagnostics?.skipMeter ? [`- **Counter at flush** · ${describeSkipMeter(ep.diagnostics.skipMeter)}. Counts accumulate since reset.${ep.ui?.hitches != null ? ' Canvas tracks raw skipped pictures at the last hitch display update.' : ''} Canvas timing ends at text submission. Display timing is separate.`] : []),
     ...(ep.diagnostics?.tcTabs ? [`- ${describeTcTabs(ep.diagnostics.tcTabs)}`] : []),
     ...(ep.diagnostics?.cutBands ? [`- **Cut bands** · ${describeCutBands(ep.diagnostics.cutBands)}. Settled mesh sample only.`] : []),
     ...(ep.diagnostics?.playBoundary?.before != null ? [`- **Skip reports** · ${ep.diagnostics.playBoundary.before} before the first Play start at +${ep.diagnostics.playBoundary.atMs} ms · ${ep.skips - ep.diagnostics.playBoundary.before} at or after. Timing alone cannot establish a cause.`] : []),

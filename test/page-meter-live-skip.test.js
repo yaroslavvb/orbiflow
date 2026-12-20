@@ -55,12 +55,12 @@ function play(t, hz, stream) {
   }
   function expectOneMore(opts) {
     meter.paintLatency(true); // routine refresh moments before the skip
-    const n = meter.syncMon.skips(), sent = notices, before = paints.length;
+    const n = meter.syncMon.skips(), hits = meter.syncMon.hitches(), sent = notices, before = paints.length;
     frame(opts);
     assert.equal(meter.syncMon.skips(), n + 1);
     assert.equal(notices, sent + 1);
     assert.equal(loop.isActive(), !opts.last);
-    assert.match(paints.at(-1), new RegExp(' · ' + (n + 1) + ' skips? '));
+    assert.match(paints.at(-1), new RegExp(' · ' + (hits + 1) + ' hitch(?:es)? '));
     assert.equal(paints.length, before + 1, 'one update by the end of the measured frame');
     const m = meter.getSkipMeter();
     assert.equal(m.mode, 'on');
@@ -72,7 +72,7 @@ function play(t, hz, stream) {
   return { meter, frame, expectOneMore, paints, receipts };
 }
 
-test('Safari Play shows a nonzero late count independently of skips and clears it on reset', t => {
+test('Safari Play shows late starts as hitches, keeps raw losses separate and clears both on reset', t => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vendor: 'Apple Computer, Inc.' } });
   t.after(() => {
@@ -88,10 +88,13 @@ test('Safari Play shows a nonzero late count independently of skips and clears i
   }
   meter.paintLatency(true);
   const ink = paints.at(-1).replace(/\s*·\s*/g, ' · ');
-  assert.match(ink, /fps\* · 0 skips · 0 pops · 2 late$/);
+  assert.match(ink, /fps\* · 2 hitches · 0 pops$/);
   assert.equal(meter.toplineReading().paintedLine, ink);
   assert.equal(meter.syncApi().get().mark.face, ink);
   assert.equal(meter.toplineReading().lateStarts, 2);
+  assert.equal(meter.toplineReading().hitches, 2);
+  assert.equal(meter.toplineReading().paintedHitches, 2);
+  assert.equal(meter.getSkipMeter().canvas, 0);
   assert.equal(meter.toplineReading().pageTimingOnly, true);
   assert.equal(meter.syncApi().get().mark.dot, 'warn');
   const events = meter.fidelity.get().anomalies.filter(a => a.kind === 'webkit-late-start');
@@ -109,7 +112,7 @@ test('Safari Play shows a nonzero late count independently of skips and clears i
     meter.recordFrame('pattern', at, { hz: 60, div: 1 });
   }
   meter.paintLatency(true);
-  assert.match(paints.at(-1), /fps\* · 0 skips · 0 pops$/);
+  assert.match(paints.at(-1), /fps\* · 0 hitches · 0 pops$/);
   assert.equal(meter.toplineReading().lateStarts, 0);
   assert.equal(meter.syncApi().get().mark.dot, 'muted');
 });
@@ -122,7 +125,7 @@ for (const hz of [60, 120]) {
     const before = meter.getSkipMeter();
     assert.ok(before.pendingMs != null && before.canvas < before.account);
     meter.resetSkipMeterWindow({ keepPending: true });
-    meter.paintLatency(true, performance.now(), { skips: '99 skips' });
+    meter.paintLatency(true, performance.now(), { hitchText: '99 hitches' });
     assert.equal(receipts.length, 0);
     assert.equal(meter.getSkipMeter().pendingFromEarlier, true);
     frame({ last: true });
@@ -158,12 +161,12 @@ for (const hz of [60, 120]) {
     assert.ok(paints.length - before <= 6, 'no per-skip painting');
     frame({ beats: 2, last: true });
     assert.equal(meter.syncMon.skips(), 22);
-    assert.match(paints.at(-1), / · 22 skips /);
+    assert.match(paints.at(-1), / · 22 hitches /);
     const m = meter.getSkipMeter();
     assert.equal(m.canvas, 22);
     assert.ok(m.writes > 0 && m.writes < 22);
     assert.ok(m.maxWaitMs >= 90 && m.maxWaitMs < 250);
-    meter.paintLatency(true, performance.now(), { skips: '91 skips' });
+    meter.paintLatency(true, performance.now(), { hitchText: '91 hitches' });
     assert.deepEqual(meter.getSkipMeter(), m, 'a synthetic preview is not a counter observation');
     meter.resetSkipMeterWindow();
     assert.deepEqual(meter.getSkipMeter(), { mode: 'on', account: 22, canvas: 22, writes: 0 });
@@ -241,6 +244,8 @@ test('a real meter paint survives episode capture and both database projections'
   meter.paintLatency(true);
   const ink = paints.at(-1).trim();
   const { logger, tick } = visit({}, {
+    getSync: () => meter.syncMon.stats(),
+    getSyncWindowMax: (since, opts) => meter.syncMon.windowMax(since, opts),
     getMarkFace: () => meter.meterFace().text,
     getUiState: () => ({ ...meter.toplineReading(), toplineOn: true }),
   });
@@ -252,10 +257,27 @@ test('a real meter paint survives episode capture and both database projections'
     const row = throughCollector(episode, compact);
     assert.equal(row.markFace, ink);
     assert.equal(row.ui.paintedLine, ink);
+    assert.equal(row.ui.hitches, 0);
+    assert.equal(row.ui.paintedHitches, 0);
+    assert.equal(row.hitches, 0);
     assert.equal(row.ui.screenHz, 120);
     assert.equal(row.ui.quality, 'high');
     assert.equal(row.ui.sharpnessGrade, 'sharp');
     assert.equal(row.ui.ghostFrames, 0);
+  }
+  for (const beats of [3, 1]) {
+    frame({ beats });
+    meter.paintLatency(true);
+    tick(500);
+    logger.recordEvent('zoom', { from: 1, to: 1.5 });
+    const next = logger.flush('manual');
+    for (const compact of [true, false]) {
+      const row = throughCollector(next, compact);
+      assert.equal(row.ui.hitches, 1, 'total since reset');
+      assert.equal(row.ui.paintedHitches, 1);
+      assert.equal(row.hitches, beats === 3 ? 1 : 0, 'one delayed frame in the first window only');
+      assert.equal(row.skips, beats - 1, 'raw missed pictures are still additive');
+    }
   }
 });
 

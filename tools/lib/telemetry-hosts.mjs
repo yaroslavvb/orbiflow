@@ -88,12 +88,18 @@ export function verdict(target, seen, { build = '', requireLoad = false, require
       const meters = eps.map(e => skipMeterReading(e.diagnostics?.skipMeter));
       say(meters.every((m, i) => m && m.account === eps[i].totalSkips && (m.mode !== 'on' || m.canvas != null)),
         'each episode reports the cumulative skip counter and bar state (' + meters.map(m => m?.mode ?? 'missing').join(', ') + ')');
-      const count = text => /^(?:—|[\d.]+) fps\*? · (\d+) skips? · \d+ pops?\b/.exec(text)?.[1];
+      // Pre-hitch builds painted raw skips. New builds may have many
+      // missed pictures per hitch or only a late start on a given frame.
+      const matches = (line, hitches, skips) => {
+        const m = /^(?:—|[\d.]+) fps\*? · (\d+) (skips?|hitch(?:es)?) · \d+ pops?\b/.exec(line);
+        return !!m && (hitches == null ? m[2].startsWith('skip') && +m[1] === skips
+          : m[2].startsWith('hitch') && +m[1] === hitches);
+      };
       say(eps.every((e, i) => {
         const ui = e.diagnostics?.ui, meter = meters[i];
-        return Number(count(e.markFace)) === meter?.account && ui?.screenHz > 0 &&
+        return matches(e.markFace, ui?.hitches, meter?.account) && ui?.screenHz > 0 &&
           typeof ui.pageTimingOnly === 'boolean' && !!ui.sharpnessGrade &&
-          (meter.mode !== 'on' || Number(count(ui.paintedLine)) === meter.canvas);
+          (meter.mode !== 'on' || matches(ui.paintedLine, ui.paintedHitches, meter.canvas));
       }), 'each episode carries the short reading, timing details and the last paint when visible');
     }
     if (requireLoad) {

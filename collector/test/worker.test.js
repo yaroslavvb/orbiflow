@@ -4377,7 +4377,7 @@ test('Shared additive schema: paid-plan /api/usage, nullable GPU timerSupported,
             maxStallMs: 312.5,
             onsetSkips: 3,
             onsetWorstMs: 49.25,
-            webkitBegunLate: 4,
+            webkitBegunLate: 4, hitches: 4,
             longTasks: 2,
             maxLongTaskMs: 88.5,
             firstInteractionMs: 74.2,
@@ -4495,6 +4495,7 @@ test('Shared additive schema: paid-plan /api/usage, nullable GPU timerSupported,
   assert.equal(detSlow.onsetSkips, 3);
   assert.equal(detSlow.onsetWorstMs, 49.25);
   assert.equal(detSlow.webkitBegunLate, 4);
+  assert.equal(detSlow.hitches, 4);
   assert.equal(detSlow.longTasks, 2);
   assert.equal(detSlow.maxLongTaskMs, 88.5);
   assert.equal(detSlow.firstInteractionMs, 74.2);
@@ -4516,6 +4517,7 @@ test('Shared additive schema: paid-plan /api/usage, nullable GPU timerSupported,
   assert.equal(cSlow.onsetSkips, 3);
   assert.equal(cSlow.onsetWorstMs, 49.25);
   assert.equal(cSlow.webkitBegunLate, 4);
+  assert.equal(cSlow.hitches, 4);
   assert.equal(cSlow.longTasks, 2);
   assert.equal(cSlow.maxLongTaskMs, 88.5);
   assert.equal(cSlow.firstInteractionMs, 74.2);

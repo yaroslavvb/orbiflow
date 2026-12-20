@@ -117,7 +117,7 @@ export function createPageMeter(deps) {
   // screen itself can be watched; until then it is the template's short one)
   let fpsDpr = 1, fpsW = FPS_W, lastMeterRefresh = 0, lastMeterKey = '', metaDirty = true, fpsTabW = 0, meterMinPx = 11;
   let meterFit = { px: 11, showGrade: false, slots: true };
-  let paintedLine = '', lastLateWarning = -Infinity;
+  let paintedLine = '', paintedHitches, lastLateWarning = -Infinity;
   let meterPal = { ink: '#1a1a1f', muted: '#62615a', faint: '#8a8a93', warn: '#c2500a', bad: '#c82333', ok: '#1f8a4c', screen: '#1d6fd8' };
   let qualityNow = null;
   const qualityName = (q = qualityNow) => (q && QUALITY_NAMES[q.tier] ? QUALITY_NAMES[q.tier] : '');
@@ -796,7 +796,8 @@ export function createPageMeter(deps) {
   const paintLatencyTask = () => {
     // The loop can stop between queueing this task and running it. In that
     // case there is no next frame to refresh the last count of a burst.
-    const f = pendingLatencyForce || isolatedSkip || (paintedSkips !== syncSkipsSeen && !loop.isActive());
+    const f = pendingLatencyForce || isolatedSkip || (
+      (paintedSkips !== syncSkipsSeen || paintedHitches !== syncMon.hitches()) && !loop.isActive());
     pendingLatencyForce = false;
     paintLatency(f);
     isolatedSkip = false;
@@ -984,7 +985,7 @@ export function createPageMeter(deps) {
     return { hz: pace.hz, sure: false, paceHz: pace.hz, every: pace.div };
   }
 
-  // Keep zero skips and pops visible. Details still feed the tooltip and episode.
+  // Keep zero hitches and pops visible. Details still feed the tooltip and episode.
   function meterFace(now = performance.now()) {
     const st = latencyMeter.stats(), synced = syncStats();
     const rate = st.n === 0 ? 0 : syncMon.fpsLine(now), full = synced.fpsFull;
@@ -992,29 +993,31 @@ export function createPageMeter(deps) {
     const pageOnly = pageTimingOnly(synced);
     const fpsUnit = synced.frames && pageOnly ? 'fps*' : 'fps';
     const lateStarts = synced.measuresLateStarts ? synced.webkitBegunLate : undefined;
-    const lateWarning = pageOnly && lateStarts > 0 ? `${lateStarts} late` : '';
     const fpsTone = st.n === 0 ? 'faint' : rate < 0.45 * full ? 'bad' : rate < 0.85 * full ? 'warn' : 'ink';
     const sm = syncMark(synced, now);
-    const skips = sm.skips || '0 skips', skipTone = sm.skips ? sm.skipTone : st.n === 0 ? 'faint' : 'muted';
+    const hitches = synced.hitches, hitchText = hitches === 1 ? '1 hitch' : `${hitches} hitches`;
+    const hitchTone = sm.skips ? sm.skipTone : hitches ? 'warn' : st.n === 0 ? 'faint' : 'muted';
     const hz = String(Math.round(screenHz().hz));
     const fidSt = fidelity.get();
     const fm = fidelityMark(fidSt, now);
     const pops = fm.popsText, popTone = st.n === 0 && fidSt.pops === 0 ? 'faint' : fm.popTone;
-    const ghost = fm.ghostText || '', ghostTone = ghost ? fm.ghostTone : 'muted';
+    const ghost = fm.ghostText ? (fm.ghostFrames === 1 ? '1 ghost risk' : `${fm.ghostFrames} ghost risks`) : '';
+    const ghostTone = ghost ? fm.ghostTone : 'muted';
     return {
-      fps, fpsUnit, fpsTone, hz, screenHz: Number(hz), skips, skipTone, sm,
-      pageTimingOnly: pageOnly, screenSkips: synced.screenSkips, lateStarts, lateWarning,
+      fps, fpsUnit, fpsTone, hz, screenHz: Number(hz), hitches, hitchText, hitchTone, sm, skipCount: synced.skips,
+      pageTimingOnly: pageOnly, screenSkips: synced.screenSkips, lateStarts,
       pops, popTone, grade: fm.grade,
       ghostFrames: fm.ghostFrames, ghost, ghostTone,
       ghostGrade: fm.ghostGrade, ghostScore: fm.ghostScore, ghostMax: fm.ghostMax, lastGhostAt: fm.lastGhostAt,
       quality: qualityName(), tcReading,
-      text: `${fps} ${fpsUnit} · ${skips} · ${pops}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}${lateWarning ? ` · ${lateWarning}` : ''}`,
+      text: `${fps} ${fpsUnit} · ${hitchText} · ${pops}${ghost ? ` · ${ghost}` : ''}${tcReading ? ` · TC ${tcReading}` : ''}`,
     };
   }
 
   function toplineReading() {
     const f = meterFace();
     return {
+      hitches: f.hitches, paintedHitches: toplineMode() === 'on' ? paintedHitches : undefined,
       paintedLine: toplineMode() === 'on' ? paintedLine : undefined,
       screenHz: f.screenHz, pageTimingOnly: f.pageTimingOnly, lateStarts: f.lateStarts,
       screenSkips: f.screenSkips, sharpnessGrade: f.grade, quality: f.quality, ghostFrames: f.ghostFrames,
@@ -1028,7 +1031,8 @@ export function createPageMeter(deps) {
     let f = meterFace(performance.now());
     if (as) f = { ...f, ...as, sm: { ...f.sm, ...(as.sm || {}) } };
     const sm = f.sm;
-    const key = `${f.fps}|${f.fpsUnit}|${f.fpsTone}|${f.skips}|${f.skipTone}|${f.pops}|${f.popTone}|${f.ghost}|${f.ghostTone}|${f.tcReading}|${f.lateWarning}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
+    // A delayed loss can update the skip audit on an existing hitch.
+    const key = `${f.skipCount}|${f.fps}|${f.fpsUnit}|${f.fpsTone}|${f.hitchText}|${f.hitchTone}|${f.pops}|${f.popTone}|${f.ghost}|${f.ghostTone}|${f.tcReading}|${deps.isDark() ? 1 : 0}|${fpsDpr}|${fpsW}|${as ? '' : meterMinPx}|${sm.dot}|${sm.solid ? 1 : 0}|${sm.ring ? 1 : 0}`;
     // An early update for one loss mustn't postpone the next regular
     // refresh if more losses follow on a busy screen.
     if (!isolatedSkip || now - lastMeterRefresh >= METER_INTERVAL_MS) lastMeterRefresh = now;
@@ -1050,7 +1054,7 @@ export function createPageMeter(deps) {
       return ctx.measureText(text).width;
     }, (LEAD + AFTER) * px / 11);
     // Preserve the three-digit slots as long as possible on narrow screens.
-    const room = f.lateWarning ? fpsW - 2 : 0.96 * fpsW;
+    const room = 0.96 * fpsW;
     // Choose separators by available space before a warning arrives. Otherwise
     // adding one trailing value moves every count on a narrow card.
     const compact = fpsW < 340;
@@ -1089,7 +1093,10 @@ export function createPageMeter(deps) {
     }
     if (!as) {
       paintedLine = f.text;
-      if (skipMeter.submitted(Number.parseInt(f.skips, 10), performance.now())) deps.getSkipLog()?.onSkipMeterSubmitted?.();
+      paintedHitches = f.hitches;
+      // Preserve the audit of lost pictures at paint time, even when one
+      // affected frame accounts for many pictures or just a late start.
+      if (skipMeter.submitted(f.skipCount, performance.now())) deps.getSkipLog()?.onSkipMeterSubmitted?.();
     }
     // (the line stays at the top of the screen over whatever the page scrolls under it: the ground behind it is only
     // as wide as what is written, page.css; avoid style invalidation mid-motion unless width grows > 4 px)
@@ -1119,7 +1126,7 @@ export function createPageMeter(deps) {
     const tcNote = !tcReading ? '' : tcReading === '…'
       ? ' Time + Color (TC) is waiting for comparable samples at the requested time shifts.'
       : ` Time + Color (TC) discrepancy is about ${tcReading} on a 0–255 scale. It estimates the mean absolute difference in compressed dye RGB after the expected time and color shifts. Lower means closer.`;
-    const syncTxt = syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + tcNote + ' ' + fidelityTitle(fidelity.get());
+    const syncTxt = 'Pops flag abrupt image or rendering changes. Ghost risk counts frames where motion could produce a double image. Both are estimates. ' + syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + tcNote + ' ' + fidelityTitle(fidelity.get());
     // (the Hertz in the tooltip: the screen's rate by the frame clock, and how the page's pacer stands to it)
     const scr = screenHz();
     const scopeNote = pageTimingOnly(synced)
@@ -1127,7 +1134,7 @@ export function createPageMeter(deps) {
       : '';
     const screenTxt = screenRateNote(scr.hz, { paceHz: scr.paceHz, every: scr.every, phone: SYNC_ANDROID });
     if (st.n === 0) {
-      fpsBtn.title = `${scopeNote}Frames per second, skips and visual pops while the pattern or surface moves. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
+      fpsBtn.title = `${scopeNote}Frames per second, hitches, pops and ghost risk during motion. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
       fpsBtn.setAttribute('aria-label', `${scopeNote}Frames a second: nothing has moved yet. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`);
       return;
     }
@@ -1340,9 +1347,8 @@ export function createPageMeter(deps) {
         };
       },
       reset: () => resetSyncMeters({ notifySkipLog: true, clearGpu: true }),
-      /* (for a check: the line painted once as it would stand with these parts in it, for instance { skips: '16 skips',
-         screens: "1 the screen's", sm: { ring: true } }, a count of the screen's own skips being what makes it longest;
-         says how it was set. The next paint of the line as it is takes it away.) */
+      // Test a single paint with synthetic readings, e.g. { hitchText: '16 hitches' }.
+      hitches: () => syncMon.hitches(),
       paintAs: (as = {}) => { paintLatency(true, performance.now(), as); return { px: meterFit.px, showGrade: meterFit.showGrade, slots: meterFit.slots }; },
       skips: () => syncMon.skips(),
       /* (the screen's measured refresh rate, and the rate the pacer of the last frame went by; cheap: for a tool that asks ten times a second) */

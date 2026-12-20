@@ -8,7 +8,7 @@ section('the quality in the top line', async () => {
   await rest(Q);
   const read = () => Q.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return { face: window.orbiflow.sync.get().mark.face, q: window.orbiflow.state().quality, snap: window.orbiflow.perf.tier(), title: b.title }; });
   const noteOf = (r) => (/Quality:[^.]*\./.exec(r.title) || [''])[0];
-  const compact = face => /^\S+ fps\*? · \d+ skips? · \d+ pops?(?: · [1-9]\d* ghosts?)?$/.test(face);
+  const compact = face => /^\S+ fps\*? · \d+ hitch(?:es)? · \d+ pops?(?: · [1-9]\d* ghost risks?)?$/.test(face);
   const qualityInNote = r => compact(r.face) && r.q === ['high', 'medium', 'low'][r.snap.tier]
     && new RegExp(`Quality: ${r.q} \\(level ${r.snap.tier + 1} of 3; .+?\\)\\.`).test(r.title)
     && !/the line says (HQ|MQ|LQ)/.test(r.title);
@@ -47,12 +47,12 @@ section('the quality in the top line', async () => {
     return { fit, inkTo: last / c.width };
   }, as);
   const fits = r => r.fit.px === 11 && !r.fit.showGrade && r.fit.slots && r.inkTo > 0.3 && r.inkTo < 0.97;
-  const l1 = await longest({ fps: '56', skips: '16 skips', screens: "1 the screen's", sm: { ring: true } });
-  const l2 = await longest({ fps: '56', skips: '1234 skips', screens: "567 the screen's", sm: { ring: true } });
+  const l1 = await longest({ fps: '56', hitchText: '16 hitches', screens: "1 the screen's", sm: { ring: true } });
+  const l2 = await longest({ fps: '56', hitchText: '1234 hitches', screens: "567 the screen's", sm: { ring: true } });
   ok(fits(l1) && fits(l2) && l2.inkTo > l1.inkTo, 'screen skips remain part of one count, with room for a fourth digit', JSON.stringify([l1, l2]));
-  const l3 = await longest({ fps: '56', skips: '123 skips', pops: '99 pops', ghost: '100 ghosts' });
+  const l3 = await longest({ fps: '56', hitchText: '123 hitches', pops: '99 pops', ghost: '100 ghost risks' });
   ok(fits(l3) && l3.inkTo > l2.inkTo, 'a ghost count fits beside the other counters at full size', JSON.stringify(l3));
-  const tc = await longest({ fps: '56', skips: '1234 skips', pops: '999 pops', ghost: '100 ghosts', tcReading: '255.0' });
+  const tc = await longest({ fps: '56', hitchText: '1234 hitches', pops: '999 pops', ghost: '100 ghost risks', tcReading: '255.0' });
   ok(tc.fit.px >= 7 && tc.fit.px <= 11 && !tc.fit.showGrade && tc.inkTo > l3.inkTo && tc.inkTo < 0.97,
     'the explicit TC reading also fits alongside large counts', JSON.stringify(tc));
   await pc.close();

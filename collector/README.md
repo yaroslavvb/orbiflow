@@ -390,13 +390,22 @@ episode lists expose `loadContext` on the episode itself. `kpis.cpuPressure` cou
 are a subset of observed episodes. Their skips remain in all raw totals. These counts reuse the session
 query. No additional table or device identifier is needed.
 
-### Skip counter updates across recordings
+### Hitches and skip counter updates across recordings
 
 Both episode responses return `markFace` from `episodes.mark_face`. It describes
 the calculated rate and counts at capture. When the bar was visible and had a
 paint, `ui.paintedLine` holds the last reading submitted to its canvas. These
 can differ while a paint is pending. The dashboard shows both when they differ.
 
+A hitch is one affected draw. Its first qualifying late start or measured loss
+counts once, even if the display later reports the same draw or several
+pictures were lost. Use `hitches` in compact and full responses for the episode
+total. Missing means unknown on older builds. Neither the sum nor the maximum
+of `skips` and `webkitBegunLate` reconstructs the overlap.
+
+`ui.hitches` is cumulative since reset. `ui.paintedHitches` is the last submitted
+number when visible. The existing `skipMeter.account` and `skipMeter.canvas`
+measure skipped pictures at capture and at paint. They can differ from hitches.
 The same `ui` object in `diagnostics_json` keeps `screenHz`, `pageTimingOnly`,
 `screenSkips`, `lateStarts` when measured, `sharpnessGrade`, `quality` and
 `ghostFrames` since reset. Treat absent readings as unknown. Use the episode

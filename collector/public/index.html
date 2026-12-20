@@ -3753,6 +3753,18 @@
     }
 
     // Compact and full episodes can expose the same count in two places.
+    function hitchLabel(ep) {
+      const n = ep.hitches ?? ep.diagnostics?.hitches;
+      return Number.isSafeInteger(n) && n >= 0 ? `${fmtNum(n)} ${n === 1 ? 'hitch' : 'hitches'}` : '';
+    }
+
+    function episodeTimingBadge(ep) {
+      const label = hitchLabel(ep);
+      if (!label) return webkitLateBadge(ep);
+      if ((ep.hitches ?? ep.diagnostics?.hitches) === 0) return '';
+      return `<span class="badge badge-cadence" title="Affected frames. A late start and skipped pictures on the same frame count once.">${label}</span>`;
+    }
+
     function webkitLateLabel(row) {
       const n = row.webkitBegunLate ?? row.diagnostics?.webkitBegunLate;
       return Number.isSafeInteger(n) && n > 0 ? `WebKit · ${fmtNum(n)} late start${n === 1 ? '' : 's'}` : '';
@@ -4077,7 +4089,7 @@
                 ${visualBadges(anomalyKinds)}
                 ${sampleBadges(ep)}
                 ${ep.longDrawGap && !anomalyKinds['draw-gap'] ? '<span class="badge badge-cadence">Long draw gap</span>' : ''}
-                ${webkitLateBadge(ep)}
+                ${episodeTimingBadge(ep)}
               </div>
               <div class="mono" style="font-size:11px; color:var(--muted);">${wPpt ? wPpt.toFixed(2) + 'ppt' : '—'}${dye ? ' · dye ' + dye : ''}${drs !== 1 ? ' · drs ' + drs.toFixed(2) : ''}${ep.buildId ? ' · ' + esc(ep.buildId) : ''}</div>
             </td>
@@ -4536,7 +4548,7 @@
       const startBaseTs = num(ep.startTs) || Math.max(0, num(ep.ts) - num(ep.durationMs));
 
       const badgeParts = [];
-      badgeParts.push(skips === 0 ? '0 skips' : `${skips} skips`);
+      badgeParts.push(hitchLabel(ep) || (skips === 0 ? '0 skips' : `${skips} skips`));
       if (pops > 0) badgeParts.push(`${pops} pops`);
       if (num(ep.anomalyCount) > 0) badgeParts.push(`${num(ep.anomalyCount)} anom`);
       if (num(ep.ghostMax) >= 0.40) badgeParts.push(`ghost ${num(ep.ghostMax).toFixed(2)}`);

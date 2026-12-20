@@ -150,6 +150,15 @@ test('both hosts report the skip total since reset and allow a pending or hidden
     }
     assert.deepEqual(check(), []);
     const { skipMeter: m, ui } = sample.episodes[0].diagnostics;
+    const ep = sample.episodes[0], old = ep.markFace;
+    ep.markFace = '59 fps* · 3 hitches · 1 pop';
+    Object.assign(ui, { hitches: 3, paintedHitches: 2, paintedLine: '60 fps* · 2 hitches · 1 pop' });
+    assert.deepEqual(check(), []);
+    ui.paintedLine = ep.markFace;
+    assert.ok(check().length, 'a delayed paint has its own hitch reading');
+    ep.markFace = old;
+    delete ui.hitches;
+    delete ui.paintedHitches;
     ui.paintedLine = sample.episodes[0].markFace;
     assert.ok(check().length, 'a pending reading cannot substitute for the last paint');
     delete ui.paintedLine;

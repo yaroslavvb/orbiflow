@@ -88,9 +88,10 @@ export const ownScreen = () => {
    */
   S.go = async ({ P, every = 1, ms = 1000, stay = {}, late = {}, jitter = 0, tardy = null, webkit = false, hold = false }) => {
     const read = () => {
-      const { face, hz } = window.orbiflow.sync.get().mark;
-      const m = /^(\S+) fps\*? · (\d+) skips? · \d+ pops?\b/.exec(face) || [];
-      return { fps: Number(m[1]), hz: Number(hz), skips: Number(m[2]) };
+      const { mark: { face, hz }, skips, hitches } = window.orbiflow.sync.get();
+      const m = /^(\S+) fps\*? · (\d+) hitch(?:es)? · \d+ pops?\b/.exec(face) || [];
+      if (Number(m[2]) !== hitches) throw Error('Hitch count differs from the line: ' + face);
+      return { fps: Number(m[1]), hz: Number(hz), skips };
     };
     const was = read(), until = at + ms - P / 2, move = (t) => { hand.x += hand.dir * 0.36 * (t - hand.last); hand.last = t; if (Math.abs(hand.x - hand.x0) > 90) hand.dir = -Math.sign(hand.x - hand.x0); point('pointermove', hand.on, 1); };
     let k = 0, since = 0, gone = 0, beat = 0;

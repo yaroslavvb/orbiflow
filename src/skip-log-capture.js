@@ -104,7 +104,7 @@ function trimEpisode(json, limit, reason) {
       ringWrap: ringWrapForView(raw, d.ringWrap) ?? undefined,
       riemannPole: recordedRiemannPole(raw) ?? undefined,
       unfoldSeams: recordedUnfoldSeams(raw) ?? undefined,
-      ui: d.ui, webkitBegunLate: d.webkitBegunLate, tcTabs: d.tcTabs, skipMeter: d.skipMeter, playBoundary: d.playBoundary, zoomRange: d.zoomRange, loadContext: d.loadContext,
+      ui: d.ui, hitches: d.hitches, webkitBegunLate: d.webkitBegunLate, tcTabs: d.tcTabs, skipMeter: d.skipMeter, playBoundary: d.playBoundary, zoomRange: d.zoomRange, loadContext: d.loadContext,
       panDrift: d.panDrift, jetMotion: d.jetMotion, skipBreakdown: d.skipBreakdown,
       play: d.play, surface: d.surface, cutBands: d.cutBands };
     let fidelity = regionReadings(raw.fidelity);

@@ -1755,6 +1755,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
     ...(onsetSkips !== null ? { onsetSkips } : {}),
     ...(onsetWorstMs !== null ? { onsetWorstMs } : {}),
     ...(webkitBegunLate !== null ? { webkitBegunLate } : {}),
+    ...(Number.isSafeInteger(diagRaw.hitches) && diagRaw.hitches >= 0 ? { hitches: diagRaw.hitches } : {}),
     ...(lifetimeGhostMax !== null ? { lifetimeGhostMax } : {}),
     ...(tabReturnMs !== null ? { tabReturnMs } : {}),
     ...(cleanJsErrorMsgs.length ? { jsErrorMsgs: cleanJsErrorMsgs } : {}),
