@@ -1,6 +1,6 @@
 # Orbiflow Minimal Slow
 
-[Open the viewer](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [The original eight-module example](../docs/orbiflow-minimal-slow/README.md) · [Refactoring blueprint](https://spacesheep.dev/@yaroslavvb/fable-december-refactoring-blueprint)
+[Open the viewer](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [The original ∗642 example](../docs/orbiflow-minimal-slow/README.md) · [Refactoring blueprint](https://spacesheep.dev/@yaroslavvb/fable-december-refactoring-blueprint)
 
 Start with [∗642 Jets](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&tc=c2.0.0.1_t2.0.0.1&print=jets). Open **Layers** to try Clocks, Pebbles or Quotient. Type an orbifold symbol and press Enter, or open the book. Try `oo`, `∗∞∞∞`, `o` and `*532`. The View menu follows the geometry.
 
@@ -20,15 +20,13 @@ flowchart LR
   paths --> camera
   hand[Gestures] --> camera[Camera path]
   camera --> shutter[One set of sampled poses]
-  shutter --> draw[Chart → fold → paint → marks]
+  shutter --> frame[One frame record]
+  frame --> draw[Chart → fold → paint → marks]
   field --> draw
-  draw --> frame[One frame record]
-  frame --> meter[Meter]
-  frame --> episodes[Telemetry]
-  frame --> budget[Next quality level]
+  draw --> meter[Timing and episodes]
 ```
 
-Start in [main.js](main.js). A command constructs a candidate in [view.js](view.js). Only after the surface, constraints and shader validate does the shell adopt it. Every animation tick advances the active field once, asks for camera poses, draws the picture and hands one record to the meter, episode logger and quality governor.
+Start in [main.js](main.js). A command constructs a candidate in [view.js](view.js). Only after the surface, constraints and shader validate does the shell adopt it. The chosen pattern, projection and trajectory are resolved together. Each tick samples the camera, prepares a frame, advances the field as needed and draws. A pause freezes the pattern clock while the camera keeps working.
 
 | To change | Start here |
 | --- | --- |
@@ -37,10 +35,13 @@ Start in [main.js](main.js). A command constructs a candidate in [view.js](view.
 | Where to look | [paths.js](paths.js), [camera.js](camera.js), [charts.js](charts.js) |
 | What to paint | [prints/](prints/), [marks.js](marks.js), [render.js](render.js) |
 | Color and time constraints | [symmetry.js](symmetry.js), [solver controls](ui/solver.js) |
-| How much motion to integrate | [shutter.js](shutter.js), [budget.js](budget.js) |
+| How much motion to integrate | [shutter.js](shutter.js) |
+| How much work each step does | [compute.js](compute.js), [frame.js](frame.js) |
 | Controls and instruments | [shell.js](shell.js), [telemetry.js](telemetry.js) |
 
 The scope is spherical surfaces, Euclidean wallpaper groups and hyperbolic surfaces. Rosettes and the seven frieze groups open in [full Orbiflow](https://yaroslavvb.github.io/orbiflow/). Hyperbolic cusps such as `*iii` stay available here.
+
+[catalog.js](catalog.js) picks the supported names at build time. [surface.js](surface.js) uses the original parameter codec, group construction and feature positions. [geometry.js](geometry.js) is the single geometry interface for the viewer. It gives the camera, paths, patterns and generator labels the same metric and wall table. JavaScript and GLSL use the same crossing order, limit and signed color and time shifts. Their tolerances differ because shader floats have less precision. The teaching example contributes only gesture handling, WebGL utilities and the fluid equations.
 
 ### Parameters for a future cut editor
 
@@ -90,7 +91,7 @@ Quotient tests symmetries of the cell and its side pairings. Scalene mirror tria
 
 ## Three small experiments
 
-**Add a pattern.** Create a module in [prints/](prints/), import it in [main.js](main.js) and add it to the `prints` array. The layer list and URL codec read that array.
+**Add a pattern.** Create a module in [prints/](prints/), import it in [patterns.js](patterns.js) and add it to the `prints` array. The layer list and URL codec read that array.
 
 ```js
 export default {
@@ -104,7 +105,7 @@ export default {
 }
 ```
 
-`s.xy` is tangent position in cell inradii, `s.uv` is texture position, `s.phase` is the local six-second clock modulo one, and `s.pixel` is the footprint in inradii. See [render.js](render.js) for the full structure. Provide `setup(scene)` for constant uniforms. A stateful print can implement `create(gpu, scene, budget, tc)` returning `advance(delta, time, state)` for per-frame textures. GPU resources belong to the renderer. Static prints can omit `animated` and both hooks.
+`s.xy` is tangent position in cell inradii, `s.uv` is texture position, `s.phase` is the local six-second clock modulo one, and `s.pixel` is the footprint in inradii. See [render.js](render.js) for the full structure. Provide `setup(scene)` for constant uniforms. A stateful print can implement `create(gpu, scene, run, tc)` returning `advance(frame)` for per-frame textures. GPU resources belong to the renderer. Static prints can omit `animated` and both hooks.
 
 **Add a projection.** A chart maps coordinates in view radii, positive y upward, into model space. Add an entry in [charts.js](charts.js) and a glyph in [icons.js](icons.js). This flat chart doubles the apparent size.
 
@@ -119,7 +120,55 @@ export default {
 
 Use `H`, `E` or `S`. For a bounded chart supply matching `edge(z)` and `edgeGLSL` expressions, positive inside. The CPU uses the forward map to anchor gestures, the GPU uses its GLSL equivalent for every pixel. Check the inverse with the round-trip test. A projection can supply a GLSL `prelude` for shared helpers.
 
-**Change the shutter.** [shutter.js](shutter.js) accepts a function from sample index and count to a fraction of elapsed exposure. For more weight near the present try `shutter((i,n) => Math.sqrt((i+.5)/n))` in [camera.js](camera.js). It samples movement before tile rebasing. Marks and patterns share every pose. A stationary camera costs one sample. Changing the budget adjusts the number of samples while keeping the duration.
+**Change the shutter.** [shutter.js](shutter.js) accepts a function from sample index and count to a fraction of elapsed exposure. For more weight near the present try `shutter((i,n) => Math.sqrt((i+.5)/n))` in [camera.js](camera.js). It samples movement before tile rebasing. Marks and patterns share every pose. A stationary camera costs one sample. After 90 moving exposures the shutter can halve the number of samples if more than five pictures were lost, or double it when none were lost. The requested duration stays fixed.
+
+## Choosing an implementation for each step
+
+[compute.js](compute.js) calls `run(stage, input, standard)`. Each step has one built-in implementation. The app uses `compute()` with no overrides. Changing the shutter sample count leaves the display resolution and physics alone.
+
+| Stage | When it runs | What an implementation returns or writes |
+| --- | --- | --- |
+| `grid` | When Jets allocates the atlas | Square texture widths `simRes` and `dyeRes`, both multiples of the atlas side |
+| `force` | Each fluid step | Write velocity impulses into `forced` and dye into `painted` |
+| `stir` | Each fluid step | Write the stirred field into `velocity` |
+| `pressure` | Each fluid step | Return the pressure and corrected velocity textures in that order |
+| `advect` | Each fluid step | Transport `flow` and `painted` into `velocity` and `dye` |
+| `shutter` | Each picture | Sample count from 1 to 24, reduced to one at rest |
+| `display` | Each picture | Backing pixels per CSS pixel |
+
+The fluid passes share a `write(target, expression, inputs)` helper. Preserve the output textures and never sample from the texture being written. An alternative can replace a pass or reuse the standard implementation with different parameters.
+
+For example, in [main.js](main.js) replace `const run = compute()` with this experiment to choose the number of Jacobi sweeps using an estimated allowance per step. The numbers are illustrative. The browser does not measure GPU FLOPs.
+
+```js
+const run = compute({
+  available: stage => stage === 'pressure' ? 4_000_000 : Infinity,
+  alternatives: {
+    pressure: [20, 14, 8].map(iterations => ({
+      flops: ({ velocity }) => 10 * iterations * velocity.size ** 2,
+      run: (work, project) => project({ ...work, iterations }),
+    })),
+  },
+})
+```
+
+The first estimate that fits wins. With a 160-pixel grid the example selects 14 sweeps. If none fits, the working default still runs. The allowance is a selection hint, so include a low-cost option that always fits if you need a strict fallback. The functions can read a fresh allowance every step. The [compute test](../test/minimal-compute.test.js) changes it between steps and checks texture reuse, including odd sweep counts.
+
+## What one frame records
+
+[frame.js](frame.js) turns the camera path and selected field into one record. [render.js](render.js) reads the poses, sample count, clock and marks from that record and attaches the actual drawing buffer and fluid texture dimensions. [telemetry.js](telemetry.js) adds timing and lost pictures. The status bar and the next shutter decision read that same record.
+
+```mermaid
+flowchart LR
+  camera[Sampled poses] --> frame[Frame]
+  frame --> draw[Draw and attach dimensions]
+  draw --> count[Add timing and skips once]
+  count --> meter[Status bar]
+  count --> next[Next moving shutter]
+  count --> log[Episode summary]
+```
+
+Inspect `minimal.frame()` in the console. `exposure.samples` equals the number of poses. `gpu.renderW` and `gpu.renderH` are backing pixels. Jets also supplies `gpu.simRes` and `gpu.dyeRes` for the entire atlas. The collector receives an episode summary with the last buffer size and maximum sample count. A grid change starts a new episode. No pose arrays or textures are sent.
 
 ## Run and check
 

@@ -1,9 +1,10 @@
 import { gpu } from '../docs/orbiflow-minimal-slow/gpu.js';
 import { chartShader } from './charts.js';
 import { marks, markings } from './marks.js';
-import { budgets } from './budget.js';
+import { maxSamples as samples } from './shutter.js';
+import { TC_PERIOD } from '../src/tc-store.js';
 
-const samples = Math.max(...budgets.map(b => b.samples));
+const period = TC_PERIOD.toFixed(1);
 
 // Everything visible at one instant, including marks and the chart edge.
 // A field receives a point in its tile, never screen or device coordinates.
@@ -49,8 +50,8 @@ const exposure = `
     s.uv = grid(project(s.p));
     s.hue = fract(copy.x);
     s.offset = copy.y; s.direction = copy.z;
-    s.time = copy.z*clockTime + 6.*copy.y;
-    s.phase = fract(s.time/6.);
+    s.time = copy.z*clockTime + ${period}*copy.y;
+    s.phase = fract(s.time/${period});
     vec3 color = hueShift(paint(s), s.hue);
     if (showMarks > 0 || highlight >= 0) color = mark(s,color);
     return mix(vec3(.32,.38,.37),color,smoothstep(.25,1.45,rim));
@@ -67,26 +68,24 @@ const exposure = `
 
 // A chart change replaces only the display shader. A different time
 // assignment changes the neighbours in the fluid atlas.
-export function renderer(canvas) {
+export function renderer(canvas,run) {
   let simulation, material, picture, draw, previous = {};
-  function configure(state, budget) {
-    const { scene, print, chart, tc } = state;
-    const field = state.prints.find(p => p.id === print);
+  function configure(state) {
+    const { scene, field, print, chart, tc } = state;
     const reset = previous.scene !== scene || previous.print !== print ||
       (field.create && previous.tc !== tc);
     if (!reset && previous.chart === chart && previous.tc === tc) return;
     const next = gpu(canvas);
     const pool = reset ? gpu(canvas) : simulation;
     try {
-      const run = reset ? field.create?.(pool,scene,budget,tc) : material;
-      const view = state.charts.find(c => c.id === chart);
-      const code = [scene.glsl, chartShader(view), sample, field.glsl, marks, exposure].join('\n');
+      const nextMaterial = reset ? field.create?.(pool,scene,run,tc) : material;
+      const code = [scene.glsl, chartShader(state.projection), sample, field.glsl, marks, exposure].join('\n');
       const pass = next.pass(code, { ...scene.uniforms(tc), ...field.setup?.(scene), ...markings(scene,next) });
       picture?.dispose();
       if (reset) simulation?.dispose();
       picture = next;
       simulation = pool;
-      material = run;
+      material = nextMaterial;
       draw = pass;
       previous = { scene, print, chart, tc };
     } catch (error) {
@@ -95,15 +94,18 @@ export function renderer(canvas) {
       throw error;
     }
   }
-  function frame({ views, size }, state, dt, time, budget) {
-    const textures = material?.advance(dt,time,state);
-    const highlight = state.scene.generators[state.preview]?.wall ?? -1;
+  function submit(frame) {
+    const { views, size, exposure, time, layers } = frame;
+    const { show=0, highlight=-1 } = layers[1] ?? {};
+    const textures = material?.advance(frame);
+    const dpr = run('display',{ size, ratio:devicePixelRatio }, w=>Math.min(w.ratio,2.5));
     draw(null, {
-      ...textures, size, count:views.length, clockTime:time,
-      dpr:Math.min(devicePixelRatio, budget.dpr), showMarks:+state.marks, highlight,
+      ...textures, size, count:exposure.samples, clockTime:time, dpr, showMarks:show, highlight,
       camera: views.map(v=>v.matrix), lens:views.flatMap(v=>[...v.center,v.radius]),
       copies: views.flatMap(v=>v.copy),
     });
+    const { drawingBufferWidth:renderW, drawingBufferHeight:renderH } = picture.gl;
+    frame.gpu = { ...material?.grid, renderW, renderH };
   }
-  return { configure, frame, dispose() { picture?.dispose(); simulation?.dispose(); } };
+  return { configure, draw:submit, dispose() { picture?.dispose(); simulation?.dispose(); } };
 }

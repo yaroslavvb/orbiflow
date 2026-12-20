@@ -5,7 +5,8 @@
 
 import { mul, apply, mdot, toDisc, horo, rot, coordOn, det, dist, frameToward, ORIGIN } from './hyp.js';
 import { det3 } from './gl-math.js';
-import { scene, cornerFrame } from './pattern.js';
+import { featureScene } from './feature-scene.js';
+import { cornerFrame } from './collars-h.js';
 import { TileSet, coshGap, tileHere } from './tree.js';
 import { featuresOf, sigOf } from './model.js';
 import { chiOf } from './signature.js';
@@ -784,15 +785,33 @@ function anchorsIn(model, domain, sc = null) {
   const K = domain.kind;
   let anchors = null;
   if (sc) anchors = jetAnchors(model, sc);
-  else if (K !== 'H') anchors = jetAnchors(model, scene(model, 3.2, { cache: false }));
+  else if (K !== 'H') anchors = jetAnchors(model, featureScene(model, 3.2, { cache: false }));
   else if (model.st && model.st.elementary) {
-    let k = 0;
-    for (; k < SCENE_REACH.length; k++) { anchors = jetAnchors(model, scene(model, SCENE_REACH[k], { cache: false })); if (!anchors.missing) break; }
+    for (const reach of SCENE_REACH) {
+      anchors = jetAnchors(model, featureScene(model, reach, { cache: false }));
+      if (!anchors.missing) break;
+    }
   } else {
     anchors = hyperbolicAnchors(model);
   }
   const P2D = K === 'H' ? picToDomMatrix(model, domain).M : K === 'E' ? invE(model.st.view) : transpose(model.st.view || I3);
   return { anchors, P2D };
+}
+
+function mapFeatureFrames(model, domain, sc, frame) {
+  if (!model || !domain || model.kind === 'B') return [];
+  const { anchors, P2D } = anchorsIn(model, domain, sc);
+  const out = [];
+  for (const a of anchors || []) {
+    const D = mul(P2D, a.B);
+    if (D.every(Number.isFinite)) out.push(frame(a, D));
+  }
+  return out;
+}
+
+/** Positions and headings for jets and trajectories, without computing line periods for Waves. */
+export function featureFrames(model, domain, sc = null) {
+  return mapFeatureFrames(model, domain, sc, ({ kind, order }, D) => ({ kind, order, D }));
 }
 
 /**
@@ -806,16 +825,11 @@ function anchorsIn(model, domain, sc = null) {
  *          does not, or is not known)
  */
 export function jetFrames(model, domain, sc = null) {
-  if (!model || !domain || model.kind === 'B') return [];
-  const K = domain.kind, step = STEP[K];
-  const { anchors, P2D } = anchorsIn(model, domain, sc);
-  const out = [];
+  const K = domain?.kind, step = STEP[K];
   const lined = (k) => k === 'mirror' || k === 'cross' || k === 'funnel' || k === 'halfFunnel' || k === 'port' || k === 'round' || k === 'end';
   // (a point beside the line: `along` it from the frame's origin, then `off` to its left)
   const beside = (F, along, off) => apply(mul(F, mul(step(along), mul(rot(Math.PI / 2), step(off)))), [0, 0, 1]);
-  for (const a of anchors || []) {
-    const D = mul(P2D, a.B);
-    if (!D.every(Number.isFinite)) continue;
+  return mapFeatureFrames(model, domain, sc, (a, D) => {
     let whole = 0;
     if (lined(a.kind)) {
       // (the line's own length where the surface says it; on a flat surface the shortest translation along it; on
@@ -846,9 +860,8 @@ export function jetFrames(model, domain, sc = null) {
         whole = tries.find((w) => sameOrbit(domain, home, beside(D, w, off))) || (K === 'S' ? TAU : base);
       }
     }
-    out.push({ kind: a.kind, fi: a.fi, order: a.order, sub: a.sub || 0, D, len: a.len || 0, side: a.side, whole });
-  }
-  return out;
+    return { kind: a.kind, fi: a.fi, order: a.order, sub: a.sub || 0, D, len: a.len || 0, side: a.side, whole };
+  });
 }
 
 /**

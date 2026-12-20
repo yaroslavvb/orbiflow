@@ -33,7 +33,9 @@ Drag or scroll on a trackpad to pan. Pinch or use the wheel to zoom. Twist or us
 | [sources.js](sources.js) | `sources` → `sample` | Places the nozzles and wells once. Samples their colours, widths and impulses at a given time. |
 | [domain.js](domain.js) | `images`, `fold` | Reflects nearby jets across walls in JavaScript. Maps samples back inside the tile in the shader. |
 | [fluid.js](fluid.js) | `step` → `write` | Updates the velocity, pressure and dye fields. Exposes the dye texture to the display. |
+| [projection.js](projection.js) | `stir`, `jacobi`, `correct` | Defines the shader functions for stirring, pressure correction and dye transport shared with the generic viewer. |
 | [gpu.js](gpu.js) | `field`, `pass` | Allocates textures and runs a fragment shader over a grid or the canvas. |
+| [gestures.js](gestures.js) | `gestures` → `apply` | Maps pointer, wheel and trackpad events to anchor positions, zoom and rotation. |
 | [camera.js](camera.js) | `move` → `exposure` | Turns gestures into a path of views. Each view has a centre, radius and transformation matrix. |
 | [display.js](display.js) | `refresh`, `draw` | Prepares dye and glow once, then draws a sharp view or a motion exposure. |
 
@@ -51,7 +53,7 @@ Try **Space**, drag the pattern and press **R**. While paused, `tick` stops addi
 
 ### A 60 ms shutter
 
-Pause the fluid and pan slowly. Imagine holding a finger on one screen pixel. What colours passed under it in the last 60 ms? The renderer samples that pixel at 24 evenly spaced times and combines the results in one draw. For comparison, [try the same pan with the shutter off](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/?shutter=0).
+Pause the fluid and pan slowly. Imagine holding a finger on one screen pixel. What colours passed under it in the last 60 ms? The renderer samples that pixel at 24 evenly spaced times and combines the results in one draw. For comparison, [try the same pan with the shutter off](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/classic.html?shutter=0).
 
 - **Follow the hand.** Each gesture records how to move its anchor between two input times. Only the first move needs an estimate of its duration, one 60 Hz frame. At a mirror, the camera can switch to an equivalent reflected tile. Sampling the gesture before that switch keeps the path continuous.
 - **Average the light.** Every sample draws the current dye, glow, highlights and rim from its own view. The shader approximates light by squaring each colour channel, then takes the square root of the mean. It never feeds an old picture back into the next one.
@@ -79,7 +81,7 @@ As you pan, `rebase` brings the camera back to an equivalent nearby tile. This k
 
 ![The flow grid receives jet forces, saves velocity history, mixes in a reflected sample, stirs, solves for pressure and moves the velocity. The new velocity transports dye from the jets and wells on a finer grid.](diagrams/step.svg)
 
-Read `step` near the end of [fluid.js](fluid.js) from top to bottom. Each `write(destination, formula, inputs)` runs a small GPU program at every point of a grid. The formulas are GLSL functions near the top of the file. `write` compiles each formula on first use and reuses it on subsequent steps.
+Read `step` near the end of [fluid.js](fluid.js) from top to bottom. Each `write(destination, formula, inputs)` runs a small GPU program at every point of a grid. The tile supplies the sampling and injection functions in `fluid.js`. [projection.js](projection.js) supplies the shared fluid equations. `write` compiles each formula on first use and reuses it on subsequent steps.
 
 1. **Inject.** Jets push the 160 × 160 velocity grid. Jets and active wells paint the 512 × 512 dye grid. The finer grid lets the colour carry more detail.
 2. **Mix in the past.** Save velocity just after the push. Starting at step 181, `hold` looks up the velocity from 180 steps earlier at the point reflected across BC. It reflects the vector too, then mixes about 4.9% of that result into the current velocity.
@@ -105,16 +107,16 @@ Here `p` is a texture coordinate inside the tile. The shader reads neighbouring 
 | Change colours or pulse shapes | Edit `azure`, `vermilion`, `jet` or `well` in [sources.js](sources.js). The two palettes supply colours. The jet and well functions shape their pulses. |
 | Double the dye resolution | Set `dyeSize` to 1024 in [main.js](main.js). The flow grid stays at 160. |
 | Change the source period | Set `period` in [geometry.js](geometry.js). Choose a whole number of simulation steps per half cycle. The feedback delay follows the sources. |
-| Compare pressure solves | Adjust `iterations` in [main.js](main.js) or replace `jacobi` in [fluid.js](fluid.js). |
+| Compare pressure solves | Adjust `iterations` in [main.js](main.js) or replace `jacobi` in [projection.js](projection.js). |
 | Change highlights and glow | Edit [display.js](display.js). The dye field is the only simulation output the display reads. |
-| Try another gesture | In [camera.js](camera.js), call `apply(event, from, to, scale, angle)` in `gestures`. Use canvas pixels for the anchors and radians for the turn. |
+| Try another gesture | In [gestures.js](gestures.js), call `apply(event, from, to, scale, angle)` in `gestures`. Use canvas pixels for the anchors and radians for the turn. |
 | Change motion blur | Set the shutter duration in milliseconds in [main.js](main.js). The `samples` constant in [camera.js](camera.js) controls the cost and smoothness of that exposure. |
 
 Changing the surface requires more than editing the corner orders. The placement of the nozzles, the walls in `star642` and the feedback reflection in `hold` all depend on the same geometry. In particular, BC passes through the origin of the centred disc, so a single reflection matrix works for velocities everywhere.
 
 ## What became smaller
 
-The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example uses eight JavaScript modules and specialises in the starting ∗642 view.
+The [published original](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal) at version `90ab56d95eb2` has 8,312 lines in one HTML file. This example uses ten JavaScript modules and specialises in the starting ∗642 view. The generic viewer imports `gestures.js`, `projection.js` and `gpu.js` directly.
 
 - A fixed clock replaces refresh detection, input prediction and frame scheduling. A slow device can fall behind real time.
 - One velocity grid and one dye grid replace additional grids for deep zoom. You can zoom from 0.35× to 128×, with less detail at high magnification.

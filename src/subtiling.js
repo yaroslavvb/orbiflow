@@ -31,21 +31,9 @@ import { clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLine
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 import { kaleidoOf, kaleidoInfo } from './kaleido.js';
 import { famousOf, famousInfo } from './famous-shapes.js';
+import { QUOTIENT_PALETTE } from './quotient-palette.js';
 
-export { sampleHypSeg, hypLineStrand };
-
-/**
- * Six harmonious, colorblind-friendly [lightHex, deepHex] stained-glass pairs: a pair of pants' hue, light for a
- * piece and deep for its mirror image.
- */
-export const QUOTIENT_PALETTE = Object.freeze([
-  Object.freeze(['#4A89B8', '#1F5580']), // cerulean
-  Object.freeze(['#44A08C', '#1D6B5B']), // teal
-  Object.freeze(['#D99445', '#A35E18']), // ochre
-  Object.freeze(['#C46B6B', '#873A3A']), // terracotta
-  Object.freeze(['#8869B0', '#543A78']), // plum
-  Object.freeze(['#7AA36B', '#486C3B']), // sage
-]);
+export { sampleHypSeg, hypLineStrand, QUOTIENT_PALETTE };
 
 /** A line between two pieces: half its width on the surface, and its width on the screen at most (px). */
 export const SUB_EDGE_RIB = 0.008, SUB_EDGE_WMAX = 1.6;

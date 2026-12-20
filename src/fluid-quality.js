@@ -12,7 +12,7 @@ import {
   euclidScaleAt,
 } from './euclid-chart.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
-import { TAP_PITCH_PX } from './chain-gl-geom.js';
+import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { apply3, dot3, norm3, transpose3 } from './gl-math.js';
 
 // The half-width threshold in Poincare disc units above which a hyperbolic domain counts as wide: moved whole into

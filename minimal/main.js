@@ -1,25 +1,23 @@
 import '../src/frame-clock.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
-import { gestures } from '../docs/orbiflow-minimal-slow/camera.js';
-import { catalog } from './surface.js';
+import { gestures } from '../docs/orbiflow-minimal-slow/gestures.js';
 import { decode, encode, update } from './view.js';
 import { camera } from './camera.js';
 import { renderer } from './render.js';
 import { shell } from './shell.js';
-import { governor } from './budget.js';
+import { compute } from './compute.js';
+import { sampling } from './shutter.js';
+import { frame } from './frame.js';
 import { telemetry } from './telemetry.js';
-import jets from './prints/jets.js';
-import clocks from './prints/clocks.js';
-import pebbles from './prints/pebbles.js';
-import quotient from './prints/quotient.js';
+import { prints } from './patterns.js';
 
-const prints = [jets,clocks,pebbles,quotient];
 const canvas = document.querySelector('canvas');
 const state = {};
 const pacer = createMotionPacer();
-const quality = governor(matchMedia('(pointer:coarse)').matches);
+const run = compute();
+const taps = sampling(matchMedia('(pointer:coarse)').matches);
 const monitor = telemetry(__BUILD__);
-const display = renderer(canvas);
+const display = renderer(canvas,run);
 let last = 0, id = 0, time = 0, action = '', dirty = true, ui;
 const eye = camera(canvas,state,mark);
 let lastAddress = 0, hash = '';
@@ -40,7 +38,7 @@ function save(now, immediate = false) {
 }
 function change(patch) {
   const next = update(state,patch,prints);
-  display.configure(next,quality.budget);
+  display.configure(next);
   const reset = state.scene !== next.scene || state.chart !== next.chart;
   const switched = state.tc !== next.tc;
   Object.assign(state,next);
@@ -71,7 +69,7 @@ function open() {
 }
 
 const message = open();
-ui = shell({ state,change,reset,focus,catalog,
+ui = shell({ state,change,reset,focus,catalog:__CATALOG__,
   preview(i) { state.preview=i; } });
 ui.error(message);
 gestures(canvas,{ ...eye, reset },()=>change({ paused:!state.paused }));
@@ -95,24 +93,18 @@ function tick(now) {
   last = now;
   const delta = state.paused ? 0 : dt;
   time += delta;
-  const camera = eye.expose(start,dt,quality.budget.samples);
-  display.frame(camera,state,delta,time,quality.budget);
+  const camera = eye.expose(start,dt,taps.choose(run,state.shutter));
   save(now);
-  const samples = camera.views.length, ms = samples>1 ? state.shutter : 0;
-  const animating = delta > 0 && state.prints.find(f=>f.id===state.print).animated;
-  const frame = {
-    id:++id, now, beat, cpuMs:performance.now()-start, step:camera.step,
-    active:!!(animating || camera.step || ms), action:action || (state.playing?'play':'ambient'),
-    exposure:{ ms,samples }, level:quality.level,
-    layers:[state.print,...(state.marks || state.preview>=0 ? ['marks'] : [])]
-      .map(id=>({ id, requested:state.shutter, given:ms })),
-    view:{ sig:state.scene.sig,kind:state.scene.kind,print:state.print,chart:state.chart,
-      zoom:eye.pose().zoom,hash,paused:state.paused,playing:state.playing },
-  };
+  const picture = frame(state,camera,{
+    id:++id, now, beat, delta, time, zoom:eye.pose().zoom, hash,
+    action:action || (state.playing?'play':'ambient'),
+  });
   action = '';
-  monitor.record(frame);
-  ui.report(frame);
-  quality.observe(frame);
+  display.draw(picture);
+  picture.cpuMs = performance.now()-start;
+  monitor.record(picture);
+  ui.report(picture);
+  taps.observe(picture);
 }
 window.minimal = { frame:monitor.latest, episodes:monitor.episodes, link:()=>encode(state,eye.pose()), change };
 requestAnimationFrame(tick);

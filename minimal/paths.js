@@ -1,7 +1,5 @@
-import { horo } from '../src/hyp.js';
 import { TC_PERIOD } from '../src/tc-store.js';
-import { apply, compose, det, inv, mul, rebase, rotation } from './geometry.js';
-import { solve } from './symmetry.js';
+import { apply, axisFrame, compose, det, horo, inv, mul, rebase, rotation } from './geometry.js';
 
 // All paths are one of three motions in a local frame. The same frame
 // recentres the camera and defines the motion, even after the user pans.
@@ -13,32 +11,17 @@ function path(id, name, frame, step, distance, generator) {
   return { id, name, frame, center, motion, generator };
 }
 
-// Stand on the axis nearest the centre of the tile, looking along it.
-function axisFrame({ G, kind, center, world }, { matrix, what }) {
-  const { type, axis } = what;
-  const q = apply(matrix, center);
-  if (type === 'mirror') {
-    // The pole of a hemisphere has no preferred foot on the equator.
-    const p = kind === 'S' && G.dist(center, q) > Math.PI - 1e-8
-      ? apply(world, [1,0,0]) : G.mix(center, q, .5);
-    return mul(G.frame(p, center), rotation(-Math.PI / 2));
-  }
-  const p = kind === 'E' ? G.mix(center, [q[0] - what.dir[0], q[1] - what.dir[1], 1], .5)
-    : G.norm(center.map((v, i) => v - G.form(center, axis) * axis[i]));
-  return G.frame(p, apply(matrix, p));
-}
-
 export function paths(scene) {
   const { G, features, generators, world, walls, scale } = scene;
   const slide = d => G.translate(G.origin, G.polar(d, 0));
-  const list = [], plain = solve(scene);
+  const list = [];
   const add = (...args) => list.push(path(...args));
   // Place each cone/corner in the home tile. Flipping the heading rather
   // than the normal keeps a cusp on the right of its horocycle.
   for (const { kind, order, D } of features) {
     const cusp = kind === 'cusp' || kind === 'ideal-corner';
     if (!cusp && kind !== 'cone' && kind !== 'corner') continue;
-    const { matrix } = rebase(scene, plain, { matrix: D, copy: [0,0,1,1] });
+    const { matrix } = rebase(scene, null, { matrix:D });
     const frame = det(matrix) < 0 ? mul(matrix, [-1,0,0, 0,1,0, 0,0,1]) : matrix;
     const p = apply(frame, cusp ? [0,-1,1] : G.origin);
     const index = generators.findIndex(g => g.what.type === (cusp ? 'limit' : 'turn')

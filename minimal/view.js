@@ -60,9 +60,12 @@ export function update(old, patch, fields) {
     next.playing = patch.playing ?? old.playing ?? false;
     if (!patch.chart && !next.charts.some(c=>c.id===next.chart)) next.chart=next.charts[0].id;
   }
-  if (next.dir && !next.paths.some(p=>p.id===next.dir)) throw Error('No such trajectory on this surface.');
-  if (!next.charts.some(c=>c.id===next.chart)) throw Error('View unavailable on this geometry.');
-  if (!next.prints.some(f=>f.id===next.print)) throw Error('Unknown pattern.');
+  next.path = next.paths.find(p=>p.id===next.dir);
+  next.projection = next.charts.find(c=>c.id===next.chart);
+  next.field = next.prints.find(f=>f.id===next.print);
+  if (next.dir && !next.path) throw Error('No such trajectory on this surface.');
+  if (!next.projection) throw Error('View unavailable on this geometry.');
+  if (!next.field) throw Error('Unknown pattern.');
   next.tc = tc != null || scene !== old.scene ? solve(scene,tc ?? '') : old.tc;
   return next;
 }

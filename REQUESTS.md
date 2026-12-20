@@ -24804,3 +24804,42 @@ The quoted part is the page "A pattern for famous orbifolds: your choices", writ
 **Combined trial.** Those changes and a smaller feature-frame builder reached 37,720 imported source lines, 373,841 HTML bytes and 142,419 bytes with gzip level 9, down from 186,218 compressed. This measures one viewer’s inputs. No repository deletions were made. Checked geometry, anchors, paths, nozzle data, Quotient setup and shader inputs across the 126 catalog choices and seven additional inputs. The paused canvas pixels on Chromium at Pixel 10 size matched in 12 of 12 cases, all four patterns on `*642`, `**` and `*532`, with marks. Motion, device performance and native Safari were not assessed.
 
 **Next under Route B.** Keep the common shutter and field interface. Extract shared data builders beneath both pages, starting with the shader dependency. Have the renderer and meter consume one frame plan including actual grid sizes, and put the clock period and wall shifts in one definition. Drive the checks from the chart and pattern registries. Migrate one family into the full viewer and verify it before retiring its old implementation.
+
+## Sun 20 Dec 2026 · typed · Minimal Slow shared geometry, frame and independent compute choices · Hub #457
+
+**His words.** “For the things that are partial, can you solve it? Just have one geometry, get rid of the legacy stuff, and get rid of the one-frame record in telemetry and the one quality budget. The quality: I need to maybe have a way to do flexible compute. For every step, I maybe will add different implementations depending on how many flops I have available. We can start with just one implementation and then later add more.”
+
+**His clarification.** “Keep one shared frame record and remove duplicate calculations”
+
+**Class.** Complete the partially shared parts of the 2D viewer identified in [the audit](#sun-20-dec-2026--typed--minimal-slow-dependency-audit--hub-456). Preserve all three curvatures and the classic example.
+
+**Built.** [Geometry](minimal/geometry.js) owns the metric, bisectors, axis frames and signed wall actions. CPU and GLSL consume the same wall order and transformations with precision-specific tolerances. The original parameter codec and group solver remain shared. The catalog is compiled to a list of symbols. Shared gesture, projection, jet anchor, ribbon, palette, pacing and transport code lets the standalone viewer omit the classic camera and domain, the full blur and chain shaders, and full-viewer input capture. The build checks the dependency boundary.
+
+[One frame](minimal/frame.js) carries the actual shutter poses and layers through drawing, counting and reporting. The renderer attaches the drawing buffer dimensions and allocated atlas widths. Changes of fluid resolution separate episodes. The [compute interface](minimal/README.md#choosing-an-implementation-for-each-step) supports grid allocation, forcing, stirring, pressure, advection, shutter sampling and display resolution independently. Each runs one production implementation. Estimated FLOPs and a per-step allowance are inputs for experiments. No device calibration or second production solver was attempted.
+
+| Runtime code using the #456 method | Before | After |
+| --- | ---: | ---: |
+| Viewer with template and CSS | 2,016 lines | 2,063 lines |
+| Shared teaching helpers | 594 lines | 244 lines |
+| Original and other transitive dependencies | 42,203 lines | 34,075 lines |
+| Total | 44,813 lines | 36,382 lines |
+| Standalone HTML | 522,718 bytes | 352,344 bytes |
+
+The 116 source files include whole imports with unused exports. Counted the template once and excluded esbuild’s virtual catalog input, generated output, tests and build tools. The focused mini build at b1160114 reproduced its HTML from the esbuild metafile run. The line count measures what feeds Minimal Slow. Full Orbiflow still uses its own rendering and quality controls.
+
+**Checks against the principles.** 273 focused Node tests, including replay through the production meter modules, and 24 checks in three full-viewer browser sections passed on the mini. Repaired the replay helper to use the revision’s own GL constants and exercise mild as well as severe ghosting. Production ghost thresholds stayed unchanged.
+
+- 0. Swept all 126 catalog entries and seven extra cases. Compared all four registered patterns on all twelve charts.
+- 1. Kept spherical, Euclidean wallpaper and hyperbolic support. Verified cuts, flat parameters, cusps and geometry exclusions.
+- 2. Checked wheel zoom, pinch math and a paused moving camera. Physical touch untried.
+- 3. Compared the old and new paused canvases with marks at Pixel 10 size. All 48 pairs matched pixel for pixel. Matched all 206 full-viewer frames for a Jets drag, a spherical zoom and a resting Quotient.
+- 4. Checked the controls and all patterns in Chromium at five device sizes and four frame sizes with both color preferences. Reviewed the stills.
+- 5. Reloaded edited cuts. Verified signed offset and reversal actions at camera and shader wall crossings.
+- 6. Confirmed visible errors for rejected signatures and unsatisfiable shifts.
+- 7. Verified failed edits preserve the last usable view. The original ∗642 example remains separately runnable.
+- 8. Changed Jacobi counts within a running test field. Verified shutter adaptation without a shared quality level. No speed benchmark.
+- 9. Kept the existing controls and used the same pattern and chart lists as the checks.
+- 10. Verified the shared 60 and 120 Hz timing account, dimensions and sample counts through the collector encoder and decoder. Used local interception for automated visits.
+- 11. Saved regression tests. Native Safari, physical Pixels, iPads, the laptop display and the full gate were not tried.
+
+**Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [Shared frame and compute guide](minimal/README.md)

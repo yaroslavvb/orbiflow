@@ -6,7 +6,8 @@ import { charts, chartShader } from '../minimal/charts.js';
 import { apply, dot, kernel } from '../minimal/geometry.js';
 import { nozzles } from '../minimal/prints/jets.js';
 import { shutter } from '../minimal/shutter.js';
-import { catalog, surface } from '../minimal/surface.js';
+import { catalog } from '../minimal/catalog.js';
+import { surface } from '../minimal/surface.js';
 import { solve } from '../minimal/symmetry.js';
 import { decode, encode, update } from '../minimal/view.js';
 
@@ -65,7 +66,7 @@ test('jet origins are finite and at least one is inside each catalog tile', () =
     const jets = nozzles(s,solve(s));
     assert.ok(jets.flat().every(Number.isFinite),sig);
     const inside = jets.filter(([x,y])=>{
-      const f = 1/(1+({H:-1,E:0,S:1}[s.kind])*(x*x+y*y)/4);
+      const f = 1/(1+s.G.sgn*(x*x+y*y)/4);
       const p = apply(s.world,[x*f,y*f,2*f-1]);
       return s.walls.every(w=>dot(p,w.normal)<=1e-5);
     });

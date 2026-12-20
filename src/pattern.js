@@ -15,13 +15,14 @@
 //
 // A model is { kind: 'H', st, geo } or { kind: 'E', st } (model.js builds them).
 
-import { I3, mul, apply, inv, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, frameToward, pointOn, ROT_PI, horo, ORIGIN } from './hyp.js';
+import { I3, mul, apply, inv, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, frameToward, pointOn, horo, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
-import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler, elementaryTiles } from './tree.js';
+import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler } from './tree.js';
 import { flag } from './flags.js';
-import { sceneFlat, neighboursFlat, modelOf } from './flat.js';
-import { sceneEuclid, collarsEuclid } from './euclidean.js';
-import { sceneSphere, collarsSphere, clipHalfPlane } from './sphere.js';
+import { featureScene } from './feature-scene.js';
+import { neighboursFlat, modelOf } from './flat.js';
+import { collarsEuclid } from './euclidean.js';
+import { collarsSphere, clipHalfPlane } from './sphere.js';
 import {
   OVERLAP, OWN, RMAX, ROUND, CUSP_DEEP, FUNNEL_DEEP, NECK_SHARE,
   ringCount, softenArr, cornerFrame, neckDepth, around, rims, pick,
@@ -1030,47 +1031,9 @@ export function scene(model, R, opts = null) {
   if (model.kind === 'B') {
     return { kind: 'B', cones: [], rows: [], lines: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], rims: [] };
   }
-  if (model.kind === 'S') {
+  if (model.kind === 'S' || model.kind === 'E' || model.st.elementary) {
     if (!opts || opts.cache !== false) protoStats.frames++;
-    const r = sceneSphere(model.st);
-    return onlyLines ? { ...r, cones: [], rows: [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [] } : r;
-  }
-  if (model.kind === 'E') {
-    if (!opts || opts.cache !== false) protoStats.frames++;
-    const r = model.euclid ? sceneEuclid(model.st, R, opts) : { ...sceneFlat(model.st, R, opts), rows: [], corners: [], segs: [], cusps: [], ideal: [], tips: [] };
-    return onlyLines ? { kind: 'E', cones: [], rows: [], lines: r.lines || [], corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], funnels: [] } : r;
-  }
-  if (model.st.elementary) {
-    if (!opts || opts.cache !== false) protoStats.frames++;
-    const st = model.st, geo = model.geo, elem = st.elementary, L = st.cuts[1].len, V = st.view;
-    const nWaist = apply(V, [0, 1, 0]), nOpp = neg(nWaist);
-    const tiles = elementaryTiles(geo, R);
-    const lines = [elem === 'f*' ? { c: 1, n: nWaist, mirror: true } : elem === 'fx' ? { c: 1, n: nWaist, cross: true, orient: 1 } : { c: 1, n: nWaist, trans: true, orient: 1 }];
-    const funnels = elem === 'ff'
-      ? [{ c: 1, s: 0, orient: 1, n: nOpp }, { c: 1, s: 1, orient: 1, n: nWaist }]
-      : [{ c: 1, orient: 1, n: nOpp }, { c: 1, orient: 1, n: nWaist }];
-    if (onlyLines) {
-      return { kind: 'H', cones: [], rows: [], lines, corners: [], segs: [], edges: [], cusps: [], ideal: [], tips: [], tiles, funnels, rungs: [] };
-    }
-    const rows = [], edges = [], rungs = [];
-    const rungH = Math.min(0.45, Math.max(0.18, 0.18 * L)), chH = Math.cosh(rungH), shH = Math.sinh(rungH);
-    const seenK = new Set();
-    for (const t of tiles) {
-      const F = t.M, p = [F[2], F[5], F[8]];
-      if (elem === 'ff') {
-        const Fdn = mul(F, ROT_PI);
-        edges.push({ c: 1, s: 0, F, p }, { c: 1, s: 1, F: Fdn, p });
-        rows.push({ c: 1, s: 0, F, p }, { c: 1, s: 1, F: Fdn, p });
-      } else {
-        edges.push({ c: 1, F, p });
-        rows.push({ c: 1, s: 0, F, p });
-      }
-      if (!seenK.has(t.k)) {
-        seenK.add(t.k);
-        rungs.push({ k: t.k, a: apply(F, [0, -shH, chH]), b: apply(F, [0, shH, chH]) });
-      }
-    }
-    return { kind: 'H', cones: [], rows, lines, corners: [], segs: [], edges, cusps: [], ideal: [], tips: [], tiles, funnels, rungs };
+    return featureScene(model, R, opts);
   }
   const dirCull = opts && opts.dirCull ? opts.dirCull : null;
   const rEff = dirCull ? dirCull.rFront : R;

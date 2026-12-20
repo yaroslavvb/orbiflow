@@ -1,5 +1,3 @@
-import { transpose } from './geometry.js';
-
 // A field is a square texture. A pass evaluates one expression at each pixel,
 // reading named textures and writing a different field (or the screen).
 const vertex = `#version 300 es
@@ -63,7 +61,7 @@ export function gpu(canvas) {
     [gl.INT]: gl.uniform1i, [gl.FLOAT]: gl.uniform1f,
     [gl.FLOAT_VEC2]: gl.uniform2fv, [gl.FLOAT_VEC3]: gl.uniform3fv, [gl.FLOAT_VEC4]: gl.uniform4fv,
     [gl.FLOAT_MAT3]: (loc, m) => gl.uniformMatrix3fv(loc, false,
-      m[0]?.length === 9 ? m.flatMap(columns) : m.length === 9 ? columns(m) : transpose(m).flat()),
+      m[0]?.length === 9 ? m.flatMap(columns) : m.length === 9 ? columns(m) : columns(m.flat())),
   };
 
   function pass(source, defaults = {}) {

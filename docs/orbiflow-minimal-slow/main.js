@@ -2,7 +2,8 @@ import { star642 } from './geometry.js';
 import { sources } from './sources.js';
 import { gpu } from './gpu.js';
 import { fluid } from './fluid.js';
-import { camera, gestures } from './camera.js';
+import { camera } from './camera.js';
+import { gestures } from './gestures.js';
 import { display } from './display.js';
 
 window.addEventListener('error', event => {

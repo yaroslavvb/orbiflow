@@ -3,6 +3,7 @@
 import { tcCheck, tcGens, tcRows, tcWallWords, valueOfWord } from '../src/tc-kernel.js';
 import { solveOffsets } from '../src/tc-offset-solve.js';
 import { tcImages, tcParse } from '../src/tc-store.js';
+import { wallActions } from './geometry.js';
 
 // Unlike a picture alone, an editable assignment also remembers the number
 // of colours and time divisions when all shifts are zero.
@@ -89,5 +90,5 @@ export function solve(scene, input = '') {
       wall.reverse = v.r || 0;
     }
   }
-  return { ...result, token: encode(result), walls };
+  return { ...result, token: encode(result), walls, shifts:wallActions(scene,walls,n,m) };
 }

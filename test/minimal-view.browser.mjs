@@ -1,6 +1,7 @@
 // Run with node test/minimal-view.browser.mjs --probe after building Minimal Slow.
 import assert from 'node:assert/strict';
 import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
+import { prints } from '../minimal/patterns.js';
 import { DEVICES } from '../tools/lib/devices.mjs';
 
 async function probe() {
@@ -56,10 +57,17 @@ async function probe() {
     await page.waitForFunction(()=>minimal.frame().view.zoom>1 && minimal.frame().exposure.samples===1);
     await page.click('#views-key');
     await page.click('[data-chart="band"]');
-    for (const print of ['clocks','pebbles','quotient','jets']) {
+    for (const { id:print } of [...prints.slice(1),prints[0]]) {
       await page.click('#print-pick');
       await page.click('[data-print="'+print+'"]');
       await page.waitForFunction(id=>minimal.frame().view.print===id,print);
+      const drawn = await page.evaluate(()=>{
+        const { views, exposure, gpu } = minimal.frame();
+        const gl = document.querySelector('canvas').getContext('webgl2');
+        return [views.length===exposure.samples, gpu.renderW===gl.drawingBufferWidth,
+          gpu.renderH===gl.drawingBufferHeight, gpu.dyeRes>0 && gpu.simRes>0];
+      });
+      assert.deepEqual(drawn,[true,true,true,print==='jets']);
     }
     await page.click('#print-tc');
     // A mirror can translate the clock by half a turn, never a third.

@@ -1,6 +1,6 @@
 // fluid-shaders-display.js — GLSL ES 3.00 display, shutter, flow-blur, and spark/speck shaders for fluid-gl.js.
 
-import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
+import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { SRGB_GLSL } from './gl-utils.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';

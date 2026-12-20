@@ -1,5 +1,4 @@
-import { matDiff } from '../src/hyp.js';
-import { apply, inv } from './geometry.js';
+import { apply, inv, matDiff } from './geometry.js';
 
 // One row of glyphs for this surface. The wall and its paired edge carry
 // the same letter, so a reflected sample reads the same key as the menu.
@@ -25,7 +24,6 @@ export const marks = `
   uniform float dpr;
 
   vec3 mark(Sample s, vec3 color) {
-    if (showMarks == 0 && highlight < 0) return color;
     // Differentiate before folding, so neighbours on opposite sides of a
     // seam agree on the width and orientation of the mark in screen pixels.
     vec3 dx = s.transform * dFdx(s.tile), dy = s.transform * dFdy(s.tile);

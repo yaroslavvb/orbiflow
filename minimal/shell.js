@@ -170,7 +170,7 @@ export function shell(viewer) {
     if (document.activeElement !== field) field.value = scene.sig;
     cost.textContent = scene.cost;
     cost.hidden = scene.sig.length > 6;
-    heading.textContent = state.prints.find(p => p.id === state.print)?.name;
+    heading.textContent = state.field.name;
     views.innerHTML = icon(state.chart);
     marks.ariaPressed = String(state.marks);
     go.ariaPressed = String(playing);

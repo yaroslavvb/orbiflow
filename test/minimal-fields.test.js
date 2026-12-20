@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { surface, catalog } from '../minimal/surface.js';
+import { catalog } from '../minimal/catalog.js';
+import { surface } from '../minimal/surface.js';
 import { kernel } from '../minimal/geometry.js';
 import pebbles from '../minimal/prints/pebbles.js';
 import quotient from '../minimal/prints/quotient.js';

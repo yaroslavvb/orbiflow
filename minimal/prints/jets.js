@@ -1,5 +1,6 @@
-import { projection } from '../../docs/orbiflow-minimal-slow/fluid.js';
-import { ZOOM_SPLAT_INK_GLSL } from '../../src/fluid-zoom-core.js';
+import { TC_PERIOD } from '../../src/tc-store.js';
+import { projection } from '../../docs/orbiflow-minimal-slow/projection.js';
+import { ZOOM_SPLAT_INK_GLSL } from '../../src/stream-ink.js';
 import { apply, rebase } from '../geometry.js';
 
 // Phase copies share one atlas. A wall crossing changes the clock in
@@ -56,7 +57,7 @@ const injection = `
   vec4 inject(vec2 p, bool ink) {
     vec2 tile = floor(p*side), xy = disc(fract(p*side));
     float id = tile.x + tile.y*side;
-    float phase = fract((id<divisions?1.:-1.)*seconds/6. + mod(id,divisions)/divisions);
+    float phase = fract((id<divisions?1.:-1.)*seconds/${TC_PERIOD.toFixed(1)} + mod(id,divisions)/divisions);
     vec4 value = ink ? texture(dye,p) : vec4(flow(p),0.,0.);
     vec2 rank = vec2(0.), back = -dt*zInkFlow(velocity,p);
     float b2 = dot(back,back), cell = scale(p)*max(span.x,span.y)*side/float(textureSize(dye,0).x);
@@ -109,23 +110,29 @@ export function nozzles(scene,tc) {
   });
 }
 
-function create(gpu, scene, budget, tc) {
-  const { resolution, dyeSize, iterations } = budget;
+// Pick the grid only on allocation. Each subsequent pass may choose a
+// different algorithm without discarding the live velocity or dye.
+function grid({ side }) {
+  const width = n => Math.floor(n/Math.sqrt(side))*side;
+  return { simRes:width(160), dyeRes:width(640) };
+}
+
+function create(gpu, scene, run, tc) {
   const divisions = tc.time.some(Boolean) ? tc.m : 1;
   const side = Math.ceil(Math.sqrt(divisions*(tc.rev.some(Boolean)?2:1)));
-  const n = Math.floor(resolution/Math.sqrt(side)), ink = Math.floor(dyeSize/Math.sqrt(side));
+  const { simRes, dyeRes } = run('grid',{ scene, side, divisions },grid);
   const width = (scene.span[0]+scene.span[1])/2, jets = nozzles(scene,tc);
   const dt = 1/60;
   const config = { ...scene.uniforms(tc), side, divisions, dt, radius:.15*scene.inradius,
-    sourceCount:jets.length, sources:jets.flat(), dx:[1/(n*side),0], dy:[0,1/(n*side)],
+    sourceCount:jets.length, sources:jets.flat(), dx:[1/simRes,0], dy:[0,1/simRes],
     aspect:scene.span.map(w=>width/w) };
-  const flow = () => gpu.field(n*side);
+  const flow = () => gpu.field(simRes);
   const velocity=flow(), scalar=flow(), forced=flow();
   let head=flow(), work=flow();
-  const dye = gpu.field(ink*side,{ mipmaps:true });
-  const predicted = gpu.field(ink*side), painted = gpu.field(ink*side);
+  const dye = gpu.field(dyeRes,{ mipmaps:true });
+  const predicted = gpu.field(dyeRes), painted = gpu.field(dyeRes);
   const geometry = scene.glsl + atlas;
-  const lookup = flow(), inkLookup = gpu.field(ink*side);
+  const lookup = flow(), inkLookup = gpu.field(dyeRes);
   const map = gpu.pass(geometry+boundary,config);
   map(lookup);
   map(inkLookup);
@@ -143,25 +150,39 @@ function create(gpu, scene, budget, tc) {
           result = pack(${expression},back);
         }`,config));
     }
-    passes.get(expression)(target,{ ...inputs, lookup:target.size===ink*side ? inkLookup : lookup });
+    passes.get(expression)(target,{ ...inputs, lookup:target.size===dyeRes ? inkLookup : lookup });
   }
-  function step(seconds) {
+  const fields = { write, velocity, dye, forced, painted, scalar, predicted };
+  function force({ seconds }) {
     write(forced,'inject(p,false).xy',{ velocity,dye,seconds });
     write(painted,'inject(p,true)',{ velocity,dye,seconds });
+  }
+  function stir() {
     write(scalar,'sign*spin(p)',{ velocity:forced });
     write(velocity,'stir(p)',{ velocity:forced, curl:scalar });
+  }
+  function project({ pressure, scratch, iterations }) {
     write(scalar,'spread(p)',{ velocity });
     for (let i=0;i<iterations;i++) {
-      write(work,'jacobi(p)',{ pressure:head, divergence:scalar, retain:i===0 ? .8 : 1 });
-      [head,work] = [work,head];
+      write(scratch,'jacobi(p)',{ pressure, divergence:scalar, retain:i===0 ? .8 : 1 });
+      [pressure,scratch] = [scratch,pressure];
     }
-    write(work,'subtractGradient(p)',{ velocity,pressure:head });
-    write(velocity,'.986*flow(p-drift(p))',{ velocity:work });
+    write(scratch,'subtractGradient(p)',{ velocity,pressure });
+    return [pressure,scratch];
+  }
+  function advect({ flow }) {
+    write(velocity,'.986*flow(p-drift(p))',{ velocity:flow });
     write(predicted,'texture(dye,p-drift(p))',{ velocity,dye:painted });
     write(dye,'correct(p)',{ velocity,dye:painted,prediction:predicted });
   }
+  function step(seconds) {
+    run('force',{ ...fields, seconds },force);
+    run('stir',fields,stir);
+    [head,work] = run('pressure',{ ...fields, pressure:head, scratch:work, iterations:14 },project);
+    run('advect',{ ...fields, flow:work },advect);
+  }
   let pending;
-  return { advance(delta, time, { paused }) {
+  return { grid:{ simRes:velocity.size, dyeRes:dye.size }, advance({ delta, time, view:{ paused } }) {
     // On a paused launch, show a developed field at this instant. A
     // single injection on a cold grid would freeze a few isolated dots.
     pending ??= paused ? 36*dt : dt;

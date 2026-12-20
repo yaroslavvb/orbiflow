@@ -1,6 +1,6 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
-import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
+import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { GLSL_HEAD, QUAD_VS, HYP_EDGE_FADE_GLSL } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';

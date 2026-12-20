@@ -1,40 +1,83 @@
-// All points are homogeneous triples. Only this table knows how the metric
-// changes the conformal coordinate used by the simulation and its scale.
+// Both the hand and the shader work on homogeneous triples. The metric's
+// sign (G.sgn) is the curvature everywhere, including the GPU.
 import { geometry, I3, mul, apply, det, inv } from '../src/vendor/sym/geom.js';
-export { I3, mul, apply, det, inv };
+import { invIso } from '../src/tc-group.js';
+import { rot as rotation } from '../src/hyp.js';
+export { horo, matDiff } from '../src/hyp.js';
+export { I3, mul, apply, det, inv, rotation };
 export const dot = ([a,b,c],[x,y,z]) => a*x + b*y + c*z;
 export const compose = (...args) => args.reduce(mul);
-export const rotation = a => [Math.cos(a),-Math.sin(a),0, Math.sin(a),Math.cos(a),0, 0,0,1];
+
+// CPU distances use G.dist, which measures short chords accurately.
+// Each curvature supplies its corresponding shader expressions here.
 const metrics = {
-  H: { k: -1, radius: 'asinh(r)', gap: 'acosh(max(1., a.z*b.z-dot(a.xy,b.xy)))', edge: 'asinh(d)' },
-  E: { k:  0, radius: 'r', gap: 'length(a.xy-b.xy)', edge: 'd' },
-  S: { k:  1, radius: 'atan(r,p.z)', gap: 'acos(clamp(dot(a,b),-1.,1.))', edge: 'asin(clamp(d,-1.,1.))' },
+  H: { G:geometry('H'), radius:'asinh(r)', edge:'asinh(d)',
+    gap:'acosh(max(1., a.z*b.z-dot(a.xy,b.xy)))' },
+  E: { G:geometry('E'), radius:'r', edge:'d',
+    gap:'length(a.xy-b.xy)' },
+  S: { G:geometry('S'), radius:'atan(r,p.z)', edge:'asin(clamp(d,-1.,1.))',
+    gap:'acos(clamp(dot(a,b),-1.,1.))' },
 };
 
-// As the camera changes its representative tile, carry the phase and
-// orientation across the same walls. Never discard a generator's offsets.
-export function rebase(scene, tc, pose) {
+// A wall bisects the segment to a neighbouring centre. Its normal is a
+// covector, so an ordinary dot product works in all three geometries.
+export function wall(kind, center, outward) {
+  const { G } = metrics[kind], k = G.sgn;
+  const p = apply(outward,center);
+  const [x,y,z] = p.map((v,i)=>v-center[i]);
+  const offset = k ? k*z : -(x*(center[0]+x/2)+y*(center[1]+y/2));
+  const d = G.dist(center,p)/2, length = 2*G.polar(d,0)[0];
+  if (!(length>0)) throw Error('Cannot separate the neighbouring tiles.');
+  return { normal:[x/length,y/length,offset/length], distance:d, matrix:invIso(kind,outward) };
+}
+
+// Stand on the axis nearest the centre of the tile, looking along it.
+export function axisFrame({ G, center, world }, { matrix, what }) {
+  const q = apply(matrix,center);
+  if (what.type === 'mirror') {
+    // The pole of a hemisphere has no preferred foot on the equator.
+    const p = G.sgn > 0 && G.dist(center,q) > Math.PI - 1e-8
+      ? apply(world,[1,0,0]) : G.mix(center,q,.5);
+    return mul(G.frame(p,center),rotation(-Math.PI/2));
+  }
+  const { axis, dir } = what;
+  const p = G.sgn === 0 ? G.mix(center,[q[0]-dir[0],q[1]-dir[1],1],.5)
+    : G.norm(center.map((v,i) => v - G.form(center,axis)*axis[i]));
+  return G.frame(p,apply(matrix,p));
+}
+
+// One row per wall, used verbatim by the camera and every shader. The
+// inverse clock action subtracts its offset before reversing direction.
+export function wallActions(scene, walls, n, m) {
+  return walls.map(({ color,time,reverse },i) =>
+    [color/n, -time/m, reverse ? -1 : 1, Math.sign(det(scene.walls[i].matrix))]);
+}
+
+// Each fold crosses the most violated wall, breaking ties by index.
+// Float shaders need a wider tolerance at a mirror than doubles do.
+const fold = { limit:96, cpu:1e-7, gpu:1e-6 };
+export function rebase({ G, walls }, tc, pose) {
   let { matrix, copy } = pose;
-  const { G, walls } = scene;
-  for (let n = 0; n < 96; n++) {
-    const p = apply(matrix, G.origin);
-    let hit = -1, worst = 1e-7;
-    walls.forEach(({normal}, i) => {
-      const d = dot(p, normal);
-      if (d > worst) { hit = i; worst = d; }
-    });
-    if (hit < 0) break;
-    const w = tc.walls[hit], sign = w.reverse ? -1 : 1;
-    copy = [(copy[0] + w.color/tc.n) % 1, sign*(copy[1] - w.time/tc.m) % 1,
-      sign*copy[2], copy[3]*Math.sign(det(walls[hit].matrix))];
-    matrix = mul(walls[hit].matrix, matrix);
+  for (let step=0; step<fold.limit; ++step) {
+    const p = apply(matrix,G.origin);
+    let face = -1, edge = Infinity;
+    for (let i=0; i<walls.length; ++i) {
+      const d = -dot(walls[i].normal,p);
+      if (d < edge) { edge = d; face = i; }
+    }
+    if (edge >= -fold.cpu) break;
+    matrix = mul(walls[face].matrix,matrix);
+    if (tc) {
+      const [color,time,sign,hand] = tc.shifts[face];
+      copy = [(copy[0]+color)%1, sign*(copy[1]+time)%1, sign*copy[2], hand*copy[3]];
+    }
   }
   return { ...pose, matrix: G.fix(matrix), copy };
 }
 
 export function kernel(surface) {
   const { kind, center, vertices, walls, inradius } = surface;
-  const G = geometry(kind), { k, radius, gap, edge } = metrics[kind];
+  const { G, radius, gap, edge } = metrics[kind], k = G.sgn;
   const local = G.translate(center, G.origin), world = inv(local);
   const project = p => {
     const [x,y,z] = apply(local,p);
@@ -65,13 +108,6 @@ export function kernel(surface) {
       float r = length(p.xy);
       return p.xy * (${radius} / (max(1e-7,r)*cellScale));
     }
-    vec3 localPoint(vec2 xy) {
-      float d = length(xy)*cellScale;
-      vec2 u = xy / max(1e-7,length(xy));
-      if (curvature < 0.) return world * vec3(u*sinh(d), cosh(d));
-      if (curvature > 0.) return world * vec3(u*sin(d), cos(d));
-      return world * vec3(xy*cellScale,1.);
-    }
     float conformal(vec2 z) { return 1./max(1e-4,1.+curvature*dot(z,z)*.25); }
     vec3 lift(vec2 z) {
       float f = conformal(z);
@@ -88,13 +124,13 @@ export function kernel(surface) {
     uniform vec4 shifts[MAX_WALLS];
     vec3 fold(vec3 p, inout vec4 copy, out int face, out float edge, out mat3 transform) {
       transform = mat3(1);
-      for (int step = 0; step < 96; ++step) {
+      for (int step=0; step<${fold.limit}; ++step) {
         edge = 1e5; face = -1;
         for (int i=0; i<wallCount; ++i) {
           float d = -dot(walls[i],p);
           if (d < edge) { edge = d; face = i; }
         }
-        if (edge >= -1e-6) break;
+        if (edge >= -${fold.gpu}) break;
         mat3 M = crossWall[face];
         p = M*p;
         transform = M*transform;
@@ -108,6 +144,6 @@ export function kernel(surface) {
       return { center, local, world, cellScale:inradius, low, span,
         wallCount:walls.length, walls:walls.length ? walls.flatMap(w=>w.normal) : [0,0,0],
         crossWall:walls.length ? walls.map(w=>w.matrix) : [I3],
-        shifts:walls.length ? tc.walls.flatMap((v,i)=>[v.color/tc.n,-v.time/tc.m,v.reverse?-1:1,Math.sign(det(walls[i].matrix))]) : [0,0,1,1] };
+        shifts:walls.length ? tc.shifts.flat() : [0,0,1,1] };
     } };
 }

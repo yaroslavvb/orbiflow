@@ -2,7 +2,8 @@
 // and 2D-uploaded prints on <canvas class="chain-gl">, supporting Poincaré disc, upper half-plane, and Klein disc.
 
 import { rimRects } from './disc-rim-gap.js';
-import { createFlowBlurPass, psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
+import { createFlowBlurPass } from './vendor/motion/flow-blur.js';
+import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt, BAND_ID } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';

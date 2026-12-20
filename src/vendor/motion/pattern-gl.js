@@ -8,7 +8,8 @@ import { apply } from '../sym/geom.js';
 import { PRINT_FRONT, hexToRgb } from '../folding/palette.js';
 import { psuI, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } from '../psu.js';
 import { isIdealPt, toDiscAny, pointTowardIdeal, psuFrameAny } from './ideal.js';
-import { createFlowBlurPass, psuMaxTravel } from './motion-60hz.js';
+import { createFlowBlurPass } from './flow-blur.js';
+import { psuMaxTravel } from './motion-60hz.js';
 
 const FRONT = hexToRgb(PRINT_FRONT[0]);
 const FRONT_INK = hexToRgb(PRINT_FRONT[1]);

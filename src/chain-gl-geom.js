@@ -4,6 +4,7 @@
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { srgbChanToLin, parseHexRgb } from './gl-math.js';
 import { softEnd } from './exposure.js';
+import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
 
 // ---- the exposure of a moving frame
@@ -95,8 +96,7 @@ export function ringTravelPx(X, tau, Ge, W, H, cx, cy, stripHalf = 1.5, ringY = 
 // and next to none from 400; on the others' 43 a whole step up to 306 and 0.88 of one at 500. A longer one would be
 // copies of a thin line, which is what the exposure is there to take away.
 
-/** The distance, in CSS px, from which two neighbouring moments of an exposure stand apart as copies of a thin line. */
-export const TAP_PITCH_PX = 1.35;
+export { TAP_PITCH_PX };
 /** The part of an exposure's light, at either of its ends, that the widest gap told of a soft exposure leaves out. */
 export const SOFT_TAIL_LIGHT = 0.025;
 /** How far, in steps, the soft end of a lower quality may be from the full quality's (resolveBlurPlan). */

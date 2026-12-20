@@ -1,5 +1,5 @@
 import { apply, compose, dot, I3, inv } from '../geometry.js';
-import { QUOTIENT_PALETTE } from '../../src/subtiling.js';
+import { QUOTIENT_PALETTE } from '../../src/quotient-palette.js';
 
 const [light, deep] = QUOTIENT_PALETTE[0].map(hex =>
   'vec3(' + hex.slice(1).match(/../g).map(x => parseInt(x, 16)).join(',') + ')');

@@ -1,7 +1,7 @@
-// One frame, one timing account. The bar and governor read the same object
+// One frame, one timing account. The bar and shutter read the same object
 // that feeds the episode. Browser timing is an estimate of presentation.
 import { createSkipAccount, wholeRate } from '../src/skip-account.js';
-import { createTelemetryTransport } from '../src/skip-log-capture.js';
+import { createTelemetryTransport } from '../src/telemetry-transport.js';
 import {
   classifyHost, collectDeviceInfo, deviceViewport, episodeProducer, formatSkipAccount,
   normalizeViewSnapshot, parseSkipLogParam, randomToken, resolvePrimaryAction,
@@ -63,12 +63,12 @@ export function telemetry(buildId, { enabled = true, env = globalThis, transport
       ...dest.page, buildId, sessionId, episodeId, sealId: episodeId, metricVersion: METRIC_VERSION,
       ts: batch.start + durationMs, episodeStartTs: batch.start, durationMs, reason,
       device: { ...device, ...deviceViewport(env) },
-      ...normalizeViewSnapshot({ ...view, url: view.hash, tier: last.level }),
+      ...normalizeViewSnapshot({ ...view, url: view.hash }),
       startUrlHash: first.view.hash, frames, skips, totalSkips: last.skips, ...accountDelta.fields,
-      fps: last.fps, hz: beat.hz, pacerDiv: beat.div, drawHz: beat.hz / beat.div,
+      fps: last.fps, hz: beat.hz, pacerDiv: beat.div, drawHz: beat.drawHz,
       actions, primaryAction: resolvePrimaryAction({ actions: motion, view, frames, reason }),
       skipEvents, causes: { clock: skips }, frameWorkMaxMs: cpu, intervalWorstMs: interval,
-      gpuMetrics: { shutTaps: taps }, diagnostics: { zoomRange: { start: first.view.zoom, min, max, end: view.zoom } },
+      gpuMetrics: { ...last.gpu, shutTaps: taps }, diagnostics: { zoomRange: { start: first.view.zoom, min, max, end: view.zoom } },
     };
     batch = null;
     history.push(entry);
@@ -80,7 +80,8 @@ export function telemetry(buildId, { enabled = true, env = globalThis, transport
     if (closed || env.document?.hidden) return frame;
     const { beat, view, active, action, id, now } = frame;
     const prev = last?.view;
-    if (prev && (prev.sig !== view.sig || prev.chart !== view.chart || prev.print !== view.print)) {
+    if (prev && (prev.sig !== view.sig || prev.chart !== view.chart || prev.print !== view.print ||
+        last.gpu.simRes !== frame.gpu.simRes || last.gpu.dyeRes !== frame.gpu.dyeRes)) {
       seal('scene');
       moving = false;
     }

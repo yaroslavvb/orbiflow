@@ -11,8 +11,6 @@ export function camera(canvas, state, changed) {
   const lens = shutter();
   let wheel;
   let pose, trajectory = I3, width, height, unit, lastInput = 0, travel = 0;
-  const path = () => state.paths.find(p => p.id === state.dir);
-  const chart = () => state.charts.find(c => c.id === state.chart);
   function view(p = pose) {
     return { ...p, center: [width/2 + p.pan[0]*unit, height/2 + p.pan[1]*unit], radius: unit*p.zoom };
   }
@@ -27,7 +25,7 @@ export function camera(canvas, state, changed) {
     wheel = null;
     travel = 0;
     trajectory = I3;
-    const frame = path()?.frame || scene.world;
+    const frame = state.path?.frame || scene.world;
     const zoom = scene.kind === 'E' ? 1 / (scene.scale*3.4) : 1;
     pose = restore.pose || { matrix: frame, copy:[0,0,1,1],
       zoom: restore.zoom ?? (keepZoom ? pose.zoom : zoom), pan:restore.pan || [0,0] };
@@ -37,7 +35,7 @@ export function camera(canvas, state, changed) {
   function point(pixel, p) {
     const { center, radius } = view(p);
     const z = [(pixel[0]-center[0])/radius, (center[1]-pixel[1])/radius];
-    const projection = chart();
+    const projection = state.projection;
     if (projection.edge(z) < .04) {
       let lo = 0, hi = 1;
       for (let i=0; i<12; i++) {
@@ -89,7 +87,7 @@ export function camera(canvas, state, changed) {
       if (!wheel.left) wheel = null;
       move(at,at,Math.exp(take),0,now);
     }
-    const way = path();
+    const way = state.path;
     if (state.playing && way && dt > 0 && now-lastInput > 100) {
       const before = pose, basis = trajectory, back = mul(inv(basis),before.matrix);
       const duration = dt*state.rate;

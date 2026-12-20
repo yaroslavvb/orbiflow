@@ -82,7 +82,7 @@ test('a copy is shimmed: the doors renamed, their shims beside them, one line be
     assert.equal(read(`${f}.real.js`).split('\n').length, fs.readFileSync(path.join(SRC, `${f}.js`), 'utf8').split('\n').length, `${f}.real.js has as many lines as src/${f}.js`);
     assert.match(read(`${f}.js`), new RegExp(`from '\\./${f}\\.real\\.js'`));
   }
-  for (const f of ['skip-log.real.js', 'skip-log-capture.js', 'skip-log-format.js']) assert.ok(read(f).startsWith(T.mathLine('./meter-tape-math.js') + T.envLine('./meter-tape-env.js')), `${f} begins with the Math's line and the env's`);
+  for (const f of ['skip-log.real.js', 'skip-log-capture.js', 'telemetry-transport.js', 'skip-log-format.js']) assert.ok(read(f).startsWith(T.mathLine('./meter-tape-math.js') + T.envLine('./meter-tape-env.js')), `${f} begins with the Math's line and the env's`);
   assert.ok(done.inside.includes('ghost-model.js') && done.inside.includes('vsync.real.js'), 'the meters\' own files are found by their imports');
   for (const f of done.inside) {
     const theirs = fs.readFileSync(path.join(SRC, f.replace('.real.js', '.js')), 'utf8'), ours = read(f);
@@ -96,6 +96,8 @@ test('a scripted host\'s tape holds the four doors\' calls, the logger\'s questi
   const { tape } = await clean(t);
   const n = T.countTape(tape);
   assert.ok(n.top > 3000 && n.byDoor.sync > 1000 && n.byDoor.fid > 1000 && n.byDoor.lat > 100 && n.byDoor.log > 200, `the tape holds the four doors' calls: ${JSON.stringify(n.byDoor)}`);
+  assert.ok(tape.top.some(e => e.w === 'fid.sampleGhosting' && e.r.grade === 'mild' && !e.r.counted &&
+    e.r.score >= 0.15 && e.r.score < 0.25), 'the unexposed pan reaches the mild grade tested by the spoiled replay');
   const flushes = tape.top.filter((e) => e.w === 'log.flush');
   assert.equal(flushes.length, 2);
   assert.ok(flushes.every((e) => e.r && e.r.episodeId && Number.isFinite(e.r.skips) && e.r.device && Array.isArray(e.r.skipEvents)), 'two episodes, each whole on the tape');
@@ -145,7 +147,7 @@ test('a spoiling of the WebKit rule is not seen by the browser\'s replay, and is
 // clock where it was the wall clock's, which only a tape whose wall clock is in whole milliseconds holds, S6a)
 const SPOILINGS = [
   { name: 'a late handover\'s share of a frame (src/vsync.js, LATE_SHARE 0.32 into 0.6)', file: 'vsync.js', was: 'const LATE_SHARE = 0.32;', is: 'const LATE_SHARE = 0.6;', told: /^the answer of sync\.\w+\(…\), at \w/ },
-  { name: 'the ghosting\'s mild grade (src/fidelity.js, 0.15 into 0.25)', file: 'fidelity.js', was: "score >= 0.15 ? 'mild' : 'none'", is: "score >= 0.25 ? 'mild' : 'none'", told: /^the answer of fid\.\w+\(…\), at \w/ },
+  { name: 'the ghosting\'s mild grade (src/fidelity.js, 0.15 into 0.25)', file: 'fidelity.js', was: "score >= 0.15 ? 'mild' : 'none'", is: "score >= 0.25 ? 'mild' : 'none'", told: /^the answer of fid\.sampleGhosting\(…\), at grade$/ },
   { name: 'the episode\'s rounding to a tenth (src/skip-log-format.js, round1 to hundredths)', file: 'skip-log-format.js', was: 'export const round1 = (v) => (Number.isFinite(v) ? +v.toFixed(1) : 0);', is: 'export const round1 = (v) => (Number.isFinite(v) ? +v.toFixed(2) : 0);', told: /^the answer of log\.flush\(…\), at \w/ },
   { name: 'the logger\'s idle timer, 4000 ms into 4001 (src/skip-log.js): told at the argument it hands setTimeout', file: 'skip-log.js', was: "(host === 'spacesheep' ? 3500 : 4000)", is: "(host === 'spacesheep' ? 3500 : 4001)", told: /^the arguments of setTimeout\(…\) asked, at \[1\]$/ },
   { name: 'an episode\'s duration from the page\'s clock, not the wall clock (src/skip-log.js, durationMs)', file: 'skip-log.js', was: 'const durationMsNow = Math.max(0, Math.round(tNow - episodeStartMs));', is: 'const durationMsNow = Math.max(0, Math.round(perfNow() - episodeStartPerfMs));', told: /^the answer of log\.flush\(…\), at durationMs$/ },

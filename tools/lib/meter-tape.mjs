@@ -6,7 +6,7 @@
 // and there each meter's file X.js becomes X.real.js beside a shim X.js that re-exports it and wraps its factory
 // (meter-tape-shims/door-*.js): src/vsync.js, src/fidelity.js, src/latency.js, src/skip-log.js, and src/meters.js once
 // a tree has it. The fidelity tracker's GL pipe (src/fidelity-gl.js) becomes the outside's (out-fidelity-gl.js). The
-// logger's three files are given the page's globals through src/meter-tape-env.js by one line put before their first,
+// logger's files are given the page's globals through src/meter-tape-env.js by one line put before their first,
 // on the same line, so that no line of theirs moves. Nothing else of the tree is changed, and the copy is built by
 // its own tools/build.mjs.
 //
@@ -49,7 +49,7 @@ export const DOORS = Object.freeze([
   { file: 'fidelity-gl.js', shim: 'out-fidelity-gl.js', outside: true },
 ]);
 /** The logger's files, which are given the page's globals through the tape's door (meter-tape-env.js). */
-export const ENV_FILES = Object.freeze(['skip-log.js', 'skip-log-capture.js', 'skip-log-format.js']);
+export const ENV_FILES = Object.freeze(['skip-log.js', 'skip-log-capture.js', 'skip-log-format.js', 'telemetry-transport.js']);
 export const ENV_NAMES = Object.freeze(['navigator', 'location', 'document', 'window', 'screen', 'localStorage', 'sessionStorage', 'crypto',
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'fetch', 'ResizeObserver', 'MutationObserver', 'PerformanceObserver']);
 /** The line put before a logger file's first, on its first line (no line of the file moves). */
@@ -334,7 +334,7 @@ export function lentFor(dir) {
 
 /**
  * The shims put into a copy's src/: each door's file renamed X.real.js with its shim as X.js, the GL pipe's likewise,
- * the runtime beside them, and the logger's three files given the env's line. Returns what was done.
+ * the runtime beside them, and the logger's files given the env's line. Returns what was done.
  */
 export function installShims(dir) {
   const src = path.join(dir, 'src'), done = [];
@@ -350,7 +350,10 @@ export function installShims(dir) {
   for (const f of RUNTIME) fs.copyFileSync(path.join(SHIMS, f), path.join(src, f));
   const real = (f) => (DOORS.some((d) => d.file === f && !d.outside && done.includes(f)) ? f.replace(/\.js$/, '.real.js') : f);
   for (const f of ENV_FILES) {
-    const file = path.join(src, real(f)), text = fs.readFileSync(file, 'utf8');
+    const file = path.join(src, real(f));
+    // Older trees keep the transport's timers and network calls in skip-log-capture.js.
+    if (f === 'telemetry-transport.js' && !fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
     if (text.startsWith('#!')) throw new Error(`${file}: begins with #!, and the env's line cannot go before it`);
     fs.writeFileSync(file, envLine('./meter-tape-env.js') + text);
   }
@@ -537,7 +540,13 @@ function hook() {
       const parent = ctx.parentURL || '', tree = parent && treeOf(parent);
       if (!tree || !(spec.startsWith('./') || spec.startsWith('../'))) return next(spec, ctx);
       const q = parent.includes('?') ? parent.slice(parent.indexOf('?')) : '';
-      if (spec === './fidelity-gl.js' && bare(parent).endsWith('/fidelity.js')) return { url: HOOKS.gl, shortCircuit: true };
+      if (spec === './fidelity-gl.js' && bare(parent).endsWith('/fidelity.js')) {
+        // Match out-fidelity-gl.js. Keep this revision's constants (including
+        // CADENCE_BURST_LEN where present) and replace only the GL factory.
+        const real = new URL(spec, parent).href + q;
+        const source = `export * from ${JSON.stringify(real)}; export { createFidelityGL } from ${JSON.stringify(HOOKS.gl)};`;
+        return { url: 'data:text/javascript,' + encodeURIComponent(source), shortCircuit: true };
+      }
       // (a file outside src/ that the page imports and the tree lacks, a copy of its src/ alone: this tree's, lentFor)
       const lent = tree.lent.size ? tree.lent.get(new URL(spec, bare(parent)).href) : undefined;
       if (lent) return { url: lent, shortCircuit: true };
@@ -1211,7 +1220,10 @@ export async function recordScripted(dir, { seed = 7 } = {}) {
     for (let i = 0; i < 15; i++) { beat({ stepPx: 30, blur: tent, dt: i === 9 || i === 10 ? 33.4 : 1000 / 60 }); if (i % 6 === 5) fid.sampleCanvasPixels(look(2, i), 32, 32, meta(30)); }
     for (let i = 0; i < 25; i++) { beat({ stepPx: 30, blur: tent, scale: 0.75, late: i === 12 ? 13.5 : i === 16 ? 9 : 1.1, work: i === 20 ? 24 : 3.2 }); if (i === 0 || i % 6 === 5) fid.sampleCanvasPixels(look(i === 0 ? 4 : 2, i), 32, 32, meta(30, i === 0 ? { drsChanged: true, lodChanged: true } : {})); }
     skipLog.flush('marker');
-    for (let i = 0; i < 40; i++) beat({ stepPx: 30, blur: null });   // (no shutter: every frame leaves its copies)
+    // A covered step no longer earns a ghost grade. Slow the unexposed
+    // pan before it stops to exercise both severe and mild ghosting.
+    for (let i = 0; i < 38; i++) beat({ stepPx: 30 });
+    for (let i = 0; i < 2; i++) beat({ stepPx: 3.6 });
     for (let i = 0; i < 4; i++) beat({ stepPx: 0 });
     pf.endStreak('pattern');
     advance(700);

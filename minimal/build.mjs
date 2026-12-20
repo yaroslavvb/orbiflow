@@ -1,4 +1,5 @@
 // Build the standalone viewer and keep the small teaching example runnable.
+import { catalog } from './catalog.js';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,7 +12,15 @@ const revision = execFileSync('git',['rev-parse','--short=7','HEAD'],{cwd:REPO_R
 try {
   await runEsbuild(['minimal/main.js','--bundle','--format=esm','--target=es2022',
     '--minify','--pure:Object.freeze','--legal-comments=none','--define:__BUILD__='+JSON.stringify(revision),
-    '--outfile='+join(scratch,'app.js')]);
+    '--define:__CATALOG__='+JSON.stringify(catalog),
+    '--metafile='+join(scratch,'inputs.json'),'--outfile='+join(scratch,'app.js')]);
+  // Keep the classic renderer, gallery and full-viewer shaders out of this build.
+  const { inputs } = JSON.parse(await readFile(join(scratch,'inputs.json'),'utf8'));
+  for (const path of ['src/famous-data.js','src/chain-gl-shaders.js','src/skip-log-capture.js',
+    'src/vendor/motion/flow-blur.js','src/fluid-zoom-core.js','src/subtiling.js',
+    ...['geometry','domain','camera','fluid'].map(name=>'docs/orbiflow-minimal-slow/'+name+'.js')]) {
+    if (path in inputs) throw Error('Minimal Slow pulled in '+path+'. Import the shared helper instead.');
+  }
   const asset = ext => readFile(join(scratch,'app.'+ext),'utf8');
   const js = await asset('js'), css = await asset('css');
   if (/dev_[0-9a-f]{16}/i.test(js)) throw Error('Unexpected device constant in bundle.');

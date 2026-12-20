@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { telemetry } from '../minimal/telemetry.js';
-import { createTelemetryTransport } from '../src/skip-log-capture.js';
+import { createTelemetryTransport } from '../src/telemetry-transport.js';
 import { SKIP_LOG_MAX_ENTRIES, SKIP_LOG_DISABLED_KEY } from '../src/skip-log-format.js';
 import { normalizeIngestPayload } from '../collector/src/stats-ingest.js';
 import { buildReproUrls, reproCliFor, rowToEpisode } from '../collector/src/stats-episodes.js';
@@ -12,8 +12,8 @@ const space = 'https://7af71966-39c9-4879-b3ff-f2dc1d227d9d.spacesheep.app/';
 const tick = 1000 / 60;
 function frame(id, now, hz = 60) {
   return {
-    id, now, active: true, action: 'pan', beat: { nominalMs: 1000 / hz, hz, div: hz / 60 },
-    level: 0, cpuMs: 4, exposure: { ms: 60, samples: 8 },
+    id, now, active: true, action: 'pan', beat: { nominalMs: 1000 / hz, hz, div: hz / 60, drawHz: 60 },
+    gpu: { simRes: 160, dyeRes: 640, renderW: 800, renderH: 600 }, cpuMs: 4, exposure: { ms: 60, samples: 8 },
     view: { sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
   };
 }
@@ -102,10 +102,26 @@ test('The collector opens Minimal Slow for its tag and keeps the other viewer ad
     assert.ok(result.ok, result.error);
     const ep = rowToEpisode({ ...result.items[0].episode, id: 7 });
     assert.deepEqual([ep.page, ep.host, ep.skips, ep.frames], [app, host, 1, 2]);
+    assert.deepEqual([ep.gpuMetrics.simRes, ep.gpuMetrics.dyeRes, ep.gpuMetrics.renderW,
+      ep.gpuMetrics.renderH, ep.gpuMetrics.shutTaps], [160, 640, 800, 600, 8]);
     assert.equal(ep.reproUrls.githubPages, github + '#k=*642&print=jets&repro=7');
     assert.equal(ep.reproUrls.spacesheep, 'https://spacesheep.dev/@yaroslavvb/' + app + '#k=%2A642&print=jets&repro=7');
     assert.equal(reproCliFor(ep.page, ep.id), '');
   }
   assert.equal(buildReproUrls({ app: 'orbiflow' }).githubPages, 'https://yaroslavvb.github.io/orbiflow/');
   assert.match(buildReproUrls({ app: 'cut' }).githubPages, /fenchel-nielsen-cut/);
+});
+
+test('grid changes seal the old episode and report actual sizes and maximum samples', () => {
+  const log = open(github);
+  log.record(frame(1,0));
+  const idle = frame(2,tick);
+  idle.exposure = { ms:0, samples:1 };
+  log.record(idle);
+  const next = frame(3,2*tick);
+  next.gpu = { ...next.gpu, simRes:226, dyeRes:904 };
+  log.record(next);
+  log.close();
+  assert.deepEqual(log.episodes().map(({ frames, gpuMetrics:g })=>[frames,g.simRes,g.dyeRes,g.shutTaps]),
+    [[2,160,640,8],[1,226,904,8]]);
 });

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply3, dot3, invIso } from '../src/tc-group.js';
-import { catalog, surface } from '../minimal/surface.js';
+import { catalog } from '../minimal/catalog.js';
+import { surface } from '../minimal/surface.js';
 import { solve } from '../minimal/symmetry.js';
 import { det, I3, kernel, mul } from '../minimal/geometry.js';
 import { paths } from '../minimal/paths.js';
