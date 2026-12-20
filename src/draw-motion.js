@@ -2,7 +2,9 @@
 //
 // Every moving thing is a plain function of the time: a wheel's turn, how far a ball has gone along its way, how wide
 // a ring has grown. So a copy of the piece whose value under "Time + Color" stands the part τ of the period later
-// shows the thing as the home copy had it that much earlier, and nothing has to be stepped or kept.
+// shows the thing as the home copy had it that much earlier, and nothing has to be stepped or kept. A copy whose
+// value turns time round shows it as the home copy has it at the time −(t − τ): the same function, read backwards.
+// There a wheel turns the other way and a ball flies back into its barrel.
 //
 // Free and looped (his words, Sat 12 Dec 2026: "Without constraints, the animation can just continue symmetrically
 // without looping, but once I start adding constraints, looping kicks in … Maybe it animates approximately, but
@@ -19,6 +21,8 @@
 //            of the cannon along that copy's own aim; and its speed is set so that it comes in at the moment that
 //            copy fires, the copy's own offset in time counted. From then on a ball never ends: each one arrives
 //            as the next one leaves. Where no way can close (a flat pattern round one centre) nothing is asked.
+//            A way never closes on a copy whose time runs the other way from the cannon's: that copy takes balls
+//            in where the cannon sends them out, so the ball that comes in there has nothing to go on as.
 // Pure: no DOM, no WebGL.
 
 import { apply3, mul3 } from './tc-group.js';
@@ -30,10 +34,27 @@ const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 export const DRAW_PERIOD = TC_PERIOD;
 const TAU = 2 * Math.PI;
 
-/** The time a copy shows: the home copy's, the part `tau` of the period earlier; in a loop, within the period. */
-export function copyTime(t, tau, T, loop) {
-  const u = t - tau * T;
+/**
+ * The time a copy shows: the home copy's, the part `tau` of the period earlier; in a loop, within the period.
+ * `back`: the copy's value turns time round, and it shows that time counted the other way.
+ */
+export function copyTime(t, tau, T, loop, back = false) {
+  const u = back ? tau * T - t : t - tau * T;
   return loop ? u - T * Math.floor(u / T) : u;
+}
+
+/**
+ * The part of the period by which a copy of a thing does what the thing does, later than the thing itself. `gv`: the
+ * value of the symmetry that carries the thing to that copy, as the piece has the thing (closing); `hv`: the value of
+ * the copy the thing was drawn in. Null where that symmetry turns time round: the copy then runs the other way, and
+ * is never "later". Where the thing's own copy runs backwards, a copy that stands later by the home clock is
+ * earlier by the thing's.
+ */
+export function copyLag(tc, gv, hv = 0) {
+  if (!tc || !(tc.m > 1)) return 0;
+  const g = tc.vals[gv], h = tc.vals[hv];
+  if (!g || g.r) return g ? null : 0;
+  return (h && h.r ? (tc.m - g.t) % tc.m : g.t) / tc.m;
 }
 
 /** A wheel's turn at the time u (radians, anticlockwise). */
@@ -310,7 +331,8 @@ export function closesSomewhere(set) {
 
 /**
  * The copies of the piece whose own point lies within `walk` of the piece's: [{ G, y (where G puts the piece's
- * point), d (how far that is) }], the piece itself first. Breadth first through the walls, each copy once (told by
+ * point), d (how far that is), back (G turns time round, under the assignment that is on) }], the piece itself
+ * first. Breadth first through the walls, each copy once (told by
  * where it puts the piece's point), no more than `most` of them. Kept with the piece: Solve asks again for every
  * cannon, and for a wider `walk` only where the nearer copies closed nothing.
  */
@@ -318,21 +340,24 @@ const copiesKept = new WeakMap();
 function copiesNear(set, walk, most = 4000) {
   const kept = copiesKept.get(set);
   if (kept && (kept.walk >= walk || kept.full)) return kept.list;
-  const kind = set.kind, walls = set.walls, p0 = fixPoint(kind, set.p0), list = [{ G: I3, y: p0, d: 0 }];
+  const kind = set.kind, walls = set.walls, p0 = fixPoint(kind, set.p0), list = [{ G: I3, y: p0, d: 0, back: false }];
   const key = (y) => `${Math.round(y[0] * 1e5)},${Math.round(y[1] * 1e5)},${Math.round(y[2] * 1e5)}`;
   const seen = new Set([key(p0)]);
-  let layer = [I3], full = true;
+  // (which walls turn time round: a copy does, where an odd number of the walls on the way to it do)
+  const vals = set.on && set.tc ? set.tc.vals : null, turns = walls.map((wl) => !!(vals && vals[wl.vi] && vals[wl.vi].r));
+  let layer = [list[0]], full = true;
   while (layer.length) {
     const next = [];
-    for (const G of layer) {
-      for (const wl of walls) {
-        const H = mul3(G, wl.g), y = fixPoint(kind, apply3(H, p0)), k = key(y);
+    for (const at of layer) {
+      for (let i = 0; i < walls.length; i++) {
+        const H = mul3(at.G, walls[i].g), y = fixPoint(kind, apply3(H, p0)), k = key(y);
         if (seen.has(k)) continue;
         seen.add(k);
         const d = dist(kind, p0, y);
         if (!(d <= walk)) { full = false; continue; }
         if (list.length >= most) { full = false; continue; }
-        next.push(H); list.push({ G: H, y, d });
+        const c = { G: H, y, d, back: at.back !== turns[i] };
+        next.push(c); list.push(c);
       }
     }
     layer = next;
@@ -390,9 +415,9 @@ function newton(resid, z0, hOf, S, { most = 40, tol = 1e-9 } = {}) {
 }
 
 // Solve and reload must use the same offset, including for callers without a card.
-function firingOffset(set, hv) {
-  const tc = set.on ? set.tc : null;
-  return tc && tc.m > 1 ? tc.vals[hv].t / tc.m : 0;
+// (`at`: the value of the copy the cannon was drawn in. Null where the symmetry turns time round: copyLag.)
+function firingOffset(set, hv, at = 0) {
+  return copyLag(set.on ? set.tc : null, hv, at);
 }
 
 /**
@@ -414,9 +439,11 @@ function firingOffset(set, hv) {
  * 798 were closed, 8 of 40 on `ooo`.)
  *   { ok, steps: [{ q, dir, len, gap }] (as he stood it, then as it was aimed, then each of Newton's steps), el (the
  *     cannon as solved; the one given where it failed), gap, why }
- * `tauOf(hv)`: the part of the period the copies of the value hv stand later by (0 where no offset is on).
+ * `tauOf(gv, hv)`: the part of the period by which the copy that the symmetry of the value gv carries the cannon to
+ * fires later than the cannon, which was drawn in a copy of the value hv (copyLag; 0 where no offset is on, null
+ * where that symmetry turns time round: such a copy is not looked at, and a way that ends on one is not taken).
  */
-export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = hv => firingOffset(set, hv), most = 40, tol = 1e-9, tries = 72, runs = 520 } = {}) {
+export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = (gv, hv) => firingOffset(set, gv, hv), most = 40, tol = 1e-9, tries = 72, runs = 520 } = {}) {
   const kind = set.kind, q0 = el.q, d0 = el.dir, len0 = el.speed * el.life, unit = kind === 'E' ? (set.scale || 1) : 1;
   // (the turn counts as a length by how far a turn of the aim moves the end of the way)
   const reach = Math.max(0.05 * unit, Math.min(4 * unit, kind === 'E' ? len0 : kind === 'H' ? Math.sinh(Math.min(len0, 3)) : Math.abs(Math.sin(len0)) + 0.2));
@@ -463,7 +490,7 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = hv => fi
     const far = fars[pass], cands = [];
     if (kind === 'S' && pass === 0) cands.push({ G: I3, z: [0, 0, 0, 2 * Math.PI], est: 0.25 * Math.abs(2 * Math.PI - len0) });   // (once round, back to the cannon itself)
     for (const c of copiesNear(set, far + 2 * off0 + next)) {
-      if (c.G === I3 || c.d > far + 2 * off0) continue;
+      if (c.G === I3 || c.back || c.d > far + 2 * off0) continue;
       const y = fixPoint(kind, apply3(c.G, q0)), to = toward(kind, q0, y);
       if (!to.d || to.s > far || (pass > 0 && to.s <= fars[pass - 1])) continue;       // (too far, or looked at in the pass before)
       const turn = angleTo(kind, q0, d0, to.d);
@@ -509,7 +536,9 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = hv => fi
     const back = restand(set, locate, el, s.q, s.d);
     // (the ball comes in as the copy fires: after a whole number of the times between two balls, and the copy's own
     // offset; as near the speed he gave it as a cannon may have. A way no such time fits is not this cannon's.)
-    const timed = cannonTiming(s.len, el.speed, el.n, tauOf(c.hv));
+    const lag = tauOf(c.hv, back.hv);
+    if (lag === null) continue;
+    const timed = cannonTiming(s.len, el.speed, el.n, lag);
     if (!timed) { untimed++; continue; }
     const { life, speed } = timed;
     const solved = { ...back, life, speed, closed: { len: s.len, legs: c.legs.length, gap: c.gap, hv: c.hv } };
@@ -539,7 +568,10 @@ export function closedOf(set, locate, el) {
   if (!(len > 0)) return null;
   const c = closing(set, locate, el.q, el.dir, len, 1);
   if (!(c.gap <= closedWithin(set, len))) return null;
-  const tau = firingOffset(set, c.hv);
+  // (the cannon as the piece has it: `closing` took it there, and its own value went with it)
+  const N = set.N || 1, at = set.mul ? set.mul[(el.hv || 0) * N + locate(fixPoint(set.kind, el.q)).vi] : 0;
+  const tau = firingOffset(set, c.hv, at);
+  if (tau === null) return null;
   const k = (el.life - tau) * el.n, whole = Math.round(k);
   if (!Number.isFinite(k) || Math.abs(k - whole) > 1e-6 * Math.max(1, Math.abs(k))) return null;
   return { len, legs: c.legs.length, gap: c.gap, hv: c.hv };

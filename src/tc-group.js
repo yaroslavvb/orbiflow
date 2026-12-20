@@ -14,6 +14,14 @@
 // to Z/m, the m-th parts of the period. Both are given on the generators and are right exactly when every relation
 // between the generators holds for the values: for a map into Z/n those are linear equations (the relation lattice),
 // for permutations they are checked on a ball of the Cayley graph, where every relation shows as a closed walk.
+//
+// A timing may also turn time round (his ask of Sat 19 Dec 2026: "not only that I have offsets, but I also can do
+// negation of time", the space-time groups of Xu and Wu, arXiv:1703.03388). A symmetry's value in time is then a
+// motion of the period's circle, t ↦ ±t + τ: the pair (r, τ), r = 1 where time is turned round. Such motions do not
+// commute, (r, τ)(r′, τ′) = (r + r′, τ ± τ′), so the offsets no longer add up along a word. But the turnings alone
+// do: r is a map into Z/2, held by the relation lattice as any offset is. And once they are given, a word's offset
+// is still a sum of its letters' offsets, each with the sign of the turnings before it (twistSums): the relations
+// are linear equations again, with those signs in them (relationLattice with `signs`).
 // Pure: no DOM, no WebGL.
 
 import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3 } from './hyp.js';
@@ -240,7 +248,8 @@ export function latticeAdd(basis, vIn) {
  * b · d is 0 mod n for every row b (as far as the ball holds the group's relations: relationRows says how it is made
  * to).
  */
-export function relationLattice(ball) {
+export function relationLattice(ball, signs = null) {
+  if (signs && signs.some((x) => x < 0)) return twistedLattice(ball, signs);
   const k = ball.k, ns = ball.steps.length, sums = exponentSums(ball), basis = [], seen = new Set(), v = new Array(k);
   for (let e = 0; e < ball.list.length; e++) {
     for (let si = 0; si < ns; si++) {
@@ -249,6 +258,56 @@ export function relationLattice(ball) {
       const s = ball.steps[si];
       let zero = true;
       for (let i = 0; i < k; i++) { v[i] = sums[e * k + i] + (i === s.g ? s.sgn : 0) - sums[t * k + i]; if (v[i]) zero = false; }
+      if (zero) continue;
+      const key = v.join(',');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      latticeAdd(basis, v);
+    }
+  }
+  return basis.map((r) => r.v);
+}
+
+/**
+ * How a word's offset in time is made of its letters' offsets, where the generators `signs` (+1, or −1 for one that
+ * turns time round) say which way time runs after each letter: the numbers c with  τ(word) = Σ c[i] τ[i].
+ * A letter g after a part of the word that turns time round counts −1; an inverse g⁻¹ has the offset −s(g) τ(g).
+ * With every sign +1 these are the exponent sums. And `sign`: whether the whole word turns time round (−1).
+ */
+export function twistSums(word, signs, k) {
+  const c = new Array(k).fill(0);
+  let sg = 1;
+  for (const [g, e] of word) {
+    const s = signs && signs[g] < 0 ? -1 : 1;
+    if (e > 0) { c[g] += sg; sg *= s; } else { sg *= s; c[g] -= sg; }
+  }
+  return { c, sign: sg };
+}
+
+/**
+ * The relations of a ball for offsets in time under turnings `signs` (one per generator: −1 turns time round): every
+ * closed walk gives the numbers its offset is made of (twistSums), and offsets τ fit exactly when r · τ is 0 mod m
+ * for every row r. The turnings themselves must fit the plain lattice in Z/2: a ball on which they do not gives
+ * rows that mean nothing.
+ */
+function twistedLattice(ball, signs) {
+  const k = ball.k, ns = ball.steps.length, n = ball.list.length;
+  const C = new Int32Array(n * k), sg = new Int8Array(n);
+  sg[0] = 1;
+  const sOf = (g) => (signs[g] < 0 ? -1 : 1);
+  for (let e = 1; e < n; e++) {
+    const el = ball.list[e], st = ball.steps[el.via], p = el.par, s = sOf(st.g);
+    for (let i = 0; i < k; i++) C[e * k + i] = C[p * k + i];
+    if (st.sgn > 0) { C[e * k + st.g] += sg[p]; sg[e] = sg[p] * s; } else { sg[e] = sg[p] * s; C[e * k + st.g] -= sg[e]; }
+  }
+  const basis = [], seen = new Set(), v = new Array(k);
+  for (let e = 0; e < n; e++) {
+    for (let si = 0; si < ns; si++) {
+      const t = ball.edge[e * ns + si];
+      if (t < 0) continue;
+      const st = ball.steps[si], after = sg[e] * sOf(st.g);
+      let zero = true;
+      for (let i = 0; i < k; i++) { v[i] = C[e * k + i] + (i === st.g ? (st.sgn > 0 ? sg[e] : -after) : 0) - C[t * k + i]; if (v[i]) zero = false; }
       if (zero) continue;
       const key = v.join(',');
       if (seen.has(key)) continue;
@@ -310,6 +369,89 @@ export function countOpen(rows, k, n) {
   return false;
 }
 
+/**
+ * The relations of offsets in Z/n, made ready to be solved: the rows with n itself for every generator put among
+ * them, in echelon form, one row for each generator with its first number at that generator's place. That number
+ * divides n, and it is how many offsets the generator can have once those after it are chosen: whatever they are,
+ * as long as they fit the rows after it. (The fitting offsets are as many as the product of those numbers, which is
+ * all there could be if every choice went on: so none runs into a wall.) Rows of k numbers, by generator.
+ */
+export function solvedRows(rows, k, n) {
+  const basis = [];
+  for (const r of rows) latticeAdd(basis, r.map((x) => mod(x, n)));
+  for (let i = 0; i < k; i++) latticeAdd(basis, Array.from({ length: k }, (_, j) => (j === i ? n : 0)));
+  const out = new Array(k).fill(null);
+  for (const r of basis) out[r.piv] = r.v;
+  return out;
+}
+
+/**
+ * The offsets nearest to `d` that fit the rows: as few generators changed as can be (none, one, two, …). `fixed`: a
+ * generator whose offset in `d` must stand (−1: none must). Null where a fixed offset cannot stand at all.
+ * `most`: beyond this many changes the search takes the first that fits, without counting.
+ */
+export function offsetsNear(rows, d, n, fixed = -1, most = 4) {
+  const k = d.length, want = d.map((x) => mod(x || 0, n));
+  if (offsetsFit(rows, want, n)) return want;
+  const S = solvedRows(rows, k, n), t = new Array(k).fill(0);
+  if (S.some((r) => !r)) return null;
+  // (the offsets generator j may have, those after it chosen: one of them, then the others a step n / S[j][j] apart)
+  const first = (j) => {
+    let rest = 0;
+    for (let i = j + 1; i < k; i++) rest += S[j][i] * t[i];
+    return mod(-mod(rest, n) / S[j][j], n / S[j][j]);
+  };
+  // (with at most `left` generators changed, the later ones first)
+  const go = (j, left) => {
+    if (j < 0) return true;
+    const step = n / S[j][j], f = first(j);
+    if (mod(want[j] - f, step) === 0) { t[j] = want[j]; if (go(j - 1, left)) return true; }
+    if (j === fixed || left <= 0) return false;
+    for (let u = 0; u < S[j][j]; u++) {
+      const v = f + u * step;
+      if (v === want[j]) continue;
+      t[j] = v;
+      if (go(j - 1, left - 1)) return true;
+    }
+    return false;
+  };
+  for (let D = 0; D <= Math.min(k, most); D++) if (go(k - 1, D)) return t.slice();
+  if (go(k - 1, k)) return t.slice();
+  return null;
+}
+
+/**
+ * Every way the generators can turn time round: the maps of the group into Z/2, each as k numbers 0 or 1, the one
+ * that turns nothing first, then those that turn the fewest generators. At most `most` (a surface of many handles
+ * has thousands); `all`: whether that is every one.
+ */
+export function turningsOf(rows, k, most = 64) {
+  // the rows in Z/2, in echelon form: each pivot's generator is then fixed by the free ones
+  const A = rows.map((r) => r.map((x) => mod(x, 2))), piv = [];
+  let rank = 0;
+  for (let c = 0; c < k && rank < A.length; c++) {
+    let at = -1;
+    for (let i = rank; i < A.length; i++) if (A[i][c]) { at = i; break; }
+    if (at < 0) continue;
+    [A[rank], A[at]] = [A[at], A[rank]];
+    for (let i = 0; i < A.length; i++) if (i !== rank && A[i][c]) for (let j = 0; j < k; j++) A[i][j] ^= A[rank][j];
+    piv.push(c);
+    rank++;
+  }
+  const free = [];
+  for (let c = 0; c < k; c++) if (!piv.includes(c)) free.push(c);
+  const total = free.length < 30 ? 2 ** free.length : Infinity, count = Math.min(total, Math.max(1, most)), list = [];
+  for (let b = 0; b < (free.length < 12 ? total : 4096); b++) {
+    const v = new Array(k).fill(0);
+    free.forEach((c, j) => { v[c] = (b >> j) & 1; });
+    piv.forEach((c, i) => { let x = 0; for (const f of free) if (A[i][f] && v[f]) x ^= 1; v[c] = x; });
+    list.push(v);
+  }
+  const weight = (v) => v.reduce((a, x) => a + x, 0);
+  list.sort((a, b) => weight(a) - weight(b) || a.join('').localeCompare(b.join('')) * -1);
+  return { list: list.slice(0, count), all: total <= count, total };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // permutations of the colours: p[c] is what the colour c becomes
 
@@ -338,19 +480,19 @@ export function permCycles(p) {
  */
 export function mapBall(ball, images, m = 1) {
   const n = images.length ? images[0].p.length : 1, id = permId(n);
-  const stepVal = ball.steps.map((s) => (s.sgn > 0 ? images[s.g] : { p: permInv(images[s.g].p), t: mod(-images[s.g].t, m) }));
+  const stepVal = ball.steps.map((s) => (s.sgn > 0 ? images[s.g] : valInv(images[s.g], m)));
   const values = new Array(ball.list.length);
   values[0] = { p: id, t: 0 };
   for (let e = 1; e < ball.list.length; e++) {
     const el = ball.list[e], a = values[el.par], b = stepVal[el.via];
-    values[e] = { p: permMul(a.p, b.p), t: mod(a.t + b.t, m) };
+    values[e] = valMul(a, b, m);
   }
   const ns = ball.steps.length;
   for (let e = 0; e < ball.list.length; e++) for (let si = 0; si < ns; si++) {
     const t = ball.edge[e * ns + si];
     if (t < 0) continue;
     const a = values[e], b = stepVal[si], c = values[t];
-    let same = mod(a.t + b.t, m) === c.t;
+    let same = mod(a.r ? a.t - b.t : a.t + b.t, m) === c.t && (!a.r !== !b.r) === !!c.r;
     for (let i = 0; same && i < n; i++) if (a.p[b.p[i]] !== c.p[i]) same = false;
     if (!same) {
       const w = wordOf(ball, e).concat([[ball.steps[si].g, ball.steps[si].sgn]], wordOf(ball, t).reverse().map(([g, s]) => [g, -s]));
@@ -760,12 +902,27 @@ export function smallerSets(kind, p0, gens, { scale = 1, reach = Infinity, max =
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// the values of a colouring and a timing: pairs { p, t }
+// the values of a colouring and a timing: { p, t } and, where the symmetry turns time round, r: 1
+//
+// A value's part in time is the motion  x ↦ ±x + t  of the period's circle (in m-th parts; the minus where r is 1):
+// the copy of that value shows at the time a(x) what the home copy shows at x. The product is first b, then a, as
+// for the permutations:  (a b)(x) = a(b(x)),  so its offset is a.t ± b.t and it turns time round when one of the two
+// does. A value that turns nothing has no `r` at all, as before there were any: its key and its tables are the same.
 
-export const valKey = (v) => v.p.join('.') + '|' + v.t;
-export const valMul = (a, b, m) => ({ p: permMul(a.p, b.p), t: mod(a.t + b.t, m) });
-export const valInv = (a, m) => ({ p: permInv(a.p), t: mod(-a.t, m) });
-export const valIsId = (a) => a.t === 0 && permIsId(a.p);
+export const valKey = (v) => v.p.join('.') + '|' + v.t + (v.r ? 'r' : '');
+export const valMul = (a, b, m) => {
+  const t = mod(a.r ? a.t - b.t : a.t + b.t, m);
+  return !a.r !== !b.r ? { p: permMul(a.p, b.p), t, r: 1 } : { p: permMul(a.p, b.p), t };
+};
+export const valInv = (a, m) => (a.r ? { p: permInv(a.p), t: a.t, r: 1 } : { p: permInv(a.p), t: mod(-a.t, m) });
+export const valIsId = (a) => a.t === 0 && !a.r && permIsId(a.p);
+/** Which way time runs in the copies of a value: +1, or −1 where it turns time round. */
+export const valDir = (v) => (v && v.r ? -1 : 1);
+/**
+ * The time (in periods) the home copy shows while a copy of the value v shows the time x (in periods): the value's
+ * motion undone, ±(x − t/m).
+ */
+export const valTime = (v, m, x) => (v && v.r ? -1 : 1) * (x - (m > 0 ? (v ? v.t : 0) / m : 0));
 
 /** Every value the generators' values give by products (the image of the map), the identity first; null if more than `cap`. */
 export function imageOf(images, m = 1, cap = 96) {

@@ -32,7 +32,7 @@ import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
 import { projectEuclidInto, EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclidean.js';
 const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
-import { buildClocks, clockCopies, walkPlaces, clockPhase, clockColour, fillRungs, fillShare, fillSweep, sweepRungs, emptyRgbOf, clockMixRgb, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge, clockRimRing, clockRimColor } from './clocks.js';
+import { buildClocks, clockCopies, walkPlaces, clockPhase, clockBack, clockColour, fillRungs, fillShare, fillSweep, fillSweepBack, sweepRungs, emptyRgbOf, clockMixRgb, SCROLLS, CLOCK_NODES, CLOCK_PERIOD, CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGED, clockBody, clockEdge, clockRimRing, clockRimColor } from './clocks.js';
 import { drawClockMesh, warmClockMesh, CLOCK_DOT_BATCH } from './clocks-mesh-gl.js';
 import { isRingOrder } from './marks.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
@@ -1416,12 +1416,12 @@ export function createClocksView(deps) {
     const useSweep = !!(expo && expo.dPhi > 1e-6 && expo.nSlices > 0);
     for (let v = 0; v < set.N; v++) {
       // Several group elements can have the same offset or show the same colour.
-      // Only the offset moves the fill front. Keep the class order for painting.
-      const offset = still || !set.m ? 0 : set.vals[v].t, colour = clockColour(set, v);
+      // Only the offset moves the fill front, and which way time runs. Keep the class order for painting.
+      const back = !still && clockBack(set, v), offset = (still || !set.m ? 0 : 2 * set.vals[v].t) + (back ? 1 : 0), colour = clockColour(set, v);
       if (!phases[offset]) {
         const ph = still ? 0.5 : clockPhase(set, v, t);
         if (useSweep) {
-          const sw = fillSweep(ph, expo.dPhi, expo.soft, expo.nSlices);
+          const sw = (back ? fillSweepBack : fillSweep)(ph, expo.dPhi, expo.soft, expo.nSlices);
           phases[offset] = {
             ph,
             part: sw.part,
@@ -1434,7 +1434,7 @@ export function createClocksView(deps) {
       }
       const { ph, part, span, sweep } = phases[offset];
       const ink = inks[colour] ??= clockInk(set.n, colour);
-      cls.push({ ph, ink, part, colour, span, sweep });
+      cls.push({ ph, ink, part, colour, span, sweep, back });
     }
     return cls;
   }
@@ -2072,6 +2072,8 @@ export function createClocksView(deps) {
       holdAt(paused ? at ?? CLOCK_PERIOD / 2 : null);
     },
     pausedAt: () => held,
+    /** The scrolls' own time now, in seconds: the held one where they stand (what the pencil's copies that run backwards come by: fluid-loop.js). */
+    time: () => time(),
     seek: (t) => { holdAt(t); if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
     /**
      * For the checks: what is drawn, and the scrolls' places. `at`: up to 400 copies as { x, y (css pixels of the
@@ -2081,7 +2083,7 @@ export function createClocksView(deps) {
     ground: () => groundBehind(deps.dark ? !!deps.dark() : true),
     state: (most = 400) => {
       const laidAs = !last.ball && laid ? [laid.slid, laid.flats, [...laid.items, ...laid.faint.flat()]].map((lists) => lists.reduce((a, l) => a + (l ? l.length : 0), 0)) : [0, 0, 0];
-      const classes = lastCls ? lastCls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ink: k.ink.map((x) => Math.round(255 * x)) })) : [];
+      const classes = lastCls ? lastCls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ...(k.back ? { back: true } : null), ink: k.ink.map((x) => Math.round(255 * x)) })) : [];
       return {
         on, still, held: !still && held !== null, ...last, laidAs, classes, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : ownSharp ? '' : 'pane') : '', why,
         at: on && set ? copies.slice(0, most).map((c) => {

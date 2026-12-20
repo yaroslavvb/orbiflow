@@ -5,6 +5,8 @@
 // Each surface is given two colours and a period cut in two, and one slider is drawn from end to end in small steps.
 // At every step the new piece is laid over the last one (tc.prev.A, tc-kernel.js) and every jet is looked up where it
 // stood on the last piece: the same feature, the same place, the same heading, and there the same colour and time.
+// Where a generator turns time round (his ask of Sat 19 Dec 2026, a space-time crystal's symmetries) a jet has a way
+// its round runs too, and keeps that under the hand as well.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, setLen, setTw, rangeOf, pan, settle } from '../src/model.js';
@@ -12,7 +14,7 @@ import { buildFluidDomain, baseFluidDomain, tcSigOf, foldPoint, tangentBasis, tc
 import { tcSet, tcClear, tcGet, tcInfo, tcText, tcUid, tcImages, tcRewrite, tcListen } from '../src/tc-store.js';
 import { tcGroup, tcGens, tcRows, tcLocate, tcWallWords } from '../src/tc-kernel.js';
 import { buildJets } from '../src/jets.js';
-import { apply3, mul3, invIso, offsetsOpen, offsetsWith, valKey, smallerSets } from '../src/tc-group.js';
+import { apply3, mul3, invIso, offsetsOpen, offsetsWith, offsetsNear, valKey, smallerSets } from '../src/tc-group.js';
 import { toDisc, mul, inv } from '../src/hyp.js';
 
 tcSetRetryMs(0);
@@ -26,17 +28,17 @@ const dH = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const picOwn = (m, d) => mul(d.midInv || I, picToDomMatrix(m, d).M);
 
-/** Each jet as a place, a point a little ahead of it, its colour number and its part of the period. */
+/** Each jet as a place, a point a little ahead of it, its colour number, its part of the period and whether its round runs backwards. */
 function pairs(d, js) {
   return js.jets.map((j) => {
     const c = j.tccNow === undefined ? -1 : j.tccNow, fi = j.kind + j.fi;
     if (d.kind === 'H') {
       const tb = tangentBasis(toDisc(j.q)), t = [0, 1, 2].map((i) => j.ahead[0] * tb.e1[i] + j.ahead[1] * tb.e2[i]), home = (x) => (d.mid ? hyp(apply3(d.midInv, x)) : x);
-      return { o: home(j.q), a: home(hyp([0, 1].map((i) => Math.cosh(AHEAD) * j.q[i] + Math.sinh(AHEAD) * t[i]))), c, t: j.tph, fi };
+      return { o: home(j.q), a: home(hyp([0, 1].map((i) => Math.cosh(AHEAD) * j.q[i] + Math.sinh(AHEAD) * t[i]))), c, t: j.tph, b: !!j.tback, fi };
     }
     const v = d.frieze ? j.uv[1] - 0.5 : j.uv[1], xy = [j.uv[0] * d.e1[0] + v * d.e2[0], j.uv[0] * d.e1[1] + v * d.e2[1]];
     const s = 0.1 * Math.hypot(d.e1[0], d.e1[1]);
-    return { o: [xy[0], xy[1], 1], a: [xy[0] + s * j.ahead[0], xy[1] + s * j.ahead[1], 1], c, t: j.tph, fi };
+    return { o: [xy[0], xy[1], 1], a: [xy[0] + s * j.ahead[0], xy[1] + s * j.ahead[1], 1], c, t: j.tph, b: !!j.tback, fi };
   });
 }
 
@@ -73,9 +75,9 @@ function matches(d0, A, P, P2, old) {
 /**
  * How near the jets of the last piece, of the feature `fi`, stand to where A carries the pair (P, P2), by place and
  * heading together and up to the last piece's symmetries that cost nothing (hyperbolic surfaces): { same, other },
- * the nearest with the colour c and the time t, and the nearest with another colour or time.
+ * the nearest with the colour c and the time t (and running the way b), and the nearest with another colour or time.
  */
-function nearestH(d0, A, P, P2, old, fi, c, t) {
+function nearestH(d0, A, P, P2, old, fi, c, t, b = false) {
   const x = hyp(apply3(A, P)), x2 = hyp(apply3(A, P2)), els = homeward(d0, x);
   let same = Infinity, other = Infinity;
   for (const G of els) {
@@ -83,14 +85,18 @@ function nearestH(d0, A, P, P2, old, fi, c, t) {
     for (const o of old) {
       if (o.fi !== fi) continue;
       const gap = dH(y, o.o) + dH(y2, o.a);
-      if (o.c === c && Math.abs(o.t - t) < 1e-9) same = Math.min(same, gap); else other = Math.min(other, gap);
+      if (o.c === c && Math.abs(o.t - t) < 1e-9 && o.b === b) same = Math.min(same, gap); else other = Math.min(other, gap);
     }
   }
   return { same, other };
 }
 
-/** One slider of the surface `sig` (the first, or the cut named) drawn from end to end under two colours (n = 1: none) and a period cut in two. */
-function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0 } = {}) {
+/**
+ * One slider of the surface `sig` (the first, or the cut named) drawn from end to end under two colours (n = 1: none)
+ * and a period cut in two. `turn`: with time turned round by the first generator that can turn it (and by those that
+ * must follow), and the offsets nearest to a part each that fit under that.
+ */
+function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0, turn = false } = {}) {
   const mdl = makeModel(sig), ids = mdl.kind === 'H' ? Object.keys(mdl.st.cuts || {}) : [], r = rangeOf(mdl), id = ids[cut];
   const at = (f) => {
     if (mdl.kind === 'H') { setLen(mdl, id, 1.0 + 1.8 * f); setTw(mdl, id, -0.6 + 1.2 * f); } else { setLen(mdl, 0, r.lo + (Math.min(r.hi, 3.2) - r.lo) * f); setTw(mdl, 0, -0.45 + 0.9 * f); }
@@ -100,9 +106,15 @@ function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0 } = {}) {
   let col = new Array(k).fill(0), time = new Array(k).fill(0);
   for (let i = 0; n > 1 && i < k; i++) if (offsetsOpen(rows, k, n, i).length > 1) { col = offsetsWith(rows, col, n, i, 1); break; }
   for (let i = k - 1; i >= 0; i--) if (offsetsOpen(rows, k, m, i).length > 1) { time = offsetsWith(rows, time, m, i, 1); break; }
-  assert.ok((n === 1 || col.some((x) => x)) && time.some((x) => x), `${sig}: a colouring and a timing fit`);
-  tcSet({ sig: tcSigOf(mdl), set: 0, n, generic: false, col, perms: [], m, time });
-  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0, moved: 0, far: 0, grew: 0 };
+  let rev = [];
+  if (turn) {
+    for (let i = 0; i < k && !rev.length; i++) if (offsetsOpen(rows, k, 2, i).length > 1) rev = offsetsWith(rows, new Array(k).fill(0), 2, i, 1);
+    assert.ok(rev.some(Boolean), `${sig}: some generator can turn time round`);
+    time = offsetsNear(tcRows(base, 0, rev), new Array(k).fill(1), m);
+  }
+  assert.ok((n === 1 || col.some((x) => x)) && (turn ? !!time : time.some((x) => x)), `${sig}: a colouring and a timing fit`);
+  tcSet({ sig: tcSigOf(mdl), set: 0, n, generic: false, col, perms: [], m, time, rev });
+  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0, moved: 0, far: 0, grew: 0, back: 0, turned: 0 };
   let d0 = null, p0 = null, text = tcText();
   for (let s = 0; s <= steps; s++) {
     at(s / steps);
@@ -115,7 +127,7 @@ function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0 } = {}) {
     const a = tcGet(), gens = tcGens(d.tc.base, a.set), images = tcImages(a, gens.length);
     gens.forEach((g, i) => { if (valKey(d.tc.vals[tcLocate(d.tc, apply3(g.M, d.tc.p0)).vi]) !== valKey(images[i])) out.off++; });
     const js = buildJets(mdl, d), ps = pairs(d, js);
-    out.jets = ps.length;
+    out.jets = ps.length; out.back = Math.max(out.back, ps.filter((x) => x.b).length); if ((a.rev || []).some(Boolean)) out.turned++;
     if (d0) {
       if (d.tc.prev) out.linked++;
       else continue;
@@ -125,7 +137,7 @@ function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0 } = {}) {
         // by a step of the slider to be known again. That the copies far out have the colours and the times that the near
         // ones give them is the business of test/tc-cusp.test.js)
         if (!got.length) { if (p.o[2] > 5) out.far++; else out.missed++; }
-        else if (!got.some((o) => o.c === p.c && Math.abs(o.t - p.t) < 1e-9)) out.wrong++;
+        else if (!got.some((o) => o.c === p.c && Math.abs(o.t - p.t) < 1e-9 && o.b === p.b)) out.wrong++;
       }
     }
     d0 = d; p0 = ps;
@@ -145,6 +157,23 @@ for (const [sig, lists] of [['2223', true], ['2222', true], ['*2222', true], ['o
     assert.equal(r.wrong, 0, `${sig}: no jet changed its colour or its time`);
     // (the test means something only where the generators did change under the slider)
     if (lists) assert.ok(r.rewrites >= 1, `${sig}: the offsets were said anew for other generators (${r.rewrites} times)`);
+  });
+}
+
+// (his ask of Sat 19 Dec 2026: generators that turn time round. The piece's generators change under the slider, the
+// assignment is said anew for them with its turnings, and a nozzle taken over from a copy that ran backwards keeps
+// running backwards: [surface, colours, parts])
+for (const [sig, n, m, lists] of [['2223', 1, 2, true], ['2223', 2, 4, true], ['2222', 1, 2, true], ['2222', 2, 4, true], ['*2222', 1, 2, true], ['o', 1, 4, true], ['o2', 1, 2, true], ['22x', 1, 2, false]]) {
+  test(`a slider on ${sig} under a turning of time (${n} colour${n > 1 ? 's' : ''}, the period in ${m}): the jets keep their colours, their times and the way their rounds run`, () => {
+    const r = sweep(sig, { n, m, turn: true });
+    assert.equal(r.linked, r.steps, `${sig}: every piece is laid over the one before`);
+    assert.equal(r.turned, r.planned, `${sig}: time is turned round on every piece of the way`);
+    assert.ok(r.index >= 2 && r.index % 2 === 0, `${sig}: half of the ${r.index} kinds of copy run backwards`);
+    assert.ok(r.back > 0 && r.back < r.jets, `${sig}: some jets run backwards and some run on (${r.back} of ${r.jets})`);
+    assert.equal(r.off, 0, `${sig}: the offsets say what the walls say`);
+    assert.equal(r.missed, 0, `${sig}: every jet stood on the last piece too`);
+    assert.equal(r.wrong, 0, `${sig}: no jet changed its colour, its time or the way its round runs`);
+    if (lists) assert.ok(r.rewrites >= 1, `${sig}: the offsets and the turnings were said anew for other generators (${r.rewrites} times)`);
   });
 }
 
@@ -210,7 +239,7 @@ test('through the picture: what stands at a place of the screen keeps its colour
         // (of the last frame's jets of the same feature, the nearest by place and heading has this jet's colour and
         // time: one of another colour or time is not nearer. A step carries a jet out from the middle a good way
         // across the picture, so "the nearest" and no fixed reach.)
-        const got = nearestH(d0, A, p.o, p.a, p0, p.fi, p.c, p.t);
+        const got = nearestH(d0, A, p.o, p.a, p0, p.fi, p.c, p.t, p.b);
         if (!(got.same < 1.2)) missed++;
         else if (!(got.same < got.other)) wrong++;
       }

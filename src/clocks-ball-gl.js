@@ -259,6 +259,9 @@ float halfSweep(vec2 p, vec2 ux, vec2 uy, vec2 us, float ty, float isFill, float
   }
   return bandDist > 0.0 ? 1.0 : 0.0;
 }
+// (dPhi: the part of the period that goes by in the moment; less than nothing for a copy whose round runs backwards,
+//  whose part of the period was later a moment ago. Its front then goes the other way along the band, and from one
+//  half of the period into the other through the half's foot and not its end.)
 float frontFull(vec2 p, vec2 ux, vec2 uy, vec2 us, float ty, float phNow, float uA, float uB, float dPhi) {
   float aAbs = phNow - uA * dPhi, bAbs = phNow - uB * dPhi;
   float hA = floor(2.0 * aAbs), hB = floor(2.0 * bAbs);
@@ -267,13 +270,14 @@ float frontFull(vec2 p, vec2 ux, vec2 uy, vec2 us, float ty, float phNow, float 
     float fa = clamp(2.0 * (aAbs - 0.5 * hA), 0.0, 1.0), fb = clamp(2.0 * (bAbs - 0.5 * hA), 0.0, 1.0);
     return halfSweep(p, ux, uy, us, ty, isFill, fa, fb);
   }
-  float crossPhi = 0.5 * (hA + 1.0);
-  float w1 = clamp((crossPhi - aAbs) / max(1e-9, bAbs - aAbs), 0.0, 1.0), w2 = 1.0 - w1;
+  float up = bAbs > aAbs ? 1.0 : 0.0, hN = hA + 2.0 * up - 1.0;
+  float crossPhi = 0.5 * (hA + up), den = bAbs - aAbs;
+  float w1 = clamp((crossPhi - aAbs) / (abs(den) < 1e-9 ? (up > 0.5 ? 1e-9 : -1e-9) : den), 0.0, 1.0), w2 = 1.0 - w1;
   float f1a = clamp(2.0 * (aAbs - 0.5 * hA), 0.0, 1.0);
-  float f2b = clamp(2.0 * (bAbs - 0.5 * (hA + 1.0)), 0.0, 1.0);
+  float f2b = clamp(2.0 * (bAbs - 0.5 * hN), 0.0, 1.0);
   float fill1 = mod(hA, 2.0) < 0.5 ? 1.0 : 0.0, fill2 = 1.0 - fill1;
-  return w1 * halfSweep(p - 0.5 * w2 * us, ux, uy, w1 * us, ty, fill1, f1a, 1.0)
-       + w2 * halfSweep(p + 0.5 * w1 * us, ux, uy, w2 * us, ty, fill2, 0.0, f2b);
+  return w1 * halfSweep(p - 0.5 * w2 * us, ux, uy, w1 * us, ty, fill1, f1a, up)
+       + w2 * halfSweep(p + 0.5 * w1 * us, ux, uy, w2 * us, ty, fill2, 1.0 - up, f2b);
 }
 /**
  * The picture at the place f of the cell (0 to 1 each way). gx, gy: how far a pixel goes there, as vectors of the plane;
@@ -311,8 +315,9 @@ vec3 scrollsAt(vec2 f, vec2 gx, vec2 gy, vec2 slid, float edge, float wide, floa
   vec4 k1 = texelFetch(uKind, ivec2(1, v), 0);
   float s1 = k1.x, full = 0.0;
   if (uDPhi > 1e-7 && uA_step > uB_step) {
-    float phNow = texelFetch(uKind, ivec2(4, v), 0).x;
-    full = frontFull(p, ux, uy, us, t.y, phNow, uA_step, uB_step, uDPhi);
+    // (the copy's part of the period, and whether its round runs backwards)
+    vec4 k4 = texelFetch(uKind, ivec2(4, v), 0);
+    full = frontFull(p, ux, uy, us, t.y, k4.x, uA_step, uB_step, k4.y > 0.5 ? -uDPhi : uDPhi);
   } else if (s1 > k0.w) {
     // (each front is a straight cut across the band: near it, how far from that cut; farther off, how far along the band)
     float lo = (t.y - k0.w) * uTotal, hi = (s1 - t.y) * uTotal;
@@ -641,7 +646,7 @@ export function createBallPainter(under) {
       k[b + 5] = lightIn(c.ink[0]); k[b + 6] = lightIn(c.ink[1]); k[b + 7] = lightIn(c.ink[2]);
       k[b + 8] = q0[0]; k[b + 9] = q0[1]; k[b + 10] = q0[2]; k[b + 11] = q0[3];
       k[b + 12] = q1[0]; k[b + 13] = q1[1]; k[b + 14] = q1[2]; k[b + 15] = q1[3];
-      k[b + 16] = o.still ? 0.5 : c.ph; k[b + 17] = 0; k[b + 18] = 0; k[b + 19] = 0;
+      k[b + 16] = o.still ? 0.5 : c.ph; k[b + 17] = !o.still && c.back ? 1 : 0; k[b + 18] = 0; k[b + 19] = 0;
     }
     const cellDPhi = !far && activeFront ? dPhi : 0, cellBackA = cellDPhi > 0 ? openPhi * (1 + soft) : 0;
     let sameCell = !!cellStamp && cellStamp.dark === o.dark && cellStamp.r === o.ground[0] && cellStamp.g === o.ground[1] && cellStamp.b === o.ground[2] && cellStamp.dPhi === cellDPhi && cellStamp.backA === cellBackA && cellKindLen === k.length;

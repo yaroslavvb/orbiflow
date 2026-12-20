@@ -914,7 +914,8 @@ export function jetNozzles(model, domain, sc = null, tc = null) {
         const near = 0.5 * fit(Math.sin((1 - effLean) * w), slim(n)).rho, own = tcLocate(tc, at(D, near, lo + w / 2)).vi;
         // (what the mirror between this wedge and the next one costs a plume along it: the next copy's value, as
         // this copy sees it. A colour that the mirror keeps costs nothing: such a plume is given it, tcNozzles.)
-        const costs = (ang) => { const v = tc.vals[tc.mul[tc.inv[own] * tc.N + tcLocate(tc, at(D, near, ang)).vi]]; return v.t !== 0 || !v.p.some((x, c) => x === c); };
+        // (and a mirror that turns time round costs too: the plume's two halves would run opposite ways in time)
+        const costs = (ang) => { const v = tc.vals[tc.mul[tc.inv[own] * tc.N + tcLocate(tc, at(D, near, ang)).vi]]; return !!v.r || v.t !== 0 || !v.p.some((x, c) => x === c); };
         const costsLo = costs(lo - w / 2), costsHi = costs(lo + 1.5 * w);
         if (costsLo && costsHi) effLean = 0.5;
         else if (costsLo) turned = true;
@@ -1073,7 +1074,7 @@ export function buildJets(model, domain, sc = null) {
     const nz = nozzles[ni], J = nz.J, r = nz.radius, i = jets.length;
     if (!J.every(Number.isFinite)) continue;
     const base = { index: i, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0 };
-    if (tc) { base.tcv = nz.tcv; base.src = nz.src; base.tcc = nz.tcc; base.tct = nz.tct || 0; }
+    if (tc) { base.tcv = nz.tcv; base.src = nz.src; base.tcc = nz.tcc; base.tct = nz.tct || 0; base.tcr = nz.tcr || 0; }
     if (K === 'H') {
       const f = foldPoint(domain, [J[2], J[5], J[8]]), q = f.q, z = toDisc(q);
       // (under a colouring a copy out where the grid is coarse stays too: its jet is blurred there, and it is there)
@@ -1165,7 +1166,7 @@ export function buildJets(model, domain, sc = null) {
     for (const wl of list) {
       if (wells.length >= maxWells) break;
       const w = wellAt(wl);
-      if (w && (w.uv || (w.copies && w.copies.length))) wells.push({ ...w, key: keyOf(nz), fi: nz.fi, ...(tc ? { tcv: nz.tcv, src: nz.src, tcc: nz.tcc, tct: nz.tct || 0 } : null) });
+      if (w && (w.uv || (w.copies && w.copies.length))) wells.push({ ...w, key: keyOf(nz), fi: nz.fi, ...(tc ? { tcv: nz.tcv, src: nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 } : null) });
     }
   }
   // (a well's ink is its feature's: that of the feature's first jet, or of the jet that stands in for it)
@@ -1192,19 +1193,31 @@ export function buildJets(model, domain, sc = null) {
   // A colouring and a timing ("Time + Color", tc-kernel.js): the copy of the value v gives its ink at the time, and
   // where there are colours in the colour, that the value says. `tph`: how far behind the home copy it runs, as a
   // part of the period; `hue`: the ink of its colour, in place of its feature's own.
+  // `tback`: its round runs backwards. A value may turn time round (a space-time crystal's symmetry): the copy then
+  // does at the time t what the home copy does at −(t − τ T/m), and so do its nozzles: their flash, their sway and
+  // the bands of their tones come in the home copy's order turned round. What a nozzle does is laid on the fluid as
+  // a push and as ink, and both stand as they are under a film run backwards, so the push is the home copy's own,
+  // carried over. The ink that the fluid then carries off does not run backwards: the fluid is not a film. The law
+  // holds of what drives the fluid (as the paper has it of a driven crystal's potential), and the Clocks show it whole.
+  // (The nozzle's own time at home, `tct` and `tcr`, is a motion of the period's circle too, taken over from the last
+  //  piece under a slider: the copy's time is the value's motion after the nozzle's.)
   if (tc) {
     // (colours that no generator moves are no colouring: the jets keep their features' own inks, as under a timing alone)
     const colored = tc.n > 1 && tc.vals.some((v) => v.p.some((x, c) => x !== c));
     for (const o of [...jets, ...wells]) {
-      o.tph = ((tc.vals[o.tcv].t + (o.tct || 0)) % tc.m) / tc.m;
+      const v = tc.vals[o.tcv], sv = v.r ? -1 : 1;
+      o.tph = ((((v.t + sv * (o.tct || 0)) % tc.m) + tc.m) % tc.m) / tc.m;
+      o.tback = !!v.r !== !!o.tcr;
       if (colored) { o.tccNow = tcColorOf(tc, o.tcv, o.tcc); o.hue = tcInk(tc.n, o.tccNow); }
     }
     // A cone or mirror corner can be fixed in space but shifted in time.
     // Keep one physical site and all its distinct arrival times. mixedTc on
     // the site groups presets as before. On each arrival it means that the
     // *same instant* has conflicting colours, not that later flashes change hue.
-    const pulseOf = ({ tph, tcv, tccNow, hue, ink, fi, tone, mixedTc }) =>
-      ({ tph, tcv, tccNow, hue, ink, fi, tone, mixedTc });
+    // A copy whose time runs backwards arrives there too, with its round turned
+    // round: `phases` are the arrivals that run forwards, `phasesBack` the others.
+    const pulseOf = ({ tph, tback, tcv, tccNow, hue, ink, fi, tone, mixedTc }) =>
+      ({ tph, tback: !!tback, tcv, tccNow, hue, ink, fi, tone, mixedTc });
     const keptWells = [];
     const wellSamePlace = (a, b) => {
       if (Math.abs(a.radius - b.radius) > 1e-6) return false;
@@ -1226,9 +1239,9 @@ export function buildJets(model, domain, sc = null) {
     for (const w of wells) {
       const prev = keptWells.find((o) => o.key === w.key && wellSamePlace(o, w));
       if (prev) {
-        if (!prev.phases && prev.tph !== w.tph) prev.phases = [pulseOf(prev)];
+        if (!prev.phases && (prev.tph !== w.tph || !prev.tback !== !w.tback)) prev.phases = [pulseOf(prev)];
         if (prev.phases) {
-          const pulse = prev.phases.find(p => p.tph === w.tph);
+          const pulse = prev.phases.find(p => p.tph === w.tph && p.tback === !!w.tback);
           if (!pulse) prev.phases.push(pulseOf(w));
           else if (colored && pulse.tccNow !== w.tccNow) pulse.mixedTc = true;
         }
@@ -1239,7 +1252,10 @@ export function buildJets(model, domain, sc = null) {
     }
     keptWells.forEach((w, i) => {
       w.index = i;
-      if (w.phases) w.phases.sort((a, b) => a.tph - b.tph);
+      if (!w.phases) return;
+      const back = w.phases.filter(p => p.tback).sort((a, b) => a.tph - b.tph);
+      if (back.length) { w.phasesBack = back; w.phases = w.phases.filter(p => !p.tback); }
+      if (w.phases.length) w.phases.sort((a, b) => a.tph - b.tph); else delete w.phases;
     });
     tc.jetPacketsPerStep = jets.length + keptWells.length;
     const coverage = { sources: sources.length, copies: tc.N, expected: sources.length * tc.N, placed: jets.length };
@@ -1299,14 +1315,16 @@ function carriedLabel(tc, key, J0, radius) {
     frontier = next;
   }
   if (!best) return null;
-  const v = old.vals[best.vi];
-  return { c: v.p[best.c.tcc % v.p.length], t: (v.t + (best.c.tct || 0)) % old.m };
+  // (the copy's value after the nozzle's own time there: tc-group.js, valMul)
+  const v = old.vals[best.vi], m = old.m;
+  return { c: v.p[best.c.tcc % v.p.length], t: (((v.t + (v.r ? -1 : 1) * (best.c.tct || 0)) % m) + m) % m, r: !!v.r !== !!best.c.tcr ? 1 : 0 };
 }
 
 /**
  * The nozzles of the surface's own piece, each laid once in every copy of it ("Time + Color"): whole sets of copies
  * only, as many nozzles as the budget has room for. Each copy knows its value (`tcv`), the nozzle it is a copy of
- * (`src`), and the colour number and the part of the period its nozzle has at home (`tcc`, `tct`). The home ones
+ * (`src`), and the colour number and the part of the period its nozzle has at home (`tcc`, `tct`; `tcr`: its round
+ * runs backwards there, which a nozzle taken over from a copy that turned time round does). The home ones
  * are written on the piece's own account (`tc.laid`), for the next piece to take over (carriedLabel). `mid`: from the
  * frame of the surface's own piece to the frame of the fluid's, where that has one of its own (fluid-domain.js).
  */
@@ -1320,7 +1338,7 @@ function tcNozzles(tc, nozzles, mid, budget) {
     const moves = tcMoves(tc, [J[2], J[5], J[8]]), J0 = mul(moves[0].M, J);
     // (the colour at home: the first one; but a jet that runs beside a mirror takes one that the mirror keeps, where
     // there is one, so that the jet and its image across the mirror are one plume of one colour)
-    let tcc = 0, tct = 0;
+    let tcc = 0, tct = 0, tcr = 0;
     if (tc.n > 1) {
       const mr = tcMirrorBeside(tc, [J0[2], J0[5], J0[8]]);
       if (mr && (nz.kind === 'corner' || nz.kind === 'mirror' || mr.dist < 2 * nz.radius)) {
@@ -1331,11 +1349,11 @@ function tcNozzles(tc, nozzles, mid, budget) {
     // (the piece is the last one reshaped by a slider: the nozzle keeps the colour and the time it had there)
     const key = `${nz.kind}:${nz.fi}:${nz.part || 0}:${nz.sub || 0}`;
     const was = tc.prev ? carriedLabel(tc, key, J0, nz.radius) : null;
-    if (was) { tcc = was.c; tct = was.t; }
-    laid.push({ key, J: J0, tcc, tct });
+    if (was) { tcc = was.c; tct = was.t; tcr = was.r || 0; }
+    laid.push({ key, J: J0, tcc, tct, tcr });
     for (const mv of moves) {
       const M = mid ? mul(mid, mv.M) : mv.M;
-      out.push({ ...nz, J: mul(M, J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(M, wl.J) })), tcv: mv.vi, src, tcc, tct });
+      out.push({ ...nz, J: mul(M, J), wells: (nz.wells || []).map((wl) => ({ ...wl, J: mul(M, wl.J) })), tcv: mv.vi, src, tcc, tct, tcr });
     }
     src++;
   }
@@ -1448,11 +1466,12 @@ function darkAt(ph) {
  * The jets' time under a colouring or a timing ("Time + Color"). Everything a jet does in time (its flash, its sway,
  * its push, the bands of its two tones) keeps ONE period there, so that the whole of the jets comes round, and the
  * copy of the value v does at the time t what the home copy did a part τ(v) of the period before. A jet's own place
- * in the round is its nozzle's, the same in every copy.
+ * in the round is its nozzle's, the same in every copy. `back`: the copy's round runs backwards (its value turns
+ * time round): its own time is then that time counted the other way.
  *   { ph (how far through the round, 0 to 1), a (the same as an angle), tl (its own time, seconds) }
  */
-function tcClock(period, tph, t) {
-  const tl = t - (tph || 0) * period, ph = frac(tl / period);
+export function tcClock(period, tph, t, back = false) {
+  const x = t - (tph || 0) * period, tl = back ? -x : x, ph = frac(tl / period);
   return { ph, a: TAU * ph, tl };
 }
 /** A well throws sparks for this part of the time it gives ink (the first, while the ink is at its hottest). */
@@ -1471,17 +1490,42 @@ export const wellPhase = (i, t) => frac(t / (WELL_FLASH_SEC + 0.37 * (i % 7)) + 
 // Fit a full bright/dark cycle between successive arrivals at a shared
 // site. Each flash starts at its requested time, while the total duty and
 // packet budget stay those of one well. The last interval wraps through 0.
+//
+// Arrivals whose time runs backwards (`phasesBack`) are the same rounds read
+// the other way: each ends at its requested time, and its cycle is fitted
+// between it and the arrival before. Where a site has both, the round that is
+// nearer its own beginning has the site, and the other one comes back as
+// `other`: at the moment a mirror of time stands on, the two are as far in.
 function sharedWellClock(w, period, t) {
-  const a = w.phases, lead = GOLD * (w.src || 0) + 0.31;
-  // Give identical boundary samples the same side of a flash even when
-  // subtracting a third of a period rounds in opposite directions.
-  const now = frac(t / period + lead + 1e-12);
-  let i = a.length - 1;
-  while (i > 0 && a[i].tph > now) i--;
-  if (now < a[i].tph) i = a.length - 1;
-  const pulse = a[i], next = a[(i + 1) % a.length];
-  const ph = frac(now - pulse.tph) / frac(next.tph - pulse.tph);
-  return { pulse, next, ph, tl: (ph - lead) * period };
+  const lead = GOLD * (w.src || 0) + 0.31;
+  let fwd = null, back = null;
+  if (w.phases) {
+    const a = w.phases;
+    // Give identical boundary samples the same side of a flash even when
+    // subtracting a third of a period rounds in opposite directions.
+    const now = frac(t / period + lead + 1e-12);
+    let i = a.length - 1;
+    while (i > 0 && a[i].tph > now) i--;
+    if (now < a[i].tph) i = a.length - 1;
+    const pulse = a[i], next = a[(i + 1) % a.length];
+    const ph = frac(now - pulse.tph) / (frac(next.tph - pulse.tph) || 1);
+    fwd = { pulse, next, ph, tl: (ph - lead) * period, other: null };
+  }
+  if (w.phasesBack) {
+    const a = w.phasesBack, n = a.length;
+    // (a round run backwards is at frac(its offset − t/T + lead): it ends where this, less the lead, comes to its offset)
+    const now = frac(t / period - lead - 1e-12);
+    let i = 0;
+    while (i < n - 1 && a[i].tph < now) i++;
+    if (a[i].tph < now) i = 0;
+    const pulse = a[i], next = a[(i + n - 1) % n];
+    const ph = frac(pulse.tph - now) / (frac(pulse.tph - next.tph) || 1);
+    back = { pulse, next, ph, tl: (ph - lead) * period, other: null };
+  }
+  if (!fwd || !back) return fwd || back;
+  const first = fwd.ph <= back.ph ? fwd : back;
+  first.other = first === fwd ? back : fwd;
+  return first;
 }
 
 const mixTo = (c, target, w) => { c[0] += (target[0] - c[0]) * w; c[1] += (target[1] - c[1]) * w; c[2] += (target[2] - c[2]) * w; };
@@ -1511,7 +1555,7 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
     const u = (j.up && upMin > u0 ? upMin : u0) * j.gain;
     let fl, wave, ang, ph, dark;
     if (tcT > 0) {
-      const s = j.src || 0, ck = tcClock(tcT, j.tph, t), fph = frac(ck.ph + GOLD * s);
+      const s = j.src || 0, ck = tcClock(tcT, j.tph, t, j.tback), fph = frac(ck.ph + GOLD * s);
       fl = flashing ? flashAt(fph) : 0;
       dark = flashing ? darkAt(fph) : 0;
       wave = flashing ? 0.58 + 1.05 * fl + 0.18 * dark : 0.78 + 0.22 * Math.sin(ck.a + 1.7 * s);
@@ -1556,9 +1600,9 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
   for (const wl of set.wells || []) {
     if ((tick + 3 * wl.index) % every) continue;
     const live = wl.live === undefined ? 1 : smooth(clamp(wl.live, 0, 1));
-    const shared = tcT > 0 && wl.phases ? sharedWellClock(wl, tcT, t) : null;
+    const shared = tcT > 0 && (wl.phases || wl.phasesBack) ? sharedWellClock(wl, tcT, t) : null;
     const pulse = shared ? shared.pulse : wl;
-    const wck = shared || (tcT > 0 ? tcClock(tcT, wl.tph, t) : null);
+    const wck = shared || (tcT > 0 ? tcClock(tcT, wl.tph, t, wl.tback) : null);
     const wph = !flashing ? 0 : shared ? shared.ph : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);
     const darkWell = flashing && hot > 0 && TUNE.darkPlume > 0 && !wl.deep && wph >= 0.46 && wph < 0.88;
     const brightWell = !flashing || (wph < WELL_ON && !(hot > 0 && pulse.mixedTc));
@@ -1567,6 +1611,13 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
     const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(pulse, wck.tl, tcT) : wellColor(wl, t));
     // Fill is continuous, so carry the colour to the next pulse without a jump.
     if (!flashing && shared && wellInk(pulse) !== wellInk(shared.next)) mixTo(color, wellColor(shared.next, shared.tl, tcT), smooth(shared.ph));
+    // (a site that rounds reach from both ways of time: in Fill it has the two rounds' colours in equal parts, which
+    // is the one colour that is the same read either way, and that does not jump where one round hands over to the other)
+    if (!flashing && shared && shared.other) {
+      const o = shared.other, c2 = wellColor(o.pulse, o.tl, tcT);
+      if (wellInk(o.pulse) !== wellInk(o.next)) mixTo(c2, wellColor(o.next, o.tl, tcT), smooth(o.ph));
+      mixTo(color, c2, 0.5);
+    }
     if (!darkWell && hot > 0) mixWhite(color, hot * (wl.deep > 0 ? 0.25 : 1) * 0.9 * (1 - wph / WELL_ON));
     const pkt = set.kind === 'E'
       ? { kind: 'E', uv: wl.uv, v: [0, 0], color, radius: R, dyeRadius: R, inkOnly: true }

@@ -292,6 +292,30 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   and those sections run with `--filter` before the new one was written. And the telemetry of his minutes had the
   answer from the start: Cut had let go of the two, and two later taps chose them again, so the note asked for what
   the page did. The guard came out; the question went under "His to decide".
+- **A ball of words is not the group's relations.** Until 19 Dec the Time + Color checker held an assignment
+  against the words it had searched: every word of a ball of the group that comes home must leave colour and time as
+  they were. On `33∗23` a half of the period on one mirror alone (`tc=t6.3.0.0.0`) passed and was drawn, and a unit
+  test had it as its example. The two mirrors meet at the corner of order 3, so the relation that forbids it,
+  `(c d a d⁻¹ c⁻¹ b)³`, is eighteen letters long, and the ball did not reach round it. Time reversal found it: the
+  ways time can be turned round are read from the relations, and a missing one offered a reversal that the group does
+  not have. A law of the group is checked against its presentation, read off the piece's sides (`tcRelations` in
+  `src/tc-kernel.js`: a wall with the wall it is paired with, and the walk round each corner of the piece); a sampled
+  ball is a second look, never the only one.
+- **A class is every check's that names it.** The switch for the way a generator's time runs was given the chips'
+  class for its look. A chip of a generator's row had meant a value on offer: the hover section's
+  `.tc-gen .tc-chip:first-of-type` then met two elements and threw, and a count of the keys on offer on three funnels
+  went from 4 to 6. The card's own new section passed; only a whole run found it (the M5's, 19 Dec). A new control
+  takes its look by rules of its own (`.tc-dir`), and before a class is put on a new element, `grep` it in
+  `tools/check`, `tools` and `test`.
+- **What an answer is kept by is a claim about what it depends on.** An assignment is said by the generators'
+  places, and the places are the piece's, not the surface's: on `∗3232` the four mirrors stand in another order once
+  its length is past about 3, under one name. The card kept the ways time can be turned round by the name, and went
+  on offering the short shape's on the long one; the kernel kept "these words fit" by the name and the generators'
+  kinds, so words it could not follow across one jump of the slider passed on the other shape's verdict and the
+  Clocks drew what is no symmetry of the group, and words refused on one shape were refused on the other where they
+  fit. No check found either: a check opens a fresh page at one shape. A reading of the change by a second pair of
+  eyes did (19 Dec). An answer that goes by places is kept with the piece (its relations, its group), and a new one
+  is tried along a slider that reorders the generators before it ships.
 - **Say in the first line what was not tried.** Principle 11 has why.
 
 ## 3. Measuring motion

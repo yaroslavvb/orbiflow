@@ -1336,6 +1336,38 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .tc-what { min-width: 0; color: var(--muted); font-size: 12.5px; }
 .tc-gen .tc-chips { justify-content: flex-end; max-width: 168px; }
 .tc-gen-perm { grid-template-columns: minmax(26px, auto) minmax(0, 1fr); row-gap: 4px; padding-bottom: 5px; }
+/* (Time: a generator's switch for the way its time runs stands between what it is and its offsets; the row of every
+   way time can be turned round scrolls sideways, as a generator's permutations do) */
+.tc-gen-time { grid-template-columns: minmax(26px, auto) minmax(0, 1fr) auto auto; }
+/* (the switches stand in one column, whatever offsets each row has on offer: the rows take the list's own tracks.
+   More than four offsets stand on a line of their own under the row's head; and what a generator is never runs
+   under its switch: where the row is too narrow for the word, the word is cut short) */
+@supports (grid-template-columns: subgrid) {
+  .tc-gens-time { grid-template-columns: minmax(26px, auto) minmax(0, 1fr) auto auto; column-gap: 8px; }
+  .tc-gens-time > .tc-gen-time { grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
+.tc-gen-time > .tc-what { overflow: hidden; text-overflow: ellipsis; }
+.tc-gen-many { row-gap: 4px; padding-bottom: 5px; }
+.tc-gen-many > .tc-chips { grid-column: 1 / -1; max-width: none; }
+/* (four offsets too, where the card is at its narrow width and its keys are a finger's: beside them "translation"
+   had 56 px of the 68 it needs on his iPad) */
+@media (pointer: coarse) and (min-width: 701px) {
+  .tc-gen-four { row-gap: 4px; padding-bottom: 5px; }
+  .tc-gen-four > .tc-chips { grid-column: 1 / -1; max-width: none; }
+}
+/* (a generator's switch for the way its time runs. It looks as a chip looks and is none: a chip in a generator's row is
+   a value on offer, and the arrow keys, the checks and the tools that count a row's chips go by that) */
+.tc-dir { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 30px; min-height: 30px; margin-right: 2px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--card); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hairline); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tc-dir[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--ink); }
+.tc-dir:disabled, .tc-dir[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+@media (hover: hover) { .tc-dir:not(:disabled):not([aria-disabled="true"]):not([aria-checked="true"]):hover { box-shadow: inset 0 0 0 1px var(--faint); } }
+@media (pointer: coarse) { .tc-dir { min-width: 34px; min-height: 40px; } }
+.tc-dirmark { flex: none; display: block; }
+.tc-turn-strip { flex: 1 1 auto; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: thin; padding: 2px 1px 4px; }
+.tc-turnchip { flex: none; gap: 3px; padding: 0 7px; white-space: nowrap; }
+.tc-turnchip .tc-dirmark { color: var(--muted); }
+.tc-turnchip[aria-checked="true"] .tc-dirmark { color: var(--ink); }
+.tc-turnname { font-size: 12.5px; }
 .tc-perm-strip { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: thin; padding: 2px 1px 4px; }
 .tc-pchip { flex: none; gap: 2px; padding: 0 7px; white-space: nowrap; }
 .tc-pcyc { display: inline-flex; align-items: center; gap: 3px; }

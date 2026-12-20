@@ -810,6 +810,19 @@ stands and say so.
   there is a cut. And whether a crown's mirror (`2∗33`) and a half-funnel's are to be drawn thin, as a mirror's
   polygon's now are.
 
+- **What the Jets do where time is turned round.** Typed, 19 Dec: *"I also can do negation of time … give a
+  corresponding solver which works with clocks and jets"*. Built (`REQUESTS.md`, that day, "Time reversal in
+  Time + Color"): the Clocks draw the law exactly. In the Jets the sources follow it (where a jet stands, when it
+  fires, which way its rounds run), the fluid is held to the half of the group that keeps time's direction, and the
+  picture says *"Only the sources follow the time reversal. A fluid cannot run backwards."* A fluid loses what it
+  carried (it fades, it mixes), so its film played backwards is no fluid's film. Which of these he means is his to
+  say:
+  (a) **what stands**: the sources keep the law, and the page says what the fluid cannot;
+  (b) **a recorded period played backwards** in the copies that run backwards: the picture would then have the law
+  exactly, and those copies would no longer be a live fluid (a stroke of the pencil or a push of the hand would not
+  stir them until the next recording);
+  (c) **a fluid that loses nothing** under a reversal (no fading, no viscosity), for which backwards is again a flow:
+  another picture than the Jets he approved, and one that does not settle into a loop.
 - **What the view's card should hold past what the page already has.** Typed, 19 Dec: *"design a menu that pops up
   on long-press on the perspective menu (halfsphere/band/etc), it's an in-depth dialogue with many options for
   perspective and ways to customize it"*. Built from what the page had: the views' key held opens a card with the

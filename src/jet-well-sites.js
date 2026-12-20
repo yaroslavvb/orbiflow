@@ -90,8 +90,8 @@ export function extraJetWells(set, domain, count) {
       const at = site(domain, jet, 2.8 * base * Math.sqrt(k + 1), k * turn, radius, taken);
       if (!at) continue;
       const key = 'extra:' + jet.name;
-      const { fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tph } = jet;
-      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tph, siteRound: k,
+      const { fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback } = jet;
+      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback, siteRound: k,
         radius, index: taken.length, key, name: 'well:' + key + ':' + k };
       taken.push(w);
       extra.push(w);

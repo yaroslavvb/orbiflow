@@ -99,7 +99,7 @@ export function paletteOrders(n, current) {
 // Yield regularly so that a large group never monopolizes the open card.
 // At high rank even the index-two list can grow exponentially. Keep the
 // search bounded separately at every index and say when the list is partial.
-export function* subgroupSearch(base, set, { time = [], m = 1, fluid = true, maxPerIndex = 16, budget = 2400 } = {}) {
+export function* subgroupSearch(base, set, { time = [], rev = [], m = 1, fluid = true, maxPerIndex = 16, budget = 2400 } = {}) {
   const group = tcGroup(base), gens = tcGens(base, set), list = [];
   if (!group || !gens?.length) return { list, limited: false };
   const limit = fluid ? tcFluidLimit(base) : CLOCK_MAX_INDEX;
@@ -128,7 +128,8 @@ export function* subgroupSearch(base, set, { time = [], m = 1, fluid = true, max
       }
       if (count !== n) return;
       const perms = gens.map((_, g) => Array.from({ length: n }, (_, c) => table[c * width + 2 * g]));
-      const images = perms.map((p, g) => ({ p, t: time[g] || 0 }));
+      // (a generator that turns time round keeps doing so: the image's size, which the prints' limits go by, counts it)
+      const images = perms.map((p, g) => (rev[g] ? { p, t: time[g] || 0, r: 1 } : { p, t: time[g] || 0 }));
       if (!imageOf(images, m, limit)) return;
       yield;
       if (!check(images, m).ok) return;

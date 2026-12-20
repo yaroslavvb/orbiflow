@@ -13,10 +13,17 @@
 // it lists the generators (tcGenSets), offers each the offsets that some map of the group allows (offsetsOpen), and
 // when one is chosen moves the others as little as the group's relations ask (offsetsWith). A set of permutations
 // that does not fit the relations is kept in the card and not put on the picture until it does.
+//
+// A generator may also turn time round (his words, Sat 19 Dec 2026: "also support generic space-time crystal. It's
+// not only that I have offsets, but I also can do negation of time ... design a proper UI that lets me all explore
+// time reversal symmetries"; Xu and Wu, arXiv:1703.03388). Under Time each generator has a switch for the way its
+// time runs, and a row, Reversal, lists every way the generators can be turned at once: they are the maps of the
+// group into a group of two, so a switch that the relations tie to others takes those with it. The offsets on offer
+// are then the ones that fit the relations as the turned generators change them (tcRows with the turnings).
 
 import { tcGet, tcSet, tcClear, tcListen, tcImages, tcIsPlain, tcInfo, tcFresh } from './tc-store.js';
-import { tcGroup, tcGenSets, tcGens, tcRows, tcCheck, tcMend, tcValidPerms, valueOfWord } from './tc-kernel.js';
-import { offsetsWith, offsetsOpen, offsetsFit, countOpen, permId, permShift, permCycles, wordText, gcd } from './tc-group.js';
+import { tcGroup, tcGenSets, tcGens, tcRows, tcCheck, tcMend, tcValidPerms, tcTurnings, valueOfWord } from './tc-kernel.js';
+import { offsetsWith, offsetsOpen, offsetsFit, offsetsNear, countOpen, permId, permShift, permCycles, wordText, gcd } from './tc-group.js';
 import { retimeOffsets } from './tc-offset-solve.js';
 import { tcSigOf } from './fluid-domain.js';
 import { sigText } from './model.js';
@@ -39,6 +46,11 @@ export function fracText(v, m) {
   if (!v) return '0';
   const g = gcd(v, m), key = v / g + '/' + m / g;
   return FRACS[key] || key;
+}
+
+/** The way time runs, as a mark: a filled triangle, to the right where it runs on and to the left where it runs back. */
+export function timeDirSvg(back) {
+  return `<svg class="tc-dirmark" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="${back ? 'M11.8 3v10L3.8 8z' : 'M4.2 3v10l8-5z'}" fill="currentColor"/></svg>`;
 }
 
 /** What a generator is, in a word or three. */
@@ -196,10 +208,11 @@ export function inkCss(n, c) {
  *  `timed` false: for a print that stands still, which has the colours alone. */
 export function tcSummary(a = tcGet(), timed = true) {
   if (!a.sig || tcIsPlain(a)) return '';
-  const k = Math.max(a.col.length, a.time.length, a.perms.length), im = tcImages(a, k);
+  const k = Math.max(a.col.length, a.time.length, a.perms.length, (a.rev || []).length), im = tcImages(a, k);
   const out = [];
   if (a.n > 1 && im.some((v) => v.p.some((x, i) => x !== i))) out.push(a.n + ' colors');
   if (timed && a.m > 1 && im.some((v) => v.t)) out.push('period ÷ ' + a.m);
+  if (timed && im.some((v) => v.r)) out.push('time reversal');
   return out.join(' · ');
 }
 
@@ -216,7 +229,7 @@ export function tcKeyOff(m, base, { still = false, a = tcGet() } = {}) {
   const sig = tcSigOf(m);
   if (a && a.sig === sig && !tcIsPlain(a)) {
     const plainCol = a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n);
-    const plainTime = !a.time.some((x) => x % a.m);
+    const plainTime = !a.time.some((x) => x % a.m) && !(a.rev || []).some(Boolean);
     if (!plainCol || (!still && !plainTime)) return '';
   }
   if (!base) return '';
@@ -259,6 +272,13 @@ export function createTcDialog(deps) {
   let view = null;      // what the card shows now: { sig, base, grp, sets, gens, rows, a, k, off (why nothing can be set, or ''), and openingOf's }
   const openMemo = { key: '', at: new Map() };   // (which counts have anything to set, for the surface and set that are up)
   let opening = { sig: '', of: null };           // (openingOf, kept by the surface)
+  // (the ways time can be turned round, and which generators any of them turns: by the piece's own relations. Not by
+  //  the surface's name: a way is said by the generators' places, and a slider can change which mirror stands at
+  //  which place while the name stays. On ∗3232 the ways are 0000 1010 0101 1111 where its first cut is short and
+  //  0000 1100 0011 1111 past 0.075 of the slider's way, and the row went on offering the first.)
+  let turnMemo = { rows: null, list: [], can: [] };
+  const timeMemo = new WeakMap();                // (which periods have an offset to set under a reversal: by the relations it twists)
+  let turnShown = '';                            // (the turning that the row of them last brought into sight)
   let whyNot = '', whyTimer = 0;   // (what a press on a gray count was told, for the moment the card's line says it)
 
   // The names of the generators that are up (gen-names.js): each the Fenchel–Nielsen name of the feature it belongs
@@ -290,12 +310,13 @@ export function createTcDialog(deps) {
   /** The surface as the card needs it: its generators, their relations, the assignment that is on. */
   function look() {
     const m = deps.getModel();
-    if (!m || m.kind === 'B') return { sig: '', off: 'No pattern on this surface.', sets: [], gens: [], rows: [], a: tcFresh(), k: 0, n: 2, m: 2 };
+    const noTurns = { rev: [], pat: '', trows: [], turnings: [], canTurn: [] };
+    if (!m || m.kind === 'B') return { sig: '', off: 'No pattern on this surface.', sets: [], gens: [], rows: [], a: tcFresh(), k: 0, n: 2, m: 2, ...noTurns };
     const sig = tcSigOf(m), base = deps.getBase(), a = mine();
-    if (!base) return { sig, off: '', wait: true, sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m) };
+    if (!base) return { sig, off: '', wait: true, sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m), ...noTurns };
     const grp = tcGroup(base);
     // (a surface with no symmetry at all, the sphere 1 or the rosette •, has a group of one element and nothing to set)
-    const bare = { sig, base, off: '', sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m), parts: [], part: 0, turn: 0, empty: [] };
+    const bare = { sig, base, off: '', sets: [], gens: [], rows: [], a, k: 0, n: Math.max(2, a.n), m: Math.max(2, a.m), parts: [], part: 0, turn: 0, empty: [], ...noTurns };
     if (!grp) return bare;
     const sets = tcGenSets(base), set = a.set < sets.length ? a.set : 0, gens = sets[set] || [];
     if (!gens.length) return bare;
@@ -304,9 +325,16 @@ export function createTcDialog(deps) {
     const rows = tcRows(base, set), k = gens.length;
     if (opening.sig !== sig) opening = { sig, of: openingOf(rows, k, sets.some((s) => s.length < 2)) };
     const o = opening.of;
+    // (which generators turn time round, and the relations of the offsets in time as those turns make them: a
+    //  generator that turns time round changes the sign of what follows it in a relation. `rows` stay the colours'.)
+    const rev = pad(a.rev || [], k).map((x) => (x ? 1 : 0)), pat = rev.join('');
+    const trows = rev.some(Boolean) ? tcRows(base, set, rev) : rows;
+    // (every way time can be turned round here, and whether any of them turns a given generator: a turning is an
+    //  offset in halves by another name, so the same relations say it)
+    if (turnMemo.rows !== rows) turnMemo = { rows, list: tcTurnings(base, set).list.map((r) => r.join('')), can: gens.map((_, i) => offsetsOpen(rows, k, 2, i).length > 1) };
     // (the count the card shows where none is chosen yet: the least that gives some generator an offset to take)
     const setNames = namesFor(m, base, grp, sets);
-    return { sig, base, grp, sets, set, gens, names: setNames[set] || [], setNames, rows, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
+    return { sig, base, grp, sets, set, gens, names: setNames[set] || [], setNames, rows, trows, rev, pat, turnings: turnMemo.list, canTurn: turnMemo.can, a, k, off, ...o, n: a.n > 1 ? a.n : o.turn || COLOR_COUNTS[0], m: a.m > 1 ? a.m : o.part || TIME_PARTS[0] };
   }
 
   /** Put an assignment on (the fields given replace this surface's). */
@@ -317,6 +345,8 @@ export function createTcDialog(deps) {
     const next = { ...cur, n: view.n, m: view.m, set: view.set || 0, ...patch, sig: view.sig };
     next.col = pad(next.col || [], patch.set !== undefined ? (view.sets[patch.set] || []).length : k);
     next.time = pad(next.time || [], next.col.length);
+    next.rev = pad(next.rev || [], next.col.length).map((x) => (x ? 1 : 0));
+    if (!next.rev.some(Boolean)) next.rev = [];
     if (next.generic) next.perms = Array.from({ length: next.col.length }, (_, i) => (Array.isArray(next.perms[i]) && next.perms[i].length === next.n ? next.perms[i] : permId(next.n)));
     else next.perms = [];
     tcSet(next);
@@ -370,15 +400,30 @@ export function createTcDialog(deps) {
   }
 
   /** Build the body HTML for one tab ('color' or 'time') so render() and sheet-height measurement stay identical. */
-  function panelHtml(v, which, { dis, hasSet, shownPerms, plainTime, plainColor }) {
+  function panelHtml(v, which, { dis, hasSet, hasTime, shownPerms, plainTime, plainColor }) {
     const a = v.a, n = v.n, m = v.m;
     const plainHere = which === 'time' ? plainTime : plainColor, waits = !!draft && which === 'color';
-    const half = dis || !plainHere || waits ? null : plainHalf(which, { ...v, here: hasSet(which === 'time' ? m : n), generic: a.generic });
+    const half = dis || !plainHere || waits ? null : plainHalf(which, { ...v, here: which === 'time' ? hasTime(m) : hasSet(n), generic: a.generic });
     const bare = !!half && half.bare;
     let h = '';
     if (!bare && which === 'time') {
       const list = dis || !v.parts.length ? TIME_PARTS : v.parts, parts = list.includes(m) ? list : list.concat([m]).sort((x, y) => x - y);
-      h += `<div class="tc-row"><span class="tc-lab" id="tc-m-lab">Period ÷</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-m-lab">${chipsHtml('m', -1, parts, m, String, (x) => `Offsets in ${partWord(x)} of the period`, dis, null, (x) => (hasSet(x) ? '' : `No offsets in ${partWord(x)} of the period on this surface`))}</span></div>`;
+      const turned = v.rev.some(Boolean);
+      h += `<div class="tc-row"><span class="tc-lab" id="tc-m-lab">Period ÷</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-m-lab">${chipsHtml('m', -1, parts, m, String, (x) => `Offsets in ${partWord(x)} of the period`, dis, null, (x) => (hasTime(x) ? '' : turned ? `No offsets in ${partWord(x)} of the period under this reversal` : `No offsets in ${partWord(x)} of the period on this surface`))}</span></div>`;
+      // (every way time can be turned round, one chip each: the generators that run backwards, by their marks. A row
+      //  that scrolls sideways, as a generator's permutations do; the arrow keys go along it and choose. Left out where
+      //  the group has no such turn: there is then nothing to choose between.)
+      if (v.turnings.length > 1) {
+        const list2 = v.turnings.includes(v.pat) ? v.turnings : [v.turnings[0], v.pat, ...v.turnings.slice(1)];
+        h += `<div class="tc-row tc-turns"><span class="tc-lab" id="tc-rev-lab">Reversal</span><span class="tc-turn-strip" role="radiogroup" aria-labelledby="tc-rev-lab" data-gen="rev">`
+          + list2.map((p) => {
+            const who = []; for (let i = 0; i < p.length; i++) if (p[i] === '1') who.push(i);
+            const on = p === v.pat, text = who.length ? `Time runs backwards across ${who.map((i) => shown(v, i).label).join(', ')}` : 'No time reversal';
+            const marks = who.map((i) => { const nm = shown(v, i); return nm.icon ? genIconHtml(nm.icon, 'tc-gdiag') : `<span class="tc-turnname">${esc(nm.label)}</span>`; }).join('');
+            return `<button type="button" class="tc-chip tc-turnchip" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-act="turn" data-val="${p}"${dis ? ' disabled' : ''} title="${esc(text)}" aria-label="${esc(text)}">${timeDirSvg(who.length > 0)}${marks}</button>`;
+          }).join('')
+          + `</span></div>`;
+      }
     } else if (!bare) {
       // (an odd count on mirrors can have a permutation, but never a nonzero offset)
       const reason = (x) => {
@@ -395,7 +440,7 @@ export function createTcDialog(deps) {
         }).join('')
         + `</span></div>`;
     }
-    if (!bare) h += `<div class="tc-gens" role="group" aria-label="The generators">`;
+    if (!bare) h += `<div class="tc-gens${which === 'time' ? ' tc-gens-time' : ''}" role="group" aria-label="The generators">`;
     if (!bare) v.gens.forEach((g, i) => {
       // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
       //  it is in a word or three, on every row, as before: a hand and the checks find a row by it)
@@ -403,8 +448,17 @@ export function createTcDialog(deps) {
       const head = `<span class="tc-name" title="${esc(name + ': ' + genLabel(g.what))}">${genChipHtml(nm)}</span><span class="tc-what">${esc(lab)}</span>`;
       const cls = `tc-gen${i === pinned ? ' pinned' : ''}`;
       if (which === 'time') {
-        const openVals = !dis ? offsetsOpen(v.rows, v.k, m, i) : [0], cur = a.m === m ? (a.time[i] || 0) % m : 0;
-        h += `<div class="${cls}" data-gen="${i}">${head}<span class="tc-chips" role="radiogroup" aria-label="The offset in time of ${esc(name)}">${chipsHtml('time', i, openVals, cur, (x) => fracText(x, m), (x) => (x ? `${name}: ${fracText(x, m)} of a period later` : `${name}: at the same time`), dis || openVals.length < 2)}</span></div>`;
+        const openVals = !dis ? offsetsOpen(v.trows, v.k, m, i) : [0], cur = a.m === m ? (a.time[i] || 0) % m : 0;
+        // (the way this generator's time runs: a switch. Gray, and it says why, where no map of the group turns it.
+        //  It looks as a chip looks and is none, `tc-dir` alone: a chip of a generator's row is a value on offer,
+        //  and the keys, the checks and the tools that count a row's chips go by that.)
+        const back = !!v.rev[i], why = !dis && !back && !v.canTurn[i] ? `No time reversal for ${name} on this surface` : '';
+        const dir = `<button type="button" class="tc-dir" role="switch" aria-checked="${back}" data-act="dir" data-gen="${i}"${dis ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || `${name}: time runs ${back ? 'backwards' : 'forwards'}`)}" aria-label="${esc(`Time reversal of ${name}`)}">${timeDirSvg(back)}</button>`;
+        const say = (x) => (back ? (x ? `${name}: backwards, ${fracText(x, m)} of a period later` : `${name}: backwards`) : (x ? `${name}: ${fracText(x, m)} of a period later` : `${name}: at the same time`));
+        // (more than four offsets on offer stand on a line of their own, under the name and the switch: beside
+        //  them they left what the generator is no room, and the word ran under the switch. Four do so where the
+        //  card is narrow and its keys are a finger's, which is his iPad: page.css)
+        h += `<div class="${cls} tc-gen-time${openVals.length > 4 ? ' tc-gen-many' : openVals.length === 4 ? ' tc-gen-four' : ''}" data-gen="${i}">${head}${dir}<span class="tc-chips" role="radiogroup" aria-label="The offset in time of ${esc(name)}">${chipsHtml('time', i, openVals, cur, (x) => fracText(x, m), say, dis || openVals.length < 2)}</span></div>`;
       } else if (!a.generic) {
         const openVals = !dis ? offsetsOpen(v.rows, v.k, n, i) : [0], cur = a.n === n ? (a.col[i] || 0) % n : 0;
         h += `<div class="${cls}" data-gen="${i}">${head}<span class="tc-chips" role="radiogroup" aria-label="The color offset of ${esc(name)}">${chipsHtml('col', i, openVals, cur, (x) => (x ? '+' + x : '0'), (x) => (x ? `${name}: every color ${x} on` : `${name}: every color stays`), dis || openVals.length < 2, (x) => inkCss(n, x))}</span></div>`;
@@ -435,7 +489,7 @@ export function createTcDialog(deps) {
     }
     const noTime = still();
     const surfKey = `${v.sig}|${v.set || 0}|${noTime ? 1 : 0}|${window.innerWidth}x${window.innerHeight}`;
-    const key = `${surfKey}|${v.a.generic ? 1 : 0}|${v.n}|${v.m}|${!!v.off}|${!!v.wait}`;
+    const key = `${surfKey}|${v.a.generic ? 1 : 0}|${v.n}|${v.m}|${v.pat}|${!!v.off}|${!!v.wait}`;
     if (key === sheetKey && pop.style.minHeight) return;
     const prev = surfKey === sheetSurfKey ? parseFloat(pop.style.minHeight) || 0 : 0;
     pop.style.minHeight = '';
@@ -483,7 +537,7 @@ export function createTcDialog(deps) {
     lastKey = key;
     const act = document.activeElement, keep = act && pop.contains(act) ? { act: act.dataset.act, gen: act.dataset.gen, val: act.dataset.val, id: act.id } : null;
     const stripScroll = new Map();
-    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen]')) stripScroll.set(s.dataset.gen, s.scrollLeft);
+    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen], .tc-turn-strip[data-gen]')) stripScroll.set(s.dataset.gen, s.scrollLeft);
     const dis = !!v.off || !!v.wait;
     // (a count that gives no generator an offset to take has nothing to set, and its chip is gray: his note of Fri 11
     //  Dec 2026, 11:36, "if a period has no possible settings, gray it out". Found once for a surface and a set of
@@ -491,8 +545,19 @@ export function createTcDialog(deps) {
     const setKey = v.sig + '|' + (v.set || 0);
     if (openMemo.key !== setKey) { openMemo.key = setKey; openMemo.at = new Map(); }
     const hasSet = (cnt) => { if (dis || !v.k) return true; if (!openMemo.at.has(cnt)) openMemo.at.set(cnt, countOpen(v.rows, v.k, cnt)); return openMemo.at.get(cnt); };
-    const plainTime = !a.time.some((x) => x % a.m), plainColor = a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n);
-    const pCtx = { dis, hasSet, shownPerms, plainTime, plainColor };
+    // (the same of the offsets in time, which go by the relations as the turnings that are on make them.
+    //  With none on they are the colours' relations and are kept as those are; under a reversal they are kept by the
+    //  twisted relations themselves, which a slider that moves a mirror to another place changes.)
+    const hasTime = (cnt) => {
+      if (dis || !v.k) return true;
+      if (!v.rev.some(Boolean)) { const at = 't|' + cnt; if (!openMemo.at.has(at)) openMemo.at.set(at, countOpen(v.trows, v.k, cnt)); return openMemo.at.get(at); }
+      let kept = timeMemo.get(v.trows);
+      if (!kept) timeMemo.set(v.trows, kept = new Map());
+      if (!kept.has(cnt)) kept.set(cnt, countOpen(v.trows, v.k, cnt));
+      return kept.get(cnt);
+    };
+    const plainTime = !a.time.some((x) => x % a.m) && !v.rev.some(Boolean), plainColor = a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n);
+    const pCtx = { dis, hasSet, hasTime, shownPerms, plainTime, plainColor };
     lastPanelCtx = pCtx;
     const curPanel = panelHtml(v, tab, pCtx);
     const { half, bare, plainHere, waits } = curPanel;
@@ -514,11 +579,25 @@ export function createTcDialog(deps) {
     else if (info.sig === v.sig && info.problem && !tcIsPlain(a)) { note = info.problem; tone = 'warn'; }
     else if (half) note = half.note;
     h += `<div class="tc-foot"><p class="tc-note${tone ? ' ' + tone : ''}" id="tc-note" role="status">${esc(note)}</p>`
-      + (bare ? '' : `<button type="button" class="tc-key" data-act="none"${plainHere && !waits && !(tab === 'color' && a.generic && v.turn) ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time' : 'No coloring'}">Clear</button>`) + `</div>`;
+      + (bare ? '' : `<button type="button" class="tc-key" data-act="none"${plainHere && !waits && !(tab === 'color' && a.generic && v.turn) ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time, no reversal' : 'No coloring'}">Clear</button>`) + `</div>`;
     pop.innerHTML = h;
-    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen]')) {
+    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen], .tc-turn-strip[data-gen]')) {
       const saved = stripScroll.get(s.dataset.gen);
       if (saved) s.scrollLeft = saved;
+    }
+    // (the turning that is on is in sight in its row: when the row is first written, and when another is chosen.
+    //  The row alone is moved, never the card; where he scrolled the row himself it stays.)
+    {
+      const strip = pop.querySelector('.tc-turn-strip'), tkey = v.sig + '|' + (v.set || 0) + '|' + v.pat;
+      if (strip && (tkey !== turnShown || !stripScroll.has('rev'))) {
+        const on = strip.querySelector('[aria-checked="true"]');
+        if (on) {
+          const x0 = on.offsetLeft - strip.offsetLeft, x1 = x0 + on.offsetWidth;
+          if (x0 < strip.scrollLeft) strip.scrollLeft = Math.max(0, x0 - 6);
+          else if (x1 > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = x1 - strip.clientWidth + 6;
+        }
+      }
+      turnShown = strip ? tkey : '';
     }
     if (mendedGens.length) {
       const moved = mendedGens.slice();
@@ -558,7 +637,7 @@ export function createTcDialog(deps) {
   function setCount(which, val) {
     const v = view, a = v.a;
     const time = which === 'm' && retimeOffsets(pad(a.time, v.k), a.m, val);
-    if (which === 'm' && (!time || !offsetsFit(v.rows, time, val))) {
+    if (which === 'm' && (!time || !offsetsFit(v.trows, time, val))) {
       sayFor(`No solution with these delays in ${val} parts. Clear Time first to start over`);
       return;
     }
@@ -570,7 +649,7 @@ export function createTcDialog(deps) {
   function setOffset(which, gen, val) {
     const v = view, a = v.a, mod = which === 'col' ? v.n : v.m, was = which === 'col' ? a.n : a.m;
     const cur = was === mod ? pad(which === 'col' ? a.col : a.time, v.k) : new Array(v.k).fill(0);
-    const next = offsetsWith(v.rows, cur, mod, gen, val);
+    const next = offsetsWith(which === 'col' ? v.rows : v.trows, cur, mod, gen, val);
     if (!next) { sayFor('No solution found for this offset'); return; }
     // Filling in linked rows on an empty card is visible in the chips.
     // Call out edits that replace an existing delay elsewhere.
@@ -586,7 +665,7 @@ export function createTcDialog(deps) {
     const v = view;
     draft = null; mendedGens = []; keptPerms = null;
     if (!v || v.off) { tcClear(); if (deps.onChange) deps.onChange(); return; }
-    if (which === 'time') put({ time: new Array(v.k).fill(0) });
+    if (which === 'time') put({ time: new Array(v.k).fill(0), rev: [] });
     // (the box of "Any permutation" is put down with the colouring: his note of Wed 16 Dec 2026, 14:23. It stays where
     //  the surface takes no offset at all, 532: permutations are then all there is, and the box cannot be unticked)
     else if (v.a.generic && v.turn) put({ n: countOpen(v.rows, v.k, v.n) ? v.n : v.turn, col: new Array(v.k).fill(0), generic: false, perms: [] });
@@ -597,12 +676,44 @@ export function createTcDialog(deps) {
     const v = view, a = v.a;
     if (s === v.set || !v.sets[s]) return;
     draft = null; mendedGens = []; hover = -1; pinned = -1;
-    const kNew = v.sets[s].length, zero = { set: s, col: new Array(kNew).fill(0), time: new Array(kNew).fill(0), perms: [] };
+    const kNew = v.sets[s].length, zero = { set: s, col: new Array(kNew).fill(0), time: new Array(kNew).fill(0), rev: [], perms: [] };
     if (tcIsPlain(a)) { put(zero); return; }
     const ck = tcCheck(v.base, v.set, tcImages(a, v.k), a.m);
     if (!ck.ok) { sayFor('No solution found. Fix the offsets before changing generators'); return; }
     const vals = s === 0 ? ck.std : v.sets[s].map((g) => valueOfWord(g.word, ck.std, a.m));
-    put({ set: s, time: vals.map((x) => x.t), col: vals.map((x) => x.p[0]), perms: a.generic ? vals.map((x) => x.p.slice()) : [] });
+    put({ set: s, time: vals.map((x) => x.t), rev: vals.map((x) => (x.r ? 1 : 0)), col: vals.map((x) => x.p[0]), perms: a.generic ? vals.map((x) => x.p.slice()) : [] });
+  }
+  /** Some generators by name, for the card's line: "a", "a and b", "a, b and c". */
+  const namesOfGens = (v, ids) => { const who = ids.map((i) => shown(v, i).label); return who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]; };
+  /**
+   * The turnings `rev` are put on (one 0 or 1 for each generator; a map of the group into a group of two). The
+   * offsets in time stay where they still fit the relations as the new turnings make them; where they do not, as
+   * few of them move as can be, and the card's line says how many. `by`: the generator whose switch was pressed
+   * (−1: the row of all the turnings); another generator that had to turn with it is named.
+   */
+  function putTurns(rev, by = -1) {
+    const v = view, a = v.a, k = v.k, m = v.m;
+    const cur = a.m === m ? pad(a.time, k).map((x) => ((x % m) + m) % m) : new Array(k).fill(0);
+    const any = rev.some(Boolean), rows = any ? tcRows(v.base, v.set, rev) : v.rows;
+    const time = offsetsNear(rows, cur, m) || new Array(k).fill(0);
+    const said = [], with1 = by >= 0 ? rev.flatMap((x, j) => (j !== by && x !== v.rev[j] ? [j] : [])) : [];
+    if (with1.length) said.push(`${namesOfGens(v, with1)} ${with1.length > 1 ? 'follow' : 'follows'}, to fit the group`);
+    const moved = time.filter((x, j) => x !== cur[j]).length;
+    if (moved) said.push(moved === 1 ? 'One delay changed to fit the symmetry' : `${moved} delays changed to fit the symmetry`);
+    if (said.length) sayFor(said.join('. '));
+    put({ m, time, rev: any ? rev.slice() : [] });
+  }
+  /** A generator's switch: its time runs the other way. Those the relations tie to it follow, as few as can be. */
+  function setTurn(gen) {
+    const v = view, next = offsetsWith(v.rows, v.rev, 2, gen, v.rev[gen] ? 0 : 1);
+    if (!next) { sayFor(`No time reversal for ${shown(v, gen).label} on this surface`); return; }
+    putTurns(next, gen);
+  }
+  /** One of the row of turnings is chosen: all the generators at once. */
+  function setTurns(pat) {
+    const v = view, rev = String(pat).split('').map((c) => (c === '1' ? 1 : 0));
+    if (rev.length !== v.k || !offsetsFit(v.rows, rev, 2)) { sayFor('This reversal does not fit the group'); return; }
+    putTurns(rev, -1);
   }
   function setGeneric(on) {
     const v = view, a = v.a;
@@ -697,7 +808,7 @@ export function createTcDialog(deps) {
     if (!t || t.disabled) {
       // (a press on the name toggles the pin, temporary for a finger or Pencil)
       const row = ev.target instanceof Element ? ev.target.closest('.tc-gen') : null;
-      if (row && !ev.target.closest('.tc-chips, .tc-perm-strip, input')) {
+      if (row && !ev.target.closest('.tc-chips, .tc-perm-strip, .tc-dir, input')) {
         const i = Number(row.dataset.gen);
         pinned = pinned === i ? -1 : i;
         clearTimeout(pinTimer);
@@ -724,6 +835,8 @@ export function createTcDialog(deps) {
       return;
     }
     if (actName === 'set') setSet(val);
+    else if (actName === 'dir') setTurn(gen);
+    else if (actName === 'turn') setTurns(t.dataset.val);
     else if (actName === 'n' || actName === 'm') setCount(actName, val);
     else if (actName === 'col' || actName === 'time') setOffset(actName, gen, val);
     else if (actName === 'perm') {
@@ -744,7 +857,8 @@ export function createTcDialog(deps) {
     const t = ev.target;
     if (!(t instanceof Element)) return;
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
-    // (a row of chips is one stop of the Tab key: the arrows go along it and choose)
+    // (a row of chips is one stop of the Tab key: the arrows go along it and choose. Not a generator's switch for
+    //  time's way, which stands alone in its row and is pressed.)
     if (t.classList.contains('tc-chip') || t.classList.contains('tc-tab')) {
       const d = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;
       if (!d) return;
@@ -756,7 +870,7 @@ export function createTcDialog(deps) {
       const again = t.classList.contains('tc-tab') ? pop.querySelector('#' + to.id) : pop.querySelector(`[data-act="${to.dataset.act}"]${to.dataset.gen !== undefined ? `[data-gen="${to.dataset.gen}"]` : ''}[data-val="${to.dataset.val}"]`);
       if (again) {
         again.focus({ preventScroll: true });
-        if (again.classList.contains('tc-pchip') && typeof again.scrollIntoView === 'function') { try { again.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch { /* ignore */ } }
+        if ((again.classList.contains('tc-pchip') || again.classList.contains('tc-turnchip')) && typeof again.scrollIntoView === 'function') { try { again.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch { /* ignore */ } }
       }
       return;
     }
@@ -847,7 +961,7 @@ export function createTcDialog(deps) {
   pop.addEventListener('click', (ev) => {
     if (!open || !finger(lastInput)) return;
     const i = rowOf(ev.target);
-    if (i < 0 || !ev.target.closest('.tc-chips, .tc-perm-strip, input')) return;
+    if (i < 0 || !ev.target.closest('.tc-chips, .tc-perm-strip, .tc-dir, input')) return;
     preview(i, 'tap');
     clearTimeout(lineTimer);
     lineTimer = setTimeout(() => { if (hoverBy === 'tap') preview(-1, ''); }, LINE_MS);
@@ -922,7 +1036,9 @@ export function createTcDialog(deps) {
       const a = view.a;
       return {
         open: true, tab, sig: view.sig, set: view.set || 0, sets: view.sets.map(setLabel), off: view.off || '', n: view.n, m: view.m, generic: !!a.generic,
-        gens: view.gens.map((g, i) => ({ name: nameOf(g, view.set), label: shown(view, i).label, what: genLabel(g.what), col: a.n === view.n ? (a.col[i] || 0) % a.n : 0, time: a.m === view.m ? (a.time[i] || 0) % a.m : 0, perm: a.generic ? permCycles(permOf(i)) : null })),
+        // (time's way: the turnings that are on, as one 0 or 1 a generator, and every one the card lists)
+        rev: view.pat, turnings: view.turnings.slice(),
+        gens: view.gens.map((g, i) => ({ name: nameOf(g, view.set), label: shown(view, i).label, what: genLabel(g.what), col: a.n === view.n ? (a.col[i] || 0) % a.n : 0, time: a.m === view.m ? (a.time[i] || 0) % a.m : 0, back: !!view.rev[i], canTurn: !!view.canTurn[i], perm: a.generic ? permCycles(permOf(i)) : null })),
         draft: draft ? draft.bad : '', note: (pop.querySelector('#tc-note') || {}).textContent || '', hover, pinned, armed: null,
       };
     },

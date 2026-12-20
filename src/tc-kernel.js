@@ -7,14 +7,21 @@
 // colour and at the time its copy's value says. The engine itself is as it was: it is given a larger piece of
 // surface, with more jets on it.
 //
+// A generator may also turn time round (tc-store.js, `rev`): its part in time is then t ↦ −t + τ(g) T, and the law is
+//     ink(g x, ±t + τ(g) T) = σ(g) · ink(x, t),
+// a space-time crystal's (Xu and Wu, arXiv:1703.03388). A value of φ then has a direction too ({ p, t, r }), the values
+// multiply as motions of the period's circle (tc-group.js), and nothing else here changes: K is still what costs
+// nothing, and a copy whose value turns time round runs its jets' round backwards (jets.js, clocks.js). What the fluid
+// itself can be held to is the half of the group that keeps time's direction (heldSet).
+//
 // This module finds the generators (from the walls of the surface's own piece), checks an assignment, and gives
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
 // Pure: no DOM, no WebGL.
 
 import { det, mulInto, turnOf } from './hyp.js';
 import {
-  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, cayleyBall, wordOf, mapBall, relationLattice, latticeAdd, dirichletFaces,
-  standardGens, smallerSets, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, wordText, reduceWord, gcd,
+  I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, cayleyBall, wordOf, mapBall, relationLattice, latticeAdd, dirichletFaces, dirichletCell,
+  standardGens, smallerSets, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd,
 } from './tc-group.js';
 import { tcGet, tcImages, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 
@@ -149,6 +156,108 @@ function wallWords(grp) {
 /** The same for a piece, by its walls' order (for the checks: the product of each word is the wall). */
 export const tcWallWords = (base) => { const grp = tcGroup(base); return grp && wallWords(grp); };
 
+/** Whether a motion is the one that moves nothing, to within `tol` in each of its entries (a plane's slide by `scale`). */
+const isNothing = (kind, D, tol, scale = 1) => {
+  for (let i = 0; i < 9; i++) {
+    if (!(Math.abs(D[i] - I3[i]) <= tol * (kind === 'E' && (i === 2 || i === 5) ? Math.max(1, scale) : 1))) return false;
+  }
+  return true;
+};
+
+/**
+ * The relations of the surface's group, read off its piece round p0 (Poincaré's theorem of the polygon): the symmetry
+ * across a wall and the one across the wall it is paired with undo one another; and round each corner of the piece
+ * the copies that meet there are walked through, wall by wall, until the walk is home. With the walls said in the
+ * standard generators' letters, and each standard generator being the wall it is, these are all the relations there
+ * are: every other is made of them. Each is a word in the standard generators, and true as it stands: the product of
+ * its motions was multiplied out, and is nothing.
+ *
+ * Why not the relations a ball of the group shows alone (tcRows, tcChecker): a ball of a few thousand elements does
+ * not reach round a long relation. On 33∗23 a relation of eighteen letters holds the two mirrors' offsets together,
+ * and neither ball closed it: a half of the period for one mirror alone went through, with no time turned round at
+ * all. On a torus with two cone points, o33, the relation that the handle's two slides and a turn make between them
+ * has fifteen letters, and the checker's ball did not close it: for offsets that only add up it says no more than
+ * the turn's own order, but where a slide turns time round it says more, and offsets that break it went through
+ * (24 of the 1260 assignments in 2, 3, 4 and 6 parts).
+ *
+ *   { words, whole }   whole: every wall is a side of the piece as the chart has it and has its word, so no corner
+ *                      was missed. (A sphere's piece can reach beyond the chart; its ball is the whole group.)
+ */
+export function tcRelations(base) {
+  const grp = tcGroup(base);
+  if (!grp) return { words: [], whole: false };
+  if (grp.rels) return grp.rels;
+  const kind = grp.kind, F = grp.faces, nF = F.length, std = grp.std, scale = grp.scale;
+  const words = [];
+  // (how near to nothing a product must come to be nothing: another symmetry carries p0 a wall away at the least,
+  //  and its entries are then that far from nothing's; the far walls of a large piece of the hyperbolic plane are
+  //  known to a few thousandths of that, their entries being hundreds)
+  let least = Infinity;
+  for (const M of F) least = Math.min(least, moveOf(kind, M, grp.p0));
+  const tol = kind === 'E' ? 1e-6 : 0.05 * Math.min(1, Math.sinh(Math.max(0, least)));
+  const nothing = (D) => isNothing(kind, D, tol, scale);
+  // (a wall's word is taken only where its letters' motions, multiplied out, are the wall: on a piece of seven
+  //  handles, whose far walls are told apart by a hair, the walk that finds the words took one wall for another)
+  const stdInv = std.map((g) => invIso(kind, g.M));
+  const wallW = wallWords(grp).map((w, i) => {
+    if (!w) return null;
+    let G = invIso(kind, F[i]);
+    for (const [g, e] of w) G = mul3(G, e > 0 ? std[g].M : stdInv[g]);
+    return nothing(G) ? w : null;
+  });
+  let whole = wallW.every(Boolean);
+  const pair = F.map((M) => F.findIndex((X) => nothing(mul3(M, X))));
+  if (pair.some((j) => j < 0)) whole = false;
+  const flips = F.map((M) => flipsIso(kind, M));
+  const cat = (list) => { const out = []; for (const w of list) { if (!w) return null; for (const x of w) out.push(x); } return out; };
+  const add = (w) => { if (w && w.length) words.push(w); };
+  // a wall and its partner
+  for (let i = 0; i < nF; i++) if (pair[i] >= i) add(cat([wallW[i], wallW[pair[i]]]));
+  // each standard generator is a wall
+  std.forEach((g, si) => {
+    const gi = invIso(kind, g.M), j = F.findIndex((X) => nothing(mul3(gi, X)));
+    if (j < 0) { whole = false; return; }
+    const w = wallW[j];
+    if (w && !(w.length === 1 && w[0][0] === si && w[0][1] === 1)) add(w.concat([[si, -1]]));
+  });
+  // the corners: the sides of the piece in order round it (a wall each; the chart's own far edges left out)
+  const cell = dirichletCell(kind, grp.p0, F), side = [];
+  if (cell) {
+    const P = cell.poly, own = cell.own, n = P.length;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (own[i] < 0 || Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]) < 1e-9) continue;
+      if (side.length && side[side.length - 1] === own[i]) continue;
+      side.push(own[i]);
+    }
+    if (side.length > 1 && side[0] === side[side.length - 1]) side.pop();
+  }
+  const at = new Array(nF).fill(-1);
+  side.forEach((b, e) => { at[b] = e; });
+  if (at.some((e) => e < 0) || new Set(side).size !== side.length) whole = false;
+  const nS = side.length;
+  for (let u0 = 0; u0 < nS && nS > 1; u0++) {
+    // (round the corner between the sides u0 − 1 and u0, across u0 first: in each copy the corner is one of the
+    //  piece's own, `u`, and the walk goes on across the other side there; `d`: which way round, in that copy)
+    let u = u0, d = 1, G = I3.slice();
+    const walk = [];
+    for (let step = 0; step < 720; step++) {
+      const e = (((d > 0 ? u : u - 1) % nS) + nS) % nS, b = side[e], bp = pair[b];
+      if (bp < 0 || at[bp] < 0) break;
+      walk.push(b);
+      G = mul3(G, F[b]);
+      const ep = at[bp];
+      if (flips[b]) { u = d > 0 ? ep : ep + 1; d = -d; } else u = d > 0 ? ep + 1 : ep;
+      u = ((u % nS) + nS) % nS;
+      if (u === u0 && d === 1 && nothing(G)) { add(cat(walk.map((x) => wallW[x]))); break; }
+      // (no corner there: the walk runs off, round a cusp or out along a funnel)
+      if (!(Math.abs(G[0]) < 1e7 && Math.abs(G[8]) < 1e7)) break;
+    }
+  }
+  grp.rels = { words, whole };
+  return grp.rels;
+}
+
 // (the surfaces on which a long search found no smaller set, and those on which one was found: a search that ran to
 // its bound is not made again on the same surface reshaped, unless that surface has given a smaller set before)
 const noSmall = new Set(), someSmall = new Set();
@@ -212,33 +321,84 @@ export function orderWords(kind, gens) {
 /** How many times each of k letters stands in a word (an inverse counts −1). */
 const sums = (word, k) => { const v = new Array(k).fill(0); for (const [g, s] of word) v[g] += s; return v; };
 
+/** Whether a vector is in the lattice of a basis kept in echelon form (latticeAdd). */
+function latticeHas(basis, vIn) {
+  const v = Array.from(vIn);
+  for (let c = 0; c < v.length; c++) {
+    if (!v[c]) continue;
+    const row = basis.find((r) => r.piv === c);
+    if (!row || v[c] % row.v[c]) return false;
+    const q = v[c] / row.v[c];
+    for (let i = c; i < v.length; i++) v[i] -= q * row.v[i];
+  }
+  return true;
+}
+
 /**
  * The lattice of relations between a set of generators, counted off (tc-group.js, relationLattice): offsets d fit
  * the group when r · d = 0 (mod n) for every row r. For the standard set: from a ball of the group and from what the
  * generators and their products are. For a smaller set: the standard set's rows, carried over by the words that
  * give each set in the other's letters. Rows of k numbers.
+ *
+ * `rev`: which generators of the set turn time round (tc-store.js; nothing, or none: the rows above). The rows are then
+ * those of the offsets in time under these turnings: a word's offset is made of its letters' with a sign for each,
+ * minus after a part of the word that turns time round (tc-group.js, twistSums), and so a mirror that turns time
+ * round may have any offset, where one that does not has a half of the period at most. The turnings themselves must
+ * fit the plain rows in Z/2 (tcTurnings lists those that do): for others the rows mean nothing.
  */
-export function tcRows(base, set = 0) {
+export function tcRows(base, set = 0, rev = null) {
   const grp = tcGroup(base);
   if (!grp) return [];
-  if (grp.rows.has(set)) return grp.rows.get(set);
-  const basis = [];
+  const turned = Array.isArray(rev) && rev.some(Boolean);
+  const key = turned ? set + '|' + rev.map((x) => (x ? 1 : 0)).join('') : set;
+  if (grp.rows.has(key)) return grp.rows.get(key);
+  const basis = [], sg = (list) => list.map((x) => (x ? -1 : 1));
   if (!set) {
-    const mats = grp.std.map((g) => g.M), k = mats.length;
+    const mats = grp.std.map((g) => g.M), k = mats.length, signs = turned ? sg(Array.from({ length: k }, (_, i) => rev[i])) : null;
     const ball = cayleyBall(grp.kind, grp.p0, mats, { maxDepth: grp.kind === 'S' ? 40 : 9, maxCount: 6000, reach: grp.reach, scale: grp.scale });
-    for (const v of relationLattice(ball)) basis.push({ piv: v.findIndex((x) => x), v });
-    for (const { w, n } of orderWords(grp.kind, mats)) latticeAdd(basis, sums(w, k).map((x) => x * n));
+    for (const v of relationLattice(ball, signs)) basis.push({ piv: v.findIndex((x) => x), v });
+    for (const { w, n } of orderWords(grp.kind, mats)) {
+      latticeAdd(basis, signs ? twistSums(Array.from({ length: n }, () => w).flat(), signs, k).c : sums(w, k).map((x) => x * n));
+    }
+    // (and the relations the piece itself shows, tcRelations: a ball does not reach round the long ones. One that the
+    //  rows have already is not put to them again: where nothing was missing they stay as they were)
+    for (const w of tcRelations(base).words) {
+      const v = signs ? twistSums(w, signs, k).c : sums(w, k);
+      if (!latticeHas(basis, v)) latticeAdd(basis, v);
+    }
   } else {
     const small = smallOf(base, grp)[set - 1];
     if (!small) return [];
     const k = grp.std.length, ks = small.mats.length;
-    const W = small.words.map((w) => sums(w, k)), B = small.back.map((w) => sums(w, ks));   // W: ks × k, B: k × ks
-    for (const r of tcRows(base, 0)) latticeAdd(basis, Array.from({ length: ks }, (_, i) => r.reduce((a, x, j) => a + x * B[j][i], 0)));
+    // (each standard generator is a word in the set's, and turns time round as that word does)
+    const sSmall = turned ? sg(Array.from({ length: ks }, (_, i) => rev[i])) : null;
+    const back = small.back.map((w) => (sSmall ? twistSums(w, sSmall, ks) : { c: sums(w, ks), sign: 1 }));
+    const sStd = sSmall ? back.map((b) => b.sign) : null;
+    const W = small.words.map((w) => (sStd ? twistSums(w, sStd, k).c : sums(w, k))), B = back.map((b) => b.c);   // W: ks × k, B: k × ks
+    for (const r of tcRows(base, 0, sStd && sStd.map((x) => (x < 0 ? 1 : 0)))) latticeAdd(basis, Array.from({ length: ks }, (_, i) => r.reduce((a, x, j) => a + x * B[j][i], 0)));
     for (let i = 0; i < ks; i++) latticeAdd(basis, Array.from({ length: ks }, (_, l) => W[i].reduce((a, x, j) => a + x * B[j][l], 0) - (i === l ? 1 : 0)));
   }
   const rows = basis.map((r) => r.v);
-  grp.rows.set(set, rows);
+  grp.rows.set(key, rows);
+  if (grp.rows.size > 80) grp.rows.delete([...grp.rows.keys()].find((x) => typeof x === 'string'));
   return rows;
+}
+
+/**
+ * Every way the generators of a set can turn time round: { list, all, total } (tc-group.js, turningsOf), each of the
+ * list a 0 or 1 for each generator, the one that turns nothing first. They are the maps of the group into Z/2: a
+ * turn by an odd part of a round can never turn time round, and what is a product of two that do, does not.
+ */
+export function tcTurnings(base, set = 0, most = 64) {
+  const gens = tcGens(base, set);
+  if (!gens) return { list: [], all: true, total: 0 };
+  return turningsOf(tcRows(base, set), gens.length, most);
+}
+
+/** Whether these turnings are some map of the group into Z/2 (the generators of the set `set`). */
+export function tcTurnsFit(base, set, rev) {
+  const gens = tcGens(base, set);
+  return !!gens && offsetsFit(tcRows(base, set), Array.from({ length: gens.length }, (_, i) => (rev && rev[i] ? 1 : 0)), 2);
 }
 
 /** The value of a word, each letter's value given. */
@@ -280,6 +440,11 @@ export function tcChecker(base, set) {
     const said = (w) => (set ? 'in the standard generators, ' : '') + wordText(w);
     for (const { w, n: ord } of orders) {
       if (!valIsId(pow(valueOfWord(w, std, m), ord))) return { ok: false, bad: said(Array.from({ length: ord }, () => w).flat()) + ' would not come back to where it began', std: null };
+    }
+    // (the relations the piece itself shows, tcRelations: the ball below does not reach round the long ones. On 33∗23
+    //  a half of the period for one mirror alone went through it, against a relation of eighteen letters)
+    for (const w of tcRelations(base).words) {
+      if (!valIsId(valueOfWord(w, std, m))) return { ok: false, bad: said(reduceWord(w)) + ' would not come back to where it began', std: null };
     }
     let ball = grp._checkBall;
     if (!ball) {
@@ -364,7 +529,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
   const deepest = lists.reduce((a, l) => a + l.levels.length - 1, 0);
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
   let tried = 0, checked = 0, cut = false;
-  const vals = images.map((v) => ({ p: v.p.slice(), t: v.t }));
+  const vals = images.map((v) => ({ ...v, p: v.p.slice() }));
   // (every way of spending `left` transpositions on the generators from `at` on, the earlier ones spending the
   //  least; each set that fits the group is kept, with how many values its map has)
   let fits = [];
@@ -516,7 +681,9 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
 /** The surface a domain belongs to, as the assignment names it (fluid-domain.js gives the text). */
 export const tcApplies = (sig) => { const a = tcGet(); return tcLive() && !!a.sig && a.sig === sig && !tcIsPlain(a); };
 
-const checked = new Map();
+// (what the check said of an assignment: kept with the piece it was made on, and, where it passed, by its words
+//  for an assignment followed from one piece to the next: planOf)
+const checked = new WeakMap(), checkedSaid = new Map();
 
 // ---------------------------------------------------------------------------------------------------------------
 // An assignment followed from one piece of surface to the next.
@@ -613,12 +780,12 @@ function expressIn(base, a, stdVals) {
     const sets = tcGenSets(base);
     if (sets[set]) images = sets[set].map((g) => valueOfWord(g.word, stdVals, a.m)); else set = 0;
   }
-  const k = images.length, len = Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0), cur = tcImages(a, Math.max(k, len));
+  const k = images.length, len = Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0, (a.rev || []).length), cur = tcImages(a, Math.max(k, len));
   if (set === a.set && cur.length === k && cur.every((v, i) => valKey(v) === valKey(images[i]))) return a;
   const held = tcGet(), idle = a.n < held.n, same = Array.from({ length: held.n }, (_, c) => c);
   const generic = idle ? held.generic : a.generic || !images.every((v) => v.p.every((x, c) => x === (c + v.p[0]) % v.p.length));
   return tcEffective(tcRewrite({
-    set, generic, time: images.map((v) => v.t),
+    set, generic, time: images.map((v) => v.t), rev: images.some((v) => v.r) ? images.map((v) => (v.r ? 1 : 0)) : [],
     col: generic ? new Array(k).fill(0) : images.map((v) => v.p[0]), perms: generic ? images.map((v) => (idle ? same.slice() : v.p.slice())) : [],
   }));
 }
@@ -662,15 +829,34 @@ function planOf(base, sig, link, clocks) {
   }
   const gens = tcGens(base, a.set);
   if (!gens) return fail('This surface has no generators to give offsets to yet.');
-  const k = gens.length, len = Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0);
+  const k = gens.length, len = Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0, (a.rev || []).length);
   if (len > k) return fail('The offsets were given for other generators.');
   const images = tcImages(a, k), m = a.m, n = a.n, text = tcText(a);
-  // (what was found of these very values on these generators before: the text leaves out a half that changes nothing,
-  // so the counts are said beside it)
+  // What was found of these very values on these generators before (the text leaves out a half that changes nothing,
+  // so the counts are said beside it). Kept with the piece and not with the surface's name: an assignment is said by
+  // the generators' places, and a slider can change which generator stands at which place while the name and the
+  // generators' kinds stay. On ∗3232 the four mirrors change places past a length of about 3. An assignment the page
+  // could not follow there (one jump of the slider) was passed on the other shape's word, and the Clocks drew what is
+  // no symmetry of the group with nothing said; and one followed there into words that had been refused on the first
+  // shape was refused on that shape's word.
+  // An assignment followed from the last piece (`carry`) is that piece's map said in these generators, and a map it
+  // stays: where its words have passed the check before, on whatever piece, the check is not made again. (A slider
+  // makes a new piece at every step, and the first check on a piece of a surface with handles is some 4 ms of the
+  // step's 20 to 50.) A smaller set of generators is checked on every piece: what the standard ones are worth goes
+  // by words that are the piece's own.
   const ck = [sig, a.set, n, m, a.generic ? 'p' : 'c', text, gens.map((g) => g.what.type + (g.what.order || '')).join(',')].join('|');
-  let ok = checked.get(ck);
-  if (!ok) { ok = tcCheck(base, a.set, images, m); checked.set(ck, ok); if (checked.size > 200) checked.delete(checked.keys().next().value); }
-  if (!ok.ok) return fail('These offsets do not fit the group: ' + ok.bad + '.');
+  let kept = checked.get(grp);
+  if (!kept) checked.set(grp, kept = new Map());
+  let ok = kept.get(ck);
+  if (!ok && carry && !a.set) { const said = checkedSaid.get(ck); if (said && said.ok) ok = said; }
+  if (!ok) {
+    ok = tcCheck(base, a.set, images, m);
+    kept.set(ck, ok);
+    if (kept.size > 50) kept.delete(kept.keys().next().value);
+    if (ok.ok && !a.set) { checkedSaid.set(ck, ok); if (checkedSaid.size > 200) checkedSaid.delete(checkedSaid.keys().next().value); }
+  }
+  // (where the turnings of time themselves are no map of the group, that is what is wrong, whatever the offsets)
+  if (!ok.ok) return fail((images.some((v) => v.r) && !tcTurnsFit(base, a.set, images.map((v) => (v.r ? 1 : 0))) ? 'This time reversal does not fit the group: ' : 'These offsets do not fit the group: ') + ok.bad + '.');
   const limit = clocks ? CLOCK_MAX_INDEX : tcFluidLimit(base);
   // Count only up to the existing Clocks bound even on an untrusted link.
   // This lets the card distinguish the requested count from the renderer limit.
@@ -689,6 +875,7 @@ function planOf(base, sig, link, clocks) {
   const tc = {
     kind, sig, text, uid, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
     vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
+    turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })),
     pantsKey: link && link.pantsKey ? link.pantsKey : '', prev: null, track: null, laid: null,
   };
@@ -734,7 +921,7 @@ function planOf(base, sig, link, clocks) {
   if (kind === 'H') {
     tc.deep = deepPoint(tc.walls);
     // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
-    tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid);
+    tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
     return { kind, index: N, tc };
   }
   // (the value of a symmetry: the copy of the surface's piece that it carries p0 into)
@@ -744,7 +931,7 @@ function planOf(base, sig, link, clocks) {
     const group = grp.els.filter((M) => valOf(M) === 0);
     if (group.length * N !== grp.els.length) return fail('The symmetries that cost nothing are not one in ' + N + ' of all.');
     // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
-    tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid);
+    tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
     return { kind, index: N, tc, domain: { ...base, group, tc } };
   }
 
@@ -848,15 +1035,55 @@ function planOf(base, sig, link, clocks) {
   // (`area`: the area of the surface that the symmetries that cost nothing make, N of the surface's own; `tcCells`:
   // how many of the old torus the new one holds)
   // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
-  tc.hold = tcHoldOf(gens, images, tc.period / m, inv, E1, E2, uid);
+  tc.hold = tcHoldOf(gens, images, tc.period / m, inv, E1, E2, uid, m);
   // A map that does not preserve the simulation lattice cannot be enforced.
   // Keep the source schedule, but never present a partial hold as the full law.
-  if (!clocks && !frieze && (tc.hold?.list.length || 0) !== images.filter(v => v.t || v.p.some((x, c) => x !== c)).length) {
+  // (what is asked of the hold: heldSet's symmetries that cost time or move a colour; the generators themselves,
+  // where none turns time round)
+  if (!clocks && !frieze && (tc.hold?.list.length || 0) !== heldSet('E', gens, images, m).filter(heldCosts).length) {
     tc.hold = null;
     tc.holdProblem = 'No loop found. A generator does not preserve this grid.';
   }
   const domain = { ...base, e1: E1, e2: E2, inv, area: (base.area || Math.abs(baseDet)) * N, syms, uv0, tc, tcCells: cells };
   return { kind, index: N, tc, domain };
+}
+
+/**
+ * The symmetries a flow can be held to, each with its value: [{ M, v }…]. Where no generator turns time round they
+ * are the generators themselves, as they always were. Where one does, the law it stands for is not one a flow can
+ * be held to: a fluid loses its motion to friction whichever way the film is run, so the film of it run backwards
+ * is no flow of the same fluid, and a hand that drew it there would work against the jets all the time. What is
+ * held then is the half of the group that keeps time's direction, which is a law of the ordinary kind. With r the
+ * first generator that turns time round, that half is made by the generators g that keep time's direction and
+ * r g r⁻¹ for each, by r g and g r⁻¹ for each g that turns it, and by r r. Of those, each whose value is no product of
+ * the values before it (another symmetry of the same value says nothing new: the two differ by one that costs
+ * nothing, and the fluid's piece has those already). `m`: the parts of the period.
+ */
+const heldCosts = (g) => !!g.v && !g.v.r && (g.v.t !== 0 || g.v.p.some((x, c) => x !== c));
+export function heldSet(kind, gens, images, m) {
+  const els = gens.map((g, i) => ({ M: g.M, v: images[i] }));
+  const first = els.find((e) => e.v && e.v.r);
+  if (!first || !(m > 0)) return els;
+  const Ri = { M: invIso(kind, first.M), v: valInv(first.v, m) };
+  const times = (a, b) => ({ M: mul3(a.M, b.M), v: valMul(a.v, b.v, m) });
+  const cands = [];
+  for (const e of els) if (e.v && !e.v.r) cands.push(e);
+  for (const e of els) if (e.v && e.v.r) { cands.push(times(first, e)); if (e !== first) cands.push(times(e, Ri)); }
+  for (const e of els) if (e.v && !e.v.r) cands.push(times(times(first, e), Ri));
+  const id = { p: permId(first.v.p.length), t: 0 }, out = [];
+  let seen = new Set([valKey(id)]);
+  for (const c of cands) {
+    if (seen.has(valKey(c.v))) continue;
+    out.push(c);
+    // (every product of the values kept so far)
+    const list = [id];
+    seen = new Set([valKey(id)]);
+    for (let h = 0; h < list.length; h++) for (const e of out) {
+      const v = valMul(list[h], e.v, m), key = valKey(v);
+      if (!seen.has(key)) { seen.add(key); list.push(v); }
+    }
+  }
+  return out;
 }
 
 /**
@@ -868,11 +1095,11 @@ function planOf(base, sig, link, clocks) {
  *   { part (seconds), key, list: [{ M, t, A, parts, p }…] }   (all active generators, or null)
  * `gens`: the generators as motions of the plane; `images`: their values; `inv`, `E1`, `E2`: the torus's cell.
  */
-export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0) {
+export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0) {
   const list = [];
-  gens.forEach((g, i) => {
-    const v = images[i];
-    if (!v || (!v.t && v.p.every((x, c) => x === c))) return;          // (costs nothing: the fluid's piece has it already)
+  heldSet('E', gens, images, m).forEach((g) => {
+    const v = g.v;
+    if (!heldCosts(g)) return;                                           // (costs nothing: the fluid's piece has it already)
     const Gi = invIso('E', g.M), A = [Gi[0], Gi[1], Gi[3], Gi[4]];
     const AE = [A[0] * E1[0] + A[1] * E1[1], A[0] * E2[0] + A[1] * E2[1], A[2] * E1[0] + A[3] * E1[1], A[2] * E2[0] + A[3] * E2[1]];
     const M = [inv[0] * AE[0] + inv[1] * AE[2], inv[0] * AE[1] + inv[1] * AE[3], inv[2] * AE[0] + inv[3] * AE[2], inv[2] * AE[1] + inv[3] * AE[3]];
@@ -894,11 +1121,11 @@ export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0) {
  * costs nothing brings that back into the fluid's piece; on the sphere, whose fluid holds the whole sphere, g⁻¹ is
  * used as it is.
  */
-export function tcHoldCurved(kind, gens, images, part, uid = 0) {
+export function tcHoldCurved(kind, gens, images, part, uid = 0, m = 0) {
   const list = [];
-  gens.forEach((g, i) => {
-    const v = images[i];
-    if (!v || (!v.t && v.p.every((x, c) => x === c))) return;          // (costs nothing: the fluid's piece has it already)
+  heldSet(kind, gens, images, m).forEach((g) => {
+    const v = g.v;
+    if (!heldCosts(g)) return;                                           // (costs nothing: the fluid's piece has it already)
     list.push({ G: invIso(kind, g.M), parts: v.t, p: v.p.slice() });
   });
   if (!list.length) return null;

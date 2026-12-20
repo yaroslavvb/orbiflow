@@ -710,11 +710,12 @@ export function createDrawView(deps) {
     if (live && live.parts && live.style) strokeOf(live.style, live.parts);
 
     // -- the moving things
-    // (the time each value's copies show)
-    const times = new Float64Array(N), prev = new Float64Array(N);
+    // (the time each value's copies show, the time they showed a frame ago, and which way their time runs)
+    const times = new Float64Array(N), prev = new Float64Array(N), runs = new Int8Array(N);
     for (let v = 0; v < N; v++) {
-      const tau = tc && tc.m > 1 ? tc.vals[v].t / tc.m : 0;
-      times[v] = copyTime(t, tau, T, pr.loop); prev[v] = times[v] - dt;
+      const tau = tc && tc.m > 1 ? tc.vals[v].t / tc.m : 0, back = !!(tc && tc.m > 1 && tc.vals[v].r);
+      runs[v] = back ? -1 : 1;
+      times[v] = copyTime(t, tau, T, pr.loop, back); prev[v] = times[v] - runs[v] * dt;
     }
     const moving = items.filter((it) => it.type !== 'stroke' || it.beads > 0);
     if (live && live.items) for (const it of live.items) moving.push(it);
@@ -731,7 +732,7 @@ export function createDrawView(deps) {
         for (let v = 0; v < N; v++) {
           const out = [];
           for (const b of beadsAt(it, way, times[v], T)) {
-            const at = alongStroke(kind, way, b.s), was = alongStroke(kind, way, Math.max(0, b.s - Math.abs(it.speed) * way.len * (dt / T)));
+            const at = alongStroke(kind, way, b.s), was = alongStroke(kind, way, Math.min(way.len, Math.max(0, b.s - runs[v] * Math.abs(it.speed) * way.len * (dt / T))));
             out.push({ x: at.x, xp: dt > 0 && was.part === at.part ? was.x : null, hv: at.part.hv, k: b.k });
           }
           by.push(out);
@@ -806,7 +807,8 @@ export function createDrawView(deps) {
         for (let v = 0; v < N; v++) {
           for (const b of ballsAt(it, way, times[v], tmp)) {
             const at = alongFlight(kind, legs, b.s), leg = legs[at.leg];
-            const sWas = Math.max(leg.s0, b.s - way.v * dt), was = sWas < b.s ? step(kind, leg.x, leg.d, sWas - leg.s0) : null;
+            // (where it was a frame ago, on this leg: behind it, or ahead of it where the value's time runs backwards)
+            const sWas = runs[v] > 0 ? Math.max(leg.s0, b.s - way.v * dt) : Math.min(leg.s1, b.s + way.v * dt), was = sWas !== b.s ? step(kind, leg.x, leg.d, sWas - leg.s0) : null;
             const vi = N > 1 ? mulT[mulT[v * N + it.hv] * N + leg.hv] : 0;
             // (a ball of a way that does not close comes out of the barrel and fades at its end; of one that closes, neither)
             const edge = closed ? 1 : Math.min(1, 12 * b.k + 0.25, 6 * (1 - b.k));

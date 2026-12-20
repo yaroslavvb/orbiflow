@@ -20,6 +20,10 @@
 // The law drawn is the one the Jets are laid by ("Time + Color", tc-kernel.js): with φ = (σ, τ) the assignment's map,
 // the scroll of the copy g · (piece) has the colour σ(g)(first colour) and does at the time t what the home copy's
 // did at t − τ(g) T / m. Nothing here is a fluid: the picture has the law exactly, at every moment.
+//
+// Where g turns time round (a space-time crystal's symmetry, tc-store.js `rev`), the copy does at the time t what the
+// home copy does at −(t − τ(g) T / m): its round runs backwards, the colour coming out of the eye towards the foot
+// and then drawing back into the foot. This too the picture has exactly: a film of the home copy, run backwards.
 
 import { apply3, mul3, invIso } from './tc-group.js';
 import { TC_PERIOD } from './tc-store.js';
@@ -395,6 +399,20 @@ export function fillSweep(ph, dPhi, soft = 0, nSlices = 12) {
     prevShare = sh;
   }
   return { solids, slices, part };
+}
+
+/**
+ * The same profile for a copy whose round runs backwards, at its part `ph` of the period: in the moments before now
+ * it was at later parts, ph + u dPhi. The band at the part 1 − q is the band at q end for end (fillSpan), so this is
+ * the profile of a copy that runs on from the part 1 − ph, end for end.
+ */
+export function fillSweepBack(ph, dPhi, soft = 0, nSlices = 12) {
+  const f = fillSweep(1 - ph, dPhi, soft, nSlices);
+  return {
+    solids: f.solids.map(([a, b]) => [1 - b, 1 - a]).reverse(),
+    slices: f.slices.map(({ s0, s1, a, dir }) => ({ s0: 1 - s1, s1: 1 - s0, a, dir: -dir })),
+    part: f.part,
+  };
 }
 
 /** Convert a normalized `fillSweep` result into ladder rung coordinates for scroll model `M`. */
@@ -803,8 +821,16 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   };
 }
 
-/** The part of the period the copy of the value `vi` is at, at the time t (seconds): the home copy's, τ(vi) parts earlier. */
-export const clockPhase = (set, vi, t) => frac(t / set.period - (set.m > 0 ? set.vals[vi].t / set.m : 0));
+/**
+ * The part of the period the copy of the value `vi` is at, at the time t (seconds): the home copy's, τ(vi) parts
+ * earlier; and of a copy that turns time round, that part counted backwards (tc-group.js, valTime).
+ */
+export const clockPhase = (set, vi, t) => {
+  const v = set.vals[vi], x = t / set.period - (set.m > 0 ? v.t / set.m : 0);
+  return frac(v.r ? -x : x);
+};
+/** Whether the copy of the value `vi` runs its round backwards. */
+export const clockBack = (set, vi) => !!set.vals[vi].r;
 /** The number of the colour of the copy of the value `vi` (the home copy's is 0). */
 export const clockColour = (set, vi) => (set.n > 1 ? set.vals[vi].p[0] : 0);
 

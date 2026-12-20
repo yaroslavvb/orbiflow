@@ -26,9 +26,13 @@ const CHIPS = ['3333', '23333', '2345', '22222', '33333', '222222', '333333', '2
 const ALL = [...new Set([...CHIPS, ...FAMOUS.entries.map((e) => e.ascii)])];
 // A share of a period on a generator, or a colour: the piece is the larger one of the group that keeps both. (Each is
 // one that the surface takes; a surface with a cusp or a funnel takes none.)
+// (33∗23 had t6.3.0.0.0 here, a half of the period on one mirror alone, until Sat 19 Dec 2026. That is no assignment
+//  of its group: the two mirrors meet at the corner of order 3, so one is the other carried round, and the relation
+//  (c d a d⁻¹ c⁻¹ b)³ comes back half a period late. The checker's ball did not reach round its eighteen letters;
+//  tcRelations does, test/tc-spacetime.test.js. Both mirrors at a half is an assignment.)
 const OFFSETS = {
   3333: ['t3.1.0.0'], 33333: ['t6.2.2.0.0'], 22222: ['t6.3.0.0.0'], 23333: ['t3.1.1.1'], 222222: ['t6.3.0.0.0.0'], 2345: ['t4.0.2'], o33: ['t6.4.2.0'],
-  '333*': ['t6.0.2.2.0'], '33*23': ['t6.3.0.0.0'], '*237': ['t6.3.3.3'], 238: ['t6.3.0'], '*238': ['t6.3.0.0'], 337: ['t6.0.2'], o2: ['t6.2.0'], '***': ['t6.3.0.0.0.0'],
+  '333*': ['t6.0.2.2.0'], '33*23': ['t6.3.3.0.0'], '*237': ['t6.3.3.3'], 238: ['t6.3.0'], '*238': ['t6.3.0.0'], 337: ['t6.0.2'], o2: ['t6.2.0'], '***': ['t6.3.0.0.0.0'],
   632: ['t6.1.2', 't2.1.0', 'c2.1.0_t2.1.0'], '*632': ['c2.0.1.0_t2.1.0.1'], 442: ['t4.1.1'], 333: ['t3.1.1'], 2222: ['t2.1.0.1', 'c2.1.0.0'], o: ['t6.1.0'], ii: ['t6.1'],
   '22*': ['t6.3.0.0'], '6.': ['t6.1'],
 };

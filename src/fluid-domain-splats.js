@@ -1185,9 +1185,13 @@ export function strokeSplats(model, domain, fromPt, toPt, colorRgb, opts = {}) {
  * another kind too, a part of the period later (fluid-loop.js). `s`: a splat of strokeSplats, which remembers where
  * it was laid (`src`). Null where it cannot be laid (no record; off a frieze's strip; a piece coloured by
  * color-sym.js, whose strokes are carried by that module's own rule).
+ * `back`: the symmetry turns time round. A stroke pushes the way the pencil goes, and in the copy the pencil goes
+ * the other way along the carried line (the copies of the stroke's splats fall due in the stroke's order turned
+ * round: strokeEchoes): so the push is the carried one, turned round.
  */
-export function strokeEcho(domain, s, M) {
+export function strokeEcho(domain, s, M, back = false) {
   if (!domain || !s || !s.src || !M || domain.colorSym) return null;
+  if (back) s = { ...s, src: { ...s.src, v: s.src.v.map((x) => -x) } };
   if (s.kind === 'E' && domain.kind === 'E') {
     const [px, py] = s.src.p, [vx, vy] = s.src.v;
     const bx = M[0] * px + M[1] * py + M[2], by = M[3] * px + M[4] * py + M[5], wx = M[0] * vx + M[1] * vy, wy = M[3] * vx + M[4] * vy;
@@ -1220,11 +1224,17 @@ export function strokeEcho(domain, s, M) {
  * the colour c in the stroke's copy is of the colour perm[c] there; null where the assignment has no colours),
  * s (the splat to lay then, in the stroke's own ink: the caller turns the ink) }], soonest first.
  * None where no assignment is on.
+ *
+ * `now`: the time the splats were laid at, in seconds, by the clock of the picture the copies stand in: the Jets'
+ * under the Jets, the scrolls' own over the Clocks (fluid-loop.js, echoNow). A symmetry that turns time round
+ * carries what is laid at the time t into the time −t + its offset, so its wait is not one number: it is that time
+ * less now, counted round the period, and what was laid later comes sooner. The copy of a whole stroke is then the
+ * stroke drawn backwards.
  */
-export function strokeEchoes(domain, splats) {
+export function strokeEchoes(domain, splats, now = 0) {
   const tc = domain && domain.tc, out = [];
   if (!tc || !(tc.N > 1) || !splats) return out;
-  const N = tc.N;
+  const N = tc.N, T = tc.period, round = (x) => (T > 0 ? ((x % T) + T) % T : 0);
   for (const s of splats) {
     if (!s || !s.src) continue;
     // (the copies are told in the frame of the surface's own piece: fluid-domain.js, openDomainH)
@@ -1235,8 +1245,9 @@ export function strokeEchoes(domain, splats) {
       if (mv.vi === here) continue;
       // (the symmetry that carries the stroke's copy onto this one: the value of this copy after the inverse of that one's)
       const rel = tc.vals[tc.mul[mv.vi * N + tc.inv[here]]];
-      const echo = strokeEcho(domain, s, mid ? mul(mul(mid, mv.M), domain.midInv) : mv.M);
-      if (echo) out.push({ wait: tc.m > 1 ? (rel.t / tc.m) * tc.period : 0, kind: mv.vi, perm: tc.n > 1 ? rel.p.slice() : null, s: echo });
+      const echo = strokeEcho(domain, s, mid ? mul(mul(mid, mv.M), domain.midInv) : mv.M, !!rel.r);
+      const lag = tc.m > 1 ? (rel.t / tc.m) * T : 0;
+      if (echo) out.push({ wait: rel.r ? round(lag - 2 * (Number.isFinite(now) ? now : 0)) : lag, kind: mv.vi, perm: tc.n > 1 ? rel.p.slice() : null, s: echo });
     }
   }
   return out.sort((a, b) => a.wait - b.wait);

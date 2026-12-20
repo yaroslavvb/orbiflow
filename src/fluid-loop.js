@@ -238,13 +238,18 @@ export function createFluidLoop(deps) {
     const tc = fluidDomain?.tc;
     if (!tc) return 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.');
     if (tc.holdProblem) return tc.holdProblem;
-    if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
-      return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
     const perSource = new Map();
     for (const j of set.jets) perSource.set(j.src, (perSource.get(j.src) || 0) + 1);
-    if ([...perSource.values()].some(n => n !== tc.N))
-      return 'No complete loop found. Some jet copies could not be placed.';
-    return '';
+    const partial = [...perSource.values()].some(n => n !== tc.N)
+      ? 'No complete loop found. Some jet copies could not be placed.' : '';
+    // (a symmetry that turns time round is no law of a flow, which loses its motion to friction whichever way its
+    //  film is run: the sources keep it, each copy running its round backwards, and the flow is held to the
+    //  symmetries that keep time's direction. Said on the picture, as every constraint the flow cannot keep is;
+    //  and where the sources themselves are not all placed, that is said, for then they do not keep it either.)
+    if (tc.turns) return partial || 'Only the sources follow the time reversal. A fluid cannot run backwards.';
+    if (!tc.hold || fluidDomain.frieze || fluidDomain.rosette)
+      return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
+    return partial;
   }
   function loopProblem() {
     if (statusUid !== tcUid() || !jetSet || deps.getPrintKind() !== 'jets') return '';
@@ -700,11 +705,22 @@ export function createFluidLoop(deps) {
   // surface, a slider, the assignment) or a new start of its clock lets them all go.
   const strokeRound = createStrokeRound({ slot0: Math.max(0, SPARK_EMITTERS - BRUSH_SLOTS) });
   let strokeNo = 0;
+  // The time a stroke is laid at, for its copies that run backwards. A symmetry that turns time round carries what is
+  // laid at t into its offset less t, by the clock of the picture the copies stand in: the Jets' own under the Jets,
+  // and over the Clocks the scrolls', which began with the page where the Jets' clock begins with the first stroke.
+  // Told by the Jets' clock there, a copy came at a time its scroll did not show: off by twice what lies between the
+  // two clocks. (A copy that runs on waits its own part of the period by either, and what waits is counted from now.)
+  const echoNow = () => {
+    if (!isClocksOverlay()) return jetClock;
+    const view = typeof deps.getClocksView === 'function' ? deps.getClocksView() : null;
+    const t = view && typeof view.time === 'function' ? view.time() : NaN;
+    return Number.isFinite(t) ? t : jetClock;
+  };
   function echoBrushSplats(splats, stroke) {
     if (!(isJetsOn() || isClocksOverlay()) || !fluidDomain || !fluidDomain.tc) return;
     const tc = fluidDomain.tc;
     let plan = null;
-    try { plan = strokeEchoes(fluidDomain, splats); } catch (e) { plan = null; }
+    try { plan = strokeEchoes(fluidDomain, splats, echoNow()); } catch (e) { plan = null; }
     if (!plan) return;
     const was = strokeRound.cycle;
     strokeRound.add(splats, plan, jetClock, strokePeriod(tc), stroke, (rgb, perm) => tcRecolour(tc.n, rgb, perm));
@@ -1899,7 +1915,7 @@ export function createFluidLoop(deps) {
         radius: j.radius, wide: j.wide === undefined ? j.radius : j.wide, live: j.live === undefined ? 1 : j.live,
         moved: !!j.moved, copies: j.copies ? j.copies.length : 0,
         // (under "Time + Color": the part of the period it runs behind; on a flat piece, where it stands, in the piece's own sides)
-        ...(j.tph !== undefined ? { part: j.tph } : null), ...(j.uv ? { uv: [j.uv[0], j.uv[1]] } : null),
+        ...(j.tph !== undefined ? { part: j.tph } : null), ...(j.tback ? { back: true } : null), ...(j.uv ? { uv: [j.uv[0], j.uv[1]] } : null),
       })),
       // (a flat piece: its two sides in the plane, a jet standing at uv[0] of the first and uv[1] of the second, and
       // the piece's own symmetries, each as it moves such a pair: uv to M uv + t. Every image of a jet is a jet.)
@@ -2003,11 +2019,15 @@ export function createFluidLoop(deps) {
     // (the sparks the hand's strokes have asked the engine for; their copies': orbiflow.fluid().echoes.sparked)
     sparked: paintSparked,
   });
-  /** What the pencil's strokes are doing under "Time + Color" (stroke-round.js, stats; `next` in seconds from now). */
+  /**
+   * What the pencil's strokes are doing under "Time + Color" (stroke-round.js, stats; `next` in seconds from now).
+   * `at`: the time a stroke laid now is laid at, for its copies that run backwards (echoNow); `clock`: the Jets'
+   * clock, which what waits is due by.
+   */
   const strokeEchoStats = () => {
     const st = strokeRound.stats();
     return { ...st, next: st.next === null ? null : st.next - jetClock,
-      cycle: strokeRound.cycle, dyeFade: jetFade() };
+      cycle: strokeRound.cycle, dyeFade: jetFade(), at: echoNow(), clock: jetClock };
   };
   const engineStats = () => {
     const st = fluidGL.stats();

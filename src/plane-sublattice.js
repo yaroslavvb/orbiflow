@@ -5,7 +5,8 @@
 // FLOW_ECHART_FS, off-edge shutter taps wrap by the motion lattice. Wrapping by the uncoloured lattice (fm.v1, fm.v2)
 // shifts an off-edge tap onto a copy with a different colour or clock phase, producing a swapped-colour band along the
 // leading edge of the frame. The exact periodic wrap lattice is the kernel sublattice of translations whose colour
-// permutation and time offset are both identity, computed purely without mutating tc-kernel's carry-over state.
+// permutation and time offset are both identity, and which do not turn time round, computed purely without mutating
+// tc-kernel's carry-over state.
 
 import { buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { takesTc } from './motifs.js';
@@ -40,7 +41,7 @@ export function computeFlatTcSublattice(base, assignment) {
   const gens = tcGens(base, a.set);
   if (!gens) return null;
   const k = gens.length;
-  const len = Math.max(a.col.length, a.time.length, a.generic ? a.perms.length : 0);
+  const len = Math.max(a.col.length, a.time.length, (a.rev || []).length, a.generic ? a.perms.length : 0);
   if (len > k) return null;
   const images = tcImages(a, k);
   const m = a.m;
