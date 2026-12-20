@@ -24780,3 +24780,27 @@ The quoted part is the page "A pattern for famous orbifolds: your choices", writ
 **Limits.** Colors are cyclic. Time reversal acts on the jet forcing and does not rewind a turbulent state. The dye grid has finite detail. The viewer saves its own camera and parameters without replaying the original page's camera or gesture trace.
 
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [3333 with a cut](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets)
+
+## Sun 20 Dec 2026 · typed · Minimal Slow dependency audit · Hub #456
+
+**His words.** “How much code is there now in Orbiflow Minimal Slow, including the dependencies on the original Orbiflow? Compare it against the refactoring blueprint and see what else can be simplified.”
+
+**Class.** Architecture review. Count the viewer, every transitive import and the actual browser payload separately. No changes to either viewer.
+
+**At `03a74c67`.** The [December blueprint](docs/reports/refactoring-blueprint/index.html) measured 811 lines for the original example at `de34bb32`. Its Route C estimate of about 45,000 lines covered a standalone rewrite with two patterns and 13 charts. Minimal Slow now has four patterns and 12 charts. Its whole-file total happens to be close to that estimate, with 94% shared with full Orbiflow.
+
+| Runtime source including blank lines and comments | Files | Lines |
+| --- | ---: | ---: |
+| Minimal Slow, including HTML and CSS | 23 | 2,016 |
+| Imports from the teaching example | 5 | 594 |
+| Full viewer’s src tree, including vendor and generated data | 85 | 41,329 |
+| Shared collector and nightly telemetry helpers | 15 | 874 |
+| **Total** | **128** | **44,813** |
+
+**Method.** Used esbuild 0.28.2 with [the release flags](minimal/build.mjs) and a metafile, took the union of input paths and added the page template once. Excluded build tools, tests, guides and the generated output. Reproduced the published HTML byte for byte. Seventeen inputs contributed zero output bytes. The other files include unused functions too. Full Orbiflow under the same accounting had 195,681 source lines. The standalone files were 522,718 and 5,213,431 bytes respectively. Of the smaller page, esbuild attributed 455,789 bytes to full Orbiflow dependencies.
+
+**Simplifications measured individually in a temporary build.** Extract the tap spacing constant from the old renderer (66,292 bytes saved), give jet anchors the limited scene builder they use (49,063), generate just the supported catalog tokens (22,444), and separate motion timing and lattice helpers from the old blur shaders (7,308). Isolating the ribbon ink and palette also drops large source dependencies while saving fewer than 600 bytes combined in separate trials. Keep one shared definition of each.
+
+**Combined trial.** Those changes and a smaller feature-frame builder reached 37,720 imported source lines, 373,841 HTML bytes and 142,419 bytes with gzip level 9, down from 186,218 compressed. This measures one viewer’s inputs. No repository deletions were made. Checked geometry, anchors, paths, nozzle data, Quotient setup and shader inputs across the 126 catalog choices and seven additional inputs. The paused canvas pixels on Chromium at Pixel 10 size matched in 12 of 12 cases, all four patterns on `*642`, `**` and `*532`, with marks. Motion, device performance and native Safari were not assessed.
+
+**Next under Route B.** Keep the common shutter and field interface. Extract shared data builders beneath both pages, starting with the shader dependency. Have the renderer and meter consume one frame plan including actual grid sizes, and put the clock period and wall shifts in one definition. Drive the checks from the chart and pattern registries. Migrate one family into the full viewer and verify it before retiring its old implementation.
