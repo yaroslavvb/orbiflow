@@ -23661,3 +23661,117 @@ telemetry comparison (new print).
 
 **Waiting for his look**: [ooooooo Quotient](https://yaroslavvb.github.io/orbiflow/#k=ooooooo&print=quotient)
 and [oo Quotient](https://yaroslavvb.github.io/orbiflow/#k=oo&print=quotient) (desktop and mobile).
+
+## Sat 19 Dec 2026, typed in a session · A serious refactor: why the code is several times too large, and the structure that ends it · Hub #442
+
+*"Help me figure out a plan for refactoring. This application grew to half a million lines of code, which is too
+large. I want to see if there are general principles I can use to seriously refactor things. As far as I can see,
+the components are: the Orbiflow rendering engine; the different views; the motion blur and telemetry
+functionality. Is there a way to structure things so that these are independent? Motion blur is applied everywhere
+separately from all the special views. In particular, I'm interested in if I just keep the jets and the clocks
+visualizations and all the views, if there's something I can do to significantly make this simpler. The important
+thing is fast rendering, so I want to support universal zoom and smoothness. Also, I want to capture telemetry
+problems so I can capture problems with motion blur not being applied correctly, something that can help me
+capture visual artifacts when I'm scrolling. Also, I want to use all the lessons of before to capture when there
+is jerkiness. Give me a high-level overview. What can be done to do a serious refactor? I can even start from
+scratch and just port the necessary functionality, but give me the high-level structure of the things that can be
+done here. Because right now, it seems like this is at least 10 times larger than it would be."*
+
+Typed about 16:15. It came after "The State of Bloat" (Hub #440, by another agent the same afternoon), whose
+finding was that cleaning up in place takes out about 13% of the code.
+
+**The class.** Not an ask about a picture. It is about the shape of the code, so its siblings are every list the
+page has (16 prints, 13 charts, three geometries, the devices' levels, the motions, the shutters, the meters) and
+the way a member of one list is written against the members of the others. An answer for the Jets and the Clocks
+alone, or for the blur alone, would be a case of it.
+
+**Read and measured** (main at `62119233`, in a worktree of its own; four readers on the next model down for the
+blur, the fluid, the Clocks with the pane and the charts, and the meters; the import graph and the counts by
+script; nothing built, no browser, no device, the collector not asked).
+
+- About 542,000 lines of code: `src/` 189,000, `tools/` 168,000, `test/` 152,000, `collector/` 32,000.
+- `src/` by what a file is for, by its name (187,800 lines reachable from `page.js`): the fluid family 36,000;
+  Unfold, Zip and the 3D surface 34,000; the pane and the other prints 31,900; the page's shell, hand and controls
+  24,600; the meters 21,100; the geometry 14,700; Draw 5,700; the Clocks 5,600; Time + Color 4,500; the charts 3,900;
+  the pacer and the loop 3,600; the governor 2,400.
+- **Every painter writes every chart again.** 885 lines in 70 files outside the three chart files ask which chart
+  it is (the reader's count, by a search); the charts' maps stand in shader code in at least six places; the chart
+  files give the maps for the processor alone.
+- **Eleven shutters.** They share the rule of how long a fast frame is exposed (`softEnd`, `src/exposure.js`,
+  called from eight files) and little else: from which speed a shutter opens is written four ways, the count of
+  moments seven, the memory of the step before six. The pane's motion comes from `buildFrameMotion`
+  (`src/page-loop.js`); the fluid, the Clocks' ball and the two 3D panes each work out their own.
+- **No record of a frame.** The meters read the engines through names handed in: 52 for `createPageFidelity`, 33
+  for `createPageMeter`, 82 for `createSkipLogger`. The ghost count is a model fed what each shutter says of
+  itself (`blurInfo`) and reads no pixel along the motion, so an exposure asked for and not drawn is not seen. An
+  episode has about 137 fields, about 20 of them for one print, one chart or one past fault; nine meters were
+  each added for one fault.
+- **The places that decide by case grew under the refactor that was to centralize them.** `node tools/by-case.mjs`
+  counts 1,127 today (746 in the plan's files, 691 of those by device; 381 outside, 98 of them new), where 13 Dec
+  had 706.
+- **The Jets are already drawn the way that makes the parts independent.** The fluid lives in one texture over
+  the surface's piece, and every pixel is carried into the piece in the shader (chart, then the camera's matrix,
+  then up to 48 steps across the walls); no copy is drawn as a mesh. Around that stand what makes it 36,000 lines:
+  an engine of its own for the sphere (about 3,300, without its window and its levers), three finer windows for a
+  zoom, one a geometry (2,950, and 1,275 they share), 111 levers by device and level in six files (3,800, the
+  reader's count of the levers), and the effects (3,300).
+- **The Clocks are drawn the other way,** copy by copy on the processor through `carrier()`
+  (`src/clocks-view.js`), which holds its own copy of every chart's map and a second way of drawing for the charts
+  that tear a scroll; only a flat surface on Riemann's sphere and on the projective disc is worked out at every
+  pixel from one baked cell (`src/clocks-ball-gl.js`).
+- From the bloat study, not measured again here: tests and fixtures are 233,000 lines, 1.4 times the source they
+  test; the refactor of 13 to 15 Dec took 6,410 lines out of `src/` and added 54,630 lines of code to prove that no
+  frame changed.
+
+**The answer** (given in the session; nothing was built).
+
+The size is a product of the lists: a print is written for each chart, each engine has its shutter, each meter
+asks each engine by name, each device's level reaches into each engine, and each case then has a test and a tool.
+The cure is to make the code a sum: one interface a list, a member written once, and no module that names a
+member of another list.
+
+| Part | Owns | Never knows |
+|---|---|---|
+| Geometry | the symbol, its group, the piece and its walls | the screen, the print |
+| View, 13 of them | a pixel to a point of the model and back, the scale there, the same in shader code | the print, the device |
+| Camera | a motion and the zoom's logarithm, kept near home (the deep zoom of `src/hyp-deep-zoom.js`) | the print |
+| Print: Jets, Clocks | what stands on one piece, and its colour and time by the copy | the chart, the shutter |
+| Compositor | pixel, view, camera, fold, print; the marks; then one shutter | which print it is |
+| Loop | when a picture is due (the pacer as it is), and one record of each frame | what is drawn |
+| Meters | functions of the stream of records, and one look at pixels that comes later | the engines |
+| Governor | one ladder of about ten levers | a print's inside |
+
+- **One shutter.** A sharp frame is exposed by being read again along the way the camera came, through the view's
+  own two maps: no shutter by print, none by chart. Marks drawn into the sharp frame are exposed with it
+  (principle 3 by construction). The pane's `runPlannedBlur` (`src/chain-gl.js`) is that for the flat and the
+  hyperbolic pane today.
+- **A wrong exposure is caught three ways:** nothing reaches the screen but through the shutter; the frame's
+  record holds the exposure asked and the one given, set by one module, and the telemetry counts the frames
+  where they differ; and a lab reads the exposure out of the frames (`tools/perf/motion-naturalness.mjs
+  --fingerprint`) once a view and a motion, on a test card, no longer once a print.
+- **A fault under a scroll** (a pop, a tear, a step of quality) is what is left when the frame before, moved by
+  the camera's known motion, is set beside the new frame: one check for every print and view.
+- **Jerk:** the pacer, the rhythm, the skip account and `frame-clock.js` go over as they are, and the lessons
+  become planted faults that must be counted (a stall, no shutter, a forced step of quality, WebKit's late beats).
+- **Written again beside the page, not refactored in place.** First a core with a test card and no print (views,
+  camera, loop, shutter, record, meters), then the Jets, the Clocks at every pixel, the marks, the controls. The
+  geometry and the pacer are ported, not written again. The old page stays as the reference and for the other
+  prints.
+- **The size it gives is an estimate:** `src/` about 45,000 lines for the Jets, the Clocks and the 13 charts, and
+  the whole about 100,000, a fifth of today. A tenth would take more out than the prints: the dialog of
+  Time + Color, the catalogue and its cards, the cusps' own fluid, most of the daily page.
+
+**His to decide.**
+
+- Do Unfold, Zip it up and the 3D surface (34,000 lines) belong to "all the views"? The answer took the 13 charts.
+- The other 14 prints and Draw: kept on the old page at an address of its own, or gone.
+- A zoomed Jets picture: a finer fluid in a window, as now, three times over, or detail made where the picture is
+  drawn (his ask of the same day, Hub #439).
+- Whether new features on the present page wait while the core is written: it grew by 16,500 lines in the three
+  days after the last refactor stopped.
+
+**Not tried.** No line of the repository changed but this entry. That the Clocks can be drawn at every pixel on a
+hyperbolic surface and on the sphere, and that one shutter serves the charts that tear the picture (Peirce's
+square, Riemann's sphere, the ring), are the two bets of the plan and are not shown: the first two weeks of a
+port would show them. The sizes after the change are estimates from what each part does, not counts. The
+readers' counts were checked only where this entry says "by script".
