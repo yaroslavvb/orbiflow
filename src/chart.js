@@ -1,4 +1,5 @@
-// chart.js — Poincaré disc, upper half-plane, Beltrami-Klein disc and band projections, and their exact motions.
+// chart.js — Poincaré disc, upper half-plane, Beltrami-Klein disc and band projections, and their exact motions; and the
+// radial views (radial-chart.js): the equidistant, the log-radial, the equal-area and the soft disc.
 // Pure ES module with no DOM dependencies.
 //
 // THE BAND (his note of Sat 12 Dec 2026, 22:03, at `of`: "maybe add some extra interesting views for weird surfaces like
@@ -16,6 +17,9 @@ import { scene } from './pattern.js';
 import {
   deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
 } from './hyp-deep-zoom.js';
+import {
+  RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds,
+} from './radial-chart.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
@@ -26,16 +30,32 @@ export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
  * has it, so that the view on the page stands in its own list; chosen away from, it is not offered again.
  */
 export const CHARTS_OFFERED = ['disc', 'klein', 'band'];
+/**
+ * The charts the view's card offers beside those (view-pop.js): the radial views, his ask of Sat 19 Dec 2026, "Give me an
+ * option to select some of those". The short list keeps its three, and has one of these while it is in front. They are
+ * not among CHARTS: the sweeps, the canaries and the night's lab go through that list, print by print, and a radial view
+ * is not drawn by every print (plan-views.js, radialViewDraws).
+ */
+export const CHARTS_MORE = RADIAL_CHARTS;
+/** Is this the name of a chart of the hyperbolic plane: one of CHARTS, or a radial view? */
+export const isHypChart = (chart) => CHARTS.includes(chart) || isRadialChart(chart);
 /** The list for a surface whose chart in front is `now`: the charts offered, and the one in front where it is another. */
-export const chartsListed = (now) => (CHARTS.includes(now) && !CHARTS_OFFERED.includes(now) ? CHARTS : CHARTS_OFFERED);
+export const chartsListed = (now) => (isHypChart(now) && !CHARTS_OFFERED.includes(now) ? [...CHARTS, ...CHARTS_MORE].filter((c) => c === now || CHARTS_OFFERED.includes(c)) : CHARTS_OFFERED);
 export const CHART_NAMES = {
   disc: 'Poincaré disc',
   uhp: 'Upper half-plane',
   klein: 'Klein disc',
   band: 'Band',
+  equi: 'Equidistant disc',
+  log: 'Log-radial disc',
+  area: 'Equal-area disc',
+  soft: 'Soft disc',
 };
 /** The chart's number in chartGeom and in the shaders (3 is the flat plane there). */
 export const BAND_ID = 4;
+/** The radial charts' number there, all four: which of them, and its number, are G.rk and G.ra (the shaders' uRadial). */
+export const RADIAL_ID = 5;
+export { isRadialChart };
 /** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
 export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
 
@@ -48,6 +68,11 @@ export const clampHypZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_
 export const UHP_ZOOM_MIN = 1;
 /** (the band's too: at 1 its two edges are the picture's head and foot, and under 1 the ground would show beyond them) */
 export const chartZoomMin = (chart) => (straightRim(normChart(chart)) ? UHP_ZOOM_MIN : ZOOM_MIN);
+/**
+ * The most a chart is zoomed. Poincaré's disc, Klein's, the half-plane and the band go on without end (past 16 the deep
+ * camera takes over, hyp-deep-zoom.js, which knows those four); a radial view ends at 8, as a flat and a round one do.
+ */
+export const chartZoomMax = (chart) => (isRadialChart(chart) ? ZOOM_MAX : HYP_ZOOM_MAX);
 
 /**
  * Next UHP chart zoom so an optical zoom anchored at screen height `y` dilates screen pixels uniformly by `factor`
@@ -63,7 +88,7 @@ export function uhpAnchorZoom(G, zoom, factor, y) {
 }
 
 /** One of CHARTS for a chart's name or number; the disc for anything else. */
-export const normChart = (chart) => (chart === 'uhp' || chart === 1 ? 'uhp' : chart === 'klein' || chart === 2 ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : 'disc');
+export const normChart = (chart) => (chart === 'uhp' || chart === 1 ? 'uhp' : chart === 'klein' || chart === 2 ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : isRadialChart(chart) ? chart : 'disc');
 
 /**
  * Parse `chart=...` from URL search/hash text, defaulting to `'disc'`.
@@ -77,7 +102,7 @@ export function chartOf(text) {
     let q;
     try { q = new URLSearchParams(parts[i]); } catch { continue; }
     const v = (q.get('chart') || '').toLowerCase();
-    if (CHARTS.includes(v)) return v;
+    if (isHypChart(v)) return v;
   }
   return 'disc';
 }
@@ -263,7 +288,8 @@ export function defaultUhpAngle(m) {
  */
 export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 0, panY = 0, deep = null) {
   const c = normChart(chart);
-  const chartId = c === 'uhp' ? 1 : c === 'klein' ? 2 : c === 'band' ? BAND_ID : 0;
+  const rk = radialIndex(c);
+  const chartId = c === 'uhp' ? 1 : c === 'klein' ? 2 : c === 'band' ? BAND_ID : rk >= 0 ? RADIAL_ID : 0;
   const fw = !straightRim(c) && Number.isFinite(fitW) && fitW > 0 ? fitW : W;
   const cx = fw / 2 + (!straightRim(c) && Number.isFinite(panX) ? panX : 0);
   const cy = H / 2 + (!straightRim(c) && Number.isFinite(panY) ? panY : 0);
@@ -295,12 +321,28 @@ export function chartGeom(chart, W, H, uhpAngle = 0, zoom = 1, fitW = W, panX = 
   const y0 = Math.max(y0Base, cyUhp + S);
   const cosA = Math.cos(uhpAngle);
   const sinA = Math.sin(uhpAngle);
+  if (rk >= 0) {
+    // (a radial view: which of the four, its number as it stands, and 1 over its measure at the rim; the middle's
+    //  scale is the rim's radius times f'(0). The deep camera does not know these charts: their zoom ends at 8.)
+    const ra = radialParam(c);
+    return {
+      chart: c, chartId, W, H, cx, cy, Rpx, RpxBase, y0, y0Base, S, SBase, uhpAngle, cosA, sinA,
+      originScale: Rpx * radialDr(rk, ra, 0), zoom: zm, rk, ra, rn: radialNorm(rk, ra),
+    };
+  }
   const originScale = deep ? deep.scalePx : (c === 'uhp' ? S : c === 'klein' ? Rpx : Rpx / 2);
   return {
     chart: c, chartId, W, H, cx, cy, Rpx, RpxBase, y0, y0Base, S, SBase, uhpAngle, cosA, sinA, originScale, zoom: zm,
     ...(deep ? { deep } : null),
   };
 }
+
+/** The most rho a radial view's hand reaches: the soft disc's rim is the plane's infinity, where nothing can be held. */
+const RADIAL_RHO_HELD = 7.6;
+/** The largest radius a point of a radial view is drawn at, in the rim's radii (beyond the rim it is clipped anyway). */
+const RADIAL_R_MOST = 64;
+/** How far from the middle a radial view shows the plane: its reach, or where the soft disc's hand ends. */
+export const radialSeen = (G) => (radialEnds(G.rk) ? G.ra : RADIAL_RHO_HELD);
 
 /**
  * chartGeom laid where a painter lays its picture: a centre (cx, cy) or a radius handed in stands in for the chart's own
@@ -351,6 +393,25 @@ export function projectInto(G, p, out) {
     out[2] = G.S * c;
     return out;
   }
+  if (G.chartId === RADIAL_ID) {
+    // (the point's own direction, at the radius f(rho); the scale told is the mean of the two, along the radius and
+    //  across it, as Klein's is: what an area takes)
+    const sh = Math.hypot(p[0], p[1]);
+    if (sh < 1e-9) {
+      const k0 = G.Rpx * radialDr(G.rk, G.ra, 0);
+      out[0] = G.cx + k0 * p[0];
+      out[1] = G.cy - k0 * p[1];
+      out[2] = k0;
+      return out;
+    }
+    const rho = Math.asinh(sh);
+    const r = Math.min(RADIAL_R_MOST, radialR(G.rk, G.ra, rho));
+    const kt = (G.Rpx * r) / sh;
+    out[0] = G.cx + kt * p[0];
+    out[1] = G.cy - kt * p[1];
+    out[2] = Math.sqrt(kt * G.Rpx * radialDr(G.rk, G.ra, rho));
+    return out;
+  }
   const k = G.Rpx / (1 + p[2]);
   out[0] = G.cx + k * p[0];
   out[1] = G.cy - k * p[1];
@@ -381,7 +442,30 @@ export function scaleMax(G, p) {
     return G.Rpx / Math.max(1, p[2]);
   }
   if (G.chartId === BAND_ID) return G.S / Math.sqrt(1 + p[1] * p[1]);
+  if (G.chartId === RADIAL_ID) {
+    const rho = Math.asinh(Math.hypot(p[0], p[1]));
+    return G.Rpx * Math.max(radialDr(G.rk, G.ra, rho), radialAcross(G.rk, G.ra, rho));
+  }
   return G.Rpx / (1 + p[2]);
+}
+
+/**
+ * The two scales of a chart at p, px to the plane's unit: [along the radius from the picture's middle, across it]. A
+ * chart that keeps angles has one scale, twice; Klein's disc and the radial views have two.
+ */
+export function scalesAt(G, p, out = [0, 0]) {
+  if (G.chartId === 2 && !G.deep) {
+    const z = Math.max(1, p[2]);
+    out[0] = G.Rpx / (z * z); out[1] = G.Rpx / z;
+    return out;
+  }
+  if (G.chartId === RADIAL_ID) {
+    const rho = Math.asinh(Math.hypot(p[0], p[1]));
+    out[0] = G.Rpx * radialDr(G.rk, G.ra, rho); out[1] = G.Rpx * radialAcross(G.rk, G.ra, rho);
+    return out;
+  }
+  out[0] = out[1] = scaleMax(G, p);
+  return out;
 }
 
 /**
@@ -433,6 +517,18 @@ export function unproject(G, x, y) {
     const p = bandPoint(bx, by);
     return { z: toDisc(p), p };
   }
+  if (G.chartId === RADIAL_ID) {
+    const u = (x - G.cx) / G.Rpx;
+    const v = -(y - G.cy) / G.Rpx;
+    const r = Math.hypot(u, v);
+    if (!(r < 0.9995)) return null;
+    if (r < 1e-12) return { z: [0, 0], p: [0, 0, 1] };
+    const rho = radialRho(G.rk, G.ra, r);
+    if (!(rho < radialSeen(G) + 1e-9)) return null;
+    const sh = Math.sinh(rho) / r;
+    const p = [u * sh, v * sh, Math.cosh(rho)];
+    return { z: toDisc(p), p };
+  }
   const u = (x - G.cx) / G.Rpx;
   const v = -(y - G.cy) / G.Rpx;
   if (!(u * u + v * v < 0.9985)) return null;
@@ -474,6 +570,14 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
   const v = -(y - G.cy) / G.Rpx;
   const r2 = u * u + v * v;
   const lim = 1 + padPx / G.Rpx;
+  if (G.chartId === RADIAL_ID) {
+    // (on the rim or just outside it: the point just inside, in the same direction)
+    const r = Math.sqrt(r2), rIn = Math.min(0.999, radialR(G.rk, G.ra, radialSeen(G)) * 0.999);
+    if (r < rIn || r > lim) return null;
+    const rho = radialRho(G.rk, G.ra, rIn), sh = Math.sinh(rho) / r;
+    const p = [u * sh, v * sh, Math.cosh(rho)];
+    return { z: toDisc(p), p };
+  }
   if (G.chartId === 2) {
     if (r2 < 0.9998 || r2 > lim * lim) return null;
     const s = Math.sqrt(0.9997 / r2);
@@ -511,6 +615,13 @@ export function projectIdeal(G, X) {
     return { x: G.cx + G.S * bx, y: up > 0 ? G.yTop : G.y0, atInf: false, rad: G.S / den, up };
   }
   const dl = Math.hypot(X[0], X[1]) || 1;
+  if (G.chartId === RADIAL_ID) {
+    // (the point of the rim in the cusp's direction. Its horodisc, <q, X> = -1, comes as near the middle as ln X[2]:
+    //  half of what it takes of the radius is told as its size, nothing where it lies beyond a rim that ends the picture)
+    const near = Math.log(Math.max(1, X[2]));
+    const rNear = near < radialSeen(G) || !radialEnds(G.rk) ? Math.min(1, radialR(G.rk, G.ra, near)) : 1;
+    return { x: G.cx + (G.Rpx * X[0]) / dl, y: G.cy - (G.Rpx * X[1]) / dl, atInf: false, rad: (G.Rpx * (1 - rNear)) / 2 };
+  }
   const rad = G.chartId === 2 ? G.Rpx / (X[2] * X[2] + 1) : G.Rpx / (X[2] + 1);
   return {
     x: G.cx + (G.Rpx * X[0]) / dl,
@@ -545,6 +656,15 @@ export function markAngleChart(chart, uhpAngle, T, C, p, upright = false, deep =
     return Math.atan2(-(v1 * z - p[1] * v2), v0 * z - p[0] * v2);
   }
   if (c === 'band') return upright ? Math.atan2(-(v0 * p[2] - p[0] * v2), -v1) : Math.atan2(-v1, v0 * p[2] - p[0] * v2);
+  if (isRadialChart(c)) {
+    // (the heading's part along the radius is scaled by f', its part across by f / sinh)
+    const rk = radialIndex(c), ra = radialParam(c), sh = Math.hypot(p[0], p[1]);
+    if (sh < 1e-9) return Math.atan2(-v1, v0);
+    const rho = Math.asinh(sh), ex = p[0] / sh, ey = p[1] / sh;
+    const along = (radialDr(rk, ra, rho) * (ex * v0 + ey * v1)) / Math.max(1, p[2]);
+    const across = radialAcross(rk, ra, rho) * (-ey * v0 + ex * v1);
+    return Math.atan2(-(along * ey + across * ex), along * ex - across * ey);
+  }
   const w = 1 + p[2];
   return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
 }
@@ -584,9 +704,72 @@ export function cornerRadius(G) {
     return y < HALF_PI - 0.01 ? Math.acosh(Math.cosh(x) / Math.cos(y)) : Infinity;
   }
   const r = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
+  if (G.chartId === RADIAL_ID) return r < 0.99 ? radialRho(G.rk, G.ra, r) : (radialEnds(G.rk) ? G.ra : Infinity);
   return r < 0.99 ? (G.chartId === 2 ? 1 : 2) * Math.atanh(r) : Infinity;
 }
 
+/**
+ * A line of the plane as a radial view draws it, or a curve beside it: the places [x, y] in CSS px, from one end to the
+ * other, of the points at the distance `far` from the line with the unit normal n, on the side the normal shows (0: the
+ * line), from where the curve comes into the picture to where it leaves it. [] where it stays out. As many places as it
+ * takes to lie within `tol` px of the curve. (In these views a line is neither a circle, as in Poincaré's disc, nor
+ * straight, as in Klein's: it is drawn through its points, as the band's is, bandCurve.)
+ */
+export function radialCurve(G, n, far = 0, tol = 0.25) {
+  const h = Math.hypot(n[0], n[1]);
+  if (!(h > 1e-12) || G.chartId !== RADIAL_ID) return [];
+  const ch = Math.cosh(far), sh = Math.sinh(far);
+  // (the line's point nearest the middle, c, and its direction there, d: q(t) = (c cosh t + d sinh t) ch + n sh)
+  const c0 = (n[2] * n[0]) / h, c1 = (n[2] * n[1]) / h, c2 = h, d0 = -n[1] / h, d1 = n[0] / h;
+  // (as far along it as the picture goes: to the rim of a view that ends there, and a little past it, so that the
+  //  stroke's end lies under the rim's clip; to where nothing more is told apart in the soft one)
+  const seen = radialEnds(G.rk) ? G.ra + 0.06 : radialRho(G.rk, G.ra, 0.9997);
+  const C = (Math.cosh(seen) - sh * n[2]) / (ch * c2);
+  if (!(C > 1)) return [];
+  const T = Math.acosh(C), out = [0, 0, 0], q = [0, 0, 0];
+  const at = (t) => {
+    const ct = Math.cosh(t) * ch, st = Math.sinh(t) * ch;
+    q[0] = c0 * ct + d0 * st + sh * n[0]; q[1] = c1 * ct + d1 * st + sh * n[1]; q[2] = c2 * ct + sh * n[2];
+    projectInto(G, q, out);
+    return [out[0], out[1]];
+  };
+  const pts = [];
+  const N = 12;
+  // (how far a place lies off the straight piece from p0 to p1: across it, not along it)
+  const off = (p0, p1, q) => {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy);
+    return L > 1e-9 ? Math.abs((q[0] - p0[0]) * dy - (q[1] - p0[1]) * dx) / L : Math.hypot(q[0] - p0[0], q[1] - p0[1]);
+  };
+  // (each piece is halved until the curve at a third and at two thirds of it lies on its chord: at most 2^7 pieces of
+  //  a piece. Two places, not the middle alone: a piece that bends one way and then the other has its middle on the
+  //  chord. A line through the picture's middle is straight in these views, and stays twelve pieces.)
+  const lay = (t0, p0, t1, p1, depth) => {
+    if (depth < 7 && Math.max(off(p0, p1, at(t0 + (t1 - t0) / 3)), off(p0, p1, at(t0 + (2 * (t1 - t0)) / 3))) > tol) {
+      const tm = (t0 + t1) / 2, pm = at(tm);
+      lay(t0, p0, tm, pm, depth + 1); lay(tm, pm, t1, p1, depth + 1);
+    } else pts.push(p1);
+  };
+  let tPrev = -T, pPrev = at(-T);
+  pts.push(pPrev);
+  for (let i = 1; i <= N; i++) {
+    const t = -T + (2 * T * i) / N, pt = at(t);
+    lay(tPrev, pPrev, t, pt, 0);
+    tPrev = t; pPrev = pt;
+  }
+  return pts;
+}
+/** Does the line with the unit normal n come into a radial view's picture? (asinh |n z| is how near the middle it comes.) */
+export const radialLineSeen = (G, n) => Math.asinh(Math.abs(n[2])) < (radialEnds(G.rk) ? G.ra : radialRho(G.rk, G.ra, 0.9997));
+/** The scale of a radial view at the place (x, y) px of its picture: what an area takes there, px to the plane's unit. 0 beyond the rim. */
+export function radialScaleAtPx(G, x, y) {
+  const r = Math.hypot(x - G.cx, y - G.cy) / Math.max(1, G.Rpx);
+  if (!(r < 1)) return 0;
+  const rho = radialRho(G.rk, G.ra, r);
+  return G.Rpx * Math.sqrt(radialDr(G.rk, G.ra, rho) * radialAcross(G.rk, G.ra, rho));
+}
+
+/** The most of the plane a radial view asks its scene for (what is drawn is held by the scene's own count of copies). */
+const RADIAL_VIEW_MOST = 9;
 /**
  * Hyperbolic scene radius needed to cover the chart viewport.
  */
@@ -607,6 +790,18 @@ export function viewRadius(G) {
     const cross = G.upright ? G.W : G.H, along = G.upright ? G.H : G.W;
     const cMin = Math.max(3.2 / G.S, Math.cos(Math.min(HALF_PI, cross / (2 * G.S))));
     return Math.min(6.6, Math.acosh(Math.max(1.5, Math.cosh(along / (2 * G.S)) / Math.min(1, cMin))));
+  }
+  if (G.chartId === RADIAL_ID) {
+    // (out to the picture's corner or its rim, and no farther than where a unit across the radius has under a third of
+    //  a px: there nothing of a tile is told apart)
+    const rCorner = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
+    let far = Math.min(radialSeen(G), rCorner < 0.99 ? radialRho(G.rk, G.ra, Math.min(0.995, rCorner + 0.04)) : Infinity);
+    let lo = 0, hi = far;
+    if (G.Rpx * radialAcross(G.rk, G.ra, far) < 0.32) {
+      for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (G.Rpx * radialAcross(G.rk, G.ra, mid) < 0.32) hi = mid; else lo = mid; }
+      far = hi;
+    }
+    return Math.min(RADIAL_VIEW_MOST, Math.max(1.8, far));
   }
   if (G.chartId === 2) {
     const zRes = Math.max(1.5, G.Rpx / 3.2);
@@ -640,6 +835,14 @@ export function sightOf(G, half, bandMin = 0.6) {
     return Math.acosh(Math.max(1.01, ((1 + uMax * uMax) * half * G.S) / bandMin));
   }
   if (G.chartId === BAND_ID) return Math.acosh(Math.max(1.01, (2 * Math.cosh((G.upright ? G.H : G.W) / (2 * G.S)) * half * G.S) / bandMin));
+  if (G.chartId === RADIAL_ID) {
+    // (the band is narrowest across the radius: out to where that is still bandMin px, within the picture)
+    const seen = radialSeen(G), wide = (rho) => 2 * half * G.Rpx * radialAcross(G.rk, G.ra, rho);
+    if (wide(seen) >= bandMin) return Math.max(1.01, seen);
+    let lo = 0, hi = seen;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (wide(mid) < bandMin) hi = mid; else lo = mid; }
+    return Math.max(0.1, lo);
+  }
   if (G.chartId === 2) {
     return Math.acosh(Math.max(1.01, (2 * half * G.Rpx) / bandMin));
   }
@@ -672,6 +875,14 @@ export function funnelView(G, n, Rpx, out) {
   } else if (G.chartId === BAND_ID) {
     const rho = G.S / Math.max(1, Math.abs(n[1]));
     out[0] = (rho < 1.5 && n[2] < 0) || (n[2] < 0 && !bandLineScale(G, n)) ? 1 : 0;
+    out[1] = rho >= 30 || n[2] >= 0 ? 1 : 0;
+    out[2] = rho;
+  } else if (G.chartId === RADIAL_ID) {
+    // (the cuff's line comes as near the middle as asinh |n z|: what lies beyond it of the radius is its size here, and
+    //  nothing where it lies beyond a rim that ends the picture)
+    const near = Math.asinh(Math.abs(n[2]));
+    const rho = near < radialSeen(G) || !radialEnds(G.rk) ? Rpx * Math.max(0, 1 - Math.min(1, radialR(G.rk, G.ra, near))) : 0;
+    out[0] = rho < 1.5 && n[2] < 0 ? 1 : 0;
     out[1] = rho >= 30 || n[2] >= 0 ? 1 : 0;
     out[2] = rho;
   } else {

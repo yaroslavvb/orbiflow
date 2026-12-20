@@ -6,6 +6,7 @@ import { createFlowBlurPass, psuMaxTravel, eMaxTravelPx, genDelta } from './vend
 import { subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt, BAND_ID } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
+import { bindRadialUniform } from './radial-chart.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob } from './knobs.js';
 import { createSphereCubemapPass } from './sphere-gl.js';
@@ -418,7 +419,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl,
     instBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     kagEnx, kagEny, kagCellPool, kagCells, _p3, _pA, _pB,
-    _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false },
+    _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false, leftToCanvas: false },
     _rimByF: [], _activeStrands: [], _fillStrands: [], _batches: [],
     _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0 },
     setChartUniforms,
@@ -616,6 +617,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { G, gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1, phase });
     setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect);
     gl.uniform4f(u.uUhp, gH - G.y0, G.S, G.cosA, G.sinA);
+    bindRadialUniform(gl, u, G);
     if (!motion && reprojPsu) {
       gl.uniform4f(u.uLabGen, 0, 0, 0, 0);
       gl.uniform2f(u.uLabSpan, 0, 0);
@@ -833,6 +835,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (u.uChart !== undefined && u.uChart !== null) gl.uniform1i(u.uChart, isEuclid ? 3 : G.chartId);
     if (u.uUhp !== undefined && u.uUhp !== null) gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
     bindDeepUniforms(gl, u, isEuclid ? null : G);
+    bindRadialUniform(gl, u, isEuclid ? null : G);
   }
 
   function makeStripVao(segs, data) {
@@ -1511,7 +1514,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     });
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
     lastDrewCones = sceneRes.drewCones; lastDrewLines = sceneRes.drewLines;
-    lastDrewSegs = sceneRes.drewSegs; lastDrewIdeal = sceneRes.drewIdeal; lastDrewOverlay = true;
+    // (the overlay counts as drawn here, but in a radial view: there the layers leave the lines, the funnels and the
+    //  cusps to the 2D painter, and say so: chain-gl-layers.js renderSceneContent, leftToCanvas)
+    lastDrewSegs = sceneRes.drewSegs; lastDrewIdeal = sceneRes.drewIdeal; lastDrewOverlay = !sceneRes.leftToCanvas;
 
     let savedAnchor = false;
     if (useBlur) {
@@ -1901,7 +1906,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         lastDrewLines = !!marksRes.drewLines;
         lastDrewSegs = !!marksRes.drewSegs;
         lastDrewIdeal = !!marksRes.drewIdeal;
-        lastDrewOverlay = true;
+        lastDrewOverlay = !marksRes.leftToCanvas;
         if (marks.onGeneratorDraw) marks.onGeneratorDraw(false, lastBlurActive);
         lastDrsScale = patScale;
         lastPxPerCss = marksSlotW / Math.max(1, W);
@@ -1935,7 +1940,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     lastDrewLines = marksRes ? !!marksRes.drewLines : (isRingE && !paintMesh);
     lastDrewSegs = marksRes ? !!marksRes.drewSegs : (isRingE && !paintMesh);
     lastDrewIdeal = marksRes ? !!marksRes.drewIdeal : false;
-    lastDrewOverlay = !!marksRes || (isRingE && !paintMesh);
+    lastDrewOverlay = (!!marksRes && !marksRes.leftToCanvas) || (isRingE && !paintMesh);
     if (marks?.onGeneratorDraw && marksRes) marks.onGeneratorDraw(!!marksRes.submitted, lastBlurActive, marksRes.generatorLine);
     lastDrsScale = usedPatScale;
     lastPxPerCss = srcWidthPx / Math.max(1, W);

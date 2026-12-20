@@ -5,6 +5,7 @@ import { printedShape } from './printed-shapes.js';
 import { cutsOf, encode, decode, viewToken, endTokens, featuresOf } from './model.js';
 import { build, layoutToken } from './figure.js';
 import { chartOf } from './chart.js';
+import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
@@ -138,6 +139,10 @@ export function fullAddress(state) {
   } = state;
   const base = encode(m), tok = endTokens(m), f = freshOf(fresh, base, tok, viewOf), parts = [base];
   if (m.kind === 'H' && chartKind !== 'disc') parts.push('chart=' + chartKind);
+  // (a radial view's own number, where a hand has set it: its reach, or the soft disc's pull)
+  if (m.kind === 'H' && isRadialChart(chartKind) && Math.abs(radialParam(chartKind) - radialStartNow(chartKind)) > 1e-9) {
+    parts.push((chartKind === 'soft' ? 'pull=' : 'reach=') + String(Math.round(radialParam(chartKind) * 100) / 100));
+  }
   if (m.kind === 'S' && sphereChart !== 'globe') parts.push('chart=' + sphereChart);
   // (a flat surface's address names its chart where it is not the one it opens in: a frieze's strip, not its ring)
   if (m.kind === 'E' && activeEuclidChart !== opensIn(euclidSubtype(m) || 'wallpaper')) parts.push('chart=' + activeEuclidChart);
@@ -218,6 +223,8 @@ export function lookOf(hash, model, opts) {
   const time = Number(q.get('time')?.trim() || NaN);
   return {
     chart: chartOf(hash),
+    // (a radial view's number as the link has it, or null: the view opens with its own)
+    chartParam: (() => { const c = chartOf(hash); if (!isRadialChart(c)) return null; const v = Number(q.get(c === 'soft' ? 'pull' : 'reach') || NaN); return Number.isFinite(v) ? v : null; })(),
     viewed: q.has('v') && q.get('v') !== '',
     euclidChart: eSub ? flatChartOf(hash, eSub) : null,
     zoom: Number.isFinite(zv) && zv > 0 ? clampPatZoom(zv, model.kind) : 1,

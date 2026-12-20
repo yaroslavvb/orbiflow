@@ -14,7 +14,7 @@
 // be drawn as dark belts on top, a tick box: he asked for it to go.)
 
 import { apply, mdot, mul } from './hyp.js';
-import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart } from './chart.js';
+import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt } from './sphere-chart.js';
 import { projectSphereCompat, scaleSphereCompat } from './sphere-draw.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
@@ -701,7 +701,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * what it asks chain-gl to draw.
    */
   const f = {
-    G: null, lod: 0, drsTier: 0, fastLod: false, chart: '', uhpAngle: 0, isUhp: false, isBand: false, isKlein: false, isDisc: false,
+    G: null, lod: 0, drsTier: 0, fastLod: false, chart: '', uhpAngle: 0, isUhp: false, isBand: false, isKlein: false, isRadial: false, isDisc: false,
     dark: false, ground: '', ink: '', edge: '', isFluid: false, marksOff: false, effMotion: null, underPaint: null,
     over: false, sc: null, n: 0, selC: null, selK: null, byF: null, chosen: false, conesShown: null, linesShown: null,
     segsShown: null, glidesShown: null, idealShown: null, RIB: 0, hasAnyWeaveE: false, hasAnyCollarE: false,
@@ -767,6 +767,10 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (o.peircePan !== undefined) D.setPeircePan(o.peircePan);
     if (o.uhpAngle !== undefined) D.uhpAngle = Number.isFinite(o.uhpAngle) ? o.uhpAngle : 0;
     if (o.zoom !== undefined) D.setZoom(o.zoom);
+    // (a fluid print's marks have a pass of their own through the shutter while it moves, o.exposeGenerators. Not in a
+    //  radial view, radial-chart.js: that pass draws a line as the disc's arc or Klein's chord, and a radial view's
+    //  line is neither. There the marks stay with the 2D painter, sharp over the moving ink.)
+    if (o.exposeGenerators && o.kind === 'H' && isRadialChart(D.chart)) o = { ...o, exposeGenerators: false };
     ensureSize();
     syncCenter();
     const G = geom();
@@ -779,7 +783,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.lod = lod;
     drew.drsTier = drsTier;
     drew.coarseCollar = collarFast || !!o.coarseCollar;
-    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isDisc = !isUhp && !isKlein && !isBand;
+    const chart = hypChart(), uhpAngle = hypAngle(), isUhp = chart === 'uhp', isBand = chart === 'band', isKlein = chart === 'klein', isRadial = isRadialChart(chart), isDisc = !isUhp && !isKlein && !isBand && !isRadial;
     const { dark, ground, ink, edge } = themePalette(o);
     const isFluid = !!o.fluid;
     const marksOff = o.marks === false;
@@ -787,7 +791,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const zoomShuts = !isFluid && !o.over && !o.captureSharp && (o.kind === 'H' || (o.kind === 'E' && D.euclidChart === 'plane'));
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     f.G = G; f.lod = lod; f.drsTier = drsTier; f.fastLod = fastLod; f.chart = chart; f.uhpAngle = uhpAngle;
-    f.isUhp = isUhp; f.isBand = isBand; f.isKlein = isKlein; f.isDisc = isDisc; f.dark = dark; f.ground = ground; f.ink = ink;
+    f.isUhp = isUhp; f.isBand = isBand; f.isKlein = isKlein; f.isRadial = isRadial; f.isDisc = isDisc; f.dark = dark; f.ground = ground; f.ink = ink;
     f.edge = edge; f.isFluid = isFluid; f.marksOff = marksOff; f.effMotion = effMotion; f.o = o;
     // which world draws, and the bad orbifold's and the sphere's painters in turn (src/plan-pane.js planPane)
     view.kind = o.kind; view.euclidChart = D.euclidChart; view.isFluid = isFluid; view.sphereCanonScene = !!o.sphereCanonScene;
@@ -1593,7 +1597,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * overlay. Its lines as they stood in D.draw.
    */
   function drawPlane2D(o, f) {
-    const { G, lod, drsTier, fastLod, chart, uhpAngle, isUhp, isBand, isKlein, isDisc, dark, ground, ink, edge, isFluid } = f;
+    const { G, lod, drsTier, fastLod, chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, dark, ground, ink, edge, isFluid } = f;
     const { marksOff, underPaint, over, sc, n, selC, selK, byF, conesShown, linesShown, segsShown, glidesShown } = f;
     const { idealShown, RIB, usedGL, glWeave, glCommas, funnels, showRungs, hasRingOrder, glDrewCones } = f;
     const { glDrewLines, glDrewSegs, glDrewIdeal } = f;
@@ -1621,7 +1625,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!glDrewCones) drew.markStats = { n: {}, big: {}, dots: 0 };
     const p2d = {
       o, G, W, H, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom,
-      chart, uhpAngle, isUhp, isBand, isKlein, isDisc, chartScale,
+      chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, chartScale,
       baseS: G.SBase || G.S, baseR: G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
       sc, n, byF, collarByF: f.collarByF, selC, selK, RIB,
@@ -1705,6 +1709,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     { onTap, onPan, onPanEnd, onReset, onMotion, onTurn, onZoom, isWheelZoomKey, isPainting, onPaintStart, onPaintMove, onPaintEnd },
   );
   D.canUseDomainGL = (opts) => {
+    // (a radial view, radial-chart.js: the folding painter turns a pixel into its point by the disc's, Klein's, the
+    //  half-plane's or the band's formula, and has none for these. The strands painter draws them, by proj().)
+    if (D.kind === 'H' && isRadialChart(D.chart)) return false;
     ensureDomainGLPass();
     return !!(domainGLPass && domainGLPass.canRender && domainGLPass.canRender(opts));
   };

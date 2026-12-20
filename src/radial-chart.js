@@ -1,0 +1,196 @@
+// radial-chart.js — the radial views of the hyperbolic plane: a point rho from the middle of the picture is drawn at
+// the radius r = f(rho) of the disc (0 at the middle, 1 at the rim), in its own direction.
+//
+// His typed ask of Sat 19 Dec 2026: "I want to experiment with views which make it easier to visualize orbifolds, with
+// the central tile taking excessive space, such as oooooo, so maybe Azimuthal equidistant / log-radial disc (r ∝ ρ or
+// r ∝ ln(1+ρ)) ... Hyperbolic equal-area disc (r ∝ sinh(ρ/2) out to a cutoff radius R_max) ... Soft radial pullback
+// (r = tanh(ρ/(2k)) with k ≈ 2–3) ... Give me an option to select some of those."
+//
+//   equi   r = rho / A                      the azimuthal equidistant disc: A is how far the rim is (its reach)
+//   log    r = ln(1 + rho) / ln(1 + A)      the log-radial disc, out to A
+//   area   r = sinh(rho/2) / sinh(A/2)      the equal-area disc, out to A: a tile has the same area wherever it is
+//   soft   r = tanh(rho / (2A))             the soft pullback: the whole plane, A = k (1 is Poincaré's disc)
+//
+// Poincaré's disc is r = tanh(rho/2) and Klein's r = tanh(rho): the same kind of picture, each with painters of its own
+// from before. None of these four keeps angles: along the radius the picture's scale is R f'(rho), across it
+// R f(rho)/sinh(rho), R the rim's radius in px. A line of the plane is neither a circle nor straight in them: it is
+// drawn through its points (chart.js, lineCurve). Pure: no DOM.
+
+/** The radial charts, in the order the view's card shows them. */
+export const RADIAL_CHARTS = Object.freeze(['equi', 'log', 'area', 'soft']);
+const INDEX = { equi: 0, log: 1, area: 2, soft: 3 };
+/** A chart's number among the radial ones (what the shaders are told), or -1. */
+export const radialIndex = (chart) => (INDEX[chart] === undefined ? -1 : INDEX[chart]);
+export const isRadialChart = (chart) => INDEX[chart] !== undefined;
+
+/**
+ * Each chart's one number: its least, its most, and what it is where the surface's tile is not known. For the three
+ * that end at a rim it is the reach, how far from the middle the rim is; for the soft one, k.
+ */
+export const RADIAL_RANGE = Object.freeze({
+  equi: Object.freeze({ min: 2, max: 9, start: 6, name: 'Reach' }),
+  log: Object.freeze({ min: 2, max: 12, start: 8, name: 'Reach' }),
+  area: Object.freeze({ min: 2, max: 8, start: 5, name: 'Reach' }),
+  soft: Object.freeze({ min: 1, max: 4, start: 2.5, name: 'Pull' }),
+});
+/** Does the picture end at a rim that is a circle of the plane (a reach), and not at the plane's own infinity? */
+export const radialEnds = (kind) => kind !== 3;
+
+/**
+ * Where a view puts the middle tile's edge, of the rim's radius, when it opens: his figure for the equidistant disc,
+ * "a tile of radius ρ=3.3 occupies ~40% of the disc instead of 93%, letting the first and second rings of neighbors
+ * read clearly". The soft disc presses the far field together, so it gives the tile a little more.
+ */
+const TILE_AT = Object.freeze({ equi: 0.4, soft: 0.55 });
+/** How many tiles' worth of area the equal-area disc holds when it opens: the middle tile and a ring round it. */
+const TILES_SEEN = 12;
+/** The soft disc opens pulled back at least this far: at 1 it is Poincaré's disc, and choosing it would change nothing. */
+const SOFT_LEAST = 1.5;
+/** The slider's step: a view's opening number is one of the slider's own. */
+export const RADIAL_STEP = 0.05;
+
+/**
+ * What a chart's number is until a hand sets it, by the surface: `area` is the area of its tile (the orbifold's own).
+ * The tile is taken for a disc of that area, of radius rho: the equidistant and the soft disc open with that disc's
+ * edge at TILE_AT of the radius; the log-radial disc opens with the equidistant's reach, the same piece of the plane
+ * with its far part pressed together (a reach that put the tile at 0.4 there would leave a wide ring past the last
+ * tile that can be drawn); and the equal-area disc opens with TILES_SEEN tiles' area inside its rim. So a surface of
+ * large tiles (oooooo: rho 3.09) opens far out, with its middle tile small and its neighbours round it, and one of
+ * small tiles (∗642: rho 0.29) opens near, at the chart's least, filled with tiles that can be told apart: the
+ * numbers that suit the one leave the other a speck in an empty disc, or one tile and no neighbour.
+ * Held to the chart's range and to the slider's step. With no area (or none that is a number) it is the chart's `start`.
+ */
+export function radialStart(chart, area) {
+  const R = RADIAL_RANGE[chart];
+  if (!R) return undefined;
+  if (!Number.isFinite(area) || !(area > 0)) return R.start;
+  const rho = Math.acosh(1 + area / (2 * Math.PI));
+  let a;
+  if (chart === 'equi' || chart === 'log') a = rho / TILE_AT.equi;
+  else if (chart === 'area') a = 2 * Math.asinh(Math.sqrt((TILES_SEEN * area) / (4 * Math.PI)));
+  else a = Math.max(SOFT_LEAST, rho / (2 * Math.atanh(TILE_AT.soft)));
+  return Math.max(R.min, Math.min(R.max, Math.round(a / RADIAL_STEP) * RADIAL_STEP));
+}
+
+const fixedStarts = () => ({ equi: RADIAL_RANGE.equi.start, log: RADIAL_RANGE.log.start, area: RADIAL_RANGE.area.start, soft: RADIAL_RANGE.soft.start });
+const starts = fixedStarts(), state = fixedStarts();
+/** A radial chart's number as it stands (the page keeps it in the address); undefined for any other chart. */
+export const radialParam = (chart) => state[chart];
+/** What it is on this surface until a hand sets it (the address names the number only where it is another). */
+export const radialStartNow = (chart) => starts[chart];
+/** Set it, held to the chart's range. Returns what it now is. */
+export function setRadialParam(chart, v) {
+  const R = RADIAL_RANGE[chart];
+  if (!R) return undefined;
+  const x = Number(v);
+  state[chart] = Number.isFinite(x) ? Math.max(R.min, Math.min(R.max, x)) : starts[chart];
+  return state[chart];
+}
+/** How near the surface's own number a hand's is taken for it: the slider comes to rest there (view-pop.js). */
+export const RADIAL_SNAP = 0.1;
+/**
+ * A surface is opened. A view whose number no hand has set gets the one this surface's tile gives it (radialStart). A
+ * hand's number stays, through a change of surface too (a choice of his is his to change: principle 5; and two
+ * surfaces are compared at one reach), until the hand puts it back on the surface's own. `forget`: a link is opened,
+ * and a number the link does not name is the surface's own.
+ */
+export function startRadialParams(area, forget = false) {
+  for (const c of RADIAL_CHARTS) {
+    const hand = !forget && Math.abs(state[c] - starts[c]) > 1e-9;
+    starts[c] = radialStart(c, area);
+    if (!hand) state[c] = starts[c];
+  }
+}
+/** Back to what each is where no surface is known (the tests). */
+export function resetRadialParams() { Object.assign(starts, fixedStarts()); Object.assign(state, fixedStarts()); }
+
+/** 1 over the chart's measure at its rim: what f divides by. */
+export function radialNorm(kind, a) {
+  if (kind === 0) return 1 / a;
+  if (kind === 1) return 1 / Math.log1p(a);
+  if (kind === 2) return 1 / Math.sinh(a / 2);
+  return 1 / (2 * a);
+}
+
+/** r = f(rho): the picture's radius, 1 at the rim, of a point rho from the middle. */
+export function radialR(kind, a, rho) {
+  if (kind === 0) return rho / a;
+  if (kind === 1) return Math.log1p(rho) / Math.log1p(a);
+  if (kind === 2) return Math.sinh(rho / 2) / Math.sinh(a / 2);
+  return Math.tanh(rho / (2 * a));
+}
+/** rho = f^-1(r), r from 0 to 1 (the soft chart's rim is the plane's infinity: r is held just under 1). */
+export function radialRho(kind, a, r) {
+  if (kind === 0) return r * a;
+  if (kind === 1) return Math.expm1(r * Math.log1p(a));
+  if (kind === 2) return 2 * Math.asinh(r * Math.sinh(a / 2));
+  return 2 * a * Math.atanh(Math.min(r, 1 - 1e-12));
+}
+/** f'(rho): how much of the radius a step along it takes. */
+export function radialDr(kind, a, rho) {
+  if (kind === 0) return 1 / a;
+  if (kind === 1) return 1 / ((1 + rho) * Math.log1p(a));
+  if (kind === 2) return Math.cosh(rho / 2) / (2 * Math.sinh(a / 2));
+  const c = Math.cosh(rho / (2 * a));
+  return 1 / (2 * a * c * c);
+}
+/** f(rho) / sinh(rho): how much of the radius a step across it takes; f'(0) at the middle. */
+export function radialAcross(kind, a, rho) {
+  if (rho < 1e-6) return radialDr(kind, a, 0);
+  return radialR(kind, a, rho) / Math.sinh(rho);
+}
+/** How far from the middle the picture goes: the reach of a chart that ends at a rim, Infinity for the soft one. */
+export const radialReach = (kind, a) => (radialEnds(kind) ? a : Infinity);
+
+/**
+ * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,
+ * radialNorm of the two, unused). Each program that includes this declares the uniform through it.
+ */
+export const RADIAL_GLSL = `
+uniform vec4 uRadial;
+float radialRho(float r) {
+  int kind = int(uRadial.x + 0.5);
+  if (kind == 0) return r * uRadial.y;
+  if (kind == 1) return exp(r / uRadial.z) - 1.0;
+  if (kind == 2) return 2.0 * asinh(r / uRadial.z);
+  return 2.0 * uRadial.y * atanh(min(r, 0.99995));
+}
+float radialR(float rho) {
+  int kind = int(uRadial.x + 0.5);
+  if (kind == 0) return rho / uRadial.y;
+  if (kind == 1) return log(1.0 + rho) * uRadial.z;
+  if (kind == 2) return sinh(0.5 * rho) * uRadial.z;
+  return tanh(rho * uRadial.z);
+}
+float radialDr(float rho) {
+  int kind = int(uRadial.x + 0.5);
+  if (kind == 0) return 1.0 / uRadial.y;
+  if (kind == 1) return uRadial.z / (1.0 + rho);
+  if (kind == 2) return 0.5 * cosh(0.5 * rho) * uRadial.z;
+  float c = cosh(rho * uRadial.z);
+  return uRadial.z / (c * c);
+}
+// (the point of the plane, on the hyperboloid, that the picture shows at k: k in the rim's radii from the middle, y up)
+vec3 radialToQ(vec2 k) {
+  float r = length(k);
+  if (r < 1e-6) return vec3(k / max(radialDr(0.0), 1e-9), 1.0);
+  float rho = radialRho(min(r, 0.99995));
+  return vec3((k / r) * sinh(rho), cosh(rho));
+}
+// (and where the picture shows a point q of the hyperboloid: in the rim's radii from the middle, y up)
+vec2 radialFromQ(vec3 q) {
+  float sh = length(q.xy);
+  if (sh < 1e-6) return q.xy * radialDr(0.0);
+  return (q.xy / sh) * radialR(asinh(sh));
+}
+`;
+
+/**
+ * Tell a program which radial chart is drawn: `uRadial` from a chart's geometry (chart.js, chartGeom: G.rk, G.ra, G.rn
+ * where G.chartId is 5). A program that does not use the uniform, and any other chart, are left alone or told nothing.
+ */
+export function bindRadialUniform(gl, u, G) {
+  if (!u || u.uRadial == null) return;
+  if (G && G.chartId === 5 && G.rk >= 0) gl.uniform4f(u.uRadial, G.rk, G.ra, G.rn, 0);
+  else gl.uniform4f(u.uRadial, 0, 1, 1, 0);
+}

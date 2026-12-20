@@ -1264,8 +1264,10 @@ export function scene(model, R, opts = null) {
     const scRpx = scaleCullOpt.Rpx;
     const scKMin = scaleCullOpt.kMin > 0 ? scaleCullOpt.kMin : 0.75;
     const scSegKMin = scaleCullOpt.segKMin > 0 ? scaleCullOpt.segKMin : Math.max(0.25, scKMin * 0.65);
-    const scZMax = Math.max(1.0, scRpx / scKMin - 1.0);
-    const scSegZMax = Math.max(1.0, scRpx / scSegKMin - 1.0);
+    // (`zOf`: a chart that is not the disc says itself how far out a unit still has so many px, as cosh of it: a radial
+    //  view, page-scene.js, where it is the scale across the radius that gives out first)
+    const scZMax = scaleCullOpt.zOf ? scaleCullOpt.zOf(scKMin) : Math.max(1.0, scRpx / scKMin - 1.0);
+    const scSegZMax = scaleCullOpt.zOf ? scaleCullOpt.zOf(scSegKMin) : Math.max(1.0, scRpx / scSegKMin - 1.0);
     const rScaleFeat = Math.acosh(scZMax);
     const rScaleSeg = Math.acosh(scSegZMax);
     const rScaleMax = Math.max(rScaleFeat, rScaleSeg);

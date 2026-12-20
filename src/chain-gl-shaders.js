@@ -2,6 +2,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
 import { GLSL_HEAD, QUAD_VS, HYP_EDGE_FADE_GLSL } from './gl-utils.js';
+import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
 
 export const FLOW_MAX_TAPS = 44;
@@ -81,7 +82,7 @@ vec4 toNdc(vec2 pos, vec2 size) {
   return vec4((2.0 * pos.x) / size.x - 1.0, 1.0 - (2.0 * pos.y) / size.y, 0.0, 1.0);
 }`;
 
-const PROJ_GLSL = `
+const PROJ_GLSL = RADIAL_GLSL + `
 vec2 proj(vec3 p, out float k) {
   if (uChart == 3) {
     k = uRpx;
@@ -105,6 +106,18 @@ vec2 proj(vec3 p, out float k) {
     float invZ = 1.0 / z;
     k = (uRpx * invZ) / sqrt(z);
     return vec2(uCenter.x + uRpx * p.x * invZ, uCenter.y - uRpx * p.y * invZ);
+  }
+  if (uChart == 5) {
+    // (a radial view: the point's own direction, at the radius f(rho); k is what an area takes, as Klein's is)
+    float sh = length(p.xy);
+    if (sh < 1e-6) {
+      k = uRpx * radialDr(0.0);
+      return vec2(uCenter.x + k * p.x, uCenter.y - k * p.y);
+    }
+    float rho = asinh(sh);
+    float kt = uRpx * min(64.0, radialR(rho)) / sh;
+    k = sqrt(kt * uRpx * radialDr(rho));
+    return vec2(uCenter.x + kt * p.x, uCenter.y - kt * p.y);
   }
   k = uRpx / max(1e-4, 1.0 + p.z);
   return vec2(uCenter.x + k * p.x, uCenter.y - k * p.y);
@@ -222,6 +235,17 @@ void main() {
     vec2 q = pCurr.xy * invZ;
     float qt = q.x * bn.y + q.y * bn.x;
     kWidth = (uRpx * invZ) * sqrt(invZ * invZ + qt * qt);
+  }
+  if (uChart == 5) {
+    // (a radial view: across a ribbon that runs round the middle a unit has the radius's scale, across one that runs
+    //  along the radius the other's, and between the two as its normal stands)
+    float sh = length(pCurr.xy);
+    if (sh > 1e-6) {
+      float rho = asinh(sh);
+      float along = uRpx * radialDr(rho), across = uRpx * radialR(rho) / sh;
+      float bnr = dot(bn, vec2(pCurr.x, -pCurr.y) / sh);
+      kWidth = sqrt(along * along * bnr * bnr + across * across * (1.0 - bnr * bnr));
+    }
   }
 
   float halfW, aaPad;
@@ -1205,7 +1229,17 @@ uniform vec4 uLabGate;
 uniform int uFast;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${FLOW_LAB_GLSL}
+${SRGB_LINEAR_GLSL}${FLOW_LAB_GLSL}${RADIAL_GLSL}
+// (a round chart that is not Poincare's disc, to it and back: Klein's disc, and a radial view, chart 5; q and what is
+//  returned are in the rim's radii)
+vec2 roundToW(vec2 q, float r2) {
+  if (uChart == 5) { vec3 Q = radialToQ(q); return Q.xy / (1.0 + Q.z); }
+  return q / (1.0 + sqrt(max(0.0, 1.0 - r2)));
+}
+vec2 roundFromW(vec2 w) {
+  if (uChart == 5) { float d = max(1e-7, 1.0 - dot(w, w)); return radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d); }
+  return (2.0 * w) / (1.0 + dot(w, w));
+}
 vec2 uhpMobApply(vec4 m, vec2 z) {
   float dr = m.z * z.x + m.w, di = m.z * z.y;
   float invD = 1.0 / max(1e-20, dr * dr + di * di);
@@ -1231,7 +1265,7 @@ vec2 discToChartCss(vec2 w) {
     float d = max(1e-8, wr.x * wr.x + (1.0 - wr.y) * (1.0 - wr.y));
     return vec2(uRect.x, uUhp.x) + (vec2(2.0 * wr.x, max(0.0, 1.0 - dot(wr, wr))) / d) * uUhp.y;
   }
-  return uRect.xy + ((2.0 * w) / (1.0 + dot(w, w))) * uRect.z;
+  return uRect.xy + roundFromW(w) * uRect.z;
 }
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
@@ -1306,7 +1340,7 @@ void main() {
       q *= inversesqrt(r2) * 0.999;
       r2 = dot(q, q);
     }
-    vec2 w = q / (1.0 + sqrt(max(0.0, 1.0 - r2)));
+    vec2 w = roundToW(q, r2);
     if (uJit.x > 0.5) w = labApply(labExp((uLabSpan.y - uLabSpan.x) * ph * invN), w);
     vec2 srcCenter = uSrcRect.z > 0.0 ? uSrcRect.xy : uRect.xy;
     float srcR = uSrcRect.z > 0.0 ? uSrcRect.z : uRect.z;
@@ -1316,7 +1350,7 @@ void main() {
       for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
         if (j >= uTaps) break;
         vec2 wj = labApply(uTapsMat[j], w);
-        vec2 posj = srcCenter + ((2.0 * wj) / (1.0 + dot(wj, wj))) * srcR;
+        vec2 posj = srcCenter + roundFromW(wj) * srcR;
         acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
       }
       vec4 outCol = encodeOut(acc * invN);
@@ -1328,7 +1362,7 @@ void main() {
       if (j >= uTaps) break;
       float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
       vec2 wj = labApply(uTapsMat[j], w);
-      vec2 qj = ((2.0 * wj) / (1.0 + dot(wj, wj))) * zScale;
+      vec2 qj = roundFromW(wj) * zScale;
       if (dot(qj, qj) < 0.9995) {
         vec2 posj = srcCenter + qj * srcR;
         acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
@@ -1362,7 +1396,7 @@ void main() {
       q *= inversesqrt(r2) * 0.999;
       r2 = dot(q, q);
     }
-    w = q / (1.0 + sqrt(max(0.0, 1.0 - r2)));
+    w = roundToW(q, r2);
   }
 
   float g = 1.0;
@@ -1377,13 +1411,13 @@ void main() {
     if (j >= uTaps) break;
     float tau = mix(uLabSpan.x, uLabSpan.y, (float(j) + ph) * invN) * g;
     vec2 posj = discToChartCss(labApply(labExp(tau), w));
-    if (uChart == 2 || (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= (uChart == 4 ? 0.0 : uUhp.x) && posj.y <= uCssSize.y)) {
+    if (uChart == 2 || uChart == 5 || (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= (uChart == 4 ? 0.0 : uUhp.x) && posj.y <= uCssSize.y)) {
       acc += sampleLin(clamp(posj / uCssSize, vec2(0.0), vec2(1.0)));
       wSum += 1.0;
     }
   }
   vec4 finCol = wSum > 0.0 ? encodeOut(acc / wSum) : encodeOut(sampleLin(uv0));
-  o = (uApplyRim > 0.5 && uChart == 2) ? vec4(finCol.rgb * rimCovK, finCol.a * rimCovK) : finCol;
+  o = (uApplyRim > 0.5 && (uChart == 2 || uChart == 5)) ? vec4(finCol.rgb * rimCovK, finCol.a * rimCovK) : finCol;
 }`;
 
 export const FLOW_DISC_FAST_FS = `${FLOW_COMMON_HEAD}uniform float uApplyRim;

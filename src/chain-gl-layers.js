@@ -7,7 +7,7 @@ import {
   clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams, generatorLineSample,
   hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
 } from './marks.js';
-import { projectInto, scaleMax, markAngleChart, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID } from './chart.js';
+import { projectInto, scaleMax, markAngleChart, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID, RADIAL_ID } from './chart.js';
 import { projectEuclidInto, euclidMarkAngle, EUCLID_RING_COPIES } from './euclid-chart.js';
 import { BAND, FRIEZE_PERIOD } from './euclidean.js';
 import { discLine } from './arcs.js';
@@ -752,6 +752,7 @@ function drawRibbonBatchPass(ctx, frame, poly, entry, geom, instCount, vbo, byte
 function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
   const { isEuclid, isDisc, isUhp, isKlein, G, W, H, sceneIdeal, useCull } = frame;
   if (isEuclid || !sceneIdeal || !sceneIdeal.length || !ctx.cuspFillP) return;
+  if (G && G.chartId === RADIAL_ID) return;                  // (a horodisc is a round disc in Poincare's and in Klein's alone)
   let cuspE = 0;
   for (let fi = 0; fi < fillStrands.length; fi++) {
     const e = fillStrands[fi].poly.cuspE;
@@ -1639,7 +1640,11 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   const { gl } = ctx;
   const frame = ctx._frame;
   const isEuclid = params.isEuclid, G = params.G, sharpLinear = params.sharpLinear;
-  const zoom = params.zoom ?? 1, scaleE = params.scaleE ?? 1, drawLines = params.drawLines !== false;
+  // (a radial view, chart 5, radial-chart.js: a line there is neither the disc's arc nor Klein's chord, which is what
+  //  this painter's lines, funnels and cusps' discs are drawn as. They are left to the 2D painter, which draws a line
+  //  through its points; the strands, the fills, the figures and the cone marks go through proj() and are drawn here.)
+  const radialView = !isEuclid && G && G.chartId === RADIAL_ID;
+  const zoom = params.zoom ?? 1, scaleE = params.scaleE ?? 1, drawLines = params.drawLines !== false && !radialView;
 
   const gRgb = parseHexRgb(params.ground), gCol = fluidMarks ? null : toColor3(gRgb, sharpLinear);
   const edgeRgb = parseHexRgb(params.edge);
@@ -1690,6 +1695,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
 
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
+  ctx._sceneRes.leftToCanvas = false;                        // (the record is kept between frames: said anew by each)
   if (params.bandField) { drawBandField(ctx, frame, params.bandField); return ctx._sceneRes; }
   if (params.lineField) { drawLineField(ctx, frame, params.lineField); return ctx._sceneRes; }
   drawGroundLayer(ctx, frame);
@@ -1705,7 +1711,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   }
   const outlineFirst = isOutlineOnlyCollar(frame.collar);
   drawEuclidOpenTintLayer(ctx, frame);
-  const funnelCount = params.noFunnelFill ? 0 : drawFunnelTintLayer(ctx, frame);
+  const funnelCount = params.noFunnelFill || radialView ? 0 : drawFunnelTintLayer(ctx, frame);
   if (outlineFirst) drawRibbonsLayer(ctx, frame);
   drawCommasLayer(ctx, frame);
   drawWeaveLayer(ctx, frame);
@@ -1719,6 +1725,9 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   res.drewLines = drawLines;
   res.drewSegs = drawLines;
   res.drewIdeal = drawLines && !isEuclid;
+  // (in a radial view the lines, the funnels and the cusps were left to the 2D painter, above: said apart from
+  //  drewLines, which is also false where a caller asked for no lines and the overlay still counts as drawn here)
+  res.leftToCanvas = radialView;
   res.submitted = frame.submitted;
   res.generatorLine = frame.generatorLine;
   return res;

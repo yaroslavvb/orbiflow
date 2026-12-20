@@ -1,6 +1,7 @@
 // fidelity-math.js — Pure GLSL shader sources, CPU pixel/ghosting analysis, and camera motion math.
 
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
+import { isRadialChart } from './radial-chart.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { chartGeom, projectInto, unproject, BAND_ID } from './chart.js';
 import { bandMaxTravelPx } from './chain-gl-geom.js';
@@ -629,7 +630,7 @@ export function computeCameraFidelityMotion({
   const speedPx = flowPx + zoomPx + slidePx;
   const rawWarpZoom = zoomRatio * warpScale;
   const warpZoom = Number.isFinite(rawWarpZoom) && rawWarpZoom > 0.05 && rawWarpZoom < 20 ? rawWarpZoom : zoomRatio;
-  const isCircular = (kind === 'H' && (chart === 'disc' || chart === 'klein'))
+  const isCircular = (kind === 'H' && (chart === 'disc' || chart === 'klein' || isRadialChart(chart)))
     || (kind === 'S' && isSphereDiscChart(chart))
     || (kind === 'E' && (chart === 'riemann' || chart === 'proj'));
   // A centred spin has no heading at the centre. Retain the sign of

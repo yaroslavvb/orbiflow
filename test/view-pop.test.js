@@ -4,7 +4,7 @@
 // turn of the wheel), and the hold that opens it (src/page-ui-input.js, holdOpens): one press, one answer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VIEW_ZOOM_DETENTS, VIEW_CARD_LEAST, zoomOfSlider, sliderOfZoom, zoomText, detentAt, angleAt, turnBetween } from '../src/view-pop.js';
+import { VIEW_ZOOM_DETENTS, VIEW_CARD_LEAST, zoomOfSlider, sliderOfZoom, zoomText, detentAt, angleAt, turnBetween, restOn } from '../src/view-pop.js';
 import { holdOpens } from '../src/page-ui-input.js';
 import { PATH } from '../src/play-path.js';
 import { cardSpot } from '../src/float-place.js';
@@ -59,7 +59,23 @@ test('the wheel turns the picture by the angle the hand goes round its middle, t
   assert.ok(Math.abs(sum - 2 * Math.PI) < 1e-9);
 });
 
-test('on a phone the card stands under the bar, the picture whole over it: a place that holds 150 px of it is taken', () => {
+test('a view\'s own number comes to rest on the one its surface gives it, within the snap, and nowhere else', () => {
+  // (oooooo's equidistant disc: the surface's own reach is 7.7, the snap a tenth)
+  assert.equal(restOn(7.65, 7.7, 0.1), 7.7);
+  assert.equal(restOn(7.8, 7.7, 0.1), 7.7);
+  assert.equal(restOn(7.6, 7.7, 0.1), 7.7, 'the edge of the snap rests too');
+  assert.equal(restOn(7.55, 7.7, 0.1), 7.55, 'past it the number is the hand\'s');
+  assert.equal(restOn(7.85, 7.7, 0.1), 7.85);
+  assert.equal(restOn(7.7, 7.7, 0.1), 7.7);
+  assert.equal(restOn(5, 7.7, 0.1), 5);
+  // (at the slider's end: ∗642's own reach is the least, 2)
+  assert.equal(restOn(2.05, 2, 0.1), 2);
+  assert.equal(restOn(2.15, 2, 0.1), 2.15);
+  // (no own number, or no snap: where the hand left it)
+  for (const [own, snap] of [[undefined, 0.1], [null, 0.1], [NaN, 0.1], [7.7, 0], [7.7, undefined], [7.7, -1]]) assert.equal(restOn(7.65, own, snap), 7.65, `${own}, ${snap}`);
+});
+
+test('on a phone the card stands under the bar, the picture whole over it: a place that holds 120 px of it is taken', () => {
   // (the Pixel 10's window, the bar's key at its foot, the picture over it, a card 180 px tall and one 420)
   const win = { l: 0, t: 0, r: 443, b: 771 }, key = { l: 303, t: 535, r: 341, b: 573 };
   const places = [{ left: 8, top: key.b + 8 }, { left: 8, top: 105 }];
@@ -71,6 +87,12 @@ test('on a phone the card stands under the bar, the picture whole over it: a pla
   assert.ok(tall.room >= VIEW_CARD_LEAST && tall.room < 420);
   const asACard = cardSpot({ w: 427, h: 420, win, keys: [key], places });
   assert.equal(asACard.top, 105);
+  // (in Spacesheep's frame the window is 50 px shorter, 132 px are left under the bar: a radial view's card, one row
+  //  taller than those, still stands there, and its last row scrolls)
+  const frame = { l: 0, t: 0, r: 443, b: 721 };
+  const radial = cardSpot({ w: 427, h: 164, win: frame, keys: [key], places, least: VIEW_CARD_LEAST });
+  assert.equal(radial.top, key.b + 8);
+  assert.equal(radial.room, 132);
 });
 
 // ---- the hold: a key that is held, right-clicked or asked by the menu key opens the card; a press does what it did

@@ -1,6 +1,7 @@
 // page-loop.js — Coordinated frame loop stages, camera accumulators, LOD/DRS governor, and 2D/3D draw orchestration.
 
 import { loop, request, later } from './loop.js';
+import { isRadialChart } from './radial-chart.js';
 import { perf } from './perf.js';
 import { flag } from './flags.js';
 import { encode, cutsOf, badDiagram, sigText } from './model.js';
@@ -536,7 +537,7 @@ export function createPageLoop(deps) {
     let posKey = '';
     if (noRim) {
       zoomKey = 'norim';
-    } else if (!deepNow && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein')) || (m.kind === 'S' && isSphereDiscChart(chartNow)))) {
+    } else if (!deepNow && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)))) {
       const rpx = typeof disc.Rpx === 'function' ? disc.Rpx() : 0;
       const cornerR = Math.hypot(Math.max(cx, box.width - cx), Math.max(cy, box.height - cy)) + 2;
       if (rpx > cornerR) zoomKey = 'offscreen';

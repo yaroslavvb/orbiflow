@@ -20,7 +20,7 @@ import { createStage3 } from './gl3.js';
 import { parseHexRgb } from './gl-math.js';
 import { createDisc } from './disc.js';
 import { createFluidLoop } from './fluid-loop.js';
-import { CHARTS, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
+import { CHARTS_MORE, isHypChart, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, chartZoomMax, isRadialChart, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
 import {
   DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom,
   enterDeepFromChart, exitDeepToChart, stepDeepZoom, maybePushCheckpoint,
@@ -30,7 +30,7 @@ import { SPHERE_CHARTS, sphereSubtype, normSphereChart, sphereChartOf } from './
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { apply, mul, inv, frameToward, dist, fromDisc, footOn, pointOn, rot, tidy, turnOf, unitPt, straightStep, partStep, turnAbout, horoDist, ORIGIN } from './hyp.js';
-import { keyOf, cusped, funnelAt, funnelled } from './tree.js';
+import { keyOf, cusped, funnelAt, funnelled, areaOfState } from './tree.js';
 import { isIosThirdPartyWebKit, createIos120HzController } from './vendor/motion/ios-120hz.js';
 import { createMotionPacer, parseMotionConfig, so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { parseSoftSizes, setSoftSizes } from './exposure.js';
@@ -70,6 +70,8 @@ import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
 import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, installViewPop, createPrintMenuUI, installPenHover, installPageInputListeners } from './page-ui-input.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
+import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow, setRadialParam, startRadialParams } from './radial-chart.js';
+import { radialViewDraws } from './plan-views.js';
 import { printedShape } from './printed-shapes.js';
 import { createSurfaceViews } from './page-surface-views.js';
 import { createGuestKinds } from './page-guest-kinds.js';
@@ -188,7 +190,7 @@ const clocksCamAnew = () => { clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksC
 let playRide = null, trip = 0, moves = 0;
 let movedAt = 0;
 const PAT_ZOOM_MIN = 0.35, PAT_ZOOM_MAX = 8.0, PAT_ZOOM_MAX_H = Infinity;
-const patZoomMax = (kind = (m ? m.kind : 'H')) => (kind === 'H' ? PAT_ZOOM_MAX_H : (kind === 'E' && typeof activeEuclidChart === 'function' && activeEuclidChart() === 'ring' ? 3.2 : PAT_ZOOM_MAX));
+const patZoomMax = (kind = (m ? m.kind : 'H')) => (kind === 'H' ? Math.min(PAT_ZOOM_MAX_H, chartZoomMax(chartKind)) : (kind === 'E' && typeof activeEuclidChart === 'function' && activeEuclidChart() === 'ring' ? 3.2 : PAT_ZOOM_MAX));
 const clampPatZoom = (z, kind) => (Number.isFinite(z) && z > 0 ? Math.max(PAT_ZOOM_MIN, Math.min(patZoomMax(kind), z)) : 1);
 let patZoom = 1, patLogZoom = 0, zKeyHeld = false;
 const paintingTorus = () => print.torusMode === 'paint';
@@ -813,9 +815,33 @@ function leaveBand(kind) {
   if (Number.isFinite(a) && Math.abs(Math.sin(a / 2)) > 1e-9) moveStep({ S: rot(a) }, 0, true, true);
 }
 
+/**
+ * A radial view's own number is set (the view's card): how far its rim is, or how far the soft disc is pulled back. The
+ * picture is another from then on: the scene, the ink's place in it and the address follow.
+ */
+function setChartParam(v) {
+  if (!m || m.kind !== 'H' || !isRadialChart(chartKind)) return;
+  const was = radialParam(chartKind), now = setRadialParam(chartKind, v);
+  if (now === was) return;
+  fidelity.suppress(450);
+  moves++;
+  scStale = true; dirty2 = true;
+  if (fluid) fluid.markDirty();
+  movedAt = performance.now();
+  request();
+  address();
+}
+
+/**
+ * Which prints a radial view draws is the plan's to say (plan-views.js, radialViewDraws). Under the others such a view
+ * is gray in the view's card, with these words.
+ */
+const RADIAL_WHY = 'Not with this print';
+
 function setChart(kind, quiet = false) {
-  const isSphere = SPHERE_CHARTS.includes(kind), isHyp = CHARTS.includes(kind), isEuclid = EUCLID_CHARTS.includes(kind);
+  const isSphere = SPHERE_CHARTS.includes(kind), isHyp = isHypChart(kind), isEuclid = EUCLID_CHARTS.includes(kind);
   if (!isSphere && !isHyp && !isEuclid) return;
+  if (isHyp && isRadialChart(kind) && m && m.kind === 'H' && !radialViewDraws(print.kind)) return;
   fidelity.suppress(450);
   pageFidelity.resetFidelityZoom(patZoom || 1);
   const sub = isEuclid ? (euclidSubtype(m) || 'wallpaper') : null;
@@ -849,6 +875,7 @@ function setChart(kind, quiet = false) {
     if (changed && chartKind === 'band') leaveBand(kind);
     chartKind = kind;
     if (patZoom < patZoomMin()) { setZoom(patZoomMin(), true); pageFidelity.resetFidelityZoom(patZoom); }
+    if (patZoom > patZoomMax('H')) { setZoom(patZoomMax('H'), true); pageFidelity.resetFidelityZoom(patZoom); }
     if (kind !== 'uhp' && m && m.kind === 'H') {
       for (let k = 0; k < 3; k++) {
         const C = fence(m);
@@ -1553,7 +1580,8 @@ function zoomPattern(factor, x = NaN, y = NaN, dLogZArg = NaN) {
   if (m && m.kind === 'H' && (dLogZIn > 0 || dLogZIn < 0)) {
     const deepCur = disc.deep ? disc.deep() : null;
     const minLogZ = Math.log(patZoomMin());
-    const targetLogZ = Math.max(minLogZ, patLogZoom + dLogZIn);
+    // (a view whose zoom has an end, a radial one, stops there: the deep camera past 16 is not for it)
+    const targetLogZ = Math.min(Math.log(patZoomMax('H')), Math.max(minLogZ, patLogZoom + dLogZIn));
     if (deepCur || targetLogZ > DEEP_ENTER_LOG_Z) {
       if (Math.abs(targetLogZ - patLogZoom) < 1e-11) return false;
       if (!inTick) pageLoop.beforePan();
@@ -2407,8 +2435,15 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   if (look) playCtrl.setPrintPaused(look.printPaused, look.print === 'clocks' || look.print === 'draw' ? look.printTime : null);
   if (look) playCtrl.setPath(look.path || null, true); else if (!m || sigText(m) !== sigText(model)) playCtrl.setPath(null, true);
   if (look) centreAt = look.centreAt || null; else if (!m || sigText(m) !== sigText(model)) centreAt = null;
+  const surfaceWas = m ? sigText(m) : null;
   m = model;
   if (look && m.kind === 'H' && look.chart) chartKind = look.chart;
+  // (a surface that is opened gives each radial view the number its own tile asks for, radial-chart.js, radialStart:
+  //  large tiles open far out, small ones near. A hand's number stays, through the surface's sliders and cuts and
+  //  through a change of surface, until the hand puts it back. A link says what it means: its own number, or the
+  //  surface's.)
+  if (m.kind === 'H' && (look || surfaceWas !== sigText(m))) startRadialParams(areaOfState(m.st), !!look);
+  if (look && m.kind === 'H' && isRadialChart(chartKind) && look.chartParam !== null && look.chartParam !== undefined) setRadialParam(chartKind, look.chartParam);
   if (look && m.kind === 'S' && look.sphereChart) sphereChart = look.sphereChart;
   if (m.kind === 'E') {
     const sub = euclidSubtype(m) || 'wallpaper';
@@ -2434,7 +2469,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   if (disc.setDeep) disc.setDeep(null);
   disc.setViewOffset(...(look?.viewOffset ?? []));
   if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
-  if (m.kind === 'H' && look && look.deep) {
+  if (m.kind === 'H' && look && look.deep && !isRadialChart(chartKind)) {
     const ld = look.deep;
     const baseUnit = disc.RpxBase();
     const chartId = chartKind === 'uhp' ? 1 : chartKind === 'klein' ? 2 : chartKind === 'band' ? 4 : 0;
@@ -2452,7 +2487,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
     patLogZoom = ld.logZ;
     patZoom = safeLinearZoom(patLogZoom);
   } else {
-    patZoom = Math.max(patZoomMin(), look ? look.zoom : 1);
+    patZoom = Math.min(patZoomMax(m.kind), Math.max(patZoomMin(), look ? look.zoom : 1));
     patLogZoom = Math.log(patZoom);
     if (disc.setZoom) disc.setZoom(patZoom);
     if (m.kind === 'H' && patLogZoom > DEEP_ENTER_LOG_Z) {
@@ -2509,6 +2544,8 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   if (look) { setMain(look.tab, true); setDecompose(look.dec, true); setInfo(look.info, true, look.infoAt); tabForBad = m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
   else if (tabForBad && m.kind !== 'B') setMain('pattern', true);
   if (!(look && look.named) && isWoven(print.kind)) print.kind = wovenKind();
+  // (a link that names a radial view under a print it does not draw opens as Poincaré's disc)
+  if (m.kind === 'H' && isRadialChart(chartKind) && !radialViewDraws(print.kind)) { chartKind = 'disc'; uhpAngle = uhpAngleFor(m, chartKind); disc.setChart(activeChart(), uhpAngle); syncChartUI(); }
   listed(print.kind);
   if (look) setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
   else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(getViscosity());
@@ -2820,6 +2857,8 @@ function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) 
   if (print.unpainted) { print.unpainted = false; syncTorus(); }
   if (!printMenuUI.applyPrint(kind, exact, { explicit, quiet })) return;
   if (print.torusMode) syncTorus(true);
+  // (a print that a radial view does not draw: the picture goes back to Poincaré's disc, where every print is drawn)
+  if (m && m.kind === 'H' && isRadialChart(chartKind) && !radialViewDraws(print.kind)) { setChart('disc', true); if (!quiet) address(); }
   if (!takesTc(print.kind)) tcDialog.close(false);                          // (a print that takes no assignment)
   else tcDialog.sync(true);                                                 // (and says what it says in the print's own words)
   clocksSync();
@@ -3029,11 +3068,22 @@ centreUI = installCentrePop({
  */
 viewUI = installViewPop({
   $,
-  views: () => { const v = viewsUI.viewsNow(); return { ...v, picOf: (id) => viewsUI.viewPic(v.family, id) }; },
+  // (on a hyperbolic surface the card has the radial views beside the list's: his ask of Sat 19 Dec 2026, "Give me an
+  //  option to select some of those". Unfold's own two, the disc and Klein's disc, stay as they are.)
+  views: () => {
+    const v = viewsUI.viewsNow();
+    // (each view keeps its place in the card whichever is in front: the list's own, then the four radial ones in
+    //  their order. The list has the radial one in front as its last line; here it stands among the four.)
+    const ids = v.family === 'H' ? [...v.ids.filter((c) => !isRadialChart(c)), ...CHARTS_MORE] : v.ids;
+    return { ...v, ids, picOf: (id) => viewsUI.viewPic(v.family, id), whyNot: (id) => (v.family === 'H' && isRadialChart(id) && !radialViewDraws(print.kind) ? RADIAL_WHY : '') };
+  },
   setView: (id) => setChart(id),
   // (the slider ends at 8, where a flat and a round picture's zoom ends; a hyperbolic one goes on under a wheel)
   zoom: () => (m && m.kind !== 'B' ? { z: patZoom, min: patZoomMin(), max: Math.min(patZoomMax(), PAT_ZOOM_MAX) } : null),
   zoomBy: (d) => { if (disc.zoomBy) disc.zoomBy(d); },
+  // (a radial view's own number, its reach or the soft disc's pull: radial-chart.js)
+  param: () => (m && m.kind === 'H' && isRadialChart(chartKind) ? { name: RADIAL_RANGE[chartKind].name, v: radialParam(chartKind), min: RADIAL_RANGE[chartKind].min, max: RADIAL_RANGE[chartKind].max, own: radialStartNow(chartKind), snap: RADIAL_SNAP } : null),
+  setParam: (v) => setChartParam(v),
   // (as turnPattern has it: a band and a frieze's strip lie level, and a frieze turns only as a ring or on the ball)
   canTurn: () => !!m && m.kind !== 'B' && !disc.lockY && !(m.kind === 'H' && chartKind === 'band')
     && !(m.kind === 'E' && isFrieze(m) && activeEuclidChart() !== 'ring' && activeEuclidChart() !== 'riemann'),

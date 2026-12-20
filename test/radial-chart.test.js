@@ -1,0 +1,327 @@
+// The radial views of the hyperbolic plane (src/radial-chart.js and their place in src/chart.js). His typed ask of
+// Sat 19 Dec 2026: "I want to experiment with views which make it easier to visualize orbifolds, with the central tile
+// taking excessive space, such as oooooo, so maybe Azimuthal equidistant / log-radial disc ... Hyperbolic equal-area
+// disc ... Soft radial pullback ... Give me an option to select some of those."
+// Here: the four profiles and their inverses, the chart's projection and its way back, its two scales against the
+// projection's own differences, the heading of a mark, a line drawn through its points, and the names the page goes by.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  RADIAL_CHARTS, RADIAL_RANGE, RADIAL_STEP, RADIAL_SNAP, isRadialChart, radialIndex, radialParam, setRadialParam, resetRadialParams,
+  radialStart, radialStartNow, startRadialParams,
+  radialR, radialRho, radialDr, radialAcross, radialNorm, radialEnds,
+} from '../src/radial-chart.js';
+import {
+  CHARTS, CHARTS_OFFERED, CHARTS_MORE, CHART_NAMES, RADIAL_ID, isHypChart, chartsListed, normChart, chartOf, chartZoomMin, chartZoomMax,
+  chartGeom, project, projectInto, unproject, unprojectNearRim, scaleMax, scalesAt, projectIdeal, markAngleChart,
+  cornerRadius, viewRadius, sightOf, funnelView, radialCurve, radialLineSeen, radialScaleAtPx, radialSeen,
+} from '../src/chart.js';
+
+const W = 1000, H = 800;
+const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
+/** The point rho from the middle in the direction th. */
+const at = (rho, th) => [Math.sinh(rho) * Math.cos(th), Math.sinh(rho) * Math.sin(th), Math.cosh(rho)];
+/** The Lorentz product: a line's points are those with mdot(q, n) = 0. */
+const mdot = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
+const each = (fn) => { for (const chart of RADIAL_CHARTS) { resetRadialParams(); fn(chart, radialIndex(chart), radialParam(chart)); } resetRadialParams(); };
+
+test('the four charts: their names, their numbers, and what a hand may set', () => {
+  assert.deepEqual([...RADIAL_CHARTS], ['equi', 'log', 'area', 'soft']);
+  assert.deepEqual([...CHARTS_MORE], [...RADIAL_CHARTS]);
+  for (const c of RADIAL_CHARTS) {
+    // (not among CHARTS, the list the sweeps and the night's lab go through: a radial view is the card's)
+    assert.ok(isRadialChart(c) && isHypChart(c) && !CHARTS.includes(c) && !CHARTS_OFFERED.includes(c), c);
+    assert.ok(CHART_NAMES[c] && /disc$/.test(CHART_NAMES[c]), c);
+    const R = RADIAL_RANGE[c];
+    assert.ok(R.min < R.start && R.start < R.max && (R.name === 'Reach' || R.name === 'Pull'), c);
+    assert.equal(normChart(c), c);
+    assert.equal(chartOf('#k=*642&chart=' + c + '&print=jets'), c);
+    assert.equal(chartZoomMax(c), 8, 'a radial view is zoomed to 8 at most: the deep camera past 16 does not know it');
+    assert.equal(chartZoomMin(c), 0.35);
+  }
+  for (const c of ['disc', 'klein', 'band', 'uhp']) { assert.ok(!isRadialChart(c) && isHypChart(c)); assert.equal(chartZoomMax(c), Infinity); }
+  assert.deepEqual([...CHARTS], ['disc', 'uhp', 'klein', 'band']);
+  assert.equal(isHypChart('globe'), false);
+  assert.equal(normChart('nothing'), 'disc');
+  // (the short list keeps its three, with the view in front where it is another: as the half-plane was listed before)
+  assert.deepEqual(chartsListed('disc'), ['disc', 'klein', 'band']);
+  assert.deepEqual(chartsListed('uhp'), ['disc', 'uhp', 'klein', 'band']);
+  assert.deepEqual(chartsListed('equi'), ['disc', 'klein', 'band', 'equi']);
+  assert.deepEqual(chartsListed('soft'), ['disc', 'klein', 'band', 'soft']);
+  // (a hand's number is held to the chart's range, and a chart that has none has none)
+  assert.equal(setRadialParam('equi', 100), RADIAL_RANGE.equi.max);
+  assert.equal(setRadialParam('equi', -3), RADIAL_RANGE.equi.min);
+  assert.equal(setRadialParam('soft', 2), 2);
+  assert.equal(radialParam('soft'), 2);
+  assert.equal(setRadialParam('disc', 4), undefined);
+  assert.equal(radialParam('disc'), undefined);
+  resetRadialParams();
+  assert.equal(radialParam('soft'), RADIAL_RANGE.soft.start);
+});
+
+test('a view opens by the surface\'s tile: large tiles far out, small ones near, his 40 parts in a hundred for the equidistant disc', () => {
+  // (a tile is taken for the disc of its area: its radius)
+  const rhoOf = (area) => Math.acosh(1 + area / (2 * Math.PI));
+  const AREAS = { '*642': Math.PI / 12, '23∞': Math.PI / 3, 3333: (4 * Math.PI) / 3, o: 2 * Math.PI, oo: 4 * Math.PI, ooo: 8 * Math.PI, oooooo: 20 * Math.PI };
+  // his surface, oooooo: the equidistant disc opens with the tile's edge at 0.4 of the radius ("a tile of radius ρ=3.3
+  // occupies ~40% of the disc instead of 93%"), where Poincaré's disc has it at 0.91
+  const big = AREAS.oooooo, rho = rhoOf(big);
+  assert.ok(near(rho, 3.0890, 1e-4), `the disc of oooooo's area has the radius ${rho}`);
+  assert.ok(Math.abs(radialR(0, radialStart('equi', big), rho) - 0.4) < 0.005, 'equidistant: at 0.4');
+  assert.ok(Math.tanh(rho / 2) > 0.9, 'Poincaré: past 0.9');
+  assert.equal(radialStart('log', big), radialStart('equi', big), 'log-radial: the equidistant\'s reach, the same piece of the plane');
+  assert.ok(radialR(1, radialStart('log', big), rho) < 0.7, 'log-radial: the tile\'s edge is well inside');
+  assert.ok(Math.abs(radialR(3, radialStart('soft', big), rho) - 0.55) < 0.01, 'soft: at 0.55');
+  assert.equal(radialStart('soft', big), 2.5, 'the soft disc\'s pull on oooooo is his "k ≈ 2–3"');
+  // the equal-area disc opens with a dozen tiles' area inside its rim: 4 pi sinh^2(A/2) = 12 tiles
+  for (const name of ['o', 'oo', 'ooo', 'oooooo']) {
+    const A = radialStart('area', AREAS[name]), tiles = (4 * Math.PI * Math.sinh(A / 2) ** 2) / AREAS[name];
+    assert.ok(Math.abs(tiles - 12) < 0.8, `${name}: ${tiles} tiles in the equal-area disc at ${A}`);
+  }
+  // small tiles open at the chart's least (the soft disc at 1.5: at 1 it is Poincaré's disc), filled and told apart
+  for (const name of ['*642', '23∞']) {
+    assert.deepEqual(RADIAL_CHARTS.map((c) => radialStart(c, AREAS[name])), [2, 2, 2, 1.5], name);
+  }
+  // a larger tile never opens nearer; every start is in the chart's range and is one of the slider's own numbers
+  const names = Object.keys(AREAS).sort((a, b) => AREAS[a] - AREAS[b]);
+  for (const c of RADIAL_CHARTS) {
+    const R = RADIAL_RANGE[c];
+    let was = -Infinity;
+    for (const name of names) {
+      const v = radialStart(c, AREAS[name]);
+      assert.ok(v >= was, `${c}: ${name} opens at ${v}, a smaller tile at ${was}`);
+      assert.ok(v >= R.min && v <= R.max, `${c} ${name}: ${v} is in its range`);
+      assert.ok(Math.abs(v / RADIAL_STEP - Math.round(v / RADIAL_STEP)) < 1e-6, `${c} ${name}: ${v} is a step of the slider`);
+      was = v;
+    }
+    assert.ok(radialStart(c, AREAS.oooooo) > radialStart(c, AREAS['*642']), `${c}: the large tile opens farther out than the small one`);
+    assert.equal(radialStart(c, 1e9), R.max, `${c}: the largest tile is held to the range`);
+    // (no area, or none that is a number: the chart's own start)
+    for (const none of [undefined, null, NaN, 0, -1, Infinity, 'big']) assert.equal(radialStart(c, none), R.start, `${c}: ${String(none)}`);
+  }
+  assert.equal(radialStart('disc', 5), undefined);
+});
+
+test('a surface that is opened sets each view\'s number where no hand has; a hand\'s stays through the next surface, and a link forgets it', () => {
+  const BIG = 20 * Math.PI, SMALL = Math.PI / 12, MID = (4 * Math.PI) / 3;
+  resetRadialParams();
+  for (const c of RADIAL_CHARTS) { assert.equal(radialParam(c), RADIAL_RANGE[c].start); assert.equal(radialStartNow(c), RADIAL_RANGE[c].start); }
+  startRadialParams(BIG);
+  for (const c of RADIAL_CHARTS) { assert.equal(radialParam(c), radialStart(c, BIG), c); assert.equal(radialStartNow(c), radialParam(c), c); }
+  // a hand's number: the view's own start is left as it was, so the address can tell the two apart
+  assert.equal(setRadialParam('equi', 4), 4);
+  assert.equal(radialParam('equi'), 4);
+  assert.equal(radialStartNow('equi'), radialStart('equi', BIG));
+  assert.equal(radialParam('log'), radialStart('log', BIG), 'the other views keep theirs');
+  // the next surface: the hand's number stays (a choice of his is his to change), the others go by the new tile
+  startRadialParams(SMALL);
+  assert.equal(radialParam('equi'), 4, 'the hand\'s reach is kept through a change of surface');
+  assert.equal(radialStartNow('equi'), 2, 'and this surface\'s own is known beside it');
+  assert.deepEqual(['log', 'area', 'soft'].map(radialParam), [2, 2, 1.5]);
+  // and the one after: still the hand's
+  startRadialParams(MID);
+  assert.equal(radialParam('equi'), 4);
+  assert.deepEqual(['log', 'area', 'soft'].map(radialParam), ['log', 'area', 'soft'].map((c) => radialStart(c, MID)));
+  // put back on the surface's own, it is the surface's again: the next surface opens by its tile
+  assert.equal(setRadialParam('equi', radialStartNow('equi')), radialStart('equi', MID));
+  startRadialParams(BIG);
+  assert.equal(radialParam('equi'), radialStart('equi', BIG));
+  // a number that is none goes back to this surface's own, not to the chart's fixed one
+  setRadialParam('area', 7);
+  assert.equal(setRadialParam('area', 'x'), radialStart('area', BIG));
+  // a link is opened: what it does not name is the surface's own, whatever a hand had set
+  setRadialParam('soft', 3.5); setRadialParam('equi', 5);
+  startRadialParams(SMALL, true);
+  assert.deepEqual(RADIAL_CHARTS.map(radialParam), [2, 2, 2, 1.5]);
+  assert.deepEqual(RADIAL_CHARTS.map(radialStartNow), [2, 2, 2, 1.5]);
+  // (the slider rests on the surface's own within this much, in the same units)
+  assert.ok(RADIAL_SNAP > 0 && RADIAL_SNAP <= 0.15 && RADIAL_SNAP >= RADIAL_STEP);
+  resetRadialParams();
+  assert.equal(radialParam('equi'), RADIAL_RANGE.equi.start);
+});
+
+test('each profile: 0 at the middle, 1 at its rim, growing all the way, and its inverse and its slope are its own', () => {
+  each((chart, k, a) => {
+    assert.equal(radialR(k, a, 0), 0, chart);
+    if (radialEnds(k)) assert.ok(near(radialR(k, a, a), 1, 1e-12), chart + ' is 1 at its reach');
+    else assert.ok(radialR(k, a, 40) > 0.9999 && radialR(k, a, 40) <= 1, chart + ' reaches its rim at infinity');
+    let was = 0;
+    for (let rho = 0.05; rho <= (radialEnds(k) ? a : 12); rho += 0.05) {
+      const r = radialR(k, a, rho);
+      assert.ok(r > was, `${chart} grows at ${rho}`);
+      was = r;
+      assert.ok(near(radialRho(k, a, r), rho, 1e-7), `${chart}: the way back from ${rho}`);
+      const slope = (radialR(k, a, rho + 1e-5) - radialR(k, a, rho - 1e-5)) / 2e-5;
+      assert.ok(near(radialDr(k, a, rho), slope, 1e-6), `${chart}: the slope at ${rho}`);
+      assert.ok(near(radialAcross(k, a, rho), r / Math.sinh(rho), 1e-12));
+    }
+    assert.ok(near(radialAcross(k, a, 0), radialDr(k, a, 0), 1e-12), chart + ': at the middle the two scales are one');
+    assert.ok(near(radialR(k, a, 1), [1 / a, Math.log(2) / Math.log1p(a), Math.sinh(0.5) / Math.sinh(a / 2), Math.tanh(1 / (2 * a))][k], 1e-12), chart + ': the profile as he wrote it');
+    assert.ok(radialNorm(k, a) > 0);
+  });
+});
+
+test('the soft disc with k = 1 is Poincaré\'s disc, point for point', () => {
+  setRadialParam('soft', 1);
+  const S = chartGeom('soft', W, H), D = chartGeom('disc', W, H);
+  for (const [rho, th] of [[0.3, 0.4], [1.2, 2.5], [3.3, -1.1], [5, 0.2]]) {
+    const p = at(rho, th), a = project(S, p), b = project(D, p);
+    assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6, `${rho}`);
+    assert.ok(near(a[2], b[2], 1e-6), 'and its scale is the disc\'s');
+  }
+  assert.ok(near(S.originScale, D.originScale, 1e-12));
+  resetRadialParams();
+});
+
+test('the chart: its number, the middle\'s scale, a point there and back, and nothing beyond the rim', () => {
+  each((chart, k, a) => {
+    const G = chartGeom(chart, W, H, 0, 1.3);
+    assert.equal(G.chartId, RADIAL_ID);
+    assert.equal(G.rk, k); assert.equal(G.ra, a);
+    assert.ok(near(G.originScale, G.Rpx * radialDr(k, a, 0), 1e-12), chart);
+    assert.ok(near(G.Rpx, 1.3 * 0.94 * 400, 1e-12), 'the rim is where every round chart has it, times the zoom');
+    const far = Math.min(radialSeen(G), 7) * 0.97;
+    for (const rho of [0, 0.01, 0.4, 1.7, far * 0.6, far]) for (const th of [0, 1.1, 2.9, -2.2]) {
+      const p = at(rho, th), s = project(G, p);
+      assert.ok(near(Math.hypot(s[0] - G.cx, s[1] - G.cy), G.Rpx * radialR(k, a, rho), 1e-7), `${chart}: the radius of ${rho}`);
+      const back = unproject(G, s[0], s[1]);
+      assert.ok(back, `${chart}: ${rho} is in the picture`);
+      for (let i = 0; i < 3; i++) assert.ok(near(back.p[i], p[i], 1e-6), `${chart}: ${rho}, ${th} comes back`);
+      const zr = Math.tanh(rho / 2);
+      assert.ok(Math.hypot(back.z[0] - zr * Math.cos(th), back.z[1] - zr * Math.sin(th)) < 1e-7, 'and its place in Poincaré\'s disc, which the hand goes by');
+    }
+    // (y grows downward on the screen: a point above the middle is drawn above it)
+    assert.ok(project(G, at(1, Math.PI / 2))[1] < G.cy);
+    assert.equal(unproject(G, G.cx + G.Rpx * 1.01, G.cy), null, chart + ': nothing beyond the rim');
+    assert.equal(unproject(G, G.cx + G.Rpx * 0.9999, G.cy), null, chart + ': nor on it');
+    const rim = unprojectNearRim(G, G.cx + G.Rpx + 3, G.cy, 8);
+    assert.ok(rim && rim.p[0] > 0 && Math.abs(rim.p[1]) < 1e-9, chart + ': a press just outside the rim is the point just inside it');
+    assert.equal(unprojectNearRim(G, G.cx + 5, G.cy, 8), null);
+  });
+});
+
+test('the two scales are the projection\'s own: a step along the radius and a step across it, measured on the screen', () => {
+  each((chart, k, a) => {
+    const G = chartGeom(chart, W, H);
+    const far = Math.min(radialSeen(G), 6) * 0.9;
+    for (const rho of [0.2, 1, far * 0.5, far]) {
+      const th = 0.7, e = 1e-5, p = at(rho, th);
+      const s0 = project(G, p), sr = project(G, at(rho + e, th)), st = project(G, at(rho, th + e / Math.sinh(rho)));
+      const along = Math.hypot(sr[0] - s0[0], sr[1] - s0[1]) / e, across = Math.hypot(st[0] - s0[0], st[1] - s0[1]) / e;
+      const two = scalesAt(G, p);
+      assert.ok(near(two[0], along, 1e-4) && near(two[1], across, 1e-4), `${chart} at ${rho}: ${two} against ${[along, across]}`);
+      assert.ok(near(scaleMax(G, p), Math.max(along, across), 1e-4));
+      assert.ok(near(s0[2], Math.sqrt(along * across), 1e-4), 'the scale it tells is what an area takes');
+      assert.ok(near(radialScaleAtPx(G, s0[0], s0[1]), s0[2], 1e-6), 'and the same from the screen');
+    }
+    assert.equal(radialScaleAtPx(G, G.cx + 2 * G.Rpx, G.cy), 0);
+  });
+  // (Klein's disc has two as well; a chart that keeps angles has one, twice)
+  const K = chartGeom('klein', W, H), D = chartGeom('disc', W, H), p = at(1.5, 0.3);
+  assert.ok(scalesAt(K, p)[0] < scalesAt(K, p)[1]);
+  assert.equal(scalesAt(D, p)[0], scalesAt(D, p)[1]);
+});
+
+test('a mark\'s heading is the way its tangent goes on the screen', () => {
+  each((chart, k, a) => {
+    const G = chartGeom(chart, W, H);
+    for (const [rho, th] of [[0, 0], [0.8, 0.5], [2.4, -1.9], [Math.min(radialSeen(G), 5) * 0.9, 2.2]]) {
+      const p = at(rho, th);
+      // (a tangent at p: along a line through it, by the point a little way on)
+      for (const turn of [0, 1.3, 2.6]) {
+        const ex = [Math.cos(th), Math.sin(th)], perp = [-Math.sin(th), Math.cos(th)], ca = Math.cos(turn), sa = Math.sin(turn);
+        // (unit tangent: ca along the radius, sa across it)
+        const v = [ca * Math.cosh(rho) * ex[0] + sa * perp[0], ca * Math.cosh(rho) * ex[1] + sa * perp[1], ca * Math.sinh(rho)];
+        const e = 1e-6, q = [p[0] * Math.cosh(e) + v[0] * Math.sinh(e), p[1] * Math.cosh(e) + v[1] * Math.sinh(e), p[2] * Math.cosh(e) + v[2] * Math.sinh(e)];
+        const s0 = project(G, p), s1 = project(G, q), want = Math.atan2(s1[1] - s0[1], s1[0] - s0[0]);
+        // (markAngleChart takes the heading as the first column of T, here T = [v | . | .] laid by rows)
+        const T = [v[0], 0, 0, v[1], 0, 0, v[2], 0, 0];
+        const got = markAngleChart(chart, 0, T, null, p);
+        const d = Math.atan2(Math.sin(got - want), Math.cos(got - want));
+        assert.ok(Math.abs(d) < 1e-3, `${chart} at ${rho}, ${th}, turned ${turn}: ${got} against ${want}`);
+      }
+    }
+  });
+});
+
+test('a line is drawn through its points: every place of it is on the line, it runs from rim to rim, and a curve beside it keeps its distance', () => {
+  each((chart, k, a) => {
+    const G = chartGeom(chart, W, H);
+    // (lines at several distances from the middle: n = (cos t cosh d, sin t cosh d, sinh d) is d from it)
+    for (const [d, t] of [[0, 0.3], [0.7, 2.1], [2, -1], [Math.min(radialSeen(G), 6) - 0.4, 0.9]]) {
+      const n = [Math.cos(t) * Math.cosh(d), Math.sin(t) * Math.cosh(d), Math.sinh(d)];
+      assert.ok(near(mdot(n, n), 1, 1e-9));
+      assert.ok(radialLineSeen(G, n), `${chart}: a line ${d} away is seen`);
+      const pts = radialCurve(G, n);
+      assert.ok(pts.length >= 13, `${chart}: ${pts.length} places`);
+      let inside = 0;
+      for (const [x, y] of pts) {
+        const q = unproject(G, x, y);
+        if (!q) continue;                       // (its ends lie a little past a rim that ends the picture, or farther out than the soft disc's hand holds)
+        inside++;
+        assert.ok(Math.abs(mdot(q.p, n)) < 1e-6 * q.p[2], `${chart}: a place of the line is on it`);
+      }
+      assert.ok(inside >= 3, `${chart}: ${inside} of its ${pts.length} places are within the hand's reach`);
+      const r0 = Math.hypot(pts[0][0] - G.cx, pts[0][1] - G.cy) / G.Rpx, r1 = Math.hypot(pts[pts.length - 1][0] - G.cx, pts[pts.length - 1][1] - G.cy) / G.Rpx;
+      assert.ok(r0 > 0.99 && r1 > 0.99, `${chart}: from the rim to the rim (${r0}, ${r1})`);
+      // (no piece of it is far from the curve: the middle of every piece lies within half a px, on the screen, of the
+      //  same curve laid ten times as finely)
+      const fine = radialCurve(G, n, 0, 0.02);
+      const toFine = (x, y) => {
+        let best = Infinity;
+        for (let j = 1; j < fine.length; j++) {
+          const ax = fine[j - 1][0], ay = fine[j - 1][1], bx = fine[j][0] - ax, by = fine[j][1] - ay, L = bx * bx + by * by;
+          const u = L > 0 ? Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / L)) : 0;
+          best = Math.min(best, Math.hypot(x - ax - u * bx, y - ay - u * by));
+        }
+        return best;
+      };
+      // (a line through the middle is straight in these views, and takes no more places laid finely)
+      assert.ok(d === 0 ? fine.length === pts.length : fine.length > pts.length, `${chart}: ${fine.length} places laid finely, ${pts.length} as drawn`);
+      for (let i = 1; i < pts.length; i++) {
+        const off = toFine((pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2);
+        assert.ok(off < 0.5, `${chart}: a chord's middle is ${off} px off the line`);
+      }
+      // (the curve half a unit beside it, on the side the normal shows)
+      for (const [x, y] of radialCurve(G, n, 0.5)) { const q = unproject(G, x, y); if (q) assert.ok(Math.abs(Math.asinh(mdot(q.p, n)) - 0.5) < 1e-6, chart); }
+    }
+    if (radialEnds(k)) {
+      const d = a + 0.5, n = [Math.cosh(d), 0, Math.sinh(d)];
+      assert.equal(radialLineSeen(G, n), false, chart + ': a line beyond the rim is not seen');
+      assert.deepEqual(radialCurve(G, n), []);
+    }
+  });
+  assert.deepEqual(radialCurve(chartGeom('disc', W, H), [1, 0, 0]), [], 'only a radial view draws its lines so');
+});
+
+test('how far the picture goes: its corner, its scene, a band\'s sight, a cusp and a funnel', () => {
+  each((chart, k, a) => {
+    const G = chartGeom(chart, W, H);
+    // (the whole rim is in the window: a view that ends at its reach shows as far as that, the soft one without end)
+    assert.equal(cornerRadius(G), radialEnds(k) ? a : Infinity, chart);
+    const vr = viewRadius(G);
+    assert.ok(vr >= 1.8 && vr <= 9 && (!radialEnds(k) || vr <= a + 1e-9), `${chart}: the scene goes ${vr} out`);
+    // (zoomed in, the corner of the window is nearer than the rim)
+    const Z = chartGeom(chart, W, H, 0, 4);
+    assert.ok(cornerRadius(Z) < (radialEnds(k) ? a : 20) && cornerRadius(Z) > 0);
+    assert.ok(viewRadius(Z) <= viewRadius(G) + 1e-9);
+    const s = sightOf(G, 0.05, 0.6);
+    assert.ok(s > 0 && s <= radialSeen(G) + 1e-9, `${chart}: a band is seen ${s} out`);
+    // (a cusp straight to the right: on the rim there; its size is half of what its horodisc takes of the radius)
+    const X = [Math.cosh(2) * 1, 0, Math.cosh(2)], pt = projectIdeal(G, X);
+    assert.ok(near(pt.x, G.cx + G.Rpx, 1e-9) && near(pt.y, G.cy, 1e-9) && pt.atInf === false);
+    assert.ok(pt.rad >= 0 && pt.rad <= G.Rpx / 2);
+    const out = [0, 0, 0];
+    funnelView(G, [Math.cosh(1), 0, -Math.sinh(1)], G.Rpx, out);
+    assert.ok(out[2] > 30 && out[0] === 0 && out[1] === 1, chart + ': a funnel whose cuff is near is shown, with its levels');
+    if (radialEnds(k)) { funnelView(G, [Math.cosh(a + 1), 0, -Math.sinh(a + 1)], G.Rpx, out); assert.deepEqual([out[0], out[2]], [1, 0], chart + ': one beyond the rim is not'); }
+  });
+});
+
+test('projectInto writes into the array it is handed and allocates nothing of its own', () => {
+  const G = chartGeom('equi', W, H), out = [9, 9, 9];
+  assert.equal(projectInto(G, at(1, 1), out), out);
+  assert.ok(out.every(Number.isFinite));
+  projectInto(G, [0, 0, 1], out);
+  assert.deepEqual([out[0], out[1]], [G.cx, G.cy]);
+});

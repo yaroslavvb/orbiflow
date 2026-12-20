@@ -1,5 +1,7 @@
 // gl-utils.js — Shared WebGL2 shader/program compilation, FBO/buffer management, and GLSL snippets.
 
+import { RADIAL_GLSL } from './radial-chart.js';
+
 /** Standard WebGL2 / GLSL ES 3.00 highp shader header. */
 export const GLSL_HEAD = `#version 300 es
 precision highp float;
@@ -49,12 +51,13 @@ vec3 lightOut(vec3 l) {
 }`;
 
 /** Smooth hyperbolic outer-boundary fade GLSL helper matching chain-gl-shaders.js. */
-export const HYP_EDGE_FADE_GLSL = `
+export const HYP_EDGE_FADE_GLSL = RADIAL_GLSL + `
 float hypEdgeFade() {
   if (uChart == 1 || uChart == 3 || uChart == 4 || !(uFadeZ.y > uFadeZ.x)) return 1.0;
   vec2 dd = (vCssPos - uCenter) / max(1.0, uRpx);
   float r2 = min(dot(dd, dd), 0.999999);
-  float z = uChart == 2 ? inversesqrt(max(1e-6, 1.0 - r2)) : (1.0 + r2) / max(1e-6, 1.0 - r2);
+  // (z: cosh of how far from the middle the place is; a radial view, chart 5, by its own profile)
+  float z = uChart == 5 ? cosh(radialRho(sqrt(r2))) : uChart == 2 ? inversesqrt(max(1e-6, 1.0 - r2)) : (1.0 + r2) / max(1e-6, 1.0 - r2);
   return 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z);
 }`;
 

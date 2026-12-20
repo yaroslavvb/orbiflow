@@ -689,6 +689,42 @@ same hand. A refactor: no change of what any key does, proved by their browser s
 (`ui/reload-list-at-its-key.mjs`, `ui/the-views-key-held-opens-its-card.mjs`, Play's card's) and the unit tests of the
 hold in `test/view-pop.test.js`.
 
+### 35. The radial views: the prints that have none, and what the first build left
+
+The four radial views of a hyperbolic surface (the equidistant, the log-radial, the equal-area and the soft disc:
+`src/radial-chart.js`, `REQUESTS.md`, the entry of Sat 19 Dec 2026, "Radial views") draw the Jets, the strands
+painter's prints (Voronoi, Pebbles, the Quotient's tiles, Rings, the still Ripples, Commas, Drops, Pinwheels) and the
+marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
+
+- **The six prints that have none**, in the order of least work, from the reading of every painter that day: the
+  Clocks, the Scrolls and Draw (one more `put` in `carrier()`, `src/clocks-view.js`, with its reach and no rim ring);
+  the Ripples (`screenToQPic` and the unit per px in `src/waves-gl.js`); the Weave and Kagome last (closed forms in
+  the shader and arcs and ellipses in the 2D painter). A print that gains its pass gets its line in the table, with
+  the painter that draws it; `test/plan-views.test.js` names the six and why.
+- **Under the strands painter's prints** the GL marks that are shapes of the disc and of Klein's disc are left out in
+  a radial view (`LINE_VS`, `FUNNEL_*`, `CUSP_FILL_*` in `src/chain-gl-layers.js`): the lines go to the 2D painter,
+  a cusp's horodisc is not filled, a funnel's tint is faint. Each needs its shape through the view's inverse map.
+  The 2D lines also run a little past the picture's faded edge: they want the same fade.
+- **The marks through the shutter** (principle 3): in a radial view the lines stay with the 2D painter, sharp over a
+  print that its motion blurs. The marks' moving pass (`exposeGenerators`, and chain-gl's `LINE_VS`) needs a line
+  through its points, as `radialCurve` gives them.
+- **Into the sweeps** (principle 1): the four are not in `CHARTS`, so the canaries, the Play, pop and ghost gates,
+  golden frames and the night's lab do not open them. A list of every hyperbolic view with the prints each draws
+  (the table of `src/plan-views.js`) would let the gates take them; the lab's device code needs his approval to change.
+- **The ink far out**: a pixel there spans many times more of the plane across the radius than along it, and the ink
+  is read at one level of detail between the two. An anisotropic read (EXT_texture_filter_anisotropic with the
+  gradients the chart knows) would keep it sharp along the radius.
+- **The ring at the rim** of the log-radial and the soft disc on a surface of large tiles: the walk ends where a tile
+  is under 3 px wide, a tenth of the radius short of the rim. A haze there, as Poincaré's disc has at its rim, or a
+  reach held to where the walk ends.
+- **The scene's reach** is held to 9, and by the tile's width. A surface with large tiles and a reach past 9 would
+  want its lines farther; the slider ends at 9 for the equidistant disc, 12 for the log-radial.
+- **The band's and the half-plane's hand** hold a point under the finger; a radial view's hand holds the middle. A
+  point held near the middle could follow the finger exactly where the view is nearly even.
+
+Done when a print's radial view passes the ink-or-shape check of `tools/check/ui/the-radial-views.mjs` for that
+print, and the table of `src/plan-views.js` has its line.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

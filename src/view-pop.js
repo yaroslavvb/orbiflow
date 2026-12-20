@@ -20,7 +20,7 @@ import { placeIcon } from './gen-names.js';
 const NS = 'http://www.w3.org/2000/svg';
 
 /** How much of the card a place must hold for the card to stand there (float-place.js, placeUnderBar). */
-export const VIEW_CARD_LEAST = 150;
+export const VIEW_CARD_LEAST = 120;
 /** The zooms the card marks under its slider. */
 export const VIEW_ZOOM_DETENTS = Object.freeze([0.5, 1, 2, 4, 8]);
 /** The slider goes by the zoom's logarithm to base 2, so that a doubling is the same way anywhere on it. */
@@ -47,9 +47,20 @@ export const angleAt = (x, y) => Math.atan2(y, x);
 export const turnBetween = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; return d; };
 
 /**
+ * Where a slider's number comes to rest: on `own` when it is within `snap` of it, and where the hand left it
+ * otherwise. A radial view's number rests on the one its surface gives it (page.js, param), so that a hand can put it
+ * back; with no `own`, or no `snap`, nothing rests anywhere.
+ */
+export const restOn = (v, own, snap) => (Number.isFinite(own) && snap > 0 && Math.abs(v - own) <= snap + 1e-9 ? own : v);
+
+/**
  * deps: { pop, key,
- *         views() → { family, ids, now, nameOf(id), picOf(id) → Element | null },  setView(id),
+ *         views() → { family, ids, now, nameOf(id), picOf(id) → Element | null, whyNot?(id) → '' | the few words
+ *           that say why a view cannot be had now (it is gray, and a press on it says them) },  setView(id),
+ *         onWhy?(el, text) (says a gray view's words at it),
  *         zoom() → { z, min, max },  zoomBy(dLog),
+ *         param?() → { name, v, min, max, own?, snap? } | null (the view's own number: a radial view's reach; `own` is
+ *         what the surface gives it, where the slider comes to rest within `snap`),  setParam?(v),
  *         canTurn() → bool,  turnBy(radians, clockwise on the screen positive),
  *         places() → [{ id, label, color?, title?, ... }],  kept() → id | null,  goPlace(pt),  goHome(),
  *         onPlaceHover?(pt | null), shown?() → bool (the key is in sight), onOpen?(), onClose?() }
@@ -61,18 +72,20 @@ export function createViewPop(deps) {
   const q = (id) => pop.querySelector('#' + id);
   const viewsBox = q('view-views'), nowName = q('view-now');
   const zoomRow = q('view-zoom-row'), zoomIn = q('view-zoom'), zoomOut = q('view-zoom-out'), tickRow = q('view-zoom-ticks');
+  const paramRow = q('view-param-row'), paramIn = q('view-param'), paramOut = q('view-param-out'), paramName = q('view-param-name');
   const turnRow = q('view-turn-row'), dial = q('view-dial');
   const placesRow = q('view-places-row'), placesBox = q('view-places');
   const closeBtn = q('view-close');
   let open = false, stopBar = null, timer = 0;
   let viewsSig = '', placesSig = null, zoomKey = '', asked = null, zoomHeld = false, turned = 0, dialHeld = null;
-  let places = [], hovered = -1, hoverKind = '', pressing = false;
+  let places = [], hovered = -1, hoverKind = '', pressing = false, paramHeld = false, paramKey = '';
 
   const svgEl = (name, attrs = {}) => { const e = doc.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 
   // ---- the views
   function syncViews() {
     const v = deps.views();
+    const whyNot = (id) => (typeof v.whyNot === 'function' ? v.whyNot(id) || '' : '');
     const sig = (v.family || '') + ':' + v.ids.join();
     if (sig !== viewsSig) {
       viewsSig = sig;
@@ -89,9 +102,19 @@ export function createViewPop(deps) {
       }
       if (had) { const at = viewsBox.querySelector('[data-view="' + v.now + '"]') || viewsBox.firstElementChild; if (at) at.focus({ preventScroll: true }); }
     }
-    for (const b of viewsBox.children) { const on = b.dataset.view === v.now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+    for (const b of viewsBox.children) {
+      const on = b.dataset.view === v.now, why = on ? '' : whyNot(b.dataset.view), name = v.nameOf(b.dataset.view) || b.dataset.view;
+      b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
+      // (a view that cannot be had now is gray and says why when pressed: principle 6, no dead press)
+      if ((b.dataset.why || '') !== why) {
+        if (why) { b.dataset.why = why; b.dataset.none = '1'; b.setAttribute('aria-disabled', 'true'); b.title = name + ': ' + why; }
+        else { delete b.dataset.why; delete b.dataset.none; b.removeAttribute('aria-disabled'); b.title = name; }
+      }
+    }
     if (nowName) nowName.textContent = v.family ? (v.nameOf(v.now) || '') : '';
     viewsBox.hidden = v.ids.length === 0;
+    // (more than six views: the styles draw them a little smaller where a mouse points, so that they stay one row)
+    if ((viewsBox.dataset.many === '1') !== (v.ids.length > 6)) { if (v.ids.length > 6) viewsBox.dataset.many = '1'; else delete viewsBox.dataset.many; }
   }
 
   // ---- the zoom
@@ -128,6 +151,26 @@ export function createViewPop(deps) {
     const d = Math.log(want) - Math.log(from);
     asked = want;
     if (Math.abs(d) > 1e-6) deps.zoomBy(d);
+  }
+
+  // ---- the view's own number (a radial view's reach, the soft disc's pull): there where the view has one
+  const paramText = (v) => String(Math.round(v * 100) / 100);
+  function syncParam() {
+    const pr = paramRow && typeof deps.param === 'function' ? deps.param() : null;
+    if (!paramRow) return;
+    // (the card is told whether the row is there: a phone's card lays its rows out by it, page.css)
+    const has = pr ? '1' : '0';
+    if (pop.dataset.param !== has) pop.dataset.param = has;
+    if (!pr) { if (!paramRow.hidden) paramRow.hidden = true; paramKey = ''; return; }
+    if (paramRow.hidden) paramRow.hidden = false;
+    const key = `${pr.name}|${pr.min}|${pr.max}`;
+    if (key !== paramKey) {
+      paramKey = key;
+      paramName.textContent = pr.name; paramIn.setAttribute('aria-label', pr.name);
+      paramIn.min = String(pr.min); paramIn.max = String(pr.max);
+    }
+    if (!paramHeld && Math.abs(Number(paramIn.value) - pr.v) > 1e-6) paramIn.value = String(pr.v);
+    paramOut.textContent = paramText(pr.v);
   }
 
   // ---- the turn: a wheel that is turned by the hand, and the picture turns as far
@@ -207,7 +250,7 @@ export function createViewPop(deps) {
     // (a surface with no views, or the Surface's tab in front: the key is away, and so is its card)
     if (!deps.views().family || (typeof deps.shown === 'function' && !deps.shown())) { close(false); return; }
     const tall = pop.scrollHeight;
-    syncViews(); syncZoom(); syncTurn(); syncPlaces();
+    syncViews(); syncZoom(); syncParam(); syncTurn(); syncPlaces();
     if (pop.scrollHeight !== tall) place();
   }
 
@@ -215,6 +258,7 @@ export function createViewPop(deps) {
   viewsBox.addEventListener('click', (ev) => {
     const b = ev.target instanceof Element ? ev.target.closest('.view-opt') : null;
     if (!b || !b.dataset.view) return;
+    if (b.dataset.why) { if (typeof deps.onWhy === 'function') deps.onWhy(b, b.dataset.why); return; }
     // (the view in front does nothing: putting it in front anew would take the picture home, as in the list)
     if (b.dataset.view !== deps.views().now) { deps.setView(b.dataset.view); turned = 0; sync(); }
   });
@@ -225,6 +269,7 @@ export function createViewPop(deps) {
       if (!n) return;
       const b = rows[((j % n) + n) % n];
       b.focus({ preventScroll: true });
+      if (b.dataset.why) { if (typeof deps.onWhy === 'function') deps.onWhy(b, b.dataset.why); return; }
       if (b.dataset.view && b.dataset.view !== deps.views().now) { deps.setView(b.dataset.view); turned = 0; sync(); }
     };
     if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') to(i + 1);
@@ -248,6 +293,24 @@ export function createViewPop(deps) {
     zoomTo(z);
   });
   wheelSlide(zoomIn, { over: zoomIn.parentElement || zoomIn });
+
+  if (paramIn) {
+    paramIn.addEventListener('pointerdown', () => { paramHeld = true; });
+    const paramLetGo = () => { paramHeld = false; };
+    paramIn.addEventListener('pointerup', paramLetGo);
+    paramIn.addEventListener('pointercancel', paramLetGo);
+    paramIn.addEventListener('blur', paramLetGo);
+    paramIn.addEventListener('input', () => {
+      // (the slider comes to rest on the surface's own number, where the page says there is one: put back there, the
+      //  number is the surface's again and follows the next surface)
+      const pr = typeof deps.param === 'function' ? deps.param() : null;
+      const at = Number(paramIn.value), v = pr ? restOn(at, pr.own, pr.snap) : at;
+      if (v !== at) paramIn.value = String(v);
+      if (typeof deps.setParam === 'function') deps.setParam(v);
+      paramOut.textContent = paramText(v);
+    });
+    wheelSlide(paramIn, { over: paramIn.parentElement || paramIn });
+  }
 
   if (dial) {
     const at = (ev) => { const b = dial.getBoundingClientRect(); return { x: ev.clientX - (b.left + b.width / 2), y: ev.clientY - (b.top + b.height / 2) }; };
@@ -323,8 +386,9 @@ export function createViewPop(deps) {
   function place() {
     if (!open) return;
     pop.style.maxHeight = '';
-    // (a place that holds 150 px of it is taken, the rest of it scrolling: on a phone that is under the bar, with the
-    //  picture whole over it; a card's usual 300 px would send it up over the picture it is there to change)
+    // (a place that holds 120 px of it is taken, the rest of it scrolling: on a phone that is under the bar, with the
+    //  picture whole over it, and with a radial view's extra row in Spacesheep's frame too; a card's usual 300 px would
+    //  send it up over the picture it is there to change)
     const p = placeUnderBar(pop, { key: deps.key, least: VIEW_CARD_LEAST });
     pop.style.left = Math.round(p.left) + 'px';
     pop.style.top = Math.round(p.top) + 'px';
@@ -340,7 +404,8 @@ export function createViewPop(deps) {
     open = true; pop.hidden = false;
     viewsSig = ''; placesSig = null; zoomKey = ''; asked = null; zoomHeld = false; turned = 0; dialHeld = null;
     if (deps.key) deps.key.setAttribute('aria-expanded', 'true');
-    syncViews(); syncZoom(true); syncTurn(); syncPlaces(); place();
+    paramKey = ''; paramHeld = false;
+    syncViews(); syncZoom(true); syncParam(); syncTurn(); syncPlaces(); place();
     doc.addEventListener('keydown', esc, true);
     stopBar = watchBar(doc, place);
     // (what the hand does to the picture meanwhile is shown here too: the zoom's number, the view in front, the kept place)
@@ -367,10 +432,11 @@ export function createViewPop(deps) {
       const v = deps.views(), zs = deps.zoom();
       return {
         open,
-        views: [...viewsBox.children].map((b) => ({ id: b.dataset.view, on: b.getAttribute('aria-checked') === 'true', pic: !!b.querySelector('svg') })),
+        views: [...viewsBox.children].map((b) => ({ id: b.dataset.view, on: b.getAttribute('aria-checked') === 'true', pic: !!b.querySelector('svg'), ...(b.dataset.why ? { why: b.dataset.why } : null) })),
         now: v.now, nowName: nowName ? nowName.textContent : '',
         zoom: zs ? zs.z : null, slider: Number(zoomIn.value), min: Number(zoomIn.min), max: Number(zoomIn.max), zoomText: zoomOut.textContent,
         detents: [...tickRow.children].filter((b) => !b.hidden).map((b) => Number(b.dataset.zoom)),
+        param: paramRow && !paramRow.hidden ? { name: paramName.textContent, v: Number(paramIn.value), min: Number(paramIn.min), max: Number(paramIn.max), text: paramOut.textContent } : null,
         turnShown: !turnRow.hidden, turned,
         places: places.map((x) => ({ id: x.id, label: x.label })), placesShown: !placesRow.hidden,
         kept: typeof deps.kept === 'function' ? deps.kept() : null,

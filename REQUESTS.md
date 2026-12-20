@@ -23740,6 +23740,153 @@ it, how a globe is tilted, how wide a ring is); (d) keeping a view (a name, a li
 [∗642's Jets](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets): hold the views' key (the drawing of the
 disc; on the laptop the right button does it too). Then turn the wheel, take a zoom mark, and choose ∗4.
 
+## Sat 19 Dec 2026, typed in a session · Radial views of the hyperbolic plane: the equidistant, the log-radial, the equal-area and the soft disc · Hub #438
+
+> Regarding the projection menu, I want to experiment with views which make it easier to visualize orbifolds, with the central tile taking excessive space, such as oooooo, so maybe Azimuthal equidistant / log-radial disc (r ∝ ρ or r ∝ ln(1+ρ)): radial distance stays linear (or logarithmic) in true hyperbolic distance, so a tile of radius ρ=3.3 occupies ~40% of the disc instead of 93%, letting the first and second rings of neighbors read clearly. Angles shear circumferentially near the edge, which is fine for seeing adjacency and side pairings. Hyperbolic equal-area disc (r ∝ sinh(ρ/2) out to a cutoff radius R_max): Euclidean pixel area equals hyperbolic area. Every neighbor tile gets the same visual weight as the central tile, and comparing two orbifolds directly communicates how many times larger one tile is than another. Soft radial pullback (r = tanh(ρ/(2k)) with k ≈ 2–3): preserves circular symmetry and smooth visual feel while pulling a large fundamental polygon back into the interior so its boundary edges and immediate neighbors aren't pinched against the rim. Give me an option to select some of those.
+
+(Sat 19 Dec, about 14:12, typed to the session that was building the view's card, the entry above. It answers that
+entry's first open question, which further perspectives the card should hold. No note of his and no episode.)
+
+**Class.** A new kind of view of a hyperbolic surface: every painter that turns a point of the plane into a place of
+the picture, or a place into a point (the fluid's shaders, the strands painter's, the marks' 2D painter, the hand, the
+meters, the scene's walk), on every surface, small tiles and large, and under every print. Not this ask: the round and
+the flat surfaces.
+
+**Built** (`src/radial-chart.js`; chart 5 in `src/chart.js`; `src/plan-views.js`)
+
+- **Four views**, each r = f(ρ) from the picture's middle, in the point's own direction, with one number of its own:
+
+  | View | r | Its number | `oooooo` opens at | ∗642 opens at |
+  |---|---|---|---|---|
+  | Equidistant disc | ρ / A | Reach A, 2 to 9 | 7.7 | 2 |
+  | Log-radial disc | ln(1 + ρ) / ln(1 + A) | Reach A, 2 to 12 | 7.7 | 2 |
+  | Equal-area disc | sinh(ρ/2) / sinh(A/2) | Reach A, 2 to 8 | 5.5 | 2 |
+  | Soft disc | tanh(ρ / (2k)) | Pull k, 1 to 4 (1 is Poincaré's disc) | 2.5 | 1.5 |
+
+- **Chosen in the view's card** (the views' key held): four more drawings after the list's three, one row. The one
+  in front has a slider for its number, Reach or Pull. The short list keeps its three and has a radial view as a
+  fourth line while it is in front, as it has a link's half-plane. The address says `chart=equi`, `log`, `area` or
+  `soft`, and `reach=` or `pull=` where a hand has set the number.
+- **A view opens by the surface's tile** (`radialStart`). His figure: "a tile of radius ρ=3.3 occupies ~40% of the
+  disc instead of 93%". The tile is taken for the disc of its area. The equidistant disc opens with that disc's edge
+  at 0.4 of the radius, and the log-radial disc with the same reach; the soft disc with it at 0.55 (and pulled back
+  1.5 at least); the equal-area disc with a dozen tiles' area inside its rim. So `oooooo` opens far out and ∗642 near,
+  each filled with tiles that can be told apart: one fixed number left ∗642 a speck in an empty disc.
+- **A number he sets is his** (principle 5). It lasts through the surface's sliders and cuts and through a change of
+  surface, so two surfaces are seen at one reach; the address names it. The slider comes to rest on the surface's own
+  number, and put back there the number follows the surface again. A link opens with the number it names, or the
+  surface's own.
+- **The Jets** draw in them: the fluid's shaders turn each pixel into its point of the plane by f⁻¹ (the picture, the
+  finer window, the shock filter, the baked places), and the shutter's flow pass goes there and back. Far out a pixel
+  spans much more of the plane across the radius than along it; the ink's level of detail is taken a quarter of the
+  way from the coarser of the two.
+- **The tile prints** draw in them, through the strands painter (`proj()` in `src/chain-gl-shaders.js`): Voronoi,
+  the Pebbles, the Quotient's tiles, Rings, the still Ripples, Commas, Drops and Pinwheels. A ribbon's width goes by
+  the view's two scales and the way it runs; the picture fades where the walk ends; the moving picture's blur follows
+  the view. The folding painter, which reads a cell's atlas through the disc's own map, stands aside in these views.
+  Which prints these are is one table (`src/plan-views.js`), and the page asks it.
+- **The marks** draw in them: a line of the plane is neither a circle nor straight there, so mirrors, cut lines, tile
+  edges, funnels' cuffs and levels are drawn through their points (`radialCurve`, to a quarter of a px); cone marks,
+  names and cusps go through the chart's own projection, and a mark's heading by its two scales.
+- **The hand**: far out a radial picture is pressed thin across the radius, and a point held there and carried a
+  finger's width would whirl the whole picture. So every hand slides it as if it held the middle (as a wheel's step
+  and a coast's do in every chart), and turns it about the middle; a zoom, by two fingers, a wheel or the card, is
+  about the middle too. The zoom ends at 8: the deep camera past 16 does not know these views.
+- **How far the walk goes**: by the surface's own tile, as far out as a tile is still some px wide across the radius.
+  A large tile's neighbours are drawn to the rim; a small tile's thousands are not laid into a haze.
+- **The meters** measure them: px to a sample of ink by the larger of the two scales; the round mask of the pop and
+  ghost detectors; the finer window's frame.
+
+**Not built**, in `QUEUE.md`, item 35:
+
+- **Six prints.** The Scrolls and the Clocks, Draw, the Weave, Kagome and the Ripples lay their shapes out by the
+  chart in painters of their own. They have no radial view yet: under them the card's four are gray and say "Not
+  with this print", a link that names one opens Poincaré's disc, and such a print chosen in a radial view brings the
+  disc back.
+- **Under the tile prints**, a cusp's horodisc is not filled (a dark slit on 23∞), a funnel's tint is faint, and the
+  lines of the marks run a little past the picture's faded edge.
+- **The far field is streaked.** In the equidistant and the equal-area disc a far tile is a thin wedge along the
+  radius: the views press the plane together across the radius, as he wrote ("Angles shear circumferentially near
+  the edge"). The Jets' ink there is one sample across many px: a filter that is wide one way only would sharpen it.
+- **A ring at the rim.** In the log-radial and the soft disc of a surface with large tiles the last tenth of the
+  radius is past the last tile that is drawn, and stays dark.
+- **The marks ride sharp over a moving radial picture** (principle 3, not met there). Their pass through the shutter
+  draws a line as the disc's arc or Klein's chord, which a radial view's line is not, so in these views the lines
+  stay with the 2D painter while the print under them is blurred by its motion.
+- **The sweeps do not open these views** (principle 1, not met). They are not in `CHARTS`, the list the canaries,
+  the Play, pop and ghost gates and the night's lab go through, because six prints are not drawn in them and the
+  lab's device code enumerates that list. Their own section sweeps the four views over prints, surfaces and hands.
+
+**His to say** (`DESIGN_PRINCIPLES.md`, "His to decide"): the equal-area disc's reach. He wrote that in it "comparing
+two orbifolds directly communicates how many times larger one tile is than another". That holds between two
+surfaces at one reach. It opens by the surface instead (a dozen tiles in view), so that each surface opens as a
+picture that can be read; to compare two, set the Reach once by hand and choose the other surface: the number stays.
+Should it open at one reach on every surface?
+
+**Built and checked** (Chromium at his sizes on the mini; not his devices)
+
+- **Their own section**, `tools/check/ui/the-radial-views.mjs`, 9 of 9:
+  - the card has the list's three views and the four radial ones in one row, each in its place whichever is in
+    front; each comes in front with its name, its drawing on the key, `chart=` and its own number;
+  - in each view the pattern's points stand at the radius its profile gives them (to 0.01 px), and the picture is the
+    one Poincaré's disc has at the same points of the plane: the Jets' ink on ∗642 and 3333 (100 in 100 of the lit
+    points alike; of points farther out and round, 5 to 26), the Pebbles (100; 33 to 54), the Quotient's tiles (99
+    to 100; 64 to 65), Voronoi (84 to 100; 19 to 32);
+  - a drag that begins far from the middle slides the picture as the hand went at the middle's scale (0.0 px off,
+    a mouse, a finger on the phone and on the iPad), and a zoom ends at 8;
+  - the card's Reach at 4 draws the equidistant disc out to 4, the address says `reach=4`, the link opens the same
+    picture, and `pull=40` is held to 4;
+  - under the Scrolls, the Clocks and the Weave a link opens Poincaré's disc, the card's four are gray and say "Not
+    with this print", and such a print chosen in a radial view brings the disc;
+  - `oooooo`: the nearest line of its tiling stands at 0.92 of the radius in Poincaré's disc, and at 0.41 in the
+    equidistant disc (his figure: 0.4), 0.65 in the log-radial, 0.29 in the equal-area, 0.55 in the soft one;
+  - each view opens with its surface's number on ∗642, 3333 and `oooooo` (the equidistant disc at 2, 2.75 and 7.7);
+    a hand's 5 is in the address and lasts through one of the surface's sliders and through another surface typed
+    in; the slider put back by that surface's own number rests on it; a link that names none opens by the surface's.
+- **Every hyperbolic surface of the catalogue**, 87 of them, opened in a radial view under a print: the Pebbles in
+  the equidistant disc, Voronoi in the log-radial, the Quotient's tiles in the equal-area, the Jets in the soft one.
+  348 pictures: no error, the view kept, the number the surface's own, none empty.
+- **Unit tests**: `test/radial-chart.test.js` 11 of 11 (the profiles and their inverses, the chart there and back,
+  its two scales against the projection's own differences, a line through its points, the opening numbers by the
+  tile, a hand's number kept), `test/plan-views.test.js` 5 of 5, `test/view-pop.test.js` 11 of 11.
+  `node tools/plan-mutate.mjs src/plan-views.js`: 13 spoilings, each fails the test.
+- **The unit suite**, on the final tree: 50 of 5,056 fail, and they are the 50 that clean main `4af16006` fails of
+  its 5,029 (none here alone, none there alone).
+- **The whole browser suite**, 3,661 checks in 320 sections, once, on the tree before the last mends (the views,
+  the tile prints and the card on main `62119233`): 3,494 passed and 167 failed, in 89 sections; 17 more are not
+  judged on that machine. Those 89 sections were run on clean main's own build beside it: 162 of the 167 fail there
+  too. The other
+  five are timing counts: four passed when run alone (one of them in the ratchet's own second pass, three on the final
+  build), and the fifth, a wheel pan's skips on zoomed 632 with a limit of 8, was run four times on each build in
+  turn: 6 to 12 here, 7 to 10 on clean main. Nothing was accepted into the baseline.
+- **After that run** came the numbers by the surface, the card's fixed places, the slider's rest, a flag of the
+  strands painter held to the radial views (it had also moved where the overlay counts as drawn when a caller asks
+  for no lines), and three rebases onto main as other sessions landed. On the final tree: the two own sections, the
+  unit suite above, and the sweeps of the catalogue. The whole browser suite was not run again.
+- **Stills looked at**: `oooooo` in the four views under the Pebbles, the Quotient's tiles, Voronoi and the Jets
+  with the marks; ∗642 and 3333 in the four views under the Pebbles and the Rings; Rings, the still Ripples, Commas,
+  Drops and Pinwheels on `oooooo` and ∗642; the card over a radial view at the laptop, the iPad, the Pixel 10 (in
+  Spacesheep's frame too), the Pixel 9 and the phone on its side, dark and light; a frame in the middle of a drag
+  under the Pebbles and the Quotient's tiles.
+- **Not tried**: his devices, Safari and the iPad's WebKit (the shaders' new branch compiles in Chromium's ANGLE;
+  WebKit's compiler has not seen it); a pen; Play in a radial view on a device; what a frame costs (no time was
+  measured: the other views' shaders gained one uniform and one branch on it). The sweeps that go by the page's
+  list of charts do not open these views (above).
+- **Principles.** 0: his surface is one case; swept over the four views, 87 surfaces and four prints. 1: not met,
+  the views are not in the charts' list (above). 2: the one hand has a rule for these views in its slide, its turn,
+  its wheel and its two fingers; checked for a drag by a mouse and by a finger on three screens; a wheel's slide and
+  zoom, a pinch, a two-finger quarter turn (90.0 degrees about the middle) and a finger's fling were driven once by a
+  probe, in the equidistant disc and the soft one, with no error; a coast was not seen; `wheelSlide` is on the new
+  slider. 3: not met for the marks (above); the
+  prints move through their shutters. 4: a view opens by the tile's size on the screen. 5: the view and its number
+  are in the address, and a hand's number outlasts a change of surface. 6: under a print with no radial view the
+  four are gray and say why. 7: no pop was measured under the Reach slider or in a zoom: not checked. 8: not
+  measured. 9: names, and one slider with its number. 10: the meters' px to a sample and their round mask know the
+  views; no trial against his eye. 11: waits for his look, below.
+
+**Waiting for his look** on the laptop: [oooooo in the equidistant disc](https://yaroslavvb.github.io/orbiflow/#k=oooooo&chart=equi&print=jets&marks=1),
+then hold the views' key (or press it with the right button) for the other three and the Reach slider;
+[∗642 in the soft disc](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=soft&print=jets).
 
 ## Sat 19 Dec 2026, typed in a session · A serious refactor: why the code is several times too large, and the structure that ends it · Hub #442
 

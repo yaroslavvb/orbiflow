@@ -9,7 +9,7 @@
 
 import { mcross, mdot, unitPt } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
-import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale } from './chart.js';
+import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
   markShape, markAngle, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
@@ -492,9 +492,23 @@ export function createDiscPaint2D() {
   // the deeper. A funnel's entry is { c, n, f }: its cuff's line with n towards the pattern, f its feature.
   // (kept for the cuffs' own lines and the names, drawn over the print further down)
   function paintFunnels(ctx, p) {
-    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, dark, isFluid, usedGL, funnels, selC } = p;
+    const { o, G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, funnels, selC } = p;
+    // (in a radial view chain-gl leaves the funnels to this painter, chain-gl-layers.js renderSceneContent: a funnel's
+    //  cuff is neither the disc's circle nor Klein's chord there)
+    const usedGL = p.usedGL && !isRadial;
     const funnelArt = new Map();
     if (!funnels) return funnelArt;
+    // (a radial view, radial-chart.js: the cuff through its points, and what lies beyond it closed round the rim by
+    //  the side away from the pattern, which is where the normal shows)
+    const radialBeyond = (path, n) => {
+      const pts = radialCurve(G, n);
+      if (pts.length < 2) return;
+      layPts(path, pts);
+      const a1 = Math.atan2(pts[pts.length - 1][1] - cy, pts[pts.length - 1][0] - cx), a0 = Math.atan2(pts[0][1] - cy, pts[0][0] - cx);
+      const turn = (x) => ((x % TAU) + TAU) % TAU, toPattern = Math.atan2(-n[1], n[0]);
+      path.arc(cx, cy, Rpx + 2, a1, a0, turn(toPattern - a1) < turn(a0 - a1));
+      path.closePath();
+    };
     const curveDisc = (path, n, s, from) => {
       const h = Math.hypot(n[0], n[1]), phi = Math.atan2(n[1], n[0]), al = Math.acos(Math.max(-1, Math.min(1, n[2] / h)));
       const e1 = [Math.cos(phi + al), Math.sin(phi + al)], e2 = [Math.cos(phi - al), Math.sin(phi - al)], q = n[2] + s;
@@ -594,6 +608,12 @@ export function createDiscPaint2D() {
             if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { layPts(g.levels[j], bandCurve(G, n, -FUNNEL_LEVELS[j])); g.has[j] = true; }
           }
           layPts(g.cuff, bandCurve(G, n));
+        } else if (isRadial) {
+          if (!isFluid) {
+            radialBeyond(g.area, n);
+            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { layPts(g.levels[j], radialCurve(G, n, -FUNNEL_LEVELS[j])); g.has[j] = true; }
+          }
+          layPts(g.cuff, radialCurve(G, n));
         } else {
           const fn = isKlein ? curveKlein : curveDisc;
           if (!isFluid) {
@@ -608,6 +628,7 @@ export function createDiscPaint2D() {
         if (!g.cuff) g.cuff = new Path2D();
         if (isUhp) traceUhpGeodesic(g.cuff, G, W, n, true);
         else if (isBand) layPts(g.cuff, bandCurve(G, n));
+        else if (isRadial) layPts(g.cuff, radialCurve(G, n));
         else (isKlein ? curveKlein : curveDisc)(g.cuff, n, 0, false);
       }
       // (the funnel's name stands in its largest copy: the one the middle is in, or whose cuff passes nearest)
@@ -657,7 +678,7 @@ export function createDiscPaint2D() {
   // (a print of motifs.js gives each feature's figures a dark edge besides, o.commas.under: the same figures a little
   // larger, in the feature's colour darkened, painted first and under them all)
   function paintCommas(ctx, p) {
-    const { o, G, W, H, cx, cy, scaleE, isUhp, isBand, isKlein, dark, edge, isFluid, over, usedGL, glCommas, sc, n, byF, selC, commaStats } = p;
+    const { o, G, W, H, cx, cy, scaleE, isUhp, isBand, isKlein, isRadial, dark, edge, isFluid, over, usedGL, glCommas, sc, n, byF, selC, commaStats } = p;
     if (!o.commas || isFluid || (usedGL && glCommas)) return;
     const isHypC = o.kind === 'H';
     for (let f = n - 1; f >= 0; f--) {
@@ -725,6 +746,10 @@ export function createDiscPaint2D() {
               } else if (isKlein) {
                 const invZ = 1 / Math.max(1, z);
                 px = G.cx + G.Rpx * x * invZ; py = G.cy - G.Rpx * y * invZ;
+              } else if (isRadial) {
+                _projV[0] = x; _projV[1] = y; _projV[2] = z;
+                projectInto(G, _projV, _proj);
+                px = _proj[0]; py = _proj[1];
               } else {
                 const pk = G.Rpx / (1 + z);
                 px = G.cx + pk * x; py = G.cy - pk * y;
@@ -1080,7 +1105,7 @@ export function createDiscPaint2D() {
   // A feature's entry is its rim (the chainmail), or a list of strands (prints.js): each a ribbon with a dark
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
   function paintCollars(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB } = p;
     if (usedGL || isFluid) return;
     const tileMode = !!(collarByF && o.collar && o.collar.byTile);
     const activeByF = tileMode ? collarByF : byF;
@@ -1110,6 +1135,11 @@ export function createDiscPaint2D() {
           const zz = z > 1 ? z : 1, invZ = 1 / zz;
           km = Rpx * invZ; k = km / Math.sqrt(zz);
           sx = cx + Rpx * x * invZ; sy = cy - Rpx * y * invZ;
+        } else if (isRadial) {
+          // (a radial view: the chart's own projection; km, the larger of its two scales, as Klein's is here)
+          _projV[0] = x; _projV[1] = y; _projV[2] = z;
+          projectInto(G, _projV, _proj);
+          sx = _proj[0]; sy = _proj[1]; k = _proj[2]; km = scaleMax(G, _projV);
         } else {
           k = Rpx / (1 + z); km = k;
           sx = cx + k * x; sy = cy - k * y;
@@ -1510,7 +1540,8 @@ export function createDiscPaint2D() {
 
   // ---- the cuffs of the open funnels: where the pattern ends, a line in the funnel's colour (lit when it is chosen)
   function paintFunnelCuffs(ctx, p, funnelArt) {
-    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, dark, isFluid, usedGL, isDomainGL, selC, funnels, marksOff, over } = p;
+    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, isDomainGL, selC, funnels, marksOff, over } = p;
+    const usedGL = p.usedGL && !isRadial;                     // (as in paintFunnels)
     if (usedGL) {
       if (isDomainGL && selC.size) {
         for (const [f, g] of funnelArt) {
@@ -1549,10 +1580,11 @@ export function createDiscPaint2D() {
     }
   }
 
-  const traceHypLine = (target, n, { G, W, cx, cy, Rpx, isUhp, isBand, isKlein }) => {
+  const traceHypLine = (target, n, { G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial }) => {
     if (G && G.deep) return;
     if (isUhp) traceUhpGeodesic(target, G, W, n, true);
     else if (isBand) { if (bandLineScale(G, n)) layPts(target, bandCurve(G, n)); }
+    else if (isRadial) { if (radialLineSeen(G, n)) layPts(target, radialCurve(G, n)); }
     else if (isKlein) {
       const h = Math.hypot(n[0], n[1]), phi = Math.atan2(n[1], n[0]), al = Math.acos(Math.max(-1, Math.min(1, n[2] / h)));
       target.moveTo(cx + Rpx * Math.cos(phi + al), cy - Rpx * Math.sin(phi + al));
@@ -1562,7 +1594,7 @@ export function createDiscPaint2D() {
 
   // ---- mirrors, crosscap cores, orthogeodesic arcs, elementary waist rungs, Euclidean mirrors/glides, and crown segs
   function paintLinesAndRungs(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, isDisc, chartScale, dark, isFluid, over, fastLod, sc, selK, linesShown, segsShown, glidesShown, showRungs, glDrewLines, glDrewSegs } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, isRadial, isDisc, chartScale, dark, isFluid, over, fastLod, sc, selK, linesShown, segsShown, glidesShown, showRungs, glDrewLines, glDrewSegs } = p;
     p.generatorLine = null;
     const sample = isFluid && o.onGeneratorDraw && !over;
     let mirror, translation;
@@ -1823,7 +1855,7 @@ export function createDiscPaint2D() {
             // piece or, where one corner's fade hands over to the other's, in two. See arcOn. Until Thu 3 Dec 2026 it
             // was straight pieces 8 px long, 16 px while the picture moved, and never fewer than two: a short stretch
             // showed as a corner.)
-            const circ = isKlein || isBand || !Number.isFinite(ax + ay + bx + by) ? null : circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2);
+            const circ = isKlein || isBand || isRadial || !Number.isFinite(ax + ay + bx + by) ? null : circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2);
             const segPt = (s) => {
               const q = 1 - s * s, ch = (1 + s * s) / q, sh = (2 * s) / q;
               const qx = p0[0] * ch + v[0] * sh, qy = p0[1] * ch + v[1] * sh, qz = p0[2] * ch + v[2] * sh;
@@ -1901,7 +1933,7 @@ export function createDiscPaint2D() {
   // pattern moves; when the pattern rests the names are picked anew, as a fresh page shows them (see `tags` in
   // disc.js): a name whose copy is still the one stays as it is, another comes up where it belongs, the old one goes.
   function paintNames(ctx, p, funnelArt, ideal) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isDisc, dark, ink, over, fastLod, sc, n, byF, selC, tags } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isRadial, isDisc, dark, ink, over, fastLod, sc, n, byF, selC, tags } = p;
     if (!o.names) return;
     const textWidth = (t) => { let w = textWidths.get(t); if (w === undefined) { w = ctx.measureText(t).width; textWidths.set(t, w); } return w; };
     const ords = o.orders || null;
@@ -2000,6 +2032,10 @@ export function createDiscPaint2D() {
           } else if (pt.x >= -pt.rad && pt.x <= W + pt.rad) {
             put(t, pt.x, isBand && pt.up > 0 ? G.yTop + pt.rad : G.y0 - pt.rad, ramp((pt.rad - 15) / 5));
           }
+        } else if (isRadial) {
+          // (a radial view: in the middle of what the cusp's horodisc takes of the radius, as in the disc)
+          const pt = projectIdeal(G, vx), rc = 1 - pt.rad / Rpx, dl = Math.hypot(vx[0], vx[1]) || 1;
+          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, ramp((pt.rad - 15) / 5));
         } else if (isKlein) {
           const z = vx[2], r0 = (z * z - 1) / (z * z + 1), rad = (Rpx * (1 - r0)) / 2, dl = Math.hypot(vx[0], vx[1]) || 1, rc = (1 + r0) / 2;
           put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, ramp((rad - 15) / 5));

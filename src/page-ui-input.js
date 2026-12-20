@@ -1484,12 +1484,13 @@ export function holdOpens(root, { find = () => root, can = () => true, open, hol
  * The card of the view (view-pop.js): the views' key held, pressed with the right button or the menu key; or a line of
  * the views' list held, which first puts that view in front. A press on the key is the list, as it was.
  */
-export function installViewPop({ $, views, setView, zoom, zoomBy, canTurn, turnBy, places, kept, goPlace, goHome, lightPlace = null, shown = null, closeOthers = null, onChange = null }) {
+export function installViewPop({ $, views, setView, zoom, zoomBy, param = null, setParam = null, canTurn, turnBy, places, kept, goPlace, goHome, lightPlace = null, shown = null, closeOthers = null, onChange = null }) {
   const key = $('views-key'), rows = $('views-rows');
   const viewPop = createViewPop({
     pop: $('view-pop'), key,
-    views, setView, zoom, zoomBy, canTurn, turnBy, places, kept, goPlace, goHome,
+    views, setView, zoom, zoomBy, param, setParam, canTurn, turnBy, places, kept, goPlace, goHome,
     onPlaceHover: (pt) => { if (typeof lightPlace === 'function') lightPlace(pt); },
+    onWhy: (el, text) => showKeyNote(el, text),
     shown,
     onOpen: () => { if (typeof closeOthers === 'function') closeOthers(); if (typeof onChange === 'function') onChange(true); },
     onClose: () => { if (typeof onChange === 'function') onChange(false); },

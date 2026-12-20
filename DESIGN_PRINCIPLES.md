@@ -807,14 +807,22 @@ stands and say so.
   (a) **a perspective that slides between views**: one number, the eye's distance, from Klein's disc through
   Poincaré's and on outward; on a sphere from the globe through the stereographic view to the gnomonic one. Every
   painter names its charts one by one today (the fluid's shaders, the mesh, the 2D painters, the hand's mapping), so
-  this is a chart with a number in each of them;
+  this is a chart with a number in each of them. **Answered in part the same afternoon**, typed, 14:12: he named four
+  radial views of the hyperbolic plane (*"Azimuthal equidistant / log-radial disc … Hyperbolic equal-area disc … Soft
+  radial pullback … Give me an option to select some of those"*). They are built for the Jets, the tile prints and
+  the marks, each with its own number in the card (`REQUESTS.md`, the entry "Radial views"). Still his: which of the
+  six prints without them get them next (`QUEUE.md`, item 35); whether a round surface is to have the like; and
+  **the equal-area disc's reach**: he wrote that it lets one compare two orbifolds' tiles by size, which holds at one
+  reach, and it opens by the surface (a dozen tiles in view) so that every surface opens as a picture that can be
+  read; a Reach he sets by hand stays through a change of surface. One reach on every surface from the start, or by
+  the surface as built?
   (b) **more views in the card than in the short list**: the half-plane (off the list at his word of 17 Dec; a link
   still opens it), and the maps that wait on unlanded branches, paused at his word of 13 Dec (Lee's and Mercator's
   maps of the ball, the Drum, Klein's prints);
   (c) **a view's own settings**: which line a band lies along, the far side of a ball seen through it, how a globe is
   tilted, how wide a ring is;
   (d) **keeping a view**: a name for it, a list of kept ones, a link to copy.
-  None of the four is built. (`REQUESTS.md`, the entry of Sat 19 Dec, "The view's card".)
+  Of the four, (a) is built in part; (b), (c) and (d) are not. (`REQUESTS.md`, the entry of Sat 19 Dec, "The view's card".)
 - **A tap on a feature once no cut is left.** 16 Dec 14:14, n-1216-141431, on 2222 with its one cut made: *"I
   think it's basically because I selected the two things. So the behavior should be: after I select the two corners
   and I click cut, it unselects them."* Cut does let go of the two, and did in his session (14:13:05); two taps

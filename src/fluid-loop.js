@@ -6,6 +6,7 @@
 // defaults preserve exact existing rendering and simulation behavior.
 
 import { buildFluidDomain, domainShapeKey, tcAddressText, tcKeySuffix, foldPoint, picToDomMatrix, picToDomBefore, picToDomBeforeExact, strokeSplats, strokeEchoes, starterSplats } from './fluid-domain.js';
+import { isRadialChart } from './radial-chart.js';
 import { torusRaster } from './torus-raster.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { chartGeom } from './chart.js';
@@ -1079,7 +1080,7 @@ export function createFluidLoop(deps) {
     const riemannZoom = pic.kind === 'E' && chartKind === 'riemann';
     const sphereZoom = pic.kind === 'S';
     const zoomStep = dZoom !== 0 && !isWaves()
-      && (riemannZoom || sphereZoom || (pic.kind === 'H' && (chartKind === 'disc' || chartKind === 'klein')))
+      && (riemannZoom || sphereZoom || (pic.kind === 'H' && (chartKind === 'disc' || chartKind === 'klein' || isRadialChart(chartKind))))
       && Number.isFinite(frameMotion?.zoomLogDelta) && frameMotion.zoomLogDelta !== 0
       && Math.abs(frameMotion.zoomLogDelta - dZoom) < 1e-8;
     const allowZoomChange = zoomStep || (exactStep !== null && Math.abs(dZoom) < 0.12);
@@ -1161,7 +1162,7 @@ export function createFluidLoop(deps) {
     // (the band's middle line is drawn as a disc's of twice its unit is)
     const deepNowS = pic.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null;
     const effRadiusNow = deepNowS ? (deepNowS.mode === 2 ? Math.max(1, deepNowS.scalePx) : Math.max(1, deepNowS.vRefPx)) : radiusNow;
-    const chartScale = deepNowS ? 1.0 : (pic.kind === 'H' && chartKind === 'klein' ? 2.0 : pic.kind === 'H' && chartKind === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radiusNow : 1.0);
+    const chartScale = deepNowS ? 1.0 : (pic.kind === 'H' && (chartKind === 'klein' || isRadialChart(chartKind)) ? 2.0 : pic.kind === 'H' && chartKind === 'band' ? (2 * chartGeom('band', W, H, 0, zoom).S) / radiusNow : 1.0);
     let px = 0;
     if (pic.kind === 'E' && chartKind === 'ring') {
       const Ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;

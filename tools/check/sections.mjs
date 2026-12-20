@@ -297,5 +297,6 @@ export const FILES = [
   'fluid/slider-follows-every-frame.mjs',
   'fluid/resting-jets-sharp-on-a-desk.mjs',
   'ui/the-views-key-held-opens-its-card.mjs',
+  'ui/the-radial-views.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

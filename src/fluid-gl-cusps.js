@@ -1,10 +1,13 @@
 // fluid-gl-cusps.js — Hyperbolic cusp visibility probing and adaptive pacing schedule for fluid-gl.js.
 
 import { flag } from './flags.js';
-import { bandPoint, toBand, BAND_ID } from './chart.js';
+import { bandPoint, toBand, BAND_ID, RADIAL_ID, unproject, projectInto } from './chart.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { deviceView } from './device-profile.js';
 import { cuspCadence, cuspZoomedNext } from './plan-fluid-parts.js';
+
+/** Where a radial view draws a point (scratch for updateCuspVisibility). */
+const _radialAt = [0, 0, 0];
 
 /**
  * Whether a packet is a well's ink far up a cusp, which the cusp's own solver alone draws: ink with no push, marked
@@ -99,6 +102,11 @@ export function updateCuspVisibility(state, domain, G, cx, cy, Rpx, W, H, M, inr
         if (!(Math.abs(by) < 1.56)) continue;
         const p = bandPoint(bx, by);
         qPicX = p[0]; qPicY = p[1]; qPicZ = p[2];
+      } else if (chartId === RADIAL_ID) {
+        // (a radial view: the chart's own inverse, chart.js)
+        const hit = unproject(G, px, py);
+        if (!hit) continue;
+        qPicX = hit.p[0]; qPicY = hit.p[1]; qPicZ = hit.p[2];
       } else if (chartId === 2) {
         const kx = (px - cx) / Rpx;
         const ky = -(py - cy) / Rpx;
@@ -200,6 +208,9 @@ export function updateCuspVisibility(state, domain, G, cx, cy, Rpx, W, H, M, inr
       const b = toBand([pxH, pyH, pzH]);
       sx = G.upright ? cx - b[1] * G.S : cx + b[0] * G.S;
       sy = G.upright ? cy - b[0] * G.S : cy - b[1] * G.S;
+    } else if (chartId === RADIAL_ID) {
+      projectInto(G, [pxH, pyH, pzH], _radialAt);
+      sx = _radialAt[0]; sy = _radialAt[1];
     } else if (chartId === 2) {
       sx = cx + (pxH / pzH) * Rpx;
       sy = cy - (pyH / pzH) * Rpx;

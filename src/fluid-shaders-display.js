@@ -3,6 +3,7 @@
 import { SRGB_LINEAR_GLSL } from './vendor/motion/motion-60hz.js';
 import { SRGB_GLSL } from './gl-utils.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
+import { RADIAL_GLSL } from './radial-chart.js';
 import {
   GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
@@ -631,6 +632,17 @@ float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, floa
     screenMetric = 1.0 / max(0.12, uhp.x - pos.y);
   } else if (chart == 4) {
     screenMetric = 1.0 / max(0.12, bandUnit(pos, uhp, center));
+  } else if (chart == 5) {
+    // (a radial view, radial-chart.js: along the radius a unit has rpx f', across it rpx f / sinh. Across is the
+    //  smaller far out, by much: the level is taken between the two, a quarter of the way from the smaller, so that
+    //  what is drawn far out is neither a blur of the whole tile nor a glitter of single samples)
+    vec2 p = (pos - center) / max(1.0, rpx);
+    float r = min(length(p), 0.9995);
+    float rho = radialRho(r);
+    float along = radialDr(rho);
+    float across = r > 1e-4 ? r / max(1e-6, sinh(rho)) : along;
+    float lo = max(1e-7, min(along, across)), hi = max(along, across);
+    screenMetric = 1.0 / (lo * pow(hi / lo, 0.25) * max(1.0, rpx));
   } else {
     vec2 p = (pos - center) / max(1.0, rpx);
     float r2 = min(dot(p, p), 0.9995);
@@ -703,6 +715,10 @@ vec3 screenToQPic(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
     }
     float pz = inversesqrt(max(1e-4, 1.0 - r2));
     return vec3(k * pz, pz);
+  }
+  if (chart == 5) {
+    // (a radial view: the point rho = f^-1(r) from the middle, in the pixel's own direction)
+    return radialToQ(vec2((pos.x - center.x) / rpx, -(pos.y - center.y) / rpx));
   }
   vec2 z = vec2((pos.x - center.x) / rpx, -(pos.y - center.y) / rpx);
   float r2 = dot(z, z);
@@ -833,7 +849,7 @@ uniform float uDpr;
 uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL;
+uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL;
 
 export const LIN_MIP_UNIFORMS_GLSL = `uniform sampler2D uLinMip;
 uniform float uHasLinMip;
@@ -945,7 +961,8 @@ const rimSetupH = (opaque = false, needSoft = true) => `
   float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : (length(pos - uCenter) - uRpx));
   float rimCov = ${opaque ? 'uOpaqueRim > 0.5 ? (distRim < 2.0 / max(1.0, uDpr) ? 1.0 : 0.0) : ' : ''}clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (rimCov <= 0.002) discard;${needSoft ? `
-  float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);` : ''}`;
+  float rimSoft = (uChart == 0 || uChart == 2) ? 1.0 : ${opaque ? 'uOpaqueRim > 0.5 ? 1.0 : ' : ''}smoothstep(0.0, 2.0, -distRim * uDpr);
+  if (uChart == 5) rimSoft = 1.0;   // (a radial view's rim is a circle as the disc's is)` : ''}`;
 
 const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
 vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim, float rimCov, float cuspShare, int colorSym, int isOpaqueRim) {
@@ -1233,7 +1250,7 @@ void main() {` + rimSetupH(true, true) + `
 // Keep the radius decision outside the hot pan loop. Both paths use the
 // same inverse camera move, visibility weights and linear-light average.
 const discFlowPosition = `vec2 wj = mobiusApplyH(uTapsMat[j], w);
-      vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : wj;
+      vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : uChart == 5 ? radialFromW(wj) : wj;
       vec2 posj = uRect.xy + pj * uRect.z;`;
 const discFlowTap = `${discFlowPosition}
       float weight = cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0;
@@ -1272,7 +1289,11 @@ uniform vec4 uTapsMat[24];
 uniform float uTapW[24];
 uniform float uShaped;
 out vec4 o;
-` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + `
+` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + `
+// (a radial view, chart 5: the picture's point, in the rim's radii, to Poincare's disc and back)
+vec2 radialToW(vec2 q) { vec3 Q = radialToQ(q); return Q.xy / (1.0 + Q.z); }
+vec2 radialFromW(vec2 w) { float d = max(1e-7, 1.0 - dot(w, w)); return radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d); }
+` + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + `
 vec2 uhpMobApplyF(vec4 m, vec2 z) {
   float dr = m.z * z.x + m.w;
   float di = m.z * z.y;
@@ -1419,7 +1440,7 @@ void main() {
   vec2 inset = min(uRect.xy, uCssSize - uRect.xy);
   bool cropped = uRect.z > min(inset.x, inset.y);
   if (uRect.w == 0.0) {
-    vec2 w = uChart == 2 ? (q / (1.0 + sqrt(max(0.0, 1.0 - r2)))) : q;
+    vec2 w = uChart == 2 ? (q / (1.0 + sqrt(max(0.0, 1.0 - r2)))) : uChart == 5 ? radialToW(q) : q;
     // With a complete disc and hardware linear filtering, all moments
     // contribute. Leave visibility and colour conversion out of this loop.
     if (!cropped && uSrcLinear > 0.5 && uSrcFlipY <= 0.5) {
@@ -1446,7 +1467,7 @@ void main() {
       gain *= uRadiusStep.y;
       float rr = dot(qt, qt);
       if (rr >= 1.0) continue;
-      vec2 w = uChart == 2 ? qt / (1.0 + sqrt(1.0 - rr)) : qt;
+      vec2 w = uChart == 2 ? qt / (1.0 + sqrt(1.0 - rr)) : uChart == 5 ? radialToW(qt) : qt;
       ${discFlowTap}
     }
   }

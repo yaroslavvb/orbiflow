@@ -4,6 +4,7 @@
 
 import { unproject as unprojectHyp, BAND_ID } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
+import { bindRadialUniform } from './radial-chart.js';
 import { sphereChartGeom } from './sphere-chart.js';
 import { defaultRiemannView, unprojectEuclid, projectEuclidInto, euclidScaleAt } from './euclid-chart.js';
 import { defineFlag, flag } from './flags.js';
@@ -1092,6 +1093,7 @@ function bindHypScreenUniforms(ctx, frame, u, meshMode, meshR, meshYMax, outW, o
   gl.uniform1f(u.uDpr, curDpr * dprScale);
   gl.uniform2f(u.uInvPxScale, W / outW, H / outH);
   bindDeepUniforms(gl, u, G);
+  bindRadialUniform(gl, u, G);
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
 }
@@ -2436,7 +2438,9 @@ function maybeBakeStaticDisplayUv(ctx, frame, M, wallCount, meshMode, meshR, mes
 
   const cand = _staticUvCand;
   cand[0] = domainSeq; cand[1] = wPx; cand[2] = hPx; cand[3] = W; cand[4] = H;
-  cand[5] = G.chartId; cand[6] = G.y0; cand[7] = G.S; cand[8] = G.cosA; cand[9] = G.sinA;
+  // (a radial view, chart 5: which of them and its number stand where the half-plane's rim and unit do, which it has not)
+  const radialG = G.chartId === 5;
+  cand[5] = G.chartId; cand[6] = radialG ? G.rk : G.y0; cand[7] = radialG ? G.ra : G.S; cand[8] = G.cosA; cand[9] = G.sinA;
   cand[10] = cx; cand[11] = cy; cand[12] = G.deep ? 0 : Rpx;
   for (let i = 0; i < 9; i++) cand[13 + i] = M[i];
   if (G.deep) {
@@ -2733,6 +2737,7 @@ function renderHyperbolicShutterComposite(
     setMeshUniforms(gl, fu, cx, cy, W, H, boundDisc ? meshMode : 0, (Rpx + guard) / COS_PI_12, H);
     gl.uniform1i(fu.uChart, G.chartId);
     bindDeepUniforms(gl, fu, G);
+    bindRadialUniform(gl, fu, G);
     gl.uniform4f(fu.uRect, cx, H - cy, G.deep ? 1 : Rpx, radial);
     if (radial) {
       if (G.deep) {
@@ -2885,6 +2890,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
         center: [cx, cy],
         rpx: G.deep ? 1 : Rpx,
         deep: G.deep || null,
+        radial: G.chartId === 5 ? G : null,
         size: [W, H],
         picToDom: M,
         uhpPeriod: frame.uhpPeriod || 0,

@@ -454,7 +454,7 @@ html.no-topline .fps-row { display: none; }
 .ctrl-bar[data-dec="1"] .bar-key.go-on, .ctrl-bar[data-kind="B"] .bar-key.go-on { visibility: hidden; }
 .chart-store { display: none !important; }
 .chart-cycle .ic-chart { display: none; }
-.chart-cycle[data-chart="disc"] .ic-disc, .chart-cycle[data-chart="uhp"] .ic-uhp, .chart-cycle[data-chart="klein"] .ic-klein, .chart-cycle[data-chart="band"] .ic-band, .chart-cycle[data-chart="globe"] .ic-globe, .chart-cycle[data-chart="stereo"] .ic-stereo, .chart-cycle[data-chart="peirce"] .ic-peirce, .chart-cycle[data-chart="projdisc"] .ic-projdisc, .chart-cycle[data-chart="lambert"] .ic-lambert, .chart-cycle[data-chart="plane"] .ic-plane, .chart-cycle[data-chart="proj"] .ic-proj, .chart-cycle[data-chart="riemann"] .ic-riemann, .chart-cycle[data-chart="ring"] .ic-ring { display: block; }
+.chart-cycle[data-chart="disc"] .ic-disc, .chart-cycle[data-chart="uhp"] .ic-uhp, .chart-cycle[data-chart="klein"] .ic-klein, .chart-cycle[data-chart="band"] .ic-band, .chart-cycle[data-chart="equi"] .ic-equi, .chart-cycle[data-chart="log"] .ic-log, .chart-cycle[data-chart="area"] .ic-area, .chart-cycle[data-chart="soft"] .ic-soft, .chart-cycle[data-chart="globe"] .ic-globe, .chart-cycle[data-chart="stereo"] .ic-stereo, .chart-cycle[data-chart="peirce"] .ic-peirce, .chart-cycle[data-chart="projdisc"] .ic-projdisc, .chart-cycle[data-chart="lambert"] .ic-lambert, .chart-cycle[data-chart="plane"] .ic-plane, .chart-cycle[data-chart="proj"] .ic-proj, .chart-cycle[data-chart="riemann"] .ic-riemann, .chart-cycle[data-chart="ring"] .ic-ring { display: block; }
 .chart-cycle[data-chart="plane"][data-sub="frieze"] .ic-plane { display: none; }
 .chart-cycle[data-chart="plane"][data-sub="frieze"] .ic-strip { display: block; }
 .ctrl-bar:not([data-kind="H"]):not([data-kind="S"]):not([data-kind="E"]) .chart-cycle { display: none; }
@@ -1230,11 +1230,14 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .view-opt { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .view-opt svg { display: block; width: 24px; height: 24px; }
 .view-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.view-opt[aria-disabled="true"] { opacity: 0.42; cursor: default; }
 @media (hover: hover) { .view-opt:hover:not([aria-checked="true"]) { box-shadow: inset 0 0 0 1px var(--faint); } }
 @media (pointer: coarse) { .view-opt { width: 44px; height: 44px; } }
+/* (a hyperbolic surface has seven views in the card, its list's three and the four radial ones: one row of them) */
+@media (pointer: fine) { .view-views[data-many="1"] { gap: 5px; } .view-views[data-many="1"] .view-opt { width: 34px; height: 34px; } .view-views[data-many="1"] .view-opt svg { width: 22px; height: 22px; } }
 .view-now { min-height: 19px; margin: 6px 0 2px; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
 .view-turn { justify-content: flex-start; padding: 2px 0; }
-.view-turn[hidden], .view-places-row[hidden] { display: none; }
+.view-turn[hidden], .view-places-row[hidden], #view-param-row[hidden] { display: none; }
 .view-dial-tick { fill: none; stroke: var(--faint); stroke-width: 1.2; stroke-linecap: round; }
 .view-dial-tick.major { stroke: var(--muted); stroke-width: 1.6; }
 .view-dial-arm { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
@@ -1249,21 +1252,27 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
    marks are left to the list and to the slider's own number. */
 @media (max-width: 560px), (max-height: 520px) {
   .view-pop { padding: 5px 10px 7px; display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0; align-items: center; }
-  .view-pop .view-views { grid-column: 1 / 3; grid-row: 1; margin: 0; flex-wrap: nowrap; }
+  .view-pop .view-views { grid-column: 1 / 3; grid-row: 1; margin: 0; }
   .view-pop .path-bar { position: static; grid-column: 3; grid-row: 1; margin: 0 -4px 0 0; }
   .view-pop .view-now, .view-pop .path-ticks { display: none; }
-  .view-pop .view-turn { grid-column: 1; grid-row: 2 / span 2; padding: 0; min-height: 0; justify-content: center; }
+  .view-pop .view-turn { grid-column: 1; grid-row: 2 / span 3; padding: 0; min-height: 0; justify-content: center; }
   .view-pop .view-turn .path-lab { display: none; }
   .view-pop .view-dial { width: 68px; height: 68px; }
-  .view-pop #view-zoom-row { grid-column: 2 / -1; grid-row: 2; min-height: 34px; }
-  .view-pop #view-zoom-row input[type="range"] { height: 34px; }
-  .view-pop .view-places-row { grid-column: 2 / -1; grid-row: 3; padding: 0; min-height: 38px; align-items: center; }
+  .view-pop #view-zoom-row, .view-pop #view-param-row { grid-column: 2 / -1; min-height: 34px; }
+  .view-pop #view-zoom-row input[type="range"], .view-pop #view-param-row input[type="range"] { height: 34px; }
+  .view-pop .view-places-row { grid-column: 2 / -1; padding: 0; min-height: 38px; align-items: center; }
   .view-pop .view-places-row .path-lab { display: none; }
   .view-pop .path-way { min-height: 34px; }
+  /* (a radial view has a row more, its own number: the wheel then stands beside the two sliders, and the places have
+     the whole width under them. In Spacesheep's frame on a phone the views, the two sliders and the wheel are what
+     shows, and the places are a scroll of the card away.) */
+  .view-pop[data-param="1"] .view-turn { grid-row: 2 / span 2; }
+  .view-pop[data-param="1"] .view-places-row { grid-column: 1 / -1; }
   /* (no wheel, on a band and a frieze's strip: the zoom and the places have the whole width) */
-  .view-pop[data-turn="0"] #view-zoom-row, .view-pop[data-turn="0"] .view-places-row { grid-column: 1 / -1; }
+  .view-pop[data-turn="0"] #view-zoom-row, .view-pop[data-turn="0"] #view-param-row, .view-pop[data-turn="0"] .view-places-row { grid-column: 1 / -1; }
 }
-@media (max-width: 560px) { .view-pop { width: calc(100vw - 16px); } }
+/* (as wide as the window, a phone's card has its views in one row: seven of them on a hyperbolic surface) */
+@media (max-width: 560px) { .view-pop { width: calc(100vw - 16px); } .view-pop .view-views { flex-wrap: nowrap; } }
 .path-row input[type="range"]:focus-visible { outline-offset: -2px; border-radius: 999px; }
 
 /* The one chip a generator is drawn as (gen-chip.js): in Play's list, in Reload's, in a row of Time + Color. The mark

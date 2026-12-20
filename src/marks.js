@@ -1,7 +1,7 @@
 // marks.js — crystallographic order marks (2-lens, 3..9 n-gons, >=10 ring/badge) and shared mirror ink palette.
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
-import { BAND_ID, bandCurve, bandLineScale, project } from './chart.js';
+import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut } from './gl-math.js';
 
@@ -59,6 +59,7 @@ export function markRefScale(kind, G, scaleE = 0) {
   if (G.chartId === 1) return Math.max(G.S || 0, (G.y0 || 0) - 0.5 * (G.H || 0));
   if (G.chartId === 2) return G.Rpx || 0;
   if (G.chartId === BAND_ID) return G.S || 0;
+  if (G.chartId === RADIAL_ID) return G.originScale || 0;
   return 0.5 * (G.Rpx || 0);
 }
 
@@ -112,6 +113,7 @@ export function screenScaleAt(kind, G, x, y, scaleE = 0) {
     const d = Math.abs(G.upright ? x - G.cx : y - G.cy) / Math.max(1, G.S);
     return d < 0.5 * Math.PI ? G.S * Math.cos(d) : 0;
   }
+  if (G.chartId === RADIAL_ID) return radialScaleAtPx(G, x, y);
   const dx = (x - G.cx) / Math.max(1, G.Rpx), dy = (y - G.cy) / Math.max(1, G.Rpx);
   const r2 = dx * dx + dy * dy;
   if (r2 >= 1) return 0;
@@ -509,6 +511,13 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
     if (sgn < 0) pts.reverse();
     return splitRuns(pts);
   }
+  if (G && G.chartId === RADIAL_ID) {
+    // (a radial view: the line through its points, the way the disc's arc goes for the same `orient`)
+    if (!radialLineSeen(G, [n0, n1, n2])) return [];
+    const pts = radialCurve(G, [n0, n1, n2], 0, 0.5);
+    if (sgn > 0) pts.reverse();
+    return splitRuns(pts);
+  }
   if (isUhp) {
     const nx = G.cosA * n0 - G.sinA * n1, ny = G.sinA * n0 + G.cosA * n1, nz = n2;
     const a = nz - ny, b = nz + ny;
@@ -604,6 +613,7 @@ export function hypBasePx(G) {
   if (!G) return 200;
   if (G.chartId === 1 || G.chartId === BAND_ID) return G.SBase || G.S || 200;
   if (G.chartId === 2) return G.RpxBase || G.Rpx || 200;
+  if (G.chartId === RADIAL_ID) return ((G.RpxBase || G.Rpx || 200) * (G.originScale || 0)) / Math.max(1e-9, G.Rpx || 1) || 200;
   return 0.5 * (G.RpxBase || G.Rpx || 200);
 }
 
@@ -723,7 +733,13 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
 
   // Determine tight visible arc-length interval [sMin, sMax] along p(s) = cosh(s)*p0 + sinh(s)*v0.
   let sMin = -Infinity, sMax = Infinity;
-  if (isBand) {
+  if (G && G.chartId === RADIAL_ID) {
+    // (a radial view: as far along the line as the picture goes, from its point nearest the middle)
+    if (!radialLineSeen(G, [n0, n1, n2])) return false;
+    const seen = G.rk !== 3 ? G.ra : 2 * G.ra * Math.atanh(0.9997);
+    const sBound = Math.acosh(Math.max(1, Math.cosh(seen) / w));
+    sMin = -sBound; sMax = sBound;
+  } else if (isBand) {
     const r = G.S > 0 ? Math.tanh(Math.min(8, (0.5 * W + 24) / G.S)) : 1;
     let lo = -1, hi = 1;
     if (Math.abs(v0[0]) >= 1e-6) {
@@ -848,6 +864,7 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
     return [ch * p0[0] + sh * v0[0], ch * p0[1] + sh * v0[1], ch * p0[2] + sh * v0[2]];
   };
   const scaleAtS = (p) => {
+    if (G && G.chartId === RADIAL_ID) return project(G, p)[2];
     if (isBand) return G.S / Math.sqrt(1 + p[1] * p[1]);
     if (isUhp) {
       const pyRot = G.sinA * p[0] + G.cosA * p[1];

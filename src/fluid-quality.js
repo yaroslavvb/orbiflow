@@ -2,7 +2,8 @@
 // viewport pixels-per-texel (PPT) sampling across all H/S/E charts, child-zoom framing,
 // and brush normalization.
 
-import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint, BAND_ID } from './chart.js';
+import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint, BAND_ID, RADIAL_ID } from './chart.js';
+import { radialRho } from './radial-chart.js';
 import { sphereChartGeom, sphereScaleAt, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import {
   euclidChartGeom,
@@ -212,8 +213,13 @@ function discWindow(g, W, H) {
     return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: 0.92, vCenter: 1, discPxScale: 2 * g.deep.vRefPx, visible: false };
   }
   const crop = visibleDisc(g, W, H);
-  const klein = g.chartId === 2;
-  const scale = (klein ? 2 : 1) * g.Rpx;
+  const klein = g.chartId === 2, radial = g.chartId === RADIAL_ID;
+  // (px to Poincare's disc's unit at the middle: twice the middle's scale, which is Rpx / 2 there, Rpx in Klein's
+  //  disc, and Rpx f'(0) in a radial view)
+  const scale = radial ? 2 * g.originScale : (klein ? 2 : 1) * g.Rpx;
+  // (a radius of the picture, in the rim's radii, as a radius of Poincare's disc)
+  const toDiscR = (k) => (klein ? k / (1 + Math.sqrt(1 - k * k)) : radial ? Math.tanh(radialRho(g.rk, g.ra, Math.min(k, 0.999)) / 2) : k);
+  const kMost = klein || radial ? .96 : .92;
   const x = crop && (crop.left + crop.right) / 2;
   const y = crop && (crop.top + crop.bottom) / 2;
   const center = crop && unprojectHyp(g, x, y);
@@ -222,16 +228,16 @@ function discWindow(g, W, H) {
   if (!center || center.p[2] > 64) {
     return { C: I3.slice(), Cinv: I3.slice(), wantHalfR: .92, vCenter: 1, discPxScale: scale, visible: false };
   }
-  const k = Math.min(klein ? .96 : .92, .52 * Math.max(W, H) / Math.max(10, g.Rpx));
-  const centered = Math.max(.015, klein ? k / (1 + Math.sqrt(1 - k * k)) : k);
+  const k = Math.min(kMost, .52 * Math.max(W, H) / Math.max(10, g.Rpx));
+  const centered = Math.max(.015, toDiscR(k));
   if (Math.abs(x - g.cx) + Math.abs(y - g.cy) < 1e-7) {
     const winZoomed = g.zoom >= 1.25;
     let halfX = centered, halfY = centered;
     if (winZoomed) {
-      const kx = Math.min(klein ? .96 : .92, (0.5 * W) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
-      const ky = Math.min(klein ? .96 : .92, (0.5 * H) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
-      halfX = Math.max(.015, klein ? kx / (1 + Math.sqrt(1 - kx * kx)) : kx);
-      halfY = Math.max(.015, klein ? ky / (1 + Math.sqrt(1 - ky * ky)) : ky);
+      const kx = Math.min(kMost, (0.5 * W) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
+      const ky = Math.min(kMost, (0.5 * H) / (Math.max(10, g.Rpx) * HYP_WIN_OPAQUE));
+      halfX = Math.max(.015, toDiscR(kx));
+      halfY = Math.max(.015, toDiscR(ky));
     }
     return {
       C: I3.slice(), Cinv: I3.slice(), wantHalfR: centered, vCenter: 1, discPxScale: scale,
@@ -527,6 +533,12 @@ function sampleHyperbolicPptAt(sx, sy, G, M, walls, maxFoldSteps, texDisc, hypCh
     if (!(Math.abs(y) < 1.5)) return null;
     qPic = bandPoint(x, y);
     screenPxPerHyp = G.S * Math.cos(y);
+  } else if (G.chartId === RADIAL_ID) {
+    // (a radial view, radial-chart.js: the larger of its two scales, along the radius or across it, as Klein's below)
+    const hit = unprojectHyp(G, sx, sy);
+    if (!hit) return null;
+    qPic = hit.p;
+    screenPxPerHyp = scaleMax(G, hit.p);
   } else if (G.chartId === 2) {
     const kx = (sx - G.cx) / G.Rpx;
     const ky = -(sy - G.cy) / G.Rpx;

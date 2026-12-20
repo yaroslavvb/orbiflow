@@ -19,6 +19,7 @@ import { tcSigOf, tcAddressText } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
 import { subtilingInfo } from './subtiling.js';
+import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 
 export function installPageApi(deps) {
   const {
@@ -296,6 +297,8 @@ export function installPageApi(deps) {
         sig: sigText(m),
         kind: m.kind,
         chart: activeChart(),
+        // (a radial view's own number, and what this surface opens it with: null in any other view)
+        chartParam: m.kind === 'H' && isRadialChart(activeChart()) ? { v: radialParam(activeChart()), start: radialStartNow(activeChart()) } : null,
         uhpAngle: page.view.uhpAngle,
         zoom: page.view.patZoom,
         feats: feats.map((x) => x.key),

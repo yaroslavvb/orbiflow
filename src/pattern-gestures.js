@@ -2,6 +2,7 @@
 // extracted from disc.js. Attaches all input handlers and motion stepping methods directly onto the disc object `D`.
 
 import { dist, fromDisc, toDisc } from './hyp.js';
+import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { flingVelocity, gestureReleaseVelocity, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf } from './release.js';
 import { createWheelKind, wheelLooks, wheelZoom, wheelTurn } from './wheel-kind.js';
@@ -301,6 +302,14 @@ export function attachPatternGestures(
   // between. A step with no hand on the picture, a wheel's and a coast's, is the middle's. Off the edges the hand holds
   // the last place short of them.
   const onBand = () => D.kind === 'H' && D.chart === 'band';
+  // THE RADIAL VIEWS (radial-chart.js). Far from the middle such a picture is pressed thin across its radius: a point
+  // held there and carried a finger's width sideways would go many of the plane's units, and the whole picture would
+  // whirl. So in them every hand slides the picture as if it held the middle (a wheel's step and a coast's are the
+  // middle's in every chart), and turns it about the middle. A zoom, by two fingers, a wheel or the card, is about the
+  // middle too: the picture is a disc about it, and the place under the hand is kept by no slide of the plane.
+  const radialNow = () => D.kind === 'H' && isRadialChart(D.chart);
+  /** A turn by `a` about what a hand is on, or about the picture's middle in a radial view. */
+  const turnOn = (at, a) => { const mid = radialNow() ? D.toPoint(getCx(), getCy()) : null; onTurn((mid || at).p, a); };
   const BAND_EDGE = 1.5;
   const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
   /** Where the middle's point comes to that goes sx along the strip and sy up, in the plane's own unit. */
@@ -396,7 +405,8 @@ export function attachPatternGestures(
         return;
       }
     }
-    const soft = ev.pointerType === 'touch' || ev.pointerType === 'pen', busy = !!run || wheeling || softPos.active;
+    // (in a radial view a mouse's drag goes the soft way too: that way is told in px, which the middle's step is made of)
+    const soft = ev.pointerType === 'touch' || ev.pointerType === 'pen' || radialNow(), busy = !!run || wheeling || softPos.active;
     const originScale = D.kind === 'H'
       ? geom().originScale
       : D.kind === 'S'
@@ -861,6 +871,16 @@ export function attachPatternGestures(
   const applySoftScreenStep = (oldX, oldY, newX, newY) => {
     if (D.kind === 'B') return;
     if (oldX === newX && oldY === newY) return;
+    if (radialNow()) {
+      // (the middle's step: as far as the hand went, at the middle's scale)
+      const k = 1 / Math.max(1e-9, geom().originScale);
+      const sx = (newX - oldX) * k, sy = -(newY - oldY) * k;
+      if (softPos.fresh) { softPos.fresh = false; onPan([0, 0], [0, 0], true, true); }
+      wayEnds();
+      const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy)));
+      for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), i + 1 < parts, true);
+      return;
+    }
     let a = D.toPoint(oldX, oldY), b = D.toPoint(newX, newY);
     let fx = oldX, fy = oldY, tx = newX, ty = newY;
     if (!a && !b) return;
@@ -1162,6 +1182,8 @@ export function attachPatternGestures(
         vx = -dx / G.S; vy = dy / G.S;
       } else if (D.chart === 'klein') {
         vx = -dx / G.Rpx; vy = dy / G.Rpx;
+      } else if (isRadialChart(D.chart)) {
+        vx = -dx / G.originScale; vy = dy / G.originScale;
       } else {
         vx = (-2 * dx) / G.Rpx; vy = (2 * dy) / G.Rpx;
       }
@@ -1379,7 +1401,7 @@ export function attachPatternGestures(
     if (!gest.turn) return false;
     const a = gest.turn, at = D.toPoint(gest.x, gest.y);
     gest.turn = 0;
-    if (at && D.kind !== 'B' && !D.lockY) { run = null; clearSwipeTrack(); wayEnds(); handWas = { x: gest.x, y: gest.y, r: 0 }; onTurn(at.p, a); gest.made = true; return true; }
+    if (at && D.kind !== 'B' && !D.lockY) { run = null; clearSwipeTrack(); wayEnds(); handWas = { x: gest.x, y: gest.y, r: 0 }; turnOn(at, a); gest.made = true; return true; }
     return false;
   };
   /** A gesture event of Safari's over the picture: true if it was taken (the page then keeps it from the pane). */
@@ -1520,7 +1542,8 @@ export function attachPatternGestures(
     const G = geom();
     const cx = Number.isFinite(G.cx) ? G.cx : getCx();
     const cy = Number.isFinite(G.cy) ? G.cy : getCy();
-    const hasAnchor = Number.isFinite(ax) && Number.isFinite(ay);
+    // (a radial view has no anchor: its every step is the middle's)
+    const hasAnchor = Number.isFinite(ax) && Number.isFinite(ay) && !isRadialChart(chart);
     if (chart === 'uhp') {
       if (hasAnchor) {
         const y0 = Number.isFinite(G.y0) ? G.y0 : cy;
@@ -1677,7 +1700,7 @@ export function attachPatternGestures(
       if (run.w) {
         const at = D.kind !== 'B' && !D.lockY ? D.toPoint(run.cx, run.cy) : null;
         const spin = travel(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');
-        if (at) onTurn(at.p, -run.w * spin.far);
+        if (at) turnOn(at, -run.w * spin.far);
         run.w = at ? run.w * spin.k : 0;
       }
       if (run.z) {
@@ -1816,7 +1839,7 @@ export function attachPatternGestures(
     if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(Math.max(-2, Math.min(2, dLogZ))), pmx, py, true, undefined, dLogZ) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
     if (D.kind !== 'B' && !D.lockY && turn) {
       const at = D.toPoint(pmx, py);
-      if (at) onTurn(at.p, turn);
+      if (at) turnOn(at, turn);
     }
     return true;
   };
@@ -1922,7 +1945,7 @@ export function attachPatternGestures(
     const G = geom();
     if (D.chart === 'uhp') { onPan([0, 1], [dx / G.S, Math.exp(-dy / G.S)], true, true); return; }
     if (onBand()) { onPan([0, 0], G.upright ? bandStep(-dy / G.S, -dx / G.S) : bandStep(dx / G.S, -dy / G.S), true, true); return; }
-    const k = (D.chart === 'klein' ? 1 : 2) / G.Rpx;
+    const k = isRadialChart(D.chart) ? 1 / G.originScale : (D.chart === 'klein' ? 1 : 2) / G.Rpx;
     let sx = dx * k, sy = -dy * k;
     const sd = Math.hypot(sx, sy);
     if (sd > 3) { sx *= 3 / sd; sy *= 3 / sd; }
@@ -2058,7 +2081,7 @@ export function attachPatternGestures(
       if (at) {
         run = null; clearSwipeTrack(); wayEnds();
         handWas = { x: ax, y: ay, r: 0 };
-        onTurn(at.p, step);
+        turnOn(at, step);
       } else {
         clearTurn(); onPanEnd();
         return false;

@@ -227,5 +227,5 @@ export function uhpFlowTravelPx(G, W, H, X, open) {
 /** How far the fastest place of a hyperbolic picture goes in the time `open`, CSS px, by its chart (the flow of the shutter). */
 export function hypFlowTravelPx(G, W, H, X, open, Rpx) {
   if (G.chartId === BAND_ID) return bandMaxTravelPx(G, W, H, X, open);
-  return G.chartId === 1 ? uhpFlowTravelPx(G, W, H, X, open) : (G.chartId === 2 ? 2.0 : 1.0) * psuMaxTravel(X, open) * Rpx;
+  return G.chartId === 1 ? uhpFlowTravelPx(G, W, H, X, open) : (G.chartId === 2 || G.chartId === 5 ? 2.0 : 1.0) * psuMaxTravel(X, open) * Rpx;
 }

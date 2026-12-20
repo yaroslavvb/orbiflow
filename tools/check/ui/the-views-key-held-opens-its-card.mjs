@@ -8,6 +8,9 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // long press), on the key and on a line of its list; every geometry and every view of it for what the card holds; and
 // every way a card of the page is put away (its key, Escape, a tap elsewhere, another card). A press is the list still.
 const card = (P) => P.evaluate(() => window.orbiflow.viewCard.state());
+/** The views the card has for a list's rows: on a hyperbolic surface the list's own, then the four radial views in their order (ui/the-radial-views.mjs). */
+const RADIAL = ['equi', 'log', 'area', 'soft'];
+const cardViews = (rows) => (rows.includes('disc') && rows.includes('klein') ? [...rows.filter((c) => !RADIAL.includes(c)), ...RADIAL] : rows);
 const list = (P) => P.evaluate(() => { const v = window.orbiflow.views(); return { open: v.open && !document.getElementById('views-note').hidden, now: v.now, rows: v.rows.map((r) => r.id) }; });
 const addressOf = (P) => P.evaluate(() => window.orbiflow.state().address);
 const rectOf = (P, sel) => P.evaluate((s) => {
@@ -144,8 +147,8 @@ section('his ask of Sat 19 Dec 2026: the views\' key held opens the view\'s card
     await P.waitForTimeout(500);
     l = await list(P); c = await card(P);
     want(c.open && !l.open, 'half a second after the hold the card is up and the list is not', { card: c.open, list: l.open });
-    want(JSON.stringify(c.views.map((v) => v.id)) === JSON.stringify(rows) && c.views.every((v) => v.pic) && c.views.filter((v) => v.on).length === 1 && c.views.find((v) => v.on).id === 'disc',
-      'the card has the list\'s views, each with its drawing, the one in front marked', c.views);
+    want(JSON.stringify(c.views.map((v) => v.id)) === JSON.stringify(cardViews(rows)) && c.views.every((v) => v.pic) && c.views.filter((v) => v.on).length === 1 && c.views.find((v) => v.on).id === 'disc',
+      'the card has the list\'s views and the four radial ones, each with its drawing, the one in front marked', c.views);
     want(c.turnShown && c.places.length === 3 && Math.abs(c.zoom - 1) < 1e-6 && c.zoomText === '1', 'it has the zoom at 1, the turn and the three places', { turn: c.turnShown, places: c.places, zoom: c.zoom, text: c.zoomText });
     want(await P.getAttribute('#views-key', 'aria-expanded') === 'true', 'its key says it is open');
     const st = await standing(P);
@@ -278,7 +281,7 @@ section('his ask of Sat 19 Dec 2026: the views\' key held opens the view\'s card
     const why = [];
     if (!c.open) why.push('the card did not open');
     if (view && c.now !== view) why.push('the view in front is ' + c.now);
-    if (JSON.stringify(c.views.map((v) => v.id)) !== JSON.stringify(l.rows) || !c.views.every((v) => v.pic) || (c.views.find((v) => v.on) || {}).id !== l.now) why.push('its views ' + JSON.stringify(c.views) + ' are not the list\'s ' + JSON.stringify(l));
+    if (JSON.stringify(c.views.map((v) => v.id)) !== JSON.stringify(cardViews(l.rows)) || !c.views.every((v) => v.pic) || (c.views.find((v) => v.on) || {}).id !== l.now) why.push('its views ' + JSON.stringify(c.views) + ' are not the list\'s ' + JSON.stringify(l));
     if (turn !== null && c.turnShown !== turn) why.push('the turn is ' + (c.turnShown ? 'there' : 'away'));
     if (JSON.stringify(c.places.map((x) => x.label)) !== JSON.stringify(reload) || c.places.length < least) why.push('its places ' + JSON.stringify(c.places.map((x) => x.label)) + ' are not Reload\'s ' + JSON.stringify(reload));
     if (marks && JSON.stringify(c.detents) !== JSON.stringify(marks)) why.push('its zoom marks are ' + JSON.stringify(c.detents));

@@ -12,7 +12,7 @@ import { weave, linesOf } from './weave.js';
 import { afterTap, dismissOutside, onKey } from './float-place.js';
 
 /** A view's name in the middle of a sentence ("The pattern, in the upper half-plane"); the flat ones': euclidChartNext. */
-export const CHART_NEXT = { disc: 'Poincaré disc', uhp: 'upper half-plane', klein: 'Klein disc', band: 'band' };
+export const CHART_NEXT = { disc: 'Poincaré disc', uhp: 'upper half-plane', klein: 'Klein disc', band: 'band', equi: 'equidistant disc', log: 'log-radial disc', area: 'equal-area disc', soft: 'soft disc' };
 export const SPHERE_CHART_NEXT = {
   globe: '3D globe',
   stereo: 'stereographic projection',

@@ -8,9 +8,10 @@ import { weave, linesOf, bandOf, crossingsOf, rateOf } from './weave.js';
 import { WEAVE, euclidGroupsOf } from './flat-weave.js';
 import { groupsOf, kagomeOf, kagomeStaticStatus, kagomeStatus, rightRun, KAGOME } from './weaving.js';
 import { framesOf, fixedEuclidFigures } from './commas.js';
-import { straightRim, chartGeom } from './chart.js';
+import { straightRim, chartGeom, isRadialChart, radialSeen } from './chart.js';
+import { radialAcross } from './radial-chart.js';
 import { riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
-import { keyOf } from './tree.js';
+import { keyOf, areaOfState } from './tree.js';
 
 export { WEAVE };
 const GROW_MS = 320, SEARCH_CHEAP = 8, WEAVE_NARROW = 0.032, LOOSE_SEEN = 0.25;
@@ -380,9 +381,28 @@ export function createSceneHelper(deps) {
     const skipSegs = !deps.marksOn();
     const boxSc = !preRaw && !paneOn && !inLodStill && !uhpCull && m.kind === 'H' ? disc.rect() : null;
     const RpxSc = disc.Rpx ? disc.Rpx() : (boxSc ? 0.5 * Math.min(boxSc.width, boxSc.height) : 0);
-    const scaleCull = (m.kind === 'H' && !uhpCull && !preRaw && !paneOn && !inLodStill && RpxSc > 0)
+    let scaleCull = (m.kind === 'H' && !uhpCull && !preRaw && !paneOn && !inLodStill && RpxSc > 0)
       ? { Rpx: RpxSc, kMin: moving ? 0.65 : 0.25, segKMin: moving ? 0.85 : 0.35 }
       : null;
+    if (scaleCull && isRadialChart(chartKind)) {
+      // (a radial view, radial-chart.js: far out it is pressed thin across the radius, and a line that comes no nearer
+      //  than there is a hairpin from the rim. What is told apart is a tile, so the walk goes as far as a tile is still
+      //  some px wide, by the surface's own size: a large tile's neighbours are drawn out to the rim, a small tile's
+      //  thousands are not laid over one another into a haze.)
+      const Gr = chartGeom(chartKind, 100, 100, 0, 1), seen = radialSeen(Gr);
+      const size = Math.sqrt(Math.max(0.05, areaOfState(m.st) || 1));
+      const zOf = (k) => {
+        const wide = (rho) => RpxSc * radialAcross(Gr.rk, Gr.ra, rho);
+        if (wide(seen) >= k) return Math.cosh(seen);
+        let lo = 0, hi = seen;
+        for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (wide(mid) < k) hi = mid; else lo = mid; }
+        return Math.max(1, Math.cosh(lo));
+      };
+      scaleCull = { Rpx: RpxSc, kMin: (moving ? 5 : 3) / size, segKMin: (moving ? 6 : 3.6) / size, zOf };
+      // (and the scene itself ends there: the painters fade their picture out toward the scene's radius, which is to
+      //  be where the walk ends and not the view's far rim)
+      rBase = Math.min(rBase, Math.acosh(Math.max(zOf(scaleCull.kMin), zOf(scaleCull.segKMin))) + 0.15);
+    }
     let riemannConeR = null, riemannLineR = null;
     if (m.kind === 'E') {
       const ec = deps.activeEuclidChart();

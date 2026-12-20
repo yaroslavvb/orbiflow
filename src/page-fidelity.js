@@ -1,6 +1,7 @@
 // page-fidelity.js — Meter, governor, fidelity tracking, skip-log telemetry, and idle-sleep controller for page.js.
 
 import { createGovernor, readGlRenderer } from './governor.js';
+import { isRadialChart } from './radial-chart.js';
 import { getKnobs } from './knobs.js';
 import { createPageMeter, isLocalDevHost, QUALITY_TRANSITION_KINDS } from './page-meter.js';
 import { CADENCE_BURST_LEN, computeCameraFidelityMotion, discMaskFor, transportChartPoints, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity.js';
@@ -958,7 +959,7 @@ export function createPageFidelity(deps) {
     let discMask = camMotion ? camMotion.discMask : null;
     if (!discMask && shown2Now) {
       const probeBox = box || disc.rect(), effRpx = disc.Rpx?.() || 0;
-      const isCircular = !!m && !(m.kind === 'H' && disc.deep?.()) && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein'))
+      const isCircular = !!m && !(m.kind === 'H' && disc.deep?.()) && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow)))
         || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj')));
       discMask = (isCircular && effRpx > 0)
         ? discMaskFor(effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600,
@@ -1429,7 +1430,7 @@ export function createPageFidelity(deps) {
           moving: !!(fstate.didMove || fstate.zoomChanged || slidingNow || fstate.fluidRunning),
           blurActive: !!(fstate.fluidShutNow || blurNow || wBlurProbe?.blurActive || wStatsProbe?.blurActive), drsScale: fidelity.drsScale() || 1,
           ppt: fidelity.ppt() || 1, discMask, isHyperbolicDisc, isUhPlane,
-          isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein')) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
+          isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
           stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
           zooming: fidZoomingNow, sliding: slidingNow, t,
         });
@@ -1520,7 +1521,7 @@ export function createPageFidelity(deps) {
             lodChanged: lodChangedNow, zoomSettled: nonFluidZoomSettled, causeHint: probeHint,
             blurActive: blurNow, drsScale: drsNow, ppt: fidelity.ppt() || (1 / drsNow),
             discMask, isHyperbolicDisc, isUhPlane,
-            isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein')) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
+            isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
             stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
             zooming: fidZoomingNow, sliding: slidingNow,
             lateFrame: Boolean((ctx.handoverMs || 0) >= 4 || (ctx.dtSec || 0) > 0.025), t,
