@@ -24601,3 +24601,86 @@ The last two are the control: where only the sources follow, the measure says so
 **Not tried.** His phone, his iPads and his laptop's own screen; Safari itself (this Mac's WebKit, off the screen at the iPad's size, made the film on ∗442, ∗642 and a torus with no error, said the bar's words and the sphere's sentence, and drew the copies that run backwards; it draws 25 pictures a second there, and the law was not measured in it); a finger and a pencil; a frame count; a session of hours, in which the film is made again every period; the catalogue's other surfaces.
 
 **Waiting for his look**, on the laptop he typed from · [∗642, two mirrors turned](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t4.r1.0.r2) · [∗442](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2) · [a torus, one slide turned](https://yaroslavvb.github.io/orbiflow/#k=o&print=jets&tc=t2.r0.r1) · [∗333 with the colours moved](https://yaroslavvb.github.io/orbiflow/#k=*333&print=jets&tc=c2.1.1.1_t2.r0.r0.r0) · [the same ∗642 on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow#k=*642&print=jets&tc=t4.r1.0.r2). In each: the bar for three to five seconds, then copies in which the ink runs into the nozzles beside copies in which it runs out.
+
+## Sun 20 Dec 2026, typed in a session, 11:33 and 11:46 PT · The Fable December Refactoring Blueprint: why the code grew, what is written many times, and seven seams · Hub #453
+
+> Analyze the Orbiflow repo and come up with ideas on how to refactor it to make it more maintainable and robust for future development. Ways to reduce code + logic duplication, etc. Create a report called "Fable Refactoring Survey" and link it from Request Hub. I recently created Orbiflow minimal and got it down to 700 lines, which is like a thousand times fewer lines than the current Orbiflow repo. I think there is some tech debt that has room to be refactored. Consider the history of requests and code evolution to give high-level directions that I can pursue to improve this. Consider the previous refactoring attempts and other reports like the "state of bloat". Call it the Fable December Refactoring Blueprint.
+
+And thirteen minutes later, when the reading had begun:
+
+> Also, in making the history, keep in mind the history of requests. Maybe also read the session history. Maybe read my requests and the commits, and maybe give some higher-level path dependency explanations for why things grew the way they did.
+>
+> In addition to suggesting how I should refactor things, maybe I want to get a picture of why things grew. I want the meta levels, and I want to get a higher-level view of how the code complexity grew over time, and maybe which parts are redundant and can be improved.
+
+**Read as** (the readings are the agent's). One report. The first message names it twice: its last sentence is
+taken as the title, "Fable December Refactoring Blueprint", and "Fable refactoring survey" stands over it as the
+kind of page it is. "Request Hub" is the Orbiflow Hub, where the report has its Log entry. The page of 700 lines
+is Orbiflow Minimal Slow (741 lines before its shutter, 811 with it; the entry of Sat 19 Dec above).
+
+**The class.** Not an ask about a picture. The class of the ask of Sat 19 Dec, "A serious refactor": the shape of
+the code, over every list the page has (17 prints, 17 charts, three geometries, the shutters, the gesture readers,
+the meters, the devices' levels) and over the other three quarters of the repository (the tools, the tests, the
+collector). The second message makes the history a list of its own: his asks, the sessions, the commits, and what
+each fixed in place for everything that came after.
+
+**Written.** One page, [`docs/reports/refactoring-blueprint/`](docs/reports/refactoring-blueprint/index.html):
+live at <https://yaroslavvb.github.io/orbiflow/reports/refactoring-blueprint/> and at
+<https://spacesheep.dev/@yaroslavvb/fable-december-refactoring-blueprint>. No line of the repository changed but
+that page and this entry.
+
+**Read and measured** (main at `2f941f8b`, in a worktree of its own, and the old repository to 10 Dec; eight
+read-only readers over the fluid, the other prints with the geometry, the shell, the meters, the tools, the tests,
+the record of asks and the earlier refactors; the day-end sizes, the counts by case, the import graph and the
+asks by script; nothing built, no browser on the page, no device, the collector not asked).
+
+- **How it grew.** `src/` is 194,616 lines, 41 times the 4,706 of the first day, in 22 days. Tools and tests are
+  327,289, which is 1.7 lines for each line of source. The source shrank on one day, 10 Dec, when 11,230 lines
+  left at his one plain instruction. In the three days of the campaign (13 to 15 Dec) the source gained 31,306
+  lines and tools and tests 125,802.
+- **Why it grew.** Ten asks each fixed a shape in place: geometry as a test at each call site; a print as a name
+  with a renderer of its own; a blur for each painter; a chart as a number every painter tests; the plane and the
+  sphere as sibling modules; a new engine beside the first for each new case; a device complaint as a condition
+  where the frame is drawn; meters that ask each engine by name; a second geometry library brought in at the
+  move; decisions moved word for word. Six forces made adding cheaper than merging. 900 of his 1,765 asks were
+  fixes to something already on the page.
+- **How complexity grew.** Places that decide by case: 65 on the first day and 2,742 now, which is 15 for each
+  1,000 lines then and 16 now (every `if`: 161, then 143). The code did not get denser; there is 41 times more of
+  it. `tools/by-case.mjs` counts 1,129 of the 2,742: it never counted geometry (1,551 tests in 108 files), and
+  its lists of names are older than Draw, Pants, Quotient, the band and the four radial views.
+- **What is redundant.** One job written many times: 28 folds into the piece, 16 inverses of a 3 × 3 matrix, 14
+  lifts to the hyperboloid, 11 shutters, 4 gesture readers, 4 sets of fluid equations, 8 statements of an
+  episode's shape, 46 stand-ins for WebGL, 39 browser launches. By part, about a tenth of the repository could go
+  in place (an estimate from reading); about 4,400 lines are reached by nothing today.
+- **Why the earlier refactors did not shrink it.** A proof byte for byte passes a move and fails a merge; the
+  measure counted places outside the plan files, so moving was rewarded; no new seam was built; features did not
+  stop; main's own checks went red; the advice met no decision. Seven documents since 11 Dec proposed the same
+  ten things, and six of the ten are not built.
+- **What Minimal Slow shows.** It is one print in one chart on one surface, of 17, 17 and 148, so it does not say
+  the page can be 811 lines. It shows the form: eight modules of 40 to 178 lines, each with one job.
+- **The blueprint: seven seams, each a list written once.** A geometry kernel keyed by curvature, JavaScript and
+  shader text from one table; a chart registry; a print contract; one shutter; one hand, one camera and one view;
+  one record of the frame; one budget table. Two kits inside the core: the GPU's, and one set of fluid equations.
+- **Three routes.** A, trim in place: 3% to 19%. B, the core inside this repository, hosted by the live page one
+  family of prints at a time, the old painters deleted in the change that moves a family: recommended. C, written
+  again beside the page: about 45,000 lines of source for the Jets, the Clocks and 13 charts, the estimate of
+  19 Dec.
+- The order of work, a scoreboard of ten measures and six rules a test can hold are in the report.
+
+**His to decide.** The four of Sat 19 Dec still wait (the entry "A serious refactor"). Five more:
+
+- The standard of proof: byte for byte, which rules out every merge, or a stated tolerance and then his look.
+- The route. B is the recommendation.
+- Which host is local: the collector's rule counts tailnet and local-network hosts as local, and the page's own
+  rule does not.
+- The nightly approval: moving the shared telemetry readers to a neutral folder touches device code.
+- The campaign's proof tools, about 18,000 lines of tools and 15,000 of tests: kept, archived or deleted.
+
+- 0. The class is the shape of the code, over every list of the page and over the tools, the tests and the
+  collector. Nothing of the picture is touched, so principles 1 to 11 are not.
+
+**Not tried.** No build, no browser on the page, no device, no telemetry. Every size after a change is an estimate
+from reading and is marked so in the report. The two bets under the seams are not shown: the Clocks at every
+pixel on the hyperbolic plane and the sphere, and one shutter on the charts that tear. What one shutter of
+several instants costs on the Pixel and on the iPads was not measured. The readers' counts were run again only
+where the report's last section says so. The report itself was looked at in Chromium on the mini at 1280 and at
+390 px wide, and on none of his devices.
