@@ -337,6 +337,16 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   `test/by-case.test.js` allows (Sun 20 Dec 2026). Both tests fail on main for main's own reasons, so the names
   agreed. Set what each failing test says beside what it says on clean main, with the paths, the line numbers and
   the times taken out, before "the same failures" is written anywhere.
+- **Two runs each do not tell a check that goes by the clock.** At the same landing two browser checks failed in
+  both runs of that tree and passed in both of clean main's: the Safari pinch under the half plane ("3333 UHP: twist
+  and pinch both release with inertia") and the top line's "sharp" on the rosette ∗5•. Neither was the change's.
+  The pinch sends its events from the page's own frames, and on a busy machine a late frame before the release
+  reads as a hand that paused: with three browsers at work beside it the check failed 9 times of 12 on clean
+  main's build and 10 of 12 on the tree's, and alone it gave 1.70 on both. The rosette read "sharp" in about 0.7 of
+  its looks on both builds, where the check asks 16 of 24. Before a change is taken apart for such a check, run it
+  alone on a quiet machine, then run the check's own steps against both builds several times under the same load,
+  and set the shares side by side (Sun 20 Dec 2026: a quarter of an hour, where taking the change apart would
+  have found nothing).
 - **Read back the address the page took before you read its picture.** A look at the reversed Jets under three
   charts handed `#k=…` to a helper that puts the `#` on itself. The page read none of it and opened its opening
   surface, which was the one asked for, with no assignment: "no film under Klein's chart, the band and the half
