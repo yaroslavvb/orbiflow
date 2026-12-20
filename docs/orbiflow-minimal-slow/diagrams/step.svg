@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="572" viewBox="0 0 960 572" role="img" aria-labelledby="title desc">
+  <title id="title">A fluid step updates velocity and dye on separate grids</title>
+  <desc id="desc">Jets push velocity. A queue saves this velocity for 180 steps. Hold mixes in its reflected past before stirring, pressure projection and velocity transport. Jets and active wells paint dye. The updated velocity then transports that painted dye.</desc>
+  <defs>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="14" refX="11" refY="7" orient="auto">
+      <path d="M0 1L12 7 0 13Z" fill="#b3c6d7"/>
+    </marker>
+  </defs>
+  <rect width="960" height="572" rx="18" fill="#0e1621"/>
+  <g font-family="Arial, sans-serif" font-size="21" fill="#eef6ff" text-anchor="middle">
+    <g font-weight="bold" font-size="23">
+      <text x="155" y="48" fill="#8be5cf">Velocity history</text>
+      <text x="467" y="48" fill="#95d6ff">Flow · 160 × 160</text>
+      <text x="795" y="48" fill="#ffb47b">Dye · 512 × 512</text>
+    </g>
+    <g stroke-width="1.7" stroke="#519ecc" fill="#12324b">
+      <rect x="326" y="75" width="282" height="66" rx="12"/>
+      <rect x="326" y="172" width="282" height="66" rx="12"/>
+      <rect x="326" y="269" width="282" height="66" rx="12"/>
+      <rect x="326" y="366" width="282" height="66" rx="12"/>
+      <rect x="326" y="463" width="282" height="66" rx="12"/>
+      <rect x="34" y="75" width="238" height="163" rx="12" fill="#123735" stroke="#54bfac"/>
+      <rect x="656" y="75" width="278" height="66" rx="12" fill="#402819" stroke="#e59661"/>
+      <rect x="656" y="449" width="278" height="94" rx="12" fill="#402819" stroke="#e59661"/>
+    </g>
+    <g fill="none" stroke="#b3c6d7" stroke-width="2.5" marker-end="url(#arrow)">
+      <path d="M467 145V168"/>
+      <path d="M467 242V265"/>
+      <path d="M467 339V362"/>
+      <path d="M467 436V459"/>
+      <path d="M322 108H278"/>
+      <path d="M276 205H320"/>
+      <path d="M612 496H650"/>
+      <path d="M795 145V254"/>
+      <path d="M795 345V444"/>
+    </g>
+    <text x="467" y="116">Add jet forces</text>
+    <text x="467" y="213">Mix in reflected past</text>
+    <text x="467" y="310">Measure curl and stir</text>
+    <text x="467" y="407">Reduce divergence</text>
+    <text x="467" y="504">Transport velocity</text>
+    <g fill="#9beddb">
+      <text x="153" y="115">Save forced flow</text>
+      <text x="153" y="165" font-size="25" font-weight="bold" fill="#fff">180 steps</text>
+      <text x="153" y="213">Read and reflect</text>
+    </g>
+    <g fill="#adc2d5" font-size="20">
+      <text x="153" y="386">14 pressure iterations</text>
+      <text x="153" y="414">then subtract gradient</text>
+      <path d="M276 399H316" stroke="#7a94ab" stroke-dasharray="4 4" stroke-width="2"/>
+    </g>
+    <text x="795" y="116">Paint jets and wells</text>
+    <g fill="#ffbb8a">
+      <text x="795" y="293">Painted dye waits</text>
+      <text x="795" y="321">for the new velocity</text>
+    </g>
+    <text x="795" y="488">Predict and correct</text>
+    <text x="795" y="518">dye transport</text>
+  </g>
+</svg>

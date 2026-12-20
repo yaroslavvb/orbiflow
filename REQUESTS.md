@@ -24192,4 +24192,12 @@ A ready-made cut is the same surface. The scissors make it on a copy, and the la
 - 10. The comparison counted WebGL calls locally. No telemetry was added.
 - 11. Seven focused tests plus Chromium on the mini. No full suite, physical devices or native Safari.
 
+**Documentation, Sat 19 Dec.** “Readme should also explain the structure of the code and the functionality. Add an explanation of how the code works, including diagrams to make it more understandable. in the readme”
+
+**Class and result.** Make a working example readable from the first frame down to a single shader call. The [Minimal Slow README](docs/orbiflow-minimal-slow/README.md) maps all eight modules. Three diagrams show the reflected tile, the frame loop and the solver with its half-cycle history. The guide also explains which quantities repeat, how to try edits and what the focused tests cover.
+
+- 0. Checked the module links, shader example and all six jet and four well positions against the source.
+- 9. Rendered the Markdown and inspected all three SVGs. Each figure has a text description and uses local paths.
+- 11. Checked the guide links and local serving path. Documentation only. No runtime changes, browser suite or device tests.
+
 **Waiting for his look** · [Minimal Slow](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow) · [GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/)
