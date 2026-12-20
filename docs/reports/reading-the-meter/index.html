@@ -40,7 +40,7 @@ tfoot{font-weight:650}summary{cursor:pointer;color:var(--mint);padding:8px 0}det
 <header>
 <div class="eyebrow">Motion study &nbsp; / &nbsp; 17–19 December 2026</div>
 <h1>Reading the meter</h1>
-<p>A hitch is a timing problem. A pop flags an abrupt change in the picture. Ghost risk estimates when movement could leave a double image. Here’s what the warnings looked like in replay.</p>
+<p>A hitch is a timing problem. A pop flags an abrupt change in the picture. Ghost risk flags moving frames where blur was missing or incomplete. Here’s what the warnings looked like in replay.</p>
 <div class="sample" aria-label="Example bar">60 fps* · <b>1 hitch</b> · <em>2 pops</em> · 3 ghost risks</div>
 </header>
 <main>
@@ -78,8 +78,15 @@ tfoot{font-weight:650}summary{cursor:pointer;color:var(--mint);padding:8px 0}det
 </section>
 <section id="ghost">
 <div class="tag">03 &nbsp; / &nbsp; Ghost risk &nbsp; · &nbsp; Jets, 432</div>
-<h2>Look closely at the right edge</h2>
-<p>A replay of rapid zooming flagged <strong>16 of 27 moving frames</strong>. All 27 had motion blur. The detector estimates whether fast detail could look doubled or flicker on a display. It doesn’t examine the finished picture for duplicates.</p>
+<h2>Fast motion fooled the old ghost meter</h2>
+<p>We replayed the same Jets zoom twice. The old meter warned on <strong>16 of 27 frames</strong> with motion blur working. It predicted double images from the spacing between samples. The new meter requires evidence that part of the movement went unblurred.</p>
+<table aria-label="Ghost warnings over 27 moving frames in a Jets zoom">
+<thead><tr><th scope="col">Motion blur</th><th scope="col">Old meter</th><th scope="col">New meter</th></tr></thead>
+<tbody>
+<tr><td>On</td><td>16 of 27</td><td><strong>0 of 27</strong></td></tr>
+<tr><td>Off</td><td>27 of 27</td><td><strong>27 of 27</strong></td></tr>
+</tbody></table>
+<p>Try <strong>Shutter off</strong> below to see the difference. Then compare the moving edge against the 96-pose reference.</p>
 <div class="viewer">
 <div class="controls">
 <div class="buttons" role="group" aria-label="Select a zoom sample"><button data-zoom="02" aria-pressed="true">Globe rim</button><button data-zoom="07" aria-pressed="false">Interior</button></div>
@@ -92,7 +99,9 @@ tfoot{font-weight:650}summary{cursor:pointer;color:var(--mint);padding:8px 0}det
 <div class="controls"><span class="small">Right panel</span><div class="buttons" role="group" aria-label="Select comparison image"><button data-other="reference" aria-pressed="true">96-pose reference</button><button data-other="control" aria-pressed="false">Shutter off</button></div></div>
 </div>
 <p id="edgeNote" aria-live="polite">At the rim, look for tiny dots along the right side. The reference softens the moving boundary while Orbiflow keeps it sharp. That difference explains part of the mismatch. I see no distinct second outline here.</p>
-<p>On build <code>1b17372</code>, <strong>Quotient</strong> drags accounted for 2,285 of 2,919 flagged frames in recordings with complete sample data. One drag flagged 215 of 245 samples despite shutter coverage on all 245. A still cannot settle what a moving pattern looked like on that screen. That case needs a display comparison at the recorded speed.</p>
+<h3>A short drag also exposed a missed warning</h3>
+<p>One <strong>Quotient</strong> drag in the older recordings flagged 215 of 245 frames despite blur running throughout. In a separate 250 ms test, touching the screen resized the canvas. The old meter ignored the next 350 ms and missed the entire gesture even when we switched blur off.</p>
+<p class="note">The revised meter kept tracking through the resize. It flagged <strong>0 of 15</strong> moving frames with blur on and <strong>14 of 15</strong> with blur off. It checks exposure and sharp overlays using the renderer’s own data. It cannot verify what reached the physical display or detect every shader error.</p>
 <details><summary>How the reference was made</summary><p>These are two separate checks. The count comes from a full-page Chromium zoom at a simulated 60 Hz. For the images, the same renderer used frozen fluid, a fixed off-center globe, no bloom or multiscale detail, and the same zoom steps. Each comparison uses a 640-pixel square crop. The reference averages 96 sharp poses across the exposure in linear light, with the renderer’s shutter weights. It approximates the continuous exposure.</p><p>The root mean square difference from this reference, on a 0–1 linear color scale, was 0.0524 at the rim and 0.0039 in the interior. Switching off the shutter gave 0.2596 and 0.2018 respectively. These differences measure rendering error relative to that reference. They cannot measure a viewer’s perception.</p></details>
 </section>
 <section id="timing">
@@ -103,7 +112,7 @@ tfoot{font-weight:650}summary{cursor:pointer;color:var(--mint);padding:8px 0}det
 <div class="legend"><div><strong>1,112</strong>Skips only</div><div><strong>557</strong>Both signals</div><div><strong>109</strong>Late starts only</div></div>
 <p><strong>How to read it now.</strong> If one frame starts late and misses three pictures, the meter shows one hitch. A late start that recovers also counts once. The detailed report keeps the three skipped pictures and the late start separately. The frame rate still reflects the missed pictures.</p>
 <p class="note">An asterisk on fps means the page only has its own timing. The display may still repeat or drop frames. A click on the bar resets its totals. Each new telemetry recording also saves its own hitch count.</p>
-<h3>What the recordings contained</h3>
+<h3>What the old meter recorded</h3>
 <table>
 <thead><tr><th scope="col">Print</th><th scope="col">Episodes</th><th scope="col">Pops</th><th scope="col">Risk frames</th></tr></thead>
 <tbody>
