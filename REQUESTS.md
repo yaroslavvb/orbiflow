@@ -24904,3 +24904,15 @@ The 116 source files include whole imports with unused exports. Counted the temp
 - 11. Saved the input and bright-spot regression checks. Native Safari, actual iPads, Pencil, Pixels, the laptop display and the full gate were not tried.
 
 **Waiting for his look** · [Reported ∗642 Jets view](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/#k=*642&p=k0-k1-k2&c=&print=jets&chart=disc&tc=c2.0.0.1_t2.0.0.1&camera=2.8591752329_0.040728981_-0.1001976661_-0.4456228028_0.8995354891_0.0879987419_-0.947823826_-0.4398922402_0.3031092017_-0.3113674477_-0.0516650677_1.048627182_0_0_1_1)
+
+## Sun 20 Dec 2026 · typed · Independent Minimal rewrite and size audit · Hub #460
+
+> 45k lines seems like a lot for a minimal app. Can you give me a breakdown of where those lines are coming from and figure out how to reduce that significantly without losing functionality?
+>
+> I don't need anything shared. The Orbiflow Minimal is supposed to be a from-scratch rewrite, so it's a completely separate rewrite, which needs no connection to the old one.
+
+**Class.** Preserve behavior through a standalone implementation. This supersedes the recommendation to share source modules with full Orbiflow.
+
+**Built and measured.** [The size audit](minimal/SIZE.md) breaks down all 44,552 lines and proposes a 15,000-line design budget. Measured three releases. Verified two generated assets, 138 files plus the borrowed sections and 32 zero-output inputs. A temporary pruning trial changed the output. It is unsuitable as a rewrite. No production code changed.
+
+**Scope of the experiments.** Three independent prototypes totaled 204 lines. Checked 22 mirror triangles, 10,406 color and time words, and pen and finger navigation on all 12 charts in a temporary Chromium harness. Reviewed the local audit at phone and laptop widths. A complete independent viewer, wheel and native gesture parity, general surface construction, constraint solving, native Safari, physical devices and full gate remain unverified.
