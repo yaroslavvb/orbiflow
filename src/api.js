@@ -48,7 +48,7 @@ export function getApi() {
 // renderer's exposure of a turn follows it (render3d.js, "The shutter"). Where no page answers, it is on. Unfold and
 // Zip it up hand it to their renderers (unfoldview.js, zipview.js).
 export const pageShutter = () => {
-  try { const m = getApi().motion, v = m && typeof m.get === 'function' ? m.get().shutter : undefined; return Number.isFinite(v) ? v : true; } catch (e) { return true; }
+  try { const m = getApi().motion, v = m && typeof m.get === 'function' ? m.get().shutter : undefined; return Number.isFinite(v) ? v : true; } catch { return true; }
 };
 
 /** Attach the shared API object onto `win[name]` (defaults to `globalThis.orbiflow`). */

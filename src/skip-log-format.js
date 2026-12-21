@@ -80,7 +80,7 @@ export function readParam(name, search = '', hash = '') {
     for (const part of clean.split('&')) {
       const eq = part.indexOf('=');
       if (eq <= 0) continue;
-      let k = '';
+      let k;
       try { k = decodeURIComponent(part.slice(0, eq)); } catch { continue; }
       if (k !== name) continue;
       try { return decodeURIComponent(part.slice(eq + 1)).trim(); } catch { return part.slice(eq + 1).trim(); }

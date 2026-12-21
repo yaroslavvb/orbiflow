@@ -12,7 +12,7 @@ import {
   MAX_ACTIONS_PER_EPISODE, MAX_TRACE_STEPS, MAX_SWIPES_PER_EPISODE, MAX_TIER_EVENTS, GRADE_RANK,
   safeStorageGet, safeStorageSet, readParam, normalizeEndpoint, classifyHost, randomToken,
   episodeProducer, eligibleForCollector,
-  round1, round2, round3, round1OrNull, round2OrNull, shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
+  round1, round2, round3, round2OrNull, shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
   formatUiEventStep, formatTopStages, resolvePrimaryAction, relMsFromEventTime, formatSwipeEntry, formatTierEventEntry,
   createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch, gpuSkipTimerMs,
   formatAnomaliesBatch, resolutionWindow, formatFidelityAndDiagnostics, summarizeSkipReports, limitWheelPaths,
@@ -198,9 +198,8 @@ export function createSkipLogger(deps = {}) {
   let prevTracked = null;
   let inputSeq = 0, totalDrawSerial = 0;
   const paneDrawSerial = Object.create(null);
-  const paneLastConsumedInputSeq = Object.create(null);
   let firstInteractionPending = true, firstInteractionStartPerf = 0, firstInteractionStartFrames = 0;
-  let firstInteractionTargetPane = '', firstInteractionInputSeq = 0, firstInteractionStartDrawSerial = 0;
+  let firstInteractionTargetPane = '', firstInteractionInputSeq = 0;
   let firstInteractionDrawClosed = false, firstInteractionCancelled = false, firstInteractionBackgrounded = false;
   let episodeFirstInteractionMs = null, episodeFirstInteractionToHandoffMs = null, episodeFirstInteractionToShownMs = null, episodeFirstInteractionMissingReason = null;
   let tabReturnPendingPerf = 0, tabReturnStartFrames = 0, episodeTabReturnMs = null, pendingBootTabReturnStep = null;
@@ -235,7 +234,6 @@ export function createSkipLogger(deps = {}) {
     firstInteractionStartPerf = pt;
     firstInteractionTargetPane = pane;
     firstInteractionInputSeq = effSeq;
-    firstInteractionStartDrawSerial = paneDrawSerial[pane] || 0;
     firstInteractionDrawClosed = false;
     firstInteractionCancelled = false;
     firstInteractionBackgrounded = false;
@@ -2030,7 +2028,7 @@ export function createSkipLogger(deps = {}) {
   const gestureCapture = createGestureCaptureController({
     now, perfNow, cleanupFns, getEpisodeStartMs: () => episodeStartMs, getEpisodeStartPerfMs: () => episodeStartPerfMs,
     getSync: () => tryCall(deps.getSync), getSyncCursor: readSyncCursor,
-    getPaneDrawSerial, getTotalDrawSerial: () => totalDrawSerial, nextInputSeq, getGhostCursor,
+    getTotalDrawSerial: () => totalDrawSerial, nextInputSeq, getGhostCursor,
     noteInteractionCancelled, snapshotFidelity, readFluidMotion, snapshotPaintState,
     getGhostWindowMax: deps.getGhostWindowMax, readCurrentZoom, readCurrentGhostSerial, getWheelKind: deps.getWheelKind,
     noteActivity, noteInteractionStart, noteZoomSample, recordAction, recordEvent, noteNoopClick, pushTrace,
@@ -2267,9 +2265,6 @@ export function createSkipLogger(deps = {}) {
     const ptNow = Number.isFinite(meta?.drawPerfT) ? meta.drawPerfT : perfNow();
     totalDrawSerial += 1;
     if (pane) paneDrawSerial[pane] = (paneDrawSerial[pane] || 0) + 1;
-    if (pane && Number.isFinite(consumedInputSeq)) {
-      paneLastConsumedInputSeq[pane] = Math.max(paneLastConsumedInputSeq[pane] || 0, consumedInputSeq);
-    }
     applyStageToPending('draw', pane, consumedInputSeq, ptNow);
     if (gm) sampleGpuMetrics(gm);
   }

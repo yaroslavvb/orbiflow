@@ -72,7 +72,7 @@ export function quietTimer(delay, done, { unref = false, clock = () => performan
 /** Create DOM pointer/wheel/slider capture + batching controller for `createSkipLogger`. */
 export function createGestureCaptureController({
   now, perfNow, cleanupFns, getEpisodeStartMs, getEpisodeStartPerfMs, getSync,
-  getSyncCursor = null, getPaneDrawSerial = null, getTotalDrawSerial = null,
+  getSyncCursor = null, getTotalDrawSerial = null,
   nextInputSeq = null, getGhostCursor = null, noteInteractionCancelled = null,
   snapshotFidelity, readFluidMotion, snapshotPaintState, getGhostWindowMax,
   readCurrentZoom, readCurrentGhostSerial, getWheelKind, noteActivity, noteInteractionStart,
@@ -208,7 +208,7 @@ export function createGestureCaptureController({
     return getSync();
   }
 
-  function captureStartCounters(st0, fid0, pane = 'pattern') {
+  function captureStartCounters(st0, fid0) {
     const gCur = typeof getGhostCursor === 'function' ? getGhostCursor() : null;
     const gSerial = gCur && Number.isFinite(gCur.serial) ? gCur.serial : readCurrentGhostSerial();
     const gGen = gCur && Number.isFinite(gCur.generation) ? gCur.generation : (Number.isFinite(fid0?.ghostGeneration) ? fid0.ghostGeneration : (Number.isFinite(fid0?.ghost?.generation) ? fid0.ghost.generation : null));
@@ -218,14 +218,10 @@ export function createGestureCaptureController({
       startSyncGen: st0 && Number.isFinite(st0.generation) ? st0.generation : null,
       startPops: fid0 ? (Number(fid0.pops) || 0) : 0,
       startTierEventsIdx: getTierEventCount(),
-      startGhostSerial: gSerial,
-      startGhostGen: gGen,
       startGhostCursor: gSerial !== null ? (gGen !== null ? { serial: gSerial, generation: gGen } : gSerial) : null,
       startGhostMax: Number(fid0?.ghost?.maxScore) || Number(fid0?.ghostMax) || 0,
       startGhostFrames: Number(fid0?.ghost?.ghostFrames) || 0,
       startHandoverWorst: (st0 && typeof st0.handoverMs === 'object' && st0.handoverMs !== null) ? (Number(st0.handoverMs.worst) || 0) : 0,
-      startDrawSerial: typeof getPaneDrawSerial === 'function' ? getPaneDrawSerial(pane) : 0,
-      startTotalDrawSerial: typeof getTotalDrawSerial === 'function' ? getTotalDrawSerial() : 0,
     };
   }
 
@@ -370,11 +366,11 @@ export function createGestureCaptureController({
         const fingersNow = activePointers.size + 1;
         for (const existing of activePointers.values()) if (fingersNow > existing.maxFingers) existing.maxFingers = fingersNow;
         activePointers.set(ev.pointerId, {
-          op, target: targetKind, t0, startPerfT: pt, perfT0: pt, lastT: pt, tailT: pt,
+          op, target: targetKind, t0, startPerfT: pt, lastT: pt, tailT: pt,
           x0, y0, x1: x0, y1: y0, tailX: x0, tailY: y0,
           pathLen: 0, vPeakPx: 0, stepMaxPx: 0, maxFingers: fingersNow, moved: 0,
           inputSeq,
-          ...captureStartCounters(st0, fid0, targetKind),
+          ...captureStartCounters(st0, fid0),
           firstFrameMs: null, inputToDrawMs: null, inputToHandoffMs: null, inputToShownMs: null,
           firstDrawMissingReason: null, cancelled: false, backgrounded: false,
           ghostMax: 0, ghostFrames: 0,
@@ -504,9 +500,8 @@ export function createGestureCaptureController({
         if (swiped) {
           setOpenSwipe({
             op: p.op, target: p.target, t: Math.max(0, Math.round(p.t0 - epStartMs)), dt, upT: tNow,
-            startT: p.t0, startRelMs: Math.max(0, Math.round(p.t0 - epStartMs)),
-            startPerfT: p.startPerfT, perfT0: p.startPerfT, inputSeq: p.inputSeq,
-            startDrawSerial: p.startDrawSerial, startTotalDrawSerial: p.startTotalDrawSerial,
+            startRelMs: Math.max(0, Math.round(p.t0 - epStartMs)),
+            startPerfT: p.startPerfT, inputSeq: p.inputSeq,
             x0: round3(p.x0), y0: round3(p.y0), x1: round3(p.x1), y1: round3(p.y1),
             dist: round3(dist), pathLen: round3(pathLen), straightness: round3(pathLen > 1e-4 ? Math.min(1, dist / pathLen) : 1),
             angleDeg: Math.round(((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360), dir: swipeDirFromDelta(dx, dy),
@@ -515,7 +510,7 @@ export function createGestureCaptureController({
             vPeakPx: round1(p.vPeakPx), stepMaxPx: round1(p.stepMaxPx),
             startFrames: p.startFrames, startSkips: p.startSkips, startSyncGen: p.startSyncGen,
             startPops: p.startPops, startTierEventsIdx: p.startTierEventsIdx,
-            startGhostSerial: p.startGhostSerial, startGhostGen: p.startGhostGen, startGhostCursor: p.startGhostCursor,
+            startGhostCursor: p.startGhostCursor,
             startGhostMax: p.startGhostMax, startGhostFrames: p.startGhostFrames,
             startHandoverWorst: p.startHandoverWorst,
             firstFrameMs: p.firstFrameMs, inputToDrawMs: p.inputToDrawMs ?? p.firstFrameMs,
@@ -560,7 +555,7 @@ export function createGestureCaptureController({
             wheelKind: typeof getWheelKind === 'function' ? (() => { try { return String(getWheelKind() || '').slice(0, 16); } catch { return ''; } })() : '',
             startZoom: z0, endZoom: z0, rectW: w, rectH: h,
             x: clamp01((ev.clientX - rect.left) / w), y: clamp01((ev.clientY - rect.top) / h),
-            ...captureStartCounters(st0, fid0, targetKind),
+            ...captureStartCounters(st0, fid0),
           };
           noteInteractionStart(op, targetKind, pt, seq, st0 ? (Number(st0.frames) || 0) : 0);
         }
@@ -873,7 +868,6 @@ export function createGestureCaptureController({
     cancelPlayStart() { if (pendingCamera?.op === 'play') pendingCamera = null; },
     cameraResponse: () => cameraResponse,
     cameraStart: () => lastCamera && { ...lastCamera },
-    hasPendingWheel: () => Boolean(wheelBatch),
     hasPendingWheelLatency: () => Boolean(wheelBatch && !wheelBatch.backgrounded && (wheelBatch.firstEventDrawMs === null || wheelBatch.lastEventDrawMs === null)),
     hasPendingPointerLatency: () => {
       for (const p of activePointers.values()) if (!p.cancelled && !p.backgrounded && p.firstFrameMs === null) return true;

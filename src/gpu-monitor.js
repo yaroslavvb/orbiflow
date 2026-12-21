@@ -32,7 +32,7 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
     if (!canSync()) { lastInFlight = 0; lastQueueMs = 0; return { inFlight: 0, queueMs: 0 }; }
     while (count > 0) {
       const slot = ring[head];
-      let st = gl.WAIT_FAILED;
+      let st;
       try { st = gl.clientWaitSync(slot.sync, 0, 0); } catch { st = gl.WAIT_FAILED; }
       const retired = st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED || st === gl.WAIT_FAILED;
       if (!retired && (tNow - slot.submittedAt) <= staleMs) break;
@@ -52,7 +52,7 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
 
   function push(tNow = now()) {
     if (!canSync()) return false;
-    let sync = null;
+    let sync;
     try { sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); } catch { sync = null; }
     if (!sync) return false;
     try { if (typeof gl.flush === 'function') gl.flush(); } catch { /* ignore */ }
@@ -220,7 +220,7 @@ export function createGpuFrameMonitor(targetGl, {
         queryInFlight[i] = false;
         continue;
       }
-      let avail = false;
+      let avail;
       try { avail = !!gl.getQueryParameter(queries[i], gl.QUERY_RESULT_AVAILABLE); } catch { avail = false; }
       if (!avail) {
         const ageFrames = frameSeq - queryIssuedFrame[i];
@@ -232,7 +232,7 @@ export function createGpuFrameMonitor(targetGl, {
         }
         continue;
       }
-      let ns = -1;
+      let ns;
       try { ns = gl.getQueryParameter(queries[i], gl.QUERY_RESULT); } catch { ns = -1; }
       queryInFlight[i] = false;
       if (Number.isFinite(ns) && ns >= 0) {

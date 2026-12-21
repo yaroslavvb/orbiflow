@@ -570,7 +570,7 @@ export function createPageMeter(deps) {
       if (deps.isShown2() || (typeof deps.isShown3 === 'function' && !deps.isShown3()) || isSurfaceGuestNow()) return;
       sampleCanvasAndSyncMeter(pixels, 32, 32, { isHyperbolicDisc: false, flipY: false, ...meta });
     });
-    let asked = false;
+    let asked;
     try {
       asked = looker.lookAt(c3El, dark ? [23, 34, 32] : [243, 250, 248], got) || looker.look(paint, got);
       if (!asked) {
@@ -978,7 +978,7 @@ export function createPageMeter(deps) {
     let pace = { hz: 60, div: 1 };
     const motionPacer = deps.getMotionPacer();
     if (motionPacer) {
-      try { pace = { hz: motionPacer.hz() || 60, div: motionPacer.div() || 1 }; } catch (e) { /* (the pacer is made further down: not yet) */ }
+      try { pace = { hz: motionPacer.hz() || 60, div: motionPacer.div() || 1 }; } catch { /* (the pacer is made further down: not yet) */ }
     }
     const c = syncMon.clockHz(), drawn = syncSerial >= 0;
     if (c > 0) return { hz: c, sure: true, paceHz: drawn ? paceOpts.hz : pace.hz, every: drawn ? paceOpts.div : pace.div };
@@ -1113,7 +1113,7 @@ export function createPageMeter(deps) {
     let q = qualityNow;
     const governor = deps.getGovernor();
     if (governor) {
-      try { q = governor.snapshot(); } catch (e) { /* (the governor is made further down: not yet) */ }
+      try { q = governor.snapshot(); } catch { /* (the governor is made further down: not yet) */ }
     }
     if (!q || !qualityName(q)) return '';
     const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
@@ -1411,7 +1411,6 @@ export function createPageMeter(deps) {
     getSkipMeter: () => skipMeter.snapshot(syncMon.skips(), performance.now()),
     resetSkipMeterWindow: skipMeter.resetWindow,
     paintLatency,
-    qualityNote,
     syncLatencyMeta,
     syncPlayPacing, recordFrame,
     /** When a picture was last drawn, by either pane or by one of them. */
@@ -1434,7 +1433,6 @@ export function createPageMeter(deps) {
     getQualityNow: () => qualityNow,
     setQualityNow: (q) => { qualityNow = q; },
     markMetaDirty: () => { metaDirty = true; },
-    requestNonFluidProbe: () => { wantNonFluidProbe = true; },
     getMeterFit: () => ({ px: meterFit.px, showGrade: meterFit.showGrade, slots: meterFit.slots }),
     isToplineOff: () => toplineOff,
   };

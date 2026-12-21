@@ -10,7 +10,7 @@ import { readRegionPpt } from './region-ppt.js';
 import { readUhpFold } from './uhp-fold.js';
 
 export { CADENCE_BURST_LEN };
-export { discMaskFor, FIDELITY_SHADERS, CADENCE_FS, CADENCE_STALE_DIFF, CADENCE_DROP_RATIO, decodeCadenceBurstBytes, summarizeCadenceSamples, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeSrgbLuma, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity-math.js';
+export { discMaskFor, FIDELITY_SHADERS, CADENCE_FS, decodeCadenceBurstBytes, summarizeCadenceSamples, computePerceptualGhosting, analyzePixelGrid, computeCameraFidelityMotion, transportChartPoints, decodeSrgbLuma, extractBackbufferSurveyHits, measureBackbufferStarPatches } from './fidelity-math.js';
 
 const SHARP_MAX = 1.65;
 const COARSE_FLOW_PX = 9.5;
@@ -1223,7 +1223,7 @@ export function createFidelityTracker({
     if (!ghostCheckpoints.has(atSerial)) {
       ghostCheckpoints.set(atSerial, {
         generators: newGeneratorCounts(),
-        startSerial: atSerial, generation: ghostGeneration, cumFrames: totalGhostFrames,
+        generation: ghostGeneration,
         samples: 0, ghostFrames: 0, maxScore: 0, maxStep: 0, maxCopies: 1, maxMprt: 0, maxVel: 0, mvCnt: 0, shCnt: 0,
       });
       if (ghostCheckpoints.size > 32) ghostCheckpoints.delete(ghostCheckpoints.keys().next().value);

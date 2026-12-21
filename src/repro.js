@@ -25,12 +25,6 @@ const POINTER_OPS = new Set(['drag', 'paint', 'surface-drag', 'surface-turn']);
 const VIEW_ENTRY = new Set(['orbifold', 'print', 'chart']);
 const MENU_BUTTONS = new Map([['views-note', 'views-key'], ['print-menu', 'print-pick'], ['surface-views', 'sv-key']]);
 const menuButton = op => MENU_BUTTONS.get(op);
-export const SUPPORTED_REPRO_OPS = Object.freeze([
-  ...SURFACE_CONTROLS,
-  ...VIEW_ENTRY,
-  'cut-select', 'cut', 'fullscreen', 'marks', 'tc', 'wells', 'jetStyle',
-  'drag', 'paint', 'surface-drag', 'surface-turn', 'wheel', 'zoom', 'zoom-pinch', 'slide', 'play', ...MENU_BUTTONS.keys(), 'idle', 'rest', 'ambient',
-]);
 
 function defaultDtForOp(op) {
   if (op === 'drag' || op === 'paint' || op === 'surface-drag' || op === 'surface-turn') return 380;
@@ -878,7 +872,6 @@ export function createReproRunner(deps = {}) {
     if (hasNum(rawS0) && hasNum(rawS1) && Number(rawS0) > 0 && Number(rawS1) > 0) {
       r0 = Number(rawS0) / 2;
       r1 = Number(rawS1) / 2;
-      if (scale === null) scale = r1 / r0;
     } else {
       if (scale === null) scale = 1.5;
       const maxR = Math.max(24, Math.min(b.w, b.h) * 0.42);
@@ -1445,8 +1438,8 @@ export function createReproRunner(deps = {}) {
       || (!primary && actions.length === 0)
     );
 
-    let fallbackOp = null;
-    let fallbackRes = null;
+    let fallbackOp;
+    let fallbackRes;
 
     if (isExplicitIdle) {
       fallbackOp = primary || actions[0] || 'idle';

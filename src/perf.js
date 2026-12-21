@@ -169,7 +169,7 @@ export function createPerf({ ring = DEFAULT_RING, now = readRealNow, gpuStage, g
     const dt = Math.max(0, t1 - spanStart[id]);
     if (open) stageMsCols[id][curSlot] += dt;
     if (cfg.gpuStage && (typeof gpuFinishFn === 'function' || glMap.size > 0)) {
-      let gMs = 0;
+      let gMs;
       if (typeof gpuFinishFn === 'function') {
         const tg0 = now();
         try { gpuFinishFn(); } catch { /* ignore */ }

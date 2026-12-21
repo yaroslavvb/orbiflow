@@ -322,5 +322,5 @@ export function createLatencyMeter({ capacity = 300, maxGapMs = 5000, recent = 6
     };
   }
 
-  return { frame, breakStreak, reset, stats, episodeStats, resetEpisode, recordStall };
+  return { frame, breakStreak, reset, stats, episodeStats, recordStall };
 }

@@ -224,7 +224,6 @@ export function createIdleSleepController(opts = {}) {
   return {
     isSleeping: () => sleeping,
     isFocused: () => focused,
-    getTimeoutMs: () => timeoutMs,
     pauseNow,
     wake,
     stats: () => ({
