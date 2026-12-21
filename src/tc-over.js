@@ -15,11 +15,168 @@
 import { mdot as mink } from './hyp.js';
 import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, onH } from './tc-group.js';
 import { createGenOmit } from './gen-omit.js';
-import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius } from './marks.js';
+import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypArrowSpec, euclidArrowSpec } from './marks.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve } from './tc-copies.js';
 import { riemannLineRadius } from './euclid-chart.js';
+import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
+
+/**
+ * Active chart clip region for the Time + Color generator overlay canvas, in CSS px.
+ * Ensures highlighted generator lines, copies, arrows, and partial turn marks stay inside
+ * every bounded chart (`disc`, `klein`, `equi`, `log`, `area`, `soft`, `uhp`, `band`,
+ * `globe`, `projdisc`, `lambert`, `proj`, `riemann`).
+ */
+export function overlayClipOf(kind, disc) {
+  if (!disc) return { type: 'none' };
+  if (kind === 'H') {
+    const G = typeof disc.hypGeom === 'function' ? disc.hypGeom() : null;
+    if (!G) return { type: 'none' };
+    if (G.deep) return G.deep.mode === 2 ? { type: 'none' } : { type: 'deep', deep: G.deep, W: G.W, H: G.H };
+    if (G.chartId === 1) return { type: 'rect', x: 0, y: 0, w: G.W, h: G.y0 };
+    if (G.chartId === 4) {
+      return G.upright
+        ? { type: 'rect', x: G.xLeft, y: 0, w: G.xRight - G.xLeft, h: G.H }
+        : { type: 'rect', x: 0, y: G.yTop, w: G.W, h: G.y0 - G.yTop };
+    }
+    return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
+  }
+  if (kind === 'S') {
+    const G = typeof disc.sphereGeom === 'function' ? disc.sphereGeom() : null;
+    if (G && (G.chartId === 0 || G.chartId === 3 || G.chartId === 4)) {
+      return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
+    }
+    return { type: 'none' };
+  }
+  if (kind === 'E') {
+    const G = typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
+    if (G && (G.chartId === 1 || G.chartId === 2)) {
+      return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
+    }
+    return { type: 'none' };
+  }
+  return { type: 'none' };
+}
+
+function applyOverlayClip(ctx, clip) {
+  if (!clip || clip.type === 'none') return false;
+  ctx.beginPath();
+  if (clip.type === 'circle') {
+    ctx.arc(clip.cx, clip.cy, clip.r, 0, TAU);
+  } else if (clip.type === 'rect') {
+    ctx.rect(clip.x, clip.y, clip.w, clip.h);
+  } else if (clip.type === 'deep') {
+    const { nx, ny, h0Px, kap } = clip.deep;
+    const span = Math.hypot(clip.W, clip.H) + 8;
+    const hcx = 0.5 * clip.W + nx * h0Px, hcy = 0.5 * clip.H + ny * h0Px;
+    const tx0 = ny, ty0 = -nx;
+    const steps = 24;
+    for (let i = 0; i <= steps; i++) {
+      const s = -span + (2 * span * i) / steps;
+      const eps = kap > 0 && clip.deep.mode !== 4 && Math.abs(kap * s) < 0.99
+        ? (kap * s * s) / (1 + Math.sqrt(1 - kap * kap * s * s))
+        : 0;
+      const px = hcx + tx0 * s - nx * eps, py = hcy + ty0 * s - ny * eps;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(hcx + tx0 * span - nx * span * 2, hcy + ty0 * span - ny * span * 2);
+    ctx.lineTo(hcx - tx0 * span - nx * span * 2, hcy - ty0 * span - ny * span * 2);
+    ctx.closePath();
+  }
+  ctx.clip();
+  return true;
+}
+
+/**
+ * Sample a spherical great circle or mirror wall arc into S^2 points, lift continuously
+ * with `peirceLiftCurve`, and stamp across all visible Peirce tiles.
+ */
+export function stampPeirceOverlayCurve(ptsS2, closed, peirceG, tiles, W, H, pad = 40) {
+  if (!ptsS2 || ptsS2.length < 2 || !peirceG || !tiles || !tiles.length) return null;
+  const lifted = peirceLiftCurve(ptsS2, closed, false);
+  if (!lifted || lifted.pts.length < 2) return null;
+  const lpts = lifted.pts, nPts = lpts.length;
+  let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+  for (let i = 0; i < nPts; i++) {
+    const u = lpts[i][0], v = lpts[i][1];
+    if (u < uMin) uMin = u;
+    if (u > uMax) uMax = u;
+    if (v < vMin) vMin = v;
+    if (v > vMax) vMax = v;
+  }
+  const { cx, cy, S, ox, oy } = peirceG;
+  // Average screen px per unit spherical radian (matching traceCurve's `size` contract so copy fade ramps work accurately)
+  let s2Len = 0;
+  for (let i = 1; i < ptsS2.length; i++) s2Len += Math.acos(Math.max(-1, Math.min(1, dot3(ptsS2[i - 1], ptsS2[i]))));
+  const avgStepRad = s2Len > 1e-6 ? s2Len / Math.max(1, nPts - 1) : 1;
+  const rows = [];
+  let long = 0, size = 0;
+  for (let ti = 0; ti < tiles.length; ti++) {
+    const tile = tiles[ti];
+    if (lifted.evenOnly && !tile.even) continue;
+    const mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, sgn = tile.even ? 1 : -1;
+    const x0 = cx + S * (mu + (sgn > 0 ? uMin : -uMax) + ox);
+    const x1 = cx + S * (mu + (sgn > 0 ? uMax : -uMin) + ox);
+    const y0 = cy - S * (nv + (sgn > 0 ? vMax : -vMin) + oy);
+    const y1 = cy - S * (nv + (sgn > 0 ? vMin : -vMax) + oy);
+    if (x1 < -pad || x0 > W + pad || y1 < -pad || y0 > H + pad) continue;
+    const row = new Array(closed ? nPts + 1 : nPts);
+    for (let i = 0; i < nPts; i++) {
+      row[i] = [cx + S * (mu + sgn * lpts[i][0] + ox), cy - S * (nv + sgn * lpts[i][1] + oy)];
+    }
+    if (closed && lifted.kind === 'closed') {
+      row[nPts] = [row[0][0], row[0][1]];
+    } else if (closed) {
+      row.length = nPts;
+    }
+    let tileLen = 0;
+    for (let i = 1; i < row.length; i++) {
+      const a = row[i - 1], b = row[i], dl = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      tileLen += dl;
+      const inA = a[0] >= 0 && a[0] <= W && a[1] >= 0 && a[1] <= H;
+      const inB = b[0] >= 0 && b[0] <= W && b[1] <= H;
+      if (inA || inB) long += dl;
+    }
+    const tileScale = s2Len > 1e-6 ? tileLen / s2Len : avgStepRad;
+    if (tileScale > size) size = tileScale;
+    rows.push(row);
+  }
+  return rows.length ? { rows, long, size } : null;
+}
+
+function sampleSphereLinePts(n, steps = 96) {
+  const u = unit3(Math.abs(n[0]) < 0.9 ? cross3(n, [1, 0, 0]) : cross3(n, [0, 1, 0]));
+  const v = cross3(n, u), pts = new Array(steps);
+  for (let k = 0; k < steps; k++) {
+    const t = (TAU * k) / steps, c = Math.cos(t), s = Math.sin(t);
+    pts[k] = [c * u[0] + s * v[0], c * u[1] + s * v[1], c * u[2] + s * v[2]];
+  }
+  return pts;
+}
+
+function sampleSphereWallPts(w) {
+  if (!w) return null;
+  if (w.type === 'seg') {
+    const a = w.a, b = w.b, len = Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))), sinL = Math.sin(len);
+    if (!(sinL > 1e-9)) return null;
+    const N = Math.max(12, Math.ceil(len * 24)), pts = new Array(N + 1);
+    for (let k = 0; k <= N; k++) {
+      const s = (len * k) / N, ka = Math.sin(len - s) / sinL, kb = Math.sin(s) / sinL;
+      pts[k] = unit3([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]]);
+    }
+    return pts;
+  }
+  if (w.type === 'semi') {
+    const a = w.a, m = w.m, N = 48, pts = new Array(N + 1);
+    for (let k = 0; k <= N; k++) {
+      const s = (Math.PI * k) / N, c = Math.cos(s), sn = Math.sin(s);
+      pts[k] = unit3([c * a[0] + sn * m[0], c * a[1] + sn * m[1], c * a[2] + sn * m[2]]);
+    }
+    return pts;
+  }
+  return null;
+}
 
 const TAU = 2 * Math.PI;
 /** How large a turn's mark is drawn over the picture (the radius markShape takes, px): twice the pane's own marks, to be found on a busy picture. */
@@ -283,8 +440,10 @@ export function createTcOverlay(deps) {
     const mid = fromPic([0, 0, 1]), globe = ball && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
     const reach = typeof disc.radius === 'function' ? disc.radius() : kind === 'E' ? 40 : 7;
     const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) : reach;
+    const toPicModel = (x) => toPic(kind === 'H' ? onH(h ? apply3(h, x) : x) : h ? apply3(h, x) : x);
     return {
-      at: (x) => { const q = toPic(kind === 'H' ? onH(h ? apply3(h, x) : x) : h ? apply3(h, x) : x); return ball && !(disc.unitAt(q) < 1e9) ? null : disc.toScreen(q); },
+      at: (x) => { const q = toPicModel(x); return ball && !(disc.unitAt(q) < 1e9) ? null : disc.toScreen(q); },
+      toPic: toPicModel,
       /** The point of the model in the middle of the chart (E, H), and how far from it the picture shows anything. */
       mid: hi ? apply3(hi, mid) : mid,
       reach,
@@ -329,7 +488,11 @@ export function createTcOverlay(deps) {
   function viewKey(mp, grp, disc, W, H, dpr) {
     const set = walkOf(grp), pts = [set.p0, ...set.arms, mp.mid].map((x) => { const q = mp.at(x); return q ? q[0].toFixed(2) + ',' + q[1].toFixed(2) : '-'; });
     const rv = disc.euclidChart === 'riemann' && Array.isArray(disc.riemannView) ? disc.riemannView.map((v) => v.toFixed(3)).join(',') : '';
-    return [W, H, dpr, disc.chart, disc.sphereChart, disc.euclidChart, disc.zoom, rv, ...pts].join('|');
+    const pG = grp.kind === 'S' && disc.sphereChart === 'peirce' && typeof disc.sphereGeom === 'function' ? disc.sphereGeom() : null;
+    const pv = pG ? `${pG.ox.toFixed(4)},${pG.oy.toFixed(4)},${pG.S.toFixed(2)}` : '';
+    const hG = grp.kind === 'H' && typeof disc.hypGeom === 'function' ? disc.hypGeom() : null;
+    const hv = hG && hG.rk >= 0 ? `${hG.rk}:${hG.ra.toFixed(4)}` : '';
+    return [W, H, dpr, disc.chart, disc.sphereChart, disc.euclidChart, disc.zoom, rv, pv, hv, ...pts].join('|');
   }
 
   /**
@@ -394,12 +557,97 @@ export function createTcOverlay(deps) {
     drawnKey = key;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    const clip = overlayClipOf(kind, disc);
+    ctx.save();
+    applyOverlayClip(ctx, clip);
+    try {
     const at = mp.at, ink = deps.ink ? deps.ink() : { home: '#ffffff', image: '#ffd640', halo: 'rgba(0,0,0,0.6)' };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    const peirceG = kind === 'S' && disc.sphereChart === 'peirce' && typeof disc.sphereGeom === 'function' ? disc.sphereGeom() : null;
+    const peirceTiles = peirceG ? peirceVisibleTiles(peirceG, 2.4 * PEIRCE_K) : null;
     const trace = (curve) => (curve ? traceCurve(curve, at, W, H) : null);
     const reachE = mp.globe ? mp.lineReach : mp.reach;
-    const lineOf = (l, dir = null) => trace(lineCurve(kind, l, mp.mid, kind === 'H' ? mp.reach + 1.5 : reachE, mp.long, dir));
-    const wallOf = (w) => trace(wallCurve(kind, w, mp.mid, kind === 'H' ? mp.reach + 1.5 : reachE, mp.long));
+    const lineOf = (l, dir = null) => {
+      if (peirceG) {
+        const pts = sampleSphereLinePts(l, 96).map(mp.toPic);
+        return stampPeirceOverlayCurve(pts, true, peirceG, peirceTiles, W, H);
+      }
+      return trace(lineCurve(kind, l, mp.mid, kind === 'H' ? mp.reach + 1.5 : reachE, mp.long, dir));
+    };
+    const wallOf = (w) => {
+      if (peirceG) {
+        const raw = sampleSphereWallPts(w);
+        return raw ? stampPeirceOverlayCurve(raw.map(mp.toPic), false, peirceG, peirceTiles, W, H) : null;
+      }
+      return trace(wallCurve(kind, w, mp.mid, kind === 'H' ? mp.reach + 1.5 : reachE, mp.long));
+    };
+    const anchoredLineArrows = (l, dir, spacingPx) => {
+      if (!dir || (kind !== 'E' && kind !== 'H')) return null;
+      const out = [];
+      if (kind === 'E') {
+        const eG = typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
+        const z = Math.max(1e-6, disc.zoom || 1);
+        const scBase = (eG && eG.scaleE ? eG.scaleE : 100) / z;
+        const period = euclidArrowSpec(scBase, spacingPx).periodE;
+        const dx0 = dir[1][0] - dir[0][0], dy0 = dir[1][1] - dir[0][1];
+        const l0 = Math.hypot(dx0, dy0) || 1, ux = dx0 / l0, uy = dy0 / l0;
+        const sMid = (mp.mid[0] - dir[0][0]) * ux + (mp.mid[1] - dir[0][1]) * uy;
+        const span = reachE * 1.4, k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period);
+        const stepK = k1 - k0 + 1 > 96 ? (1 << Math.ceil(Math.log2((k1 - k0 + 1) / 96))) : 1;
+        for (let k = stepK > 1 ? Math.ceil(k0 / stepK) * stepK : k0; k <= k1; k += stepK) {
+          const s = k * period, q = [dir[0][0] + ux * s, dir[0][1] + uy * s, 1];
+          const p = at(q);
+          if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) continue;
+          const pA = at([q[0] - ux * 1e-3, q[1] - uy * 1e-3, 1]), pB = at([q[0] + ux * 1e-3, q[1] + uy * 1e-3, 1]);
+          if (!pA || !pB) continue;
+          const vx = pB[0] - pA[0], vy = pB[1] - pA[1], vl = Math.hypot(vx, vy);
+          if (vl > 1e-6) out.push({ x: p[0], y: p[1], ux: vx / vl, uy: vy / vl });
+        }
+        return out;
+      }
+      const hG = typeof disc.hypGeom === 'function' ? disc.hypGeom() : null;
+      const baseHyp = hG ? (hG.chartId === 1 || hG.chartId === 4 ? (hG.SBase || hG.S || 200) : hG.chartId === 2 ? (hG.RpxBase || hG.Rpx || 200) : hG.chartId === 5 ? (((hG.RpxBase || hG.Rpx || 200) * (hG.originScale || 0)) / Math.max(1e-9, hG.Rpx || 1) || 200) : 0.5 * (hG.RpxBase || hG.Rpx || 200)) : 200;
+      const period = hypArrowSpec(baseHyp, 0, spacingPx).periodH;
+      const q0 = onH(dir[0]), q1 = onH(dir[1]);
+      const kN = mink(q0, l), f0 = [q0[0] - kN * l[0], q0[1] - kN * l[1], q0[2] - kN * l[2]];
+      const fLen = Math.sqrt(Math.max(1e-300, -mink(f0, f0)));
+      const c0 = [f0[0] / fLen, f0[1] / fLen, f0[2] / fLen];
+      const w0 = cross3(c0, l), d0 = [w0[0], w0[1], -w0[2]], dLen = Math.sqrt(Math.max(1e-300, mink(d0, d0)));
+      const d = [d0[0] / dLen, d0[1] / dLen, d0[2] / dLen];
+      const sgn = mink(q1, d) < mink(q0, d) ? -1 : 1;
+      const sMid = Math.asinh(mink(mp.mid, d));
+      const span = mp.reach + 1.5, k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period);
+      const stepK = k1 - k0 + 1 > 96 ? (1 << Math.ceil(Math.log2((k1 - k0 + 1) / 96))) : 1;
+      const ptH = (s) => { const ch = Math.cosh(s), sh = Math.sinh(s); return onH([ch * c0[0] + sh * d[0], ch * c0[1] + sh * d[1]]); };
+      for (let k = stepK > 1 ? Math.ceil(k0 / stepK) * stepK : k0; k <= k1; k += stepK) {
+        const s = k * period, p = at(ptH(s));
+        if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) continue;
+        const pA = at(ptH(s - 1e-3)), pB = at(ptH(s + 1e-3));
+        if (!pA || !pB) continue;
+        const vx = sgn * (pB[0] - pA[0]), vy = sgn * (pB[1] - pA[1]), vl = Math.hypot(vx, vy);
+        if (vl > 1e-6) out.push({ x: p[0], y: p[1], ux: vx / vl, uy: vy / vl });
+      }
+      return out;
+    };
+    const drawArrowList = (list, alpha, size, edge) => {
+      if (!list || !list.length) return;
+      const a = Math.ceil(8 * alpha) / 8;
+      if (!(a > 0)) return;
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = a;
+      arrows += list.length;
+      ctx.strokeStyle = ink.halo; ctx.lineWidth = edge; ctx.fillStyle = ink.image;
+      if (typeof Path2D === 'function') {
+        const p = new Path2D();
+        for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size);
+        ctx.stroke(p); ctx.fill(p);
+      } else {
+        ctx.beginPath();
+        for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size);
+        ctx.stroke(); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
     /** Rows of points stroked, under them a dark edge: `sets` = [{ rows, alpha }…], the edges of all of them first. */
     const stroke = (sets, width, edge, dash) => {
       const by = new Map();
@@ -458,13 +706,35 @@ export function createTcOverlay(deps) {
     // just a yellow dot with a circle ... the symbols should indicate direction". (Until then: a dot in a ring.)
     // A half turn goes neither way: a lens, no tails.
     const n = fig.order, ang = -Math.PI / 2;
-    const markAt = (centre, near, R) => {
+    const marksAt = (centre, near, R, alpha = 1) => {
+      if (peirceG) {
+        const p = mp.toPic(centre);
+        const Z = s2ToPeirce(p, [0, 0]);
+        const onBranch = (p[1] * p[1] + p[2] * p[2]) * (p[0] * p[0] + p[2] * p[2]) < 1e-4;
+        let sense = 0;
+        if (near && n >= 3) {
+          const za = peirceLiftNext(Z, mp.toPic(near[0])), zb = peirceLiftNext(Z, mp.toPic(near[1]));
+          const z = (za[0] - Z[0]) * (-(zb[1] - Z[1])) - (-(za[1] - Z[1])) * (zb[0] - Z[0]);
+          sense = z < 0 ? 1 : z > 0 ? -1 : 0;
+        }
+        const out = [];
+        for (let ti = 0; ti < peirceTiles.length; ti++) {
+          const tile = peirceTiles[ti];
+          if (onBranch && !tile.even) continue;
+          const mu = tile.m * PEIRCE_TILE, nv = tile.n * PEIRCE_TILE, sgn = tile.even ? 1 : -1;
+          const sx = peirceG.cx + peirceG.S * (mu + sgn * Z[0] + peirceG.ox);
+          const sy = peirceG.cy - peirceG.S * (nv + sgn * Z[1] + peirceG.oy);
+          if (!(sx > -20 && sx < W + 20 && sy > -20 && sy < H + 20)) continue;
+          out.push({ x: sx, y: sy, R, sense, tails: turnTails(n, sx, sy, R, ang, sense), alpha });
+        }
+        return out;
+      }
       const c = at(centre);
-      if (!c || !(c[0] > -20 && c[0] < W + 20 && c[1] > -20 && c[1] < H + 20)) return null;
+      if (!c || !(c[0] > -20 && c[0] < W + 20 && c[1] > -20 && c[1] < H + 20)) return [];
       const a = near ? at(near[0]) : null, b = near ? at(near[1]) : null;
       let sense = 0;
       if (a && b && n >= 3) { const z = (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]); sense = z < 0 ? 1 : z > 0 ? -1 : 0; }
-      return { x: c[0], y: c[1], R, sense, tails: turnTails(n, c[0], c[1], R, ang, sense), alpha: 1 };
+      return [{ x: c[0], y: c[1], R, sense, tails: turnTails(n, c[0], c[1], R, ang, sense), alpha }];
     };
     const marks = (list, edge) => {
       const core = (k) => { ctx.beginPath(); if (marked(n)) markShape(ctx, n, k.x, k.y, k.R, ang); else { const r = k.R * 5 / TURN_MARK_PX; ctx.moveTo(k.x + r, k.y); ctx.arc(k.x, k.y, r, 0, TAU); } };
@@ -535,6 +805,7 @@ export function createTcOverlay(deps) {
         if (oriented && aRows.length) arrowSets.push({ rows: aRows, alpha: COPY_ALPHA });
         if (any) tally.lines++;
       };
+      const anchoredCopyArrows = [];
       if (fig.wall) {
         for (const w of c.walls || []) {
           const t = wallOf(w);
@@ -544,25 +815,34 @@ export function createTcOverlay(deps) {
         for (let i = 0; i < c.lines.length; i++) {
           const l = c.lines[i], dir = c.lineDirs ? c.lineDirs[i] : null, t = lineOf(l, dir);
           if (t && mp.globe && l.gap > 0) addGlobeLine(t, l.gap, wantArrows && !!dir);
-          else if (t) add(t, (kind === 'E' ? l.gap || 1e9 : set.step) * t.size, 'lines', wantArrows && !!dir);
+          else if (t) {
+            const useAnchored = wantArrows && !!dir && (kind === 'E' || kind === 'H');
+            add(t, (kind === 'E' ? l.gap || 1e9 : set.step) * t.size, 'lines', wantArrows && !!dir && !useAnchored);
+            if (useAnchored) {
+              const px = (kind === 'E' ? l.gap || 1e9 : set.step) * t.size;
+              const alpha = t.long > 0 ? COPY_ALPHA * ramp(px, 4, 13) : 0;
+              if (alpha > 0.02) anchoredCopyArrows.push({ list: anchoredLineArrows(l, dir, 92), alpha });
+            }
+          }
         }
       }
       for (const h of c.horos) { const t = trace(horoCurve(fig.horo, h.C)); add(t, t.long / 3, 'horos', true); }
       for (const w of c.ways) { const t = trace(wayCurve(w)); add(t, t.long, 'ways', true); }
       stroke(sets, COPY_LINE_PX, 2, fig.dashed ? [6, 5] : null);
       if (arrowSets.length) arrowheads(arrowSets, 6.5, 2.0, { spacing: 92, minLen: 16, edgeMargin: 12 });
+      for (const ac of anchoredCopyArrows) drawArrowList(ac.list, ac.alpha, 6.5, 2.0);
       // (marks closer together than this would cover the picture: the more of them, the smaller and the paler)
       const list = [], crowd = Math.max(mp.globe ? 9 : Math.max(16, Math.sqrt((W * H) / (0.8 * MOST))), 1.1 * c.least);
       const refPx = c.px > 1 ? Math.max(28, c.px) : 0;
       for (const k of c.marks) {
         const s = at(k.centre), q = s && k.near ? at(k.near[0]) : null;
-        if (!s) continue;
-        const px = q ? (set.step * Math.hypot(q[0] - s[0], q[1] - s[1])) / Math.max(1e-9, gapOf(kind, k.centre, k.near[0])) : 1e9;
+        if (!s && !peirceG) continue;
+        const px = peirceG ? peirceG.S * set.step * 0.7 : (q ? (set.step * Math.hypot(q[0] - s[0], q[1] - s[1])) / Math.max(1e-9, gapOf(kind, k.centre, k.near[0])) : 1e9);
         const alpha = COPY_ALPHA * ramp(px, crowd, 1.8 * crowd);
         if (!(alpha > 0.02)) continue;
         const rad = refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px);
-        const t = markAt(k.centre, k.near, rad);
-        if (t) { t.alpha = alpha; list.push(t); tally.marks++; }
+        const ms = marksAt(k.centre, k.near, rad, alpha);
+        for (const t of ms) { list.push(t); tally.marks++; }
       }
       marks(list, 2.6);
     }
@@ -599,11 +879,18 @@ export function createTcOverlay(deps) {
     } else if (fig.line) {
       const t = lineOf(fig.line, fig.lineDir);
       own(t, fig.dashed ? [9, 7] : null);
-      if (t && wantArrows && fig.lineDir) arrowheads([{ rows: t.rows, alpha: 1 }], 9.5, 2.8, { spacing: 85, minLen: 16 });
+      if (t && wantArrows && fig.lineDir) {
+        if (kind === 'E' || kind === 'H') drawArrowList(anchoredLineArrows(fig.line, fig.lineDir, 85), 1, 9.5, 2.8);
+        else arrowheads([{ rows: t.rows, alpha: 1 }], 9.5, 2.8, { spacing: 85, minLen: 16 });
+      }
     }
-    const mark = fig.centre ? markAt(fig.centre, fig.near, TURN_MARK_PX) : null;
-    if (mark) marks([mark], 4.5);
+    const ownMarks = fig.centre ? marksAt(fig.centre, fig.near, TURN_MARK_PX, 1) : [];
+    if (ownMarks.length) marks(ownMarks, 4.5);
+    const mark = ownMarks[0] || null;
     last = { at: o, to: e, type: shapes.what.type, t: now - t0, long, arrows, copies: tally, mark: mark ? { order: n, sense: mark.sense, tails: mark.tails.length, x: mark.x, y: mark.y } : null };
+    } finally {
+      ctx.restore();
+    }
   }
 
   // (in the frames that are pictures by the page's pacer, as the pattern under it)

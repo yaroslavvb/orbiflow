@@ -13,9 +13,10 @@ import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funn
 import {
   markShape, markAngle, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
-  mirrorInk, transInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow,
+  mirrorInk, transInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
   mirrorInk4, transInk4, generatorLineSample,
-  hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine,
+  hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
+  traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
 } from './marks.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
@@ -1562,14 +1563,22 @@ export function createDiscPaint2D() {
     if (!marksOff && !over && funnels && funnels.length) {
       const headByF = new Map();
       const arrowOpts = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, p.scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
+      const baseHyp = hypBasePx(G);
+      const hypAnchors = getHypLineAnchors(p.sc, o.model);
       for (const l of funnels) {
         funnelView(G, l.n, Rpx, funnelSeen);
         if (funnelSeen[0]) continue;
-        const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
-        if (!runs.length) continue;
         let hp = headByF.get(l.f);
         if (!hp) { hp = new Path2D(); headByF.set(l.f, hp); }
-        for (let i = 0; i < runs.length; i++) traceArrowHeadsOnPolyline(hp, runs[i], arrowOpts);
+        const anc = hypAnchors && hypAnchors.get(l);
+        if (anc) {
+          const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
+          const { s0 } = hypLinePhase(l.n, anc.q, aSpec.periodH);
+          traceHypLineArrows(hp, G, p, l.n, l.orient || 1, aSpec, s0, arrowOpts);
+        } else {
+          const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
+          for (let i = 0; i < runs.length; i++) traceArrowHeadsOnPolyline(hp, runs[i], arrowOpts);
+        }
       }
       if (headByF.size) {
         p.generatorStroke = true;
@@ -1624,7 +1633,7 @@ export function createDiscPaint2D() {
       let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false, hasArcSolid = false;
       const arrowOpts = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
       const baseHyp = hypBasePx(G);
-      const hypAnchors = getHypLineAnchors(sc, o.model);
+      const hypAnchors = getHypLineAnchors(p.sc, o.model);
       for (const l of linesShown || []) {
         if (l.mirror) {
           const target = selK.has(l.c) ? new Path2D() : mirrorPath;
@@ -1648,17 +1657,32 @@ export function createDiscPaint2D() {
               hasCrossSolid = true;
             }
           }
-          const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
-          for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(crossHeads, runs[i], arrowOpts)) hasCross = true;
+          const anc = hypAnchors && hypAnchors.get(l);
+          if (anc) {
+            const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
+            const { s0 } = hypLinePhase(l.n, anc.q, aSpec.periodH);
+            if (traceHypLineArrows(crossHeads, G, p, l.n, l.orient || 1, aSpec, s0, arrowOpts)) hasCross = true;
+          } else {
+            const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
+            for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(crossHeads, runs[i], arrowOpts)) hasCross = true;
+          }
         } else if (l.trans) {
           const target = selK.has(l.c) ? new Path2D() : transPath;
           traceHypLine(target, l.n, p);
           if (target === transPath) hasTrans = true; else selMirrors.push(target);
-          const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
-          if (sample && !p.generatorLine && target === transPath && runs[0]?.length) {
-            line('translation', ...runs[0][0], ...runs[0][runs[0].length - 1]);
+          if (sample && !p.generatorLine && target === transPath) {
+            const run = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1)[0];
+            if (run?.length) line('translation', ...run[0], ...run[run.length - 1]);
           }
-          for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(transHeads, runs[i], arrowOpts)) hasTrans = true;
+          const anc = hypAnchors && hypAnchors.get(l);
+          if (anc) {
+            const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
+            const { s0 } = hypLinePhase(l.n, anc.q, aSpec.periodH);
+            if (traceHypLineArrows(transHeads, G, p, l.n, l.orient || 1, aSpec, s0, arrowOpts)) hasTrans = true;
+          } else {
+            const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
+            for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(transHeads, runs[i], arrowOpts)) hasTrans = true;
+          }
         } else if (l.arc) {
           const anc = hypAnchors && hypAnchors.get(l);
           const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, true);
@@ -1719,7 +1743,13 @@ export function createDiscPaint2D() {
       const transP = new Path2D(), transHeads = new Path2D();
       const arrowOptsE = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
       const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false);
+      const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85);
       const eView = o.model?.st?.view || null;
+      const eArrowG = { cx, cy, scaleE };
+      const stampEArrows = (headPath, l, seg) => {
+        const list = euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, arrowOptsE);
+        for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
+      };
       let hasMir = false, hasCr = false, hasCrSolid = false, hasTr = false;
       const traceEuclidDashes = (l, seg) => {
         const x0 = seg[0][0], y0 = seg[0][1], dx = seg[1][0] - x0, dy = seg[1][1] - y0;
@@ -1753,12 +1783,12 @@ export function createDiscPaint2D() {
           const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
           if (seg) {
             traceEuclidDashes(l, seg);
-            traceArrowHeadsOnPolyline(crossHeads, seg, arrowOptsE);
+            stampEArrows(crossHeads, l, seg);
           }
         } else if (l.trans) {
           transP.moveTo(ax, ay); transP.lineTo(bx, by); hasTr = true;
           const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-          if (seg) traceArrowHeadsOnPolyline(transHeads, seg, arrowOptsE);
+          if (seg) stampEArrows(transHeads, l, seg);
         }
         // (an open edge of a frieze's band is no line of the group and is not drawn: his note of Mon 7 Dec 2026, 17:02, of 22∞ on its strip: "I don't understand what this dashed line means. Does it need to be there? It's not a generator".
         //  Until then it was dashed. The tint beyond the band, above, is what shows where the band ends.)
@@ -1784,7 +1814,7 @@ export function createDiscPaint2D() {
           const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
           if (seg) {
             traceEuclidDashes(g, seg);
-            traceArrowHeadsOnPolyline(crossHeads, seg, arrowOptsE);
+            stampEArrows(crossHeads, g, seg);
           }
         }
         if (hasCr) {

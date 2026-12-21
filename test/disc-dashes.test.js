@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, shift, pan, fence, settle } from '../src/model.js';
 import { scene, setSceneDefer } from '../src/pattern.js';
-import { chartGeom, project } from '../src/chart.js';
+import { chartGeom, project, unproject } from '../src/chart.js';
+import { euclidChartGeom } from '../src/euclid-chart.js';
 import { apply, inv, mul, mdot, rot, tx, unitPt, fromDisc } from '../src/hyp.js';
 import {
-  hypDashBucket, hypBasePx, hypDashSpec, euclidDashBucket, euclidDashSpec, euclidLineCoord,
-  getHypLineAnchors, hypLinePhase, traceHypDashedLine,
+  hypDashBucket, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashBucket, euclidDashSpec, euclidArrowSpec, euclidLineCoord,
+  getHypLineAnchors, hypLinePhase, traceHypDashedLine, hypLineArrowPlacements, euclidLineArrowPlacements, euclidCurveArrowPlacements,
 } from '../src/marks.js';
 
 function normLineKey(cInt, n) {
@@ -197,4 +198,115 @@ test('arc and crosscap dashes stay on every line as prepared tiles take over, in
       }
     }
   } finally { setSceneDefer(null); }
+});
+
+test('getHypLineAnchors and hypLineArrowPlacements pin arrows to surface features across all hyperbolic charts (incl. band and radials)', () => {
+  const stepMotion = mul(rot(0.05), tx(0.18));
+  for (const sig of ['oo', 'ooo', 'ff', 'of', 'ox', 'xxx', 'fx']) {
+    const m = makeModel(sig);
+    if (sig === 'oo') m.st.cuts[1].tw = 0.32;
+    const sc = scene(m, 3.6);
+    const anchors = getHypLineAnchors(sc, m);
+    const anchored = (sc.lines || []).filter((l) => l.cross || l.trans);
+    assert.ok(anchored.length > 0, `${sig} has arrowed lines`);
+    assert.ok(anchors, `${sig} has anchors`);
+    for (const l of anchored) {
+      const anc = anchors.get(l);
+      assert.ok(anc && anc.q, `${sig} line c=${l.c} trans=${!!l.trans} cross=${!!l.cross} has anchor`);
+      const nLen = Math.sqrt(Math.max(1e-18, mdot(l.n, l.n)));
+      assert.ok(Math.abs(mdot(l.n, anc.q) / nLen) < 2e-3 * Math.max(1, anc.q[2]), `${sig} anchor on line`);
+    }
+    for (const fn of sc.funnels || []) {
+      const anc = anchors.get(fn);
+      assert.ok(anc && anc.q, `${sig} funnel c=${fn.c} has anchor`);
+    }
+  }
+
+  // Verify arrows stay pinned to the exact same H^2 points across pan AND zoom in all 8 hyperbolic charts!
+  const charts = ['disc', 'uhp', 'klein', 'band', 'equi', 'log', 'area', 'soft'];
+  const m0 = makeModel('oo');
+  const sc0 = scene(m0, 3.6);
+  const anc0 = getHypLineAnchors(sc0, m0);
+  const line0 = sc0.lines.find((l) => l.trans && Math.abs(l.n[2]) < 1.2);
+  assert.ok(line0, 'oo has visible trans line');
+  const meta0 = anc0.get(line0);
+  assert.ok(meta0, 'oo trans line has anchor');
+
+  const m1 = makeModel('oo');
+  shift(m1, stepMotion);
+  const sc1 = scene(m1, 3.6);
+  const anc1 = getHypLineAnchors(sc1, m1);
+  const movedN = apply(stepMotion, line0.n);
+  const line1 = sc1.lines.find((l) => l.trans && l.c === line0.c && normLineKey(l.c | 0, l.n) === normLineKey(line0.c | 0, movedN));
+  assert.ok(line1, 'tracked oo trans line after shift');
+  const meta1 = anc1.get(line1);
+  assert.ok(meta1, 'tracked line has anchor');
+
+  for (const chart of charts) {
+    const G0 = chartGeom(chart, 1280, 800, 0, 1.0);
+    const G1 = chartGeom(chart, 1280, 800, 0, 1.5);
+    const flags = (G) => ({ W: 1280, H: 800, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein' });
+    const aSpec = hypArrowSpec(hypBasePx(G0), meta0.stepL, 85);
+    assert.equal(aSpec.periodH, hypArrowSpec(hypBasePx(G1), meta0.stepL, 85).periodH, `${chart}: zoom-invariant arrow period`);
+    const s0 = hypLinePhase(line0.n, meta0.q, aSpec.periodH).s0;
+    const s1 = hypLinePhase(line1.n, meta1.q, aSpec.periodH).s0;
+    const arr0 = hypLineArrowPlacements(G0, flags(G0), line0.n, line0.orient || 1, aSpec, s0, { size: 6.2 });
+    const arrZ = hypLineArrowPlacements(G1, flags(G1), line0.n, line0.orient || 1, aSpec, s0, { size: 6.2 });
+    const arrM = hypLineArrowPlacements(G0, flags(G0), line1.n, line1.orient || 1, aSpec, s1, { size: 6.2 });
+    assert.ok(arr0.length >= 1, `${chart}: emitted arrows at z=1`);
+    assert.ok(arrZ.length >= 1, `${chart}: emitted arrows at z=1.5`);
+    assert.ok(arrM.length >= 1, `${chart}: emitted arrows after shift`);
+    // Every full-size arrow at z=1 whose H^2 point stays inside z=1.5 / shifted viewport must appear at the exact same H^2 point!
+    const full0 = arr0.filter((a) => a.size >= 5.0);
+    const world0 = full0.map((a) => unproject(G0, a.x, a.y)?.p).filter(Boolean);
+    const worldZ = arrZ.map((a) => unproject(G1, a.x, a.y)?.p).filter(Boolean);
+    const worldM = arrM.map((a) => unproject(G0, a.x, a.y)?.p).filter(Boolean);
+    let checkedZ = 0, checkedM = 0;
+    for (const p0 of world0) {
+      const sZ = project(G1, p0);
+      if (sZ[0] >= 20 && sZ[0] <= 1260 && sZ[1] >= 20 && sZ[1] <= 780 && (!G1.y0 || sZ[1] < G1.y0 - 20)) {
+        const bestZ = Math.min(...worldZ.map((q) => Math.acosh(Math.max(1, -mdot(p0, q)))));
+        assert.ok(bestZ < 1e-3, `${chart}: arrow drifted under zoom by ${bestZ}`);
+        checkedZ++;
+      }
+      const movedP0 = unitPt(apply(stepMotion, p0));
+      const sM = project(G0, movedP0);
+      if (sM[0] >= 20 && sM[0] <= 1260 && sM[1] >= 20 && sM[1] <= 780 && (!G0.y0 || sM[1] < G0.y0 - 20)) {
+        const bestM = Math.min(...worldM.map((q) => Math.acosh(Math.max(1, -mdot(movedP0, q)))));
+        assert.ok(bestM < 1e-3, `${chart}: arrow drifted under pan/shift by ${bestM}`);
+        checkedM++;
+      }
+    }
+    assert.ok(checkedZ > 0 || checkedM > 0, `${chart}: checked overlapping arrows (z=${checkedZ}, m=${checkedM})`);
+  }
+});
+
+test('euclidLineArrowPlacements and euclidCurveArrowPlacements pin arrows to Euclidean surface coordinates across pan and zoom', () => {
+  const m = makeModel('xx');
+  const sc0 = scene(m, 4);
+  const g0 = sc0.glides[0];
+  assert.ok(g0);
+  const spec = euclidArrowSpec(120, 85);
+  const G0 = { cx: 640, cy: 400, scaleE: 120 };
+  const G1 = { cx: 640, cy: 400, scaleE: 180 };
+  const segOf = (G, l) => [[G.cx + G.scaleE * (l.p[0] - 8 * l.t[0]), G.cy - G.scaleE * (l.p[1] - 8 * l.t[1])], [G.cx + G.scaleE * (l.p[0] + 8 * l.t[0]), G.cy - G.scaleE * (l.p[1] + 8 * l.t[1])]];
+  const a0 = euclidLineArrowPlacements(G0, m.st.view, g0, segOf(G0, g0), spec, { size: 6.2 });
+  const aZ = euclidLineArrowPlacements(G1, m.st.view, g0, segOf(G1, g0), spec, { size: 6.2 });
+  assert.ok(a0.length >= 2 && aZ.length >= 2);
+  const coord0 = euclidLineCoord(m.st.view, g0, (a0[1].x - G0.cx) / G0.scaleE, (G0.cy - a0[1].y) / G0.scaleE);
+  const coordsZ = aZ.map((a) => euclidLineCoord(m.st.view, g0, (a.x - G1.cx) / G1.scaleE, (G1.cy - a.y) / G1.scaleE));
+  assert.ok(Math.min(...coordsZ.map((c) => Math.abs(c - coord0))) < 1e-9, 'plane arrow pinned under zoom');
+
+  pan(m, [0, 0], [0.43, -0.29]);
+  const sc1 = scene(m, 4);
+  const g1 = sc1.glides[0];
+  const aP = euclidLineArrowPlacements(G0, m.st.view, g1, segOf(G0, g1), spec, { size: 6.2 });
+  const coordsP = aP.map((a) => euclidLineCoord(m.st.view, g1, (a.x - G0.cx) / G0.scaleE, (G0.cy - a.y) / G0.scaleE));
+  assert.ok(Math.min(...coordsP.map((c) => Math.abs(c - coord0))) < 1e-9, 'plane arrow pinned under pan');
+
+  for (const chart of ['proj', 'riemann', 'ring']) {
+    const Ge = euclidChartGeom(chart, 1280, 800, { scaleE: 120, subtype: chart === 'ring' ? 'frieze' : 'wallpaper', riemannView: chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 0.4] : null });
+    const list = euclidCurveArrowPlacements(Ge, 1280, 800, m.st.view, g1, -6, 6, spec, { size: 6.2 });
+    assert.ok(Array.isArray(list), `${chart} returns arrow placements array`);
+  }
 });

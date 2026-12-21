@@ -15,7 +15,7 @@
 //
 // A model is { kind: 'H', st, geo } or { kind: 'E', st } (model.js builds them).
 
-import { I3, mul, apply, inv, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, frameToward, pointOn, horo, ORIGIN } from './hyp.js';
+import { I3, mul, apply, inv, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, frameToward, pointOn, horo, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
 import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler } from './tree.js';
 import { flag } from './flags.js';
@@ -397,6 +397,13 @@ function getSceneMeta(geo, st) {
         ? (mdot([K0[0], K0[3], K0[6]], mcross(end.n, Kp0)) >= 0 ? 1 : -1)
         : 1;
 
+      // Precompute canonical side-0 origin for side-1 translation waists (tree.js glues s=0 onto s=1 with shift L/2 + tw*L)
+      let transP0 = null, transP1 = null;
+      if (isTr && e.s === 1 && cut && cut.len > 0 && K0) {
+        transP0 = apply(mul(K0, tx(0.5 * cut.len + (cut.tw || 0) * cut.len)), ORIGIN);
+        transP1 = apply(refl, transP0);
+      }
+
       const endObj = {
         e,
         f: e.f,
@@ -423,6 +430,7 @@ function getSceneMeta(geo, st) {
         isTrans: isTr,
         baseOrient,
         K0, K1, Kp0, Kp1,
+        transP0, transP1,
         P0, P1, X0, X1,
         twinT0, twinT1, twinK0, twinK1, twinKp0, twinKp1,
         n: (kind3 === 5 || kind3 === 6) ? end.n : null,
@@ -440,6 +448,7 @@ function getSceneMeta(geo, st) {
             e, f: undefined, k: undefined, c: undefined, cNum: Number(e.c) + 10000, cInt: (Number(e.c) | 0) + 10000, s: undefined,
             isCorner: false, isRow: false, isEdge: false, isHalfFunnelOpen: false,
             isMirror: false, isCross: false, isArc: false, isTrans: true, isLoop: true,
+            loopOrigin: q, loopLen: gd.length || 0,
             baseOrient: loopOrient, n: ax, kind3: 6,
           });
         }
@@ -484,16 +493,26 @@ function apply3(a, v) {
 function tileLine(em, Ma, par, flip, n) {
   const line = { c: em.c, orient: flip * (em.baseOrient || 1), n };
   if (em.isMirror) line.mirror = true;
-  if (em.isCross || em.isArc) {
-    const p = par === 0 ? em.Kp0 || em.end.a
-      : em.Kp1 || (em.refl && em.end.a ? apply3(em.refl, em.end.a) : em.end.a);
+  if (em.isCross || em.isArc || em.isTrans) {
+    const p = em.isLoop ? em.loopOrigin
+      : (em.isTrans && em.s === 1 && em.transP0) ? (par === 0 ? em.transP0 : em.transP1)
+        : (par === 0 ? em.Kp0 || (em.end && em.end.a)
+          : em.Kp1 || (em.refl && em.end && em.end.a ? apply3(em.refl, em.end.a) : em.end && em.end.a));
     if (p) line.dashOrigin = apply3(Ma, p);
     if (em.isCross) line.cross = true;
     if (em.isArc) line.arc = true;
+    if (em.isTrans) line.trans = true;
   }
-  if (em.isTrans) line.trans = true;
-  if (em.isLoop) line.loop = true;
+  if (em.isLoop) { line.loop = true; if (em.loopLen) line.loopLen = em.loopLen; }
   return line;
+}
+
+function tileFunnel(em, Ma, par, flip, n) {
+  const fn = { c: em.c, orient: flip, n };
+  const p = par === 0 ? em.Kp0 || (em.end && em.end.a)
+    : em.Kp1 || (em.refl && em.end && em.end.a ? apply3(em.refl, em.end.a) : em.end && em.end.a);
+  if (p) fn.dashOrigin = apply3(Ma, p);
+  return fn;
 }
 
 const _extVerts = new Array(8);
@@ -573,7 +592,7 @@ export function extractTileFeats(geo, st, t) {
       if (lines) lines.push(li); else lines = [li];
     } else if (k3 === 5) {
       const maFlip = det(Ma) < 0 ? -1 : 1;
-      const fi = { c: em.c, orient: maFlip, n: apply3(Ma, em.n) };
+      const fi = tileFunnel(em, Ma, par, maFlip, apply3(Ma, em.n));
       if (funnels) funnels.push(fi); else funnels = [fi];
     }
   }
@@ -821,7 +840,9 @@ function emitCachedFunnelsAndLines(srcFunnels, srcLines, funnels, lines, shmax, 
     const fn = srcFunnels[k], na = fn.n;
     const n2 = rvIsId ? na[2] : (rv6 * na[0] + rv7 * na[1] + rv8 * na[2]);
     if (Math.abs(n2) > shmax) continue;
-    funnels.push({ c: fn.c, orient: fn.orient || 1, n: rvIsId ? na : [rv0 * na[0] + rv1 * na[1] + rv2 * na[2], rv3 * na[0] + rv4 * na[1] + rv5 * na[2], n2] });
+    const entry = { c: fn.c, orient: fn.orient || 1, n: rvIsId ? na : [rv0 * na[0] + rv1 * na[1] + rv2 * na[2], rv3 * na[0] + rv4 * na[1] + rv5 * na[2], n2] };
+    if (fn.dashOrigin) entry.dashOrigin = rvIsId ? fn.dashOrigin : apply3(rv, fn.dashOrigin);
+    funnels.push(entry);
   }
   for (let k = 0; k < srcLines.length; k++) {
     const ln = srcLines[k], na = ln.n;
@@ -834,6 +855,7 @@ function emitCachedFunnelsAndLines(srcFunnels, srcLines, funnels, lines, shmax, 
     if (ln.arc) entry.arc = true;
     if (ln.trans) entry.trans = true;
     if (ln.loop) entry.loop = true;
+    if (ln.loopLen) entry.loopLen = ln.loopLen;
     lines.push(entry);
   }
 }
@@ -857,7 +879,7 @@ function ingestTileLinesIntoCache(lc, meta, t) {
         outL.push(tileLine(em, Ma, t.par, maFlip, [n0, n1, n2]));
       }
     } else if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) {
-      outF.push({ c: em.c, orient: maFlip, n: [n0, n1, n2] });
+      outF.push(tileFunnel(em, Ma, t.par, maFlip, [n0, n1, n2]));
     }
   }
 }
@@ -995,7 +1017,7 @@ function sceneOnlyLinesH(
             if (!sgn) continue;
             lines.push(tileLine(em, Ma, t.par, sgn * maFlip, [sgn * n0, sgn * n1, sgn * n2]));
           } else if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) {
-            funnels.push({ c: em.c, orient: maFlip, n: [n0, n1, n2] });
+            funnels.push(tileFunnel(em, Ma, t.par, maFlip, [n0, n1, n2]));
           }
         }
       }
@@ -1480,7 +1502,7 @@ export function scene(model, R, opts = null) {
             const n0 = m0 * na[0] + m1 * na[1] + m2 * na[2];
             const n1 = m3 * na[0] + m4 * na[1] + m5 * na[2];
             const maFlip = det(Ma) < 0 ? -1 : 1;
-            if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) funnels.push({ c: em.c, orient: maFlip, n: [n0, n1, n2] });
+            if (addFunnelNorm(seenF, em.cInt, n0, n1, n2)) funnels.push(tileFunnel(em, Ma, t.par, maFlip, [n0, n1, n2]));
           }
         }
       }

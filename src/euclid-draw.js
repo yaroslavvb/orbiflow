@@ -9,7 +9,8 @@ import { BAND } from './euclidean.js';
 import {
   markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
-  mirrorInk, mirrorInk4, transInk, transInk4, generatorLineSample, traceArrowHeadsOnPolyline,
+  mirrorInk, mirrorInk4, transInk, transInk4, generatorLineSample, traceArrowHeadsOnPolyline, arrowHeadPath,
+  euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
@@ -1077,6 +1078,13 @@ export function createEuclidDrawer(labelTracker) {
 
     // ---- 6. Mirrors, Crosscaps, Translations, Open-band dashed lines, Segs, and Glides ----
     const arrowOptsE = { size: 6.2, sizeAt: (ax, ay) => markArrowSize('E', G, ax, ay, 6.2, G.scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
+    const aSpecE = euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85);
+    const eView = o.model?.st?.view || null;
+    const stampAnchoredE = (headPath, p, ux, uy, sLo, sHi) => {
+      if (!headPath) return;
+      const list = euclidCurveArrowPlacements(G, W, H, eView, { p, t: [ux, uy] }, sLo, sHi, aSpecE, arrowOptsE);
+      for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
+    };
     const stampRuns = (headPath, pts) => {
       if (!headPath || pts.length < 2) return;
       const inB = (x, y) => x >= -24 && x <= W + 24 && y >= -24 && y <= H + 24;
@@ -1108,41 +1116,34 @@ export function createEuclidDrawer(labelTracker) {
           path.arc(cx, cy, r, 0, TAU, false);
           path.closePath();
           if (headPath) {
-            const pts = [];
-            const span = Math.PI * G.ringKappa, N = 40;
-            for (let i = 0; i <= N; i++) {
-              const s = -span + (2 * span * i) / N;
-              projectEuclidInto(G, [p[0] + ux * s, p[1], 1], _proj);
-              pts.push([_proj[0], _proj[1]]);
-            }
-            stampRuns(headPath, pts);
+            const span = Math.PI * G.ringKappa;
+            stampAnchoredE(headPath, p, ux, uy, -span, span);
           }
           return fullBit;
         }
-        const N = 64, big = 10, pts = headPath ? [] : null;
+        const N = 64, big = 10;
         for (let i = 0; i <= N; i++) {
           const s = -big + (2 * big * i) / N;
           projectEuclidInto(G, [p[0] + ux * s, p[1] + uy * s, 1], _proj);
           if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
-          if (pts) pts.push([_proj[0], _proj[1]]);
         }
-        if (pts) stampRuns(headPath, pts);
+        if (headPath) stampAnchoredE(headPath, p, ux, uy, -big, big);
         return fullBit;
       }
       if (chartId === 2) {
         const runs = clipS2Runs(sampleLineRiemannS2(p, [ux, uy], G, 72), true, 0);
         if (buckets && G.subtype === 'wallpaper' && step > 0) {
-          return traceS2FadeRuns(buckets, runs, G, step, headPath, arrowOptsE);
+          const mask = traceS2FadeRuns(buckets, runs, G, step, null, arrowOptsE);
+          if (headPath && mask) {
+            const span = Math.max(8, 24 * (G.stereoR || 2.1));
+            stampAnchoredE(headPath, p, ux, uy, -span, span);
+          }
+          return mask;
         }
         traceS2Runs(path, runs, cx, cy, Rpx, true);
-        if (headPath) {
-          for (let r = 0; r < runs.length; r++) {
-            const run = runs[r].pts;
-            if (!run || run.length < 2) continue;
-            const sPts = new Array(run.length);
-            for (let i = 0; i < run.length; i++) sPts[i] = [cx + Rpx * run[i][0], cy - Rpx * run[i][1]];
-            traceArrowHeadsOnPolyline(headPath, sPts, arrowOptsE);
-          }
+        if (headPath && runs.length) {
+          const span = Math.max(8, 24 * (G.stereoR || 2.1));
+          stampAnchoredE(headPath, p, ux, uy, -span, span);
         }
         return runs.length ? fullBit : 0;
       }
@@ -1150,15 +1151,17 @@ export function createEuclidDrawer(labelTracker) {
         const dot = p[0] * ux + p[1] * uy;
         const px0 = p[0] - dot * ux, py0 = p[1] - dot * uy;
         const sScale = Math.max(2.0, G.projR);
-        const N = 44, uMax = 0.47 * Math.PI, pts = headPath ? [] : null;
+        const N = 44, uMax = 0.47 * Math.PI;
         for (let i = 0; i <= N; i++) {
           const u = -uMax + (2 * uMax * i) / N;
           const s = sScale * Math.tan(u);
           projectEuclidInto(G, [px0 + ux * s, py0 + uy * s, 1], _proj);
           if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
-          if (pts) pts.push([_proj[0], _proj[1]]);
         }
-        if (pts) stampRuns(headPath, pts);
+        if (headPath) {
+          const sLim = sScale * Math.tan(uMax);
+          stampAnchoredE(headPath, [px0, py0], ux, uy, -sLim, sLim);
+        }
         return fullBit;
       }
       return 0;

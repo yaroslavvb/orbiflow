@@ -1,6 +1,7 @@
 // marks.js — crystallographic order marks (2-lens, 3..9 n-gons, >=10 ring/badge) and shared mirror ink palette.
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
+import { projectEuclidInto } from './euclid-chart.js';
 import { BAND_ID, RADIAL_ID, bandCurve, bandLineScale, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { unitPt } from './hyp.js';
 import { lightOut } from './gl-math.js';
@@ -600,7 +601,9 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
 
 const SC_ANCHOR_CACHE = new WeakMap();
 const HYP_DASH_CACHE = new Map();
+const HYP_ARROW_CACHE = new Map();
 const EUCLID_DASH_CACHE = new Map();
+const EUCLID_ARROW_CACHE = new Map();
 
 /** Bucket base hyperbolic CSS-px scale so dash spacing stays identical across Play, pan, zoom, and minor resizes. */
 export function hypDashBucket(rpxBase) {
@@ -664,16 +667,63 @@ export function euclidLineCoord(view, l, x, y) {
   return ((x - vx) * tx + (y - vy) * ty) / tl;
 }
 
-/** Surface coordinates for the dashes. The scene moves each origin along with its own line. */
+/** Intrinsic hyperbolic arc-length arrow spacing, fitted to integer periods along stepL so copies share phase. */
+export function hypArrowSpec(basePx, stepL = 0, spacingPx = 85) {
+  const bucket = hypDashBucket(basePx);
+  const qStep = stepL > 1e-6 ? Math.round(stepL * 1e6) : 0;
+  const qSp = Math.round(spacingPx);
+  const key = `${bucket}|${qStep}|${qSp}`;
+  const cached = HYP_ARROW_CACHE.get(key);
+  if (cached) return cached;
+  const targetH = qSp / bucket;
+  const hasStep = stepL > 1e-6;
+  const count = hasStep ? Math.max(1, Math.round(stepL / targetH)) : 0;
+  const periodH = hasStep ? stepL / count : targetH;
+  const spec = { bucket, periodH, stepL: hasStep ? stepL : 0, spacingPx: qSp };
+  HYP_ARROW_CACHE.set(key, spec);
+  return spec;
+}
+
+/** Intrinsic world-unit arrow spacing for Euclidean lines across pan, play, and zoom. */
+export function euclidArrowSpec(scaleEBase, spacingPx = 85) {
+  const bucket = euclidDashBucket(scaleEBase);
+  const qSp = Math.round(spacingPx);
+  const key = `${bucket}|${qSp}`;
+  const cached = EUCLID_ARROW_CACHE.get(key);
+  if (cached) return cached;
+  const spec = { bucket, periodE: qSp / bucket, spacingPx: qSp };
+  EUCLID_ARROW_CACHE.set(key, spec);
+  return spec;
+}
+
+/** Dyadic trailing-zero rank of integer k so zooming out thins arrows smoothly in place without sliding. */
+function dyadicLevel(k) {
+  if (k === 0) return 30;
+  let n = Math.abs(k | 0), r = 0;
+  while ((n & 1) === 0 && r < 30) { n >>= 1; r++; }
+  return r;
+}
+
+/** Smooth scale factor in [0, 1] for arrow k when its spacing shrinks below minGapPx. */
+function arrowCrowdFade(k, periodPx, minGapPx = 32) {
+  const eff = periodPx * Math.pow(2, Math.min(20, dyadicLevel(k)));
+  if (eff >= minGapPx * 1.25) return 1;
+  if (eff <= minGapPx * 0.75) return 0;
+  const t = (eff - minGapPx * 0.75) / (0.5 * minGapPx);
+  return t * t * (3 - 2 * t);
+}
+
+/** Surface coordinates for the dashes and arrows. The scene moves each origin along with its own line. */
 export function getHypLineAnchors(sc, model) {
-  if (!sc || !sc.lines || !sc.lines.length) return null;
+  if (!sc || (!sc.lines?.length && !sc.funnels?.length)) return null;
   if (SC_ANCHOR_CACHE.has(sc)) return SC_ANCHOR_CACHE.get(sc);
-  let hasDashed = false;
-  for (let i = 0; i < sc.lines.length; i++) {
+  let hasAnchored = false;
+  for (let i = 0; i < (sc.lines?.length || 0); i++) {
     const l = sc.lines[i];
-    if (l && (l.cross || l.arc)) { hasDashed = true; break; }
+    if (l && (l.cross || l.arc || l.trans)) { hasAnchored = true; break; }
   }
-  if (!hasDashed || !model || model.kind !== 'H' || !model.st) {
+  if (!hasAnchored && sc.funnels?.length) hasAnchored = true;
+  if (!hasAnchored || !model || model.kind !== 'H' || !model.st) {
     SC_ANCHOR_CACHE.set(sc, null);
     return null;
   }
@@ -683,18 +733,21 @@ export function getHypLineAnchors(sc, model) {
     const stepL = L > 0 ? 0.5 * L : 0;
     const V = st.view;
     const q = V ? unitPt([V[2], V[5], V[8]]) : [0, 0, 1];
-    for (let i = 0; i < sc.lines.length; i++) {
-      const l = sc.lines[i];
-      if (l && (l.cross || l.arc)) out.set(l, { q, stepL });
-    }
+    for (const l of sc.lines || []) if (l && (l.cross || l.arc || l.trans)) out.set(l, { q, stepL });
+    for (const fn of sc.funnels || []) if (fn) out.set(fn, { q, stepL });
     SC_ANCHOR_CACHE.set(sc, out);
     return out;
   }
-  for (const line of sc.lines) {
+  for (const line of sc.lines || []) {
     if (!line?.dashOrigin) continue;
-    const len = st.cuts?.[line.c]?.len || 0;
-    const stepL = len > 0 ? len * (line.cross ? 0.5 : 0.25) : 0;
+    const len = line.loopLen || st.cuts?.[line.c]?.len || 0;
+    const stepL = len > 0 ? len * (line.arc ? 0.25 : 0.5) : 0;
     out.set(line, { q: unitPt(line.dashOrigin), stepL });
+  }
+  for (const fn of sc.funnels || []) {
+    if (!fn?.dashOrigin) continue;
+    const len = st.cuts?.[fn.c]?.len || 0;
+    out.set(fn, { q: unitPt(fn.dashOrigin), stepL: len > 0 ? 0.5 * len : 0 });
   }
   SC_ANCHOR_CACHE.set(sc, out);
   return out;
@@ -716,26 +769,14 @@ export function hypLinePhase(rawN, q, periodH) {
 }
 
 /**
- * Trace a surface-anchored hyperbolic dashed line into `dashPath` (for dashes >= 2.2 px period)
- * and `solidPath` (for subpixel rim regions so moire shimmer is avoided).
- * Returns true if any geometry was emitted.
+ * Shared visible arc-length interval `[sMin, sMax]` along hyperbolic geodesic `p(s) = cosh(s)*p0 + sinh(s)*v0`
+ * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`, `equi`, `log`, `area`, `soft`).
  */
-export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec, s0 = 0) {
-  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
-  const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
-  if (!(nn > 1e-9)) return false;
-  n0 /= nn; n1 /= nn; n2 /= nn;
-  const w = Math.hypot(n0, n1);
-  if (!(w > 1e-9)) return false;
+function hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w) {
   const { W, H, cx, cy, Rpx, isUhp, isBand, isKlein } = flags;
-  const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
-  const v0 = [n1 / w, -n0 / w, 0];
-
-  // Determine tight visible arc-length interval [sMin, sMax] along p(s) = cosh(s)*p0 + sinh(s)*v0.
   let sMin = -Infinity, sMax = Infinity;
   if (G && G.chartId === RADIAL_ID) {
-    // (a radial view: as far along the line as the picture goes, from its point nearest the middle)
-    if (!radialLineSeen(G, [n0, n1, n2])) return false;
+    if (!radialLineSeen(G, [n0, n1, n2])) return null;
     const seen = G.rk !== 3 ? G.ra : 2 * G.ra * Math.atanh(0.9997);
     const sBound = Math.acosh(Math.max(1, Math.cosh(seen) / w));
     sMin = -sBound; sMax = sBound;
@@ -746,9 +787,9 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
       const a = (-r * p0[2] - p0[0]) / v0[0], b = (r * p0[2] - p0[0]) / v0[0];
       lo = Math.max(-1, Math.min(a, b));
       hi = Math.min(1, Math.max(a, b));
-      if (!(hi > lo)) return false;
+      if (!(hi > lo)) return null;
     } else if (Math.abs(p0[0]) > r * p0[2]) {
-      return false;
+      return null;
     }
     sMin = Math.atanh(Math.max(-0.99995, lo));
     sMax = Math.atanh(Math.min(0.99995, hi));
@@ -756,12 +797,11 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
     const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
     const a = n2 - ry, b = n2 + ry;
     if (Math.abs(a) <= 1e-4) {
-      if (Math.abs(rx) < 1e-6) return false;
+      if (Math.abs(rx) < 1e-6) return null;
       const sx = G.cx + G.S * (b / (2 * rx));
-      if (sx < -20 || sx > W + 20) return false;
+      if (sx < -20 || sx > W + 20) return null;
       const vTop = (G.y0 + 20) / G.S;
       const yMinH = Math.max(1e-4, 0.5 / Math.max(10, G.S));
-      // Map vertical ray inverse back to original hyperboloid coordinates
       const invUhp = (uR, vR) => {
         const vv = Math.max(1e-4, vR), den = 2 * vv, uu2 = uR * uR + vv * vv;
         const xr = (2 * uR) / den, yr = (uu2 - 1) / den, zr = (uu2 + 1) / den;
@@ -775,19 +815,19 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
       sMax = Math.max(sA1, sB1);
     } else {
       const sx = G.cx + G.S * (rx / a), rPx = G.S / Math.abs(a);
-      if (sx + rPx < -20 || sx - rPx > W + 20 || rPx < 0.8) return false;
+      if (sx + rPx < -20 || sx - rPx > W + 20 || rPx < 0.8) return null;
       let tMin = 0.002, tMax = Math.PI - 0.002;
       if (rPx > Math.max(W, H)) {
         const dx = W * 0.5 - sx, dy = G.y0 - H * 0.5, D = Math.hypot(dx, dy);
         const Rv = 0.65 * Math.hypot(W, H) + 32;
-        if (Math.abs(D - rPx) > Rv) return false;
+        if (Math.abs(D - rPx) > Rv) return null;
         const thS = Math.atan2(G.y0 - H * 0.5, W * 0.5 - sx);
         const cVal = (D * D + rPx * rPx - Rv * Rv) / (2 * Math.max(1e-9, D * rPx));
         if (cVal > -1) {
           const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
           tMin = Math.max(0.002, thS - sp);
           tMax = Math.min(Math.PI - 0.002, thS + sp);
-          if (!(tMax > tMin)) return false;
+          if (!(tMax > tMin)) return null;
         }
       }
       const invAngle = (th) => {
@@ -801,20 +841,17 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
       sMax = Math.max(sa, sb);
     }
   } else {
-    // Disc or Klein: clip chord/arc to viewport + rim
     const rVis = Math.min(0.9998, (Math.hypot(Math.abs(cx - 0.5 * W) + 0.5 * W, Math.abs(cy - 0.5 * H) + 0.5 * H) + 24) / Rpx);
     const zMax = isKlein ? 1 / Math.sqrt(1 - rVis * rVis) : (1 + rVis * rVis) / (1 - rVis * rVis);
-    if (w > zMax) return false;
+    if (w > zMax) return null;
     const sBound = Math.acosh(Math.max(1, zMax / w));
     sMin = -sBound;
     sMax = sBound;
     if (isKlein) {
-      const kScale = 1 / w; // endpoints at infinity along v0: +-1
       const ax = cx + (Rpx * (n2 * n0 - n1)) / (w * w), ay = cy - (Rpx * (n2 * n1 + n0)) / (w * w);
       const bx = cx + (Rpx * (n2 * n0 + n1)) / (w * w), by = cy - (Rpx * (n2 * n1 - n0)) / (w * w);
       const seg = clipSegmentRect(ax, ay, bx, by, -20, -20, W + 20, H + 20);
-      if (!seg) return false;
-      void kScale;
+      if (!seg) return null;
       const toS = (pxCss, pyCss) => {
         const ux = (pxCss - cx) / Rpx, uy = (cy - pyCss) / Rpx;
         const r2 = Math.min(0.99996, ux * ux + uy * uy);
@@ -830,7 +867,7 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
       const ox = cx + (Rpx * n0) / n2, oy = cy - (Rpx * n1) / n2, r = Rpx / Math.abs(n2);
       const dx = W * 0.5 - ox, dy = H * 0.5 - oy, D = Math.hypot(dx, dy);
       const Rv = 0.65 * Math.hypot(W, H) + 32;
-      if (Math.abs(D - r) > Rv) return false;
+      if (Math.abs(D - r) > Rv) return null;
       if (r > Rv) {
         const angA = Math.atan2(ay - oy, ax - ox), angB = Math.atan2(by - oy, bx - ox);
         const dAng = Math.atan2(Math.sin(angB - angA), Math.cos(angB - angA));
@@ -842,7 +879,7 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
           const rel = Math.atan2(Math.sin(thS - midA), Math.cos(thS - midA));
           const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
           const u0 = Math.max(0.0005, Math.min(aStart, aEnd)), u1 = Math.min(0.9995, Math.max(aStart, aEnd));
-          if (!(u1 > u0)) return false;
+          if (!(u1 > u0)) return null;
           const toS = (u) => {
             const th = angA + u * dAng;
             const ux = (ox + r * Math.cos(th) - cx) / Rpx, uy = (cy - (oy + r * Math.sin(th))) / Rpx;
@@ -856,27 +893,219 @@ export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec
       }
     }
   }
-  if (!(sMax > sMin) || !Number.isFinite(sMin) || !Number.isFinite(sMax)) return false;
+  if (!(sMax > sMin) || !Number.isFinite(sMin) || !Number.isFinite(sMax)) return null;
+  return [sMin, sMax];
+}
+
+/**
+ * Local screen scale (CSS px per hyperbolic unit along geodesic tangent `v0`) at hyperboloid point `p`.
+ */
+function hypLineScaleAt(G, flags, p, v0) {
+  if (G && G.chartId === RADIAL_ID) return project(G, p)[2];
+  if (flags.isBand) return G.S / Math.sqrt(1 + p[1] * p[1]);
+  if (flags.isUhp) {
+    const pyRot = G.sinA * p[0] + G.cosA * p[1];
+    return G.S / Math.max(1e-6, p[2] - pyRot);
+  }
+  if (flags.isKlein) {
+    const invZ = 1 / Math.max(1, p[2]);
+    const ux = p[0] * invZ, uy = p[1] * invZ, r2 = Math.min(0.99996, ux * ux + uy * uy);
+    return G.Rpx * (1 - r2) / Math.sqrt(Math.max(1e-6, 1 - Math.pow(ux * v0[1] - uy * v0[0], 2)));
+  }
+  return G.Rpx / (1 + p[2]);
+}
+
+/**
+ * Surface-anchored directional arrowhead placements `[{ x, y, ux, uy, ang, size }]` along hyperbolic geodesic `rawN`
+ * across all hyperbolic charts (`disc`, `uhp`, `klein`, `band`, `equi`, `log`, `area`, `soft`).
+ * Arrow positions are pinned to hyperbolic arc-length `s = s0 + k * arrowSpec.periodH` and never drift under pan/zoom.
+ */
+export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0, opts = null) {
+  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
+  const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
+  if (!(nn > 1e-9)) return [];
+  n0 /= nn; n1 /= nn; n2 /= nn;
+  const w = Math.hypot(n0, n1);
+  if (!(w > 1e-9)) return [];
+  const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
+  const v0 = [n1 / w, -n0 / w, 0];
+  const range = hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w);
+  if (!range) return [];
+  const [sMin, sMax] = range;
+  const { periodH } = arrowSpec;
+  if (!(periodH > 0)) return [];
+  const { W, H } = flags;
+  const baseSize = opts?.size ?? 6.2;
+  const sizeAt = typeof opts?.sizeAt === 'function' ? opts.sizeAt : null;
+  const minGapPx = opts?.minGapPx ?? 32;
+  const sgn = orient < 0 ? -1 : 1;
+  // Note: v0 = (n1/w, -n0/w, 0) equals mcross(n, p0) = -mcross(p0, n), matching hypLineScreenRuns's `orient` sign.
+  // Verify on disc: at p0 with n = (0, 1, 0), v0 = (1, 0, 0) (rightward).
+  const pointAt = (s) => {
+    const ch = Math.cosh(s), sh = Math.sinh(s);
+    return [ch * p0[0] + sh * v0[0], ch * p0[1] + sh * v0[1], ch * p0[2] + sh * v0[2]];
+  };
+  const kMin = Math.ceil((sMin - s0) / periodH);
+  const kMax = Math.floor((sMax - s0) / periodH);
+  if (kMax < kMin) return [];
+  const totalCount = kMax - kMin + 1;
+  const stepK = totalCount > 128 ? (1 << Math.ceil(Math.log2(totalCount / 128))) : 1;
+  const firstK = stepK > 1 ? Math.ceil(kMin / stepK) * stepK : kMin;
+  const out = [];
+  const eps = 1e-3;
+  for (let k = firstK; k <= kMax; k += stepK) {
+    const s = s0 + k * periodH;
+    const p = pointAt(s);
+    const pt = project(G, p);
+    if (!pt || !Number.isFinite(pt[0] + pt[1])) continue;
+    if (pt[0] < -20 || pt[0] > W + 20 || pt[1] < -20 || pt[1] > H + 20) continue;
+    if (flags.isBand) {
+      if (G.upright ? (pt[0] < G.xLeft - 2 || pt[0] > G.xRight + 2) : (pt[1] < G.yTop - 2 || pt[1] > G.y0 + 2)) continue;
+    } else if (flags.isUhp && pt[1] > G.y0 + 2) continue;
+    const periodPx = hypLineScaleAt(G, flags, p, v0) * periodH;
+    const crowd = arrowCrowdFade(k, periodPx, minGapPx);
+    if (!(crowd > 0.02)) continue;
+    const baseSz = sizeAt ? sizeAt(pt[0], pt[1]) : baseSize;
+    const sz = baseSz * crowd;
+    if (!(sz >= 1.1)) continue;
+    const pA = project(G, pointAt(s - eps)), pB = project(G, pointAt(s + eps));
+    if (!pA || !pB) continue;
+    const dx = sgn * (pB[0] - pA[0]), dy = sgn * (pB[1] - pA[1]);
+    const dl = Math.hypot(dx, dy);
+    if (!(dl > 1e-6)) continue;
+    const ux = dx / dl, uy = dy / dl;
+    out.push({ x: pt[0], y: pt[1], ux, uy, ang: Math.atan2(uy, ux), size: sz });
+  }
+  return out;
+}
+
+/** Append surface-anchored hyperbolic arrowheads into `path`. Returns number placed. */
+export function traceHypLineArrows(path, G, flags, rawN, orient, arrowSpec, s0 = 0, opts = null) {
+  const list = hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0, opts);
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    arrowHeadPath(path, a.x, a.y, a.ux, a.uy, a.size);
+  }
+  return list.length;
+}
+
+/**
+ * Surface-anchored directional arrowhead placements along a straight Euclidean line segment `seg = [[ax, ay], [bx, by]]`
+ * in world-to-screen coordinates `(cx, cy, scaleE)`, using `euclidLineCoord` so arrows stay fixed to surface features.
+ */
+export function euclidLineArrowPlacements(G, eView, l, seg, arrowSpec, opts = null) {
+  if (!seg || !l || !l.t || !arrowSpec || !(arrowSpec.periodE > 0)) return [];
+  const scaleE = G.scaleE || 1;
+  const cx = G.cx, cy = G.cy;
+  const x0 = seg[0][0], y0 = seg[0][1], dx = seg[1][0] - x0, dy = seg[1][1] - y0;
+  const dlPx = Math.hypot(dx, dy);
+  if (!(dlPx > 1e-6)) return [];
+  const sA = euclidLineCoord(eView, l, (x0 - cx) / scaleE, (cy - y0) / scaleE);
+  const sB = euclidLineCoord(eView, l, (seg[1][0] - cx) / scaleE, (cy - seg[1][1]) / scaleE);
+  const sLo = Math.min(sA, sB), sHi = Math.max(sA, sB), span = sHi - sLo;
+  if (!(span > 1e-6)) return [];
+  const { periodE } = arrowSpec;
+  const periodPx = periodE * scaleE;
+  const kMin = Math.ceil(sLo / periodE), kMax = Math.floor(sHi / periodE);
+  if (kMax < kMin) return [];
+  const totalCount = kMax - kMin + 1;
+  const stepK = totalCount > 128 ? (1 << Math.ceil(Math.log2(totalCount / 128))) : 1;
+  const firstK = stepK > 1 ? Math.ceil(kMin / stepK) * stepK : kMin;
+  const ux = dx / dlPx, uy = dy / dlPx, ang = Math.atan2(uy, ux);
+  const baseSize = opts?.size ?? 6.2;
+  const sizeAt = typeof opts?.sizeAt === 'function' ? opts.sizeAt : null;
+  const minGapPx = opts?.minGapPx ?? 32;
+  const out = [];
+  for (let k = firstK; k <= kMax; k += stepK) {
+    const s = k * periodE;
+    const u = (s - sA) / (sB - sA);
+    if (u < 0 || u > 1) continue;
+    const crowd = arrowCrowdFade(k, periodPx, minGapPx);
+    if (!(crowd > 0.02)) continue;
+    const x = x0 + dx * u, y = y0 + dy * u;
+    const baseSz = sizeAt ? sizeAt(x, y) : baseSize;
+    const sz = baseSz * crowd;
+    if (!(sz >= 1.1)) continue;
+    out.push({ x, y, ux, uy, ang, size: sz });
+  }
+  return out;
+}
+
+/**
+ * Surface-anchored directional arrowhead placements along any projected Euclidean chart (`proj`, `riemann`, `ring`).
+ * Positions live at fixed surface coordinates `s = k * arrowSpec.periodE` measured from `eView` origin along line `l`.
+ */
+export function euclidCurveArrowPlacements(G, W, H, eView, l, sLo, sHi, arrowSpec, opts = null) {
+  if (!G || !l || !l.p || !l.t || !arrowSpec || !(arrowSpec.periodE > 0)) return [];
+  const tl = Math.hypot(l.t[0], l.t[1]) || 1;
+  const tux = l.t[0] / tl, tuy = l.t[1] / tl;
+  const s0 = euclidLineCoord(eView, l, l.p[0], l.p[1]);
+  const { periodE } = arrowSpec;
+  const kMin = Math.ceil((s0 + sLo) / periodE), kMax = Math.floor((s0 + sHi) / periodE);
+  if (kMax < kMin) return [];
+  const totalCount = kMax - kMin + 1;
+  const stepK = totalCount > 160 ? (1 << Math.ceil(Math.log2(totalCount / 160))) : 1;
+  const firstK = stepK > 1 ? Math.ceil(kMin / stepK) * stepK : kMin;
+  const baseSize = opts?.size ?? 6.2;
+  const sizeAt = typeof opts?.sizeAt === 'function' ? opts.sizeAt : null;
+  const minGapPx = opts?.minGapPx ?? 32;
+  const eps = 1e-3;
+  const pOut = [0, 0, 0], pA = [0, 0, 0], pB = [0, 0, 0];
+  const out = [];
+  for (let k = firstK; k <= kMax; k += stepK) {
+    const sSurf = k * periodE;
+    const t = sSurf - s0;
+    const wx = l.p[0] + tux * t, wy = l.p[1] + tuy * t;
+    projectEuclidInto(G, [wx, wy, 1], pOut);
+    if (!Number.isFinite(pOut[0] + pOut[1])) continue;
+    if (pOut[0] < -20 || pOut[0] > W + 20 || pOut[1] < -20 || pOut[1] > H + 20) continue;
+    if ((G.chartId === 1 || G.chartId === 2) && Math.hypot(pOut[0] - G.cx, pOut[1] - G.cy) > G.Rpx) continue;
+    if (G.chartId === 2) {
+      const sx = (pOut[0] - G.cx) / Math.max(1, G.Rpx), sy = (G.cy - pOut[1]) / Math.max(1, G.Rpx);
+      const r2 = sx * sx + sy * sy;
+      if (r2 >= 0.995) continue;
+    }
+    const localScale = screenScaleAt('E', G, pOut[0], pOut[1], G.scaleE);
+    const crowd = arrowCrowdFade(k, localScale * periodE, minGapPx);
+    if (!(crowd > 0.02)) continue;
+    const baseSz = sizeAt ? sizeAt(pOut[0], pOut[1]) : baseSize;
+    const sz = baseSz * crowd;
+    if (!(sz >= 1.1)) continue;
+    projectEuclidInto(G, [wx - tux * eps, wy - tuy * eps, 1], pA);
+    projectEuclidInto(G, [wx + tux * eps, wy + tuy * eps, 1], pB);
+    const dx = pB[0] - pA[0], dy = pB[1] - pA[1], dl = Math.hypot(dx, dy);
+    if (!(dl > 1e-6)) continue;
+    const ux = dx / dl, uy = dy / dl;
+    out.push({ x: pOut[0], y: pOut[1], ux, uy, ang: Math.atan2(uy, ux), size: sz });
+  }
+  return out;
+}
+
+/**
+ * Trace a surface-anchored hyperbolic dashed line into `dashPath` (for dashes >= 2.2 px period)
+ * and `solidPath` (for subpixel rim regions so moire shimmer is avoided).
+ * Returns true if any geometry was emitted.
+ */
+export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec, s0 = 0) {
+  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
+  const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
+  if (!(nn > 1e-9)) return false;
+  n0 /= nn; n1 /= nn; n2 /= nn;
+  const w = Math.hypot(n0, n1);
+  if (!(w > 1e-9)) return false;
+  const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
+  const v0 = [n1 / w, -n0 / w, 0];
+
+  const range = hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w);
+  if (!range) return false;
+  const [sMin, sMax] = range;
 
   const { periodH, dashH } = dashSpec;
   const pointAt = (s) => {
     const ch = Math.cosh(s), sh = Math.sinh(s);
     return [ch * p0[0] + sh * v0[0], ch * p0[1] + sh * v0[1], ch * p0[2] + sh * v0[2]];
   };
-  const scaleAtS = (p) => {
-    if (G && G.chartId === RADIAL_ID) return project(G, p)[2];
-    if (isBand) return G.S / Math.sqrt(1 + p[1] * p[1]);
-    if (isUhp) {
-      const pyRot = G.sinA * p[0] + G.cosA * p[1];
-      return G.S / Math.max(1e-6, p[2] - pyRot);
-    }
-    if (isKlein) {
-      const invZ = 1 / Math.max(1, p[2]);
-      const ux = p[0] * invZ, uy = p[1] * invZ, r2 = Math.min(0.99996, ux * ux + uy * uy);
-      return G.Rpx * (1 - r2) / Math.sqrt(Math.max(1e-6, 1 - Math.pow(ux * v0[1] - uy * v0[0], 2)));
-    }
-    return G.Rpx / (1 + p[2]);
-  };
+  const scaleAtS = (p) => hypLineScaleAt(G, flags, p, v0);
 
   // Sample along [sMin, sMax] to bracket resolved dash zone (periodPx >= 2.2) vs subpixel tail (solidPath)
   const M = Math.max(12, Math.min(48, Math.ceil((sMax - sMin) / Math.max(0.2, periodH))));

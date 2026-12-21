@@ -5,7 +5,8 @@ import {
   MARK_MAX, MARK_SHAPE_MIN, markRefScale, markLocalRadius, markArrowSize,
   marked, markAngle, MARK_UNIT, MARK_FADE, MIRROR_INK, mirrorInk4, transInk4,
   clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspArcParams, generatorLineSample,
-  hypBasePx, hypDashSpec, euclidDashSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
+  hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
+  hypLineArrowPlacements, euclidLineArrowPlacements,
 } from './marks.js';
 import { projectInto, scaleMax, markAngleChart, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandLineScale, BAND_ID, RADIAL_ID } from './chart.js';
 import { projectEuclidInto, euclidMarkAngle, EUCLID_RING_COPIES } from './euclid-chart.js';
@@ -1284,7 +1285,9 @@ function drawLinesAndIdealLayer(ctx, frame) {
     const halfDiag = 0.5 * Math.hypot(W, H) + 20, midX = 0.5 * W, midY = 0.5 * H;
     const crossColE = toColor4Over(dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT, sharpLinear, gRgb, gCol);
     const specE = euclidDashSpec(scaleE / Math.max(1e-6, frame.zoom || 1), false);
+    const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, frame.zoom || 1), 85);
     const eView = frame.view || frame.model?.st?.view || null;
+    const eArrowG = { cx: G.cx, cy: G.cy, scaleE };
     const pushInfE = (l, halfW, col, dashOn, dashOff, withArrows = false) => {
       const px0 = G.cx + scaleE * l.p[0], py0 = G.cy - scaleE * l.p[1];
       const tl = Math.hypot(l.t[0], l.t[1]) || 1, tx = l.t[0] / tl, ty = -l.t[1] / tl;
@@ -1296,7 +1299,17 @@ function drawLinesAndIdealLayer(ctx, frame) {
       pushLineInst(0, 0, 0, halfW, ax, ay, bx, by, col, dashOn, dashOff, 1, 0, dashTip);
       if (withArrows) {
         const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-        if (seg) pushArrowRuns([seg], 6.2 * pen, col);
+        if (seg) {
+          const minSz = 1.1 * pen;
+          const placed = euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, {
+            size: 6.2 * pen,
+            sizeAt: (px, py) => markArrowSize('E', G, px, py, 6.2 * pen, scaleE, minSz),
+          });
+          for (let k = 0; k < placed.length; k++) {
+            const pk = placed[k];
+            arrowInsts.push({ x: pk.x, y: pk.y, r: pk.size, ang: pk.ang, col });
+          }
+        }
       }
     };
     if (lines) for (let i = 0; i < lines.length; i++) {
@@ -1371,6 +1384,24 @@ function drawLinesAndIdealLayer(ctx, frame) {
       pushLineInst(n0, n1, n2, halfW, L.ax, L.ay, L.bx, L.by, col, dashOn, dashOff, 0, 1, dashTip);
     };
 
+    const pushHypArrows = (item, rawN, orient, size, col) => {
+      const anc = hypAnchors && hypAnchors.get(item);
+      if (anc) {
+        const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
+        const { s0 } = hypLinePhase(rawN, anc.q, aSpec.periodH);
+        const minSz = 1.1 * pen;
+        const placed = hypLineArrowPlacements(G, { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp, isBand, isKlein }, rawN, orient, aSpec, s0, {
+          size,
+          sizeAt: (px, py) => markArrowSize('H', G, px, py, size, scaleE, minSz),
+        });
+        for (let k = 0; k < placed.length; k++) {
+          const pk = placed[k];
+          arrowInsts.push({ x: pk.x, y: pk.y, r: pk.size, ang: pk.ang, col });
+        }
+      } else {
+        pushArrowRuns(hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, rawN, orient), size, col);
+      }
+    };
     if (lines && lines.length) {
       const selList = [];
       for (let i = 0; i < lines.length; i++) {
@@ -1387,12 +1418,12 @@ function drawLinesAndIdealLayer(ctx, frame) {
             const phaseH = anc ? hypLinePhase(l.n, anc.q, spec.periodH).phaseH : 0;
             emitHypLine(l.n, halfWidth, crossColH, 7, 5, { x: spec.periodH, y: spec.dashH, z: phaseH, w: 1 });
           }
-          pushArrowRuns(hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, l.n, l.orient || 1), 6.0, sel ? hiCol : crossColH);
+          pushHypArrows(l, l.n, l.orient || 1, 6.0, sel ? hiCol : crossColH);
         } else if (l.trans) {
           const sel = !!(selK && selK.has(l.c));
           if (sel) selList.push(l);
           else emitHypLine(l.n, halfWidth, transCol, 0, 0);
-          pushArrowRuns(hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, l.n, l.orient || 1), 6.2, sel ? hiCol : transCol);
+          pushHypArrows(l, l.n, l.orient || 1, 6.2, sel ? hiCol : transCol);
         } else if (l.arc) {
           const anc = hypAnchors && hypAnchors.get(l);
           const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, true);
@@ -1411,11 +1442,9 @@ function drawLinesAndIdealLayer(ctx, frame) {
         const fn = frame.funnels[i];
         funnelView(G, fn.n, G.Rpx, funnelSeen);
         if (funnelSeen[0]) continue;
-        const runs = hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, fn.n, fn.orient || 1);
-        if (!runs.length) continue;
         const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
         const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
-        pushArrowRuns(runs, 6.2, fCol);
+        pushHypArrows(fn, fn.n, fn.orient || 1, 6.2, fCol);
       }
     }
 
