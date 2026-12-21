@@ -1,35 +1,40 @@
-import { COLORS } from '../../src/signature.js';
-import { apply, det, rebase } from '../geometry.js';
-import { paper, rgb } from '../palette.js';
+import { apply, handedness, rebase } from '../geometry.js';
+import { COLORS, paper, rgb } from '../palette.js';
 
-const inks = COLORS.map(hex => 'vec3(' + rgb(hex).join(',') + ')');
+const inks = COLORS.map((hex) => 'vec3(' + rgb(hex).join(',') + ')');
 
 // Match each feature to its point in the folded cell. Number unmatched
 // sites afterwards, so rotating the polygon's first vertex preserves hues.
 function siteInks(scene, sites, colors) {
-  const { features, G:g, walls } = scene;
-  const slot = new Map(), flipped = new Map();
+  const { features, G: g, walls } = scene;
+  const slot = new Map(),
+    flipped = new Map();
   let next = 0;
-  for (const [index,{ D, fi=index, kind }] of features.entries()) {
-    const { matrix } = rebase(scene,null,{ matrix:D });
-    const p = apply(matrix,g.origin);
-    const i = sites.findIndex(q=>g.dist(p,q)<1e-4);
-    if (i<0 || slot.has(colors[i])) continue;
-    slot.set(colors[i],fi);
-    next = Math.max(next,fi+1);
+  for (const [index, { D, fi = index, kind }] of features.entries()) {
+    const { matrix } = rebase(scene, null, { matrix: D });
+    const p = apply(matrix, g.origin);
+    const i = sites.findIndex((q) => g.dist(p, q) < 1e-4);
+    if (i < 0 || slot.has(colors[i])) continue;
+    slot.set(colors[i], fi);
+    next = Math.max(next, fi + 1);
     // An adjacent reflected copy of a cone gets a distinct ink. A point
     // on a mirror stays one stone across the join.
-    if (kind==='cone' && walls.some(({matrix:m})=>{
-      if (det(m)>=0) return false;
-      const q = apply(m,p), d = g.dist(p,q)/2;
-      if (d<1e-5 || (d>=Math.PI/2 && scene.kind==='S')) return false;
-      const mid = g.mix(p,q,.5);
-      return sites.every(r=>g.dist(mid,r)>=d-1e-5);
-    })) flipped.set(colors[i],0);
+    if (
+      kind === 'cone' &&
+      walls.some(({ matrix: m }) => {
+        if (handedness(scene.kind, m) >= 0) return false;
+        const q = apply(m, p),
+          d = g.dist(p, q) / 2;
+        if (d < 1e-5 || (d >= Math.PI / 2 && scene.kind === 'S')) return false;
+        const mid = g.mix(p, q, 0.5);
+        return sites.every((r) => g.dist(mid, r) >= d - 1e-5);
+      })
+    )
+      flipped.set(colors[i], 0);
   }
-  for (const c of colors) if (!slot.has(c)) slot.set(c,next++);
-  for (const c of flipped.keys()) flipped.set(c,next++);
-  return colors.map(c=>[slot.get(c),flipped.get(c) ?? slot.get(c)].map(i=>i%inks.length));
+  for (const c of colors) if (!slot.has(c)) slot.set(c, next++);
+  for (const c of flipped.keys()) flipped.set(c, next++);
+  return colors.map((c) => [slot.get(c), flipped.get(c) ?? slot.get(c)].map((i) => i % inks.length));
 }
 
 // Put stones at the corners. On a torus several corners can be the same
@@ -37,58 +42,66 @@ function siteInks(scene, sites, colors) {
 // and half-periods when there are too few distinct sites.
 function setup(scene) {
   const { G: g, world, kind, center, walls, vertices } = scene;
-  const sites = [], colors = [], handed = [];
+  const sites = [],
+    colors = [],
+    handed = [];
   const near = (p, q) => g.dist(p, q) < 1e-5;
   function add(p) {
-    if (sites.some(q => near(p, q))) return;
+    if (sites.some((q) => near(p, q))) return;
     sites.push(p);
     colors.push(colors.length);
     handed.push(1);
   }
   function identify() {
-    for (const { matrix } of walls) sites.forEach((p, i) => {
-      const mate = apply(matrix, p);
-      const j = sites.findIndex(q => near(q, mate));
-      if (j >= 0 && colors[i] !== colors[j]) {
-        const old = colors[j], sign = handed[i]*handed[j]*Math.sign(det(matrix));
-        for (let k = 0; k < colors.length; k++) if (colors[k] === old) {
-          colors[k] = colors[i];
-          handed[k] *= sign;
+    for (const { matrix } of walls)
+      sites.forEach((p, i) => {
+        const mate = apply(matrix, p);
+        const j = sites.findIndex((q) => near(q, mate));
+        if (j >= 0 && colors[i] !== colors[j]) {
+          const old = colors[j],
+            sign = handed[i] * handed[j] * handedness(kind, matrix);
+          for (let k = 0; k < colors.length; k++)
+            if (colors[k] === old) {
+              colors[k] = colors[i];
+              handed[k] *= sign;
+            }
         }
-      }
-    });
+      });
   }
   if (kind === 'S' && walls.length < 3) {
     add(center);
-    for (const r of [1.1, 2.05]) for (let i = 0; i < 6; i++) {
-      add(apply(world, g.polar(r, (i + (r > 2 ? .5 : 0)) * Math.PI / 3)));
-    }
-    add(center.map(x => -x));
+    for (const r of [1.1, 2.05])
+      for (let i = 0; i < 6; i++) {
+        add(apply(world, g.polar(r, ((i + (r > 2 ? 0.5 : 0)) * Math.PI) / 3)));
+      }
+    add(center.map((x) => -x));
   } else {
     vertices.forEach(add);
     identify();
     if (new Set(colors).size < 3) {
       add(center);
-      for (const { matrix } of walls) add(g.mix(center, apply(matrix, center), .5));
+      for (const { matrix } of walls) add(g.mix(center, apply(matrix, center), 0.5));
       identify();
     }
   }
-  const palette = siteInks(scene,sites,colors);
-  // Where the clipping rim separates two walls, use the direction of
+  const palette = siteInks(scene, sites, colors);
+  // At the ideal boundary use the direction of
   // the ideal corner. Its null covector gives distance to a horocycle.
   const stones = sites.flatMap((p, i) => {
-    if (kind === 'H' && vertices.includes(p) && !walls.some(w => w.to === p)) {
+    if (kind === 'H' && p.ideal) {
       const r = Math.hypot(p[0], p[1]);
       p = [p[0] / r, p[1] / r, -1];
     }
-    const [front,back] = handed[i]<0 ? palette[i].reverse() : palette[i];
-    return [...p, front + inks.length*back];
+    const [front, back] = handed[i] < 0 ? palette[i].reverse() : palette[i];
+    return [...p, front + inks.length * back];
   });
   return { stones, stoneCount: sites.length };
 }
 
 export default {
-  id: 'pebbles', name: 'Pebbles', setup,
+  id: 'pebbles',
+  name: 'Pebbles',
+  setup,
   glsl: `
     const int inkCount = ${inks.length};
     const vec3 stoneInk[inkCount] = vec3[inkCount](${inks.join(',')});

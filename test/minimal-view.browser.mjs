@@ -122,6 +122,16 @@ async function probe() {
     await page.waitForFunction(()=>window.minimal?.frame()?.view.sig==='3333');
     assert.match(await page.evaluate(()=>minimal.link()),/p=02a.a13&c=2.8_0.1_0/);
     assert.equal(await page.innerText('body > output'),'');
+    // An old duplicate-generator assignment has no unambiguous meaning.
+    // Don't overwrite its URL while displaying the warning and fallback.
+    const old = '#k=oooo&print=pebbles&tc=c2.0.1.0.0.0.0.0.0.0.0.0.0.0.0';
+    await page.goto(url.href+old);
+    await page.reload();
+    await page.waitForFunction(()=>window.minimal?.frame()?.id>3);
+    assert.equal(new URL(page.url()).hash,old);
+    assert.match(await page.innerText('#notice'),/generator list/);
+    await page.click('#marks');
+    assert.notEqual(new URL(page.url()).hash,old);
     assert.deepEqual(errors,[]);
     console.log('Minimal viewer OK. Cusp dye, family filter, paused camera, marks, wheel, charts, four prints, solver and cut reload.');
   } finally { await browser.close(); }

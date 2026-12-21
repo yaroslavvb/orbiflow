@@ -5,7 +5,6 @@ import { inBasis, solve } from '../minimal/symmetry.js';
 import { apply, colorAt, compose, kernel, rebase } from '../minimal/geometry.js';
 import { decode, encode, update } from '../minimal/view.js';
 import { valDir, valMul, valTime } from '../src/tc-group.js';
-import { tcGens } from '../src/tc-kernel.js';
 import { tcImages } from '../src/tc-store.js';
 
 test('a permutation fixing ink zero survives the URL, wall assignment and GPU packing on all three geometries', () => {
@@ -65,14 +64,14 @@ test('changing the basis preserves every color, time offset and reversal', () =>
   const scene = surface('*2223'), token = 'g1_p4.1032.0213.2310_t2.1.1.0';
   const tc = solve(scene, token);
   assert.equal(tc.token, token);
-  const standard = solve(scene, inBasis(tc, tcGens(scene.base), 0));
+  const standard = solve(scene, inBasis(tc, scene.generators, 0));
   assert.deepEqual(standard.walls, tc.walls);
   const state = update({},decode('#k=*2223&tc='+token),[{id:'jets'}]);
   const switched = update(state,{tc:standard.token});
   assert.equal(switched.tc.shifts,state.tc.shifts,'changing names preserves camera and dye');
   assert.equal(switched.tc.set,0);
   assert.notEqual(update(switched,{tc:''}).tc.shifts,state.tc.shifts);
-  const reduced = inBasis(standard, tcGens(scene.base, 1), 1);
+  const reduced = inBasis(standard, scene.group.sets[1].gens, 1);
   assert.equal(solve(scene, reduced).token, token);
 });
 

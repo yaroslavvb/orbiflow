@@ -1,87 +1,97 @@
-// Only this adapter needs to know how Orbiflow constructs its fundamental piece.
-import { formatConwayCost, parseSignature } from '../src/signature.js';
-import { decode, encode, makeModel } from '../src/model.js';
-import { scrollLayoutDomain } from '../src/fluid-domain.js';
-import { createGenNamer } from '../src/gen-names.js';
-import { areaOfState } from '../src/tree.js';
-import { featureFrames } from '../src/jets.js';
-import { wall, matDiff } from './geometry.js';
-import { cellPoint, dirichletCell } from '../src/tc-group.js';
-import { tcGens, tcGroup } from '../src/tc-kernel.js';
+import { parseSignature, orderLabel } from './signature.js';
+import { wallpaperSurface } from './wallpaper.js';
+import { sphereSurface } from './sphere.js';
+import { hyperbolic } from './hyperbolic.js';
+import { cell } from './cell.js';
+import { presentation } from './solver/presentation.js';
+import { apply, ORIGIN } from './math.js';
+import { COLORS } from './palette.js';
 
-export const excluded = s => s.rosette ? 'Rosettes' : s.frieze ? 'Friezes' : s.colorSym ? 'Special colorings' : '';
-
-// The full viewer recovers from invalid links by opening the default surface.
-// An editor needs an explicit failure instead. Check each requested parameter
-// against the codec's answer at its native five decimal places.
-function parameters(input, signature) {
-  const q = new URLSearchParams(encode(makeModel(signature)));
-  for (const key of ['p', 'c', 'e']) {
-    if (input[key] == null) continue;
-    if (typeof input[key] !== 'string' && !Number.isFinite(input[key])) throw Error(`Invalid ${key} parameter.`);
-    q.set(key, String(input[key]));
-  }
-  const model = decode(q);
-  if (!model) throw Error('Cannot construct this cut plan.');
-  const { k: sig, ...params } = Object.fromEntries(new URLSearchParams(encode(model)));
-  for (const [key, value] of q) {
-    if (key === 'k') continue;
-    // In the flat pillowcase 12.30 names a pairing of corners, not 12.3.
-    const normalized = key === 'p' ? value : value.replaceAll(',', '/').split(/([_/])/)
-      .map((v, i) => i === 0 && sig === '2222' || !/^-?(?:0|[1-9]\d*)\.\d+$/.test(v)
-        ? v : String(Math.round(+v * 1e5) / 1e5)).join('');
-    if (normalized !== params[key]) throw Error(`Invalid ${key} parameter for ${sig}.`);
-  }
-  return { model, spec: { sig, ...params } };
+const suffix = (i) =>
+  String(i)
+    .split('')
+    .map((c) => '₀₁₂₃₄₅₆₇₈₉'[c])
+    .join('');
+const symbols = {
+  mirror: '∗',
+  cross: '×',
+  port: 'o⁻',
+  round: 'o⁺',
+  funnel: 'f',
+  waist: 'C',
+  halfFunnel: '|',
+};
+function placesOf({ features }, sig) {
+  // The two ports of a torus are the same marked point seen from
+  // opposite sides. The fluid still has only one source there.
+  if (sig === 'o') features = ['port', 'round'].map((kind, fi) => ({ kind, fi, D: features[0].D }));
+  let corner = 0,
+    cone = 0,
+    cut = 0;
+  const seen = new Map();
+  const list = features.flatMap(({ D, kind, fi, sub, order }, i) => {
+    if (kind === 'free') return [];
+    const mirror = kind === 'corner' || kind === 'ideal-corner',
+      cusp = kind === 'ideal-corner' || kind === 'cusp';
+    const k = mirror ? (sub ?? corner++) : undefined;
+    const glyph = mirror
+      ? '∗' + orderLabel(order)
+      : kind === 'cone' || kind === 'cusp'
+        ? String.fromCharCode(80 + (cone++ % 11)) + orderLabel(order)
+        : (symbols[kind] ?? kind);
+    const endpoint = kind === 'port' || kind === 'round' || sig === 'ff';
+    const end = endpoint ? (kind === 'port' || (sig === 'ff' && !i) ? '-' : '+') : '';
+    const landmark = kind === 'cone' || kind === 'cusp';
+    if (!landmark && !mirror && end !== '+') cut++;
+    const id = mirror ? 'k' + k : landmark ? 'f' + (fi ?? i) : 'c' + cut + end;
+    const point = apply(D, cusp ? [0, -1, 1] : ORIGIN);
+    const index = (seen.get(glyph) || 0) + 1;
+    seen.set(glyph, index);
+    return [
+      {
+        id,
+        f: fi ?? i,
+        k,
+        kind,
+        point,
+        order,
+        glyph,
+        index,
+        color: COLORS[(fi ?? i) % COLORS.length],
+        frame: D,
+      },
+    ];
+  });
+  return list.map(({ glyph, index, ...p }) => {
+    const ordinal = seen.get(glyph) > 1 ? suffix(index) : '';
+    const label = glyph.replace(/([⁺⁻]?)$/, ordinal + '$1');
+    return { ...p, label, title: p.kind + ' ' + label };
+  });
 }
 
-// Convert the cell's straight-sided chart back to the model. The hyperbolic
-// cell already clips ideal endpoints just inside the rim. The square used
-// to clip an open plane is artificial and supplies no corners.
-function corners({ kind, p0, faces }, walls) {
-  const cell = dirichletCell(kind, p0, faces);
-  if (!cell) return [];
-  const points = cell.poly.map((p, i) => {
-    if (kind === 'E' && (cell.own[i] < 0 || cell.own.at(i - 1) < 0)) return;
-    return cellPoint(kind, p0, cell, p);
-  });
-  cell.own.forEach((index, i) => {
-    if (index < 0) return;
-    walls[index].from = points[i];
-    walls[index].to = points[(i + 1) % points.length];
-  });
-  return points.filter((p, i) => p && cell.own[i] >= 0);
-}
-
-// A signature string uses default moduli. A spec accepts the full viewer's
-// p (decomposition), c (lengths and twists) and e (flat metric) parameters.
-export function surface(input) {
-  const token = typeof input === 'string' ? input : input?.sig;
-  if (typeof token !== 'string') throw Error('Enter an orbifold signature.');
-  const signature = parseSignature(token);
-  if (signature.error != null) throw Error(signature.error || 'Enter an orbifold signature.');
-  if (signature.bad) throw Error('This orbifold has no constant-curvature tiling.');
-  if (excluded(signature)) throw Error(excluded(signature) + ' are available in the full Orbiflow viewer.');
-  const { model, spec } = parameters(input, signature);
-  const base = scrollLayoutDomain(model);
-  const group = tcGroup(base);
-  if (!group) throw Error(`Could not construct a fundamental piece for ${spec.sig}.`);
-  const { kind, p0: center, faces } = group;
-  const walls = faces.map(M => wall(kind, center, M));
-  const vertices = corners(group, walls);
-  const radii = walls.map(w => w.distance);
-  const scale = radii.length ? radii.reduce((s, r) => s + r, 0) / radii.length : 1;
-  const inradius = Math.min(scale, ...radii);
-  // Each standard generator is a face or its inverse. A distant inverse
-  // can lose digits on a many-handled surface. Use the closest paired face.
-  const generators = tcGens(base).map(({ name, what, M }, i) => {
-    const errors = faces.map(G => matDiff(G, M));
-    const wall = errors.indexOf(Math.min(...errors));
-    return { name: name || `g${i + 1}`, what, matrix: M, wall };
-  });
-  const cost = formatConwayCost(signature).text;
-  const features = featureFrames(model, base);
-  const namer = createGenNamer(model,base,center);
-  const area = kind==='H' ? areaOfState(model.st) : 0;
-  return { model, namer, area, sig: spec.sig, spec, cost, kind, center, scale, inradius, walls, vertices, generators, features, base };
+// The compiler owns the cut description. Each geometry returns outward
+// side pairings in world coordinates and a camera in the same frame.
+const constructors = { S: sphereSurface, E: wallpaperSurface, H: hyperbolic };
+export function surface(source) {
+  const input = typeof source === 'string' ? { sig: source } : source;
+  const signature = parseSignature(input?.sig),
+    { sig, kind, cost } = signature;
+  const result = constructors[kind](signature, { ...input, sig });
+  const { center, faces } = result;
+  const { vertices, walls } = cell(kind, center, faces);
+  const radii = walls.map((w) => w.distance);
+  const scale = radii.length ? radii.reduce((sum, r) => sum + r, 0) / radii.length : 1;
+  const places = placesOf(result, sig);
+  const labels = presentation({ kind, walls, center, features: result.features, sig, scale, places });
+  return {
+    ...result,
+    ...labels,
+    kind,
+    vertices,
+    walls,
+    sig,
+    cost: '$' + cost.toFixed(2),
+    scale,
+    inradius: Math.min(scale, ...radii),
+  };
 }

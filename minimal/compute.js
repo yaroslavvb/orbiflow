@@ -5,7 +5,7 @@ export function compute({ available = () => Infinity, alternatives = {} } = {}) 
     const choices = alternatives[stage];
     if (!choices?.length) return standard(input);
     const limit = available(stage, input);
-    const choice = choices.find(c => c.flops(input) <= limit);
+    const choice = choices.find((c) => c.flops(input) <= limit);
     return choice ? choice.run(input, standard) : standard(input);
   };
 }

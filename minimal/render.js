@@ -1,8 +1,8 @@
-import { gpu } from '../docs/orbiflow-minimal-slow/gpu.js';
+import { gpu } from './gpu.js';
 import { chartShader } from './charts.js';
 import { marks, markings } from './marks.js';
 import { maxSamples as samples } from './shutter.js';
-import { TC_PERIOD } from '../src/tc-store.js';
+import { TC_PERIOD } from './navigation/config.js';
 
 const period = TC_PERIOD.toFixed(1);
 
@@ -64,26 +64,36 @@ const exposure = `
 
 // A chart change replaces only the display shader. A different time
 // assignment changes the neighbours in the fluid atlas.
-export function renderer(canvas,run) {
-  let simulation, material, picture, draw, previous = {};
+export function renderer(canvas, run) {
+  let simulation,
+    material,
+    picture,
+    draw,
+    previous = {};
   function configure(state) {
     const { scene, field, print, chart, tc } = state;
-    const reset = previous.scene !== scene || previous.print !== print ||
-      (field.create && previous.shifts !== tc.shifts);
+    const reset =
+      previous.scene !== scene || previous.print !== print || (field.create && previous.shifts !== tc.shifts);
     if (!reset && previous.chart === chart && previous.shifts === tc.shifts) return;
     const next = gpu(canvas);
     const pool = reset ? gpu(canvas) : simulation;
     try {
-      const nextMaterial = reset ? field.create?.(pool,scene,run,tc) : material;
-      const code = [scene.glsl, chartShader(state.projection), sample, field.glsl, marks, exposure].join('\n');
-      const pass = next.pass(code, { ...scene.uniforms(tc), ...field.setup?.(scene,tc), ...markings(scene,next) });
+      const nextMaterial = reset ? field.create?.(pool, scene, run, tc) : material;
+      const code = [scene.glsl, chartShader(state.projection), sample, field.glsl, marks, exposure].join(
+        '\n',
+      );
+      const pass = next.pass(code, {
+        ...scene.uniforms(tc),
+        ...field.setup?.(scene, tc),
+        ...markings(scene, next),
+      });
       picture?.dispose();
       if (reset) simulation?.dispose();
       picture = next;
       simulation = pool;
       material = nextMaterial;
       draw = pass;
-      previous = { scene, print, chart, shifts:tc.shifts };
+      previous = { scene, print, chart, shifts: tc.shifts };
     } catch (error) {
       next.dispose();
       if (reset) pool.dispose();
@@ -92,16 +102,31 @@ export function renderer(canvas,run) {
   }
   function submit(frame) {
     const { views, size, exposure, time, layers } = frame;
-    const { show=0, highlight=-1 } = layers[1] ?? {};
+    const { show = 0, highlight = -1 } = layers[1] ?? {};
     const textures = material?.advance(frame);
-    const dpr = run('display',{ size, ratio:devicePixelRatio }, w=>Math.min(w.ratio,2.5));
+    const dpr = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
     draw(null, {
-      ...textures, ...frame.uniforms, size, count:exposure.samples, clockTime:time, dpr, showMarks:show, highlight,
-      camera: views.map(v=>v.matrix), lens:views.flatMap(v=>[...v.center,v.radius]),
-      copies: views.flatMap(v=>v.copy),
+      ...textures,
+      ...frame.uniforms,
+      size,
+      count: exposure.samples,
+      clockTime: time,
+      dpr,
+      showMarks: show,
+      highlight,
+      camera: views.map((v) => v.matrix),
+      lens: views.flatMap((v) => [...v.center, v.radius]),
+      copies: views.flatMap((v) => v.copy),
     });
-    const { drawingBufferWidth:renderW, drawingBufferHeight:renderH } = picture.gl;
+    const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = picture.gl;
     frame.gpu = { ...material?.grid, renderW, renderH };
   }
-  return { configure, draw:submit, dispose() { picture?.dispose(); simulation?.dispose(); } };
+  return {
+    configure,
+    draw: submit,
+    dispose() {
+      picture?.dispose();
+      simulation?.dispose();
+    },
+  };
 }

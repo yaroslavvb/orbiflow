@@ -11,11 +11,11 @@ export function markings({ G, center, walls, generators }, gpu) {
   ctx.textAlign = 'center';
   generators.forEach(({ name }, i) => ctx.fillText(name, i * 64 + 32, 44, 54));
   const labels = walls.flatMap(({ matrix, from, to }, i) => {
-    const index = generators.findIndex(g => g.wall === i || matDiff(g.matrix, matrix) < 1e-5);
-    const p = from && to ? G.mix(from, to, .5) : G.mix(center, apply(inv(matrix), center), .5);
+    const index = generators.findIndex((g) => g.wall === i || matDiff(g.matrix, matrix) < 1e-5);
+    const p = from && to ? G.mix(from, to, 0.5) : G.mix(center, apply(inv(matrix), center), 0.5);
     return [...p, index + 1];
   });
-  return { glyphs: gpu.texture(atlas), labels: labels.length ? labels : [0,0,0,0] };
+  return { glyphs: gpu.texture(atlas), labels: labels.length ? labels : [0, 0, 0, 0] };
 }
 
 export const marks = `

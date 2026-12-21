@@ -1,3 +1,10 @@
+import {decode} from '../src/model.js';
+import {scrollLayoutDomain} from '../src/fluid-domain.js';
+
+// Reference answers in the integration suite only. No shared scene object.
+function reference({spec:{sig,...params}}){
+  return decode(new URLSearchParams({k:sig,...params}));
+}
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COLORS } from '../src/signature.js';
@@ -97,7 +104,7 @@ test('A Quotient sector can cross an original cut in any flat decomposition', ()
     assert.ok(h>0,sig);
     for (const k of [-3.5,-2.7,-1.1,-.8,.15,.99,1.01,2.7,3.3]) {
       const piece = Math.floor((k+1)/2) & 1;
-      assert.equal(flatPantsAt(scene.model,[0,k*h]).piece,piece,sig);
+      assert.equal(flatPantsAt(reference(scene),[0,k*h]).piece,piece,sig);
     }
   }
 });
@@ -118,7 +125,8 @@ test('The full catalog fits the Quotient cut shader without truncation', () => {
 
 test('Hyperbolic Quotient hues follow the original cuts inside a fan sector', () => {
   for (const sig of ['3333','oo']) {
-    const scene = kernel(surface(sig)), { base, model:{ st,geo } } = scene;
+    const scene = kernel(surface(sig)), model = reference(scene);
+    const { st,geo } = model, base = scrollLayoutDomain(model);
     const { cutCount, cutPlanes, homeHue } = quotient.setup(scene);
     const hues = pantsColouring(st,geo.sides,QUOTIENT_PALETTE.length);
     const origin = { y:base.domPants,par:0,M:base.C0 };

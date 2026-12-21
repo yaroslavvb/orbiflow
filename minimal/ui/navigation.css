@@ -1,0 +1,272 @@
+/* Cards share the toolbar's spacing and colors. Limit the card, rather
+   than a list within it, so a single swipe reaches every choice. */
+.nav-pop {
+  --gutter: max(8px, env(safe-area-inset-right));
+  --target: 34px;
+  position: fixed;
+  z-index: 3;
+  right: var(--gutter);
+  top: var(--nav-top);
+  width: min(354px, calc(100vw - var(--gutter) - max(8px, env(safe-area-inset-left))));
+  max-height: calc(100dvh - var(--nav-top) - max(12px, env(safe-area-inset-bottom)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  background: var(--ground);
+  color: var(--ink);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 32px #0005;
+  padding: 0 12px 12px;
+  user-select: none;
+  font:
+    14px/1.35 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.nav-pop * {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-pop h2,
+.nav-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 15px;
+  font-weight: 620;
+  gap: 8px;
+}
+.nav-pop h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+  touch-action: pan-y;
+}
+.nav-pop button {
+  display: inline-grid;
+  place-items: center;
+  padding: 3px 7px;
+  min-width: 0;
+  min-height: var(--target);
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  font: inherit;
+}
+.nav-pop h2 button {
+  background: transparent;
+  width: var(--target);
+  padding: 0;
+}
+.nav-pop button:is([aria-pressed='true'], [aria-checked='true']) {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--wash);
+}
+.nav-pop :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .nav-pop button:hover {
+    color: var(--ink);
+    border-color: var(--accent);
+  }
+}
+.nav-pop .path-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--target);
+  padding: 2px 0;
+}
+.nav-pop .path-lab,
+.nav-heading {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 520;
+}
+.nav-pop .path-out {
+  text-align: right;
+  font-size: 13px;
+}
+.nav-pop input[type='range'] {
+  margin: 0;
+  height: var(--target);
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+  touch-action: pan-y;
+}
+.nav-pop .has-detent input {
+  background: linear-gradient(var(--muted), var(--muted)) var(--detent) 87% / 1px 5px no-repeat;
+}
+.nav-pop .nav-notches,
+.nav-pop .nav-options {
+  display: flex;
+  gap: 4px;
+}
+.nav-pop .nav-notches button {
+  flex: 1;
+  font-size: 13px;
+  padding-inline: 1px;
+}
+.nav-pop .nav-options {
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+.nav-pop .nav-options button {
+  font-weight: 600;
+}
+.nav-pop .nav-chip {
+  max-width: 100%;
+}
+.nav-pop .gen-chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.nav-pop .nav-lower {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.nav-pop .nav-center {
+  flex: 1;
+  min-width: 0;
+}
+.nav-pop .nav-lower .path-lab {
+  display: block;
+  margin-bottom: 7px;
+}
+.nav-pop .nav-turn {
+  flex-shrink: 0;
+}
+.nav-pop .nav-heading {
+  padding: 10px 0;
+}
+.nav-pop #path-ways {
+  flex: 1;
+  min-width: 0;
+}
+.nav-pop #path-reverse {
+  padding-inline: 12px;
+}
+.nav-pop #view-views button {
+  flex: 1;
+  padding-inline: 1px;
+  min-width: 28px;
+}
+.nav-pop .view-settings {
+  display: grid;
+  gap: 4px;
+}
+.nav-pop .view-settings .nav-lower {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.nav-pop .dial-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  flex: none;
+}
+.nav-pop .dial-output {
+  color: var(--muted);
+  font-size: 12px;
+}
+.nav-pop .nav-dial {
+  width: clamp(78px, 24vw, 96px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  cursor: crosshair;
+  touch-action: none;
+}
+.nav-dial .dial-hand,
+.nav-dial .dial-tick {
+  position: absolute;
+  width: 50%;
+  height: 2px;
+  left: 50%;
+  top: calc(50% - 1px);
+  transform-origin: left center;
+  pointer-events: none;
+}
+.nav-dial .dial-tick::after {
+  content: '';
+  display: block;
+  height: 2px;
+  width: 12%;
+  margin-left: 85%;
+  background: var(--faint);
+  border-radius: 2px;
+}
+.nav-dial .dial-hand {
+  color: var(--accent);
+  background: currentColor;
+  width: 37%;
+  transform: rotate(var(--angle));
+  border-radius: 2px;
+}
+.nav-dial.inherited .dial-hand {
+  color: var(--muted);
+}
+.nav-dial .dial-hand::before,
+.nav-dial .dial-hand::after {
+  position: absolute;
+  content: '';
+  top: -3px;
+}
+.nav-dial .dial-hand::before {
+  left: -4px;
+  height: 8px;
+  width: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.nav-dial .dial-hand::after {
+  right: 0;
+  height: 6px;
+  width: 6px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+@media (pointer: coarse) {
+  .nav-pop {
+    --target: 44px;
+  }
+  .nav-pop #view-views button {
+    min-width: 22%;
+  }
+  .nav-pop #path-stops {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 350px) {
+  .nav-pop {
+    padding-inline: 8px;
+  }
+  .nav-pop .nav-lower {
+    gap: 8px;
+  }
+  .nav-pop .nav-options button {
+    padding-inline: 4px;
+  }
+}

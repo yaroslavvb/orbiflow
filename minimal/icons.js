@@ -1,5 +1,5 @@
-// The pattern toolbar symbols from src/page.template.html, on the same 20-unit grid.
-const rings = (...radii) => [7.6, ...radii].map(r => `<circle cx="10" cy="10" r="${r}"/>`).join('');
+// The pattern toolbar symbols on the same 20-unit grid.
+const rings = (...radii) => [7.6, ...radii].map((r) => `<circle cx="10" cy="10" r="${r}"/>`).join('');
 const ring = rings();
 const point = (y) => `<circle cx="10" cy="${y}" r="1" fill="currentColor" stroke="none"/>`;
 const paths = {
@@ -27,9 +27,15 @@ const paths = {
   globe: 'M2.4 10h15.2',
 };
 const detail = {
-  info: ring + point(6.4), center: '<circle cx="10" cy="10" r="5.2"/>' + point(10),
-  disc: ring, klein: ring, stereo: '<circle cx="10" cy="9.8" r="5.6"/>',
-  area: rings(4.4, 1.9), equi: rings(5.07, 2.53), log: rings(6.3, 4.3), soft: ring,
+  info: ring + point(6.4),
+  center: '<circle cx="10" cy="10" r="5.2"/>' + point(10),
+  disc: ring,
+  klein: ring,
+  stereo: '<circle cx="10" cy="9.8" r="5.6"/>',
+  area: rings(4.4, 1.9),
+  equi: rings(5.07, 2.53),
+  log: rings(6.3, 4.3),
+  soft: ring,
   peirce: '<rect x="2.8" y="2.8" width="14.4" height="14.4"/>',
   globe: ring + '<ellipse cx="10" cy="10" rx="3.3" ry="7.6"/>',
   time: '<g stroke-width="2.2"><path stroke="#26abfb" d="M12.07 2.79A7.5 7.5 0 0 1 17.28 11.81"/><path stroke="#fd8223" d="M15.21 15.40A7.5 7.5 0 0 1 4.79 15.40"/><path stroke="#46cd7c" d="M2.72 11.81A7.5 7.5 0 0 1 7.93 2.79"/></g>',

@@ -1,93 +1,127 @@
-// The full app owns contact history, two-finger handoffs, wheel routing,
-// release and deceleration. Only the camera receiving those motions differs.
-import { attachPatternGestures } from '../src/pattern-gestures.js';
-import { bandMotion, uhpBorelMotion } from '../src/chart.js';
-import { fromDisc, toDisc, straightStep, partStep, ORIGIN } from '../src/hyp.js';
-import { radialDr, radialIndex } from '../src/radial-chart.js';
-import { liftToS2 } from '../src/sphere.js';
-import { PEIRCE_K } from '../src/sphere-chart.js';
-import { inv } from './geometry.js';
+// The hand reports one similarity per frame in CSS pixels. Each projection
+// decides how a slide moves its model, leaving all camera edits on the same
+// shutter timeline. Optical zoom never alters the surface or its symmetries.
+import { contacts } from './navigation/contacts.js';
+import { wheel } from './navigation/wheel.js';
+import { clamp } from './navigation/config.js';
+import { compose, invIso, mul } from './math.js';
+
+const mix = (a, b, t) => a + (b - a) * t;
+const local = ([x, y], { center, radius }) => [(x - center[0]) / radius, (center[1] - y) / radius];
+
+// Upper half-plane slides are affine maps of its complex coordinate.
+// Translation along the real axis and dilation preserve the point at
+// infinity. Build the inverse so the camera follows the finger.
+function halfPlane([x, y], [u, v]) {
+  return (t) => {
+    const scale = (1 + y) / (1 + mix(y, v, t));
+    const d = x - scale * mix(x, u, t),
+      h = (d * d) / 2;
+    const c = (scale + 1 / scale) / 2,
+      s = (scale - 1 / scale) / 2;
+    return mul([1, -d, d, d, 1 - h, h, d, -h, 1 + h], [1, 0, 0, 0, c, s, 0, s, c]);
+  };
+}
+
+// Horizontal position is distance along the central geodesic. Move to
+// the matching foot, change height there, then move back along the band.
+function band([x, y], [u, v]) {
+  const a = Math.PI / 2;
+  const height = (q) => Math.asinh(Math.tan(q * a));
+  const along = (d) => {
+    const c = Math.cosh(d),
+      s = Math.sinh(d);
+    return [c, 0, s, 0, 1, 0, s, 0, c];
+  };
+  // A coast can carry its pivot far past the screen. At either end of
+  // the band a tiny vertical displacement then requires exponentially
+  // large, cancelling boosts. Move the pivot inwards, keeping the slide
+  // length, and limit a single frame to six hyperbolic units.
+  const run = clamp((x - u) * a, -6, 6);
+  if (y === v) return (t) => along(t * run);
+  return (t) => {
+    const mid = clamp(mix(x, u, t / 2) * a, -3, 3);
+    const d = clamp(height(y) - height(mix(y, v, t)), -6, 6);
+    const c = Math.cosh(d),
+      s = Math.sinh(d);
+    return compose(along(mid + (t * run) / 2), [1, 0, 0, 0, c, s, 0, s, c], along((t * run) / 2 - mid));
+  };
+}
 
 export function input(canvas, state, eye, reset) {
-  // All the distances here are CSS pixels, including at high display density.
-  const rect = () => canvas.getBoundingClientRect();
-  function geom() {
-    const { chart, chartParameter } = state;
-    const { center:[cx,cy], radius:Rpx } = eye.view();
-    const S = chart==='band' ? Rpx*2/Math.PI : chart==='peirce' ? Rpx/PEIRCE_K : Rpx;
-    const originScale = chartParameter ? Rpx*radialDr(radialIndex(chart),chartParameter.value,0)
-      : chart==='disc' || chart==='stereo' ? Rpx/2 : chart==='peirce' ? S/Math.SQRT2 : S;
-    return { chart, cx, cy, Rpx, S, originScale, y0:cy+Rpx,
-      chartId:chart==='peirce' ? 2 : chart==='stereo' ? 1 : 0 };
-  }
-  const disc = {
-    get kind() { return state.scene.kind; },
-    get chart() { return state.chart; },
-    get sphereChart() { return state.chart; },
-    get euclidChart() { return state.chart; },
-    get scaleE() { return eye.view().radius; },
-    toPoint(x,y) {
-      const { center, radius } = eye.view();
-      const z = [(x-center[0])/radius,(center[1]-y)/radius];
-      if (state.projection.edge(z) <= 0) return null;
-      const p = state.projection.toModel(z,state.chartParameter?.value);
-      if (!p.every(Number.isFinite)) return null;
-      if (state.chart==='peirce') return { p, z, pq:z.map(v=>v*PEIRCE_K) };
-      return { p, z:disc.kind==='H' ? toDisc(p) : z };
-    },
-  };
+  const midpoint = () => eye.view().center;
 
-  let home = ORIGIN, depth = 0;
-  // A slide carries the picture forwards. The camera looks back through
-  // its inverse. Preserve the whole path for the motion-blur samples.
-  function pan(from,to,batch,anew,source='drag') {
-    const { chart, scene:{ G,kind } } = state;
-    const { Rpx, originScale, S } = geom();
-    const dx = to[0]-from[0], dy = to[1]-from[1];
-    if (anew) home = ORIGIN;
-    if (!dx && !dy && from[2]===to[2]) return;
-    if (chart==='peirce') return eye.shift(dx*S,-dy*S,source);
-    if (kind!=='H') {
-      const point = kind==='E' ? z=>[z[0],z[1],1] : liftToS2;
-      const a = point(from), b = point(to);
-      const distance = G.dist(a,b);
-      if (distance>1e-12) eye.transform(t=>G.translate(G.mix(a,b,t),a),distance*originScale,source);
-      return;
+  function gesture({ from, to, scale, angle }, source = 'drag') {
+    const { chart, projection, chartParameter, scene } = state;
+    const { G } = scene;
+    const view = eye.view();
+    const point = (p) => projection.toModel(p, chartParameter?.value);
+    const allowed = (z) => projection.edge(z) > (chartParameter?.inset ?? 0.002);
+    const dx = to[0] - from[0],
+      dy = to[1] - from[1];
+    const pixels = Math.hypot(dx, dy);
+    let a = local(from, view),
+      b = local(to, view);
+    // A coast should not get stranded outside the chart. Preserve its
+    // screen displacement, using a safe anchor when the old one leaves.
+    if (!allowed(a) || !allowed(b)) {
+      a = [0, 0];
+      b = [dx / view.radius, -dy / view.radius];
     }
-    if (chart==='uhp' || chart==='band') {
-      const step = chart==='uhp' ? uhpBorelMotion(0,from,to) : bandMotion(depth,from,to);
-      if (!step) return false;
-      depth = step.depth ?? 0;
-      eye.transform(t=>inv(step.part(t)),Math.hypot(dx,dy)*S,source);
-      return;
+    if (pixels > 1e-7) {
+      if (chart === 'peirce') eye.shift(dx, dy, source);
+      else {
+        // Compress unusually large deltas without crossing a finite rim.
+        for (let i = 0; i < 16 && !allowed(b); i++) b = b.map((x) => x / 2);
+        let slide;
+        if (chart === 'uhp') slide = halfPlane(a, b);
+        else if (chart === 'band') slide = band(a, b);
+        else {
+          // Assign a fixed orientation to every address. Consecutive
+          // transforms then cancel at a shared endpoint, so a closed
+          // drag in a disc returns exactly to its initial heading.
+          const start = point(a),
+            end = point(b);
+          if (scene.kind === 'H') {
+            const base = G.lift(start);
+            slide = (t) => mul(base, invIso('H', G.lift(G.mix(start, end, t))));
+          } else slide = (t) => G.translate(G.mix(start, end, t), start);
+        }
+        eye.transform(slide, pixels, source);
+      }
     }
-    const a = fromDisc(...from), b = fromDisc(...to);
-    const step = straightStep(anew ? a : home,a,b);
-    if (!step.F) return false;
-    home = anew ? ORIGIN : step.mid;
-    eye.transform(t=>inv(partStep(step,t*step.d).S),Math.hypot(dx,dy)*Rpx,source);
+    if (angle && chart !== 'band') {
+      // Positive screen angle is clockwise. A model's y axis points up.
+      const pivot = chartParameter || !allowed(b) ? G.origin : point(chart === 'peirce' ? a : b);
+      eye.turn(pivot, -angle);
+    }
+    if (scale !== 1 && Number.isFinite(scale)) {
+      eye.zoom(scale, chartParameter ? midpoint() : to);
+    }
   }
 
-  attachPatternGestures(canvas,disc,{
-    getRect:rect, getWheelRect:rect, invalidateRect() {},
-    getRpx:()=>geom().Rpx, getCx:()=>geom().cx, getCy:()=>geom().cy,
-    geom, sphereGeom:geom, scaleAt:()=>geom().originScale,
-  },{
-    onPan:pan, onReset:reset,
-    onZoom:(scale,x,y)=>eye.zoom(scale,state.chartParameter ? eye.view().center : [x,y]),
-    onTurn(p,angle) {
-      if (state.chart==='band') return;
-      home = ORIGIN;
-      eye.turn(p,angle);
-    },
+  const touch = contacts(canvas, gesture);
+  const scroll = wheel(canvas, gesture, { busy: touch.held, catchMotion: touch.stop, midpoint });
+  canvas.addEventListener('pointerdown', scroll.stop);
+  canvas.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    reset?.();
   });
+  for (const type of ['contextmenu', 'selectstart']) canvas.addEventListener(type, (e) => e.preventDefault());
 
-  // Lost capture may be the only notification of an interrupted stroke.
-  // A normal up has already removed that pointer from the controller.
-  canvas.addEventListener('lostpointercapture',e=>disc.pointer(e));
+  function stop() {
+    touch.stop();
+    scroll.stop();
+    eye.cancel();
+  }
   return {
-    step(now,dt) { disc.step(now,dt*1000); return disc.hasHand() || disc.moving(); },
-    stop() { disc.stop(); home = ORIGIN; depth = 0; },
-    zoomBy:disc.zoomBy, turnBy:disc.turnBy,
+    step(now, dt = 1 / 60) {
+      const active = touch.step(now);
+      return scroll.step(dt) || active;
+    },
+    stop,
+    zoomBy: scroll.zoomBy,
+    turnBy: scroll.turnBy,
+    zoomTo: (z) => scroll.targetZoom(Math.log(z / eye.view().zoom)),
   };
 }

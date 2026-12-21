@@ -1,4 +1,24 @@
-# Where Minimal Slow's 44,552 lines come from
+# Minimal Slow source size
+
+The standalone viewer has **8,141 lines in 58 files**, down from 44,552 lines in the earlier build. That removes 36,411 lines from the dependency graph, about 82%. Every runtime input is under this directory. The browser loads one HTML file.
+
+| Responsibility | Files | Lines |
+| --- | ---: | ---: |
+| Signature, catalog, cells, surface constructors and geometry | 14 | 2,011 |
+| Controls, styles, page, application state and startup | 10 | 1,869 |
+| Generators, group relations, Time + Color and its controls | 10 | 1,692 |
+| Four patterns, GPU passes, inks, marks and renderer | 10 | 1,118 |
+| Camera, shutter, input, navigation and charts | 9 | 1,062 |
+| Frame record, timing, compute selection and telemetry | 5 | 389 |
+| **Viewer** | **58** | **8,141** |
+
+The build script adds 63 lines and the two standalone test files add 213. The 8,417 total includes the source for building and testing. Package metadata, dependency lock, documentation and generated output are excluded. esbuild is a development tool. No third-party code ships in the page.
+
+Run `npm run build` for the current count. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, whitespace, GLSL, CSS and the local SVG definitions. The title rounds the combined number once.
+
+## Earlier audit and design budget
+
+The rest of this note records the starting point and intended design before the rewrite.
 
 [Reference build beb434a](https://github.com/yaroslavvb/orbiflow/commit/beb434a19568274de292625e9128435e864bff58) · 20 Dec 2026
 

@@ -24916,3 +24916,30 @@ The 116 source files include whole imports with unused exports. Counted the temp
 **Built and measured.** [The size audit](minimal/SIZE.md) breaks down all 44,552 lines and proposes a 15,000-line design budget. Measured three releases. Verified two generated assets, 138 files plus the borrowed sections and 32 zero-output inputs. A temporary pruning trial changed the output. It is unsuitable as a rewrite. No production code changed.
 
 **Scope of the experiments.** Three independent prototypes totaled 204 lines. Checked 22 mirror triangles, 10,406 color and time words, and pen and finger navigation on all 12 charts in a temporary Chromium harness. Reviewed the local audit at phone and laptop widths. A complete independent viewer, wheel and native gesture parity, general surface construction, constraint solving, native Safari, physical devices and full gate remain unverified.
+
+## Sun 20 Dec 2026 · typed · Standalone Orbiflow Minimal Slow · Hub #461
+
+> Go ahead and implement the rewrite from scratch. Aim for 15k lines, keep all the current functionality of Orbiflow Minimal Slow, and make sure there's no dependency on the original Orbiflow.
+
+**Class.** A portable 2D viewer with its own surface construction, navigation, constraints, drawing, controls and measurement.
+
+**Built.** Replaced the inherited subsystems with independent implementations and integrated them into the existing Minimal-specific viewer. All 58 production inputs live under [minimal/](minimal/README.md). The local build rejects outside imports. A fresh directory containing just this package installed esbuild, passed ten standalone tests and produced a byte-identical page. [The size breakdown](minimal/SIZE.md) counts 8,141 viewer lines, down from 44,552. The build and its independent tests add 276. The external integration suite alone uses the other viewer as a comparison.
+
+**Compatibility.** The same 126 catalog entries, custom signatures, marked cuts, four patterns, twelve projections, camera controls, generator paths, ink permutations, signed clocks, shutter and frame accounting remain. The GPU uses a new fluid projection and a swept ribbon, so trajectories of individual dye plumes can differ. On 124 entries the standard generator matrices and order agree with the previous viewer. The former four- and seven-handle lists labeled some walls twice. The seven-handle cell now has all 78 sides. A mismatched assignment shows a warning and leaves the input URL intact until the user selects new settings. No ambiguous assignment was guessed. Reversing a source clock does not undo fluid dissipation.
+
+**Checks on the mini.** 10 standalone and 157 focused integration tests. The browser checks used Chromium at configured sizes. Automated telemetry was intercepted.
+
+- 0. Drew every catalog surface with every print, 504 combinations with no WebGL error.
+- 1. Checked the four layers, catalog, solver, navigation and projection cards at nine sizes and the four prints in both themes.
+- 2. Exercised pen, finger, two-contact zoom and turn, catch and handoff across all twelve charts.
+- 3. Checked one exposure record for marks and pattern, plus the shutter sample allowance and paused motion.
+- 4. Compared all 44 flat and spherical openings and selected hyperbolic cameras. Rechecked fast Band motion.
+- 5. Reopened all 126 default specifications and a changed length and twist. Checked accepted time and ink assignments across a basis change.
+- 6. Checked cancellation, invalid constraints, invalid notation and an incompatible link with a recoverable address.
+- 7. Kept the ink palette, existing controls and clock semantics. A paused pattern still permits camera motion.
+- 8. Built one offline page. Compute choices remain local to each stage. No speed claim or full performance run.
+- 9. Inspected the desktop and phone compositions and the rounded 8k title. The extension guide includes diagrams and examples.
+- 10. Verified one skip account at 60 and 120 Hz and local delivery into the collector decoder. The timing is a browser estimate. The ∗642 seam check passed on 400 pixel pairs.
+- 11. Kept the regressions in the package and integration suite. Native Safari, physical iPads, Pencil, Pixels, the laptop display and the full gate were not tried.
+
+**Waiting for his look** · [Minimal Slow on GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [Minimal Slow on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow)

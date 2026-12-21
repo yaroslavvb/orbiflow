@@ -1,19 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply3, gapOf, invIso } from '../src/tc-group.js';
-import { tcGroup } from '../src/tc-kernel.js';
 import { apply, det, dot, horo, I3, kernel, matDiff, mul, rebase } from '../minimal/geometry.js';
+import { scrollLayoutDomain } from '../src/fluid-domain.js';
+import { decode } from '../src/model.js';
+import { tcGens, tcGroup } from '../src/tc-kernel.js';
+import { catalog } from '../minimal/catalog.js';
 import { surface } from '../minimal/surface.js';
 import { solve } from '../minimal/symmetry.js';
 
 const close = (a,b) => Math.abs(a-b) < 1e-8*(1+Math.abs(b));
 const same = (a,b) => a.every((v,i) => close(v,b[i]));
 
+test('saved assignments keep the same ordered generators wherever the old list was unambiguous', () => {
+  for (const sig of catalog) {
+    const scene = surface(sig);
+    const {sig:k,...params} = scene.spec;
+    const domain = scrollLayoutDomain(decode(new URLSearchParams({k,...params})));
+    const previous = tcGens(domain);
+    if (sig==='oooo' || sig==='ooooooo') {
+      const {faces} = tcGroup(domain);
+      const oldWalls = previous.map(({M})=>{
+        const distances = faces.map(f=>matDiff(M,f));
+        return distances.indexOf(Math.min(...distances));
+      });
+      assert.ok(new Set(oldWalls).size<previous.length,sig);
+      assert.equal(scene.walls.length,12*sig.length-6,sig);
+      const token = 'c2.'+previous.map((_,i)=>i===1?1:0).join('.');
+      assert.throws(()=>solve(scene,token),/generator list/);
+      continue;
+    }
+    assert.equal(scene.generators.length,previous.length,sig);
+    for (const [i,g] of scene.generators.entries()) {
+      assert.ok(matDiff(g.matrix,previous[i].M)<1e-5,sig+' '+g.name);
+    }
+  }
+});
+
 test('walls agree with the original group metric, including cut and cusp domains', () => {
   for (const spec of ['*532','*642','*iii','oo',{sig:'o',e:'1.7_0.18'},
     {sig:'3333',p:'02a.a13',c:'2.8_0.1_0'}]) {
     const scene = kernel(surface(spec)), { kind, center, G } = scene;
-    const { faces } = tcGroup(scene.base);
+    const { faces } = scene;
     for (const [i,M] of faces.entries()) {
       const { matrix, normal, distance } = scene.walls[i];
       const other = apply3(M,center);
