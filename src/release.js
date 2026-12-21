@@ -284,15 +284,20 @@ export function twinWindow(tr, { now, lockY = false }) {
   const parted = Math.abs(end.d - first.d) / 2, arc = (Math.abs(da) * (end.d + first.d)) / 4;
   return { first, end, dt, sx, sy, slid: Math.hypot(sx, sy), da, parted, arc };
 }
+/** The same, where the pair stood apart and did more than slide (the way of a turn or of a zoom); null where it did not. */
+export function twinRound(tr, opts) {
+  const wv = twinWindow(tr, opts);
+  if (!wv || !(wv.end.d > TWIN_SPREAD && wv.first.d > TWIN_SPREAD)) return null;
+  return wv.slid > TWIN_SLIDES * Math.max(wv.arc, wv.parted) ? null : wv;
+}
 
 /**
  * Two-finger touch spin (CW+ rad/ms) and zoom (log-scale/ms) release velocities for 3D views (Surface `gl3.js`),
  * matching Pattern's `twinSpin`/`twinZoom` thresholds, `TWIN_MIX`, `TWIN_SLIDES`, and velocity caps (n-1214-091547).
  */
 export function twinReleaseVelocities(tr, { now, allowSpin = true, allowZoom = true }) {
-  const wv = twinWindow(tr, { now });
-  if (!wv || !(wv.end.d > TWIN_SPREAD && wv.first.d > TWIN_SPREAD)) return null;
-  if (wv.slid > TWIN_SLIDES * Math.max(wv.arc, wv.parted)) return null;
+  const wv = twinRound(tr, { now });
+  if (!wv) return null;
   const far = Math.max(wv.end.d / 2, 1);
   let w = 0, z = 0;
   if (allowSpin && wv.arc >= TWIN_MIX * wv.parted) {
