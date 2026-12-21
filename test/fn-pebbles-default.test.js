@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright, resolveChromeBin } from '../tools/lib/playwright.mjs';
 import { contextOf, pick } from '../tools/lib/devices.mjs';
+import { createPageState } from '../src/page-state.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE_JS = path.join(REPO, 'src', 'page.js');
@@ -20,9 +21,9 @@ test('src/page.js keeps HOME_PRINT as jets, sets FN_PRINT to pebbles, and keeps 
   const src = fs.readFileSync(PAGE_JS, 'utf8');
   assert.match(src, /const HOME_PRINT = 'jets';/);
   assert.match(src, /const FN_PRINT = 'pebbles';/);
-  assert.match(src, /let printExplicit = false;/);
+  assert.equal(createPageState().choice.printExplicit, false);
   assert.match(src, /const canUseFnPrint = \(model\) =>/);
-  // State-move table forbids new module `let` bindings inside factory bags.
+  // (each part has it with the page's state)
   for (const m of src.matchAll(/\bcreate\w+\(\{[\s\S]{0,1200}?\}\)/g)) {
     assert.ok(!/\bprintExplicit\b/.test(m[0]), 'printExplicit must not be passed inside a factory bag');
   }

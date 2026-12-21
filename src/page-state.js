@@ -13,11 +13,22 @@ export function createPageState() {
       m: null,                              // the surface (model.js); its `kind` is H, E, S, or B for a bad orbifold
       feats: [],                            // its features, in the order of their colours (model.js, featuresOf)
       featAt: new Map(),                    // the same, by their keys
-      chartKind: undefined,                 // the hyperbolic chart (chart.js); the flat and the round ones are page.js's own
+      geoStale: false,                      // a slider moved while the pattern was not shown: its geometry is made again when next asked for
+      // The view of each kind of surface is kept while another kind is up. page.js, activeChart: which of them is on.
+      chartKind: undefined,                 // the hyperbolic chart (chart.js)
+      sphereChart: undefined,               // the round one (sphere-chart.js)
+      wallpaperChart: undefined,            // the flat ones (euclid-chart.js)
+      friezeChart: undefined,
+      rosetteChart: undefined,
       uhpAngle: 0,                          // which way the half-plane has its point at infinity
       zoomAxis: null,                       // the line that a zoom from a catalog's place keeps to in the half-plane (uhp-axis.js)
       riemannView: undefined,               // how the Riemann sphere of a flat pattern is turned (euclid-chart.js)
+      riemannSubtype: 'wallpaper',          // the kind of flat pattern it was last set up for
       patZoom: 1,                           // the pattern's magnification
+      patLogZoom: 0,                        // its logarithm, which goes on where the number itself is held back (hyp-deep-zoom.js)
+      bandDepth: 0,                         // on the band (page.js, THE BAND): how far its line lies under the middle
+      bandLost: false,                      // that has to be looked up again
+      bandIs: undefined,                    // which line of the surface it is; undefined until a slider asks
       home: [0, 0, 1],                      // the point that a hand's slide is kept straight about (hyp.js, straightStep)
       gone: [1, 0, 0, 0, 1, 0, 0, 0, 1],    // the picture's whole motion since it last stood at home
       trip: 0,                              // how far it has gone since, in all
@@ -30,7 +41,9 @@ export function createPageState() {
       sel: [],                              // the ends chosen with the scissors, two at most
       pv: null,                             // the cut that would part those two, shown before it is made
       active: null,                         // the cut whose card is pointed at
+      card: null,                           // the catalog's card that the surface was opened from
       printWant: undefined,                 // the print he asked for, kept while a surface has to show another
+      printExplicit: false,                 // the print that is up was his own choice, and nothing but he changes it
       marksHis: null,                       // the marks as he set them, on or off; null while the print decides
       openCut: null,                        // the cut whose card is open, where the cards are tabs
       // The place Reload goes to, by its id among the surface's named places (null: none, and Reload goes to Play's
@@ -51,6 +64,7 @@ export function createPageState() {
       slideRestTimer: 0,                    // the timer that brings it to rest
       probe: null,                          // what was in sight before it moved, to tell whether any of that moved: { id, before }
       probedSlideId: null,                  // the cut this was asked of, once a slide
+      farCut: null,                         // the cut that moved with nothing of it in sight: the key that shows it is lit
       goCaught: false,                      // this press stopped Play, so its tap starts nothing
       twisting: null,                       // the cut whose twist is under the hand
       twistOff: 0,                          // the timer that lets go of it
@@ -83,6 +97,8 @@ export function createPageState() {
     /** How the page is laid out, and its address. */
     layout: Object.seal({
       mainTab: 'pattern',                   // the picture in front, where one is: 'pattern' or 'surface'
+      tabForBad: false,                     // the page itself brought the Surface up, for a bad orbifold, and takes it down after
+      cardTabs: false,                      // the cuts' cards are tabs, one of them open
       decomposing: undefined,               // the scissors are on
       toy: false,                           // the page is laid out on one screen (toy.js)
       toyAsked: false,                      // and he asked for that; else a phone does it while the scissors are on

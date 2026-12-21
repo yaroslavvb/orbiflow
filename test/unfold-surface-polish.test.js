@@ -16,12 +16,12 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quotient without mutating printWant or blocking explicit switches', () => {
   const src = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
   assert.match(src, /const SURFACE_PRINT = 'quotient';/);
-  assert.match(src, /const targetTab = look \? look\.tab : \(tabForBad && page\.view\.m\.kind !== 'B' \? 'pattern' : page\.layout\.mainTab\);/);
-  assert.match(src, /else if \(targetTab === 'surface' && printedShape\(page\.view\.m\) && !print\.unpainted && !noPrintOn\(page\.view\.m, SURFACE_PRINT\)\) \{\s*\/\/[^\n]*\s*printExplicit = false;\s*print\.kind = SURFACE_PRINT;\s*\}/);
-  assert.match(src, /if \(printedShape\(page\.view\.m\) && surfaceViews\.now\(\) === printedShape\(page\.view\.m\) && !print\.unpainted && !printExplicit && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
-  assert.match(src, /if \(allowDefault && available && !print\.unpainted && !printExplicit && !page\.layout\.decomposing && printedShape\(page\.view\.m\) && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
+  assert.match(src, /const targetTab = look \? look\.tab : \(page\.layout\.tabForBad && page\.view\.m\.kind !== 'B' \? 'pattern' : page\.layout\.mainTab\);/);
+  assert.match(src, /else if \(targetTab === 'surface' && printedShape\(page\.view\.m\) && !print\.unpainted && !noPrintOn\(page\.view\.m, SURFACE_PRINT\)\) \{\s*\/\/[^\n]*\s*page\.choice\.printExplicit = false;\s*print\.kind = SURFACE_PRINT;\s*\}/);
+  assert.match(src, /if \(printedShape\(page\.view\.m\) && surfaceViews\.now\(\) === printedShape\(page\.view\.m\) && !print\.unpainted && !page\.choice\.printExplicit && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
+  assert.match(src, /if \(allowDefault && available && !print\.unpainted && !page\.choice\.printExplicit && !page\.layout\.decomposing && printedShape\(page\.view\.m\) && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
   const setPrintBlock = src.slice(src.indexOf('function setPrint('), src.indexOf('function setPrint(') + 700);
-  const explicitIdx = setPrintBlock.indexOf('if (explicit) printExplicit = true;');
+  const explicitIdx = setPrintBlock.indexOf('if (explicit) page.choice.printExplicit = true;');
   const syncIdx = setPrintBlock.indexOf('if (print.torusMode) syncTorus(true);');
   assert.ok(explicitIdx > 0 && syncIdx > explicitIdx, 'setPrint sets printExplicit before syncTorus(true)');
 });

@@ -155,12 +155,11 @@ function setTheme(want) {
 const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let fluid = null;
-let geoStale = false;
 let sub3Html = null, statusHtml = null, statusTone = '', statusAuto = '', cutBtnFlash = false;
 
 function ensureGeoFresh() {
-  if (!geoStale) return;
-  geoStale = false;
+  if (!page.view.geoStale) return;
+  page.view.geoStale = false;
   if (page.view.m && page.view.m.kind === 'H') {
     const oldPicToDom = fluid ? fluid.captureOldPicToDom() : null;
     refresh(page.view.m);
@@ -176,7 +175,6 @@ function ensureLayoutFresh() {
 }
 
 const sub3El = $('sub3'), statusEl = $('status'), cutBtnEl = $('cut'), cutBtn2El = $('cut2');
-let slid = null;
 // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one
 // frame is which copy of a later one, whatever tile the picture has been stood on in between. `serial` counts the
 // times the picture was stood anew, with no motion to say where it went.)
@@ -186,7 +184,6 @@ let playRide = null;
 const PAT_ZOOM_MIN = 0.35, PAT_ZOOM_MAX = 8.0, PAT_ZOOM_MAX_H = Infinity;
 const patZoomMax = (kind = (page.view.m ? page.view.m.kind : 'H')) => (kind === 'H' ? Math.min(PAT_ZOOM_MAX_H, chartZoomMax(page.view.chartKind)) : (kind === 'E' && typeof activeEuclidChart === 'function' && activeEuclidChart() === 'ring' ? 3.2 : PAT_ZOOM_MAX));
 const clampPatZoom = (z, kind) => (Number.isFinite(z) && z > 0 ? Math.max(PAT_ZOOM_MIN, Math.min(patZoomMax(kind), z)) : 1);
-let patLogZoom = 0;
 const paintingTorus = () => print.torusMode === 'paint';
 const patternNeeded = () => shown2() || paintingTorus() || print.torusMode === 'tiled';
 const renderChart = () => paintingTorus() ? (page.view.m.kind === 'H' ? 'disc' : 'plane') : activeChart();
@@ -194,7 +191,7 @@ const renderFlatChart = () => paintingTorus() ? 'plane' : activeEuclidChart();
 const renderMarks = () => !paintingTorus() && marksOn();
 const renderZoom = () => paintingTorus() ? disc.zoom : page.view.patZoom;
 const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
-const unslide = () => { if (slid !== null) { slid = null; sayAnew(); } };
+const unslide = () => { if (page.hand.farCut !== null) { page.hand.farCut = null; sayAnew(); } };
 
 const print = {
   torusMode: '', unpainted: false,
@@ -266,7 +263,6 @@ const SURFACE_PRINT = 'quotient';
 const HOME_HASH = 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1';
 const FN_PRINT = 'pebbles';
 page.choice.printWant = HOME_PRINT;
-let printExplicit = false;
 const canUseFnPrint = (model) => !!model && model.kind !== 'B' && !noPrintOn(model, FN_PRINT) && !(isFrieze(model) && poorOnFrieze(FN_PRINT));
 const poorOnFrieze = (kind) => !figured(kind) && kind !== 'fluid' && !jetsLike(kind) && !usesScrollLayout(kind);
 const strandy = () => !figured(print.kind) && print.kind !== 'weave' && print.kind !== 'kagome' && print.kind !== 'fluid' && !jetsLike(print.kind) && !usesScrollLayout(print.kind);
@@ -617,23 +613,23 @@ const initHref = typeof location !== 'undefined' ? location.href : '';
 function openAxis(saved = false) {
   page.view.zoomAxis = page.view.chartKind === 'uhp' && page.view.m?.kind === 'H' ? catalogAxis(page.view.m, page.view.uhpAngle, saved) : null;
 }
-page.view.chartKind = chartOf(initHref); let sphereChart = sphereChartOf(initHref);
+page.view.chartKind = chartOf(initHref); page.view.sphereChart = sphereChartOf(initHref);
 const activeSphereChart = () => {
   const sub = page.view.m && page.view.m.kind === 'S' ? sphereSubtype(page.view.m) : null;
-  if (sub === 'centro' && sphereChart === 'lambert') return 'projdisc';
-  if (sub === 'noncentro' && sphereChart === 'projdisc') return 'lambert';
-  return sphereChart;
+  if (sub === 'centro' && page.view.sphereChart === 'lambert') return 'projdisc';
+  if (sub === 'noncentro' && page.view.sphereChart === 'projdisc') return 'lambert';
+  return page.view.sphereChart;
 };
 const opensIn = (sub) => defaultEuclidChart(sub);
 const flatChartOf = (text, sub) => euclidChartOf(text, sub);
-let wpChart = flatChartOf(initHref, 'wallpaper'), fzChart = flatChartOf(initHref, 'frieze'), roChart = flatChartOf(initHref, 'rosette');
-const activeEuclidChart = () => { const sub = euclidSubtype(page.view.m); return sub === 'rosette' ? roChart : sub === 'frieze' ? fzChart : wpChart; };
+page.view.wallpaperChart = flatChartOf(initHref, 'wallpaper'); page.view.friezeChart = flatChartOf(initHref, 'frieze'); page.view.rosetteChart = flatChartOf(initHref, 'rosette');
+const activeEuclidChart = () => { const sub = euclidSubtype(page.view.m); return sub === 'rosette' ? page.view.rosetteChart : sub === 'frieze' ? page.view.friezeChart : page.view.wallpaperChart; };
 const setActiveEuclidChart = (c) => {
   const sub = euclidSubtype(page.view.m) || 'wallpaper', nc = normEuclidChart(c, sub);
-  if (sub === 'rosette') roChart = nc; else if (sub === 'frieze') fzChart = nc; else wpChart = nc;
+  if (sub === 'rosette') page.view.rosetteChart = nc; else if (sub === 'frieze') page.view.friezeChart = nc; else page.view.wallpaperChart = nc;
   return nc;
 };
-page.view.riemannView = defaultRiemannView('wallpaper'); let lastRiemannSubtype = 'wallpaper';
+page.view.riemannView = defaultRiemannView('wallpaper');
 const activeChart = () => (page.view.m && page.view.m.kind === 'S' ? activeSphereChart() : page.view.m && page.view.m.kind === 'E' ? activeEuclidChart() : page.view.chartKind);
 const activeRingCopies = () => {
   if (!page.view.m || page.view.m.kind !== 'E' || !isFrieze(page.view.m)) return EUCLID_RING_COPIES;
@@ -714,9 +710,8 @@ const { aim, aims, aimTilt, aimLook, aimNow, aimKept, aimedDisc, railAlong, rail
 // (band-line.js): level, and bandDepth under the middle of the picture, 0 as it opens. bandLost: something else than a
 // hand has moved the picture, and where the line lies is looked up when it is next wanted. bandIs: which line of the
 // surface it is, asked as a slider is taken; undefined: not asked yet.
-let bandDepth = 0, bandLost = false, bandIs;
 const onBand = () => !!page.view.m && page.view.m.kind === 'H' && page.view.chartKind === 'band';
-const bandNow = () => { if (bandLost) { bandLost = false; bandIs = undefined; const go = playCtrl.getPlay(); bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return bandDepth; };
+const bandNow = () => { if (page.view.bandLost) { page.view.bandLost = false; page.view.bandIs = undefined; const go = playCtrl.getPlay(); page.view.bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return page.view.bandDepth; };
 /** For the checks: which line it is, the repeat along it, how far the middle is above it, and how far the nearest line of its kind lies off the place that says (0: it is there). */
 function bandState() {
   if (!onBand()) return null;
@@ -728,13 +723,13 @@ function bandState() {
 function openBand() {
   const S = onBand() ? toBandView(page.view.m) : null;
   if (S) moveStep({ S }, 0, true, true);
-  bandDepth = 0; bandLost = false; bandIs = undefined;
+  page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined;
 }
 /** A slider has changed the surface: its line stays where it lay. */
 function holdBand() {
   if (!onBand()) return;
-  const S = heldLevel(page.view.m, bandNow(), bandIs || null);
-  if (S) moveStep({ S, depthAt: () => bandDepth }, 0, true, true);
+  const S = heldLevel(page.view.m, bandNow(), page.view.bandIs || null);
+  if (S) moveStep({ S, depthAt: () => page.view.bandDepth }, 0, true, true);
 }
 /**
  * Leaving the band for another chart. On the band the picture is turned so that its line lies level; every other chart has
@@ -786,12 +781,12 @@ function setChart(kind, quiet = false) {
   const keepGo = quiet ? null : playCtrl.asked();
   const upWas = aimTilt(), sure = !!page.view.m && aims() && aim.top && !aim.loose;
   if (isSphere) {
-    sphereChart = nc;
+    page.view.sphereChart = nc;
     disc.setChart(nc);
     if (page.view.m && page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
   } else if (isEuclid) {
     setActiveEuclidChart(nc);
-    if (lastRiemannSubtype !== sub) { page.view.riemannView = defaultRiemannView(sub); lastRiemannSubtype = sub; }
+    if (page.view.riemannSubtype !== sub) { page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub; }
     if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
     syncRingCopies();
     disc.setChart(nc);
@@ -804,7 +799,7 @@ function setChart(kind, quiet = false) {
       const ex = exitDeepToChart({ ...deepWas, logZ: Math.min(deepWas.logZ, Math.log(16)) }, boxS.width, boxS.height, disc.RpxBase(), disc.SBase());
       disc.setDeep(null);
       if (page.view.m && page.view.m.kind === 'H') { applyDeepShift(ex.T_exit); forgetCam(page.view.m); }
-      patLogZoom = ex.logZ; page.view.patZoom = safeLinearZoom(patLogZoom);
+      page.view.patLogZoom = ex.logZ; page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
       if (disc.setZoom) disc.setZoom(page.view.patZoom);
     }
     if (changed && page.view.chartKind === 'band') leaveBand(kind);
@@ -883,10 +878,9 @@ function bookOver() {
   const w = Math.min(p.right, s.right) - Math.max(p.left, s.left), h = Math.min(p.bottom, s.bottom) - Math.max(p.top, s.top);
   return w > 0 && h > 0 && w * h > 0.9 * p.width * p.height;
 }
-let tabForBad = false;
 function surfaceForBad() {
   if (!page.view.m || page.view.m.kind !== 'B' || page.layout.mainTab !== 'pattern') return;
-  setMain('surface'); tabForBad = true;
+  setMain('surface'); page.layout.tabForBad = true;
 }
 
 let zipView = null, unfView = null;
@@ -922,7 +916,7 @@ function standReset() {
 function setMain(tab, quiet = false) {
   ensureGeoFresh();
   if (!workEl || (tab !== 'pattern' && tab !== 'surface')) return;
-  tabForBad = false;
+  page.layout.tabForBad = false;
   if (tab !== 'surface') closeGuests();
   if (tab === 'surface') { closePrintMenu(false); if (!both()) { closeViewsNote(false); tcDialog.close(false); } }
   const prevTab = page.layout.mainTab;
@@ -1011,13 +1005,12 @@ function setDecompose(on, quiet = false) {
   stage.setCuff(on, still || !page.figure.cuffSet);
   redrawAll();
   if (drawSync) drawSync();
-  if (on && !printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
+  if (on && !page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
     setPrint(FN_PRINT, false, { explicit: false, quiet: true });
   }
   if (!quiet) { address(); if (on) chromeUI.reveal($('bench')); }
 }
 
-let tabs = false;
 const phoneMq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 600px)') : null;
 const toyDue = () => page.layout.toyAsked || (!!phoneMq && phoneMq.matches && page.layout.decomposing);
 /**
@@ -1026,11 +1019,11 @@ const toyDue = () => page.layout.toyAsked || (!!phoneMq && phoneMq.matches && pa
  * the iPad on 333333 with three cuts, "I have to scroll to select the cuts. I want the tabbed interface like it's
  * done on the phone, where I can switch between different controls". One cut is one card, as it was.
  */
-const cardsAreTabs = () => page.layout.toy || tabs;
+const cardsAreTabs = () => page.layout.toy || page.layout.cardTabs;
 function syncOpen() {
   const cards = [...$('cards').querySelectorAll('.card')];
   const want = !page.layout.toy && cards.length >= 2;
-  if (want !== tabs) { tabs = want; rootEl.classList.toggle('cut-tabs', want); }
+  if (want !== page.layout.cardTabs) { page.layout.cardTabs = want; rootEl.classList.toggle('cut-tabs', want); }
   let at = cards.findIndex((c) => c.dataset.cut === String(page.choice.openCut));
   if (at < 0) at = cards.length - 1;
   cards.forEach((c, i) => {
@@ -1145,7 +1138,7 @@ const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to u
 function unfoldUp(at = null, quiet = false) {
   const root = $('unfview'), key = unfoldKey();
   if (!root || !key || !workEl) return false;
-  if (printedShape(page.view.m) && surfaceViews.now() === printedShape(page.view.m) && !print.unpainted && !printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+  if (printedShape(page.view.m) && surfaceViews.now() === printedShape(page.view.m) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
     setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
   }
   closePopups();
@@ -1209,14 +1202,14 @@ function unfoldUp(at = null, quiet = false) {
   return opened;
 }
 
-let chosenCard = null, bookWalks = () => false;
+let bookWalks = () => false;
 function aboutNow() {
   if (!page.view.m) return null;
   const sig = sigOf(page.view.m);
   let parting = '';
   if (page.layout.decomposing) { try { parting = describe(sig).parting; } catch { parting = ''; } }
   return {
-    sig, text: sigText(page.view.m), want: chosenCard, cutting: page.layout.decomposing, parting, legend: page.layout.decomposing ? legendOf(page.view.feats) : [],
+    sig, text: sigText(page.view.m), want: page.choice.card, cutting: page.layout.decomposing, parting, legend: page.layout.decomposing ? legendOf(page.view.feats) : [],
     tries: page.view.m.kind === 'B' && page.view.m.st.spec && page.view.m.st.spec.tries ? page.view.m.st.spec.tries : null,
   };
 }
@@ -1440,10 +1433,10 @@ function moveStep(step, halved = 0, batch = false, aiming = false, sample = null
     }
     return false;
   }
-  if (step.depthAt) bandDepth = step.depthAt(step.frac || 1);
-  else if (!bandLost && page.view.chartKind === 'band') {                      // (Play's own slide along the band's line leaves it where it is)
-    const c = Math.cosh(bandDepth), s = Math.sinh(bandDepth), n = apply(S, [0, c, -s]);
-    bandLost = !(Math.abs(n[0]) + Math.abs(n[1] - c) + Math.abs(n[2] + s) < 1e-7 * c);
+  if (step.depthAt) page.view.bandDepth = step.depthAt(step.frac || 1);
+  else if (!page.view.bandLost && page.view.chartKind === 'band') {                      // (Play's own slide along the band's line leaves it where it is)
+    const c = Math.cosh(page.view.bandDepth), s = Math.sinh(page.view.bandDepth), n = apply(S, [0, c, -s]);
+    page.view.bandLost = !(Math.abs(n[0]) + Math.abs(n[1] - c) + Math.abs(n[2] + s) < 1e-7 * c);
   }
   if (playRide) playRide(S);
   const gS = step.psu || so21StepToPSU(S);
@@ -1513,9 +1506,9 @@ function zoomPattern(factor, x = NaN, y = NaN, dLogZArg = NaN) {
     const deepCur = disc.deep ? disc.deep() : null;
     const minLogZ = Math.log(patZoomMin());
     // (a view whose zoom has an end, a radial one, stops there: the deep camera past 16 is not for it)
-    const targetLogZ = Math.min(Math.log(patZoomMax('H')), Math.max(minLogZ, patLogZoom + dLogZIn));
+    const targetLogZ = Math.min(Math.log(patZoomMax('H')), Math.max(minLogZ, page.view.patLogZoom + dLogZIn));
     if (deepCur || targetLogZ > DEEP_ENTER_LOG_Z) {
-      if (Math.abs(targetLogZ - patLogZoom) < 1e-11) return false;
+      if (Math.abs(targetLogZ - page.view.patLogZoom) < 1e-11) return false;
       if (!page.hand.inTick) pageLoop.beforePan();
       const boxD = disc.rect();
       const Wd = boxD.width, Hd = boxD.height;
@@ -1523,18 +1516,18 @@ function zoomPattern(factor, x = NaN, y = NaN, dLogZArg = NaN) {
       const ax = !isPlaying && Number.isFinite(x) ? x : 0.5 * Wd;
       const ay = !isPlaying && Number.isFinite(y) ? y : 0.5 * Hd;
       let d = deepCur;
-      let stepUsed = targetLogZ - patLogZoom;
+      let stepUsed = targetLogZ - page.view.patLogZoom;
       if (!d) {
         // Enter deep mode at the current view first, saving exact reversible entry checkpoint.
         const G0 = disc.hypGeom();
-        const ent = enterDeepFromChart(G0, Wd, Hd, patLogZoom);
+        const ent = enterDeepFromChart(G0, Wd, Hd, page.view.patLogZoom);
         d = ent.deep;
         d.checkpoints = [{
-          logZ: patLogZoom, nx: d.nx, ny: d.ny, h0Px: d.h0Px, kap: d.kap, mode: d.mode,
+          logZ: page.view.patLogZoom, nx: d.nx, ny: d.ny, h0Px: d.h0Px, kap: d.kap, mode: d.mode,
           vRefPx: d.vRefPx, logScalePx: d.logScalePx, scalePx: d.scalePx,
           view: page.view.m.st.view.slice(), root: page.view.m.st.root,
           colorPerm: page.view.m.st.colorPerm ? page.view.m.st.colorPerm.slice() : null,
-          exitChart: { viewOffset: disc.viewOffset().slice(), patZoom: page.view.patZoom, patLogZoom },
+          exitChart: { viewOffset: disc.viewOffset().slice(), patZoom: page.view.patZoom, patLogZoom: page.view.patLogZoom },
         }];
         applyDeepShift(ent.T_enter);
         disc.setDeep(d);
@@ -1545,19 +1538,19 @@ function zoomPattern(factor, x = NaN, y = NaN, dLogZArg = NaN) {
           restoreDeepCheckpoint(entry);
           disc.setDeep(null);
           disc.setViewOffset(...entry.exitChart.viewOffset);
-          patLogZoom = entry.exitChart.patLogZoom;
-          page.view.patZoom = safeLinearZoom(patLogZoom);
+          page.view.patLogZoom = entry.exitChart.patLogZoom;
+          page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
           if (disc.setZoom) disc.setZoom(page.view.patZoom);
-          if (targetLogZ < patLogZoom - 1e-6) {
-            return zoomPattern(Math.exp(targetLogZ - patLogZoom), x, y, targetLogZ - patLogZoom);
+          if (targetLogZ < page.view.patLogZoom - 1e-6) {
+            return zoomPattern(Math.exp(targetLogZ - page.view.patLogZoom), x, y, targetLogZ - page.view.patLogZoom);
           }
         } else {
           const ex = exitDeepToChart({ ...d, logZ: targetLogZ }, Wd, Hd, RpxBaseD, SBaseD);
           applyDeepShift(ex.T_exit);
           disc.setDeep(null);
           disc.setViewOffset(ex.viewOffX, ex.viewOffY);
-          patLogZoom = ex.logZ;
-          page.view.patZoom = safeLinearZoom(patLogZoom);
+          page.view.patLogZoom = ex.logZ;
+          page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
           if (disc.setZoom) disc.setZoom(page.view.patZoom);
         }
       } else {
@@ -1585,8 +1578,8 @@ function zoomPattern(factor, x = NaN, y = NaN, dLogZArg = NaN) {
           }
         }
         disc.setDeep(d);
-        patLogZoom = d.logZ;
-        page.view.patZoom = safeLinearZoom(patLogZoom);
+        page.view.patLogZoom = d.logZ;
+        page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
       }
       governor.suppressMotionAdaptation(1500);
       page.pane.sharpAnchor = null;
@@ -1640,7 +1633,7 @@ function zoomPattern(factor, x = NaN, y = NaN, dLogZArg = NaN) {
   // animation tick. Include its pivot correction even for a fixed midpoint.
   if (!page.hand.inTick) pageLoop.beforePan();
   page.view.patZoom = nextZoom;
-  patLogZoom = Math.log(nextZoom);
+  page.view.patLogZoom = Math.log(nextZoom);
   governor.suppressMotionAdaptation(1500);
   let zoomDx = 0, zoomDy = 0;
   if (screenZoom && disc.setZoomAbout) {
@@ -1695,13 +1688,13 @@ function setZoom(z, quiet = false) {
   const nz = Math.max(patZoomMin(), clampPatZoom(z));
   const deepWas = disc.deep ? disc.deep() : null;
   if (page.view.m && page.view.m.kind === 'H' && (deepWas || nz > Math.exp(DEEP_ENTER_LOG_Z))) {
-    const dLog = Math.log(nz) - patLogZoom;
+    const dLog = Math.log(nz) - page.view.patLogZoom;
     zoomPattern(nz / Math.max(1e-12, page.view.patZoom), NaN, NaN, dLog);
     if (!quiet) address();
     return page.view.patZoom;
   }
   page.view.patZoom = nz;
-  patLogZoom = Math.log(nz);
+  page.view.patLogZoom = Math.log(nz);
   governor.suppressMotionAdaptation(1500);
   if (disc.setDeep) disc.setDeep(null);
   if (disc.setZoom) disc.setZoom(page.view.patZoom);
@@ -1735,7 +1728,7 @@ function centre(keepGo = null) {
   if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
   page.hand.glide = null; if (keepGo) playCtrl.clearPlay(); else stopPlay(); unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
   page.view.patZoom = 1;
-  patLogZoom = 0;
+  page.view.patLogZoom = 0;
   if (disc.setDeep) disc.setDeep(null);
   if (disc.setViewOffset) disc.setViewOffset(0, 0);
   if (disc.setZoom) disc.setZoom(1);
@@ -1747,7 +1740,7 @@ function centre(keepGo = null) {
   if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
   if (page.view.m.kind === 'E') {
     const sub = euclidSubtype(page.view.m) || 'wallpaper';
-    page.view.riemannView = defaultRiemannView(sub); lastRiemannSubtype = sub;
+    page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub;
     if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
     if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
     syncRingCopies();
@@ -1755,7 +1748,7 @@ function centre(keepGo = null) {
   }
   aim.top = aim.bot = false;
   { const turned = aim.turns; aimNow(true); if (aim.turns !== turned) forgetCam(page.view.m); }
-  if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } bandDepth = 0; bandLost = false; bandIs = undefined; }
+  if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined; }
   paneBuild(false, true); refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; request(); address();
 }
 
@@ -1766,7 +1759,7 @@ function cutName(id) {
 function showCut(id) {
   if (page.view.m.kind !== 'H') return;
   finishMoves(); page.hand.glide = null; stopPlay();
-  slid = null;
+  page.hand.farCut = null;
   ensureScene();
   const of = (list) => list.filter((l) => String(l.c) === String(id));
   let lines = page.pane.sc ? of(page.pane.sc.lines) : [];
@@ -1802,7 +1795,7 @@ function stepGlide(t, dtMs = NaN) {
       if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, rootPart: left.part, frac: share });
     } else if (g.lay) {
       const n = g.lay, part = (f) => layPart(n, f);
-      if (moveStep({ S: part(share), part, rootPart: part, frac: share }) && u >= 1) { bandDepth = 0; bandLost = false; bandIs = { cut: String(g.id) }; }
+      if (moveStep({ S: part(share), part, rootPart: part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
     } else {
       if (g.about === undefined) g.about = aimedDisc(true);
       if (g.about !== null && aimedDisc(g.about === 0) === g.about) {
@@ -1954,10 +1947,10 @@ function movedInSight(before, cones) {
 // "when they start moving the twist of an angle, the pattern view automatically rotates the center around it.
 // Actually, don't do it automatically. I already have a centering button in there. So I want to be able to twist
 // different handles without moving the pattern location." 22:00: "removed the need to have this message ... so we can
-// get rid of that message." The centering button, the target on that cut's card, is lit (`slid`: the cut; syncFar).
+// get rid of that message." The centering button, the target on that cut's card, is lit (page.hand.farCut; syncFar).
 function hint(id, moved) {
   if (moved || page.hand.glide || (page.pane.sc && page.pane.sc.lines.some((l) => String(l.c) === String(id) && Math.abs(l.n[2]) < 0.3))) return;
-  if (slid !== id) { slid = id; sayAnew(); }
+  if (page.hand.farCut !== id) { page.hand.farCut = id; sayAnew(); }
 }
 function ensureScene() {
   if (!page.view.m) return null;
@@ -1985,7 +1978,7 @@ pageLoop = createPageLoop({
 function finishMoves() { if (page.figure.phases.length) { page.figure.layoutStale = false; page.figure.L = retarget(page.figure.phases[page.figure.phases.length - 1].to, viewOf()); page.figure.phases = []; page.figure.phaseAt = 0; page.figure.now3 = page.figure.L; } }
 function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1]) : null; }
 function choose(item) {
-  flushSlide(false); ensureGeoFresh(); slid = null;
+  flushSlide(false); ensureGeoFresh(); page.hand.farCut = null;
   if (item && !page.layout.decomposing) setDecompose(true, true);
   if (!item) page.choice.sel = [];
   else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
@@ -2115,7 +2108,7 @@ function sayAnew() { if (statusAuto === '0') say(''); say(); }
  */
 function syncFar() {
   if (typeof document === 'undefined') return;
-  const want = slid === null ? '' : String(slid), lit = document.querySelector('#cards .card .show[data-far="1"]');
+  const want = page.hand.farCut === null ? '' : String(page.hand.farCut), lit = document.querySelector('#cards .card .show[data-far="1"]');
   const has = lit && lit.closest('.card') ? lit.closest('.card').dataset.cut : '';
   if (want === has) return;
   if (lit) { delete lit.dataset.far; lit.classList.remove('flash'); }
@@ -2147,10 +2140,10 @@ function slide(change, id = null) {
   if (sl) sl.recordAction('slide');
   finishMoves();
   page.hand.glide = null;
-  if (!printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
+  if (!page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
     setPrint(FN_PRINT, false, { explicit: false, quiet: true });
   }
-  if (slid !== null && slid !== id) slid = null;
+  if (page.hand.farCut !== null && page.hand.farCut !== id) page.hand.farCut = null;
   const had = page.hand.pendingSlide;
   const needProbe = id !== null && page.view.m.kind === 'H' && page.hand.probedSlideId !== id;
   const was = had ? had.was : (needProbe ? encode(page.view.m) : '');
@@ -2158,7 +2151,7 @@ function slide(change, id = null) {
   const before = had ? had.before : (was && page.pane.sc ? inSight(page.pane.sc.cones) : null);
   const cutBefore = id !== null ? cutsOf(page.view.m).find((q) => q.id === id) : null;
   const prevLen = cutBefore ? cutBefore.len : 0, prevTw = cutBefore ? cutBefore.tw : 0;
-  if (onBand() && !had && !geoStale) { const depth = bandNow(); if (bandIs === undefined) bandIs = levelLineIs(page.view.m, depth); }
+  if (onBand() && !had && !page.view.geoStale) { const depth = bandNow(); if (page.view.bandIs === undefined) page.view.bandIs = levelLineIs(page.view.m, depth); }
   change();
   if (cutBefore) {
     const cutAfter = cutsOf(page.view.m).find((q) => q.id === id);
@@ -2187,7 +2180,7 @@ function flushSlide(moving = true) {
   const ps = page.hand.pendingSlide; page.hand.pendingSlide = null;
   pageLoop.setSlideSettleFrames(6);
   if (!shown2() && !print.torusMode && page.view.m.kind === 'H') {
-    geoStale = true; page.view.movedAt = performance.now();
+    page.view.geoStale = true; page.view.movedAt = performance.now();
     if (!shown3() && moving) page.figure.layoutStale = true;
     else { page.figure.layoutStale = false; page.figure.L = retarget(page.figure.L, viewOf()); page.figure.now3 = page.figure.L; }
     if (page.choice.sel.length === 2) refreshPreview();
@@ -2196,7 +2189,7 @@ function flushSlide(moving = true) {
     return null;
   }
   const oldPicToDom = fluid.captureOldPicToDom();
-  refresh(page.view.m); geoStale = false;
+  refresh(page.view.m); page.view.geoStale = false;
   holdBand();
   if (print.torusMode) pageLoop.torusPrint.reset(print.torusMode, page.view.patZoom);
   if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
@@ -2211,14 +2204,14 @@ function flushSlide(moving = true) {
 }
 
 function finishTopologyEdit(afterFn) {
-  bandIs = undefined;
+  page.view.bandIs = undefined;
   buildCards(); say(''); say(); paneBuild(false); address(); redrawAll();
   if (afterFn) afterFn();
 }
 function cutNow() {
   flushSlide(false); ensureGeoFresh(); ensureLayoutFresh();
   if (page.choice.sel.length !== 2) return;
-  finishMoves(); slid = null; page.view.zoomAxis = null; aim.loose = true;
+  finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true;
   const [x, y] = page.choice.sel, before = { kind: page.view.m.kind, st: page.view.m.st, geo: page.view.m.geo }, oldPicToDom = fluid.captureOldPicToDom();
   const selectedEnds = page.choice.sel.map(endTokens(page.view.m).of).join('');
   const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? scrollBase() : null;
@@ -2235,7 +2228,7 @@ function cutNow() {
 }
 function joinNow(id) {
   flushSlide(false); ensureGeoFresh(); ensureLayoutFresh();
-  finishMoves(); slid = null; page.view.zoomAxis = null; aim.loose = true;
+  finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true;
   const oldPicToDom = fluid.captureOldPicToDom();
   doJoin(page.view.m, id);
   if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
@@ -2342,7 +2335,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   if (typeof governor.resetForSwitch === 'function') governor.resetForSwitch();
   governor.resetWindow();
   governor.suppressMotionAdaptation(1500);
-  chosenCard = card; page.hand.pendingSlide = null; geoStale = false; page.figure.layoutStale = false; page.hand.probedSlideId = null;
+  page.choice.card = card; page.hand.pendingSlide = null; page.view.geoStale = false; page.figure.layoutStale = false; page.hand.probedSlideId = null;
   clearTimeout(page.hand.slideRestTimer); page.hand.slideRestTimer = 0; page.hand.slideUntil = 0;
   page.pane.collarFast = false; paneBridge.buildAt = 0;
   pageLoop.invalidateBareFluidRimKey(); page.pane.scStale = true; page.pane.scOnlyLines = false; page.pane.tagsSeeded = false;
@@ -2360,11 +2353,11 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   //  surface's.)
   if (page.view.m.kind === 'H' && (look || surfaceWas !== sigText(page.view.m))) startRadialParams(areaOfState(page.view.m.st), !!look);
   if (look && page.view.m.kind === 'H' && isRadialChart(page.view.chartKind) && look.chartParam !== null && look.chartParam !== undefined) setRadialParam(page.view.chartKind, look.chartParam);
-  if (look && page.view.m.kind === 'S' && look.sphereChart) sphereChart = look.sphereChart;
+  if (look && page.view.m.kind === 'S' && look.sphereChart) page.view.sphereChart = look.sphereChart;
   if (page.view.m.kind === 'E') {
     const sub = euclidSubtype(page.view.m) || 'wallpaper';
     if (look && look.euclidChart) setActiveEuclidChart(look.euclidChart);
-    page.view.riemannView = (look && look.ball) || defaultRiemannView(sub); lastRiemannSubtype = sub;
+    page.view.riemannView = (look && look.ball) || defaultRiemannView(sub); page.view.riemannSubtype = sub;
     if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
     if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
   }
@@ -2400,15 +2393,15 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
     };
     if (ld.dm && page.view.m.st) { page.view.m.st.view = ld.dm.slice(); if (ld.dp && page.view.m.st.colorSym) page.view.m.st.colorPerm = ld.dp.slice(); refreshView(page.view.m); }
     disc.setDeep(dOpen);
-    patLogZoom = ld.logZ;
-    page.view.patZoom = safeLinearZoom(patLogZoom);
+    page.view.patLogZoom = ld.logZ;
+    page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
   } else {
     page.view.patZoom = Math.min(patZoomMax(page.view.m.kind), Math.max(patZoomMin(), look ? look.zoom : 1));
-    patLogZoom = Math.log(page.view.patZoom);
+    page.view.patLogZoom = Math.log(page.view.patZoom);
     if (disc.setZoom) disc.setZoom(page.view.patZoom);
-    if (page.view.m.kind === 'H' && patLogZoom > DEEP_ENTER_LOG_Z) {
+    if (page.view.m.kind === 'H' && page.view.patLogZoom > DEEP_ENTER_LOG_Z) {
       const boxE = disc.rect();
-      const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, patLogZoom);
+      const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, page.view.patLogZoom);
       applyDeepShift(ent.T_enter);
       disc.setDeep(ent.deep);
     }
@@ -2421,15 +2414,15 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   if (aims()) { const off = aimLook(); aim.top = Math.abs(off.top) < AIM.TOL; aim.bot = Math.abs(off.bot) < AIM.TOL; }
   // (the band opens on its line, unless an address says where the picture stands: its line is then where it lies)
   const tokOpen = viewToken(page.view.m);
-  bandDepth = 0; bandLost = false; bandIs = undefined;
+  page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined;
   if (onBand()) {
     if (look && look.viewed) {
       // (how the picture has come from its opening place: another chart asks it, to stand the picture its own way, leaveBand)
-      bandLost = true;
+      page.view.bandLost = true;
       try { const d = decode(encode(page.view.m)), r = page.view.m.st.root, A = page.view.m.geo.M && page.view.m.geo.M[r], B = d && d.geo.M && d.geo.M[r]; if (A && B) page.view.gone = tidy(mul(A, inv(B))); } catch { /* then from here */ }
     } else { const S = standOnBand(page.view.m); if (S) page.view.gone = S.slice(); }
   }
-  page.choice.sel = []; page.choice.pv = null; page.figure.phases = []; page.figure.phaseAt = 0; page.pane.collarFor = ''; page.pane.collar = null; page.choice.active = null; page.hand.glide = null; playCtrl.clearPlay(); page.hand.probe = null; slid = null;
+  page.choice.sel = []; page.choice.pv = null; page.figure.phases = []; page.figure.phaseAt = 0; page.pane.collarFor = ''; page.pane.collar = null; page.choice.active = null; page.hand.glide = null; playCtrl.clearPlay(); page.hand.probe = null; page.hand.farCut = null;
   syncGo();
   sub3Html = null; statusHtml = null; statusTone = ''; statusAuto = ''; cutBtnFlash = false; page.choice.openCut = null;
   page.view.feats = featuresOf(page.view.m); page.view.featAt = new Map(page.view.feats.map((x) => [x.key, x])); print.corner = [];
@@ -2448,23 +2441,23 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   print.scrollFrame = look?.scrollFrame || null;
   print.theta = look ? look.theta : new Array(n).fill(0);
   print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
-  const targetTab = look ? look.tab : (tabForBad && page.view.m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
+  const targetTab = look ? look.tab : (page.layout.tabForBad && page.view.m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
   if (look && look.named) {
     print.kind = noPrintOn(page.view.m, look.print) ? defaultPrintOf(page.view.m) : look.print;
     page.choice.printWant = entryOf(look.print);
-    printExplicit = true;
+    page.choice.printExplicit = true;
   } else if (targetTab === 'surface' && printedShape(page.view.m) && !print.unpainted && !noPrintOn(page.view.m, SURFACE_PRINT)) {
     // 3D view defaults newly opened surfaces to Quotient without mutating sticky 2D printWant (n-1220-112153).
-    printExplicit = false;
+    page.choice.printExplicit = false;
     print.kind = SURFACE_PRINT;
   } else {
     const fnOpen = look ? look.dec : page.layout.decomposing;
-    const want = (!printExplicit && fnOpen && canUseFnPrint(page.view.m)) ? FN_PRINT : page.choice.printWant;
+    const want = (!page.choice.printExplicit && fnOpen && canUseFnPrint(page.view.m)) ? FN_PRINT : page.choice.printWant;
     print.kind = noPrintOn(page.view.m, want) ? defaultPrintOf(page.view.m) : isFrieze(page.view.m) && poorOnFrieze(want) ? FIGURE_PRINT : want;
   }
   sizeFigures(look);
-  if (look) { setMain(look.tab, true); setDecompose(look.dec, true); setInfo(look.info, true, look.infoAt); tabForBad = page.view.m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
-  else if (tabForBad && page.view.m.kind !== 'B') setMain('pattern', true);
+  if (look) { setMain(look.tab, true); setDecompose(look.dec, true); setInfo(look.info, true, look.infoAt); page.layout.tabForBad = page.view.m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
+  else if (page.layout.tabForBad && page.view.m.kind !== 'B') setMain('pattern', true);
   if (!(look && look.named) && isWoven(print.kind)) print.kind = wovenKind();
   // (a link that names a radial view under a print it does not draw opens as Poincaré's disc)
   if (page.view.m.kind === 'H' && isRadialChart(page.view.chartKind) && !radialViewDraws(print.kind)) { page.view.chartKind = 'disc'; page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); disc.setChart(activeChart(), page.view.uhpAngle); syncChartUI(); }
@@ -2517,7 +2510,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
 // Plain ('plane' in URL/state) is a coating choice. It never replaces a print or its saved assignment.
 function syncTorus(force = false, allowDefault = true) {
   const available = page.layout.mainTab === 'surface' && surfaceViews.front() === printedShape(page.view.m);
-  if (allowDefault && available && !print.unpainted && !printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+  if (allowDefault && available && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
     setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
   }
   const mode = !available ? '' : print.unpainted ? 'plane' : pageLoop.torusPrint.tiled ? 'tiled' : 'paint';
@@ -2818,7 +2811,7 @@ function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) 
     return;
   }
   if (!PRINTS.includes(kind)) return;
-  if (explicit) printExplicit = true;
+  if (explicit) page.choice.printExplicit = true;
   if (print.unpainted) { print.unpainted = false; syncTorus(); }
   if (!printMenuUI.applyPrint(kind, exact, { explicit, quiet })) return;
   if (print.torusMode) syncTorus(true);
