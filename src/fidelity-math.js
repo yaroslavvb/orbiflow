@@ -279,12 +279,21 @@ export function computePerceptualGhosting({
   };
 }
 
+/** A round chart's mask, [half width, half height, exponent, centre] in parts of the canvas, where `o` has a sound one. */
+export function discMaskOf(o) {
+  const m = o?.discMask;
+  return Array.isArray(m) && Number.isFinite(m[0]) && Number.isFinite(m[1]) && m[0] > 0 && m[1] > 0 ? m : null;
+}
+
+/** The mean of `n` things that come to `sum`, or `other` where there were none. */
+export const meanOr = (sum, n, other) => (n > 0 ? sum / n : other);
+
 /** Analyze an RGBA pixel buffer for empirical sharpness, blank/white screens, seams, and appearance descriptors. */
 export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   const width = Math.max(4, Math.floor(Number(w) || 0));
   const height = Math.max(4, Math.floor(Number(h) || 0));
   if (!rgbaBytes || rgbaBytes.length < width * height * 4) return null;
-  const dm = Array.isArray(opts?.discMask) && Number.isFinite(opts.discMask[0]) && Number.isFinite(opts.discMask[1]) && opts.discMask[0] > 0 && opts.discMask[1] > 0 ? opts.discMask : null;
+  const dm = discMaskOf(opts);
   const centreX = dm?.[3] ?? 0.5;
   const flipY = Boolean(opts?.flipY), n = width * height;
   const lumas = new Float32Array(n), sats = new Float32Array(n);
@@ -379,10 +388,10 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
   }
 
   const fgCov = fgCnt / effCnt, inkMass = inkMassSum / effCnt, lumaContrast = Math.abs(lumaMean - bgL);
-  const coreLuma = coreCnt > 0 ? coreL / coreCnt : lumaMean, coreSat = coreCnt > 0 ? coreS / coreCnt : satMean;
-  const coreCov = coreCnt > 0 ? coreFg / coreCnt : fgCov, coreContrast = Math.abs(coreLuma - bgL);
-  const rimLuma = rimCnt > 0 ? rimL / rimCnt : lumaMean, rimSat = rimCnt > 0 ? rimS / rimCnt : satMean;
-  const rimCov = rimCnt > 0 ? rimFg / rimCnt : fgCov, rimContrast = Math.abs(rimLuma - bgL);
+  const coreLuma = meanOr(coreL, coreCnt, lumaMean), coreSat = meanOr(coreS, coreCnt, satMean);
+  const coreCov = meanOr(coreFg, coreCnt, fgCov), coreContrast = Math.abs(coreLuma - bgL);
+  const rimLuma = meanOr(rimL, rimCnt, lumaMean), rimSat = meanOr(rimS, rimCnt, satMean);
+  const rimCov = meanOr(rimFg, rimCnt, fgCov), rimContrast = Math.abs(rimLuma - bgL);
   const topFracMean = (vals, frac, fallback) => {
     if (!vals.length) return fallback;
     const sorted = vals.slice().sort((a, b) => a - b);
@@ -391,8 +400,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     for (let i = sorted.length - k; i < sorted.length; i++) sum += sorted[i];
     return sum / k;
   };
-  const outerRimLuma = outerRimCnt > 0 ? outerRimL / outerRimCnt : rimLuma, outerRimSat = outerRimCnt > 0 ? outerRimS / outerRimCnt : rimSat;
-  const outerRimCov = outerRimCnt > 0 ? outerRimFg / outerRimCnt : rimCov, outerRimContrast = Math.abs(outerRimLuma - bgL);
+  const outerRimLuma = meanOr(outerRimL, outerRimCnt, rimLuma), outerRimSat = meanOr(outerRimS, outerRimCnt, rimSat);
+  const outerRimCov = meanOr(outerRimFg, outerRimCnt, rimCov), outerRimContrast = Math.abs(outerRimLuma - bgL);
   const rimPeakLuma = topFracMean(rimLumas, 0.03, rimLuma);
   const outerRimPeakLuma = outerRimLumas.length > 0 ? topFracMean(outerRimLumas, 0.03, outerRimLuma) : rimPeakLuma;
   let borderFgFrac = 0;
@@ -433,13 +442,13 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
 
   let inner = runInnerLoop(Boolean(dm && useValid));
   if (inner.innerN === 0) inner = runInnerLoop(false);
-  const meanFine = inner.innerN > 0 ? inner.fineSum / inner.innerN : 0;
-  const meanEdge = inner.innerN > 0 ? inner.edgeSum / inner.innerN : 0;
-  const meanLap = inner.innerN > 0 ? inner.lapSum / inner.innerN : 0;
-  const centerSharpness = inner.centerCnt > 0 ? inner.centerFineSum / inner.centerCnt : meanFine;
-  const edgeSharpness = inner.edgeCnt > 0 ? inner.edgeFineSum / inner.edgeCnt : meanFine;
-  const topSharpness = inner.topFineCnt > 0 ? inner.topFineSum / inner.topFineCnt : meanFine;
-  const botSharpness = inner.botFineCnt > 0 ? inner.botFineSum / inner.botFineCnt : meanFine;
+  const meanFine = meanOr(inner.fineSum, inner.innerN, 0);
+  const meanEdge = meanOr(inner.edgeSum, inner.innerN, 0);
+  const meanLap = meanOr(inner.lapSum, inner.innerN, 0);
+  const centerSharpness = meanOr(inner.centerFineSum, inner.centerCnt, meanFine);
+  const edgeSharpness = meanOr(inner.edgeFineSum, inner.edgeCnt, meanFine);
+  const topSharpness = meanOr(inner.topFineSum, inner.topFineCnt, meanFine);
+  const botSharpness = meanOr(inner.botFineSum, inner.botFineCnt, meanFine);
 
   const axisSeamAt = (vertical, a0, a1) => {
     const limit = vertical ? width : height, ortho = vertical ? height : width;
@@ -474,7 +483,7 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
 
   return {
     lumaMean, lumaStd, blackFrac, whiteFrac,
-    flatFrac: inner.innerN > 0 ? inner.flatCnt / inner.innerN : 1,
+    flatFrac: meanOr(inner.flatCnt, inner.innerN, 1),
     meanEdge, meanFine,
     imgSharpness: meanFine / Math.max(0.015, meanEdge),
     lapSharpness: meanLap / Math.max(0.015, meanEdge),
@@ -491,8 +500,8 @@ export function analyzePixelGrid(rgbaBytes, w, h, opts = {}) {
     diagAniso: Math.abs(inner.sumAbsGd1 - inner.sumAbsGd2) / Math.max(1e-6, inner.sumAbsGd1 + inner.sumAbsGd2),
     topSharpness, botSharpness,
     topBlurRatio: topSharpness / Math.max(0.015, botSharpness),
-    topBlackFrac: topBandCnt > 0 ? topBlackCnt / topBandCnt : 0,
-    botBlackFrac: botBandCnt > 0 ? botBlackCnt / botBandCnt : 0,
+    topBlackFrac: meanOr(topBlackCnt, topBandCnt, 0),
+    botBlackFrac: meanOr(botBlackCnt, botBandCnt, 0),
   };
 }
 
@@ -648,6 +657,15 @@ export function computeCameraFidelityMotion({
   };
 }
 
+const hasUv = (pt) => pt && Number.isFinite(pt.u) && Number.isFinite(pt.v);
+
+/** A point of the canvas as bottom-up UVs, or null where it has none or lies at the margins or beyond them. */
+function insideUv(at, W, H) {
+  if (!Number.isFinite(at[0]) || !Number.isFinite(at[1])) return null;
+  const u = at[0] / W, v = 1 - at[1] / H;
+  return (u >= 0.005 && u <= 0.995 && v >= 0.005 && v <= 0.995) ? { u, v } : null;
+}
+
 /**
  * Transport bottom-up WebGL UVs `{ u, v }` by one camera step across H, E, or S charts.
  * Returns null entries for points that leave the chart domain or viewport margins.
@@ -669,14 +687,12 @@ export function transportChartPoints({
     const hasH = Boolean(frameAccH && (Math.abs(frameAccH[1]) + Math.abs(frameAccH[2]) + Math.abs(frameAccH[3]) > 1e-12));
     const S = hasH ? psuToSO21Mat(frameAccH) : null;
     return points.map((pt) => {
-      if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) return null;
+      if (!hasUv(pt)) return null;
       const u0 = unproject(Gprev, pt.u * safeW, (1 - pt.v) * safeH);
       if (!u0?.p) return null;
       const pNext = S ? apply(S, u0.p) : u0.p;
       projectInto(Gcurr, pNext, outBuf);
-      if (!Number.isFinite(outBuf[0]) || !Number.isFinite(outBuf[1])) return null;
-      const u = outBuf[0] / safeW, v = 1 - outBuf[1] / safeH;
-      return (u >= 0.005 && u <= 0.995 && v >= 0.005 && v <= 0.995) ? { u, v } : null;
+      return insideUv(outBuf, safeW, safeH);
     });
   }
 
@@ -686,7 +702,7 @@ export function transportChartPoints({
     const hasRot = Boolean(sphereView && prevSphereView);
     const A = sphereView, B = prevSphereView;
     return points.map((pt) => {
-      if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) return null;
+      if (!hasUv(pt)) return null;
       const u0 = unprojectSphere(GsPrev, pt.u * safeW, (1 - pt.v) * safeH);
       if (!u0?.p) return null;
       let pNext = u0.p;
@@ -702,9 +718,7 @@ export function transportChartPoints({
       }
       if (GsCurr.chartId === 0 && pNext[2] < 0.08) return null;
       projectSphereInto(GsCurr, pNext, outBuf);
-      if (!Number.isFinite(outBuf[0]) || !Number.isFinite(outBuf[1])) return null;
-      const u = outBuf[0] / safeW, v = 1 - outBuf[1] / safeH;
-      return (u >= 0.005 && u <= 0.995 && v >= 0.005 && v <= 0.995) ? { u, v } : null;
+      return insideUv(outBuf, safeW, safeH);
     });
   }
 
@@ -717,18 +731,16 @@ export function transportChartPoints({
       subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW,
     });
     return points.map((pt) => {
-      if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) return null;
+      if (!hasUv(pt)) return null;
       const u0 = unprojectEuclid(GePrev, pt.u * safeW, (1 - pt.v) * safeH);
       if (!u0?.z) return null;
       const wNext = frameAccE ? eApply(frameAccE, u0.z) : u0.z;
       projectEuclidInto(GeCurr, wNext, outBuf);
-      if (!Number.isFinite(outBuf[0]) || !Number.isFinite(outBuf[1])) return null;
-      const u = outBuf[0] / safeW, v = 1 - outBuf[1] / safeH;
-      return (u >= 0.005 && u <= 0.995 && v >= 0.005 && v <= 0.995) ? { u, v } : null;
+      return insideUv(outBuf, safeW, safeH);
     });
   }
 
-  return points.map((pt) => (pt && Number.isFinite(pt.u) && Number.isFinite(pt.v) ? { u: pt.u, v: pt.v } : null));
+  return points.map((pt) => (hasUv(pt) ? { u: pt.u, v: pt.v } : null));
 }
 
 const SRGB_TO_LIN = Float32Array.from({ length: 256 }, (_, i) => {
@@ -755,15 +767,12 @@ export function extractBackbufferSurveyHits(bytes, tapUvs, { maxOut = 16, minLum
   const cands = [];
   for (let i = 0; i < n; i++) {
     const pt = tapUvs[i];
-    if (!pt || !Number.isFinite(pt.u) || !Number.isFinite(pt.v)) continue;
+    if (!hasUv(pt)) continue;
     const l = decodeSrgbLuma(bytes, i);
     if (l >= minLuma && l <= maxLuma) cands.push({ u: pt.u, v: pt.v, l });
   }
-  cands.sort((a, b) => {
-    const aBand = a.l >= 0.32 && a.l <= 0.62 ? 0 : (a.l > 0.62 ? 1 : 2);
-    const bBand = b.l >= 0.32 && b.l <= 0.62 ? 0 : (b.l > 0.62 ? 1 : 2);
-    return aBand !== bBand ? aBand - bBand : Math.abs(a.l - 0.45) - Math.abs(b.l - 0.45);
-  });
+  const band = (l) => (l >= 0.32 && l <= 0.62 ? 0 : (l > 0.62 ? 1 : 2));
+  cands.sort((a, b) => band(a.l) - band(b.l) || Math.abs(a.l - 0.45) - Math.abs(b.l - 0.45));
   for (const c of cands) {
     if (out.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= minDistUv)) {
       out.push({ u: c.u, v: c.v, initLuma: c.l });
@@ -887,6 +896,24 @@ export function decodeCadenceBurstBytes(bytes, metaList = []) {
   return out;
 }
 
+// One sample of a picture's pace. A stopped one says nothing of it.
+export const sampleStopped = (s) => !s || s.paused || s.running === false;
+/** The time it stands for, in ms: its own, or `other` where it has none, within bounds. */
+export const sampleMs = (s, other) => clampVal(Number.isFinite(s.dtMs) && s.dtMs > 0 ? s.dtMs : other, 4, 250);
+/** Is the finer child of the picture the one that shows (faded in by half or more)? */
+export const childShows = (s) => Boolean(s.childActive) && (s.childBlend === undefined || s.childBlend >= 0.5);
+export const sampleMoves = (s) => Boolean(s.moving || s.zooming || (Number.isFinite(s.speedPx) && s.speedPx >= 0.15));
+const hasPixels = (s, minValidFrac) => Number.isFinite(s.wholeDiff) && (s.validFrac === undefined || s.validFrac >= minValidFrac);
+
+/** Fresh pictures a second, or null where none was counted; and the word for a pace of `ratio` fresh pictures to a frame. */
+export const freshFps = (frames, fresh, ms) => (frames > 0 && ms > 0 ? (1000 * fresh) / ms : null);
+export const subRateOf = (frames, still, drop, ratio) => (frames === 0 ? null
+  : still ? 'still'
+  : !drop ? 'full'
+  : ratio <= 0.32 ? 'quarter'
+  : ratio <= 0.62 ? 'half'
+  : 'reduced');
+
 /**
  * Summarize per-frame picture freshness/cadence from GPU diff samples and/or step clocks.
  * Distinguishes 60 Hz live frames from 30/15 Hz repeated-frame cadences while ignoring
@@ -900,9 +927,9 @@ export function summarizeCadenceSamples(samples, opts = {}) {
   const dts = [];
   let peakWholeDiff = 0, peakCenterDiff = 0;
   for (const s of list) {
-    if (!s || s.paused || s.running === false) continue;
+    if (sampleStopped(s)) continue;
     if (Number.isFinite(s.dtMs) && s.dtMs >= 4 && s.dtMs <= 250) dts.push(s.dtMs);
-    if (Number.isFinite(s.wholeDiff) && (s.validFrac === undefined || s.validFrac >= minValidFrac)) {
+    if (hasPixels(s, minValidFrac)) {
       if (s.wholeDiff > peakWholeDiff) peakWholeDiff = s.wholeDiff;
       if (Number.isFinite(s.centerDiff) && s.centerDiff > peakCenterDiff) peakCenterDiff = s.centerDiff;
     }
@@ -920,17 +947,15 @@ export function summarizeCadenceSamples(samples, opts = {}) {
   let hasExplicitStepDrop = false, hasMovingRun = false;
 
   for (const s of list) {
-    if (!s || s.paused || s.running === false) continue;
-    const dt = clampVal(Number.isFinite(s.dtMs) && s.dtMs > 0 ? s.dtMs : medianDt, 4, 250);
-    const hasPixel = Number.isFinite(s.wholeDiff) && (s.validFrac === undefined || s.validFrac >= minValidFrac);
-    const hasSteps = s.steps !== undefined && s.steps !== null && Number.isFinite(s.steps);
-    const hasChildSteps = Boolean(s.childActive) && (s.childBlend === undefined || s.childBlend >= 0.5) && s.childSteps !== undefined && s.childSteps !== null && Number.isFinite(s.childSteps);
-    const isMoving = Boolean(s.moving || s.zooming || (Number.isFinite(s.speedPx) && s.speedPx >= 0.15));
+    if (sampleStopped(s)) continue;
+    const dt = sampleMs(s, medianDt);
+    const hasSteps = Number.isFinite(s.steps), hasChildSteps = childShows(s) && Number.isFinite(s.childSteps);
+    const isMoving = sampleMoves(s);
     if (isMoving) hasMovingRun = true;
 
     let pixelFresh = null;
-    if (hasPixel) {
-      const childDom = Boolean(s.childActive) && (s.childBlend === undefined || s.childBlend >= 0.5) && Number.isFinite(s.centerDiff);
+    if (hasPixels(s, minValidFrac)) {
+      const childDom = childShows(s) && Number.isFinite(s.centerDiff);
       const metric = childDom ? (isMoving ? Math.max(s.wholeDiff, s.centerDiff) : s.centerDiff) : s.wholeDiff;
       const peakMetric = childDom ? Math.max(peakWholeDiff, peakCenterDiff) : peakWholeDiff;
       const thresh = isMoving ? Math.max(staleThresh, 0.10 * peakMetric) : staleThresh;
@@ -954,12 +979,8 @@ export function summarizeCadenceSamples(samples, opts = {}) {
     let fresh = null;
     if (typeof s.changed === 'boolean') {
       fresh = s.changed;
-    } else if (hasChildSteps && (s.childBlend === undefined || s.childBlend >= 0.5)) {
-      fresh = s.childSteps > 0;
-      if (!fresh) hasExplicitStepDrop = true;
-      if (pixelFresh === false && !isMoving) fresh = false;
-    } else if (hasSteps) {
-      fresh = s.steps > 0 || (hasChildSteps && s.childSteps > 0);
+    } else if (hasChildSteps || hasSteps) {
+      fresh = (hasChildSteps ? s.childSteps : s.steps) > 0;
       if (!fresh) hasExplicitStepDrop = true;
       if (pixelFresh === false && !isMoving) fresh = false;
     } else if (pixelFresh !== null) {
@@ -980,24 +1001,19 @@ export function summarizeCadenceSamples(samples, opts = {}) {
   }
 
   const cadenceRatio = frames > 0 ? freshFrames / frames : 1;
-  const effectiveFps = frames > 0 && totalMs > 0 ? (1000 * freshFrames) / totalMs : null;
+  const effectiveFps = freshFps(frames, freshFrames, totalMs);
   const parentStaleFrames = parentFrames - parentFreshFrames;
-  const parentEffectiveFps = parentFrames > 0 && parentTotalMs > 0 ? (1000 * parentFreshFrames) / parentTotalMs : null;
+  const parentEffectiveFps = freshFps(parentFrames, parentFreshFrames, parentTotalMs);
   const childStaleFrames = childFrames - childFreshFrames;
-  const childEffectiveFps = childFrames > 0 && childTotalMs > 0 ? (1000 * childFreshFrames) / childTotalMs : null;
+  const childEffectiveFps = freshFps(childFrames, childFreshFrames, childTotalMs);
   const pixelStaleFrames = pixelFrames - pixelFreshFrames;
-  const pixelEffectiveFps = pixelFrames > 0 && pixelTotalMs > 0 ? (1000 * pixelFreshFrames) / pixelTotalMs : null;
+  const pixelEffectiveFps = freshFps(pixelFrames, pixelFreshFrames, pixelTotalMs);
 
   const hasEvidenceOfLife = freshFrames >= 1 || (hasExplicitStepDrop && (hasMovingRun || parentFreshFrames >= 1 || childFreshFrames >= 1));
   const dropByOverall = frames >= 6 && staleFrames >= 2 && hasEvidenceOfLife && effectiveFps !== null && effectiveFps <= displayHz * dropRatio;
   const dropByChild = childFrames >= 6 && childStaleFrames >= 2 && (childFreshFrames >= 1 || hasMovingRun) && childEffectiveFps !== null && childEffectiveFps <= displayHz * dropRatio;
   const cadenceDrop = Boolean(dropByOverall || dropByChild);
-  const subRate = frames === 0 ? null
-    : (freshFrames === 0 && !hasExplicitStepDrop) ? 'still'
-    : !cadenceDrop ? 'full'
-    : cadenceRatio <= 0.32 ? 'quarter'
-    : cadenceRatio <= 0.62 ? 'half'
-    : 'reduced';
+  const subRate = subRateOf(frames, freshFrames === 0 && !hasExplicitStepDrop, cadenceDrop, cadenceRatio);
 
   return {
     frames,
