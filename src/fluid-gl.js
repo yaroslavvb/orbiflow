@@ -949,8 +949,13 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     simS.displayFilter = displayFilter; simS.stepRate = stepRate; simS.tier = lastRenderTier;
     simS.lastCanvasW = lastCanvasW; simS.lastCanvasH = lastCanvasH;
     const base = fluidPlan.simRes(devView, simS);
-    const res = jetVelocityRes(devView, simS, ctx.jetGrid, base);
-    ctx.jetRadius = res > base ? ctx.jetGrid.radius : 0;
+    const tcCover = domain && domain.kind === 'H' && domain.tc && domain.tc.N >= 2
+      && (!Array.isArray(domain.walls) || domain.walls.length < 12)
+      && displayFilter !== 'bilinear' && stepRate !== 2 && !devView.isPhone && lastRenderTier <= 1;
+    const tcMaxH = tcCover && domain.domHalf ? Math.max(domain.domHalf[0], domain.domHalf[1]) : (tcCover ? Math.max(domHx, domHy) : 0);
+    const simTarget = tcCover && tcMaxH >= 0.44 ? Math.max(base, 224) : base;
+    const res = jetVelocityRes(devView, simS, ctx.jetGrid, simTarget);
+    ctx.jetRadius = res > simTarget ? ctx.jetGrid.radius : 0;
     return res;
   };
 
@@ -968,11 +973,15 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     dyeS.DYE_RES = DYE_RES; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
     dyeS.lastCanvasW = lastCanvasW; dyeS.lastCanvasH = lastCanvasH; dyeS.powerVrD = isPowerVrD();
     const res = fluidPlan.dyeRes(devView, dyeS);
-    if (domain && domain.kind === 'H' && chart === 'uhp' && !dyeOnlyNow && displayFilter !== 'bilinear' && stepRate !== 2) {
-      if (devView.isPhone && tier <= 1) return Math.max(512, res);
-      if (!devView.isPhone && devView.isTouch && tier <= 1 && Math.min(lastCanvasW, lastCanvasH) >= 950 && Math.max(domHx, domHy) >= 0.55) {
+    if (domain && domain.kind === 'H' && !dyeOnlyNow && displayFilter !== 'bilinear' && stepRate !== 2) {
+      if (chart === 'uhp' && devView.isPhone && tier <= 1) return Math.max(512, res);
+      if (chart === 'uhp' && !devView.isPhone && devView.isTouch && tier <= 1 && Math.min(lastCanvasW, lastCanvasH) >= 950 && Math.max(domHx, domHy) >= 0.55) {
         return Math.max(1024, res);
       }
+      const tcMaxH = domain.tc && domain.tc.N >= 2 && (!Array.isArray(domain.walls) || domain.walls.length < 12)
+        ? (domain.domHalf ? Math.max(domain.domHalf[0], domain.domHalf[1]) : Math.max(domHx, domHy))
+        : 0;
+      if (tcMaxH >= 0.55 && !devView.isPhone && tier <= 1) return Math.max(1024, res);
     }
     return res;
   };
@@ -2254,7 +2263,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
           // (the ink grid while a zoom window is shown: src/plan-fluid.js, `dyeResUnderChild`)
           renderS.childActiveNow = childActiveNow; renderS.chart = chart; renderS.tierR = tierR;
           renderS.wantDyeRes = wantDyeRes; renderS.DYE_RES = DYE_RES;
-          if (!(currentDomain.kind === 'H' && chart === 'uhp' && wantDyeRes > DYE_RES)) {
+          if (!(currentDomain.kind === 'H' && (chart === 'uhp' || currentDomain.tc?.N >= 2) && wantDyeRes > DYE_RES)) {
             wantDyeRes = fluidPlan.dyeResUnderChild(devView, renderS);
           }
           let resized = false;

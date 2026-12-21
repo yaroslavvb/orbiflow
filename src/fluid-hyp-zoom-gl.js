@@ -444,10 +444,14 @@ vec2 hStreamUv(mat3 home, vec3 at) {
   p.z = sqrt(1.0 + dot(p.xy, p.xy));
   return 0.5 * ((toWin(p, uWinMode) - uWinCenter) / uWinHalf + 1.0);
 }
-// The window's coarsest texel on a grid of \`resF\`, in the plane's own length (zStreamCoarse): in the disc its
-// corner farthest from the middle, in the half-plane its lowest row.
+// The window's characteristic coarsest texel on a grid of \`resF\`, in the plane's own length (zStreamCoarse):
+// clamp disc corners inside r=0.60 and UHP rows above 0.65*center.y so wide windows never evaluate lam=25
+// outside the unit disc or flip abruptly between soft spots and ribbons across snapPitch steps.
 float hStreamWide(vec2 resF) {
-  vec2 corner = uWinMode != 0 ? vec2(uWinCenter.x, uWinCenter.y - uWinHalf.y) : abs(uWinCenter) + uWinHalf;
+  vec2 corner = uWinMode != 0
+    ? vec2(uWinCenter.x, max(uWinCenter.y * 0.65, uWinCenter.y - uWinHalf.y))
+    : abs(uWinCenter) + uWinHalf;
+  if (uWinMode == 0 && dot(corner, corner) > 0.36) corner *= 0.60 / length(corner);
   return max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(corner, uWinMode);
 }
 vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float back2, out vec2 backUv) {

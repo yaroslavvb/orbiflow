@@ -410,10 +410,12 @@ test('each window knows a stream in both ways it lays ink, and the piece\'s own 
     assert.ok(!/undefined|\[object|NaN/.test(src), `${name} ${key}`);
   }
   assert.equal(STREAM_INK_UNIFORMS.split('uniform').length, 4);
-  // (the hyperbolic window's coarsest texel: the disc's corner furthest from its middle, the half-plane's lowest row)
+  // (the hyperbolic window's characteristic coarsest texel: disc corner clamped inside r=0.60, UHP row >= 0.65*center.y
+  //  so wide zoom windows never evaluate lam=25 outside the unit disc and flip abruptly from ribbon to soft spot)
   for (const shaders of [HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS]) {
     const src = Object.values(shaders).find((v) => typeof v === 'string' && v.includes('zStreamInk(cur,'));
-    assert.ok(src.includes('vec2 corner = uWinMode != 0 ? vec2(uWinCenter.x, uWinCenter.y - uWinHalf.y) : abs(uWinCenter) + uWinHalf;'));
+    assert.ok(src.includes('vec2(uWinCenter.x, max(uWinCenter.y * 0.65, uWinCenter.y - uWinHalf.y))'));
+    assert.ok(src.includes('if (uWinMode == 0 && dot(corner, corner) > 0.36) corner *= 0.60 / length(corner);'));
     assert.ok(src.includes('return max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(corner, uWinMode);'));
   }
   for (const [name, src] of Object.entries({ INK_H_FS, INK_E_FS })) assert.ok(!/zStream|uInkFlow|swept/.test(src), `${name}: the piece's own ink is the soft spot`);

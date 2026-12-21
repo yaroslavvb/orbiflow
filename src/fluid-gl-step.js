@@ -1280,7 +1280,9 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
       ctx.setLastWritten((typeof cuspGL.lastWrittenFbo === 'function' && cuspGL.lastWrittenFbo()) || dyeFbo.read.fbo, ctx.simIsFloat);
     }
     if (mode === 0 && hypZoomGL && hypZoomGL.isActive()) {
-      if (velOnlySubstep && !ctx.multiscale && (longFrameFirstHalf || ctx.isPowerVrD || devNow.gpuClass === 'tablet_high' || (hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10)))) {
+      const dropHighResMotion = !(devNow.gpuClass === 'desktop_high' && tierNow === 0 && !ctx.isPowerVrD)
+        && hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10);
+      if (velOnlySubstep && !ctx.multiscale && (longFrameFirstHalf || ctx.isPowerVrD || devNow.gpuClass === 'tablet_high' || dropHighResMotion)) {
         ctx.skippedHypChildDt = Math.min(1 / 20, ctx.skippedHypChildDt + childBaseDt2D);
       } else {
         const lvH = ctx.lastViewH;
@@ -1333,7 +1335,7 @@ function stepTwoDFrame(ctx, dt, stepOpts, state) {
           hypChildAdvectS.multiscale = ctx.multiscale;
           hypChildAdvectS.lastShut = ctx.lastShut;
           hypChildAdvectS.dyeRes = hypZoomGL.dyeRes;
-          const hypAdvMode = (!ctx.multiscale && hypZoomGL.dyeRes >= 2048 && (!!ctx.lastShut || mAlpha > 0.10))
+          const hypAdvMode = (!ctx.multiscale && dropHighResMotion)
             ? 'semilag'
             : plan.hypChildAdvect(ctx.dev, hypChildAdvectS);
           stepTwoDChild(
