@@ -61,7 +61,7 @@ function periodCell(model, print) {
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
 // No readPixels, style/label overlays, extra solver step or page screenshot.
-export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark, onCellChange }) {
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange }) {
   let tile, ctx, shape = null, cell = null, journey = null, zoom = 1;
   function updateRoll() {
     const frame = { t: 1, tile: 0, ...journey, cell, zoom, cellScale: disc.cellScale };
@@ -73,8 +73,8 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
   }
   function reset(mode, patZoom) {
     zoom = patZoom;
-    const model = getModel(), id = mode && mode !== 'tiled' && printedShape(model);
-    const printKind = getPrint().kind;
+    const model = page.view.m, id = mode && mode !== 'tiled' && printedShape(model);
+    const printKind = page.print.kind;
     const discShape = isDiscShape(id);
     const ra = (id === 'double' || id === 'triple') && radialViewDraws(printKind) ? radialParam('equi') : 0;
     const useEqui = ra > 0 && fitsEqui(model, ra);
@@ -87,21 +87,21 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
     disc.setZoom(cell.disc ? 1 : 4.7 / (cell.span * disc.cellScale));
   }
   function fluidCell() {
-    const print = getPrint();
+    const print = page.print;
     return print.torusMode === 'paint' && (print.kind === 'jets' || print.kind === 'fluid') &&
-      getModel()?.st?.key === 'o' ? cell : null;
+      page.view.m?.st?.key === 'o' ? cell : null;
   }
   function paint() {
-    if (!cell || getPrint().torusMode !== 'paint') return;
+    if (!cell || page.print.torusMode !== 'paint') return;
     if (cell.disc && cell.reach !== undefined && radialParam('equi') !== cell.reach) {
-      reset(getPrint().torusMode, zoom);
+      reset(page.print.torusMode, zoom);
       onCellChange?.();
       return;
     }
     if (!cell.disc) {
-      const next = periodCell(getModel(), getPrint().kind);
+      const next = periodCell(page.view.m, page.print.kind);
       if (next && next.key !== cell.key) {
-        reset(getPrint().torusMode, zoom);
+        reset(page.print.torusMode, zoom);
         onCellChange?.();
         return;
       }
@@ -157,7 +157,7 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
     stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
   }
   function chart() {
-    if (!cell || getPrint().torusMode !== 'paint') return '';
+    if (!cell || page.print.torusMode !== 'paint') return '';
     return cell.disc ? (cell.reach !== undefined ? 'equi' : 'disc') : 'plane';
   }
   return { reset, paint, unfold, chart, get fluidCell() { return fluidCell(); }, get tiled() { return journey?.tile === 1; } };

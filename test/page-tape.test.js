@@ -81,8 +81,8 @@ const SPOILINGS = {
     ['page-loop.js', 'const encKey = encode(m), t0 = performance.now();', 'const encKey = encode(m);'],
   ],
   'a key of the bag wired to another field': [['page.js',
-    '  RGB, still, spans, finishChainGl,\n  getPrint: () => print,\n',
-    '  RGB, still, spans, finishChainGl,\n  getPrint: () => m,\n']],
+    '  touch, getTimes: () => times, isFeat, schedulePlayWarm,\n',
+    '  touch, getTimes: () => m, isFeat, schedulePlayWarm,\n']],
   // (outside a frame: the governor's rest timer, 680 ms after the last frame that moved, which read-loop edits. It goes
   //  off with Play on and no step in `globe` and `fluid`, where the short cut leaves the pane unasked)
   'a || short cut lost in a timer (the governor\'s rest)': [['page-loop.js',
@@ -96,7 +96,7 @@ test('the bag createPageLoop is handed is found in page.js, past strings, templa
   const page = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
   const bag = bagLiteralOf(page);
   assert.ok(bag && bag.startsWith('{') && bag.endsWith('}'), 'an object literal');
-  for (const key of ['getPrint: () => print', 'getTimes: () => times', 'getOmitGen: () => (tcOverlay && tcOverlay.omitFilter ? tcOverlay.omitFilter() : null)', 'getSphereChart: () => activeSphereChart()', 'flushSlide']) {
+  for (const key of ['getTimes: () => times', 'getOmitGen: () => (tcOverlay && tcOverlay.omitFilter ? tcOverlay.omitFilter() : null)', 'getSphereChart: () => activeSphereChart()', 'flushSlide']) {
     assert.ok(bag.includes(key), `the bag holds ${key}`);
   }
   // a scanner that counts brackets in a string, a template, a comment or a regular expression closes too soon
@@ -143,7 +143,7 @@ test('a tree taped twice is one tape, byte for byte, in every run; and every kin
   // draws with their arguments; timers; and the loop's own steps
   const all = first.flatMap((r) => r.lines);
   const has = (re, what) => assert.ok(all.some((l) => re.test(l)), what);
-  has(/^get glide → /, 'a read of a field'); has(/^get print → /, 'a read through a key');
+  has(/^get glide → /, 'a read of a field'); has(/^get times → /, 'a read through a key'); has(/^get print → /, 'a read of the print, whole');
   has(/^get \w+ → @\d+[A-Za-z]*[{[]/, 'a value read: an object with its content, the first time');
   has(/^paneBridge\.on → (true|false)$/, 'a value read off a part');
   has(/^set dirty2 ← false$/, 'a write of a field');
@@ -214,7 +214,7 @@ for (const [name, edits] of Object.entries(SPOILINGS)) {
       } else if (name === 'a clock read moved') {
         assert.match(a, /^page\.fluidy\(\) → /); assert.match(b, /^clock → \d/);
       } else {
-        assert.match(a, /^get print → /); assert.match(b, /^get m → /);
+        assert.match(a, /^get times → /); assert.match(b, /^get m → /);
       }
       // and where in src/ each side wrote the line
       assert.match(clean.places[i], /^src\/(?:page-loop\.js:\d+|frame-state\.js:\d+ ← src\/page-loop\.js:\d+)$/);
@@ -240,7 +240,7 @@ test('what changes nothing is one tape: the gate\'s plan kept in a record of the
 // The record, made the two ways a page.js has made it (spec-state, section 1): by a façade, a getter and a setter over
 // each of its `let`s, or as the store, createPageState() with no argument. The copy has a page-state.js of the tree's own
 // rows (`rows`), and the call page.js makes its record by is changed to the one asked for; the loop reads and writes the
-// record itself.
+// record itself. The print is one name, as it is on the tape: the loop hands it to the painters whole.
 const PAGE_STATE = (rows) => `export const PAGE = Object.freeze({
 ${rows.map(([f, rec]) => `  ${f}: Object.freeze({ rec: '${rec}', from: 'src/page.js', init: null }),`).join('\n')}
 });
@@ -255,10 +255,11 @@ export function createPageState(src) {
     } else r[f] = row.init;
   }
   for (const r of Object.values(recs)) Object.seal(r);
+  Object.defineProperty(recs, 'print', { get: () => (src ? src.print : {}), enumerable: true });
   return Object.freeze(recs);
 }
 `;
-const ROWS = Object.entries(createPageState()).flatMap(([rec, fields]) => Object.keys(fields).map((f) => [f, rec]));
+const ROWS = Object.entries(createPageState()).filter(([rec]) => rec !== 'print').flatMap(([rec, fields]) => Object.keys(fields).map((f) => [f, rec]));
 /** The record this tree's page.js makes: pageRecordOf. */
 const OWN_RECORD = pageRecordOf(fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8'));
 /**
@@ -267,7 +268,7 @@ const OWN_RECORD = pageRecordOf(fs.readFileSync(path.join(REPO, 'src', 'page.js'
  * each of `after`, an edit of page-loop.js made where its text stands once. `rows`: each field, and its record.
  */
 function recordCopy({ make = 'facade', wire = {}, rows = ROWS, skip = [], after = [] } = {}) {
-  const accessors = ROWS.filter(([f]) => !skip.includes(f)).map(([f]) => `get ${f}() { return ${wire['get ' + f] || f}; }, set ${f}(v) { ${wire['set ' + f] || f} = v; }`).join(', ');
+  const accessors = ROWS.filter(([f]) => !skip.includes(f)).map(([f]) => `get ${f}() { return ${wire['get ' + f] || f}; }, set ${f}(v) { ${wire['set ' + f] || f} = v; }`).concat('get print() { return print; }').join(', ');
   const own = `createPageState(${OWN_RECORD.args})`, call = make === 'store' ? 'createPageState()' : `createPageState({ ${accessors} })`;
   const pageEdits = make === 'none' ? [['page.js', `const ${OWN_RECORD.name} = ${own};\n`, ''], ['page.js', "\nimport { createPageState } from './page-state.js';", '']]
     : own === call ? [] : [['page.js', `const ${OWN_RECORD.name} = ${own};\n`, `const ${OWN_RECORD.name} = ${call};\n`]];

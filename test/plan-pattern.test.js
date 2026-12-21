@@ -280,7 +280,7 @@ const setDirty2 = (v) => { hear('setDirty2'); eff('setDirty2', v); };
 // (the page's records, as draw2 reads and writes them now: each field through the getter or the setter above, so that
 // both bodies are heard asking the same things)
 const page = pageOf({
-  getModel, getFeats, getFeatAt, getSel, getActive, getPv, getProbe, setProbe, getMoves, getMovedAt, getSlideUntil, getPendingSlide, getGlide, getChartKind, getUhpAngle, getRiemannView,
+  getModel, getFeats, getFeatAt, getPrint, getSel, getActive, getPv, getProbe, setProbe, getMoves, getMovedAt, getSlideUntil, getPendingSlide, getGlide, getChartKind, getUhpAngle, getRiemannView,
   isDecomposing, setScStale, setSc, getSc, getCollarFor, getCollarFast, setCollar, setCollarFor, setCollarFast, getCollar, getSharpAnchor, setSharpAnchor, getTagsSeeded, setTagsSeeded,
   getCutInkCached, setDirty2,
 });
@@ -1107,7 +1107,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   const m = page.view.m;
   const feats = page.view.feats;
   const featAt = page.view.featAt;
-  const print = getPrint();
+  const print = page.print;
   const sel = page.choice.sel;
   const active = page.choice.active;
   const pv = page.choice.pv;

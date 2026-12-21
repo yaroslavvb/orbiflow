@@ -10,6 +10,7 @@ const nameOf = (field) => NAMED[field] || field[0].toUpperCase() + field.slice(1
 export function pageOf(bag) {
   const page = {};
   for (const [rec, fields] of Object.entries(createPageState())) {
+    if (rec === 'print') { Object.defineProperty(page, rec, { enumerable: true, get: () => (bag.getPrint ? bag.getPrint() : fields) }); continue; }   // (handed whole)
     page[rec] = {};
     for (const field of Object.keys(fields)) {
       const name = nameOf(field), given = () => bag['get' + name] || bag['is' + name], taken = () => bag['set' + name];

@@ -555,6 +555,8 @@ export async function recordRun({ root, run: runId, where: keepWhere = true, cov
         rec = {};
         for (const [r, of] of Object.entries(store)) {
           if (!of || typeof of !== 'object') { rec[r] = of; continue; }
+          // (a record the world here holds whole is one name on the tape: the print, which the painters are handed whole)
+          if (Object.prototype.hasOwnProperty.call(W, r)) { Object.defineProperty(rec, r, { get: () => reads(r), enumerable: true }); continue; }
           const o = {}, frozen = Object.isFrozen(of);
           for (const f of Object.keys(of)) {
             Object.defineProperty(o, f, {
@@ -570,7 +572,7 @@ export async function recordRun({ root, run: runId, where: keepWhere = true, cov
       }
       if (rec && typeof rec === 'object') {
         names.set(rec, pageDecl.name);
-        for (const [r, o] of Object.entries(rec)) if (o && typeof o === 'object' && !names.has(o)) names.set(o, `${pageDecl.name}.${r}`);
+        for (const [r, { value: o }] of Object.entries(Object.getOwnPropertyDescriptors(rec))) if (o && typeof o === 'object' && !names.has(o)) names.set(o, `${pageDecl.name}.${r}`);
       }
       table.set(pageDecl.name, rec);
     };

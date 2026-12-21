@@ -71,7 +71,7 @@ export function createPaneBridge(deps) {
     deps.ensureCommas();
     const m = page.view.m;
     const feats = page.view.feats;
-    const print = deps.getPrint();
+    const print = page.print;
     const frames = framesOf(m, print.theta), out = [];
     for (const x of feats) {
       const polys = print.polys[x.i];
@@ -109,7 +109,7 @@ export function createPaneBridge(deps) {
    */
   function markRefsOf(T, raw) {
     const m = page.view.m;
-    const print = deps.getPrint();
+    const print = page.print;
     const refs = {}, frames = framesOf(m, print.theta);
     for (const c of T.A.classes) {
       if (!(c.n > 1) || !c.verts || !c.verts.length) continue;

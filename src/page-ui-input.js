@@ -932,7 +932,6 @@ export function createPrintMenuUI(deps) {
     quotientName = () => 'Quotient',
     marksDefault,
     marksOn,
-    getPrint,
     getFluid,
     getGovernor,
     getFidelity,
@@ -990,7 +989,7 @@ export function createPrintMenuUI(deps) {
 
   // Space the available configurations evenly. Only the thumb uses an index.
   // The count belongs to the current Jets domain, which can change while the menu is open.
-  const showsJets = () => getPrint().kind === 'jets' && getPrint().surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
+  const showsJets = () => page.print.kind === 'jets' && page.print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
   let wellsKey = '';
   function syncJetWellsUI() {
     if (!printWellsEl || !wellsRangeEl) return;
@@ -1028,7 +1027,7 @@ export function createPrintMenuUI(deps) {
    * pants, or whose every piece is one, has nothing to choose. The cut belongs to the print (print.cut), is said in
    * the address (`cut`), and changes nothing of the surface: the scissors' cuts, the figure and the sliders stay.
    */
-  const showsPants = () => getPrint().kind === 'pants' && getPrint().surfacePrint !== 'plane' && hasPants(page.view.m);
+  const showsPants = () => page.print.kind === 'pants' && page.print.surfacePrint !== 'plane' && hasPants(page.view.m);
   const CUT_SAID = { own: 'the surface\'s own', linked: 'neighbours linked', paired: 'neighbours paired', chain: 'one after another', chain2: 'one after another, from the second', cross: 'the first with the third', across: 'across the surface\'s own' };
   let cutKey = '';
   function syncPantsCutUI() {
@@ -1053,7 +1052,7 @@ export function createPrintMenuUI(deps) {
         return option;
       }));
     }
-    const at = Math.max(0, names.indexOf(getPrint().cut));
+    const at = Math.max(0, names.indexOf(page.print.cut));
     cutRangeEl.value = String(at);
     cutOutEl.textContent = (at + 1) + '/' + names.length;
     cutRangeEl.setAttribute('aria-valuetext', 'cut ' + (at + 1) + ' of ' + names.length + ': ' + (CUT_SAID[names[at]] || names[at]));
@@ -1061,7 +1060,7 @@ export function createPrintMenuUI(deps) {
 
   /** Show another of the surface's cuts (by its name; one it has not got leaves the cut as it is). Gives the cut shown. */
   function setPantsCut(name, { commit = true } = {}) {
-    const print = getPrint(), m = page.view.m;
+    const print = page.print, m = page.view.m;
     if (!hasPants(m) || !pantsCutNames(m).includes(name) || name === print.cut) return print.cut;
     getSkipLog()?.recordEvent?.('pantsCut', { from: print.cut, to: name });
     print.cut = name;
@@ -1139,7 +1138,7 @@ export function createPrintMenuUI(deps) {
    */
   function syncTimeColorKey() {
     if (!printTcEl) return;
-    const kind = getPrint().kind, m = page.view.m, still = kind === 'scrolls', on = tcSummary(undefined, !still);
+    const kind = page.print.kind, m = page.view.m, still = kind === 'scrolls', on = tcSummary(undefined, !still);
     printTcEl.hidden = (!!m && m.kind === 'B') || !takesTc(kind);
     const why = !printTcEl.hidden && typeof deps.getTcKeyOff === 'function' ? (deps.getTcKeyOff(still) || '') : '';
     const isOpen = typeof deps.isTimeColorOpen === 'function' && !!deps.isTimeColorOpen();
@@ -1201,7 +1200,7 @@ export function createPrintMenuUI(deps) {
   }
   function syncPrintUI() {
     const m = page.view.m;
-    const print = getPrint();
+    const print = page.print;
     const isBad = !!m && m.kind === 'B';
     if (printPickBtn) {
       printPickBtn.disabled = isBad;
@@ -1285,7 +1284,7 @@ export function createPrintMenuUI(deps) {
   function openPrintMenu(focusItem = false) {
     if (!printMenuEl || !printPickBtn) return;
     closeViewsNote(false);
-    listed(getPrint().kind);
+    listed(page.print.kind);
     syncPrintUI();
     printMenuOpen = true;
     const begun = printDrawer.onWay();
@@ -1318,7 +1317,7 @@ export function createPrintMenuUI(deps) {
   function applyPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
     if (!PRINTS.includes(kind)) return false;
     const m = page.view.m;
-    const print = getPrint();
+    const print = page.print;
     const fluid = getFluid();
     const governor = getGovernor();
     const fidelity = getFidelity();
@@ -1443,7 +1442,7 @@ export function createPrintMenuUI(deps) {
       wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });
       cutRangeEl.addEventListener('input', () => {
         const name = cutRangeEl.disabled ? undefined : pantsCutNames(page.view.m)[Number(cutRangeEl.value)];
-        if (name === undefined || name === getPrint().cut) return;
+        if (name === undefined || name === page.print.cut) return;
         tuneCut();
         setPantsCut(name, { commit: false });
       });

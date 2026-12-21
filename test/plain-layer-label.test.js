@@ -109,7 +109,6 @@ test('n-1215-175109: createPrintMenuUI labels the unpainted Shape layer Plain an
       fluidy: () => false,
       marksDefault: () => true,
       marksOn: () => true,
-      getPrint: () => print,
       getFluid: () => ({ getViscosity: () => 0.75, setViscosity() {}, applyOnPrintChange: () => false }),
       getGovernor: () => ({ resetWindow() {}, suppressMotionAdaptation() {} }),
       getFidelity: () => ({ suppress() {} }),
@@ -127,7 +126,7 @@ test('n-1215-175109: createPrintMenuUI labels the unpainted Shape layer Plain an
       touch() {},
       request() {},
       onSetPrint() {},
-      page: { view: { m }, choice: { printWant: 'jets' }, pane: {} },
+      page: { view: { m }, print, choice: { printWant: 'jets' }, pane: {} },
     });
 
     ui.syncPrintUI();

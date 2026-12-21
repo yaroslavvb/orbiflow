@@ -149,7 +149,7 @@ export function ghostExposureFields(snap, stepPx) {
 export function createPageFidelity(deps) {
   const {
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, c2El, c3El, p2El = null, zipcEl = null, unfcEl = null, isDark,
-    getPrint, getDisc, getFluid, getChainGl, getClocksView = null, getMotionPacer, getStage, getPaneBridge, getPane,
+    getDisc, getFluid, getChainGl, getClocksView = null, getMotionPacer, getStage, getPaneBridge, getPane,
     getPlayCtrl, getFluidInitStats, getFstate, getLodGov,
     getSlideSettleFrames, decSlideSettleFrames, getFrameDrawCount, getLastFrameBlurred,
     isShown2, isShown3, fluidy, activeChart, isRosette,
@@ -248,7 +248,7 @@ export function createPageFidelity(deps) {
 
   const meter = createPageMeter({
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, isDark,
-    getModel: () => page.view.m, getPrint, getDisc, getFluid, getChainGl, getStage, getMotionPacer,
+    getModel: () => page.view.m, getPrint: () => page.print, getDisc, getFluid, getChainGl, getStage, getMotionPacer,
     getGovernor: () => governor, getSkipLog: () => skipLog, getTimes,
     getC2El: () => c2El, getC3El: () => c3El, getFrameDrawCount,
     isInTick: () => page.hand.inTick, isShown2, isShown3, isSurfaceGuestActive: surfaceGuestActiveNow, fluidy, activeChart, fitMain,
@@ -435,7 +435,7 @@ export function createPageFidelity(deps) {
       ...ghostExposureFields(snap, stepPx),
       missingGather: snap.missingGather,
       spanPx: Math.min(snap.w > 0 ? snap.w : 800, snap.h > 0 ? snap.h : 600),
-      edges: printEdges(getPrint()?.kind),
+      edges: printEdges(page.print.kind),
     });
     if (ghostRes?.counted) {
       meter.markMetaDirty();
@@ -665,9 +665,9 @@ export function createPageFidelity(deps) {
     if (nowMs - lastWavesProbeAt < minGap) return;
     const wavesEl = c2El.parentElement?.querySelector?.('canvas.waves-gl') || null;
     if (!wavesEl || wavesEl.width < 32 || wavesEl.height < 32) return;
-    const kind = getPrint()?.kind || '', here = meter.inTurn();
+    const kind = page.print.kind || '', here = meter.inTurn();
     const take = (pixels) => here(() => {
-      if (isPageHiddenNow() || !isShown2() || (getPrint()?.kind || '') !== kind) return;
+      if (isPageHiddenNow() || !isShown2() || (page.print.kind || '') !== kind) return;
       const popsBefore = fidelity.pops(), gradeBefore = fidelity.grade();
       fidelity.sampleCanvasPixels(pixels, 32, 32, { ...opts, flipY: false });
       if (fidelity.pops() !== popsBefore || fidelity.grade() !== gradeBefore) {
@@ -700,7 +700,7 @@ export function createPageFidelity(deps) {
   }
 
   function sampleWavesFidelity(exposurePx = 0) {
-    const fluid = getFluid(), print = getPrint();
+    const fluid = getFluid(), print = page.print;
     const wGl = fluid?.apiSlice?.()?.waves?.()?.gl || null;
     const wScale = Number.isFinite(wGl?.scale) && wGl.scale > 0
       ? Math.max(0.25, Math.min(1, wGl.scale))
@@ -716,7 +716,7 @@ export function createPageFidelity(deps) {
   }
 
   function sampleNonFluidFidelity({ slidingNow = false, exposurePx = 0, t } = {}) {
-    const disc = getDisc(), m = page.view.m, print = getPrint(), fstate = getFstate(), lodGov = getLodGov();
+    const disc = getDisc(), m = page.view.m, print = page.print, fstate = getFstate(), lodGov = getLodGov();
     const ls = disc?.lodState ? disc.lodState() : null;
     const li = disc?.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
     const sc = Number.isFinite(ls?.scale) && ls.scale > 0
@@ -819,7 +819,7 @@ export function createPageFidelity(deps) {
 
   function afterFrameFidelity(ctx, { blurNow, activeDraw, camAcc, cameraSnap }) {
     if (idleSleepCtrl?.isSleeping()) return { isFluidNow: false, lastActiveAt, idleTicks };
-    const t = ctx.t, m = page.view.m, print = getPrint(), disc = getDisc(), fluid = getFluid();
+    const t = ctx.t, m = page.view.m, print = page.print, disc = getDisc(), fluid = getFluid();
     const stage = getStage(), paneBridge = getPaneBridge(), pane = getPane(), playCtrl = getPlayCtrl();
     const fstate = getFstate(), lodGov = getLodGov(), glide = page.hand.glide, pendingSlide = page.hand.pendingSlide;
     const patZoom = page.view.patZoom, shown2Now = isShown2(), shown3Now = isShown3(), fluidInitStats = getFluidInitStats();
@@ -1550,13 +1550,13 @@ export function createPageFidelity(deps) {
     getUiFlagsFn = typeof getUiFlags === 'function' ? getUiFlags : null;
     if (fidelity.ppt() === null) {
       if (isShown3() && !isShown2()) {
-        sampleSurfaceFidelity(getStage(), page.view.m, getPrint(), getFluid());
+        sampleSurfaceFidelity(getStage(), page.view.m, page.print, getFluid());
       } else if (fluidy()) {
         const fl0 = getFluid();
         const fm0 = fl0 && !(fl0.isWaves && fl0.isWaves()) ? fl0.getFidelityMetrics?.() : null;
         if (fm0) fidelity.sampleMetrics(fm0);
         else if (fl0?.isWaves?.()) sampleWavesFidelity();
-        else fidelity.sampleMetrics({ ppt: 1, simPpt: 1, drsScale: 1, source: getPrint()?.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });
+        else fidelity.sampleMetrics({ ppt: 1, simPpt: 1, drsScale: 1, source: page.print.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });
       } else {
         sampleNonFluidFidelity();
       }
@@ -1609,7 +1609,7 @@ export function createPageFidelity(deps) {
       getBuildMark: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD_MARK__ ? String(window.__ORBIFLOW_BUILD_MARK__) : ''),
       getAddressHash: () => { const last = page.layout.addrLast; return last ? '#' + last : (typeof location !== 'undefined' ? (location.hash || '') : ''); },
       getView: () => {
-        const m = page.view.m, print = getPrint(), fl = getFluid(), pc = getPlayCtrl(), ui = getUiFlags();
+        const m = page.view.m, print = page.print, fl = getFluid(), pc = getPlayCtrl(), ui = getUiFlags();
         return {
           sig: m ? sigText(m) : '', kind: m ? m.kind : '', print: print.surfacePrint || print.kind, chart: m ? activeChart() : '',
           mode: ui.unfoldOpen ? 'unfold' : ui.zipOpen ? 'zip' : ui.full ? 'full' : (fluidy() && !print.surfacePrint ? fl.getMode() : ui.mainTab),
@@ -1629,7 +1629,7 @@ export function createPageFidelity(deps) {
       },
       onTabReturn: (info) => {
         if (!info) return;
-        const print = getPrint();
+        const print = page.print;
         fidelity.suppress(450);
         fidelity.recordAnomaly(info.kind || (info.reload ? 'tab-return-reload' : 'tab-return'), {
           tabReturnMs: Number.isFinite(info.hiddenMs) ? Math.round(info.hiddenMs) : 0,
@@ -1642,7 +1642,7 @@ export function createPageFidelity(deps) {
         }
       },
       onNoopClick: (detail) => {
-        const print = getPrint();
+        const print = page.print;
         fidelity.recordAnomaly('noop-click', {
           control: detail?.control || detail?.id || '',
           reason: detail?.reason || detail?.note || '',

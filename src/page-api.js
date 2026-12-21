@@ -26,7 +26,7 @@ export function installPageApi(deps) {
   const {
     $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap,
     motionPacer, playCtrl, viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI,
-    chromeUI, pathUI, centreUI, viewUI, getPenTaps, getPenHover, getAbout, getZipView, getUnfView, getPrint, getMainTab, isDark, isShown2,
+    chromeUI, pathUI, centreUI, viewUI, getPenTaps, getPenHover, getAbout, getZipView, getUnfView, getMainTab, isDark, isShown2,
     isShown3, activeChart, figured, styleOf, figureTheta, marksOn, fullAddress, ensureGeoFresh,
     ensureLayoutFresh, ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, aim, aims, aimLook, bandState,
     playable, goOn, goLine, choose, setChart, setZoom, setMain, setDecompose, setInfo, setTheme,
@@ -189,11 +189,11 @@ export function installPageApi(deps) {
     geoWorker: () => geoWorker.stats(),
     lodStill,
     kagome: () => {
-      const print = getPrint();
+      const print = page.print;
       return print.kind === 'kagome' && wv.picked ? wv.picked.map((p) => ({ color: p.color, classes: p.classes.map((c) => ({ ...c })) })) : null;
     },
     kagomePile: () => {
-      const print = getPrint();
+      const print = page.print;
       return print.kind === 'kagome' && wv.pile ? wv.pile.map((g) => ({ color: g.color, over: g.over.slice() })) : null;
     },
     kagomeStatus: () => ({ ...evalKagomeStatus(true) }),
@@ -291,7 +291,7 @@ export function installPageApi(deps) {
     state: () => {
       const m = page.view.m;
       const feats = page.view.feats;
-      const print = getPrint();
+      const print = page.print;
       const ks = evalKagomeStatus(true);
       const ab = getAbout();
       return {
@@ -384,7 +384,7 @@ export function installPageApi(deps) {
       const m = page.view.m;
       return {
         sig: m ? sigText(m) : '',
-        print: getPrint().kind,
+        print: page.print.kind,
         chart: activeChart(),
         playing: !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go'),
         decomposing: !!page.layout.decomposing,
@@ -446,7 +446,7 @@ export function installPageApi(deps) {
     setZoom,
     setPrint: (kind, listed = false) => setPrint(kind, !listed),
     // (the Pants layer's cut, by its name: pants-cuts.js. Without a name: the cut shown)
-    pantsCut: (name) => (name === undefined ? getPrint().cut : printMenuUI.setPantsCut(name)),
+    pantsCut: (name) => (name === undefined ? page.print.cut : printMenuUI.setPantsCut(name)),
     paintView: () => disc.paintView(),
     setMain,
     setDecompose,
@@ -466,7 +466,7 @@ export function installPageApi(deps) {
     commaStats: () => disc.commaStats(),
     figures: () => {
       const m = page.view.m;
-      const print = getPrint();
+      const print = page.print;
       const feats = page.view.feats;
       if (!m || !figured(print.kind)) return null;
       ensureGeoFresh();

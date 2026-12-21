@@ -1,7 +1,7 @@
 // page-state.js — the page's state. page.js makes it once, keeps it as `page` and hands it whole to its parts, and each
 // of them reads and writes page.<record>.<field>. A new piece of state is one line here, in the record it belongs to.
 //
-// Each record is sealed, so a write to a name that is not here throws, and the six are frozen together. A field's name
+// Each record is sealed, so a write to a name that is not here throws, and the seven are frozen together. A field's name
 // stands in one record only. What page.js has to work out from the page (its address, its elements) starts as undefined,
 // and is set in page.js before anything asks for it. test/page-state.test.js holds all of this, and holds every
 // page.<record>.<field> written in src/ to a field that is here.
@@ -54,6 +54,25 @@ export function createPageState() {
       // of the two); another surface (put down); an address. A cut that takes the place away leaves the id with no
       // place, which is none.
       centreAt: null,
+    }),
+
+    /** The pattern's print, and what is worked out for it. The painters are handed it whole. */
+    print: Object.seal({
+      kind: 'chain',                        // which print it is
+      theta: [],                            // how far each figure is turned about its feature, in the order of view.feats
+      size: [],                             // the size of each feature's figure, for the prints that draw figures (commas.js)
+      shift: [],                            // how far along its waist the figure of a cut's end was slid, to stand clear of the others (placesFor)
+      polys: [],                            // the outlines of the figures
+      under: null,                          // and the shapes under them, where the print has some
+      cornerSize: [],                       // the same three for the corners of a hyperbolic surface's mirrors, which are no features there
+      corner: [],
+      cornerUnder: null,
+      cut: 'own',                           // the Pants' cut: the surface's own, or one of its ready-made cuts by name (pants-cuts.js)
+      scrollFrame: null,                    // where the copies of Scrolls, Clocks and Draw stand after a cut moved (scroll-frame.js); null: where the surface puts them
+      torusMode: '',                        // the Surface wears it: 'paint', 'tiled' while it is unfolded, or 'plane' with nothing on it; '' when it does not
+      unpainted: false,                     // he took it off the Surface (Plain): a coating only, the pattern keeps its print
+      /** What the Surface shows, by the names of the list of prints: 'plane', the print's own, or '' for its figure. */
+      get surfacePrint() { return this.torusMode === 'plane' ? 'plane' : this.torusMode && this.kind; },
     }),
 
     /** What the hand is doing, and has just done. */

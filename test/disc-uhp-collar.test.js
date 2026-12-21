@@ -98,9 +98,10 @@ function sceneOf(s, [W, H], { angle, zoom, R }) {
     page: {
       view: { m, moves: 0, feats, featAt, chartKind: 'uhp', uhpAngle: angle, patZoom: zoom },
       choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'surface' }, pane: { collar: s.collars.chain },
+      print: { kind: 'chain', corner: [], size: [], cornerSize: [] },
     },
     ensureGeoFresh() {}, setSceneState: (sc) => { got = sc; },
-    getDisc: () => disc, getFluid: () => ({ hasDomain: () => false }), getPrint: () => ({ kind: 'chain', corner: [], size: [], cornerSize: [] }),
+    getDisc: () => disc, getFluid: () => ({ hasDomain: () => false }),
     getLodGov: () => ({ jsEma: 0, lod: 0, hasDir: false }), getGovernor: () => null, isPaneOn: () => false, isInLodStill: () => false,
     both: () => false, fluidy: () => false, marksOn: () => true,
     strandy: () => true, fluidHasStructuralOverlay: () => false, figured: () => false, figureTheta: () => feats.map(() => 0),

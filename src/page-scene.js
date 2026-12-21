@@ -118,7 +118,7 @@ export function createSceneHelper(deps) {
   function setKagomeState(st, key, quiet = true) {
     kagomeState = st;
     kagomeStateKey = key;
-    if (quiet || deps.getPrint().kind !== 'kagome') return;
+    if (quiet || deps.page.print.kind !== 'kagome') return;
     const tag = st ? (st.ok ? 'ok' : String(st.reason)) : '';
     if (tag !== kagomeSaid) { kagomeSaid = tag; deps.say(); }
   }
@@ -175,7 +175,7 @@ export function createSceneHelper(deps) {
   function sceneRadius() {
     const m = deps.page.view.m;
     const disc = deps.getDisc();
-    const print = deps.getPrint();
+    const print = deps.page.print;
     if (m.kind === 'E') return Math.min(20 / (disc.cellScale || 1), disc.radius());
     let reach = 0;
     const collar = deps.page.pane.collar;
@@ -197,7 +197,7 @@ export function createSceneHelper(deps) {
 
   function weaveOf(raw, lit) {
     const m = deps.page.view.m;
-    const print = deps.getPrint();
+    const print = deps.page.print;
     const disc = deps.getDisc();
     const feats = deps.page.view.feats;
     const times = deps.getTimes();
@@ -266,7 +266,7 @@ export function createSceneHelper(deps) {
 
   function chainOf(opts = {}) {
     const m = deps.page.view.m;
-    const print = deps.getPrint();
+    const print = deps.page.print;
     const feats = deps.page.view.feats;
     if (m.kind === 'B') return [];
     const kind = opts.outlines ? 'outlines' : (deps.fluidy() ? 'chain' : print.kind);
@@ -308,7 +308,7 @@ export function createSceneHelper(deps) {
     const featAt = deps.page.view.featAt;
     const disc = deps.getDisc();
     const fluid = deps.getFluid();
-    const print = deps.getPrint();
+    const print = deps.page.print;
     const lodGov = deps.getLodGov();
     const governor = deps.getGovernor();
     const paneOn = deps.isPaneOn();

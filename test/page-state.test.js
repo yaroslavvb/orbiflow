@@ -1,4 +1,4 @@
-// The page's state (src/page-state.js): six sealed records, frozen together, a field in one of them only; and every
+// The page's state (src/page-state.js): seven sealed records, frozen together, a field in one of them only; and every
 // page.<record>.<field> written in src/ is a field that is there. A write to a name that is not there throws, but a
 // read of one says undefined and nothing more, so the reads are held here, by the text of src/.
 
@@ -10,20 +10,27 @@ import { fileURLToPath } from 'node:url';
 import { createPageState } from '../src/page-state.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SIX = ['view', 'choice', 'hand', 'figure', 'layout', 'pane'];
+const RECORDS = ['view', 'choice', 'print', 'hand', 'figure', 'layout', 'pane'];
+/** What is worked out from a record's fields, and is not written. */
+const WORKED_OUT = ['print.surfacePrint'];
+/** The records that the parts may take whole: the print, which the painters are handed. */
+const WHOLE = ['print'];
 /** Each field's record, by the field's name. */
 const RECORD_OF = new Map(Object.entries(createPageState()).flatMap(([rec, fields]) => Object.keys(fields).map((f) => [f, rec])));
 
-test('six records, sealed, frozen together: no field and no record can be added, taken away or misspelt', () => {
+test('seven records, sealed, frozen together: no field and no record can be added, taken away or misspelt', () => {
   const page = createPageState();
-  assert.deepEqual(Object.keys(page), SIX);
+  assert.deepEqual(Object.keys(page), RECORDS);
   assert.throws(() => { page.another = {}; }, TypeError);
-  for (const rec of SIX) {
+  for (const rec of RECORDS) {
     const first = Object.keys(page[rec])[0];
     assert.throws(() => { page[rec].notAField = 1; }, TypeError, `a field added to ${rec}`);
     assert.throws(() => { delete page[rec][first]; }, TypeError, `${rec}.${first} taken away`);
     assert.throws(() => { page[rec] = {}; }, TypeError, `${rec} replaced`);
-    for (const f of Object.keys(page[rec])) { page[rec][f] = SIX; assert.equal(page[rec][f], SIX, `${rec}.${f} is the page's to write`); }
+    for (const f of Object.keys(page[rec])) {
+      if (WORKED_OUT.includes(`${rec}.${f}`)) assert.throws(() => { page[rec][f] = RECORDS; }, TypeError, `${rec}.${f} written`);
+      else { page[rec][f] = RECORDS; assert.equal(page[rec][f], RECORDS, `${rec}.${f} is the page's to write`); }
+    }
   }
 });
 
@@ -34,7 +41,7 @@ test('a field\'s name stands in one record only', () => {
 
 test('each state is its own: nothing one holds is held by another', () => {
   const a = createPageState(), b = createPageState();
-  for (const rec of SIX) {
+  for (const rec of RECORDS) {
     assert.notEqual(a[rec], b[rec]);
     for (const [f, v] of Object.entries(a[rec])) {
       if (v === null || typeof v !== 'object') continue;
@@ -48,7 +55,7 @@ test('each state is its own: nothing one holds is held by another', () => {
 
 const ID = '[A-Za-z_$][\\w$]*';
 const CHAIN = new RegExp(`(?<![\\w$])page\\s*\\??\\.\\s*(${ID})\\s*\\??\\.\\s*(${ID})`, 'g');
-const NOT_BY_NAME = new RegExp(`(?<![\\w$])page\\s*\\??\\.\\s*(${SIX.join('|')})(?![\\w$])(?!\\s*\\??\\.\\s*[A-Za-z_$])`, 'g');
+const NOT_BY_NAME = new RegExp(`(?<![\\w$])page\\s*\\??\\.\\s*(${RECORDS.filter((r) => !WHOLE.includes(r)).join('|')})(?![\\w$])(?!\\s*\\??\\.\\s*[A-Za-z_$])`, 'g');
 /**
  * What a text reaches of the page's records, read as text (comments and strings too: a chain written anywhere is
  * held): { chains, faults }. A chain `page.<rec>.<field>` (on any head: `deps.page.hand.glide`; `?.` and line breaks
@@ -63,7 +70,7 @@ function chainsIn(text) {
   let chains = 0;
   for (const m of text.matchAll(CHAIN)) {
     const [all, rec, f] = m, at = RECORD_OF.get(f);
-    if (SIX.includes(rec)) {
+    if (RECORDS.includes(rec)) {
       chains++;
       if (at !== rec) faults.push(`${lineOf(m.index)}: ${flat(all)}: ${at ? `${f} is a field of ${at}, not of ${rec}` : `no field of ${rec} is named ${f}`}`);
     } else if (at) faults.push(`${lineOf(m.index)}: ${flat(all)}: ${rec} is no record of the page; ${f} is a field of ${at}`);

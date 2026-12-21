@@ -193,14 +193,7 @@ const renderZoom = () => paintingTorus() ? disc.zoom : page.view.patZoom;
 const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
 const unslide = () => { if (page.hand.farCut !== null) { page.hand.farCut = null; sayAnew(); } };
 
-const print = {
-  torusMode: '', unpainted: false,
-  get surfacePrint() { return this.torusMode === 'plane' ? 'plane' : this.torusMode && this.kind; },
-  kind: 'chain', theta: [], size: [], shift: [], polys: [], under: null, corner: [], cornerUnder: null, cornerSize: [],
-  // (the Pants layer's cut: 'own', the surface's, or one of its ready-made cuts by name. pants-cuts.js. Owned by the
-  // slider "Cut" in the list of prints; set by an address's `cut`, and back to 'own' when another surface is opened.)
-  cut: 'own',
-};
+const print = page.print;
 const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'];
 /**
  * The Pants layer (`pants-print.js`; his typed ask of Sat 19 Dec 2026: "Add the pairs of pants view from Klein's
@@ -517,7 +510,6 @@ const paneBridge = createPaneBridge({
   perf,
   spanPanePush: spans.spanPanePush,
   finishGlSync,
-  getPrint: () => print,
   getDisc: () => disc,
   getTimes: () => times,
   getLastFrameBlurred: () => (pageLoop ? pageLoop.getLastFrameBlurred() : false),
@@ -555,7 +547,6 @@ const pageFidelity = createPageFidelity({
     const token = page.choice.sel.map(endTokens(page.view.m).of).join('');
     return token.length === page.choice.sel.length ? token : null;
   },
-  getPrint: () => print,
   getDisc: () => disc,
   getFluid: () => fluid,
   isDrawPainting: () => isDrawPrint(print.kind) && drawUi.isPainting(),
@@ -1915,7 +1906,6 @@ function schedulePlayWarm(delayMs = 420) {
 
 const sceneCtrl = createSceneHelper({
   ensureGeoFresh,
-  getPrint: () => print,
   getDisc: () => disc,
   getFluid: () => fluid, getTimes: () => times,
   getLodGov: () => pageLoop.lodGov, getGovernor: () => governor,
@@ -1962,7 +1952,6 @@ function ensureScene() {
 pageLoop = createPageLoop({
   stage2, motionPacer, stage, disc, fluid, paneBridge, pane, playCtrl, sceneCtrl, pageFidelity,
   RGB, still, spans, finishChainGl,
-  getPrint: () => print,
   getSphereChart: () => activeSphereChart(), getPatZoom: renderZoom,
   getDrawing: () => surfaceViews.drawing(),
   getActiveTouchPtrs: () => activeTouchPtrs,
@@ -2539,7 +2528,6 @@ function syncTorus(force = false, allowDefault = true) {
 printMenuUI = createPrintMenuUI({
   $, PRINTS, entryOf, noPrintOn, defaultPrintOf, isWoven, figured, fluidy, enginePrint, marksDefault, marksOn,
   quotientName: (model) => subtilingName(model) || 'Quotient',
-  getPrint: () => print,
   getFluid: () => fluid, getGovernor: () => governor,
   getFidelity: () => fidelity, getPageFidelity: () => pageFidelity, getSkipLog: () => pageFidelity.getSkipLog(),
   getPlayCtrl: () => playCtrl, closeViewsNote, hostFoot: () => chromeUI.hostFoot(), sizeFigures, evalKagomeStatus, wovenKind, paneBuild, say, address, touch,
@@ -3257,7 +3245,7 @@ installPageApi({
   $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap, motionPacer, playCtrl,
   viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI, viewUI,
   getPenTaps: inputUI.penTaps, getPenHover, getAbout: () => about, getZipView: () => zipView, getUnfView: () => unfView,
-  getPrint: () => print, getMainTab: () => page.layout.mainTab, surfaceViews,
+  getMainTab: () => page.layout.mainTab, surfaceViews,
   isDark, isShown2: shown2, isShown3: shown3,
   activeChart, figured, styleOf, figureTheta, marksOn, fullAddress, address, ensureGeoFresh, ensureLayoutFresh,
   ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, aim, aims, aimLook, bandState, playable, goOn, goLine,

@@ -18,7 +18,7 @@ function setup(t) {
   globalThis.document = new EventTarget();
   globalThis.getComputedStyle = () => ({ position: 'absolute' });
   t.after(() => { delete globalThis.document; delete globalThis.getComputedStyle; });
-  const print = { kind: 'jets' }, page = { view: { m: { kind: 'H' } } };
+  const print = { kind: 'jets' }, page = { view: { m: { kind: 'H' } }, print };
   const events = [], updates = [];
   let overrides = {};
   const fluid = {
@@ -30,7 +30,7 @@ function setup(t) {
     },
   };
   const ui = createPrintMenuUI({
-    $: id => els[id], page, getPrint: () => print, getFluid: () => fluid,
+    $: id => els[id], page, getFluid: () => fluid,
     touch: () => updates.push('touch'), address: () => updates.push('address'),
     getSkipLog: () => ({ recordEvent: (name, data) => events.push({ name, ...data }) }),
   });

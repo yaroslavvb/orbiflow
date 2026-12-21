@@ -643,10 +643,10 @@ test('222× UHP Clocks carries the same visible labels as the full walk, even on
   const scene = createSceneHelper({
     page: {
       view: { m: model, moves: 0, feats, featAt: new Map(feats.map((f) => [f.key, f])), chartKind: 'uhp', uhpAngle: angle, patZoom: 1 },
-      pane: { collar: [] },
+      pane: { collar: [] }, print: { kind: 'clocks' },
     },
     ensureGeoFresh: noop, getDisc: () => control,
-    getFluid: noop, getPrint: () => ({ kind: 'clocks' }), getLodGov: () => ({ jsEma: 0, lod: 0 }),
+    getFluid: noop, getLodGov: () => ({ jsEma: 0, lod: 0 }),
     getGovernor: noop, isPaneOn: no, isInLodStill: no, strandy: no, both: no, fluidy: no, marksOn: no,
     figureTheta: empty, figured: no, setSceneState: (sc) => { full = sc; },
   });
@@ -709,8 +709,8 @@ test('zoomed in on the disc and on Klein\'s chart, every band in sight is in the
       const feats = featuresOf(m), collar = rimsMapToCollar(rims(m, Object.fromEntries(feats.map((f) => [f.key, 0]))), feats), of = new Map(feats.map((f, i) => [f.key, i])), reach = Math.max(...collar.map((c) => (c && c.reach) || 0));
       const G = chartGeom(chart, v.width > 900 ? v.width / 2 : v.width, v.height, 0, zoom), disc = { radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), hasChainGL: () => true };
       const { sceneRadius } = createSceneHelper({
-        page: { view: { m, chartKind: chart, feats }, pane: { collar } },
-        getDisc: () => disc, getPrint: () => ({ kind: 'chain', size: [], cornerSize: [] }),
+        page: { view: { m, chartKind: chart, feats }, pane: { collar }, print: { kind: 'chain', size: [], cornerSize: [] } },
+        getDisc: () => disc,
         strandy: () => true, figured: no, getGovernor: none,
       });
       const R = sceneRadius(), whole = R > 2.5 ? Math.cosh(R - 0.65) : Infinity, corner = cornerRadius(G); if (!Number.isFinite(corner)) continue;
@@ -728,9 +728,8 @@ test('zoomed in on the disc and on Klein\'s chart, every band in sight is in the
   }
   // (a figure reaches 0.83 of its size from its place, and the prints that draw neither keep the scene they had)
   const G = chartGeom('disc', 688, 894, 0, 3), helper = (over) => createSceneHelper({
-    page: { view: { m: { kind: 'H' }, chartKind: 'disc' }, pane: { collar: [] } },
+    page: { view: { m: { kind: 'H' }, chartKind: 'disc' }, pane: { collar: [] }, print: { kind: 'commas', size: [0.4, 1], cornerSize: [0.3] } },
     getDisc: () => ({ radius: () => viewRadius(G), cornerAt: () => cornerRadius(G), hasChainGL: () => true }),
-    getPrint: () => ({ kind: 'commas', size: [0.4, 1], cornerSize: [0.3] }),
     strandy: no, figured: no, getGovernor: none, ...over,
   }).sceneRadius();
   assert.ok(Math.abs(helper({ figured: () => true }) - (cornerRadius(G) + 0.83 + 0.65)) < 1e-9);

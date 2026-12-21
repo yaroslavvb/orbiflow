@@ -151,7 +151,6 @@ export function createPageLoop(deps) {
     still,
     spans,
     finishChainGl,
-    getPrint,
     getSphereChart,
     getPatZoom,
     getDrawing,
@@ -234,7 +233,7 @@ export function createPageLoop(deps) {
   geoWorker.setOnResult((res) => {
     const m = page.view.m;
     if (!res || !res.ok || !res.rims || !m || m.kind !== 'H') return;
-    const print = getPrint();
+    const print = page.print;
     const curKey = (fluidy() && !fluid.hasDomain() ? 'chain' : print.kind) + '|' + encode(m);
     if (res.key !== curKey) return;
     const converted = rimsMapToCollar(res.rims, page.view.feats);
@@ -591,7 +590,7 @@ export function createPageLoop(deps) {
     const m = page.view.m;
     const feats = page.view.feats;
     const featAt = page.view.featAt;
-    const print = getPrint();
+    const print = page.print;
     const sel = page.choice.sel;
     const active = page.choice.active;
     const pv = page.choice.pv;
@@ -1190,7 +1189,7 @@ export function createPageLoop(deps) {
         return { kind: 'E', X: { k: -0.5 * X.br / rk, br: 0, bi: 0 }, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, lattice: null, tent: true };
       }
       const V = m.st.view, scE = disc.scaleE;
-      const [lv1, lv2] = planeSublatticeVectors(m, fm, getPrint()?.kind);
+      const [lv1, lv2] = planeSublatticeVectors(m, fm, page.print.kind);
       const v1 = lv1 ? [scE * (V[0] * lv1[0] + V[1] * lv1[1]), scE * (V[3] * lv1[0] + V[4] * lv1[1])] : null;
       const v2 = (lv1 && lv2) ? [scE * (V[0] * lv2[0] + V[1] * lv2[1]), scE * (V[3] * lv2[0] + V[4] * lv2[1])] : null;
       const lattice = (fm.rosette || !v1) ? null : buildPlaneLattice(v1, v2);
@@ -1258,7 +1257,7 @@ export function createPageLoop(deps) {
       if (blurNow) blurredDrawCount++;
       lastFrameBlurred = blurNow || fstate.fluidShutNow;
       if (!blurNow) playExposure = null;
-      else if (!still && shown2() && playCtrl.getPlay()?.kind === 'go' && getPrint().kind === 'chain' && fstate.motion) {
+      else if (!still && shown2() && playCtrl.getPlay()?.kind === 'go' && page.print.kind === 'chain' && fstate.motion) {
         playExposure = { model: page.view.m, chart: activeChart(), motion: fstate.motion, t };
       }
 
@@ -1284,14 +1283,14 @@ export function createPageLoop(deps) {
           if (glCanvas && glCanvas.width >= 32 && glCanvas.height >= 32 && glCanvas.style.visibility !== 'hidden') {
             const boxW = disc.rect?.()?.width || glCanvas.clientWidth || glCanvas.width;
             const dprNow = boxW > 0 ? glCanvas.width / boxW : 1;
-            const mSnap = page.view.m, printKindSnap = getPrint()?.kind || '';
+            const mSnap = page.view.m, printKindSnap = page.print.kind || '';
             const edge = leadingEdgeOfMotion(vxCss, vyCss);
             const bandCssPx = Math.max(4, Math.min(10, Math.round(travelCssPx)));
             edgeBandProbe.sample(t, glCanvas, {
               edge,
               dpr: dprNow,
               bandCssPx,
-              valid: () => shown2() && page.view.m === mSnap && (getPrint()?.kind || '') === printKindSnap,
+              valid: () => shown2() && page.view.m === mSnap && (page.print.kind || '') === printKindSnap,
               done: (hit) => {
                 pageFidelity.fidelity.recordAnomaly('edge-color-band', {
                   edge: hit.edge,
@@ -1411,10 +1410,10 @@ export function createPageLoop(deps) {
       const jsLod = lodGov.jsEma > 10.5 ? Math.min(1, (lodGov.jsEma - 10.5) / 5.0) : 0;
       lodGov.lod = Math.max(0, Math.min(1, Math.max(lodGov.velEma, jsLod)));
       if (motion && lodGov.jsEma > (lockDrs ? 15.0 : 13.5)) {
-        limitBusyMotion(motion, getPrint().kind);
+        limitBusyMotion(motion, page.print.kind);
       }
       const chartKind = page.view.chartKind;
-      const workloadKey = `${sigText(m)}|${activeChart()}|${getPrint().kind}`;
+      const workloadKey = `${sigText(m)}|${activeChart()}|${page.print.kind}`;
       const hardMotion = (
         (m.kind === 'H' && straightRim(chartKind) && (lodGov.velEma >= 0.20 || (m.st && (m.st.B || 0) > 0 && lodGov.velEma >= 0.14)))
         || (m.kind === 'H' && fluidy() && chartKind !== 'disc' && lodGov.velEma >= 0.28)
@@ -1436,7 +1435,7 @@ export function createPageLoop(deps) {
     if (playExposure && !playing) {
       const age = (t - playExposure.t) / 100;
       if (age > 0 && age < 1 && fstate.restSnap && lastFrameBlurred && !swiping && !gliding &&
-          !disc.hasHand() && !fstate.hadSlide && !fstate.hadPhase && shown2() && getPrint().kind === 'chain' &&
+          !disc.hasHand() && !fstate.hadSlide && !fstate.hadPhase && shown2() && page.print.kind === 'chain' &&
           playExposure.model === m && playExposure.chart === activeChart()) {
         fstate.motion = rampedMotion(playExposure.motion, (1 - age) ** 2 * (1 + 2 * age));
       } else playExposure = null;
@@ -1451,8 +1450,8 @@ export function createPageLoop(deps) {
     }
   }, { order: 20, perfSpan: false });
 
-  const torusPrint = createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark, onCellChange: () => { page.pane.dirty2 = true; request(); } });
-  const paintingTorus = () => getPrint()?.torusMode === 'paint';
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange: () => { page.pane.dirty2 = true; request(); } });
+  const paintingTorus = () => page.print.torusMode === 'paint';
   function renderSurface(ctx) {
     if (!page.view.m || !shown3()) return;
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
@@ -1585,7 +1584,7 @@ export function createPageLoop(deps) {
       page.pane.dirty2 = false;
       draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion);
       fstate.drewPattern2 = true;
-    } else if (fstate.animating && shown2() && page.view.m?.kind !== 'B' && usesScrollLayout(getPrint()?.kind) && !isMotif(getPrint()?.kind)) {
+    } else if (fstate.animating && shown2() && page.view.m?.kind !== 'B' && usesScrollLayout(page.print.kind) && !isMotif(page.print.kind)) {
       // Animated scroll-layout prints yield their own tick while paneAnimating() is true.
       // When a gesture hits a wall (zoom limit, cusp fence, frieze lockY) so dirty2 stays false,
       // sync them through draw2 on this frame so their animation never pauses (n-1212-195919).
