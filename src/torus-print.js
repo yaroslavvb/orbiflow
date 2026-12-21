@@ -2,25 +2,27 @@
 // needed to get back to the same colour and time. Keep the visible camera
 // and its URL independent of the plane used to supply the texture.
 import { printedUnfold } from './printed-unfold.js';
-import { printedShape } from './printed-shapes.js';
+import { isDiscShape, printedShape } from './printed-shapes.js';
 import { modelOfEuclid } from './euclidean.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 import { apply, inv } from './hyp.js';
 import { doubleDomain } from './double-domain.js';
+import { tripleDomain } from './triple-domain.js';
 import { radialParam } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
 
-// True when all four hexagons of the oo fundamental domain sit inside 92% of the equidistant disc radius,
-// so switching the offscreen texture to `equi` gives uniform texel density on both handles without clipping
+// True when all hexagons of the oo/ooo fundamental domain sit inside 92% of the equidistant disc radius,
+// so switching the offscreen texture to `equi` gives uniform texel density on all handles without clipping
 // when Pattern is panned far off-centre.
 export function fitsEqui(model, reach) {
   if (!(reach > 0)) return false;
-  const dom = doubleDomain(model);
+  const id = printedShape(model);
+  const dom = id === 'triple' ? tripleDomain(model) : id === 'double' ? doubleDomain(model) : null;
   if (!dom || !model?.geo?.hex) return false;
   const read = inv(dom.camera);
   const limit = Math.cosh(0.92 * reach);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < model.geo.hex.length; i++) {
     const verts = model.geo.hex[i].verts;
     for (let p = 0; p < 2; p++) {
       const F = dom.frames[i][p];
@@ -73,9 +75,10 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
     zoom = patZoom;
     const model = getModel(), id = mode && mode !== 'tiled' && printedShape(model);
     const printKind = getPrint().kind;
-    const ra = id === 'double' && radialViewDraws(printKind) ? radialParam('equi') : 0;
+    const discShape = isDiscShape(id);
+    const ra = (id === 'double' || id === 'triple') && radialViewDraws(printKind) ? radialParam('equi') : 0;
     const useEqui = ra > 0 && fitsEqui(model, ra);
-    cell = id === 'double' ? (useEqui ? { disc: true, reach: ra } : { disc: true }) : id ? periodCell(model, printKind) : null;
+    cell = discShape ? (useEqui ? { disc: true, reach: ra } : { disc: true }) : id ? periodCell(model, printKind) : null;
     shape = cell ? printedUnfold(model, cell) : null;
     updateRoll();
     if (!cell || mode !== 'paint') { stage.setTorusTile?.(null); tile = ctx = null; return; }
@@ -124,14 +127,24 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
     ctx.resetTransform();
     ctx.fillStyle = isDark() ? '#141418' : '#ffffff';
     ctx.fillRect(0, 0, size, size);
-    if (cell.disc) ctx.setTransform(size/box.width, 0, 0, size/box.height, size/2, size/2);
-    else {
+    if (cell.disc) {
+      const s = size / Math.min(box.width, box.height);
+      ctx.setTransform(s, 0, 0, s, size / 2, size / 2);
+    } else {
       const [a,b,c,d] = cell.inverse, scale = size / disc.scaleE;
       ctx.setTransform(a*scale, b*scale, c*scale, d*scale, size/2, size/2);
     }
     ctx.translate(-box.width/2, -box.height/2);
     let pitch = Infinity;
-    for (const layer of stage2.querySelectorAll('canvas:not(#tc-over)')) {
+    const layers = [...stage2.querySelectorAll('canvas:not(#tc-over)')];
+    const hasGlLayer = cell.disc && layers.some((l) => {
+      if (l.hidden || !l.width || !l.height) return false;
+      if (!l.classList.contains('chain-gl') && !l.classList.contains('fluid-gl') && !l.classList.contains('waves-gl')) return false;
+      const st = getComputedStyle(l);
+      return st.display !== 'none' && st.visibility !== 'hidden';
+    });
+    for (const layer of layers) {
+      if (hasGlLayer && layer.id === 'c2') continue;
       if (layer.hidden || !layer.width || !layer.height) continue;
       const style = getComputedStyle(layer);
       if (style.display === 'none' || style.visibility === 'hidden') continue;

@@ -6,6 +6,7 @@ import { axesOf, qconj, qpow, qmul, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
 import { mul as product } from './hyp.js';
 import { printFrame } from './printed-unfold.js';
+import { isDiscShape } from './printed-shapes.js';
 
 const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
 // Turn the band so the jet near its seam is visible from the start.
@@ -42,7 +43,7 @@ export function printedHullCamera(f, c, out) {
 // At t=1 the vertex shader's axes are constant and its flat mix is zero.
 export function emitPrintedHull(G, shape) {
   const { pos, norm, tri } = shape.mesh.at(1);
-  const { r, u, e } = axesOf(shape.start ?? (shape.id === 'double' ? home : band));
+  const { r, u, e } = axesOf(shape.start ?? (isDiscShape(shape.id) ? home : band));
   const p = [0, 0, 0], n = [0, 0, 0], unused = [0, 0, 0, 0];
   const base = G.pn();
   G.room(pos.length / 3, tri.length);

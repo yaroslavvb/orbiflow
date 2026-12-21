@@ -1,10 +1,12 @@
 // The printed figure, one flat domain and its neighbours share one set of
 // coordinates. At the end the native Pattern canvas takes over. Never start
 // a second simulation or step it just to draw another copy.
-import { printedShape } from './printed-shapes.js';
+import { isDiscShape, printedShape } from './printed-shapes.js';
 import { doubleDomain } from './double-domain.js';
 import { createDoubleCopies } from './double-copies.js';
 import { createDoubleMesh } from './double-mesh.js';
+import { tripleDomain, createTripleCopies, createTripleMesh } from './triple-domain.js';
+import { hypPillowDomain, createHypPillowCopies, createHypPillowMesh } from './hyp-pillow-domain.js';
 import { createCylinder } from './mirror-cylinder.js';
 import { createPillow } from './unfold-pillow.js';
 import { handleWorld, tileMesh } from './unfold-handle.js';
@@ -46,6 +48,34 @@ export function printedUnfold(model, cell) {
       },
     };
   }
+  if (id === 'triple') {
+    const domain = tripleDomain(model);
+    if (!domain) return null;
+    const view = inv(domain.camera);
+    const mesh = createTripleMesh(domain);
+    let flat, copies;
+    return { id, mesh, view, camera: tile => discView(view, ease((tile - 0.8)/0.2)),
+      get copies() { return copies ??= createTripleCopies(model, domain); },
+      get flat() {
+        if (!flat) {
+          const m = tileMesh(handleWorld('h:ooo'), 5, 10);
+          flat = { uv: domain.uv(m), tri: new Uint16Array(m.tri) };
+        }
+        return flat;
+      },
+    };
+  }
+  if (id === 'hyp-pillow') {
+    const domain = hypPillowDomain(model);
+    if (!domain) return null;
+    const view = inv(domain.camera);
+    const mesh = createHypPillowMesh(domain);
+    let copies;
+    return { id, mesh, view, camera: tile => discView(view, ease((tile - 0.8)/0.2)),
+      get copies() { return copies ??= createHypPillowCopies(); },
+      flat: mesh.at(0),
+    };
+  }
   if (id !== 'cylinder' && id !== 'pillow') return null;
   const [a,b,c,d] = cell.inverse;
   // World -> Pattern's saved camera -> CSS (y down) -> UV in the exact
@@ -64,7 +94,7 @@ export function printedUnfold(model, cell) {
 // As the last ring settles, fill the infinite remainder from the same
 // texture, then carry the eye to the saved Pattern camera.
 export function printFrame({ shape, t, tile, zoom, cellScale }, width, height, openW = width) {
-  const disc = shape.id === 'double', full = tile >= 0.8;
+  const disc = isDiscShape(shape.id), full = tile >= 0.8;
   const fw = openW > 2 ? openW : width;
   const target = zoom * (disc ? 1 : flatFit(width, height, {cellScale})/(0.47*Math.min(fw, height)));
   const scale = 0.94*Math.min(fw, height)*Math.pow(target, ease((tile-0.8)/0.2));

@@ -1177,9 +1177,10 @@ const guestKinds = createGuestKinds({
 });
 // (other drawings of the same surface: the key at the upper left of the Surface and its board, page-surface-views.js.
 // The figure is what the scissors, Unfold and Zip it up work on: while any of them is up, it is in front)
+const keepPrintOnDec = () => decomposing && !!printedShape(m) && !print.unpainted;
 surfaceViews = createSurfaceViews({
   key: $('sv-key'), board: $('sv-board'), stage, getModel: () => m, isDark,
-  figureOnly: () => decomposing || !!guestFrame || !!guestFigure || !!(zipView && zipView.isOpen()) || !!(unfView && unfView.isOpen() && !unfView.onTorus()),
+  figureOnly: () => (decomposing && !keepPrintOnDec()) || !!guestFrame || !!guestFigure || !!(zipView && zipView.isOpen()) || !!(unfView && unfView.isOpen() && !unfView.onTorus()),
   redraw: () => { syncTorus(); markViewSwitch(); dirty3 = true; request(); },
   changed: () => { if (m && !addrQuiet) address(); },
   swapped: () => {

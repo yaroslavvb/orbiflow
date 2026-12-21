@@ -155,7 +155,8 @@ test('Cut-to-Surface Unfold gather, lead morph, and tiling stay finite without f
 test('printedShape, doubleDomain, printedUnfold, chartGeom, and Surface mesh invariants hold across multi-pants orbifolds', () => {
   for (const sig of ['2222222222222', '2222222222', '222222', '22222', '333333', '3333', 'oo', 'oii', '532']) {
     const m = makeModel(sig);
-    assert.equal(printedShape(m), sig === 'oo' ? 'double' : '');
+    const want = sig === 'oo' ? 'double' : (sig === 'oii' || sig === '532') ? '' : 'hyp-pillow';
+    assert.equal(printedShape(m), want, sig);
     if (sig === 'oo') {
       const dom = doubleDomain(m);
       assert.ok(dom && dom.camera.every(Number.isFinite) && dom.view.every(Number.isFinite));
