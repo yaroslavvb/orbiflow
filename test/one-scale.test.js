@@ -172,7 +172,7 @@ test('the page has no Multiscale box: the Jets are at one scale, and the fluid c
   assert.ok(js.includes("typeof fluid.setMultiscale === 'function'"));
   assert.ok(js.includes("typeof fluid.getMultiscale === 'function'"));
   assert.ok(js.includes('let jetsMultiscale = MULTISCALE_DEFAULT;'));
-  assert.ok(js.includes("multiscale: (on) => (on === undefined ? getMultiscale() : setMultiscale(on)),"), 'orbiflow.fluid.multiscale');
+  assert.ok(js.includes('multiscale: askOrSet(getMultiscale, setMultiscale),'), 'orbiflow.fluid.multiscale');
   assert.doesNotMatch(js, /look\.multi\b/, 'no address sets it');
   // the loop hands it on with every tuning it gives the fluid
   const rec = recordingGl();

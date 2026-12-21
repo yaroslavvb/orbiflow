@@ -41,7 +41,7 @@ export function createPageTimeColor({
     const d = tcFluidDomain();
     if (d) return d.tc ? d.tc.base : d;
     const key = domainShapeKey(page.view.m);
-    if (tcBaseMemo.key !== key) { let base = null; try { base = baseFluidDomain(page.view.m); } catch { base = null; } tcBaseMemo = { key, base }; }
+    if (tcBaseMemo.key !== key) { let base = null; try { base = baseFluidDomain(page.view.m); } catch { /* it has none */ } tcBaseMemo = { key, base }; }
     return tcBaseMemo.base;
   }
   // (the piece whose generators the card lists. A rosette of more symmetries than the fluid has room for has a piece of
@@ -83,7 +83,7 @@ export function createPageTimeColor({
     if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };
     if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
       let plan = null;
-      try { plan = tcPlanOn(model, base); } catch { plan = null; }
+      try { plan = tcPlanOn(model, base); } catch { /* no plan, and tcInfo says why */ }
       const problem = !plan && tcAddressText(model)
         ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
       const previous = clocksPlanMemo.problem;
@@ -105,7 +105,7 @@ export function createPageTimeColor({
   }
   // (a change of the assignment is a new piece of surface for the fluid, which the loop takes up at its next frame, and
   // a new address; the key in the list of prints says what is on)
-  tcListen((a, how) => {
+  tcListen((_, how) => {
     printMenuUI.syncTimeColorKey();
     if (!page.view.m) return;
     syncRingCopies();

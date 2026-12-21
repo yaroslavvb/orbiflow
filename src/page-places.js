@@ -211,7 +211,7 @@ export function createPagePlaces({
         : page.view.m.kind === 'E' ? mul3(invIso('E', P.Vi), mul3(M, P.Vi))
           : page.view.m.kind === 'S' ? mul3(P.view, mul3(M, invIso('S', P.view))) : null;
       what = Mpic ? describeIso(page.view.m.kind, Mpic) : null;
-    } catch { what = null; }
+    } catch { /* no motion of the picture */ }
     return isoTargetOf(page.view.m.kind, what, { withLimit: true });
   }
   /** Right-clicking a generator row in Time + Color centres the picture on that generator (n-1219-125855). */
@@ -288,7 +288,7 @@ export function createPagePlaces({
   let placeLit = false;
   function lightPlace(pt) {
     let M = null;
-    try { M = pt ? playCtrl.placeMatrix(pt.id, tcCardBase()) : null; } catch { M = null; }
+    try { M = pt ? playCtrl.placeMatrix(pt.id, tcCardBase()) : null; } catch { /* a place that no generator goes with */ }
     if (M) { placeLit = true; getTcOverlay().show(M); }
     else if (placeLit) { placeLit = false; getTcOverlay().hide(); }
   }

@@ -29,7 +29,7 @@ export function createPageTheme({
     try { kept = localStorage.getItem(THEME_KEY); if (kept !== 'light' && kept !== null) localStorage.removeItem(THEME_KEY); } catch { /* nothing kept */ }
     rootEl.dataset.theme = kept === 'light' ? 'light' : 'dark';
   }
-  const isDark = () => (rootEl.dataset.theme === 'light' ? false : true);
+  const isDark = () => rootEl.dataset.theme !== 'light';
   function setTheme(want) {
     if (want !== 'dark' && want !== 'light') return;
     if (getPageFidelity()) getPageFidelity().fidelity.suppress(450);

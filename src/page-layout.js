@@ -4,6 +4,7 @@
 //   setDecompose(on)        the scissors: the surface can be cut, and its cuts' cards are up
 //   setToy(on)              the phone's compact page
 //   syncOpen()              the cuts' cards: which is open, and whether they are tabs
+//   startLayout()           the page's first layout, and what a window that changes its shape asks for
 //   rowKeys(), standReset() the keys beside the field are those of the picture in front, and the target stands with it
 //   shown2(), shown3()      is the pattern in sight, and the surface; both(), figureAlone()
 
@@ -198,19 +199,29 @@ export function createPageLayout({
     if (!quiet && page.view.m) address();
   }
 
+  let mainTop;                                                                   // (--main-top as it was last written)
   function fitMain() {
     if (!slotMain || getChromeUI().isFull()) return;
     const top = Math.round(slotMain.getBoundingClientRect().top + (window.scrollY || 0));
-    if (fitMain.top === top) return;
-    fitMain.top = top;
+    if (mainTop === top) return;
+    mainTop = top;
     rootEl.style.setProperty('--main-top', top + 'px');
     invalidateLayouts();
     redrawAll();
   }
 
+  /** The page's first layout: the compact page or not, the keys beside the field; and the same as the window changes its shape. */
+  function startLayout() {
+    page.layout.toyAsked = [toyOf(location.hash), toyOf(location.search)].find((t) => t !== null) === true;
+    const fitToy = () => setToy(toyDue(), { quiet: true });
+    fitToy();
+    onMq(phoneMq, fitToy);
+    rowKeys();
+    for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); });
+  }
+
   return {
     wideMq, shortSideMq, syncDecOff, both, shown2, shown3, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
-    onMq, standReset, setMain, figureAlone, resetFigure, rowKeys, setDecompose, phoneMq, toyDue, cardsAreTabs, syncOpen, setToy,
-    fitMain,
+    setMain, figureAlone, resetFigure, setDecompose, toyDue, cardsAreTabs, syncOpen, setToy, fitMain, startLayout,
   };
 }

@@ -29,7 +29,6 @@ import { parseSoftSizes, setSoftSizes } from './exposure.js';
 import { tcSetLiveTest } from './tc-store.js';
 import { parseToplineParam } from './page-meter.js';
 import { tcKeyOff } from './tc-ui.js';
-import { toyOf } from './toy.js';
 import { createPlayController } from './play-controller.js';
 import { createViewsUI, createFunnelAim } from './page-views.js';
 import { createSceneHelper, WEAVE } from './page-scene.js';
@@ -74,12 +73,9 @@ import { createPageBoot } from './page-boot.js';
 const page = createPageState();
 
 const $ = (id) => document.getElementById(id);
-const INITIAL_SEARCH = typeof location !== 'undefined' ? (location.search || '') : '';
-const INITIAL_HASH = typeof location !== 'undefined' ? (location.hash || '') : '';
+const INITIAL_SEARCH = location.search, INITIAL_HASH = location.hash;
 const IS_IOS_WK_THIRD_PARTY = isIosThirdPartyWebKit();
-if (IS_IOS_WK_THIRD_PARTY && typeof document !== 'undefined' && document.documentElement) {
-  document.documentElement.classList.add('ios-wk-120');
-}
+if (IS_IOS_WK_THIRD_PARTY) document.documentElement.classList.add('ios-wk-120');
 // The picture on the whole window, the controls over its top right corner, on every window that is wider than it is
 // tall (page.css, `html.bleed`, which the template has from the start, so that no other layout shows first). His
 // notes of Fri 11 Dec 2026, 16:38: "I want to redesign the layout on, horizontal surfaces like iPad to use the whole
@@ -87,17 +83,12 @@ if (IS_IOS_WK_THIRD_PARTY && typeof document !== 'undefined' && document.documen
 // current catalog card", and 18:24: "this huge empty space underneath the Orbiflow controls on the right, they should
 // really be used". opt=layout.bleed:0 in the address gives the layouts of before.
 defineFlag('layout.bleed', true, { desc: 'On a wide window the picture takes all of it and the controls stand over its top right corner' });
-if (typeof document !== 'undefined' && document.documentElement) {
-  const syncBleed = () => {
-    document.documentElement.classList.toggle('bleed', !!flag('layout.bleed'));
-    if (typeof disc !== 'undefined' && disc && typeof stage !== 'undefined' && stage && typeof fluid !== 'undefined' && fluid) {
-      invalidateLayouts();
-      redrawAll();
-    }
-  };
-  syncBleed();
-  onFlagsChange(syncBleed);
-}
+const syncBleed = () => {
+  document.documentElement.classList.toggle('bleed', !!flag('layout.bleed'));
+  if (disc && stage && fluid) { invalidateLayouts(); redrawAll(); }               // (as the page opens there is none of them yet)
+};
+syncBleed();
+onFlagsChange(syncBleed);
 try {
   const icon = document.createElement('link');
   icon.rel = 'icon';
@@ -178,7 +169,7 @@ const coiCtrl = createIos120HzController({
   scopeHint: 'orbiflow',
   beforeNavigate: () => { if (typeof flushSlide === 'function') flushSlide(false); if (typeof address === 'function') address(); if (typeof pageFidelity !== 'undefined') pageFidelity.getSkipLog()?.flush('pagehide'); },
   canAutoRelockNow: () => ({ tab: 'play', editingCustomInput: document.activeElement === $('custom-in') }),
-  allowAutoRelock: () => !!(motionPacer && motionPacer.getConfig && motionPacer.getConfig().rate === 'native'),
+  allowAutoRelock: () => motionPacer.getConfig().rate === 'native',
 });
 const coiBootPromise = coiCtrl.init();
 
@@ -416,23 +407,14 @@ const pageFidelity = createPageFidelity({
   page,
 });
 const { governor, fidelity, syncMon, screenLink, markViewSwitch, endStreak, sizeLatencyCanvas, paintAfterProbe } = pageFidelity;
-const syncTargetHzFromPacer = () => {
-  const cfg = motionPacer && motionPacer.getConfig ? motionPacer.getConfig() : null;
-  if (syncMon && typeof syncMon.setTargetHz === 'function') {
-    syncMon.setTargetHz(cfg && cfg.rate === 'native' ? 0 : 60);
-  }
-};
+// (the sync mark's monitor holds the pictures to the page's own rate, 60 a second, or to the screen's where that is asked)
+const syncTargetHzFromPacer = () => syncMon.setTargetHz(motionPacer.getConfig().rate === 'native' ? 0 : 60);
 syncTargetHzFromPacer();
-if (motionPacer && typeof motionPacer.setConfig === 'function') {
-  const origSetMotionConfig = motionPacer.setConfig.bind(motionPacer);
-  motionPacer.setConfig = (next = {}) => {
-    origSetMotionConfig(next);
-    syncTargetHzFromPacer();
-  };
-}
+const setPacerConfig = motionPacer.setConfig.bind(motionPacer);
+motionPacer.setConfig = (next = {}) => { setPacerConfig(next); syncTargetHzFromPacer(); };
 paintAfterProbe();
 
-const initHref = typeof location !== 'undefined' ? location.href : '';
+const initHref = location.href;
 page.view.chartKind = chartOf(initHref); page.view.sphereChart = sphereChartOf(initHref);
 page.view.wallpaperChart = euclidChartOf(initHref, 'wallpaper'); page.view.friezeChart = euclidChartOf(initHref, 'frieze'); page.view.rosetteChart = euclidChartOf(initHref, 'rosette');
 
@@ -470,7 +452,6 @@ const funnelAim = createFunnelAim({
   weaveOpts: WEAVE,
   page,
 });
-const { aim, aims, aimTilt, aimLook, aimNow, aimKept, aimedDisc, railAlong, railUhp, uhpAngleFor } = funnelAim;
 
 const workEl = $('work'), slotMain = $('slot-main'), slotSmall = $('slot-small'), stage3El = $('c3').parentElement;
 page.layout.decomposing = !workEl;
@@ -500,8 +481,7 @@ const {
 });
 const {
   wideMq, shortSideMq, syncDecOff, both, shown2, shown3, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
-  onMq, standReset, setMain, figureAlone, resetFigure, rowKeys, setDecompose, phoneMq, toyDue, cardsAreTabs, syncOpen, setToy,
-  fitMain,
+  setMain, figureAlone, resetFigure, setDecompose, toyDue, cardsAreTabs, syncOpen, setToy, fitMain, startLayout,
 } = createPageLayout({
   page, els, $, rootEl, still, fluid, ensureGeoFresh, stage2, stage, disc, paneBridge, paneBuild, pageFidelity,
   endStreak, fidelity, governor, getTcDialog: () => tcDialog, getCentreUI: () => centreUI, viewsUI, closeViewsNote,
@@ -659,7 +639,7 @@ const cardsUI = createCardsUI({
   page,
 });
 const { buildCards, syncCards } = cardsUI;
-page.layout.urlDebug = parseToplineParam('', typeof location !== 'undefined' ? location.hash : '');
+page.layout.urlDebug = parseToplineParam('', location.hash);
 printMenuUI = createPrintMenuUI({
   $, PRINTS, entryOf, noPrintOn, defaultPrintOf, isWoven, figured, fluidy, enginePrint, marksDefault, marksOn,
   quotientName: (model) => subtilingName(model) || 'Quotient',
@@ -809,12 +789,9 @@ loop.bindVisibility(document, {
 });
 
 pageFidelity.initScreenWatch();
-{ const asked = [toyOf(location.hash), toyOf(location.search)].find((t) => t !== null); page.layout.toyAsked = asked === true; setToy(toyDue(), { quiet: true }); }
-onMq(phoneMq, () => setToy(toyDue(), { quiet: true }));
-rowKeys();
-for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); });
-if (jetsLike(page.choice.printWant) && !(disc && disc.hasChainGL && disc.hasChainGL())) page.choice.printWant = 'chain';
-if (coiCtrl.shouldDeferBoot && coiCtrl.shouldDeferBoot()) {
+startLayout();
+if (jetsLike(page.choice.printWant) && !disc.hasChainGL()) page.choice.printWant = 'chain';
+if (coiCtrl.shouldDeferBoot()) {
   coiBootPromise.then((st) => { if (!st || !st.flipping) bootPageView(); }, () => bootPageView());
 } else {
   bootPageView();
@@ -845,32 +822,18 @@ pageFidelity.initTelemetry({
   onWake: () => { if (fluidy()) fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true; request('wake'); },
 });
 
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      if (shown3()) { page.pane.dirty3 = true; if (stage && typeof stage.request === 'function') stage.request(); request('visibility'); }
-      if (shown2()) { page.pane.dirty2 = true; if (fluidy()) fluid.markDirty(); request('visibility'); }
-    }
-  });
-}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (shown3()) { page.pane.dirty3 = true; stage.request?.(); request('visibility'); }
+  if (shown2()) { page.pane.dirty2 = true; if (fluidy()) fluid.markDirty(); request('visibility'); }
+});
 
 installPageApi({
-  currentLoopProblem,
-  $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap, motionPacer, playCtrl,
-  viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI, viewUI,
-  getPenTaps: inputUI.penTaps, getPenHover, getAbout: () => about, getZipView, getUnfView,
-  getMainTab: () => page.layout.mainTab, surfaceViews,
-  isDark, isShown2: shown2, isShown3: shown3,
-  activeChart, figured, styleOf, figureTheta, marksOn, fullAddress, address, ensureGeoFresh, ensureLayoutFresh,
-  ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, aim, aims, aimLook, bandState, playable, goOn, goLine,
-  choose, setChart, setZoom, setMain, setDecompose, setInfo, setTheme, setMarks, setPrint, stepView, cutNow, joinNow, showCut,
-  zipUp, unfoldUp, toyDue, setToy,
-  request, coiCtrl, getTimes: () => times, paneBuild, getGuest: () => guestKinds.state(), tcDialog, tcOverlay, clocksView, drawView, drawUi,
-  // (for the checks: the mark a tap at this place of the pattern would choose with the scissors on)
-  hitKey: (p, unit) => { const h = hitAt(p, unit); return h ? keyOf(promote(h)) : null; },
-  // (the Ripples' colours, and the address says so where every feature has its own)
-  setJetStyle: (patch) => { const got = fluid.setJetStyle(patch); if (page.view.m) address(); return got; },
-  setJetWells: (n) => { const got = fluid.setJetWells(n); if (page.view.m) address(); return got; },
-  setWaveInks: (mode) => { const got = fluid.setWaveInks(mode); if (page.view.m) address(); return got; },
-  page,
+  $, page, ask, funnelAim, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap, motionPacer, playCtrl,
+  viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI, viewUI, surfaceViews, about,
+  tcDialog, tcOverlay, currentLoopProblem, clocksView, drawView, drawUi, getPenTaps: inputUI.penTaps, getPenHover, getZipView, getUnfView,
+  isDark, isShown2: shown2, isShown3: shown3, figured, figureTheta, fullAddress, address, ensureGeoFresh, ensureLayoutFresh,
+  ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, bandState, playable, goOn, goLine, choose, promote, hitAt, setChart, setZoom,
+  setMain, setDecompose, setInfo, setTheme, setMarks, setPrint, stepView, cutNow, joinNow, showCut, zipUp, unfoldUp, toyDue, setToy,
+  request, coiCtrl, times, paneBuild, getGuest: () => guestKinds.state(),
 });

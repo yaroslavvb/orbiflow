@@ -15,7 +15,7 @@ export function createPageBoot({
   /** The surface of the address the page was opened at, or the page's own first one. */
   function openFirst() {
     let d = null;
-    try { d = decode(location.hash); } catch { d = null; }
+    try { d = decode(location.hash); } catch { /* not an address of a surface */ }
     if (d) { try { openLook(d, location.hash); return; } catch { /* then the page's own */ } }
     const homeModel = decode(HOME_HASH);
     if (homeModel) openLook(homeModel, HOME_HASH);
