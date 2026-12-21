@@ -62,7 +62,10 @@ export function createViewsUI(deps) {
       return { family: viewFamily('S', sub), ids: sphereChartsFor(sub), now: deps.getSphereChart(), nameOf: (id) => SPHERE_CHART_NAMES[id] };
     }
     if (m.kind === 'E') { const sub = euclidSubtype(m) || 'wallpaper'; return { family: viewFamily('E', sub), ids: euclidChartsFor(sub), now: deps.activeEuclidChart(), nameOf: (id) => euclidChartName(id, sub) }; }
-    if (deps.isUnfoldOpen && deps.isUnfoldOpen()) return { family: 'H_unf', ids: ['disc', 'klein'], now: deps.getChartKind() === 'klein' ? 'klein' : 'disc', nameOf: (id) => CHART_NAMES[id] };
+    if (deps.isUnfoldOpen && deps.isUnfoldOpen()) {
+      const now = deps.getChartKind();
+      return { family: 'H_unf', ids: chartsListed(now), now, nameOf: (id) => CHART_NAMES[id] };
+    }
     return { family: 'H', ids: chartsListed(deps.getChartKind()), now: deps.getChartKind(), nameOf: (id) => CHART_NAMES[id] };
   }
 

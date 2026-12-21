@@ -16,6 +16,7 @@ import {
 import { crossLines } from './unfold-cross.js';
 import { smooth } from './unfold-handle.js';
 import { openCanvasBounds } from './open-space.js';
+import { CHART_NAMES, normChart } from './chart.js';
 
 const GATHER = 3.2, KALEIDO_GATHER = 1.5, REPLAY_GATHER = 7;
 export const OPEN_HOLD_MS = 450;
@@ -126,13 +127,14 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   const exposure = () => scene?.printed ? host.exposure?.() : R?.blurInfo?.() ?? null;
   const lookNow = () => pageLook((host.theme && host.theme()) || { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] }, !!isDark());
   const boxOf = () => ({ w: els.canvas.clientWidth || 1, h: els.canvas.clientHeight || 1 });
-  const hypChartOf = () => (host.chart && host.chart() === 'klein' ? 'klein' : 'disc');
+  const hypChartOf = () => normChart(host.chart ? host.chart() : 'disc');
   const isHypChartScene = (sc) => !!(sc && !sc.printed && sc.hyp && !sc.hyp.round && !sc.hyp.open);
   function syncPopChart(chart) {
     if (!els.pop) return;
+    const label = CHART_NAMES[normChart(chart)] || 'Poincaré disc';
     for (const p of els.pop.querySelectorAll('p[data-geo="h"]')) {
       if (p.dataset.discHtml === undefined) p.dataset.discHtml = p.innerHTML;
-      p.innerHTML = chart === 'klein' ? p.dataset.discHtml.replace(/Poincaré disc/g, 'Klein disc') : p.dataset.discHtml;
+      p.innerHTML = label === 'Poincaré disc' ? p.dataset.discHtml : p.dataset.discHtml.replace(/Poincaré disc/g, label);
     }
   }
 
@@ -665,10 +667,10 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     getGpuMetrics() { return scene?.printed ? null : R?.getGpuMetrics?.(); },
     /** The renderer's word on the frame it shows, or is about to draw: was it exposed, with how many moments, how far apart (render3d.js, R.blurInfo). */
     blurInfo: exposure,
-    /** Switch the active hyperbolic chart ('disc' | 'klein') while open, preserving journey progress. */
+    /** Switch the active hyperbolic chart (disc, log, band, klein, equi, area, soft, uhp) while open, preserving journey progress. */
     setChart(nextChart) {
       if (!open || !scene) return false;
-      const chart = nextChart === 'klein' ? 'klein' : 'disc';
+      const chart = normChart(nextChart);
       const drawing = ({ o: 'torus', 'h:oo': 'double', '**': 'cylinder', '632': 'pillow', '442': 'pillow', '333': 'pillow', '2222': 'pillow' })[id];
       const wantPrinted = !!(drawing && host.torus?.());
       if (wantPrinted !== !!scene.printed) return api.open(id, { at: timeline.get(), from: back });

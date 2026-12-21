@@ -20,8 +20,78 @@ import { tubeRims } from './rim.js';
 import { canUnfoldSph, buildUnfoldSph } from './unfold-sph.js';
 import { canUnfoldOpen, buildUnfoldOpen } from './unfold-open.js';
 import { crosscapHypUnfoldKey, canUnfoldCrosscapHyp, buildUnfoldCrosscapHyp, crosscapMixUnfoldKey, canUnfoldCrosscapMix, buildUnfoldCrosscapMix } from './unfold-crosscap-hyp.js';
+import { isRadialChart, radialIndex, radialParam, radialR, radialEnds } from './radial-chart.js';
+import { normChart } from './chart.js';
 
 export { PRINT_SIZE, FUNNEL_FADE };
+
+// ---- alternate hyperbolic chart projections (log, equi, area, soft, band, uhp) --------------------------------------
+// Unfold builds its folding mesh and tiling internally in Poincaré disc coordinates (`disc`), then maps the flat
+// sheet and tiling smoothly into the chosen hyperbolic chart (`n-1219-125537`). `disc` and `klein` use their native paths.
+const BAND_CLIP_U = 3.2, BAND_SCALE = 2 / Math.PI, BAND_EDGE_X = BAND_CLIP_U * BAND_SCALE;
+const isAltHypChart = (chart) => isRadialChart(chart) || chart === 'band' || chart === 'uhp';
+const bandRimLine = (y) => {
+  const n = 48, p = new Float32Array(3 * (n + 1));
+  for (let i = 0; i <= n; i++) { p[3 * i] = -BAND_EDGE_X + (2 * BAND_EDGE_X * i) / n; p[3 * i + 1] = y; }
+  return p;
+};
+const BAND_RIM_TOP = bandRimLine(1), BAND_RIM_BOT = bandRimLine(-1);
+
+function projectDiscXY(x, y, chart, ra) {
+  if (isRadialChart(chart)) {
+    const rk = radialIndex(chart);
+    const r = Math.hypot(x, y);
+    if (!(r > 1e-12)) return [0, 0];
+    const rc = Math.min(r, 0.999995);
+    const rho = 2 * Math.atanh(rc);
+    let rOut = radialR(rk, ra, rho);
+    if (radialEnds(rk) && rOut > 1) rOut = 1;
+    const s = rOut / r;
+    return [x * s, y * s];
+  }
+  if (chart === 'band') {
+    const r = Math.hypot(x, y);
+    let dx = x, dy = y;
+    if (r > 0.9995) { const s = 0.9995 / r; dx *= s; dy *= s; }
+    const num = (1 + dx) * (1 + dx) + dy * dy;
+    const den = Math.max(1e-12, (1 - dx) * (1 - dx) + dy * dy);
+    const bx = Math.max(-BAND_CLIP_U, Math.min(BAND_CLIP_U, 0.5 * Math.log(num / den)));
+    const by = Math.atan2(2 * dy, 1 - dx * dx - dy * dy);
+    return [bx * BAND_SCALE, by * BAND_SCALE];
+  }
+  if (chart === 'uhp') {
+    const r = Math.hypot(x, y);
+    let dx = x, dy = y;
+    if (r > 0.999) { const s = 0.999 / r; dx *= s; dy *= s; }
+    const den = Math.max(1e-6, (1 - dx) * (1 - dx) + dy * dy);
+    const u = (-2 * dy) / den;
+    const v = (1 - dx * dx - dy * dy) / den;
+    return [Math.max(-2.2, Math.min(2.2, u * 0.55)), Math.max(-1.0, Math.min(1.8, (v - 1) * 0.55))];
+  }
+  return [x, y];
+}
+
+function projectDiscArrInPlace(arr, chart, ra, blend = 1) {
+  if (!arr || !(blend > 0) || !isAltHypChart(chart)) return;
+  for (let i = 0; i + 1 < arr.length; i += 3) {
+    const x = arr[i], y = arr[i + 1];
+    const [px, py] = projectDiscXY(x, y, chart, ra);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+    arr[i] = blend >= 1 ? px : x + blend * (px - x);
+    arr[i + 1] = blend >= 1 ? py : y + blend * (py - y);
+  }
+}
+
+function projectDiscInto(out, chart, ra, blend = 1) {
+  if (!out || !(blend > 0) || !isAltHypChart(chart)) return;
+  projectDiscArrInPlace(out.pos, chart, ra, blend);
+  for (const e of out.edges || []) projectDiscArrInPlace(e.out, chart, ra, blend);
+  for (const c of out.creases || []) projectDiscArrInPlace(c.out, chart, ra, blend);
+  for (const c of out.cones || []) projectDiscArrInPlace(c.p, chart, ra, blend);
+  for (const a of out.axis || []) projectDiscArrInPlace(a, chart, ra, blend);
+}
+
+const chartParamFor = (chart) => (isRadialChart(chart) ? radialParam(chart) : 0);
 
 /** The mesh of the tile that folds: in rings about the cell's middle, as fine as the ball it is at the start asks (vendor/folding/fan.js). */
 export const DENSITY = 'fan';
@@ -140,14 +210,26 @@ export const canUnfoldHyp = (key) => typeof key === 'string' && ((key.charCodeAt
 export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
   if (canUnfoldSph(key)) return buildUnfoldSph(key);
   if (canUnfoldOpen(key)) return buildUnfoldOpen(key);
-  const hypChart = chart === 'klein' ? 'klein' : 'disc';
-  if (canUnfoldHandle(key)) return buildUnfoldHandle(key, { chart: hypChart });
-  if (canUnfoldCrosscapMix(key)) return buildUnfoldCrosscapMix(key, { chart: hypChart });
+  const viewChart = normChart(chart);
+  const hypChart = viewChart === 'klein' ? 'klein' : 'disc';
+  const finish = (sc) => {
+    if (!sc) return null;
+    sc.hyp.chart = viewChart;
+    if (isAltHypChart(viewChart)) {
+      sc.hyp.chartParam = chartParamFor(viewChart);
+      mapUnfoldHyp(sc, 0);
+      sc.hyp.flat = { center: sc.frame.center.slice(), radius: sc.frame.radius };
+      sc.size = sc.frame.radius / 0.7;
+    }
+    return sc;
+  };
+  if (canUnfoldHandle(key)) return finish(buildUnfoldHandle(key, { chart: hypChart }));
+  if (canUnfoldCrosscapMix(key)) return finish(buildUnfoldCrosscapMix(key, { chart: hypChart }));
   if (canUnfoldCrosscapHyp(key)) {
     const sc = buildUnfoldCrosscapHyp(key);
     if (!sc) return null;
-    sc.hyp.chart = hypChart;
-    return hypChart === 'klein' ? initHypScene(sc, mapUnfoldHyp) : sc;
+    sc.hyp.chart = viewChart;
+    return viewChart === 'klein' ? initHypScene(sc, mapUnfoldHyp) : finish(sc);
   }
   const def = canUnfoldHyp(key) ? defOf(key) : null;
   if (!def) return null;
@@ -212,20 +294,26 @@ export function buildUnfoldHyp(key, { chart = 'disc' } = {}) {
     // (a funnel: beyond its waist the sheet runs on in a collar and pales, vertex by vertex: mesh.js COLLAR; the
     // renderer's fade of mode 3, as far as the page's own figures pale: gl3.js)
     fade: mesh.fade ? { mode: 3, p: [0, 0, 0], q: [0, 0, 0], k: [0, 1, FUNNEL_FADE] } : null,
-    hyp: { chart: hypChart, O, D, mesh, fold, def, flat: null, cusps, tips, funnels: O.opened },
+    hyp: { chart: viewChart, chartParam: chartParamFor(viewChart), O, D, mesh, fold, def, flat: null, cusps, tips, funnels: O.opened },
   };
   return initHypScene(scene, mapUnfoldHyp);
 }
 
 export function mapUnfoldHyp(scene, t) {
+  const viewChart = scene.hyp.chart || 'disc';
+  const alt = isAltHypChart(viewChart);
+  const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
   if (scene.hyp.map) {
     const out = scene.hyp.map(scene, t);
-    if (scene.hyp.crosscap && scene.hyp.chart === 'klein') {
+    if (scene.hyp.crosscap && viewChart === 'klein') {
       toKleinInPlace(out.pos);
       for (const e of out.edges) toKleinInPlace(e.out);
       for (const c of out.creases) toKleinInPlace(c.out);
       for (const c of out.cones) toKleinInPlace(c.p);
       for (const a of out.axis) toKleinInPlace(a);
+      out.frame = frameOf(out.pos, out.n, out.size);
+    } else if (alt) {
+      projectDiscInto(out, viewChart, ra, 1 - clamp01(t));
       out.frame = frameOf(out.pos, out.n, out.size);
     }
     return out;
@@ -243,11 +331,13 @@ export function mapUnfoldHyp(scene, t) {
   for (const e of scene.edges) for (let i = 0, k = e.h.length; i < k; i++) put(e.X, i, e.cells[i], e.h[i], e.out, 3 * i);
   for (const c of scene.creases) for (let i = 0, k = c.X.length / 3; i < k; i++) put(c.X, i, c.cell, 0, c.out, 3 * i);
   for (const c of scene.cones) { pose(c.q, c.cell, c.h, c.p, 0); if (!Number.isFinite(c.p[0] + c.p[1] + c.p[2])) { bad++; c.p[0] = c.p[1] = c.p[2] = 0; } }
-  if (scene.hyp.chart === 'klein') {
+  if (viewChart === 'klein') {
     toKleinInPlace(pos);
     for (const e of scene.edges) toKleinInPlace(e.out);
     for (const c of scene.creases) toKleinInPlace(c.out);
     for (const c of scene.cones) toKleinInPlace(c.p);
+  } else if (alt) {
+    projectDiscInto(scene, viewChart, ra, 1 - t);
   }
   for (let k = 0; k < 3 * n; k++) if (!Number.isFinite(pos[k])) { bad++; pos[k] = 0; }
   scene.frame = frameOf(pos, n, scene.size);
@@ -261,7 +351,8 @@ export function mapUnfoldHyp(scene, t) {
 export function tilingOfHyp(scene) {
   if (scene.tiling) return scene.tiling;
   if (scene.hyp.own) return scene.hyp.own.tilingOf(scene);
-  const { O, D, mesh, flat } = scene.hyp, chart = scene.hyp.chart || 'disc';
+  const { O, D, mesh, flat } = scene.hyp, viewChart = scene.hyp.chart || 'disc';
+  const chart = viewChart === 'klein' ? 'klein' : 'disc';
   const limits = scene.hyp.limits || {};
   const plan = buildPlan(O, D, { ...limits, chart });
   // Closed and closed-core cusped book/handle tilings use limits.grow (out to SHOW in the Poincaré disc) so
@@ -275,6 +366,7 @@ export function tilingOfHyp(scene) {
   const T = buildTiling(O, D, plan, { tileMesh: mesh, tileDisc: [flat.center[0], flat.center[1], flat.radius], meshOf: scene.hyp.meshOf, chart });
   T.radius = flat.radius;
   T.copies = plan.copies; T.layers = plan.layers;
+  T.viewChart = viewChart;
   scene.tiling = T;
   return T;
 }
@@ -284,6 +376,13 @@ export function mapTilingHyp(scene, u) {
   const T = tilingOfHyp(scene);
   if (scene.t !== 0) mapUnfoldHyp(scene, 0);
   mapTiling(T, clamp01(u));
+  const viewChart = scene.hyp.chart || 'disc';
+  if (isAltHypChart(viewChart)) {
+    const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
+    projectDiscArrInPlace(T.pos, viewChart, ra, 1);
+    for (const L of T.outlines || []) if (L.shown && L.out) projectDiscArrInPlace(L.out, viewChart, ra, 1);
+    T.frame = frameOf(T.pos, T.pos.length / 3, T.radius || 1);
+  }
   return T;
 }
 
@@ -294,8 +393,14 @@ export function tilingLinesHyp(scene, u, k = 1, look = {}) {
   if (scene.hyp.own) return scene.hyp.own.tilingLines(scene, u, k, look);
   const T = tilingOfHyp(scene), lines = [], thin = Math.max(k, 0.85), ink = look.ink || [0.1, 0.1, 0.12];
   const seamColour = (e) => (look.seams && e.seam >= 0 ? look.seams[e.seam % look.seams.length] : e.color);
-  const fr = T.frame, rim = fr ? smooth((1.1 * fr.radius - (1 + Math.hypot(fr.center[0], fr.center[1]))) / 0.08 + 1) : 0;
-  if (rim > 0.004) lines.push({ points: RIM, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.8 * rim, xray: 0 });
+  const fr = T.frame, viewChart = scene.hyp.chart || 'disc';
+  const rim = fr ? smooth((1.1 * fr.radius - (1 + Math.hypot(fr.center[0], fr.center[1]))) / 0.08 + 1) : 0;
+  if (viewChart === 'band') {
+    lines.push({ points: BAND_RIM_TOP, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.85, xray: 0 });
+    lines.push({ points: BAND_RIM_BOT, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.85, xray: 0 });
+  } else if (viewChart !== 'uhp' && rim > 0.004) {
+    lines.push({ points: RIM, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.8 * rim, xray: 0 });
+  }
   const ca = scene.fold.still ? 0 : 1 - smooth(u / CREASE_GONE);
   if (ca > 0.004) for (const c of scene.creases) lines.push({ points: c.out, color: CREASE_RGB, width: UNFOLD_WIDTHS.crease * thin, alpha: ca, dashed: true, xray: 0.5 });
   const byEdge = new Map(scene.edges.map((e) => [e.edge, e])), edgeFade = T.D && T.D.cusped ? CUSP_EDGE_FADE : null;
@@ -361,11 +466,12 @@ const eyes = new WeakMap();
 export function eyeOverPatternHyp(scene, place, pad, frameIn) {
   const k = Math.max(1, pad), was = eyes.get(place);
   if (was && was.k === k && was.scene === scene) return was;
-  const T = tilingOfHyp(scene);
+  const T = tilingOfHyp(scene), viewChart = scene.hyp.chart || 'disc';
+  const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
   if (scene.t !== 0) mapUnfoldHyp(scene, 0);
   const F0 = frameIn(place, scene.pos, scene.n, k);
-  const ring = (d, m = 48) => { const p = new Float32Array(3 * m); for (let i = 0; i < m; i++) { const a = (2 * Math.PI * i) / m; p[3 * i] = d[0] + d[2] * Math.cos(a); p[3 * i + 1] = d[1] + d[2] * Math.sin(a); } return p; };
-  const last = ring(patternDisc(T, 1)), F1 = frameIn(place, last, last.length / 3, k);
+  const ring = (d, m = 48) => { const p = new Float32Array(3 * m); for (let i = 0; i < m; i++) { const a = (2 * Math.PI * i) / m; p[3 * i] = d[0] + d[2] * Math.cos(a); p[3 * i + 1] = d[1] + d[2] * Math.sin(a); } if (isAltHypChart(viewChart)) projectDiscArrInPlace(p, viewChart, ra, 1); return p; };
+  const last = viewChart === 'band' ? new Float32Array([-BAND_EDGE_X, -1, 0, BAND_EDGE_X, -1, 0, BAND_EDGE_X, 1, 0, -BAND_EDGE_X, 1, 0]) : ring(patternDisc(T, 1)), F1 = frameIn(place, last, last.length / 3, k);
   const eye = { scene, k, F0: null, dc: null, dr: 0, rho: 1, g: new Float32Array(EYE_STEPS + 1) };
   const { dr, rho, lg } = finalizeEyeWay(eye, F0, F1);
   eyes.set(place, eye);

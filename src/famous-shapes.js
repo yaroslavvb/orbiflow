@@ -236,7 +236,12 @@ function buildAt(sh, lay, hue, palette) {
         if (ln) { ln.flipColor = deep; lines.push(ln); }
       }
     }
-    for (const [p, q] of partsOf(H).cuffs) {
+    const hexParts = partsOf(H);
+    for (const [p, q] of hexParts.seams) {
+      const ln = hypLineStrand(apply(Ci, p), apply(Ci, q), { look: 'edge', rib: EDGE_RIB, wmax: EDGE_WMAX, color: deep, segs: segsOf(p, q) });
+      if (ln) { ln.flipColor = deep; lines.push(ln); }
+    }
+    for (const [p, q] of hexParts.cuffs) {
       const ln = hypLineStrand(apply(Ci, p), apply(Ci, q), { look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, segs: segsOf(p, q) });
       if (ln) { ln.flipColor = PANTS_INK; lines.push(ln); }
     }

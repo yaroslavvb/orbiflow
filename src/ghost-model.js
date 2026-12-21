@@ -127,12 +127,15 @@ export const FOLLOW_NONE_DEG = 80;
  * not at all from about 80 (Daly's 1998 model has it follow to 80; `ppd` is CSS px a degree). An assumption about
  * what an eye does with this page: none of it is measured on anyone.
  */
-export function followShare(stepPx, { hz = 60, spanPx = 800, ppd = 45 } = {}) {
+export function followShare(stepPx, { hz = 60, spanPx = 800, ppd = 45, rotShare = 0 } = {}) {
   if (!(stepPx > 0)) return 1;
   const cross = spanPx / (stepPx * hz), deg = stepPx * hz / ppd;
   const onIt = Math.max(0, 1 - FOLLOW_LAG_S / cross);
   const keepsUp = Math.max(0, Math.min(1, (FOLLOW_NONE_DEG - deg) / (FOLLOW_NONE_DEG - FOLLOW_FULL_DEG)));
-  return onIt * keepsUp;
+  // Pure rotation produces opposing tangential velocities across the disc, so smooth pursuit cannot cancel it
+  // (n-1219-162710: "I want to catch things like ghosting ... when it appears during rotational things").
+  const rot = Number.isFinite(rotShare) ? Math.max(0, Math.min(1, rotShare)) : 0;
+  return onIt * keepsUp * (1 - rot);
 }
 
 // The picture the page's meter takes for granted: edges. A picture made of areas with sharp borders has waves
@@ -178,7 +181,7 @@ const ghostMemo = new Map();
  * how many moments the shutter laid on one step: where they stand far enough apart to be told apart (GAP_SEEN_PX), the
  * copies between them are counted too. 0: no gaps.
  */
-export function exposureGhost({ stepPx = 0, steps = 1, ppd = 45, hz = 60, spanPx = 800, contrast = 1, perStep = 0, box = false } = {}) {
+export function exposureGhost({ stepPx = 0, steps = 1, ppd = 45, hz = 60, spanPx = 800, contrast = 1, perStep = 0, box = false, rotShare = 0 } = {}) {
   const s = Number.isFinite(stepPx) && stepPx > 0 ? stepPx : 0;
   if (!(s > 0)) return { rest: 0, follow: 1, jnd: 0, score: 0 };
   const apart = steps > 0 && (box ? perStep > 0 : perStep >= 1) && s / perStep > GAP_SEEN_PX ? perStep : 0;
@@ -199,7 +202,7 @@ export function exposureGhost({ stepPx = 0, steps = 1, ppd = 45, hz = 60, spanPx
     ghostMemo.set(key, rest);
   }
   const c = Number.isFinite(contrast) && contrast > 0 ? contrast : 0;
-  const follow = followShare(s, { hz, spanPx, ppd });
+  const follow = followShare(s, { hz, spanPx, ppd, rotShare });
   const jnd = rest * c * (1 - follow);
   return { rest: rest * c, follow, jnd, score: ghostScore(jnd) };
 }
