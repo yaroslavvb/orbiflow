@@ -313,6 +313,7 @@
     "src/prints.js": "model",
     "src/quotient-palette.js": "pane",
     "src/radial-chart.js": "model",
+    "src/raf-gate.js": "motion",
     "src/region-ppt.js": "meters",
     "src/release-turn-meter.js": "meters",
     "src/release-turn.js": "meters",

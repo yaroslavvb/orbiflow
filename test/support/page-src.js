@@ -14,7 +14,7 @@ export const PAGE_PARTS = [
   'src/page-stage.js', 'src/page-theme.js', 'src/page-time-color.js', 'src/page-url.js', 'src/page-view-card.js',
   'src/page-words.js',
   // (what was page-fidelity.js's own: its pins are read with the page's)
-  'src/surface-ghost.js', 'src/surface-guest.js',
+  'src/raf-gate.js', 'src/surface-ghost.js', 'src/surface-guest.js',
 ];
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
