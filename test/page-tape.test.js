@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PAGE } from '../src/page-state.js';
+import { createPageState } from '../src/page-state.js';
 import { RUNS, FSTATE_FIELDS, recordTree, firstDifference, countKinds, bagLiteralOf, pageRecordOf, closingBracket, createShow, linesRun, notRun, ranInOne, createPacerStandIn } from '../tools/lib/page-tape.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -258,13 +258,13 @@ export function createPageState(src) {
   return Object.freeze(recs);
 }
 `;
-const ROWS = Object.entries(PAGE).map(([f, { rec }]) => [f, rec]);
+const ROWS = Object.entries(createPageState()).flatMap(([rec, fields]) => Object.keys(fields).map((f) => [f, rec]));
 /** The record this tree's page.js makes: pageRecordOf. */
 const OWN_RECORD = pageRecordOf(fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8'));
 /**
  * A copy whose page.js makes `page` by `facade` (accessors, each over the name of its field unless `wire` names another,
  * `'get glide'` or `'set dirty2'`; `skip`: fields it has no accessor for), as the `store`, or not at all (`none`); then
- * each of `after`, an edit of page-loop.js made where its text stands once. `rows`: page-state.js's PAGE rows.
+ * each of `after`, an edit of page-loop.js made where its text stands once. `rows`: each field, and its record.
  */
 function recordCopy({ make = 'facade', wire = {}, rows = ROWS, skip = [], after = [] } = {}) {
   const accessors = ROWS.filter(([f]) => !skip.includes(f)).map(([f]) => `get ${f}() { return ${wire['get ' + f] || f}; }, set ${f}(v) { ${wire['set ' + f] || f} = v; }`).join(', ');

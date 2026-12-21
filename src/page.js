@@ -84,7 +84,7 @@ import { shaderCompile } from './shader-compile.js';
 import { createShaderProgressUI, firstBusy } from './shader-progress-ui.js';
 import { createPageState } from './page-state.js';
 
-// The page's state: six records built from one table (page-state.js), owned here and handed whole.
+// The page's state: six records (page-state.js), made here and handed whole to the parts.
 const page = createPageState();
 
 const $ = (id) => document.getElementById(id);
@@ -154,8 +154,6 @@ function setTheme(want) {
 }
 const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-page.view.featAt = new Map();
-
 let fluid = null;
 let geoStale = false;
 let sub3Html = null, statusHtml = null, statusTone = '', statusAuto = '', cutBtnFlash = false;
@@ -179,7 +177,6 @@ function ensureLayoutFresh() {
 
 const sub3El = $('sub3'), statusEl = $('status'), cutBtnEl = $('cut'), cutBtn2El = $('cut2');
 let slid = null;
-page.view.home = ORIGIN.slice();
 // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one
 // frame is which copy of a later one, whatever tile the picture has been stood on in between. `serial` counts the
 // times the picture was stood anew, with no motion to say where it went.)
