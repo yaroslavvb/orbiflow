@@ -643,13 +643,13 @@ export function createPageFidelity(deps) {
     // measureTravel: a zoom in this frame, one just over, one within 160 ms; the turn and the whole way in px; the wheel
     zoomActiveGlobal: false, nonFluidZoomSettled: false, fidZoomingNow: false, turnPx: 0, stepPxCombined: 0, wheelActiveNow: false,
     // watchSize: the renderer's own count of the frame, and whether the picture has another size
-    gpuMFrame: null, dimensionsChanged: false, canvasChanged: false,
-    // readScene: what flows (the Waves have no dye: fm and stepClock are the dye solver's), and which meters look at it
-    isWavesNow: false, fm: null, stepClock: null, jets: null, trackJets: false, watchJoin: false, tcDye: null,
+    gpuMFrame: null, dimensionsChanged: false,
+    // readScene: what flows (the Waves, or the dye of the Jets and the Fluid; fm and stepClock are the dye solver's), whether it is
+    // paused and no brush can change it, and which meters look at it
+    isWavesNow: false, dyeNow: false, fm: null, stepClock: null, printPaused: false, pausedNow: false,
+    jets: null, trackJets: false, watchJoin: false, tcDye: null,
     // sampleFlow: a quality switch in this frame, the scene's picture (null: none to read), and one that nothing moves
     hadQualityTransition: false, sceneTex: null, steady: false,
-    // sampleCadence: the picture is paused, and no brush is on it
-    pausedNow: false,
     // noteDrawn: which panes drew
     drewNonFluid2ThisFrame: false, drewSurface3ThisFrame: false,
   });
@@ -889,30 +889,31 @@ export function createPageFidelity(deps) {
     const dimensionsChanged = canvasChanged || (lastResKey !== '' && resKeyNow !== '' && resKeyNow !== lastResKey);
     frameResChanged = dimensionsChanged;
     lastResKey = resKeyNow;
-    f.gpuMFrame = gpuMFrame; f.dimensionsChanged = dimensionsChanged; f.canvasChanged = canvasChanged;
+    f.gpuMFrame = gpuMFrame; f.dimensionsChanged = dimensionsChanged;
   }
 
   /** What flows in the picture, and which of the scene's meters look at it in this frame; the others are told that it broke off. */
   function readScene(f) {
-    const { t, m, print, disc, fluid, playCtrl, fstate, activeDraw, isFluidNow, shown2Now, dimensionsChanged, canvasChanged } = f;
+    const { t, m, print, disc, fluid, playCtrl, fstate, activeDraw, isFluidNow, shown2Now, dimensionsChanged } = f;
     // A running dye solver supplies the scene in both Jets and Fluid.
     // Waves shares the loop but has no advected dye.
-    const isWavesNow = isFluidNow && !!fluid.isWaves?.();
+    const isWavesNow = isFluidNow && !!fluid.isWaves?.(), dyeNow = isFluidNow && !isWavesNow;
     // The flow meter stops on pause. A moving camera can still erase the
     // frozen picture by repeatedly filtering its fine dye into a new grid.
-    const fm = isFluidNow && !isWavesNow ? fluid.getFidelityMetrics() : null;
-    const stepClock = isFluidNow && !isWavesNow ? fluid.getStepClock?.() : null;
-    if (!isFluidNow || isWavesNow || !activeDraw || dimensionsChanged || canvasChanged) {
+    const fm = dyeNow ? fluid.getFidelityMetrics() : null;
+    const stepClock = dyeNow ? fluid.getStepClock?.() : null;
+    const printPaused = dyeNow && !!playCtrl.isPrintPaused?.(), pausedNow = printPaused && !paintMode();
+    if (!dyeNow || !activeDraw || dimensionsChanged) {
       cadenceBurstPos = -1;
-      if (!isFluidNow || isWavesNow || dimensionsChanged || canvasChanged) hasSceneBaseline = false;
+      if (!dyeNow || dimensionsChanged) hasSceneBaseline = false;
     }
-    const held = fm?.childActive && playCtrl.isPrintPaused?.() && !paintMode() && (fstate.didMove || fstate.zoomChanged);
+    const held = fm?.childActive && pausedNow && (fstate.didMove || fstate.zoomChanged);
     if (held && pausedDyeWrites !== null && fm.dyeReprojections > pausedDyeWrites) {
       fidelity.recordAnomaly('paused-dye-reprojection', { source: print?.kind, cooldownMs: 2000 });
     }
     pausedDyeWrites = held ? fm.dyeReprojections ?? null : null;
     const jets = replayMotion?.jets || (skipLog && !skipLog.isPaused() ? jetMotion : null);
-    const trackJets = jets && isFluidNow && !isWavesNow && fstate.fluidRunning && !playCtrl.isPrintPaused?.();
+    const trackJets = jets && dyeNow && fstate.fluidRunning && !printPaused;
     if (jets && shown2Now && m?.kind === 'E' && disc.euclidChart === 'riemann' &&
         print?.kind !== 'draw' && (fstate.drewPattern2 || fstate.drewNonFluid2) && !isPageHiddenNow()) {
       (replayMotion?.pole || riemannPole).frame({ t, geom: disc.euclidGeom, canvas: c2El,
@@ -920,14 +921,14 @@ export function createPageFidelity(deps) {
         limited: (print?.kind === 'weave' || print?.kind === 'kagome') && disc.renderPath?.() === '2d' });
     }
     const ring = replayMotion?.ring || ringWrap;
-    const watchJoin = jets && isFluidNow && !isWavesNow && m?.kind === 'E' &&
+    const watchJoin = jets && dyeNow && m?.kind === 'E' &&
       disc.euclidChart === 'ring' && !isPageHiddenNow();
     if (!watchJoin) ring.frame(null);
     if (!trackJets) jets?.interrupt();
-    if (!(isFluidNow && !isWavesNow && playCtrl.isPrintPaused?.() && !paintMode())) resetPausedStarProbe();
+    if (!pausedNow) resetPausedStarProbe();
     const tcDye = trackJets && fluid.isJetsOn?.() && fluid.getTcDye?.();
     if (!tcDye) (jets || jetMotion).tc.interrupt();
-    f.isWavesNow = isWavesNow; f.fm = fm; f.stepClock = stepClock;
+    f.isWavesNow = isWavesNow; f.dyeNow = dyeNow; f.fm = fm; f.stepClock = stepClock; f.printPaused = printPaused; f.pausedNow = pausedNow;
     f.jets = jets; f.trackJets = trackJets; f.watchJoin = watchJoin; f.tcDye = tcDye;
   }
 
@@ -1007,10 +1008,9 @@ export function createPageFidelity(deps) {
 
   /** The paused picture's stars: a few bright points of it, carried with the view and looked at again, so that a picture which changes though nothing flows is seen. */
   function samplePausedStars(f) {
-    const { t, m, print, disc, fluid, playCtrl, fstate, box, patZoom, fidSnap, camMotion, activeDraw, chartNow, discMask, slidingNow, fidZoomingNow, wheelActiveNow, stepPxCombined, dimensionsChanged, isWavesNow, fm, hadQualityTransition } = f;
-    if (!(!isWavesNow && activeDraw && fm?.wPx > 0 && fm?.hPx > 0 && camMotion)) return;
+    const { t, m, print, disc, fluid, fstate, box, patZoom, fidSnap, activeDraw, chartNow, discMask, slidingNow, fidZoomingNow, wheelActiveNow, stepPxCombined, dimensionsChanged, fm, pausedNow, hadQualityTransition } = f;
+    if (!(activeDraw && fm?.wPx > 0 && fm?.hPx > 0)) return;
     const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
-    const pausedNow = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
     const pausedProbeOk = pausedNow && !hadQualityTransition && !dimensionsChanged && !fluid.hasActiveBrush?.() && !isPageHiddenNow();
     if (!pausedProbeOk) {
       if (pausedStarState.stars.length || pausedStarState.pending) resetPausedStarProbe();
@@ -1227,10 +1227,8 @@ export function createPageFidelity(deps) {
 
   /** The rhythm of the flow's pictures: how many steps of the solver each frame shows. */
   function sampleCadence(f) {
-    const { ctx, t, print, disc, playCtrl, fstate, camMotion, activeDraw, isFluidNow, slidingNow, fidZoomingNow, wheelActiveNow, isWavesNow, fm, stepClock } = f;
-    const pausedNowFluid = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
-    f.pausedNow = pausedNowFluid;
-    if (isFluidNow && !isWavesNow && activeDraw && !pausedNowFluid && fstate.fluidRunning && stepClock) {
+    const { ctx, t, print, disc, fstate, camMotion, activeDraw, slidingNow, fidZoomingNow, wheelActiveNow, fm, stepClock, pausedNow } = f;
+    if (activeDraw && !pausedNow && fstate.fluidRunning && stepClock) {
       const movingCad = Boolean(
         fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow
         || fstate.zoomChanged || (camMotion && (Math.abs(camMotion.zoomRatio - 1) > 1e-3 || camMotion.speedPx >= 0.15))
