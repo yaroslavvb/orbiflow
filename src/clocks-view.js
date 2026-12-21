@@ -21,6 +21,7 @@
 //            points is not shown.
 
 import { apply3, mul3, invIso } from './tc-group.js';
+import { mulInto } from './hyp.js';
 import { createFigureAudit } from './figure-pop.js';
 import { tcGroup, tcLocate, tcViewInto } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
@@ -109,12 +110,19 @@ const css = (c, a = 1) => `rgba(${Math.round(255 * c[0])},${Math.round(255 * c[1
 const FULL_RUNS = SCROLLS.map((M) => Object.freeze([0, M.rl.length - 1]));
 const onH = (q) => [q[0], q[1], Math.sqrt(1 + q[0] * q[0] + q[1] * q[1])];
 const fix0 = (kind, q) => (kind === 'H' ? onH(q) : q);
+const chord = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 
 /** Which of the scroll's outlines a scroll of this reach (css pixels) is drawn with: SCROLLS[1] (72 points along its line) down to SCROLLS[4] (12). */
 const lodOf = (px) => (px > 48 ? 1 : px >= 9 ? 2 : px >= CLOCK_WHOLE ? 3 : 4);
 /** Which of the SIZES steps a scroll of this reach is laid in, and the reach that stands for the step. */
 const sizeOf = (px) => Math.max(0, Math.min(SIZES - 1, Math.floor((SIZES * (px - CLOCK_DOT)) / (CLOCK_EDGED - CLOCK_DOT))));
 const sizePx = (b) => CLOCK_DOT + ((b + 0.5) * (CLOCK_EDGED - CLOCK_DOT)) / SIZES;
+/**
+ * How far in front of the limb (`put`'s out[3]) the middle of a scroll that reaches r stands at least, on a globe of
+ * the sphere, while any of it may show: a globe scroll fits inside this spherical cap, including the small
+ * differences between its levels of detail. −Infinity on the other charts.
+ */
+const capAt = (kind, limb, r) => (kind === 'S' && limb && r < 1.5 ? -Math.sin(Math.min(1.5, r * 1.02)) - 1e-6 : -Infinity);
 
 /**
  * How a point of the picture's model goes to the screen, with nothing made on the way.
@@ -160,7 +168,7 @@ export function carrier(disc, kind) {
         pTmp[0] = px; pTmp[1] = py; pTmp[2] = Math.sqrt(1 + px * px + py * py);
         deepProjectInto(G.deep, G.W, G.H, pTmp, out);
         out[3] = 1;
-        return Number.isFinite(out[0]) && Number.isFinite(out[1]) && Math.abs(out[0]) < 1e7 && Math.abs(out[1]) < 1e7 ? 1 : 0;
+        return fine(out) ? 1 : 0;
       };
       return { ...base, uhp: false, rim: null, reach, put };
     }
@@ -328,6 +336,18 @@ export function peirceOf(p, out) {
   if (z < 0) { const t = u; u = PEIRCE_K - v; v = PEIRCE_K - t; }
   out[0] = x < 0 ? -u : u; out[1] = y < 0 ? -v : v;
   return out;
+}
+/** The same for the nearest of the point's places in the square's own plane, which has one in every tile, to the place (pu, pv) there. */
+function peirceNear(p, pu, pv, out) {
+  peirceOf(p, out);
+  const u0 = out[0], v0 = out[1], m0 = Math.round(pu / PEIRCE_TILE), n0 = Math.round(pv / PEIRCE_TILE);
+  let bd = Infinity;
+  for (let dm = -1; dm <= 1; dm++) for (let dn = -1; dn <= 1; dn++) {
+    const mm = m0 + dm, nn = n0 + dn, even = ((mm + nn) & 1) === 0;
+    const u = even ? mm * PEIRCE_TILE + u0 : mm * PEIRCE_TILE - u0, v = even ? nn * PEIRCE_TILE + v0 : nn * PEIRCE_TILE - v0;
+    const d = (u - pu) * (u - pu) + (v - pv) * (v - pv);
+    if (d < bd) { bd = d; out[0] = u; out[1] = v; }
+  }
 }
 
 function ptInPoly(px, py, pts, n) {
@@ -497,6 +517,19 @@ function flatAll(g, pts, n) {
   g.lineTo(pts[0], pts[1]);
 }
 
+// The small scrolls' full parts are filled by the scrolls' size: one path for those that are all there, the last, and
+// one for each step of size below them.
+const pathFor = (paths, px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
+const fillSizes = (g, paths, ink) => { for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(paths[b]); } };
+
+/** Of the cell at q of cs (a cell round a branch point runs from the place cs[q + 8] to the place cs[q + 9] along the band, its first two corners on the one side of it) the part between the places lo and hi, into the path g. */
+function cellPart(g, cs, q, lo, hi) {
+  const s0 = cs[q + 8], s1 = cs[q + 9], fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
+  const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
+  g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
+  g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
+}
+
 /** Smooth circular rim merge band for closed hyperbolic disc/Klein views (matching clocks-mesh-gl.js). */
 function paintRimRing2D(g, ring, rgb) {
   const { cx, cy, Rpx, rStart, stops } = ring;
@@ -560,6 +593,7 @@ export function createClocksView(deps) {
     return out;
   };
   const spare = new Map(), take = (len) => { const b = spare.get(len); return b && b.length ? b.pop() : new Float32Array(len); };
+  const putBack = (a) => { const b = spare.get(a.length); if (b) b.push(a); else spare.set(a.length, [a]); };
   const spareBytes = new Map(), takeBytes = (len) => { const b = spareBytes.get(len); return b && b.length ? b.pop() : new Uint8Array(len); };
   let stamps = 0, pops = 0, popLast = null, lost = 0;         // (lost: audits that could not lay two walks over one another)
   const neighbourhood = {};
@@ -708,9 +742,7 @@ export function createClocksView(deps) {
     const deepKey = deepNow ? `|d${deepNow.mode}_${deepNow.logZ.toFixed(4)}_${deepNow.h0Px.toFixed(1)}_${deepNow.nx.toFixed(4)}_${deepNow.ny.toFixed(4)}` : '';
     const chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + deepKey;
     const zoom = deepNow ? deepNow.logZ : (disc.zoom || 1), ox = peirce ? peirce.ox : 0, oy = peirce ? peirce.oy : 0;
-    const w3 = w3Scratch, PM = pmScratch, T = F.toPicM;
-    // (a copy's matrix in the picture: the picture's matrix times the copy's, with nothing made on the way)
-    const inPic = (M) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) PM[3 * i + j] = T[3 * i] * M[j] + T[3 * i + 1] * M[3 + j] + T[3 * i + 2] * M[6 + j]; return PM; };
+    const w3 = w3Scratch, T = F.toPicM;
     const travelBefore = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null, popsBefore = pops;
     const isHypDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     if (!sameViewPose(copiesPose, W, H, zoom, chartKey, T, ox, oy)) {
@@ -855,20 +887,13 @@ export function createClocksView(deps) {
         if (kind === 'H' && (disc.chart === 'uhp' || disc.chart === 'band')) {
           // The horizon itself has no finite inverse. Step just inside
           // the chart, past the v = .004 numerical limit of unproject. (The band has one at its head as well.)
-          const G = disc.hypGeom();
-          if (disc.chart === 'band' && G.upright) {
-            const left = Math.max(0, G.xLeft + 0.005 * G.S), right = Math.min(W, G.xRight - 0.005 * G.S);
-            walked.corners = was?.stand === stand && was.corners ? was.corners : [
-              disc.toPoint(left, 0).p, disc.toPoint(right, 0).p,
-              disc.toPoint(left, H).p, disc.toPoint(right, H).p,
-            ];
-          } else {
-            const bottom = Math.min(H, G.y0 - 0.005 * G.S), top = disc.chart === 'band' ? Math.max(0, G.yTop + 0.005 * G.S) : 0;
-            walked.corners = was?.stand === stand && was.corners ? was.corners : [
-              disc.toPoint(0, top).p, disc.toPoint(W, top).p,
-              disc.toPoint(0, bottom).p, disc.toPoint(W, bottom).p,
-            ];
-          }
+          const G = disc.hypGeom(), isBand = disc.chart === 'band', upright = isBand && G.upright;
+          const left = upright ? Math.max(0, G.xLeft + 0.005 * G.S) : 0, right = upright ? Math.min(W, G.xRight - 0.005 * G.S) : W;
+          const top = isBand && !upright ? Math.max(0, G.yTop + 0.005 * G.S) : 0, bottom = upright ? H : Math.min(H, G.y0 - 0.005 * G.S);
+          walked.corners = was?.stand === stand && was.corners ? was.corners : [
+            disc.toPoint(left, top).p, disc.toPoint(right, top).p,
+            disc.toPoint(left, bottom).p, disc.toPoint(right, bottom).p,
+          ];
         }
         // -- the audit: a copy large enough to see, inside the picture, that one walk has and the other has not,
         // came or went at once. Counted, and told to the page's meter of pops.
@@ -1012,9 +1037,8 @@ export function createClocksView(deps) {
           if (path) { path.moveTo(sx + r, sy); path.arc(sx, sy, r, 0, TAU); }
           laid.dotted++;
         };
-      // A globe scroll fits inside this spherical cap, including the small
-      // differences between its levels of detail. Cull only wholly hidden caps.
-      const behind = kind === 'S' && limb && set.r < 1.5 ? -Math.sin(Math.min(1.5, set.r * 1.02)) - 1e-6 : -Infinity;
+      // Cull only wholly hidden caps.
+      const behind = capAt(kind, limb, set.r);
       for (let ci = 0; ci < copies.length; ci++) {
         // Most copies size down to a dot or miss the pane. Project the
         // centre the walk already has before composing a whole matrix.
@@ -1044,7 +1068,8 @@ export function createClocksView(deps) {
           } else dotAt(c.vi, sx, sy, px, dot);
         }
         if (!(body > 0)) continue;
-        const P = inPic(c.M);
+        // (the copy's matrix in the picture: the picture's matrix times the copy's, with nothing made on the way)
+        const P = mulInto(pmScratch, T, c.M);
         if (laid.instances) {
           // On the ordinary plane, each copy of a given phase is an
           // isometry of one scroll. Measure its axes in screen pixels.
@@ -1059,8 +1084,7 @@ export function createClocksView(deps) {
           }
           copies.push(a, (o4[0] - sx) / px, sx, b, (o4[1] - sy) / px, sy);
           if (audit) figures.add(ci, sx, sy, px);
-          if (px > laid.maxPx) laid.maxPx = px;
-          laid.drawn++; laid.fitted++;
+          noteDrawn(px); laid.fitted++;
           continue;
         }
         if (!C.pieces) {
@@ -1100,8 +1124,7 @@ export function createClocksView(deps) {
                 const path = laidIn(px).both;
                 if (path) path.addPath(canon[lod], sl.mat);
                 laid.slid[c.vi].push(sl);
-                if (px > laid.maxPx) laid.maxPx = px;
-                laid.drawn++; laid.fitted++;
+                noteDrawn(px); laid.fitted++;
                 continue;
               }
               if (miss <= FIT_TOL) {
@@ -1125,7 +1148,7 @@ export function createClocksView(deps) {
               pts[2 * i] = o4[0]; pts[2 * i + 1] = o4[1];
             }
           }
-          if (!ok) { const b = spare.get(2 * n); if (b) b.push(pts); else spare.set(2 * n, [pts]); continue; }
+          if (!ok) { putBack(pts); continue; }
           if (audit) figures.add(ci, sx, sy, px);
           const flat = px < FLAT_PX, runs0 = FULL_RUNS[lod], targetList = (flat ? laid.flats : laid.items)[c.vi];
           const path0 = P2 ? laidIn(px).both : null;
@@ -1134,8 +1157,7 @@ export function createClocksView(deps) {
           if (!it) it = { lod: 0, px: 0, pts: null, runs: null, flat: false };
           it.lod = lod; it.px = px; it.pts = pts; it.runs = runs0; it.flat = flat;
           targetList.push(it);
-          if (px > laid.maxPx) laid.maxPx = px;
-          laid.drawn++;
+          noteDrawn(px);
           continue;
         }
         // ---- a scroll drawn in pieces: every point where the chart puts it, with what is hidden told apart. One
@@ -1156,21 +1178,9 @@ export function createClocksView(deps) {
             const L = new Float32Array(2 * n), X = new Float32Array(3 * n), rungs = M.rl.length, near = new Uint8Array(rungs), cells = [];
             for (let i = 0; i < n; i++) { C.space(P, src[i], q3); X[3 * i] = q3[0]; X[3 * i + 1] = q3[1]; X[3 * i + 2] = q3[2]; }
             const at = (i) => ((i % n) + n) % n;
-            // (the nearest of a point's places in the plane to the place (pu, pv), into zb)
-            const place = (q, pu, pv) => {
-              peirceOf(q, zb);
-              const u0 = zb[0], v0 = zb[1], m0 = Math.round(pu / PEIRCE_TILE), n0 = Math.round(pv / PEIRCE_TILE);
-              let bd = Infinity;
-              for (let dm = -1; dm <= 1; dm++) for (let dn = -1; dn <= 1; dn++) {
-                const mm = m0 + dm, nn = n0 + dn, even = ((mm + nn) & 1) === 0;
-                const u = even ? mm * PEIRCE_TILE + u0 : mm * PEIRCE_TILE - u0, v = even ? nn * PEIRCE_TILE + v0 : nn * PEIRCE_TILE - v0;
-                const d = (u - pu) * (u - pu) + (v - pv) * (v - pv);
-                if (d < bd) { bd = d; zb[0] = u; zb[1] = v; }
-              }
-            };
             const lift = (i, from) => {
               q3[0] = X[3 * i]; q3[1] = X[3 * i + 1]; q3[2] = X[3 * i + 2];
-              if (from < 0) peirceOf(q3, zb); else place(q3, L[2 * from], L[2 * from + 1]);
+              if (from < 0) peirceOf(q3, zb); else peirceNear(q3, L[2 * from], L[2 * from + 1], zb);
               L[2 * i] = zb[0]; L[2 * i + 1] = zb[1];
             };
             lift(M.tip, -1);
@@ -1192,17 +1202,10 @@ export function createClocksView(deps) {
             const cut = (k, ia, ib, ic, id, s0, s1, t0, t1, depth, edge) => {
               inPiece(ia, ib, ic, id, s0, t0, pa); inPiece(ia, ib, ic, id, s1, t0, pb); inPiece(ia, ib, ic, id, s1, t1, pc); inPiece(ia, ib, ic, id, s0, t1, pd);
               const mx = pa[0] + pb[0] + pc[0] + pd[0], my = pa[1] + pb[1] + pc[1] + pd[1], mz = pa[2] + pb[2] + pc[2] + pd[2], ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
-              const size = Math.max(
-                Math.sqrt((pa[0] - pc[0]) * (pa[0] - pc[0]) + (pa[1] - pc[1]) * (pa[1] - pc[1]) + (pa[2] - pc[2]) * (pa[2] - pc[2])),
-                Math.sqrt((pb[0] - pd[0]) * (pb[0] - pd[0]) + (pb[1] - pd[1]) * (pb[1] - pd[1]) + (pb[2] - pd[2]) * (pb[2] - pd[2]))
-              );
-              const gap = toBranch(mx / ml, my / ml);
+              const size = Math.max(chord(pa, pc), chord(pb, pd)), gap = toBranch(mx / ml, my / ml);
               if (depth < 22 && gap < 2.2 * size) {
                 // (in two, across its longer way: the pieces of a band are long across it and short along it)
-                const along = Math.sqrt((pa[0] - pb[0]) * (pa[0] - pb[0]) + (pa[1] - pb[1]) * (pa[1] - pb[1]) + (pa[2] - pb[2]) * (pa[2] - pb[2]))
-                  + Math.sqrt((pd[0] - pc[0]) * (pd[0] - pc[0]) + (pd[1] - pc[1]) * (pd[1] - pc[1]) + (pd[2] - pc[2]) * (pd[2] - pc[2]));
-                const across = Math.sqrt((pa[0] - pd[0]) * (pa[0] - pd[0]) + (pa[1] - pd[1]) * (pa[1] - pd[1]) + (pa[2] - pd[2]) * (pa[2] - pd[2]))
-                  + Math.sqrt((pb[0] - pc[0]) * (pb[0] - pc[0]) + (pb[1] - pc[1]) * (pb[1] - pc[1]) + (pb[2] - pc[2]) * (pb[2] - pc[2]));
+                const along = chord(pa, pb) + chord(pd, pc), across = chord(pa, pd) + chord(pb, pc);
                 if (along > across) { const sm = 0.5 * (s0 + s1); cut(k, ia, ib, ic, id, s0, sm, t0, t1, depth + 1, edge); cut(k, ia, ib, ic, id, sm, s1, t0, t1, depth + 1, edge); } else { const tm = 0.5 * (t0 + t1); cut(k, ia, ib, ic, id, s0, s1, t0, tm, depth + 1, edge); cut(k, ia, ib, ic, id, s0, s1, tm, t1, depth + 1, edge); }
                 return;
               }
@@ -1213,15 +1216,15 @@ export function createClocksView(deps) {
                 s2ToPeirce(bp, zb);
                 const zu = zb[0], zv = zb[1];
                 let far2 = 0;
-                for (const q of [pa, pb, pc, pd]) { place(q, zu, zv); far2 = Math.max(far2, Math.abs(zb[0] - zu), Math.abs(zb[1] - zv)); }
+                for (const q of [pa, pb, pc, pd]) { peirceNear(q, zu, zv, zb); far2 = Math.max(far2, Math.abs(zb[0] - zu), Math.abs(zb[1] - zv)); }
                 cells.push(zu - far2, zv - far2, zu + far2, zv - far2, zu + far2, zv + far2, zu - far2, zv + far2, k + s0, k + s1, 0, 0);
                 return;
               }
               // (the cell's four corners in the plane: the first where the chart's own square has it, the others near it)
               inPiece(ia, ib, ic, id, s0, t0, pa); peirceOf(pa, zb); cz[0] = zb[0]; cz[1] = zb[1];
-              inPiece(ia, ib, ic, id, s1, t0, pb); place(pb, cz[0], cz[1]); cz[2] = zb[0]; cz[3] = zb[1];
-              inPiece(ia, ib, ic, id, s1, t1, pc); place(pc, cz[2], cz[3]); cz[4] = zb[0]; cz[5] = zb[1];
-              inPiece(ia, ib, ic, id, s0, t1, pd); place(pd, cz[0], cz[1]); cz[6] = zb[0]; cz[7] = zb[1];
+              inPiece(ia, ib, ic, id, s1, t0, pb); peirceNear(pb, cz[0], cz[1], zb); cz[2] = zb[0]; cz[3] = zb[1];
+              inPiece(ia, ib, ic, id, s1, t1, pc); peirceNear(pc, cz[2], cz[3], zb); cz[4] = zb[0]; cz[5] = zb[1];
+              inPiece(ia, ib, ic, id, s0, t1, pd); peirceNear(pd, cz[0], cz[1], zb); cz[6] = zb[0]; cz[7] = zb[1];
               cells.push(cz[0], cz[1], cz[2], cz[3], cz[4], cz[5], cz[6], cz[7], k + s0, k + s1, edge && t0 === 0 ? 1 : 0, edge && t1 === 1 ? 1 : 0);
             };
             for (let k = 0; k + 1 < rungs; k++) {
@@ -1261,8 +1264,7 @@ export function createClocksView(deps) {
             const runs = layPieces(laidIn(px), M, pts, null, far, LL.near);
             if (!runs.length) continue;
             itemsOf(c.vi, px).push({ lod, px, pts, runs });
-            if (px > laid.maxPx) laid.maxPx = px;
-            laid.drawn++;
+            noteDrawn(px);
           }
           if (cellsOn.length) {
             const cs = Float32Array.from(cellsOn), { fill: g, edge: e } = laidIn(px);
@@ -1290,16 +1292,15 @@ export function createClocksView(deps) {
           if (st === 1) shown++;
         }
         if (!shown) {
-          const b = spare.get(2 * n);
-          if (b) b.push(pts); else spare.set(2 * n, [pts]);
-          if (pts3) { const b3 = spare.get(3 * n); if (b3) b3.push(pts3); else spare.set(3 * n, [pts3]); }
+          putBack(pts);
+          if (pts3) putBack(pts3);
           continue;
         }
         if (limb && chart !== 'lambert') {
           // (behind a limb: the whole ladder is one stretch, and what is hidden of it lies along the limb)
           const whole = kind === 'S' && shown === n;
           const use3d = !!(pts3 && (!whole || set.r >= 0.45));
-          if (pts3 && !use3d) { const b3 = spare.get(3 * n); if (b3) b3.push(pts3); else spare.set(3 * n, [pts3]); }
+          if (pts3 && !use3d) putBack(pts3);
           const it = { lod, px, pts, pts3: use3d ? pts3 : null, runs: [0, M.rl.length - 1], back: whole ? null : back, limb };
           const L = laidIn(px);
           if (!mesh && !whole) layLimb(L, M, it);
@@ -1312,15 +1313,13 @@ export function createClocksView(deps) {
             L.edge.addPath(path);
           }
           itemsOf(c.vi, px).push(it);
-          if (px > laid.maxPx) laid.maxPx = px;
-          laid.drawn++;
+          noteDrawn(px);
           continue;
         }
         const runs = layPieces(laidIn(px), M, pts, back, chart === 'lambert' ? 0.65 * limb.R : Math.max(4 * rim, 2 * px));
         if (!runs.length) continue;
         itemsOf(c.vi, px).push({ lod, px, pts, runs });
-        if (px > laid.maxPx) laid.maxPx = px;
-        laid.drawn++;
+        noteDrawn(px);
       }
       if (audit) {
         const fault = figures.finish(walked, T, C, W, H, travelBefore, travelBefore && deps.cameraTravel(), popsBefore !== pops);
@@ -1329,6 +1328,9 @@ export function createClocksView(deps) {
     }
     return { W, H, dark, kind, chart, discClip: (chart === 'projdisc' || chart === 'lambert') ? limb : null, t1, tWalk, tLay: now(), copies: copies.length };
   }
+
+  /** One scroll more is laid, of this size. */
+  const noteDrawn = (px) => { if (px > laid.maxPx) laid.maxPx = px; laid.drawn++; };
 
   /**
    * A scroll drawn in pieces: which stretches of its ladder the chart shows, as pairs of rungs [from, to, from, to…]
@@ -1397,6 +1399,40 @@ export function createClocksView(deps) {
     }
     smoothRun(g, pts, n, tip + x0, tip + x1, true, ka === 0 ? -Infinity : tip + ka, kb === last ? Infinity : tip + kb);
     smoothRun(g, pts, n, tip - x1, tip - x0, false, kb === last ? -Infinity : tip - kb, ka === 0 ? Infinity : tip - ka);
+  }
+
+  /**
+   * The full parts of the small scrolls of one kind, by the scrolls' size (pathFor). `parts`: for each fineness, the
+   * stretches [from, to] of its ladder. The scrolls of `flats` have points of their own; to those of `slid` the part of
+   * the scroll's own outline, laid once for each fineness, is stretched and slid.
+   */
+  function smallParts(flats, slid, parts) {
+    const paths = [];
+    for (const it of flats) {
+      const M = SCROLLS[it.lod];
+      for (const [lo, hi] of parts[it.lod]) if (hi > lo + 1e-9) band(pathFor(paths, it.px), it, M, lo, hi, 0, M.rl.length - 1);
+    }
+    if (slid.length) slidParts(paths, slid, parts);
+    return paths;
+  }
+  function slidParts(paths, slid, parts) {
+    const own = SCROLLS.map((M, lod) => {
+      let q = null;
+      for (const [lo, hi] of parts[lod]) if (hi > lo + 1e-9) band(q || (q = new Path2D()), { pts: canonPoints()[lod], flat: true }, M, lo, hi, 0, M.rl.length - 1);
+      return q;
+    });
+    for (const it of slid) if (own[it.lod]) pathFor(paths, it.px).addPath(own[it.lod], it.mat);
+  }
+
+  /** Scrolls whose part between two fronts lies over a globe's far point (`over`: the scroll, its model and the two places, one scroll after another), each filled by itself, inside out: see layLimb. */
+  function fillInsideOut(g, over) {
+    for (let q = 0; q < over.length; q += 4) {
+      const it = over[q], M = over[q + 1], lim = it.limb;
+      g.beginPath();
+      band(g, it, M, over[q + 2], over[q + 3], 0, M.rl.length - 1);
+      g.moveTo(lim.cx + lim.R, lim.cy); g.arc(lim.cx, lim.cy, lim.R, 0, TAU);
+      g.fill('evenodd');
+    }
   }
 
   /**
@@ -1541,66 +1577,28 @@ export function createClocksView(deps) {
         if (k.sweep && flatSweep) {
           const sw0 = k.sweep[0];
           for (let si = 0; si < sw0.slices.length; si++) {
-            const paths = [], into = (px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
+            const paths = [];
             for (const it of flats) {
               const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
               if (!sl) continue;
               const pad = it.px >= CLOCK_WHOLE ? 0.35 * (sl.r1 - sl.r0) : 0;
               const lo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
               const hi = sl.dir > 0 ? Math.min(M.rl.length - 1, sl.r1 + pad) : sl.r1;
-              if (hi > lo + 1e-9) band(into(it.px), it, M, lo, hi, 0, M.rl.length - 1);
+              if (hi > lo + 1e-9) band(pathFor(paths, it.px), it, M, lo, hi, 0, M.rl.length - 1);
             }
-            if (slid.length) {
-              const own = SCROLLS.map((M, lod) => {
-                const sl = k.sweep[lod].slices[si];
-                if (!sl || !(sl.r1 > sl.r0 + 1e-9)) return null;
-                const q = new Path2D();
-                band(q, { pts: canonPoints()[lod], flat: true }, M, sl.r0, sl.r1, 0, M.rl.length - 1);
-                return q;
-              });
-              for (const it of slid) if (own[it.lod]) into(it.px).addPath(own[it.lod], it.mat);
-            }
-            const mix = clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a);
-            for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(mix, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(paths[b]); }
+            if (slid.length) slidParts(paths, slid, k.sweep.map((s) => { const sl = s.slices[si]; return sl ? [[sl.r0, sl.r1]] : []; }));
+            fillSizes(g, paths, clockMixRgb(emptyRgb, k.ink, sw0.slices[si].a));
           }
-          const paths = [], into = (px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
-          for (const it of flats) {
-            const M = SCROLLS[it.lod];
-            for (const [lo, hi] of k.sweep[it.lod].solids) if (hi > lo + 1e-9) band(into(it.px), it, M, lo, hi, 0, M.rl.length - 1);
-          }
-          if (slid.length) {
-            const own = SCROLLS.map((M, lod) => {
-              const slds = k.sweep[lod].solids;
-              if (!slds.length) return null;
-              const q = new Path2D();
-              for (const [lo, hi] of slds) if (hi > lo + 1e-9) band(q, { pts: canonPoints()[lod], flat: true }, M, lo, hi, 0, M.rl.length - 1);
-              return q;
-            });
-            for (const it of slid) if (own[it.lod]) into(it.px).addPath(own[it.lod], it.mat);
-          }
-          for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(k.ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(paths[b]); }
+          fillSizes(g, smallParts(flats, slid, k.sweep.map((s) => s.solids)), k.ink);
         } else {
           // The small scrolls of this kind, drawn with straight sides. Their fronts move a fraction of a pixel a
           // frame (the largest of them is FLAT_PX in reach, some fifty pixels of band, which the colour runs along in
           // three seconds), so their full parts are worked out once for each hundred-and-twentieth of the period
           // and filled from one kept path until the next: while the picture stands, one frame in three.
-          // (one path for the scrolls that are all there, the last, and one for each step of size below them)
           const stepKey = Math.floor(120 * k.ph);
           let kp = laid.flatKept[v];
-          if (!kp || kp.step !== stepKey) {
-            const paths = [], into = (px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
-            for (const it of flats) {
-              const span = k.span[it.lod];
-              if (span && span[1] > span[0] + 1e-9) band(into(it.px), it, SCROLLS[it.lod], span[0], span[1], 0, SCROLLS[it.lod].rl.length - 1);
-            }
-            if (slid.length) {
-              // (the full part of the scroll's own outline, once for each fineness, then stretched and slid to every such scroll)
-              const own = SCROLLS.map((M, lod) => { const span = k.span[lod]; if (!span || !(span[1] > span[0] + 1e-9)) return null; const q = new Path2D(); band(q, { pts: canonPoints()[lod], flat: true }, M, span[0], span[1], 0, M.rl.length - 1); return q; });
-              for (const it of slid) if (own[it.lod]) into(it.px).addPath(own[it.lod], it.mat);
-            }
-            kp = laid.flatKept[v] = { step: stepKey, paths };
-          }
-          for (let b = 0; b <= SIZES; b++) if (kp.paths[b]) { g.fillStyle = css(k.ink, b === SIZES ? 1 : clockBody(sizePx(b))); g.fill(kp.paths[b]); }
+          if (!kp || kp.step !== stepKey) kp = laid.flatKept[v] = { step: stepKey, paths: smallParts(flats, slid, k.span.map((s) => (s ? [s] : []))) };
+          fillSizes(g, kp.paths, k.ink);
         }
       }
       for (let b = -1; b < laid.faint[v].length; b++) {
@@ -1621,10 +1619,7 @@ export function createClocksView(deps) {
                 for (let q = 0; q < cs.length; q += 12) {
                   const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(sl.r0, s0), hi = Math.min(sl.r1, s1);
                   if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-                  const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
-                  const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
-                  g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
-                  g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
+                  cellPart(g, cs, q, lo, hi);
                   any = true;
                 }
                 continue;
@@ -1641,14 +1636,9 @@ export function createClocksView(deps) {
                 any = true;
               }
             }
-            if (any) { g.fillStyle = sliceCol; g.fill(); }
-            for (let q = 0; overSlice && q < overSlice.length; q += 4) {
-              const it = overSlice[q], lim = it.limb;
-              g.beginPath();
-              band(g, it, overSlice[q + 1], overSlice[q + 2], overSlice[q + 3], 0, overSlice[q + 1].rl.length - 1);
-              g.moveTo(lim.cx + lim.R, lim.cy); g.arc(lim.cx, lim.cy, lim.R, 0, TAU);
-              g.fillStyle = sliceCol; g.fill('evenodd');
-            }
+            if (any || overSlice) g.fillStyle = sliceCol;
+            if (any) g.fill();
+            if (overSlice) fillInsideOut(g, overSlice);
           }
         }
         let over0 = null, kept0 = null;
@@ -1660,8 +1650,7 @@ export function createClocksView(deps) {
           const solids = useStaticSpan ? (span ? [span] : []) : sw.solids;
           if (!solids.length) continue;
           if (it.cells) {
-            // (cells round a branch point: of each, the part between the two fronts; a cell runs from the place
-            // cs[q + 8] to the place cs[q + 9] along the band, its first two corners on the one side of it)
+            // (cells round a branch point: of each, the part between the two fronts)
             const cs = it.cells;
             // The cells of the pieces that are full from end to end are the same from frame to frame until a front
             // comes to the next rung: they are kept as one path (it.kept) and filled from there; the cells of the
@@ -1685,10 +1674,7 @@ export function createClocksView(deps) {
                 const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
                 if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
                 if (fullHi > fullLo && s0 >= fullLo - 1e-6 && s1 <= fullHi + 1e-6) continue;       // (in the kept path)
-                const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
-                const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
-                g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
-                g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
+                cellPart(g, cs, q, lo, hi);
               }
             }
             continue;
@@ -1707,13 +1693,7 @@ export function createClocksView(deps) {
         g.fillStyle = ink;
         g.fill();
         if (kept0) for (const path of kept0) g.fill(path);
-        for (let q = 0; over0 && q < over0.length; q += 4) {
-          const it = over0[q], lim = it.limb;
-          g.beginPath();
-          band(g, it, over0[q + 1], over0[q + 2], over0[q + 3], 0, over0[q + 1].rl.length - 1);
-          g.moveTo(lim.cx + lim.R, lim.cy); g.arc(lim.cx, lim.cy, lim.R, 0, TAU);
-          g.fill('evenodd');
-        }
+        if (over0) fillInsideOut(g, over0);
       }
       // (a dot is as strong as its scroll is full, and fainter the smaller it is)
       if (laid.dotted) for (let b = 0; dotsV && b < FADES; b++) {
@@ -1759,11 +1739,13 @@ export function createClocksView(deps) {
     const size = paneSize();
     if (!meshOnto(size, gl, dst, w, h, flip)) return false;
     clear(size, true);
-    if (!flip) {
-      shutter.hide(); ball.hide();
-      baked = now(); bakedNow = true; own = false; ownSharp = false;
-    }
+    if (!flip) lentToPane();
     return true;
+  }
+  /** The scrolls stand in the pane's own picture now, and on no canvas here. */
+  function lentToPane() {
+    shutter.hide(); ball.hide();
+    baked = now(); bakedNow = true; own = false; ownSharp = false;
   }
   // The Clocks canvas exactly overlays the pattern. Use the pane's cached size once for both clear
   // and prepare, avoiding layout reads after resizing the backing canvas.
@@ -1805,18 +1787,11 @@ export function createClocksView(deps) {
   function draw() {
     if (isGeoStale(deps.getModel?.())) { last = { ...last, problem: 'stale geo' }; return; }
     lastDrawAt = clock();
-    const size = paneSize(), had = ball.isShown();
-    if (drawBall(size)) {
-      if (!had) { clear(size); copies = []; copiesPose = null; laidPose = null; }          // (nothing stands under the ball's canvas)
-      baked = 0; own = false; ownSharp = false;
-      shutter.hide();
-      return;
-    }
-    ball.hide();
-    clear(size);
+    const size = paneSize(), had = ball.isShown(), onBall = drawBall(size);
+    if (!onBall) { ball.hide(); clear(size); } else if (!had) { clear(size); copies = []; copiesPose = null; laidPose = null; }          // (nothing stands under the ball's canvas)
     baked = 0; own = false; ownSharp = false;
     shutter.hide();
-    const pr = prepare(size);
+    const pr = onBall ? null : prepare(size);
     if (pr) paint(ctx, pr, true);
   }
 
@@ -1877,10 +1852,7 @@ export function createClocksView(deps) {
     // multisampled buffer cost more than the upload on the Pixel. The
     // iPads benefit from avoiding the full image transfer above 1 MP.
     if (canvas.width * canvas.height >= 1_000_000 &&
-        shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) {
-      baked = now(); own = true; ownSharp = false; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
-      return true;
-    }
+        shutter.blur({ ...opts, src: canvas, paintMesh, overlay })) return onShutter(soft, overlay);
     const pr = prepare(size);
     if (!pr || typeof document === 'undefined') return false;
     if (!srcCv) srcCv = document.createElement('canvas');
@@ -1893,6 +1865,10 @@ export function createClocksView(deps) {
     if (overlay) g.drawImage(overlay, 0, 0, pr.W, pr.H);
     const done = shutter.blur({ ...opts, src: srcCv });
     if (!done) { why = 'the shutter\'s canvas would not draw'; return false; }
+    return onShutter(soft, overlay);
+  }
+  /** The scrolls stand on the shutter's own canvas, exposed with this soft end, the pane's marks (`overlay`) with them. */
+  function onShutter(soft, overlay) {
     baked = now(); own = true; ownSharp = false; ownMarks = !!overlay; why = ''; ownTaps = shutter.moments(); ownSteps = 1 + soft;
     return true;
   }
@@ -2070,8 +2046,7 @@ export function createClocksView(deps) {
       paint(g, pr, false);
       g.restore();
       clear(pr, true);
-      shutter.hide(); ball.hide();
-      baked = now(); bakedNow = true; own = false; ownSharp = false;
+      lentToPane();
       return true;
     },
     // A key press holds the frame already on screen. Unlike a seek it does not need a redraw.
@@ -2097,7 +2072,7 @@ export function createClocksView(deps) {
       return {
         on, still, held: !still && held !== null, ...last, laidAs, classes, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : ownSharp ? '' : 'pane') : '', why,
         at: on && set ? copies.slice(0, most).map((c) => {
-          const disc = deps.getDisc(), p = (set.kind === 'H' ? onH : (x) => x)(apply3(mul3(copyView, c.M), set.q)), s = disc ? disc.toScreen(p) : null;
+          const disc = deps.getDisc(), p = fix0(set.kind, apply3(mul3(copyView, c.M), set.q)), s = disc ? disc.toScreen(p) : null;
           return s ? { x: s[0], y: s[1], px: disc.unitAt ? set.r / disc.unitAt(p) : 0, vi: c.vi } : null;
         }).filter(Boolean) : [],
       };
@@ -2113,11 +2088,6 @@ export function createClocksView(deps) {
       const C = carrier(disc, kind);
       if (!C) return null;
       const T = !isBall && copyView ? copyView : F.toPicM;
-      const PM = pmScratch;
-      const inPic = (M) => {
-        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) PM[3 * i + j] = T[3 * i] * M[j] + T[3 * i + 1] * M[3 + j] + T[3 * i + 2] * M[6 + j];
-        return PM;
-      };
       const src = set.bodies[3], vn = src.length;
       const pts = new Float32Array(2 * vn), vis = new Uint8Array(vn);
       const maxDim = Math.max(size.W, size.H);
@@ -2126,19 +2096,6 @@ export function createClocksView(deps) {
       const considerList = (list) => {
         if (C.peirce) {
           const Prc = C.peirce, tiles = peirceVisibleTiles(Prc, 3.2 * (PEIRCE_TILE / 2));
-          const place = (q, pu, pv) => {
-            peirceOf(q, zbScratch);
-            const u0 = zbScratch[0], v0 = zbScratch[1];
-            const m0 = Math.round(pu / PEIRCE_TILE), n0 = Math.round(pv / PEIRCE_TILE);
-            let bd = Infinity;
-            for (let dm = -1; dm <= 1; dm++) for (let dn = -1; dn <= 1; dn++) {
-              const mm = m0 + dm, nn = n0 + dn, even = ((mm + nn) & 1) === 0;
-              const u = even ? mm * PEIRCE_TILE + u0 : mm * PEIRCE_TILE - u0;
-              const v = even ? nn * PEIRCE_TILE + v0 : nn * PEIRCE_TILE - v0;
-              const d = (u - pu) * (u - pu) + (v - pv) * (v - pv);
-              if (d < bd) { bd = d; zbScratch[0] = u; zbScratch[1] = v; }
-            }
-          };
           for (let ci = 0; ci < list.length; ci++) {
             const c = list[ci];
             peirceOf((C.space(T, c.p, q3Scratch), q3Scratch), zbScratch);
@@ -2151,11 +2108,11 @@ export function createClocksView(deps) {
               const dc = Math.hypot(lx - sx, ly - sy);
               const bound = Math.max(4, 3.5 * set.r * Prc.S);
               if (bound <= 0.25 * maxDim && dc - bound > bestDist) continue;
-              const P = inPic(c.M);
+              const P = mulInto(pmScratch, T, c.M);
               let pu = uc, pv = vc;
               for (let i = 0; i < vn; i++) {
                 C.space(P, src[i], q3Scratch);
-                place(q3Scratch, pu, pv);
+                peirceNear(q3Scratch, pu, pv, zbScratch);
                 pu = zbScratch[0]; pv = zbScratch[1];
                 pts[2 * i] = Prc.cx + Prc.S * (pu + Prc.ox);
                 pts[2 * i + 1] = Prc.cy - Prc.S * (pv + Prc.oy);
@@ -2166,7 +2123,7 @@ export function createClocksView(deps) {
           }
           return;
         }
-        const behind = kind === 'S' && C.limb && set.r < 1.5 ? -Math.sin(Math.min(1.5, set.r * 1.02)) - 1e-6 : -Infinity;
+        const behind = capAt(kind, C.limb, set.r);
         for (let ci = 0; ci < list.length; ci++) {
           const c = list[ci], st0 = C.put(T, c.p, o4Scratch);
           if (!st0) continue;
@@ -2181,7 +2138,7 @@ export function createClocksView(deps) {
             if (d < bestDist) { bestDist = d; bestVi = c.vi; bestX = sx; bestY = sy; }
             continue;
           }
-          const P = inPic(c.M);
+          const P = mulInto(pmScratch, T, c.M);
           let visCount = 0;
           for (let i = 0; i < vn; i++) {
             const st = C.put(P, src[i], o4Scratch);
