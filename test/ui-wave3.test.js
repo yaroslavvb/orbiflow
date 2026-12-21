@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CATALOG_TABS } from '../src/famous.js';
+import { CATALOG_TABS, SIGNS, quickTrays, trayLayout, TRAY_PLAIN as TRAY } from '../src/famous.js';
+import { FAMOUS } from '../src/famous-data.js';
 import { fullAddress as buildFullAddress } from '../src/page-address.js';
 import { makeModel, parseSignature } from '../src/model.js';
 
@@ -26,12 +27,40 @@ test('n-1220-114343: CATALOG_TABS exposes Wallpaper (default), Spherical, and Hy
   }
   const tpl = read('page.template.html');
   assert.match(tpl, /id="famous-tabs" role="tablist"/);
-  assert.match(tpl, /data-tab="wallpapers" aria-selected="true"/);
-  assert.match(tpl, /data-tab="spherical"/);
-  assert.match(tpl, /data-tab="hyperbolic"/);
+  assert.doesNotMatch(tpl, /class="famous-tab"/, 'the tabs are made by famous.js, a sign each and no word');
   const inputJs = read('page-ui-input.js');
   assert.match(inputJs, /\$\('famous-key'\)\.addEventListener\('click', \(\) => famous\.openTabs\(\)\)/);
   assert.match(inputJs, /holdOpens\(\$\('famous-key'\), \{ open: \(\) => famous\.open\(\) \}\)/);
+});
+
+test('n-1220-114343, his word of Mon 21 Dec: the short book is wordless sign discs over the famous groups, and fits', () => {
+  const ids = new Map(FAMOUS.entries.map((e) => [e.id, e]));
+  for (const t of CATALOG_TABS) {
+    assert.ok(SIGNS[t.sign], `${t.id}: its sign is drawn`);
+    assert.equal(typeof t.hue, 'number');
+    const named = t.trays.flatMap((r) => r.lines.flat()).filter(Boolean);
+    assert.equal(new Set(named).size, named.length, `${t.id}: no group twice`);
+    for (const id of named) {
+      assert.ok(ids.has(id), `${t.id}: ${id} is in the list`);
+      assert.ok(t.cats.includes(ids.get(id).cat), `${t.id}: ${id} is of the tab's own kinds`);
+    }
+    // (the room under the head at his screens: the card on a wide window, the Pixel 10 on Pages and in Spacesheep's frame)
+    const trays = quickTrays(t, FAMOUS.entries);
+    assert.equal(trays.reduce((a, r) => a + r.n, 0), named.length);
+    for (const [w, h] of [[672, 376], [415, 667], [415, 617], [420, 771]]) {
+      const L = trayLayout(w, h, trays, TRAY);
+      assert.ok(trays.every((r) => r.plain), 'a group of the short book has no sign of its own');
+      assert.ok(L.fits && L.key >= TRAY.min, `${t.id} fits ${w}x${h} without a scroll (key ${L.key})`);
+    }
+  }
+  const of = (i) => new Set(CATALOG_TABS[i].trays.flatMap((r) => r.lines.flat()).filter(Boolean));
+  const wall = FAMOUS.entries.filter((e) => e.cat === 'wallpapers');
+  assert.equal(wall.length, 17);
+  for (const e of wall) assert.ok(of(0).has(e.id), `wallpaper ${e.sig} is on the first tab`);
+  for (const e of FAMOUS.entries.filter((x) => x.sub === 'platonic')) assert.ok(of(1).has(e.id), `the polyhedral ${e.sig} is on the sphere's tab`);
+  const escher = FAMOUS.entries.filter((e) => /Escher|Circle Limit/.test(e.name));
+  assert.ok(escher.length >= 6);
+  for (const e of escher) assert.ok(of(2).has(e.id), `Escher's ${e.sig} (${e.name}) is on the hyperbolic tab`);
 });
 
 test('n-1219-125855: right-click generator centring wired across Time+Color, Play ways, Reload places, and canvas', () => {

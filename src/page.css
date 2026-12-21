@@ -757,19 +757,26 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
    the right end and the key back, a chevron to the left, at the left end: a second arrow to the left that did
    another thing. There is no cross: a tap beside the sheet, or Escape, shuts it */
 .famous-head { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; height: 48px; padding: 0 8px; }
-.famous[data-mode="tabs"] .famous-head { grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; padding: 6px 8px 4px 12px; height: auto; min-height: 52px; }
-.famous-tabs { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.famous-tab { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--card); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hairline); font: inherit; font-size: 13.5px; font-weight: 560; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-@media (hover: hover) { .famous-tab:hover:not([aria-selected="true"]) { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--faint); } }
-.famous-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 640; }
-.famous-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.famous[data-mode="tabs"] .famous-head .famous-down { grid-column: 2; justify-self: end; }
-.famous-tab-panel { display: flex; flex-direction: column; gap: 14px; width: 100%; }
-.famous-tab-sec { display: flex; flex-direction: column; gap: 8px; --h: var(--h0, 174); }
-.famous-tab-head { margin: 0; padding: 0 2px; font-size: 12px; font-weight: 640; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.famous-tab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; --tile: 52px; }
-.famous-tab-grid .famous-tile { width: 100%; height: 48px; border-radius: 14px; }
-@media (max-width: 420px) { .famous-tab { font-size: 13px; padding: 0 7px; } .famous-tab-grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; } }
+/* The short book (famous.js, CATALOG_TABS): one press on the key. Its head has three tabs and no word: a kind's sign
+   on a disc each, in the kind's own hue; the one that is open is filled as a bag's sign is and stands on its low
+   edge, the other two are flat and pale. Under them is one board of trays, an open bag's own less their signs, in the tab's hue, and
+   the sheet glows in that hue as it does over an open bag. (His words, Mon 21 Dec 2026: "keep them wordless sign
+   discs. Basically ignore the current design and do new one from scratch".) */
+.famous[data-mode="tabs"] .famous-head .famous-down { grid-column: 3; justify-self: end; }
+.famous-tabs { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.famous-tabs[hidden] { display: none; }
+.famous-tab { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: hsla(var(--h), var(--f-bag-s), 50%, 0.16); color: hsl(var(--h), var(--f-ink-s), var(--f-ink-l)); box-shadow: inset 0 0 0 1.5px hsla(var(--h), 60%, 55%, 0.42); font: inherit; cursor: pointer; opacity: 0.86; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; transition: transform 0.14s cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 0.14s, opacity 0.14s; }
+.famous-tab svg { display: block; width: 58%; height: 58%; pointer-events: none; }
+.famous-tab[aria-selected="true"] { opacity: 1; transform: scale(1.09); background: linear-gradient(145deg, hsl(var(--h), var(--f-on-s), calc((var(--on-l, 40%) + 5%) * (1 - var(--f-dark)) + var(--f-on-a) * var(--f-dark))), hsl(calc(var(--h) + 14), var(--f-on-s), calc((var(--on-l, 40%) - 5%) * (1 - var(--f-dark)) + var(--f-on-b) * var(--f-dark)))); color: hsl(var(--h), 70%, calc(var(--on-ink, 100%) * (1 - var(--f-dark)) + 7% * var(--f-dark))); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.3), 0 2.5px 0 hsl(var(--h), var(--f-on-s), calc((var(--on-l, 40%) - 16%) * (1 - var(--f-dark)) + var(--f-on-low) * var(--f-dark))), 0 9px 14px -7px hsla(var(--h), 80%, 35%, 0.75); }
+@media (hover: hover) { .famous-tab:not([aria-selected="true"]):hover { opacity: 1; transform: translateY(-1.5px); box-shadow: inset 0 0 0 1.5px hsla(var(--h), 70%, 55%, 0.8); } }
+.famous-tab:not([aria-selected="true"]):active { transform: translateY(1.5px); }
+.famous .famous-tab:focus-visible { outline: 2.5px solid hsl(var(--h), 80%, 46%); outline-offset: 3px; }
+.famous[data-mode="tabs"] .famous-sheet { background: radial-gradient(120% 62% at 50% 0%, hsla(var(--h), 95%, 58%, calc(var(--f-glow) * 1.5)), transparent 72%), linear-gradient(var(--f-top), var(--f-low)); }
+.famous-board[data-level="tabs"] { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+/* (its trays are coloured groups with no sign over them: famous.js, TRAY_PLAIN) */
+.famous-board[data-level="tabs"] .famous-row { padding-top: 0; }
+.famous-tray[data-plain="1"] { padding-top: 9px; }
+@media (prefers-reduced-motion: reduce) { .famous-tab { transition: none; } }
 .famous-head .btn-icon { width: 44px; height: 44px; border-radius: 50%; background: transparent; color: var(--ink); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 @media (hover: hover) { .famous-head .famous-step:not(:disabled):hover { background: var(--card); } }
 .famous-back { grid-column: 2; grid-row: 1; }

@@ -485,6 +485,10 @@ export function traysOf(cat) {
  * each side and at its foot, the room over its keys (its sign stands there, and `lift` of it above the tray), the
  * gap between two trays, and the smallest and the largest a key is. */
 export const TRAY = { gap: 6, pad: 9, head: 28, lift: 18, foot: 9, between: 10, min: 44, max: 68 };
+const TRAY_SIGNED = TRAY;
+/** A tray of the short book has no sign of its own (his word, Mon 21 Dec 2026: "Just grouping into colored groups is
+ *  enough, don't need an icon in the title for each subgroup"): nothing over its keys but its own edge. */
+export const TRAY_PLAIN = { ...TRAY, head: TRAY.pad, lift: 0 };
 /**
  * How the trays of an open bag are laid in a room of w by h px: { key, rows: [{ trays: [index], lines }], fits }.
  * The trays keep their order and are cut into rows; of all the ways to cut them, the one that lets a key be largest
@@ -492,7 +496,7 @@ export const TRAY = { gap: 6, pad: 9, head: 28, lift: 18, foot: 9, between: 10, 
  * A row is as many lines of keys tall as its tallest tray. Where no way lets a key be TRAY.min, the keys are that,
  * the rows are the fewest that the width takes at that size, and the board scrolls (fits: false).
  */
-export function trayLayout(w, h, trays) {
+export function trayLayout(w, h, trays, TRAY = TRAY_SIGNED) {
   const n = trays.length;
   if (!n) return { key: TRAY.max, rows: [], fits: true };
   const wideOf = (row, key) => row.reduce((a, i) => a + trays[i].cols * key + (trays[i].cols - 1) * TRAY.gap + 2 * TRAY.pad, 0) + TRAY.between * (row.length - 1);
@@ -554,11 +558,39 @@ export const WHEEL = { slop: 8, endMs: 100, commit: 0.35, again: 160 };
  *  `far`: how far two fingers on a trackpad go, or one on the glass, before it is a swipe; `steep`: at least this many
  *  px up or down for each px across; `quiet`: after a swipe that closed the sheet, its tail is kept from the page
  *  until the stream has stopped for so long (ms), `guard` at most. */
+/**
+ * The short book, what one press on the key opens (his words, Sun 20 Dec 2026, 11:43: "the single press should just
+ * give me these three, three tabs"; and Mon 21 Dec: "do new one from scratch, the intention is to hide away rarely
+ * used groups away on long-click, and just have the famous ones available on short click. Doesn't need to be
+ * complete, just the famous wallpaper, spherical, hyperbolic (ok maybe complete for wallpaper). Hyperbolic should
+ * include all escher stuff"). Three tabs, each a sign on a disc in its kind's hue and no word, and under each one
+ * board of trays that fits the room: all seventeen wallpapers; the polyhedra and four classics of the sphere; and of
+ * the hyperbolic plane Escher's Circle Limits, the regular tilings, the three extremal triangles, the modular
+ * surface and the closed surfaces. A tray here is a coloured group and has no sign of its own. One with a `hue` has that hue; the others turn the tab's own, as a bag's do.
+ * `cats`: the kinds of the long book a tab draws from. Everything else is behind the long press.
+ */
 export const CATALOG_TABS = Object.freeze([
-  Object.freeze({ id: 'wallpapers', label: 'Wallpaper', cats: Object.freeze(['wallpapers']) }),
-  Object.freeze({ id: 'spherical', label: 'Spherical', cats: Object.freeze(['spherical']) }),
-  Object.freeze({ id: 'hyperbolic', label: 'Hyperbolic', cats: Object.freeze(['hyperbolic-triangles', 'modular-cusped', 'surfaces-moduli']) }),
+  Object.freeze({ id: 'wallpapers', label: 'Wallpaper', says: 'Wallpaper groups: all seventeen', sign: 'bricks', hue: 140, cats: Object.freeze(['wallpapers']), trays: BOARDS.wallpapers }),
+  Object.freeze({ id: 'spherical', label: 'Spherical', says: 'Spherical groups: the polyhedra and four classics', sign: 'globe', hue: 212, cats: Object.freeze(['spherical']), trays: [
+    ...BOARDS.spherical.slice(0, 3),
+    { id: 'classics', says: 'A brick, a tennis ball, the pillow and the projective plane', lines: [['star-222', '2-star-2'], ['222', 'cross-rp2']] },
+  ] }),
+  Object.freeze({ id: 'hyperbolic', label: 'Hyperbolic', says: 'Hyperbolic groups: Escher, the regular tilings and the classics', sign: 'triangle', hue: 22, cats: Object.freeze(['hyperbolic-triangles', 'modular-cusped', 'surfaces-moduli']), trays: [
+    { id: 'escher', hue: 22, says: 'Escher’s Circle Limits, I to IV', lines: [['2-star-32', '3-star-4', 'star-433', '4-star-3'], [null, null, '433', 'star-3333']] },
+    { id: 'regular', hue: 40, says: 'Regular tilings: hexagons, pentagons, octagons', lines: [['star-642', 'star-552', 'star-288'], ['642', '552', '288']] },
+    { id: 'extremal', hue: 58, says: 'The triangles of Hurwitz, Bolza and Bring', lines: [['star-237', 'star-238', 'star-245'], ['237', '238', '245']] },
+    { id: 'modular', hue: 312, says: 'The modular surface and the ideal triangle', lines: [['star-23i', 'star-iii'], ['23i', 'iii']] },
+    { id: 'surfaces', hue: 182, says: 'Closed surfaces, a punctured torus and a pillow', lines: [['oo', 'ooo'], ['oi', '3333']] },
+  ] }),
 ]);
+/** The trays of a tab of the short book, as traysOf gives a kind's: a group the list no longer has leaves its place empty. */
+export function quickTrays(tab, entries) {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  return tab.trays.map((t) => {
+    const lines = t.lines.map((l) => l.map((id) => (id ? byId.get(id) || null : null))).filter((l) => l.some(Boolean));
+    return { id: t.id, says: t.says, at: t.at || 'bottom', hue: t.hue, plain: true, lines };
+  }).filter((t) => t.lines.length).map((t) => ({ ...t, cols: Math.max(...t.lines.map((l) => l.length)), n: t.lines.flat().filter(Boolean).length }));
+}
 export const VSWIPE = { far: 44, steep: 1.2, quiet: 140, guard: 1500 };
 export function createFamous(els, { read, current = () => '', onChoose, onOpen = null, onEvent = null, from = null } = {}) {
   const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -649,14 +681,14 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
    * the lines of the row it stands in: a tray of fewer keeps its own height, at the row's head or at its foot. */
   function trayEl(t, turn, tall, hue, count, now) {
     const x = el('div', 'famous-tray');
-    x.dataset.tray = t.id; x.dataset.sign = t.sign;
+    x.dataset.tray = t.id; if (t.sign) x.dataset.sign = t.sign;
     x.setAttribute('role', 'group'); x.setAttribute('aria-label', `${t.says}: ${t.n} ${t.n === 1 ? 'group' : 'groups'}`);
     x.style.setProperty('--turn', String(turn)); x.style.setProperty('--tc', String(t.cols)); x.style.setProperty('--tl', String(t.lines.length));
     const drop = t.at === 'top' ? 0 : tall - t.lines.length;             // (the lines of the row over this tray's own)
     x.dataset.at = drop ? 'bottom' : 'top';
     fillFor(x, hue + turn);
-    const mark = el('span', 'famous-mark'); mark.setAttribute('aria-hidden', 'true'); mark.append(signSvg(t.sign));
-    x.append(mark);
+    if (t.plain) x.dataset.plain = '1';
+    else { const mark = el('span', 'famous-mark'); mark.setAttribute('aria-hidden', 'true'); mark.append(signSvg(t.sign)); x.append(mark); }
     t.lines.forEach((line, li) => {
       line.forEach((e, ci) => {
         if (!e) return;
@@ -670,8 +702,8 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   }
   /** An open bag's trays as the room has them: the bag's look, the layout, and the rows, built once for a kind and a
    *  cut of its rows and kept. (They are built ahead for the kinds beside the open one: warmBeside.) */
-  function traysFor(c, now, r) {
-    const look = lookOf(c.id), trays = traysOf(c), L = trayLayout(r.w, r.h, trays);
+  function traysFor(c, now, r, trays = traysOf(c), look = lookOf(c.id), measures = TRAY) {
+    const L = trayLayout(r.w, r.h, trays, measures);
     const cut = L.rows.map((row) => row.trays.length).join();
     const cacheKey = `${c.id}|${cut}`;
     let cached = trayCache.get(cacheKey);
@@ -681,7 +713,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
       for (const row of L.rows) {
         const line = el('div', 'famous-row'); line.dataset.lines = String(row.lines);
         for (const ti of row.trays) {
-          const te = trayEl(trays[ti], Math.round(step * ti), row.lines, look.hue, count, now);
+          const te = trayEl(trays[ti], typeof trays[ti].hue === 'number' ? trays[ti].hue - look.hue : Math.round(step * ti), row.lines, look.hue, count, now);
           const tileEls = te.querySelectorAll('.famous-tile');
           let idx = 0;
           trays[ti].lines.forEach((ln) => {
@@ -729,60 +761,51 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     }
     return b;
   };
+  /** The tabs of the short book: a sign on a disc each, in its own hue, made once. */
+  let tabsMade = false;
+  const makeTabs = () => {
+    if (tabsMade || !els.tabs) return;
+    tabsMade = true;
+    els.tabs.replaceChildren(...CATALOG_TABS.map((t) => {
+      const b = el('button', 'famous-tab');
+      b.type = 'button'; b.dataset.tab = t.id; b.dataset.sign = t.sign;
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-label', t.says); b.title = t.label;
+      b.style.setProperty('--h', String(t.hue)); fillFor(b, t.hue);
+      b.append(signSvg(t.sign));
+      return b;
+    }));
+  };
   const syncTabButtons = () => {
     if (!els.tabs) return;
     const isTabs = mode === 'tabs';
     els.tabs.hidden = !isTabs;
     if (!isTabs) return;
+    makeTabs();
     for (const b of els.tabs.querySelectorAll('.famous-tab')) {
       const on = b.dataset.tab === activeTab;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       b.tabIndex = on ? 0 : -1;
     }
   };
-  function renderTabsView(now) {
-    const def = CATALOG_TABS.find((t) => t.id === activeTab) || CATALOG_TABS[0];
+  const tabDef = () => CATALOG_TABS.find((t) => t.id === activeTab) || CATALOG_TABS[0];
+  const tabTrays = (def) => traysFor({ id: 'tab-' + def.id }, current(), room(), quickTrays(def, tree.entries), { hue: def.hue, sign: def.sign }, TRAY_PLAIN);
+  function renderTabsView() {
+    const def = tabDef();
     activeTab = def.id;
     dlg.dataset.mode = 'tabs';
     dlg.dataset.level = '0';
+    syncTabButtons();                                                        // (the head first: the room under it is measured with the tabs in it)
     board.dataset.level = 'tabs';
     board.dataset.tab = activeTab;
     board.removeAttribute('data-cat');
-    const look0 = lookOf(def.cats[0]);
-    dlg.style.setProperty('--h0', String(look0.hue));
-    board.style.removeProperty('--cols');
-    board.style.removeProperty('--bag-w');
-    board.style.removeProperty('--bag-h');
-    board.style.removeProperty('--mini');
-    board.style.setProperty('--h0', String(look0.hue));
-    const panel = el('div', 'famous-tab-panel');
-    panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('aria-label', def.label);
-    const multi = def.cats.length > 1;
-    let idx = 0;
-    for (const cid of def.cats) {
-      const c = tree.cats.find((x) => x.id === cid);
-      if (!c || !c.entries.length) continue;
-      const look = lookOf(c.id);
-      const sec = el('section', 'famous-tab-sec');
-      sec.dataset.cat = c.id;
-      sec.style.setProperty('--h0', String(look.hue));
-      fillFor(sec, look.hue);
-      if (multi) {
-        const hd = el('h3', 'famous-tab-head', c.title);
-        sec.append(hd);
-      }
-      const grid = el('div', 'famous-tab-grid');
-      for (const e of c.entries) {
-        grid.append(key(e, 'famous-tile', idx++, now));
-      }
-      sec.append(grid);
-      panel.append(sec);
-    }
-    board.replaceChildren(panel);
-    laid = { level: 0, mode: 'tabs', tab: activeTab, cols: 0, cut: '' };
+    dlg.style.setProperty('--h0', String(def.hue));
+    for (const k of ['--cols', '--bag-w', '--bag-h', '--mini']) board.style.removeProperty(k);
+    const { L, cut, cached } = tabTrays(def);
+    laid = { level: 0, mode: 'tabs', tab: activeTab, cols: 0, cut, key: L.key, fits: L.fits };
+    board.style.setProperty('--h0', String(def.hue)); board.style.setProperty('--tile', L.key + 'px');
+    board.setAttribute('role', 'tabpanel'); board.setAttribute('aria-label', def.says);
+    board.replaceChildren(...cached.rows);
     els.body.scrollTop = 0;
-    syncTabButtons();
     if (els.back) els.back.hidden = true;
     if (els.steps) els.steps.hidden = true;
     if (open) {
@@ -799,16 +822,16 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (!tree) tree = famousTree(read);
     if (open && mode === 'tabs') {
       if (focusTab && els.tabs) keepOn = els.tabs.querySelector(`.famous-tab[data-tab="${activeTab}"]`);
-      renderTabsView(current());
+      renderTabsView();
       emitEvent({ kind: 'tab', cat: activeTab });
     }
     return true;
   }
   /** Re-render bags (level 0) or category trays (level 1), reusing cached DOM trees. */
   function render(ahead = null) {
-    if (!ahead && mode === 'tabs') { renderTabsView(current()); return; }
+    if (!ahead && mode === 'tabs') { renderTabsView(); return; }
     delete dlg.dataset.mode;
-    board.removeAttribute('data-tab');
+    board.removeAttribute('data-tab'); board.removeAttribute('role'); board.removeAttribute('aria-label');
     syncTabButtons();
     const c = ahead || catOf(), now = current(), r = room();
     dlg.dataset.level = c ? '1' : '0';
@@ -875,7 +898,12 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (wheelOn || mouseDragOn || dragOn) { cancelWheel(false); cancelMouseDrag(false); dragOn = false; dragX = 0; }
     if (sliding || pair) endSlide();                                         // (nothing is measured half-way)
     const c = catOf(), r = room(true);
-    if (!c) {
+    if (mode === 'tabs') {
+      const L = trayLayout(r.w, r.h, quickTrays(tabDef(), tree.entries), TRAY_PLAIN), cut = L.rows.map((row) => row.trays.length).join();
+      if (!laid || laid.mode !== 'tabs' || laid.cut !== cut) { const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null; renderTabsView(); const b = f && items().find((x) => x.dataset.id === f); if (b) b.focus({ preventScroll: true }); return; }
+      laid.key = L.key; laid.fits = L.fits;
+      board.style.setProperty('--tile', L.key + 'px');
+    } else if (!c) {
       const L = bagLayout(r.w, r.h, tree.cats.length);
       if (!laid || laid.level !== 0 || laid.cols !== L.cols) { render(); return; }
       board.style.setProperty('--bag-w', L.bagW + 'px'); board.style.setProperty('--bag-h', L.bagH + 'px'); board.style.setProperty('--mini', L.mini + 'px');
@@ -1858,16 +1886,16 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     /** For the checks: where the sheet stands and what it shows. */
     state: () => ({
       open, mode, tab: mode === 'tabs' ? activeTab : '', level: at ? 1 : 0, cat: at, pull: pull ? pull.state() : null,
-      tabs: mode === 'tabs' && els.tabs ? [...els.tabs.querySelectorAll('.famous-tab')].map((b) => ({ id: b.dataset.tab, label: b.textContent, on: b.getAttribute('aria-selected') === 'true' })) : [],
-      tabCats: mode === 'tabs' ? [...board.querySelectorAll('.famous-tab-sec')].map((s) => s.dataset.cat) : [],
+      tabs: mode === 'tabs' && els.tabs ? [...els.tabs.querySelectorAll('.famous-tab')].map((b) => ({ id: b.dataset.tab, label: b.title, says: b.getAttribute('aria-label'), sign: b.dataset.sign, on: b.getAttribute('aria-selected') === 'true' })) : [],
+      tabCats: mode === 'tabs' ? [...tabDef().cats] : [],
       before: beside(-1) ? beside(-1).id : null, after: beside(1) ? beside(1).id : null, from: board.dataset.from || '',
       cameFrom, downTo: open && !at ? downTo() : null, vSwipes: vTaken,
       slide: { on: !!sliding, n: slideN, up: upN, down: downN, drag: dragX, beside: pair ? pair.cat.id : null, v: glideV, ms: glideMs, thrift: thrifty(), dear, warm: !!at && warmFor === at, ghosts: els.body && els.body.querySelectorAll ? els.body.querySelectorAll('.famous-ghost').length : 0 },
       cols: laid ? laid.cols : 0,
-      key: laid && laid.level === 1 ? laid.key : 0,
-      fits: laid && laid.level === 1 ? laid.fits : true,
+      key: laid && (laid.level === 1 || laid.mode === 'tabs') ? laid.key : 0,
+      fits: laid && (laid.level === 1 || laid.mode === 'tabs') ? laid.fits : true,
       bags: open && !at ? [...board.querySelectorAll('.famous-bag')].map((b) => { const sg = b.querySelector('.famous-sign'), minis = [...b.querySelectorAll('.famous-mini')]; return { cat: b.dataset.cat, here: b.dataset.here === '1', sign: sg.dataset.sign || '', more: sg.dataset.more === '1', peek: minis.map((s) => s.textContent), ids: minis.map((s) => s.dataset.id), cells: minis.map((s) => Number(s.dataset.cell)), stories: minis.map((s) => s.dataset.story === '1') }; }) : [],
-      keys: open && at ? [...board.querySelectorAll('.famous-tile')].map((b) => ({ id: b.dataset.id, live: b.dataset.live === '1', here: b.getAttribute('aria-current') === 'true', story: b.dataset.story === '1', text: b.textContent, tray: b.closest('.famous-tray').dataset.tray, line: Number(b.dataset.line), col: Number(b.dataset.col) })) : [],
+      keys: open && (at || mode === 'tabs') ? [...board.querySelectorAll('.famous-tile')].map((b) => ({ id: b.dataset.id, live: b.dataset.live === '1', here: b.getAttribute('aria-current') === 'true', story: b.dataset.story === '1', text: b.textContent, tray: b.closest('.famous-tray').dataset.tray, line: Number(b.dataset.line), col: Number(b.dataset.col) })) : [],
       trays: open && at ? [...board.querySelectorAll('.famous-tray')].map((x) => ({ id: x.dataset.tray, sign: x.dataset.sign, n: x.querySelectorAll('.famous-tile').length })) : [],
       rows: open && at ? [...board.querySelectorAll('.famous-row')].map((l) => ({ lines: Number(l.dataset.lines), trays: [...l.querySelectorAll('.famous-tray')].map((x) => x.dataset.tray) })) : [],
     }),
