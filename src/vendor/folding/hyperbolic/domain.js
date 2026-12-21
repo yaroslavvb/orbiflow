@@ -43,7 +43,7 @@
 // the motion from the identity to g is s -> I + s A + (s² − s) / 2 A² (tiling.js).
 
 import { form, onSheet, unit, apply, inv, det, mul, matEquals, dist, toKlein, fromKlein, angleAt, classify } from './h2.js';
-import { TIP_DEPTH, towardRim } from './kaleido.js';
+import { TIP_DEPTH, towardRim, halfOf } from './kaleido.js';
 
 const MERGE = 1e-9;      // Klein distance under which two vertices are one
 
@@ -93,8 +93,7 @@ function openLines(K, cells) {
     const n = unit(apply(c.M, K.normals[i])), key = Math.round(n[0] * 1e6) + ',' + Math.round(n[1] * 1e6) + ',' + Math.round(n[2] * 1e6);
     if (seen.has(key)) continue;
     seen.add(key);
-    const s = Math.hypot(n[0], n[1]) || 1;
-    out.push({ n, h: [-n[0] / s, -n[1] / s, -n[2] / s], cell: c, side: i });
+    out.push({ n, h: halfOf(n), cell: c, side: i });
   }
   return out;
 }
@@ -301,5 +300,3 @@ export function tilePoints(D) {
   }
   return out;
 }
-
-export { toKlein };

@@ -31,7 +31,7 @@
 // is drawn. The pieces of a tile that reaches the rim are found by walking over it (K.cellsOver), not within a disc.
 
 import { form, onSheet, apply, inv, fromKlein, toKlein, toDisc, dist } from './h2.js';
-import { PointIndex, towardRim } from './kaleido.js';
+import { PointIndex, towardRim, cutKlein, halfOf, area2 } from './kaleido.js';
 import { fanOf, ringsFor, along } from '../fan.js';
 
 /**
@@ -249,22 +249,6 @@ function needleRows(K, P, tri, N, fewest = 2) {
   }
 }
 
-// a convex polygon [[x, y], …] cut by the half-plane h0 x + h1 y <= h2
-function cut(poly, h, eps = 1e-12) {
-  const out = [], n = poly.length;
-  for (let i = 0; i < n; i++) {
-    const a = poly[i], b = poly[(i + 1) % n], sa = h[2] - h[0] * a[0] - h[1] * a[1], sb = h[2] - h[0] * b[0] - h[1] * b[1];
-    if (sa >= -eps) {
-      out.push(a);
-      if (sb < -eps) { const t = sa / (sa - sb); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
-    } else if (sb >= -eps) { const t = sa / (sa - sb); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
-  }
-  return out;
-}
-const area2 = (poly) => { let s = 0; for (let i = 0, n = poly.length; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; s += a[0] * b[1] - a[1] * b[0]; } return s; };
-/** The half-plane of the Klein disc on the positive side of the geodesic with normal n: −n0 x − n1 y <= −n2. */
-const halfOf = (n) => { const s = Math.hypot(n[0], n[1]) || 1; return [-n[0] / s, -n[1] / s, -n[2] / s]; };
-
 /** The stretch [t0, t1] of the Klein segment a -> b inside the convex region given by half-planes, or null. */
 function inside(a, b, halves, eps = 1e-12) {
   let t0 = 0, t1 = 1;
@@ -303,7 +287,7 @@ export function buildMesh(O, D, opts = {}) {
   for (const c of cells) {
     const normals = K.normals.map((n) => apply(c.M, n)), halves = normals.map(halfOf);
     let poly = D.poly.map((p) => [p[0], p[1]]);
-    for (const h of halves) { poly = cut(poly, h, 1e-11); if (poly.length < 3) break; }
+    for (const h of halves) { poly = cutKlein(poly, h, 1e-11); if (poly.length < 3) break; }
     if (poly.length < 3 || area2(poly) < 1e-10) continue;
     const id = pieces.length;
     pieces.push({ index: id, cell: c, M: c.M, Minv: inv(c.M), flip: c.flip, normals, halves, poly, parent: -1, depth: -1, hinge: null, hingeSide: -1, area2: area2(poly) });
@@ -370,7 +354,7 @@ export function buildMesh(O, D, opts = {}) {
       if (out) continue;
       if (allIn) { T.push(vertex(a[0], a[1], pc.index), vertex(b[0], b[1], pc.index), vertex(c[0], c[1], pc.index)); continue; }
       let poly = [a, b, c];
-      for (const h of tileHalves) { poly = cut(poly, h, 1e-12); if (poly.length < 3) break; }
+      for (const h of tileHalves) { poly = cutKlein(poly, h, 1e-12); if (poly.length < 3) break; }
       if (poly.length < 3 || area2(poly) < 1e-16) continue;
       const ids = poly.map((p) => vertex(p[0], p[1], pc.index));
       for (let i = 1; i + 1 < ids.length; i++) if (ids[0] !== ids[i] && ids[i] !== ids[i + 1] && ids[0] !== ids[i + 1]) T.push(ids[0], ids[i], ids[i + 1]);

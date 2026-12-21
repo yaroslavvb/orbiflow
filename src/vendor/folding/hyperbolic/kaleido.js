@@ -29,7 +29,7 @@
 // A cell is { M, flip, word }: M the element of W with cell = M(T) (h2.js matrix), flip 1 when M reverses orientation,
 // word the list of sides whose reflections, multiplied in order, give M.
 
-import { form, onSheet, unit, mul, apply, inv, reflection, rotation, boost, meet, ident, dist, toKlein } from './h2.js';
+import { form, onSheet, unit, mul, apply, inv, det, reflection, rotation, boost, meet, ident, dist, toKlein } from './h2.js';
 
 const PI = Math.PI;
 
@@ -111,6 +111,10 @@ export function cutKlein(poly, h, eps = 1e-12) {
   }
   return out;
 }
+/** The half-plane of the Klein disc on the positive side of the geodesic with normal n: −n0 x − n1 y <= −n2. */
+export const halfOf = (n) => { const s = Math.hypot(n[0], n[1]) || 1; return [-n[0] / s, -n[1] / s, -n[2] / s]; };
+/** Twice the area of a polygon of the plane, positive when it is counter-clockwise. */
+export const area2 = (poly) => { let s = 0; for (let i = 0, n = poly.length; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; s += a[0] * b[1] - a[1] * b[0]; } return s; };
 
 /** The point of the polygon equally far from all its sides when there is one (a triangle's incentre); else null. */
 export function incentre(normals) {
@@ -118,7 +122,7 @@ export function incentre(normals) {
   // form(v, n_i) = s for all i: v is a multiple of the solution of N J v = (1, 1, 1)
   const [a, b, c] = normals;
   const A = [a[0], a[1], -a[2], b[0], b[1], -b[2], c[0], c[1], -c[2]];
-  const d = A[0] * (A[4] * A[8] - A[5] * A[7]) - A[1] * (A[3] * A[8] - A[5] * A[6]) + A[2] * (A[3] * A[7] - A[4] * A[6]);
+  const d = det(A);
   const v = [
     ((A[4] * A[8] - A[5] * A[7]) - (A[1] * A[8] - A[2] * A[7]) + (A[1] * A[5] - A[2] * A[4])) / d,
     (-(A[3] * A[8] - A[5] * A[6]) + (A[0] * A[8] - A[2] * A[6]) - (A[0] * A[5] - A[2] * A[3])) / d,
@@ -293,13 +297,10 @@ export function makeKaleidoscope(poly, opts = {}) {
     const meets = (M) => {
       let q = poly;
       for (let i = 0; i < k; i++) {
-        const n = apply(M, normals[i]), s = Math.hypot(n[0], n[1]) || 1;
-        q = cutKlein(q, [-n[0] / s, -n[1] / s, -n[2] / s], 1e-11);
+        q = cutKlein(q, halfOf(apply(M, normals[i])), 1e-11);
         if (q.length < 3) return false;
       }
-      let a2 = 0;
-      for (let i = 0, m = q.length; i < m; i++) { const a = q[i], b = q[(i + 1) % m]; a2 += a[0] * b[1] - a[1] * b[0]; }
-      return a2 >= least;
+      return area2(q) >= least;
     };
     const cells = [{ M: f.M, flip: f.flip, word: f.word, mid: onSheet(apply(f.M, mid)) }];
     index.add(cells[0].mid);
