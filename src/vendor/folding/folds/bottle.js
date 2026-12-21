@@ -60,9 +60,10 @@
 //   bottleShape(b, A, P?)      the solved shape (lengths in world units)
 //   SHAPE, TUNE                the proportions (in units of b) and the timing
 
-import { classify, det } from '../geom.js';
+import { flatMap, pointOf } from '../geom.js';
 import { buildMesh } from '../mesh.js';
-import { rollDensity, sinc, cosc } from './roll.js';
+import { rollDensity, sinc, cosc, ramp, lineDir, latticePeriod, findRep } from './roll.js';
+import { smoother as S5 } from '../../zipper/geo/vec.js';
 
 const PI = Math.PI, TAU = 2 * PI;
 
@@ -92,54 +93,14 @@ export const TUNE = {
 };
 
 const clamp01 = (v) => (v > 0 ? (v < 1 ? v : 1) : 0);
-const S5 = (q) => (q <= 0 ? 0 : q >= 1 ? 1 : q * q * q * (q * (q * 6 - 15) + 10));
+/** The slope of S5. */
 const dS5 = (q) => (q <= 0 || q >= 1 ? 0 : 30 * q * q * (q - 1) * (q - 1));
-/** Integral of the velocity ramp 3y^2 - 2y^3 (0 before 0; slope 1 after 1). */
-const ramp = (y) => (y <= 0 ? 0 : y >= 1 ? y - 0.5 : y * y * y * (1 - y / 2));
 /** 0 -> 1 on [0, 1]: picks up speed over the first fi, brakes over the last fo, constant speed between. C2. */
 function ease(x, fi, fo) {
   if (!(x > 0)) return 0;
   if (x >= 1) return 1;
   const up = fi > 0 ? fi * ramp(x / fi) : x, down = fo > 0 ? fo * ramp((x - 1 + fo) / fo) : 0;
   return (up - down) / (1 - (fi + fo) / 2);
-}
-
-/** Unit vector along (x, y), rounding dust removed so that axis-parallel stays exact. */
-function unit(x, y) {
-  const l = Math.hypot(x, y);
-  let ux = x / l, uy = y / l;
-  if (Math.abs(ux) < 1e-12) { ux = 0; uy = uy < 0 ? -1 : 1; }
-  if (Math.abs(uy) < 1e-12) { uy = 0; ux = ux < 0 ? -1 : 1; }
-  return [ux, uy];
-}
-/** The direction of a LINE as a unit vector with a fixed sense: pointing right, or straight up. */
-function lineDir(x, y) {
-  const u = unit(x, y);
-  return u[0] < 0 || (u[0] === 0 && u[1] < 0) ? [-u[0], -u[1]] : u;
-}
-/** Length of the shortest lattice vector parallel to the unit vector (ux, uy). */
-function latticePeriod(group, ux, uy) {
-  const { e1, e2 } = group;
-  let best = Infinity;
-  for (let m = -6; m <= 6; m++) for (let n = -6; n <= 6; n++) {
-    if (!m && !n) continue;
-    const x = m * e1[0] + n * e2[0], y = m * e1[1] + n * e2[1], l = Math.hypot(x, y);
-    if (Math.abs(x * uy - y * ux) < 1e-9 * l && l < best) best = l;
-  }
-  return best;
-}
-function findGlide(group) {
-  for (const r of group.reps) {
-    if (det(r) > 0) continue;
-    const c = classify(r);
-    if (c.type === 'glide') return c;
-  }
-  throw new Error(`bottle fold: group ${group.id} has no glide among its coset representatives`);
-}
-function anchorOf(a) {
-  if (!a || typeof a === 'string' || !(a.length >= 2)) return null;
-  const x = Number(a[0]), y = Number(a[1]);
-  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
 }
 
 const NSH = 48;                      // nodes of the shoulder's table
@@ -309,14 +270,12 @@ function newKeel() {
   return { sig: 1, mu: 1, w: 0, kphi: A(), kpsi: A(), x0: A(), y0: A(), z0: A(), ph0: A(), ps0: A(), sh: new Float64Array(2 * (NSH + 1)), shRise: 0, tmp: [0, 0, 0, 0] };
 }
 
-function identityMap(x, y, cell, out) { out[0] = x; out[1] = y; out[2] = 0; return out; }
-
 export default function createFold(group, domain, mesh, opts = {}) {
   const T = opts && opts.tune ? { ...TUNE, ...opts.tune } : TUNE, side = T.side < 0 ? -1 : 1;
   // the mesh: fine enough for a round tube (as the roll folds)
   const want = opts && opts.density !== undefined ? opts.density : rollDensity(group);
   if (!mesh || !mesh.tri) mesh = buildMesh(group, domain, want ? { density: want } : {});
-  const gl = findGlide(group);
+  const gl = findRep(group, 'glide');
   const [ax, ay] = lineDir(gl.dir[0], gl.dir[1]);                // along the glide axes: the tube
   const sx = side * ay, sy = -side * ax;                         // across them: rolled; the neck hooks toward +across
   const A = Math.abs(gl.dist), b = latticePeriod(group, sx, sy);
@@ -324,7 +283,7 @@ export default function createFold(group, domain, mesh, opts = {}) {
   const S = shapeFor(b, A);
 
   // THE ANCHOR: the glide axis nearest it is the tube's keel line, its place along is eta = 0
-  const p = domain.seedActual || domain.seed, an = anchorOf(opts && opts.anchor) || p;
+  const p = domain.seedActual || domain.seed, anchor = pointOf(opts && opts.anchor), an = anchor || p;
   const anS = an[0] * sx + an[1] * sy, anA = an[0] * ax + an[1] * ay;
   const sAxis = sRef + (b / 2) * Math.round((anS - sRef) / (b / 2) - 1e-9);   // ties: the lower one
   const O = [sAxis * sx + anA * ax, sAxis * sy + anA * ay];
@@ -398,7 +357,7 @@ export default function createFold(group, domain, mesh, opts = {}) {
 
   /** The map of the plane at t. */
   function at(t) {
-    if (!(t > 0)) return identityMap;
+    if (!(t > 0)) return flatMap;
     const tt = t >= 1 ? 1 : t, F = frameMap(tt), o = [0, 0, 0];
     if (!moved) {
       return (x, y, cell, out) => {
@@ -452,9 +411,9 @@ export default function createFold(group, domain, mesh, opts = {}) {
 
   const C = [O[0], O[1]];
   return {
-    mesh, type: 'klein', duration: T.duration, anchor: anchorOf(opts && opts.anchor),
+    mesh, type: 'klein', duration: T.duration, anchor,
     // the copy of the anchor the tile is folded onto: g(anchor)
-    anchorImage: anchorOf(opts && opts.anchor) ? [O[0] + ((flip ? -1 : 1) * (anS - sAxis) + vS) * sx + vA * ax, O[1] + ((flip ? -1 : 1) * (anS - sAxis) + vS) * sy + vA * ay] : null,
+    anchorImage: anchor ? [O[0] + ((flip ? -1 : 1) * (anS - sAxis) + vS) * sx + vA * ax, O[1] + ((flip ? -1 : 1) * (anS - sAxis) + vS) * sy + vA * ay] : null,
     stops: [{ t: 0, label: 'flat' }, { t: T.tF, label: 'folded over' }, { t: T.tR, label: 'tube in a tube' }, { t: 1, label: 'Klein bottle' }],
     times: { flap: T.tF, tube: T.tR, overlap: T.ov },
     params: {

@@ -105,9 +105,10 @@
 //   anchorCell(group, anchor, metric) -> { iso, point } | null the cell C0 of an anchor (SPEC 7)
 //   FLAPS                                                      'under' (shipped) | 'over': see THE PAINT above
 
-import { inverse, polyArea, clipHalfPlane } from '../geom.js';
+import { inverse, apply, polyArea, clipHalfPlane, flatMap, pointOf, meanOf, boxOf, twiceArea } from '../geom.js';
 import { buildDomain } from '../domain.js';
-import { hingeKinematics, refineBoundary, kaleidoWalk } from './hinge.js';
+import { hingeKinematics, refineBoundary, outlineStep, kaleidoWalk } from './hinge.js';
+import { smooth } from '../../zipper/geo/vec.js';
 
 const PI = Math.PI;
 
@@ -133,9 +134,6 @@ export const DOUBLE_FROM = 0.97;
  * 'over' (toward +z, the viewer: rounds 1-3). opts.flaps overrides it.
  */
 export const FLAPS = 'under';
-
-const IDENTITY = (x, y, cell, out) => { out[0] = x; out[1] = y; out[2] = 0; return out; };
-const smooth = (q) => (q <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q));
 
 // ---------------------------------------------------------------------------------------------------------------
 // Timing
@@ -305,8 +303,6 @@ export function crosscapMap(design = 'cleft', params = {}) {
 // The fixed cell
 // ---------------------------------------------------------------------------------------------------------------
 
-const BOUNDARY_STEP = 1 / 120;      // outline samples at most this far apart (in sqrt(domainArea)), as in hinge.js
-
 /**
  * A seed in the near part of its cell, less than ROOT_SHIFT hy behind the crease (hy: a quarter of the cell's
  * depth), keeps the cell in FRONT of that crease fixed, as long as the tile has at least ROOT_MIN of its area there.
@@ -350,13 +346,6 @@ function pickRoot(group, mesh) {
   return own >= 0 ? own : undefined;
 }
 
-/** opts.anchor as two finite numbers, or null (missing or malformed: anchor = seed, the round 1 behaviour). */
-function anchorOf(a) {
-  if (!a || typeof a === 'string' || !(a.length >= 2)) return null;
-  const x = Number(a[0]), y = Number(a[1]);
-  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
-}
-
 /** The isometry (T -> world) of the kaleidoscope cell that holds (x, y), or null. */
 function cellIsoAt(group, x, y) {
   const w = kaleidoWalk(group, [x, y], [x, y]);
@@ -365,9 +354,7 @@ function cellIsoAt(group, x, y) {
 
 /** Area of the convex polygon `poly` inside the cell g(T). */
 function areaInCell(poly, g, T) {
-  const C = T.map((p) => [g.a * p[0] + g.b * p[1] + g.tx, g.c * p[0] + g.d * p[1] + g.ty]);
-  let cx = 0, cy = 0;
-  for (const p of C) { cx += p[0] / C.length; cy += p[1] / C.length; }
+  const C = T.map((p) => apply(g, p[0], p[1])), [cx, cy] = meanOf(C);
   let P = poly.map((p) => [p[0], p[1]]);
   for (let i = 0; i < C.length && P.length >= 3; i++) {
     const a = C[i], b = C[(i + 1) % C.length];
@@ -393,15 +380,13 @@ const ANCHOR_CACHE_MAX = 64;
  */
 export function anchorCell(group, anchor, metric) {
   if (!group || !group.kaleido) return null;
-  const a = anchorOf(anchor);
+  const a = pointOf(anchor);
   if (!a) return null;
   const key = `${group.id}|${a[0]}|${a[1]}|${Array.isArray(metric) ? metric.join(',') : ''}`;
   if (anchorCache.has(key)) return anchorCache.get(key);
-  const T = group.kaleido.cell;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of T) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-  let poly = null;
-  try { poly = buildDomain(group, { seed: a, metric }).poly; } catch (e) { poly = null; }
+  const T = group.kaleido.cell, [x0, y0, x1, y1] = boxOf(T);
+  let poly;
+  try { poly = buildDomain(group, { seed: a, metric }).poly; } catch { poly = null; }
   const sx = a[0] + 1e-6 * 0.3713;
   let g = null;
   const area = poly ? Math.abs(polyArea(poly)) : 0;
@@ -508,7 +493,7 @@ export default function createFold(group, domain, mesh, opts = {}) {
   const map = crosscapMap(design, params);
   const root = Number.isInteger(opts.root) ? opts.root : pickRoot(group, mesh);
   // SPEC 7: with an anchor, the closed shape sits on the anchor's cell C0; the hinge kinematics walk from a point of C0
-  const anchor = anchorOf(opts.anchor), dom = domain || mesh.domain || {};
+  const anchor = pointOf(opts.anchor), dom = domain || mesh.domain || {};
   const c0 = anchor ? anchorCell(group, anchor, dom.metric) : null;
   const kin = hingeKinematics(group, mesh, { plump: map.plump, root, anchor: c0 ? c0.point : undefined });
   // the work of stage 1 (round 3): how much of the anchor's own tile (the seed's, without an anchor) lies outside its
@@ -536,9 +521,8 @@ export default function createFold(group, domain, mesh, opts = {}) {
     return out;
   };
 
-  const step = opts.boundaryStep === undefined ? BOUNDARY_STEP * Math.sqrt(group.domainArea) : opts.boundaryStep;
   const bands = opts.refine === false ? null : Array.isArray(opts.refine) ? opts.refine : REFINE;
-  const drawn = refineBoundary(domain || mesh.domain, refineNearRim(mesh, yc, hy, bands), step);
+  const drawn = refineBoundary(domain || mesh.domain, refineNearRim(mesh, yc, hy, bands), outlineStep(group, opts));
 
   // how far the tile reaches into the near half (the part that is turned over in stage 2), and which way that part
   // is lifted as it folds back: +1 when it comes from the lower sheet (turned over, it passes above the far part)
@@ -564,7 +548,7 @@ export default function createFold(group, domain, mesh, opts = {}) {
     const T = drawn.tri, X = drawn.xy;
     for (let k = 0; k < T.length; k += 3) {
       const a = T[k], b = T[k + 1], c = T[k + 2];
-      const ar = Math.abs((X[2 * b] - X[2 * a]) * (X[2 * c + 1] - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (X[2 * c] - X[2 * a])) / 6;
+      const ar = Math.abs(twiceArea(X, a, b, c)) / 6;
       liftNum += ar * (wz[a] + wz[b] + wz[c]); liftDen += ar * (wa[a] + wa[b] + wa[c]);
     }
   }
@@ -574,8 +558,8 @@ export default function createFold(group, domain, mesh, opts = {}) {
   // the time of stage 2 at the middle stop: until then every tile zips alike (actsTiming)
   const FREE = (TM.halfStop - TM.zipStart) / (1 - TM.zipStart);
 
-  /** Stage 2 at time u in (0, 1) of it (s = the zip's progress, crosscapSchedule's: the acts time their own). */
-  function zipAt(s, u) {
+  /** Stage 2 at time u in (0, 1) of it (the acts time their own progress: actsTiming). */
+  function zipAt(u) {
     // design 'acts': the pinch (sigma) for every point; the near part also rolls (kappa) and folds back (delta)
     actsTiming(u, nearReach, tm, AP, FREE);
     const sig = tm[0], kap = tm[1], del = tm[2], ws = 1 - sig, rr = 1 + sig * (gamma - 1);
@@ -632,12 +616,12 @@ export default function createFold(group, domain, mesh, opts = {}) {
     stops: [{ t: 0, label: 'flat' }, { t: TM.halfStop, label: MIDDLE_LABEL }, { t: 1, label: 'cross-cap' }],
     duration: 7,
     at(t) {
-      if (!(t > 0)) return IDENTITY;
+      if (!(t > 0)) return flatMap;
       if (t >= 1) return closed;
       schedule(t, sched);
       const one = sched[0] === PI && sched[1] === 1 ? closedPillow : kin.pose(sched[0], sched[1]);
       if (!(sched[2] > 0)) return one;
-      const Z = zipAt(sched[2], (t - TM.zipStart) / (1 - TM.zipStart));
+      const Z = zipAt((t - TM.zipStart) / (1 - TM.zipStart));
       if (one === closedPillow) return Z;
       // the zip has started while stage 1 is still landing: its move away from the half pillow is added to stage 1
       return (x, y, cell, out) => {
@@ -694,7 +678,7 @@ export default function createFold(group, domain, mesh, opts = {}) {
     // fold.lift, kinematics and finalMap describe the 'over' motion that is mirrored)
     const mirror = (F) => (x, y, cell, out) => { F(x, y, cell, out); out[2] = -out[2]; return out; };
     const over = fold.at, overLine = fold.doubleLine;
-    fold.at = (t) => { const F = over(t); return F === IDENTITY ? F : mirror(F); };
+    fold.at = (t) => { const F = over(t); return F === flatMap ? F : mirror(F); };
     fold.halfPillow = mirror(fold.halfPillow);
     // (the double line lies in z = 0)
     fold.doubleLine = (t) => { const L = overLine(t); for (let i = 2; i < L.length; i += 3) L[i] = -L[i]; return L; };

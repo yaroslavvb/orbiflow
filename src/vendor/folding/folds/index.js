@@ -41,6 +41,7 @@
 // rings of fan.js: a pillow starts as the page's ball, and a kaleidoscope's tile, flat as it stays, as the page's domed
 // plate (until Sat 12 Dec 2026 it had 36 triangles, and the dome's light broke up on them).
 
+import { pointOf } from '../geom.js';
 import { buildMesh } from '../mesh.js';
 import createHinge from './hinge.js';
 import createRoll, { rollDensity } from './roll.js';
@@ -76,9 +77,8 @@ export function foldMeshOptions(group) {
 export function foldOptions(opts) {
   const out = opts && typeof opts === 'object' ? { ...opts } : {};
   if ('anchor' in out) {
-    const a = out.anchor;
-    const x = a && a.length >= 2 ? Number(a[0]) : NaN, y = a && a.length >= 2 ? Number(a[1]) : NaN;
-    if (a && typeof a !== 'string' && Number.isFinite(x) && Number.isFinite(y)) out.anchor = [x, y];
+    const a = pointOf(out.anchor);
+    if (a) out.anchor = a;
     else delete out.anchor;
   }
   return out;

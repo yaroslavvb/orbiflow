@@ -43,7 +43,7 @@
 //     microsecond on the rim, about two at 0.03 sqrt(domainArea) from it). Further out the search widens with the
 //     distance: a point a tile size away costs as much as a scan of all triangles (tens of microseconds).
 
-import { IDENT, apply, det } from './geom.js';
+import { IDENT, apply, det, meanOf, reachFrom, boxOf, twiceArea } from './geom.js';
 import { elementsNear } from './groups.js';
 import { fanOf, ringsFor } from './fan.js';
 
@@ -109,11 +109,8 @@ function fineTemplate(kaleido, N) {
       }
     }
   }
-  let cx = 0, cy = 0;
-  for (const p of T) { cx += p[0] / T.length; cy += p[1] / T.length; }
-  let rad = 0;
-  for (const p of T) rad = Math.max(rad, Math.hypot(p[0] - cx, p[1] - cy));
-  tpl = { nv: uv.length / 2, uv: Float64Array.from(uv), tri: Uint32Array.from(tri), border: Uint8Array.from(border), cen: [cx, cy], rad };
+  const cen = meanOf(T);
+  tpl = { nv: uv.length / 2, uv: Float64Array.from(uv), tri: Uint32Array.from(tri), border: Uint8Array.from(border), cen, rad: reachFrom(T, cen) };
   byN.set(N, tpl);
   return tpl;
 }
@@ -339,8 +336,7 @@ export function buildMesh(group, domain, { density, aspect = 1, boundaryStep, dr
   const triOut = [], triCellOut = [];
   const minArea2 = 1e-20;     // drops only what is degenerate to rounding (collinear fans); thin lobes keep their triangles
   const emit = (a, b, c, cellId) => {
-    const ar = (X[2 * b] - X[2 * a]) * (X[2 * c + 1] - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (X[2 * c] - X[2 * a]);
-    if (ar > minArea2) { triOut.push(a, b, c); triCellOut.push(cellId); }
+    if (twiceArea(X, a, b, c) > minArea2) { triOut.push(a, b, c); triCellOut.push(cellId); }
   };
   // The polygon is clipped by every edge line that one of ITS OWN vertices lies outside of, round after round, until
   // none does. Whatever happens to a fine edge is decided by that edge alone — its two ends and the cut points made on
@@ -405,8 +401,7 @@ export function buildMesh(group, domain, { density, aspect = 1, boundaryStep, dr
     const loc = new Int32Array(tpl.nv);
     for (const k of cands) {
       const poly = T.map((p) => apply(k, p[0], p[1]));
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+      const [x0, y0, x1, y1] = boxOf(poly);
       if (x0 > bx1 || x1 < bx0 || y0 > by1 || y1 < by0) continue;
       const cellId = cellList.length;
       cellList.push({ g: { a: k.a, b: k.b, c: k.c, d: k.d, tx: k.tx, ty: k.ty }, poly, cen: apply(k, tpl.cen[0], tpl.cen[1]) });
@@ -472,7 +467,7 @@ export function buildMesh(group, domain, { density, aspect = 1, boundaryStep, dr
   const pieceArea = new Float64Array(nPieces), pieceCell = new Int32Array(nPieces);
   for (let t = 0; t < m; t++) {
     const a = triOut[3 * t], b = triOut[3 * t + 1], c = triOut[3 * t + 2];
-    pieceArea[triPiece[t]] += ((X[2 * b] - X[2 * a]) * (X[2 * c + 1] - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (X[2 * c] - X[2 * a])) / 2;
+    pieceArea[triPiece[t]] += twiceArea(X, a, b, c) / 2;
     pieceCell[triPiece[t]] = triCellOut[t];
   }
 
@@ -660,8 +655,7 @@ export function buildMesh(group, domain, { density, aspect = 1, boundaryStep, dr
   }
 
   // ---- the tile outline per edge, each point with the piece of the point nudged toward the tile's interior
-  let ccx = 0, ccy = 0;
-  for (const p of domain.poly) { ccx += p[0] / H; ccy += p[1] / H; }
+  const [ccx, ccy] = meanOf(domain.poly);
   const boundary = outline.map((o) => {
     const i = o.edge, a = domain.poly[i], b = domain.poly[(i + 1) % H], k = o.pts.length / 2;
     const pc = new Uint16Array(k);

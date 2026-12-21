@@ -27,6 +27,7 @@
 //   buildUnfoldOpen(key)     the scene, shaped as unfold-sph.js shapes its own, with its doors in scene.hyp.own
 //   openWorld(key)           the geometry alone, for tests
 
+import { meanOf, twiceArea } from './vendor/folding/geom.js';
 import { SHAPE, bakeDiscs } from './vendor/folding/hyperbolic/print.js';
 import { MOTION_WORDS } from './vendor/folding/hyperbolic/tiling.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
@@ -116,10 +117,9 @@ export const canUnfoldOpen = (key) => typeof key === 'string' && key.charCodeAt(
 function gridMesh(nu, nv, at) {
   const n = (nu + 1) * (nv + 1), xy = new Float32Array(2 * n), tri = [], id = (i, j) => i * (nv + 1) + j;
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const p = at(i / nu, j / nv); xy[2 * id(i, j)] = p[0]; xy[2 * id(i, j) + 1] = p[1]; }
-  const way = (a, b, c) => (xy[2 * b] - xy[2 * a]) * (xy[2 * c + 1] - xy[2 * a + 1]) - (xy[2 * b + 1] - xy[2 * a + 1]) * (xy[2 * c] - xy[2 * a]);
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const a = id(i, j), b = id(i + 1, j), c = id(i + 1, j + 1), d = id(i, j + 1);
-    if (way(a, b, c) + way(a, c, d) >= 0) tri.push(a, b, c, a, c, d); else tri.push(a, c, b, a, d, c);
+    if (twiceArea(xy, a, b, c) + twiceArea(xy, a, c, d) >= 0) tri.push(a, b, c, a, c, d); else tri.push(a, c, b, a, d, c);
   }
   return { n, xy, tri: Uint32Array.from(tri) };
 }
@@ -503,9 +503,9 @@ function commaDiscs(at, room, turn, e = 0.75, n = 96) {
   const cEnd = Math.acos(Math.pow(K.tip, 1 / K.taper)), wd = (t) => Math.pow(Math.cos(cEnd * t), K.taper), th = (t) => PI / 2 + Th * ((1 - m) * t + m * t * t);
   // (in head radii: the spine by straight steps, each along the mean of its two headings)
   const pts = [[0, 0, wd(0)]];
-  let x = 0, y = 0, mx = 0, my = 0;
+  let x = 0, y = 0;
   for (let i = 1; i <= n; i++) { const a = (th(i / n) + th((i - 1) / n)) / 2; x += (L / n) * Math.cos(a); y += (L / n) * Math.sin(a); pts.push([x, y, wd(i / n)]); }
-  for (const p of pts) { mx += p[0] / pts.length; my += p[1] / pts.length; }
+  const [mx, my] = meanOf(pts);
   let far = 0;
   for (const p of pts) far = Math.max(far, Math.hypot(p[0] - mx, p[1] - my) + p[2]);
   const sigma = room / far, co = Math.cos(turn), si = Math.sin(turn), out = [];

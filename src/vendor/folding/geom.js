@@ -99,6 +99,42 @@ export function classify(g, eps = 1e-7) {
 
 // ---- small vector helpers -------------------------------------------------
 
+/** The plane as it lies, in space: the map every fold starts from. */
+export function flatMap(x, y, cell, out) { out[0] = x; out[1] = y; out[2] = 0; return out; }
+
+/** `a` as a point of two finite numbers, or null: an option that is missing or malformed. */
+export function pointOf(a) {
+  if (!a || typeof a === 'string' || !(a.length >= 2)) return null;
+  const x = Number(a[0]), y = Number(a[1]);
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+}
+
+/** The mean of a polygon's corners. */
+export function meanOf(poly) {
+  let x = 0, y = 0;
+  for (const p of poly) { x += p[0] / poly.length; y += p[1] / poly.length; }
+  return [x, y];
+}
+
+/** How far the farthest corner of a polygon is from the point c. */
+export function reachFrom(poly, c) {
+  let r = 0;
+  for (const p of poly) r = Math.max(r, Math.hypot(p[0] - c[0], p[1] - c[1]));
+  return r;
+}
+
+/** The box of a polygon: [x0, y0, x1, y1]. */
+export function boxOf(poly) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  return [x0, y0, x1, y1];
+}
+
+/** Twice the signed area of the triangle a, b, c of the points X (x, y, x, y, …), positive when counter-clockwise. */
+export function twiceArea(X, a, b, c) {
+  return (X[2 * b] - X[2 * a]) * (X[2 * c + 1] - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (X[2 * c] - X[2 * a]);
+}
+
 /** Signed area of a polygon given as [[x,y],...] (positive when counter-clockwise). */
 export function polyArea(poly) {
   let s = 0;

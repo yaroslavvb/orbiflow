@@ -8,6 +8,7 @@ import { bakeDiscs, commaDiscs, printBox } from './vendor/folding/hyperbolic/pri
 import { TIMING } from './vendor/folding/hyperbolic/tiling.js';
 import { hingeSchedule } from './vendor/folding/folds/hinge.js';
 import { ringPoint, ringTriangles } from './vendor/folding/fan.js';
+import { twiceArea } from './vendor/folding/geom.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { crosscapPoint } from './gl3-mesh.js';
 import { tx } from './hyp.js';
@@ -747,8 +748,7 @@ function buildFanMesh(k, N, frac, rimFn, extra) {
   }
   const tri = [];
   const add = (a, b, c) => {
-    const d = (P[2 * b] - P[2 * a]) * (P[2 * c + 1] - P[2 * a + 1]) - (P[2 * b + 1] - P[2 * a + 1]) * (P[2 * c] - P[2 * a]);
-    if (d >= 0) tri.push(a, b, c); else tri.push(a, c, b);
+    if (twiceArea(P, a, b, c) >= 0) tri.push(a, b, c); else tri.push(a, c, b);
   };
   for (const [a, b, c] of ringTriangles(k, N)) add(a, b, c);
   return { count, P, tri, id, add };

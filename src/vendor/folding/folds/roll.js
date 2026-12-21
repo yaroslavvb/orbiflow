@@ -113,10 +113,11 @@
 //                               bottle.js (TUNE.klein)
 //   sinc, cosc, easeIn, easeOut      the building blocks (bottle.js takes sinc and cosc)
 
-import { classify, det } from '../geom.js';
+import { classify, det, flatMap, pointOf, twiceArea } from '../geom.js';
 import { elementsNear, latticeCoords } from '../groups.js';
 import { buildMesh } from '../mesh.js';
 import { VIEW0, SWAP_HALF, edgeOnWindow } from './hinge.js';
+import { smoother } from '../../zipper/geo/vec.js';
 
 const PI = Math.PI, TAU = 2 * Math.PI;
 
@@ -171,13 +172,11 @@ function gsinc(a) {
   return q < 1e-4 ? a * (1 / 6 - q * (1 / 120 - q / 5040)) : (1 - Math.sin(a) / a) / a;
 }
 /** Integral of the velocity ramp 3y^2 - 2y^3 (0 before 0, 1 after 1). */
-const ramp = (y) => (y <= 0 ? 0 : y >= 1 ? y - 0.5 : y * y * y * (1 - y / 2));
+export const ramp = (y) => (y <= 0 ? 0 : y >= 1 ? y - 0.5 : y * y * y * (1 - y / 2));
 /** 0 -> 1 on [0, 1]: a smooth start over the first fraction f, then constant speed. C2; zero velocity at 0 only. */
 export function easeIn(x, f) { return x <= 0 ? 0 : x >= 1 ? 1 : (f * ramp(x / f)) / (1 - f / 2); }
 /** 0 -> 1 on [0, 1]: constant speed, then a smooth stop over the last fraction f. C2; zero velocity at 1 only. */
 export function easeOut(x, f) { return 1 - easeIn(1 - x, f); }
-/** 0 -> 1 on [0, 1], C2 with zero velocity and acceleration at both ends (6x^5 - 15x^4 + 10x^3). */
-const smoother = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (10 + x * (6 * x - 15)));
 
 /**
  * Stage parameters at time t, both C2 in t: a (stage 1: the tube closes, done at t1) and w (stage 2: the ring).
@@ -196,8 +195,6 @@ function schedule(T, t, out) {
 /** The tuning of a fold type, with the overrides of opts.tune (for experiments: dev/roll4/). */
 const tuned = (type, opts) => (opts && opts.tune ? { ...TUNE[type], ...opts.tune } : TUNE[type]);
 
-function identityMap(x, y, cell, out) { out[0] = x; out[1] = y; out[2] = 0; return out; }
-
 /** Unit vector along (x, y), with rounding dust (|component| < 1e-12) removed so that axis-parallel stays exact. */
 function unit(x, y) {
   const l = Math.hypot(x, y);
@@ -207,13 +204,13 @@ function unit(x, y) {
   return [ux, uy];
 }
 /** The direction of a LINE (a mirror, a glide axis) as a unit vector, with a fixed sense: pointing right, or straight up. */
-function lineDir(x, y) {
+export function lineDir(x, y) {
   const u = unit(x, y);
   return u[0] < 0 || (u[0] === 0 && u[1] < 0) ? [-u[0], -u[1]] : u;
 }
 
 /** Length of the shortest lattice vector parallel to the unit vector (ux, uy); Infinity if there is none nearby. */
-function latticePeriod(group, ux, uy) {
+export function latticePeriod(group, ux, uy) {
   const { e1, e2 } = group;
   let best = Infinity;
   for (let m = -6; m <= 6; m++) {
@@ -226,7 +223,8 @@ function latticePeriod(group, ux, uy) {
   return best;
 }
 
-function findRep(group, type) {
+/** The first of the group's coset representatives that turns the paper over and is of this type, classified: a mirror or a glide. */
+export function findRep(group, type) {
   for (const r of group.reps) {
     if (det(r) > 0) continue;
     const c = classify(r);
@@ -253,13 +251,6 @@ function extent(mesh, dx, dy) {
 // The anchor (SPEC 7): which copy of the closed shape the tile folds onto, and the rigid motion that takes it there
 // ---------------------------------------------------------------------------------------------------------------
 
-/** opts.anchor as two finite numbers, or null (missing or malformed: anchor = seed, the v1 behaviour). */
-function anchorOf(a) {
-  if (!a || typeof a === 'string' || !(a.length >= 2)) return null;
-  const x = Number(a[0]), y = Number(a[1]);
-  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
-}
-
 /**
  * The anchored frame of the cylinder (**; THE ANCHOR at the top): { anchor, p, image, start, end, gi, v, flap, mirrored }.
  * (o, *x and xx pull back by a translation and turn the cross-section where a reflection is needed: pullBy.)
@@ -274,7 +265,7 @@ function anchorOf(a) {
  */
 function anchorFrame(group, domain, opts, { strip = null, reflections = false } = {}) {
   const p = domain.seedActual || domain.seed;
-  const a = anchorOf(opts && opts.anchor);
+  const a = pointOf(opts && opts.anchor);       // (missing or malformed: anchor = seed, the v1 behaviour)
   const none = { anchor: null, p, image: null, start: p, end: p, gi: null, v: [0, 0], flap: null, mirrored: false };
   if (!a) return none;
   const stripOf = strip ? (x, y) => Math.floor((x * strip.nx + y * strip.ny - strip.m0) / strip.w) : null;
@@ -354,7 +345,7 @@ function meshSteps(mesh) {
   let amax = 0;
   for (let i = 0; i < tri.length; i += 3) {
     const a = tri[i], b = tri[i + 1], c = tri[i + 2];
-    const ar = (xy[2 * b] - xy[2 * a]) * (xy[2 * c + 1] - xy[2 * a + 1]) - (xy[2 * b + 1] - xy[2 * a + 1]) * (xy[2 * c] - xy[2 * a]);
+    const ar = twiceArea(xy, a, b, c);
     if (ar > amax) amax = ar;                   // a full grid cell is two triangles of doubled area step^2
   }
   const bb = mesh.bbox;
@@ -412,7 +403,7 @@ function cylinderFold(group, domain, mesh, opts) {
       return smoother((smoother(u / fl) - 0.4) / 0.2);
     },
     at(t) {
-      if (!(t > 0)) return identityMap;
+      if (!(t > 0)) return flatMap;
       const u = t >= 1 ? 1 : t, k = u * kf;
       const c0 = gi ? cS + u * (cE - cS) : cS;
       const f = smoother(u / fl), ox = (1 - u) * vd * dx + (1 - f) * vn * S.nx, oy = (1 - u) * vd * dy + (1 - f) * vn * S.ny;
@@ -453,7 +444,7 @@ function torusFold(group, domain, mesh, opts) {
   // THE ANCHOR: v rounds the lattice coordinates of p - a, so the tile slides round the tube and along the ring by at
   // most half a turn each; both slides, and the travel to the anchor, go with the ring (w): stage 1 is v1's tube at
   // the seed, closing on top, and the closed tube then rolls round its own core while it bends
-  const p = domain.seedActual || domain.seed, an = anchorOf(opts && opts.anchor);
+  const p = domain.seedActual || domain.seed, an = pointOf(opts && opts.anchor);
   let AN = null;
   if (an) {
     const lc = latticeCoords(group, p[0] - an[0], p[1] - an[1]), m = Math.round(lc[0]), n = Math.round(lc[1]);
@@ -466,7 +457,7 @@ function torusFold(group, domain, mesh, opts) {
     params: { roll: [ux, uy], axis: [vx, vy], L, s, h2, tubeRadius: r, ringRadius: R, stretch: sigF, center: [C[0], C[1], r] },
     schedule(t) { return schedule(T, t, { a: 0, w: 0 }); },
     at(t) {
-      if (!(t > 0)) return identityMap;
+      if (!(t > 0)) return flatMap;
       const { a, w } = schedule(T, t, sch);
       let x0 = p[0], y0 = p[1], ox = 0, oy = 0, vx0 = 0, vy0 = 0;
       if (AN) {
@@ -523,7 +514,7 @@ function mobiusFold(group, domain, mesh, opts) {
   // a turn; when tau_v is not in G (a glide or a mirror image of the anchor is nearest), the band's segment turns over
   // about its centre line in the first `flap` of the fold, in the sense that lifts the edge away from the anchor's strip
   // (for a neighbouring strip: a page turn over the mirror between them), while the tile crosses to the anchor's strip
-  const p = domain.seedActual || domain.seed, an = anchorOf(opts && opts.anchor);
+  const p = domain.seedActual || domain.seed, an = pointOf(opts && opts.anchor);
   let AN = null, kS = 0;
   if (an) {
     const sd = domain.seed || p;
@@ -590,7 +581,7 @@ function mobiusFold(group, domain, mesh, opts) {
   };
 
   function at(t) {
-    if (!(t > 0)) return identityMap;
+    if (!(t > 0)) return flatMap;
     const w = t >= 1 ? 1 : t;
     const e0 = AN ? eS + w * (eE - eS) : eS, [bx, by] = foot(e0);  // foot of the centre on the centre line
     let ox = 0, oy = 0, beta = 0, eps = 0;

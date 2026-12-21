@@ -52,7 +52,8 @@
 import { buildDomain, makeWarp } from '../domain.js';
 import { buildMesh } from '../mesh.js';
 import { elementsNear } from '../groups.js';
-import { inverse, compose, classify, clipHalfPlane, det } from '../geom.js';
+import { inverse, compose, classify, clipHalfPlane, det, flatMap, meanOf, reachFrom, twiceArea } from '../geom.js';
+import { smooth, smoother } from '../../zipper/geo/vec.js';
 
 /** The fold types that are re-cut: the shapes with a line of self-intersection. */
 export const RECUT_FOLDS = new Set(['klein', 'crosscap']);
@@ -66,9 +67,6 @@ export const DROP_SHARE = 5e-5;
 export const HOP = 0.07, CLEAR = 0.05;
 
 const PI = Math.PI;
-const smooth = (q) => (q <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q));
-const smoother = (q) => (q <= 0 ? 0 : q >= 1 ? 1 : q * q * q * (q * (6 * q - 15) + 10));
-const IDENTITY = (x, y, cell, out) => { out[0] = x; out[1] = y; out[2] = 0; return out; };
 const isIdent = (g, eps = 1e-9) => Math.abs(g.a - 1) < eps && Math.abs(g.b) < eps && Math.abs(g.c) < eps && Math.abs(g.d - 1) < eps && Math.abs(g.tx) < eps && Math.abs(g.ty) < eps;
 
 /** Does the group have a re-cut (a home tile)? */
@@ -87,11 +85,8 @@ export function recutHome(group, direct, meshOptions = {}) {
   const fold = direct(group, domain, buildMesh(group, domain, meshOptions), { anchor: [an[0], an[1]] });
   const poly = domain.poly.map((p) => [p[0], p[1]]);
   const planes = domain.edges.map((e) => { const l = Math.hypot(e.nx, e.ny) || 1; return [e.nx / l, e.ny / l, e.c / l]; });
-  let cx = 0, cy = 0;
-  for (const p of poly) { cx += p[0] / poly.length; cy += p[1] / poly.length; }
-  let radius = 0;
-  for (const p of poly) radius = Math.max(radius, Math.hypot(p[0] - cx, p[1] - cy));
-  H = { name: preset.name, seed: [domain.seed[0], domain.seed[1]], anchor: [an[0], an[1]], metric: preset.metric, domain, fold, mesh: fold.mesh, poly, planes, centroid: [cx, cy], radius };
+  const centroid = meanOf(poly);
+  H = { name: preset.name, seed: [domain.seed[0], domain.seed[1]], anchor: [an[0], an[1]], metric: preset.metric, domain, fold, mesh: fold.mesh, poly, planes, centroid, radius: reachFrom(poly, centroid) };
   homes.set(group, H);
   return H;
 }
@@ -162,7 +157,7 @@ export default function createRecut(group, domain, mesh, opts, direct, meshOptio
   const size = Math.sqrt(group.domainArea), tiny = 1e-9 * size;
   const sA = domain.seedActual || domain.seed;
   const an = opts.anchor && opts.anchor.length >= 2 && Number.isFinite(+opts.anchor[0]) && Number.isFinite(+opts.anchor[1]) ? [+opts.anchor[0], +opts.anchor[1]] : null;
-  const h = nearestCopy(group, H, an || sA, size), hi = inverse(h), plainH = isIdent(h);
+  const h = nearestCopy(group, H, an || sA, size), plainH = isIdent(h);
   const P = H.poly, planes = H.planes, np = planes.length;
   const home = H.fold, HM = H.mesh;
   const manyHome = HM.cells && HM.cells.length > 1 && typeof HM.locate === 'function';
@@ -247,7 +242,7 @@ export default function createRecut(group, domain, mesh, opts, direct, meshOptio
     };
     for (let t = 0; t < m0; t++) {
       const a = T[3 * t], b = T[3 * t + 1], c = T[3 * t + 2];
-      const ar2 = (X[2 * b] - X[2 * a]) * (X[2 * c + 1] - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (X[2 * c] - X[2 * a]);
+      const ar2 = twiceArea(X, a, b, c);
       if (inside[a] && inside[b] && inside[c]) {
         // wholly in this copy (a triangle that only lies along its rim has its middle on the rim: not this copy's)
         const cu = (hu[a] + hu[b] + hu[c]) / 3, cw = (hv[a] + hv[b] + hv[c]) / 3;
@@ -363,7 +358,7 @@ export default function createRecut(group, domain, mesh, opts, direct, meshOptio
       const tag = tagFor(k, p.cellsOf[t]);
       const a = vert(p.tris[3 * t], tag), b = vert(p.tris[3 * t + 1], tag), c = vert(p.tris[3 * t + 2], tag);
       tri.push(a, b, c); tc.push(tag);
-      tags[tag].area += 0.5 * Math.abs((xs[2 * b] - xs[2 * a]) * (xs[2 * c + 1] - xs[2 * a + 1]) - (xs[2 * b + 1] - xs[2 * a + 1]) * (xs[2 * c] - xs[2 * a]));
+      tags[tag].area += 0.5 * Math.abs(twiceArea(xs, a, b, c));
     }
     p.part = k;
   });
@@ -557,7 +552,7 @@ export default function createRecut(group, domain, mesh, opts, direct, meshOptio
   const tFold = (t) => (t >= 1 ? 1 : (t - tau0) / (1 - tau0));
   const lift3 = (F) => (plainH ? F : (u, w, cell, out) => { F(u, w, cell, out); const x = out[0], y = out[1]; out[0] = h.a * x + h.b * y + h.tx; out[1] = h.c * x + h.d * y + h.ty; return out; });
   const at = (t) => {
-    if (!(t > 0)) return IDENTITY;
+    if (!(t > 0)) return flatMap;
     if (t < tau0) {
       const M9 = parts.map((p) => carry(p.c, p.moves ? smoother((t - p.from) / (p.to - p.from)) : 0));
       return (x, y, cell, out) => {

@@ -118,7 +118,8 @@
 // independent of `cell`, and at(t) is continuous in t and in x. Seams close to about 1e-8 tile sizes (on a glued
 // side the height is the square root of a rounding error), well inside the 1e-6 of the SPEC.
 
-import { inverse, compose } from '../geom.js';
+import { inverse, compose, apply, flatMap, pointOf, meanOf, reachFrom, boxOf, polyArea } from '../geom.js';
+import { smoother } from '../../zipper/geo/vec.js';
 
 const PI = Math.PI;
 const MAX_REFLECT = 8;   // a point next to its cell is at most 6 reflections away (around the 6-fold corner of *632)
@@ -180,9 +181,6 @@ export function hingeSchedule(t, out = [0, 0]) {
  */
 export function pageTurn(t) { return PI * land(t / PAGE_END); }
 
-/** 0 -> 1, C2, zero slope at both ends (6x^5 - 15x^4 + 10x^3). */
-const smoother = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (10 + x * (6 * x - 15)));
-
 /**
  * Toward the default camera of the 3D view (src/render3d.js: azimuth 0, elevation 55 degrees, from the -y side), unit.
  * A mirrored tile's colours are swapped where its fixed piece, turning over, is seen edge-on from there.
@@ -242,9 +240,7 @@ function cellGeometry(kaleido) {
   let G = geometryCache.get(kaleido);
   if (G) return G;
   const T = kaleido.cell, n = T.length;
-  let area2 = 0;
-  for (let i = 0; i < n; i++) { const p = T[i], q = T[(i + 1) % n]; area2 += p[0] * q[1] - p[1] * q[0]; }
-  const sgn = area2 >= 0 ? 1 : -1;       // T is counter-clockwise by contract; survive the other order
+  const area2 = 2 * polyArea(T), sgn = area2 >= 0 ? 1 : -1;       // T is counter-clockwise by contract; survive the other order
   // side i runs T[i] -> T[i+1]; (nx, ny) is its unit normal pointing INTO T, so nx*u + ny*v - c >= 0 inside
   const nx = new Float64Array(n), ny = new Float64Array(n), c = new Float64Array(n), D = new Float64Array(n);
   let perimeter = 0;
@@ -268,10 +264,9 @@ function cellGeometry(kaleido) {
   // the largest value of prod over T: a pattern search from the centroid (prod is log-concave on T: one maximum,
   // possibly on an open side or at an open corner)
   const inside = (u, v) => { for (let i = 0; i < n; i++) if (nx[i] * u + ny[i] * v - c[i] < -1e-12) return false; return true; };
-  let bu = 0, bv = 0;
-  for (const p of T) { bu += p[0] / n; bv += p[1] / n; }
-  let best = prod(bu, bv), step = 0;
-  for (const p of T) step = Math.max(step, Math.hypot(p[0] - bu, p[1] - bv));
+  const cen = meanOf(T);
+  let [bu, bv] = cen;
+  let best = prod(bu, bv), step = reachFrom(T, cen);
   for (const p of T) { const q = prod(p[0], p[1]); if (q > best) { best = q; bu = p[0]; bv = p[1]; } }
   const DIRS = 16;
   while (step > 1e-11) {
@@ -287,17 +282,14 @@ function cellGeometry(kaleido) {
   // inradius: triangle 2·area/perimeter; a rectangle (or parallelogram) half its smaller height
   let inradius = Math.abs(area2) / perimeter;
   if (n !== 3) { inradius = Infinity; for (let i = 0; i < n; i++) inradius = Math.min(inradius, D[i] / 2); }
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of T) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const [x0, y0, x1, y1] = boxOf(T);
   // the reflection in each side (T is the cell whose isometry is the identity): s_i(u) = u - 2 (n_i·u - c_i) n_i
   const S = Array.from({ length: n }, (_, i) => ({
     a: 1 - 2 * nx[i] * nx[i], b: -2 * nx[i] * ny[i], c: -2 * nx[i] * ny[i], d: 1 - 2 * ny[i] * ny[i], tx: 2 * c[i] * nx[i], ty: 2 * c[i] * ny[i],
   }));
-  let cenX = 0, cenY = 0;
-  for (const p of T) { cenX += p[0] / n; cenY += p[1] / n; }
   G = {
     T, n, ng, glued, gnx, gny, gc, ginvD, prod, inside,
-    nx, ny, c, isGlued: Uint8Array.from(T, (_, i) => (kaleido.glued[i] ? 1 : 0)), S, cen: [cenX, cenY],
+    nx, ny, c, isGlued: Uint8Array.from(T, (_, i) => (kaleido.glued[i] ? 1 : 0)), S, cen,
     scale: Math.max(x1 - x0, y1 - y0),
     prodMax: best, zMax: Math.sqrt(best), top: [bu, bv], inradius,
     box: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2 },
@@ -306,14 +298,12 @@ function cellGeometry(kaleido) {
   return G;
 }
 
-const IDENTITY = (x, y, cell, out) => { out[0] = x; out[1] = y; out[2] = 0; return out; };
-
 // ---------------------------------------------------------------------------------------------------------------
 // Walking through the kaleidoscope: the cells a segment passes, the lines it crosses (the anchor's frame, SPEC 7)
 // ---------------------------------------------------------------------------------------------------------------
 
 const ID_ISO = Object.freeze({ a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 });
-const isoAt = (g, p) => [g.a * p[0] + g.b * p[1] + g.tx, g.c * p[0] + g.d * p[1] + g.ty];
+const isoAt = (g, p) => apply(g, p[0], p[1]);
 
 /** The isometry g (T -> world) of the kaleidoscope cell that holds (x, y), by folding the point into T; null if lost. */
 function cellIsoOf(G, x, y) {
@@ -387,13 +377,6 @@ export function kaleidoWalk(group, from, to) {
   const lines = [];
   const g1 = walkSegment(G, g0, from[0], from[1], to[0], to[1], lines);
   return g1 ? { lines, g0, g1 } : null;
-}
-
-/** opts.anchor as two finite numbers, or null (missing or malformed: anchor = seed, the v1 behaviour). */
-function anchorOf(a) {
-  if (!a || typeof a === 'string' || !(a.length >= 2)) return null;
-  const x = Number(a[0]), y = Number(a[1]);
-  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
 }
 
 /** M (12 numbers at offset m, rows r | t) := M ∘ (rotation by theta about the directed line (ax, ay) + s (dx, dy), its left side rising). */
@@ -506,7 +489,7 @@ export function hingeKinematics(group, mesh, opts = {}) {
   const r = cells[root].g;
   const walk = [];
   let anchorIso = r, anchorUsed = null, mirrored = false, flip = 0;
-  const anchor = anchorOf(opts.anchor);
+  const anchor = pointOf(opts.anchor);          // (missing or malformed: anchor = seed, the v1 behaviour)
   if (anchor) {
     const ax = anchor[0] + NUDGE * NUDGE_X, ay = anchor[1] + NUDGE * NUDGE_Y;
     const g0 = cellIsoOf(G, ax, ay), lines = [];
@@ -548,28 +531,16 @@ export function hingeKinematics(group, mesh, opts = {}) {
   const pageTurns = walk.some((L) => !L.glued);   // a mirror of the group on the walk: phi matters
 
   function pose(theta, beta, phi = theta) {
-    if (theta === 0 && beta === 0 && phi === 0) return IDENTITY;
-    const co = Math.cos(theta), si = theta === PI ? 0 : Math.sin(theta), oc = 1 - co;
+    if (theta === 0 && beta === 0 && phi === 0) return flatMap;
+    const co = Math.cos(theta), si = theta === PI ? 0 : Math.sin(theta);
     // M[12 i ..]: rows (r00 r01 r02 t0 | r10 r11 r12 t1 | r20 r21 r22 t2) of the rigid motion of piece i
     const M = new Float64Array(12 * P);
     const F = anchored ? frame(theta, undefined, phi) : null;
     for (const i of order) {
       const m = 12 * i, p = parent[i];
       if (p < 0) { if (F) M.set(F, m); else { M[m] = 1; M[m + 5] = 1; M[m + 10] = 1; } continue; }
-      // rotation by theta about the directed line a + s d (d in the plane): the left side rises toward +z
-      const ax = hinge[4 * i], ay = hinge[4 * i + 1], dx = hinge[4 * i + 2], dy = hinge[4 * i + 3];
-      const r00 = co + oc * dx * dx, r01 = oc * dx * dy, r02 = si * dy;
-      const r10 = r01, r11 = co + oc * dy * dy, r12 = -si * dx;
-      const r20 = -si * dy, r21 = si * dx, r22 = co;
-      const t0 = ax - (r00 * ax + r01 * ay), t1 = ay - (r10 * ax + r11 * ay), t2 = -(r20 * ax + r21 * ay);
-      const q = 12 * p;
-      for (let r = 0; r < 3; r++) {
-        const a = M[q + 4 * r], b = M[q + 4 * r + 1], c = M[q + 4 * r + 2];
-        M[m + 4 * r] = a * r00 + b * r10 + c * r20;
-        M[m + 4 * r + 1] = a * r01 + b * r11 + c * r21;
-        M[m + 4 * r + 2] = a * r02 + b * r12 + c * r22;
-        M[m + 4 * r + 3] = a * t0 + b * t1 + c * t2 + M[q + 4 * r + 3];
-      }
+      M.copyWithin(m, 12 * p, 12 * p + 12);
+      turnAbout(M, m, hinge[4 * i], hinge[4 * i + 1], hinge[4 * i + 2], hinge[4 * i + 3], co, si);
     }
     const bh = beta * H;
     return (x, y, cell, out) => {
@@ -648,6 +619,8 @@ export function hingeKinematics(group, mesh, opts = {}) {
 
 /** Outline samples at most this far apart (in units of sqrt(domainArea)) in the mesh the fold hands back. */
 const BOUNDARY_STEP = 1 / 120;
+/** That distance for this group's tile, or the one the fold was asked for (opts.boundaryStep). */
+export const outlineStep = (group, opts) => (opts.boundaryStep === undefined ? BOUNDARY_STEP * Math.sqrt(group.domainArea) : opts.boundaryStep);
 
 /**
  * The mesh with every boundary edge resampled k times finer (k per edge, the same for the two partners of a glued
@@ -657,8 +630,7 @@ export function refineBoundary(domain, mesh, step) {
   const poly = domain && domain.poly, E = domain && domain.edges, warp = domain && domain.warp;
   if (!poly || !E || !warp || !Array.isArray(mesh.boundary) || typeof mesh.locate !== 'function' || !(step > 0)) return mesh;
   const H = poly.length, tmp = [0, 0];
-  let cx = 0, cy = 0;
-  for (const p of poly) { cx += p[0] / H; cy += p[1] / H; }
+  const [cx, cy] = meanOf(poly);
   let changed = false;
   const boundary = mesh.boundary.map((b) => {
     const i = b.edge, m = b.cells ? b.cells.length - 1 : 0;
@@ -692,14 +664,13 @@ export default function createFold(group, domain, mesh, opts = {}) {
   const kin = hingeKinematics(group, mesh, opts);
   const sched = [0, 0];
   const closed = kin.pose(PI, 1);
-  const step = opts.boundaryStep === undefined ? BOUNDARY_STEP * Math.sqrt(group.domainArea) : opts.boundaryStep;
   const swap = kin.mirrored ? swapWindow(kin) : null;
   return {
-    mesh: refineBoundary(domain || mesh.domain, mesh, step),
+    mesh: refineBoundary(domain || mesh.domain, mesh, outlineStep(group, opts)),
     stops: [{ t: 0, label: 'flat' }, { t: 1, label: 'closed' }],
     duration: 6,
     at(t) {
-      if (!(t > 0)) return IDENTITY;
+      if (!(t > 0)) return flatMap;
       if (t >= 1) return closed;
       hingeSchedule(t, sched);
       return kin.pageTurns ? kin.pose(sched[0], sched[1], pageTurn(t)) : kin.pose(sched[0], sched[1]);

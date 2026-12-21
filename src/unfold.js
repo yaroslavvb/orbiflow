@@ -1,7 +1,7 @@
 // unfold.js — Flat (and hyperbolic via unfold-hyp.js) surface unfolding into tile and pattern. Pure: no DOM, no WebGL.
 
 import { BY_ID, GROUPS, latticeCoords } from './vendor/folding/groups.js';
-import { apply } from './vendor/folding/geom.js';
+import { apply, meanOf, pointOf, twiceArea } from './vendor/folding/geom.js';
 import { buildDomain, makeWarp } from './vendor/folding/domain.js';
 import { buildMesh } from './vendor/folding/mesh.js';
 import { createFold, foldMeshOptions } from './vendor/folding/folds/index.js';
@@ -140,8 +140,7 @@ export function buildUnfold(id, { pattern = DEFAULT_PATTERN, chart = 'disc' } = 
   }
   const group = BY_ID[id];
   const p = (group.presets && group.presets[0]) || { seed: group.center };
-  const ok = (a) => a && a.length >= 2 && Number.isFinite(+a[0]) && Number.isFinite(+a[1]);
-  const seed = [+p.seed[0], +p.seed[1]], anchor = ok(p.anchor) ? [+p.anchor[0], +p.anchor[1]] : seed.slice();
+  const seed = [+p.seed[0], +p.seed[1]], anchor = pointOf(p.anchor) || seed.slice();
   const domain = buildDomain(group, { seed, metric: p.metric ? p.metric.slice() : undefined, warp: makeWarp(group, 0) });
   // (the Möbius band: the page's own band is twisted the other way from The Folding's, and a band cannot be moved
   // onto its mirror image. The Folding offers either twist; the page's is asked for: unfold-lead.js.)
@@ -232,7 +231,7 @@ export function seenTop(scene, G = 56) {
     const det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(det) < 1e-9) continue;                                    // (seen edge on)
     // (the same triangle on the flat tile: which way round it goes there)
-    const flat = (xy[2 * b] - xy[2 * a]) * (xy[2 * c + 1] - xy[2 * a + 1]) - (xy[2 * b + 1] - xy[2 * a + 1]) * (xy[2 * c] - xy[2 * a]);
+    const flat = twiceArea(xy, a, b, c);
     const top = det > 0 === flat > 0 ? 1 : -1;
     const i0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), i1 = Math.min(G - 1, Math.floor(Math.max(ax, bx, cx)));
     const j0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), j1 = Math.min(G - 1, Math.floor(Math.max(ay, by, cy)));
@@ -751,8 +750,7 @@ function cutSquares(scene, from) {
  * al + be is 1 on the rim.
  */
 function sectorsOf(pts) {
-  const n = pts.length, c = [0, 0];
-  for (const p of pts) { c[0] += p[0] / n; c[1] += p[1] / n; }
+  const n = pts.length, c = meanOf(pts);
   const rel = pts.map((p) => [p[0] - c[0], p[1] - c[1]]);
   // (corners in counter-clockwise order about the mean)
   const order = rel.map((p, i) => ({ i, a: Math.atan2(p[1], p[0]) })).sort((p, q) => p.a - q.a).map((o) => o.i);
@@ -1435,8 +1433,7 @@ function fitOnFigure(scene, fig) {
       return toFold(W, out);
     };
   } else {
-    const T = tgt.map((d) => d.xy), tc = [0, 0];
-    for (const p of T) { tc[0] += p[0] / T.length; tc[1] += p[1] / T.length; }
+    const T = tgt.map((d) => d.xy), tc = meanOf(T);
     // (as high as the page's plate stands there. In the hyperbolic plane a plate's mirrors are bowed, and one may run
     //  on up a horn, ∗∞∞∞: the sheet's go along them)
     const frame = { U: PLANE_U, V: PLANE_V, N: PLANE_N }, face = plateFace(pose, plate, frame);
