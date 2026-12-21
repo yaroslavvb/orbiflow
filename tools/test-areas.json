@@ -185,6 +185,7 @@
     "src/page-api.js": "ui",
     "src/page-ask.js": "ui",
     "src/open-space.js": "ui",
+    "src/page-camera.js": "motion",
     "src/page-cards.js": "ui",
     "src/page-fidelity.js": "meters",
     "src/page-guest-kinds.js": "unfold",
