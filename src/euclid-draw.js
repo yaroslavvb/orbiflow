@@ -252,6 +252,147 @@ function traceS2FadeRuns(buckets, runs, G, step) {
   return mask;
 }
 
+/** Four paths for a kind of line, the faintest first (traceS2FadeRuns), and how strongly each is stroked. */
+const fourPaths = () => [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+const LINE_FADE_MULTS = [0.07, 0.22, 0.55, 1.0];
+function strokeLineFades(ctx, paths, mask) {
+  for (let bi = 0; bi < 4; bi++) {
+    if (!(mask & (1 << bi))) continue;
+    ctx.globalAlpha = LINE_FADE_MULTS[bi];
+    ctx.stroke(paths[bi]);
+  }
+}
+
+/** Does x lie outside the one turn of the strip that the ring shows? (each feature is drawn once, in that turn) */
+const offRing = (p, x) => p.chartId === 3 && (x < -p.ringHalf - 1e-6 || x >= p.ringHalf - 1e-6);
+/** Is a feature at the point q not drawn: outside the ring's turn, or too far out on the projective disc? */
+const offChart = (p, q) => offRing(p, q[0]) || (p.chartId === 1 && Math.hypot(q[0], q[1]) > PROJ_MAX_R);
+
+/** Two points of a band's outline, each side of its line at (x, y): the i-th down the one side, and its partner on the way back. (ox, oy): from the line to that partner. */
+function putSides(pts, i, x, y, ox, oy) {
+  pts[i] = [x - ox, y - oy, 1];
+  pts[pts.length - 1 - i] = [x + ox, y + oy, 1];
+}
+
+/**
+ * The outline of a band, `half` wide to each side of the line or the stretch l: points of the plane; of a line on the
+ * Riemann sphere, points of the sphere as it is turned (euclidToS2View), for that band runs through the pole.
+ */
+function lineBand(p, l, half) {
+  const { G, chartId, ringHalf } = p;
+  if (l.a && l.b) {
+    const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], dl = Math.hypot(dx, dy) || 1;
+    const ux = dx / dl, uy = dy / dl, nx = -uy, ny = ux, N = 12, pts = new Array(2 * N + 2);
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      putSides(pts, i, l.a[0] + dx * t, l.a[1] + dy * t, nx * half, ny * half);
+    }
+    return pts;
+  }
+  const tl = Math.hypot(l.t[0], l.t[1]) || 1;
+  const ux = l.t[0] / tl, uy = l.t[1] / tl, nx = -uy, ny = ux;
+  if (chartId === 3) {
+    // Ring: horizontal lines wrap modulo 16 in x
+    const wraps = Math.abs(uy) < 1e-4, N = wraps ? Math.max(72, Math.round(9 * ringHalf)) : 48, big = wraps ? ringHalf : 10, pts = new Array(2 * N + 2);
+    for (let i = 0; i <= N; i++) {
+      const s = -big + (2 * big * i) / N;
+      if (wraps) putSides(pts, i, s, l.p[1], 0, half);
+      else putSides(pts, i, l.p[0] + ux * s, l.p[1] + uy * s, nx * half, ny * half);
+    }
+    return pts;
+  }
+  const dot = l.p[0] * ux + l.p[1] * uy, px0 = l.p[0] - dot * ux, py0 = l.p[1] - dot * uy, N = 40;
+  if (chartId === 2) {
+    // Riemann: sample both parallel edges via tan(u/2) up to south pole
+    const r0 = Math.hypot(px0, py0) / G.stereoR, sScale = G.stereoR * Math.sqrt(1 + r0 * r0);
+    const south = apply3(G.riemannView, [0, 0, -1]), sPts = new Array(2 * N);
+    sPts[0] = sPts[N] = south;
+    for (let i = 1; i < N; i++) {
+      const s = sScale * Math.tan(0.5 * (-Math.PI + (TAU * i) / N)), x = px0 + s * ux, y = py0 + s * uy;
+      sPts[i] = euclidToS2View(G, x - nx * half, y - ny * half);
+      sPts[2 * N - i] = euclidToS2View(G, x + nx * half, y + ny * half);
+    }
+    return sPts;
+  }
+  const sScale = Math.max(2.0, G.projR), uMax = 0.47 * Math.PI, pts = new Array(2 * N + 2);
+  for (let i = 0; i <= N; i++) {
+    const s = sScale * Math.tan(-uMax + (2 * uMax * i) / N);
+    putSides(pts, i, px0 + s * ux, py0 + s * uy, nx * half, ny * half);
+  }
+  return pts;
+}
+
+/** A line or a stretch of one: a point on it, its direction, and how long it is. */
+function lineInfo(l) {
+  const tl = l.a && l.b ? Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) || 1 : Math.hypot(l.t[0], l.t[1]) || 1;
+  const ux = l.a && l.b ? (l.b[0] - l.a[0]) / tl : l.t[0] / tl;
+  const uy = l.a && l.b ? (l.b[1] - l.a[1]) / tl : l.t[1] / tl;
+  const px = l.a && l.b ? l.a[0] : l.p[0];
+  const py = l.a && l.b ? l.a[1] : l.p[1];
+  return { px, py, ux, uy, len: l.a && l.b ? tl : Infinity, bounded: !!(l.a && l.b) };
+}
+
+/** The part of a band that runs along (ax, ay), `wa` to each side, within `wb` of the line it crosses at (px, py) at an angle of sine sinT. */
+function crossingCell(px, py, ax, ay, wa, wb, sinT) {
+  const La = wb / sinT;
+  const nx = -ay, ny = ax;
+  const pts = [];
+  const sideN = 5;
+  // Walk CCW around parallelogram centered at (px, py)
+  for (let i = 0; i <= sideN; i++) {
+    const u = -La + (2 * La * i) / sideN;
+    pts.push([px + u * ax - wa * nx, py + u * ay - wa * ny, 1]);
+  }
+  for (let i = 1; i < sideN; i++) {
+    const v = -wa + (2 * wa * i) / sideN;
+    pts.push([px + La * ax + v * nx, py + La * ay + v * ny, 1]);
+  }
+  for (let i = sideN; i >= 0; i--) {
+    const u = -La + (2 * La * i) / sideN;
+    pts.push([px + u * ax + wa * nx, py + u * ay + wa * ny, 1]);
+  }
+  for (let i = sideN - 1; i >= 1; i--) {
+    const v = -wa + (2 * wa * i) / sideN;
+    pts.push([px - La * ax + v * nx, py - La * ay + v * ny, 1]);
+  }
+  return pts;
+}
+
+/** What a draw is given, with what a caller leaves out made up from the rest: the painters below take it as `p`. */
+function pictureOf(o, G) {
+  const sc = o.scene || {}, colors = o.colors || NONE, dark = !!o.dark;
+  const n = o.n !== undefined ? o.n : (colors.length && o.names ? o.names.length : (o.collar ? o.collar.length : 0));
+  const marksOff = o.marksOff !== undefined ? !!o.marksOff : o.marks === false;
+  const selC = o.selC || (o.sel && o.sel.cones) || new Set(), selK = o.selK || (o.sel && o.sel.cuts) || new Set(), lit = o.mark || null;
+  const chosen = marksOff && (selC.size > 0 || selK.size > 0 || !!(lit && lit.size));
+  const conesAll = sc.cones || NONE, linesAll = sc.lines || NONE;
+  let byF = o.byF;
+  if (!byF) {
+    byF = Array.from({ length: n }, () => []);
+    for (let i = 0; i < conesAll.length; i++) {
+      const c = conesAll[i];
+      if (c && c.f >= 0 && c.f < n) byF[c.f].push(c);
+    }
+  }
+  const markStats = o.markStats || { n: {}, big: {}, dots: 0 };
+  markStats.n = {}; markStats.big = {}; markStats.dots = 0;
+  const commaStats = o.commaStats || { round: 0, plain: 0, sizes: (o.commas && o.commas.size) ? Array.from(o.commas.size) : [] };
+  return {
+    o, G, sc, colors, dark, n, selC, selK, byF, markStats, commaStats,
+    chartId: G.chartId,                   // 1: proj, 2: riemann, 3: ring
+    ringHalf: G.ringHalf || (G.ringKappa > 0 ? Math.PI * G.ringKappa : RING_HALF),
+    W: o.W ?? G.W, H: o.H ?? G.H, cx: o.cx ?? G.cx, cy: o.cy ?? G.cy, Rpx: o.Rpx ?? G.Rpx,
+    ground: o.ground || (dark ? '#000000' : '#f3faf8'), edge: o.edge || (dark ? '#0c1211' : '#1d1d24'), ink: o.ink || (dark ? '#e8e8ee' : '#22222a'),
+    isFluid: !!o.isFluid, overlayOnly: !!o.overlayOnly, over: !!o.over,
+    glDrewCones: !!o.glDrewCones, glDrewLines: !!o.glDrewLines, glDrewSegs: !!o.glDrewSegs,
+    conesShown: o.conesShown || (!marksOff ? conesAll : chosen ? conesAll.filter((c) => selC.has(c.f) || !!(lit && lit.has(c.f))) : NONE),
+    linesShown: o.linesShown || (!marksOff || !linesAll.length ? linesAll : linesAll.filter((l) => selK.has(l.c))),
+    segsShown: o.segsShown !== undefined ? o.segsShown : (marksOff ? NONE : sc.segs || NONE),
+    glidesShown: o.glidesShown !== undefined ? o.glidesShown : (marksOff ? NONE : sc.glides || NONE),
+    arrows: null, genStroked: false, genConeDrawn: false, generatorLine: null,
+  };
+}
+
 /**
  * Create a stateful projected-Euclidean 2D canvas drawer.
  */
@@ -293,549 +434,356 @@ export function createEuclidDrawer(labelTracker) {
     return shape;
   }
 
-
-  return function drawEuclidProjected(ctx, opts) {
-    const o = opts || {};
-    const G = o.euclidGeom;
-    if (!G || G.chartId === 0) return { markStats: o.markStats || { n: {}, big: {}, dots: 0 }, commaStats: o.commaStats || { round: 0, plain: 0, sizes: [] } };
-
-    const chartId = G.chartId; // 1: proj, 2: riemann, 3: ring
-    const ringHalf = G.ringHalf || (G.ringKappa > 0 ? Math.PI * G.ringKappa : RING_HALF);
-    const W = o.W ?? G.W, H = o.H ?? G.H;
-    const cx = o.cx ?? G.cx, cy = o.cy ?? G.cy, Rpx = o.Rpx ?? G.Rpx;
-    const dark = !!o.dark;
-    const ground = o.ground || (dark ? '#000000' : '#f3faf8');
-    const edge = o.edge || (dark ? '#0c1211' : '#1d1d24');
-    const ink = o.ink || (dark ? '#e8e8ee' : '#22222a');
-    const isFluid = !!o.isFluid;
-    const overlayOnly = !!o.overlayOnly;
-    const skipRim = !!o.skipRim;
-    const skipNames = !!o.skipNames;
-    const over = !!o.over;
-    const marksOff = o.marksOff !== undefined ? !!o.marksOff : o.marks === false;
-    const glDrewCones = !!o.glDrewCones;
-    const glDrewLines = !!o.glDrewLines;
-    const glDrewSegs = !!o.glDrewSegs;
-    let genStroked = false;
-    let genConeDrawn = false;
-    let generatorLine = null;
-    const sc = o.scene || {};
-    const colors = o.colors || NONE;
-    const n = o.n !== undefined ? o.n : (colors.length && o.names ? o.names.length : (o.collar ? o.collar.length : 0));
-    const selC = o.selC || (o.sel && o.sel.cones) || new Set();
-    const selK = o.selK || (o.sel && o.sel.cuts) || new Set();
-    const lit = o.mark || null;
-    const chosen = marksOff && (selC.size > 0 || selK.size > 0 || !!(lit && lit.size));
-
-    const conesAll = sc.cones || NONE;
-    const linesAll = sc.lines || NONE;
-    const segsAll = sc.segs || NONE;
-    const glidesAll = sc.glides || NONE;
-
-    const conesShown = o.conesShown || (!marksOff ? conesAll : chosen ? conesAll.filter((c) => selC.has(c.f) || !!(lit && lit.has(c.f))) : NONE);
-    const linesShown = o.linesShown || (!marksOff || !linesAll.length ? linesAll : linesAll.filter((l) => selK.has(l.c)));
-    const segsShown = o.segsShown !== undefined ? o.segsShown : (marksOff ? NONE : segsAll);
-    const glidesShown = o.glidesShown !== undefined ? o.glidesShown : (marksOff ? NONE : glidesAll);
-
-    let byF = o.byF;
-    if (!byF) {
-      byF = Array.from({ length: n }, () => []);
-      for (let i = 0; i < conesAll.length; i++) {
-        const c = conesAll[i];
-        if (c && c.f >= 0 && c.f < n) byF[c.f].push(c);
-      }
-    }
-
-    const roundPx = o.COMMA_ROUND_PX || COMMA_ROUND_PX;
-
-    const markStats = o.markStats || { n: {}, big: {}, dots: 0 };
-    markStats.n = {}; markStats.big = {}; markStats.dots = 0;
-    const commaStats = o.commaStats || { round: 0, plain: 0, sizes: (o.commas && o.commas.size) ? Array.from(o.commas.size) : [] };
-    if (!o.commaStats) commaStats.sizes = (o.commas && o.commas.size) ? Array.from(o.commas.size) : [];
-
-    if (isFluid && o.fluidOverlaySkip) return { markStats, commaStats };
-
-    const RIB = o.ribbon || 0.075;
-    const isDiscChart = chartId === 1 || chartId === 2;
-    const fastLod = (o.lod || 0) >= 0.25;
-    const levelGap = o.levelGap || 0;
-
-    ctx.save();
-    ctx.beginPath();
-    if (isDiscChart) ctx.arc(cx, cy, Rpx, 0, TAU);
-    else ctx.rect(0, 0, W, H);
-    if (!isFluid && !overlayOnly && !over) {
-      ctx.fillStyle = ground;
-      ctx.fill();
-    }
-    ctx.clip();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    // ---- 1. Frieze open-band tint (outside |y| > L/2 or BAND) ----
-    const openLines = !over && !overlayOnly && linesShown && linesShown.length
+  // ---- Frieze open-band tint (outside |y| > L/2 or BAND)
+  function paintOpenTint(ctx, p) {
+    const { G, chartId, W, H, cx, cy, dark, isFluid, linesShown } = p;
+    const openLines = !p.over && !p.overlayOnly && linesShown && linesShown.length
       ? linesShown.filter((l) => l && l.open && l.p && l.t)
       : NONE;
-    if (openLines.length) {
-      ctx.fillStyle = isFluid
-        ? (dark ? 'rgba(90,140,145,0.08)' : 'rgba(0,114,178,0.05)')
-        : (dark ? 'rgba(90,140,145,0.11)' : 'rgba(0,114,178,0.065)');
-      if (chartId === 3) {
-        // Ring: tint r < rInner and r > rOuter
-        const radii = [];
-        for (const l of openLines) {
-          const yVal = Math.abs(l.t[1]) < 1e-4 ? l.p[1] : (Math.hypot(l.p[0], l.p[1]) * (l.p[1] >= 0 ? 1 : -1));
-          radii.push(G.ringMid * Math.exp(Math.max(-6, Math.min(6, yVal / G.ringKappa))));
-        }
-        const rInner = radii.length >= 2 ? Math.min(radii[0], radii[1]) : G.ringMid * Math.exp(-BAND / G.ringKappa);
-        const rOuter = radii.length >= 2 ? Math.max(radii[0], radii[1]) : G.ringMid * Math.exp(BAND / G.ringKappa);
+    if (!openLines.length) return;
+    ctx.fillStyle = isFluid
+      ? (dark ? 'rgba(90,140,145,0.08)' : 'rgba(0,114,178,0.05)')
+      : (dark ? 'rgba(90,140,145,0.11)' : 'rgba(0,114,178,0.065)');
+    if (chartId === 3) {
+      // Ring: tint r < rInner and r > rOuter
+      const radii = [];
+      for (const l of openLines) {
+        const yVal = Math.abs(l.t[1]) < 1e-4 ? l.p[1] : (Math.hypot(l.p[0], l.p[1]) * (l.p[1] >= 0 ? 1 : -1));
+        radii.push(G.ringMid * Math.exp(Math.max(-6, Math.min(6, yVal / G.ringKappa))));
+      }
+      const rInner = radii.length >= 2 ? Math.min(radii[0], radii[1]) : G.ringMid * Math.exp(-BAND / G.ringKappa);
+      const rOuter = radii.length >= 2 ? Math.max(radii[0], radii[1]) : G.ringMid * Math.exp(BAND / G.ringKappa);
+      const pTint = new Path2D();
+      pTint.moveTo(cx + rInner, cy);
+      pTint.arc(cx, cy, rInner, 0, TAU, false);
+      pTint.closePath();
+      pTint.moveTo(0, 0); pTint.lineTo(W, 0); pTint.lineTo(W, H); pTint.lineTo(0, H); pTint.closePath();
+      pTint.moveTo(cx + rOuter, cy);
+      pTint.arc(cx, cy, rOuter, 0, TAU, true);
+      pTint.closePath();
+      ctx.fill(pTint);
+    } else if (chartId === 2) {
+      // Riemann: clip spherical cap outside each open boundary to pz >= 0
+      for (const l of openLines) {
+        const tl = Math.hypot(l.t[0], l.t[1]) || 1;
+        const ux = l.t[0] / tl, uy = l.t[1] / tl;
+        const nx = -uy, ny = ux;
+        const side = l.p[0] * nx + l.p[1] * ny >= 0 ? 1 : -1;
+        const N = 48;
+        const sPts = sampleLineRiemannS2(l.p, [side * ux, side * uy], G, N);
+        // Sampled along (-uy, ux) cross (+ux, +uy): check E^2 orientation at s=0 toward +side*n
+        // Tangent is side * u; normal into outward half-plane is side * n.
+        // Left-hand normal of (side*u) is (-side*uy, side*ux) = side*n, so walking +side*u keeps outward half-plane on LEFT (CCW)!
         const pTint = new Path2D();
-        pTint.moveTo(cx + rInner, cy);
-        pTint.arc(cx, cy, rInner, 0, TAU, false);
-        pTint.closePath();
-        pTint.moveTo(0, 0); pTint.lineTo(W, 0); pTint.lineTo(W, H); pTint.lineTo(0, H); pTint.closePath();
-        pTint.moveTo(cx + rOuter, cy);
-        pTint.arc(cx, cy, rOuter, 0, TAU, true);
-        pTint.closePath();
-        ctx.fill(pTint);
-      } else if (chartId === 2) {
-        // Riemann: clip spherical cap outside each open boundary to pz >= 0
-        for (const l of openLines) {
-          const tl = Math.hypot(l.t[0], l.t[1]) || 1;
-          const ux = l.t[0] / tl, uy = l.t[1] / tl;
-          const nx = -uy, ny = ux;
-          const side = l.p[0] * nx + l.p[1] * ny >= 0 ? 1 : -1;
-          const N = 48;
-          const sPts = sampleLineRiemannS2(l.p, [side * ux, side * uy], G, N);
-          // Sampled along (-uy, ux) cross (+ux, +uy): check E^2 orientation at s=0 toward +side*n
-          // Tangent is side * u; normal into outward half-plane is side * n.
-          // Left-hand normal of (side*u) is (-side*uy, side*ux) = side*n, so walking +side*u keeps outward half-plane on LEFT (CCW)!
-          const pTint = new Path2D();
-          if (traceS2Fill(pTint, sPts, G)) ctx.fill(pTint);
-        }
-      } else if (chartId === 1) {
-        // Projective disc: trace boundary line + outer rim arc
-        const pTint = new Path2D();
-        const big = PROJ_MAX_R;
-        let any = false;
-        for (const l of openLines) {
-          const tl = Math.hypot(l.t[0], l.t[1]) || 1;
-          const ux = l.t[0] / tl, uy = l.t[1] / tl;
-          const nx = -uy, ny = ux;
-          const side = l.p[0] * nx + l.p[1] * ny >= 0 ? 1 : -1;
-          const N = 36;
-          for (let i = 0; i <= N; i++) {
-            const s = -big + (2 * big * i) / N;
-            projectEuclidInto(G, [l.p[0] + ux * s, l.p[1] + uy * s, 1], _proj);
-            if (i === 0) pTint.moveTo(_proj[0], _proj[1]); else pTint.lineTo(_proj[0], _proj[1]);
-          }
-          for (let i = 1; i < 16; i++) {
-            const u = (Math.PI * i) / 16;
-            const wx = l.p[0] + ux * big * Math.cos(u) + side * nx * big * Math.sin(u);
-            const wy = l.p[1] + uy * big * Math.cos(u) + side * ny * big * Math.sin(u);
-            projectEuclidInto(G, [wx, wy, 1], _proj);
-            pTint.lineTo(_proj[0], _proj[1]);
-          }
-          pTint.closePath();
-          any = true;
-        }
-        if (any) ctx.fill(pTint);
+        if (traceS2Fill(pTint, sPts, G)) ctx.fill(pTint);
       }
-    }
-
-    // ---- Helper: project a filled E^2 polygon/band into a Path2D ----
-    const traceE2BandPoly = (path, ptsE2) => {
-      const m = ptsE2.length;
-      if (m < 2) return false;
-      if (chartId === 1 || chartId === 3) {
-        for (let i = 0; i < m; i++) {
-          projectEuclidInto(G, ptsE2[i], _proj);
-          if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
-        }
-        path.closePath();
-        return true;
-      }
-      const src = signedArea2D(ptsE2) < 0 ? ptsE2.slice().reverse() : ptsE2;
-      const sPts = new Array(src.length);
-      for (let i = 0; i < src.length; i++) sPts[i] = euclidToS2View(G, src[i][0], src[i][1]);
-      return traceS2Fill(path, sPts, G);
-    };
-
-    const buildLineBandE2 = (l, half) => {
-      if (l.a && l.b) {
-        const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], dl = Math.hypot(dx, dy) || 1;
-        const ux = dx / dl, uy = dy / dl, nx = -uy, ny = ux;
-        const N = 12;
-        const pts = [];
-        for (let i = 0; i <= N; i++) {
-          const t = i / N;
-          pts.push([l.a[0] + dx * t - nx * half, l.a[1] + dy * t - ny * half, 1]);
-        }
-        for (let i = N; i >= 0; i--) {
-          const t = i / N;
-          pts.push([l.a[0] + dx * t + nx * half, l.a[1] + dy * t + ny * half, 1]);
-        }
-        return pts;
-      }
-      const tl = Math.hypot(l.t[0], l.t[1]) || 1;
-      const ux = l.t[0] / tl, uy = l.t[1] / tl, nx = -uy, ny = ux;
-      if (chartId === 3) {
-        // Ring: horizontal lines wrap modulo 16 in x
-        const pts = [];
-        if (Math.abs(uy) < 1e-4) {
-          const y0 = l.p[1], N = Math.max(72, Math.round(9 * ringHalf));
-          for (let i = 0; i <= N; i++) {
-            const x = -ringHalf + (2 * ringHalf * i) / N;
-            pts.push([x, y0 - half, 1]);
-          }
-          for (let i = N; i >= 0; i--) {
-            const x = -ringHalf + (2 * ringHalf * i) / N;
-            pts.push([x, y0 + half, 1]);
-          }
-          return pts;
-        }
-        const N = 48, big = 10;
+    } else if (chartId === 1) {
+      // Projective disc: trace boundary line + outer rim arc
+      const pTint = new Path2D();
+      const big = PROJ_MAX_R;
+      let any = false;
+      for (const l of openLines) {
+        const tl = Math.hypot(l.t[0], l.t[1]) || 1;
+        const ux = l.t[0] / tl, uy = l.t[1] / tl;
+        const nx = -uy, ny = ux;
+        const side = l.p[0] * nx + l.p[1] * ny >= 0 ? 1 : -1;
+        const N = 36;
         for (let i = 0; i <= N; i++) {
           const s = -big + (2 * big * i) / N;
-          pts.push([l.p[0] + ux * s - nx * half, l.p[1] + uy * s - ny * half, 1]);
+          projectEuclidInto(G, [l.p[0] + ux * s, l.p[1] + uy * s, 1], _proj);
+          if (i === 0) pTint.moveTo(_proj[0], _proj[1]); else pTint.lineTo(_proj[0], _proj[1]);
         }
-        for (let i = N; i >= 0; i--) {
-          const s = -big + (2 * big * i) / N;
-          pts.push([l.p[0] + ux * s + nx * half, l.p[1] + uy * s + ny * half, 1]);
+        for (let i = 1; i < 16; i++) {
+          const u = (Math.PI * i) / 16;
+          const wx = l.p[0] + ux * big * Math.cos(u) + side * nx * big * Math.sin(u);
+          const wy = l.p[1] + uy * big * Math.cos(u) + side * ny * big * Math.sin(u);
+          projectEuclidInto(G, [wx, wy, 1], _proj);
+          pTint.lineTo(_proj[0], _proj[1]);
         }
-        return pts;
+        pTint.closePath();
+        any = true;
       }
-      if (chartId === 2) {
-        // Riemann: sample both parallel edges via tan(u/2) up to south pole
-        const dot = l.p[0] * ux + l.p[1] * uy;
-        const px0 = l.p[0] - dot * ux, py0 = l.p[1] - dot * uy;
-        const r0 = Math.hypot(px0, py0) / G.stereoR;
-        const sScale = G.stereoR * Math.sqrt(1 + r0 * r0);
-        const N = 40, south = apply3(G.riemannView, [0, 0, -1]);
-        const sPts = [south];
-        for (let i = 1; i < N; i++) {
-          const s = sScale * Math.tan(0.5 * (-Math.PI + (TAU * i) / N));
-          sPts.push(euclidToS2View(G, px0 + s * ux - nx * half, py0 + s * uy - ny * half));
-        }
-        sPts.push(south);
-        for (let i = N - 1; i >= 1; i--) {
-          const s = sScale * Math.tan(0.5 * (-Math.PI + (TAU * i) / N));
-          sPts.push(euclidToS2View(G, px0 + s * ux + nx * half, py0 + s * uy + ny * half));
-        }
-        return sPts; // already in S^2 view space!
-      }
-      const N = 40;
-      const dot = l.p[0] * ux + l.p[1] * uy;
-      const px0 = l.p[0] - dot * ux, py0 = l.p[1] - dot * uy;
-      const sScale = Math.max(2.0, G.projR);
-      const uMax = 0.47 * Math.PI;
-      const pts = [];
-      for (let i = 0; i <= N; i++) {
-        const u = -uMax + (2 * uMax * i) / N;
-        const s = sScale * Math.tan(u);
-        pts.push([px0 + s * ux - nx * half, py0 + s * uy - ny * half, 1]);
-      }
-      for (let i = N; i >= 0; i--) {
-        const u = -uMax + (2 * uMax * i) / N;
-        const s = sScale * Math.tan(u);
-        pts.push([px0 + s * ux + nx * half, py0 + s * uy + ny * half, 1]);
-      }
-      return pts;
-    };
+      if (any) ctx.fill(pTint);
+    }
+  }
 
-    const traceBandItem = (path, l, half) => {
-      if (chartId === 3 && l.a && l.b) {
-        const xm = 0.5 * (l.a[0] + l.b[0]);
-        if (xm < -ringHalf - 1e-6 || xm >= ringHalf - 1e-6) return;
+  // ---- Weave / Kagome
+  // (a filled polygon or band of the plane, projected into a path)
+  const traceE2BandPoly = (path, ptsE2, { G, chartId }) => {
+    const m = ptsE2.length;
+    if (m < 2) return false;
+    if (chartId === 1 || chartId === 3) {
+      for (let i = 0; i < m; i++) {
+        projectEuclidInto(G, ptsE2[i], _proj);
+        if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
       }
-      if (chartId === 2 && !(l.a && l.b)) {
-        const sPts = buildLineBandE2(l, half);
-        traceS2Fill(path, sPts, G);
-        return;
-      }
-      const pts = buildLineBandE2(l, half);
-      traceE2BandPoly(path, pts);
-    };
+      path.closePath();
+      return true;
+    }
+    const src = signedArea2D(ptsE2) < 0 ? ptsE2.slice().reverse() : ptsE2;
+    const sPts = new Array(src.length);
+    for (let i = 0; i < src.length; i++) sPts[i] = euclidToS2View(G, src[i][0], src[i][1]);
+    return traceS2Fill(path, sPts, G);
+  };
 
-    // ---- 2. Weave / Kagome ----
-    if (!isFluid && !overlayOnly && !over && o.weave && o.weave.length) {
-      const pxE = Math.max(20, G.originScale), GAP = o.gap || 0.5;
-      if (o.woven) {
-        const NP = o.weave.length;
-        const P = o.weave.map((g) => ({ g, halo: new Path2D(), rim: new Path2D(), body: new Path2D(), glow: g.on ? new Path2D() : null, any: false }));
-        for (let gi = 0; gi < NP; gi++) {
-          const q = P[gi];
-          for (const l of q.g.lines) {
-            if (!(l.half > 0)) continue;
-            if (q.glow) traceBandItem(q.glow, l, glowHalf(l.half, pxE));
-            if (!q.g.on) traceBandItem(q.halo, l, gapHalf(l.half, GAP, pxE));
-            traceBandItem(q.rim, l, rimHalf(l.half, pxE));
-            traceBandItem(q.body, l, l.half);
-            q.any = true;
-          }
-        }
-        paintPile(ctx, P, ground, edge);
-        // Pass 2: interlaced crossing cells (in reverse pile order so top-most group wins multi-way crossings)
-        const cellP = P.map(() => ({ halo: new Path2D(), rim: new Path2D(), body: new Path2D(), any: false }));
-        const lineInfo = (l) => {
-          const tl = l.a && l.b ? Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) || 1 : Math.hypot(l.t[0], l.t[1]) || 1;
-          const ux = l.a && l.b ? (l.b[0] - l.a[0]) / tl : l.t[0] / tl;
-          const uy = l.a && l.b ? (l.b[1] - l.a[1]) / tl : l.t[1] / tl;
-          const px = l.a && l.b ? l.a[0] : l.p[0];
-          const py = l.a && l.b ? l.a[1] : l.p[1];
-          return { px, py, ux, uy, len: l.a && l.b ? tl : Infinity, bounded: !!(l.a && l.b) };
-        };
-        const buildCellPolyE2 = (px, py, ax, ay, wa, wb, sinT) => {
-          const La = wb / sinT;
-          const nx = -ay, ny = ax;
-          const pts = [];
-          const sideN = 5;
-          // Walk CCW around parallelogram centered at (px, py)
-          for (let i = 0; i <= sideN; i++) {
-            const u = -La + (2 * La * i) / sideN;
-            pts.push([px + u * ax - wa * nx, py + u * ay - wa * ny, 1]);
-          }
-          for (let i = 1; i < sideN; i++) {
-            const v = -wa + (2 * wa * i) / sideN;
-            pts.push([px + La * ax + v * nx, py + La * ay + v * ny, 1]);
-          }
-          for (let i = sideN; i >= 0; i--) {
-            const u = -La + (2 * La * i) / sideN;
-            pts.push([px + u * ax + wa * nx, py + u * ay + wa * ny, 1]);
-          }
-          for (let i = sideN - 1; i >= 1; i--) {
-            const v = -wa + (2 * wa * i) / sideN;
-            pts.push([px - La * ax + v * nx, py - La * ay + v * ny, 1]);
-          }
-          return pts;
-        };
-        for (let i = 0; i < NP; i++) {
-          const q = P[i];
-          if (q.g.on || !q.any || !q.g.over || !q.g.over.length) continue;
-          const cl = cellP[i];
-          for (const j of q.g.over) {
-            const r = P[j];
-            if (!r || r.g.on || !r.any) continue;
-            for (const a of q.g.lines) {
-              if (!(a.half > 0)) continue;
-              const la = lineInfo(a);
-              const rimA = rimHalf(a.half, pxE), haloA = gapHalf(a.half, GAP, pxE);
-              for (const b of r.g.lines) {
-                if (!(b.half > 0)) continue;
-                const lb = lineInfo(b);
-                const det = la.ux * lb.uy - la.uy * lb.ux;
-                const sinT = Math.abs(det);
-                if (sinT < 1e-4) continue;
-                const dx = lb.px - la.px, dy = lb.py - la.py;
-                const sa = (dx * lb.uy - dy * lb.ux) / det;
-                const sb = (dx * la.uy - dy * la.ux) / det;
-                if (la.bounded && (sa < -0.1 || sa > la.len + 0.1)) continue;
-                if (lb.bounded && (sb < -0.1 || sb > lb.len + 0.1)) continue;
-                const ix = la.px + sa * la.ux, iy = la.py + sa * la.uy;
-                if (chartId === 1 && Math.hypot(ix, iy) > PROJ_MAX_R) continue;
-                if (chartId === 3 && (ix < -ringHalf - 0.5 || ix >= ringHalf - 0.5)) continue;
-                if (chartId === 2) {
-                  const s2 = euclidToS2View(G, ix, iy);
-                  if (s2[2] < -0.15) continue;
-                }
-                const haloB = gapHalf(b.half, GAP, pxE);
-                const padB = 0.02;
-                traceE2BandPoly(cl.halo, buildCellPolyE2(ix, iy, la.ux, la.uy, haloA, haloB, sinT));
-                traceE2BandPoly(cl.rim, buildCellPolyE2(ix, iy, la.ux, la.uy, rimA, haloB + 0.5 * padB, sinT));
-                traceE2BandPoly(cl.body, buildCellPolyE2(ix, iy, la.ux, la.uy, a.half, haloB + padB, sinT));
-                cl.any = true;
-              }
-            }
-          }
-        }
-        for (let i = NP - 1; i >= 0; i--) if (cellP[i].any) paintOver(ctx, cellP[i], P[i].g.color, ground, edge);
-        paintChosenBands(ctx, P, edge, dark);
-      } else {
-        for (const g of o.weave) {
-          const rim = new Path2D(), body = new Path2D(), glow = g.on ? new Path2D() : null;
-          for (const l of g.lines) {
-            if (!(l.half > 0)) continue;
-            if (glow) traceBandItem(glow, l, glowHalf(l.half, pxE));
-            traceBandItem(rim, l, rimHalf(l.half, pxE));
-            traceBandItem(body, l, l.half);
-          }
-          if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); }
-          fillBand(ctx, rim, body, g.color, edge);
-        }
+  const traceBandItem = (path, l, half, p) => {
+    const stretch = l.a && l.b;
+    if (stretch && offRing(p, 0.5 * (l.a[0] + l.b[0]))) return;
+    const pts = lineBand(p, l, half);
+    if (p.chartId === 2 && !stretch) traceS2Fill(path, pts, p.G); else traceE2BandPoly(path, pts, p);
+  };
+
+  function paintWeave(ctx, p) {
+    const { o, G, dark, edge } = p;
+    if (p.isFluid || p.overlayOnly || p.over || !o.weave || !o.weave.length) return;
+    const pxE = Math.max(20, G.originScale);
+    if (o.woven) { paintKagomeWeave(ctx, p, pxE); return; }
+    for (const g of o.weave) {
+      const rim = new Path2D(), body = new Path2D(), glow = g.on ? new Path2D() : null;
+      for (const l of g.lines) {
+        if (!(l.half > 0)) continue;
+        if (glow) traceBandItem(glow, l, glowHalf(l.half, pxE), p);
+        traceBandItem(rim, l, rimHalf(l.half, pxE), p);
+        traceBandItem(body, l, l.half, p);
+      }
+      if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); }
+      fillBand(ctx, rim, body, g.color, edge);
+    }
+  }
+
+  function paintKagomeWeave(ctx, p, pxE) {
+    const { o, G, chartId, ringHalf, dark, ground, edge } = p, GAP = o.gap || 0.5;
+    const NP = o.weave.length;
+    const P = o.weave.map((g) => ({ g, halo: new Path2D(), rim: new Path2D(), body: new Path2D(), glow: g.on ? new Path2D() : null, any: false }));
+    for (let gi = 0; gi < NP; gi++) {
+      const q = P[gi];
+      for (const l of q.g.lines) {
+        if (!(l.half > 0)) continue;
+        if (q.glow) traceBandItem(q.glow, l, glowHalf(l.half, pxE), p);
+        if (!q.g.on) traceBandItem(q.halo, l, gapHalf(l.half, GAP, pxE), p);
+        traceBandItem(q.rim, l, rimHalf(l.half, pxE), p);
+        traceBandItem(q.body, l, l.half, p);
+        q.any = true;
       }
     }
-
-    // ---- 3. Commas / Scrolls / Pinwheels / Drops ----
-    const paintCommasEuclid = () => {
-    if (!isFluid && !overlayOnly && o.commas && o.commas.polys) {
-      const minDimEu = Math.max(1, Math.min(G.W || (2 * cx), G.H || (2 * cy)));
-      const trackSpan = (xs, ys, count, place = null) => {
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (let i = 0; i < count; i++) {
-          const px = place ? place.a * xs[i] + place.c * ys[i] + place.e : xs[i];
-          const py = place ? place.b * xs[i] + place.d * ys[i] + place.f : ys[i];
-          if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-          if (px < minX) minX = px;
-          if (px > maxX) maxX = px;
-          if (py < minY) minY = py;
-          if (py > maxY) maxY = py;
-        }
-        if (maxX > 0 && minX < (G.W || Infinity) && maxY > 0 && minY < (G.H || Infinity)) {
-          const sf = Math.max(maxX - minX, maxY - minY) / minDimEu;
-          if (sf > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = sf;
-        }
-      };
-      for (let f = n - 1; f >= 0; f--) {
-        const fillPolys = o.commas.polys[f], C = o.commas.frames && o.commas.frames[f], size = o.commas.size && o.commas.size[f];
-        if (!fillPolys || !C || !size) continue;
-        const underPolys = !over && o.commas.under && o.commas.under[f] && o.commas.under[f].length ? o.commas.under[f] : null;
-        const list = (o.commas.usesRims && o.commas.usesRims[f] && sc.rims)
-          ? sc.rims.filter((r) => r.f === f)
-          : (byF[f] || NONE);
-        if (!list.length) continue;
-        const C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3], C4 = C[4], C5 = C[5];
-        for (let layer = underPolys ? 0 : 1; layer < 2; layer++) {
-          const polys = layer ? fillPolys : underPolys;
-          const path = new Path2D();
-          const pre = new Array(polys.length);
-          for (let pi = 0; pi < polys.length; pi++) {
-            const poly = polys[pi], mAll = poly.length;
-            const allPts = new Array(mAll);
-            let sumX = 0, sumY = 0;
-            for (let j = 0; j < mAll; j++) {
-              const q = poly[j], q0 = q[0], q1 = q[1], q2 = q[2] ?? 1;
-              const rx = C0 * q0 + C1 * q1 + C2 * q2;
-              const ry = C3 * q0 + C4 * q1 + C5 * q2;
-              allPts[j] = [rx, ry, 1];
-              sumX += rx; sumY += ry;
-            }
-            const keep = roundKeep(poly, false), mKeep = keep.length;
-            const keepPts = new Array(mKeep);
-            for (let j = 0; j < mKeep; j++) keepPts[j] = allPts[keep[j]];
-            pre[pi] = { allPts, mAll, keepPts, mKeep, cent: [sumX / mAll, sumY / mAll] };
-          }
-          for (const c of list) {
-            if (over && !selC.has(f)) continue;
-            if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) continue;
-            if (chartId === 1 && Math.hypot(c.p[0], c.p[1]) > PROJ_MAX_R) continue;
-            const T = c.T;
-            const T0 = T[0], T1 = T[1], T2 = T[2];
-            const T3 = T[3], T4 = T[4], T5 = T[5];
-
-            const cxW = T0 * pre[0].cent[0] + T1 * pre[0].cent[1] + T2;
-            const cyW = T3 * pre[0].cent[0] + T4 * pre[0].cent[1] + T5;
-            let kScale = euclidScaleAt(G, [cxW, cyW, 1]);
+    paintPile(ctx, P, ground, edge);
+    // Pass 2: interlaced crossing cells (in reverse pile order so top-most group wins multi-way crossings)
+    const cellP = P.map(() => ({ halo: new Path2D(), rim: new Path2D(), body: new Path2D(), any: false }));
+    for (let i = 0; i < NP; i++) {
+      const q = P[i];
+      if (q.g.on || !q.any || !q.g.over || !q.g.over.length) continue;
+      const cl = cellP[i];
+      for (const j of q.g.over) {
+        const r = P[j];
+        if (!r || r.g.on || !r.any) continue;
+        for (const a of q.g.lines) {
+          if (!(a.half > 0)) continue;
+          const la = lineInfo(a);
+          const rimA = rimHalf(a.half, pxE), haloA = gapHalf(a.half, GAP, pxE);
+          for (const b of r.g.lines) {
+            if (!(b.half > 0)) continue;
+            const lb = lineInfo(b);
+            const det = la.ux * lb.uy - la.uy * lb.ux;
+            const sinT = Math.abs(det);
+            if (sinT < 1e-4) continue;
+            const dx = lb.px - la.px, dy = lb.py - la.py;
+            const sa = (dx * lb.uy - dy * lb.ux) / det;
+            const sb = (dx * la.uy - dy * la.ux) / det;
+            if (la.bounded && (sa < -0.1 || sa > la.len + 0.1)) continue;
+            if (lb.bounded && (sb < -0.1 || sb > lb.len + 0.1)) continue;
+            const ix = la.px + sa * la.ux, iy = la.py + sa * la.uy;
+            if (chartId === 1 && Math.hypot(ix, iy) > PROJ_MAX_R) continue;
+            if (chartId === 3 && (ix < -ringHalf - 0.5 || ix >= ringHalf - 0.5)) continue;
             if (chartId === 2) {
-              // On Riemann, check if copy centroid or any part could be on front hemisphere
-              const s2c = euclidToS2View(G, cxW, cyW);
-              if (s2c[2] < -0.45 && size < 1.5) continue;
-              if (kScale <= 0) kScale = G.Rpx / G.stereoR;
+              const s2 = euclidToS2View(G, ix, iy);
+              if (s2[2] < -0.15) continue;
             }
-            if (kScale * size < 1.35) continue;
-            const wantRound = kScale * size >= roundPx;
-            const step = wantRound ? 1 : (kScale * size < 2.2 ? 2 : 1);
+            const haloB = gapHalf(b.half, GAP, pxE);
+            const padB = 0.02;
+            traceE2BandPoly(cl.halo, crossingCell(ix, iy, la.ux, la.uy, haloA, haloB, sinT), p);
+            traceE2BandPoly(cl.rim, crossingCell(ix, iy, la.ux, la.uy, rimA, haloB + 0.5 * padB, sinT), p);
+            traceE2BandPoly(cl.body, crossingCell(ix, iy, la.ux, la.uy, a.half, haloB + padB, sinT), p);
+            cl.any = true;
+          }
+        }
+      }
+    }
+    for (let i = NP - 1; i >= 0; i--) if (cellP[i].any) paintOver(ctx, cellP[i], P[i].g.color, ground, edge);
+    paintChosenBands(ctx, P, edge, dark);
+  }
 
-            let ringPlace = null;
-            if (chartId === 3 && typeof path.addPath === 'function') {
-              const angle = T2 / G.ringKappa, a = G.ringMid * Math.cos(angle), b = G.ringMid * Math.sin(angle);
-              ringPlace = { a, b, c: -b, d: a, e: G.cx, f: G.cy };
-            }
-            for (let pi = 0; pi < pre.length; pi++) {
-              const pr = pre[pi];
-              const srcPts = wantRound ? pr.keepPts : pr.allPts;
-              const m = srcPts.length;
-              if (ringPlace) {
-                const shape = ringShape(polys[pi], C, T, G.ringKappa, srcPts, step, wantRound, roundOutline, roundKeep);
-                path.addPath(shape.path, ringPlace);
-                if (layer) {
-                  trackSpan(shape.xs, shape.ys, shape.xs.length, ringPlace);
-                  if (wantRound) commaStats.round++; else commaStats.plain++;
-                }
-              } else if (chartId === 2) {
-                // Riemann: round when wholly in front hemisphere, else clipS2Fill
-                const wPts = new Array(pr.mKeep);
-                let allFront = true;
-                if (wantRound) {
-                  for (let j = 0; j < pr.mKeep; j++) {
-                    const q = pr.keepPts[j];
-                    const wx = T0 * q[0] + T1 * q[1] + T2, wy = T3 * q[0] + T4 * q[1] + T5;
-                    const s2 = euclidToS2View(G, wx, wy);
-                    wPts[j] = s2;
-                    if (!(s2[2] >= 0)) { allFront = false; break; }
-                  }
-                } else {
-                  allFront = false;
-                }
-                if (wantRound && allFront) {
-                  ensureScratch(pr.mKeep);
-                  for (let j = 0; j < pr.mKeep; j++) {
-                    scX[j] = cx + Rpx * wPts[j][0];
-                    scY[j] = cy - Rpx * wPts[j][1];
-                  }
-                  roundOutline(path, scX, scY, pr.mKeep);
-                  if (layer) {
-                    trackSpan(scX, scY, pr.mKeep);
-                    commaStats.round++;
-                  }
-                } else {
-                  const fullPts = [];
-                  for (let j = 0; j < pr.mAll; j += step) {
-                    const q = pr.allPts[j];
-                    fullPts.push([T0 * q[0] + T1 * q[1] + T2, T3 * q[0] + T4 * q[1] + T5, 1]);
-                  }
-                  if (signedArea2D(fullPts) < 0) fullPts.reverse();
-                  const s2Full = fullPts.map((pt) => euclidToS2View(G, pt[0], pt[1]));
-                  if (traceS2Fill(path, s2Full, G, layer ? commaStats : null) && layer) commaStats.plain++;
+  // ---- Commas / Scrolls / Pinwheels / Drops
+  function paintCommasEuclid(ctx, p) {
+    const { o, G, chartId, cx, cy, Rpx, dark, edge, over, sc, colors, n, byF, selC, commaStats } = p, roundPx = o.COMMA_ROUND_PX || COMMA_ROUND_PX;
+    if (p.isFluid || p.overlayOnly || !o.commas || !o.commas.polys) return;
+    const minDimEu = Math.max(1, Math.min(G.W || (2 * cx), G.H || (2 * cy)));
+    const trackSpan = (xs, ys, count, place = null) => {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < count; i++) {
+        const px = place ? place.a * xs[i] + place.c * ys[i] + place.e : xs[i];
+        const py = place ? place.b * xs[i] + place.d * ys[i] + place.f : ys[i];
+        if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+      if (maxX > 0 && minX < (G.W || Infinity) && maxY > 0 && minY < (G.H || Infinity)) {
+        const sf = Math.max(maxX - minX, maxY - minY) / minDimEu;
+        if (sf > (commaStats.maxSpanFrac || 0)) commaStats.maxSpanFrac = sf;
+      }
+    };
+    for (let f = n - 1; f >= 0; f--) {
+      const fillPolys = o.commas.polys[f], C = o.commas.frames && o.commas.frames[f], size = o.commas.size && o.commas.size[f];
+      if (!fillPolys || !C || !size) continue;
+      const underPolys = !over && o.commas.under && o.commas.under[f] && o.commas.under[f].length ? o.commas.under[f] : null;
+      const list = (o.commas.usesRims && o.commas.usesRims[f] && sc.rims)
+        ? sc.rims.filter((r) => r.f === f)
+        : (byF[f] || NONE);
+      if (!list.length) continue;
+      const C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3], C4 = C[4], C5 = C[5];
+      for (let layer = underPolys ? 0 : 1; layer < 2; layer++) {
+        const polys = layer ? fillPolys : underPolys;
+        const path = new Path2D();
+        const pre = new Array(polys.length);
+        for (let pi = 0; pi < polys.length; pi++) {
+          const poly = polys[pi], mAll = poly.length;
+          const allPts = new Array(mAll);
+          let sumX = 0, sumY = 0;
+          for (let j = 0; j < mAll; j++) {
+            const q = poly[j], q0 = q[0], q1 = q[1], q2 = q[2] ?? 1;
+            const rx = C0 * q0 + C1 * q1 + C2 * q2;
+            const ry = C3 * q0 + C4 * q1 + C5 * q2;
+            allPts[j] = [rx, ry, 1];
+            sumX += rx; sumY += ry;
+          }
+          const keep = roundKeep(poly, false), mKeep = keep.length;
+          const keepPts = new Array(mKeep);
+          for (let j = 0; j < mKeep; j++) keepPts[j] = allPts[keep[j]];
+          pre[pi] = { allPts, mAll, keepPts, mKeep, cent: [sumX / mAll, sumY / mAll] };
+        }
+        for (const c of list) {
+          if (over && !selC.has(f)) continue;
+          if (offChart(p, c.p)) continue;
+          const T = c.T;
+          const T0 = T[0], T1 = T[1], T2 = T[2];
+          const T3 = T[3], T4 = T[4], T5 = T[5];
+
+          const cxW = T0 * pre[0].cent[0] + T1 * pre[0].cent[1] + T2;
+          const cyW = T3 * pre[0].cent[0] + T4 * pre[0].cent[1] + T5;
+          let kScale = euclidScaleAt(G, [cxW, cyW, 1]);
+          if (chartId === 2) {
+            // On Riemann, check if copy centroid or any part could be on front hemisphere
+            const s2c = euclidToS2View(G, cxW, cyW);
+            if (s2c[2] < -0.45 && size < 1.5) continue;
+            if (kScale <= 0) kScale = G.Rpx / G.stereoR;
+          }
+          if (kScale * size < 1.35) continue;
+          const wantRound = kScale * size >= roundPx;
+          const step = wantRound ? 1 : (kScale * size < 2.2 ? 2 : 1);
+
+          let ringPlace = null;
+          if (chartId === 3 && typeof path.addPath === 'function') {
+            const angle = T2 / G.ringKappa, a = G.ringMid * Math.cos(angle), b = G.ringMid * Math.sin(angle);
+            ringPlace = { a, b, c: -b, d: a, e: G.cx, f: G.cy };
+          }
+          for (let pi = 0; pi < pre.length; pi++) {
+            const pr = pre[pi];
+            const srcPts = wantRound ? pr.keepPts : pr.allPts;
+            const m = srcPts.length;
+            if (ringPlace) {
+              const shape = ringShape(polys[pi], C, T, G.ringKappa, srcPts, step, wantRound, roundOutline, roundKeep);
+              path.addPath(shape.path, ringPlace);
+              if (layer) {
+                trackSpan(shape.xs, shape.ys, shape.xs.length, ringPlace);
+                if (wantRound) commaStats.round++; else commaStats.plain++;
+              }
+            } else if (chartId === 2) {
+              // Riemann: round when wholly in front hemisphere, else clipS2Fill
+              const wPts = new Array(pr.mKeep);
+              let allFront = true;
+              if (wantRound) {
+                for (let j = 0; j < pr.mKeep; j++) {
+                  const q = pr.keepPts[j];
+                  const wx = T0 * q[0] + T1 * q[1] + T2, wy = T3 * q[0] + T4 * q[1] + T5;
+                  const s2 = euclidToS2View(G, wx, wy);
+                  wPts[j] = s2;
+                  if (!(s2[2] >= 0)) { allFront = false; break; }
                 }
               } else {
-                // Proj or Ring
-                const count = wantRound ? pr.mKeep : Math.ceil(pr.mAll / step);
-                ensureScratch(count);
-                let idx = 0;
-                for (let j = 0; j < m; j += (wantRound ? 1 : step)) {
-                  const q = srcPts[j];
-                  const wx = T0 * q[0] + T1 * q[1] + T2, wy = T3 * q[0] + T4 * q[1] + T5;
-                  projectEuclidInto(G, [wx, wy, 1], _proj);
-                  scX[idx] = _proj[0];
-                  scY[idx] = _proj[1];
-                  idx++;
+                allFront = false;
+              }
+              if (wantRound && allFront) {
+                ensureScratch(pr.mKeep);
+                for (let j = 0; j < pr.mKeep; j++) {
+                  scX[j] = cx + Rpx * wPts[j][0];
+                  scY[j] = cy - Rpx * wPts[j][1];
                 }
-                if (wantRound) {
-                  roundOutline(path, scX, scY, idx);
-                  if (layer) { trackSpan(scX, scY, idx); commaStats.round++; }
-                } else {
-                  for (let j = 0; j < idx; j++) {
-                    if (j === 0) path.moveTo(scX[0], scY[0]); else path.lineTo(scX[j], scY[j]);
-                  }
-                  path.closePath();
-                  if (layer) { trackSpan(scX, scY, idx); commaStats.plain++; }
+                roundOutline(path, scX, scY, pr.mKeep);
+                if (layer) {
+                  trackSpan(scX, scY, pr.mKeep);
+                  commaStats.round++;
                 }
+              } else {
+                const fullPts = [];
+                for (let j = 0; j < pr.mAll; j += step) {
+                  const q = pr.allPts[j];
+                  fullPts.push([T0 * q[0] + T1 * q[1] + T2, T3 * q[0] + T4 * q[1] + T5, 1]);
+                }
+                if (signedArea2D(fullPts) < 0) fullPts.reverse();
+                const s2Full = fullPts.map((pt) => euclidToS2View(G, pt[0], pt[1]));
+                if (traceS2Fill(path, s2Full, G, layer ? commaStats : null) && layer) commaStats.plain++;
+              }
+            } else {
+              // Proj or Ring
+              const count = wantRound ? pr.mKeep : Math.ceil(pr.mAll / step);
+              ensureScratch(count);
+              let idx = 0;
+              for (let j = 0; j < m; j += (wantRound ? 1 : step)) {
+                const q = srcPts[j];
+                const wx = T0 * q[0] + T1 * q[1] + T2, wy = T3 * q[0] + T4 * q[1] + T5;
+                projectEuclidInto(G, [wx, wy, 1], _proj);
+                scX[idx] = _proj[0];
+                scY[idx] = _proj[1];
+                idx++;
+              }
+              if (wantRound) {
+                roundOutline(path, scX, scY, idx);
+                if (layer) { trackSpan(scX, scY, idx); commaStats.round++; }
+              } else {
+                for (let j = 0; j < idx; j++) {
+                  if (j === 0) path.moveTo(scX[0], scY[0]); else path.lineTo(scX[j], scY[j]);
+                }
+                path.closePath();
+                if (layer) { trackSpan(scX, scY, idx); commaStats.plain++; }
               }
             }
           }
-          const col = colors[f] || '#0072B2';
-          if (!layer) {
-            ctx.fillStyle = edgeInk(col, edge);
-            ctx.fill(path);
-            continue;
-          }
-          if (selC.has(f)) {
-            ctx.strokeStyle = markGlowInk(dark);
-            ctx.lineWidth = over ? 3.2 : 5;
-            ctx.stroke(path);
-          }
-          if (!over) {
-            ctx.fillStyle = col;
-            ctx.fill(path);
-          }
+        }
+        const col = colors[f] || '#0072B2';
+        if (!layer) {
+          ctx.fillStyle = edgeInk(col, edge);
+          ctx.fill(path);
+          continue;
+        }
+        if (selC.has(f)) {
+          ctx.strokeStyle = markGlowInk(dark);
+          ctx.lineWidth = over ? 3.2 : 5;
+          ctx.stroke(path);
+        }
+        if (!over) {
+          ctx.fillStyle = col;
+          ctx.fill(path);
         }
       }
     }
-    };
+  }
 
-    // ---- 4. Collars / Pebbles / Rings / Ripples ----
-    const paintCollarsEuclid = () => {
-    const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
+  // ---- Collars / Pebbles / Rings / Ripples
+  function paintCollarsEuclid(ctx, p) {
+    const { o, G, chartId, cx, cy, Rpx, dark, edge, sc, colors, n, byF, selC } = p, RIB = o.ribbon || 0.075, levelGap = o.levelGap || 0;
+    if (p.isFluid || p.overlayOnly || p.over || !o.collar || !o.collar.length) return;
+    const bucketStep = (o.lod || 0) >= 0.25 ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
     const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, kk, look, wFloor, wmax, rib) => {
       const w = look === 'edge' ? Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * kk)) : Math.max(wFloor, Math.min(wmax, rib * 2 * kk));
@@ -846,355 +794,309 @@ export function createEuclidDrawer(labelTracker) {
     };
     const kMinMail = 1.0;
     const viewFlipE = !!(o.view && (o.view[0] * o.view[4] - o.view[1] * o.view[3] < 0));
-    if (!isFluid && !overlayOnly && !over && o.collar && o.collar.length) {
-      for (let f = n - 1; f >= 0; f--) {
-        const got = o.collar[f];
-        if (!got) continue;
-        const strands = got.strands ? got : [got];
-        const at = sc.rims && sc.rims.length ? (byF[f] || NONE).concat(sc.rims.filter((c) => c.f === f)) : (byF[f] || NONE);
-        if (!at.length) continue;
+    for (let f = n - 1; f >= 0; f--) {
+      const got = o.collar[f];
+      if (!got) continue;
+      const strands = got.strands ? got : [got];
+      const at = sc.rims && sc.rims.length ? (byF[f] || NONE).concat(sc.rims.filter((c) => c.f === f)) : (byF[f] || NONE);
+      if (!at.length) continue;
 
-        const tiers = collarTiers(got, strands, colors[f] || '#0072B2', viewFlipE);
+      const tiers = collarTiers(got, strands, colors[f] || '#0072B2', viewFlipE);
 
-        for (const poly of strands) {
-          const m = poly ? poly.length : 0, open = !!(poly && poly.open);
-          if (m < (got.strands && open ? 2 : 3)) continue;
-          const rib = poly.rib || RIB;
-          const wmax = (poly.wmax || 11) * Math.max(1, o.zoom || G.zoom || 1);
-          const look = poly.look || 'mail';
-          const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
-          const spE = subE2.getPts(poly);
-          const smE = spE.length;
-          const radE = subE2.getRad(spE);
+      for (const poly of strands) {
+        const m = poly ? poly.length : 0, open = !!(poly && poly.open);
+        if (m < (got.strands && open ? 2 : 3)) continue;
+        const rib = poly.rib || RIB;
+        const wmax = (poly.wmax || 11) * Math.max(1, o.zoom || G.zoom || 1);
+        const look = poly.look || 'mail';
+        const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
+        const spE = subE2.getPts(poly);
+        const smE = spE.length;
+        const radE = subE2.getRad(spE);
 
-          for (const c of at) {
-            if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) continue;
-            if (chartId === 1 && Math.hypot(c.p[0], c.p[1]) > PROJ_MAX_R) continue;
+        for (const c of at) {
+          if (offChart(p, c.p)) continue;
 
-            const kCenter = euclidScaleAt(G, c.p);
-            if (poly.level !== undefined && levelGap > 0) {
-              const kUse = kCenter > 0 ? kCenter : (chartId === 2 ? G.Rpx / G.stereoR : G.originScale);
-              if (poly.level % ringStep(levelGap * kUse)) continue;
-            }
-            if (chartId === 1 && kCenter * (radE || 1) < 0.35) continue;
-            if (chartId === 2) {
-              const ax = c.p[0] / G.stereoR, ay = c.p[1] / G.stereoR;
-              const kConf = ((2 * Rpx) / G.stereoR) / (1 + ax * ax + ay * ay);
-              if (kConf * (radE || 1) < 0.35) continue;
-            }
+          const kCenter = euclidScaleAt(G, c.p);
+          if (poly.level !== undefined && levelGap > 0) {
+            const kUse = kCenter > 0 ? kCenter : (chartId === 2 ? G.Rpx / G.stereoR : G.originScale);
+            if (poly.level % ringStep(levelGap * kUse)) continue;
+          }
+          if (chartId === 1 && kCenter * (radE || 1) < 0.35) continue;
+          if (chartId === 2) {
+            const ax = c.p[0] / G.stereoR, ay = c.p[1] / G.stereoR;
+            const kConf = ((2 * Rpx) / G.stereoR) / (1 + ax * ax + ay * ay);
+            if (kConf * (radE || 1) < 0.35) continue;
+          }
 
-            const t = tiers.of(poly, c), map = tierMap(t, look);
+          const t = tiers.of(poly, c), map = tierMap(t, look);
 
-            const T = c.T;
-            const T0 = T[0], T1 = T[1], T2 = T[2];
-            const T3 = T[3], T4 = T[4], T5 = T[5];
+          const T = c.T;
+          const T0 = T[0], T1 = T[1], T2 = T[2];
+          const T3 = T[3], T4 = T[4], T5 = T[5];
 
-            if (chartId === 2) {
-              // Riemann sphere: transform E^2 poly -> lift to S^2 in view space
-              const wE2 = new Array(smE);
-              for (let j = 0; j < smE; j++) {
-                const q = spE[j];
-                wE2[j] = [T0 * q[0] + T1 * q[1] + T2 * (q[2] ?? 1), T3 * q[0] + T4 * q[1] + T5 * (q[2] ?? 1), 1];
-              }
-              if (look === 'fill') {
-                if (signedArea2D(wE2) < 0) wE2.reverse();
-                const sPts = wE2.map((pt) => euclidToS2View(G, pt[0], pt[1]));
-                const d = tierBody(t);
-                traceS2Fill(d, sPts, G);
-              } else {
-                const sPts = wE2.map((pt) => euclidToS2View(G, pt[0], pt[1]));
-                const runs = clipS2Runs(sPts, !open, 0);
-                for (const run of runs) {
-                  const rp = run.pts, rm = rp.length;
-                  if (rm < 2) continue;
-                  const lastSeg = run.closed ? rm : rm - 1;
-                  let prevEntry = null, prevEnd = -1;
-                  for (let j = 0; j < lastSeg; j++) {
-                    const a = rp[j], b = rp[(j + 1) % rm];
-                    const pzAvg = 0.5 * (a[2] + b[2]);
-                    // Approximate local stereographic conformal scale on S^2
-                    // Note: at point p = R*q, inverse conformal factor on S^2 is (1+qz) = (1+a^2)/(2/stereoR),
-                    // or use euclidScaleAt on midpoint in E^2: since clipS2Runs already stays on front hemisphere,
-                    // approximate k from pz & E^2 or projectEuclidInto!
-                    // Even simpler: compute exact conformal scale at midpoint via projectEuclidInto when unclipped,
-                    // or (2 * Rpx / stereoR) * (1 / (1 + qz))? We already have wE2 for original points!
-                    const sxA = cx + Rpx * a[0], syA = cy - Rpx * a[1];
-                    const sxB = cx + Rpx * b[0], syB = cy - Rpx * b[1];
-                    const dPx = Math.hypot(sxB - sxA, syB - syA);
-                    const qzA = G.riemannView[2] * a[0] + G.riemannView[5] * a[1] + G.riemannView[8] * a[2];
-                    const kk = ((G.Rpx / G.stereoR) * (1 + qzA)) * (0.82 + 0.18 * pzAvg);
-                    if (kk < kMinMail && dPx < 0.2) { prevEntry = null; prevEnd = -1; continue; }
-                    prevEntry = emitBucketSeg(map, prevEntry, prevEnd, j, sxA, syA, sxB, syB, kk, look, wFloor, wmax, rib);
-                    prevEnd = (j + 1) % rm;
-                  }
-                }
-              }
-              continue;
-            }
-
-            // Proj (1) or Ring (3)
-            ensureScratch(smE);
+          if (chartId === 2) {
+            // Riemann sphere: transform E^2 poly -> lift to S^2 in view space
+            const wE2 = new Array(smE);
             for (let j = 0; j < smE; j++) {
               const q = spE[j];
-              const wx = T0 * q[0] + T1 * q[1] + T2 * (q[2] ?? 1);
-              const wy = T3 * q[0] + T4 * q[1] + T5 * (q[2] ?? 1);
-              projectEuclidInto(G, [wx, wy, 1], _proj);
-              scX[j] = _proj[0];
-              scY[j] = _proj[1];
-              scK[j] = _proj[2];
+              wE2[j] = [T0 * q[0] + T1 * q[1] + T2 * (q[2] ?? 1), T3 * q[0] + T4 * q[1] + T5 * (q[2] ?? 1), 1];
             }
             if (look === 'fill') {
+              if (signedArea2D(wE2) < 0) wE2.reverse();
+              const sPts = wE2.map((pt) => euclidToS2View(G, pt[0], pt[1]));
               const d = tierBody(t);
-              for (let j = 0; j < smE; j++) {
-                if (j === 0) d.moveTo(scX[0], scY[0]); else d.lineTo(scX[j], scY[j]);
-              }
+              traceS2Fill(d, sPts, G);
             } else {
-              const lastSeg = open ? smE - 1 : smE;
-              let prevEntry = null, prevEnd = -1;
-              for (let j = 0; j < lastSeg; j++) {
-                const a = j, b2 = (j + 1) % smE;
-                const kk = 0.5 * (scK[a] + scK[b2]);
-                if (kk < kMinMail && chartId === 1) { prevEntry = null; prevEnd = -1; continue; }
-                prevEntry = emitBucketSeg(map, prevEntry, prevEnd, a, scX[a], scY[a], scX[b2], scY[b2], kk, look, wFloor, wmax, rib);
-                prevEnd = b2;
+              const sPts = wE2.map((pt) => euclidToS2View(G, pt[0], pt[1]));
+              const runs = clipS2Runs(sPts, !open, 0);
+              for (const run of runs) {
+                const rp = run.pts, rm = rp.length;
+                if (rm < 2) continue;
+                const lastSeg = run.closed ? rm : rm - 1;
+                let prevEntry = null, prevEnd = -1;
+                for (let j = 0; j < lastSeg; j++) {
+                  const a = rp[j], b = rp[(j + 1) % rm];
+                  const pzAvg = 0.5 * (a[2] + b[2]);
+                  // Approximate local stereographic conformal scale on S^2
+                  // Note: at point p = R*q, inverse conformal factor on S^2 is (1+qz) = (1+a^2)/(2/stereoR),
+                  // or use euclidScaleAt on midpoint in E^2: since clipS2Runs already stays on front hemisphere,
+                  // approximate k from pz & E^2 or projectEuclidInto!
+                  // Even simpler: compute exact conformal scale at midpoint via projectEuclidInto when unclipped,
+                  // or (2 * Rpx / stereoR) * (1 / (1 + qz))? We already have wE2 for original points!
+                  const sxA = cx + Rpx * a[0], syA = cy - Rpx * a[1];
+                  const sxB = cx + Rpx * b[0], syB = cy - Rpx * b[1];
+                  const dPx = Math.hypot(sxB - sxA, syB - syA);
+                  const qzA = G.riemannView[2] * a[0] + G.riemannView[5] * a[1] + G.riemannView[8] * a[2];
+                  const kk = ((G.Rpx / G.stereoR) * (1 + qzA)) * (0.82 + 0.18 * pzAvg);
+                  if (kk < kMinMail && dPx < 0.2) { prevEntry = null; prevEnd = -1; continue; }
+                  prevEntry = emitBucketSeg(map, prevEntry, prevEnd, j, sxA, syA, sxB, syB, kk, look, wFloor, wmax, rib);
+                  prevEnd = (j + 1) % rm;
+                }
               }
+            }
+            continue;
+          }
+
+          // Proj (1) or Ring (3)
+          ensureScratch(smE);
+          for (let j = 0; j < smE; j++) {
+            const q = spE[j];
+            const wx = T0 * q[0] + T1 * q[1] + T2 * (q[2] ?? 1);
+            const wy = T3 * q[0] + T4 * q[1] + T5 * (q[2] ?? 1);
+            projectEuclidInto(G, [wx, wy, 1], _proj);
+            scX[j] = _proj[0];
+            scY[j] = _proj[1];
+            scK[j] = _proj[2];
+          }
+          if (look === 'fill') {
+            const d = tierBody(t);
+            for (let j = 0; j < smE; j++) {
+              if (j === 0) d.moveTo(scX[0], scY[0]); else d.lineTo(scX[j], scY[j]);
+            }
+          } else {
+            const lastSeg = open ? smE - 1 : smE;
+            let prevEntry = null, prevEnd = -1;
+            for (let j = 0; j < lastSeg; j++) {
+              const a = j, b2 = (j + 1) % smE;
+              const kk = 0.5 * (scK[a] + scK[b2]);
+              if (kk < kMinMail && chartId === 1) { prevEntry = null; prevEnd = -1; continue; }
+              prevEntry = emitBucketSeg(map, prevEntry, prevEnd, a, scX[a], scY[a], scX[b2], scY[b2], kk, look, wFloor, wmax, rib);
+              prevEnd = b2;
             }
           }
         }
-
-        paintCollarTiers(ctx, tiers.byCol, selC.has(f), edge, dark, !!got.fine);
       }
+
+      paintCollarTiers(ctx, tiers.byCol, selC.has(f), edge, dark, !!got.fine);
     }
-    };
-    if (outlinesFirst(o.collar)) { paintCollarsEuclid(); paintCommasEuclid(); }
-    else { paintCommasEuclid(); paintCollarsEuclid(); }
+  }
 
-    // ---- 5. Subtle 3D Riemann limb gradient (non-fluid only) ----
-    if (chartId === 2 && !isFluid && !overlayOnly && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
+  // ---- Mirrors, Crosscaps, Translations, Open-band dashed lines, Segs, and Glides
+  /** A line's arrowheads, each at its own place in the plane, along the stretch of it within `span` of the point `at`. */
+  function stampArrows(headPath, at, ux, uy, span, { G, W, H, arrows }) {
+    const list = euclidCurveArrowPlacements(G, W, H, arrows.view, { p: at, t: [ux, uy] }, -span, span, arrows.spec, arrows.opts);
+    for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
+  }
 
-    // ---- 6. Mirrors, Crosscaps, Translations, Open-band dashed lines, Segs, and Glides ----
-    const arrowOptsE = markArrowOpts('E', G, G.scaleE);
-    const aSpecE = euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85);
-    const eView = o.model?.st?.view || null;
-    const stampAnchoredE = (headPath, p, ux, uy, sLo, sHi) => {
-      if (!headPath) return;
-      const list = euclidCurveArrowPlacements(G, W, H, eView, { p, t: [ux, uy] }, sLo, sHi, aSpecE, arrowOptsE);
-      for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
-    };
-    const traceLineInto = (target, p, t, headPath = null, step = 0) => {
-      const buckets = Array.isArray(target) ? target : null;
-      const path = buckets ? buckets[buckets.length - 1] : target;
-      const fullBit = buckets ? (1 << (buckets.length - 1)) : 4;
-      const tl = Math.hypot(t[0], t[1]) || 1;
-      const ux = t[0] / tl, uy = t[1] / tl;
-      if (chartId === 3) {
-        if (Math.abs(uy) < 1e-4) {
-          const r = G.ringMid * Math.exp(Math.max(-6, Math.min(6, p[1] / G.ringKappa)));
-          path.moveTo(cx + r, cy);
-          path.arc(cx, cy, r, 0, TAU, false);
-          path.closePath();
-          if (headPath) {
-            const span = Math.PI * G.ringKappa;
-            stampAnchoredE(headPath, p, ux, uy, -span, span);
-          }
-          return fullBit;
-        }
-        const N = 64, big = 10;
-        for (let i = 0; i <= N; i++) {
-          const s = -big + (2 * big * i) / N;
-          projectEuclidInto(G, [p[0] + ux * s, p[1] + uy * s, 1], _proj);
-          if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
-        }
-        if (headPath) stampAnchoredE(headPath, p, ux, uy, -big, big);
-        return fullBit;
-      }
-      if (chartId === 2) {
-        const runs = clipS2Runs(sampleLineRiemannS2(p, [ux, uy], G, 72), true, 0);
-        if (buckets && G.subtype === 'wallpaper' && step > 0) {
-          const mask = traceS2FadeRuns(buckets, runs, G, step);
-          if (headPath && mask) {
-            const span = Math.max(8, 24 * (G.stereoR || 2.1));
-            stampAnchoredE(headPath, p, ux, uy, -span, span);
-          }
-          return mask;
-        }
-        traceS2Runs(path, runs, cx, cy, Rpx, true);
-        if (headPath && runs.length) {
-          const span = Math.max(8, 24 * (G.stereoR || 2.1));
-          stampAnchoredE(headPath, p, ux, uy, -span, span);
-        }
-        return runs.length ? fullBit : 0;
-      }
-      if (chartId === 1) {
-        const dot = p[0] * ux + p[1] * uy;
-        const px0 = p[0] - dot * ux, py0 = p[1] - dot * uy;
-        const sScale = Math.max(2.0, G.projR);
-        const N = 44, uMax = 0.47 * Math.PI;
-        for (let i = 0; i <= N; i++) {
-          const u = -uMax + (2 * uMax * i) / N;
-          const s = sScale * Math.tan(u);
-          projectEuclidInto(G, [px0 + ux * s, py0 + uy * s, 1], _proj);
-          if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
-        }
+  /** A line through `at` along t: into one path, or into four by how close its neighbours stand (step apart). Its arrowheads into headPath. What was drawn, as traceS2FadeRuns says it. */
+  function traceLineInto(target, at, t, p, headPath = null, step = 0) {
+    const { G, chartId, cx, cy, Rpx } = p;
+    const buckets = Array.isArray(target) ? target : null;
+    const path = buckets ? buckets[buckets.length - 1] : target;
+    const fullBit = buckets ? (1 << (buckets.length - 1)) : 4;
+    const tl = Math.hypot(t[0], t[1]) || 1;
+    const ux = t[0] / tl, uy = t[1] / tl;
+    if (chartId === 3) {
+      if (Math.abs(uy) < 1e-4) {
+        const r = G.ringMid * Math.exp(Math.max(-6, Math.min(6, at[1] / G.ringKappa)));
+        path.moveTo(cx + r, cy);
+        path.arc(cx, cy, r, 0, TAU, false);
+        path.closePath();
         if (headPath) {
-          const sLim = sScale * Math.tan(uMax);
-          stampAnchoredE(headPath, [px0, py0], ux, uy, -sLim, sLim);
+          const span = Math.PI * G.ringKappa;
+          stampArrows(headPath, at, ux, uy, span, p);
         }
         return fullBit;
       }
-      return 0;
-    };
-
-    const traceSegInto = (path, a, b) => {
-      if (chartId === 3) {
-        const xm = 0.5 * (a[0] + b[0]);
-        if (xm < -ringHalf - 1e-6 || xm >= ringHalf - 1e-6) return;
-      }
-      const N = 16;
-      if (chartId === 2) {
-        const sPts = new Array(N + 1);
-        for (let i = 0; i <= N; i++) {
-          const t = i / N;
-          sPts[i] = euclidToS2View(G, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
-        }
-        traceS2Runs(path, clipS2Runs(sPts, false, 0), cx, cy, Rpx, false);
-        return;
-      }
+      const N = 64, big = 10;
       for (let i = 0; i <= N; i++) {
-        const t = i / N;
-        projectEuclidInto(G, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 1], _proj);
+        const s = -big + (2 * big * i) / N;
+        projectEuclidInto(G, [at[0] + ux * s, at[1] + uy * s, 1], _proj);
         if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
       }
+      if (headPath) stampArrows(headPath, at, ux, uy, big, p);
+      return fullBit;
+    }
+    if (chartId === 2) {
+      const runs = clipS2Runs(sampleLineRiemannS2(at, [ux, uy], G, 72), true, 0);
+      if (buckets && G.subtype === 'wallpaper' && step > 0) {
+        const mask = traceS2FadeRuns(buckets, runs, G, step);
+        if (headPath && mask) {
+          const span = Math.max(8, 24 * (G.stereoR || 2.1));
+          stampArrows(headPath, at, ux, uy, span, p);
+        }
+        return mask;
+      }
+      traceS2Runs(path, runs, cx, cy, Rpx, true);
+      if (headPath && runs.length) {
+        const span = Math.max(8, 24 * (G.stereoR || 2.1));
+        stampArrows(headPath, at, ux, uy, span, p);
+      }
+      return runs.length ? fullBit : 0;
+    }
+    if (chartId === 1) {
+      const dot = at[0] * ux + at[1] * uy;
+      const px0 = at[0] - dot * ux, py0 = at[1] - dot * uy;
+      const sScale = Math.max(2.0, G.projR);
+      const N = 44, uMax = 0.47 * Math.PI;
+      for (let i = 0; i <= N; i++) {
+        const u = -uMax + (2 * uMax * i) / N;
+        const s = sScale * Math.tan(u);
+        projectEuclidInto(G, [px0 + ux * s, py0 + uy * s, 1], _proj);
+        if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
+      }
+      if (headPath) {
+        const sLim = sScale * Math.tan(uMax);
+        stampArrows(headPath, [px0, py0], ux, uy, sLim, p);
+      }
+      return fullBit;
+    }
+    return 0;
+  }
+
+  function traceSegInto(path, a, b, p) {
+    const { G, chartId, cx, cy, Rpx } = p;
+    if (offRing(p, 0.5 * (a[0] + b[0]))) return;
+    const N = 16;
+    if (chartId === 2) {
+      const sPts = new Array(N + 1);
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        sPts[i] = euclidToS2View(G, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
+      }
+      traceS2Runs(path, clipS2Runs(sPts, false, 0), cx, cy, Rpx, false);
+      return;
+    }
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      projectEuclidInto(G, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 1], _proj);
+      if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
+    }
+  }
+
+  function paintLines(ctx, p) {
+    const { o, G, W, H, dark, isFluid, selK, linesShown, segsShown, glidesShown } = p;
+    if (p.glDrewLines || p.over) return;
+    const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
+    const tInkE = transInk(dark, isFluid);
+    const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
+    const mW = isFluid ? 1.1 : 1.3;
+    p.arrows = { spec: euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85), opts: markArrowOpts('E', G, G.scaleE), view: o.model?.st?.view || null };
+    const mirrors = { paths: fourPaths(), heads: null, mask: 0 };
+    const crosses = { paths: fourPaths(), heads: new Path2D(), mask: 0 };
+    const slides = { paths: fourPaths(), heads: new Path2D(), mask: 0 };
+    const selMirrors = [];
+    // (a line into its kind's paths, or, chosen, into one of its own. Was any of it drawn?)
+    const lay = (l, kind) => {
+      if (selK.has(l.c)) {
+        const pth = new Path2D();
+        traceLineInto(pth, l.p, l.t, p, kind.heads);
+        selMirrors.push(pth);
+        return true;
+      }
+      const drawn = traceLineInto(kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? l.step : 0);
+      kind.mask |= drawn;
+      return drawn !== 0;
     };
+    // (the first line drawn, as a sample of how the generators show: where the page asks for one over a Fluid)
+    const sampled = isFluid && (!!o.onGeneratorDraw || !!o.wantGenResult);
+    const mInk4 = sampled ? mirrorInk4(dark, true) : null, tInk4 = sampled ? transInk4(dark, true) : null;
+    const sample = (kind, ink4, l) => {
+      projectEuclidInto(G, [l.p[0] - 0.5 * l.t[0], l.p[1] - 0.5 * l.t[1], 1], _proj);
+      const ax = _proj[0], ay = _proj[1];
+      projectEuclidInto(G, [l.p[0] + 0.5 * l.t[0], l.p[1] + 0.5 * l.t[1], 1], _proj);
+      p.generatorLine = generatorLineSample(kind, ink4, dark, false, W, H, ax, ay, _proj[0], _proj[1]);
+    };
+    // (an open edge of a frieze's band is no line of the group and is not drawn, on the ring no more than on the
+    //  strip: his note of Mon 7 Dec 2026, 17:02, of 22∞ on its strip: "I don't understand what this dashed line means. Does it need to be there? It's not a generator". Until then it was dashed.
+    //  The tint beyond the band, above, is what shows where the band ends.)
 
-    if (!glDrewLines && !over) {
-      const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
-      const tInkE = transInk(dark, isFluid);
-      const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
-      const sampleLine = isFluid && !over && (!!o.onGeneratorDraw || !!o.wantGenResult);
-      const mInk4 = sampleLine ? mirrorInk4(dark, true) : null;
-      const tInk4 = sampleLine ? transInk4(dark, true) : null;
-      const mW = isFluid ? 1.1 : 1.3;
-      const mirB = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-      const crossB = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-      const crossHeads = new Path2D();
-      const transB = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-      const transHeads = new Path2D();
-      const selMirrors = [];
-      let mirMask = 0, crossMask = 0, transMask = 0;
-      const lineFadeMults = [0.07, 0.22, 0.55, 1.0];
-      // (an open edge of a frieze's band is no line of the group and is not drawn, on the ring no more than on the
-      //  strip: his note of Mon 7 Dec 2026, 17:02, of 22∞ on its strip: "I don't understand what this dashed line means. Does it need to be there? It's not a generator". Until then it was dashed.
-      //  The tint beyond the band, above, is what shows where the band ends.)
-
-      for (const l of linesShown || NONE) {
-        if (!l || !l.p || !l.t) continue;
-        const step = l.step > 0 ? l.step : 0;
-        let drawnMask = 0;
-        if (l.mirror) {
-          if (selK.has(l.c)) {
-            const pth = new Path2D();
-            traceLineInto(pth, l.p, l.t);
-            selMirrors.push(pth);
-            drawnMask = 8;
-          } else {
-            drawnMask = traceLineInto(mirB, l.p, l.t, null, step);
-            mirMask |= drawnMask;
-          }
-          if (sampleLine && !generatorLine && drawnMask) {
-            const aPt = [l.p[0] - 0.5 * l.t[0], l.p[1] - 0.5 * l.t[1], 1];
-            const bPt = [l.p[0] + 0.5 * l.t[0], l.p[1] + 0.5 * l.t[1], 1];
-            projectEuclidInto(G, aPt, _proj);
-            const ax = _proj[0], ay = _proj[1];
-            projectEuclidInto(G, bPt, _proj);
-            generatorLine = generatorLineSample('mirror', mInk4, dark, false, W, H, ax, ay, _proj[0], _proj[1]);
-          }
-        } else if (l.cross) {
-          if (selK.has(l.c)) {
-            const pth = new Path2D();
-            traceLineInto(pth, l.p, l.t, crossHeads);
-            selMirrors.push(pth);
-          } else {
-            crossMask |= traceLineInto(crossB, l.p, l.t, crossHeads, step);
-          }
-        } else if (l.trans) {
-          if (selK.has(l.c)) {
-            const pth = new Path2D();
-            traceLineInto(pth, l.p, l.t, transHeads);
-            selMirrors.push(pth);
-            drawnMask = 8;
-          } else {
-            drawnMask = traceLineInto(transB, l.p, l.t, transHeads, step);
-            transMask |= drawnMask;
-          }
-          if (sampleLine && !generatorLine && drawnMask) {
-            const aPt = [l.p[0] - 0.5 * l.t[0], l.p[1] - 0.5 * l.t[1], 1];
-            const bPt = [l.p[0] + 0.5 * l.t[0], l.p[1] + 0.5 * l.t[1], 1];
-            projectEuclidInto(G, aPt, _proj);
-            const ax = _proj[0], ay = _proj[1];
-            projectEuclidInto(G, bPt, _proj);
-            generatorLine = generatorLineSample('translation', tInk4, dark, false, W, H, ax, ay, _proj[0], _proj[1]);
-          }
-        }
-      }
-
-      if (!glDrewSegs) {
-        for (const seg of segsShown || NONE) {
-          if (Array.isArray(seg) && seg.length >= 2) {
-            traceSegInto(mirB[3], seg[0], seg[1]);
-            mirMask |= 8;
-          }
-        }
-      }
-
-      if (mirMask) {
-        ctx.save();
-        ctx.lineWidth = mW;
-        ctx.strokeStyle = mInkE;
-        for (let bi = 0; bi < 4; bi++) {
-          if (!(mirMask & (1 << bi))) continue;
-          ctx.globalAlpha = lineFadeMults[bi];
-          ctx.stroke(mirB[bi]);
-        }
-        ctx.restore();
-      }
-      if (transMask) {
-        ctx.lineWidth = isFluid ? 1.1 : 1.25;
-        ctx.strokeStyle = tInkE;
-        for (let bi = 0; bi < 4; bi++) {
-          if (!(transMask & (1 << bi))) continue;
-          ctx.globalAlpha = lineFadeMults[bi];
-          ctx.stroke(transB[bi]);
-        }
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = tInkE;
-        ctx.fill(transHeads);
-      }
-      if (crossMask || (glidesShown && glidesShown.length)) {
-        for (const g of glidesShown || NONE) {
-          if (!g || !g.p || !g.t) continue;
-          crossMask |= traceLineInto(crossB, g.p, g.t, crossHeads, g.step > 0 ? g.step : 0);
-        }
-        if (crossMask) {
-          ctx.save();
-          ctx.setLineDash([7, 5]);
-          ctx.lineWidth = isFluid ? 1.1 : 1.25;
-          ctx.strokeStyle = cInkE;
-          for (let bi = 0; bi < 4; bi++) {
-            if (!(crossMask & (1 << bi))) continue;
-            ctx.globalAlpha = lineFadeMults[bi];
-            ctx.stroke(crossB[bi]);
-          }
-          ctx.restore();
-          ctx.fillStyle = cInkE;
-          ctx.fill(crossHeads);
-        }
-      }
-      if (mirMask || transMask || crossMask || selMirrors.length) genStroked = true;
-      for (const p of selMirrors) strokeChosen(ctx, p, mW, mInkE, dark);
+    for (const l of linesShown || NONE) {
+      if (!l || !l.p || !l.t) continue;
+      if (l.mirror) {
+        if (lay(l, mirrors) && sampled && !p.generatorLine) sample('mirror', mInk4, l);
+      } else if (l.cross) lay(l, crosses);
+      else if (l.trans && lay(l, slides) && sampled && !p.generatorLine) sample('translation', tInk4, l);
     }
 
-    // ---- 7. Cone & Corner Marks ----
+    if (!p.glDrewSegs) {
+      for (const seg of segsShown || NONE) {
+        if (Array.isArray(seg) && seg.length >= 2) {
+          traceSegInto(mirrors.paths[3], seg[0], seg[1], p);
+          mirrors.mask |= 8;
+        }
+      }
+    }
+
+    if (mirrors.mask) {
+      ctx.save();
+      ctx.lineWidth = mW;
+      ctx.strokeStyle = mInkE;
+      strokeLineFades(ctx, mirrors.paths, mirrors.mask);
+      ctx.restore();
+    }
+    if (slides.mask) {
+      ctx.lineWidth = isFluid ? 1.1 : 1.25;
+      ctx.strokeStyle = tInkE;
+      strokeLineFades(ctx, slides.paths, slides.mask);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = tInkE;
+      ctx.fill(slides.heads);
+    }
+    if (crosses.mask || (glidesShown && glidesShown.length)) {
+      for (const g of glidesShown || NONE) {
+        if (!g || !g.p || !g.t) continue;
+        crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? g.step : 0);
+      }
+      if (crosses.mask) {
+        ctx.save();
+        ctx.setLineDash([7, 5]);
+        ctx.lineWidth = isFluid ? 1.1 : 1.25;
+        ctx.strokeStyle = cInkE;
+        strokeLineFades(ctx, crosses.paths, crosses.mask);
+        ctx.restore();
+        ctx.fillStyle = cInkE;
+        ctx.fill(crosses.heads);
+      }
+    }
+    if (mirrors.mask || slides.mask || crosses.mask || selMirrors.length) p.genStroked = true;
+    for (const sp of selMirrors) strokeChosen(ctx, sp, mW, mInkE, dark);
+  }
+
+  // ---- Cone & Corner Marks
+  function paintCones(ctx, p) {
+    const { o, G, chartId, W, H, cx, cy, Rpx, dark, ground, ink, isFluid, over, colors, selC, conesShown, glDrewCones, markStats } = p;
     const big = o.mark || null;
     const ords = o.orders || null;
     const markFrames = o.frames || (o.commas && o.commas.frames) || null;
@@ -1206,8 +1108,7 @@ export function createEuclidDrawer(labelTracker) {
     // Iterate over projected visible instances of each cone `c`
     const eachConeScreen = (c, fn) => {
       if (!c || !c.p) return;
-      if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) return;
-      if (chartId === 1 && Math.hypot(c.p[0], c.p[1]) > PROJ_MAX_R) return;
+      if (offChart(p, c.p)) return;
       if (chartId === 2) {
         const ax = c.p[0] / G.stereoR, ay = c.p[1] / G.stereoR;
         const inv = 1 / (1 + ax * ax + ay * ay);
@@ -1221,7 +1122,7 @@ export function createEuclidDrawer(labelTracker) {
         if (px < -24 || px > W + 24 || py < -24 || py > H + 24) return;
         const foreshort = 0.82 + 0.18 * sz;
         const kGeo = ((2 * Rpx) / G.stereoR) * inv;
-        fn(px, py, kGeo, foreshort, 1, c.p);
+        fn(px, py, kGeo, foreshort, 1);
         return;
       }
       // proj (1) or ring (3)
@@ -1235,7 +1136,7 @@ export function createEuclidDrawer(labelTracker) {
         fade = Math.max(0, Math.min(1, (1 - r2) / 0.12));
         if (fade < 0.04) return;
       }
-      fn(px, py, k, 1, fade, c.p);
+      fn(px, py, k, 1, fade);
     };
 
     const dirOf = (c) => {
@@ -1244,6 +1145,14 @@ export function createEuclidDrawer(labelTracker) {
       const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0;
       return [c.T[0] * c0 + c.T[1] * c3, c.T[3] * c0 + c.T[4] * c3];
     };
+    // (a point's mark into a path, turned as its copy is: the angle; a point without a shape, or too small to show one, is a dot: null)
+    const traceMark = (target, c, ord, px, py, r) => {
+      const ang = marked(ord) && r >= MARK_SHAPE_MIN && c.T ? euclidMarkAngle(G, c.p, dirOf(c)) : null;
+      if (target && ang !== null) markShape(target, ord, px, py, r, ang);
+      else if (target) { target.moveTo(px + r, py); target.arc(px, py, r, 0, TAU); }
+      return ang;
+    };
+    const countMark = (c, ord, px, py, r, ang) => { if (ang === null) markStats.dots++; else recordMarkStat(markStats, ord, px, py, r, ang, c.corner); };
 
     const bigCones = [];
     const ringBadges = [];
@@ -1265,13 +1174,7 @@ export function createEuclidDrawer(labelTracker) {
           const rRes = markLocalRadius(k * foreshort, kRef, unitOf(c));
           if (rRes.rawR < 0.7) return;
           const rr = Math.max(1.6, rRes.r);
-          const ord = ords ? ords[c.f] : (c.order || 0);
-          if (marked(ord) && rr >= MARK_SHAPE_MIN && c.T) {
-            const ang = euclidMarkAngle(G, c.p, dirOf(c));
-            markShape(selMarks, ord, px, py, rr, ang);
-          } else {
-            selMarks.moveTo(px + rr, py); selMarks.arc(px, py, rr, 0, TAU);
-          }
+          traceMark(selMarks, c, ords ? ords[c.f] : (c.order || 0), px, py, rr);
           hasSelMark = true;
         });
       }
@@ -1284,7 +1187,7 @@ export function createEuclidDrawer(labelTracker) {
       if (over && !(big && big.has(c.f))) continue;
       if (big && big.has(c.f)) { bigCones.push(c); continue; }
       const ord = ords ? ords[c.f] : (c.order || 0);
-      eachConeScreen(c, (px, py, k, foreshort, fade, pForAng) => {
+      eachConeScreen(c, (px, py, k, foreshort, fade) => {
         const unit = unitOf(c);
         const rRes = markLocalRadius(k * foreshort, kRef, (big ? 0.8 : 1) * unit, { maxR: big ? 0.8 * MARK_MAX : MARK_MAX });
         const coneFade = rRes.alpha * fade;
@@ -1295,27 +1198,14 @@ export function createEuclidDrawer(labelTracker) {
           recordMarkStat(markStats, ord, px, py, rr, 0, c.corner);
           return;
         }
-        if (marked(ord) && rr >= MARK_SHAPE_MIN && c.T) {
-          const ang = euclidMarkAngle(G, pForAng, dirOf(c));
-          recordMarkStat(markStats, ord, px, py, rr, ang, c.corner);
-          if (!glDrewCones) {
-            const bi = markFadeBucket(coneFade);
-            hasFade[bi] = true;
-            markShape(fadePaths[bi], ord, px, py, rr, ang);
-          }
-        } else {
-          markStats.dots++;
-          if (!glDrewCones) {
-            const bi = markFadeBucket(coneFade);
-            hasFade[bi] = true;
-            fadePaths[bi].moveTo(px + rr, py); fadePaths[bi].arc(px, py, rr, 0, TAU);
-          }
-        }
+        const bi = markFadeBucket(coneFade);
+        if (!glDrewCones) hasFade[bi] = true;
+        countMark(c, ord, px, py, rr, traceMark(glDrewCones ? null : fadePaths[bi], c, ord, px, py, rr));
       });
     }
 
     if (!glDrewCones) {
-      if (hasFade[0] || hasFade[1] || hasFade[2] || ringBadges.length || bigCones.length) genConeDrawn = true;
+      if (hasFade[0] || hasFade[1] || hasFade[2] || ringBadges.length || bigCones.length) p.genConeDrawn = true;
       for (let bi = 0; bi < 3; bi++) {
         if (!hasFade[bi]) continue;
         fillFadedMarks(ctx, fadePaths[bi], MARK_FADE_MULTS[bi], ink, dark, isFluid);
@@ -1330,7 +1220,7 @@ export function createEuclidDrawer(labelTracker) {
 
       for (const c of bigCones) {
         const ord = ords ? ords[c.f] : (c.order || 0);
-        eachConeScreen(c, (px, py, k, foreshort, fade, pForAng) => {
+        eachConeScreen(c, (px, py, k, foreshort, fade) => {
           const rRes = markLocalRadius(k * foreshort, kRef, 1.3 * unitOf(c), { maxR: 8.5 });
           const coneFade = rRes.alpha * fade;
           if (!(coneFade > 0.01)) return;
@@ -1342,14 +1232,7 @@ export function createEuclidDrawer(labelTracker) {
             return;
           }
           ctx.beginPath();
-          if (marked(ord) && R2 >= MARK_SHAPE_MIN && c.T) {
-            const ang = euclidMarkAngle(G, pForAng, dirOf(c));
-            recordMarkStat(markStats, ord, px, py, R2, ang, c.corner);
-            markShape(ctx, ord, px, py, R2, ang);
-          } else {
-            markStats.dots++;
-            ctx.moveTo(px + R2, py); ctx.arc(px, py, R2, 0, TAU);
-          }
+          countMark(c, ord, px, py, R2, traceMark(ctx, c, ord, px, py, R2));
           if (coneFade < 0.99) ctx.globalAlpha = coneFade;
           if (isFluid && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(); }
           ctx.fillStyle = colors[c.f] || ink; ctx.fill();
@@ -1358,120 +1241,152 @@ export function createEuclidDrawer(labelTracker) {
         });
       }
     }
+  }
 
-    // ---- 8. Cut preview ----
-    if (o.preview && o.preview.a) {
-      const pv = o.preview;
-      ctx.save();
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = pv.ok ? ink : (dark ? '#f08a4b' : '#c2500a');
-      const arcP = new Path2D();
-      traceSegInto(arcP, pv.a, pv.b);
-      ctx.stroke(arcP);
-      if (pv.p && pv.t) {
-        const cutP = new Path2D();
-        traceLineInto(cutP, pv.p, pv.t);
-        if (pv.ok && o.cutInk) {
-          ctx.setLineDash([]);
-          ctx.lineWidth = 5;
-          ctx.strokeStyle = dark ? 'rgba(12,18,17,0.5)' : 'rgba(255,255,255,0.62)';
-          ctx.stroke(cutP);
-          ctx.strokeStyle = o.cutInk;
-        }
-        ctx.setLineDash([7, 5]);
-        ctx.lineWidth = 2.6;
+  // ---- Cut preview
+  function paintPreview(ctx, p) {
+    const { o, dark, ink } = p;
+    if (!o.preview || !o.preview.a) return;
+    const pv = o.preview;
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = pv.ok ? ink : (dark ? '#f08a4b' : '#c2500a');
+    const arcP = new Path2D();
+    traceSegInto(arcP, pv.a, pv.b, p);
+    ctx.stroke(arcP);
+    if (pv.p && pv.t) {
+      const cutP = new Path2D();
+      traceLineInto(cutP, pv.p, pv.t, p);
+      if (pv.ok && o.cutInk) {
+        ctx.setLineDash([]);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = dark ? 'rgba(12,18,17,0.5)' : 'rgba(255,255,255,0.62)';
         ctx.stroke(cutP);
+        ctx.strokeStyle = o.cutInk;
       }
-      ctx.restore();
+      ctx.setLineDash([7, 5]);
+      ctx.lineWidth = 2.6;
+      ctx.stroke(cutP);
     }
+    ctx.restore();
+  }
 
-    // ---- 9. Feature name pills ----
-    if (!skipNames && o.names && o.names.some(Boolean)) {
-      const plate = plateInk(dark);
-      ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const rest = o.rest === undefined ? true : !!o.rest;
-      const calm = calmMotion();
-      const rv = G.riemannView, pv = o.view;
-      let planeViewChanged = false;
-      if (pv) {
-        if (!lastPlaneView || lastPlaneView.length !== pv.length) planeViewChanged = true;
-        else {
-          for (let i = 0; i < pv.length; i++) {
-            if (Math.abs(pv[i] - lastPlaneView[i]) > 1e-9) { planeViewChanged = true; break; }
-          }
+  // ---- Feature name pills
+  function paintNames(ctx, p) {
+    const { o, G, chartId, W, H, cx, cy, Rpx, dark, ink, over, sc, colors, n, byF, selC } = p, ords = o.orders || null;
+    if (o.skipNames || !o.names || !o.names.some(Boolean)) { labelChooser.clear(); lastPlaneView = null; return; }
+    const plate = plateInk(dark);
+    ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const rest = o.rest === undefined ? true : !!o.rest;
+    const calm = calmMotion();
+    const rv = G.riemannView, pv = o.view;
+    let planeViewChanged = false;
+    if (pv) {
+      if (!lastPlaneView || lastPlaneView.length !== pv.length) planeViewChanged = true;
+      else {
+        for (let i = 0; i < pv.length; i++) {
+          if (Math.abs(pv[i] - lastPlaneView[i]) > 1e-9) { planeViewChanged = true; break; }
         }
-        lastPlaneView = pv.slice();
-      } else {
-        planeViewChanged = lastPlaneView !== null;
-        lastPlaneView = null;
       }
-      const viewNums = [
-        G.scaleE || 0, G.S || 0, Rpx || 0, G.stereoR || 0,
-        rv ? rv[0] : 1, rv ? rv[1] : 0, rv ? rv[2] : 0, rv ? rv[3] : 0, rv ? rv[4] : 1, rv ? rv[5] : 0, rv ? rv[6] : 0, rv ? rv[7] : 0, rv ? rv[8] : 1,
-        pv ? pv[0] : 1, pv ? pv[1] : 0, pv ? pv[2] : 0, pv ? pv[3] : 0, pv ? pv[4] : 1, pv ? pv[5] : 0,
-      ];
-      labelChooser.beginFrame(`${chartId}|${sc.key || ''}|${o.names.join('\0')}`, viewNums, calm);
-      const refR = Math.max(100, 0.5 * Math.min(W, H));
-      const maxMatchPx = Math.max(72, 0.22 * Math.min(W, H));
-      const placed = [];
-      for (let f = 0; f < n; f++) {
-        const text = o.names[f];
-        if (!text) continue;
-        const ringOff = ords && isRingOrder(ords[f]) ? 22 : (over ? 19 : 14), wide = (textWidths.get(text) ?? ctx.measureText(text).width) + 8;
-        const cands = [];
-        const take = (px, py, p, health) => {
-          const pillY = py - ringOff;
-          labelTracker?.candidate(f, px, pillY);
-          const overlap = placed.some((q) => Math.abs(q.x - px) < 0.5 * (q.wide + wide) + 2 && Math.abs(q.y - pillY) < 20);
-          const score = 1 / (1 + Math.hypot(px - cx, py - cy) / refR);
-          cands.push({ px, py: pillY, score, health, p: [p[0], p[1]], overlap });
-        };
-        for (const c of byF[f] || NONE) {
-          if (!c || c.cusp || !c.p) continue;
-          if (chartId === 3 && (c.p[0] < -ringHalf - 1e-6 || c.p[0] >= ringHalf - 1e-6)) continue;
-          if (chartId === 2) {
-            const s2 = euclidToS2View(G, c.p[0], c.p[1]);
-            if (s2[2] < 0.15) continue;
-            const px = cx + Rpx * s2[0], py = cy - Rpx * s2[1];
-            if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
-            // (round the plane's infinity the features are small and crowd together: a name there points at nothing)
-            projectEuclidInto(G, c.p, _proj);
-            if (_proj[2] < NAME_LEAST) continue;
-            const viewMargin = Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py);
-            const health = Math.min(clamp01((s2[2] - 0.15) / 0.15), clamp01((_proj[2] - NAME_LEAST) / 20), clamp01(viewMargin / 28));
-            take(px, py, c.p, health);
-            continue;
-          }
-          projectEuclidInto(G, c.p, _proj);
-          const px = _proj[0], py = _proj[1];
-          if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
-          let health = clamp01(Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py) / 28);
-          if (chartId === 1) {
-            const r2 = ((px - cx) * (px - cx) + (py - cy) * (py - cy)) / (Rpx * Rpx);
-            if (r2 > 0.88) continue;
-            health = Math.min(health, clamp01((0.88 - r2) / 0.20));
-          }
-          take(px, py, c.p, health);
-        }
-        const picked = labelChooser.pick(f, cands, { maxMatchPx, rest, calm, allowOverlap: false, matchPoint: chartId === 2 && !planeViewChanged });
-        if (!picked) continue;
-        placed.push({ x: picked.cand.px, y: picked.cand.py, wide });
-        drawNamePill(ctx, text, picked.cand.px, picked.cand.py, plate, selC.has(f) ? ink : (colors[f] || ink), textWidths, labelTracker, f, picked.alpha);
-      }
+      lastPlaneView = pv.slice();
     } else {
-      labelChooser.clear();
+      planeViewChanged = lastPlaneView !== null;
       lastPlaneView = null;
     }
+    const viewNums = [
+      G.scaleE || 0, G.S || 0, Rpx || 0, G.stereoR || 0,
+      rv ? rv[0] : 1, rv ? rv[1] : 0, rv ? rv[2] : 0, rv ? rv[3] : 0, rv ? rv[4] : 1, rv ? rv[5] : 0, rv ? rv[6] : 0, rv ? rv[7] : 0, rv ? rv[8] : 1,
+      pv ? pv[0] : 1, pv ? pv[1] : 0, pv ? pv[2] : 0, pv ? pv[3] : 0, pv ? pv[4] : 1, pv ? pv[5] : 0,
+    ];
+    labelChooser.beginFrame(`${chartId}|${sc.key || ''}|${o.names.join('\0')}`, viewNums, calm);
+    const refR = Math.max(100, 0.5 * Math.min(W, H));
+    const maxMatchPx = Math.max(72, 0.22 * Math.min(W, H));
+    const placed = [];
+    for (let f = 0; f < n; f++) {
+      const text = o.names[f];
+      if (!text) continue;
+      const ringOff = ords && isRingOrder(ords[f]) ? 22 : (over ? 19 : 14), wide = (textWidths.get(text) ?? ctx.measureText(text).width) + 8;
+      const cands = [];
+      const take = (px, py, at, health) => {
+        const pillY = py - ringOff;
+        labelTracker?.candidate(f, px, pillY);
+        const overlap = placed.some((q) => Math.abs(q.x - px) < 0.5 * (q.wide + wide) + 2 && Math.abs(q.y - pillY) < 20);
+        const score = 1 / (1 + Math.hypot(px - cx, py - cy) / refR);
+        cands.push({ px, py: pillY, score, health, p: [at[0], at[1]], overlap });
+      };
+      for (const c of byF[f] || NONE) {
+        if (!c || c.cusp || !c.p) continue;
+        if (offRing(p, c.p[0])) continue;
+        if (chartId === 2) {
+          const s2 = euclidToS2View(G, c.p[0], c.p[1]);
+          if (s2[2] < 0.15) continue;
+          const px = cx + Rpx * s2[0], py = cy - Rpx * s2[1];
+          if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
+          // (round the plane's infinity the features are small and crowd together: a name there points at nothing)
+          projectEuclidInto(G, c.p, _proj);
+          if (_proj[2] < NAME_LEAST) continue;
+          const viewMargin = Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py);
+          const health = Math.min(clamp01((s2[2] - 0.15) / 0.15), clamp01((_proj[2] - NAME_LEAST) / 20), clamp01(viewMargin / 28));
+          take(px, py, c.p, health);
+          continue;
+        }
+        projectEuclidInto(G, c.p, _proj);
+        const px = _proj[0], py = _proj[1];
+        if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
+        let health = clamp01(Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py) / 28);
+        if (chartId === 1) {
+          const r2 = ((px - cx) * (px - cx) + (py - cy) * (py - cy)) / (Rpx * Rpx);
+          if (r2 > 0.88) continue;
+          health = Math.min(health, clamp01((0.88 - r2) / 0.20));
+        }
+        take(px, py, c.p, health);
+      }
+      const picked = labelChooser.pick(f, cands, { maxMatchPx, rest, calm, allowOverlap: false, matchPoint: chartId === 2 && !planeViewChanged });
+      if (!picked) continue;
+      placed.push({ x: picked.cand.px, y: picked.cand.py, wide });
+      drawNamePill(ctx, text, picked.cand.px, picked.cand.py, plate, selC.has(f) ? ink : (colors[f] || ink), textWidths, labelTracker, f, picked.alpha);
+    }
+  }
 
+  return function drawEuclidProjected(ctx, opts) {
+    const o = opts || {};
+    const G = o.euclidGeom;
+    if (!G || G.chartId === 0) return { markStats: o.markStats || { n: {}, big: {}, dots: 0 }, commaStats: o.commaStats || { round: 0, plain: 0, sizes: [] } };
+    const p = pictureOf(o, G), { chartId, W, H, cx, cy, Rpx, dark, isFluid, overlayOnly, over, markStats, commaStats } = p;
+    if (isFluid && o.fluidOverlaySkip) return { markStats, commaStats };
+
+    const isDiscChart = chartId === 1 || chartId === 2;
+    ctx.save();
+    ctx.beginPath();
+    if (isDiscChart) ctx.arc(cx, cy, Rpx, 0, TAU);
+    else ctx.rect(0, 0, W, H);
+    if (!isFluid && !overlayOnly && !over) {
+      ctx.fillStyle = p.ground;
+      ctx.fill();
+    }
+    ctx.clip();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    paintOpenTint(ctx, p);
+    paintWeave(ctx, p);
+    if (outlinesFirst(o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }
+    else { paintCommasEuclid(ctx, p); paintCollarsEuclid(ctx, p); }
+    // (the Riemann sphere's limb, where no fluid runs)
+    if (chartId === 2 && !isFluid && !overlayOnly && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
+    paintLines(ctx, p);
+    paintCones(ctx, p);
+    paintPreview(ctx, p);
+    paintNames(ctx, p);
     ctx.restore();
 
-    // ---- 10. Crisp circular border for proj & riemann ----
-    if (!skipRim && isDiscChart && !over) strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
+    // (the crisp circular border of proj and riemann)
+    if (!o.skipRim && isDiscChart && !over) strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
 
-    const genDrawn = genStroked || genConeDrawn || markStats.dots > 0 || Object.keys(markStats.n).length > 0;
+    const { generatorLine } = p, genDrawn = p.genStroked || p.genConeDrawn || markStats.dots > 0 || Object.keys(markStats.n).length > 0;
     if (o.onGeneratorDraw && !over) {
       o.onGeneratorDraw(genDrawn, !!o.marksExposed, generatorLine);
     }
