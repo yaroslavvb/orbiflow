@@ -527,7 +527,7 @@ export function buildWaves(model, domain, sc = null, prev = null) {
   const none = { kind: domain ? domain.kind : 'B', key: '', topo: '', radius: 0, step: 0, unit: 0, loop: 0, t: 0, gap: 0, width: 0, pad: 0, speed: 0, sites: [], count: 0, jets: [], wells: [], waves: true };
   if (!model || !domain || model.kind === 'B') return none;
   const K = domain.kind, step = STEP[K];
-  let nozzles = [], frames = [];
+  let nozzles, frames;
   try { nozzles = jetNozzles(model, domain, sc) || []; } catch { nozzles = []; }
   try { frames = jetFrames(model, domain, sc) || []; } catch { frames = []; }
   const ripple = rippleStep(model);
@@ -659,7 +659,7 @@ export function buildWaves(model, domain, sc = null, prev = null) {
     s.t0 = (s.slot * loop) / fis.length;
     s.ink = ((((WAVE_TUNE.inks === 'own' ? s.fi : first.get(s.cls)) % JET_INKS.length) + JET_INKS.length) % JET_INKS.length);
   }
-  let topo = '';
+  let topo;
   try { topo = `${model.kind}:${sigText(model)}`; } catch { topo = String(model.kind); }
   const set = { kind: K, key: domain.key || '', topo, radius: jetRadius(domain), step: ripple, unit, loop, beat: loop / fis.length, t: 0, gap, width, pad, speed, part, sites, count, jets: [], wells: [], waves: true };
   return carryWaves(prev, set);

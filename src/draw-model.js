@@ -34,7 +34,6 @@ import { closedOf, CANNON, cannonLifeMost, PULSE, pulseLifeMost } from './draw-m
 
 export const DRAW_VERSION = 1;
 export const DRAW_UNDO_MOST = 200;
-export const DRAW_TYPES = Object.freeze(['stroke', 'wheel', 'cannon', 'pulse']);
 
 let serial = 0;
 const nextId = () => 'd' + (++serial).toString(36) + Math.floor(Math.random() * 1296).toString(36);

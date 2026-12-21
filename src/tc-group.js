@@ -25,7 +25,7 @@
 // Pure: no DOM, no WebGL.
 
 import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3 } from './hyp.js';
-import { dot3, cross3, transpose3, invIso } from './gl-math.js';
+import { dot3, cross3, invIso } from './gl-math.js';
 import { solveOffsets } from './tc-offset-solve.js';
 
 // (the 3 x 3 products are hyp.js's, the same sums in the same order: the Time + Color files and the Clocks take them

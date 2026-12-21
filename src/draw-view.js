@@ -115,7 +115,7 @@ export function createDrawView(deps) {
   const tileGl = createTileGl(), tileList = createTileList();
   let tilesWant = 'auto', tilesOn = false, tg = null, tgSeq = 0, atlasKey = '', atlasOk = false, atlasFn = null, layerCv = null, exactCv = null, lastTiles = null, statsKey = '', stats = null;
   let poleStillCv = null, poleDynCv = null, poleStillKey = '', poleDynKey = '', poleStillMean = [0, 0, 0, 0], poleDynMean = [0, 0, 0, 0], poleTexKey = '', poleCellCopies = null;
-  let srcCv = null, lastDrawAt = -Infinity, synced = false, prevT = null;
+  let srcCv = null, synced = false, prevT = null;
   // (a moving frame laid by the chip, draw-prims-gl.js: the frame's stretches; `sink` is that frame while the
   // painter lays into it and null while it paints a canvas; whether it is asked for; how the last frame went)
   const prim = createPrimFrame();
@@ -1457,7 +1457,7 @@ export function createDrawView(deps) {
     const gc = document.createElement('canvas');
     gc.width = w; gc.height = h;
     const gl = gc.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
-    let out = null;
+    let out;
     try {
       const laid = !!gl && meshFrame(gl, null, w, h, true, pr, t, dt);
       const mesh = { ...lastMesh };
@@ -1533,7 +1533,6 @@ export function createDrawView(deps) {
    * page's meters of.
    */
   function draw() {
-    lastDrawAt = clock();
     const size = paneSize(), wasBaked = baked > 0;
     baked = 0; own = false;
     shutter.hide();
@@ -1654,7 +1653,7 @@ export function createDrawView(deps) {
     baked = 0; bakedNow = false; own = false; shownKey = ''; stillKey = '';
     shutter.hide();
     if (on) {
-      lastDrawAt = -Infinity; copiesKey = ''; prevT = null;
+      copiesKey = ''; prevT = null;
       if (!t0) t0 = clock();
       raf = reqTick(tick);
     } else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); stillCv = null; cancelWarm(); restKind = ''; }

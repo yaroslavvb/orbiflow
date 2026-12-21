@@ -26,7 +26,6 @@ import { tcGroup, tcLocate, tcViewInto } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
 import { clockInk } from './ink-palette.js';
 export { clockInk };
-import { projectInto } from './chart.js';
 import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, s2ToPeirce, peirceVisibleTiles, PEIRCE_TILE, PEIRCE_K } from './sphere-chart.js';
 import { projectSphereCompat, drawSphereDiscRim } from './sphere-draw.js';
@@ -690,7 +689,7 @@ export function createClocksView(deps) {
   function prepare(size = paneSize(), mesh = false) {
     const t1 = now(), { W, H } = size, at = scene(size);
     if (!at) return null;
-    const { m, disc, F } = at;
+    const { disc, F } = at;
     const kind = set.kind, dark = deps.dark ? !!deps.dark() : true;
     const chart = kind === 'S' ? disc.sphereChart : '';
     const C = carrier(disc, kind);
@@ -1181,7 +1180,7 @@ export function createClocksView(deps) {
               if (ri !== li) lift(ri, li);
             }
             // how near a place of the sphere is to a branch point: the least of its distances to the four (as chords)
-            const toBranch = (x, y, z) => Math.sqrt(Math.min((1 - Math.abs(x)) * 2, (1 - Math.abs(y)) * 2));
+            const toBranch = (x, y) => Math.sqrt(Math.min((1 - Math.abs(x)) * 2, (1 - Math.abs(y)) * 2));
             const pa = [0, 0, 0], pb = [0, 0, 0], pc = [0, 0, 0], pd = [0, 0, 0], cz = [0, 0, 0, 0, 0, 0, 0, 0];
             // (the point of a piece at the part s along it and t across it, into o)
             const inPiece = (ia, ib, ic, id, sg, tt, o) => {
@@ -1197,7 +1196,7 @@ export function createClocksView(deps) {
                 Math.sqrt((pa[0] - pc[0]) * (pa[0] - pc[0]) + (pa[1] - pc[1]) * (pa[1] - pc[1]) + (pa[2] - pc[2]) * (pa[2] - pc[2])),
                 Math.sqrt((pb[0] - pd[0]) * (pb[0] - pd[0]) + (pb[1] - pd[1]) * (pb[1] - pd[1]) + (pb[2] - pd[2]) * (pb[2] - pd[2]))
               );
-              const gap = toBranch(mx / ml, my / ml, mz / ml);
+              const gap = toBranch(mx / ml, my / ml);
               if (depth < 22 && gap < 2.2 * size) {
                 // (in two, across its longer way: the pieces of a band are long across it and short along it)
                 const along = Math.sqrt((pa[0] - pb[0]) * (pa[0] - pb[0]) + (pa[1] - pb[1]) * (pa[1] - pb[1]) + (pa[2] - pb[2]) * (pa[2] - pb[2]))
@@ -1232,7 +1231,7 @@ export function createClocksView(deps) {
                 Math.sqrt((X[3 * ia] - X[3 * ic]) ** 2 + (X[3 * ia + 1] - X[3 * ic + 1]) ** 2 + (X[3 * ia + 2] - X[3 * ic + 2]) ** 2),
                 Math.sqrt((X[3 * ib] - X[3 * id]) ** 2 + (X[3 * ib + 1] - X[3 * id + 1]) ** 2 + (X[3 * ib + 2] - X[3 * id + 2]) ** 2)
               );
-              if (toBranch(mx / ml, my / ml, mz / ml) < 1.7 * size) near[k] = 1;
+              if (toBranch(mx / ml, my / ml) < 1.7 * size) near[k] = 1;
             }
             // (the pieces next to those are drawn both ways, as stretches of the band and in cells, so that the two
             // meet with no gap; their sides are the band's)
@@ -1468,7 +1467,7 @@ export function createClocksView(deps) {
 
   /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: the two kept pictures may be used. */
   function paint(g, pr, layers, target = null) {
-    const { W, H, dark, kind } = pr, tLay = now();
+    const { W, H, dark } = pr, tLay = now();
     // -- what each kind of copy shows now: its colour, and between which two places on its ladder it is full
     const t = still ? CLOCK_PERIOD / 2 : time(), N = set.N;
     const expo = clocksExposure(W, H, laid.maxPx || 0);
@@ -2050,7 +2049,6 @@ export function createClocksView(deps) {
     /** Whether the scrolls now stand on the sphere's shutter's canvas (the page tells its meters that a blur is on). */
     shuttered: () => (on && own && baked > 0 ? ownTaps : on && ball.isShown() ? ball.taps() : 0),
     shutterPasses: () => (ball.isShown() ? 1 : shutter.passes()),
-    ballStats: ball.stats,
     getGpuMetrics: () => (on && ball.isShown() ? ball.getGpuMetrics() : (on && shutter.isShown() ? shutter.getGpuMetrics() : null)),
     exposedMarks: () => on && own && baked > 0 && ownMarks,
     /** The length of that shutter's exposure, in steps of the picture: 1 the even step, up to 2 with its soft end. */

@@ -243,7 +243,7 @@ export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
     stops.push({ r: rStart, w: w0 }, { r: Math.min(Rpx, Math.max(rStart + 0.25, rFull)), w: 1 });
   }
   if (Rpx > stops[stops.length - 1].r + 1e-4) stops.push({ r: Rpx, w: 1 });
-  return { cx, cy, Rpx, klein: !!klein, rStart, rFull, stops };
+  return { cx, cy, Rpx, rStart, stops };
 }
 
 /**

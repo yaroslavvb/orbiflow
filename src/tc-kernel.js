@@ -424,7 +424,6 @@ export function tcCheck(base, set, images, m) {
 export function tcChecker(base, set) {
   const grp = tcGroup(base), gens = tcGens(base, set);
   const mats = grp ? grp.std.map(g => g.M) : [], orders = grp ? orderWords(grp.kind, mats) : [];
-  let ball;
   return (images, m) => {
     if (!grp || !gens || images.length !== gens.length) return { ok: false, bad: 'the generators are not these', std: null };
     const n = images.length ? images[0].p.length : 1;
@@ -959,7 +958,7 @@ function planOf(base, sig, link, clocks) {
   const pa = powTab(va), pb = powTab(vb), oa = pa.length, ob = pb.length;
   tc.lat = { e1: e1.slice(), e2: e2.slice(), inv: base.inv.slice(), frieze, pa, pb };
   const valOfSlide = (i, j) => mulTab[pa[((i % oa) + oa) % oa] * N + pb[((j % ob) + ob) % ob]];
-  let E1 = null, E2 = null;
+  let E1, E2;
   if (frieze) { E1 = [oa * e1[0], oa * e1[1]]; E2 = e2.slice(); } else {
     const cand = [];
     const R = Math.max(oa, ob) + 1;
