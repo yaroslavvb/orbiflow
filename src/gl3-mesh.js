@@ -72,6 +72,23 @@ function emitOpenGrid(G, rows, cols, atFn, col4, tFn, kind, nFn = null) {
   triGrid(G, b0, rows, cols);
 }
 
+/** A grid of points: NU columns of NV each, at(i, j). */
+const gridOf = (NU, NV, at) => Array.from({ length: NU }, (_, i) => Array.from({ length: NV }, (_, j) => at(i, j)));
+/** The sheet on such a grid, open or (closedU) round from its last column to its first. nFn: the normals, where they are
+ *  known: from a point's neighbours they are right only where the columns stand evenly. */
+function emitSurfaceGrid(G, pts, closedU, colFn, tFn, kind, nFn = null) {
+  const NU = pts.length, NV = pts[0].length;
+  G.room(NU * NV, (closedU ? NU : NU - 1) * (NV - 1) * 6);
+  const base = G.pn();
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const i0 = closedU ? (i + NU - 1) % NU : Math.max(0, i - 1), i1 = closedU ? (i + 1) % NU : Math.min(NU - 1, i + 1);
+    const nrm = nFn ? nFn(i, j) : safeNorm(cross(sub(pts[i1][j], pts[i0][j]), sub(pts[i][Math.min(NV - 1, j + 1)], pts[i][Math.max(0, j - 1)])), [0, 1, 0]);
+    G.put(pts[i][j], nrm, colFn(i, j), tFn(i, j), kind);
+  }
+  triGrid(G, base, NU, NV, closedU, false);
+  G.sheet(base, NU, NV, closedU, false);
+}
+
 /** How much more of its colour a bell's inside has than the inside of a neck's rim (0.55 of it, the rest the sand of the
  *  surface's other side: gl3.js, FS_PATCH): one looks into a bell, and half sand and half blue is gray. */
 export const BELL_IN = 1.35;
@@ -80,6 +97,8 @@ export const BELL_IN = 1.35;
 const bellCol = (deco, th, key, a = BELL_IN) => { const who = deco.port ? deco.port(key) : null, c = (who && who.color) || th.ink; return [c[0], c[1], c[2], a]; };
 const cuffCol = (deco, th, ...keys) => (keys.some((k) => chosen(deco, k)) ? th.hi : th.ink);
 const CUFF = 0.03;
+/** A cone point's own part is in its feature's colour. */
+const coneCol = (deco, th, ic) => (ic.f !== undefined && deco.color && deco.color(ic.f)) || th.ink;
 /** How thick a mirror is drawn (a red rail along the edge of the sheet), and how large the bead at its corner. */
 export const RAIL = 0.028;
 export const CORNER_BEAD = 0.048;
@@ -93,6 +112,8 @@ const fadeFrom = (rows) => { let k = 0; while (k + 1 < rows.length && rows[k + 1
 /** The mirrors of an end from its mouth (row 1) as far as they are all there: [[point, thickness]], for the rail that
  *  runs on into them. */
 const railInto = (rows, at, x) => rows.slice(1, fadeFrom(rows) + 1).map((w, k) => [at(k + 1, x), RAIL * w.thin]);
+/** A mirror along a line of points, as thick all the way. */
+const emitMirror = (G, pts, closed, col) => extrudeCurve(G, pts, closed, RAIL, col, 8);
 /** A rail along [[point, thickness]]. */
 const emitRail = (G, run, col) => { if (run.length >= 2) extrudeCurve(G, run.map((q) => q[0]), false, run.map((q) => q[1]), col, 8); };
 
@@ -426,7 +447,7 @@ export function emitPlate(G, p, deco, th, beads) {
   // Check if there is a single centered interior cone (for 3D Surface openCusps, cusps use open fading horns instead)
   const openCusps = !!(deco && deco.openCusps);
   const centerCone = pl.interiorCones.length === 1 && (!openCusps || !pl.interiorCones[0].cusp) && Math.hypot(pl.interiorCones[0].u, pl.interiorCones[0].v) < 1e-4 ? pl.interiorCones[0] : null;
-  const cConeCol = centerCone ? ((centerCone.f !== undefined && deco.color && deco.color(centerCone.f)) || th.ink) : th.ink;
+  const cConeCol = centerCone ? coneCol(deco, th, centerCone) : th.ink;
   // (a piece of the sphere itself, `pl.round`: its rows run along the great circles from its middle to its edge,
   // and each point has the sphere's own normal)
   const ball = pl.round || null;
@@ -519,8 +540,7 @@ export function emitPlate(G, p, deco, th, beads) {
   // Off-center interior cone spikes
   for (const ic of pl.interiorCones) {
     if (ic === centerCone) continue;
-    const cc = (ic.f !== undefined && deco.color && deco.color(ic.f)) || th.ink;
-    emitLocalSpike(G, ic.base, ic.dir, ic.r0, ic.h, cc, !!ic.cusp, openCusps);
+    emitLocalSpike(G, ic.base, ic.dir, ic.r0, ic.h, coneCol(deco, th, ic), !!ic.cusp, openCusps);
   }
   // Flared open half-funnel skirts + side mirror rails ('*|*|*' etc.)
   for (const hf of pl.halfFunnels || []) {
@@ -550,7 +570,7 @@ export function emitPlate(G, p, deco, th, beads) {
   const endAt = (hn) => (k, x) => { const w = hn.rows[k], u = w.mid[0] + hn.side[0] * w.half * x, v = w.mid[1] + hn.side[1] * w.half * x; return toW(u, v, Math.abs(x) === 1 ? 0 : sheet(u, v)); };
   const allMirror = rawContour.every((q) => q.mirror);
   if (allMirror) {
-    extrudeCurve(G, rawContour.map((q) => toW(q.u, q.v, q.h || 0)), true, RAIL, red, 8);
+    emitMirror(G, rawContour.map((q) => toW(q.u, q.v, q.h || 0)), true, red);
   } else {
     // (a run of mirror: the contour's points from `from` to `to`. Where it ends at a mouth of a corner at infinity it
     // runs on along that side of the open end, thinner and thinner, and fades: open-end.js)
@@ -598,6 +618,24 @@ export function emitPlate(G, p, deco, th, beads) {
 }
 
 /**
+ * The mirror round the edge of a tube or a band: closed, or from one corner at infinity round to the next (out of the one's
+ * end, along the rim, into the other's), and those ends. ends: each { x (its middle along the rim), wide (half its mouth
+ * there), rows, at, nrm }. The rim: turn round, a column of the sheet at each of cols, its point at(x); way: the side of
+ * an end from which one goes on; sheet: as emitEnd has it.
+ */
+function emitRim(G, ends, { turn, cols, at, way = 1, sheet = null }, red) {
+  if (!ends.length) emitMirror(G, cols.map((x) => at(x)), true, red);
+  ends.forEach((a, n) => {
+    const b = ends[(n + 1) % ends.length], from = a.x + a.wide, till = b.x - b.wide + (n + 1 === ends.length ? turn : 0), run = railInto(a.rows, a.at, way).reverse();
+    const between = cols.flatMap((x) => [x - turn, x, x + turn]).filter((x) => x > from + 1e-6 && x < till - 1e-6).sort((x, y) => x - y);
+    for (const x of [from, ...between, till]) run.push([at(x), RAIL]);
+    run.push(...railInto(b.rows, b.at, -way));
+    emitRail(G, run, red);
+  });
+  for (const a of ends) emitEnd(G, a.rows, a.at, { rail: red, sheet, nrm: a.nrm });
+}
+
+/**
  * Emit a parametric 3D tube / annulus / Mobius / frieze strip / rosette piece (piece.shape === 'tube').
  */
 export function emitTube(G, p, deco, th, beads) {
@@ -615,37 +653,18 @@ export function emitTube(G, p, deco, th, beads) {
     triGrid(G, base, NU, NV, true, false);
     G.sheet(base, NU, NV, true, false);
   };
-  // (nFn: the normals, where they are known. From a point's neighbours they are right only where the columns stand evenly)
-  const emitSurfaceGrid = (pts, closedU, closedV, colFn, tFn, kind, nFn = null) => {
-    const NU = pts.length, NV = pts[0].length;
-    G.room(NU * NV, (closedU ? NU : NU - 1) * (closedV ? NV : NV - 1) * 6);
-    const base = G.pn();
-    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
-      const i0 = closedU ? (i + NU - 1) % NU : Math.max(0, i - 1), i1 = closedU ? (i + 1) % NU : Math.min(NU - 1, i + 1);
-      const j0 = closedV ? (j + NV - 1) % NV : Math.max(0, j - 1), j1 = closedV ? (j + 1) % NV : Math.min(NV - 1, j + 1);
-      const nrm = nFn ? nFn(i, j) : safeNorm(cross(sub(pts[i1][j], pts[i0][j]), sub(pts[i][j1], pts[i][j0])), [0, 1, 0]);
-      G.put(pts[i][j], nrm, colFn(i, j), tFn(i, j), kind);
-    }
-    triGrid(G, base, NU, NV, closedU, closedV);
-    G.sheet(base, NU, NV, closedU, closedV);
-  };
+  const wall = (ph, z) => off([tb.waistR * Math.cos(ph), tb.waistR * Math.sin(ph), z]);
 
   if (tb.variant === 'hyperboloid') {
     if (tb.style === 'cylinder') {
-      const NU = 48, NV = 20, pts = Array.from({ length: NU }, (_, i) => {
-        const ph = (2 * Math.PI * i) / NU, cs = Math.cos(ph), sn = Math.sin(ph);
-        return Array.from({ length: NV }, (_, j) => {
-          const s = (2 * j) / (NV - 1) - 1;
-          return off([tb.waistR * cs, tb.waistR * sn, tb.halfH * s]);
-        });
-      });
-      emitSurfaceGrid(pts, true, false, () => fc4, (_, j) => 1 - Math.abs((2 * j) / (NV - 1) - 1), 2);
+      const NU = 48, NV = 20, { cs, sn } = sectorTable(NU);
+      emitSurfaceGrid(G, gridOf(NU, NV, (i, j) => off([tb.waistR * cs[i], tb.waistR * sn[i], tb.halfH * ((2 * j) / (NV - 1) - 1)])), true, () => fc4, (_, j) => 1 - Math.abs((2 * j) / (NV - 1) - 1), 2);
       return;
     }
     // ff: two bells, each in its own funnel's colour, and the one cut where they meet (figure.js, TUBE_REACH has the note)
     const phis = Array.from({ length: 64 }, (_, i) => (2 * Math.PI * i) / 64);
     for (const f of tb.funnels) emitBell(f, phis);
-    extrudeCurve(G, phis.map((ph) => off([tb.waistR * Math.cos(ph), tb.waistR * Math.sin(ph), 0])), true, CUFF, cuffCol(deco, th, ...tb.funnels.map((f) => f.key)), 8);
+    extrudeCurve(G, phis.map((ph) => wall(ph, 0)), true, CUFF, cuffCol(deco, th, ...tb.funnels.map((f) => f.key)), 8);
     return;
   }
 
@@ -653,7 +672,7 @@ export function emitTube(G, p, deco, th, beads) {
     const NU = 56, NV = 18;
     // Its mirrors go round it level, with a tooth for every corner one can reach and an open end for one at infinity
     // (rim.js): '**' (no corner), '*3*' (on one), '*22*22' (on both), 'f*23' (on the one beside its bell)
-    const rims = tubeRims(tb), phis = columnsFor(NU, rims.map((q) => q.rim)), round = (ph, r, z) => off([r * Math.cos(ph), r * Math.sin(ph), z]);
+    const rims = tubeRims(tb), phis = columnsFor(NU, rims.map((q) => q.rim));
     const edgeZ = ({ rim, way, foot }, ph) => way * (foot + rim.highAt(ph)), wallN = (ph) => turn([Math.cos(ph), Math.sin(ph), 0]);
     const drawRims = () => {
       for (const q of rims) {
@@ -662,18 +681,9 @@ export function emitTube(G, p, deco, th, beads) {
           if (!far) return;
           const rows = endRows(rim.half[i]);
           const phiAt = (k, x) => rim.mid(i) + (way * x * rows[k].half) / tb.waistR;
-          ends.push({ phi: rim.mid(i), wide: rim.wide[i], rows, at: (k, x) => round(phiAt(k, x), tb.waistR, way * (foot + rim.high + rows[k].up)), nrm: (k, x) => wallN(phiAt(k, x)) });
+          ends.push({ x: rim.mid(i), wide: rim.wide[i], rows, at: (k, x) => wall(phiAt(k, x), way * (foot + rim.high + rows[k].up)), nrm: (k, x) => wallN(phiAt(k, x)) });
         });
-        if (!ends.length) { extrudeCurve(G, phis.map((ph) => round(ph, tb.waistR, edgeZ(q, ph))), true, RAIL, red, 8); continue; }
-        // (the mirror from one corner at infinity round to the next: out of the one's end, along the rim, into the other's)
-        ends.forEach((a, n) => {
-          const b = ends[(n + 1) % ends.length], from = a.phi + a.wide, till = b.phi - b.wide + (n + 1 === ends.length ? 2 * Math.PI : 0), run = railInto(a.rows, a.at, way).reverse();
-          const between = phis.flatMap((ph) => [ph - 2 * Math.PI, ph, ph + 2 * Math.PI]).filter((ph) => ph > from + 1e-6 && ph < till - 1e-6).sort((x, y) => x - y);
-          for (const ph of [from, ...between, till]) run.push([round(ph, tb.waistR, edgeZ(q, ph)), RAIL]);
-          run.push(...railInto(b.rows, b.at, -way));
-          emitRail(G, run, red);
-        });
-        for (const a of ends) emitEnd(G, a.rows, a.at, { rail: red, nrm: a.nrm });
+        emitRim(G, ends, { turn: 2 * Math.PI, cols: phis, at: (ph) => wall(ph, edgeZ(q, ph)), way }, red);
       }
       emitCornerBeads(p, deco, red, beads);
     };
@@ -682,18 +692,18 @@ export function emitTube(G, p, deco, th, beads) {
       // Up from its mirror: the bell, in the funnel's colour (f∗). With corners on the mirror (f∗23), a body first, as far
       // as the funnel's cuff
       if (tb.body) {
-        emitSurfaceGrid(phis.map((ph) => Array.from({ length: 9 }, (_, k) => round(ph, tb.waistR, edgeZ(rims[0], ph) * (1 - k / 8)))), true, false, () => bodyCol, () => 1, 0, (i) => wallN(phis[i]));
+        emitSurfaceGrid(G, phis.map((ph) => Array.from({ length: 9 }, (_, k) => wall(ph, edgeZ(rims[0], ph) * (1 - k / 8)))), true, () => bodyCol, () => 1, 0, (i) => wallN(phis[i]));
         // (the ring at the cuff hangs a hair low: at home a sliver of its far side stood over the near lip of the bell)
-        extrudeCurve(G, phis.map((ph) => round(ph, tb.waistR, -0.6 * CUFF)), true, CUFF, cuffCol(deco, th, tb.funnels[0].key), 8);
+        extrudeCurve(G, phis.map((ph) => wall(ph, -0.6 * CUFF)), true, CUFF, cuffCol(deco, th, tb.funnels[0].key), 8);
       }
       emitBell(tb.funnels[0], phis);
       drawRims();
       return;
     }
-    const pts = phis.map((ph) => { const z1 = edgeZ(rims[0], ph), z0 = edgeZ(rims[1], ph); return Array.from({ length: NV }, (_, j) => round(ph, tb.waistR, z0 + ((z1 - z0) * j) / (NV - 1))); });
-    emitSurfaceGrid(pts, true, false, () => bodyCol, () => 1, 0, (i) => wallN(phis[i]));
+    const pts = phis.map((ph) => { const z1 = edgeZ(rims[0], ph), z0 = edgeZ(rims[1], ph); return Array.from({ length: NV }, (_, j) => wall(ph, z0 + ((z1 - z0) * j) / (NV - 1))); });
+    emitSurfaceGrid(G, pts, true, () => bodyCol, () => 1, 0, (i) => wallN(phis[i]));
     drawRims();
-    if (rims[1].rim.k > 0) extrudeCurve(G, phis.map((ph) => round(ph, tb.waistR, 0)), true, 0.020, th.ink, 8);
+    if (rims[1].rim.k > 0) extrudeCurve(G, phis.map((ph) => wall(ph, 0)), true, 0.020, th.ink, 8);
     return;
   }
 
@@ -708,7 +718,7 @@ export function emitTube(G, p, deco, th, beads) {
     const bell = tb.funnels ? bellCol(deco, th, tb.funnels[0].key, 1) : null;
     if (bell) extrudeCurve(G, us.slice(0, -1).map((u) => ptM(u, 0)), true, CUFF, cuffCol(deco, th, tb.funnels[0].key), 8);
     // One-sided Möbius surface uses uniform th.front (kind=3) so there is zero artificial teal/sand seam!
-    emitSurfaceGrid(pts, false, false, (_, j) => {
+    emitSurfaceGrid(G, pts, false, (_, j) => {
       if (bell) return bell;
       const s = Math.abs((2 * j) / (NV - 1) - 1);
       const rgb = isMirror ? th.front : mix3(th.front, fCol, smooth01(0.64, 1.0, s) * 0.68);
@@ -721,16 +731,9 @@ export function emitTube(G, p, deco, th, beads) {
         if (!far) return;
         const rows = endRows(rim.half[i]), u0 = 2 * rim.mid(i), wide = 2 * rim.wide[i];
         const uAt = (k, x) => u0 + (x * wide * rows[k].half) / rim.half[i], sUp = (k) => 1 + (rim.high + rows[k].up) / tb.halfH;
-        ends.push({ u: u0, wide, rows, at: (k, x) => ptM(uAt(k, x), sUp(k)), nrm: (k, x) => bandN(uAt(k, x), sUp(k)) });
+        ends.push({ x: u0, wide, rows, at: (k, x) => ptM(uAt(k, x), sUp(k)), nrm: (k, x) => bandN(uAt(k, x), sUp(k)) });
       });
-      if (!ends.length) extrudeCurve(G, all.map((u) => ptM(u, edgeS(u))), true, RAIL, red, 8);
-      ends.forEach((a, n) => {
-        const b = ends[(n + 1) % ends.length], from = a.u + a.wide, till = b.u - b.wide + (n + 1 === ends.length ? 4 * Math.PI : 0), run = railInto(a.rows, a.at, 1).reverse();
-        for (const u of [from, ...all.flatMap((x) => [x, x + 4 * Math.PI]).filter((x) => x > from + 1e-6 && x < till - 1e-6).sort((x, y) => x - y), till]) run.push([ptM(u, edgeS(u)), RAIL]);
-        run.push(...railInto(b.rows, b.at, -1));
-        emitRail(G, run, red);
-      });
-      for (const a of ends) emitEnd(G, a.rows, a.at, { rail: red, sheet: th.front, nrm: a.nrm });
+      emitRim(G, ends, { turn: 4 * Math.PI, cols: all, at: (u) => ptM(u, edgeS(u)), sheet: th.front }, red);
       emitCornerBeads(p, deco, red, beads);
     }
     return;
@@ -741,51 +744,41 @@ export function emitTube(G, p, deco, th, beads) {
     // up the screen and its y towards the eye.
     const R = tb.reach, eps = 1e-3;
     if (tb.style === 'cone') {
-      const NU = 48, NV = 26, NT = 12, sA = tb.sinA, cA = tb.cosA, ap = tb.apex;
-      const ptC = (i, s) => { const ph = (2 * Math.PI * i) / NU; return off([ap[0] + s * sA * Math.cos(ph), ap[1] + s * sA * Math.sin(ph), ap[2] - s * cA]); };
+      const NU = 48, NV = 26, NT = 12, sA = tb.sinA, cA = tb.cosA, ap = tb.apex, { cs, sn } = sectorTable(NU);
+      const ptC = (i, s) => off([ap[0] + s * sA * cs[i], ap[1] + s * sA * sn[i], ap[2] - s * cA]);
       // (rows from the rim up to the point, so that the outside of the cone is its front. The side, fading to its
       // rim; then the point's own part, in the feature's colour at the very point.)
       const cone = (tb.cones || [])[0], s1 = cone ? cone.h / Math.max(1e-6, cA) : 0.3 * R;
-      const side = Array.from({ length: NU }, (_, i) => Array.from({ length: NV }, (_, j) => ptC(i, R - (R - s1) * (j / (NV - 1)))));
-      emitSurfaceGrid(side, true, false, () => fc4, (_, j) => j / (NV - 1), 2);
-      const cc = cone && chosen(deco, cone.key) ? th.hi : ((cone && cone.f !== undefined && deco.color && deco.color(cone.f)) || th.ink);
+      emitSurfaceGrid(G, gridOf(NU, NV, (i, j) => ptC(i, R - (R - s1) * (j / (NV - 1)))), true, () => fc4, (_, j) => j / (NV - 1), 2);
+      const cc = !cone ? th.ink : chosen(deco, cone.key) ? th.hi : coneCol(deco, th, cone);
       const c4 = [cc[0], cc[1], cc[2], 1];
-      const tip = Array.from({ length: NU }, (_, i) => Array.from({ length: NT }, (_, j) => ptC(i, s1 - (s1 - eps) * (j / (NT - 1)))));
-      emitSurfaceGrid(tip, true, false, () => c4, (_, j) => 1 - j / (NT - 1), 0);
+      emitSurfaceGrid(G, gridOf(NU, NT, (i, j) => ptC(i, s1 - (s1 - eps) * (j / (NT - 1)))), true, () => c4, (_, j) => 1 - j / (NT - 1), 0);
       return;
     }
     if (tb.style === 'wedge') {
       // (flat, facing the eye: the corner below, a mirror up either side, pi / n between them)
       const w = Math.PI / tb.n, NU = Math.max(4, 2 * Math.ceil(24 / tb.n)), NV = 22, ap = tb.apex;
       const ptW = (a, rho) => off([ap[0] - rho * Math.sin(a), ap[1], ap[2] + rho * Math.cos(a)]);
-      const pts = Array.from({ length: NU + 1 }, (_, i) => { const a = -w / 2 + (w * i) / NU; return Array.from({ length: NV }, (_, j) => ptW(a, eps + (R - eps) * (j / (NV - 1)))); });
-      emitSurfaceGrid(pts, false, false, () => fc4, (_, j) => 1 - j / (NV - 1), 2);
-      extrudeCurve(G, [ptW(-w / 2, 0), ptW(-w / 2, R)], false, 0.028, red, 8);
-      extrudeCurve(G, [ptW(w / 2, 0), ptW(w / 2, R)], false, 0.028, red, 8);
+      emitSurfaceGrid(G, gridOf(NU + 1, NV, (i, j) => ptW(-w / 2 + (w * i) / NU, eps + (R - eps) * (j / (NV - 1)))), false, () => fc4, (_, j) => 1 - j / (NV - 1), 2);
+      emitMirror(G, [ptW(-w / 2, 0), ptW(-w / 2, R)], false, red);
+      emitMirror(G, [ptW(w / 2, 0), ptW(w / 2, R)], false, red);
       emitCornerBeads(p, deco, red, beads);
       return;
     }
     // (the plane: a disc that faces the eye. With one mirror: the half of it beside the mirror, which stands upright)
     const half = tb.style === 'half', NU = half ? 28 : 56, NV = 16;
     const ptD = (i, rho) => { const a = half ? -Math.PI / 2 + (Math.PI * i) / NU : (2 * Math.PI * i) / NU; return off([-rho * Math.cos(a), 0, -rho * Math.sin(a)]); };
-    const pts = Array.from({ length: half ? NU + 1 : NU }, (_, i) => Array.from({ length: NV }, (_, j) => ptD(i, eps + (R - eps) * (j / (NV - 1)))));
-    emitSurfaceGrid(pts, !half, false, () => fc4, (_, j) => 1 - j / (NV - 1), 2);
-    if (half) extrudeCurve(G, [off([0, 0, -R]), off([0, 0, R])], false, 0.028, red, 8);
+    emitSurfaceGrid(G, gridOf(half ? NU + 1 : NU, NV, (i, j) => ptD(i, eps + (R - eps) * (j / (NV - 1)))), !half, () => fc4, (_, j) => 1 - j / (NV - 1), 2);
+    if (half) emitMirror(G, [off([0, 0, -R]), off([0, 0, R])], false, red);
     return;
   }
 
   // variant === 'strip' (5 non-cylindrical friezes: ∞*, *∞∞, 22∞, 2*∞, *22∞)
   if (tb.style === 'half-cylinder') {
-    const NU = 48, NV = 20;
-    const pts = Array.from({ length: NU }, (_, i) => {
-      const ph = (2 * Math.PI * i) / NU, cs = Math.cos(ph), sn = Math.sin(ph);
-      return Array.from({ length: NV }, (_, j) => {
-        const s = j / (NV - 1);
-        return off([tb.halfH * (0.85 - 1.85 * s), tb.waistR * sn, tb.waistR * cs]);
-      });
-    });
-    emitSurfaceGrid(pts, true, false, () => fc4, (_, j) => 1 - j / (NV - 1), 2);
-    extrudeCurve(G, pts.map((col) => col[0]), true, 0.028, red, 8);
+    const NU = 48, NV = 20, { cs, sn } = sectorTable(NU);
+    const pts = gridOf(NU, NV, (i, j) => off([tb.halfH * (0.85 - 1.85 * (j / (NV - 1))), tb.waistR * sn[i], tb.waistR * cs[i]]));
+    emitSurfaceGrid(G, pts, true, () => fc4, (_, j) => 1 - j / (NV - 1), 2);
+    emitMirror(G, pts.map((col) => col[0]), true, red);
     return;
   }
   if (tb.style === 'half-pillow') {
@@ -798,40 +791,30 @@ export function emitTube(G, p, deco, th, beads) {
     // and the same normals along the row they share: the near end, where a corner's point is told in its feature's
     // colour as a spike's is (kind 0: t is how far from the point), and the rest, which fades where the tube runs
     // out (kind 2). Along the shared row neither tints.
-    const NU = 64, NV = 34, J0 = 14;
+    const NU = 64, NV = 34, J0 = 14, { cs, sn } = sectorTable(NU);
     const PILLOW_SEAM_AT = tb.seamAt || 0.85, PILLOW_SEAM_HALF = tb.seamHalf || 0.92, EAR_REACH = tb.earReach || 0.36, EAR_TINT = tb.earTint || 0.34;
     const sOf = (j) => Math.pow(j / (NV - 1), 1.7);
-    const ears = (tb.cones || []).filter((ic) => ic.corner).map((ic) => ({ c: ic.corner, d: sub(ic.tip, ic.corner), tip: ic.tip, col: (ic.f !== undefined && deco.color && deco.color(ic.f)) || th.ink }));
-    const loc = Array.from({ length: NU }, (_, i) => {
-      const ph = (2 * Math.PI * i) / NU, cs = Math.cos(ph), sn = Math.sin(ph);
-      return Array.from({ length: NV }, (_, j) => {
-        const s = sOf(j);
-        // Plump rounded closed pillow nose on left (s=0) smoothly opening into cylinder on right (s=1)
-        const nose = Math.sqrt(Math.max(0, Math.min(1, s * 6)));
-        const open = 0.28 * nose + 0.72 * Math.pow(smooth01(0, 1, s), 0.65);
-        const zScale = PILLOW_SEAM_HALF + (1 - PILLOW_SEAM_HALF) * nose;
-        const q = [tb.halfH * (PILLOW_SEAM_AT - (1 + PILLOW_SEAM_AT) * s), 0.42 * open * sn, tb.waistR * zScale * cs];
-        for (const e of ears) {
-          const d = Math.hypot(q[0] - e.c[0], q[1] - e.c[1], q[2] - e.c[2]);
-          if (d >= EAR_REACH) continue;
-          const w = (1 - d / EAR_REACH) * (1 - d / EAR_REACH);
-          return [q[0] + w * e.d[0], q[1] + w * e.d[1], q[2] + w * e.d[2]];
-        }
-        return q;
-      });
+    const ears = (tb.cones || []).filter((ic) => ic.corner).map((ic) => ({ c: ic.corner, d: sub(ic.tip, ic.corner), tip: ic.tip, col: coneCol(deco, th, ic) }));
+    const loc = gridOf(NU, NV, (i, j) => {
+      const s = sOf(j);
+      // Plump rounded closed pillow nose on left (s=0) smoothly opening into cylinder on right (s=1)
+      const nose = Math.sqrt(Math.max(0, Math.min(1, s * 6)));
+      const open = 0.28 * nose + 0.72 * Math.pow(smooth01(0, 1, s), 0.65);
+      const zScale = PILLOW_SEAM_HALF + (1 - PILLOW_SEAM_HALF) * nose;
+      const q = [tb.halfH * (PILLOW_SEAM_AT - (1 + PILLOW_SEAM_AT) * s), 0.42 * open * sn[i], tb.waistR * zScale * cs[i]];
+      for (const e of ears) {
+        const d = Math.hypot(q[0] - e.c[0], q[1] - e.c[1], q[2] - e.c[2]);
+        if (d >= EAR_REACH) continue;
+        const w = (1 - d / EAR_REACH) * (1 - d / EAR_REACH);
+        return [q[0] + w * e.d[0], q[1] + w * e.d[1], q[2] + w * e.d[2]];
+      }
+      return q;
     });
     const pts = loc.map((col) => col.map(off));
     // (at the two ends of the seam the grid's own two ways are one: there the normal is the way the corner points)
     const endN = (i) => { const e = ears.length === 2 ? ears[i < NU / 4 || i >= (3 * NU) / 4 ? 0 : 1] : null; return e ? safeNorm(e.d, [1, 0, 0]) : [1, 0, 0]; };
     const nrmAt = (i, j) => safeNorm(cross(sub(pts[(i + 1) % NU][j], pts[(i + NU - 1) % NU][j]), sub(pts[i][Math.min(NV - 1, j + 1)], pts[i][Math.max(0, j - 1)])), endN(i));
-    const part = (ja, jb, kind, colFn, tFn) => {
-      const rows = jb - ja + 1;
-      G.room(NU * rows, NU * (rows - 1) * 6);
-      const base = G.pn();
-      for (let i = 0; i < NU; i++) for (let j = ja; j <= jb; j++) G.put(pts[i][j], nrmAt(i, j), colFn(i, j), tFn(i, j), kind);
-      triGrid(G, base, NU, rows, true, false);
-      G.sheet(base, NU, rows, true, false);
-    };
+    const part = (ja, jb, kind, colFn, tFn) => emitSurfaceGrid(G, pts.map((col) => col.slice(ja, jb + 1)), true, (i, j) => colFn(i, ja + j), (i, j) => tFn(i, ja + j), kind, (i, j) => nrmAt(i, ja + j));
     const earOf = (i, j) => { let best = null, bd = Infinity; for (const e of ears) { const q = loc[i][j], d = Math.hypot(q[0] - e.tip[0], q[1] - e.tip[1], q[2] - e.tip[2]); if (d < bd) { bd = d; best = e; } } return best ? { e: best, d: bd } : null; };
     part(0, J0, 0, (i, j) => { const n = earOf(i, j); return n ? [n.e.col[0], n.e.col[1], n.e.col[2], 1] : fc4; }, (i, j) => { const n = earOf(i, j); return n ? Math.min(1, n.d / EAR_TINT) : 1; });
     part(J0, NV - 1, 2, () => fc4, (_, j) => 1 - sOf(j));
@@ -855,27 +838,24 @@ export function emitTube(G, p, deco, th, beads) {
       return toW(u, v, h);
     });
   });
-  emitSurfaceGrid(pts, false, false, () => fc4, (i) => {
+  emitSurfaceGrid(G, pts, false, () => fc4, (i) => {
     const su = round ? (uOf(i) - u0) / (u1 - u0) : i / (NU - 1);
     return tb.style === 'parallel' ? 1 - Math.abs(2 * su - 1) : 1 - su;
   }, 2);
   const topEdge = pts.map((col) => col[NV - 1]), botEdge = pts.map((col) => col[0]), leftEdge = pts[0];
   if (tb.style === 'parallel') {
-    extrudeCurve(G, topEdge, false, 0.028, red, 8);
-    extrudeCurve(G, botEdge, false, 0.028, red, 8);
+    emitMirror(G, topEdge, false, red);
+    emitMirror(G, botEdge, false, red);
   } else if (tb.style === 'corner-strip') {
-    extrudeCurve(G, topEdge, false, 0.028, red, 8);
-    extrudeCurve(G, leftEdge, false, 0.028, red, 8);
-    extrudeCurve(G, botEdge, false, 0.028, red, 8);
+    emitMirror(G, topEdge, false, red);
+    emitMirror(G, leftEdge, false, red);
+    emitMirror(G, botEdge, false, red);
     emitCornerBeads(p, deco, red, beads);
   } else {
     // 'cone-strip' (2*∞): one mirror, in along one long edge, round the near end and out along the other; the cone
     // point of order 2 in the round of it; faded where the strip runs out
-    extrudeCurve(G, [...topEdge].reverse().concat([toW(u0, 0, 0)], botEdge), false, 0.028, red, 8);
-    for (const ic of tb.cones || []) {
-      const cc = (ic.f !== undefined && deco.color && deco.color(ic.f)) || th.ink;
-      emitLocalSpike(G, off(ic.base), ic.dir, ic.r0, ic.h, cc, false);
-    }
+    emitMirror(G, [...topEdge].reverse().concat([toW(u0, 0, 0)], botEdge), false, red);
+    for (const ic of tb.cones || []) emitLocalSpike(G, off(ic.base), ic.dir, ic.r0, ic.h, coneCol(deco, th, ic), false);
   }
 }
 
