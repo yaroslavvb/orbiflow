@@ -80,9 +80,9 @@ import { printedShape } from './printed-shapes.js';
 import { createSurfaceViews } from './page-surface-views.js';
 import { createGuestKinds } from './page-guest-kinds.js';
 import { installPageApi } from './page-api.js';
-import { createPageState } from './page-state.js';
 import { shaderCompile } from './shader-compile.js';
 import { createShaderProgressUI, firstBusy } from './shader-progress-ui.js';
+import { createPageState } from './page-state.js';
 
 const $ = (id) => document.getElementById(id);
 const INITIAL_SEARCH = typeof location !== 'undefined' ? (location.search || '') : '';
@@ -536,6 +536,7 @@ const page = createPageState({
   get featAt() { return featAt; }, set featAt(v) { featAt = v; },
   get chartKind() { return chartKind; }, set chartKind(v) { chartKind = v; },
   get uhpAngle() { return uhpAngle; }, set uhpAngle(v) { uhpAngle = v; },
+  get zoomAxis() { return zoomAxis; }, set zoomAxis(v) { zoomAxis = v; },
   get riemannView() { return riemannView; }, set riemannView(v) { riemannView = v; },
   get patZoom() { return patZoom; }, set patZoom(v) { patZoom = v; },
   get home() { return home; }, set home(v) { home = v; },
@@ -549,6 +550,7 @@ const page = createPageState({
   get printWant() { return printWant; }, set printWant(v) { printWant = v; },
   get marksHis() { return marksHis; }, set marksHis(v) { marksHis = v; },
   get openCut() { return openCut; }, set openCut(v) { openCut = v; },
+  get centreAt() { return centreAt; }, set centreAt(v) { centreAt = v; },
   get glide() { return glide; }, set glide(v) { glide = v; },
   get pendingSlide() { return pendingSlide; }, set pendingSlide(v) { pendingSlide = v; },
   get slideUntil() { return slideUntil; }, set slideUntil(v) { slideUntil = v; },
@@ -583,6 +585,7 @@ const page = createPageState({
   get toy() { return toy; }, set toy(v) { toy = v; },
   get toyAsked() { return toyAsked; }, set toyAsked(v) { toyAsked = v; },
   get addrLast() { return addrLast; }, set addrLast(v) { addrLast = v; },
+  get urlDebug() { return urlDebug; }, set urlDebug(v) { urlDebug = v; },
   get dirty2() { return dirty2; }, set dirty2(v) { dirty2 = v; },
   get dirty3() { return dirty3; }, set dirty3(v) { dirty3 = v; },
   get sc() { return sc; }, set sc(v) { sc = v; },
@@ -3185,7 +3188,7 @@ function lightPlace(pt) {
 }
 centreUI = installCentrePop({
   $,
-  getModel: () => m,
+  page,
   figureAlone,
   resetFigure,
   centre,
@@ -3275,7 +3278,7 @@ const inputUI = installPageInputListeners({
   isTimeColorOpen: () => tcDialog.isOpen(), closeTimeColor: () => tcDialog.close(true),
   activeTouchPtrs, activeAllPtrs, setLastInputAt: (v) => { lastInputAt = v; },
   setLastGestureTouch: (v) => { lastGestureTouch = v; }, setLastWheelAt: (v) => { lastWheelAt = v; },
-  setZKeyHeld: (v) => { zKeyHeld = v; }, setDirty2: (v) => { dirty2 = v; }, setDirty3: (v) => { dirty3 = v; },
+  setDirty2: (v) => { dirty2 = v; }, setDirty3: (v) => { dirty3 = v; },
   request, isTypingTarget, isPainting: () => painting(),
   page,
 });

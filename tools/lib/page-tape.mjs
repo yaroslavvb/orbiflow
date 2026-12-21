@@ -933,7 +933,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
       snapshot: () => ({ tier: 0, gpuClass: cfg.gpuClass || 'desktop_high', mode: 'auto' }),
       noteMotion: () => {}, noteRest: () => {},
     });
-    const meter = part('meter', { noteFrameLag: () => {}, fillEndSkipInfo: () => {}, getQualityNow: () => ({ tier: 0 }) });
+    const meter = part('meter', { noteFrameLag: () => {}, syncPlayPacing: () => {}, fillEndSkipInfo: () => {}, getQualityNow: () => ({ tier: 0 }) });
     // (the sync monitor, src/vsync.js's, as the page hands it to the loop on pageFidelity: since 2c8e1f0 the loop tells
     //  it of a beat the pacer refused while the frame had work, paced(t). It answers nothing; what it makes of the beat,
     //  an episode's clockTiming, is the meters' tape's, tools/meter-tape.mjs)

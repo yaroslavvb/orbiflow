@@ -1,17 +1,37 @@
 {
  "about": "The census of the page's state (tools/state-census.mjs; spec-state §1): what may only fall in the refactor's own lanes. bags: each bag page.js hands a part, by its call (a second bag of one call is #2), with the keys it hands by name (page, the record itself, not counted in a bag of the ten page parts; handed to any other bag it is a key like any other), how many, and its getters and setters of a field with the field each gets or sets (of). writers: each field's files that write it (page.js outside its bags and its façade, the receiver of a setter or of a closure that writes it, any file of src/ that writes page.<rec>.<field>). unseen: the forms through which a file could write a field the census cannot name. totals: the sums of the bags. Held only where the tree's tests are asked for (ORBIFLOW_STATE_TREE=1), so never in a feature's run: a state lane absorbs what features added as its first commit (--init, its rise named with the commits that brought it), and in its own work only lowers it (--tighten).",
  "bags": {
+  "createIos120HzController": {
+   "file": "vendor/motion/ios-120hz.js",
+   "handed": 9,
+   "getters": 0,
+   "setters": 0,
+   "keys": [
+    "allowAutoRelock",
+    "autoRelockKey",
+    "beforeNavigate",
+    "canAutoRelockNow",
+    "inCrossOriginFrame",
+    "metaKey",
+    "restoreKey",
+    "scopeHint",
+    "swUrl"
+   ],
+   "of": {}
+  },
   "createStage3": {
    "file": "gl3.js",
-   "handed": 10,
+   "handed": 12,
    "getters": 1,
    "setters": 0,
    "keys": [
+    "asyncCompile",
     "isWheelZoomKey",
     "loop",
     "onChange",
     "onFrame",
     "onIdle",
+    "onShadersReady",
     "onStill",
     "onTap",
     "pacer",
@@ -24,16 +44,18 @@
   },
   "createFluidLoop": {
    "file": "fluid-loop.js",
-   "handed": 26,
+   "handed": 34,
    "getters": 4,
    "setters": 0,
    "keys": [
+    "asyncCompile",
     "canvas",
     "choose",
     "fluidBarEl",
     "fluidBtns",
     "getCellScale",
     "getChartKind",
+    "getClocksView",
     "getDisc",
     "getModel",
     "getMotionShutter",
@@ -41,15 +63,21 @@
     "getProgramme",
     "getRiemannView",
     "getTier",
+    "getTorusCell",
     "getUhpAngle",
     "hitAt",
     "isDark",
     "isDecomposing",
     "isPrintPaused",
     "isShown2",
+    "onJetStyle",
+    "onJetWells",
     "onJetsLook",
+    "onLoopStatus",
     "onPaneOff",
     "onSetPrint",
+    "onTurnSolve",
+    "onUiSync",
     "perf",
     "promote",
     "request",
@@ -64,10 +92,11 @@
   },
   "createDisc": {
    "file": "disc.js",
-   "handed": 12,
+   "handed": 14,
    "getters": 1,
    "setters": 0,
    "keys": [
+    "asyncCompile",
     "isPainting",
     "isWheelZoomKey",
     "onMotion",
@@ -77,6 +106,7 @@
     "onPan",
     "onPanEnd",
     "onReset",
+    "onShadersReady",
     "onTap",
     "onTurn",
     "onZoom"
@@ -87,13 +117,14 @@
   },
   "createPaneBridge": {
    "file": "page-pane.js",
-   "handed": 15,
+   "handed": 16,
    "getters": 3,
    "setters": 0,
    "keys": [
     "canvas",
     "ensureCommas",
     "finishGlSync",
+    "getClocksView",
     "getDisc",
     "getFeats",
     "getLastFrameBlurred",
@@ -188,7 +219,7 @@
   },
   "createViewsUI": {
    "file": "page-views.js",
-   "handed": 20,
+   "handed": 23,
    "getters": 2,
    "setters": 0,
    "keys": [
@@ -203,7 +234,9 @@
     "getTabPatternEl",
     "getWorkEl",
     "hostFoot",
+    "isUnfoldOpen",
     "onViewsNoteChange",
+    "onWhy",
     "setChart",
     "stage2",
     "still",
@@ -211,7 +244,8 @@
     "viewsKey",
     "viewsNote",
     "viewsNowName",
-    "viewsRowsEl"
+    "viewsRowsEl",
+    "whyNot"
    ],
    "of": {
     "getChartKind": "get chartKind",
@@ -356,17 +390,21 @@
   },
   "createPlayController": {
    "file": "play-controller.js",
-   "handed": 44,
+   "handed": 48,
    "getters": 7,
    "setters": 0,
    "keys": [
     "activeEuclidChart",
     "address",
     "clearGlide",
+    "deferAddress",
     "deferPlay",
+    "deferStop",
     "fenceFlat",
     "finishMoves",
     "fluidMarkDirty",
+    "getAnimPauseBtn",
+    "getCatalogLine",
     "getChartKind",
     "getDisc",
     "getGoBtn",
@@ -417,8 +455,8 @@
   },
   "createSceneHelper": {
    "file": "page-scene.js",
-   "handed": 39,
-   "getters": 12,
+   "handed": 40,
+   "getters": 11,
    "setters": 0,
    "keys": [
     "activeEuclidChart",
@@ -431,6 +469,7 @@
     "fluidy",
     "getActive",
     "getChartKind",
+    "getClocksView",
     "getCollar",
     "getDisc",
     "getFeatAt",
@@ -470,7 +509,6 @@
     "getMainTab": "get mainTab",
     "getModel": "get m",
     "getMoves": "get moves",
-    "getPatZoom": "get patZoom",
     "getPv": "get pv",
     "getSel": "get sel",
     "getUhpAngle": "get uhpAngle"
@@ -479,7 +517,7 @@
   "createPageLoop": {
    "file": "page-loop.js",
    "handed": 104,
-   "getters": 37,
+   "getters": 36,
    "setters": 16,
    "keys": [
     "RGB",
@@ -609,7 +647,6 @@
     "getMovedAt": "get movedAt",
     "getMoves": "get moves",
     "getNow3": "get now3",
-    "getPatZoom": "get patZoom",
     "getPendingSlide": "get pendingSlide",
     "getPhaseAt": "get phaseAt",
     "getPhases": "get phases",
@@ -680,7 +717,7 @@
   },
   "createPrintMenuUI": {
    "file": "page-ui-input.js",
-   "handed": 38,
+   "handed": 40,
    "getters": 1,
    "setters": 5,
    "keys": [
@@ -688,6 +725,7 @@
     "PRINTS",
     "address",
     "closeViewsNote",
+    "currentLoopProblem",
     "defaultPrintOf",
     "enginePrint",
     "entryOf",
@@ -711,6 +749,7 @@
     "noPrintOn",
     "onSetPrint",
     "paneBuild",
+    "quotientName",
     "request",
     "say",
     "setCollarFor",
@@ -752,7 +791,7 @@
   },
   "createTcDialog": {
    "file": "tc-ui.js",
-   "handed": 11,
+   "handed": 13,
    "getters": 1,
    "setters": 0,
    "keys": [
@@ -761,6 +800,8 @@
     "getModel",
     "key",
     "noFluid",
+    "onBeforeOpen",
+    "onCentreGen",
     "onClose",
     "onOpen",
     "onTabSwitch",
@@ -839,11 +880,12 @@
   },
   "createDrawUi": {
    "file": "draw-ui.js",
-   "handed": 10,
+   "handed": 11,
    "getters": 0,
    "setters": 0,
    "keys": [
     "bar",
+    "currentLoopProblem",
     "cutTap",
     "dark",
     "isOn",
@@ -974,7 +1016,7 @@
   },
   "installPathPop": {
    "file": "page-ui-input.js",
-   "handed": 6,
+   "handed": 10,
    "getters": 0,
    "setters": 0,
    "keys": [
@@ -982,8 +1024,56 @@
     "FULL",
     "framed",
     "fullAddress",
+    "getBase",
+    "onOpen",
+    "onWayChosen",
+    "overlay",
     "playCtrl",
     "still"
+   ],
+   "of": {}
+  },
+  "installCentrePop": {
+   "file": "page-ui-input.js",
+   "handed": 9,
+   "getters": 0,
+   "setters": 0,
+   "keys": [
+    "$",
+    "centre",
+    "centreOn",
+    "closeOthers",
+    "figureAlone",
+    "kept",
+    "lightPlace",
+    "resetFigure",
+    "wayHome"
+   ],
+   "of": {}
+  },
+  "installViewPop": {
+   "file": "page-ui-input.js",
+   "handed": 17,
+   "getters": 0,
+   "setters": 0,
+   "keys": [
+    "$",
+    "canTurn",
+    "closeOthers",
+    "goHome",
+    "goPlace",
+    "kept",
+    "lightPlace",
+    "onChange",
+    "param",
+    "places",
+    "setParam",
+    "setView",
+    "shown",
+    "turnBy",
+    "views",
+    "zoom",
+    "zoomBy"
    ],
    "of": {}
   },
@@ -1002,9 +1092,9 @@
   },
   "installPageInputListeners": {
    "file": "page-ui-input.js",
-   "handed": 87,
+   "handed": 90,
    "getters": 3,
-   "setters": 9,
+   "setters": 8,
    "keys": [
     "$",
     "activeAllPtrs",
@@ -1014,7 +1104,8 @@
     "bookGo",
     "bookWalks",
     "cardsAreTabs",
-    "centre",
+    "centreManaged",
+    "centreOnWayId",
     "choose",
     "clearGlide",
     "closePrintMenu",
@@ -1056,6 +1147,7 @@
     "load",
     "marksOn",
     "movePattern",
+    "onToplineParam",
     "openLook",
     "p2El",
     "panePush",
@@ -1080,17 +1172,18 @@
     "setTopline",
     "setToy",
     "setToyAsked",
-    "setZKeyHeld",
     "settleAll",
     "shortSideMq",
     "sizeLatencyCanvas",
     "slotMain",
     "stage2",
     "syncOpen",
+    "syncPenHoverTarget",
     "toyDue",
     "unfOpenBtn",
     "unfoldUp",
     "unslide",
+    "wayHome",
     "wideMq",
     "zipUp"
    ],
@@ -1105,27 +1198,8 @@
     "setLastInputAt": "set lastInputAt",
     "setLastWheelAt": "set lastWheelAt",
     "setOpenCut": "set openCut",
-    "setToyAsked": "set toyAsked",
-    "setZKeyHeld": "set zKeyHeld"
+    "setToyAsked": "set toyAsked"
    }
-  },
-  "createIos120HzController": {
-   "file": "vendor/motion/ios-120hz.js",
-   "handed": 9,
-   "getters": 0,
-   "setters": 0,
-   "keys": [
-    "allowAutoRelock",
-    "autoRelockKey",
-    "beforeNavigate",
-    "canAutoRelockNow",
-    "inCrossOriginFrame",
-    "metaKey",
-    "restoreKey",
-    "scopeHint",
-    "swUrl"
-   ],
-   "of": {}
   },
   "pageFidelity.initTelemetry": {
    "file": "page-fidelity.js",
@@ -1154,7 +1228,7 @@
   },
   "installPageApi": {
    "file": "page-api.js",
-   "handed": 96,
+   "handed": 103,
    "getters": 17,
    "setters": 2,
    "keys": [
@@ -1163,14 +1237,18 @@
     "INITIAL_SEARCH",
     "PRINTS",
     "activeChart",
+    "address",
     "aim",
     "aimLook",
     "aims",
+    "bandState",
     "catalogUI",
+    "centreUI",
     "choose",
     "chromeUI",
     "clocksView",
     "coiCtrl",
+    "currentLoopProblem",
     "cutNow",
     "disc",
     "drawUi",
@@ -1233,6 +1311,8 @@
     "setDecompose",
     "setDirty2",
     "setInfo",
+    "setJetStyle",
+    "setJetWells",
     "setMain",
     "setMarks",
     "setPrint",
@@ -1252,6 +1332,7 @@
     "unfoldKey",
     "unfoldUp",
     "unfoldWhy",
+    "viewUI",
     "viewsUI",
     "zipUp"
    ],
@@ -1292,6 +1373,9 @@
    "page.js"
   ],
   "uhpAngle": [
+   "page.js"
+  ],
+  "zoomAxis": [
    "page.js"
   ],
   "riemannView": [
@@ -1336,6 +1420,10 @@
    "page.js"
   ],
   "openCut": [
+   "page-ui-input.js",
+   "page.js"
+  ],
+  "centreAt": [
    "page-ui-input.js",
    "page.js"
   ],
@@ -1456,6 +1544,9 @@
   "addrLast": [
    "page.js"
   ],
+  "urlDebug": [
+   "page-ui-input.js"
+  ],
   "dirty2": [
    "clocks-view.js",
    "disc.js",
@@ -1533,10 +1624,13 @@
    "page.js"
   ]
  },
- "unseen": [],
+ "unseen": [
+  "page-ui-input.js:1920 page.view.kind: no field of view",
+  "page-ui-input.js:1920 page.view: the record taken whole"
+ ],
  "totals": {
-  "handed": 792,
-  "getters": 119,
-  "setters": 36
+  "handed": 858,
+  "getters": 117,
+  "setters": 35
  }
 }

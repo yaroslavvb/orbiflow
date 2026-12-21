@@ -380,15 +380,15 @@ export function readPage(code) {
 // seven edits): a row is the whole of a new piece of state.
 export const ROOT = 'page';
 export const RECORDS = Object.freeze({
-  view: Object.freeze(['m', 'feats', 'featAt', 'chartKind', 'uhpAngle', 'riemannView', 'patZoom', 'home', 'gone', 'trip', 'moves', 'movedAt']),
-  choice: Object.freeze(['sel', 'pv', 'active', 'printWant', 'marksHis', 'openCut']),
+  view: Object.freeze(['m', 'feats', 'featAt', 'chartKind', 'uhpAngle', 'zoomAxis', 'riemannView', 'patZoom', 'home', 'gone', 'trip', 'moves', 'movedAt']),
+  choice: Object.freeze(['sel', 'pv', 'active', 'printWant', 'marksHis', 'openCut', 'centreAt']),
   hand: Object.freeze(['glide', 'pendingSlide', 'slideUntil', 'slideRestTimer', 'probe', 'probedSlideId', 'goCaught', 'twisting', 'twistOff', 'zKeyHeld', 'inTick', 'lastPanAddrAt', 'lastWheelAt', 'lastInputAt', 'lastGestureTouch']),
   figure: Object.freeze(['L', 'now3', 'phases', 'phaseAt', 'layoutStale', 'eyeAt', 'eyeSeen', 'guestEye', 'guestFrame', 'guestFigure', 'guestOpaque3', 'cuffSet', 'zipSteps', 'addrQuiet']),
-  layout: Object.freeze(['mainTab', 'decomposing', 'toy', 'toyAsked', 'addrLast']),
+  layout: Object.freeze(['mainTab', 'decomposing', 'toy', 'toyAsked', 'addrLast', 'urlDebug']),
   pane: Object.freeze(['dirty2', 'dirty3', 'sc', 'scStale', 'scOnlyLines', 'scMoves', 'scKey', 'tagsSeeded', 'collar', 'collarFor', 'collarFast', 'sharpAnchor', 'cutInkCached', 'flagsSnap', 'knobsSnap']),
 });
-/** The nine parts: made objects, handed by name, never fields (a part could be read before it is made). */
-export const PARTS = Object.freeze(['disc', 'fluid', 'pageLoop', 'about', 'zipView', 'unfView', 'catalogUI', 'bookWalks', 'clocksView', 'sigFieldCtrl']);
+/** The parts: made objects, handed by name, never fields (a part could be read before it is made). */
+export const PARTS = Object.freeze(['disc', 'fluid', 'pageLoop', 'about', 'zipView', 'unfView', 'catalogUI', 'bookWalks', 'clocksView', 'sigFieldCtrl', 'printMenuUI', 'surfaceViews', 'tcDialog', 'pathUI', 'centreUI', 'viewUI']);
 export const FIELDS = Object.freeze(Object.entries(RECORDS).flatMap(([rec, names]) => names.map((name) => Object.freeze({ name, rec }))));
 export const REC_OF = new Map(FIELDS.map((f) => [f.name, f.rec]));
 const PART_SET = new Set(PARTS);

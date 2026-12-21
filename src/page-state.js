@@ -23,77 +23,80 @@
 // rows to the table of tools/lib/state-move.mjs over src/page.js.
 
 /** The commit every `from` below is a line of (git show <BASE>:src/page.js). */
-export const BASE = '25ee6ed';
+export const BASE = '8c6b1a60';
 
 /** One row a field: { rec, from, init }, frozen, each array frozen with it. */
 export const PAGE = frozen({
-  m: { rec: 'view', from: 'src/page.js:131', init: null },
-  feats: { rec: 'view', from: 'src/page.js:132', init: [] },
-  featAt: { rec: 'view', from: 'src/page.js:132', init: undefined },   // computed: new Map()
-  chartKind: { rec: 'view', from: 'src/page.js:554', init: undefined },   // computed: chartOf(initHref)
-  uhpAngle: { rec: 'view', from: 'src/page.js:554', init: 0 },
-  riemannView: { rec: 'view', from: 'src/page.js:570', init: undefined },   // computed: defaultRiemannView('wallpaper')
-  patZoom: { rec: 'view', from: 'src/page.js:175', init: 1 },
-  home: { rec: 'view', from: 'src/page.js:164', init: undefined },   // computed: ORIGIN.slice()
-  gone: { rec: 'view', from: 'src/page.js:164', init: [1, 0, 0, 0, 1, 0, 0, 0, 1] },
-  trip: { rec: 'view', from: 'src/page.js:170', init: 0 },
-  moves: { rec: 'view', from: 'src/page.js:170', init: 0 },
-  movedAt: { rec: 'view', from: 'src/page.js:171', init: 0 },
-  sel: { rec: 'choice', from: 'src/page.js:135', init: [] },
-  pv: { rec: 'choice', from: 'src/page.js:135', init: null },
-  active: { rec: 'choice', from: 'src/page.js:163', init: null },
-  printWant: { rec: 'choice', from: 'src/page.js:231', init: undefined },   // computed: HOME_PRINT
-  marksHis: { rec: 'choice', from: 'src/page.js:235', init: null },
-  openCut: { rec: 'choice', from: 'src/page.js:835', init: null },
-  glide: { rec: 'hand', from: 'src/page.js:163', init: null },
-  pendingSlide: { rec: 'hand', from: 'src/page.js:140', init: null },
-  slideUntil: { rec: 'hand', from: 'src/page.js:141', init: 0 },
-  slideRestTimer: { rec: 'hand', from: 'src/page.js:141', init: 0 },
-  probe: { rec: 'hand', from: 'src/page.js:163', init: null },
-  probedSlideId: { rec: 'hand', from: 'src/page.js:163', init: null },
-  goCaught: { rec: 'hand', from: 'src/page.js:163', init: false },
-  twisting: { rec: 'hand', from: 'src/page.js:162', init: null },
-  twistOff: { rec: 'hand', from: 'src/page.js:162', init: 0 },
-  zKeyHeld: { rec: 'hand', from: 'src/page.js:175', init: false },
-  inTick: { rec: 'hand', from: 'src/page.js:314', init: false },
-  lastPanAddrAt: { rec: 'hand', from: 'src/page.js:314', init: -Infinity },
-  lastWheelAt: { rec: 'hand', from: 'src/page.js:314', init: -Infinity },
-  lastInputAt: { rec: 'hand', from: 'src/page.js:314', init: 0 },
-  lastGestureTouch: { rec: 'hand', from: 'src/page.js:314', init: false },
-  L: { rec: 'figure', from: 'src/page.js:133', init: null },
-  now3: { rec: 'figure', from: 'src/page.js:133', init: null },
-  phases: { rec: 'figure', from: 'src/page.js:134', init: [] },
-  phaseAt: { rec: 'figure', from: 'src/page.js:134', init: 0 },
-  layoutStale: { rec: 'figure', from: 'src/page.js:139', init: false },
-  eyeAt: { rec: 'figure', from: 'src/page.js:313', init: null },
-  eyeSeen: { rec: 'figure', from: 'src/page.js:313', init: null },
-  guestEye: { rec: 'figure', from: 'src/page.js:313', init: null },
-  guestFrame: { rec: 'figure', from: 'src/page.js:313', init: null },
-  guestFigure: { rec: 'figure', from: 'src/page.js:313', init: null },
-  guestOpaque3: { rec: 'figure', from: 'src/page.js:313', init: false },
-  cuffSet: { rec: 'figure', from: 'src/page.js:801', init: false },
-  zipSteps: { rec: 'figure', from: 'src/page.js:876', init: 1 },
-  addrQuiet: { rec: 'figure', from: 'src/page.js:715', init: 0 },
-  mainTab: { rec: 'layout', from: 'src/page.js:680', init: 'pattern' },
-  decomposing: { rec: 'layout', from: 'src/page.js:681', init: undefined },   // computed: !workEl
-  toy: { rec: 'layout', from: 'src/page.js:835', init: false },
-  toyAsked: { rec: 'layout', from: 'src/page.js:835', init: false },
-  addrLast: { rec: 'layout', from: 'src/page.js:1818', init: null },
-  dirty2: { rec: 'pane', from: 'src/page.js:139', init: true },
-  dirty3: { rec: 'pane', from: 'src/page.js:139', init: true },
-  sc: { rec: 'pane', from: 'src/page.js:139', init: null },
-  scStale: { rec: 'pane', from: 'src/page.js:139', init: true },
-  scOnlyLines: { rec: 'pane', from: 'src/page.js:139', init: false },
-  scMoves: { rec: 'pane', from: 'src/page.js:139', init: -1 },
-  scKey: { rec: 'pane', from: 'src/page.js:139', init: '' },
-  tagsSeeded: { rec: 'pane', from: 'src/page.js:139', init: false },
-  collar: { rec: 'pane', from: 'src/page.js:137', init: null },
-  collarFor: { rec: 'pane', from: 'src/page.js:137', init: '' },
-  collarFast: { rec: 'pane', from: 'src/page.js:141', init: false },
-  sharpAnchor: { rec: 'pane', from: 'src/page.js:138', init: null },
-  cutInkCached: { rec: 'pane', from: 'src/page.js:142', init: '#0f766e' },
-  flagsSnap: { rec: 'pane', from: 'src/page.js:297', init: undefined },   // computed: getFlags()
-  knobsSnap: { rec: 'pane', from: 'src/page.js:297', init: undefined },   // computed: getKnobs()
+  m: { rec: 'view', from: 'src/page.js:154', init: null },
+  feats: { rec: 'view', from: 'src/page.js:155', init: [] },
+  featAt: { rec: 'view', from: 'src/page.js:155', init: undefined },   // computed: new Map()
+  chartKind: { rec: 'view', from: 'src/page.js:721', init: undefined },   // computed: chartOf(initHref)
+  uhpAngle: { rec: 'view', from: 'src/page.js:721', init: 0 },
+  zoomAxis: { rec: 'view', from: 'src/page.js:717', init: null },
+  riemannView: { rec: 'view', from: 'src/page.js:737', init: undefined },   // computed: defaultRiemannView('wallpaper')
+  patZoom: { rec: 'view', from: 'src/page.js:199', init: 1 },
+  home: { rec: 'view', from: 'src/page.js:188', init: undefined },   // computed: ORIGIN.slice()
+  gone: { rec: 'view', from: 'src/page.js:188', init: [1, 0, 0, 0, 1, 0, 0, 0, 1] },
+  trip: { rec: 'view', from: 'src/page.js:194', init: 0 },
+  moves: { rec: 'view', from: 'src/page.js:194', init: 0 },
+  movedAt: { rec: 'view', from: 'src/page.js:195', init: 0 },
+  sel: { rec: 'choice', from: 'src/page.js:158', init: [] },
+  pv: { rec: 'choice', from: 'src/page.js:158', init: null },
+  active: { rec: 'choice', from: 'src/page.js:187', init: null },
+  printWant: { rec: 'choice', from: 'src/page.js:278', init: undefined },   // computed: HOME_PRINT
+  marksHis: { rec: 'choice', from: 'src/page.js:284', init: null },
+  openCut: { rec: 'choice', from: 'src/page.js:1124', init: null },
+  centreAt: { rec: 'choice', from: 'src/page.js:3153', init: null },
+  glide: { rec: 'hand', from: 'src/page.js:187', init: null },
+  pendingSlide: { rec: 'hand', from: 'src/page.js:163', init: null },
+  slideUntil: { rec: 'hand', from: 'src/page.js:164', init: 0 },
+  slideRestTimer: { rec: 'hand', from: 'src/page.js:164', init: 0 },
+  probe: { rec: 'hand', from: 'src/page.js:187', init: null },
+  probedSlideId: { rec: 'hand', from: 'src/page.js:187', init: null },
+  goCaught: { rec: 'hand', from: 'src/page.js:187', init: false },
+  twisting: { rec: 'hand', from: 'src/page.js:186', init: null },
+  twistOff: { rec: 'hand', from: 'src/page.js:186', init: 0 },
+  zKeyHeld: { rec: 'hand', from: 'src/page.js:199', init: false },
+  inTick: { rec: 'hand', from: 'src/page.js:376', init: false },
+  lastPanAddrAt: { rec: 'hand', from: 'src/page.js:376', init: -Infinity },
+  lastWheelAt: { rec: 'hand', from: 'src/page.js:376', init: -Infinity },
+  lastInputAt: { rec: 'hand', from: 'src/page.js:376', init: 0 },
+  lastGestureTouch: { rec: 'hand', from: 'src/page.js:376', init: false },
+  L: { rec: 'figure', from: 'src/page.js:156', init: null },
+  now3: { rec: 'figure', from: 'src/page.js:156', init: null },
+  phases: { rec: 'figure', from: 'src/page.js:157', init: [] },
+  phaseAt: { rec: 'figure', from: 'src/page.js:157', init: 0 },
+  layoutStale: { rec: 'figure', from: 'src/page.js:162', init: false },
+  eyeAt: { rec: 'figure', from: 'src/page.js:375', init: null },
+  eyeSeen: { rec: 'figure', from: 'src/page.js:375', init: null },
+  guestEye: { rec: 'figure', from: 'src/page.js:375', init: null },
+  guestFrame: { rec: 'figure', from: 'src/page.js:375', init: null },
+  guestFigure: { rec: 'figure', from: 'src/page.js:375', init: null },
+  guestOpaque3: { rec: 'figure', from: 'src/page.js:375', init: false },
+  cuffSet: { rec: 'figure', from: 'src/page.js:1086', init: false },
+  zipSteps: { rec: 'figure', from: 'src/page.js:1165', init: 1 },
+  addrQuiet: { rec: 'figure', from: 'src/page.js:995', init: 0 },
+  mainTab: { rec: 'layout', from: 'src/page.js:960', init: 'pattern' },
+  decomposing: { rec: 'layout', from: 'src/page.js:961', init: undefined },   // computed: !workEl
+  toy: { rec: 'layout', from: 'src/page.js:1124', init: false },
+  toyAsked: { rec: 'layout', from: 'src/page.js:1124', init: false },
+  addrLast: { rec: 'layout', from: 'src/page.js:2403', init: null },
+  urlDebug: { rec: 'layout', from: 'src/page.js:2377', init: undefined },   // computed: parseToplineParam('', typeof location !== 'undefined' ? location.hash : '')
+  dirty2: { rec: 'pane', from: 'src/page.js:162', init: true },
+  dirty3: { rec: 'pane', from: 'src/page.js:162', init: true },
+  sc: { rec: 'pane', from: 'src/page.js:162', init: null },
+  scStale: { rec: 'pane', from: 'src/page.js:162', init: true },
+  scOnlyLines: { rec: 'pane', from: 'src/page.js:162', init: false },
+  scMoves: { rec: 'pane', from: 'src/page.js:162', init: -1 },
+  scKey: { rec: 'pane', from: 'src/page.js:162', init: '' },
+  tagsSeeded: { rec: 'pane', from: 'src/page.js:162', init: false },
+  collar: { rec: 'pane', from: 'src/page.js:160', init: null },
+  collarFor: { rec: 'pane', from: 'src/page.js:160', init: '' },
+  collarFast: { rec: 'pane', from: 'src/page.js:164', init: false },
+  sharpAnchor: { rec: 'pane', from: 'src/page.js:161', init: null },
+  cutInkCached: { rec: 'pane', from: 'src/page.js:165', init: '#0f766e' },
+  flagsSnap: { rec: 'pane', from: 'src/page.js:348', init: undefined },   // computed: getFlags()
+  knobsSnap: { rec: 'pane', from: 'src/page.js:348', init: undefined },   // computed: getKnobs()
 });
 
 /** The records, in the order of their first rows: view, choice, hand, figure, layout, pane. */

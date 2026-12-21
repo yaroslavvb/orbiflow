@@ -1595,19 +1595,19 @@ export function installViewPop({ $, views, setView, zoom, zoomBy, param = null, 
  * either (his note of Thu 17 Dec 2026, 13:51). A long press or a right click opens the list of the surface's named
  * places (centre-pop.js), and the one under a mouse or a Pencil has its generator lit over the picture (`lightPlace`).
  */
-export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre, centreOn, wayHome = null, lightPlace = null, kept = null, closeOthers }) {
+export function installCentrePop({ $, page, figureAlone, resetFigure, centre, centreOn, wayHome = null, lightPlace = null, kept = null, closeOthers }) {
   const key = $('reset2');
   const canList = () => {
-    const m = getModel();
+    const m = page.view.m;
     return !figureAlone() && !!m && m.kind !== 'B';
   };
   /** The surface has a place to list. One with none (the sphere 1, the strip ∞∞) has no list: a long press there is a press. */
-  const hasPlaces = () => canList() && specialPointsOf(getModel()).length > 0;
+  const hasPlaces = () => canList() && specialPointsOf(page.view.m).length > 0;
   const home = () => { if (typeof wayHome === 'function') wayHome(); else centre(); };
   const centrePop = createCentrePop({
     pop: $('centre-pop'),
     key,
-    points: () => specialPointsOf(getModel()),
+    points: () => specialPointsOf(page.view.m),
     canOpen: canList,
     kept: () => (typeof kept === 'function' ? kept() : null),
     onSelect: (pt) => {
@@ -1644,7 +1644,7 @@ export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre
       holdTimer = setTimeout(() => {
         holdTimer = 0;
         if (figureAlone()) return;
-        const m = getModel();
+        const m = page.view.m;
         if (!m || m.kind === 'B') return;
         heldOpen = true;
         if (key.dataset) key.dataset.centreHold = '1';
@@ -1665,7 +1665,7 @@ export function installCentrePop({ $, getModel, figureAlone, resetFigure, centre
     key.addEventListener('pointercancel', letGo);
     key.addEventListener('contextmenu', (ev) => {
       if (figureAlone()) return;
-      const m = getModel();
+      const m = page.view.m;
       if (!m || m.kind === 'B') return;
       ev.preventDefault();
       const byHold = ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen';
@@ -1863,7 +1863,6 @@ export function installPageInputListeners(deps) {
     setFull,
     activeTouchPtrs,
     activeAllPtrs,
-    setZKeyHeld,
     request,
     isTypingTarget,
     page,
@@ -2114,7 +2113,7 @@ export function installPageInputListeners(deps) {
     }
   });
   window.addEventListener('keyup', (ev) => { if (ev.key === 'z' || ev.key === 'Z') page.hand.zKeyHeld = false; });
-  window.addEventListener('blur', () => setZKeyHeld(false));
+  window.addEventListener('blur', () => { page.hand.zKeyHeld = false; });
 
   window.addEventListener('keydown', (ev) => {
     const famous = getFamous();

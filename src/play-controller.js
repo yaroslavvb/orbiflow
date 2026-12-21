@@ -550,7 +550,7 @@ export function createPlayController(deps) {
   };
   const ringKappaNow = () => {
     const disc = deps.getDisc?.();
-    const ge = (disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null) || deps.page.view.euclidGeom;
+    const ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
     return ge && ge.ringKappa > 0 ? ge.ringKappa : RING_KAPPA;
   };
 
