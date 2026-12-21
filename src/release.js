@@ -35,6 +35,47 @@ export function stepCoastingTail(run, speed, dt, tau, key, runEnd) {
   };
 }
 
+/**
+ * The time a hand's filter or a run takes its next step over, ms: the pace the page gives (`paced`), or how long ago the
+ * step before was (now, prev: the frames' own times), or, where neither says, what a frame has taken so far (ms; `start`
+ * before any; n: how many it is the mean of; pace: the last pace given).
+ *   step(now, prev, paced)          a filter's step, 40 at most; what a frame takes is learned from these
+ *   since(now, prev, paced, none)   what waits for a step since `prev`, 50 at most; `none` where nothing says
+ *   ofRun(run, now, paced)          a run's, since run.prev, which is `now` after it: as `since`, but 2 where no time went by
+ */
+export function createStepClock(start) {
+  const given = (paced) => Number.isFinite(paced) && paced > 0;
+  const upTo = (most, ms) => Math.min(most, Math.max(2, ms));
+  const c = {
+    ms: start, n: 0, pace: 0,
+    step(now, prev, paced) {
+      if (given(paced)) {
+        const dt = upTo(50, paced);
+        if (dt >= 3 && dt <= 35) c.pace = dt;
+        return dt;
+      }
+      if (!prev) return c.ms;
+      const raw = now - prev;
+      if (raw >= 3 && raw <= 35) {
+        const k = c.n < 6 ? 0.5 : 0.15;
+        c.ms = c.n === 0 ? raw : c.ms * (1 - k) + raw * k;
+        c.n++;
+      }
+      return raw > 0 ? upTo(40, raw) : c.ms;
+    },
+    since(now, prev, paced, none = c.ms) {
+      const raw = given(paced) ? paced : prev ? now - prev : 0;
+      return raw > 0 ? upTo(50, raw) : none;
+    },
+    ofRun(run, now, paced) {
+      const dt = given(paced) ? upTo(50, paced) : run.prev ? upTo(50, now - run.prev) : c.ms;
+      run.prev = now;
+      return dt;
+    },
+  };
+  return c;
+}
+
 /** An event's own time (ms, on the page's clock); the clock's, where an event tells none. */
 export const stampOf = (ev) => (ev && ev.timeStamp > 0 ? ev.timeStamp : (typeof performance !== 'undefined' ? performance.now() : 0));
 

@@ -21,7 +21,7 @@ import { marked, markPath } from './marks.js';
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
-import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
+import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
@@ -1351,22 +1351,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // counter-clockwise; Zm, nearer. All in radians but Zm, which is a logarithm.)
   let wRemH = 0, wRemV = 0, wRemRo = 0, wRemZm = 0, wLeadH = 0, wLeadV = 0, wLeadRo = 0, wLeadZm = 0;
   const wStop = () => { wRemH = wRemV = wRemRo = wRemZm = wLeadH = wLeadV = wLeadRo = wLeadZm = 0; wheeling = false; wPrev = 0; };
-  let wPrev = 0, wFrameMs = 16.6667, wFrameN = 0, wheeling = false;
+  const clock = createStepClock(16.6667);
+  let wPrev = 0, wheeling = false;
   const kick = () => { if (!wheeling) { wheeling = true; wPrev = 0; } request(); };
   function stepWheel(now, dtOverrideMs = NaN) {
     if (!wheeling) return false;
-    let dt = wFrameMs;
-    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) {
-      dt = Math.min(50, Math.max(2, dtOverrideMs));
-    } else if (wPrev && Number.isFinite(now)) {
-      const raw = now - wPrev;
-      if (raw >= 3 && raw <= 35) {
-        const k = wFrameN < 6 ? 0.5 : 0.15;
-        wFrameMs = wFrameN === 0 ? raw : wFrameMs * (1 - k) + raw * k;
-        wFrameN++;
-      }
-      dt = raw > 0 ? Math.min(40, Math.max(2, raw)) : wFrameMs;
-    }
+    const dt = clock.step(now, wPrev, dtOverrideMs);
     const at = Number.isFinite(now) ? now : performance.now();
     wPrev = at;
     const a = 1 - Math.exp(-dt / WHEEL_TAU);
@@ -2352,10 +2342,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function stepRun(now, dtOverrideMs = NaN) {
     if (!run) return;
     const t = Number.isFinite(now) ? now : performance.now();
-    const dt = Number.isFinite(dtOverrideMs) && dtOverrideMs > 0
-      ? Math.min(50, Math.max(2, dtOverrideMs))
-      : (run.prev ? Math.min(50, Math.max(2, t - run.prev)) : wFrameMs);
-    run.prev = t;
+    const dt = clock.ofRun(run, t, dtOverrideMs);
     if (run.turn) {
       if (run.w) {
         const spin = stepTail(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');

@@ -5,7 +5,7 @@ import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import {
-  flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
+  flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
   RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
 } from './release.js';
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
@@ -439,9 +439,7 @@ export function attachPatternGestures(
   const stepHardDrag = (now, dtOverrideMs = NaN) => {
     if (!pend) { resetHardDrag(); return false; }
     if (pts.size !== 1) return flush();
-    let dt = 16.6667;
-    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) dt = Math.min(50, Math.max(2, dtOverrideMs));
-    else if (dragPrev > 0 && now > dragPrev) dt = Math.min(50, Math.max(2, now - dragPrev));
+    const dt = clock.since(now, dragPrev, dtOverrideMs, 16.6667);
     dragPrev = now;
     if (!(distCoord(pend.from, pend.to) >= DRAG_EPS)) return flush();
     let f = 1 - Math.exp(-dt / DRAG_TAU);
@@ -943,7 +941,7 @@ export function attachPatternGestures(
   const MOUSE_ZOOM_TAU = 52, MOUSE_ZOOM_EPS = 5e-5;
   const MOUSE_PAN_TAU = 52, MOUSE_PAN_EPS = 1e-5;
   const MOUSE_TURN_TAU = 52, MOUSE_TURN_EPS = 1e-4;
-  let rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, frameMs = 8.3333, frameN = 0, lastGoodDt = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
+  let rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
   let wPxPerUnit = 0, wPrevPx = 0;
   let zRem = 0, zLead = 0, zm0 = 0, zm1 = 0, zm2 = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
   let tm0 = 0, tm1 = 0, tm2 = 0, tPrev = 0, turning = false, tAnchor = null;
@@ -965,14 +963,8 @@ export function attachPatternGestures(
     tPrev = 0;
     tAnchor = null;
   };
-  const sampleFrameMs = (raw) => {
-    if (raw >= 3 && raw <= 35) {
-      const k = frameN < 6 ? 0.5 : 0.15;
-      frameMs = frameN === 0 ? raw : frameMs * (1 - k) + raw * k;
-      frameN++;
-    }
-  };
-  const nominalFrameMs = (dt) => (frameN > 0 ? frameMs : (lastGoodDt > 0 ? lastGoodDt : (dt <= 35 ? dt : 16.6667)));
+  const clock = createStepClock(8.3333);
+  const nominalFrameMs = (dt) => (clock.n > 0 ? clock.ms : (clock.pace > 0 ? clock.pace : (dt <= 35 ? dt : 16.6667)));
   // Held-finger/pen touch cadence smoother + screen-space point-under-pointer tracker (n-1214-152434):
   // spreads out-of-phase 60/120 Hz pointermove bursts across ~1 frame and smoothly advances the local screen point
   // through a 2-stage 24 ms filter before mapping `(old, next)` via `D.toPoint` + `coordAt` -> `onPan(from, to)`,
@@ -1071,7 +1063,7 @@ export function attachPatternGestures(
   };
   const stepSoftPos = (now, dtOverrideMs = NaN) => {
     if (!softPos.active) return false;
-    const dt = stepDt(now, softPos.prev, dtOverrideMs);
+    const dt = clock.step(now, softPos.prev, dtOverrideMs);
     softPos.prev = now;
     if (D.lockY) { softPos.ry = 0; softPos.ly = 0; }
     const a = 1 - Math.exp(-dt / WHEEL_TAU);
@@ -1139,13 +1131,7 @@ export function attachPatternGestures(
       softStepPrev = now;
       return;
     }
-    let dt = frameMs;
-    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) {
-      dt = Math.min(50, Math.max(2, dtOverrideMs));
-    } else if (softStepPrev) {
-      const raw = now - softStepPrev;
-      dt = raw > 0 ? Math.min(50, Math.max(2, raw)) : frameMs;
-    }
+    const dt = clock.since(now, softStepPrev, dtOverrideMs);
     softStepPrev = now;
     if (!pts.size || (softMoveAt > -1e8 && now - softMoveAt >= Math.max(36, 1.8 * dt))) {
       flushSoftDrag();
@@ -1492,7 +1478,7 @@ export function attachPatternGestures(
   };
   /** The turn two fingers on a trackpad have made since the page was last told, made as one. True if anything was made. */
   const stepGesture = (now = performance.now(), dtOverrideMs = NaN) => {
-    const dt = stepDt(now, gTurnPrev, dtOverrideMs);
+    const dt = clock.step(now, gTurnPrev, dtOverrideMs);
     gTurnPrev = now;
     const fed = gTurnBurst.take(nominalFrameMs(dt));
     if (fed) gest.turn += fed.r0;
@@ -1500,15 +1486,6 @@ export function attachPatternGestures(
     if (!gTurnBurst.active()) gTurnPrev = 0;
     if (gest.over && !gTurnBurst.active()) { gest.over = false; if (gest.made) { gest.made = false; onPanEnd(); } }
     return any;
-  };
-  const stepDt = (now, prev, dtOverrideMs) => {
-    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) {
-      const clamped = Math.min(50, Math.max(2, dtOverrideMs));
-      if (clamped >= 3 && clamped <= 35) lastGoodDt = clamped;
-      return clamped;
-    }
-    if (prev) { const raw = now - prev; sampleFrameMs(raw); return raw > 0 ? Math.min(40, Math.max(2, raw)) : frameMs; }
-    return frameMs;
   };
   const panMultiStep = (sx, sy, source = 'drag') => {
     const d = Math.hypot(sx, sy);
@@ -1660,10 +1637,7 @@ export function attachPatternGestures(
   const stepRun = (now, dtOverrideMs = NaN) => {
     if (!run) return false;
     if (D.lockY) run.vy = 0;
-    let dt = Number.isFinite(dtOverrideMs) && dtOverrideMs > 0
-      ? Math.min(50, Math.max(2, dtOverrideMs))
-      : (run.prev ? Math.min(50, Math.max(2, now - run.prev)) : frameMs);
-    run.prev = now;
+    let dt = clock.ofRun(run, now, dtOverrideMs);
     if (run.spent > 0) {
       dt = Math.max(0, dt - run.spent);
       run.spent = 0;
@@ -1825,13 +1799,7 @@ export function attachPatternGestures(
       twinStepPrev = now;
       return false;
     }
-    let dt = frameMs;
-    if (Number.isFinite(dtOverrideMs) && dtOverrideMs > 0) {
-      dt = Math.min(50, Math.max(2, dtOverrideMs));
-    } else if (twinStepPrev) {
-      const raw = now - twinStepPrev;
-      dt = raw > 0 ? Math.min(50, Math.max(2, raw)) : frameMs;
-    }
+    const dt = clock.since(now, twinStepPrev, dtOverrideMs);
     twinStepPrev = now;
     if (flushAll || !twin || (twinPairAt > -1e8 && now - twinPairAt >= Math.max(36, 1.8 * dt))) return flushTwin();
     if (!twinPend.has) {
@@ -1944,7 +1912,7 @@ export function attachPatternGestures(
   /** One frame of the zoom being played out via exponential smoothing; true while there is more to come. */
   const stepZoom = (now, dtOverrideMs = NaN) => {
     if (!zooming) return false;
-    const dt = stepDt(now, zPrev, dtOverrideMs);
+    const dt = clock.step(now, zPrev, dtOverrideMs);
     zPrev = now;
     const fed = zBurst.take(nominalFrameMs(dt));
     if (fed) { zm0 += fed.b0; zRem += fed.r0; }
@@ -2001,7 +1969,7 @@ export function attachPatternGestures(
   /** One frame of discrete mouse Shift+wheel rotation played out via 3-stage C1 smoothing; true while more to come. */
   const stepTurn = (now, dtOverrideMs = NaN) => {
     if (!turning) return false;
-    const dt = stepDt(now, tPrev, dtOverrideMs);
+    const dt = clock.step(now, tPrev, dtOverrideMs);
     tPrev = now;
     let step = 0;
     let more = Math.abs(tm0) + Math.abs(tm1) + Math.abs(tm2) >= MOUSE_TURN_EPS;
@@ -2030,7 +1998,7 @@ export function attachPatternGestures(
   /** One frame of the swipe being played out; true while there is more to come. */
   const stepWheel = (now, dtOverrideMs = NaN) => {
     if (!wheeling) return false;
-    const dt = stepDt(now, wPrev, dtOverrideMs);
+    const dt = clock.step(now, wPrev, dtOverrideMs);
     wPrev = now;
     const fed = wBurst.take(nominalFrameMs(dt));
     if (fed) { wm0x += fed.b0; wm0y += fed.b1; rem[0] += fed.r0; rem[1] += fed.r1; }
