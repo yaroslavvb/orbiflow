@@ -54,9 +54,10 @@ export const discDist = (w1, w2) => {
   return Math.acosh(1 + (2 * (dx * dx + dy * dy)) / den);
 };
 const psuBoostFrom0 = (p) => { const s = Math.sqrt(2 * (p[2] + 1)); return [s / 2, 0, p[0] / s, p[1] / s, 0]; };
-const psuRot = (th) => [Math.cos(th / 2), Math.sin(th / 2), 0, 0, 0];
+export const psuRot = (th) => [Math.cos(th / 2), Math.sin(th / 2), 0, 0, 0];
 export const psuBoostX = (x) => [Math.cosh(x / 2), 0, Math.sinh(x / 2), 0, 0];
-const psuFrame = (p, q) => {
+/** Exact PSU(1,1) frame at finite point p pointing toward q (where q may be finite or ideal). */
+export const psuFrame = (p, q) => {
   const qr = apply(boostTo0(p), q);
   return psuMul(psuBoostFrom0(p), psuRot(Math.atan2(qr[1], qr[0])));
 };

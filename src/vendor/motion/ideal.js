@@ -4,12 +4,11 @@
 // 13 Dec 2026 (the refactor's take-out lm-02), as nothing reached them. test/ideal-live.test.js holds what stays to
 // the numbers it gave before.
 
-import { apply } from '../sym/geom.js';
-import { psuNorm, psuInv, psuMul } from '../psu.js';
+import { psuInv, psuMul, psuRot, psuFrame } from '../psu.js';
 
 const PI = Math.PI;
 
-// ---- Lorentz & PSU(1,1) x Z2 primitives (the spinor's product, inverse and norm are psu.js's, the same bits)
+// ---- Lorentz & PSU(1,1) x Z2 primitives (the spinor's product, inverse, turn and frame are psu.js's, the same bits)
 export const ldot = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
 export const lcross = (a, b) => [
   a[1] * b[2] - a[2] * b[1],
@@ -58,26 +57,13 @@ export function pointTowardIdeal(p, X, d) {
   return normFinite([k * p[0] + s * X[0], k * p[1] + s * X[1], k * p[2] + s * X[2]]);
 }
 
-const boostTo0 = (p) => {
-  const [x, y, z] = p, k = 1 / (z + 1);
-  return [1 + x * x * k, x * y * k, -x, x * y * k, 1 + y * y * k, -y, -x, -y, z];
-};
-const psuRot = (th) => [Math.cos(th / 2), Math.sin(th / 2), 0, 0, 0];
-const psuBoostFrom0 = (p) => { const s = Math.sqrt(2 * (p[2] + 1)); return [s / 2, 0, p[0] / s, p[1] / s, 0]; };
-
-/** Exact PSU(1,1) frame at finite point p pointing toward q (where q may be finite or ideal). */
-export function psuFrameAt(p, q) {
-  const qr = apply(boostTo0(p), q);
-  return psuMul(psuBoostFrom0(p), psuRot(Math.atan2(qr[1], qr[0])));
-}
-
 /** Exact PSU(1,1) frame along directed geodesic a -> b (finite-finite, finite-ideal, ideal-finite, or ideal-ideal). */
 export function psuFrameAny(a, b) {
   const ia = isIdealPt(a), ib = isIdealPt(b);
-  if (!ia) return psuFrameAt(a, b);
-  if (!ib) return psuMul(psuFrameAt(b, a), [0, 1, 0, 0, 0]);
+  if (!ia) return psuFrame(a, b);
+  if (!ib) return psuMul(psuFrame(b, a), [0, 1, 0, 0, 0]);
   const p0 = footOnAny([0, 0, 1], a, b);
-  return psuFrameAt(p0, b);
+  return psuFrame(p0, b);
 }
 
 /** Exact Gauss-Bonnet area of a hyperbolic domain (finite or ideal) from its vertex angles. */
@@ -92,7 +78,7 @@ export function domainAreaH(D, A = null) {
   for (let i = 0; i < n; i++) {
     if (ideal[i]) continue;
     const prev = D.verts[(i + n - 1) % n], next = D.verts[(i + 1) % n];
-    const f1 = psuFrameAt(D.verts[i], prev), f2 = psuFrameAt(D.verts[i], next);
+    const f1 = psuFrame(D.verts[i], prev), f2 = psuFrame(D.verts[i], next);
     const rel = psuMul(psuInv(f1), f2);
     sum += Math.abs(Math.atan2(2 * rel[0] * rel[1], rel[0] * rel[0] - rel[1] * rel[1]));
   }
