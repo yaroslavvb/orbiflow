@@ -58,7 +58,7 @@ section('his note of Sun 6 Dec 2026, 12:54: the keyboard\'s left and right arrow
   await B.focus('#tab-surface');
   const t1 = await keyOn(B, 'ArrowLeft');
   ok(f1.sig === s.sig && f1.focus === 'custom-in' && t1.sig === s.sig && t1.main === 'pattern', 'in the field an arrow moves along the signature, and on the two tabs it goes to the other tab: the surface stays', `(${f1.sig} with the keyboard in ${f1.focus}; then ${t1.sig}, the ${t1.main} shown)`);
-  await B.click('#famous-key'); await B.waitForFunction(() => window.orbiflow.famous.state().open);
+  await B.click('#famous-key', { button: 'right' }); await B.waitForFunction(() => window.orbiflow.famous.state().open);
   await B.waitForFunction(() => document.getElementById('famous').getAnimations({ subtree: true }).length === 0, null, { timeout: 8000 }); await waitFrames(B, 2);
   await B.keyboard.press('ArrowRight'); await waitFrames(B, 2);
   const c1 = await hereOf(B);
@@ -113,7 +113,7 @@ section('his note of Sun 6 Dec 2026, 12:54: the keyboard\'s left and right arrow
   ok(ownOk && ownLeft === own && s.sig === list[0].text, 'from a surface that is not the book\'s nothing is before, the left arrow key does nothing, and the right one goes to the book\'s first', `(${own}: ${ownLeft}, then ${s.sig})`);
   // a key pressed in the catalog: the walk goes on from that key
   const pick = list[Math.min(list.length - 2, i0 + 7)], cat = await B.evaluate((id) => window.orbiflow.famous.tree().entries.find((e) => e.id === id).cat, pick.id);
-  await B.click('#famous-key'); await B.waitForFunction(() => window.orbiflow.famous.state().open);
+  await B.click('#famous-key', { button: 'right' }); await B.waitForFunction(() => window.orbiflow.famous.state().open);
   await B.evaluate((c) => window.orbiflow.famous.go(c), cat);
   await B.waitForFunction(() => document.getElementById('famous').getAnimations({ subtree: true }).length === 0, null, { timeout: 8000 }); await waitFrames(B, 2);
   await B.click(`#famous [data-id="${pick.id}"]`); await B.waitForFunction(() => !window.orbiflow.famous.state().open); await rest(B);

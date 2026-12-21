@@ -601,7 +601,7 @@ export function createCatalogAndBook(deps) {
   } = deps;
 
   const famous = $('famous') && $('famous-key') ? createFamous({
-    dialog: $('famous'), back: $('famous-back'), down: $('famous-down'), close: $('famous-close'),
+    dialog: $('famous'), tabs: $('famous-tabs'), back: $('famous-back'), down: $('famous-down'), close: $('famous-close'),
     steps: $('famous-steps'), prev: $('famous-prev'), next: $('famous-next'), body: $('famous-body'), list: $('famous-list'),
   }, {
     read: (ascii) => { const r = parseSignature(ascii); return r.orders ? { text: sigTextOf(r) } : { error: r.error || '' }; },
@@ -674,7 +674,9 @@ export function createCatalogAndBook(deps) {
   }
 
   if (famous) {
-    $('famous-key').addEventListener('click', () => famous.open());
+    // Single press opens the 3-tab catalog (Wallpaper, Spherical, Hyperbolic); hold or right-click opens the full 8-category sheet (n-1220-114343).
+    $('famous-key').addEventListener('click', () => famous.openTabs());
+    holdOpens($('famous-key'), { open: () => famous.open() });
     // (the famous orbifolds, one after another: the arrow keys, and a swipe across the head. The two arrows that stood
     //  after the title went at his word of Fri 11 Dec 2026, 18:10: "The two left and right arrows and the question
     //  mark in the main interface should be removed".)
@@ -1849,6 +1851,8 @@ export function installPageInputListeners(deps) {
     holdTier,
     setScreenWatch,
     setTopline,
+    onToplineParam,
+    centreOnWayId,
     toyDue,
     setToy,
     fitMain,
@@ -2077,9 +2081,17 @@ export function installPageInputListeners(deps) {
 
   const arrowsOwn = (el) => !!(el && typeof el.closest === 'function' && el.closest('[role="tab"], [role="tablist"], [role="menu"], [role="listbox"], [role="radiogroup"], [role="slider"], [aria-haspopup="menu"], [aria-haspopup="listbox"]'));
 
+  if (deps.centreOnWayId && $('path-pop')) {
+    $('path-pop').addEventListener('contextmenu', (ev) => {
+      const b = ev.target instanceof Element ? ev.target.closest('.path-way') : null;
+      if (!b || !b.dataset.way) return;
+      ev.preventDefault();
+      centreOnWayId(b.dataset.way);
+    });
+  }
   window.addEventListener('hashchange', () => {
     { const scr = parseSyncConfig(location.search, location.hash).screen; if (scr !== null) setScreenWatch(scr); }
-    { const tl = parseToplineParam('', location.hash); if (tl !== null && typeof setTopline === 'function') setTopline(tl, false); }
+    { const tl = parseToplineParam('', location.hash); if (tl !== null) { if (typeof onToplineParam === 'function') onToplineParam(tl); if (typeof setTopline === 'function') setTopline(tl, true); } }
     { const tCfg = parseTierConfig('', location.hash); if (tCfg.explicit) holdTier(tCfg.mode === 'manual' ? tCfg.tier : 'auto'); }
     let h = location.hash.slice(1);
     try { h = decodeURIComponent(h); } catch { /* as it is */ }

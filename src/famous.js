@@ -554,6 +554,11 @@ export const WHEEL = { slop: 8, endMs: 100, commit: 0.35, again: 160 };
  *  `far`: how far two fingers on a trackpad go, or one on the glass, before it is a swipe; `steep`: at least this many
  *  px up or down for each px across; `quiet`: after a swipe that closed the sheet, its tail is kept from the page
  *  until the stream has stopped for so long (ms), `guard` at most. */
+export const CATALOG_TABS = Object.freeze([
+  Object.freeze({ id: 'wallpapers', label: 'Wallpaper', cats: Object.freeze(['wallpapers']) }),
+  Object.freeze({ id: 'spherical', label: 'Spherical', cats: Object.freeze(['spherical']) }),
+  Object.freeze({ id: 'hyperbolic', label: 'Hyperbolic', cats: Object.freeze(['hyperbolic-triangles', 'modular-cusped', 'surfaces-moduli']) }),
+]);
 export const VSWIPE = { far: 44, steep: 1.2, quiet: 140, guard: 1500 };
 export function createFamous(els, { read, current = () => '', onChoose, onOpen = null, onEvent = null, from = null } = {}) {
   const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -563,6 +568,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     }
   };
   let tree = null, open = false, at = null, focusOn = null, laid = null, keepOn = null;
+  let mode = 'all', activeTab = 'wallpapers';
   let cameFrom = null;            // the bag the kinds were reached from by a step up, while the sheet stays open
   let lastRoom = null;
   let bagCache = null;            // { cols, rows, minis: [{ el, entry, hue }], bags: [{ el, cat }] }
@@ -723,8 +729,87 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     }
     return b;
   };
+  const syncTabButtons = () => {
+    if (!els.tabs) return;
+    const isTabs = mode === 'tabs';
+    els.tabs.hidden = !isTabs;
+    if (!isTabs) return;
+    for (const b of els.tabs.querySelectorAll('.famous-tab')) {
+      const on = b.dataset.tab === activeTab;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    }
+  };
+  function renderTabsView(now) {
+    const def = CATALOG_TABS.find((t) => t.id === activeTab) || CATALOG_TABS[0];
+    activeTab = def.id;
+    dlg.dataset.mode = 'tabs';
+    dlg.dataset.level = '0';
+    board.dataset.level = 'tabs';
+    board.dataset.tab = activeTab;
+    board.removeAttribute('data-cat');
+    const look0 = lookOf(def.cats[0]);
+    dlg.style.setProperty('--h0', String(look0.hue));
+    board.style.removeProperty('--cols');
+    board.style.removeProperty('--bag-w');
+    board.style.removeProperty('--bag-h');
+    board.style.removeProperty('--mini');
+    board.style.setProperty('--h0', String(look0.hue));
+    const panel = el('div', 'famous-tab-panel');
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-label', def.label);
+    const multi = def.cats.length > 1;
+    let idx = 0;
+    for (const cid of def.cats) {
+      const c = tree.cats.find((x) => x.id === cid);
+      if (!c || !c.entries.length) continue;
+      const look = lookOf(c.id);
+      const sec = el('section', 'famous-tab-sec');
+      sec.dataset.cat = c.id;
+      sec.style.setProperty('--h0', String(look.hue));
+      fillFor(sec, look.hue);
+      if (multi) {
+        const hd = el('h3', 'famous-tab-head', c.title);
+        sec.append(hd);
+      }
+      const grid = el('div', 'famous-tab-grid');
+      for (const e of c.entries) {
+        grid.append(key(e, 'famous-tile', idx++, now));
+      }
+      sec.append(grid);
+      panel.append(sec);
+    }
+    board.replaceChildren(panel);
+    laid = { level: 0, mode: 'tabs', tab: activeTab, cols: 0, cut: '' };
+    els.body.scrollTop = 0;
+    syncTabButtons();
+    if (els.back) els.back.hidden = true;
+    if (els.steps) els.steps.hidden = true;
+    if (open) {
+      if (keepOn && !keepOn.disabled && !keepOn.hidden) { try { keepOn.focus({ preventScroll: true }); } catch { /* no matter */ } keepOn = null; return; }
+      keepOn = null;
+      const cur = board.querySelector('.famous-tile[aria-current="true"]');
+      const want = cur || (els.tabs && els.tabs.querySelector(`.famous-tab[data-tab="${activeTab}"]`)) || items()[0] || null;
+      if (want) { try { want.focus({ preventScroll: true }); } catch { /* no matter */ } }
+    }
+  }
+  function setTab(tabId, focusTab = false) {
+    if (!CATALOG_TABS.some((t) => t.id === tabId)) return false;
+    activeTab = tabId;
+    if (!tree) tree = famousTree(read);
+    if (open && mode === 'tabs') {
+      if (focusTab && els.tabs) keepOn = els.tabs.querySelector(`.famous-tab[data-tab="${activeTab}"]`);
+      renderTabsView(current());
+      emitEvent({ kind: 'tab', cat: activeTab });
+    }
+    return true;
+  }
   /** Re-render bags (level 0) or category trays (level 1), reusing cached DOM trees. */
   function render(ahead = null) {
+    if (!ahead && mode === 'tabs') { renderTabsView(current()); return; }
+    delete dlg.dataset.mode;
+    board.removeAttribute('data-tab');
+    syncTabButtons();
     const c = ahead || catOf(), now = current(), r = room();
     dlg.dataset.level = c ? '1' : '0';
     board.dataset.level = c ? '1' : '0';
@@ -1065,6 +1150,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   }
   /** Step down from the kinds into a bag by a push (a swipe up): the kinds go up and out, its board comes from below. */
   function dive(v0 = 0) {
+    if (mode === 'tabs') return false;
     const cat = open && !at ? downTo() : null;
     if (!cat) return false;
     cancelWheel(false); cancelMouseDrag(false); dragOn = false; dragX = 0;
@@ -1108,9 +1194,10 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   /** A bag that opens: one the list has, with more groups than the bag shows. */
   const opens = (cat) => { const c = cat && tree ? tree.cats.find((x) => x.id === cat) : null; return !!c && c.n > 0; };
   function show() {
-    if (open) return;
+    if (open && mode === 'all') return;
     if (!tree) tree = famousTree(read);
-    if (onOpen) onOpen();
+    mode = 'all';
+    if (!open && onOpen) onOpen();
     // (where it was left; a bag the list no longer has, or one with nothing more to show, is forgotten)
     if (at && !opens(at)) at = null;
     open = true;
@@ -1118,6 +1205,18 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     board.removeAttribute('data-from');                                      // (a board that is opened pops; one that came by a push does not)
     render();
     emitEvent({ kind: 'open', cat: at || '' });
+  }
+  function openTabs(tabId = 'wallpapers') {
+    const want = CATALOG_TABS.some((t) => t.id === tabId) ? tabId : 'wallpapers';
+    if (open && mode === 'tabs') { setTab(want); return; }
+    if (!tree) tree = famousTree(read);
+    mode = 'tabs'; activeTab = want; at = null; cameFrom = null;
+    if (!open && onOpen) onOpen();
+    open = true;
+    if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
+    board.removeAttribute('data-from');
+    render();
+    emitEvent({ kind: 'open', cat: activeTab });
   }
   // Live catalog walk list across all categories (`walked` disambiguates duplicate signatures).
   let walkList = null, walked = null;
@@ -1146,6 +1245,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     at = cat && opens(cat) ? cat : null;
     cameFrom = null;
     if (open) {
+      if (cat) mode = 'all';
       board.removeAttribute('data-from');
       render();
       emitEvent({ kind: 'cat', from: prevAt, cat: at || '' });
@@ -1211,6 +1311,21 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   onBtnClick(els.down, () => close());
   onBtnClick(els.prev, () => step(-1, els.prev));
   onBtnClick(els.next, () => step(1, els.next));
+  if (els.tabs) {
+    els.tabs.addEventListener('click', (ev) => {
+      if (isClickSuppressed()) { haltClick(ev); return; }
+      const b = ev.target instanceof Element ? ev.target.closest('.famous-tab') : null;
+      if (b && b.dataset.tab && !recentPenDup(b)) setTab(b.dataset.tab, true);
+    });
+    els.tabs.addEventListener('keydown', (ev) => {
+      const idx = CATALOG_TABS.findIndex((t) => t.id === activeTab);
+      if (ev.key === 'ArrowRight') { ev.preventDefault(); ev.stopPropagation(); setTab(CATALOG_TABS[(idx + 1) % CATALOG_TABS.length].id, true); }
+      else if (ev.key === 'ArrowLeft') { ev.preventDefault(); ev.stopPropagation(); setTab(CATALOG_TABS[(idx - 1 + CATALOG_TABS.length) % CATALOG_TABS.length].id, true); }
+      else if (ev.key === 'Home') { ev.preventDefault(); ev.stopPropagation(); setTab(CATALOG_TABS[0].id, true); }
+      else if (ev.key === 'End') { ev.preventDefault(); ev.stopPropagation(); setTab(CATALOG_TABS[CATALOG_TABS.length - 1].id, true); }
+      else if (ev.key === 'ArrowDown') { const first = items()[0]; if (first) { ev.preventDefault(); ev.stopPropagation(); first.focus(); } }
+    });
+  }
   // (a tap beside the sheet shuts it: the dialog itself is the ground round the sheet)
   dlg.addEventListener('click', (ev) => {
     if (isClickSuppressed()) { suppressClickUntil = 0; haltClick(ev); return; }
@@ -1236,7 +1351,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     }
     if (ev.pointerType !== 'pen' || ev.isPrimary === false) return;
     const b = keyAt(tEl || ev.target);
-    const hit = b || (tEl && tEl.closest('.famous-back')) || (tEl && tEl.closest('.famous-shut')) || (tEl && tEl.closest('.famous-down')) || (tEl && tEl.closest('.famous-step')) || (ev.target === dlg ? dlg : null);
+    const hit = b || (tEl && tEl.closest('.famous-tab')) || (tEl && tEl.closest('.famous-back')) || (tEl && tEl.closest('.famous-shut')) || (tEl && tEl.closest('.famous-down')) || (tEl && tEl.closest('.famous-step')) || (ev.target === dlg ? dlg : null);
     if (!hit) return;
     activePen = { id: ev.pointerId, hit, x: ev.clientX, y: ev.clientY };
   });
@@ -1273,6 +1388,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 14) return;
     const hit = start.hit;
     if (hit === els.back) { notePenPress(els.back); back(); return; }
+    if (hit.dataset && hit.dataset.tab && hit.classList && hit.classList.contains('famous-tab')) { notePenPress(hit); setTab(hit.dataset.tab, true); return; }
     if (els.close && hit === els.close) { notePenPress(els.close); close(); return; }
     if (els.down && hit === els.down) { notePenPress(els.down); close(); return; }
     if (hit === els.prev || hit === els.next) { if (!hit.disabled) { notePenPress(hit); step(hit === els.prev ? -1 : 1, hit); } return; }
@@ -1310,6 +1426,25 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const to = (b) => { if (b) { b.focus(); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); } ev.preventDefault(); };
     if (ev.key === 'Escape') { close(); ev.preventDefault(); return; }
+    if (mode === 'tabs') {
+      if (ev.key === 'Backspace') { close(); ev.preventDefault(); return; }
+      if (!['Home', 'End', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(ev.key)) return;
+      const L = lines(), flat = L.flatMap((l) => l.of);
+      if (!flat.length) return;
+      const i = flat.findIndex((q) => q.b === document.activeElement);
+      if (ev.key === 'Home') to(flat[0].b);
+      else if (ev.key === 'End') to(flat[flat.length - 1].b);
+      else if (ev.key === 'ArrowRight') to(flat[i < 0 ? 0 : Math.min(flat.length - 1, i + 1)].b);
+      else if (ev.key === 'ArrowLeft') to(flat[i < 0 ? flat.length - 1 : Math.max(0, i - 1)].b);
+      else {
+        const down = ev.key === 'ArrowDown';
+        if (i < 0) { to(flat[down ? 0 : flat.length - 1].b); return; }
+        const me = flat[i], li = L.findIndex((l) => l.of.includes(me)), next = L[li + (down ? 1 : -1)];
+        if (!next && !down && els.tabs) { const tb = els.tabs.querySelector(`.famous-tab[data-tab="${activeTab}"]`); if (tb) { tb.focus(); ev.preventDefault(); } return; }
+        if (next) to(next.of.reduce((a, q) => (Math.abs(q.x - me.x) < Math.abs(a.x - me.x) - 0.5 ? q : a), next.of[0]).b);
+      }
+      return;
+    }
     if (ev.key === 'Backspace') { if (at) back(); ev.preventDefault(); return; }
     // (Page Down and Page Up: the next kind and the one before, as the two arrows of the head)
     if (ev.key === 'PageDown' || ev.key === 'PageUp') { if (at) step(ev.key === 'PageDown' ? 1 : -1); ev.preventDefault(); return; }
@@ -1699,7 +1834,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   }
 
   return {
-    open: show, close, back, go, relay, step: (dir) => step(dir < 0 ? -1 : 1),
+    open: show, openTabs, setTab, close, back, go, relay, step: (dir) => step(dir < 0 ? -1 : 1),
     /** For the checks: the blur of a glide at one strength (true), at all of them (false), or as the browser is found to redraw it (null). */
     thrift: (v = null) => { thriftSet = v === null ? null : !!v; },
     warmStep,
@@ -1711,6 +1846,8 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     dive: () => dive(),
     summary: () => ({
       open,
+      mode,
+      tab: mode === 'tabs' ? activeTab : '',
       level: at ? 1 : 0,
       cat: at || '',
       slideN,
@@ -1728,7 +1865,9 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     tree: () => { if (!tree) tree = famousTree(read); return tree; },
     /** For the checks: where the sheet stands and what it shows. */
     state: () => ({
-      open, level: at ? 1 : 0, cat: at, pull: pull ? pull.state() : null,
+      open, mode, tab: mode === 'tabs' ? activeTab : '', level: at ? 1 : 0, cat: at, pull: pull ? pull.state() : null,
+      tabs: mode === 'tabs' && els.tabs ? [...els.tabs.querySelectorAll('.famous-tab')].map((b) => ({ id: b.dataset.tab, label: b.textContent, on: b.getAttribute('aria-selected') === 'true' })) : [],
+      tabCats: mode === 'tabs' ? [...board.querySelectorAll('.famous-tab-sec')].map((s) => s.dataset.cat) : [],
       before: beside(-1) ? beside(-1).id : null, after: beside(1) ? beside(1).id : null, from: board.dataset.from || '',
       cameFrom, downTo: open && !at ? downTo() : null, vSwipes: vTaken,
       slide: { on: !!sliding, n: slideN, up: upN, down: downN, drag: dragX, beside: pair ? pair.cat.id : null, v: glideV, ms: glideMs, thrift: thrifty(), dear, warm: !!at && warmFor === at, ghosts: els.body && els.body.querySelectorAll ? els.body.querySelectorAll('.famous-ghost').length : 0 },

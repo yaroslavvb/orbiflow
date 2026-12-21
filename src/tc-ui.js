@@ -431,7 +431,7 @@ export function createTcDialog(deps) {
       // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
       //  it is in a word or three, on every row, as before: a hand and the checks find a row by it)
       const nm = shown(v, i), name = nm.label, lab = genLabel(g.what);
-      const head = `<span class="tc-name" title="${esc(name + ': ' + genLabel(g.what))}">${genChipHtml(nm)}</span><span class="tc-what">${esc(lab)}</span>`;
+      const head = `<span class="tc-name" title="${esc(name + ': ' + genLabel(g.what) + ' · right-click to centre')}">${genChipHtml(nm)}</span><span class="tc-what">${esc(lab)}</span>`;
       const cls = `tc-gen${i === pinned ? ' pinned' : ''}`;
       if (which === 'time') {
         const openVals = !dis ? offsetsOpen(v.trows, v.k, m, i) : [0], cur = a.m === m ? (a.time[i] || 0) % m : 0;
@@ -764,6 +764,18 @@ export function createTcDialog(deps) {
     return tops;
   }
 
+  pop.addEventListener('contextmenu', (ev) => {
+    if (!open || !view || typeof deps.onCentreGen !== 'function') return;
+    const t = ev.target instanceof Element ? ev.target : null;
+    if (!t || t.closest('input')) return;
+    const row = t.closest('.tc-gen');
+    if (!row) return;
+    const i = Number(row.dataset.gen);
+    if (!Number.isInteger(i) || i < 0 || i >= (view.gens ? view.gens.length : 0)) return;
+    ev.preventDefault();
+    preview(i, 'mouse');
+    deps.onCentreGen(view.base, view.set || 0, i);
+  });
   pop.addEventListener('click', (ev) => {
     const t = ev.target instanceof Element ? ev.target.closest('[data-act]') : null;
     // (a gray count: there is nothing to set there. The press is not dead: the card's line says why for a moment,
@@ -903,6 +915,18 @@ export function createTcDialog(deps) {
     window.addEventListener('blur', leave); window.addEventListener('keydown', sawKey, true);
   }
   // A tap on a value need not focus it. Expire only that preview, never a later hover or key focus.
+  pop.addEventListener('contextmenu', (ev) => {
+    if (!open || !view || typeof deps.onCentreGen !== 'function') return;
+    const t = ev.target instanceof Element ? ev.target : null;
+    if (!t || t.closest('input')) return;
+    const row = t.closest('.tc-gen');
+    if (!row) return;
+    const i = Number(row.dataset.gen);
+    if (!Number.isInteger(i) || i < 0 || i >= (view.gens ? view.gens.length : 0)) return;
+    ev.preventDefault();
+    preview(i, 'mouse');
+    deps.onCentreGen(view.base, view.set || 0, i);
+  });
   pop.addEventListener('click', (ev) => {
     if (!open || !finger(lastInput)) return;
     const i = rowOf(ev.target);

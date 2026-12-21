@@ -136,6 +136,7 @@ export function fullAddress(state) {
     isPlayingGo,
     printPaused,
     printTime,
+    debugParam = null,
   } = state;
   const base = encode(m), tok = endTokens(m), f = freshOf(fresh, base, tok, viewOf), parts = [base];
   if (m.kind === 'H' && chartKind !== 'disc') parts.push('chart=' + chartKind);
@@ -207,6 +208,8 @@ export function fullAddress(state) {
     parts.push('paused=1');
     if ((print.kind === 'clocks' || print.kind === 'waves' || print.kind === 'draw') && Number.isFinite(printTime)) parts.push('time=' + printTime);
   }
+  if (debugParam === true) parts.push('debug=1');
+  else if (debugParam === false) parts.push('debug=0');
   return parts.join('&');
 }
 

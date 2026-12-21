@@ -217,6 +217,13 @@ export function createCentrePop(deps) {
     if (hoverKind === 'key' && idxOf(ev.relatedTarget) < 0) setHover(-1, '');
   });
 
+  pop.addEventListener('contextmenu', (ev) => {
+    const b = ev.target instanceof Element ? ev.target.closest('.centre-opt') : null;
+    if (!b) return;
+    ev.preventDefault();
+    const pt = items[Number(b.dataset.idx)];
+    if (pt && typeof deps.onSelect === 'function') deps.onSelect(pt);
+  });
   pop.addEventListener('click', (ev) => {
     pressing = false;
     const b = ev.target instanceof Element ? ev.target.closest('.centre-opt') : null;

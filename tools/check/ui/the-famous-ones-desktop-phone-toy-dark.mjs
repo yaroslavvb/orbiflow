@@ -87,7 +87,12 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     await waitFrames(pg, 2);
   };
   const phone = { viewport: { width: 448, height: 880 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-  const openBy = async (pg, how = 'click') => { await pg[how]('#famous-key'); await pg.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(pg); };
+  const openBy = async (pg, how = 'click') => {
+    if (how === 'tap') await pg.evaluate(() => window.orbiflow.famous.open());
+    else await pg.click('#famous-key', { button: 'right' });
+    await pg.waitForFunction(() => window.orbiflow.famous.state().open);
+    await famousStill(pg);
+  };
   /** Into a bag, by the sign in its middle. */
   const toBag = async (pg, cat, how = 'click') => { await pg[how](`.famous-sign[data-open="${cat}"]`); await pg.waitForFunction((c) => window.orbiflow.famous.state().cat === c, cat); await famousStill(pg); };
   const toBags = async (pg, how = 'click') => { await pg[how]('#famous-back'); await pg.waitForFunction(() => window.orbiflow.famous.state().level === 0); await famousStill(pg); };
@@ -155,7 +160,7 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     await pick(F, '3333'); await rest(F);
   }
   const hist0 = await F.evaluate(() => [history.length, location.hash]);
-  await F.click('#famous-key'); await F.waitForFunction(() => window.orbiflow.famous.state().open);
+  await F.click('#famous-key', { button: 'right' }); await F.waitForFunction(() => window.orbiflow.famous.state().open);
   const moving = await F.evaluate(() => document.getElementById('famous').getAnimations({ subtree: true }).length);
   await famousStill(F);
   let s = await famousSheet(F), bags = await bagsOf(F);
@@ -338,6 +343,7 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     let p = await famousSheet(P);
     ok(kb.inField && kb.w >= 36 && kb.h >= 30 && kb.wide <= 0 && p.up && p.modal && p.level === 0, 'a phone: the book stands in the field, and a tap that lands 4 px over it still opens the sheet', `(the book ${Math.round(kb.w)} by ${Math.round(kb.h)} px)`);
     ok(p.box[0] === 0 && p.box[2] === p.W && Math.abs(p.box[3] - p.H) <= 0.5 && p.box[1] >= 28 && p.box[1] <= p.H * 0.45, 'there it comes up from the foot of the screen, as wide as the screen, with the page still in sight over it', `(from ${p.box[1]} to ${p.box[3]} of ${p.H} px)`);
+    await P.evaluate(() => window.orbiflow.famous.open()); await famousStill(P); p = await famousSheet(P);
     const pb = await bagsOf(P);
     ok(p.bags.length === 8 && p.cols === 2 && p.rows.join() === '2,2,2,2' && p.fits && p.wide <= 0 && p.overlap === 0 && p.inside && p.mid <= 1 && p.words.length === 0 && p.tight >= 0 && pb.every((b) => b.h >= 118 && b.w >= 150 && b.over === 0 && b.inside && b.signMid < 1.5), 'the eight bags stand two a row and fill the sheet with nothing to scroll; nothing in one is cut or sticks out', `(bags of ${Math.round(pb[0].w)} by ${Math.round(pb[0].h)} px; the tightest symbol has ${p.tight} px to spare)`);
     ok(pb.every((b) => b.miniW >= 44 && b.miniH >= 40 && b.signSize >= 40), 'a symbol in a bag is pressed by itself, and so is the bag\'s sign: each is as large as a finger needs', `(symbols of ${Math.round(Math.min(...pb.map((b) => b.miniW)))} by ${Math.round(Math.min(...pb.map((b) => b.miniH)))} px, signs of ${Math.round(Math.min(...pb.map((b) => b.signSize)))} px, at their smallest)`);
@@ -495,7 +501,7 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
   {
     const { ctx: rc, page: R } = await open({ ...phone, reducedMotion: 'reduce' }, '', true, true);
     await rest(R);
-    await R.tap('#famous-key'); await R.waitForFunction(() => window.orbiflow.famous.state().open);
+    await R.evaluate(() => window.orbiflow.famous.open()); await R.waitForFunction(() => window.orbiflow.famous.state().open);
     const calm = await R.evaluate(() => { const d = document.getElementById('famous'); return { moving: d.getAnimations({ subtree: true }).length, set: [...d.querySelectorAll('.famous-sheet, .famous-bag, .famous-mini, .famous-sign')].every((el) => { const cs = getComputedStyle(el); return cs.opacity === '1' && cs.transform === 'none'; }) }; });
     await R.tap('.famous-sign[data-open="wallpapers"]'); await R.waitForFunction(() => window.orbiflow.famous.state().cat === 'wallpapers');
     const calm2 = await R.evaluate(() => { const d = document.getElementById('famous'), ks = [...d.querySelectorAll('.famous-tile')], all = [...ks, ...d.querySelectorAll('.famous-tray')]; return { moving: d.getAnimations({ subtree: true }).length, set: all.every((el) => { const cs = getComputedStyle(el); return cs.opacity === '1' && cs.transform === 'none'; }), n: ks.length }; });

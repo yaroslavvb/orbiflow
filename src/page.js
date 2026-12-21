@@ -31,7 +31,7 @@ import { toBandView, standOnBand, bandDepthOf, bandLineOf, bandLines, heldLevel,
 import { SPHERE_CHARTS, sphereSubtype, normSphereChart, sphereChartOf } from './sphere-chart.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidSubtype, defaultEuclidChart, normEuclidChart, nextEuclidChart, euclidChartOf, defaultRiemannView, stepRiemannView, spinRiemannView, euclidChartGeom } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
-import { apply, mul, inv, frameToward, dist, fromDisc, footOn, pointOn, rot, tidy, turnOf, unitPt, straightStep, partStep, turnAbout, horoDist, ORIGIN } from './hyp.js';
+import { apply, mul, inv, frameToward, dist, fromDisc, footOn, pointOn, rot, tidy, turnOf, unitPt, straightStep, partStep, turnAbout, horoDist, horoFoot, slide as hypSlide, ORIGIN } from './hyp.js';
 import { keyOf, cusped, funnelAt, funnelled, areaOfState } from './tree.js';
 import { isIosThirdPartyWebKit, createIos120HzController } from './vendor/motion/ios-120hz.js';
 import { createMotionPacer, parseMotionConfig, so21StepToPSU } from './vendor/motion/motion-60hz.js';
@@ -53,7 +53,9 @@ import { openUnfoldKey } from './unfold-open.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, picToDomMatrix, tcPlanOn, picToPieceRaw } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse, tcListen, tcSetLiveTest, tcUid, tcInfo } from './tc-store.js';
 import { scrollFrameAfter, scrollToPiece } from './scroll-frame.js';
-import { tcGroup } from './tc-kernel.js';
+import { tcGroup, tcGens } from './tc-kernel.js';
+import { describeIso, invIso, mul3 } from './tc-group.js';
+import { parseToplineParam } from './page-meter.js';
 import { createTcDialog, tcKeyOff } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
 import { createClocksView } from './clocks-view.js';
@@ -2370,8 +2372,10 @@ function joinNow(id) {
 
 const EYE0 = { az: -0.32, el: 0.2, zoom: 1, roll: 0 };
 let fresh = { key: '', v: '', g: '' };
+let urlDebug = parseToplineParam('', typeof location !== 'undefined' ? location.hash : '');
 function fullAddress() {
   ensureLayoutFresh();
+  const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true;
   return buildFullAddress({
     m, viewOf, fresh, L, chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn,
     print, marksOn: marksOn(), marksDefault: marksDefault(),
@@ -2390,6 +2394,7 @@ function fullAddress() {
     playPath: playCtrl.getPath(), centreAt: keptPlace()?.id ?? null, isPlayingGo: playCtrl.isOn(),
     printPaused: playCtrl.isPrintPaused(),
     printTime: print.kind === 'clocks' ? clocksView.pausedAt() : isDrawPrint(print.kind) ? drawView.pausedAt() : fluid.getWaveTime(),
+    debugParam: urlDebug !== null && urlDebug === toplineOnNow ? urlDebug : null,
   });
 }
 const framed = (() => { try { return window.parent !== window; } catch { return true; } })();
@@ -2741,6 +2746,7 @@ tcDialog = createTcDialog({
   still: () => print.kind === 'scrolls',
   // (every other floating dialog goes before Time + Color opens)
   onBeforeOpen: () => closePopups('tc'),
+  onCentreGen: (base, setIdx, genIdx) => centreOnGen(base, setIdx, genIdx),
   onOpen: () => printMenuUI.syncTimeColorKey(),
   onClose: () => printMenuUI.syncTimeColorKey(),
   onTabSwitch: detail => pageFidelity.getSkipLog()?.recordEvent('tc-tab', detail),
@@ -3068,6 +3074,77 @@ function centreOnWay() {
   afterCentreOn(keepGo);
   return true;
 }
+/** Map a generator matrix `M` in domain `base` to a centre target `{ kind, p, S? }` in the current picture frame. */
+function genTargetOf(base, M) {
+  if (!m || m.kind === 'B' || !base || !M) return null;
+  let what = null;
+  try {
+    const P = picToDomMatrix(m, base);
+    if (!P) return null;
+    const Mpic = m.kind === 'H' ? tidy(mul(inv(P.M), mul(M, P.M)))
+      : m.kind === 'E' ? mul3(invIso('E', P.Vi), mul3(M, P.Vi))
+        : m.kind === 'S' ? mul3(P.view, mul3(M, invIso('S', P.view))) : null;
+    what = Mpic ? describeIso(m.kind, Mpic) : null;
+  } catch { what = null; }
+  if (!what) return null;
+  const fin = (q) => Array.isArray(q) && q.every(Number.isFinite);
+  if (m.kind === 'H') {
+    const raw = what.type === 'turn' ? what.centre
+      : (what.type === 'mirror' || what.type === 'glide' || what.type === 'slide') && what.axis ? footOn(ORIGIN, what.axis)
+        : what.type === 'limit' && fin(what.centre) ? horoFoot(ORIGIN, what.centre) : null;
+    if (!fin(raw)) return null;
+    const p = [raw[0], raw[1], Math.hypot(1, raw[0], raw[1])];
+    return { kind: 'H', p, S: hypSlide(p, ORIGIN) };
+  }
+  if (m.kind === 'E') {
+    if (what.type === 'turn' && fin(what.centre)) return { kind: 'E', p: [what.centre[0], what.centre[1], 1] };
+    const ax = what.axis;
+    if ((what.type === 'mirror' || what.type === 'glide') && ax && fin(ax.at) && fin(ax.dir)) {
+      const t = -(ax.at[0] * ax.dir[0] + ax.at[1] * ax.dir[1]);
+      return { kind: 'E', p: [ax.at[0] + t * ax.dir[0], ax.at[1] + t * ax.dir[1], 1] };
+    }
+    return null;
+  }
+  if (m.kind === 'S') {
+    if ((what.type === 'turn' || what.type === 'roto') && fin(what.centre)) {
+      const c = what.centre;
+      return { kind: 'S', p: c[2] >= 0 ? c.slice() : [-c[0], -c[1], -c[2]] };
+    }
+    if (what.type === 'mirror' && fin(what.axis)) {
+      const n = what.axis, q = [-n[2] * n[0], -n[2] * n[1], 1 - n[2] * n[2]], l = Math.hypot(q[0], q[1], q[2]);
+      return { kind: 'S', p: l > 1e-6 ? [q[0] / l, q[1] / l, q[2] / l] : [1, 0, 0] };
+    }
+  }
+  return null;
+}
+/** Right-clicking a generator row in Time + Color centres the picture on that generator (n-1219-125855). */
+function centreOnGen(base, setIdx, genIdx) {
+  if (!m || m.kind === 'B') return false;
+  const b = base || tcCardBase();
+  const gens = b ? tcGens(b, setIdx) : null;
+  const g = gens && gens[genIdx];
+  if (!g || !g.M) return false;
+  if (!genTargetOf(b, g.M)) return false;
+  const keepGo = playCtrl.asked();
+  centre(keepGo);
+  moveToTarget(genTargetOf(b, g.M));
+  afterCentreOn(keepGo);
+  touch();
+  return true;
+}
+/** Right-clicking a generator chip inside Play's trajectory menu centres it without toggling Play (n-1219-125855). */
+function centreOnWayId(wayId) {
+  if (!m || m.kind === 'B' || !wayId) return false;
+  const id = playCtrl.wayPlace(wayId), pt = id === null ? null : specialPointsOf(m).find((x) => x.id === id) || null;
+  if (pt) { centreOn(pt); touch(); return true; }
+  if (!playCtrl.wayTarget(wayId, tcCardBase())) return false;
+  const keepGo = playCtrl.asked();
+  centre(keepGo);
+  moveToTarget(playCtrl.wayTarget(wayId, tcCardBase()));
+  afterCentreOn(keepGo);
+  touch();
+  return true;
+}
 /**
  * The way home, by every hand: a press on Reload (and its hold where the surface has no place to list), the keys 0
  * and Home, a double click on the picture. A generator of the list chosen in Play is brought to the middle
@@ -3212,6 +3289,8 @@ const inputUI = installPageInputListeners({
   setGoCaught: (v) => { goCaught = v; }, setMain, setDecompose, setInfo, zipUp, unfoldUp,
   bookWalks: () => bookWalks(), bookGo: catalogUI.bookGo, infoUp, fullAddress, flatChartOf, activeChart, setChart,
   decode, openLook, holdTier: pageFidelity.holdTier, setScreenWatch: pageFidelity.setScreenWatch, setTopline: pageFidelity.setTopline,
+  onToplineParam: (tl) => { urlDebug = tl; touch(); },
+  centreOnWayId,
   setToyAsked: (v) => { toyAsked = v; }, toyDue, setToy, fitMain, sizeLatencyCanvas,
   isPrintMenuOpen: printMenuUI.isPrintMenuOpen, closePrintMenu, isFull: chromeUI.isFull, setFull,
   centreManaged: true, syncPenHoverTarget: getPenHover.syncTarget,
@@ -3222,6 +3301,22 @@ const inputUI = installPageInputListeners({
   request, isTypingTarget, isPainting: () => painting(),
   page,
 });
+
+// Right-clicking a feature directly on the pattern canvas centres on it (n-1219-125855); empty background keeps the default menu.
+if (p2El) {
+  p2El.addEventListener('contextmenu', (ev) => {
+    if (!m || m.kind === 'B' || !disc || painting()) return;
+    const r = disc.rect();
+    const p = disc.toPoint(ev.clientX - r.left, ev.clientY - r.top);
+    if (!p) return;
+    const hit = hitAt(p, disc.unitAt(p));
+    if (!hit) return;
+    const pt = specialPointsOf(m).find((x) => (hit.k !== undefined && x.k === hit.k) || (hit.f !== undefined && x.f === hit.f) || (hit.cut !== undefined && x.cut === hit.cut)) || null;
+    if (!pt) return;
+    ev.preventDefault();
+    placeChosen(pt);
+  });
+}
 
 loop.bindVisibility(document, {
   onHide: () => { coiCtrl.onVisibilityChange(true); endStreak(); if (disc.resetGpuMonitor) disc.resetGpuMonitor(); if (fluid && fluid.resetGpuMonitor) fluid.resetGpuMonitor(); if (stage && stage.resetGpuMonitor) stage.resetGpuMonitor(); screenLink.pause(); },

@@ -25,7 +25,7 @@ section('his notes of Sun 6 Dec 2026, 15:59 and 16:10: a pull down puts the book
   await rest(F);
   let cdp = await ctx.newCDPSession(F);
   const openBook = async (cat) => { await F.waitForTimeout(0); const was = await F.evaluate((cat) => { if (cat) window.orbiflow.famous.go(cat); else if (window.orbiflow.famous.state().level) window.orbiflow.famous.back(); window.orbiflow.famous.open(); return JSON.stringify(window.orbiflow.famous.state().open) + ' ' + document.getElementById('famous').open; }, cat || ''); try { await F.waitForFunction(() => window.orbiflow.famous.state().open, null, { timeout: 4000 }); } catch (e) { const now = await F.evaluate(() => JSON.stringify({ o: window.orbiflow.famous.state().open, d: document.getElementById('famous').open, p: window.orbiflow.famous.state().pull })); throw new Error('the book did not open: at once ' + was + '; later ' + now); } await still(F, 'famous'); };
-  await F.tap('#famous-key'); await F.waitForFunction(() => window.orbiflow.famous.state().open); await still(F, 'famous');
+  await F.evaluate(() => window.orbiflow.famous.open()); await F.waitForFunction(() => window.orbiflow.famous.state().open); await still(F, 'famous');
   let s = await sheetOf(F, 'famous');
   const down = await F.evaluate(() => { const b = document.getElementById('famous-down'), r = b.getBoundingClientRect(), sh = document.querySelector('#famous .famous-sheet').getBoundingClientRect(), p = b.querySelector('path').getAttribute('d'); return { w: r.width, h: r.height, mid: Math.abs((r.left + r.right) / 2 - (sh.left + sh.right) / 2), top: r.top - sh.top, name: b.getAttribute('aria-label'), tag: b.tagName, d: p, cross: !!document.getElementById('famous-close') || !!document.querySelector('#famous .famous-shut'), grip: !!document.querySelector('#famous .famous-grip') }; });
   ok(s.level === 0 && down.tag === 'BUTTON' && down.w >= 44 && down.h >= 44 && down.mid < 1 && down.top >= 0 && down.top < 12 && /away/.test(down.name) && !down.cross && !down.grip, 'a phone, the kinds: at the head of the sheet, in its middle, stands a key with a name, 44 px or more each way ("a little maybe downward arrow at the top of the card"); there is no cross, and no grip that does nothing', `(${down.w} by ${down.h} px, ${down.top.toFixed(0)} px under the sheet's top; "${down.name}")`);
@@ -148,11 +148,11 @@ section('his notes of Sun 6 Dec 2026, 15:59 and 16:10: a pull down puts the book
   let D;
   ({ ctx, page: D } = await open({ viewport: { width: 1280, height: 800 } }, 'k=2222', true, true));
   await rest(D);
-  await D.click('#famous-key'); await D.waitForFunction(() => window.orbiflow.famous.state().open); await still(D, 'famous');
+  await D.click('#famous-key', { button: 'right' }); await D.waitForFunction(() => window.orbiflow.famous.state().open); await still(D, 'famous');
   await D.click('#famous-down'); await D.waitForTimeout(300);
   const clicked = !(await D.evaluate(() => window.orbiflow.famous.state().open));
   if (!clicked) await D.evaluate(() => window.orbiflow.famous.close());
-  await D.click('#famous-key'); await D.waitForFunction(() => window.orbiflow.famous.state().open); await still(D, 'famous');
+  await D.click('#famous-key', { button: 'right' }); await D.waitForFunction(() => window.orbiflow.famous.state().open); await still(D, 'famous');
   await D.keyboard.press('Shift+Tab'); await D.keyboard.press('Tab');
   await D.evaluate(() => window.orbiflow.famous.go('friezes')); await still(D, 'famous');
   const inBag = await D.evaluate(() => { const b = document.getElementById('famous-down'), u = document.getElementById('famous-back'); return { down: b.getBoundingClientRect().width, up: u.getBoundingClientRect().width }; });
