@@ -13,7 +13,7 @@ import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funn
 import {
   markShape, markAngle, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
-  mirrorInk, transInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
+  mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
@@ -316,7 +316,7 @@ export function bucketInMap(map, w, invLn2, bucketStep) {
 
 export function paintCollarTierPaths(ctx, { sel, col, flipCol, edge, dark, buckets, lines, linesFlip, plains, body, bodyFlip, fine }) {
   if (sel) {
-    ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
+    ctx.strokeStyle = glowInk(dark);
     for (const bp of buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
     for (const bp of lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
     if (linesFlip) for (const bp of linesFlip.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
@@ -762,7 +762,7 @@ export function createDiscPaint2D() {
           }
         }
         if (!layer) { ctx.fillStyle = mixHex(o.colors[f], edge, 0.62); ctx.fill(path); continue; }
-        if (selC.has(f)) { ctx.strokeStyle = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)'; ctx.lineWidth = over ? 3.2 : 5; ctx.stroke(path); }
+        if (selC.has(f)) { ctx.strokeStyle = markGlowInk(dark); ctx.lineWidth = over ? 3.2 : 5; ctx.stroke(path); }
         if (!over) { ctx.fillStyle = o.colors[f]; ctx.fill(path); }
       }
     }
@@ -918,7 +918,7 @@ export function createDiscPaint2D() {
         if (glow) lay(glow, glowSlow, l, l.half * 2.3 + (o.kind === 'H' ? 0 : 2 / scaleE));
         lay(rim, rimSlow, l, l.half * 1.34 + (o.kind === 'H' ? 0 : 0.55 / scaleE)); lay(body, bodySlow, l, l.half);
       }
-      if (glow) { ctx.fillStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.fill(glow); for (const q of glowSlow) ctx.fill(q); }
+      if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); for (const q of glowSlow) ctx.fill(q); }
       ctx.fillStyle = mixHex(g.color, edge, 0.62); ctx.fill(rim); for (const q of rimSlow) ctx.fill(q);
       ctx.fillStyle = g.color; ctx.fill(body); for (const q of bodySlow) ctx.fill(q);
     }
@@ -1080,7 +1080,7 @@ export function createDiscPaint2D() {
     // (a band that is chosen: over everything, in the glow of a chosen collar)
     for (const q of P) {
       if (!q.g.on || !q.any) continue;
-      ctx.fillStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.fill(q.glow);
+      ctx.fillStyle = glowInk(dark); ctx.fill(q.glow);
       paint(q);
     }
   }
@@ -1337,7 +1337,7 @@ export function createDiscPaint2D() {
       }
       if (tierByCol) {
         if (selC.has(f)) {
-          ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
+          ctx.strokeStyle = glowInk(dark);
           for (const t of tierByCol.values()) {
             for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
             for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
@@ -1378,7 +1378,7 @@ export function createDiscPaint2D() {
       const yMax = (isUhp || isBand ? G.y0 : H) + 20;
       return !(_proj[0] < -20 || _proj[0] > W + 20 || _proj[1] < -20 || _proj[1] > yMax);
     };
-    const hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
+    const hiCol = markGlowInk(dark);
     const paintSelectedCones = (fillInk) => {
       const selPorts = new Path2D();
       const selCones = [];
@@ -1495,7 +1495,7 @@ export function createDiscPaint2D() {
       if (isDomainGL && selC.size) {
         for (const [f, g] of funnelArt) {
           if (!selC.has(f) || !g.cuff) continue;
-          ctx.lineWidth = 6; ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.stroke(g.cuff);
+          ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(g.cuff);
           ctx.lineWidth = 1.6; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
         }
       }
@@ -1503,7 +1503,7 @@ export function createDiscPaint2D() {
     }
     for (const [f, g] of funnelArt) {
       if (isFluid && marksOff && !selC.has(f)) continue;
-      if (selC.has(f)) { ctx.lineWidth = 6; ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.stroke(g.cuff); }
+      if (selC.has(f)) { ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(g.cuff); }
       if (isFluid) ctx.globalAlpha = 0.65;
       ctx.lineWidth = isFluid ? 1.25 : 1.6; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
       if (isFluid) ctx.globalAlpha = 1;
@@ -1563,7 +1563,7 @@ export function createDiscPaint2D() {
     }
     if (glDrewLines && p.isDomainGL && o.kind === 'H' && !over && selK.size && linesShown && linesShown.length) {
       const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
-      const hiStroke = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
+      const hiStroke = glowInk(dark);
       const sp = new Path2D();
       let hasSelL = false;
       for (const l of linesShown) {
@@ -1664,7 +1664,7 @@ export function createDiscPaint2D() {
         ctx.lineCap = 'round';
       }
       for (const sp of selMirrors) {
-        ctx.lineWidth = 6; ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.stroke(sp);
+        ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(sp);
         ctx.lineWidth = mW; ctx.strokeStyle = mInk; ctx.stroke(sp);
       }
     }
@@ -1682,7 +1682,7 @@ export function createDiscPaint2D() {
     if (!glDrewLines && o.kind === 'E' && !over) {
       const mInkE = o.mirrorInk || mirrorInk(dark);
       const tInkE = transInk(dark, isFluid);
-      const cInkE = dark ? 'rgba(235,196,136,0.72)' : 'rgba(130,78,38,0.62)';
+      const cInkE = planeGlideInk(dark);
       const big = Math.hypot(W, H) / scaleE + 2;
       const mirP = new Path2D(), crossP = new Path2D(), crossSolidE = new Path2D(), crossHeads = new Path2D();
       const transP = new Path2D(), transHeads = new Path2D();
@@ -1966,7 +1966,7 @@ export function createDiscPaint2D() {
         tags.fresh = false; tags.force = false; tags.picked = true;
       }
     }
-    const plate = dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)';
+    const plate = plateInk(dark);
     const put = (t, x, y, room) => {
       t.x = x; t.y = y; t.seen = t.a * room;
       if (!(t.seen > 0.004)) return;
@@ -2065,7 +2065,7 @@ export function createDiscPaint2D() {
           if (traceCuspArrow(cuspArcs, cuspHeads, x, y, ix, iy, pt.rad, { size: 5.2 })) hasCuspArrows = true;
         }
       }
-      if (hasCuspHi) { ctx.fillStyle = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)'; ctx.fill(cuspHi); }
+      if (hasCuspHi) { ctx.fillStyle = markGlowInk(dark); ctx.fill(cuspHi); }
       if (hasCuspInk) {
         ctx.fillStyle = ink; ctx.fill(cuspInk);
         if (hasCuspArrows) {

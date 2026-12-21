@@ -3,7 +3,7 @@
 
 import { s2ToPeirce, peirceVisibleTiles, peirceConformalScale, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
 import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKagomePatch, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat } from './sphere-draw.js';
-import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk } from './marks.js';
+import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk, glideInk, glowInk } from './marks.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
 import { roundOutline, mixHex, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
@@ -281,7 +281,7 @@ export function createSpherePainter(labelTracker) {
         if (mRef.glides && mRef.glides.length) {
           const gp = new Path2D();
           if (traceSphereGlobeDashes(gp, mRef.glides, mView, cx, cy, Rpx, sphereDashSpec(rpxBase, 'glide'))) {
-            ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = 1.25; ctx.strokeStyle = dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)'; ctx.stroke(gp); ctx.restore();
+            ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = 1.25; ctx.strokeStyle = glideInk(dark); ctx.stroke(gp); ctx.restore();
           }
         }
         if (mRef.cones && mRef.cones.length) {
@@ -554,7 +554,7 @@ export function createSpherePainter(labelTracker) {
           }
         }
         if (selCS.has(f)) {
-          ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
+          ctx.strokeStyle = glowInk(dark);
           if (hasHiMail) { ctx.lineWidth = hiMailW + Math.max(4, hiMailW * 0.9); ctx.stroke(hiMailP); }
           if (hasHiPlain) { ctx.lineWidth = hiPlainW + 4; ctx.stroke(hiPlainP); }
         }
@@ -596,7 +596,7 @@ export function createSpherePainter(labelTracker) {
       if (traceSphereGlobeDashes(gp, markScS.glides, null, cx, cy, Rpx, sphereDashSpec(rpxBase, 'glide'))) {
         stroked = true;
         ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25;
-        ctx.strokeStyle = isFluid ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)') : (dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)');
+        ctx.strokeStyle = glideInk(dark, isFluid);
         ctx.stroke(gp); ctx.restore();
       }
     }

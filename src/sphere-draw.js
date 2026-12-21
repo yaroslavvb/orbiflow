@@ -10,6 +10,7 @@ import {
 import {
   markShape, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius,
+  mirrorInk, glideInk, glowInk, plateInk,
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
@@ -28,6 +29,8 @@ export const edgeOf = (col, isEdge, edge) => (isEdge ? mixHex(col, edge, 0.62) :
 
 const TAU = 2 * Math.PI;
 const K0_PEIRCE = Math.SQRT1_2;
+/** The mirrors' ink on the globe's flat charts: heavier than the globe's own (mirrorInk) where no fluid runs. */
+const chartMirrorInk = (dark, fluid) => (fluid ? mirrorInk(dark, true) : dark ? 'rgba(210,222,232,0.82)' : 'rgba(70,84,104,0.78)');
 const _projTmp = [0, 0, 0];
 const _peircePq = [0, 0];
 const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
@@ -43,7 +46,7 @@ export function paintSphereNamePills(ctx, chooser, labelTracker, {
 }) {
   const names = o.names;
   if (!names || !names.some(Boolean)) { chooser.clear(); return; }
-  const plateS = dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)';
+  const plateS = plateInk(dark);
   ctx.font = '600 12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -672,7 +675,7 @@ function getSphereBucket(buckets, hex) {
 
 function paintSphereRibbonTier(ctx, { edge, dark, hiP, hasHi, buckets }) {
   if (hiP && hasHi) {
-    ctx.fillStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
+    ctx.fillStyle = glowInk(dark);
     ctx.fill(hiP);
   }
   for (const [col, b] of buckets) if (b.hasFill) { ctx.fillStyle = col; ctx.fill(b.fillP); }
@@ -825,7 +828,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
     ? { ...scS, ...filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, { cones: scS.cones, segs: scS.segs, glides: scS.glides, mirrors: scS.mirrors }) }
     : scS);
   let stroked = false;
-  const mInkS = o.mirrorInk || (isFluid ? (dark ? 'rgba(210,222,232,0.44)' : 'rgba(50,64,82,0.4)') : (dark ? 'rgba(210,222,232,0.82)' : 'rgba(70,84,104,0.78)'));
+  const mInkS = o.mirrorInk || chartMirrorInk(dark, isFluid);
   if (!marksOff && markScS) {
     const mCircles = (markScS.mirrors && markScS.mirrors.length) ? markScS.mirrors : markScS.segs;
     if (mCircles && mCircles.length) {
@@ -840,7 +843,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
       if (traceSphereProjectedDashes(gp, markScS.glides, G, zCut, sphereDashSpec(G.RpxBase, 'glide'), projectSphereCompat)) {
         stroked = true;
         ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25;
-        ctx.strokeStyle = isFluid ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)') : (dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)');
+        ctx.strokeStyle = glideInk(dark, isFluid);
         ctx.stroke(gp); ctx.restore();
       }
     }
@@ -1316,7 +1319,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
       const tileG = { W: periodPx, H: periodPx, cx: 0, cy: periodPx, S, ox: 0, oy: 0 };
       const pTiles = [];
       for (let m = -1; m <= 3; m++) for (let n = -1; n <= 3; n++) pTiles.push({ m, n, even: ((m + n) & 1) === 0 });
-      const mInkS = o.mirrorInk || (dark ? 'rgba(210,222,232,0.44)' : 'rgba(50,64,82,0.4)');
+      const mInkS = o.mirrorInk || chartMirrorInk(dark, true);
       if (C.mirrors.length) {
         const mp = new Path2D();
         let hasM = false;
@@ -1329,7 +1332,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
         for (const l of C.glides) if (stampPeirceDashes(gp, l, pTiles, tileG, tileBBoxVisible)) hasG = true;
         if (hasG) {
           octx.save(); octx.lineCap = 'butt'; octx.setLineDash([]); octx.lineWidth = 1.1;
-          octx.strokeStyle = dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)';
+          octx.strokeStyle = glideInk(dark, true);
           octx.stroke(gp); octx.restore();
         }
       }
@@ -1350,7 +1353,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
 
   if (!usedOverlayTile) {
     let stroked = false;
-    const mInkS = o.mirrorInk || (isFluid ? (dark ? 'rgba(210,222,232,0.44)' : 'rgba(50,64,82,0.4)') : (dark ? 'rgba(210,222,232,0.82)' : 'rgba(70,84,104,0.78)'));
+    const mInkS = o.mirrorInk || chartMirrorInk(dark, isFluid);
     if (!marksOff && C.mirrors.length) {
       const mp = new Path2D();
       let hasM = false;
@@ -1365,7 +1368,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
       if (hasG) stroked = true;
       if (hasG) {
         ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.lineWidth = isFluid ? 1.1 : 1.25;
-        ctx.strokeStyle = isFluid ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)') : (dark ? 'rgba(232,200,140,0.68)' : 'rgba(120,76,40,0.62)');
+        ctx.strokeStyle = glideInk(dark, isFluid);
         ctx.stroke(gp); ctx.restore();
       }
     }

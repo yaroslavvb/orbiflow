@@ -9,7 +9,7 @@ import { BAND } from './euclidean.js';
 import {
   markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
-  mirrorInk, mirrorInk4, transInk, transInk4, generatorLineSample, arrowHeadPath,
+  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, generatorLineSample, arrowHeadPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
@@ -675,7 +675,7 @@ export function createEuclidDrawer(labelTracker) {
         }
         for (const q of P) {
           if (!q.g.on || !q.any) continue;
-          ctx.fillStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
+          ctx.fillStyle = glowInk(dark);
           ctx.fill(q.glow);
           paintGroup(q);
         }
@@ -688,7 +688,7 @@ export function createEuclidDrawer(labelTracker) {
             traceBandItem(rim, l, l.half * 1.34 + E0);
             traceBandItem(body, l, l.half);
           }
-          if (glow) { ctx.fillStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.fill(glow); }
+          if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); }
           ctx.fillStyle = mixHex(g.color, edge, 0.62); ctx.fill(rim);
           ctx.fillStyle = g.color; ctx.fill(body);
         }
@@ -850,7 +850,7 @@ export function createEuclidDrawer(labelTracker) {
             continue;
           }
           if (selC.has(f)) {
-            ctx.strokeStyle = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
+            ctx.strokeStyle = markGlowInk(dark);
             ctx.lineWidth = over ? 3.2 : 5;
             ctx.stroke(path);
           }
@@ -1016,7 +1016,7 @@ export function createEuclidDrawer(labelTracker) {
 
         if (tierByCol) {
           if (selC.has(f)) {
-            ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)';
+            ctx.strokeStyle = glowInk(dark);
             for (const t of tierByCol.values()) {
               for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
               for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }
@@ -1143,9 +1143,7 @@ export function createEuclidDrawer(labelTracker) {
     if (!glDrewLines && !over) {
       const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
       const tInkE = transInk(dark, isFluid);
-      const cInkE = isFluid
-        ? (dark ? 'rgba(232,200,140,0.46)' : 'rgba(120,76,40,0.42)')
-        : (dark ? 'rgba(235,196,136,0.72)' : 'rgba(130,78,38,0.62)');
+      const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
       const sampleLine = isFluid && !over && (!!o.onGeneratorDraw || !!o.wantGenResult);
       const mInk4 = sampleLine ? mirrorInk4(dark, true) : null;
       const tInk4 = sampleLine ? transInk4(dark, true) : null;
@@ -1267,7 +1265,7 @@ export function createEuclidDrawer(labelTracker) {
       }
       if (mirMask || transMask || crossMask || selMirrors.length) genStroked = true;
       for (const p of selMirrors) {
-        ctx.lineWidth = 6; ctx.strokeStyle = dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)'; ctx.stroke(p);
+        ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(p);
         ctx.lineWidth = mW; ctx.strokeStyle = mInkE; ctx.stroke(p);
       }
     }
@@ -1279,7 +1277,7 @@ export function createEuclidDrawer(labelTracker) {
     const mu = o.markUnit || null;
     const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
     const kRef = markRefScale('E', G, G.scaleE);
-    const hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
+    const hiCol = markGlowInk(dark);
 
     // Iterate over projected visible instances of each cone `c`
     const eachConeScreen = (c, fn) => {
@@ -1479,7 +1477,7 @@ export function createEuclidDrawer(labelTracker) {
 
     // ---- 9. Feature name pills ----
     if (!skipNames && o.names && o.names.some(Boolean)) {
-      const plate = dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)';
+      const plate = plateInk(dark);
       ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

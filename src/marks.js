@@ -328,6 +328,13 @@ export const TRANS_INK = {
   nightFluid: [148, 228, 224, 0.68],
   dayFluid: [16, 102, 108, 0.66],
 };
+// The globe's glides', warmer than the mirrors: the lines are broken.
+const GLIDE_INK = {
+  night: [232, 200, 140, 0.68],
+  day: [120, 76, 40, 0.62],
+  nightFluid: [232, 200, 140, 0.46],
+  dayFluid: [120, 76, 40, 0.42],
+};
 const inkIn = (table, dark, fluid) => table[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')];
 /** An ink as CSS (for the 2D canvas), and as four numbers from 0 to 1 (for WebGL). */
 const cssInk = (c) => `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`, glInk = (c) => [c[0] / 255, c[1] / 255, c[2] / 255, c[3]];
@@ -337,6 +344,14 @@ export const mirrorInk4 = (dark, fluid = false) => glInk(inkIn(MIRROR_INK, dark,
 /** The slides' ink. */
 export const transInk = (dark, fluid = false) => cssInk(inkIn(TRANS_INK, dark, fluid));
 export const transInk4 = (dark, fluid = false) => glInk(inkIn(TRANS_INK, dark, fluid));
+/** The glides' ink: the globe's, and the plane's where no fluid runs. */
+export const glideInk = (dark, fluid = false) => cssInk(inkIn(GLIDE_INK, dark, fluid));
+export const planeGlideInk = (dark) => (dark ? 'rgba(235,196,136,0.72)' : 'rgba(130,78,38,0.62)');
+/** The glow of what is chosen: under a line or a ribbon, and round a point's mark. */
+export const glowInk = (dark) => (dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)');
+export const markGlowInk = (dark) => (dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)');
+/** The plate under a name that stands in the picture. */
+export const plateInk = (dark) => (dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)');
 
 // The fluid probe runs before the guide layer is composited. Estimate the
 // contrast contributed by a fully covered stroke against black or white.
