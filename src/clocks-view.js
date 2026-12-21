@@ -66,6 +66,10 @@ export function createGroundBehind(canvas) {
       this.get(dark);
       return rgbs[dark ? 'd' : 'l'];
     },
+    clear() {
+      for (const k of Object.keys(grounds)) delete grounds[k];
+      for (const k of Object.keys(rgbs)) delete rgbs[k];
+    },
   };
 }
 

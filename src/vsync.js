@@ -6,11 +6,10 @@
 // The RUNS are the count there was until Sat 12 Dec 2026: late frames within four frames of each other made one. They
 // are still what the governor lowers the level of detail by (governor.js), so nothing is drawn otherwise than before.
 
-import { createSkipAccount, wholeRate } from './skip-account.js';
+import { createSkipAccount, wholeRate, normalizeCause } from './skip-account.js';
 import { createPresentationWindow } from './presentation-window.js';
 import { begunLate, createRhythm } from './rhythm.js';
 import { RESCUE_INPUT_TYPES } from './ahead.js';
-import { normalizeCause } from './skip-log-format.js';
 
 const BREAK_MS = 1000;
 const FREEZE_MAX_MS = 10000;

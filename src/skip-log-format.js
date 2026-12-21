@@ -7,6 +7,8 @@ import { sampleKey } from './visual-samples.js';
 import { createScaleReversalTracker } from './scale-reversals.js';
 import { regionReadings } from './region-ppt.js';
 import { hasExternalSchedLagEvent, hasExternalSchedLagNote } from '../collector/src/load-context.js';
+import { normalizeCause } from './skip-account.js';
+export { normalizeCause };
 
 export const DEFAULT_TELEMETRY_ENDPOINT = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
 export const DEFAULT_DASHBOARD_URL = 'https://fn-telemetry.mathornament.workers.dev/';
@@ -212,49 +214,6 @@ function parseUserAgentInfo(ua = '', nav = null, hints = null) {
     }
   }
   return { os, browser, model, formFactor };
-}
-
-export function normalizeCause(ev, _by = '', { waitOnlyClock = false } = {}) {
-  if (!ev || typeof ev !== 'object') return 'unknown';
-  const kinds = Array.isArray(ev.kinds) ? ev.kinds : null;
-  const rawCause = String(ev.cause || ev.why || ev.kind || '').trim();
-  const motion = /^((?:wheel|zoom|play|coast)-cadence)\b/.exec(rawCause);
-  if (kinds?.length) {
-    if (kinds.includes('lost')) return 'shown-lost';
-    if (kinds.includes('held')) return 'shown-held';
-    if (kinds.includes('gpu')) return 'gpu';
-    if (waitOnlyClock && ev.waitOnly) return 'clock';
-    if (kinds.includes('work') || kinds.includes('work-overrun')) return 'work-overrun';
-    if (kinds.includes('clock')) return 'clock';
-    if (kinds.includes('handover')) return 'handover';
-    if (kinds.includes('late')) {
-      const workMs = Number(ev.workMs), budgetMs = Number(ev.budgetMs ?? ev.want);
-      if ((Number.isFinite(workMs) && workMs > 0 && (!(Number.isFinite(budgetMs) && budgetMs > 0) || workMs > budgetMs)) || /frame work took/i.test(rawCause)) return 'work-overrun';
-      if ((Number(ev.handedMs) > 0) || (Number(ev.handoverMs) > 0) || /handed over/i.test(rawCause)) return 'handover';
-      if (ev._fromClock || (Number(ev.clockMs) > 0 && !kinds.includes('cadence')) || /frame clock|\bclock\b/i.test(rawCause)) return 'clock';
-      if (kinds.includes('cadence') || kinds.includes('drag-cadence')) return motion?.[1] || 'drag-cadence';
-      if (kinds.includes('screen')) return 'screen';
-      return 'unknown';
-    }
-    if (kinds.includes('cadence') || kinds.includes('drag-cadence')) return motion?.[1] || 'drag-cadence';
-    if (kinds.includes('screen')) return 'screen';
-  }
-  if (motion) return motion[1];
-  const low = rawCause.toLowerCase();
-  if (low === 'gpu' || /^gpu\b/.test(low)) return 'gpu';
-  if (low === 'work' || low === 'work-overrun' || low.includes('frame work took')) return 'work-overrun';
-  if (low === 'cadence' || low === 'drag-cadence' || low.startsWith('drag-cadence') || low.includes('below 60 hz cadence')) return 'drag-cadence';
-  if (low === 'shown-held' || low === 'held' || low.includes('picture came') || low.includes('shown late')) return 'shown-held';
-  if (low === 'shown-lost' || low === 'lost' || low.includes('never reached') || low.includes('never shown')) return 'shown-lost';
-  if (low === 'screen' || low.includes('old picture stayed') || low.includes('left out on its way')) return 'screen';
-  if (low === 'clock' || low.includes('frame clock')) return 'clock';
-  if (low === 'handover' || low.includes('handed over')) return 'handover';
-  if (Number(ev.gpuMs) > 0 || Number(ev.gpuQueueMs) > 0) return 'gpu';
-  const workMs = Number(ev.workMs), budgetMs = Number(ev.budgetMs ?? ev.want);
-  if (Number.isFinite(workMs) && workMs > 0 && (!(Number.isFinite(budgetMs) && budgetMs > 0) || workMs > budgetMs)) return 'work-overrun';
-  if (Number(ev.handedMs) > 0 || Number(ev.handoverMs) > 0) return 'handover';
-  if (Number(ev.clockMs) > 0) return 'clock';
-  return 'unknown';
 }
 
 const makeEmptyBreakdown = () => ({ cpuJs: 0, shaderCompile: 0, fboAlloc: 0, gpuBackpressure: 0, inputCadence: 0, displayExternal: 0, unknown: 0 });

@@ -1728,7 +1728,7 @@ export function createDrawView(deps) {
     /** What is under the hand, to draw with the rest (see `live` above), or null. */
     setLive: (l) => { live = l; shownKey = ''; if (on && !(baked > 0) && held !== null) draw(); },
     /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). */
-    touch: () => { copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; atlasKey = ''; statsKey = ''; poleStillKey = ''; poleDynKey = ''; poleTexKey = ''; for (const k of Object.keys(grounds)) delete grounds[k]; if (on && !(baked > 0)) draw(); },
+    touch: () => { copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; atlasKey = ''; statsKey = ''; poleStillKey = ''; poleDynKey = ''; poleTexKey = ''; groundCache.clear(); if (on && !(baked > 0)) draw(); },
     /**
      * For the hand: the piece and its frames as they are now, { kind, set, locate, sig (the surface's name, whatever
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)
