@@ -22,7 +22,8 @@ import { createTelemetryTransport, quietTimer } from '../src/skip-log-capture.js
 import { RELEASE_SOURCES } from '../src/release-turn.js';
 import { createSkipLogServer } from '../tools/skip-log-server.mjs';
 import { normalizeCause, compactReportForStorage } from '../src/skip-log-format.js';
-import { computePlayDirDeg, createPlayController } from '../src/play-controller.js';
+import { createPlayController } from '../src/play-controller.js';
+import { computePlayDirDeg } from '../src/play-meters.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { createPageFidelity } from '../src/page-fidelity.js';
 import { withPage } from './support/page-of.js';

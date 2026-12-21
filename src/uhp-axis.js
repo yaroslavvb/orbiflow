@@ -7,7 +7,7 @@ import { closedLines } from './tree.js';
 import { frameOn, leastLead, returnsAfterPeriod } from './play-line.js';
 import { leadUpright } from './play.js';
 import { PLAY_CACHE } from './play-cache-data.js';
-import { lapAlts } from './play-controller.js';
+import { lapAlts } from './play-laps.js';
 import { playViewSig } from './play-view.js';
 
 function boost(line, d) {

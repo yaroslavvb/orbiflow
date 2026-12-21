@@ -2,26 +2,18 @@
 // `relap`, `handOnPlay`, `carryPlay`, `playAt`) extracted cleanly from `page.js`.
 
 import { isHalfPlane } from './plan-pattern.js';
-import { slideTime, lapOf, approachFraction, PLAY_RISE_MS, leadUpright, approachTime } from './play.js';
-import { createPlayMotion } from './play-motion.js';
+import { PLAY_RISE_MS, slideTime } from './play.js';
 import { createPlayState } from './play-state.js';
-import { rodrigues, apply3 } from './gl-math.js';
-import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
-import { lockModelToLine, UPRIGHT, findLocalPatternLine, frameOfLine } from './play-line.js';
+import { findLocalPatternLine, frameOfLine, UPRIGHT } from './play-line.js';
 import { applyPath, normPath, pathCan, exactRate } from './play-path.js';
-import { flowAt, lineAt, refoot, tooFar, inSenseOf } from './play-keep.js';
-import {
-  inv, mul, tidy, rot, det, slideRound, tx, turnAbout, matDiff, TAU, frameAt, ORIGIN, apply, unitPt, I3, dist, straightStep,
-  partStep,
-} from './hyp.js';
-import { tilesWithin, tidyHigh, cusped } from './tree.js';
-import { restand, refreshView, cuspDepth, placed, CUSP_DEPTH_MAX, encode, pan } from './model.js';
+import { lineAt, flowAt, refoot, inSenseOf } from './play-keep.js';
+import { inv, I3, frameAt, ORIGIN, unitPt, dist, straightStep, partStep } from './hyp.js';
+import { cusped } from './tree.js';
+import { cuspDepth, encode, pan } from './model.js';
 import { straightRim } from './chart.js';
-import { ROSETTE_CELL, modelOfEuclid } from './euclidean.js';
+import { modelOfEuclid } from './euclidean.js';
 import { modelOf as modelOfFlat } from './flat.js';
-import {
-  createPlayCusp, snapGeoPose, stepAndSettleProbe, restoreGeoPose, probeLineCusp, needsCuspRedirect,
-} from './play-cusp.js';
+import { createPlayCusp, probeLineCusp, needsCuspRedirect } from './play-cusp.js';
 import { PLAY } from './play-numbers.js';
 import { createOwnLine, uhpHighCuspLine } from './play-own-line.js';
 import { createPlayView } from './play-view.js';
@@ -32,198 +24,13 @@ import { createWayLine } from './play-way-line.js';
 import { createWayMatrix } from './play-way-matrix.js';
 import { createWayPicks } from './play-way-near.js';
 import { createPlayWays } from './play-ways.js';
-
-const JX = [0, 0, 1, 0, 0, 0, 1, 0, 0];
-
-function frameGen(F, Fi = inv(F)) {
-  return mul(F, mul(JX, Fi));
-}
-
-function expmSO21(M) {
-  let maxAbs = 0;
-  for (let i = 0; i < 9; i++) {
-    const a = Math.abs(M[i]);
-    if (a > maxAbs) maxAbs = a;
-  }
-  const splits = maxAbs > 0.2 ? Math.min(8, Math.ceil(Math.log2(maxAbs / 0.2))) : 0;
-  const scale = splits ? Math.pow(0.5, splits) : 1;
-  const H = splits ? M.map((v) => v * scale) : M;
-  const S = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  let term = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  for (let k = 1; k <= 7; k++) {
-    term = mul(term, H);
-    const invk = 1 / k;
-    for (let i = 0; i < 9; i++) {
-      term[i] *= invk;
-      S[i] += term[i];
-    }
-  }
-  let T = tidy(S);
-  for (let s = 0; s < splits; s++) T = tidy(mul(T, T));
-  return T;
-}
-
-function blendGenerator(B, e) {
-  const A0 = frameGen(B.F0, B.F0i);
-  const A1 = frameGen(B.F1, B.F1i);
-  const v0 = [A0[2], A0[5]];
-  const v1 = [A1[2], A1[5]];
-  const s0 = Math.hypot(v0[0], v0[1]);
-  const s1 = Math.hypot(v1[0], v1[1]);
-  const sTarget = (1 - e) * s0 + e * s1;
-  const dot = s0 > 1e-9 && s1 > 1e-9 ? (v0[0] * v1[0] + v0[1] * v1[1]) / (s0 * s1) : 1;
-  let A;
-  if (dot < -0.65 && s0 > 1e-9 && s1 > 1e-9) {
-    const ang0 = Math.atan2(v0[1], v0[0]);
-    const ang1 = Math.atan2(v1[1], v1[0]);
-    const dAng = Math.atan2(Math.sin(ang1 - ang0), Math.cos(ang1 - ang0));
-    const R = rot(e * dAng);
-    const Ri = rot(-e * dAng);
-    const A0r = mul(R, mul(A0, Ri));
-    const k0 = (1 - e) * (sTarget / s0);
-    A = new Array(9);
-    for (let i = 0; i < 9; i++) A[i] = k0 * A0r[i] + e * A1[i];
-  } else {
-    A = new Array(9);
-    for (let i = 0; i < 9; i++) A[i] = (1 - e) * A0[i] + e * A1[i];
-  }
-  const vr = Math.hypot(A[2], A[5]);
-  if (vr > 1e-9 && sTarget > 1e-9) {
-    const scale = sTarget / vr;
-    for (let i = 0; i < 9; i++) A[i] *= scale;
-  }
-  return A;
-}
-
-function blendStepMatrix(B, e, by) {
-  const A = blendGenerator(B, e);
-  if (!A.every(Number.isFinite)) return null;
-  const M = new Array(9);
-  for (let i = 0; i < 9; i++) M[i] = by * A[i];
-  return expmSO21(M);
-}
-
-// The last accepted step belongs to Play alone, however far a hand moved the picture
-// on the same frame. Continue its instantaneous motion while choosing a new approach.
-// For S = exp(A dt), (S − S⁻¹) / (2 dt) is A to second order for a short step.
-function coasting(q) {
-  if (!q.lastS || !(q.lastMs > 0)) return null;
-  const Si = inv(q.lastS);
-  const A = q.lastS.map((x, i) => (x - Si[i]) / (2 * q.lastMs));
-  return (t) => expmSO21(A.map(x => x * (t - slideTime(t))));
-}
-
-/**
- * Collect the closest standing tile for each (pants, orientation) class near ORIGIN at lap start,
- * so glide-reflection laps (e.g. 22*∞) and mid-lap Play restarts always find a matching `restand` tile.
- */
-export function lapAlts(model) {
-  if (!model || model.kind !== 'H' || !model.geo) return [];
-  const primary = { view: model.st.view.slice(), root: model.st.root };
-  if (model.st.elementary) return [primary];
-  const map = new Map();
-  const k0 = `${model.st.root}:${det(model.st.view) < 0 ? -1 : 1}`;
-  map.set(k0, { z: model.st.view[8], view: primary.view, root: primary.root });
-  for (const t of tilesWithin(model.geo, 4.5)) {
-    if (t.par !== 0) continue;
-    const k = `${t.y}:${det(t.M) < 0 ? -1 : 1}`;
-    const prev = map.get(k);
-    if (!prev || t.M[8] < prev.z) map.set(k, { z: t.M[8], view: t.M.slice(), root: t.y });
-  }
-  return [...map.values()].map(({ view, root }) => ({ view, root }));
-}
-
-/** Re-orthonormalize a 3×3 SO(3) view matrix so multi-hour spherical Play stays drift-free. */
-export function orthonormalize3(V) {
-  if (!V || V.length !== 9) return;
-  const r0l = Math.hypot(V[0], V[1], V[2]) || 1;
-  const a0 = V[0] / r0l;
-  const a1 = V[1] / r0l;
-  const a2 = V[2] / r0l;
-  const d01 = a0 * V[3] + a1 * V[4] + a2 * V[5];
-  let b0 = V[3] - d01 * a0;
-  let b1 = V[4] - d01 * a1;
-  let b2 = V[5] - d01 * a2;
-  const r1l = Math.hypot(b0, b1, b2) || 1;
-  b0 /= r1l;
-  b1 /= r1l;
-  b2 /= r1l;
-  const c0 = a1 * b2 - a2 * b1;
-  const c1 = a2 * b0 - a0 * b2;
-  const c2 = a0 * b1 - a1 * b0;
-  V[0] = a0; V[1] = a1; V[2] = a2;
-  V[3] = b0; V[4] = b1; V[5] = b2;
-  V[6] = c0; V[7] = c1; V[8] = c2;
-}
-
-/** Pair of S^2 unit vectors (from, to) such that stepRiemannView(R, from, to) = rodrigues(axis, by) * R. */
-export function riemannAxisStep(axis, by) {
-  if (!axis || !Number.isFinite(by) || Math.abs(by) < 1e-12) return null;
-  const al = Math.hypot(axis[0], axis[1], axis[2]);
-  if (!(al > 1e-9)) return null;
-  const ux = axis[0] / al, uy = axis[1] / al, uz = axis[2] / al;
-  let rx = 0, ry = 0, rz = 1;
-  if (Math.abs(uz) >= 0.9) { rx = 1; ry = 0; rz = 0; }
-  let e1x = ry * uz - rz * uy, e1y = rz * ux - rx * uz, e1z = rx * uy - ry * ux;
-  const e1l = Math.hypot(e1x, e1y, e1z) || 1;
-  e1x /= e1l; e1y /= e1l; e1z /= e1l;
-  const e2x = uy * e1z - uz * e1y, e2y = uz * e1x - ux * e1z, e2z = ux * e1y - uy * e1x;
-  const c = Math.cos(by), s = Math.sin(by);
-  return {
-    from: [e1x, e1y, e1z],
-    to: [c * e1x + s * e2x, c * e1y + s * e2y, c * e1z + s * e2z],
-  };
-}
-
-export function computePlayDirDeg(q, kind = '') {
-  if (!q || q.kind !== 'go') return null;
-  let fx = 0, fy = 0;
-  if (kind === 'H' || (!kind && (q.F || q.horo || q.orbit))) {
-    if (q.horo && q.X) {
-      const s = q.sense || 1;
-      fx = s * q.X[1]; fy = -s * q.X[0];
-    } else if (q.orbit) {
-      return null;
-    } else if (q.F) {
-      const fl = flowAt(q.F, q.Fi || inv(q.F));
-      if (!fl || !Number.isFinite(fl[0]) || !Number.isFinite(fl[1])) return null;
-      fx = fl[0]; fy = fl[1];
-    } else {
-      return null;
-    }
-  } else if (kind === 'E') {
-    if (q.spin || q.orbit) return null;
-    if (q.axis) {
-      fx = q.axis[1]; fy = -q.axis[0];
-    } else if (q.t) {
-      fx = q.t[0]; fy = q.t[1];
-    } else {
-      return null;
-    }
-  } else if (kind === 'S') {
-    if (q.pan && q.t) {
-      fx = q.t[0]; fy = q.t[1];
-    } else if (q.axis) {
-      fx = q.axis[1]; fy = -q.axis[0];
-    } else {
-      return null;
-    }
-  } else if (q.t) {
-    fx = q.t[0]; fy = q.t[1];
-  } else if (q.axis) {
-    fx = q.axis[1]; fy = -q.axis[0];
-  } else {
-    return null;
-  }
-  if (Math.hypot(fx, fy) < 1e-9) return null;
-  const deg = Math.round(((Math.atan2(fy, fx) * 180) / Math.PI) * 10) / 10;
-  return deg === 0 ? 0 : deg;
-}
-
-function playAngleDeltaDeg(a, b) {
-  const d = (((b - a) % 360) + 540) % 360 - 180;
-  return Math.abs(d);
-}
+import { createPlayBlend } from './play-blend.js';
+import { createPlayCarry } from './play-carry.js';
+import { createPlayKeys } from './play-keys.js';
+import { createPlayLaps, orthonormalize3 } from './play-laps.js';
+import { createPlayLead, coasting } from './play-lead.js';
+import { createPlayMeters, computePlayDirDeg, playAngleDeltaDeg } from './play-meters.js';
+import { createPlayStep } from './play-step.js';
 
 /**
  * Create the Play controller managing continuous geodesic/spherical/Euclidean Play & tapped turns.
@@ -241,19 +48,18 @@ export function createPlayController(deps) {
   const { pathCtx, riemannizeLine, lineNow } = createWayLine({ deps, state, goLine, riemannViewOf, getTcBase, buildOrbifoldWays, weaves, picks });
   const { computeDialData, pathLineTicks, pathTicks } = createPlayDial({ deps, playViewKey, playPoseSig, pathDirs, hypLineDirs });
   const isOn = () => !!state.held || (!!state.play && state.play.kind === 'go');
+  const { watchMotion, finishMotion, measureMotion, recordDirFlip, swipeDirDegFor } = createPlayMeters({ deps });
+  const { ownStep, ride, carryPlay } = createPlayCarry({ deps, state, riemannViewOf });
+  const { syncPaneRebase, lapFrom, relap } = createPlayLaps({ deps });
+  const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
+  const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, ownStep, lapFrom, playPxPerUnit });
+  const { playStep } = createPlayStep({ deps, state, ownStep, syncPaneRebase, inRing, ringKappaNow });
+  const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused } = createPlayKeys({ deps, isOn });
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
-  let printPaused = false;                              // (the print itself held still: Space, pausePattern)
   const flushPendingStop = () => {
     const fn = state.pendingStop;
     state.pendingStop = null;
     if (fn) fn();
-  };
-  // (how many steps of the picture Play itself is making just now: its line does not ride along with those; see ride)
-  let own = 0;
-  const ownStep = (step) => { own++; try { deps.moveStep(step, 0, true); } finally { own--; } };
-  const syncPaneRebase = (before, after) => {
-    const ps = deps.getPaneState();
-    if (ps && ps.paneOn && ps.paneB) ps.setPaneB(mul(ps.paneB, mul(inv(before), after)));
   };
   /** A hyperbolic line turned round: the same line, gone along the other way (play-path.js, applyPath). */
   const turnedRound = (line) => applyPath({ F: line.F, Fi: line.Fi || inv(line.F), len: line.len }, { rate: -1, dir: null }, { kind: 'H' });
@@ -324,268 +130,6 @@ export function createPlayController(deps) {
     }
     if (!quiet) { deps.address(); deps.request(); }
     return true;
-  }
-
-  function lapFrom(q) {
-    const m = deps.page.view.m;
-    q.anchor = null;
-    q.lap = m && m.kind === 'H' && q.len > 0 && !q.orbit && (!q.horo || !!q.X)
-      ? { alts: lapAlts(m), at: 0, next: q.len, miss: 0, len: q.len }
-      : null;
-  }
-
-  function relap(q, by) {
-    const m = deps.page.view.m;
-    const lap = q.lap;
-    lap.at += by;
-    if (lap.at < lap.next) return;
-    const period = lap.len || q.len;
-    const { laps, into } = lapOf(lap.at, period);
-    const Sinto = q.horo && q.X
-      ? slideRound(q.X, (q.sense || 1) * into)
-      : mul(q.F, mul(tx(into), q.Fi));
-    let hitAlt = null;
-    const tryAlts = () => {
-      const before = m.st.view;
-      for (const alt of lap.alts) {
-        if (restand(m, tidy(mul(Sinto, alt.view)), alt.root)) {
-          hitAlt = alt;
-          syncPaneRebase(before, m.st.view);
-          return true;
-        }
-      }
-      return false;
-    };
-    let ok = tryAlts();
-    if (!ok) {
-      deps.settleAll();
-      if (q.lockKind && q.F && !q.horo && !q.orbit) lockModelToLine(m, q.F, q.Fi, q.lockKind, syncPaneRebase);
-      ok = tryAlts();
-    }
-    if (ok) {
-      if (laps >= 2 && lap.miss > 0) lap.len = period * laps;
-      lap.at = into;
-      lap.next = lap.len || q.len;
-      lap.miss = 0;
-      q.laps += laps;
-      q.anchor = hitAlt && !m.st.elementary ? { root: hitAlt.root, view: hitAlt.view.slice(), at: into } : null;
-    } else if (++lap.miss >= 8) {
-      q.lap = null;
-    } else {
-      lap.next = (laps + 1) * period;
-    }
-  }
-
-  function watchMotion(q, kind, angle, previous = null) {
-    q.motion = createPlayMotion(kind, q.v, angle, previous);
-    q.measuring = true;
-  }
-
-  function finishMotion(q) {
-    if (!q.measuring) return;
-    q.measuring = false;
-    const motion = q.motion.summary();
-    if (motion.frames) deps.getSkipLog()?.recordPlayMotion?.(motion);
-  }
-
-  function measureMotion(q, dt, leading, by = 0) {
-    if (!q.measuring) return;
-    const enough = q.motion.sample(dt, leading, q.motionStep, by);
-    q.motionStep = null;
-    if (enough) finishMotion(q);
-  }
-
-  function stepLead(q, dt) {
-    const L = q.lead;
-    L.t += dt;
-    const u = Math.min(1, L.t / L.ms);
-    const e = approachFraction(u);
-    if (e > L.e) {
-      let frame = L.frame(e);
-      if (L.coast && L.t < PLAY_RISE_MS) frame = mul(L.coast(L.t), mul(L.endInv, frame));
-      const before = deps.page.view.gone;
-      ownStep({ S: mul(frame, inv(L.prev)) });
-      deps.resetHome();
-      if (deps.page.view.gone === before) {
-        q.F = L.prev;
-        q.Fi = inv(q.F);
-        q.lead = null;
-        lapFrom(q);
-        return;
-      }
-      L.e = e;
-      L.prev = frame;
-    }
-    if (u >= 1) {
-      q.F = L.F1;
-      q.Fi = inv(L.F1);
-      q.lead = null;
-      lapFrom(q);
-    }
-  }
-
-  // A line's steps depend on the heading and distance alone. Use the loop's spare
-  // time after the first tick to lay out the rest of the acceleration and the one
-  // step repeated at speed. A new line always replaces its frame, axis or vector.
-  // Store no image or absolute pose: the hand and the live print still go first.
-  function preparedStep(q, m, by, ring, rk) {
-    if (!deps.deferPlay || q.coast || q.resync || q.blend || q.blocked) return null;
-    const plan = q.plan;
-    const sense = q.sense || 1;
-    if (plan && plan.m === m && plan.F === q.F && plan.Fi === q.Fi && plan.t === q.t && plan.axis === q.axis &&
-        plan.spin === q.spin && plan.pan === q.pan && plan.horo === !!q.horo && plan.X === q.X &&
-        plan.orbit === !!q.orbit && plan.p === q.p && plan.orbitAt === q.orbitAt && plan.sense === sense &&
-        plan.ring === ring && (!ring || plan.rk === rk) && plan.dt === q.lastMs && plan.v === q.v) {
-      const step = plan.steps.get(by);
-      if (step) { q.prepared++; return step; }
-    }
-    if (!q.preparing) {
-      q.preparing = true;
-      deps.deferPlay(() => {
-        q.preparing = false;
-        if (state.play !== q || m !== deps.page.view.m || q.coast || q.resync || q.blend || q.lead || q.blocked) return;
-        const { F, Fi, t, axis, spin, pan, horo, X, orbit, p, orbitAt, lastMs: dt, v } = q;
-        const steps = new Map(), ring = inRing(), curRk = ring ? ringKappaNow() : 0;
-        const add = (ms) => {
-          const d = (v * ms) / 1000;
-          if (m.kind === 'H') {
-            const S = horo && X ? slideRound(X, sense * d) : orbit && p ? turnAbout(p, sense * d) : mul(F, mul(tx(d), Fi));
-            steps.set(d, { S, psu: so21StepToPSU(S) });
-          } else if (m.kind === 'S' && !pan) {
-            steps.set(d, { rotation: rodrigues(axis[0] * d, axis[1] * d, axis[2] * d) });
-          } else if (m.kind === 'E' && axis) {
-            steps.set(d, { riemann: riemannAxisStep(axis, d) });
-          } else if (spin || (orbit && orbitAt)) steps.set(d, { rotation: [Math.cos(sense * d), Math.sin(sense * d)] });
-          else steps.set(d, { to: ring ? [(t[0] * d) / curRk, 0] : [t[0] * d, t[1] * d] });
-        };
-        // Bound the preparation even for a synthetic clock with tiny intervals.
-        for (let r = q.rise, i = 0; r < PLAY_RISE_MS && i < 80; r += dt, i++) add(slideTime(r + dt) - slideTime(r));
-        add(dt);
-        q.plan = { m, F, Fi, t, axis, spin, pan, horo: !!horo, X, orbit: !!orbit, p, orbitAt, sense, ring, rk: curRk, dt, v, steps };
-      });
-    }
-    return null;
-  }
-
-  function playStep(q, by) {
-    const m = deps.page.view.m;
-    if (!m || m.kind === 'B') return false;
-    const ring = m.kind === 'E' && inRing();
-    const rk = ring ? ringKappaNow() : 0;
-    const ready = q.kind === 'go' ? preparedStep(q, m, by, ring, rk) : null;
-    const sense = q.sense || 1;
-    if (m.kind === 'S') {
-      if (q.kind === 'go' && q.pan) deps.movePattern([0, 0], ready?.to || [q.t[0] * by, q.t[1] * by], true);
-      else deps.turnPattern(q.kind === 'go' ? q.axis : q.p, by, false, false, ready?.rotation);
-      return true;
-    }
-    if (m.kind === 'E') {
-      if (q.kind === 'turn') deps.turnPattern(q.p, by, true);
-      else if (q.kind === 'go' && q.axis) {
-        const step = ready?.riemann || riemannAxisStep(q.axis, by);
-        if (step) deps.movePattern(step.from, step.to, true);
-      } else if (q.orbit && q.orbitAt) {
-        deps.turnPattern(q.orbitAt, sense * by, true, false, ready?.rotation);
-      } else if (q.spin) {
-        const c = 0.5 * ROSETTE_CELL;
-        const V = m.st.view;
-        deps.turnPattern([V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5], 1], sense * by, true, false, ready?.rotation);
-      } else {
-        deps.movePattern([0, 0], ready?.to || (ring ? [(q.t[0] * by) / rk, 0] : [q.t[0] * by, q.t[1] * by]), true);
-      }
-      return true;
-    }
-    const before = deps.page.view.gone;
-    const viewBefore = m.st.view.slice();
-    const rootBefore = m.st.root;
-    let Sused = null;
-    if (ready) {
-      Sused = ready.S;
-      ownStep(ready);
-      deps.resetHome();
-    } else {
-      let S = q.kind === 'turn'
-        ? turnAbout(q.p, by)
-        : (q.kind === 'round' || q.horo)
-          ? slideRound(q.X, (q.kind === 'go' ? sense : 1) * by)
-          : q.orbit
-            ? turnAbout(q.p, sense * by)
-            : mul(q.F, mul(tx(by), q.Fi));
-      if (q.coast) {
-        S = mul(q.coast(q.rise), mul(inv(q.coast(q.rise - q.lastMs)), S));
-        if (q.rise >= PLAY_RISE_MS) q.coast = null;
-      }
-      Sused = S;
-      ownStep({ S, allowExcursion: q.kind !== 'go' });
-      deps.resetHome();
-    }
-    const stepped = deps.page.view.gone !== before;
-    if (!stepped) return false;
-    if (q.kind === 'go' && !m.st.elementary && !q.coast && !q.blend && !q.lead && !q.resync && Sused) {
-      // Mock moveStep rigs (such as unit tests that leave m.st.view unchanged) stay untouched.
-      if (m.st.root !== rootBefore || matDiff(m.st.view, viewBefore) !== 0) {
-        const expectedStep = tidyHigh(mul(Sused, viewBefore));
-        const sameRootNoReroot = m.st.root === rootBefore && matDiff(m.st.view, expectedStep) < 1e-6;
-        if (q.orbit && q.p) {
-          if (sameRootNoReroot && q.anchor && q.anchor.root === m.st.root) {
-            q.anchor.at = ((q.anchor.at + by) % TAU + TAU) % TAU;
-            const Vdirect = tidyHigh(mul(turnAbout(q.p, sense * q.anchor.at), q.anchor.view));
-            if (Vdirect.every(Number.isFinite) && matDiff(Vdirect, m.st.view) < 1e-4) {
-              m.st.view = Vdirect;
-              refreshView(m);
-              if (m.geo) { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; }
-            }
-          } else {
-            q.anchor = { root: m.st.root, view: m.st.view.slice(), at: 0 };
-          }
-        } else if ((q.horo && q.X) || (q.F && q.Fi)) {
-          if (sameRootNoReroot && q.anchor && q.anchor.root === m.st.root && Math.abs(q.anchor.at + by) < 2.6) {
-            q.anchor.at += by;
-            const Tdirect = q.horo
-              ? slideRound(q.X, sense * q.anchor.at)
-              : mul(q.F, mul(tx(q.anchor.at), q.Fi));
-            const Vdirect = tidyHigh(mul(Tdirect, q.anchor.view));
-            if (Vdirect.every(Number.isFinite) && matDiff(Vdirect, m.st.view) < 1e-4) {
-              m.st.view = Vdirect;
-              refreshView(m);
-              if (m.geo) { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; }
-            }
-          } else {
-            if (q.lockKind && q.F && !q.horo) lockModelToLine(m, q.F, q.Fi, q.lockKind, syncPaneRebase);
-            q.anchor = { root: m.st.root, view: m.st.view.slice(), at: 0 };
-          }
-        }
-      }
-    }
-    return true;
-  }
-
-  function syncAnimPause() {
-    const b = deps.getAnimPauseBtn?.();
-    if (!b) return;
-    const m = deps.page.view.m;
-    const show = !!m && m.kind !== 'B' && !!deps.isAnimatedPrint?.();
-    b.hidden = !show;
-    if (!show) return;
-    b.setAttribute('aria-pressed', String(printPaused));
-    const label = printPaused ? 'Resume animation' : 'Pause animation';
-    b.setAttribute('aria-label', label);
-    b.title = `${label} (Space)`;
-  }
-
-  function syncGo() {
-    syncAnimPause();
-    const b = deps.getGoBtn();
-    if (!b) return;
-    const m = deps.page.view.m;
-    const sphereChart = deps.getSphereChart();
-    const on = isOn();
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const globe = !!m && m.kind === 'S';
-    const rosette = deps.isRosette(m);
-    const map = globe && sphereChart === 'peirce';
-    b.setAttribute('aria-label', on ? 'Stop the pattern' : map ? 'Let the map slide on' : globe ? 'Let the globe turn on' : rosette ? 'Let the rosette turn on' : 'Let the pattern slide on');
-    b.title = on ? 'Stop the pattern' : map ? 'Let the map slide on, across the picture' : globe ? 'Let the globe turn on, about its axis' : rosette ? 'Let the rosette turn on, about its point' : 'Let the pattern slide on, along its shortest closed geodesic';
   }
 
   function stopPlay() {
@@ -686,253 +230,6 @@ export function createPlayController(deps) {
     }
   }
 
-  function probeBlendCusp(m, F0, F1, dur, v) {
-    if (!m || m.kind !== 'H' || !m.geo || !cusped(m.st)) return -Infinity;
-    const F0r = refoot(F0) || { F: F0, Fi: inv(F0) };
-    const F1r = refoot(F1) || { F: F1, Fi: inv(F1) };
-    const B = { F0: F0r.F, F0i: F0r.Fi, F1: F1r.F, F1i: F1r.Fi };
-    const nSteps = Math.max(3, Math.ceil(dur / 35)), ds = ((v * dur) / 1000) / nSteps;
-    const snap = snapGeoPose(m);
-    let maxD = cuspDepth(m);
-    try {
-      for (let k = 1; k <= nSteps; k++) {
-        const u = k / nSteps, e = u >= 1 ? 1 : u * u * (3 - 2 * u), S = blendStepMatrix(B, e, ds);
-        if (!S || !S.every(Number.isFinite)) return Infinity;
-        stepAndSettleProbe(m, S);
-        if (!m.st.view.every(Number.isFinite) || !placed(m)) return Infinity;
-        const dk = cuspDepth(m);
-        if (dk > maxD) maxD = dk;
-        const r0 = refoot(mul(S, B.F0)); if (r0) { B.F0 = r0.F; B.F0i = r0.Fi; }
-        const r1 = refoot(mul(S, B.F1)); if (r1) { B.F1 = r1.F; B.F1i = r1.Fi; }
-      }
-    } finally {
-      restoreGeoPose(m, snap);
-    }
-    return maxD;
-  }
-
-  function applyUhpLeadToPlay(q, lineF, len, chartKind, uhpAngle, moving = false) {
-    if (state.path.dir !== null || !lineF) {
-      q.coast = null;
-      q.descent = false;
-      q.lead = null;
-      q.led = null;
-      lapFrom(q);
-      return;
-    }
-    const up = [Math.sin(uhpAngle), Math.cos(uhpAngle), 0];
-    const m = deps.page.view.m;
-    let lead = isHalfPlane(chartKind) && len > 0 ? leadUpright(lineF, up) : null;
-    q.coast = null;
-    q.descent = false;
-    if (lead && lead.ms > 0) {
-      // Plan on the same closed line at the place it will reach as the incoming motion
-      // dies away. Pull the plan back by just the coast still to come at each frame.
-      const coast = moving ? coasting(q) : null;
-      let endInv = null;
-      if (coast) {
-        const end = coast(PLAY_RISE_MS);
-        lead = leadUpright(mul(end, lineF), up);
-        endInv = inv(end);
-      }
-      const F0 = coast ? mul(endInv, lead.F0) : lead.F0;
-      const pxUhp = playPxPerUnit(m);
-      const baseUhp = pxUhp > 0 ? PLAY.PX_PER_SEC / pxUhp : PLAY.V * PLAY.UHP;
-      const ms = Math.max(PLAY_RISE_MS, approachTime(lead, q.v / baseUhp));
-      q.F = F0; q.Fi = inv(F0); q.lead = { ...lead, F0, ms, prev: F0, coast, endInv, e: 0, t: 0 };
-      q.rise = 0;
-      q.lap = null;
-    } else {
-      if (lead) { q.F = lead.F1; q.Fi = inv(lead.F1); }
-      if (!len && isHalfPlane(chartKind) && cusped(m.st) && cuspDepth(m) > UPRIGHT.DEEP) {
-        q.descent = true;
-        if (moving) { q.coast = coasting(q); q.rise = 0; }
-      }
-      q.lead = null;
-      lapFrom(q);
-    }
-    q.led = lead ? { turn: lead.turn, h: lead.h, ms: q.lead?.ms || 0 } : null;
-  }
-
-  function startBlend(q, target, dNow = cuspDepth(deps.page.view.m), maxDur = 520) {
-    if (!q || !target || !target.F) return false;
-    const m = deps.page.view.m;
-    const F0r = q.F ? (refoot(q.F) || { F: q.F, Fi: q.Fi || inv(q.F) }) : null;
-    const F1r = refoot(target.F) || { F: target.F, Fi: target.Fi || inv(target.F) };
-    if (!F0r) {
-      q.F = F1r.F; q.Fi = F1r.Fi; q.len = target.len; q.blend = null; lapFrom(q);
-      return true;
-    }
-    const f0 = flowAt(F0r.F, F0r.Fi), f1 = flowAt(F1r.F, F1r.Fi);
-    const sp0 = Math.hypot(f0[0], f0[1]) || 1, sp1 = Math.hypot(f1[0], f1[1]) || 1;
-    const dot = (f0[0] * f1[0] + f0[1] * f1[1]) / (sp0 * sp1);
-    const d0 = lineAt(F0r.F, F0r.Fi).d, d1 = lineAt(F1r.F, F1r.Fi).d;
-    if (dot > 0.999 && Math.abs(d0 - d1) < 0.02) {
-      q.F = F1r.F; q.Fi = F1r.Fi; q.len = target.len; q.blend = null; lapFrom(q);
-      return true;
-    }
-    let dur = maxDur;
-    if (cusped(m.st) && Number.isFinite(dNow)) {
-      let bestDur = Math.min(90, maxDur);
-      let bestMax = Infinity;
-      for (const candDur of [520, 380, 260, 150, 90].filter((x) => x <= maxDur).concat(maxDur < 90 ? [maxDur] : [])) {
-        const peak = probeBlendCusp(m, F0r.F, F1r.F, candDur, q.v);
-        if (peak < CUSP_DEPTH_MAX - 0.008) { bestDur = candDur; bestMax = peak; break; }
-        if (peak < bestMax) { bestMax = peak; bestDur = candDur; }
-      }
-      dur = bestDur;
-    }
-    q.blend = { F0: F0r.F, F0i: F0r.Fi, F1: F1r.F, F1i: F1r.Fi, len: target.len, lockKind: target.lockKind || null, t: 0, dur };
-    q.lap = null;
-    q.anchor = null;
-    return true;
-  }
-
-  function carryBlendFrames(B, q, S) {
-    const r0 = refoot(mul(S, B.F0));
-    if (r0) { B.F0 = r0.F; B.F0i = r0.Fi; }
-    const r1 = refoot(mul(S, B.F1));
-    if (r1) { B.F1 = r1.F; B.F1i = r1.Fi; }
-    const u = Math.min(1, B.t / B.dur);
-    const e = u >= 1 ? 1 : u * u * (3 - 2 * u);
-    const A = blendGenerator(B, e);
-    const vr = Math.hypot(A[2], A[5]);
-    if (vr > 1e-9) {
-      q.F = frameAt(ORIGIN, [A[2] / vr, A[5] / vr, 0]);
-      q.Fi = inv(q.F);
-    }
-  }
-
-  function finishBlend(q, B) {
-    q.F = B.F1;
-    q.Fi = B.F1i;
-    q.len = B.len;
-    q.lockKind = B.lockKind || null;
-    q.blend = null;
-    lapFrom(q);
-  }
-
-  function stepBlend(q, dt, by) {
-    const B = q.blend;
-    B.t += dt;
-    const u = Math.min(1, B.t / B.dur);
-    const e = u >= 1 ? 1 : u * u * (3 - 2 * u);
-    const S = blendStepMatrix(B, e, by);
-    if (!S) { q.blend = null; return false; }
-    const before = deps.page.view.gone;
-    ownStep({ S });
-    deps.resetHome();
-    if (deps.page.view.gone === before) {
-      const S1 = blendStepMatrix(B, 1, by * 0.5);
-      if (S1) {
-        ownStep({ S: S1 });
-        deps.resetHome();
-        if (deps.page.view.gone !== before) {
-          carryBlendFrames(B, q, S1);
-          if (u >= 1) finishBlend(q, B);
-          return true;
-        }
-      }
-      q.blend = null;
-      return false;
-    }
-    carryBlendFrames(B, q, S);
-    if (u >= 1) finishBlend(q, B);
-    return true;
-  }
-
-  /**
-   * A step S of the picture has been made (page.js, moveStep tells of every one). While a hand moves the picture
-   * under a slide that goes on, in the disc or in Klein's disc, the slide's line rides along with the picture, as
-   * what Cut would do and the names in the picture do: the slide is then still on the same closed line of the
-   * pattern when the hand lets go (play-keep.js; his note of Mon 7 Dec 2026, 19:46). Play's own steps carry nothing:
-   * they are along the line. In the half-plane the line stays where it is on the screen: there the slide is the
-   * chart's own zoom.
-   * The line rides only as far as a slide stays on a line (tooFar). A step that would carry it further is not
-   * ridden, nor is any after it while this hand is at work: the line has slipped, it stays where it is on the
-   * screen, and a line is chosen anew once the hand has let go. Far from its line the picture would whirl.
-   * A surface with no closed line to its name (len 0: the slide goes level through the middle) is as it was: its
-   * line stays where it is on the screen, and one is looked for again when the hand lets go.
-   */
-  function ride(S) {
-    const q = state.play;
-    if (own && q?.measuring) q.motionStep = S;
-    if (own && q?.kind === 'go') q.lastS = S;
-    if (own || !q || q.kind !== 'go' || q.lead || q.why !== 'hand' || q.steered || !S) return;
-    const m = deps.page.view.m;
-    if (!m || m.kind !== 'H') return;
-    if (q.horo && q.X) {
-      const nx = apply(S, q.X), r = Math.hypot(nx[0], nx[1]);
-      if (r > 1e-12 && Number.isFinite(r)) q.X = [nx[0], nx[1], r];
-      return;
-    }
-    if (q.orbit && q.p) {
-      const np = unitPt(apply(S, q.p));
-      if (np.every(Number.isFinite)) q.p = np;
-      return;
-    }
-    if (!q.F || !(q.len > 0) || q.slipped || isHalfPlane(deps.page.view.chartKind)) return;
-    // (named from the foot of the middle at each step: a long slide along the line, two fingers going on and on,
-    // would otherwise take the frame's own point far off, where a step along the line loses its digits)
-    const r = refoot(mul(S, q.F));
-    if (!r) return;
-    if (tooFar(r.d, q.farWas)) { q.slipped = true; return; }
-    q.F = r.F;
-    q.Fi = r.Fi;
-    q.rode = (q.rode || 0) + 1;
-  }
-
-  function carryPlay(q) {
-    const m = deps.page.view.m;
-    if (m && m.kind === 'E' && q.axis) {
-      const W = q.riemannWas;
-      const V = riemannViewOf();
-      if (!W || !V || W.length !== 9 || V.length !== 9) return;
-      let same = true;
-      for (let i = 0; i < 9; i++) if (V[i] !== W[i]) { same = false; break; }
-      if (same) return;
-      const g = mul(V, [W[0], W[3], W[6], W[1], W[4], W[7], W[2], W[5], W[8]]);
-      const b = apply3(g, q.axis);
-      const n = Math.hypot(b[0], b[1], b[2]);
-      if (n > 0.5 && Number.isFinite(n)) q.axis = [b[0] / n, b[1] / n, b[2] / n];
-      q.riemannWas = V.slice();
-      q.plan = null;
-      return;
-    }
-    const W = q.viewWas;
-    const V = m && m.st && m.st.view;
-    if (!W || !V || W.length !== 9 || V.length !== 9) return;
-    let same = true;
-    for (let i = 0; i < 9; i++) if (V[i] !== W[i]) { same = false; break; }
-    if (same) return;
-    if (m.kind === 'S' && q.axis) {
-      const g = mul(V, [W[0], W[3], W[6], W[1], W[4], W[7], W[2], W[5], W[8]]);
-      const a = q.axis;
-      const b = [
-        g[0] * a[0] + g[1] * a[1] + g[2] * a[2],
-        g[3] * a[0] + g[4] * a[1] + g[5] * a[2],
-        g[6] * a[0] + g[7] * a[1] + g[8] * a[2],
-      ];
-      const n = Math.hypot(b[0], b[1], b[2]);
-      if (n > 0.5 && Number.isFinite(n)) q.axis = [b[0] / n, b[1] / n, b[2] / n];
-    } else if (m.kind === 'E' && q.orbit && q.orbitAt) {
-      const dt = W[0] * W[4] - W[1] * W[3];
-      if (Math.abs(dt) > 1e-12) {
-        const ox = ((W[4] * (q.orbitAt[0] - W[2]) - W[1] * (q.orbitAt[1] - W[5])) / dt);
-        const oy = ((-W[3] * (q.orbitAt[0] - W[2]) + W[0] * (q.orbitAt[1] - W[5])) / dt);
-        q.orbitAt = [V[0] * ox + V[1] * oy + V[2], V[3] * ox + V[4] * oy + V[5], 1];
-        q.plan = null;
-      }
-    } else if (m.kind === 'E' && q.t && !q.pan && !q.spin) {
-      const da = Math.atan2(V[3], V[0]) - Math.atan2(W[3], W[0]);
-      if (Math.abs(da) > 1e-12) {
-        const c = Math.cos(da);
-        const s = Math.sin(da);
-        q.t = [c * q.t[0] - s * q.t[1], s * q.t[0] + c * q.t[1]];
-      }
-    }
-  }
-
   /** What was asked of Play, while it goes or waits: how far and how fast, where either was said. Null while it is off. */
   function asked() {
     const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q || state.held : null;
@@ -974,25 +271,6 @@ export function createPlayController(deps) {
   }
 
   const canPlay = () => !deps.isStill() && seen();
-  const canPausePrint = () => {
-    const m = deps.page.view.m;
-    return !!m && m.kind !== 'B' && deps.isShown2() && !(deps.isCovered && deps.isCovered()) && !!deps.isAnimatedPrint?.();
-  };
-
-  function setPrintPaused(on, time) {
-    if (printPaused === !!on && (!on || time === undefined)) return;
-    printPaused = !!on;
-    deps.onPrintPause?.(printPaused, time);
-    syncAnimPause();
-  }
-
-  function togglePrintPaused() {
-    if (!canPausePrint()) return false;
-    setPrintPaused(!printPaused);
-    deps.address();
-    deps.getSkipLog()?.recordEvent?.('print-pause', { to: printPaused ? 'on' : 'off' });
-    return true;
-  }
 
   // Only the button (including Enter) and Space call this. A link and
   // automatic restarts also use goOn, but have no hand on the control.
@@ -1166,32 +444,6 @@ export function createPlayController(deps) {
     syncGo();
     deps.request();
     return true;
-  }
-
-  function recordDirFlip(q, prevDirDeg, nextDirDeg, reason, extra = null) {
-    if (prevDirDeg === null || nextDirDeg === null) return false;
-    const deltaDeg = Math.round(playAngleDeltaDeg(prevDirDeg, nextDirDeg) * 10) / 10;
-    const limit = reason === 'hand-swipe' ? 35 : 20;
-    if (!(deltaDeg > limit)) return false;
-    const detail = { prevDirDeg, nextDirDeg, deltaDeg, reason, ...(extra || {}) };
-    if (q) {
-      q.dirFlips = (q.dirFlips || 0) + 1;
-      q.lastDirFlip = detail;
-    }
-    const sl = deps.getSkipLog();
-    if (sl && typeof sl.recordEvent === 'function') sl.recordEvent('play-dir-flip', detail);
-    if (typeof deps.onPlayDirFlip === 'function') deps.onPlayDirFlip(detail);
-    return true;
-  }
-
-  function swipeDirDegFor(m, sw) {
-    if (!m || !sw || !sw.steering || !sw.dir) return null;
-    if (m.kind === 'E' && deps.isFrieze(m)) {
-      if (Math.abs(sw.dir[0]) < 0.4) return null;
-      return sw.dir[0] >= 0 ? 0 : 180;
-    }
-    const deg = Math.round((Math.atan2(sw.dir[1], sw.dir[0]) * 180 / Math.PI) * 10) / 10;
-    return deg === 0 ? 0 : deg;
   }
 
   function stepPlay(t, dtMs = NaN) {
@@ -1617,7 +869,7 @@ export function createPlayController(deps) {
 
   return {
     getPlay: () => state.play,
-    pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused: () => printPaused, syncAnimPause,
+    pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused, syncAnimPause,
     clearPlay: () => { state.pendingStop = null; state.play = null; state.held = null; state.lastStoppedLine = null; },
     /** Play is on: it goes, or it waits for the pattern to be in sight. */
     isOn,

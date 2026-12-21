@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { playState } from './support/play-state.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { euclidSubtype, euclidChartGeom, defaultRiemannView, stepRiemannView, spinRiemannView } from '../src/euclid-chart.js';
-import { createPlayController, riemannAxisStep } from '../src/play-controller.js';
+import { createPlayController } from '../src/play-controller.js';
+import { riemannAxisStep } from '../src/play-step.js';
 import { rodrigues, mul3, apply3 } from '../src/gl-math.js';
 
 const WEAVE = { W0: 0.055, CUT: 2.2, FADE0: 2.1, simple: true };

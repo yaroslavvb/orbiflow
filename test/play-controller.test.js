@@ -32,7 +32,9 @@ import { FAMOUS } from '../src/famous-data.js';
 import { installPathPop } from '../src/page-pops.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { annotateAttended, hasHand } from '../tools/jerk-daily/lib/interaction.mjs';
-import { lapAlts, orthonormalize3, createPlayController, computePlayDirDeg } from '../src/play-controller.js';
+import { createPlayController } from '../src/play-controller.js';
+import { lapAlts, orthonormalize3 } from '../src/play-laps.js';
+import { computePlayDirDeg } from '../src/play-meters.js';
 import { PLAY } from '../src/play-numbers.js';
 import { verticalPeriodAtOrigin } from '../src/play-own-line.js';
 
