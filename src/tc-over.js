@@ -13,14 +13,20 @@
 // hyperboloid): tcGenShapes, pure. createTcOverlay puts them on a canvas over the picture.
 
 import { mdot as mink } from './hyp.js';
-import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
+import { apply3, mul3, invIso, flipsIso, moveOf, describeIso, cellOutline, dirichletCell, cellPoint, dot3, cross3, unit3, squareTo, onH, fixOf, toMiddleH } from './tc-group.js';
+import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { markShape, marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, hypArrowSpec, euclidArrowSpec } from './marks.js';
 import { pictureDue } from './loop.js';
 import { walkPlaces } from './clocks.js';
-import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve } from './tc-copies.js';
+import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH } from './tc-copies.js';
 import { riemannLineRadius } from './euclid-chart.js';
 import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE_K, PEIRCE_TILE } from './sphere-chart.js';
+
+const TAU = 2 * Math.PI;
+/** What the disc says of its chart's place on the canvas (`name`: hypGeom, sphereGeom or euclidGeom), or null where it says nothing. */
+const geomOf = (disc, name) => (typeof disc[name] === 'function' ? disc[name]() : null);
+const peirceGeomOf = (kind, disc) => (kind === 'S' && disc.sphereChart === 'peirce' ? geomOf(disc, 'sphereGeom') : null);
 
 /**
  * Active chart clip region for the Time + Color generator overlay canvas, in CSS px.
@@ -31,7 +37,7 @@ import { peirceLiftCurve, peirceVisibleTiles, peirceLiftNext, s2ToPeirce, PEIRCE
 export function overlayClipOf(kind, disc) {
   if (!disc) return { type: 'none' };
   if (kind === 'H') {
-    const G = typeof disc.hypGeom === 'function' ? disc.hypGeom() : null;
+    const G = geomOf(disc, 'hypGeom');
     if (!G) return { type: 'none' };
     if (G.deep) return G.deep.mode === 2 ? { type: 'none' } : { type: 'deep', deep: G.deep, W: G.W, H: G.H };
     if (G.chartId === 1) return { type: 'rect', x: 0, y: 0, w: G.W, h: G.y0 };
@@ -43,14 +49,14 @@ export function overlayClipOf(kind, disc) {
     return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
   }
   if (kind === 'S') {
-    const G = typeof disc.sphereGeom === 'function' ? disc.sphereGeom() : null;
+    const G = geomOf(disc, 'sphereGeom');
     if (G && (G.chartId === 0 || G.chartId === 3 || G.chartId === 4)) {
       return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
     }
     return { type: 'none' };
   }
   if (kind === 'E') {
-    const G = typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
+    const G = geomOf(disc, 'euclidGeom');
     if (G && (G.chartId === 1 || G.chartId === 2)) {
       return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
     }
@@ -146,39 +152,19 @@ export function stampPeirceOverlayCurve(ptsS2, closed, peirceG, tiles, W, H, pad
 }
 
 function sampleSphereLinePts(n, steps = 96) {
-  const u = squareTo(n);
-  const v = cross3(n, u), pts = new Array(steps);
-  for (let k = 0; k < steps; k++) {
-    const t = (TAU * k) / steps, c = Math.cos(t), s = Math.sin(t);
-    pts[k] = [c * u[0] + s * v[0], c * u[1] + s * v[1], c * u[2] + s * v[2]];
-  }
+  const u = squareTo(n), v = cross3(n, u), pts = new Array(steps);
+  for (let k = 0; k < steps; k++) pts[k] = pointAlong('S', u, v, (TAU * k) / steps);
   return pts;
 }
 
 function sampleSphereWallPts(w) {
-  if (!w) return null;
-  if (w.type === 'seg') {
-    const a = w.a, b = w.b, len = Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))), sinL = Math.sin(len);
-    if (!(sinL > 1e-9)) return null;
-    const N = Math.max(12, Math.ceil(len * 24)), pts = new Array(N + 1);
-    for (let k = 0; k <= N; k++) {
-      const s = (len * k) / N, ka = Math.sin(len - s) / sinL, kb = Math.sin(s) / sinL;
-      pts[k] = unit3([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]]);
-    }
-    return pts;
-  }
-  if (w.type === 'semi') {
-    const a = w.a, m = w.m, N = 48, pts = new Array(N + 1);
-    for (let k = 0; k <= N; k++) {
-      const s = (Math.PI * k) / N, c = Math.cos(s), sn = Math.sin(s);
-      pts[k] = unit3([c * a[0] + sn * m[0], c * a[1] + sn * m[1], c * a[2] + sn * m[2]]);
-    }
-    return pts;
-  }
-  return null;
+  const c = wallCurve('S', w);
+  if (!c) return null;
+  const N = w.type === 'semi' ? 48 : Math.max(12, Math.ceil(c.len * 24)), pts = new Array(N + 1);
+  for (let k = 0; k <= N; k++) pts[k] = c.f((c.len * k) / N);
+  return pts;
 }
 
-const TAU = 2 * Math.PI;
 /** How large a turn's mark is drawn over the picture (the radius markShape takes, px): twice the pane's own marks, to be found on a busy picture. */
 export const TURN_MARK_PX = 9.5;
 /** Its copies: a line's width and a mark's radius (px; the generator's own line is 3 px), and how strong they are beside it. */
@@ -209,11 +195,8 @@ function turnAbout(kind, c, a) {
   const cs = Math.cos(a), sn = Math.sin(a);
   if (kind === 'E') return (x) => { const dx = x[0] - c[0], dy = x[1] - c[1]; return [c[0] + cs * dx - sn * dy, c[1] + sn * dx + cs * dy, 1]; };
   if (kind === 'S') return (x) => { const k = dot3(c, x) * (1 - cs), w = cross3(c, x); return unit3([cs * x[0] + sn * w[0] + k * c[0], cs * x[1] + sn * w[1] + k * c[1], cs * x[2] + sn * w[2] + k * c[2]]); };
-  // H: the centre is carried to the origin (a turn by −th, then a slide by −d along x), turned there, and carried back
-  const r = Math.hypot(c[0], c[1]), th = Math.atan2(c[1], c[0]), d = Math.asinh(r);
-  const c1 = Math.cos(th), s1 = Math.sin(th), ch = Math.cosh(d), sh = Math.sinh(d);
-  const T = mul3([ch, 0, -sh, 0, 1, 0, -sh, 0, ch], [c1, s1, 0, -s1, c1, 0, 0, 0, 1]), Ti = invIso('H', T);
-  const M = mul3(mul3(Ti, [cs, -sn, 0, sn, cs, 0, 0, 0, 1]), T);
+  // H: the centre is carried to the origin, turned there, and carried back
+  const T = toMiddleH(c), M = mul3(mul3(invIso('H', T), [cs, -sn, 0, sn, cs, 0, 0, 0, 1]), T);
   return (x) => onH(apply3(M, x));
 }
 
@@ -230,23 +213,12 @@ function linePoints(kind, axis, near, reach, steps = 96) {
   }
   if (kind === 'S') {
     const n = axis, u = squareTo(n), v = cross3(n, u);
-    for (let k = 0; k <= steps; k++) { const t = (TAU * k) / steps; out.push([Math.cos(t) * u[0] + Math.sin(t) * v[0], Math.cos(t) * u[1] + Math.sin(t) * v[1], Math.cos(t) * u[2] + Math.sin(t) * v[2]]); }
+    for (let k = 0; k <= steps; k++) out.push(pointAlong('S', u, v, (TAU * k) / steps));
     return out;
   }
   const { c0, d } = footH(axis, near);
-  for (let k = 0; k <= steps; k++) {
-    const t = reach * (2 * k / steps - 1), ch = Math.cosh(t), sh = Math.sinh(t);
-    out.push(onH([ch * c0[0] + sh * d[0], ch * c0[1] + sh * d[1]]));
-  }
+  for (let k = 0; k <= steps; k++) out.push(onH(pointAlong('H', c0, d, reach * (2 * k / steps - 1))));
   return out;
-}
-
-/** H: the foot of the point x on the line with the unit normal n, and the line's unit direction there. */
-function footH(n, x) {
-  const k = mink(x, n), f = [x[0] - k * n[0], x[1] - k * n[1], x[2] - k * n[2]], l = Math.sqrt(Math.max(1e-300, -mink(f, f)));
-  const c0 = [f[0] / l, f[1] / l, f[2] / l], w = cross3(c0, n), d = [w[0], w[1], -w[2]];
-  const dl = Math.sqrt(Math.max(1e-300, mink(d, d)));
-  return { c0, d: [d[0] / dl, d[1] / dl, d[2] / dl] };
 }
 
 /**
@@ -259,7 +231,6 @@ export function motionSteps(kind, M, p0) {
   const what = describeIso(kind, M), id = (x) => x.slice();
   let part = () => id, line = null, centre = null;
   if (what.type === 'turn' || what.type === 'roto') {
-    centre = what.centre;
     // (on the sphere a turn has two centres: the one nearer to p0 is shown, and the turn is told about that one)
     let c = what.centre, a = what.angle;
     if (kind === 'S' && dot3(c, p0) < 0) { c = [-c[0], -c[1], -c[2]]; a = -a; }
@@ -337,11 +308,7 @@ function mirrorWallOf(kind, p0, faces, M, axis) {
       const dx = P[infIdx][0] - P[finIdx][0], dy = P[infIdx][1] - P[finIdx][1], dl = Math.hypot(dx, dy) || 1;
       return { type: 'ray', a, d: [dx / dl, dy / dl, 0] };
     }
-    const bFar = cellPoint(kind, p0, cell, P[infIdx]);
-    const k = -mink(a, bFar);
-    const t = [bFar[0] - k * a[0], bFar[1] - k * a[1], bFar[2] - k * a[2]];
-    const tl = Math.sqrt(Math.max(1e-300, mink(t, t)));
-    return { type: 'ray', a, d: [t[0] / tl, t[1] / tl, t[2] / tl] };
+    return { type: 'ray', a, d: headingH(a, cellPoint(kind, p0, cell, P[infIdx])) };
   }
   return null;
 }
@@ -363,7 +330,7 @@ function mirrorWallOf(kind, p0, faces, M, axis) {
 export function tcGenShapes(kind, p0, faces, M) {
   const cell = cellOutline(kind, p0, faces, 10);
   if (!cell) return null;
-  const st = motionSteps(kind, M, p0), fix = kind === 'H' ? onH : kind === 'S' ? unit3 : (x) => [x[0], x[1], 1];
+  const st = motionSteps(kind, M, p0), fix = fixOf(kind);
   const g = (x) => fix(apply3(M, x));
   const path = [];
   const steps = st.what.type === 'mirror' ? 0 : 28;
@@ -381,6 +348,83 @@ export function tcGenShapes(kind, p0, faces, M) {
     // way the generator turns, wherever p0 and its copy are, and whichever of a sphere's two centres is shown.)
     near: st.centre && (st.what.type === 'turn' || st.what.type === 'roto') ? (() => { const q = between(kind, fix(st.centre), p0, 0.12); return [q, st.part(0.25)(q)]; })() : null,
   };
+}
+
+/** Whether the model, its domain and its group are there, and of one kind (the page may be between two surfaces). */
+const fits = (m, d, grp) => !!(m && d && grp && d.kind === grp.kind && m.kind === grp.kind);
+
+/** The matrix that carries a point of the picture to the frame the generators are told in. */
+function fromPicture(kind, m, d, P) {
+  // (the generators are told in the frame of the surface's own piece, the picture in that of the fluid's, which may
+  // have a middle of its own: fluid-domain.js, openDomainH)
+  if (kind === 'H') return d.mid ? mul3(d.midInv, P.M) : P.M;
+  return invIso(kind, kind === 'E' ? m.st.view : P.view);
+}
+
+/** A line's point at the length s from its point p, with the unit direction d there (the plane, the hyperbolic plane). */
+const lineAt = (kind, p, d, s) => (kind === 'E' ? pointAlong('E', p, d, s) : onH(pointAlong('H', p, d, s)));
+
+/** A copy's strength, to the next eighth above: the copies of one strength are stroked together. */
+const eighth = (alpha) => Math.ceil(8 * alpha) / 8;
+
+/** Arrowheads of one strength, a dark edge under them. */
+function drawHeads(ctx, ink, list, alpha, size, edge) {
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = ink.halo; ctx.lineWidth = edge; ctx.fillStyle = ink.image;
+  if (typeof Path2D === 'function') {
+    const p = new Path2D();
+    for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size);
+    ctx.stroke(p); ctx.fill(p);
+  } else {
+    ctx.beginPath();
+    for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size);
+    ctx.stroke(); ctx.fill();
+  }
+}
+
+/**
+ * The rows of a line on Riemann's sphere, cut where the next parallel copy, `gap` away on the plane, comes nearer on the
+ * canvas: the parts go to `bins` by how near (four steps), those with room for an arrowhead to `heads` as well (null: none
+ * are wanted), and closer than a pixel and a half the line ends.
+ */
+function cutByGap(rows, globe, gap, bins, heads) {
+  const { cx, cy, Rpx, stereoR, riemannView: Rv } = globe;
+  const invR = 1 / Math.max(1, Rpx), base = (Rpx / Math.max(1e-6, stereoR)) * gap;
+  const stepAt = (sx, sy) => {
+    const ux = (sx - cx) * invR, uy = -(sy - cy) * invR, r2 = ux * ux + uy * uy;
+    if (r2 > 1.02) return 0;
+    const sz = Math.sqrt(Math.max(0, 1 - r2));
+    const qz = Rv[2] * ux + Rv[5] * uy + Rv[8] * sz;
+    return base * Math.max(0, 1 + qz);
+  };
+  for (const row of rows) {
+    if (row.length < 2) continue;
+    const active = [null, null, null, null];
+    let aCur = null;
+    for (let i = 0; i < row.length - 1; i++) {
+      let a = row[i], b = row[i + 1];
+      let sa = stepAt(a[0], a[1]), sb = stepAt(b[0], b[1]);
+      if (sa < 1.5 && sb < 1.5) {
+        active[0] = active[1] = active[2] = active[3] = null; aCur = null;
+        continue;
+      }
+      if (sa < 1.5 || sb < 1.5) {
+        const t = (1.5 - sa) / (sb - sa);
+        const cut = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        if (sa < 1.5) { a = cut; sa = 1.5; active[0] = active[1] = active[2] = active[3] = null; }
+        else { b = cut; sb = 1.5; }
+      }
+      const sp = 0.5 * (sa + sb);
+      const bi = sp >= 12 ? 3 : sp >= 6.0 ? 2 : sp >= 3.0 ? 1 : 0;
+      for (let k = 0; k < 4; k++) if (k !== bi) active[k] = null;
+      if (!active[bi]) { active[bi] = [a, b]; bins[bi].push(active[bi]); }
+      else active[bi].push(b);
+      if (heads && sp >= 14) {
+        if (!aCur) { aCur = [a, b]; heads.push(aCur); }
+        else aCur.push(b);
+      } else aCur = null;
+    }
+  }
 }
 
 /**
@@ -425,19 +469,12 @@ export function createTcOverlay(deps) {
     const kind = grp.kind, P = deps.picToDom(m, d);
     if (!P) return null;
     const h = homeMotion(kind, d, grp, P, m), hi = h ? invIso(kind, h) : null;
-    let toPic, fromPic;
-    if (kind === 'H') {
-      // (the generators are told in the frame of the surface's own piece, the picture in that of the fluid's, which may
-      // have a middle of its own: fluid-domain.js, openDomainH)
-      const M = d.mid ? mul3(d.midInv, P.M) : P.M, Pi = invIso('H', M);
-      toPic = (x) => onH(apply3(Pi, x)); fromPic = (q) => onH(apply3(M, q));
-    }
-    else if (kind === 'E') { const V = m.st.view, Vi = invIso('E', V); toPic = (x) => apply3(V, x); fromPic = (q) => apply3(Vi, q); }
-    else { const V = P.view, Vi = invIso('S', V); toPic = (x) => apply3(V, x); fromPic = (q) => apply3(Vi, q); }
+    const from = fromPicture(kind, m, d, P), to = kind === 'H' ? invIso('H', from) : kind === 'E' ? m.st.view : P.view;
+    const toPic = kind === 'H' ? (x) => onH(apply3(to, x)) : (x) => apply3(to, x), fromPic = kind === 'H' ? (q) => onH(apply3(from, q)) : (q) => apply3(from, q);
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };
     // (of Riemann's sphere over a flat surface the pane's map gives the far side too: nothing is drawn through the ball)
     const ball = kind === 'E' && disc.euclidChart === 'riemann' && typeof disc.unitAt === 'function';
-    const mid = fromPic([0, 0, 1]), globe = ball && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
+    const mid = fromPic([0, 0, 1]), globe = ball ? geomOf(disc, 'euclidGeom') : null;
     const reach = typeof disc.radius === 'function' ? disc.radius() : kind === 'E' ? 40 : 7;
     const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) : reach;
     const toPicModel = (x) => toPic(kind === 'H' ? onH(h ? apply3(h, x) : x) : h ? apply3(h, x) : x);
@@ -471,10 +508,10 @@ export function createTcOverlay(deps) {
    */
   function carry(pts, reach = Infinity) {
     const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup(), disc = deps.getDisc();
-    if (!shown || !Array.isArray(pts) || !m || !d || !grp || !disc || d.kind !== grp.kind || m.kind !== grp.kind) return null;
+    if (!shown || !Array.isArray(pts) || !disc || !fits(m, d, grp)) return null;
     const mp = mapsOf(m, d, grp, disc);
     if (!mp) return null;
-    const kind = grp.kind, fix = kind === 'H' ? onH : kind === 'S' ? unit3 : (x) => [x[0], x[1], 1];
+    const fix = fixOf(grp.kind);
     return pts.map((s) => {
       if (!s || !(mp.far(s) <= reach)) return null;
       const x = mp.back(s);
@@ -488,9 +525,9 @@ export function createTcOverlay(deps) {
   function viewKey(mp, grp, disc, W, H, dpr) {
     const set = walkOf(grp), pts = [set.p0, ...set.arms, mp.mid].map((x) => { const q = mp.at(x); return q ? q[0].toFixed(2) + ',' + q[1].toFixed(2) : '-'; });
     const rv = disc.euclidChart === 'riemann' && Array.isArray(disc.riemannView) ? disc.riemannView.map((v) => v.toFixed(3)).join(',') : '';
-    const pG = grp.kind === 'S' && disc.sphereChart === 'peirce' && typeof disc.sphereGeom === 'function' ? disc.sphereGeom() : null;
+    const pG = peirceGeomOf(grp.kind, disc);
     const pv = pG ? `${pG.ox.toFixed(4)},${pG.oy.toFixed(4)},${pG.S.toFixed(2)}` : '';
-    const hG = grp.kind === 'H' && typeof disc.hypGeom === 'function' ? disc.hypGeom() : null;
+    const hG = grp.kind === 'H' ? geomOf(disc, 'hypGeom') : null;
     const hv = hG && hG.rk >= 0 ? `${hG.rk}:${hG.ra.toFixed(4)}` : '';
     return [W, H, dpr, disc.chart, disc.sphereChart, disc.euclidChart, disc.zoom, rv, pv, hv, ...pts].join('|');
   }
@@ -534,7 +571,7 @@ export function createTcOverlay(deps) {
     return (shown.copies = { grp, W, H, chart: disc.euclidChart + '|' + disc.chart, mid, at, lineReach: mp.lineReach, px: stepPx(mid, at), least: list.cut ? list.least : 0, ...found });
   }
   /** A point of the hyperbolic plane one unit from x (any way). */
-  const gone = (x) => { const p = onH(x), l = Math.hypot(p[0], p[1]), u = l > 1e-9 ? [-p[1] / l, p[0] / l, 0] : [1, 0, 0], c = Math.cosh(1), k = Math.sinh(1); return onH([c * p[0] + k * u[0], c * p[1] + k * u[1]]); };
+  const gone = (x) => { const p = onH(x), l = Math.hypot(p[0], p[1]); return lineAt('H', p, l > 1e-9 ? [-p[1] / l, p[0] / l, 0] : [1, 0, 0], 1); };
   /** A point on S^2 orthogonal to x. */
   const goneS = (x) => { const ref = Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]; return unit3(cross3(x, ref)); };
 
@@ -543,7 +580,7 @@ export function createTcOverlay(deps) {
     const dpr = Math.min(2, window.devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight;
     const blank = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; drawnKey = ''; };
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
-    if (!shown || !m || !d || !grp || !disc || d.kind !== grp.kind || m.kind !== grp.kind) { blank(); return; }
+    if (!shown || !disc || !fits(m, d, grp)) { blank(); return; }
     const kind = grp.kind;
     if (!shown.shapes || shown.grp !== grp) {
       shown.shapes = tcGenShapes(kind, grp.p0, grp.faces, shown.M); shown.grp = grp; shown.copies = null; drawnKey = '';
@@ -563,7 +600,7 @@ export function createTcOverlay(deps) {
     try {
     const at = mp.at, ink = deps.ink ? deps.ink() : { home: '#ffffff', image: '#ffd640', halo: 'rgba(0,0,0,0.6)' };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([]);
-    const peirceG = kind === 'S' && disc.sphereChart === 'peirce' && typeof disc.sphereGeom === 'function' ? disc.sphereGeom() : null;
+    const peirceG = peirceGeomOf(kind, disc);
     const peirceTiles = peirceG ? peirceVisibleTiles(peirceG, 2.4 * PEIRCE_K) : null;
     const trace = (curve) => (curve ? traceCurve(curve, at, W, H) : null);
     const reachE = mp.globe ? mp.lineReach : mp.reach;
@@ -583,46 +620,31 @@ export function createTcOverlay(deps) {
     };
     const anchoredLineArrows = (l, dir, spacingPx) => {
       if (!dir || (kind !== 'E' && kind !== 'H')) return null;
-      const out = [];
+      // (the heads stand at whole periods from the point c0 of the line, whose direction there is u; sMid: where along it
+      // the middle of the picture is; sgn: which way the generator goes)
+      let c0 = dir[0], u, period, sMid, span, sgn = 1;
       if (kind === 'E') {
-        const eG = typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
-        const z = Math.max(1e-6, disc.zoom || 1);
-        const scBase = (eG && eG.scaleE ? eG.scaleE : 100) / z;
-        const period = euclidArrowSpec(scBase, spacingPx).periodE;
-        const dx0 = dir[1][0] - dir[0][0], dy0 = dir[1][1] - dir[0][1];
-        const l0 = Math.hypot(dx0, dy0) || 1, ux = dx0 / l0, uy = dy0 / l0;
-        const sMid = (mp.mid[0] - dir[0][0]) * ux + (mp.mid[1] - dir[0][1]) * uy;
-        const span = reachE * 1.4, k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period);
-        const stepK = k1 - k0 + 1 > 96 ? (1 << Math.ceil(Math.log2((k1 - k0 + 1) / 96))) : 1;
-        for (let k = stepK > 1 ? Math.ceil(k0 / stepK) * stepK : k0; k <= k1; k += stepK) {
-          const s = k * period, q = [dir[0][0] + ux * s, dir[0][1] + uy * s, 1];
-          const p = at(q);
-          if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) continue;
-          const pA = at([q[0] - ux * 1e-3, q[1] - uy * 1e-3, 1]), pB = at([q[0] + ux * 1e-3, q[1] + uy * 1e-3, 1]);
-          if (!pA || !pB) continue;
-          const vx = pB[0] - pA[0], vy = pB[1] - pA[1], vl = Math.hypot(vx, vy);
-          if (vl > 1e-6) out.push({ x: p[0], y: p[1], ux: vx / vl, uy: vy / vl });
-        }
-        return out;
+        const eG = geomOf(disc, 'euclidGeom'), z = Math.max(1e-6, disc.zoom || 1);
+        period = euclidArrowSpec((eG && eG.scaleE ? eG.scaleE : 100) / z, spacingPx).periodE;
+        const dx0 = dir[1][0] - c0[0], dy0 = dir[1][1] - c0[1], l0 = Math.hypot(dx0, dy0) || 1;
+        u = [dx0 / l0, dy0 / l0];
+        sMid = (mp.mid[0] - c0[0]) * u[0] + (mp.mid[1] - c0[1]) * u[1]; span = reachE * 1.4;
+      } else {
+        const hG = geomOf(disc, 'hypGeom');
+        const baseHyp = hG ? (hG.chartId === 1 || hG.chartId === 4 ? (hG.SBase || hG.S || 200) : hG.chartId === 2 ? (hG.RpxBase || hG.Rpx || 200) : hG.chartId === 5 ? (((hG.RpxBase || hG.Rpx || 200) * (hG.originScale || 0)) / Math.max(1e-9, hG.Rpx || 1) || 200) : 0.5 * (hG.RpxBase || hG.Rpx || 200)) : 200;
+        period = hypArrowSpec(baseHyp, 0, spacingPx).periodH;
+        const q0 = onH(dir[0]), q1 = onH(dir[1]), foot = footH(l, q0);
+        c0 = foot.c0; u = foot.d;
+        sgn = mink(q1, u) < mink(q0, u) ? -1 : 1;
+        sMid = Math.asinh(mink(mp.mid, u)); span = mp.reach + 1.5;
       }
-      const hG = typeof disc.hypGeom === 'function' ? disc.hypGeom() : null;
-      const baseHyp = hG ? (hG.chartId === 1 || hG.chartId === 4 ? (hG.SBase || hG.S || 200) : hG.chartId === 2 ? (hG.RpxBase || hG.Rpx || 200) : hG.chartId === 5 ? (((hG.RpxBase || hG.Rpx || 200) * (hG.originScale || 0)) / Math.max(1e-9, hG.Rpx || 1) || 200) : 0.5 * (hG.RpxBase || hG.Rpx || 200)) : 200;
-      const period = hypArrowSpec(baseHyp, 0, spacingPx).periodH;
-      const q0 = onH(dir[0]), q1 = onH(dir[1]);
-      const kN = mink(q0, l), f0 = [q0[0] - kN * l[0], q0[1] - kN * l[1], q0[2] - kN * l[2]];
-      const fLen = Math.sqrt(Math.max(1e-300, -mink(f0, f0)));
-      const c0 = [f0[0] / fLen, f0[1] / fLen, f0[2] / fLen];
-      const w0 = cross3(c0, l), d0 = [w0[0], w0[1], -w0[2]], dLen = Math.sqrt(Math.max(1e-300, mink(d0, d0)));
-      const d = [d0[0] / dLen, d0[1] / dLen, d0[2] / dLen];
-      const sgn = mink(q1, d) < mink(q0, d) ? -1 : 1;
-      const sMid = Math.asinh(mink(mp.mid, d));
-      const span = mp.reach + 1.5, k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period);
+      const k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period), out = [];
       const stepK = k1 - k0 + 1 > 96 ? (1 << Math.ceil(Math.log2((k1 - k0 + 1) / 96))) : 1;
-      const ptH = (s) => { const ch = Math.cosh(s), sh = Math.sinh(s); return onH([ch * c0[0] + sh * d[0], ch * c0[1] + sh * d[1]]); };
       for (let k = stepK > 1 ? Math.ceil(k0 / stepK) * stepK : k0; k <= k1; k += stepK) {
-        const s = k * period, p = at(ptH(s));
+        const s = k * period, q = lineAt(kind, c0, u, s), p = at(q);
         if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) continue;
-        const pA = at(ptH(s - 1e-3)), pB = at(ptH(s + 1e-3));
+        // (which way the line goes there, by two points beside it: on the plane they are measured from q)
+        const o = kind === 'E' ? q : c0, s0 = kind === 'E' ? 0 : s, pA = at(lineAt(kind, o, u, s0 - 1e-3)), pB = at(lineAt(kind, o, u, s0 + 1e-3));
         if (!pA || !pB) continue;
         const vx = sgn * (pB[0] - pA[0]), vy = sgn * (pB[1] - pA[1]), vl = Math.hypot(vx, vy);
         if (vl > 1e-6) out.push({ x: p[0], y: p[1], ux: vx / vl, uy: vy / vl });
@@ -630,28 +652,17 @@ export function createTcOverlay(deps) {
       return out;
     };
     const drawArrowList = (list, alpha, size, edge) => {
-      if (!list || !list.length) return;
-      const a = Math.ceil(8 * alpha) / 8;
-      if (!(a > 0)) return;
+      const a = eighth(alpha);
+      if (!list || !list.length || !(a > 0)) return;
       ctx.lineJoin = 'round';
-      ctx.globalAlpha = a;
       arrows += list.length;
-      ctx.strokeStyle = ink.halo; ctx.lineWidth = edge; ctx.fillStyle = ink.image;
-      if (typeof Path2D === 'function') {
-        const p = new Path2D();
-        for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size);
-        ctx.stroke(p); ctx.fill(p);
-      } else {
-        ctx.beginPath();
-        for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size);
-        ctx.stroke(); ctx.fill();
-      }
+      drawHeads(ctx, ink, list, a, size, edge);
       ctx.globalAlpha = 1;
     };
     /** Rows of points stroked, under them a dark edge: `sets` = [{ rows, alpha }…], the edges of all of them first. */
     const stroke = (sets, width, edge, dash) => {
       const by = new Map();
-      for (const t of sets) { const a = Math.ceil(8 * t.alpha) / 8; if (!(a > 0)) continue; if (!by.has(a)) by.set(a, []); by.get(a).push(...t.rows); }
+      for (const t of sets) { const a = eighth(t.alpha); if (!(a > 0)) continue; if (!by.has(a)) by.set(a, []); by.get(a).push(...t.rows); }
       for (const [color, w, line] of [[ink.halo, width + edge, []], [ink.image, width, dash || []]]) {
         ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(line);
         for (const [a, rows] of by) {
@@ -667,7 +678,7 @@ export function createTcOverlay(deps) {
     const arrowheads = (sets, size, edge, opts = {}, avoid = null) => {
       const by = new Map();
       for (const t of sets) {
-        const a = Math.ceil(8 * t.alpha) / 8;
+        const a = eighth(t.alpha);
         if (!(a > 0)) continue;
         for (const row of t.rows) {
           const placed = polylineArrowPlacements(row, opts);
@@ -680,22 +691,7 @@ export function createTcOverlay(deps) {
       }
       if (!by.size) return;
       ctx.lineJoin = 'round';
-      for (const [a, list] of by) {
-        ctx.globalAlpha = a;
-        arrows += list.length;
-        ctx.strokeStyle = ink.halo; ctx.lineWidth = edge; ctx.fillStyle = ink.image;
-        if (typeof Path2D === 'function') {
-          const p = new Path2D();
-          for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size);
-          ctx.stroke(p);
-          ctx.fill(p);
-        } else {
-          ctx.beginPath();
-          for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size);
-          ctx.stroke();
-          ctx.fill();
-        }
-      }
+      for (const [a, list] of by) { arrows += list.length; drawHeads(ctx, ink, list, a, size, edge); }
       ctx.globalAlpha = 1;
     };
     // A turn's centre is marked as crystallographers mark a point of its order (a lens, a triangle, a diamond,
@@ -762,47 +758,11 @@ export function createTcOverlay(deps) {
       };
       const addGlobeLine = (t, gap, oriented) => {
         if (!t || !(t.long > 0)) return;
-        const { cx, cy, Rpx, stereoR, riemannView: Rv } = mp.globe;
-        const invR = 1 / Math.max(1, Rpx), base = (Rpx / Math.max(1e-6, stereoR)) * gap;
-        const stepAt = (sx, sy) => {
-          const ux = (sx - cx) * invR, uy = -(sy - cy) * invR, r2 = ux * ux + uy * uy;
-          if (r2 > 1.02) return 0;
-          const sz = Math.sqrt(Math.max(0, 1 - r2));
-          const qz = Rv[2] * ux + Rv[5] * uy + Rv[8] * sz;
-          return base * Math.max(0, 1 + qz);
-        };
         const bins = [[], [], [], []], mults = [0.07, 0.22, 0.55, 1.0], aRows = [];
-        for (const row of t.rows) {
-          if (row.length < 2) continue;
-          const active = [null, null, null, null];
-          let aCur = null;
-          for (let i = 0; i < row.length - 1; i++) {
-            let a = row[i], b = row[i + 1];
-            let sa = stepAt(a[0], a[1]), sb = stepAt(b[0], b[1]);
-            if (sa < 1.5 && sb < 1.5) {
-              active[0] = active[1] = active[2] = active[3] = null; aCur = null;
-              continue;
-            }
-            if (sa < 1.5 || sb < 1.5) {
-              const t = (1.5 - sa) / (sb - sa);
-              const cut = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
-              if (sa < 1.5) { a = cut; sa = 1.5; active[0] = active[1] = active[2] = active[3] = null; }
-              else { b = cut; sb = 1.5; }
-            }
-            const sp = 0.5 * (sa + sb);
-            const bi = sp >= 12 ? 3 : sp >= 6.0 ? 2 : sp >= 3.0 ? 1 : 0;
-            for (let k = 0; k < 4; k++) if (k !== bi) active[k] = null;
-            if (!active[bi]) { active[bi] = [a, b]; bins[bi].push(active[bi]); }
-            else active[bi].push(b);
-            if (oriented && sp >= 14) {
-              if (!aCur) { aCur = [a, b]; aRows.push(aCur); }
-              else aCur.push(b);
-            } else aCur = null;
-          }
-        }
+        cutByGap(t.rows, mp.globe, gap, bins, oriented ? aRows : null);
         let any = false;
         for (let bi = 0; bi < 4; bi++) if (bins[bi].length) { sets.push({ rows: bins[bi], alpha: COPY_ALPHA * mults[bi] }); any = true; }
-        if (oriented && aRows.length) arrowSets.push({ rows: aRows, alpha: COPY_ALPHA });
+        if (aRows.length) arrowSets.push({ rows: aRows, alpha: COPY_ALPHA });
         if (any) tally.lines++;
       };
       const anchoredCopyArrows = [];
@@ -922,7 +882,7 @@ export function createTcOverlay(deps) {
   function omitFilter() {
     if (!shown) return null;
     const m = deps.getModel(), d = deps.getDomain(), grp = deps.getGroup();
-    if (!m || !d || !grp || d.kind !== grp.kind || m.kind !== grp.kind) return null;
+    if (!fits(m, d, grp)) return null;
     const kind = grp.kind;
     if (!omitCache || omitCache.grp !== grp || omitCache.M !== shown.M) {
       omitCache = { grp, M: shown.M, omit: createGenOmit(kind, grp, shown.M) };
@@ -930,12 +890,7 @@ export function createTcOverlay(deps) {
     const omit = omitCache.omit;
     if (!omit) return null;
     const P = deps.picToDom(m, d);
-    if (!P) return null;
-    let fromMat = null;
-    if (kind === 'H') fromMat = d.mid ? mul3(d.midInv, P.M) : P.M;
-    else if (kind === 'E') fromMat = invIso('E', m.st.view);
-    else fromMat = invIso('S', P.view);
-    return { key: omit.key, omit, fromMat };
+    return P ? { key: omit.key, omit, fromMat: fromPicture(kind, m, d, P) } : null;
   }
   return {
     show, hide, isOn: () => !!shown, carry, omitFilter,

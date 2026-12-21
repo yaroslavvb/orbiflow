@@ -12,12 +12,29 @@
 //
 // All in the frame of the fluid's domain, as points of the model (the plane, the sphere, the hyperboloid). No canvas.
 
-import { mdot as mink } from './hyp.js';
-import { apply3, invIso, moveOf, fixOf, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
+import { mdot as mink, mcross } from './hyp.js';
+import { apply3, mul3, invIso, moveOf, fixOf, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
+import { step as pointAlong } from './draw-geom.js';
 import { clockCopies } from './clocks.js';
 import { tcLocate } from './tc-kernel.js';
 
 const TAU = 2 * Math.PI;
+
+/** H: the unit direction at the point p in which the vector v lies there (`off`: a direction at p that it is made square to). */
+export function headingH(p, v, off = null) {
+  const a = mink(v, p);
+  let t = [v[0] + a * p[0], v[1] + a * p[1], v[2] + a * p[2]];
+  if (off) { const b = mink(t, off); t = [t[0] - b * off[0], t[1] - b * off[1], t[2] - b * off[2]]; }
+  const l = Math.sqrt(Math.max(1e-300, mink(t, t)));
+  return [t[0] / l, t[1] / l, t[2] / l];
+}
+
+/** H: the foot c0 of the point x on the line with the unit normal n, the line's unit direction d there, and k = ⟨x, n⟩. */
+export function footH(n, x) {
+  const k = mink(x, n), f = [x[0] - k * n[0], x[1] - k * n[1], x[2] - k * n[2]], l = Math.sqrt(Math.max(1e-300, -mink(f, f)));
+  const c0 = [f[0] / l, f[1] / l, f[2] / l], w = mcross(c0, n), dl = Math.sqrt(Math.max(1e-300, mink(w, w)));
+  return { k, c0, d: [w[0] / dl, w[1] / dl, w[2] / dl] };
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // the walk
@@ -39,19 +56,11 @@ export function walkOf(grp) {
   const h = 0.5 * s.step;
   if (kind === 'E') s.arms = [[p0[0] + h, p0[1], 1], [p0[0], p0[1] + h, 1]];
   else if (kind === 'S') {
-    const u = squareTo(p0), v = cross3(p0, u), c = Math.cos(Math.min(h, 1.2)), k = Math.sin(Math.min(h, 1.2));
-    s.arms = [u, v].map((d) => unit3([c * p0[0] + k * d[0], c * p0[1] + k * d[1], c * p0[2] + k * d[2]]));
+    const u = squareTo(p0), v = cross3(p0, u);
+    s.arms = [u, v].map((d) => unit3(pointAlong('S', p0, d, Math.min(h, 1.2))));
   } else {
-    const tangent = (e, off) => {
-      let t = e.slice();
-      const a = mink(t, p0);
-      t = [t[0] + a * p0[0], t[1] + a * p0[1], t[2] + a * p0[2]];
-      if (off) { const b = mink(t, off); t = [t[0] - b * off[0], t[1] - b * off[1], t[2] - b * off[2]]; }
-      const l = Math.sqrt(Math.max(1e-300, mink(t, t)));
-      return [t[0] / l, t[1] / l, t[2] / l];
-    };
-    const u = tangent([1, 0, 0]), v = tangent([0, 1, 0], u), c = Math.cosh(h), k = Math.sinh(h);
-    s.arms = [u, v].map((d) => onH([c * p0[0] + k * d[0], c * p0[1] + k * d[1]]));
+    const u = headingH(p0, [1, 0, 0]), v = headingH(p0, [0, 1, 0], u);
+    s.arms = [u, v].map((d) => onH(pointAlong('H', p0, d, h)));
   }
   walks.set(grp, s);
   return s;
@@ -122,9 +131,7 @@ export function figureOf(kind, p0, M, shapes) {
   if (shapes.centre) { out.centre = shapes.centre.slice(); out.near = shapes.near ? shapes.near.map((x) => x.slice()) : null; }
   if (kind === 'H' && what.type === 'limit') {
     // (M is unipotent: its logarithm ends with the second term)
-    const D = M.map((x, i) => x - (i % 4 === 0 ? 1 : 0)), D2 = new Array(9);
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) D2[3 * r + c] = D[3 * r] * D[c] + D[3 * r + 1] * D[3 + c] + D[3 * r + 2] * D[6 + c];
-    const A = D.map((x, i) => x - D2[i] / 2);
+    const D = M.map((x, i) => x - (i % 4 === 0 ? 1 : 0)), D2 = mul3(D, D), A = D.map((x, i) => x - D2[i] / 2);
     let n = what.at.slice();
     const k = -mink(n, p0);
     n = n.map((x) => x / (k || 1));
@@ -163,10 +170,7 @@ function mapWall(kind, fix, C, w) {
     const dx = C[0] * w.d[0] + C[1] * w.d[1], dy = C[3] * w.d[0] + C[4] * w.d[1], dl = Math.hypot(dx, dy) || 1;
     return { type: 'ray', a, d: [dx / dl, dy / dl, 0] };
   }
-  const d0 = apply3(C, w.d), k = mink(a, d0);
-  const t = [d0[0] + k * a[0], d0[1] + k * a[1], d0[2] + k * a[2]];
-  const tl = Math.sqrt(Math.max(1e-300, mink(t, t)));
-  return { type: 'ray', a, d: [t[0] / tl, t[1] / tl, t[2] / tl] };
+  return { type: 'ray', a, d: headingH(a, apply3(C, w.d)) };
 }
 
 /** The greatest length that each of these is a whole number of times (0: they are all nought). */
@@ -242,6 +246,9 @@ export function figureCopies(grp, fig, list) {
 // ---------------------------------------------------------------------------------------------------------------
 // curves, as the chart shows them
 
+/** The places from 0 to `len` in N equal steps. */
+function evenly(len, N) { const ts = []; for (let k = 0; k <= N; k++) ts.push((len * k) / N); return ts; }
+
 /**
  * A line as a curve: { f(t) → a point of the model, ts: the places it is looked at first }. `o`: the point of the
  * model in the picture's middle; `reach`: how far from it the picture shows anything (E, H). Null: the line does not
@@ -258,37 +265,34 @@ export function lineCurve(kind, line, o, reach, long = false, dir = null) {
     const n = line.n, u = [-n[1], n[0]], off = n[0] * o[0] + n[1] * o[1] - line.c, s0 = u[0] * o[0] + u[1] * o[1];
     if (!(Math.abs(off) < reach)) return null;
     const f = (s) => [n[0] * line.c + s * u[0], n[1] * line.c + s * u[1], 1];
-    const half = Math.sqrt(reach * reach - off * off), ts = [];
+    const half = Math.sqrt(reach * reach - off * off), ts = [], turned = dir && ((dir[1][0] - dir[0][0]) * u[0] + (dir[1][1] - dir[0][1]) * u[1]) < 0;
     if (long) {
       const N = 36, top = Math.atan(4000), sc = Math.max(2, Math.abs(off), 0.3 * reach);
       const sOf = (ang) => s0 + sc * Math.tan(ang);
       for (let k = 0; k <= N; k++) ts.push(-top + (2 * top * k) / N);
-      if (dir && ((dir[1][0] - dir[0][0]) * u[0] + (dir[1][1] - dir[0][1]) * u[1]) < 0) ts.reverse();
+      if (turned) ts.reverse();
       return { f: (ang) => f(sOf(ang)), ts, far: (a0, a1) => Math.abs(sOf(a1) - sOf(a0)) };
     }
     for (let k = 0; k <= 12; k++) ts.push(s0 + half * (k / 6 - 1));
-    if (dir && ((dir[1][0] - dir[0][0]) * u[0] + (dir[1][1] - dir[0][1]) * u[1]) < 0) ts.reverse();
+    if (turned) ts.reverse();
     return { f, ts };
   }
   if (kind === 'S') {
-    const n = line, u = squareTo(n), v = cross3(n, u), ts = [];
-    for (let k = 0; k <= 24; k++) ts.push((TAU * k) / 24);
-    return { f: (t) => { const c = Math.cos(t), s = Math.sin(t); return [c * u[0] + s * v[0], c * u[1] + s * v[1], c * u[2] + s * v[2]]; }, ts };
+    const u = squareTo(line), v = cross3(line, u);
+    return { f: (t) => pointAlong('S', u, v, t), ts: evenly(TAU, 24) };
   }
-  // H: the foot of `o` on the line, and the line's direction there
-  const k = mink(o, line), g = [o[0] - k * line[0], o[1] - k * line[1], o[2] - k * line[2]], l = Math.sqrt(Math.max(1e-300, -mink(g, g)));
-  const c0 = [g[0] / l, g[1] / l, g[2] / l], w = cross3(c0, line), d0 = [w[0], w[1], -w[2]], dl = Math.sqrt(Math.max(1e-300, mink(d0, d0))), d = [d0[0] / dl, d0[1] / dl, d0[2] / dl];
-  const away = Math.asinh(Math.abs(k));
+  const { k, c0, d } = footH(line, o), away = Math.asinh(Math.abs(k));
   if (!(away < reach)) return null;
   const top = Math.acosh(Math.max(1.05, Math.cosh(reach) / Math.cosh(away))), N = Math.max(3, Math.ceil(top / 1.1)), ts = [];
   for (let i = -N; i <= N; i++) { if (i) ts.push((top * i) / N); else ts.push(-0.05, 0.05); }
   if (dir && mink(dir[1], d) < mink(dir[0], d)) ts.reverse();
-  return { f: (t) => { const ch = Math.cosh(t), sh = Math.sinh(t); return onH([ch * c0[0] + sh * d[0], ch * c0[1] + sh * d[1]]); }, ts };
+  return { f: (t) => onH(pointAlong('H', c0, d, t)), ts };
 }
 
 /**
  * A mirror wall (segment, spherical half-meridian, or geodesic ray) as a curve for traceCurve.
  * Parameterized by model arc length so `traceCurve`'s `size` is px per unit, matching `lineCurve`.
+ * (S: `len`, the wall's whole length, for whoever takes more points of it.)
  */
 export function wallCurve(kind, wall, o, reach, long = false) {
   if (!wall) return null;
@@ -304,29 +308,19 @@ export function wallCurve(kind, wall, o, reach, long = false) {
         const s0 = u[0] * (o[0] - a[0]) + u[1] * (o[1] - a[1]), half = Math.sqrt(reach * reach - off * off);
         if (s0 + half <= 0 || s0 - half >= len) return null;
       }
-      const N = long ? 8 : 4, ts = [];
-      for (let k = 0; k <= N; k++) ts.push((len * k) / N);
-      return { f: (s) => [a[0] + s * u[0], a[1] + s * u[1], 1], ts };
+      return { f: (s) => [a[0] + s * u[0], a[1] + s * u[1], 1], ts: evenly(len, long ? 8 : 4) };
     }
     if (kind === 'S') {
       const len = Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))), sinL = Math.sin(len);
       if (!(sinL > 1e-9)) return null;
-      const N = 6, ts = [];
-      for (let k = 0; k <= N; k++) ts.push((len * k) / N);
-      return { f: (s) => { const ka = Math.sin(len - s) / sinL, kb = Math.sin(s) / sinL; return unit3([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]]); }, ts };
+      return { f: (s) => { const ka = Math.sin(len - s) / sinL, kb = Math.sin(s) / sinL; return unit3([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1], ka * a[2] + kb * b[2]]); }, ts: evenly(len, 6), len };
     }
     const ch = Math.max(1, -mink(a, b)), len = Math.acosh(ch), sh = Math.sinh(len);
     if (!(sh > 1e-9)) return null;
     if (-mink(o, a) > Math.cosh(reach + len)) return null;
-    const N = Math.max(4, Math.ceil(len / 0.8)), ts = [];
-    for (let k = 0; k <= N; k++) ts.push((len * k) / N);
-    return { f: (s) => { const ka = Math.sinh(len - s) / sh, kb = Math.sinh(s) / sh; return onH([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1]]); }, ts };
+    return { f: (s) => { const ka = Math.sinh(len - s) / sh, kb = Math.sinh(s) / sh; return onH([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1]]); }, ts: evenly(len, Math.max(4, Math.ceil(len / 0.8))) };
   }
-  if (wall.type === 'semi' && kind === 'S') {
-    const a = wall.a, m = wall.m, ts = [];
-    for (let k = 0; k <= 12; k++) ts.push((Math.PI * k) / 12);
-    return { f: (s) => { const c = Math.cos(s), sn = Math.sin(s); return unit3([c * a[0] + sn * m[0], c * a[1] + sn * m[1], c * a[2] + sn * m[2]]); }, ts };
-  }
+  if (wall.type === 'semi' && kind === 'S') return { f: (s) => unit3(pointAlong('S', wall.a, wall.m, s)), ts: evenly(Math.PI, 12), len: Math.PI };
   if (wall.type === 'ray') {
     const a = wall.a, d = wall.d;
     if (kind === 'E') {
@@ -334,10 +328,8 @@ export function wallCurve(kind, wall, o, reach, long = false) {
       if (!(Math.abs(off) < reach)) return null;
       const f = (s) => [a[0] + s * d[0], a[1] + s * d[1], 1];
       if (long) {
-        const N = 24, top = Math.atan(4000), sc = Math.max(2, Math.abs(s0), Math.abs(off), 0.3 * reach), ts = [];
-        const sOf = (ang) => sc * Math.tan(ang);
-        for (let k = 0; k <= N; k++) ts.push((top * k) / N);
-        return { f: (ang) => f(sOf(ang)), ts, far: (a0, a1) => Math.abs(sOf(a1) - sOf(a0)) };
+        const sc = Math.max(2, Math.abs(s0), Math.abs(off), 0.3 * reach), sOf = (ang) => sc * Math.tan(ang);
+        return { f: (ang) => f(sOf(ang)), ts: evenly(Math.atan(4000), 24), far: (a0, a1) => Math.abs(sOf(a1) - sOf(a0)) };
       }
       const half = Math.sqrt(reach * reach - off * off), sMin = Math.max(0, s0 - half), sMax = s0 + half, ts = [];
       if (!(sMax > sMin + 1e-9)) return null;
@@ -353,7 +345,7 @@ export function wallCurve(kind, wall, o, reach, long = false) {
       if (!(t1 > t0 + 1e-9)) return null;
       const N = Math.max(4, Math.ceil((t1 - t0) / 0.8)), ts = [];
       for (let k = 0; k <= N; k++) ts.push(t0 + ((t1 - t0) * k) / N);
-      return { f: (t) => { const ch = Math.cosh(t), sh = Math.sinh(t); return onH([ch * a[0] + sh * d[0], ch * a[1] + sh * d[1]]); }, ts };
+      return { f: (t) => onH(pointAlong('H', a, d, t)), ts };
     }
   }
   return null;

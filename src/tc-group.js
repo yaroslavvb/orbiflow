@@ -33,6 +33,12 @@ import { solveOffsets } from './tc-offset-solve.js';
 export { I3, mul3, apply3, dot3, cross3, unit3, invIso };
 /** A point of the plane put on the hyperboloid (the model of the hyperbolic plane). */
 export const onH = (q) => [q[0], q[1], Math.hypot(1, q[0], q[1])];
+/** H: the motion that carries the point c to the origin: a turn by −th, then a slide by −d along x. */
+export function toMiddleH(c) {
+  const r = Math.hypot(c[0], c[1]), th = Math.atan2(c[1], c[0]), d = Math.asinh(r);
+  const cs = Math.cos(th), sn = Math.sin(th), ch = Math.cosh(d), sh = Math.sinh(d);
+  return mul3([ch, 0, -sh, 0, 1, 0, -sh, 0, ch], [cs, sn, 0, -sn, cs, 0, 0, 0, 1]);
+}
 /** A unit vector at right angles to the unit vector n, the same one every time. */
 export const squareTo = (n) => unit3(Math.abs(n[0]) < 0.9 ? cross3(n, [1, 0, 0]) : cross3(n, [0, 1, 0]));
 const TAU = 2 * Math.PI;
@@ -577,11 +583,7 @@ export function describeIso(kind, M) {
       const kept = nullVec(M, 1);
       if (mdot(kept, kept) < 0) {
         // the turn's angle, in the frame that has the centre at the origin
-        const c = unitPt(kept), r = Math.hypot(c[0], c[1]), th = Math.atan2(c[1], c[0]), d = Math.asinh(r);
-        const cs = Math.cos(th), sn = Math.sin(th), ch = Math.cosh(d), sh = Math.sinh(d);
-        // T carries the centre to the origin: a turn by −th, then a slide by −d along x
-        const R = [cs, sn, 0, -sn, cs, 0, 0, 0, 1], Tx = [ch, 0, -sh, 0, 1, 0, -sh, 0, ch], T = mul3(Tx, R);
-        const Q = mul3(mul3(T, M), invIso('H', T)), angle = Math.atan2(Q[3], Q[0]);
+        const c = unitPt(kept), T = toMiddleH(c), Q = mul3(mul3(T, M), invIso('H', T)), angle = Math.atan2(Q[3], Q[0]);
         return { type: 'turn', flip, angle, order: orderOfAngle(angle), centre: c };
       }
     }
