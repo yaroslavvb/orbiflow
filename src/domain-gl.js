@@ -21,7 +21,7 @@ import { mirrorInk4 } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL,
-  compileProgramWithUniforms, createGlBuffer, createTex2D, probeFormat,
+  compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
@@ -1313,8 +1313,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         gl, size, size, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8,
         gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, gl.LINEAR,
       );
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      attachTex2D(gl, fbo, tex);
       if (srgbFboCap === null && srgb) {
         srgbFboCap = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
         return srgbFboCap;
@@ -1352,9 +1351,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const makeFboTex = () => {
       const fbo = gl.createFramebuffer();
       totalFboAllocs += 1;
-      const tex = createTex2D(gl, rw, rh, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      const tex = createColorTex(gl, rw, rh, srgb);
+      attachTex2D(gl, fbo, tex);
       return { fbo, tex, srgb };
     };
     const sharp = makeFboTex();
@@ -1419,8 +1417,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       for (let i = 0; i < bands.length; i += 4) {
         const tex = createTex2D(gl, BAND_FIELD_SIZE, BAND_FIELD_SIZE, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR);
         texs.push(tex);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        attachTex2D(gl, fieldFbo, tex);
         // (written so far from the middle that its edge, its border's and a pixel beyond lie in it wherever it is drawn from)
         const four = bands.slice(i, i + 4).map((b) => ({ f: b.f, reach: 3 * b.rib }));
         if (!chainGL.renderToFbo(fieldFbo, BAND_FIELD_SIZE, BAND_FIELD_SIZE, { ...bakeOpts, bandField: four })) throw new Error('no field');
@@ -1445,8 +1442,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const size = BAND_FIELD_SIZE, made = [], near = gl.createRenderbuffer();
     if (!fieldFbo) { fieldFbo = gl.createFramebuffer(); totalFboAllocs += 1; }
     const hold = (tex, depth) => {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      attachTex2D(gl, fieldFbo, tex);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
     };
     try {
@@ -1455,7 +1451,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       for (const ink of [false, true]) {
         const tex = ink
-          ? createTex2D(gl, size, size, bakeOpts.srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR)
+          ? createColorTex(gl, size, size, bakeOpts.srgb)
           : createTex2D(gl, size, size, gl.RG16F, gl.RG, gl.HALF_FLOAT, gl.LINEAR);
         made.push(tex);
         hold(tex, near);

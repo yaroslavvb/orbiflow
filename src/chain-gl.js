@@ -2,7 +2,7 @@
 // and 2D-uploaded prints on <canvas class="chain-gl">, supporting Poincaré disc, upper half-plane, and Klein disc.
 
 import { rimRects } from './disc-rim-gap.js';
-import { createFlowBlurPass } from './vendor/motion/flow-blur.js';
+import { createFlowBlurPass, setLatticeUniforms } from './vendor/motion/flow-blur.js';
 import { psuMaxTravel, eMaxTravelPx, genDelta } from './vendor/motion/motion-60hz.js';
 import { subdivideH2, subdivideE2 } from './smooth.js';
 import { chartGeom, chartGeomAt, BAND_ID } from './chart.js';
@@ -13,7 +13,9 @@ import { defineKnob, knob } from './knobs.js';
 import { createSphereCubemapPass } from './sphere-gl.js';
 import { createChainGpuTimer } from './gpu-monitor.js';
 import { createKagomeCells } from './kagome-geom.js';
-import { SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createTex2D, probeFormat } from './gl-utils.js';
+import {
+  SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, probeFormat,
+} from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
@@ -146,14 +148,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
     probeFailed = false;
   }
 
-  const makeChartTex = (w, h, srgb = false) => createTex2D(gl, w, h, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
-
   function makeProbeTarget(size) {
-    const tex = makeChartTex(size, size, false);
+    const tex = createColorTex(gl, size, size);
     const fbo = gl.createFramebuffer();
     if (!tex || !fbo) { safeDel('deleteTexture', tex); safeDel('deleteFramebuffer', fbo); return null; }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    attachTex2D(gl, fbo, tex);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       safeDel('deleteFramebuffer', fbo);
@@ -456,16 +455,12 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (slot.sharpTex) gl.deleteTexture(slot.sharpTex);
     if (slot.tmpTex) gl.deleteTexture(slot.tmpTex);
     slot.w = rw; slot.h = rh; slot.sharpSrgb = useSharpSrgb;
-    slot.sharpTex = makeChartTex(rw, rh, useSharpSrgb);
-    if (!isUpload) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, slot.sharpFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, slot.sharpTex, 0);
-    }
+    slot.sharpTex = createColorTex(gl, rw, rh, useSharpSrgb);
+    if (!isUpload) attachTex2D(gl, slot.sharpFbo, slot.sharpTex);
     if (withTmp) {
       const useTmpSrgb = isSrgbFboSupported();
-      slot.tmpTex = makeChartTex(rw, rh, useTmpSrgb);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, slot.tmpFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, slot.tmpTex, 0);
+      slot.tmpTex = createColorTex(gl, rw, rh, useTmpSrgb);
+      attachTex2D(gl, slot.tmpFbo, slot.tmpTex);
       slot.tmpSrgb = useTmpSrgb;
     } else {
       slot.tmpSrgb = false;
@@ -496,20 +491,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   const ensureChartTargets = (w, h) => (activeChartSlot = ensureChartSlot(chartSlots, 0, w, h, true, false, isSrgbFboSupported()));
 
-  function clearFboTarget(fbo, w, h) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.viewport(0, 0, w, h);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.disable(gl.BLEND);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-  }
-
   function beginChartSharp(w, h, slot = null) {
     const s = slot || ensureChartTargets(w, h);
     activeChartSlot = s;
     chartSrcFlipped = false;
-    clearFboTarget(s.sharpFbo, s.w, s.h);
+    clearTarget(gl, s.sharpFbo, s.w, s.h);
     return s;
   }
 
@@ -517,12 +503,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (!ensureReady() || lost || !sourceCanvas || !sourceCanvas.width || !sourceCanvas.height || !key) return false;
     const sw = Math.max(2, sourceCanvas.width | 0), sh = Math.max(2, sourceCanvas.height | 0);
     const s = ensureChartSlot(ringAnchorSlots, 0, sw, sh, true, true);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, s.sharpTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    uploadCanvasTex(gl, s.sharpTex, sourceCanvas);
     gl.bindTexture(gl.TEXTURE_2D, null);
     ringAnchorMeta = { key, tx: Number(tx) || 0, patScale: Number(patScale) > 0 ? Number(patScale) : 1.0 };
     return true;
@@ -536,12 +517,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const s = ensureChartSlot(chartUploadSlots, idx, sw, sh, true, true);
     activeChartSlot = s;
     chartSrcFlipped = true;
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, s.sharpTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    uploadCanvasTex(gl, s.sharpTex, sourceCanvas);
     return true;
   }
 
@@ -678,13 +654,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const u = beginBlurPass(flowPlaneFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, scissor1x1 });
     const lat = motion.lattice, latMode = lat ? (lat.mode || 0) : 0;
     gl.uniform4f(u.uRect, G.cx, gH - G.cy, scalePx, latMode);
-    if (lat && latMode > 0) {
-      gl.uniform4f(u.uLatE, lat.e1[0], lat.e1[1], lat.e2 ? lat.e2[0] : 0, lat.e2 ? lat.e2[1] : 0);
-      gl.uniform4f(u.uLatInv, lat.inv ? lat.inv[0] : 0, lat.inv ? lat.inv[1] : 0, lat.inv ? lat.inv[2] : 0, lat.inv ? lat.inv[3] : 0);
-    } else {
-      gl.uniform4f(u.uLatE, 0, 0, 0, 0);
-      gl.uniform4f(u.uLatInv, 0, 0, 0, 0);
-    }
+    setLatticeUniforms(gl, u, latMode > 0 ? lat : null);
     gl.uniform1i(u.uTaps, taps);
     if (jit) jitTurn = (jitTurn + 1) & 63;
     gl.uniform2f(u.uJit, jit ? 1 : 0, jit ? jitTurn : 0);
@@ -731,13 +701,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const uc = [(0.5 * gW - echart.cx) / echart.Rpx, -(0.5 * gH - echart.cy) / echart.Rpx], r2 = uc[0] * uc[0] + uc[1] * uc[1];
     const wc = r2 < 1 ? chartPlanePoint(echart.id, [uc[0], uc[1], Math.sqrt(1 - r2)], echart.param, R) : null;
     const mode = lat && lat.mode > 0 && wc ? lat.mode : 0;
-    if (mode > 0) {
-      gl.uniform4f(u.uLatE, lat.e1[0] * k, lat.e1[1] * k, lat.e2 ? lat.e2[0] * k : 0, lat.e2 ? lat.e2[1] * k : 0);
-      gl.uniform4f(u.uLatInv, lat.inv ? lat.inv[0] / k : 0, lat.inv ? lat.inv[1] / k : 0, lat.inv ? lat.inv[2] / k : 0, lat.inv ? lat.inv[3] / k : 0);
-    } else {
-      gl.uniform4f(u.uLatE, 0, 0, 0, 0);
-      gl.uniform4f(u.uLatInv, 0, 0, 0, 0);
-    }
+    setLatticeUniforms(gl, u, mode > 0 ? lat : null, k);
     gl.uniform4f(u.uLatMode, mode, wc ? wc[0] : 0, wc ? wc[1] : 0, 0);
     gl.uniform1i(u.uTaps, taps);
     if (jit) jitTurn = (jitTurn + 1) & 63;
@@ -1042,7 +1006,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
-    clearFboTarget(warmSlot.sharpFbo, 2, 2);
+    clearTarget(gl, warmSlot.sharpFbo, 2, 2);
     drawWarmGround();
 
     gl.enable(gl.BLEND);
@@ -1483,7 +1447,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     } else if (tierIdx > 0 && sharpScales[tierIdx] < 1 && sharpDrsSlots[tierIdx]) {
       sharpDrsSlot = sharpDrsSlots[tierIdx];
       targetW = sharpDrsSlot.w; targetH = sharpDrsSlot.h;
-      clearFboTarget(sharpDrsSlot.sharpFbo, targetW, targetH);
+      clearTarget(gl, sharpDrsSlot.sharpFbo, targetW, targetH);
     } else {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, wPx, hPx);
@@ -1562,9 +1526,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (externalTmpSlot.tex) gl.deleteTexture(externalTmpSlot.tex);
     externalTmpSlot.w = rw; externalTmpSlot.h = rh;
     const useSrgb = isSrgbFboSupported();
-    externalTmpSlot.tex = makeChartTex(rw, rh, useSrgb);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, externalTmpSlot.fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, externalTmpSlot.tex, 0);
+    externalTmpSlot.tex = createColorTex(gl, rw, rh, useSrgb);
+    attachTex2D(gl, externalTmpSlot.fbo, externalTmpSlot.tex);
     externalTmpSlot.srgb = useSrgb;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return externalTmpSlot;
@@ -1738,9 +1701,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (srgbLinSlot.tex && srgbLinSlot.w === rw && srgbLinSlot.h === rh) return srgbLinSlot;
     if (srgbLinSlot.tex) gl.deleteTexture(srgbLinSlot.tex);
     srgbLinSlot.w = rw; srgbLinSlot.h = rh;
-    srgbLinSlot.tex = makeChartTex(rw, rh, true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, srgbLinSlot.fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, srgbLinSlot.tex, 0);
+    srgbLinSlot.tex = createColorTex(gl, rw, rh, true);
+    attachTex2D(gl, srgbLinSlot.fbo, srgbLinSlot.tex);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return srgbLinSlot;
   }

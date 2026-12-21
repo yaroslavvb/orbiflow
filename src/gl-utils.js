@@ -81,6 +81,10 @@ vec3 lightOut(vec3 l) {
   return x;
 }`;
 
+/** The GLSL of a place of its own for each pixel's moments, 0..1, and another each `turn` (0..63): interleaved gradient
+ *  noise. What it is for: vendor/motion/flow-blur.js, tapPhase. */
+export const tapNoiseGlsl = (turn) => `fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * ${turn}, vec2(0.06711056, 0.00583715))))`;
+
 /** Smooth hyperbolic outer-boundary fade GLSL helper matching chain-gl-shaders.js. */
 export const HYP_EDGE_FADE_GLSL = RADIAL_GLSL + `
 float hypEdgeFade() {
@@ -344,6 +348,14 @@ export function createGlBuffer(gl, target, dataOrSize, usage = gl.DYNAMIC_DRAW) 
   return buf;
 }
 
+/** The filters and the wrap of the texture bound to `target`. */
+export function setTexParams(gl, target, min, mag, wrapS, wrapT = wrapS) {
+  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, min);
+  gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, mag);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_S, wrapS);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_T, wrapT);
+}
+
 /** Create and allocate a 2D texture with filter/wrap settings (leaves texture bound). */
 export function createTex2D(gl, w, h, internalFormat, format, type, filter = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE, magFilter = filter) {
   const wrapS = Array.isArray(wrap) ? wrap[0] : wrap;
@@ -351,17 +363,40 @@ export function createTex2D(gl, w, h, internalFormat, format, type, filter = gl.
   const tex = gl.createTexture();
   if (!tex) return null;
   gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, magFilter);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT);
+  setTexParams(gl, gl.TEXTURE_2D, filter, magFilter, wrapS, wrapT);
   gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, null);
   return tex;
 }
 
-/**
- * Probe whether a 2D texture internalFormat/format/type/filter is FBO-complete.
- */
+/** An 8-bit colour texture (leaves it bound); with `srgb` the GPU decodes and encodes its colours. */
+export const createColorTex = (gl, w, h, srgb = false) => createTex2D(gl, w, h, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+
+/** Put the 2D canvas `src` into `tex`, which has its size, with premultiplied colours (leaves it bound to unit 0). */
+export function uploadCanvasTex(gl, tex, src) {
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+}
+
+/** Make `tex` what `fbo` draws into (leaves the framebuffer bound). */
+export function attachTex2D(gl, fbo, tex) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+}
+
+/** Begin a picture in `fbo`, w x h: bound and clear, with no scissor and no blending. */
+export function clearTarget(gl, fbo, w, h) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, w, h);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.disable(gl.BLEND);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
 /** One full-screen pass into `fbo`, w x h, counted as an 'fboPasses' (the cusps', the zoom children's; fluid-gl.js's
  *  own funnel leaves a viewport it has set alone). */
 export function drawFullscreen(gl, fbo, w, h, perfHooks) {
@@ -398,11 +433,13 @@ export function createLruPool(cap, free) {
   };
 }
 
+/**
+ * Probe whether a 2D texture internalFormat/format/type/filter is FBO-complete.
+ */
 export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR) {
   const tex = createTex2D(gl, 4, 4, internalFormat, format, type, filter);
   const fbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  attachTex2D(gl, fbo, tex);
   const ok = typeof gl.checkFramebufferStatus === 'function'
     ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
     : true;
@@ -419,8 +456,7 @@ export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR
 export function createFbo(gl, w, h, internalFormat, format, type, filter = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE) {
   const tex = createTex2D(gl, w, h, internalFormat, format, type, filter, wrap);
   const fbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  attachTex2D(gl, fbo, tex);
   gl.viewport(0, 0, w, h);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
@@ -431,11 +467,7 @@ export function createFbo(gl, w, h, internalFormat, format, type, filter = gl.LI
     fbo,
     w,
     h,
-    attach(unit) {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      return unit;
-    },
+    attach: (unit) => bindTex2D(gl, tex, unit),
   };
 }
 

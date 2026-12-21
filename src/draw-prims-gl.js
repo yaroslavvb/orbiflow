@@ -56,7 +56,7 @@
 //
 // A dashed line (a cannon's way, the ring round the chosen thing) comes here as its dashes, cut in draw-view.js.
 
-import { linkProgram } from './gl-utils.js';
+import { linkProgram, setTexParams, attachTex2D } from './gl-utils.js';
 
 /** How many numbers a stretch is: x0 y0 x1 y1, half its width at each of the two places, its strength. */
 export const CAP_STRIDE = 7;
@@ -351,12 +351,8 @@ function makeRenderer(gl) {
       if (!maskFbo) maskFbo = gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D, maskTex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, maskFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, maskTex, 0);
+      setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
+      attachTex2D(gl, maskFbo, maskTex);
       const whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
       maskW = whole ? w : 0; maskH = whole ? h : 0;
       if (!whole) return done(null);

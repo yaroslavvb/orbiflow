@@ -10,7 +10,7 @@ import { psuI, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } fr
 import { isIdealPt, toDiscAny, pointTowardIdeal, psuFrameAny } from './ideal.js';
 import { createFlowBlurPass } from './flow-blur.js';
 import { psuMaxTravel } from './motion-60hz.js';
-import { linkProgram as createProgram } from '../../gl-utils.js';
+import { linkProgram as createProgram, createTex2D, createColorTex, setTexParams, attachTex2D } from '../../gl-utils.js';
 
 const FRONT = hexToRgb(PRINT_FRONT[0]);
 const FRONT_INK = hexToRgb(PRINT_FRONT[1]);
@@ -1127,13 +1127,7 @@ export function createHyperbolicGL(canvas2d) {
     bindBlock('MarkBlock', 3, markUbo);
     gl.bindBuffer(gl.UNIFORM_BUFFER, null);
 
-    polyTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, polyTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, MAX_POLY_VERTS, 1, 0, gl.RG, gl.FLOAT, null);
+    polyTex = createTex2D(gl, MAX_POLY_VERTS, 1, gl.RG32F, gl.RG, gl.FLOAT, gl.NEAREST);
 
     bakeFbo = gl.createFramebuffer();
     interactFbo = gl.createFramebuffer();
@@ -1163,10 +1157,7 @@ export function createHyperbolicGL(canvas2d) {
     commaTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, commaTex);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, COMMA_TEX_SIZE, COMMA_TEX_SIZE, commaLayers);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    setTexParams(gl, gl.TEXTURE_2D_ARRAY, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     cachedSigs = [];
   }
 
@@ -1175,15 +1166,8 @@ export function createHyperbolicGL(canvas2d) {
     if (interactTex) gl.deleteTexture(interactTex);
     interactW = w;
     interactH = h;
-    interactTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, interactTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, interactFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, interactTex, 0);
+    interactTex = createColorTex(gl, w, h);
+    attachTex2D(gl, interactFbo, interactTex);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 

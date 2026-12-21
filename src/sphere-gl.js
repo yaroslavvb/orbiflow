@@ -16,7 +16,9 @@
 import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_UNIT, MARK_BADGE_R, markRadius, mirrorInk } from './marks.js';
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import { apply3, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramBatch, createTex2D, createGlBuffer, deletePrograms } from './gl-utils.js';
+import {
+  GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms,
+} from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { cross as cross3, dot as dot3, norm as norm3 } from './gl3-mesh.js';
 import { earClip2D, exposureSpan, signedArea2, TAP_PITCH_PX } from './chain-gl-geom.js';
@@ -1529,7 +1531,7 @@ ${PEIRCE_GLSL}
 ${PEIRCE_LUT_GLSL}
 
 float tapPhase() {
-  return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uTurn, vec2(0.06711056, 0.00583715))));
+  return ${tapNoiseGlsl('uTurn')};
 }
 
 vec3 rotVec(vec3 w, vec3 p) {
@@ -1722,7 +1724,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     }
   }
 
-  const dummyZoomTex = createTex2D(gl, 1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+  const dummyZoomTex = createColorTex(gl, 1, 1);
   let dummyCubeTex = null;
   function ensureDummyCubeTex() {
     if (dummyCubeTex) return dummyCubeTex;
@@ -1732,10 +1734,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     for (let i = 0; i < 6; i++) {
       gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
     }
-    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    setTexParams(gl, gl.TEXTURE_CUBE_MAP, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     return dummyCubeTex;
   }
@@ -1872,10 +1871,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
 
   /** Smooth between its mipmaps, held at its edge, and sharp at a slant where the card can. */
   function setTrilinear(target) {
-    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    setTexParams(gl, target, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     if (anisoExt && maxAniso > 1) {
       gl.texParameterf(target, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
     }
@@ -1964,10 +1960,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (tmpFbo) { gl.deleteFramebuffer(tmpFbo); tmpFbo = null; }
     if (tmpTex) { gl.deleteTexture(tmpTex); tmpTex = null; }
     const wantSrgb = srgbFboCap !== false;
-    tmpTex = createTex2D(gl, made, made, wantSrgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+    tmpTex = createColorTex(gl, made, made, wantSrgb);
     tmpFbo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tmpFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tmpTex, 0);
+    attachTex2D(gl, tmpFbo, tmpTex);
     if (wantSrgb && srgbFboCap === null) {
       srgbFboCap = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     }
@@ -2015,8 +2010,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     gl.bindTexture(gl.TEXTURE_2D, null);
 
     zoomFbo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, zoomFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, zoomTex, 0);
+    attachTex2D(gl, zoomFbo, zoomTex);
     const completeSrgb = typeof gl.checkFramebufferStatus === 'function'
       ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
       : true;

@@ -28,7 +28,7 @@
 import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { shortestLatticePair as shortest } from './euclid-chart.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms, setTexParams, attachTex2D } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
@@ -488,7 +488,7 @@ export function createBallPainter(under) {
     };
     P = { cell: program(CELL_FS), ball: program(BALL_FS) };
     if (!P.cell || !P.ball) return false;
-    const tex = (min, mag, wrap) => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, min], [g.TEXTURE_MAG_FILTER, mag], [g.TEXTURE_WRAP_S, wrap], [g.TEXTURE_WRAP_T, wrap]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; };
+    const tex = (min, mag, wrap) => { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); setTexParams(g, g.TEXTURE_2D, min, mag, wrap); return t; };
     T = { vao: g.createVertexArray(), fbo: g.createFramebuffer(), scroll: tex(g.LINEAR, g.LINEAR, g.CLAMP_TO_EDGE), spine: tex(g.LINEAR, g.LINEAR, g.CLAMP_TO_EDGE), pose: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), kind: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), grid: tex(g.NEAREST, g.NEAREST, g.CLAMP_TO_EDGE), cell: null, small: null, smallFbo: g.createFramebuffer(), smallW: 0, smallH: 0, tex };
     const B = bakeScroll();
     g.bindTexture(g.TEXTURE_2D, T.scroll); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, B.n, B.n, 0, g.RGBA, g.FLOAT, B.px);
@@ -521,7 +521,7 @@ export function createBallPainter(under) {
       const a = MAX(gl); if (a) gl.texParameterf(gl.TEXTURE_2D, a.e.TEXTURE_MAX_ANISOTROPY_EXT, a.n);
       for (const want of srgb ? [true, false] : [false]) {
         gl.bindTexture(gl.TEXTURE_2D, T.cell); gl.texImage2D(gl.TEXTURE_2D, 0, want ? gl.SRGB8_ALPHA8 : gl.RGBA8, s, s, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, T.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.cell, 0);
+        attachTex2D(gl, T.fbo, T.cell);
         const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         srgb = want; if (ok) break;
       }
@@ -563,7 +563,7 @@ export function createBallPainter(under) {
       if (T.small) gl.deleteTexture(T.small);
       T.small = T.tex(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE); T.smallW = sw; T.smallH = sh;
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, sw, sh);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.smallFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.small, 0);
+      attachTex2D(gl, T.smallFbo, T.small);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) T.smallW = -1;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
@@ -650,7 +650,7 @@ export function createBallPainter(under) {
       if (P.cell.at.uDPhi !== undefined) gl.uniform1f(P.cell.at.uDPhi, cellDPhi);
       if (P.cell.at.uBackA !== undefined) gl.uniform1f(P.cell.at.uBackA, cellBackA);
       if (P.cell.at.uBackB !== undefined) gl.uniform1f(P.cell.at.uBackB, 0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.cell, 0);
+      attachTex2D(gl, T.fbo, T.cell);
       gl.viewport(0, 0, side, side); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, T.cell); gl.generateMipmap(gl.TEXTURE_2D);
       if (!cellKindBuf || cellKindBuf.length < k.length) cellKindBuf = new Float32Array(k.length);

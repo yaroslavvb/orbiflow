@@ -2,7 +2,7 @@
 // Draws K camera moments through the exposure (at full size for K=1, or small <= 800 px CSS-res FBOs
 // for K>=2), then gathers them along screen-space motion vectors rendered by HULL_VS/HULL_FS.
 
-import { GLSL_HEAD, QUAD_VS, ENCODE_PREMUL_GLSL as SRGB_GLSL } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, ENCODE_PREMUL_GLSL as SRGB_GLSL, setTexParams } from './gl-utils.js';
 
 const DMAX = 1024;      // max encoded motion displacement (16-bit signed: 1/32 px resolution)
 export const MOST = 6;  // max moments per exposure
@@ -275,8 +275,7 @@ export function createBlur3(gl, compile, opts = {}) {
   const tex = (w, h, filter, format = gl.RGBA8) => {
     const t = gl.createTexture(); textures.push(t);
     gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    setTexParams(gl, gl.TEXTURE_2D, filter, filter, gl.CLAMP_TO_EDGE);
     return t;
   };
   /** A framebuffer of a texture (colour), or of renderbuffers with `ms` samples to a pixel (colour, if no texture is given; depth, if asked for). */

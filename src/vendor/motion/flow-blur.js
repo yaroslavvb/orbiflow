@@ -13,7 +13,9 @@
 //      spread values). The copies are gone; what is left is a fine grain in the smear, which the eye and the
 //      next frame even out. It costs nothing: the same eight moments. The two passes are as they were.
 
-import { ENCODE_PREMUL_GLSL, LAB_FLOW_GLSL, compileProgramBatch } from '../../gl-utils.js';
+import {
+  ENCODE_PREMUL_GLSL, LAB_FLOW_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, attachTex2D, clearTarget, uploadCanvasTex,
+} from '../../gl-utils.js';
 import { genDelta } from './motion-60hz.js';
 
 const FLOW_VS = `#version 300 es
@@ -48,24 +50,36 @@ vec4 encodeOut(vec4 lin) {
   return uDstLinear > 0.5 ? lin : encodePremul(lin);
 }`;
 
-// Hyperbolic Poincaré disc flow blur: exact exp(tau X) w in PSU(1,1).
-// Operates in Y-up CSS pixels so Pass 2 upscales directly from targetW x targetH to native canvas size.
-const FLOW_HYP_FS = `#version 300 es
+// What the three shutters below, a disc's, a plane's and a globe's, have alike: the picture they read, the moments they
+// take, and the walk over them (tau: a moment's time).
+const FLOW_HEAD_GLSL = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
 uniform float uSrcFlipY;
 uniform float uSrcLinear;
-uniform float uDstLinear;
+uniform float uDstLinear;`;
+const FLOW_TAPS_GLSL = `uniform int uTaps;
+uniform vec2 uJit;       // (1: this pixel takes its moments at its own places along the way; the frame's turn, 0..63)
+out vec4 o;
+${SRGB_LINEAR_GLSL}`;
+const FLOW_WALK_GLSL = `  float invN = 1.0 / float(uTaps);
+  // (where in each of the uTaps stretches of the way this pixel looks: the middle, or, in the one-pass blur, a place of
+  // its own. See tapPhase in flow-blur.js.)
+  float ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : 0.5;
+  for (int j = 0; j < 16; j++) {
+    if (j >= uTaps) break;
+    float tau = mix(uLabSpan.x, uLabSpan.y, (float(j) + ph) * invN) * g;`;
+
+// Hyperbolic Poincaré disc flow blur: exact exp(tau X) w in PSU(1,1).
+// Operates in Y-up CSS pixels so Pass 2 upscales directly from targetW x targetH to native canvas size.
+const FLOW_HYP_FS = `${FLOW_HEAD_GLSL}
 uniform vec4 uRect;      // (cxL, gH - cyL, R, 0) in Y-up CSS px
 uniform vec2 uCssSize;   // (gW, gH) in CSS px
 uniform vec2 uDstInv;    // (1/dstW, 1/dstH)
 uniform vec4 uLabGen;    // (k, Re b, Im b, |b|^2 - k^2), per second
 uniform vec2 uLabSpan;   // (tau0, tau1) in seconds
 uniform vec4 uLabGate;   // (d0, d1, frameT, R)
-uniform int uTaps;
-uniform vec2 uJit;       // (1: this pixel takes its moments at its own places along the way; the frame's turn, 0..63)
-out vec4 o;
-${SRGB_LINEAR_GLSL}
+${FLOW_TAPS_GLSL}
 
 ${LAB_FLOW_GLSL}
 
@@ -85,13 +99,7 @@ void main() {
   }
   float g = labGate(w);
   vec4 acc = vec4(0.0);
-  float invN = 1.0 / float(uTaps);
-  // (where in each of the uTaps stretches of the way this pixel looks: the middle, or, in the one-pass blur, a place of
-  // its own. See tapPhase in flow-blur.js.)
-  float ph = uJit.x > 0.5 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715)))) : 0.5;
-  for (int j = 0; j < 16; j++) {
-    if (j >= uTaps) break;
-    float tau = mix(uLabSpan.x, uLabSpan.y, (float(j) + ph) * invN) * g;
+${FLOW_WALK_GLSL}
     vec2 wj = labApply(labExp(tau), w);
     vec2 uvj = (uRect.xy + wj * uRect.z) / uCssSize;
     acc += sampleLin(uvj);
@@ -100,12 +108,7 @@ void main() {
 }`;
 
 // Euclidean SE(2) plane flow blur with exact 2D (2222 / wallpaper) or 1D (frieze) lattice wrap.
-const FLOW_PLANE_FS = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform float uSrcFlipY;
-uniform float uSrcLinear;
-uniform float uDstLinear;
+const FLOW_PLANE_FS = `${FLOW_HEAD_GLSL}
 uniform vec4 uRect;      // (cxL, gH - cyL, scalePx, latMode: 0/1/2)
 uniform vec2 uCssSize;   // (gW, gH) in CSS px
 uniform vec2 uDstInv;    // (1/dstW, 1/dstH)
@@ -114,10 +117,7 @@ uniform vec2 uLabSpan;   // (tau0, tau1) in seconds
 uniform vec4 uLabGate;   // (d0, d1, frameT, scalePx)
 uniform vec4 uLatE;      // (e1x, e1y, e2x, e2y) in Y-up CSS px
 uniform vec4 uLatInv;    // 2x2 inverse of [e1 e2]
-uniform int uTaps;
-uniform vec2 uJit;       // (1: this pixel takes its moments at its own places along the way; the frame's turn, 0..63)
-out vec4 o;
-${SRGB_LINEAR_GLSL}
+${FLOW_TAPS_GLSL}
 
 vec2 moveP(float tau, vec2 w) {
   float th = 2.0 * uLabGen.x * tau;
@@ -157,13 +157,7 @@ void main() {
   float mode = uRect.w;
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
-  float invN = 1.0 / float(uTaps);
-  // (where in each of the uTaps stretches of the way this pixel looks: the middle, or, in the one-pass blur, a place of
-  // its own. See tapPhase in flow-blur.js.)
-  float ph = uJit.x > 0.5 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715)))) : 0.5;
-  for (int j = 0; j < 16; j++) {
-    if (j >= uTaps) break;
-    float tau = mix(uLabSpan.x, uLabSpan.y, (float(j) + ph) * invN) * g;
+${FLOW_WALK_GLSL}
     vec2 wj = moveP(tau, w);
     vec2 pos = wrapPos(uRect.xy + wj * uRect.z, mode);
     if (mode > 0.5 || (pos.x >= 0.0 && pos.x <= uCssSize.x && pos.y >= 0.0 && pos.y <= uCssSize.y)) {
@@ -176,22 +170,14 @@ void main() {
 }`;
 
 // Spherical SO(3) orthographic hemisphere flow blur via Rodrigues rotation.
-const FLOW_SPHERE_FS = `#version 300 es
-precision highp float;
-uniform sampler2D uSrc;
-uniform float uSrcFlipY;
-uniform float uSrcLinear;
-uniform float uDstLinear;
+const FLOW_SPHERE_FS = `${FLOW_HEAD_GLSL}
 uniform vec4 uRect;      // (cxL, gH - cyL, R, 0) in Y-up CSS px
 uniform vec2 uCssSize;   // (gW, gH) in CSS px
 uniform vec2 uDstInv;    // (1/dstW, 1/dstH)
 uniform vec4 uLabGen;    // (wx, wy, wz, |w|) rad/sec
 uniform vec2 uLabSpan;   // (tau0, tau1) in seconds
 uniform vec4 uLabGate;   // (d0, d1, frameT, R)
-uniform int uTaps;
-uniform vec2 uJit;       // (1: this pixel takes its moments at its own places along the way; the frame's turn, 0..63)
-out vec4 o;
-${SRGB_LINEAR_GLSL}
+${FLOW_TAPS_GLSL}
 
 vec3 rotVec(vec3 p, float tau) {
   float speed = uLabGen.w;
@@ -219,13 +205,7 @@ void main() {
   }
   vec4 acc = vec4(0.0);
   float wSum = 0.0;
-  float invN = 1.0 / float(uTaps);
-  // (where in each of the uTaps stretches of the way this pixel looks: the middle, or, in the one-pass blur, a place of
-  // its own. See tapPhase in flow-blur.js.)
-  float ph = uJit.x > 0.5 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uJit.y, vec2(0.06711056, 0.00583715)))) : 0.5;
-  for (int j = 0; j < 16; j++) {
-    if (j >= uTaps) break;
-    float tau = mix(uLabSpan.x, uLabSpan.y, (float(j) + ph) * invN) * g;
+${FLOW_WALK_GLSL}
     vec3 pj = rotVec(p0, tau);
     if (pj.z > 0.01) {
       vec2 uvj = clamp((uRect.xy + pj.xy * uRect.z) / uCssSize, vec2(0.0), vec2(1.0));
@@ -242,6 +222,20 @@ void main() {
 // 0.00583715 * py)) with px = x + 5.588238 * turn and py = y + 5.588238 * turn: a turn shifts the pattern by 5.588238
 // px each way. Any three-by-three pixels have nine values spread over the whole stretch, which is what turns a comb of
 // copies into an even smear. (Its JavaScript twin, for tests that were never written, went on Sun 13 Dec 2026, lm-03.)
+
+/**
+ * Tell a flat pattern's shutter the lattice its samples wrap round by: its two steps, and the inverse of the matrix they
+ * make (`k`: how long the lattice's unit is in the shader's). Nought for none, `lat` null, and for a frieze's second step.
+ */
+export function setLatticeUniforms(gl, u, lat, k = 1) {
+  if (lat) {
+    gl.uniform4f(u.uLatE, lat.e1[0] * k, lat.e1[1] * k, lat.e2 ? lat.e2[0] * k : 0, lat.e2 ? lat.e2[1] * k : 0);
+    gl.uniform4f(u.uLatInv, lat.inv ? lat.inv[0] / k : 0, lat.inv ? lat.inv[1] / k : 0, lat.inv ? lat.inv[2] / k : 0, lat.inv ? lat.inv[3] / k : 0);
+  } else {
+    gl.uniform4f(u.uLatE, 0, 0, 0, 0);
+    gl.uniform4f(u.uLatInv, 0, 0, 0, 0);
+  }
+}
 
 /**
  * Shared 2-pass WebGL2 flow-blur post-processor attached to an existing WebGL2 context.
@@ -262,26 +256,14 @@ export function createFlowBlurPass(gl) {
   function canRenderSrgbFbo() {
     if (srgbFboCap !== null) return srgbFboCap;
     const fbo = gl.createFramebuffer();
-    const tex = makeTex(2, 2, true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const tex = createColorTex(gl, 2, 2, true);
+    attachTex2D(gl, fbo, tex);
     srgbFboCap = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.deleteFramebuffer(fbo);
     gl.deleteTexture(tex);
     return srgbFboCap;
-  }
-
-  function makeTex(w, h, srgb = false) {
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    return tex;
   }
 
   function ensureSlot(arr, idx, w, h, sharpSrgb = false) {
@@ -308,15 +290,11 @@ export function createFlowBlurPass(gl) {
     slot.w = rw;
     slot.h = rh;
     slot.sharpSrgb = wantSharpSrgb;
-    slot.sharpTex = makeTex(rw, rh, wantSharpSrgb);
-    if (!wantSharpSrgb) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, slot.sharpFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, slot.sharpTex, 0);
-    }
+    slot.sharpTex = createColorTex(gl, rw, rh, wantSharpSrgb);
+    if (!wantSharpSrgb) attachTex2D(gl, slot.sharpFbo, slot.sharpTex);
     const useTmpSrgb = canRenderSrgbFbo();
-    slot.tmpTex = makeTex(rw, rh, useTmpSrgb);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, slot.tmpFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, slot.tmpTex, 0);
+    slot.tmpTex = createColorTex(gl, rw, rh, useTmpSrgb);
+    attachTex2D(gl, slot.tmpFbo, slot.tmpTex);
     slot.tmpSrgb = useTmpSrgb;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return slot;
@@ -325,6 +303,13 @@ export function createFlowBlurPass(gl) {
   function ensureTargets(w, h) {
     activeSlot = ensureSlot(slots, 0, w, h, false);
     return activeSlot;
+  }
+
+  /** Begin the sharp picture of a slot, drawn upright. */
+  function beginSlot(s) {
+    activeSlot = s;
+    srcFlipped = false;
+    clearTarget(gl, s.sharpFbo, s.w, s.h);
   }
 
   function init() {
@@ -391,13 +376,7 @@ export function createFlowBlurPass(gl) {
     } else if (kind === 'E') {
       const X = motion.X;
       gl.uniform4f(u.uLabGen, X.k || 0, X.br || 0, X.bi || 0, 0);
-      if (lat && latMode > 0) {
-        gl.uniform4f(u.uLatE, lat.e1[0], lat.e1[1], lat.e2 ? lat.e2[0] : 0, lat.e2 ? lat.e2[1] : 0);
-        gl.uniform4f(u.uLatInv, lat.inv ? lat.inv[0] : 0, lat.inv ? lat.inv[1] : 0, lat.inv ? lat.inv[2] : 0, lat.inv ? lat.inv[3] : 0);
-      } else {
-        gl.uniform4f(u.uLatE, 0, 0, 0, 0);
-        gl.uniform4f(u.uLatInv, 0, 0, 0, 0);
-      }
+      setLatticeUniforms(gl, u, latMode > 0 ? lat : null);
     } else {
       const X = motion.X;
       gl.uniform4f(u.uLabGen, X.k || 0, X.br || 0, X.bi || 0, genDelta(X));
@@ -416,26 +395,22 @@ export function createFlowBlurPass(gl) {
       if (ok && w >= 2 && h >= 2) ensureTargets(w, h);
     },
     prepareTiers(baseW, baseH, scales = [1.0, 0.75, 0.55], maxSide = 800) {
-      if (!ok || baseW < 2 || baseH < 2) return null;
+      if (!ok || baseW < 2 || baseH < 2) return;
       const cap = maxSide > 0 ? Math.min(1, maxSide / Math.max(1, baseW, baseH)) : 1;
-      const out = [];
       for (let i = 0; i < scales.length; i++) {
         const tw = Math.max(2, Math.round(baseW * cap * scales[i]));
         const th = Math.max(2, Math.round(baseH * cap * scales[i]));
-        const s = ensureSlot(slots, i, tw, th, false);
-        out.push({ w: s.w, h: s.h });
+        ensureSlot(slots, i, tw, th, false);
       }
-      return out;
     },
     prepareUploadTiers(baseW, baseH, scales = [1.0, 0.78, 0.60]) {
-      if (!ok || baseW < 2 || baseH < 2) return null;
+      if (!ok || baseW < 2 || baseH < 2) return;
       for (let i = 0; i < scales.length; i++) {
         ensureSlot(uploadSlots, i, Math.round(baseW * scales[i]), Math.round(baseH * scales[i]), true);
       }
-      return true;
     },
     prepareUploadSizes(sizes) {
-      if (!ok || !Array.isArray(sizes) || !sizes.length) return null;
+      if (!ok || !Array.isArray(sizes) || !sizes.length) return;
       let idx = 0;
       for (let i = 0; i < sizes.length; i++) {
         const pair = sizes[i];
@@ -446,31 +421,16 @@ export function createFlowBlurPass(gl) {
           ensureSlot(uploadSlots, idx++, w, h, true);
         }
       }
-      return idx > 0;
     },
     beginSharpTier(tierIdx = 0) {
       if (!ok || !slots[tierIdx]) return null;
       const s = slots[tierIdx];
-      activeSlot = s;
-      srcFlipped = false;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, s.sharpFbo);
-      gl.viewport(0, 0, s.w, s.h);
-      gl.disable(gl.SCISSOR_TEST);
-      gl.disable(gl.BLEND);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      beginSlot(s);
       return { w: s.w, h: s.h };
     },
     beginSharp(w, h) {
       if (!ok) return false;
-      const s = ensureTargets(w, h);
-      srcFlipped = false;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, s.sharpFbo);
-      gl.viewport(0, 0, s.w, s.h);
-      gl.disable(gl.SCISSOR_TEST);
-      gl.disable(gl.BLEND);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      beginSlot(ensureTargets(w, h));
       return true;
     },
     uploadCanvas(sourceCanvas) {
@@ -484,12 +444,7 @@ export function createFlowBlurPass(gl) {
       }
       activeSlot = s;
       srcFlipped = true;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, s.sharpTex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      uploadCanvasTex(gl, s.sharpTex, sourceCanvas);
       return true;
     },
     /**

@@ -25,7 +25,10 @@ import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3 } from './gl-math.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer, createTex2D } from './gl-utils.js';
+import {
+  GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer,
+  createColorTex, attachTex2D,
+} from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
@@ -462,7 +465,7 @@ vec3 linToSrgb(vec3 c) {
 }
 float tapPhase() {
   if (uJitter <= 0.5) return 0.5;
-  return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uTurn, vec2(0.06711056, 0.00583715))));
+  return ${tapNoiseGlsl('uTurn')};
 }
 vec4 sampleShutAt(vec2 posAt, out float valid) {
   vec2 uv = vec2(posAt.x / uSize.x, 1.0 - posAt.y / uSize.y);
@@ -838,10 +841,9 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       gl.deleteFramebuffer(old.fbo);
       gl.deleteTexture(old.tex);
     }
-    const tex = createTex2D(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+    const tex = createColorTex(gl, w, h);
     const fbo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    attachTex2D(gl, fbo, tex);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     frameFboAllocs++; log.totalFboAllocs++;
     const entry = { fbo, tex, w, h };
