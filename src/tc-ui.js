@@ -22,234 +22,24 @@
 // are then the ones that fit the relations as the turned generators change them (tcRows with the turnings).
 
 import { tcGet, tcSet, tcClear, tcListen, tcImages, tcIsPlain, tcInfo, tcFresh } from './tc-store.js';
-import { tcGroup, tcGenSets, tcGens, tcRows, tcCheck, tcMend, tcValidPerms, tcTurnings, valueOfWord } from './tc-kernel.js';
-import { offsetsWith, offsetsOpen, offsetsFit, offsetsNear, countOpen, permId, permShift, permCycles, wordText, gcd } from './tc-group.js';
+import { tcGroup, tcGenSets, tcRows, tcCheck, tcMend, tcValidPerms, tcTurnings, valueOfWord } from './tc-kernel.js';
+import { offsetsWith, offsetsOpen, offsetsFit, offsetsNear, countOpen, permId, permShift, permCycles, wordText } from './tc-group.js';
 import { retimeOffsets } from './tc-offset-solve.js';
 import { tcSigOf } from './fluid-domain.js';
 import { sigText } from './model.js';
-import { tcInk } from './jets.js';
 import { outsideOf, placeUnderBar, watchBar } from './float-place.js';
 import { createGenNamer, namesOf, wordName } from './gen-names.js';
-import { genChipHtml, genIconHtml } from './gen-chip.js';
+import { genChipHtml } from './gen-chip.js';
+import { COLOR_COUNTS, TIME_PARTS, openingOf, plainHalf } from './tc-open.js';
+import { partWord, esc, fracText, timeDirSvg, genLabel, setLabel, setDiagramHtml, permCycleGroups, inkCss } from './tc-marks.js';
 
-const COLOR_COUNTS = [2, 3, 4, 5, 6, 7, 8], TIME_PARTS = [2, 3, 4, 5, 6, 8, 12];
-const PART_WORDS = { 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' };
-const partWord = (x) => PART_WORDS[x] || x + 'ths';
+export { fracText, timeDirSvg, genLabel, setLabel, genDiagramSvg, setDiagramHtml, permCycleGroups, parseCycles, inkCss } from './tc-marks.js';
+export { openingOf, plainHalf, tcSummary, tcKeyOff } from './tc-open.js';
+
 const WHY_MS = 2600;   // (how long the card's line says why a gray count is gray, after a press on it)
 const LINE_MS = 2600;  // (how long a finger or Pencil tap shows a generator)
-const FRACS = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/5': '⅕', '2/5': '⅖', '3/5': '⅗', '4/5': '⅘', '1/6': '⅙', '5/6': '⅚', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
-const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
 const pad = (arr, k) => Array.from({ length: k }, (_, i) => arr[i] || 0);
-
-/** v parts of m, as a fraction of the whole: "0", "⅓", "5/12". */
-export function fracText(v, m) {
-  if (!v) return '0';
-  const g = gcd(v, m), key = v / g + '/' + m / g;
-  return FRACS[key] || key;
-}
-
-/** The way time runs, as a mark: a filled triangle, to the right where it runs on and to the left where it runs back. */
-export function timeDirSvg(back) {
-  return `<svg class="tc-dirmark" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="${back ? 'M11.8 3v10L3.8 8z' : 'M4.2 3v10l8-5z'}" fill="currentColor"/></svg>`;
-}
-
-/** What a generator is, in a word or three. */
-export function genLabel(what) {
-  if (what.type === 'mirror') return 'mirror';
-  if (what.type === 'turn') return what.order ? `${what.order}-fold rotation` : 'rotation';
-  if (what.type === 'roto') return what.antipodal ? 'point reflection' : what.order ? `${what.order}-fold rotoreflection` : 'rotoreflection';
-  if (what.type === 'slide') return 'translation';
-  if (what.type === 'glide') return 'glide reflection';
-  if (what.type === 'limit') return 'rotation about a cusp';
-  return what.type;
-}
-
-/** A set of generators in a few words: "3 mirrors", "mirror + 6-fold rotation", "3-fold rotation + two 2-fold rotations". */
-export function setLabel(gens) {
-  const count = new Map(), WORDS = ['', '', 'two', 'three', 'four', 'five', 'six'];
-  for (const g of gens) { const l = genLabel(g.what); count.set(l, (count.get(l) || 0) + 1); }
-  // (a count before a label that begins with a number is said in a word: "two 2-fold rotations")
-  return [...count].map(([l, c]) => (c > 1 ? `${/^\d/.test(l) && WORDS[c] ? WORDS[c] : c} ${l}s` : l)).join(' + ');
-}
-
-/** Compact SVG diagram for one generator (`what` from describeIso) inside the generator-set selector. */
-export function genDiagramSvg(what) {
-  const head = '<svg class="tc-gdiag" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">';
-  if (what.type === 'mirror') {
-    // (the upright bar alone: his note of Wed 16 Dec 2026, 13:59. Until then an angle stood at each side of it.)
-    return head + '<path d="M10 2.5v15" stroke-width="2"/></svg>';
-  }
-  if (what.type === 'turn' || what.type === 'limit') {
-    const label = what.type === 'limit' ? '∞' : (what.order ? String(what.order) : '');
-    const fs = label.length >= 2 ? 7.6 : what.type === 'limit' ? 8.8 : 9;
-    return head
-      + '<path d="M16.5 13.5A7.4 7.4 0 1 1 15.7 5.2" stroke-width="1.55"/>'
-      + '<path d="M13.1 5.3l2.7.1-.1-2.7" stroke-width="1.55"/>'
-      + (label ? `<text x="9.9" y="10.4" text-anchor="middle" dominant-baseline="central" fill="currentColor" stroke="none" font-size="${fs}" font-weight="700">${esc(label)}</text>` : '')
-      + '</svg>';
-  }
-  if (what.type === 'slide') {
-    return head + '<path d="M3 10h13.8M12.2 5.8 16.8 10l-4.6 4.2" stroke-width="1.75"/></svg>';
-  }
-  if (what.type === 'glide') {
-    return head
-      + '<path d="M3 10h12.6" stroke-width="1.6" stroke-dasharray="2.4 2"/>'
-      + '<path d="M12.6 6.3 16.6 10l-4 3.7" stroke-width="1.6"/>'
-      + '<circle cx="5.8" cy="5.8" r="1.4" fill="currentColor" stroke="none"/>'
-      + '<circle cx="10.8" cy="14.2" r="1.4" fill="currentColor" stroke="none"/>'
-      + '</svg>';
-  }
-  if (what.type === 'roto') {
-    if (what.antipodal) {
-      return head + '<circle cx="10" cy="10" r="2.2" fill="currentColor" stroke="none"/><path d="M4 4l3.3 3.3M16 16l-3.3-3.3M16 4l-3.3 3.3M4 16l3.3-3.3" stroke-width="1.55"/></svg>';
-    }
-    const label = what.order ? String(what.order) : '';
-    const fs = label.length >= 2 ? 7.2 : 8.6;
-    return head
-      + '<path d="M16.5 13.5A7.4 7.4 0 1 1 15.7 5.2" stroke-width="1.55"/>'
-      + '<path d="M13.1 5.3l2.7.1-.1-2.7" stroke-width="1.55"/>'
-      + '<path d="M7.2 5h5.6" stroke-width="1.35"/>'
-      + (label ? `<text x="9.9" y="11.3" text-anchor="middle" dominant-baseline="central" fill="currentColor" stroke="none" font-size="${fs}" font-weight="700">${esc(label)}</text>` : '')
-      + '</svg>';
-  }
-  return head + `<text x="10" y="10.4" text-anchor="middle" dominant-baseline="central" fill="currentColor" stroke="none" font-size="8.5" font-weight="700">${esc(what.type.slice(0, 2))}</text></svg>`;
-}
-
-/**
- * Compact symbolic diagram for a set of generators: one glyph per generator in the set. With the generators' names
- * (gen-names.js) each glyph is the mark of the generator's own chip, so that a set reads as the rows under it do.
- */
-export function setDiagramHtml(gens, names = null) {
-  return `<span class="tc-setdiag" aria-hidden="true">${gens.map((g, i) => (names && names[i] && names[i].icon ? genIconHtml(names[i].icon, 'tc-gdiag') : genDiagramSvg(g.what))).join('')}</span>`;
-}
-
-/**
- * What a surface's group leaves open in the card's counts, from the relations of one set of its generators (`rows`, `k`
- * of them; `one`: some set is a single generator). It is the same for each set, and under the sliders.
- *   parts  the parts of the period to offer: the card's own; where none of those gives any generator an offset, with
- *          them the least other that does (7•, whose one generator is a seventh of a turn); none where no part does
- *   part   the least of them that does (0: none)
- *   turn   the least count of colors that an offset turns (0: none). Where there is none nothing can be put on the
- *          picture by an offset: what is left is a coloring by permutations alone, which has 60 kinds of copy at the
- *          least (the turns of 532, which permute five cubes). The Clocks take one, by its subgroup (tc-subgroups.js)
- *   empty  the counts of colors that have no coloring of any sort. What moves four colors at most, or is one generator's
- *          own, always leaves an offset behind it, so no such count under `turn` has any. From five colors on two
- *          generators may do without, and the card does not say that there is none
- */
-export function openingOf(rows, k, one = k < 2) {
-  const open = (x) => countOpen(rows, k, x), first = (list) => list.find(open) || 0;
-  let parts = TIME_PARTS;
-  if (!first(parts)) { const other = first([7, 9, 10, 11]); parts = other ? TIME_PARTS.concat([other]).sort((x, y) => x - y) : []; }
-  const turn = first(COLOR_COUNTS);
-  return { parts, part: first(parts), turn, empty: COLOR_COUNTS.filter((x) => (!turn || x < turn) && (x < 5 || one)) };
-}
-
-/**
- * A half of the card while nothing is on there: what its line says, and whether that is all there is of it (`bare`:
- * nothing can be set on this surface in any count). Found on 532, Sat 12 Dec 2026, whose group allows no offset at all:
- * the card said that each generator can have one, over a row of counts that were all gray.
- * `at`: what is open (openingOf), the count on show (`m` parts, `n` colors), whether that count gives some generator an
- * offset (`here`), and whether the box of "Any permutation" is ticked (`generic`).
- * (A generator, and not each of them: on 2223 the turn by a third has no offset in halves, and the other two have.)
- */
-export function plainHalf(tab, at) {
-  const nothing = 'No offsets here';
-  if (!(tab === 'time' ? at.part : at.turn)) return { bare: true, note: nothing };
-  const say = (note) => ({ bare: false, note });
-  // (No instructional sentences when offsets are available: his notes of Sun 13 Dec 2026, 09:14 & 12:56,
-  //  "A generator can move every color by an offset ... needs to be removed" and "A generator can play the
-  //  picture later by a part of the period. That's excessive. I don't need this text"; principle 9.)
-  if (tab === 'time') return say(at.here ? '' : `No offsets in ${partWord(at.m)} of the period on this surface.`);
-  if (at.empty.includes(at.n)) return say(`No coloring of this surface in ${at.n} colors.`);
-  if (at.generic && at.n >= at.turn) return say('');
-  return say(at.here ? '' : nothing);
-}
-
-/** Disjoint non-trivial cycles of permutation `p`, as 0-based color index arrays (empty for identity). */
-export function permCycleGroups(p) {
-  const seen = new Array(p.length).fill(false), out = [];
-  for (let i = 0; i < p.length; i++) {
-    if (seen[i] || p[i] === i) continue;
-    const cyc = [];
-    for (let j = i; !seen[j]; j = p[j]) { seen[j] = true; cyc.push(j); }
-    out.push(cyc);
-  }
-  return out;
-}
-
-/** A permutation typed in cycles, colours counted from 1: "(1 2)(3 4 5)", "(12)(345)", "e" or nothing. Null if it is not one of n colours. */
-export function parseCycles(text, n) {
-  const t = String(text || '').trim();
-  const p = permId(n);
-  if (!t || /^(e|id|1|\(\))$/i.test(t)) return p;
-  if (!/^(\s*\([\d\s,]*\))+\s*$/.test(t)) return null;
-  const seen = new Set();
-  for (const part of t.match(/\(([^)]*)\)/g)) {
-    const inner = part.slice(1, -1).trim();
-    if (!inner) continue;
-    let nums = inner.split(/[\s,]+/).filter(Boolean);
-    if (nums.length === 1 && nums[0].length > 1 && n <= 9) nums = nums[0].split('');
-    const cyc = nums.map((x) => parseInt(x, 10) - 1);
-    if (cyc.some((x) => !(x >= 0 && x < n) || seen.has(x))) return null;
-    cyc.forEach((x) => seen.add(x));
-    if (new Set(cyc).size !== cyc.length) return null;
-    for (let i = 0; i < cyc.length; i++) p[cyc[i]] = cyc[(i + 1) % cyc.length];
-  }
-  return p;
-}
-
-/** The colour number c of n, as the Jets draw it, for a swatch. */
-export function inkCss(n, c) {
-  const k = tcInk(n, c), mix = (i) => Math.round(255 * Math.min(1, 0.35 * k.a[i] + 0.65 * k.b[i]));
-  return `rgb(${mix(0)},${mix(1)},${mix(2)})`;
-}
-
-/** What the assignment that is on is, in a few words, for the key that opens the card: "2 colors · period ÷ 3", or "".
- *  `timed` false: for a print that stands still, which has the colours alone. */
-export function tcSummary(a = tcGet(), timed = true) {
-  if (!a.sig || tcIsPlain(a)) return '';
-  const k = Math.max(a.col.length, a.time.length, a.perms.length, (a.rev || []).length), im = tcImages(a, k);
-  const out = [];
-  if (a.n > 1 && im.some((v) => v.p.some((x, i) => x !== i))) out.push(a.n + ' colors');
-  if (timed && a.m > 1 && im.some((v) => v.t)) out.push('period ÷ ' + a.m);
-  if (timed && im.some((v) => v.r)) out.push('time reversal');
-  return out.join(' · ');
-}
-
-const keyOffCache = new Map();
-/**
- * Why the bar's Time + Color key has nothing to set on this surface and print, or '' when something can be set
- * (or an assignment is already active and can be viewed or cleared). His note of Mon 14 Dec 2026, 21:17:
- * "In two three seven, if you click on time and color, it says no offsets here. So maybe gray out this button
- * when there's no offsets available, similar to the scissors button."
- */
-export function tcKeyOff(m, base, { still = false, a = tcGet() } = {}) {
-  if (!m || m.kind === 'B') return '';
-  if (m.st && m.st.colorSym) return 'This surface has a coloring of its own';
-  const sig = tcSigOf(m);
-  if (a && a.sig === sig && !tcIsPlain(a)) {
-    const plainCol = a.generic ? !(a.perms || []).some((q) => Array.isArray(q) && q.some((x, c) => x !== c)) : !a.col.some((x) => x % a.n);
-    const plainTime = !a.time.some((x) => x % a.m) && !(a.rev || []).some(Boolean);
-    if (!plainCol || (!still && !plainTime)) return '';
-  }
-  if (!base) return '';
-  const ckey = sig
-    ? `${sig}|${still ? 1 : 0}|${base.kind || ''}|${base.tc ? 1 : 0}|${base.walls ? base.walls.length : 0}|${base.syms ? base.syms.length : 0}|${base.group ? base.group.length : 0}|${base.rosette ? 1 : 0}|${base.frieze ? 1 : 0}`
-    : '';
-  if (ckey && keyOffCache.has(ckey)) return keyOffCache.get(ckey);
-  const grp = tcGroup(base), gens = grp ? (tcGens(base, 0) || []) : [];
-  let off = '';
-  if (!grp || !gens.length) off = 'No offsets here';
-  else {
-    const o = openingOf(tcRows(base, 0), gens.length, gens.length < 2);
-    if (still ? !o.turn : (!o.part && !o.turn)) off = 'No offsets here';
-  }
-  if (ckey) {
-    if (keyOffCache.size >= 64) keyOffCache.clear();
-    keyOffCache.set(ckey, off);
-  }
-  return off;
-}
 
 /**
  * The card. deps:

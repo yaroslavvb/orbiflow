@@ -23,7 +23,7 @@ import { apply3, describeIso, dirichletCell, cellOutline, cellPoint, moveOf } fr
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure.js';
-import { pageSrc, uiSrc } from './support/page-src.js';
+import { pageSrc, uiSrc, tcSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -223,7 +223,7 @@ test('an address says tc= while an assignment is on under the Jets, and reads it
 // His note of Fri 11 Dec 2026, 11:36 ("if a period has no possible settings, gray it out"), with rule 6 of
 // DESIGN_PRINCIPLES.md, "No dead press": a gray count sets nothing, hears a press and says why in a few words.
 test('a gray count of the card hears a press: aria-disabled and never disabled, with its reason in a few words', () => {
-  const src = read('src/tc-ui.js'), css = read('src/page.css');
+  const src = tcSrc(), css = read('src/page.css');
   assert.match(src, /\$\{why \? ' aria-disabled="true" data-none="1"' : ''\}/, 'gray by aria-disabled, and marked');
   assert.match(src, /\$\{disabled \? ' disabled' : ''\}/, 'disabled only where the whole row is');
   assert.match(src, /No offsets in \$\{partWord\(x\)\} of the period on this surface/, 'the reason, in the words of the chips that can be pressed');
@@ -239,7 +239,7 @@ test('a gray count of the card hears a press: aria-disabled and never disabled, 
 // (The three drawings that stood for Time + Color in the list, approved with them, left the page with his note of Sat 12
 // Dec 2026, 21:31: "another button ... and use a single icon".)
 test('approved on Fri 11 Dec 2026: the drawing for Viscosity, and what a gray count says, as he saw them', () => {
-  const html = read('src/page.template.html'), src = read('src/tc-ui.js');
+  const html = read('src/page.template.html'), src = tcSrc();
   assert.ok(html.includes('<svg class="print-visc-ico" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c3.4 4.3 6.2 7.5 6.2 11.3a6.2 6.2 0 0 1-12.4 0c0-3.8 2.8-7 6.2-11.3z"/><path d="M9.3 15.2a2.9 2.9 0 0 0 2.3 2.6"/></svg>'), 'a drop for Viscosity, exactly');
   assert.match(src, /const PART_WORDS = \{ 2: 'halves', 3: 'thirds', 4: 'quarters', 5: 'fifths', 6: 'sixths', 8: 'eighths', 12: 'twelfths' \};/);
   assert.match(src, /`No offsets in \$\{partWord\(x\)\} of the period on this surface`/, '"No offsets in thirds of the period on this surface."');
@@ -248,7 +248,7 @@ test('approved on Fri 11 Dec 2026: the drawing for Viscosity, and what a gray co
 });
 
 test('n-1213-100718: generator-set selector renders compact SVG diagrams on one non-wrapping line across all generator types', () => {
-  const src = read('src/tc-ui.js'), css = read('src/page.css');
+  const src = tcSrc(), css = read('src/page.css');
   // Unit coverage for every generator type that describeIso can produce
   assert.match(genDiagramSvg({ type: 'mirror' }), /class="tc-gdiag" viewBox="0 0 20 20"/);
   assert.match(genDiagramSvg({ type: 'turn', order: 6 }), />6<\/text>/);
@@ -298,7 +298,7 @@ test('n-1216-135900: the mirror\'s icon is the upright bar alone, and the transl
 // p-1921d119-1217-1148: a row of the card says its generator as Play's list and Reload's do, by the chip of its
 // Fenchel–Nielsen name; the set selector's glyphs are the rows' own marks; n-1216-142339: Clear unticks "Any permutation".
 test('p-1921d119-1217-1148 / n-1216-142339: the card names a generator by its chip, the selector draws the rows\' marks, and Clear puts the box of permutations down', () => {
-  const src = read('src/tc-ui.js'), css = read('src/page.css');
+  const src = tcSrc(), css = read('src/page.css');
   // a set's glyphs with the generators' names: one for each generator, each the mark of that generator's chip
   for (const sig of ['*642', '*2223', '23*', '3333', '2223', '*632', '4*2', 'o', 'xx', '*532', '332', '3*2']) {
     tcClear();

@@ -9,7 +9,7 @@ import { CATALOG_TABS, SIGNS, quickTrays, trayLayout, TRAY_PLAIN as TRAY } from 
 import { FAMOUS } from '../src/famous-data.js';
 import { fullAddress as buildFullAddress } from '../src/page-address.js';
 import { makeModel, parseSignature } from '../src/model.js';
-import { pageSrc, uiSrc } from './support/page-src.js';
+import { pageSrc, uiSrc, tcSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -65,7 +65,7 @@ test('n-1220-114343, his word of Mon 21 Dec: the short book is wordless sign dis
 });
 
 test('n-1219-125855: right-click generator centring wired across Time+Color, Play ways, Reload places, and canvas', () => {
-  const tc = read('tc-ui.js');
+  const tc = tcSrc();
   assert.match(tc, /pop\.addEventListener\('contextmenu'/);
   assert.match(tc, /deps\.onCentreGen\(view\.base, view\.set \|\| 0, i\)/);
   assert.match(tc, /right-click to centre/);

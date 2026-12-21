@@ -3,7 +3,7 @@
 import { sigText } from './model.js';
 import { afterTap, createDrawer, dismissOutside, onKey } from './float-place.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
-import { tcSummary } from './tc-ui.js';
+import { tcSummary } from './tc-open.js';
 import { takesTc } from './motifs.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { JET_KICK, JET_TRAILS } from './jet-style.js';

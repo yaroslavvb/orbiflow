@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { plainHalf } from '../src/tc-ui.js';
 import { barMoved, watchBar } from '../src/float-place.js';
 import { createPageMeter } from '../src/page-meter.js';
-import { uiSrc } from './support/page-src.js';
+import { uiSrc, tcSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -32,7 +32,7 @@ test('n-1213-125649: plainHalf drops all instructional filler sentences across T
 });
 
 test('n-1214-142530: Time + Color opens on Color and puts Color before Time in the tablist', () => {
-  const src = read('src/tc-ui.js');
+  const src = tcSrc();
   assert.match(src, /let open = false, tab = 'color',/, 'opens on Color by default');
   const iColor = src.indexOf('id="tc-tab-color"');
   const iTime = src.indexOf('id="tc-tab-time"');
@@ -65,7 +65,7 @@ test('n-1214-161110: watchBar + barMoved notify all floating cards under the bar
 
   // Wiring check: showPad calls barMoved(), and both #tc-pop and #path-pop use watchBar
   const ui = uiSrc();
-  const tc = read('src/tc-ui.js');
+  const tc = tcSrc();
   const pp = read('src/path-pop.js');
   assert.match(ui, /const showPad = \(on\) => \{[^}]*pad\.hidden = !on;\s*barMoved\(\);\s*\};/);
   assert.ok(tc.includes('watchBar(pop.ownerDocument, stand)'));

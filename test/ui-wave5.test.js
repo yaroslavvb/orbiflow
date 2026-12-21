@@ -14,6 +14,7 @@ import { tcClear } from '../src/tc-store.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { makeModel } from '../src/model.js';
 import { permId, permCycles, permShift } from '../src/tc-group.js';
+import { tcSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -125,7 +126,7 @@ test('n-1214-151148: tcValidPerms stays fast, memoized, and includes valid cycli
 });
 
 test('n-1214-151148: tc-ui.js & page.css render compact horizontal colour-cycle strips with no digits and no wire picker', () => {
-  const ui = read('src/tc-ui.js');
+  const ui = tcSrc();
   const css = read('src/page.css');
   assert.match(ui, /export function permCycleGroups\(/);
   assert.match(ui, /function permStripHtml\(/);

@@ -14,7 +14,7 @@ import { parseSignature } from '../src/signature.js';
 import { makeModel, featuresOf } from '../src/model.js';
 import { patchOf } from '../src/zipword.js';
 import { stepCountOf } from '../src/zipview.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, tcSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -28,7 +28,7 @@ test('n-1220-120607: meter bar, tooltip, and template say ghosts instead of ghos
 });
 
 test('n-1220-090028 / n-1220-115225: Time + Color drops known-reversals row and drag handle while keeping per-generator switches', () => {
-  const ui = read('tc-ui.js'), css = read('page.css');
+  const ui = tcSrc(), css = read('page.css');
   assert.doesNotMatch(ui, /tc-turn-strip|tc-turnchip|tc-turns|tc-grip|Drag to move/);
   assert.doesNotMatch(css, /\.tc-grip\s*\{|\.tc-turn-strip\s*\{|\.tc-turnchip\s*\{/);
   assert.match(ui, /class="tc-dir" role="switch"/, 'per-generator time reversal switch remains');

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createPathPop } from '../src/path-pop.js';
-import { pageSrc, uiSrc } from './support/page-src.js';
+import { pageSrc, uiSrc, tcSrc } from './support/page-src.js';
 
 const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -125,7 +125,7 @@ test('n-1220-112505: createPathPop calls onOpen before exposing the dialog', () 
 });
 
 test('n-1220-112505: createTcDialog calls onBeforeOpen before exposing #tc-pop', () => {
-  const tc = read('tc-ui.js');
+  const tc = tcSrc();
   const at = tc.indexOf('function openPop(which) {');
   assert.ok(at > 0);
   const body = tc.slice(at, tc.indexOf('const outside =', at));

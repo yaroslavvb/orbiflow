@@ -18,13 +18,13 @@ import { makeModel } from '../src/model.js';
 import { baseFluidDomain, scrollLayoutDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear } from '../src/tc-store.js';
 import { precoded } from '../tools/jets-list.mjs';
-import { uiSrc } from './support/page-src.js';
+import { uiSrc, tcSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 test('n-1213-091312 / n-1214-143304 / n-1214-211150: Time + Color drops Group/Subgroup UI, Index footer line, and filler text', () => {
-  const src = read('src/tc-ui.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const src = tcSrc().replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const css = read('src/page.css');
   assert.doesNotMatch(src, /tc-subgroups\.js|subgroupHtml|findSubgroups|chooseSubgroup|tc-find|tc-subgroup|tc-coloring/);
   assert.doesNotMatch(src, /Subgroups of/);
@@ -34,7 +34,7 @@ test('n-1213-091312 / n-1214-143304 / n-1214-211150: Time + Color drops Group/Su
 });
 
 test('n-1214-203659: Time + Color locks bottom-sheet height across Color/Time on narrow screens and resets scrollTop on tab switch', () => {
-  const src = read('src/tc-ui.js');
+  const src = tcSrc();
   const css = read('src/page.css');
   assert.match(src, /function lockSheetHeight\(/);
   assert.match(src, /function panelHtml\(/);

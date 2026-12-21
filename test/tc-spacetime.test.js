@@ -42,6 +42,7 @@ import { subgroupSearch } from '../src/tc-subgroups.js';
 import { tcSummary, timeDirSvg, tcKeyOff } from '../src/tc-ui.js';
 import { createStrokeRound, strokePeriod } from '../src/stroke-round.js';
 import { lay as layClocks, rnd } from './_draw-helpers.js';
+import { tcSrc } from './support/page-src.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -994,7 +995,7 @@ test('a way is said by the generators\' places, and the places are the piece\'s:
   assert.ok(last.plan && last.plan.index === 2 && fits(last.base), 'and it is planned, a map of the group');
 
   // the card keeps the row of reversals by the piece's relations, and the kernel its verdicts by the piece
-  const ui = read('src/tc-ui.js'), kern = read('src/tc-kernel.js');
+  const ui = tcSrc(), kern = read('src/tc-kernel.js');
   assert.match(ui, /if \(turnMemo\.rows !== rows\) turnMemo = \{ rows, list: tcTurnings\(base, set\)\.list\.map\(\(r\) => r\.join\(''\)\), can: gens\.map\(\(_, i\) => offsetsOpen\(rows, k, 2, i\)\.length > 1\) \};/);
   assert.doesNotMatch(ui, /turnMemo\.key/);
   assert.match(ui, /let kept = timeMemo\.get\(v\.trows\);/);
@@ -1004,7 +1005,7 @@ test('a way is said by the generators\' places, and the places are the piece\'s:
 });
 
 test('the card is wired for it: a switch on every generator, the row of every reversal, and what a press does', () => {
-  const ui = read('src/tc-ui.js'), css = read('src/page.css');
+  const ui = tcSrc(), css = read('src/page.css');
   // the switch: one predicate with its reason (principle 6), a name for a reader of the screen
   assert.match(ui, /role="switch"/);
   // (and it is no chip: a chip of a generator's row is a value on offer, which the arrow keys, the older checks and the
