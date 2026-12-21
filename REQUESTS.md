@@ -24943,3 +24943,67 @@ The 116 source files include whole imports with unused exports. Counted the temp
 - 11. Kept the regressions in the package and integration suite. Native Safari, physical iPads, Pencil, Pixels, the laptop display and the full gate were not tried.
 
 **Waiting for his look** · [Minimal Slow on GitHub Pages](https://yaroslavvb.github.io/orbiflow/orbiflow-minimal-slow/) · [Minimal Slow on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-minimal-slow)
+
+## Sun 20 Dec 2026 · Wave 1 integration (`#462`–`#470`)
+
+### Sat 19 Dec 2026, 12:16 (`n-1219-121612`) — Clicking a trajectory in Play's dialog centres and starts it at once
+- **His words**: *"in the trajectory selection screen, when I click one of the things, it should automatically ... it should center and start that trajectory right away."*
+- **Class**: Play's trajectory list (`onWayChosen` / `wayChosen`), every surface (H/S/E) and pointer (mouse/touch/pen).
+- **Built (`e6a551e3`)**: `wayChosen()` in `src/page.js` calls `centreOnWay()` and starts Play via `if (!playCtrl.isOn()) playCtrl.toggleByHand()`. Leaves Play running if already on; clicking the active way again to put it down still does not toggle Play. Updated `tools/check/ui/reload-keeps-its-place.mjs` and pinned in `test/ui-popups-wave1.test.js`.
+- **Not tried**: real M5/iPad hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1 (M5 Chrome, ep 32189, build `484fd0c`).
+
+### Sun 20 Dec 2026, 11:25 (`n-1220-112505`) — Opening another dialog dismisses Play's trajectory dialog
+- **His words**: *"if I do long-press on the trajectory button, this dialog should get dismissed whenever I click on another dialog. So right now, if I click on 'Color' in time dialog, it keeps the trajectory dialog up."*
+- **Class**: All floating popups/menus/cards (`path`, `view`, `centre`, `tc`, `print`, `views`, `sv`) and modal/guest openers (`about`, `famous`, `zipUp`, `unfoldUp`).
+- **Built (`e6a551e3`)**: Unified `closePopups(keep)` in `src/page.js` routed from every opener (incl. capture-phase `#print-pick`); `path-pop.js` calls `onOpen` and `tc-ui.js` calls new `onBeforeOpen` before exposing the dialog. Before/after browser matrix went from 14/30 failing pairs to 30/30 passing; pinned in `test/ui-popups-wave1.test.js`.
+- **Not tried**: real M5/iPad hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1 (M5 Chrome, ep 35626 `3333` clocks/disc, build `81296b3`).
+
+### Sun 20 Dec 2026, 11:40 (`n-1220-114027`) — Tab tooltips name "2D view" and "3D view"
+- **His words**: *"the tooltips need to be improved. for instance, the pattern ... shouldn't mention the Poincaré disk. Maybe I should just say 2D view, and the surface view should have, or maybe I should say, 3D view."*
+- **Class**: `#tab-pattern` and `#tab-surface` `title` and `aria-label` across all surface kinds (H, S, E; keeping `"Holonomy obstruction diagram"` on bad orbifolds `B`).
+- **Built (`e6a551e3`)**: Updated `src/page.template.html` and `src/page-views.js`; updated `tools/check/ui/the-pattern-as-the-main-window.mjs`, `tools/check/ui/the-picture-first-phone.mjs`, and `tools/check/ui/a-capital-for-the-first-letter-and-for-a-persons-name-and-no.mjs`; pinned in `test/ui-popups-wave1.test.js`.
+- **Not tried**: real M5/iPad hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1 (M5 Chrome, ep 35679, build `81296b3`).
+
+### Sat 19 Dec 2026, 15:37 (`n-1219-153741`) — Switching to Quotient losing debug bar (not caused by print switch)
+- **His words**: *"when I switched to quotient mode, it lost my debug mode, so that's obviously a bug."*
+- **Class**: Sticky debug bar (`TOPLINE_KEY`, `toplineOff`) across all print switches and tab reloads (Principle 5).
+- **Finding (`e6a551e3`)**: Print switches (`setPrint`, `applyPrint`) and `skip-log.js` never modify topline state (pinned in `test/ui-popups-wave1.test.js`; verified on `mini` across 9 switches incl. Quotient + reload). Telemetry on iPad Chrome 159 (build `1b17372`) shows an 83 ms `tab-return-reload` (`33066` -> `33068`, still on `chain`) dropped `toplineOn` *before* switching to `quotient` (`33070`); once re-enabled at `33075` it stayed ON across all print switches (`33075`–`33108`). Follow-up outside this slice: `src/page-ui-input.js:2082` (`keep=false` on `hashchange`), `fullAddress()` omitting `debug=1`, and non-owner `deviceId` in `src/skip-log-format.js`.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&p=k0-k1-k2&c=&print=quotient&marks=0 (iPad Chrome 159, ep 33066/33068/33070, build `1b17372`).
+
+### Sat 19 Dec 2026, 23:33 (`n-1219-233346`) — Clip generator overlay lines to radial disc charts (and all bounded charts)
+- **His words**: *"Feedback to OrbiFlow: I [kind|kinda] of like the log radial disk, and [I'm,|I am...] Yeah, the generator lines are showing outside of the disk, which is a bug."*
+- **Class**: `tc-over.js` generator highlight overlay across all bounded charts (`disc`, `klein`, `equi`, `log`, `area`, `soft`, `uhp`, `band`, `globe`, `projdisc`, `lambert`, `proj`, `riemann`) vs unbounded (`stereo`, `peirce`, `plane`, `ring`).
+- **Built (`08da300b`)**: Added `overlayClipOf(kind, disc)` and `applyOverlayClip(ctx, clip)` in `src/tc-over.js`, wrapping the entire overlay draw in `ctx.save() / clip / ctx.restore()`. Pinned in `test/tc-over-charts.test.js`; verified `outside=0` pixels across `log`, `equi`, `area`, `soft`, `disc`, `klein`, `globe` on `mini`.
+- **Not tried**: physical M5/iPad/phone hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*22222&p=k0-k1-c1.c1-k2-c2.c2-k3-k4&c=2.12255_0_1_a0/2.12255_0_2_a0&chart=log&print=jets&marks=1&tc=c4.2.2.2.2.2&v=1_-0.1951961161_0.8567897622_1.4862926116&dec=0 (M5 / iPad / phone).
+
+### Sat 19 Dec 2026, 22:49 (`n-1219-224940`) — Lift and tile highlighted generators on Peirce quincuncial
+- **His words**: *"Feedback to OrbiFlow: the pierce, [the|conconial] [pierce—concuneal|∅] projection [when|∅] I [highlight|want to highlight] the generator in the clocks view; the lines are not rendered correctly."*
+- **Class**: `tc-over.js` highlighted generator lines, mirror walls, copies, and turn marks across spherical charts (`peirce`, swept alongside `globe`, `stereo`, `projdisc`, `lambert`).
+- **Built (`08da300b`)**: Added `stampPeirceOverlayCurve` in `src/tc-over.js` using `peirceLiftCurve` + `peirceVisibleTiles`, updated `marksAt` to stamp turn marks across all visible Peirce tiles (with `peirceLiftNext` sense & `onBranch` guard), added `ox`/`oy`/`S` (and radial `rk`/`ra`) to `viewKey`, and fixed copy `size` to px/radian so copy walls render across every tile. Pinned in `test/tc-over-charts.test.js`; verified on `mini` (`left=5090, right=4942`, previously left tile only).
+- **Not tried**: physical M5/iPad/phone hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*532&chart=peirce&print=clocks&marks=0&tc=c2.1.1.1&v=-0.3594404_0.1435066_0.6416123_0.6622251_-2.930612_-0.1463698&eye=-1.109_-0.058_1_0.29 (M5 / iPad / phone).
+
+### Sat 19 Dec 2026, 15:11 (`n-1219-151141`) — Pin directional generator arrows to the surface across band and all charts
+- **His words**: *"Feedback to UrbiFlow: in the [caution|quotient] view and the band visualization, with the generators turned on, as I'm moving around, the generator arrows are drifting. The generator arrows should look like they're part of the surface, so the calculation needs to be relative to the other features of the surface."*
+- **Class**: Directional generator arrowheads across all 8 hyperbolic charts (`disc`, `uhp`, `klein`, `band`, `equi`, `log`, `area`, `soft`) and all 4 Euclidean charts (`plane`, `proj`, `riemann`, `ring`), across `disc-paint-2d.js`, `chain-gl-layers.js`, `euclid-draw.js`, and `tc-over.js`.
+- **Built (`08da300b`)**: Carried camera-independent `dashOrigin` on `l.trans` (canonical side-0 `transP0`/`transP1` for twisted cuts), `l.loop` (with `loopLen`), and `funnels` in `src/pattern.js`. Extracted shared `hypLineParamRange` and added `hypArrowSpec`, `euclidArrowSpec`, `hypLineArrowPlacements`, `traceHypLineArrows`, `euclidLineArrowPlacements`, and `euclidCurveArrowPlacements` (with smooth dyadic crowd fade) in `src/marks.js`. Wired into `src/disc-paint-2d.js`, `src/chain-gl-layers.js`, `src/euclid-draw.js`, and `src/tc-over.js`. Pinned in `test/disc-dashes.test.js` (`< 1e-3` drift under pan/shift & zoom across all 8 H charts and 4 E charts).
+- **Not tried**: physical M5/iPad/phone hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&chart=band&print=quotient&v=1_1.46022596_0.6403853633_-0.5748348852&eye=-0.141_0.202_1_-0.655 (M5 / iPad / phone).
+
+### Sat 19 Dec 2026, 13:00 (`n-1219-130019`) — Still kaleidoscope unfoldings skip the leftover plain first shape
+- **His words**: `∗238`'s unfolding starts on the pillow with the generators painted, skipping the leftover first shape. (Telemetry: build `484fd0c`, `∗238 · jets · klein`, `unfold-scrub`.)
+- **Class**: Still plate kaleidoscopes (`scene.fold.still && scene.group.fold === 'disc' && place.kind === 'plate' && !place.exact` — 25 in catalog, incl. flat, compact hyperbolic, cusp, and funnel plates).
+- **Built (`101f64b5`, checks updated in `5a0de88b`)**: Added `skipsLead(scene, place)` and `leadSecondsFor(scene, place)` in `src/unfold.js` and routed all 4 lead-duration sites in `src/unfoldview.js` through `leadSecondsFor`. Keeps `place` intact so `home`/`frame`/`match`/`probe` are preserved; opens directly at `tile = surface` (`leadSec=0, lam=0, a=0, t=0, w=1`) with painted tile visible and plain leftover plate skipped. Hinge pillows (`238`, `237`, `3333`, `2222`) keep their 2.4 s morph lead. Pinned in `test/unfold-hyp.test.js` (22 plates + 4 hinge pillows) and updated the 4 `tools/check/unfold/*.mjs` sections.
+- **Not tried**: physical M5/iPad hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*238&unf=0 (build `484fd0c`, `∗238` Unfold; also `∗642`, `∗632`).
+
+### Sat 19 Dec 2026, 20:20 (`n-1219-202057`) — Multi-pants ready-made cut lines no longer have gaps
+- **His words**: The cut line of `ooo`'s last pair of pants has gaps. (Telemetry: build `c9d36d2`, iPad M4, `ooo · pants · disc`, `cut=linked`, ep `34244`.)
+- **Class**: Ready-made Pants cut segments lying colinear with an `own` hexagon boundary side across multi-pants surfaces (`oo`, `ooo`, `oooo`, `ooooo`, `22222`, `3333`, `o33`, `2∞∞∞`, `o∞∞∞`, `∗2223`).
+- **Built (`2abfe26c`)**: Added `clipCuff(a, b, normals)` in `src/pants-print.js` (`CUFF_COLIN_TOL = 1e-6`, `CUFF_IN_TOL = 1e-10`) and switched `cutEntries` from `clipSegment` to `clipCuff` so V8/ARM64 float rounding (`~±4e-10`) cannot chop colinear boundary cuffs at a grazing angle. Pinned in `test/pants-layer.test.js` (perturbation test + 26-configuration sweep, `miss === 0`). Verified `32/32` ratchet checks across both Pants sections on `mini`.
+- **Not tried**: physical iPad M4 hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=pants&cut=linked and `cut=chain2` (iPad M4 Chrome, ep `34244`, build `c9d36d2`).
