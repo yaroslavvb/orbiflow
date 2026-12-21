@@ -495,7 +495,7 @@ test('pure Euclidean scroll-wheel zoom centered at pointer (interior, rim bounda
   const zoomFn = pageSrc.slice(pageSrc.indexOf('function zoomPattern('), pageSrc.indexOf('function setZoom('));
   assert.match(zoomFn, /if \(zoomAxis && patZoom === 1 && !playCtrl\.getPlay\(\)\)[^}]*movePattern\(\[0, 1\], \[0, factor\]/,
     'only the catalog opening at 1× takes the unbounded vertical route');
-  assert.match(zoomFn, /disc\.setZoomAbout\(patZoom,\s*x,\s*y\)/, 'zoomPattern uses disc.setZoomAbout for pure Euclidean screen zoom');
+  assert.match(zoomFn, /disc\.setZoomAbout\(page\.view\.patZoom,\s*x,\s*y\)/, 'zoomPattern uses disc.setZoomAbout for pure Euclidean screen zoom');
   assert.ok(!/r2\(beforePt\.z\)/.test(zoomFn), 'zoomPattern does not translate Poincaré/Klein discs hyperbolically during zoom');
   assert.match(zoomFn, /uhpAnchorZoom\(/, 'zoomPattern uses uhpAnchorZoom for uniform UHP screen zoom around pointer');
 });

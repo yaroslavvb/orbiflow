@@ -103,16 +103,10 @@ test('the bag createPageLoop is handed is found in page.js, past strings, templa
   const src = 'f({ a: "}", b: `${ {x: 1}.x }}`, /* } */ c: /[}]\\}/g, // }\n d: (x) => x / 2 })';
   assert.equal(closingBracket(src, 2), src.length - 2);
   assert.equal(bagLiteralOf('import { createPageLoop } from "./x.js";\nfunction createPageLoop(d) {}\n'), null);
-  // and the record page.js makes (lane F's façade, lane S's store), past comments and members of other objects: before
-  // lane F none, and page.js names createPageState nowhere; since lane F the façade,
-  // `const page = createPageState({ get m() { return m; }, set m(v) { m = v; }, … })` (this pin goes in before the
-  // façade, so it holds the page.js of both sides: docs/reports/refactor/tests/spec-tests.md, §0, rule 1)
-  const own = pageRecordOf(page);
-  if (own === null) assert.doesNotMatch(page, /createPageState/, 'page.js makes no record, and names createPageState nowhere');
-  else {
-    assert.equal(own.name, 'page', 'page.js makes its record, page');
-    assert.match(own.args, /^\{\n {2}get m\(\) \{ return m; \}, set m\(v\) \{ m = v; \},\n/, 'by the façade: a getter and a setter over each let');
-  }
+  // and the record page.js makes, past comments and members of other objects: `const page = createPageState();` since
+  // the state moved into page-state.js (an older page.js, which the tape can still be asked for with --against, hands
+  // it a façade, a getter and a setter over each of its lets)
+  assert.deepEqual(pageRecordOf(page), { name: 'page', args: '' }, 'page.js makes its record, page, and hands nothing in');
   assert.deepEqual(pageRecordOf('// page = createPageState({ x })\n * page = createPageState(1)\nx.page = createPageState(2);\nconst page = createPageState({ get g() { return g; }, set g(v) { g = v; } });\n'),
     { name: 'page', args: '{ get g() { return g; }, set g(v) { g = v; } }' });
   assert.deepEqual(pageRecordOf('let rec;\nrec = createPageState();\n'), { name: 'rec', args: '' });

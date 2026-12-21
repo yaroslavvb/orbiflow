@@ -32,12 +32,12 @@ test("n-1217-114850: Reload's two keys draw a target, the one the cut cards' cen
 test('n-1216-141431: Cut lets go of the two it cut between; a tap still points a feature out where no cut is left', () => {
   const js = read('page.js');
   const cut = js.slice(js.indexOf('function cutNow() {'), js.indexOf('function joinNow(id) {'));
-  assert.match(cut, /sel = \[\]; pv = null; openCut = r\.id;/, 'what was chosen is let go as the cut is made');
+  assert.match(cut, /page\.choice\.sel = \[\]; page\.choice\.pv = null; page\.choice\.openCut = r\.id;/, 'what was chosen is let go as the cut is made');
   // (a guard that let a tap choose nothing where no cut is left was written on Thu 17 Dec 2026 and taken out the same
   //  day: it took away the pointing out that the older browser sections hold. LESSONS.md, section 2)
   const choose = js.slice(js.indexOf('function choose(item) {'), js.indexOf('function choose(item) {') + 500);
   assert.doesNotMatch(choose, /cutLeft\(\)/, 'choose() does not ask what is left to cut');
-  assert.match(js, /if \(look && look\.s\) \{ const tok = endTokens\(m\);/, "an address's chosen features open chosen");
+  assert.match(js, /if \(look && look\.s\) \{ const tok = endTokens\(page\.view\.m\);/, "an address's chosen features open chosen");
 });
 
 test("Reload's centre-on finds its place in the scene of the home view, not of the view before the move", () => {

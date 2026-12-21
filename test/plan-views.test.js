@@ -97,6 +97,6 @@ test('the page asks the plan at each place a radial view meets a print, and keep
   assert.equal((page.match(/radialViewDraws/g) || []).length, 4 + 2, 'the import, the four asks and one mention in a comment: the page has no other use of it');
   assert.doesNotMatch(page, /RADIAL_PRINTS|radialDraws\b/, 'no list or rule of the page\'s own');
   // a print the views do not draw leaves the view; a view it does not draw is not taken
-  assert.match(page, /if \(isHyp && isRadialChart\(kind\) && m && m\.kind === 'H' && !radialViewDraws\(print\.kind\)\) return;/, 'setChart refuses a radial view under a print it does not draw');
-  assert.match(page, /if \(m && m\.kind === 'H' && isRadialChart\(chartKind\) && !radialViewDraws\(print\.kind\)\) \{ setChart\('disc', true\);/, 'setPrint goes back to the disc');
+  assert.match(page, /if \(isHyp && isRadialChart\(kind\) && page\.view\.m && page\.view\.m\.kind === 'H' && !radialViewDraws\(print\.kind\)\) return;/, 'setChart refuses a radial view under a print it does not draw');
+  assert.match(page, /if \(page\.view\.m && page\.view\.m\.kind === 'H' && isRadialChart\(page\.view\.chartKind\) && !radialViewDraws\(print\.kind\)\) \{ setChart\('disc', true\);/, 'setPrint goes back to the disc');
 });

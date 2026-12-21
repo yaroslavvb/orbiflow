@@ -46,6 +46,12 @@ export const PAGE = frozen({
   printWant: { rec: 'choice', from: 'src/page.js:278', init: undefined },   // computed: HOME_PRINT
   marksHis: { rec: 'choice', from: 'src/page.js:284', init: null },
   openCut: { rec: 'choice', from: 'src/page.js:1124', init: null },
+  // The place Reload goes to, by its id among the surface's named places (null: none, and Reload goes to Play's
+  // generator or home). His note of Fri 18 Dec 2026, 09:37, of Reload's list: "it should remember it, so clicking the
+  // center again should center at the same point." The address keeps it as `at=`. What changes it (page.js): a place
+  // chosen in Reload's list (kept); the kept place's own key pressed again (put down, as Play's list puts a path down);
+  // a path chosen in Play's list (put down: Reload then goes to that path's generator, the later choice of the two);
+  // another surface (put down); an address. A cut that takes the place away leaves the id with no place, which is none.
   centreAt: { rec: 'choice', from: 'src/page.js:3153', init: null },
   glide: { rec: 'hand', from: 'src/page.js:187', init: null },
   pendingSlide: { rec: 'hand', from: 'src/page.js:163', init: null },
