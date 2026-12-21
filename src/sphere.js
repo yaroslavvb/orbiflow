@@ -7,6 +7,7 @@ import { I3, mul, apply, det } from './vendor/sym/geom.js';
 import { wrapPeircePan } from './sphere-chart.js';
 import { lone, lift, isMotif } from './motifs.js';
 import { dot3, cross3, norm3, rodrigues } from './gl-math.js';
+import { COLORS, LETTERS, orderText } from './signature.js';
 
 export const TAU = 2 * Math.PI;
 export const OVERLAP = 1.08;
@@ -17,12 +18,9 @@ export const RING_N = 72;
 const BAND_N = 72;
 const ROUND = 0.16;
 
-export const COLORS = [
-  '#0072B2', '#D55E00', '#009E73', '#882E72', '#E69F00', '#56B4E9', '#CC79A7', '#8C6D1F',
-  '#332288', '#117733', '#44AA99', '#88CCEE', '#DDCC77', '#CC6677', '#AA4499', '#6699CC',
-];
 export const PARTS = ['#0072B2', '#D55E00', '#882E72', '#009E73', '#E69F00', '#56B4E9', '#CC79A7', '#8C6D1F'];
-export const SUB = '₀₁₂₃₄₅₆₇₈₉';
+const SUB = '₀₁₂₃₄₅₆₇₈₉';
+export const subNum = (n) => String(n).split('').map((d) => SUB[Number(d)] || d).join('');
 
 export const SPHERE_FAMILIES = [
   '1', '*', 'x', 'nn', '*nn', 'n*', 'nx', '22n', '*22n', '2*n',
@@ -39,7 +37,39 @@ export function ribOf(room, overlap = OVERLAP, own = OWN, wide = RIB_WIDE, thin 
 }
 
 export const fine = (v) => String(Math.round(v * 1e7) / 1e7);
-export const ordStr = (n) => (n >= 10 ? `(${n})` : String(n));
+export const ordStr = orderText;
+
+/** The cone points of these orders, as `featList` takes them. */
+export const coneDefs = (orders) => orders.map((order, f) => ({ key: 'f' + f, end: { f }, kind: 'cone', order, name: LETTERS[f] + ordStr(order), siteKind: 'point' }));
+
+/** The corners of a mirror, as `featList` takes them. Two of one order are told apart by a number: ∗2₁ ∗2₂. */
+export const cornerDefs = (orders) => orders.map((order, k) => {
+  const twins = orders.filter((p) => p === order).length, nth = orders.slice(0, k + 1).filter((p) => p === order).length;
+  return { key: 'k' + k, end: { k }, kind: 'corner', order, name: '∗' + ordStr(order) + (twins > 1 ? subNum(nth) : ''), siteKind: 'point' };
+});
+
+/** The mirror or the crosscap of the cut c, as `featList` takes it. */
+export const rimDef = (c, kind, name) => ({ key: 'c' + c, end: { c }, kind, name, siteKind: 'band' });
+
+/** A rigid surface's features, each with its place in the list and its colour. */
+export function featList(defs) {
+  return defs.map((d, i) => ({
+    i,
+    key: d.key,
+    end: d.end,
+    kind: d.kind,
+    ...(d.order !== undefined ? { order: d.order } : {}),
+    ...(d.o !== undefined ? { o: d.o } : {}),
+    ...(d.cut !== undefined ? { cut: d.cut } : {}),
+    name: d.name,
+    color: COLORS[i % COLORS.length],
+    siteKind: d.siteKind,
+    // (an open end that a mirror runs out to: it is a stretch of that mirror's rim, not a rim of its own. And a
+    // rosette's far end. zipword.js reads both: his note of Sat 5 Dec 2026, 22:54)
+    ...(d.onMirror ? { onMirror: true } : {}),
+    ...(d.rosette ? { rosette: true } : {}),
+  }));
+}
 
 export function softenLoop(rs, v, open = false) {
   if (!(v > 0)) return rs.slice();
@@ -312,54 +342,29 @@ const POLY_DEFS = {
 };
 
 function buildPolyhedralData(spec) {
-  const def = POLY_DEFS[spec.family];
-  if (!def) throw new Error('sphere: unknown polyhedral family ' + spec.family);
-  const D = half(def[0], def[1]);
+  const D = half(...POLY_DEFS[spec.family]);
 
   const A = analyse(D);
   const rawTiles = symTiles(D, A, { radius: Infinity, max: 512 });
   const group = rawTiles.map((t) => ({ M: fixO3(t.M, t.flip), flip: !!t.flip }));
 
   // Build features: cones (sorted descending) then mirror corners (sorted descending)
-  const features = [];
+  const orderOf = (cid) => A.classes[cid].n, descending = (a, b) => orderOf(b) - orderOf(a);
+  const coneIds = A.cones.slice().sort(descending), cornerIds = A.stars.length ? A.stars[0].corners.slice().sort(descending) : [];
+  const features = featList([...coneDefs(coneIds.map(orderOf)), ...cornerDefs(cornerIds.map(orderOf))]);
   const siteReps = [];
-  const coneIds = A.cones.slice().sort((a, b) => A.classes[b].n - A.classes[a].n);
-  const LETTERS = 'PQRSTUVW';
-  coneIds.forEach((cid, idx) => {
-    const cls = A.classes[cid];
-    const vIdx = cls.verts[0];
-    const p0 = norm3(D.verts[vIdx]);
-    const nextV = norm3(D.verts[(vIdx + 1) % D.n]);
-    const f = features.length;
-    features.push({
-      i: f, key: 'f' + idx, end: { f: idx }, kind: 'cone', order: cls.n,
-      name: LETTERS[idx] + ordStr(cls.n), color: COLORS[f % COLORS.length], siteKind: 'point',
-    });
-    siteReps.push({ f, p0, dir0: nextV, order: cls.n, corner: false });
+  coneIds.forEach((cid, f) => {
+    const vIdx = A.classes[cid].verts[0];
+    siteReps.push({ f, p0: norm3(D.verts[vIdx]), dir0: norm3(D.verts[(vIdx + 1) % D.n]), order: orderOf(cid), corner: false });
   });
-
-  const cornerIds = A.stars.length ? A.stars[0].corners.slice().sort((a, b) => A.classes[b].n - A.classes[a].n) : [];
-  const countOrd = new Map();
-  for (const cid of cornerIds) countOrd.set(A.classes[cid].n, (countOrd.get(A.classes[cid].n) || 0) + 1);
-  const seenOrd = new Map();
   cornerIds.forEach((cid, idx) => {
-    const cls = A.classes[cid];
-    const ord = cls.n;
-    const dup = countOrd.get(ord) > 1;
-    const kNum = (seenOrd.get(ord) || 0) + 1;
-    seenOrd.set(ord, kNum);
-    const vIdx = cls.verts[0];
+    const vIdx = A.classes[cid].verts[0];
     const p0 = norm3(D.verts[vIdx]);
     // Find a mirror edge incident to vIdx to align the corner frame cleanly along a mirror ray
     const prevIdx = (vIdx + D.n - 1) % D.n;
     const nextIdx = (vIdx + 1) % D.n;
     const mDir = D.edges[vIdx].mirror ? D.verts[nextIdx] : D.edges[prevIdx].mirror ? D.verts[prevIdx] : D.verts[nextIdx];
-    const f = features.length;
-    features.push({
-      i: f, key: 'k' + idx, end: { k: idx }, kind: 'corner', order: ord,
-      name: '∗' + ordStr(ord) + (dup ? SUB[kNum] : ''), color: COLORS[f % COLORS.length], siteKind: 'point',
-    });
-    siteReps.push({ f, p0, dir0: norm3(mDir), order: ord, corner: true });
+    siteReps.push({ f: coneIds.length + idx, p0, dir0: norm3(mDir), order: orderOf(cid), corner: true });
   });
 
   // Expand all point-site orbits under G
@@ -409,8 +414,8 @@ function buildPolyhedralData(spec) {
 
 function buildAxialData(spec) {
   const fam = spec.family, n = spec.n || 1;
-  const group = [], features = [], pointSites = [], bandSites = [], mirrorNormals = [], glideNormals = [];
-  let weaveNormals = [], commaAt = norm3([0.35, 0.25, 0.9]), commaClear = 0.35;
+  const group = [], pointSites = [], bandSites = [], mirrorNormals = [], glideNormals = [];
+  let features, weaveNormals, commaAt, commaClear;
 
   const pushG = (M, flip) => group.push({ M: fixO3(M, flip), flip });
   const pushPolar = (fN, fS, ord, corner, flipS = false, dirS = [1, 0, 0]) => {
@@ -434,78 +439,59 @@ function buildAxialData(spec) {
 
   if (fam === '1') {
     pushG(I3.slice(), false);
-    features.push({ i: 0, key: 's0', end: { f: 0 }, kind: 'sphere', order: 1, name: '1', color: COLORS[0], siteKind: 'point' });
+    features = featList([{ key: 's0', end: { f: 0 }, kind: 'sphere', order: 1, name: '1', siteKind: 'point' }]);
     pointSites.push({ f: 0, p: [0, 0, 1], T: I3.slice(), flip: false, order: 1, corner: false, polarCap: 0.65 });
     weaveNormals = [norm3([0.25, -0.35, 0.9])];
     commaAt = norm3([0.28, 0.18, 0.94]); commaClear = 0.42;
   } else if (fam === '*') {
     pushG(I3.slice(), false); pushG(MZ.slice(), true);
-    features.push({ i: 0, key: 'c1', end: { c: 1 }, kind: 'mirror', name: '∗', color: COLORS[0], siteKind: 'band' });
+    features = featList([rimDef(1, 'mirror', '∗')]);
     bandSites.push({ f: 0, T: I3.slice(), flip: false, reach0: 0.55, kind: 'mirror' }, { f: 0, T: MZ.slice(), flip: true, reach0: 0.55, kind: 'mirror' });
     mirrorNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]];
     commaAt = norm3([0.35, 0.2, 0.85]); commaClear = 0.38;
   } else if (fam === 'x') {
     pushG(I3.slice(), false); pushG(NEG_I3.slice(), true);
-    features.push({ i: 0, key: 'c1', end: { c: 1 }, kind: 'cross', name: '×', color: COLORS[0], siteKind: 'band' });
+    features = featList([rimDef(1, 'cross', '×')]);
     bandSites.push({ f: 0, T: I3.slice(), flip: false, reach0: 0.55, kind: 'cross' }, { f: 0, T: NEG_I3.slice(), flip: true, reach0: 0.55, kind: 'cross' });
     glideNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1], [1, 0, 0], [0, 1, 0]];
     commaAt = norm3([0.35, 0.2, 0.85]); commaClear = 0.38;
   } else if (fam === 'nn') {
     for (let k = 0; k < n; k++) pushG(rotZ((TAU * k) / n), false);
-    features.push(
-      { i: 0, key: 'f0', end: { f: 0 }, kind: 'cone', order: n, name: 'P' + ordStr(n), color: COLORS[0], siteKind: 'point' },
-      { i: 1, key: 'f1', end: { f: 1 }, kind: 'cone', order: n, name: 'Q' + ordStr(n), color: COLORS[1], siteKind: 'point' },
-    );
+    features = featList(coneDefs([n, n]));
     pushPolar(0, 1, n, false);
     weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
     setPolarComma(0.95, 0.45 * Math.min(0.6, Math.PI / n), Math.min(0.32, (0.7 * Math.PI) / n));
   } else if (fam === '*nn') {
     for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MY), true); }
-    features.push(
-      { i: 0, key: 'k0', end: { k: 0 }, kind: 'corner', order: n, name: '∗' + ordStr(n) + SUB[1], color: COLORS[0], siteKind: 'point' },
-      { i: 1, key: 'k1', end: { k: 1 }, kind: 'corner', order: n, name: '∗' + ordStr(n) + SUB[2], color: COLORS[1], siteKind: 'point' },
-    );
+    features = featList(cornerDefs([n, n]));
     pushPolar(0, 1, n, true);
     addMeridians(mirrorNormals, n);
     weaveNormals = mirrorNormals.slice(0, Math.min(n, 24));
     setPolarComma(1.05, (0.5 * Math.PI) / n, Math.min(0.28, (0.42 * Math.PI) / n));
   } else if (fam === 'n*') {
     for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MZ), true); }
-    features.push(
-      { i: 0, key: 'f0', end: { f: 0 }, kind: 'cone', order: n, name: 'P' + ordStr(n), color: COLORS[0], siteKind: 'point' },
-      { i: 1, key: 'c1', end: { c: 1 }, kind: 'mirror', name: '∗', color: COLORS[1], siteKind: 'band' },
-    );
+    features = featList([...coneDefs([n]), rimDef(1, 'mirror', '∗')]);
     pushPolar(0, 0, n, false, true);
     bandSites.push({ f: 1, T: I3.slice(), flip: false, kind: 'mirror' }, { f: 1, T: MZ.slice(), flip: true, kind: 'mirror' });
     mirrorNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
     setPolarComma(0.85, (0.45 * Math.PI) / n, Math.min(0.26, (0.65 * Math.PI) / n));
   } else if (fam === 'nx') {
     for (let m = 0; m < 2 * n; m++) { const R = rotZ((Math.PI * m) / n), flip = (m & 1) === 1; pushG(flip ? mul(R, MZ) : R, flip); }
-    features.push(
-      { i: 0, key: 'f0', end: { f: 0 }, kind: 'cone', order: n, name: 'P' + ordStr(n), color: COLORS[0], siteKind: 'point' },
-      { i: 1, key: 'c1', end: { c: 1 }, kind: 'cross', name: '×', color: COLORS[1], siteKind: 'band' },
-    );
+    features = featList([...coneDefs([n]), rimDef(1, 'cross', '×')]);
     pushPolar(0, 0, n, false, true, [Math.cos(Math.PI / n), Math.sin(Math.PI / n), 0]);
     bandSites.push({ f: 1, T: I3.slice(), flip: false, kind: 'cross' }, { f: 1, T: mul(rotZ(Math.PI / n), MZ), flip: true, kind: 'cross' });
     glideNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
     setPolarComma(0.85, (0.45 * Math.PI) / n, Math.min(0.26, (0.65 * Math.PI) / n));
   } else if (fam === '22n') {
     for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, HX), false); }
-    features.push(
-      { i: 0, key: 'f0', end: { f: 0 }, kind: 'cone', order: n, name: 'P' + ordStr(n), color: COLORS[0], siteKind: 'point' },
-      { i: 1, key: 'f1', end: { f: 1 }, kind: 'cone', order: 2, name: 'Q2', color: COLORS[1], siteKind: 'point' },
-      { i: 2, key: 'f2', end: { f: 2 }, kind: 'cone', order: 2, name: 'R2', color: COLORS[2], siteKind: 'point' },
-    );
+    features = featList(coneDefs([n, 2, 2]));
     pushPolar(0, 0, n, false); pushEq2Folds(1, 2, false);
     weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 20));
     setPolarComma(0.85, (0.5 * Math.PI) / n, Math.min(0.24, (0.45 * Math.PI) / n));
   } else if (fam === '*22n') {
     for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MY), true); pushG(mul(R, MZ), true); pushG(mul(R, HX), false); }
-    features.push(
-      { i: 0, key: 'k0', end: { k: 0 }, kind: 'corner', order: n, name: '∗' + ordStr(n), color: COLORS[0], siteKind: 'point' },
-      { i: 1, key: 'k1', end: { k: 1 }, kind: 'corner', order: 2, name: '∗2₁', color: COLORS[1], siteKind: 'point' },
-      { i: 2, key: 'k2', end: { k: 2 }, kind: 'corner', order: 2, name: '∗2₂', color: COLORS[2], siteKind: 'point' },
-    );
+    // (the names of the last two are the same for every n: ∗222 has ∗2, ∗2₁ and ∗2₂)
+    features = featList(cornerDefs([n, 2, 2]).map((d, k) => ({ ...d, name: k ? '∗2' + subNum(k) : '∗' + ordStr(n) })));
     pushPolar(0, 0, n, true); pushEq2Folds(1, 2, true);
     mirrorNormals.push([0, 0, 1]); addMeridians(mirrorNormals, n);
     weaveNormals = mirrorNormals.slice(0, Math.min(mirrorNormals.length, 25));
@@ -513,10 +499,7 @@ function buildAxialData(spec) {
   } else if (fam === '2*n') {
     const halfStep = rotZ(Math.PI / n), S_rotRefl = mul(halfStep, MZ), S_halfTurn = mul(halfStep, HX);
     for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MY), true); pushG(mul(R, S_rotRefl), true); pushG(mul(R, S_halfTurn), false); }
-    features.push(
-      { i: 0, key: 'f0', end: { f: 0 }, kind: 'cone', order: 2, name: 'P2', color: COLORS[0], siteKind: 'point' },
-      { i: 1, key: 'k0', end: { k: 0 }, kind: 'corner', order: n, name: '∗' + ordStr(n), color: COLORS[1], siteKind: 'point' },
-    );
+    features = featList([...coneDefs([2]), ...cornerDefs([n])]);
     pushPolar(1, 1, n, true);
     for (let m = 0; m < 2 * n; m++) {
       const a = ((m + 0.5) * Math.PI) / n, p = [Math.cos(a), Math.sin(a), 0];
@@ -595,9 +578,7 @@ function buildCanonicalCircles(normals, pointSites) {
 function getGroupData(spec) {
   let cached = CACHE.get(spec.key);
   if (cached) return cached;
-  const polyhedral = spec.family === '332' || spec.family === '*332' || spec.family === '3*2'
-    || spec.family === '432' || spec.family === '*432' || spec.family === '532' || spec.family === '*532';
-  cached = polyhedral ? buildPolyhedralData(spec) : buildAxialData(spec);
+  cached = POLY_DEFS[spec.family] ? buildPolyhedralData(spec) : buildAxialData(spec);
   if (cached.group.length !== spec.order) {
     throw new Error(`sphere: group ${spec.key} built order ${cached.group.length}, expected ${spec.order}`);
   }
@@ -914,7 +895,7 @@ function makeLocalCommaS2(size) {
 
 /**
  * Spherical commas: one asymmetric spherical polygon per group element g in G.
- * Returns { polys: [{ pts: [[x,y,z],...], center: [x,y,z], flip, colorIdx, M }], size, basePoly }.
+ * Returns { polys: [{ pts: [[x,y,z],...], center: [x,y,z], flip, colorIdx, M }], size }.
  * Points are in model S^2 coordinates; multiply by st.view to get view-space S^2 coordinates.
  */
 export function commasSphere(st, style = 'commas') {
@@ -938,11 +919,11 @@ export function commasSphere(st, style = 'commas') {
     const polys = [];
     for (const poly of got.edge) polys.push(...copies(on(poly), { edge: true }));
     for (const poly of got.fill) polys.push(...copies(on(poly), null));
-    return { polys, size, basePoly: on(got.fill[0]), count: polys.length, key: style };
+    return { polys, size, count: polys.length, key: style };
   }
   const basePoly = makeLocalCommaS2(size).map((q) => norm3(apply(F, q)));
   const polys = copies(basePoly, null);
-  return { polys, size, basePoly, count: polys.length, key: '' };
+  return { polys, size, count: polys.length, key: '' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

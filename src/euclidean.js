@@ -5,7 +5,7 @@ import { mul, apply } from './hyp.js';
 import { AREA, move, FLAT_LEN_MIN, FLAT_LEN_MAX, wrapTwFlat, anchorTwistView } from './flat.js';
 import { figureOn, kaleidoOn, isMotif } from './motifs.js';
 import {
-  TAU, OVERLAP, OWN, RING_N, COLORS, PARTS,
+  TAU, OVERLAP, OWN, RING_N, PARTS, coneDefs, cornerDefs, rimDef, featList,
   ribOf, fine, softenLoop, clipHalfPlane, buildCommaPoly, finishCollar, cleanConwayStr, copySigFields,
 } from './sphere.js';
 import { gcd } from './tc-group.js';
@@ -240,133 +240,87 @@ export function euclidKey(sig) {
 // ---------------------------------------------------------------------------------------------------------------
 // Exact geometric realizations (AREA = 2 for all 16 wallpapers; period L = 2 for all 7 friezes)
 
-function featList(defs) {
-  return defs.map((d, i) => ({
-    i,
-    key: d.key,
-    end: d.end,
-    kind: d.kind,
-    ...(d.order !== undefined ? { order: d.order } : {}),
-    ...(d.o !== undefined ? { o: d.o } : {}),
-    ...(d.cut !== undefined ? { cut: d.cut } : {}),
-    name: d.name,
-    color: COLORS[i % COLORS.length],
-    siteKind: d.siteKind,
-    // (an open end that a mirror runs out to: it is a stretch of that mirror's rim, not a rim of its own. And a
-    // rosette's far end. zipword.js reads both: his note of Sat 5 Dec 2026, 22:54)
-    ...(d.onMirror ? { onMirror: true } : {}),
-    ...(d.rosette ? { rosette: true } : {}),
-  }));
+const cutRim = (c, kind, name) => ({ ...rimDef(c, kind, name), cut: 1 });
+const openDef = (e, f, name, more) => ({ key: 'e' + e, end: { f }, kind: 'end', order: Infinity, name, siteKind: 'band', ...more });
+const onMirror = { onMirror: true };
+// What a group has besides its cone points and its corners: a handle's two ports, its rims, a frieze's open ends.
+const OTHER_DEFS = {
+  o: [
+    { key: 'c1-', end: { c: 1, s: 0 }, kind: 'port', o: 0, cut: 1, name: 'o⁻', siteKind: 'point' },
+    { key: 'c1+', end: { c: 1, s: 1 }, kind: 'port', o: 0, cut: 1, name: 'o⁺', siteKind: 'none' },
+  ],
+  '**': [cutRim(1, 'mirror', '∗₁'), cutRim(2, 'mirror', '∗₂')],
+  '*x': [cutRim(1, 'mirror', '∗'), cutRim(2, 'cross', '×')],
+  xx: [cutRim(1, 'cross', '×₁'), cutRim(2, 'cross', '×₂')],
+  '22*': [cutRim(1, 'mirror', '∗')],
+  '22x': [cutRim(1, 'cross', '×')],
+  ii: [openDef(0, 0, '∞₁'), openDef(1, 1, '∞₂')],
+  ix: [rimDef(1, 'cross', '×'), openDef(0, 0, '∞')],
+  'i*': [rimDef(1, 'mirror', '∗'), openDef(0, 0, '∞')],
+  '*ii': [rimDef(1, 'mirror', '∗'), openDef(0, 0, '∞₁', onMirror), openDef(1, 1, '∞₂', onMirror)],
+  '22i': [openDef(0, 2, '∞')],
+  '2*i': [rimDef(1, 'mirror', '∗'), openDef(0, 1, '∞', onMirror)],
+  '*22i': [openDef(0, 0, '∞', onMirror)],
+};
+const rosetteDefs = ({ n, mirror }) => [
+  ...(mirror && n < 2 ? [rimDef(1, 'mirror', '∗')] : []),
+  { key: 'e0', end: { f: mirror || n > 1 ? 1 : 0 }, kind: 'end', order: Infinity, name: '•', siteKind: 'none', rosette: true, onMirror: mirror },
+];
+
+const FEATURES = new Map();
+/** The features of a group, in the order of their colours: its cone points, its corners, then the others. */
+function featuresOfKey(key) {
+  let list = FEATURES.get(key);
+  if (!list) {
+    const { orders, mirrors, rosette } = metaOf(key), finite = (ps) => ps.filter(Number.isFinite);
+    const others = rosette ? rosetteDefs(rosetteOfKey(key)) : OTHER_DEFS[key] || [];
+    FEATURES.set(key, list = featList([...coneDefs(finite(orders)), ...cornerDefs(finite(mirrors.flat())), ...others]));
+  }
+  return list;
 }
 
-/**
- * Compute exact Euclidean geometry for state `st`:
- *   lattice: { v1, v2, det, area, pgOrder } (v2 is null for friezes)
- *   features: feature descriptors
- *   pointSites: [{ f, x, y, ang, flip, corner, port, order }] in one primitive cell
- *   bandSites: [{ f, x, y, ang, flip, span, bounded, kind }] in one primitive cell
- *   mirrorLines: [{ x, y, tx, ty, bounded?, yMin?, yMax?, c? }] in one primitive cell
- *   glideLines: [{ x, y, tx, ty, c? }] in one primitive cell
- *   waistLines: [{ x, y, tx, ty, c }] in one primitive cell
- *   openLines: [{ x, y, tx, ty, side }] (frieze open-end guide lines y = +-L/2)
- *   tileFrames: [{ M, flip }] (point-group / cell tiles in one primitive cell, for commas & checks)
- *   center: [cx, cy] default view center in model coordinates
- */
-export function modelOfEuclid(st) {
-  const key = st.key;
-  const L = st.len;
-  const tw = st.tw || 0;
-  const meta = metaOf(key);
-  const frieze = !!meta.frieze;
-  const rosette = meta.rosette ? rosetteOfKey(key) : null;
+const bandPair = (f, x, y, ang, span, bounded, kind) => [
+  { f, x, y, ang, flip: false, span, bounded, kind },
+  { f, x, y, ang, flip: true, span, bounded, kind },
+];
+/** The two sides of a crosscap's line at the height y: the other side is half a length along. */
+const crossPair = (f, y, L) => [
+  { f, x: 0, y, ang: 0, flip: false, span: L, bounded: false, kind: 'cross' },
+  { f, x: 0.5 * L, y, ang: 0, flip: true, span: L, bounded: false, kind: 'cross' },
+];
 
-  let v1 = null, v2 = null, pgOrder = meta.pg || 1;
-  let features = [], pointSites = [], bandSites = [], mirrorLines = [], glideLines = [], waistLines = [], transLines = [], openLines = [];
-  let center = [0, 0];
-
-  const bandPair = (f, x, y, ang, span, bounded, kind) => [
-    { f, x, y, ang, flip: false, span, bounded, kind },
-    { f, x, y, ang, flip: true, span, bounded, kind },
-  ];
-  const triGrid = (scale) => {
-    const a = Math.sqrt((scale * AREA) / SQRT3);
-    const tv1 = [a, 0], tv2 = [0.5 * a, 0.5 * a * SQRT3];
-    const c3a = [(tv1[0] + tv2[0]) / 3, (tv1[1] + tv2[1]) / 3], c3b = [2 * c3a[0], 2 * c3a[1]];
-    return { a, tv1, tv2, c3a, c3b };
-  };
-  const friezeInit = () => {
-    const h = 0.5 * L;
-    v1 = [L, 0]; v2 = null;
-    openLines = [{ x: 0, y: h, tx: 1, ty: 0, side: 1 }, { x: 0, y: -h, tx: 1, ty: 0, side: -1 }];
-    return h;
-  };
-  const vertMirrorLines = (h) => [
-    { x: 0, y: 0, tx: 0, ty: 1, bounded: true, yMin: -h, yMax: h },
-    { x: 0.5 * L, y: 0, tx: 0, ty: 1, bounded: true, yMin: -h, yMax: h },
-  ];
-  const vertMirrorBands = (f) => [
-    ...bandPair(f, 0, 0, Math.PI / 2, L, true, 'mirror'),
-    ...bandPair(f, 0.5 * L, 0, Math.PI / 2, L, true, 'mirror'),
-  ];
+/** The wallpaper groups whose cell can change its shape: by its cut's length L, and by the twist tw for `o`. */
+function layMovable(key, L, tw) {
+  let v1, v2, pointSites = [], bandSites = [], mirrorLines = [], glideLines = [], waistLines = [], transLines = [], center = [0, 0];
 
   if (key === 'o') {
     const h = AREA / L, s = tw * L;
     v1 = [L, 0]; v2 = [s, h];
-    features = featList([
-      { key: 'c1-', end: { c: 1, s: 0 }, kind: 'port', o: 0, cut: 1, name: 'o⁻', siteKind: 'point' },
-      { key: 'c1+', end: { c: 1, s: 1 }, kind: 'port', o: 0, cut: 1, name: 'o⁺', siteKind: 'none' },
-    ]);
     pointSites = [{ f: 0, x: 0, y: 0, ang: 0, flip: false, corner: false, port: true, order: 0 }];
     waistLines = [{ x: 0.5 * L, y: 0.5 * h, tx: v1[0], ty: v1[1], c: 1 }];
     transLines = [{ x: 0.5 * L, y: 0.5 * h, tx: v2[0], ty: v2[1], c: 1 }];
   } else if (key === '**') {
     const h = AREA / L;
     v1 = [L, 0]; v2 = [0, 2 * h];
-    features = featList([
-      { key: 'c1', end: { c: 1 }, kind: 'mirror', cut: 1, name: '∗₁', siteKind: 'band' },
-      { key: 'c2', end: { c: 2 }, kind: 'mirror', cut: 1, name: '∗₂', siteKind: 'band' },
-    ]);
     bandSites = [...bandPair(0, 0, 0, 0, L, false, 'mirror'), ...bandPair(1, 0, h, 0, L, false, 'mirror')];
     mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0, c: 1 }, { x: 0, y: h, tx: 1, ty: 0, c: 2 }];
     center = [0.5 * L, 0.5 * h];
   } else if (key === '*x') {
     const h = AREA / L;
     v1 = [L, 0]; v2 = [0.5 * L, 2 * h];
-    features = featList([
-      { key: 'c1', end: { c: 1 }, kind: 'mirror', cut: 1, name: '∗', siteKind: 'band' },
-      { key: 'c2', end: { c: 2 }, kind: 'cross', cut: 1, name: '×', siteKind: 'band' },
-    ]);
-    bandSites = [
-      ...bandPair(0, 0, 0, 0, L, false, 'mirror'),
-      { f: 1, x: 0, y: h, ang: 0, flip: false, span: L, bounded: false, kind: 'cross' },
-      { f: 1, x: 0.5 * L, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'cross' },
-    ];
+    bandSites = [...bandPair(0, 0, 0, 0, L, false, 'mirror'), ...crossPair(1, h, L)];
     mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0, c: 1 }];
     glideLines = [{ x: 0, y: h, tx: 1, ty: 0, c: 2 }];
     center = [0.25 * L, 0.5 * h];
   } else if (key === 'xx') {
     const h = AREA / L;
     v1 = [L, 0]; v2 = [0, 2 * h];
-    features = featList([
-      { key: 'c1', end: { c: 1 }, kind: 'cross', cut: 1, name: '×₁', siteKind: 'band' },
-      { key: 'c2', end: { c: 2 }, kind: 'cross', cut: 1, name: '×₂', siteKind: 'band' },
-    ]);
-    bandSites = [
-      { f: 0, x: 0, y: 0, ang: 0, flip: false, span: L, bounded: false, kind: 'cross' },
-      { f: 0, x: 0.5 * L, y: 0, ang: 0, flip: true, span: L, bounded: false, kind: 'cross' },
-      { f: 1, x: 0, y: h, ang: 0, flip: false, span: L, bounded: false, kind: 'cross' },
-      { f: 1, x: 0.5 * L, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'cross' },
-    ];
+    bandSites = [...crossPair(0, 0, L), ...crossPair(1, h, L)];
     glideLines = [{ x: 0, y: 0, tx: 1, ty: 0, c: 1 }, { x: 0, y: h, tx: 1, ty: 0, c: 2 }];
     center = [0.5 * L, 0.5 * h];
   } else if (key === '22*') {
     const h = AREA / L;
     v1 = [L, 0]; v2 = [0, 4 * h];
-    features = featList([
-      { key: 'f0', end: { f: 0 }, kind: 'cone', order: 2, name: 'P2', siteKind: 'point' },
-      { key: 'f1', end: { f: 1 }, kind: 'cone', order: 2, name: 'Q2', siteKind: 'point' },
-      { key: 'c1', end: { c: 1 }, kind: 'mirror', cut: 1, name: '∗', siteKind: 'band' },
-    ]);
     pointSites = [
       { f: 0, x: 0, y: h, ang: 0, flip: false, corner: false, port: false, order: 2 },
       { f: 0, x: 0, y: 3 * h, ang: 0, flip: true, corner: false, port: false, order: 2 },
@@ -380,41 +334,21 @@ export function modelOfEuclid(st) {
   } else if (key === '22x') {
     const h = AREA / L;
     v1 = [L, 0]; v2 = [0, 4 * h];
-    features = featList([
-      { key: 'f0', end: { f: 0 }, kind: 'cone', order: 2, name: 'P2', siteKind: 'point' },
-      { key: 'f1', end: { f: 1 }, kind: 'cone', order: 2, name: 'Q2', siteKind: 'point' },
-      { key: 'c1', end: { c: 1 }, kind: 'cross', cut: 1, name: '×', siteKind: 'band' },
-    ]);
     pointSites = [
       { f: 0, x: 0, y: 0, ang: 0, flip: false, corner: false, port: false, order: 2 },
       { f: 0, x: 0.5 * L, y: 2 * h, ang: 0, flip: true, corner: false, port: false, order: 2 },
       { f: 1, x: 0.5 * L, y: 0, ang: 0, flip: false, corner: false, port: false, order: 2 },
       { f: 1, x: 0, y: 2 * h, ang: 0, flip: true, corner: false, port: false, order: 2 },
     ];
-    bandSites = [
-      { f: 2, x: 0, y: h, ang: 0, flip: false, span: L, bounded: false, kind: 'cross' },
-      { f: 2, x: 0.5 * L, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'cross' },
-      { f: 2, x: 0, y: 3 * h, ang: 0, flip: false, span: L, bounded: false, kind: 'cross' },
-      { f: 2, x: 0.5 * L, y: 3 * h, ang: 0, flip: true, span: L, bounded: false, kind: 'cross' },
-    ];
+    bandSites = [...crossPair(2, h, L), ...crossPair(2, 3 * h, L)];
     glideLines = [
       { x: 0, y: h, tx: 1, ty: 0, c: 1 }, { x: 0, y: 3 * h, tx: 1, ty: 0, c: 1 },
       { x: 0.25 * L, y: 0, tx: 0, ty: 1 }, { x: 0.75 * L, y: 0, tx: 0, ty: 1 },
     ];
     center = [0.25 * L, 0.5 * h];
-  } else if (key === '*2222' || key === '2*22') {
+  } else {
     const isCmm = key === '2*22', a = L, b = ((isCmm ? 2 : 1) * AREA) / a;
     v1 = isCmm ? [a, b] : [2 * a, 0]; v2 = isCmm ? [-a, b] : [0, 2 * b];
-    features = featList(isCmm ? [
-      { key: 'f0', end: { f: 0 }, kind: 'cone', order: 2, name: 'P2', siteKind: 'point' },
-      { key: 'k0', end: { k: 0 }, kind: 'corner', order: 2, name: '∗2₁', siteKind: 'point' },
-      { key: 'k1', end: { k: 1 }, kind: 'corner', order: 2, name: '∗2₂', siteKind: 'point' },
-    ] : [
-      { key: 'k0', end: { k: 0 }, kind: 'corner', order: 2, name: '∗2₁', siteKind: 'point' },
-      { key: 'k1', end: { k: 1 }, kind: 'corner', order: 2, name: '∗2₂', siteKind: 'point' },
-      { key: 'k2', end: { k: 2 }, kind: 'corner', order: 2, name: '∗2₃', siteKind: 'point' },
-      { key: 'k3', end: { k: 3 }, kind: 'corner', order: 2, name: '∗2₄', siteKind: 'point' },
-    ]);
     pointSites = isCmm ? [
       { f: 0, x: 0.5 * a, y: 0.5 * b, ang: 0, flip: false, corner: false, port: false, order: 2 },
       { f: 0, x: -0.5 * a, y: 0.5 * b, ang: 0, flip: true, corner: false, port: false, order: 2 },
@@ -428,18 +362,23 @@ export function modelOfEuclid(st) {
     ];
     mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0 }, { x: 0, y: b, tx: 1, ty: 0 }, { x: 0, y: 0, tx: 0, ty: 1 }, { x: a, y: 0, tx: 0, ty: 1 }];
     center = isCmm ? [0.25 * a, 0.25 * b] : [0.5 * a, 0.5 * b];
-  } else if (key === '*632' || key === '632') {
+  }
+  return { v1, v2, pointSites, bandSites, mirrorLines, glideLines, waistLines, transLines, center };
+}
+
+/** The wallpaper groups with one shape only, on the triangular or the square lattice. */
+function layRigid(key) {
+  let v1, v2, pointSites, mirrorLines = [], glideLines = [], center;
+  const triGrid = (scale) => {
+    const a = Math.sqrt((scale * AREA) / SQRT3);
+    const tv1 = [a, 0], tv2 = [0.5 * a, 0.5 * a * SQRT3];
+    const c3a = [(tv1[0] + tv2[0]) / 3, (tv1[1] + tv2[1]) / 3], c3b = [2 * c3a[0], 2 * c3a[1]];
+    return { a, tv1, tv2, c3a, c3b };
+  };
+
+  if (key === '*632' || key === '632') {
     const mir = key === '*632', { a, tv1, tv2, c3a, c3b } = triGrid(mir ? 24 : 12);
     v1 = tv1; v2 = tv2;
-    features = featList(mir ? [
-      { key: 'k0', end: { k: 0 }, kind: 'corner', order: 6, name: '∗6', siteKind: 'point' },
-      { key: 'k1', end: { k: 1 }, kind: 'corner', order: 3, name: '∗3', siteKind: 'point' },
-      { key: 'k2', end: { k: 2 }, kind: 'corner', order: 2, name: '∗2', siteKind: 'point' },
-    ] : [
-      { key: 'f0', end: { f: 0 }, kind: 'cone', order: 6, name: 'P6', siteKind: 'point' },
-      { key: 'f1', end: { f: 1 }, kind: 'cone', order: 3, name: 'Q3', siteKind: 'point' },
-      { key: 'f2', end: { f: 2 }, kind: 'cone', order: 2, name: 'R2', siteKind: 'point' },
-    ]);
     pointSites = [
       { f: 0, x: 0, y: 0, ang: 0, flip: false, corner: mir, port: false, order: 6 },
       { f: 1, x: c3a[0], y: c3a[1], ang: Math.PI / 6, flip: false, corner: mir, port: false, order: 3 },
@@ -462,10 +401,6 @@ export function modelOfEuclid(st) {
     const a = Math.sqrt((key === '442' ? 4 : 8) * AREA), s2 = Math.SQRT1_2;
     v1 = [a, 0]; v2 = [0, a];
     if (key === '4*2') {
-      features = featList([
-        { key: 'f0', end: { f: 0 }, kind: 'cone', order: 4, name: 'P4', siteKind: 'point' },
-        { key: 'k0', end: { k: 0 }, kind: 'corner', order: 2, name: '∗2', siteKind: 'point' },
-      ]);
       pointSites = [
         { f: 0, x: 0, y: 0, ang: 0, flip: false, corner: false, port: false, order: 4 },
         { f: 0, x: 0.5 * a, y: 0.5 * a, ang: Math.PI / 2, flip: true, corner: false, port: false, order: 4 },
@@ -476,15 +411,6 @@ export function modelOfEuclid(st) {
       glideLines = [{ x: 0.25 * a, y: 0, tx: 0, ty: 1 }, { x: 0.75 * a, y: 0, tx: 0, ty: 1 }, { x: 0, y: 0.25 * a, tx: 1, ty: 0 }, { x: 0, y: 0.75 * a, tx: 1, ty: 0 }];
     } else {
       const mir = key === '*442';
-      features = featList(mir ? [
-        { key: 'k0', end: { k: 0 }, kind: 'corner', order: 4, name: '∗4₁', siteKind: 'point' },
-        { key: 'k1', end: { k: 1 }, kind: 'corner', order: 4, name: '∗4₂', siteKind: 'point' },
-        { key: 'k2', end: { k: 2 }, kind: 'corner', order: 2, name: '∗2', siteKind: 'point' },
-      ] : [
-        { key: 'f0', end: { f: 0 }, kind: 'cone', order: 4, name: 'P4', siteKind: 'point' },
-        { key: 'f1', end: { f: 1 }, kind: 'cone', order: 4, name: 'Q4', siteKind: 'point' },
-        { key: 'f2', end: { f: 2 }, kind: 'cone', order: 2, name: 'R2', siteKind: 'point' },
-      ]);
       pointSites = [
         { f: 0, x: 0, y: 0, ang: 0, flip: false, corner: mir, port: false, order: 4 },
         { f: 1, x: 0.5 * a, y: 0.5 * a, ang: 0, flip: false, corner: mir, port: false, order: 4 },
@@ -494,14 +420,10 @@ export function modelOfEuclid(st) {
       if (mir) mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0 }, { x: 0, y: 0.5 * a, tx: 1, ty: 0 }, { x: 0, y: 0, tx: 0, ty: 1 }, { x: 0.5 * a, y: 0, tx: 0, ty: 1 }, { x: 0, y: 0, tx: s2, ty: s2 }, { x: 0, y: 0, tx: s2, ty: -s2 }];
     }
     center = [0.25 * a, 0.25 * a];
-  } else if (key === '*333' || key === '333' || key === '3*3') {
+  } else {
     const { tv1, tv2, c3a, c3b } = triGrid(key === '333' ? 6 : 12);
     v1 = tv1; v2 = tv2;
     if (key === '3*3') {
-      features = featList([
-        { key: 'f0', end: { f: 0 }, kind: 'cone', order: 3, name: 'P3', siteKind: 'point' },
-        { key: 'k0', end: { k: 0 }, kind: 'corner', order: 3, name: '∗3', siteKind: 'point' },
-      ]);
       pointSites = [
         { f: 0, x: c3a[0], y: c3a[1], ang: 0, flip: false, corner: false, port: false, order: 3 },
         { f: 0, x: c3b[0], y: c3b[1], ang: 0, flip: true, corner: false, port: false, order: 3 },
@@ -510,15 +432,6 @@ export function modelOfEuclid(st) {
       mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0 }, { x: 0, y: 0, tx: Math.cos(Math.PI / 3), ty: Math.sin(Math.PI / 3) }, { x: 0, y: 0, tx: Math.cos((2 * Math.PI) / 3), ty: Math.sin((2 * Math.PI) / 3) }];
     } else {
       const mir = key === '*333', ang = mir ? Math.PI / 6 : 0;
-      features = featList(mir ? [
-        { key: 'k0', end: { k: 0 }, kind: 'corner', order: 3, name: '∗3₁', siteKind: 'point' },
-        { key: 'k1', end: { k: 1 }, kind: 'corner', order: 3, name: '∗3₂', siteKind: 'point' },
-        { key: 'k2', end: { k: 2 }, kind: 'corner', order: 3, name: '∗3₃', siteKind: 'point' },
-      ] : [
-        { key: 'f0', end: { f: 0 }, kind: 'cone', order: 3, name: 'P3', siteKind: 'point' },
-        { key: 'f1', end: { f: 1 }, kind: 'cone', order: 3, name: 'Q3', siteKind: 'point' },
-        { key: 'f2', end: { f: 2 }, kind: 'cone', order: 3, name: 'R3', siteKind: 'point' },
-      ]);
       pointSites = [
         { f: 0, x: 0, y: 0, ang, flip: false, corner: mir, port: false, order: 3 },
         { f: 1, x: c3a[0], y: c3a[1], ang, flip: false, corner: mir, port: false, order: 3 },
@@ -527,81 +440,100 @@ export function modelOfEuclid(st) {
       if (mir) mirrorLines = [{ x: 0, y: 0, tx: Math.cos(Math.PI / 6), ty: Math.sin(Math.PI / 6) }, { x: 0, y: 0, tx: Math.cos(Math.PI / 2), ty: Math.sin(Math.PI / 2) }, { x: 0, y: 0, tx: Math.cos((5 * Math.PI) / 6), ty: Math.sin((5 * Math.PI) / 6) }];
     }
     center = [0.5 * c3a[0], 0.5 * c3a[1]];
-  } else if (frieze) {
-    const h = friezeInit();
-    if (key === 'ii') {
-      features = featList([{ key: 'e0', end: { f: 0 }, kind: 'end', order: Infinity, name: '∞₁', siteKind: 'band' }, { key: 'e1', end: { f: 1 }, kind: 'end', order: Infinity, name: '∞₂', siteKind: 'band' }]);
-      bandSites = [{ f: 0, x: 0, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' }, { f: 1, x: 0, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' }];
-      transLines = [{ x: 0, y: 0, tx: L, ty: 0 }];
-    } else if (key === 'ix') {
-      features = featList([{ key: 'c1', end: { c: 1 }, kind: 'cross', name: '×', siteKind: 'band' }, { key: 'e0', end: { f: 0 }, kind: 'end', order: Infinity, name: '∞', siteKind: 'band' }]);
-      bandSites = [
-        { f: 0, x: 0, y: 0, ang: 0, flip: false, span: L, bounded: false, kind: 'cross' }, { f: 0, x: 0.5 * L, y: 0, ang: 0, flip: true, span: L, bounded: false, kind: 'cross' },
-        { f: 1, x: 0, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' }, { f: 1, x: 0.5 * L, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' },
-      ];
-      glideLines = [{ x: 0, y: 0, tx: 1, ty: 0 }];
-    } else if (key === 'i*') {
-      features = featList([{ key: 'c1', end: { c: 1 }, kind: 'mirror', name: '∗', siteKind: 'band' }, { key: 'e0', end: { f: 0 }, kind: 'end', order: Infinity, name: '∞', siteKind: 'band' }]);
-      bandSites = [...bandPair(0, 0, 0, 0, L, false, 'mirror'), { f: 1, x: 0, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' }, { f: 1, x: 0, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' }];
-      mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0 }];
-    } else if (key === '*ii') {
-      features = featList([
-        { key: 'c1', end: { c: 1 }, kind: 'mirror', name: '∗', siteKind: 'band' },
-        { key: 'e0', end: { f: 0 }, kind: 'end', order: Infinity, name: '∞₁', siteKind: 'band', onMirror: true },
-        { key: 'e1', end: { f: 1 }, kind: 'end', order: Infinity, name: '∞₂', siteKind: 'band', onMirror: true },
-      ]);
-      bandSites = [...vertMirrorBands(0), { f: 1, x: 0.25 * L, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' }, { f: 2, x: 0.25 * L, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' }];
-      mirrorLines = vertMirrorLines(h);
-      center = [0.25 * L, 0];
-    } else if (key === '22i') {
-      features = featList([{ key: 'f0', end: { f: 0 }, kind: 'cone', order: 2, name: 'P2', siteKind: 'point' }, { key: 'f1', end: { f: 1 }, kind: 'cone', order: 2, name: 'Q2', siteKind: 'point' }, { key: 'e0', end: { f: 2 }, kind: 'end', order: Infinity, name: '∞', siteKind: 'band' }]);
-      pointSites = [{ f: 0, x: 0, y: 0, ang: 0, flip: false, corner: false, port: false, order: 2 }, { f: 1, x: 0.5 * L, y: 0, ang: Math.PI / 2, flip: false, corner: false, port: false, order: 2 }];
-      bandSites = [{ f: 2, x: 0, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' }, { f: 2, x: 0, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' }];
-      center = [0.25 * L, 0];
-    } else if (key === '2*i') {
-      features = featList([{ key: 'f0', end: { f: 0 }, kind: 'cone', order: 2, name: 'P2', siteKind: 'point' }, { key: 'c1', end: { c: 1 }, kind: 'mirror', name: '∗', siteKind: 'band' }, { key: 'e0', end: { f: 1 }, kind: 'end', order: Infinity, name: '∞', siteKind: 'band', onMirror: true }]);
-      pointSites = [{ f: 0, x: 0.25 * L, y: 0, ang: 0, flip: false, corner: false, port: false, order: 2 }, { f: 0, x: 0.75 * L, y: 0, ang: 0, flip: true, corner: false, port: false, order: 2 }];
-      bandSites = [...vertMirrorBands(1), { f: 2, x: 0, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' }, { f: 2, x: 0.5 * L, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' }];
-      mirrorLines = vertMirrorLines(h); glideLines = [{ x: 0, y: 0, tx: 1, ty: 0 }]; center = [0.25 * L, 0];
-    } else if (key === '*22i') {
-      features = featList([{ key: 'k0', end: { k: 0 }, kind: 'corner', order: 2, name: '∗2₁', siteKind: 'point' }, { key: 'k1', end: { k: 1 }, kind: 'corner', order: 2, name: '∗2₂', siteKind: 'point' }, { key: 'e0', end: { f: 0 }, kind: 'end', order: Infinity, name: '∞', siteKind: 'band', onMirror: true }]);
-      pointSites = [{ f: 0, x: 0, y: 0, ang: 0, flip: false, corner: true, port: false, order: 2 }, { f: 1, x: 0.5 * L, y: 0, ang: 0, flip: false, corner: true, port: false, order: 2 }];
-      bandSites = [{ f: 2, x: 0, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' }, { f: 2, x: 0, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' }];
-      mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0 }, ...vertMirrorLines(h)]; center = [0.25 * L, 0];
-    }
-  } else if (rosette) {
-    const S = ROSETTE_CELL, c = 0.5 * S, n = rosette.n;
-    v1 = [S, 0]; v2 = [0, S];
-    const defs = [];
-    if (rosette.mirror && n >= 2) {
-      defs.push({ key: 'k0', end: { k: 0 }, kind: 'corner', order: n, name: '∗' + (n >= 10 ? `(${n})` : n), siteKind: 'point' });
-      pointSites = [{ f: 0, x: c, y: c, ang: Math.PI / 2, flip: false, corner: true, port: false, order: n }];
-    } else if (rosette.mirror) {
-      defs.push({ key: 'c1', end: { c: 1 }, kind: 'mirror', name: '∗', siteKind: 'band' });
-      bandSites = bandPair(0, c, c, Math.PI / 2, S, false, 'mirror');
-    } else if (n >= 2) {
-      defs.push({ key: 'f0', end: { f: 0 }, kind: 'cone', order: n, name: 'P' + (n >= 10 ? `(${n})` : n), siteKind: 'point' });
-      pointSites = [{ f: 0, x: c, y: c, ang: 0, flip: false, corner: false, port: false, order: n }];
-    } else {
-      pointSites = [{ f: 0, x: c, y: c, ang: 0, flip: false, corner: false, port: true, order: 0 }];
-    }
-    defs.push({ key: 'e0', end: { f: defs.length }, kind: 'end', order: Infinity, name: '•', siteKind: 'none', rosette: true, ...(rosette.mirror ? { onMirror: true } : {}) });
-    features = featList(defs);
-    if (rosette.mirror) {
-      for (let k = 0; k < n; k++) { const a = Math.PI / 2 + (Math.PI * k) / n; mirrorLines.push({ x: c, y: c, tx: Math.cos(a), ty: Math.sin(a), ...(n < 2 ? { c: 1 } : {}) }); }
-    }
-    center = [c, c];
-  } else {
-    throw new Error('euclidean: unknown key ' + key);
   }
+  return { v1, v2, pointSites, mirrorLines, glideLines, center };
+}
 
+/** A frieze: the strip of period L between the two open lines y = ±L/2. */
+function layFrieze(key, L) {
+  const h = 0.5 * L;
+  let pointSites = [], bandSites = [], mirrorLines = [], glideLines = [], transLines = [], center = [0, 0];
+  const openLines = [{ x: 0, y: h, tx: 1, ty: 0, side: 1 }, { x: 0, y: -h, tx: 1, ty: 0, side: -1 }];
+  // the feature `top` on the upper open line and `bottom` on the lower one
+  const openPair = (top, bottom = top, x = 0, xBottom = x) => [
+    { f: top, x, y: h, ang: 0, flip: true, span: L, bounded: false, kind: 'end' },
+    { f: bottom, x: xBottom, y: -h, ang: 0, flip: false, span: L, bounded: false, kind: 'end' },
+  ];
+  const vertMirrorLines = () => [
+    { x: 0, y: 0, tx: 0, ty: 1, bounded: true, yMin: -h, yMax: h },
+    { x: 0.5 * L, y: 0, tx: 0, ty: 1, bounded: true, yMin: -h, yMax: h },
+  ];
+  const vertMirrorBands = (f) => [
+    ...bandPair(f, 0, 0, Math.PI / 2, L, true, 'mirror'),
+    ...bandPair(f, 0.5 * L, 0, Math.PI / 2, L, true, 'mirror'),
+  ];
+
+  if (key === 'ii') {
+    bandSites = openPair(0, 1);
+    transLines = [{ x: 0, y: 0, tx: L, ty: 0 }];
+  } else if (key === 'ix') {
+    bandSites = [...crossPair(0, 0, L), ...openPair(1, 1, 0, 0.5 * L)];
+    glideLines = [{ x: 0, y: 0, tx: 1, ty: 0 }];
+  } else if (key === 'i*') {
+    bandSites = [...bandPair(0, 0, 0, 0, L, false, 'mirror'), ...openPair(1)];
+    mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0 }];
+  } else if (key === '*ii') {
+    bandSites = [...vertMirrorBands(0), ...openPair(1, 2, 0.25 * L)];
+    mirrorLines = vertMirrorLines();
+    center = [0.25 * L, 0];
+  } else if (key === '22i') {
+    pointSites = [{ f: 0, x: 0, y: 0, ang: 0, flip: false, corner: false, port: false, order: 2 }, { f: 1, x: 0.5 * L, y: 0, ang: Math.PI / 2, flip: false, corner: false, port: false, order: 2 }];
+    bandSites = openPair(2);
+    center = [0.25 * L, 0];
+  } else if (key === '2*i') {
+    pointSites = [{ f: 0, x: 0.25 * L, y: 0, ang: 0, flip: false, corner: false, port: false, order: 2 }, { f: 0, x: 0.75 * L, y: 0, ang: 0, flip: true, corner: false, port: false, order: 2 }];
+    bandSites = [...vertMirrorBands(1), ...openPair(2, 2, 0, 0.5 * L)];
+    mirrorLines = vertMirrorLines(); glideLines = [{ x: 0, y: 0, tx: 1, ty: 0 }]; center = [0.25 * L, 0];
+  } else {
+    pointSites = [{ f: 0, x: 0, y: 0, ang: 0, flip: false, corner: true, port: false, order: 2 }, { f: 1, x: 0.5 * L, y: 0, ang: 0, flip: false, corner: true, port: false, order: 2 }];
+    bandSites = openPair(2);
+    mirrorLines = [{ x: 0, y: 0, tx: 1, ty: 0 }, ...vertMirrorLines()]; center = [0.25 * L, 0];
+  }
+  return { v1: [L, 0], v2: null, pointSites, bandSites, mirrorLines, glideLines, transLines, openLines, center };
+}
+
+/** A rosette: its one point, or its one mirror, in the middle of a square cell that nothing repeats. */
+function layRosette({ n, mirror }) {
+  const S = ROSETTE_CELL, c = 0.5 * S, mirrorLines = [];
+  if (mirror) {
+    for (let k = 0; k < n; k++) { const a = Math.PI / 2 + (Math.PI * k) / n; mirrorLines.push({ x: c, y: c, tx: Math.cos(a), ty: Math.sin(a), ...(n < 2 ? { c: 1 } : {}) }); }
+  }
+  const alone = mirror && n < 2;
+  return {
+    v1: [S, 0], v2: [0, S], mirrorLines, center: [c, c],
+    pointSites: alone ? [] : [{ f: 0, x: c, y: c, ang: mirror ? Math.PI / 2 : 0, flip: false, corner: mirror, port: n < 2, order: n < 2 ? 0 : n }],
+    bandSites: alone ? bandPair(0, c, c, Math.PI / 2, S, false, 'mirror') : [],
+  };
+}
+
+/**
+ * Compute exact Euclidean geometry for state `st`:
+ *   lattice: { v1, v2, det, area, pgOrder } (v2 is null for friezes)
+ *   features: feature descriptors
+ *   pointSites: [{ f, x, y, ang, flip, corner, port, order }] in one primitive cell
+ *   bandSites: [{ f, x, y, ang, flip, span, bounded, kind }] in one primitive cell
+ *   mirrorLines: [{ x, y, tx, ty, bounded?, yMin?, yMax?, c? }] in one primitive cell
+ *   glideLines: [{ x, y, tx, ty, c? }] in one primitive cell
+ *   waistLines: [{ x, y, tx, ty, c }] in one primitive cell
+ *   openLines: [{ x, y, tx, ty, side }] (frieze open-end guide lines y = +-L/2)
+ *   tileFrames: [{ M, flip }] (point-group / cell tiles in one primitive cell, for commas & checks)
+ *   center: [cx, cy] default view center in model coordinates
+ */
+export function modelOfEuclid(st) {
+  const key = st.key, L = st.len, tw = st.tw || 0;
+  const meta = metaOf(key), frieze = !!meta.frieze;
+  const rosette = meta.rosette ? rosetteOfKey(key) : null;
+  const {
+    v1, v2, center, pointSites, bandSites = [], mirrorLines, glideLines = [], waistLines = [], transLines = [], openLines = [],
+  } = rosette ? layRosette(rosette) : frieze ? layFrieze(key, L) : meta.dim ? layMovable(key, L, tw) : layRigid(key);
+  const pgOrder = meta.pg || 1;
   const det = v2 ? Math.abs(v1[0] * v2[1] - v1[1] * v2[0]) : 0;
   const area = rosette ? 0 : v2 ? det / pgOrder : 0;
 
   return {
     key, frieze, iuc: meta.iuc, dim: meta.dim,
     L, tw, v1, v2, det, area, pgOrder,
-    features, pointSites, bandSites, mirrorLines, glideLines, waistLines, transLines, openLines, center,
+    features: featuresOfKey(key), pointSites, bandSites, mirrorLines, glideLines, waistLines, transLines, openLines, center,
     ...(rosette ? { rosette: { n: rosette.n, mirror: rosette.mirror, cell: ROSETTE_CELL } } : {}),
   };
 }
@@ -630,7 +562,7 @@ export function defaultEuclid(sig) {
 }
 
 export function featuresEuclid(st) {
-  return modelOfEuclid(st).features;
+  return featuresOfKey(st.key);
 }
 
 export function rangeEuclid(st) {
@@ -848,7 +780,7 @@ export function sceneEuclid(st, R = 4, opts = null) {
       // Find step between parallel copies from lattice translations
       const d1 = m.rosette ? 0 : Math.abs(nx * (V[0] * m.v1[0] + V[1] * m.v1[1]) + ny * (V[3] * m.v1[0] + V[4] * m.v1[1]));
       const d2 = m.rosette ? 0 : m.v2 ? Math.abs(nx * (V[0] * m.v2[0] + V[1] * m.v2[1]) + ny * (V[3] * m.v2[0] + V[4] * m.v2[1])) : 0;
-      let step = 0;
+      let step;
       if (d1 > 1e-7 && d2 > 1e-7) {
         // Minimal non-zero spacing of a*d1 + b*d2: ratio is always small rational (1, 1/2, 2, etc.)
         const r = Math.min(d1, d2), M = Math.max(d1, d2);
@@ -886,7 +818,7 @@ export function sceneEuclid(st, R = 4, opts = null) {
 
   addLineFamily(m.mirrorLines, lines, { mirror: true });
   addLineFamily(m.waistLines,  lines, { waist: true, trans: true }, true);
-  addLineFamily(m.transLines || [], lines, { trans: true }, true);
+  addLineFamily(m.transLines, lines, { trans: true }, true);
   addLineFamily(m.openLines,   lines, { open: true });
   addLineFamily(m.glideLines,  glides, { glide: true }, true);
 
