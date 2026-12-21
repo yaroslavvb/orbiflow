@@ -21,7 +21,7 @@ import { marked, markPath } from './marks.js';
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
-import { stampOf, stepCoastingTail, trimTrail, gestureReleaseVelocity, GEST_R, createTwinTracker, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
+import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
@@ -2210,7 +2210,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     wStop();
     pts.clear();
     trail = [];
-    gForget();
+    gest.reset();
     target = goal.c.slice();
     radius = goal.r;
     smeared = false;
@@ -2478,14 +2478,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // fingers turn, about the line of sight, by the angle they turn. (Until 3 Dec 2026 a twist turned the figure about
   // its upright axis, the only turn of that kind a view with a fixed up could make; a slide cannot make this one, so
   // with it the hand can reach every view.) And a pinch zooms the figure, where in Safari it used to zoom the whole page.
-  // ev.scale and ev.rotation (degrees, clockwise positive) are counted from the start of the gesture; what moves the
-  // figure is what they changed by since they were last seen. A pinch and a twist made together may come as one run
-  // of events or as two that overlap, each with the other's number at rest (1, or 0): so each has its own count, a
-  // number at rest is not read, and the counts begin anew only when no run is under way. A number that leaps (a run
-  // whose start or end was not seen here) is taken up from where it is, and moves nothing. Both go through the
-  // wheel's smoother, a frame at a time. Two fingers on a touch screen are pointers (above); their gesture events
-  // are let go.
-  const DEG = Math.PI / 180, PINCH_LEAP = 0.35, TWIST_LEAP = 40;
+  // What the events tell is release.js createGestureTracker's to read. Both go through the wheel's smoother, a frame at
+  // a time. Two fingers on a touch screen are pointers (above); their gesture events are let go.
   // A pinch and a twist made together both move the figure, each from its first event on. His note of Tue 8 Dec 2026,
   // 14:28, in Safari on the Mac: "I can rotate with fingers and I can zoom out, but there is no simultaneous zoom and
   // rotation, so it should handle the same way as, uh, is done on the iPad". From Fri 4 Dec to then each of the two
@@ -2493,60 +2487,31 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // slack from the page: macOS sends a pinch or a twist only once it has made out that the fingers are making one.
   // Held back twice, the one that came second seldom came at all. (Fingers on the glass are pointers, above, and
   // keep the slack the page gives them: there nobody else tells a pinch from a twist.)
-  // gSeamZm, gSeamRo: a second run has begun, or one of two has ended, with the fingers still on the pad. WebKit
-  // keeps one count of each number (its public source: EventHandler.h, m_gestureLastDiameter and
-  // m_gestureLastRotation), made up from what each trackpad event adds; whether it counts on across such a seam or
-  // begins again from rest is in the part of it that is not public. So the next number is read against both, where
-  // the count stood and rest, and the nearer is what Safari did: nothing leaps either way.
-  let gRuns = 0, gScale = 1, gRot = 0, gRotAcc = 0, gZoomAcc = 0, gSeamZm = false, gSeamRo = false;
-  const gRotTrail = [], gZoomTrail = [];
-  const gForget = () => { gRuns = 0; gScale = 1; gRot = 0; gRotAcc = 0; gZoomAcc = 0; gRotTrail.length = 0; gZoomTrail.length = 0; gSeamZm = false; gSeamRo = false; };
+  const gest = createGestureTracker();
   canvas.addEventListener('gesturestart', (ev) => {
     ev.preventDefault();
-    if (gRuns <= 0) {
-      if (run) { run = null; if (onIdle) onIdle(); request(); }
-      gForget();
-    } else { gSeamZm = true; gSeamRo = true; }
-    gRuns++;
+    if (gest.runs <= 0 && run) { run = null; if (onIdle) onIdle(); request(); }
+    gest.start();
   }, { passive: false });
   canvas.addEventListener('gesturechange', (ev) => {
     ev.preventDefault();
     if (pts.size >= 2) return;
-    const sc = Number.isFinite(ev.scale) && ev.scale > 0 && ev.scale !== 1 ? ev.scale : null, ro = Number.isFinite(ev.rotation) && ev.rotation !== 0 ? ev.rotation : null;
-    if (gRuns <= 0) { gForget(); gRuns = 1; gScale = sc || 1; gRot = ro || 0; return; }
-    let dZm = 0, dRo = 0;
-    if (sc !== null) {
-      if (gSeamZm) { gSeamZm = false; if (Math.abs(Math.log(sc)) < Math.abs(Math.log(sc / gScale))) gScale = 1; }
-      const d = Math.log(sc / gScale); gScale = sc; if (Math.abs(d) < PINCH_LEAP) dZm = d;
-    }
-    if (ro !== null) {
-      if (gSeamRo) { gSeamRo = false; if (Math.abs(ro) < Math.abs(ro - gRot)) gRot = 0; }
-      const d = ro - gRot; gRot = ro; if (Math.abs(d) < TWIST_LEAP) dRo = d;
-    }
+    if (!gest.read(ev)) return;
+    const { dZm, dRo } = gest;
     if (!dZm && !dRo) return;
     const t = performance.now(), s = stampOf(ev);
-    if (dZm) {
-      gZoomAcc += dZm;
-      gZoomTrail.push({ x: gZoomAcc * GEST_R, y: 0, t, s });
-      trimTrail(gZoomTrail, t, 140);
-      wRemZm += dZm;
-    }
-    if (dRo) {
-      gRotAcc += dRo * DEG;
-      gRotTrail.push({ x: gRotAcc * GEST_R, y: 0, t, s });
-      trimTrail(gRotTrail, t, 140);
-      wRemRo -= dRo * DEG;
-    }
+    if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
+    if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
     run = null;
     if (!wheeling) { wheeling = true; wPrev = 0; }
     request();
   }, { passive: false });
   canvas.addEventListener('gestureend', (ev) => {
     ev.preventDefault();
-    gRuns = Math.max(0, gRuns - 1);
-    if (gRuns > 0) { gSeamZm = true; gSeamRo = true; return; }
-    const gv = !calm && pts.size < 2 ? gestureReleaseVelocity(gRotTrail, gZoomTrail, stampOf(ev)) : null;
-    gForget();
+    gest.end();
+    if (gest.runs > 0) return;
+    const gv = !calm && pts.size < 2 ? gest.release(stampOf(ev)) : null;
+    gest.reset();
     if (gv) {
       if (gv.w) { wRemRo = 0; wLeadRo = 0; }
       if (gv.z) { wRemZm = 0; wLeadZm = 0; }
@@ -2557,8 +2522,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
   }, { passive: false });
   // (a run whose end never came here is not waited for: the pointer gone from the figure, or the window from the front, ends it)
-  canvas.addEventListener('pointerleave', gForget);
-  if (typeof window !== 'undefined') window.addEventListener('blur', gForget);
+  canvas.addEventListener('pointerleave', gest.reset);
+  if (typeof window !== 'undefined') window.addEventListener('blur', gest.reset);
   canvas.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     // (as before: Left and Right turn the figure as a hand moving that way does; Up and Down move the eye up and

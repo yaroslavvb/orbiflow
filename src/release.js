@@ -177,6 +177,67 @@ export function gestureReleaseVelocity(rotTrail, zoomTrail, up = NaN, { allowSpi
   return w || z ? { w, z, r: GEST_R } : null;
 }
 
+const DEG = Math.PI / 180, PINCH_LEAP = 0.35, TWIST_LEAP = 40;
+/**
+ * What Safari tells of two fingers on a trackpad in its gesture events, for the Pattern and the Surface. ev.scale and
+ * ev.rotation (degrees, clockwise positive) are counted from the start of the gesture; what moves the picture is what
+ * they changed by since they were last seen. A pinch and a twist made together may come as one run of events or as two
+ * that overlap, each with the other's number at rest (1, or 0): so each has its own count, a number at rest is not
+ * read, and the counts begin anew only when no run is under way. A number that leaps (a run whose start or end was not
+ * seen here) is taken up from where it is, and moves nothing.
+ *   T.runs                 how many runs are under way;  T.start(), T.end()  one more, one fewer;  T.reset()  none
+ *   T.read(ev)             takes a gesturechange in: what it changed is T.dZm (the log of the scale) and T.dRo (radians,
+ *                          clockwise). False where no run was under way: its numbers are only taken up
+ *   T.zoomed(d, t, s), T.turned(d, t, s)   the picture went that far, at the page's time t and the event's own s (ms)
+ *   T.release(up, opts)    the speeds the fingers let go with (gestureReleaseVelocity)
+ */
+export function createGestureTracker() {
+  const rotTrail = [], zoomTrail = [];
+  let scale = 1, rot = 0, rotAcc = 0, zoomAcc = 0;
+  // seamZm, seamRo: a second run has begun, or one of two has ended, with the fingers still on the pad. WebKit
+  // keeps one count of each number (its public source: EventHandler.h, m_gestureLastDiameter and
+  // m_gestureLastRotation), made up from what each trackpad event adds; whether it counts on across such a seam or
+  // begins again from rest is in the part of it that is not public. So the next number is read against both, where
+  // the count stood and rest, and the nearer is what Safari did: nothing leaps either way.
+  let seamZm = false, seamRo = false;
+  const mark = (trail, far, t, s) => { trail.push({ x: far * GEST_R, y: 0, t, s }); trimTrail(trail, t, 140); };
+  const T = {
+    runs: 0, dZm: 0, dRo: 0,
+    reset() {
+      T.runs = 0; scale = 1; rot = 0; rotAcc = 0; zoomAcc = 0;
+      rotTrail.length = 0; zoomTrail.length = 0;
+      seamZm = false; seamRo = false;
+    },
+    start() {
+      if (T.runs <= 0) T.reset(); else { seamZm = true; seamRo = true; }
+      T.runs++;
+    },
+    end() {
+      T.runs = Math.max(0, T.runs - 1);
+      if (T.runs > 0) { seamZm = true; seamRo = true; }
+    },
+    read(ev) {
+      const sc = Number.isFinite(ev.scale) && ev.scale > 0 && ev.scale !== 1 ? ev.scale : null;
+      const ro = Number.isFinite(ev.rotation) && ev.rotation !== 0 ? ev.rotation : null;
+      if (T.runs <= 0) { T.reset(); T.runs = 1; scale = sc || 1; rot = ro || 0; return false; }
+      T.dZm = 0; T.dRo = 0;
+      if (sc !== null) {
+        if (seamZm) { seamZm = false; if (Math.abs(Math.log(sc)) < Math.abs(Math.log(sc / scale))) scale = 1; }
+        const d = Math.log(sc / scale); scale = sc; if (Math.abs(d) < PINCH_LEAP) T.dZm = d;
+      }
+      if (ro !== null) {
+        if (seamRo) { seamRo = false; if (Math.abs(ro) < Math.abs(ro - rot)) rot = 0; }
+        const d = ro - rot; rot = ro; if (Math.abs(d) < TWIST_LEAP) T.dRo = d * DEG;
+      }
+      return true;
+    },
+    zoomed(d, t, s) { zoomAcc += d; mark(zoomTrail, zoomAcc, t, s); },
+    turned(d, t, s) { rotAcc += d; mark(rotTrail, rotAcc, t, s); },
+    release: (up, opts) => gestureReleaseVelocity(rotTrail, zoomTrail, up, opts),
+  };
+  return T;
+}
+
 /** Shared two-finger touch release constants for Pattern and Surface (n-1214-091547); TWIN_SPREAD: a pair no further apart (px) tells no turn and no zoom. */
 export const TWIN_LIFT = 70, TWIN_SLIDES = 1.5, TWIN_MIX = 0.5, TWIN_SPREAD = 24;
 

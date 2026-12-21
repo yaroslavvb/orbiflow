@@ -5,7 +5,7 @@ import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import {
-  flingVelocity, gestureReleaseVelocity, stepCoastingTail, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, TWIN_SPREAD, stampOf, trimTrail, atMost,
+  flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, TWIN_SPREAD, stampOf, trimTrail, atMost,
   RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
 } from './release.js';
 import { createWheelKind, wheelLooks, wheelZoom, wheelTurn } from './wheel-kind.js';
@@ -1430,30 +1430,22 @@ export function attachPatternGestures(
   // page under a twist). The picture turns by that angle about the point of the pattern under the pointer, made
   // once a frame as the twin's turn is (onTurn). Chrome and Firefox on a Mac send a pinch as a wheel with ctrl (not
   // taken here: the browser zooms the page) and are told NOTHING of a twist, so there is nothing to listen to there.
-  // A number that leaps (a run whose start was not seen here) is taken up from where it is and turns nothing; two
-  // fingers on a touch screen are pointers, and their gesture events are let go.
-  const DEG = Math.PI / 180, PINCH_LEAP = 0.35, TWIST_LEAP = 40;
+  // Two fingers on a touch screen are pointers, and their gesture events are let go.
   let shiftRest = 0;
   // A pinch and a twist made together both move the picture, each from its first event on (his note of Tue 8 Dec
   // 2026, 14:28, in Safari on the Mac: "I can rotate with fingers and I can zoom out, but there is no simultaneous
   // zoom and rotation, so it should handle the same way as, uh, is done on the iPad"). From Fri 4 Dec to then each
   // was held back while the other was on, until it had gone 7 degrees or 8 % by itself; a trackpad needs no such
   // slack from the page, since macOS sends a pinch or a twist only once it has made out that the fingers are making
-  // one. seamZm, seamRo: a second run has begun, or one of two has ended, with the fingers still on the pad; Safari
-  // may count its two numbers on from where they stood or begin them again from rest (that part of WebKit is not
-  // public), so the next number is read against both and the nearer is taken (gl3.js has the same, and the reasons).
+  // one (what the events tell is release.js createGestureTracker's to read).
   const gest = {
-    runs: 0, rot: 0, scale: 1, rotAcc: 0, zoomAcc: 0,
-    rotTrail: [], zoomTrail: [],
-    turn: 0, seamZm: false, seamRo: false,
-    x: 0, y: 0, ax: 0, ay: 0, hasPos: false,
+    tracker: createGestureTracker(),
+    turn: 0, x: 0, y: 0, ax: 0, ay: 0, hasPos: false,
     made: false, over: false,
   };
   let gTurnPrev = 0;
   const gReset = () => {
-    gest.runs = 0; gest.rot = 0; gest.scale = 1; gest.rotAcc = 0; gest.zoomAcc = 0;
-    gest.rotTrail.length = 0; gest.zoomTrail.length = 0;
-    gest.seamZm = false; gest.seamRo = false; gest.hasPos = false;
+    gest.tracker.reset(); gest.hasPos = false;
     gTurnBurst.reset(); gTurnPrev = 0;
   };
   const gForget = () => {
@@ -1473,15 +1465,15 @@ export function attachPatternGestures(
   D.gesture = (ev) => {
     const r = getRect(), has = Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY) && (ev.clientX || ev.clientY);
     const inRect = has && ev.clientX >= r.left && ev.clientX <= r.left + r.width && ev.clientY >= r.top && ev.clientY <= r.top + r.height;
-    if (ev.type === 'gestureend' && gest.runs > 0) {
+    if (ev.type === 'gestureend' && gest.tracker.runs > 0) {
       ev.preventDefault();
       if (pts.size) return true;
-      gest.runs = Math.max(0, gest.runs - 1);
-      if (gest.runs > 0) { gest.seamZm = true; gest.seamRo = true; return true; }
+      gest.tracker.end();
+      if (gest.tracker.runs > 0) return true;
       const remTurn = gTurnBurst.drainAll().r0;
       if (remTurn) gest.turn += remTurn;
       flushGestureTurn();
-      const gv = !calm && D.kind !== 'B' ? gestureReleaseVelocity(gest.rotTrail, gest.zoomTrail, stampOf(ev), { allowSpin: !D.lockY }) : null;
+      const gv = !calm && D.kind !== 'B' ? gest.tracker.release(stampOf(ev), { allowSpin: !D.lockY }) : null;
       let w = gv ? gv.w : 0, z = gv ? gv.z : 0;
       if (z && zoomWall && z * zoomWall > 0) z = 0;
       let cx = gest.hasPos ? gest.x : getCx(), cy = gest.hasPos ? gest.y : getCy();
@@ -1512,54 +1504,36 @@ export function attachPatternGestures(
     ev.preventDefault();
     if (pts.size) return true;                                             // (fingers on the glass: the twin's)
     if (ev.type === 'gesturestart') {
-      if (gest.runs <= 0) {
+      if (gest.tracker.runs <= 0) {
         if (run) { run = null; if (!wheeling) onPanEnd(); }
         if (turning) clearTurn();
         gReset();
         zoomWall = 0;
         const atPt = D.toPoint(x, y);
         gest.x = x; gest.y = y; gest.ax = atPt ? x : getCx(); gest.ay = D.lockY ? getCy() : (atPt ? y : getCy()); gest.hasPos = true;
-      } else {
-        gest.seamZm = true; gest.seamRo = true;
       }
-      gest.runs++;
+      gest.tracker.start();
       return true;
     }
     if (ev.type === 'gestureend') return true;
-    const sc = Number.isFinite(ev.scale) && ev.scale > 0 && ev.scale !== 1 ? ev.scale : null;
-    const ro = Number.isFinite(ev.rotation) && ev.rotation !== 0 ? ev.rotation : null;
     const atPt = D.toPoint(x, y);
     const ax = atPt ? x : getCx(), ay = D.lockY ? getCy() : (atPt ? y : getCy());
-    if (gest.runs <= 0) {
-      gReset();
-      gest.runs = 1; gest.rot = ro || 0; gest.scale = sc || 1;
+    if (!gest.tracker.read(ev)) {
+      gTurnBurst.reset(); gTurnPrev = 0;
       gest.x = x; gest.y = y; gest.ax = ax; gest.ay = ay; gest.hasPos = true;
       return true;
     }
-    let dZm = 0, dRo = 0;
-    if (sc !== null) {
-      if (gest.seamZm) { gest.seamZm = false; if (Math.abs(Math.log(sc)) < Math.abs(Math.log(sc / gest.scale))) gest.scale = 1; }
-      const d = Math.log(sc / gest.scale); gest.scale = sc; if (Math.abs(d) < PINCH_LEAP) dZm = d;
-    }
-    if (ro !== null) {
-      if (gest.seamRo) { gest.seamRo = false; if (Math.abs(ro) < Math.abs(ro - gest.rot)) gest.rot = 0; }
-      const d = ro - gest.rot; gest.rot = ro; if (Math.abs(d) < TWIST_LEAP) dRo = d;
-    }
-    if (D.kind === 'B' || D.lockY || !atPt) dRo = 0;
+    const dZm = gest.tracker.dZm, dRo = D.kind === 'B' || D.lockY || !atPt ? 0 : gest.tracker.dRo;
     if (inRect || !gest.hasPos) { gest.x = x; gest.y = y; gest.ax = ax; gest.ay = ay; gest.hasPos = true; }
     const t = performance.now(), s = stampOf(ev);
     let any = false;
     if (dZm) {
-      gest.zoomAcc += dZm;
-      gest.zoomTrail.push({ x: gest.zoomAcc * GEST_R, y: 0, t, s });
-      trimTrail(gest.zoomTrail, t, 140);
+      gest.tracker.zoomed(dZm, t, s);
       run = null; queueZoom(dZm, ax, ay, 0, 'gesture', s, t); any = true;
     }
     if (dRo) {
-      gest.rotAcc += dRo * DEG;
-      gest.rotTrail.push({ x: gest.rotAcc * GEST_R, y: 0, t, s });
-      trimTrail(gest.rotTrail, t, 140);
-      gTurnBurst.push(0, 0, -dRo * DEG, 0, s, t); gest.x = x; gest.y = y; any = true;
+      gest.tracker.turned(dRo, t, s);
+      gTurnBurst.push(0, 0, -dRo, 0, s, t); gest.x = x; gest.y = y; any = true;
     }
     if (any) onMotion();
     return true;
@@ -1990,7 +1964,7 @@ export function attachPatternGestures(
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
   D.moving = () => wheeling || zooming || turning || !!pend || !!run || !!(twin && (twin.dirty || twin.mask)) || twinPend.has || twinCarry.left > 0 || !!gest.turn || gest.over || gTurnBurst.active() || wBurst.active() || zBurst.active() || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
-  D.hasHand = () => pts.size > 0 || gest.runs > 0;
+  D.hasHand = () => pts.size > 0 || gest.tracker.runs > 0;
   /**
    * Where the hand is that moves the picture, or last was (a run, a swipe being played out): { x, y, r }, px of the
    * picture's frame; r is half of how far two fingers are apart, 0 for one finger, a mouse, a wheel (whose hand is
