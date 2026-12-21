@@ -12,12 +12,12 @@ import { FN_PRINT, canUseFnPrint } from './print-kinds.js';
 import { toyOf, withoutToy } from './toy.js';
 
 export function createPageLayout({
-  page, els, $, rootEl, still, fluid, ensureGeoFresh, cutBtnEl, stage2, stage, disc, paneBridge, paneBuild, pageFidelity,
+  page, els, $, rootEl, still, fluid, ensureGeoFresh, stage2, stage, disc, paneBridge, paneBuild, pageFidelity,
   endStreak, fidelity, governor, getTcDialog, getCentreUI, viewsUI, closeViewsNote, getAbout, zipNow, closeGuests, drawSync,
   getPlayCtrl, stopPlay, say, syncCards, flushSlide, address, syncTorus, closePrintMenu, setPrint, getChromeUI,
 }) {
   const print = page.print;
-  const { barEl, workEl, stage3El, slotMain, slotSmall, decBtn } = els;
+  const { barEl, workEl, stage3El, slotMain, slotSmall, decBtn, cutBtnEl } = els;
 
   const wideMq = workEl && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null;
   const shortSideMq = workEl && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 5/4) and (pointer: coarse) and (max-height: 560px)') : null;
@@ -151,7 +151,7 @@ export function createPageLayout({
     if (shown2() && paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
     stage.setCuff(on, still || !page.figure.cuffSet);
     redrawAll();
-    if (drawSync) drawSync();
+    drawSync();
     if (on && !page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
       setPrint(FN_PRINT, false, { explicit: false, quiet: true });
     }

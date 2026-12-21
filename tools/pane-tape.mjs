@@ -93,16 +93,18 @@ function closeOf(code, open) {
   return -1;
 }
 
+/** Where a tree keeps that block: page-copies.js, and page.js until Mon 21 Dec 2026. */
+const CLOCKS_HOMES = ['src/page-copies.js', 'src/page.js'];
+
 /**
- * page.js's block around the pane for the Clocks (`{ const paneDraw = disc.draw, ... }`): its text between the braces,
+ * The page's block around the pane for the Clocks (`{ const paneDraw = disc.draw, ... }`): its text between the braces,
  * which the recorder runs around the pane. Throws where the tree has no such block (the painters' lane P3 moves it:
  * the tape must then be taught the new seam).
  */
 export function clocksBlockOf(root) {
-  const file = path.join(root, 'src', 'page.js');
-  const text = fs.readFileSync(file, 'utf8'), code = codeOf(text);
-  const at = code.indexOf('const paneDraw = disc.draw');
-  if (at < 0) throw new Error(`${file}: no block "const paneDraw = disc.draw" (the Clocks' wrapping of the pane): the tape must be taught where the Clocks are now`);
+  const texts = CLOCKS_HOMES.map((f) => path.join(root, f)).filter((f) => fs.existsSync(f)).map((file) => { const text = fs.readFileSync(file, 'utf8'), code = codeOf(text); return { file, text, code, at: code.indexOf('const paneDraw = disc.draw') }; });
+  const { file, text, code, at } = texts.find((t) => t.at >= 0) || {};
+  if (!file) throw new Error(`${root}: no block "const paneDraw = disc.draw" (the Clocks' wrapping of the pane) in ${CLOCKS_HOMES.join(' or ')}: the tape must be taught where the Clocks are now`);
   const open = code.lastIndexOf('{', at);
   const close = open < 0 ? -1 : closeOf(code, open);
   if (close < 0) throw new Error(`${file}: the Clocks' block does not close`);

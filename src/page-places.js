@@ -1,0 +1,299 @@
+// page-places.js — home, and the places that the picture can be brought to: a feature, a generator, a cut.
+//
+//   centre(keepGo)          home: no zoom, no turn, the surface's own frame
+//   wayHome()               Reload, by every hand: the place that is kept, the generator Play goes by, or home
+//   placeChosen(pt)         a place of Reload's list; keptPlace() is the one it goes to
+//   centreOnWayId(id), centreOnGen(base, set, gen), wayChosen()   a generator, by Play's list or by Time + Color's
+//   showCut(id)             the picture glides until the cut's line runs through its middle: stepGlide, frame by frame
+//   lightPlace(pt)          the generator of a place is drawn over the picture while a pointer is on it in the list
+
+import { request } from './loop.js';
+import { pan, recentre, forgetCam } from './model.js';
+import { scene } from './pattern.js';
+import { uhpBorelMotion, toUhp, chartGeom } from './chart.js';
+import { standOnBand, nearerWayUp, layPart } from './band-line.js';
+import { euclidSubtype, isFrieze, defaultRiemannView } from './euclid-chart.js';
+import { mul, inv, frameToward, dist, footOn, pointOn, tidy, straightStep, partStep, ORIGIN } from './hyp.js';
+import { stepSphere } from './sphere.js';
+import { picToDomMatrix } from './fluid-domain.js';
+import { tcGens } from './tc-kernel.js';
+import { describeIso, invIso, mul3 } from './tc-group.js';
+import { isoTargetOf } from './play-controller.js';
+import { aimedStep } from './page-views.js';
+import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
+
+export function createPagePlaces({
+  page, ask, funnelAim, still, fluid, clocksCamAnew, disc, pane, settleAll, panePush, paneBuild, getPageLoop, pageFidelity,
+  fidelity, governor, say, cutName, unslide, refreshPreview, finishMoves, openAxis, syncRingCopies, syncLockY, moveStep,
+  fenceFlat, playCtrl, stopPlay, ensureScene, address, touch, tcCardBase, getTcOverlay,
+}) {
+  const { onBand, activeEuclidChart } = ask;
+  const { uhpAngleFor, aim, aimNow, aimedDisc } = funnelAim;
+
+  /**
+   * The picture is brought home. `keepGo`: Play as it was asked for (playCtrl.asked()), where the caller takes it up
+   * again after the move (centreOn, centreOnWay, wayHome): it is then set aside and not stopped.
+   */
+  function centre(keepGo = null) {
+    const sl = pageFidelity.getSkipLog();
+    if (sl) sl.recordEvent('centre', { from: page.view.patZoom, to: 1 });
+    fidelity.suppress(450);
+    if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
+    governor.suppressMotionAdaptation(1500);
+    pageFidelity.resetFidelityZoom(1);
+    getPageLoop().resetRestOnCentre();
+    page.pane.sharpAnchor = null;
+    if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
+    page.hand.glide = null; if (keepGo) playCtrl.clearPlay(); else stopPlay(); unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
+    page.view.patZoom = 1;
+    page.view.patLogZoom = 0;
+    if (disc.setDeep) disc.setDeep(null);
+    if (disc.setViewOffset) disc.setViewOffset(0, 0);
+    if (disc.setZoom) disc.setZoom(1);
+    if (pane && pane.setZoom) pane.setZoom(1, { sync: false });
+    disc.stop(); disc.resetNames();
+    page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; clocksCamAnew();
+    recentre(page.view.m);
+    if (page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
+    if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
+    if (page.view.m.kind === 'E') {
+      const sub = euclidSubtype(page.view.m) || 'wallpaper';
+      page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub;
+      if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
+      if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
+      syncRingCopies();
+      syncLockY();
+    }
+    aim.top = aim.bot = false;
+    { const turned = aim.turns; aimNow(true); if (aim.turns !== turned) forgetCam(page.view.m); }
+    if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined; }
+    paneBuild(false, true); refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; request(); address();
+  }
+  function showCut(id) {
+    if (page.view.m.kind !== 'H') return;
+    finishMoves(); page.hand.glide = null; stopPlay();
+    page.hand.farCut = null;
+    ensureScene();
+    const of = (list) => list.filter((l) => String(l.c) === String(id));
+    let lines = page.pane.sc ? of(page.pane.sc.lines) : [];
+    if (!lines.length) lines = of(scene(page.view.m, 7, { cache: false }).lines);
+    if (!lines.length) { say(`No line of ${cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
+    let best = lines[0];
+    for (const l of lines) if (Math.abs(l.n[2]) < Math.abs(best.n[2])) best = l;
+    const foot = footOn(ORIGIN, best.n), d = dist(ORIGIN, foot) - 0.002;
+    const name = cutName(id), Name = name[0].toUpperCase() + name.slice(1);
+    // (on the band the cut's waist is laid level in the middle as well: the chart then shows what goes round that cut, and
+    // Play slides the sheet along it)
+    const lay = onBand() ? nearerWayUp(best.n) : undefined;
+    if (!(d > 1e-3) && !(lay && Math.abs(lay[0]) > 1e-6)) { say(`<b>${Name}</b> runs through the middle of the pattern already.`); return; }
+    page.hand.glide = { id, p: foot, b: pointOn(frameToward(foot, ORIGIN), d), lay, e: 0, t0: 0 };
+    say(`<b>${Name}</b> runs through the middle of the pattern now: its sliders move the side across it.`);
+    if (still) stepGlide(Infinity);
+    request();
+  }
+  function stepGlide(t, dtMs = NaN) {
+    const g = page.hand.glide;
+    if (!g) return false;
+    let u;
+    if (!Number.isFinite(t)) u = 1;
+    else if (Number.isFinite(dtMs) && dtMs > 0) { g.elapsed = (g.elapsed || 0) + dtMs; u = Math.min(1, g.elapsed / 420); }
+    else { if (!g.t0) g.t0 = t; u = Math.min(1, (t - g.t0) / 420); }
+    const e = u * u * (3 - 2 * u);
+    if (e > g.e) {
+      const share = u >= 1 ? 1 : (e - g.e) / (1 - g.e);
+      g.e = e;
+      if (page.view.chartKind === 'uhp') {
+        const G = chartGeom('uhp', 2, 2, page.view.uhpAngle);
+        const left = uhpBorelMotion(page.view.uhpAngle, toUhp(G, g.p), toUhp(G, g.b));
+        if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, rootPart: left.part, frac: share });
+      } else if (g.lay) {
+        const n = g.lay, part = (f) => layPart(n, f);
+        if (moveStep({ S: part(share), part, rootPart: part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
+      } else {
+        if (g.about === undefined) g.about = aimedDisc(true);
+        if (g.about !== null && aimedDisc(g.about === 0) === g.about) {
+          const left = aimedStep(g.p, g.b, g.about);
+          if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, rootPart: left.part, frac: share });
+          page.view.home = ORIGIN.slice();
+        } else {
+          const left = straightStep(page.view.home, g.p, g.b);
+          if (left.d > 0) moveStep(u >= 1 ? left : partStep(left, left.d * share));
+        }
+      }
+    }
+    if (u >= 1) { page.hand.glide = null; page.hand.probedSlideId = null; settleAll(); if (!page.hand.inTick) panePush(false); refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; address(); return false; }
+    return true;
+  }
+  /** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
+  function moveToTarget(target) {
+    if (!target) return;
+    if (target.kind === 'S') {
+      const p = target.p;
+      if (p[2] < -0.999999) stepSphere(page.view.m.st, Math.PI, 0, 0);
+      else pan(page.view.m, p, [0, 0, 1]);
+      page.view.moves++; page.view.movedAt = performance.now();
+    } else if (target.kind === 'E') {
+      const p = target.p, ec = activeEuclidChart();
+      if (isFrieze(page.view.m) && (ec === 'plane' || ec === 'ring')) {
+        pan(page.view.m, [p[0], 0], [0, 0]);
+        page.view.m.st.view[5] = 0;
+        disc.carryFlat(-p[0], 0);
+      } else {
+        pan(page.view.m, [p[0], p[1]], [0, 0]);
+        disc.carryFlat(-p[0], -p[1]);
+      }
+      if (page.view.m.euclid) fenceFlat();
+      page.view.moves++; page.view.movedAt = performance.now();
+    } else if (target.kind === 'H' && target.S) {
+      if (dist(ORIGIN, target.p) > 1e-9) {
+        moveStep({ S: target.S }, 0, true, true);
+        settleAll();
+        forgetCam(page.view.m);
+      }
+    }
+  }
+  /** After a move of Reload's: the picture is drawn anew, and Play goes on if it was on (`keepGo`: playCtrl.asked() of before the move). */
+  function afterCentreOn(keepGo) {
+    getPageLoop().resetRestOnCentre();
+    paneBuild(false, true);
+    refreshPreview();
+    fluid.markDirty();
+    page.pane.dirty2 = true;
+    if (!(keepGo && playCtrl.takeUp(keepGo))) { request(); address(); }
+  }
+  /**
+   * A place of Reload's list is brought to the middle. Play goes on through it: his note of Thu 17 Dec 2026, 09:53,
+   * "When the thing is animating and I change a different camera view by a long press on reload, it shouldn't stop the
+   * animation; the animation should continue." Until then the way home stopped Play, and so did every place.
+   */
+  function centreOn(pt) {
+    if (!page.view.m || page.view.m.kind === 'B' || !pt) { centre(); return; }
+    const keepGo = playCtrl.asked();
+    centre(keepGo);
+    // (the scene is the picture's as it stands, and the picture has just gone home: the scene of before the move would
+    //  give the place where it was seen from there, so that a place chosen twice, or from a view dragged aside, came
+    //  to another spot on a flat or a round surface. The address does not change with the view, so the scene is told.)
+    page.pane.scStale = true;
+    const scNow = page.view.m.kind === 'H' ? scene(page.view.m, 8, { cache: false }) : ensureScene();
+    moveToTarget(findSpecialTarget(page.view.m, pt, scNow));
+    afterCentreOn(keepGo);
+  }
+  /**
+   * A press on Reload while Play's path is a generator of the list (an orbit about Q3, the mirror ∗6–∗4): the generator
+   * is brought to the middle, and Play goes on if it was on. His note of Wed 16 Dec 2026, 13:03: "if I selected a
+   * trajectory like orbit 4 or orbit 6, then just a single click on the reset should center on the generator, so I can
+   * orbit it more clearly." A generator that is one place's own (the turn about Q3) is centred as that place of Reload's
+   * list is: one move for both. Says whether it did: with no generator chosen, or one that has no place of its own (a
+   * slide of the plane, a spin), the caller goes home (wayHome).
+   */
+  function centreOnWay() {
+    if (!page.view.m || page.view.m.kind === 'B') return false;
+    const dir = playCtrl.getPath().dir;
+    if (dir === null || dir === undefined || typeof dir === 'number') return false;
+    const id = playCtrl.wayPlace(dir), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
+    if (pt) { centreOn(pt); return true; }
+    if (!playCtrl.wayTarget(dir, tcCardBase())) return false;
+    const keepGo = playCtrl.asked();
+    centre(keepGo);
+    // (where the generator is, told anew from home: the picture has just moved)
+    moveToTarget(playCtrl.wayTarget(dir, tcCardBase()));
+    afterCentreOn(keepGo);
+    return true;
+  }
+  /** Map a generator matrix `M` in domain `base` to a centre target `{ kind, p, S? }` in the current picture frame. */
+  function genTargetOf(base, M) {
+    if (!page.view.m || page.view.m.kind === 'B' || !base || !M) return null;
+    let what = null;
+    try {
+      const P = picToDomMatrix(page.view.m, base);
+      if (!P) return null;
+      const Mpic = page.view.m.kind === 'H' ? tidy(mul(inv(P.M), mul(M, P.M)))
+        : page.view.m.kind === 'E' ? mul3(invIso('E', P.Vi), mul3(M, P.Vi))
+          : page.view.m.kind === 'S' ? mul3(P.view, mul3(M, invIso('S', P.view))) : null;
+      what = Mpic ? describeIso(page.view.m.kind, Mpic) : null;
+    } catch { what = null; }
+    return isoTargetOf(page.view.m.kind, what, { withLimit: true });
+  }
+  /** Right-clicking a generator row in Time + Color centres the picture on that generator (n-1219-125855). */
+  function centreOnGen(base, setIdx, genIdx) {
+    if (!page.view.m || page.view.m.kind === 'B') return false;
+    const b = base || tcCardBase();
+    const gens = b ? tcGens(b, setIdx) : null;
+    const g = gens && gens[genIdx];
+    if (!g || !g.M) return false;
+    if (!genTargetOf(b, g.M)) return false;
+    const keepGo = playCtrl.asked();
+    centre(keepGo);
+    moveToTarget(genTargetOf(b, g.M));
+    afterCentreOn(keepGo);
+    touch();
+    return true;
+  }
+  /** Right-clicking a generator chip inside Play's trajectory menu centres it without toggling Play (n-1219-125855). */
+  function centreOnWayId(wayId) {
+    if (!page.view.m || page.view.m.kind === 'B' || !wayId) return false;
+    const id = playCtrl.wayPlace(wayId), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
+    if (pt) { centreOn(pt); touch(); return true; }
+    if (!playCtrl.wayTarget(wayId, tcCardBase())) return false;
+    const keepGo = playCtrl.asked();
+    centre(keepGo);
+    moveToTarget(playCtrl.wayTarget(wayId, tcCardBase()));
+    afterCentreOn(keepGo);
+    touch();
+    return true;
+  }
+  /**
+   * The way home, by every hand: a press on Reload (and its hold where the surface has no place to list), the keys 0
+   * and Home, a double click on the picture. A generator of the list chosen in Play is brought to the middle
+   * (centreOnWay); with none, or one that has no place of its own, the picture goes home. Play goes on through either:
+   * his note of Thu 17 Dec 2026, 13:51, "reload button … change the position shouldn't stop the rotation motion". Until
+   * then a press with no place to go to stopped Play (a slide of the plane, a glide, the shortest closed geodesic), and
+   * the keys and the double click stopped it whatever its path and never went to the generator.
+   */
+  function wayHome() {
+    const kept = keptPlace();
+    if (kept) { centreOn(kept); return; }
+    if (centreOnWay()) return;
+    const keepGo = playCtrl.asked();
+    centre(keepGo);
+    // (Play as it was asked for, from home: it goes on at once, or waits for the pattern to be in sight with its key pressed)
+    if (keepGo && !playCtrl.takeUp(keepGo)) address();
+  }
+  /** The place Reload goes to (page.choice.centreAt keeps its id): one of the surface's named places, or null for none. */
+  function keptPlace() {
+    if (page.choice.centreAt === null || !page.view.m || page.view.m.kind === 'B') return null;
+    return specialPointsOf(page.view.m).find((x) => x.id === page.choice.centreAt) || null;
+  }
+  /** A place was chosen in Reload's list: it comes to the middle and is kept; the kept one, pressed again, is put down and the picture goes home. */
+  function placeChosen(pt) {
+    if (pt && pt.id === page.choice.centreAt) { page.choice.centreAt = null; wayHome(); touch(); return; }
+    page.choice.centreAt = pt ? pt.id : null;
+    centreOn(pt);
+    touch();
+  }
+  /**
+   * A path was chosen in Play's list by its key: its generator comes to the middle, as a press on Reload brought it
+   * until now, and Play goes on if it was on. His note of Fri 18 Dec 2026, 09:24: "choosing a motion after the long
+   * press, like the ∗6 or the ∗4, should automatically center the page appropriately, so the motion selector also
+   * activates an appropriate centering command." A path with no place of its own (a slide of the plane) moves nothing.
+   */
+  function wayChosen() {
+    page.choice.centreAt = null;
+    centreOnWay();
+    // (his note of Sat 19 Dec 2026, 12:16: choosing a trajectory centres it and starts it right away)
+    if (!playCtrl.isOn()) playCtrl.toggleByHand();
+    touch();
+  }
+  /** The generator of a place of Reload's list is lit over the picture while a mouse, a Pencil or the keyboard is on the place (null: none). */
+  let placeLit = false;
+  function lightPlace(pt) {
+    let M = null;
+    try { M = pt ? playCtrl.placeMatrix(pt.id, tcCardBase()) : null; } catch { M = null; }
+    if (M) { placeLit = true; getTcOverlay().show(M); }
+    else if (placeLit) { placeLit = false; getTcOverlay().hide(); }
+  }
+
+  return {
+    centre, showCut, stepGlide, centreOnGen, centreOnWayId, wayHome, keptPlace, placeChosen, wayChosen, lightPlace,
+  };
+}

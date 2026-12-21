@@ -1,0 +1,122 @@
+// page-time-color.js — "Time + Color" on the page (his ask of Thu 10 Dec 2026): the card that gives each generator of the
+// surface's group an offset in time and an offset of the colours (tc-ui.js), the generator under the pointer drawn over
+// the picture (tc-over.js), and the pieces of the surface that both, and the Clocks and Draw, say their generators in.
+//
+//   tcFluidDomain()        the fluid's own piece, where it is this surface's
+//   tcBase()               that one, or one built here once
+//   scrollBase()           the piece that the Scrolls, the Clocks and Draw are laid on
+//   tcCardBase()           the piece whose generators the card lists
+//   clocksPlan(m, base)    the assignment's plan on such a piece, and currentLoopProblem(), why it has none
+
+import { request } from './loop.js';
+import { usesScrollLayout } from './motifs.js';
+import { rosetteFlows } from './print-kinds.js';
+import { isRosette } from './euclid-chart.js';
+import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
+import { tcListen, tcUid, tcInfo } from './tc-store.js';
+import { tcGroup } from './tc-kernel.js';
+import { createTcDialog } from './tc-ui.js';
+import { createTcOverlay } from './tc-over.js';
+
+export function createPageTimeColor({
+  page, ask, $, fluid, disc, pageFidelity, printMenuUI, closePopups, syncRingCopies, centreOnGen, touch,
+}) {
+  const print = page.print;
+  const { fluidy } = ask;
+
+  // "Time + Color" (his ask of Thu 10 Dec 2026): the card that gives each generator of the surface's group an offset in
+  // time and an offset of the colours (tc-ui.js), and the generator under the pointer drawn over the picture (tc-over.js).
+  // The surface's own piece for the fluid, whatever assignment is on: the fluid's own where it is this surface's, else
+  // built here once.
+  let tcBaseMemo = { key: '', base: null };
+  const tcFluidDomain = () => {
+    const d = fluid && fluid.getDomain ? fluid.getDomain() : null;
+    if (!d || !page.view.m || page.view.m.kind === 'B' || d.kind !== page.view.m.kind) return null;
+    if (fluid.getDomainKey() === domainShapeKey(page.view.m)) return d;
+    // (a slider is moving and the fluid's piece is a frame or two behind: its generators are the ones the offsets are said in)
+    return d.tc && d.tc.sig === tcSigOf(page.view.m) && d.tc.uid === tcUid() ? d : null;
+  };
+  function tcBase() {
+    if (!page.view.m || page.view.m.kind === 'B') return null;
+    const d = tcFluidDomain();
+    if (d) return d.tc ? d.tc.base : d;
+    const key = domainShapeKey(page.view.m);
+    if (tcBaseMemo.key !== key) { let base = null; try { base = baseFluidDomain(page.view.m); } catch { base = null; } tcBaseMemo = { key, base }; }
+    return tcBaseMemo.base;
+  }
+  // (the piece whose generators the card lists. A rosette of more symmetries than the fluid has room for has a piece of
+  // its own for the Scrolls alone.)
+  const tcCardBase = () => tcBase() || (usesScrollLayout(print.kind) ? scrollBase() : null);
+  const tcOverlay = createTcOverlay({
+    // (under the Clocks and the Scrolls, which have no fluid, a generator is drawn on the surface's own piece)
+    // (and under every other print with no fluid, the Weave, the Chain, Draw: Play's list and Reload's light a generator
+    //  there too. Until Thu 17 Dec 2026 nothing was drawn under those: his note of that day, 11:51, "hovering with a
+    //  mouse on my computer it does nothing", was the Weave, not the mouse)
+    canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, picToDom: picToDomMatrix,
+    getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
+    onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
+  });
+  const tcDialog = createTcDialog({
+    pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcCardBase, overlay: tcOverlay,
+    noFluid: () => usesScrollLayout(print.kind),
+    // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
+    // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
+    still: () => print.kind === 'scrolls',
+    // (every other floating dialog goes before Time + Color opens)
+    onBeforeOpen: () => closePopups('tc'),
+    onCentreGen: (base, setIdx, genIdx) => centreOnGen(base, setIdx, genIdx),
+    onOpen: () => printMenuUI.syncTimeColorKey(),
+    onClose: () => printMenuUI.syncTimeColorKey(),
+    onTabSwitch: detail => pageFidelity.getSkipLog()?.recordEvent('tc-tab', detail),
+    page,
+  });
+  // (the Clocks print, clocks-view.js: the assignment's plan on the surface's own piece. Where the Jets' fluid holds a
+  // piece of this very assignment the plan is the fluid's own, so that both prints count the copies alike.)
+  let clocksPlanMemo = { base: null, uid: -1, plan: null, problem: '' };
+  function currentLoopProblem() {
+    if (print.kind === 'jets') return fluid.loopProblem();
+    if (print.kind !== 'draw' && print.kind !== 'clocks') return '';
+    return page.view.m && clocksPlanMemo.problem && clocksPlanMemo.uid === tcUid() && clocksPlanMemo.base === scrollBase() ? clocksPlanMemo.problem : '';
+  }
+  function clocksPlan(model, base) {
+    const uid = tcUid(), d = tcFluidDomain();
+    if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };
+    if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
+      let plan = null;
+      try { plan = tcPlanOn(model, base); } catch { plan = null; }
+      const problem = !plan && tcAddressText(model)
+        ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
+      const previous = clocksPlanMemo.problem;
+      clocksPlanMemo = { base, uid, plan, problem };
+      if (previous || problem) printMenuUI.syncTimeColorKey();
+    }
+    return clocksPlanMemo.plan;
+  }
+  let scrollMemo = null;
+  function scrollBase() {
+    const frame = print.scrollFrame;
+    if (!frame && (!isRosette(page.view.m) || rosetteFlows(page.view.m))) return tcBase();
+    const key = domainShapeKey(page.view.m);
+    if (scrollMemo?.key !== key || scrollMemo.frame !== frame) {
+      const base = scrollLayoutDomain(page.view.m, frame, tcBase());
+      scrollMemo = { key, frame, base: base && tcGroup(base) ? base : tcBase() };
+    }
+    return scrollMemo.base;
+  }
+  // (a change of the assignment is a new piece of surface for the fluid, which the loop takes up at its next frame, and
+  // a new address; the key in the list of prints says what is on)
+  tcListen((a, how) => {
+    printMenuUI.syncTimeColorKey();
+    if (!page.view.m) return;
+    syncRingCopies();
+    // (the same assignment said in the generators of a reshaped surface is no change of the picture: the address alone)
+    // The pane is drawn again whatever the print: a stopped one has no clock to draw it by, and the Clocks stood with
+    // the old offsets until something else moved (his note of Sat 12 Dec 2026, 21:53: "If my animation is stopped ...
+    // if I change the generator offsets under time and color, it doesn't actually update them").
+    if (!(how && how.rewrite)) { page.pane.dirty2 = true; if (fluid && fluidy()) fluid.markDirty(); }
+    if (!(how && how.rewrite) && fluid && fluid.isOverlayActive?.()) fluid.ensureDomain(true);
+    touch(); request('tc');
+  });
+
+  return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase };
+}

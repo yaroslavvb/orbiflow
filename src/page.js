@@ -5,62 +5,53 @@ import './frame-clock.js'; // first: full-rate requestAnimationFrame inside spac
 // together and comes apart at a cut; the pattern (pattern.js, disc.js) is the surface's own chainmail, which no cut
 // and no slider breaks. A feature is chosen by a tap in either picture; the last two chosen are what Cut carves off.
 
-import { loop, request, later, pictureDue } from './loop.js';
-import { requestFrame, cancelFrame } from './ahead.js';
+import { loop, request, later } from './loop.js';
 import { perf } from './perf.js';
 import { getFlags, onFlagsChange, defineFlag, flag } from './flags.js';
 import { getKnobs, onKnobsChange } from './knobs.js';
-import { makeModel, parseSignature, cutsOf, piecesOf, preview, doCut, doJoin, pan, recentre, forgetCam, refresh, refreshView, encode, decode, viewToken, endTokens, featuresOf, sigOf, sigText, COLORS } from './model.js';
-import { scene, setSceneDefer } from './pattern.js';
+import { makeModel, parseSignature, refreshView, encode, decode, viewToken, endTokens, featuresOf, sigOf, sigText, COLORS } from './model.js';
+import { setSceneDefer } from './pattern.js';
 import { subtilingName } from './subtiling.js';
-import { sizesFor, cornerSizes, placesFor, polysFor, figuresFor, cornerFigure, retie, kaleidoPolys, CORNER_SIZE } from './commas.js';
-import { isMotif, usesScrollLayout, takesTc } from './motifs.js';
-import { PRINTS, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, figured, isWoven, jetsLike, enginePrint, entryOf, rosetteFlows, defaultPrintOf, noPrintOn, poorOnFrieze, canUseFnPrint } from './print-kinds.js';
-import { build, planCut, planJoin, retarget, layoutToken, layoutFrom } from './figure.js';
+import { sizesFor, cornerSizes, placesFor, polysFor, figuresFor, cornerFigure, kaleidoPolys, CORNER_SIZE } from './commas.js';
+import { isMotif, takesTc } from './motifs.js';
+import { PRINTS, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, figured, isWoven, jetsLike, enginePrint, entryOf, defaultPrintOf, noPrintOn, poorOnFrieze, canUseFnPrint } from './print-kinds.js';
+import { build, layoutToken, layoutFrom } from './figure.js';
 import { createStage3 } from './gl3.js';
 import { parseHexRgb } from './gl-math.js';
 import { createDisc } from './disc.js';
 import { createFluidLoop } from './fluid-loop.js';
-import { CHARTS_OFFERED, CHARTS_MORE, chartOf, uhpBorelMotion, toUhp, chartGeom, isRadialChart } from './chart.js';
+import { CHARTS_OFFERED, CHARTS_MORE, chartOf, isRadialChart } from './chart.js';
 import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep-zoom.js';
-import { standOnBand, levelLineIs, nearerWayUp, layPart } from './band-line.js';
+import { standOnBand } from './band-line.js';
 import { sphereChartOf } from './sphere-chart.js';
 import { euclidSubtype, defaultEuclidChart, euclidChartOf, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
 import { JETS_VISCOSITY } from './viscosity.js';
-import { mul, inv, frameToward, dist, footOn, pointOn, tidy, straightStep, partStep, ORIGIN } from './hyp.js';
+import { mul, inv, tidy, ORIGIN } from './hyp.js';
 import { keyOf, cusped, funnelled, areaOfState } from './tree.js';
 import { isIosThirdPartyWebKit, createIos120HzController } from './vendor/motion/ios-120hz.js';
 import { createMotionPacer, parseMotionConfig } from './vendor/motion/motion-60hz.js';
 import { parseSoftSizes, setSoftSizes } from './exposure.js';
 import { modelOfEuclid, ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclidean.js';
-import { stepSphere } from './sphere.js';
 import { describe, legendOf } from './describe.js';
 import { createAbout } from './about.js';
 import { CARDS, sigOfCard } from './cards.js';
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
-import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, picToDomMatrix, tcPlanOn, picToPieceRaw } from './fluid-domain.js';
-import { tcGet, tcSet, tcClear, tcParse, tcListen, tcSetLiveTest, tcUid, tcInfo } from './tc-store.js';
-import { scrollFrameAfter, scrollToPiece } from './scroll-frame.js';
-import { tcGroup, tcGens } from './tc-kernel.js';
-import { describeIso, invIso, mul3 } from './tc-group.js';
+import { tcSigOf, tcAddressText } from './fluid-domain.js';
+import { tcGet, tcSet, tcClear, tcParse, tcSetLiveTest } from './tc-store.js';
 import { parseToplineParam } from './page-meter.js';
-import { createTcDialog, tcKeyOff } from './tc-ui.js';
-import { createTcOverlay } from './tc-over.js';
-import { createClocksView } from './clocks-view.js';
-import { createDrawView } from './draw-view.js';
-import { createDrawUi } from './draw-ui.js';
+import { tcKeyOff } from './tc-ui.js';
 import { toyOf } from './toy.js';
-import { createPlayController, isoTargetOf } from './play-controller.js';
-import { createViewsUI, createFunnelAim, AIM, aimedStep } from './page-views.js';
+import { createPlayController } from './play-controller.js';
+import { createViewsUI, createFunnelAim, AIM } from './page-views.js';
 import { createSceneHelper, WEAVE } from './page-scene.js';
-import { createCardsUI, escHtml } from './page-cards.js';
+import { createCardsUI } from './page-cards.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-address.js';
 import { createPaneBridge } from './page-pane.js';
 import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
 import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, installViewPop, createPrintMenuUI, installPenHover, installPageInputListeners, holdOpens } from './page-ui-input.js';
-import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
+import { specialPointsOf } from './centre-pop.js';
 import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow, setRadialParam, startRadialParams } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
 import { printedShape } from './printed-shapes.js';
@@ -69,12 +60,17 @@ import { installPageApi } from './page-api.js';
 import { shaderCompile } from './shader-compile.js';
 import { createShaderProgressUI, firstBusy } from './shader-progress-ui.js';
 import { createPageState } from './page-state.js';
-import { createPageAsk, across, isFixedCut, PAT_ZOOM_MAX } from './page-ask.js';
+import { createPageAsk, PAT_ZOOM_MAX } from './page-ask.js';
 import { createPageCamera } from './page-camera.js';
 import { createPageCharts } from './page-charts.js';
 import { createPagePick } from './page-pick.js';
 import { createPageLayout } from './page-layout.js';
 import { createPageGuests } from './page-guests.js';
+import { createPageWords } from './page-words.js';
+import { createPageCuts } from './page-cuts.js';
+import { createPagePlaces } from './page-places.js';
+import { createPageTimeColor } from './page-time-color.js';
+import { createPageCopies } from './page-copies.js';
 
 // The page's state (page-state.js), made here and handed whole to the parts.
 const page = createPageState();
@@ -112,7 +108,6 @@ try {
 } catch { /* a page without a head to add to still works */ }
 
 const FULL = 'https://yaroslavvb.github.io/orbiflow/';
-const same = (a, b) => keyOf(a) === keyOf(b);
 /** An end as the engine names it, from anything that carries one (a tap's hit, a piece's end). */
 const endOf = (e) => (e.f !== undefined ? { f: e.f } : e.k !== undefined ? { k: e.k } : e.s !== undefined ? { c: e.c, s: e.s } : { c: e.c });
 const RGB = COLORS.map(parseHexRgb);
@@ -147,26 +142,7 @@ function setTheme(want) {
 const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let fluid = null;
-let sub3Html = null, statusHtml = null, statusTone = '', statusAuto = '', cutBtnFlash = false;
 
-function ensureGeoFresh() {
-  if (!page.view.geoStale) return;
-  page.view.geoStale = false;
-  if (page.view.m && page.view.m.kind === 'H') {
-    const oldPicToDom = fluid ? fluid.captureOldPicToDom() : null;
-    refresh(page.view.m);
-    holdBand();
-    if ((fluidy() || (fluid && fluid.hasDomain())) && fluid) fluid.ensureDomain(true, oldPicToDom);
-  }
-}
-function ensureLayoutFresh() {
-  if (!page.figure.layoutStale || !page.view.m || !page.figure.L) return;
-  page.figure.layoutStale = false;
-  page.figure.L = retarget(page.figure.L, viewOf());
-  page.figure.now3 = page.figure.L;
-}
-
-const sub3El = $('sub3'), statusEl = $('status'), cutBtnEl = $('cut'), cutBtn2El = $('cut2');
 // (the hyperbolic picture's own motion since the Clocks last looked: clocks-view.js tells by it which copy of one
 // frame is which copy of a later one, whatever tile the picture has been stood on in between. `serial` counts the
 // times the picture was stood anew, with no motion to say where it went.)
@@ -178,7 +154,6 @@ const renderChart = () => paintingTorus() ? (page.view.m.kind === 'H' ? 'disc' :
 const renderFlatChart = () => paintingTorus() ? 'plane' : activeEuclidChart();
 const renderMarks = () => !paintingTorus() && marksOn();
 const renderZoom = () => paintingTorus() ? disc.zoom : page.view.patZoom;
-const unslide = () => { if (page.hand.farCut !== null) { page.hand.farCut = null; sayAnew(); } };
 
 const print = page.print;
 /** What the page can be asked about itself (page-ask.js). */
@@ -189,48 +164,6 @@ const {
   viewOf, cutNo, isFeat, label,
 } = ask;
 const HOME_HASH = 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1';
-
-function carvedSide(id) {
-  const c = cutsOf(page.view.m).find((q) => q.id === id);
-  if (c && isFixedCut(c)) return (c.sides || []).flat().map((k) => page.view.featAt.get(k)).filter(Boolean).map((x) => x.i);
-  const ps = piecesOf(page.view.m), ab = ps.map((p, i) => i).filter((i) => (ps[i].ends || []).some((e) => e.c === id && e.s === undefined));
-  if (ab.length !== 2) return [];
-  const side = (start) => {
-    const seen = new Set([start]), todo = [start], fs = [];
-    while (todo.length) {
-      const i = todo.pop();
-      for (const e of ps[i].ends || []) {
-        if (isFeat(e)) { fs.push(page.view.featAt.get(keyOf(e)).i); continue; }
-        if (e.c === id) continue;
-        const j = across(ps, i, e);
-        if (j >= 0 && !seen.has(j)) { seen.add(j); todo.push(j); }
-      }
-    }
-    return fs;
-  };
-  const open = ab.filter((i) => (ps[i].ends || []).length >= 4), sa = side(ab[0]), sb = side(ab[1]);
-  if (open.length === 1) return open[0] === ab[0] ? sb : sa;
-  return sa.length <= sb.length ? sa : sb;
-}
-
-function promote(item) {
-  const ps = piecesOf(page.view.m), cuttable = (p) => (p.ends || []).length >= 4;
-  const has = (p, e) => (p.ends || []).some((q) => keyOf(q) === keyOf(e));
-  if (ps.some((p) => cuttable(p) && has(p, item))) return item;
-  const seen = new Set(), todo = ps.map((p, i) => i).filter((i) => has(ps[i], item));
-  todo.forEach((i) => seen.add(i));
-  while (todo.length) {
-    const i = todo.shift();
-    for (const e of ps[i].ends || []) {
-      if (e.c === undefined) continue;
-      const j = across(ps, i, e);
-      if (j < 0 || seen.has(j)) continue;
-      if (cuttable(ps[j])) return { c: e.c };
-      seen.add(j); todo.push(j);
-    }
-  }
-  return item;
-}
 
 const spans = {
   spanCollars: perf.registerStage('collars'),
@@ -445,7 +378,7 @@ function paneBuild(moving = false, freshFlag = false) {
 }
 
 const fluidInitStats = fluid ? fluid.stats() : null;
-let pageLoop = null, clocksView = null;
+let pageLoop = null;
 const pageFidelity = createPageFidelity({
   rootEl,
   fpsBtn: $('fps-meter'),
@@ -522,7 +455,7 @@ page.view.chartKind = chartOf(initHref); page.view.sphereChart = sphereChartOf(i
 page.view.wallpaperChart = euclidChartOf(initHref, 'wallpaper'); page.view.friezeChart = euclidChartOf(initHref, 'frieze'); page.view.rosetteChart = euclidChartOf(initHref, 'rosette');
 
 const barEl = $('ctrl-bar');
-let viewUI = null, centreUI = null, surfaceViews = null, printMenuUI = null, tcDialog = null, pathUI = null;
+let viewUI = null, centreUI = null, surfaceViews = null, printMenuUI = null, pathUI = null;
 /** Dismiss every floating popup/menu/card except `keep` ('' closes all). */
 function closePopups(keep = '') {
   if (keep !== 'path' && pathUI) pathUI.pathPop.close(false);
@@ -575,29 +508,36 @@ const { aim, aims, aimTilt, aimLook, aimNow, aimKept, aimedDisc, railAlong, rail
 
 const workEl = $('work'), slotMain = $('slot-main'), slotSmall = $('slot-small'), stage3El = $('c3').parentElement;
 page.layout.decomposing = !workEl;
-const decBtn = $('dec'), infoBtn = $('info-btn');
-const els = { workEl, slotMain, slotSmall, stage3El, barEl, decBtn };
-/** What the scissors say on a surface that has nothing to cut and nothing to adjust (say() grays them there). */
-const RIGID_SAYS = 'No adjustable parameters';
-let decTitle = null;
+const cutBtnEl = $('cut'), decBtn = $('dec'), infoBtn = $('info-btn');
+const els = { workEl, slotMain, slotSmall, stage3El, barEl, decBtn, cutBtnEl };
 let about = null;
 let sigFieldCtrl = null;
+const { cutName, say, forgetSaid, sayAnew } = createPageWords({
+  page, ask, els, $, IS_IOS_WK_THIRD_PARTY, fluid, syncDecOff: (...a) => syncDecOff(...a), getSceneCtrl: () => sceneCtrl,
+});
+const {
+  ensureGeoFresh, ensureLayoutFresh, unslide, carvedSide, promote, movedInSight, hint, finishMoves, refreshPreview, choose, slide,
+  flushSlide, cutNow, joinNow,
+} = createPageCuts({
+  page, ask, funnelAim, fluid, stage, disc, paneBridge, paneBuild, getPageLoop: () => pageLoop, pageFidelity, sayAnew, say,
+  setDecompose: (...a) => setDecompose(...a), shown2: (...a) => shown2(...a), shown3: (...a) => shown3(...a),
+  redrawAll: (...a) => redrawAll(...a), holdBand: (...a) => holdBand(...a), bandNow: (...a) => bandNow(...a), getWv: () => wv,
+  ensureScene, syncCards: (...a) => syncCards(...a), buildCards: (...a) => buildCards(...a), address, touch,
+  tcBase: () => tcBase(), scrollBase: () => scrollBase(), setPrint,
+});
 const infoUp = () => !!(about && about.isOpen());
 const {
   wideMq, shortSideMq, syncDecOff, both, shown2, shown3, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
   onMq, standReset, setMain, figureAlone, resetFigure, rowKeys, setDecompose, phoneMq, toyDue, cardsAreTabs, syncOpen, setToy,
   fitMain,
 } = createPageLayout({
-  page, els, $, rootEl, still, fluid, ensureGeoFresh, cutBtnEl, stage2, stage, disc, paneBridge, paneBuild, pageFidelity,
+  page, els, $, rootEl, still, fluid, ensureGeoFresh, stage2, stage, disc, paneBridge, paneBuild, pageFidelity,
   endStreak, fidelity, governor, getTcDialog: () => tcDialog, getCentreUI: () => centreUI, viewsUI, closeViewsNote,
-  getAbout: () => about, zipNow: () => zipNow(), closeGuests: () => closeGuests(), drawSync: () => { if (drawSync) drawSync(); },
+  getAbout: () => about, zipNow: () => zipNow(), closeGuests: () => closeGuests(), drawSync: () => { if (drawUi) drawUi.sync(); },
   getPlayCtrl: () => playCtrl, stopPlay: (...a) => stopPlay(...a), say, syncCards: (...a) => syncCards(...a), flushSlide, address,
   syncTorus, closePrintMenu: (...a) => closePrintMenu(...a), setPrint, getChromeUI: () => chromeUI,
 });
 
-// (Draw's bar is told when the scissors go on or off: the page is laid out anew, and the bar has another place. Set
-// once the bar exists)
-let drawSync = null;
 const {
   getUnfView, getZipView, unfNow, zipNow, hushed, closeGuests, unfOpenBtn, guestKinds, zipUp, unfoldKey, unfoldWhy, unfoldUp,
 } = createPageGuests({
@@ -640,106 +580,6 @@ function setInfo(on, quiet = false, token = null) {
   if (on !== about.isOpen()) { if (on) about.open(token, quiet); else about.close(quiet); }
   if (infoBtn) infoBtn.setAttribute('aria-expanded', String(about.isOpen()));
 }
-
-/**
- * The picture is brought home. `keepGo`: Play as it was asked for (playCtrl.asked()), where the caller takes it up
- * again after the move (centreOn, centreOnWay, wayHome): it is then set aside and not stopped.
- */
-function centre(keepGo = null) {
-  const sl = pageFidelity.getSkipLog();
-  if (sl) sl.recordEvent('centre', { from: page.view.patZoom, to: 1 });
-  fidelity.suppress(450);
-  if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
-  governor.suppressMotionAdaptation(1500);
-  pageFidelity.resetFidelityZoom(1);
-  pageLoop.resetRestOnCentre();
-  page.pane.sharpAnchor = null;
-  if (disc.invalidateSharpAnchor) disc.invalidateSharpAnchor();
-  page.hand.glide = null; if (keepGo) playCtrl.clearPlay(); else stopPlay(); unslide(); page.hand.probedSlideId = null; page.pane.tagsSeeded = false;
-  page.view.patZoom = 1;
-  page.view.patLogZoom = 0;
-  if (disc.setDeep) disc.setDeep(null);
-  if (disc.setViewOffset) disc.setViewOffset(0, 0);
-  if (disc.setZoom) disc.setZoom(1);
-  if (pane && pane.setZoom) pane.setZoom(1, { sync: false });
-  disc.stop(); disc.resetNames();
-  page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; clocksCamAnew();
-  recentre(page.view.m);
-  if (page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
-  if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
-  if (page.view.m.kind === 'E') {
-    const sub = euclidSubtype(page.view.m) || 'wallpaper';
-    page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub;
-    if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
-    if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
-    syncRingCopies();
-    syncLockY();
-  }
-  aim.top = aim.bot = false;
-  { const turned = aim.turns; aimNow(true); if (aim.turns !== turned) forgetCam(page.view.m); }
-  if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined; }
-  paneBuild(false, true); refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; request(); address();
-}
-
-function cutName(id) {
-  const c = cutsOf(page.view.m).find((q) => q.id === id), n = cutNo(id);
-  return !c ? 'that cut' : c.o !== undefined ? `the handle's waist ${n}` : c.halfFunnel !== undefined ? `the half-funnel ${n}` : c.open ? `the funnel's cuff ${n}` : c.mir !== undefined ? `the mirror ${n}` : c.cross !== undefined ? `the crosscap ${n}` : c.arc !== undefined ? `the arc ${n}` : c.crown !== undefined || c.twoCrown ? `the crown's neck ${n}` : `cut ${n}`;
-}
-function showCut(id) {
-  if (page.view.m.kind !== 'H') return;
-  finishMoves(); page.hand.glide = null; stopPlay();
-  page.hand.farCut = null;
-  ensureScene();
-  const of = (list) => list.filter((l) => String(l.c) === String(id));
-  let lines = page.pane.sc ? of(page.pane.sc.lines) : [];
-  if (!lines.length) lines = of(scene(page.view.m, 7, { cache: false }).lines);
-  if (!lines.length) { say(`No line of ${cutName(id)} is within reach of the picture here: drag the pattern towards it.`, 'warn'); return; }
-  let best = lines[0];
-  for (const l of lines) if (Math.abs(l.n[2]) < Math.abs(best.n[2])) best = l;
-  const foot = footOn(ORIGIN, best.n), d = dist(ORIGIN, foot) - 0.002;
-  const name = cutName(id), Name = name[0].toUpperCase() + name.slice(1);
-  // (on the band the cut's waist is laid level in the middle as well: the chart then shows what goes round that cut, and
-  // Play slides the sheet along it)
-  const lay = onBand() ? nearerWayUp(best.n) : undefined;
-  if (!(d > 1e-3) && !(lay && Math.abs(lay[0]) > 1e-6)) { say(`<b>${Name}</b> runs through the middle of the pattern already.`); return; }
-  page.hand.glide = { id, p: foot, b: pointOn(frameToward(foot, ORIGIN), d), lay, e: 0, t0: 0 };
-  say(`<b>${Name}</b> runs through the middle of the pattern now: its sliders move the side across it.`);
-  if (still) stepGlide(Infinity);
-  request();
-}
-function stepGlide(t, dtMs = NaN) {
-  const g = page.hand.glide;
-  if (!g) return false;
-  let u;
-  if (!Number.isFinite(t)) u = 1;
-  else if (Number.isFinite(dtMs) && dtMs > 0) { g.elapsed = (g.elapsed || 0) + dtMs; u = Math.min(1, g.elapsed / 420); }
-  else { if (!g.t0) g.t0 = t; u = Math.min(1, (t - g.t0) / 420); }
-  const e = u * u * (3 - 2 * u);
-  if (e > g.e) {
-    const share = u >= 1 ? 1 : (e - g.e) / (1 - g.e);
-    g.e = e;
-    if (page.view.chartKind === 'uhp') {
-      const G = chartGeom('uhp', 2, 2, page.view.uhpAngle);
-      const left = uhpBorelMotion(page.view.uhpAngle, toUhp(G, g.p), toUhp(G, g.b));
-      if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, rootPart: left.part, frac: share });
-    } else if (g.lay) {
-      const n = g.lay, part = (f) => layPart(n, f);
-      if (moveStep({ S: part(share), part, rootPart: part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
-    } else {
-      if (g.about === undefined) g.about = aimedDisc(true);
-      if (g.about !== null && aimedDisc(g.about === 0) === g.about) {
-        const left = aimedStep(g.p, g.b, g.about);
-        if (left) moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, rootPart: left.part, frac: share });
-        page.view.home = ORIGIN.slice();
-      } else {
-        const left = straightStep(page.view.home, g.p, g.b);
-        if (left.d > 0) moveStep(u >= 1 ? left : partStep(left, left.d * share));
-      }
-    }
-  }
-  if (u >= 1) { page.hand.glide = null; page.hand.probedSlideId = null; settleAll(); if (!page.hand.inTick) panePush(false); refreshPreview(); fluid.markDirty(); page.pane.dirty2 = true; address(); return false; }
-  return true;
-}
 const { hitAt, orderAt, playable } = createPagePick({ page, ask, still, ensureScene });
 const {
   openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, bandNow, bandState, holdBand, setChartParam,
@@ -748,8 +588,8 @@ const {
   page, ask, funnelAim, fluid, clocksCam, unslide, disc, settleAll, paneBuild, getPageLoop: () => pageLoop, pageFidelity,
   fidelity, endStreak, governor, markViewSwitch, syncChartUI, getUnfView: () => getUnfView(), moveStep: (...a) => moveStep(...a),
   applyDeepShift: (...a) => applyDeepShift(...a), setZoom: (...a) => setZoom(...a), getPlayCtrl: () => playCtrl,
-  syncGo: (...a) => syncGo(...a), stopPlay: (...a) => stopPlay(...a), say, address, tcFluidDomain: () => tcFluidDomain(), tcBase,
-  clocksPlan,
+  syncGo: (...a) => syncGo(...a), stopPlay: (...a) => stopPlay(...a), say, address, tcFluidDomain: () => tcFluidDomain(), tcBase: () => tcBase(),
+  clocksPlan: (model, base) => clocksPlan(model, base),
 });
 const { fenceFlat, movePattern, turnPattern, moveStep, applyDeepShift, zoomPattern, setZoom } = createPageCamera({
   page, ask, funnelAim, fluid, clocksCam, playRide: (S) => { if (playRide) playRide(S); }, disc, paneBridge, pane, panePush,
@@ -803,6 +643,14 @@ function schedulePlayWarm(delayMs = 420) {
     }, 1.5);
   }, delayMs);
 }
+const {
+  centre, showCut, stepGlide, centreOnGen, centreOnWayId, wayHome, keptPlace, placeChosen, wayChosen, lightPlace,
+} = createPagePlaces({
+  page, ask, funnelAim, still, fluid, clocksCamAnew, disc, pane, settleAll, panePush, paneBuild, getPageLoop: () => pageLoop,
+  pageFidelity, fidelity, governor, say, cutName, unslide, refreshPreview, finishMoves, openAxis, syncRingCopies, syncLockY,
+  moveStep, fenceFlat, playCtrl, stopPlay, ensureScene, address, touch, tcCardBase: () => tcCardBase(),
+  getTcOverlay: () => tcOverlay,
+});
 
 const sceneCtrl = createSceneHelper({
   ensureGeoFresh,
@@ -821,27 +669,6 @@ const sceneCtrl = createSceneHelper({
 });
 const { wv, evalKagomeStatus } = sceneCtrl;
 function wovenKind() { return evalKagomeStatus(true).ok ? 'kagome' : 'weave'; }
-
-const SIGHT = 2.4;
-const inSight = (cones) => cones.filter((c) => c.p[2] < Math.cosh(SIGHT)).map((c) => ({ f: c.f, p: c.p }));
-function movedInSight(before, cones) {
-  for (const b of before) {
-    let found = false;
-    for (const c of cones) { if (c.f !== b.f) continue; const x = b.p[2] * c.p[2] - b.p[0] * c.p[0] - b.p[1] * c.p[1]; if (x < 1 + 5e-9) { found = true; break; } }
-    if (!found) return true;
-  }
-  return false;
-}
-// A slider of a cut whose line is at the rim of the pattern shows nothing there. The page used to slide the pattern
-// to the cut by itself, with a line of words about it; since his notes of Fri 11 Dec 2026 it does neither. 21:59:
-// "when they start moving the twist of an angle, the pattern view automatically rotates the center around it.
-// Actually, don't do it automatically. I already have a centering button in there. So I want to be able to twist
-// different handles without moving the pattern location." 22:00: "removed the need to have this message ... so we can
-// get rid of that message." The centering button, the target on that cut's card, is lit (page.hand.farCut; syncFar).
-function hint(id, moved) {
-  if (moved || page.hand.glide || (page.pane.sc && page.pane.sc.lines.some((l) => String(l.c) === String(id) && Math.abs(l.n[2]) < 0.3))) return;
-  if (page.hand.farCut !== id) { page.hand.farCut = id; sayAnew(); }
-}
 function ensureScene() {
   if (!page.view.m) return null;
   if (!page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m)) return page.pane.sc;
@@ -864,148 +691,6 @@ pageLoop = createPageLoop({
   page,
 });
 
-function finishMoves() { if (page.figure.phases.length) { page.figure.layoutStale = false; page.figure.L = retarget(page.figure.phases[page.figure.phases.length - 1].to, viewOf()); page.figure.phases = []; page.figure.phaseAt = 0; page.figure.now3 = page.figure.L; } }
-function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1]) : null; }
-function choose(item) {
-  flushSlide(false); ensureGeoFresh(); page.hand.farCut = null;
-  if (item && !page.layout.decomposing) setDecompose(true, true);
-  if (!item) page.choice.sel = [];
-  else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
-  else { page.choice.sel.push(item); if (page.choice.sel.length > 2) page.choice.sel.shift(); }
-  refreshPreview(); say(); syncCards(); address();
-  // End tokens follow the address alphabet. A tap on the same end
-  // deselects it. Keep the resulting pair too, to check replay.
-  const sl = pageFidelity.getSkipLog();
-  if (sl) {
-    const tok = endTokens(page.view.m);
-    sl.recordEvent('cut-select', { cutId: item ? tok.of(item) : 'clear', to: 's=' + page.choice.sel.map(tok.of).join('') });
-  }
-  fluid.setOverlayDirty(true); page.pane.dirty2 = page.pane.dirty3 = true; request();
-}
-
-let cutLeftFor = null, cutLeftIs = false;
-function cutLeft() {
-  if (!page.view.m || !((page.view.m.kind === 'H' && !page.view.m.st.mirrorDouble && !page.view.m.st.elementary) || (page.view.m.kind === 'E' && !page.view.m.euclid))) return false;
-  const key = sigText(page.view.m) + '|' + cutsOf(page.view.m).map((c) => c.id).join(',');
-  if (key !== cutLeftFor) { cutLeftFor = key; cutLeftIs = piecesOf(page.view.m).some((p) => (p.ends || []).length >= 4); }
-  return cutLeftIs;
-}
-function say(text = null, tone = '') {
-  const sub = sub3El, cutBtn = cutBtnEl;
-  const canCarve = (page.view.m.kind === 'H' && !page.view.m.st.mirrorDouble && !page.view.m.st.elementary) || (page.view.m.kind === 'E' && !page.view.m.euclid);
-  const total = canCarve ? Math.max(0, page.view.feats.length - 3) : 0;
-  const made = cutsOf(page.view.m).filter((c) => !isFixedCut(c)).length;
-  const H = page.view.m.st.H || 0, B = page.view.m.st.B || 0, X = page.view.m.st.X || 0;
-  const ready = !!(page.choice.sel.length === 2 && page.choice.pv && page.choice.pv.ok);
-  if (ready && cutBtn.disabled) {
-    if (!IS_IOS_WK_THIRD_PARTY) { cutBtn.classList.remove('flash'); void cutBtn.offsetWidth; cutBtn.classList.add('flash'); cutBtnFlash = true; }
-  } else if (!ready && cutBtnFlash) { cutBtn.classList.remove('flash'); cutBtnFlash = false; }
-  if (cutBtn.disabled !== !ready) cutBtn.disabled = !ready;
-  const none = !ready && !cutLeft();
-  if (cutBtn.dataset.none !== (none ? '1' : '0')) { cutBtn.dataset.none = none ? '1' : '0'; cutBtn.title = none ? 'Nothing is left to cut on this surface' : ''; }
-  // (the second Cut key, beside the features of the cut row, says what the first says: page-ui-input.js, onCut)
-  if (cutBtn2El) {
-    if (cutBtn2El.disabled !== cutBtn.disabled) cutBtn2El.disabled = cutBtn.disabled;
-    if (cutBtn2El.dataset.none !== cutBtn.dataset.none) { cutBtn2El.dataset.none = cutBtn.dataset.none; cutBtn2El.title = cutBtn.title; }
-  }
-  // (a surface with nothing to cut and no cut to adjust has no number of its own: the scissors are gray, and a press
-  //  says so. His note of Thu 10 Dec 2026, 17:28: "if an orbifold has no adjustable parameter, the cut button should
-  //  look grayed out. And when I click it, maybe it'll give a message, something like no adjustable parameters")
-  if (decBtn) {
-    const rigid = !cutLeft() && cutsOf(page.view.m).length === 0;
-    if (decBtn.dataset.none !== (rigid ? '1' : '0')) {
-      decBtn.dataset.none = rigid ? '1' : '0';
-      if (!decTitle) decTitle = { title: decBtn.title, label: decBtn.getAttribute('aria-label') || '' };
-      decBtn.title = rigid ? RIGID_SAYS + ': this surface has one shape only' : decTitle.title;
-      decBtn.setAttribute('aria-label', rigid ? `${decTitle.label}: ${RIGID_SAYS.toLowerCase()}, this surface has one shape only` : decTitle.label);
-    }
-    syncDecOff();
-  }
-  let nextSub;
-  if (page.view.m.kind === 'B') nextSub = 'Bad orbifold: no constant-curvature tiling';
-  else if (page.view.m.kind === 'S') {
-    const scNow = activeSphereChart();
-    nextSub = scNow === 'peirce'
-      ? 'Spherical orbifold: rigid (drag to pan infinitely)'
-      : scNow === 'stereo'
-        ? 'Spherical orbifold: rigid (drag to turn stereographically)'
-        : scNow === 'projdisc'
-          ? 'Spherical orbifold: rigid (drag the projective disc to rotate)'
-          : scNow === 'lambert'
-            ? 'Spherical orbifold: rigid (drag the equal-area disc to rotate)'
-            : 'Spherical orbifold: rigid (drag the globe to rotate)';
-  }
-  else if (page.view.m.kind === 'E' && page.view.m.euclid) nextSub = page.view.m.st.rosette ? 'Rosette: rigid' : page.view.m.st.frieze ? 'Frieze strip: rigid' : cutsOf(page.view.m).length ? 'Flat orbifold: adjust its shape on the card' : 'Flat orbifold: rigid';
-  else if (page.view.m.kind === 'H' && (page.view.m.st.mirrorDouble || page.view.m.st.elementary)) nextSub = cutsOf(page.view.m).length ? 'Adjust the shape on the cards' : 'Rigid mirror polygon: nothing to cut';
-  // (what to tap is said here and nowhere else: beside the features' own buttons, in both panes, and it goes on to the
-  //  next step. A line on the figure, the status line's tail, the empty place of the cards and the scissors' own name
-  //  said it as well)
-  else if (page.choice.sel.length === 0) nextSub = made >= total ? (total ? '' : 'One pair of pants: nothing to cut') : 'Tap two features';
-  else if (page.choice.sel.length === 1) nextSub = `<b>${label(page.choice.sel[0])}</b> · ${made >= total ? 'nothing is left to cut' : 'tap another'}`;
-  else if (page.choice.pv && page.choice.pv.ok) nextSub = `<b>${label(page.choice.sel[0])}</b> + <b>${label(page.choice.sel[1])}</b> · the cut round them is ${page.choice.pv.len.toFixed(2)} long`;
-  else nextSub = `<b>${label(page.choice.sel[0])}</b> + <b>${label(page.choice.sel[1])}</b> · ${page.choice.pv ? page.choice.pv.why : ''}`;
-  if (sub3Html !== nextSub) { sub3Html = nextSub; sub.innerHTML = nextSub; }
-  const st = statusEl;
-  if (text !== null) {
-    if (statusHtml !== text) { statusHtml = text; st.innerHTML = text; }
-    if (statusTone !== tone) { statusTone = tone; st.dataset.tone = tone; }
-  } else if (!statusHtml || statusAuto === '1' || st.dataset.auto === '1') {
-    if (statusTone !== '') { statusTone = ''; st.dataset.tone = ''; }
-    const kagomeState = sceneCtrl.getKagomeState();
-    const fluidNote = fluidy() && !fluid.hasDomain() && page.view.m.kind !== 'B' ? ` <i>(${print.kind === 'waves' ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
-    const kagomeNote = print.kind === 'kagome' && kagomeState && !kagomeState.ok && page.view.m.kind !== 'B'
-      ? (kagomeState.reason === 'overlaps' || kagomeState.reason === 'euclidean' ? ' <i>(The weave’s bands crowd one another here.)</i>' : kagomeState.reason === 'no-crossings' ? ' <i>(No two of this weave’s bands cross here.)</i>' : ' <i>(This weave has no band on this surface.)</i>')
-      : '';
-    const printNote = fluidNote + kagomeNote;
-    let nextStatus;
-    if (page.view.m.kind === 'B') {
-      // (its name and no more. Until Sun 13 Dec 2026 a paragraph stood under the field here while the scissors were
-      //  off, as for no other surface: the name, why it has no geometry, and keys for the sound surfaces near it. His
-      //  note of 08:45 that day, at `2`: "there is an extra, menu that pops up below which says, 'Try a valid
-      //  neighbor.' ... this is unnecessary information. I, I don't need that completion. Keep it minimal." The
-      //  surfaces near it are in its (i) card, about.js.)
-      nextStatus = `<b>${escHtml((page.view.m.st.spec || {}).title || 'Bad orbifold')}.</b>`;
-    } else if (page.view.m.kind === 'S' || (page.view.m.kind === 'E' && page.view.m.euclid) || (page.view.m.kind === 'H' && (page.view.m.st.mirrorDouble || page.view.m.st.elementary))) {
-      const d = describe(sigOf(page.view.m)), nameClean = String(d.name || '').trim().replace(/\.+$/, ''), partClean = String(d.parting || '').trim();
-      const combined = partClean ? `${nameClean}. ${partClean}` : `${nameClean}.`, body = combined.length > 155 ? `${nameClean}.` : combined;
-      nextStatus = `<b>${escHtml(sigText(page.view.m).replace(/\*/g, '∗'))}</b> — ${escHtml(body)}${printNote}`;
-    } else {
-      const n = page.view.m.st.orders.length, nCusp = page.view.m.st.orders.filter((p) => p === Infinity).length, nCone = n - nCusp, count = (k, one) => (k > 1 ? k + ' ' + one + 's' : k === 1 ? 'a ' + one : ''), points = [nCone > 1 ? nCone + ' cone points' : nCone ? 'a cone point' : '', count(nCusp, 'cusp')].filter(Boolean).join(' and ');
-      const F = page.view.m.st.F || 0, Bm = B - F;
-      const list = [H ? (H > 1 ? H + ' handles' : 'a handle') : '', points, F ? (F > 1 ? F + ' open funnels' : 'an open funnel') : '', Bm ? (Bm > 1 ? Bm + ' mirrors' : 'a mirror') : '', X ? (X > 1 ? X + ' crosscaps' : 'a crosscap') : ''].filter(Boolean).join(', ');
-      const what = H || B || X ? `${list[0].toUpperCase() + list.slice(1)}: ${page.view.feats.length} features${H ? ', each handle open at its waist' : ''}` : `A sphere with ${points}`;
-      nextStatus = (total === 0 ? (H || B || X ? 'Three features make a single pair of pants: there is nothing to cut. The numbers on the cards belong to the features themselves.' : nCusp ? `A sphere with ${points}: three features make a single pair of pants. It is rigid, and there is nothing to cut.` : 'Three cone points make a single pair of pants: it is rigid, and there is nothing to cut.')
-        : made === total ? ''
-          : what + (page.view.m.kind === 'E' ? ' — flat torus: Length scales one handle, Twist shears it' : made ? ` — ${made} of ${total} cuts made` : '')) + printNote;
-    }
-    if (statusHtml !== nextStatus) {
-      statusHtml = nextStatus;
-      st.innerHTML = nextStatus;
-    }
-  }
-  const nextAuto = text === null ? '1' : '0';
-  if (statusAuto !== nextAuto) { statusAuto = nextAuto; st.dataset.auto = nextAuto; }
-  syncFar();
-}
-/** What the page says by itself, said anew: a line about one cut (showCut) goes with it. */
-function sayAnew() { if (statusAuto === '0') say(''); say(); }
-/**
- * The target on the card of the cut whose sliders show nothing here (`slid`) is lit while that is so, and flashes
- * when it begins: the eye is led to the key that brings the cut to the middle. It is the page's whole word on it: he
- * read the still picture as a fault (Mon 30 Nov 2026, "moving the 2 controls doesn't seem to do anything"), and
- * took the sentence away that then said where the cut is (Fri 11 Dec 2026, 22:00).
- */
-function syncFar() {
-  if (typeof document === 'undefined') return;
-  const want = page.hand.farCut === null ? '' : String(page.hand.farCut), lit = document.querySelector('#cards .card .show[data-far="1"]');
-  const has = lit && lit.closest('.card') ? lit.closest('.card').dataset.cut : '';
-  if (want === has) return;
-  if (lit) { delete lit.dataset.far; lit.classList.remove('flash'); }
-  let key = null;
-  if (want) for (const c of document.querySelectorAll('#cards .card')) if (c.dataset.cut === want) { key = c.querySelector('.show'); break; }
-  if (key) { key.dataset.far = '1'; key.classList.remove('flash'); void key.offsetWidth; key.classList.add('flash'); }
-}
-
 const cardsUI = createCardsUI({
   getCardsEl: () => $('cards'), getFeatsEl: () => $('feats'),
   slide, choose, promote, joinNow, showCut, syncOpen,
@@ -1022,112 +707,6 @@ const cardsUI = createCardsUI({
   page,
 });
 const { buildCards, syncCards } = cardsUI;
-
-function slide(change, id = null) {
-  const sl = pageFidelity.getSkipLog();
-  if (sl) sl.recordAction('slide');
-  finishMoves();
-  page.hand.glide = null;
-  if (!page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
-    setPrint(FN_PRINT, false, { explicit: false, quiet: true });
-  }
-  if (page.hand.farCut !== null && page.hand.farCut !== id) page.hand.farCut = null;
-  const had = page.hand.pendingSlide;
-  const needProbe = id !== null && page.view.m.kind === 'H' && page.hand.probedSlideId !== id;
-  const was = had ? had.was : (needProbe ? encode(page.view.m) : '');
-  if (was && !had && page.pane.scStale) ensureScene();
-  const before = had ? had.before : (was && page.pane.sc ? inSight(page.pane.sc.cones) : null);
-  const cutBefore = id !== null ? cutsOf(page.view.m).find((q) => q.id === id) : null;
-  const prevLen = cutBefore ? cutBefore.len : 0, prevTw = cutBefore ? cutBefore.tw : 0;
-  if (onBand() && !had && !page.view.geoStale) { const depth = bandNow(); if (page.view.bandIs === undefined) page.view.bandIs = levelLineIs(page.view.m, depth); }
-  change();
-  if (cutBefore) {
-    const cutAfter = cutsOf(page.view.m).find((q) => q.id === id);
-    if (cutAfter) {
-      pageLoop.camAcc.addSlide(Math.abs(cutAfter.len - prevLen) + Math.abs(cutAfter.tw - prevTw) * Math.max(1, cutAfter.len));
-    }
-  }
-  page.view.zoomAxis = null; aim.loose = true;
-  const now = performance.now();
-  page.hand.lastInputAt = now; wv.moved = now; page.hand.slideUntil = now + 140;
-  pageLoop.setSlideSettleFrames(6);
-  clearTimeout(page.hand.slideRestTimer);
-  page.hand.slideRestTimer = setTimeout(() => {
-    page.hand.slideRestTimer = 0; page.hand.slideUntil = 0; page.hand.probedSlideId = null;
-    if (!page.view.m) return;
-    flushSlide(false);
-    if (shown2() && paneBridge.want && print.kind === 'commas') paneBuild(false);
-    page.pane.dirty2 = page.pane.dirty3 = true; request();
-  }, 150);
-  page.hand.pendingSlide = { id, was, before };
-  touch(); page.pane.dirty2 = page.pane.dirty3 = true; request();
-}
-function flushSlide(moving = true) {
-  if (!moving) page.hand.slideUntil = 0;
-  if (!page.hand.pendingSlide) { if (!moving && page.figure.layoutStale) ensureLayoutFresh(); return null; }
-  const ps = page.hand.pendingSlide; page.hand.pendingSlide = null;
-  pageLoop.setSlideSettleFrames(6);
-  if (!shown2() && !print.torusMode && page.view.m.kind === 'H') {
-    page.view.geoStale = true; page.view.movedAt = performance.now();
-    if (!shown3() && moving) page.figure.layoutStale = true;
-    else { page.figure.layoutStale = false; page.figure.L = retarget(page.figure.L, viewOf()); page.figure.now3 = page.figure.L; }
-    if (page.choice.sel.length === 2) refreshPreview();
-    say(); fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true;
-    if (paneBridge.want && print.kind === 'commas') paneBridge.stale = true;
-    return null;
-  }
-  const oldPicToDom = fluid.captureOldPicToDom();
-  refresh(page.view.m); page.view.geoStale = false;
-  holdBand();
-  if (print.torusMode) pageLoop.torusPrint.reset(print.torusMode, page.view.patZoom);
-  if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
-  disc.namesMoved(); page.view.movedAt = performance.now();
-  if (ps.was && ps.before && encode(page.view.m) !== ps.was) { page.hand.probe = { id: ps.id, before: ps.before }; page.hand.probedSlideId = ps.id; }
-  if (!shown3() && moving) page.figure.layoutStale = true;
-  else { page.figure.layoutStale = false; page.figure.L = retarget(page.figure.L, viewOf()); page.figure.now3 = page.figure.L; }
-  if (page.choice.sel.length === 2) refreshPreview();
-  say(); fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true;
-  if (!shown2()) { if (paneBridge.want && print.kind === 'commas') paneBridge.stale = true; return null; }
-  return moving ? paneBuild(true) : null;
-}
-
-function finishTopologyEdit(afterFn) {
-  page.view.bandIs = undefined;
-  buildCards(); say(''); say(); paneBuild(false); address(); redrawAll();
-  if (afterFn) afterFn();
-}
-function cutNow() {
-  flushSlide(false); ensureGeoFresh(); ensureLayoutFresh();
-  if (page.choice.sel.length !== 2) return;
-  finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true;
-  const [x, y] = page.choice.sel, before = { kind: page.view.m.kind, st: page.view.m.st, geo: page.view.m.geo }, oldPicToDom = fluid.captureOldPicToDom();
-  const selectedEnds = page.choice.sel.map(endTokens(page.view.m).of).join('');
-  const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? scrollBase() : null;
-  let r;
-  try { r = doCut(page.view.m, x, y); } catch (e) { say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
-  pageFidelity.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
-  if (oldBase) print.scrollFrame = scrollFrameAfter(before, oldBase, page.view.m, tcBase());
-  try { print.theta = retie(before, page.view.m, print.theta); } catch { /* keep the angles */ }
-  if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
-  const view = viewOf();
-  page.figure.phases = planCut(page.figure.L, view, { x: keyOf(x), y: keyOf(y), id: r.id, toward: stage.eye ? stage.eye() : null }); page.figure.phaseAt = 0;
-  page.choice.sel = []; page.choice.pv = null; page.choice.openCut = r.id;
-  finishTopologyEdit();
-}
-function joinNow(id) {
-  flushSlide(false); ensureGeoFresh(); ensureLayoutFresh();
-  finishMoves(); page.hand.farCut = null; page.view.zoomAxis = null; aim.loose = true;
-  const oldPicToDom = fluid.captureOldPicToDom();
-  doJoin(page.view.m, id);
-  if (fluidy() || fluid.hasDomain()) fluid.ensureDomain(true, oldPicToDom);
-  const view = viewOf();
-  page.figure.phases = planJoin(page.figure.L, view, id); page.figure.phaseAt = 0;
-  page.choice.sel = page.choice.sel.filter((e) => !(e.c !== undefined && e.c === id));
-  if (page.choice.active === id) page.choice.active = null;
-  if (page.choice.openCut === id) page.choice.openCut = null;
-  refreshPreview();
-  finishTopologyEdit();
-}
 
 const EYE0 = { az: -0.32, el: 0.2, zoom: 1, roll: 0 };
 let fresh = { key: '', v: '', g: '' };
@@ -1312,7 +891,7 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   }
   page.choice.sel = []; page.choice.pv = null; page.figure.phases = []; page.figure.phaseAt = 0; page.pane.collarFor = ''; page.pane.collar = null; page.choice.active = null; page.hand.glide = null; playCtrl.clearPlay(); page.hand.probe = null; page.hand.farCut = null;
   syncGo();
-  sub3Html = null; statusHtml = null; statusTone = ''; statusAuto = ''; cutBtnFlash = false; page.choice.openCut = null;
+  forgetSaid(); page.choice.openCut = null;
   page.view.feats = featuresOf(page.view.m); page.view.featAt = new Map(page.view.feats.map((x) => [x.key, x])); print.corner = [];
   try { page.figure.zipSteps = stepCountOf(patchOf(page.view.feats)); } catch { page.figure.zipSteps = 1; }
   // (which guest he chose last: an address says it; without one it stays as it is, from surface to surface)
@@ -1435,7 +1014,7 @@ printMenuUI = createPrintMenuUI({
   toggleTimeColor: () => tcDialog.toggle(),
   isTimeColorOpen: () => tcDialog.isOpen(),
   getTcKeyOff: (still) => tcKeyOff(page.view.m, tcCardBase(), { still }),
-  currentLoopProblem,
+  currentLoopProblem: () => currentLoopProblem(),
   page,
 });
 // (the print picker closes every other floating dialog before its own menu opens; capture phase leaves #print-tc intact.
@@ -1468,225 +1047,12 @@ printMenuUI = createPrintMenuUI({
   }
 }
 const { getViscosity, setViscosity, getMultiscale, listed, syncPrintUI, closePrintMenu } = printMenuUI;
-
-// "Time + Color" (his ask of Thu 10 Dec 2026): the card that gives each generator of the surface's group an offset in
-// time and an offset of the colours (tc-ui.js), and the generator under the pointer drawn over the picture (tc-over.js).
-// The surface's own piece for the fluid, whatever assignment is on: the fluid's own where it is this surface's, else
-// built here once.
-let tcBaseMemo = { key: '', base: null };
-const tcFluidDomain = () => {
-  const d = fluid && fluid.getDomain ? fluid.getDomain() : null;
-  if (!d || !page.view.m || page.view.m.kind === 'B' || d.kind !== page.view.m.kind) return null;
-  if (fluid.getDomainKey() === domainShapeKey(page.view.m)) return d;
-  // (a slider is moving and the fluid's piece is a frame or two behind: its generators are the ones the offsets are said in)
-  return d.tc && d.tc.sig === tcSigOf(page.view.m) && d.tc.uid === tcUid() ? d : null;
-};
-function tcBase() {
-  if (!page.view.m || page.view.m.kind === 'B') return null;
-  const d = tcFluidDomain();
-  if (d) return d.tc ? d.tc.base : d;
-  const key = domainShapeKey(page.view.m);
-  if (tcBaseMemo.key !== key) { let base = null; try { base = baseFluidDomain(page.view.m); } catch { base = null; } tcBaseMemo = { key, base }; }
-  return tcBaseMemo.base;
-}
-// (the piece whose generators the card lists. A rosette of more symmetries than the fluid has room for has a piece of
-// its own for the Scrolls alone.)
-const tcCardBase = () => tcBase() || (usesScrollLayout(print.kind) ? scrollBase() : null);
-const tcOverlay = createTcOverlay({
-  // (under the Clocks and the Scrolls, which have no fluid, a generator is drawn on the surface's own piece)
-  // (and under every other print with no fluid, the Weave, the Chain, Draw: Play's list and Reload's light a generator
-  //  there too. Until Thu 17 Dec 2026 nothing was drawn under those: his note of that day, 11:51, "hovering with a
-  //  mouse on my computer it does nothing", was the Weave, not the mouse)
-  canvas: $('tc-over'), getModel: () => page.view.m, getDomain: () => tcFluidDomain() || (fluidy() ? null : tcCardBase()), getDisc: () => disc, picToDom: picToDomMatrix,
-  getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
-  onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
+const { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase } = createPageTimeColor({
+  page, ask, $, fluid, disc, pageFidelity, printMenuUI, closePopups, syncRingCopies, centreOnGen, touch,
 });
-tcDialog = createTcDialog({
-  pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcCardBase, overlay: tcOverlay,
-  noFluid: () => usesScrollLayout(print.kind),
-  // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
-  // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
-  still: () => print.kind === 'scrolls',
-  // (every other floating dialog goes before Time + Color opens)
-  onBeforeOpen: () => closePopups('tc'),
-  onCentreGen: (base, setIdx, genIdx) => centreOnGen(base, setIdx, genIdx),
-  onOpen: () => printMenuUI.syncTimeColorKey(),
-  onClose: () => printMenuUI.syncTimeColorKey(),
-  onTabSwitch: detail => pageFidelity.getSkipLog()?.recordEvent('tc-tab', detail),
-  page,
-});
-// (the Clocks print, clocks-view.js: the assignment's plan on the surface's own piece. Where the Jets' fluid holds a
-// piece of this very assignment the plan is the fluid's own, so that both prints count the copies alike.)
-let clocksPlanMemo = { base: null, uid: -1, plan: null, problem: '' };
-function currentLoopProblem() {
-  if (print.kind === 'jets') return fluid.loopProblem();
-  if (print.kind !== 'draw' && print.kind !== 'clocks') return '';
-  return page.view.m && clocksPlanMemo.problem && clocksPlanMemo.uid === tcUid() && clocksPlanMemo.base === scrollBase() ? clocksPlanMemo.problem : '';
-}
-function clocksPlan(model, base) {
-  const uid = tcUid(), d = tcFluidDomain();
-  if (d && d.tc && d.tc.base === base && d.tc.uid === uid) return { tc: d.tc };
-  if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
-    let plan = null;
-    try { plan = tcPlanOn(model, base); } catch { plan = null; }
-    const problem = !plan && tcAddressText(model)
-      ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
-    const previous = clocksPlanMemo.problem;
-    clocksPlanMemo = { base, uid, plan, problem };
-    if (previous || problem) printMenuUI.syncTimeColorKey();
-  }
-  return clocksPlanMemo.plan;
-}
-let scrollMemo = null;
-function scrollBase() {
-  const frame = print.scrollFrame;
-  if (!frame && (!isRosette(page.view.m) || rosetteFlows(page.view.m))) return tcBase();
-  const key = domainShapeKey(page.view.m);
-  if (scrollMemo?.key !== key || scrollMemo.frame !== frame) {
-    const base = scrollLayoutDomain(page.view.m, frame, tcBase());
-    scrollMemo = { key, frame, base: base && tcGroup(base) ? base : tcBase() };
-  }
-  return scrollMemo.base;
-}
-clocksView = createClocksView({
-  isShown: patternNeeded, pictureDue, requestFrame, cancelFrame,
-  paneAnimating: () => disc.moving() || !!page.hand.glide || !!playCtrl.getPlay(),
-  onFrame: (t) => {
-    if (paintingTorus()) { pageLoop.torusPrint.paint(); return; }
-    pageFidelity.recordFrame('pattern', t);
-    const gm = clocksView?.getGpuMetrics?.() || null;
-    if (gm) pageFidelity.meter.noteGpuMetrics(gm, t);
-    pageFidelity.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
-  },
-  onIdle: () => pageFidelity.endStreak('pattern'),
-  shutterFrames: () => motionPacer.getConfig().shutter, getTier: () => (governor ? governor.tier : 0),
-  canvas: $('clocks'), getModel: () => page.view.m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
-  rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-  dark: isDark,
-  // (a copy that came or went at once is a pop, and the page's meter counts it; the larger the copy, the worse)
-  copyCheck: (aligned, eligible) => fidelity?.noteCopyCheck(aligned, eligible),
-  layoutCheck: checked => fidelity?.noteLayoutCheck(checked),
-  pop: (d) => {
-    if (d.kind === 'local-figure-pop') fidelity?.noteLocalFigurePop({ ...d, source: print.kind });
-    else fidelity?.noteTransition(print.kind + '-copies', {
-      abrupt: true, score: Math.min(1, 0.25 + (d.px || 0) / 40), source: print.kind,
-      copies: d.copies, px: d.px, lost: d.lost, gained: d.gained,
-    });
-  },
-  redraw: () => { page.pane.dirty2 = true; request(print.kind); },
-  // (the hyperbolic picture's motion since this was last asked, and how often the picture has been stood anew)
-  cameraTravel: () => clocksCam.M,
-  cameraMark: () => { const out = { M: clocksCam.M, serial: clocksCam.serial }; clocksCam.M = [1, 0, 0, 0, 1, 0, 0, 0, 1]; return out; },
-});
-// (the Draw print, draw-view.js and draw-ui.js: the canvas, and the hand and the bar. The view asks the hand for the
-// drawing at each frame, and the hand asks the view for the piece: each is handed the other through these closures.)
-const drawStore = (() => { try { const s = window.localStorage; s.getItem('orbiflow.draw.tool'); return s; } catch { return null; } })();
-const drawView = createDrawView({
-  isShown: patternNeeded, pictureDue, requestFrame, cancelFrame,
-  paneAnimating: () => disc.moving() || !!page.hand.glide || !!playCtrl.getPlay(),
-  // (its wheels and balls move while the pattern stands: those frames are the pattern's to the meters, as the Clocks')
-  onFrame: (t) => {
-    if (paintingTorus()) { pageLoop.torusPrint.paint(); return; }
-    pageFidelity.recordFrame('pattern', t);
-    pageFidelity.getSkipLog()?.noteFrameRendered?.(null, { pane: 'pattern', drawPerfT: performance.now() });
-  },
-  onIdle: () => pageFidelity.endStreak('pattern'),
-  canvas: $('drawing'), getModel: () => page.view.m, getBase: scrollBase, getPlan: clocksPlan, getDisc: () => disc,
-  rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-  dark: isDark,
-  redraw: () => { page.pane.dirty2 = true; request('draw'); },
-  getItems: (fr) => drawUi.itemsFor(fr), getPicked: () => drawUi.picked(), getPickedCopy: () => drawUi.pickedCopy(), onSet: () => drawUi.onSet(),
-});
-// (a drag draws while Draw is the print and the pattern is what a drag is on. With the scissors on it draws still,
-// as a drag paints the Jets there, and a tap on one of the cut view's marks is the cut view's: a surface with
-// something to cut opens with the scissors on, and Draw chosen there showed no bar and drew nothing)
-const drawHandOn = () => print.kind === 'draw' && drawView.isOn() && shown2();
-const drawUi = createDrawUi({
-  bar: $('draw-bar'), stage: stage2, view: drawView, store: drawStore, dark: isDark,
-  currentLoopProblem,
-  isOn: drawHandOn,
-  cutTap: (p, unit) => { if (!page.layout.decomposing) return false; const hit = hitAt(p, unit); if (!hit) return false; choose(promote(hit)); return true; },
-  // (where a pointer's event is on the picture: a pencil reports several places between two frames)
-  placeOf: (e) => { const r = disc.rect(), x = e.clientX - r.left, y = e.clientY - r.top; return { at: disc.toPoint(x, y), xy: [x, y] }; },
-  redraw: () => { page.pane.dirty2 = true; request('draw'); },
-  onAct: (what) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordAction('draw-' + what); },
-});
-drawSync = () => drawUi.sync();
-const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
-let drawWasOn = null;
-function clocksSync() {
-  const laid = usesScrollLayout(print.kind) && !!page.view.m && page.view.m.kind !== 'B', draws = laid && print.kind === 'draw';
-  clocksView.setOn(laid && !draws, print.kind === 'scrolls');
-  drawView.setOn(draws);
-  if (draws !== drawWasOn) { drawWasOn = draws; drawUi.sync(); }
-}
-// (whenever the pane has drawn its marks the commas are drawn again in that very frame: marks and commas are one picture)
-// (and while the picture moves the pane takes the scrolls onto its own canvas, through its shutter: disc.js, underPaint)
-{
-  const paneDraw = disc.draw, under = (g) => clocksView.paintInto(g);
-  disc.draw = (o) => {
-    if (o && clocksView.isOn()) {
-      o.underPaint = under;
-      o.underMesh = clocksView.paintMesh;
-    }
-    const r = paneDraw.call(disc, o);
-    // The sphere's canvas above the scrolls contains only the transparent
-    // marks, names and rim. Expose them along with the scrolls.
-    if (o?.kind === 'S' && o.underPaint && (o.marks || o.names?.some(Boolean))) o.sphereOverlay = $('c2');
-    clocksSync(); clocksView.sync(o);
-    return r;
-  };
-  // (on the sphere the Clocks have a shutter of their own, clocks-shutter-gl.js: while it is on, the pane says so for
-  // them, so that the loop draws the sharp picture when the motion ends, and the meters know a blur is on)
-  const info = disc.blurInfo, way = disc.renderPath;
-  disc.blurInfo = () => {
-    const b = info.call(disc), taps = clocksView.shuttered();
-    if (!taps) return b;
-    const marked = clocksView.exposedMarks();
-    // (the moments stand over the exposure's whole length, so over one step there are that many fewer)
-    const steps = clocksView.shutterSteps() || 1;
-    return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: clocksView.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
-  };
-  disc.renderPath = () => (clocksView.shuttered() ? '2d-blur' : way.call(disc));
-}
-// (Draw goes round the pane as the Clocks do, in a block of its own laid round theirs: what he drew goes through the
-// pane's shutter as the scrolls do, laid by the chip where it can be, draw-prims-gl.js. The Clocks are off while Draw
-// is on, so their block hands this one's `o` on as it is, and gives the sphere its overlay for either. Their block
-// stays theirs alone: the pane's tape, tools/pane-tape.mjs, plays that text by itself.)
-{
-  const laidDraw = disc.draw, underDrawn = (g) => drawView.paintInto(g);
-  disc.draw = (o) => {
-    if (o && drawView.isOn()) {
-      o.underPaint = underDrawn;
-      o.underMesh = drawView.paintMesh;
-    }
-    const r = laidDraw.call(disc, o);
-    drawView.sync(o);
-    return r;
-  };
-  // (on the sphere Draw has a shutter of its own too, and says so through the pane as the Clocks do)
-  const info = disc.blurInfo, way = disc.renderPath;
-  disc.blurInfo = () => {
-    const b = info.call(disc), taps = drawView.shuttered();
-    if (!taps) return b;
-    const marked = drawView.exposedMarks(), steps = drawView.shutterSteps() || 1;
-    return { ...b, blurActive: true, blurTaps: taps, effectiveTaps: Math.max(1, Math.floor(taps / steps)), blurPasses: drawView.shutterPasses(), blurSteps: steps, marksInTex: marked, drewCones: marked };
-  };
-  disc.renderPath = () => (drawView.shuttered() ? '2d-blur' : way.call(disc));
-}
-// (a change of the assignment is a new piece of surface for the fluid, which the loop takes up at its next frame, and
-// a new address; the key in the list of prints says what is on)
-tcListen((a, how) => {
-  printMenuUI.syncTimeColorKey();
-  if (!page.view.m) return;
-  syncRingCopies();
-  // (the same assignment said in the generators of a reshaped surface is no change of the picture: the address alone)
-  // The pane is drawn again whatever the print: a stopped one has no clock to draw it by, and the Clocks stood with
-  // the old offsets until something else moved (his note of Sat 12 Dec 2026, 21:53: "If my animation is stopped ...
-  // if I change the generator offsets under time and color, it doesn't actually update them").
-  if (!(how && how.rewrite)) { page.pane.dirty2 = true; if (fluid && fluidy()) fluid.markDirty(); }
-  if (!(how && how.rewrite) && fluid && fluid.isOverlayActive?.()) fluid.ensureDomain(true);
-  touch(); request('tc');
+const { clocksView, drawView, drawUi, painting, clocksSync } = createPageCopies({
+  page, ask, $, isDark, fluid, clocksCam, patternNeeded, stage2, motionPacer, disc, pageLoop, pageFidelity, governor, fidelity,
+  choose, promote, shown2, hitAt, playCtrl, scrollBase, clocksPlan, currentLoopProblem,
 });
 function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
   if (kind === 'plane' || kind === 'plain') {
@@ -1760,174 +1126,6 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 
 sigFieldCtrl = installSigFieldAndPad({ $, load, surfaceForBad, hostFoot, page });
 pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase, onWayChosen: wayChosen, onOpen: () => closePopups('path') });
-/** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
-function moveToTarget(target) {
-  if (!target) return;
-  if (target.kind === 'S') {
-    const p = target.p;
-    if (p[2] < -0.999999) stepSphere(page.view.m.st, Math.PI, 0, 0);
-    else pan(page.view.m, p, [0, 0, 1]);
-    page.view.moves++; page.view.movedAt = performance.now();
-  } else if (target.kind === 'E') {
-    const p = target.p, ec = activeEuclidChart();
-    if (isFrieze(page.view.m) && (ec === 'plane' || ec === 'ring')) {
-      pan(page.view.m, [p[0], 0], [0, 0]);
-      page.view.m.st.view[5] = 0;
-      disc.carryFlat(-p[0], 0);
-    } else {
-      pan(page.view.m, [p[0], p[1]], [0, 0]);
-      disc.carryFlat(-p[0], -p[1]);
-    }
-    if (page.view.m.euclid) fenceFlat();
-    page.view.moves++; page.view.movedAt = performance.now();
-  } else if (target.kind === 'H' && target.S) {
-    if (dist(ORIGIN, target.p) > 1e-9) {
-      moveStep({ S: target.S }, 0, true, true);
-      settleAll();
-      forgetCam(page.view.m);
-    }
-  }
-}
-/** After a move of Reload's: the picture is drawn anew, and Play goes on if it was on (`keepGo`: playCtrl.asked() of before the move). */
-function afterCentreOn(keepGo) {
-  pageLoop.resetRestOnCentre();
-  paneBuild(false, true);
-  refreshPreview();
-  fluid.markDirty();
-  page.pane.dirty2 = true;
-  if (!(keepGo && playCtrl.takeUp(keepGo))) { request(); address(); }
-}
-/**
- * A place of Reload's list is brought to the middle. Play goes on through it: his note of Thu 17 Dec 2026, 09:53,
- * "When the thing is animating and I change a different camera view by a long press on reload, it shouldn't stop the
- * animation; the animation should continue." Until then the way home stopped Play, and so did every place.
- */
-function centreOn(pt) {
-  if (!page.view.m || page.view.m.kind === 'B' || !pt) { centre(); return; }
-  const keepGo = playCtrl.asked();
-  centre(keepGo);
-  // (the scene is the picture's as it stands, and the picture has just gone home: the scene of before the move would
-  //  give the place where it was seen from there, so that a place chosen twice, or from a view dragged aside, came
-  //  to another spot on a flat or a round surface. The address does not change with the view, so the scene is told.)
-  page.pane.scStale = true;
-  const scNow = page.view.m.kind === 'H' ? scene(page.view.m, 8, { cache: false }) : ensureScene();
-  moveToTarget(findSpecialTarget(page.view.m, pt, scNow));
-  afterCentreOn(keepGo);
-}
-/**
- * A press on Reload while Play's path is a generator of the list (an orbit about Q3, the mirror ∗6–∗4): the generator
- * is brought to the middle, and Play goes on if it was on. His note of Wed 16 Dec 2026, 13:03: "if I selected a
- * trajectory like orbit 4 or orbit 6, then just a single click on the reset should center on the generator, so I can
- * orbit it more clearly." A generator that is one place's own (the turn about Q3) is centred as that place of Reload's
- * list is: one move for both. Says whether it did: with no generator chosen, or one that has no place of its own (a
- * slide of the plane, a spin), the caller goes home (wayHome).
- */
-function centreOnWay() {
-  if (!page.view.m || page.view.m.kind === 'B') return false;
-  const dir = playCtrl.getPath().dir;
-  if (dir === null || dir === undefined || typeof dir === 'number') return false;
-  const id = playCtrl.wayPlace(dir), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
-  if (pt) { centreOn(pt); return true; }
-  if (!playCtrl.wayTarget(dir, tcCardBase())) return false;
-  const keepGo = playCtrl.asked();
-  centre(keepGo);
-  // (where the generator is, told anew from home: the picture has just moved)
-  moveToTarget(playCtrl.wayTarget(dir, tcCardBase()));
-  afterCentreOn(keepGo);
-  return true;
-}
-/** Map a generator matrix `M` in domain `base` to a centre target `{ kind, p, S? }` in the current picture frame. */
-function genTargetOf(base, M) {
-  if (!page.view.m || page.view.m.kind === 'B' || !base || !M) return null;
-  let what = null;
-  try {
-    const P = picToDomMatrix(page.view.m, base);
-    if (!P) return null;
-    const Mpic = page.view.m.kind === 'H' ? tidy(mul(inv(P.M), mul(M, P.M)))
-      : page.view.m.kind === 'E' ? mul3(invIso('E', P.Vi), mul3(M, P.Vi))
-        : page.view.m.kind === 'S' ? mul3(P.view, mul3(M, invIso('S', P.view))) : null;
-    what = Mpic ? describeIso(page.view.m.kind, Mpic) : null;
-  } catch { what = null; }
-  return isoTargetOf(page.view.m.kind, what, { withLimit: true });
-}
-/** Right-clicking a generator row in Time + Color centres the picture on that generator (n-1219-125855). */
-function centreOnGen(base, setIdx, genIdx) {
-  if (!page.view.m || page.view.m.kind === 'B') return false;
-  const b = base || tcCardBase();
-  const gens = b ? tcGens(b, setIdx) : null;
-  const g = gens && gens[genIdx];
-  if (!g || !g.M) return false;
-  if (!genTargetOf(b, g.M)) return false;
-  const keepGo = playCtrl.asked();
-  centre(keepGo);
-  moveToTarget(genTargetOf(b, g.M));
-  afterCentreOn(keepGo);
-  touch();
-  return true;
-}
-/** Right-clicking a generator chip inside Play's trajectory menu centres it without toggling Play (n-1219-125855). */
-function centreOnWayId(wayId) {
-  if (!page.view.m || page.view.m.kind === 'B' || !wayId) return false;
-  const id = playCtrl.wayPlace(wayId), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
-  if (pt) { centreOn(pt); touch(); return true; }
-  if (!playCtrl.wayTarget(wayId, tcCardBase())) return false;
-  const keepGo = playCtrl.asked();
-  centre(keepGo);
-  moveToTarget(playCtrl.wayTarget(wayId, tcCardBase()));
-  afterCentreOn(keepGo);
-  touch();
-  return true;
-}
-/**
- * The way home, by every hand: a press on Reload (and its hold where the surface has no place to list), the keys 0
- * and Home, a double click on the picture. A generator of the list chosen in Play is brought to the middle
- * (centreOnWay); with none, or one that has no place of its own, the picture goes home. Play goes on through either:
- * his note of Thu 17 Dec 2026, 13:51, "reload button … change the position shouldn't stop the rotation motion". Until
- * then a press with no place to go to stopped Play (a slide of the plane, a glide, the shortest closed geodesic), and
- * the keys and the double click stopped it whatever its path and never went to the generator.
- */
-function wayHome() {
-  const kept = keptPlace();
-  if (kept) { centreOn(kept); return; }
-  if (centreOnWay()) return;
-  const keepGo = playCtrl.asked();
-  centre(keepGo);
-  // (Play as it was asked for, from home: it goes on at once, or waits for the pattern to be in sight with its key pressed)
-  if (keepGo && !playCtrl.takeUp(keepGo)) address();
-}
-/** The place Reload goes to (page.choice.centreAt keeps its id): one of the surface's named places, or null for none. */
-function keptPlace() {
-  if (page.choice.centreAt === null || !page.view.m || page.view.m.kind === 'B') return null;
-  return specialPointsOf(page.view.m).find((x) => x.id === page.choice.centreAt) || null;
-}
-/** A place was chosen in Reload's list: it comes to the middle and is kept; the kept one, pressed again, is put down and the picture goes home. */
-function placeChosen(pt) {
-  if (pt && pt.id === page.choice.centreAt) { page.choice.centreAt = null; wayHome(); touch(); return; }
-  page.choice.centreAt = pt ? pt.id : null;
-  centreOn(pt);
-  touch();
-}
-/**
- * A path was chosen in Play's list by its key: its generator comes to the middle, as a press on Reload brought it
- * until now, and Play goes on if it was on. His note of Fri 18 Dec 2026, 09:24: "choosing a motion after the long
- * press, like the ∗6 or the ∗4, should automatically center the page appropriately, so the motion selector also
- * activates an appropriate centering command." A path with no place of its own (a slide of the plane) moves nothing.
- */
-function wayChosen() {
-  page.choice.centreAt = null;
-  centreOnWay();
-  // (his note of Sat 19 Dec 2026, 12:16: choosing a trajectory centres it and starts it right away)
-  if (!playCtrl.isOn()) playCtrl.toggleByHand();
-  touch();
-}
-/** The generator of a place of Reload's list is lit over the picture while a mouse, a Pencil or the keyboard is on the place (null: none). */
-let placeLit = false;
-function lightPlace(pt) {
-  let M = null;
-  try { M = pt ? playCtrl.placeMatrix(pt.id, tcCardBase()) : null; } catch { M = null; }
-  if (M) { placeLit = true; tcOverlay.show(M); }
-  else if (placeLit) { placeLit = false; tcOverlay.hide(); }
-}
 centreUI = installCentrePop({
   $,
   page,
