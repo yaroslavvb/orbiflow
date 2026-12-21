@@ -33,7 +33,7 @@ import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { MOBIUS_TILT } from './gl3-mesh.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from './model.js';
 import { build, pose as poseOf } from './figure.js';
-import { clamp01, smooth, frameOf, PRINT_SIZE, initHypScene, eyeWayOut, eyeWayFrom, evalEyeFrame } from './unfold-handle.js';
+import { clamp01, smooth, PRINT_SIZE, mendPoint, settle, initHypScene, eyeWayOut, eyeWayFrom, evalEyeFrame } from './unfold-handle.js';
 import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
 
 /**
@@ -558,17 +558,13 @@ export function mapUnfoldOpen(scene, t) {
   const W = scene.hyp.W, e = W.still ? 0 : smooth(t), { pos, n } = scene, xy = scene.M.xy;
   let bad = 0;
   for (let v = 0; v < n; v++) W.pose(e, xy[2 * v], xy[2 * v + 1], pos, 3 * v);
-  for (let k = 0; k < 3 * n; k++) if (!Number.isFinite(pos[k])) { bad++; pos[k] = 0; }
-  scene.frame = frameOf(pos, n, scene.size);
   for (const b of scene.edges) {
     const p = b.pts, o = b.out;
-    for (let i = 0, k = p.length >> 1; i < k; i++) { W.pose(e, p[2 * i], p[2 * i + 1], o, 3 * i); if (!Number.isFinite(o[3 * i] + o[3 * i + 1] + o[3 * i + 2])) { bad++; o[3 * i] = o[3 * i + 1] = o[3 * i + 2] = 0; } }
+    for (let i = 0, k = p.length >> 1; i < k; i++) { W.pose(e, p[2 * i], p[2 * i + 1], o, 3 * i); bad += mendPoint(o, 3 * i); }
   }
-  for (const c of scene.cones) { W.pose(e, c.x, c.y, c.p, 0); if (!Number.isFinite(c.p[0] + c.p[1] + c.p[2])) { bad++; c.p[0] = c.p[1] = c.p[2] = 0; } }
+  for (const c of scene.cones) { W.pose(e, c.x, c.y, c.p, 0); bad += mendPoint(c.p, 0); }
   scene.axis = [];
-  scene.nonFinite = bad;
-  scene.t = t;
-  return scene;
+  return settle(scene, t, bad);
 }
 
 /**

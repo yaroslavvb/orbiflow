@@ -13,7 +13,7 @@ import { form, apply } from './vendor/folding/hyperbolic/h2.js';
 import {
   handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle, SHOW,
   clamp01, smooth, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS,
-  EYE_STEPS, bakeDiscSize, initHypScene, finalizeEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame, toKleinInPlace,
+  EYE_STEPS, bakeDiscSize, poseLines, eachRun, settle, initHypScene, finalizeEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame, toKleinInPlace,
 } from './unfold-handle.js';
 import { COPY_RGB, pushCopyLines } from './unfold-copies.js';
 import { mouthCorners, ontoRims } from './unfold-cell.js';
@@ -82,15 +82,6 @@ function projectDiscArrInPlace(arr, chart, ra, blend = 1) {
     arr[i] = blend >= 1 ? px : x + blend * (px - x);
     arr[i + 1] = blend >= 1 ? py : y + blend * (py - y);
   }
-}
-
-function projectDiscInto(out, chart, ra, blend = 1) {
-  if (!out || !(blend > 0) || !isAltHypChart(chart)) return;
-  projectDiscArrInPlace(out.pos, chart, ra, blend);
-  for (const e of out.edges || []) projectDiscArrInPlace(e.out, chart, ra, blend);
-  for (const c of out.creases || []) projectDiscArrInPlace(c.out, chart, ra, blend);
-  for (const c of out.cones || []) projectDiscArrInPlace(c.p, chart, ra, blend);
-  for (const a of out.axis || []) projectDiscArrInPlace(a, chart, ra, blend);
 }
 
 const chartParamFor = (chart) => (isRadialChart(chart) ? radialParam(chart) : 0);
@@ -305,46 +296,20 @@ export function mapUnfoldHyp(scene, t) {
   const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
   if (scene.hyp.map) {
     const out = scene.hyp.map(scene, t);
-    if (scene.hyp.crosscap && viewChart === 'klein') {
-      toKleinInPlace(out.pos);
-      for (const e of out.edges) toKleinInPlace(e.out);
-      for (const c of out.creases) toKleinInPlace(c.out);
-      for (const c of out.cones) toKleinInPlace(c.p);
-      for (const a of out.axis) toKleinInPlace(a);
-      out.frame = frameOf(out.pos, out.n, out.size);
-    } else if (alt) {
-      projectDiscInto(out, viewChart, ra, 1 - clamp01(t));
-      out.frame = frameOf(out.pos, out.n, out.size);
-    }
+    const klein = scene.hyp.crosscap && viewChart === 'klein';
+    if (klein) eachRun(out, toKleinInPlace);
+    else if (alt) eachRun(out, (arr) => projectDiscArrInPlace(arr, viewChart, ra, 1 - clamp01(t)));
+    if (klein || alt) out.frame = frameOf(out.pos, out.n, out.size);
     return out;
   }
   t = clamp01(t);
-  const { fold } = scene.hyp, { pos, n } = scene, x = [0, 0, 0];
-  fold.fill(t, pos);
-  const pose = fold.poser(t);
-  let bad = 0;
-  const put = (X, i, piece, h, out, o) => {
-    x[0] = X[3 * i]; x[1] = X[3 * i + 1]; x[2] = X[3 * i + 2];
-    pose(x, piece, h, out, o);
-    if (!Number.isFinite(out[o] + out[o + 1] + out[o + 2])) { bad++; out[o] = out[o + 1] = out[o + 2] = 0; }
-  };
-  for (const e of scene.edges) for (let i = 0, k = e.h.length; i < k; i++) put(e.X, i, e.cells[i], e.h[i], e.out, 3 * i);
-  for (const c of scene.creases) for (let i = 0, k = c.X.length / 3; i < k; i++) put(c.X, i, c.cell, 0, c.out, 3 * i);
-  for (const c of scene.cones) { pose(c.q, c.cell, c.h, c.p, 0); if (!Number.isFinite(c.p[0] + c.p[1] + c.p[2])) { bad++; c.p[0] = c.p[1] = c.p[2] = 0; } }
-  if (viewChart === 'klein') {
-    toKleinInPlace(pos);
-    for (const e of scene.edges) toKleinInPlace(e.out);
-    for (const c of scene.creases) toKleinInPlace(c.out);
-    for (const c of scene.cones) toKleinInPlace(c.p);
-  } else if (alt) {
-    projectDiscInto(scene, viewChart, ra, 1 - t);
-  }
-  for (let k = 0; k < 3 * n; k++) if (!Number.isFinite(pos[k])) { bad++; pos[k] = 0; }
-  scene.frame = frameOf(pos, n, scene.size);
+  const { fold } = scene.hyp;
+  fold.fill(t, scene.pos);
+  const bad = poseLines(scene, fold.poser(t));
   scene.axis = [];
-  scene.nonFinite = bad;
-  scene.t = t;
-  return scene;
+  if (viewChart === 'klein') eachRun(scene, toKleinInPlace);
+  else if (alt) eachRun(scene, (arr) => projectDiscArrInPlace(arr, viewChart, ra, 1 - t));
+  return settle(scene, t, bad);
 }
 
 // ---- the pattern -----------------------------------------------------------------------------------------------------

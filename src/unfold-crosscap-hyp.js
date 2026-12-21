@@ -18,7 +18,7 @@ import { commaDiscs, printBox, bakeDiscs } from './vendor/folding/hyperbolic/pri
 import { fanOf } from './vendor/folding/fan.js';
 import { crosscapMap, crosscapTimes, crosscapSchedule, actsTiming, ACTS, DOUBLE_FROM, MIDDLE_LABEL } from './vendor/folding/folds/crosscap.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
-import { clamp01, smooth, frameOf, PRINT_SIZE, bakeDiscSize, initHypScene, bookParts, bookWorld, bookUnfoldKey, handleParts, buildUnfoldBook } from './unfold-handle.js';
+import { clamp01, smooth, bakeDiscSize, mendPoint, settle, initHypScene, bookWorld, bookUnfoldKey, handleParts, buildUnfoldBook } from './unfold-handle.js';
 
 const PI = Math.PI;
 const KEY = /^h:(\d+(?:\.\d+)*)x$/;
@@ -425,19 +425,10 @@ export function mapUnfoldCrosscapHyp(scene, t) {
   t = clamp01(t);
   const { recs, fold } = scene.hyp.crosscap, { pos, n } = scene;
   let bad = 0;
-  for (let v = 0; v < n; v++) {
-    fold.put(recs[v], t, pos, 3 * v);
-    if (!Number.isFinite(pos[3 * v] + pos[3 * v + 1] + pos[3 * v + 2])) { bad++; pos[3 * v] = pos[3 * v + 1] = pos[3 * v + 2] = 0; }
-  }
-  scene.frame = frameOf(pos, n, scene.size);
-  const putArr = (rec, arr, o) => {
-    fold.put(rec, t, arr, o);
-    if (!Number.isFinite(arr[o] + arr[o + 1] + arr[o + 2])) { bad++; arr[o] = arr[o + 1] = arr[o + 2] = 0; }
-  };
-  for (const e of scene.edges) for (let i = 0; i < e.recs.length; i++) putArr(e.recs[i], e.out, 3 * i);
-  for (const c of scene.cones) putArr(c.rec, c.p, 0);
+  const place = (rec, arr, o) => { fold.put(rec, t, arr, o); bad += mendPoint(arr, o); };
+  for (let v = 0; v < n; v++) { fold.put(recs[v], t, pos, 3 * v); bad += mendPoint(pos, 3 * v); }
+  for (const e of scene.edges) for (let i = 0; i < e.recs.length; i++) place(e.recs[i], e.out, 3 * i);
+  for (const c of scene.cones) place(c.rec, c.p, 0);
   scene.axis = fold.doubleLine(t);
-  scene.nonFinite = bad;
-  scene.t = t;
-  return scene;
+  return settle(scene, t, bad);
 }

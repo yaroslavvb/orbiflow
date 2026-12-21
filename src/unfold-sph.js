@@ -30,7 +30,7 @@ import { MOTION_WORDS } from './vendor/folding/hyperbolic/tiling.js';
 import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { fanOf, ringsFor, along } from './vendor/folding/fan.js';
 import { projectiveWorld, placeProjective, MERIDIAN_CUT } from './unfold-projective.js';
-import { clamp01, frameOf, PRINT_SIZE, EYE_STEPS, initHypScene, growEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from './unfold-handle.js';
+import { clamp01, PRINT_SIZE, EYE_STEPS, poseLines, settle, initHypScene, growEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from './unfold-handle.js';
 import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
 // (3 x 3 matrices, flat and row-major: the product and the determinant are the same sums whatever the geometry)
 import { mul as mul3, det as det3 } from './hyp.js';
@@ -649,25 +649,12 @@ export function buildUnfoldSph(key) {
 /** The scene at t (1 the surface, 0 the flat tile): what unfold-hyp.js's mapUnfoldHyp fills. */
 export function mapUnfoldSph(scene, t) {
   t = clamp01(t);
-  const { fold } = scene.hyp.W, { pos, n } = scene, x = [0, 0, 0];
-  fold.fill(t, pos);
-  const pose = fold.poser(t);
-  let bad = 0;
-  for (let k = 0; k < 3 * n; k++) if (!Number.isFinite(pos[k])) { bad++; pos[k] = 0; }
-  scene.frame = frameOf(pos, n, scene.size);
-  const put = (X, i, piece, h, out, o) => {
-    x[0] = X[3 * i]; x[1] = X[3 * i + 1]; x[2] = X[3 * i + 2];
-    pose(x, piece, h, out, o);
-    if (!Number.isFinite(out[o] + out[o + 1] + out[o + 2])) { bad++; out[o] = out[o + 1] = out[o + 2] = 0; }
-  };
-  for (const e of scene.edges) for (let i = 0, k = e.h.length; i < k; i++) put(e.X, i, e.cells[i], e.h[i], e.out, 3 * i);
+  const { fold } = scene.hyp.W;
+  fold.fill(t, scene.pos);
+  const bad = poseLines(scene, fold.poser(t));
   if (fold.arrows) fold.arrows(t, scene.edges);
-  for (const c of scene.creases) for (let i = 0, k = c.X.length / 3; i < k; i++) put(c.X, i, c.cell, 0, c.out, 3 * i);
-  for (const c of scene.cones) { pose(c.q, c.cell, c.h, c.p, 0); if (!Number.isFinite(c.p[0] + c.p[1] + c.p[2])) { bad++; c.p[0] = c.p[1] = c.p[2] = 0; } }
   scene.axis = [];
-  scene.nonFinite = bad;
-  scene.t = t;
-  return scene;
+  return settle(scene, t, bad);
 }
 
 // ---- the pattern: the tile's copies over the globe --------------------------------------------------------------------

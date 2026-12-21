@@ -65,6 +65,47 @@ export function frameOf(pos, n, size) {
   return { center: [cx, cy, cz], radius: Math.sqrt(r2) || size };
 }
 
+/** A point (out, from o on) that a fold gives as not a number goes to nought. -> how many did, 0 or 1 */
+export function mendPoint(out, o) {
+  if (Number.isFinite(out[o] + out[o + 1] + out[o + 2])) return 0;
+  out[o] = out[o + 1] = out[o + 2] = 0;
+  return 1;
+}
+
+/** The lines and marks of a scene where `pose` puts them: pose(x, piece, h, out, o), a point of the paper at the height h over its piece. -> how many were mended */
+export function poseLines(scene, pose) {
+  const x = [0, 0, 0];
+  let bad = 0;
+  const put = (X, i, piece, h, out, o) => {
+    x[0] = X[3 * i]; x[1] = X[3 * i + 1]; x[2] = X[3 * i + 2];
+    pose(x, piece, h, out, o);
+    bad += mendPoint(out, o);
+  };
+  for (const e of scene.edges) for (let i = 0, k = e.h.length; i < k; i++) put(e.X, i, e.cells[i], e.h[i], e.out, 3 * i);
+  for (const c of scene.creases) for (let i = 0, k = c.X.length / 3; i < k; i++) put(c.X, i, c.cell, 0, c.out, 3 * i);
+  for (const c of scene.cones) { pose(c.q, c.cell, c.h, c.p, 0); bad += mendPoint(c.p, 0); }
+  return bad;
+}
+
+/** Every run of points of a mapped scene: its sheet, its lines, its marks and the line it passes through itself along. */
+export function eachRun(scene, f) {
+  f(scene.pos);
+  for (const e of scene.edges) f(e.out);
+  for (const c of scene.creases) f(c.out);
+  for (const c of scene.cones) f(c.p);
+  for (const a of scene.axis) f(a);
+}
+
+/** How a map of a scene to t ends: the mesh mended (bad: how many points of its lines and marks were), and its frame. */
+export function settle(scene, t, bad) {
+  const { pos, n } = scene;
+  for (let k = 0; k < 3 * n; k++) if (!Number.isFinite(pos[k])) { bad++; pos[k] = 0; }
+  scene.frame = frameOf(pos, n, scene.size);
+  scene.nonFinite = bad;
+  scene.t = t;
+  return scene;
+}
+
 export function initHypScene(scene, mapFn) {
   mapFn(scene, 0);
   scene.hyp.flat = { center: scene.frame.center.slice(), radius: scene.frame.radius };
@@ -1182,26 +1223,13 @@ export function mapUnfoldHandle(scene, t) {
   stateAt(W, t, state);
   let bad = 0;
   for (let v = 0; v < n; v++) put(W, recs[v], state, pos, 3 * v);
-  const putZero = (rec, arr, o) => {
-    put(W, rec, state, arr, o);
-    if (!Number.isFinite(arr[o] + arr[o + 1] + arr[o + 2])) { bad++; arr[o] = arr[o + 1] = arr[o + 2] = 0; }
-  };
-  for (const e of scene.edges) for (let i = 0; i < e.recs.length; i++) putZero(e.recs[i], e.out, 3 * i);
-  for (const c of scene.creases) for (let i = 0; i < c.recs.length; i++) putZero(c.recs[i], c.out, 3 * i);
-  for (const c of scene.cones) putZero(c.rec, c.p, 0);
+  const place = (rec, arr, o) => { put(W, rec, state, arr, o); bad += mendPoint(arr, o); };
+  for (const e of scene.edges) for (let i = 0; i < e.recs.length; i++) place(e.recs[i], e.out, 3 * i);
+  for (const c of scene.creases) for (let i = 0; i < c.recs.length; i++) place(c.recs[i], c.out, 3 * i);
+  for (const c of scene.cones) place(c.rec, c.p, 0);
   scene.axis = doubleLines(W, state, axes);
-  if (scene.hyp.chart === 'klein') {
-    toKleinInPlace(pos);
-    for (const e of scene.edges) toKleinInPlace(e.out);
-    for (const c of scene.creases) toKleinInPlace(c.out);
-    for (const c of scene.cones) toKleinInPlace(c.p);
-    for (const a of scene.axis) toKleinInPlace(a);
-  }
-  for (let k = 0; k < 3 * n; k++) if (!Number.isFinite(pos[k])) { bad++; pos[k] = 0; }
-  scene.frame = frameOf(pos, n, scene.size);
-  scene.nonFinite = bad;
-  scene.t = t;
-  return scene;
+  if (scene.hyp.chart === 'klein') eachRun(scene, toKleinInPlace);
+  return settle(scene, t, bad);
 }
 
 const dist3 = (a, b) => len(sub(a, b));
