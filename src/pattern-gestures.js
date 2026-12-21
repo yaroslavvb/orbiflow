@@ -1883,8 +1883,10 @@ export function attachPatternGestures(
     const parts = Math.max(1, Math.ceil(Math.hypot(sx, sy)));
     for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), true, true);
   };
+  /** Does a move that the hand has asked for wait for a frame that makes it? */
+  const waiting = () => !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active();
   /** Is the picture still on its way (a swipe being played out, a zoom, a turn, a run, a move of the finger not yet made)? */
-  D.moving = () => wheeling || zooming || turning || !!pend || !!run || !!(twin && twin.mask) || twinPend.has || twinCarry.left > 0 || !!gest.turn || gest.over || gTurnBurst.active() || wBurst.active() || zBurst.active() || !!softPend.dx || !!softPend.dy || softCarry.left > 0 || softPos.active;
+  D.moving = () => wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
   D.holding = () => (pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || gest.tracker.runs > 0;
   /**
@@ -2074,7 +2076,7 @@ export function attachPatternGestures(
     const sp = stepSoftPos(now, dtOverrideMs);
     const tw = stepTwin(now, dtOverrideMs), gs = stepGesture(now, dtOverrideMs);
     const g = stepRun(now, dtOverrideMs), w = stepWheel(now, dtOverrideMs), z = stepZoom(now, dtOverrideMs), tr = stepTurn(now, dtOverrideMs);
-    return g || w || z || tr || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active() || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
+    return g || w || z || tr || tw || gs || hd || sp || waiting() || D.holding();
   };
   /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). */
   D.stop = () => {
