@@ -29,7 +29,7 @@ import { perf as defaultPerf } from './perf.js';
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
-import { icosphere, add, scale, dot, cross, norm, mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, shadeOf, BELL_IN, CORNER_BEAD, BEAD_SEEN, BALL_FOOT_OVER, ballFootScale } from './gl3-mesh.js';
+import { icosphere, add, scale, dot, cross, norm, mirrorCol, chosen, sectorTable, emitCrosscap, emitCrown, emitCornerBeads, emitPlate, emitTube, shadeOf, BELL_IN, CORNER_BEAD, BEAD_SEEN, ballFootScale, ballFootOver, smooth01 } from './gl3-mesh.js';
 import { CUSP_FADE, cuspHalf, cuspLeft, cuspTint } from './open-end.js';
 import { cornerFeats, cornerSpots, funnelSpots } from './rim.js';
 import { emitModel } from './gl3-model.js';
@@ -780,7 +780,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       else { triPush(p0, q0, p1); triPush(p1, q0, q1); }
     }
   }
-  const OVER = BALL_FOOT_OVER; // the ends' surfaces run this far (radians) behind the ball past the hole's rim, so no crack shows
   const mkRings = (n) => Array.from({ length: n }, () => ({ A: 0, B: 0, nA: 0, nB: 0, t: 0, a: 1 }));
   const _hornSolid = mkRings(15), _hornFaint = mkRings(18);
   const _hornSolidCoarse = mkRings(9), _hornFaintCoarse = mkRings(10);
@@ -788,7 +787,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const _neckBuf = mkRings(20), _neckBufCoarse = mkRings(12);
   const _glassBuf = [{ A: 0, B: 0, nA: 1, nB: 0, t: 0.5 }, { A: 0, B: 1e-4, nA: 1, nB: 0, t: 0.5 }];
   const _col4 = new Float32Array(4);
-  const footOver = (coarseMesh) => (coarseMesh ? OVER * 1.75 : OVER);
+  /** v (three numbers) and w, as the i-th of a list of vec4. */
+  const put4 = (to, i, v, w) => { to[4 * i] = v[0]; to[4 * i + 1] = v[1]; to[4 * i + 2] = v[2]; to[4 * i + 3] = w; };
+  const neckSectors = (coarseMesh) => (coarseMesh ? 32 : 48);
   /**
    * A cusp's horn: leaves the ball cleanly along its tangent, narrows asymptotically toward an open mouth
    * (open-end.js, cuspHalf: never pinching to a cap), takes its feature's colour, and fades smoothly beyond CUSP_FADE.
@@ -796,11 +797,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function hornRings(R, th0, h, coarseMesh = false) {
     const mS = coarseMesh ? 7 : 13, mF = coarseMesh ? 9 : 17;
     const solid = coarseMesh ? _hornSolidCoarse : _hornSolid, faint = coarseMesh ? _hornFaintCoarse : _hornFaint;
-    const foot = ballFootScale(coarseMesh), over = footOver(coarseMesh), rFoot = R * Math.sin(th0);
+    const foot = ballFootScale(coarseMesh), over = ballFootOver(coarseMesh), rFoot = R * Math.sin(th0);
     const atS = (s) => {
-      const u = Math.max(0, Math.min(1, (0.5 - s) * 2)), sFoot = u * u * (3 - 2 * u);
-      const rad = R * (1 + (foot - 1) * sFoot) + h * Math.pow(Math.max(0, s), 1.5);
-      const rPerp = (1 + (foot - 1) * sFoot) * rFoot * cuspHalf(s);
+      const seat = 1 + (foot - 1) * smooth01(0.5, 0, s);
+      const rad = R * seat + h * Math.pow(Math.max(0, s), 1.5);
+      const rPerp = seat * rFoot * cuspHalf(s);
       const th = Math.asin(Math.min(0.99, rPerp / rad));
       return { A: rad * Math.cos(th), B: Math.max(1e-4, rad * Math.sin(th)) };
     };
@@ -820,11 +821,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   function spikeRings(R, th0, h, coarseMesh = false) {
     const m = coarseMesh ? 10 : 16, buf = coarseMesh ? _spikeBufCoarse : _spikeBuf;
-    const foot = ballFootScale(coarseMesh), over = footOver(coarseMesh);
+    const foot = ballFootScale(coarseMesh), over = ballFootOver(coarseMesh);
     for (let i = 0; i <= m + 1; i++) {
       const t = i <= m ? i / m : 1 + over / th0, tt = Math.min(1, t), th = th0 * t, z = h * Math.pow(1 - tt, 1.5);
-      const u = Math.max(0, Math.min(1, (tt - 0.5) * 2)), sFoot = u * u * (3 - 2 * u);
-      const rad = R * (1 + (foot - 1) * sFoot) + z;
+      const rad = R * (1 + (foot - 1) * smooth01(0.5, 1, tt)) + z;
       const dz = i <= m ? -1.5 * h * Math.sqrt(Math.max(0, 1 - tt)) : 0;
       const dA = dz * Math.cos(th) - rad * Math.sin(th) * th0, dB = dz * Math.sin(th) + rad * Math.cos(th) * th0, l = Math.hypot(dA, dB) || 1;
       const rg = buf[i];
@@ -835,7 +835,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function neckRings(R, e, coarseMesh = false) {
     // from the ball (a little past the foot's circle, seated behind the icosphere faces) along a smooth profile to the rim
     const thB = e.thB, m = coarseMesh ? 10 : 18, buf = coarseMesh ? _neckBufCoarse : _neckBuf;
-    const r0 = R * ballFootScale(coarseMesh), over = footOver(coarseMesh);
+    const r0 = R * ballFootScale(coarseMesh), over = ballFootOver(coarseMesh);
     const p0x = r0 * Math.cos(thB), p0y = r0 * Math.sin(thB), p1x = e.rimH, p1y = e.rimR;
     const t0x = Math.sin(thB), t0y = -Math.cos(thB);
     const chx = p1x - p0x, chy = p1y - p0y, L = Math.hypot(chx, chy);
@@ -861,8 +861,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * A handle: the tube along t.path from port to port, cut open at its waist (the middle), where each half ends in an
    * inked rim with a bead. The bead of the o+ half stands off the other's by the twist.
    */
-  function tube(t, deco, th, beads, coarseMesh = false, neckSect = 0) {
-    const P = t.path, n = P.length, rho = t.rho, GAPH = 0.085 * cuff, SECT = neckSect || (coarseMesh ? 32 : 48), HALF_K = (coarseMesh || (S.pose?.tubes?.length || 0) > 3) ? 24 : 48, TUCK = 0.008;
+  function tube(t, deco, th, beads, coarseMesh = false) {
+    const P = t.path, n = P.length, rho = t.rho, GAPH = 0.085 * cuff, SECT = neckSectors(coarseMesh), HALF_K = (coarseMesh || (S.pose?.tubes?.length || 0) > 3) ? 24 : 48, TUCK = 0.008;
     // arc length, tangents, and a frame carried along without turning
     const acc = [0];
     for (let i = 1; i < n; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]));
@@ -1411,6 +1411,61 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return cap;
   }
 
+  /** A ball and its ends: the ends' surfaces into the mesh, and into the pool what the ball's shader draws round the foot of each. */
+  function emitBall(G, p, deco, th, coarseMesh) {
+    const bd = (ballDrawPool[cachedBallDraws.length] ??= { c: null, R: 0, n: 0, dirCos: new Float32Array(4 * MAXE), rings: new Float32Array(4 * MAXE), lp: null });
+    const n = Math.min(MAXE, p.ends.length), dirCos = bd.dirCos, rings = bd.rings;
+    const spikeSect = coarseMesh ? 24 : 40, neckSect = neckSectors(coarseMesh), glassSect = coarseMesh ? 20 : 40;
+    for (let i = 0; i < n; i++) {
+      const e = p.ends[i], sel = chosen(deco, e.key);
+      put4(dirCos, i, e.dir, Math.cos(e.kind === 'spike' ? e.th0 : e.thB));
+      if (e.kind === 'spike') {
+        const c = (deco.color && deco.color(e.f)) || th.ink;                  // (a feature with no colour of its own is drawn in ink, not left out with the rest of the figure)
+        put4(rings, i, th.hi, sel ? 0.1 : 0);
+        put4(_col4, 0, c, 1);
+        if (e.cusp) {
+          const hRings = hornRings(p.R, e.th0, e.h, coarseMesh);
+          revolve(p.c, e.dir, hRings.solid, _col4, 7, spikeSect);
+          G.faint([p.c[0] + e.dir[0] * (p.R + 0.7 * e.h), p.c[1] + e.dir[1] * (p.R + 0.7 * e.h), p.c[2] + e.dir[2] * (p.R + 0.7 * e.h)]);
+          revolve(p.c, e.dir, hRings.faint, _col4, 7, spikeSect);
+          G.faint(null);
+        } else {
+          revolve(p.c, e.dir, spikeRings(p.R, e.th0, e.h, coarseMesh), _col4, 0, spikeSect);
+        }
+      } else if (e.kind === 'cross') {
+        put4(rings, i, sel ? th.hi : mirrorCol(th), sel ? 0.07 : 0);
+        emitCrosscap(G, p, e, deco, th, cachedBeads, sel, coarseMesh);
+      } else {
+        const c = sel ? th.hi : th.ink, port = e.kind === 'port', mirror = e.kind === 'mirror';
+        put4(rings, i, c, sel ? 0.06 : 0);
+        put4(_col4, 0, c, port ? 0 : Math.min(1, e.blend * 1.4));
+        // Only the first row of the highlighted neck can obscure the
+        // inner edge of the yellow ring on the ball. Keep its actual mesh.
+        if (sel) cutBands.push({ base: pn, sectors: neckSect, port, c: p.c, R: p.R, dir: e.dir, cos: dirCos[4 * i + 3], piece: p.id });
+        revolve(p.c, e.dir, neckRings(p.R, e, coarseMesh), _col4, 1, neckSect, true);
+        if (mirror && e.flare && e.bell) {
+          // an open funnel: no pane of glass. Beyond the rim the surface flares into a bell (figure.js, BELL), in the
+          // funnel's own colour, and is left open
+          const who = deco.port ? deco.port(e.key) : null;
+          put4(_col4, 0, (who && who.color) || th.ink, BELL_IN);
+          G.sheet(pn, e.bell.rings.length, neckSect, false, true);
+          revolve(p.c, e.dir, e.bell.rings, _col4, 1, neckSect, true, e.rimH, e.rimR, 0);
+        } else if (mirror) {
+          _glassBuf[0].A = e.rimH - 0.012; _glassBuf[0].B = e.rimR;
+          _glassBuf[1].A = e.rimH - 0.012;
+          put4(_col4, 0, th.glass || [0.8, 0.86, 0.92], 1);
+          revolve(p.c, e.dir, _glassBuf, _col4, 3, glassSect);
+        }
+        if (!port && !mirror && e.open > 0.05) cachedBeads.push({ c: e.mark, r: 0.036 * e.open, col: sel ? th.hi : th.ink });
+        if (e.kind === 'crown') emitCrown(G, p, e, deco, th, cachedBeads, sel);
+      }
+    }
+    emitCornerBeads(p, deco, th.ink, cachedBeads);
+    bd.c = p.c; bd.R = p.R; bd.n = n;
+    bd.lp = deco.loop && deco.loop.piece === p.id ? deco.loop : null;
+    cachedBallDraws.push(bd);
+  }
+
   function rebuildMesh(coarseMesh = false) {
     meshDirty = false;
     meshBuiltCoarse = !!coarseMesh;
@@ -1429,11 +1484,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     topoMatches = false;
     if (!S.pose) return;
     const deco = { ...(S.deco || {}), openCusps: true }, th = S.theme;
-    const spikeSect = coarseMesh ? 24 : 40;
-    const neckSect = coarseMesh ? 32 : 48;
-    const glassSect = coarseMesh ? 20 : 40;
     const G = { room, pn: () => pn, put, tri: triPush, faint(at) { faintOn = !!at; if (at) faintEnds.push({ at, from: faint.length, n: 0 }); else if (faintEnds.length) { const f = faintEnds[faintEnds.length - 1]; f.n = faint.length - f.from; } }, sheet(...grid) { grids.push(grid); } };
-    let bdIdx = 0;
     for (const p of S.pose.pieces) {
       if (p.shape === 'plate') { emitPlate(G, p, deco, th, cachedBeads); continue; }
       if (p.shape === 'tube') { emitTube(G, p, deco, th, cachedBeads); continue; }
@@ -1443,70 +1494,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         else emitModel(G, p, deco, th, cachedBeads);
         continue;
       }
-      let bd = ballDrawPool[bdIdx];
-      if (!bd) {
-        bd = { c: null, R: 0, n: 0, dirCos: new Float32Array(4 * MAXE), rings: new Float32Array(4 * MAXE), lp: null };
-        ballDrawPool[bdIdx] = bd;
-      }
-      bdIdx++;
-      const n = Math.min(MAXE, p.ends.length), dirCos = bd.dirCos, rings = bd.rings;
-      for (let i = 0; i < n; i++) {
-        const e = p.ends[i];
-        dirCos[4 * i] = e.dir[0]; dirCos[4 * i + 1] = e.dir[1]; dirCos[4 * i + 2] = e.dir[2];
-        const sel = chosen(deco, e.key);
-        if (e.kind === 'spike') {
-          dirCos[4 * i + 3] = Math.cos(e.th0);
-          const c = (deco.color && deco.color(e.f)) || th.ink;                  // (a feature with no colour of its own is drawn in ink, not left out with the rest of the figure)
-          rings[4 * i] = th.hi[0]; rings[4 * i + 1] = th.hi[1]; rings[4 * i + 2] = th.hi[2]; rings[4 * i + 3] = sel ? 0.1 : 0;
-          _col4[0] = c[0]; _col4[1] = c[1]; _col4[2] = c[2]; _col4[3] = 1;
-          if (e.cusp) {
-            const hRings = hornRings(p.R, e.th0, e.h, coarseMesh);
-            revolve(p.c, e.dir, hRings.solid, _col4, 7, spikeSect);
-            G.faint([p.c[0] + e.dir[0] * (p.R + 0.7 * e.h), p.c[1] + e.dir[1] * (p.R + 0.7 * e.h), p.c[2] + e.dir[2] * (p.R + 0.7 * e.h)]);
-            revolve(p.c, e.dir, hRings.faint, _col4, 7, spikeSect);
-            G.faint(null);
-          } else {
-            revolve(p.c, e.dir, spikeRings(p.R, e.th0, e.h, coarseMesh), _col4, 0, spikeSect);
-          }
-        } else if (e.kind === 'cross') {
-          dirCos[4 * i + 3] = Math.cos(e.thB);
-          const c = sel ? th.hi : mirrorCol(th);
-          rings[4 * i] = c[0]; rings[4 * i + 1] = c[1]; rings[4 * i + 2] = c[2]; rings[4 * i + 3] = sel ? 0.07 : 0;
-          emitCrosscap(G, p, e, deco, th, cachedBeads, sel, coarseMesh);
-        } else {
-          dirCos[4 * i + 3] = Math.cos(e.thB);
-          const c = sel ? th.hi : th.ink;
-          rings[4 * i] = c[0]; rings[4 * i + 1] = c[1]; rings[4 * i + 2] = c[2]; rings[4 * i + 3] = sel ? 0.06 : 0;
-          const port = e.kind === 'port', mirror = e.kind === 'mirror';
-          _col4[0] = c[0]; _col4[1] = c[1]; _col4[2] = c[2]; _col4[3] = port ? 0 : Math.min(1, e.blend * 1.4);
-          // Only the first row of the highlighted neck can obscure the
-          // inner edge of the yellow ring on the ball. Keep its actual mesh.
-          if (sel) cutBands.push({ base: pn, sectors: neckSect, port, c: p.c, R: p.R, dir: e.dir, cos: dirCos[4 * i + 3], piece: p.id });
-          revolve(p.c, e.dir, neckRings(p.R, e, coarseMesh), _col4, 1, neckSect, true);
-          if (mirror && e.flare && e.bell) {
-            // an open funnel: no pane of glass. Beyond the rim the surface flares into a bell (figure.js, BELL), in the
-            // funnel's own colour, and is left open
-            const who = deco.port ? deco.port(e.key) : null, fc = (who && who.color) || th.ink;
-            _col4[0] = fc[0]; _col4[1] = fc[1]; _col4[2] = fc[2]; _col4[3] = BELL_IN;
-            G.sheet(pn, e.bell.rings.length, neckSect, false, true);
-            revolve(p.c, e.dir, e.bell.rings, _col4, 1, neckSect, true, e.rimH, e.rimR, 0);
-          } else if (mirror) {
-            const g = th.glass || [0.8, 0.86, 0.92];
-            _glassBuf[0].A = e.rimH - 0.012; _glassBuf[0].B = e.rimR;
-            _glassBuf[1].A = e.rimH - 0.012;
-            _col4[0] = g[0]; _col4[1] = g[1]; _col4[2] = g[2]; _col4[3] = 1;
-            revolve(p.c, e.dir, _glassBuf, _col4, 3, glassSect);
-          }
-          if (!port && !mirror && e.open > 0.05) cachedBeads.push({ c: e.mark, r: 0.036 * e.open, col: sel ? th.hi : th.ink });
-          if (e.kind === 'crown') emitCrown(G, p, e, deco, th, cachedBeads, sel);
-        }
-      }
-      emitCornerBeads(p, deco, th.ink, cachedBeads);
-      bd.c = p.c; bd.R = p.R; bd.n = n;
-      bd.lp = deco.loop && deco.loop.piece === p.id ? deco.loop : null;
-      cachedBallDraws.push(bd);
+      emitBall(G, p, deco, th, coarseMesh);
     }
-    for (const t of S.pose.tubes || []) tube(t, deco, th, cachedBeads, coarseMesh, neckSect);
+    for (const t of S.pose.tubes || []) tube(t, deco, th, cachedBeads, coarseMesh);
     piSolid = pi;
     if (faint.length) { room(0, faint.length); pidx.set(faint, pi); pi += faint.length; }
     shade = shadeOf(grids, pverts);

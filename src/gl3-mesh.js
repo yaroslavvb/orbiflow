@@ -33,7 +33,7 @@ export const mirrorCol = (th) => (th && th.mirror ? th.mirror : [0.85, 0.23, 0.2
 export const chosen = (deco, key) => !!(deco.selected && deco.selected.has(key));
 /** What a rim that runs on pales into: a gray near the ground's, by day and by night. (Unfold's sheet pales into the same: unfold.js.) */
 export const fadeCol = (th) => (th && th.ink && th.ink[0] + th.ink[1] + th.ink[2] > 1.5 ? [0.16, 0.19, 0.23] : [0.91, 0.93, 0.94]);
-const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const CROSSCAP_ANGLE_POWER = 0.72;
 const crossProfile = (th) => 1 - 2 * Math.pow(Math.abs(Math.sin(th)), 3.2);
@@ -45,6 +45,7 @@ export const BALL_FOOT_OVER = 0.008;
 export function ballFootScale(coarseMesh = false) {
   return coarseMesh ? 0.9945 : 0.9982;
 }
+export const ballFootOver = (coarseMesh) => (coarseMesh ? BALL_FOOT_OVER * 1.75 : BALL_FOOT_OVER);
 
 function triGrid(G, base, rows, cols, closedU = false, closedV = false, flip = false) {
   const maxI = closedU ? rows : rows - 1;
@@ -342,8 +343,7 @@ export function emitCrosscap(G, p, e, deco, th, beads, sel, coarseMesh = false) 
   G.room(rings * N, (rings - 1) * N * 6);
   const base = G.pn();
   const dt = 0.015, dth = 0.025;
-  const foot = ballFootScale(coarseMesh);
-  const over = coarseMesh ? BALL_FOOT_OVER * 1.75 : BALL_FOOT_OVER;
+  const foot = ballFootScale(coarseMesh), over = ballFootOver(coarseMesh);
   for (let i = 0; i < rings; i++) {
     const t = i <= M ? i / M : 1 + over / Math.max(0.05, thB);
     const tn = Math.max(0.03, Math.min(1, t));
