@@ -730,9 +730,6 @@ function patternFingerprint(opts) {
 }
 
 /**
- * Deterministic LRU bake cache key independent of viewport (st.view, st.root, chart, uhpAngle, zoom).
- */
-/**
  * The collars' colours under a colour symmetry (color-sym.js; his notes of Wed 9 Dec 2026): a corner's collar is in
  * the ink of the slot of what stands on that corner (cornerSlots), in place of the page's colour for it. A collar is
  * whole round its corner where both of the corner's walls keep that slot: round the 8-corner in the colour of its
@@ -757,10 +754,11 @@ export function symCollarColors(domain, opts) {
  */
 export const litBandsOf = (opts) => (opts && opts.collar && opts.collar.length && opts.selC && opts.selC.size ? opts.selC : null);
 
+/**
+ * Deterministic LRU bake cache key independent of viewport (st.view, st.root, chart, uhpAngle, zoom).
+ */
 export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
-  const domKey = (domain && domain.key)
-    || opts.domainKey
-    || (opts.model ? domainShapeKey(opts.model) : (opts.kind || 'H'));
+  const domKey = (domain && domain.key) || (opts.model ? domainShapeKey(opts.model) : (opts.kind || 'H'));
   const colors = Array.isArray(opts.colors) ? opts.colors.join(',') : '';
   const orders = Array.isArray(opts.orders) ? opts.orders.map((v) => (Number.isFinite(v) ? v : 'inf')).join(',') : '';
   const markSet = opts.mark && opts.mark.size ? Array.from(opts.mark).sort((a, b) => a - b).join(',') : '';
@@ -769,11 +767,10 @@ export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
   const omitTag = (opts.marks !== false && opts.omitGen && opts.omitGen.omit) ? '|og=' + opts.omitGen.omit.key : '';
   const theme = `${opts.dark ? 1 : 0}|${opts.ground || ''}|${opts.edge || ''}|${opts.ink || ''}|${opts.mirrorInk || ''}|${opts.marks === false ? 0 : 1}${omitTag}`;
   const pat = patternFingerprint(opts);
-  const canonTag = opts.canonicalKey ? '|' + opts.canonicalKey : '';
   const rTag = ((opts.kind || 'H') === 'H' && opts && Number.isFinite(opts.Rpx) && opts.Rpx > 0)
     ? '|r=' + resolveHypTargetRpx(opts, domain)
     : opts && opts.kind === 'E' ? '|s=' + resolveEuclidTargetScale(opts) : '';
-  return `${domKey}|${opts.kind || 'H'}|sz=${bakeSize}|z=${Number(bakeZoom).toFixed(3)}|${theme}|c=${colors}|o=${orders}|m=${markSet}|mu=${markUnits}${litTag}|${pat}${canonTag}${rTag}`;
+  return `${domKey}|${opts.kind || 'H'}|sz=${bakeSize}|z=${Number(bakeZoom).toFixed(3)}|${theme}|c=${colors}|o=${orders}|m=${markSet}|mu=${markUnits}${litTag}|${pat}${rTag}`;
 }
 
 /**
@@ -790,7 +787,7 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
     return !!(opts.sphereCanonScene && chainGL && typeof chainGL.renderSphere === 'function');
   }
 
-  if (opts.weave && opts.weave.length && !opts.canonicalOpts && !riemannWeave(opts)) {
+  if (opts.weave && opts.weave.length && !riemannWeave(opts)) {
     return false;
   }
 
@@ -807,8 +804,7 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
 
   if (opts.kind === 'H') {
     if (!Array.isArray(dom.walls) || dom.walls.length === 0 || dom.walls.length > MAX_FLUID_WALLS) return false;
-    if (!opts.picToDom && !opts.model) return false;
-    if (!opts.canonicalOpts && !opts.getCanonicalOpts && !opts.model) return false;
+    if (!opts.model) return false;
     if (hasCollarPred((x) => !!(x.flipColor || x.color || x.cosetColors))) return false;
     return true;
   }
@@ -818,8 +814,7 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
     const ec = opts.chart || 'plane';
     if (ec !== 'plane' && ec !== 'proj' && ec !== 'riemann' && ec !== 'disc') return false;
     if (!Array.isArray(dom.e1) || !Array.isArray(dom.e2) || !Array.isArray(dom.inv)) return false;
-    if (!opts.picToDom && !opts.model) return false;
-    if (!opts.canonicalOpts && !opts.getCanonicalOpts && !opts.model) return false;
+    if (!opts.model) return false;
     if (hasCollarPred((x) => !!(x.cosetColors || x.color))) return false;
     return true;
   }
@@ -827,7 +822,7 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
   return false;
 }
 
-// ---- Canonical Scene Builder (when caller provides model instead of prebuilt canonicalOpts) ----
+// ---- Canonical Scene Builder ----
 
 function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoom = 1.0) {
   const model = opts.model;
@@ -842,9 +837,7 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
     const raw = scene(canonModel, canonR, { cache: false });
     const theta = opts.theta || [];
     const frames = framesOf(canonModel, theta);
-    const commas = opts.commas
-      ? { ...opts.commas, frames: model.euclid ? frames : frames }
-      : null;
+    const commas = opts.commas ? { ...opts.commas, frames } : null;
     // (W, scaleE and dpr: the picture at zoom 1 in CSS pixels, and how many of the atlas's stand for one)
     const cssScale = resolveEuclidTargetScale(opts) || bakeScaleE, bakeDpr = bakeScaleE / cssScale, canonW = bakeSize / bakeDpr;
     const colors = opts.colors || feats.map((x) => x.color);
@@ -925,7 +918,6 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
   const canonR = Math.min(6.4, Math.max(bz > 1.01 ? 2.6 : 4.6, rBakeEdge + Math.max(1.8, maxReach + 1.0)));
   const raw = scene(canonModel, canonR, { cache: false, ...(opts.marks === false ? { skipSegs: true } : null) });
 
-  const ID = I3;
   const theta = opts.theta || [];
   const frames = framesOf(canonModel, theta);
   const isMD = !!canonSt.mirrorDouble;
@@ -956,7 +948,7 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
       for (let i = 0; i < raw.rows.length; i++) {
         const r = raw.rows[i], x = featAt.get((r.f !== undefined ? 'f' + r.f : r.k !== undefined ? 'k' + r.k : 'c' + r.c + (r.twin ? '~' : r.s === 0 ? '-' : r.s === 1 ? '+' : ''))) || featAt.get('c' + r.c);
         if (!x) continue;
-        const T = r.F, C = frames[x.i] || ID;
+        const T = r.F, C = frames[x.i] || I3;
         conesOut.push({
           f: x.i, T,
           p: [T[0] * C[2] + T[1] * C[5] + T[2] * C[8], T[3] * C[2] + T[4] * C[5] + T[5] * C[8], T[6] * C[2] + T[7] * C[5] + T[8] * C[8]],
@@ -966,7 +958,7 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
     }
     if (raw.cusps) {
       for (let i = 0; i < raw.cusps.length; i++) {
-        const r = raw.cusps[i], T = r.F, C = frames[r.f] || ID;
+        const r = raw.cusps[i], T = r.F, C = frames[r.f] || I3;
         conesOut.push({
           f: r.f, T,
           p: [T[0] * C[2] + T[1] * C[5] + T[2] * C[8], T[3] * C[2] + T[4] * C[5] + T[5] * C[8], T[6] * C[2] + T[7] * C[5] + T[8] * C[8]],
@@ -992,7 +984,7 @@ function buildCanonicalBakeOptsFromModel(opts, domain, bakeSize, isSrgb, bakeZoo
 
   const totalN = opts.n !== undefined ? opts.n : (nF + extraCorners.length);
   const commas = opts.commas
-    ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => ID)) }
+    ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) }
     : null;
 
   const marksOff = opts.marks === false;
@@ -1483,7 +1475,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // drawn over the bands in it no field has. A funnel's tint the bands do not touch: on the disc they are laid over
     // the atlas there, and are nowhere narrower than its own, which they hide)
     const uhp = straightRim(bakeInputOpts.chart);   // (the band's too: both have a unit from no pixels to hundreds)
-    const mayField = domain.kind === 'H' && (uhp ? !domain.hasFunnel : bakeInputOpts.marks === false) && !domain.colorSym && !bakeInputOpts.canonicalOpts && !bakeInputOpts.getCanonicalOpts && flag('domain.gl.bands');
+    const mayField = domain.kind === 'H' && (uhp ? !domain.hasFunnel : bakeInputOpts.marks === false) && !domain.colorSym && flag('domain.gl.bands');
     const wantBands = mayField && !!fieldBandsOf({ ...bakeInputOpts, cones: null }, !uhp) && canRenderField();
     // (and the half-plane's thin lines: the atlas then goes without them)
     const wantLines = mayField && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
@@ -1498,33 +1490,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const entry = createBakeTarget(bakeSize);
     entry.bakeZoom = bakeZoom;
 
-    let bakeOpts;
-    if (bakeInputOpts.canonicalOpts) {
-      bakeOpts = {
-        W: bakeSize, H: bakeSize, dpr: 1,
-        cx: 0.5 * bakeSize, cy: 0.5 * bakeSize, Rpx: 0.5 * bakeSize,
-        chart: 'disc', uhpAngle: 0, zoom: 1,
-        ...bakeInputOpts.canonicalOpts,
-        srgb: entry.isSrgb,
-      };
-      if (domain.kind === 'E' && !bakeInputOpts.canonicalOpts.scaleE) {
-        bakeOpts.scaleE = computeEuclidBakeMetrics(domain, bakeSize).bakeScaleE;
-      }
-    } else if (typeof bakeInputOpts.getCanonicalOpts === 'function') {
-      bakeOpts = {
-        W: bakeSize, H: bakeSize, dpr: 1,
-        cx: 0.5 * bakeSize, cy: 0.5 * bakeSize, Rpx: 0.5 * bakeSize,
-        chart: 'disc', uhpAngle: 0, zoom: 1,
-        ...bakeInputOpts.getCanonicalOpts(domain, bakeSize, entry.isSrgb, bakeZoom),
-        srgb: entry.isSrgb,
-      };
-    } else {
-      bakeOpts = buildCanonicalBakeOptsFromModel(bakeInputOpts, domain, bakeSize, entry.isSrgb, bakeZoom);
-    }
-
-    if (domain.kind === 'E') {
-      entry.bakeScaleE = bakeOpts.scaleE ? bakeOpts.scaleE * (bakeOpts.dpr || 1) : computeEuclidBakeMetrics(domain, bakeSize).bakeScaleE;
-    }
+    let bakeOpts = buildCanonicalBakeOptsFromModel(bakeInputOpts, domain, bakeSize, entry.isSrgb, bakeZoom);
+    if (domain.kind === 'E') entry.bakeScaleE = bakeOpts.scaleE * bakeOpts.dpr;
 
     const bands = wantBands ? fieldBandsOf(bakeOpts, !uhp) : null;
     if (bands && (entry.fields = bakeField(bakeOpts, bands))) {
@@ -1714,9 +1681,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     gl.uniform1f(u.uDstLinear, p.dstLinear);
     gl.uniform3f(u.uGroundLin, p.groundLin[0], p.groundLin[1], p.groundLin[2]);
     gl.uniform3f(u.uGroundSrgb, p.groundSrgb[0], p.groundSrgb[1], p.groundSrgb[2]);
-    if (u.uColorSym !== undefined && u.uColorSym !== null) gl.uniform1i(u.uColorSym, p.colorSym ? 1 : 0);
-    if (u.uColorPerm0 !== undefined && u.uColorPerm0 !== null) gl.uniform3f(u.uColorPerm0, p.permD[0], p.permD[1], p.permD[2]);
-    if (u.uDark !== undefined && u.uDark !== null) gl.uniform1f(u.uDark, p.dark ? 1.0 : 0.0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -1896,7 +1860,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       beginDomainDrawState(targetFbo, targetW, targetH, true, entry.tex);
       gl.bindVertexArray(emptyVao);
 
-      const permD = picToDom.colorPerm || [0, 1, 2];
       if (domain.kind === 'E') {
         const Vi = picToDom.Vi;
         if (!Vi) {
@@ -1907,7 +1870,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         submitDomainEPass(domain, entry, {
           cx: Ge.cx, cy: Ge.cy, scaleE, chartId: Ge.chartId, projR: Ge.projR, stereoR: Ge.stereoR,
           Rpx: Ge.Rpx, fboDpr, riemannView: Ge.riemannView, W, H, invPxScaleX, invPxScaleY,
-          Vi, dstLinear, groundLin, groundSrgb, colorSym: domain.colorSym, permD, dark: opts.dark,
+          Vi, dstLinear, groundLin, groundSrgb,
         });
         if (!targetFbo) psoWarmedE = true;
       } else {
@@ -1922,7 +1885,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
           opaqueRim: (useBlur && !G.deep && G.chartId !== 1 && G.chartId !== BAND_ID) ? 1.0 : 0.0,
-          groundLin, groundSrgb, colorSym: domain.colorSym, permD,
+          groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: (G.chartId === 1 || G.chartId === BAND_ID) && opts.marks !== false ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null,
           // (a tint goes with the disc alone: Klein's chart is twice as large in the middle, so that there the atlas's
@@ -2038,7 +2001,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   const WARM_GSRGB = [0.1, 0.14, 0.13];
   const WARM_PERM = [0, 1, 2];
   const WARM_VI = [1, 0, 0, 0, 1, 0];
-  const WARM_I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
   function warmScreenPso(domain, entry, emptyVao) {
     if (!domain || !entry || !entry.tex || !emptyVao) return;
@@ -2051,7 +2013,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       beginDomainDrawState(fbo, w, h, false, entry.tex);
       gl.bindVertexArray(emptyVao);
       if (isH) {
-        mat3Buf.set(WARM_I3);
+        mat3Buf.set(I3);
         submitDomainHPass(domain, entry, {
           chartId: 0, y0: 2, S: 1, cosA: 1, sinA: 0, cx: 1, cy: 1, Rpx: 1, fboDpr: 1,
           W: 2, H: 2, invPxScaleX: 1, invPxScaleY: 1, dstLinear, opaqueRim: 0.0,
@@ -2061,9 +2023,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       } else {
         submitDomainEPass(domain, entry, {
           cx: 1, cy: 1, scaleE: 1, chartId: 0, projR: 0, stereoR: 0, Rpx: 1, fboDpr: 1,
-          riemannView: WARM_I3, W: 2, H: 2, invPxScaleX: 1, invPxScaleY: 1, Vi: WARM_VI,
-          dstLinear, groundLin: WARM_GLIN, groundSrgb: WARM_GSRGB, colorSym: false,
-          permD: WARM_PERM, dark: false,
+          riemannView: I3, W: 2, H: 2, invPxScaleX: 1, invPxScaleY: 1, Vi: WARM_VI,
+          dstLinear, groundLin: WARM_GLIN, groundSrgb: WARM_GSRGB,
         });
       }
       gl.disable(gl.SCISSOR_TEST);
