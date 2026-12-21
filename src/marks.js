@@ -321,11 +321,6 @@ export const MIRROR_INK = {
   nightFluid: [210, 222, 232, 0.44],
   dayFluid: [50, 64, 82, 0.4],
 };
-/** The ink as CSS. fluid: over the Fluid or the Jets. */
-export const mirrorInk = (dark, fluid = false) => { const c = MIRROR_INK[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')]; return `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`; };
-/** The ink as four numbers from 0 to 1, as the WebGL renderer takes a colour. */
-export const mirrorInk4 = (dark, fluid = false) => { const c = MIRROR_INK[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')]; return [c[0] / 255, c[1] / 255, c[2] / 255, c[3]]; };
-
 // Translation-generator RGBA inks (cool teal/cyan, distinct from neutral mirrors and warm dashed glides).
 export const TRANS_INK = {
   night: [128, 214, 210, 0.74],
@@ -333,10 +328,15 @@ export const TRANS_INK = {
   nightFluid: [148, 228, 224, 0.68],
   dayFluid: [16, 102, 108, 0.66],
 };
-/** Translation-generator ink as CSS. */
-export const transInk = (dark, fluid = false) => { const c = TRANS_INK[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')]; return `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`; };
-/** Translation-generator ink as four numbers from 0 to 1 for WebGL. */
-export const transInk4 = (dark, fluid = false) => { const c = TRANS_INK[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')]; return [c[0] / 255, c[1] / 255, c[2] / 255, c[3]]; };
+const inkIn = (table, dark, fluid) => table[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')];
+/** An ink as CSS (for the 2D canvas), and as four numbers from 0 to 1 (for WebGL). */
+const cssInk = (c) => `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`, glInk = (c) => [c[0] / 255, c[1] / 255, c[2] / 255, c[3]];
+/** The mirrors' ink. fluid: over the Fluid or the Jets. */
+export const mirrorInk = (dark, fluid = false) => cssInk(inkIn(MIRROR_INK, dark, fluid));
+export const mirrorInk4 = (dark, fluid = false) => glInk(inkIn(MIRROR_INK, dark, fluid));
+/** The slides' ink. */
+export const transInk = (dark, fluid = false) => cssInk(inkIn(TRANS_INK, dark, fluid));
+export const transInk4 = (dark, fluid = false) => glInk(inkIn(TRANS_INK, dark, fluid));
 
 // The fluid probe runs before the guide layer is composited. Estimate the
 // contrast contributed by a fully covered stroke against black or white.
@@ -478,6 +478,18 @@ export function clipSegmentRect(ax, ay, bx, by, x0, y0, x1, y1) {
   return [[ax + t0 * dx, ay + t0 * dy], [ax + t1 * dx, ay + t1 * dy]];
 }
 
+/** The window `W` x `H` as a circle round its middle, with room to spare: its radius. */
+const windowReach = (W, H) => 0.65 * Math.hypot(W, H) + 32;
+/**
+ * How far round a circle of radius `r`, whose middle is `D` from the window's, the window sees (an angle to either
+ * side of the way to it); `Rv` the window's own circle. -1: nothing of it, Infinity: all of it.
+ */
+function circleReach(D, r, Rv) {
+  if (Math.abs(D - r) > Rv) return -1;
+  const c = (D * D + r * r - Rv * Rv) / (2 * Math.max(1e-9, D * r));
+  return c > -1 ? Math.acos(Math.max(-1, Math.min(1, c))) : Infinity;
+}
+
 /**
  * Sample visible directed screen runs `[[[x, y], ...], ...]` along a hyperbolic geodesic `n` (MDOT normal)
  * oriented by `orient` (+1/-1) in Disc, UHP, or Klein chart coordinates.
@@ -538,17 +550,12 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
     const lr = sgn * a < 0; // true => left-to-right (th: PI -> 0), false => right-to-left (0 -> PI)
     let tMin = 0, tMax = Math.PI;
     if (rPx > Math.max(W, H)) {
-      const dx = W * 0.5 - sx, dy = G.y0 - H * 0.5, D = Math.hypot(dx, dy);
-      const Rv = 0.65 * Math.hypot(W, H) + 32;
-      if (Math.abs(D - rPx) > Rv) return [];
-      const thScreen = Math.atan2(G.y0 - H * 0.5, W * 0.5 - sx);   // (on screen x = sx + r cos(th), y = G.y0 - r sin(th))
-      const cVal = (D * D + rPx * rPx - Rv * Rv) / (2 * Math.max(1e-9, D * rPx));
-      if (cVal > -1) {
-        const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
-        tMin = Math.max(0, thScreen - sp);
-        tMax = Math.min(Math.PI, thScreen + sp);
-        if (!(tMax > tMin)) return [];
-      }
+      const dx = W * 0.5 - sx, dy = G.y0 - H * 0.5, sp = circleReach(Math.hypot(dx, dy), rPx, windowReach(W, H));
+      if (sp < 0) return [];
+      const thScreen = Math.atan2(dy, dx);   // (on screen x = sx + r cos(th), y = G.y0 - r sin(th))
+      tMin = Math.max(0, thScreen - sp);
+      tMax = Math.min(Math.PI, thScreen + sp);
+      if (!(tMax > tMin)) return [];
     }
     const N = Math.max(6, Math.min(72, Math.ceil((rPx * (tMax - tMin)) / 14)));
     const pts = [];
@@ -570,20 +577,14 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
   if (r * Math.abs(dAng) < 14) return [];
   let u0 = 0, u1 = 1;
   if (r * Math.abs(dAng) > 600) {
-    const dx = W * 0.5 - ox, dy = H * 0.5 - oy, D = Math.hypot(dx, dy);
-    const Rv = 0.65 * Math.hypot(W, H) + 32;
-    if (Math.abs(D - r) > Rv) return [];
-    const thScreen = Math.atan2(dy, dx);
-    const cVal = (D * D + r * r - Rv * Rv) / (2 * Math.max(1e-9, D * r));
-    if (cVal > -1) {
-      const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
-      const midA = angA + 0.5 * dAng;
-      const rel = Math.atan2(Math.sin(thScreen - midA), Math.cos(thScreen - midA));
-      const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
-      u0 = Math.max(0, Math.min(aStart, aEnd));
-      u1 = Math.min(1, Math.max(aStart, aEnd));
-      if (!(u1 > u0)) return [];
-    }
+    const dx = W * 0.5 - ox, dy = H * 0.5 - oy, sp = circleReach(Math.hypot(dx, dy), r, windowReach(W, H));
+    if (sp < 0) return [];
+    const thScreen = Math.atan2(dy, dx), midA = angA + 0.5 * dAng;
+    const rel = Math.atan2(Math.sin(thScreen - midA), Math.cos(thScreen - midA));
+    const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
+    u0 = Math.max(0, Math.min(aStart, aEnd));
+    u1 = Math.min(1, Math.max(aStart, aEnd));
+    if (!(u1 > u0)) return [];
   }
   const arcLen = r * Math.abs(dAng) * (u1 - u0);
   const N = Math.max(6, Math.min(72, Math.ceil(arcLen / 14)));
@@ -618,6 +619,9 @@ export function hypBasePx(G) {
   return 0.5 * (G.RpxBase || G.Rpx || 200);
 }
 
+/** `target`, or the nearest to it that goes a whole number of times into the step of the tiles (0: there is none). */
+const fitPeriod = (stepL, target) => (stepL > 1e-6 ? stepL / Math.max(1, Math.round(stepL / target)) : target);
+
 /**
  * Intrinsic hyperbolic arc-length dash specification for a cross/glide or orthogeodesic arc line.
  * When stepL > 0, fits an integer number of periods inside the tile step stepL so every copy shares phase.
@@ -629,11 +633,8 @@ export function hypDashSpec(basePx, stepL = 0, isArc = false) {
   const cached = HYP_DASH_CACHE.get(key);
   if (cached) return cached;
   const duty = isArc ? 3 / 8 : 7 / 12;
-  const targetH = (isArc ? 8 : 12) / bucket;
-  const hasStep = stepL > 1e-6;
-  const count = hasStep ? Math.max(1, Math.round(stepL / targetH)) : 0;
-  const periodH = hasStep ? stepL / count : targetH;
-  const spec = { bucket, periodH, dashH: periodH * duty, duty, stepL: hasStep ? stepL : 0 };
+  const periodH = fitPeriod(stepL, (isArc ? 8 : 12) / bucket);
+  const spec = { bucket, periodH, dashH: periodH * duty, duty, stepL: stepL > 1e-6 ? stepL : 0 };
   HYP_DASH_CACHE.set(key, spec);
   return spec;
 }
@@ -673,11 +674,7 @@ export function hypArrowSpec(basePx, stepL = 0, spacingPx = 85) {
   const key = `${bucket}|${qStep}|${qSp}`;
   const cached = HYP_ARROW_CACHE.get(key);
   if (cached) return cached;
-  const targetH = qSp / bucket;
-  const hasStep = stepL > 1e-6;
-  const count = hasStep ? Math.max(1, Math.round(stepL / targetH)) : 0;
-  const periodH = hasStep ? stepL / count : targetH;
-  const spec = { bucket, periodH, stepL: hasStep ? stepL : 0 };
+  const spec = { bucket, periodH: fitPeriod(stepL, qSp / bucket), stepL: stepL > 1e-6 ? stepL : 0 };
   HYP_ARROW_CACHE.set(key, spec);
   return spec;
 }
@@ -702,14 +699,25 @@ function dyadicLevel(k) {
   return r;
 }
 
-/** Smooth scale factor in [0, 1] for arrow k when its spacing shrinks below minGapPx. */
-function arrowCrowdFade(k, periodPx, minGapPx = 32) {
+/** The least room between two arrows of a line, px. */
+const ARROW_GAP = 32;
+/** Smooth scale factor in [0, 1] for arrow k when its spacing shrinks below ARROW_GAP. */
+function arrowCrowdFade(k, periodPx) {
   const eff = periodPx * Math.pow(2, Math.min(20, dyadicLevel(k)));
-  if (eff >= minGapPx * 1.25) return 1;
-  if (eff <= minGapPx * 0.75) return 0;
-  const t = (eff - minGapPx * 0.75) / (0.5 * minGapPx);
+  if (eff >= ARROW_GAP * 1.25) return 1;
+  if (eff <= ARROW_GAP * 0.75) return 0;
+  const t = (eff - ARROW_GAP * 0.75) / (0.5 * ARROW_GAP);
   return t * t * (3 - 2 * t);
 }
+/** Arrow k's size (px) where it stands at (x, y), its neighbours periodPx away; 0 where it is too small to draw. */
+function arrowSizeAt(opts, k, periodPx, x, y) {
+  const crowd = arrowCrowdFade(k, periodPx);
+  if (!(crowd > 0.02)) return 0;
+  const size = (typeof opts?.sizeAt === 'function' ? opts.sizeAt(x, y) : opts?.size ?? 6.2) * crowd;
+  return size >= 1.1 ? size : 0;
+}
+/** Of `count` arrows, every how many-th is tried: a power of two, so that no more than `most` are. */
+const arrowStep = (count, most) => (count > most ? 1 << Math.ceil(Math.log2(count / most)) : 1);
 
 /** Surface coordinates for the dashes and arrows. The scene moves each origin along with its own line. */
 export function getHypLineAnchors(sc, model) {
@@ -766,11 +774,26 @@ export function hypLinePhase(rawN, q, periodH) {
   return { s0, phaseH };
 }
 
+/** The point `p(s) = cosh(s)*p0 + sinh(s)*v0` of a hyperbolic geodesic. */
+function geodesicPoint(p0, v0, s) {
+  const ch = Math.cosh(s), sh = Math.sinh(s);
+  return [ch * p0[0] + sh * v0[0], ch * p0[1] + sh * v0[1], ch * p0[2] + sh * v0[2]];
+}
+
 /**
- * Shared visible arc-length interval `[sMin, sMax]` along hyperbolic geodesic `p(s) = cosh(s)*p0 + sinh(s)*v0`
- * for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`, `equi`, `log`, `area`, `soft`).
+ * The hyperbolic geodesic `rawN` where it shows, for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`, `equi`,
+ * `log`, `area`, `soft`): { p0, v0, sMin, sMax }, its points `geodesicPoint(p0, v0, s)` for s in [sMin, sMax];
+ * null where nothing of it does.
  */
-function hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w) {
+function hypLineSeen(G, flags, rawN) {
+  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
+  const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
+  if (!(nn > 1e-9)) return null;
+  n0 /= nn; n1 /= nn; n2 /= nn;
+  const w = Math.hypot(n0, n1);
+  if (!(w > 1e-9)) return null;
+  const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
+  const v0 = [n1 / w, -n0 / w, 0];
   const { W, H, cx, cy, Rpx, isUhp, isBand, isKlein } = flags;
   let sMin, sMax;
   if (G && G.chartId === RADIAL_ID) {
@@ -816,17 +839,12 @@ function hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w) {
       if (sx + rPx < -20 || sx - rPx > W + 20 || rPx < 0.8) return null;
       let tMin = 0.002, tMax = Math.PI - 0.002;
       if (rPx > Math.max(W, H)) {
-        const dx = W * 0.5 - sx, dy = G.y0 - H * 0.5, D = Math.hypot(dx, dy);
-        const Rv = 0.65 * Math.hypot(W, H) + 32;
-        if (Math.abs(D - rPx) > Rv) return null;
-        const thS = Math.atan2(G.y0 - H * 0.5, W * 0.5 - sx);
-        const cVal = (D * D + rPx * rPx - Rv * Rv) / (2 * Math.max(1e-9, D * rPx));
-        if (cVal > -1) {
-          const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
-          tMin = Math.max(0.002, thS - sp);
-          tMax = Math.min(Math.PI - 0.002, thS + sp);
-          if (!(tMax > tMin)) return null;
-        }
+        const dx = W * 0.5 - sx, dy = G.y0 - H * 0.5, sp = circleReach(Math.hypot(dx, dy), rPx, windowReach(W, H));
+        if (sp < 0) return null;
+        const thS = Math.atan2(dy, dx);
+        tMin = Math.max(0.002, thS - sp);
+        tMax = Math.min(Math.PI - 0.002, thS + sp);
+        if (!(tMax > tMin)) return null;
       }
       const invAngle = (th) => {
         const uR = rx / a + Math.cos(th) / Math.abs(a), vR = Math.max(1e-4, Math.sin(th) / Math.abs(a));
@@ -864,35 +882,30 @@ function hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w) {
       const bx = cx + (Rpx * (n2 * n0 + n1)) / d2, by = cy - (Rpx * (n2 * n1 - n0)) / d2;
       const ox = cx + (Rpx * n0) / n2, oy = cy - (Rpx * n1) / n2, r = Rpx / Math.abs(n2);
       const dx = W * 0.5 - ox, dy = H * 0.5 - oy, D = Math.hypot(dx, dy);
-      const Rv = 0.65 * Math.hypot(W, H) + 32;
+      const Rv = windowReach(W, H);
       if (Math.abs(D - r) > Rv) return null;
       if (r > Rv) {
         const angA = Math.atan2(ay - oy, ax - ox), angB = Math.atan2(by - oy, bx - ox);
         const dAng = Math.atan2(Math.sin(angB - angA), Math.cos(angB - angA));
-        const thS = Math.atan2(dy, dx);
-        const cVal = (D * D + r * r - Rv * Rv) / (2 * Math.max(1e-9, D * r));
-        if (cVal > -1) {
-          const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
-          const midA = angA + 0.5 * dAng;
-          const rel = Math.atan2(Math.sin(thS - midA), Math.cos(thS - midA));
-          const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
-          const u0 = Math.max(0.0005, Math.min(aStart, aEnd)), u1 = Math.min(0.9995, Math.max(aStart, aEnd));
-          if (!(u1 > u0)) return null;
-          const toS = (u) => {
-            const th = angA + u * dAng;
-            const ux = (ox + r * Math.cos(th) - cx) / Rpx, uy = (cy - (oy + r * Math.sin(th))) / Rpx;
-            const r2 = Math.min(0.99996, ux * ux + uy * uy);
-            return Math.asinh((2 * (v0[0] * ux + v0[1] * uy)) / (1 - r2));
-          };
-          const sa = toS(u0), sb = toS(u1);
-          sMin = Math.max(sMin, Math.min(sa, sb));
-          sMax = Math.min(sMax, Math.max(sa, sb));
-        }
+        const thS = Math.atan2(dy, dx), sp = circleReach(D, r, Rv), midA = angA + 0.5 * dAng;
+        const rel = Math.atan2(Math.sin(thS - midA), Math.cos(thS - midA));
+        const aStart = 0.5 + (rel - sp) / dAng, aEnd = 0.5 + (rel + sp) / dAng;
+        const u0 = Math.max(0.0005, Math.min(aStart, aEnd)), u1 = Math.min(0.9995, Math.max(aStart, aEnd));
+        if (!(u1 > u0)) return null;
+        const toS = (u) => {
+          const th = angA + u * dAng;
+          const ux = (ox + r * Math.cos(th) - cx) / Rpx, uy = (cy - (oy + r * Math.sin(th))) / Rpx;
+          const r2 = Math.min(0.99996, ux * ux + uy * uy);
+          return Math.asinh((2 * (v0[0] * ux + v0[1] * uy)) / (1 - r2));
+        };
+        const sa = toS(u0), sb = toS(u1);
+        sMin = Math.max(sMin, Math.min(sa, sb));
+        sMax = Math.min(sMax, Math.max(sa, sb));
       }
     }
   }
   if (!(sMax > sMin) || !Number.isFinite(sMin) || !Number.isFinite(sMax)) return null;
-  return [sMin, sMax];
+  return { p0, v0, sMin, sMax };
 }
 
 /**
@@ -919,60 +932,39 @@ function hypLineScaleAt(G, flags, p, v0) {
  * Arrow positions are pinned to hyperbolic arc-length `s = s0 + k * arrowSpec.periodH` and never drift under pan/zoom.
  */
 export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0, opts = null) {
-  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
-  const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
-  if (!(nn > 1e-9)) return [];
-  n0 /= nn; n1 /= nn; n2 /= nn;
-  const w = Math.hypot(n0, n1);
-  if (!(w > 1e-9)) return [];
-  const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
-  const v0 = [n1 / w, -n0 / w, 0];
-  const range = hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w);
-  if (!range) return [];
-  const [sMin, sMax] = range;
+  const seen = hypLineSeen(G, flags, rawN);
+  if (!seen) return [];
+  const { p0, v0, sMin, sMax } = seen;
   const { periodH } = arrowSpec;
   if (!(periodH > 0)) return [];
   const { W, H } = flags;
-  const baseSize = opts?.size ?? 6.2;
-  const sizeAt = typeof opts?.sizeAt === 'function' ? opts.sizeAt : null;
-  const minGapPx = opts?.minGapPx ?? 32;
   const sgn = orient < 0 ? -1 : 1;
   // Note: v0 = (n1/w, -n0/w, 0) equals mcross(n, p0) = -mcross(p0, n), matching hypLineScreenRuns's `orient` sign.
   // Verify on disc: at p0 with n = (0, 1, 0), v0 = (1, 0, 0) (rightward).
-  const pointAt = (s) => {
-    const ch = Math.cosh(s), sh = Math.sinh(s);
-    return [ch * p0[0] + sh * v0[0], ch * p0[1] + sh * v0[1], ch * p0[2] + sh * v0[2]];
-  };
   const kMin = Math.ceil((sMin - s0) / periodH);
   const kMax = Math.floor((sMax - s0) / periodH);
   if (kMax < kMin) return [];
-  const totalCount = kMax - kMin + 1;
-  const stepK = totalCount > 128 ? (1 << Math.ceil(Math.log2(totalCount / 128))) : 1;
-  const firstK = stepK > 1 ? Math.ceil(kMin / stepK) * stepK : kMin;
+  const stepK = arrowStep(kMax - kMin + 1, 128);
   const out = [];
   const eps = 1e-3;
-  for (let k = firstK; k <= kMax; k += stepK) {
+  for (let k = Math.ceil(kMin / stepK) * stepK; k <= kMax; k += stepK) {
     const s = s0 + k * periodH;
-    const p = pointAt(s);
+    const p = geodesicPoint(p0, v0, s);
     const pt = project(G, p);
     if (!pt || !Number.isFinite(pt[0] + pt[1])) continue;
     if (pt[0] < -20 || pt[0] > W + 20 || pt[1] < -20 || pt[1] > H + 20) continue;
     if (flags.isBand) {
       if (G.upright ? (pt[0] < G.xLeft - 2 || pt[0] > G.xRight + 2) : (pt[1] < G.yTop - 2 || pt[1] > G.y0 + 2)) continue;
     } else if (flags.isUhp && pt[1] > G.y0 + 2) continue;
-    const periodPx = hypLineScaleAt(G, flags, p, v0) * periodH;
-    const crowd = arrowCrowdFade(k, periodPx, minGapPx);
-    if (!(crowd > 0.02)) continue;
-    const baseSz = sizeAt ? sizeAt(pt[0], pt[1]) : baseSize;
-    const sz = baseSz * crowd;
-    if (!(sz >= 1.1)) continue;
-    const pA = project(G, pointAt(s - eps)), pB = project(G, pointAt(s + eps));
+    const size = arrowSizeAt(opts, k, hypLineScaleAt(G, flags, p, v0) * periodH, pt[0], pt[1]);
+    if (!size) continue;
+    const pA = project(G, geodesicPoint(p0, v0, s - eps)), pB = project(G, geodesicPoint(p0, v0, s + eps));
     if (!pA || !pB) continue;
     const dx = sgn * (pB[0] - pA[0]), dy = sgn * (pB[1] - pA[1]);
     const dl = Math.hypot(dx, dy);
     if (!(dl > 1e-6)) continue;
     const ux = dx / dl, uy = dy / dl;
-    out.push({ x: pt[0], y: pt[1], ux, uy, ang: Math.atan2(uy, ux), size: sz });
+    out.push({ x: pt[0], y: pt[1], ux, uy, ang: Math.atan2(uy, ux), size });
   }
   return out;
 }
@@ -1006,25 +998,15 @@ export function euclidLineArrowPlacements(G, eView, l, seg, arrowSpec, opts = nu
   const periodPx = periodE * scaleE;
   const kMin = Math.ceil(sLo / periodE), kMax = Math.floor(sHi / periodE);
   if (kMax < kMin) return [];
-  const totalCount = kMax - kMin + 1;
-  const stepK = totalCount > 128 ? (1 << Math.ceil(Math.log2(totalCount / 128))) : 1;
-  const firstK = stepK > 1 ? Math.ceil(kMin / stepK) * stepK : kMin;
+  const stepK = arrowStep(kMax - kMin + 1, 128);
   const ux = dx / dlPx, uy = dy / dlPx, ang = Math.atan2(uy, ux);
-  const baseSize = opts?.size ?? 6.2;
-  const sizeAt = typeof opts?.sizeAt === 'function' ? opts.sizeAt : null;
-  const minGapPx = opts?.minGapPx ?? 32;
   const out = [];
-  for (let k = firstK; k <= kMax; k += stepK) {
+  for (let k = Math.ceil(kMin / stepK) * stepK; k <= kMax; k += stepK) {
     const s = k * periodE;
     const u = (s - sA) / (sB - sA);
     if (u < 0 || u > 1) continue;
-    const crowd = arrowCrowdFade(k, periodPx, minGapPx);
-    if (!(crowd > 0.02)) continue;
-    const x = x0 + dx * u, y = y0 + dy * u;
-    const baseSz = sizeAt ? sizeAt(x, y) : baseSize;
-    const sz = baseSz * crowd;
-    if (!(sz >= 1.1)) continue;
-    out.push({ x, y, ux, uy, ang, size: sz });
+    const x = x0 + dx * u, y = y0 + dy * u, size = arrowSizeAt(opts, k, periodPx, x, y);
+    if (size) out.push({ x, y, ux, uy, ang, size });
   }
   return out;
 }
@@ -1041,16 +1023,11 @@ export function euclidCurveArrowPlacements(G, W, H, eView, l, sLo, sHi, arrowSpe
   const { periodE } = arrowSpec;
   const kMin = Math.ceil((s0 + sLo) / periodE), kMax = Math.floor((s0 + sHi) / periodE);
   if (kMax < kMin) return [];
-  const totalCount = kMax - kMin + 1;
-  const stepK = totalCount > 160 ? (1 << Math.ceil(Math.log2(totalCount / 160))) : 1;
-  const firstK = stepK > 1 ? Math.ceil(kMin / stepK) * stepK : kMin;
-  const baseSize = opts?.size ?? 6.2;
-  const sizeAt = typeof opts?.sizeAt === 'function' ? opts.sizeAt : null;
-  const minGapPx = opts?.minGapPx ?? 32;
+  const stepK = arrowStep(kMax - kMin + 1, 160);
   const eps = 1e-3;
   const pOut = [0, 0, 0], pA = [0, 0, 0], pB = [0, 0, 0];
   const out = [];
-  for (let k = firstK; k <= kMax; k += stepK) {
+  for (let k = Math.ceil(kMin / stepK) * stepK; k <= kMax; k += stepK) {
     const sSurf = k * periodE;
     const t = sSurf - s0;
     const wx = l.p[0] + tux * t, wy = l.p[1] + tuy * t;
@@ -1063,18 +1040,14 @@ export function euclidCurveArrowPlacements(G, W, H, eView, l, sLo, sHi, arrowSpe
       const r2 = sx * sx + sy * sy;
       if (r2 >= 0.995) continue;
     }
-    const localScale = screenScaleAt('E', G, pOut[0], pOut[1], G.scaleE);
-    const crowd = arrowCrowdFade(k, localScale * periodE, minGapPx);
-    if (!(crowd > 0.02)) continue;
-    const baseSz = sizeAt ? sizeAt(pOut[0], pOut[1]) : baseSize;
-    const sz = baseSz * crowd;
-    if (!(sz >= 1.1)) continue;
+    const size = arrowSizeAt(opts, k, screenScaleAt('E', G, pOut[0], pOut[1], G.scaleE) * periodE, pOut[0], pOut[1]);
+    if (!size) continue;
     projectEuclidInto(G, [wx - tux * eps, wy - tuy * eps, 1], pA);
     projectEuclidInto(G, [wx + tux * eps, wy + tuy * eps, 1], pB);
     const dx = pB[0] - pA[0], dy = pB[1] - pA[1], dl = Math.hypot(dx, dy);
     if (!(dl > 1e-6)) continue;
     const ux = dx / dl, uy = dy / dl;
-    out.push({ x: pOut[0], y: pOut[1], ux, uy, ang: Math.atan2(uy, ux), size: sz });
+    out.push({ x: pOut[0], y: pOut[1], ux, uy, ang: Math.atan2(uy, ux), size });
   }
   return out;
 }
@@ -1085,24 +1058,12 @@ export function euclidCurveArrowPlacements(G, W, H, eView, l, sLo, sHi, arrowSpe
  * Returns true if any geometry was emitted.
  */
 export function traceHypDashedLine(dashPath, solidPath, G, flags, rawN, dashSpec, s0 = 0) {
-  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
-  const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
-  if (!(nn > 1e-9)) return false;
-  n0 /= nn; n1 /= nn; n2 /= nn;
-  const w = Math.hypot(n0, n1);
-  if (!(w > 1e-9)) return false;
-  const p0 = [(n2 * n0) / w, (n2 * n1) / w, w];
-  const v0 = [n1 / w, -n0 / w, 0];
-
-  const range = hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w);
-  if (!range) return false;
-  const [sMin, sMax] = range;
+  const seen = hypLineSeen(G, flags, rawN);
+  if (!seen) return false;
+  const { p0, v0, sMin, sMax } = seen;
 
   const { periodH, dashH } = dashSpec;
-  const pointAt = (s) => {
-    const ch = Math.cosh(s), sh = Math.sinh(s);
-    return [ch * p0[0] + sh * v0[0], ch * p0[1] + sh * v0[1], ch * p0[2] + sh * v0[2]];
-  };
+  const pointAt = (s) => geodesicPoint(p0, v0, s);
   const scaleAtS = (p) => hypLineScaleAt(G, flags, p, v0);
 
   // Sample along [sMin, sMax] to bracket resolved dash zone (periodPx >= 2.2) vs subpixel tail (solidPath)
