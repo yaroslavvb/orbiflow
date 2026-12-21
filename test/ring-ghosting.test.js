@@ -19,6 +19,7 @@ import {
 } from '../src/ghost-model.js';
 import { SOFT_FROM_PX, ringOuterRadius, ringSpinStepPx, ringSoftEnd } from '../src/exposure.js';
 import { createClocksShutter, planRingShutter } from '../src/clocks-shutter-gl.js';
+import { withPage } from './support/page-of.js';
 
 const FRIEZE_SWEEP = Object.freeze([
   { sig: '∞∞', marks: { cones: 0, lines: 2, segs: 0, glides: 0 } },
@@ -179,7 +180,7 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
     const camAcc = createCameraAccumulator();
     let ghostNotified = 0;
 
-    const pf = createPageFidelity({
+    const pf = createPageFidelity(withPage({
       rootEl: { classList: { toggle() {}, add() {} } },
       fpsBtn: null,
       fpsCanvas: null,
@@ -254,7 +255,7 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
       fitMain: () => {},
       request: () => {},
       telemetryEndpoint: '',
-    });
+    }));
 
     // Advance virtual clock past initial 1000 ms view-switch suppression window (anchored to performance.now()).
     let t = performance.now() + 2500;

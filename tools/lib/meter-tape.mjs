@@ -1144,6 +1144,7 @@ export async function recordScripted(dir, { seed = 7 } = {}) {
     const REC = await import(base + 'meter-tape-rec.js');
     const { createPageFidelity } = await import(base + 'page-fidelity.js');
     const { createCameraAccumulator } = await import(base + 'page-loop.js');
+    const { createPageState } = await import(base + 'page-state.js');
     const P = { path: '2d', blur: null, scale: 1, moving: false, holding: false };
     const el = (w, h) => ({ width: w, height: h, clientWidth: w / 2, clientHeight: h / 2, addEventListener() {}, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: w / 2, height: h / 2 }), parentElement: { dataset: {}, querySelector: () => null } });
     const c2El = el(1800, 1400), c3El = el(800, 800);
@@ -1161,10 +1162,16 @@ export async function recordScripted(dir, { seed = 7 } = {}) {
     const fstate = { didMove: false, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false, keepMoving: false, animating: false, fluidRunning: false, fluidShutNow: false, drewNonFluid2: false, drewPattern2: false, drewSurface3: false, notifiedSurface3: false, consumedInputSeq: 0, hasConsumedInputSeq: false };
     const lodGov = { drsTier: 0, justRestored: false, velEma: 0 };
     let frameDraws = 0;
+    // (the page's state: its rows' first values, but for a flat surface in the plane, and an address)
+    const page = createPageState();
+    Object.assign(page.view, { m: { kind: 'E', st: { view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, riemannView: null });
+    page.hand.lastWheelAt = -1e9;
+    page.layout.addrLast = 's=2222&p=chain';
     const pf = createPageFidelity({
+      page,
       rootEl: { classList: { contains: () => false, add() {}, remove() {}, toggle() {} } },
       fpsBtn: null, fpsHideBtn: null, fpsCanvas: null, c2El, c3El, isDark: () => false,
-      getModel: () => ({ kind: 'E', st: { view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }), getPrint: () => ({ kind: 'chain' }),
+      getPrint: () => ({ kind: 'chain' }),
       getDisc: () => disc,
       getFluid: () => ({ hasDomain: () => false, isActive: () => false, isPainting: () => false, isRunning: () => false, stats: () => null, painted: () => null, getMode: () => '', getJetsLook: () => '' }),
       getChainGl: () => null, getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1, drawHz: 60 }), hz: () => 60, div: () => 1 }),
@@ -1172,11 +1179,10 @@ export async function recordScripted(dir, { seed = 7 } = {}) {
       getPaneBridge: () => ({ on: false, getGl: () => null }), getPane: () => null,
       getPlayCtrl: () => ({ getPlay: () => null, playSummary: () => null }),
       getFluidInitStats: () => null, getFstate: () => fstate, getLodGov: () => lodGov,
-      getGlide: () => null, getPendingSlide: () => null, getSlideUntil: () => 0, getSlideSettleFrames: () => 0, decSlideSettleFrames() {},
-      getFrameDrawCount: () => frameDraws, getLastFrameBlurred: () => !!P.blur, getLastWheelAt: () => -1e9,
-      isInTick: () => false, isShown2: () => true, isShown3: () => false,
+      getSlideSettleFrames: () => 0, decSlideSettleFrames() {},
+      getFrameDrawCount: () => frameDraws, getLastFrameBlurred: () => !!P.blur,
+      isShown2: () => true, isShown3: () => false,
       fluidy: () => false, activeChart: () => 'plane', isRosette: () => false,
-      getPatZoom: () => 1, getUhpAngle: () => 0, getRiemannView: () => null,
       getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }), fitMain() {}, request() {},
     });
     const { skipLog, idleSleepCtrl } = pf.initTelemetry({
@@ -1184,7 +1190,7 @@ export async function recordScripted(dir, { seed = 7 } = {}) {
       perf: { summary: () => ({ stages: { 'disc.draw': { n: 10, mean: 2.4, p95: 3.1, max: 4.0 } } }), ring: () => [] },
       loop: { setPaused() {} }, cardsEl: null, getCatalogOpenSnap: () => null, handAt: () => -1e9,
       getUiFlags: () => ({ mainTab: 'pattern', marksOn: false, full: false, visc: 0, multiscale: false }),
-      getAddrLast: () => 's=2222&p=chain', getPhasesLen: () => 0, onSleep() {}, onWake() {},
+      onSleep() {}, onWake() {},
     });
     // (a look at the picture, as the probe hands it over: 32 x 32, stripes `ink` wide on a light ground)
     const look = (ink, shift) => {

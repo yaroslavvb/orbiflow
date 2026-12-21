@@ -9,6 +9,7 @@ import { createGpuFenceTracker } from '../src/gpu-monitor.js';
 import { createClocksView } from '../src/clocks-view.js';
 import { createPageMeter } from '../src/page-meter.js';
 import { createPageFidelity } from '../src/page-fidelity.js';
+import { withPage } from './support/page-of.js';
 
 const T60 = 1000 / 60;
 
@@ -1179,7 +1180,7 @@ test('verifier #25 regressions: ancestor stopPropagation capture, zero-frame gpu
 
     // 5a. Split layout (isShown2 && isShown3) with 2D pattern falls back to stage.getGpuMetrics(), AND Surface-only (!isShown2 && isShown3) runs glErrorCheckTask on stage.gl
     const fakeStageGm = { source: 'gl3', timerSupported: false, gpuMs: null, gpuQueueMs: 12, gpuQueueMsMax: 12, gpuInFlight: 1, gpuFenceSeq: 2, gpuFencePollSeq: 2, renderW: 600, renderH: 600 };
-    const pfSplit = createPageFidelity({
+    const pfSplit = createPageFidelity(withPage({
       rootEl: { classList: { contains: () => false, add() {}, remove() {}, toggle() {} } },
       fpsBtn: null, fpsHideBtn: null, fpsCanvas: null,
       c2El: { width: 800, height: 600, addEventListener() {}, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }) },
@@ -1199,7 +1200,7 @@ test('verifier #25 regressions: ancestor stopPropagation capture, zero-frame gpu
       fluidy: () => false, activeChart: () => 'plane', getSurfaceStats: () => null,
       getPendingSlide: () => false, getGlide: () => false, fitMain: () => {},
       onEndPatternStreak: () => {}, isMoving: () => false,
-    });
+    }));
     assert.equal(pfSplit.activeGpuMetrics()?.source, 'gl3', 'split layout with 2D pattern must fall back to stage.getGpuMetrics()');
 
     let surfErrCalls = 0;

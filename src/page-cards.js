@@ -39,7 +39,7 @@ function dotsHtml(c, featAt, used = null) {
 }
 
 export function syncCards(deps) {
-  const sel = deps.getSel();
+  const sel = deps.page.choice.sel;
   const featsBox = deps.getFeatsEl();
   const cardsBox = deps.getCardsEl();
   for (const b of featsBox.querySelectorAll('.feat')) b.setAttribute('aria-pressed', String(sel.some((e) => keyOf(e) === b.dataset.key)));
@@ -52,8 +52,8 @@ export function syncCards(deps) {
 
 /** The row of chips over the surface: every feature in its colour (the cone points, the two ends of each handle), every cut made by its number. A tap chooses, as a tap in a picture does. */
 function buildFeats(deps) {
-  const m = deps.getModel();
-  const feats = deps.getFeats();
+  const m = deps.page.view.m;
+  const feats = deps.page.view.feats;
   const box = deps.getFeatsEl(), ps = piecesOf(m), open = ps.filter((p) => (p.ends || []).length >= 4);
   // (the second Cut key ends the row, after the features and the cuts: page.css, #cut2)
   const cut2 = box.querySelector('#cut2'), cut2Held = !!cut2 && document.activeElement === cut2;
@@ -92,9 +92,9 @@ function buildFeats(deps) {
 }
 
 export function buildCards(deps) {
-  const m = deps.getModel();
-  const feats = deps.getFeats();
-  const featAt = deps.getFeatAt();
+  const m = deps.page.view.m;
+  const feats = deps.page.view.feats;
+  const featAt = deps.page.view.featAt;
   const box = deps.getCardsEl(), cuts = cutsOf(m), R = rangeOf(m);
   box.textContent = '';
   box.style.setProperty('--n', String(Math.max(1, cuts.length)));           // (how many tabs share the tabs' line: page.css)
@@ -145,7 +145,7 @@ export function buildCards(deps) {
     let lastLenText = lenOut.textContent, lastTwText = twOut ? twOut.textContent : '';
     len.addEventListener('input', () => {
       const nextLenVal = Number(len.value);
-      const model = deps.getModel();
+      const model = deps.page.view.m;
       deps.slide(() => setLen(model, c.id, nextLenVal, true), c.id);
       const now = (cutsOf(model).find((q) => q.id === c.id) || c).len;
       if (Math.abs(now - nextLenVal) > 0.006) {
@@ -158,7 +158,7 @@ export function buildCards(deps) {
     if (tw) tw.addEventListener('input', () => {
       deps.onTwistInput(c.id);
       const nextTwVal = Number(tw.value);
-      const model = deps.getModel();
+      const model = deps.page.view.m;
       deps.slide(() => setTw(model, c.id, nextTwVal, true), c.id);
       const nextText = fmtTw(nextTwVal);
       if (nextText !== lastTwText) { lastTwText = nextText; twOut.textContent = nextText; }
@@ -171,9 +171,9 @@ export function buildCards(deps) {
       else deps.choose(deps.promote({ c: c.id }));
     });
     const point = (on) => {
-      const curActive = deps.getActive();
+      const curActive = deps.page.choice.active;
       const next = on ? c.id : (curActive === c.id ? null : curActive);
-      if (next !== curActive) { deps.setActive(next); deps.onPointChange(); }
+      if (next !== curActive) { deps.page.choice.active = next; deps.onPointChange(); }
     };
     card.addEventListener('pointerenter', () => point(true)); card.addEventListener('pointerleave', () => point(false));
     card.addEventListener('focusin', () => point(true)); card.addEventListener('focusout', () => point(false));

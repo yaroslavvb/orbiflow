@@ -81,8 +81,8 @@ const SPOILINGS = {
     ['page-loop.js', 'const encKey = encode(m), t0 = performance.now();', 'const encKey = encode(m);'],
   ],
   'a key of the bag wired to another field': [['page.js',
-    'getPendingSlide: () => pendingSlide, getGlide: () => glide,',
-    'getPendingSlide: () => pendingSlide, getGlide: () => pendingSlide,']],
+    'clearProbe: () => { probe = null; }',
+    'clearProbe: () => { glide = null; }']],
   // (outside a frame: the governor's rest timer, 680 ms after the last frame that moved, which read-loop edits. It goes
   //  off with Play on and no step in `globe` and `fluid`, where the short cut leaves the pane unasked)
   'a || short cut lost in a timer (the governor\'s rest)': [['page-loop.js',
@@ -220,7 +220,7 @@ for (const [name, edits] of Object.entries(SPOILINGS)) {
       } else if (name === 'a clock read moved') {
         assert.match(a, /^page\.fluidy\(\) → /); assert.match(b, /^clock → \d/);
       } else {
-        assert.match(a, /^get glide → /); assert.match(b, /^get pendingSlide → /);
+        assert.equal(a, 'set probe ← null'); assert.equal(b, 'set glide ← null');
       }
       // and where in src/ each side wrote the line
       assert.match(clean.places[i], /^src\/(?:page-loop\.js:\d+|frame-state\.js:\d+ ← src\/page-loop\.js:\d+)$/);
@@ -362,8 +362,8 @@ test('the command: --record and --compare name a spoiled copy\'s first line (exi
     r = tool(['--compare', path.join(recs, 'a'), path.join(recs, 'b')]);
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stdout, /plane: DIFFER at line \d+/);
-    assert.match(r.stdout, /- \d+ {2}get dirty2 → true {4}«src\/frame-state\.js:\d+ ← src\/page-loop\.js:\d+»/);
-    assert.match(r.stdout, /\+ \d+ {2}get dirty3 → \w+ {4}«src\/frame-state\.js:\d+ ← src\/page-loop\.js:\d+»/);
+    assert.match(r.stdout, /- \d+ {2}get dirty2 → true {4}«src\/(?:frame-state\.js:\d+ ← src\/)?page-loop\.js:\d+»/);
+    assert.match(r.stdout, /\+ \d+ {2}get dirty3 → \w+ {4}«src\/(?:frame-state\.js:\d+ ← src\/)?page-loop\.js:\d+»/);
     r = tool(['--compare', path.join(recs, 'a'), path.join(recs, 'a')]);
     assert.equal(r.status, 0, r.stdout);
     // a tree whose loop throws as it is made is a tape that ends there, compared as any other (exit 1, not 2)

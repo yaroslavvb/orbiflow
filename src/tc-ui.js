@@ -300,7 +300,7 @@ export function createTcDialog(deps) {
     return named;
   }
 
-  const mine = () => { const a = tcGet(), m = deps.getModel(); return m && a.sig && a.sig === tcSigOf(m) ? a : tcFresh(); };
+  const mine = () => { const a = tcGet(), m = deps.page.view.m; return m && a.sig && a.sig === tcSigOf(m) ? a : tcFresh(); };
   /** The print that is up draws an assignment with no fluid (the Clocks): nothing of the fluid's limits applies. */
   const noFluid = () => typeof deps.noFluid === 'function' && !!deps.noFluid();
   /** It stands still (the Scrolls): there is nothing for an offset in time to do, and the card offers none. */
@@ -308,7 +308,7 @@ export function createTcDialog(deps) {
 
   /** The surface as the card needs it: its generators, their relations, the assignment that is on. */
   function look() {
-    const m = deps.getModel();
+    const m = deps.page.view.m;
     const noTurns = { rev: [], pat: '', trows: [], turnings: [], canTurn: [] };
     if (!m || m.kind === 'B') return { sig: '', off: 'No pattern on this surface.', sets: [], gens: [], rows: [], a: tcFresh(), k: 0, n: 2, m: 2, ...noTurns };
     const sig = tcSigOf(m), base = deps.getBase(), a = mine();
@@ -338,7 +338,7 @@ export function createTcDialog(deps) {
 
   /** Put an assignment on (the fields given replace this surface's). */
   function put(patch) {
-    const m = deps.getModel();
+    const m = deps.page.view.m;
     if (!m || !view || view.off) return;
     const cur = view.a, k = view.k;
     const next = { ...cur, n: view.n, m: view.m, set: view.set || 0, ...patch, sig: view.sig };
@@ -374,7 +374,7 @@ export function createTcDialog(deps) {
   function tellNoop(control, reason) {
     if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
     let sig = '';
-    try { const m = deps.getModel(); sig = m ? sigText(m) : ''; } catch { sig = ''; }
+    try { const m = deps.page.view.m; sig = m ? sigText(m) : ''; } catch { sig = ''; }
     window.dispatchEvent(new CustomEvent('orbiflow:ui-noop', { detail: { control, sig, reason } }));
   }
 

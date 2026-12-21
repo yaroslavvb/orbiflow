@@ -6,6 +6,7 @@ import { createChainGL } from '../src/chain-gl.js';
 import { createPaneBridge } from '../src/page-pane.js';
 import { parseSignature } from '../src/signature.js';
 import { makeModel, featuresOf, settle } from '../src/model.js';
+import { withPage } from './support/page-of.js';
 
 function makeGlStub(canvas = null) {
   let progs = 0;
@@ -274,7 +275,7 @@ test('cw-04: createPaneBridge defers pattern-gl creation until commas pane is ac
     settle(m237);
     const f237 = featuresOf(m237);
     const pCommas = { kind: 'commas', theta: f237.map(() => 0), polys: f237.map(() => [[[0, 0, 1], [0.02, 0, 1], [0, 0.02, 1]]]), corner: [], cornerSize: [] };
-    const bridge = createPaneBridge({
+    const bridge = createPaneBridge(withPage({
       canvas,
       stage2: { dataset: {}, querySelector: () => created[0] || null },
       perf: { registerGl: () => { regCalls++; }, startSpan: () => {}, endSpan: () => {} },
@@ -293,7 +294,7 @@ test('cw-04: createPaneBridge defers pattern-gl creation until commas pane is ac
       setDirty2: () => {},
       request: () => {},
       setPaneGl: () => {},
-    });
+    }));
     assert.equal(created.length, 0, 'paneBridge does not create pat-gl canvas on boot');
     assert.equal(regCalls, 0, 'paneBridge does not register pane GL on boot');
     assert.equal(bridge.getGl(), null, 'getGl() returns null before pane is needed');

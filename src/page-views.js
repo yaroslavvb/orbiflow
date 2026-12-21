@@ -42,6 +42,7 @@ export function createViewsUI(deps) {
     viewsRowsEl,
     viewsNowName,
     still,
+    page,
   } = deps;
 
   let viewsOpen = false, viewsFor = '', viewsSlide = 0;
@@ -55,7 +56,7 @@ export function createViewsUI(deps) {
 
   /** The views of the surface on the page, in the order the key goes through them, and the one in front. */
   function viewsNow() {
-    const m = deps.getModel();
+    const m = page.view.m;
     if (!m || m.kind === 'B') return { family: null, ids: [], now: '', nameOf: () => '' };
     if (m.kind === 'S') {
       const sub = sphereSubtype(m) || 'noncentro';
@@ -63,10 +64,10 @@ export function createViewsUI(deps) {
     }
     if (m.kind === 'E') { const sub = euclidSubtype(m) || 'wallpaper'; return { family: viewFamily('E', sub), ids: euclidChartsFor(sub), now: deps.activeEuclidChart(), nameOf: (id) => euclidChartName(id, sub) }; }
     if (deps.isUnfoldOpen && deps.isUnfoldOpen()) {
-      const now = deps.getChartKind();
+      const now = page.view.chartKind;
       return { family: 'H_unf', ids: chartsListed(now), now, nameOf: (id) => CHART_NAMES[id] };
     }
-    return { family: 'H', ids: chartsListed(deps.getChartKind()), now: deps.getChartKind(), nameOf: (id) => CHART_NAMES[id] };
+    return { family: 'H', ids: chartsListed(page.view.chartKind), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };
   }
 
   /** The key's own drawing of a view: a copy of it, for the note. (A frieze's flat view is drawn as a strip.) */
@@ -291,8 +292,8 @@ export function createViewsUI(deps) {
   }
 
   function syncChartUI() {
-    const m = deps.getModel();
-    const chartKind = deps.getChartKind();
+    const m = page.view.m;
+    const chartKind = page.view.chartKind;
     const sphereChart = deps.getSphereChart();
     const k = m ? m.kind : 'H';
     stage2.dataset.kind = k;
@@ -383,14 +384,14 @@ export function createFunnelAim(deps) {
   const uhpAngleCache = new Map();
 
   // (the band is upright by its own line: band-line.js, and bandMotion in chart.js)
-  const aims = (model = deps.getModel()) => deps.getChartKind() !== 'band' && isAimedModel(model);
+  const aims = (model = deps.page.view.m) => deps.page.view.chartKind !== 'band' && isAimedModel(model);
   /** By how much the point the chart aims at is off the disc's straight up: the half-plane's own angle; a disc's is none. */
-  const aimTilt = () => (deps.getChartKind() === 'uhp' ? deps.getUhpAngle() : 0);
+  const aimTilt = () => (deps.page.view.chartKind === 'uhp' ? deps.page.view.uhpAngle : 0);
 
   /** By how much are the nearest ends of closed geodesics off straight up and off straight down (in the half-plane: off its point at infinity, and off the point under the middle)? Infinity where there is none. */
   function aimOffs(wide = false) {
     const out = { top: Infinity, bot: Infinity };
-    const m = deps.getModel();
+    const m = deps.page.view.m;
     if (!aims(m)) return out;
     const up = Math.PI / 2 - aimTilt();
     for (const l of closedLines(m.geo, wide ? AIM.WIDE : AIM.LOOK)) for (const X of [l.to, l.from]) {
@@ -458,7 +459,7 @@ export function createFunnelAim(deps) {
    * or null: by its own rule. eyeUp: the picture is being pulled down, the eye goes up.
    */
   function aimedDisc(eyeUp) {
-    if (deps.getChartKind() === 'uhp' || !aims()) return null;
+    if (deps.page.view.chartKind === 'uhp' || !aims()) return null;
     if (aim.loose) aimNow();
     if (aim.top && aim.bot) return eyeUp ? 0 : Math.PI;
     return aim.top ? 0 : aim.bot ? Math.PI : null;
@@ -495,7 +496,7 @@ export function createFunnelAim(deps) {
    * along a closed geodesic's ideal endpoint so scrolling up and down travels deep into the surface instead of hitting
    * an open funnel cuff after a few hundred pixels.
    */
-  function uhpAngleFor(model, kind = deps.getChartKind()) {
+  function uhpAngleFor(model, kind = deps.page.view.chartKind) {
     if (!model || model.kind !== 'H' || kind === 'band') return 0;
     const base = defaultUhpAngle(model);
     if (kind !== 'uhp' || !model.geo || cusped(model.st) || !funnelled(model.st)) return base;

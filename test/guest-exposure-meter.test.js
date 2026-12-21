@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { computePerceptualGhosting } from '../src/fidelity-math.js';
 import { createPageFidelity, compute3dGhostStep, guestExposure, ghostExposureFields } from '../src/page-fidelity.js';
 import { GHOST_COUNT_JND } from '../src/ghost-model.js';
+import { withPage } from './support/page-of.js';
 
 // his pane on the iPad-sized page: 921 x 876 css px, a drawing buffer capped at 1588 x 1511
 const PANE = { cw: 921, ch: 876, bw: 1588, bh: 1511 };
@@ -56,7 +57,7 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
   const rootEl = { classList: { toggle: () => {}, contains: () => false } };
   const c3El = { width: PANE.bw, height: PANE.bh, clientWidth: PANE.cw, clientHeight: PANE.ch, parentElement: guestHost };
   const fstate = { didMove: false, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false, drewNonFluid2: false, drewSurface3: false };
-  const pf = createPageFidelity({
+  const pf = createPageFidelity(withPage({
     rootEl, fpsBtn: null, fpsCanvas: null, c2El: { width: 640, height: 640 }, c3El,
     isDark: () => true,
     getModel: () => ({ kind: 'S', st: { view: [1, 0, 0, 0, 1, 0, 0, 0, 1], peircePan: [0, 0] } }),
@@ -95,7 +96,7 @@ function spin({ pane = 'unf', stepPx = 41, info = undefined, frames = 12, led = 
     getPatZoom: () => 1, getUhpAngle: () => 0, getRiemannView: () => null,
     getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }),
     fitMain: () => {}, request: () => {},
-  });
+  }));
   if (gpu) return pf.activeGpuMetrics();
   let t = performance.now() + 5000;                                       // (ahead of the meter's own clock, however long the process has run)
   const half = 0.5 * stepPx / RADIUS;       // half the turn of one frame, rad

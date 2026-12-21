@@ -25,6 +25,7 @@ import { normalizeCause, compactReportForStorage } from '../src/skip-log-format.
 import { computePlayDirDeg, createPlayController } from '../src/play-controller.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { createPageFidelity } from '../src/page-fidelity.js';
+import { withPage } from './support/page-of.js';
 
 function makeMemoryStorage() {
   const m = new Map();
@@ -3614,7 +3615,7 @@ test('page-fidelity: pre-swap waves-gl probe ignores post-swap clear, catches tr
       location: { search: '', hash: '', href: 'https://example.test/' },
     };
 
-    const pf = createPageFidelity({
+    const pf = createPageFidelity(withPage({
       rootEl,
       fpsBtn: noopBtn,
       fpsHideBtn: noopBtn,
@@ -3667,7 +3668,7 @@ test('page-fidelity: pre-swap waves-gl probe ignores post-swap clear, catches tr
       request: (reason) => scheduledLater.push({ type: 'request', reason }),
       onKnobsRefresh: () => {},
       onTierInvalidate: () => {},
-    });
+    }));
 
     skipLogInstance = pf.initTelemetry({
       currentView: () => ({ sig: '442', kind: 'S', print: 'waves', chart: 'globe', zoom: 1, tier: 0, playing: false, url: '#k=442&print=waves' }),

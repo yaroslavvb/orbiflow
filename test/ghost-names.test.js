@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageFidelity } from '../src/page-fidelity.js';
 import { createCameraAccumulator } from '../src/page-loop.js';
+import { withPage } from './support/page-of.js';
 
 const NAMES = [{ kind: 'p', f: 0, x: 300, y: 200, a: 1, goal: 1, seen: 1 }, { kind: 'p', f: 1, x: 420, y: 310, a: 1, goal: 1, seen: 1 }, { kind: 'p', f: 2, x: 350, y: 90, a: 1, goal: 1, seen: 1 }];
 const NO_MARKS = { off: true, cones: 0, lines: 0, segs: 0, glides: 0, ideal: 0 };
@@ -24,7 +25,7 @@ function stroke({ fluid, paused = false, dyeWrites = () => null, names, marks, s
   fstate.generatorDraw = generatorDraw;
   fstate.fluidShutNow = fluid && shutter;
   const lod = { reduced: false, scale: 1, ppt: 1, source: 'full', renderPath: 'sphere-gl' };
-  const pf = createPageFidelity({
+  const pf = createPageFidelity(withPage({
     rootEl: { classList: { toggle() {}, add() {}, contains: () => false } }, fpsBtn: null, fpsCanvas: null,
     c2El: { width: 1728, height: 1728 }, c3El: { width: 800, height: 800 }, isDark: () => true,
     getModel: () => ({ kind: 'S', st: { view } }), getPrint: () => ({ kind: fluid ? 'jets' : 'pebbles' }),
@@ -42,7 +43,7 @@ function stroke({ fluid, paused = false, dyeWrites = () => null, names, marks, s
     getFrameDrawCount: () => 10, getLastFrameBlurred: () => true, getLastWheelAt: () => -1e9, isInTick: () => false, isShown2: () => true, isShown3: () => false,
     fluidy: () => fluid, activeChart: () => 'globe', isRosette: () => false, getPatZoom: () => 1, getUhpAngle: () => 0, getRiemannView: () => null,
     getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }), fitMain: () => {}, request: () => {},
-  });
+  }));
   let t = performance.now() + 5000;
   camAcc.resetFidelity({ sphereView: view });
   for (let i = 1; i <= 12; i++) {

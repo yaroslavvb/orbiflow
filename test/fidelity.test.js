@@ -28,6 +28,7 @@ import { PICTURE_BYTES, PICTURE_COUNT } from '../src/jet-motion.js';
 import { createFidelityGL } from '../src/fidelity-gl.js';
 import { computeMeshSanity } from '../src/gl3.js';
 import { checkBalanced as _checkBalanced } from './_gl-mock.js';
+import { withPage } from './support/page-of.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('regional pitch keeps independent episode peaks and skips unsampled regions', () => {
@@ -3673,7 +3674,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
       fastCollar: false, inLodStill: false,
     };
     const camAcc = createCameraAccumulator();
-    const pf = createPageFidelity({
+    const pf = createPageFidelity(withPage({
       rootEl: { classList: { toggle() {}, add() {} } },
       fpsBtn: null,
       fpsCanvas: null,
@@ -3739,7 +3740,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
       getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }),
       fitMain: () => {},
       request: () => {},
-    });
+    }));
 
     pf.syncLateGlDevice(gl);
     assert.equal(pf.governor.snapshot().gpuClass, 'tablet_high');
@@ -3904,7 +3905,7 @@ test('Unfold/Zip guest canvas detection prevents false content-vanished anomalie
   try {
     const camAcc = createCameraAccumulator();
     const fstate = { didMove: false, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false, drewNonFluid2: false, drewSurface3: false };
-    const pf = createPageFidelity({
+    const pf = createPageFidelity(withPage({
       rootEl,
       fpsBtn: null,
       fpsCanvas: null,
@@ -3947,7 +3948,7 @@ test('Unfold/Zip guest canvas detection prevents false content-vanished anomalie
       getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }),
       fitMain: () => {},
       request: () => {},
-    });
+    }));
 
     // Seed a prior valid textured surface sample so blank #c3 reads would otherwise trigger content-vanished
     const textured = new Uint8ClampedArray(32 * 32 * 4);
@@ -4089,7 +4090,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
 
   const camAcc = createCameraAccumulator();
   const fstate = { didMove: false, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false, drewNonFluid2: false, drewSurface3: false };
-  const pf = createPageFidelity({
+  const pf = createPageFidelity(withPage({
     rootEl,
     fpsBtn: null,
     fpsCanvas: null,
@@ -4156,7 +4157,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
     getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }),
     fitMain: () => {},
     request: () => {},
-  });
+  }));
 
   pf.initTelemetry({
     app: 'orbiflow',
@@ -4167,8 +4168,6 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
     cardsEl: null,
     getCatalogOpenSnap: () => null,
     getUiFlags: () => ({ unfoldOpen: unfOpen, zipOpen: zipOpen }),
-    getAddrLast: () => '',
-    getPhasesLen: () => 0,
     onSleep: () => {},
     onWake: () => {},
   });
@@ -4238,7 +4237,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
   const wavesPan = [0, 0];
   const wavesModel = { kind: 'S', st: { view: [1, 0, 0, 0, 1, 0, 0, 0, 1], peircePan: wavesPan } };
   wavesCamAcc.resetFidelity({ sphereView: wavesModel.st.view, peircePan: [0, 0] });
-  const pfWaves = createPageFidelity({
+  const pfWaves = createPageFidelity(withPage({
     rootEl, fpsBtn: null, fpsCanvas: null, c2El: { width: 800, height: 600 }, c3El,
     isDark: () => false, getModel: () => wavesModel, getPrint: () => ({ kind: 'waves' }),
     getDisc: () => ({ moving: () => false, holding: () => false, Rpx: () => 280, rect: () => ({ width: 800, height: 600 }), blurInfo: () => ({ blurActive: false }), marksShown: () => ({ off: true }) }),
@@ -4267,7 +4266,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
     isShown2: () => true, isShown3: () => false, fluidy: () => true, activeChart: () => 'peirce',
     isRosette: () => false, getPatZoom: () => 1, getUhpAngle: () => 0, getRiemannView: () => null,
     getTimes: () => ({}), fitMain: () => {}, request: () => {},
-  });
+  }));
   const wGm = pfWaves.activeGpuMetrics();
   assert.equal(wGm.source, 'waves-gl');
   assert.equal(wGm.shutTaps, 90);

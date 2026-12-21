@@ -149,11 +149,12 @@ export function ghostExposureFields(snap, stepPx) {
 export function createPageFidelity(deps) {
   const {
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, c2El, c3El, p2El = null, zipcEl = null, unfcEl = null, isDark,
-    getModel, getPrint, getDisc, getFluid, getChainGl, getClocksView = null, getMotionPacer, getStage, getPaneBridge, getPane,
-    getPlayCtrl, getFluidInitStats, getFstate, getLodGov, getGlide, getPendingSlide, getSlideUntil,
-    getSlideSettleFrames, decSlideSettleFrames, getFrameDrawCount, getLastFrameBlurred, getLastWheelAt,
-    isInTick, isShown2, isShown3, fluidy, activeChart, isRosette,
-    getPatZoom, getUhpAngle, getRiemannView, getTimes, fitMain, request, onKnobsRefresh, onTierInvalidate,
+    getPrint, getDisc, getFluid, getChainGl, getClocksView = null, getMotionPacer, getStage, getPaneBridge, getPane,
+    getPlayCtrl, getFluidInitStats, getFstate, getLodGov,
+    getSlideSettleFrames, decSlideSettleFrames, getFrameDrawCount, getLastFrameBlurred,
+    isShown2, isShown3, fluidy, activeChart, isRosette,
+    getTimes, fitMain, request, onTierInvalidate,
+    page,
   } = deps;
   // (a drag paints: the Fluid, the Jets and the Clocks with their pencil on, and Draw with any tool but the hand: draw-ui.js)
   const fluidMotion = (fluid) => fluid?.gl?.getMotionStats?.() ?? fluid?.stats?.();
@@ -204,7 +205,7 @@ export function createPageFidelity(deps) {
     return !(playCtrl?.getPlay()?.kind === 'go')
       && !(fluid && paintMode())
       && !fstate.didMove && !fstate.zoomChanged && !fstate.hadSlide && !fstate.hadPhase && !fstate.restSnap
-      && !disc?.moving() && !disc?.holding() && !getGlide() && !getPendingSlide();
+      && !disc?.moving() && !disc?.holding() && !page.hand.glide && !page.hand.pendingSlide;
   };
 
   function syncLateGlDevice(glHint = null) {
@@ -217,7 +218,7 @@ export function createPageFidelity(deps) {
     if (governor) {
       if (typeof governor.reclassify === 'function') { governor.reclassify(gl); governor.reclassify(renderer); }
       try { meter.setQualityNow(governor.snapshot()); } catch { /* ignore */ }
-      onKnobsRefresh?.(getKnobs());
+      page.pane.knobsSnap = getKnobs();
     }
     if (skipLog) skipLog.refreshDevice();
   }
@@ -227,7 +228,7 @@ export function createPageFidelity(deps) {
     c3El,
     uiFlags: getUiFlagsFn ? getUiFlagsFn() : null,
     stage: getStage(),
-    isGuestOpaque3: deps.isGuestOpaque3,
+    isGuestOpaque3: () => page.figure.guestOpaque3,
     unfView: typeof deps.getUnfView === 'function' ? deps.getUnfView() : null,
     zipView: typeof deps.getZipView === 'function' ? deps.getZipView() : null,
   });
@@ -242,15 +243,15 @@ export function createPageFidelity(deps) {
 
   const isMovingNow = () => {
     const disc = getDisc(), playCtrl = getPlayCtrl();
-    return !!(disc.moving() || disc.holding() || getGlide() || playCtrl.getPlay() || getPendingSlide());
+    return !!(disc.moving() || disc.holding() || page.hand.glide || playCtrl.getPlay() || page.hand.pendingSlide);
   };
 
   const meter = createPageMeter({
     rootEl, fpsBtn, fpsHideBtn, fpsCanvas, isDark,
-    getModel, getPrint, getDisc, getFluid, getChainGl, getStage, getMotionPacer,
+    getModel: () => page.view.m, getPrint, getDisc, getFluid, getChainGl, getStage, getMotionPacer,
     getGovernor: () => governor, getSkipLog: () => skipLog, getTimes,
     getC2El: () => c2El, getC3El: () => c3El, getFrameDrawCount,
-    isInTick, isShown2, isShown3, isSurfaceGuestActive: surfaceGuestActiveNow, fluidy, activeChart, fitMain,
+    isInTick: () => page.hand.inTick, isShown2, isShown3, isSurfaceGuestActive: surfaceGuestActiveNow, fluidy, activeChart, fitMain,
     onEndPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
     onGlReady: (gl) => syncLateGlDevice(gl),
     getIsMobile: () => isMobileFidelityDevice(),
@@ -351,7 +352,7 @@ export function createPageFidelity(deps) {
     }
     const sample = stage?.handleStats?.();
     if (!sample) return;
-    handleSample = { stage, model: getModel(), sample };
+    handleSample = { stage, model: page.view.m, sample };
     if (sample.handleErrorPx >= 2) {
       fidelity.recordAnomaly('surface-faceting', { source: 'surface', ...sample, cooldownMs: 2000 });
     }
@@ -560,11 +561,11 @@ export function createPageFidelity(deps) {
       }
       meter.markMetaDirty();
       paintLatency(true);
-      onKnobsRefresh?.(getKnobs());
-      if (getModel() && onTierInvalidate) onTierInvalidate();
+      page.pane.knobsSnap = getKnobs();
+      if (page.view.m && onTierInvalidate) onTierInvalidate();
     },
   });
-  onKnobsRefresh?.(getKnobs());
+  page.pane.knobsSnap = getKnobs();
   meter.setQualityNow(governor.snapshot());
   // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js)
   const skipRuns = { stats: () => syncMon.runStats() };
@@ -715,7 +716,7 @@ export function createPageFidelity(deps) {
   }
 
   function sampleNonFluidFidelity({ slidingNow = false, exposurePx = 0, t } = {}) {
-    const disc = getDisc(), m = getModel(), print = getPrint(), fstate = getFstate(), lodGov = getLodGov();
+    const disc = getDisc(), m = page.view.m, print = getPrint(), fstate = getFstate(), lodGov = getLodGov();
     const ls = disc?.lodState ? disc.lodState() : null;
     const li = disc?.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
     const sc = Number.isFinite(ls?.scale) && ls.scale > 0
@@ -818,10 +819,10 @@ export function createPageFidelity(deps) {
 
   function afterFrameFidelity(ctx, { blurNow, activeDraw, camAcc, cameraSnap }) {
     if (idleSleepCtrl?.isSleeping()) return { isFluidNow: false, lastActiveAt, idleTicks };
-    const t = ctx.t, m = getModel(), print = getPrint(), disc = getDisc(), fluid = getFluid();
+    const t = ctx.t, m = page.view.m, print = getPrint(), disc = getDisc(), fluid = getFluid();
     const stage = getStage(), paneBridge = getPaneBridge(), pane = getPane(), playCtrl = getPlayCtrl();
-    const fstate = getFstate(), lodGov = getLodGov(), glide = getGlide(), pendingSlide = getPendingSlide();
-    const patZoom = getPatZoom(), shown2Now = isShown2(), shown3Now = isShown3(), fluidInitStats = getFluidInitStats();
+    const fstate = getFstate(), lodGov = getLodGov(), glide = page.hand.glide, pendingSlide = page.hand.pendingSlide;
+    const patZoom = page.view.patZoom, shown2Now = isShown2(), shown3Now = isShown3(), fluidInitStats = getFluidInitStats();
 
     const holdingNow = !!disc.holding();
     if (holdingNow && fstate.didMove) lastActiveDragMoveAt = t;
@@ -844,7 +845,7 @@ export function createPageFidelity(deps) {
       shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print?.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
     const fidSnap = camAcc.fid;
-    const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < getSlideUntil() || getSlideSettleFrames() > 0);
+    const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < page.hand.slideUntil || getSlideSettleFrames() > 0);
     if (skipLog && !skipLog.isPaused() && shown2Now && activeDraw && fstate.didMove &&
         !fstate.zoomChanged && !slidingNow && !glide && !playCtrl.getPlay()) {
       releaseTurn.frame(t, disc.panPhase?.(), m, disc, activeChart(), box, fidSnap);
@@ -858,10 +859,10 @@ export function createPageFidelity(deps) {
         W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,
         Rpx: disc.Rpx?.() || 0, fitW: disc.fitW?.(), scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
         deep: m?.kind === 'H' ? (disc.deep?.() || null) : null,
-        dtSec: ctx.dtSec || 1 / 60, uhpAngle: getUhpAngle(), frameAccH: fidSnap.H, frameAccE: fidSnap.E,
+        dtSec: ctx.dtSec || 1 / 60, uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
         sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
         peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
-        riemannView: getRiemannView(), prevRiemannView: fidSnap.prevRiemannView,
+        riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
         ringY: m?.st?.view?.[5] || 0,
         euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
         hadSlide: slidingNow, slideDelta: fidSnap.slideDelta,
@@ -980,7 +981,7 @@ export function createPageFidelity(deps) {
       skipLog?.noteCameraFrame(stepPxCombined, fidSnap.E?.[1]);
     }
     const wheelKindNow = getDisc()?.wheelKind?.() || '';
-    const wheelActiveNow = (t - getLastWheelAt()) < 220;
+    const wheelActiveNow = (t - page.hand.lastWheelAt) < 220;
     let dragCadRes = null;
     if (typeof fidelity.sampleDragCadence === 'function') {
       const popsBefore = fidelity.pops();
@@ -1132,10 +1133,10 @@ export function createPageFidelity(deps) {
           const transportArgs = {
             kind: m ? m.kind : 'H', chart: chartNow, W: curW, H: curH, fitW: disc.fitW?.(),
             scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
-            uhpAngle: getUhpAngle(), frameAccH: fidSnap.H, frameAccE: fidSnap.E,
+            uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
             sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
             peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
-            riemannView: getRiemannView(), prevRiemannView: fidSnap.prevRiemannView,
+            riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
             euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
           };
           const hasDisc = Boolean(discMask && discMask[0] > 0 && discMask[1] > 0);
@@ -1477,7 +1478,7 @@ export function createPageFidelity(deps) {
           handleTimer = setTimeout(checkHandles, 100);
         }
         fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
-          stage === getStage() && m === getModel() && isShown3() && !surfaceGuestActiveNow() && !isPageHiddenNow());
+          stage === getStage() && m === page.view.m && isShown3() && !surfaceGuestActiveNow() && !isPageHiddenNow());
         if (!shown2Now) maybeScheduleSurfaceProbe({ moving: !!st3Now?.animating, drawn: true, t });
       }
     }
@@ -1545,11 +1546,11 @@ export function createPageFidelity(deps) {
   }
 
   function initTelemetry(tDeps) {
-    const { app, search, hash, perf, loop, cardsEl, newBuildBtn, beforeLeave, handAt, getCatalogOpenSnap, getUiFlags, getAddrLast, getPhasesLen, onSleep, onWake } = tDeps;
+    const { app, search, hash, perf, loop, cardsEl, newBuildBtn, beforeLeave, handAt, getCatalogOpenSnap, getUiFlags, onSleep, onWake } = tDeps;
     getUiFlagsFn = typeof getUiFlags === 'function' ? getUiFlags : null;
     if (fidelity.ppt() === null) {
       if (isShown3() && !isShown2()) {
-        sampleSurfaceFidelity(getStage(), getModel(), getPrint(), getFluid());
+        sampleSurfaceFidelity(getStage(), page.view.m, getPrint(), getFluid());
       } else if (fluidy()) {
         const fl0 = getFluid();
         const fm0 = fl0 && !(fl0.isWaves && fl0.isWaves()) ? fl0.getFidelityMetrics?.() : null;
@@ -1585,7 +1586,7 @@ export function createPageFidelity(deps) {
       getSkipMeter: meter.getSkipMeter, resetSkipMeterWindow: meter.resetSkipMeterWindow,
       getPacer: () => getMotionPacer()?.snapshot() || null, getFluidStats: () => getFluid()?.stats?.() || null,
       getFluidMotion: () => fluidMotion(getFluid()),
-      getZoom: () => getPatZoom(), getWheelKind: () => getDisc()?.wheelKind?.() || '',
+      getZoom: () => page.view.patZoom, getWheelKind: () => getDisc()?.wheelKind?.() || '',
       getPlaySummary: () => getPlayCtrl()?.playSummary?.() || null, getPaintState: () => getFluid()?.painted?.() || null,
       getUiState: () => {
         const d = getDisc(), r2 = d?.rect?.(), catSnap = getCatalogOpenSnap(), ui = getUiFlags(), fl = getFluid();
@@ -1606,13 +1607,13 @@ export function createPageFidelity(deps) {
       getBuildId: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD__ ? String(window.__ORBIFLOW_BUILD__) : ''),
       getBuildTs: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD_TS__ ? String(window.__ORBIFLOW_BUILD_TS__) : (typeof globalThis !== 'undefined' && globalThis.__ORBIFLOW_BUILD_TS__ ? String(globalThis.__ORBIFLOW_BUILD_TS__) : '')),
       getBuildMark: () => (typeof window !== 'undefined' && window.__ORBIFLOW_BUILD_MARK__ ? String(window.__ORBIFLOW_BUILD_MARK__) : ''),
-      getAddressHash: () => { const last = getAddrLast(); return last ? '#' + last : (typeof location !== 'undefined' ? (location.hash || '') : ''); },
+      getAddressHash: () => { const last = page.layout.addrLast; return last ? '#' + last : (typeof location !== 'undefined' ? (location.hash || '') : ''); },
       getView: () => {
-        const m = getModel(), print = getPrint(), fl = getFluid(), pc = getPlayCtrl(), ui = getUiFlags();
+        const m = page.view.m, print = getPrint(), fl = getFluid(), pc = getPlayCtrl(), ui = getUiFlags();
         return {
           sig: m ? sigText(m) : '', kind: m ? m.kind : '', print: print.surfacePrint || print.kind, chart: m ? activeChart() : '',
           mode: ui.unfoldOpen ? 'unfold' : ui.zipOpen ? 'zip' : ui.full ? 'full' : (fluidy() && !print.surfacePrint ? fl.getMode() : ui.mainTab),
-          jetsLook: print.kind === 'jets' ? (fl.getJetsLook() || '') : '', zoom: getPatZoom(),
+          jetsLook: print.kind === 'jets' ? (fl.getJetsLook() || '') : '', zoom: page.view.patZoom,
           tier: governor ? governor.tier : 0, toy: !!ui.toy, decomposing: !!ui.decomposing,
           surfaceView: ui.surfaceView,
           playing: pc.getPlay()?.kind === 'go', url: typeof location !== 'undefined' ? (location.hash || '') : '',
@@ -1623,7 +1624,7 @@ export function createPageFidelity(deps) {
       getSurfaceStats: () => {
         if (!isShown3() || surfaceGuestActiveNow()) return null;
         const stage = getStage(), stats = stage?.meshStats?.();
-        return handleSample && handleSample.stage === stage && handleSample.model === getModel()
+        return handleSample && handleSample.stage === stage && handleSample.model === page.view.m
           ? { ...stats, ...handleSample.sample } : stats || null;
       },
       onTabReturn: (info) => {
@@ -1657,9 +1658,9 @@ export function createPageFidelity(deps) {
         if (rec?.stages) for (const [k, v] of Object.entries(rec.stages)) if (v > topMs) { topMs = v; stageName = k; }
         const jsMs = Number.isFinite(rec?.scriptTotalMs) ? +rec.scriptTotalMs.toFixed(2) : +((times.scene + times.paint + times.weave + times.collars) || 0).toFixed(2);
         const phase = paintMode() ? 'paint' : (pc.getPlay()?.kind === 'go') ? 'play'
-          : (getGlide() || pc.getPlay()) ? 'glide' : fstate.zoomChanged ? 'zoom' : d.holding() ? 'drag'
-          : d.moving() ? 'swipe' : (getPendingSlide() || fstate.hadSlide) ? 'slide'
-          : (getPhasesLen() > 0 || (isShown3() && st.loopState(performance.now()).wantTick)) ? 'surface'
+          : (page.hand.glide || pc.getPlay()) ? 'glide' : fstate.zoomChanged ? 'zoom' : d.holding() ? 'drag'
+          : d.moving() ? 'swipe' : (page.hand.pendingSlide || fstate.hadSlide) ? 'slide'
+          : (page.figure.phases.length > 0 || (isShown3() && st.loopState(performance.now()).wantTick)) ? 'surface'
           : (fluidy() && fl.isRunning?.()) ? 'fluid' : 'rest';
         return { phase, jsMs, stage: stageName, resChanged: frameResChanged };
       },
@@ -1743,7 +1744,7 @@ export function createPageFidelity(deps) {
     // Play, and no shape that turns, unfolds or zips up (Unfold and Zip it up draw only as they move).
     const still = () => {
       const now = performance.now();
-      if (isMovingNow() || getPhasesLen() > 0 || now - handAt() <= STILL_MS) return false;
+      if (isMovingNow() || page.figure.phases.length > 0 || now - handAt() <= STILL_MS) return false;
       if (now - meter.lastFrameAt() > STILL_MS) return true;
       if (!fluidy() || !getFluid().isRunning()) return false;
       return surfaceGuestActiveNow() ? now - meter.lastFrameAt('surface') > STILL_MS : !(isShown3() && getStage().loopState(now).animating);

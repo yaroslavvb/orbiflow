@@ -13,6 +13,7 @@ import {
   createSlowNotesCollector,
   compactReportForStorage,
 } from '../src/skip-log-format.js';
+import { withPage } from './support/page-of.js';
 
 function makeMemoryStorage() {
   const m = new Map();
@@ -1307,7 +1308,7 @@ test('E3 page-fidelity + page-loop wiring: Surface Draw 1 closes surface latency
   };
   let shown2 = true, shown3 = true;
 
-  const pf = createPageFidelity({
+  const pf = createPageFidelity(withPage({
     rootEl: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
     fpsBtn: null, fpsHideBtn: null, fpsCanvas: null,
     c2El: patEl, c3El: surfEl, isDark: () => false,
@@ -1336,7 +1337,7 @@ test('E3 page-fidelity + page-loop wiring: Surface Draw 1 closes surface latency
     getPatZoom: () => 1, getUhpAngle: () => 0, getRiemannView: () => null,
     getTimes: () => ({ scene: 0, paint: 0, weave: 0, collars: 0 }),
     fitMain: () => {}, request: () => {},
-  });
+  }));
 
   const { skipLog, idleSleepCtrl } = pf.initTelemetry({
     app: 'orbiflow', search: '?skiplog=off', hash: '',
@@ -1344,7 +1345,7 @@ test('E3 page-fidelity + page-loop wiring: Surface Draw 1 closes surface latency
     loop: { setPaused: () => {} }, cardsEl: null,
     getCatalogOpenSnap: () => null,
     getUiFlags: () => ({ mainTab: 'pattern', marksOn: false, full: false, visc: 0, multiscale: false }),
-    getAddrLast: () => '', getPhasesLen: () => 0, onSleep: () => {}, onWake: () => {},
+    onSleep: () => {}, onWake: () => {},
   });
 
   // Start a Pattern drag; a Surface draw MUST NOT close Pattern first-draw latency!

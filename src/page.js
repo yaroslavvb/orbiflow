@@ -3387,10 +3387,7 @@ pageFidelity.initTelemetry({
     infoOpen: infoUp(), zipOpen: !!(zipView && zipView.isOpen()), unfoldOpen: !!(unfView && unfView.isOpen()),
     toy, decomposing,
   }),
-  getAddrLast: () => addrLast,
-  getPhasesLen: () => phases.length,
   onWake: () => { if (fluidy()) fluid.markDirty(); dirty2 = dirty3 = true; request('wake'); },
-  page,
 });
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

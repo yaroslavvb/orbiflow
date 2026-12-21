@@ -14,7 +14,7 @@ const sameMat9 = (a, b) => !!(a && b && a[0] === b[0] && a[1] === b[1] && a[2] =
 const PANE_FAR = Math.cosh(5);
 
 export function createPaneBridge(deps) {
-  const { canvas, stage2, perf, spanPanePush, finishGlSync } = deps;
+  const { canvas, stage2, perf, spanPanePush, finishGlSync, page } = deps;
   let realPane = null, paneTried = false, pendingZoom = null;
   let paneGl = null, paneReach = 0, paneSig = '', paneBuilds = 0, paneMark = null;
 
@@ -69,8 +69,8 @@ export function createPaneBridge(deps) {
   /** The print as the pane takes it: ONE outline for every kind of comma (it lays the copies), in the picture's coordinates. */
   function designOf(raw) {
     deps.ensureCommas();
-    const m = deps.getModel();
-    const feats = deps.getFeats();
+    const m = page.view.m;
+    const feats = page.view.feats;
     const print = deps.getPrint();
     const frames = framesOf(m, print.theta), out = [];
     for (const x of feats) {
@@ -108,7 +108,7 @@ export function createPaneBridge(deps) {
    * so that a mark looks the same whichever tile the pane was handed (a Cut changes the tile, not the pattern).
    */
   function markRefsOf(T, raw) {
-    const m = deps.getModel();
+    const m = page.view.m;
     const print = deps.getPrint();
     const refs = {}, frames = framesOf(m, print.theta);
     for (const c of T.A.classes) {
@@ -124,7 +124,7 @@ export function createPaneBridge(deps) {
 
   /** After the pane was handed a pattern: B anew (st.view = V B). */
   function paneSync() {
-    const m = deps.getModel();
+    const m = page.view.m;
     const v = api.on ? pane.getView() : null;
     if (v) { api.B = mul(inv(v.V), m.st.view); api.V = v.V.slice(); }
   }
@@ -137,7 +137,7 @@ export function createPaneBridge(deps) {
    */
   function paneBuild(moving = false, fresh = false) {
     if (!ensurePane()) { paneOff(); return null; }
-    const m = deps.getModel();
+    const m = page.view.m;
     const disc = deps.getDisc();
     const nowMs = performance.now();
     if (moving && !fresh && api.on && nowMs - api.buildAt < 32) return null;
@@ -160,7 +160,7 @@ export function createPaneBridge(deps) {
       // (the pane keeps its view, and is told by what motion this frame differs from the last one's: then nothing moves on the screen)
       else p.set(model, { keepView: true, moving, carry: spinorOf(mul(inv(mul(v.V, v.base)), T.Ci)) });
     } catch { paneOff(); return null; }
-    if (p && p.setZoom) p.setZoom(deps.getPatZoom(), { sync: false });
+    if (p && p.setZoom) p.setZoom(page.view.patZoom, { sync: false });
     api.on = true; stage2.dataset.pane = '1'; paneBuilds++;
     ensurePaneGl();
     paneSync();
@@ -178,7 +178,7 @@ export function createPaneBridge(deps) {
    * pane was handed, where the pane now has it, against this page's copies of that cone point. null with no pane.
    */
   function paneGap() {
-    const m = deps.getModel();
+    const m = page.view.m;
     const v = api.on && paneMark ? pane.getView() : null;
     if (!v) return null;
     const q = apply(mul(v.V, v.base), paneMark.p), far = Math.acosh(Math.max(1, q[2]));
@@ -191,7 +191,7 @@ export function createPaneBridge(deps) {
   function panePush(moving = false, motion = null, frameTs = NaN) {
     const v = api.on ? pane.getView() : null;
     if (!v || !api.B) return;
-    const m = deps.getModel();
+    const m = page.view.m;
     const V = mul(m.st.view, inv(api.B));
     if (!(V[8] < PANE_FAR)) { deps.requestPaneBuild(moving); return; }
     // (while the page moves the picture the pane draws at once, in this very frame: a frame late, the names and marks
@@ -207,7 +207,7 @@ export function createPaneBridge(deps) {
 
   /** Sync companion view B after settle(m); compute from m.st.view delta so B never absorbs an unpushed frame move. */
   function settleAll() {
-    const m = deps.getModel();
+    const m = page.view.m;
     if (!m || !m.st || !m.st.view) return;
     const before = m.st.view.slice();
     settle(m);

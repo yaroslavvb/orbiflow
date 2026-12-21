@@ -408,5 +408,5 @@ test('the half-plane is not offered and log radial replaces Klein: three hyperbo
   assert.equal(nextChart('nothing'), 'disc', 'from no chart of these, the first: as it was');
   // (the page's list is asked of chartsListed, and its step of nextChart: no second list)
   const src = fs.readFileSync(new URL('../src/page-views.js', import.meta.url), 'utf8');
-  assert.match(src, /family: 'H', ids: chartsListed\(deps\.getChartKind\(\)\)/);
+  assert.match(src, /family: 'H', ids: chartsListed\(page\.view\.chartKind\)/);
 });

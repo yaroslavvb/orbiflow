@@ -7,6 +7,7 @@ import { createTorusMeter } from '../src/fidelity-torus.js';
 import { modelPose } from '../src/gl3-model.js';
 import { axesOf, viewOf } from '../src/turn.js';
 import { pick } from '../tools/lib/devices.mjs';
+import { withPage } from './support/page-of.js';
 
 // The reported eye on the same closed torus and field of view used by gl3.
 function stageOf({viewport, dpr}) {
@@ -29,7 +30,7 @@ function surface() {
   const fluid = { hasDomain: () => true, isActive: () => true,
     getFidelityMetrics: () => ({ source: 'fluid-e', dyeRes: 1024, simRes: 224, displayFilter: 'catmull', bloomLevels: 3,
       canvasW: 1024, canvasH: 1024, ppt: 0.7, worstPpt: 0.7 }) };
-  const page = createPageFidelity({
+  const page = createPageFidelity(withPage({
     rootEl: { classList: { toggle() {}, contains: () => false } }, c3El,
     isDark: () => true, getModel: () => m, getPrint: () => print,
     getDisc: () => ({ moving: () => false, holding: () => false }),
@@ -41,7 +42,7 @@ function surface() {
     getFrameDrawCount: () => 10, getLastWheelAt: () => -1e9, isInTick: () => false,
     isShown2: () => false, isShown3: () => true, fluidy: () => true, activeChart: () => 'plane',
     getPatZoom: () => 2.294, getTimes: () => ({}), fitMain() {}, request() {},
-  });
+  }));
   function draw() {
     fstate.drewSurface3 = true;
     page.afterFrameFidelity({ t: performance.now(), dtSec: 1 / 60 }, { activeDraw: false, camAcc: { fid: {} } });

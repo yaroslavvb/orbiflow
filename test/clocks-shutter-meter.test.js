@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { lightIn, lightOut } from '../src/gl-math.js';
 import { overlayUploadBounds, createClocksShutter } from '../src/clocks-shutter-gl.js';
+import { withPage } from './support/page-of.js';
 
 function makeCanvasFrame(w, h, bg, scrollRects, scrollRgb = [40, 175, 251]) {
   const buf = new Uint8Array(w * h * 4);
@@ -272,7 +273,7 @@ test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ign
     const { createPageFidelity } = await import('../src/page-fidelity.js');
     const seenPaths = [];
     let scheduled = null;
-    const pf = createPageFidelity({
+    const pf = createPageFidelity(withPage({
       rootEl: { classList: { toggle() {}, add() {} } },
       fpsCanvas: { getContext: () => ({ setTransform() {}, clearRect() {}, fillText() {}, measureText: () => ({ width: 0 }), beginPath() {}, arc() {}, stroke() {}, fill() {} }) },
       c2El: { width: 800, height: 800 }, c3El: null, isDark: () => true,
@@ -301,7 +302,7 @@ test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ign
       getPatZoom: () => 1, getUhpAngle: () => 0, getRiemannView: () => ({ q: [0, 0, 0, 1] }),
       getTimes: () => ({}), fitMain: () => 400, request() {},
       onKnobsRefresh() {}, onTierInvalidate() {},
-    });
+    }));
     const origSample = pf.fidelity.sampleMetrics.bind(pf.fidelity);
     pf.fidelity.sampleMetrics = (o, e) => origSample(o, e);
     pf.meter.maybeScheduleNonFluidProbe = (ctx) => { scheduled = ctx; seenPaths.push(ctx.renderPath); return false; };

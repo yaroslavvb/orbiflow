@@ -10,6 +10,7 @@ import { FAMOUS_SHAPES } from '../src/famous-shapes.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { partsOf } from '../src/hyp-pieces.js';
 import { apply, I3, dist, unitPt } from '../src/hyp.js';
+import { withPage } from './support/page-of.js';
 
 const finiteArr = (a) => {
   for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) return false;
@@ -27,12 +28,12 @@ test('n-1219-125537: page-views H_unf offers the same pattern charts including l
     ['soft', ['disc', 'log', 'band', 'soft']],
     ['uhp', ['disc', 'log', 'band', 'uhp']],
   ]) {
-    const ui = createViewsUI({
+    const ui = createViewsUI(withPage({
       stage2: { dataset: {} },
       getModel: () => ({ kind: 'H' }),
       getChartKind: () => now,
       isUnfoldOpen: () => true,
-    });
+    }));
     const v = ui.viewsNow();
     assert.equal(v.family, 'H_unf');
     assert.equal(v.now, now);
