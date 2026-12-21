@@ -621,13 +621,42 @@ export function createPageFidelity(deps) {
     });
   }
 
-  function afterFrameFidelity(ctx, { blurNow, activeDraw, camAcc, cameraSnap }) {
-    if (idleSleepCtrl?.isSleeping()) return { isFluidNow: false, lastActiveAt, idleTicks };
-    const t = ctx.t, m = page.view.m, print = page.print, disc = getDisc(), fluid = getFluid();
-    const stage = getStage(), paneBridge = getPaneBridge(), pane = getPane(), playCtrl = getPlayCtrl();
-    const fstate = getFstate(), lodGov = getLodGov(), glide = page.hand.glide, pendingSlide = page.hand.pendingSlide;
-    const patZoom = page.view.patZoom, shown2Now = isShown2(), shown3Now = isShown3(), fluidInitStats = getFluidInitStats();
+  /**
+   * What one frame is, for the steps of afterFrameFidelity and the parts they ask: made once a frame. Its first facts are read
+   * here; the others stand as they do until the step they are listed under has found them.
+   */
+  const frameOf = (ctx, blurNow, activeDraw, fidSnap) => ({
+    ctx, t: ctx.t, blurNow, activeDraw, fidSnap,
+    m: page.view.m, print: page.print, disc: getDisc(), fluid: getFluid(), stage: getStage(), playCtrl: getPlayCtrl(),
+    fstate: getFstate(), lodGov: getLodGov(), glide: page.hand.glide, pendingSlide: page.hand.pendingSlide,
+    patZoom: page.view.patZoom, shown2Now: isShown2(), shown3Now: isShown3(),
+    // noteStreak: a hand holds the picture
+    holdingNow: false,
+    // readPicture: a flow draws it, its box on the page, and the generators slide or a cut turns
+    isFluidNow: false, box: null, slidingNow: false,
+    // measureCamera: how far the picture went (fidelity-math.js; null: not measured)
+    camMotion: null,
+    // sampleGhost: how much of that way its shutter was open for
+    exposurePx: 0,
+    // readChart: the chart, and the disc that the picture ends at (null: none)
+    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, discMask: null,
+    // measureTravel: a zoom in this frame, one just over, one within 160 ms; the turn and the whole way in px; the wheel
+    zoomActiveGlobal: false, nonFluidZoomSettled: false, fidZoomingNow: false, turnPx: 0, stepPxCombined: 0, wheelActiveNow: false,
+    // watchSize: the renderer's own count of the frame, and whether the picture has another size
+    gpuMFrame: null, dimensionsChanged: false, canvasChanged: false,
+    // readScene: what flows (the Waves have no dye: fm and stepClock are the dye solver's), and which meters look at it
+    isWavesNow: false, fm: null, stepClock: null, jets: null, trackJets: false, watchJoin: false, tcDye: null,
+    // sampleFlow: a quality switch in this frame, the scene's picture (null: none to read), and one that nothing moves
+    hadQualityTransition: false, sceneTex: null, steady: false,
+    // sampleCadence: the picture is paused, and no brush is on it
+    pausedNow: false,
+    // noteDrawn: which panes drew
+    drewNonFluid2ThisFrame: false, drewSurface3ThisFrame: false,
+  });
 
+  /** The pattern's streak of moving frames goes on with a drawn one, and ends a little after the last; a hand that has just moved and still holds the picture keeps it. */
+  function noteStreak(f) {
+    const { ctx, t, activeDraw, disc, fstate } = f;
     const holdingNow = !!disc.holding();
     if (holdingNow && fstate.didMove) lastActiveDragMoveAt = t;
     else if (!holdingNow) lastActiveDragMoveAt = -1e9;
@@ -639,16 +668,18 @@ export function createPageFidelity(deps) {
       if (!midActiveDrag) syncMon.idle(t);
     }
     else if (lastActiveAt > 0 && !midActiveDrag) endStreak('pattern');
+    f.holdingNow = holdingNow;
+  }
 
-    governor.sample(t, skipRuns, { isFluid: fluidy() });
-
+  /** What draws the pattern and where, whether its generators slide; the line of the generators over it, and a turn that a hand let go. */
+  function readPicture(f) {
+    const { t, m, print, disc, fluid, playCtrl, fstate, glide, fidSnap, activeDraw, shown2Now } = f;
     const isFluidNow = !!(fluidy() && fluid.hasDomain() && fluid.isActive() && shown2Now);
     // The generator overlay sits above the fluid readback and can switch
     // painter after the camera stops, even with the simulation paused.
     if (activeDraw || !shown2Now) fidelity.observeGeneratorLine(t,
       shown2Now ? fstate.generatorLine : null, fstate.generatorDraw, m, print?.kind, activeChart());
     const box = (isFluidNow || activeDraw) ? disc.rect() : null;
-    const fidSnap = camAcc.fid;
     const slidingNow = !!(fstate.hadSlide || fstate.hadPhase || fidSnap.slideDelta > 0 || performance.now() < page.hand.slideUntil || getSlideSettleFrames() > 0);
     if (skipLog && !skipLog.isPaused() && shown2Now && activeDraw && fstate.didMove &&
         !fstate.zoomChanged && !slidingNow && !glide && !playCtrl.getPlay()) {
@@ -656,108 +687,123 @@ export function createPageFidelity(deps) {
     } else {
       releaseTurn.idle(t);
     }
-    let camMotion = null, exposurePx = 0;
-    if (isFluidNow || activeDraw) {
-      camMotion = computeCameraFidelityMotion({
-        kind: m ? m.kind : 'H', chart: activeChart(),
-        W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,
-        Rpx: disc.Rpx?.() || 0, fitW: disc.fitW?.(), scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
-        deep: m?.kind === 'H' ? (disc.deep?.() || null) : null,
-        dtSec: ctx.dtSec || 1 / 60, uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
-        sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
-        peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
-        riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
-        ringY: m?.st?.view?.[5] || 0,
-        euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
-        hadSlide: slidingNow, slideDelta: fidSnap.slideDelta,
+    f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow;
+  }
+
+  /** How far the picture went since the last frame that was measured. A jump of the labels on the way is the page's fault, and told. */
+  function measureCamera(f) {
+    const { ctx, t, m, disc, box, fidSnap, patZoom, activeDraw, isFluidNow, shown2Now, slidingNow } = f;
+    if (!isFluidNow && !activeDraw) return;
+    const camMotion = computeCameraFidelityMotion({
+      kind: m ? m.kind : 'H', chart: activeChart(),
+      W: box?.width > 0 ? box.width : 800, H: box?.height > 0 ? box.height : 600,
+      Rpx: disc.Rpx?.() || 0, fitW: disc.fitW?.(), scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
+      deep: m?.kind === 'H' ? (disc.deep?.() || null) : null,
+      dtSec: ctx.dtSec || 1 / 60, uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
+      sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
+      peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
+      riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
+      ringY: m?.st?.view?.[5] || 0,
+      euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
+      hadSlide: slidingNow, slideDelta: fidSnap.slideDelta,
+    });
+    const jump = disc.takeLabelJump?.(camMotion.speedPx);
+    if (jump && shown2Now && activeDraw && !slidingNow) fidelity.noteLabelJump({ ...jump, t });
+    f.camMotion = camMotion;
+  }
+
+  /** The ghosts of a picture in motion: its step against what of the step its shutter had open, and against the marks that ride sharp over it. */
+  function sampleGhost(f) {
+    const { ctx, t, m, print, disc, fluid, fstate, box, camMotion, blurNow, isFluidNow, shown2Now } = f;
+    if (!camMotion) return;
+    const paneBridge = getPaneBridge(), pane = getPane(), fluidInitStats = getFluidInitStats();
+    const ghostStepPx = Math.max(camMotion.flowPx, camMotion.zoomPx);
+    if ((fstate.didMove || fstate.zoomChanged) && (ghostStepPx > 0.1 || fstate.zoomChanged)) {
+      const isWavesFrame = !!(isFluidNow && fluid.isWaves?.());
+      const { wStats, wBlur } = isWavesFrame ? readWavesGl(fluid) : { wStats: null, wBlur: null };
+      const bInfo = (paneBridge.on && pane?.state().glInfo) ? pane.state().glInfo : (wBlur || disc.blurInfo?.());
+      const flStats = (!isWavesFrame && fstate.fluidShutNow) ? fluidMotion(fluid) : null;
+      // Only the renderer of this picture can vouch for its shutter.
+      // The disc overlay can still report a previous non-fluid exposure.
+      const flow = flStats?.flowTaps;
+      const fluidTaps = isWavesFrame ? (wBlur?.effectiveTaps ?? wBlur?.blurTaps ?? wStats?.shutTaps ?? 0)
+        : (flow?.effective ?? flow?.n2 ?? flStats?.shut?.taps ?? 0);
+      const fluidPasses = isWavesFrame ? (wBlur?.blurPasses || 0)
+        : (flow?.passes || (flow ? 2 : fluidTaps ? 1 : 0));
+      const fluidJitter = isWavesFrame ? !!wBlur?.blurJitter : (flow ? !!flow.jitter : fluidTaps > 0);
+      const blurActiveNow = isFluidNow
+        ? (isWavesFrame ? !!(wBlur?.blurActive || wStats?.blurActive) : fluidTaps > 0) : !!blurNow;
+      // Use travel in the displayed frame only if its shutter actually
+      // ran. Never reuse the previous moving frame's ghost measurement.
+      if (shown2Now && m?.kind === 'S' && activeChart() === 'globe' && blurActiveNow) f.exposurePx = ghostStepPx;
+      const uiSnap = getUiFlagsFn ? getUiFlagsFn() : null;
+      const mShown = disc.marksShown?.() || null;
+      const marksVisibleNow = mShown
+        ? (!mShown.off && ((mShown.cones || 0) + (mShown.lines || 0) + (mShown.segs || 0) + (mShown.glides || 0) + (mShown.ideal || 0) > 0))
+        : Boolean(uiSnap?.marksOn);
+      const pathForGhost = activeRenderPath(disc, print?.kind);
+      // Submitted geometry can be culled or come from a cached frame.
+      // On fluid prints use the current overlay painter's report.
+      // Enabled marks alone don't establish that any sharp ink was drawn.
+      const scrollSphere = m?.kind === 'S' && usesScrollLayout(print?.kind);
+      let generatorDraw = (isFluidNow || scrollSphere) && (uiSnap?.marksOn ?? (mShown?.off === false))
+        ? (fstate.generatorDraw || 'unknown') : null;
+      if (scrollSphere && generatorDraw === 'sharp' && blurNow && bInfo?.marksInTex) generatorDraw = 'exposed';
+      // The fluid probe sees the scene before the generator overlay. A
+      // collapsed target can cover it with ink even with a perfect shutter.
+      // Allow ordinary resolution changes. Flag only a stretch beyond 4×
+      // in CSS pixels, and only for ink submitted on this frame.
+      if (generatorDraw === 'exposed' && bInfo?.drewOverlay && bInfo.blurActive
+          && bInfo.pxPerCss > 0 && bInfo.pxPerCss < 0.25) {
+        fidelity.recordAnomaly('generator-undersampling', {
+          t, source: print?.kind, severity: 'high', pxPerCss: bInfo.pxPerCss,
+        });
+      }
+      // The generators' marks (cones, mirrors, axes) that ride sharp over a smeared picture are ghosts he sees (his
+      // note of Wed 9 Dec 2026, 11:11), and the frame is graded as if it had no shutter. The names of the corners ride
+      // sharp too, to be read, and are a few letters: they say nothing of the picture. Until Sun 13 Dec one name in
+      // sight had all of it graded so: the Pebbles of *237 with Decompose on read 0.90 on every moving frame ("it
+      // looks super smooth. even though the ghosting thing is going up, it's actually looking very nice", 10:11).
+      const estimatedSharp = hasUnblurredPatternMarks({
+        isFluid: isFluidNow,
+        blurActive: blurNow,
+        renderPath: pathForGhost,
+        marksShown: mShown,
+        marksVisible: marksVisibleNow,
+        namesVisible: false,
+        blurInfo: bInfo,
       });
-      const jump = disc.takeLabelJump?.(camMotion.speedPx);
-      if (jump && shown2Now && activeDraw && !slidingNow) fidelity.noteLabelJump({ ...jump, t });
-      const ghostStepPx = Math.max(camMotion.flowPx, camMotion.zoomPx);
-      if ((fstate.didMove || fstate.zoomChanged) && (ghostStepPx > 0.1 || fstate.zoomChanged)) {
-        const isWavesFrame = !!(isFluidNow && fluid.isWaves?.());
-        const { wStats, wBlur } = isWavesFrame ? readWavesGl(fluid) : { wStats: null, wBlur: null };
-        const bInfo = (paneBridge.on && pane?.state().glInfo) ? pane.state().glInfo : (wBlur || disc.blurInfo?.());
-        const flStats = (!isWavesFrame && fstate.fluidShutNow) ? fluidMotion(fluid) : null;
-        // Only the renderer of this picture can vouch for its shutter.
-        // The disc overlay can still report a previous non-fluid exposure.
-        const flow = flStats?.flowTaps;
-        const fluidTaps = isWavesFrame ? (wBlur?.effectiveTaps ?? wBlur?.blurTaps ?? wStats?.shutTaps ?? 0)
-          : (flow?.effective ?? flow?.n2 ?? flStats?.shut?.taps ?? 0);
-        const fluidPasses = isWavesFrame ? (wBlur?.blurPasses || 0)
-          : (flow?.passes || (flow ? 2 : fluidTaps ? 1 : 0));
-        const fluidJitter = isWavesFrame ? !!wBlur?.blurJitter : (flow ? !!flow.jitter : fluidTaps > 0);
-        const blurActiveNow = isFluidNow
-          ? (isWavesFrame ? !!(wBlur?.blurActive || wStats?.blurActive) : fluidTaps > 0) : !!blurNow;
-        // Use travel in the displayed frame only if its shutter actually
-        // ran. Never reuse the previous moving frame's ghost measurement.
-        if (shown2Now && m?.kind === 'S' && activeChart() === 'globe' && blurActiveNow) exposurePx = ghostStepPx;
-        const uiSnap = getUiFlagsFn ? getUiFlagsFn() : null;
-        const mShown = disc.marksShown?.() || null;
-        const marksVisibleNow = mShown
-          ? (!mShown.off && ((mShown.cones || 0) + (mShown.lines || 0) + (mShown.segs || 0) + (mShown.glides || 0) + (mShown.ideal || 0) > 0))
-          : Boolean(uiSnap?.marksOn);
-        const pathForGhost = activeRenderPath(disc, print?.kind);
-        // Submitted geometry can be culled or come from a cached frame.
-        // On fluid prints use the current overlay painter's report.
-        // Enabled marks alone don't establish that any sharp ink was drawn.
-        const scrollSphere = m?.kind === 'S' && usesScrollLayout(print?.kind);
-        let generatorDraw = (isFluidNow || scrollSphere) && (uiSnap?.marksOn ?? (mShown?.off === false))
-          ? (fstate.generatorDraw || 'unknown') : null;
-        if (scrollSphere && generatorDraw === 'sharp' && blurNow && bInfo?.marksInTex) generatorDraw = 'exposed';
-        // The fluid probe sees the scene before the generator overlay. A
-        // collapsed target can cover it with ink even with a perfect shutter.
-        // Allow ordinary resolution changes. Flag only a stretch beyond 4×
-        // in CSS pixels, and only for ink submitted on this frame.
-        if (generatorDraw === 'exposed' && bInfo?.drewOverlay && bInfo.blurActive
-            && bInfo.pxPerCss > 0 && bInfo.pxPerCss < 0.25) {
-          fidelity.recordAnomaly('generator-undersampling', {
-            t, source: print?.kind, severity: 'high', pxPerCss: bInfo.pxPerCss,
-          });
-        }
-        // The generators' marks (cones, mirrors, axes) that ride sharp over a smeared picture are ghosts he sees (his
-        // note of Wed 9 Dec 2026, 11:11), and the frame is graded as if it had no shutter. The names of the corners ride
-        // sharp too, to be read, and are a few letters: they say nothing of the picture. Until Sun 13 Dec one name in
-        // sight had all of it graded so: the Pebbles of *237 with Decompose on read 0.90 on every moving frame ("it
-        // looks super smooth. even though the ghosting thing is going up, it's actually looking very nice", 10:11).
-        const estimatedSharp = hasUnblurredPatternMarks({
-          isFluid: isFluidNow,
-          blurActive: blurNow,
-          renderPath: pathForGhost,
-          marksShown: mShown,
-          marksVisible: marksVisibleNow,
-          namesVisible: false,
-          blurInfo: bInfo,
-        });
-        const unblurredGenNow = generatorDraw ? generatorDraw === 'sharp' : Boolean(estimatedSharp);
-        const dtMsNow = (ctx.dtSec || 1 / 60) * 1000;
-        const ghostRes = fidelity.sampleGhosting({
-          stepPx: ghostStepPx, zoomPx: camMotion.zoomPx, t, dtMs: dtMsNow,
-          drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMsNow), screenHz: syncMon.clockHz() || 60,
-          dpr: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1,
-          isPhone: !!fluidInitStats?.isPhone, blurActive: blurActiveNow,
-          generatorDraw,
-          unblurredMarks: unblurredGenNow,
-          ...(unblurredGenNow ? { ghostSource: 'generators' } : {}),
-          blurTaps: isFluidNow ? fluidTaps : (bInfo?.effectiveTaps ?? bInfo?.blurTaps ?? 0),
-          blurPasses: isFluidNow ? fluidPasses : (bInfo?.blurPasses || 0),
-          blurJitter: isFluidNow ? fluidJitter : !!bInfo?.blurJitter,
-          tentTravel: flow?.tentTravel, prevTravel: flow?.prevTravel,
-          // the exposure's length in steps, as the shutter that drew the frame says it (1: even over the step; 2: a
-          // tent of two; ghost-model.js), and the picture's shorter side: what the eye has to follow a point across
-          blurSteps: isFluidNow ? (wBlur?.blurSteps ?? flow?.coveredSteps ?? flow?.steps ?? 1) : (bInfo?.blurSteps ?? 1),
-          spanPx: Math.min(box?.width > 0 ? box.width : 800, box?.height > 0 ? box.height : 600),
-          edges: printEdges(print?.kind),
-        });
-        if (ghostRes?.counted) {
-          meter.markMetaDirty();
-          schedulePaintLatency(ghostRes.ghostFrames === 1);
-          skipLog?.recordGhosting?.();
-        }
+      const unblurredGenNow = generatorDraw ? generatorDraw === 'sharp' : Boolean(estimatedSharp);
+      const dtMsNow = (ctx.dtSec || 1 / 60) * 1000;
+      const ghostRes = fidelity.sampleGhosting({
+        stepPx: ghostStepPx, zoomPx: camMotion.zoomPx, t, dtMs: dtMsNow,
+        drawHz: resolveEffectiveGhostHz(syncMon.drawHz() || 60, dtMsNow), screenHz: syncMon.clockHz() || 60,
+        dpr: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1,
+        isPhone: !!fluidInitStats?.isPhone, blurActive: blurActiveNow,
+        generatorDraw,
+        unblurredMarks: unblurredGenNow,
+        ...(unblurredGenNow ? { ghostSource: 'generators' } : {}),
+        blurTaps: isFluidNow ? fluidTaps : (bInfo?.effectiveTaps ?? bInfo?.blurTaps ?? 0),
+        blurPasses: isFluidNow ? fluidPasses : (bInfo?.blurPasses || 0),
+        blurJitter: isFluidNow ? fluidJitter : !!bInfo?.blurJitter,
+        tentTravel: flow?.tentTravel, prevTravel: flow?.prevTravel,
+        // the exposure's length in steps, as the shutter that drew the frame says it (1: even over the step; 2: a
+        // tent of two; ghost-model.js), and the picture's shorter side: what the eye has to follow a point across
+        blurSteps: isFluidNow ? (wBlur?.blurSteps ?? flow?.coveredSteps ?? flow?.steps ?? 1) : (bInfo?.blurSteps ?? 1),
+        spanPx: Math.min(box?.width > 0 ? box.width : 800, box?.height > 0 ? box.height : 600),
+        edges: printEdges(print?.kind),
+      });
+      if (ghostRes?.counted) {
+        meter.markMetaDirty();
+        schedulePaintLatency(ghostRes.ghostFrames === 1);
+        skipLog?.recordGhosting?.();
       }
     }
+  }
 
-    checkViewSwitch();
+  /** The chart the picture is in, and the disc it ends at: the camera's own, or a resting picture's worked out here. */
+  function readChart(f) {
+    const { m, disc, box, camMotion, shown2Now } = f;
     const chartNow = activeChart();
     const isHyperbolicDisc = Boolean(m?.kind === 'H' && chartNow === 'disc');
     const isUhPlane = Boolean(m?.kind === 'H' && chartNow === 'uhp');
@@ -771,7 +817,12 @@ export function createPageFidelity(deps) {
           (m.kind === 'S' || chartNow === 'riemann') ? 0.5 : 1.0, disc.fitW?.())
         : null;
     }
+    f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask;
+  }
 
+  /** What of the frame's motion was a zoom, and all of it as one step in px. */
+  function measureTravel(f) {
+    const { t, fstate, camMotion, fidSnap, isFluidNow, shown2Now } = f;
     const zoomActiveGlobal = !!(fstate.zoomChanged || (camMotion && Math.abs((camMotion.zoomRatio || 1) - 1) > 1e-3));
     const nonFluidZoomSettled = !isFluidNow && prevNonFluidZooming && !zoomActiveGlobal;
     prevNonFluidZooming = !isFluidNow && zoomActiveGlobal;
@@ -784,8 +835,14 @@ export function createPageFidelity(deps) {
       // rotation alone then has zero travel, but the Euclidean step turned.
       skipLog?.noteCameraFrame(stepPxCombined, fidSnap.E?.[1]);
     }
+    f.zoomActiveGlobal = zoomActiveGlobal; f.nonFluidZoomSettled = nonFluidZoomSettled; f.fidZoomingNow = fidZoomingNow;
+    f.turnPx = turnPx; f.stepPxCombined = stepPxCombined; f.wheelActiveNow = (t - page.hand.lastWheelAt) < 220;
+  }
+
+  /** The rhythm of a drag, a wheel or a coast: a frame whose step jerks or stalls between its neighbours. */
+  function sampleDrag(f) {
+    const { ctx, t, disc, playCtrl, fstate, box, camMotion, activeDraw, shown2Now, holdingNow, slidingNow, zoomActiveGlobal, turnPx, stepPxCombined, wheelActiveNow } = f;
     const wheelKindNow = getDisc()?.wheelKind?.() || '';
-    const wheelActiveNow = (t - page.hand.lastWheelAt) < 220;
     let dragCadRes = null;
     if (typeof fidelity.sampleDragCadence === 'function') {
       const popsBefore = fidelity.pops();
@@ -812,7 +869,11 @@ export function createPageFidelity(deps) {
         stall: dragCadRes?.stall,
       });
     }
+  }
 
+  /** The size of the canvases and of the renderer's own buffers: another one than the last frame's ends what is compared pixel by pixel. */
+  function watchSize(f) {
+    const { activeDraw } = f;
     const canvasDimsKey = `${c2El ? c2El.width : 0}x${c2El ? c2El.height : 0}|${c3El ? c3El.width : 0}x${c3El ? c3El.height : 0}`;
     const canvasChanged = prevCanvasDimsKey !== '' && canvasDimsKey !== prevCanvasDimsKey;
     // A drag can resize the render target on contact. Only pixel histories
@@ -828,7 +889,12 @@ export function createPageFidelity(deps) {
     const dimensionsChanged = canvasChanged || (lastResKey !== '' && resKeyNow !== '' && resKeyNow !== lastResKey);
     frameResChanged = dimensionsChanged;
     lastResKey = resKeyNow;
+    f.gpuMFrame = gpuMFrame; f.dimensionsChanged = dimensionsChanged; f.canvasChanged = canvasChanged;
+  }
 
+  /** What flows in the picture, and which of the scene's meters look at it in this frame; the others are told that it broke off. */
+  function readScene(f) {
+    const { t, m, print, disc, fluid, playCtrl, fstate, activeDraw, isFluidNow, shown2Now, dimensionsChanged, canvasChanged } = f;
     // A running dye solver supplies the scene in both Jets and Fluid.
     // Waves shares the loop but has no advected dye.
     const isWavesNow = isFluidNow && !!fluid.isWaves?.();
@@ -861,397 +927,459 @@ export function createPageFidelity(deps) {
     if (!(isFluidNow && !isWavesNow && playCtrl.isPrintPaused?.() && !paintMode())) resetPausedStarProbe();
     const tcDye = trackJets && fluid.isJetsOn?.() && fluid.getTcDye?.();
     if (!tcDye) (jets || jetMotion).tc.interrupt();
-    if (isFluidNow) {
-      if (!isWavesNow) ensureFidelityGlAttached(fluid);
-      if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-      if (fm) fidelity.sampleMetrics(fm, exposurePx);
-      else if (isWavesNow) sampleWavesFidelity(exposurePx);
-      else sampleNonFluidFidelity({ slidingNow, exposurePx, t });
-      let hadQualityTransition = false;
-      for (const tr of fluid.consumeTransitions()) {
-        if (!slidingNow || tr.abrupt || tr.kind !== 'init') fidelity.noteTransition(tr.kind, tr);
-        if (QUALITY_TRANSITION_KINDS.has(tr.kind) && !(tr.kind === 'child-init' && tr.initial)) {
-          hadQualityTransition = true;
-          if (tr.fromPx && tr.toPx && tr.fromPx !== tr.toPx) frameResChanged = true;
-          skipLog?.recordTierChange?.(tr);
-        }
+    f.isWavesNow = isWavesNow; f.fm = fm; f.stepClock = stepClock;
+    f.jets = jets; f.trackJets = trackJets; f.watchJoin = watchJoin; f.tcDye = tcDye;
+  }
+
+  /** The switches of quality that the flow made since the last frame, each told to the tracker and to the episode. */
+  function noteFlowSwitches(f) {
+    const { fluid, slidingNow } = f;
+    let hadQualityTransition = false;
+    for (const tr of fluid.consumeTransitions()) {
+      if (!slidingNow || tr.abrupt || tr.kind !== 'init') fidelity.noteTransition(tr.kind, tr);
+      if (QUALITY_TRANSITION_KINDS.has(tr.kind) && !(tr.kind === 'child-init' && tr.initial)) {
+        hadQualityTransition = true;
+        if (tr.fromPx && tr.toPx && tr.fromPx !== tr.toPx) frameResChanged = true;
+        skipLog?.recordTierChange?.(tr);
       }
-      // A render without bloom can leave the previous scene texture
-      // attached. Sampling that again would invent a frozen picture.
-      const sceneTex = !isWavesNow && fm?.bloomLevels > 0 ? fluid.getSceneTex() : null;
-      const steady = trackJets && sceneTex && fm?.wPx > 0 && fm?.hPx > 0 && camMotion &&
-        !fstate.didMove && !fstate.hadPhase && !slidingNow && !fidZoomingNow && !fstate.restSnap &&
-        // A scratch FBO can be allocated every few frames with identical scene dimensions.
-        !fstate.fluidShutNow && !blurNow && !dimensionsChanged && !hadQualityTransition &&
-        !holdingNow && !glide && !disc.moving() && !wheelActiveNow && stepPxCombined < 0.01;
-      if (trackJets) {
-        const fixed = steady && !paintMode();
-        const solver = m.kind === 'S' ? 'sphere' : m.kind === 'H' ? 'hyperbolic' : 'flat';
-        const sample = jets.frame(t, solver, fixed, box?.width, box?.height,
-          !!fm?.childActive && fm.childBlend > 0, stepClock);
-        if (sample && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, sample)) scheduleFidelityReadback();
-        const moving = !!(fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow || stepPxCombined >= 0.01);
-        const ground = shown2Now && isHyperbolicDisc && discMask?.[2] === 1 &&
-          Math.max(discMask[0], discMask[1]) >= 0.36 && !dimensionsChanged && !hadQualityTransition &&
-          fluid.isJetsOn?.() && fluid.getJetsLook?.() === 'glow' && isDark() && !paintMode() &&
-          (moving ? 'moving' : fixed ? 'still' : null);
-        const picture = jets.picture(t, fixed, sceneTex && fm.wPx, sceneTex && fm.hPx, patZoom >= 1.25, ground);
-        if (picture && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, picture)) scheduleFidelityReadback(picture.index === 8);
-        if (tcDye && fm?.wPx > 0 && fm?.hPx > 0) {
-          const ink = jets.tc.request(t, tcDye, moving);
-          if (ink) {
-            fidelity.sampleDye(tcDye.tex, fm.wPx, fm.hPx, ink);
-            // Mobile idle polls are one second apart. Both shared slots
-            // can be full by the next look. Allow one deferred, nonblocking
-            // poll per scheduled look even when the queue refused this one.
-            scheduleFidelityReadback(true);
+    }
+    f.hadQualityTransition = hadQualityTransition;
+  }
+
+  /** The scene's own picture, for the meters that read it, and whether nothing but the flow moves it. */
+  function findScene(f) {
+    const { fluid, disc, fstate, glide, blurNow, camMotion, holdingNow, slidingNow, fidZoomingNow, stepPxCombined, wheelActiveNow, dimensionsChanged, isWavesNow, fm, trackJets, hadQualityTransition } = f;
+    // A render without bloom can leave the previous scene texture
+    // attached. Sampling that again would invent a frozen picture.
+    const sceneTex = !isWavesNow && fm?.bloomLevels > 0 ? fluid.getSceneTex() : null;
+    const steady = trackJets && sceneTex && fm?.wPx > 0 && fm?.hPx > 0 && camMotion &&
+      !fstate.didMove && !fstate.hadPhase && !slidingNow && !fidZoomingNow && !fstate.restSnap &&
+      // A scratch FBO can be allocated every few frames with identical scene dimensions.
+      !fstate.fluidShutNow && !blurNow && !dimensionsChanged && !hadQualityTransition &&
+      !holdingNow && !glide && !disc.moving() && !wheelActiveNow && stepPxCombined < 0.01;
+    f.sceneTex = sceneTex; f.steady = steady;
+  }
+
+  /** The Jets' own motion and their Time + Color, looked at while they run (jet-motion.js, tc-discrepancy.js). */
+  function sampleJets(f) {
+    const { t, m, fluid, disc, fstate, box, patZoom, discMask, isHyperbolicDisc, shown2Now, slidingNow, fidZoomingNow, wheelActiveNow, stepPxCombined, dimensionsChanged, fm, stepClock, jets, trackJets, tcDye, hadQualityTransition, sceneTex, steady } = f;
+    if (!trackJets) return;
+    const fixed = steady && !paintMode();
+    const solver = m.kind === 'S' ? 'sphere' : m.kind === 'H' ? 'hyperbolic' : 'flat';
+    const sample = jets.frame(t, solver, fixed, box?.width, box?.height,
+      !!fm?.childActive && fm.childBlend > 0, stepClock);
+    if (sample && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, sample)) scheduleFidelityReadback();
+    const moving = !!(fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow || stepPxCombined >= 0.01);
+    const ground = shown2Now && isHyperbolicDisc && discMask?.[2] === 1 &&
+      Math.max(discMask[0], discMask[1]) >= 0.36 && !dimensionsChanged && !hadQualityTransition &&
+      fluid.isJetsOn?.() && fluid.getJetsLook?.() === 'glow' && isDark() && !paintMode() &&
+      (moving ? 'moving' : fixed ? 'still' : null);
+    const picture = jets.picture(t, fixed, sceneTex && fm.wPx, sceneTex && fm.hPx, patZoom >= 1.25, ground);
+    if (picture && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, picture)) scheduleFidelityReadback(picture.index === 8);
+    if (tcDye && fm?.wPx > 0 && fm?.hPx > 0) {
+      const ink = jets.tc.request(t, tcDye, moving);
+      if (ink) {
+        fidelity.sampleDye(tcDye.tex, fm.wPx, fm.hPx, ink);
+        // Mobile idle polls are one second apart. Both shared slots
+        // can be full by the next look. Allow one deferred, nonblocking
+        // poll per scheduled look even when the queue refused this one.
+        scheduleFidelityReadback(true);
+      }
+    }
+  }
+
+  /** The join of the ring, where the strip closes on itself (ring-wrap-meter.js). */
+  function sampleJoin(f) {
+    const { t, m, fluid, disc, fstate, box, patZoom, fm, watchJoin, sceneTex, steady } = f;
+    if (!watchJoin) return;
+    const ring = replayMotion?.ring || ringWrap;
+    // Time + Color and the seam share the two sparse readback slots.
+    // Never wait for a slot or sample an old bloom texture.
+    // Fluid starts in Draw mode. Only an actual brush stroke
+    // contaminates the comparison across the join.
+    const inspect = !!(steady && fstate.drewPattern2 && !fluid.hasActiveBrush?.());
+    const request = ring.frame({ t, domain: fluid.getDomain?.(), geom: disc.euclidGeom,
+      view: m.st?.view, width: box?.width, height: box?.height, zoom: patZoom, inspect });
+    if (inspect && request && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, request)) {
+      scheduleFidelityReadback(true);
+    }
+  }
+
+  /** The paused picture's stars: a few bright points of it, carried with the view and looked at again, so that a picture which changes though nothing flows is seen. */
+  function samplePausedStars(f) {
+    const { t, m, print, disc, fluid, playCtrl, fstate, box, patZoom, fidSnap, camMotion, activeDraw, chartNow, discMask, slidingNow, fidZoomingNow, wheelActiveNow, stepPxCombined, dimensionsChanged, isWavesNow, fm, hadQualityTransition } = f;
+    if (!(!isWavesNow && activeDraw && fm?.wPx > 0 && fm?.hPx > 0 && camMotion)) return;
+    const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
+    const pausedNow = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
+    const pausedProbeOk = pausedNow && !hadQualityTransition && !dimensionsChanged && !fluid.hasActiveBrush?.() && !isPageHiddenNow();
+    if (!pausedProbeOk) {
+      if (pausedStarState.stars.length || pausedStarState.pending) resetPausedStarProbe();
+    } else {
+      const chartKey = `${m?.kind || 'H'}:${chartNow}:${curW}x${curH}:${fm.wPx}x${fm.hPx}`;
+      const fidGen = fidelity.canvasGeneration?.() ?? 0;
+      if (chartKey !== pausedStarState.chartKey || fidGen !== pausedStarState.fidGen) {
+        resetPausedStarProbe();
+        pausedStarState.chartKey = chartKey;
+        pausedStarState.fidGen = fidGen;
+      }
+      const transportArgs = {
+        kind: m ? m.kind : 'H', chart: chartNow, W: curW, H: curH, fitW: disc.fitW?.(),
+        scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
+        uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
+        sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
+        peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
+        riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
+        euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
+      };
+      const hasDisc = Boolean(discMask && discMask[0] > 0 && discMask[1] > 0);
+      const inSafeRim = (u, v) => {
+        if (!hasDisc) return true;
+        const q = Math.hypot((u - (discMask[3] ?? 0.5)) / discMask[0], (v - 0.5) / discMask[1]);
+        return q <= (chartNow === 'globe' ? 0.85 : 0.955);
+      };
+      if (pausedStarState.stars.length) {
+        const movedStars = transportChartPoints({ ...transportArgs, points: pausedStarState.stars });
+        const nextStars = [];
+        for (let i = 0; i < pausedStarState.stars.length; i++) {
+          const ms = movedStars[i], prevS = pausedStarState.stars[i];
+          if (ms && inSafeRim(ms.u, ms.v)) {
+            nextStars.push({
+              id: prevS.id, u: ms.u, v: ms.v,
+              borderStreak: prevS.borderStreak || 0,
+              shiftEpoch: prevS.shiftEpoch || 0,
+            });
+          }
+        }
+        pausedStarState.stars = nextStars;
+      }
+      if (pausedStarState.candBank.length) {
+        const movedBank = transportChartPoints({ ...transportArgs, points: pausedStarState.candBank });
+        const nextBank = [];
+        for (let i = 0; i < pausedStarState.candBank.length; i++) {
+          const mb = movedBank[i];
+          if (mb && inSafeRim(mb.u, mb.v)) nextBank.push({ u: mb.u, v: mb.v });
+        }
+        pausedStarState.candBank = nextBank;
+      }
+      if (pausedStarState.pending?.pts?.length) {
+        const movedPend = transportChartPoints({ ...transportArgs, points: pausedStarState.pending.pts });
+        for (let i = 0; i < pausedStarState.pending.pts.length; i++) {
+          const mp = movedPend[i];
+          if (mp && inSafeRim(mp.u, mp.v)) {
+            pausedStarState.pending.pts[i].u = mp.u;
+            pausedStarState.pending.pts[i].v = mp.v;
+          } else {
+            pausedStarState.pending.pts[i] = null;
           }
         }
       }
-      if (watchJoin) {
-        // Time + Color and the seam share the two sparse readback slots.
-        // Never wait for a slot or sample an old bloom texture.
-        // Fluid starts in Draw mode. Only an actual brush stroke
-        // contaminates the comparison across the join.
-        const inspect = !!(steady && fstate.drewPattern2 && !fluid.hasActiveBrush?.());
-        const request = ring.frame({ t, domain: fluid.getDomain?.(), geom: disc.euclidGeom,
-          view: m.st?.view, width: box?.width, height: box?.height, zoom: patZoom, inspect });
-        if (inspect && request && fidelity.sampleDye(sceneTex, fm.wPx, fm.hPx, request)) {
-          scheduleFidelityReadback(true);
-        }
-      }
-      if (!isWavesNow && activeDraw && fm?.wPx > 0 && fm?.hPx > 0 && camMotion) {
-        const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
-        const pausedNow = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
-        const pausedProbeOk = pausedNow && !hadQualityTransition && !dimensionsChanged && !fluid.hasActiveBrush?.() && !isPageHiddenNow();
-        if (!pausedProbeOk) {
-          if (pausedStarState.stars.length || pausedStarState.pending) resetPausedStarProbe();
+      const starMoving = Boolean(
+        fstate.didMove || fstate.zoomChanged || slidingNow || fidZoomingNow
+        || disc.moving() || wheelActiveNow || stepPxCombined >= 0.05
+      );
+      if (!pausedStarState.pending && pausedStarState.stars.length < 2) {
+        const pts = [];
+        const boxes = [];
+        const wPx = fm.wPx, hPx = fm.hPx;
+        const texU = 1 / wPx, texV = 1 / hPx;
+        const seq = pausedStarState.discoverSeq++;
+        if (hasDisc) {
+          const rx = discMask[0], ry = discMask[1], cxFrac = discMask[3] ?? 0.5;
+          const qRing = transportArgs.kind === 'H' ? [0.892, 0.908, 0.922, 0.935] : [0.896];
+          for (let k = 0; k < 512 && boxes.length < 128; k++) {
+            const ang = (k + 0.37 * seq) * (2 * Math.PI / 512);
+            const qTarget = chartNow === 'globe' ? 0.72 : qRing[(k + seq) % qRing.length];
+            const u0 = cxFrac + Math.cos(ang) * qTarget * rx, v0 = 0.5 + Math.sin(ang) * qTarget * ry;
+            const sx = Math.round(u0 * wPx - 0.5), sy = Math.round(v0 * hPx - 0.5);
+            const u = (sx + 0.5) * texU, v = (sy + 0.5) * texV;
+            if (sx >= 4 && sx <= wPx - 5 && sy >= 4 && sy <= hPx - 5 && inSafeRim(u, v)) {
+              const slot = boxes.length;
+              pts.push({ u, v });
+              boxes.push({ sx, sy, dx: slot & 31, dy: slot >> 5, w: 1, h: 1 });
+            }
+          }
         } else {
-          const chartKey = `${m?.kind || 'H'}:${chartNow}:${curW}x${curH}:${fm.wPx}x${fm.hPx}`;
-          const fidGen = fidelity.canvasGeneration?.() ?? 0;
-          if (chartKey !== pausedStarState.chartKey || fidGen !== pausedStarState.fidGen) {
-            resetPausedStarProbe();
-            pausedStarState.chartKey = chartKey;
-            pausedStarState.fidGen = fidGen;
-          }
-          const transportArgs = {
-            kind: m ? m.kind : 'H', chart: chartNow, W: curW, H: curH, fitW: disc.fitW?.(),
-            scaleE: disc.scaleE, zoom: patZoom || 1, prevZoom: fidelityLastZoom || 1,
-            uhpAngle: page.view.uhpAngle, frameAccH: fidSnap.H, frameAccE: fidSnap.E,
-            sphereView: m?.kind === 'S' ? m.st?.view : null, prevSphereView: fidSnap.prevSphereView,
-            peircePan: m?.kind === 'S' ? m.st?.peircePan : null, prevPeircePan: fidSnap.prevPeircePan,
-            riemannView: page.view.riemannView, prevRiemannView: fidSnap.prevRiemannView,
-            euclidSubtype: m ? (euclidSubtype(m) || 'wallpaper') : 'wallpaper', cellScale: disc.cellScale,
-          };
-          const hasDisc = Boolean(discMask && discMask[0] > 0 && discMask[1] > 0);
-          const inSafeRim = (u, v) => {
-            if (!hasDisc) return true;
-            const q = Math.hypot((u - (discMask[3] ?? 0.5)) / discMask[0], (v - 0.5) / discMask[1]);
-            return q <= (chartNow === 'globe' ? 0.85 : 0.955);
-          };
-          if (pausedStarState.stars.length) {
-            const movedStars = transportChartPoints({ ...transportArgs, points: pausedStarState.stars });
-            const nextStars = [];
-            for (let i = 0; i < pausedStarState.stars.length; i++) {
-              const ms = movedStars[i], prevS = pausedStarState.stars[i];
-              if (ms && inSafeRim(ms.u, ms.v)) {
-                nextStars.push({
-                  id: prevS.id, u: ms.u, v: ms.v,
-                  borderStreak: prevS.borderStreak || 0,
-                  shiftEpoch: prevS.shiftEpoch || 0,
-                });
-              }
+          const vBands = [0.08, 0.14, 0.86, 0.92];
+          for (let i = 0; i < 128; i++) {
+            const u0 = 0.06 + (((i + 0.31 * seq) % 32) / 31) * 0.88;
+            const v0 = vBands[i & 3];
+            const sx = Math.round(u0 * wPx - 0.5), sy = Math.round(v0 * hPx - 0.5);
+            const u = (sx + 0.5) * texU, v = (sy + 0.5) * texV;
+            if (sx >= 4 && sx <= wPx - 5 && sy >= 4 && sy <= hPx - 5) {
+              const slot = boxes.length;
+              pts.push({ u, v });
+              boxes.push({ sx, sy, dx: slot & 31, dy: slot >> 5, w: 1, h: 1 });
             }
-            pausedStarState.stars = nextStars;
-          }
-          if (pausedStarState.candBank.length) {
-            const movedBank = transportChartPoints({ ...transportArgs, points: pausedStarState.candBank });
-            const nextBank = [];
-            for (let i = 0; i < pausedStarState.candBank.length; i++) {
-              const mb = movedBank[i];
-              if (mb && inSafeRim(mb.u, mb.v)) nextBank.push({ u: mb.u, v: mb.v });
-            }
-            pausedStarState.candBank = nextBank;
-          }
-          if (pausedStarState.pending?.pts?.length) {
-            const movedPend = transportChartPoints({ ...transportArgs, points: pausedStarState.pending.pts });
-            for (let i = 0; i < pausedStarState.pending.pts.length; i++) {
-              const mp = movedPend[i];
-              if (mp && inSafeRim(mp.u, mp.v)) {
-                pausedStarState.pending.pts[i].u = mp.u;
-                pausedStarState.pending.pts[i].v = mp.v;
-              } else {
-                pausedStarState.pending.pts[i] = null;
-              }
-            }
-          }
-          const starMoving = Boolean(
-            fstate.didMove || fstate.zoomChanged || slidingNow || fidZoomingNow
-            || disc.moving() || wheelActiveNow || stepPxCombined >= 0.05
-          );
-          if (!pausedStarState.pending && pausedStarState.stars.length < 2) {
-            const pts = [];
-            const boxes = [];
-            const wPx = fm.wPx, hPx = fm.hPx;
-            const texU = 1 / wPx, texV = 1 / hPx;
-            const seq = pausedStarState.discoverSeq++;
-            if (hasDisc) {
-              const rx = discMask[0], ry = discMask[1], cxFrac = discMask[3] ?? 0.5;
-              const qRing = transportArgs.kind === 'H' ? [0.892, 0.908, 0.922, 0.935] : [0.896];
-              for (let k = 0; k < 512 && boxes.length < 128; k++) {
-                const ang = (k + 0.37 * seq) * (2 * Math.PI / 512);
-                const qTarget = chartNow === 'globe' ? 0.72 : qRing[(k + seq) % qRing.length];
-                const u0 = cxFrac + Math.cos(ang) * qTarget * rx, v0 = 0.5 + Math.sin(ang) * qTarget * ry;
-                const sx = Math.round(u0 * wPx - 0.5), sy = Math.round(v0 * hPx - 0.5);
-                const u = (sx + 0.5) * texU, v = (sy + 0.5) * texV;
-                if (sx >= 4 && sx <= wPx - 5 && sy >= 4 && sy <= hPx - 5 && inSafeRim(u, v)) {
-                  const slot = boxes.length;
-                  pts.push({ u, v });
-                  boxes.push({ sx, sy, dx: slot & 31, dy: slot >> 5, w: 1, h: 1 });
-                }
-              }
-            } else {
-              const vBands = [0.08, 0.14, 0.86, 0.92];
-              for (let i = 0; i < 128; i++) {
-                const u0 = 0.06 + (((i + 0.31 * seq) % 32) / 31) * 0.88;
-                const v0 = vBands[i & 3];
-                const sx = Math.round(u0 * wPx - 0.5), sy = Math.round(v0 * hPx - 0.5);
-                const u = (sx + 0.5) * texU, v = (sy + 0.5) * texV;
-                if (sx >= 4 && sx <= wPx - 5 && sy >= 4 && sy <= hPx - 5) {
-                  const slot = boxes.length;
-                  pts.push({ u, v });
-                  boxes.push({ sx, sy, dx: slot & 31, dy: slot >> 5, w: 1, h: 1 });
-                }
-              }
-            }
-            const epoch = pausedStarState.epoch;
-            const pend = { kind: 'discover', pts };
-            const sent = boxes.length > 0 && fidelity.sampleBackbuffer(wPx, hPx, {
-              boxes,
-              flush: true,
-              receive(bytes) {
-                if (pausedStarState.pending === pend) pausedStarState.pending = null;
-                if (epoch !== pausedStarState.epoch || bytes?.length !== 512) return;
-                const hits = extractBackbufferSurveyHits(bytes, pend.pts, { maxOut: 16, minLuma: 0.28, maxLuma: 0.74, minDistUv: 0.025 });
-                for (const pk of hits) {
-                  if (pausedStarState.candBank.every((s) => Math.hypot(s.u - pk.u, s.v - pk.v) >= 0.025)) {
-                    pausedStarState.candBank.push({ u: pk.u, v: pk.v });
-                    if (pausedStarState.candBank.length >= 16) break;
-                  }
-                }
-                pausedStarState.discTiles++;
-                if (pausedStarState.candBank.length >= 6 || (pausedStarState.discTiles >= 3 && pausedStarState.candBank.length >= 2)) {
-                  pausedStarState.trackCount = 0;
-                  const take = pausedStarState.candBank.splice(0, 8);
-                  pausedStarState.stars = take.map((c) => ({
-                    id: pausedStarState.nextId++, u: c.u, v: c.v, borderStreak: 0, shiftEpoch: 0,
-                  }));
-                  pausedStarState.discTiles = 0;
-                }
-              },
-            });
-            if (sent) { pausedStarState.pending = pend; scheduleFidelityReadback(true); }
-          } else if (!pausedStarState.pending && pausedStarState.stars.length >= 2 && starMoving) {
-            const wPx = fm.wPx, hPx = fm.hPx;
-            const texU = 1 / wPx, texV = 1 / hPx;
-            const trackStars = pausedStarState.stars.slice(0, 8);
-            const boxes = [];
-            const snapPts = [];
-            for (let s = 0; s < trackStars.length; s++) {
-              const stUv = trackStars[s];
-              const sx0 = Math.max(0, Math.min(wPx - 4, Math.round(stUv.u * wPx - 2.0)));
-              const sy0 = Math.max(0, Math.min(hPx - 4, Math.round(stUv.v * hPx - 2.0)));
-              boxes.push({ sx: sx0, sy: sy0, dx: s * 4, dy: 0, w: 4, h: 4 });
-              snapPts.push({ id: stUv.id, u: stUv.u, v: stUv.v, sx0, sy0, shiftEpoch: stUv.shiftEpoch || 0 });
-            }
-            const epoch = pausedStarState.epoch, sampleT = t, speedPx = stepPxCombined;
-            const zooming = fidZoomingNow, src = fm?.source || print?.kind || 'fluid-h';
-            const sent = fidelity.sampleBackbuffer(wPx, hPx, {
-              boxes,
-              flush: true,
-              receive(bytes) {
-                if (epoch !== pausedStarState.epoch || bytes?.length !== 512) return;
-                const meas = measureBackbufferStarPatches(bytes, snapPts.length, 32, 4);
-                const obs = [];
-                for (let i = 0; i < snapPts.length; i++) {
-                  const mStar = meas[i];
-                  const peakL = mStar?.peakLuma || 0;
-                  const contrast = mStar?.contrast || 0;
-                  const saturated = peakL >= 0.785;
-                  const interior = Boolean(mStar?.valid) && Math.abs(mStar.dxGrid) <= 0.6 && Math.abs(mStar.dyGrid) <= 0.6;
-                  const live = pausedStarState.stars.find((x) => x.id === snapPts[i].id);
-                  const epochOk = Boolean(live && snapPts[i].shiftEpoch === (live.shiftEpoch || 0));
-                  const flatBg = Boolean(mStar?.valid && contrast < 0.025);
-                  if (epochOk && !saturated && !flatBg && mStar?.valid && peakL >= 0.14) {
-                    const du = (snapPts[i].sx0 + mStar.dxGrid + 2.0) * texU - snapPts[i].u;
-                    const dv = (snapPts[i].sy0 + mStar.dyGrid + 2.0) * texV - snapPts[i].v;
-                    const gain = interior ? 0.20 : 0.75;
-                    if (!interior || Math.hypot(du * wPx, dv * hPx) > 0.45) {
-                      const nu = live.u + gain * du;
-                      const nv = live.v + gain * dv;
-                      if (nu >= 0.005 && nu <= 0.995 && nv >= 0.005 && nv <= 0.995) {
-                        live.u = nu; live.v = nv;
-                        if (!interior) live.shiftEpoch = (live.shiftEpoch || 0) + 1;
-                      }
-                    }
-                    live.borderStreak = interior ? 0 : (live.borderStreak || 0) + 1;
-                  } else if (live && flatBg) {
-                    live.borderStreak = (live.borderStreak || 0) + 2;
-                  }
-                  const drop = saturated || (live && live.borderStreak >= 6);
-                  if (drop && live) {
-                    const idx = pausedStarState.stars.indexOf(live);
-                    if (idx >= 0) pausedStarState.stars.splice(idx, 1);
-                  }
-                  obs.push({
-                    id: snapPts[i].id,
-                    valid: Boolean(epochOk && mStar?.valid && interior && !saturated && contrast >= 0.04 && peakL >= 0.24 && peakL <= 0.78),
-                    peakLuma: peakL,
-                  });
-                }
-                while (pausedStarState.stars.length < 8 && pausedStarState.candBank.length) {
-                  const c = pausedStarState.candBank.shift();
-                  if (c && pausedStarState.stars.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= 0.020)) {
-                    pausedStarState.stars.push({ id: pausedStarState.nextId++, u: c.u, v: c.v, borderStreak: 0, shiftEpoch: 0 });
-                  }
-                }
-                const pop = fidelity.observePausedStarSamples(obs, {
-                  t: sampleT, source: src, moving: starMoving, zooming, speedPx, paused: true,
-                });
-                pausedStarState.trackCount++;
-                if (pausedStarState.trackCount >= 36) {
-                  pausedStarState.stars.length = 0;
-                  pausedStarState.trackCount = 0;
-                }
-                if (pop) {
-                  meter.markMetaDirty();
-                  schedulePaintLatency(true);
-                  skipLog?.onPopsChanged?.();
-                }
-              },
-            });
-            if (sent) scheduleFidelityReadback(true);
-          } else if (pausedStarState.pending && starMoving) {
-            scheduleFidelityReadback(true);
           }
         }
-      }
-      const pausedNowFluid = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
-      if (isFluidNow && !isWavesNow && activeDraw && !pausedNowFluid && fstate.fluidRunning && stepClock) {
-        const movingCad = Boolean(
-          fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow
-          || fstate.zoomChanged || (camMotion && (Math.abs(camMotion.zoomRatio - 1) > 1e-3 || camMotion.speedPx >= 0.15))
-        );
-        fidelity.samplePictureCadence({
-          t,
-          dtMs: (ctx.dtSec || 1 / 60) * 1000,
-          steps: stepClock.steps,
-          childSteps: stepClock.childSteps,
-          childActive: Boolean(fm?.childActive),
-          childBlend: Number.isFinite(fm?.childBlend) ? fm.childBlend : 0,
-          moving: movingCad,
-          zooming: fidZoomingNow,
-          speedPx: camMotion ? camMotion.speedPx : 0,
-          paused: false,
-          running: true,
-          source: fm?.source || print?.kind || '',
+        const epoch = pausedStarState.epoch;
+        const pend = { kind: 'discover', pts };
+        const sent = boxes.length > 0 && fidelity.sampleBackbuffer(wPx, hPx, {
+          boxes,
+          flush: true,
+          receive(bytes) {
+            if (pausedStarState.pending === pend) pausedStarState.pending = null;
+            if (epoch !== pausedStarState.epoch || bytes?.length !== 512) return;
+            const hits = extractBackbufferSurveyHits(bytes, pend.pts, { maxOut: 16, minLuma: 0.28, maxLuma: 0.74, minDistUv: 0.025 });
+            for (const pk of hits) {
+              if (pausedStarState.candBank.every((s) => Math.hypot(s.u - pk.u, s.v - pk.v) >= 0.025)) {
+                pausedStarState.candBank.push({ u: pk.u, v: pk.v });
+                if (pausedStarState.candBank.length >= 16) break;
+              }
+            }
+            pausedStarState.discTiles++;
+            if (pausedStarState.candBank.length >= 6 || (pausedStarState.discTiles >= 3 && pausedStarState.candBank.length >= 2)) {
+              pausedStarState.trackCount = 0;
+              const take = pausedStarState.candBank.splice(0, 8);
+              pausedStarState.stars = take.map((c) => ({
+                id: pausedStarState.nextId++, u: c.u, v: c.v, borderStreak: 0, shiftEpoch: 0,
+              }));
+              pausedStarState.discTiles = 0;
+            }
+          },
         });
+        if (sent) { pausedStarState.pending = pend; scheduleFidelityReadback(true); }
+      } else if (!pausedStarState.pending && pausedStarState.stars.length >= 2 && starMoving) {
+        const wPx = fm.wPx, hPx = fm.hPx;
+        const texU = 1 / wPx, texV = 1 / hPx;
+        const trackStars = pausedStarState.stars.slice(0, 8);
+        const boxes = [];
+        const snapPts = [];
+        for (let s = 0; s < trackStars.length; s++) {
+          const stUv = trackStars[s];
+          const sx0 = Math.max(0, Math.min(wPx - 4, Math.round(stUv.u * wPx - 2.0)));
+          const sy0 = Math.max(0, Math.min(hPx - 4, Math.round(stUv.v * hPx - 2.0)));
+          boxes.push({ sx: sx0, sy: sy0, dx: s * 4, dy: 0, w: 4, h: 4 });
+          snapPts.push({ id: stUv.id, u: stUv.u, v: stUv.v, sx0, sy0, shiftEpoch: stUv.shiftEpoch || 0 });
+        }
+        const epoch = pausedStarState.epoch, sampleT = t, speedPx = stepPxCombined;
+        const zooming = fidZoomingNow, src = fm?.source || print?.kind || 'fluid-h';
+        const sent = fidelity.sampleBackbuffer(wPx, hPx, {
+          boxes,
+          flush: true,
+          receive(bytes) {
+            if (epoch !== pausedStarState.epoch || bytes?.length !== 512) return;
+            const meas = measureBackbufferStarPatches(bytes, snapPts.length, 32, 4);
+            const obs = [];
+            for (let i = 0; i < snapPts.length; i++) {
+              const mStar = meas[i];
+              const peakL = mStar?.peakLuma || 0;
+              const contrast = mStar?.contrast || 0;
+              const saturated = peakL >= 0.785;
+              const interior = Boolean(mStar?.valid) && Math.abs(mStar.dxGrid) <= 0.6 && Math.abs(mStar.dyGrid) <= 0.6;
+              const live = pausedStarState.stars.find((x) => x.id === snapPts[i].id);
+              const epochOk = Boolean(live && snapPts[i].shiftEpoch === (live.shiftEpoch || 0));
+              const flatBg = Boolean(mStar?.valid && contrast < 0.025);
+              if (epochOk && !saturated && !flatBg && mStar?.valid && peakL >= 0.14) {
+                const du = (snapPts[i].sx0 + mStar.dxGrid + 2.0) * texU - snapPts[i].u;
+                const dv = (snapPts[i].sy0 + mStar.dyGrid + 2.0) * texV - snapPts[i].v;
+                const gain = interior ? 0.20 : 0.75;
+                if (!interior || Math.hypot(du * wPx, dv * hPx) > 0.45) {
+                  const nu = live.u + gain * du;
+                  const nv = live.v + gain * dv;
+                  if (nu >= 0.005 && nu <= 0.995 && nv >= 0.005 && nv <= 0.995) {
+                    live.u = nu; live.v = nv;
+                    if (!interior) live.shiftEpoch = (live.shiftEpoch || 0) + 1;
+                  }
+                }
+                live.borderStreak = interior ? 0 : (live.borderStreak || 0) + 1;
+              } else if (live && flatBg) {
+                live.borderStreak = (live.borderStreak || 0) + 2;
+              }
+              const drop = saturated || (live && live.borderStreak >= 6);
+              if (drop && live) {
+                const idx = pausedStarState.stars.indexOf(live);
+                if (idx >= 0) pausedStarState.stars.splice(idx, 1);
+              }
+              obs.push({
+                id: snapPts[i].id,
+                valid: Boolean(epochOk && mStar?.valid && interior && !saturated && contrast >= 0.04 && peakL >= 0.24 && peakL <= 0.78),
+                peakLuma: peakL,
+              });
+            }
+            while (pausedStarState.stars.length < 8 && pausedStarState.candBank.length) {
+              const c = pausedStarState.candBank.shift();
+              if (c && pausedStarState.stars.every((s) => Math.hypot(s.u - c.u, s.v - c.v) >= 0.020)) {
+                pausedStarState.stars.push({ id: pausedStarState.nextId++, u: c.u, v: c.v, borderStreak: 0, shiftEpoch: 0 });
+              }
+            }
+            const pop = fidelity.observePausedStarSamples(obs, {
+              t: sampleT, source: src, moving: starMoving, zooming, speedPx, paused: true,
+            });
+            pausedStarState.trackCount++;
+            if (pausedStarState.trackCount >= 36) {
+              pausedStarState.stars.length = 0;
+              pausedStarState.trackCount = 0;
+            }
+            if (pop) {
+              meter.markMetaDirty();
+              schedulePaintLatency(true);
+              skipLog?.onPopsChanged?.();
+            }
+          },
+        });
+        if (sent) scheduleFidelityReadback(true);
+      } else if (pausedStarState.pending && starMoving) {
+        scheduleFidelityReadback(true);
       }
-      if (sceneTex && fm?.wPx > 0 && fm?.hPx > 0 && camMotion) {
-        const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
-        const zoomRatio = camMotion.zoomRatio;
-        const pausedNow = pausedNowFluid;
-        const velFallbackPx = lodGov ? lodGov.velEma * 400 * (ctx.dtSec || 1 / 60) : 0;
-        const activeFidCapture = Boolean(
-          playCtrl.getPlay()?.kind === 'go' || paintMode() || fstate.didMove || fstate.zoomChanged
-          || Math.abs(zoomRatio - 1) > 1e-3 || slidingNow || hadQualityTransition || fstate.restSnap
-          || disc.moving() || disc.holding() || glide
-        );
-        const mobileFid = isMobileFidelityDevice();
-        const cadenceEligible = activeDraw && !pausedNow && fstate.fluidRunning && !hadQualityTransition && !dimensionsChanged;
-        if (cadenceEligible && lastCadenceBurstAt < -1e8) lastCadenceBurstAt = t;
-        if (!cadenceEligible) cadenceBurstPos = -1;
-        const cadenceInProgress = cadenceEligible && cadenceBurstPos >= 0 && cadenceBurstPos < CADENCE_BURST_LEN;
-        const cadenceWantsStart = cadenceEligible && cadenceBurstPos < 0 && (t - lastCadenceBurstAt >= 1000);
-        if (!mobileFid || activeFidCapture || cadenceInProgress || cadenceWantsStart || (t - lastIdleFidelitySampleAt >= 1200)) {
-          lastIdleFidelitySampleAt = t;
-          const skipCompare = (skippedIdleFidelity || !hasSceneBaseline) && !hadQualityTransition;
-          skippedIdleFidelity = false;
-          hasSceneBaseline = true;
-          let cadenceSlot;
-          if (cadenceInProgress && !skipCompare) {
-            cadenceSlot = cadenceBurstPos++;
-            if (cadenceBurstPos >= CADENCE_BURST_LEN) {
-              cadenceBurstPos = -1;
-              lastCadenceBurstAt = t;
-            }
-          } else if (cadenceWantsStart) {
-            if (!skipCompare) {
-              cadenceSlot = 0;
-              cadenceBurstPos = 1;
-              lastCadenceBurstAt = t;
-            } else {
-              cadenceBurstPos = 0;
-              lastCadenceBurstAt = t;
-            }
+    }
+  }
+
+  /** The rhythm of the flow's pictures: how many steps of the solver each frame shows. */
+  function sampleCadence(f) {
+    const { ctx, t, print, disc, playCtrl, fstate, camMotion, activeDraw, isFluidNow, slidingNow, fidZoomingNow, wheelActiveNow, isWavesNow, fm, stepClock } = f;
+    const pausedNowFluid = Boolean(playCtrl.isPrintPaused?.() && !paintMode());
+    f.pausedNow = pausedNowFluid;
+    if (isFluidNow && !isWavesNow && activeDraw && !pausedNowFluid && fstate.fluidRunning && stepClock) {
+      const movingCad = Boolean(
+        fstate.didMove || slidingNow || fidZoomingNow || disc.moving() || wheelActiveNow
+        || fstate.zoomChanged || (camMotion && (Math.abs(camMotion.zoomRatio - 1) > 1e-3 || camMotion.speedPx >= 0.15))
+      );
+      fidelity.samplePictureCadence({
+        t,
+        dtMs: (ctx.dtSec || 1 / 60) * 1000,
+        steps: stepClock.steps,
+        childSteps: stepClock.childSteps,
+        childActive: Boolean(fm?.childActive),
+        childBlend: Number.isFinite(fm?.childBlend) ? fm.childBlend : 0,
+        moving: movingCad,
+        zooming: fidZoomingNow,
+        speedPx: camMotion ? camMotion.speedPx : 0,
+        paused: false,
+        running: true,
+        source: fm?.source || print?.kind || '',
+      });
+    }
+  }
+
+  /** The scene's picture is read, frame against frame (fidelity.js, sampleFrame): on every frame of a desk's machine; on a phone or a tablet while something moves, and now and then. */
+  function sampleScene(f) {
+    const { ctx, t, print, disc, playCtrl, fstate, lodGov, glide, box, blurNow, camMotion, activeDraw, isHyperbolicDisc, isUhPlane, slidingNow, fidZoomingNow, dimensionsChanged, fm, stepClock, hadQualityTransition, sceneTex, pausedNow } = f;
+    if (sceneTex && fm?.wPx > 0 && fm?.hPx > 0 && camMotion) {
+      const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx;
+      const zoomRatio = camMotion.zoomRatio;
+      const velFallbackPx = lodGov ? lodGov.velEma * 400 * (ctx.dtSec || 1 / 60) : 0;
+      const activeFidCapture = Boolean(
+        playCtrl.getPlay()?.kind === 'go' || paintMode() || fstate.didMove || fstate.zoomChanged
+        || Math.abs(zoomRatio - 1) > 1e-3 || slidingNow || hadQualityTransition || fstate.restSnap
+        || disc.moving() || disc.holding() || glide
+      );
+      const mobileFid = isMobileFidelityDevice();
+      const cadenceEligible = activeDraw && !pausedNow && fstate.fluidRunning && !hadQualityTransition && !dimensionsChanged;
+      if (cadenceEligible && lastCadenceBurstAt < -1e8) lastCadenceBurstAt = t;
+      if (!cadenceEligible) cadenceBurstPos = -1;
+      const cadenceInProgress = cadenceEligible && cadenceBurstPos >= 0 && cadenceBurstPos < CADENCE_BURST_LEN;
+      const cadenceWantsStart = cadenceEligible && cadenceBurstPos < 0 && (t - lastCadenceBurstAt >= 1000);
+      if (!mobileFid || activeFidCapture || cadenceInProgress || cadenceWantsStart || (t - lastIdleFidelitySampleAt >= 1200)) {
+        lastIdleFidelitySampleAt = t;
+        const skipCompare = (skippedIdleFidelity || !hasSceneBaseline) && !hadQualityTransition;
+        skippedIdleFidelity = false;
+        hasSceneBaseline = true;
+        let cadenceSlot;
+        if (cadenceInProgress && !skipCompare) {
+          cadenceSlot = cadenceBurstPos++;
+          if (cadenceBurstPos >= CADENCE_BURST_LEN) {
+            cadenceBurstPos = -1;
+            lastCadenceBurstAt = t;
           }
-          const cadenceDone = cadenceSlot === CADENCE_BURST_LEN - 1;
-          const hasValidSpatial = fidelity.hasValidSpatial();
-          const kickIdx = typeof fidelity.pboKicks === 'function' ? fidelity.pboKicks() : (++mobileFidBatchSeq);
-          fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
-            shiftUv: camMotion.shiftUv, rotRad: camMotion.rotRad, aspect: curW / Math.max(1, curH),
-            discMask: camMotion.discMask, isHyperbolicDisc, isUhPlane,
-            speedPx: Math.max(camMotion.speedPx, fstate.fluidRunning ? Math.max(4, velFallbackPx) : 0),
-            flowPx: camMotion.flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
-            moving: !!(fstate.didMove || slidingNow || fstate.fluidRunning || Math.abs(zoomRatio - 1) > 1e-3 || camMotion.flowPx > 0.25),
-            paused: pausedNow,
-            zooming: fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || blurNow),
-            dtMs: (ctx.dtSec || 1 / 60) * 1000, deferReadback: true,
-            deferKick: !!(mobileFid && !activeFidCapture && !hadQualityTransition),
-            flushPbo: hadQualityTransition || !(mobileFid && activeFidCapture),
-            flushReadback: hadQualityTransition,
-            skipStats: Boolean(!pausedNow && mobileFid && activeFidCapture && !hadQualityTransition && hasValidSpatial && ((kickIdx % 3) !== 0)),
-            maxBatchFrames: hadQualityTransition ? 1 : (pausedNow ? (mobileFid ? 6 : 4) : (mobileFid ? (activeFidCapture ? 24 : 16) : 8)), skipCompare,
-            ...(cadenceSlot !== undefined ? {
-              cadenceSlot,
-              cadenceFlush: cadenceDone && !(mobileFid && activeFidCapture),
-              childActive: Boolean(fm.childActive),
-              childBlend: Number.isFinite(fm.childBlend) ? fm.childBlend : 0,
-              steps: stepClock ? stepClock.steps : undefined,
-              childSteps: stepClock ? stepClock.childSteps : undefined,
-              source: fm.source || print?.kind || '',
-            } : {}),
-          });
-          if (fidelity.hasPendingReadback()) scheduleFidelityReadback(hadQualityTransition || cadenceDone);
-        } else skippedIdleFidelity = true;
-      } else {
-        cadenceBurstPos = -1;
-        if (!sceneTex) hasSceneBaseline = false;
-      }
-      if (!sceneTex && isWavesNow) {
-        const { wStats: wStatsProbe, wBlur: wBlurProbe } = readWavesGl(fluid);
-        captureWavesProbe(fluid, {
-          source: print ? print.kind : 'waves', renderPath: 'waves-gl',
-          moving: !!(fstate.didMove || fstate.zoomChanged || slidingNow || fstate.fluidRunning),
-          blurActive: !!(fstate.fluidShutNow || blurNow || wBlurProbe?.blurActive || wStatsProbe?.blurActive), drsScale: fidelity.drsScale() || 1,
-          ppt: fidelity.ppt() || 1, discMask, isHyperbolicDisc, isUhPlane,
-          isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
-          stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
-          zooming: fidZoomingNow, sliding: slidingNow, t,
+        } else if (cadenceWantsStart) {
+          if (!skipCompare) {
+            cadenceSlot = 0;
+            cadenceBurstPos = 1;
+            lastCadenceBurstAt = t;
+          } else {
+            cadenceBurstPos = 0;
+            lastCadenceBurstAt = t;
+          }
+        }
+        const cadenceDone = cadenceSlot === CADENCE_BURST_LEN - 1;
+        const hasValidSpatial = fidelity.hasValidSpatial();
+        const kickIdx = typeof fidelity.pboKicks === 'function' ? fidelity.pboKicks() : (++mobileFidBatchSeq);
+        fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
+          shiftUv: camMotion.shiftUv, rotRad: camMotion.rotRad, aspect: curW / Math.max(1, curH),
+          discMask: camMotion.discMask, isHyperbolicDisc, isUhPlane,
+          speedPx: Math.max(camMotion.speedPx, fstate.fluidRunning ? Math.max(4, velFallbackPx) : 0),
+          flowPx: camMotion.flowPx, zoomRatio, warpZoom: camMotion.warpZoom,
+          moving: !!(fstate.didMove || slidingNow || fstate.fluidRunning || Math.abs(zoomRatio - 1) > 1e-3 || camMotion.flowPx > 0.25),
+          paused: pausedNow,
+          zooming: fidZoomingNow, sliding: slidingNow, shuttering: !!(fstate.fluidShutNow || blurNow),
+          dtMs: (ctx.dtSec || 1 / 60) * 1000, deferReadback: true,
+          deferKick: !!(mobileFid && !activeFidCapture && !hadQualityTransition),
+          flushPbo: hadQualityTransition || !(mobileFid && activeFidCapture),
+          flushReadback: hadQualityTransition,
+          skipStats: Boolean(!pausedNow && mobileFid && activeFidCapture && !hadQualityTransition && hasValidSpatial && ((kickIdx % 3) !== 0)),
+          maxBatchFrames: hadQualityTransition ? 1 : (pausedNow ? (mobileFid ? 6 : 4) : (mobileFid ? (activeFidCapture ? 24 : 16) : 8)), skipCompare,
+          ...(cadenceSlot !== undefined ? {
+            cadenceSlot,
+            cadenceFlush: cadenceDone && !(mobileFid && activeFidCapture),
+            childActive: Boolean(fm.childActive),
+            childBlend: Number.isFinite(fm.childBlend) ? fm.childBlend : 0,
+            steps: stepClock ? stepClock.steps : undefined,
+            childSteps: stepClock ? stepClock.childSteps : undefined,
+            source: fm.source || print?.kind || '',
+          } : {}),
         });
-      }
-      if (getSlideSettleFrames() > 0 && !pendingSlide) decSlideSettleFrames();
-      schedulePaintLatency(false);
+        if (fidelity.hasPendingReadback()) scheduleFidelityReadback(hadQualityTransition || cadenceDone);
+      } else skippedIdleFidelity = true;
+    } else {
+      cadenceBurstPos = -1;
+      if (!sceneTex) hasSceneBaseline = false;
+    }
+  }
+
+  /** The Waves have no scene to read: their own canvas is looked at (captureWavesProbe). */
+  function probeWaves(f) {
+    const { t, m, print, fluid, fstate, blurNow, camMotion, chartNow, discMask, isHyperbolicDisc, isUhPlane, slidingNow, fidZoomingNow, isWavesNow, sceneTex } = f;
+    if (sceneTex || !isWavesNow) return;
+    const { wStats: wStatsProbe, wBlur: wBlurProbe } = readWavesGl(fluid);
+    captureWavesProbe(fluid, {
+      source: print ? print.kind : 'waves', renderPath: 'waves-gl',
+      moving: !!(fstate.didMove || fstate.zoomChanged || slidingNow || fstate.fluidRunning),
+      blurActive: !!(fstate.fluidShutNow || blurNow || wBlurProbe?.blurActive || wStatsProbe?.blurActive), drsScale: fidelity.drsScale() || 1,
+      ppt: fidelity.ppt() || 1, discMask, isHyperbolicDisc, isUhPlane,
+      isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
+      stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
+      zooming: fidZoomingNow, sliding: slidingNow, t,
+    });
+  }
+
+  /** Everything that is measured of a flow's picture in one frame. */
+  function sampleFlow(f) {
+    const { t, fluid, pendingSlide, exposurePx, slidingNow, gpuMFrame, isWavesNow, fm } = f;
+    if (!isWavesNow) ensureFidelityGlAttached(fluid);
+    if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
+    if (fm) fidelity.sampleMetrics(fm, exposurePx);
+    else if (isWavesNow) sampleWavesFidelity(exposurePx);
+    else sampleNonFluidFidelity({ slidingNow, exposurePx, t });
+    noteFlowSwitches(f);
+    findScene(f);
+    sampleJets(f);
+    sampleJoin(f);
+    samplePausedStars(f);
+    sampleCadence(f);
+    sampleScene(f);
+    probeWaves(f);
+    if (getSlideSettleFrames() > 0 && !pendingSlide) decSlideSettleFrames();
+  }
+
+  /** What is measured of the picture, by what drew it: a flow, another painter of the pattern, or the Surface by itself. */
+  function samplePicture(f) {
+    const { t, m, print, stage, fluid, fstate, activeDraw, shown2Now, shown3Now, gpuMFrame } = f;
+    if (f.isFluidNow) {
+      sampleFlow(f);
     } else if (shown2Now && (activeDraw || fstate.drewNonFluid2)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-      sampleNonFluidFidelity({ slidingNow, exposurePx, t });
-      schedulePaintLatency(false);
+      sampleNonFluidFidelity(f);
     } else if (shown3Now && !shown2Now && (activeDraw || fstate.drewSurface3 || fidelity.ppt() === null)) {
       if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
       sampleSurfaceFidelity(stage, m, print, fluid);
-      schedulePaintLatency(false);
-    }
-    lodGov.justRestored = false;
+    } else return;
+    schedulePaintLatency(false);
+  }
+
+  /** Which panes drew a picture, told to the episode with what the renderer counted; the loop's marks of it are taken down. */
+  function noteDrawn(f) {
+    const { fstate, gpuMFrame, isFluidNow, activeDraw, shown2Now, shown3Now } = f;
     const drewNonFluid2ThisFrame = !!fstate.drewNonFluid2; fstate.drewNonFluid2 = false;
     // The offscreen flat tile is an input to a single visible Surface frame.
     const drewPattern2ThisFrame = shown2Now && !!(fstate.drewPattern2 || drewNonFluid2ThisFrame || isFluidNow || activeDraw); fstate.drewPattern2 = false;
@@ -1270,72 +1398,82 @@ export function createPageFidelity(deps) {
     } else if (!drewPattern2ThisFrame && gpuMFrame && shown3Now && !shown2Now && activeDraw) {
       skipLog?.noteFrameRendered?.(gpuMFrame, { pane: 'surface', ...seqMeta });
     }
+    f.drewNonFluid2ThisFrame = drewNonFluid2ThisFrame; f.drewSurface3ThisFrame = drewSurface3ThisFrame;
+  }
 
-    // A decomposed view can show both panes. Measure the Surface after its own draw.
-    if (shown3Now && drewSurface3ThisFrame) {
-      handleSample = null;
-      if (surfaceGuestActiveNow() || isPageHiddenNow()) {
-        if (!shown2Now) meter.clearSurfaceProbe?.();
-      } else if (c3El && c3El.width >= 32 && c3El.height >= 32) {
-        const st3Now = stage?.loopState?.(t);
-        if (!st3Now?.animating && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) {
-          handleTimer = setTimeout(checkHandles, 100);
-        }
-        fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
-          stage === getStage() && m === page.view.m && isShown3() && !surfaceGuestActiveNow() && !isPageHiddenNow());
-        if (!shown2Now) maybeScheduleSurfaceProbe({ moving: !!st3Now?.animating, drawn: true, t });
+  /** The Surface's own look, after its own draw: a decomposed view can show both panes. */
+  function probeSurface(f) {
+    const { t, m, stage, shown2Now, shown3Now, drewSurface3ThisFrame } = f;
+    if (!shown3Now || !drewSurface3ThisFrame) return;
+    handleSample = null;
+    if (surfaceGuestActiveNow() || isPageHiddenNow()) {
+      if (!shown2Now) meter.clearSurfaceProbe?.();
+    } else if (c3El && c3El.width >= 32 && c3El.height >= 32) {
+      const st3Now = stage?.loopState?.(t);
+      if (!st3Now?.animating && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) {
+        handleTimer = setTimeout(checkHandles, 100);
       }
+      fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
+        stage === getStage() && m === page.view.m && isShown3() && !surfaceGuestActiveNow() && !isPageHiddenNow());
+      if (!shown2Now) maybeScheduleSurfaceProbe({ moving: !!st3Now?.animating, drawn: true, t });
     }
+  }
 
-    if (!isFluidNow && shown2Now) {
-      if (activeDraw || drewNonFluid2ThisFrame) {
-        const cStats = disc.commaStats?.();
-        if (cStats && Number.isFinite(cStats.maxSpanFrac) && cStats.maxSpanFrac > 0.85) {
-          fidelity.recordAnomaly('comma-screen-fill', { maxSpanFrac: +cStats.maxSpanFrac.toFixed(3), severity: 'high', source: print ? print.kind : '' });
-        }
-        const renderPathNow = activeRenderPath(disc, print?.kind) || '2d', bInfoNow = disc.blurInfo?.();
-        if (renderPathNow === 'domain-gl') {
-          if (Number.isFinite(bInfoNow?.atlasPpt) && bInfoNow.atlasPpt > 0) prevDomainAtlasPpt = bInfoNow.atlasPpt;
-        } else if (prevProbeRenderPath === 'domain-gl' && (renderPathNow === 'chain-gl' || renderPathNow === '2d')) {
-          if (prevDomainAtlasPpt > 0 && prevDomainAtlasPpt < 0.72) {
-            fidelity.recordAnomaly('zoom-quality-pop', {
-              fromPath: 'domain-gl', toPath: renderPathNow, atlasPpt: +prevDomainAtlasPpt.toFixed(3),
-              severity: prevDomainAtlasPpt < 0.5 ? 'high' : 'medium', source: print ? print.kind : '',
-            });
-          }
-          prevDomainAtlasPpt = 1;
-        }
-        const renderPathChanged = prevProbeRenderPath !== '' && renderPathNow !== prevProbeRenderPath;
-        prevProbeRenderPath = renderPathNow;
-        const movingNow = !!(fstate.didMove || fstate.zoomChanged || fstate.hadSlide || fstate.hadPhase);
-        const motionOnset = movingNow && !prevProbeMoving; prevProbeMoving = movingNow;
-        const blurChanged = blurNow !== prevProbeBlur; prevProbeBlur = blurNow;
-        const liProbe = disc.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
-        const lsProbe = disc.lodState ? disc.lodState() : null;
-        const drsNow = Number.isFinite(lsProbe?.scale) && lsProbe.scale > 0
-          ? Math.max(0.25, lsProbe.scale)
-          : Math.max(0.25, Math.min(liProbe.drsScale || 1, liProbe.patScale || 1));
-        const drsChanged = Math.abs(drsNow - prevProbeDrs) >= 0.05; prevProbeDrs = drsNow;
-        const lodChangedNow = Boolean(lastNonFluidTransitionKind) || drsChanged || renderPathChanged;
-        const probeHint = lastNonFluidTransitionKind || (nonFluidZoomSettled ? 'quality-switch' : '');
-        lastNonFluidTransitionKind = '';
-        if (!isPageHiddenNow() && c2El && c2El.width >= 32 && c2El.height >= 32) {
-          maybeScheduleNonFluidProbe({
-            source: print ? print.kind : '', renderPath: renderPathNow, renderPathChanged, motionOnset,
-            moving: movingNow, restSnap: !!fstate.restSnap, blurChanged, drsChanged,
-            lodChanged: lodChangedNow, zoomSettled: nonFluidZoomSettled, causeHint: probeHint,
-            blurActive: blurNow, drsScale: drsNow, ppt: fidelity.ppt() || (1 / drsNow),
-            discMask, isHyperbolicDisc, isUhPlane,
-            isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
-            stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
-            zooming: fidZoomingNow, sliding: slidingNow,
-            lateFrame: Boolean((ctx.handoverMs || 0) >= 4 || (ctx.dtSec || 0) > 0.025), t,
+  /** The pattern's own look, where no flow draws it: what its painter switched since the frame before, handed to the probe that reads the canvas. */
+  function probePattern(f) {
+    const { ctx, t, m, print, disc, fstate, blurNow, activeDraw, camMotion, chartNow, discMask, isHyperbolicDisc, isUhPlane, isFluidNow, shown2Now, slidingNow, fidZoomingNow, nonFluidZoomSettled, drewNonFluid2ThisFrame } = f;
+    if (isFluidNow || !shown2Now) return;
+    if (activeDraw || drewNonFluid2ThisFrame) {
+      const cStats = disc.commaStats?.();
+      if (cStats && Number.isFinite(cStats.maxSpanFrac) && cStats.maxSpanFrac > 0.85) {
+        fidelity.recordAnomaly('comma-screen-fill', { maxSpanFrac: +cStats.maxSpanFrac.toFixed(3), severity: 'high', source: print ? print.kind : '' });
+      }
+      const renderPathNow = activeRenderPath(disc, print?.kind) || '2d', bInfoNow = disc.blurInfo?.();
+      if (renderPathNow === 'domain-gl') {
+        if (Number.isFinite(bInfoNow?.atlasPpt) && bInfoNow.atlasPpt > 0) prevDomainAtlasPpt = bInfoNow.atlasPpt;
+      } else if (prevProbeRenderPath === 'domain-gl' && (renderPathNow === 'chain-gl' || renderPathNow === '2d')) {
+        if (prevDomainAtlasPpt > 0 && prevDomainAtlasPpt < 0.72) {
+          fidelity.recordAnomaly('zoom-quality-pop', {
+            fromPath: 'domain-gl', toPath: renderPathNow, atlasPpt: +prevDomainAtlasPpt.toFixed(3),
+            severity: prevDomainAtlasPpt < 0.5 ? 'high' : 'medium', source: print ? print.kind : '',
           });
         }
+        prevDomainAtlasPpt = 1;
       }
-      disc.clearGlFrameDrawn?.();
+      const renderPathChanged = prevProbeRenderPath !== '' && renderPathNow !== prevProbeRenderPath;
+      prevProbeRenderPath = renderPathNow;
+      const movingNow = !!(fstate.didMove || fstate.zoomChanged || fstate.hadSlide || fstate.hadPhase);
+      const motionOnset = movingNow && !prevProbeMoving; prevProbeMoving = movingNow;
+      const blurChanged = blurNow !== prevProbeBlur; prevProbeBlur = blurNow;
+      const liProbe = disc.lodInfo ? disc.lodInfo() : { drsScale: 1, patScale: 1 };
+      const lsProbe = disc.lodState ? disc.lodState() : null;
+      const drsNow = Number.isFinite(lsProbe?.scale) && lsProbe.scale > 0
+        ? Math.max(0.25, lsProbe.scale)
+        : Math.max(0.25, Math.min(liProbe.drsScale || 1, liProbe.patScale || 1));
+      const drsChanged = Math.abs(drsNow - prevProbeDrs) >= 0.05; prevProbeDrs = drsNow;
+      const lodChangedNow = Boolean(lastNonFluidTransitionKind) || drsChanged || renderPathChanged;
+      const probeHint = lastNonFluidTransitionKind || (nonFluidZoomSettled ? 'quality-switch' : '');
+      lastNonFluidTransitionKind = '';
+      if (!isPageHiddenNow() && c2El && c2El.width >= 32 && c2El.height >= 32) {
+        maybeScheduleNonFluidProbe({
+          source: print ? print.kind : '', renderPath: renderPathNow, renderPathChanged, motionOnset,
+          moving: movingNow, restSnap: !!fstate.restSnap, blurChanged, drsChanged,
+          lodChanged: lodChangedNow, zoomSettled: nonFluidZoomSettled, causeHint: probeHint,
+          blurActive: blurNow, drsScale: drsNow, ppt: fidelity.ppt() || (1 / drsNow),
+          discMask, isHyperbolicDisc, isUhPlane,
+          isCircularOrRosette: Boolean(m && ((m.kind === 'H' && (chartNow === 'disc' || chartNow === 'klein' || isRadialChart(chartNow))) || (m.kind === 'S' && isSphereDiscChart(chartNow)) || (m.kind === 'E' && (chartNow === 'riemann' || chartNow === 'proj' || isRosette(m))))),
+          stepPx: camMotion ? Math.max(camMotion.flowPx || 0, camMotion.zoomPx || 0) : 0,
+          zooming: fidZoomingNow, sliding: slidingNow,
+          lateFrame: Boolean((ctx.handoverMs || 0) >= 4 || (ctx.dtSec || 0) > 0.025), t,
+        });
+      }
     }
+    disc.clearGlFrameDrawn?.();
+  }
 
+  /** The frame's books: the camera is measured from here on, and a grade that changed is told to the episode. */
+  function closeFrame(f, camAcc, cameraSnap) {
+    const { patZoom, isFluidNow, activeDraw } = f;
     if (isFluidNow || activeDraw) {
       camAcc.resetFidelity(cameraSnap);
       fidelityLastZoom = patZoom || 1;
@@ -1346,7 +1484,30 @@ export function createPageFidelity(deps) {
       prevFidGrade = fidGradeNow;
       skipLog?.noteGrade?.(fidGradeNow, fidelity.ppt());
     }
-    return { isFluidNow, lastActiveAt, idleTicks };
+  }
+
+  /** After each frame of the loop: what was drawn is measured, one step after another. */
+  function afterFrameFidelity(ctx, { blurNow, activeDraw, camAcc, cameraSnap }) {
+    if (idleSleepCtrl?.isSleeping()) return { isFluidNow: false, lastActiveAt, idleTicks };
+    const f = frameOf(ctx, blurNow, activeDraw, camAcc.fid);
+    noteStreak(f);
+    governor.sample(f.t, skipRuns, { isFluid: fluidy() });
+    readPicture(f);
+    measureCamera(f);
+    sampleGhost(f);
+    checkViewSwitch();
+    readChart(f);
+    measureTravel(f);
+    sampleDrag(f);
+    watchSize(f);
+    readScene(f);
+    samplePicture(f);
+    f.lodGov.justRestored = false;
+    noteDrawn(f);
+    probeSurface(f);
+    probePattern(f);
+    closeFrame(f, camAcc, cameraSnap);
+    return { isFluidNow: f.isFluidNow, lastActiveAt, idleTicks };
   }
 
   function initTelemetry(tDeps) {
