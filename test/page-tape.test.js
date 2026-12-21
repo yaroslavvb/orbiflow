@@ -85,7 +85,7 @@ const SPOILINGS = {
     '  touch, getTimes: () => m, isFeat, schedulePlayWarm,\n']],
   // (outside a frame: the governor's rest timer, 680 ms after the last frame that moved, which read-loop edits. It goes
   //  off with Play on and no step in `globe` and `fluid`, where the short cut leaves the pane unasked)
-  'a || short cut lost in a timer (the governor\'s rest)': [['page-loop.js',
+  'a || short cut lost in a timer (the governor\'s rest)': [['page-lod.js',
     'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;',
     'if ([!page.view.m, page.figure.phases.length > 0, !!page.hand.glide, !!playCtrl.getPlay(), disc.moving(), disc.holding()].some(Boolean)) return;']],
 };
@@ -201,7 +201,7 @@ for (const [name, edits] of Object.entries(SPOILINGS)) {
         assert.equal(spoiled.lines[i - 1], clean.lines[i - 1]);
         assert.match(b, /^disc\.moving\(\) → (true|false)$/);
         assert.doesNotMatch(a, /^disc\./);
-        assert.match(spoiled.places[i], /^src\/page-loop\.js:\d+$/);
+        assert.match(spoiled.places[i], /^src\/page-lod\.js:\d+$/);
         return;
       }
       if (name === 'two reads swapped') {
@@ -265,18 +265,19 @@ const OWN_RECORD = pageRecordOf(fs.readFileSync(path.join(REPO, 'src', 'page.js'
 /**
  * A copy whose page.js makes `page` by `facade` (accessors, each over the name of its field unless `wire` names another,
  * `'get glide'` or `'set dirty2'`; `skip`: fields it has no accessor for), as the `store`, or not at all (`none`); then
- * each of `after`, an edit of page-loop.js made where its text stands once. `rows`: each field, and its record.
+ * each of `after`, an edit of page-loop.js (or of the file it names) made where its text stands once. `rows`: each
+ * field, and its record.
  */
 function recordCopy({ make = 'facade', wire = {}, rows = ROWS, skip = [], after = [] } = {}) {
   const accessors = ROWS.filter(([f]) => !skip.includes(f)).map(([f]) => `get ${f}() { return ${wire['get ' + f] || f}; }, set ${f}(v) { ${wire['set ' + f] || f} = v; }`).concat('get print() { return print; }').join(', ');
   const own = `createPageState(${OWN_RECORD.args})`, call = make === 'store' ? 'createPageState()' : `createPageState({ ${accessors} })`;
   const pageEdits = make === 'none' ? [['page.js', `const ${OWN_RECORD.name} = ${own};\n`, ''], ['page.js', "\nimport { createPageState } from './page-state.js';", '']]
     : own === call ? [] : [['page.js', `const ${OWN_RECORD.name} = ${own};\n`, `const ${OWN_RECORD.name} = ${call};\n`]];
-  return treeWith([...pageEdits, ['page-state.js', null, PAGE_STATE(rows)], ...after.map(([from, to]) => ['page-loop.js', from, to])]);
+  return treeWith([...pageEdits, ['page-state.js', null, PAGE_STATE(rows)], ...after.map(([from, to, file = 'page-loop.js']) => [file, from, to])]);
 }
 // (the loop's write of dirty2 where the pattern is drawn at rest; and its read of glide in the governor's rest timer)
 const WRITE_AT_REST = ['    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {\n      page.pane.dirty2 = false;', '    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {\n      page.pane.dirty3 = false;'];
-const GATE_READ = ['if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide ||', 'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.pendingSlide ||'];
+const GATE_READ = ['if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide ||', 'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.pendingSlide ||', 'page-lod.js'];
 
 test('the record as page.js makes it: a façade rightly wired is one tape in every run, reads and writes through it alike', async () => {
   const runs = RUNS.map((r) => r.id);
@@ -318,7 +319,7 @@ test('the record as page.js makes it: a field read or written through another ke
   assert.match(a, /^get glide → /); assert.match(b, /^get pendingSlide → /);
   // a field read through a record the page does not have (spec-state, section 6, risk 2): the loop throws in the
   // governor's rest timer, loop.js reports it, and the tape says so where the read stood
-  [a, b] = await firstOf(recordCopy({ after: [[GATE_READ[0], GATE_READ[0].replace('page.hand.glide', 'page.hnad.glide')]] }));
+  [a, b] = await firstOf(recordCopy({ after: [[GATE_READ[0], GATE_READ[0].replace('page.hand.glide', 'page.hnad.glide'), 'page-lod.js']] }));
   assert.match(a, /^get glide → /);
   assert.match(b, /^✗ (threw|reported) Cannot read properties of undefined \(reading 'glide'\)$/);
   // a façade with no accessor for a row of PAGE: the tree's createPageState throws as page.js makes the record, and the

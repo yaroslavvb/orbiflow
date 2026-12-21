@@ -191,6 +191,8 @@ const tilerSync = { model: null, epoch: 0, r: 4.2, cam: null };
 const sceneCtrl = { sceneRadius: () => 4 };
 let bareFluidRimKey = '', lastDrawnDark = true, sphereCanonCache = null, sphereViewSceneCache = null;
 let markUnitsFor = '', markUnitsCached = null, lastFrameReproj = false, geoWorkerSeq = 0, inLodStill = false, restTimer = 0;
+// (what the last picture was, as page-loop.js keeps it now: the two of these that draw2 leaves)
+const last = { set reproj(v) { lastFrameReproj = v; }, set dark(v) { lastDrawnDark = v; } };
 
 // ── what stands for the page's own things ──
 const GEO = { camEpoch: 0, cam: null }, OTHER_GEO = {};
@@ -325,7 +327,7 @@ const LOD_INFO = [{ blurPasses: 0, drsScale: 1, patScale: 1 }, null, { blurPasse
 let ASKED_OF = null, DRAWN = null;      // what the folding painter was asked about, and what a painter was last handed
 // (newer than legacy(), and off in every combination here: a print painted on the torus, which has a chart of its own,
 // and the deep zoom, which has a scale of its own: disc.deep. With both off the two bodies must agree.)
-const torusPrint = null;
+const chartOnDisc = () => activeChart(), turnOnDisc = (uhpAngle) => uhpAngle;
 const disc = {
   kind: '', cellScale: 1,
   setChart: (c, angle) => { hear('disc.setChart'); eff('setChart', c + ' ' + angle); },
@@ -1180,16 +1182,8 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   } else times.collars = 0;
   if (!wantCollar) { page.pane.collarFast = false; fstate.fastCollar = false; }
   const collar = page.pane.collar;
-  disc.kind = m.kind;
-  const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
-  if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
-  disc.setChart(torusPrint?.chart() || activeChart(), torusPrint?.chart() ? 0 : uhpAngle);
-  lastDrawnDark = isDark();
-  if (m.kind === 'E') {
-    if (disc.setRiemannView) disc.setRiemannView(riemannView);
-  }
+  const subE = tellDisc(m, uhpAngle, riemannView);
   if (base.world === 'sphere') {
-    disc.setPeircePan(m.st.peircePan);
     const sKey = m.st.key || encode(m);
     if (!sphereCanonCache || sphereCanonCache.key !== sKey) {
       sphereCanonCache = {
@@ -1325,7 +1319,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   note('phase', phase.movingOverlay, phase.rest); // ~
   const box2 = disc.rect();
   const dpr2 = Math.min(2, window.devicePixelRatio || 1);
-  const chartNow = torusPrint?.chart() || activeChart();
+  const chartNow = chartOnDisc();
   const marksAnchor = marksOn();
   const omitGen = marksAnchor && typeof getOmitGen === 'function' ? getOmitGen() : null;
   const omitKey = omitGen && omitGen.omit ? '|' + omitGen.omit.key : '';
@@ -1394,7 +1388,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     if (ok) {
       sharpAnchor.reused++;
       page.pane.scStale = true;
-      lastFrameReproj = true;
+      last.reproj = true;
       times.scene = 0;
       times.weave = 0;
       times.paint = performance.now() - t1;
@@ -1407,7 +1401,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       return;
     }
   }
-  lastFrameReproj = false;
+  last.reproj = false;
   const linesPlan = ask(planLines(view, phase), { fading, tagsSeeded: getTagsSeeded });
   const useOnlyLines = linesPlan.useOnlyLines;
   note('lines', linesPlan.useOnlyLines); // ~
@@ -1503,7 +1497,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   const fluidDomainNow = fluid.domain ? fluid.domain() : null;
   note('draw', drawPlan.weaving, drawPlan.bare, drawPlan.needMarkUnits, drawPlan.captureSharp, drawPlan.fullOverlay, drawPlan.commas); // ~
   const drawOptsBase = {
-    kind: m.kind, chart: chartNow, uhpAngle: torusPrint?.chart() ? 0 : uhpAngle, scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
+    kind: m.kind, chart: chartNow, uhpAngle: turnOnDisc(uhpAngle), scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
     ...(m.kind === 'E' ? { euclidSubtype: subE || 'wallpaper', riemannView, cellScale: disc.cellScale } : null),
     collar: wantCollar ? collar : [],
     levelGap: drawPlan.ripples ? rippleStep(m) : 0,
@@ -1603,6 +1597,19 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     }
   }
   if (ask(planPlayWarm({ rest, kind: m.kind }), { warmLine: () => playCtrl.hasWarmLine() }).warm) deps.schedulePlayWarm(380);
+}
+
+function tellDisc(m, uhpAngle, riemannView) {
+  disc.kind = m.kind;
+  const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
+  if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
+  disc.setChart(chartOnDisc(), turnOnDisc(uhpAngle));
+  last.dark = isDark();
+  if (m.kind === 'E') {
+    if (disc.setRiemannView) disc.setRiemannView(riemannView);
+  }
+  if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
+  return subE;
 }
 
 // The stage 'pattern.render', from its reading of the clock to the end of that branch: may draw2 be left out of a frame
@@ -1919,16 +1926,26 @@ const SOME_PRINTS = [P('chain'), P('commas'), P('weave'), P('kagome'), P('jets',
 const ONE_OF_EACH = [P('chain'), P('commas'), P('scrolls'), P('drops'), P('weave'), P('kagome'), P('pebbles'), P('ripples'), P('jets', false), P('jets', true), P('clocks')];
 
 // ══════════════════════════════════════ this file's copies are the code ═════════════════════════════════════════
+// planned() and the steps of draw2 that it calls: the file each is in, and its name there.
+const COPIES = {
+  planned: ['page-loop.js', 'draw2'],
+  tellDisc: ['page-loop.js', 'tellDisc'],
+};
 test('the copies are their sources: planned() is draw2 as src/page-loop.js has it, line for line, and legacy() the old text', () => {
   const self = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n');
   const src = fs.readFileSync(new URL('../src/page-loop.js', import.meta.url), 'utf8').split('\n');
+  const head = (name) => self.find((l) => l.startsWith(`function ${name}(`));
   const copy = (name) => { const a = self.findIndex((l) => l.startsWith(`function ${name}(`)), b = self.indexOf('}', a); assert.ok(a > 0 && b > a, name); return self.slice(a + 1, b).filter((l) => !l.endsWith(' // ~')); };
   const first = (was, is) => { const i = was.findIndex((l, k) => l !== is[k]); return i < 0 && was.length === is.length ? '' : `line ${(i < 0 ? Math.min(was.length, is.length) : i) + 1} of the body: the copy has "${(was[i < 0 ? is.length : i] || '(nothing)').trim().slice(0, 110)}", the source "${(is[i < 0 ? was.length : i] || '(nothing)').trim().slice(0, 110)}"`; };
-  // draw2: from the line after its head to its closing brace
-  const a = src.indexOf('  function draw2(preRaw = null, motion = null, allowOnlyLines = false) {'), b = src.indexOf('  function draw3(now, pace = null) {');
-  assert.ok(a > 0 && b > a && src[b - 1] === '' && src[b - 2] === '  }', 'draw2 stands where it stood, before draw3');
+  // draw2 and its steps: each from its head to its closing brace
   const HOW = 'make the same change in the copy (it is the source two spaces to the left, plus the lines that end in // ~), or see the head of this file';
-  assert.equal(first(copy('planned'), src.slice(a + 1, b - 2).map((l) => l.slice(2))), '', `planned() is not draw2 as src/page-loop.js has it: ${HOW}`);
+  for (const [name, [file, its]] of Object.entries(COPIES)) {
+    const lines = fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').split('\n');
+    const a = lines.findIndex((l) => l.startsWith(`  function ${its}(`)), b = lines.indexOf('  }', a);
+    assert.ok(a > 0 && b > a, `${its} stands in src/${file}`);
+    assert.equal(head(name), lines[a].slice(2).replace(`function ${its}(`, `function ${name}(`), `${name}() takes what ${its} takes`);
+    assert.equal(first(copy(name), lines.slice(a + 1, b).map((l) => l.slice(2))), '', `${name}() is not ${its} as src/${file} has it: ${HOW}`);
+  }
   // the stage 'pattern.render': from its reading of the clock to the end of that branch
   const c = src.indexOf('        const nowT = performance.now();'), d = src.indexOf('      } else {', c);
   assert.ok(c > 0 && d > c && src.lastIndexOf('        const nowT = performance.now();') === c, 'the stage reads the clock where it did');

@@ -122,9 +122,9 @@ export function createPageLoop(deps) {
   const edgeBandProbe = createEdgeBandProbe();
   let movesAtFrameEnd = -1;
 
+  // What the last picture was: exposed to its motion, the sharp one moved (planReproject), and in which theme.
+  const last = { blurred: false, reproj: false, dark: isDark() };
   let bareFluidRimKey = '';
-  let lastFrameReproj = false;
-  let lastFrameBlurred = false;
   let animatedScrollFallback = false;
   // A paused view stays fixed. For Voronoi, shorten the last actual
   // exposure over a few draws instead of sharpening every line at once.
@@ -133,11 +133,28 @@ export function createPageLoop(deps) {
   let blurredDrawCount = 0;
   let slideSettleFrames = 0;
   let inLodStill = false;
-  let lastDrawnDark = isDark();
   let sphereCanonCache = null;
   let sphereViewSceneCache = null;
   let markUnitsFor = '';
   let markUnitsCached = null;
+
+  // (the donut, painted: its print has a chart of its own)
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange: () => { page.pane.dirty2 = true; request(); } });
+  const chartOnDisc = () => torusPrint.chart() || activeChart();
+  const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
+  /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
+  function tellDisc(m, uhpAngle, riemannView) {
+    disc.kind = m.kind;
+    const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
+    if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
+    disc.setChart(chartOnDisc(), turnOnDisc(uhpAngle));
+    last.dark = isDark();
+    if (m.kind === 'E') {
+      if (disc.setRiemannView) disc.setRiemannView(riemannView);
+    }
+    if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
+    return subE;
+  }
 
   const workerCollarCache = { key: '', fast: false, collar: null };
   let geoWorkerSeq = 0;
@@ -265,7 +282,7 @@ export function createPageLoop(deps) {
     const m = page.view.m;
     const box = disc.rect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const chartNow = torusPrint?.chart() || activeChart();
+    const chartNow = chartOnDisc();
     const patZoom = getPatZoom();
     const noRim = !m || m.kind === 'B'
       || (m.kind === 'E' && chartNow !== 'proj' && chartNow !== 'riemann')
@@ -298,15 +315,7 @@ export function createPageLoop(deps) {
     const riemannView = page.view.riemannView;
     const patZoom = getPatZoom();
     const feats = page.view.feats;
-    disc.kind = m.kind;
-    const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
-    if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
-    disc.setChart(torusPrint?.chart() || activeChart(), torusPrint?.chart() ? 0 : uhpAngle);
-    lastDrawnDark = isDark();
-    if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
-    if (m.kind === 'E') {
-      if (disc.setRiemannView) disc.setRiemannView(riemannView);
-    }
+    const subE = tellDisc(m, uhpAngle, riemannView);
     const rimKey = bareFluidRimKeyFor();
     times.collars = 0;
     times.scene = 0;
@@ -329,7 +338,7 @@ export function createPageLoop(deps) {
         });
       } else {
         disc.draw({
-          kind: m.kind, chart: torusPrint?.chart() || activeChart(), uhpAngle: torusPrint?.chart() ? 0 : uhpAngle,
+          kind: m.kind, chart: chartOnDisc(), uhpAngle: turnOnDisc(uhpAngle),
           euclidSubtype: subE, riemannView, cellScale: disc.cellScale,
           scene: emptySc, weave: null, woven: false,
           collar: [], levelGap: 0, commas: EMPTY_COMMAS,
@@ -434,16 +443,8 @@ export function createPageLoop(deps) {
     } else times.collars = 0;
     if (!wantCollar) { page.pane.collarFast = false; fstate.fastCollar = false; }
     const collar = page.pane.collar;
-    disc.kind = m.kind;
-    const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
-    if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
-    disc.setChart(torusPrint?.chart() || activeChart(), torusPrint?.chart() ? 0 : uhpAngle);
-    lastDrawnDark = isDark();
-    if (m.kind === 'E') {
-      if (disc.setRiemannView) disc.setRiemannView(riemannView);
-    }
+    const subE = tellDisc(m, uhpAngle, riemannView);
     if (base.world === 'sphere') {
-      disc.setPeircePan(m.st.peircePan);
       const sKey = m.st.key || encode(m);
       if (!sphereCanonCache || sphereCanonCache.key !== sKey) {
         sphereCanonCache = {
@@ -576,7 +577,7 @@ export function createPageLoop(deps) {
     const { movingOverlay, rest } = phase;
     const box2 = disc.rect();
     const dpr2 = Math.min(2, window.devicePixelRatio || 1);
-    const chartNow = torusPrint?.chart() || activeChart();
+    const chartNow = chartOnDisc();
     const marksAnchor = marksOn();
     const omitGen = marksAnchor && typeof getOmitGen === 'function' ? getOmitGen() : null;
     const omitKey = omitGen && omitGen.omit ? '|' + omitGen.omit.key : '';
@@ -643,7 +644,7 @@ export function createPageLoop(deps) {
       if (ok) {
         sharpAnchor.reused++;
         page.pane.scStale = true;
-        lastFrameReproj = true;
+        last.reproj = true;
         times.scene = 0;
         times.weave = 0;
         times.paint = performance.now() - t1;
@@ -656,7 +657,7 @@ export function createPageLoop(deps) {
         return;
       }
     }
-    lastFrameReproj = false;
+    last.reproj = false;
     const linesPlan = ask(planLines(view, phase), { fading, tagsSeeded: getTagsSeeded });
     const useOnlyLines = linesPlan.useOnlyLines;
     const cones = new Set(sel.filter(isFeat).map((e) => featAt.get(keyOf(e)).i)), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c));
@@ -749,7 +750,7 @@ export function createPageLoop(deps) {
     const thetaNow = figureTheta();
     const fluidDomainNow = fluid.domain ? fluid.domain() : null;
     const drawOptsBase = {
-      kind: m.kind, chart: chartNow, uhpAngle: torusPrint?.chart() ? 0 : uhpAngle, scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
+      kind: m.kind, chart: chartNow, uhpAngle: turnOnDisc(uhpAngle), scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
       ...(m.kind === 'E' ? { euclidSubtype: subE || 'wallpaper', riemannView, cellScale: disc.cellScale } : null),
       collar: wantCollar ? collar : [],
       levelGap: drawPlan.ripples ? rippleStep(m) : 0,
@@ -861,12 +862,12 @@ export function createPageLoop(deps) {
     if (!isFluidBare() && disc.namesPending()) { disc.settleNames(); page.pane.dirty2 = true; }
     if (resetLodGov()) page.pane.dirty2 = true;
     fluid.stepForShot(box, k);
-    if (page.pane.dirty2 || preScene || lastFrameBlurred || lastFrameReproj || lastDrawnDark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
+    if (page.pane.dirty2 || preScene || last.blurred || last.reproj || last.dark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
       page.pane.dirty2 = false; fluid.setOverlayDirty(false);
       if (isFluidBare()) draw2BareFluid(); else draw2(preScene, null);
       if (!isFluidBare() && !fluidy()) pageFidelity.sampleNonFluidFidelity();
-      lastFrameBlurred = false;
-      lastFrameReproj = false;
+      last.blurred = false;
+      last.reproj = false;
     } else if (!paneBridge.on && !fluidy()) { disc.redrawGL(); }
     lodGov.justRestored = false;
     fstate.drewNonFluid2 = false;
@@ -888,7 +889,7 @@ export function createPageLoop(deps) {
       fstate.hasConsumedInputSeq = false;
       meter.noteFrameLag(performance.now() - t, t);
       // (is there work for this frame, and of what kind: src/frame-state.js, gate)
-      gateIn.t = t; gateIn.lastFrameBlurred = lastFrameBlurred; gateIn.lastFrameReproj = lastFrameReproj;
+      gateIn.t = t; gateIn.lastFrameBlurred = last.blurred; gateIn.lastFrameReproj = last.reproj;
       frameGate(gateIn, gateAsk, fstate.gate);
       meter.syncPlayPacing(fstate.gate, playCtrl);
       const { fluidRunning, patAnim, st3, surfWant, isAutonomous, hasRealWork } = fstate.gate;
@@ -938,7 +939,7 @@ export function createPageLoop(deps) {
         : !!(disc.blurInfo && disc.blurInfo().blurActive);
       frameDrawCount++;
       if (blurNow) blurredDrawCount++;
-      lastFrameBlurred = blurNow || fstate.fluidShutNow;
+      last.blurred = blurNow || fstate.fluidShutNow;
       if (!blurNow) playExposure = null;
       else if (!still && shown2() && playCtrl.getPlay()?.kind === 'go' && page.print.kind === 'chain' && fstate.motion) {
         playExposure = { model: page.view.m, chart: activeChart(), motion: fstate.motion, t };
@@ -990,7 +991,7 @@ export function createPageLoop(deps) {
         }
       }
       // (does the loop ask for another frame: src/frame-state.js, keep; the frame's end info copies the answer)
-      keepIn.t = t; keepIn.blurNow = blurNow; keepIn.lastFrameReproj = lastFrameReproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
+      keepIn.t = t; keepIn.blurNow = blurNow; keepIn.lastFrameReproj = last.reproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
       frameKeep(keepIn, keepAsk, fstate.end);
       _endInfo.keepGoing = fstate.end.keepGoing;
       _endInfo.flags = page.pane.flagsSnap;
@@ -1112,12 +1113,12 @@ export function createPageLoop(deps) {
     fstate.motion = motion;
     // (does the picture keep moving, and is this frame the rest that sharpens it: src/frame-state.js, afterStep)
     stepIn.phases = phases; stepIn.gliding = gliding; stepIn.swiping = swiping; stepIn.playing = playing;
-    stepIn.didMove = didMove; stepIn.lastFrameBlurred = lastFrameBlurred; stepIn.lastFrameReproj = lastFrameReproj;
+    stepIn.didMove = didMove; stepIn.lastFrameBlurred = last.blurred; stepIn.lastFrameReproj = last.reproj;
     frameAfterStep(stepIn, stepAsk, fstate.step);
     if (fstate.restSnap) resetLodGov();
     if (playExposure && !playing) {
       const age = (t - playExposure.t) / 100;
-      if (age > 0 && age < 1 && fstate.restSnap && lastFrameBlurred && !swiping && !gliding &&
+      if (age > 0 && age < 1 && fstate.restSnap && last.blurred && !swiping && !gliding &&
           !disc.hasHand() && !fstate.hadSlide && !fstate.hadPhase && shown2() && page.print.kind === 'chain' &&
           playExposure.model === m && playExposure.chart === activeChart()) {
         fstate.motion = rampedMotion(playExposure.motion, (1 - age) ** 2 * (1 + 2 * age));
@@ -1133,7 +1134,6 @@ export function createPageLoop(deps) {
     }
   }, { order: 20, perfSpan: false });
 
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange: () => { page.pane.dirty2 = true; request(); } });
   const paintingTorus = () => page.print.torusMode === 'paint';
   loop.registerStage('surface.render', (ctx) => {
     if (!paintingTorus()) renderSurface(ctx);
@@ -1287,7 +1287,7 @@ export function createPageLoop(deps) {
     decSlideSettleFrames: () => { if (slideSettleFrames > 0) slideSettleFrames -= 1; },
     getFrameDrawCount: () => frameDrawCount,
     getBlurredDrawCount: () => blurredDrawCount,
-    getLastFrameBlurred: () => lastFrameBlurred,
+    getLastFrameBlurred: () => last.blurred,
     isInLodStill: () => inLodStill,
     setInLodStill: (v) => { inLodStill = !!v; fstate.inLodStill = inLodStill; },
     resetRestOnCentre: () => { camAcc.resetAll(); slideSettleFrames = 0; },
