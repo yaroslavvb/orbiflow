@@ -19,7 +19,7 @@ import { apply3, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, tran
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramBatch, createTex2D, createGlBuffer, deletePrograms } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { cross as cross3, dot as dot3, norm as norm3 } from './gl3-mesh.js';
-import { earClip2D, exposureSpan, TAP_PITCH_PX } from './chain-gl-geom.js';
+import { earClip2D, exposureSpan, signedArea2, TAP_PITCH_PX } from './chain-gl-geom.js';
 import { softEnd, exposureWeights } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
 import { sampleArcS2 } from './sphere-draw.js';
@@ -185,11 +185,11 @@ export function globeMapWindow({ qx0, qx1, qy0, qy1, turn, across, most }) {
  * step had, so a soft end thins nothing out (each pixel lays its own in turn, by its own phase, so what is left
  * between them is grain and not copies). `effective` is the moments in one step, which is what the meter is told.
  */
-export function chooseChartBlurTaps(travelPx, { lowTier = false, soft = 0 } = {}) {
+export function chooseChartBlurTaps(travelPx, { soft = 0 } = {}) {
   const e = soft > 0 ? Math.min(1, soft) : 0;
   // (the same at every quality: a lower one took six where there are ten, and from one frame to the next the picture
   // was two thirds sharper, a few copies of itself in the middle of a turn. "When the quality setting drops, and the
-  // meter flags ghosting, well, this should be fixed", Fri 11 Dec 2026, 17:57. `lowTier` is taken and not used.)
+  // meter flags ghosting, well, this should be fixed", Fri 11 Dec 2026, 17:57.)
   const base = travelPx >= 16 ? 10 : travelPx >= 6 ? 8 : 6;
   const taps = Math.min(SPHERE_CHART_MAX_TAPS, Math.ceil(base * (1 + e) - 1e-9));
   return { taps, effective: Math.max(1, Math.floor(taps / (1 + e) + 1e-9)), steps: 1 + e };
@@ -608,18 +608,21 @@ function loadRibbonWorld(base, M) {
   return m;
 }
 
-/** Draw a small spherical cap (disc of angular radius `angRad`) onto a cubemap face. */
-function traceFaceSphereDisc(path, cx, cy, cz, angRad, face, S, segs = 10) {
-  const F = face.F;
-  if (cx * F[0] + cy * F[1] + cz * F[2] < RIBBON_CLIP) return false;
+/** Two unit directions square to the unit vector (cx, cy, cz) and to each other: [e1x, e1y, e1z, e2x, e2y, e2z]. */
+function tangentFrame(cx, cy, cz) {
   let e1x, e1y, e1z;
   if (Math.abs(cz) < 0.9) { e1x = -cy; e1y = cx; e1z = 0; }
   else { e1x = 0; e1y = cz; e1z = -cy; }
   const l1 = Math.hypot(e1x, e1y, e1z) || 1;
   e1x /= l1; e1y /= l1; e1z /= l1;
-  const e2x = cy * e1z - cz * e1y;
-  const e2y = cz * e1x - cx * e1z;
-  const e2z = cx * e1y - cy * e1x;
+  return [e1x, e1y, e1z, cy * e1z - cz * e1y, cz * e1x - cx * e1z, cx * e1y - cy * e1x];
+}
+
+/** Draw a small spherical cap (disc of angular radius `angRad`) onto a cubemap face. */
+function traceFaceSphereDisc(path, cx, cy, cz, angRad, face, S, segs = 10) {
+  const F = face.F;
+  if (cx * F[0] + cy * F[1] + cz * F[2] < RIBBON_CLIP) return false;
+  const [e1x, e1y, e1z, e2x, e2y, e2z] = tangentFrame(cx, cy, cz);
   const c = Math.cos(angRad), s = Math.sin(angRad);
   const poly = new Array(segs);
   for (let i = 0; i < segs; i++) {
@@ -819,12 +822,17 @@ export function buildDashedRibbons(pts, dashAng, gapAng, closed = true) {
   return out;
 }
 
+/** The two directions a cone or corner mark is drawn along at its point: its frame's own, or any two square to it. */
+function markAxes(c) {
+  if (c.T) return [[c.T[0], c.T[3], c.T[6]], [-c.T[1], -c.T[4], -c.T[7]]];
+  const p = c.p, ref = Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const e1 = norm3(cross3(ref, p));
+  return [e1, cross3(e1, p)];
+}
+
 /**
  * Draw a cone/corner mark at canonical S^2 point `p` with frame `T` onto a cubemap face using
  * the exact local 2x2 gnomonic Jacobian so marks stay 100% conformal across cube edges & corners.
- */
-/**
- * Draw a spherical cone/corner mark projected onto one cube face.
  */
 function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = MARK_FADE, colors = null) {
   const p = c.p;
@@ -843,15 +851,7 @@ function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, alpha = MARK_FA
   const cx = halfS * (1 + u);
   const cy = halfS * (1 + v);
 
-  let e1, e2;
-  if (c.T) {
-    e1 = [c.T[0], c.T[3], c.T[6]];
-    e2 = [-c.T[1], -c.T[4], -c.T[7]];
-  } else {
-    const ref = Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-    e1 = norm3(cross3(ref, p));
-    e2 = cross3(e1, p);
-  }
+  const [e1, e2] = markAxes(c);
   const k = halfS * invZ * invZ;
   const e1F = dot3(e1, F), e1R = dot3(e1, R), e1D = dot3(e1, D);
   const e2F = dot3(e2, F), e2R = dot3(e2, R), e2D = dot3(e2, D);
@@ -915,12 +915,7 @@ function emitLoadedRibbonTris(arr, m, closed, halfAng, col4, roundCaps = false) 
 }
 
 function emitSphereDiscTris(arr, cx, cy, cz, angRad, col4, segs = 12) {
-  let e1x, e1y, e1z;
-  if (Math.abs(cz) < 0.9) { e1x = -cy; e1y = cx; e1z = 0; }
-  else { e1x = 0; e1y = cz; e1z = -cy; }
-  const l1 = Math.hypot(e1x, e1y, e1z) || 1;
-  e1x /= l1; e1y /= l1; e1z /= l1;
-  const e2x = cy * e1z - cz * e1y, e2y = cz * e1x - cx * e1z, e2z = cx * e1y - cy * e1x;
+  const [e1x, e1y, e1z, e2x, e2y, e2z] = tangentFrame(cx, cy, cz);
   const c = Math.cos(angRad), s = Math.sin(angRad);
   let px0 = c * cx + s * e1x, py0 = c * cy + s * e1y, pz0 = c * cz + s * e1z;
   for (let i = 1; i <= segs; i++) {
@@ -958,12 +953,7 @@ function emitSpherePolyTris(arr, pts, M, col4) {
   const sl = Math.hypot(sx, sy, sz);
   if (!(sl > 1e-6)) return;
   const cx = sx / sl, cy = sy / sl, cz = sz / sl;
-  let e1x, e1y, e1z;
-  if (Math.abs(cz) < 0.9) { e1x = -cy; e1y = cx; e1z = 0; }
-  else { e1x = 0; e1y = cz; e1z = -cy; }
-  const l1 = Math.hypot(e1x, e1y, e1z) || 1;
-  e1x /= l1; e1y /= l1; e1z /= l1;
-  const e2x = cy * e1z - cz * e1y, e2y = cz * e1x - cx * e1z, e2z = cx * e1y - cy * e1x;
+  const [e1x, e1y, e1z, e2x, e2y, e2z] = tangentFrame(cx, cy, cz);
   const xs = new Array(n), ys = new Array(n);
   for (let i = 0; i < n; i++) {
     const p = wPts[i];
@@ -971,12 +961,7 @@ function emitSpherePolyTris(arr, pts, M, col4) {
     xs[i] = (p[0] * e1x + p[1] * e1y + p[2] * e1z) / dz;
     ys[i] = (p[0] * e2x + p[1] * e2y + p[2] * e2z) / dz;
   }
-  let area = 0;
-  for (let i = 0; i < n; i++) {
-    const ni = i + 1 === n ? 0 : i + 1;
-    area += xs[i] * ys[ni] - xs[ni] * ys[i];
-  }
-  if (area < 0) {
+  if (signedArea2(xs, ys) < 0) {
     wPts.reverse();
     xs.reverse();
     ys.reverse();
@@ -1010,15 +995,7 @@ function emitSpherePolyTris(arr, pts, M, col4) {
 function emitConeMarkTris(arr, c, ord, angRad, inkCol4, groundCol4) {
   const p = c.p;
   if (!p) return;
-  let e1, e2;
-  if (c.T) {
-    e1 = [c.T[0], c.T[3], c.T[6]];
-    e2 = [-c.T[1], -c.T[4], -c.T[7]];
-  } else {
-    const ref = Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-    e1 = norm3(cross3(ref, p));
-    e2 = cross3(e1, p);
-  }
+  const [e1, e2] = markAxes(c);
   const mapTan = (u, v) => norm3([
     p[0] + angRad * (u * e1[0] + v * e2[0]),
     p[1] + angRad * (u * e1[1] + v * e2[1]),
@@ -1219,6 +1196,62 @@ const FLUID_COMPOSITE_GLSL = `
   float fa = clamp(acc4.a * rimCov, 0.0, 1.0);
   o = vec4(fluidSrgb * fa, fa);`;
 
+// The pixel's place q on the ball's disc, in radii, held just inside the rim.
+const GLOBE_DISC_GLSL = `
+  vec2 q = (cssPos - uCenter) / uRpx;
+  float r2 = dot(q, q);
+  if (r2 >= 0.9999) {
+    q *= inversesqrt(max(1e-8, r2)) * 0.9999;
+    r2 = dot(q, q);
+  }`;
+
+// The projective (3) and the equal-area (4) disc: the pixel's place uv in radii held just inside the rim, and the rim's
+// own cover.
+const CHART_DISC_GLSL = `
+  vec2 uv = (cssPos - uCenter) / uSphereScale;
+  float r2 = dot(uv, uv);
+  if (r2 >= 0.9999) {
+    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
+    r2 = dot(uv, uv);
+  }`;
+const CHART_RIM_COV_GLSL = `
+    float dRim = length(cssPos - uCenter) - uSphereScale;
+    float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
+    float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
+    if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;`;
+
+// The point p of the ball (in the screen's frame) that each flat chart shows at a place.
+const CHART_POINT_GLSL = {
+  Stereo: `
+  vec2 uv = (cssPos - uCenter) / uSphereScale;
+  float r2 = dot(uv, uv);
+  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);`,
+  Peirce: `
+  vec2 z = (cssPos - uCenter) / uSphereScale - uPeircePan;
+  vec3 p = peirceToS2Fast(z, uPeirceLut, uUsePeirceLut);`,
+  ProjDisc: `${CHART_DISC_GLSL}
+  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);`,
+  Lambert: `${CHART_DISC_GLSL}
+  vec3 p = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);`,
+};
+/** What the ball holds at a place of each flat chart: sample<chart>At, or with `n` = 4 its marks' colour and alpha. */
+const chartSamplers = (n = '') => Object.entries(CHART_POINT_GLSL).map(([chart, point]) => `vec${n || 3} sample${chart}At${n}(vec2 cssPos) {${point}
+  return sampleSphere${n}(uViewT * p);
+}`);
+
+/**
+ * The flat charts' moments over the exposure, each the ball read where the pixel's point has turned to by then (`n` = 4:
+ * the fluid's marks). Peirce's view slides as well, so there the point itself is found at each moment (`slides`).
+ */
+const chartTaps = (n, indent, slides = false) => `for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
+  if (j >= uTaps) break;
+  float u = (float(j) + ph) * invT;${slides ? `
+  vec3 pSc = peirceToS2Fast(baseZ - (uPeircePan - uPeirceDelta * u), uPeirceLut, uUsePeirceLut);` : ''}
+  vec3 pRot = rotVec(uOmegaT * u, ${slides ? 'pSc' : 'pScreen'});
+  float w = shutW(u);
+  acc${n} += w * sampleSphere${n}(uViewT * pRot);
+  wSum += w;
+}`.replace(/^/gm, indent);
 // 3D Globe: 4-tap RGSSAA at rest or the shutter directly from the mipmapped SRGB8_ALPHA8 cubemap.
 // Kept separate from PEIRCE_GLSL so initial 3D Globe load compiles in < 5 ms (no Jacobi theta trig loops!).
 const SPHERE_REST_FS = `${GLSL_HEAD}uniform samplerCube uCube;
@@ -1238,13 +1271,7 @@ out vec4 o;
 ${GLOBE_SHADE_GLSL}
 ${SPHERE_SAMPLE_GLSL}
 
-vec3 globePoint(vec2 cssPos) {
-  vec2 q = (cssPos - uCenter) / uRpx;
-  float r2 = dot(q, q);
-  if (r2 >= 0.9999) {
-    q *= inversesqrt(max(1e-8, r2)) * 0.9999;
-    r2 = dot(q, q);
-  }
+vec3 globePoint(vec2 cssPos) {${GLOBE_DISC_GLSL}
   vec3 p = vec3(q.x, q.y, sqrt(max(0.0, 1.0 - r2)));
   return p;
 }
@@ -1313,81 +1340,14 @@ ${SPHERE_SAMPLE_GLSL}
 ${PEIRCE_GLSL}
 ${PEIRCE_LUT_GLSL}
 
-vec3 sampleStereoAt(vec2 cssPos) {
-  vec2 uv = (cssPos - uCenter) / uSphereScale;
-  float r2 = dot(uv, uv);
-  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
-  return sampleSphere(uViewT * p);
-}
+${chartSamplers().join('\n\n')}
 
-vec3 samplePeirceAt(vec2 cssPos) {
-  vec2 z = (cssPos - uCenter) / uSphereScale - uPeircePan;
-  vec3 p = peirceToS2Fast(z, uPeirceLut, uUsePeirceLut);
-  return sampleSphere(uViewT * p);
-}
-
-vec3 sampleProjDiscAt(vec2 cssPos) {
-  vec2 uv = (cssPos - uCenter) / uSphereScale;
-  float r2 = dot(uv, uv);
-  if (r2 >= 0.9999) {
-    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
-    r2 = dot(uv, uv);
-  }
-  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
-  return sampleSphere(uViewT * p);
-}
-
-vec3 sampleLambertAt(vec2 cssPos) {
-  vec2 uv = (cssPos - uCenter) / uSphereScale;
-  float r2 = dot(uv, uv);
-  if (r2 >= 0.9999) {
-    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
-    r2 = dot(uv, uv);
-  }
-  vec3 p = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
-  return sampleSphere(uViewT * p);
-}
-
-vec4 sampleStereoAt4(vec2 cssPos) {
-  vec2 uv = (cssPos - uCenter) / uSphereScale;
-  float r2 = dot(uv, uv);
-  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
-  return sampleSphere4(uViewT * p);
-}
-vec4 samplePeirceAt4(vec2 cssPos) {
-  vec2 z = (cssPos - uCenter) / uSphereScale - uPeircePan;
-  vec3 p = peirceToS2Fast(z, uPeirceLut, uUsePeirceLut);
-  return sampleSphere4(uViewT * p);
-}
-vec4 sampleProjDiscAt4(vec2 cssPos) {
-  vec2 uv = (cssPos - uCenter) / uSphereScale;
-  float r2 = dot(uv, uv);
-  if (r2 >= 0.9999) {
-    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
-    r2 = dot(uv, uv);
-  }
-  vec3 p = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
-  return sampleSphere4(uViewT * p);
-}
-vec4 sampleLambertAt4(vec2 cssPos) {
-  vec2 uv = (cssPos - uCenter) / uSphereScale;
-  float r2 = dot(uv, uv);
-  if (r2 >= 0.9999) {
-    uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
-    r2 = dot(uv, uv);
-  }
-  vec3 p = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
-  return sampleSphere4(uViewT * p);
-}
+${chartSamplers(4).join('\n')}
 
 void main() {
   vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
   float px = 1.0 / max(1.0, uDpr);
-  if (uSphereChart == 3 || uSphereChart == 4) {
-    float dRim = length(cssPos - uCenter) - uSphereScale;
-    float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
-    float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
-    if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;
+  if (uSphereChart == 3 || uSphereChart == 4) {${CHART_RIM_COV_GLSL}
     if (uFluidMarks > 0.5) {
       vec4 acc4 = uSphereChart == 3 ? ${rgss4('sampleProjDiscAt4')} : ${rgss4('sampleLambertAt4')};
       ${FLUID_COMPOSITE_GLSL}
@@ -1486,13 +1446,7 @@ ${GLOBE_SHADE_GLSL}
 ${SPHERE_SAMPLE_GLSL}
 
 void main() {${GLOBE_RIM_COV_GLSL}
-
-  vec2 q = (cssPos - uCenter) / uRpx;
-  float r2 = dot(q, q);
-  if (r2 >= 0.9999) {
-    q *= inversesqrt(max(1e-8, r2)) * 0.9999;
-    r2 = dot(q, q);
-  }
+${GLOBE_DISC_GLSL}
   vec3 pScreen = vec3(q.x, q.y, sqrt(max(0.0, 1.0 - r2)));
   vec3 pj = uStartRot * pScreen;
   float invSpan = uInvSpan > 0.001 ? uInvSpan : ${(0.5 / GLOBE_MAP_RMAX).toFixed(8)};
@@ -1599,11 +1553,7 @@ void main() {
   vec3 acc = vec3(0.0);
   float wSum = 0.0;
 
-  if (uSphereChart == 3 || uSphereChart == 4) {
-    float dRim = length(cssPos - uCenter) - uSphereScale;
-    float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
-    float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
-    if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;
+  if (uSphereChart == 3 || uSphereChart == 4) {${CHART_RIM_COV_GLSL}
     vec2 uv = baseZ;
     float r2 = dot(uv, uv);
     if (r2 >= 0.9999) {
@@ -1615,26 +1565,12 @@ void main() {
       : vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
     if (uFluidMarks > 0.5) {
       vec4 acc4 = vec4(0.0);
-      for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
-        if (j >= uTaps) break;
-        float u = (float(j) + ph) * invT;
-        vec3 pRot = rotVec(uOmegaT * u, pScreen);
-        float w = shutW(u);
-        acc4 += w * sampleSphere4(uViewT * pRot);
-        wSum += w;
-      }
+${chartTaps(4, '      ')}
       acc4 /= max(1e-5, wSum);
       ${FLUID_COMPOSITE_GLSL}
       return;
     }
-    for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
-      if (j >= uTaps) break;
-      float u = (float(j) + ph) * invT;
-      vec3 pRot = rotVec(uOmegaT * u, pScreen);
-      float w = shutW(u);
-      acc += w * sampleSphere(uViewT * pRot);
-      wSum += w;
-    }
+${chartTaps('', '    ')}
     vec3 rgbLin = acc / max(1e-5, wSum);
     ${GLOBE_COMPOSITE_GLSL}
     return;
@@ -1645,24 +1581,9 @@ void main() {
     if (uSphereChart == 1) {
       float r2 = dot(baseZ, baseZ);
       vec3 pScreen = vec3(2.0 * baseZ, 1.0 - r2) / (1.0 + r2);
-      for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
-        if (j >= uTaps) break;
-        float u = (float(j) + ph) * invT;
-        vec3 pRot = rotVec(uOmegaT * u, pScreen);
-        float w = shutW(u);
-        acc4 += w * sampleSphere4(uViewT * pRot);
-        wSum += w;
-      }
+${chartTaps(4, '      ')}
     } else {
-      for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
-        if (j >= uTaps) break;
-        float u = (float(j) + ph) * invT;
-        vec3 pSc = peirceToS2Fast(baseZ - (uPeircePan - uPeirceDelta * u), uPeirceLut, uUsePeirceLut);
-        vec3 pRot = rotVec(uOmegaT * u, pSc);
-        float w = shutW(u);
-        acc4 += w * sampleSphere4(uViewT * pRot);
-        wSum += w;
-      }
+${chartTaps(4, '      ', true)}
     }
     acc4 /= max(1e-5, wSum);
     float rimCov = 1.0;
@@ -1673,24 +1594,9 @@ void main() {
   if (uSphereChart == 1) {
     float r2 = dot(baseZ, baseZ);
     vec3 pScreen = vec3(2.0 * baseZ, 1.0 - r2) / (1.0 + r2);
-    for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
-      if (j >= uTaps) break;
-      float u = (float(j) + ph) * invT;
-      vec3 pRot = rotVec(uOmegaT * u, pScreen);
-      float w = shutW(u);
-      acc += w * sampleSphere(uViewT * pRot);
-      wSum += w;
-    }
+${chartTaps('', '    ')}
   } else {
-    for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
-      if (j >= uTaps) break;
-      float u = (float(j) + ph) * invT;
-      vec3 pSc = peirceToS2Fast(baseZ - (uPeircePan - uPeirceDelta * u), uPeirceLut, uUsePeirceLut);
-      vec3 pRot = rotVec(uOmegaT * u, pSc);
-      float w = shutW(u);
-      acc += w * sampleSphere(uViewT * pRot);
-      wSum += w;
-    }
+${chartTaps('', '    ', true)}
   }
   o = vec4(linToSrgb(acc / max(1e-5, wSum)), 1.0);
 }`;
