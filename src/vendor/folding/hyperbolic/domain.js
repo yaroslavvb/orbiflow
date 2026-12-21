@@ -42,8 +42,8 @@
 // which h2.js's classify does not know: its `motion` is { kind: 'parabolic', A, A2 } with g = I + A, A³ = 0, so that
 // the motion from the identity to g is s -> I + s A + (s² − s) / 2 A² (tiling.js).
 
-import { form, onSheet, unit, apply, inv, det, mul, matEquals, dist, toKlein, fromKlein, angleAt, classify } from './h2.js';
-import { TIP_DEPTH, towardRim, halfOf } from './kaleido.js';
+import { form, onSheet, unit, apply, inv, det, matEquals, dist, toKlein, fromKlein, polygonArea, angleAt, classify, motionOf } from './h2.js';
+import { TIP_DEPTH, towardRim, halfOf, middle } from './kaleido.js';
 
 const MERGE = 1e-9;      // Klein distance under which two vertices are one
 
@@ -100,15 +100,56 @@ function openLines(K, cells) {
 /** An edge of the tile along the line of an open side: no element of the group pairs it. */
 const openEdge = (ln) => ({ g: null, cell: ln.cell, kind: 'open', motion: { kind: 'open' }, partner: -1, cls: -1, halfTurn: false, normal: ln.n, h: ln.h, flip: false, side: ln.side });
 
-/** Is the motion g (orientation kept) parabolic: one fixed point, on the rim. Its trace is 3, and it is not the identity. */
-const parabolic = (g) => det(g) > 0 && Math.abs(g[0] + g[4] + g[8] - 3) < 1e-9 && !matEquals(g, [1, 0, 0, 0, 1, 0, 0, 0, 1], 1e-9);
-/** An edge's motion: classify's, or { kind: 'parabolic', A, A2 } (g = I + A, A2 = A²). */
-function motionOf(g) {
-  if (!parabolic(g)) return classify(g);
-  const A = g.slice();
-  A[0] -= 1; A[4] -= 1; A[8] -= 1;
-  return { kind: 'parabolic', A, A2: mul(A, A) };
+/**
+ * The polygon that the copies of the seed p within `reach`, and the waists of the funnels (see the head of this file),
+ * leave of the Klein disc: { V, L, near, lines }. V: its corners; L: for each side the number of what cut it, a
+ * neighbour's in `near`, a waist's in `lines` after those, −1 for a side of the square it all starts from. The cells
+ * whose middles lie within `around` of p are looked through.
+ */
+function cutByNeighbours(O, p, reach, around) {
+  const every = O.K.cellsNear(p, around), cells = every.filter((c) => c.word.length > 0 && O.inG(c)), lines = openLines(O.K, every), near = [];
+  for (const c of cells) {
+    const q = onSheet(apply(c.M, p)), d = dist(p, q);
+    if (d < 1e-7 || d > reach) continue;
+    near.push({ cell: c, q, d });
+  }
+  near.sort((a, b) => a.d - b.d);
+  let V = [[-2, -2], [2, -2], [2, 2], [-2, 2]], L = [-1, -1, -1, -1];
+  const cut = (h, label) => {
+    [V, L] = clip(V, L, h, label, 1e-11);
+    if (V.length < 3) throw new Error(`${O.id}: the tile vanished while clipping`);
+  };
+  near.forEach((nb, i) => {
+    // scale-free tolerance: the bisector's own Klein distance
+    const { q } = nb, h = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], s = Math.hypot(h[0], h[1]) || 1;
+    nb.h = [h[0] / s, h[1] / s, h[2] / s];
+    cut(nb.h, i);
+  });
+  lines.forEach((ln, j) => cut(ln.h, near.length + j));
+  tidy(V, L);
+  return { V, L, near, lines };
 }
+/** The unit normal of the bisector of the points p and q, pointing to p's side. */
+const bisector = (p, q) => unit([p[0] - q[0], p[1] - q[1], p[2] - q[2]]);
+/** An edge of the tile toward a neighbour (cutByNeighbours): its motion, and its inward normal. */
+const cutEdge = (nb, motion, normal) => ({ g: nb.cell.M, cell: nb.cell, kind: motion.kind === 'reflection' ? 'mirror' : 'cut', motion, partner: -1, cls: -1,
+  halfTurn: motion.kind === 'rotation' && Math.abs(Math.abs(motion.angle) - Math.PI) < 1e-7, normal, h: nb.h, flip: det(nb.cell.M) < 0 });
+/** Each edge's partner and zipper, set in place. -> how many zippers there are */
+function pairEdges(O, edges) {
+  let classes = 0;
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.kind === 'mirror' || e.kind === 'open') { e.partner = i; continue; }
+    if (e.partner >= 0) continue;
+    const gi = inv(e.g), j = edges.findIndex((f) => f.g && matEquals(f.g, gi, 1e-7));
+    if (j < 0) throw new Error(`${O.id}: an edge of the tile has no partner`);
+    e.partner = j; edges[j].partner = i;
+    e.cls = edges[j].cls = classes++;
+  }
+  return classes;
+}
+/** The tile's own test of a point of the hyperboloid: on the inner side of every edge. */
+const insideOf = (edges) => (x, eps = 0) => { for (const e of edges) if (form(x, e.normal) < -eps) return false; return true; };
 
 /**
  * The tile of an orbifold with a corner at infinity (see the head of this file).
@@ -125,63 +166,26 @@ function cuspedDomain(O, p) {
   let reach = Math.max(4.2 * K.inradius + 2 * off, 2.05 * far), V = null, L = null, near = null, found = false, onRim = null, normals = null, angles = null, area = 0, lines = [];
   for (let round = 0; round < 16 && !found; round++, reach *= 1.3) {
     // (the copy of the seed in a cell is as far from the cell's middle as the seed is from T's)
-    const every = K.cellsNear(p, reach + off + 1e-9), cells = every.filter((c) => c.word.length > 0 && O.inG(c));
-    lines = openLines(K, every);
-    near = [];
-    for (const c of cells) {
-      const q = onSheet(apply(c.M, p)), d = dist(p, q);
-      if (d < 1e-7 || d > reach) continue;
-      near.push({ cell: c, q, d });
-    }
-    near.sort((a, b) => a.d - b.d);
-    V = [[-2, -2], [2, -2], [2, 2], [-2, 2]]; L = [-1, -1, -1, -1];
-    for (let i = 0; i < near.length; i++) {
-      const q = near[i].q, h = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-      near[i].h = h;
-      const s = Math.hypot(h[0], h[1]) || 1;
-      [V, L] = clip(V, L, [h[0] / s, h[1] / s, h[2] / s], i, 1e-11);
-      if (V.length < 3) throw new Error(`${O.id}: the tile vanished while clipping`);
-    }
-    // (the waists of the funnels: see the head of this file)
-    for (let j = 0; j < lines.length; j++) { [V, L] = clip(V, L, lines[j].h, near.length + j, 1e-11); if (V.length < 3) throw new Error(`${O.id}: the tile vanished while clipping`); }
-    tidy(V, L);
+    ({ V, L, near, lines } = cutByNeighbours(O, p, reach, reach + off + 1e-9));
     if (L.some((l) => l < 0) || V.some((v) => v[0] * v[0] + v[1] * v[1] > 1 + 1e-9)) continue;
     const n = V.length;
     onRim = V.map((v) => Math.abs(v[0] * v[0] + v[1] * v[1] - 1) <= 1e-9);
-    normals = L.map((l) => (l >= near.length ? lines[l - near.length].n : unit([p[0] - near[l].q[0], p[1] - near[l].q[1], p[2] - near[l].q[2]])));
+    normals = L.map((l) => (l >= near.length ? lines[l - near.length].n : bisector(p, near[l].q)));
     // (the angle between two edges, from their inward normals: form(n, m) = −cos of it)
     angles = V.map((v, i) => (onRim[i] ? 0 : Math.acos(Math.max(-1, Math.min(1, -form(normals[(i + n - 1) % n], normals[i]))))));
-    area = (n - 2) * Math.PI - angles.reduce((sum, a) => sum + a, 0);
+    area = polygonArea(angles);
     found = Math.abs(area - O.area) < 1e-6;
   }
   if (!found) throw new Error(`${O.id}: the tile was not found (its neighbours within ${reach.toFixed(1)} do not close it)`);
-  const n = V.length;
   const xi = V.map((v, i) => { if (!onRim[i]) return null; const l = Math.hypot(v[0], v[1]); return [v[0] / l, v[1] / l, 1]; });
   const verts = V.map((v, i) => (onRim[i] ? towardRim(p, xi[i], TIP_DEPTH) : fromKlein(v[0], v[1])));
   const poly = V.map((v, i) => (onRim[i] ? toKlein(verts[i]) : v));
-  const edges = L.map((l, i) => {
-    if (l >= near.length) return openEdge(lines[l - near.length]);
-    const nb = near[l], g = nb.cell.M, h = nb.h, s = Math.hypot(h[0], h[1]) || 1, cls0 = motionOf(g);
-    return { g, cell: nb.cell, kind: cls0.kind === 'reflection' ? 'mirror' : 'cut', motion: cls0, partner: -1, cls: -1,
-      halfTurn: cls0.kind === 'rotation' && Math.abs(Math.abs(cls0.angle) - Math.PI) < 1e-7, normal: normals[i], h: [h[0] / s, h[1] / s, h[2] / s], flip: det(g) < 0 };
-  });
-  let classes = 0;
-  for (let i = 0; i < n; i++) {
-    const e = edges[i];
-    if (e.kind === 'mirror' || e.kind === 'open') { e.partner = i; continue; }
-    if (e.partner >= 0) continue;
-    const gi = inv(e.g);
-    let j = -1;
-    for (let k = 0; k < n; k++) if (edges[k].g && matEquals(edges[k].g, gi, 1e-7)) { j = k; break; }
-    if (j < 0) throw new Error(`${O.id}: an edge of the tile has no partner`);
-    e.partner = j; edges[j].partner = i;
-    e.cls = edges[j].cls = classes++;
-  }
+  const edges = L.map((l, i) => (l >= near.length ? openEdge(lines[l - near.length]) : cutEdge(near[l], motionOf(near[l].cell.M), normals[i])));
+  const classes = pairEdges(O, edges);
   let radius = 0, body = 0;
   verts.forEach((v, i) => { const d = dist(p, v); radius = Math.max(radius, d); if (!onRim[i]) body = Math.max(body, d); });
   if (!(body > 0)) body = 2 * K.inradius;
-  const contains = (x, eps = 0) => { for (const e of edges) if (form(x, e.normal) < -eps) return false; return true; };
-  return { O, seed: p, poly, verts, edges, classes, angles, area, contains, centre: p.slice(), radius, cusped: true, ideal: onRim, xi, body };
+  return { O, seed: p, poly, verts, edges, classes, angles, area, contains: insideOf(edges), centre: p.slice(), radius, cusped: true, ideal: onRim, xi, body };
 }
 
 export function buildDomain(O, seed) {
@@ -198,27 +202,7 @@ export function buildDomain(O, seed) {
   let reach = K.tight ? 2.05 * Math.max(...K.verts.map((v) => dist(p, v))) : 2.1 * K.margin, V = null, L = null, near = null, lines = [];
   const slack = K.tight ? off + 1e-9 : K.margin;
   for (let round = 0; round < 8; round++) {
-    const every = K.cellsNear(p, reach + slack), cells = every.filter((c) => c.word.length > 0 && O.inG(c));
-    lines = openLines(K, every);
-    near = [];
-    for (const c of cells) {
-      const q = onSheet(apply(c.M, p)), d = dist(p, q);
-      if (d < 1e-7 || d > reach) continue;
-      near.push({ cell: c, q, d });
-    }
-    near.sort((a, b) => a.d - b.d);
-    V = [[-2, -2], [2, -2], [2, 2], [-2, 2]]; L = [-1, -1, -1, -1];
-    for (let i = 0; i < near.length; i++) {
-      const q = near[i].q, h = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-      near[i].h = h;
-      // scale-free tolerance: the bisector's own Klein distance
-      const s = Math.hypot(h[0], h[1]) || 1;
-      [V, L] = clip(V, L, [h[0] / s, h[1] / s, h[2] / s], i, 1e-11);
-      if (V.length < 3) throw new Error(`${O.id}: the tile vanished while clipping`);
-    }
-    // (the waists of the funnels: see the head of this file)
-    for (let j = 0; j < lines.length; j++) { [V, L] = clip(V, L, lines[j].h, near.length + j, 1e-11); if (V.length < 3) throw new Error(`${O.id}: the tile vanished while clipping`); }
-    tidy(V, L);
+    ({ V, L, near, lines } = cutByNeighbours(O, p, reach, reach + slack));
     let far = Infinity;
     if (!L.some((l) => l < 0) && V.every((v) => v[0] * v[0] + v[1] * v[1] < 1)) {
       far = 0;
@@ -230,35 +214,15 @@ export function buildDomain(O, seed) {
   if (L.some((l) => l < 0)) throw new Error(`${O.id}: the tile is not closed (too few neighbours)`);
   for (const v of V) if (v[0] * v[0] + v[1] * v[1] >= 1) throw new Error(`${O.id}: the tile reaches the rim`);
   const n = V.length, verts = V.map((v) => fromKlein(v[0], v[1]));
-  const edges = L.map((l) => {
-    if (l >= near.length) return openEdge(lines[l - near.length]);
-    const nb = near[l], g = nb.cell.M, h = nb.h, s = Math.hypot(h[0], h[1]) || 1;
-    const normal = unit([p[0] - nb.q[0], p[1] - nb.q[1], p[2] - nb.q[2]]);
-    const cls0 = classify(g);
-    return { g, cell: nb.cell, kind: cls0.kind === 'reflection' ? 'mirror' : 'cut', motion: cls0, partner: -1, cls: -1,
-      halfTurn: cls0.kind === 'rotation' && Math.abs(Math.abs(cls0.angle) - Math.PI) < 1e-7, normal, h: [h[0] / s, h[1] / s, h[2] / s], flip: det(g) < 0 };
-  });
-  let classes = 0;
-  for (let i = 0; i < n; i++) {
-    const e = edges[i];
-    if (e.kind === 'mirror' || e.kind === 'open') { e.partner = i; continue; }
-    if (e.partner >= 0) continue;
-    const gi = inv(e.g);
-    let j = -1;
-    for (let k = 0; k < n; k++) if (edges[k].g && matEquals(edges[k].g, gi, 1e-7)) { j = k; break; }
-    if (j < 0) throw new Error(`${O.id}: an edge of the tile has no partner`);
-    e.partner = j; edges[j].partner = i;
-    e.cls = edges[j].cls = classes++;
-  }
+  const edges = L.map((l) => (l >= near.length ? openEdge(lines[l - near.length]) : cutEdge(near[l], classify(near[l].cell.M), bisector(p, near[l].q))));
+  const classes = pairEdges(O, edges);
   const angles = [];
   for (let i = 0; i < n; i++) angles.push(angleAt(verts[(i + n - 1) % n], verts[i], verts[(i + 1) % n]));
-  const area = (n - 2) * Math.PI - angles.reduce((s, a) => s + a, 0);
   // a disc that holds it: about the middle of its vertices
-  const mid = onSheet(verts.reduce((s, v) => [s[0] + v[0], s[1] + v[1], s[2] + v[2]], [0, 0, 0]));
+  const mid = middle(verts);
   let radius = 0;
   for (const v of verts) radius = Math.max(radius, dist(mid, v));
-  const contains = (x, eps = 0) => { for (const e of edges) if (form(x, e.normal) < -eps) return false; return true; };
-  return { O, seed: p, poly: V, verts, edges, classes, angles, area, contains, centre: mid, radius };
+  return { O, seed: p, poly: V, verts, edges, classes, angles, area: polygonArea(angles), contains: insideOf(edges), centre: mid, radius };
 }
 
 /**

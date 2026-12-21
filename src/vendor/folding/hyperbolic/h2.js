@@ -119,6 +119,13 @@ function kernel(A, lambda) {
   return best;
 }
 
+/** The slide along the geodesic with unit normal `normal` that takes it to itself as g does: { kind, normal, base, dir, length }. */
+function slideOf(kind, normal, g) {
+  const base = footOn(normal, ORIGIN), gb = apply(g, base);
+  const ch = Math.max(1, -form(base, gb)), length = Math.acosh(ch), sh = Math.sqrt(ch * ch - 1) || 1;
+  const dir = [(gb[0] - ch * base[0]) / sh, (gb[1] - ch * base[1]) / sh, (gb[2] - ch * base[2]) / sh];
+  return { kind, normal, base, dir, length };
+}
 /**
  * What kind of isometry g is, with what a motion from the identity to g needs:
  *   { kind: 'identity' }
@@ -126,7 +133,8 @@ function kernel(A, lambda) {
  *   { kind: 'translation', normal, base, dir, length }  g = translationAlong(base, dir, normal, length), length > 0
  *   { kind: 'reflection', normal }                      g = reflection(normal)
  *   { kind: 'glide', normal, base, dir, length }        g = reflection(normal) ∘ translationAlong(base, dir, normal, length)
- * (A parabolic isometry, which no compact orbifold has, is reported as a translation of length 0 about a far axis.)
+ * (A parabolic isometry, which no compact orbifold has, is reported as a translation of length 0 about a far axis:
+ * motionOf knows it.)
  */
 export function classify(g, eps = 1e-9) {
   const d = det(g), tr = g[0] + g[4] + g[8];
@@ -137,18 +145,21 @@ export function classify(g, eps = 1e-9) {
       const centre = onSheet(v), T = boost(centre), h = mul(mul(inv(T), g), T);
       return { kind: 'rotation', centre, angle: Math.atan2(h[3], h[0]) };
     }
-    const normal = unit(v), base = footOn(normal, ORIGIN), gb = apply(g, base);
-    const ch = Math.max(1, -form(base, gb)), length = Math.acosh(ch), sh = Math.sqrt(ch * ch - 1) || 1;
-    const dir = [(gb[0] - ch * base[0]) / sh, (gb[1] - ch * base[1]) / sh, (gb[2] - ch * base[2]) / sh];
-    return { kind: 'translation', normal, base, dir, length };
+    return slideOf('translation', unit(v), g);
   }
   const normal = unit(kernel(g, -1));
   const t = mul(reflection(normal), g);                      // what is left along the axis
   if (matEquals(t, ident(), 1e-8)) return { kind: 'reflection', normal };
-  const base = footOn(normal, ORIGIN), gb = apply(t, base);
-  const ch = Math.max(1, -form(base, gb)), length = Math.acosh(ch), sh = Math.sqrt(ch * ch - 1) || 1;
-  const dir = [(gb[0] - ch * base[0]) / sh, (gb[1] - ch * base[1]) / sh, (gb[2] - ch * base[2]) / sh];
-  return { kind: 'glide', normal, base, dir, length };
+  return slideOf('glide', normal, t);
+}
+/** Is the motion g (orientation kept) parabolic: one fixed point, on the rim. Its trace is 3, and it is not the identity. */
+const parabolic = (g) => det(g) > 0 && Math.abs(g[0] + g[4] + g[8] - 3) < 1e-9 && !matEquals(g, ident(), 1e-9);
+/** An edge's motion: classify's, or { kind: 'parabolic', A, A2 } (g = I + A, A2 = A²). */
+export function motionOf(g) {
+  if (!parabolic(g)) return classify(g);
+  const A = g.slice();
+  A[0] -= 1; A[4] -= 1; A[8] -= 1;
+  return { kind: 'parabolic', A, A2: mul(A, A) };
 }
 
 /** The hyperbolic area of a geodesic polygon with the interior angles given: (k − 2) π − their sum. */

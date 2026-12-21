@@ -1,6 +1,6 @@
 // unfold-handle.js — Unfold for orientable surfaces with handles: cut handles open, ball unfolds like a book into a hyperbolic tile and Poincaré disc tiling. Pure: no DOM, no WebGL.
 
-import { form, onSheet, mul, apply, inv, det, ident, matEquals, meet, reflection, rotation, boost, toDisc, toKlein, fromKlein, dist, classify, lineThrough, footOn, polygonArea, angleAt } from './vendor/folding/hyperbolic/h2.js';
+import { form, onSheet, mul, apply, inv, ident, matEquals, meet, reflection, rotation, boost, toDisc, toKlein, fromKlein, dist, motionOf, lineThrough, footOn, polygonArea, angleAt } from './vendor/folding/hyperbolic/h2.js';
 import { rotLine } from './vendor/folding/hyperbolic/h3.js';
 import { tangentialPolygon, rimPoint, towardRim, TIP_DEPTH } from './vendor/folding/hyperbolic/kaleido.js';
 import { axesOf } from './vendor/folding/hyperbolic/orbifolds.js';
@@ -240,14 +240,6 @@ const isMouth = (sd) => sd.type === 'cuff' || sd.type === 'cross';
 const isOpen = (sd) => sd.type === 'open';
 const isMirror = (sd) => sd.type === 'mirror';
 const CROSSCAP_THB = 0.48, CROSSCAP_DOUBLE_FROM = 0.97;
-
-const parabolicMotion = (g) => {
-  if (!(det(g) > 0) || !(Math.abs(g[0] + g[4] + g[8] - 3) < 1e-9) || matEquals(g, ident(), 1e-9)) return null;
-  const A = g.slice();
-  A[0] -= 1; A[4] -= 1; A[8] -= 1;
-  return { kind: 'parabolic', A, A2: mul(A, A) };
-};
-const motionOf = (g) => parabolicMotion(g) || classify(g);
 
 function makeWorld(key, parts) {
   const g = parts.handles | 0, c = parts.cross || 0, cones = parts.cones || [], nc = cones.length, f = parts.funnels || 0, mirrors = parts.mirrors || [];
