@@ -4,6 +4,7 @@
 //   ownStep(step)   a step of the hyperbolic plane that Play makes itself
 //   ride(S)         page-camera.js tells of every step S here, whoever made it
 //   carryPlay(q)    a flat or a round slide, asked at each frame how the view was turned since the last
+//   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
 
 import { isHalfPlane } from './plan-pattern.js';
 import { apply3 } from './gl-math.js';
@@ -108,5 +109,13 @@ export function createPlayCarry({ deps, state, riemannViewOf }) {
     }
   }
 
-  return { ownStep, ride, carryPlay };
+  function leaveView(q, m) {
+    if (m.kind === 'E' && q.axis) {
+      const rv = riemannViewOf();
+      if (rv) q.riemannWas = rv.slice();
+    }
+    if (q.axis || q.orbitAt || (q.t && !q.pan)) q.viewWas = m.st.view.slice();
+  }
+
+  return { ownStep, ride, carryPlay, leaveView };
 }

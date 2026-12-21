@@ -71,7 +71,7 @@ export function verticalPeriodAtOrigin(model, angle) {
 }
 
 /** Cusp-safe UHP fallback line when ORIGIN sits deep inside a cusp with no nearby closed geodesic. */
-export function uhpHighCuspLine(m, uhpAngle, preferDescent = false) {
+export function uhpHighCuspLine(m) {
   if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !cusped(m.st)) return null;
   const t = tileHere(m.geo);
   if (!t) return null;
@@ -100,7 +100,8 @@ function cloneCachedPlayLine(c) {
   return null;
 }
 
-export function createOwnLine({ deps, weaveNow, widerWeave }) {
+export function createOwnLine({ deps, weaves }) {
+  const { weaveNow, widerWeave } = weaves;
   const prewarmCache = new Map();
 
   function lookupCachedLine(m, chartKey, uhpAngle, vSig) {
@@ -166,7 +167,7 @@ export function createOwnLine({ deps, weaveNow, widerWeave }) {
       // High in the pointed end even the closest closed line can be several units
       // sideways. Come back down the cusp first, then look for the upright circuit.
       if (cusped(m.st) && cuspDepth(m) > CUSP_DEPTH_MAX) {
-        const descent = uhpHighCuspLine(m, uhpAngle);
+        const descent = uhpHighCuspLine(m);
         if (descent) return cacheRet(descent);
       }
       const vLen = verticalPeriodAtOrigin(m, uhpAngle);
@@ -198,7 +199,7 @@ export function createOwnLine({ deps, weaveNow, widerWeave }) {
     if (isHalfPlane(chartKind)) {
       const pick = uprightLine(m, W, tiles, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0], widerWeave);
       if (pick) return cacheRet({ F: pick.F, Fi: inv(pick.F), len: pick.len });
-      return uhpHighCuspLine(m, uhpAngle, false);
+      return uhpHighCuspLine(m);
     }
     // Disc & Klein: shortest cusp-safe closed geodesic nearest the middle (fallback within UPRIGHT.DEEP).
     const reach = cuspReach(m, W);

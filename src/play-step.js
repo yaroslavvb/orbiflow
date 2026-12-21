@@ -28,7 +28,8 @@ export function riemannAxisStep(axis, by) {
   };
 }
 
-export function createPlayStep({ deps, state, ownStep, syncPaneRebase, inRing, ringKappaNow }) {
+export function createPlayStep({ deps, state, view, ownStep, syncPaneRebase }) {
+  const { inRing, ringKappaNow } = view;
   // A line's steps depend on the heading and distance alone. Use the loop's spare
   // time after the first tick to lay out the rest of the acceleration and the one
   // step repeated at speed. A new line always replaces its frame, axis or vector.

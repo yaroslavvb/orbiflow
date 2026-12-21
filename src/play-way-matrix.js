@@ -56,7 +56,7 @@ export function isoTargetOf(kind, what, { withLimit = false } = {}) {
 /** What a place's own generator is: a turn about a point, a horocycle about a point at infinity, the mirror, a glide along a crosscap, a slide round a waist. */
 const PLACE_GEN = { cone: 'turn', corner: 'turn', cusp: 'limit', 'ideal-corner': 'limit', mirror: 'mirror', crown: 'mirror', cross: 'glide', port: 'slide', funnel: 'slide', halfFunnel: 'slide' };
 
-export function createWayMatrix({ deps, getTcBase, buildOrbifoldWays, weaveNow, picks }) {
+export function createWayMatrix({ deps, weaves, picks, getTcBase, buildOrbifoldWays }) {
   const { pickMirrorLine, pickOrbitTarget, pickCutTarget } = picks;
 
   function wayMatrix(wayId, customBase = null) {
@@ -118,7 +118,7 @@ export function createWayMatrix({ deps, getTcBase, buildOrbifoldWays, weaveNow, 
           return toDomIso(m, P, mul3(T1, mul3(M0, T0)));
         }
       } else if (m.kind === 'H' && !m.st.elementary) {
-        const W = weaveNow(m);
+        const W = weaves.weaveNow(m);
         const tiles = scene(m, 3.6, { cache: false }).tiles || [];
         if (W) {
           const reach = cuspReach(m, W);

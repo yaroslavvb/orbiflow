@@ -95,13 +95,13 @@ export function createPlayMeters({ deps }) {
     return true;
   }
 
-  function swipeDirDegFor(m, sw) {
-    if (!m || !sw || !sw.steering || !sw.dir) return null;
+  /** Which way a swipe went, in degrees; null for one that went across a frieze. */
+  function swipeDirDegFor(m, dir) {
     if (m.kind === 'E' && deps.isFrieze(m)) {
-      if (Math.abs(sw.dir[0]) < 0.4) return null;
-      return sw.dir[0] >= 0 ? 0 : 180;
+      if (Math.abs(dir[0]) < 0.4) return null;
+      return dir[0] >= 0 ? 0 : 180;
     }
-    const deg = Math.round((Math.atan2(sw.dir[1], sw.dir[0]) * 180 / Math.PI) * 10) / 10;
+    const deg = Math.round((Math.atan2(dir[1], dir[0]) * 180 / Math.PI) * 10) / 10;
     return deg === 0 ? 0 : deg;
   }
 

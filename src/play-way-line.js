@@ -43,7 +43,7 @@ function horoPeriod(m, X) {
   return Number.isFinite(best) ? best : 1;
 }
 
-export function createWayLine({ deps, state, goLine, riemannViewOf, getTcBase, buildOrbifoldWays, weaves, picks }) {
+export function createWayLine({ deps, state, weaves, picks, goLine, riemannViewOf, getTcBase, buildOrbifoldWays }) {
   const { weaveNow, pathDirs, hypLineDirs } = weaves;
   const { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget } = picks;
 

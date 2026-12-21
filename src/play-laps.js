@@ -1,11 +1,17 @@
 // play-laps.js — a slide along a closed line comes back to where it set out. There the picture is stood where it stood, so
 // that hours of Play lose no digit and no copy of the pattern is ever far off.
+//
+//   lapFrom(q)        a hyperbolic slide's laps are counted from here: the poses that one may end in (lapAlts)
+//   relap(q, by)      it has gone `by` further. At the end of a lap the picture is stood on one of those
+//   lapView(q, m)     a flat or a round slide's laps, counted, and its view brought near again
 
 import { lapOf } from './play.js';
 import { lockModelToLine } from './play-line.js';
 import { det, mul, inv, slideRound, tx, tidy } from './hyp.js';
 import { tilesWithin } from './tree.js';
-import { restand } from './model.js';
+import { pan, restand } from './model.js';
+import { modelOfEuclid } from './euclidean.js';
+import { modelOf as modelOfFlat } from './flat.js';
 
 /**
  * Collect the closest standing tile for each (pants, orientation) class near ORIGIN at lap start,
@@ -106,5 +112,60 @@ export function createPlayLaps({ deps }) {
     }
   }
 
-  return { syncPaneRebase, lapFrom, relap };
+  function lapView(q, m) {
+    const lapped = q.len > 0 && q.done >= (q.laps + 1) * q.len;
+    if (m.kind === 'S') {
+      if (lapped) { q.laps = Math.floor(q.done / q.len); orthonormalize3(m.st.view); }
+    } else if (m.kind === 'E') {
+      if (q.axis) { if (lapped) q.laps = Math.floor(q.done / q.len); }
+      else if (q.spin && lapped) { q.laps = Math.floor(q.done / q.len); squareView(m); }
+      else if (q.len > 0 && q.t) hopLaps(q, m);
+      else if (!q.spin && !deps.isFrieze(m) && q.t) hopCells(q, m);
+    }
+  }
+
+  /** The turn of a flat view made one again to the last digit, about the same point. */
+  function squareView(m) {
+    const V = m.st.view;
+    const a = Math.atan2(V[3] - V[1], V[0] + V[4]);
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    m.st.view = [c, -sn, V[2], sn, c, V[5], 0, 0, 1];
+  }
+
+  /** Far out along a closed heading the picture is moved back by whole laps of it. */
+  function hopLaps(q, m) {
+    const vx = m.st.view[2];
+    const vy = m.st.view[5];
+    // A whole lap can only shorten the offset along this heading.
+    // A large perpendicular offset survives every lap. Counting it
+    // made 442 hop between equivalent copies on every single frame.
+    const proj = vx * q.t[0] + vy * q.t[1];
+    if (!(Math.abs(proj) > 32)) return;
+    const stepLaps = Math.max(Math.ceil(4 / q.len), Math.floor(Math.abs(proj) / q.len));
+    const d = (proj >= 0 ? -1 : 1) * stepLaps * q.len;
+    pan(m, [0, 0], [q.t[0] * d, q.t[1] * d]);
+    if (deps.isFrieze(m)) m.st.view[5] = 0;
+    q.laps += stepLaps;
+  }
+
+  /** Far out along any other heading, by whole cells of the lattice. */
+  function hopCells(q, m) {
+    const vx = m.st.view[2], vy = m.st.view[5];
+    if (!(Math.hypot(vx, vy) > 32)) return;
+    const lat = m.euclid ? modelOfEuclid(m.st) : modelOfFlat(m.st);
+    if (!lat || !lat.v1 || !lat.v2) return;
+    const V = m.st.view, { v1, v2 } = lat;
+    const e1x = V[0] * v1[0] + V[1] * v1[1], e1y = V[3] * v1[0] + V[4] * v1[1];
+    const e2x = V[0] * v2[0] + V[1] * v2[1], e2y = V[3] * v2[0] + V[4] * v2[1];
+    const area = e1x * e2y - e1y * e2x;
+    if (!(Math.abs(area) > 1e-9)) return;
+    const a = Math.round((vx * e2y - vy * e2x) / area);
+    const b = Math.round((e1x * vy - e1y * vx) / area);
+    if (!a && !b) return;
+    pan(m, [0, 0], [-(a * e1x + b * e2x), -(a * e1y + b * e2y)]);
+    q.laps += Math.abs(a) + Math.abs(b);
+  }
+
+  return { syncPaneRebase, lapFrom, relap, lapView };
 }

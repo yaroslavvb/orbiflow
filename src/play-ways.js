@@ -13,7 +13,7 @@ import { createGenNamer, placeIcon, wordName, handleName, tellApart } from './ge
 import { toPicIso } from './play-iso.js';
 import { coneFeaturesOf } from './play-way-near.js';
 
-export function createPlayWays({ deps, playViewKey, getTcBase, weaveNow }) {
+export function createPlayWays({ deps, weaves, playViewKey, getTcBase }) {
   let waysCache = { key: '', list: [], meta: null };
 
   // Play's list of paths. Each way has the name of the generator it follows (gen-names.js: the Fenchel–Nielsen name of
@@ -197,7 +197,7 @@ export function createPlayWays({ deps, playViewKey, getTcBase, weaveNow }) {
         if (stdGlides.length > 0) {
           meta.glides = stdGlides.map((g) => ({ M: g.M }));
         } else {
-          const W = weaveNow(m);
+          const W = weaves.weaveNow(m);
           if ((m.st.X || 0) > 0 || (W && W.classes && W.classes.some((c) => c.glide))) {
             meta.glides = [{ M: null }];
           }

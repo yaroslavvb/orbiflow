@@ -1,7 +1,7 @@
 // play-blend.js — a slide bent from one line into another: the picture's velocity goes from the one line's to the other's
 // while it slides on, and the slide is then on the new line.
 
-import { refoot, flowAt, lineAt } from './play-keep.js';
+import { refoot, cosApart, lineAt } from './play-keep.js';
 import { inv, mul, tidy, rot, frameAt, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
 import { cuspDepth, placed, CUSP_DEPTH_MAX } from './model.js';
@@ -127,11 +127,8 @@ export function createPlayBlend({ deps, ownStep, lapFrom }) {
       q.F = F1r.F; q.Fi = F1r.Fi; q.len = target.len; q.blend = null; lapFrom(q);
       return true;
     }
-    const f0 = flowAt(F0r.F, F0r.Fi), f1 = flowAt(F1r.F, F1r.Fi);
-    const sp0 = Math.hypot(f0[0], f0[1]) || 1, sp1 = Math.hypot(f1[0], f1[1]) || 1;
-    const dot = (f0[0] * f1[0] + f0[1] * f1[1]) / (sp0 * sp1);
     const d0 = lineAt(F0r.F, F0r.Fi).d, d1 = lineAt(F1r.F, F1r.Fi).d;
-    if (dot > 0.999 && Math.abs(d0 - d1) < 0.02) {
+    if (cosApart(F0r, F1r) > 0.999 && Math.abs(d0 - d1) < 0.02) {
       q.F = F1r.F; q.Fi = F1r.Fi; q.len = target.len; q.blend = null; lapFrom(q);
       return true;
     }

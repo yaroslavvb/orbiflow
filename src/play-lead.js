@@ -20,7 +20,7 @@ export function coasting(q) {
   return (t) => expmSO21(A.map(x => x * (t - slideTime(t))));
 }
 
-export function createPlayLead({ deps, state, ownStep, lapFrom, playPxPerUnit }) {
+export function createPlayLead({ deps, state, view, ownStep, lapFrom }) {
   function applyUhpLeadToPlay(q, lineF, len, chartKind, uhpAngle, moving = false) {
     if (state.path.dir !== null || !lineF) {
       q.coast = null;
@@ -46,7 +46,7 @@ export function createPlayLead({ deps, state, ownStep, lapFrom, playPxPerUnit })
         endInv = inv(end);
       }
       const F0 = coast ? mul(endInv, lead.F0) : lead.F0;
-      const pxUhp = playPxPerUnit(m);
+      const pxUhp = view.playPxPerUnit(m);
       const baseUhp = pxUhp > 0 ? PLAY.PX_PER_SEC / pxUhp : PLAY.V * PLAY.UHP;
       const ms = Math.max(PLAY_RISE_MS, approachTime(lead, q.v / baseUhp));
       q.F = F0; q.Fi = inv(F0); q.lead = { ...lead, F0, ms, prev: F0, coast, endInv, e: 0, t: 0 };

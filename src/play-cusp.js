@@ -3,6 +3,7 @@
 //
 //   probeLineCusp(m, F)                  how deep the picture would go along the line of F, a little way ahead
 //   needsCuspRedirect(probe, d, dNow)    whether that is too deep (d: how far the line is from the middle)
+//   runsTooDeep(m, line, depth)          both, of a line
 //   pickCuspSafeLine(m, F)               a closed line near the middle that keeps clear, as nearly along F as there is
 //   pickDirectedLine(m, dir)             the same for the way a hand has swiped
 
@@ -78,9 +79,15 @@ export function needsCuspRedirect(probe, lineDist, dNow = probe.d0) {
   if (probe.blockedAt < Infinity) return true;
   if (probe.maxD >= PLAY.CUSP_HARD_LIMIT) return true;
   if (probe.maxD > PLAY.CUSP_AVOID_DEPTH && probe.dEnd >= probe.d0 - 0.025) return true;
-  if (dNow > PLAY.CUSP_AVOID_DEPTH - 0.45 && lineDist > PLAY.CUSP_FAR_LINE) return true;
+  if (nearCusp(dNow) && lineDist > PLAY.CUSP_FAR_LINE) return true;
   return false;
 }
+
+/** Is the picture so deep in a cusp that what lies ahead of a slide is looked at? */
+export const nearCusp = (depth) => depth > PLAY.CUSP_AVOID_DEPTH - 0.45;
+
+/** Would a slide along `line` ({ F, Fi }) go too deep? depth: how deep the picture is. */
+export const runsTooDeep = (m, line, depth) => needsCuspRedirect(probeLineCusp(m, line.F), lineAt(line.F, line.Fi || inv(line.F)).d, depth);
 
 export function createPlayCusp({ weaveNow, widerWeave }) {
   function pickCuspSafeLine(m, Fcur) {
@@ -117,7 +124,7 @@ export function createPlayCusp({ weaveNow, widerWeave }) {
 
     let cands = gather(W0, 3.2);
     const hasClose0 = cands.some((c) => c.d <= 1.25);
-    if (dNow > PLAY.CUSP_AVOID_DEPTH - 0.45 || !hasClose0) {
+    if (nearCusp(dNow) || !hasClose0) {
       const W1 = widerWeave(3.5);
       if (W1 && W1.classes && W1.classes.length) {
         cands = cands.concat(gather(W1, 2.2));
@@ -237,7 +244,7 @@ export function createPlayCusp({ weaveNow, widerWeave }) {
       const safe = p.blockedAt === Infinity && p.maxD <= PLAY.CUSP_HARD_LIMIT && (p.maxD <= PLAY.CUSP_AVOID_DEPTH || p.dEnd < p.d0 - 0.02);
       if (safe) return { F: c.F, Fi: c.Fi, len: c.len };
     }
-    if (dNow > PLAY.CUSP_AVOID_DEPTH - 0.45) {
+    if (nearCusp(dNow)) {
       const Fdir = frameAt(ORIGIN, [ux, uy, 0]);
       return pickCuspSafeLine(m, Fdir) || exact();
     }

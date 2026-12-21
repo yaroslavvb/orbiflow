@@ -47,6 +47,13 @@ export function flowAt(F, Fi = inv(F)) {
   return [F[0] * w + F[2] * x, F[3] * w + F[5] * x];
 }
 
+/** The cosine of the angle between the ways that two slides send the middle of the picture. Each: { F, Fi }. */
+export function cosApart(a, b) {
+  const f0 = flowAt(a.F, a.Fi || inv(a.F)), f1 = flowAt(b.F, b.Fi || inv(b.F));
+  const sp0 = Math.hypot(f0[0], f0[1]) || 1, sp1 = Math.hypot(f1[0], f1[1]) || 1;
+  return (f0[0] * f1[0] + f0[1] * f1[1]) / (sp0 * sp1);
+}
+
 /** The other way along the same line: the frame turned by a half turn about its own point (as play-path.js). */
 export function reversed(F, Fi = inv(F)) {
   const G = F.slice(), Gi = Fi.slice();
