@@ -445,12 +445,12 @@ export function attachPatternGestures(
       + Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y);
     const softLeft = softPos.active ? Math.hypot(softPos.rx + softPos.lx, softPos.ry + softPos.ly) : 0;
     const fast = (run ? (run.turn ? Math.max(Math.abs(run.w) * run.r, Math.abs(run.z) * run.zr) : Math.hypot(run.vx, run.vy)) : 0) > CATCH_SPEED || panLeft * originScale > CATCH_LEFT || softLeft > CATCH_LEFT;
-    const endDirect = (!!(run && run.direct) || softPos.active) && !wheeling;
+    const ends = (!!run || softPos.active) && !wheeling;
     if (busy) {
       run = null;
       clearPan();
       resetSoftDrag();
-      if (endDirect) onPanEnd();
+      if (ends) onPanEnd();
     }
     if (turning) clearTurn();
     try { (ev.target && ev.target.setPointerCapture ? ev.target : canvas).setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the drag works without */ }
@@ -641,7 +641,7 @@ export function attachPatternGestures(
     const v2 = vx * vx + vy * vy;
     return v2 > 1e-9 ? Math.max(0, Math.min(80, (lag.x * vx + lag.y * vy) / v2)) : 0;
   };
-  const resolveReleaseAnchor = (direct, end, isSoft) => {
+  const resolveReleaseAnchor = (end, isSoft) => {
     const pick = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
       return D.toPoint(x, y) ? [x, y] : null;
@@ -650,17 +650,12 @@ export function attachPatternGestures(
       const hit = pick(softPos.x, softPos.y);
       if (hit) return hit;
     }
-    const rc = !direct && typeof getRect === 'function' ? getRect() : null;
-    const ex = rc ? end.x - rc.left : end.x;
-    const ey = rc ? end.y - rc.top : end.y;
-    const endHit = pick(ex, ey);
+    const endHit = pick(end.x, end.y);
     if (endHit) return endHit;
     for (let i = trail.length - 1; i >= 0; i--) {
       const pt = trail[i];
       if (!pt.p) continue;
-      const px = rc ? pt.x - rc.left : pt.x;
-      const py = rc ? pt.y - rc.top : pt.y;
-      const hit = pick(px, py);
+      const hit = pick(pt.x, pt.y);
       if (hit) return hit;
     }
     return [NaN, NaN];
@@ -669,7 +664,7 @@ export function attachPatternGestures(
    * A pointer lets go while it moves: the picture runs on. True if it does. `up`: the letting go's own time.
    * All the times here are the events' own (`s`), not the times the page came to hear of them.
    */
-  const fling = (direct = false, up = NaN, carry = null, isPen = false, softLag = null, isSoft = false) => {
+  const fling = (up, carry = null, isPen = false, softLag = null, isSoft = false) => {
     // (the speed it sets out with, by the 3D views' rule, with the peak of an accelerating whip so that a slower approach
     // does not dilute it: release.js)
     const fv = flingVelocity(trail, up, { isPen, min: RUN_MIN, lockY: D.lockY, tailPeak: true });
@@ -678,13 +673,11 @@ export function attachPatternGestures(
     let { vx, vy } = fv;
     const s = fv.speed;
     if (calm) {
-      let lx = end.x, ly = end.y;
-      if (!direct && typeof getRect === 'function') { const rc = getRect(); lx = end.x - rc.left; ly = end.y - rc.top; }
-      recordFlingSwipe(vx, vy, Number.isFinite(up) ? up : performance.now(), lx, ly);
+      recordFlingSwipe(vx, vy, Number.isFinite(up) ? up : performance.now(), end.x, end.y);
       return false;
     }
     if (s > RUN_MAX) { vx *= RUN_MAX / s; vy *= RUN_MAX / s; }
-    const [lastX, lastY] = resolveReleaseAnchor(direct, end, isSoft);
+    const [lastX, lastY] = resolveReleaseAnchor(end, isSoft);
     // A mouse lift already moved the picture from the last filtered place to the pointer. At the drag's
     // speed, how much of the next frame has that used? Start the coast in the time left, at its full speed.
     const span = carry ? distCoord(first.z, end.z) : 0;
@@ -694,7 +687,7 @@ export function attachPatternGestures(
     // The first picture after a lift uses the same limit as a held stroke.
     const releaseStep = isSoft && !many && softPos.active ? softPos.prevMag : 0;
     const fresh = !!(isSoft && softPos.fresh);
-    run = { vx, vy, prev: 0, direct, lastX, lastY, spent, leadMs, releaseStep, anew: fresh,
+    run = { vx, vy, prev: 0, lastX, lastY, spent, leadMs, releaseStep, anew: fresh,
       releaseSource: isPen ? 'pen' : isSoft ? 'touch' : 'mouse' };
     recordFlingSwipe(vx, vy, Number.isFinite(up) ? up : performance.now(), Number.isFinite(lastX) ? lastX : getCx(), Number.isFinite(lastY) ? lastY : getCy());
     // (D.hand: the run is led from where the finger let go, whole; what was still to be played of the finger's own
@@ -766,13 +759,13 @@ export function attachPatternGestures(
       // that stayed on longer runs on as one finger does)
       if (pairRun) {
         resetSoftDrag();
-        if (pair.go) { run = { vx: pair.go.vx, vy: pair.go.vy, prev: 0, direct: true, releaseSource: 'pair', leadMs: softLeadMs(softLag, pair.go.vx, pair.go.vy) }; recordFlingSwipe(pair.go.vx, pair.go.vy, performance.now()); onMotion(); }
+        if (pair.go) { run = { vx: pair.go.vx, vy: pair.go.vy, prev: 0, releaseSource: 'pair', leadMs: softLeadMs(softLag, pair.go.vx, pair.go.vy) }; recordFlingSwipe(pair.go.vx, pair.go.vy, performance.now()); onMotion(); }
         // (a turn, a zoom, or both: one run, `turn`, with the speed of each; a speed of 0 is a part it has not)
         else if (pair.spin || pair.zoom) {
           const sp = pair.spin || { w: 0, cx: 0, cy: 0, r: 0, reach: 0 }, zm = pair.zoom || { z: 0, zx: 0, zy: 0, zr: 0, zreach: 0 };
           const zmZ = zm.z && zoomWall && zm.z * zoomWall > 0 ? 0 : zm.z;
           if (sp.w || zmZ) {
-            run = { vx: 0, vy: 0, prev: 0, direct: true, turn: true, fromTwin: true, w: sp.w, cx: sp.cx, cy: sp.cy, r: sp.r, reach: sp.reach, z: zmZ, zx: zm.zx, zy: zm.zy, zr: zm.zr, zreach: zm.zreach };
+            run = { vx: 0, vy: 0, prev: 0, turn: true, fromTwin: true, w: sp.w, cx: sp.cx, cy: sp.cy, r: sp.r, reach: sp.reach, z: zmZ, zx: zm.zx, zy: zm.zy, zr: zm.zr, zreach: zm.zreach };
             onMotion();
           } else {
             onPanEnd();
@@ -780,7 +773,7 @@ export function attachPatternGestures(
         } else {
           onPanEnd();
         }
-      } else if (fling(true, stampOf(ev), null, !!p.pen, softLag, true)) {
+      } else if (fling(stampOf(ev), null, !!p.pen, softLag, true)) {
         resetSoftDrag();
       } else if (!softPos.active) {
         onPanEnd();
@@ -789,11 +782,11 @@ export function attachPatternGestures(
     }
     if (moved <= 5 && ev.type === 'pointerup') { resetSoftDrag(); if (!caught) { const [x, y] = local(ev), at = D.toPoint(x, y) || (D.toRimPoint && D.toRimPoint(x, y)); if (at) onTap(at.p, 1 / scaleAt(at.p)); } }
     else if (p.soft) {
-      if (ev.type === 'pointerup' && fling(true, stampOf(ev), null, !!p.pen, softLag, true)) resetSoftDrag();
+      if (ev.type === 'pointerup' && fling(stampOf(ev), null, !!p.pen, softLag, true)) resetSoftDrag();
       else if (ev.type !== 'pointerup') { resetSoftDrag(); onPanEnd(); }
       else if (!softPos.active) onPanEnd();
     }
-    else if (!(ev.type === 'pointerup' && fling(true, stampOf(ev), carry))) onPanEnd(); // (kind: 'mouse')
+    else if (!(ev.type === 'pointerup' && fling(stampOf(ev), carry))) onPanEnd(); // (kind: 'mouse')
   };
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -1220,36 +1213,32 @@ export function attachPatternGestures(
     return { p, v: [vx * cap, vy * cap, vz * cap], d: d * cap, from: toDisc(p) };
   };
   /** A swipe goes on by (dx, dy), as a wheel tells of it (css pixels; the picture goes the other way), at the time `when`. */
-  let panSource = 'drag';
-  const swipe = (dx, dy, when, bridge = 0, source = 'drag', ax = NaN, ay = NaN, recvNow = NaN) => {
+  const swipe = (dx, dy, when, bridge, ax, ay, recvNow) => {
     if (D.kind === 'B') return;
     if (D.lockY) { dy = 0; if (!dx) return; }
     const curChart = activeChart();
-    panSource = source;
-    if (source === 'wheel') {
-      wheelInput++;
-      if (swipeTrack.kind !== 'wheel' || when - swipeTrack.at > SWIPE_GAP_MS) {
-        swipeSeq++;
-        swipeTrack.seq = swipeSeq;
-        swipeTrack.kind = 'wheel';
-        swipeTrack.netX = 0; swipeTrack.netY = 0;
-        swipeTrack.dirX = 0; swipeTrack.dirY = 0;
-        swipeTrack.px = 0; swipeTrack.dir = null; swipeTrack.steering = false;
-      }
-      swipeTrack.at = when;
-      const mx = -dx, my = D.lockY ? 0 : dy, st = Math.hypot(mx, my);
-      if (st > 0) {
-        swipeTrack.px += st;
-        swipeTrack.netX += mx;
-        swipeTrack.netY += my;
-        const k = Math.exp(-st / SWIPE_DECAY_PX);
-        swipeTrack.dirX = swipeTrack.dirX * k + mx;
-        swipeTrack.dirY = swipeTrack.dirY * k + my;
-        const dm = Math.hypot(swipeTrack.dirX, swipeTrack.dirY);
-        if (dm > 1e-6) swipeTrack.dir = [swipeTrack.dirX / dm, swipeTrack.dirY / dm];
-        if (Math.hypot(swipeTrack.netX, swipeTrack.netY) >= SWIPE_STEER_PX && dm >= SWIPE_COH_PX) {
-          swipeTrack.steering = true;
-        }
+    wheelInput++;
+    if (swipeTrack.kind !== 'wheel' || when - swipeTrack.at > SWIPE_GAP_MS) {
+      swipeSeq++;
+      swipeTrack.seq = swipeSeq;
+      swipeTrack.kind = 'wheel';
+      swipeTrack.netX = 0; swipeTrack.netY = 0;
+      swipeTrack.dirX = 0; swipeTrack.dirY = 0;
+      swipeTrack.px = 0; swipeTrack.dir = null; swipeTrack.steering = false;
+    }
+    swipeTrack.at = when;
+    const mx = -dx, my = D.lockY ? 0 : dy, st = Math.hypot(mx, my);
+    if (st > 0) {
+      swipeTrack.px += st;
+      swipeTrack.netX += mx;
+      swipeTrack.netY += my;
+      const k = Math.exp(-st / SWIPE_DECAY_PX);
+      swipeTrack.dirX = swipeTrack.dirX * k + mx;
+      swipeTrack.dirY = swipeTrack.dirY * k + my;
+      const dm = Math.hypot(swipeTrack.dirX, swipeTrack.dirY);
+      if (dm > 1e-6) swipeTrack.dir = [swipeTrack.dirX / dm, swipeTrack.dirY / dm];
+      if (Math.hypot(swipeTrack.netX, swipeTrack.netY) >= SWIPE_STEER_PX && dm >= SWIPE_COH_PX) {
+        swipeTrack.steering = true;
       }
     }
     if (wheelKind !== D.kind || wheelChart !== curChart) { clearPan(); wheelKind = D.kind; wheelChart = curChart; }
@@ -1300,13 +1289,7 @@ export function attachPatternGestures(
     const pxMag = Math.hypot(dx, dy), vMag = Math.hypot(vx, vy);
     if (vMag > 1e-12 && pxMag > 0) wPxPerUnit = pxMag / vMag;
     if (vCap > 0 && vMag > vCap) { vx *= vCap / vMag; vy *= vCap / vMag; }
-    if (source === 'wheel' && lastWheelKind !== 'mouse') {
-      const tR = Number.isFinite(recvNow) ? recvNow : performance.now();
-      wBurst.push(vx * bridge, vy * bridge, vx * (1 - bridge), vy * (1 - bridge), when, tR);
-    } else {
-      wm0x += vx * bridge; wm0y += vy * bridge;
-      rem[0] += vx * (1 - bridge); rem[1] += vy * (1 - bridge);
-    }
+    wBurst.push(vx * bridge, vy * bridge, vx * (1 - bridge), vy * (1 - bridge), when, recvNow);
     if (!wheeling) { wheeling = true; wPrev = 0; onMotion(); }
   };
   /** A wheel event over the disc: true if it was taken (the page then scrolls nothing). */
@@ -1421,7 +1404,7 @@ export function attachPatternGestures(
     if (!dx && !dy) return true;
     run = null;                                                            // (a swipe takes over from a run)
     handWas = { x, y, r: 0 };                                              // (the hand of a wheel is where the pointer is)
-    const panBridge = smoothMouse ? 1 : steppedShare(tWheel, does);
+    const panBridge = steppedShare(tWheel, does);
     // His note of Mon 7 Dec 2026, 10:12, of a frieze on its ring: "I do a two-finger scroll ... it should behave
     // similar to a three-dimensional shape. So on the right side of the page, it should scroll clockwise. On the left
     // side, it should scroll counterclockwise ... similar to what happens if I hold one finger down and scroll." So
@@ -1432,10 +1415,10 @@ export function attachPatternGestures(
       const Ge = getEuclidGeom();
       const rx = x - getCx(), ry = y - getCy(), rMin = 0.25 * (Ge.Rpx || getRpx()), r2 = Math.max(rx * rx + ry * ry, rMin * rMin);
       const w = (ry * dx - rx * dy) / r2;                                  // (the fingers go by (-dx, -dy))
-      swipe(-w * (Ge.ringMid || 0.54 * getRpx()), 0, tWheel, panBridge, 'wheel', NaN, NaN, tRecv);
+      swipe(-w * (Ge.ringMid || 0.54 * getRpx()), 0, tWheel, panBridge, NaN, NaN, tRecv);
       return true;
     }
-    swipe(dx, dy, tWheel, panBridge, 'wheel', x, y, tRecv);
+    swipe(dx, dy, tWheel, panBridge, x, y, tRecv);
     return true;
   };
   // Two fingers on a Mac's trackpad (his note, Fri 4 Dec 2026, in Safari: "The two-finger thing on my macOS still
@@ -1519,7 +1502,7 @@ export function attachPatternGestures(
         if (w) clearTurn();
         gest.made = false; gest.over = false;
         run = {
-          vx: 0, vy: 0, prev: 0, direct: true, turn: true,
+          vx: 0, vy: 0, prev: 0, turn: true,
           w, cx, cy, r: w ? gv.r : 0, reach: w ? reachFrom(cx, cy) : 0,
           z, zx, zy, zr: z ? gv.r : 0, zreach: z ? reachFrom(zx, zy) : 0,
         };
@@ -1537,8 +1520,7 @@ export function attachPatternGestures(
     if (pts.size) return true;                                             // (fingers on the glass: the twin's)
     if (ev.type === 'gesturestart') {
       if (gest.runs <= 0) {
-        const endDirect = !!(run && run.direct) && !wheeling;
-        if (run) { run = null; if (endDirect) onPanEnd(); }
+        if (run) { run = null; if (!wheeling) onPanEnd(); }
         if (turning) clearTurn();
         gReset();
         zoomWall = 0;
@@ -1754,7 +1736,7 @@ export function attachPatternGestures(
   // Spin and pinch can finish on different frames of the same gesture.
   const travel = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
 
-  /** One frame of a run (`direct` inertia glides along a geodesic without filter startup lag). */
+  /** One frame of a run: it glides along a geodesic, with no filter that has to start up. */
   const stepRun = (now, dtOverrideMs = NaN) => {
     if (!run) return false;
     if (D.lockY) run.vy = 0;
@@ -1806,54 +1788,43 @@ export function attachPatternGestures(
     const src = 'drag';
     const ax = isPair ? NaN : run.lastX;
     const ay = isPair ? NaN : run.lastY;
-    if (run.direct || (D.kind === 'E' && D.euclidChart === 'ring')) {
-      if (D.kind === 'H') {
-        const G = geom();
-        let sx = (run.vx * far) / G.originScale, sy = (-run.vy * far) / G.originScale;
-        const sd = Math.hypot(sx, sy);
-        if (sd > 12) { sx *= 12 / sd; sy *= 12 / sd; }
-        const freshReset = !!run.anew;
-        run.anew = false;
-        if ((sx || sy) && !stepAnchoredHyp(D.chart, ax, ay, sx, sy, freshReset, freshReset, src)) {
-          run.vx *= 0.25; run.vy *= 0.25;
-          if (Math.hypot(run.vx, run.vy) < RUN_END * 4) { run = null; onPanEnd(); return false; }
-        }
-      } else if (D.kind === 'S' || (D.kind === 'E' && D.euclidChart === 'riemann')) {
-        const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
-        const stepPxX = run.vx * far, stepPxY = run.vy * far;
-        run.vx *= k; run.vy *= k;
-        if (!isE && Gs.chartId === 2) {
-          const sx = stepPxX / Gs.S, sy = -stepPxY / Gs.S;
-          if (sx || sy) onPan([0, 0], [sx, sy], false, false, src);
-        } else if (stepPxX || stepPxY) {
-          stepAnchoredS2(isE, Gs, ax, ay, stepPxX, stepPxY, src);
-        }
-        if (finished) { run = null; onPanEnd(); return false; }
-        return true;
-      } else if (D.kind === 'E' && D.euclidChart === 'ring') {
-        const Ge = getEuclidGeom();
-        const w = ringTangentW(run.lastX ?? getCx(), run.lastY ?? getCy(), run.vx, run.vy, Ge);
-        if (run.direct) { const dTh = w * far; if (dTh) onPan([0, 0], [dTh, 0], false, false, src); }
-        else swipe(-w * (Ge.ringMid || 0.54 * getRpx()) * far, 0, now);
-        run.vx *= k; run.vy *= k;
-        if (finished) { const was = run.direct; run = null; if (was) onPanEnd(); return false; }
-        return true;
-      } else if (D.kind !== 'B') {
-        const Ge = D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null;
-        const sc = Ge ? (Ge.originScale || D.scaleE) : D.scaleE;
-        const sx = (run.vx * far) / sc, sy = (-run.vy * far) / sc;
-        if (sx || sy) {
-          if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, src);
-          else onPan([0, 0], [sx, sy], false, false, src);
-        }
+    if (D.kind === 'H') {
+      const G = geom();
+      let sx = (run.vx * far) / G.originScale, sy = (-run.vy * far) / G.originScale;
+      const sd = Math.hypot(sx, sy);
+      if (sd > 12) { sx *= 12 / sd; sy *= 12 / sd; }
+      const freshReset = !!run.anew;
+      run.anew = false;
+      if ((sx || sy) && !stepAnchoredHyp(D.chart, ax, ay, sx, sy, freshReset, freshReset, src)) {
+        run.vx *= 0.25; run.vy *= 0.25;
+        if (Math.hypot(run.vx, run.vy) < RUN_END * 4) { run = null; onPanEnd(); return false; }
       }
+    } else if (D.kind === 'S' || (D.kind === 'E' && D.euclidChart === 'riemann')) {
+      const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
+      const stepPxX = run.vx * far, stepPxY = run.vy * far;
       run.vx *= k; run.vy *= k;
+      if (!isE && Gs.chartId === 2) {
+        const sx = stepPxX / Gs.S, sy = -stepPxY / Gs.S;
+        if (sx || sy) onPan([0, 0], [sx, sy], false, false, src);
+      } else if (stepPxX || stepPxY) {
+        stepAnchoredS2(isE, Gs, ax, ay, stepPxX, stepPxY, src);
+      }
       if (finished) { run = null; onPanEnd(); return false; }
       return true;
+    } else if (D.kind === 'E' && D.euclidChart === 'ring') {
+      const Ge = getEuclidGeom(), dTh = ringTangentW(run.lastX ?? getCx(), run.lastY ?? getCy(), run.vx, run.vy, Ge) * far;
+      if (dTh) onPan([0, 0], [dTh, 0], false, false, src);
+    } else if (D.kind !== 'B') {
+      const Ge = D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null;
+      const sc = Ge ? (Ge.originScale || D.scaleE) : D.scaleE;
+      const sx = (run.vx * far) / sc, sy = (-run.vy * far) / sc;
+      if (sx || sy) {
+        if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, src);
+        else onPan([0, 0], [sx, sy], false, false, src);
+      }
     }
-    swipe(-run.vx * far, -run.vy * far, now);
     run.vx *= k; run.vy *= k;
-    if (finished) run = null;
+    if (finished) { run = null; onPanEnd(); return false; }
     return true;
   };
   /**
@@ -2058,7 +2029,7 @@ export function attachPatternGestures(
       return { source, seq: contactSeq, held: true };
     }
     if (run?.releaseSource) return { source: run.releaseSource, seq: contactSeq, held: false };
-    if (wheeling && panSource === 'wheel' && swipeTrack.kind === 'wheel') {
+    if (wheeling && swipeTrack.kind === 'wheel') {
       return { source: 'wheel', seq: wheelInput, stream: swipeTrack.seq, until: swipeTrack.at + SWIPE_GAP_MS };
     }
     return null;
@@ -2206,18 +2177,18 @@ export function attachPatternGestures(
       if (sx || sy) {
         const wasFresh = way.fresh;
         way.fresh = false;
-        stepAnchoredHyp(wheelChart, ax, ay, sx, sy, way.straight, wasFresh, panSource);
+        stepAnchoredHyp(wheelChart, ax, ay, sx, sy, way.straight, wasFresh, 'wheel');
       }
     } else if ((wheelKind === 'S' && wheelChart !== 'peirce') || (wheelKind === 'E' && wheelChart === 'riemann')) {
       if (sx || sy) {
         const isE = wheelKind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
         const sc = Gs.originScale || getRpx();
-        stepAnchoredS2(isE, Gs, ax, ay, sx * sc, -sy * sc, panSource);
+        stepAnchoredS2(isE, Gs, ax, ay, sx * sc, -sy * sc, 'wheel');
       }
     } else if (wheelKind !== 'B' && (sx || sy)) {
       const Ge = wheelKind === 'E' && wheelChart && wheelChart !== 'plane' ? getEuclidGeom() : null;
-      if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, panSource);
-      else onPan([0, 0], [sx, sy], false, false, panSource);
+      if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, 'wheel');
+      else onPan([0, 0], [sx, sy], false, false, 'wheel');
     }
     if (!more) { wheeling = false; wPrev = 0; wPrevPx = 0; wAnchor = null; wBurst.reset(); onPanEnd(); }
     return more;
