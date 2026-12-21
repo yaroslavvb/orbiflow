@@ -1,6 +1,29 @@
 // release.js — Pure fling velocity retention on pointer release (quadratic endpoint slope + rest-time decay + pen lift).
 export const REST_SLACK = 1.25, REST_RAMP = 30, SLOW_SLACK = 0.85, STEP_MIN = 4, STEP_MAX = 20, FIT_MIN = 4, FIT_SPAN = 30;
 
+const sTailInt = (u) => u - u * u + (u * u * u) / 3;
+const sTailVel = (u) => { const w = 1 - u; return w * w; };
+
+/**
+ * Integrate an exponential coasting decay until `3 * runEnd`, then switch to a quadratic tail
+ * matching velocity and acceleration at both joins (lasting `2 * tau`). Mutates `run[key]`.
+ * Shared by pattern-gestures.js and gl3.js.
+ */
+export function stepCoastingTail(run, speed, dt, tau, key, runEnd) {
+  const tailV = 3 * runEnd;
+  const k = Math.exp(-dt / tau);
+  if (!run[key] && speed * k > tailV) return { k, far: tau * (1 - k) };
+  const first = !run[key] && speed > tailV ? Math.min(dt, tau * Math.log(speed / tailV)) : 0;
+  const u0 = run[key] || 0, duration = 2 * tau;
+  const u1 = Math.min(1, u0 + (dt - first) / duration);
+  const end = Math.exp(-first / tau), gain = end / sTailVel(u0);
+  run[key] = u1;
+  return {
+    far: tau * (1 - end) + gain * duration * (sTailInt(u1) - sTailInt(u0)),
+    k: gain * sTailVel(u1),
+  };
+}
+
 /** An event's own time (ms, on the page's clock); the clock's, where an event tells none. */
 export const stampOf = (ev) => (ev && ev.timeStamp > 0 ? ev.timeStamp : (typeof performance !== 'undefined' ? performance.now() : 0));
 

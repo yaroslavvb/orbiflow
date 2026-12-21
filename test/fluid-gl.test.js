@@ -188,7 +188,7 @@ test('the Jets print\'s two ways of laying ink: a well is a disc with an edge, a
   // (his ask of 4 Dec 2026: "ideally avoid any black space")
   const splat = FLUID_SHADERS.SPLAT_DYE_FS, seep = FLUID_SHADERS.SEEP_DYE_FS;
   assert.ok(splat.includes('uniform float uSplatHard;'));
-  assert.ok(splat.includes('uSplatHard > 0.5 ? 1.0 - smoothstep(0.42, 1.0, x) : exp(-x)'), 'a well ends at its radius; a stroke and a jet are bells');
+  assert.ok(splat.includes('hard > 0.5 ? 1.0 - smoothstep(0.42, 1.0, x) : exp(-x)') && splat.includes('splatW(x, uSplatHard)'), 'a well ends at its radius; a stroke and a jet are bells');
   assert.ok(seep.includes('float need = uCap - cur.a;') && seep.includes('if (need <= 0.0) { o = cur; return; }'), 'what holds ink enough is left as it is');
   assert.ok(seep.includes('float add = min(need, uRate * a);'), 'no more than is wanting, and no faster than the ink round it allows');
   assert.ok(seep.includes('cur + add * vec4(sum.rgb / sum.a, 1.0)'), 'the new ink goes under the old, in the colour of the ink round it');

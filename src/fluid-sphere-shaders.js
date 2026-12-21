@@ -4,7 +4,7 @@
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL } from './sphere-chart.js';
 export { PEIRCE_GLSL, PEIRCE_LUT_GLSL };
 import { QUAD_VS, SRGB_GLSL } from './gl-utils.js';
-import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, SPLAT_W_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
 
 export const MAX_SPHERE_SPLAT_COPIES = 12;
 export const MAX_SPHERE_SPLAT_BATCH = 8;
@@ -407,10 +407,7 @@ uniform vec3 uSplatQ[64];
 uniform int uPktCount;
 uniform vec4 uPktRange[8];
 uniform vec3 uPktColor[8];`,
-  helpers: GROUP_GLSL + `
-float splatW(float x, float hard) {
-  return hard > 0.5 ? 1.0 - smoothstep(0.42, 1.0, x) : exp(-x);
-}`,
+  helpers: GROUP_GLSL + SPLAT_W_GLSL,
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
   vec4 cur = textureLod(uTarget, p, 0.0);
   float minR = 0.85 * (2.0 / float(uRes)) * invLen;

@@ -274,6 +274,12 @@ export function setPassStateGl(gl, vao) {
   if (vao) gl.bindVertexArray(vao);
 }
 
+/** Shared hard-disc / Gaussian splat falloff helper (sim, sphere, cusp). */
+export const SPLAT_W_GLSL = `float splatW(float x, float hard) {
+  return hard > 0.5 ? 1.0 - smoothstep(0.42, 1.0, x) : exp(-x);
+}
+`;
+
 export const EUCLID_FOLD_SEAM_GLSL = `
 bool beyondRosette(vec2 uv) {
   return uRosette.x > 0.0 && max(abs(uv.x - 0.5), abs(uv.y - 0.5)) >= 0.5;

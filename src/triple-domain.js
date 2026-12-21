@@ -8,8 +8,7 @@ import { glue } from './pants.js';
 import { coshGap, TileSet } from './tree.js';
 import { handleWorld } from './unfold-handle.js';
 import { createHandleFoldMesh } from './double-mesh.js';
-import { planPhases, progress } from './unfold-copies.js';
-import { classify, translationAlong } from './vendor/folding/hyperbolic/h2.js';
+import { buildHandleCopies } from './double-copies.js';
 
 const normSpacelike = (v) => {
   const l = Math.sqrt(Math.max(1e-30, Math.abs(mdot(v, v))));
@@ -209,65 +208,20 @@ export function tripleDomain(model) {
 /** One reusable 3-handle mesh: at(1) is closed, at(0) lies flat on its disc texture. */
 export const createTripleMesh = (domain) => createHandleFoldMesh('h:ooo', domain);
 
-// Neighbour copies for the unfolded triple torus (mirrors double-copies.js).
-const MAX_COPIES = 121, MAX_HEIGHT = 16384, REACH = Math.cosh(5);
-const reliable = (g) => g[8] >= 1 && g[8] <= MAX_HEIGHT && matDiff(mul(g, inv(g)), I3) < 1e-3;
+// Neighbour copies for the unfolded triple torus (shared builder in double-copies.js).
+const MAX_COPIES = 121;
 
 export function createTripleCopies(model, domain) {
   const { frames } = domain, { st, geo } = model;
-  const pairs = [];
-  function add(key, g) {
-    if (!reliable(g)) return;
-    for (const step of [g, inv(g)]) {
-      const motion = classify(step);
-      if (motion.kind === 'translation' && motion.length > 0) pairs.push({ key, step, motion });
+  return buildHandleCopies(model, domain, (add) => {
+    // Handle cuffs on pants[0..2]
+    for (let i = 0; i < 3; i++) {
+      const H = geo.hex[i], F = frames[i][0], tw = st.cuts[st.pants[i][0].c].tw;
+      add(`cuff${i}`, mulAll(F, glue(H, 0, H, 1, tw), inv(F)));
     }
-  }
-  // Handle cuffs on pants[0..2]
-  for (let i = 0; i < 3; i++) {
-    const H = geo.hex[i], F = frames[i][0], tw = st.cuts[st.pants[i][0].c].tw;
-    add(`cuff${i}`, mulAll(F, glue(H, 0, H, 1, tw), inv(F)));
-  }
-  // Seams joining front & back across each of the 4 hexagons
-  for (let i = 0; i < 4; i++) {
-    add(`seam${i}`, mulAll(frames[i][0], geo.hex[i].refl[0], inv(frames[i][1])));
-  }
-  const pieces = frames.flatMap((row, i) => row.map((F) => ({ H: geo.hc[i], C: mul(F, geo.C[i]) })));
-  const seen = new TileSet(), pending = [];
-  const copies = [{ g: I3, depth: 0 }];
-  seen.addXYZ(0, 0, 0, 0, 1);
-  function expand(parent) {
-    for (let pair = 0; pair < pairs.length; pair++) {
-      const g = mul(parent.g, pairs[pair].step);
-      if (!reliable(g) || !seen.addXYZ(0, 0, g[2], g[5], g[8], Math.max(1e-5, TileSet.slack(g[8])))) continue;
-      let gap = Infinity;
-      for (const { H, C } of pieces) gap = Math.min(gap, coshGap(H, mul(g, C)));
-      if (gap <= REACH) pending.push({ g, gap, parent, pair, depth: parent.depth + 1 });
+    // Seams joining front & back across each of the 4 hexagons
+    for (let i = 0; i < 4; i++) {
+      add(`seam${i}`, mulAll(frames[i][0], geo.hex[i].refl[0], inv(frames[i][1])));
     }
-  }
-  expand(copies[0]);
-  copies.push(...pending.splice(0));
-  for (let i = 1; i < copies.length; i++) expand(copies[i]);
-  while (pending.length && copies.length < MAX_COPIES) {
-    let next = 0;
-    for (let i = 1; i < pending.length; i++) if (pending[i].gap < pending[next].gap) next = i;
-    const [copy] = pending.splice(next, 1);
-    copies.push(copy);
-    expand(copy);
-  }
-  copies.sort((a, b) => a.depth - b.depth);
-  copies.forEach((c, i) => { c.index = i; });
-  const { T } = planPhases(copies, pairs);
-  function at(index, tileProgress) {
-    const c = copies[index];
-    if (!c) return null;
-    if (!index || tileProgress >= 1) return c.g;
-    if (!(tileProgress > 0)) return null;
-    const s = progress(c, tileProgress * T);
-    if (!s) return null;
-    if (s === 1) return c.g;
-    const { base, dir, normal, length } = pairs[c.pair].motion;
-    return mul(c.parent.g, translationAlong(base, dir, normal, s * length));
-  }
-  return { count: copies.length, at };
+  }, MAX_COPIES);
 }

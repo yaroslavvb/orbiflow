@@ -31,7 +31,7 @@
 import { apply3, mul3, invIso } from './tc-group.js';
 import { tcGroup, tcLocate, tcViewInto } from './tc-kernel.js';
 import { buildClocks, clockCopies, walkPlaces, roomAt } from './clocks.js';
-import { carrier, clockInk, peirceOf } from './clocks-view.js';
+import { carrier, clockInk, createGroundBehind, peirceOf } from './clocks-view.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { peirceVisibleTiles, peirceConformalScale, PEIRCE_TILE } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
@@ -132,21 +132,8 @@ export function createDrawView(deps) {
     if (t != null) held = Number(t) || 0;
     else if (held !== null) { t0 = clock() - held * 1000; held = null; }
   }
-  const grounds = {};
-  function groundBehind(dark) {
-    const k = dark ? 'd' : 'l';
-    if (grounds[k] === undefined) {
-      let c = '';
-      if (typeof getComputedStyle === 'function') {
-        for (let el = canvas.parentElement; el && !c; el = el.parentElement) {
-          const b = getComputedStyle(el).backgroundColor;
-          if (b && b !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(b)) c = b;
-        }
-      }
-      grounds[k] = c;
-    }
-    return grounds[k];
-  }
+  const groundCache = createGroundBehind(canvas);
+  const groundBehind = (dark) => groundCache.get(dark);
   function paneSize() {
     const disc = deps.getDisc(), rect = disc && disc.rect();
     return rect ? { W: Math.round(rect.width), H: Math.round(rect.height) } : { W: 0, H: 0 };

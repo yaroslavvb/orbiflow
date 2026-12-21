@@ -10,6 +10,7 @@ import { createSkipAccount, wholeRate } from './skip-account.js';
 import { createPresentationWindow } from './presentation-window.js';
 import { begunLate, createRhythm } from './rhythm.js';
 import { RESCUE_INPUT_TYPES } from './ahead.js';
+import { normalizeCause } from './skip-log-format.js';
 
 const BREAK_MS = 1000;
 const FREEZE_MAX_MS = 10000;
@@ -66,48 +67,7 @@ const emptyCauseCounts = () => ({
   'drag-cadence': 0, 'wheel-cadence': 0, 'zoom-cadence': 0, 'play-cadence': 0, 'coast-cadence': 0, unknown: 0,
 });
 
-export function classifySyncCause(e) {
-  if (!e || typeof e !== 'object') return 'unknown';
-  const kinds = Array.isArray(e.kinds) ? e.kinds : null;
-  const rawCause = String(e.cause || e.why || e.kind || '').trim();
-  const motion = /^((?:wheel|zoom|play|coast)-cadence)\b/.exec(rawCause);
-  if (kinds && kinds.length) {
-    if (kinds.includes('lost')) return 'shown-lost';
-    if (kinds.includes('held')) return 'shown-held';
-    if (kinds.includes('gpu')) return 'gpu';
-    if (e.waitOnly) return 'clock';
-    if (kinds.includes('work') || kinds.includes('work-overrun')) return 'work-overrun';
-    if (kinds.includes('clock')) return 'clock';
-    if (kinds.includes('handover')) return 'handover';
-    if (kinds.includes('late')) {
-      const workMs = Number(e.workMs), budgetMs = Number(e.budgetMs ?? e.want);
-      if ((Number.isFinite(workMs) && workMs > 0 && (!(Number.isFinite(budgetMs) && budgetMs > 0) || workMs > budgetMs)) || /frame work took/i.test(rawCause)) return 'work-overrun';
-      if ((Number(e.handedMs) > 0) || (Number(e.handoverMs) > 0) || /handed over/i.test(rawCause)) return 'handover';
-      if (e._fromClock || (Number(e.clockMs) > 0 && !kinds.includes('cadence')) || /frame clock|\bclock\b/i.test(rawCause)) return 'clock';
-      if (kinds.includes('cadence') || kinds.includes('drag-cadence')) return motion?.[1] || 'drag-cadence';
-      if (kinds.includes('screen')) return 'screen';
-      return 'unknown';
-    }
-    if (kinds.includes('cadence') || kinds.includes('drag-cadence')) return motion?.[1] || 'drag-cadence';
-    if (kinds.includes('screen')) return 'screen';
-  }
-  if (motion) return motion[1];
-  const low = rawCause.toLowerCase();
-  if (low === 'gpu' || /^gpu\b/.test(low)) return 'gpu';
-  if (low === 'work' || low === 'work-overrun' || low.includes('frame work took')) return 'work-overrun';
-  if (low === 'cadence' || low === 'drag-cadence' || low.startsWith('drag-cadence') || low.includes('below 60 hz cadence')) return 'drag-cadence';
-  if (low === 'shown-held' || low === 'held' || low.includes('picture came') || low.includes('shown late')) return 'shown-held';
-  if (low === 'shown-lost' || low === 'lost' || low.includes('never reached') || low.includes('never shown')) return 'shown-lost';
-  if (low === 'screen' || low.includes('old picture stayed') || low.includes('left out on its way')) return 'screen';
-  if (low === 'clock' || low.includes('frame clock')) return 'clock';
-  if (low === 'handover' || low.includes('handed over')) return 'handover';
-  if (Number(e.gpuMs) > 0 || Number(e.gpuQueueMs) > 0) return 'gpu';
-  const workMs = Number(e.workMs), budgetMs = Number(e.budgetMs ?? e.want);
-  if (Number.isFinite(workMs) && workMs > 0 && (!(Number.isFinite(budgetMs) && budgetMs > 0) || workMs > budgetMs)) return 'work-overrun';
-  if (Number(e.handedMs) > 0 || Number(e.handoverMs) > 0) return 'handover';
-  if (Number(e.clockMs) > 0) return 'clock';
-  return 'unknown';
-}
+export const classifySyncCause = (e) => normalizeCause(e, '', { waitOnlyClock: true });
 
 /** Monitor frames drawn on rAF: handover lateness, presentation timing, clock beat, screen helper, GPU overruns. */
 export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false, absSlowShare = 0, maxClockHz, targetHz: targetHz0 = 0, slowScreens = defaultSlowScreens(), onColdStartHitch = null, onFreezeStall = null, onShownGap = null, onLateStart = null, isFrameClockActive = null, late } = {}) {

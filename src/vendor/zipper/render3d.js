@@ -195,6 +195,7 @@
 import { SURFACE_FRONT, SURFACE_BACK, SURFACE_GHOST, SURFACE_OPACITY, MOTIF_FILL_3D, GROUND, INK, MUTED, PRINT_FRONT, PRINT_BACK, hexToRgb } from '../folding/palette.js';
 import { createGpuFrameMonitor } from '../../gpu-monitor.js';
 import { openCanvasBounds } from '../../open-space.js';
+import { compileProgramWithUniforms } from '../../gl-utils.js';
 
 const DEG = Math.PI / 180;
 const FOV_Y = 28 * DEG;            // vertical field of view
@@ -1381,28 +1382,13 @@ const LABEL_STYLE_ID = 'r3d-label-style';
 const LABEL_STYLE = ':where(.r3d-label){font:600 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;' +
   'color:#1a1a1f;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 5px #fff;letter-spacing:0}';
 
-function compileShader(gl, type, src) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) {
-    const log = gl.getShaderInfoLog(s);
-    gl.deleteShader(s);
-    throw new Error('render3d: shader does not compile: ' + log);
-  }
-  return s;
-}
 function makeProgram(gl, vsSrc, fsSrc) {
-  const prog = gl.createProgram();
-  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc), fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
-  gl.attachShader(prog, vs); gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  gl.deleteShader(vs); gl.deleteShader(fs);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('render3d: program does not link: ' + gl.getProgramInfoLog(prog));
-  const u = {};
-  const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) || 0;
-  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(prog, i); if (info) u[info.name] = gl.getUniformLocation(prog, info.name); }
-  return { prog, u };
+  try {
+    return compileProgramWithUniforms(gl, vsSrc, fsSrc, 'render3d');
+  } catch (err) {
+    if (gl.isContextLost && gl.isContextLost()) return { prog: null, u: {} };
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

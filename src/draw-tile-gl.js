@@ -362,12 +362,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   function ensurePole() {
     if (poleP) return true;
     if (poleDead || !ok()) return false;
-    poleP = gl.createProgram();
-    const vs = compile(gl.VERTEX_SHADER, POLE_VERT), fs = compile(gl.FRAGMENT_SHADER, POLE_FRAG);
-    gl.attachShader(poleP, vs); gl.attachShader(poleP, fs);
-    gl.linkProgram(poleP);
-    gl.deleteShader(vs); gl.deleteShader(fs);
-    if (!gl.getProgramParameter(poleP, gl.LINK_STATUS)) { gl.deleteProgram(poleP); poleP = null; poleDead = true; return false; }
+    try { poleP = linkProgram(gl, POLE_VERT, POLE_FRAG); } catch { poleP = null; poleDead = true; return false; }
     poleU = {
       scale: gl.getUniformLocation(poleP, 'uScale'), up: gl.getUniformLocation(poleP, 'uUp'), tex: gl.getUniformLocation(poleP, 'uTex'),
       geom: gl.getUniformLocation(poleP, 'uGeom'), px: gl.getUniformLocation(poleP, 'uPx'), R: gl.getUniformLocation(poleP, 'uR'),

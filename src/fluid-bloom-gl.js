@@ -11,7 +11,7 @@ import {
   createFbo,
   deleteFbo,
   deletePrograms,
-  bindTex2D,
+  bindUniforms,
   drawFullscreen,
   createLruPool,
 } from './gl-utils.js';
@@ -272,15 +272,16 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
     return true;
   }
 
-  const bindUnit = (tex, unit) => bindTex2D(gl, tex, unit);
   const drawPass = (fbo, w, h) => drawFullscreen(gl, fbo, w, h, perfHooks);
 
   function resetQuadState() { setPassStateGl(gl); }
 
   function runMipPass(p, src, dst) {
-    gl.uniform1i(p.u.uTex, bindUnit(src.tex, 0));
-    gl.uniform2f(p.u.uSrcTexelSize, 1 / src.w, 1 / src.h);
-    gl.uniform2f(p.u.uDstTexelSize, 1 / dst.w, 1 / dst.h);
+    bindUniforms(gl, p, {
+      uTex: { tex: src.tex, unit: 0 },
+      uSrcTexelSize: [1 / src.w, 1 / src.h],
+      uDstTexelSize: [1 / dst.w, 1 / dst.h],
+    });
     drawPass(dst.fbo, dst.w, dst.h);
   }
 
@@ -344,12 +345,14 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
 
       // 1. Prefilter scene -> mips[startIdx]
       gl.useProgram(prefilterP.prog);
-      gl.uniform1i(prefilterP.u.uScene, bindUnit(srcSceneTex, 0));
-      gl.uniform2f(prefilterP.u.uTexelSize, 1 / mips[startIdx].w, 1 / mips[startIdx].h);
-      if (prefilterP.u.uSrcTexelSize != null) gl.uniform2f(prefilterP.u.uSrcTexelSize, 1 / outW, 1 / outH);
-      gl.uniform1f(prefilterP.u.uDark, isDark);
-      gl.uniform1f(prefilterP.u.uThreshold, 0.34);
-      gl.uniform1f(prefilterP.u.uKnee, 0.25);
+      bindUniforms(gl, prefilterP, {
+        uScene: { tex: srcSceneTex, unit: 0 },
+        uTexelSize: [1 / mips[startIdx].w, 1 / mips[startIdx].h],
+        uSrcTexelSize: [1 / outW, 1 / outH],
+        uDark: isDark,
+        uThreshold: 0.34,
+        uKnee: 0.25,
+      });
       bindShine(prefilterP.u, shineCount, shineAspect);
       drawPass(mips[startIdx].fbo, mips[startIdx].w, mips[startIdx].h);
 
@@ -372,15 +375,14 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
       const maxRatio = Math.max(outW / mips[startIdx].w, outH / mips[startIdx].h);
       const useCompositeTent = (endIdx <= startIdx + 1) || maxRatio > 2.2;
       gl.useProgram(compositeP.prog);
-      gl.uniform1i(compositeP.u.uScene, bindUnit(srcSceneTex, 0));
-      gl.uniform1i(compositeP.u.uBloom, bindUnit(mips[startIdx].tex, 1));
-      gl.uniform2f(compositeP.u.uTexelSize, 1 / outW, 1 / outH);
-      if (compositeP.u.uBloomTexelSize != null) {
-        if (useCompositeTent) gl.uniform2f(compositeP.u.uBloomTexelSize, 0.5 / mips[startIdx].w, 0.5 / mips[startIdx].h);
-        else gl.uniform2f(compositeP.u.uBloomTexelSize, 0, 0);
-      }
-      gl.uniform1f(compositeP.u.uDark, isDark);
-      gl.uniform1f(compositeP.u.uIntensity, intensity);
+      bindUniforms(gl, compositeP, {
+        uScene: { tex: srcSceneTex, unit: 0 },
+        uBloom: { tex: mips[startIdx].tex, unit: 1 },
+        uTexelSize: [1 / outW, 1 / outH],
+        uBloomTexelSize: useCompositeTent ? [0.5 / mips[startIdx].w, 0.5 / mips[startIdx].h] : [0, 0],
+        uDark: isDark,
+        uIntensity: intensity,
+      });
       bindShine(compositeP.u, shineCount, shineAspect);
       drawPass(targetFbo || null, outW, outH);
 

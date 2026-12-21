@@ -10,6 +10,7 @@ import {
   createDoubleFbo as glCreateDoubleFbo,
   deleteFbo,
   deleteDoubleFbo,
+  bindTex2D,
   drawFullscreen,
 } from './gl-utils.js';
 import { resolveViscosityTuning } from './fluid-quality.js';
@@ -59,11 +60,9 @@ export function setUniform1fIf(gl, loc, val) {
 }
 
 function bindTex(gl, texOrFbo, unit) {
-  gl.activeTexture(gl.TEXTURE0 + unit);
   if (texOrFbo && typeof texOrFbo.attach === 'function') return texOrFbo.attach(unit);
   const raw = texOrFbo && texOrFbo.tex !== undefined ? texOrFbo.tex : texOrFbo;
-  gl.bindTexture(gl.TEXTURE_2D, raw || null);
-  return unit;
+  return bindTex2D(gl, raw || null, unit);
 }
 
 function clearFbo(gl, fbo, w, h = w) {

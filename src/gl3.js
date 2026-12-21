@@ -21,6 +21,7 @@ import { marked, markPath } from './marks.js';
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TAU, SPIN_MIN, SPIN_MAX, SPIN_END, SPIN_TURN, SPIN_CATCH } from './turn.js';
+import { stepCoastingTail } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
@@ -2266,22 +2267,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const pts = new Map();
   const TURN = SPIN_TURN, RUN_TAU = SPIN_TAU, RUN_MIN = SPIN_MIN, RUN_MAX = SPIN_MAX, RUN_END = SPIN_END, CATCH_SPEED = SPIN_CATCH, CATCH_LEFT = 12, TWIST_SLACK = 0.12, TWIST_APART = 48, PINCH_SLACK = 0.045, PINCH_SLACK_TWIST = 0.08;
   const ZOOM_RUN_TAU = 250, SPIN_MAX_W = (2 * Math.PI) / RUN_TAU, ZOOM_RUN_MAX = Math.LN2 / ZOOM_RUN_TAU;
-  const TAIL_V = 3 * RUN_END;
-  const sTailInt = (u) => u - u * u + (u * u * u) / 3;
-  const sTailVel = (u) => { const w = 1 - u; return w * w; };
-  function stepTail(speed, dt, tau, key) {
-    const k = Math.exp(-dt / tau);
-    if (!run[key] && speed * k > TAIL_V) return { k, far: tau * (1 - k) };
-    const first = !run[key] && speed > TAIL_V ? Math.min(dt, tau * Math.log(speed / TAIL_V)) : 0;
-    const u0 = run[key] || 0, duration = 2 * tau;
-    const u1 = Math.min(1, u0 + (dt - first) / duration);
-    const end = Math.exp(-first / tau), gain = end / sTailVel(u0);
-    run[key] = u1;
-    return {
-      far: tau * (1 - end) + gain * duration * (sTailInt(u1) - sTailInt(u0)),
-      k: gain * sTailVel(u1),
-    };
-  }
+  const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
   const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
   const kick = () => { if (!wheeling) { wheeling = true; wPrev = 0; } request(); };

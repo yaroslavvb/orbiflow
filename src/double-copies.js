@@ -10,54 +10,32 @@ import { classify, translationAlong } from './vendor/folding/hyperbolic/h2.js';
 // products near the disc and reject a far slide before cancellation can
 // turn a round trip into another, spurious copy at the centre.
 const MAX_COPIES = 193, MAX_HEIGHT = 16384, REACH = Math.cosh(5);
-function reliable(g) {
+export function isReliableHandleMove(g) {
   return g[8] >= 1 && g[8] <= MAX_HEIGHT && matDiff(mul(g, inv(g)), I3) < 1e-3;
 }
 
-function pairings({ st, geo }, frames) {
+/** Shared BFS handle-copy builder & phase interpolator (double-copies.js and triple-domain.js). */
+export function buildHandleCopies(model, domain, buildPairs, maxCopies = MAX_COPIES) {
+  const { frames } = domain, { geo } = model;
   const pairs = [];
-  function add(key, g) {
-    if (!reliable(g)) return;
-    // A closed orientable surface without cone points has only slides.
+  const add = (key, g) => {
+    if (!isReliableHandleMove(g)) return;
     for (const step of [g, inv(g)]) {
       const motion = classify(step);
       if (motion.kind === 'translation' && motion.length > 0) pairs.push({ key, step, motion });
     }
-  }
-  // The first mouth of pants i is end i, glued to end i+1. Front and
-  // back run in opposite directions along the same cuff.
-  function cuff(i, piece) {
-    const H = geo.hex[i], F = frames[i][piece], tw = st.cuts[st.pants[i][i].c].tw;
-    add('cuff' + i, mulAll(F, glue(H, i, H, i + 1, piece ? -tw : tw), inv(F)));
-  }
-  // A seam goes from the opposite sheet into the reflected hexagon.
-  function seam(key, i, k) {
-    add(key, mulAll(frames[i][0], geo.hex[i].refl[k], inv(frames[i][1])));
-  }
-  // The first cuff spans both sheets across the hinge. Each outer seam
-  // spans both pants. Count these joined sides once, as in firstCopies.
-  cuff(0, 0);
-  seam('inner', 1, 0);
-  cuff(1, 0); cuff(1, 1);
-  seam('outer', 0, 0); seam('outer', 0, 1);
-  return pairs;
-}
-
-/** at(i, t) returns a row-major Lorentz matrix or null until the copy
- * leaves its parent. Resting transforms are shared and read-only. */
-export function createDoubleCopies(model, domain) {
-  const { frames } = domain, { geo } = model;
-  const pairs = pairings(model, frames);
-  const pieces = frames.flatMap((row, i) => row.map(F => ({ H: geo.hc[i], C: mul(F, geo.C[i]) })));
+  };
+  buildPairs(add);
+  const pieces = frames.flatMap((row, i) => row.map((F) => ({ H: geo.hc[i], C: mul(F, geo.C[i]) })));
   const seen = new TileSet(), pending = [];
   const copies = [{ g: I3, depth: 0 }];
   seen.addXYZ(0, 0, 0, 0, 1);
   function expand(parent) {
     for (let pair = 0; pair < pairs.length; pair++) {
       const g = mul(parent.g, pairs[pair].step);
-      if (!reliable(g) || !seen.addXYZ(0, 0, g[2], g[5], g[8], Math.max(1e-5, TileSet.slack(g[8])))) continue;
+      if (!isReliableHandleMove(g) || !seen.addXYZ(0, 0, g[2], g[5], g[8], Math.max(1e-5, TileSet.slack(g[8])))) continue;
       // A large tile can reach well inside the disc with its centre almost
-      // on the rim. Rank by the nearest of its four hexagons instead.
+      // on the rim. Rank by the nearest of its hexagons instead.
       let gap = Infinity;
       for (const { H, C } of pieces) gap = Math.min(gap, coshGap(H, mul(g, C)));
       if (gap <= REACH) pending.push({ g, gap, parent, pair, depth: parent.depth + 1 });
@@ -66,7 +44,7 @@ export function createDoubleCopies(model, domain) {
   expand(copies[0]);
   copies.push(...pending.splice(0)); // first neighbours in seam order
   for (let i = 1; i < copies.length; i++) expand(copies[i]);
-  while (pending.length && copies.length < MAX_COPIES) {
+  while (pending.length && copies.length < maxCopies) {
     let next = 0;
     for (let i = 1; i < pending.length; i++) if (pending[i].gap < pending[next].gap) next = i;
     const [copy] = pending.splice(next, 1);
@@ -90,4 +68,26 @@ export function createDoubleCopies(model, domain) {
     return mul(c.parent.g, translationAlong(base, dir, normal, s * length));
   }
   return { count: copies.length, at };
+}
+
+/** at(i, t) returns a row-major Lorentz matrix or null until the copy
+ * leaves its parent. Resting transforms are shared and read-only. */
+export function createDoubleCopies(model, domain) {
+  const { frames } = domain, { st, geo } = model;
+  return buildHandleCopies(model, domain, (add) => {
+    // The first mouth of pants i is end i, glued to end i+1. Front and
+    // back run in opposite directions along the same cuff.
+    const cuff = (i, piece) => {
+      const H = geo.hex[i], F = frames[i][piece], tw = st.cuts[st.pants[i][i].c].tw;
+      add('cuff' + i, mulAll(F, glue(H, i, H, i + 1, piece ? -tw : tw), inv(F)));
+    };
+    // A seam goes from the opposite sheet into the reflected hexagon.
+    const seam = (key, i, k) => add(key, mulAll(frames[i][0], geo.hex[i].refl[k], inv(frames[i][1])));
+    // The first cuff spans both sheets across the hinge. Each outer seam
+    // spans both pants. Count these joined sides once, as in firstCopies.
+    cuff(0, 0);
+    seam('inner', 1, 0);
+    cuff(1, 0); cuff(1, 1);
+    seam('outer', 0, 0); seam('outer', 0, 1);
+  }, MAX_COPIES);
 }

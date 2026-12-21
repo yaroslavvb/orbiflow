@@ -50,8 +50,8 @@ uniform int uInkCount;
 uniform int uRes;
 `;
 
-/** The corner of a tile: which texels it has, and the list that it makes for all of them. */
-const INK_TILE_VS_GLSL = INK_BLOCK_GLSL + `
+/** Shared tile-copy bit-packing list declaration & `nameCopy` helper (ink passes and hyp-zoom). */
+export const INK_TILE_LIST_GLSL = `
 flat out uvec4 vList;
 flat out int vAll;
 uvec4 tileList = uvec4(0xffffffffu);
@@ -67,6 +67,10 @@ void nameCopy(int i) {
   }
   tileCount++;
 }
+`;
+
+/** The corner of a tile: which texels it has, and the list that it makes for all of them. */
+const INK_TILE_VS_GLSL = INK_BLOCK_GLSL + INK_TILE_LIST_GLSL + `
 void tileTexels(out vec2 lo, out vec2 hi) {
   int across = (uRes + ${INK_TILE - 1}) / ${INK_TILE};
   int tile = gl_VertexID / 6;

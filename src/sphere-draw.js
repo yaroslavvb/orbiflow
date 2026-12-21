@@ -180,31 +180,8 @@ export function drawSphereDiscRim(ctx, cx, cy, Rpx, dark, antipodalArrows = fals
   ctx.restore();
 }
 
-export function projectSphereCompat(G, p, out) {
-  if (G.chartId === 3) {
-    const den = Math.max(1e-6, 1 + p[2]);
-    const k = G.Rpx / den;
-    out[0] = G.cx + k * p[0];
-    out[1] = G.cy - k * p[1];
-    out[2] = k;
-    return out;
-  }
-  if (G.chartId === 4) {
-    const den = Math.sqrt(Math.max(1e-12, 2 * (1 + p[2])));
-    const k = G.Rpx / den;
-    out[0] = G.cx + k * p[0];
-    out[1] = G.cy - k * p[1];
-    out[2] = G.Rpx * 0.5;
-    return out;
-  }
-  return projectSphereInto(G, p, out);
-}
-
-export function scaleSphereCompat(G, p) {
-  if (G.chartId === 3) return G.Rpx / Math.max(1e-4, 1 + Math.max(0, p[2]));
-  if (G.chartId === 4) return G.Rpx * 0.5;
-  return sphereScaleAt(G, p);
-}
+export const projectSphereCompat = projectSphereInto;
+export const scaleSphereCompat = sphereScaleAt;
 
 // Smooth C^infinity saturation on conformal ribbon scale so ribbons stay conformal across tiles
 // without ballooning or self-intersecting at Peirce branch points or stereographic corners.

@@ -13,7 +13,7 @@ import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { deviceView } from './device-profile.js';
 import { hypZoomBase, hypGateTimes, hypWindowShrink, hypZoomFrameNext, hypZoomDyeRes, hypAnchorCadence } from './plan-fluid-parts.js';
 import {
-  INK_BLOCK_GLSL, INK_TILE, INK_FS_HEAD, inkLoopGLSL, createZoomInk,
+  INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL, createZoomInk,
 } from './fluid-gl-ink.js';
 import {
   QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL,
@@ -490,22 +490,7 @@ export const HYP_ZOOM_SPLAT_SHADERS = Object.freeze({
 // The ink of a step in the child's window, laid only where it falls (fluid-gl-ink.js). Supports both
 // rectangular (uRes2) grids and local Cayley UHP (uWinMode == 1) / Poincare disc (uWinMode == 0) frames.
 const HYP_ZOOM_INK_VS = GLSL_HDR + INK_BLOCK_GLSL + `
-uniform ivec2 uRes2;
-flat out uvec4 vList;
-flat out int vAll;
-uvec4 tileList = uvec4(0xffffffffu);
-int tileCount = 0;
-void nameCopy(int i) {
-  if (tileCount < 16) {
-    uint bits = (255u ^ uint(i)) << uint(8 * (tileCount & 3));
-    int at = tileCount >> 2;
-    if (at == 0) tileList.x ^= bits;
-    else if (at == 1) tileList.y ^= bits;
-    else if (at == 2) tileList.z ^= bits;
-    else tileList.w ^= bits;
-  }
-  tileCount++;
-}
+uniform ivec2 uRes2;` + INK_TILE_LIST_GLSL + `
 ${H_WALL_UNIFORMS}uniform int uWinMode;
 uniform vec2 uWinCenter;
 uniform vec2 uWinHalf;

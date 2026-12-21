@@ -41,6 +41,34 @@ import { createBallPainter } from './clocks-ball-gl.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
 
+/** Cached computed background colour lookup behind a canvas parent chain (shared with draw-view.js). */
+export function createGroundBehind(canvas) {
+  const grounds = {};
+  const rgbs = {};
+  return {
+    get(dark) {
+      const k = dark ? 'd' : 'l';
+      if (grounds[k] === undefined) {
+        let c = '';
+        if (typeof getComputedStyle === 'function') {
+          for (let el = canvas.parentElement; el && !c; el = el.parentElement) {
+            const b = getComputedStyle(el).backgroundColor;
+            if (b && b !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(b)) c = b;
+          }
+        }
+        grounds[k] = c;
+        const m = c.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+        rgbs[k] = m ? [+m[1], +m[2], +m[3]] : null;
+      }
+      return grounds[k];
+    },
+    rgb(dark) {
+      this.get(dark);
+      return rgbs[dark ? 'd' : 'l'];
+    },
+  };
+}
+
 // What is drawn of a copy goes by its size on the screen alone (its reach, in css pixels), the same whether the
 // picture stands or moves: his note of Fri 11 Dec 2026, 11:54, "when I'm scrolling things are appearing and
 // disappearing", was also the copies that the first version left out while the picture moved.
@@ -1712,24 +1740,9 @@ export function createClocksView(deps) {
   }
 
   /** The colour that shows behind this canvas (the stage's own ground), found once for each of the two themes. */
-  const grounds = {}, groundRgbs = {};
-  function groundBehind(dark) {
-    const k = dark ? 'd' : 'l';
-    if (grounds[k] === undefined) {
-      let c = '';
-      if (typeof getComputedStyle === 'function') {
-        for (let el = canvas.parentElement; el && !c; el = el.parentElement) {
-          const b = getComputedStyle(el).backgroundColor;
-          if (b && b !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(b)) c = b;
-        }
-      }
-      grounds[k] = c;
-      const m = c.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
-      groundRgbs[k] = m ? [+m[1], +m[2], +m[3]] : null;
-    }
-    return grounds[k];
-  }
-  function groundRgb(dark) { groundBehind(dark); return groundRgbs[dark ? 'd' : 'l']; }
+  const groundCache = createGroundBehind(canvas);
+  const groundBehind = (dark) => groundCache.get(dark);
+  const groundRgb = (dark) => groundCache.rgb(dark);
   // A native source has the same opaque stage and full resolution as
   // paintInto. Canvas remains the fallback for other charts and contexts.
   function meshOnto(size, gl, dst, w, h, flip) {

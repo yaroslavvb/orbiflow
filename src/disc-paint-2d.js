@@ -19,7 +19,7 @@ import {
   traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements,
 } from './marks.js';
 import { parseCssColor } from './chain-gl-geom.js';
-import { subdivideH2, subdivideE2 } from './smooth.js';
+import { subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
@@ -442,8 +442,7 @@ function circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2) {
 export function createDiscPaint2D() {
   const subH2Cache = new WeakMap();
   const subH2LodCache = new WeakMap();
-  const subE2Cache = new WeakMap();
-  const subE2RadCache = new WeakMap();
+  const subE2 = createSubE2Cache();
   const textWidths = new Map();
   const _proj = [0, 0, 0], _projV = [0, 0, 0];
   const kagomeCells = createKagomeCells();
@@ -451,23 +450,8 @@ export function createDiscPaint2D() {
   const seen = { k: 0, kMax: 0, xlo: 0, xhi: 0, ylo: 0, yhi: 0 };
   const calmNames = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const getSubE2 = (poly) => {
-    let pts = subE2Cache.get(poly);
-    if (!pts) { pts = subdivideE2(poly).pts; subE2Cache.set(poly, pts); }
-    return pts;
-  };
-  const getSubE2Rad = (sp) => {
-    let r = subE2RadCache.get(sp);
-    if (r === undefined) {
-      r = 0;
-      for (let i = 0; i < sp.length; i++) {
-        const d = Math.hypot(sp[i][0], sp[i][1]);
-        if (d > r) r = d;
-      }
-      subE2RadCache.set(sp, r);
-    }
-    return r;
-  };
+  const getSubE2 = (poly) => subE2.getPts(poly);
+  const getSubE2Rad = (sp) => subE2.getRad(sp);
   const getSubH2 = (poly, half = 0, fast = false) => {
     const cache = fast ? subH2LodCache : subH2Cache;
     let entry = cache.get(poly);
@@ -1395,32 +1379,55 @@ export function createDiscPaint2D() {
       const yMax = (isUhp || isBand ? G.y0 : H) + 20;
       return !(_proj[0] < -20 || _proj[0] > W + 20 || _proj[1] < -20 || _proj[1] > yMax);
     };
+    const hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
+    const paintSelectedCones = (fillInk) => {
+      const selPorts = new Path2D();
+      const selCones = [];
+      let hasSelPort = false;
+      for (const c of conesShown) {
+        if ((c.corner && !(ords && marked(ords[c.f]))) || !selC.has(c.f) || !projC(c.p)) continue;
+        const px = _proj[0], py = _proj[1], k = _proj[2];
+        if (c.port && !c.corner) {
+          const rp = Math.max(2.2, Math.min(6.5, 0.075 * k));
+          if (rp >= 1.2) { selPorts.moveTo(px + rp, py); selPorts.arc(px, py, rp, 0, TAU); hasSelPort = true; }
+          continue;
+        }
+        const rRes = markLocalRadius(k, kRef, unitOf(c));
+        if (rRes.rawR >= 0.7) selCones.push({ c, px, py, r: Math.max(1.6, rRes.r) });
+      }
+      if (hasSelPort) { ctx.strokeStyle = hiCol; ctx.lineWidth = 3.5; ctx.stroke(selPorts); }
+      if (selCones.length) {
+        const selPath = new Path2D();
+        for (const s of selCones) putMark(selPath, s.c, s.r, s.px, s.py);
+        ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(selPath);
+        if (fillInk) { ctx.fillStyle = ink; ctx.globalAlpha = MARK_FADE; ctx.fill(selPath); ctx.globalAlpha = 1; }
+      }
+    };
+    const paintBigCone = (c, showHi) => {
+      if (!projC(c.p)) return;
+      const px = _proj[0], py = _proj[1], u = unitOf(c);
+      const rRes = markLocalRadius(_proj[2], kRef, 1.3 * u, { maxR: 8.5 });
+      if (!(rRes.alpha > 0)) return;
+      const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
+      if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
+        if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
+        markBadge(ctx, ord, px, py, R2, o.colors[c.f], ground);
+        ctx.globalAlpha = 1;
+        return;
+      }
+      const bp = new Path2D();
+      putMark(bp, c, R2, px, py);
+      if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
+      if (showHi && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(bp); }
+      ctx.fillStyle = o.colors[c.f]; ctx.fill(bp);
+      ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke(bp);
+      ctx.globalAlpha = 1;
+    };
     if (!glDrewCones) {
-      const bigCones = [], selCones = [], ringBadges = [];
+      const bigCones = [], ringBadges = [];
       const fadePaths = [new Path2D(), new Path2D(), new Path2D()];
       const hasFade = [false, false, false];
-      const hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
-      if ((isFluid || usedGL) && selC.size) {
-        const selPorts = new Path2D();
-        let hasSelPort = false;
-        for (const c of conesShown) {
-          if ((c.corner && !(ords && marked(ords[c.f]))) || !selC.has(c.f) || !projC(c.p)) continue;
-          const px = _proj[0], py = _proj[1], k = _proj[2];
-          if (c.port && !c.corner) {
-            const rp = Math.max(2.2, Math.min(6.5, 0.075 * k));
-            if (rp >= 1.2) { selPorts.moveTo(px + rp, py); selPorts.arc(px, py, rp, 0, TAU); hasSelPort = true; }
-            continue;
-          }
-          const rRes = markLocalRadius(k, kRef, unitOf(c));
-          if (rRes.rawR >= 0.7) selCones.push({ c, px, py, r: Math.max(1.6, rRes.r) });
-        }
-        if (hasSelPort) { ctx.strokeStyle = hiCol; ctx.lineWidth = 3.5; ctx.stroke(selPorts); }
-        if (selCones.length) {
-          const selPath = new Path2D();
-          for (const s of selCones) putMark(selPath, s.c, s.r, s.px, s.py);
-          ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(selPath);
-        }
-      }
+      if ((isFluid || usedGL) && selC.size) paintSelectedCones(false);
       for (const c of conesShown) {
         if ((c.port && !c.corner) || (c.corner && !(ords && marked(ords[c.f]))) || (over && !(big && big.has(c.f)))) continue;
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
@@ -1456,71 +1463,13 @@ export function createDiscPaint2D() {
         markBadge(ctx, b.n, b.x, b.y, b.r, ink, ground);
       }
       ctx.globalAlpha = 1;
-      for (const c of bigCones) {
-        if (!projC(c.p)) continue;
-        const px = _proj[0], py = _proj[1], u = unitOf(c);
-        const rRes = markLocalRadius(_proj[2], kRef, 1.3 * u, { maxR: 8.5 });
-        if (!(rRes.alpha > 0)) continue;
-        const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
-        if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
-          if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
-          markBadge(ctx, ord, px, py, R2, o.colors[c.f], ground);
-          ctx.globalAlpha = 1;
-          continue;
-        }
-        const bp = new Path2D();
-        putMark(bp, c, R2, px, py);
-        if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
-        if ((isFluid || usedGL) && selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(bp); }
-        ctx.fillStyle = o.colors[c.f]; ctx.fill(bp);
-        ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke(bp);
-        ctx.globalAlpha = 1;
-      }
+      for (const c of bigCones) paintBigCone(c, isFluid || usedGL);
     } else {
-      const hiCol = dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)';
-      if (selC.size) {
-        const selPorts = new Path2D();
-        const selCones = [];
-        let hasSelPort = false;
-        for (const c of conesShown) {
-          if ((c.corner && !(ords && marked(ords[c.f]))) || !selC.has(c.f) || !projC(c.p)) continue;
-          const px = _proj[0], py = _proj[1], k = _proj[2];
-          if (c.port && !c.corner) {
-            const rp = Math.max(2.2, Math.min(6.5, 0.075 * k));
-            if (rp >= 1.2) { selPorts.moveTo(px + rp, py); selPorts.arc(px, py, rp, 0, TAU); hasSelPort = true; }
-            continue;
-          }
-          const rRes = markLocalRadius(k, kRef, unitOf(c));
-          if (rRes.rawR >= 0.7) selCones.push({ c, px, py, r: Math.max(1.6, rRes.r) });
-        }
-        if (hasSelPort) { ctx.strokeStyle = hiCol; ctx.lineWidth = 3.5; ctx.stroke(selPorts); }
-        if (selCones.length) {
-          const selPath = new Path2D();
-          for (const s of selCones) putMark(selPath, s.c, s.r, s.px, s.py);
-          ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(selPath);
-          ctx.fillStyle = ink; ctx.globalAlpha = MARK_FADE; ctx.fill(selPath); ctx.globalAlpha = 1;
-        }
-      }
+      if (selC.size) paintSelectedCones(true);
       if (isDomainGL && big && big.size) {
         for (const c of conesShown) {
-          if ((c.port && !c.corner) || (c.corner && !(ords && marked(ords[c.f]))) || !big.has(c.f) || !projC(c.p)) continue;
-          const px = _proj[0], py = _proj[1], u = unitOf(c);
-          const rRes = markLocalRadius(_proj[2], kRef, 1.3 * u, { maxR: 8.5 });
-          if (!(rRes.alpha > 0)) continue;
-          const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
-          if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN) {
-            if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
-            markBadge(ctx, ord, px, py, R2, o.colors[c.f], ground);
-            ctx.globalAlpha = 1;
-            continue;
-          }
-          const bp = new Path2D();
-          putMark(bp, c, R2, px, py);
-          if (rRes.alpha < 0.99) ctx.globalAlpha = rRes.alpha;
-          if (selC.has(c.f)) { ctx.strokeStyle = hiCol; ctx.lineWidth = 4.6; ctx.stroke(bp); }
-          ctx.fillStyle = o.colors[c.f]; ctx.fill(bp);
-          ctx.lineWidth = Math.max(0.4, R2 * 0.22); ctx.strokeStyle = ink; ctx.stroke(bp);
-          ctx.globalAlpha = 1;
+          if ((c.port && !c.corner) || (c.corner && !(ords && marked(ords[c.f]))) || !big.has(c.f)) continue;
+          paintBigCone(c, true);
         }
       }
       if (hasRingOrder) {

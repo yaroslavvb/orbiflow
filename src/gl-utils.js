@@ -260,20 +260,20 @@ export function bindUniforms(gl, progObj, values) {
     } else if (val.i !== undefined) {
       gl.uniform1i(loc, val.i);
     } else if (val.length !== undefined) {
-      if (t === gl.FLOAT_MAT3 || (val.length === 9 && !t)) gl.uniformMatrix3fv(loc, false, val);
-      else if (t === gl.FLOAT_VEC2 || (val.length === 2 && !t)) {
+      if ((t && t === gl.FLOAT_MAT3) || (val.length === 9 && !t)) gl.uniformMatrix3fv(loc, false, val);
+      else if ((t && t === gl.FLOAT_VEC2) || (val.length === 2 && !t)) {
         if (val.length > 2) gl.uniform2fv(loc, val);
         else gl.uniform2f(loc, val[0], val[1]);
-      } else if (t === gl.FLOAT_VEC3 || (val.length === 3 && !t)) {
+      } else if ((t && t === gl.FLOAT_VEC3) || (val.length === 3 && !t)) {
         if (val.length > 3) gl.uniform3fv(loc, val);
         else gl.uniform3f(loc, val[0], val[1], val[2]);
-      } else if (t === gl.FLOAT_VEC4 || (val.length === 4 && !t)) {
+      } else if ((t && t === gl.FLOAT_VEC4) || (val.length === 4 && !t)) {
         if (val.length > 4) gl.uniform4fv(loc, val);
         else gl.uniform4f(loc, val[0], val[1], val[2], val[3]);
-      } else if (t === gl.INT_VEC2) {
+      } else if (t && t === gl.INT_VEC2) {
         if (val.length > 2) gl.uniform2iv(loc, val);
         else gl.uniform2i(loc, val[0], val[1]);
-      } else if (t === gl.INT || t === gl.BOOL) {
+      } else if (t && (t === gl.INT || t === gl.BOOL)) {
         gl.uniform1iv(loc, val);
       } else {
         gl.uniform1fv(loc, val);

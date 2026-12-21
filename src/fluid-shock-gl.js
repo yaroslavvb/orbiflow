@@ -13,6 +13,7 @@ import {
   deleteFbo,
   deletePrograms,
   bindTex2D,
+  bindUniforms,
   drawFullscreen,
   createLruPool,
 } from './gl-utils.js';
@@ -686,22 +687,24 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
       if (!p) { clearVel(); return false; }
       setPassStateGl(gl, vao);
       gl.useProgram(p.prog);
-      gl.uniform1i(p.u.uVelocity, bindTex(velTex, 0));
-      gl.uniform1i(p.u.uChart, chartId);
-      gl.uniform4f(p.u.uUhp, uhp[0], uhp[1], uhp[2], uhp[3]);
-      gl.uniform2f(p.u.uCenter, center[0], center[1]);
-      gl.uniform1f(p.u.uRpx, rpx);
+      bindUniforms(gl, p, {
+        uVelocity: { tex: velTex, unit: 0 },
+        uChart: { i: chartId },
+        uUhp: uhp,
+        uCenter: center,
+        uRpx: rpx,
+        uSize: size,
+        uInvPxScale: [size[0] / velFbo.w, size[1] / velFbo.h],
+        uPicToDom: toCol3(picToDom),
+        uUhpPeriod: uhpPeriod,
+        uWallCount: { i: wallCount },
+        uMaxFoldSteps: { i: maxFoldSteps },
+        uInradiusCosh: inradiusCosh,
+        uDomCenter: domCenter,
+        uDomHalf: domHalf,
+      });
       bindDeepUniforms(gl, p.u, deep ? { deep } : null);
       bindRadialUniform(gl, p.u, radial);
-      gl.uniform2f(p.u.uSize, size[0], size[1]);
-      gl.uniform2f(p.u.uInvPxScale, size[0] / velFbo.w, size[1] / velFbo.h);
-      gl.uniformMatrix3fv(p.u.uPicToDom, false, toCol3(picToDom));
-      gl.uniform1f(p.u.uUhpPeriod, uhpPeriod);
-      gl.uniform1i(p.u.uWallCount, wallCount);
-      gl.uniform1i(p.u.uMaxFoldSteps, maxFoldSteps);
-      gl.uniform1f(p.u.uInradiusCosh, inradiusCosh);
-      gl.uniform2f(p.u.uDomCenter, domCenter[0], domCenter[1]);
-      gl.uniform2f(p.u.uDomHalf, domHalf[0], domHalf[1]);
       drawPass(velFbo.fbo, velFbo.w, velFbo.h);
       return true;
     },
@@ -715,23 +718,23 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
       if (!p) { clearVel(); return false; }
       setPassStateGl(gl, vao);
       gl.useProgram(p.prog);
-      gl.uniform1i(p.u.uVelocity, bindTex(velTex, 0));
-      gl.uniform2f(p.u.uCenter, center[0], center[1]);
-      gl.uniform2f(p.u.uSize, size[0], size[1]);
-      gl.uniform2f(p.u.uInvPxScale, size[0] / velFbo.w, size[1] / velFbo.h);
-      gl.uniform1f(p.u.uScaleE, scaleE);
-      gl.uniform4f(p.u.uVi0, vi0[0], vi0[1], vi0[2], 0);
-      gl.uniform4f(p.u.uVi1, vi1[0], vi1[1], vi1[2], 0);
-      gl.uniform4f(p.u.uInv, inv[0], inv[1], inv[2], inv[3]);
-      gl.uniform1i(p.u.uFrieze, frieze ? 1 : 0);
-      gl.uniform1f(p.u.uStripHalf, stripHalf);
-      gl.uniform1f(p.u.uRpx, rpx);
-      gl.uniform1i(p.u.uEuclidChart, euclidChart);
-      gl.uniform4f(p.u.uEuclidParam, euclidParam[0], euclidParam[1], euclidParam[2], euclidParam[3]);
-      if (p.u.uRiemannT != null && riemannT) {
-        mat3Scratch.set(riemannT);
-        gl.uniformMatrix3fv(p.u.uRiemannT, false, mat3Scratch);
-      }
+      if (p.u.uRiemannT != null && riemannT) mat3Scratch.set(riemannT);
+      bindUniforms(gl, p, {
+        uVelocity: { tex: velTex, unit: 0 },
+        uCenter: center,
+        uSize: size,
+        uInvPxScale: [size[0] / velFbo.w, size[1] / velFbo.h],
+        uScaleE: scaleE,
+        uVi0: [vi0[0], vi0[1], vi0[2], 0],
+        uVi1: [vi1[0], vi1[1], vi1[2], 0],
+        uInv: inv,
+        uFrieze: { i: frieze ? 1 : 0 },
+        uStripHalf: stripHalf,
+        uRpx: rpx,
+        uEuclidChart: { i: euclidChart },
+        uEuclidParam: euclidParam,
+        uRiemannT: riemannT ? mat3Scratch : null,
+      });
       drawPass(velFbo.fbo, velFbo.w, velFbo.h);
       return true;
     },
@@ -747,22 +750,20 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
       gl.useProgram(p.prog);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, velCubeTex);
-      gl.uniform1i(p.u.uVelCube, 0);
-      if (p.u.uPeirceLut != null) {
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, peirceLutTex || null);
-        gl.uniform1i(p.u.uPeirceLut, 1);
-      }
-      if (p.u.uUsePeirceLut != null) gl.uniform1i(p.u.uUsePeirceLut, usePeirceLut ? 1 : 0);
-      if (p.u.uPeircePan != null && peircePan) gl.uniform2f(p.u.uPeircePan, peircePan[0], peircePan[1]);
-      gl.uniform1i(p.u.uSphereChart, sphereChart);
-      gl.uniform1f(p.u.uSphereScale, sphereScale);
-      gl.uniform2f(p.u.uCenter, center[0], center[1]);
-      gl.uniform1f(p.u.uRpx, rpx);
-      gl.uniform1f(p.u.uDpr, dpr);
-      gl.uniform2f(p.u.uSize, size[0], size[1]);
-      gl.uniform2f(p.u.uInvPxScale, size[0] / velFbo.w, size[1] / velFbo.h);
-      gl.uniformMatrix3fv(p.u.uPicToDom, false, toCol3(picToDom));
+      bindUniforms(gl, p, {
+        uVelCube: { i: 0 },
+        uPeirceLut: { tex: peirceLutTex || null, unit: 1 },
+        uUsePeirceLut: { i: usePeirceLut ? 1 : 0 },
+        uPeircePan: peircePan || null,
+        uSphereChart: { i: sphereChart },
+        uSphereScale: sphereScale,
+        uCenter: center,
+        uRpx: rpx,
+        uDpr: dpr,
+        uSize: size,
+        uInvPxScale: [size[0] / velFbo.w, size[1] / velFbo.h],
+        uPicToDom: toCol3(picToDom),
+      });
       drawPass(velFbo.fbo, velFbo.w, velFbo.h);
       return true;
     },

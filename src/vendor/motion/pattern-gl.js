@@ -10,6 +10,7 @@ import { psuI, psuInv, psuMul, psuApplyDisc, psuToSO21, so21ToPSU, discDist } fr
 import { isIdealPt, toDiscAny, pointTowardIdeal, psuFrameAny } from './ideal.js';
 import { createFlowBlurPass } from './flow-blur.js';
 import { psuMaxTravel } from './motion-60hz.js';
+import { linkProgram as createProgram } from '../../gl-utils.js';
 
 const FRONT = hexToRgb(PRINT_FRONT[0]);
 const FRONT_INK = hexToRgb(PRINT_FRONT[1]);
@@ -1005,35 +1006,6 @@ function sampleSmoothCommaDisc(pts0, L_si, smoothClosedPath) {
     }
   }
   return null;
-}
-
-function compileShader(gl, type, src) {
-  const sh = gl.createShader(type);
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(sh) || 'compile error';
-    gl.deleteShader(sh);
-    throw new Error(log);
-  }
-  return sh;
-}
-
-function createProgram(gl, vsSrc, fsSrc) {
-  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(prog) || 'link error';
-    gl.deleteProgram(prog);
-    throw new Error(log);
-  }
-  return prog;
 }
 
 /**

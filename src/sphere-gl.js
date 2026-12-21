@@ -16,7 +16,7 @@
 import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_UNIT, MARK_BADGE_R, markRadius, mirrorInk } from './marks.js';
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
 import { apply3, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramBatch, createTex2D, createGlBuffer } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramBatch, createTex2D, createGlBuffer, deletePrograms } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { cross as cross3, dot as dot3, norm as norm3 } from './gl3-mesh.js';
 import { earClip2D, exposureSpan, TAP_PITCH_PX } from './chain-gl-geom.js';
@@ -3517,12 +3517,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (dummyCubeTex && typeof gl.deleteTexture === 'function') { gl.deleteTexture(dummyCubeTex); dummyCubeTex = null; }
     if (tmpFbo) gl.deleteFramebuffer(tmpFbo);
     if (tmpTex) gl.deleteTexture(tmpTex);
-    if (restP && restP.prog) gl.deleteProgram(restP.prog);
-    if (pass1P && pass1P.prog) gl.deleteProgram(pass1P.prog);
-    if (pass2P && pass2P.prog) gl.deleteProgram(pass2P.prog);
-    if (zoomPatchP && zoomPatchP.prog) gl.deleteProgram(zoomPatchP.prog);
-    if (chartRestP && chartRestP.prog) gl.deleteProgram(chartRestP.prog);
-    if (chartBlurP && chartBlurP.prog) gl.deleteProgram(chartBlurP.prog);
+    deletePrograms(gl, [restP, pass1P, pass2P, zoomPatchP, chartRestP, chartBlurP]);
     if (peirceLut) { peirceLut.dispose(); peirceLut = null; }
   }
 

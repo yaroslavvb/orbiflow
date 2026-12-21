@@ -15,7 +15,7 @@ import {
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
 import { mixHex, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, paintCollarTierPaths, EDGE_FLOOR, strokeRim } from './disc-paint-2d.js';
-import { subdivideE2 } from './smooth.js';
+import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
 const PROJ_MAX_R = 18;
@@ -273,8 +273,7 @@ function traceS2FadeRuns(buckets, runs, G, step, headPath, arrowOpts) {
  * Create a stateful projected-Euclidean 2D canvas drawer.
  */
 export function createEuclidDrawer(labelTracker) {
-  const subE2Cache = new WeakMap();
-  const subE2RadCache = new WeakMap();
+  const subE2 = createSubE2Cache();
   const textWidths = new Map();
   const labelChooser = createCopyLabelChooser();
   let lastPlaneView = null;
@@ -311,23 +310,8 @@ export function createEuclidDrawer(labelTracker) {
     return shape;
   }
 
-  const getSubE2 = (poly) => {
-    let pts = subE2Cache.get(poly);
-    if (!pts) { pts = subdivideE2(poly).pts; subE2Cache.set(poly, pts); }
-    return pts;
-  };
-  const getSubE2Rad = (sp) => {
-    let r = subE2RadCache.get(sp);
-    if (r === undefined) {
-      r = 0;
-      for (let i = 0; i < sp.length; i++) {
-        const d = Math.hypot(sp[i][0], sp[i][1]);
-        if (d > r) r = d;
-      }
-      subE2RadCache.set(sp, r);
-    }
-    return r;
-  };
+  const getSubE2 = (poly) => subE2.getPts(poly);
+  const getSubE2Rad = (sp) => subE2.getRad(sp);
 
   return function drawEuclidProjected(ctx, opts) {
     const o = opts || {};

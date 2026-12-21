@@ -1428,27 +1428,12 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (ev.key === 'Escape') { close(); ev.preventDefault(); return; }
     if (mode === 'tabs') {
       if (ev.key === 'Backspace') { close(); ev.preventDefault(); return; }
-      if (!['Home', 'End', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(ev.key)) return;
-      const L = lines(), flat = L.flatMap((l) => l.of);
-      if (!flat.length) return;
-      const i = flat.findIndex((q) => q.b === document.activeElement);
-      if (ev.key === 'Home') to(flat[0].b);
-      else if (ev.key === 'End') to(flat[flat.length - 1].b);
-      else if (ev.key === 'ArrowRight') to(flat[i < 0 ? 0 : Math.min(flat.length - 1, i + 1)].b);
-      else if (ev.key === 'ArrowLeft') to(flat[i < 0 ? flat.length - 1 : Math.max(0, i - 1)].b);
-      else {
-        const down = ev.key === 'ArrowDown';
-        if (i < 0) { to(flat[down ? 0 : flat.length - 1].b); return; }
-        const me = flat[i], li = L.findIndex((l) => l.of.includes(me)), next = L[li + (down ? 1 : -1)];
-        if (!next && !down && els.tabs) { const tb = els.tabs.querySelector(`.famous-tab[data-tab="${activeTab}"]`); if (tb) { tb.focus(); ev.preventDefault(); } return; }
-        if (next) to(next.of.reduce((a, q) => (Math.abs(q.x - me.x) < Math.abs(a.x - me.x) - 0.5 ? q : a), next.of[0]).b);
-      }
-      return;
+    } else {
+      if (ev.key === 'Backspace') { if (at) back(); ev.preventDefault(); return; }
+      // (Page Down and Page Up: the next kind and the one before, as the two arrows of the head)
+      if (ev.key === 'PageDown' || ev.key === 'PageUp') { if (at) step(ev.key === 'PageDown' ? 1 : -1); ev.preventDefault(); return; }
+      if (at && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { step(ev.key === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
     }
-    if (ev.key === 'Backspace') { if (at) back(); ev.preventDefault(); return; }
-    // (Page Down and Page Up: the next kind and the one before, as the two arrows of the head)
-    if (ev.key === 'PageDown' || ev.key === 'PageUp') { if (at) step(ev.key === 'PageDown' ? 1 : -1); ev.preventDefault(); return; }
-    if (at && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { step(ev.key === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
     if (!['Home', 'End', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(ev.key)) return;
     const L = lines(), flat = L.flatMap((l) => l.of);
     if (!flat.length) return;
@@ -1461,7 +1446,14 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
       const down = ev.key === 'ArrowDown';
       if (i < 0) { to(flat[down ? 0 : flat.length - 1].b); return; }
       const me = flat[i], li = L.findIndex((l) => l.of.includes(me)), next = L[li + (down ? 1 : -1)];
-      if (!next) { if (at && !down) back(); ev.preventDefault(); return; }
+      if (!next) {
+        if (!down) {
+          if (mode === 'tabs') {
+            if (els.tabs) { const tb = els.tabs.querySelector(`.famous-tab[data-tab="${activeTab}"]`); if (tb) { tb.focus(); ev.preventDefault(); } }
+          } else if (at) { back(); ev.preventDefault(); }
+        }
+        return;
+      }
       // (of two as near, by half a pixel, the left one)
       to(next.of.reduce((a, q) => (Math.abs(q.x - me.x) < Math.abs(a.x - me.x) - 0.5 ? q : a), next.of[0]).b);
     }

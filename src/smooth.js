@@ -232,3 +232,28 @@ export function subdivideE2(poly, opts = {}) {
   copyStrandMeta(out, poly, open, null, null);
   return { pts: out, sub: true };
 }
+
+/** Shared WeakMap cache for subdivided Euclidean polygons and their bounding radii. */
+export function createSubE2Cache() {
+  const ptsCache = new WeakMap();
+  const radCache = new WeakMap();
+  return {
+    getPts(poly) {
+      let pts = ptsCache.get(poly);
+      if (!pts) { pts = subdivideE2(poly).pts; ptsCache.set(poly, pts); }
+      return pts;
+    },
+    getRad(sp) {
+      let r = radCache.get(sp);
+      if (r === undefined) {
+        r = 0;
+        for (let i = 0; i < sp.length; i++) {
+          const d = Math.hypot(sp[i][0], sp[i][1]);
+          if (d > r) r = d;
+        }
+        radCache.set(sp, r);
+      }
+      return r;
+    },
+  };
+}

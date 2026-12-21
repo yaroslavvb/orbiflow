@@ -404,7 +404,7 @@ void main() {
   float globe = 1.0;
   float upp = 1.0;
   vec3 pScreen;
-  if (uSphereChart == 0) {
+  if (uSphereChart == 0 || uSphereChart == 3 || uSphereChart == 4) {
     float distRim = length(pos - uCenter) - uRpx;
     cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
     if (cov <= 0.002) discard;
@@ -415,42 +415,24 @@ void main() {
       uv *= inversesqrt(r2) * 0.9999;
       r2 = dot(uv, uv);
     }
-    pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
-    globe = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));
-    // (a globe is seen edge on at its limb: a pixel there is a long way round)
-    upp = 1.0 / (uRpx * uDpr * max(0.04, pScreen.z));
+    if (uSphereChart == 0) {
+      pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
+      globe = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));
+      // (a globe is seen edge on at its limb: a pixel there is a long way round)
+      upp = 1.0 / (uRpx * uDpr * max(0.04, pScreen.z));
+    } else if (uSphereChart == 3) {
+      pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+      upp = 2.0 / (uRpx * uDpr * (1.0 + r2));
+    } else {
+      float s = sqrt(max(0.0, 1.0 - r2));
+      pScreen = vec3(2.0 * s * uv, 1.0 - 2.0 * r2);
+      upp = 2.0 / (uRpx * uDpr * max(0.08, s));
+    }
   } else if (uSphereChart == 1) {
     vec2 uv = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     float r2 = dot(uv, uv);
     pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
     upp = 2.0 / (uSphereScale * uDpr * (1.0 + r2));
-  } else if (uSphereChart == 3) {
-    float distRim = length(pos - uCenter) - uRpx;
-    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-    if (cov <= 0.002) discard;
-    soft = smoothstep(0.0, 2.0, -distRim * uDpr);
-    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
-    float r2 = dot(uv, uv);
-    if (r2 >= 1.0) {
-      uv *= inversesqrt(r2) * 0.9999;
-      r2 = dot(uv, uv);
-    }
-    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
-    upp = 2.0 / (uRpx * uDpr * (1.0 + r2));
-  } else if (uSphereChart == 4) {
-    float distRim = length(pos - uCenter) - uRpx;
-    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-    if (cov <= 0.002) discard;
-    soft = smoothstep(0.0, 2.0, -distRim * uDpr);
-    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
-    float r2 = dot(uv, uv);
-    if (r2 >= 1.0) {
-      uv *= inversesqrt(r2) * 0.9999;
-      r2 = dot(uv, uv);
-    }
-    float s = sqrt(max(0.0, 1.0 - r2));
-    pScreen = vec3(2.0 * s * uv, 1.0 - 2.0 * r2);
-    upp = 2.0 / (uRpx * uDpr * max(0.08, s));
   } else {
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     pScreen = peirceToS2(baseZ - uPeircePan);

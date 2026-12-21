@@ -27,6 +27,7 @@
 
 import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
+import { shortestLatticePair as shortest } from './euclid-chart.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
@@ -139,17 +140,6 @@ export function frontAt(s, M = SCROLLS[0]) {
   return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), (b[0] - a[0]) / l, (b[1] - a[1]) / l];
 }
 
-/** The shortest two sides of the lattice that a and b span. */
-function shortest(a, b) {
-  const d = (u, v) => u[0] * v[0] + u[1] * v[1];
-  for (let k = 0; k < 60; k++) {
-    if (d(a, a) > d(b, b)) [a, b] = [b, a];
-    const m = Math.round(d(a, b) / (d(a, a) || 1));
-    if (!m) break;
-    b = [b[0] - m * a[0], b[1] - m * a[1]];
-  }
-  return [a, b];
-}
 /**
  * The cell of a flat surface's scrolls (`set`: buildClocks).
  *   periodic   false for a rosette, whose cell stands once

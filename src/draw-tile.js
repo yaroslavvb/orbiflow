@@ -24,6 +24,7 @@
 // Pure: no DOM, no WebGL.
 
 import { invIso } from './tc-group.js';
+import { shortestLatticePair as shortest } from './euclid-chart.js';
 import { clockCopies, roomAt } from './clocks.js';
 import { someDir, left, turned, step, dist, wallAhead } from './draw-geom.js';
 
@@ -446,18 +447,6 @@ export function layTile(list, put, PM, tpl, layer, alpha, most = Infinity, info 
 export function tileCell(r, dpr, most, over = 1.25) {
   const want = Math.max(48, 2 * r * dpr * over), stepped = Math.pow(1.25, Math.ceil(Math.log(want) / Math.log(1.25) - 1e-9));
   return Math.max(32, Math.min(Math.floor(most), Math.ceil(stepped)));
-}
-
-/** The shortest two sides of the lattice that a and b span. */
-function shortest(a, b) {
-  const d = (u, v) => u[0] * v[0] + u[1] * v[1];
-  for (let k = 0; k < 60; k++) {
-    if (d(a, a) > d(b, b)) [a, b] = [b, a];
-    const m = Math.round(d(a, b) / (d(a, a) || 1));
-    if (!m) break;
-    b = [b[0] - m * a[0], b[1] - m * a[1]];
-  }
-  return [a, b];
 }
 
 /**

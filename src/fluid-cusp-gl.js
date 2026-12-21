@@ -22,11 +22,12 @@ import {
   createDoubleFbo as glCreateDoubleFbo,
   deleteFbo,
   deleteDoubleFbo,
+  deletePrograms,
   drawFullscreen,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, clampVelGLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL,
   buildCatmull5TapGLSL, worstWallGLSL,
 } from './fluid-shaders-common.js';
 import './fluid-flags.js';   // last of the modules: the page's flags keep their order (src/fluid-flags.js says why)
@@ -257,7 +258,7 @@ const CUSP_SPLAT_DYE_FS = buildCuspMirrorFS(false,
     }
   }
   o = cur;`,
-  'float splatW(float x, float hard) { return hard > 0.5 ? 1.0 - smoothstep(0.42, 1.0, x) : exp(-x); }\n');
+  SPLAT_W_GLSL);
 
 const CUSP_SYNC_VEL_FS = GLSL_HDR + `
 uniform sampler2D uVelocity;
@@ -1135,9 +1136,7 @@ export function createFluidCuspGL(gl, { dev: devGiven = null, isPhone = false, g
       activeSlots = [];
       activeCount = 0;
       lastFbo = null;
-      for (let i = 0; i < allPrograms.length; i++) {
-        if (allPrograms[i]) gl.deleteProgram(allPrograms[i].prog);
-      }
+      deletePrograms(gl, allPrograms);
       allPrograms.length = 0;
       if (stagedQueue.length > 0) {
         cleanupStagedPrograms(gl, stagedQueue.map((item) => item.st));

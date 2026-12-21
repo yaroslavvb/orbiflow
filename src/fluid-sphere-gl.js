@@ -18,7 +18,7 @@ import { fluidDarkMode, setPassStateGl } from './fluid-shaders-common.js';
 import {
   QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms,
   compileProgramBatch as glCompileProgramBatch, compileProgramWithUniforms,
-  probeFormat, createFbo, deleteFbo,
+  probeFormat, createFbo, deleteFbo, deletePrograms,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {
@@ -1850,29 +1850,22 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
       for (const w of [1, 3, 6]) {
         const ps = simProgSets[w];
         if (ps) {
-          const list = typeof ps._peek === 'function' ? ps._peek() : Object.values(ps);
-          for (const p of list) if (p && p.prog) gl.deleteProgram(p.prog);
+          deletePrograms(gl, typeof ps._peek === 'function' ? ps._peek() : Object.values(ps));
           simProgSets[w] = null;
         }
         const pd = dyeProgSets[w];
         if (pd) {
-          for (const k of ['splatDyeP', 'advectDyeP']) {
-            if (pd[k]) gl.deleteProgram(pd[k].prog);
-          }
-          for (const p of pd._lazy()) gl.deleteProgram(p.prog);
+          deletePrograms(gl, [pd.splatDyeP, pd.advectDyeP, ...pd._lazy()]);
           dyeProgSets[w] = null;
         }
-        const eb = extraBakeFoldProgs[w];
-        if (eb) { gl.deleteProgram(eb.prog); extraBakeFoldProgs[w] = null; }
-        const ebd = extraBakeFoldDyeProgs[w];
-        if (ebd) { gl.deleteProgram(ebd.prog); extraBakeFoldDyeProgs[w] = null; }
+        if (extraBakeFoldProgs[w]) { deletePrograms(gl, [extraBakeFoldProgs[w]]); extraBakeFoldProgs[w] = null; }
+        if (extraBakeFoldDyeProgs[w]) { deletePrograms(gl, [extraBakeFoldDyeProgs[w]]); extraBakeFoldDyeProgs[w] = null; }
       }
-      if (displayP) { gl.deleteProgram(displayP.prog); displayP = null; }
+      deletePrograms(gl, [displayP, tentPass1P, tentPass2P]);
+      displayP = tentPass1P = tentPass2P = null;
       if (sphereHold) { sphereHold.dispose(); sphereHold = null; }
       if (holdStaged) { cleanupStagedPrograms(gl, [holdStaged.st]); holdStaged = null; }
       if (tentPending) { cleanupStagedBatch(tentPending); tentPending = null; }
-      if (tentPass1P) { gl.deleteProgram(tentPass1P.prog); tentPass1P = null; }
-      if (tentPass2P) { gl.deleteProgram(tentPass2P.prog); tentPass2P = null; }
       for (const fbo of tentFboPool.values()) deleteFbo(gl, fbo);
       tentFboPool.clear();
       tentTmpFbo = null;

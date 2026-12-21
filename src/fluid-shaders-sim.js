@@ -3,7 +3,7 @@
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, clampVelGLSL, blendInkIntoCurGLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL, blendInkIntoCurGLSL,
   buildCatmull5TapGLSL, buildSeep8TapGLSL, worstWallGLSL, overWallXYGLSL,
   E_SYM_MATS_GLSL,
 } from './fluid-shaders-common.js';
@@ -379,10 +379,8 @@ void main() {
 export const SPLAT_DYE_FS = GLSL_HDR + SPLAT_SYMS_UNIFORMS_GLSL + `
 uniform vec3 uSplatColor;
 uniform float uSplatHard;
-out vec4 o;` + HYP_GLSL + `
-float splatW(float x) {
-  return uSplatHard > 0.5 ? 1.0 - smoothstep(0.42, 1.0, x) : exp(-x);
-}
+out vec4 o;` + HYP_GLSL + SPLAT_W_GLSL + `
+float splatW(float x) { return splatW(x, uSplatHard); }
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec4 cur = texture(uTarget, uv);` + SPLAT_TEXSIZE_GLSL + `

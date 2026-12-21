@@ -4,7 +4,7 @@
 import { dist, fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
-import { flingVelocity, gestureReleaseVelocity, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf } from './release.js';
+import { flingVelocity, gestureReleaseVelocity, stepCoastingTail, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf } from './release.js';
 import { createWheelKind, wheelLooks, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelRoute, wheelIsPinch, ctrlHeld, wheelModHeld } from './wheel-route.js';
 
@@ -64,10 +64,7 @@ export function attachPatternGestures(
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const RUN_TAU = 500, RUN_MIN = 0.08, RUN_MAX = 12, RUN_END = 0.02, CATCH_SPEED = 0.15, CATCH_LEFT = 12;
-  const TAIL_V = 3 * RUN_END;
   const maxSoftStep = previous => Math.max(4, previous * 1.5);
-  const sTailInt = (u) => u - u * u + (u * u * u) / 3;
-  const sTailVel = (u) => { const w = 1 - u; return w * w; };
   if (D.lockY === undefined) D.lockY = false;
   const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pts = new Map();
@@ -1760,19 +1757,7 @@ export function attachPatternGestures(
   // matching velocity and acceleration at both joins. The tail lasts
   // 2 tau and covers the remaining 2 * RUN_END * tau, ending at rest.
   // Spin and pinch can finish on different frames of the same gesture.
-  function travel(speed, dt, tau, key) {
-    const k = Math.exp(-dt / tau);
-    if (!run[key] && speed * k > TAIL_V) return { k, far: tau * (1 - k) };
-    const first = !run[key] && speed > TAIL_V ? Math.min(dt, tau * Math.log(speed / TAIL_V)) : 0;
-    const u0 = run[key] || 0, duration = 2 * tau;
-    const u1 = Math.min(1, u0 + (dt - first) / duration);
-    const end = Math.exp(-first / tau), gain = end / sTailVel(u0);
-    run[key] = u1;
-    return {
-      far: tau * (1 - end) + gain * duration * (sTailInt(u1) - sTailInt(u0)),
-      k: gain * sTailVel(u1),
-    };
-  }
+  const travel = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
 
   /** One frame of a run (`direct` inertia glides along a geodesic without filter startup lag). */
   const stepRun = (now, dtOverrideMs = NaN) => {

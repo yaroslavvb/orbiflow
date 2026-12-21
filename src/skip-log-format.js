@@ -214,7 +214,7 @@ function parseUserAgentInfo(ua = '', nav = null, hints = null) {
   return { os, browser, model, formFactor };
 }
 
-export function normalizeCause(ev, _by = '') {
+export function normalizeCause(ev, _by = '', { waitOnlyClock = false } = {}) {
   if (!ev || typeof ev !== 'object') return 'unknown';
   const kinds = Array.isArray(ev.kinds) ? ev.kinds : null;
   const rawCause = String(ev.cause || ev.why || ev.kind || '').trim();
@@ -223,6 +223,7 @@ export function normalizeCause(ev, _by = '') {
     if (kinds.includes('lost')) return 'shown-lost';
     if (kinds.includes('held')) return 'shown-held';
     if (kinds.includes('gpu')) return 'gpu';
+    if (waitOnlyClock && ev.waitOnly) return 'clock';
     if (kinds.includes('work') || kinds.includes('work-overrun')) return 'work-overrun';
     if (kinds.includes('clock')) return 'clock';
     if (kinds.includes('handover')) return 'handover';
