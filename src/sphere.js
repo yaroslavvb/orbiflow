@@ -21,6 +21,11 @@ const ROUND = 0.16;
 export const PARTS = ['#0072B2', '#D55E00', '#882E72', '#009E73', '#E69F00', '#56B4E9', '#CC79A7', '#8C6D1F'];
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 export const subNum = (n) => String(n).split('').map((d) => SUB[Number(d)] || d).join('');
+/** What tells the k-th thing of a list from others of its sort: its number among them, or nothing if it is the only one. */
+export const twinNum = (list, k) => {
+  const nth = (to) => list.slice(0, to).filter((x) => x === list[k]).length;
+  return nth(list.length) > 1 ? subNum(nth(k + 1)) : '';
+};
 
 export const SPHERE_FAMILIES = [
   '1', '*', 'x', 'nn', '*nn', 'n*', 'nx', '22n', '*22n', '2*n',
@@ -43,10 +48,7 @@ export const ordStr = orderText;
 export const coneDefs = (orders) => orders.map((order, f) => ({ key: 'f' + f, end: { f }, kind: 'cone', order, name: LETTERS[f] + ordStr(order), siteKind: 'point' }));
 
 /** The corners of a mirror, as `featList` takes them. Two of one order are told apart by a number: ∗2₁ ∗2₂. */
-export const cornerDefs = (orders) => orders.map((order, k) => {
-  const twins = orders.filter((p) => p === order).length, nth = orders.slice(0, k + 1).filter((p) => p === order).length;
-  return { key: 'k' + k, end: { k }, kind: 'corner', order, name: '∗' + ordStr(order) + (twins > 1 ? subNum(nth) : ''), siteKind: 'point' };
-});
+export const cornerDefs = (orders) => orders.map((order, k) => ({ key: 'k' + k, end: { k }, kind: 'corner', order, name: '∗' + ordStr(order) + twinNum(orders, k), siteKind: 'point' }));
 
 /** The mirror or the crosscap of the cut c, as `featList` takes it. */
 export const rimDef = (c, kind, name) => ({ key: 'c' + c, end: { c }, kind, name, siteKind: 'band' });

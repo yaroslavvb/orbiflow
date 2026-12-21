@@ -10,12 +10,12 @@
 //   piecesOf(m)      Contract E 3D piece descriptors: ball | plate | tube
 //   canCutM / preview / doCut / doJoin, setLen / setTw / rangeOf, pan / shift / fence, encode / decode
 
-import { I3, mul, inv, det, tx, rot, apply, frameToward, dist, fromDisc, posOf, matDiff, ORIGIN } from './hyp.js';
+import { I3, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
 import {
   defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tidyHigh, tubeView,
   cusped, funnelled, funnelAt, checkState, centreView, homeRoot, tileHere, locate,
-  isCross, advanceStar238cPerm,
+  isCross, mirrorsIn, advanceStar238cPerm,
   LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL,
 } from './tree.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
@@ -30,14 +30,11 @@ import {
 } from './euclidean.js';
 import {
   defaultSphere, featuresSphere, piecesSphere,
-  panSphere, recentreSphere, viewTokenSphere, applyViewSphere,
+  panSphere, recentreSphere, viewTokenSphere, applyViewSphere, subNum, twinNum,
 } from './sphere.js';
 import { defaultBad, featuresBad, piecesBad, badDiagram } from './bad.js';
 
 export { parseSignature, orderText, COLORS, badDiagram };
-
-const SUB = '₀₁₂₃₄₅₆₇₈₉';
-const subNum = (n) => String(n).split('').map((d) => SUB[Number(d)] || d).join('');
 
 /** Normalize string, array, or parsed-signature input into a parsed signature object. */
 function normalizeSig(sig) {
@@ -99,8 +96,6 @@ export function makeModel(sig) {
 
 export const refresh = (m) => { if (m.kind === 'H') m.geo = geometry(m.st); m._rev = (m._rev || 0) + 1; return m; };
 export const refreshView = (m) => { if (m.kind === 'H') m.geo = m.geo ? reposition(m.geo, m.st) : geometry(m.st); return m; };
-/** The corners of each mirror, in the order of the mirrors: [] for a mirror with none. */
-const mirrorsIn = (st) => Array.from({ length: st.B || 0 }, (_, k) => ((st.crowns || [])[k] ? st.crowns[k].corners.map((j) => st.corners[j]) : []));
 /** How many open funnels (they are the first of the state's mirrors). */
 export const funnelsOf = (m) => (m.kind === 'H' ? m.st.F || 0 : 0);
 
@@ -162,105 +157,106 @@ export function featuresOf(m) {
     }));
   }
 
-  const st = m.st;
-  const out = [];
-
-  if (st.elementary) {
-    if (st.elementary === 'ff') {
-      out.push({ key: 'c1-', end: { c: 1, s: 0 }, kind: 'funnel', mir: 0, cut: 1, name: 'f₁' });
-      out.push({ key: 'c1+', end: { c: 1, s: 1 }, kind: 'funnel', mir: 1, cut: 1, name: 'f₂' });
-    } else if (st.elementary === 'f*') {
-      // (funnelToo: the surface flares out from this one curve, and its funnel has no curve of its own. zipword.js
-      // reads it: the funnel is a rim of the patch all the same)
-      out.push({ key: 'c1', end: { c: 1 }, kind: 'mirror', mir: 0, cut: 1, name: '∗', funnelToo: true });
-    } else {
-      out.push({ key: 'c1', end: { c: 1 }, kind: 'cross', cross: 0, cut: 1, name: '×', funnelToo: true });
-    }
-    out.forEach((x, i) => { x.i = i; x.color = COLORS[i % COLORS.length]; });
-    return out;
-  }
-
-  // Cone points & cusps
-  st.orders.forEach((p, f) => {
-    out.push({ key: 'f' + f, end: { f }, kind: p === Infinity ? 'cusp' : 'cone', order: p, name: (LETTERS[f] || 'P') + orderText(p) });
-  });
-
-  if (st.mirrorDouble) {
-    // Individual corners (k0, k1, ...) — matches pattern.js rims() keys for mirrorDouble surfaces
-    // (two corners of one order are told apart by a number, ∗2₁ ∗2₂, as the flat and the round surfaces' are: a name
-    //  is one corner's alone wherever it is chosen, in Play's list, in Reload's and beside a generator)
-    const corners = st.corners || [], twice = (p) => corners.filter((q) => q === p).length > 1;
-    corners.forEach((p, k) => {
-      out.push({
-        key: 'k' + k, end: { k },
-        kind: p === Infinity ? 'ideal-corner' : 'corner',
-        order: p, corner: k, name: '∗' + orderText(p) + (twice(p) ? subNum(corners.slice(0, k + 1).filter((q) => q === p).length) : ''),
-        // (which mirror it lies on: ∗2∗3 has two mirrors with a corner each. zipword.js reads it)
-        mirrorOf: Math.max(0, (st.crowns || []).findIndex((c) => c && (c.corners || []).includes(k))),
-      });
+  const st = m.st, out = [];
+  if (st.elementary) tubeFeatures(st, out);
+  else {
+    // Cone points & cusps
+    st.orders.forEach((p, f) => {
+      out.push({ key: 'f' + f, end: { f }, kind: p === Infinity ? 'cusp' : 'cone', order: p, name: (LETTERS[f] || 'P') + orderText(p) });
     });
-    if (st.mirrorDouble === 'half-funnel') {
-      const hfs = Object.entries(st.cuts).filter(([, c]) => c.halfFunnel !== undefined).sort((a, b) => a[1].halfFunnel - b[1].halfFunnel);
-      for (const [id, c] of hfs) {
-        out.push({
-          key: 'c' + id, end: { c: Number(id) }, kind: 'halfFunnel',
-          halfFunnel: c.halfFunnel, cut: Number(id),
-          name: '|' + (hfs.length > 1 ? subNum(c.halfFunnel + 1) : ''),
-        });
-      }
-    } else if (st.mirrorDouble === 'two-border') {
-      // 1-crown + 1 plain border (*, f, ×): c1 is the plain border rim
-      const c1 = st.cuts[1];
-      if (c1 && c1.crown === undefined) {
-        if (c1.open) out.push({ key: 'c1', end: { c: 1 }, kind: 'funnel', mir: c1.mir, cut: 1, name: 'f' });
-        else if (c1.mir !== undefined) out.push({ key: 'c1', end: { c: 1 }, kind: 'mirror', mir: c1.mir, cut: 1, name: '∗' });
-        else if (c1.cross !== undefined) out.push({ key: 'c1', end: { c: 1 }, kind: 'cross', cross: c1.cross, cut: 1, name: '×' });
-      }
-    }
-    out.forEach((x, i) => { x.i = i; x.color = COLORS[i % COLORS.length]; });
-    return out;
+    if (st.mirrorDouble) polygonFeatures(st, out);
+    else cutFeatures(st, out);
   }
+  out.forEach((x, i) => { x.i = i; x.color = COLORS[i % COLORS.length]; });
+  return out;
+}
 
-  // Standard hyperbolic surfaces: handle ports, mirrors/funnels/crowns, crosscaps
-  const H = st.H || 0;
-  const waists = Object.entries(st.cuts).filter(([, c]) => c.o !== undefined).sort((a, b) => a[1].o - b[1].o);
-  for (const [id, c] of waists) {
+/** The cuts that carry a mark (o, cross, halfFunnel), in the order of the marks: [[id, cut], ...]. */
+const cutsMarked = (st, mark) => Object.entries(st.cuts).filter(([, c]) => c[mark] !== undefined).sort((a, b) => a[1][mark] - b[1][mark]);
+
+/** A tube's features: the two funnels of its one curve, or the mirror or the crosscap that curve is. */
+function tubeFeatures(st, out) {
+  if (st.elementary === 'ff') {
+    out.push({ key: 'c1-', end: { c: 1, s: 0 }, kind: 'funnel', mir: 0, cut: 1, name: 'f₁' });
+    out.push({ key: 'c1+', end: { c: 1, s: 1 }, kind: 'funnel', mir: 1, cut: 1, name: 'f₂' });
+  } else if (st.elementary === 'f*') {
+    // (funnelToo: the surface flares out from this one curve, and its funnel has no curve of its own. zipword.js
+    // reads it: the funnel is a rim of the patch all the same)
+    out.push({ key: 'c1', end: { c: 1 }, kind: 'mirror', mir: 0, cut: 1, name: '∗', funnelToo: true });
+  } else {
+    out.push({ key: 'c1', end: { c: 1 }, kind: 'cross', cross: 0, cut: 1, name: '×', funnelToo: true });
+  }
+}
+
+/** The corners of a mirror's polygon, and what stands on it besides: its half-funnels, or the other border of a ring. */
+function polygonFeatures(st, out) {
+  // Individual corners (k0, k1, ...) — matches pattern.js rims() keys for mirrorDouble surfaces
+  // (two corners of one order are told apart by a number, ∗2₁ ∗2₂, as the flat and the round surfaces' are: a name
+  //  is one corner's alone wherever it is chosen, in Play's list, in Reload's and beside a generator)
+  const corners = st.corners || [];
+  corners.forEach((p, k) => {
+    out.push({
+      key: 'k' + k, end: { k },
+      kind: p === Infinity ? 'ideal-corner' : 'corner',
+      order: p, corner: k, name: '∗' + orderText(p) + twinNum(corners, k),
+      // (which mirror it lies on: ∗2∗3 has two mirrors with a corner each. zipword.js reads it)
+      mirrorOf: Math.max(0, (st.crowns || []).findIndex((c) => c && (c.corners || []).includes(k))),
+    });
+  });
+  if (st.mirrorDouble === 'half-funnel') {
+    const hfs = cutsMarked(st, 'halfFunnel');
+    for (const [id, c] of hfs) {
+      out.push({
+        key: 'c' + id, end: { c: Number(id) }, kind: 'halfFunnel',
+        halfFunnel: c.halfFunnel, cut: Number(id),
+        name: '|' + (hfs.length > 1 ? subNum(c.halfFunnel + 1) : ''),
+      });
+    }
+  } else if (st.mirrorDouble === 'two-border') {
+    // 1-crown + 1 plain border (*, f, ×): c1 is the plain border rim
+    const c1 = st.cuts[1];
+    if (c1 && c1.crown === undefined) {
+      if (c1.open) out.push({ key: 'c1', end: { c: 1 }, kind: 'funnel', mir: c1.mir, cut: 1, name: 'f' });
+      else if (c1.mir !== undefined) out.push({ key: 'c1', end: { c: 1 }, kind: 'mirror', mir: c1.mir, cut: 1, name: '∗' });
+      else if (c1.cross !== undefined) out.push({ key: 'c1', end: { c: 1 }, kind: 'cross', cross: c1.cross, cut: 1, name: '×' });
+    }
+  }
+}
+
+/** The features a standard surface's cuts stand for: handle ports, mirrors/funnels/crowns, crosscaps. */
+function cutFeatures(st, out) {
+  for (const [id, c] of cutsMarked(st, 'o')) {
     for (const s of [0, 1]) {
       out.push({
         key: 'c' + id + (s ? '+' : '-'), end: { c: Number(id), s }, kind: 'port',
-        o: c.o, cut: Number(id), name: 'o' + (H > 1 ? subNum(c.o + 1) : '') + (s ? '⁺' : '⁻'),
+        o: c.o, cut: Number(id), name: 'o' + (st.H > 1 ? subNum(c.o + 1) : '') + (s ? '⁺' : '⁻'),
       });
     }
   }
   const mirrors = Object.entries(st.cuts)
     .filter(([, c]) => c.mir !== undefined || c.crown !== undefined)
     .sort((a, b) => (a[1].mir ?? a[1].crown) - (b[1].mir ?? b[1].crown));
-  const plain = mirrors.filter(([, c]) => c.mir !== undefined && !c.open).length;
-  const flared = mirrors.filter(([, c]) => c.open).length;
+  const plain = mirrors.filter(([, c]) => c.mir !== undefined && !c.open), flared = mirrors.filter(([, c]) => c.open);
+  const nth = (list, c) => (list.length > 1 ? subNum(list.filter(([, q]) => q.mir <= c.mir).length) : '');
   for (const [id, c] of mirrors) {
     if (c.open) {
-      out.push({ key: 'c' + id, end: { c: Number(id) }, kind: 'funnel', mir: c.mir, cut: Number(id), name: 'f' + (flared > 1 ? subNum(mirrors.filter(([, q]) => q.open && q.mir <= c.mir).length) : '') });
+      out.push({ key: 'c' + id, end: { c: Number(id) }, kind: 'funnel', mir: c.mir, cut: Number(id), name: 'f' + nth(flared, c) });
     } else if (c.mir !== undefined) {
-      out.push({ key: 'c' + id, end: { c: Number(id) }, kind: 'mirror', mir: c.mir, cut: Number(id), name: '∗' + (plain > 1 ? subNum(mirrors.filter(([, q]) => q.mir !== undefined && !q.open && q.mir <= c.mir).length) : '') });
+      out.push({ key: 'c' + id, end: { c: Number(id) }, kind: 'mirror', mir: c.mir, cut: Number(id), name: '∗' + nth(plain, c) });
     } else {
-      out.push({ key: 'c' + id, end: { c: Number(id) }, kind: 'crown', crown: c.crown, cut: Number(id), corners: st.crowns[c.crown].corners.slice(), orders: st.crowns[c.crown].corners.map((j) => st.corners[j]), name: '∗' + st.crowns[c.crown].corners.map((j) => orderText(st.corners[j])).join('') });
+      const { corners } = st.crowns[c.crown], orders = corners.map((j) => st.corners[j]);
+      out.push({ key: 'c' + id, end: { c: Number(id) }, kind: 'crown', crown: c.crown, cut: Number(id), corners: corners.slice(), orders, name: '∗' + orders.map(orderText).join('') });
     }
   }
   const crowns = out.filter((x) => x.kind === 'crown'), base = crowns.map((x) => x.name);
-  crowns.forEach((x, i) => {
-    if (base.filter((b) => b === base[i]).length > 1) {
-      x.name = '∗' + subNum(base.slice(0, i + 1).filter((b) => b === base[i]).length) + base[i].slice(1);
-    }
-  });
-  const crosses = Object.entries(st.cuts).filter(([, c]) => c.cross !== undefined).sort((a, b) => a[1].cross - b[1].cross);
+  crowns.forEach((x, i) => { x.name = '∗' + twinNum(base, i) + base[i].slice(1); });
+  const crosses = cutsMarked(st, 'cross');
   for (const [id, c] of crosses) {
     out.push({
       key: 'c' + id, end: { c: Number(id) }, kind: 'cross',
       cross: c.cross, cut: Number(id), name: '×' + (crosses.length > 1 ? subNum(c.cross + 1) : ''),
     });
   }
-  out.forEach((x, i) => { x.i = i; x.color = COLORS[i % COLORS.length]; });
-  return out;
 }
 
 /** Feature keys in feature order: cones (f), corners (k), then cut-backed features (c, o- before o+). */
@@ -323,39 +319,20 @@ export function piecesOf(m) {
   if (m.kind === 'E') return m.euclid ? piecesEuclid(m.st) : piecesFlat(m.st);
 
   const st = m.st;
-  if (st.elementary) {
-    const len = st.cuts[1].len;
-    if (st.elementary === 'ff') return [{ ends: [], shape: 'tube', tube: { variant: 'hyperboloid', len, cutId: 1, flare: true, open: 2 } }];
-    if (st.elementary === 'f*') return [{ ends: [], shape: 'tube', tube: { variant: 'annulus', len, cutId: 1, flare: true, mirrors: 1 } }];
-    return [{ ends: [], shape: 'tube', tube: { variant: 'mobius', len, cutId: 1, flare: true } }];
-  }
-  if (st.mirrorDouble === 'poly') {
-    const hasArcs = Object.values(st.cuts).some((c) => c.arc !== undefined);
-    return [{ ends: [], shape: 'plate', plate: { corners: st.corners.slice(), arcs: hasArcs } }];
-  }
-  if (st.mirrorDouble === 'cone-crown') {
-    const hasArcs = Object.values(st.cuts).some((c) => c.arc !== undefined);
-    return [{ ends: [], shape: 'plate', plate: { corners: st.corners.slice(), interiorCones: [{ f: 0, order: st.orders[0] }], arcs: hasArcs } }];
-  }
-  if (st.mirrorDouble === 'half-funnel') {
-    const hfCuts = Object.entries(st.cuts).filter(([, c]) => c.halfFunnel !== undefined).sort((a, b) => a[1].halfFunnel - b[1].halfFunnel);
-    const hasArcs = Object.values(st.cuts).some((c) => c.arc !== undefined);
-    return [{
-      ends: [], shape: 'plate',
-      plate: { corners: st.corners.slice(), halfFunnels: hfCuts.map(([id, c]) => ({ id: Number(id), len: c.len })), arcs: hasArcs },
-    }];
-  }
+  const tube = (variant, more) => [{ ends: [], shape: 'tube', tube: { variant, len: st.cuts[1].len, ...more } }];
+  const plate = (more) => [{ ends: [], shape: 'plate', plate: { corners: st.corners.slice(), ...more, arcs: Object.values(st.cuts).some((c) => c.arc !== undefined) } }];
+  if (st.elementary === 'ff') return tube('hyperboloid', { cutId: 1, flare: true, open: 2 });
+  if (st.elementary === 'f*') return tube('annulus', { cutId: 1, flare: true, mirrors: 1 });
+  if (st.elementary) return tube('mobius', { cutId: 1, flare: true });
+  if (st.mirrorDouble === 'poly') return plate();
+  if (st.mirrorDouble === 'cone-crown') return plate({ interiorCones: [{ f: 0, order: st.orders[0] }] });
+  if (st.mirrorDouble === 'half-funnel') return plate({ halfFunnels: cutsMarked(st, 'halfFunnel').map(([id, c]) => ({ id: Number(id), len: c.len })) });
   if (st.mirrorDouble === 'two-border') {
-    const crowns = (st.crowns || []).filter(Boolean);
-    const len = st.cuts[1].len, tw = st.cuts[1].tw || 0;
-    const c0 = crowns[0] ? crowns[0].corners.map((j) => st.corners[j]) : st.corners.slice();
-    if (crowns.length >= 2) {
-      const c1 = crowns[1].corners.map((j) => st.corners[j]);
-      return [{ ends: [], shape: 'tube', tube: { variant: 'annulus', len, tw, cutId: 1, corners: c0, corners2: c1, mirrors: 2 } }];
-    }
-    if (st.X === 1) return [{ ends: [], shape: 'tube', tube: { variant: 'mobius', len, cutId: 1, corners: c0, mirror: true } }];
-    if (st.F === 1) return [{ ends: [], shape: 'tube', tube: { variant: 'annulus', len, cutId: 1, corners: c0, flare: true, mirrors: 1 } }];
-    return [{ ends: [], shape: 'tube', tube: { variant: 'annulus', len, cutId: 1, corners: c0, mirrors: 2 } }];
+    const [corners = st.corners.slice(), corners2] = (st.crowns || []).filter(Boolean).map((cr) => cr.corners.map((j) => st.corners[j]));
+    if (corners2) return tube('annulus', { tw: st.cuts[1].tw || 0, cutId: 1, corners, corners2, mirrors: 2 });
+    if (st.X === 1) return tube('mobius', { cutId: 1, corners, mirror: true });
+    if (st.F === 1) return tube('annulus', { cutId: 1, corners, flare: true, mirrors: 1 });
+    return tube('annulus', { cutId: 1, corners, mirrors: 2 });
   }
 
   return pieces(st).list.filter((p) => !p.collar).map((p) => ({
@@ -413,7 +390,6 @@ export function doJoin(m, id) {
 
 export function rangeOf(m) {
   if (m.kind === 'E') return m.euclid ? rangeEuclid(m.st) : { lo: FLAT_LEN_MIN, hi: FLAT_LEN_MAX };
-  if (m.kind === 'H') return { lo: LEN_MIN, hi: LEN_MAX };
   return { lo: LEN_MIN, hi: LEN_MAX };
 }
 
@@ -448,6 +424,21 @@ const saveOriginHint = (m, t) => {
     : tidyHigh(mul(inv(g.M[r]), t.M));
   if (rel.every(Number.isFinite)) g._originRel = { y: t.y, par: t.par, rel, root: r };
 };
+/** The tile the picture's middle is in, looked for first where it was last found. */
+const tileAtMiddle = (m) => {
+  const t = tileHere(m.geo, originHint(m)) || tileHere(m.geo);
+  if (t) saveOriginHint(m, t);
+  return t;
+};
+/** The open funnel the picture's middle is in, if it is in one. */
+const funnelAtMiddle = (m) => {
+  const fa = funnelAt(m.geo, ORIGIN, originHint(m));
+  if (fa && fa.t) saveOriginHint(m, fa.t);
+  return fa;
+};
+
+/** This is the view that `cam` stands for: the tile lists step on from their last one while they find it here (tree.js, update). */
+const expectView = (m) => { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; };
 
 function advanceCam(m, S) {
   if (!m.geo) return;
@@ -459,8 +450,7 @@ function advanceCam(m, S) {
   } else {
     m.geo.cam = c;
   }
-  m.geo._expectedView = m.st.view.slice();
-  m.geo._expectedRoot = m.st.root;
+  expectView(m);
 }
 
 const applyHyperMotion = (m, S) => {
@@ -483,8 +473,7 @@ export function pan(m, from, to) {
   }
   const a = fromDisc(from[0], from[1]), b = fromDisc(to[0], to[1]), d = dist(a, b);
   if (!(d > 1e-12) || !Number.isFinite(d) || !(a[2] >= 1) || !(b[2] >= 1)) return;
-  const F = frameToward(a, b);
-  applyHyperMotion(m, mul(mul(F, tx(d)), inv(F)));
+  applyHyperMotion(m, slide(a, b));
 }
 
 /** Move the picture by a motion of the picture: what was at x comes to S x. */
@@ -496,30 +485,29 @@ export function shift(m, S) {
 export const CUSP_DEPTH_MAX = 2;
 export const CUSP_DEPTH_MAX_UHP = 12.0;
 
+/** Slide the picture by d towards the direction of x: the motion made, or null. */
+function slideToward(m, x, d) {
+  const phi = Math.atan2(x[1], x[0]), C = mul(mul(rot(phi), tx(d)), rot(-phi));
+  return applyHyperMotion(m, C) ? C : null;
+}
+
 /** Hold the picture's middle out of the depths of a cusp, open funnel, or frieze open band. */
 export function fence(m, halfW = 2.35, halfH = 2.35, cuspMax = CUSP_DEPTH_MAX) {
   if (m.kind === 'E' && m.euclid) return fenceEuclid(m.st, halfW, halfH) ? true : null;
   if (m.kind !== 'H' || !m.st.view.every(Number.isFinite)) return null;
   if (funnelled(m.st)) {
-    const fa = funnelAt(m.geo, ORIGIN, originHint(m));
-    if (fa && fa.t) saveOriginHint(m, fa.t);
-    if (fa && fa.depth > FUNNEL_DEPTH_MAX) {
-      const phi = Math.atan2(fa.n[1], fa.n[0]), C = mul(mul(rot(phi), tx(-(fa.depth - FUNNEL_DEPTH_MAX))), rot(-phi));
-      return applyHyperMotion(m, C) ? C : null;
-    }
+    const fa = funnelAtMiddle(m);
+    if (fa && fa.depth > FUNNEL_DEPTH_MAX) return slideToward(m, fa.n, -(fa.depth - FUNNEL_DEPTH_MAX));
     if (fa) return null;
   }
   if (!cusped(m.st)) return null;
-  const t = tileHere(m.geo, originHint(m)) || tileHere(m.geo);
+  const t = tileAtMiddle(m);
   if (!t) return null;
-  saveOriginHint(m, t);
   const H = m.geo.hex[t.y];
   for (let i = 0; i < 3; i++) {
     if (H.end[i].kind !== 'cusp') continue;
     const X = apply(t.M, H.end[i].X), depth = -Math.log(Math.max(1e-15, X[2]));
-    if (!(depth > cuspMax)) continue;
-    const phi = Math.atan2(X[1], X[0]), C = mul(mul(rot(phi), tx(depth - cuspMax)), rot(-phi));
-    return applyHyperMotion(m, C) ? C : null;
+    if (depth > cuspMax) return slideToward(m, X, depth - cuspMax);
   }
   return null;
 }
@@ -528,8 +516,7 @@ export const FUNNEL_DEPTH_MAX = 1.5;
 
 export function funnelDepth(m) {
   if (m.kind !== 'H' || !funnelled(m.st) || !m.st.view.every(Number.isFinite)) return -Infinity;
-  const fa = funnelAt(m.geo, ORIGIN, originHint(m));
-  if (fa && fa.t) saveOriginHint(m, fa.t);
+  const fa = funnelAtMiddle(m);
   return fa ? fa.depth : -Infinity;
 }
 
@@ -537,19 +524,13 @@ export function placed(m) {
   if (m.kind !== 'H') return true;
   if (!m.st.view.every(Number.isFinite)) return false;
   if (m.st.elementary) return true;
-  const t = tileHere(m.geo, originHint(m)) || tileHere(m.geo);
-  if (t) { saveOriginHint(m, t); return true; }
-  if (!funnelled(m.st)) return false;
-  const fa = funnelAt(m.geo, ORIGIN, originHint(m));
-  if (fa && fa.t) saveOriginHint(m, fa.t);
-  return !!fa;
+  return !!(tileAtMiddle(m) || (funnelled(m.st) && funnelAtMiddle(m)));
 }
 
 export function cuspDepth(m) {
   if (m.kind !== 'H' || !cusped(m.st) || !m.st.view.every(Number.isFinite)) return -Infinity;
-  const t = tileHere(m.geo, originHint(m)) || tileHere(m.geo);
+  const t = tileAtMiddle(m);
   if (!t) return -Infinity;
-  saveOriginHint(m, t);
   const H = m.geo.hex[t.y];
   let deep = -Infinity;
   for (let i = 0; i < 3; i++) if (H.end[i].kind === 'cusp') deep = Math.max(deep, -Math.log(Math.max(1e-15, apply(t.M, H.end[i].X)[2])));
@@ -560,7 +541,7 @@ export function settle(m) {
   if (m.kind === 'H' && !m.st.elementary) {
     reroot(m.st, m.geo);
     refreshView(m);
-    if (m.geo) { m.geo._expectedView = m.st.view.slice(); m.geo._expectedRoot = m.st.root; }
+    if (m.geo) expectView(m);
   }
 }
 
@@ -573,7 +554,7 @@ export function restand(m, view, root, eps = 1e-4) {
     const wrap = (v) => reroot({ ...st, view: v.slice() }).view;
     if (!(matDiff(wrap(st.view), wrap(view)) < eps)) return false;
     st.view = view.slice(); refreshView(m);
-    m.geo._expectedView = st.view.slice(); m.geo._expectedRoot = st.root;
+    expectView(m);
     return true;
   }
   if (!Number.isInteger(root) || root < 0 || root >= st.pants.length) return false;
@@ -583,7 +564,7 @@ export function restand(m, view, root, eps = 1e-4) {
   const same = (q) => q.y === was.root && q.par === 0 && matDiff(q.M, was.view) < eps;
   if (!locate(m.geo, at, null, 4000, same, 1e-7, true)) { st.view = was.view; st.root = was.root; st.colorPerm = was.colorPerm; refreshView(m); m.geo._originRel = was.hint; return false; }
   if (st.colorSym === 'star238c') advanceStar238cPerm(st, m.geo, was.view, st.view);
-  m.geo._expectedView = st.view.slice(); m.geo._expectedRoot = st.root;
+  expectView(m);
   return true;
 }
 
@@ -616,7 +597,6 @@ export function forgetCam(m) {
 
 // ---- the address: enough to come back to the same shape and the same cuts
 const num = (v) => String(Math.round(v * 1e5) / 1e5);
-const fine = (v) => String(Math.round(v * 1e7) / 1e7);
 
 /**
  * The address's own names for the ends (single char per end for figure.js layoutToken / layoutFrom).
@@ -725,12 +705,7 @@ const FLIP = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 export function viewToken(m) {
   if (m.kind === 'B') return '';
   if (m.kind === 'S') return viewTokenSphere(m.st);
-  if (m.kind === 'E') {
-    if (m.euclid) return viewTokenEuclid(m.st);
-    const V = m.st.view;
-    if (!V.every(Number.isFinite)) return '';
-    return `${fine(V[2])}_${fine(V[5])}_${fine(Math.atan2(V[3], V[0]))}` + (V[0] * V[4] - V[1] * V[3] < 0 ? '_f' : '');
-  }
+  if (m.kind === 'E') return viewTokenEuclid(m.st);
   const V = m.st.view;
   if (!V.every(Number.isFinite)) return '';
   const flip = det(V) < 0, P = flip ? mul(V, FLIP) : V;
@@ -743,14 +718,7 @@ export function viewToken(m) {
 export function applyView(m, token) {
   if (m.kind === 'B') return false;
   if (m.kind === 'S') return applyViewSphere(m.st, token);
-  if (m.kind === 'E') {
-    if (m.euclid) return applyViewEuclid(m.st, token);
-    const t = String(token || '').split('_'), n = t.map(Number);
-    if (t.length < 3 || !n.slice(0, 3).every(Number.isFinite)) return false;
-    const c = Math.cos(n[2]), s = Math.sin(n[2]), f = t[3] === 'f' ? -1 : 1;
-    m.st.view = [c, -s * f, n[0], s, c * f, n[1], 0, 0, 1];
-    return true;
-  }
+  if (m.kind === 'E') return applyViewEuclid(m.st, token);
   const t = String(token || '').split('_'), n = t.map(Number);
   const flip = t.length === 5 && t[4] === 'f';
   const canFlip = !!(m.st.B || m.st.X || m.st.mirrorDouble || m.st.elementary === 'f*' || m.st.elementary === 'fx');
@@ -769,121 +737,116 @@ export function decode(text) {
   try {
     const q = new URLSearchParams(String(text || '').replace(/^#/, '')), sig = parseSignature(q.get('k') || '');
     if (!sig.orders) return null;
-    const m = makeModel(sig);
-    if (m.kind === 'B') return m;
-    if (m.kind === 'S') {
-      if (q.get('v')) applyView(m, q.get('v'));
-      return m;
-    }
-    if (m.kind === 'E') {
-      if (m.euclid) {
-        decodeEuclid(m.st, q);
-        return m;
-      }
-      const e = q.get('e');
-      if (!e) { if (q.get('v')) applyView(m, q.get('v')); return m; }
+    const m = makeModel(sig), v = q.get('v');
+    if (m.kind === 'H') return decodeHyp(m, sig, q);
+    if (m.euclid) { decodeEuclid(m.st, q); return m; }
+    const e = m.kind === 'E' && q.get('e');
+    if (e) {
       const [who, len, tw, vis] = e.split('_'), [pair, other] = who.split('.').map((s) => [...s].map(Number));
       if ([...pair, ...other].sort().join('') !== '0123') return m;
       Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0, born: Number(vis) | 0 });
       m._rev = (m._rev || 0) + 1;
       if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
       recentre(m);
-      if (q.get('v')) applyView(m, q.get('v'));
-      return m;
     }
-    // Hyperbolic ('H')
-    const decodeCuspMax = q.get('chart') === 'uhp' ? CUSP_DEPTH_MAX_UHP : CUSP_DEPTH_MAX;
-    const landView = (mm, v) => {
-      if (!v) return;
-      applyView(mm, v);
-      if (!placed(mm)) { recentre(mm); return; }
-      for (let k = 0; k < 3 && fence(mm, 2.35, 2.35, decodeCuspMax); k++) { if (!mm.st.elementary) reroot(mm.st, mm.geo); refresh(mm); }
-    };
-    const p = q.get('p'), c = q.get('c');
-    if (m.st.elementary) {
-      if (c) {
-        const len = Number(c.split('_')[0]);
-        if (Number.isFinite(len)) m.st.cuts[1].len = Math.max(LEN_FLOOR, Math.min(LEN_CEIL, len));
-      }
-      refresh(m);
-      landView(m, q.get('v'));
-      return m;
-    }
-    if (!p) {
-      landView(m, q.get('v'));
-      return m;
-    }
-    const F = sig.funnels || 0, X = sig.cross || 0, hf = sig.halfFunnels || 0;
-    const md = m.st.mirrorDouble || null;
-    const st = {
-      orders: sig.orders.slice(), H: sig.handles || 0,
-      B: hf > 0 ? 1 : F + (sig.mirrors || []).length, F: hf > 0 ? 0 : F, X, halfFunnels: hf,
-      mirrorDouble: md, elementary: null,
-      ...(sig.colorSym ? { colorSym: sig.colorSym, colorPerm: [0, 1, 2] } : {}),
-      corners: [], crowns: [], pants: [], cuts: {},
-      root: 0, view: [1, 0, 0, 0, 1, 0, 0, 0, 1], nextCut: 1, born: 0,
-    };
-    (sig.mirrors || []).forEach((cs, k) => {
-      if (cs.length) {
-        const idx = hf > 0 ? k : F + k;
-        st.crowns[idx] = { neck: 0, corners: cs.map((_, j) => st.corners.length + j) };
-        st.corners.push(...cs);
-      }
-    });
-    const cs = c ? c.split(/[,/]/) : [];
-    cs.forEach((t, i) => {
-      const [len, tw, vis, o] = t.split('_');
-      const cid = i + 1;
-      st.cuts[cid] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0 };
-      if (o && /^o\d+$/.test(o)) { st.cuts[cid].o = Number(o.slice(1)); st.cuts[cid].vis = Math.max(1, st.cuts[cid].vis); }
-      if (o && /^h\d+$/.test(o)) { const hIdx = Number(o.slice(1)); st.cuts[cid].halfFunnel = hIdx; st.cuts[cid].mir = hIdx; st.cuts[cid].open = 1; st.cuts[cid].tw = 0; st.cuts[cid].vis = Math.max(1, st.cuts[cid].vis); }
-      if (o && /^m\d+$/.test(o)) { st.cuts[cid].mir = Number(o.slice(1)); st.cuts[cid].tw = 0; st.cuts[cid].vis = Math.max(1, st.cuts[cid].vis); if (st.cuts[cid].mir < F && !hf) st.cuts[cid].open = 1; }
-      if (o && /^x\d+$/.test(o)) { st.cuts[cid].cross = Number(o.slice(1)); st.cuts[cid].tw = 0; st.cuts[cid].vis = Math.max(1, st.cuts[cid].vis); }
-      if (o && /^c\d+$/.test(o) && st.crowns[Number(o.slice(1))]) {
-        const cr = Number(o.slice(1));
-        st.cuts[cid].crown = cr;
-        st.crowns[cr].neck = cid;
-        st.cuts[cid].vis = Math.max(1, st.cuts[cid].vis);
-      }
-      if (o && /^a\d+$/.test(o)) { st.cuts[cid].arc = Number(o.slice(1)); if (!md) st.cuts[cid].vis = 0; }
-      st.born = Math.max(st.born, st.cuts[cid].vis);
-    });
-    // For two-border with 2 crowns, both crowns share neck c1
-    if (md === 'two-border' && st.cuts[1]) {
-      for (const cr of st.crowns) if (cr && !cr.neck) cr.neck = 1;
-    }
-    st.nextCut = cs.length + 1;
-    const parseExtEnd = (tok) => {
-      if (/^f\d+t?$/.test(tok)) return tok.endsWith('t') ? { f: Number(tok.slice(1, -1)), twin: 1 } : { f: Number(tok.slice(1)) };
-      if (/^k\d+$/.test(tok)) return { k: Number(tok.slice(1)) };
-      if (/^c\d+[tmp]?$/.test(tok)) {
-        const last = tok[tok.length - 1];
-        if (last === 't') return { c: Number(tok.slice(1, -1)), twin: 1 };
-        if (last === 'm') return { c: Number(tok.slice(1, -1)), s: 0 };
-        if (last === 'p') return { c: Number(tok.slice(1, -1)), s: 1 };
-        return { c: Number(tok.slice(1)) };
-      }
-      throw new Error('decode: bad end token ' + tok);
-    };
-    const endOf = (ch) => {
-      if (/[0-9]/.test(ch)) return { f: Number(ch) };
-      const id = ch.toLowerCase().charCodeAt(0) - 96;
-      if (!st.cuts[id] && ch === ch.toLowerCase() && 122 - ch.charCodeAt(0) < st.corners.length) return { k: 122 - ch.charCodeAt(0) };
-      if (st.cuts[id] && st.cuts[id].crown !== undefined) return ch === ch.toLowerCase() ? { c: id } : { c: id, twin: 1 };
-      return st.cuts[id] && st.cuts[id].o !== undefined ? { c: id, s: ch === ch.toLowerCase() ? 0 : 1 } : { c: id };
-    };
-    for (const pp of p.split('.')) {
-      st.pants.push(pp.includes('-') ? pp.split('-').map(parseExtEnd) : [...pp].map(endOf));
-    }
-    if (st.pants.some((pp) => pp.length !== 3) || Object.values(st.cuts).some((x) => !Number.isFinite(x.len + x.tw)) || checkState(st)) return m;
-    if (md) st.root = m.st.root;
-    // Keep default home pair when decoded pants match default pants, so reloaded URL centers identically.
-    else if (Number.isInteger(m.st.home) && m.st.home >= 0 && m.st.home < st.pants.length && samePants(st.pants, m.st.pants)) st.root = m.st.home;
-    st.home = st.root;
-    centreView(st);
-    reroot(st);
-    const mm = { kind: 'H', st, geo: geometry(st), _rev: 0 };
-    landView(mm, q.get('v'));
-    return mm;
+    if (v) applyView(m, v);
+    return m;
   } catch { return null; }
+}
+
+function decodeHyp(m, sig, q) {
+  const p = q.get('p'), c = q.get('c'), v = q.get('v');
+  if (m.st.elementary) {
+    const len = c ? Number(c.split('_')[0]) : NaN;
+    if (Number.isFinite(len)) m.st.cuts[1].len = Math.max(LEN_FLOOR, Math.min(LEN_CEIL, len));
+    refresh(m);
+  } else if (p) {
+    const st = decodeState(m.st, sig, p, c);
+    if (!st) return m;
+    m = { kind: 'H', st, geo: geometry(st), _rev: 0 };
+  }
+  if (!v) return m;
+  applyView(m, v);
+  if (!placed(m)) { recentre(m); return m; }
+  const cuspMax = q.get('chart') === 'uhp' ? CUSP_DEPTH_MAX_UHP : CUSP_DEPTH_MAX;
+  for (let k = 0; k < 3 && fence(m, 2.35, 2.35, cuspMax); k++) { if (!m.st.elementary) reroot(m.st, m.geo); refresh(m); }
+  return m;
+}
+
+/** The state that an address's pairs of pants and cuts describe, or null if they do not fit. `opens` is the state its signature opens with. */
+function decodeState(opens, sig, pants, cuts) {
+  const F = sig.funnels || 0, X = sig.cross || 0, hf = sig.halfFunnels || 0;
+  const md = opens.mirrorDouble || null;
+  const st = {
+    orders: sig.orders.slice(), H: sig.handles || 0,
+    B: hf > 0 ? 1 : F + (sig.mirrors || []).length, F: hf > 0 ? 0 : F, X, halfFunnels: hf,
+    mirrorDouble: md, elementary: null,
+    ...(sig.colorSym ? { colorSym: sig.colorSym, colorPerm: [0, 1, 2] } : {}),
+    corners: [], crowns: [], pants: [], cuts: {},
+    root: 0, view: [1, 0, 0, 0, 1, 0, 0, 0, 1], nextCut: 1, born: 0,
+  };
+  (sig.mirrors || []).forEach((cs, k) => {
+    if (cs.length) {
+      const idx = hf > 0 ? k : F + k;
+      st.crowns[idx] = { neck: 0, corners: cs.map((_, j) => st.corners.length + j) };
+      st.corners.push(...cs);
+    }
+  });
+  const list = cuts ? cuts.split(/[,/]/) : [];
+  list.forEach((t, i) => decodeCut(st, i + 1, t));
+  // For two-border with 2 crowns, both crowns share neck c1
+  if (md === 'two-border' && st.cuts[1]) {
+    for (const cr of st.crowns) if (cr && !cr.neck) cr.neck = 1;
+  }
+  st.nextCut = list.length + 1;
+  for (const pp of pants.split('.')) {
+    st.pants.push(pp.includes('-') ? pp.split('-').map(decodeEnd) : [...pp].map((ch) => decodeEndChar(st, ch)));
+  }
+  if (st.pants.some((pp) => pp.length !== 3) || Object.values(st.cuts).some((x) => !Number.isFinite(x.len + x.tw)) || checkState(st)) return null;
+  if (md) st.root = opens.root;
+  // Keep default home pair when decoded pants match default pants, so reloaded URL centers identically.
+  else if (Number.isInteger(opens.home) && opens.home >= 0 && opens.home < st.pants.length && samePants(st.pants, opens.pants)) st.root = opens.home;
+  st.home = st.root;
+  centreView(st);
+  reroot(st);
+  return st;
+}
+
+/** One cut, `len_tw_vis` and then what it is, as `encode` marks it: o handle, h half-funnel, m mirror or funnel, x crosscap, c crown, a arc. */
+function decodeCut(st, id, text) {
+  const [len, tw, vis, mark] = text.split('_'), [, what, digits] = /^([ohmxca])(\d+)$/.exec(mark || '') || [], k = Number(digits);
+  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0 };
+  if (what === 'h' || what === 'm' || what === 'x') cut.tw = 0;
+  if (what === 'o') cut.o = k;
+  else if (what === 'h') { cut.halfFunnel = k; cut.mir = k; cut.open = 1; }
+  else if (what === 'm') { cut.mir = k; if (k < st.F) cut.open = 1; }
+  else if (what === 'x') cut.cross = k;
+  else if (what === 'c' && st.crowns[k]) { cut.crown = k; st.crowns[k].neck = id; }
+  else if (what === 'a') cut.arc = k;
+  if (what === 'a') { if (!st.mirrorDouble) cut.vis = 0; }
+  else if (what && (what !== 'c' || cut.crown !== undefined)) cut.vis = Math.max(1, cut.vis);
+  st.born = Math.max(st.born, cut.vis);
+}
+
+/** An end of a pair of pants in the longer spelling (f3, f3t, k2, c1, c1t, c1m, c1p). */
+function decodeEnd(tok) {
+  if (/^f\d+t?$/.test(tok)) return tok.endsWith('t') ? { f: Number(tok.slice(1, -1)), twin: 1 } : { f: Number(tok.slice(1)) };
+  if (/^k\d+$/.test(tok)) return { k: Number(tok.slice(1)) };
+  if (/^c\d+[tmp]?$/.test(tok)) {
+    const last = tok[tok.length - 1];
+    if (last === 't') return { c: Number(tok.slice(1, -1)), twin: 1 };
+    if (last === 'm') return { c: Number(tok.slice(1, -1)), s: 0 };
+    if (last === 'p') return { c: Number(tok.slice(1, -1)), s: 1 };
+    return { c: Number(tok.slice(1)) };
+  }
+  throw new Error('decode: bad end token ' + tok);
+}
+
+/** An end in the shorter spelling: one character, a digit for a cone point and a letter for a cut or a corner. */
+function decodeEndChar(st, ch) {
+  if (/[0-9]/.test(ch)) return { f: Number(ch) };
+  const id = ch.toLowerCase().charCodeAt(0) - 96;
+  if (!st.cuts[id] && ch === ch.toLowerCase() && 122 - ch.charCodeAt(0) < st.corners.length) return { k: 122 - ch.charCodeAt(0) };
+  if (st.cuts[id] && st.cuts[id].crown !== undefined) return ch === ch.toLowerCase() ? { c: id } : { c: id, twin: 1 };
+  return st.cuts[id] && st.cuts[id].o !== undefined ? { c: id, s: ch === ch.toLowerCase() ? 0 : 1 } : { c: id };
 }

@@ -39,8 +39,10 @@ export function isHyperbolic(orders, H = 0, B = 0, F = 0, X = 0, halfFunnels = 0
   return false;
 }
 export const areaOf = (orders, H = 0, B = 0, X = 0, halfFunnels = 0) => 2 * Math.PI * deficit(orders, H, B, X, halfFunnels);
+/** The corners of each mirror, in the order of the mirrors: [] for a mirror with none. */
+export const mirrorsIn = (st) => Array.from({ length: st.B || 0 }, (_, k) => ((st.crowns || [])[k] ? st.crowns[k].corners.map((j) => st.corners[j]) : []));
 /** The area of one copy of a surface, the plane's own unit: the smaller it is, the more of them a picture holds. */
-export const areaOfState = (st) => areaOf(st.orders || [], st.H || 0, Array.from({ length: st.B || 0 }, (_, k) => ((st.crowns || [])[k] ? st.crowns[k].corners.map((j) => st.corners[j]) : [])), st.X || 0, st.halfFunnels || 0);
+export const areaOfState = (st) => areaOf(st.orders || [], st.H || 0, mirrorsIn(st), st.X || 0, st.halfFunnels || 0);
 export const WAIST0 = 2.0;
 const HIDDEN0 = 3.6;
 export const MIRROR0 = 2.4;

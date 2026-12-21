@@ -1,7 +1,7 @@
 // pane.js — Extracts a convex Dirichlet tile (with glued edges and spinor maps) from tree.js for the Poincaré pane.
 
 import { mul, inv, apply, det, dist, toOrigin } from './hyp.js';
-import { tilesWithin, areaOf, geometry, cusped, funnelled } from './tree.js';
+import { tilesWithin, areaOf, areaOfState, geometry, cusped, funnelled } from './tree.js';
 import { GH } from './vendor/psu.js';
 import { makeDomain } from './vendor/sym/domains.js';
 import { analyse } from './vendor/sym/orbifold.js';
@@ -14,7 +14,6 @@ const SOUND = 1e-4;
 /** Where p0 stands in the standing hexagon: off its middle, towards two of its corners by unlike amounts (nothing of the surface's own symmetry passes through such a point). */
 const NUDGE = [0.137, 0.059];
 
-const mirrorsOf = (st) => Array.from({ length: st.B || 0 }, (_, k) => ((st.crowns || [])[k] ? st.crowns[k].corners.map((j) => st.corners[j]) : []));
 const stateOf = (m) => (m && m.st ? m.st : m);
 /** The area of the model's surface (also accepts a raw hyperbolic state). */
 export const surfaceArea = (m) => {
@@ -22,7 +21,7 @@ export const surfaceArea = (m) => {
   if (st.elementary) return 0;
   if (st.mirrorDouble === 'poly' || st.mirrorDouble === 'cone-crown') return areaOf(st.orders, 0, [st.corners || []]);
   if (st.mirrorDouble === 'half-funnel') return areaOf([], 0, st.corners && st.corners.length ? [st.corners] : [], 0, st.halfFunnels || 0);
-  return areaOf(st.orders, st.H || 0, mirrorsOf(st), st.X || 0, st.halfFunnels || 0);
+  return areaOfState(st);
 };
 
 /**
