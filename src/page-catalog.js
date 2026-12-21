@@ -6,7 +6,7 @@ import { createFamous, SWIPE } from './famous.js';
 import { sigTextOf } from './signature.js';
 import { runBookSlide } from './slide.js';
 import { holdOpens } from './page-pops.js';
-import { PEN_SLOP, installPenTapNormalizer } from './page-pen.js';
+import { installPenTapNormalizer } from './page-pen.js';
 
 export function createCatalogAndBook(deps) {
   const {
@@ -70,7 +70,6 @@ export function createCatalogAndBook(deps) {
     },
   }) : null;
 
-  let bookWalks = () => false;
   function bookStep(dir) {
     if (!famous) return false;
     const e = famous.walk(dir);
@@ -110,7 +109,6 @@ export function createCatalogAndBook(deps) {
     // (the famous orbifolds, one after another: the arrow keys, and a swipe across the head. The two arrows that stood
     //  after the title went at his word of Fri 11 Dec 2026, 18:10: "The two left and right arrows and the question
     //  mark in the main interface should be removed".)
-    bookWalks = () => true;
     {
       let t0 = null;
       const inHead = (el) => el instanceof Element && !!el.closest('.top, #ctrl-bar, .fps-row') && !el.closest('.sig-pad, .custom-pop');
@@ -175,9 +173,6 @@ export function createCatalogAndBook(deps) {
       const CAT_SEL = '.famous-mini, .famous-sign:not(:disabled), .famous-tile, #famous-back, #famous-prev, #famous-next, #famous-key';
       installPenTapNormalizer({
         selector: CAT_SEL,
-        passiveDown: true,
-        preventDefaultOnDown: false,
-        maxTapPx: PEN_SLOP,
         maxTapMs: Infinity,
         isDisabled: (el) => !!el.disabled,
         isBackdrop: (t) => t === famousDlg,
@@ -191,7 +186,7 @@ export function createCatalogAndBook(deps) {
 
   return {
     famous,
-    bookWalks: () => bookWalks(),
+    bookWalks: () => !!famous,
     bookStep,
     bookGo,
     slidingStats: () => {

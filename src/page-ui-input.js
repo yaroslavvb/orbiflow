@@ -9,7 +9,7 @@ import { parseToplineParam } from './page-meter.js';
 import { parseSyncConfig } from './vsync.js';
 import { parseTierConfig } from './governor.js';
 import { dispatchUiNoop, showKeyNote } from './key-note.js';
-import { PEN_SLOP, PEN_LONG, installPenTapNormalizer } from './page-pen.js';
+import { installPenTapNormalizer } from './page-pen.js';
 
 /** Do the keys go to a field that is being typed in? */
 const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
@@ -34,7 +34,6 @@ export function installPageInputListeners(deps) {
     getGovernor,
     getZipView,
     getUnfView,
-    getAbout,
     getFamous,
     isBoth,
     isShown2,
@@ -62,8 +61,6 @@ export function installPageInputListeners(deps) {
     setMain,
     setDecompose,
     setInfo,
-    zipUp,
-    unfoldUp,
     bookWalks,
     bookGo,
     infoUp,
@@ -450,10 +447,6 @@ export function installPageInputListeners(deps) {
   const penTapCtrl = installPenTapNormalizer({
     selector: KEY_SEL,
     excludeSelector: '#famous',
-    passiveDown: true,
-    preventDefaultOnDown: false,
-    maxTapPx: PEN_SLOP,
-    maxTapMs: PEN_LONG,
     isBackdrop: (t) => typeof HTMLDialogElement !== 'undefined' && t instanceof HTMLDialogElement,
     captureScroll: (key) => scrolledBy(key),
     didScroll: (s, key) => scrolledBy(key) !== s,

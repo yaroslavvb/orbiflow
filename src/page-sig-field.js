@@ -20,7 +20,7 @@ export function conwayCostTitle(info) {
   return info.den > 1 ? `Conway's cost: ${info.text} (${info.exact})` : `Conway's cost: ${info.text}`;
 }
 
-export function installSigFieldAndPad({ $, load, surfaceForBad, playCtrl, hostFoot, page }) {
+export function installSigFieldAndPad({ $, load, surfaceForBad, hostFoot, page }) {
   const field = $('custom-in');
   if (!field) return { syncCost: () => {} };
   const fieldWrap = field.parentElement;

@@ -4,7 +4,6 @@ const FULL_SEEN_MS = 2600;
 
 export function createViewportChrome(deps) {
   const {
-    $,
     rootEl,
     slotMain,
     fullBtn,
@@ -17,7 +16,6 @@ export function createViewportChrome(deps) {
     getSkipLog,
     getAbout,
     getFamous,
-    setInfo,
     closePrintMenu,
     closeViewsNote,
     fitMain,

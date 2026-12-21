@@ -258,7 +258,6 @@ export function tcKeyOff(m, base, { still = false, a = tcGet() } = {}) {
  *   getModel() the surface that is up
  *   getBase()  the surface's own domain for the fluid (not a kernel's), or null while there is none
  *   overlay    tc-over.js's overlay: show(M), hide()
- *   noFluid()  the print that is up has no fluid (the Clocks, the Scrolls)
  *   still()    it stands still (the Scrolls): the card has the colours alone, and no tab for time
  *   onBeforeOpen?(), onOpen(), onClose(), onChange(), onTabSwitch({ from, to, offsetPx })
  */
@@ -266,7 +265,7 @@ export function createTcDialog(deps) {
   const pop = deps.pop;
   const none = { open() {}, close() {}, toggle() {}, isOpen: () => false, sync() {}, state: () => ({ open: false }) };
   if (!pop) return none;
-  let open = false, tab = 'color', draft = null, hover = -1, pinned = -1, lastKey = '', watch = 0, keptPerms = null, moving = null, mendedGens = [];
+  let open = false, tab = 'color', draft = null, hover = -1, pinned = -1, lastKey = '', watch = 0, keptPerms = null, mendedGens = [];
   let pressing = false, owed = false, soon = [];   // (a pointer is down in the card; a look that waits for it to be let go; looks to come)
   let sheetKey = '', sheetSurfKey = '';            // (bottom-sheet height lock on narrow screens so Color/Time tabs never jump vertically)
   let view = null;      // what the card shows now: { sig, base, grp, sets, gens, rows, a, k, off (why nothing can be set, or ''), and openingOf's }
@@ -301,8 +300,6 @@ export function createTcDialog(deps) {
   }
 
   const mine = () => { const a = tcGet(), m = deps.page.view.m; return m && a.sig && a.sig === tcSigOf(m) ? a : tcFresh(); };
-  /** The print that is up draws an assignment with no fluid (the Clocks): nothing of the fluid's limits applies. */
-  const noFluid = () => typeof deps.noFluid === 'function' && !!deps.noFluid();
   /** It stands still (the Scrolls): there is nothing for an offset in time to do, and the card offers none. */
   const still = () => typeof deps.still === 'function' && !!deps.still();
 
@@ -660,15 +657,15 @@ export function createTcDialog(deps) {
   /**
    * The turnings `rev` are put on (one 0 or 1 for each generator; a map of the group into a group of two). The
    * offsets in time stay where they still fit the relations as the new turnings make them; where they do not, as
-   * few of them move as can be, and the card's line says how many. `by`: the generator whose switch was pressed
-   * (−1: the row of all the turnings); another generator that had to turn with it is named.
+   * few of them move as can be, and the card's line says how many. `by`: the generator whose switch was pressed;
+   * another generator that had to turn with it is named.
    */
-  function putTurns(rev, by = -1) {
+  function putTurns(rev, by) {
     const v = view, a = v.a, k = v.k, m = v.m;
     const cur = a.m === m ? pad(a.time, k).map((x) => ((x % m) + m) % m) : new Array(k).fill(0);
     const any = rev.some(Boolean), rows = any ? tcRows(v.base, v.set, rev) : v.rows;
     const time = offsetsNear(rows, cur, m) || new Array(k).fill(0);
-    const said = [], with1 = by >= 0 ? rev.flatMap((x, j) => (j !== by && x !== v.rev[j] ? [j] : [])) : [];
+    const said = [], with1 = rev.flatMap((x, j) => (j !== by && x !== v.rev[j] ? [j] : []));
     if (with1.length) said.push(`${namesOfGens(v, with1)} ${with1.length > 1 ? 'follow' : 'follows'}, to fit the group`);
     const moved = time.filter((x, j) => x !== cur[j]).length;
     if (moved) said.push(moved === 1 ? 'One delay changed to fit the symmetry' : `${moved} delays changed to fit the symmetry`);
@@ -680,12 +677,6 @@ export function createTcDialog(deps) {
     const v = view, next = offsetsWith(v.rows, v.rev, 2, gen, v.rev[gen] ? 0 : 1);
     if (!next) { sayFor(`No time reversal for ${shown(v, gen).label} on this surface`); return; }
     putTurns(next, gen);
-  }
-  /** One of the row of turnings is chosen: all the generators at once. */
-  function setTurns(pat) {
-    const v = view, rev = String(pat).split('').map((c) => (c === '1' ? 1 : 0));
-    if (rev.length !== v.k || !offsetsFit(v.rows, rev, 2)) { sayFor('This reversal does not fit the group'); return; }
-    putTurns(rev, -1);
   }
   function setGeneric(on) {
     const v = view, a = v.a;
@@ -754,7 +745,7 @@ export function createTcDialog(deps) {
   // buttons, so compare each one with its own replacement. Ignore the
   // deliberate reset of the card's scroll position.
   function tabPositions() {
-    if (!deps.onTabSwitch || !open || moving || pop.hidden || document.hidden) return null;
+    if (!deps.onTabSwitch || !open || pop.hidden || document.hidden) return null;
     const tops = [];
     for (const which of ['color', 'time']) {
       const rect = pop.querySelector('#tc-tab-' + which)?.getBoundingClientRect?.();
@@ -820,7 +811,6 @@ export function createTcDialog(deps) {
     }
     if (actName === 'set') setSet(val);
     else if (actName === 'dir') setTurn(gen);
-    else if (actName === 'turn') setTurns(t.dataset.val);
     else if (actName === 'n' || actName === 'm') setCount(actName, val);
     else if (actName === 'col' || actName === 'time') setOffset(actName, gen, val);
     else if (actName === 'perm') {
@@ -971,7 +961,7 @@ export function createTcDialog(deps) {
     pop.style.minHeight = ''; sheetKey = ''; sheetSurfKey = ''; lastPanelCtx = null;
     if (typeof document !== 'undefined') document.removeEventListener('pointerdown', outside, true);
     clearTimeout(lineTimer); clearTimeout(pinTimer);
-    hoverBy = ''; hover = -1; pinned = -1; moving = null; mendedGens = []; pressing = false; owed = false;
+    hoverBy = ''; hover = -1; pinned = -1; mendedGens = []; pressing = false; owed = false;
     whyNot = ''; clearTimeout(whyTimer);
     for (const t of soon) clearTimeout(t);
     soon = [];

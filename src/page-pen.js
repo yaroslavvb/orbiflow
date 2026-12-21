@@ -1,25 +1,20 @@
 // page-pen.js — the Apple Pencil on the page's keys and dialogs: a tap that slides a little is a press still, and comes
 // once; and a pencil held over a key shows as a mouse's does.
 
-export const PEN_SLOP = 16;
-export const PEN_LONG = 800;
+const PEN_SLOP = 16;
+const PEN_LONG = 800;
 const PEN_ECHO = 450;
 const PEN_NEAR = 28;
 
 /**
  * Parameterized Apple Pencil tap normalizer for UI buttons and dialog backdrops.
- * Synthesizes crisp clicks on pen-up within `maxTapPx` when not scrolled, and drops
- * any trailing native click within `echoMs` / `echoNearPx` to prevent double-fires.
+ * Synthesizes crisp clicks on pen-up within PEN_SLOP px when not scrolled, and drops
+ * any trailing native click within PEN_ECHO ms or PEN_NEAR px to prevent double-fires.
  */
 export function installPenTapNormalizer({
   selector,
   excludeSelector = null,
-  passiveDown = true,
-  preventDefaultOnDown = false,
-  maxTapPx = PEN_SLOP,
   maxTapMs = PEN_LONG,
-  echoMs = PEN_ECHO,
-  echoNearPx = PEN_NEAR,
   isDisabled = (el) => !!el.disabled || el.getAttribute('aria-disabled') === 'true',
   isBackdrop = () => false,
   onBackdrop = null,
@@ -45,7 +40,6 @@ export function installPenTapNormalizer({
     const backdrop = isBackdrop(t);
     const key = backdrop ? t : t.closest(selector);
     if (!key || (!backdrop && isDisabled(key))) return;
-    if (preventDefaultOnDown) ev.preventDefault();
     down = {
       id: ev.pointerId,
       key,
@@ -55,18 +49,18 @@ export function installPenTapNormalizer({
       at: performance.now(),
       scroll: captureScroll(key),
     };
-  }, { capture: true, passive: passiveDown });
+  }, { capture: true, passive: true });
 
   const clearDown = (ev) => {
     if (down && ev.pointerId === down.id) down = null;
   };
-  window.addEventListener('pointercancel', clearDown, { capture: true, passive: passiveDown });
+  window.addEventListener('pointercancel', clearDown, { capture: true, passive: true });
 
   window.addEventListener('pointerup', (ev) => {
     if (!down || ev.pointerId !== down.id) return;
     const d = down;
     down = null;
-    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > maxTapPx) return;
+    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > PEN_SLOP) return;
     if (Number.isFinite(maxTapMs) && performance.now() - d.at > maxTapMs) return;
     if (didScroll(d.scroll, d.key)) return;
     if (d.backdrop && onBackdrop) {
@@ -84,14 +78,14 @@ export function installPenTapNormalizer({
 
   document.addEventListener('click', (ev) => {
     if (synth || !recent) return;
-    if (performance.now() - recent.at > echoMs) { recent = null; return; }
+    if (performance.now() - recent.at > PEN_ECHO) { recent = null; return; }
     if (!(ev.isTrusted || ev.detail > 0)) return;
     const t = ev.target instanceof Element ? ev.target : null;
     if (excludeSelector && t && t.closest(excludeSelector)) return;
     const matched = matchEchoTarget
       ? matchEchoTarget(t, recent)
       : (t && (t === recent.key || recent.key.contains(t)));
-    if (matched || Math.hypot(ev.clientX - recent.x, ev.clientY - recent.y) <= echoNearPx) {
+    if (matched || Math.hypot(ev.clientX - recent.x, ev.clientY - recent.y) <= PEN_NEAR) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       recent = null;

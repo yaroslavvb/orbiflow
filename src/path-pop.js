@@ -86,7 +86,7 @@ export function createPathPop(deps) {
     dial.append(ring);
     for (const item of cardinals) dial.append(item.el);
     dial.append(ticksGroup, lineArrow, orbitArrow);
-    dialNodes = { ring, cardinals, ticksGroup, tickPool: [], lineArrow, orbitArrow };
+    dialNodes = { cardinals, ticksGroup, tickPool: [], lineArrow, orbitArrow };
     return dialNodes;
   }
 

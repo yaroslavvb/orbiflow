@@ -293,7 +293,6 @@ function makeLuneWedge(topY, botY, angStart, angEnd, bulgeScale = 0.65) {
   const N = 16;
   const pts = [];
   const halfH = 0.5 * (topY - botY);
-  const midY = 0.5 * (topY + botY);
   const arcPt = (ang, t) => {
     // t in [0, 1] from topPole to botPole; sin(pi*t) widens smoothly across the middle
     const y = topY - 2 * halfH * t;
@@ -318,7 +317,6 @@ export function badDiagram(st) {
 
   const topY = 0.56, botY = -0.56;
   const finiteP = Number.isFinite(p) ? p : 5;
-  const finiteQ = Number.isFinite(q) ? q : 1;
 
   // Visual sheet count capped at 10 so even (99) draws a legible fan while labels show exact order!
   const sheetsTop = isMirror ? 2 * Math.min(finiteP, 5) : Math.min(finiteP, 8);
