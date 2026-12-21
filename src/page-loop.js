@@ -29,23 +29,13 @@ import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn
 import { ask, planCanvas, planBase, planCollar, planSphere, planSphereRest, planSphereWarm, planPhase, planPainter, planReproject, planLines, planScene, planTiler, planDraw, planFallback, planRedraw, planAnchor, planLoad, planWarm, planWarmDue, planPlayWarm, planFluidSkip } from './plan-pattern.js';
 import { createCameraAccumulator } from './camera-accumulator.js';
 import { createPageMotion } from './page-motion.js';
+import { createPageLod, limitBusyMotion, NAME_REST, DRS_REST_MS } from './page-lod.js';
 
-export const DRS_REST_MS = 120;
-export const DRS_DWELL_MS = 260;
-const NAME_REST = 180;
 const NOOP_GPU = () => {};
 const EMPTY_SEL = { cones: new Set(), cuts: new Set() };
 const EMPTY_COMMAS = { polys: [], frames: [], size: [], usesRims: [] };
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const TILER_SYNC_COSH = Math.cosh(0.12);
-
-// Scroll layouts already keep two passes for thin edges. Forcing one on the
-// hyperbolic pane still runs both, but freezes the exposure at 3 × 4 moments
-// even across hundreds of pixels. Let its planner use the measured travel.
-export function limitBusyMotion(motion, print) {
-  if (motion.kind !== 'H' || !usesScrollLayout(print)) motion.passes = 1;
-  motion.taps = 8;
-}
 
 export function createPageLoop(deps) {
   const {
@@ -117,6 +107,9 @@ export function createPageLoop(deps) {
   const { wv, weaveOf, chainOf, buildSceneForCurrent } = sceneCtrl;
 
   const camAcc = createCameraAccumulator();
+  const { lodGov, scheduleRestRedraw, finishRestTimer, scheduleGovRest, resetLodGov, stepLodDrsTier, scheduleDrsSnap } = createPageLod({
+    page, fluid, disc, playCtrl, governor,
+  });
   const { snapshotCamera, buildFrameMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
   });
@@ -134,8 +127,6 @@ export function createPageLoop(deps) {
   let blurredDrawCount = 0;
   let slideSettleFrames = 0;
   let inLodStill = false;
-  let restTimer = 0;
-  let govRestTimer = 0;
   let lastDrawnDark = isDark();
   let sphereCanonCache = null;
   let sphereViewSceneCache = null;
@@ -196,20 +187,6 @@ export function createPageLoop(deps) {
     },
   };
 
-  const lodGov = {
-    jsEma: 0,
-    velEma: 0,
-    ux: 1,
-    uy: 0,
-    hasDir: false,
-    drsTier: 0,
-    lod: 0,
-    lastMotionAt: 0,
-    lastTierChangeAt: 0,
-    justRestored: false,
-    timer: 0,
-  };
-
   // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
   const fstate = createFrameState();
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
@@ -261,16 +238,6 @@ export function createPageLoop(deps) {
       tilerSync.cam = m.geo.cam ? m.geo.cam.slice() : null;
     }, 2.0);
   }
-
-  function scheduleRestRedraw(delayMs, overlay = false) {
-    clearTimeout(restTimer);
-    restTimer = setTimeout(() => {
-      restTimer = 0;
-      page.pane.dirty2 = true;
-      if (overlay) fluid.setOverlayDirty(true);
-      request();
-    }, delayMs);
-  }
   function makeEmptyScene(kind) {
     return { kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] };
   }
@@ -279,77 +246,6 @@ export function createPageLoop(deps) {
     times.scene = tStart === null ? 0 : performance.now() - tStart;
     times.cones = scNow.cones.length;
     perf.setCount('cones', scNow.cones.length);
-  }
-  function finishRestTimer(restNow, tNow, fluidOn) {
-    clearTimeout(restTimer); restTimer = 0;
-    if (disc.fading()) { page.pane.dirty2 = true; if (fluidOn) fluid.setOverlayDirty(true); request(); }
-    else if (!restNow) scheduleRestRedraw(Math.max(16, NAME_REST - (tNow - page.view.movedAt)) + 8, fluidOn);
-  }
-
-  function scheduleGovRest() {
-    clearTimeout(govRestTimer);
-    govRestTimer = setTimeout(() => {
-      govRestTimer = 0;
-      if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;
-      governor.noteRest(performance.now());
-    }, 680);
-  }
-
-  function resetLodGov({ redraw = false } = {}) {
-    const needRedraw = lodGov.drsTier > 0 || lodGov.lod > 0;
-    if (needRedraw || lodGov.velEma > 0 || lodGov.jsEma > 0) {
-      lodGov.drsTier = 0;
-      lodGov.lod = 0;
-      lodGov.velEma = 0;
-      lodGov.jsEma = 0;
-      lodGov.lastTierChangeAt = performance.now();
-      if (needRedraw) lodGov.justRestored = true;
-      if (needRedraw && redraw) {
-        page.pane.dirty2 = true;
-        request();
-      }
-    }
-    clearTimeout(lodGov.timer);
-    lodGov.timer = 0;
-    return needRedraw;
-  }
-
-  function stepLodDrsTier(t, lockDesktopDrs, holding, skipVelDrop = false) {
-    const cur = lodGov.drsTier;
-    let want = 0;
-    if (lodGov.jsEma > 13.5 || (!lockDesktopDrs && !skipVelDrop && lodGov.velEma >= 0.65)) want = 2;
-    else if (lodGov.jsEma > 10.5 || (!lockDesktopDrs && !skipVelDrop && lodGov.velEma >= 0.25)) want = 1;
-    if (want === cur) return cur;
-    if (want > cur) {
-      if (cur === 0 || t - lodGov.lastTierChangeAt >= DRS_DWELL_MS) {
-        lodGov.drsTier = want;
-        lodGov.lastTierChangeAt = t;
-      }
-      return lodGov.drsTier;
-    }
-    // Keep tier held while pointer is down so touch-drag beat aliasing never thrashes down/up mid-drag.
-    if (holding) return cur;
-    if (t - lodGov.lastTierChangeAt < DRS_DWELL_MS) return cur;
-    if (cur === 2) {
-      const dropFrom2 = lodGov.jsEma < 11.5 && (lockDesktopDrs || skipVelDrop || lodGov.velEma < 0.42);
-      if (!dropFrom2) return cur;
-      lodGov.drsTier = want === 0 && lodGov.jsEma < 8.5 && (lockDesktopDrs || skipVelDrop || lodGov.velEma < 0.14) ? 0 : 1;
-      lodGov.lastTierChangeAt = t;
-      return lodGov.drsTier;
-    }
-    if (lodGov.jsEma < 8.5 && (lockDesktopDrs || skipVelDrop || lodGov.velEma < 0.14)) {
-      lodGov.drsTier = 0;
-      lodGov.lastTierChangeAt = t;
-    }
-    return lodGov.drsTier;
-  }
-
-  function scheduleDrsSnap() {
-    clearTimeout(lodGov.timer);
-    lodGov.timer = setTimeout(() => {
-      lodGov.timer = 0;
-      resetLodGov({ redraw: true });
-    }, DRS_REST_MS);
   }
 
   function fluidHasStructuralOverlay() {

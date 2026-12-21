@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPageLoop, limitBusyMotion } from '../src/page-loop.js';
+import { createPageLoop } from '../src/page-loop.js';
+import { limitBusyMotion } from '../src/page-lod.js';
 import { resolveBlurPlan, TAP_PITCH_PX } from '../src/chain-gl-geom.js';
 import { decode } from '../src/model.js';
 import { loop } from '../src/loop.js';

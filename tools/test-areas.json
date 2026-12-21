@@ -185,6 +185,7 @@
     "src/page-disc.js": "pane",
     "src/page-dom.js": "ui",
     "src/page-fluid.js": "fluid",
+    "src/page-lod.js": "motion",
     "src/page-meters.js": "meters",
     "src/page-motion.js": "motion",
     "src/page-pen.js": "ui",

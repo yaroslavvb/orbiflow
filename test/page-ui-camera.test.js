@@ -9,7 +9,7 @@ import { fullAddress, lookOf } from '../src/page-address.js';
 import { registerApi, extendApi, getApi } from '../src/api.js';
 import { makeModel, parseSignature, piecesOf, cutsOf } from '../src/model.js';
 import { build } from '../src/figure.js';
-import { pageSrc, uiSrc } from './support/page-src.js';
+import { pageSrc, uiSrc, loopSrc } from './support/page-src.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -39,7 +39,7 @@ test('chart.test: zoomed-out UHP pins horizon at y0Base with zero bottom gap', (
 test('page.template.html, page.js, api.js, and page-address.js wire Jets viscosity UI and persistence', () => {
   const pageHtml = fs.readFileSync(path.join(ROOT, 'src/page.template.html'), 'utf8');
   const pageCss = fs.readFileSync(path.join(ROOT, 'src/page.css'), 'utf8');
-  const pageJs = pageSrc() + '\n' + uiSrc() + '\n' + ['page-loop.js', 'page-fidelity.js', 'page-api.js']
+  const pageJs = pageSrc() + '\n' + uiSrc() + '\n' + loopSrc() + '\n' + ['page-fidelity.js', 'page-api.js']
     .map((f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n');
 
   // Template slider markup

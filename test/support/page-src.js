@@ -28,3 +28,8 @@ export const UI_PARTS = [
 ];
 
 export const uiSrc = () => UI_PARTS.map(read).join('\n');
+
+/** The files that hold what was page-loop.js's own. */
+export const LOOP_PARTS = ['src/page-lod.js', 'src/page-motion.js'];
+
+export const loopSrc = () => ['src/page-loop.js', ...LOOP_PARTS].map(read).join('\n');
