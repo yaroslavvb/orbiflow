@@ -10,28 +10,25 @@ import { rippleStep } from './prints.js';
 import { weave } from './weave.js';
 import { fixedEuclidFigures, commasSphere, CORNER_SIZE, usesRimsFor } from './commas.js';
 import { pose, capOf, retarget, mix } from './figure.js';
-import { wrapPeirceDelta, isSphereDiscChart } from './sphere-chart.js';
+import { isSphereDiscChart } from './sphere-chart.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { straightRim } from './chart.js';
 import { I3 } from './hyp.js';
 import { keyOf, areaOfState } from './tree.js';
-import { genLog, genIsZero, psuMaxTravel, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
+import { genLog, psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { psuI, psuInv } from './vendor/psu.js';
 import { rampedMotion } from './chain-gl-geom.js';
-import { modelOf } from './flat.js';
 import { createTorusPrint } from './torus-print.js';
-import { modelOfEuclid } from './euclidean.js';
 import { sceneSphere } from './sphere.js';
-import { sphereDeltaOmega } from './sphere-gl.js';
 import { markUnits, isRingOrder } from './marks.js';
 import { isMotif, usesScrollLayout } from './motifs.js';
 import { geoWorker, serializeModel } from './geo-worker-client.js';
 import { rimsMapToCollar } from './page-scene.js';
 import { createEdgeBandProbe, leadingEdgeOfMotion } from './edge-color-band.js';
-import { planeSublatticeVectors } from './plane-sublattice.js';
 import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn as frameDrawn, keep as frameKeep } from './frame-state.js';
 import { ask, planCanvas, planBase, planCollar, planSphere, planSphereRest, planSphereWarm, planPhase, planPainter, planReproject, planLines, planScene, planTiler, planDraw, planFallback, planRedraw, planAnchor, planLoad, planWarm, planWarmDue, planPlayWarm, planFluidSkip } from './plan-pattern.js';
 import { createCameraAccumulator } from './camera-accumulator.js';
+import { createPageMotion } from './page-motion.js';
 
 export const DRS_REST_MS = 120;
 export const DRS_DWELL_MS = 260;
@@ -120,6 +117,9 @@ export function createPageLoop(deps) {
   const { wv, weaveOf, chainOf, buildSceneForCurrent } = sceneCtrl;
 
   const camAcc = createCameraAccumulator();
+  const { snapshotCamera, buildFrameMotion } = createPageMotion({
+    page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
+  });
   const edgeBandProbe = createEdgeBandProbe();
   let movesAtFrameEnd = -1;
 
@@ -418,16 +418,6 @@ export function createPageLoop(deps) {
       posKey = `|${cx.toFixed(1)}|${cy.toFixed(1)}`;
     }
     return `${m.kind}|${chartNow}|${page.view.uhpAngle}|${zoomKey}${posKey}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
-  }
-
-  function snapshotCamera() {
-    const m = page.view.m;
-    const ec = m && m.kind === 'E' ? activeEuclidChart() : '';
-    return {
-      sphereView: m && m.kind === 'S' && m.st && m.st.view ? m.st.view : null,
-      peircePan: m && m.kind === 'S' && getSphereChart() === 'peirce' && m.st && m.st.peircePan ? m.st.peircePan : null,
-      riemannView: m && m.kind === 'E' && ec === 'riemann' ? page.view.riemannView : null,
-    };
   }
 
   function draw2BareFluid() {
@@ -1063,54 +1053,6 @@ export function createPageLoop(deps) {
       try { g.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k); } catch { /* a canvas that cannot be read */ }
     }
     return { w: o.width, data: g.getImageData(0, 0, o.width, o.height).data };
-  }
-
-  function buildFrameMotion(p) {
-    if (!p || !(p.openSec > 0) || !(p.stepSec > 1e-6)) return null;
-    const cfg = motionPacer.getConfig();
-    if (cfg.shutter <= 0) return null;
-    const m = page.view.m;
-    const fr = camAcc.frame;
-    if (m.kind === 'S') {
-      const omega = fr.prevSphereView && m.st && m.st.view ? sphereDeltaOmega(fr.prevSphereView, m.st.view, p.stepSec) : null;
-      let peirceVel = null;
-      if (getSphereChart() === 'peirce' && fr.prevPeircePan && m.st && m.st.peircePan) {
-        const dx = wrapPeirceDelta(m.st.peircePan[0] - fr.prevPeircePan[0]);
-        const dy = wrapPeirceDelta(m.st.peircePan[1] - fr.prevPeircePan[1]);
-        if (Math.hypot(dx, dy) > 1e-7) peirceVel = [dx / p.stepSec, dy / p.stepSec];
-      }
-      if (!omega && !peirceVel) return null;
-      return { kind: 'S', omega, peirceVel, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, tent: true };
-    }
-    if (m.kind === 'H') {
-      if (Math.abs(fr.H[1]) + Math.abs(fr.H[2]) + Math.abs(fr.H[3]) < 1e-12) return null;
-      const X = genLog(fr.H, p.stepSec);
-      if (genIsZero(X)) return null;
-      return { kind: 'H', X, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, tent: true };
-    }
-    if (m.kind === 'E') {
-      // (on Riemann's sphere Play's slide and the hand turn the sphere's view and leave the plane where it was: that
-      // turn is the frame's motion there, e-chart-motion.js; until Mon 14 Dec 2026 such a frame had none, n-1214-204840)
-      const omega = activeEuclidChart() === 'riemann' && fr.prevRiemannView ? sphereDeltaOmega(fr.prevRiemannView, page.view.riemannView, p.stepSec) : null;
-      const still = eIsId(fr.E) || (Math.abs(fr.E[1]) < 1e-9 && Math.hypot(fr.E[2], fr.E[3]) < 1e-9);
-      if (still && !omega) return null;
-      const fm = m.euclid ? modelOfEuclid(m.st) : modelOf(m.st);
-      if (!fm || (!fm.v1 && !fm.rosette)) return null;
-      const X = still ? { k: 0, br: 0, bi: 0 } : eLog(fr.E, p.stepSec);
-      if (activeEuclidChart() === 'ring') {
-        const Ge = disc.euclidGeom ? disc.euclidGeom() : null;
-        const rk = Ge && Ge.ringKappa > 0 ? Ge.ringKappa : 0;
-        if (!(rk > 0) || !(Math.abs(X.br) > 1e-9)) return null;
-        return { kind: 'E', X: { k: -0.5 * X.br / rk, br: 0, bi: 0 }, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, lattice: null, tent: true };
-      }
-      const V = m.st.view, scE = disc.scaleE;
-      const [lv1, lv2] = planeSublatticeVectors(m, fm, page.print.kind);
-      const v1 = lv1 ? [scE * (V[0] * lv1[0] + V[1] * lv1[1]), scE * (V[3] * lv1[0] + V[4] * lv1[1])] : null;
-      const v2 = (lv1 && lv2) ? [scE * (V[0] * lv2[0] + V[1] * lv2[1]), scE * (V[3] * lv2[0] + V[4] * lv2[1])] : null;
-      const lattice = (fm.rosette || !v1) ? null : buildPlaneLattice(v1, v2);
-      return { kind: 'E', X, omega, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, lattice, tent: true };
-    }
-    return null;
   }
 
   loop.configure({

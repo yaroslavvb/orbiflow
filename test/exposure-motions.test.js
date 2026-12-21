@@ -1,4 +1,4 @@
-// What the loop tells a shutter of a frame's motion (src/page-loop.js, buildFrameMotion), and that the pane's plan
+// What the loop tells a shutter of a frame's motion (src/page-motion.js, buildFrameMotion), and that the pane's plan
 // takes it at its word (src/chain-gl-geom.js, resolveBlurPlan). His words, Fri 11 Dec 2026: "I want things to look
 // smooth at 60 Hz no matter what the speed is".
 import test from 'node:test';
@@ -9,7 +9,7 @@ test('every motion the loop hands a shutter says its step and the shutter\'s set
   // a shutter of one frame the plain box on such a frame too: a late frame's open time is as long as its step
   // whatever the setting, so the open time alone would give `&mblur=1` a soft end on every frame that came late.
   const fs = await import('node:fs');
-  const src = fs.readFileSync(new URL('../src/page-loop.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../src/page-motion.js', import.meta.url), 'utf8');
   const from = src.indexOf('function buildFrameMotion(p)'), to = src.indexOf('\n  }\n', from);
   assert.ok(from > 0 && to > from, 'buildFrameMotion is where it was');
   const motions = src.slice(from, to).split('\n').filter((l) => /return \{ kind: '[SHE]'/.test(l));
