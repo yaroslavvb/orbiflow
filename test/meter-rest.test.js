@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createCameraAccumulator } from '../src/page-loop.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { computeCameraFidelityMotion } from '../src/fidelity-math.js';
 import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 import { defaultRiemannView } from '../src/euclid-chart.js';

@@ -1143,7 +1143,7 @@ export async function recordScripted(dir, { seed = 7 } = {}) {
     const base = pathToFileURL(src + path.sep).href;
     const REC = await import(base + 'meter-tape-rec.js');
     const { createPageFidelity } = await import(base + 'page-fidelity.js');
-    const { createCameraAccumulator } = await import(base + 'page-loop.js');
+    const { createCameraAccumulator } = await import(base + (fs.existsSync(path.join(src, 'camera-accumulator.js')) ? 'camera-accumulator.js' : 'page-loop.js'));
     const { createPageState } = await import(base + 'page-state.js');
     const P = { path: '2d', blur: null, scale: 1, moving: false, holding: false };
     const el = (w, h) => ({ width: w, height: h, clientWidth: w / 2, clientHeight: h / 2, addEventListener() {}, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: w / 2, height: h / 2 }), parentElement: { dataset: {}, querySelector: () => null } });

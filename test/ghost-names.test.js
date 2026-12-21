@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageFidelity } from '../src/page-fidelity.js';
-import { createCameraAccumulator } from '../src/page-loop.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { withPage } from './support/page-of.js';
 
 const NAMES = [{ kind: 'p', f: 0, x: 300, y: 200, a: 1, goal: 1, seen: 1 }, { kind: 'p', f: 1, x: 420, y: 310, a: 1, goal: 1, seen: 1 }, { kind: 'p', f: 2, x: 350, y: 90, a: 1, goal: 1, seen: 1 }];

@@ -26,7 +26,7 @@ test('every motion the loop hands a shutter says its step and the shutter\'s set
 });
 
 test('a last drag applied between frames enters the shutter once, before the coast, on every geometry', async () => {
-  const { createCameraAccumulator } = await import('../src/page-loop.js');
+  const { createCameraAccumulator } = await import('../src/camera-accumulator.js');
   const { psuBoostX, psuMul, psuI } = await import('../src/vendor/psu.js');
   const acc = createCameraAccumulator();
   const pose = { sphereView: [1, 0, 0, 0, 1, 0, 0, 0, 1], peircePan: [1, 2] };

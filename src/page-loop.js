@@ -15,8 +15,8 @@ import { euclidSubtype } from './euclid-chart.js';
 import { straightRim } from './chart.js';
 import { I3 } from './hyp.js';
 import { keyOf, areaOfState } from './tree.js';
-import { genLog, genIsZero, psuMaxTravel, buildPlaneLattice, eI, eMul, eLog, eIsId } from './vendor/motion/motion-60hz.js';
-import { psuI, psuMul, psuInv } from './vendor/psu.js';
+import { genLog, genIsZero, psuMaxTravel, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
+import { psuI, psuInv } from './vendor/psu.js';
 import { rampedMotion } from './chain-gl-geom.js';
 import { modelOf } from './flat.js';
 import { createTorusPrint } from './torus-print.js';
@@ -31,6 +31,7 @@ import { createEdgeBandProbe, leadingEdgeOfMotion } from './edge-color-band.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
 import { createFrameState, gate as frameGate, afterStep as frameAfterStep, drawn as frameDrawn, keep as frameKeep } from './frame-state.js';
 import { ask, planCanvas, planBase, planCollar, planSphere, planSphereRest, planSphereWarm, planPhase, planPainter, planReproject, planLines, planScene, planTiler, planDraw, planFallback, planRedraw, planAnchor, planLoad, planWarm, planWarmDue, planPlayWarm, planFluidSkip } from './plan-pattern.js';
+import { createCameraAccumulator } from './camera-accumulator.js';
 
 export const DRS_REST_MS = 120;
 export const DRS_DWELL_MS = 260;
@@ -47,92 +48,6 @@ const TILER_SYNC_COSH = Math.cosh(0.12);
 export function limitBusyMotion(motion, print) {
   if (motion.kind !== 'H' || !usesScrollLayout(print)) motion.passes = 1;
   motion.taps = 8;
-}
-
-/**
- * Unified per-frame and per-fidelity-window camera-delta accumulator.
- * Keeps `inTick` frame deltas and continuous fidelity deltas in sync from a single mutation point.
- */
-export function createCameraAccumulator() {
-  const mkSlot = () => ({
-    H: psuI(),
-    E: eI(),
-    prevSphereView: null,
-    prevPeircePan: null,
-    prevRiemannView: null,
-    slideDelta: 0,
-    zoomLogDelta: 0, zoomDx: 0, zoomDy: 0,
-  });
-  const frame = mkSlot();
-  const fid = mkSlot();
-  let pendingSlideDelta = 0, pendingPan = false;
-
-  const resetSlot = (slot, snap = null) => {
-    slot.H = psuI();
-    slot.E = eI();
-    slot.prevSphereView = snap && snap.sphereView ? snap.sphereView.slice() : null;
-    slot.prevPeircePan = snap && snap.peircePan ? [snap.peircePan[0], snap.peircePan[1]] : null;
-    slot.prevRiemannView = snap && snap.riemannView ? snap.riemannView.slice() : null;
-    slot.slideDelta = 0;
-    slot.zoomLogDelta = 0;
-    slot.zoomDx = slot.zoomDy = 0;
-  };
-
-  return {
-    frame,
-    fid,
-    // A pointer lift finishes a drag or pinch between draws. Save the
-    // pose once, before any part of the final pan, zoom or turn.
-    beforePan(snap) {
-      if (!pendingPan) resetSlot(frame, snap);
-      pendingPan = true;
-    },
-    addH(gS, inTick) {
-      if (inTick || pendingPan) frame.H = psuMul(gS, frame.H);
-      fid.H = psuMul(gS, fid.H);
-    },
-    addE(mat, inTick) {
-      if (inTick || pendingPan) frame.E = eMul(mat, frame.E);
-      fid.E = eMul(mat, fid.E);
-    },
-    addZoom(logDelta, dx = 0, dy = 0) {
-      // The meter measures zoom independently from the displayed radii.
-      frame.zoomLogDelta += logDelta;
-      frame.zoomDx += dx;
-      frame.zoomDy += dy;
-    },
-    addSlide(sd) {
-      pendingSlideDelta += sd;
-      fid.slideDelta += sd;
-    },
-    beginFrame(snap) {
-      const started = pendingPan;
-      if (!started) resetSlot(frame, snap);
-      pendingPan = false;
-      frame.slideDelta = pendingSlideDelta;
-      pendingSlideDelta = 0;
-      return started;
-    },
-    resetFidelity(snap = null) {
-      resetSlot(fid, snap);
-    },
-    // A view that something set while nothing moved the picture (an address opened, another surface, a chart's own
-    // first view) is not travel: the meter's last view follows it. Left where it was, the whole jump was charged to
-    // the first frame of the next motion, as one ghost of hundreds of pixels (tools/draw-sweep.mjs found it on the
-    // sphere, whose travel is measured between two views; a plane's is summed from its pans and never had it).
-    atRest(snap) {
-      if (pendingPan) return;
-      fid.prevSphereView = snap && snap.sphereView ? snap.sphereView.slice() : null;
-      fid.prevPeircePan = snap && snap.peircePan ? [snap.peircePan[0], snap.peircePan[1]] : null;
-      fid.prevRiemannView = snap && snap.riemannView ? snap.riemannView.slice() : null;
-    },
-    resetAll() {
-      resetSlot(frame, null);
-      resetSlot(fid, null);
-      pendingPan = false;
-      pendingSlideDelta = 0;
-    },
-  };
 }
 
 export function createPageLoop(deps) {

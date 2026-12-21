@@ -40,6 +40,7 @@
     "src/band-line.js": "pane",
     "src/blur3.js": "sphere3d",
     "src/build-watch.js": "ui",
+    "src/camera-accumulator.js": "motion",
     "src/canvas-probe.js": "meters",
     "src/cards-data.js": "ui",
     "src/cards.js": "ui",

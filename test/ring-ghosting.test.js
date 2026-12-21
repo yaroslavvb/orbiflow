@@ -9,7 +9,7 @@ import { makeModel, parseSignature } from '../src/model.js';
 import { euclidChartGeom, RING_KAPPA } from '../src/euclid-chart.js';
 import { computeCameraFidelityMotion, computePerceptualGhosting } from '../src/fidelity.js';
 import { createPageFidelity } from '../src/page-fidelity.js';
-import { createCameraAccumulator } from '../src/page-loop.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import {
   RING_BAND_HALF,
   ringOuterRadiusPx,

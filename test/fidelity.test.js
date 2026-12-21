@@ -3643,7 +3643,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
   //    captures spatial stats on first batch (imgSharpness > 0), populates non-fluid simPpt via disc.lodState(),
   //    and forces immediate unbatched readback on hadQualityTransition
   const { createPageFidelity } = await import('../src/page-fidelity.js');
-  const { createCameraAccumulator } = await import('../src/page-loop.js');
+  const { createCameraAccumulator } = await import('../src/camera-accumulator.js');
   const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', {
     value: {
@@ -3830,7 +3830,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
 
 test('Unfold/Zip guest canvas detection prevents false content-vanished anomalies when #c3 is veiled (#9562/#9568)', async () => {
   const { isSurfaceGuestActive, resolveActiveSurfaceCanvas, createPageFidelity } = await import('../src/page-fidelity.js');
-  const { createCameraAccumulator } = await import('../src/page-loop.js');
+  const { createCameraAccumulator } = await import('../src/camera-accumulator.js');
 
   const unfc = { id: 'unfc', width: 640, height: 640 };
   const zipc = { id: 'zipc', width: 640, height: 640 };
@@ -3996,7 +3996,7 @@ test('Unfold/Zip guest canvas detection prevents false content-vanished anomalie
 
 test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs discrete wheel, and Peirce Play status-bar reporting', async () => {
   const { createPageFidelity, compute3dGhostStep } = await import('../src/page-fidelity.js');
-  const { createCameraAccumulator } = await import('../src/page-loop.js');
+  const { createCameraAccumulator } = await import('../src/camera-accumulator.js');
 
   // 1. Pure compute3dGhostStep measures quaternion angular motion and zoom delta
   assert.equal(compute3dGhostStep(null, { q: [0, 0, 0, 1], w: 600, h: 600 }).stepPx, 0);
