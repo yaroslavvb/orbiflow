@@ -35,6 +35,8 @@ export function modelOf(st) {
   pts[st.other[0]] = [s, h, 1]; pts[st.other[1]] = [s + L / 2, h, 1];
   return { L, h, pts, v1: [L, 0], v2: [2 * s, 2 * h] };
 }
+/** The cone point f of the model m, moved i steps along v1 and j along v2. */
+const copyOf = (m, f, i, j) => [m.pts[f][0] + i * m.v1[0] + j * m.v2[0], m.pts[f][1] + i * m.v1[1] + j * m.v2[1]];
 
 /**
  * Everything the pattern pane draws, within the distance R of the picture's centre:
@@ -77,8 +79,7 @@ export function neighboursFlat(st, f, r) {
   const m = modelOf(st), c = m.pts[f], out = [];
   const n = Math.ceil(r / Math.min(m.L / 2, m.h)) + 2;
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let g = 0; g < 4; g++) {
-    const q = [m.pts[g][0] + i * m.v1[0] + j * m.v2[0], m.pts[g][1] + i * m.v1[1] + j * m.v2[1]];
-    const d = Math.hypot(q[0] - c[0], q[1] - c[1]);
+    const q = copyOf(m, g, i, j), d = Math.hypot(q[0] - c[0], q[1] - c[1]);
     if (d > 1e-9 && d <= r) out.push({ f: g, p: q, d });
   }
   return out;
@@ -100,7 +101,7 @@ function arcFlat(st, x, y) {
   const m = modelOf(st), a = m.pts[x];
   let best = null;
   for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
-    const b = [m.pts[y][0] + i * m.v1[0] + j * m.v2[0], m.pts[y][1] + i * m.v1[1] + j * m.v2[1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const b = copyOf(m, y, i, j), d = Math.hypot(b[0] - a[0], b[1] - a[1]);
     // of equal arcs, the one that turns least from the +x direction of the model (a rule, so that the choice is steady)
     if (!best || d < best.d - 1e-9 || (d < best.d + 1e-9 && Math.atan2(b[1] - a[1], b[0] - a[0]) ** 2 < Math.atan2(best.b[1] - a[1], best.b[0] - a[0]) ** 2 - 1e-9)) best = { a, b, d };
   }
@@ -126,7 +127,7 @@ export function cutFlat(st0, x, y) {
   const rowOf = (f) => {
     let best = null;
     for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) {
-      const q = [m.pts[f][0] + i * m.v1[0] + j * m.v2[0] - a[0], m.pts[f][1] + i * m.v1[1] + j * m.v2[1] - a[1]];
+      const b = copyOf(m, f, i, j), q = [b[0] - a[0], b[1] - a[1]];
       const hh = q[0] * nrm[0] + q[1] * nrm[1], s = q[0] * e[0] + q[1] * e[1];
       if (Math.abs(hh - h) > 1e-6 * (1 + h)) continue;
       const tw = wrapTw(s / L);

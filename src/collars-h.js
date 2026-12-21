@@ -1297,18 +1297,13 @@ export function rims(model, starts = {}, overlap = OVERLAP, opts = {}) {
 export function pick(model, sc, x, reachCone, reachLine, fullSphere = false) {
   if (model.kind === 'B') return null;
   if (model.kind === 'S') return pickSphere(model.st, sc, x, reachCone, fullSphere);
-  if (model.kind === 'E' && model.euclid) return pickEuclid(model.st, sc, x, reachCone, reachLine);
+  if (model.kind === 'E') return pickEuclid(model.st, sc, x, reachCone, reachLine);
   let best = null;
-  if (model.kind === 'H') {
-    for (const c of sc.cones) { const d = dist(c.p, x); if (d < reachCone && (!best || d < best.d)) best = { d, hit: { f: c.f } }; }
-    // (a cusp: anywhere in its horoball of length 1, or that near to it)
-    for (const c of sc.ideal || []) { const d = Math.max(0, horoDist(x, c.X)); if (d < reachCone && (!best || d < best.d)) best = { d, hit: { f: c.f } }; }
-    if (!best) for (const l of sc.lines) { if (l.c === undefined) continue; const d = Math.abs(Math.asinh(mdot(x, l.n))); if (d < reachLine && (!best || d < best.d)) best = { d, hit: { c: l.c } }; }
-    // (an open funnel: anywhere in it, or that near to its cuff)
-    if (!best) for (const l of sc.funnels || []) { const d = Math.max(0, Math.asinh(mdot(x, l.n))); if (d < reachLine && (!best || d < best.d)) best = { d, hit: { c: l.c } }; }
-  } else {
-    for (const c of sc.cones) { const d = Math.hypot(c.p[0] - x[0], c.p[1] - x[1]); if (d < reachCone && (!best || d < best.d)) best = { d, hit: { f: c.f } }; }
-    if (!best) for (const l of sc.lines) { const d = Math.abs((x[0] - l.p[0]) * -l.t[1] + (x[1] - l.p[1]) * l.t[0]); if (d < reachLine && (!best || d < best.d)) best = { d, hit: { c: l.c } }; }
-  }
+  for (const c of sc.cones) { const d = dist(c.p, x); if (d < reachCone && (!best || d < best.d)) best = { d, hit: { f: c.f } }; }
+  // (a cusp: anywhere in its horoball of length 1, or that near to it)
+  for (const c of sc.ideal || []) { const d = Math.max(0, horoDist(x, c.X)); if (d < reachCone && (!best || d < best.d)) best = { d, hit: { f: c.f } }; }
+  if (!best) for (const l of sc.lines) { if (l.c === undefined) continue; const d = Math.abs(Math.asinh(mdot(x, l.n))); if (d < reachLine && (!best || d < best.d)) best = { d, hit: { c: l.c } }; }
+  // (an open funnel: anywhere in it, or that near to its cuff)
+  if (!best) for (const l of sc.funnels || []) { const d = Math.max(0, Math.asinh(mdot(x, l.n))); if (d < reachLine && (!best || d < best.d)) best = { d, hit: { c: l.c } }; }
   return best ? best.hit : null;
 }

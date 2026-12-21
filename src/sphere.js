@@ -420,6 +420,10 @@ function buildAxialData(spec) {
   let features, weaveNormals, commaAt, commaClear;
 
   const pushG = (M, flip) => group.push({ M: fixO3(M, flip), flip });
+  /** The n turns about the axis, each alone and then after every one of `also`: [a motion, whether it turns the sphere over]. */
+  const pushTurns = (...also) => {
+    for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); for (const [S, flip] of also) pushG(mul(R, S), flip); }
+  };
   const pushPolar = (fN, fS, ord, corner, flipS = false, dirS = [1, 0, 0]) => {
     pointSites.push(
       { f: fN, p: [0, 0,  1], T: frameOnS2([0, 0,  1], [1, 0, 0], false), flip: false, order: ord, corner },
@@ -458,20 +462,20 @@ function buildAxialData(spec) {
     glideNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1], [1, 0, 0], [0, 1, 0]];
     commaAt = norm3([0.35, 0.2, 0.85]); commaClear = 0.38;
   } else if (fam === 'nn') {
-    for (let k = 0; k < n; k++) pushG(rotZ((TAU * k) / n), false);
+    pushTurns();
     features = featList(coneDefs([n, n]));
     pushPolar(0, 1, n, false);
     weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
     setPolarComma(0.95, 0.45 * Math.min(0.6, Math.PI / n), Math.min(0.32, (0.7 * Math.PI) / n));
   } else if (fam === '*nn') {
-    for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MY), true); }
+    pushTurns([MY, true]);
     features = featList(cornerDefs([n, n]));
     pushPolar(0, 1, n, true);
     addMeridians(mirrorNormals, n);
     weaveNormals = mirrorNormals.slice(0, Math.min(n, 24));
     setPolarComma(1.05, (0.5 * Math.PI) / n, Math.min(0.28, (0.42 * Math.PI) / n));
   } else if (fam === 'n*') {
-    for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MZ), true); }
+    pushTurns([MZ, true]);
     features = featList([...coneDefs([n]), rimDef(1, 'mirror', '∗')]);
     pushPolar(0, 0, n, false, true);
     bandSites.push({ f: 1, T: I3.slice(), flip: false, kind: 'mirror' }, { f: 1, T: MZ.slice(), flip: true, kind: 'mirror' });
@@ -485,13 +489,13 @@ function buildAxialData(spec) {
     glideNormals.push([0, 0, 1]); weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 16));
     setPolarComma(0.85, (0.45 * Math.PI) / n, Math.min(0.26, (0.65 * Math.PI) / n));
   } else if (fam === '22n') {
-    for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, HX), false); }
+    pushTurns([HX, false]);
     features = featList(coneDefs([n, 2, 2]));
     pushPolar(0, 0, n, false); pushEq2Folds(1, 2, false);
     weaveNormals = [[0, 0, 1]]; addMeridians(weaveNormals, Math.min(n, 20));
     setPolarComma(0.85, (0.5 * Math.PI) / n, Math.min(0.24, (0.45 * Math.PI) / n));
   } else if (fam === '*22n') {
-    for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MY), true); pushG(mul(R, MZ), true); pushG(mul(R, HX), false); }
+    pushTurns([MY, true], [MZ, true], [HX, false]);
     // (the names of the last two are the same for every n: ∗222 has ∗2, ∗2₁ and ∗2₂)
     features = featList(cornerDefs([n, 2, 2]).map((d, k) => ({ ...d, name: k ? '∗2' + subNum(k) : '∗' + ordStr(n) })));
     pushPolar(0, 0, n, true); pushEq2Folds(1, 2, true);
@@ -500,7 +504,7 @@ function buildAxialData(spec) {
     setPolarComma(0.95, (0.5 * Math.PI) / n, Math.min(0.22, (0.35 * Math.PI) / n));
   } else if (fam === '2*n') {
     const halfStep = rotZ(Math.PI / n), S_rotRefl = mul(halfStep, MZ), S_halfTurn = mul(halfStep, HX);
-    for (let k = 0; k < n; k++) { const R = rotZ((TAU * k) / n); pushG(R, false); pushG(mul(R, MY), true); pushG(mul(R, S_rotRefl), true); pushG(mul(R, S_halfTurn), false); }
+    pushTurns([MY, true], [S_rotRefl, true], [S_halfTurn, false]);
     features = featList([...coneDefs([2]), ...cornerDefs([n])]);
     pushPolar(1, 1, n, true);
     for (let m = 0; m < 2 * n; m++) {

@@ -585,21 +585,16 @@ export function projectIdeal(G, X) {
     if (G.upright) return { x: up > 0 ? G.xLeft : G.xRight, y: G.cy - G.S * bx, atInf: false, rad: G.S / den, up };
     return { x: G.cx + G.S * bx, y: up > 0 ? G.yTop : G.y0, atInf: false, rad: G.S / den, up };
   }
-  const dl = Math.hypot(X[0], X[1]) || 1;
+  let rad;
   if (G.chartId === RADIAL_ID) {
     // (the point of the rim in the cusp's direction. Its horodisc, <q, X> = -1, comes as near the middle as ln X[2]:
     //  half of what it takes of the radius is told as its size, nothing where it lies beyond a rim that ends the picture)
     const near = Math.log(Math.max(1, X[2]));
     const rNear = near < radialSeen(G) || !radialEnds(G.rk) ? Math.min(1, radialR(G.rk, G.ra, near)) : 1;
-    return { x: G.cx + (G.Rpx * X[0]) / dl, y: G.cy - (G.Rpx * X[1]) / dl, atInf: false, rad: (G.Rpx * (1 - rNear)) / 2 };
-  }
-  const rad = G.chartId === 2 ? G.Rpx / (X[2] * X[2] + 1) : G.Rpx / (X[2] + 1);
-  return {
-    x: G.cx + (G.Rpx * X[0]) / dl,
-    y: G.cy - (G.Rpx * X[1]) / dl,
-    atInf: false,
-    rad,
-  };
+    rad = (G.Rpx * (1 - rNear)) / 2;
+  } else rad = G.chartId === 2 ? G.Rpx / (X[2] * X[2] + 1) : G.Rpx / (X[2] + 1);
+  const dl = Math.hypot(X[0], X[1]) || 1;
+  return { x: G.cx + (G.Rpx * X[0]) / dl, y: G.cy - (G.Rpx * X[1]) / dl, atInf: false, rad };
 }
 
 /**

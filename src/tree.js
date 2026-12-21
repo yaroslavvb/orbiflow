@@ -100,6 +100,9 @@ export function standsMid(st, y = st ? st.root : 0) {
     && st.H + st.B + st.X <= 5 && y !== 0 && y === middlePair(st));
 }
 
+/** A new cut of st, by its record: its number. */
+const newCut = (st, cut) => { const id = st.nextCut++; st.cuts[id] = cut; return id; };
+
 function buildBalancedTree(st, units, makeCut, leftLean = false) {
   const buildSub = (lo, hi) => {
     if (lo === hi) return units[lo];
@@ -124,13 +127,20 @@ function buildFanChain(st, units, makeCut) {
   st.pants.push([{ c }, units[n - 2], units[n - 1]]);
 }
 
+/** Part the cones or corners of a ring, each cut as long as the ring's tangential polygon says: in a chain of eight or fewer, else in a balanced tree. `cutOf` gives the record of a cut of that length. */
+function partRing(st, ends, orders, cutOf) {
+  const n = ends.length, T = tangential(orders);
+  const cut = (i, j) => newCut(st, cutOf(2 * T.gap(i, j)));
+  if (n <= 8) buildFanChain(st, ends, (j) => cut(j, n - 1));
+  else buildBalancedTree(st, ends, (lo, hi) => cut((lo - 1 + n) % n, hi));
+}
+
 function addCollarChain(st, topEnd, cs, arcIdx, visStep) {
   const first = st.corners.length;
   st.corners.push(...cs);
   let last = { k: first };
   for (let j = 1; j < cs.length; j++) {
-    const id = st.nextCut++, vis = visStep ? visStep() : 0;
-    st.cuts[id] = { len: ARC0, tw: j === cs.length - 1 ? 0.25 : 0, vis, arc: arcIdx };
+    const id = newCut(st, { len: ARC0, tw: j === cs.length - 1 ? 0.25 : 0, vis: visStep ? visStep() : 0, arc: arcIdx });
     st.pants.push([last, { k: first + j }, { c: id }]);
     last = { c: id };
   }
@@ -142,11 +152,10 @@ function addCollarChain(st, topEnd, cs, arcIdx, visStep) {
 export function defaultState(orders, H = 0, mirrors = 0, funnels = 0, opts = null, halfFunnelsArg = 0) {
   let cross = 0, halfFunnels = 0, showArcs = false, halfFunnelLayout = null, colorSym = null;
   if (orders && !Array.isArray(orders) && typeof orders === 'object') {
-    const o = orders;
-    orders = o.orders || []; H = o.handles ?? o.H ?? 0; mirrors = o.mirrors ?? o.B ?? 0; funnels = o.funnels ?? o.F ?? 0;
-    cross = o.cross ?? o.X ?? 0; halfFunnels = o.halfFunnels || 0;
-    showArcs = !!o.showArcs; halfFunnelLayout = o.halfFunnelLayout || null; colorSym = o.colorSym || null;
-  } else if (typeof opts === 'number') {
+    opts = orders;
+    orders = opts.orders || []; H = opts.handles ?? opts.H ?? 0; mirrors = opts.mirrors ?? opts.B ?? 0; funnels = opts.funnels ?? opts.F ?? 0;
+  }
+  if (typeof opts === 'number') {
     cross = opts; halfFunnels = halfFunnelsArg || 0;
   } else if (opts && typeof opts === 'object') {
     cross = opts.cross ?? opts.X ?? 0; halfFunnels = opts.halfFunnels || 0;
@@ -164,7 +173,7 @@ export function defaultState(orders, H = 0, mirrors = 0, funnels = 0, opts = nul
   if (hf > 0) {
     st.mirrorDouble = 'half-funnel'; st.B = 1; st.F = 0; st.halfFunnels = hf;
     const cs = nonFunnelMirrors.length ? nonFunnelMirrors[0] : [], ends = [];
-    const pushHF = (hIdx) => { const id = st.nextCut++; st.cuts[id] = { len: FUNNEL0, tw: 0, vis: id, mir: hIdx, open: 1, halfFunnel: hIdx }; ends.push({ c: id }); };
+    const pushHF = (hIdx) => ends.push({ c: newCut(st, { len: FUNNEL0, tw: 0, vis: st.nextCut, mir: hIdx, open: 1, halfFunnel: hIdx }) });
     if (Array.isArray(halfFunnelLayout) && halfFunnelLayout.length) {
       let hIdx = 0;
       for (const tok of halfFunnelLayout) {
@@ -178,7 +187,7 @@ export function defaultState(orders, H = 0, mirrors = 0, funnels = 0, opts = nul
       st.born = hf;
     }
     if (st.corners.length) st.crowns = [{ neck: 0, corners: st.corners.map((_, j) => j) }];
-    buildFanChain(st, ends, () => { const id = st.nextCut++; st.cuts[id] = { len: ARC0, tw: 0, vis: ++st.born, arc: 0 }; return id; });
+    buildFanChain(st, ends, () => newCut(st, { len: ARC0, tw: 0, vis: ++st.born, arc: 0 }));
     st.root = firstNonFlat(st);
     return centreView(st);
   }
@@ -199,18 +208,11 @@ export function defaultState(orders, H = 0, mirrors = 0, funnels = 0, opts = nul
   if (feats < 3 && list.some((cs) => cs.length > 0)) {
     if (n === 0 && H === 0 && X === 0 && B === 1) {
       st.mirrorDouble = 'poly';
-      const cs = list[0], m = cs.length, ends = cs.map((_, j) => ({ k: j }));
+      const cs = list[0], ends = cs.map((_, j) => ({ k: j }));
       st.corners = cs.slice();
       st.crowns = [{ neck: 0, corners: cs.map((_, j) => j) }];
-      if (m === 3) st.pants.push(ends);
-      else {
-        const T = tangential(cs);
-        if (m <= 8) {
-          buildFanChain(st, ends, (j) => { const id = st.nextCut++; st.cuts[id] = { len: 2 * T.gap(j, m - 1), tw: 0, vis: ++st.born, arc: 0 }; return id; });
-        } else {
-          buildBalancedTree(st, ends, (lo, hi) => { const id = st.nextCut++; st.cuts[id] = { len: 2 * T.gap((lo - 1 + m) % m, hi), tw: 0, vis: ++st.born, arc: 0 }; return id; });
-        }
-      }
+      if (cs.length === 3) st.pants.push(ends);
+      else partRing(st, ends, cs, (len) => ({ len, tw: 0, vis: ++st.born, arc: 0 }));
       st.root = firstNonFlat(st);
       return centreView(st);
     }
@@ -251,7 +253,7 @@ export function defaultState(orders, H = 0, mirrors = 0, funnels = 0, opts = nul
     for (let k = 0; k < B; k++) st.cuts[H + k + 1] = list[k].length ? { len: NECK0, tw: 0, vis: H + k + 1, crown: k } : k < F ? { len: FUNNEL0, tw: 0, vis: H + k + 1, mir: k, open: 1 } : { len: MIRROR0, tw: 0, vis: H + k + 1, mir: k };
     for (let k = 0; k < X; k++) st.cuts[H + B + k + 1] = { len: CROSS0, tw: 0, vis: H + B + k + 1, cross: k };
     st.nextCut = H + B + X + 1; st.born = H + B + X;
-    const hidden = () => { const id = st.nextCut++; st.cuts[id] = { len: HIDDEN0, tw: 0, vis: 0 }; return id; };
+    const hidden = () => newCut(st, { len: HIDDEN0, tw: 0, vis: 0 });
     const ends = (k) => [{ c: k + 1, s: 0 }, { c: k + 1, s: 1 }];
     const plain = [];
     for (let f = 0; f < n; f++) plain.push({ f });
@@ -279,11 +281,7 @@ export function defaultState(orders, H = 0, mirrors = 0, funnels = 0, opts = nul
   // Pure cone sphere (H = 0, B = 0, X = 0, n >= 3)
   const coneEnds = orders.map((_, f) => ({ f }));
   if (n === 3) st.pants.push(coneEnds);
-  else {
-    const T = tangential(orders);
-    if (n <= 8) buildFanChain(st, coneEnds, (j) => { const id = st.nextCut++; st.cuts[id] = { len: 2 * T.gap(j, n - 1), tw: 0, vis: 0 }; return id; });
-    else buildBalancedTree(st, coneEnds, (lo, hi) => { const id = st.nextCut++; st.cuts[id] = { len: 2 * T.gap((lo - 1 + n) % n, hi), tw: 0, vis: 0 }; return id; });
-  }
+  else partRing(st, coneEnds, orders, (len) => ({ len, tw: 0, vis: 0 }));
   return centreView(st);
 }
 
