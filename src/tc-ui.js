@@ -260,7 +260,7 @@ export function tcKeyOff(m, base, { still = false, a = tcGet() } = {}) {
  *   overlay    tc-over.js's overlay: show(M), hide()
  *   noFluid()  the print that is up has no fluid (the Clocks, the Scrolls)
  *   still()    it stands still (the Scrolls): the card has the colours alone, and no tab for time
- *   onOpen(), onClose(), onChange(), onTabSwitch({ from, to, offsetPx })
+ *   onBeforeOpen?(), onOpen(), onClose(), onChange(), onTabSwitch({ from, to, offsetPx })
  */
 export function createTcDialog(deps) {
   const pop = deps.pop;
@@ -983,6 +983,8 @@ export function createTcDialog(deps) {
     if (which === 'time' || which === 'color') tab = which;
     if (still()) tab = 'color';
     if (open) { if (tab !== prevTab) pop.scrollTop = 0; render(true); return; }
+    // (the other cards go first: what is up when the card is placed is what stays up beside it)
+    if (deps.onBeforeOpen) deps.onBeforeOpen();
     open = true; pop.hidden = false; pop.scrollTop = 0;
     lastKey = ''; sheetKey = ''; sheetSurfKey = '';
     render(true);

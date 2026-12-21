@@ -386,6 +386,8 @@ export function createPathPop(deps) {
   }
   function openPop() {
     if (open) return;
+    // (the other cards go first: what is up when the card is placed is what stays up beside it)
+    if (deps.onOpen) deps.onOpen();
     open = true; pop.hidden = false;
     lastDialSig = ''; lastRateKey = ''; lastWaysActive = '';
     if (deps.key) deps.key.setAttribute('aria-expanded', 'true');
@@ -394,7 +396,6 @@ export function createPathPop(deps) {
     if (typeof window !== 'undefined') window.addEventListener('blur', winBlur);
     stopBar = watchBar(pop.ownerDocument, place);
     if (!raf) raf = requestAnimationFrame(tickLoop);
-    if (deps.onOpen) deps.onOpen();
     rate.focus({ preventScroll: true });
   }
   function close(back = false) {

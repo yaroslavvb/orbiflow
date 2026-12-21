@@ -757,6 +757,17 @@ const activeEuclidGeom = () => {
 const syncLockY = () => { disc.lockY = isFrieze(m) && activeEuclidChart() === 'plane'; };
 
 const barEl = $('ctrl-bar');
+let viewUI = null, centreUI = null, surfaceViews = null, printMenuUI = null, tcDialog = null, pathUI = null;
+/** Dismiss every floating popup/menu/card except `keep` ('' closes all). */
+function closePopups(keep = '') {
+  if (keep !== 'path' && pathUI) pathUI.pathPop.close(false);
+  if (keep !== 'view' && viewUI) viewUI.viewPop.close(false);
+  if (keep !== 'centre' && centreUI) centreUI.centrePop.close(false);
+  if (keep !== 'tc' && tcDialog) tcDialog.close(false);
+  if (keep !== 'print' && printMenuUI) printMenuUI.closePrintMenu(false);
+  if (keep !== 'views' && viewsUI) viewsUI.closeViewsNote(false);
+  if (keep !== 'sv' && surfaceViews) surfaceViews.close(false);
+}
 const viewsUI = createViewsUI({
   stage2, barEl, chartBtn: $('chart-btn'),
   viewsKey: $('views-key'), viewsNote: $('views-note'), viewsHeadEl: $('views-head'), viewsRowsEl: $('views-rows'), viewsNowName: $('views-now-name'),
@@ -764,13 +775,12 @@ const viewsUI = createViewsUI({
   getWorkEl: () => $('work'), getC2El: () => $('c2'), getTabPatternEl: () => $('tab-pattern'),
   isUnfoldOpen: () => !!(unfView && unfView.isOpen()),
   setChart: (kind) => setChart(kind), closePrintMenu: (r) => closePrintMenu(r), hostFoot: () => chromeUI.hostFoot(),
-  // (the list and the view's card are not up together: the list, opened, puts the card away)
-  onViewsNoteChange: (open) => { if (open && viewUI) viewUI.viewPop.close(false); const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('views-note', { to: open ? 'open' : 'close' }); },
+  // (only one floating dialog/list stays up at a time)
+  onViewsNoteChange: (open) => { if (open) closePopups('views'); const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('views-note', { to: open ? 'open' : 'close' }); },
   page,
 });
 const { syncChartUI } = viewsUI;
 /** The view's card (view-pop.js, installViewPop below): what puts the views' list away puts the card away with it. */
-let viewUI = null;
 const closeViewsNote = (restoreFocus = false) => { viewsUI.closeViewsNote(restoreFocus); if (viewUI) viewUI.viewPop.close(false); };
 
 // The marks of the group, shown or hidden. They had a key in the bar from Fri 4 Dec 2026; since his note of Tue 8 Dec
@@ -998,7 +1008,6 @@ const onMq = (el, fn) => { if (el) (el.addEventListener ? el.addEventListener('c
  *  an icon that "represent[s] centering") stands in the row of keys; with both pictures up it stands on the pattern, as the figure's
  *  stands on the figure: the two, equal and one over the other, could not be told apart there. */
 const resetEl = $('reset2'), patKeysEl = $('pat-keys');
-let centreUI = null;
 function standReset() {
   const on = !!workEl && both(), home = on ? stage2 : patKeysEl;
   if (!resetEl || !home || resetEl.parentElement === home) return;
@@ -1164,7 +1173,7 @@ const guestKinds = createGuestKinds({
 });
 // (other drawings of the same surface: the key at the upper left of the Surface and its board, page-surface-views.js.
 // The figure is what the scissors, Unfold and Zip it up work on: while any of them is up, it is in front)
-const surfaceViews = createSurfaceViews({
+surfaceViews = createSurfaceViews({
   key: $('sv-key'), board: $('sv-board'), stage, getModel: () => m, isDark,
   figureOnly: () => decomposing || !!guestFrame || !!guestFigure || !!(zipView && zipView.isOpen()) || !!(unfView && unfView.isOpen() && !unfView.onTorus()),
   redraw: () => { syncTorus(); markViewSwitch(); dirty3 = true; request(); },
@@ -1176,12 +1185,12 @@ const surfaceViews = createSurfaceViews({
     fidelity.suppress(450);
   },
   record: (op, detail) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent(op, detail); },
-  closeOthers: () => { closePrintMenu(false); closeViewsNote(false); },
+  closeOthers: () => closePopups('sv'),
 });
 function zipUp(at = 0, quiet = false) {
   const root = $('zipview');
   if (!root || !m || !workEl) return false;
-  closePrintMenu(false); closeViewsNote(false);
+  closePopups();
   if (unfView && unfView.isOpen()) hushed(() => unfView.close({ focus: false, now: true }));
   guestStage(quiet);
   if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark, onChange: () => { guestKinds.sync(); syncTorus(); if (m && !addrQuiet) address(); }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onStill: (at2) => syncMon.idle(at2), onIdle: () => endStreak('surface') });
@@ -1238,7 +1247,7 @@ function unfoldUp(at = null, quiet = false) {
   if (key === 'h:oo' && surfaceViews.now() === 'double' && !print.unpainted && !printExplicit && print.kind !== 'chain') {
     setPrint('chain', false, { explicit: false, quiet: true });
   }
-  closePrintMenu(false); closeViewsNote(false);
+  closePopups();
   if (zipView && zipView.isOpen()) hushed(() => zipView.close({ focus: false, now: true }));
   guestStage(quiet);
   finishMoves();
@@ -2644,7 +2653,7 @@ function syncTorus(force = false) {
   syncPrintUI();
   redrawAll();
 }
-const printMenuUI = createPrintMenuUI({
+printMenuUI = createPrintMenuUI({
   $, PRINTS, entryOf, noPrintOn, defaultPrintOf, isWoven, figured, fluidy, enginePrint, marksDefault, marksOn,
   quotientName: (model) => subtilingName(model) || 'Quotient',
   setMarksHis: (v) => { marksHis = v; }, getModel: () => m, getPrint: () => print,
@@ -2659,6 +2668,14 @@ const printMenuUI = createPrintMenuUI({
   currentLoopProblem,
   page,
 });
+// (the print picker closes every other floating dialog before its own menu opens; capture phase leaves #print-tc intact)
+{
+  const pk = $('print-pick');
+  if (pk) {
+    pk.addEventListener('click', () => closePopups('print'), true);
+    pk.addEventListener('keydown', (ev) => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') closePopups('print'); }, true);
+  }
+}
 const { getViscosity, setViscosity, getMultiscale, listed, syncPrintUI, closePrintMenu } = printMenuUI;
 
 // "Time + Color" (his ask of Thu 10 Dec 2026): the card that gives each generator of the surface's group an offset in
@@ -2693,14 +2710,15 @@ const tcOverlay = createTcOverlay({
   getGroup: () => { const b = tcCardBase(); return b ? tcGroup(b) : null; },
   onChange: () => { dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
 });
-const tcDialog = createTcDialog({
+tcDialog = createTcDialog({
   pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getModel: () => m, getBase: tcCardBase, overlay: tcOverlay,
   noFluid: () => usesScrollLayout(print.kind),
   // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
   // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
   still: () => print.kind === 'scrolls',
-  // (the view's card stands where this one does: it goes as this one opens)
-  onOpen: () => { if (viewUI) viewUI.viewPop.close(false); printMenuUI.syncTimeColorKey(); },
+  // (every other floating dialog goes before Time + Color opens)
+  onBeforeOpen: () => closePopups('tc'),
+  onOpen: () => printMenuUI.syncTimeColorKey(),
   onClose: () => printMenuUI.syncTimeColorKey(),
   onTabSwitch: detail => pageFidelity.getSkipLog()?.recordEvent('tc-tab', detail),
   page,
@@ -2921,7 +2939,7 @@ catalogUI = createCatalogAndBook({
   getPlayCtrl: () => playCtrl, getFstate: () => pageLoop.fstate, getPhases: () => phases, getGlide: () => glide,
   getPendingSlide: () => pendingSlide, getMovedAt: () => movedAt, getLastInputAt: () => lastInputAt,
   getLastActiveAt: () => pageFidelity.getLastActiveAt(), getActiveAllPtrs: () => activeAllPtrs,
-  getSkipLog: () => pageFidelity.getSkipLog(), load, surfaceForBad, closePrintMenu, closeViewsNote, hostFoot,
+  getSkipLog: () => pageFidelity.getSkipLog(), load, surfaceForBad, closePrintMenu, closeViewsNote: (r) => { closeViewsNote(r); closePopups(); }, hostFoot,
   page,
 });
 bookWalks = catalogUI.bookWalks;
@@ -2939,7 +2957,7 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
   current: aboutNow, canShow: (id) => !!sigOfCard(id),
   onShow: (id) => { const r = sigOfCard(id); if (!r) return; load(makeModel(r), { card: id }); $('custom-in').value = CARDS[id].sig; if (sigFieldCtrl) sigFieldCtrl.syncCost(r); surfaceForBad(); },
   onTry: (text) => { try { const r = parseSignature(text); if (r && r.orders) load(makeModel(r)); } catch { /* ignore */ } },
-  onOpen: () => { closePrintMenu(false); closeViewsNote(false); hostFoot(); },
+  onOpen: () => { closePopups(); hostFoot(); },
   onChange: () => {
     if (infoBtn) infoBtn.setAttribute('aria-expanded', String(about.isOpen()));
     const sl = pageFidelity.getSkipLog();
@@ -2950,7 +2968,7 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
 }) : null;
 
 sigFieldCtrl = installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot, page });
-const pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase, onWayChosen: wayChosen, onOpen: () => { if (viewUI) viewUI.viewPop.close(false); } });
+pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase, onWayChosen: wayChosen, onOpen: () => closePopups('path') });
 /** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
 function moveToTarget(target) {
   if (!target) return;
@@ -3075,6 +3093,8 @@ function placeChosen(pt) {
 function wayChosen() {
   centreAt = null;
   centreOnWay();
+  // (his note of Sat 19 Dec 2026, 12:16: choosing a trajectory centres it and starts it right away)
+  if (!playCtrl.isOn()) playCtrl.toggleByHand();
   touch();
 }
 /** The generator of a place of Reload's list is lit over the picture while a mouse, a Pencil or the keyboard is on the place (null: none). */
@@ -3095,7 +3115,7 @@ centreUI = installCentrePop({
   wayHome,
   lightPlace,
   kept: () => keptPlace()?.id ?? null,
-  closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); closeViewsNote(false); tcDialog.close(false); },
+  closeOthers: () => closePopups('centre'),
 });
 /**
  * The card of the view: the views' key held (view-pop.js). Its zoom is the + and − keys' and its turn the wheel's, about
@@ -3131,7 +3151,7 @@ viewUI = installViewPop({
   goHome: () => { centreAt = null; wayHome(); touch(); },
   lightPlace,
   shown: () => shown2() && !figureAlone(),
-  closeOthers: () => { pathUI.pathPop.close(false); closePrintMenu(false); viewsUI.closeViewsNote(false); tcDialog.close(false); if (centreUI) centreUI.centrePop.close(false); },
+  closeOthers: () => closePopups('view'),
   onChange: (open) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('view-card', { to: open ? 'open' : 'close' }); },
 });
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });

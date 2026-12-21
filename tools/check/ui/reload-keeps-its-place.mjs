@@ -145,12 +145,13 @@ section('his notes of Fri 18 Dec 2026: Reload keeps the place chosen from its li
     await P.evaluate(() => window.orbiflow.path.open());
     await waitFrames(P, 3);
     const has = await P.evaluate((w) => !!document.querySelector('#path-ways [data-way="' + w + '"]'), way);
+    const canGo = has && await P.isVisible('#go2');
     if (has) await press('#path-ways [data-way="' + way + '"]');
     await waitFrames(P, 6);
-    const went = goes ? await playing(P) : null, up = await P.evaluate(() => window.orbiflow.path.state().open);
-    // (the view is read at rest: Play is stopped first where it runs, which leaves the picture where the path has
-    //  carried it, so there the view is only asked to have left the one dragged to)
-    if (goes) { await press('#go2'); }
+    const went = canGo ? await playing(P) : null, up = await P.evaluate(() => window.orbiflow.path.state().open);
+    // (the view is read at rest: Play is stopped first where it started or ran, which leaves the picture where the path
+    //  has carried it, so we check that it left the view dragged to; his note of Sat 19 Dec 2026, 12:16 starts Play at once)
+    if (went) { await press('#go2'); }
     await quiet(P);
     const a = await addressOf(P), got = viewOf(a);
     // (the path's own key again puts it down, and moves nothing)
@@ -160,9 +161,9 @@ section('his notes of Fri 18 Dec 2026: Reload keeps the place chosen from its li
     await quiet(P);
     const a2 = await addressOf(P), after = viewOf(a2);
     await ctx.close();
-    ok(has && up && wordOf(a, 'dir') === way && wordOf(a2, 'dir') === '' && sameView(after, got) && (goes ? went === true && !sameView(got, away) : sameView(got, want)),
-      sig + (chart ? ' in the ' + chart : '') + ', ' + way + ' chosen in Play\'s list by a ' + (touch ? 'finger' : 'mouse') + (goes ? ' with Play on: Play goes on from its generator' : ': its generator comes to the middle, as a press on Reload brought it') + ', the card stays up, and the path put down moves nothing',
-      JSON.stringify({ has, up, went, away, want, got, after, dir: wordOf(a, 'dir'), dir2: wordOf(a2, 'dir') }));
+    ok(has && up && wordOf(a, 'dir') === way && wordOf(a2, 'dir') === '' && sameView(after, got) && (canGo ? went === true && !sameView(got, away) : sameView(got, want)),
+      sig + (chart ? ' in the ' + chart : '') + ', ' + way + ' chosen in Play\'s list by a ' + (touch ? 'finger' : 'mouse') + (canGo ? (goes ? ' with Play on: Play goes on from its generator' : ' with Play off: centres and starts Play right away') : ': its generator comes to the middle') + ', the card stays up, and the path put down moves nothing',
+      JSON.stringify({ has, up, goes, canGo, went, away, want, got, after, dir: wordOf(a, 'dir'), dir2: wordOf(a2, 'dir') }));
   }
 
   // 3. Cut's second key (10:11). Every screen, both pictures in front, each state of the first key.
