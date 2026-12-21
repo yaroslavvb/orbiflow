@@ -384,16 +384,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     bumpLayout();
     syncUhpViewport();
   };
-  D.logZoom = () => logZoom;
-  D.setLogZoom = (lz) => {
-    if (!Number.isFinite(lz)) return logZoom;
-    logZoom = lz;
-    D.zoom = Math.exp(Math.min(690, lz));
-    if (W > 2 && H > 2) Rpx = Math.min(1e300, RpxBase * D.zoom);
-    bumpLayout();
-    syncUhpViewport();
-    return logZoom;
-  };
   D.RpxBase = () => { ensureSize(); return RpxBase; };
   D.SBase = () => { ensureSize(); return geom().SBase; };
   D.setZoom = (z) => {
@@ -1093,7 +1083,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.renderPath = ROWS['flat-2d'].path;
     const emptyRingOverlay = c2RimKey === 'ring-empty';
     c2RimKey = '';
-    let patScale = 1.0;
     const isRingChart = D.euclidChart === 'ring';
     const hasRingNames = !!(o.names && o.names.some(Boolean));
     const hasRingPreview = !!(o.preview && o.preview.a);

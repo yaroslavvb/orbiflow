@@ -125,7 +125,7 @@ export function nameOf(sig) {
 
   // Orientable surfaces (exact original phrasing preserved for all existing surfaces)
   const holes = b === 1 ? 'a hole' : word(b) + ' holes';
-  let base, withHoles = false;
+  let base, withHoles;
   if (p.H === 0) { base = b === 0 ? 'sphere' : b === 1 ? 'disc' : b === 2 ? 'annulus' : 'sphere'; withHoles = b > 2; }
   else { base = p.H === 1 ? 'torus' : `surface of genus ${p.H}`; withHoles = b > 0; }
   const on = [withHoles ? holes : '', conesText(p.cones), p.cusps ? some(p.cusps, 'cusp') : ''].filter(Boolean);

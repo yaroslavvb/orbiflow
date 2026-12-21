@@ -428,7 +428,7 @@ function backOf(geo, s) {
   return ['c' + o.i + ':' + v.m + ':' + s.par];
 }
 /** The word of the motion M_a (turned over, if flip) M_b^-1: the steps to the tile a, then those to the tile b, back. */
-function wordOf(geo, kit, nodes, cand) {
+function wordOf(geo, nodes, cand) {
   const word = pathTo(nodes, cand.a).map((s) => codeOf(s.via)), back = pathTo(nodes, cand.b);
   if (nodes[cand.a].par !== nodes[cand.b].par) word.push('p');             // (one kind, front and back: kitOf)
   if (cand.flip) word.push('f');
@@ -502,7 +502,7 @@ function survey(geo, kit, L, o) {
   const { tol } = exactOf(geo, kit), idx = new Lines(tol), classes = [];
   let tiles = 0, most = 0, capped = false, dropped = 0, steps = 0;
   const worded = (base, nodes, c) => {
-    const word = wordOf(geo, kit, nodes, c), g = elementOf(geo, kit, base, word), ax = g && axisOf(g);
+    const word = wordOf(geo, nodes, c), g = elementOf(geo, kit, base, word), ax = g && axisOf(g);
     steps += word.length;
     return ax && Math.abs(ax.len - c.len) < tol * (1 + c.len) && sameLine(ax.n, c.n, tol) ? { word, len: ax.len, n: ax.n } : null;
   };

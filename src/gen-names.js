@@ -245,7 +245,7 @@ export function createGenNamer(m, base, p0 = null) {
   const none = { places, byId, name: () => null };
   if (!m || m.kind === 'B' || !base || base.kind !== m.kind) return none;
   const kind = m.kind;
-  let P = null;
+  let P;
   try { P = picToDomMatrix(m, base); } catch { P = null; }
   if (!P) return none;
   const o = p0 || (kind === 'H' ? [0, 0, 1] : base.p0 || [0, 0, 1]);

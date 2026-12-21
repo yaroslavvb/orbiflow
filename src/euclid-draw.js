@@ -9,7 +9,7 @@ import { BAND } from './euclidean.js';
 import {
   markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
-  mirrorInk, mirrorInk4, transInk, transInk4, generatorLineSample, traceArrowHeadsOnPolyline, arrowHeadPath,
+  mirrorInk, mirrorInk4, transInk, transInk4, generatorLineSample, arrowHeadPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
@@ -220,7 +220,7 @@ function sampleLineRiemannS2(p, t, G, N = 72) {
  * Bucket S^2-clipped runs of a periodic wallpaper line by local spacing in CSS pixels so lines fade
  * smoothly toward the infinity pole instead of crowding on top of (0,0,-1), returning a 3-bit mask.
  */
-function traceS2FadeRuns(buckets, runs, G, step, headPath, arrowOpts) {
+function traceS2FadeRuns(buckets, runs, G, step) {
   const { cx, cy, Rpx, riemannView: Rv, stereoR } = G;
   const scaleBase = Rpx / Math.max(1e-6, stereoR);
   const qzOf = (pt) => Rv[2] * pt[0] + Rv[5] * pt[1] + Rv[8] * pt[2];
@@ -229,16 +229,11 @@ function traceS2FadeRuns(buckets, runs, G, step, headPath, arrowOpts) {
     const rp = runs[r].pts;
     if (!rp || rp.length < 2) continue;
     const lastIdx = [-1, -1, -1, -1];
-    let arrowPts = headPath ? [] : null;
     for (let i = 0; i < rp.length - 1; i++) {
       let a = rp[i], b = rp[i + 1];
       let sa = step * scaleBase * Math.max(0, 1 + qzOf(a));
       let sb = step * scaleBase * Math.max(0, 1 + qzOf(b));
-      if (sa < 0.9 && sb < 0.9) {
-        if (arrowPts && arrowPts.length >= 2) traceArrowHeadsOnPolyline(headPath, arrowPts, arrowOpts);
-        if (arrowPts) arrowPts.length = 0;
-        continue;
-      }
+      if (sa < 0.9 && sb < 0.9) continue;
       if (sa < 0.9 || sb < 0.9) {
         const t = (0.9 - sa) / (sb - sa);
         const cut = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
@@ -254,17 +249,7 @@ function traceS2FadeRuns(buckets, runs, G, step, headPath, arrowOpts) {
       pth.lineTo(bx, by);
       lastIdx[bi] = i + 1;
       mask |= (1 << bi);
-      if (arrowPts) {
-        if (stepPx >= 10) {
-          if (!arrowPts.length) arrowPts.push([ax, ay]);
-          arrowPts.push([bx, by]);
-        } else if (arrowPts.length >= 2) {
-          traceArrowHeadsOnPolyline(headPath, arrowPts, arrowOpts);
-          arrowPts.length = 0;
-        }
-      }
     }
-    if (arrowPts && arrowPts.length >= 2) traceArrowHeadsOnPolyline(headPath, arrowPts, arrowOpts);
   }
   return mask;
 }
@@ -617,7 +602,7 @@ export function createEuclidDrawer(labelTracker) {
           const py = l.a && l.b ? l.a[1] : l.p[1];
           return { px, py, ux, uy, len: l.a && l.b ? tl : Infinity, bounded: !!(l.a && l.b) };
         };
-        const buildCellPolyE2 = (px, py, ax, ay, bx, by, wa, wb, sinT) => {
+        const buildCellPolyE2 = (px, py, ax, ay, wa, wb, sinT) => {
           const La = wb / sinT;
           const nx = -ay, ny = ax;
           const pts = [];
@@ -674,9 +659,9 @@ export function createEuclidDrawer(labelTracker) {
                 const rimB = b.half * 1.34 + E0;
                 const haloB = rimB + b.half * GAP + 0.6 / Math.max(20, G.originScale);
                 const padB = 0.02;
-                traceE2BandPoly(cl.halo, buildCellPolyE2(ix, iy, la.ux, la.uy, lb.ux, lb.uy, haloA, haloB, sinT));
-                traceE2BandPoly(cl.rim, buildCellPolyE2(ix, iy, la.ux, la.uy, lb.ux, lb.uy, rimA, haloB + 0.5 * padB, sinT));
-                traceE2BandPoly(cl.body, buildCellPolyE2(ix, iy, la.ux, la.uy, lb.ux, lb.uy, a.half, haloB + padB, sinT));
+                traceE2BandPoly(cl.halo, buildCellPolyE2(ix, iy, la.ux, la.uy, haloA, haloB, sinT));
+                traceE2BandPoly(cl.rim, buildCellPolyE2(ix, iy, la.ux, la.uy, rimA, haloB + 0.5 * padB, sinT));
+                traceE2BandPoly(cl.body, buildCellPolyE2(ix, iy, la.ux, la.uy, a.half, haloB + padB, sinT));
                 cl.any = true;
               }
             }
@@ -738,7 +723,7 @@ export function createEuclidDrawer(labelTracker) {
           ? sc.rims.filter((r) => r.f === f)
           : (byF[f] || NONE);
         if (!list.length) continue;
-        const C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3], C4 = C[4], C5 = C[5], C6 = C[6], C7 = C[7], C8 = C[8];
+        const C0 = C[0], C1 = C[1], C2 = C[2], C3 = C[3], C4 = C[4], C5 = C[5];
         for (let layer = underPolys ? 0 : 1; layer < 2; layer++) {
           const polys = layer ? fillPolys : underPolys;
           const path = new Path2D();
@@ -911,7 +896,7 @@ export function createEuclidDrawer(labelTracker) {
           return flipped ? (poly.flipColor || flipCol || poly.color || baseCol) : (poly.color || baseCol);
         };
         const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
-        const emitBucketSeg = (map, prevEntry, prevEnd, a, b2, ax, ay, bx, by, kk, look, wFloor, wmax, rib) => {
+        const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, kk, look, wFloor, wmax, rib) => {
           const w = look === 'edge' ? Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * kk)) : Math.max(wFloor, Math.min(wmax, rib * 2 * kk));
           const entry = bucketIn(map, w);
           if (entry === prevEntry && prevEnd === a) entry.d.lineTo(bx, by);
@@ -991,7 +976,7 @@ export function createEuclidDrawer(labelTracker) {
                     const qzA = G.riemannView[2] * a[0] + G.riemannView[5] * a[1] + G.riemannView[8] * a[2];
                     const kk = ((G.Rpx / G.stereoR) * (1 + qzA)) * (0.82 + 0.18 * pzAvg);
                     if (kk < kMinMail && dPx < 0.2) { prevEntry = null; prevEnd = -1; continue; }
-                    prevEntry = emitBucketSeg(targetMap, prevEntry, prevEnd, j, (j + 1) % rm, sxA, syA, sxB, syB, kk, look, wFloor, wmax, rib);
+                    prevEntry = emitBucketSeg(targetMap, prevEntry, prevEnd, j, sxA, syA, sxB, syB, kk, look, wFloor, wmax, rib);
                     prevEnd = (j + 1) % rm;
                   }
                 }
@@ -1022,7 +1007,7 @@ export function createEuclidDrawer(labelTracker) {
                 const a = j, b2 = (j + 1) % smE;
                 const kk = 0.5 * (scK[a] + scK[b2]);
                 if (kk < kMinMail && chartId === 1) { prevEntry = null; prevEnd = -1; continue; }
-                prevEntry = emitBucketSeg(targetMap, prevEntry, prevEnd, a, b2, scX[a], scY[a], scX[b2], scY[b2], kk, look, wFloor, wmax, rib);
+                prevEntry = emitBucketSeg(targetMap, prevEntry, prevEnd, a, scX[a], scY[a], scX[b2], scY[b2], kk, look, wFloor, wmax, rib);
                 prevEnd = b2;
               }
             }
@@ -1069,24 +1054,6 @@ export function createEuclidDrawer(labelTracker) {
       const list = euclidCurveArrowPlacements(G, W, H, eView, { p, t: [ux, uy] }, sLo, sHi, aSpecE, arrowOptsE);
       for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
     };
-    const stampRuns = (headPath, pts) => {
-      if (!headPath || pts.length < 2) return;
-      const inB = (x, y) => x >= -24 && x <= W + 24 && y >= -24 && y <= H + 24;
-      let cur = null;
-      for (let i = 0; i < pts.length; i++) {
-        const pt = pts[i];
-        const ok = inB(pt[0], pt[1]);
-        const jump = cur && cur.length && Math.hypot(pt[0] - cur[cur.length - 1][0], pt[1] - cur[cur.length - 1][1]) > 70;
-        if (ok && !jump) {
-          if (!cur) cur = [];
-          cur.push(pt);
-        } else {
-          if (cur && cur.length >= 2) traceArrowHeadsOnPolyline(headPath, cur, arrowOptsE);
-          cur = ok ? [pt] : null;
-        }
-      }
-      if (cur && cur.length >= 2) traceArrowHeadsOnPolyline(headPath, cur, arrowOptsE);
-    };
     const traceLineInto = (target, p, t, headPath = null, step = 0) => {
       const buckets = Array.isArray(target) ? target : null;
       const path = buckets ? buckets[buckets.length - 1] : target;
@@ -1117,7 +1084,7 @@ export function createEuclidDrawer(labelTracker) {
       if (chartId === 2) {
         const runs = clipS2Runs(sampleLineRiemannS2(p, [ux, uy], G, 72), true, 0);
         if (buckets && G.subtype === 'wallpaper' && step > 0) {
-          const mask = traceS2FadeRuns(buckets, runs, G, step, null, arrowOptsE);
+          const mask = traceS2FadeRuns(buckets, runs, G, step);
           if (headPath && mask) {
             const span = Math.max(8, 24 * (G.stereoR || 2.1));
             stampAnchoredE(headPath, p, ux, uy, -span, span);

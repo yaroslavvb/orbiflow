@@ -6,7 +6,7 @@ import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKag
 import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk } from './marks.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, mixHex, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
+import { roundOutline, mixHex, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
 import { apply3, mul3 } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
 

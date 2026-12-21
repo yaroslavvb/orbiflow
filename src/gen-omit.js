@@ -1,8 +1,7 @@
 // gen-omit.js — match base G-layer generator marks against the generator highlighted in Time + Color (tc-over.js)
 // so that highlighting a generator in yellow replaces its base mark instead of drawing both in the same position.
 
-import { mdot as mink } from './hyp.js';
-import { apply3, invIso, describeIso, dot3, cross3, unit3, onH } from './tc-group.js';
+import { apply3, describeIso, dot3, cross3, unit3, onH } from './tc-group.js';
 import { walkOf, flatCopies } from './tc-copies.js';
 
 const sameVec3 = (u, v, tol = 1e-4) => {
@@ -130,7 +129,7 @@ export function createGenOmit(kind, grp, M) {
     }
   }
 
-  const foldHPoint = (x0, x1, x2) => {
+  const foldHPoint = (x0, x1) => {
     const walls = set.walls;
     let q0 = x0, q1 = x1, q2 = Math.hypot(1, x0, x1);
     for (let s = 0; s < 400; s++) {
@@ -180,7 +179,7 @@ export function createGenOmit(kind, grp, M) {
       const tol = 1e-4 * (grp.scale || 1);
       return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1]) < tol);
     }
-    const q = foldHPoint(p[0], p[1], p[2]);
+    const q = foldHPoint(p[0], p[1]);
     return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-4 * (1 + q[2]));
   };
 

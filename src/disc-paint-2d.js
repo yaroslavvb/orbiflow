@@ -404,20 +404,20 @@ function uhpLineX(G, nx, a, b, s, v) {
   return G.cx + G.S * ((b - 2 * s * v + a * v * v) / (nx + (nx >= 0 ? 1 : -1) * Math.sqrt(Math.max(0, 1 + 2 * a * s * v - a * a * v * v))));
 }
 
-function traceUhpGeodesic(path, G, W, n, moveFirst = true) {
+function traceUhpGeodesic(path, G, W, n) {
   const [nx, ny, nz] = uhpRotN(G, n), a = nz - ny, b = nz + ny;
   if (Math.abs(a) < 1e-3) {
     if (Math.abs(nx) < 1e-6) return;
     const vTop = (G.y0 + 8) / G.S, N = 16;
     for (let i = 0; i <= N; i++) {
       const v = (vTop * i) / N, px = uhpLineX(G, nx, a, b, 0, v), py = G.y0 - G.S * v;
-      if (i === 0 && moveFirst) path.moveTo(px, py); else path.lineTo(px, py);
+      if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
     }
     return;
   }
   const sx = G.cx + G.S * (nx / a), rPx = G.S / Math.abs(a);
   if (sx + rPx < -10 || sx - rPx > W + 10 || rPx < 0.4) return;
-  if (moveFirst) path.moveTo(sx + rPx, G.y0);
+  path.moveTo(sx + rPx, G.y0);
   path.arc(sx, G.y0, rPx, 0, Math.PI, true);
 }
 
@@ -494,10 +494,10 @@ export function createDiscPaint2D() {
       path.arc(cx, cy, Rpx + 2, a1, a0, turn(toPattern - a1) < turn(a0 - a1));
       path.closePath();
     };
-    const curveDisc = (path, n, s, from) => {
+    const curveDisc = (path, n, s) => {
       const h = Math.hypot(n[0], n[1]), phi = Math.atan2(n[1], n[0]), al = Math.acos(Math.max(-1, Math.min(1, n[2] / h)));
       const e1 = [Math.cos(phi + al), Math.sin(phi + al)], e2 = [Math.cos(phi - al), Math.sin(phi - al)], q = n[2] + s;
-      const to = (u, v, first) => { const x = cx + Rpx * u, y = cy - Rpx * v; if (first && !from) path.moveTo(x, y); else path.lineTo(x, y); };
+      const to = (u, v, first) => { const x = cx + Rpx * u, y = cy - Rpx * v; if (first) path.moveTo(x, y); else path.lineTo(x, y); };
       if (Math.abs(q) < 1e-7 * h) { to(e1[0], e1[1], true); to(e2[0], e2[1], false); return [phi, al]; }
       const C0 = n[0] / q, C1 = n[1] / q, Rc = Math.sqrt(1 + s * s) / Math.abs(q), wrap = (a) => a - TAU * Math.round(a / TAU);
       // (the middle of the arc: on the line through the disc's middle and the circle's, on the side towards the disc's)
@@ -520,7 +520,7 @@ export function createDiscPaint2D() {
       }
       return [phi, al];
     };
-    const addUhpFunnel = (g, n, rhoUhp, showLevels) => {
+    const addUhpFunnel = (g, n, showLevels) => {
       const [nx, ny, nz] = uhpRotN(G, n), a = nz - ny, b = nz + ny;
       const vTop = (G.y0 + 8) / G.S;
       const traceUhpCurve = (path, s) => {
@@ -585,8 +585,8 @@ export function createDiscPaint2D() {
       const p0 = unitPt([n[2] * n[0], n[2] * n[1], 1 + n[2] * n[2]]);
       if (!usedGL) {
         if (isUhp) {
-          if (!isFluid) addUhpFunnel(g, n, rho, showLevels);
-          else traceUhpGeodesic(g.cuff, G, W, n, true);
+          if (!isFluid) addUhpFunnel(g, n, showLevels);
+          else traceUhpGeodesic(g.cuff, G, W, n);
         } else if (isBand) {
           if (!isFluid) {
             layPts(g.area, bandBeyond(G, n)); g.area.closePath();
@@ -602,19 +602,19 @@ export function createDiscPaint2D() {
         } else {
           const fn = isKlein ? curveKlein : curveDisc;
           if (!isFluid) {
-            const [phi, al] = fn(g.area, n, 0, false);
+            const [phi, al] = fn(g.area, n, 0);
             g.area.arc(cx, cy, Rpx + 2, -(phi - al), -(phi + al) + TAU, false);
             g.area.closePath();
-            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { fn(g.levels[j], n, Math.sinh(FUNNEL_LEVELS[j]), false); g.has[j] = true; }
+            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { fn(g.levels[j], n, Math.sinh(FUNNEL_LEVELS[j])); g.has[j] = true; }
           }
-          fn(g.cuff, n, 0, false);
+          fn(g.cuff, n, 0);
         }
-      } else if (usedGL && p.isDomainGL && selC.has(l.f)) {
+      } else if (p.isDomainGL && selC.has(l.f)) {
         if (!g.cuff) g.cuff = new Path2D();
-        if (isUhp) traceUhpGeodesic(g.cuff, G, W, n, true);
+        if (isUhp) traceUhpGeodesic(g.cuff, G, W, n);
         else if (isBand) layPts(g.cuff, bandCurve(G, n));
         else if (isRadial) layPts(g.cuff, radialCurve(G, n));
-        else (isKlein ? curveKlein : curveDisc)(g.cuff, n, 0, false);
+        else (isKlein ? curveKlein : curveDisc)(g.cuff, n, 0);
       }
       // (the funnel's name stands in its largest copy: the one the middle is in, or whose cuff passes nearest)
       // (of two equally near, as on a symmetric shape: the upper one, then the one further left, whatever order the list comes in)
@@ -772,7 +772,7 @@ export function createDiscPaint2D() {
   // A group's bands are one fill, with the dark of their edges under all of them: where two of a group cross
   // nothing says which is above. A later group lies over the earlier ones, edges and all.
   function paintWeave(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, dark, ground, edge, isFluid, over, usedGL, glWeave, funnels } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, dark, edge, isFluid, over, usedGL, glWeave } = p;
     if (!o.weave || !o.weave.length || over || isFluid || (usedGL && glWeave)) return;
 
     const traceKleinBand = (path, n, half, push) => {
@@ -889,26 +889,25 @@ export function createDiscPaint2D() {
       }
       const q = band(l, half); if (q) slow.push(q);
     };
-    const bandMinEff = BAND_MIN;
     // (a band too narrow to draw, or out of sight: left out)
     const tooThin = (l) => {
       if (o.kind !== 'H') return false;
-      if (isBand) return 2 * l.half * bandLineScale(G, l.n, 60) < bandMinEff;
+      if (isBand) return 2 * l.half * bandLineScale(G, l.n, 60) < BAND_MIN;
       if (isUhp) {
         const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny;
         if (Math.abs(a) > 1e-7) {
           const rc = 1 / Math.abs(a), uc = nx / a, ro = rc * Math.cosh(2.5 * l.half);
-          if (2 * l.half * G.S * rc < bandMinEff) return true;
+          if (2 * l.half * G.S * rc < BAND_MIN) return true;
           if (G.cx + G.S * (uc + ro) < -20 || G.cx + G.S * (uc - ro) > W + 20) return true;
         }
         return false;
       }
-      if (isKlein) return 2 * l.half * Rpx < bandMinEff * Math.sqrt(1 + l.n[2] * l.n[2]);
-      return 2 * l.half * Rpx < bandMinEff * (1 + Math.sqrt(1 + l.n[2] * l.n[2]));
+      if (isKlein) return 2 * l.half * Rpx < BAND_MIN * Math.sqrt(1 + l.n[2] * l.n[2]);
+      return 2 * l.half * Rpx < BAND_MIN * (1 + Math.sqrt(1 + l.n[2] * l.n[2]));
     };
 
     if (o.woven) {
-      paintKagomeWeave(ctx, p, { LUNE, lune, inDisc, inUhp, tooThin, layHypLune });
+      paintKagomeWeave(ctx, p, { LUNE, tooThin, layHypLune });
       return;
     }
 
@@ -1267,7 +1266,7 @@ export function createDiscPaint2D() {
           }
           ensureBuf(m);
           let counted = open && poly.h && poly.i0 !== undefined;
-          let dm = m, step = 1;
+          let dm = m, step;
           if (!counted && m >= 16) {
             unseen(); span(poly, T, 0, m, 8);
             if (open && (m - 1) % 8) span(poly, T, m - 1, m, 1);
@@ -1490,7 +1489,7 @@ export function createDiscPaint2D() {
 
   // ---- the cuffs of the open funnels: where the pattern ends, a line in the funnel's colour (lit when it is chosen)
   function paintFunnelCuffs(ctx, p, funnelArt) {
-    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, dark, isFluid, isDomainGL, selC, funnels, marksOff, over } = p;
+    const { o, G, W, H, cx, cy, Rpx, isUhp, isKlein, isRadial, dark, isFluid, isDomainGL, selC, funnels, marksOff, over } = p;
     const usedGL = p.usedGL && !isRadial;                     // (as in paintFunnels)
     if (usedGL) {
       if (isDomainGL && selC.size) {
@@ -1540,7 +1539,7 @@ export function createDiscPaint2D() {
 
   const traceHypLine = (target, n, { G, W, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial }) => {
     if (G && G.deep) return;
-    if (isUhp) traceUhpGeodesic(target, G, W, n, true);
+    if (isUhp) traceUhpGeodesic(target, G, W, n);
     else if (isBand) { if (bandLineScale(G, n)) layPts(target, bandCurve(G, n)); }
     else if (isRadial) { if (radialLineSeen(G, n)) layPts(target, radialCurve(G, n)); }
     else if (isKlein) {
@@ -1579,7 +1578,7 @@ export function createDiscPaint2D() {
       const mirrorPath = new Path2D(), crossPath = new Path2D(), crossSolid = new Path2D(), crossHeads = new Path2D();
       const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D(), arcSolid = new Path2D();
       const selMirrors = [];
-      let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false, hasArcSolid = false;
+      let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false;
       const arrowOpts = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
       const baseHyp = hypBasePx(G);
       const hypAnchors = getHypLineAnchors(p.sc, o.model);
@@ -1636,10 +1635,7 @@ export function createDiscPaint2D() {
           const anc = hypAnchors && hypAnchors.get(l);
           const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, true);
           const s0 = anc ? hypLinePhase(l.n, anc.q, spec.periodH).s0 : 0;
-          if (traceHypDashedLine(arcPath, arcSolid, G, p, l.n, spec, s0)) {
-            hasArcs = true;
-            hasArcSolid = true;
-          }
+          if (traceHypDashedLine(arcPath, arcSolid, G, p, l.n, spec, s0)) hasArcs = true;
         }
       }
       const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
@@ -1664,7 +1660,7 @@ export function createDiscPaint2D() {
         ctx.lineWidth = 1.05;
         ctx.strokeStyle = dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)';
         ctx.stroke(arcPath);
-        if (hasArcSolid) { ctx.globalAlpha = 3 / 8; ctx.stroke(arcSolid); ctx.globalAlpha = 1; }
+        ctx.globalAlpha = 3 / 8; ctx.stroke(arcSolid); ctx.globalAlpha = 1;
         ctx.lineCap = 'round';
       }
       for (const sp of selMirrors) {
@@ -1879,7 +1875,7 @@ export function createDiscPaint2D() {
 
   // ---- what Cut would do: the arc between the two chosen, and the cut round them
   function paintPreview(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isKlein, dark, ink } = p;
+    const { o, G, W, H, cx, cy, scaleE, isKlein, dark, ink } = p;
     if (!o.preview || !o.preview.a) return;
     const pv = o.preview;
     ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8; ctx.strokeStyle = pv.ok ? ink : (dark ? '#f08a4b' : '#c2500a');
@@ -1914,7 +1910,6 @@ export function createDiscPaint2D() {
   function paintNames(ctx, p, funnelArt, ideal) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isRadial, isDisc, dark, ink, over, fastLod, sc, n, byF, selC, tags } = p;
     if (!o.names) return;
-    const textWidth = (t) => { let w = textWidths.get(t); if (w === undefined) { w = ctx.measureText(t).width; textWidths.set(t, w); } return w; };
     const ords = o.orders || null;
     const nowT = performance.now(), dt = tags.at ? Math.min(64, Math.max(0, nowT - tags.at)) : 0, hyp = o.kind === 'H';
     tags.at = nowT;

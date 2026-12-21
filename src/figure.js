@@ -127,8 +127,6 @@ const FRONT = [0, 1, 0], UP = [0, 0, 1], DOWN = [0, 0, -1], I3 = [[1, 0, 0], [0,
 const ang = (a, b) => Math.atan2(len3(V.cross(a, b)), V.dot(a, b));
 /** Some unit vector across a. */
 const perp = (a) => V.norm(V.cross(a, Math.abs(a[1]) < 0.9 ? FRONT : [1, 0, 0]));
-/** p moved along the great circle through q: away from q by t (towards it when t < 0). */
-function away(p, q, t) { const k = V.cross(q, p), l = len3(k); return V.norm(V.turn(p, l < 1e-9 ? perp(p) : V.scale(k, 1 / l), t)); }
 /** From a to b along the great circle, t in [0, 1]. */
 function slerp(a, b, t) { const k = V.cross(a, b), l = len3(k), w = Math.atan2(l, V.dot(a, b)); if (w < 1e-12) return a; return V.norm(V.turn(a, l < 1e-9 ? perp(a) : V.scale(k, 1 / l), w * t)); }
 /** v, a vector across a, carried to b by the shortest turn (it stays across). */

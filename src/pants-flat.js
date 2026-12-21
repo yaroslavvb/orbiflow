@@ -167,7 +167,7 @@ function cellEntry(cell) {
   const at = (u, v) => [c[0] + u * e[0] + v * n[0], c[1] + u * e[1] + v * n[1]];
   const rect = (u0, u1, v0, v1) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
   const strands = [];
-  let pieces = 0;
+  let pieces;
   if (!cell.front) {
     strands.push(fill(rect(-he - LAP, he + LAP, -hn, hn), front));
     pieces = 1;

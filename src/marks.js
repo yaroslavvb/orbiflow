@@ -488,7 +488,7 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
   if (!(nn > 1e-12)) return [];
   if (Math.abs(nn - 1) > 1e-9) { const k = 1 / Math.sqrt(nn); n0 *= k; n1 *= k; n2 *= k; }
   const sgn = orient < 0 ? -1 : 1;
-  const d2 = 1 + n2 * n2, d = Math.sqrt(d2);
+  const d2 = 1 + n2 * n2;
   const splitRuns = (pts) => {
     const runs = [];
     let cur = null;
@@ -541,8 +541,7 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
       const dx = W * 0.5 - sx, dy = G.y0 - H * 0.5, D = Math.hypot(dx, dy);
       const Rv = 0.65 * Math.hypot(W, H) + 32;
       if (Math.abs(D - rPx) > Rv) return [];
-      const thC = Math.atan2(dy, -dx); // wait: on screen y = G.y0 - r*sin(th), x = sx + r*cos(th)
-      const thScreen = Math.atan2(G.y0 - H * 0.5, W * 0.5 - sx);
+      const thScreen = Math.atan2(G.y0 - H * 0.5, W * 0.5 - sx);   // (on screen x = sx + r cos(th), y = G.y0 - r sin(th))
       const cVal = (D * D + rPx * rPx - Rv * Rv) / (2 * Math.max(1e-9, D * rPx));
       if (cVal > -1) {
         const sp = Math.acos(Math.max(-1, Math.min(1, cVal)));
@@ -550,7 +549,6 @@ export function hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orien
         tMax = Math.min(Math.PI, thScreen + sp);
         if (!(tMax > tMin)) return [];
       }
-      void thC;
     }
     const N = Math.max(6, Math.min(72, Math.ceil((rPx * (tMax - tMin)) / 14)));
     const pts = [];
@@ -635,7 +633,7 @@ export function hypDashSpec(basePx, stepL = 0, isArc = false) {
   const hasStep = stepL > 1e-6;
   const count = hasStep ? Math.max(1, Math.round(stepL / targetH)) : 0;
   const periodH = hasStep ? stepL / count : targetH;
-  const spec = { bucket, periodH, dashH: periodH * duty, gapH: periodH * (1 - duty), duty, stepL: hasStep ? stepL : 0 };
+  const spec = { bucket, periodH, dashH: periodH * duty, duty, stepL: hasStep ? stepL : 0 };
   HYP_DASH_CACHE.set(key, spec);
   return spec;
 }
@@ -654,7 +652,7 @@ export function euclidDashSpec(scaleEBase, isArc = false) {
   if (cached) return cached;
   const duty = isArc ? 3 / 8 : 7 / 12;
   const periodE = (isArc ? 8 : 12) / bucket;
-  const spec = { bucket, periodE, dashE: periodE * duty, gapE: periodE * (1 - duty), duty };
+  const spec = { bucket, periodE, dashE: periodE * duty, duty };
   EUCLID_DASH_CACHE.set(key, spec);
   return spec;
 }
@@ -679,7 +677,7 @@ export function hypArrowSpec(basePx, stepL = 0, spacingPx = 85) {
   const hasStep = stepL > 1e-6;
   const count = hasStep ? Math.max(1, Math.round(stepL / targetH)) : 0;
   const periodH = hasStep ? stepL / count : targetH;
-  const spec = { bucket, periodH, stepL: hasStep ? stepL : 0, spacingPx: qSp };
+  const spec = { bucket, periodH, stepL: hasStep ? stepL : 0 };
   HYP_ARROW_CACHE.set(key, spec);
   return spec;
 }
@@ -691,7 +689,7 @@ export function euclidArrowSpec(scaleEBase, spacingPx = 85) {
   const key = `${bucket}|${qSp}`;
   const cached = EUCLID_ARROW_CACHE.get(key);
   if (cached) return cached;
-  const spec = { bucket, periodE: qSp / bucket, spacingPx: qSp };
+  const spec = { bucket, periodE: qSp / bucket };
   EUCLID_ARROW_CACHE.set(key, spec);
   return spec;
 }
@@ -757,9 +755,9 @@ export function getHypLineAnchors(sc, model) {
  * Signed intrinsic arc-length position `s0` of anchor `q` along geodesic `rawN` and wrapped dash phase in `[0, periodH)`.
  */
 export function hypLinePhase(rawN, q, periodH) {
-  let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
-  const nn = Math.sqrt(Math.max(1e-18, n0 * n0 + n1 * n1 - n2 * n2));
-  n0 /= nn; n1 /= nn; n2 /= nn;
+  let n0 = rawN[0], n1 = rawN[1];
+  const n2 = rawN[2], nn = Math.sqrt(Math.max(1e-18, n0 * n0 + n1 * n1 - n2 * n2));
+  n0 /= nn; n1 /= nn;
   const w = Math.hypot(n0, n1);
   if (!(w > 1e-9) || !q) return { s0: 0, phaseH: 0 };
   const s0 = Math.asinh((n1 * q[0] - n0 * q[1]) / w);
@@ -774,7 +772,7 @@ export function hypLinePhase(rawN, q, periodH) {
  */
 function hypLineParamRange(G, flags, n0, n1, n2, p0, v0, w) {
   const { W, H, cx, cy, Rpx, isUhp, isBand, isKlein } = flags;
-  let sMin = -Infinity, sMax = Infinity;
+  let sMin, sMax;
   if (G && G.chartId === RADIAL_ID) {
     if (!radialLineSeen(G, [n0, n1, n2])) return null;
     const seen = G.rk !== 3 ? G.ra : 2 * G.ra * Math.atanh(0.9997);
