@@ -25007,3 +25007,78 @@ The 116 source files include whole imports with unused exports. Counted the temp
 - **Built (`2abfe26c`)**: Added `clipCuff(a, b, normals)` in `src/pants-print.js` (`CUFF_COLIN_TOL = 1e-6`, `CUFF_IN_TOL = 1e-10`) and switched `cutEntries` from `clipSegment` to `clipCuff` so V8/ARM64 float rounding (`~±4e-10`) cannot chop colinear boundary cuffs at a grazing angle. Pinned in `test/pants-layer.test.js` (perturbation test + 26-configuration sweep, `miss === 0`). Verified `32/32` ratchet checks across both Pants sections on `mini`.
 - **Not tried**: physical iPad M4 hardware, Safari/WebKit.
 - **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0&print=pants&cut=linked and `cut=chain2` (iPad M4 Chrome, ep `34244`, build `c9d36d2`).
+
+## Sun 20 Dec 2026 · Wave 2 integration (`#472`–`#485`)
+
+### Sun 20 Dec 2026, 12:06 (`n-1220-120607`) — Say "ghosts" instead of "ghost risks" in meter bar and tooltips
+- **Class**: Meter bar copy and tooltips (`src/page-meter.js`, `src/meter-line.js`, `src/page.template.html`).
+- **Built (`fe45a5e5`)**: Renamed all `'ghost risk(s)'` labels and tooltips to `'ghost(s)'`; `grep -rni "ghost risk" src/` empty. Pinned in `test/ui-wave2.test.js` and meter ratchet sections.
+- **Not tried**: physical M5/iPad/Pixel hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets (desktop/iPad/phone).
+
+### Sun 20 Dec 2026, 09:00 & 11:52 (`n-1220-090028`, `n-1220-115225`) — Drop known-reversals row and drag handle from Time + Color
+- **Class**: Time + Color card chrome (`src/tc-ui.js`, `src/page.css`).
+- **Built (`fe45a5e5`)**: Removed `.tc-turn-strip`, `.tc-turnchip`, `.tc-turns`, `turnShown`, and `.tc-grip` drag handle/pointer drag handlers while keeping per-generator `.tc-dir` switches intact. Verified in `verify-wave2.mjs` and `time-reversal-in-time-color.mjs` (`∗3232` 1 untouched name-label mismatch noted).
+- **Not tried**: physical M5/iPad/Pixel hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*2222&print=clocks (open Time + Color → Time).
+
+### Sun 20 Dec 2026, 11:24 (`n-1220-112435`) — Swap Log-radial disc in for Klein disc in the short chart list
+- **Class**: Hyperbolic view switcher (`src/chart.js`, `src/page-views.js`, `src/page.js`, `src/page.css`).
+- **Built (`fe45a5e5`)**: Set `CHARTS_OFFERED = ['disc', 'log', 'band']` and moved Klein disc to `CHARTS_MORE`; updated `nextChart` to cycle `CHARTS_OFFERED`; wired `deps.whyNot` / `deps.onWhy` + `.views-row[aria-disabled="true"]` so prints without radial painters gray out `Log-radial disc` instead of dead-pressing.
+- **Not tried**: physical M5/iPad/Pixel hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets (press and long-press the Views button).
+
+### Sun 20 Dec 2026, 11:41 (`n-1220-114121`) — Hide less-used prints behind long press on `#print-pick`
+- **Class**: Print selector popover (`src/page.template.html`, `src/page.css`, `src/page.js`).
+- **Built (`fe45a5e5`)**: Marked `chain` (Voronoi), `pebbles`, `pants`, and `draw` with `data-more="1"` so single press shows the 5 core prints (`jets`, `scrolls`, `clocks`, `weave`, `quotient`) plus any active print; long-press/right-click on `#print-pick` reveals all 8 prints. Updated `tools/check/harness.mjs` `pickPrint()`.
+- **Not tried**: physical M5/iPad/Pixel hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets (press and long-press the Prints button).
+
+### Sun 20 Dec 2026, 09:27 (`n-1220-092739`) — Audit: `∗642` Shape view omits Zip it up button
+- **Class**: Zip it up eligibility across pure-mirror kaleidoscopes (Principle 6).
+- **Finding (`fe45a5e5`)**: Verified not a bug: all pure-mirror kaleidoscopes (`*642`, `*237`, `*2223`, `*2222`, `*333`, `*442`, `*632`, `*532`, `*23i`) have `0` Conway zip steps (no seams to zip), whereas non-mirror surfaces (`642`, `3333`, `2222`, `oo`, `ooo`, `532`, `23i`) have `4–7`. Pinned in `test/ui-wave2.test.js`.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&tab=surface (vs `#k=642&tab=surface`, which has 4 zip steps).
+
+### Sun 20 Dec 2026, 11:25 (`n-1220-112554`) — Prominent "Unfold?" button in Shape view
+- **Class**: Closed available `#unf-open` control (`src/page.css`).
+- **Built (`fe45a5e5`)**: Styled closed available `#unf-open[data-kind="unf"][aria-pressed="false"]:not([data-none="1"])` as a prominent teal-outlined `"Unfold?"` pill (`104×38`) via CSS `::before` so DOM `textContent` stays empty for `zip`/open/disabled checks.
+- **Not tried**: physical M5/iPad/Pixel hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&tab=surface (desktop/iPad/phone).
+
+### Sat 19 Dec 2026, 18:13 (`n-1219-181300`) — Quotient missing triangle edge highlighting
+- **His words**: *"doing the quotient visualization. Some of the edges are missing, which makes it look a little inconsistent. Some triangles have edges, but it's not true that always three edges have highlighting."*
+- **Class**: Hyperbolic Quotient/Fan seam stroke look (`src/subtiling.js`).
+- **Built (`9b95e64e`)**: Switched `seamLine` from `look: 'plain'` (which drew raw `deep`, vanishing into deep fills on `∗23∞`, `23∞`, `∞∞∞`, and `22f`) to `look: 'edge'` so every painter mixes seam borders with edge ink. Catalog sweep added in `test/subtiling.test.js`. Follow-up outside this slice: `src/famous-shapes.js:231-239` seam strokes at Bolza/Klein.
+- **Not tried**: physical M5/iPad hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*23i&print=quotient&chart=disc&marks=0 and https://yaroslavvb.github.io/orbiflow/#k=iii&print=quotient&chart=disc (M5/desktop).
+
+### Sat 19 Dec 2026, 15:14 (`n-1219-151402`) — Audit: Quotient view on `22f` and `×`
+- **His words**: *"the quotient view for the 22F looks a little weird, like it's— it feels a little broken."*
+- **Class**: Quotient half-strips and spherical quotient (`22f`, `×`).
+- **Finding (`9b95e64e`)**: Already redone in `c1575114` with 0 holes on `22f` (disc/band) and `×` (24 crisp `∗432` triangles on globe/projdisc); `9b95e64e` also inks `22f`'s waist seam.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=22f&print=quotient&chart=disc and https://yaroslavvb.github.io/orbiflow/#k=x&print=quotient&chart=globe (M5/desktop).
+
+### Sat 19 Dec 2026, 12:59 (`n-1219-125937`) — Shift-drag rotates and snaps to symmetry angles
+- **His words**: *"If I do shift-drag, it should rotate the circle, and it should snap to points of interest. So if there are points of symmetry, it should automatically snap to them."*
+- **Class**: Pointer rotation gesture across rotatable H/E/S charts (`src/pattern-gestures.js`).
+- **Built (`9b95e64e`)**: Added Shift+mouse-drag rotation about `(getCx(), getCy())` using `turnOn(mid, delta)` with `snapTurnAngle` (`0/45/60/90/120/135/180/225/240/270/300/315°`, `±4.5°`, winding-preserving) and optional injectable `getSnapAngles()` hook. Excludes `band`, `lockY` friezes, `ring` (`chartId === 3`), `kind === 'B'`, and active painting; preserves Shift-click tap; no fling on release. Live Chromium Shift-drag on `∗23∞` snapped `43°` to exact `-45.000°`.
+- **Not tried**: wiring live orbifold feature angles into `getSnapAngles` from `page.js`; physical touch/iPad/Safari.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*23i&print=quotient&chart=disc&marks=0 (Shift-drag with mouse on desktop/M5).
+
+### Sun 20 Dec 2026, 11:46 (`n-1220-114650`) — Smooth crease in `∗642` and pure mirror-polygon 3D plates
+- **His words**: *"the 3D shape for the Star 642, there's a crease I can see."*
+- **Class**: Pure mirror-polygon 3D plates (`*642`, `*237`, `*238`, `*245`, `*248`, `*3333`, `*552`, `*288`, `*433`, `*335`, `*333`, `*442`, `*632`).
+- **Built (`39f5d421`)**: Switched pure mirror plates in `src/gl3-mesh.js` from ray-fraction `1 - r^3.2` (C¹ corner-ray ridges) to C∞ `plateSheet` dome with analytic `tilt` normals, `M = 20`, and re-seated `pl.arcs`. Pinned in `test/surface-wave2.test.js` (`< 5°` interior normal jump across 13 plates).
+- **Not tried**: physical M5 hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=*642&tab=surface (M5 Max Chrome, ep `35729`, build `81296b3`).
+
+### Sun 20 Dec 2026, 11:48 (`n-1220-114825`) — Audit: Pants view on `ooo` (open for Shape view)
+- **His words**: *"the pairs of pants view is not showing up for the three O's in the three handles."*
+- **Class**: Multi-handle Pants eligibility (`oo`, `ooo`, `oooo`, `ooooo`, `ooooooo`, `oof`, `oo*`, `oox`, `ooi`).
+- **Finding**: All multi-handle catalog surfaces already pass `hasPants` and show Pants in Pattern view; **Shape view (`tab=surface`)** omits the print menu on `ooo` because `printedShape(ooo)` returns `''` (`src/printed-shapes.js` covers `torus`, `cylinder`, `pillow`, `double` only — same genus-3 live Shape builder scope as `n-1220-112625`, left open for Wave 3).
+
+### Sat 19 Dec 2026, 15:11 & Sun 20 Dec 2026, 11:22, 11:48 (`n-1219-151116`, `n-1220-112257`, `n-1220-114849`) — Sharpen `oo` handle and Pants corner textures
+- **Class**: Curved-surface torus textures and `oo` disc UV density (`src/torus-print.js`, `src/gl3-printed.js`, `src/gl3.js`, `src/page-loop.js`).
+- **Built (`39f5d421`)**: Enabled up to `8x` anisotropic filtering for all torus/printed textures, raised `torus-print.js` size cap from `1024` to `2048`, and rendered `oo`'s offscreen texture in `equi` (`uDiscReach`) when `radialViewDraws(print)` and `fitsEqui(model, ra)` passes (uniform texel density across both handles, clean `disc` fallback when panned far off-centre like `ep 32776`, clean `uSheet` rim discard at `unf=0.9`). Follow-up outside this slice: raising `.slot-small` (`580px` in `src/page.css:211`) to double extreme-zoom Pants resolution further.
+- **Not tried**: physical M5/iPad hardware, Safari/WebKit.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&print=quotient&marks=0&eye=-0.129_0.654_1.153_-0.009&sv=double&tab=surface&unf=0 and `print=pants&cut=cross` (M5 Max Chrome / iPad M4 Chrome, eps `35748`, `35606`, `32776`).
