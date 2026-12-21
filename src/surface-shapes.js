@@ -294,6 +294,10 @@ function icosaVerts() {
   for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) raw.push([0, s1, s2 * phi], [s1, s2 * phi, 0], [s2 * phi, 0, s1]);
   return raw.map(norm);
 }
+const octaVerts = () => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const tetraVerts = () => [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(norm);
+/** Faces told by the numbers of their corners, as their corners. */
+const facesOf = (V, faces) => faces.map((face) => face.map((i) => V[i]));
 
 function icosaFaces() {
   const V = icosaVerts(), faces = [];
@@ -341,22 +345,14 @@ function greatDodecaSeams() {
 function cubeFaces() {
   const V = [];
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) V.push([x, y, z]);
-  const quad = (a, b, c, d) => [V[a], V[b], V[c], V[d]];
-  return [quad(0, 1, 3, 2), quad(4, 6, 7, 5), quad(0, 4, 5, 1), quad(2, 3, 7, 6), quad(0, 2, 6, 4), quad(1, 5, 7, 3)];
+  return facesOf(V, [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]);
 }
 
-function octaFaces() {
-  const V = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-  return [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]].map((t) => t.map((i) => V[i]));
-}
-
-function tetraFaces() {
-  const V = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(norm);
-  return [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]].map((t) => t.map((i) => V[i]));
-}
+const octaFaces = () => facesOf(octaVerts(), [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]);
+const tetraFaces = () => facesOf(tetraVerts(), [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]);
 
 function truncTetraFaces() {
-  const T = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(norm);
+  const T = tetraVerts();
   const P = (i, j) => mix(T[i], T[j], 1 / 3);
   const faces = [];
   for (let i = 0; i < 4; i++) {
@@ -486,7 +482,7 @@ function triple3() {
 }
 
 function tetra3() {
-  const V = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((p) => ({ p: norm(p), n: norm(p) }));
+  const V = tetraVerts().map((p) => ({ p, n: p }));
   return graphCharts(V, [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]], { rTube: 0.16, Lhub: 0.32, hHub: 0.21 });
 }
 
@@ -497,7 +493,7 @@ function prism4() {
 }
 
 function octa7() {
-  const V = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((p) => ({ p, n: p }));
+  const V = octaVerts().map((p) => ({ p, n: p }));
   const E = [];
   for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) if (dot(V[i].p, V[j].p) === 0) E.push([i, j]);
   return graphCharts(V, E, { rTube: 0.12, Lhub: 0.26, hHub: 0.16 });

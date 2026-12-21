@@ -112,6 +112,7 @@ export function surfaceOf(sig) {
   return { handles, cross, rims, bare, key: `o${handles}*${rims}x${cross}` };
 }
 
+const ordersKey = (orders) => orders.map((x) => (x === Infinity ? 'i' : x)).join(',');
 /** Canonical orbifold key including cone points, mirror corners, and cusps (used to match feature-specific 3D shapes). */
 export function orbifoldKey(sig) {
   if (!sig || sig.bad || sig.kind === 'B' || sig.funnels || sig.halfFunnels || sig.frieze || sig.rosette) return '';
@@ -121,16 +122,13 @@ export function orbifoldKey(sig) {
     if (!m || !m.length) return '';
     const forms = [];
     for (const seq of [m, m.slice().reverse()]) {
-      for (let i = 0; i < seq.length; i++) forms.push(seq.slice(i).concat(seq.slice(0, i)).map((x) => (x === Infinity ? 'i' : x)).join(','));
+      for (let i = 0; i < seq.length; i++) forms.push(ordersKey(seq.slice(i).concat(seq.slice(0, i))));
     }
     forms.sort();
     return forms[0];
   };
-  let handles = sig.handles || 0, cross = sig.cross || 0;
-  if (cross > 0) { cross += 2 * handles; handles = 0; }
-  const mKey = mirrors.map(canonMirror).sort().join('|');
-  const oKey = orders.map((x) => (x === Infinity ? 'i' : x)).join(',');
-  return `o${handles}*${mKey}x${cross}:${oKey}`;
+  const { handles, cross } = surfaceOf(sig), mKey = mirrors.map(canonMirror).sort().join('|');
+  return `o${handles}*${mKey}x${cross}:${ordersKey(orders)}`;
 }
 
 /**

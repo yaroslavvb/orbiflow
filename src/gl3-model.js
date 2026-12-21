@@ -31,20 +31,24 @@ export function modelPose(id) {
   return { pieces: [piece], byId: { 0: piece }, centre: mesh.centre, radius: mesh.radius * ROOM, tubes: [], model: id };
 }
 
+/** The point of a drawing's mesh that begins at o in its lists, laid into the stage's. */
+function layPoint(G, { pos, nrm }, o, col, t, kind) {
+  _p[0] = pos[o]; _p[1] = pos[o + 1]; _p[2] = pos[o + 2];
+  _n[0] = nrm[o]; _n[1] = nrm[o + 1]; _n[2] = nrm[o + 2];
+  G.put(_p, _n, col, t, kind);
+}
+
 // The last strip round each circle meets the first at the very same points and normals. Give it its own
 // texture coordinates there (1 instead of 0), so the final triangles cover one strip of the print like all
 // the others. The welded mesh stays as it was. Across the canvas is the short circle v, down it the long u.
-function emitTorus(G, { pos, nrm, grids }) {
-  const [base, rows, cols] = grids[0], stride = cols + 1, start = G.pn(), uv = [0, 0, 0, 1];
+function emitTorus(G, mesh) {
+  const [base, rows, cols] = mesh.grids[0], stride = cols + 1, start = G.pn(), uv = [0, 0, 0, 1];
   G.room(stride * (rows + 1), 6 * cols * rows);
   for (let j = 0; j <= rows; j++) {
     uv[0] = j / rows;
     for (let i = 0; i <= cols; i++) {
       uv[1] = i / cols;
-      const o = 3 * (base + (j % rows) * cols + (i % cols));
-      _p[0] = pos[o]; _p[1] = pos[o + 1]; _p[2] = pos[o + 2];
-      _n[0] = nrm[o]; _n[1] = nrm[o + 1]; _n[2] = nrm[o + 2];
-      G.put(_p, _n, uv, 0, 6);
+      layPoint(G, mesh, 3 * (base + (j % rows) * cols + (i % cols)), uv, 0, 6);
     }
   }
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -58,17 +62,13 @@ function emitTorus(G, { pos, nrm, grids }) {
 export function emitModel(G, p, deco, th, beads) {
   const shape = SHAPES[p.model];
   if (!shape) return;
-  const mesh = meshOf(shape), { pos, nrm, tri } = mesh, n = pos.length / 3;
+  const mesh = meshOf(shape), { tri } = mesh, n = mesh.pos.length / 3;
   if (p.model === 'torus') return emitTorus(G, mesh);
   // (kind 3: its own colour, lit from whichever side it is seen; kind 1 with t = 1: the figure's outside and inside)
   const two = shape.sides === 2 && !shape.closed, col = two ? [0, 0, 0, 0] : [th.front[0], th.front[1], th.front[2], 1], kind = two ? 1 : 3, t = two ? 1 : 0;
   G.room(n, tri.length);
   const b0 = G.pn();
-  for (let i = 0, o = 0; i < n; i++, o += 3) {
-    _p[0] = pos[o]; _p[1] = pos[o + 1]; _p[2] = pos[o + 2];
-    _n[0] = nrm[o]; _n[1] = nrm[o + 1]; _n[2] = nrm[o + 2];
-    G.put(_p, _n, col, t, kind);
-  }
+  for (let i = 0; i < n; i++) layPoint(G, mesh, 3 * i, col, t, kind);
   for (let k = 0; k < tri.length; k += 3) G.tri(b0 + tri[k], b0 + tri[k + 1], b0 + tri[k + 2]);
   const red = mirrorCol(th);
   for (const rim of rimsOf(mesh)) extrudeCurve(G, rim.points, true, RAIL, red, 8);

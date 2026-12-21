@@ -5,10 +5,10 @@
 // and with the same light (gl3.js, shade), a triangle at a time into a depth buffer. A drawing costs 5 to 15 ms once.
 
 import { meshOf, rimsOf, seamsOf, homeEye, MODEL_R } from './surface-mesh.js';
+import { RAIL, smooth01 as smooth } from './gl3-mesh.js';
+import { SEAM } from './gl3-model.js';
 
-const RAIL = 0.028, SEAM = 0.021;                  // (as the stage draws them: gl3-mesh.js, gl3-model.js)
 const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /**
  * The picture of a drawing (surface-shapes.js): size x size pixels, RGBA, clear where the drawing is not.

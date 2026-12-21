@@ -29,6 +29,10 @@ export const MODEL_R = 1.3;
 const WELD = 1e-6;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
+/** The point i of a list that has three numbers to a point. */
+const at3 = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
+/** v, one more on the list the map keeps under k. */
+const put = (map, k, v) => { const list = map.get(k); if (list) list.push(v); else map.set(k, [v]); };
 
 /**
  * The turn that shows the stage's home eye what an eye at { az, el } (degrees, the drawing's own axes: z up) sees:
@@ -104,9 +108,7 @@ export function meshOf(shape) {
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
         for (const w of cells.get(key(qx + dx, qy + dy, qz + dz)) || []) if (Math.abs(pos[3 * w] - x) < WELD && Math.abs(pos[3 * w + 1] - y) < WELD && Math.abs(pos[3 * w + 2] - z) < WELD) union(v, w);
       }
-      const k = key(qx, qy, qz);
-      if (!cells.has(k)) cells.set(k, []);
-      cells.get(k).push(v);
+      put(cells, key(qx, qy, qz), v);
     }
   }
   const n = pos.length / 3, weld = new Int32Array(n);
@@ -123,7 +125,7 @@ export function meshOf(shape) {
   const turn = turnOf(shape.eye), size = MODEL_R / (far || 1);
   mesh.place = (p) => turn([(p[0] - mid[0]) * size, (p[1] - mid[1]) * size, (p[2] - mid[2]) * size]);
   for (let i = 0; i < n; i++) {
-    const p = mesh.place([mesh.pos[3 * i], mesh.pos[3 * i + 1], mesh.pos[3 * i + 2]]), q = turn([mesh.nrm[3 * i], mesh.nrm[3 * i + 1], mesh.nrm[3 * i + 2]]);
+    const p = mesh.place(at3(mesh.pos, i)), q = turn(at3(mesh.nrm, i));
     mesh.pos[3 * i] = p[0]; mesh.pos[3 * i + 1] = p[1]; mesh.pos[3 * i + 2] = p[2];
     mesh.nrm[3 * i] = q[0]; mesh.nrm[3 * i + 1] = q[1]; mesh.nrm[3 * i + 2] = q[2];
   }
@@ -140,11 +142,7 @@ function edgesOf(mesh) {
     const a = weld[tri[3 * t]], b = weld[tri[3 * t + 1]], c = weld[tri[3 * t + 2]];
     if (a === b || b === c || a === c) continue;                            // (a sliver at a pole)
     live.push(t);
-    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
-      const k = p < q ? `${p},${q}` : `${q},${p}`;
-      if (!edges.has(k)) edges.set(k, []);
-      edges.get(k).push({ t, way: p < q ? 1 : -1 });
-    }
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) put(edges, p < q ? `${p},${q}` : `${q},${p}`, { t, way: p < q ? 1 : -1 });
   }
   return { edges, live };
 }
@@ -196,7 +194,7 @@ export function kindOf(mesh) {
   const rims = rimsOf(mesh).length, chi = points.size - edges.size + live.length;
   // two sides: every triangle can be given a way round so that each edge is run both ways
   const way = new Map([[live[0], 1]]), queue = [live[0]], next = new Map();
-  for (const uses of edges.values()) if (uses.length === 2) for (const [x, y] of [[uses[0], uses[1]], [uses[1], uses[0]]]) { if (!next.has(x.t)) next.set(x.t, []); next.get(x.t).push({ t: y.t, rel: x.way !== y.way ? 1 : -1 }); }
+  for (const uses of edges.values()) if (uses.length === 2) for (const [x, y] of [[uses[0], uses[1]], [uses[1], uses[0]]]) put(next, x.t, { t: y.t, rel: x.way !== y.way ? 1 : -1 });
   let orientable = true;
   while (queue.length) {
     const t = queue.shift();
@@ -212,7 +210,7 @@ export function kindOf(mesh) {
 /** Chains of segments (pairs of point numbers) as lines: closed ones, and open ones that end where lines meet or stop. */
 function chains(pairs, at) {
   const near = new Map();
-  pairs.forEach(([a, b], k) => { for (const v of [a, b]) { if (!near.has(v)) near.set(v, []); near.get(v).push(k); } });
+  pairs.forEach(([a, b], k) => { put(near, a, k); put(near, b, k); });
   const used = new Uint8Array(pairs.length), lines = [];
   const walk = (from, k) => {
     const line = [from];
@@ -237,13 +235,13 @@ export function rimsOf(mesh) {
   if (mesh.rims) return mesh.rims;
   const { edges } = edgesOf(mesh), pairs = [];
   for (const [k, uses] of edges) if (uses.length === 1) pairs.push(k.split(',').map(Number));
-  mesh.rims = chains(pairs, (v) => [mesh.pos[3 * v], mesh.pos[3 * v + 1], mesh.pos[3 * v + 2]]);
+  mesh.rims = chains(pairs, (v) => at3(mesh.pos, v));
   return mesh.rims;
 }
 
 /** Where two triangles cross: the two ends of the segment they share, or null. (Möller's intervals on the line of the two planes.) */
 function crossOf(P, a, b) {
-  const A = [0, 1, 2].map((k) => [P[3 * a[k]], P[3 * a[k] + 1], P[3 * a[k] + 2]]), B = [0, 1, 2].map((k) => [P[3 * b[k]], P[3 * b[k] + 1], P[3 * b[k] + 2]]);
+  const A = a.map((v) => at3(P, v)), B = b.map((v) => at3(P, v));
   const nA = cross(sub(A[1], A[0]), sub(A[2], A[0])), nB = cross(sub(B[1], B[0]), sub(B[2], B[0]));
   const dB = B.map((p) => dot(nA, sub(p, A[0]))), dA = A.map((p) => dot(nB, sub(p, B[0])));
   const side = (d) => (d[0] > 0 && d[1] > 0 && d[2] > 0) || (d[0] < 0 && d[1] < 0 && d[2] < 0);
@@ -281,11 +279,7 @@ export function crossingsOf(mesh) {
       box[6 * t + k] = Math.min(x, y, z); box[6 * t + 3 + k] = Math.max(x, y, z);
     }
     const c0 = [0, 1, 2].map((k) => cellOf(box[6 * t + k], k)), c1 = [0, 1, 2].map((k) => cellOf(box[6 * t + 3 + k], k));
-    for (let x = c0[0]; x <= c1[0]; x++) for (let y = c0[1]; y <= c1[1]; y++) for (let z = c0[2]; z <= c1[2]; z++) {
-      const k = (x * N + y) * N + z;
-      if (!cells.has(k)) cells.set(k, []);
-      cells.get(k).push(t);
-    }
+    for (let x = c0[0]; x <= c1[0]; x++) for (let y = c0[1]; y <= c1[1]; y++) for (let z = c0[2]; z <= c1[2]; z++) put(cells, (x * N + y) * N + z, t);
   }
   const done = new Set(), ends = [], pairs = [], where = new Map();
   // (a point of the crossing, numbered: the ends of neighbouring segments are the same point, on a triangle's edge)
@@ -294,9 +288,7 @@ export function crossingsOf(mesh) {
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
       for (const w of where.get(`${q[0] + dx},${q[1] + dy},${q[2] + dz}`) || []) if (Math.abs(ends[w][0] - p[0]) < WELD && Math.abs(ends[w][1] - p[1]) < WELD && Math.abs(ends[w][2] - p[2]) < WELD) return w;
     }
-    const k = `${q[0]},${q[1]},${q[2]}`;
-    if (!where.has(k)) where.set(k, []);
-    where.get(k).push(ends.length);
+    put(where, `${q[0]},${q[1]},${q[2]}`, ends.length);
     ends.push(p);
     return ends.length - 1;
   };
