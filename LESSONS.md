@@ -551,6 +551,13 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   page's meter graded those frames "mild", like the mended ones. The frames themselves showed it: look at a moving
   frame at the screen's own pixels, near each edge, before a shutter ships. Such a moment is taken at the edge, as the
   plane's pass takes it.
+- **A period is read on the page's own clock, from small stills.** Sun 20 Dec 2026, to see whether the Jets under a
+  time reversal had slowed (n-1220-184108): stills of the whole page at the M5's size and pixel ratio, 3,160 by 1,926
+  pixels and about 650 ms each in headless Chrome on the mini, made the picture change four times slower than at a
+  pixel ratio of 1, on the old build as on the new, with no period inside 16 s. Stills of the middle of the page (half
+  its width and height) at CSS scale, with `orbiflow.jetsTurn().clock` read beside each, gave the clock at 1.000 of
+  the wall and the 6 s period on both builds. The first run had not read the clock. Read it beside every still and
+  take the lags on it. On his devices the same reading is each episode's `jetMotion`: `clockMs` against `wallMs`.
 
 ## 4. Numbers on the hyperbolic plane
 

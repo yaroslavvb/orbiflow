@@ -25212,3 +25212,17 @@ The script's time did not change (0.2 to 0.4 ms). The film with its layer measur
 The second sighting of the same typed message; its record is the entry above ("What it was", 2 and 3; "Built", 3 to 5). The episode is `35860`, on build `81296b3`: the page counted nothing. On this view the measure of a cut read 1.44 at the laptop's size (the first film 4.18), 1.07 at the iPad's (3.91) and 1.25 at the phone's (2.79).
 
 **Waiting for his look**, on the laptop · [his view of 442](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478): no straight line across a flow, and no stair.
+
+## Sun 20 Dec 2026 · n-1220-184108 · The Jets under a time reversal seemed to run much slower than their 6 s period: not so, by the clock or by the picture · Hub #498
+
+*"I think this used to have a 6-second period, whereas the new animation seems to run much slower. Can you investigate? I like the old 6-second period much better."*
+
+Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the film as a second exposure, the entries above) went live. Taken back at 19:05, while it was looked into: *"Okay, maybe I was wrong here."* So this entry carries no report for the daily tracker: no fault was seen.
+
+**In the telemetry.** In the five minutes before it, all on `c64a8c0` from GitHub Pages: the laptop on ∗632 (`tc=g1_c2.0.1_t2.0.r0`, zoom 0.74 to 8, and `t2.1.r0`), 442 (`tc=t2.r0.0`) and ∗442 (`tc=t2.0.0.r0`, zoom 1 and 0.35); the iPad M4, in Chrome, on ∗442 (`tc=t2.0.0.r0`) from 18:36. All of the day's ∗442 episodes with a time reversal are of this build, so none of an older build stands beside them. The Jets' own clock against the wall, from each episode's `jetMotion`: the iPad 99.2 s in 99.6 s (`36686`), the laptop 32.6 s in 32.6 s (`36714`), both at 60 pictures a second; and at his report of 12:02, on the first film's build `81296b3`, the laptop 68.1 s in 68.1 s (`35833`).
+
+**What was measured**, in headless Chrome on the mini, with the builds `81296b3` (the first film), `8fac296` (the build before this film) and `c64a8c0` served side by side. The clock against the wall over 10 s after the solve: 1.000 on all three. The period the picture comes round in, from stills four times a second over 26 s (the mean difference between two stills a lag apart, lowest at 6 s and highest at 3 s and 9 s on every view): 6 s on all three builds at his ∗632 view (zoom 8), his 442 view (zoom 3.5) and ∗442 with `t2.0.0.r0`, at the laptop's size; and 6 s on `8fac296` and `c64a8c0` at the M5's size and pixel ratio, on ∗442 with `t2.0.0.r0`, ∗632 at zoom 0.74 with `t2.0.r0` and with `t2.1.r0`, and 442 with `t2.r0.0`. Twelve stills half a second apart over one period of ∗442 are the same twelve pictures on the two builds. A first reading at the M5's size said four times slower on both builds: whole-page stills held the page's frames (`LESSONS.md`, section 3, the lesson of this day).
+
+**Built.** Nothing. `TC_PERIOD` is 6 s (`src/tc-store.js`), and no commit of the last three days changed it, the step the loop's clock takes, or the Jets' speed.
+
+**Not tried.** His devices themselves (their own record of the clock was read instead), Safari, Play.
