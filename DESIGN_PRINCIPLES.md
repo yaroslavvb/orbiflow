@@ -1065,6 +1065,41 @@ stands and say so.
   every finished cross-cap there, should be red too; whether the two folds' own lines, dashed ink until now, are
   right in plain red; whether a handle's feet, where the drawn sheet goes into the ball, should carry the line; and
   its width, 5.2 px. (`REQUESTS.md`, the entry of Mon 14 Dec, 10:14.)
+- **How sharp a copy of the Jets that runs backwards is under a zoom.** 20 Dec 12:02, under a view of ∗632 zoomed
+  eight times: *"I recently improved the rendering quality a lot by doing this ribbon animation (ribbon for the ink)
+  … Maybe this can be tied to numerical precision bugs, but I kind of want to add the time reversal to keep the
+  consistency."* The last sentence reads two ways: the flow that runs backwards is to have the forward flow's
+  quality, the ribbon's sharp side with it; or the reversal is to stay in the Jets, as the Clocks have it, whatever
+  its faults turn out to be. What was built serves both as far as it goes: the stripes and the cut he saw are gone,
+  and the reversal stays. Not built, and his to say: a copy that runs backwards as sharp as a forward one under a
+  zoom. The ribbon is laid in the ink of a zoom's window, which runs forwards; a copy that runs backwards shows a
+  film of the piece's own ink, 832 px across the piece on the laptop. Two ways to it. A film of the window's own ink
+  has the ribbon in it: 42 pictures of 1,024 px are 176 MB, the film is lost at every pan, and a copy comes into
+  focus a period after the hand rests. Or the piece's film is read with a sharp side made where its ink falls off:
+  cheap and at once, a smooth shape with a crisp side, and no finer than the film. (`REQUESTS.md`, the entry of Sun
+  20 Dec, 12:02; `QUEUE.md`, 37.)
+- **Where the Jets read the same played either way, and how wide.** 20 Dec 12:02: *"The core idea is that I want
+  things to be like in the Tenet movie. There may be some fluids flowing forward in time, some flowing backward in
+  time, and I could also have some regions to be time-symmetric, where they look the same when I play them either
+  forward or backward."* Built: a band along every wall between a copy that runs forwards and one that runs
+  backwards, in which both are shown, the fluid and its film, each side's own ink whole and the other's under it.
+  On a mirror that turns time round the mirror's own line reads the same either way, and the band beside it nearly;
+  on a wall that no mirror stands on (442, a torus) the band shows the two ways at once and is the same either way
+  only together with the turn that carries one side to the other. The two sides change over within 1.5 nozzle radii
+  of the wall, and the other side's ink is shown three quarters of the way to a copy's middle (`TURN_ZONE`,
+  `TURN_REACH`, `src/tc-turn.js`). His to say: whether the band is the region he meant; its two widths, and whether
+  they are his to set on the card (today `orbiflow.jetsTurn({ band: { zone, reach } })`, a trial); whether the whole
+  picture can be asked to read the same either way (time's own mirror as a symmetry beside the surface's: every copy
+  then shows the fluid and its own film run backwards, at the same place); and whether a region of his choosing can,
+  which no symmetry of the picture gives. (`REQUESTS.md`, the entry of Sun 20 Dec, 12:02.)
+- **Where the wall stands on a surface with no mirror.** 20 Dec 12:02, on 442: *"I appear to have some hard
+  transition, which I think is a discontinuity, so this looks unphysical."* On a surface with mirrors a wall where
+  time turns round stands on a mirror, and the law puts it there. On 442, 2222 or a torus the symmetry that turns
+  time round is a turn or a slide, and which places run forwards is the page's choice: the sides of the surface's own
+  piece (a cell drawn round one point), where any other piece would keep the law as well. The wall he saw stood where the
+  page had put it. It is soft now and stands in the same place. His to say, once he has looked: whether that is
+  enough, or the two ways of time should be shown over the whole of such a surface, with no wall anywhere.
+  (`REQUESTS.md`, the entry of Sun 20 Dec, 12:02.)
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 

@@ -776,7 +776,9 @@ zoom past the window is either given a window or ends there.
 
 Under a time reversal the copies of the piece that turn time round show the film of the others, run backwards
 (`src/fluid-turn-gl.js`, `src/tc-turn.js`; `REQUESTS.md`, the entry of Sat 19 Dec 2026, 22:57, "The Jets' fluid runs
-backwards where time is turned round"). What that first build did not reach, from its own looks and measurements:
+backwards where time is turned round"). Since Sun 20 Dec 2026 the film is a second exposure of the one fluid, shown
+over it and never laid into it, and the two change over by degrees at a wall (`REQUESTS.md`, the entry of that day,
+12:02). What the two builds did not reach, from their own looks and measurements:
 
 - **The sphere, the friezes and the rosettes have none.** The sources alone follow the reversal there, and the
   picture says so (`turnFor`). The film needs the mark's walk and the carrying map on the sphere's charts and on a
@@ -792,25 +794,46 @@ backwards where time is turned round"). What that first build did not reach, fro
   whenever the view moves), with the piece's film where the partner is out of the window. It costs memory (42
   pictures of 1,024 px are 176 MB) and is lost at every pan, so a copy would come into focus a period after the hand
   rests. Also not tried: a piece's grid kept finer while a film is on; fewer pictures a period, each finer; the
-  laptop's 120 MB on an iPad, whose film is held to 48 (no iPad was at hand to say what it bears).
+  laptop's 120 MB on an iPad, whose film is held to 48 (no iPad was at hand to say what it bears); and the piece's
+  film read with a sharp side made where its ink falls off, which is cheap, at once, and no finer than the film. His
+  note of Sun 20 Dec 2026 (the blue flow crisp beside the orange one at a zoom of eight) is this item, and which way
+  he wants, if either, is under "His to decide" in `DESIGN_PRINCIPLES.md`. Since that day the fluid's
+  own ink that has crossed a wall, as fine as the window's, shows under the film on the backward side as far as the
+  reach; the film itself is as soft as it was.
 - **The solve under a window is slow.** Every step of the solve also works the window's fluid. At the laptop's size, in headless Chrome on the mini, it took 4.5 s in the disc, 8 to 9 s in the band and in Klein's chart, 15 s in the half plane (a window of 2,560 px) and 14 s on a torus's 3D tab. Not tried:
   the window waiting through the steps of a frame that are not drawn, and carried once for the frame.
-- **Up a cusp**, past where the zoom's window stands aside for the cusp's own picture: not looked at.
+- **Up a cusp**, past where the zoom's window stands aside for the cusp's own picture: not looked at. The soft mark
+  is told the 96 sides of the seam nearest the piece (`TURN_SEAM_MAX`), and on 23∞ the list is full: a place far up
+  the cusp may be nearer a side that is not in it, and its mark is then the hard one. Not looked at either.
+- **The window's pass of the two exposures covers the whole window.** Each frame one pass lays the film over the
+  window's ink at the ink's own size: 2.0 ms of a frame's 16 at the laptop's size, in headless Chrome on the mini's
+  card. The screen shows a part of that ink. Not tried: the pass held to the part the screen shows and a margin for
+  the motion's shutter.
 - **His devices.** Every number is headless Chrome on the mini or the M5 at his screens' sizes. The laptop's own
   screen, the iPads, the phones and Safari were not tried; this Mac's WebKit made the film and was not measured.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
   longer than a few minutes.
 - **The pencil under a finger and a pencil**, and a stroke drawn while a solve runs.
-- **No meter sees it.** No meter counts a seam where time alone turns round, and none reads how sharp a copy that
-  runs backwards is under a zoom. `orbiflow.jetsTurn()` is the page's account; the telemetry's episodes do not say
-  that a film was shown.
+- **No meter on his devices sees it.** The browser checks measure a cut at the seam and the film in the fluid
+  (`seamCut` and `filmLeak`, `tools/check/helpers/turn-seam.mjs`; his two views of Sun 20 Dec 2026 are among their
+  cases, and the build he saw fails both), and `orbiflow.jetsTurn()` says whether the mark is soft (`hard`, `zone`,
+  `reach`, `seam`). On his devices nothing counts a seam, nothing reads how sharp a copy that runs backwards is
+  under a zoom, and the telemetry's episodes do not say that a film was shown: the two episodes of his report
+  counted nothing and were graded sharp. Not built: an episode that says a film was shown and whether its mark was
+  soft, which changes what the page sends.
   A frame of the solve that comes late is counted as a skip like any other, and the pace makes a few on purpose (a
   late frame is its sign to take one step fewer), so an episode cannot tell a solve's skips from the picture's own.
+- **The daily tracker does not read a reversed view's address.** A typed report's quoted link is taken as the view
+  to look at only if its `tc` holds offsets and colours (`fields.tc`, `tools/jerk-daily/lib/typed-reports.mjs`); an
+  `r` in it, a reversal, is refused, and the report is kept with its pinned episode and no view. The two reports of
+  Sun 20 Dec 2026, 12:02, are such. The parser is device code: a change to it waits for his approval of the lab's
+  commit.
 - **The 3D tab** was looked at on a torus alone: the film is drawn on it, with its seam.
 
-Done when he has looked at a reversal on the laptop and an iPad and said what he wants of it, the half plane's large
-copies are as sharp backwards as forwards or he has said they need not be, and the sphere and the friezes either have
-their film or keep their sentence at his word.
+Done when he has looked at a reversal on the laptop and an iPad and said what he wants of it (the band's widths, and
+where a wall stands on a surface with no mirror, among it), the half plane's large copies are as sharp backwards as
+forwards or he has said they need not be, and the sphere and the friezes either have their film or keep their
+sentence at his word.
 
 ## Waits on his word
 

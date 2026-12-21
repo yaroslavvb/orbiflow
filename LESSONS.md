@@ -827,6 +827,40 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   window's in those two charts at once, where the disc and Klein's chart showed nothing of it until they were zoomed
   (Sun 20 Dec 2026, found after the checks had passed). A thing that lives in the piece's grid is opened in the half
   plane and in the band before it is called sharp.
+- **What is only shown is never laid into what is simulated.** The first film of the reversed Jets laid its ink into
+  the fluid's own ink in the copies that run backwards. It was the short way to show it: the display, the zoom's
+  windows and the motion's shutter read that ink already. The fluid's flow does not stop at a wall between two
+  copies. It carried film ink over into a copy that runs forwards, the next period's film was a film of that ink
+  too, turned and recoloured, and the stripes were laid again in every period, a little further along: nearly none
+  in the first period after the solve, a striped lens by the eighth (his note of Sun 20 Dec 2026: *"in the orange
+  flow running in reverse, there are ripples"*). Every check had looked at the first period and a half, and so had every still. A layer that is
+  made from the simulation is laid where the picture is made, over the simulation's own. And a thing that feeds on
+  its own output is run ten periods before its first still is believed, with the fluid read once with the layer and
+  once without (`filmLeak`, `tools/check/helpers/turn-seam.mjs`).
+- **A yes or a no for each cell of a grid is a staircase under a zoom.** The mark that said which places run
+  backwards was one bit for a cell of the piece's grid, 1,024 cells across the piece. At a zoom of 3.5 a cell is
+  seven device pixels, and a wall that ran aslant was a stair (his screenshot of 442, the same day). A mark that a
+  zoom's window reads is made from the distance to the line, which is smooth across it, and never from the side a
+  cell's middle is on.
+- **A picture that is only shown, and is as large as the ink, can live on the ink step's scratch picture.** The two
+  exposures first kept a composed picture of their own beside the ink: 8 MB at the piece, which put the iPad's film
+  at 76 MB where its room is 72, and about 103 MB in a zoom's window at the laptop's size. The ink's step already
+  keeps a scratch picture of that size and kind, written before it is read inside one step and read by nothing
+  between two steps. The composed picture is drawn there: it takes no memory, and nothing of it can reach the
+  fluid's state. It is drawn again at every frame, for a program that is warmed between two frames may draw into
+  the scratch. The stills of the two builds were the same to the last bit.
+- **What a frame costs is read by its passes, at one of his screens' sizes.** A page on a stepped clock draws when
+  it is told and says nothing of a frame's cost, and a wall-clock time on the mini goes by its load.
+  `node tools/perf/frame-passes.mjs --view <address> --html <this build> --against <the other> --hand rest --device
+  laptop` times every pass of a frame on the card. It said what the two exposures cost and where: one pass over a
+  zoom window's ink at the ink's own size, and next to nothing at the piece.
+- **A measure of an edge wants several readings, and is run on the build that has the fault.** The first measure of
+  a cut at the seam (the colours' step across the seam beside their step 20 to 40 px away) gave 3.1 on one reading
+  of a picture with no cut and 2.8 on one reading of a picture with it: the ink has sharp sides of its own, and now
+  and then one lies along the seam. Six readings 61 steps apart, pooled, tell the two builds apart on every view
+  (1.0 to 2.0 against 2.8 to 13). On ∗442 with no zoom they do not (1.4 on the old build), so the check's views
+  are zoomed ones and a torus. A measure is a check once it has failed on the build that had the fault: the build
+  he saw fails this one on all eleven views.
 - **A layer that must cover the picture is made of pieces of the picture, never of pieces of cells.** The first
   Quotient cut each feature's own cell from the feature to a fixed count of corners. The cells are the Voronoi cells
   of the features only roughly, a cell's rim is no polygon, and a cusp's cell has no corners at all: ground showed
