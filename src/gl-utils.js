@@ -96,7 +96,8 @@ float hypEdgeFade() {
   return 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z);
 }`;
 
-function safeDel(gl, method, obj) {
+/** Delete a GL object by the context's own method, if there is one. */
+export function safeDel(gl, method, obj) {
   if (!gl || !obj || typeof gl[method] !== 'function') return;
   try { gl[method](obj); } catch { /* ignore */ }
 }
