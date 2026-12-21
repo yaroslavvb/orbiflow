@@ -328,6 +328,9 @@ export function labelCovered(ex, ey, ez, px, py, pz, pieces, tubes, self = -1, s
   return false;
 }
 
+/** The angle (radians) between two views. */
+const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
+
 /** The class of a label: whether its feature is chosen. */
 const onCls = (deco, key) => (chosen(deco, key) ? 'is-on' : '');
 
@@ -607,10 +610,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       }
     } catch { /* context lost */ }
   };
-  const spanMesh = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.mesh') : -1;
-  const spanDraw = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.draw') : -1;
-  const spanBlur = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('blur') : -1;
-  const spanLabels = perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage('gl3.labels') : -1;
+  const spanOf = (name) => (perfHooks && typeof perfHooks.registerStage === 'function' ? perfHooks.registerStage(name) : -1);
+  const spanMesh = spanOf('gl3.mesh'), spanDraw = spanOf('gl3.draw'), spanBlur = spanOf('blur'), spanLabels = spanOf('gl3.labels');
+  const contextLost = () => typeof gl.isContextLost === 'function' && gl.isContextLost();
   const ensureGl = () => {
     if (glFailed) return false;
     if (glResourcesInited) return true;
@@ -672,10 +674,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         label: 'Compiling 3D surface shaders',
         priority: 0,
         allowItemError: true,
-        isCancelled: () => !gl || (typeof gl.isContextLost === 'function' && gl.isContextLost()),
+        isCancelled: contextLost,
         onDone(compiled, errors) {
           compileJob = null;
-          if (!gl || (typeof gl.isContextLost === 'function' && gl.isContextLost())) return;
+          if (contextLost()) return;
           if (!compiled[0] || !compiled[1] || !compiled[2] || errors[0] || errors[1] || errors[2]) {
             S.ok = false;
             S.error = String((errors[0] || errors[1] || errors[2] || new Error('gl3 compile failed')).message || 'gl3 compile failed');
@@ -1597,14 +1599,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     return far;
   }
+  /** The turn that takes the view aq to the view bq, into _turn. */
+  const _turn = new Float64Array(4);
+  function turnBetween(aq, bq) {
+    _turn[0] = -bq[3] * aq[0] + bq[0] * aq[3] - bq[1] * aq[2] + bq[2] * aq[1];
+    _turn[1] = -bq[3] * aq[1] + bq[0] * aq[2] + bq[1] * aq[3] - bq[2] * aq[0];
+    _turn[2] = -bq[3] * aq[2] - bq[0] * aq[1] + bq[1] * aq[0] + bq[2] * aq[3];
+    _turn[3] = bq[3] * aq[3] + bq[0] * aq[0] + bq[1] * aq[1] + bq[2] * aq[2];
+  }
   /** The eye a part t of the way from the eye a to the eye b (t beyond 1: further on, the same way), seen through the projection P. */
   function eyeBetween(a, b, t, P, slot = _camMoment) {
     const near = Math.max(0.5, Math.min(2, Math.pow(b.dist / a.dist, t)));
-    const aq = a.q, bq = b.q;
-    const dx = -bq[3] * aq[0] + bq[0] * aq[3] - bq[1] * aq[2] + bq[2] * aq[1];
-    const dy = -bq[3] * aq[1] + bq[0] * aq[2] + bq[1] * aq[3] - bq[2] * aq[0];
-    const dz = -bq[3] * aq[2] - bq[0] * aq[1] + bq[1] * aq[0] + bq[2] * aq[3];
-    const dw = bq[3] * aq[3] + bq[0] * aq[0] + bq[1] * aq[1] + bq[2] * aq[2];
+    const aq = a.q;
+    turnBetween(aq, b.q);
+    const dx = _turn[0], dy = _turn[1], dz = _turn[2], dw = _turn[3];
     const s = dw < 0 ? -1 : 1, w = Math.min(1, s * dw), l = Math.hypot(dx, dy, dz);
     let px = 0, py = 0, pz = 0, pw = 1;
     if (l >= 1e-12) {
@@ -1628,12 +1636,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /** How many steps the shutter covered after limiting a turn to one radian. */
   function cameraSteps(now, was, rho) {
-    const aq = now.q, bq = was.q;
-    const dx = -aq[3] * bq[0] + aq[0] * bq[3] - aq[1] * bq[2] + aq[2] * bq[1];
-    const dy = -aq[3] * bq[1] + aq[0] * bq[2] + aq[1] * bq[3] - aq[2] * bq[0];
-    const dz = -aq[3] * bq[2] - aq[0] * bq[1] + aq[1] * bq[0] + aq[2] * bq[3];
-    const dw = aq[3] * bq[3] + aq[0] * bq[0] + aq[1] * bq[1] + aq[2] * bq[2];
-    const ang = 2 * Math.atan2(Math.hypot(dx, dy, dz), Math.abs(dw)) * rho;
+    turnBetween(was.q, now.q);
+    const ang = 2 * Math.atan2(Math.hypot(_turn[0], _turn[1], _turn[2]), Math.abs(_turn[3])) * rho;
     return ang > 1 ? rho / ang : rho;
   }
   /** The figure as the eye c sees it, sharp: onto the canvas, or (small) into the shutter's small drawing. */
@@ -1753,9 +1757,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (small && K >= 2 && !usePosePrev && blur.perMoment) {
       // Per-moment arc-hull gather in linear RGBA16F: each moment k smears ONLY its own picture along its own
       // local 1/K velocity (no cross-time depth overwriting on turning flanks, no chord sagitta gaps at tips).
-      const sq = start.q, cq = cam.q;
-      const dotQ = sq && cq ? Math.min(1, Math.abs(sq[0] * cq[0] + sq[1] * cq[1] + sq[2] * cq[2] + sq[3] * cq[3])) : 1;
-      const parts = momentHullParts(K, 2 * Math.acos(dotQ));
+      const parts = momentHullParts(K, angleBetween(start.q, cam.q));
       if (perfHooks) perfHooks.startSpan(spanDraw);
       try {
         let segA = start;
@@ -1799,9 +1801,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     if (perfHooks) perfHooks.startSpan(spanBlur);
     try {
-      const sq = start.q, cq = cam.q;
-      const dotQ = sq && cq ? Math.min(1, Math.abs(sq[0] * cq[0] + sq[1] * cq[1] + sq[2] * cq[2] + sq[3] * cq[3])) : 1;
-      const segs = hullSegmentCount(K, 2 * Math.acos(dotQ), usePosePrev);
+      const segs = hullSegmentCount(K, angleBetween(start.q, cam.q), usePosePrev);
       if (segs <= 1) {
         drawHullScene(cam, start, true, 1, false, usePosePrev);
         gl.bindVertexArray(null);
@@ -2126,15 +2126,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.veiled = () => ({ on: veiled, frames: veiledFrames });
   // Sample only on request, from a settled sharp Surface. Never compare
   // the open seam of a cut handle to the silhouette of a closed one.
+  const settled = () => !(veiled || dirty || meshDirty || sizeDirty || smeared || isAnim());
   S.handleStats = () => {
-    if (!cam || !S.pose?.tubes?.length || !S.tubeLines.length || veiled || dirty || meshDirty || sizeDirty
-      || smeared || isAnim() || cuff || cuffTo) return null;
+    if (!cam || !S.pose?.tubes?.length || !S.tubeLines.length || !settled() || cuff || cuffTo) return null;
     const handleErrorPx = handleSilhouetteError(S.pose.tubes, pverts, pn, cachedBallDraws, cachedBeads, cam.VP, rectW, rectH);
     return handleErrorPx === null ? null : { handleErrorPx, handleSegments: 2 * (S.tubeLines[0].line.length - 1) };
   };
   S.cutBandInfo = () => {
-    if (!cam || !S.pose || !cutBands.length || veiled || dirty || meshDirty || sizeDirty
-      || viewSet || meshBuiltCoarse || smeared || isAnim()) return null;
+    if (!cam || !S.pose || !cutBands.length || !settled() || viewSet || meshBuiltCoarse) return null;
     const { eye } = cam;
     return cutBandStats(cutBands, pverts, ico, eye, project, rectW, rectH, canvas.width / rectW,
       (p, b) => labelCovered(eye[0], eye[1], eye[2], p[0], p[1], p[2], S.pose.pieces, S.pose.tubes, b.piece));
@@ -2170,7 +2169,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    * room left round the frame. dist = radius * fit * margin / sin(fov / 2) / zoom, fit = max(1, height / width).
    */
   S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX });
-  S.resetView = () => { idleSurface(); run = null; wStop(); S.view = EYE0; request(); };
+  S.resetView = () => { idleSurface(); S.view = EYE0; request(); };
   S.zoomBy = (factor) => {
     if (!Number.isFinite(factor) || !(factor > 0)) return;
     wRemZm += Math.log(factor);
@@ -2250,7 +2249,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const soft = ev.pointerType === 'touch', busy = !!run || wheeling;
     const runSpeed = run ? (run.turn ? Math.max(Math.abs(run.w) * run.r, Math.abs(run.z) * run.r) : Math.hypot(run.vx, run.vy)) : 0;
     const fast = runSpeed > CATCH_SPEED || (Math.abs(wRemH) + Math.abs(wRemV) + Math.abs(wLeadH) + Math.abs(wLeadV)) / TURN > CATCH_LEFT || Math.abs(wRemRo) + Math.abs(wLeadRo) > 0.05 || Math.abs(wRemZm) + Math.abs(wLeadZm) > 0.05;
-    if (busy) { lastPoseAt = 0; poseIdleTicks = 0; run = null; wStop(); if (onIdle) onIdle(); request(); }   // (it stops where it is)
+    if (busy) { run = null; wStop(); idleSurface(); request(); }   // (it stops where it is)
     pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY });
     // (a hand that comes down begins its stroke anew: turn.js)
     if (pts.size === 1) { moved = 0; crossed = false; caught = busy && fast; many = false; twin = null; twinGo = null; rectDirty = true; turner.rest(); const t = performance.now(), s = stampOf(ev); downAt = { x: ev.clientX, y: ev.clientY, t }; lastDeadPt = { x: ev.clientX, y: ev.clientY, t, s }; trail = [lastDeadPt]; }
@@ -2372,19 +2371,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (!run.w && !run.z) run = null;
       return;
     }
-    const k = Math.exp(-dt / RUN_TAU), far = RUN_TAU * (1 - k);
-    if (run.direct) {
-      // (a mouse's or a pencil's run turns the figure at once, as its drag did: there is no smoother to start up.
-      // There is no pole to run against any more: it runs on round the figure until it has slowed down.)
-      turner.turn(run.vx * far * TURN, run.vy * far * TURN, t);
-      run.vx *= k; run.vy *= k;
-      if (Math.hypot(run.vx, run.vy) < RUN_END) run = null;
-      return;
-    }
-    wRemH += run.vx * far * TURN; wRemV += run.vy * far * TURN;
+    const k = Math.exp(-dt / RUN_TAU), far = RUN_TAU * (1 - k), h = run.vx * far * TURN, v = run.vy * far * TURN;
+    // (a mouse's or a pencil's run turns the figure at once, as its drag did: there is no smoother to start up.
+    // There is no pole to run against any more: it runs on round the figure until it has slowed down.)
+    if (run.direct) turner.turn(h, v, t);
+    else { wRemH += h; wRemV += v; if (!wheeling) { wheeling = true; wPrev = 0; } }
     run.vx *= k; run.vy *= k;
     if (Math.hypot(run.vx, run.vy) < RUN_END) run = null;
-    if (!wheeling) { wheeling = true; wPrev = 0; }
   }
   const up = (ev) => {
     const p = pts.get(ev.pointerId);
