@@ -139,8 +139,8 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
       kBad.push(`${sig}: chart=${ku.chart}, bad=${ku.nonFinite}, shown=${ku.shown}/${ku.copies}`);
     }
   }
-  ok(inhUp && inh.chart === 'klein' && inh.uChart === 'klein' && inh.nonFinite === 0 && inh.vis && inh.vNow === 'klein' && vList === 'disc,klein' && inh.noteHasKlein && toggled.chart === 'disc' && toggled.uChart === 'disc' && Math.abs(toggled.j - 0.424) < 1e-3 && toggled.nonFinite === 0 && patSynced === 'disc' && kBad.length === 0,
-    'n-1213-144039: Unfold inherits the active hyperbolic chart (disc/klein), shows a 2-choice view selector while open, syncs with Pattern, and renders Klein disc across compacts, handles, cusps, and funnels',
+  ok(inhUp && inh.chart === 'klein' && inh.uChart === 'klein' && inh.nonFinite === 0 && inh.vis && inh.vNow === 'klein' && vList === 'disc,log,band,klein' && inh.noteHasKlein && toggled.chart === 'disc' && toggled.uChart === 'disc' && Math.abs(toggled.j - 0.424) < 1e-3 && toggled.nonFinite === 0 && patSynced === 'disc' && kBad.length === 0,
+    'n-1213-144039 / n-1219-125537: Unfold inherits the active hyperbolic chart, shows the Pattern chart selector (disc/log/band + active klein) while open, syncs with Pattern, and renders Klein disc across compacts, handles, cusps, and funnels',
     `(${inh.uChart}, list=${vList}, toggled=${toggled.uChart}@${toggled.j.toFixed(3)}->pat=${patSynced}, bad=${kBad.join('; ') || 'none'})`);
 
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
