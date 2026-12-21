@@ -15,7 +15,7 @@
 //
 // A model is { kind: 'H', st, geo } or { kind: 'E', st } (model.js builds them).
 
-import { I3, mul, apply, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, pointOn, posOf, tx, ORIGIN } from './hyp.js';
+import { I3, FLIP_X, mul, apply, det, mdot, mcross, unitPt, dist, neg, tangentToward, frameAt, pointOn, posOf, tx, ORIGIN } from './hyp.js';
 import { describeIso } from './tc-group.js';
 import { tilesNear, tilesAroundPoint, tileHere, TileSet, createIncrementalTiler, cullByDirection, geoMaxHexR, cuspMiddle, twinBorder } from './tree.js';
 import { flag } from './flags.js';
@@ -27,8 +27,6 @@ import {
   OVERLAP, OWN, RMAX, ROUND, CUSP_DEEP, FUNNEL_DEEP, NECK_SHARE,
   ringCount, softenArr, cornerFrame, cornerBase, neckDepth, rims, pick,
 } from './collars-h.js';
-
-const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 const SAMPLES = 40;
 export {

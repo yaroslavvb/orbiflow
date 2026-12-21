@@ -67,6 +67,8 @@ export const det = (M) => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[
 
 export const rot = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
 export const ROT_PI = [-1, 0, 0, 0, -1, 0, 0, 0, 1];
+/** The mirrors in the y axis and in the x axis: x the other way round, or y. */
+export const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1], FLIP_Y = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 /** The slide by d along the x axis. */
 export const tx = (d) => { const c = Math.cosh(d), s = Math.sinh(d); return [c, 0, s, 0, 1, 0, s, 0, c]; };
 /**

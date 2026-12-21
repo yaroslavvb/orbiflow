@@ -1,13 +1,12 @@
 // tree.js — hyperbolic orbifolds as trees of pairs of pants and their tile walks.
 
-import { I3, mul, mulAll, mulInto, apply, applyInto, inv, invInto, tx, rot, ROT_PI, toDisc, mdot, unitPt, toOrigin, fromOrigin, dist, ORIGIN, tidy, reflect, det, horo, footOn } from './hyp.js';
+import { I3, mul, mulAll, mulInto, apply, applyInto, inv, invInto, tx, rot, ROT_PI, FLIP_X, FLIP_Y, toDisc, mdot, unitPt, toOrigin, fromOrigin, dist, ORIGIN, tidy, reflect, det, horo, footOn } from './hyp.js';
 import { hexagon, exists } from './pants.js';
 import { defineFlag, flag } from './flags.js';
 
 defineFlag('uhp.frustumPrune', true, { desc: 'Prune hyperbolic tile walks and scene extraction to the visible Upper Half-Plane viewport frustum' });
 
 const TW_HALF = 0.5;
-const FLIP_X = [-1, 0, 0, 0, 1, 0, 0, 0, 1], FLIP_Y = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 export const LEN_MIN = 0.6, LEN_MAX = 7;
 export const LEN_FLOOR = 0.05, LEN_CEIL = 13;
 export const wrapTw = (t) => { let r = t - Math.round(t); if (r <= -0.5 + 1e-12) r += 1; return Math.abs(r) < 1e-13 ? 0 : r; };

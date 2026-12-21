@@ -5,7 +5,7 @@
 // `2,3,30`, `248`, `337`, `433`, `642`, `335`, `552`, `288`, `3333`, `2223`,
 // `2225`, `2233`, `22222`, `222222`, etc.) whose unfold cell matches
 // `model.geo`'s cone vertices by exact Lorentz isometry.
-import { apply, dist, frameToward, inv, mul, toDisc, I3 } from './hyp.js';
+import { apply, dist, frameToward, inv, mul, toDisc, I3, FLIP_Y } from './hyp.js';
 import { buildOrbifold } from './vendor/folding/hyperbolic/orbifolds.js';
 import { lambertPolygon, tangentialPolygon, trianglePolygon } from './vendor/folding/hyperbolic/kaleido.js';
 import { buildDomain } from './vendor/folding/hyperbolic/domain.js';
@@ -16,7 +16,6 @@ import { createFoldedSurfaceMesh } from './double-mesh.js';
 
 const LINE_STEPS = 80;
 const ISO_TOL = 1e-3;
-const REFLECT_X = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 const baseCache = new Map();
 
 const hypAngles = (orders) => orders.length >= 3 && orders.reduce((s, m) => s + 1 / m, 0) < orders.length - 2 - 1e-9;
@@ -105,7 +104,7 @@ function matchIsometry(src, dst, hex0Count = 0) {
         if (Math.abs(dist(src[i].P, src[j].P) - dist(dst[0].P, dst[1].P)) > ISO_TOL) continue;
         const Fs = frameToward(src[i].P, src[j].P);
         const Fd = frameToward(dst[0].P, dst[1].P);
-        const S = flip ? mul(Fs, REFLECT_X) : Fs;
+        const S = flip ? mul(Fs, FLIP_Y) : Fs;
         const iso = mul(Fd, inv(S));
         const used = new Set([i, j]);
         let ok = true;

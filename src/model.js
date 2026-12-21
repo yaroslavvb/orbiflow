@@ -10,7 +10,7 @@
 //   piecesOf(m)      Contract E 3D piece descriptors: ball | plate | tube
 //   canCutM / preview / doCut / doJoin, setLen / setTw / rangeOf, pan / shift / fence, encode / decode
 
-import { I3, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN } from './hyp.js';
+import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
 import {
   defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tidyHigh, tubeView,
@@ -700,15 +700,13 @@ export function encode(m) {
   return `k=${k}&p=${p}&c=${c}`;
 }
 
-const FLIP = [1, 0, 0, 0, -1, 0, 0, 0, 1];
-
 export function viewToken(m) {
   if (m.kind === 'B') return '';
   if (m.kind === 'S') return viewTokenSphere(m.st);
   if (m.kind === 'E') return viewTokenEuclid(m.st);
   const V = m.st.view;
   if (!V.every(Number.isFinite)) return '';
-  const flip = det(V) < 0, P = flip ? mul(V, FLIP) : V;
+  const flip = det(V) < 0, P = flip ? mul(V, FLIP_Y) : V;
   const p = posOf(P), d = Math.acosh(Math.max(1, p[2])), phi = d > 1e-9 ? Math.atan2(p[1], p[0]) : 0;
   const R = mul(inv(mul(rot(phi), tx(d))), P);
   const finer = (v) => String(Math.round(v * 1e10) / 1e10);
@@ -726,7 +724,7 @@ export function applyView(m, token) {
   if ((t.length !== 4 && !flip) || !n.slice(0, 4).every(Number.isFinite) || !rootOk || !(n[2] >= 0 && n[2] < 40) || (flip && !canFlip)) return false;
   m.st.root = n[0];
   const P = mul(mul(rot(n[1]), tx(n[2])), rot(n[3]));
-  const V = flip ? mul(P, FLIP) : P;
+  const V = flip ? mul(P, FLIP_Y) : P;
   m.st.view = m.st.elementary ? tubeView(m.st, V, flip) : tidyHigh(V);
   refresh(m);
   return true;
