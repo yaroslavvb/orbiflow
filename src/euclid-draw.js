@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -559,8 +559,7 @@ export function createEuclidDrawer(labelTracker) {
 
     // ---- 2. Weave / Kagome ----
     if (!isFluid && !overlayOnly && !over && o.weave && o.weave.length) {
-      const E0 = 0.55 / Math.max(20, G.originScale);
-      const GAP = o.gap || 0.5;
+      const pxE = Math.max(20, G.originScale), GAP = o.gap || 0.5;
       if (o.woven) {
         const NP = o.weave.length;
         const P = o.weave.map((g) => ({ g, halo: new Path2D(), rim: new Path2D(), body: new Path2D(), glow: g.on ? new Path2D() : null, any: false }));
@@ -568,23 +567,14 @@ export function createEuclidDrawer(labelTracker) {
           const q = P[gi];
           for (const l of q.g.lines) {
             if (!(l.half > 0)) continue;
-            const rimW = l.half * 1.34 + E0;
-            const haloW = rimW + l.half * GAP + 0.6 / Math.max(20, G.originScale);
-            if (q.glow) traceBandItem(q.glow, l, l.half * 2.3 + 2 / Math.max(20, G.originScale));
-            if (!q.g.on) traceBandItem(q.halo, l, haloW);
-            traceBandItem(q.rim, l, rimW);
+            if (q.glow) traceBandItem(q.glow, l, glowHalf(l.half, pxE));
+            if (!q.g.on) traceBandItem(q.halo, l, gapHalf(l.half, GAP, pxE));
+            traceBandItem(q.rim, l, rimHalf(l.half, pxE));
             traceBandItem(q.body, l, l.half);
             q.any = true;
           }
         }
-        const paintGroup = (q, rimP = q.rim, bodyP = q.body) => fillBand(ctx, rimP, bodyP, q.g.color, edge);
-        let below = false;
-        for (const q of P) {
-          if (q.g.on || !q.any) continue;
-          if (below) { ctx.fillStyle = ground; ctx.fill(q.halo); }
-          paintGroup(q);
-          below = true;
-        }
+        paintPile(ctx, P, ground, edge);
         // Pass 2: interlaced crossing cells (in reverse pile order so top-most group wins multi-way crossings)
         const cellP = P.map(() => ({ halo: new Path2D(), rim: new Path2D(), body: new Path2D(), any: false }));
         const lineInfo = (l) => {
@@ -629,8 +619,7 @@ export function createEuclidDrawer(labelTracker) {
             for (const a of q.g.lines) {
               if (!(a.half > 0)) continue;
               const la = lineInfo(a);
-              const rimA = a.half * 1.34 + E0;
-              const haloA = rimA + a.half * GAP + 0.6 / Math.max(20, G.originScale);
+              const rimA = rimHalf(a.half, pxE), haloA = gapHalf(a.half, GAP, pxE);
               for (const b of r.g.lines) {
                 if (!(b.half > 0)) continue;
                 const lb = lineInfo(b);
@@ -649,8 +638,7 @@ export function createEuclidDrawer(labelTracker) {
                   const s2 = euclidToS2View(G, ix, iy);
                   if (s2[2] < -0.15) continue;
                 }
-                const rimB = b.half * 1.34 + E0;
-                const haloB = rimB + b.half * GAP + 0.6 / Math.max(20, G.originScale);
+                const haloB = gapHalf(b.half, GAP, pxE);
                 const padB = 0.02;
                 traceE2BandPoly(cl.halo, buildCellPolyE2(ix, iy, la.ux, la.uy, haloA, haloB, sinT));
                 traceE2BandPoly(cl.rim, buildCellPolyE2(ix, iy, la.ux, la.uy, rimA, haloB + 0.5 * padB, sinT));
@@ -660,25 +648,15 @@ export function createEuclidDrawer(labelTracker) {
             }
           }
         }
-        for (let i = NP - 1; i >= 0; i--) {
-          const cl = cellP[i];
-          if (!cl.any) continue;
-          ctx.fillStyle = ground; ctx.fill(cl.halo);
-          paintGroup(P[i], cl.rim, cl.body);
-        }
-        for (const q of P) {
-          if (!q.g.on || !q.any) continue;
-          ctx.fillStyle = glowInk(dark);
-          ctx.fill(q.glow);
-          paintGroup(q);
-        }
+        for (let i = NP - 1; i >= 0; i--) if (cellP[i].any) paintOver(ctx, cellP[i], P[i].g.color, ground, edge);
+        paintChosenBands(ctx, P, edge, dark);
       } else {
         for (const g of o.weave) {
           const rim = new Path2D(), body = new Path2D(), glow = g.on ? new Path2D() : null;
           for (const l of g.lines) {
             if (!(l.half > 0)) continue;
-            if (glow) traceBandItem(glow, l, l.half * 2.3 + 2 / Math.max(20, G.originScale));
-            traceBandItem(rim, l, l.half * 1.34 + E0);
+            if (glow) traceBandItem(glow, l, glowHalf(l.half, pxE));
+            traceBandItem(rim, l, rimHalf(l.half, pxE));
             traceBandItem(body, l, l.half);
           }
           if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); }

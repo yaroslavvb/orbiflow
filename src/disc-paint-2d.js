@@ -7,7 +7,7 @@
 //     cone marks & ring badges, funnel cuffs, mirrors/crosscaps/arcs/rungs/glides, crown segments with fade fans
 //   - Overlay layers: cut preview, fading feature names/tags, outer rim, and ideal cusp dots
 
-import { mcross, mdot, unitPt } from './hyp.js';
+import { mcross, mdot, unitLn, unitPt } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
@@ -289,6 +289,37 @@ export const edgeInk = (col, edge) => mixHex(col, edge, 0.62);
 export function fillBand(ctx, rim, body, col, edge) {
   ctx.fillStyle = edgeInk(col, edge); ctx.fill(rim);
   ctx.fillStyle = col; ctx.fill(body);
+}
+
+/**
+ * The weave's widths, of a band `half` wide to each side: its dark edge's, its glow's when it is chosen, and the gap's
+ * that it cuts into the bands below it. In the plane each is a little wider besides, by the screen (pxE: how many css
+ * pixels a unit is drawn; Infinity in the hyperbolic plane, where nothing is added).
+ */
+export const rimHalf = (half, pxE) => half * 1.34 + 0.55 / pxE;
+export const glowHalf = (half, pxE) => half * 2.3 + 2 / pxE;
+export const gapHalf = (half, gap, pxE) => rimHalf(half, pxE) + half * gap + 0.6 / pxE;
+/** A part of a woven pile over what is painted already: the gap round it in the ground's colour, its dark edge, then itself. */
+export function paintOver(ctx, q, col, ground, edge) {
+  ctx.fillStyle = ground; ctx.fill(q.halo);
+  fillBand(ctx, q.rim, q.body, col, edge);
+}
+/** A woven pile's groups { g, halo, rim, body, any }, the lowest first; the chosen (g.on) are left for paintChosenBands. */
+export function paintPile(ctx, pile, ground, edge) {
+  let below = false;
+  for (const q of pile) {
+    if (q.g.on || !q.any) continue;
+    if (below) paintOver(ctx, q, q.g.color, ground, edge); else fillBand(ctx, q.rim, q.body, q.g.color, edge);
+    below = true;
+  }
+}
+/** The chosen groups of a woven pile: over everything, in the glow of a chosen collar. */
+export function paintChosenBands(ctx, pile, edge, dark) {
+  for (const q of pile) {
+    if (!q.g.on || !q.any) continue;
+    ctx.fillStyle = glowInk(dark); ctx.fill(q.glow);
+    fillBand(ctx, q.rim, q.body, q.g.color, edge);
+  }
 }
 
 export function recordMarkStat(markStats, ord, x, y, r, ang, corner) {
@@ -825,14 +856,22 @@ export function createDiscPaint2D() {
     }
   }
 
+  /** The corners of the plane's band along l, `half` wide to each side, from beyond one edge of the picture to beyond the other. */
+  const planeBand = (l, half, { W, H, cx, cy, scaleE }) => {
+    const big = Math.hypot(W, H) / scaleE, nx = -l.t[1], ny = l.t[0];
+    const P = (a, b) => [cx + scaleE * (l.p[0] + l.t[0] * a + nx * b), cy - scaleE * (l.p[1] + l.t[1] * a + ny * b)];
+    return [P(-big, half), P(big, half), P(big, -half), P(-big, -half)];
+  };
+
   // ---- the weave: bands along lines (o.weave: groups, the lowest first, each { color, lines: [{ n | p, t, half }] }).
   // A group's bands are one fill, with the dark of their edges under all of them: where two of a group cross
   // nothing says which is above. A later group lies over the earlier ones, edges and all.
   function paintWeave(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, dark, edge, isFluid, over, usedGL, glWeave } = p;
+    const { o, G, W, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, dark, edge, isFluid, over, usedGL, glWeave } = p;
     if (!o.weave || !o.weave.length || over || isFluid || (usedGL && glWeave)) return;
+    const hyp = o.kind === 'H';
 
-    const traceKleinBand = (path, n, half, push) => {
+    const traceKleinBand = (path, n, half) => {
       const ch = Math.cosh(half), sh = Math.sinh(half), h = Math.hypot(n[0], n[1]);
       const p0 = [(n[2] * n[0]) / h, (n[2] * n[1]) / h, h], v = [n[1] / h, -n[0] / h, 0];
       const N = Math.max(8, Math.min(48, Math.ceil((2 * Rpx / h) / 10)));
@@ -840,14 +879,13 @@ export function createDiscPaint2D() {
         const u = (s < 0 ? -0.5 + i / N : 0.5 - i / N) * Math.PI, cu = Math.cos(u), su = Math.sin(u);
         const wx = p0[0] * ch + v[0] * ch * su - s * n[0] * sh * cu, wy = p0[1] * ch + v[1] * ch * su - s * n[1] * sh * cu, wz = p0[2] * ch - s * n[2] * sh * cu;
         const px = cx + (Rpx * wx) / wz, py = cy - (Rpx * wy) / wz;
-        if (push) push.push([px, py]);
-        else if (s < 0 && i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+        if (s < 0 && i === 0) path.moveTo(px, py); else path.lineTo(px, py);
       }
-      if (path) path.closePath();
+      path.closePath();
     };
     const band = (l, half) => {
       const path = new Path2D();
-      if (o.kind === 'H') {
+      if (hyp) {
         if (isKlein) { traceKleinBand(path, l.n, half); return path; }
         const n = l.n, ch = Math.cosh(half), sh = Math.sinh(half);
         // the two curves at the distance `half` from the line with normal n: p(t) cosh(half) +- n sinh(half)
@@ -863,22 +901,21 @@ export function createDiscPaint2D() {
           projectInto(G, _projV, _proj);
           if (firstPt) { path.moveTo(_proj[0], _proj[1]); firstPt = false; } else path.lineTo(_proj[0], _proj[1]);
         }
-      } else if (l.a && l.b) {
-        const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], dl = Math.hypot(dx, dy) || 1;
-        const nx = -dy / dl, ny = dx / dl;
-        const P = (q, b) => [cx + scaleE * (q[0] + nx * b), cy - scaleE * (q[1] + ny * b)];
-        [P(l.a, half), P(l.b, half), P(l.b, -half), P(l.a, -half)].forEach((q, i) => (i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1])));
       } else {
-        const big = Math.hypot(W, H) / scaleE, nx = -l.t[1], ny = l.t[0];
-        const P = (a, b) => [cx + scaleE * (l.p[0] + l.t[0] * a + nx * b), cy - scaleE * (l.p[1] + l.t[1] * a + ny * b)];
-        [P(-big, half), P(big, half), P(big, -half), P(-big, -half)].forEach((q, i) => (i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1])));
+        let corners;
+        if (l.a && l.b) {
+          const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], dl = Math.hypot(dx, dy) || 1;
+          const nx = -dy / dl, ny = dx / dl;
+          const P = (q, b) => [cx + scaleE * (q[0] + nx * b), cy - scaleE * (q[1] + ny * b)];
+          corners = [P(l.a, half), P(l.b, half), P(l.b, -half), P(l.a, -half)];
+        } else corners = planeBand(l, half, p);
+        corners.forEach((q, i) => (i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1])));
       }
       path.closePath();
       return path;
     };
 
     // (a band in the disc or the half-plane: the lune between its two curves, laid as two circular arcs)
-    const LUNE = 1;
     const arcIn = (x, y, r, sx, sy, ex, ey, inside) => {
       const s0 = Math.atan2(sy - y, sx - x), e0 = Math.atan2(ey - y, ex - x);
       let d = e0 - s0;
@@ -889,7 +926,7 @@ export function createDiscPaint2D() {
     const lune = (path, x1, y1, r1, x2, y2, r2, ax, ay, bx, by, inside) => {
       const p1 = arcIn(x1, y1, r1, ax, ay, bx, by, inside), q1 = arcIn(x2, y2, r2, bx, by, ax, ay, inside);
       const ar = ax * p1.my - p1.mx * ay + p1.mx * by - bx * p1.my + bx * q1.my - q1.mx * by + q1.mx * ay - ax * q1.my;
-      if ((ar >= 0) === (LUNE > 0)) {
+      if (ar >= 0) {
         path.moveTo(ax, ay); path.arc(x1, y1, r1, p1.s0, p1.e0, p1.ccw); path.arc(x2, y2, r2, q1.s0, q1.e0, q1.ccw);
       } else {
         const p2 = arcIn(x2, y2, r2, ax, ay, bx, by, inside), q2 = arcIn(x1, y1, r1, bx, by, ax, ay, inside);
@@ -923,7 +960,7 @@ export function createDiscPaint2D() {
       return true;
     };
     const lay = (path, slow, l, half) => {
-      if (o.kind !== 'H') { const q = band(l, half); if (q) slow.push(q); return; }
+      if (!hyp) { slow.push(band(l, half)); return; }
       if (isKlein) { traceKleinBand(path, l.n, half); return; }
       if (layHypLune(path, l, half)) return;
       if (isUhp) {
@@ -948,7 +985,7 @@ export function createDiscPaint2D() {
     };
     // (a band too narrow to draw, or out of sight: left out)
     const tooThin = (l) => {
-      if (o.kind !== 'H') return false;
+      if (!hyp) return false;
       if (isBand) return 2 * l.half * bandLineScale(G, l.n, 60) < BAND_MIN;
       if (isUhp) {
         const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny;
@@ -964,16 +1001,17 @@ export function createDiscPaint2D() {
     };
 
     if (o.woven) {
-      paintKagomeWeave(ctx, p, { LUNE, tooThin, layHypLune });
+      paintKagomeWeave(ctx, p, tooThin, layHypLune);
       return;
     }
 
+    const pxE = hyp ? Infinity : scaleE;
     for (const g of o.weave) {
       const rim = new Path2D(), body = new Path2D(), rimSlow = [], bodySlow = [], glow = g.on ? new Path2D() : null, glowSlow = [];
       for (const l of g.lines) {
         if (!(l.half > 0) || tooThin(l)) continue;
-        if (glow) lay(glow, glowSlow, l, l.half * 2.3 + (o.kind === 'H' ? 0 : 2 / scaleE));
-        lay(rim, rimSlow, l, l.half * 1.34 + (o.kind === 'H' ? 0 : 0.55 / scaleE)); lay(body, bodySlow, l, l.half);
+        if (glow) lay(glow, glowSlow, l, glowHalf(l.half, pxE));
+        lay(rim, rimSlow, l, rimHalf(l.half, pxE)); lay(body, bodySlow, l, l.half);
       }
       if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); for (const q of glowSlow) ctx.fill(q); }
       ctx.fillStyle = edgeInk(g.color, edge); ctx.fill(rim); for (const q of rimSlow) ctx.fill(q);
@@ -989,26 +1027,22 @@ export function createDiscPaint2D() {
   // a clip's soft edge left a hairline across every band painted again within it, and another a faint outline in
   // every gap. (Under the weave lie only the ground and a funnel's tint. A funnel's cuff is itself a line of the
   // weave, and no band crosses it: its band has no halo, which would only cut a pale strip into the tint beyond.)
-  // For the paths of a group to fill as one, every band and cell in them runs round the same way (LUNE): what is
+  // For the paths of a group to fill as one, every band and cell in them runs round the same way: what is
   // laid point by point is turned so (poly), and so are the lunes of the disc and the half-plane (lune).
-  function paintKagomeWeave(ctx, p, { LUNE, tooThin, layHypLune }) {
+  function paintKagomeWeave(ctx, p, tooThin, layHypLune) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, dark, ground, edge, funnels } = p;
+    const hyp = o.kind === 'H', pxE = hyp ? Infinity : scaleE;
     const poly = (path, pts) => {
       let a = 0;
       for (let i = 0, n = pts.length; i < n; i++) { const pt = pts[i], q = pts[(i + 1) % n]; a += pt[0] * q[1] - q[0] * pt[1]; }
-      const fwd = (a >= 0) === (LUNE > 0), n = pts.length;
+      const fwd = a >= 0, n = pts.length;
       for (let i = 0; i < n; i++) { const pt = pts[fwd ? i : n - 1 - i]; if (i) path.lineTo(pt[0], pt[1]); else path.moveTo(pt[0], pt[1]); }
       path.closePath();
     };
     // (a band point by point: the two curves at the distance `half` from the line, out to the edge of the picture)
     const ptsOf = (l, half) => {
-      const pts = [];
-      if (o.kind !== 'H') {
-        const big = Math.hypot(W, H) / scaleE, nx = -l.t[1], ny = l.t[0];
-        const P = (a, b) => [cx + scaleE * (l.p[0] + l.t[0] * a + nx * b), cy - scaleE * (l.p[1] + l.t[1] * a + ny * b)];
-        return [P(-big, half), P(big, half), P(big, -half), P(-big, -half)];
-      }
-      const n = l.n, ch = Math.cosh(half), sh = Math.sinh(half);
+      if (!hyp) return planeBand(l, half, p);
+      const pts = [], n = l.n, ch = Math.cosh(half), sh = Math.sinh(half);
       if (isBand) return bandCurve(G, n, half).concat(bandCurve(G, n, -half).reverse());
       if (isKlein || isUhp) {
         const h = Math.hypot(n[0], n[1]), p0 = [(n[2] * n[0]) / h, (n[2] * n[1]) / h, h], v = [n[1] / h, -n[0] / h, 0];
@@ -1042,7 +1076,7 @@ export function createDiscPaint2D() {
       return pts;
     };
     const layW = (path, l, half) => {
-      if (o.kind === 'H') {
+      if (hyp) {
         if (isKlein) {
           const n = l.n, s = Math.sinh(half), ch = Math.cosh(half), hh = n[0] * n[0] + n[1] * n[1], h = Math.sqrt(hh), k = hh + s * s;
           if (!(h > 1e-9)) return;
@@ -1057,23 +1091,22 @@ export function createDiscPaint2D() {
       const pts = ptsOf(l, half);
       if (pts.length >= 3) poly(path, pts);
     };
-    const E0 = o.kind === 'H' ? 0 : 0.55 / scaleE, GAP = o.gap || 0.5;
+    const GAP = o.gap || 0.5;
     const P = o.weave.map((g) => ({ g, halo: new Path2D(), rim: new Path2D(), body: new Path2D(), glow: g.on ? new Path2D() : null, any: false, ls: [] }));
-    const hyp = o.kind === 'H';
     let cmax = 0, nls = 0;
-    const cuffs = hyp && funnels ? funnels.map((f) => { const k = 1 / Math.sqrt(Math.max(1e-300, mdot(f.n, f.n))); return [f.n[0] * k, f.n[1] * k, f.n[2] * k]; }) : [];
+    const cuffs = hyp && funnels ? funnels.map((f) => unitLn(f.n)) : [];
     const onCuff = (n) => { for (const c of cuffs) if (Math.abs(Math.abs(mdot(n, c)) - 1) < 1e-6) return true; return false; };
     for (let gi = 0; gi < P.length; gi++) {
       const q = P[gi];
       for (const l of q.g.lines) {
         if (!(l.half > 0) || tooThin(l)) continue;
-        const rim = l.half * 1.34 + E0, halo = rim + l.half * GAP + (hyp ? 0 : 0.6 / scaleE);
-        if (q.glow) layW(q.glow, l, l.half * 2.3 + (hyp ? 0 : 2 / scaleE));
+        const rim = rimHalf(l.half, pxE), halo = gapHalf(l.half, GAP, pxE);
+        if (q.glow) layW(q.glow, l, glowHalf(l.half, pxE));
         if (!q.g.on) {
           // (each band's line for the cells below: its unit normal n, <x, n> = 0 on it; in the plane the normal
           // and the offset, n = (m0, m1, offset), and a point as (x, y, 1))
           let n;
-          if (hyp) { const v = l.n, k = 1 / Math.sqrt(Math.max(1e-300, mdot(v, v))); n = [v[0] * k, v[1] * k, v[2] * k]; }
+          if (hyp) n = unitLn(l.n);
           else { const m0 = -l.t[1], m1 = l.t[0]; n = [m0, m1, m0 * l.p[0] + m1 * l.p[1]]; }
           if (!(cuffs.length && onCuff(n))) layW(q.halo, l, halo);
           q.ls.push({ half: l.half, rim, halo, id: q.ls.length, gi, g: nls++, n, n0: n[0], n1: n[1], n2: n[2] });
@@ -1082,14 +1115,7 @@ export function createDiscPaint2D() {
         layW(q.rim, l, rim); layW(q.body, l, l.half); q.any = true;
       }
     }
-    const paint = (q, rim = q.rim, body = q.body) => fillBand(ctx, rim, body, q.g.color, edge);
-    let below = false;
-    for (const q of P) {
-      if (q.g.on || !q.any) continue;
-      if (below) { ctx.fillStyle = ground; ctx.fill(q.halo); }
-      paint(q);
-      below = true;
-    }
+    paintPile(ctx, P, ground, edge);
     // ---- the cells. Where a colour lies over one painted after it, it is painted again round each crossing: its
     // halo (ground, which cuts the gap in the band under it), its dark edge and its band, each as far along it as
     // the halo of the band under it reaches, the edge half a pixel further and the band a pixel, so that the soft
@@ -1105,7 +1131,7 @@ export function createDiscPaint2D() {
     // them so. Ordering each crossing's own neighbourhood instead, the order that breaks fewest of its crossings,
     // drew 16 of 101 crossings the wrong way on 33333 and 15 of 81 on 44444.)
     // (the cells and the coats, where they lie and in what order: kagome-geom.js, the card's painter's too. Laid here
-    // into paths, each running round the same way as the rest of its group's (LUNE). A cell or a coat less than a
+    // into paths, each running round the same way as the rest of its group's. A cell or a coat less than a
     // pixel across is left out, and a curve is cut as finely as it bends: as the card does at rest)
     const cells = new Map();
     const cellOf = (k) => {
@@ -1117,29 +1143,14 @@ export function createDiscPaint2D() {
       let ar = 0;
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; ar += buf[2 * i] * buf[2 * j + 1] - buf[2 * j] * buf[2 * i + 1]; }
       if (!Number.isFinite(ar)) return;
-      const fwd = (ar >= 0) === (LUNE > 0);
+      const fwd = ar >= 0;
       for (let i = 0; i < n; i++) { const k = fwd ? i : n - 1 - i; if (i) path.lineTo(buf[2 * k], buf[2 * k + 1]); else path.moveTo(buf[2 * k], buf[2 * k + 1]); }
     };
-    const NP = P.length;
     const ord2 = kagomeCells.lay(P, nls, cmax, hyp, G, W, H, scaleE, 1, 1, cellOf, emit);
-    for (let i = 0; i < NP; i++) {
-      const cl = cells.get(1024 + i);
-      if (!cl) continue;
-      ctx.fillStyle = ground; ctx.fill(cl.halo);
-      paint(P[i], cl.rim, cl.body);
-    }
-    for (const i of ord2) {
-      const cl = cells.get(2048 + i);
-      if (!cl) continue;
-      ctx.fillStyle = ground; ctx.fill(cl.halo);
-      paint(P[i], cl.rim, cl.body);
-    }
-    // (a band that is chosen: over everything, in the glow of a chosen collar)
-    for (const q of P) {
-      if (!q.g.on || !q.any) continue;
-      ctx.fillStyle = glowInk(dark); ctx.fill(q.glow);
-      paint(q);
-    }
+    const paintCell = (k, i) => { const cl = cells.get(k + i); if (cl) paintOver(ctx, cl, P[i].g.color, ground, edge); };
+    for (let i = 0; i < P.length; i++) paintCell(1024, i);
+    for (const i of ord2) paintCell(2048, i);
+    paintChosenBands(ctx, P, edge, dark);
   }
 
   // ---- collars, tier by tier; within a tier by width (a few buckets), so that a tier is a handful of strokes.
