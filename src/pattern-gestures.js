@@ -1,7 +1,7 @@
 // pattern-gestures.js — pointer, wheel, inertia, two-finger touch, and Safari trackpad gesture controller
 // extracted from disc.js. Attaches all input handlers and motion stepping methods directly onto the disc object `D`.
 
-import { dist, fromDisc, toDisc } from './hyp.js';
+import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { flingVelocity, gestureReleaseVelocity, stepCoastingTail, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf } from './release.js';
@@ -343,8 +343,6 @@ export function attachPatternGestures(
   const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
   /** Where the middle's point comes to that goes sx along the strip and sy up, in the plane's own unit. */
   const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
-  /** How much faster the middle goes up and down than a hand at the height y does that carries the pattern. */
-  const bandRise = (y) => { const G = geom(); return Math.min(2.5, 1 / Math.max(0.1, Math.cos((G.cy - y) / G.S))); };
   const activeChart = () => (D.kind === 'S' ? (D.sphereChart || 'globe') : D.kind === 'E' ? (D.euclidChart || 'plane') : D.chart);
   const coordAt = (at, x, y) => {
     if (!at) return null;
@@ -518,7 +516,6 @@ export function attachPatternGestures(
       p.lastAt = at;
       return;
     }
-    const starting = moved <= 5 && !many;
     if (p.pen && pts.size === 1) moved = Math.max(moved, off); else moved += Math.abs(ddx) + Math.abs(ddy);
     p.x = ev.clientX; p.y = ev.clientY;
     if (pts.size !== 1) {
@@ -828,7 +825,7 @@ export function attachPatternGestures(
   const MOUSE_PAN_TAU = 52, MOUSE_PAN_EPS = 1e-5;
   const MOUSE_TURN_TAU = 52, MOUSE_TURN_EPS = 1e-4;
   const WHEEL_STEPPED_MIN_MS = 22, WHEEL_STEPPED_GAP_MS = 250;
-  let lastWheel = -1e9, rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, frameMs = 8.3333, frameN = 0, lastGoodDt = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
+  let rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, frameMs = 8.3333, frameN = 0, lastGoodDt = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
   let wPxPerUnit = 0, wPrevPx = 0;
   let zRem = 0, zLead = 0, zm0 = 0, zm1 = 0, zm2 = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
   let tm0 = 0, tm1 = 0, tm2 = 0, tPrev = 0, turning = false, tAnchor = null;
@@ -939,7 +936,6 @@ export function attachPatternGestures(
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
   const softPos = { has: false, active: false, fresh: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, lastX: 0, lastY: 0, frames: 0 };
   let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
-  let softLastX = 0, softLastY = 0, softFrames = 0;
   const initSoftPos = (x, y) => {
     softPos.has = true; softPos.active = false;
     softPos.fresh = D.kind === 'H' && D.chart !== 'uhp' && D.chart !== 'band' && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx();
@@ -954,7 +950,7 @@ export function attachPatternGestures(
     softPos.has = false; softPos.active = false; softPos.fresh = false; softPos.seenInside = false;
     softPos.rx = 0; softPos.ry = 0; softPos.lx = 0; softPos.ly = 0;
     softPos.prev = 0; softPos.prevMag = 0; softPos.lastX = 0; softPos.lastY = 0; softPos.frames = 0;
-    softMoveAt = -1e9; softGapMs = 0; softStepPrev = 0; softLastX = softLastY = softFrames = 0;
+    softMoveAt = -1e9; softGapMs = 0; softStepPrev = 0;
   };
   const applySoftScreenStep = (oldX, oldY, newX, newY) => {
     if (D.kind === 'B') return;
@@ -1258,7 +1254,6 @@ export function attachPatternGestures(
     }
     if (wheelKind !== D.kind || wheelChart !== curChart) { clearPan(); wheelKind = D.kind; wheelChart = curChart; }
     if (Number.isFinite(ax) && Number.isFinite(ay)) wAnchor = [ax, ay];
-    lastWheel = when;
     let vx, vy, vCap = 0;
     if (D.kind === 'H') {
       const G = geom();
