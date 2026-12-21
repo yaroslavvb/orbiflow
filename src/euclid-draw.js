@@ -8,7 +8,7 @@ import { projectEuclidInto, euclidScaleAt, euclidMarkAngle } from './euclid-char
 import { BAND } from './euclidean.js';
 import {
   markShape, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, glowInk, markGlowInk, plateInk, generatorLineSample, arrowHeadPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
@@ -1046,7 +1046,7 @@ export function createEuclidDrawer(labelTracker) {
     }
 
     // ---- 6. Mirrors, Crosscaps, Translations, Open-band dashed lines, Segs, and Glides ----
-    const arrowOptsE = { size: 6.2, sizeAt: (ax, ay) => markArrowSize('E', G, ax, ay, 6.2, G.scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
+    const arrowOptsE = markArrowOpts('E', G, G.scaleE);
     const aSpecE = euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85);
     const eView = o.model?.st?.view || null;
     const stampAnchoredE = (headPath, p, ux, uy, sLo, sHi) => {
@@ -1331,10 +1331,9 @@ export function createEuclidDrawer(labelTracker) {
       const selMarks = new Path2D();
       let hasSelPort = false, hasSelMark = false;
       for (const c of conesShown) {
-        if (c.corner && !(ords && marked(ords[c.f]))) continue;
-        if (!selC.has(c.f)) continue;
+        if (isBend(c, ords) || !selC.has(c.f)) continue;
         eachConeScreen(c, (px, py, k, foreshort) => {
-          if (c.port && !c.corner) {
+          if (isPort(c)) {
             const rp = Math.max(2.2, Math.min(6.5, 0.075 * k * foreshort));
             if (rp >= 1.2) { selPorts.moveTo(px + rp, py); selPorts.arc(px, py, rp, 0, TAU); hasSelPort = true; }
             return;
@@ -1357,8 +1356,7 @@ export function createEuclidDrawer(labelTracker) {
     }
 
     for (const c of conesShown) {
-      if (c.port && !c.corner) continue;
-      if (c.corner && !(ords && marked(ords[c.f]))) continue;
+      if (isPort(c) || isBend(c, ords)) continue;
       if (over && !(big && big.has(c.f))) continue;
       if (big && big.has(c.f)) { bigCones.push(c); continue; }
       const ord = ords ? ords[c.f] : (c.order || 0);

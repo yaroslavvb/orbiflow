@@ -3,6 +3,7 @@
 
 import { apply3, describeIso, dot3, cross3, unit3, onH } from './tc-group.js';
 import { walkOf, flatCopies } from './tc-copies.js';
+import { isPort } from './marks.js';
 
 const sameVec3 = (u, v, tol = 1e-4) => {
   const s = tol * (1 + Math.abs(u[2]) + Math.abs(v[2]));
@@ -265,7 +266,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
     const bestScore = new Map();
     for (let i = 0; i < cones.length; i++) {
       const c = cones[i];
-      if (!c || !c.p || (c.port && !c.corner)) continue;
+      if (!c || !c.p || isPort(c)) continue;
       if ((selC && selC.has(c.f)) || (lit && lit.has(c.f))) { repByF.set(c.f, null); continue; }
       if (repByF.has(c.f) && repByF.get(c.f) === null) continue;
       const score = kind === 'H' ? (c.p[2] || 0) : kind === 'E' ? (c.p[0] * c.p[0] + c.p[1] * c.p[1]) : 0;
@@ -282,7 +283,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
       const hit = omit.hasPoint(xformPt(c.p));
       if (hit) { fOmit.set(f, true); anyOmit = true; }
     }
-    if (anyOmit) outCones = cones.filter((c) => !c || (c.port && !c.corner) || !fOmit.get(c.f));
+    if (anyOmit) outCones = cones.filter((c) => !c || isPort(c) || !fOmit.get(c.f));
   }
 
   let outLines = lines, outSegs = segs, outGlides = glides, outMirrors = mirrors;

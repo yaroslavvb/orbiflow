@@ -24,6 +24,7 @@ import { scene } from './pattern.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { describeIso, apply3, mul3, invIso } from './tc-group.js';
 import { mdot } from './hyp.js';
+import { isPort } from './marks.js';
 
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 const subNum = (n) => String(n).split('').map((d) => SUB[Number(d)] || d).join('');
@@ -211,7 +212,7 @@ function taggedPoints(m, sc, feats, byCut) {
   const out = [];
   const fin = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
   if (m.kind === 'H') {
-    for (const c of sc.cones || []) if (!(c.port && !c.corner) && fin(c.p)) out.push({ id: 'f' + c.f, p: c.p });
+    for (const c of sc.cones || []) if (!isPort(c) && fin(c.p)) out.push({ id: 'f' + c.f, p: c.p });
     for (const c of sc.corners || []) if (!c.ideal && fin(c.p)) out.push({ id: 'k' + c.k, p: c.p });
     for (const t of sc.tips || []) if (fin(t.X)) out.push({ id: 'k' + t.k, X: t.X });
     for (const i of sc.ideal || []) if (fin(i.X)) out.push({ id: i.tip && i.k !== undefined ? 'k' + i.k : 'f' + i.f, X: i.X });

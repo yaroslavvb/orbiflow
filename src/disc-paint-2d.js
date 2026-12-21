@@ -12,7 +12,7 @@ import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, markAngleChart, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialCurve, radialLineSeen } from './chart.js';
 import {
   markShape, markAngle, marked, isRingOrder, markBadge, MARK_MAX, MARK_UNIT, MARK_FADE,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowSize,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, markArrowOpts, isPort, isBend,
   mirrorInk, transInk, planeGlideInk, glowInk, markGlowInk, plateInk, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, traceCuspArrow, arrowHeadPath,
   mirrorInk4, transInk4, generatorLineSample,
   hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase,
@@ -374,8 +374,7 @@ export function computeMarkStatsFromArgs(a) {
   const _p = [0, 0, 0];
   for (let i = 0; i < conesShown.length; i++) {
     const c = conesShown[i];
-    if (c.port && !c.corner) continue;
-    if (c.corner && !(ords && marked(ords[c.f]))) continue;
+    if (isPort(c) || isBend(c, ords)) continue;
     if (over && !(big && big.has(c.f))) continue;
     projectPt2D(G, c.p, hypK, isDisc, cx, cy, Rpx, scaleE, _p);
     const px = _p[0], py = _p[1], k = _p[2];
@@ -1384,9 +1383,9 @@ export function createDiscPaint2D() {
       const selCones = [];
       let hasSelPort = false;
       for (const c of conesShown) {
-        if ((c.corner && !(ords && marked(ords[c.f]))) || !selC.has(c.f) || !projC(c.p)) continue;
+        if (isBend(c, ords) || !selC.has(c.f) || !projC(c.p)) continue;
         const px = _proj[0], py = _proj[1], k = _proj[2];
-        if (c.port && !c.corner) {
+        if (isPort(c)) {
           const rp = Math.max(2.2, Math.min(6.5, 0.075 * k));
           if (rp >= 1.2) { selPorts.moveTo(px + rp, py); selPorts.arc(px, py, rp, 0, TAU); hasSelPort = true; }
           continue;
@@ -1428,7 +1427,7 @@ export function createDiscPaint2D() {
       const hasFade = [false, false, false];
       if ((isFluid || usedGL) && selC.size) paintSelectedCones(false);
       for (const c of conesShown) {
-        if ((c.port && !c.corner) || (c.corner && !(ords && marked(ords[c.f]))) || (over && !(big && big.has(c.f)))) continue;
+        if (isPort(c) || isBend(c, ords) || (over && !(big && big.has(c.f)))) continue;
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
         if (!projC(c.p)) continue;
         const px = _proj[0], py = _proj[1], u = unitOf(c);
@@ -1467,13 +1466,13 @@ export function createDiscPaint2D() {
       if (selC.size) paintSelectedCones(true);
       if (isDomainGL && big && big.size) {
         for (const c of conesShown) {
-          if ((c.port && !c.corner) || (c.corner && !(ords && marked(ords[c.f]))) || !big.has(c.f)) continue;
+          if (isPort(c) || isBend(c, ords) || !big.has(c.f)) continue;
           paintBigCone(c, true);
         }
       }
       if (hasRingOrder) {
         for (const c of conesShown) {
-          if (c.port && !c.corner) continue;
+          if (isPort(c)) continue;
           const ord = ords ? ords[c.f] : 0;
           if (!isRingOrder(ord) || !projC(c.p)) continue;
           const rRes = markLocalRadius(_proj[2], kRef, unitOf(c));
@@ -1510,7 +1509,7 @@ export function createDiscPaint2D() {
     }
     if (!marksOff && !over && funnels && funnels.length) {
       const headByF = new Map();
-      const arrowOpts = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, p.scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
+      const arrowOpts = markArrowOpts(o.kind, G, p.scaleE);
       const baseHyp = hypBasePx(G);
       const hypAnchors = getHypLineAnchors(p.sc, o.model);
       for (const l of funnels) {
@@ -1579,7 +1578,7 @@ export function createDiscPaint2D() {
       const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D(), arcSolid = new Path2D();
       const selMirrors = [];
       let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false;
-      const arrowOpts = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
+      const arrowOpts = markArrowOpts(o.kind, G, scaleE);
       const baseHyp = hypBasePx(G);
       const hypAnchors = getHypLineAnchors(p.sc, o.model);
       for (const l of linesShown || []) {
@@ -1686,7 +1685,7 @@ export function createDiscPaint2D() {
       const big = Math.hypot(W, H) / scaleE + 2;
       const mirP = new Path2D(), crossP = new Path2D(), crossSolidE = new Path2D(), crossHeads = new Path2D();
       const transP = new Path2D(), transHeads = new Path2D();
-      const arrowOptsE = { size: 6.2, sizeAt: (ax, ay) => markArrowSize(o.kind, G, ax, ay, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 };
+      const arrowOptsE = markArrowOpts(o.kind, G, scaleE);
       const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false);
       const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85);
       const eView = o.model?.st?.view || null;

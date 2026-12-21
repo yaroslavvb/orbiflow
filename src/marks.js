@@ -132,6 +132,9 @@ export function markArrowSize(kind, G, x, y, baseSize = 6.2, scaleE = 0, minSize
   return sz >= minSize ? sz : 0;
 }
 
+/** How the 2D painters lay a line's arrowheads (px): 6.2 large where the pattern is as large as it gets, 85 apart. */
+export const markArrowOpts = (kind, G, scaleE) => ({ size: 6.2, sizeAt: (x, y) => markArrowSize(kind, G, x, y, 6.2, scaleE), spacing: 85, minLen: 20, edgeMargin: 16 });
+
 /**
  * How large each point's mark may be, on the surface: MARK_ROOM of the way to the nearest wall of its cell, taken as
  * half the way to the nearest other marked point of the picture's list (a copy of another cone point or of itself, a
@@ -149,14 +152,14 @@ export function markArrowSize(kind, G, x, y, baseSize = 6.2, scaleE = 0, minSize
 export function markUnits(cones, count, hyp) {
   const first = new Array(count).fill(null), units = new Array(count).fill(MARK_UNIT);
   const off = hyp ? (p) => p[2] : (p) => p[0] * p[0] + p[1] * p[1];
-  for (const c of cones) { if (c.port && !c.corner) continue; const b = first[c.f]; if (!b || off(c.p) < off(b.p)) first[c.f] = c; }
+  for (const c of cones) { if (isPort(c)) continue; const b = first[c.f]; if (!b || off(c.p) < off(b.p)) first[c.f] = c; }
   for (let f = 0; f < count; f++) {
     const c = first[f];
     if (!c) continue;
     const p = c.p;
     let best = Infinity;
-    if (hyp) { for (const e of cones) { if (e === c || (e.port && !e.corner)) continue; const q = e.p, B = p[2] * q[2] - p[0] * q[0] - p[1] * q[1]; if (B > 1 + 1e-9 && B < best) best = B; } }
-    else for (const e of cones) { if (e === c || (e.port && !e.corner)) continue; const q = e.p, B = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (B > 1e-12 && B < best) best = B; }
+    if (hyp) { for (const e of cones) { if (e === c || isPort(e)) continue; const q = e.p, B = p[2] * q[2] - p[0] * q[0] - p[1] * q[1]; if (B > 1 + 1e-9 && B < best) best = B; } }
+    else for (const e of cones) { if (e === c || isPort(e)) continue; const q = e.p, B = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (B > 1e-12 && B < best) best = B; }
     if (best === Infinity) continue;
     const d = hyp ? Math.acosh(best) : Math.sqrt(best);
     units[f] = Math.max(MARK_UNIT_MIN, Math.min(MARK_UNIT, (MARK_ROOM * d) / 2));
@@ -165,6 +168,9 @@ export function markUnits(cones, count, hyp) {
 }
 /** Is it an order a mark is drawn for? (2, 3, 4, ...; not a cusp's, not an end of a handle) */
 export const marked = (n) => Number.isFinite(n) && n >= 2;
+/** Two places of the picture's list that bear no mark: a port (where commas stand at a cusp or a handle's waist), and a mirror's bend (a corner with no order). */
+export const isPort = (c) => c.port && !c.corner;
+export const isBend = (c, orders) => c.corner && !(orders && marked(orders[c.f]));
 /** Orders at or above this render as a clean ring (plus crisp integer badge when radius >= MARK_BADGE_R). */
 export const MARK_RING_MIN = 10;
 /** Minimum screen radius (px) at which an integer badge ('13', '30') is drawn inside/over a ring mark. */
