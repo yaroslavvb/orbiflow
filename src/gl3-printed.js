@@ -101,6 +101,7 @@ export const PRINTED_FRAGMENT = `
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies;
 uniform mat3 uSource;
+uniform float uDiscReach;
 vec2 sampleAt(vec2 p) {
   if (uFrame.z == 0.) return uSheet ? (vec3(p,1.) * uSource).xy : p;
   if (uSheet) {
@@ -108,6 +109,16 @@ vec2 sampleAt(vec2 p) {
     if (r > 1.) discard;
     vec3 q = vec3(2.*p,1.+r) * uSource;
     p = q.xy / (q.z + (1.-r));
+  }
+  if (uDiscReach > 0.0) {
+    float rp = length(p);
+    if (rp > 1e-6) {
+      float clamped = min(0.99999, rp);
+      float rho = log((1.0 + clamped) / (1.0 - clamped));
+      float re = rho / uDiscReach;
+      if (uSheet && re > 1.0) discard;
+      p *= min(1.0, re) / rp;
+    }
   }
   return vec2(0.5) + vec2(0.47,-0.47)*p;
 }`;
@@ -158,6 +169,7 @@ export function createPrintPass(gl, program, unit) {
     gl.uniform4f(u.uRoll, 0, 1-f.face, 0, 0);
     gl.uniform4f(u.uFrame, f.x, f.y, +f.disc, f.face);
     if (u.uShiftX) gl.uniform1f(u.uShiftX, f.shiftX);
+    if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.reach || 0);
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     put(u.uSource, f.read);
     if (f.full) {

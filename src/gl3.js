@@ -485,9 +485,11 @@ export function createTorusTile(gl, changed) {
         if (tex) gl.deleteTexture(tex);
         w = width; h = height;
         tex = createTex2D(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT, gl.LINEAR);
-        const ext = fluidTile(source) && gl.getExtension?.('EXT_texture_filter_anisotropic');
+        // Enable anisotropic filtering for every curved-surface texture (not just fluid tiles) so handles viewed
+        // at grazing angles stay sharp (n-1220-112257, n-1219-151116, n-1220-114849).
+        const ext = gl.getExtension?.('EXT_texture_filter_anisotropic');
         if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+          Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       } else gl.bindTexture(gl.TEXTURE_2D, tex);
       if (source && tex) {
         // The first row is y = 0. The same canvas can carry a fresh picture every frame.

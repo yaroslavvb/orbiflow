@@ -525,7 +525,7 @@ export function createPageLoop(deps) {
     const m = getModel();
     const box = disc.rect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const chartNow = activeChart();
+    const chartNow = torusPrint?.chart() || activeChart();
     const patZoom = getPatZoom();
     const noRim = !m || m.kind === 'B'
       || (m.kind === 'E' && chartNow !== 'proj' && chartNow !== 'riemann')
@@ -571,7 +571,7 @@ export function createPageLoop(deps) {
     disc.kind = m.kind;
     const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
     if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
-    disc.setChart(activeChart(), uhpAngle);
+    disc.setChart(torusPrint?.chart() || activeChart(), torusPrint?.chart() ? 0 : uhpAngle);
     lastDrawnDark = isDark();
     if (m.kind === 'S') disc.setPeircePan(m.st.peircePan);
     if (m.kind === 'E') {
@@ -599,7 +599,7 @@ export function createPageLoop(deps) {
         });
       } else {
         disc.draw({
-          kind: m.kind, chart: activeChart(), uhpAngle,
+          kind: m.kind, chart: torusPrint?.chart() || activeChart(), uhpAngle: torusPrint?.chart() ? 0 : uhpAngle,
           euclidSubtype: subE, riemannView, cellScale: disc.cellScale,
           scene: emptySc, weave: null, woven: false,
           collar: [], levelGap: 0, commas: EMPTY_COMMAS,
@@ -707,7 +707,7 @@ export function createPageLoop(deps) {
     disc.kind = m.kind;
     const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
     if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
-    disc.setChart(activeChart(), uhpAngle);
+    disc.setChart(torusPrint?.chart() || activeChart(), torusPrint?.chart() ? 0 : uhpAngle);
     lastDrawnDark = isDark();
     if (m.kind === 'E') {
       if (disc.setRiemannView) disc.setRiemannView(riemannView);
@@ -846,7 +846,7 @@ export function createPageLoop(deps) {
     const { movingOverlay, rest } = phase;
     const box2 = disc.rect();
     const dpr2 = Math.min(2, window.devicePixelRatio || 1);
-    const chartNow = activeChart();
+    const chartNow = torusPrint?.chart() || activeChart();
     const marksAnchor = marksOn();
     const omitGen = marksAnchor && typeof getOmitGen === 'function' ? getOmitGen() : null;
     const omitKey = omitGen && omitGen.omit ? '|' + omitGen.omit.key : '';
@@ -1019,7 +1019,7 @@ export function createPageLoop(deps) {
     const thetaNow = figureTheta();
     const fluidDomainNow = fluid.domain ? fluid.domain() : null;
     const drawOptsBase = {
-      kind: m.kind, chart: chartNow, uhpAngle, scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
+      kind: m.kind, chart: chartNow, uhpAngle: torusPrint?.chart() ? 0 : uhpAngle, scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
       ...(m.kind === 'E' ? { euclidSubtype: subE || 'wallpaper', riemannView, cellScale: disc.cellScale } : null),
       collar: wantCollar ? collar : [],
       levelGap: drawPlan.ripples ? rippleStep(m) : 0,

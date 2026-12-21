@@ -6,6 +6,32 @@ import { printedShape } from './printed-shapes.js';
 import { modelOfEuclid } from './euclidean.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
+import { apply, inv } from './hyp.js';
+import { doubleDomain } from './double-domain.js';
+import { radialParam } from './radial-chart.js';
+import { radialViewDraws } from './plan-views.js';
+
+// True when all four hexagons of the oo fundamental domain sit inside 92% of the equidistant disc radius,
+// so switching the offscreen texture to `equi` gives uniform texel density on both handles without clipping
+// when Pattern is panned far off-centre.
+export function fitsEqui(model, reach) {
+  if (!(reach > 0)) return false;
+  const dom = doubleDomain(model);
+  if (!dom || !model?.geo?.hex) return false;
+  const read = inv(dom.camera);
+  const limit = Math.cosh(0.92 * reach);
+  for (let i = 0; i < 2; i++) {
+    const verts = model.geo.hex[i].verts;
+    for (let p = 0; p < 2; p++) {
+      const F = dom.frames[i][p];
+      for (const v of verts) {
+        const q = apply(read, apply(F, v));
+        if (!(q[2] <= limit)) return false;
+      }
+    }
+  }
+  return true;
+}
 
 export function torusCell(model, print) {
   if (model?.kind !== 'E' || model.st?.key !== 'o') return null;
@@ -46,11 +72,14 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
   function reset(mode, patZoom) {
     zoom = patZoom;
     const model = getModel(), id = mode && mode !== 'tiled' && printedShape(model);
-    cell = id === 'double' ? { disc: true } : id ? periodCell(model, getPrint().kind) : null;
+    const printKind = getPrint().kind;
+    const ra = id === 'double' && radialViewDraws(printKind) ? radialParam('equi') : 0;
+    const useEqui = ra > 0 && fitsEqui(model, ra);
+    cell = id === 'double' ? (useEqui ? { disc: true, reach: ra } : { disc: true }) : id ? periodCell(model, printKind) : null;
     shape = cell ? printedUnfold(model, cell) : null;
     updateRoll();
     if (!cell || mode !== 'paint') { stage.setTorusTile?.(null); tile = ctx = null; return; }
-    disc.setChart(cell.disc ? 'disc' : 'plane');
+    disc.setChart(useEqui ? 'equi' : cell.disc ? 'disc' : 'plane', 0);
     // The off-screen stage is square. Leave a gutter on every side.
     disc.setZoom(cell.disc ? 1 : 4.7 / (cell.span * disc.cellScale));
   }
@@ -61,6 +90,11 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
   }
   function paint() {
     if (!cell || getPrint().torusMode !== 'paint') return;
+    if (cell.disc && cell.reach !== undefined && radialParam('equi') !== cell.reach) {
+      reset(getPrint().torusMode, zoom);
+      onCellChange?.();
+      return;
+    }
     if (!cell.disc) {
       const next = periodCell(getModel(), getPrint().kind);
       if (next && next.key !== cell.key) {
@@ -80,7 +114,7 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
     }
     const box = stage2.getBoundingClientRect();
     if (!box.width || !box.height || (!cell.disc && !disc.scaleE)) return;
-    const size = Math.min(1024, Math.round(box.width * Math.min(2, window.devicePixelRatio || 1)));
+    const size = Math.min(2048, Math.round(box.width * Math.min(2, window.devicePixelRatio || 1)));
     if (!tile) {
       tile = document.createElement('canvas');
       ctx = tile.getContext('2d', { alpha: false });
@@ -109,5 +143,9 @@ export function createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDa
     const [a,b,c,d] = cell.basis ?? [1,0,0,1];
     stage.setTorusTile?.(tile, pitch*Math.hypot(a,b), pitch*Math.hypot(c,d));
   }
-  return { reset, paint, unfold, get fluidCell() { return fluidCell(); }, get tiled() { return journey?.tile === 1; } };
+  function chart() {
+    if (!cell || getPrint().torusMode !== 'paint') return '';
+    return cell.disc ? (cell.reach !== undefined ? 'equi' : 'disc') : 'plane';
+  }
+  return { reset, paint, unfold, chart, get fluidCell() { return fluidCell(); }, get tiled() { return journey?.tile === 1; } };
 }

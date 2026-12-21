@@ -380,7 +380,11 @@ export function emitPlate(G, p, deco, th, beads) {
   const toW = (u, v, h) => [p.c[0] - u, p.c[1] + h, p.c[2] + v];
   // Resample open-mouth plate contours (*∞∞∞, *23∞, *∞, *|*|*) to smooth, uniform Euclidean arclength so radial grid lines
   // never bunch into dense spoke ridges at narrow ideal mouths while preserving exact corner & mouth endpoints.
-  const hasMouths = !!((pl.horns && pl.horns.length) || (pl.halfFunnels && pl.halfFunnels.length)), sheet = hasMouths ? plateSheet(pl) : null;
+  // Pure mirror-polygon plates (*642, *237, *238, *333, *442, *632, ...) also use the C-infinity plateSheet dome
+  // (n-1220-114650) so sharp polygon corners never induce a C1 ridge along rays from (0, 0) to the vertices.
+  const hasMouths = !!((pl.horns && pl.horns.length) || (pl.halfFunnels && pl.halfFunnels.length));
+  const useSheet = !pl.round && !pl.hemisphere && (hasMouths || !(pl.interiorCones && pl.interiorCones.length));
+  const sheet = useSheet ? plateSheet({ ...pl, horns: pl.horns || [] }) : null;
   // (the sheet's normal at (u, v), from the sheet itself: on the mouths, where the plate's own grid ends and an open end's
   // begins, both have this one)
   const tilt = (u, v, e = 2e-3) => safeNorm([sheet(u + e, v) - sheet(u - e, v), 2 * e, sheet(u, v - e) - sheet(u, v + e)]);
@@ -424,7 +428,7 @@ export function emitPlate(G, p, deco, th, beads) {
   // (a piece of the sphere itself, `pl.round`: its rows run along the great circles from its middle to its edge,
   // and each point has the sphere's own normal)
   const ball = pl.round || null;
-  const M = ball ? 24 : hasMouths ? 28 : centerCone ? 24 : 14;
+  const M = ball ? 24 : hasMouths ? 28 : centerCone ? 24 : sheet ? 20 : 14;
   const grid = Array.from({ length: M + 1 }, () => new Array(N));
   const uGrid = Array.from({ length: M + 1 }, () => new Float64Array(N));
   const vGrid = Array.from({ length: M + 1 }, () => new Float64Array(N));
@@ -497,12 +501,13 @@ export function emitPlate(G, p, deco, th, beads) {
     for (let j = 0; j < N; j++) {
       let nrm;
       if (ball) nrm = gridN[i][j];
+      else if (sheet && !hasMouths) nrm = tilt(uGrid[i][j], vGrid[i][j]);
       else if (i === 0) {
         if (centerCone) {
           const bj = contour[j], bl = Math.hypot(bj.u, bj.v) || 1;
           const sl = Math.sqrt(Math.max(1, (centerCone.order === Infinity ? 12 : centerCone.order) ** 2 - 1));
           nrm = safeNorm([(bj.u / bl) * sl, 1, -(bj.v / bl) * sl], [0, 1, 0]);
-        } else nrm = [0, 1, 0];
+        } else nrm = sheet ? tilt(0, 0) : [0, 1, 0];
       } else nrm = (i === M && mouthN.get(j)) || safeNorm(nAccum[i][j], [0, 1, 0]);
       G.put(grid[i][j], nrm, bodyCol, gridT[i][j], 0);
     }
@@ -581,9 +586,11 @@ export function emitPlate(G, p, deco, th, beads) {
     const col = sel ? th.hi : (th.cut || th.ink);
     const pts = arc.pts || [];
     for (let k = 0; k + 1 < pts.length; k += 2) {
-      const a = add(p.c, pts[k]), b = add(p.c, pts[k + 1]);
-      extrudeCurve(G, [[a[0], a[1] + 0.016, a[2]], [b[0], b[1] + 0.016, b[2]]], false, 0.016, col, 6);
-      extrudeCurve(G, [[a[0], a[1] - 0.016, a[2]], [b[0], b[1] - 0.016, b[2]]], false, 0.016, col, 6);
+      const a0 = add(p.c, pts[k]), b0 = add(p.c, pts[k + 1]);
+      const ay = sheet && !hasMouths ? p.c[1] + sheet(p.c[0] - a0[0], a0[2] - p.c[2]) : a0[1];
+      const by = sheet && !hasMouths ? p.c[1] + sheet(p.c[0] - b0[0], b0[2] - p.c[2]) : b0[1];
+      extrudeCurve(G, [[a0[0], ay + 0.016, a0[2]], [b0[0], by + 0.016, b0[2]]], false, 0.016, col, 6);
+      extrudeCurve(G, [[a0[0], ay - 0.016, a0[2]], [b0[0], by - 0.016, b0[2]]], false, 0.016, col, 6);
     }
   }
 }
