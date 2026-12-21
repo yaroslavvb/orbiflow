@@ -92,8 +92,8 @@ export function createPageFidelity(deps) {
     if (!renderer) return;
     lastGlRendererSeen = renderer;
     if (governor) {
-      if (typeof governor.reclassify === 'function') { governor.reclassify(gl); governor.reclassify(renderer); }
-      try { meter.setQualityNow(governor.snapshot()); } catch { /* ignore */ }
+      governor.reclassify(gl); governor.reclassify(renderer);
+      try { setQualityNow(governor.snapshot()); } catch { /* ignore */ }
       page.pane.knobsSnap = getKnobs();
     }
     if (skipLog) skipLog.refreshDevice();
@@ -124,10 +124,11 @@ export function createPageFidelity(deps) {
   });
 
   const {
-    latencyMeter, syncMon, fidelity, screenLink,
-    markViewSwitch, checkViewSwitch, maybeScheduleNonFluidProbe, maybeScheduleSurfaceProbe,
+    latencyMeter, syncMon, fidelity, screenLink, looker, inTurn,
+    markViewSwitch, checkViewSwitch, maybeScheduleNonFluidProbe, maybeScheduleSurfaceProbe, clearSurfaceProbe,
     triggerImmediateProbe, scheduleGlErrorCheck, noteGpuMetrics, ensureFidelityGlAttached,
-    scheduleFidelityReadback, schedulePaintLatency, sizeLatencyCanvas, meterFace, paintLatency,
+    scheduleFidelityReadback, clearFidelityReadbackTimer, schedulePaintLatency, sizeLatencyCanvas, meterFace, paintLatency,
+    markMetaDirty, setQualityNow, getQualityNow, noteDragCadenceFrame, setTcDiscrepancy,
     recordFrame: meterRecordFrame, endStreak: meterEndStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   } = meter;
   const panDrift = createPanDrift({ emit: (kind, evidence) => fidelity.recordAnomaly(kind, evidence) });
@@ -151,7 +152,7 @@ export function createPageFidelity(deps) {
     if (replayMotion) replayMotion.seams.frame(frame);
     else if (skipLog && !skipLog.isPaused()) unfoldSeams.frame(frame);
   }
-  const jetMotion = createJetMotion({ tc: createTcDiscrepancy({ onReading: meter.setTcDiscrepancy }),
+  const jetMotion = createJetMotion({ tc: createTcDiscrepancy({ onReading: setTcDiscrepancy }),
     emit: (kind, evidence) => fidelity.recordAnomaly(kind, { ...evidence, cooldownMs: 0 }) });
   // Replays pause uploads. Keep measuring locally without mixing replay
   // observations into either the live anomaly stream or the next run.
@@ -313,9 +314,9 @@ export function createPageFidelity(deps) {
       edges: printEdges(page.print.kind),
     });
     if (ghostRes?.counted) {
-      meter.markMetaDirty();
+      markMetaDirty();
       schedulePaintLatency(ghostRes.ghostFrames === 1);
-      skipLog?.recordGhosting?.();
+      skipLog?.recordGhosting();
     }
     return ghostRes;
   }
@@ -327,7 +328,7 @@ export function createPageFidelity(deps) {
       sampleSurface3dGhosting(t, pace);
       const fstate = typeof getFstate === 'function' ? getFstate() : null;
       if (fstate) fstate.notifiedSurface3 = true;
-      skipLog?.noteFrameRendered?.(null, {
+      skipLog?.noteFrameRendered(null, {
         pane: 'surface',
         ...(fstate?.hasConsumedInputSeq ? { consumedInputSeq: fstate.consumedInputSeq } : {}),
       });
@@ -348,31 +349,31 @@ export function createPageFidelity(deps) {
     baseIters: initStats && Number.isFinite(initStats.pressureIters) ? initStats.pressureIters : undefined,
     onTierChange: (snap) => {
       const prevTier = prevGovTier;
-      meter.setQualityNow(snap || meter.getQualityNow());
+      setQualityNow(snap || getQualityNow());
       if (snap && Number.isFinite(snap.tier)) prevGovTier = snap.tier;
       if (prevTier >= 0 && snap && snap.tier !== prevTier) {
         fidelity.noteTransition('tier-change', { fromTier: prevTier, toTier: snap.tier, reason: snap.reason, mode: snap.mode, abrupt: false });
-        skipLog?.recordTierChange?.({
+        skipLog?.recordTierChange({
           kind: 'tier', fromTier: prevTier, toTier: snap.tier, reason: snap.reason,
           mode: snap.mode, gpuClass: snap.gpuClass, recentGpuSkipPct: snap.recentGpuSkipPct,
         });
       }
-      meter.markMetaDirty();
+      markMetaDirty();
       paintLatency(true);
       page.pane.knobsSnap = getKnobs();
       if (page.view.m && onTierInvalidate) onTierInvalidate();
     },
   });
   page.pane.knobsSnap = getKnobs();
-  meter.setQualityNow(governor.snapshot());
+  setQualityNow(governor.snapshot());
   // (it goes by the runs of late frames, the count its limits were set by; the line's skips are the pictures left out: vsync.js)
   const skipRuns = { stats: () => syncMon.runStats() };
-  prevGovTier = Number.isFinite(meter.getQualityNow()?.tier) ? meter.getQualityNow().tier : 0;
+  prevGovTier = Number.isFinite(getQualityNow()?.tier) ? getQualityNow().tier : 0;
 
   function holdTier(next) {
     const snap = governor.setTier(next);
-    try { meter.setQualityNow(governor.snapshot()); } catch { /* as it was */ }
-    meter.markMetaDirty();
+    try { setQualityNow(governor.snapshot()); } catch { /* as it was */ }
+    markMetaDirty();
     paintLatency(true);
     return snap;
   }
@@ -464,16 +465,16 @@ export function createPageFidelity(deps) {
     if (nowMs - lastWavesProbeAt < minGap) return;
     const wavesEl = c2El.parentElement?.querySelector?.('canvas.waves-gl') || null;
     if (!wavesEl || wavesEl.width < 32 || wavesEl.height < 32) return;
-    const kind = page.print.kind || '', here = meter.inTurn();
+    const kind = page.print.kind || '', here = inTurn();
     const take = (pixels) => here(() => {
       if (isPageHiddenNow() || !isShown2() || (page.print.kind || '') !== kind) return;
       const popsBefore = fidelity.pops(), gradeBefore = fidelity.grade();
       fidelity.sampleCanvasPixels(pixels, 32, 32, { ...opts, flipY: false });
       if (fidelity.pops() !== popsBefore || fidelity.grade() !== gradeBefore) {
-        meter.markMetaDirty();
+        markMetaDirty();
         schedulePaintLatency(true);
       }
-      if (fidelity.pops() > popsBefore) skipLog?.onPopsChanged?.();
+      if (fidelity.pops() > popsBefore) skipLog?.onPopsChanged();
     });
     // Look at waves-gl in this very frame: the compositor's swap clears its preserveDrawingBuffer:false backbuffer.
     // (with no ground under it: where a piece of the picture is missing the meter finds black, and on the dark page's ground it would not)
@@ -481,7 +482,7 @@ export function createPageFidelity(deps) {
     const paint = (g) => { g.clearRect(0, 0, 32, 32); g.drawImage(wavesEl, 0, 0, 32, 32); marks(g); };
     let asked = false;
     try {
-      asked = meter.looker.lookAt(wavesEl, null, take, (g) => { g.clearRect(0, 0, 32, 32); marks(g); }) || meter.looker.look(paint, take);
+      asked = looker.lookAt(wavesEl, null, take, (g) => { g.clearRect(0, 0, 32, 32); marks(g); }) || looker.look(paint, take);
       if (!asked) {
         if (!wavesProbeCtx) {
           const c = document.createElement('canvas');
@@ -510,7 +511,7 @@ export function createPageFidelity(deps) {
       ppt: wPpt, simPpt: wPpt, drsScale: wScale, source: print ? print.kind : 'waves',
       canvasW: wGl?.w || c2El?.width || 0, canvasH: wGl?.h || c2El?.height || 0,
     }, exposurePx);
-    if (fidelity.grade() !== gradeBefore) { meter.markMetaDirty(); schedulePaintLatency(true); }
+    if (fidelity.grade() !== gradeBefore) { markMetaDirty(); schedulePaintLatency(true); }
     return { ppt: wPpt, simPpt: wPpt, drsScale: wScale };
   }
 
@@ -547,7 +548,7 @@ export function createPageFidelity(deps) {
       ppt, simPpt, drsScale: sc, source: pKind,
       canvasW: c2El?.width || 0, canvasH: c2El?.height || 0, dyeRes: faceSz,
     }, exposurePx);
-    if (fidelity.grade() !== gradeBefore) { meter.markMetaDirty(); schedulePaintLatency(true); }
+    if (fidelity.grade() !== gradeBefore) { markMetaDirty(); schedulePaintLatency(true); }
 
     const fastCollarNow = Boolean(ls?.coarseCollar || fstate?.fastCollar);
     const inLodStillNow = Boolean(fstate?.inLodStill);
@@ -580,7 +581,7 @@ export function createPageFidelity(deps) {
         const lastFrameBlurred = getLastFrameBlurred();
         const duringMotion = !!(fstate.didMove || fstate.keepMoving || fstate.animating || fstate.restSnap || lastFrameBlurred);
         fidelity.noteTransition('drs-snap', { t, fromScale: fromDrs, toScale: toDrs, abrupt: false, duringMotion });
-        skipLog?.recordTierChange?.({ kind: 'drs-snap', fromDrs, toDrs, reason: (fstate.restSnap || lodGov.justRestored) ? 'rest-snap' : 'lod-drs' });
+        skipLog?.recordTierChange({ kind: 'drs-snap', fromDrs, toDrs, reason: (fstate.restSnap || lodGov.justRestored) ? 'rest-snap' : 'lod-drs' });
         lastNonFluidTransitionKind = 'drs-snap';
       } else if (reducedChanged || collarChanged || lodStillChanged || slidingChanged || scaleOrPptJump) {
         const trKind = (reducedChanged || collarChanged || lodStillChanged || slidingChanged) ? 'lod-switch' : 'quality-switch';
@@ -590,7 +591,7 @@ export function createPageFidelity(deps) {
           t, fromReduced: prevLodReduced, toReduced: reducedNow, fromScale: fromDrs, toScale: toDrs,
           fromPpt: +prevNonFluidPpt.toFixed(2), toPpt: +ppt.toFixed(2), lodSource: lodSourceNow, renderPath: pathNow, duringMotion,
         });
-        skipLog?.recordTierChange?.({ kind: trKind, fromDrs, toDrs, reason: lodSourceNow });
+        skipLog?.recordTierChange({ kind: trKind, fromDrs, toDrs, reason: lodSourceNow });
         lastNonFluidTransitionKind = trKind;
       }
       prevLodReduced = reducedNow;
@@ -795,9 +796,9 @@ export function createPageFidelity(deps) {
         edges: printEdges(print?.kind),
       });
       if (ghostRes?.counted) {
-        meter.markMetaDirty();
+        markMetaDirty();
         schedulePaintLatency(ghostRes.ghostFrames === 1);
-        skipLog?.recordGhosting?.();
+        skipLog?.recordGhosting();
       }
     }
   }
@@ -845,32 +846,27 @@ export function createPageFidelity(deps) {
   function sampleDrag(f) {
     const { ctx, t, disc, playCtrl, fstate, box, camMotion, activeDraw, shown2Now, holdingNow, slidingNow, zoomActiveGlobal, turnPx, stepPxCombined, wheelActiveNow } = f;
     const wheelKindNow = getDisc()?.wheelKind?.() || '';
-    let dragCadRes = null;
-    if (typeof fidelity.sampleDragCadence === 'function') {
-      const popsBefore = fidelity.pops();
-      dragCadRes = fidelity.sampleDragCadence({
-        drew: !!(activeDraw && shown2Now),
-        holding: holdingNow, moving: !!(fstate.didMove || zoomActiveGlobal),
-        wheeling: wheelActiveNow, wheelKind: wheelKindNow,
-        playing: playCtrl.getPlay()?.kind === 'go', coasting: !!(disc.moving() && !holdingNow),
-        sliding: slidingNow, zooming: zoomActiveGlobal,
-        stepPx: stepPxCombined, turnPx,
-        dxPx: (camMotion?.shiftUv?.[0] || 0) * (box?.width || 0),
-        dyPx: (camMotion?.shiftUv?.[1] || 0) * (box?.height || 0),
-        dtMs: (ctx.dtSec || 1 / 60) * 1000, t,
-      });
-      if (fidelity.pops() > popsBefore) { meter.markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); }
-    }
-    if (typeof meter.noteDragCadenceFrame === 'function') {
-      meter.noteDragCadenceFrame(t, {
-        holding: holdingNow,
-        moving: !!(fstate.didMove || zoomActiveGlobal),
-        drew: !!activeDraw,
-        stepPx: camMotion ? stepPxCombined : null,
-        jerk: !!dragCadRes?.jerk,
-        stall: dragCadRes?.stall,
-      });
-    }
+    const popsBefore = fidelity.pops();
+    const dragCadRes = fidelity.sampleDragCadence({
+      drew: !!(activeDraw && shown2Now),
+      holding: holdingNow, moving: !!(fstate.didMove || zoomActiveGlobal),
+      wheeling: wheelActiveNow, wheelKind: wheelKindNow,
+      playing: playCtrl.getPlay()?.kind === 'go', coasting: !!(disc.moving() && !holdingNow),
+      sliding: slidingNow, zooming: zoomActiveGlobal,
+      stepPx: stepPxCombined, turnPx,
+      dxPx: (camMotion?.shiftUv?.[0] || 0) * (box?.width || 0),
+      dyPx: (camMotion?.shiftUv?.[1] || 0) * (box?.height || 0),
+      dtMs: (ctx.dtSec || 1 / 60) * 1000, t,
+    });
+    if (fidelity.pops() > popsBefore) { markMetaDirty(); schedulePaintLatency(true); skipLog?.onPopsChanged(); }
+    noteDragCadenceFrame(t, {
+      holding: holdingNow,
+      moving: !!(fstate.didMove || zoomActiveGlobal),
+      drew: !!activeDraw,
+      stepPx: camMotion ? stepPxCombined : null,
+      jerk: !!dragCadRes?.jerk,
+      stall: dragCadRes?.stall,
+    });
   }
 
   let prevCanvasDimsKey = '', lastResKey = '';
@@ -922,7 +918,7 @@ export function createPageFidelity(deps) {
     if (jets && shown2Now && m?.kind === 'E' && disc.euclidChart === 'riemann' &&
         print?.kind !== 'draw' && (fstate.drewPattern2 || fstate.drewNonFluid2) && !isPageHiddenNow()) {
       (replayMotion?.pole || riemannPole).frame({ t, geom: disc.euclidGeom, canvas: c2El,
-        fluid: isFluidNow, waves: isWavesNow, looker: meter.looker,
+        fluid: isFluidNow, waves: isWavesNow, looker,
         limited: (print?.kind === 'weave' || print?.kind === 'kagome') && disc.renderPath?.() === '2d' });
     }
     const ring = replayMotion?.ring || ringWrap;
@@ -944,7 +940,7 @@ export function createPageFidelity(deps) {
       if (QUALITY_TRANSITION_KINDS.has(tr.kind) && !(tr.kind === 'child-init' && tr.initial)) {
         hadQualityTransition = true;
         if (tr.fromPx && tr.toPx && tr.fromPx !== tr.toPx) noteResChanged();
-        skipLog?.recordTierChange?.(tr);
+        skipLog?.recordTierChange(tr);
       }
     }
     f.hadQualityTransition = hadQualityTransition;
@@ -1019,7 +1015,7 @@ export function createPageFidelity(deps) {
       if (pausedStarState.stars.length || pausedStarState.pending) resetPausedStarProbe();
     } else {
       const chartKey = `${m?.kind || 'H'}:${chartNow}:${curW}x${curH}:${fm.wPx}x${fm.hPx}`;
-      const fidGen = fidelity.canvasGeneration?.() ?? 0;
+      const fidGen = fidelity.canvasGeneration();
       if (chartKey !== pausedStarState.chartKey || fidGen !== pausedStarState.fidGen) {
         resetPausedStarProbe();
         pausedStarState.chartKey = chartKey;
@@ -1215,9 +1211,9 @@ export function createPageFidelity(deps) {
               pausedStarState.trackCount = 0;
             }
             if (pop) {
-              meter.markMetaDirty();
+              markMetaDirty();
               schedulePaintLatency(true);
-              skipLog?.onPopsChanged?.();
+              skipLog?.onPopsChanged();
             }
           },
         });
@@ -1254,7 +1250,7 @@ export function createPageFidelity(deps) {
   }
 
   let cadenceBurstPos = -1, lastCadenceBurstAt = -1e9, hasSceneBaseline = false;
-  let lastIdleFidelitySampleAt = 0, skippedIdleFidelity = false, mobileFidBatchSeq = 0;
+  let lastIdleFidelitySampleAt = 0, skippedIdleFidelity = false;
   /** A frame that shows no scene, or one of another size, ends the burst, and what the next one would be compared with. */
   function restScene(f) {
     const { activeDraw, dyeNow, dimensionsChanged } = f;
@@ -1306,7 +1302,7 @@ export function createPageFidelity(deps) {
         }
         const cadenceDone = cadenceSlot === CADENCE_BURST_LEN - 1;
         const hasValidSpatial = fidelity.hasValidSpatial();
-        const kickIdx = typeof fidelity.pboKicks === 'function' ? fidelity.pboKicks() : (++mobileFidBatchSeq);
+        const kickIdx = fidelity.pboKicks();
         fidelity.sampleFrame(sceneTex, fm.wPx, fm.hPx, {
           shiftUv: camMotion.shiftUv, rotRad: camMotion.rotRad, aspect: curW / Math.max(1, curH),
           discMask: camMotion.discMask, isHyperbolicDisc, isUhPlane,
@@ -1399,16 +1395,16 @@ export function createPageFidelity(deps) {
     const notifiedSurface3ThisFrame = !!fstate.notifiedSurface3; fstate.notifiedSurface3 = false;
     const seqMeta = fstate.hasConsumedInputSeq ? { consumedInputSeq: fstate.consumedInputSeq } : {};
     if (drewPattern2ThisFrame) {
-      skipLog?.noteFrameRendered?.(gpuMFrame, { pane: 'pattern', ...seqMeta });
+      skipLog?.noteFrameRendered(gpuMFrame, { pane: 'pattern', ...seqMeta });
     }
     if (drewSurface3ThisFrame) {
       if (notifiedSurface3ThisFrame) {
-        if (gpuMFrame && !drewPattern2ThisFrame) skipLog?.sampleGpuMetrics?.(gpuMFrame);
+        if (gpuMFrame && !drewPattern2ThisFrame) skipLog?.sampleGpuMetrics(gpuMFrame);
       } else {
-        skipLog?.noteFrameRendered?.(!drewPattern2ThisFrame ? gpuMFrame : null, { pane: 'surface', ...seqMeta });
+        skipLog?.noteFrameRendered(!drewPattern2ThisFrame ? gpuMFrame : null, { pane: 'surface', ...seqMeta });
       }
     } else if (!drewPattern2ThisFrame && gpuMFrame && shown3Now && !shown2Now && activeDraw) {
-      skipLog?.noteFrameRendered?.(gpuMFrame, { pane: 'surface', ...seqMeta });
+      skipLog?.noteFrameRendered(gpuMFrame, { pane: 'surface', ...seqMeta });
     }
     f.drewNonFluid2ThisFrame = drewNonFluid2ThisFrame; f.drewSurface3ThisFrame = drewSurface3ThisFrame;
   }
@@ -1419,7 +1415,7 @@ export function createPageFidelity(deps) {
     if (!shown3Now || !drewSurface3ThisFrame) return;
     handleSample = null;
     if (guests.active() || isPageHiddenNow()) {
-      if (!shown2Now) meter.clearSurfaceProbe?.();
+      if (!shown2Now) clearSurfaceProbe();
     } else if (c3El && c3El.width >= 32 && c3El.height >= 32) {
       const st3Now = stage?.loopState?.(t);
       if (!st3Now?.animating && (stage?.handleStats || stage?.cutBandInfo) && handleTimer === null) {
@@ -1496,7 +1492,7 @@ export function createPageFidelity(deps) {
     const fidGradeNow = fidelity.grade();
     if (fidGradeNow !== prevFidGrade) {
       prevFidGrade = fidGradeNow;
-      skipLog?.noteGrade?.(fidGradeNow, fidelity.ppt());
+      skipLog?.noteGrade(fidGradeNow, fidelity.ppt());
     }
   }
 
@@ -1654,11 +1650,11 @@ export function createPageFidelity(deps) {
         loop.setPaused(true);
         rafGate.pause();
         restHandles();
-        meter.clearFidelityReadbackTimer?.();
-        meter.clearSurfaceProbe?.();
-        jetMotion?.interrupt?.();
-        jetMotion?.tc?.interrupt?.();
-        ringWrap?.frame?.(null);
+        clearFidelityReadbackTimer();
+        clearSurfaceProbe();
+        jetMotion.interrupt();
+        jetMotion.tc.interrupt();
+        ringWrap.frame(null);
         endStreak();
         syncMon.away();
         screenLink.pause();
@@ -1678,9 +1674,9 @@ export function createPageFidelity(deps) {
         getDisc()?.resetGpuMonitor?.();
         getFluid()?.resetGpuMonitor?.();
         getStage()?.resetGpuMonitor?.();
-        jetMotion?.interrupt?.();
-        jetMotion?.tc?.interrupt?.();
-        ringWrap?.frame?.(null);
+        jetMotion.interrupt();
+        jetMotion.tc.interrupt();
+        ringWrap.frame(null);
         screenLink.resume();
         if (skipLog) {
           skipLog.setIdleSleeping(false);
