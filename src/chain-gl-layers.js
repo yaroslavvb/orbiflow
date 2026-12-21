@@ -101,6 +101,15 @@ function uploadSubBuf(gl, vbo, buf, floatCount, byteOff = 0) {
   gl.bufferSubData(gl.ARRAY_BUFFER, byteOff, buf.subarray(0, floatCount));
 }
 
+/** The first `count` squares of ctx.coneBuf, which the cones' shader cuts to marks, dots, arcs and arrowheads. */
+function drawConeInsts(ctx, frame, count, clipRim, isEuclid = frame.isEuclid) {
+  const { gl, coneP } = ctx;
+  uploadSubBuf(gl, ctx.coneVbo, ctx.coneBuf, count * CONE_FLOATS);
+  bindChartProgram(ctx, frame, coneP, ctx.coneVao, isEuclid);
+  if (coneP.u.uClipRim) gl.uniform1f(coneP.u.uClipRim, clipRim);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+}
+
 function writeInstMat3(buf, idx, T, G = null) {
   const o = idx * 9;
   if (G && G.chartId === 1 && !G.deep) {
@@ -242,7 +251,7 @@ function drawGroundLayer(ctx, frame) {
 function drawEuclidOpenTintLayer(ctx, frame) {
   const { isEuclid, isEuclidRing, euclidGeom, isFluidMarks, lines, W, H, scaleE, G, dark, sharpLinear, gRgb, gCol, fboDpr } = frame;
   if (!isEuclid || !lines || !lines.length) return;
-  if (isEuclidRing && euclidGeom) {
+  if (isEuclidRing) {
     const radii = [];
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
@@ -1141,14 +1150,316 @@ function writeLineTip(buf, o, rOff, lOff, tip) {
   }
 }
 
+/** Arrowheads where `placed` puts them on a line, each of the size it was given there. */
+function pushPlacedArrows(arrowInsts, placed, col) {
+  for (let k = 0; k < placed.length; k++) {
+    const pk = placed[k];
+    arrowInsts.push({ x: pk.x, y: pk.y, r: pk.size, ang: pk.ang, col });
+  }
+}
+
+/**
+ * The lines of a frieze bent into a ring: one along the strip is a circle round the ring's middle, any other a curve cut
+ * into chords. Returns whether a circle is among them.
+ */
+function layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst) {
+  const { euclidGeom: Ge, dark, sharpLinear, gRgb, gCol, lines, segs, glides } = frame;
+  const { _pA, _pB } = ctx;
+  let hasRingCircles = false;
+  const ringHalf = Ge.ringHalf || DEFAULT_RING_HALF;
+  const halfWMir = fluidRing ? 0.55 : 0.65;
+  const halfWCr = fluidRing ? 0.55 : 0.625;
+  const crossColE = toColor4Over(
+    fluidRing
+      ? (dark ? CROSS_COL_E_FLUID_DARK : CROSS_COL_E_FLUID_LIGHT)
+      : (dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT),
+    sharpLinear, gRgb, gCol,
+  );
+  const pushChord = (P, Q, halfW, col, dashOn, dashOff) => {
+    projectEuclidInto(Ge, P, _pA);
+    projectEuclidInto(Ge, Q, _pB);
+    pushLineInst(0, 0, 0, halfW, _pA[0], _pA[1], _pB[0], _pB[1], col, dashOn, dashOff, 1, 0);
+  };
+  const pushRingLine = (p, t, halfW, col, dashOn, dashOff) => {
+    const tl = Math.hypot(t[0], t[1]) || 1, ux = t[0] / tl, uy = t[1] / tl;
+    if (Math.abs(uy) < 1e-4) {
+      const r = Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, p[1] / Ge.ringKappa)));
+      if (!(r >= 0.5)) return;
+      let dOn = dashOn, dOff = dashOff;
+      if (dOn > 0) {
+        const per = dOn + dOff, circ = 2 * Math.PI * r;
+        const sc = circ / (per * Math.max(1, Math.round(circ / per)));
+        dOn *= sc; dOff *= sc;
+      }
+      pushLineInst(Ge.cx, Ge.cy, r, halfW, 0, Math.PI, 0, 0, col, dOn, dOff, 0, 0);
+      pushLineInst(Ge.cx, Ge.cy, r, halfW, Math.PI, Math.PI, 0, 0, col, dOn, dOff, 0, 0);
+      hasRingCircles = true;
+      return;
+    }
+    const N = 64, big = 10;
+    for (let i = 0; i < N; i++) {
+      const s0 = -big + (2 * big * i) / N, s1 = -big + (2 * big * (i + 1)) / N;
+      pushChord([p[0] + ux * s0, p[1] + uy * s0, 1], [p[0] + ux * s1, p[1] + uy * s1, 1], halfW, col, dashOn, dashOff);
+    }
+  };
+  if (lines) for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l || !l.p || !l.t) continue;
+    if (l.mirror) pushRingLine(l.p, l.t, halfWMir, mirrorCol, 0, 0);
+    else if (l.cross) pushRingLine(l.p, l.t, halfWCr, crossColE, 7, 5);
+    else if (l.trans) pushRingLine(l.p, l.t, fluidRing ? 0.575 : 0.65, transCol, 0, 0);
+  }
+  if (segs) for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
+    if (!Array.isArray(seg) || seg.length < 2) continue;
+    const a = seg[0], b = seg[1], xm = 0.5 * (a[0] + b[0]);
+    if (xm < -ringHalf - 1e-6 || xm >= ringHalf - 1e-6) continue;
+    if (Math.abs(a[0] - b[0]) < 1e-4) {
+      pushChord(a, b, halfWMir, mirrorCol, 0, 0);
+    } else {
+      const N = 16;
+      for (let k = 0; k < N; k++) {
+        const t0 = k / N, t1 = (k + 1) / N;
+        pushChord([a[0] + t0 * (b[0] - a[0]), a[1] + t0 * (b[1] - a[1]), 1], [a[0] + t1 * (b[0] - a[0]), a[1] + t1 * (b[1] - a[1]), 1], halfWMir, mirrorCol, 0, 0);
+      }
+    }
+  }
+  if (glides) for (let i = 0; i < glides.length; i++) {
+    const g = glides[i];
+    if (g && g.p && g.t) pushRingLine(g.p, g.t, halfWCr, crossColE, 7, 5);
+  }
+  return hasRingCircles;
+}
+
+/** The lines of the flat plane, each a straight one from beyond one side of the picture to beyond the other. */
+function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
+  const { W, H, G, scaleE, dark, sharpLinear, gRgb, gCol, lines, segs, glides, pen } = frame;
+  const big = Math.hypot(W, H) / Math.max(1e-6, scaleE) + 2;
+  const halfDiag = 0.5 * Math.hypot(W, H) + 20, midX = 0.5 * W, midY = 0.5 * H;
+  const crossColE = toColor4Over(dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT, sharpLinear, gRgb, gCol);
+  const specE = euclidDashSpec(scaleE / Math.max(1e-6, frame.zoom || 1), false);
+  const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, frame.zoom || 1), 85);
+  const eView = frame.view || frame.model?.st?.view || null;
+  const eArrowG = { cx: G.cx, cy: G.cy, scaleE };
+  const pushInfE = (l, halfW, col, dashOn, dashOff, withArrows = false) => {
+    const px0 = G.cx + scaleE * l.p[0], py0 = G.cy - scaleE * l.p[1];
+    const tl = Math.hypot(l.t[0], l.t[1]) || 1, tx = l.t[0] / tl, ty = -l.t[1] / tl;
+    if (Math.abs((px0 - midX) * (-ty) + (py0 - midY) * tx) > halfDiag) return;
+    const dx = scaleE * l.t[0] * big, dy = -scaleE * l.t[1] * big;
+    const ax = px0 - dx, ay = py0 - dy, bx = px0 + dx, by = py0 + dy;
+    const sEndA = dashOn > 0 ? euclidLineCoord(eView, l, l.p[0] - l.t[0] * big, l.p[1] - l.t[1] * big) : 0;
+    const dashTip = dashOn > 0 ? { x: specE.periodE, y: specE.dashE, z: sEndA, w: scaleE } : null;
+    pushLineInst(0, 0, 0, halfW, ax, ay, bx, by, col, dashOn, dashOff, 1, 0, dashTip);
+    if (withArrows) {
+      const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
+      if (seg) {
+        const minSz = 1.1 * pen;
+        pushPlacedArrows(arrowInsts, euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, {
+          size: 6.2 * pen,
+          sizeAt: (px, py) => markArrowSize('E', G, px, py, 6.2 * pen, scaleE, minSz),
+        }), col);
+      }
+    }
+  };
+  if (lines) for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l.p || !l.t) continue;
+    if (l.mirror) pushInfE(l, 0.65 * pen, mirrorCol, 0, 0);
+    else if (l.cross) pushInfE(l, 0.625 * pen, crossColE, 7 * pen, 5 * pen, true);
+    else if (l.trans) pushInfE(l, (frame.fluidMarks ? 0.575 : 0.65) * pen, transCol, 0, 0, true);
+  }
+  if (segs) for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
+    if (Array.isArray(seg) && seg.length >= 2) {
+      pushLineInst(0, 0, 0, 0.65 * pen, G.cx + scaleE * seg[0][0], G.cy - scaleE * seg[0][1], G.cx + scaleE * seg[1][0], G.cy - scaleE * seg[1][1], mirrorCol, 0, 0, 1, 0);
+    }
+  }
+  if (glides) for (let i = 0; i < glides.length; i++) {
+    const g = glides[i];
+    if (g && g.p && g.t) pushInfE(g, 0.625 * pen, crossColE, 7 * pen, 5 * pen, true);
+  }
+}
+
+/** The whole lines of the hyperbolic plane, with their arrows and the funnels' cuffs'. */
+function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
+  const { W, H, G, isUhp, isBand, isKlein, scaleE, dark, sharpLinear, gRgb, gCol, hiCol, lines, selK, useCull, pen } = frame;
+  const halfWidth = frame.fluidMarks ? 0.55 : 0.65;
+  const crossColH = toColor4Over(dark ? CROSS_COL_H_DARK : CROSS_COL_H_LIGHT, sharpLinear, gRgb, gCol);
+  const arcColH = toColor4Over(dark ? ARC_COL_H_DARK : ARC_COL_H_LIGHT, sharpLinear, gRgb, gCol);
+  const vTopUhp = (G.y0 + 8) / G.S;
+  const baseHyp = hypBasePx(G);
+  const hypAnchors = frame.scene && frame.model ? getHypLineAnchors(frame.scene, frame.model) : null;
+  const emitHypLine = (rawN, halfW, col, dashOn, dashOff, dashTip = null) => {
+    let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
+    const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
+    if (!(nn > 1e-9)) return;
+    n0 /= nn; n1 /= nn; n2 /= nn;
+    if (isUhp) {
+      const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
+      n0 = rx; n1 = ry;
+      const a = n2 - n1, b = n2 + n1;
+      if (Math.abs(a) <= 1e-4) {
+        if (Math.abs(n0) < 1e-6) return;
+        const sg = n0 >= 0 ? 1 : -1;
+        const uhpX = (v) => G.cx + G.S * ((b + a * v * v) / (n0 + sg * Math.sqrt(Math.max(0, 1 - a * a * v * v))));
+        pushLineInst(n0, n1, n2, halfW, uhpX(0), G.y0, uhpX(vTopUhp), G.y0 - G.S * vTopUhp, col, dashOn, dashOff, 0, 1, dashTip);
+        return;
+      }
+      const sx = G.cx + G.S * (n0 / a), rPx = G.S / Math.abs(a);
+      if (sx + rPx < -10 || sx - rPx > W + 10 || rPx < 0.4) return;
+      pushLineInst(n0, n1, n2, halfW, sx + rPx, G.y0, sx - rPx, G.y0, col, dashOn, dashOff, 0, 1, dashTip);
+      return;
+    }
+    if (isBand) {
+      if (bandLineScale(G, [n0, n1, n2])) pushLineInst(-n1, n0, n2, halfW, 0, 0, 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
+      return;
+    }
+    if (isKlein) {
+      const h = Math.hypot(n0, n1);
+      if (!(h > 1e-9)) return;
+      const phi = Math.atan2(n1, n0), al = Math.acos(Math.max(-1, Math.min(1, n2 / h)));
+      const ax = G.cx + G.Rpx * Math.cos(phi + al), ay = G.cy - G.Rpx * Math.sin(phi + al);
+      const bx = G.cx + G.Rpx * Math.cos(phi - al), by = G.cy - G.Rpx * Math.sin(phi - al);
+      if (useCull && !clipSegmentRect(ax, ay, bx, by, -16, -16, W + 16, H + 16)) return;
+      pushLineInst(n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, 0, 1, dashTip);
+      return;
+    }
+    const L = discLine([n0, n1, n2], G.cx, G.cy, G.Rpx);
+    if (!L) return;
+    if (useCull) {
+      if (Number.isFinite(L.R) && L.R < 1e7) {
+        const px = Math.max(0, Math.min(W, L.Cx)), py = Math.max(0, Math.min(H, L.Cy));
+        const fx = L.Cx < 0.5 * W ? W : 0, fy = L.Cy < 0.5 * H ? H : 0;
+        if (Math.hypot(px - L.Cx, py - L.Cy) > L.R + 16 || Math.hypot(fx - L.Cx, fy - L.Cy) < L.R - 16) return;
+      } else if (!clipSegmentRect(L.ax, L.ay, L.bx, L.by, -16, -16, W + 16, H + 16)) {
+        return;
+      }
+    }
+    pushLineInst(n0, n1, n2, halfW, L.ax, L.ay, L.bx, L.by, col, dashOn, dashOff, 0, 1, dashTip);
+  };
+  const emitDashed = (l, arc, halfW, col, dashOn) => {
+    const anc = hypAnchors && hypAnchors.get(l);
+    const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, arc);
+    const phaseH = anc ? hypLinePhase(l.n, anc.q, spec.periodH).phaseH : 0;
+    emitHypLine(l.n, halfW, col, dashOn, 5, { x: spec.periodH, y: spec.dashH, z: phaseH, w: 1 });
+  };
+
+  const pushHypArrows = (item, rawN, orient, size, col) => {
+    const anc = hypAnchors && hypAnchors.get(item), minSz = 1.1 * pen;
+    if (anc) {
+      const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
+      const { s0 } = hypLinePhase(rawN, anc.q, aSpec.periodH);
+      pushPlacedArrows(arrowInsts, hypLineArrowPlacements(G, { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp, isBand, isKlein }, rawN, orient, aSpec, s0, {
+        size,
+        sizeAt: (px, py) => markArrowSize('H', G, px, py, size, scaleE, minSz),
+      }), col);
+    } else {
+      const runs = hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, rawN, orient);
+      const arrowOpts = { spacing: 85, minLen: 20, edgeMargin: 16 };
+      for (let r = 0; r < runs.length; r++) {
+        const placed = polylineArrowPlacements(runs[r], arrowOpts);
+        for (let k = 0; k < placed.length; k++) {
+          const pk = placed[k];
+          const sz = markArrowSize('H', G, pk.x, pk.y, size, scaleE, minSz);
+          if (sz > 0) arrowInsts.push({ x: pk.x, y: pk.y, r: sz, ang: pk.ang, col });
+        }
+      }
+    }
+  };
+  if (lines && lines.length) {
+    const selList = [];
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i], sel = !!((l.mirror || l.cross || l.trans) && selK && selK.has(l.c));
+      if (sel) selList.push(l);
+      else if (l.mirror) emitHypLine(l.n, halfWidth, mirrorCol, 0, 0);
+      else if (l.cross) emitDashed(l, false, halfWidth, crossColH, 7);
+      else if (l.trans) emitHypLine(l.n, halfWidth, transCol, 0, 0);
+      else if (l.arc) emitDashed(l, true, 0.525, arcColH, 3);
+      if (l.mirror) continue;
+      if (l.cross) pushHypArrows(l, l.n, l.orient || 1, 6.0, sel ? hiCol : crossColH);
+      else if (l.trans) pushHypArrows(l, l.n, l.orient || 1, 6.2, sel ? hiCol : transCol);
+    }
+    for (let i = 0; i < selList.length; i++) {
+      emitHypLine(selList[i].n, 3.0, hiCol, 0, 0);
+      emitHypLine(selList[i].n, 0.65, selList[i].trans ? transCol : mirrorCol, 0, 0);
+    }
+  }
+  if (!frame.marksOff && frame.funnels && frame.funnels.length) {
+    const fColors = frame.colors;
+    for (let i = 0; i < frame.funnels.length; i++) {
+      const fn = frame.funnels[i];
+      funnelView(G, fn.n, G.Rpx, funnelSeen);
+      if (funnelSeen[0]) continue;
+      const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
+      const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
+      pushHypArrows(fn, fn.n, fn.orient || 1, 6.2, fCol);
+    }
+  }
+}
+
+/** The mirror of a crown: stretches of line from corner to corner, each fading towards the cusps it runs to (`tips`). */
+function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
+  const { W, H, G, isDisc, isUhp, isBand, chartScale, segs, useCull } = frame;
+  if (!segs || !segs.length) return;
+  const { _pA, _pB } = ctx, halfWidth = frame.fluidMarks ? 0.55 : 0.65;
+  const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, FADE_LEVELS = 8, FADE_SCALE = Math.sqrt(FADE_LO / FADE_HI);
+  const tipCache = new Map();
+  const makeTip = (T) => {
+    if (!T) return null;
+    let tip = tipCache.get(T);
+    if (tip !== undefined) return tip;
+    const pt = projectIdeal(G, T);
+    const r1 = pt.atInf ? 0 : isDisc ? Math.sqrt((4 * G.Rpx * FADE_HI) / T[2]) : Math.sqrt(4 * pt.rad * FADE_HI);
+    if (r1 > SMALL) {
+      const least = r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) / FADE_LEVELS;
+      tip = { atInf: false, x: pt.x, y: pt.y, r0: r1 * FADE_SCALE, r1, least };
+    } else tip = { atInf: !!pt.atInf, r1: 0 };
+    tipCache.set(T, tip);
+    return tip;
+  };
+  for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i], a = seg[0], b = seg[1], spread = seg[2], tips = seg[3];
+    // (a line has nowhere more than four times its spread to itself: one with too little is not drawn at all, nor one off
+    //  the picture, but in the half-plane for those that run to the cusp at infinity)
+    const thin = spread !== undefined && 4 * chartScale * spread <= FADE_LO;
+    if (!isUhp && thin) continue;
+    projectInto(G, a, _pA);
+    projectInto(G, b, _pB);
+    let ax = _pA[0], ay = _pA[1], bx = _pB[0], by = _pB[1];
+    if (!Number.isFinite(ax + ay + bx + by)) continue;
+    if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
+    const off = useCull && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24));
+    if (!isUhp && off) continue;
+    const tip0 = tips && tips.length > 0 ? makeTip(tips[0]) : null;
+    const tip1 = tips && tips.length > 1 ? makeTip(tips[1]) : null;
+    if ((thin || off) && !((tip0 && tip0.atInf) || (tip1 && tip1.atInf))) continue;
+    let n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
+    const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
+    if (!(nn > 0)) continue;
+    n0 /= nn; n1 /= nn; n2 /= nn;
+    if (isUhp) {
+      const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
+      n0 = rx; n1 = ry;
+      const aU = n2 - n1;
+      if (useCull && Math.abs(aU) > 1e-4) {
+        const sxU = G.cx + G.S * (n0 / aU), rU = G.S / Math.abs(aU);
+        if (sxU + rU < -10 || sxU - rU > W + 10 || rU < 0.3) continue;
+      }
+    }
+    if (isBand) { const t = n0; n0 = -n1; n1 = t; }
+    if (isUhp && Math.abs(n2 - n1) <= 1e-4 && (ay < -2000 || by < -2000)) {
+      if (ay < -20 && by < -20) continue;
+      if (ay < -20) { const t = (-20 - by) / (ay - by); ax = bx + t * (ax - bx); ay = -20; }
+      else if (by < -20) { const t = (-20 - ay) / (by - ay); bx = ax + t * (bx - ax); by = -20; }
+    }
+    pushLineInst(n0, n1, n2, halfWidth, ax, ay, bx, by, mirrorCol, 0, 0, 1, 1, tip0, tip1);
+  }
+}
+
 function drawLinesAndIdealLayer(ctx, frame) {
   if (!frame.drawLines) return;
-  const {
-    W, H, G, isEuclid, isEuclidRing, euclidGeom, isFluidMarks, isDisc, isUhp, isBand, isKlein, scaleE, chartScale,
-    dark, sharpLinear, gRgb, gCol, hiCol, mirrorInk, inkLin,
-    lines, segs, glides, ideal, selC, selK, useCull, pen,
-  } = frame;
-  const { gl, lineP, lineVbo, lineVao, lineStripVao, coneP, coneVbo, coneVao, _pA, _pB } = ctx;
+  const { W, H, isEuclid, isEuclidRing, isFluidMarks, isKlein, dark, sharpLinear, gRgb, gCol, mirrorInk, ideal } = frame;
+  const { gl, lineP, lineVbo, lineVao, lineStripVao } = ctx;
 
   let lineCount = 0;
   let hasRingCircles = false;
@@ -1169,311 +1480,17 @@ function drawLinesAndIdealLayer(ctx, frame) {
   };
 
   const fluidRing = !!(isEuclidRing && (isFluidMarks || frame.fluidMarks));
-  const halfWidth = frame.fluidMarks ? 0.55 : 0.65;
   const mirrorFallback = fluidRing ? mirrorInk4Fluid(dark) : mirrorInk4(dark, frame.fluidMarks && !isEuclid);
   const mirrorCol = toColor4Over(parseCssColor(mirrorInk, mirrorFallback), sharpLinear, gRgb, gCol);
   const transColBase = transInk4(dark, frame.fluidMarks || fluidRing);
   const transCol = toColor4Over([transColBase[0], transColBase[1], transColBase[2], transColBase[3]], sharpLinear, gRgb, gCol);
   const arrowInsts = [];
-  const pushArrowRuns = (runs, size, col) => {
-    const arrowOpts = { spacing: 85, minLen: 20, edgeMargin: 16 };
-    const kind = isEuclid ? 'E' : 'H';
-    const minSz = 1.1 * pen;
-    for (let r = 0; r < runs.length; r++) {
-      const placed = polylineArrowPlacements(runs[r], arrowOpts);
-      for (let k = 0; k < placed.length; k++) {
-        const pk = placed[k];
-        const sz = markArrowSize(kind, isEuclidRing && euclidGeom ? euclidGeom : G, pk.x, pk.y, size, scaleE, minSz);
-        if (sz > 0) arrowInsts.push({ x: pk.x, y: pk.y, r: sz, ang: pk.ang, col });
-      }
-    }
-  };
 
-  if (isEuclid && isEuclidRing && euclidGeom) {
-    const Ge = euclidGeom;
-    const ringHalf = Ge.ringHalf || DEFAULT_RING_HALF;
-    const halfWMir = fluidRing ? 0.55 : 0.65;
-    const halfWCr = fluidRing ? 0.55 : 0.625;
-    const crossColE = toColor4Over(
-      fluidRing
-        ? (dark ? CROSS_COL_E_FLUID_DARK : CROSS_COL_E_FLUID_LIGHT)
-        : (dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT),
-      sharpLinear, gRgb, gCol,
-    );
-    const pushRingLine = (p, t, halfW, col, dashOn, dashOff) => {
-      const tl = Math.hypot(t[0], t[1]) || 1, ux = t[0] / tl, uy = t[1] / tl;
-      if (Math.abs(uy) < 1e-4) {
-        const r = Ge.ringMid * Math.exp(Math.max(-6, Math.min(6, p[1] / Ge.ringKappa)));
-        if (!(r >= 0.5)) return;
-        let dOn = dashOn, dOff = dashOff;
-        if (dOn > 0) {
-          const per = dOn + dOff, circ = 2 * Math.PI * r;
-          const sc = circ / (per * Math.max(1, Math.round(circ / per)));
-          dOn *= sc; dOff *= sc;
-        }
-        pushLineInst(Ge.cx, Ge.cy, r, halfW, 0, Math.PI, 0, 0, col, dOn, dOff, 0, 0);
-        pushLineInst(Ge.cx, Ge.cy, r, halfW, Math.PI, Math.PI, 0, 0, col, dOn, dOff, 0, 0);
-        hasRingCircles = true;
-        return;
-      }
-      const N = 64, big = 10;
-      for (let i = 0; i < N; i++) {
-        const s0 = -big + (2 * big * i) / N, s1 = -big + (2 * big * (i + 1)) / N;
-        projectEuclidInto(Ge, [p[0] + ux * s0, p[1] + uy * s0, 1], _pA);
-        projectEuclidInto(Ge, [p[0] + ux * s1, p[1] + uy * s1, 1], _pB);
-        pushLineInst(0, 0, 0, halfW, _pA[0], _pA[1], _pB[0], _pB[1], col, dashOn, dashOff, 1, 0);
-      }
-    };
-    if (lines) for (let i = 0; i < lines.length; i++) {
-      const l = lines[i];
-      if (!l || !l.p || !l.t) continue;
-      if (l.mirror) pushRingLine(l.p, l.t, halfWMir, mirrorCol, 0, 0);
-      else if (l.cross) pushRingLine(l.p, l.t, halfWCr, crossColE, 7, 5);
-      else if (l.trans) pushRingLine(l.p, l.t, fluidRing ? 0.575 : 0.65, transCol, 0, 0);
-    }
-    if (segs) for (let i = 0; i < segs.length; i++) {
-      const seg = segs[i];
-      if (!Array.isArray(seg) || seg.length < 2) continue;
-      const a = seg[0], b = seg[1], xm = 0.5 * (a[0] + b[0]);
-      if (xm < -ringHalf - 1e-6 || xm >= ringHalf - 1e-6) continue;
-      if (Math.abs(a[0] - b[0]) < 1e-4) {
-        projectEuclidInto(Ge, a, _pA);
-        projectEuclidInto(Ge, b, _pB);
-        pushLineInst(0, 0, 0, halfWMir, _pA[0], _pA[1], _pB[0], _pB[1], mirrorCol, 0, 0, 1, 0);
-      } else {
-        const N = 16;
-        for (let k = 0; k < N; k++) {
-          const t0 = k / N, t1 = (k + 1) / N;
-          projectEuclidInto(Ge, [a[0] + t0 * (b[0] - a[0]), a[1] + t0 * (b[1] - a[1]), 1], _pA);
-          projectEuclidInto(Ge, [a[0] + t1 * (b[0] - a[0]), a[1] + t1 * (b[1] - a[1]), 1], _pB);
-          pushLineInst(0, 0, 0, halfWMir, _pA[0], _pA[1], _pB[0], _pB[1], mirrorCol, 0, 0, 1, 0);
-        }
-      }
-    }
-    if (glides) for (let i = 0; i < glides.length; i++) {
-      const g = glides[i];
-      if (g && g.p && g.t) pushRingLine(g.p, g.t, halfWCr, crossColE, 7, 5);
-    }
-  } else if (isEuclid) {
-    const big = Math.hypot(W, H) / Math.max(1e-6, scaleE) + 2;
-    const halfDiag = 0.5 * Math.hypot(W, H) + 20, midX = 0.5 * W, midY = 0.5 * H;
-    const crossColE = toColor4Over(dark ? CROSS_COL_E_DARK : CROSS_COL_E_LIGHT, sharpLinear, gRgb, gCol);
-    const specE = euclidDashSpec(scaleE / Math.max(1e-6, frame.zoom || 1), false);
-    const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, frame.zoom || 1), 85);
-    const eView = frame.view || frame.model?.st?.view || null;
-    const eArrowG = { cx: G.cx, cy: G.cy, scaleE };
-    const pushInfE = (l, halfW, col, dashOn, dashOff, withArrows = false) => {
-      const px0 = G.cx + scaleE * l.p[0], py0 = G.cy - scaleE * l.p[1];
-      const tl = Math.hypot(l.t[0], l.t[1]) || 1, tx = l.t[0] / tl, ty = -l.t[1] / tl;
-      if (Math.abs((px0 - midX) * (-ty) + (py0 - midY) * tx) > halfDiag) return;
-      const dx = scaleE * l.t[0] * big, dy = -scaleE * l.t[1] * big;
-      const ax = px0 - dx, ay = py0 - dy, bx = px0 + dx, by = py0 + dy;
-      const sEndA = dashOn > 0 ? euclidLineCoord(eView, l, l.p[0] - l.t[0] * big, l.p[1] - l.t[1] * big) : 0;
-      const dashTip = dashOn > 0 ? { x: specE.periodE, y: specE.dashE, z: sEndA, w: scaleE } : null;
-      pushLineInst(0, 0, 0, halfW, ax, ay, bx, by, col, dashOn, dashOff, 1, 0, dashTip);
-      if (withArrows) {
-        const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-        if (seg) {
-          const minSz = 1.1 * pen;
-          const placed = euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, {
-            size: 6.2 * pen,
-            sizeAt: (px, py) => markArrowSize('E', G, px, py, 6.2 * pen, scaleE, minSz),
-          });
-          for (let k = 0; k < placed.length; k++) {
-            const pk = placed[k];
-            arrowInsts.push({ x: pk.x, y: pk.y, r: pk.size, ang: pk.ang, col });
-          }
-        }
-      }
-    };
-    if (lines) for (let i = 0; i < lines.length; i++) {
-      const l = lines[i];
-      if (!l.p || !l.t) continue;
-      if (l.mirror) pushInfE(l, 0.65 * pen, mirrorCol, 0, 0);
-      else if (l.cross) pushInfE(l, 0.625 * pen, crossColE, 7 * pen, 5 * pen, true);
-      else if (l.trans) pushInfE(l, (frame.fluidMarks ? 0.575 : 0.65) * pen, transCol, 0, 0, true);
-    }
-    if (segs) for (let i = 0; i < segs.length; i++) {
-      const seg = segs[i];
-      if (Array.isArray(seg) && seg.length >= 2) {
-        pushLineInst(0, 0, 0, 0.65 * pen, G.cx + scaleE * seg[0][0], G.cy - scaleE * seg[0][1], G.cx + scaleE * seg[1][0], G.cy - scaleE * seg[1][1], mirrorCol, 0, 0, 1, 0);
-      }
-    }
-    if (glides) for (let i = 0; i < glides.length; i++) {
-      const g = glides[i];
-      if (g && g.p && g.t) pushInfE(g, 0.625 * pen, crossColE, 7 * pen, 5 * pen, true);
-    }
-  } else {
-    const crossColH = toColor4Over(dark ? CROSS_COL_H_DARK : CROSS_COL_H_LIGHT, sharpLinear, gRgb, gCol);
-    const arcColH = toColor4Over(dark ? ARC_COL_H_DARK : ARC_COL_H_LIGHT, sharpLinear, gRgb, gCol);
-    const vTopUhp = (G.y0 + 8) / G.S;
-    const baseHyp = hypBasePx(G);
-    const hypAnchors = frame.scene && frame.model ? getHypLineAnchors(frame.scene, frame.model) : null;
-    const emitHypLine = (rawN, halfW, col, dashOn, dashOff, dashTip = null) => {
-      let n0 = rawN[0], n1 = rawN[1], n2 = rawN[2];
-      const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
-      if (!(nn > 1e-9)) return;
-      n0 /= nn; n1 /= nn; n2 /= nn;
-      if (isUhp) {
-        const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
-        n0 = rx; n1 = ry;
-        const a = n2 - n1, b = n2 + n1;
-        if (Math.abs(a) <= 1e-4) {
-          if (Math.abs(n0) < 1e-6) return;
-          const sg = n0 >= 0 ? 1 : -1;
-          const uhpX = (v) => G.cx + G.S * ((b + a * v * v) / (n0 + sg * Math.sqrt(Math.max(0, 1 - a * a * v * v))));
-          pushLineInst(n0, n1, n2, halfW, uhpX(0), G.y0, uhpX(vTopUhp), G.y0 - G.S * vTopUhp, col, dashOn, dashOff, 0, 1, dashTip);
-          return;
-        }
-        const sx = G.cx + G.S * (n0 / a), rPx = G.S / Math.abs(a);
-        if (sx + rPx < -10 || sx - rPx > W + 10 || rPx < 0.4) return;
-        pushLineInst(n0, n1, n2, halfW, sx + rPx, G.y0, sx - rPx, G.y0, col, dashOn, dashOff, 0, 1, dashTip);
-        return;
-      }
-      if (isBand) {
-        if (bandLineScale(G, [n0, n1, n2])) pushLineInst(-n1, n0, n2, halfW, 0, 0, 0, 0, col, dashOn, dashOff, 0, 1, dashTip);
-        return;
-      }
-      if (isKlein) {
-        const h = Math.hypot(n0, n1);
-        if (!(h > 1e-9)) return;
-        const phi = Math.atan2(n1, n0), al = Math.acos(Math.max(-1, Math.min(1, n2 / h)));
-        const ax = G.cx + G.Rpx * Math.cos(phi + al), ay = G.cy - G.Rpx * Math.sin(phi + al);
-        const bx = G.cx + G.Rpx * Math.cos(phi - al), by = G.cy - G.Rpx * Math.sin(phi - al);
-        if (useCull && !clipSegmentRect(ax, ay, bx, by, -16, -16, W + 16, H + 16)) return;
-        pushLineInst(n0, n1, n2, halfW, ax, ay, bx, by, col, dashOn, dashOff, 0, 1, dashTip);
-        return;
-      }
-      const L = discLine([n0, n1, n2], G.cx, G.cy, G.Rpx);
-      if (!L) return;
-      if (useCull) {
-        if (Number.isFinite(L.R) && L.R < 1e7) {
-          const px = Math.max(0, Math.min(W, L.Cx)), py = Math.max(0, Math.min(H, L.Cy));
-          const fx = L.Cx < 0.5 * W ? W : 0, fy = L.Cy < 0.5 * H ? H : 0;
-          if (Math.hypot(px - L.Cx, py - L.Cy) > L.R + 16 || Math.hypot(fx - L.Cx, fy - L.Cy) < L.R - 16) return;
-        } else if (!clipSegmentRect(L.ax, L.ay, L.bx, L.by, -16, -16, W + 16, H + 16)) {
-          return;
-        }
-      }
-      pushLineInst(n0, n1, n2, halfW, L.ax, L.ay, L.bx, L.by, col, dashOn, dashOff, 0, 1, dashTip);
-    };
-
-    const pushHypArrows = (item, rawN, orient, size, col) => {
-      const anc = hypAnchors && hypAnchors.get(item);
-      if (anc) {
-        const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
-        const { s0 } = hypLinePhase(rawN, anc.q, aSpec.periodH);
-        const minSz = 1.1 * pen;
-        const placed = hypLineArrowPlacements(G, { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isUhp, isBand, isKlein }, rawN, orient, aSpec, s0, {
-          size,
-          sizeAt: (px, py) => markArrowSize('H', G, px, py, size, scaleE, minSz),
-        });
-        for (let k = 0; k < placed.length; k++) {
-          const pk = placed[k];
-          arrowInsts.push({ x: pk.x, y: pk.y, r: pk.size, ang: pk.ang, col });
-        }
-      } else {
-        pushArrowRuns(hypLineScreenRuns(G, W, H, G.cx, G.cy, G.Rpx, isUhp, isKlein, rawN, orient), size, col);
-      }
-    };
-    if (lines && lines.length) {
-      const selList = [];
-      for (let i = 0; i < lines.length; i++) {
-        const l = lines[i];
-        if (l.mirror) {
-          if (selK && selK.has(l.c)) selList.push(l);
-          else emitHypLine(l.n, halfWidth, mirrorCol, 0, 0);
-        } else if (l.cross) {
-          const sel = !!(selK && selK.has(l.c));
-          if (sel) selList.push(l);
-          else {
-            const anc = hypAnchors && hypAnchors.get(l);
-            const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, false);
-            const phaseH = anc ? hypLinePhase(l.n, anc.q, spec.periodH).phaseH : 0;
-            emitHypLine(l.n, halfWidth, crossColH, 7, 5, { x: spec.periodH, y: spec.dashH, z: phaseH, w: 1 });
-          }
-          pushHypArrows(l, l.n, l.orient || 1, 6.0, sel ? hiCol : crossColH);
-        } else if (l.trans) {
-          const sel = !!(selK && selK.has(l.c));
-          if (sel) selList.push(l);
-          else emitHypLine(l.n, halfWidth, transCol, 0, 0);
-          pushHypArrows(l, l.n, l.orient || 1, 6.2, sel ? hiCol : transCol);
-        } else if (l.arc) {
-          const anc = hypAnchors && hypAnchors.get(l);
-          const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, true);
-          const phaseH = anc ? hypLinePhase(l.n, anc.q, spec.periodH).phaseH : 0;
-          emitHypLine(l.n, 0.525, arcColH, 3, 5, { x: spec.periodH, y: spec.dashH, z: phaseH, w: 1 });
-        }
-      }
-      for (let i = 0; i < selList.length; i++) {
-        emitHypLine(selList[i].n, 3.0, hiCol, 0, 0);
-        emitHypLine(selList[i].n, 0.65, selList[i].trans ? transCol : mirrorCol, 0, 0);
-      }
-    }
-    if (!frame.marksOff && frame.funnels && frame.funnels.length) {
-      const fColors = frame.colors;
-      for (let i = 0; i < frame.funnels.length; i++) {
-        const fn = frame.funnels[i];
-        funnelView(G, fn.n, G.Rpx, funnelSeen);
-        if (funnelSeen[0]) continue;
-        const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
-        const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
-        pushHypArrows(fn, fn.n, fn.orient || 1, 6.2, fCol);
-      }
-    }
-
-    if (segs && segs.length) {
-      const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, FADE_LEVELS = 8, FADE_SCALE = Math.sqrt(FADE_LO / FADE_HI);
-      const tipCache = new Map();
-      const makeTip = (T) => {
-        if (!T) return null;
-        let cached = tipCache.get(T);
-        if (cached !== undefined) return cached;
-        const pt = projectIdeal(G, T);
-        if (pt.atInf) { cached = { atInf: true, r1: 0 }; tipCache.set(T, cached); return cached; }
-        const r1 = isDisc ? Math.sqrt((4 * G.Rpx * FADE_HI) / T[2]) : Math.sqrt(4 * pt.rad * FADE_HI);
-        if (!(r1 > SMALL)) { cached = { atInf: false, r1: 0 }; tipCache.set(T, cached); return cached; }
-        const least = r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) / FADE_LEVELS;
-        cached = { atInf: false, x: pt.x, y: pt.y, r0: r1 * FADE_SCALE, r1, least };
-        tipCache.set(T, cached);
-        return cached;
-      };
-      for (let i = 0; i < segs.length; i++) {
-        const seg = segs[i], a = seg[0], b = seg[1], spread = seg[2], tips = seg[3];
-        if (!isUhp && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
-        projectInto(G, a, _pA);
-        projectInto(G, b, _pB);
-        let ax = _pA[0], ay = _pA[1], bx = _pB[0], by = _pB[1];
-        if (!Number.isFinite(ax + ay + bx + by)) continue;
-        if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
-        if (useCull && !isUhp && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
-        const tip0 = tips && tips.length > 0 ? makeTip(tips[0]) : null;
-        const tip1 = tips && tips.length > 1 ? makeTip(tips[1]) : null;
-        const hasAtInf = isUhp && ((tip0 && tip0.atInf) || (tip1 && tip1.atInf));
-        if (!hasAtInf && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
-        if (useCull && !hasAtInf && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
-        let n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
-        const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
-        if (!(nn > 0)) continue;
-        n0 /= nn; n1 /= nn; n2 /= nn;
-        if (isUhp) {
-          const rx = G.cosA * n0 - G.sinA * n1, ry = G.sinA * n0 + G.cosA * n1;
-          n0 = rx; n1 = ry;
-          const aU = n2 - n1;
-          if (useCull && Math.abs(aU) > 1e-4) {
-            const sxU = G.cx + G.S * (n0 / aU), rU = G.S / Math.abs(aU);
-            if (sxU + rU < -10 || sxU - rU > W + 10 || rU < 0.3) continue;
-          }
-        }
-        if (isBand) { const t = n0; n0 = -n1; n1 = t; }
-        if (isUhp && Math.abs(n2 - n1) <= 1e-4 && (ay < -2000 || by < -2000)) {
-          if (ay < -20 && by < -20) continue;
-          if (ay < -20) { const t = (-20 - by) / (ay - by); ax = bx + t * (ax - bx); ay = -20; }
-          else if (by < -20) { const t = (-20 - ay) / (by - ay); bx = ax + t * (bx - ax); by = -20; }
-        }
-        pushLineInst(n0, n1, n2, halfWidth, ax, ay, bx, by, mirrorCol, 0, 0, 1, 1, tip0, tip1);
-      }
-    }
+  if (isEuclidRing) hasRingCircles = layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst);
+  else if (isEuclid) layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts);
+  else {
+    layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts);
+    layHypSegs(ctx, frame, mirrorCol, pushLineInst);
   }
 
   if (lineCount || arrowInsts.length) frame.submitted = true;
@@ -1487,87 +1504,86 @@ function drawLinesAndIdealLayer(ctx, frame) {
 
   if (arrowInsts.length > 0) {
     ctx.ensureConeCap(arrowInsts.length);
-    const coneBuf = ctx.coneBuf;
     for (let i = 0; i < arrowInsts.length; i++) {
       const a = arrowInsts[i];
-      writeConeInst(coneBuf, i, a.x, a.y, a.r, 0, a.col, ZERO4, -1, a.ang);
+      writeConeInst(ctx.coneBuf, i, a.x, a.y, a.r, 0, a.col, ZERO4, -1, a.ang);
     }
-    uploadSubBuf(gl, coneVbo, coneBuf, arrowInsts.length * CONE_FLOATS);
-    bindChartProgram(ctx, frame, coneP, coneVao, frame.fluidMarks && isEuclid);
-    if (coneP.u.uClipRim) gl.uniform1f(coneP.u.uClipRim, isEuclidRing ? 0.0 : 1.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, arrowInsts.length);
+    drawConeInsts(ctx, frame, arrowInsts.length, isEuclidRing ? 0.0 : 1.0, frame.fluidMarks && isEuclid);
   }
 
-  if (!isEuclid && ideal && ideal.length) {
-    const hiCuspCol = toColor4Over(dark ? HI_CUSP_DARK : HI_CUSP_LIGHT, sharpLinear, gRgb, gCol);
-    let hiCount = 0;
-    const inkItems = [], cuspArrows = [];
-    for (let i = 0; i < ideal.length; i++) {
-      const c = ideal[i], pt = projectIdeal(G, c.X);
-      if (pt.atInf || pt.rad < 2.5) continue;
-      if (useCull) {
-        const x0 = isBand && G.upright ? G.xLeft : 0, x1 = isBand && G.upright ? G.xRight : W;
-        const y0 = isBand ? G.yTop : 0, y1 = isUhp || isBand ? G.y0 : H;
-        if (pt.x < x0 - 32 || pt.x > x1 + 32 || pt.y < y0 - 32 || pt.y > y1 + 32) continue;
-      }
-      const on = selC.has(c.f);
-      if (on) hiCount++;
-      inkItems.push(pt.x, pt.y, Math.max(1.3, Math.min(3.6, 0.2 * pt.rad)), on ? 1 : 0);
-      if (!frame.marksOff && pt.rad >= 5) {
-        let ix = 0, iy = -1;
-        if (isBand) {
-          if (G.upright) { ix = pt.up; iy = 0; }
-          else iy = pt.up;
-        } else if (!isUhp) {
-          const dx = G.cx - pt.x, dy = G.cy - pt.y, d = Math.hypot(dx, dy);
-          if (d > 1e-3) { ix = dx / d; iy = dy / d; }
-        }
-        const ca = cuspArcParams(pt.x, pt.y, ix, iy, pt.rad, false);
-        if (ca) cuspArrows.push(ca, Math.atan2(-iy, -ix));
-      }
+  if (!isEuclid && ideal && ideal.length) drawIdealCusps(ctx, frame);
+}
+
+/** The dots of the cusps on the rim, and by each large enough the arc that turns about it. */
+function drawIdealCusps(ctx, frame) {
+  const { W, H, G, isUhp, isBand, dark, sharpLinear, gRgb, gCol, inkLin, ideal, selC, useCull } = frame;
+  const hiCuspCol = toColor4Over(dark ? HI_CUSP_DARK : HI_CUSP_LIGHT, sharpLinear, gRgb, gCol);
+  let hiCount = 0;
+  const inkItems = [], cuspArrows = [];
+  for (let i = 0; i < ideal.length; i++) {
+    const c = ideal[i], pt = projectIdeal(G, c.X);
+    if (pt.atInf || pt.rad < 2.5) continue;
+    if (useCull) {
+      const x0 = isBand && G.upright ? G.xLeft : 0, x1 = isBand && G.upright ? G.xRight : W;
+      const y0 = isBand ? G.yTop : 0, y1 = isUhp || isBand ? G.y0 : H;
+      if (pt.x < x0 - 32 || pt.x > x1 + 32 || pt.y < y0 - 32 || pt.y > y1 + 32) continue;
     }
-    const totalDots = hiCount + (inkItems.length >> 2) + cuspArrows.length;
-    if (totalDots > 0) {
-      ctx.ensureConeCap(totalDots);
-      const coneBuf = ctx.coneBuf;
-      let cnt = 0;
-      if (hiCount > 0) {
-        for (let i = 0; i < inkItems.length; i += 4) {
-          if (inkItems[i + 3]) writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2] + 2.6, 0, hiCuspCol, ZERO4);
-        }
+    const on = selC.has(c.f);
+    if (on) hiCount++;
+    inkItems.push(pt.x, pt.y, Math.max(1.3, Math.min(3.6, 0.2 * pt.rad)), on ? 1 : 0);
+    if (!frame.marksOff && pt.rad >= 5) {
+      let ix = 0, iy = -1;
+      if (isBand) {
+        if (G.upright) { ix = pt.up; iy = 0; }
+        else iy = pt.up;
+      } else if (!isUhp) {
+        const dx = G.cx - pt.x, dy = G.cy - pt.y, d = Math.hypot(dx, dy);
+        if (d > 1e-3) { ix = dx / d; iy = dy / d; }
       }
-      const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
-      const cuspArrow4 = [inkLin[0], inkLin[1], inkLin[2], 0.82];
-      for (let i = 0; i < inkItems.length; i += 4) {
-        writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2], 0, ink4, ZERO4);
-      }
-      for (let i = 0; i < cuspArrows.length; i += 2) {
-        const ca = cuspArrows[i], base = cuspArrows[i + 1];
-        writeConeInst(coneBuf, cnt++, ca.cx, ca.cy, ca.hR, 0, cuspArrow4, ZERO4, -2, base);
-        writeConeInst(coneBuf, cnt++, ca.tipX, ca.tipY, 5.2, 0, cuspArrow4, ZERO4, -1, ca.tipAng);
-      }
-      frame.submitted = true;
-      uploadSubBuf(gl, coneVbo, coneBuf, cnt * CONE_FLOATS);
-      bindChartProgram(ctx, frame, coneP, coneVao, false);
-      if (coneP.u.uClipRim) gl.uniform1f(coneP.u.uClipRim, 0.0);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cnt);
+      const ca = cuspArcParams(pt.x, pt.y, ix, iy, pt.rad, false);
+      if (ca) cuspArrows.push(ca, Math.atan2(-iy, -ix));
     }
   }
+  const totalDots = hiCount + (inkItems.length >> 2) + cuspArrows.length;
+  if (!totalDots) return;
+  ctx.ensureConeCap(totalDots);
+  const coneBuf = ctx.coneBuf;
+  let cnt = 0;
+  if (hiCount > 0) {
+    for (let i = 0; i < inkItems.length; i += 4) {
+      if (inkItems[i + 3]) writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2] + 2.6, 0, hiCuspCol, ZERO4);
+    }
+  }
+  const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
+  const cuspArrow4 = [inkLin[0], inkLin[1], inkLin[2], 0.82];
+  for (let i = 0; i < inkItems.length; i += 4) {
+    writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2], 0, ink4, ZERO4);
+  }
+  for (let i = 0; i < cuspArrows.length; i += 2) {
+    const ca = cuspArrows[i], base = cuspArrows[i + 1];
+    writeConeInst(coneBuf, cnt++, ca.cx, ca.cy, ca.hR, 0, cuspArrow4, ZERO4, -2, base);
+    writeConeInst(coneBuf, cnt++, ca.tipX, ca.tipY, 5.2, 0, cuspArrow4, ZERO4, -1, ca.tipAng);
+  }
+  frame.submitted = true;
+  drawConeInsts(ctx, frame, cnt, 0.0, false);
 }
 
 // ---- 9. Cone-point & corner marks ----
+
+/** An ink at the strength a mark of its size has. */
+const faded = (col, alpha) => (alpha < 0.99 ? [col[0], col[1], col[2], col[3] * alpha] : col);
 
 function drawConesLayer(ctx, frame) {
   const { drawCones, cones, inkRgb, inkLin, sharpLinear, gRgb, gCol, orders, frames, mark, markUnit, colors, isEuclid, isEuclidRing, euclidGeom, isFluidMarks, G, pen, scaleE, W, H } = frame;
   if (!drawCones) return false;
   if (!cones || !cones.length) return true;
-  const { gl, coneP, coneVbo, coneVao, _p3 } = ctx;
+  const { _p3 } = ctx;
 
   const fluid = !!(frame.fluidMarks || (isEuclidRing && isFluidMarks));
   const outline = fluid && toColor4Over(frame.dark ? [12 / 255, 18 / 255, 17 / 255, 0.72] : [1, 1, 1, 0.78], sharpLinear, gRgb, gCol);
   const coneMarkCol = toColor4Over([inkRgb[0], inkRgb[1], inkRgb[2], fluid ? 0.85 : MARK_FADE], sharpLinear, gRgb, gCol);
   const ink4 = [inkLin[0], inkLin[1], inkLin[2], 1];
-  const kRef = markRefScale(isEuclid ? 'E' : 'H', isEuclidRing && euclidGeom ? euclidGeom : G, scaleE);
+  const kRef = markRefScale(isEuclid ? 'E' : 'H', isEuclidRing ? euclidGeom : G, scaleE);
   const ringHalf = euclidGeom?.ringHalf || DEFAULT_RING_HALF;
   ctx.ensureConeCap(fluid ? 2 * cones.length : cones.length);
   const coneBuf = ctx.coneBuf;
@@ -1577,7 +1593,7 @@ function drawConesLayer(ctx, frame) {
   const shapeOf = (c, r) => {
     const nn = orders ? orders[c.f] : 0;
     if (!marked(nn) || r < MARK_SHAPE_MIN || !c.T) return [0, 0];
-    if (isEuclidRing && euclidGeom) {
+    if (isEuclidRing) {
       const C = c.corner ? null : frames && frames[c.f];
       const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0;
       ringDir[0] = c.T[0] * c0 + c.T[1] * c3;
@@ -1589,7 +1605,7 @@ function drawConesLayer(ctx, frame) {
       : markAngleChart(G.chart, G.uhpAngle, c.T, c.corner ? null : frames && frames[c.f], c.p, !!G.upright, G.deep || null)];
   };
   const projectCone = (p) => {
-    if (isEuclidRing && euclidGeom) {
+    if (isEuclidRing) {
       if (!p || p[0] < -ringHalf - 1e-6 || p[0] >= ringHalf - 1e-6) return false;
       projectEuclidInto(euclidGeom, p, _p3);
       return _p3[0] >= -24 && _p3[0] <= W + 24 && _p3[1] >= -24 && _p3[1] <= H + 24;
@@ -1606,10 +1622,10 @@ function drawConesLayer(ctx, frame) {
     if (!(rRes.alpha > 0)) continue;
     const rad = rRes.r;
     const [nn, ang] = shapeOf(c, rad);
-    const fill = rRes.alpha < 0.99 ? [coneMarkCol[0], coneMarkCol[1], coneMarkCol[2], coneMarkCol[3] * rRes.alpha] : coneMarkCol;
+    const fill = faded(coneMarkCol, rRes.alpha);
     // Canvas strokes under the fill on fluid. Keep both in one instanced draw.
     if (fluid) {
-      const outCol = rRes.alpha < 0.99 ? [outline[0], outline[1], outline[2], outline[3] * rRes.alpha] : outline;
+      const outCol = faded(outline, rRes.alpha);
       const outSw = Math.min(1.4, Math.max(0.35, rad * 0.38));
       writeConeInst(coneBuf, count++, _p3[0], _p3[1], rad, outSw, ZERO4, outCol, nn, ang);
     }
@@ -1624,15 +1640,11 @@ function drawConesLayer(ctx, frame) {
     const r2 = rRes.r;
     const fc = toColor3(safeHexRgb(colors[c.f], inkRgb), sharpLinear);
     const [nn, ang] = shapeOf(c, r2);
-    const strokeCol = rRes.alpha < 0.99 ? [ink4[0], ink4[1], ink4[2], rRes.alpha] : ink4;
-    writeConeInst(coneBuf, count++, _p3[0], _p3[1], r2, Math.max(0.4, r2 * 0.22), [fc[0], fc[1], fc[2], rRes.alpha], strokeCol, nn, ang);
+    writeConeInst(coneBuf, count++, _p3[0], _p3[1], r2, Math.max(0.4, r2 * 0.22), [fc[0], fc[1], fc[2], rRes.alpha], faded(ink4, rRes.alpha), nn, ang);
   }
   if (count > 0) {
     frame.submitted = true;
-    uploadSubBuf(gl, coneVbo, coneBuf, count * CONE_FLOATS);
-    bindChartProgram(ctx, frame, coneP, coneVao);
-    if (coneP.u.uClipRim) gl.uniform1f(coneP.u.uClipRim, isEuclidRing ? 0.0 : 1.0);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    drawConeInsts(ctx, frame, count, isEuclidRing ? 0.0 : 1.0);
   }
   return true;
 }
