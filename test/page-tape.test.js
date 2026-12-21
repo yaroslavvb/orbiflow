@@ -81,8 +81,8 @@ const SPOILINGS = {
     ['page-loop.js', 'const encKey = encode(m), t0 = performance.now();', 'const encKey = encode(m);'],
   ],
   'a key of the bag wired to another field': [['page.js',
-    'clearProbe: () => { probe = null; }',
-    'clearProbe: () => { glide = null; }']],
+    '  RGB, still, spans, finishChainGl,\n  getPrint: () => print,\n',
+    '  RGB, still, spans, finishChainGl,\n  getPrint: () => m,\n']],
   // (outside a frame: the governor's rest timer, 680 ms after the last frame that moved, which read-loop edits. It goes
   //  off with Play on and no step in `globe` and `fluid`, where the short cut leaves the pane unasked)
   'a || short cut lost in a timer (the governor\'s rest)': [['page-loop.js',
@@ -96,7 +96,7 @@ test('the bag createPageLoop is handed is found in page.js, past strings, templa
   const page = fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8');
   const bag = bagLiteralOf(page);
   assert.ok(bag && bag.startsWith('{') && bag.endsWith('}'), 'an object literal');
-  for (const key of ['getModel: () => m', 'setDirty2: (v) => { dirty2 = v; }', 'clearProbe: () => { probe = null; }', 'getSphereChart: () => activeSphereChart()', 'flushSlide']) {
+  for (const key of ['getPrint: () => print', 'getTimes: () => times', 'getOmitGen: () => (tcOverlay && tcOverlay.omitFilter ? tcOverlay.omitFilter() : null)', 'getSphereChart: () => activeSphereChart()', 'flushSlide']) {
     assert.ok(bag.includes(key), `the bag holds ${key}`);
   }
   // a scanner that counts brackets in a string, a template, a comment or a regular expression closes too soon
@@ -149,11 +149,11 @@ test('a tree taped twice is one tape, byte for byte, in every run; and every kin
   // draws with their arguments; timers; and the loop's own steps
   const all = first.flatMap((r) => r.lines);
   const has = (re, what) => assert.ok(all.some((l) => re.test(l)), what);
-  has(/^get glide → /, 'a read through a key');
+  has(/^get glide → /, 'a read of a field'); has(/^get print → /, 'a read through a key');
   has(/^get \w+ → @\d+[A-Za-z]*[{[]/, 'a value read: an object with its content, the first time');
   has(/^paneBridge\.on → (true|false)$/, 'a value read off a part');
-  has(/^set dirty2 ← false$/, 'a write through a key');
-  has(/^set probe ← null$/, 'a write through a key that takes no value (clearProbe)');
+  has(/^set dirty2 ← false$/, 'a write of a field');
+  has(/^set probe ← null$/, 'the probe let go');
   has(/^page\.activeSphereChart\(\) → /, 'a key that asks a function of the page (getSphereChart)');
   has(/^disc\.moving\(\) → (true|false)$/, 'a question to the pane');
   has(/^disc\.draw\(@\d+\{.*motion:/, 'a draw with its arguments');
@@ -220,7 +220,7 @@ for (const [name, edits] of Object.entries(SPOILINGS)) {
       } else if (name === 'a clock read moved') {
         assert.match(a, /^page\.fluidy\(\) → /); assert.match(b, /^clock → \d/);
       } else {
-        assert.equal(a, 'set probe ← null'); assert.equal(b, 'set glide ← null');
+        assert.match(a, /^get print → /); assert.match(b, /^get m → /);
       }
       // and where in src/ each side wrote the line
       assert.match(clean.places[i], /^src\/(?:page-loop\.js:\d+|frame-state\.js:\d+ ← src\/page-loop\.js:\d+)$/);

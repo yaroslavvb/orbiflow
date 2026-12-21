@@ -609,13 +609,9 @@ const paneBridge = createPaneBridge({
   perf,
   spanPanePush: spans.spanPanePush,
   finishGlSync,
-  getModel: () => m,
-  getFeats: () => feats,
   getPrint: () => print,
   getDisc: () => disc,
-  getClocksView: () => clocksView,
   getTimes: () => times,
-  getPatZoom: () => patZoom,
   getLastFrameBlurred: () => (pageLoop ? pageLoop.getLastFrameBlurred() : false),
   marksOn: () => marksOn(),
   ensureCommas: () => ensureCommas(),
@@ -644,7 +640,6 @@ const pageFidelity = createPageFidelity({
   zipcEl: $('zipc'),
   unfcEl: $('unfc'),
   isDark,
-  getModel: () => m,
   // At the delayed mesh read, verify the highlighted ends still agree
   // with the renderer. The address at report time can name a later tap.
   getCutSelection: selected => {
@@ -666,32 +661,22 @@ const pageFidelity = createPageFidelity({
   getFluidInitStats: () => fluidInitStats,
   getFstate: () => pageLoop.fstate,
   getLodGov: () => pageLoop.lodGov,
-  getGlide: () => glide,
-  getPendingSlide: () => pendingSlide,
-  getSlideUntil: () => slideUntil,
   getSlideSettleFrames: () => pageLoop.getSlideSettleFrames(),
   decSlideSettleFrames: () => pageLoop.decSlideSettleFrames(),
   getFrameDrawCount: () => pageLoop.getFrameDrawCount(),
   getLastFrameBlurred: () => pageLoop.getLastFrameBlurred(),
-  getLastWheelAt: () => lastWheelAt,
-  isInTick: () => inTick,
   // Only the visible stage belongs in the fidelity and blank-frame probes.
   isShown2: () => shown2() || print.torusMode === 'tiled',
   isShown3: () => shown3() && print.torusMode !== 'tiled',
-  isGuestOpaque3: () => guestOpaque3,
   getUnfView: () => unfView,
   getZipView: () => zipView,
   fluidy,
   activeChart: () => activeChart(),
   isRosette,
-  getPatZoom: () => patZoom,
-  getUhpAngle: () => uhpAngle,
-  getRiemannView: () => riemannView,
   getTimes: () => times,
   fitMain: () => { if (typeof fitMain === 'function') fitMain(); },
   request,
   markDirty3: () => { dirty3 = true; },
-  onKnobsRefresh: (k) => { knobsSnap = k; },
   onTierInvalidate: () => {
     if (fluid && fluidy()) fluid.markDirty();
     dirty2 = true;
@@ -777,7 +762,7 @@ function closePopups(keep = '') {
 const viewsUI = createViewsUI({
   stage2, barEl, chartBtn: $('chart-btn'),
   viewsKey: $('views-key'), viewsNote: $('views-note'), viewsHeadEl: $('views-head'), viewsRowsEl: $('views-rows'), viewsNowName: $('views-now-name'),
-  still, getModel: () => m, getChartKind: () => chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart,
+  still, getSphereChart: () => activeSphereChart(), activeEuclidChart,
   getWorkEl: () => $('work'), getC2El: () => $('c2'), getTabPatternEl: () => $('tab-pattern'),
   isUnfoldOpen: () => !!(unfView && unfView.isOpen()),
   setChart: (kind) => setChart(kind), closePrintMenu: (r) => closePrintMenu(r), hostFoot: () => chromeUI.hostFoot(),
@@ -808,7 +793,6 @@ function setMarks(on, quiet = false) {
 }
 
 const funnelAim = createFunnelAim({
-  getModel: () => m, getChartKind: () => chartKind, getUhpAngle: () => uhpAngle,
   moveStep: (step, halved, batch, aiming) => moveStep(step, halved, batch, aiming),
   weaveOpts: WEAVE,
   page,
@@ -1307,7 +1291,7 @@ function unfoldUp(at = null, quiet = false) {
           if (!nowOpen) closeViewsNote(false);
         }
         if (m && !addrQuiet) address();
-      }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onStill: (at2) => syncMon.idle(at2), onIdle: () => endStreak('surface'),
+      }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onIdle: () => endStreak('surface'),
     });
     guestEye = () => unfView.eye();
   }
@@ -1986,11 +1970,11 @@ const playCtrl = createPlayController({
   deferPlay: (fn) => later('play.steps', fn, 0.35),
   deferStop: true,
   deferAddress: () => later('play.stop.address', () => address()),
-  getModel: () => m, getChartKind: () => chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, getUhpAngle: () => uhpAngle,
+  getChartKind: () => chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, getUhpAngle: () => uhpAngle,
   getWeave: () => wv, getWeaveOpts: () => WEAVE, isFluidy: fluidy, isRosette, isFrieze, isShown2: shown2, isCovered: bookOver,
-  isDecomposing: () => decomposing, isStill: () => still, isInTick: () => inTick, getDisc: () => disc,
+  isStill: () => still, getDisc: () => disc,
   getPaneState: () => ({ paneOn: paneBridge.on, paneB: paneBridge.B, setPaneB: (v) => { paneBridge.B = v; } }),
-  getSlideUntil: () => slideUntil, getGone: () => gone, resetGone: () => { gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCamAnew(); }, resetHome: () => { home = ORIGIN.slice(); },
+  resetGone: () => { gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; clocksCamAnew(); }, resetHome: () => { home = ORIGIN.slice(); },
   getSkipLog: () => pageFidelity.getSkipLog(), getGoBtn: () => $('go2'), getAnimPauseBtn: () => $('anim-pause'),
   isAnimatedPrint: () => !!m && m.kind !== 'B' && (isClocksPrint(print.kind) || isDrawPrint(print.kind) || (fluidy() && fluid.hasDomain() && fluid.isActive())),
   onPrintPause: (on, time) => {
@@ -2030,15 +2014,13 @@ function schedulePlayWarm(delayMs = 420) {
 
 const sceneCtrl = createSceneHelper({
   ensureGeoFresh,
-  getModel: () => m, getFeats: () => feats, getFeatAt: () => featAt, getPrint: () => print,
+  getPrint: () => print,
   getDisc: () => disc,
-  getClocksView: () => clocksView, getFluid: () => fluid, getTimes: () => times, getCollar: () => collar,
-  getMoves: () => moves, getMainTab: () => mainTab, getSel: () => sel, getActive: () => active, getPv: () => pv,
+  getFluid: () => fluid, getTimes: () => times,
   getLodGov: () => pageLoop.lodGov, getGovernor: () => governor,
-  getChartKind: () => chartKind, getUhpAngle: () => uhpAngle, getPatZoom: renderZoom,
   isPaneOn: () => paneBridge.on, isInLodStill: () => pageLoop.isInLodStill(),
   both, fluidy, strandy, woven, marksOn: renderMarks, figured, styleOf, figureTheta,
-  activeEuclidChart: renderFlatChart, isFrieze, isRosette,
+  activeEuclidChart: renderFlatChart, isFrieze,
   fluidHasStructuralOverlay: () => pageLoop.fluidHasStructuralOverlay(),
   ensureCommas, layCorners, say,
   markDirty2AndRequest: () => { dirty2 = true; request(); },
@@ -2079,32 +2061,16 @@ function ensureScene() {
 pageLoop = createPageLoop({
   stage2, motionPacer, stage, disc, fluid, paneBridge, pane, playCtrl, sceneCtrl, pageFidelity,
   RGB, still, spans, finishChainGl,
-  getModel: () => m, getFeats: () => feats, getFeatAt: () => featAt, getPrint: () => print,
-  getSel: () => sel, getActive: () => active, getPv: () => pv,
-  getProbe: () => probe, clearProbe: () => { probe = null; },
-  getMoves: () => moves, getMovedAt: () => movedAt,
-  getChartKind: () => chartKind, getSphereChart: () => activeSphereChart(), getUhpAngle: () => uhpAngle,
-  getRiemannView: () => riemannView, getPatZoom: renderZoom,
-  getSlideUntil: () => slideUntil, getPendingSlide: () => pendingSlide, getGlide: () => glide,
-  getPhases: () => phases, getPhaseAt: () => phaseAt, setPhaseAt: (v) => { phaseAt = v; },
-  getNow3: () => now3, setNow3: (v) => { now3 = v; }, setLayout: (v) => { L = v; }, setLayoutStale: (v) => { layoutStale = v; },
-  getSharpAnchor: () => sharpAnchor, setSharpAnchor: (v) => { sharpAnchor = v; },
-  getCollar: () => collar, setCollar: (v) => { collar = v; }, getCollarFor: () => collarFor, setCollarFor: (v) => { collarFor = v; },
-  getCollarFast: () => collarFast, setCollarFast: (v) => { collarFast = v; },
-  getSc: () => sc, setSc: (v) => { sc = v; }, setScStale: (v) => { scStale = v; },
-  getTagsSeeded: () => tagsSeeded, setTagsSeeded: (v) => { tagsSeeded = v; },
-  getDirty2: () => dirty2, setDirty2: (v) => { dirty2 = v; }, getDirty3: () => dirty3, setDirty3: (v) => { dirty3 = v; },
-  getTwisting: () => twisting, setEyeAt: (v) => { eyeAt = v; },
-  getGuestFrame: () => guestFrame, getGuestFigure: () => guestFigure, isGuestOpaque3: () => guestOpaque3, getCuffSet: () => cuffSet, setCuffSet: (v) => { cuffSet = v; },
+  getPrint: () => print,
+  getSphereChart: () => activeSphereChart(), getPatZoom: renderZoom,
   getDrawing: () => surfaceViews.drawing(),
-  getCutInkCached: () => cutInkCached, getActiveTouchPtrs: () => activeTouchPtrs, getLastGestureTouch: () => lastGestureTouch,
-  getFlagsSnap: () => flagsSnap, getKnobsSnap: () => knobsSnap,
+  getActiveTouchPtrs: () => activeTouchPtrs,
   getOmitGen: () => (tcOverlay && tcOverlay.omitFilter ? tcOverlay.omitFilter() : null),
   ensureGeoFresh, ensureLayoutFresh, ensureCommas, figureTheta, viewOf,
   activeChart: renderChart, activeEuclidChart: renderFlatChart, isFrieze, isRosette, isDark, shown2: patternNeeded, shown3,
-  isDecomposing: () => decomposing, fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
+  fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
   hint, movedInSight, flushSlide, stepGlide, stepPlay, paneBuild, panePush,
-  touch, setInTick: (v) => { inTick = v; }, getTimes: () => times, isFeat, schedulePlayWarm,
+  touch, getTimes: () => times, isFeat, schedulePlayWarm,
   page,
 });
 
@@ -2252,8 +2218,7 @@ function syncFar() {
 
 const cardsUI = createCardsUI({
   getCardsEl: () => $('cards'), getFeatsEl: () => $('feats'),
-  getModel: () => m, getFeats: () => feats, getFeatAt: () => featAt, getSel: () => sel,
-  getActive: () => active, setActive: (v) => { active = v; }, isFixedCut,
+  isFixedCut,
   slide, choose, promote, joinNow, showCut, syncOpen,
   onTwistInput: (cutId) => { clearTimeout(twistOff); twisting = cutId; },
   onTwistChange: () => { clearTimeout(twistOff); twistOff = setTimeout(() => { twisting = null; dirty3 = true; request(); }, 900); },
@@ -2673,11 +2638,11 @@ function syncTorus(force = false, allowDefault = true) {
 printMenuUI = createPrintMenuUI({
   $, PRINTS, entryOf, noPrintOn, defaultPrintOf, isWoven, figured, fluidy, enginePrint, marksDefault, marksOn,
   quotientName: (model) => subtilingName(model) || 'Quotient',
-  setMarksHis: (v) => { marksHis = v; }, getModel: () => m, getPrint: () => print,
-  setPrintWant: (v) => { printWant = v; }, getFluid: () => fluid, getGovernor: () => governor,
+  getPrint: () => print,
+  getFluid: () => fluid, getGovernor: () => governor,
   getFidelity: () => fidelity, getPageFidelity: () => pageFidelity, getSkipLog: () => pageFidelity.getSkipLog(),
   getPlayCtrl: () => playCtrl, closeViewsNote, hostFoot: () => chromeUI.hostFoot(), sizeFigures, evalKagomeStatus, wovenKind, paneBuild, say, address, touch,
-  setCollarFor: (v) => { collarFor = v; }, setScStale: (v) => { scStale = v; }, setDirty2: (v) => { dirty2 = v; }, request,
+  request,
   onSetPrint: (kind, exact) => setPrint(kind, exact),
   toggleTimeColor: () => tcDialog.toggle(),
   isTimeColorOpen: () => tcDialog.isOpen(),
@@ -2749,7 +2714,7 @@ const tcOverlay = createTcOverlay({
   onChange: () => { dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
 });
 tcDialog = createTcDialog({
-  pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getModel: () => m, getBase: tcCardBase, overlay: tcOverlay,
+  pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcCardBase, overlay: tcOverlay,
   noFluid: () => usesScrollLayout(print.kind),
   // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
   // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
@@ -2964,19 +2929,18 @@ function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) 
 
 let catalogUI = null;
 const chromeUI = createViewportChrome({
-  $, rootEl, slotMain, fullBtn: $('full-btn'), fullExit: $('full-exit'),
+  rootEl, slotMain, fullBtn: $('full-btn'), fullExit: $('full-exit'),
   getFluid: () => fluid, getDisc: () => disc, getStage: () => stage, getFidelity: () => fidelity, getGovernor: () => governor,
   getSkipLog: () => pageFidelity.getSkipLog(), getAbout: () => about, getFamous: () => (catalogUI ? catalogUI.famous : null),
-  setInfo, closePrintMenu, closeViewsNote, fitMain: () => fitMain(),
-  setDirty2: (v) => { dirty2 = v; }, setDirty3: (v) => { dirty3 = v; }, request,
+  closePrintMenu, closeViewsNote, fitMain: () => fitMain(),
+  request,
   page,
 });
 const { hostFoot, setFull } = chromeUI;
 
 catalogUI = createCatalogAndBook({
-  $, still, getModel: () => m, getFluid: () => fluid, getDisc: () => disc, getPaneBridge: () => paneBridge, getPane: () => pane,
-  getPlayCtrl: () => playCtrl, getFstate: () => pageLoop.fstate, getPhases: () => phases, getGlide: () => glide,
-  getPendingSlide: () => pendingSlide, getMovedAt: () => movedAt, getLastInputAt: () => lastInputAt,
+  $, still, getFluid: () => fluid, getDisc: () => disc, getPaneBridge: () => paneBridge, getPane: () => pane,
+  getPlayCtrl: () => playCtrl, getFstate: () => pageLoop.fstate,
   getLastActiveAt: () => pageFidelity.getLastActiveAt(), getActiveAllPtrs: () => activeAllPtrs,
   getSkipLog: () => pageFidelity.getSkipLog(), load, surfaceForBad, closePrintMenu, closeViewsNote: (r) => { closeViewsNote(r); closePopups(); }, hostFoot,
   page,
@@ -3006,7 +2970,7 @@ about = $('about') && infoBtn ? createAbout({ dialog: $('about'), back: $('about
   from: infoBtn,
 }) : null;
 
-sigFieldCtrl = installSigFieldAndPad({ $, getModel: () => m, load, surfaceForBad, playCtrl, hostFoot, page });
+sigFieldCtrl = installSigFieldAndPad({ $, load, surfaceForBad, hostFoot, page });
 pathUI = installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay: tcOverlay, getBase: tcCardBase, onWayChosen: wayChosen, onOpen: () => closePopups('path') });
 /** The picture, at home, is moved so that `target` stands in its middle (centre-pop.js, findSpecialTarget; play-controller.js, wayTarget). */
 function moveToTarget(target) {
@@ -3261,24 +3225,22 @@ function fitMain() {
 
 const inputUI = installPageInputListeners({
   $, stage2, p2El, slotMain, decBtn, infoBtn, unfOpenBtn, guestKinds, wideMq, shortSideMq,
-  getModel: () => m, getDisc: () => disc, getStage: () => stage, getFluid: () => fluid,
+  getDisc: () => disc, getStage: () => stage, getFluid: () => fluid,
   getPaneBridge: () => paneBridge, getPlayCtrl: () => playCtrl, getGovernor: () => governor,
-  getZipView: () => zipView, getUnfView: () => unfView, getAbout: () => about, getFamous: () => catalogUI.famous,
-  isDecomposing: () => decomposing, isBoth: both, isShown2: shown2, isShown3: shown3, getMainTab: () => mainTab,
-  cardsAreTabs, setOpenCut: (v) => { openCut = v; }, syncOpen, hitAt, playable, choose, cutNow, setMarks, marksOn, load, wayHome, figureAlone, resetFigure,
+  getZipView: () => zipView, getUnfView: () => unfView, getFamous: () => catalogUI.famous,
+  isBoth: both, isShown2: shown2, isShown3: shown3,
+  cardsAreTabs, syncOpen, hitAt, playable, choose, cutNow, setMarks, marksOn, load, wayHome, figureAlone, resetFigure,
   movePattern, settleAll, panePush, refreshPreview, address, handOnPlay, unslide, clearGlide: () => { glide = null; },
-  setGoCaught: (v) => { goCaught = v; }, setMain, setDecompose, setInfo, zipUp, unfoldUp,
+  setMain, setDecompose, setInfo,
   bookWalks: () => bookWalks(), bookGo: catalogUI.bookGo, infoUp, fullAddress, flatChartOf, activeChart, setChart,
   decode, openLook, holdTier: pageFidelity.holdTier, setScreenWatch: pageFidelity.setScreenWatch, setTopline: pageFidelity.setTopline,
   onToplineParam: (tl) => { urlDebug = tl; touch(); },
   centreOnWayId,
-  setToyAsked: (v) => { toyAsked = v; }, toyDue, setToy, fitMain, sizeLatencyCanvas,
+  toyDue, setToy, fitMain, sizeLatencyCanvas,
   isPrintMenuOpen: printMenuUI.isPrintMenuOpen, closePrintMenu, isFull: chromeUI.isFull, setFull,
   centreManaged: true, syncPenHoverTarget: getPenHover.syncTarget,
   isTimeColorOpen: () => tcDialog.isOpen(), closeTimeColor: () => tcDialog.close(true),
-  activeTouchPtrs, activeAllPtrs, setLastInputAt: (v) => { lastInputAt = v; },
-  setLastGestureTouch: (v) => { lastGestureTouch = v; }, setLastWheelAt: (v) => { lastWheelAt = v; },
-  setDirty2: (v) => { dirty2 = v; }, setDirty3: (v) => { dirty3 = v; },
+  activeTouchPtrs, activeAllPtrs,
   request, isTypingTarget, isPainting: () => painting(),
   page,
 });
@@ -3404,15 +3366,13 @@ installPageApi({
   $, INITIAL_SEARCH, INITIAL_HASH, PRINTS, stage, disc, fluid, paneBridge, pane, paneGap, motionPacer, playCtrl,
   viewsUI, sceneCtrl, pageFidelity, pageLoop, printMenuUI, catalogUI, chromeUI, pathUI, centreUI, viewUI,
   getPenTaps: inputUI.penTaps, getPenHover, getAbout: () => about, getZipView: () => zipView, getUnfView: () => unfView,
-  getModel: () => m, getFeats: () => feats, getPrint: () => print, getSel: () => sel, getCollar: () => collar,
-  getHome: () => home, getGone: () => gone, getTrip: () => trip, getPhases: () => phases, getGlide: () => glide,
-  getPatZoom: () => patZoom, getUhpAngle: () => uhpAngle, getMainTab: () => mainTab, getOpenCut: () => openCut, surfaceViews,
-  getToy: () => toy, getDecomposing: () => decomposing, isDark, isShown2: shown2, isShown3: shown3,
+  getPrint: () => print, getMainTab: () => mainTab, surfaceViews,
+  isDark, isShown2: shown2, isShown3: shown3,
   activeChart, figured, styleOf, figureTheta, marksOn, fullAddress, address, ensureGeoFresh, ensureLayoutFresh,
-  getLayout: () => L, ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, aim, aims, aimLook, bandState, playable, goOn, goLine,
+  ensureScene, evalKagomeStatus, unfoldKey, unfoldWhy, aim, aims, aimLook, bandState, playable, goOn, goLine,
   choose, setChart, setZoom, setMain, setDecompose, setInfo, setTheme, setMarks, setPrint, stepView, cutNow, joinNow, showCut,
-  zipUp, unfoldUp, setToyAsked: (v) => { toyAsked = v; }, toyDue, setToy, setDirty2: (v) => { dirty2 = v; },
-  request, coiCtrl, getTimes: () => times, paneBuild, getZipSteps: () => zipSteps, getGuest: () => guestKinds.state(), tcDialog, tcOverlay, clocksView, drawView, drawUi,
+  zipUp, unfoldUp, toyDue, setToy,
+  request, coiCtrl, getTimes: () => times, paneBuild, getGuest: () => guestKinds.state(), tcDialog, tcOverlay, clocksView, drawView, drawUi,
   // (for the checks: the mark a tap at this place of the pattern would choose with the scissors on)
   hitKey: (p, unit) => { const h = hitAt(p, unit); return h ? keyOf(promote(h)) : null; },
   // (the Ripples' colours, and the address says so where every feature has its own)

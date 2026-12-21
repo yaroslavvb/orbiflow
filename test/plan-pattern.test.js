@@ -270,6 +270,7 @@ const isFeat = (e) => { hear('isFeat'); return e.f !== undefined; };
 const styleOf = () => { hear('styleOf'); return 'commas'; };
 const ensureCommas = () => { hear('ensureCommas'); };
 const clearProbe = () => { hear('clearProbe'); };
+const setProbe = (v) => { assert.equal(v, null); clearProbe(); };     // (the page's record: the probe is only ever let go here)
 const shown2 = () => { hear('shown2'); return X.shown2; };
 const hint = (id, moved) => { hear('hint'); eff('hint', id + ' ' + moved); seen('a probe answered'); };
 const movedInSight = (before, cones) => `${before} ${cones.length}`;
@@ -279,7 +280,7 @@ const setDirty2 = (v) => { hear('setDirty2'); eff('setDirty2', v); };
 // (the page's records, as draw2 reads and writes them now: each field through the getter or the setter above, so that
 // both bodies are heard asking the same things)
 const page = pageOf({
-  getModel, getFeats, getFeatAt, getSel, getActive, getPv, getProbe, getMoves, getMovedAt, getSlideUntil, getPendingSlide, getGlide, getChartKind, getUhpAngle, getRiemannView,
+  getModel, getFeats, getFeatAt, getSel, getActive, getPv, getProbe, setProbe, getMoves, getMovedAt, getSlideUntil, getPendingSlide, getGlide, getChartKind, getUhpAngle, getRiemannView,
   isDecomposing, setScStale, setSc, getSc, getCollarFor, getCollarFast, setCollar, setCollarFor, setCollarFast, getCollar, getSharpAnchor, setSharpAnchor, getTagsSeeded, setTagsSeeded,
   getCutInkCached, setDirty2,
 });
@@ -1451,7 +1452,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     }
   }
   let scNow = page.pane.sc;
-  if (probe) { const pr = probe; clearProbe(); if (shown2()) hint(pr.id, movedInSight(pr.before, scNow.cones)); }
+  if (probe) { const pr = probe; page.hand.probe = null; if (shown2()) hint(pr.id, movedInSight(pr.before, scNow.cones)); }
   const t2 = performance.now();
   const drawPlan = planDraw(base, view, phase, painter, scenePlan, {
     onlyLinesUsed, fixedFigures: !!euclidCommas, cones: cones.size, markUnitsFor, markUnits: markUnitsCached, lod: lodGov.lod, drsTier: lodGov.drsTier,
@@ -2394,7 +2395,7 @@ test('the real draw2, on surfaces the page opens, does and asks what draw2 did b
   const pageLoop = createPageLoop(withPage({
     disc, fluid, playCtrl, paneBridge, pageFidelity, spans: {}, finishChainGl,
     sceneCtrl: { wv, weaveOf, chainOf, buildSceneForCurrent, sceneRadius: () => 4 },
-    getModel, getFeats, getFeatAt, getPrint, getSel, getActive, getPv, getProbe, clearProbe, getMoves, getMovedAt, getChartKind, getSphereChart, getUhpAngle, getRiemannView,
+    getModel, getFeats, getFeatAt, getPrint, getSel, getActive, getPv, getProbe, setProbe, getMoves, getMovedAt, getChartKind, getSphereChart, getUhpAngle, getRiemannView,
     getPatZoom, getSlideUntil, getPendingSlide, getGlide, getSharpAnchor, setSharpAnchor, getCollar, setCollar, getCollarFor, setCollarFor, getCollarFast, setCollarFast,
     getSc, setSc, setScStale, getTagsSeeded, setTagsSeeded, setDirty2, getCutInkCached, ensureGeoFresh, ensureCommas, figureTheta, activeChart, activeEuclidChart, isFrieze, isRosette, isDark,
     shown2, isDecomposing, fluidy, strandy, woven, figured, styleOf, marksOn, carvedSide, hint, movedInSight, getTimes, isFeat, schedulePlayWarm: deps.schedulePlayWarm,

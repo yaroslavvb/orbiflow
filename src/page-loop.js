@@ -152,7 +152,6 @@ export function createPageLoop(deps) {
     spans,
     finishChainGl,
     getPrint,
-    clearProbe,
     getSphereChart,
     getPatZoom,
     getDrawing,
@@ -928,7 +927,7 @@ export function createPageLoop(deps) {
       }
     }
     let scNow = page.pane.sc;
-    if (probe) { const pr = probe; clearProbe(); if (shown2()) hint(pr.id, movedInSight(pr.before, scNow.cones)); }
+    if (probe) { const pr = probe; page.hand.probe = null; if (shown2()) hint(pr.id, movedInSight(pr.before, scNow.cones)); }
     const t2 = performance.now();
     const drawPlan = planDraw(base, view, phase, painter, scenePlan, {
       onlyLinesUsed, fixedFigures: !!euclidCommas, cones: cones.size, markUnitsFor, markUnits: markUnitsCached, lod: lodGov.lod, drsTier: lodGov.drsTier,
