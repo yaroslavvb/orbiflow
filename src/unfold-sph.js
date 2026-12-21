@@ -26,14 +26,12 @@
 
 import { hingeSchedule } from './vendor/folding/folds/hinge.js';
 import { SHAPE, bakeDiscs } from './vendor/folding/hyperbolic/print.js';
-import { classColor, hexToRgb, CREASE_COLOR } from './vendor/folding/palette.js';
+import { MOTION_WORDS } from './vendor/folding/hyperbolic/tiling.js';
+import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { fanOf, ringsFor, along } from './vendor/folding/fan.js';
 import { projectiveWorld, placeProjective, MERIDIAN_CUT } from './unfold-projective.js';
-import {
-  clamp01, smooth, frameOf, PRINT_SIZE, UNFOLD_WIDTHS, CREASE_GONE, EYE_STEPS,
-  initHypScene, pushBaseEdges, growEyeWay, smoothEyeWay, evalEyeFrame,
-} from './unfold-handle.js';
-import { progress, planPhases, packCopies } from './unfold-copies.js';
+import { clamp01, frameOf, PRINT_SIZE, EYE_STEPS, initHypScene, growEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame } from './unfold-handle.js';
+import { planPhases, packCopies, mapCopies, framedAt, pushCopyLines, pairCaption } from './unfold-copies.js';
 // (3 x 3 matrices, flat and row-major: the product and the determinant are the same sums whatever the geometry)
 import { mul as mul3, det as det3 } from './hyp.js';
 
@@ -52,7 +50,6 @@ export const SPH = Object.freeze({ orderMost: 60, plump: 0.56, seconds: 6, copyS
 
 // ---- vectors and turns -----------------------------------------------------------------------------------------------
 const PI = Math.PI, EPS = 1e-10;
-const CREASE_RGB = hexToRgb(CREASE_COLOR), COPY_RGB = hexToRgb('#8a8a93');
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -746,6 +743,9 @@ function placer(W, c, s) {
   };
 }
 
+/** A copy's placer over points of the globe (unfold-copies.js, T.lay). */
+const layOnGlobe = (f, X, out, o) => { for (let i = 0; i < X.length; i += 3, o += 3) f(X[i], X[i + 1], X[i + 2], out, o); return o; };
+
 /** The pattern of a scene, made at the first call (tiling.js buildTiling): one mesh for all the copies. */
 export function tilingOfSph(scene) {
   if (scene.tiling) return scene.tiling;
@@ -765,11 +765,10 @@ export function tilingOfSph(scene) {
     }
   }
   // the points a copy is framed by: of its rim and of its inside, none further than SPH.hullStep from the next
-  const hull = [], hx = meshAt(SPH.hullStep).X;
-  for (let i = 0; i < hx.length; i += 3) hull.push([hx[i], hx[i + 1], hx[i + 2]]);
+  const hull = meshAt(SPH.hullStep).X;
   const T = {
-    W, plan, copies, layers: plan.layers, own, low, off, n, pos, tri, uv, outlines, hull, state: new Int8Array(K).fill(-1), sOf: new Float32Array(K),
-    // (a copy that lies on the globe, or rides over it on its way round a point, is shaded as the globe is: render3d.js, roundNormals)
+    W, plan, copies, layers: plan.layers, own, low, off, n, pos, tri, uv, outlines, state: new Int8Array(K).fill(-1), sOf: new Float32Array(K),
+    placer: (c, s) => placer(W, c, s), lay: layOnGlobe, hull, hullAt: new Float64Array(hull.length), seed: [0, 0, 0],
     round: { of: new Uint8Array(n), c: [scene.hyp.globe.centre] },
     frame: null, radius: scene.hyp.flat ? scene.hyp.flat.radius : 1, shown: 0, u: -1, size: Math.sqrt(W.area),
   };
@@ -779,101 +778,39 @@ export function tilingOfSph(scene) {
 
 /** The pattern at u (0 the tile alone, 1 every copy made): fills T.pos, the outlines and T.frame. */
 export function mapTilingSph(scene, u) {
-  const T = tilingOfSph(scene), { W, plan, copies, off, pos, state, sOf } = T, tau = clamp01(u) * plan.T, tmp = [0, 0, 0];
+  const T = tilingOfSph(scene);
   if (scene.t !== 0) mapUnfoldSph(scene, 0);
-  let shown = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-  const fns = new Array(copies.length);
-  for (let k = 0; k < copies.length; k++) {
-    const c = copies[k], s = progress(c, tau), code = s <= 0 ? 0 : s >= 1 ? 2 : 1;
-    sOf[k] = s;
-    if (code) {
-      shown++;
-      const f = fns[k] = placer(W, c, s);
-      for (const h of T.hull) { f(h[0], h[1], h[2], tmp, 0); if (tmp[0] < x0) x0 = tmp[0]; if (tmp[0] > x1) x1 = tmp[0]; if (tmp[1] < y0) y0 = tmp[1]; if (tmp[1] > y1) y1 = tmp[1]; if (tmp[2] < z0) z0 = tmp[2]; if (tmp[2] > z1) z1 = tmp[2]; }
-    }
-    if (code !== 1 && state[k] === code) continue;
-    state[k] = code;
-    const L = k ? T.low : T.own, X = L.X, nv = L.n;
-    let o = 3 * off[k];
-    T.round.of.fill(code === 2 || (code === 1 && plan.pairs[c.pair].motion.kind === 'rotation') ? 1 : 0, off[k], off[k + 1]);
-    if (code === 0) { for (let v = 0; v < nv; v++, o += 3) { pos[o] = 0; pos[o + 1] = 0; pos[o + 2] = 0; } continue; }
-    const f = fns[k];
-    for (let v = 0; v < nv; v++, o += 3) f(X[3 * v], X[3 * v + 1], X[3 * v + 2], pos, o);
-  }
-  // the frame: the sphere about the middle of the box of what is shown (the whole globe at the end)
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-  let r2 = 0;
-  for (let k = 0; k < copies.length; k++) {
-    if (!state[k]) continue;
-    for (const h of T.hull) { fns[k](h[0], h[1], h[2], tmp, 0); r2 = Math.max(r2, (tmp[0] - cx) ** 2 + (tmp[1] - cy) ** 2 + (tmp[2] - cz) ** 2); }
-  }
+  mapCopies(T, u);
   // (every copy made: the globe itself)
-  T.frame = shown === copies.length && tau >= plan.T ? { center: [0, 0, -1], radius: 1 } : { center: [cx, cy, cz], radius: Math.sqrt(r2) || T.radius };
-  for (const L of T.outlines) {
-    const k = L.copy, code = state[k];
-    L.shown = code > 0 && !(code === 2 && L.dup >= 0 && state[L.dup] === 2); L.moving = code === 1;
-    if (!code) { L.state = 0; continue; }
-    if (code === 2 && L.state === 2) continue;
-    L.state = code;
-    L.under = code === 1 && plan.pairs[copies[k].pair].motion.kind !== 'rotation';
-    const f = fns[k], p = L.X, o = L.out;
-    for (let i = 0, kk = p.length / 3; i < kk; i++) f(p[3 * i], p[3 * i + 1], p[3 * i + 2], o, 3 * i);
-  }
-  T.shown = shown; T.u = u; T.tau = tau;
+  if (T.shown === T.copies.length && T.tau >= T.plan.T) T.frame = { center: [0, 0, -1], radius: 1 };
   return T;
 }
 
-/** The pattern's lines (unfold-hyp.js tilingLinesHyp, without the disc's rim). */
 export function tilingLinesSph(scene, u, k = 1, look = {}) {
-  const T = tilingOfSph(scene), lines = [], thin = Math.max(k, 0.85), ink = look.ink || [0.1, 0.1, 0.12];
-  const seamColour = (e) => (look.seams && e.seam >= 0 ? look.seams[e.seam % look.seams.length] : e.color);
-  const ca = scene.fold.still ? 0 : 1 - smooth(u / CREASE_GONE);
-  if (ca > 0.004) for (const c of scene.creases) lines.push({ points: c.out, color: CREASE_RGB, width: UNFOLD_WIDTHS.crease * thin, alpha: ca, dashed: true, xray: 0.5 });
-  const byEdge = new Map(scene.edges.map((e) => [e.edge, e]));
-  for (const L of T.outlines) {
-    if (!L.shown || L.kind === 'mirror') continue;
-    const first = L.moving && L.first, e = byEdge.get(L.edge);
-    lines.push({ points: L.out, color: first && e ? seamColour(e) : look.copy || COPY_RGB, width: (first ? UNFOLD_WIDTHS.copyMoving : UNFOLD_WIDTHS.copy) * thin, alpha: 1, xray: L.under ? 0 : 0.25 });
-  }
-  for (const L of T.outlines) if (L.shown && L.kind === 'mirror') lines.push({ points: L.out, color: look.mirror || ink, width: UNFOLD_WIDTHS.copyMirror * thin, alpha: 1, xray: L.under ? 0 : 0.3 });
-  pushBaseEdges(lines, scene, k, look, seamColour);
+  const lines = [];
+  pushCopyLines(lines, scene, tilingOfSph(scene), u, k, look);
   return lines;
 }
 
+const SPH_WORDS = { reflection: MOTION_WORDS.reflection, rotoreflection: 'turns over its mirror while it turns about a point' };
+/** A cross-cap's copies that are no turns go across the globe. */
+const acrossWords = (n) => { const w = n === 1 ? 'Every point goes to its opposite on the globe.' : 'A turn by π/' + n + ' across the equator.'; return { reflection: w, rotoreflection: w }; };
 /** The words for what acts (tiling.js planCaption). */
 export function wordsAtSph(scene, st) {
   const n = scene?.hyp.W.def.cross;
   if (n && st?.t > 0 && st.t < 1) return n > 1 && st.t < MERIDIAN_CUT ? 'A sector opens at the cone point.' : 'Matching arrows mark opposite points of the same seam.';
   if (!scene || !st || st.t > 0 || !(st.tile > 1e-4 && st.tile < 1 - 1e-4)) return '';
-  const plan = sphPlan(scene.hyp.W), tau = clamp01(st.tile) * plan.T, ph = plan.phases.find((p) => tau > p.t0 && tau <= p.t1);
-  if (!ph) return '';
-  if (ph.layer > 1) return `layer ${ph.layer} of ${plan.layers}`;
-  const m = plan.pairs[ph.pair].motion;
-  if (m.kind === 'rotation') {
-    const order = Math.round((2 * PI) / Math.abs(m.angle));
-    return order === 2 ? 'a half-turn about the cone point 2' : `turns by ±2π/${order} about the cone point ${order}`;
-  }
-  if (n) return n === 1 ? 'Every point goes to its opposite on the globe.' : 'A turn by π/' + n + ' across the equator.';
-  return m.kind === 'reflection' ? 'turns over its mirror, under the paper' : 'turns over its mirror while it turns about a point';
+  return pairCaption(sphPlan(scene.hyp.W), st.tile, n ? acrossWords(n) : SPH_WORDS);
 }
 
 // ---- the eye over the pattern (unfold.js eyeOverPattern, over the globe) -----------------------------------------------
-const eyes = new WeakMap(), GLOBE = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-function eyeOverPatternSph(scene, place, pad, frameIn) {
-  const k = Math.max(1, pad), was = eyes.get(place);
-  if (was && was.k === k && was.scene === scene) return was;
-  const T = tilingOfSph(scene), { W, plan, copies, hull } = T;
+const GLOBE = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+function eyeWaySph(scene, place, k, frameIn) {
+  const T = tilingOfSph(scene);
   if (scene.t !== 0) mapUnfoldSph(scene, 0);
-  const F0 = frameIn(place, scene.pos, scene.n, k), buf = new Float32Array(3 * (copies.length * hull.length + GLOBE.length));
+  const F0 = frameIn(place, scene.pos, scene.n, k), buf = new Float32Array(T.copies.length * T.hullAt.length + 3 * GLOBE.length);
   const at = (u) => {
-    const tau = clamp01(u) * plan.T;
-    let m = 0;
-    for (const c of copies) {
-      const s = progress(c, tau);
-      if (!(s > 0)) continue;
-      const f = placer(W, c, s);
-      for (const h of hull) { f(h[0], h[1], h[2], buf, m); m += 3; }
-    }
+    let m = framedAt(T, u, buf);
     // (every copy made: the globe itself, to its six ends)
     if (u >= 1) for (const g of GLOBE) { buf[m] = g[0]; buf[m + 1] = g[1]; buf[m + 2] = g[2] - 1; m += 3; }
     return m;
@@ -889,10 +826,9 @@ function eyeOverPatternSph(scene, place, pad, frameIn) {
   const G = scene.hyp.globe, dc = [G.centre[0] - F0.c[0], G.centre[1] - F0.c[1], G.centre[2] - F0.c[2]], dl = Math.hypot(dc[0], dc[1], dc[2]);
   const dr = Math.max(G.radius, F0.r * (1 + 1e-6)) - F0.r, rho = (F0.r + dr) / F0.r, A = dl * dl - dr * dr, lg = Math.log(rho);
   const eye = { scene, k, F0, dc, dr, rho, g: new Float32Array(EYE_STEPS + 1) };
-  eyes.set(place, eye);
   if (!(dl > 1e-9 * F0.r) && !(dr > 1e-5 * F0.r)) return eye;                 // (the figure's frame is the globe's already)
   growEyeWay(eye, at, buf, A, lg);
   eye.g[EYE_STEPS] = 1;                                                        // (the whole pattern: the globe's own frame, wherever the last copy left the eye)
   return smoothEyeWay(eye);
 }
-export const frameOverPatternSph = (scene, place, pad, u, frameIn) => evalEyeFrame(eyeOverPatternSph(scene, place, pad, frameIn), place, u);
+export const frameOverPatternSph = (scene, place, pad, u, frameIn) => evalEyeFrame(eyeWayFrom(eyeWaySph, scene, place, pad, frameIn), place, u);

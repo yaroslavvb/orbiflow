@@ -72,7 +72,10 @@ export function initHypScene(scene, mapFn) {
   return scene;
 }
 
-export function pushBaseEdges(lines, scene, k, look, seamColour) {
+/** The colour of an edge that is a seam: the page's own for its seams, where the look has them. */
+export const seamColour = (look, e) => (look && look.seams && e.seam >= 0 ? look.seams[e.seam % look.seams.length] : e.color);
+
+export function pushBaseEdges(lines, scene, k, look) {
   const mx = scene.group.fold === 'disc' ? KALEIDO_EDGE_XRAY : EDGE_XRAY;
   const ink = look.ink || [0.1, 0.1, 0.12];
   // (an edge that is `open` is no edge of the surface: the sheet runs on there, and pales: unfold-open.js. A funnel's
@@ -80,7 +83,7 @@ export function pushBaseEdges(lines, scene, k, look, seamColour) {
   // as the page's own figure draws a waist: unfold-hyp.js.)
   for (const e of scene.edges) if (e.open && e.waist) lines.push({ points: e.out, color: ink, width: UNFOLD_WIDTHS.waist * Math.max(k, 0.85), alpha: 0.8, xray: EDGE_XRAY });
   for (const e of scene.edges) if (!e.mirror && !e.open) {
-    const color = seamColour(e), width = UNFOLD_WIDTHS.edge * k;
+    const color = seamColour(look, e), width = UNFOLD_WIDTHS.edge * k;
     lines.push({ points: e.out, color, width, xray: EDGE_XRAY });
     if (e.arrowAlpha > 0) lines.push({ points: e.arrow, color, width, alpha: e.arrowAlpha, xray: EDGE_XRAY });
   }
@@ -95,7 +98,7 @@ export function finalizeEyeWay(eye, F0, F1) {
 }
 
 /**
- * The eye's way over the pattern, step by step (unfold.js eyeOverPattern, and the open surface's and the sphere's): at
+ * The eye's way over the pattern, step by step (eyeWayOut, for the flat surfaces and the open ones, and the sphere's): at
  * each of the scrubber's EYE_STEPS places, the least sphere of the eye's family (eye.F0 grown along eye.dc by eye.dr)
  * that holds every point at(u) puts in buf ([x, y, z, …]: at returns how many numbers it put), and never a smaller
  * one than the step before's. Fills eye.g from 1 to EYE_STEPS; A and lg as finalizeEyeWay gives them. -> eye
@@ -116,6 +119,17 @@ export function growEyeWay(eye, at, buf, A, lg) {
   return eye;
 }
 
+/**
+ * The eye's way over a flat pattern: out of the tile's frame, as the scene is mapped now, into the frame of every copy
+ * made. at, buf: the points every copy out at u is framed by (growEyeWay).
+ */
+export function eyeWayOut(scene, place, k, frameIn, at, buf) {
+  const F0 = frameIn(place, scene.pos, scene.n, k), F1 = frameIn(place, buf, at(1) / 3, k);
+  const eye = { scene, k, F0: null, dc: null, dr: 0, rho: 1, g: new Float32Array(EYE_STEPS + 1) };
+  const { dr, A, lg } = finalizeEyeWay(eye, F0, F1);
+  return dr > 1e-9 * F0.r ? smoothEyeWay(growEyeWay(eye, at, buf, A, lg)) : eye;
+}
+
 export function smoothEyeWay(eye) {
   const g = eye.g, raw = Float32Array.from(g);
   for (let i = EYE_STEPS - 1; i >= 0; i--) g[i] = Math.max(g[i], g[i + 1] - EYE_PACE / EYE_STEPS);
@@ -123,6 +137,16 @@ export function smoothEyeWay(eye) {
   for (let i = 1; i <= EYE_STEPS; i++) { const u = i / EYE_STEPS; M = Math.max(M, (raw[i] * (u + EYE_START)) / (u * u)); }
   for (let i = 0; i <= EYE_STEPS; i++) { const u = i / EYE_STEPS; g[i] = Math.min(g[i], (M * u * u) / (u + EYE_START)); }
   eye.pace = M;
+  return eye;
+}
+
+const eyes = new WeakMap();
+/** The eye's way as `make` finds it, make(scene, place, k, frameIn), kept for its place: found anew for another scene, or another room (pad). */
+export function eyeWayFrom(make, scene, place, pad, frameIn) {
+  const k = Math.max(1, pad), was = eyes.get(place);
+  if (was && was.k === k && was.scene === scene) return was;
+  const eye = make(scene, place, k, frameIn);
+  eyes.set(place, eye);
   return eye;
 }
 

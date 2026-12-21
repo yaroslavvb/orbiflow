@@ -12,7 +12,7 @@ import { journeyLayout, journeyStops } from './vendor/folding/journey.js';
 import { classColor, hexToRgb, CREASE_COLOR, RECUT_COLOR, PRINT_FRONT, PRINT_BACK, PRINT_OPACITY, SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY } from './vendor/folding/palette.js';
 import {
   clamp01, smooth, frameOf, UNFOLD_WIDTHS, CREASE_GONE,
-  EYE_PACE, EYE_STEPS, pushBaseEdges, finalizeEyeWay, growEyeWay, smoothEyeWay, evalEyeFrame, handleLeadSets,
+  EYE_PACE, pushBaseEdges, eyeWayOut, eyeWayFrom, evalEyeFrame, handleLeadSets,
   toKleinPt, fromKleinPt,
 } from './unfold-handle.js';
 import { ballReach, bendOnHorn, hornOf, leadPlan, leastTurn, HORN_LOG } from './unfold-lead.js';
@@ -90,7 +90,6 @@ export function pageLook(theme, dark = false) {
     fade: fadeCol(theme),
   };
 }
-const seamColour = (look, e) => (look && look.seams && e.seam >= 0 ? look.seams[e.seam % look.seams.length] : e.color);
 
 function nearestSample(pts, x, y) {
   let best = 0, bd = Infinity;
@@ -346,7 +345,7 @@ export function unfoldLines(scene, k = 1, look = DAY_LOOK) {
     const list = !(scene.t > 0) && scene.cutsFlat.length ? scene.cutsFlat : scene.cuts;
     if (cs && cs.alpha > 0.004) for (const c of list) lines.push({ points: c.out, color: look.cut || CUT_RGB, width: WIDTHS.cut * cs.width * thin, alpha: cs.alpha, dashed: !!cs.dashed, xray: 0.45 });
   }
-  pushBaseEdges(lines, scene, k, look, (e) => seamColour(look, e));
+  pushBaseEdges(lines, scene, k, look);
   // The double line: red where the sheet passes through itself along it (CROSS_LINE), and the tile's own line, ink and
   // dashed as it always was, while it is not that yet (axisIsCrossing).
   const da = scene.axisSeen ?? 1, is = scene.axisIs ?? 1;
@@ -509,7 +508,7 @@ export function tilingLines(scene, u, k = 1, look = DAY_LOOK) {
     lines.push({ points: L.out, color: first ? own : look.copy || COPY_RGB, width: (first ? WIDTHS.copyMoving : WIDTHS.copy) * thin, xray: L.under ? 0 : 0.25 });
   }
   for (const L of T.outlines) if (L.shown && L.mirror) lines.push({ points: L.out, color: look.mirror || ink, width: WIDTHS.copyMirror * thin, xray: L.under ? 0 : 0.3 });
-  pushBaseEdges(lines, scene, k, look, (e) => seamColour(look, e));
+  pushBaseEdges(lines, scene, k, look);
   return linesThrough(scene, lines);
 }
 
@@ -1582,13 +1581,10 @@ function hullOf(xy, n) {
   lower.pop(); upper.pop();
   return lower.concat(upper).map((i) => [xy[2 * i], xy[2 * i + 1]]);
 }
-const eyes = new WeakMap();
-export function eyeOverPattern(scene, place, pad = 1) {
-  const k = Math.max(1, pad), was = eyes.get(place);
-  if (was && was.k === k && was.scene === scene) return was;
+export const eyeOverPattern = (scene, place, pad = 1) => eyeWayFrom(eyeWayFlat, scene, place, pad, frameIn);
+function eyeWayFlat(scene, place, k) {
   const T = tilingOf(scene), plan = T.plan;
   if (scene.t !== 0) mapUnfold(scene, 0);
-  const F0 = frameIn(place, scene.pos, scene.n, k);
   if (!T.hull) T.hull = hullOf(T.xy, T.nv);
   const H = T.hull, buf = new Float32Array(3 * T.copies.length * H.length), out = [0, 0, 0];
   const at = (u) => {
@@ -1601,12 +1597,7 @@ export function eyeOverPattern(scene, place, pad = 1) {
     }
     return m;
   };
-  const F1 = frameIn(place, buf, at(1) / 3, k);
-  const eye = { scene, k, F0: null, dc: null, dr: 0, rho: 1, g: new Float32Array(EYE_STEPS + 1) };
-  const { dr, A, lg } = finalizeEyeWay(eye, F0, F1);
-  eyes.set(place, eye);
-  if (!(dr > 1e-9 * F0.r)) return eye;
-  return smoothEyeWay(growEyeWay(eye, at, buf, A, lg));
+  return eyeWayOut(scene, place, k, frameIn, at, buf);
 }
 
 export const frameOverPattern = (scene, place, pad, u) => (

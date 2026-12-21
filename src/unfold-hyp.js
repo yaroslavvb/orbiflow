@@ -8,13 +8,14 @@ import { buildMesh } from './vendor/folding/hyperbolic/mesh.js';
 import { createFold } from './vendor/folding/hyperbolic/fold.js';
 import { buildPlan, buildTiling, mapTiling, planCaption, rimFrame, START_S, NEEDLE } from './vendor/folding/hyperbolic/tiling.js';
 import { bakePrint } from './vendor/folding/hyperbolic/print.js';
-import { classColor, hexToRgb, CREASE_COLOR } from './vendor/folding/palette.js';
+import { classColor, hexToRgb } from './vendor/folding/palette.js';
 import { form, apply } from './vendor/folding/hyperbolic/h2.js';
 import {
   handleUnfoldKey, canUnfoldHandle, buildUnfoldHandle, SHOW,
-  clamp01, smooth, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS, CREASE_GONE,
-  EYE_STEPS, bakeDiscSize, initHypScene, pushBaseEdges, finalizeEyeWay, smoothEyeWay, evalEyeFrame, toKleinInPlace,
+  clamp01, smooth, frameOf, PRINT_SIZE, FUNNEL_FADE, UNFOLD_WIDTHS,
+  EYE_STEPS, bakeDiscSize, initHypScene, finalizeEyeWay, smoothEyeWay, eyeWayFrom, evalEyeFrame, toKleinInPlace,
 } from './unfold-handle.js';
+import { COPY_RGB, pushCopyLines } from './unfold-copies.js';
 import { mouthCorners, ontoRims } from './unfold-cell.js';
 import { HORN_MOUTH } from './unfold-lead.js';
 import { tubeRims } from './rim.js';
@@ -99,7 +100,6 @@ export { HORN_MOUTH };
 export const DENSITY = 'fan';
 /** A line of that tile takes at least this many steps to the tile's size (its area's root). */
 const LINE_STEPS = 80;
-const CREASE_RGB = hexToRgb(CREASE_COLOR), COPY_RGB = hexToRgb('#8a8a93');
 const RIM = (() => { const n = 240, p = new Float32Array(3 * (n + 1)); for (let i = 0; i <= n; i++) { const a = (2 * Math.PI * i) / n; p[3 * i] = Math.cos(a); p[3 * i + 1] = Math.sin(a); } return p; })();
 
 // ---- the key ---------------------------------------------------------------------------------------------------------
@@ -386,13 +386,9 @@ export function mapTilingHyp(scene, u) {
   return T;
 }
 
-/** A cusped tile's outer copy outlines fade smoothly to invisible toward the rim (disc radii). */
-const CUSP_EDGE_FADE = Object.freeze([0.85, 0.96]);
-
 export function tilingLinesHyp(scene, u, k = 1, look = {}) {
   if (scene.hyp.own) return scene.hyp.own.tilingLines(scene, u, k, look);
-  const T = tilingOfHyp(scene), lines = [], thin = Math.max(k, 0.85), ink = look.ink || [0.1, 0.1, 0.12];
-  const seamColour = (e) => (look.seams && e.seam >= 0 ? look.seams[e.seam % look.seams.length] : e.color);
+  const T = tilingOfHyp(scene), lines = [], thin = Math.max(k, 0.85);
   const fr = T.frame, viewChart = scene.hyp.chart || 'disc';
   const rim = fr ? smooth((1.1 * fr.radius - (1 + Math.hypot(fr.center[0], fr.center[1]))) / 0.08 + 1) : 0;
   if (viewChart === 'band') {
@@ -401,22 +397,7 @@ export function tilingLinesHyp(scene, u, k = 1, look = {}) {
   } else if (viewChart !== 'uhp' && rim > 0.004) {
     lines.push({ points: RIM, color: look.rim || look.copy || COPY_RGB, width: UNFOLD_WIDTHS.rim * thin, alpha: 0.8 * rim, xray: 0 });
   }
-  const ca = scene.fold.still ? 0 : 1 - smooth(u / CREASE_GONE);
-  if (ca > 0.004) for (const c of scene.creases) lines.push({ points: c.out, color: CREASE_RGB, width: UNFOLD_WIDTHS.crease * thin, alpha: ca, dashed: true, xray: 0.5 });
-  const byEdge = new Map(scene.edges.map((e) => [e.edge, e])), edgeFade = T.D && T.D.cusped ? CUSP_EDGE_FADE : null;
-  for (const L of T.outlines) {
-    if (!L.shown || L.kind === 'mirror') continue;
-    // (a copy's waist: a thin line, as the tile's own)
-    const first = L.moving && L.first && L.kind !== 'open';
-    if (!first && L.alpha <= 0.004) continue;
-    const e = byEdge.get(L.edge);
-    lines.push({ points: L.out, color: first && e ? seamColour(e) : look.copy || COPY_RGB, width: (first ? UNFOLD_WIDTHS.copyMoving : UNFOLD_WIDTHS.copy) * thin, alpha: first ? 1 : L.alpha, xray: L.under ? 0 : 0.25, ...(edgeFade && !first ? { fade: edgeFade } : {}) });
-  }
-  // (a tile that does not reach the rim has its mirrors out to the rim, tiling.js OUTLINE_FAINT: the small ones are thinner
-  // there, so that the rim is a net of them and no band of their colour)
-  const thinOf = T.whole ? (a) => 0.3 + 0.7 * a : (a) => 0.5 + 0.5 * a;
-  for (const L of T.outlines) if (L.shown && L.kind === 'mirror' && L.alpha > 0.004) lines.push({ points: L.out, color: look.mirror || ink, width: UNFOLD_WIDTHS.copyMirror * thin * thinOf(L.alpha), alpha: L.alpha, xray: L.under ? 0 : 0.3, ...(edgeFade && !L.moving ? { fade: edgeFade } : {}) });
-  pushBaseEdges(lines, scene, k, look, seamColour);
+  pushCopyLines(lines, scene, T, u, k, look);
   return lines;
 }
 
@@ -462,10 +443,7 @@ export function patternDisc(T, u) {
   return [cx, cy, most(cx, cy)];
 }
 
-const eyes = new WeakMap();
-export function eyeOverPatternHyp(scene, place, pad, frameIn) {
-  const k = Math.max(1, pad), was = eyes.get(place);
-  if (was && was.k === k && was.scene === scene) return was;
+function eyeWayHyp(scene, place, k, frameIn) {
   const T = tilingOfHyp(scene), viewChart = scene.hyp.chart || 'disc';
   const ra = Number.isFinite(scene.hyp.chartParam) ? scene.hyp.chartParam : chartParamFor(viewChart);
   if (scene.t !== 0) mapUnfoldHyp(scene, 0);
@@ -474,7 +452,6 @@ export function eyeOverPatternHyp(scene, place, pad, frameIn) {
   const last = viewChart === 'band' ? new Float32Array([-BAND_EDGE_X, -1, 0, BAND_EDGE_X, -1, 0, BAND_EDGE_X, 1, 0, -BAND_EDGE_X, 1, 0]) : ring(patternDisc(T, 1)), F1 = frameIn(place, last, last.length / 3, k);
   const eye = { scene, k, F0: null, dc: null, dr: 0, rho: 1, g: new Float32Array(EYE_STEPS + 1) };
   const { dr, rho, lg } = finalizeEyeWay(eye, F0, F1);
-  eyes.set(place, eye);
   if (!(dr > 1e-9 * F0.r)) return eye;
   const { dc, g } = eye;
   const holds = (x, d) => {
@@ -500,5 +477,5 @@ export function eyeOverPatternHyp(scene, place, pad, frameIn) {
 }
 
 export const frameOverPatternHyp = (scene, place, pad, u, frameIn) => (
-  scene.hyp.own ? scene.hyp.own.frameOverPattern(scene, place, pad, u, frameIn) : evalEyeFrame(eyeOverPatternHyp(scene, place, pad, frameIn), place, u)
+  scene.hyp.own ? scene.hyp.own.frameOverPattern(scene, place, pad, u, frameIn) : evalEyeFrame(eyeWayFrom(eyeWayHyp, scene, place, pad, frameIn), place, u)
 );

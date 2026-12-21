@@ -777,19 +777,24 @@ export function rimFrame(d0, S, shown = null) {
   return [d0[0] * (1 - q), d0[1] * (1 - q), (1 - q) * d0[2] + q, q];
 }
 
-/** The words for what acts at tau: the first layer names its motion, the later ones their number. '' when nothing moves. */
-export function planCaption(plan, tau) {
-  if (!(tau > 0) || tau >= plan.T) return '';
+/** What a copy does on its way out of its parent, in words, by the kind of its motion (a turn names its point). */
+export const MOTION_WORDS = Object.freeze({
+  translation: 'a slide along its axis',
+  parabolic: 'slides round the cusp ∞',
+  reflection: 'turns over its mirror, under the paper',
+  glide: 'a glide: turns over its axis while it slides',
+});
+/**
+ * The words for what acts at tau: the first layer names its motion, the later ones their number. '' when nothing moves.
+ *   motionOf(ph)   the motion of a phase of the first layer;   words: as MOTION_WORDS
+ */
+export function phaseCaption(plan, tau, motionOf, words) {
   const ph = plan.phases.find((p) => tau > p.t0 && tau <= p.t1);
   if (!ph) return '';
   if (ph.layer > 1) return `layer ${ph.layer} of ${plan.layers}`;
-  const m = plan.D.edges[ph.edge].motion;
-  if (m.kind === 'rotation') {
-    const order = Math.round((2 * Math.PI) / Math.abs(m.angle));
-    return order === 2 ? 'a half-turn about the cone point 2' : `turns by ±2π/${order} about the cone point ${order}`;
-  }
-  if (m.kind === 'translation') return 'a slide along its axis';
-  if (m.kind === 'parabolic') return 'slides round the cusp ∞';
-  if (m.kind === 'reflection') return 'turns over its mirror, under the paper';
-  return 'a glide: turns over its axis while it slides';
+  const m = motionOf(ph);
+  if (m.kind !== 'rotation') return words[m.kind];
+  const order = Math.round((2 * Math.PI) / Math.abs(m.angle));
+  return order === 2 ? 'a half-turn about the cone point 2' : `turns by ±2π/${order} about the cone point ${order}`;
 }
+export const planCaption = (plan, tau) => (tau > 0 && tau < plan.T ? phaseCaption(plan, tau, (ph) => plan.D.edges[ph.edge].motion, MOTION_WORDS) : '');
