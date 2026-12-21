@@ -474,6 +474,11 @@ export function attachPatternGestures(
     Rpx: getRpx(),
     ringMid: 0.54 * getRpx(),
   });
+  /** The geometry of a chart that bends the plane (proj, riemann, the ring); null in the plain one, and off the plane. */
+  const bentGeom = () => (D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null);
+  /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (in its square chart: anywhere). */
+  const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
+  const spherePx = (Gs) => (Gs.chartId === 2 ? Gs.S : Gs.originScale || getRpx());
   // THE BAND (chart.js). Its places are [along, up], the strip's own measure, and a point of the pattern stays under the
   // hand that holds it, along the strip and across it: every step of a hand is handed on as the two places it goes
   // between. A step with no hand on the picture, a wheel's and a coast's, is the middle's. Off the edges the hand holds
@@ -500,8 +505,8 @@ export function attachPatternGestures(
       if (D.sphereChart === 'stereo' || D.sphereChart === 'projdisc' || D.sphereChart === 'lambert') return at.p;
       if (D.sphereChart === 'peirce') return at.pq || at.z;
     }
-    if (D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane') {
-      const Ge = getEuclidGeom();
+    const Ge = bentGeom();
+    if (Ge) {
       if (Ge.chartId === 1) {
         const dx = x - getCx(), dy = y - getCy(), maxR = 0.96 * Ge.Rpx, r = Math.hypot(dx, dy);
         if (r > maxR && r > 1e-9) {
@@ -581,13 +586,12 @@ export function attachPatternGestures(
     }
     // (in a radial view a mouse's drag goes the soft way too: that way is told in px, which the middle's step is made of)
     const soft = ev.pointerType === 'touch' || ev.pointerType === 'pen' || radialNow(), busy = !!run || wheeling || softPos.active;
+    const Ge = bentGeom();
     const originScale = D.kind === 'H'
       ? geom().originScale
       : D.kind === 'S'
       ? (D.sphereChart === 'peirce' ? getSphereGeom().S : getSphereGeom().originScale)
-      : D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane'
-      ? getEuclidGeom().originScale
-      : D.scaleE;
+      : Ge ? Ge.originScale : D.scaleE;
     const panLeft = Math.hypot(rem[0], rem[1]) + Math.hypot(lead[0], lead[1])
       + Math.hypot(wm0x, wm0y) + Math.hypot(wm1x, wm1y) + Math.hypot(wm2x, wm2y);
     const softLeft = softPos.active ? Math.hypot(softPos.rx + softPos.lx, softPos.ry + softPos.ly) : 0;
@@ -1231,48 +1235,30 @@ export function attachPatternGestures(
     }
     if (wheelKind !== D.kind || wheelChart !== curChart) { clearPan(); wheelKind = D.kind; wheelChart = curChart; }
     if (Number.isFinite(ax) && Number.isFinite(ay)) wAnchor = [ax, ay];
-    let vx, vy, vCap = 0;
+    // (px of the screen for one unit where the wheel's step is made, and the most units one event may ask for; round the
+    // ring the fingers' way comes with nothing across it)
+    let px, vCap = 0;
     if (D.kind === 'H') {
       const G = geom();
       wayGoes(dx, dy, when);
-      if (G.deep) {
-        const s = G.deep.mode === 2 ? Math.max(1, G.deep.scalePx) : G.deep.mode === 3 ? Math.sqrt(Math.max(1, G.deep.vRefPx)) : Math.max(1, G.deep.vRefPx);
-        vx = -dx / s; vy = dy / s;
-      } else if (D.chart === 'uhp' || D.chart === 'band') {
-        vx = -dx / G.S; vy = dy / G.S;
-      } else if (D.chart === 'klein') {
-        vx = -dx / G.Rpx; vy = dy / G.Rpx;
-      } else if (isRadialChart(D.chart)) {
-        vx = -dx / G.originScale; vy = dy / G.originScale;
-      } else {
-        vx = (-2 * dx) / G.Rpx; vy = (2 * dy) / G.Rpx;
-      }
+      const { deep } = G;
+      px = deep ? (deep.mode === 2 ? Math.max(1, deep.scalePx) : deep.mode === 3 ? Math.sqrt(Math.max(1, deep.vRefPx)) : Math.max(1, deep.vRefPx))
+        : D.chart === 'uhp' || D.chart === 'band' ? G.S
+        : D.chart === 'klein' ? G.Rpx
+        : isRadialChart(D.chart) ? G.originScale
+        : G.Rpx / 2;
       vCap = 12;
     } else if (D.kind === 'S') {
       const Gs = getSphereGeom();
-      if (Gs.chartId === 2) {
-        vx = -dx / Gs.S; vy = dy / Gs.S;
-      } else {
-        const sc = Gs.originScale || getRpx();
-        vx = -dx / sc; vy = dy / sc;
-        vCap = 6;
-      }
+      px = spherePx(Gs);
+      if (Gs.chartId !== 2) vCap = 6;
     } else {
       const Ge = getEuclidGeom();
-      if (Ge.chartId === 1) {
-        const sc = Ge.originScale || D.scaleE;
-        vx = -dx / sc; vy = dy / sc;
-        vCap = 12;
-      } else if (Ge.chartId === 2) {
-        const sc = Ge.originScale || getRpx();
-        vx = -dx / sc; vy = dy / sc;
-        vCap = 6;
-      } else if (Ge.chartId === 3) {
-        vx = -dx / ringMid(Ge); vy = 0;
-      } else {
-        vx = -dx / D.scaleE; vy = dy / D.scaleE;
-      }
+      if (Ge.chartId === 1) { px = planePx(Ge); vCap = 12; }
+      else if (Ge.chartId === 2) { px = Ge.originScale || getRpx(); vCap = 6; }
+      else px = Ge.chartId === 3 ? ringMid(Ge) : D.scaleE;
     }
+    let vx = -dx / px, vy = dy / px;
     const pxMag = Math.hypot(dx, dy), vMag = Math.hypot(vx, vy);
     if (vMag > 1e-12 && pxMag > 0) wPxPerUnit = pxMag / vMag;
     if (vCap > 0 && vMag > vCap) { vx *= vCap / vMag; vy *= vCap / vMag; }
@@ -1748,8 +1734,7 @@ export function attachPatternGestures(
       const Ge = getEuclidGeom(), dTh = ringTangentW(run.lastX ?? getCx(), run.lastY ?? getCy(), run.vx, run.vy, Ge) * far;
       if (dTh) onPan([0, 0], [dTh, 0], false, false, src);
     } else if (D.kind !== 'B') {
-      const Ge = D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null;
-      const sc = Ge ? (Ge.originScale || D.scaleE) : D.scaleE;
+      const Ge = bentGeom(), sc = planePx(Ge);
       const sx = (run.vx * far) / sc, sy = (-run.vy * far) / sc;
       if (sx || sy) {
         if (Ge && Ge.chartId === 1) stepAnchoredProj(Ge, ax, ay, sx, sy, src);
@@ -1888,18 +1873,13 @@ export function attachPatternGestures(
     if (!dx && !dy) return;
     if (D.kind === 'B') return;
     if (D.kind === 'S') {
-      const Gs = getSphereGeom();
-      const sc = Gs.chartId === 2 ? Gs.S : (Gs.originScale || getRpx());
+      const sc = spherePx(getSphereGeom());
       onPan([0, 0], [dx / sc, -dy / sc], true);
       return;
     }
     if (D.kind !== 'H') {
-      const Ge = D.kind === 'E' && D.euclidChart && D.euclidChart !== 'plane' ? getEuclidGeom() : null;
-      if (Ge && Ge.chartId === 3) onPan([0, 0], [dx / ringMid(Ge), 0], true);
-      else {
-        const sc = Ge ? (Ge.originScale || D.scaleE) : D.scaleE;
-        onPan([0, 0], [dx / sc, -dy / sc], true);
-      }
+      const Ge = bentGeom(), sc = planePx(Ge);
+      onPan([0, 0], Ge && Ge.chartId === 3 ? [dx / ringMid(Ge), 0] : [dx / sc, -dy / sc], true);
       return;
     }
     const G = geom();
