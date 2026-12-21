@@ -27,6 +27,17 @@ export function stepCoastingTail(run, speed, dt, tau, key, runEnd) {
 /** An event's own time (ms, on the page's clock); the clock's, where an event tells none. */
 export const stampOf = (ev) => (ev && ev.timeStamp > 0 ? ev.timeStamp : (typeof performance !== 'undefined' ? performance.now() : 0));
 
+/** When a hand was at a place of its trail: by the event's own time (s); the page's (t) where the place has none, as a pair's. */
+const when = (q) => (Number.isFinite(q.s) ? q.s : q.t);
+
+/** The oldest place of a trail's last `ms`; the one before the last where the places come further apart, as where a frame takes long. */
+function windowStart(trail, ms) {
+  const n = trail.length, tEnd = when(trail[n - 1]);
+  let from = n - 1;
+  for (let i = n - 2; i >= 0 && tEnd - when(trail[i]) <= ms; i--) from = i;
+  return from === n - 1 ? n - 2 : from;
+}
+
 /**
  * The share of its mean speed that a run sets out with.
  *   trail: the hand's last places, oldest first, each { x, y, s } (css px; s: the event's own time in ms; t is read
@@ -39,7 +50,7 @@ export const stampOf = (ev) => (ev && ev.timeStamp > 0 ? ev.timeStamp : (typeof 
 export function releaseKeep(trail, from, up, opts = null) {
   const n = trail ? trail.length : 0, whole = { keep: 1, rest: 0, step: 0, slope: 1 };
   if (n < 2 || !(from >= 0) || from > n - 2) return whole;
-  const when = (q) => (Number.isFinite(q.s) ? q.s : q.t), end = trail[n - 1], first = trail[from], tEnd = when(end);
+  const end = trail[n - 1], first = trail[from], tEnd = when(end);
   const gaps = [];
   for (let i = from + 1; i < n; i++) gaps.push(when(trail[i]) - when(trail[i - 1]));
   gaps.sort((a, b) => a - b);
@@ -76,11 +87,7 @@ export function releaseKeep(trail, from, up, opts = null) {
  */
 export function flingVelocity(trail, up = NaN, { isPen = false, min = 0, max = Infinity, windowMs = 90, lockY = false, tailPeak = false } = {}) {
   if (!trail || trail.length < 2) return null;
-  const when = (pt) => (Number.isFinite(pt.s) ? pt.s : pt.t);
-  const n = trail.length, end = trail[n - 1], tEnd = when(end);
-  let from = n - 1;
-  for (let i = n - 2; i >= 0 && tEnd - when(trail[i]) <= windowMs; i--) from = i;
-  if (from === n - 1) from = n - 2;                 // (places that come far apart, as where a frame takes long: the one before the last)
+  const n = trail.length, end = trail[n - 1], tEnd = when(end), from = windowStart(trail, windowMs);
   let first = trail[from], dt = tEnd - when(first);
   if (dt < 4) return null;
   let keep = releaseKeep(trail, from, up, isPen ? { stepFloor: 12 } : null).keep;
@@ -114,12 +121,9 @@ export const PEN_LIFT = 100, PEN_SPAN = 35;
 export function penThrowFrom(trail, from, up, runMin = 0) {
   const n = trail ? trail.length : 0;
   if (n < 2 || !(from >= 0) || from > n - 2) return -1;
-  const when = (q) => (Number.isFinite(q.s) ? q.s : q.t), end = trail[n - 1], first = trail[from], tEnd = when(end);
+  const end = trail[n - 1], first = trail[from], tEnd = when(end);
   if (Number.isFinite(up) && up - tEnd >= PEN_LIFT) return -1;
-  let w = n - 1;
-  for (let i = n - 2; i >= 0 && tEnd - when(trail[i]) <= PEN_SPAN; i--) w = i;
-  if (w === n - 1) w = n - 2;                                              // (places that come far apart: the one before the last)
-  const dt = tEnd - when(trail[w]), dx = end.x - trail[w].x, dy = end.y - trail[w].y;
+  const w = windowStart(trail, PEN_SPAN), dt = tEnd - when(trail[w]), dx = end.x - trail[w].x, dy = end.y - trail[w].y;
   if (!(dt >= 4) || Math.hypot(dx, dy) / dt < runMin) return -1;
   return (end.x - first.x) * dx + (end.y - first.y) * dy > 0 ? w : -1;
 }
@@ -129,12 +133,7 @@ export const GEST_R = 70;
 
 function axisGestureVelocity(trail, up, windowMs, far) {
   if (!trail || trail.length < 2) return 0;
-  const when = (q) => (Number.isFinite(q.s) ? q.s : q.t);
-  const n = trail.length, end = trail[n - 1], tEnd = when(end);
-  let from = n - 1;
-  for (let i = n - 2; i >= 0 && tEnd - when(trail[i]) <= windowMs; i--) from = i;
-  if (from === n - 1) from = n - 2;
-  const first = trail[from], dt = tEnd - when(first);
+  const end = trail[trail.length - 1], from = windowStart(trail, windowMs), first = trail[from], dt = when(end) - when(first);
   if (!(dt >= 8)) return 0;
   const keep = releaseKeep(trail, from, up).keep;
   if (!(keep > 0)) return 0;
@@ -216,10 +215,7 @@ export function twinWindow(tr, { now = (typeof performance !== 'undefined' ? per
   if (!tr || tr.length < 2) return null;
   const end = tr[tr.length - 1];
   if (now - end.t > maxRestMs) return null;
-  let first = end;
-  for (let i = tr.length - 2; i >= 0 && end.t - tr[i].t <= windowMs; i--) first = tr[i];
-  if (first === end) first = tr[tr.length - 2];
-  const dt = end.t - first.t;
+  const first = tr[windowStart(tr, windowMs)], dt = end.t - first.t;
   if (dt < minDt) return null;
   const sx = end.x - first.x, sy = lockY ? 0 : end.y - first.y;
   const da = Math.atan2(Math.sin(end.a - first.a), Math.cos(end.a - first.a));
