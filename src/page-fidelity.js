@@ -25,7 +25,7 @@ import { createRiemannPoleMeter } from './riemann-pole-meter.js';
 import { createUnfoldSeamMeter } from './unfold-seam-meter.js';
 import { createJetMotion } from './jet-motion.js';
 import { createTcDiscrepancy } from './tc-discrepancy.js';
-import { isSurfaceGuestActive, resolveActiveSurfaceCanvas } from './surface-guest.js';
+import { createSurfaceGuests } from './surface-guest.js';
 import { compute3dGhostStep, guestExposure, ghostExposureFields } from './surface-ghost.js';
 
 export function createPageFidelity(deps) {
@@ -99,23 +99,8 @@ export function createPageFidelity(deps) {
     if (skipLog) skipLog.refreshDevice();
   }
 
-  const surfaceGuestActiveNow = () => isSurfaceGuestActive({
-    rootEl,
-    c3El,
-    uiFlags: getUiFlagsFn ? getUiFlagsFn() : null,
-    stage: getStage(),
-    isGuestOpaque3: () => page.figure.guestOpaque3,
-    unfView: typeof deps.getUnfView === 'function' ? deps.getUnfView() : null,
-    zipView: typeof deps.getZipView === 'function' ? deps.getZipView() : null,
-  });
-
-  const activeSurfaceCanvasNow = () => resolveActiveSurfaceCanvas({
-    rootEl,
-    c3El,
-    uiFlags: getUiFlagsFn ? getUiFlagsFn() : null,
-    unfView: typeof deps.getUnfView === 'function' ? deps.getUnfView() : null,
-    zipView: typeof deps.getZipView === 'function' ? deps.getZipView() : null,
-  });
+  const getUiFlags = () => (getUiFlagsFn ? getUiFlagsFn() : null);
+  const guests = createSurfaceGuests({ rootEl, c3El, page, getStage, getUiFlags, getUnfView: deps.getUnfView, getZipView: deps.getZipView });
 
   const isMovingNow = () => {
     const disc = getDisc(), playCtrl = getPlayCtrl();
@@ -127,14 +112,14 @@ export function createPageFidelity(deps) {
     getModel: () => page.view.m, getPrint: () => page.print, getDisc, getFluid, getChainGl, getStage, getMotionPacer,
     getGovernor: () => governor, getSkipLog: () => skipLog, getTimes,
     getC2El: () => c2El, getC3El: () => c3El, getFrameDrawCount,
-    isInTick: () => page.hand.inTick, isShown2, isShown3, isSurfaceGuestActive: surfaceGuestActiveNow, fluidy, activeChart, fitMain,
+    isInTick: () => page.hand.inTick, isShown2, isShown3, isSurfaceGuestActive: guests.active, fluidy, activeChart, fitMain,
     onEndPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
     onGlReady: (gl) => syncLateGlDevice(gl),
     getIsMobile: () => isMobileFidelityDevice(),
     isFidelitySteadyIdle: () => isFidelitySteadyIdleNow(),
     isMoving: isMovingNow,
     requestSurfaceRedraw: () => {
-      if (isShown3() && !surfaceGuestActiveNow()) { deps.markDirty3?.(); getStage()?.request?.(); request('probe'); }
+      if (isShown3() && !guests.active()) { deps.markDirty3?.(); getStage()?.request?.(); request('probe'); }
     },
   });
 
@@ -218,7 +203,7 @@ export function createPageFidelity(deps) {
   let handleTimer = null, handleSample = null;
   function checkHandles() {
     handleTimer = null;
-    if (!isShown3() || isPageHiddenNow() || surfaceGuestActiveNow()) return;
+    if (!isShown3() || isPageHiddenNow() || guests.active()) return;
     const stage = getStage();
     // Highlight joins are measurable in cut views where the outer handle
     // silhouette is deliberately unavailable.
@@ -240,7 +225,7 @@ export function createPageFidelity(deps) {
   }
 
   function getSurfaceStats() {
-    if (!isShown3() || surfaceGuestActiveNow()) return null;
+    if (!isShown3() || guests.active()) return null;
     const stage = getStage(), stats = stage?.meshStats?.();
     return handleSample && handleSample.stage === stage && handleSample.model === page.view.m
       ? { ...stats, ...handleSample.sample } : stats || null;
@@ -249,7 +234,7 @@ export function createPageFidelity(deps) {
   function resolveActive3dSnap() {
     if (typeof isShown3 === 'function' && !isShown3()) return null;
     const stage = getStage();
-    const surf = activeSurfaceCanvasNow();
+    const surf = guests.canvas();
     const dpr = Math.min(2, typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
     const rectFallback = stage?.rect?.();
     // The step is in CSS px: a canvas's own box first. Its buffer over the device's ratio is short of
@@ -259,7 +244,7 @@ export function createPageFidelity(deps) {
       h: el?.clientHeight > 0 ? el.clientHeight : el?.height > 0 ? el.height / dpr : (rectFallback?.height > 0 ? rectFallback.height : 320),
     });
     if (surf.guest === 'zip') {
-      const zipView = typeof deps.getZipView === 'function' ? deps.getZipView() : null;
+      const zipView = guests.view('zip');
       const zSt = zipView?.state?.() || null;
       if (!zSt || !zSt.open || !Array.isArray(zSt.q)) return null;
       const { w, h } = dimsOf(surf.canvas);
@@ -271,7 +256,7 @@ export function createPageFidelity(deps) {
       const leadAttr = c3El?.parentElement?.querySelector?.('#unfview')?.dataset?.lead || '';
       const cam = (veiled || (leadAttr && leadAttr !== 'none')) ? stage?.camera?.() : null;
       // Whichever eye leads, the picture in the pane is the Unfold renderer's, and so is the exposure.
-      const unfView = typeof deps.getUnfView === 'function' ? deps.getUnfView() : null;
+      const unfView = guests.view('unf');
       if (cam && Array.isArray(cam.q)) {
         return { paneKey: 'unf', q: cam.q.slice(), zoom: Number(cam.zoom) || 1, margin: cam.margin || 1.02, w, h, ...guestExposure(unfView) };
       }
@@ -439,9 +424,9 @@ export function createPageFidelity(deps) {
       if (dGm) return dGm;
     }
     if (isShown3()) {
-      const surf = activeSurfaceCanvasNow();
+      const surf = guests.canvas();
       const surfEl = surf.canvas || c3El;
-      const guest = surf.guest === 'unf' ? deps.getUnfView?.() : surf.guest === 'zip' ? deps.getZipView?.() : null;
+      const guest = guests.view(surf.guest);
       // Printed Unfold lives on the ordinary stage, even with the guest controls up.
       const stageGm = !surf.guest || guest?.onTorus?.() ? getStage()?.getGpuMetrics?.() : null;
       if (stageGm) return stageGm;
@@ -622,7 +607,7 @@ export function createPageFidelity(deps) {
   function sampleSurfaceFidelity(stage, m, print, fluid) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
     const printedFluid = (print?.kind === 'jets' || print?.kind === 'fluid') && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
-    const tile = printedFluid && !surfaceGuestActiveNow() && stage?.torusSampling?.();
+    const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
     const detail = tile && torusMeter(tile, canvasW, canvasH);
     const fm = detail && fluid?.hasDomain?.() && fluid.isActive?.() && fluid.getFidelityMetrics?.();
     // The hidden Pattern canvas supplies the solver's grid sizes. The
@@ -752,7 +737,7 @@ export function createPageFidelity(deps) {
       // Use travel in the displayed frame only if its shutter actually
       // ran. Never reuse the previous moving frame's ghost measurement.
       if (shown2Now && m?.kind === 'S' && activeChart() === 'globe' && blurActiveNow) f.exposurePx = ghostStepPx;
-      const uiSnap = getUiFlagsFn ? getUiFlagsFn() : null;
+      const uiSnap = getUiFlags();
       const mShown = disc.marksShown?.() || null;
       const marksVisibleNow = mShown
         ? (!mShown.off && ((mShown.cones || 0) + (mShown.lines || 0) + (mShown.segs || 0) + (mShown.glides || 0) + (mShown.ideal || 0) > 0))
@@ -1433,7 +1418,7 @@ export function createPageFidelity(deps) {
     const { t, m, stage, shown2Now, shown3Now, drewSurface3ThisFrame } = f;
     if (!shown3Now || !drewSurface3ThisFrame) return;
     handleSample = null;
-    if (surfaceGuestActiveNow() || isPageHiddenNow()) {
+    if (guests.active() || isPageHiddenNow()) {
       if (!shown2Now) meter.clearSurfaceProbe?.();
     } else if (c3El && c3El.width >= 32 && c3El.height >= 32) {
       const st3Now = stage?.loopState?.(t);
@@ -1441,7 +1426,7 @@ export function createPageFidelity(deps) {
         handleTimer = setTimeout(checkHandles, 100);
       }
       fidelity.observeSurfaceAlias(stage, t, isDark(), () =>
-        stage === getStage() && m === page.view.m && isShown3() && !surfaceGuestActiveNow() && !isPageHiddenNow());
+        stage === getStage() && m === page.view.m && isShown3() && !guests.active() && !isPageHiddenNow());
       if (!shown2Now) maybeScheduleSurfaceProbe({ moving: !!st3Now?.animating, drawn: true, t });
     }
   }
@@ -1627,7 +1612,7 @@ export function createPageFidelity(deps) {
           tabReturnMs: Number.isFinite(info.hiddenMs) ? Math.round(info.hiddenMs) : 0,
           severity: info.reload ? 'high' : 'low', source: print ? print.kind : '',
         });
-        if (isShown3() && !surfaceGuestActiveNow()) { deps.markDirty3?.(); getStage()?.request?.(); request('tab-return'); }
+        if (isShown3() && !guests.active()) { deps.markDirty3?.(); getStage()?.request?.(); request('tab-return'); }
         else if (isShown2()) {
           request('tab-return');
           if (!fluidy() && !(getDisc()?.isGlActive?.())) triggerImmediateProbe();
@@ -1739,7 +1724,7 @@ export function createPageFidelity(deps) {
       if (isMovingNow() || page.figure.phases.length > 0 || now - handAt() <= STILL_MS) return false;
       if (now - meter.lastFrameAt() > STILL_MS) return true;
       if (!fluidy() || !getFluid().isRunning()) return false;
-      return surfaceGuestActiveNow() ? now - meter.lastFrameAt('surface') > STILL_MS : !(isShown3() && getStage().loopState(now).animating);
+      return guests.active() ? now - meter.lastFrameAt('surface') > STILL_MS : !(isShown3() && getStage().loopState(now).animating);
     };
     buildWatch = mountBuildWatch({ btn: newBuildBtn, isLocal: isLocalDevHost, beforeLeave, still, asleep: () => idleSleepCtrl.isSleeping() });
     return { skipLog, idleSleepCtrl };

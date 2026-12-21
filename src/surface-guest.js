@@ -1,5 +1,7 @@
 // surface-guest.js — whose picture the Surface's pane shows: the figure's own (#c3), or a guest's, Unfold (#unfc) or Zip
 // it up (#zipc). The meters ask before they look at #c3, which a guest covers.
+//   createSurfaceGuests({ … })    the page's own, asked now: active(), canvas(), view(guest)
+//   isSurfaceGuestActive(signs), resolveActiveSurfaceCanvas(signs)    the same two of any signs
 
 const shownIn = (host, sel) => { const el = host.querySelector(sel); return !!(el && !el.hidden); };
 
@@ -46,4 +48,20 @@ export function resolveActiveSurfaceCanvas(opts = {}) {
   if (guest === 'unf') return { canvas: (host?.querySelector && host.querySelector('#unfc, #unf')) || null, guest };
   if (guest === 'zip') return { canvas: (host?.querySelector && host.querySelector('#zipc')) || null, guest };
   return { canvas: c3El, guest: null };
+}
+
+/**
+ * The page's own guests, asked now: `active()` is one over #c3; `canvas()` the canvas that shows and whose it is; `view(guest)`
+ * the view of 'unf' or 'zip' (null while it was never opened, or where the page has none).
+ */
+export function createSurfaceGuests({ rootEl, c3El, page, getStage, getUiFlags, getUnfView, getZipView }) {
+  const view = (guest) => {
+    const get = guest === 'unf' ? getUnfView : guest === 'zip' ? getZipView : null;
+    return typeof get === 'function' ? get() : null;
+  };
+  const isGuestOpaque3 = () => page.figure.guestOpaque3;
+  const signs = () => ({
+    rootEl, c3El, uiFlags: getUiFlags(), stage: getStage(), isGuestOpaque3, unfView: view('unf'), zipView: view('zip'),
+  });
+  return { active: () => isSurfaceGuestActive(signs()), canvas: () => resolveActiveSurfaceCanvas(signs()), view };
 }
