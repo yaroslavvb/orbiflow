@@ -25,14 +25,12 @@
 // Pure: no DOM, no WebGL.
 
 import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3 } from './hyp.js';
-import { dot3, cross3, invIso } from './gl-math.js';
+import { dot3, cross3, norm3 as unit3, invIso } from './gl-math.js';
 import { solveOffsets } from './tc-offset-solve.js';
 
 // (the 3 x 3 products are hyp.js's, the same sums in the same order: the Time + Color files and the Clocks take them
-// from here as mul3 and apply3)
-export { I3, mul3, apply3, dot3, cross3, invIso };
-/** Unit vector of three (tc-over.js, tc-copies.js and euclid-chart.js take it too). */
-export const unit3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+// from here as mul3 and apply3; and the unit vector of three is gl-math.js's norm3)
+export { I3, mul3, apply3, dot3, cross3, unit3, invIso };
 /** A point of the plane put on the hyperboloid (the model of the hyperbolic plane). */
 export const onH = (q) => [q[0], q[1], Math.hypot(1, q[0], q[1])];
 const TAU = 2 * Math.PI;

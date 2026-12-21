@@ -25,11 +25,9 @@
 //            in where the cannon sends them out, so the ball that comes in there has nothing to go on as.
 // Pure: no DOM, no WebGL.
 
-import { apply3, mul3 } from './tc-group.js';
+import { I3, apply3, mul3 } from './tc-group.js';
 import { TC_PERIOD } from './tc-store.js';
 import { mink, dot3, fixPoint, fixDir, someDir, dist, step, heading, toward, left, turned, angleTo, flight, alongFlight, runLength } from './draw-geom.js';
-
-const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 export const DRAW_PERIOD = TC_PERIOD;
 const TAU = 2 * Math.PI;
@@ -554,7 +552,7 @@ export function solveCannon(set, locate, el, T = DRAW_PERIOD, { tauOf = (gv, hv)
 export function restand(set, locate, el, q, d) {
   const kind = set.kind, N = set.N || 1, loc = locate(fixPoint(kind, q));
   const q1 = fixPoint(kind, apply3(loc.f, q)), dir = fixDir(kind, q1, apply3(loc.f, d)) || someDir(kind, q1);
-  return { ...el, q: q1, dir, h: mul3x(el.h, loc.g), hv: set.mul ? set.mul[el.hv * N + loc.vi] : 0 };
+  return { ...el, q: q1, dir, h: mul3(el.h, loc.g), hv: set.mul ? set.mul[el.hv * N + loc.vi] : 0 };
 }
 
 /**
@@ -576,11 +574,6 @@ export function closedOf(set, locate, el) {
   if (!Number.isFinite(k) || Math.abs(k - whole) > 1e-6 * Math.max(1, Math.abs(k))) return null;
   return { len, legs: c.legs.length, gap: c.gap, hv: c.hv };
 }
-const mul3x = (A, B) => [
-  A[0] * B[0] + A[1] * B[3] + A[2] * B[6], A[0] * B[1] + A[1] * B[4] + A[2] * B[7], A[0] * B[2] + A[1] * B[5] + A[2] * B[8],
-  A[3] * B[0] + A[4] * B[3] + A[5] * B[6], A[3] * B[1] + A[4] * B[4] + A[5] * B[7], A[3] * B[2] + A[4] * B[5] + A[5] * B[8],
-  A[6] * B[0] + A[7] * B[3] + A[8] * B[6], A[6] * B[1] + A[7] * B[4] + A[8] * B[7], A[6] * B[2] + A[7] * B[5] + A[8] * B[8],
-];
 
 /**
  * How far the drawing is from closing: { wheels: [{ id, seam }], cannons: [{ id, gap, closed, never }], worst }. A

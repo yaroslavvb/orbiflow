@@ -25,10 +25,12 @@
 // home copy does at −(t − τ(g) T / m): its round runs backwards, the colour coming out of the eye towards the foot
 // and then drawing back into the foot. This too the picture has exactly: a film of the home copy, run backwards.
 
-import { apply3, mul3, invIso } from './tc-group.js';
+import { mdot as mink } from './hyp.js';
+import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
+import { fixPoint, step } from './draw-geom.js';
 import { TC_PERIOD } from './tc-store.js';
 import { scrollSpine } from './motifs.js';
-import { lightIn, lightOut } from './gl-math.js';
+import { lightIn, lightOut, srgbChanToLin as toLin } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
 export const CLOCK_PERIOD = TC_PERIOD;
@@ -57,7 +59,6 @@ export const CLOCK_SPHERE_MOST = 1.05;
  */
 export const CLOCK_HYP_MOST = 1;
 
-const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const frac = (x) => x - Math.floor(x);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -165,7 +166,6 @@ const SCROLL_UNIT_AREA = (() => {
 
 const RIM_RAYS = 64;
 const RIM_RAMP_STEPS = 6;
-const toLin = (x) => (x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
 const toSrgb = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(Math.max(0, x), 1 / 2.4) - 0.055);
 
 /**
@@ -502,10 +502,6 @@ export function alongScroll(x, y, M = SCROLL) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // The three geometries: a point of the model, the two directions at it, and the way out from it.
-const mink = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
-const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const fixOf = (kind) => (kind === 'H' ? (x) => [x[0], x[1], Math.sqrt(1 + x[0] * x[0] + x[1] * x[1])]
-  : kind === 'S' ? (x) => { const l = Math.sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) || 1; return [x[0] / l, x[1] / l, x[2] / l]; } : (x) => [x[0], x[1], 1]);
 export const clockDist = (kind, a, b) => (kind === 'H' ? Math.acosh(Math.max(1, -mink(a, b)))
   : kind === 'S' ? Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))) : Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])));
 
@@ -530,9 +526,7 @@ export function outFrom(kind, x, fr, u, v) {
   if (kind === 'E') return [x[0] + u * a[0] + v * b[0], x[1] + u * a[1] + v * b[1], 1];
   const rho = Math.sqrt(u * u + v * v);
   if (!(rho > 1e-12)) return x.slice();
-  const d = [(u * a[0] + v * b[0]) / rho, (u * a[1] + v * b[1]) / rho, (u * a[2] + v * b[2]) / rho];
-  const c = kind === 'H' ? Math.cosh(rho) : Math.cos(rho), s = kind === 'H' ? Math.sinh(rho) : Math.sin(rho);
-  return [c * x[0] + s * d[0], c * x[1] + s * d[1], c * x[2] + s * d[2]];
+  return step(kind, x, [(u * a[0] + v * b[0]) / rho, (u * a[1] + v * b[1]) / rho, (u * a[2] + v * b[2]) / rho], rho);
 }
 
 /** The other way round: where the point y stands as seen from x, (u, v) with hypot(u, v) its distance. */
@@ -624,7 +618,7 @@ export function openAngle(kind, p0, walls, fr = frameAt(kind, p0)) {
   const [a, b] = fr, arcs = [];
   for (const wl of walls) {
     const w = wl.w, n = [p0[0] - w[0], p0[1] - w[1], p0[2] - w[2]];
-    const ip = kind === 'H' ? (u, v) => u[0] * v[0] + u[1] * v[1] - u[2] * v[2] : (u, v) => u[0] * v[0] + u[1] * v[1];
+    const ip = kind === 'H' ? mink : (u, v) => u[0] * v[0] + u[1] * v[1];
     // (the way out u meets the wall where <u, n> < -<p0, n>; on the plane <p0, n> counts for nothing: half of the ways)
     const na = ip(a, n), nb = ip(b, n), rho = Math.hypot(na, nb), pn = kind === 'H' ? ip(p0, n) : 0;
     if (!(rho > 1e-300) || pn >= rho) continue;
@@ -672,7 +666,7 @@ export function openAngle(kind, p0, walls, fr = frameAt(kind, p0)) {
  * the middle.
  */
 export function roomiest(kind, p0, walls, edge = null, most = Infinity, open = false, turn = 0) {
-  const fix = fixOf(kind), room = (x) => roomAt(kind, p0, walls, x, edge);
+  const fix = (x) => fixPoint(kind, x), room = (x) => roomAt(kind, p0, walls, x, edge);
   const here = room(p0);
   if (!walls.length) return { q: p0.slice(), room: here };
   // Sample the same grid after a diagonal Cut of 2222. As in lay(),
@@ -730,7 +724,7 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   const kind = grp.kind, p0 = Array.from(grp.p0);
   const walls = tc && tc.walls && tc.walls.length === grp.faces.length
     ? tc.walls.map((wl) => ({ g: Array.from(wl.g), gInv: Array.from(wl.gInv), w: Array.from(wl.w), vi: wl.vi }))
-    : grp.faces.map((M) => ({ g: Array.from(M), gInv: invIso(kind, M), w: fixOf(kind)(apply3(M, p0)), vi: 0 }));
+    : grp.faces.map((M) => ({ g: Array.from(M), gInv: invIso(kind, M), w: fixPoint(kind, apply3(M, p0)), vi: 0 }));
   const on = !!(tc && tc.walls && tc.walls.length === grp.faces.length);
   const N = on ? tc.N : 1, vals = on ? tc.vals : [{ p: [0], t: 0 }], mulTab = on ? tc.mul : new Int16Array([0]);
   // Distant BFS walls in hyperbolic multi-cut pieces can accumulate floating-point drift along opposite paths so
@@ -738,7 +732,6 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   // exact Minkowski-orthonormal inverse pairing among approximate-inverse wall pairs.
   if (kind === 'H' && walls.length) {
     const used = new Uint8Array(walls.length);
-    const fixH = fixOf('H');
     const nearI = (P) => {
       if (P[8] >= 1.05 || Math.abs(P[0] + P[4] + P[8] - 3) >= 0.02) return false;
       for (let k = 0; k < 9; k++) if (Math.abs(P[k] - I3[k]) >= 0.15) return false;
@@ -762,10 +755,10 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
         const keepI = wi.g[8] <= wj.g[8];
         const src = keepI ? wi : wj, dst = keepI ? wj : wi;
         src.g = tidyH(src.g);
-        src.w = fixH(apply3(src.g, p0));
+        src.w = fixPoint('H', apply3(src.g, p0));
         dst.g = invIso('H', src.g);
         dst.gInv = src.g.slice();
-        dst.w = fixH(apply3(dst.g, p0));
+        dst.w = fixPoint('H', apply3(dst.g, p0));
         src.gInv = dst.g.slice();
       }
     }
@@ -790,9 +783,9 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   const free = !walls.length;
   const room = kind === 'S' ? Math.min(found.room, CLOCK_SPHERE_MOST / CLOCK_FILL) : free ? (grp.scale || 1) : found.room;
   if (!(room > 0) || !Number.isFinite(room)) return null;
-  const fr = frameAt(kind, q), fix = fixOf(kind);
+  const fr = frameAt(kind, q);
   // (the scroll's frame has y down: the model's second direction is taken the other way)
-  const at = (th, sc, p) => { const c = Math.cos(th), sn = Math.sin(th); return fix(outFrom(kind, q, fr, sc * (c * p[0] - sn * p[1]), -sc * (sn * p[0] + c * p[1]))); };
+  const at = (th, sc, p) => { const c = Math.cos(th), sn = Math.sin(th); return fixPoint(kind, outFrom(kind, q, fr, sc * (c * p[0] - sn * p[1]), -sc * (sn * p[0] + c * p[1]))); };
   const fits = (th, sc) => sc <= most + 1e-12 && SCROLLS[3].poly.every((p) => roomAt(kind, p0, walls, at(th, sc, p), edge) >= CLOCK_CLEAR * sc);
   // (as it stands: CLOCK_FILL of the room always fits, since a point that far from the place has the rest of the
   // room left; from there it is grown to where it would come too near a wall)
@@ -812,7 +805,7 @@ export function buildClocks(grp, tc = null, flat = null, open = false) {
   // (how far the scroll of a copy across a wall stands from this one, at most: a walk over the copies that a picture
   // shows has to go on through a copy whose scroll is that far outside it, since the next one's may be inside)
   let span = 0;
-  for (const wl of walls) span = Math.max(span, clockDist(kind, q, fix(apply3(wl.g, q))));
+  for (const wl of walls) span = Math.max(span, clockDist(kind, q, fixPoint(kind, apply3(wl.g, q))));
   const cover = kind === 'H' && !open ? clockRimCover(kind, p0, q, walls, r, fr) : 0;
   return {
     kind, p0, walls, N, vals, mul: mulTab, n: on ? tc.n : 1, m: on ? tc.m : 1, period: CLOCK_PERIOD, on,
@@ -847,7 +840,7 @@ export const clockColour = (set, vi) => (set.n > 1 ? set.vals[vi].p[0] : 0);
  * The list has `has(p)`: whether a copy with its place at p was met and wanted.
  */
 export function clockCopies(set, keep, seed = null, most = 3000, cache = null, pointOnly = false) {
-  const kind = set.kind, N = set.N, fix = fixOf(kind);
+  const kind = set.kind, N = set.N;
   // (a copy is known by where it carries the scroll's place, which no symmetry but the identity leaves)
   // The same hyperbolic copy reached by two long paths can differ by
   // hundredths in hyperboloid coordinates. Distinct centres are at least
@@ -1001,11 +994,11 @@ export function clockCopies(set, keep, seed = null, most = 3000, cache = null, p
   const out = [];
   // (where each wall's symmetry carries the scroll's place: a copy's neighbour across a wall stands at the copy's
   // matrix times this, so that its place is known before its matrix is worked out)
-  const beyond = set._beyond || (set._beyond = set.walls.map((wl) => fix(apply3(wl.g, set.q))));
+  const beyond = set._beyond || (set._beyond = set.walls.map((wl) => fixPoint(kind, apply3(wl.g, set.q))));
   let seq = 0, asked = 0;
   // (a copy to start from is walked from whether it is wanted or not: the picture's middle may stand on a copy too small to draw)
   for (const first of Array.isArray(seed) && seed.length ? seed : [Array.isArray(seed) || !seed ? { M: I3.slice(), vi: 0 } : seed]) {
-    const p1 = fix(apply3(first.M, set.q)), e = look(p1[0], p1[1], p1[2], true) || added;
+    const p1 = fixPoint(kind, apply3(first.M, set.q)), e = look(p1[0], p1[1], p1[2], true) || added;
     if (e.visit === visit) continue;
     e.visit = visit; e.gen = gen;
     const r1 = rankOf(keep(first.M, p1));
@@ -1129,7 +1122,7 @@ function tidyH(M) {
  * (`full`). `locate(tc, x)`: tc-kernel.js's tcLocate. For the checks of the law.
  */
 export function clockAt(set, locate, x, t) {
-  const loc = locate(set.tc, x), vi = loc.vi, home = fixOf(set.kind)(apply3(loc.f, x));
+  const loc = locate(set.tc, x), vi = loc.vi, home = fixPoint(set.kind, apply3(loc.f, x));
   // (back into the scroll's own frame: out of the model's two directions, y turned down, and the scroll's turn undone)
   const uv = seenFrom(set.kind, set.q, set.fr, home), ux = uv[0] / set.r, uy = -uv[1] / set.r, tc = Math.cos(set.turn || 0), ts = Math.sin(set.turn || 0);
   const cx = tc * ux + ts * uy, cy = -ts * ux + tc * uy;

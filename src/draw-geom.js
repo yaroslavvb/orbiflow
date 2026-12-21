@@ -11,11 +11,10 @@
 // [dx, dy, 0]). A symmetry is a 3×3 matrix, and carries points and headings alike.
 // Pure: no DOM, no WebGL.
 
-import { apply3, mul3, invIso } from './tc-group.js';
+import { mdot as mink } from './hyp.js';
+import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
 
-export const mink = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
-export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+export { mink, dot3 };
 
 /** The point x put back on its surface (the last coordinate worked out anew, or the length made 1). */
 export function fixPoint(kind, x) {

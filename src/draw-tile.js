@@ -23,7 +23,7 @@
 // ink a tile holds, the meshes, and how a copy's mesh is laid through a chart it knows nothing of.
 // Pure: no DOM, no WebGL.
 
-import { invIso } from './tc-group.js';
+import { apply3, invIso } from './tc-group.js';
 import { shortestLatticePair as shortest } from './euclid-chart.js';
 import { clockCopies, roomAt } from './clocks.js';
 import { someDir, left, turned, step, dist, wallAhead } from './draw-geom.js';
@@ -119,7 +119,7 @@ export function tileChart(kind, q, far, cell = 512) {
     let x;
     if (kind === 'E') x = [a, b, 1];
     else if (kind === 'H') { const m = 1 / Math.max(1e-9, 1 - r2); x = [2 * a * m, 2 * b * m, (1 + r2) * m]; } else { const m = 1 / (1 + r2); x = [2 * a * m, 2 * b * m, (1 - r2) * m]; }
-    return [out[0] * x[0] + out[1] * x[1] + out[2] * x[2], out[3] * x[0] + out[4] * x[1] + out[5] * x[2], out[6] * x[0] + out[7] * x[1] + out[8] * x[2]];
+    return apply3(out, x);
   };
   // (nothing is torn in this chart, and a straight line bends in it unless the surface is flat)
   return { kind, ok, q, far, into, out, rho, half, k, cell, put, at, rigid: kind === 'E', whole: true, limb: null, peirce: null, period: 0, pieces: false };
@@ -135,10 +135,9 @@ export function tileChart(kind, q, far, cell = 512) {
 export function tileWalls(set, chart) {
   const kind = set.kind, walls = set.walls, n = walls.length, P = chart.into, rho = chart.rho;
   if (n > TILE_WALLS_MOST) return null;
-  const to = (x) => [P[0] * x[0] + P[1] * x[1] + P[2] * x[2], P[3] * x[0] + P[4] * x[1] + P[5] * x[2], P[6] * x[0] + P[7] * x[1] + P[8] * x[2]];
-  const a = to(set.p0), out = new Float32Array(4 * n);
+  const a = apply3(P, set.p0), out = new Float32Array(4 * n);
   for (let i = 0; i < n; i++) {
-    const b = to(walls[i].w);
+    const b = apply3(P, walls[i].w);
     let A, B, C, D;
     if (kind === 'E') { A = 0; B = -2 * rho * (b[0] - a[0]); C = -2 * rho * (b[1] - a[1]); D = b[0] * b[0] + b[1] * b[1] - a[0] * a[0] - a[1] * a[1]; } else {
       // (nearer p0 than its copy: the point's product with p0 − copy is greater than nothing, Minkowski's on the

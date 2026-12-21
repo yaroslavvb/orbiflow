@@ -27,7 +27,7 @@
 // assignment carries it to; or '#rrggbb', which every copy shows alike.
 // Pure: no DOM, no WebGL.
 
-import { apply3, mul3, invIso } from './tc-group.js';
+import { I3, apply3, mul3, invIso } from './tc-group.js';
 import { fixPoint, fixDir, someDir, dist, step, turned, toward, foldLine, runLength, distToStretch, carried } from './draw-geom.js';
 import { roomAt } from './clocks.js';
 import { closedOf, CANNON, cannonLifeMost, PULSE, pulseLifeMost } from './draw-motion.js';
@@ -171,7 +171,6 @@ export function removeItems(dr, ids) {
 }
 
 // ---- folded for the piece as it is -------------------------------------------------------------------------------
-const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const folds = new WeakMap();             // a thing → { set, folded }: a thing is never changed, only replaced
 /**
  * The thing as the piece `set` has it: a stroke with its `parts` ([{ h, hv, pts }], draw-geom.js, foldLine); a
