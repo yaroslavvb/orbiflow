@@ -1198,6 +1198,7 @@ export function buildJets(model, domain, sc = null) {
       const v = tc.vals[o.tcv], sv = v.r ? -1 : 1;
       o.tph = ((((v.t + sv * (o.tct || 0)) % tc.m) + tc.m) % tc.m) / tc.m;
       o.tback = !!v.r !== !!o.tcr;
+      o.tfwd = !v.r;       // (its copy's own time runs forwards: under a film run backwards, only such a copy lays ink)
       if (colored) { o.tccNow = tcColorOf(tc, o.tcv, o.tcc); o.hue = tcInk(tc.n, o.tccNow); }
     }
     // A cone or mirror corner can be fixed in space but shifted in time.
@@ -1206,8 +1207,8 @@ export function buildJets(model, domain, sc = null) {
     // *same instant* has conflicting colours, not that later flashes change hue.
     // A copy whose time runs backwards arrives there too, with its round turned
     // round: `phases` are the arrivals that run forwards, `phasesBack` the others.
-    const pulseOf = ({ tph, tback, tcv, tccNow, hue, ink, fi, tone, mixedTc }) =>
-      ({ tph, tback: !!tback, tcv, tccNow, hue, ink, fi, tone, mixedTc });
+    const pulseOf = ({ tph, tback, tfwd, tcv, tccNow, hue, ink, fi, tone, mixedTc }) =>
+      ({ tph, tback: !!tback, tfwd: !!tfwd, tcv, tccNow, hue, ink, fi, tone, mixedTc });
     const keptWells = [];
     const wellSamePlace = (a, b) => {
       if (Math.abs(a.radius - b.radius) > 1e-6) return false;
@@ -1233,8 +1234,11 @@ export function buildJets(model, domain, sc = null) {
         if (prev.phases) {
           const pulse = prev.phases.find(p => p.tph === w.tph && p.tback === !!w.tback);
           if (!pulse) prev.phases.push(pulseOf(w));
-          else if (colored && pulse.tccNow !== w.tccNow) pulse.mixedTc = true;
-        }
+          else {
+            if (colored && pulse.tccNow !== w.tccNow) pulse.mixedTc = true;
+            if (w.tfwd) pulse.tfwd = true;
+          }
+        } else if (w.tfwd) prev.tfwd = true;
         if (colored && prev.tccNow !== w.tccNow) prev.mixedTc = true;
       } else {
         keptWells.push(w);
@@ -1247,6 +1251,17 @@ export function buildJets(model, domain, sc = null) {
       if (back.length) { w.phasesBack = back; w.phases = w.phases.filter(p => !p.tback); }
       if (w.phases.length) w.phases.sort((a, b) => a.tph - b.tph); else delete w.phases;
     });
+    // A film run backwards (fluid-turn-gl.js): the fluid is one that runs forwards, and what a copy does whose time
+    // is turned round is the film's to show, the rounds that arrive at a shared site among it. So under a shown film
+    // a site lays the arrivals of the copies that run forwards alone: `fwdOnly` is the site with those (null: it has
+    // none, and lays nothing). A site of one arrival says the same by its own `tfwd`.
+    if (tc.vals.some((v) => v.r)) {
+      for (const w of keptWells) {
+        if (!w.phases && !w.phasesBack) continue;
+        const a = (w.phases || []).filter((p) => p.tfwd), b = (w.phasesBack || []).filter((p) => p.tfwd);
+        w.fwdOnly = a.length || b.length ? { src: w.src, ...(a.length ? { phases: a } : {}), ...(b.length ? { phasesBack: b } : {}) } : null;
+      }
+    }
     tc.jetPacketsPerStep = jets.length + keptWells.length;
     const coverage = { sources: sources.length, copies: tc.N, expected: sources.length * tc.N, placed: jets.length };
     return { kind: K, key: domain.key || '', radius: jetRadius(tc.base), jets, wells: keptWells, tc: { period: tc.period, n: tc.n, m: tc.m, N: tc.N, text: tc.text, coverage } };
@@ -1522,8 +1537,12 @@ const mixTo = (c, target, w) => { c[0] += (target[0] - c[0]) * w; c[1] += (targe
 const mixWhite = (c, w) => { c[0] += (1 - c[0]) * w; c[1] += (1 - c[1]) * w; c[2] += (1 - c[2]) * w; };
 const DARK_PLUME_INK = [0, 0, 0];
 
-/** Emitted jet/well packets for one simulation frame. */
-export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
+/**
+ * Emitted jet/well packets for one simulation frame. `turned`: a film run backwards is shown (fluid-turn-gl.js), so a
+ * site that copies reach from both ways of time lays the arrivals of those that run forwards alone (the loop leaves
+ * out the jets of the others: the first packets are the jets', one each, in their order).
+ */
+export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed, turned = false) {
   if (!set || !set.jets || !(set.jets.length || (set.wells && set.wells.length))) return [];
   const jets = set.jets, nj = jets.length, kind = set.kind;
   const out = new Array(nj), step = clamp(dt, 1 / 240, 1 / 20);
@@ -1607,8 +1626,12 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed) {
   }
   for (const wl of set.wells || []) {
     if ((tick + 3 * wl.index) % every) continue;
+    let site = wl;
+    if (turned) {
+      if (wl.fwdOnly !== undefined) { if (!wl.fwdOnly) continue; site = wl.fwdOnly; } else if (wl.tfwd === false) continue;
+    }
     const live = wl.live === undefined ? 1 : smooth(clamp(wl.live, 0, 1));
-    const shared = tcT > 0 && (wl.phases || wl.phasesBack) ? sharedWellClock(wl, tcT, t) : null;
+    const shared = tcT > 0 && (site.phases || site.phasesBack) ? sharedWellClock(site, tcT, t) : null;
     const pulse = shared ? shared.pulse : wl;
     const wck = shared || (tcT > 0 ? tcClock(tcT, wl.tph, t, wl.tback) : null);
     const wph = !flashing ? 0 : shared ? shared.ph : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);

@@ -496,26 +496,33 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   // ("Time + Color" with a time reversal: the film run backwards in the copies whose value turns time round,
   // fluid-turn-gl.js. Made when the loop asks for it on a piece of surface that has such copies (the Jets do, setTurn),
   // and let go with its pictures when that is no longer so.)
-  let turnGL = null, turnOn = false, turnClock = 0, turnGain = 0, turnFlip = 0;
+  let turnGL = null, turnOn = false, turnClock = 0, turnGain = 0, turnFlip = 0, turnNozzle = 0, turnPicture = null;
   function turnNow() {
     const t = turnOn ? turnFor(currentDomain) : null;
-    if (!t) { if (turnGL) { turnGL.dispose(); turnGL = null; } return null; }
+    if (!t) { if (turnGL) { turnGL.dispose(); turnGL = null; } turnPicture = null; return null; }
     if (!turnGL) turnGL = createTurnGL({ gl, program: turnProgram, createFbo });
-    turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setFlip(turnFlip);
+    turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setFlip(turnFlip); turnGL.setNozzle(turnNozzle);
     return t;
   }
   const turnFlow = () => { const t = turnNow(); return t ? turnGL.flow(ctx, t, currentDomain) : false; };
-  const turnInk = () => { const t = turnNow(); return t ? turnGL.ink(ctx, t, currentDomain) : false; };
-  // (what a zoom window is handed while the film is shown: the mark of the copies that run backwards, as a picture of
-  // the fluid's piece, and how much of the film is shown. The window's ink there is the piece's, which is the film's.)
-  const turnMarkOut = { tex: null, res: 0, key: '', gain: 0 };
-  const turnMark = () => {
-    const m = turnGL && turnGain > 0 ? turnGL.showing() : null;
-    if (!m) return null;
-    turnMarkOut.tex = m.tex; turnMarkOut.res = turnGL.markRes(); turnMarkOut.key = turnGL.markKey(); turnMarkOut.gain = turnGain;
-    return turnMarkOut;
+  // (a step is another fluid: the picture with the film in it is made again before the next frame is drawn)
+  const turnInk = () => { turnPicture = null; const t = turnNow(); return t ? turnGL.ink(ctx, t, currentDomain) : false; };
+  // The film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame of a flat or
+  // a hyperbolic piece is drawn, turnShow makes the picture of the piece that is shown: the fluid's own ink and the
+  // film's, each over the other by the mark. displayDye gives it to what draws the piece; turnLayer gives a zoom
+  // window the film's layer and the mark, by which it shows its own fine ink the same way. A frame that did not ask
+  // shows the fluid's own.
+  const turnShow = () => {
+    turnPicture = null;
+    const t = turnGain > 0 ? turnNow() : null;
+    if (t) turnPicture = turnGL.show(ctx, t, currentDomain, shownDye());
+    return turnPicture;
   };
-  const turnProgs = { mask: null, shot: null, vel: null, dye: null };
+  const displayDye = () => turnPicture || shownDye();
+  const turnLayer = () => (turnPicture && turnGL ? turnGL.layer() : null);
+  // (a film may come to be shown on this piece: a zoom window begins the program that weighs its ink with it)
+  const turnWanted = () => turnOn && !!turnFor(currentDomain);
+  const turnProgs = { mask: null, shot: null, vel: null, layer: null, show: null };
   const turnEntry = (key) => ({
     key: 'turn.' + key, spec: TURN_PROGRAMS[key], when: (d) => !!turnFor(d), get: () => turnProgs[key], assign: (p) => { turnProgs[key] = p; },
   });
@@ -546,7 +553,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     holdEntry('flat', canHold),
     holdEntry('table', (d) => canHold(d) && d.kind === 'H'),
     holdEntry('plane', (d) => canHold(d) && d.kind === 'H'),
-    turnEntry('mask'), turnEntry('shot'), turnEntry('vel'), turnEntry('dye'),
+    turnEntry('mask'), turnEntry('shot'), turnEntry('vel'), turnEntry('layer'), turnEntry('show'),
   ];
   const notNow = (entry) => !!entry.when && !entry.when(currentDomain);
 
@@ -1016,9 +1023,10 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       inkFailed = false;
       if (holdGL) holdGL.lost();
       if (turnGL) turnGL.lost();
+      turnPicture = null;
       veil.lost();
       holdProgs.flat = holdProgs.table = holdProgs.plane = null;
-      turnProgs.mask = turnProgs.shot = turnProgs.vel = turnProgs.dye = null;
+      turnProgs.mask = turnProgs.shot = turnProgs.vel = turnProgs.layer = turnProgs.show = null;
       curShutScale = leastShutScale = 1.0;
       activeMovingTouch = false;
       gpuHotCoolFrames = 0;
@@ -1817,7 +1825,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     get domHx() { return domHx; }, get domHy() { return domHy; },
     get simIsFloat() { return simIsFloat; },
     get velFbo() { return velFbo; }, get dyeFbo() { return dyeFbo; }, get dyeTmpFbo() { return dyeTmpFbo; },
-    get velFmt() { return velFmtNow; }, get lutFmt() { return lutFmtNow; }, holdStep, turnFlow, turnInk, turnMark,
+    get velFmt() { return velFmtNow; }, get lutFmt() { return lutFmtNow; }, get dyeFmt() { return dyeFmtNow; }, holdStep, turnFlow, turnInk, turnShow, turnLayer, turnWanted, displayDye,
     get holdClock() { return holdClock; }, get holdRate() { return holdRate === null ? undefined : holdRate; },
     get pressureFbo() { return pressureFbo; }, get divFbo() { return divFbo; }, get curlFbo() { return curlFbo; },
     get foldSimFbo() { return foldSimFbo; }, get foldDyeFbo() { return foldDyeFbo; },
@@ -2104,16 +2112,18 @@ export function createFluidGL(overlayCanvas, opts = {}) {
      * "Time + Color" with a time reversal, the film run backwards (fluid-turn-gl.js): whether the film is kept at all
      * (`on`: it is not until it is asked for, and its pictures are let go when it is asked for no longer), the jets'
      * clock at the end of the step that follows, how much of the film is shown (0: the fluid's own everywhere, while
-     * the film is kept), and whether the other half of the copies is the one shown backwards. Only what is given is changed.
+     * the film is kept), whether the other half of the copies is the one shown backwards, and the nozzles' radius,
+     * by which the zone at the seam is sized (tc-turn.js, TURN_ZONE). Only what is given is changed.
      */
-    setTurn({ on, clock, gain, flip, band } = {}) {
+    setTurn({ on, clock, gain, flip, band, nozzle } = {}) {
       if (on !== undefined) {
         turnOn = !!on;
-        if (!turnOn && turnGL) { turnGL.dispose(); turnGL = null; }
+        if (!turnOn && turnGL) { turnGL.dispose(); turnGL = null; turnPicture = null; }
       }
       if (Number.isFinite(clock)) turnClock = clock;
       if (Number.isFinite(gain)) turnGain = Math.max(0, Math.min(1, gain));
       if (flip !== undefined) turnFlip = flip ? 1 : 0;
+      if (Number.isFinite(nozzle) && nozzle >= 0) turnNozzle = nozzle;
       if (band && turnGL) turnGL.setBand(band);
     },
     /**

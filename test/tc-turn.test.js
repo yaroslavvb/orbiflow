@@ -10,9 +10,13 @@ import { makeModel } from '../src/model.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
 import { tcLocate, tcTurnSide } from '../src/tc-kernel.js';
-import { TURN_MAX_WALLS, TURN_FADE, TURN_AHEAD, TURN_SHOTS, TURN_SOLVE, turnLag, turnTimes, turnBracket, turnHues, turnEvery, turnSlots, turnNeed, turnFor, turnSolveSteps, createTurnPace } from '../src/tc-turn.js';
+import {
+  TURN_MAX_WALLS, TURN_FADE, TURN_AHEAD, TURN_SHOTS, TURN_SOLVE, TURN_SEAM_MAX, TURN_ZONE, TURN_REACH, turnLag, turnTimes, turnBracket, turnHues, turnEvery, turnSlots,
+  turnNeed, turnFor, turnSolveSteps, createTurnPace, turnSeams, turnSeamDist, turnShare, turnVis, turnZone, turnReach, turnOverOf,
+} from '../src/tc-turn.js';
+import { TURN_OVER_GLSL } from '../src/fluid-shaders-common.js';
 import { turnInkRes } from '../src/fluid-turn-gl.js';
-import { buildJets, tcClock, tcInk, tcRecolour } from '../src/jets.js';
+import { buildJets, jetPackets, tcClock, tcInk, tcRecolour } from '../src/jets.js';
 import { apply3, valMul, valInv, valKey } from '../src/tc-group.js';
 
 function lay(sig, text) {
@@ -312,4 +316,222 @@ test('a turn that moves the colours: the film\'s ink is turned as far as the jet
   assert.equal(turnHues(1, [0], tcInk), null);
   assert.equal(turnHues(3, [0, 1, 2], tcInk), null, 'nor does one that leaves each where it is');
   tcClear();
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// the seam (tc-turn.js, "The seam"): his screenshots of Sun 20 Dec 2026, a striped disc at a corner of ∗632 and a
+// stair-stepped straight edge across a flow on 442 ("some hard transition, which I think is a discontinuity").
+// The class is every piece the engine runs backwards: mirrors that turn time round and cuts that no mirror stands
+// on, flat and hyperbolic, with a cusp and with a funnel.
+
+/** The mark's own walk (fluid-turn-gl.js, TURN_MASK_FS; tcTurnSide is the same), keeping where it ends. */
+function foldHome(turn, x, most = 96) {
+  const H = turn.kind === 'H', walls = turn.walls, p0 = turn.p0;
+  let qx = x[0], qy = x[1], qz = x[2] === undefined ? 1 : x[2], side = 0;
+  if (turn.pre) { const P = turn.pre, a = P[0] * qx + P[1] * qy + P[2] * qz, b = P[3] * qx + P[4] * qy + P[5] * qz; qx = a; qy = b; }
+  if (H) qz = Math.hypot(1, qx, qy);
+  else {
+    const L = turn.lat, dx = qx - p0[0], dy = qy - p0[1];
+    const i = L ? Math.round(L.inv[0] * dx + L.inv[1] * dy) : 0, j = L ? Math.round(L.inv[2] * dx + L.inv[3] * dy) : 0;
+    if (i || j) { qx -= i * L.e1[0] + j * L.e2[0]; qy -= i * L.e1[1] + j * L.e2[1]; side = (Math.abs(i) * L.ra + Math.abs(j) * L.rb) & 1; }
+    qz = 1;
+  }
+  for (let s = 0; s < most; s++) {
+    let best = null, bd = H ? qz * (1 - 1e-9) : (qx - p0[0]) ** 2 + (qy - p0[1]) ** 2 - 1e-9;
+    for (const wl of walls) {
+      const w = wl.w, d = H ? qz * w[2] - qx * w[0] - qy * w[1] : (qx - w[0]) ** 2 + (qy - w[1]) ** 2;
+      if (d < bd) { bd = d; best = wl; }
+    }
+    if (!best) break;
+    const gi = best.gInv, nx = gi[0] * qx + gi[1] * qy + gi[2] * qz, ny = gi[3] * qx + gi[4] * qy + gi[5] * qz, nz = gi[6] * qx + gi[7] * qy + gi[8] * qz;
+    qx = nx; qy = ny; qz = H ? Math.hypot(1, nx, ny) : nz;
+    side ^= best.r;
+  }
+  return { q: [qx, qy, qz], side };
+}
+/** The point at the distance r from x in the direction th (on the hyperboloid, or in the plane). */
+function stepFrom(H, x, th, r) {
+  if (!H) return [x[0] + r * Math.cos(th), x[1] + r * Math.sin(th), 1];
+  const a = x[0], b = x[1], c = Math.hypot(1, a, b), k = 1 / (1 + c), u = Math.cos(th), v = Math.sin(th);
+  const t = [u * (1 + a * a * k) + v * a * b * k, u * a * b * k + v * (1 + b * b * k), u * a + v * b];
+  return [Math.cosh(r) * a + Math.sinh(r) * t[0], Math.cosh(r) * b + Math.sinh(r) * t[1], Math.cosh(r) * c + Math.sinh(r) * t[2]];
+}
+// (his two views of that day first; then the kinds)
+const SEAM_CASES = [
+  ['*632', 'g1_c2.0.1_t2.0.r0'], ['442', 't2.0.r0'], ...CASES.filter(([sig]) => !['*532', '*432', '*'].includes(sig)),
+];
+
+test('the seam: the distance the mark goes by is the distance to where a copy\'s way of time changes', () => {
+  let tried = 0;
+  for (const [sig, text] of SEAM_CASES) {
+    const { d } = lay(sig, text), turn = turnFor(d);
+    if (!turn) continue;
+    const H = turn.kind === 'H', s0 = turnSeams(turn, 0);
+    assert.ok(s0 && s0.n > 0 && s0.depth > 0 && s0.n <= TURN_SEAM_MAX, `${sig} ${text}: it has a seam, with a depth`);
+    const ask = 0.5 * s0.depth, seams = turnSeams(turn, ask);
+    let near = 0;
+    for (const x of points(d, 90, 23)) {
+      const f = foldHome(turn, x);
+      assert.equal(f.side, tcTurnSide(turn, x), `${sig} ${text}: the walk says which way the copy runs`);
+      const dist = turnSeamDist(seams, f.q);
+      // the nearest place where the side changes, by rays: no nearer than the true one, and at most 1 / cos(half a step) of it
+      let brute = Infinity;
+      const DIRS = 48, MARCH = 24, lim = 1.3 * ask;
+      for (let k = 0; k < DIRS; k++) {
+        const th = 2 * Math.PI * (k + 0.37) / DIRS;
+        let lo = 0, hi = -1;
+        for (let i = 1; i <= MARCH; i++) { const r = lim * i / MARCH; if (tcTurnSide(turn, stepFrom(H, x, th, r)) !== f.side) { hi = r; lo = lim * (i - 1) / MARCH; break; } }
+        if (hi < 0) continue;
+        for (let it = 0; it < 26; it++) { const mid = 0.5 * (lo + hi); if (tcTurnSide(turn, stepFrom(H, x, th, mid)) !== f.side) hi = mid; else lo = mid; }
+        brute = Math.min(brute, hi);
+      }
+      if (dist < ask) {
+        near++;
+        assert.ok(dist <= brute + 0.03 * ask, `${sig} ${text}: the seam is no farther than a ray finds it (${dist.toFixed(4)} against ${brute.toFixed(4)})`);
+        assert.ok(brute <= dist / Math.cos(Math.PI / DIRS) + 0.06 * ask, `${sig} ${text}: and no nearer than the rays allow (${dist.toFixed(4)} against ${brute.toFixed(4)})`);
+      } else assert.ok(brute >= 0.94 * ask, `${sig} ${text}: no change of side nearer than the mark says (${brute.toFixed(4)}, asked ${ask.toFixed(4)})`);
+    }
+    assert.ok(near > 0, `${sig} ${text}: some of the places are near the seam`);
+    tried++;
+  }
+  assert.ok(tried >= 20, `${tried} pieces the engine runs backwards were tried`);
+});
+
+test('the seam: the mark has no step anywhere on the grid, on any piece', () => {
+  const N = 96;
+  for (const [sig, text] of SEAM_CASES) {
+    const { d } = lay(sig, text), turn = turnFor(d);
+    if (!turn) continue;
+    const H = turn.kind === 'H', s0 = turnSeams(turn, 0);
+    const zone = turnZone(s0, 0.06 * s0.depth), reach = turnReach(s0, zone), seams = turnSeams(turn, Math.max(zone, reach));
+    assert.ok(zone > 0 && reach >= zone, `${sig} ${text}: a zone and a reach`);
+    const A = new Float64Array(N * N), V = new Float64Array(N * N), W = new Float64Array(N * N), ok = new Uint8Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      let x, h;
+      if (H) {
+        const c = d.domCenter || [0, 0], hf = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9];
+        const zx = c[0] + (2 * (i + 0.5) / N - 1) * hf[0], zy = c[1] + (2 * (j + 0.5) / N - 1) * hf[1], r2 = zx * zx + zy * zy;
+        if (r2 > 0.85) continue;
+        x = [(2 * zx) / (1 - r2), (2 * zy) / (1 - r2), (1 + r2) / (1 - r2)];
+        h = (2 / (1 - r2)) * 2 * Math.max(hf[0], hf[1]) / N;
+      } else {
+        const u = (i + 0.5) / N, v = (j + 0.5) / N;
+        x = [u * d.e1[0] + v * d.e2[0], u * d.e1[1] + v * d.e2[1], 1];
+        h = Math.max(Math.hypot(d.e1[0], d.e1[1]), Math.hypot(d.e2[0], d.e2[1])) / N;
+      }
+      const f = foldHome(turn, x), dist = turnSeamDist(seams, f.q), k = j * N + i;
+      A[k] = turnShare(dist, zone, f.side); V[k] = turnVis(dist, reach); W[k] = h; ok[k] = 1;
+    }
+    // the slope allows 0.75 / zone of `a` and 1.5 / reach of `v` a unit; a step of the grid is two cells' width at most
+    let worstA = 0, worstV = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      if (!ok[k]) continue;
+      for (const [di, dj] of [[1, 0], [0, 1]]) {
+        const i2 = H ? i + di : (i + di) % N, j2 = H ? j + dj : (j + dj) % N;
+        if (i2 >= N || j2 >= N || !ok[j2 * N + i2]) continue;
+        const k2 = j2 * N + i2, h = Math.max(W[k], W[k2]);
+        worstA = Math.max(worstA, Math.abs(A[k] - A[k2]) / (2 * 0.75 * h / zone));
+        worstV = Math.max(worstV, Math.abs(V[k] - V[k2]) / (2 * 1.5 * h / reach));
+      }
+    }
+    assert.ok(worstA <= 1.0001, `${sig} ${text}: whose side a place is on changes no faster than the zone lets it (${worstA.toFixed(2)} of the slope)`);
+    assert.ok(worstV <= 1.0001, `${sig} ${text}: nor how much of the other side it shows (${worstV.toFixed(2)} of the slope)`);
+  }
+});
+
+test('the seam: a half on it, each side whole from the zone on, and the other side gone from the reach on', () => {
+  for (const zone of [0.02, 0.3]) {
+    assert.equal(turnShare(0, zone, 0), 0.5);
+    assert.equal(turnShare(0, zone, 1), 0.5);
+    assert.equal(turnShare(zone, zone, 0), 0);
+    assert.equal(turnShare(2 * zone, zone, 1), 1);
+    let was = 0.5;
+    for (let k = 1; k <= 40; k++) {
+      const dist = zone * k / 40, back = turnShare(dist, zone, 1), fwd = turnShare(dist, zone, 0);
+      assert.ok(Math.abs(back + fwd - 1) < 1e-12, 'a place and its copy across the seam have 1 between them');
+      assert.ok(back >= was - 1e-12, 'the film\'s side has more of it with the way in');
+      was = back;
+    }
+  }
+  assert.equal(turnShare(0.1, 0, 1), 1, 'no zone: a yes or a no');
+  assert.equal(turnShare(0.1, 0, 0), 0);
+  assert.equal(turnVis(0, 0.4), 1);
+  assert.equal(turnVis(0.4, 0.4), 0);
+  assert.equal(turnVis(9, 0.4), 0);
+  assert.equal(turnVis(0.1, 0), 0, 'no reach: none of the other side');
+  let v = 1;
+  for (let k = 1; k <= 40; k++) { const now = turnVis(0.4 * k / 40, 0.4); assert.ok(now <= v + 1e-12); v = now; }
+  // the zone is of the nozzles' size and never past half the depth; the reach is of the depth and never under the zone
+  const seams = { depth: 0.5 };
+  assert.equal(turnZone(seams, 0.04), TURN_ZONE.radii * 0.04);
+  assert.equal(turnZone(seams, 4), TURN_ZONE.depth * 0.5);
+  assert.equal(turnZone(seams, 0), 0);
+  assert.equal(turnReach(seams, 0.06), TURN_REACH.depth * 0.5);
+  assert.equal(turnReach(seams, 0.45), 0.45);
+  assert.equal(turnReach(null, 0.1), 0.1);
+});
+
+test('the two exposures: the fluid\'s own with no film, each side its own far in, no ink ended at the seam, the law kept', () => {
+  const rnd = rng(5), ink = () => { const a = rnd(); return [a * rnd(), a * rnd(), a * rnd(), a]; };
+  for (let n = 0; n < 200; n++) {
+    const y = ink(), f = ink(), a = rnd(), v = rnd();
+    // nothing of the film: the fluid's own, whatever the mark says
+    turnOverOf(y, f, a, v, 0).forEach((c, i) => assert.ok(Math.abs(c - y[i]) < 1e-12, 'no film: the fluid\'s own'));
+    // far inside a copy: its own ink alone
+    turnOverOf(y, f, 0, 0, 1).forEach((c, i) => assert.ok(Math.abs(c - y[i]) < 1e-12, 'far inside a copy that runs forwards'));
+    turnOverOf(y, f, 1, 0, 1).forEach((c, i) => assert.ok(Math.abs(c - f[i]) < 1e-12, 'far inside one that runs backwards'));
+    // the two sides change places: the same picture (a place and its copy across the seam show the same)
+    const p = turnOverOf(y, f, a, v, 1), q = turnOverOf(f, y, 1 - a, v, 1);
+    p.forEach((c, i) => assert.ok(Math.abs(c - q[i]) < 1e-12, 'the law: the picture is the same from either side'));
+    // no more ink than a place can hold, and none taken below nothing
+    assert.ok(p[3] <= 1 + 1e-12 && p.every((c) => c >= -1e-12));
+    // on the seam nothing ends: thin inks are both there, each less by half the other's strength at most
+    const thinY = y.map((c) => 0.02 * c), thinF = f.map((c) => 0.02 * c), s = turnOverOf(thinY, thinF, 0.5, 1, 1);
+    s.forEach((c, i) => assert.ok(Math.abs(c - (thinY[i] + thinF[i])) <= 0.0101 * (thinY[i] + thinF[i]) + 1e-12, 'thin inks add at the seam'));
+    // and strong ones are there by halves: neither covers the other
+    const full = turnOverOf([y[0], y[1], y[2], 1], [f[0], f[1], f[2], 1], 0.5, 1, 1);
+    full.forEach((c, i) => assert.ok(Math.abs(c - 0.5 * ((i < 3 ? y[i] : 1) + (i < 3 ? f[i] : 1))) < 1e-12, 'strong inks are halves at the seam'));
+    // each side's own ink is whole wherever the place is its own: the other's is only ever under it
+    const own = turnOverOf(y, f, 0, v, 1);
+    own.forEach((c, i) => assert.ok(c >= y[i] - 1e-12, 'the fluid\'s side loses none of its own ink to the film'));
+  }
+  // the shader's sum is this one
+  const flat = TURN_OVER_GLSL.replace(/\s+/g, ' ');
+  assert.ok(flat.includes('return (1.0 - a) * (y + v * f * (1.0 - ya)) + a * (f + mix(1.0, v, g) * y * (1.0 - fa));'), 'the shader\'s line');
+  assert.ok(flat.includes('f *= g;'), 'with the film by its gain first');
+});
+
+test('under a shown film a shared site lays what the copies that run forwards bring, and no more', () => {
+  let sitesBoth = 0, sitesBackOnly = 0;
+  for (const [sig, text] of [['*632', 'g1_c2.0.1_t2.0.r0'], ['*632', 't2.r0.r0.r0'], ['*442', 't4.r1.0.r2'], ['*333', 't3.r1.r2.r0'], ['*642', 't4.r1.0.r2'], ['442', 't2.0.r0']]) {
+    const { m, d, tc } = lay(sig, text);
+    const js = buildJets(m, d);
+    assert.ok(js && js.jets.length, `${sig} ${text}: jets`);
+    for (const j of js.jets) assert.equal(j.tfwd, !tc.vals[j.tcv].r, `${sig} ${text}: a jet says whether its copy runs forwards`);
+    for (const w of js.wells) {
+      if (!(w.phases || w.phasesBack)) continue;
+      const all = [...(w.phases || []), ...(w.phasesBack || [])], fwd = all.filter((p) => p.tfwd);
+      assert.ok(w.fwdOnly !== undefined, `${sig} ${text}: a shared site knows its forward arrivals`);
+      if (!fwd.length) { assert.equal(w.fwdOnly, null); sitesBackOnly++; continue; }
+      const kept = [...(w.fwdOnly.phases || []), ...(w.fwdOnly.phasesBack || [])];
+      assert.equal(kept.length, fwd.length, `${sig} ${text}: all of them and no other`);
+      assert.ok(kept.every((p) => p.tfwd));
+      if (fwd.length < all.length) sitesBoth++;
+    }
+    // what is laid: with no film every site as it was; under one, no site that only backward copies reach
+    const count = (turned) => {
+      const set = buildJets(m, d);
+      let n = 0;
+      for (let k = 0; k < 240; k++) n += jetPackets(set, k / 60, 1 / 60, undefined, turned).length - set.jets.length;
+      return n;
+    };
+    const plain = count(false), under = count(true);
+    assert.ok(under <= plain, `${sig} ${text}: a film takes sites away and adds none (${under} against ${plain})`);
+    if (js.wells.some((w) => w.fwdOnly === null || (w.fwdOnly === undefined && w.tfwd === false))) {
+      assert.ok(under < plain, `${sig} ${text}: a site of backward copies alone lays nothing under a film`);
+      sitesBackOnly++;
+    }
+  }
+  assert.ok(sitesBoth + sitesBackOnly > 0, 'some sites are reached from copies that run backwards');
 });

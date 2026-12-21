@@ -918,7 +918,7 @@ function bindHypChildDisplay(ctx, u, hypOn = false, nTaps = 0, mAlphaR = 0, acti
     const hx = wi?.half?.[0] > 0 ? wi.half[0] : hr;
     const hy = wi?.half?.[1] > 0 ? wi.half[1] : hr;
     ctx.lastHypEffBlend = bw;
-    if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, hypZoomGL.dyeTex().attach(6));
+    if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, hypZoomGL.shownTex().attach(6));
     if (u.uHypChildParams != null) gl.uniform2f(u.uHypChildParams, hr > 0 ? 0.5 / hr : 0, bw);
     if (u.uHypChildDyeRes != null) gl.uniform1f(u.uHypChildDyeRes, hypZoomGL.dyeRes);
     if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, wi?.mode === 1 ? 1 : 0);
@@ -1058,6 +1058,30 @@ function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, wantActive,
   }
   warmIdleChild(ctx, existing, ensureFn, !lowTier && flagOn && needChild, allowShutIdle, zooming, activeMovingTouch, idleStagger);
   return fadeChild ? 'fade' : null;
+}
+
+/**
+ * "Time + Color" with a time reversal (fluid-turn-gl.js): before a frame of the piece is drawn, the picture of the
+ * piece with the film in it (ctx.displayDye() gives it from here on), and the zoom window's own ink with the same
+ * film laid over and under it (its shownTex()). Where no film is shown both are the fluid's own, and nothing is drawn
+ * here. Each picture is drawn on the scratch picture its ink's step keeps (ctx.dyeTmpFbo, the window's dyeTmpFbo),
+ * so neither takes memory of its own. The window's is a pass over its ink at the ink's own size: 2.0 ms of a frame at
+ * the laptop's size on an M4, 0.4 to 0.6 at the iPad's, 0.1 to 0.2 at a phone's (tools/perf/frame-passes.mjs, Sun 20
+ * Dec 2026).
+ */
+function showTurnFilm(ctx, child, childOn) {
+  if (typeof ctx.turnShow !== 'function') return;
+  const window = child && typeof child.showFilm === 'function' ? child : null;
+  // (no time reversal on this piece: nothing is asked of the graphics)
+  if (!ctx.turnWanted()) { if (window) window.showFilm(null, ctx.simTime, false); return; }
+  ctx.setPassState();
+  const shown = ctx.turnShow();
+  const film = shown ? ctx.turnLayer() : null;
+  if (window) {
+    window.showFilm(film && childOn && window.isActive() ? film : null, ctx.simTime, true);
+    ctx.setVp(0, 0);
+  }
+  ctx.setPassState();
 }
 
 function applyChildStep(ctx, viewKey, existing, step, domain, viewState, syncOpts, shut, activePlayOrPaint, activeMovingTouch) {
@@ -1677,6 +1701,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
     zoomChildOn = eMax < 0.85 * rc.span && Math.abs(rc.originY + 0.5 * rc.span) + currentDomain.stripHalf <= 0.425 * rc.span;
   }
   const zoomGL = ctx.zoomGL;
+  showTurnFilm(ctx, zoomGL, zoomChildOn);
   const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
   const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(prevRenderInfo.childActive, eChildBlendRaw));
   const fidelityGridE = eChildActive
@@ -1784,7 +1809,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
     }
   }
 
-  const shownDyeObjE = ctx.shownDye();
+  const shownDyeObjE = ctx.displayDye();
   // The zoom patch only covers a finite part of the plane. At infinity
   // even the lean pass needs the parent tile's coarsest mip levels.
   const poleMip = euclidChartId === 2 && subtypeE === 'wallpaper' &&
@@ -1844,7 +1869,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
     const zoomGL = ctx.zoomGL;
     if (displayEP.u.uChildRect != null) {
       const childOn = zoomChildOn && zoomGL && zoomGL.isActive(), rc = childOn ? zoomGL.rect() : null;
-      gl.uniform1i(displayEP.u.uChildDye, childOn ? zoomGL.dyeTex().attach(1) : 0);
+      gl.uniform1i(displayEP.u.uChildDye, childOn ? zoomGL.shownTex().attach(1) : 0);
       gl.uniform4f(displayEP.u.uChildRect, childOn ? rc.originX : 0, childOn ? rc.originY : 0, childOn ? rc.invSpan : 0, childOn ? zoomGL.blendWeight() : 0);
       gl.uniform1f(displayEP.u.uChildDyeRes, childOn ? zoomGL.dyeRes : 0);
     }
@@ -2079,7 +2104,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
           const zoomGL = ctx.zoomGL;
           if (su.uChildRect != null) {
             const childOn = zoomChildOn && zoomGL && zoomGL.isActive(), rc = childOn ? zoomGL.rect() : null;
-            if (su.uChildDye != null) gl.uniform1i(su.uChildDye, childOn ? zoomGL.dyeTex().attach(1) : 0);
+            if (su.uChildDye != null) gl.uniform1i(su.uChildDye, childOn ? zoomGL.shownTex().attach(1) : 0);
             gl.uniform4f(su.uChildRect, childOn ? rc.originX : 0, childOn ? rc.originY : 0, childOn ? rc.invSpan : 0, childOn ? zoomGL.blendWeight() : 0);
             if (su.uChildDyeRes != null) gl.uniform1f(su.uChildDyeRes, childOn ? zoomGL.dyeRes : 0);
           }
@@ -2555,7 +2580,7 @@ function drawDisplayHPass(
 ) {
   const gl = ctx.gl, u = dispH.u;
   gl.useProgram(dispH.prog);
-  bindCommonDisplayHUniforms(ctx, frame, u, ctx.shownDye(), meshMode, meshR, meshYMax, outW, outH, outW / Math.max(1, frame.wPx), frame.shutFilter, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay, linMipObj);
+  bindCommonDisplayHUniforms(ctx, frame, u, ctx.displayDye(), meshMode, meshR, meshYMax, outW, outH, outW / Math.max(1, frame.wPx), frame.shutFilter, useMip, hasCusps, showCusps, hypChildOn, nTaps, mAlphaR, activePlay, linMipObj);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
   frame.uhpPeriod = uhpPeriodPx(ctx.currentDomain, M, frame.G, nTaps > 1 ? prevM : null);
   gl.uniform1f(u.uUhpPeriod, frame.uhpPeriod);
@@ -2852,6 +2877,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   hLow.stepRateKnob = ctx.readKnob('fluid.stepRate'); hLow.perfGovernor = flag('perf.governor'); hLow.useBilinear = useBilinear;
   const lowTierH = plan.hypLowTier(ctx.dev, hLow);
   const { hypPlan, parentGridH, hypChildOn } = syncHyperbolicChild(ctx, frame, M, lowTierH);
+  showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn);
 
   const isUhp = G.chartId === 1 || G.chartId === BAND_ID;   // (a picture that is a rectangle of the plane, and no round)
   const meshMode = G.deep ? 0 : (isUhp ? 2 : 1);
@@ -2907,7 +2933,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const uvCache = ctx.uvCache;
   frame.uhpPeriod = null;
   if (!isUhp || meshYMax > 0) {
-    const shownDyeFbo = ctx.shownDye();
+    const shownDyeFbo = ctx.displayDye();
     // The fine window covers the magnified region only. The disc rim and
     // half-plane horizon still need the parent pyramid, especially when
     // the shutter's active resolution falls during a fast touch.

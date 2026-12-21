@@ -1,7 +1,7 @@
 // fluid-zoom-gl.js — Camera-tracked nested fine-scale Navier-Stokes child solver for zoomed Euclidean domains.
 
 import { ONE_SCALE } from './fluid-quality.js';
-import { E_SYM_UNIFORMS_GLSL } from './fluid-shaders-common.js';
+import { E_SYM_UNIFORMS_GLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
 import { deviceView } from './device-profile.js';
 import { flatZoomBase } from './plan-fluid-parts.js';
 import {
@@ -11,7 +11,7 @@ import {
   QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL, buildSampleCrispGLSL,
   buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
   createZoomRuntime, createZoomState, assignZoomCoreProgs, bindZoomShiftExtras,
-  prepareZoomStep, finishZoomReproject, encodeSplatGain, runZoomPdeStep,
+  prepareZoomStep, finishZoomReproject, encodeSplatGain, runZoomPdeStep, createZoomFilm,
   evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, streamInkGap, streamInkLate,
   lockFactorNow, smoothCurlScale, advanceBlend, setUniform1fIf,
 } from './fluid-zoom-core.js';
@@ -177,12 +177,37 @@ ${buildZoomVelBoxGLSL('vec2', 'v', 'textureLod(uParent, zWrapDomainUv(rawUv + ve
 }`;
 
 const E_DYE_EXTRA_UNIFORMS = `uniform vec2 uOrigin;\nuniform float uSpan;\nuniform vec4 uInv;\nuniform float uParentRes;\nuniform int uDomainType;\nuniform vec2 uRosette;\n`;
-const E_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\nuniform sampler2D uTurnMask;\nuniform float uTurnGain;\n`;
-// ("Time + Color" with a time reversal, fluid-turn-gl.js: in the copies that run backwards the piece's ink is a film of
-// the others, laid into it at every step. A window carries its own ink along the flow, which there would be no film:
-// in those copies its ink is the piece's. uTurnMask: the mark of those copies, a picture of the piece; uTurnGain: how
-// much of the film is shown, nothing where there is none.)
-const E_TURN_TAKE = '    if (uTurnGain > 0.0) cur = mix(cur, parentCol, smoothstep(0.5, 0.9, textureLod(uTurnMask, zWrapDomainUv(rawUv, uDomainType), 0.0).r) * uTurnGain);\n';
+const E_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\n`;
+
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the
+// piece's is. What the window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL);
+// the film's layer and the mark are pictures of the piece, read where the window's place lies on it. (Until Sun 20
+// Dec 2026 the window took the piece's ink, with the film laid in it, into its own in the copies that run backwards.)
+const ZOOM_TURN_SHOW_FS = GLSL_HDR + `
+uniform sampler2D uInk;
+uniform sampler2D uLayer;
+uniform sampler2D uMask;
+uniform ivec2 uSize;
+uniform vec2 uOrigin;
+uniform float uSpan;
+uniform vec4 uInv;
+uniform float uParentRes;
+uniform int uDomainType;
+uniform vec2 uRosette;
+uniform float uGain;
+uniform float uFlip;
+out vec4 o;
+` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_OVER_GLSL + `
+void main() {
+  vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
+  if (!(uGain > 0.0)) { o = ink; return; }
+  vec2 rawUv = zWorldToRawUv(uOrigin + (gl_FragCoord.xy / vec2(uSize)) * uSpan, uInv, uDomainType);
+  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = ink; return; }
+  vec2 pUv = zWrapDomainUv(rawUv, uDomainType);
+  vec2 m = clamp(textureLod(uMask, pUv, 0.0).rg, 0.0, 1.0);
+  if (uFlip > 0.5) m.x = 1.0 - m.x;
+  o = turnOver(ink, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), m.x, m.y, uGain);
+}`;
 
 const {
   curl: ZOOM_CURL_FS, vorticity: ZOOM_VORTICITY_CASCADE_FS, div: ZOOM_DIV_FS, pressure: ZOOM_PRESSURE_FS,
@@ -202,7 +227,7 @@ const {
     smoothTex,
     blurRadius: 'max(10.0 * uTexelSize, vec2(clamp(1.45 / max(1.0, max(64.0, uParentRes) * uSpan * max(1e-4, min(length(uInv.xy), length(uInv.zw)))), 0.006, 0.085)))',
     edgeWidth: '0.07', edgeMix: '0.55',
-    postMask: E_TURN_TAKE + '    if (uDomainType == 1) cur *= zFriezeMask(rawUv.y);\n    else if (uDomainType == 2 && uRosette.x > 0.0) cur *= zRosetteInk(rawUv, uRosette);',
+    postMask: '    if (uDomainType == 1) cur *= zFriezeMask(rawUv.y);\n    else if (uDomainType == 2 && uRosette.x > 0.0) cur *= zRosetteInk(rawUv, uRosette);',
   }),
 });
 
@@ -438,6 +463,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     ...splats.list,
   });
   splats.setRuntime(rt);
+  const film = createZoomFilm(gl, rt, ZOOM_TURN_SHOW_FS);
 
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.005 });
   let originX = 0;
@@ -547,11 +573,33 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
   }
 
   let suppressedByMotion = false;
-  const baseMethods = methods(rt, () => { span = 0; suppressedByMotion = false; sinceInk = 0; });
+  const baseMethods = methods(rt, () => { span = 0; suppressedByMotion = false; sinceInk = 0; film.off(); });
   return {
     ...baseMethods,
     isSplatReady: splats.ready,
     rect: () => ({ originX, originY, span, invSpan: span > 0 ? 1 / span : 0 }),
+
+    /**
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
+     * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
+     * begun. Gives whether the picture was made.
+     */
+    showFilm(layer, simTime = 0, warm = false) {
+      film.off();
+      if (warm || layer) film.warm();
+      if (!layer || !rt.isReady() || !st.active || !st.valid || !(span > 0)) return false;
+      const { dye } = rt.getFbos(), size = rt.getDyeSize();
+      if (!dye) return false;
+      return film.show(dye.read, size[0], size[1], (u) => {
+        gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
+        gl.uniform1i(u.uMask, rt.bindTex(layer.mark, 2));
+        bindDyeDomainUniforms(u, layer.res);
+        gl.uniform1f(u.uGain, layer.gain);
+        gl.uniform1f(u.uFlip, layer.flip);
+      });
+    },
+    /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
+    shownTex: () => film.tex(baseMethods.dyeTex()),
 
     applySplatBatch(queue, opts = null) {
       if (!rt.isReady() || !st.active || !st.valid || !Array.isArray(queue) || queue.length === 0) return false;
@@ -687,16 +735,9 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
     step({
       dt = 1 / 60, simTime = 0, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0,
       viscosity = undefined, parentVelTex, parentDyeTex, parentDyeRes = 1024,
-      dyeAdvect = 'maccormack', pressureIters = undefined, turn = null,
+      dyeAdvect = 'maccormack', pressureIters = undefined,
     }) {
       if (!rt.isReady() || !st.active || !st.valid || !(span > 0) || suppressedByMotion) return false;
-      // (the film run backwards, where it is shown: the mark of its copies, on a unit of its own)
-      const filmOn = !!(turn && turn.tex && turn.gain > 0);
-      const bindTurn = (u, unit) => {
-        if (u.uTurnGain == null) return;
-        gl.uniform1f(u.uTurnGain, filmOn ? turn.gain : 0);
-        if (filmOn && u.uTurnMask != null) gl.uniform1i(u.uTurnMask, rt.bindTex(turn.tex, unit));
-      };
       const ps = prepareZoomStep(st, {
         dt, clampDt: false, velFade, dyeFade, curlStrength, viscosity,
         simRes: SIM_RES, blendTau: BLEND_TAU, detailTau: DETAIL_TAU, targetThreshold: 0.001,
@@ -731,21 +772,21 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev: devGiven
         bindDyeAdvectExtra: (u, anchored) => {
           gl.uniform1i(u.uParentDye, parentDyeTex.attach(2));
           bindDyeDomainUniforms(u, parentDyeRes);
-          if (anchored) { setUniform1fIf(gl, u.uParentCrisp, parentCrisp); bindTurn(u, 3); }
+          if (anchored) setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
         },
         bindDyeMacCormackExtra: (u) => {
           gl.uniform1i(u.uParentDye, parentDyeTex.attach(3));
           rt.setUniform2i(u.uSize, DYE_RES, DYE_RES);
           bindDyeDomainUniforms(u, parentDyeRes);
           setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
-          bindTurn(u, 4);
         },
       });
       return true;
     },
 
     dispose() {
-      rt.dispose(splats.take());
+      film.dispose();
+      rt.dispose([...splats.take(), film.take()].filter(Boolean));
       baseMethods.invalidate();
     },
   };

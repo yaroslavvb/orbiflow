@@ -661,6 +661,82 @@ export function createZoomRuntime(gl, {
   };
 }
 
+/**
+ * A program a window makes when it is first asked for, beside its frames where the card can make one so: get() gives
+ * it, or null while it is being made (and for good where the card would not make it). take(): hand it over to be
+ * deleted with the runtime's own.
+ */
+export function createLateProgram(gl, rt, fs) {
+  const ext = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
+  const beside = !!(rt.hasParallelCompile && ext && typeof ext.COMPLETION_STATUS_KHR === 'number');
+  let prog = null, pending = null, failed = false;
+  return {
+    get() {
+      if (prog || failed) return prog;
+      try {
+        if (beside) {
+          if (!pending) { pending = rt.startBatch([fs])[0] || null; return null; }
+          if (!gl.getProgramParameter(pending.prog, ext.COMPLETION_STATUS_KHR)) return null;
+          prog = rt.linkCompiledItem(pending); pending = null;
+        } else prog = rt.linkCompiledItem(rt.startBatch([fs])[0]);
+      } catch {
+        if (pending) { cleanupStagedPrograms(gl, [pending]); pending = null; }
+        failed = true; prog = null;
+      }
+      return prog;
+    },
+    take() {
+      if (pending) { cleanupStagedPrograms(gl, [pending]); pending = null; }
+      const p = prog; prog = null;
+      return p;
+    },
+  };
+}
+
+/**
+ * "Time + Color" with a time reversal (fluid-turn-gl.js), at a zoom window. The window's own ink is one fluid that
+ * runs forwards, as the piece's is, and nothing of the film is laid into it. What the window shows is its ink and the
+ * film's, each over the other by the mark: a picture made before each frame while a film is shown, on the scratch
+ * picture the window's step keeps for its ink (the runtime's dyeTmpFbo, of the ink's size and kind). A step writes
+ * that picture before it reads it and nothing reads it between two steps, so the film takes no memory here and
+ * nothing of it can reach the window's ink.
+ *   warm()               begin making the program (a film may come)
+ *   show(ink, w, h, bind)   make the picture of `ink` (the window's ink, w by h): bind(u) sets what the program asks
+ *                        besides uInk (unit 0) and uSize. Gives whether it was made.
+ *   off()                no film is shown: tex(own) is the window's own ink again
+ *   tex(own)             the picture, or `own` where none was made for this frame
+ *   take()               the program, to be deleted with the runtime's own;  dispose(): nothing is shown
+ */
+export function createZoomFilm(gl, rt, fs) {
+  const late = createLateProgram(gl, rt, fs);
+  let fbo = null, ok = false;
+  return {
+    warm() { late.get(); },
+    show(ink, w, h, bind) {
+      ok = false;
+      const p = late.get();
+      if (!p || !ink || !(w > 0) || !(h > 0)) return false;
+      fbo = rt.getFbos().dyeTmpFbo || null;
+      if (!fbo) return false;
+      rt.setPassState();
+      gl.useProgram(p.prog);
+      gl.uniform1i(p.u.uInk, rt.bindTex(ink, 0));
+      if (p.u.uSize != null) rt.setUniform2i(p.u.uSize, w, h);
+      bind(p.u);
+      // (the picture is no part of the window's step: what the step wrote last stays what it wrote last)
+      const last = rt.getLastFbo();
+      rt.blit(fbo.fbo, w, h);
+      rt.setLastFbo(last);
+      ok = true;
+      return true;
+    },
+    off() { ok = false; fbo = null; },
+    tex: (own) => (ok && fbo ? fbo : own),
+    take: () => late.take(),
+    dispose() { fbo = null; ok = false; },
+  };
+}
+
 const SNAP_MIN_HALF = 0.011;
 const SNAP_MAX_HALF = 0.92;
 

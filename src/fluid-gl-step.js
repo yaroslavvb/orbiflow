@@ -849,8 +849,6 @@ function stepTwoDChild(ctx, child, dt, dyeAdvect, pressureIters, dyeOnly, trackL
     curlStrength: ctx.curlStrength, viscosity: ctx.viscosity,
     parentVelTex: ctx.velFbo.read, parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
     dyeAdvect, pressureIters, dyeOnly,
-    // ("Time + Color" with a time reversal: the copies that run backwards, where the window takes the piece's ink)
-    turn: typeof ctx.turnMark === 'function' ? ctx.turnMark() : null,
   });
   if (advanced && !dyeOnly) recordZoomStep(clock, dt);
   ctx.setVp(0, 0);

@@ -22,9 +22,9 @@ import {
   assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, runSplatChunks,
   finishZoomReproject, buildZoomSplatPktLoopGLSL, advanceEnterRamp, runZoomPdeStep,
   evaluateSyncGate, buildDyeAnchorBlock, ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, streamInkGap, streamInkLate,
-  lockFactorNow, smoothCurlScale, setUniform1fIf, snapHalfSpan,
+  lockFactorNow, smoothCurlScale, setUniform1fIf, snapHalfSpan, createZoomFilm,
 } from './fluid-zoom-core.js';
-import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
+import { buildCatmull5TapGLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
 import { readMaxTexSize } from './device-profile.js';
 
 defineFlag('fluid.hypZoom', true, {
@@ -328,11 +328,30 @@ ${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), 
   o = sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp);
 }`;
 
-const H_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform sampler2D uTurnMask;\nuniform float uTurnGain;\n`;
-// ("Time + Color" with a time reversal, fluid-turn-gl.js: in the copies that run backwards the piece's ink is a film of
-// the others, laid into it at every step, and the window's ink there is the piece's. uTurnMask: the mark of those
-// copies, brought into the window's own frame as the piece's ink is; uTurnGain: how much of the film is shown.)
-const H_TURN_TAKE = '    if (uTurnGain > 0.0) cur = mix(cur, parentCol, smoothstep(0.5, 0.9, texture(uTurnMask, uv).r) * uTurnGain);';
+const H_DYE_ANCHOR_UNIFORMS = `uniform float uDyeLock;\nuniform float uAnchorRate;\n`;
+// "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is one fluid that runs forwards, as the
+// piece's is. What the window shows is that ink and the film's, each side's own over the other's (TURN_OVER_GLSL).
+// The film's layer and the mark are pictures of the piece: both are brought into the window's own frame first, as the
+// piece's ink is for the anchor (the layer before every frame, the mark when the window or the mark is another).
+// (Until Sun 20 Dec 2026 the window took the piece's ink, with the film laid in it, into its own in the copies that
+// run backwards.)
+const HYP_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
+uniform sampler2D uInk;
+uniform sampler2D uLayer;
+uniform sampler2D uMask;
+uniform ivec2 uSize;
+uniform float uGain;
+uniform float uFlip;
+out vec4 o;
+` + TURN_OVER_GLSL + `
+void main() {
+  vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
+  if (!(uGain > 0.0)) { o = ink; return; }
+  vec2 uv = gl_FragCoord.xy / vec2(uSize);
+  vec2 m = clamp(textureLod(uMask, uv, 0.0).rg, 0.0, 1.0);
+  if (uFlip > 0.5) m.x = 1.0 - m.x;
+  o = turnOver(ink, max(textureLod(uLayer, uv, 0.0), vec4(0.0)), m.x, m.y, uGain);
+}`;
 const {
   curl: HYP_ZOOM_CURL_FS, vorticity: HYP_ZOOM_VORTICITY_CASCADE_FS, div: HYP_ZOOM_DIV_FS, pressure: HYP_ZOOM_PRESSURE_FS,
   gradSub: HYP_ZOOM_GRAD_SUB_FS, advectVel: HYP_ZOOM_ADVECT_VEL_FS, advectDye: HYP_ZOOM_ADVECT_DYE_FS, macCormackDye: HYP_ZOOM_MACCORMACK_DYE_FS,
@@ -347,7 +366,6 @@ const {
   anchorBody: (smoothTex) => buildDyeAnchorBlock({
     guardAndSample: '    vec4 parentCol = texture(uParentDye, uv);',
     smoothTex, blurRadius: 'max(10.0 * uTexelSize, min(vec2(0.085), 0.0028 / max(vec2(0.02), uWinHalf)))', edgeWidth: '0.025', edgeMix: '0.25',
-    postMask: H_TURN_TAKE,
   }),
 });
 
@@ -756,9 +774,10 @@ export function createFluidHypZoomGL(
   });
   let splatBlitP = null;
   let parentDyeAnchorFbo = null;
-  // (the mark of the copies that run backwards, in the window's frame; made when a film is first shown, and again
-  // when the window or the mark is another: turnMarkAt is where it was made, and for which mark)
-  let turnMarkFbo = null, turnMarkFor = '';
+  // (the film run backwards, where it is shown: its mark in the window's frame, made when a film is first shown and
+  // again when the window or the mark is another (turnMarkAt is where it was made, and for which mark), and its layer
+  // in the window's frame, made before every frame. Both are of the piece's own fineness at most: the film is no finer.)
+  let turnMarkFbo = null, turnMarkFor = '', turnLayerFbo = null, turnLayerRes = 0;
   const turnMarkAt = new Float64Array(10);
   let splatTmpFbo = null;
   let projectedSize = 0;
@@ -775,7 +794,6 @@ export function createFluidHypZoomGL(
     onAssignCore: (c) => assignZoomCoreProgs(progs, c),
     ...splats.list,
     onAllocateExtraFbos: () => {
-      turnMarkFbo = null; turnMarkFor = '';
       parentDyeAnchorFbo = createSquareFbo(gl, anchorRes, dyeFmt);
       if (BASE_DYE_RES > 1024 && !splatTmpFbo) splatTmpFbo = createSquareFbo(gl, 512, dyeFmt, gl.LINEAR);
       wallTex = createNearestDataTex(gl, WALL_TEX_W, WALL_TEX_H, wallData);
@@ -783,6 +801,7 @@ export function createFluidHypZoomGL(
     },
   });
   splats.setRuntime(rt);
+  const film = createZoomFilm(gl, rt, HYP_ZOOM_TURN_SHOW_FS);
 
   const { st, methods } = createZoomState({ simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: MIN_DWELL_S, detailTau: DETAIL_TAU, activeCutoff: 0.002 });
   let curHalfR = 0, curWinMode = 0, curWinCenter = [0, 0], curWinHalf = [0, 0], curFeather = 0.085, curPitch = 0;
@@ -897,7 +916,7 @@ export function createFluidHypZoomGL(
     if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, cachedDomHalf[0], cachedDomHalf[1]);
   }
 
-  function runShiftInit(target, parentTex, w, h, forceInit, isVel, parentRes, shiftM, shiftDet, prevState, nextMode, nextCenter, nextHalf, nextM, nextMDet, simTime, plain = false, selfRead = target.read) {
+  function runShiftInit(target, parentTex, w, h, forceInit, isVel, parentRes, shiftM, shiftDet, prevState, nextMode, nextCenter, nextHalf, nextM, nextMDet, simTime, plain = false, selfRead = target.read, crisp = parentCrispNow()) {
     const p = progs.shiftInitP;
     gl.useProgram(p.prog);
     gl.uniform1i(p.u.uSelf, selfRead.attach(0));
@@ -924,7 +943,7 @@ export function createFluidHypZoomGL(
     const pw = (parentTex && (parentTex.w || parentTex.width || parentTex.size)) || 0;
     bindZoomShiftExtras(gl, p.u, st, {
       isVel, multiscale: st.multiscale, velBoxPx: target === splatTmpFbo ? 0 : ONE_SCALE.velBox,
-      parentWidth: pw, parentCrisp: parentCrispNow(),
+      parentWidth: pw, parentCrisp: crisp,
       simRes: Math.max(SIM_W, SIM_H), plain, curlScale: smoothCurlScale(st.blendAlpha, st.detailTimer, DETAIL_TAU), cascadeCurlScale: 1, simTime,
     });
     rt.blit(target.write ? target.write.fbo : target.fbo, w, h);
@@ -954,6 +973,7 @@ export function createFluidHypZoomGL(
     projectedSize = 0; curHalfR = 0; curWinMode = 0; curWinCenter = [0, 0]; curWinHalf = [0, 0]; curFeather = 0.085; curPitch = 0;
     curM = I3.slice(); curMDet = 1; curCinv = I3.slice();
     sinceInk = 0;
+    film.off(); turnMarkFor = '';
   });
   return {
     ...baseMethods,
@@ -982,6 +1002,55 @@ export function createFluidHypZoomGL(
       return 0.85 * step * (2 / Math.max(0.08, 1 - (curWinHalf[0] * curWinHalf[0] + curWinHalf[1] * curWinHalf[1])));
     },
     childInvC: () => curCinv,
+    /**
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
+     * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
+     * begun. The layer and the mark are pictures of the piece: each is brought into the window's frame as the piece's
+     * ink is for the anchor (plainly: neither is sharpened), the layer at every call, the mark when the window or the
+     * mark is another. Gives whether the picture was made.
+     */
+    showFilm(layer, simTime = 0, warm = false) {
+      film.off();
+      if (warm || layer) film.warm();
+      if (!layer || !rt.isReady() || !st.active || !st.valid || !(curHalfR > 0) || !progs.shiftInitP) return false;
+      const { dye } = rt.getFbos();
+      if (!dye) return false;
+      // (the layer is of the piece's fineness, and the window shows a part of the piece: twice the anchor's grid holds it)
+      const res = Math.max(64, Math.min(2 * anchorRes, 1024, Math.max(DYE_W, DYE_H)));
+      try {
+        if (!turnMarkFbo) { turnMarkFbo = createSquareFbo(gl, anchorRes, dyeFmt); turnMarkFor = ''; }
+        if (!turnLayerFbo || turnLayerRes !== res) {
+          if (turnLayerFbo) deleteFbo(gl, turnLayerFbo);
+          turnLayerFbo = null; turnLayerRes = 0;
+          turnLayerFbo = createSquareFbo(gl, res, dyeFmt); turnLayerRes = res;
+        }
+      } catch { return false; }
+      rt.setPassState();
+      // (these pictures are no part of the window's step: what the step wrote last stays what it wrote last)
+      const last = rt.getLastFbo();
+      const curState = { mode: curWinMode, center: curWinCenter, half: curWinHalf, w: DYE_W, h: DYE_H };
+      const bring = (target, tex, size) => runShiftInit(target, tex, size, size, true, false, layer.res, I3, 1, curState,
+        curWinMode, curWinCenter, curWinHalf, curM, curMDet, simTime, true, dye.read, 0);
+      const at = turnMarkAt;
+      const same = turnMarkFor === layer.key && at[0] === curWinMode && at[1] === curWinCenter[0] && at[2] === curWinCenter[1] && at[3] === curWinHalf[0] && at[4] === curWinHalf[1]
+        && at[5] === curM[0] && at[6] === curM[1] && at[7] === curM[2] && at[8] === curM[5] && at[9] === curMDet;
+      if (!same) {
+        bring(turnMarkFbo, layer.mark, anchorRes);
+        turnMarkFor = layer.key;
+        at[0] = curWinMode; at[1] = curWinCenter[0]; at[2] = curWinCenter[1]; at[3] = curWinHalf[0]; at[4] = curWinHalf[1];
+        at[5] = curM[0]; at[6] = curM[1]; at[7] = curM[2]; at[8] = curM[5]; at[9] = curMDet;
+      }
+      bring(turnLayerFbo, layer.layer, res);
+      rt.setLastFbo(last);
+      return film.show(dye.read, DYE_W, DYE_H, (u) => {
+        gl.uniform1i(u.uLayer, rt.bindTex(turnLayerFbo, 1));
+        gl.uniform1i(u.uMask, rt.bindTex(turnMarkFbo, 2));
+        gl.uniform1f(u.uGain, layer.gain);
+        gl.uniform1f(u.uFlip, layer.flip);
+      });
+    },
+    /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
+    shownTex: () => film.tex(baseMethods.dyeTex()),
     // Resolve wall crossings relative to the camera at pause. The grid
     // itself can be far off-centre, so using curM as that camera could
     // select a different copy on the very first pixel of travel.
@@ -1276,7 +1345,7 @@ export function createFluidHypZoomGL(
     step({
       dt = 1 / 60, simTime = 0, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0,
       viscosity = undefined, parentVelTex, parentDyeTex, parentDyeRes = 512,
-      dyeAdvect = 'maccormack', pressureIters = undefined, dyeOnly = false, jetRadius = 0, turn = null,
+      dyeAdvect = 'maccormack', pressureIters = undefined, dyeOnly = false, jetRadius = 0,
     } = {}) {
       if (!rt.isReady() || !st.active || !st.valid || !(curHalfR > 0)) return false;
       const ps = prepareZoomStep(st, {
@@ -1317,14 +1386,6 @@ export function createFluidHypZoomGL(
         if (u.uHalfR != null) gl.uniform1f(u.uHalfR, curHalfR);
       };
       if (!dyeOnly) sinceInk += dt;
-      // (the film run backwards, where it is shown: the window's ink in its copies is the piece's, by the anchor)
-      const filmOn = !dyeOnly && !!(turn && turn.tex && turn.gain > 0 && parentDyeTex && parentDyeAnchorFbo);
-      const bindTurn = (u, unit) => {
-        if (u.uTurnGain == null) return;
-        const on = filmOn && !!turnMarkFbo;
-        gl.uniform1f(u.uTurnGain, on ? turn.gain : 0);
-        if (on && u.uTurnMask != null) gl.uniform1i(u.uTurnMask, turnMarkFbo.attach(unit));
-      };
       runZoomPdeStep({
         gl, rt, progs, simRes: Math.max(SIM_W, SIM_H), dyeRes: DYE_RES,
         simW: SIM_W, simH: SIM_H, dyeW: DYE_W, dyeH: DYE_H, iters, dt, velDissip, dyeDissip,
@@ -1354,34 +1415,19 @@ export function createFluidHypZoomGL(
         onBeforeDyeAnchor: () => {
           if (!dyeOnly && parentDyeTex && parentDyeAnchorFbo) {
             // (whether the anchor is made again in this step: hypAnchorCadence of src/plan-fluid-parts.js)
-            // (a film is another picture at every step: with one shown, so is the anchor)
-            anchorS.anchorDirty = anchorDirty || filmOn; anchorS.iters = iters; anchorS.anchorTick = anchorTick;
+            anchorS.anchorDirty = anchorDirty; anchorS.iters = iters; anchorS.anchorTick = anchorTick;
             if (hypAnchorCadence(dev, anchorS)) {
               runShiftInit(parentDyeAnchorFbo, parentDyeTex, anchorRes, anchorRes, true, false, parentDyeRes, I3, 1, curState, curWinMode, curWinCenter, curWinHalf, curM, curMDet, simTime, true, dye.read);
               anchorDirty = false;
             }
             anchorTick++;
           }
-          if (filmOn) {
-            if (!turnMarkFbo) { try { turnMarkFbo = createSquareFbo(gl, anchorRes, dyeFmt); } catch { turnMarkFbo = null; } turnMarkFor = ''; }
-            const at = turnMarkAt;
-            const same = turnMarkFor === turn.key && at[0] === curWinMode && at[1] === curWinCenter[0] && at[2] === curWinCenter[1] && at[3] === curWinHalf[0] && at[4] === curWinHalf[1]
-              && at[5] === curM[0] && at[6] === curM[1] && at[7] === curM[2] && at[8] === curM[5] && at[9] === curMDet;
-            if (turnMarkFbo && !same) {
-              runShiftInit(turnMarkFbo, turn.tex, anchorRes, anchorRes, true, false, turn.res, I3, 1, curState, curWinMode, curWinCenter, curWinHalf, curM, curMDet, simTime, true, dye.read);
-              turnMarkFor = turn.key;
-              at[0] = curWinMode; at[1] = curWinCenter[0]; at[2] = curWinCenter[1]; at[3] = curWinHalf[0]; at[4] = curWinHalf[1];
-              at[5] = curM[0]; at[6] = curM[1]; at[7] = curM[2]; at[8] = curM[5]; at[9] = curMDet;
-            }
-          }
         },
         bindDyeAdvectExtra: (u) => {
           gl.uniform1i(u.uParentDye, bindAnchorDye(2));
-          bindTurn(u, 3);
         },
         bindDyeMacCormackExtra: (u) => {
           gl.uniform1i(u.uParentDye, bindAnchorDye(3));
-          bindTurn(u, 4);
           if (u.uRes2 != null) rt.setUniform2i(u.uRes2, DYE_W, DYE_H);
           if (u.uRes != null) gl.uniform1i(u.uRes, DYE_W);
         },
@@ -1394,7 +1440,9 @@ export function createFluidHypZoomGL(
       if (pendingBlitItem) { cleanupStagedPrograms(gl, [pendingBlitItem]); pendingBlitItem = null; }
       if (lazySplatTmpFbo) { deleteFbo(gl, lazySplatTmpFbo); lazySplatTmpFbo = null; }
       if (turnMarkFbo) { deleteFbo(gl, turnMarkFbo); turnMarkFbo = null; turnMarkFor = ''; }
-      rt.dispose([...new Set([...splats.take(), splatBlitP])]);
+      if (turnLayerFbo) { deleteFbo(gl, turnLayerFbo); turnLayerFbo = null; turnLayerRes = 0; }
+      film.dispose();
+      rt.dispose([...new Set([...splats.take(), splatBlitP, film.take()].filter(Boolean))]);
       splatBlitP = null;
       parentDyeAnchorFbo = splatTmpFbo = wallTex = null;
       baseMethods.invalidate();

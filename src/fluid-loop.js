@@ -338,7 +338,7 @@ export function createFluidLoop(deps) {
     const gone = turnClockWas < 0 ? 0 : Math.max(0, Math.min(0.1, jetClock - turnClockWas));
     turnClockWas = jetClock;
     turnGain = st.ready ? Math.min(1, turnGain + gone / TURN_SOLVE.ramp) : 0;
-    fluidGL.setTurn({ on: true, clock: jetClock, gain: turnGain, flip: 0 });
+    fluidGL.setTurn({ on: true, clock: jetClock, gain: turnGain, flip: 0, nozzle: jetSet && jetSet.radius > 0 ? jetSet.radius : 0 });
   }
   const paintShines = new Map();
   let shineListDirty = false;
@@ -1129,10 +1129,11 @@ export function createFluidLoop(deps) {
       JET_TUNE.sparkDay = onLight ? 1 : 0;             // (and so would a white spark: there it is its jet's colour, deep)
       sparkOffIn.hasTier = !!deps.getTier; sparkOffIn.tier = deps.getTier ? deps.getTier() : undefined;
       JET_TUNE.sparkOff = sparkOff(devLoop, sparkOffIn);
-      const packets = jetPackets(jetSet, jetClock, dt, styledJets() ? styleOverrides.speed : undefined);
-      // (a copy that is shown as a film has its ink and its flow from the film, which has its partner's nozzle in it,
-      // run backwards: its own lays nothing. The first packets are the jets', in their order: jets.js)
+      // (a copy that is shown as a film is the film's to show, which has its partner's nozzle in it, run backwards: its
+      // own lays nothing, and a site that copies reach from both ways of time lays what the forward ones bring. The
+      // first packets are the jets', in their order: jets.js)
       const mute = turnGain > 0 && turnBack ? turnBack : null;
+      const packets = jetPackets(jetSet, jetClock, dt, styledJets() ? styleOverrides.speed : undefined, !!mute);
       for (let i = 0; i < packets.length; i++) if (!(mute && mute[i])) fluidGL.queueSplat(packets[i]);
     } finally {
       perf.endSpan(spanJetsFeed, NOOP_GPU);

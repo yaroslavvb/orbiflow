@@ -40,6 +40,26 @@ layout(std140) uniform WallBlock {
   vec4 uWallInv2[${MAX_FLUID_WALLS}];
 };`;
 
+/**
+ * "Time + Color" with a time reversal (fluid-turn-gl.js): what is shown where a film runs backwards beside the fluid.
+ * `y`: the fluid's own ink, which runs forwards everywhere; `f`: the film's, the same fluid seen from the copies whose
+ * time is turned round (both: colour times amount, and the amount). `a`: whose side the place is on (0: the fluid's
+ * own, a half: the seam, 1: the film's; it turns over within the zone); `v`: how much of the other side's ink is
+ * still shown here (1 at the seam, less by degrees with the way from it, nothing deep in a copy); `g`: how much of
+ * the film there is (it comes in by degrees when a solve ends).
+ * Each side shows its own ink whole, and the other's under it: so no ink ends at the seam. What crosses goes on,
+ * under the ink of the side it has come to, and thins out with the way from the seam. At the seam the two lie as
+ * equals, which is the same picture whichever way time is read: the band where both show is the part of the picture
+ * that is the same either way.
+ */
+export const TURN_OVER_GLSL = `
+vec4 turnOver(vec4 y, vec4 f, float a, float v, float g) {
+  f *= g;
+  float ya = clamp(y.a, 0.0, 1.0), fa = clamp(f.a, 0.0, 1.0);
+  return (1.0 - a) * (y + v * f * (1.0 - ya)) + a * (f + mix(1.0, v, g) * y * (1.0 - fa));
+}
+`;
+
 export const HYP_MINKOWSKI_GLSL = `
 vec3 fromDisc(vec2 z) {
   float r2 = dot(z, z);

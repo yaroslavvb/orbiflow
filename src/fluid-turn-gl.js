@@ -1,54 +1,73 @@
 // fluid-turn-gl.js — the film run backwards ("Time + Color" with a time reversal), on the fluid's own grid.
 //
 // Half of the copies of the surface's piece have a value that turns time round (tc-kernel.js, tcTurnOf; tc-turn.js
-// has what is asked and why a fluid cannot do it). Here the fluid is left as it is in the copies that run forwards,
-// and in the others the film of those is shown, run backwards:
+// has what is asked and why a fluid cannot do it). The fluid is one fluid that runs forwards, everywhere, and nothing
+// of the film is ever laid into its ink. What is asked of a copy that runs backwards,
 //
 //     ink(y, s)   =  σ(ρ) · ink(ρ⁻¹ y, τ(ρ) − s)
-//     flow(y, s)  =  − dρ · flow(ρ⁻¹ y, τ(ρ) − s)          for y in a copy that runs backwards
+//     flow(y, s)  =  − dρ · flow(ρ⁻¹ y, τ(ρ) − s)
 //
-// with ρ one symmetry that turns time round. For that:
+// with ρ one symmetry that turns time round, is kept by the picture: the film of the fluid, carried over by ρ and run
+// backwards, is a second exposure of the same fluid. Each side shows its own ink whole and the other's under it, less
+// of the other's with the way in from the seam between the two (tc-turn.js, "The seam"; fluid-shaders-common.js,
+// turnOver). For that:
 //
-//   a mark       which places of the grid stand in a copy that runs backwards: a walk over the walls of the surface's
-//                own piece, each wall with whether the symmetry across it turns time round (tcTurnSide is the same walk)
+//   a mark       for each place of the grid, whose side it is on (0 the fluid's, 1 the film's, a half on the seam) and
+//                how much of the other side's ink it still shows: a walk over the walls of the surface's own piece,
+//                each wall with whether the symmetry across it turns time round (tcTurnSide is the same walk), and
+//                then the distance to the seam from where the walk ends (turnSeams: the seam's sides, in a small
+//                picture of numbers)
 //   a ring       one period and a little of the fluid, a picture of its ink and one of its flow TURN_SHOTS times a
 //                period. The newest picture is always the fluid as it is now.
 //   the partner  ρ⁻¹ y in the grid's own coordinates: on the fluid's torus a whole shuffle of it; on the hyperbolic
 //                plane a table, baked once for a piece, as the hand's own are (fluid-hold-gl.js)
-//   two passes   a step: the flow of the copies that run backwards is set to the film's, turned and against itself,
-//                before the fluid is kept from thinning or thickening, so that the copies that run forwards feel it
-//                across the walls; and after the ink has been carried, the ink of those copies is set to the film's.
+//   in a step    the flow of the copies that run backwards is set to the film's, turned and against itself, before
+//                the fluid is kept from thinning or thickening, so that the copies that run forwards feel it across
+//                the walls; and at the step's end a picture of the fluid is kept for the ring.
+//   in a frame   the film's ink at the clock's time is made as a picture of its own (the layer), and the picture of
+//                the piece that is shown is the two, each over the other by the mark. A zoom window lays its own fine
+//                ink and the same layer over each other by the same mark (fluid-zoom-gl.js, fluid-hyp-zoom-gl.js).
+//                Each shown picture is drawn on the scratch picture the ink's step keeps, so it takes no memory.
 //
 // Between two kept pictures the ink is carried along the film's own flow from each of them (two short steps each), and
 // the two are faded into one another: a plain fade of pictures a sixth of a second apart would show every thread of
 // ink twice.
 //
-// What runs forwards is the fluid's own in every respect. What runs backwards is a film: ink there gathers, runs into
-// the nozzles and is gone, and nothing can be stirred into it. At a wall between the two the film and the fluid meet
-// as they are; they agree where the fluid at the wall is the same before and after the turn's own moment (tc-turn.js).
-// A narrow band inside the copies that run backwards goes from the one to the other.
+// Until Sun 20 Dec 2026 the film's ink was laid into the fluid's own in the copies that run backwards. The flow then
+// carried it across the walls into the copies that run forwards, where it was filmed again, turned and recoloured
+// again, and never left: a well on such a wall drew stripes round itself, laid again in every period a little further
+// along (his screenshots of that day). And the mark was a yes or a no for each cell of the grid: a wall was a stair
+// of cells, and the two sides met as they were, which is a cut wherever the fluid at the wall is not the same before
+// and after the turn's own moment.
 
 import { GLSL_HEAD, QUAD_VS, createLruPool } from './gl-utils.js';
-import { GLSL_HDR, HYP_MINKOWSKI_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, HYP_MINKOWSKI_GLSL, TURN_OVER_GLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { toColMajor3 } from './gl-math.js';
-import { TURN_MAX_WALLS, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket } from './tc-turn.js';
+import { TURN_MAX_WALLS, TURN_SEAM_MAX, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket, turnSeams, turnZone, turnReach } from './tc-turn.js';
 
 /** The ink's pictures together may take this much of the card's memory (bytes): on a touch device, and elsewhere. */
 const INK_BUDGET_TOUCH = 48e6, INK_BUDGET = 120e6;
 /** A picture of the flow is at most this many cells a side. */
 const VEL_RES_MAX = 256;
 /**
- * The band inside a copy that runs backwards over which the fluid's own gives way to the film: the mark, smoothed
- * over 2^lod of its cells, is a half at the wall, and the film is all there is where it has reached `edge`.
- * `flow` and `ink` are how much of the film's flow and of its ink is laid (1: all of it). They are for a look at what
- * each brings to a picture (`orbiflow.jetsTurn({ band: { ink: 0 } })`), and nothing in the page sets them.
+ * `edge`: the film's flow is all there is where the mark has reached it (the mark is a half at the seam: the fluid's
+ * own side of the seam takes none of the film's flow). `flow` and `ink`: how much of the film's flow is laid and how
+ * much of its ink is shown (1: all of it). `zone`: how far from the seam the two sides turn over, in the piece's own
+ * measure (-1: as the nozzles' size has it, tc-turn.js TURN_ZONE; 0: a hard mark). `reach`: how far from the seam the
+ * other side's ink is still shown (-1: as a copy's depth has it, TURN_REACH; 0: not at all). They are for a look at
+ * what each brings to a picture (`orbiflow.jetsTurn({ band: { ink: 0 } })`), and nothing in the page sets them.
  */
-const BAND = { lodInk: 1.0, lodFlow: 1.0, edge: 0.9, flow: 1, ink: 1 };
+const BAND = { edge: 0.9, flow: 1, ink: 1, zone: -1, reach: -1 };
 /** What is said where the card has no room for the film's pictures, or cannot make one of its programs. */
 const NO_ROOM = 'This device has no room to run the fluid backwards.';
 
-/** The mark: 1 where the grid's place stands in a copy whose value turns time round (tc-kernel.js, tcTurnSide). */
+/**
+ * The mark, two numbers for the grid's place. The first, whose side it is on: 1 far inside a copy whose value turns
+ * time round, 0 far inside one that runs forwards (tc-kernel.js, tcTurnSide), and within uZone of the seam between
+ * the two so much that a place and its copy across the seam have 1 between them (tc-turn.js, turnShare). The second,
+ * how much of the other side's ink it still shows: 1 on the seam, 0 from uReach on (turnVis).
+ */
 export const TURN_MASK_FS = GLSL_HDR + `
 uniform int uKind;                       // (0: the hyperbolic plane, 1: a flat torus)
 uniform int uRes;
@@ -65,6 +84,10 @@ uniform int uWalls;
 uniform vec4 uTW[${TURN_MAX_WALLS}];     // (where the symmetry across a wall carries p0, and whether it turns time round)
 uniform vec4 uTG0[${TURN_MAX_WALLS}];    // (that symmetry's inverse, its first two rows: the third is the model's own)
 uniform vec4 uTG1[${TURN_MAX_WALLS}];
+uniform sampler2D uSeam;                 // (the seam's sides near the piece, three cells a side: tc-turn.js, turnSeams)
+uniform int uSeamN;
+uniform float uZone;                     // (how far from the seam the sides turn over; 0: at the seam, a yes or a no)
+uniform float uReach;                    // (how far from the seam the other side's ink is still shown; 0: not at all)
 out vec4 o;` + HYP_MINKOWSKI_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
@@ -101,7 +124,31 @@ void main() {
     q = uKind == 0 ? vec3(n, sqrt(1.0 + n.x * n.x + n.y * n.y)) : vec3(n, 1.0);
     side = mod(side + uTW[best].w, 2.0);
   }
-  o = vec4(side > 0.5 ? 1.0 : 0.0);
+  // (the mark: whose side the place is on, and how much of the other side's ink it still shows)
+  float back = side > 0.5 ? 1.0 : 0.0;
+  if ((uZone <= 0.0 && uReach <= 0.0) || uSeamN <= 0) { o = vec4(back, 0.0, 0.0, 1.0); return; }
+  // (q is the place's copy in the surface's own piece: how far it is from the nearest side of the seam. A side is a
+  // line from m along e, over [lo, hi] of it; n is across it.)
+  float near = 1e9;
+  for (int k = 0; k < ${TURN_SEAM_MAX}; k++) {
+    if (k >= uSeamN) break;
+    vec4 sn = texelFetch(uSeam, ivec2(0, k), 0), sm = texelFetch(uSeam, ivec2(1, k), 0), se = texelFetch(uSeam, ivec2(2, k), 0);
+    float d;
+    if (uKind == 0) {
+      float h = mdot(q, sn.xyz);
+      float t = atanh(clamp(mdot(q, se.xyz) / max(1e-20, -mdot(q, sm.xyz)), -0.999999, 0.999999));
+      float dt = t - clamp(t, sn.w, sm.w), ch = h * h / (1.0 + sqrt(1.0 + h * h)), sh = sinh(0.5 * dt), cd = 2.0 * sh * sh;
+      d = 2.0 * asinh(sqrt(0.5 * (ch * (1.0 + cd) + cd)));
+    } else {
+      vec2 v = q.xy - sm.xy;
+      float t = dot(v, se.xy), dt = t - clamp(t, sn.w, sm.w), h = dot(v, sn.xy);
+      d = sqrt(h * h + dt * dt);
+    }
+    near = min(near, d);
+  }
+  float x = uZone > 0.0 ? clamp(near / uZone, 0.0, 1.0) : 1.0, r = 0.5 * x * (3.0 - x * x);
+  float far = uReach > 0.0 ? clamp(near / uReach, 0.0, 1.0) : 1.0;
+  o = vec4(0.5 + (back > 0.5 ? 0.5 : -0.5) * r, 1.0 - far * far * (3.0 - 2.0 * far), 0.0, 1.0);
 }`;
 
 /** A picture for the ring: the fluid as it is, at the ring's own size; the ink by its cube root, so that eight bits hold its faint ends. */
@@ -115,7 +162,7 @@ void main() {
   o = uEnc > 0.5 ? pow(max(c, vec4(0.0)), vec4(1.0 / 3.0)) : c;
 }`;
 
-// (what both passes begin with: how much of the film this place takes, and where its partner stands)
+// (what the passes begin with: how much of the film this place shows, and where its partner stands)
 const TURN_PLACE_GLSL = `
 uniform sampler2D uMask;
 uniform sampler2D uLut;
@@ -125,13 +172,14 @@ uniform vec4 uGM;                        // (the torus: ρ⁻¹ in its own coord
 uniform vec2 uGT;
 uniform float uGain;
 uniform float uFlip;
-uniform float uLod;
 uniform float uEdge;
-float turnWeight(vec2 uv) {
-  float m = textureLod(uMask, uv, uLod).r;
-  if (uFlip > 0.5) m = 1.0 - m;
-  return smoothstep(0.5, uEdge, m) * uGain;
+// (how much of the film the place shows: a half at the seam)
+float turnShare(vec2 uv) {
+  float m = textureLod(uMask, uv, 0.0).r;
+  return uFlip > 0.5 ? 1.0 - m : m;
 }
+// (how much of the film's flow the place takes: none on the fluid's own side of the seam)
+float turnWeight(vec2 uv) { return smoothstep(0.5, uEdge, turnShare(uv)) * uGain; }
 // (the partner's place; f: on the hyperbolic plane the table's own entry, x < -1.5 where there is none)
 vec2 turnPartner(vec2 uv, ivec2 ij, out vec4 f) {
   if (uMode == 1) {
@@ -167,9 +215,11 @@ void main() {
   o = vec4(mix(cur.xy, -v, w), cur.zw);
 }`;
 
-/** The ink of the copies that run backwards: the film's, each kept picture carried along the film's flow to the film's time. */
-export const TURN_DYE_FS = GLSL_HDR + `
-uniform sampler2D uDye;
+/**
+ * The layer: the film's ink at every place of the grid, each kept picture carried along the film's flow to the
+ * film's time, carried over by ρ and its inks turned. It is a picture of its own; nothing of it goes into the fluid.
+ */
+export const TURN_LAYER_FS = GLSL_HDR + `
 uniform sampler2D uIA, uIB, uVA, uVB, uIA2, uIB2, uVA2, uVB2;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
@@ -223,17 +273,36 @@ vec3 recolour(vec3 c) {
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = gl_FragCoord.xy / float(uRes);
-  vec4 cur = texelFetch(uDye, ij, 0);
-  float w = turnWeight(uv);
-  if (w <= 0.0) { o = cur; return; }
   vec4 f;
   vec2 src = turnPartner(uv, ij, f);
-  if (f.x < -1.5) { o = cur; return; }
+  if (f.x < -1.5) { o = vec4(0.0); return; }
   vec4 c = film(uIA, uIB, uVA, uVB, src, uT1);
   if (uW2 > 0.0) c = mix(c, film(uIA2, uIB2, uVA2, uVB2, src, uT2), uW2);
   c = clamp(c, vec4(0.0), vec4(1.0));
   c.rgb = recolour(c.rgb);
-  o = mix(cur, c, w);
+  o = c;
+}`;
+
+/**
+ * The picture of the piece that is shown: the fluid's own ink and the film's, each side's own over the other's
+ * (TURN_OVER_GLSL), by the mark. `uGain`: how much of the film is there (it comes in by degrees when a solve ends).
+ */
+export const TURN_SHOW_FS = `${GLSL_HEAD}
+uniform sampler2D uSrc;                  // (the fluid's own ink, as it is shown)
+uniform sampler2D uLayer;                // (the film's, at the clock's time)
+uniform sampler2D uMask;
+uniform int uRes;
+uniform float uGain;
+uniform float uFlip;
+out vec4 o;
+${TURN_OVER_GLSL}
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec4 c = textureLod(uSrc, uv, 0.0);
+  if (!(uGain > 0.0)) { o = c; return; }
+  vec2 m = clamp(textureLod(uMask, uv, 0.0).rg, 0.0, 1.0);
+  if (uFlip > 0.5) m.x = 1.0 - m.x;
+  o = turnOver(c, textureLod(uLayer, uv, 0.0), m.x, m.y, uGain);
 }`;
 
 /**
@@ -244,7 +313,8 @@ export const TURN_PROGRAMS = Object.freeze({
   mask: Object.freeze([QUAD_VS, TURN_MASK_FS, false]),
   shot: Object.freeze([QUAD_VS, TURN_SHOT_FS, false]),
   vel: Object.freeze([QUAD_VS, TURN_VEL_FS, false]),
-  dye: Object.freeze([QUAD_VS, TURN_DYE_FS, false]),
+  layer: Object.freeze([QUAD_VS, TURN_LAYER_FS, false]),
+  show: Object.freeze([QUAD_VS, TURN_SHOW_FS, false]),
 });
 
 /** How many cells a side a picture of the ink has, for a grid of `dye` cells: as many, within the memory it may take. */
@@ -266,14 +336,20 @@ const bankOf = (pool, key) => {
  * backwards until all are there, and the ring is kept from then on.
  *   flow(ctx, turn, domain)   in a step, before the fluid is kept from thinning: the flow of the copies that run
  *                             backwards. Gives whether it wrote the flow.
- *   ink(ctx, turn, domain)    at the end of a step: the ink of those copies, and then a picture of the fluid for the ring.
+ *   ink(ctx, turn, domain)    at the end of a step: a picture of the fluid for the ring. Nothing is laid into the ink.
  *                             `turn`: tc-kernel.js's (tcTurnOf), with `hues` where it moves the colours (tc-turn.js), or null.
+ *   show(ctx, turn, domain, src)   before a frame is drawn: the film's ink at the clock's time (the layer), and the
+ *                             picture of the piece with it, of `src` (the fluid's own ink as it is shown). Gives that
+ *                             picture, or null where nothing of the film is shown: `src` is then the picture.
+ *   layer()                   what a zoom window weighs its own ink with, after a show() that gave a picture:
+ *                             { mark, layer, res, gain, flip, key } (the mark and the layer are pictures of the piece), else null
  *   setClock(t)               the jets' clock at the end of the step (a clock that goes back starts the film again)
  *   setGain(k)                how much of the film is shown, 0 to 1 (0: the ring is kept and nothing is shown)
  *   setFlip(on)               the other half of the copies is the one that is shown backwards
+ *   setNozzle(r)              the nozzles' radius, by which the zone at the seam is sized (tc-turn.js, turnZone)
  *   reset()                   forget the film
  *   stats()                   { on, ready, covered, need, kept, slots, inkRes, velRes, bytes, gain, flip, shown, shots, bakes, misses,
- *                               problem, stuck (the card cannot do it: nothing will change that for this piece) }
+ *                               zone, reach, seam, depth, problem, stuck (the card cannot do it: nothing will change that for this piece) }
  */
 export function createTurnGL(deps) {
   const gl = deps.gl;
@@ -282,14 +358,17 @@ export function createTurnGL(deps) {
   let inkBank = [], velBank = [], ink = [], vel = [], times = new Float64Array(2);
   let newest = -1, count = 0, frozen = true, lastFrozen = -1e9, slots = 0, every = 1, need = Infinity;
   let inkRes = 0, velRes = 0, ringKey = '', filmKey = '';
-  let mask = null, maskKey = '', maskRes = 0;
+  let mask = null, maskKey = '', maskRes = 0, seamTex = null, zone = 0, reach = 0, seamN = 0, depth = 0;
   let lutSim = null, lutDye = null, lutKey = '', lutDims = '';
-  let clock = 0, gain = 0, flip = 0, on = false, baked = false, stuck = false, problem = '';
-  let showing = false;                                  // (the film was laid into the ink at the last step)
+  // (the film's layer: made once for each step of the fluid, at the ink's own size)
+  let layerFbo = null, showDims = '';
+  let serial = 0, shownOf = -1, shownOk = false;
+  let clock = 0, gain = 0, flip = 0, nozzle = 0, on = false, baked = false, stuck = false, problem = '';
   let shown = 0, shots = 0, bakes = 0, misses = 0;
   const mat3 = new Float32Array(9), wallW = new Float32Array(4 * TURN_MAX_WALLS), wallG0 = new Float32Array(4 * TURN_MAX_WALLS),
-    wallG1 = new Float32Array(4 * TURN_MAX_WALLS), hueBuf = new Float32Array(16);
+    wallG1 = new Float32Array(4 * TURN_MAX_WALLS), hueBuf = new Float32Array(16), seamNone = new Float32Array(12 * TURN_SEAM_MAX);
   const band = { ...BAND };
+  const layerOut = { mark: null, layer: null, res: 0, gain: 0, flip: 0, key: '' };
 
   let progs = {};
   const failed = new Set();
@@ -299,11 +378,12 @@ export function createTurnGL(deps) {
     return progs[name];
   }
 
-  function forget() { newest = -1; count = 0; frozen = true; lastFrozen = -1e9; }
+  function forget() { newest = -1; count = 0; frozen = true; lastFrozen = -1e9; serial++; shownOk = false; }
   function reset() { forget(); problem = ''; stuck = false; }
   function dropTables() {
-    free([mask, lutSim, lutDye]);
-    mask = lutSim = lutDye = null; maskKey = lutKey = lutDims = ''; maskRes = 0;
+    free([mask, lutSim, lutDye, layerFbo]);
+    if (seamTex) { try { gl.deleteTexture(seamTex); } catch { /* a lost context */ } }
+    mask = lutSim = lutDye = layerFbo = seamTex = null; maskKey = lutKey = lutDims = showDims = ''; maskRes = 0; shownOk = false;
   }
   function drop() {
     for (const list of inkPool.values()) free(list);
@@ -347,18 +427,46 @@ export function createTurnGL(deps) {
     return !!(ink[i] && vel[i]);
   }
 
-  /** The mark of the copies that run backwards, baked when the piece, the assignment or the grid is another. */
+  /** The seam's sides as a picture of numbers, three cells a side (tc-turn.js, turnSeams): made once, written at each bake. */
+  function seamPicture(data) {
+    try {
+      if (!seamTex) {
+        seamTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, seamTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      } else gl.bindTexture(gl.TEXTURE_2D, seamTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 3, TURN_SEAM_MAX, 0, gl.RGBA, gl.FLOAT, data);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    } catch { seamTex = null; }
+    return !!seamTex;
+  }
+
+  /**
+   * The mark, baked when the piece, the assignment, the grid or the zone is another: how much of the film each place
+   * shows. The seam's sides are worked out here once for it (a few milliseconds at most).
+   */
   function ensureMask(ctx, turn, domain, isE, pk) {
-    const res = ctx.DYE_RES, key = `${turn.key}|${pk}|${res}`;
+    const res = ctx.DYE_RES, key = `${turn.key}|${pk}|${res}|${nozzle.toFixed(5)}|${band.zone}|${band.reach}`;
     if (mask && key === maskKey) return true;
     const p = program('mask');
     if (!p) return false;
     if (!mask || maskRes !== res) {
       free([mask]); mask = null;
-      try { mask = deps.createFbo(res, res, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR, isE ? gl.REPEAT : gl.CLAMP_TO_EDGE); } catch { mask = null; }
+      try { mask = deps.createFbo(res, res, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, gl.LINEAR, isE ? gl.REPEAT : gl.CLAMP_TO_EDGE); } catch { mask = null; }
       if (!mask) return false;
       maskRes = res;
     }
+    // (the seam: first how deep a copy is, by which the zone and the reach are held, then the sides within the reach)
+    const s0 = turnSeams(turn, 0);
+    depth = s0 ? s0.depth : 0;
+    zone = !s0 ? 0 : band.zone >= 0 ? band.zone : turnZone(s0, nozzle);
+    reach = !s0 ? 0 : band.reach >= 0 ? band.reach : turnReach(s0, zone);
+    const seams = zone > 0 || reach > 0 ? turnSeams(turn, Math.max(zone, reach)) : null;
+    seamN = seams ? seams.n : 0;
+    if (!seamPicture(seams ? seams.data : seamNone)) { seamN = 0; zone = 0; reach = 0; }
     const u = p.u, walls = turn.walls, n = Math.min(TURN_MAX_WALLS, walls.length);
     wallW.fill(0); wallG0.fill(0); wallG1.fill(0);
     for (let i = 0; i < n; i++) {
@@ -373,6 +481,12 @@ export function createTurnGL(deps) {
     gl.uniform1i(u.uWalls, n);
     gl.uniform4fv(u.uTW, wallW); gl.uniform4fv(u.uTG0, wallG0); gl.uniform4fv(u.uTG1, wallG1);
     gl.uniform3f(u.uP0, turn.p0[0], turn.p0[1], turn.p0[2] === undefined ? 1 : turn.p0[2]);
+    gl.uniform1i(u.uSeamN, seamN);
+    gl.uniform1f(u.uZone, seamN > 0 ? zone : 0);
+    gl.uniform1f(u.uReach, seamN > 0 ? reach : 0);
+    gl.activeTexture(gl.TEXTURE0 + 3);
+    gl.bindTexture(gl.TEXTURE_2D, seamTex);
+    gl.uniform1i(u.uSeam, 3);
     if (isE) {
       const L = turn.lat;
       gl.uniform2f(u.uE1, domain.e1[0], domain.e1[1]);
@@ -387,14 +501,9 @@ export function createTurnGL(deps) {
       gl.uniformMatrix3fv(u.uPre, false, toColMajor3(turn.pre || [1, 0, 0, 0, 1, 0, 0, 0, 1], mat3));
     }
     ctx.blit(mask.fbo, res, res);
-    // (its smaller copies, for the band at the walls)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, mask.tex);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.activeTexture(gl.TEXTURE0 + 3);
     gl.bindTexture(gl.TEXTURE_2D, null);
-    maskKey = key; bakes++;
+    maskKey = key; bakes++; shownOk = false;
     return true;
   }
 
@@ -436,9 +545,11 @@ export function createTurnGL(deps) {
     ctx.blit(lutSim.fbo, SIM, SIM);
     gl.uniform1i(u.uRes, DYE);
     ctx.blit(lutDye.fbo, DYE, DYE);
-    lutKey = key; bakes++;
+    lutKey = key; bakes++; shownOk = false;
     return true;
   }
+
+  const filmKeyOf = (ctx, turn, domain) => `${turn.key}|${pieceKey(ctx, domain)}|${flip}`;
 
   /** Whether the turn can be worked on this piece at all, and what it needs is there: programs, the ring, the mark, the tables. */
   function ready(ctx, turn, domain) {
@@ -447,9 +558,9 @@ export function createTurnGL(deps) {
     const isE = domain.kind === 'E';
     on = true;
     // (each is asked for, so that the card makes them side by side)
-    const pm = program('mask'), ps = program('shot'), pv = program('vel'), pd = program('dye'), pt = isE ? true : program('table');
-    if (!pm || !ps || !pv || !pd || !pt) {
-      stuck = ['mask', 'shot', 'vel', 'dye', 'table'].some((k) => failed.has(k));
+    const pm = program('mask'), ps = program('shot'), pv = program('vel'), pl = program('layer'), pw = program('show'), pt = isE ? true : program('table');
+    if (!pm || !ps || !pv || !pl || !pw || !pt) {
+      stuck = ['mask', 'shot', 'vel', 'layer', 'show', 'table'].some((k) => failed.has(k));
       return fail(stuck ? NO_ROOM : '');
     }
     const pk = pieceKey(ctx, domain), key = `${turn.key}|${pk}|${flip}`;
@@ -478,7 +589,7 @@ export function createTurnGL(deps) {
     return { b1, b2, w2: b2 ? t.w2 : 0 };
   }
 
-  function setPlace(ctx, p, turn, domain, res, lod, lut) {
+  function setPlace(ctx, p, turn, domain, res, lut) {
     const u = p.u, isE = domain.kind === 'E';
     gl.uniform1i(u.uMode, isE ? 1 : 0);
     gl.uniform1i(u.uRes, res);
@@ -491,7 +602,6 @@ export function createTurnGL(deps) {
     }
     gl.uniform1f(u.uGain, gain);
     gl.uniform1f(u.uFlip, flip);
-    gl.uniform1f(u.uLod, lod);
     gl.uniform1f(u.uEdge, band.edge);
   }
 
@@ -501,7 +611,7 @@ export function createTurnGL(deps) {
     if (!now) { misses++; return false; }
     const p = progs.vel, u = p.u, SIM = ctx.SIM_RES, isE = domain.kind === 'E', { b1, b2, w2 } = now;
     gl.useProgram(p.prog);
-    setPlace(ctx, p, turn, domain, SIM, band.lodFlow + Math.log2(Math.max(1, maskRes / SIM)), lutSim);
+    setPlace(ctx, p, turn, domain, SIM, lutSim);
     if (band.flow !== 1) gl.uniform1f(u.uGain, gain * Math.max(0, Math.min(1, band.flow)));
     gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
     const ua = vel[b1.a].attach(3), ub = vel[b1.b].attach(4);
@@ -538,19 +648,45 @@ export function createTurnGL(deps) {
     return true;
   }
 
+  /** The end of a step: a picture of the fluid for the ring. Gives whether a film is there to be shown. */
   function inkStep(ctx, turn, domain) {
-    showing = false;
+    serial++;
     if (!ready(ctx, turn, domain)) return false;
-    const isE = domain.kind === 'E';
-    let wrote = false;
-    const now = gain > 0 && baked ? nowOf(turn) : null;
-    if (gain > 0 && baked && !now) misses++;
-    if (now) {
-      const p = progs.dye, u = p.u, DYE = ctx.DYE_RES, { b1, b2, w2 } = now;
+    keep(ctx, domain.kind === 'E');
+    return baked && gain > 0;
+  }
+
+  /** The film's layer, at the ink's own size and of its kind: the one picture the two exposures keep. */
+  function ensureShow(ctx, isE) {
+    const DYE = ctx.DYE_RES, df = ctx.dyeFmt, dims = df ? `${DYE}|${df.internal}|${df.type}|${isE ? 'r' : 'c'}` : '';
+    if (!df) return false;
+    if (layerFbo && dims === showDims) return true;
+    free([layerFbo]); layerFbo = null; shownOk = false;
+    try { layerFbo = deps.createFbo(DYE, DYE, df.internal, df.format, df.type, gl.LINEAR, isE ? gl.REPEAT : gl.CLAMP_TO_EDGE); } catch { layerFbo = null; }
+    showDims = layerFbo ? dims : '';
+    return !!showDims;
+  }
+
+  /**
+   * Before a frame is drawn: the layer at the clock's time, and the picture of the piece with it. The same picture is
+   * given again where nothing has stepped since (a frame of a stopped print, under a hand that moves the view).
+   */
+  function show(ctx, turn, domain, src) {
+    layerOut.mark = null;
+    if (!turn || !domain || !src || !on || !baked || !mask || !(gain > 0) || stuck || filmKeyOf(ctx, turn, domain) !== filmKey) { shownOk = false; return null; }
+    const share = Math.max(0, Math.min(1, band.ink)) * gain;
+    if (!(share > 0)) { shownOk = false; return null; }
+    const isE = domain.kind === 'E', DYE = ctx.DYE_RES, out = ctx.dyeTmpFbo;
+    if (!out || (!isE && !lutDye)) { shownOk = false; return null; }
+    // (the layer: once for each step of the fluid)
+    if (!(shownOk && shownOf === serial && layerFbo)) {
+      shownOk = false;
+      const now = nowOf(turn);
+      if (!now) { misses++; return null; }
+      if (!ensureShow(ctx, isE)) { stuck = true; forget(); problem = NO_ROOM; return null; }
+      const p = progs.layer, u = p.u, { b1, b2, w2 } = now;
       gl.useProgram(p.prog);
-      setPlace(ctx, p, turn, domain, DYE, band.lodInk + Math.log2(Math.max(1, maskRes / DYE)), lutDye);
-      if (band.ink !== 1) gl.uniform1f(u.uGain, gain * Math.max(0, Math.min(1, band.ink)));
-      gl.uniform1i(u.uDye, ctx.dyeFbo.read.attach(0));
+      setPlace(ctx, p, turn, domain, DYE, lutDye);
       const ia = ink[b1.a].attach(3), ib = ink[b1.b].attach(4), va = vel[b1.a].attach(5), vb = vel[b1.b].attach(6);
       gl.uniform1i(u.uIA, ia); gl.uniform1i(u.uIB, ib); gl.uniform1i(u.uVA, va); gl.uniform1i(u.uVB, vb);
       gl.uniform1i(u.uIA2, b2 ? ink[b2.a].attach(7) : ia); gl.uniform1i(u.uIB2, b2 ? ink[b2.b].attach(8) : ib);
@@ -574,44 +710,57 @@ export function createTurnGL(deps) {
         for (let i = 0; i < hn; i++) { hueBuf[2 * i] = hues[i][0]; hueBuf[2 * i + 1] = hues[i][1]; }
         gl.uniform2fv(u.uHue, hueBuf);
       }
-      ctx.blit(ctx.dyeFbo.write.fbo, DYE, DYE);
-      ctx.dyeFbo.swap();
+      ctx.blit(layerFbo.fbo, DYE, DYE);
+      shownOk = true; shownOf = serial;
       shown++;
-      wrote = true;
     }
-    showing = wrote;
-    keep(ctx, isE);
-    return wrote;
+    // (the picture: at every frame, on the scratch picture of the ink's step, which nothing reads between two steps.
+    // So the two exposures hold no picture of their own but the layer, and nothing of the film can reach the fluid.)
+    const q = progs.show, v = q.u;
+    gl.useProgram(q.prog);
+    gl.uniform1i(v.uSrc, src.attach(0));
+    gl.uniform1i(v.uLayer, layerFbo.attach(1));
+    gl.uniform1i(v.uMask, mask.attach(2));
+    gl.uniform1i(v.uRes, DYE);
+    gl.uniform1f(v.uGain, share);
+    gl.uniform1f(v.uFlip, flip);
+    ctx.blit(out.fbo, DYE, DYE);
+    layerOut.mark = mask; layerOut.layer = layerFbo; layerOut.res = DYE; layerOut.gain = share; layerOut.flip = flip; layerOut.key = maskKey;
+    return out;
   }
 
   const bytes = () => {
     let n = 0;
     for (const f of ink) if (f) n += 4 * inkRes * inkRes;
     for (const f of vel) if (f) n += 4 * velRes * velRes;
-    if (mask) n += Math.round(1.34 * maskRes * maskRes);
+    if (mask) n += 2 * maskRes * maskRes;
     if (lutSim) n += 16 * lutSim.w * lutSim.h;
     if (lutDye) n += 8 * lutDye.w * lutDye.h;
+    if (layerFbo) n += 8 * layerFbo.w * layerFbo.h;
     return n;
   };
   const covered = () => (count > 1 ? times[newest] - times[(newest - count + 1 + 2 * slots) % slots] : 0);
 
   return {
-    flow, ink: inkStep, reset,
+    flow, ink: inkStep, show, reset,
+    /** What a zoom window weighs its own ink with, after a show() that gave a picture; else null. */
+    layer: () => (shownOk && layerOut.mark ? layerOut : null),
     setClock: (t) => { if (Number.isFinite(t)) { if (t < clock - 1e-6) forget(); clock = t; } },
     setGain: (k) => { gain = Math.max(0, Math.min(1, Number(k) || 0)); return gain; },
     setFlip: (v) => { const f = v ? 1 : 0; if (f !== flip) { flip = f; forget(); } return flip; },
+    setNozzle: (r) => { if (Number.isFinite(r) && r >= 0) nozzle = r; return nozzle; },
     setBand: (b) => { if (b && typeof b === 'object') for (const k of Object.keys(band)) if (Number.isFinite(b[k])) band[k] = b[k]; return { ...band }; },
     /** The mark's own picture, for a check that reads it: { tex, fbo, res } or null. */
     mark: () => (mask ? { tex: mask.tex, fbo: mask.fbo, res: maskRes, key: maskKey } : null),
-    /** The mark while the film was laid into the ink at the last step (a zoom window then takes the film too), else null. */
-    showing: () => (showing && mask ? mask : null),
     markRes: () => maskRes,
     markKey: () => maskKey,
     dispose: () => { drop(); dropTables(); progs = {}; failed.clear(); },
-    lost: () => { inkPool.clear(); velPool.clear(); inkBank = []; velBank = []; ink = []; vel = []; ringKey = ''; filmKey = ''; mask = lutSim = lutDye = null; maskKey = lutKey = lutDims = ''; maskRes = 0; inkRes = velRes = 0; progs = {}; failed.clear(); stuck = false; forget(); },
+    lost: () => { inkPool.clear(); velPool.clear(); inkBank = []; velBank = []; ink = []; vel = []; ringKey = ''; filmKey = ''; mask = lutSim = lutDye = layerFbo = seamTex = null; maskKey = lutKey = lutDims = showDims = ''; maskRes = 0; inkRes = velRes = 0; progs = {}; failed.clear(); stuck = false; forget(); },
     stats: () => ({
       on, ready: on && !problem && baked && covered() >= need, covered: covered(), need: Number.isFinite(need) ? need : 0, kept: count, slots,
-      inkRes, velRes, bytes: bytes(), gain, flip, clock, shown, shots, bakes, misses, problem, stuck,
+      inkRes, velRes, bytes: bytes(), gain, flip, clock, shown, shots, bakes, misses, zone, reach, seam: seamN, depth, problem, stuck,
+      // (the mark is a yes or a no, and the picture has a cut at the seam: no side of the seam was found for it)
+      hard: !!mask && (seamN === 0 || !(zone > 0 || reach > 0)),
     }),
   };
 }
