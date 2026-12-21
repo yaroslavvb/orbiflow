@@ -15,7 +15,7 @@ import { landmarks, cut, WALK_MAX } from '../src/carve.js';
 import { apply, mul, inv, mdot, det, dist, I3 } from '../src/hyp.js';
 import { printOf } from '../src/prints.js';
 import { PANTS_CUTS, PANTS_WALK, pantsCutState, pantsCutNames, cutSignature, sameCuts, hasPants, cuttablePieces } from '../src/pants-cuts.js';
-import { pantsOf, pantsInfo, pantsColours, clipConvex, clipSegment, areaOf, PANTS_PALETTE, PANTS_INK, HORN } from '../src/pants-print.js';
+import { pantsOf, pantsInfo, pantsColours, clipConvex, clipSegment, clipCuff, areaOf, PANTS_PALETTE, PANTS_INK, HORN } from '../src/pants-print.js';
 import { buildHypFillMeshData } from '../src/chain-gl-geom.js';
 import { subdivideH2 } from '../src/smooth.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
@@ -377,4 +377,81 @@ test('Klein\'s surface as the page opens it: 21 closed curves of the shortest le
   const names = pantsCutNames(m);
   assert.ok(names[0] === 'own' && !names.includes('linked') && names.length >= 2, `its cuts: ${names.join(', ')}`);
   assert.equal(pantsOf(m, 'own').length, 8);
+});
+
+test('clipCuff keeps colinear boundary cuffs intact under rounding perturbation (n-1219-202057)', () => {
+  const m = decode('k=ooo&p=aAd.bBe.cCf.def&c=2_0_1_o0/2_0_2_o1/2_0_3_o2/3.6_0_0/3.6_0_0/3.6_0_0');
+  const g = m.geo, H = g.hex[0], v = H.verts;
+  const normals = H.sides.map((s) => {
+    const a = v[s.from], b = v[(s.from + 1) % v.length];
+    const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], -(a[0] * b[1] - a[1] * b[0])];
+    const len = Math.sqrt(Math.max(1e-30, mdot(n, n)));
+    const u = n.map((x) => x / len);
+    return mdot(H.centre, u) > 0 ? u.map((x) => -x) : u;
+  });
+  // Perturb a boundary cuff endpoint outward by ~5e-10 along the outward normal (V8/ARM64 rounding range)
+  const a0 = v[0], b0 = v[1], n0 = normals[0];
+  const perturb = (p, eps) => {
+    const q = [p[0] + eps * n0[0], p[1] + eps * n0[1], p[2] + eps * n0[2]];
+    const l = Math.sqrt(q[2] * q[2] - q[0] * q[0] - q[1] * q[1]);
+    return [q[0] / l, q[1] / l, q[2] / l];
+  };
+  const seg = clipCuff(perturb(a0, 5e-10), perturb(b0, -5e-10), normals);
+  assert.ok(seg && Math.abs(dist(seg[0], seg[1]) - dist(a0, b0)) < 1e-4, `colinear cuff kept whole (got ${seg ? dist(seg[0], seg[1]).toFixed(4) : null}, want ${dist(a0, b0).toFixed(4)})`);
+  const segOut = clipCuff(perturb(a0, 6e-10), perturb(b0, 6e-10), normals);
+  assert.ok(segOut && Math.abs(dist(segOut[0], segOut[1]) - dist(a0, b0)) < 1e-4, 'slightly outside colinear cuff kept whole');
+  // A truly outside reflected segment is still rejected.
+  const far = clipCuff(apply(H.refl[2], v[3]), apply(H.refl[2], v[4]), normals);
+  assert.equal(far, null, 'reflected outside segment rejected');
+});
+
+test('multi-pants ready-made cuts leave zero missing cuff stretches across the catalog (n-1219-202057)', () => {
+  const segDist = (p, a, b) => {
+    const cx = a[1] * b[2] - a[2] * b[1], cy = a[2] * b[0] - a[0] * b[2], cz = -(a[0] * b[1] - a[1] * b[0]);
+    const nl = Math.sqrt(Math.max(1e-30, cx * cx + cy * cy - cz * cz));
+    if (!(nl > 1e-12)) return Math.min(dist(p, a), dist(p, b));
+    const n = [cx / nl, cy / nl, cz / nl], s = mdot(p, n);
+    const fx = p[0] - s * n[0], fy = p[1] - s * n[1], fz = p[2] - s * n[2];
+    const fl = Math.sqrt(Math.max(1e-30, fz * fz - fx * fx - fy * fy));
+    const f = [fx / fl, fy / fl, fz / fl], dab = dist(a, b);
+    if (dist(f, a) <= dab + 1e-6 && dist(f, b) <= dab + 1e-6) return Math.asinh(Math.abs(s));
+    return Math.min(dist(p, a), dist(p, b));
+  };
+  let swept = 0;
+  for (const spec of ['oo', 'ooo', 'oooo', 'ooooo', '22222', '3333', 'o33', '2∞∞∞', 'o∞∞∞', '∗2223']) {
+    const m = makeModel(spec), g = m.geo, P = m.st.pants.length;
+    const names = pantsCutNames(m).slice(1);
+    if (!names.length) continue;
+    const tiles = tilesWithin(g, Math.cosh(3.8));
+    for (const name of names) {
+      const out = pantsOf(m, name), stA = pantsCutState(m, name), gA = geometry(stA);
+      const segs = [];
+      for (const t of tiles) {
+        const k = t.y + t.par * P, C = g.C[t.y];
+        for (const s of out[k]) if (s.look === 'plain') segs.push([apply(t.M, apply(C, s[0])), apply(t.M, apply(C, s[s.length - 1]))]);
+      }
+      let miss = 0, tot = 0;
+      for (const t of tilesWithin(gA, Math.cosh(2.2))) {
+        const H = gA.hex[t.y];
+        for (const sd of H.sides) {
+          if (sd.cuff === undefined) continue;
+          const a = apply(t.M, H.verts[sd.from]), b = apply(t.M, H.verts[(sd.from + 1) % H.verts.length]);
+          const d = dist(a, b), sh = Math.sinh(d);
+          if (!(sh > 1e-9)) continue;
+          for (let j = 1; j <= 19; j++) {
+            const u = j / 20, w0 = Math.sinh((1 - u) * d) / sh, w1 = Math.sinh(u * d) / sh;
+            const p = [w0 * a[0] + w1 * b[0], w0 * a[1] + w1 * b[1], w0 * a[2] + w1 * b[2]];
+            if (Math.hypot(p[0] / (1 + p[2]), p[1] / (1 + p[2])) > 0.8) continue;
+            tot++;
+            let best = Infinity;
+            for (const [sa, sb] of segs) { const dd = segDist(p, sa, sb); if (dd < best) best = dd; if (best < 1e-3) break; }
+            if (best > 5e-3) miss++;
+          }
+        }
+      }
+      assert.equal(miss, 0, `${spec} ${name}: ${miss}/${tot} cuff sample points missing`);
+      swept++;
+    }
+  }
+  assert.ok(swept >= 20, `swept ${swept} multi-pants cut configurations`);
 });

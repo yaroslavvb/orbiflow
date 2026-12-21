@@ -27,7 +27,7 @@
 //                            no pairs of pants
 //   pantsInfo(model, cut) -> { cut, cuts, pants, pieces } for the page's state and the checks
 
-import { apply, mul, inv, dist } from './hyp.js';
+import { apply, mul, inv, dist, mdot, unitPt } from './hyp.js';
 import { geometry, TileSet, locate, inCollar } from './tree.js';
 import { HORN, normalsOf, clipConvex, clipSegment, areaOf, partsOf, hypLineStrand, fillStrand, pantsColouring } from './hyp-pieces.js';
 import { PANTS_CUTS, pantsCutState, pantsCutNames, hasTreePants, memoOf } from './pants-cuts.js';
@@ -36,6 +36,24 @@ import { PANTS_PALETTE, PANTS_INK, CUT_RIB, CUT_WMAX, MIRROR_RIB, MIRROR_WMAX } 
 
 export { PANTS_PALETTE, PANTS_INK };
 export { HORN, clipConvex, clipSegment, areaOf };
+
+// Clip a cuff segment to a convex polygon's outward normals, keeping segments that lie
+// along (colinear with) a side intact instead of chopping them at a grazing-angle rounding error.
+const CUFF_COLIN_TOL = 1e-6;
+const CUFF_IN_TOL = 1e-10;
+export function clipCuff(a, b, normals) {
+  for (const n of normals) {
+    const da = mdot(a, n), db = mdot(b, n);
+    if (Math.abs(da) <= CUFF_COLIN_TOL * (1 + Math.abs(a[2])) && Math.abs(db) <= CUFF_COLIN_TOL * (1 + Math.abs(b[2]))) continue;
+    const ina = da <= CUFF_IN_TOL * (1 + Math.abs(a[2])), inb = db <= CUFF_IN_TOL * (1 + Math.abs(b[2]));
+    if (!ina && !inb) return null;
+    if (ina === inb) continue;
+    if (!(da * db < 0)) { if (ina) b = a; else a = b; continue; }
+    const x = unitPt([a[0] * db - b[0] * da, a[1] * db - b[1] * da, a[2] * db - b[2] * da]);
+    if (ina) b = x; else a = x;
+  }
+  return dist(a, b) > 1e-6 ? [a, b] : null;
+}
 
 /**
  * Has a pair of pants of this state a tone for its back? Not where its back tile is its front tile seen in one of the
@@ -137,7 +155,7 @@ function cutEntries(geo, stA) {
         for (const [a, b] of pa.cuffs) {
           const ma = apply(t.M, a), mb = apply(t.M, b);
           for (const normals of clips) {
-            const part = clipSegment(ma, mb, normals);
+            const part = clipCuff(ma, mb, normals);
             if (!part) continue;
             if (squeezed) shares = true;
             // (a cut runs between two tiles of the cut: each brings the stretch, and it is drawn once)
