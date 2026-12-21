@@ -198,6 +198,12 @@ export function frameOn(n) {
   return frameAt(foot, T);
 }
 
+/** The same, with its inverse, as a slide carries its line. */
+export function frameOfLine(n) {
+  const F = frameOn(n);
+  return { F, Fi: inv(F) };
+}
+
 /** What a lead costs the eye: its turn on the screen, weighed, and how far the line's foot is from the middle. */
 export function leadCost(L) { return UPRIGHT.TURN * Math.abs(L.turn) + Math.abs(L.h); }
 

@@ -9,7 +9,7 @@ import { createPlayMotion } from './play-motion.js';
 import { createPlayState } from './play-state.js';
 import { apply3, rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
-import { uprightLine, UPRIGHT, frameOn, findLocalPatternLine, lockModelToLine, findGeodesicPeriod } from './play-line.js';
+import { uprightLine, UPRIGHT, frameOn, frameOfLine, findLocalPatternLine, lockModelToLine, findGeodesicPeriod } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
 import { normPath, isOwnPath, pathCan, applyPath, dirTicks, parseWayDir, pickDir, exactRate } from './play-path.js';
 import { TC_PERIOD } from './tc-store.js';
@@ -204,13 +204,6 @@ function stepAndSettleProbe(m, S) {
     const c = apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
     if (!(c[2] < Math.cosh(2.2))) settle(m);
   }
-}
-function frameOfLine(n) {
-  const foot = footOn(ORIGIN, n);
-  let T = mcross(foot, n);
-  if (T[0] > 1e-9 || (Math.abs(T[0]) <= 1e-9 && T[1] < 0)) T = [-T[0], -T[1], -T[2]];
-  const F = frameAt(foot, T);
-  return { F, Fi: inv(F) };
 }
 
 /**
