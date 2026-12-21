@@ -10,7 +10,7 @@ import { defaultRiemannView, unprojectEuclid, projectEuclidInto, euclidScaleAt }
 import { defineFlag, flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toDisc as hypToDisc, det as hypDet } from './hyp.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
-import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, fluidDarkMode, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, EUCLID_FOLD_SEAM_GLSL, fluidDarkMode, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
 import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
 import { SRGB_GLSL, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, deleteFbo } from './gl-utils.js';
 import {
@@ -113,34 +113,7 @@ uniform float uLinearLight;
 uniform float uNoJit;
 uniform float uUseMip;
 out vec4 o;
-` + SRGB_GLSL + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + SOFT_LIGHT_GLSL + `
-bool beyondRosette(vec2 uv) {
-  return uRosette.x > 0.0 && max(abs(uv.x - 0.5), abs(uv.y - 0.5)) >= 0.5;
-}
-vec2 foldSymEWithSeam(vec2 uvLat, int frieze, out float seamFade) {
-  vec2 bestUv = uvLat;
-  seamFade = 1.0;
-  if (uSymCount > 1) {
-    float bestD2 = 1e9, secondD2 = 1e9;
-    for (int k = 0; k < 12; k++) {
-      if (k >= uSymCount) break;
-      vec4 M = uSymM[k];
-      vec2 t = uSymT[k];
-      vec2 uvk = vec2(M.x * uvLat.x + M.y * uvLat.y + t.x, M.z * uvLat.x + M.w * uvLat.y + t.y);
-      uvk.x = fract(uvk.x);
-      uvk.y = frieze == 0 ? fract(uvk.y) : clamp(uvk.y, 0.001, 0.999);
-      vec2 duv = uvk - uDomCenter;
-      duv.x -= floor(duv.x + 0.5);
-      if (frieze == 0) duv.y -= floor(duv.y + 0.5);
-      vec2 dc = duv.x * uE1 + duv.y * uE2;
-      float d2 = dot(dc, dc);
-      if (d2 < bestD2) { secondD2 = bestD2; bestD2 = d2; bestUv = uvk; }
-      else if (d2 < secondD2) { secondD2 = d2; }
-    }
-    seamFade = smoothstep(0.0, 0.025, sqrt(max(0.0, secondD2)) - sqrt(max(0.0, bestD2)));
-  }
-  return bestUv;
-}
+` + SRGB_GLSL + SHADE_FLUID_GLSL + TAP_PHASE_GLSL + SOFT_LIGHT_GLSL + EUCLID_FOLD_SEAM_GLSL + `
 vec4 sampleDyeBilinear(sampler2D tex, vec2 uv, float res, int frieze, float lod) {
   float eps = 0.5 / max(1.0, res);
   vec2 tc = frieze != 0 ? vec2(uv.x, clamp(uv.y, eps, 1.0 - eps)) : uv;

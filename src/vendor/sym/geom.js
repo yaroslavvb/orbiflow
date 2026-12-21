@@ -17,14 +17,9 @@
 //   fix(M, sign)             M put back onto the group of motions (after many products it has drifted off);
 //                            sign (optional): -1 if it is known to turn the plane over, +1 if not
 
-export const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-export function mul(A, B) {
-  const C = new Array(9);
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C[3 * r + c] = A[3 * r] * B[c] + A[3 * r + 1] * B[3 + c] + A[3 * r + 2] * B[6 + c];
-  return C;
-}
-export const apply = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
-export const det = (M) => M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
+import { I3, mul3 as mul, apply3 as apply, det3 as det, cross3 as cross } from '../../gl-math.js';
+
+export { I3, mul, apply, det };
 export function inv(M) {
   const d = det(M);
   return [
@@ -34,7 +29,6 @@ export function inv(M) {
   ];
 }
 const cols = (t, n, p) => [t[0], n[0], p[0], t[1], n[1], p[1], t[2], n[2], p[2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 export function geometry(kind) {

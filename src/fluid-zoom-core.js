@@ -900,21 +900,26 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
 }
 
 /** Build the 5-tap Catmull-Rom + unsharp-clamped (or 4-tap C2 cubic B-spline when crisp==0) dye sampler GLSL function. */
-export function buildSampleCrispGLSL({ fnName = 'sampleDyeCrisp', domainClamp = false, fixedCrisp = null } = {}) {
+export function buildSampleCrispGLSL({ fnName = 'sampleDyeCrisp', domainClamp = false, fixedCrisp = null, resType = 'float' } = {}) {
+  const isVec2 = resType === 'vec2';
+  const maxRes = isVec2 ? 'max(vec2(1.0), res)' : 'max(1.0, res)';
+  const epsDecl = isVec2 ? `${resType} eps = 0.5 / ${maxRes}, hi = 1.0 - eps;` : `float eps = 0.5 / ${maxRes}, hi = 1.0 - eps;`;
+  const epsVec = isVec2 ? 'eps' : 'vec2(eps)';
+  const hiVec = isVec2 ? 'hi' : 'vec2(hi)';
   const params = domainClamp
-    ? 'sampler2D tex, vec2 uv, float res, int domainType, float crisp'
-    : (fixedCrisp !== null ? 'sampler2D tex, vec2 uv, float res' : 'sampler2D tex, vec2 uv, float res, float crisp');
+    ? `sampler2D tex, vec2 uv, ${resType} res, int domainType, float crisp`
+    : (fixedCrisp !== null ? `sampler2D tex, vec2 uv, ${resType} res` : `sampler2D tex, vec2 uv, ${resType} res, float crisp`);
   const clampEdge = domainClamp
     ? `  if (domainType == 1) { tc0.y = clamp(tc0.y, eps, hi); tc12.y = clamp(tc12.y, eps, hi); tc3.y = clamp(tc3.y, eps, hi); }
-  else if (domainType == 2) { tc0 = clamp(tc0, vec2(eps), vec2(hi)); tc12 = clamp(tc12, vec2(eps), vec2(hi)); tc3 = clamp(tc3, vec2(eps), vec2(hi)); }`
-    : `  tc0 = clamp(tc0, vec2(eps), vec2(hi)); tc12 = clamp(tc12, vec2(eps), vec2(hi)); tc3 = clamp(tc3, vec2(eps), vec2(hi));`;
+  else if (domainType == 2) { tc0 = clamp(tc0, ${epsVec}, ${hiVec}); tc12 = clamp(tc12, ${epsVec}, ${hiVec}); tc3 = clamp(tc3, ${epsVec}, ${hiVec}); }`
+    : `  tc0 = clamp(tc0, ${epsVec}, ${hiVec}); tc12 = clamp(tc12, ${epsVec}, ${hiVec}); tc3 = clamp(tc3, ${epsVec}, ${hiVec});`;
   const bsplineClamp = domainClamp
     ? `    if (domainType == 1) { bh0.y = clamp(bh0.y, eps, hi); bh1.y = clamp(bh1.y, eps, hi); }
-    else if (domainType == 2) { bh0 = clamp(bh0, vec2(eps), vec2(hi)); bh1 = clamp(bh1, vec2(eps), vec2(hi)); }`
-    : `    bh0 = clamp(bh0, vec2(eps), vec2(hi)); bh1 = clamp(bh1, vec2(eps), vec2(hi));`;
+    else if (domainType == 2) { bh0 = clamp(bh0, ${epsVec}, ${hiVec}); bh1 = clamp(bh1, ${epsVec}, ${hiVec}); }`
+    : `    bh0 = clamp(bh0, ${epsVec}, ${hiVec}); bh1 = clamp(bh1, ${epsVec}, ${hiVec});`;
   const smoothBsplineBranch = fixedCrisp !== null ? '' : `
   if (crisp <= 1e-4) {
-    vec2 bPos = (${domainClamp ? 'uv' : 'clamp(uv, vec2(eps), vec2(hi))'}) * res;
+    vec2 bPos = (${domainClamp ? 'uv' : `clamp(uv, ${epsVec}, ${hiVec})`}) * res;
     vec2 bIdx = floor(bPos - 0.5) + 0.5;
     vec2 bf = bPos - bIdx;
     vec2 bf2 = bf * bf, bf3 = bf2 * bf;
@@ -934,9 +939,9 @@ ${bsplineClamp}
   }`;
   return `
 vec4 ${fnName}(${params}) {
-  float eps = 0.5 / max(1.0, res), hi = 1.0 - eps;${smoothBsplineBranch}
+  ${epsDecl}${smoothBsplineBranch}
 ` + buildCatmull5TapGLSL({
-  uvExpr: domainClamp ? 'uv' : 'clamp(uv, vec2(eps), vec2(hi))',
+  uvExpr: domainClamp ? 'uv' : `clamp(uv, ${epsVec}, ${hiVec})`,
   resExpr: 'res',
   prepCoords: clampEdge,
   sharpExpr: fixedCrisp !== null ? fixedCrisp : 'crisp',

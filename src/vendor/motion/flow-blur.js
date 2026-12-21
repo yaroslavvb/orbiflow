@@ -13,7 +13,7 @@
 //      spread values). The copies are gone; what is left is a fine grain in the smear, which the eye and the
 //      next frame even out. It costs nothing: the same eight moments. The two passes are as they were.
 
-import { compileProgramBatch } from '../../gl-utils.js';
+import { ENCODE_PREMUL_GLSL, LAB_FLOW_GLSL, compileProgramBatch } from '../../gl-utils.js';
 import { genDelta } from './motion-60hz.js';
 
 const FLOW_VS = `#version 300 es
@@ -24,19 +24,7 @@ void main() {
   gl_Position = vec4(x, y, 0.0, 1.0);
 }`;
 
-export const SRGB_LINEAR_GLSL = `
-vec3 srgbToLin(vec3 c) {
-  c = max(c, vec3(0.0));
-  vec3 lo = c / 12.92;
-  vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
-  return mix(hi, lo, lessThanEqual(c, vec3(0.04045)));
-}
-vec3 linToSrgb(vec3 c) {
-  c = max(c, vec3(0.0));
-  vec3 lo = 12.92 * c;
-  vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
-  return clamp(mix(hi, lo, lessThanEqual(c, vec3(0.0031308))), 0.0, 1.0);
-}
+export const SRGB_LINEAR_GLSL = `${ENCODE_PREMUL_GLSL}
 vec4 texelToLin(ivec2 p, ivec2 mx) {
   vec4 t = texelFetch(uSrc, clamp(p, ivec2(0), mx), 0);
   if (t.a <= 1e-4) return vec4(0.0, 0.0, 0.0, t.a);
@@ -55,12 +43,6 @@ vec4 sampleLin(vec2 uv) {
     mix(texelToLin(p0 + ivec2(0, 1), mx), texelToLin(p0 + ivec2(1, 1), mx), f.x),
     f.y
   );
-}
-vec4 encodePremul(vec4 lin) {
-  if (lin.a <= 1e-4) return vec4(0.0);
-  vec3 rgb = linToSrgb(clamp(lin.rgb / lin.a, 0.0, 1.0));
-  float a = clamp(lin.a, 0.0, 1.0);
-  return vec4(rgb * a, a);
 }
 vec4 encodeOut(vec4 lin) {
   return uDstLinear > 0.5 ? lin : encodePremul(lin);
@@ -85,23 +67,7 @@ uniform vec2 uJit;       // (1: this pixel takes its moments at its own places a
 out vec4 o;
 ${SRGB_LINEAR_GLSL}
 
-vec4 labExp(float tau) {
-  float d = uLabGen.w * tau * tau;
-  float c, s;
-  if (d > 1e-7) { float th = sqrt(d); c = cosh(th); s = sinh(th) / th; }
-  else if (d < -1e-7) { float th = sqrt(-d); c = cos(th); s = sin(th) / th; }
-  else { c = 1.0 + 0.5 * d; s = 1.0 + d / 6.0; }
-  s *= tau;
-  return vec4(c, s * uLabGen.x, s * uLabGen.y, s * uLabGen.z);
-}
-
-vec2 labApply(vec4 g, vec2 w) {
-  float nr = g.x * w.x - g.y * w.y + g.z;
-  float ni = g.x * w.y + g.y * w.x + g.w;
-  float dr = g.z * w.x + g.w * w.y + g.x;
-  float di = g.z * w.y - g.w * w.x - g.y;
-  return vec2(nr * dr + ni * di, ni * dr - nr * di) / max(1e-20, dr * dr + di * di);
-}
+${LAB_FLOW_GLSL}
 
 float labGate(vec2 w) {
   if (uLabGate.y <= 0.0) return 1.0;

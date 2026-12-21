@@ -2,7 +2,7 @@
 // Draws K camera moments through the exposure (at full size for K=1, or small <= 800 px CSS-res FBOs
 // for K>=2), then gathers them along screen-space motion vectors rendered by HULL_VS/HULL_FS.
 
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL as GL_SRGB_GLSL } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, ENCODE_PREMUL_GLSL as SRGB_GLSL } from './gl-utils.js';
 
 const DMAX = 1024;      // max encoded motion displacement (16-bit signed: 1/32 px resolution)
 export const MOST = 6;  // max moments per exposure
@@ -46,16 +46,6 @@ void main() {
   o = vec4(hi.x, lo.x, hi.y, lo.y) / 255.0;
 }`;
 const FULL_VS = QUAD_VS;
-const SRGB_GLSL = `${GL_SRGB_GLSL}
-vec4 toLinPremul(vec4 t) {
-  if (t.a <= 1e-4) return vec4(0.0, 0.0, 0.0, t.a);
-  return vec4(srgbToLin(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a);
-}
-vec4 encodePremul(vec4 lin) {
-  if (lin.a <= 1e-4) return vec4(0.0);
-  float a = clamp(lin.a, 0.0, 1.0);
-  return vec4(linToSrgb(clamp(lin.rgb / lin.a, 0.0, 1.0)) * a, a);
-}`;
 const ADD_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc; out vec4 o;
 ${SRGB_GLSL}
 void main() { o = toLinPremul(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0)); }`;

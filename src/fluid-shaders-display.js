@@ -5,7 +5,7 @@ import { SRGB_GLSL } from './gl-utils.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import {
-  GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, worstWallGLSL, overWallXYGLSL,
+  GLSL_HDR, TAP_PHASE_GLSL, RIEMANN_GLSL, fluidGroundGLSL, buildCatmull5TapGLSL, E_SYM_UNIFORMS_GLSL, EUCLID_FOLD_SEAM_GLSL, worstWallGLSL, overWallXYGLSL,
 } from './fluid-shaders-common.js';
 import {
   MAX_FLUID_WALLS,
@@ -565,60 +565,48 @@ const dyeMipBody = (base) => `
   return blendMip ? mix(baseCol, mipCol, smoothstep(0.15, 0.75, lod)) : baseCol;
 `;
 
+function buildSampleDyeClampedGLSL(resType, { withCascade = true } = {}) {
+  const isVec2 = resType === 'vec2';
+  const loInit = isVec2 ? 'vec2 lo = eps, hi = 1.0 - eps;' : 'vec2 lo = vec2(eps), hi = vec2(1.0 - eps);';
+  const sharp = withCascade ? '0.28 * (1.0 - smoothstep(1.6, 2.8, ppt))' : '0.28';
+  const fnName = withCascade ? 'sampleDyeClamped' : 'sampleDyeClampedBasic';
+  const params = withCascade
+    ? `sampler2D tex, vec2 uv, ${resType} res, int filt, float mag, float ppt, float simTime`
+    : `sampler2D tex, vec2 uv, ${resType} res, int filt`;
+  const resScalar = isVec2 ? 'max(res.x, res.y)' : 'res';
+  const cascade = !withCascade ? '' : `
+  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
+    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
+    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
+    if (act > 0.004) {
+      vec3 ms = msCascade(uv, ${resScalar}, ppt, simTime, act);
+      if (dot(ms.xy, ms.xy) > 1e-12) {
+        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
+        resCol = mix(resCol, adv, 0.65);
+        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
+      }
+    }
+  }`;
+  return `vec4 ${fnName}(${params}) {
+  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
+  ${resType} eps = 0.5 / res;
+  ${loInit}
+  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
+${buildCatmull5TapGLSL({
+  uvExpr: 'uv',
+  resExpr: 'res',
+  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
+  sharpExpr: sharp,
+})}${cascade}
+  return clamp(resCol, vec4(0.0), vec4(1.0));
+}`;
+}
+
 export const SAMPLE_CLAMPED_GLSL = `
 uniform int uHasFunnel;
-vec4 sampleDyeClamped(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime) {
-  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
-  float eps = 0.5 / res;
-  vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
-  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
-` + buildCatmull5TapGLSL({
-  uvExpr: 'uv',
-  resExpr: 'res',
-  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
-  sharpExpr: '0.28 * (1.0 - smoothstep(1.6, 2.8, ppt))',
-}) + `
-  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
-    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
-    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
-    if (act > 0.004) {
-      vec3 ms = msCascade(uv, res, ppt, simTime, act);
-      if (dot(ms.xy, ms.xy) > 1e-12) {
-        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
-        resCol = mix(resCol, adv, 0.65);
-        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
-      }
-    }
-  }
-  return clamp(resCol, vec4(0.0), vec4(1.0));
-}
-vec4 sampleDyeClamped(sampler2D tex, vec2 uv, vec2 res, int filt, float mag, float ppt, float simTime) {
-  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
-  vec2 eps = 0.5 / res;
-  vec2 lo = eps, hi = 1.0 - eps;
-  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
-` + buildCatmull5TapGLSL({
-  uvExpr: 'uv',
-  resExpr: 'res',
-  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
-  sharpExpr: '0.28 * (1.0 - smoothstep(1.6, 2.8, ppt))',
-}) + `
-  if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
-    float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
-    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-    float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
-    if (act > 0.004) {
-      vec3 ms = msCascade(uv, max(res.x, res.y), ppt, simTime, act);
-      if (dot(ms.xy, ms.xy) > 1e-12) {
-        vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
-        resCol = mix(resCol, adv, 0.65);
-        if (resCol.a > 0.04) resCol.rgb = clamp(resCol.rgb * (1.0 + 0.14 * ms.z), vec3(0.0), vec3(1.0));
-      }
-    }
-  }
-  return clamp(resCol, vec4(0.0), vec4(1.0));
-}
+${buildSampleDyeClampedGLSL('float')}
+${buildSampleDyeClampedGLSL('vec2')}
 // (the band, chart 4: how many CSS px the plane's unit has across the strip. uhp.y: on its middle line)
 float bandUnit(vec2 pos, vec4 uhp, vec2 center) {
   float off = uSize.y > uSize.x ? abs(pos.x - center.x) : abs(pos.y - center.y);
@@ -672,19 +660,7 @@ vec4 sampleDomainInteriorMean(sampler2D tex, float mipLod) {
 }
 // (the level at which the ink was read last, for what is laid over it)
 float gTapLod = 0.0;
-vec4 sampleDyeClampedBasic(sampler2D tex, vec2 uv, float res, int filt) {
-  if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
-  float eps = 0.5 / res;
-  vec2 lo = vec2(eps), hi = vec2(1.0 - eps);
-  if (filt == 1) return clamp(textureLod(tex, clamp(uv, lo, hi), 0.0), vec4(0.0), vec4(1.0));
-` + buildCatmull5TapGLSL({
-  uvExpr: 'uv',
-  resExpr: 'res',
-  prepCoords: `  tc0 = clamp(tc0, lo, hi); tc3 = clamp(tc3, lo, hi); tc12 = clamp(tc12, lo, hi);`,
-  sharpExpr: '0.28',
-}) + `
-  return clamp(resCol, vec4(0.0), vec4(1.0));
-}
+${buildSampleDyeClampedGLSL('float', { withCascade: false })}
 vec4 sampleDyeTapLod(sampler2D tex, vec2 uv, float res, int filt, float lod, float useMip) {
   ${dyeMipBody('sampleDyeClampedBasic(tex, uv, res, filt)')}}
 vec4 sampleDyeClampedLod(sampler2D tex, vec2 uv, float res, int filt, float mag, float ppt, float simTime, float lod, float useMip) {
@@ -1724,40 +1700,7 @@ vec4 sampleDyeChild(sampler2D tex, vec2 uv, float res, int filt, float mag) {
   return clamp(resCol, vec4(0.0), vec4(1.0));
 }
 // A rosette is one square of the plane and no more: is this point of the lattice's own measure beyond it?
-bool beyondRosette(vec2 uv) {
-  return uRosette.x > 0.0 && max(abs(uv.x - 0.5), abs(uv.y - 0.5)) >= 0.5;
-}
-vec2 foldSymEWithSeam(vec2 uvLat, int frieze, out float seamFade) {
-  vec2 bestUv = uvLat;
-  seamFade = 1.0;
-  if (uSymCount > 1) {
-    float bestD2 = 1e9;
-    float secondD2 = 1e9;
-    for (int k = 0; k < 12; k++) {
-      if (k >= uSymCount) break;
-      vec4 M = uSymM[k];
-      vec2 t = uSymT[k];
-      vec2 uvk = vec2(M.x * uvLat.x + M.y * uvLat.y + t.x, M.z * uvLat.x + M.w * uvLat.y + t.y);
-      uvk.x = fract(uvk.x);
-      if (frieze == 0) uvk.y = fract(uvk.y);
-      else uvk.y = clamp(uvk.y, 0.001, 0.999);
-      vec2 duv = uvk - uDomCenter;
-      duv.x -= floor(duv.x + 0.5);
-      if (frieze == 0) duv.y -= floor(duv.y + 0.5);
-      vec2 dc = duv.x * uE1 + duv.y * uE2;
-      float d2 = dot(dc, dc);
-      if (d2 < bestD2) {
-        secondD2 = bestD2;
-        bestD2 = d2;
-        bestUv = uvk;
-      } else if (d2 < secondD2) {
-        secondD2 = d2;
-      }
-    }
-    seamFade = smoothstep(0.0, 0.025, sqrt(max(0.0, secondD2)) - sqrt(max(0.0, bestD2)));
-  }
-  return bestUv;
-}
+${EUCLID_FOLD_SEAM_GLSL}
 vec4 sampleDyeE(sampler2D tex, vec2 uv, float res, int frieze, int filt, float mag, float ppt, float simTime, vec2 symUv, float seamFade) {
   float eps = 0.5 / res;
   bool useMip = uUseMip > 0.5 && uEuclidChart == 2 && ppt > 0.0 && ppt < 0.78;

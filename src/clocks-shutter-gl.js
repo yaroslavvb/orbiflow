@@ -26,7 +26,7 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
-import { SHUTTER_LIGHT_GLSL } from './gl-utils.js';
+import { SHUTTER_LIGHT_GLSL, linkProgram } from './gl-utils.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 
 const VERT = `
@@ -267,13 +267,9 @@ export function createClocksShutter(under) {
     const options = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true };
     gl = cv.getContext('webgl2', options) || cv.getContext('webgl', options);
     if (!gl) { dead = true; cv.remove(); return false; }
-    const make = (type, text) => { const sh = gl.createShader(type); gl.shaderSource(sh, text); gl.compileShader(sh); return sh; };
-    const vs = make(gl.VERTEX_SHADER, VERT), fs = make(gl.FRAGMENT_SHADER, FRAG);
-    prog = gl.createProgram();
-    if (prog) { gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.bindAttribLocation(prog, 0, 'aPos'); gl.linkProgram(prog); }
-    gl.deleteShader(vs); gl.deleteShader(fs);
-    if (!prog || !gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      if (prog) gl.deleteProgram(prog);
+    try {
+      prog = linkProgram(gl, VERT, FRAG, 'clocks-shutter', (p) => { gl.bindAttribLocation(p, 0, 'aPos'); });
+    } catch {
       dead = true; gl = null; cv.remove(); return false;
     }
     const buf = gl.createBuffer();

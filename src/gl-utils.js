@@ -30,6 +30,37 @@ vec3 linToSrgb(vec3 c) {
   return clamp(mix(hi, lo, lessThanEqual(c, vec3(0.0031308))), 0.0, 1.0);
 }`;
 
+/** Premultiplied sRGB <-> linear helpers (shared by blur3.js and vendor/motion/flow-blur.js). */
+export const ENCODE_PREMUL_GLSL = `${SRGB_GLSL}
+vec4 toLinPremul(vec4 t) {
+  if (t.a <= 1e-4) return vec4(0.0, 0.0, 0.0, t.a);
+  return vec4(srgbToLin(clamp(t.rgb / t.a, 0.0, 1.0)) * t.a, t.a);
+}
+vec4 encodePremul(vec4 lin) {
+  if (lin.a <= 1e-4) return vec4(0.0);
+  float a = clamp(lin.a, 0.0, 1.0);
+  return vec4(linToSrgb(clamp(lin.rgb / lin.a, 0.0, 1.0)) * a, a);
+}`;
+
+/** PSU(1,1) one-parameter group flow exponential & Mobius action (shared by chain-gl-shaders.js and flow-blur.js). */
+export const LAB_FLOW_GLSL = `
+vec4 labExp(float tau) {
+  float d = uLabGen.w * tau * tau;
+  float c, s;
+  if (d > 1e-7) { float th = sqrt(d); c = cosh(th); s = sinh(th) / th; }
+  else if (d < -1e-7) { float th = sqrt(-d); c = cos(th); s = sin(th) / th; }
+  else { c = 1.0 + 0.5 * d; s = 1.0 + d / 6.0; }
+  s *= tau;
+  return vec4(c, s * uLabGen.x, s * uLabGen.y, s * uLabGen.z);
+}
+vec2 labApply(vec4 g, vec2 w) {
+  float nr = g.x * w.x - g.y * w.y + g.z;
+  float ni = g.x * w.y + g.y * w.x + g.w;
+  float dr = g.z * w.x + g.w * w.y + g.x;
+  float di = g.z * w.y - g.w * w.x - g.y;
+  return vec2(nr * dr + ni * di, ni * dr - nr * di) / max(1e-20, dr * dr + di * di);
+}`;
+
 /**
  * Light for the average of a shutter, and back to the values a picture keeps. The way in is a cubic, cheap enough for
  * every moment of the loop. The way out, once a pixel, is that same cubic's inverse (the root of its first two terms, and
@@ -82,7 +113,7 @@ function getLinkError(gl, prog, vs, fs, label) {
 /**
  * Compile (if given source strings) and link a WebGL2 program, returning the WebGLProgram.
  */
-export function linkProgram(gl, vsOrSrc, fsOrSrc, label = '') {
+export function linkProgram(gl, vsOrSrc, fsOrSrc, label = '', beforeLink = null) {
   const ownsVs = typeof vsOrSrc === 'string';
   const ownsFs = typeof fsOrSrc === 'string';
   const prog = gl.createProgram();
@@ -104,6 +135,7 @@ export function linkProgram(gl, vsOrSrc, fsOrSrc, label = '') {
     }
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
+    if (beforeLink) beforeLink(prog);
     gl.linkProgram(prog);
     if (typeof gl.getProgramParameter === 'function' && !gl.getProgramParameter(prog, gl.LINK_STATUS)) {
       throw new Error(getLinkError(gl, prog, vs, fs, label));
@@ -166,6 +198,7 @@ export function finalizeStagedProgram(gl, st) {
   if (usesWallUbo) bindUbo(gl, prog, 'WallBlock', 0);
   if (usesSplatUbo) bindUbo(gl, prog, 'SplatBlock', 1);
   const u = {};
+  const types = {};
   const count = typeof gl.getProgramParameter === 'function' ? (gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) || 0) : 0;
   if (typeof gl.getActiveUniform === 'function' && typeof gl.getUniformLocation === 'function') {
     for (let i = 0; i < count; i++) {
@@ -174,9 +207,88 @@ export function finalizeStagedProgram(gl, st) {
       const base = info.name.replace(/\[0\]$/, '');
       u[base] = gl.getUniformLocation(prog, info.name);
       if (info.name !== base) u[info.name] = u[base];
+      if (info.type) types[base] = info.type;
     }
   }
-  return { prog, u };
+  return { prog, u, types };
+}
+
+/** Finalize a staged batch once every program finishes parallel compilation; returns array or null while pending. */
+export function finalizeReadyBatch(gl, pending, parallelExt) {
+  if (!pending) return null;
+  if (parallelExt) {
+    for (let i = 0; i < pending.length; i++) {
+      if (!gl.getProgramParameter(pending[i].prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
+    }
+  }
+  return pending.map((st) => finalizeStagedProgram(gl, st));
+}
+
+/** Bind a 2D texture to `TEXTURE0 + unit` and return `unit`. */
+export function bindTex2D(gl, tex, unit) {
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  return unit;
+}
+
+/**
+ * Declaratively bind active uniforms on a compiled `{ prog, u, types }` object (minimal/gpu.js pattern).
+ * Silently skips absent/null locations. Uses reflected GL types when available, falling back cleanly for untyped mocks.
+ */
+export function bindUniforms(gl, progObj, values) {
+  const u = progObj && progObj.u;
+  if (!u || !values) return;
+  const types = progObj.types;
+  let nextUnit = 0;
+  for (const name in values) {
+    const loc = u[name];
+    if (loc === undefined || loc === null) continue;
+    const val = values[name];
+    if (val === undefined || val === null) continue;
+    const t = types ? types[name] : 0;
+    if (typeof val === 'number') {
+      if (t && (t === gl.INT || t === gl.BOOL || t === gl.SAMPLER_2D || t === gl.SAMPLER_CUBE || t === gl.SAMPLER_2D_ARRAY)) gl.uniform1i(loc, val);
+      else gl.uniform1f(loc, val);
+    } else if (typeof val === 'boolean') {
+      gl.uniform1i(loc, val ? 1 : 0);
+    } else if (typeof val.attach === 'function') {
+      const unit = val.unit !== undefined ? val.unit : nextUnit++;
+      gl.uniform1i(loc, val.attach(unit));
+    } else if (val.tex !== undefined) {
+      const unit = val.unit !== undefined ? val.unit : nextUnit++;
+      gl.uniform1i(loc, bindTex2D(gl, val.tex, unit));
+    } else if (val.i !== undefined) {
+      gl.uniform1i(loc, val.i);
+    } else if (val.length !== undefined) {
+      if (t === gl.FLOAT_MAT3 || (val.length === 9 && !t)) gl.uniformMatrix3fv(loc, false, val);
+      else if (t === gl.FLOAT_VEC2 || (val.length === 2 && !t)) {
+        if (val.length > 2) gl.uniform2fv(loc, val);
+        else gl.uniform2f(loc, val[0], val[1]);
+      } else if (t === gl.FLOAT_VEC3 || (val.length === 3 && !t)) {
+        if (val.length > 3) gl.uniform3fv(loc, val);
+        else gl.uniform3f(loc, val[0], val[1], val[2]);
+      } else if (t === gl.FLOAT_VEC4 || (val.length === 4 && !t)) {
+        if (val.length > 4) gl.uniform4fv(loc, val);
+        else gl.uniform4f(loc, val[0], val[1], val[2], val[3]);
+      } else if (t === gl.INT_VEC2) {
+        if (val.length > 2) gl.uniform2iv(loc, val);
+        else gl.uniform2i(loc, val[0], val[1]);
+      } else if (t === gl.INT || t === gl.BOOL) {
+        gl.uniform1iv(loc, val);
+      } else {
+        gl.uniform1fv(loc, val);
+      }
+    }
+  }
+}
+
+/** Delete an array of WebGLPrograms, ignoring null entries and driver errors. */
+export function deletePrograms(gl, programs) {
+  if (!gl || !programs) return;
+  for (let i = 0; i < programs.length; i++) {
+    const p = programs[i];
+    if (p) safeDel(gl, 'deleteProgram', p.prog !== undefined ? p.prog : p);
+  }
 }
 
 /**

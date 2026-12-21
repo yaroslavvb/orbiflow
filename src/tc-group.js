@@ -25,27 +25,18 @@
 // Pure: no DOM, no WebGL.
 
 import { I3, mul as mul3, mulInto, apply as apply3, applyInto, det as det3 } from './hyp.js';
+import { dot3, cross3, transpose3, invIso } from './gl-math.js';
 import { solveOffsets } from './tc-offset-solve.js';
 
 // (the 3 x 3 products are hyp.js's, the same sums in the same order: the Time + Color files and the Clocks take them
 // from here as mul3 and apply3)
-export { I3, mul3, apply3 };
-const transpose3 = (M) => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
-/** Vectors of three (tc-over.js, tc-copies.js and euclid-chart.js take them too): the dot and cross products, the unit vector. */
-export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export { I3, mul3, apply3, dot3, cross3, invIso };
+/** Unit vector of three (tc-over.js, tc-copies.js and euclid-chart.js take it too). */
 export const unit3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** A point of the plane put on the hyperboloid (the model of the hyperbolic plane). */
 export const onH = (q) => [q[0], q[1], Math.hypot(1, q[0], q[1])];
 const TAU = 2 * Math.PI;
 
-/** The inverse of an isometry of the geometry `kind`. */
-export function invIso(kind, M) {
-  if (kind === 'H') return [M[0], M[3], -M[6], M[1], M[4], -M[7], -M[2], -M[5], M[8]];
-  if (kind === 'S') return transpose3(M);
-  const a = M[0], b = M[1], x = M[2], c = M[3], d = M[4], y = M[5], k = 1 / (a * d - b * c);
-  return [d * k, -b * k, -(d * x - b * y) * k, -c * k, a * k, -(a * y - c * x) * k, 0, 0, 1];
-}
 /** Whether an isometry turns the surface over. */
 export const flipsIso = (kind, M) => (kind === 'E' ? M[0] * M[4] - M[1] * M[3] < 0 : det3(M) < 0);
 /** A point of the model, put back on it exactly (tc-kernel.js and tc-copies.js take it). */

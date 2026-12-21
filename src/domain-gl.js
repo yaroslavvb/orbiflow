@@ -2,7 +2,7 @@
 // renderer for Hyperbolic (Poincaré disc, UHP, Klein) and Euclidean (wallpapers + 2222) orbifolds, with
 // exact analytic 2x2 Jacobian textureGrad sampling and 2-pass Lie-group motion blur via chainGL.
 
-import { WALL_UBO_GLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
+import { WALL_UBO_GLSL, RIEMANN_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { defineFlag, flag } from './flags.js';
 import { I3 } from './hyp.js';
 import { geometry, isGeoStale } from './tree.js';
@@ -237,20 +237,7 @@ void screenToQPicWithDeriv(
   dqDx = f * vec3(1.0 + z.x * z.x - z.y * z.y, 2.0 * z.x * z.y, 2.0 * z.x);
   dqDy = -f * vec3(2.0 * z.x * z.y, 1.0 - z.x * z.x + z.y * z.y, 2.0 * z.y);
 }
-int worstWall(vec3 q, int wallCount) {
-  float bestZn = q.z * (1.0 - 1e-5);
-  int best = -1;
-  vec3 qm = vec3(-q.x, -q.y, q.z);
-  for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
-    if (i >= wallCount) break;
-    float zn = dot(qm, uWallW[i].xyz);
-    if (zn < bestZn) {
-      bestZn = zn;
-      best = i;
-    }
-  }
-  return best;
-}
+${worstWallGLSL('worstWall', 'wallCount')}
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;

@@ -27,7 +27,7 @@
 
 import { SCROLLS, SCROLL, clockCopies, fillSpan } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, compileProgramWithUniforms } from './gl-utils.js';
 import { softEnd } from './exposure.js';
 import { lightIn } from './gl-math.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
@@ -486,13 +486,15 @@ export function createBallPainter(under) {
     const g = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });   // (kept between pictures: the page's probe of what is shown looks when it has time)
     if (!g) return false;
     const program = (fs) => {
-      const p = g.createProgram();
-      for (const [type, text] of [[g.VERTEX_SHADER, QUAD_VS], [g.FRAGMENT_SHADER, fs]]) { const sh = g.createShader(type); g.shaderSource(sh, text); g.compileShader(sh); g.attachShader(p, sh); g.deleteShader(sh); }
-      g.linkProgram(p); stats.programs++;
-      if (!g.getProgramParameter(p, g.LINK_STATUS)) { if (typeof console !== 'undefined') console.warn('The ball of the Clocks did not build:', g.getProgramInfoLog(p)); return null; }
-      const at = {}, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS);
-      for (let i = 0; i < n; i++) { const u = g.getActiveUniform(p, i); at[u.name.replace(/\[0\]$/, '')] = g.getUniformLocation(p, u.name); }
-      return { p, at };
+      try {
+        const compiled = compileProgramWithUniforms(g, QUAD_VS, fs, 'The ball of the Clocks did not build');
+        stats.programs++;
+        return { p: compiled.prog, at: compiled.u };
+      } catch (err) {
+        stats.programs++;
+        if (typeof console !== 'undefined') console.warn('The ball of the Clocks did not build:', err.message);
+        return null;
+      }
     };
     P = { cell: program(CELL_FS), ball: program(BALL_FS) };
     if (!P.cell || !P.ball) return false;

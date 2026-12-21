@@ -20,6 +20,7 @@
 // leaves too (clocks-mesh-gl.js): the texture and the unit that were up are put back.
 
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
+import { linkProgram } from './gl-utils.js';
 
 const VERT = `#version 300 es
 layout(location=0) in vec2 aPos;
@@ -161,19 +162,8 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   let tex = null, texCell = 0, texLayers = 0, vCap = 0, iCap = 0, scratch = null, made = 0, uploads = 0, draws = 0, aniso = null;
   const wallBuf = new Float32Array(4 * TILE_WALLS_MOST), poleVerts = new Float32Array(8), poleR = new Float32Array(9);
 
-  function compile(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    return s;
-  }
   function init() {
-    prog = gl.createProgram();
-    const vs = compile(gl.VERTEX_SHADER, VERT), fs = compile(gl.FRAGMENT_SHADER, FRAG);
-    gl.attachShader(prog, vs); gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    gl.deleteShader(vs); gl.deleteShader(fs);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); prog = null; return false; }
+    try { prog = linkProgram(gl, VERT, FRAG); } catch { prog = null; return false; }
     U = {
       scale: gl.getUniformLocation(prog, 'uScale'), tex: gl.getUniformLocation(prog, 'uTex'), wall: gl.getUniformLocation(prog, 'uWall[0]'),
       walls: gl.getUniformLocation(prog, 'uWalls'), band: gl.getUniformLocation(prog, 'uBand'), bias: gl.getUniformLocation(prog, 'uBias'), up: gl.getUniformLocation(prog, 'uUp'),
@@ -190,12 +180,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     if (ext) {
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      overP = gl.createProgram();
-      const ov = compile(gl.VERTEX_SHADER, OVER_VERT), of = compile(gl.FRAGMENT_SHADER, OVER_FRAG);
-      gl.attachShader(overP, ov); gl.attachShader(overP, of);
-      gl.linkProgram(overP);
-      gl.deleteShader(ov); gl.deleteShader(of);
-      if (!gl.getProgramParameter(overP, gl.LINK_STATUS)) { gl.deleteProgram(overP); overP = null; return false; }
+      try { overP = linkProgram(gl, OVER_VERT, OVER_FRAG); } catch { overP = null; return false; }
       overU = { layer: gl.getUniformLocation(overP, 'uLayer'), cut: gl.getUniformLocation(overP, 'uCut'), cutOn: gl.getUniformLocation(overP, 'uCutOn') };
       overVao = gl.createVertexArray();
       return true;

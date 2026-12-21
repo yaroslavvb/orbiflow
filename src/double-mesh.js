@@ -4,7 +4,7 @@ import { buildUnfoldHandle, clamp01, mapUnfoldHandle, smooth } from './unfold-ha
 
 // A cut has independent vertices for the two sides, with different UVs.
 // Find each set that coincides when closed, once, to share its lighting.
-function closedSeams(pos) {
+export function closedSeams(pos) {
   const groups = new Map(), seams = [];
   const q = (x) => Math.round(x * 1e5);
   for (let j = 0; j < pos.length; j += 3) {
@@ -19,7 +19,7 @@ function closedSeams(pos) {
   return seams;
 }
 
-function normals({ pos, tri, norm }, seams) {
+export function computeSeamNormals({ pos, tri, norm }, seams) {
   norm.fill(0);
   for (let j = 0; j < tri.length; j += 3) {
     const a = 3 * tri[j], b = 3 * tri[j + 1], c = 3 * tri[j + 2];
@@ -57,33 +57,46 @@ function normals({ pos, tri, norm }, seams) {
   }
 }
 
-/** One reusable mesh. at(1) is closed, at(0) lies exactly on its texture. */
-export function createDoubleMesh(domain) {
-  const scene = buildUnfoldHandle('h:oo', { bakePrint: false });
-  const { pos } = scene, uv = domain.uv(scene.hyp.mesh);
-  const mesh = { pos, norm: new Float32Array(pos.length), uv, tri: Uint16Array.from(scene.M.tri) };
-  const seams = closedSeams(mapUnfoldHandle(scene, 1).pos);
+/** Shared reusable folded 3D surface mesh: at(1) is closed, at(0) lies flat on its disc texture. */
+export function createFoldedSurfaceMesh({ pos, uv, tri, closedPos, fillAt, getFrame }) {
+  const mesh = { pos, norm: new Float32Array(pos.length), uv, tri: Uint16Array.from(tri) };
+  const seams = closedSeams(closedPos);
   let last = -1;
   function at(t) {
     t = clamp01(t);
     if (t === last) return mesh;
     last = t;
-    if (t !== scene.t) mapUnfoldHandle(scene, t);
-    // Fit the ball while it opens. The last part of the hinge motion
-    // takes each point to the corresponding position in the Pattern disc.
-    const { center, radius } = scene.frame, fold = smooth(t / 0.2), scale = fold / radius;
+    const src = fillAt(t);
+    const { center, radius } = getFrame(t);
+    const foldW = smooth(t / 0.2), scale = foldW / radius;
     for (let j = 0, k = 0; j < pos.length; j += 3, k += 2) {
-      pos[j] = scale * (pos[j] - center[0]) + (1 - fold) * uv[k];
-      pos[j + 1] = scale * (pos[j + 1] - center[1]) + (1 - fold) * uv[k + 1];
-      pos[j + 2] = scale * (pos[j + 2] - center[2]);
+      pos[j] = scale * (src[j] - center[0]) + (1 - foldW) * uv[k];
+      pos[j + 1] = scale * (src[j + 1] - center[1]) + (1 - foldW) * uv[k + 1];
+      pos[j + 2] = scale * (src[j + 2] - center[2]);
     }
     // Eliminate the final rounding difference at the two ends of a cut.
     if (t === 1) for (const group of seams) for (const i of group) {
       const j = group[0];
       pos[i] = pos[j]; pos[i + 1] = pos[j + 1]; pos[i + 2] = pos[j + 2];
     }
-    normals(mesh, seams);
+    computeSeamNormals(mesh, seams);
     return mesh;
   }
   return { at };
 }
+
+/** Reusable handle-fold mesh for `key` (e.g. 'h:oo', 'h:ooo'). */
+export function createHandleFoldMesh(key, domain) {
+  const scene = buildUnfoldHandle(key, { bakePrint: false });
+  return createFoldedSurfaceMesh({
+    pos: scene.pos,
+    uv: domain.uv(scene.hyp.mesh),
+    tri: scene.M.tri,
+    closedPos: mapUnfoldHandle(scene, 1).pos,
+    fillAt: (t) => { if (t !== scene.t) mapUnfoldHandle(scene, t); return scene.pos; },
+    getFrame: () => scene.frame,
+  });
+}
+
+/** One reusable mesh. at(1) is closed, at(0) lies exactly on its texture. */
+export const createDoubleMesh = (domain) => createHandleFoldMesh('h:oo', domain);

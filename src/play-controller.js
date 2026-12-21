@@ -6,7 +6,7 @@ import { PEIRCE_PERIOD, PEIRCE_TILE } from './sphere-chart.js';
 import { RING_KAPPA, euclidChartGeom } from './euclid-chart.js';
 import { leadUpright, lapOf, PLAY_RISE_MS, slideTime, approachTime, approachFraction } from './play.js';
 import { createPlayMotion } from './play-motion.js';
-import { rodrigues } from './gl-math.js';
+import { apply3, rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { uprightLine, UPRIGHT, frameOn, findLocalPatternLine, lockModelToLine, findGeodesicPeriod } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
@@ -27,6 +27,7 @@ import {
   tx,
   dist,
   footOn,
+  horoFoot,
   slide,
   tidy,
   matDiff,
@@ -324,12 +325,40 @@ export function orthonormalize3(V) {
   V[6] = c0; V[7] = c1; V[8] = c2;
 }
 
-function applyMat3(M, v) {
-  return [
-    M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
-    M[3] * v[0] + M[4] * v[1] + M[5] * v[2],
-    M[6] * v[0] + M[7] * v[1] + M[8] * v[2],
-  ];
+/** Target point (and hyperbolic centering slide) for a described isometry (`describeIso`). */
+export function isoTargetOf(kind, what, { withLimit = false } = {}) {
+  if (!what) return null;
+  const fin = (q) => Array.isArray(q) && q.every(Number.isFinite);
+  if (kind === 'H') {
+    const raw = what.type === 'turn' ? what.centre
+      : (what.type === 'mirror' || what.type === 'glide' || what.type === 'slide') && what.axis ? footOn(ORIGIN, what.axis)
+        : withLimit && what.type === 'limit' && fin(what.centre) ? horoFoot(ORIGIN, what.centre) : null;
+    if (!fin(raw)) return null;
+    // (onto the sheet: the centre of ∗238's 8-fold turn came out at z = 1 − 1e-16, which is no point of the plane)
+    const p = [raw[0], raw[1], Math.hypot(1, raw[0], raw[1])];
+    return { kind: 'H', p, S: slide(p, ORIGIN) };
+  }
+  if (kind === 'E') {
+    if (what.type === 'turn' && fin(what.centre)) return { kind: 'E', p: [what.centre[0], what.centre[1], 1] };
+    const ax = what.axis;
+    if ((what.type === 'mirror' || what.type === 'glide') && ax && fin(ax.at) && fin(ax.dir)) {
+      const t = -(ax.at[0] * ax.dir[0] + ax.at[1] * ax.dir[1]);
+      return { kind: 'E', p: [ax.at[0] + t * ax.dir[0], ax.at[1] + t * ax.dir[1], 1] };
+    }
+    return null;
+  }
+  if (kind === 'S') {
+    if ((what.type === 'turn' || what.type === 'roto') && fin(what.centre)) {
+      const c = what.centre;
+      return { kind: 'S', p: c[2] >= 0 ? c.slice() : [-c[0], -c[1], -c[2]] };
+    }
+    if (what.type === 'mirror' && fin(what.axis)) {
+      // (the point of the mirror's circle nearest the middle of the view; the rim itself where the mirror is the rim)
+      const n = what.axis, q = [-n[2] * n[0], -n[2] * n[1], 1 - n[2] * n[2]], l = Math.hypot(q[0], q[1], q[2]);
+      return { kind: 'S', p: l > 1e-6 ? [q[0] / l, q[1] / l, q[2] / l] : [1, 0, 0] };
+    }
+  }
+  return null;
 }
 
 function normVec3(v) {
@@ -1436,37 +1465,7 @@ export function createPlayController(deps) {
       const P = base ? picToDomMatrix(m, base) : null, Mpic = P ? toPicIso(m, P, M) : null;
       what = Mpic ? describeIso(m.kind, Mpic) : null;
     } catch { what = null; }
-    if (!what) return null;
-    const fin = (q) => Array.isArray(q) && q.every(Number.isFinite);
-    if (m.kind === 'H') {
-      const raw = what.type === 'turn' ? what.centre
-        : (what.type === 'mirror' || what.type === 'glide' || what.type === 'slide') && what.axis ? footOn(ORIGIN, what.axis) : null;
-      if (!fin(raw)) return null;
-      // (onto the sheet: the centre of ∗238's 8-fold turn came out at z = 1 − 1e-16, which is no point of the plane)
-      const p = [raw[0], raw[1], Math.hypot(1, raw[0], raw[1])];
-      return { kind: 'H', p, S: slide(p, ORIGIN) };
-    }
-    if (m.kind === 'E') {
-      if (what.type === 'turn' && fin(what.centre)) return { kind: 'E', p: [what.centre[0], what.centre[1], 1] };
-      const ax = what.axis;
-      if ((what.type === 'mirror' || what.type === 'glide') && ax && fin(ax.at) && fin(ax.dir)) {
-        const t = -(ax.at[0] * ax.dir[0] + ax.at[1] * ax.dir[1]);
-        return { kind: 'E', p: [ax.at[0] + t * ax.dir[0], ax.at[1] + t * ax.dir[1], 1] };
-      }
-      return null;
-    }
-    if (m.kind === 'S') {
-      if ((what.type === 'turn' || what.type === 'roto') && fin(what.centre)) {
-        const c = what.centre;
-        return { kind: 'S', p: c[2] >= 0 ? c.slice() : [-c[0], -c[1], -c[2]] };
-      }
-      if (what.type === 'mirror' && fin(what.axis)) {
-        // (the point of the mirror's circle nearest the middle of the view; the rim itself where the mirror is the rim)
-        const n = what.axis, q = [-n[2] * n[0], -n[2] * n[1], 1 - n[2] * n[2]], l = Math.hypot(q[0], q[1], q[2]);
-        return { kind: 'S', p: l > 1e-6 ? [q[0] / l, q[1] / l, q[2] / l] : [1, 0, 0] };
-      }
-    }
-    return null;
+    return isoTargetOf(m.kind, what);
   }
 
   function horoPeriod(m, X) {
@@ -1616,7 +1615,7 @@ export function createPlayController(deps) {
           const stR = ge?.stereoR || 2.1;
           const ax = target.p[0] / stR, ay = target.p[1] / stR, a2 = ax * ax + ay * ay, iv = 1 / (1 + a2);
           const q = [2 * ax * iv, 2 * ay * iv, (1 - a2) * iv];
-          const axis = R ? normVec3(applyMat3(R, q)) : q;
+          const axis = R ? normVec3(apply3(R, q)) : q;
           return { axis, len: (2 * Math.PI) / n, orbit: true };
         }
         return { orbit: true, orbitAt: [target.p[0], target.p[1], 1], sense: 1, len: (2 * Math.PI) / n };
@@ -1768,11 +1767,11 @@ export function createPlayController(deps) {
     const R = riemannViewOf();
     if (!R) return line;
     if (line.spin) {
-      return { ...line, axis: normVec3(applyMat3(R, [0, 0, line.sense || 1])), len: line.len || 2 * Math.PI };
+      return { ...line, axis: normVec3(apply3(R, [0, 0, line.sense || 1])), len: line.len || 2 * Math.PI };
     }
     if (line.axis) return line;
     if (line.t) {
-      return { ...line, axis: normVec3(applyMat3(R, [-line.t[1], line.t[0], 0])), len: 2 * Math.PI };
+      return { ...line, axis: normVec3(apply3(R, [-line.t[1], line.t[0], 0])), len: 2 * Math.PI };
     }
     return line;
   }
@@ -2729,7 +2728,7 @@ export function createPlayController(deps) {
       for (let i = 0; i < 9; i++) if (V[i] !== W[i]) { same = false; break; }
       if (same) return;
       const g = mul(V, [W[0], W[3], W[6], W[1], W[4], W[7], W[2], W[5], W[8]]);
-      const b = applyMat3(g, q.axis);
+      const b = apply3(g, q.axis);
       const n = Math.hypot(b[0], b[1], b[2]);
       if (n > 0.5 && Number.isFinite(n)) q.axis = [b[0] / n, b[1] / n, b[2] / n];
       q.riemannWas = V.slice();

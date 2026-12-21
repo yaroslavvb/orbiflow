@@ -17,7 +17,7 @@ import {
 } from './fluid-gl-ink.js';
 import {
   QUAD_VS, GLSL_HDR, clampVelGLSL, ZOOM_NOISE_GLSL,
-  buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
+  buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
   createRectFbo, createSquareFbo, createNearestDataTex, createZoomRuntime, createZoomState,
   assignZoomCoreProgs, bindZoomShiftExtras, prepareZoomStep, runSplatChunks,
   finishZoomReproject, buildZoomSplatPktLoopGLSL, advanceEnterRamp, runZoomPdeStep,
@@ -105,36 +105,7 @@ vec2 pullBackVel(mat3 M, float detM, vec2 zSrc, vec2 zDst, vec2 vDst) {
 }
 `;
 
-const SAMPLE_CRISP_GLSL = `
-vec4 sampleDyeCrisp2(sampler2D tex, vec2 uv, vec2 res, float crisp) {
-  vec2 eps = 0.5 / max(vec2(1.0), res), hi = vec2(1.0) - eps;
-  if (crisp <= 1e-4) {
-    vec2 bPos = clamp(uv, eps, hi) * res;
-    vec2 bIdx = floor(bPos - 0.5) + 0.5;
-    vec2 bf = bPos - bIdx;
-    vec2 bf2 = bf * bf, bf3 = bf2 * bf;
-    vec2 bg0 = (1.0 - 3.0 * bf + 3.0 * bf2 - bf3) * (1.0 / 6.0);
-    vec2 bg1 = (4.0 - 6.0 * bf2 + 3.0 * bf3) * (1.0 / 6.0);
-    vec2 bg3 = bf3 * (1.0 / 6.0);
-    vec2 bg01 = bg0 + bg1;
-    vec2 bg23 = 1.0 - bg01;
-    vec2 bh0 = clamp((bIdx - 1.0 + bg1 / max(vec2(1e-5), bg01)) / res, eps, hi);
-    vec2 bh1 = clamp((bIdx + 1.0 + bg3 / max(vec2(1e-5), bg23)) / res, eps, hi);
-    vec4 bs00 = textureLod(tex, vec2(bh0.x, bh0.y), 0.0);
-    vec4 bs10 = textureLod(tex, vec2(bh1.x, bh0.y), 0.0);
-    vec4 bs01 = textureLod(tex, vec2(bh0.x, bh1.y), 0.0);
-    vec4 bs11 = textureLod(tex, vec2(bh1.x, bh1.y), 0.0);
-    return clamp(mix(mix(bs00, bs10, bg23.x), mix(bs01, bs11, bg23.x), bg23.y), vec4(0.0), vec4(1.0));
-  }
-` + buildCatmull5TapGLSL({
-  uvExpr: 'clamp(uv, eps, hi)',
-  resExpr: 'res',
-  prepCoords: '  tc0 = clamp(tc0, eps, hi); tc12 = clamp(tc12, eps, hi); tc3 = clamp(tc3, eps, hi);',
-  sharpExpr: 'crisp',
-}) + `
-  return clamp(resCol, vec4(0.0), vec4(1.0));
-}
-`;
+const SAMPLE_CRISP_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrisp2', resType: 'vec2' });
 
 const WALL_FOLD_GLSL = `
 void foldHypDomain(

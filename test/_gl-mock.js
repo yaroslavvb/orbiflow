@@ -38,10 +38,37 @@ export const GL_ENUMS = Object.freeze({
   SCISSOR_TEST: 0x0c11, BLEND: 0x0be2, DEPTH_TEST: 0x0b71, CULL_FACE: 0x0b44,
   TRIANGLES: 0x0004, INVALID_INDEX: 0xffffffff, POINTS: 0x0000, ZERO: 0, ONE: 1, ONE_MINUS_SRC_ALPHA: 0x0303,
   CONSTANT_COLOR: 0x8001,
+  INT: 0x1404, BOOL: 0x8b56,
+  FLOAT_VEC2: 0x8b50, FLOAT_VEC3: 0x8b51, FLOAT_VEC4: 0x8b52,
+  INT_VEC2: 0x8b53, FLOAT_MAT3: 0x8b5b,
+  SAMPLER_2D: 0x8b5e, SAMPLER_CUBE: 0x8b60, SAMPLER_2D_ARRAY: 0x8dc1,
 });
 
-// The names of the uniforms a shader declares, as getActiveUniform lists them.
-export const uniformNamesOf = (src) => [...src.matchAll(/uniform\s+\w+\s+(\w+)(?:\[\d+\])?\s*;/g)].map((m) => m[1]);
+const GLSL_UNIFORM_TYPES = Object.freeze({
+  float: GL_ENUMS.FLOAT, int: GL_ENUMS.INT, bool: GL_ENUMS.BOOL,
+  vec2: GL_ENUMS.FLOAT_VEC2, vec3: GL_ENUMS.FLOAT_VEC3, vec4: GL_ENUMS.FLOAT_VEC4,
+  ivec2: GL_ENUMS.INT_VEC2, mat3: GL_ENUMS.FLOAT_MAT3,
+  sampler2D: GL_ENUMS.SAMPLER_2D, samplerCube: GL_ENUMS.SAMPLER_CUBE, sampler2DArray: GL_ENUMS.SAMPLER_2D_ARRAY,
+});
+
+// The names and types of the uniforms a shader declares, as getActiveUniform lists them.
+export const uniformNamesOf = (src) => [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)(?:\[\d+\])?\s*;/g)].map((m) => m[2]);
+export const uniformDeclsOf = (src) => [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+(\w+)(?:\[\d+\])?\s*;/g)].map((m) => ({ name: m[2], type: GLSL_UNIFORM_TYPES[m[1]] || 0 }));
+
+/** Assert balanced (), {}, and [] in GLSL source text. */
+export function checkBalanced(src, label, assert) {
+  let par = 0, br = 0, sq = 0;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '(') par++; else if (c === ')') par--;
+    else if (c === '{') br++; else if (c === '}') br--;
+    else if (c === '[') sq++; else if (c === ']') sq--;
+    assert.ok(par >= 0 && br >= 0 && sq >= 0, `${label}: unmatched closer '${c}' at ${i}`);
+  }
+  assert.equal(par, 0, `${label}: unbalanced () (${par})`);
+  assert.equal(br, 0, `${label}: unbalanced {} (${br})`);
+  assert.equal(sq, 0, `${label}: unbalanced [] (${sq})`);
+}
 
 export function createMockGl({
   shaders = [], tagOf = null, ext = 'empty', parallel = false, completion = false, uniforms = null, without = [], own = null,
@@ -62,6 +89,7 @@ export function createMockGl({
     lastDisplayUvUnit: -1,
   };
   const uniformNames = new Map();
+  const uniformTypes = new Map();
   const lastUniforms = new Map();
   let curProg = null;
   const tagShader = tagOf || ((src) => {
@@ -96,7 +124,7 @@ export function createMockGl({
     createShader: (type) => ({ id: nextId++, type, src: '' }),
     deleteShader: () => {},
     shaderSource: (s, src) => { s.src = src; },
-    compileShader: (s) => { s.uniforms = uniformNamesOf(s.src); },
+    compileShader: (s) => { s.uniforms = uniformDeclsOf(s.src); },
     getShaderParameter: () => true,
     getShaderInfoLog: () => '',
     attachShader: (p, s) => {
@@ -105,8 +133,16 @@ export function createMockGl({
     },
     linkProgram: (p) => {
       events.programsCompiled++;
-      p.uniforms = [...new Set(p.uniforms)];
+      const seen = new Map();
+      for (const entry of p.uniforms) {
+        const name = typeof entry === 'string' ? entry : entry.name;
+        const type = typeof entry === 'string' ? 0 : entry.type;
+        if (!seen.has(name)) seen.set(name, type);
+      }
+      // Keep p.uniforms as string names for tests that call p.uniforms.includes('...').
+      p.uniforms = [...seen.keys()];
       uniformNames.set(p, p.uniforms);
+      uniformTypes.set(p, [...seen.entries()].map(([name, type]) => ({ name, type })));
     },
     getProgramParameter: (p, pname) => {
       if (completion && pname === KHR_COMPLETION) return compileDone;
@@ -115,7 +151,7 @@ export function createMockGl({
       return 0;
     },
     getProgramInfoLog: () => '',
-    getActiveUniform: (p, i) => ({ name: (uniformNames.get(p) || [])[i] }),
+    getActiveUniform: (p, i) => (uniformTypes.get(p) || [])[i] || { name: (uniformNames.get(p) || [])[i] },
     getUniformLocation: (p, name) => ({ p, name }),
     getUniformBlockIndex: () => 0,
     uniformBlockBinding: () => { events.uboBindings++; },
@@ -154,8 +190,9 @@ export function createMockGl({
       if (kept && curProg && lastUniforms.has(curProg)) events.uniformsByTag.set(tag, { ...lastUniforms.get(curProg) });
     },
     uniform1i: (l, x) => { if (l && l.name === 'uDisplayUv') events.lastDisplayUvUnit = x; scalar(l, x); },
-    uniform1iv: () => {},
+    uniform1iv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform2i: (l, x, y) => vector(l, [x, y]),
+    uniform2iv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform1f: (l, x) => scalar(l, x),
     uniform1fv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform2f: (l, x, y) => vector(l, [x, y]),

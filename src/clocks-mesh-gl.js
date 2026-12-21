@@ -2,21 +2,16 @@
 // source. Uploading a whole 2D canvas forces WebKit to finish all its paths
 // synchronously. Here only positions and colours cross that boundary.
 import { SCROLLS, clockBody, clockEdge, clockRimColor, emptyRgbOf, clockMixRgb } from './clocks.js';
+import { linkProgram } from './gl-utils.js';
 
 const contexts = new WeakMap();
 // A separate draw repays its submission cost in a dense rim. At 256 dots
 // it saves 53 KiB of vertex data per frame. Keep small batches in the strip.
 export const CLOCK_DOT_BATCH = 256;
 function makeRenderer(gl) {
-  const program = gl.createProgram();
-  const shader = (type, source) => {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, source);
-    gl.compileShader(s);
-    gl.attachShader(program, s);
-    gl.deleteShader(s);
-  };
-  shader(gl.VERTEX_SHADER, `#version 300 es
+  let program;
+  try {
+    program = linkProgram(gl, `#version 300 es
     layout(location=0) in vec2 p;
     layout(location=1) in vec4 ink;
     layout(location=2) in vec3 rowX;
@@ -28,14 +23,12 @@ function makeRenderer(gl) {
       vec2 pixel = vec2(dot(rowX, v), dot(rowY, v));
       gl_Position = vec4(pixel * scale - sign(scale), 0., 1.);
       colour = ink;
-    }`);
-  shader(gl.FRAGMENT_SHADER, `#version 300 es
+    }`, `#version 300 es
     precision highp float;
     in vec4 colour;
     out vec4 result;
     void main() { result = colour; }`);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { gl.deleteProgram(program); return null; }
+  } catch { return null; }
   const scale = gl.getUniformLocation(program, 'scale');
   const vao = gl.createVertexArray(), vbo = gl.createBuffer();
   gl.bindVertexArray(vao);

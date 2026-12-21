@@ -15,6 +15,9 @@
 // where the lag comes round; the first TURN_FADE of lag after it the film of one period before is shown too, less
 // and less of it.
 
+import { apply3, invIso, mul3 } from './gl-math.js';
+import { mdot as mink } from './hyp.js';
+
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
 /** How many pictures of the fluid are kept in a period. Between two of them the ink is carried along the film's own flow. */
@@ -147,19 +150,7 @@ export const TURN_ZONE = Object.freeze({ radii: 1.5, depth: 0.5 });
  */
 export const TURN_REACH = Object.freeze({ depth: 0.75 });
 
-const mink = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
-const mul3r = (A, B) => {
-  const C = new Array(9);
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[3 * i + j] = A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j];
-  return C;
-};
-const app3 = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
-/** The inverse of a motion of the model, by rows: of the plane (with its slide in the third column) or of the hyperboloid. */
-function invMotion(H, M) {
-  if (H) return [M[0], M[3], -M[6], M[1], M[4], -M[7], -M[2], -M[5], M[8]];
-  const det = M[0] * M[4] - M[1] * M[3] || 1, a = M[4] / det, b = -M[1] / det, c = -M[3] / det, d = M[0] / det;
-  return [a, b, -(a * M[2] + b * M[5]), c, d, -(c * M[2] + d * M[5]), 0, 0, 1];
-}
+const invMotion = (H, M) => invIso(H ? 'H' : 'E', M);
 /** How far the point x is from a side of the seam: a line from m along e over [lo, hi] (n: across it, on the hyperboloid). */
 function sideDist(H, sd, x) {
   let t, h2;
@@ -246,7 +237,7 @@ export function turnSeams(turn, zone = 0, most = TURN_SEAM_MAX) {
   for (let i = 0; i < cells.length && cells.length < 4000; i++) {
     const c = cells[i];
     for (let k = 0; k < walls.length; k++) {
-      const M = mul3r(c.M, moves[k]), q = app3(M, p0);
+      const M = mul3(c.M, moves[k]), q = apply3(M, p0);
       if (H) q[2] = Math.hypot(1, q[0], q[1]);
       const d = far(p0, q);
       if (!(d <= walk)) continue;
@@ -261,7 +252,7 @@ export function turnSeams(turn, zone = 0, most = TURN_SEAM_MAX) {
     if (c.side || c.d > want) continue;
     for (const sd of own) {
       if (!sd.ok || !sd.r) continue;
-      const m = app3(c.M, sd.m), e = app3(c.M, [sd.e[0], sd.e[1], H ? sd.e[2] : 0]), n = app3(c.M, [sd.n[0], sd.n[1], H ? sd.n[2] : 0]);
+      const m = apply3(c.M, sd.m), e = apply3(c.M, [sd.e[0], sd.e[1], H ? sd.e[2] : 0]), n = apply3(c.M, [sd.n[0], sd.n[1], H ? sd.n[2] : 0]);
       const out = { m, e, n, lo: sd.lo, hi: sd.hi };
       out.d = sideDist(H, out, p0);
       if (out.d <= reach + Math.max(0, zone)) sides.push(out);

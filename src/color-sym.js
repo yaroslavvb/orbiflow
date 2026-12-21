@@ -1,6 +1,8 @@
 // color-sym.js — three-slot color-symmetry permutations for kaleidoscope jets, wells, and point features.
 // Crossing wall i multiplies perm on the right by its swap (SYM_PERMS 0..5); twistRgb maps slot mixtures via M P_p M^-1.
 
+import { det3, inv3 as glInv3 } from './gl-math.js';
+
 /** The six permutations of three slots, by their number: the identity first. */
 export const SYM_PERMS = [[0, 1, 2], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
 
@@ -50,15 +52,7 @@ const tint = (a) => [TINT[0] * a[0] + TINT[1], TINT[0] * a[1] + TINT[1], TINT[0]
 const FIRST = { emerald: [0.2, 0.55, 0.24], vermilion: [0.98, 0.33, 0.08], azure: [0.1, 0.4, 0.96] };
 export const SYM_INKS = ['vermilion', 'emerald', 'azure'].map((name) => ({ name, a: FIRST[name].slice(), b: tint(FIRST[name]) }));
 
-const inv3 = (m) => {
-  // (m is column-major: m[3 c + r])
-  const a = m[0], b = m[3], c = m[6], d = m[1], e = m[4], f = m[7], g = m[2], h = m[5], i = m[8];
-  const A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, det = a * A + b * B + c * C;
-  if (!(Math.abs(det) > 1e-9)) return null;
-  const k = 1 / det;
-  // rows of the inverse: [A, c h - b i, b f - c e], [B, a i - c g, c d - a f], [C, b g - a h, a e - b d]
-  return [A * k, B * k, C * k, (c * h - b * i) * k, (a * i - c * g) * k, (b * g - a * h) * k, (b * f - c * e) * k, (c * d - a * f) * k, (a * e - b * d) * k];
-};
+const inv3 = (m) => (Math.abs(det3(m)) > 1e-9 ? glInv3(m) : null);
 
 /**
  * The inks as the shaders take them: `M`, a matrix with the three first tones for its columns, and `Minv`, its

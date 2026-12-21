@@ -1,5 +1,8 @@
 // gl-math.js — Shared tiny zero-dep 3-vector, 3x3 matrix and sRGB/hex color helpers (WebGL modules and the sphere's).
 
+/** Row-major 3x3 identity matrix. */
+export const I3 = Object.freeze([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+
 /** Write row-major 3x3 matrix `M` in column-major order into `out` and return `out`. */
 export function toColMajor3(M, out) {
   out[0] = M[0]; out[1] = M[3]; out[2] = M[6];
@@ -105,6 +108,14 @@ export const apply3 = (M, q) => [
 
 /** The transpose of the row-major 3x3 matrix `M` (of a rotation, its inverse), as a new array. */
 export const transpose3 = (M) => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+
+/** Inverse of a row-major 3x3 isometry of geometry `kind`: `'H'` (Lorentz O(2,1)), `'S'` (orthogonal), or `'E'` (2D affine). */
+export function invIso(kind, M) {
+  if (kind === 'H') return [M[0], M[3], -M[6], M[1], M[4], -M[7], -M[2], -M[5], M[8]];
+  if (kind === 'S') return transpose3(M);
+  const a = M[0], b = M[1], x = M[2], c = M[3], d = M[4], y = M[5], k = 1 / ((a * d - b * c) || 1);
+  return [d * k, -b * k, -(d * x - b * y) * k, -c * k, a * k, -(a * y - c * x) * k, 0, 0, 1];
+}
 
 /** The rotation by |w| radians about the axis w (Rodrigues: exp([w]x)), as a new row-major 3x3 array; the identity when |w| is not above 1e-12. */
 export function rodrigues(wx, wy, wz) {

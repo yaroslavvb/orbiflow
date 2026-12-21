@@ -6,10 +6,13 @@ import { defineFlag, flag } from './flags.js';
 import {
   QUAD_VS,
   stageProgramSpec,
-  finalizeStagedProgram,
+  finalizeReadyBatch,
   cleanupStagedPrograms,
   createFbo,
   deleteFbo,
+  deletePrograms,
+  bindTex2D,
+  drawFullscreen,
   createLruPool,
 } from './gl-utils.js';
 import { GLSL_HDR, setPassStateGl } from './fluid-shaders-common.js';
@@ -203,15 +206,9 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
   function pollReady() {
     if (ready) return true;
     if (failed || !pendingPrograms) return false;
-    if (hasParallelCompile) {
-      for (let i = 0; i < pendingPrograms.length; i++) {
-        if (!gl.getProgramParameter(pendingPrograms[i].prog, parallelExt.COMPLETION_STATUS_KHR)) {
-          return false;
-        }
-      }
-    }
     try {
-      const finalized = pendingPrograms.map((st) => finalizeStagedProgram(gl, st));
+      const finalized = finalizeReadyBatch(gl, pendingPrograms, hasParallelCompile ? parallelExt : null);
+      if (!finalized) return false;
       pendingPrograms = null;
       [prefilterP, downsampleP, upsampleP, compositeP] = finalized;
       allPrograms = finalized;
@@ -221,9 +218,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
       failed = true;
       cleanupStagedPrograms(gl, pendingPrograms);
       pendingPrograms = null;
-      for (const p of allPrograms) {
-        try { gl.deleteProgram(p.prog); } catch { /* ignore */ }
-      }
+      deletePrograms(gl, allPrograms);
       allPrograms = [];
       return false;
     }
@@ -277,18 +272,8 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
     return true;
   }
 
-  function bindUnit(tex, unit) {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    return unit;
-  }
-
-  function drawPass(fbo, w, h) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.viewport(0, 0, w, h);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
-  }
+  const bindUnit = (tex, unit) => bindTex2D(gl, tex, unit);
+  const drawPass = (fbo, w, h) => drawFullscreen(gl, fbo, w, h, perfHooks);
 
   function resetQuadState() { setPassStateGl(gl); }
 
@@ -409,9 +394,7 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev: devGiven = null
       cleanupStagedPrograms(gl, pendingPrograms);
       pendingPrograms = null;
       ready = false;
-      for (const p of allPrograms) {
-        try { gl.deleteProgram(p.prog); } catch { /* ignore */ }
-      }
+      deletePrograms(gl, allPrograms);
       allPrograms = [];
       prefilterP = downsampleP = upsampleP = compositeP = null;
       for (const e of fboPool.values()) freePoolEntry(e);

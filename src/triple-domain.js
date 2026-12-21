@@ -3,18 +3,14 @@
 // of handleWorld('h:ooo'), split by the three common perpendiculars between its
 // outer seam sides (3, 7, 11) into 3 outer right-angled hexagons (hex[0..2]) and
 // 1 central right-angled hexagon (hex[3]).
-import { apply, dist, inv, lineThrough, matDiff, mdot, mul, mulAll, toDisc, tx, unitPt, I3 } from './hyp.js';
+import { apply, dist, inv, lineThrough, matDiff, mcross, mdot, mul, mulAll, toDisc, tx, unitPt, I3 } from './hyp.js';
 import { glue } from './pants.js';
 import { coshGap, TileSet } from './tree.js';
-import { buildUnfoldHandle, clamp01, handleWorld, mapUnfoldHandle, smooth } from './unfold-handle.js';
+import { handleWorld } from './unfold-handle.js';
+import { createHandleFoldMesh } from './double-mesh.js';
 import { planPhases, progress } from './unfold-copies.js';
 import { classify, translationAlong } from './vendor/folding/hyperbolic/h2.js';
 
-const mcross = (a, b) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  -(a[0] * b[1] - a[1] * b[0]),
-];
 const normSpacelike = (v) => {
   const l = Math.sqrt(Math.max(1e-30, Math.abs(mdot(v, v))));
   return [v[0] / l, v[1] / l, v[2] / l];
@@ -210,84 +206,8 @@ export function tripleDomain(model) {
   return { view, camera, frames, point, fromTile, uv, hexMaps };
 }
 
-// Closed-seam grouping and smooth area-weighted normals (identical to double-mesh.js).
-function closedSeams(pos) {
-  const groups = new Map(), seams = [];
-  const q = (x) => Math.round(x * 1e5);
-  for (let j = 0; j < pos.length; j += 3) {
-    const key = q(pos[j]) + ',' + q(pos[j + 1]) + ',' + q(pos[j + 2]);
-    const group = groups.get(key);
-    if (group === undefined) groups.set(key, j);
-    else if (typeof group === 'number') {
-      const pair = [group, j];
-      groups.set(key, pair); seams.push(pair);
-    } else group.push(j);
-  }
-  return seams;
-}
-
-function computeNormals({ pos, tri, norm }, seams) {
-  norm.fill(0);
-  for (let j = 0; j < tri.length; j += 3) {
-    const a = 3 * tri[j], b = 3 * tri[j + 1], c = 3 * tri[j + 2];
-    const x = pos[b] - pos[a], y = pos[b + 1] - pos[a + 1], z = pos[b + 2] - pos[a + 2];
-    const u = pos[c] - pos[a], v = pos[c + 1] - pos[a + 1], w = pos[c + 2] - pos[a + 2];
-    const nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
-    for (let k = j; k < j + 3; k++) {
-      const i = 3 * tri[k];
-      norm[i] += nx; norm[i + 1] += ny; norm[i + 2] += nz;
-    }
-  }
-  for (const group of seams) {
-    const first = group[0];
-    let x = 0, y = 0, z = 0, gap = 0;
-    for (const i of group) {
-      x += norm[i]; y += norm[i + 1]; z += norm[i + 2];
-      const dx = pos[i] - pos[first], dy = pos[i + 1] - pos[first + 1], dz = pos[i + 2] - pos[first + 2];
-      gap = Math.max(gap, dx * dx + dy * dy + dz * dz);
-    }
-    if (gap >= 1e-4) continue;
-    const share = smooth(1 - gap / 1e-4);
-    for (const i of group) {
-      norm[i] += share * (x - norm[i]);
-      norm[i + 1] += share * (y - norm[i + 1]);
-      norm[i + 2] += share * (z - norm[i + 2]);
-    }
-  }
-  for (let j = 0; j < norm.length; j += 3) {
-    const x = norm[j], y = norm[j + 1], z = norm[j + 2], len = Math.sqrt(x * x + y * y + z * z);
-    if (len > 0) { norm[j] = x / len; norm[j + 1] = y / len; norm[j + 2] = z / len; }
-    else norm[j + 2] = 1;
-  }
-}
-
 /** One reusable 3-handle mesh: at(1) is closed, at(0) lies flat on its disc texture. */
-export function createTripleMesh(domain) {
-  const scene = buildUnfoldHandle('h:ooo', { bakePrint: false });
-  const { pos } = scene, uv = domain.uv(scene.hyp.mesh);
-  const mesh = { pos, norm: new Float32Array(pos.length), uv, tri: Uint16Array.from(scene.M.tri) };
-  const seams = closedSeams(mapUnfoldHandle(scene, 1).pos);
-  let last = -1;
-  function at(t) {
-    t = clamp01(t);
-    if (t === last) return mesh;
-    last = t;
-    if (t !== scene.t) mapUnfoldHandle(scene, t);
-    const { center, radius } = scene.frame, fold = smooth(t / 0.2), scale = fold / radius;
-    for (let j = 0, k = 0; j < pos.length; j += 3, k += 2) {
-      pos[j] = scale * (pos[j] - center[0]) + (1 - fold) * uv[k];
-      pos[j + 1] = scale * (pos[j + 1] - center[1]) + (1 - fold) * uv[k + 1];
-      pos[j + 2] = scale * (pos[j + 2] - center[2]);
-    }
-    if (t === 1) for (const group of seams) for (const i of group) {
-      const j = group[0];
-      pos[i] = pos[j]; pos[i + 1] = pos[j + 1]; pos[i + 2] = pos[j + 2];
-    }
-    computeNormals(mesh, seams);
-    return mesh;
-  }
-  return { at };
-}
+export const createTripleMesh = (domain) => createHandleFoldMesh('h:ooo', domain);
 
 // Neighbour copies for the unfolded triple torus (mirrors double-copies.js).
 const MAX_COPIES = 121, MAX_HEIGHT = 16384, REACH = Math.cosh(5);

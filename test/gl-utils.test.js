@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { bindTex2D, bindUniforms, deletePrograms, finalizeReadyBatch, stageProgramSpec } from '../src/gl-utils.js';
+import { createMockGl } from './_gl-mock.js';
+
+function createRecorderGl() {
+  const calls = [];
+  const rec = (name) => (...args) => calls.push([name, ...args]);
+  const { gl, events } = createMockGl({
+    own: () => ({
+      activeTexture: rec('activeTexture'),
+      bindTexture: rec('bindTexture'),
+      uniform1f: rec('uniform1f'),
+      uniform1i: rec('uniform1i'),
+      uniform1fv: rec('uniform1fv'),
+      uniform1iv: rec('uniform1iv'),
+      uniform2f: rec('uniform2f'),
+      uniform2fv: rec('uniform2fv'),
+      uniform2i: rec('uniform2i'),
+      uniform2iv: rec('uniform2iv'),
+      uniform3f: rec('uniform3f'),
+      uniform3fv: rec('uniform3fv'),
+      uniform4f: rec('uniform4f'),
+      uniform4fv: rec('uniform4fv'),
+      uniformMatrix3fv: rec('uniformMatrix3fv'),
+      deleteProgram: (p) => { events.deletedPrograms++; calls.push(['deleteProgram', p]); },
+    }),
+  });
+  return { gl, events, calls };
+}
+
+test('bindUniforms dispatches scalars, bools, textures, attachables, single & array vectors, and mat3', () => {
+  const { gl, calls } = createRecorderGl();
+  const progObj = {
+    prog: {},
+    u: {
+      uF: { n: 'uF' },
+      uI: { n: 'uI' },
+      uB: { n: 'uB' },
+      uIArr: { n: 'uIArr' },
+      uAttach: { n: 'uAttach' },
+      uTex: { n: 'uTex' },
+      uTexUnit: { n: 'uTexUnit' },
+      uV2: { n: 'uV2' },
+      uV2Arr: { n: 'uV2Arr' },
+      uV3: { n: 'uV3' },
+      uV3Arr: { n: 'uV3Arr' },
+      uV4: { n: 'uV4' },
+      uV4Arr: { n: 'uV4Arr' },
+      uIV2: { n: 'uIV2' },
+      uIV2Arr: { n: 'uIV2Arr' },
+      uM3: { n: 'uM3' },
+      uFArr: { n: 'uFArr' },
+      uWrapI: { n: 'uWrapI' },
+      uNull: null,
+    },
+    types: {
+      uF: gl.FLOAT,
+      uI: gl.INT,
+      uB: gl.BOOL,
+      uIArr: gl.INT,
+      uAttach: gl.SAMPLER_2D,
+      uTex: gl.SAMPLER_2D,
+      uTexUnit: gl.SAMPLER_2D,
+      uV2: gl.FLOAT_VEC2,
+      uV2Arr: gl.FLOAT_VEC2,
+      uV3: gl.FLOAT_VEC3,
+      uV3Arr: gl.FLOAT_VEC3,
+      uV4: gl.FLOAT_VEC4,
+      uV4Arr: gl.FLOAT_VEC4,
+      uIV2: gl.INT_VEC2,
+      uIV2Arr: gl.INT_VEC2,
+      uM3: gl.FLOAT_MAT3,
+      uFArr: gl.FLOAT,
+    },
+  };
+
+  const attached = [];
+  const mat = new Float32Array(9);
+  const v2Arr = new Float32Array([1, 2, 3, 4]);
+  const v3Arr = new Float32Array([1, 2, 3, 4, 5, 6]);
+  const v4Arr = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const iv2Arr = new Int32Array([1, 2, 3, 4]);
+  const iArr = new Int32Array([1, 2]);
+  const fArr = new Float32Array([0.1, 0.2, 0.3, 0.4, 0.5]);
+
+  bindUniforms(gl, progObj, {
+    uF: 1.5,
+    uI: 3,
+    uB: true,
+    uIArr: iArr,
+    uAttach: { attach: (u) => { attached.push(u); return u; } },
+    uTex: { tex: 'T0' },
+    uTexUnit: { tex: 'T5', unit: 5 },
+    uV2: [1, 2],
+    uV2Arr: v2Arr,
+    uV3: [1, 2, 3],
+    uV3Arr: v3Arr,
+    uV4: [1, 2, 3, 4],
+    uV4Arr: v4Arr,
+    uIV2: [7, 8],
+    uIV2Arr: iv2Arr,
+    uM3: mat,
+    uFArr: fArr,
+    uWrapI: { i: 9 },
+    uAbsent: 42,
+    uNull: 42,
+  });
+
+  assert.deepEqual(attached, [0]);
+  assert.deepEqual(calls, [
+    ['uniform1f', progObj.u.uF, 1.5],
+    ['uniform1i', progObj.u.uI, 3],
+    ['uniform1i', progObj.u.uB, 1],
+    ['uniform1iv', progObj.u.uIArr, iArr],
+    ['uniform1i', progObj.u.uAttach, 0],
+    ['activeTexture', gl.TEXTURE0 + 1],
+    ['bindTexture', gl.TEXTURE_2D, 'T0'],
+    ['uniform1i', progObj.u.uTex, 1],
+    ['activeTexture', gl.TEXTURE0 + 5],
+    ['bindTexture', gl.TEXTURE_2D, 'T5'],
+    ['uniform1i', progObj.u.uTexUnit, 5],
+    ['uniform2f', progObj.u.uV2, 1, 2],
+    ['uniform2fv', progObj.u.uV2Arr, v2Arr],
+    ['uniform3f', progObj.u.uV3, 1, 2, 3],
+    ['uniform3fv', progObj.u.uV3Arr, v3Arr],
+    ['uniform4f', progObj.u.uV4, 1, 2, 3, 4],
+    ['uniform4fv', progObj.u.uV4Arr, v4Arr],
+    ['uniform2i', progObj.u.uIV2, 7, 8],
+    ['uniform2iv', progObj.u.uIV2Arr, iv2Arr],
+    ['uniformMatrix3fv', progObj.u.uM3, false, mat],
+    ['uniform1fv', progObj.u.uFArr, fArr],
+    ['uniform1i', progObj.u.uWrapI, 9],
+  ]);
+});
+
+test('bindTex2D, finalizeReadyBatch, and deletePrograms work cleanly', () => {
+  const { gl, events, calls } = createRecorderGl();
+  assert.equal(bindTex2D(gl, 'TEX', 3), 3);
+  assert.deepEqual(calls.slice(0, 2), [
+    ['activeTexture', gl.TEXTURE0 + 3],
+    ['bindTexture', gl.TEXTURE_2D, 'TEX'],
+  ]);
+
+  const { gl: pGl, finishCompile } = createMockGl({ parallel: true, completion: true });
+  const ext = { COMPLETION_STATUS_KHR: 0x91b1 };
+  const batch = [stageProgramSpec(pGl, ['void main(){}', 'uniform highp vec2 uA; void main(){}'])];
+  assert.equal(finalizeReadyBatch(pGl, batch, ext), null);
+  finishCompile();
+  const ready = finalizeReadyBatch(pGl, batch, ext);
+  assert.equal(ready.length, 1);
+  assert.equal(ready[0].types.uA, pGl.FLOAT_VEC2);
+
+  deletePrograms(gl, [null, ready[0], { prog: null }, 'RAW_PROG']);
+  assert.equal(events.deletedPrograms, 2);
+});

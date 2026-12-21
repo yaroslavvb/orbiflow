@@ -56,6 +56,8 @@
 //
 // A dashed line (a cannon's way, the ring round the chosen thing) comes here as its dashes, cut in draw-view.js.
 
+import { linkProgram } from './gl-utils.js';
+
 /** How many numbers a stretch is: x0 y0 x1 y1, half its width at each of the two places, its strength. */
 export const CAP_STRIDE = 7;
 /** How many numbers a corner is: x, y, its strength. */
@@ -279,16 +281,7 @@ export function createPrimFrame() {
 
 const contexts = new WeakMap();
 function makeRenderer(gl) {
-  const build = (vs, fs) => {
-    const p = gl.createProgram();
-    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s);
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { gl.deleteProgram(p); return null; }
-    return p;
-  };
+  const build = (vs, fs) => { try { return linkProgram(gl, vs, fs); } catch { return null; } };
   const capP = build(CAP_VS, CAP_FS), triP = build(TRI_VS, TRI_FS);
   if (!capP || !triP) return null;
   const capU = { scale: gl.getUniformLocation(capP, 'uScale'), px: gl.getUniformLocation(capP, 'uPx'), ink: gl.getUniformLocation(capP, 'uInk'), mask: gl.getUniformLocation(capP, 'uMask'), clip: gl.getUniformLocation(capP, 'uClip') };

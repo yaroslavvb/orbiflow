@@ -27,7 +27,7 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3 } from './gl-math.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer, createTex2D } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
-import { overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
+import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
 import { shaderCompile } from './shader-compile.js';
 
 const MAX_WALLS = 48;
@@ -203,20 +203,7 @@ uniform int uWallCount;
 uniform int uMaxFoldSteps;
 uniform float uInradiusCosh;
 ${HYP_SCREEN_TO_Q_GLSL}
-int worstWall(vec3 q) {
-  float bestZn = q.z * (1.0 - 1e-5);
-  int best = -1;
-  for (int i = 0; i < ${MAX_WALLS}; i++) {
-    if (i >= uWallCount) break;
-    vec3 w = uWallW[i].xyz;
-    float zn = q.z * w.z - q.x * w.x - q.y * w.y;
-    if (zn < bestZn) {
-      bestZn = zn;
-      best = i;
-    }
-  }
-  return best;
-}` + overWallXYGLSL('overWall') + `
+${worstWallGLSL('worstWall', 'uWallCount', MAX_WALLS)}${overWallXYGLSL('overWall')}
 ` + ringsOf(
     '0.5 * (dot(x.xy - A.xy, x.xy - A.xy) - (dot(x.xy - A.xy, x.xy + A.xy) / (x.z + A.z)) * (dot(x.xy - A.xy, x.xy + A.xy) / (x.z + A.z)))',
     '2.0 * asinh(sqrt(max(0.0, 0.5 * h)))',

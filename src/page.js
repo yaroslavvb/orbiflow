@@ -64,7 +64,7 @@ import { createDrawUi } from './draw-ui.js';
 import { marked } from './marks.js';
 import { toyOf, withoutToy } from './toy.js';
 import { catalogAxis } from './uhp-axis.js';
-import { PLAY, createPlayController } from './play-controller.js';
+import { PLAY, createPlayController, isoTargetOf } from './play-controller.js';
 import { createViewsUI, createFunnelAim, AIM, aimedStep, funnelDragStep, isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { createSceneHelper, WEAVE } from './page-scene.js';
 import { createCardsUI, escHtml } from './page-cards.js';
@@ -3093,36 +3093,7 @@ function genTargetOf(base, M) {
         : m.kind === 'S' ? mul3(P.view, mul3(M, invIso('S', P.view))) : null;
     what = Mpic ? describeIso(m.kind, Mpic) : null;
   } catch { what = null; }
-  if (!what) return null;
-  const fin = (q) => Array.isArray(q) && q.every(Number.isFinite);
-  if (m.kind === 'H') {
-    const raw = what.type === 'turn' ? what.centre
-      : (what.type === 'mirror' || what.type === 'glide' || what.type === 'slide') && what.axis ? footOn(ORIGIN, what.axis)
-        : what.type === 'limit' && fin(what.centre) ? horoFoot(ORIGIN, what.centre) : null;
-    if (!fin(raw)) return null;
-    const p = [raw[0], raw[1], Math.hypot(1, raw[0], raw[1])];
-    return { kind: 'H', p, S: hypSlide(p, ORIGIN) };
-  }
-  if (m.kind === 'E') {
-    if (what.type === 'turn' && fin(what.centre)) return { kind: 'E', p: [what.centre[0], what.centre[1], 1] };
-    const ax = what.axis;
-    if ((what.type === 'mirror' || what.type === 'glide') && ax && fin(ax.at) && fin(ax.dir)) {
-      const t = -(ax.at[0] * ax.dir[0] + ax.at[1] * ax.dir[1]);
-      return { kind: 'E', p: [ax.at[0] + t * ax.dir[0], ax.at[1] + t * ax.dir[1], 1] };
-    }
-    return null;
-  }
-  if (m.kind === 'S') {
-    if ((what.type === 'turn' || what.type === 'roto') && fin(what.centre)) {
-      const c = what.centre;
-      return { kind: 'S', p: c[2] >= 0 ? c.slice() : [-c[0], -c[1], -c[2]] };
-    }
-    if (what.type === 'mirror' && fin(what.axis)) {
-      const n = what.axis, q = [-n[2] * n[0], -n[2] * n[1], 1 - n[2] * n[2]], l = Math.hypot(q[0], q[1], q[2]);
-      return { kind: 'S', p: l > 1e-6 ? [q[0] / l, q[1] / l, q[2] / l] : [1, 0, 0] };
-    }
-  }
-  return null;
+  return isoTargetOf(m.kind, what, { withLimit: true });
 }
 /** Right-clicking a generator row in Time + Color centres the picture on that generator (n-1219-125855). */
 function centreOnGen(base, setIdx, genIdx) {

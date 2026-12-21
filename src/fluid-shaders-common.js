@@ -274,12 +274,42 @@ export function setPassStateGl(gl, vao) {
   if (vao) gl.bindVertexArray(vao);
 }
 
+export const EUCLID_FOLD_SEAM_GLSL = `
+bool beyondRosette(vec2 uv) {
+  return uRosette.x > 0.0 && max(abs(uv.x - 0.5), abs(uv.y - 0.5)) >= 0.5;
+}
+vec2 foldSymEWithSeam(vec2 uvLat, int frieze, out float seamFade) {
+  vec2 bestUv = uvLat;
+  seamFade = 1.0;
+  if (uSymCount > 1) {
+    float bestD2 = 1e9, secondD2 = 1e9;
+    for (int k = 0; k < 12; k++) {
+      if (k >= uSymCount) break;
+      vec4 M = uSymM[k];
+      vec2 t = uSymT[k];
+      vec2 uvk = vec2(M.x * uvLat.x + M.y * uvLat.y + t.x, M.z * uvLat.x + M.w * uvLat.y + t.y);
+      uvk.x = fract(uvk.x);
+      uvk.y = frieze == 0 ? fract(uvk.y) : clamp(uvk.y, 0.001, 0.999);
+      vec2 duv = uvk - uDomCenter;
+      duv.x -= floor(duv.x + 0.5);
+      if (frieze == 0) duv.y -= floor(duv.y + 0.5);
+      vec2 dc = duv.x * uE1 + duv.y * uE2;
+      float d2 = dot(dc, dc);
+      if (d2 < bestD2) { secondD2 = bestD2; bestD2 = d2; bestUv = uvk; }
+      else if (d2 < secondD2) { secondD2 = d2; }
+    }
+    seamFade = smoothstep(0.0, 0.025, sqrt(max(0.0, secondD2)) - sqrt(max(0.0, bestD2)));
+  }
+  return bestUv;
+}
+`;
+
 /** Shared hyperbolic Dirichlet wall search loop & fold step against WallBlock UBO. */
-export const worstWallGLSL = (fnName = 'worstWall', countExpr = 'uWallCount') => `
+export const worstWallGLSL = (fnName = 'worstWall', countExpr = 'uWallCount', maxWalls = MAX_FLUID_WALLS) => `
 int ${fnName}(vec3 q${countExpr === 'wallCount' ? ', int wallCount' : ''}) {
   float bestZn = q.z * (1.0 - 1e-5);
   int best = -1;
-  for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
+  for (int i = 0; i < ${maxWalls}; i++) {
     if (i >= ${countExpr}) break;
     vec3 w = uWallW[i].xyz;
     float zn = q.z * w.z - q.x * w.x - q.y * w.y;

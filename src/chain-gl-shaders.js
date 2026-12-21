@@ -1,7 +1,7 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
-import { GLSL_HEAD, QUAD_VS, HYP_EDGE_FADE_GLSL } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
 
@@ -1200,21 +1200,7 @@ uniform vec2 uJit;
 uniform vec4 uTapsMat[${FLOW_MAX_TAPS}];
 `;
 
-const FLOW_LAB_GLSL = `
-vec4 labExp(float tau) {
-  float d = uLabGen.w * tau * tau;
-  float c, s;
-  if (d > 1e-7) { float th = sqrt(d); c = cosh(th); s = sinh(th) / th; }
-  else if (d < -1e-7) { float th = sqrt(-d); c = cos(th); s = sin(th) / th; }
-  else { c = 1.0 + 0.5 * d; s = 1.0 + d / 6.0; }
-  s *= tau;
-  return vec4(c, s * uLabGen.x, s * uLabGen.y, s * uLabGen.z);
-}
-vec2 labApply(vec4 g, vec2 w) {
-  float nr = g.x * w.x - g.y * w.y + g.z, ni = g.x * w.y + g.y * w.x + g.w;
-  float dr = g.z * w.x + g.w * w.y + g.x, di = g.z * w.y - g.w * w.x - g.y;
-  return vec2(nr * dr + ni * di, ni * dr - nr * di) / max(1e-20, dr * dr + di * di);
-}`;
+const FLOW_LAB_GLSL = LAB_FLOW_GLSL;
 
 export const FLOW_CHART_FS = `${FLOW_COMMON_HEAD}uniform float uApplyRim;
 uniform float uDpr;

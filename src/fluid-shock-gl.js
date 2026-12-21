@@ -7,11 +7,16 @@ import {
   QUAD_VS,
   stageProgramSpec,
   finalizeStagedProgram,
+  finalizeReadyBatch,
   cleanupStagedPrograms,
   createFbo,
   deleteFbo,
+  deletePrograms,
+  bindTex2D,
+  drawFullscreen,
   createLruPool,
 } from './gl-utils.js';
+import { toColMajor3 } from './gl-math.js';
 import {
   GLSL_HDR,
   RIEMANN_GLSL,
@@ -520,15 +525,9 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
   function pollReady(forceSync = false) {
     if (ready) return true;
     if (failed || !pendingCore) return false;
-    if (hasParallelCompile && !forceSync) {
-      for (let i = 0; i < pendingCore.length; i++) {
-        if (!gl.getProgramParameter(pendingCore[i].prog, parallelExt.COMPLETION_STATUS_KHR)) {
-          return false;
-        }
-      }
-    }
     try {
-      const finalized = pendingCore.map((st) => finalizeStagedProgram(gl, st));
+      const finalized = finalizeReadyBatch(gl, pendingCore, hasParallelCompile && !forceSync ? parallelExt : null);
+      if (!finalized) return false;
       pendingCore = null;
       [tensorP, blurP, stepP, blitP] = finalized;
       allPrograms.push(...finalized);
@@ -538,9 +537,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
       failed = true;
       cleanupStagedPrograms(gl, pendingCore);
       pendingCore = null;
-      for (const p of allPrograms) {
-        try { gl.deleteProgram(p.prog); } catch { /* ignore */ }
-      }
+      deletePrograms(gl, allPrograms);
       allPrograms = [];
       return false;
     }
@@ -642,18 +639,8 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
     return true;
   }
 
-  function bindTex(tex, unit) {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    return unit;
-  }
-
-  function drawPass(fbo, w, h) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.viewport(0, 0, w, h);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
-  }
+  const bindTex = (tex, unit) => bindTex2D(gl, tex, unit);
+  const drawPass = (fbo, w, h) => drawFullscreen(gl, fbo, w, h, perfHooks);
 
   function clearVel() {
     if (!velFbo) return;
@@ -664,12 +651,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
-  function toCol3(M) {
-    mat3Scratch[0] = M[0]; mat3Scratch[1] = M[3]; mat3Scratch[2] = M[6];
-    mat3Scratch[3] = M[1]; mat3Scratch[4] = M[4]; mat3Scratch[5] = M[7];
-    mat3Scratch[6] = M[2]; mat3Scratch[7] = M[5]; mat3Scratch[8] = M[8];
-    return mat3Scratch;
-  }
+  const toCol3 = (M) => toColMajor3(M, mat3Scratch);
 
   return {
     setPerf(p) { perfHooks = p || null; },
@@ -874,9 +856,7 @@ export function createFluidShockPass(gl, emptyVao = null, { dev: devGiven = null
         velProgs[k] = null;
       }
       ready = false;
-      for (const p of allPrograms) {
-        try { gl.deleteProgram(p.prog); } catch { /* ignore */ }
-      }
+      deletePrograms(gl, allPrograms);
       allPrograms = [];
       tensorP = blurP = stepP = blitP = null;
       for (const b of bundlePool.values()) freeBundle(b);
