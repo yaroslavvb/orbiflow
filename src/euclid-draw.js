@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { clamp01, calmMotion, edgeInk, fillBand, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarTiers, tierMap, tierBody, paintCollarTiers, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, strokeChosen, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, collarTiers, tierMap, tierBody, paintCollarTiers, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -1217,10 +1217,7 @@ export function createEuclidDrawer(labelTracker) {
         }
       }
       if (mirMask || transMask || crossMask || selMirrors.length) genStroked = true;
-      for (const p of selMirrors) {
-        ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(p);
-        ctx.lineWidth = mW; ctx.strokeStyle = mInkE; ctx.stroke(p);
-      }
+      for (const p of selMirrors) strokeChosen(ctx, p, mW, mInkE, dark);
     }
 
     // ---- 7. Cone & Corner Marks ----

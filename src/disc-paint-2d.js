@@ -480,6 +480,21 @@ function circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2) {
   return { x: cx + (Rpx * n0) / n2, y: cy - (Rpx * n1) / n2, r: Rpx / Math.abs(n2) };
 }
 
+/** Do the two ends of a stretch both lie more than 24 px beyond one side of the picture? */
+const bothBeyond = (ax, ay, bx, by, W, H) => (ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24);
+/** Stroke a line's dashes, and `solid`, the stretches where they would be too fine to tell apart, fainter by the dashes' share of the line. */
+function strokeDashed(ctx, dashes, solid, share, width, ink) {
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(dashes);
+  if (solid) { ctx.globalAlpha = share; ctx.stroke(solid); ctx.globalAlpha = 1; }
+  ctx.lineCap = 'round';
+}
+/** Stroke a chosen line: its glow, then the line. */
+export function strokeChosen(ctx, path, width, ink, dark) {
+  ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(path);
+  ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
+}
+
 /**
  * Create a stateful 2D canvas painter for hyperbolic ('H') and Euclidean ('E') patterns.
  * Holds per-disc subdivision caches and reusable hot-path scratch typed arrays.
@@ -1491,14 +1506,13 @@ export function createDiscPaint2D() {
 
   // ---- the cuffs of the open funnels: where the pattern ends, a line in the funnel's colour (lit when it is chosen)
   function paintFunnelCuffs(ctx, p, funnelArt) {
-    const { o, G, W, H, cx, cy, Rpx, isUhp, isKlein, isRadial, dark, isFluid, isDomainGL, selC, funnels, marksOff, over } = p;
+    const { o, G, Rpx, isRadial, dark, isFluid, isDomainGL, selC, funnels, marksOff, over } = p;
     const usedGL = p.usedGL && !isRadial;                     // (as in paintFunnels)
     if (usedGL) {
       if (isDomainGL && selC.size) {
         for (const [f, g] of funnelArt) {
           if (!selC.has(f) || !g.cuff) continue;
-          ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(g.cuff);
-          ctx.lineWidth = 1.6; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
+          strokeChosen(ctx, g.cuff, 1.6, o.colors[f], dark);
         }
       }
       return;
@@ -1520,15 +1534,7 @@ export function createDiscPaint2D() {
         if (funnelSeen[0]) continue;
         let hp = headByF.get(l.f);
         if (!hp) { hp = new Path2D(); headByF.set(l.f, hp); }
-        const anc = hypAnchors && hypAnchors.get(l);
-        if (anc) {
-          const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
-          const { s0 } = hypLinePhase(l.n, anc.q, aSpec.periodH);
-          traceHypLineArrows(hp, G, p, l.n, l.orient || 1, aSpec, s0, arrowOpts);
-        } else {
-          const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
-          for (let i = 0; i < runs.length; i++) traceArrowHeadsOnPolyline(hp, runs[i], arrowOpts);
-        }
+        traceHypArrows(hp, l, hypAnchors && hypAnchors.get(l), baseHyp, arrowOpts, p);
       }
       if (headByF.size) {
         p.generatorStroke = true;
@@ -1551,328 +1557,316 @@ export function createDiscPaint2D() {
     } else traceDiscLine(target, n, cx, cy, Rpx);
   };
 
+  /**
+   * A line's arrowheads: where the line has an anchor each stands at its own place on the surface, else they are spaced
+   * along what shows of it. Was any laid?
+   */
+  function traceHypArrows(heads, l, anc, baseHyp, opts, p) {
+    const { G, W, H, cx, cy, Rpx, isUhp, isKlein } = p, orient = l.orient || 1;
+    if (anc) {
+      const spec = hypArrowSpec(baseHyp, anc.stepL, 85);
+      return traceHypLineArrows(heads, G, p, l.n, orient, spec, hypLinePhase(l.n, anc.q, spec.periodH).s0, opts) > 0;
+    }
+    let laid = false;
+    for (const run of hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, orient)) if (traceArrowHeadsOnPolyline(heads, run, opts)) laid = true;
+    return laid;
+  }
+
+  /** A line in dashes that keep their places on the surface where the line has an anchor; an arc's (isArc) are finer. Was any laid? */
+  function traceHypDashes(dashes, solid, l, anc, baseHyp, isArc, p) {
+    const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, isArc);
+    return traceHypDashedLine(dashes, solid, p.G, p, l.n, spec, anc ? hypLinePhase(l.n, anc.q, spec.periodH).s0 : 0);
+  }
+
   // ---- mirrors, crosscap cores, orthogeodesic arcs, elementary waist rungs, Euclidean mirrors/glides, and crown segs
   function paintLinesAndRungs(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isBand, isKlein, isRadial, isDisc, chartScale, dark, isFluid, over, fastLod, sc, selK, linesShown, segsShown, glidesShown, showRungs, glDrewLines, glDrewSegs } = p;
+    const { o, G, over, selK, linesShown, segsShown, showRungs, glDrewLines, glDrewSegs } = p;
+    const hyp = o.kind === 'H', deep = !!(G && G.deep), sample = lineSampler(p);
     p.generatorLine = null;
-    const sample = isFluid && o.onGeneratorDraw && !over;
+    if (glDrewLines && p.isDomainGL && hyp && !over && selK.size && linesShown && linesShown.length) paintChosenLines(ctx, p);
+    if (!glDrewLines && hyp && !over && !deep) paintHypLines(ctx, p, sample);
+    if (showRungs) paintRungs(ctx, p);
+    if (!glDrewLines && o.kind === 'E' && !over) paintPlaneLines(ctx, p, sample);
+    if (!glDrewSegs && hyp && !over && !deep && segsShown && segsShown.length) paintCrownMirrors(ctx, p, sample);
+  }
+
+  /** For a Fluid whose page asks how its generators show: what takes a line drawn, a 'mirror' or a 'translation', and notes it in p.generatorLine (marks.js generatorLineSample). Else null. */
+  function lineSampler(p) {
+    const { o, W, H, dark } = p;
+    if (!p.isFluid || !o.onGeneratorDraw || p.over) return null;
     let mirror, translation;
-    function line(kind, ax, ay, bx, by) {
+    return (kind, ax, ay, bx, by) => {
       const color = kind === 'mirror'
         ? (mirror ??= parseCssColor(o.mirrorInk, mirrorInk4(dark, o.kind === 'H')))
         : (translation ??= transInk4(dark, true));
       p.generatorLine = generatorLineSample(kind, color, dark, false, W, H, ax, ay, bx, by);
+    };
+  }
+
+  // (the lines chosen, over the folding painter's)
+  function paintChosenLines(ctx, p) {
+    const { o, dark, selK, linesShown } = p, path = new Path2D();
+    let any = false;
+    for (const l of linesShown) {
+      if ((l.mirror || l.cross || l.trans) && selK.has(l.c)) { traceHypLine(path, l.n, p); any = true; }
     }
-    if (glDrewLines && p.isDomainGL && o.kind === 'H' && !over && selK.size && linesShown && linesShown.length) {
-      const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
-      const hiStroke = glowInk(dark);
-      const sp = new Path2D();
-      let hasSelL = false;
-      for (const l of linesShown) {
-        if ((l.mirror || l.cross || l.trans) && selK.has(l.c)) { traceHypLine(sp, l.n, p); hasSelL = true; }
+    if (any) strokeChosen(ctx, path, 1.3, o.mirrorInk || mirrorInk(dark, p.isFluid), dark);
+  }
+
+  function paintHypLines(ctx, p, sample) {
+    const { o, G, W, H, cx, cy, Rpx, scaleE, isUhp, isKlein, dark, isFluid, selK, linesShown } = p;
+    const mirrorPath = new Path2D(), crossPath = new Path2D(), crossSolid = new Path2D(), crossHeads = new Path2D();
+    const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D(), arcSolid = new Path2D();
+    const selMirrors = [];
+    let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false;
+    const arrowOpts = markArrowOpts(o.kind, G, scaleE);
+    const baseHyp = hypBasePx(G);
+    const hypAnchors = getHypLineAnchors(p.sc, o.model);
+    const sampleRun = (kind, n, orient) => {
+      const run = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, n, orient)[0];
+      if (run?.length) sample(kind, ...run[0], ...run[run.length - 1]);
+    };
+    for (const l of linesShown || []) {
+      const anc = hypAnchors && hypAnchors.get(l), on = selK.has(l.c);
+      if (l.mirror) {
+        const target = on ? new Path2D() : mirrorPath;
+        traceHypLine(target, l.n, p);
+        if (on) selMirrors.push(target); else hasMirrors = true;
+        if (sample && !p.generatorLine && !on) sampleRun('mirror', l.n);
+      } else if (l.cross) {
+        if (on) {
+          const sp = new Path2D();
+          traceHypLine(sp, l.n, p);
+          selMirrors.push(sp);
+        } else if (traceHypDashes(crossPath, crossSolid, l, anc, baseHyp, false, p)) hasCross = hasCrossSolid = true;
+        if (traceHypArrows(crossHeads, l, anc, baseHyp, arrowOpts, p)) hasCross = true;
+      } else if (l.trans) {
+        const target = on ? new Path2D() : transPath;
+        traceHypLine(target, l.n, p);
+        if (on) selMirrors.push(target); else hasTrans = true;
+        if (sample && !p.generatorLine && !on) sampleRun('translation', l.n, l.orient || 1);
+        if (traceHypArrows(transHeads, l, anc, baseHyp, arrowOpts, p)) hasTrans = true;
+      } else if (l.arc && traceHypDashes(arcPath, arcSolid, l, anc, baseHyp, true, p)) hasArcs = true;
+    }
+    const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
+    const tInk = transInk(dark, isFluid);
+    const cInk = dark ? 'rgba(235,196,136,0.78)' : 'rgba(130,78,38,0.70)';
+    const mW = isFluid ? 1.1 : 1.3;
+    if (hasMirrors || hasCross || hasTrans || hasArcs || selMirrors.length) p.generatorStroke = true;
+    if (hasMirrors) { ctx.lineWidth = mW; ctx.strokeStyle = mInk; ctx.stroke(mirrorPath); }
+    if (hasTrans) {
+      ctx.lineWidth = mW; ctx.strokeStyle = tInk; ctx.stroke(transPath);
+      ctx.fillStyle = tInk; ctx.fill(transHeads);
+    }
+    if (hasCross) {
+      strokeDashed(ctx, crossPath, hasCrossSolid ? crossSolid : null, 7 / 12, mW, cInk);
+      ctx.fillStyle = cInk; ctx.fill(crossHeads);
+    }
+    if (hasArcs) strokeDashed(ctx, arcPath, arcSolid, 3 / 8, 1.05, dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)');
+    for (const sp of selMirrors) strokeChosen(ctx, sp, mW, mInk, dark);
+  }
+
+  // Periodic waist rungs on elementary hyperbolic tubes (ff / f* / fx, chain with marks on)
+  function paintRungs(ctx, p) {
+    const { G, dark, sc } = p;
+    const rp = new Path2D();
+    for (const rg of sc.rungs) {
+      projectInto(G, rg.a, _proj); rp.moveTo(_proj[0], _proj[1]);
+      projectInto(G, rg.b, _proj); rp.lineTo(_proj[0], _proj[1]);
+    }
+    ctx.lineWidth = 1.1; ctx.strokeStyle = dark ? 'rgba(210,222,232,0.52)' : 'rgba(60,74,90,0.48)';
+    ctx.stroke(rp);
+  }
+
+  // Euclidean mirror lines, vertical frieze mirror segments, translation axes, and dashed glide axes
+  function paintPlaneLines(ctx, p, sample) {
+    const { o, G, W, H, cx, cy, scaleE, dark, isFluid, linesShown, segsShown, glidesShown } = p;
+    const mInkE = o.mirrorInk || mirrorInk(dark);
+    const tInkE = transInk(dark, isFluid);
+    const cInkE = planeGlideInk(dark);
+    const big = Math.hypot(W, H) / scaleE + 2;
+    const mirP = new Path2D(), crossP = new Path2D(), crossSolidE = new Path2D(), crossHeads = new Path2D();
+    const transP = new Path2D(), transHeads = new Path2D();
+    const arrowOptsE = markArrowOpts(o.kind, G, scaleE);
+    const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false);
+    const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85);
+    const eView = o.model?.st?.view || null;
+    const eArrowG = { cx, cy, scaleE };
+    const stampEArrows = (headPath, l, seg) => {
+      const list = euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, arrowOptsE);
+      for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
+    };
+    let hasMir = false, hasCr = false, hasCrSolid = false, hasTr = false;
+    const traceEuclidDashes = (l, seg) => {
+      const x0 = seg[0][0], y0 = seg[0][1], dx = seg[1][0] - x0, dy = seg[1][1] - y0;
+      let sA = euclidLineCoord(eView, l, (x0 - cx) / scaleE, (cy - y0) / scaleE);
+      let sB = euclidLineCoord(eView, l, (seg[1][0] - cx) / scaleE, (cy - seg[1][1]) / scaleE);
+      let sx0 = x0, sy0 = y0, sdx = dx, sdy = dy;
+      if (sB < sA) { const tmp = sA; sA = sB; sB = tmp; sx0 = seg[1][0]; sy0 = seg[1][1]; sdx = -dx; sdy = -dy; }
+      const span = sB - sA;
+      if (!(span > 1e-6)) return;
+      const perPx = specE.periodE * scaleE;
+      if (perPx < 2.2) { crossSolidE.moveTo(sx0, sy0); crossSolidE.lineTo(sx0 + sdx, sy0 + sdy); hasCrSolid = true; hasCr = true; return; }
+      const { periodE, dashE } = specE;
+      const kMin = Math.ceil((sA - 0.5 * dashE) / periodE), kMax = Math.floor((sB + 0.5 * dashE) / periodE);
+      const maxD = 420, stepK = kMax - kMin + 1 > maxD ? Math.ceil((kMax - kMin + 1) / maxD) : 1;
+      for (let k = kMin; k <= kMax; k += stepK) {
+        const a = Math.max(sA, k * periodE - 0.5 * dashE), b = Math.min(sB, k * periodE + 0.5 * dashE);
+        if (!(b > a)) continue;
+        const u0 = (a - sA) / span, u1 = (b - sA) / span;
+        crossP.moveTo(sx0 + sdx * u0, sy0 + sdy * u0);
+        crossP.lineTo(sx0 + sdx * u1, sy0 + sdy * u1);
       }
-      if (hasSelL) {
-        ctx.lineWidth = 6; ctx.strokeStyle = hiStroke; ctx.stroke(sp);
-        ctx.lineWidth = 1.3; ctx.strokeStyle = mInk; ctx.stroke(sp);
+      hasCr = true;
+    };
+    const layGlide = (l, ax, ay, bx, by) => {
+      const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
+      if (!seg) return;
+      traceEuclidDashes(l, seg);
+      stampEArrows(crossHeads, l, seg);
+    };
+    for (const l of linesShown || []) {
+      if (!l.p || !l.t) continue;
+      const ax = cx + scaleE * (l.p[0] - l.t[0] * big), ay = cy - scaleE * (l.p[1] - l.t[1] * big);
+      const bx = cx + scaleE * (l.p[0] + l.t[0] * big), by = cy - scaleE * (l.p[1] + l.t[1] * big);
+      if (sample && !p.generatorLine && (l.mirror || l.trans)) sample(l.mirror ? 'mirror' : 'translation', ax, ay, bx, by);
+      if (l.mirror) { mirP.moveTo(ax, ay); mirP.lineTo(bx, by); hasMir = true; }
+      else if (l.cross) layGlide(l, ax, ay, bx, by);
+      else if (l.trans) {
+        transP.moveTo(ax, ay); transP.lineTo(bx, by); hasTr = true;
+        const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
+        if (seg) stampEArrows(transHeads, l, seg);
+      }
+      // (an open edge of a frieze's band is no line of the group and is not drawn: his note of Mon 7 Dec 2026, 17:02, of 22∞ on its strip: "I don't understand what this dashed line means. Does it need to be there? It's not a generator".
+      //  Until then it was dashed. The tint beyond the band, above, is what shows where the band ends.)
+    }
+    for (const seg of segsShown || []) {
+      if (Array.isArray(seg) && seg.length >= 2) {
+        mirP.moveTo(cx + scaleE * seg[0][0], cy - scaleE * seg[0][1]);
+        mirP.lineTo(cx + scaleE * seg[1][0], cy - scaleE * seg[1][1]);
+        hasMir = true;
       }
     }
-    if (!glDrewLines && o.kind === 'H' && !over && !(G && G.deep)) {
-      const mirrorPath = new Path2D(), crossPath = new Path2D(), crossSolid = new Path2D(), crossHeads = new Path2D();
-      const transPath = new Path2D(), transHeads = new Path2D(), arcPath = new Path2D(), arcSolid = new Path2D();
-      const selMirrors = [];
-      let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false;
-      const arrowOpts = markArrowOpts(o.kind, G, scaleE);
-      const baseHyp = hypBasePx(G);
-      const hypAnchors = getHypLineAnchors(p.sc, o.model);
-      for (const l of linesShown || []) {
-        if (l.mirror) {
-          const target = selK.has(l.c) ? new Path2D() : mirrorPath;
-          traceHypLine(target, l.n, p);
-          if (target === mirrorPath) hasMirrors = true; else selMirrors.push(target);
-          if (sample && !p.generatorLine && target === mirrorPath) {
-            const run = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n)[0];
-            if (run?.length) line('mirror', ...run[0], ...run[run.length - 1]);
-          }
-        } else if (l.cross) {
-          if (selK.has(l.c)) {
-            const sp = new Path2D();
-            traceHypLine(sp, l.n, p);
-            selMirrors.push(sp);
-          } else {
-            const anc = hypAnchors && hypAnchors.get(l);
-            const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, false);
-            const s0 = anc ? hypLinePhase(l.n, anc.q, spec.periodH).s0 : 0;
-            if (traceHypDashedLine(crossPath, crossSolid, G, p, l.n, spec, s0)) {
-              hasCross = true;
-              hasCrossSolid = true;
-            }
-          }
-          const anc = hypAnchors && hypAnchors.get(l);
-          if (anc) {
-            const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
-            const { s0 } = hypLinePhase(l.n, anc.q, aSpec.periodH);
-            if (traceHypLineArrows(crossHeads, G, p, l.n, l.orient || 1, aSpec, s0, arrowOpts)) hasCross = true;
-          } else {
-            const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
-            for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(crossHeads, runs[i], arrowOpts)) hasCross = true;
-          }
-        } else if (l.trans) {
-          const target = selK.has(l.c) ? new Path2D() : transPath;
-          traceHypLine(target, l.n, p);
-          if (target === transPath) hasTrans = true; else selMirrors.push(target);
-          if (sample && !p.generatorLine && target === transPath) {
-            const run = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1)[0];
-            if (run?.length) line('translation', ...run[0], ...run[run.length - 1]);
-          }
-          const anc = hypAnchors && hypAnchors.get(l);
-          if (anc) {
-            const aSpec = hypArrowSpec(baseHyp, anc.stepL, 85);
-            const { s0 } = hypLinePhase(l.n, anc.q, aSpec.periodH);
-            if (traceHypLineArrows(transHeads, G, p, l.n, l.orient || 1, aSpec, s0, arrowOpts)) hasTrans = true;
-          } else {
-            const runs = hypLineScreenRuns(G, W, H, cx, cy, Rpx, isUhp, isKlein, l.n, l.orient || 1);
-            for (let i = 0; i < runs.length; i++) if (traceArrowHeadsOnPolyline(transHeads, runs[i], arrowOpts)) hasTrans = true;
-          }
-        } else if (l.arc) {
-          const anc = hypAnchors && hypAnchors.get(l);
-          const spec = hypDashSpec(baseHyp, anc ? anc.stepL : 0, true);
-          const s0 = anc ? hypLinePhase(l.n, anc.q, spec.periodH).s0 : 0;
-          if (traceHypDashedLine(arcPath, arcSolid, G, p, l.n, spec, s0)) hasArcs = true;
-        }
-      }
-      const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
-      const tInk = transInk(dark, isFluid);
-      const cInk = dark ? 'rgba(235,196,136,0.78)' : 'rgba(130,78,38,0.70)';
-      const mW = isFluid ? 1.1 : 1.3;
-      if (hasMirrors || hasCross || hasTrans || hasArcs || selMirrors.length) p.generatorStroke = true;
-      if (hasMirrors) { ctx.lineWidth = mW; ctx.strokeStyle = mInk; ctx.stroke(mirrorPath); }
-      if (hasTrans) {
-        ctx.lineWidth = mW; ctx.strokeStyle = tInk; ctx.stroke(transPath);
-        ctx.fillStyle = tInk; ctx.fill(transHeads);
-      }
-      if (hasCross) {
-        ctx.lineCap = 'butt';
-        ctx.lineWidth = mW; ctx.strokeStyle = cInk; ctx.stroke(crossPath);
-        if (hasCrossSolid) { ctx.globalAlpha = 7 / 12; ctx.stroke(crossSolid); ctx.globalAlpha = 1; }
-        ctx.lineCap = 'round';
-        ctx.fillStyle = cInk; ctx.fill(crossHeads);
-      }
-      if (hasArcs) {
-        ctx.lineCap = 'butt';
-        ctx.lineWidth = 1.05;
-        ctx.strokeStyle = dark ? 'rgba(190,206,214,0.48)' : 'rgba(60,76,92,0.42)';
-        ctx.stroke(arcPath);
-        ctx.globalAlpha = 3 / 8; ctx.stroke(arcSolid); ctx.globalAlpha = 1;
-        ctx.lineCap = 'round';
-      }
-      for (const sp of selMirrors) {
-        ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(sp);
-        ctx.lineWidth = mW; ctx.strokeStyle = mInk; ctx.stroke(sp);
-      }
+    if (hasMir) { ctx.lineWidth = 1.3; ctx.strokeStyle = mInkE; ctx.stroke(mirP); p.generatorStroke = true; }
+    if (hasTr) {
+      p.generatorStroke = true;
+      ctx.lineWidth = isFluid ? 1.15 : 1.3; ctx.strokeStyle = tInkE; ctx.stroke(transP);
+      ctx.fillStyle = tInkE; ctx.fill(transHeads);
     }
-    // Periodic waist rungs on elementary hyperbolic tubes (ff / f* / fx, chain with marks on)
-    if (showRungs) {
-      const rp = new Path2D();
-      for (const rg of sc.rungs) {
-        projectInto(G, rg.a, _proj); rp.moveTo(_proj[0], _proj[1]);
-        projectInto(G, rg.b, _proj); rp.lineTo(_proj[0], _proj[1]);
+    if (hasCr || (glidesShown && glidesShown.length)) {
+      for (const g of glidesShown || []) {
+        if (!g.p || !g.t) continue;
+        const ax = cx + scaleE * (g.p[0] - g.t[0] * big), ay = cy - scaleE * (g.p[1] - g.t[1] * big);
+        const bx = cx + scaleE * (g.p[0] + g.t[0] * big), by = cy - scaleE * (g.p[1] + g.t[1] * big);
+        layGlide(g, ax, ay, bx, by);
       }
-      ctx.lineWidth = 1.1; ctx.strokeStyle = dark ? 'rgba(210,222,232,0.52)' : 'rgba(60,74,90,0.48)';
-      ctx.stroke(rp);
-    }
-    // ---- Euclidean mirror lines, vertical frieze mirror segments, translation axes, and dashed glide axes
-    if (!glDrewLines && o.kind === 'E' && !over) {
-      const mInkE = o.mirrorInk || mirrorInk(dark);
-      const tInkE = transInk(dark, isFluid);
-      const cInkE = planeGlideInk(dark);
-      const big = Math.hypot(W, H) / scaleE + 2;
-      const mirP = new Path2D(), crossP = new Path2D(), crossSolidE = new Path2D(), crossHeads = new Path2D();
-      const transP = new Path2D(), transHeads = new Path2D();
-      const arrowOptsE = markArrowOpts(o.kind, G, scaleE);
-      const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false);
-      const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85);
-      const eView = o.model?.st?.view || null;
-      const eArrowG = { cx, cy, scaleE };
-      const stampEArrows = (headPath, l, seg) => {
-        const list = euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, arrowOptsE);
-        for (let i = 0; i < list.length; i++) arrowHeadPath(headPath, list[i].x, list[i].y, list[i].ux, list[i].uy, list[i].size);
-      };
-      let hasMir = false, hasCr = false, hasCrSolid = false, hasTr = false;
-      const traceEuclidDashes = (l, seg) => {
-        const x0 = seg[0][0], y0 = seg[0][1], dx = seg[1][0] - x0, dy = seg[1][1] - y0;
-        let sA = euclidLineCoord(eView, l, (x0 - cx) / scaleE, (cy - y0) / scaleE);
-        let sB = euclidLineCoord(eView, l, (seg[1][0] - cx) / scaleE, (cy - seg[1][1]) / scaleE);
-        let sx0 = x0, sy0 = y0, sdx = dx, sdy = dy;
-        if (sB < sA) { const tmp = sA; sA = sB; sB = tmp; sx0 = seg[1][0]; sy0 = seg[1][1]; sdx = -dx; sdy = -dy; }
-        const span = sB - sA;
-        if (!(span > 1e-6)) return;
-        const perPx = specE.periodE * scaleE;
-        if (perPx < 2.2) { crossSolidE.moveTo(sx0, sy0); crossSolidE.lineTo(sx0 + sdx, sy0 + sdy); hasCrSolid = true; hasCr = true; return; }
-        const { periodE, dashE } = specE;
-        const kMin = Math.ceil((sA - 0.5 * dashE) / periodE), kMax = Math.floor((sB + 0.5 * dashE) / periodE);
-        const maxD = 420, stepK = kMax - kMin + 1 > maxD ? Math.ceil((kMax - kMin + 1) / maxD) : 1;
-        for (let k = kMin; k <= kMax; k += stepK) {
-          const a = Math.max(sA, k * periodE - 0.5 * dashE), b = Math.min(sB, k * periodE + 0.5 * dashE);
-          if (!(b > a)) continue;
-          const u0 = (a - sA) / span, u1 = (b - sA) / span;
-          crossP.moveTo(sx0 + sdx * u0, sy0 + sdy * u0);
-          crossP.lineTo(sx0 + sdx * u1, sy0 + sdy * u1);
-        }
-        hasCr = true;
-      };
-      for (const l of linesShown || []) {
-        if (!l.p || !l.t) continue;
-        const ax = cx + scaleE * (l.p[0] - l.t[0] * big), ay = cy - scaleE * (l.p[1] - l.t[1] * big);
-        const bx = cx + scaleE * (l.p[0] + l.t[0] * big), by = cy - scaleE * (l.p[1] + l.t[1] * big);
-        if (sample && !p.generatorLine && (l.mirror || l.trans)) line(l.mirror ? 'mirror' : 'translation', ax, ay, bx, by);
-        if (l.mirror) { mirP.moveTo(ax, ay); mirP.lineTo(bx, by); hasMir = true; }
-        else if (l.cross) {
-          const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-          if (seg) {
-            traceEuclidDashes(l, seg);
-            stampEArrows(crossHeads, l, seg);
-          }
-        } else if (l.trans) {
-          transP.moveTo(ax, ay); transP.lineTo(bx, by); hasTr = true;
-          const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-          if (seg) stampEArrows(transHeads, l, seg);
-        }
-        // (an open edge of a frieze's band is no line of the group and is not drawn: his note of Mon 7 Dec 2026, 17:02, of 22∞ on its strip: "I don't understand what this dashed line means. Does it need to be there? It's not a generator".
-        //  Until then it was dashed. The tint beyond the band, above, is what shows where the band ends.)
-      }
-      for (const seg of segsShown || []) {
-        if (Array.isArray(seg) && seg.length >= 2) {
-          mirP.moveTo(cx + scaleE * seg[0][0], cy - scaleE * seg[0][1]);
-          mirP.lineTo(cx + scaleE * seg[1][0], cy - scaleE * seg[1][1]);
-          hasMir = true;
-        }
-      }
-      if (hasMir) { ctx.lineWidth = 1.3; ctx.strokeStyle = mInkE; ctx.stroke(mirP); p.generatorStroke = true; }
-      if (hasTr) {
+      if (hasCr) {
         p.generatorStroke = true;
-        ctx.lineWidth = isFluid ? 1.15 : 1.3; ctx.strokeStyle = tInkE; ctx.stroke(transP);
-        ctx.fillStyle = tInkE; ctx.fill(transHeads);
-      }
-      if (hasCr || (glidesShown && glidesShown.length)) {
-        for (const g of glidesShown || []) {
-          if (!g.p || !g.t) continue;
-          const ax = cx + scaleE * (g.p[0] - g.t[0] * big), ay = cy - scaleE * (g.p[1] - g.t[1] * big);
-          const bx = cx + scaleE * (g.p[0] + g.t[0] * big), by = cy - scaleE * (g.p[1] + g.t[1] * big);
-          const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
-          if (seg) {
-            traceEuclidDashes(g, seg);
-            stampEArrows(crossHeads, g, seg);
-          }
-        }
-        if (hasCr) {
-          p.generatorStroke = true;
-          ctx.lineCap = 'butt';
-          ctx.lineWidth = 1.25; ctx.strokeStyle = cInkE; ctx.stroke(crossP);
-          if (hasCrSolid) { ctx.globalAlpha = 7 / 12; ctx.stroke(crossSolidE); ctx.globalAlpha = 1; }
-          ctx.lineCap = 'round';
-          ctx.fillStyle = cInkE; ctx.fill(crossHeads);
-        }
+        strokeDashed(ctx, crossP, hasCrSolid ? crossSolidE : null, 7 / 12, 1.25, cInkE);
+        ctx.fillStyle = cInkE; ctx.fill(crossHeads);
       }
     }
-    // (the mirror of a crown: stretches of line from corner to corner)
-    if (!glDrewSegs && o.kind === 'H' && !over && !(G && G.deep) && segsShown && segsShown.length) {
-      const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, segInk = o.mirrorInk || mirrorInk(dark, isFluid), stops = fadeStops(segInk, FADE_HI / FADE_LO);
-      const plain = new Path2D(), fans = new Map(), tipPathCache = new Map();
-      const fanOf = (T) => {
-        let cached = tipPathCache.get(T);
-        if (cached !== undefined) return cached;
-        const pt = projectIdeal(G, T);
-        if (pt.atInf) { tipPathCache.set(T, plain); return plain; }
-        const r1 = isDisc ? Math.sqrt((4 * Rpx * FADE_HI) / T[2]) : Math.sqrt(4 * pt.rad * FADE_HI);
-        if (!stops || !(r1 > SMALL)) { tipPathCache.set(T, plain); return plain; }
-        const key = isUhp ? Math.round(pt.u * 1e6) : Math.round(Math.atan2(T[1], T[0]) * 1e6);
-        let f = fans.get(key);
-        if (!f) fans.set(key, (f = { path: new Path2D(), x: pt.x, y: pt.y, r1, least: r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) }));
-        tipPathCache.set(T, f.path);
-        return f.path;
-      };
-      for (const [a, b, spread, tips] of segsShown) {
-        if (!isUhp && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
-        let ax, ay, bx, by;
-        if (isDisc) {
-          const ka = Rpx / (1 + a[2]), kb = Rpx / (1 + b[2]);
-          ax = cx + ka * a[0]; ay = cy - ka * a[1];
-          bx = cx + kb * b[0]; by = cy - kb * b[1];
-        } else {
-          projectInto(G, a, _proj); ax = _proj[0]; ay = _proj[1];
-          projectInto(G, b, _proj); bx = _proj[0]; by = _proj[1];
-        }
-        if (!Number.isFinite(ax + ay + bx + by)) continue;
-        if (!isUhp && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
-        const hasAtInf = isUhp && tips && tips.some((T) => projectIdeal(G, T).atInf);
-        // (a line has nowhere more than four times its spread to itself: one with too little is not drawn at all)
-        if (!hasAtInf && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
-        if (isUhp && !hasAtInf && ((ax < -24 && bx < -24) || (ax > W + 24 && bx > W + 24) || (ay < -24 && by < -24) || (ay > H + 24 && by > H + 24))) continue;
-        p.generatorStroke = true;
-        const px = Math.hypot(bx - ax, by - ay);
-        if (px < 0.35) continue;
-        if (sample && !p.generatorLine && px >= 24) line('mirror', ax, ay, bx, by);
-        let path = tips ? fanOf(tips[0]) : plain, next = tips && tips.length > 1 ? fanOf(tips[1]) : null, laid = false;
-        if (next === path) next = null;
-        path.moveTo(ax, ay);
-        if ((!isKlein && px > 9) || (isKlein && next)) {
-          let n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
-          const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
-          if (nn > 0) {
-            n0 /= nn; n1 /= nn; n2 /= nn;
-            const w = Math.sqrt(1 + n2 * n2), p0 = [(n2 * n0) / w, (n2 * n1) / w, w], v = [n1 * p0[2] - n2 * p0[1], n2 * p0[0] - n0 * p0[2], -(n0 * p0[1] - n1 * p0[0])];
-            const sa = Math.tanh(Math.asinh(a[0] * v[0] + a[1] * v[1] - a[2] * v[2]) / 2), sb = Math.tanh(Math.asinh(b[0] * v[0] + b[1] * v[1] - b[2] * v[2]) / 2), N = isKlein ? 1 : Math.max(2, Math.min(fastLod ? 12 : 48, Math.ceil(px / (fastLod ? 16 : 8))));
-            let part = 2;
+  }
+
+  // (the mirror of a crown: stretches of line from corner to corner)
+  function paintCrownMirrors(ctx, p, sample) {
+    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, isDisc, chartScale, dark, isFluid, fastLod, segsShown } = p;
+    const FADE_LO = 1, FADE_HI = 3.2, SMALL = 4, segInk = o.mirrorInk || mirrorInk(dark, isFluid), stops = fadeStops(segInk, FADE_HI / FADE_LO);
+    const plain = new Path2D(), fans = new Map(), tipPathCache = new Map();
+    const fanOf = (T) => {
+      let cached = tipPathCache.get(T);
+      if (cached !== undefined) return cached;
+      const pt = projectIdeal(G, T);
+      if (pt.atInf) { tipPathCache.set(T, plain); return plain; }
+      const r1 = isDisc ? Math.sqrt((4 * Rpx * FADE_HI) / T[2]) : Math.sqrt(4 * pt.rad * FADE_HI);
+      if (!stops || !(r1 > SMALL)) { tipPathCache.set(T, plain); return plain; }
+      const key = isUhp ? Math.round(pt.u * 1e6) : Math.round(Math.atan2(T[1], T[0]) * 1e6);
+      let f = fans.get(key);
+      if (!f) fans.set(key, (f = { path: new Path2D(), x: pt.x, y: pt.y, r1, least: r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) }));
+      tipPathCache.set(T, f.path);
+      return f.path;
+    };
+    for (const [a, b, spread, tips] of segsShown) {
+      if (!isUhp && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
+      let ax, ay, bx, by;
+      if (isDisc) {
+        const ka = Rpx / (1 + a[2]), kb = Rpx / (1 + b[2]);
+        ax = cx + ka * a[0]; ay = cy - ka * a[1];
+        bx = cx + kb * b[0]; by = cy - kb * b[1];
+      } else {
+        projectInto(G, a, _proj); ax = _proj[0]; ay = _proj[1];
+        projectInto(G, b, _proj); bx = _proj[0]; by = _proj[1];
+      }
+      if (!Number.isFinite(ax + ay + bx + by)) continue;
+      if (!isUhp && bothBeyond(ax, ay, bx, by, W, H)) continue;
+      const hasAtInf = isUhp && tips && tips.some((T) => projectIdeal(G, T).atInf);
+      // (a line has nowhere more than four times its spread to itself: one with too little is not drawn at all)
+      if (!hasAtInf && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
+      if (isUhp && !hasAtInf && bothBeyond(ax, ay, bx, by, W, H)) continue;
+      p.generatorStroke = true;
+      const px = Math.hypot(bx - ax, by - ay);
+      if (px < 0.35) continue;
+      if (sample && !p.generatorLine && px >= 24) sample('mirror', ax, ay, bx, by);
+      let path = tips ? fanOf(tips[0]) : plain, next = tips && tips.length > 1 ? fanOf(tips[1]) : null, laid = false;
+      if (next === path) next = null;
+      path.moveTo(ax, ay);
+      if ((!isKlein && px > 9) || (isKlein && next)) {
+        let n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
+        const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
+        if (nn > 0) {
+          n0 /= nn; n1 /= nn; n2 /= nn;
+          const w = Math.sqrt(1 + n2 * n2), p0 = [(n2 * n0) / w, (n2 * n1) / w, w], v = [n1 * p0[2] - n2 * p0[1], n2 * p0[0] - n0 * p0[2], -(n0 * p0[1] - n1 * p0[0])];
+          const sa = Math.tanh(Math.asinh(a[0] * v[0] + a[1] * v[1] - a[2] * v[2]) / 2), sb = Math.tanh(Math.asinh(b[0] * v[0] + b[1] * v[1] - b[2] * v[2]) / 2), N = isKlein ? 1 : Math.max(2, Math.min(fastLod ? 12 : 48, Math.ceil(px / (fastLod ? 16 : 8))));
+          let part = 2;
+          if (next) {
+            const A = tips[0], B = tips[1], cA = p0[2] * A[2] - p0[0] * A[0] - p0[1] * A[1], cB = p0[2] * B[2] - p0[0] * B[0] - p0[1] * B[1];
+            part = Math.tanh(0.25 * Math.log(sb > sa ? cB / cA : cA / cB));
+            if (!((part - sa) * (sb - sa) > 0 && (sb - part) * (sb - sa) > 0)) part = (sa + sb) / 2;
+          }
+          // (in the disc and in the half-plane the stretch is an arc of a circle, and is laid as that arc: in one
+          // piece or, where one corner's fade hands over to the other's, in two. See arcOn. Until Thu 3 Dec 2026 it
+          // was straight pieces 8 px long, 16 px while the picture moved, and never fewer than two: a short stretch
+          // showed as a corner.)
+          const circ = isKlein || isBand || isRadial || !Number.isFinite(ax + ay + bx + by) ? null : circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2);
+          const segPt = (s) => {
+            const q = 1 - s * s, ch = (1 + s * s) / q, sh = (2 * s) / q;
+            const qx = p0[0] * ch + v[0] * sh, qy = p0[1] * ch + v[1] * sh, qz = p0[2] * ch + v[2] * sh;
+            if (isDisc) { const kk = Rpx / (1 + qz); return [cx + kk * qx, cy - kk * qy]; }
+            _projV[0] = qx; _projV[1] = qy; _projV[2] = qz; projectInto(G, _projV, _proj);
+            return [_proj[0], _proj[1]];
+          };
+          if (circ) {
+            let fx = ax, fy = ay;
             if (next) {
-              const A = tips[0], B = tips[1], cA = p0[2] * A[2] - p0[0] * A[0] - p0[1] * A[1], cB = p0[2] * B[2] - p0[0] * B[0] - p0[1] * B[1];
-              part = Math.tanh(0.25 * Math.log(sb > sa ? cB / cA : cA / cB));
-              if (!((part - sa) * (sb - sa) > 0 && (sb - part) * (sb - sa) > 0)) part = (sa + sb) / 2;
+              const [pxp, pyp] = segPt(part);
+              if (Number.isFinite(pxp + pyp)) { arcOn(path, fx, fy, pxp, pyp, circ.x, circ.y, circ.r); path = next; next = null; path.moveTo(pxp, pyp); fx = pxp; fy = pyp; }
             }
-            // (in the disc and in the half-plane the stretch is an arc of a circle, and is laid as that arc: in one
-            // piece or, where one corner's fade hands over to the other's, in two. See arcOn. Until Thu 3 Dec 2026 it
-            // was straight pieces 8 px long, 16 px while the picture moved, and never fewer than two: a short stretch
-            // showed as a corner.)
-            const circ = isKlein || isBand || isRadial || !Number.isFinite(ax + ay + bx + by) ? null : circleOf(G, isUhp, cx, cy, Rpx, n0, n1, n2);
-            const segPt = (s) => {
-              const q = 1 - s * s, ch = (1 + s * s) / q, sh = (2 * s) / q;
-              const qx = p0[0] * ch + v[0] * sh, qy = p0[1] * ch + v[1] * sh, qz = p0[2] * ch + v[2] * sh;
-              if (isDisc) { const kk = Rpx / (1 + qz); return [cx + kk * qx, cy - kk * qy]; }
-              _projV[0] = qx; _projV[1] = qy; _projV[2] = qz; projectInto(G, _projV, _proj);
-              return [_proj[0], _proj[1]];
-            };
-            if (circ) {
-              let fx = ax, fy = ay;
-              if (next) {
-                const [pxp, pyp] = segPt(part);
-                if (Number.isFinite(pxp + pyp)) { arcOn(path, fx, fy, pxp, pyp, circ.x, circ.y, circ.r); path = next; next = null; path.moveTo(pxp, pyp); fx = pxp; fy = pyp; }
-              }
-              if (!next) { arcOn(path, fx, fy, bx, by, circ.x, circ.y, circ.r); laid = true; }
-            } else for (let i = 1; i <= N; i++) {
-              const at = i < N ? sa + ((sb - sa) * i) / N : sb;
-              if (next && (at - part) * (sb - sa) >= 0) {
-                const [pxp, pyp] = segPt(part);
-                path.lineTo(pxp, pyp);
-                path = next; next = null; path.moveTo(pxp, pyp);
-              }
-              if (i === N) break;
-              const [pxa, pya] = segPt(at);
-              path.lineTo(pxa, pya);
+            if (!next) { arcOn(path, fx, fy, bx, by, circ.x, circ.y, circ.r); laid = true; }
+          } else for (let i = 1; i <= N; i++) {
+            const at = i < N ? sa + ((sb - sa) * i) / N : sb;
+            if (next && (at - part) * (sb - sa) >= 0) {
+              const [pxp, pyp] = segPt(part);
+              path.lineTo(pxp, pyp);
+              path = next; next = null; path.moveTo(pxp, pyp);
             }
+            if (i === N) break;
+            const [pxa, pya] = segPt(at);
+            path.lineTo(pxa, pya);
           }
         }
-        if (laid) continue;
-        if (next) { const x = (ax + bx) / 2, y = (ay + by) / 2; path.lineTo(x, y); path = next; path.moveTo(x, y); }
-        path.lineTo(bx, by);
       }
-      if (fans.size) ctx.lineCap = 'butt';
-      ctx.lineWidth = isFluid ? 1.1 : 1.3; ctx.strokeStyle = segInk; ctx.stroke(plain);
-      for (const f of fans.values()) {
-        const g = ctx.createRadialGradient(f.x, f.y, f.r1 * Math.sqrt(FADE_LO / FADE_HI), f.x, f.y, f.r1);
-        for (const st of f.least ? fadeStops(segInk, FADE_HI / FADE_LO, f.least) : stops) g.addColorStop(st[0], st[1]);
-        ctx.strokeStyle = g; ctx.stroke(f.path);
-      }
-      ctx.lineCap = 'round';
+      if (laid) continue;
+      if (next) { const x = (ax + bx) / 2, y = (ay + by) / 2; path.lineTo(x, y); path = next; path.moveTo(x, y); }
+      path.lineTo(bx, by);
     }
+    if (fans.size) ctx.lineCap = 'butt';
+    ctx.lineWidth = isFluid ? 1.1 : 1.3; ctx.strokeStyle = segInk; ctx.stroke(plain);
+    for (const f of fans.values()) {
+      const g = ctx.createRadialGradient(f.x, f.y, f.r1 * Math.sqrt(FADE_LO / FADE_HI), f.x, f.y, f.r1);
+      for (const st of f.least ? fadeStops(segInk, FADE_HI / FADE_LO, f.least) : stops) g.addColorStop(st[0], st[1]);
+      ctx.strokeStyle = g; ctx.stroke(f.path);
+    }
+    ctx.lineCap = 'round';
   }
 
   // ---- what Cut would do: the arc between the two chosen, and the cut round them
