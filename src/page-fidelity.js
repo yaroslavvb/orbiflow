@@ -42,19 +42,12 @@ export function createPageFidelity(deps) {
   const fluidMotion = (fluid) => fluid?.gl?.getMotionStats?.() ?? fluid?.stats?.();
   const paintMode = () => !!(((fluidy() || getFluid()?.hasOverlay?.()) && getFluid()?.isPainting?.()) || deps.isDrawPainting?.());
 
-  let skipLog = null, idleSleepCtrl = null, lastActiveAt = 0, idleTicks = 0;
-  let fidelityLastZoom = 1, lastGlRendererSeen = '', lastIdleFidelitySampleAt = 0, lastFidZoomAt = -1e9;
-  let skippedIdleFidelity = false, lastResKey = '', frameResChanged = false, prevGovTier = -1;
-  let cadenceBurstPos = -1, lastCadenceBurstAt = -1e9, hasSceneBaseline = false;
-  let pausedDyeWrites = null;
-  let prevNonFluidDrs = 1.0, prevNonFluidPpt = 1.0, prevNonFluidPrint = '', prevNonFluidPath = '';
-  let prevLodReduced = null, prevFastCollar = null, prevInLodStill = null, prevNonFluidSliding = null, prevNonFluidZooming = false;
-  let lastNonFluidTransitionKind = '';
-  let prevProbeRenderPath = '', prevDomainAtlasPpt = 1, prevProbeMoving = false, prevProbeBlur = false, prevProbeDrs = 1.0;
-  let mobileFidBatchSeq = 0, lastActiveDragMoveAt = -1e9, getUiFlagsFn = null;
-  let prev3dView = null, prevFidGrade = 'sharp';
-  let prevCanvasDimsKey = '', lastWavesProbeFrame = -1, lastWavesProbeAt = -1e9;
-  let wavesProbeCtx = null;
+  // What initTelemetry makes; null until then.
+  let skipLog = null, idleSleepCtrl = null, getUiFlagsFn = null;
+  // The pattern's streak: its last frame that moved, and the still ones since.
+  let lastActiveAt = 0, idleTicks = 0;
+  let frameResChanged = false;
+  const noteResChanged = () => { frameResChanged = true; };
 
   const isClocksBallActive = (printKind) => printKind === 'clocks' && getClocksView?.()?.getGpuMetrics?.()?.source === 'clocks-ball-gl';
   const activeRenderPath = (disc, printKind) => (isClocksBallActive(printKind) ? 'clocks-ball-gl' : (disc?.renderPath?.() || ''));
@@ -90,6 +83,7 @@ export function createPageFidelity(deps) {
       && !disc?.moving() && !disc?.holding() && !page.hand.glide && !page.hand.pendingSlide;
   };
 
+  let lastGlRendererSeen = '';
   function syncLateGlDevice(glHint = null) {
     if (lastGlRendererSeen) return;
     const gl = resolveCurrentGl(glHint);
@@ -165,6 +159,7 @@ export function createPageFidelity(deps) {
     pausedStarState.pending = null;
   }
   const riemannPole = createRiemannPoleMeter();
+  let pausedDyeWrites = null;
   const unfoldSeams = createUnfoldSeamMeter();
   function inspectUnfoldSeams(frame) {
     if (!isShown3() || isPageHiddenNow()) return;
@@ -240,6 +235,17 @@ export function createPageFidelity(deps) {
     }
   }
 
+  function restHandles() {
+    if (handleTimer !== null) { clearTimeout(handleTimer); handleTimer = null; }
+  }
+
+  function getSurfaceStats() {
+    if (!isShown3() || surfaceGuestActiveNow()) return null;
+    const stage = getStage(), stats = stage?.meshStats?.();
+    return handleSample && handleSample.stage === stage && handleSample.model === page.view.m
+      ? { ...stats, ...handleSample.sample } : stats || null;
+  }
+
   function resolveActive3dSnap() {
     if (typeof isShown3 === 'function' && !isShown3()) return null;
     const stage = getStage();
@@ -292,6 +298,8 @@ export function createPageFidelity(deps) {
     };
   }
 
+  let prev3dView = null;
+  const forget3dView = () => { prev3dView = null; };
   function sampleSurface3dGhosting(t, pace = null) {
     const snap = resolveActive3dSnap();
     if (!snap) { prev3dView = null; return null; }
@@ -342,11 +350,12 @@ export function createPageFidelity(deps) {
   }
 
   function endStreak(stream) {
-    if (!stream || stream === 'surface') prev3dView = null;
+    if (!stream || stream === 'surface') forget3dView();
     meterEndStreak(stream);
   }
 
   const initStats = getFluidInitStats();
+  let prevGovTier = -1;
   const governor = createGovernor({
     getGl: () => resolveCurrentGl(),
     isPhone: initStats?.isPhone ? true : undefined,
@@ -458,6 +467,7 @@ export function createPageFidelity(deps) {
     return null;
   }
 
+  let lastWavesProbeFrame = -1, lastWavesProbeAt = -1e9, wavesProbeCtx = null;
   function captureWavesProbe(fluid, opts) {
     if (isPageHiddenNow() || !isShown2() || typeof document === 'undefined') return;
     if (!c2El || c2El.width < 32 || c2El.height < 32) return;
@@ -519,6 +529,9 @@ export function createPageFidelity(deps) {
     return { ppt: wPpt, simPpt: wPpt, drsScale: wScale };
   }
 
+  let prevNonFluidDrs = 1.0, prevNonFluidPpt = 1.0, prevNonFluidPrint = '', prevNonFluidPath = '';
+  let prevLodReduced = null, prevFastCollar = null, prevInLodStill = null, prevNonFluidSliding = null;
+  let lastNonFluidTransitionKind = '';
   function sampleNonFluidFidelity({ slidingNow = false, exposurePx = 0, t } = {}) {
     const disc = getDisc(), m = page.view.m, print = page.print, fstate = getFstate(), lodGov = getLodGov();
     const ls = disc?.lodState ? disc.lodState() : null;
@@ -572,7 +585,7 @@ export function createPageFidelity(deps) {
       const collarChanged = prevFastCollar !== null && fastCollarNow !== prevFastCollar;
       const lodStillChanged = prevInLodStill !== null && inLodStillNow !== prevInLodStill;
       const slidingChanged = prevNonFluidSliding !== null && slidingNow !== prevNonFluidSliding && (collarChanged || reducedChanged);
-      if (sc !== prevNonFluidDrs) frameResChanged = true;
+      if (sc !== prevNonFluidDrs) noteResChanged();
       const drsSnapJump = Math.abs(sc - prevNonFluidDrs) >= 0.15;
       const scaleOrPptJump = Math.abs(sc - prevNonFluidDrs) >= 0.08
         || (prevNonFluidPpt > 0 && Math.abs(ppt - prevNonFluidPpt) / Math.max(1, prevNonFluidPpt) >= 0.14);
@@ -645,8 +658,9 @@ export function createPageFidelity(deps) {
     // watchSize: the renderer's own count of the frame, and whether the picture has another size
     gpuMFrame: null, dimensionsChanged: false,
     // readScene: what flows (the Waves, or the dye of the Jets and the Fluid; fm and stepClock are the dye solver's), whether it is
-    // paused and no brush can change it, and which meters look at it
+    // paused and no brush can change it
     isWavesNow: false, dyeNow: false, fm: null, stepClock: null, printPaused: false, pausedNow: false,
+    // aimSceneMeters: the Jets' meter (a replay's own, or the page's), and which of the scene's meters look at this frame
     jets: null, trackJets: false, watchJoin: false, tcDye: null,
     // sampleFlow: a quality switch in this frame, the scene's picture (null: none to read), and one that nothing moves
     hadQualityTransition: false, sceneTex: null, steady: false,
@@ -654,6 +668,7 @@ export function createPageFidelity(deps) {
     drewNonFluid2ThisFrame: false, drewSurface3ThisFrame: false,
   });
 
+  let lastActiveDragMoveAt = -1e9;
   /** The pattern's streak of moving frames goes on with a drawn one, and ends a little after the last; a hand that has just moved and still holds the picture keeps it. */
   function noteStreak(f) {
     const { ctx, t, activeDraw, disc, fstate } = f;
@@ -690,6 +705,7 @@ export function createPageFidelity(deps) {
     f.isFluidNow = isFluidNow; f.box = box; f.slidingNow = slidingNow;
   }
 
+  let fidelityLastZoom = 1;
   /** How far the picture went since the last frame that was measured. A jump of the labels on the way is the page's fault, and told. */
   function measureCamera(f) {
     const { ctx, t, m, disc, box, fidSnap, patZoom, activeDraw, isFluidNow, shown2Now, slidingNow } = f;
@@ -820,6 +836,7 @@ export function createPageFidelity(deps) {
     f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask;
   }
 
+  let lastFidZoomAt = -1e9, prevNonFluidZooming = false;
   /** What of the frame's motion was a zoom, and all of it as one step in px. */
   function measureTravel(f) {
     const { t, fstate, camMotion, fidSnap, isFluidNow, shown2Now } = f;
@@ -871,6 +888,7 @@ export function createPageFidelity(deps) {
     }
   }
 
+  let prevCanvasDimsKey = '', lastResKey = '';
   /** The size of the canvases and of the renderer's own buffers: another one than the last frame's ends what is compared pixel by pixel. */
   function watchSize(f) {
     const { activeDraw } = f;
@@ -892,21 +910,23 @@ export function createPageFidelity(deps) {
     f.gpuMFrame = gpuMFrame; f.dimensionsChanged = dimensionsChanged;
   }
 
-  /** What flows in the picture, and which of the scene's meters look at it in this frame; the others are told that it broke off. */
+  /** What flows in the picture, and whether it stands still for a pause. */
   function readScene(f) {
-    const { t, m, print, disc, fluid, playCtrl, fstate, activeDraw, isFluidNow, shown2Now, dimensionsChanged } = f;
+    const { fluid, playCtrl, isFluidNow } = f;
     // A running dye solver supplies the scene in both Jets and Fluid.
     // Waves shares the loop but has no advected dye.
     const isWavesNow = isFluidNow && !!fluid.isWaves?.(), dyeNow = isFluidNow && !isWavesNow;
-    // The flow meter stops on pause. A moving camera can still erase the
-    // frozen picture by repeatedly filtering its fine dye into a new grid.
     const fm = dyeNow ? fluid.getFidelityMetrics() : null;
     const stepClock = dyeNow ? fluid.getStepClock?.() : null;
     const printPaused = dyeNow && !!playCtrl.isPrintPaused?.(), pausedNow = printPaused && !paintMode();
-    if (!dyeNow || !activeDraw || dimensionsChanged) {
-      cadenceBurstPos = -1;
-      if (!dyeNow || dimensionsChanged) hasSceneBaseline = false;
-    }
+    f.isWavesNow = isWavesNow; f.dyeNow = dyeNow; f.fm = fm; f.stepClock = stepClock; f.printPaused = printPaused; f.pausedNow = pausedNow;
+  }
+
+  /** Which of the scene's meters look at the picture in this frame; the others are told that it broke off. */
+  function aimSceneMeters(f) {
+    const { t, m, print, disc, fluid, fstate, isFluidNow, shown2Now, isWavesNow, dyeNow, fm, printPaused, pausedNow } = f;
+    // The flow meter stops on pause. A moving camera can still erase the
+    // frozen picture by repeatedly filtering its fine dye into a new grid.
     const held = fm?.childActive && pausedNow && (fstate.didMove || fstate.zoomChanged);
     if (held && pausedDyeWrites !== null && fm.dyeReprojections > pausedDyeWrites) {
       fidelity.recordAnomaly('paused-dye-reprojection', { source: print?.kind, cooldownMs: 2000 });
@@ -925,10 +945,8 @@ export function createPageFidelity(deps) {
       disc.euclidChart === 'ring' && !isPageHiddenNow();
     if (!watchJoin) ring.frame(null);
     if (!trackJets) jets?.interrupt();
-    if (!pausedNow) resetPausedStarProbe();
     const tcDye = trackJets && fluid.isJetsOn?.() && fluid.getTcDye?.();
     if (!tcDye) (jets || jetMotion).tc.interrupt();
-    f.isWavesNow = isWavesNow; f.dyeNow = dyeNow; f.fm = fm; f.stepClock = stepClock; f.printPaused = printPaused; f.pausedNow = pausedNow;
     f.jets = jets; f.trackJets = trackJets; f.watchJoin = watchJoin; f.tcDye = tcDye;
   }
 
@@ -940,7 +958,7 @@ export function createPageFidelity(deps) {
       if (!slidingNow || tr.abrupt || tr.kind !== 'init') fidelity.noteTransition(tr.kind, tr);
       if (QUALITY_TRANSITION_KINDS.has(tr.kind) && !(tr.kind === 'child-init' && tr.initial)) {
         hadQualityTransition = true;
-        if (tr.fromPx && tr.toPx && tr.fromPx !== tr.toPx) frameResChanged = true;
+        if (tr.fromPx && tr.toPx && tr.fromPx !== tr.toPx) noteResChanged();
         skipLog?.recordTierChange?.(tr);
       }
     }
@@ -1250,6 +1268,17 @@ export function createPageFidelity(deps) {
     }
   }
 
+  let cadenceBurstPos = -1, lastCadenceBurstAt = -1e9, hasSceneBaseline = false;
+  let lastIdleFidelitySampleAt = 0, skippedIdleFidelity = false, mobileFidBatchSeq = 0;
+  /** A frame that shows no scene, or one of another size, ends the burst, and what the next one would be compared with. */
+  function restScene(f) {
+    const { activeDraw, dyeNow, dimensionsChanged } = f;
+    if (!dyeNow || !activeDraw || dimensionsChanged) {
+      cadenceBurstPos = -1;
+      if (!dyeNow || dimensionsChanged) hasSceneBaseline = false;
+    }
+  }
+
   /** The scene's picture is read, frame against frame (fidelity.js, sampleFrame): on every frame of a desk's machine; on a phone or a tablet while something moves, and now and then. */
   function sampleScene(f) {
     const { ctx, t, print, disc, playCtrl, fstate, lodGov, glide, box, blurNow, camMotion, activeDraw, isHyperbolicDisc, isUhPlane, slidingNow, fidZoomingNow, dimensionsChanged, fm, stepClock, hadQualityTransition, sceneTex, pausedNow } = f;
@@ -1417,6 +1446,7 @@ export function createPageFidelity(deps) {
     }
   }
 
+  let prevProbeRenderPath = '', prevDomainAtlasPpt = 1, prevProbeMoving = false, prevProbeBlur = false, prevProbeDrs = 1.0;
   /** The pattern's own look, where no flow draws it: what its painter switched since the frame before, handed to the probe that reads the canvas. */
   function probePattern(f) {
     const { ctx, t, m, print, disc, fstate, blurNow, activeDraw, camMotion, chartNow, discMask, isHyperbolicDisc, isUhPlane, isFluidNow, shown2Now, slidingNow, fidZoomingNow, nonFluidZoomSettled, drewNonFluid2ThisFrame } = f;
@@ -1469,6 +1499,7 @@ export function createPageFidelity(deps) {
     disc.clearGlFrameDrawn?.();
   }
 
+  let prevFidGrade = 'sharp';
   /** The frame's books: the camera is measured from here on, and a grade that changed is told to the episode. */
   function closeFrame(f, camAcc, cameraSnap) {
     const { patZoom, isFluidNow, activeDraw } = f;
@@ -1499,6 +1530,9 @@ export function createPageFidelity(deps) {
     sampleDrag(f);
     watchSize(f);
     readScene(f);
+    restScene(f);
+    if (!f.pausedNow) resetPausedStarProbe();
+    aimSceneMeters(f);
     samplePicture(f);
     f.lodGov.justRestored = false;
     noteDrawn(f);
@@ -1584,12 +1618,7 @@ export function createPageFidelity(deps) {
       },
       getDeviceClass: () => governor?.snapshot()?.gpuClass || '',
       getGpuMetrics: () => activeGpuMetrics(),
-      getSurfaceStats: () => {
-        if (!isShown3() || surfaceGuestActiveNow()) return null;
-        const stage = getStage(), stats = stage?.meshStats?.();
-        return handleSample && handleSample.stage === stage && handleSample.model === page.view.m
-          ? { ...stats, ...handleSample.sample } : stats || null;
-      },
+      getSurfaceStats,
       onTabReturn: (info) => {
         if (!info) return;
         const print = page.print;
@@ -1639,7 +1668,7 @@ export function createPageFidelity(deps) {
       onSleep: ({ afterMs }) => {
         loop.setPaused(true);
         rafGate.pause();
-        if (handleTimer !== null) { clearTimeout(handleTimer); handleTimer = null; }
+        restHandles();
         meter.clearFidelityReadbackTimer?.();
         meter.clearSurfaceProbe?.();
         jetMotion?.interrupt?.();
