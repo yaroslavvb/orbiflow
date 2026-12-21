@@ -22,6 +22,12 @@ function isGlLost(gl) {
   return !gl || (typeof gl.isContextLost === 'function' && gl.isContextLost());
 }
 
+/** Call a function of the caller's, where there is one: what it throws is not this module's. */
+function tell(fn, ...args) {
+  if (typeof fn !== 'function') return;
+  try { fn(...args); } catch { /* ignore */ }
+}
+
 function safeDeleteProgram(gl, progObj) {
   if (!gl || !progObj) return;
   const p = progObj.prog || progObj;
@@ -87,9 +93,7 @@ export function createShaderCompileManager({
 
   function notify() {
     const snap = getState();
-    for (const fn of listeners) {
-      try { fn(snap); } catch { /* ignore listener errors */ }
-    }
+    for (const fn of listeners) tell(fn, snap);
     if (!snap.active && idleWaiters.length) {
       const waiters = idleWaiters.splice(0, idleWaiters.length);
       for (const resolve of waiters) resolve(snap);
@@ -116,9 +120,7 @@ export function createShaderCompileManager({
   function subscribe(fn, { immediate = false } = {}) {
     if (typeof fn !== 'function') return () => {};
     listeners.add(fn);
-    if (immediate) {
-      try { fn(getState()); } catch { /* ignore */ }
-    }
+    if (immediate) tell(fn, getState());
     return () => { listeners.delete(fn); };
   }
 
@@ -159,26 +161,23 @@ export function createShaderCompileManager({
       notify();
     };
 
+    const advanceBy = (n, failed) => {
+      if (closed) return;
+      const step = Math.max(0, Math.min(job.total - job.done, Math.round(Number(n) || 0)));
+      if (!step) return;
+      job.done += step;
+      sessionDone += step;
+      if (failed) {
+        job.failed += step;
+        sessionFailed += step;
+      }
+      notify();
+    };
+
     return {
       id,
-      advance(n = 1) {
-        if (closed) return;
-        const step = Math.max(0, Math.min(job.total - job.done, Math.round(Number(n) || 0)));
-        if (!step) return;
-        job.done += step;
-        sessionDone += step;
-        notify();
-      },
-      failItem(n = 1) {
-        if (closed) return;
-        const step = Math.max(0, Math.min(job.total - job.done, Math.round(Number(n) || 0)));
-        if (!step) return;
-        job.done += step;
-        job.failed += step;
-        sessionDone += step;
-        sessionFailed += step;
-        notify();
-      },
+      advance(n = 1) { advanceBy(n, false); },
+      failItem(n = 1) { advanceBy(n, true); },
       setLabel(nextLabel) {
         if (closed || !nextLabel) return;
         job.label = String(nextLabel);
@@ -213,7 +212,6 @@ export function createShaderCompileManager({
       if (typeof onDone === 'function') onDone([], []);
       return {
         cancel() {},
-        isDone: () => true,
         isCancelled: () => false,
         promise: Promise.resolve({ cancelled: false, results: [], errors: [] }),
       };
@@ -261,9 +259,7 @@ export function createShaderCompileManager({
       clearTimer();
       cleanupAll(true);
       task.cancel();
-      if (typeof onCancel === 'function') {
-        try { onCancel(); } catch { /* ignore */ }
-      }
+      tell(onCancel);
       resolvePromise({ cancelled: true, results: [], errors: [] });
     }
 
@@ -273,9 +269,7 @@ export function createShaderCompileManager({
       clearTimer();
       cleanupAll(true);
       task.fail();
-      if (typeof onError === 'function') {
-        try { onError(err); } catch { /* ignore */ }
-      }
+      tell(onError, err);
       resolvePromise({ cancelled: false, error: err, results: [], errors });
     }
 
@@ -285,18 +279,14 @@ export function createShaderCompileManager({
       clearTimer();
       // onDone may queue a follow-up warm-up. Keep the batch active
       // through that handoff so whenIdle() never observes a false gap.
-      try { onDone?.(results, errors); } catch (err) {
-        if (typeof onError === 'function') {
-          try { onError(err); } catch { /* ignore */ }
-        }
-      }
+      try { onDone?.(results, errors); } catch (err) { tell(onError, err); }
       task.finish();
       resolvePromise({ cancelled: false, results, errors });
     }
 
     function checkAborted() {
       if (finished) return true;
-      if (cancelled || isGlLost(gl) || (typeof isCancelled === 'function' && isCancelled())) {
+      if (isGlLost(gl) || (typeof isCancelled === 'function' && isCancelled())) {
         abortCancelled();
         return true;
       }
@@ -315,9 +305,7 @@ export function createShaderCompileManager({
       results[idx] = null;
       if (allowItemError) {
         task.failItem(1);
-        if (typeof onItem === 'function') {
-          try { onItem(idx, null, err); } catch { /* ignore */ }
-        }
+        tell(onItem, idx, null, err);
         return true;
       }
       abortError(err);
@@ -364,7 +352,7 @@ export function createShaderCompileManager({
         while (i < staged.length) {
           if (checkAborted()) return;
           const entry = staged[i];
-          let readyNow = false;
+          let readyNow;
           try {
             readyNow = Boolean(gl.getProgramParameter(entry.st.prog, parallelExt.COMPLETION_STATUS_KHR));
           } catch (err) {
@@ -439,7 +427,6 @@ export function createShaderCompileManager({
 
     return {
       cancel() { abortCancelled(); },
-      isDone: () => finished,
       isCancelled: () => cancelled,
       promise,
     };
@@ -460,33 +447,30 @@ export function createShaderCompileManager({
     const list = Array.isArray(steps) ? steps : [];
     if (list.length === 0) {
       if (typeof onDone === 'function') onDone();
-      return { cancel() {}, isDone: () => true, promise: Promise.resolve({ cancelled: false }) };
+      return { cancel() {}, promise: Promise.resolve({ cancelled: false }) };
     }
     const task = label ? beginTask(label, list.length, { priority }) : null;
     let idx = 0;
     let timerId = 0;
     let finished = false;
-    let cancelled = false;
     let resolvePromise = null;
     const promise = new Promise((resolve) => { resolvePromise = resolve; });
 
     function cancel() {
       if (finished) return;
       finished = true;
-      cancelled = true;
       if (timerId) { clearSchedule(timerId); timerId = 0; }
       if (task) task.cancel();
-      if (typeof onCancel === 'function') { try { onCancel(); } catch { /* ignore */ } }
+      tell(onCancel);
       resolvePromise({ cancelled: true });
     }
 
     function tick() {
       timerId = 0;
       if (finished) return;
-      if (cancelled || (typeof isCancelled === 'function' && isCancelled())) { cancel(); return; }
       const t0 = now();
       while (idx < list.length) {
-        if (cancelled || (typeof isCancelled === 'function' && isCancelled())) { cancel(); return; }
+        if (finished || (typeof isCancelled === 'function' && isCancelled())) { cancel(); return; }
         try { list[idx](); } catch { /* ignore individual warmup failures */ }
         idx++;
         if (task) task.advance(1);
@@ -497,12 +481,12 @@ export function createShaderCompileManager({
       }
       finished = true;
       if (task) task.finish();
-      if (typeof onDone === 'function') { try { onDone(); } catch { /* ignore */ } }
+      tell(onDone);
       resolvePromise({ cancelled: false });
     }
 
     timerId = schedule(tick, 0);
-    return { cancel, isDone: () => finished, promise };
+    return { cancel, promise };
   }
 
   return {
