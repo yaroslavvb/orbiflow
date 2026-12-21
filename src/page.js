@@ -9,50 +9,40 @@ import { loop, request, later } from './loop.js';
 import { perf } from './perf.js';
 import { getFlags, onFlagsChange, defineFlag, flag } from './flags.js';
 import { getKnobs, onKnobsChange } from './knobs.js';
-import { makeModel, parseSignature, refreshView, encode, decode, viewToken, endTokens, featuresOf, sigOf, sigText, COLORS } from './model.js';
+import { makeModel, parseSignature, encode, decode, endTokens, sigOf, sigText, COLORS } from './model.js';
 import { setSceneDefer } from './pattern.js';
 import { subtilingName } from './subtiling.js';
-import { sizesFor, cornerSizes, placesFor, polysFor, figuresFor, cornerFigure, kaleidoPolys, CORNER_SIZE } from './commas.js';
-import { isMotif, takesTc } from './motifs.js';
-import { PRINTS, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, figured, isWoven, jetsLike, enginePrint, entryOf, defaultPrintOf, noPrintOn, poorOnFrieze, canUseFnPrint } from './print-kinds.js';
-import { build, layoutToken, layoutFrom } from './figure.js';
+import { takesTc } from './motifs.js';
+import { PRINTS, figured, isWoven, jetsLike, enginePrint, entryOf, defaultPrintOf, noPrintOn } from './print-kinds.js';
 import { createStage3 } from './gl3.js';
 import { parseHexRgb } from './gl-math.js';
 import { createDisc } from './disc.js';
 import { createFluidLoop } from './fluid-loop.js';
 import { CHARTS_OFFERED, CHARTS_MORE, chartOf, isRadialChart } from './chart.js';
-import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart } from './hyp-deep-zoom.js';
-import { standOnBand } from './band-line.js';
 import { sphereChartOf } from './sphere-chart.js';
-import { euclidSubtype, defaultEuclidChart, euclidChartOf, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
-import { JETS_VISCOSITY } from './viscosity.js';
-import { mul, inv, tidy, ORIGIN } from './hyp.js';
-import { keyOf, cusped, funnelled, areaOfState } from './tree.js';
+import { euclidChartOf, isFrieze, isRosette } from './euclid-chart.js';
+import { ORIGIN } from './hyp.js';
+import { keyOf, cusped, funnelled } from './tree.js';
 import { isIosThirdPartyWebKit, createIos120HzController } from './vendor/motion/ios-120hz.js';
 import { createMotionPacer, parseMotionConfig } from './vendor/motion/motion-60hz.js';
 import { parseSoftSizes, setSoftSizes } from './exposure.js';
-import { modelOfEuclid, ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclidean.js';
 import { describe, legendOf } from './describe.js';
 import { createAbout } from './about.js';
 import { CARDS, sigOfCard } from './cards.js';
-import { patchOf } from './zipword.js';
-import { stepCountOf } from './zipview.js';
-import { tcSigOf, tcAddressText } from './fluid-domain.js';
-import { tcGet, tcSet, tcClear, tcParse, tcSetLiveTest } from './tc-store.js';
+import { tcSetLiveTest } from './tc-store.js';
 import { parseToplineParam } from './page-meter.js';
 import { tcKeyOff } from './tc-ui.js';
 import { toyOf } from './toy.js';
 import { createPlayController } from './play-controller.js';
-import { createViewsUI, createFunnelAim, AIM } from './page-views.js';
+import { createViewsUI, createFunnelAim } from './page-views.js';
 import { createSceneHelper, WEAVE } from './page-scene.js';
 import { createCardsUI } from './page-cards.js';
-import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-address.js';
 import { createPaneBridge } from './page-pane.js';
 import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
 import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, installViewPop, createPrintMenuUI, installPenHover, installPageInputListeners, holdOpens } from './page-ui-input.js';
 import { specialPointsOf } from './centre-pop.js';
-import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow, setRadialParam, startRadialParams } from './radial-chart.js';
+import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
 import { printedShape } from './printed-shapes.js';
 import { createSurfaceViews } from './page-surface-views.js';
@@ -71,6 +61,12 @@ import { createPageCuts } from './page-cuts.js';
 import { createPagePlaces } from './page-places.js';
 import { createPageTimeColor } from './page-time-color.js';
 import { createPageCopies } from './page-copies.js';
+import { createPageFigures } from './page-figures.js';
+import { createPagePrint } from './page-print.js';
+import { createPageUrl } from './page-url.js';
+import { createPageLoad } from './page-load.js';
+import { createPageTheme } from './page-theme.js';
+import { createPageBoot } from './page-boot.js';
 
 // The page's state (page-state.js), made here and handed whole to the parts.
 const page = createPageState();
@@ -111,34 +107,12 @@ const FULL = 'https://yaroslavvb.github.io/orbiflow/';
 /** An end as the engine names it, from anything that carries one (a tap's hit, a piece's end). */
 const endOf = (e) => (e.f !== undefined ? { f: e.f } : e.k !== undefined ? { k: e.k } : e.s !== undefined ? { c: e.c, s: e.s } : { c: e.c });
 const RGB = COLORS.map(parseHexRgb);
-const THEME_KEY = 'fn_theme_v1', rootEl = document.documentElement;
-const FRAMED_ELSEWHERE = (() => { try { if (window.parent === window) return false; void window.parent.location.href; return false; } catch { return true; } })();
-const urlTheme = (() => {
-  try {
-    const sp = new URLSearchParams(location.search || '');
-    const hp = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
-    const v = hp.get('theme') || sp.get('theme');
-    return v === 'light' || v === 'dark' ? v : '';
-  } catch { return ''; }
-})();
-// Default dark everywhere (standalone GitHub Pages and framed Spacesheep; his notes of Fri 4 Dec 20:13,
-// Mon 7 Dec 21:16, and Fri 11 Dec 14:26), honoring explicit ?theme=light/#theme=light or stored 'light'
-// override (setTheme('light')). Shared THEME_KEY keeps yaroslavvb.github.io pages in lockstep.
-if (urlTheme) rootEl.dataset.theme = urlTheme;
-else if (FRAMED_ELSEWHERE) rootEl.dataset.theme = 'dark';
-else {
-  let kept = null;
-  try { kept = localStorage.getItem(THEME_KEY); if (kept !== 'light' && kept !== null) localStorage.removeItem(THEME_KEY); } catch { /* nothing kept */ }
-  rootEl.dataset.theme = kept === 'light' ? 'light' : 'dark';
-}
-const isDark = () => (rootEl.dataset.theme === 'light' ? false : true);
-function setTheme(want) {
-  if (want !== 'dark' && want !== 'light') return;
-  if (pageFidelity) pageFidelity.fidelity.suppress(450);
-  rootEl.dataset.theme = want;
-  try { if (want === 'dark') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, 'light'); } catch { /* ignore */ }
-  theme();
-}
+const rootEl = document.documentElement;
+const { FRAMED_ELSEWHERE, isDark, setTheme, theme } = createPageTheme({
+  page, rootEl, getFluid: () => fluid, getStage: () => stage, getPageFidelity: () => pageFidelity,
+  getZipView: (...a) => getZipView(...a), getUnfView: (...a) => getUnfView(...a), getDrawView: () => drawView,
+  getDrawUi: () => drawUi,
+});
 const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let fluid = null;
@@ -163,7 +137,7 @@ const {
   activeSphereChart, activeEuclidChart, activeChart, onBand, patZoomMin, patZoomMax, clampPatZoom, lockedRosette,
   viewOf, cutNo, isFeat, label,
 } = ask;
-const HOME_HASH = 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1';
+const { ensureCommas, layCorners, sizeFigures, figureTheta } = createPageFigures({ page, ask });
 
 const spans = {
   spanCollars: perf.registerStage('collars'),
@@ -189,9 +163,16 @@ setSoftSizes(parseSoftSizes(INITIAL_SEARCH, INITIAL_HASH));
 loop.setPacer(motionPacer);
 motionPacer.probeDisplayHz(14);
 
-const inCrossOriginFrameEarly = (() => { try { return window.parent !== window; } catch { return true; } })();
+const framed = (() => { try { return window.parent !== window; } catch { return true; } })();
+const { noteFresh, fullAddress, address, touch, openLook } = createPageUrl({
+  page, ask, getFluid: () => fluid, framed, getStage: () => stage, getDisc: () => disc, getPageFidelity: () => pageFidelity,
+  getSurfaceViews: () => surfaceViews, getAbout: () => about, ensureLayoutFresh: (...a) => ensureLayoutFresh(...a),
+  defaultTabOf: (...a) => defaultTabOf(...a), getGuestKinds: () => guestKinds, zipNow: (...a) => zipNow(...a),
+  unfNow: (...a) => unfNow(...a), getPlayCtrl: () => playCtrl, keptPlace: (...a) => keptPlace(...a), load: (...a) => load(...a),
+  getViscosity: (...a) => getViscosity(...a), getClocksView: () => clocksView, getDrawView: () => drawView,
+});
 const coiCtrl = createIos120HzController({
-  inCrossOriginFrame: inCrossOriginFrameEarly, swUrl: './orbiflow-coi-sw.js',
+  inCrossOriginFrame: framed, swUrl: './orbiflow-coi-sw.js',
   restoreKey: 'orbiflow_coi_restore_v1', metaKey: 'orbiflow_coi_meta_v1', autoRelockKey: 'orbiflow_ios_auto_relock_v1',
   scopeHint: 'orbiflow',
   beforeNavigate: () => { if (typeof flushSlide === 'function') flushSlide(false); if (typeof address === 'function') address(); if (typeof pageFidelity !== 'undefined') pageFidelity.getSkipLog()?.flush('pagehide'); },
@@ -515,6 +496,14 @@ let sigFieldCtrl = null;
 const { cutName, say, forgetSaid, sayAnew } = createPageWords({
   page, ask, els, $, IS_IOS_WK_THIRD_PARTY, fluid, syncDecOff: (...a) => syncDecOff(...a), getSceneCtrl: () => sceneCtrl,
 });
+const { syncTorus, setPrint } = createPagePrint({
+  page, ask, els, stage2, disc, getPageLoop: () => pageLoop, pageFidelity, fidelity, markViewSwitch,
+  getSurfaceViews: () => surfaceViews, getPrintMenuUI: () => printMenuUI, ensureGeoFresh: (...a) => ensureGeoFresh(...a),
+  invalidateLayouts: (...a) => invalidateLayouts(...a), redrawAll: (...a) => redrawAll(...a), setChart: (...a) => setChart(...a),
+  syncRingCopies: (...a) => syncRingCopies(...a), getPlayCtrl: () => playCtrl, address,
+  closePrintMenu: (...a) => closePrintMenu(...a), syncPrintUI: (...a) => syncPrintUI(...a), getTcDialog: () => tcDialog,
+  clocksSync: (...a) => clocksSync(...a),
+});
 const {
   ensureGeoFresh, ensureLayoutFresh, unslide, carvedSide, promote, movedInSight, hint, finishMoves, refreshPreview, choose, slide,
   flushSlide, cutNow, joinNow,
@@ -707,302 +696,7 @@ const cardsUI = createCardsUI({
   page,
 });
 const { buildCards, syncCards } = cardsUI;
-
-const EYE0 = { az: -0.32, el: 0.2, zoom: 1, roll: 0 };
-let fresh = { key: '', v: '', g: '' };
 page.layout.urlDebug = parseToplineParam('', typeof location !== 'undefined' ? location.hash : '');
-function fullAddress() {
-  ensureLayoutFresh();
-  const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true;
-  return buildFullAddress({
-    m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
-    print, marksOn: marksOn(), marksDefault: marksDefault(),
-    jetsLook: fluid.getJetsLook(), jetsViscosity: getViscosity(), jetWells: fluid.wellOverride(), jetStyle: fluid.getJetStyle(), tc: tcAddressText(page.view.m), waveInks: fluid.getWaveInks(),
-    patZoom: page.view.patZoom, viewOffset: disc.viewOffset(),
-    deepZoom: disc.deep ? disc.deep() : null,
-    deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,
-    deepPerm: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.colorPerm : null,
-    deepBaseUnit: disc.RpxBase ? disc.RpxBase() : 400,
-    riemannView: page.view.riemannView, stageView: stage.view, eye0: EYE0, sv: surfaceViews.addressId(page.layout.mainTab),
-    unpainted: print.torusMode === 'plane', sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf,
-    decomposing: page.layout.decomposing, aboutToken: about ? about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
-    guestKind: guestKinds.kind(),
-    zipPos: zipNow() ? zipNow().pos() : null,
-    unfPos: unfNow() ? unfNow().pos() : null,
-    playPath: playCtrl.getPath(), centreAt: keptPlace()?.id ?? null, isPlayingGo: playCtrl.isOn(),
-    printPaused: playCtrl.isPrintPaused(),
-    printTime: print.kind === 'clocks' ? clocksView.pausedAt() : print.kind === 'draw' ? drawView.pausedAt() : fluid.getWaveTime(),
-    debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,
-  });
-}
-const framed = (() => { try { return window.parent !== window; } catch { return true; } })();
-let addrTimer = 0;
-function address() {
-  clearTimeout(addrTimer); addrTimer = 0;
-  if (page.figure.phases.length || page.hand.glide) { addrTimer = setTimeout(address, 300); return; }
-  const now = performance.now();
-  if (page.hand.pendingSlide || now < page.hand.slideUntil) { addrTimer = setTimeout(address, Math.max(80, Math.ceil(page.hand.slideUntil - now) + 20)); return; }
-  if (disc && (disc.hasHand() || disc.moving())) { addrTimer = setTimeout(address, 250); return; }
-  let a;
-  try { a = fullAddress(); } catch { return; }
-  if (a === page.layout.addrLast) return;
-  const previous = page.layout.addrLast;
-  page.layout.addrLast = a;
-  try { history.replaceState(null, '', '#' + a); } catch { /* ignore */ }
-  // Zip can cover the Surface without another draw of the canvas.
-  if (previous && !page.figure.addrQuiet) pageFidelity.getSkipLog()?.onAddressChange('#' + previous);
-  if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
-}
-function touch() { if (!addrTimer) addrTimer = setTimeout(address, 350); }
-function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, clampPatZoom, defaultTabOf }); }
-function openLook(model, hash) { const look = lookOf(hash, model); load(model, { look, saved: /(?:^|[#&])v=./.test(hash) }); if (look.go && !playCtrl.takeUp({})) address(); }
-
-const commaSizeCache = new Map();
-let commasBuiltFor = null, commasBuiltStyle = '';
-function ensureCommas() {
-  if (!page.view.m || page.view.m.kind === 'S' || page.view.m.kind === 'B') return;
-  const style = styleOf();
-  if (commasBuiltFor === page.view.m && commasBuiltStyle === style && print.polys && print.polys.length === page.view.feats.length) return;
-  if (isMotif(style)) { const got = figuresFor(page.view.m, print.size, style); print.polys = got.polys; print.under = got.under; }
-  else { print.polys = polysFor(page.view.m, print.size); print.under = null; }
-  commasBuiltFor = page.view.m; commasBuiltStyle = style;
-}
-function layCorners(corners) {
-  const style = styleOf();
-  if (!isMotif(style)) { print.corner = corners.map((p, k) => kaleidoPolys(p, print.cornerSize[k] ?? CORNER_SIZE)); print.cornerUnder = null; return; }
-  const got = corners.map((p, k) => cornerFigure(style, p, print.cornerSize[k] ?? CORNER_SIZE));
-  print.corner = got.map((g) => g.polys); print.cornerUnder = got.map((g) => g.under);
-}
-function sizeFigures(look) {
-  commasBuiltFor = null;
-  print.polys = []; print.under = null; print.corner = []; print.cornerUnder = null;
-  if (page.view.m.kind === 'S' || page.view.m.kind === 'B') { print.size = []; print.shift = []; print.cornerSize = []; return; }
-  const style = styleOf(), sk = sigText(page.view.m) + '|' + style;
-  let cachedSz = commaSizeCache.get(sk);
-  if (!cachedSz) {
-    const freshM = !look ? page.view.m : makeModel(sigOf(page.view.m));
-    cachedSz = { size: sizesFor(freshM, style), cornerSize: cornerSizes(freshM, style), shift: [] };
-    if (isMotif(style) && freshM.kind === 'H') { const at = placesFor(freshM, cachedSz.size, style, cachedSz.cornerSize); cachedSz.size = at.size; cachedSz.shift = at.shift; if (at.cornerSize) cachedSz.cornerSize = at.cornerSize; }
-    if (commaSizeCache.size >= 64) commaSizeCache.clear();
-    commaSizeCache.set(sk, cachedSz);
-  }
-  print.size = cachedSz.size; print.shift = cachedSz.shift || []; print.cornerSize = cachedSz.cornerSize;
-}
-function figureTheta() {
-  if (!isMotif(print.kind) || !figured(print.kind) || !print.shift.some((s) => s)) return print.theta;
-  return print.theta.map((t, i) => (t || 0) + (print.shift[i] || 0));
-}
-
-function load(model, { keepField = false, look = null, card = null, saved = false } = {}) {
-  fidelity.suppress(450);
-  pageFidelity.resetFidelityZoom(look && Number.isFinite(look.zoom) && look.zoom > 0 ? look.zoom : 1);
-  const jetsWere = page.choice.marksHis !== null && !marksDefault();
-  const keepGo = look ? null : playCtrl.asked();
-  endStreak();
-  if (typeof governor.resetForSwitch === 'function') governor.resetForSwitch();
-  governor.resetWindow();
-  governor.suppressMotionAdaptation(1500);
-  page.choice.card = card; page.hand.pendingSlide = null; page.view.geoStale = false; page.figure.layoutStale = false; page.hand.probedSlideId = null;
-  clearTimeout(page.hand.slideRestTimer); page.hand.slideRestTimer = 0; page.hand.slideUntil = 0;
-  page.pane.collarFast = false; paneBridge.buildAt = 0;
-  pageLoop.invalidateBareFluidRimKey(); page.pane.scStale = true; page.pane.scOnlyLines = false; page.pane.tagsSeeded = false;
-  pageLoop.invalidateMarkUnits();
-  fluid.resetOnLoad(look?.wells ?? null); sceneCtrl.resetKagome(); closePrintMenu(false);
-  if (look) playCtrl.setPrintPaused(look.printPaused, look.print === 'clocks' || look.print === 'draw' ? look.printTime : null);
-  if (look) playCtrl.setPath(look.path || null, true); else if (!page.view.m || sigText(page.view.m) !== sigText(model)) playCtrl.setPath(null, true);
-  if (look) page.choice.centreAt = look.centreAt || null; else if (!page.view.m || sigText(page.view.m) !== sigText(model)) page.choice.centreAt = null;
-  const surfaceWas = page.view.m ? sigText(page.view.m) : null;
-  page.view.m = model;
-  if (look && page.view.m.kind === 'H' && look.chart) page.view.chartKind = look.chart;
-  // (a surface that is opened gives each radial view the number its own tile asks for, radial-chart.js, radialStart:
-  //  large tiles open far out, small ones near. A hand's number stays, through the surface's sliders and cuts and
-  //  through a change of surface, until the hand puts it back. A link says what it means: its own number, or the
-  //  surface's.)
-  if (page.view.m.kind === 'H' && (look || surfaceWas !== sigText(page.view.m))) startRadialParams(areaOfState(page.view.m.st), !!look);
-  if (look && page.view.m.kind === 'H' && isRadialChart(page.view.chartKind) && look.chartParam !== null && look.chartParam !== undefined) setRadialParam(page.view.chartKind, look.chartParam);
-  if (look && page.view.m.kind === 'S' && look.sphereChart) page.view.sphereChart = look.sphereChart;
-  if (page.view.m.kind === 'E') {
-    const sub = euclidSubtype(page.view.m) || 'wallpaper';
-    if (look && look.euclidChart) setActiveEuclidChart(look.euclidChart);
-    page.view.riemannView = (look && look.ball) || defaultRiemannView(sub); page.view.riemannSubtype = sub;
-    if (disc.setEuclidSubtype) disc.setEuclidSubtype(sub);
-    if (disc.setRiemannView) disc.setRiemannView(page.view.riemannView);
-  }
-  page.view.uhpAngle = page.view.m.kind === 'H' ? uhpAngleFor(page.view.m, page.view.chartKind) : 0;
-  openAxis(saved);
-  disc.kind = page.view.m.kind; syncLockY();
-  const opensWhole = isRosette(page.view.m) && rosetteWhole(page.view.m.st.rosette);
-  disc.setWhole(opensWhole ? ROSETTE_WHOLE : 0);
-  disc.setCover(isRosette(page.view.m) && !opensWhole ? ROSETTE_VIEW : 0);
-  let cellScale = 1;
-  if (page.view.m.kind === 'E' && page.view.m.euclid && !isRosette(page.view.m) && !isFrieze(page.view.m)) {
-    const em = modelOfEuclid(page.view.m.st);
-    if (em && em.det > 4.01) cellScale = 2 / Math.sqrt(em.det);
-  }
-  disc.setCellScale(cellScale);
-  syncRingCopies();
-  disc.setChart(activeChart(), page.view.uhpAngle);
-  if (disc.setDeep) disc.setDeep(null);
-  disc.setViewOffset(...(look?.viewOffset ?? []));
-  if (page.view.m.kind === 'S') disc.setPeircePan(page.view.m.st.peircePan);
-  if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) {
-    const ld = look.deep;
-    const baseUnit = disc.RpxBase();
-    const chartId = page.view.chartKind === 'uhp' ? 1 : page.view.chartKind === 'klein' ? 2 : page.view.chartKind === 'band' ? 4 : 0;
-    const mode = ld.ls !== null ? 2 : (chartId === 2 ? 3 : chartId === 4 ? 4 : 1);
-    const nx = Math.sin(ld.da), ny = Math.cos(ld.da);
-    const h0Px = ld.dr * baseUnit;
-    const kap = chartId === 1 ? 0 : Math.exp(-ld.logZ) / Math.max(1, (chartId === 4 ? disc.SBase() : baseUnit));
-    const logScalePx = ld.ls !== null ? (ld.ls + Math.log(baseUnit)) : Math.log(Math.max(1, h0Px));
-    const dOpen = {
-      mode, chartId, nx, ny, h0Px, kap, vRefPx: baseUnit,
-      logZ: ld.logZ, logScalePx, scalePx: Math.exp(Math.min(690, logScalePx)),
-    };
-    if (ld.dm && page.view.m.st) { page.view.m.st.view = ld.dm.slice(); if (ld.dp && page.view.m.st.colorSym) page.view.m.st.colorPerm = ld.dp.slice(); refreshView(page.view.m); }
-    disc.setDeep(dOpen);
-    page.view.patLogZoom = ld.logZ;
-    page.view.patZoom = safeLinearZoom(page.view.patLogZoom);
-  } else {
-    page.view.patZoom = Math.min(patZoomMax(page.view.m.kind), Math.max(patZoomMin(), look ? look.zoom : 1));
-    page.view.patLogZoom = Math.log(page.view.patZoom);
-    if (disc.setZoom) disc.setZoom(page.view.patZoom);
-    if (page.view.m.kind === 'H' && page.view.patLogZoom > DEEP_ENTER_LOG_Z) {
-      const boxE = disc.rect();
-      const ent = enterDeepFromChart(disc.hypGeom(), boxE.width, boxE.height, page.view.patLogZoom);
-      applyDeepShift(ent.T_enter);
-      disc.setDeep(ent.deep);
-    }
-  }
-  if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
-  if (isRosette(page.view.m)) fenceFlat();
-  syncChartUI();
-  disc.stop(); stage.stop(); disc.resetNames(); page.view.home = ORIGIN.slice(); page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; page.view.trip = 0; clocksCamAnew();
-  aim.top = aim.bot = aim.loose = false; aim.travel = 0; aim.turns = 0;
-  if (aims()) { const off = aimLook(); aim.top = Math.abs(off.top) < AIM.TOL; aim.bot = Math.abs(off.bot) < AIM.TOL; }
-  // (the band opens on its line, unless an address says where the picture stands: its line is then where it lies)
-  const tokOpen = viewToken(page.view.m);
-  page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined;
-  if (onBand()) {
-    if (look && look.viewed) {
-      // (how the picture has come from its opening place: another chart asks it, to stand the picture its own way, leaveBand)
-      page.view.bandLost = true;
-      try { const d = decode(encode(page.view.m)), r = page.view.m.st.root, A = page.view.m.geo.M && page.view.m.geo.M[r], B = d && d.geo.M && d.geo.M[r]; if (A && B) page.view.gone = tidy(mul(A, inv(B))); } catch { /* then from here */ }
-    } else { const S = standOnBand(page.view.m); if (S) page.view.gone = S.slice(); }
-  }
-  page.choice.sel = []; page.choice.pv = null; page.figure.phases = []; page.figure.phaseAt = 0; page.pane.collarFor = ''; page.pane.collar = null; page.choice.active = null; page.hand.glide = null; playCtrl.clearPlay(); page.hand.probe = null; page.hand.farCut = null;
-  syncGo();
-  forgetSaid(); page.choice.openCut = null;
-  page.view.feats = featuresOf(page.view.m); page.view.featAt = new Map(page.view.feats.map((x) => [x.key, x])); print.corner = [];
-  try { page.figure.zipSteps = stepCountOf(patchOf(page.view.feats)); } catch { page.figure.zipSteps = 1; }
-  // (which guest he chose last: an address says it; without one it stays as it is, from surface to surface)
-  if (look) guestKinds.load(look.gk); else guestKinds.sync();
-  surfaceViews.load(look ? look.sv : null);
-  print.unpainted = !!look?.unpainted;
-  {
-    const pointy = page.view.feats.filter((x) => x.kind === 'cone' || x.kind === 'cusp'), cornery = page.view.feats.filter((x) => x.kind === 'corner' || x.kind === 'ideal-corner');
-    wv.pointAt = new Map(pointy.map((x, j) => [x.i, j])); wv.cornerAt = new Map(cornery.map((x, j) => [x.corner, pointy.length + j]));
-    wv.nF = pointy.length + cornery.length; wv.colors = pointy.concat(cornery).map((x) => x.color);
-    wv.W = null; wv.at = null; wv.memo = new Map(); wv.born = new Map(); wv.loose = false; wv.last = null;
-  }
-  const n = page.view.feats.length;
-  print.scrollFrame = look?.scrollFrame || null;
-  print.theta = look ? look.theta : new Array(n).fill(0);
-  print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
-  const targetTab = look ? look.tab : (page.layout.tabForBad && page.view.m.kind !== 'B' ? 'pattern' : page.layout.mainTab);
-  if (look && look.named) {
-    print.kind = noPrintOn(page.view.m, look.print) ? defaultPrintOf(page.view.m) : look.print;
-    page.choice.printWant = entryOf(look.print);
-    page.choice.printExplicit = true;
-  } else if (targetTab === 'surface' && printedShape(page.view.m) && !print.unpainted && !noPrintOn(page.view.m, SURFACE_PRINT)) {
-    // 3D view defaults newly opened surfaces to Quotient without mutating sticky 2D printWant (n-1220-112153).
-    page.choice.printExplicit = false;
-    print.kind = SURFACE_PRINT;
-  } else {
-    const fnOpen = look ? look.dec : page.layout.decomposing;
-    const want = (!page.choice.printExplicit && fnOpen && canUseFnPrint(page.view.m)) ? FN_PRINT : page.choice.printWant;
-    print.kind = noPrintOn(page.view.m, want) ? defaultPrintOf(page.view.m) : isFrieze(page.view.m) && poorOnFrieze(want) ? FIGURE_PRINT : want;
-  }
-  sizeFigures(look);
-  if (look) { setMain(look.tab, true); setDecompose(look.dec, true); setInfo(look.info, true, look.infoAt); page.layout.tabForBad = page.view.m.kind === 'B' && !look.tabNamed && look.tab === 'surface'; }
-  else if (page.layout.tabForBad && page.view.m.kind !== 'B') setMain('pattern', true);
-  if (!(look && look.named) && isWoven(print.kind)) print.kind = wovenKind();
-  // (a link that names a radial view under a print it does not draw opens as Poincaré's disc)
-  if (page.view.m.kind === 'H' && isRadialChart(page.view.chartKind) && !radialViewDraws(print.kind)) { page.view.chartKind = 'disc'; page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); disc.setChart(activeChart(), page.view.uhpAngle); syncChartUI(); }
-  listed(print.kind);
-  if (look) setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
-  else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(getViscosity());
-  // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
-  if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) tcSet({ ...a, sig: tcSigOf(page.view.m) }); else if (tcGet().sig) tcClear(); }
-  else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
-  if (look && (look.jets || (look.named && look.print === 'jets'))) fluid.setJetsLook(look.jets || 'glow', true);
-  if (look) fluid.setJetStyle(look.jetStyle || 'reset', true);
-  if (look) fluid.setWaveInks(look.inks || 'kind', true);
-  fluid.applyOnLoad(look?.print === 'waves' ? look.printTime : null);
-  syncTorus(true);
-  syncPrintUI();
-  // (the card "Time + Color" stays open from one surface to the next)
-  printMenuUI.syncTimeColorKey();
-  if (page.view.m.kind === 'B' || !takesTc(print.kind)) tcDialog.close(false); else tcDialog.sync();
-  clocksSync();
-  syncRingCopies();
-  playCtrl.syncAnimPause();
-  if (look) page.choice.marksHis = typeof look.marks === 'boolean' ? look.marks : marksDefault();
-  else if (page.choice.marksHis === null) page.choice.marksHis = marksDefault();
-  else if (page.choice.marksHis && !jetsWere && !marksDefault()) page.choice.marksHis = false;
-  page.figure.L = (look && look.g && layoutFrom(viewOf(), look.g, endTokens(page.view.m).end)) || build(viewOf()); page.figure.now3 = page.figure.L;
-  if (!look) { const base0 = encode(page.view.m), tok0 = endTokens(page.view.m); fresh = { key: base0, v: tokOpen, g: layoutToken(page.figure.L, tok0.of) }; }
-  if (look) stage.view = { ...look.eye };
-  pageLoop.setDraw3First(true);
-  const sig = sigText(page.view.m);
-  const field = $('custom-in');
-  if (!keepField) field.value = sig.replace(/\*/g, '∗');
-  field.dataset.on = '1';
-  if (sigFieldCtrl) sigFieldCtrl.syncCost(sigOf(page.view.m));
-  { const pop = $('custom-pop'); pop.hidden = true; pop.textContent = ''; }
-  buildCards(); $('status').innerHTML = '';
-  if (about) about.refresh();
-  if (look && look.s) { const tok = endTokens(page.view.m); page.choice.sel = [...look.s].map((ch) => tok.end(ch)).filter(Boolean).slice(-2); refreshPreview(); }
-  say(); syncCards(); paneBuild(false, true);
-  if (look && look.zip !== null) zipUp(look.zip, true); else if (zipNow()) hushed(() => zipNow().close({ focus: false }));
-  if (!(look && look.unf !== null && unfoldUp(look.unf, true)) && unfNow()) hushed(() => unfNow().close({ focus: false }));
-  if (!(keepGo && playCtrl.takeUp(keepGo))) { address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }
-  const skipLog = pageFidelity.getSkipLog();
-  if (skipLog) skipLog.onViewChange('orbifold');
-  if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
-  markViewSwitch();
-  schedulePlayWarm(420);
-}
-
-// Shape borrows the existing Pattern renderer while the flat stage is away.
-// Plain ('plane' in URL/state) is a coating choice. It never replaces a print or its saved assignment.
-function syncTorus(force = false, allowDefault = true) {
-  const available = page.layout.mainTab === 'surface' && surfaceViews.front() === printedShape(page.view.m);
-  if (allowDefault && available && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
-    setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
-  }
-  const mode = !available ? '' : print.unpainted ? 'plane' : pageLoop.torusPrint.tiled ? 'tiled' : 'paint';
-  if (mode === print.torusMode && (!mode || !force)) return;
-  const previous = print.torusMode;
-  print.torusMode = mode;
-  if (mode) workEl.dataset.torus = mode;
-  else delete workEl.dataset.torus;
-  // Above the fully tiled print, keep the Unfold scrubber and controls.
-  // This is the real Pattern stage at its own zoom, chart and resolution.
-  // Put it back before a tab switch, refold, print change or another guest.
-  if (previous === 'tiled' && mode !== 'tiled') { slotSmall.append(stage2); stage2.inert = false; }
-  if (mode === 'tiled' && previous !== 'tiled') { slotMain.insertBefore(stage2, stage3El); stage2.inert = true; }
-  slotSmall.inert = paintingTorus();
-  if (previous && !mode) closePrintMenu(false);
-  if (previous === 'paint' && !paintingTorus()) {
-    disc.setChart(activeChart(), page.view.uhpAngle);
-    disc.setZoom(page.view.patZoom);
-  }
-  if (mode) ensureGeoFresh();
-  pageLoop.torusPrint.reset(mode, page.view.patZoom);
-  invalidateLayouts();
-  syncPrintUI();
-  redrawAll();
-}
 printMenuUI = createPrintMenuUI({
   $, PRINTS, entryOf, noPrintOn, defaultPrintOf, isWoven, figured, fluidy, enginePrint, marksDefault, marksOn,
   quotientName: (model) => subtilingName(model) || 'Quotient',
@@ -1054,32 +748,14 @@ const { clocksView, drawView, drawUi, painting, clocksSync } = createPageCopies(
   page, ask, $, isDark, fluid, clocksCam, patternNeeded, stage2, motionPacer, disc, pageLoop, pageFidelity, governor, fidelity,
   choose, promote, shown2, hitAt, playCtrl, scrollBase, clocksPlan, currentLoopProblem,
 });
-function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
-  if (kind === 'plane' || kind === 'plain') {
-    if (!print.torusMode) return;
-    print.unpainted = true;
-    syncTorus();
-    if (!quiet) address();
-    pageFidelity.getSkipLog()?.onViewChange('print');
-    return;
-  }
-  if (!PRINTS.includes(kind)) return;
-  if (explicit) page.choice.printExplicit = true;
-  if (print.unpainted) { print.unpainted = false; syncTorus(); }
-  if (!printMenuUI.applyPrint(kind, exact, { explicit, quiet })) return;
-  if (print.torusMode) syncTorus(true);
-  // (a print that a radial view does not draw: the picture goes back to Poincaré's disc, where every print is drawn)
-  if (page.view.m && page.view.m.kind === 'H' && isRadialChart(page.view.chartKind) && !radialViewDraws(print.kind)) { setChart('disc', true); if (!quiet) address(); }
-  if (!takesTc(print.kind)) tcDialog.close(false);                          // (a print that takes no assignment)
-  else tcDialog.sync(true);                                                 // (and says what it says in the print's own words)
-  clocksSync();
-  syncRingCopies();
-  playCtrl.syncAnimPause();
-  const skipLog = pageFidelity.getSkipLog();
-  if (skipLog) skipLog.onViewChange('print');
-  if (typeof fidelity.resetMetrics === 'function') fidelity.resetMetrics();
-  markViewSwitch();
-}
+const { load } = createPageLoad({
+  page, ask, funnelAim, $, fluid, clocksCamAnew, sizeFigures, noteFresh, address, stage, disc, paneBridge, pane, paneBuild,
+  pageLoop, pageFidelity, fidelity, endStreak, governor, markViewSwitch, surfaceViews, printMenuUI, syncChartUI,
+  getAbout: () => about, getSigFieldCtrl: () => sigFieldCtrl, forgetSaid, say, syncTorus, refreshPreview, setMain, setDecompose,
+  guestKinds, zipUp, zipNow, hushed, unfoldUp, unfNow, setInfo, setActiveEuclidChart, openAxis, syncLockY, syncRingCopies,
+  applyDeepShift, fenceFlat, playCtrl, syncGo, schedulePlayWarm, sceneCtrl, wv, wovenKind, buildCards, syncCards, closePrintMenu,
+  listed, setViscosity, getViscosity, syncPrintUI, tcDialog, clocksSync,
+});
 
 let catalogUI = null;
 const chromeUI = createViewportChrome({
@@ -1176,18 +852,10 @@ viewUI = installViewPop({
   onChange: (open) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('view-card', { to: open ? 'open' : 'close' }); },
 });
 const getPenHover = installPenHover({ $, rootEl, stage2, p2El });
-
-function theme() {
-  const dark = isDark();
-  pageFidelity.meter.applyTheme(dark);
-  fluid.onThemeChange();
-  try { page.pane.cutInkCached = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || (dark ? '#3cb8ab' : '#0f766e'); } catch { page.pane.cutInkCached = dark ? '#3cb8ab' : '#0f766e'; }
-  stage.setTheme(dark ? { front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95], hi: [1.0, 0.84, 0.25], cut: [0.235, 0.722, 0.671] } : { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.77, 0.0], cut: [0.03, 0.36, 0.33] });
-  getZipView()?.theme();
-  getUnfView()?.theme();
-  drawView.touch(); drawUi.sync();
-  fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true; request();
-}
+const { bootPageView } = createPageBoot({
+  page, $, INITIAL_SEARCH, rootEl, theme, fluid, framed, openLook, fullAddress, activeAllPtrs, stage, disc, sizeLatencyCanvas,
+  fitMain, shown3, playCtrl, load,
+});
 
 const inputUI = installPageInputListeners({
   $, stage2, p2El, slotMain, decBtn, infoBtn, unfOpenBtn, guestKinds, wideMq, shortSideMq,
@@ -1238,55 +906,6 @@ onMq(phoneMq, () => setToy(toyDue(), { quiet: true }));
 rowKeys();
 for (const q of [wideMq, shortSideMq]) onMq(q, () => { standReset(); rowKeys(); });
 if (jetsLike(page.choice.printWant) && !(disc && disc.hasChainGL && disc.hasChainGL())) page.choice.printWant = 'chain';
-let pageBooted = false;
-const bootPageView = () => {
-  if (pageBooted) return;
-  pageBooted = true;
-  let d = null;
-  try { d = decode(location.hash); } catch { d = null; }
-  let loaded = false;
-  if (d) { try { openLook(d, location.hash); loaded = true; } catch { loaded = false; } }
-  if (!loaded) {
-    const homeModel = decode(HOME_HASH);
-    if (homeModel) openLook(homeModel, HOME_HASH);
-    else load(makeModel(parseSignature('*642')));
-  }
-  // The comparison report embeds this same simulation and its real controls.
-  // Only mount the compact layout for an explicit Jets link in a frame.
-  if (framed && print.kind === 'jets' && new URLSearchParams(INITIAL_SEARCH).get('jetlab') === '1') {
-    rootEl.classList.remove('bleed');
-    rootEl.classList.add('jet-lab');
-    const controls = $('jet-style');
-    document.body.append(controls);
-    $('jet-style-toggle').setAttribute('aria-expanded', 'true');
-    $('jet-style-panel').hidden = false;
-    const open = document.createElement('a');
-    open.textContent = 'Open this mix in Orbiflow ↗';
-    open.target = '_blank';
-    open.rel = 'noopener';
-    const refresh = () => { open.href = location.pathname + '?theme=dark#' + fullAddress(); };
-    controls.append(open);
-    controls.addEventListener('input', refresh);
-    controls.addEventListener('change', refresh);
-    controls.addEventListener('click', refresh);
-    open.addEventListener('focus', refresh);
-    fluid.setMode('draw');
-    refresh();
-  }
-  sizeLatencyCanvas(); fitMain(); theme();
-  if (!stage.ok) { $('hint3').hidden = false; $('hint3').textContent = 'This browser has no WebGL2: the surface cannot be drawn here.'; }
-  if (typeof window !== 'undefined' && stage.warm) {
-    setTimeout(() => {
-      if (!shown3() && page.view.m && !playCtrl.getPlay() && !disc.moving() && !disc.holding() && !page.hand.glide && !activeAllPtrs.size) {
-        // Stage setup queries GL synchronously. Don't make it wait behind
-        // the initial pattern's driver work on a cold cache.
-        shaderCompile.whenIdle().then(() => later('stage3.warm', () => {
-          if (!shown3() && page.view.m && !playCtrl.getPlay() && !disc.moving() && !disc.holding() && !page.hand.glide && !activeAllPtrs.size) stage.warm();
-        }, 2));
-      }
-    }, 650);
-  }
-};
 if (coiCtrl.shouldDeferBoot && coiCtrl.shouldDeferBoot()) {
   coiBootPromise.then((st) => { if (!st || !st.flipping) bootPageView(); }, () => bootPageView());
 } else {
