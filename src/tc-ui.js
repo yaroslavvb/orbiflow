@@ -915,18 +915,6 @@ export function createTcDialog(deps) {
     window.addEventListener('blur', leave); window.addEventListener('keydown', sawKey, true);
   }
   // A tap on a value need not focus it. Expire only that preview, never a later hover or key focus.
-  pop.addEventListener('contextmenu', (ev) => {
-    if (!open || !view || typeof deps.onCentreGen !== 'function') return;
-    const t = ev.target instanceof Element ? ev.target : null;
-    if (!t || t.closest('input')) return;
-    const row = t.closest('.tc-gen');
-    if (!row) return;
-    const i = Number(row.dataset.gen);
-    if (!Number.isInteger(i) || i < 0 || i >= (view.gens ? view.gens.length : 0)) return;
-    ev.preventDefault();
-    preview(i, 'mouse');
-    deps.onCentreGen(view.base, view.set || 0, i);
-  });
   pop.addEventListener('click', (ev) => {
     if (!open || !finger(lastInput)) return;
     const i = rowOf(ev.target);
