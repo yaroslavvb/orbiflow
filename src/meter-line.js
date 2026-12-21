@@ -1,7 +1,7 @@
 // Fixed slots keep the top bar still while counts change.
 
 /** A count of one takes the room of its plural: "1 skip " is as wide as "2 skips" where every letter is as wide as every other. */
-export const evenCount = (t) => t === '1 hitch' ? t + '  ' : /^1 (skip|pop|ghost|ghost risk)$/.test(t) ? t + ' ' : t;
+export const evenCount = (t) => t === '1 hitch' ? t + '  ' : /^1 (skip|pop|ghost)$/.test(t) ? t + ' ' : t;
 
 /** How many digits of room a count of skips, or of pops, has before it must move what stands after it. */
 export const COUNT_DIGITS = 3;

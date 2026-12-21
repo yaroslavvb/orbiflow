@@ -7,7 +7,7 @@ section('the views\' names, written two ways ("3D Globe" and "Peirce Quincuncial
   const alone = (name) => { const [w, ...rest] = name.split(/[\s-]+/); return !!w && (/^\d/.test(w) || (w[0] === w[0].toUpperCase() && w.slice(1) === w.slice(1).toLowerCase())) && rest.every(low); };
   const inLine = (text) => text.split(/[\s-]+/).every(low);
   // (a sphere has a fourth view since Sat 12 Dec 2026, by its kind: src/sphere-chart.js, sphereChartsFor)
-  const FAMILIES = [['3333', ['disc', 'klein', 'band']], ['532', ['globe', 'stereo', 'peirce', 'lambert']], ['*532', ['globe', 'stereo', 'peirce', 'projdisc']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'riemann']]];
+  const FAMILIES = [['3333', ['disc', 'log', 'band']], ['532', ['globe', 'stereo', 'peirce', 'lambert']], ['*532', ['globe', 'stereo', 'peirce', 'projdisc']], ['333', ['plane', 'proj', 'riemann']], ['ii', ['plane', 'ring']], ['5.', ['plane', 'riemann']]];
   const rows = [], names = new Set(); let n = 0;
   for (const device of pickDevices('pixel-10,ipad-chrome,laptop')) {
     const { ctx: xc, page: P } = await openBare(contextOf(device), 'k=632&marks=0&print=pebbles');

@@ -1010,12 +1010,12 @@ test('the card is wired for it: a switch on every generator, the row of every re
   // (and it is no chip: a chip of a generator's row is a value on offer, which the arrow keys, the older checks and the
   //  tools that count a row's chips go by; nor is a way of the Reversal row a chip of a permutation)
   assert.match(ui, /class="tc-dir" role="switch"/);
-  assert.doesNotMatch(ui, /tc-chip tc-dir|tc-pchip tc-turnchip/);
+  assert.doesNotMatch(ui, /tc-chip tc-dir|tc-turn-strip|tc-turnchip|tc-grip/);
   assert.match(css, /\.tc-dir \{[^}]*min-height: 30px/, 'the switch has a chip\'s look by rules of its own');
   assert.match(css, /@media \(pointer: coarse\) \{ \.tc-dir \{ min-width: 34px; min-height: 40px; \} \}/, 'and a finger\'s size where a finger presses it');
   assert.match(ui, /data-act="dir"/);
   assert.match(ui, /No time reversal for \$\{[^}]+\} on this surface/, 'a gray switch says why');
-  assert.match(ui, /data-act="turn" data-val="/, 'the Reversal row: a chip for every way of turning time round');
+  assert.doesNotMatch(ui, /data-act="turn" data-val="/, 'the Reversal row was removed (n-1220-090028 / n-1220-115225)');
   assert.match(ui, /tcTurnings\(/);
   assert.match(ui, /offsetsWith\(v\.rows, v\.rev, 2, gen, v\.rev\[gen\] \? 0 : 1\)/, 'a press takes with it the fewest generators that must follow');
   assert.match(ui, /follows?', to fit the group|'follow' : 'follows'\}, to fit the group/, 'and the card says who followed');
@@ -1028,6 +1028,6 @@ test('the card is wired for it: a switch on every generator, the row of every re
   assert.match(ui, /rev: view\.pat/);
   assert.match(ui, /canTurn/);
   // room on a phone: the row of reversals scrolls on its own line, and never widens the card
-  assert.match(css, /\.tc-turn-strip\s*\{[^}]*overflow-x:\s*auto/);
+  assert.doesNotMatch(css, /\.tc-turn-strip\s*\{/);
   assert.match(css, /\.tc-gen-time\s*\{[^}]*grid-template-columns/);
 });

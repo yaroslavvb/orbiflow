@@ -254,11 +254,19 @@ export const state = (page) => page.evaluate(() => window.orbiflow.state());
  */
 // (the list of prints, opened. Whether it is open its key says: on a phone the list is a drawer since Sat 12 Dec 2026, and is
 // in sight for a sixth of a second while it slides shut. A press meant for a row of it then found no row)
-export const openPrints = async (page) => { if ((await page.getAttribute('#print-pick', 'aria-expanded')) !== 'true') await page.click('#print-pick'); };
+export const openPrints = async (page, all = false) => {
+  if (all) {
+    await page.click('#print-pick', { button: 'right' });
+  } else if ((await page.getAttribute('#print-pick', 'aria-expanded')) !== 'true') {
+    await page.click('#print-pick');
+  }
+};
 export const pickPrint = async (page, k) => {
-  if (k !== 'weave' && k !== 'kagome' && (await page.locator(`#print-menu .print-opt[data-print="${k}"]`).count()) && (await page.locator('#print-pick').isVisible())) {
-    await openPrints(page);
-    await page.click(`#print-menu .print-opt[data-print="${k}"]`);
+  const opt = page.locator(`#print-menu .print-opt[data-print="${k}"]`);
+  if (k !== 'weave' && k !== 'kagome' && (await opt.count()) && (await page.locator('#print-pick').isVisible())) {
+    const more = (await opt.getAttribute('data-more')) === '1' && (await opt.getAttribute('aria-checked')) !== 'true';
+    await openPrints(page, more);
+    await opt.click();
   } else {
     await page.evaluate((k) => window.orbiflow.setPrint(k), k);
   }

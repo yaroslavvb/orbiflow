@@ -1001,7 +1001,7 @@ export function createPageMeter(deps) {
     const fidSt = fidelity.get();
     const fm = fidelityMark(fidSt, now);
     const pops = fm.popsText, popTone = st.n === 0 && fidSt.pops === 0 ? 'faint' : fm.popTone;
-    const ghost = fm.ghostText ? (fm.ghostFrames === 1 ? '1 ghost risk' : `${fm.ghostFrames} ghost risks`) : '';
+    const ghost = fm.ghostText ? (fm.ghostFrames === 1 ? '1 ghost' : `${fm.ghostFrames} ghosts`) : '';
     const ghostTone = ghost ? fm.ghostTone : 'muted';
     return {
       fps, fpsUnit, fpsTone, hz, screenHz: Number(hz), hitches, hitchText, hitchTone, sm, skipCount: synced.skips,
@@ -1126,7 +1126,7 @@ export function createPageMeter(deps) {
     const tcNote = !tcReading ? '' : tcReading === '…'
       ? ' Time + Color (TC) is waiting for comparable samples at the requested time shifts.'
       : ` Time + Color (TC) discrepancy is about ${tcReading} on a 0–255 scale. It estimates the mean absolute difference in compressed dye RGB after the expected time and color shifts. Lower means closer.`;
-    const syncTxt = 'Pops flag abrupt image or rendering changes. Ghost risk flags motion where blur was missing or incomplete. Both are estimates. ' + syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + tcNote + ' ' + fidelityTitle(fidelity.get());
+    const syncTxt = 'Pops flag abrupt image or rendering changes. Ghosts flag motion where blur was missing or incomplete. Both are estimates. ' + syncTitle(synced, { ahead: framesAhead() }) + qualityNote() + tcNote + ' ' + fidelityTitle(fidelity.get());
     // (the Hertz in the tooltip: the screen's rate by the frame clock, and how the page's pacer stands to it)
     const scr = screenHz();
     const scopeNote = pageTimingOnly(synced)
@@ -1134,7 +1134,7 @@ export function createPageMeter(deps) {
       : '';
     const screenTxt = screenRateNote(scr.hz, { paceHz: scr.paceHz, every: scr.every, phone: SYNC_ANDROID });
     if (st.n === 0) {
-      fpsBtn.title = `${scopeNote}Frames per second, hitches, pops and ghost risk during motion. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
+      fpsBtn.title = `${scopeNote}Frames per second, hitches, pops and ghosts during motion. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`;
       fpsBtn.setAttribute('aria-label', `${scopeNote}Frames a second: nothing has moved yet. ${screenTxt} ${syncTxt} Click to reset.${TOPLINE_HINT}`);
       return;
     }

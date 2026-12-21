@@ -389,19 +389,21 @@ test('222222222222 print-menu non-clipping responsive layout across iPad/Spacesh
   assert.match(css, /\.print-menu\[data-compact="1"\]\s*\{[^}]*grid-template-columns:\s*1fr\s+1fr/);
 });
 
-// His note of Thu 17 Dec 2026, 16:34: "I think maybe I don't need the half-plane, just keep the band view; it's nicer."
-test('the half-plane is not offered: three hyperbolic views in the list and in the steps, and a link\'s half-plane is listed while it is in front', () => {
-  assert.deepEqual(CHARTS_OFFERED, ['disc', 'klein', 'band']);
+// His notes of Thu 17 Dec 2026, 16:34 (drop UHP) and Sun 20 Dec 2026, 11:24 (log radial disc replaces Klein disc).
+test('the half-plane is not offered and log radial replaces Klein: three hyperbolic views in the list and in the steps, and another chart is listed while it is in front', () => {
+  assert.deepEqual(CHARTS_OFFERED, ['disc', 'log', 'band']);
   assert.ok(CHARTS.includes('uhp') && CHART_NAMES.uhp === 'Upper half-plane', 'it is still a chart with its name: a link that names it opens it');
   for (const c of CHARTS_OFFERED) assert.deepEqual(chartsListed(c), CHARTS_OFFERED, c);
-  assert.deepEqual(chartsListed('uhp'), CHARTS, 'in front, it stands in its own list, where it stood');
+  assert.deepEqual(chartsListed('uhp'), ['disc', 'log', 'band', 'uhp'], 'in front, it stands in its list');
+  assert.deepEqual(chartsListed('klein'), ['disc', 'log', 'band', 'klein'], 'Klein disc stands in the list while in front');
   assert.deepEqual(chartsListed('nothing'), CHARTS_OFFERED);
   assert.equal(viewsHead(chartsListed('disc').length), 'Three views of the pattern');
-  // (the steps go round the three and never come to it; from it they go on to the Klein disc, as they did)
+  // (the steps go round the three and never come to uhp or klein)
   const seq = [];
   for (let c = 'disc', i = 0; i < 6; i++) { c = nextChart(c); seq.push(c); }
-  assert.deepEqual(seq, ['klein', 'band', 'disc', 'klein', 'band', 'disc']);
-  assert.equal(nextChart('uhp'), 'klein');
+  assert.deepEqual(seq, ['log', 'band', 'disc', 'log', 'band', 'disc']);
+  assert.equal(nextChart('uhp'), 'disc');
+  assert.equal(nextChart('klein'), 'disc');
   assert.ok(CHARTS.every((c) => nextChart(c) !== 'uhp'));
   assert.equal(nextChart('nothing'), 'disc', 'from no chart of these, the first: as it was');
   // (the page's list is asked of chartsListed, and its step of nextChart: no second list)

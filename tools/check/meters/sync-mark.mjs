@@ -62,7 +62,7 @@ section('sync mark', async () => {
   await rest(S);
   const s0 = await S.evaluate(() => ({ ...window.orbiflow.sync.get(), title: document.getElementById('fps-meter').title, reb: window.orbiflow.proto.fullRebuilds, swaps: window.orbiflow.proto.aheadSwaps }));
   ok(s0.ahead === true && s0.probe === false && s0.canSee === chromium && s0.skips === 0 && s0.mark && /sync/i.test(s0.title), 'the sync mark is there before anything moves, and frames are drawn ahead', `(frames=${s0.frames})`);
-  const shortLine = /^(\S+) fps(\*?) · (\d+) hitch(?:es)? · (\d+) pops?(?: · [1-9]\d* ghost risks?)?$/;
+  const shortLine = /^(\S+) fps(\*?) · (\d+) hitch(?:es)? · (\d+) pops?(?: · [1-9]\d* ghosts?)?$/;
   ok(shortLine.test(s0.mark.face) && / · 0 hitches · /.test(s0.mark.face) && s0.mark.hz === String(s0.screenHz), 'only the frame rate and counts appear on the line, with Hertz available from the API', s0.mark.face);
   await S.evaluate(() => window.orbiflow.sync.reset());
   await S.click('#go2');

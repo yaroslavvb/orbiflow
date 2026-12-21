@@ -29,18 +29,18 @@ export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
  * view; it's nicer". It is still a chart: a link that names it opens it, and while it is the one in front the list
  * has it, so that the view on the page stands in its own list; chosen away from, it is not offered again.
  */
-export const CHARTS_OFFERED = ['disc', 'klein', 'band'];
+export const CHARTS_OFFERED = ['disc', 'log', 'band'];
 /**
- * The charts the view's card offers beside those (view-pop.js): the radial views, his ask of Sat 19 Dec 2026, "Give me an
- * option to select some of those". The short list keeps its three, and has one of these while it is in front. They are
- * not among CHARTS: the sweeps, the canaries and the night's lab go through that list, print by print, and a radial view
- * is not drawn by every print (plan-views.js, radialViewDraws).
+ * The charts the view's card offers beside those (view-pop.js): Klein's disc and the other radial views, his notes of
+ * Sat 19 Dec 2026 and Sun 20 Dec 2026, 11:24 ("the log radial disc should replace the Klein disc, and the Klein disc
+ * should go into the advanced menu"). The short list keeps its three, and has one of these while it is in front. They
+ * are not among CHARTS: the sweeps, the canaries and the night's lab go through that list, print by print.
  */
-export const CHARTS_MORE = RADIAL_CHARTS;
+export const CHARTS_MORE = ['klein', ...RADIAL_CHARTS.filter((c) => c !== 'log')];
 /** Is this the name of a chart of the hyperbolic plane: one of CHARTS, or a radial view? */
 export const isHypChart = (chart) => CHARTS.includes(chart) || isRadialChart(chart);
 /** The list for a surface whose chart in front is `now`: the charts offered, and the one in front where it is another. */
-export const chartsListed = (now) => (isHypChart(now) && !CHARTS_OFFERED.includes(now) ? [...CHARTS, ...CHARTS_MORE].filter((c) => c === now || CHARTS_OFFERED.includes(c)) : CHARTS_OFFERED);
+export const chartsListed = (now) => (isHypChart(now) && !CHARTS_OFFERED.includes(now) ? [...CHARTS_OFFERED, now] : CHARTS_OFFERED);
 export const CHART_NAMES = {
   disc: 'Poincaré disc',
   uhp: 'Upper half-plane',

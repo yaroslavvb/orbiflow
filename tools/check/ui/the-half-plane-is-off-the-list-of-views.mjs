@@ -8,7 +8,7 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // still a chart, and a link that names it opens it (his links, the replay of an episode of his): the list then has it,
 // ticked, so that the view on the page stands in its own list, and once another view is chosen it is offered no more.
 // No other kind of surface loses a view.
-const OFFERED = ['disc', 'klein', 'band'], NAMES = ['Poincaré disc', 'Klein disc', 'Band'];
+const OFFERED = ['disc', 'log', 'band'], NAMES = ['Poincaré disc', 'Log-radial disc', 'Band'];
 /** A spread of the hyperbolic surfaces: mirrors, cone points, a cusp, a funnel, a handle, a crosscap. */
 const HYPERBOLIC = ['*642', '3333', '2345', '23i', '*33i', '222f', 'x2222', 'oo'];
 
@@ -59,14 +59,14 @@ section('his note of Thu 17 Dec 2026, 16:34: the half-plane is off the list of v
         l.names.join('|') !== NAMES.join('|') && `under the names ${l.names.join(', ')}`,
         l.head !== 'Three views of the pattern' && `headed "${l.head}"`,
         l.on !== 'disc' && `with ${l.on || 'none'} ticked`,
-        seq.join() !== 'klein,band,disc,klein' && `the steps go ${seq.join(', ')}`,
+        seq.join() !== 'log,band,disc,log' && `the steps go ${seq.join(', ')}`,
       ].filter(Boolean);
       if (wrong.length) bad.push(`${device.id}, ${sig}: ${wrong.join('; ')}`);
     }
     await ctx.close();
   }
   ok(bad.length === 0 && n >= 5 * HYPERBOLIC.length,
-    'on every hyperbolic surface, at each of his screens, the list has three views (the Poincaré disc, the Klein disc, the band) and no half-plane, and the page\'s step to the next view goes round those three',
+    'on every hyperbolic surface, at each of his screens, the list has three views (the Poincaré disc, the log-radial disc, the band) and no half-plane, and the page\'s step to the next view goes round those three',
     bad.length ? `${bad.length} of ${n}: ${bad.slice(0, 6).join(' | ')}` : `(${n} lists: ${HYPERBOLIC.join(', ')} on ${pickDevices('all').map((d) => d.id).join(', ')})`);
 
   // 2. A link that names the half-plane still opens it; the list has it while it is in front, and no longer once
@@ -82,11 +82,11 @@ section('his note of Thu 17 Dec 2026, 16:34: the half-plane is off the list of v
     if (how === 'row') { if (touch) await P.tap('#views-rows .views-row[data-view="band"]'); else await P.click('#views-rows .views-row[data-view="band"]'); await rest(P).catch(() => {}); } else { await P.evaluate(() => window.orbiflow.nextView()); await rest(P).catch(() => {}); }
     const b = await listOf(P, touch);
     const seq = await steps(P, 3);
-    const want = how === 'row' ? 'band' : 'klein', round = how === 'row' ? 'disc,klein,band' : 'band,disc,klein';
+    const want = how === 'row' ? 'band' : 'disc', round = how === 'row' ? 'disc,log,band' : 'log,band,disc';
     links++;
     const wrong = [
       !(a.chart === 'uhp' && /(^|&)chart=uhp(&|$)/.test(address0)) && `the link opened ${a.chart} (${address0})`,
-      !(a.ids.join() === 'disc,uhp,klein,band' && a.on === 'uhp' && a.head === 'Four views of the pattern') && `in the half-plane the list has ${a.ids.join(', ')}, ${a.on || 'none'} ticked, "${a.head}"`,
+      !(a.ids.join() === 'disc,log,band,uhp' && a.on === 'uhp' && a.head === 'Four views of the pattern') && `in the half-plane the list has ${a.ids.join(', ')}, ${a.on || 'none'} ticked, "${a.head}"`,
       !(b.chart === want && b.on === want && b.ids.join() === OFFERED.join() && b.head === 'Three views of the pattern') && `after ${how === 'row' ? 'the band\'s row' : 'a step'}: ${b.chart} in front, the list ${b.ids.join(', ')}, "${b.head}"`,
       seq.join() !== round && `the steps then go ${seq.join(', ')}`,
     ].filter(Boolean);
@@ -94,7 +94,7 @@ section('his note of Thu 17 Dec 2026, 16:34: the half-plane is off the list of v
     await ctx.close();
   }
   ok(linkBad.length === 0 && links === 5,
-    'a link that names the half-plane still opens it: the list then has it, ticked, where it stood; once another view is chosen (the band\'s row, or the page\'s step, which goes on to the Klein disc as it did) the list has the three again, and no step comes back to it',
+    'a link that names the half-plane still opens it: the list then has it, ticked, at the end; once another view is chosen (the band\'s row, or the page\'s step, which goes on to the Poincaré disc) the list has the three again, and no step comes back to it',
     linkBad.length ? linkBad.join(' | ') : `(${links} links, on the laptop, the Pixel 10 and the iPad)`);
 
   // 3. No other kind of surface loses a view.

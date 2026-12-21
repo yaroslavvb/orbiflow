@@ -18,7 +18,7 @@ test('the short line only expands for active readings and nonzero warnings', () 
   const ink = extra => line(extra).map(part => part[0]).join('');
   assert.equal(ink({ hz: '120', grade: 'blurry', quality: 'low', lateStarts: 2 }), '60 fps · 0 hitches · 0 pops');
   assert.equal(ink({ fpsUnit: 'fps*', lateStarts: 10 }).replace(/\s*·\s*/g, ' · '), '60 fps* · 0 hitches · 0 pops');
-  assert.equal(ink({ fpsUnit: 'fps*', ghost: '2 ghost risks', tcReading: '0.1' }), '60 fps* · 0 hitches · 0 pops · 2 ghost risks · TC 0.1');
+  assert.equal(ink({ fpsUnit: 'fps*', ghost: '2 ghosts', tcReading: '0.1' }), '60 fps* · 0 hitches · 0 pops · 2 ghosts · TC 0.1');
 });
 
 test('meter diagnostics keep false and zero and omit unknown or invalid observations', () => {
@@ -31,7 +31,7 @@ test('meter diagnostics keep false and zero and omit unknown or invalid observat
 test('a count of one takes the room of its plural, and no other text is touched', () => {
   assert.equal(evenCount('1 hitch'), '1 hitch  ');
   assert.equal(evenCount('1 pop'), '1 pop ');
-  assert.equal(evenCount('1 ghost risk'), '1 ghost risk ');
+  assert.equal(evenCount('1 ghost'), '1 ghost ');
   assert.equal(measure(evenCount('1 hitch'), 1), measure('2 hitches', 1));
   assert.equal(measure(evenCount('1 pop'), 1), measure('0 pops', 1));
   assert.equal(measure(evenCount('1 ghost'), 1), measure('2 ghosts', 1));

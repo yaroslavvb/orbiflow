@@ -1,0 +1,74 @@
+// Wave 2 UI pins:
+// - n-1220-120607: "ghosts" instead of "ghost risks" in meter bar & tooltips
+// - n-1220-090028 / n-1220-115225: drop Time + Color reversal list & drag handle
+// - n-1220-112435: log radial disc replaces Klein disc in CHARTS_OFFERED; Klein moves to CHARTS_MORE
+// - n-1220-114121: hide less-used prints behind long press on #print-pick (keep Jets, Quotient, Scrolls, Clocks, Weave)
+// - n-1220-092739: pure-mirror kaleidoscopes (*642, *237, *532, etc.) have 0 zip steps so Zip switch is absent per Principle 6
+// - n-1220-112554: prominent "Unfold?" button in Shape view when Unfold is available and closed
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { CHARTS_OFFERED, CHARTS_MORE, chartsListed } from '../src/chart.js';
+import { evenCount } from '../src/meter-line.js';
+import { parseSignature } from '../src/signature.js';
+import { makeModel, featuresOf } from '../src/model.js';
+import { patchOf } from '../src/zipword.js';
+import { stepCountOf } from '../src/zipview.js';
+
+const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+
+test('n-1220-120607: meter bar, tooltip, and template say ghosts instead of ghost risks', () => {
+  assert.doesNotMatch(read('page-meter.js'), /ghost risk/i);
+  assert.doesNotMatch(read('page.template.html'), /ghost risk/i);
+  assert.match(read('page-meter.js'), /'1 ghost'/);
+  assert.match(read('page-meter.js'), /\$\{fm\.ghostFrames\} ghosts/);
+  assert.equal(evenCount('1 ghost'), '1 ghost ');
+  assert.equal(evenCount('2 ghosts'), '2 ghosts');
+});
+
+test('n-1220-090028 / n-1220-115225: Time + Color drops known-reversals row and drag handle while keeping per-generator switches', () => {
+  const ui = read('tc-ui.js'), css = read('page.css');
+  assert.doesNotMatch(ui, /tc-turn-strip|tc-turnchip|tc-turns|tc-grip|Drag to move/);
+  assert.doesNotMatch(css, /\.tc-grip\s*\{|\.tc-turn-strip\s*\{|\.tc-turnchip\s*\{/);
+  assert.match(ui, /class="tc-dir" role="switch"/, 'per-generator time reversal switch remains');
+  assert.match(ui, /data-act="dir"/);
+});
+
+test('n-1220-112435: log radial disc replaces Klein disc in offered charts and Klein moves under long press', () => {
+  assert.deepEqual([...CHARTS_OFFERED], ['disc', 'log', 'band']);
+  assert.equal(CHARTS_MORE[0], 'klein');
+  assert.deepEqual(chartsListed('disc'), ['disc', 'log', 'band']);
+  assert.deepEqual(chartsListed('klein'), ['disc', 'log', 'band', 'klein']);
+  assert.deepEqual(chartsListed('uhp'), ['disc', 'log', 'band', 'uhp']);
+  const pv = read('page-views.js');
+  assert.match(pv, /deps\.whyNot/, 'short list grays views not drawn by current print');
+});
+
+test('n-1220-114121: print menu keeps Jets, Quotient, Scrolls, Clocks, Weave and hides the rest behind long press', () => {
+  const tpl = read('page.template.html'), css = read('page.css'), js = read('page.js');
+  for (const id of ['chain', 'pebbles', 'pants', 'draw']) {
+    assert.match(tpl, new RegExp(`data-print="${id}" data-more="1"`), `${id} marked data-more="1"`);
+  }
+  for (const id of ['jets', 'scrolls', 'clocks', 'weave', 'quotient']) {
+    assert.doesNotMatch(tpl, new RegExp(`data-print="${id}" data-more="1"`), `${id} stays visible on single press`);
+  }
+  assert.match(css, /\.print-menu:not\(\[data-all="1"\]\) \.print-opt\[data-more="1"\]\[aria-checked="false"\] \{ display: none; \}/);
+  assert.match(js, /holdOpens\(pk,/);
+});
+
+test('n-1220-092739: pure-mirror kaleidoscopes have 0 Conway zip steps (Zip switch absent per Principle 6)', () => {
+  for (const sig of ['*642', '*237', '*2223', '*2222', '*333', '*442', '*632', '*532', '*23i']) {
+    const steps = stepCountOf(patchOf(featuresOf(makeModel(parseSignature(sig)))));
+    assert.equal(steps, 0, `${sig} should have 0 zip steps`);
+  }
+  for (const sig of ['642', '3333', '2222', 'oo', 'ooo', '532', '23i']) {
+    const steps = stepCountOf(patchOf(featuresOf(makeModel(parseSignature(sig)))));
+    assert.ok(steps > 0, `${sig} should have > 0 zip steps`);
+  }
+});
+
+test('n-1220-112554: Shape view Unfold button displays prominent "Unfold?" pill label when available and closed', () => {
+  const tpl = read('page.template.html'), css = read('page.css');
+  assert.match(tpl, /id="unf-open"[^>]*>(?:<svg[\s\S]*?<\/svg>){2}<\/button>/, 'DOM textContent stays empty for zip/open/disabled states');
+  assert.match(css, /\.guest-keys > \.btn-unf\[data-kind="unf"\]\[aria-pressed="false"\]:not\(\[data-none="1"\]\)::before \{ content: "Unfold\?"; order: 2; \}/);
+});

@@ -278,7 +278,6 @@ export function createTcDialog(deps) {
   //  0000 1100 0011 1111 past 0.075 of the slider's way, and the row went on offering the first.)
   let turnMemo = { rows: null, list: [], can: [] };
   const timeMemo = new WeakMap();                // (which periods have an offset to set under a reversal: by the relations it twists)
-  let turnShown = '';                            // (the turning that the row of them last brought into sight)
   let whyNot = '', whyTimer = 0;   // (what a press on a gray count was told, for the moment the card's line says it)
 
   // The names of the generators that are up (gen-names.js): each the Fenchel–Nielsen name of the feature it belongs
@@ -410,20 +409,7 @@ export function createTcDialog(deps) {
       const list = dis || !v.parts.length ? TIME_PARTS : v.parts, parts = list.includes(m) ? list : list.concat([m]).sort((x, y) => x - y);
       const turned = v.rev.some(Boolean);
       h += `<div class="tc-row"><span class="tc-lab" id="tc-m-lab">Period ÷</span><span class="tc-chips" role="radiogroup" aria-labelledby="tc-m-lab">${chipsHtml('m', -1, parts, m, String, (x) => `Offsets in ${partWord(x)} of the period`, dis, null, (x) => (hasTime(x) ? '' : turned ? `No offsets in ${partWord(x)} of the period under this reversal` : `No offsets in ${partWord(x)} of the period on this surface`))}</span></div>`;
-      // (every way time can be turned round, one chip each: the generators that run backwards, by their marks. A row
-      //  that scrolls sideways, as a generator's permutations do; the arrow keys go along it and choose. Left out where
-      //  the group has no such turn: there is then nothing to choose between.)
-      if (v.turnings.length > 1) {
-        const list2 = v.turnings.includes(v.pat) ? v.turnings : [v.turnings[0], v.pat, ...v.turnings.slice(1)];
-        h += `<div class="tc-row tc-turns"><span class="tc-lab" id="tc-rev-lab">Reversal</span><span class="tc-turn-strip" role="radiogroup" aria-labelledby="tc-rev-lab" data-gen="rev">`
-          + list2.map((p) => {
-            const who = []; for (let i = 0; i < p.length; i++) if (p[i] === '1') who.push(i);
-            const on = p === v.pat, text = who.length ? `Time runs backwards across ${who.map((i) => shown(v, i).label).join(', ')}` : 'No time reversal';
-            const marks = who.map((i) => { const nm = shown(v, i); return nm.icon ? genIconHtml(nm.icon, 'tc-gdiag') : `<span class="tc-turnname">${esc(nm.label)}</span>`; }).join('');
-            return `<button type="button" class="tc-chip tc-turnchip" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-act="turn" data-val="${p}"${dis ? ' disabled' : ''} title="${esc(text)}" aria-label="${esc(text)}">${timeDirSvg(who.length > 0)}${marks}</button>`;
-          }).join('')
-          + `</span></div>`;
-      }
+      // (his notes of Sun 20 Dec 2026, 09:00 and 11:52: the known-reversals row is gone; reversals are toggled on each generator's own switch below)
     } else if (!bare) {
       // (an odd count on mirrors can have a permutation, but never a nonzero offset)
       const reason = (x) => {
@@ -537,7 +523,7 @@ export function createTcDialog(deps) {
     lastKey = key;
     const act = document.activeElement, keep = act && pop.contains(act) ? { act: act.dataset.act, gen: act.dataset.gen, val: act.dataset.val, id: act.id } : null;
     const stripScroll = new Map();
-    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen], .tc-turn-strip[data-gen]')) stripScroll.set(s.dataset.gen, s.scrollLeft);
+    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen]')) stripScroll.set(s.dataset.gen, s.scrollLeft);
     const dis = !!v.off || !!v.wait;
     // (a count that gives no generator an offset to take has nothing to set, and its chip is gray: his note of Fri 11
     //  Dec 2026, 11:36, "if a period has no possible settings, gray it out". Found once for a surface and a set of
@@ -563,7 +549,7 @@ export function createTcDialog(deps) {
     const { half, bare, plainHere, waits } = curPanel;
     let h = '';
     // (Color first, Time second: his note of Mon 14 Dec 2026, 14:25, "maybe the color should be the first choice, and time the second")
-    h += `<div class="tc-head"><span class="tc-grip" aria-hidden="true" title="Drag to move the card"></span><div class="tc-tabs${noTime ? ' one' : ''}" role="tablist" aria-label="${noTime ? 'Color' : 'Color or time'}">`
+    h += `<div class="tc-head"><div class="tc-tabs${noTime ? ' one' : ''}" role="tablist" aria-label="${noTime ? 'Color' : 'Color or time'}">`
       + `<button type="button" class="tc-tab" role="tab" id="tc-tab-color" data-act="tab" data-tab="color" aria-selected="${tab === 'color'}" aria-controls="tc-panel" tabindex="${tab === 'color' ? 0 : -1}">Color${plainColor ? '' : '<i class="tc-on" aria-hidden="true"></i>'}</button>`
       + (noTime ? '' : `<button type="button" class="tc-tab" role="tab" id="tc-tab-time" data-act="tab" data-tab="time" aria-selected="${tab === 'time'}" aria-controls="tc-panel" tabindex="${tab === 'time' ? 0 : -1}">Time${plainTime ? '' : '<i class="tc-on" aria-hidden="true"></i>'}</button>`) + `</div>`
       + `<button class="btn-icon tc-shut" type="button" id="tc-close" data-act="close" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>`;
@@ -581,23 +567,9 @@ export function createTcDialog(deps) {
     h += `<div class="tc-foot"><p class="tc-note${tone ? ' ' + tone : ''}" id="tc-note" role="status">${esc(note)}</p>`
       + (bare ? '' : `<button type="button" class="tc-key" data-act="none"${plainHere && !waits && !(tab === 'color' && a.generic && v.turn) ? ' disabled' : ''} title="${tab === 'time' ? 'No offsets in time, no reversal' : 'No coloring'}">Clear</button>`) + `</div>`;
     pop.innerHTML = h;
-    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen], .tc-turn-strip[data-gen]')) {
+    for (const s of pop.querySelectorAll('.tc-perm-strip[data-gen]')) {
       const saved = stripScroll.get(s.dataset.gen);
       if (saved) s.scrollLeft = saved;
-    }
-    // (the turning that is on is in sight in its row: when the row is first written, and when another is chosen.
-    //  The row alone is moved, never the card; where he scrolled the row himself it stays.)
-    {
-      const strip = pop.querySelector('.tc-turn-strip'), tkey = v.sig + '|' + (v.set || 0) + '|' + v.pat;
-      if (strip && (tkey !== turnShown || !stripScroll.has('rev'))) {
-        const on = strip.querySelector('[aria-checked="true"]');
-        if (on) {
-          const x0 = on.offsetLeft - strip.offsetLeft, x1 = x0 + on.offsetWidth;
-          if (x0 < strip.scrollLeft) strip.scrollLeft = Math.max(0, x0 - 6);
-          else if (x1 > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = x1 - strip.clientWidth + 6;
-        }
-      }
-      turnShown = strip ? tkey : '';
     }
     if (mendedGens.length) {
       const moved = mendedGens.slice();
@@ -870,7 +842,7 @@ export function createTcDialog(deps) {
       const again = t.classList.contains('tc-tab') ? pop.querySelector('#' + to.id) : pop.querySelector(`[data-act="${to.dataset.act}"]${to.dataset.gen !== undefined ? `[data-gen="${to.dataset.gen}"]` : ''}[data-val="${to.dataset.val}"]`);
       if (again) {
         again.focus({ preventScroll: true });
-        if ((again.classList.contains('tc-pchip') || again.classList.contains('tc-turnchip')) && typeof again.scrollIntoView === 'function') { try { again.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch { /* ignore */ } }
+        if (again.classList.contains('tc-pchip') && typeof again.scrollIntoView === 'function') { try { again.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch { /* ignore */ } }
       }
       return;
     }
@@ -882,9 +854,9 @@ export function createTcDialog(deps) {
   // (until a hand moves it the card stands under the bar of keys, and over none of them: it stood 84 px from the top
   //  whatever was there, which was that bar wherever the bar is at the top. A narrow screen has it as a sheet at its
   //  foot, by its styles.)
-  let handed = false;
+  // (the card stands directly under the bar; his note of Sun 20 Dec 2026, 11:52 removed the drag handle)
   const stand = () => {
-    if (!open || handed) return;
+    if (!open) return;
     for (const k of ['left', 'top', 'right', 'maxHeight']) pop.style[k] = '';
     if (window.innerWidth <= 700) { lockSheetHeight(view, lastPanelCtx); return; }
     pop.style.minHeight = ''; sheetKey = ''; sheetSurfKey = '';
@@ -893,33 +865,6 @@ export function createTcDialog(deps) {
     pop.style.maxHeight = Math.max(120, Math.floor(p.room)) + 'px';
   };
   const stopBar = watchBar(pop.ownerDocument, stand);
-  // (the card is moved by its grip, on a screen wide enough for it to stand beside the picture: it stays where it is put)
-  const place = (x, y) => {
-    handed = true;
-    const b = pop.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
-    pop.style.left = Math.round(Math.max(4, Math.min(W - b.width - 4, x))) + 'px';
-    pop.style.top = Math.round(Math.max(4, Math.min(H - Math.min(b.height, 80) - 4, y))) + 'px';
-    pop.style.right = 'auto';
-  };
-  pop.addEventListener('pointerdown', (ev) => {
-    const grip = ev.target instanceof Element ? ev.target.closest('.tc-grip') : null;
-    if (!grip) return;
-    const b = pop.getBoundingClientRect();
-    moving = { dx: ev.clientX - b.left, dy: ev.clientY - b.top };
-    try { pop.setPointerCapture(ev.pointerId); } catch { /* no capture: the move is read while over the card */ }
-    pop.classList.add('moving');
-    ev.preventDefault();
-  });
-  pop.addEventListener('pointermove', (ev) => {
-    if (moving) place(ev.clientX - moving.dx, ev.clientY - moving.dy);
-  });
-  const dragEnd = () => {
-    if (!moving) return;
-    moving = null;
-    pop.classList.remove('moving');
-  };
-  pop.addEventListener('pointerup', dragEnd);
-  pop.addEventListener('pointercancel', dragEnd);
   // the pointer on a generator's row, or the keyboard in it: what the generator does is drawn over the picture
   const rowOf = (el) => { const r = el instanceof Element ? el.closest('.tc-gen') : null; return r ? Number(r.dataset.gen) : -1; };
   // His note of Sat 12 Dec, 18:15: a Pencil can hover like a mouse. In contact it still taps like a
@@ -988,8 +933,7 @@ export function createTcDialog(deps) {
     open = true; pop.hidden = false; pop.scrollTop = 0;
     lastKey = ''; sheetKey = ''; sheetSurfKey = '';
     render(true);
-    // (a card that was moved stays inside the window, whatever the window has become since)
-    if (handed) { const b = pop.getBoundingClientRect(); place(b.left, b.top); } else stand();
+    stand();
     if (deps.key) deps.key.setAttribute('aria-expanded', 'true');
     // (the fluid's piece of surface may be a frame or two behind the page: the card looks again a few times a second,
     // and so it also follows a surface that a slider reshapes, and what the fluid's builder says of an assignment)

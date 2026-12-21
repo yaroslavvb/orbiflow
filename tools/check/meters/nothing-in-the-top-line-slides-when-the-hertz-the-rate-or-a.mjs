@@ -13,7 +13,7 @@ section('his notes of Sun 6 Dec 2026, 15:54 and 18:29: nothing in the top line s
   const err0 = errors.length;
   const { ctx, page: P } = await open({ viewport: { width: 1280, height: 860 } }, 'k=3333', true, true);
   await rest(P);
-  const BASE = { fps: '60', fpsUnit: 'fps*', fpsTone: 'ink', hitchText: '2 hitches', hitchTone: 'muted', pops: '0 pops', popTone: 'muted', ghost: '2 ghost risks', ghostTone: 'warn', sm: { dot: 'ok', solid: true, ring: false } };
+  const BASE = { fps: '60', fpsUnit: 'fps*', fpsTone: 'ink', hitchText: '2 hitches', hitchTone: 'muted', pops: '0 pops', popTone: 'muted', ghost: '2 ghosts', ghostTone: 'warn', sm: { dot: 'ok', solid: true, ring: false } };
   /**
    * Paint the line with 60 fps, 2 skips, 0 pops and 2 ghosts, then with other numbers in it, in
    * one breath, before the page paints it again: where the two differ (the first and the last column, in px of the
@@ -68,12 +68,12 @@ section('his notes of Sun 6 Dec 2026, 15:54 and 18:29: nothing in the top line s
   // (the counts: a slot three digits wide for each, the number at its right and its word after it)
   const k9 = await pair({ hitchText: '9 hitches' }), k10 = await pair({ hitchText: '10 hitches' }), k100 = await pair({ hitchText: '100 hitches' }), k999 = await pair({ hitchText: '999 hitches' });
   const p10 = await pair({ pops: '10 pops' }), p999 = await pair({ pops: '999 pops' });
-  const g999 = await pair({ ghost: '999 ghost risks' }), g0 = await pair({ ghost: '' });
+  const g999 = await pair({ ghost: '999 ghosts' }), g0 = await pair({ ghost: '' });
   const grown = [k9, k10, k100, k999, p10, p999, g999];
   ok(grown.every((p) => !!p.diff && stays(p) && p.fit.slots === true && p.fit.px === 11 && wide(p.diff) < 22)
     && !!f120.diff && f120.diff[1] < k999.diff[0] && k999.diff[1] < p999.diff[0] && p999.diff[1] < g999.diff[0]
     && k10.diff[0] < k9.diff[0] - 4 && k100.diff[0] < k10.diff[0] - 4 && Math.abs(k9.diff[1] - k999.diff[1]) < 1.5 && g999.end0 - g999.diff[1] > 30,
-    'the rate, hitches, pops and ghost risks each change only in their separate three-digit slots',
+    'the rate, hitches, pops and ghosts each change only in their separate three-digit slots',
     `(skips: 9 at ${says(k9.diff)}, 10 at ${says(k10.diff)}, 100 at ${says(k100.diff)}, 999 at ${says(k999.diff)}; pops: 10 at ${says(p10.diff)}, 999 at ${says(p999.diff)}; ghosts: 999 at ${says(g999.diff)}; the ink ends at ${grown.map((p) => p.end.toFixed(1)).join(', ')} px, the plain line's at ${k9.end0.toFixed(1)})`);
   ok(!!g0.diff && !!p1.diff && g0.diff[0] > p1.diff[1] && g0.end0 - g0.end > 42,
     'hiding the ghost count removes only the last segment of the line', says(g0.diff));
@@ -86,7 +86,7 @@ section('his notes of Sun 6 Dec 2026, 15:54 and 18:29: nothing in the top line s
   for (const tier of [0, 1, 2]) {
     await P.evaluate((t) => window.orbiflow.perf.tier(t), tier); await waitFrames(P, 3);
     const r = await read();
-    const compact = /^\S+ fps\*? · \d+ hitch(?:es)? · \d+ pops?(?: · [1-9]\d* ghost risks?)?$/.test(r.face);
+    const compact = /^\S+ fps\*? · \d+ hitch(?:es)? · \d+ pops?(?: · [1-9]\d* ghosts?)?$/.test(r.face);
     seen.push(compact && new RegExp(`Quality: ${r.q} \\(level ${tier + 1} of 3; .+?\\)\\.`).test(r.title) ? r.q : 'wrong line or tooltip');
   }
   await P.evaluate(() => window.orbiflow.perf.tier('auto')); await waitFrames(P, 3);

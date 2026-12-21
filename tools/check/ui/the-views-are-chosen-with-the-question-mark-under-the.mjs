@@ -15,7 +15,7 @@ section('his note of Mon 7 Dec 2026, 11:29: the views are chosen with the questi
   for (const [name, view, sig, ids, names, fieldMin] of [
     // (on a desk the row is the card's, over the picture's corner, since his notes of Fri 11 Dec 2026, 16:38 and 18:24)
     ['a desk', { viewport: { width: 1280, height: 860 } }, '333', 'plane,proj,riemann', ['Flat plane', 'Projective disc', 'Riemann sphere'], 170],
-    ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', 'disc,klein,band', ['Poincaré disc', 'Klein disc', 'Band'], 210],
+    ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', 'disc,log,band', ['Poincaré disc', 'Log-radial disc', 'Band'], 210],
     ['a phone of 320 by 720', { viewport: { width: 320, height: 720 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '532', 'globe,stereo,peirce,lambert', ['3D globe', 'Stereographic', 'Peirce quincuncial', 'Equal-area disc'], 140],
   ]) {
     const { ctx, page: P } = await open(view, 'k=' + sig + '&print=chain', true, true);

@@ -27,10 +27,11 @@ const each = (fn) => { for (const chart of RADIAL_CHARTS) { resetRadialParams();
 
 test('the four charts: their names, their numbers, and what a hand may set', () => {
   assert.deepEqual([...RADIAL_CHARTS], ['equi', 'log', 'area', 'soft']);
-  assert.deepEqual([...CHARTS_MORE], [...RADIAL_CHARTS]);
+  assert.deepEqual([...CHARTS_MORE], ['klein', 'equi', 'area', 'soft']);
   for (const c of RADIAL_CHARTS) {
-    // (not among CHARTS, the list the sweeps and the night's lab go through: a radial view is the card's)
-    assert.ok(isRadialChart(c) && isHypChart(c) && !CHARTS.includes(c) && !CHARTS_OFFERED.includes(c), c);
+    // (not among CHARTS, the list the sweeps and the night's lab go through; 'log' is in CHARTS_OFFERED per n-1220-112435)
+    assert.ok(isRadialChart(c) && isHypChart(c) && !CHARTS.includes(c), c);
+    assert.equal(CHARTS_OFFERED.includes(c), c === 'log', c);
     assert.ok(CHART_NAMES[c] && /disc$/.test(CHART_NAMES[c]), c);
     const R = RADIAL_RANGE[c];
     assert.ok(R.min < R.start && R.start < R.max && (R.name === 'Reach' || R.name === 'Pull'), c);
@@ -44,10 +45,11 @@ test('the four charts: their names, their numbers, and what a hand may set', () 
   assert.equal(isHypChart('globe'), false);
   assert.equal(normChart('nothing'), 'disc');
   // (the short list keeps its three, with the view in front where it is another: as the half-plane was listed before)
-  assert.deepEqual(chartsListed('disc'), ['disc', 'klein', 'band']);
-  assert.deepEqual(chartsListed('uhp'), ['disc', 'uhp', 'klein', 'band']);
-  assert.deepEqual(chartsListed('equi'), ['disc', 'klein', 'band', 'equi']);
-  assert.deepEqual(chartsListed('soft'), ['disc', 'klein', 'band', 'soft']);
+  assert.deepEqual(chartsListed('disc'), ['disc', 'log', 'band']);
+  assert.deepEqual(chartsListed('uhp'), ['disc', 'log', 'band', 'uhp']);
+  assert.deepEqual(chartsListed('klein'), ['disc', 'log', 'band', 'klein']);
+  assert.deepEqual(chartsListed('equi'), ['disc', 'log', 'band', 'equi']);
+  assert.deepEqual(chartsListed('soft'), ['disc', 'log', 'band', 'soft']);
   // (a hand's number is held to the chart's range, and a chart that has none has none)
   assert.equal(setRadialParam('equi', 100), RADIAL_RANGE.equi.max);
   assert.equal(setRadialParam('equi', -3), RADIAL_RANGE.equi.min);

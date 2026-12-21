@@ -22,7 +22,7 @@ import { createStage3 } from './gl3.js';
 import { parseHexRgb } from './gl-math.js';
 import { createDisc } from './disc.js';
 import { createFluidLoop } from './fluid-loop.js';
-import { CHARTS_MORE, isHypChart, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, chartZoomMax, isRadialChart, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
+import { CHARTS_OFFERED, CHARTS_MORE, isHypChart, chartOf, uhpBorelMotion, toUhp, chartGeom, chartZoomMin, chartZoomMax, isRadialChart, uhpAnchorZoom, bandMotion, toBand, defaultUhpAngle } from './chart.js';
 import {
   DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom,
   enterDeepFromChart, exitDeepToChart, stepDeepZoom, maybePushCheckpoint,
@@ -70,7 +70,7 @@ import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-a
 import { createPaneBridge } from './page-pane.js';
 import { createPageFidelity } from './page-fidelity.js';
 import { createPageLoop } from './page-loop.js';
-import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, installViewPop, createPrintMenuUI, installPenHover, installPageInputListeners } from './page-ui-input.js';
+import { createViewportChrome, installSigFieldAndPad, createCatalogAndBook, installPathPop, installCentrePop, installViewPop, createPrintMenuUI, installPenHover, installPageInputListeners, holdOpens } from './page-ui-input.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 import { RADIAL_RANGE, RADIAL_SNAP, radialParam, radialStartNow, setRadialParam, startRadialParams } from './radial-chart.js';
 import { radialViewDraws } from './plan-views.js';
@@ -775,6 +775,8 @@ const viewsUI = createViewsUI({
   getWorkEl: () => $('work'), getC2El: () => $('c2'), getTabPatternEl: () => $('tab-pattern'),
   isUnfoldOpen: () => !!(unfView && unfView.isOpen()),
   setChart: (kind) => setChart(kind), closePrintMenu: (r) => closePrintMenu(r), hostFoot: () => chromeUI.hostFoot(),
+  whyNot: (id) => (m && m.kind === 'H' && isRadialChart(id) && !radialViewDraws(print.kind) ? RADIAL_WHY : ''),
+  onWhy: (el, text) => { if (el) el.title = text; },
   // (only one floating dialog/list stays up at a time)
   onViewsNoteChange: (open) => { if (open) closePopups('views'); const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent('views-note', { to: open ? 'open' : 'close' }); },
   page,
@@ -2668,12 +2670,33 @@ printMenuUI = createPrintMenuUI({
   currentLoopProblem,
   page,
 });
-// (the print picker closes every other floating dialog before its own menu opens; capture phase leaves #print-tc intact)
+// (the print picker closes every other floating dialog before its own menu opens; capture phase leaves #print-tc intact.
+//  A single press shows the core prints; a long press or right-click shows all prints, his note of Sun 20 Dec 2026, 11:41.)
 {
-  const pk = $('print-pick');
+  const pk = $('print-pick'), pm = $('print-menu');
   if (pk) {
-    pk.addEventListener('click', () => closePopups('print'), true);
-    pk.addEventListener('keydown', (ev) => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') closePopups('print'); }, true);
+    let holdOpen = false;
+    pk.addEventListener('click', () => {
+      if (pm && !holdOpen) delete pm.dataset.all;
+      closePopups('print');
+    }, true);
+    pk.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        if (pm && !holdOpen) delete pm.dataset.all;
+        closePopups('print');
+      }
+    }, true);
+    holdOpens(pk, {
+      can: () => !pk.disabled,
+      open: () => {
+        if (!pm) return;
+        holdOpen = true;
+        pm.dataset.all = '1';
+        closePopups('print');
+        if (!printMenuUI.isPrintMenuOpen()) pk.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        holdOpen = false;
+      },
+    });
   }
 }
 const { getViscosity, setViscosity, getMultiscale, listed, syncPrintUI, closePrintMenu } = printMenuUI;
@@ -3129,7 +3152,7 @@ viewUI = installViewPop({
     const v = viewsUI.viewsNow();
     // (each view keeps its place in the card whichever is in front: the list's own, then the four radial ones in
     //  their order. The list has the radial one in front as its last line; here it stands among the four.)
-    const ids = v.family === 'H' ? [...v.ids.filter((c) => !isRadialChart(c)), ...CHARTS_MORE] : v.ids;
+    const ids = v.family === 'H' ? [...CHARTS_OFFERED, ...CHARTS_MORE, ...(v.now === 'uhp' ? ['uhp'] : [])] : v.ids;
     return { ...v, ids, picOf: (id) => viewsUI.viewPic(v.family, id), whyNot: (id) => (v.family === 'H' && isRadialChart(id) && !radialViewDraws(print.kind) ? RADIAL_WHY : '') };
   },
   setView: (id) => setChart(id),

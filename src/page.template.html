@@ -25,7 +25,7 @@
   <!-- the rate and the hitches: outside the header, so that the line stays at the top of the screen while the page scrolls under it
        (his ask of Fri 4 Dec 2026: "I want it to be reported while I'm browsing things") -->
   <div class="fps-row">
-    <button class="fps-meter" type="button" id="fps-meter" aria-label="Frames per second, hitches, pops and ghost risk. Click to reset." title="Frames per second, hitches, pops and ghost risk. Click to reset."><canvas id="fps-c" width="412" height="16" aria-hidden="true"></canvas></button>
+    <button class="fps-meter" type="button" id="fps-meter" aria-label="Frames per second, hitches, pops and ghosts. Click to reset." title="Frames per second, hitches, pops and ghosts. Click to reset."><canvas id="fps-c" width="412" height="16" aria-hidden="true"></canvas></button>
     <button class="fps-hide" type="button" id="fps-hide" aria-label="Hide debug bar" title="Hide debug bar (press D to bring it back)">&times;</button>
   </div>
   <header class="top">
@@ -92,16 +92,16 @@
       </div>
       <div class="print-menu" id="print-menu" role="menu" aria-label="The pattern drawn" hidden>
         <button class="print-opt" type="button" role="menuitemradio" data-print="jets" aria-checked="true"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Jets</span></button>
-        <button class="print-opt" type="button" role="menuitemradio" data-print="chain" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Voronoi</span></button>
+        <button class="print-opt" type="button" role="menuitemradio" data-print="chain" data-more="1" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Voronoi</span></button>
         <div class="print-pair" role="none">
           <button class="print-opt" type="button" role="menuitemradio" data-print="scrolls" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Scrolls</span></button>
           <button class="print-opt" type="button" role="menuitemradio" data-print="clocks" aria-checked="false" title="Animate Scrolls (Clocks): in every copy of the surface's piece a scroll fills and empties once a period, each copy at its own time and in its own color"><span class="print-anim-ico" aria-hidden="true"><svg viewBox="0 0 12 12" width="11" height="11"><polygon points="3,2 10,6 3,10" fill="currentColor"/></svg></span><span class="print-name">Clocks</span></button>
         </div>
         <button class="print-opt" type="button" role="menuitemradio" data-print="weave" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Weave</span></button>
-        <button class="print-opt" type="button" role="menuitemradio" data-print="pebbles" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Pebbles</span></button>
+        <button class="print-opt" type="button" role="menuitemradio" data-print="pebbles" data-more="1" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Pebbles</span></button>
         <button class="print-opt" type="button" role="menuitemradio" data-print="quotient" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Quotient</span></button>
-        <button class="print-opt" type="button" role="menuitemradio" data-print="pants" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Pants</span></button>
-        <button class="print-opt" type="button" role="menuitemradio" data-print="draw" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Draw</span></button>
+        <button class="print-opt" type="button" role="menuitemradio" data-print="pants" data-more="1" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Pants</span></button>
+        <button class="print-opt" type="button" role="menuitemradio" data-print="draw" data-more="1" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Draw</span></button>
         <div class="print-visc" id="print-visc" hidden>
           <label class="print-visc-lab" for="visc-range" title="Viscosity"><svg class="print-visc-ico" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c3.4 4.3 6.2 7.5 6.2 11.3a6.2 6.2 0 0 1-12.4 0c0-3.8 2.8-7 6.2-11.3z"/><path d="M9.3 15.2a2.9 2.9 0 0 0 2.3 2.6"/></svg><span class="jsr">Viscosity</span></label>
           <input type="range" id="visc-range" min="0" max="1" step="0.05" value="0.75" aria-label="Jets viscosity">

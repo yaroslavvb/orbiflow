@@ -146,7 +146,6 @@ test('n-1214-144244: page.css sets touch-action: manipulation globally via zero-
     '.zip-stage > canvas {',
     '.jscrub {',
     '.path-dial {',
-    '.tc-grip {',
     '.tc-perm-strip {',
     '.famous-tile {',
   ]) {

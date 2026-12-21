@@ -68,7 +68,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     await P.click('#views-key', { button: 'right' });
     await waitFrames(P, 6);
     const c0 = await card(P);
-    if (JSON.stringify(c0.views.map((v) => v.id)) !== JSON.stringify(['disc', 'klein', 'band', ...RADIAL]) || !c0.views.every((v) => v.pic && !v.why) || c0.param) bad.push('the card: ' + JSON.stringify({ views: c0.views, param: c0.param }));
+    if (JSON.stringify(c0.views.map((v) => v.id)) !== JSON.stringify(['disc', 'log', 'band', 'klein', 'equi', 'area', 'soft']) || !c0.views.every((v) => v.pic && !v.why) || c0.param) bad.push('the card: ' + JSON.stringify({ views: c0.views, param: c0.param }));
     const oneRow = await P.evaluate(() => { const b = [...document.querySelectorAll('#view-views .view-opt')].map((e) => Math.round(e.getBoundingClientRect().top)); return new Set(b).size; });
     if (oneRow !== 1) bad.push('the seven views stand in ' + oneRow + ' rows');
     for (const id of RADIAL) {
@@ -80,7 +80,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
       const keyPic = await P.evaluate((id) => { const pic = document.querySelector('#views-key .views-keyic svg, #views-key svg.views-pic'); return pic ? pic.outerHTML.length : 0; }, id);
       if (s.chart !== id || c.now !== id || c.nowName !== NAMES[id] || key !== id || !keyPic) bad.push(id + ': ' + JSON.stringify({ chart: s.chart, now: c.now, name: c.nowName, key, keyPic }));
       // (each view keeps its place in the card, whichever is in front: a hand that goes through them finds each where it was)
-      if (JSON.stringify(c.views.map((v) => v.id)) !== JSON.stringify(['disc', 'klein', 'band', ...RADIAL])) bad.push(id + ' in front: the card\'s views stand as ' + c.views.map((v) => v.id).join(' '));
+      if (JSON.stringify(c.views.map((v) => v.id)) !== JSON.stringify(['disc', 'log', 'band', 'klein', 'equi', 'area', 'soft'])) bad.push(id + ' in front: the card\'s views stand as ' + c.views.map((v) => v.id).join(' '));
       if (!new RegExp('(?:^|&)chart=' + id + '(?:&|$)').test(s.address) || /reach=|pull=/.test(s.address)) bad.push(id + ': the address ' + s.address.slice(0, 120));
       const want = { name: id === 'soft' ? 'Pull' : 'Reach', v: startOf(id, '*642') };
       if (!c.param || c.param.name !== want.name || Math.abs(c.param.v - want.v) > 1e-9 || !(c.param.min <= want.v && want.v < c.param.max) || c.param.min !== RANGE[id][0] || c.param.max !== RANGE[id][1] || !c.turnShown) bad.push(id + ': its own number ' + JSON.stringify(c.param));
@@ -90,11 +90,11 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     await P.click('#views-key');
     await waitFrames(P, 8);
     const l = await P.evaluate(() => { const v = window.orbiflow.views(); return { open: v.open, rows: v.rows.map((r) => [r.id, r.on, r.pic, r.name]) }; });
-    if (!l.open || JSON.stringify(l.rows) !== JSON.stringify([['disc', false, true, 'Poincaré disc'], ['klein', false, true, 'Klein disc'], ['band', false, true, 'Band'], ['soft', true, true, 'Soft disc']])) bad.push('the list: ' + JSON.stringify(l));
+    if (!l.open || JSON.stringify(l.rows) !== JSON.stringify([['disc', false, true, 'Poincaré disc'], ['log', false, true, 'Log-radial disc'], ['band', false, true, 'Band'], ['soft', true, true, 'Soft disc']])) bad.push('the list: ' + JSON.stringify(l));
     await P.click('#views-rows .views-row[data-view="disc"]');
     await rest(P).catch(() => {});
     const l2 = await P.evaluate(() => window.orbiflow.views().rows.map((r) => r.id));
-    if ((await state(P)).chart !== 'disc' || JSON.stringify(l2) !== JSON.stringify(['disc', 'klein', 'band'])) bad.push('chosen away from, the list is ' + JSON.stringify(l2));
+    if ((await state(P)).chart !== 'disc' || JSON.stringify(l2) !== JSON.stringify(['disc', 'log', 'band'])) bad.push('chosen away from, the list is ' + JSON.stringify(l2));
     await ctx.close();
     ok(bad.length === 0, 'under the Jets the card has the list\'s three views and the four radial ones in one row, each with its drawing and each in its place whichever is in front; each chosen comes in front with its name, its drawing on the key, chart= in the address and its own number (Reach, or the soft disc\'s Pull); the list has the one in front as a fourth line while it is there', bad.join('; '));
   }

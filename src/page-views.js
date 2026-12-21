@@ -20,12 +20,10 @@ export const SPHERE_CHART_NEXT = {
   projdisc: 'projective disc',
   lambert: 'equal-area disc',
 };
-/** The chart the key steps to from `kind`: the next one the page offers (from the half-plane, which a link alone opens, Klein's disc, as before). */
+/** The chart the key steps to from `kind`: the next one in CHARTS_OFFERED (disc -> log -> band -> disc; from uhp/klein/unknown, disc). */
 export const nextChart = (kind) => {
-  const at = CHARTS.indexOf(kind);
-  if (at < 0) return CHARTS_OFFERED[0];                                      // (no chart of these: the first, as before)
-  for (let i = at, n = 0; n < CHARTS.length; n++) { i = (i + 1) % CHARTS.length; if (CHARTS_OFFERED.includes(CHARTS[i])) return CHARTS[i]; }
-  return CHARTS_OFFERED[0];
+  const at = CHARTS_OFFERED.indexOf(kind);
+  return CHARTS_OFFERED[(at + 1) % CHARTS_OFFERED.length];
 };
 export const nextSphereChart = (kind, subtype = 'noncentro') => {
   const list = sphereChartsFor(subtype);
@@ -196,7 +194,15 @@ export function createViewsUI(deps) {
       viewsAt = '';                                          // (another surface's views: a list of another length)
     }
     if (viewsHeadEl) viewsHeadEl.textContent = viewsHead(rows.length);
-    for (const b of viewsRowsEl.children) { const on = b.dataset.view === v.now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+    const whyNot = (id) => (typeof deps.whyNot === 'function' ? deps.whyNot(id) || '' : '');
+    for (const b of viewsRowsEl.children) {
+      const on = b.dataset.view === v.now, why = on ? '' : whyNot(b.dataset.view), name = v.nameOf(b.dataset.view) || b.dataset.view;
+      b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
+      if ((b.dataset.why || '') !== why) {
+        if (why) { b.dataset.why = why; b.dataset.none = '1'; b.setAttribute('aria-disabled', 'true'); b.title = name + ': ' + why; }
+        else { delete b.dataset.why; delete b.dataset.none; b.removeAttribute('aria-disabled'); b.title = name; }
+      }
+    }
     const cur = rows.find((r) => r.now);
     if (viewsNowName) viewsNowName.textContent = cur ? cur.name : '';
     placeViewsNote();
@@ -223,8 +229,10 @@ export function createViewsUI(deps) {
     viewsKey.addEventListener('click', (ev) => { ev.stopPropagation(); if (viewsOpen) closeViewsNote(false); else openViewsNote(); });
     viewsRowsEl.addEventListener('click', (ev) => {
       const b = ev.target instanceof Element ? ev.target.closest('.views-row') : null;
+      if (!b || !b.dataset.view) return;
+      if (b.dataset.why) { if (typeof deps.onWhy === 'function') deps.onWhy(b, b.dataset.why); return; }
       // (the row of the view in front does nothing: putting a view in front anew would take the picture home)
-      if (b && b.dataset.view && b.dataset.view !== viewsNow().now) deps.setChart(b.dataset.view);   // (syncChartUI moves the tick)
+      if (b.dataset.view !== viewsNow().now) deps.setChart(b.dataset.view);   // (syncChartUI moves the tick)
     });
     // (the keys, as in any group of choices of which one holds: an arrow goes to the next row and puts its view in
     //  front, Home and End go to the first and the last; Escape puts the note away and hands the keyboard back to the

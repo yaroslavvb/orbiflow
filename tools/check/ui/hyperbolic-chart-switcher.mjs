@@ -17,7 +17,7 @@ import { uhpFrame } from '../helpers/uhp-frame.mjs';
 section('hyperbolic chart switcher', async () => {
   /** Step the chart on until it is `kind` (three steps at the most); the half-plane, which no step reaches, is put up as a link puts it up. */
   const toChart = async (pg, kind) => {
-    if (kind === 'uhp') await pg.evaluate(() => window.orbiflow.setChart('uhp'));
+    if (kind === 'uhp' || kind === 'klein') await pg.evaluate((k) => window.orbiflow.setChart(k), kind);
     for (let i = 0; i < 4 && (await pg.evaluate(() => window.orbiflow.state().chart)) !== kind; i++) { await pg.evaluate(() => window.orbiflow.nextView()); await waitFrames(pg, 1); }
     await pg.waitForFunction((k) => window.orbiflow.state().chart === k, kind);
   };
@@ -179,7 +179,12 @@ section('hyperbolic chart switcher', async () => {
   await rest(C);
   stC = await state(C);
   iC = await viewsKeyOf(C);
-  ok(stC.chart === 'klein' && /&chart=klein/.test(stC.address) && iC.chart === 'klein' && iC.shown === 'ic-klein' && iC.label === 'View: Klein disc' && iC.title === 'Klein disc', 'from the half-plane a press goes on to the Klein disc, as it did, and the address says so', `(${stC.address}; "${iC.label}")`);
+  ok(stC.chart === 'disc' && !/chart=/.test(stC.address) && iC.chart === 'disc' && iC.shown === 'ic-disc' && iC.label === 'View: Poincaré disc', 'from the half-plane a press goes on to the Poincaré disc, and the address drops its chart=', `(${stC.address}; "${iC.label}")`);
+  await toChart(C, 'klein');
+  await rest(C);
+  stC = await state(C);
+  iC = await viewsKeyOf(C);
+  ok(stC.chart === 'klein' && /&chart=klein/.test(stC.address) && iC.chart === 'klein' && iC.shown === 'ic-klein' && iC.label === 'View: Klein disc' && iC.title === 'Klein disc', 'a link/direct switch opens the Klein disc, and the address says so', `(${stC.address}; "${iC.label}")`);
   for (const pr of ['chain', 'pebbles', 'weave', 'commas']) {
     await pickPrint(C, pr);
     await C.waitForFunction((p) => window.orbiflow.state().print === p && !window.orbiflow.state().moving, pr);
@@ -258,19 +263,21 @@ section('hyperbolic chart switcher', async () => {
     await waitFrames(C, 2);
   }
 
-  // (round again: from the Klein disc a press is the band, and from the band the Poincaré disc, with no chart= in the
-  // address, and from the disc Klein's disc again: the steps never come to the half-plane. The band is there since his
-  // note of Sat 12 Dec 2026, 22:03, "maybe add some extra interesting views")
+  // (round again: CHARTS_OFFERED is disc -> log -> band -> disc since Sun 20 Dec 2026, 11:24; from Klein's disc, which sits
+  // under long press, a press steps to the Poincaré disc.)
   await toChart(C, 'klein'); await rest(C);
   await C.evaluate(() => window.orbiflow.nextView()); await rest(C);
   stC = await state(C); iC = await viewsKeyOf(C);
-  ok(stC.chart === 'band' && /&chart=band/.test(stC.address) && iC.chart === 'band' && iC.shown === 'ic-band' && iC.label === 'View: Band' && iC.title === 'Band', 'from the Klein disc a press goes on to the band, and the address says so', `(${stC.address}; "${iC.label}")`);
+  ok(stC.chart === 'disc' && !/chart=/.test(stC.address) && iC.chart === 'disc' && iC.shown === 'ic-disc' && iC.label === 'View: Poincaré disc', 'from the Klein disc a press returns to the Poincaré disc, and the address drops its chart=', `(${stC.address}; "${iC.label}")`);
   await C.evaluate(() => window.orbiflow.nextView()); await rest(C);
   stC = await state(C); iC = await viewsKeyOf(C);
-  ok(stC.chart === 'disc' && !/chart=/.test(stC.address) && iC.chart === 'disc' && iC.shown === 'ic-disc' && iC.label === 'View: Poincaré disc', 'the next press comes round to the Poincaré disc again, and the address drops its chart=', `(${stC.address.replace(/^.*[&]c=[^&]*/, '…')})`);
+  ok(stC.chart === 'log' && /&chart=log/.test(stC.address) && iC.chart === 'log' && iC.label === 'View: Log-radial disc', 'from the Poincaré disc a press goes on to the log-radial disc, and the address says so', `(${stC.address.replace(/^.*[&]c=[^&]*/, '…')})`);
+  await C.evaluate(() => window.orbiflow.nextView()); await rest(C);
+  stC = await state(C); iC = await viewsKeyOf(C);
+  ok(stC.chart === 'band' && /&chart=band/.test(stC.address) && iC.chart === 'band' && iC.shown === 'ic-band' && iC.label === 'View: Band' && iC.title === 'Band', 'from the log-radial disc a press goes on to the band, and the address says so', `(${stC.address}; "${iC.label}")`);
   await C.evaluate(() => window.orbiflow.nextView()); await rest(C);
   stC = await state(C);
-  ok(stC.chart === 'klein', 'and from the Poincaré disc a press is the Klein disc: the steps go round the three the list has, and never to the half-plane', `(${stC.chart})`);
+  ok(stC.chart === 'disc', 'and from the band a press comes round to the Poincaré disc: the steps go round the three the list has', `(${stC.chart})`);
   await toChart(C, 'klein');
   await rest(C);
   await pick(C, '2222');

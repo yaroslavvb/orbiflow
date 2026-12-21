@@ -2220,25 +2220,25 @@ test('zoom/wheel ghosting: 180ms gap reset, unblurred single-step >= 18px jump, 
   assert.equal(mildFace.ghost, '');
   assert.equal(mildFace.ghostFrames, 0);
 
-  // 1 moderate ghosting frame (after >180ms gap from mild sample) -> '1 ghost risk' (warn)
+  // 1 moderate ghosting frame (after >180ms gap from mild sample) -> '1 ghost' (warn)
   meter.fidelity.sampleGhosting({ stepPx: 5.2, dtMs: 16.67, drawHz: 60, edgeContrast: 0.85, blurActive: false, t: tBase + 250 });
   meter.fidelity.sampleGhosting({ stepPx: 5.2, dtMs: 16.67, drawHz: 60, edgeContrast: 0.85, blurActive: false, t: tBase + 280 });
   const modFace = meter.meterFace(tBase + 280);
-  assert.equal(modFace.ghost, '1 ghost risk');
+  assert.equal(modFace.ghost, '1 ghost');
   assert.equal(modFace.ghostFrames, 1);
   assert.equal(modFace.ghostTone, 'warn');
-  assert.match(modFace.text, / · 0 pops · 1 ghost risk$/);
+  assert.match(modFace.text, / · 0 pops · 1 ghost$/);
 
-  // Subsequent severe ghosting frame -> '2 ghost risks' (bad) and fits cleanly at 348px canvas width
+  // Subsequent severe ghosting frame -> '2 ghosts' (bad) and fits cleanly at 348px canvas width
   meter.fidelity.sampleGhosting({ stepPx: 22, dtMs: 16.67, drawHz: 60, edgeContrast: 0.9, blurActive: false, t: tBase + 320 });
   const sevFace = meter.meterFace(tBase + 320);
-  assert.equal(sevFace.ghost, '2 ghost risks');
+  assert.equal(sevFace.ghost, '2 ghosts');
   assert.equal(sevFace.ghostFrames, 2);
   assert.equal(sevFace.ghostTone, 'bad');
-  assert.match(sevFace.text, / · 0 pops · 2 ghost risks$/);
+  assert.match(sevFace.text, / · 0 pops · 2 ghosts$/);
   drawnTexts.length = 0;
   meter.paintLatency(true, tBase + 320);
-  assert.ok(drawnTexts.includes('2') && drawnTexts.includes(' ghost risks'), 'paintLatency must draw counted ghost segment');
+  assert.ok(drawnTexts.includes('2') && drawnTexts.includes(' ghosts'), 'paintLatency must draw counted ghost segment');
   const fit = meter.getMeterFit();
   assert.ok(fit.px >= 7 && fit.px <= 11, `phone font size stays readable (got ${fit.px})`);
 
