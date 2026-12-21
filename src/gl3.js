@@ -1377,6 +1377,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let wRemH = 0, wRemV = 0, wRemRo = 0, wRemZm = 0, wLeadH = 0, wLeadV = 0, wLeadRo = 0, wLeadZm = 0;
   const wStop = () => { wRemH = wRemV = wRemRo = wRemZm = wLeadH = wLeadV = wLeadRo = wLeadZm = 0; wheeling = false; wPrev = 0; };
   let wPrev = 0, wFrameMs = 16.6667, wFrameN = 0, wheeling = false;
+  const kick = () => { if (!wheeling) { wheeling = true; wPrev = 0; } request(); };
   function stepWheel(now, dtOverrideMs = NaN) {
     if (!wheeling) return false;
     let dt = wFrameMs;
@@ -2198,8 +2199,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!Number.isFinite(factor) || !(factor > 0)) return;
     wRemZm += Math.log(factor);
     run = null;
-    if (!wheeling) { wheeling = true; wPrev = 0; }
-    request();
+    kick();
   };
   S.stop = () => {
     if (meshSnapTimer) { clearTimeout(meshSnapTimer); meshSnapTimer = 0; }
@@ -2268,7 +2268,6 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
   const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
-  const kick = () => { if (!wheeling) { wheeling = true; wPrev = 0; } request(); };
   stopMotion = () => { run = null; twinGo = null; wStop(); if (onIdle) onIdle(); };
   canvas.addEventListener('pointerdown', (ev) => {
     try { canvas.setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the drag works without */ }
@@ -2365,6 +2364,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     else kick();
     return true;
   };
+  /** Two fingers let go, on the glass or on a trackpad: spin/pinch inertia matching Pattern's ball (n-1214-091547), handed off smoothly from the smoother. */
+  const runPair = ({ w, z, r }) => {
+    if (w) { wRemRo = 0; wLeadRo = 0; }
+    if (z) { wRemZm = 0; wLeadZm = 0; }
+    if (!wRemH && !wRemV && !wRemRo && !wRemZm && !wLeadH && !wLeadV && !wLeadRo && !wLeadZm) { wheeling = false; wPrev = 0; }
+    const reach = Math.max(GEST_R, 0.5 * Math.hypot(rectW || 400, rectH || 400));
+    run = { vx: 0, vy: 0, prev: 0, turn: true, w, z, r, reach };
+    request();
+  };
   /** One frame of a run (now: the frame's time, ms; dtOverrideMs: paced nominal step): direct inertia updates S.view without filter startup lag. */
   function stepRun(now, dtOverrideMs = NaN) {
     if (!run) return;
@@ -2421,13 +2429,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const pairRun = !!(many && pair && performance.now() - pair.at < TWIN_LIFT);
     if (many) {
       if (ev.type === 'pointerup' && p.soft && pairRun && (pair.w || pair.z)) {
-        // Two-finger spin/pinch inertia matching Pattern's ball (n-1214-091547): hand off smoothly from smoother.
-        if (pair.w) { wRemRo = 0; wLeadRo = 0; }
-        if (pair.z) { wRemZm = 0; wLeadZm = 0; }
-        if (!wRemH && !wRemV && !wRemRo && !wRemZm && !wLeadH && !wLeadV && !wLeadRo && !wLeadZm) { wheeling = false; wPrev = 0; }
-        const reach = Math.max(GEST_R, 0.5 * Math.hypot(rectW || 400, rectH || 400));
-        run = { vx: 0, vy: 0, prev: 0, direct: true, turn: true, w: pair.w, z: pair.z, r: pair.r, reach };
-        request();
+        runPair(pair);
       } else if (ev.type === 'pointerup' && !pairRun && moved > 5) {
         fling(!p.soft, stampOf(ev), !!p.pen);
       }
@@ -2468,8 +2470,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       wRemH -= dx * 0.0045;
       wRemV -= dy * 0.0045;
     }
-    if (!wheeling) { wheeling = true; wPrev = 0; }
-    request();
+    kick();
   }, { passive: false });
   // Safari tells of a trackpad's pinch, and of two fingers turning on it (a twist), in gesture events of its own;
   // Chrome and Firefox send a pinch as a wheel with ctrl (above) and are told nothing of a twist. His note, Wed 2 Dec
@@ -2503,8 +2504,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
     if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
     run = null;
-    if (!wheeling) { wheeling = true; wPrev = 0; }
-    request();
+    kick();
   }, { passive: false });
   canvas.addEventListener('gestureend', (ev) => {
     ev.preventDefault();
@@ -2512,14 +2512,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (gest.runs > 0) return;
     const gv = !calm && pts.size < 2 ? gest.release(stampOf(ev)) : null;
     gest.reset();
-    if (gv) {
-      if (gv.w) { wRemRo = 0; wLeadRo = 0; }
-      if (gv.z) { wRemZm = 0; wLeadZm = 0; }
-      if (!wRemH && !wRemV && !wRemRo && !wRemZm && !wLeadH && !wLeadV && !wLeadRo && !wLeadZm) { wheeling = false; wPrev = 0; }
-      const reach = Math.max(GEST_R, 0.5 * Math.hypot(rectW || 400, rectH || 400));
-      run = { vx: 0, vy: 0, prev: 0, direct: true, turn: true, w: gv.w, z: gv.z, r: gv.r, reach };
-      request();
-    }
+    if (gv) runPair(gv);
   }, { passive: false });
   // (a run whose end never came here is not waited for: the pointer gone from the figure, or the window from the front, ends it)
   canvas.addEventListener('pointerleave', gest.reset);
