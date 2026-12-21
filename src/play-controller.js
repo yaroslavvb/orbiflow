@@ -3,97 +3,39 @@
 
 import { isHalfPlane } from './plan-pattern.js';
 import { PEIRCE_PERIOD, PEIRCE_TILE } from './sphere-chart.js';
-import { RING_KAPPA, euclidChartGeom } from './euclid-chart.js';
-import { leadUpright, lapOf, PLAY_RISE_MS, slideTime, approachTime, approachFraction } from './play.js';
+import { euclidChartGeom } from './euclid-chart.js';
+import { slideTime, lapOf, approachFraction, PLAY_RISE_MS, leadUpright, approachTime } from './play.js';
 import { createPlayMotion } from './play-motion.js';
 import { createPlayState } from './play-state.js';
-import { apply3, rodrigues } from './gl-math.js';
+import { rodrigues, apply3 } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
-import { uprightLine, UPRIGHT, frameOn, frameOfLine, findLocalPatternLine, lockModelToLine, findGeodesicPeriod } from './play-line.js';
-import { PLAY_CACHE } from './play-cache-data.js';
-import { normPath, isOwnPath, pathCan, applyPath, dirTicks, parseWayDir, pickDir, exactRate } from './play-path.js';
-import { TC_PERIOD } from './tc-store.js';
-import { refoot, snapTo, inSenseOf, lineAt, tooFar, flowAt, reversed } from './play-keep.js';
+import { findGeodesicPeriod, findLocalPatternLine, frameOfLine, UPRIGHT, lockModelToLine } from './play-line.js';
+import { parseWayDir, pickDir, isOwnPath, applyPath, normPath, pathCan, exactRate } from './play-path.js';
+import { flowAt, inSenseOf, lineAt, reversed, refoot, tooFar } from './play-keep.js';
 import {
-  TAU,
-  I3,
-  ORIGIN,
-  apply,
-  mul,
-  inv,
-  det,
-  rot,
-  frameAt,
-  mcross,
-  tx,
-  dist,
-  footOn,
-  horoFoot,
-  slide,
-  tidy,
-  matDiff,
-  unitPt,
-  unitLn,
-  straightStep,
-  partStep,
-  turnAbout,
-  slideRound,
+  inv, mul, tidy, rot, det, footOn, ORIGIN, horoFoot, slide, unitLn, turnAbout, unitPt, tx, slideRound, apply, matDiff, frameAt,
+  mcross, TAU, I3, dist, straightStep, partStep,
 } from './hyp.js';
-import { cusped, funnelled, tilesWithin, standsMid, lineUnder, tileHere, tidyHigh } from './tree.js';
-import {
-  encode,
-  pan,
-  shift,
-  settle,
-  refreshView,
-  restand,
-  cutsOf,
-  featuresOf,
-  cuspDepth,
-  CUSP_DEPTH_MAX,
-  CUSP_DEPTH_MAX_UHP,
-  funnelDepth,
-  FUNNEL_DEPTH_MAX,
-  placed,
-} from './model.js';
+import { tilesWithin, cusped, tidyHigh } from './tree.js';
+import { encode, featuresOf, cutsOf, restand, refreshView, cuspDepth, placed, CUSP_DEPTH_MAX, pan } from './model.js';
 import { scene } from './pattern.js';
 import { straightRim } from './chart.js';
 import { bandPlayLine } from './band-line.js';
-import { weave, linesOf, cuspReach } from './weave.js';
+import { cuspReach, linesOf } from './weave.js';
 import { marked } from './marks.js';
 import { rosetteOfKey, ROSETTE_CELL, modelOfEuclid } from './euclidean.js';
 import { modelOf as modelOfFlat } from './flat.js';
 import { baseFluidDomain, picToDomMatrix } from './fluid-domain.js';
 import { tcGroup, tcGenSets } from './tc-kernel.js';
-import { describeIso, invIso, mul3 } from './tc-group.js';
-import { createGenNamer, namedPlaces, namesOf, tellApart, handleName, placeIcon, wordName } from './gen-names.js';
-
-export const PLAY = {
-  REACH_PX: 26,
-  REACH_MIN: 0.12,
-  REACH_MAX: 1.3,
-  SWING_MAX: 24,
-  MS: [520, 420, 110, 3200],
-  // Starting Play speed at x1 in screen CSS pixels per second at the middle of the picture (n-1214-204449,
-  // Principle 4): normalizes every surface, geometry, chart, zoom, and device to one screen-pixel pace.
-  PX_PER_SEC: 100,
-  V: 0.45,
-  UHP: 0.45,
-  // The band's middle line has 1.35 times as many pixels to the unit as the disc's middle: by this part of the pace the
-  // sheet goes as many pixels a second there as the disc's middle does.
-  BAND: 0.74,
-  INK_FLAT: 2,
-  // A frieze's ring under Play, as a part of the pace its numbers give. His note of Sun 6 Dec 2026, 22:19, at 2∗∞:
-  // "the rotation speed on the rosette is too fast for the two-star infinity ... when I'm rotating automatically,
-  // make it rotate twice as slow". The ring turned by V radians a second, and in the Jets by twice that (INK_FLAT):
-  // a whole turn in 7 seconds. Now by half of each: in the Jets the ring turns as fast as a rosette does.
-  RING: 0.5,
-  CUSP_AVOID_DEPTH: CUSP_DEPTH_MAX - 0.35,
-  CUSP_HARD_LIMIT: CUSP_DEPTH_MAX - 0.08,
-  CUSP_LOOK_HORIZON: 0.55,
-  CUSP_LOOK_STEPS: 5,
-  CUSP_FAR_LINE: 1.35,
-};
+import { invIso, mul3, describeIso } from './tc-group.js';
+import { createGenNamer, placeIcon, wordName, handleName, tellApart, namesOf, namedPlaces } from './gen-names.js';
+import {
+  createPlayCusp, snapGeoPose, stepAndSettleProbe, restoreGeoPose, probeLineCusp, needsCuspRedirect,
+} from './play-cusp.js';
+import { PLAY } from './play-numbers.js';
+import { createOwnLine, verticalPeriodAtOrigin, uhpHighCuspLine } from './play-own-line.js';
+import { createPlayView } from './play-view.js';
+import { createPlayWeave } from './play-weave.js';
 
 const JX = [0, 0, 1, 0, 0, 0, 1, 0, 0];
 
@@ -175,87 +117,6 @@ function coasting(q) {
   return (t) => expmSO21(A.map(x => x * (t - slideTime(t))));
 }
 
-function snapGeoPose(m) {
-  return {
-    view: m.st.view.slice(),
-    root: m.st.root,
-    cam: m.geo.cam ? m.geo.cam.slice() : null,
-    camPrev: m.geo.camPrev ? m.geo.camPrev.slice() : null,
-    camEpoch: m.geo.camEpoch || 0,
-    expV: m.geo._expectedView ? m.geo._expectedView.slice() : null,
-    expR: m.geo._expectedRoot,
-    hint: m.geo._originRel,
-  };
-}
-function restoreGeoPose(m, s) {
-  m.st.view = s.view;
-  m.st.root = s.root;
-  refreshView(m);
-  m.geo.cam = s.cam;
-  m.geo.camPrev = s.camPrev;
-  m.geo.camEpoch = s.camEpoch;
-  m.geo._expectedView = s.expV;
-  m.geo._expectedRoot = s.expR;
-  m.geo._originRel = s.hint;
-}
-function stepAndSettleProbe(m, S) {
-  shift(m, S);
-  if (!m.st.elementary) {
-    const c = apply(m.geo.M[m.st.root], m.geo.hex[m.st.root].centre);
-    if (!(c[2] < Math.cosh(2.2))) settle(m);
-  }
-}
-
-/**
- * Find the shortest exact vertical periodic length L along the UHP upright ray through ORIGIN
- * (for kaleidoscopes like *642, *238, *237, *245, *22222 and symmetric surfaces like 3333, 2f*).
- */
-export function verticalPeriodAtOrigin(model, angle) {
-  if (!model || model.kind !== 'H' || !model.geo || model.st.elementary) return 0;
-  const R = rot(-angle), Ri = rot(angle), M0i = inv(model.st.view);
-  let best = Infinity;
-  const flips = [];
-  for (const t of tilesWithin(model.geo, 6.0)) {
-    if (t.y !== model.st.root || t.par !== 0) continue;
-    const U = mul(R, mul(mul(t.M, M0i), Ri));
-    if (Math.abs(U[2]) > 1e-4 || Math.abs(U[3]) > 1e-4) continue;
-    if (U[0] > 0.999 && U[4] > 1.001) {
-      const L = Math.abs(Math.asinh(U[5]));
-      if (L > 0.05 && L < best) best = L;
-    } else if (U[0] < -0.999 && U[4] > 1.001) {
-      const L = 2 * Math.abs(Math.asinh(U[5]));
-      if (L > 0.05 && L < best) best = L;
-    } else if (U[0] < -0.999 && U[4] < -0.999) {
-      flips.push(Math.asinh(U[5]));
-    }
-  }
-  for (let i = 0; i < flips.length; i++) {
-    for (let j = i + 1; j < flips.length; j++) {
-      const L = Math.abs(flips[i] - flips[j]);
-      if (L > 0.05 && L < best) best = L;
-    }
-  }
-  if (!(best < 5.5)) return 0;
-  if (cusped(model.st) || funnelled(model.st)) {
-    const F = frameAt(ORIGIN, [Math.sin(angle), Math.cos(angle), 0]), Fi = inv(F);
-    const snap = snapGeoPose(model);
-    let safe = true;
-    try {
-      const steps = 8, ds = best / steps, S = mul(F, mul(tx(ds), Fi));
-      for (let k = 0; k < steps; k++) {
-        stepAndSettleProbe(model, S);
-        if (!model.st.view.every(Number.isFinite) || cuspDepth(model) > CUSP_DEPTH_MAX_UHP - 0.1 || funnelDepth(model) > FUNNEL_DEPTH_MAX - 0.1) {
-          safe = false; break;
-        }
-      }
-    } finally {
-      restoreGeoPose(model, snap);
-    }
-    if (!safe) return 0;
-  }
-  return best;
-}
-
 /**
  * Collect the closest standing tile for each (pants, orientation) class near ORIGIN at lap start,
  * so glide-reflection laps (e.g. 22*∞) and mid-lap Play restarts always find a matching `restand` tile.
@@ -274,26 +135,6 @@ export function lapAlts(model) {
     if (!prev || t.M[8] < prev.z) map.set(k, { z: t.M[8], view: t.M.slice(), root: t.y });
   }
   return [...map.values()].map(({ view, root }) => ({ view, root }));
-}
-
-/** Cusp-safe UHP fallback line when ORIGIN sits deep inside a cusp with no nearby closed geodesic. */
-function uhpHighCuspLine(m, uhpAngle, preferDescent = false) {
-  if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !cusped(m.st)) return null;
-  const t = tileHere(m.geo);
-  if (!t) return null;
-  const H = m.geo.hex[t.y];
-  let bestX = null, bestD = -Infinity;
-  for (let i = 0; i < 3; i++) {
-    if (H.end[i].kind !== 'cusp') continue;
-    const X = apply(t.M, H.end[i].X);
-    const d = -Math.log(Math.max(1e-15, X[2]));
-    if (d > bestD) { bestD = d; bestX = X; }
-  }
-  if (!bestX || !(bestD > CUSP_DEPTH_MAX - 0.5)) return null;
-  const r = Math.hypot(bestX[0], bestX[1]);
-  if (!(r > 1e-12)) return null;
-  const F = frameAt(ORIGIN, [bestX[0] / r, bestX[1] / r, 0]);
-  return { F, Fi: inv(F), len: 0 };
 }
 
 /** Re-orthonormalize a 3×3 SO(3) view matrix so multi-hour spherical Play stays drift-free. */
@@ -379,17 +220,6 @@ export function riemannAxisStep(axis, by) {
   };
 }
 
-const round9 = (v) => {
-  const r = Math.round(v * 1e9) / 1e9;
-  return r === 0 ? 0 : r;
-};
-
-export function playViewSig(m) {
-  if (!m || !m.st || !Array.isArray(m.st.view)) return '';
-  const root = Number.isFinite(m.st.root) ? m.st.root : 0;
-  return `${root}:${m.st.view.map(round9).join(',')}`;
-}
-
 export function computePlayDirDeg(q, kind = '') {
   if (!q || q.kind !== 'go') return null;
   let fx = 0, fy = 0;
@@ -440,27 +270,15 @@ function playAngleDeltaDeg(a, b) {
   return Math.abs(d);
 }
 
-export function playCacheKey(m, chartKind, uhpAngle = 0) {
-  if (!m || m.kind === 'B') return '';
-  const a = m.kind === 'H' && isHalfPlane(chartKind) ? round9(uhpAngle) : 0;
-  return `${encode(m)}|${chartKind}|${a}|${playViewSig(m)}`;
-}
-
-function cloneCachedPlayLine(c) {
-  if (!c) return null;
-  if (c.pan) return { t: c.t.slice(), len: c.len, pan: true };
-  if (c.axis) return { axis: c.axis.slice(), len: c.len };
-  if (c.spin) return { spin: true, len: c.len };
-  if (c.t) return { t: c.t.slice(), len: c.len };
-  if (c.F) return { F: c.F.slice(), Fi: inv(c.F), len: c.len };
-  return null;
-}
-
 /**
  * Create the Play controller managing continuous geodesic/spherical/Euclidean Play & tapped turns.
  */
 export function createPlayController(deps) {
   const state = createPlayState();
+  const { playViewKey, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed } = createPlayView({ deps, state });
+  const { weaveNow, widerWeave, lineAlong, pathDirs, hypLineDirs } = createPlayWeave({ deps });
+  const { pickCuspSafeLine, pickDirectedLine } = createPlayCusp({ weaveNow, widerWeave });
+  const { goLine, hasWarmLine, prewarmPlay } = createOwnLine({ deps, weaveNow, widerWeave });
   const isOn = () => !!state.held || (!!state.play && state.play.kind === 'go');
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   let printPaused = false;                              // (the print itself held still: Space, pausePattern)
@@ -469,183 +287,9 @@ export function createPlayController(deps) {
     state.pendingStop = null;
     if (fn) fn();
   };
-  const playViewKey = (m) => {
-    if (!m || m.kind === 'B') return '';
-    const ck = typeof deps.getChartKind === 'function' ? deps.getChartKind() : '';
-    const sc = typeof deps.getSphereChart === 'function' ? deps.getSphereChart() : '';
-    const ec = typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : '';
-    const ua = m.kind === 'H' && isHalfPlane(ck) && typeof deps.getUhpAngle === 'function' ? round9(deps.getUhpAngle()) : 0;
-    return `${m.kind}|${encode(m)}|${ck}|${sc}|${ec}|${ua}`;
-  };
-  const riemannViewOf = () => {
-    const disc = deps.getDisc();
-    if (!disc) return null;
-    if (typeof disc.euclidGeom === 'function') {
-      const ge = disc.euclidGeom();
-      if (ge && ge.chartId === 2 && Array.isArray(ge.riemannView) && ge.riemannView.length === 9) return ge.riemannView;
-    }
-    if (typeof disc.paintView === 'function') {
-      const pv = disc.paintView();
-      const ge = pv && pv.euclidGeom;
-      if (ge && ge.chartId === 2 && Array.isArray(ge.riemannView) && ge.riemannView.length === 9) return ge.riemannView;
-    }
-    return null;
-  };
-  const playPoseSig = (m) => {
-    const base = playViewSig(m);
-    if (m && m.kind === 'S' && m.st && Array.isArray(m.st.peircePan)) {
-      return `${base}|${round9(m.st.peircePan[0])},${round9(m.st.peircePan[1])}`;
-    }
-    if (m && m.kind === 'E') {
-      const rv = riemannViewOf();
-      if (rv) return `${base}|${rv.map(round9).join(',')}`;
-    }
-    return base;
-  };
   // (how many steps of the picture Play itself is making just now: its line does not ride along with those; see ride)
   let own = 0;
   const ownStep = (step) => { own++; try { deps.moveStep(step, 0, true); } finally { own--; } };
-  let cachedWeave = null;
-  const prewarmCache = new Map();
-
-  /**
-   * Every closed line of the surface up to `cut` times its shortest, simple or not: for the half-plane's Play, which
-   * looks among them for a line that is nearly upright already (play-line.js). Kept, each by its cut, while the
-   * surface's numbers stand: a search takes some tens of milliseconds, and a slide that goes on asks again each time
-   * a hand lets go. kept: only one made before is asked for (null if there is none).
-   */
-  let wideW = { at: '', by: new Map() };
-  function widerWeave(cut, kept = false) {
-    const m = deps.page.view.m, at = encode(m);
-    if (wideW.at !== at) wideW = { at, by: new Map() };
-    let W = wideW.by.get(cut) || null;
-    if (!W && !kept) { W = weave(m, null, { ...deps.getWeaveOpts(), simple: false, CUT: cut, FADE0: cut - 0.1 }); wideW.by.set(cut, W); }
-    return W;
-  }
-
-  const inRing = () => {
-    const m = deps.page.view.m;
-    return !!m && m.kind === 'E' && deps.isFrieze(m)
-      && typeof deps.activeEuclidChart === 'function' && deps.activeEuclidChart() === 'ring';
-  };
-  const ringKappaNow = () => {
-    const disc = deps.getDisc?.();
-    const ge = disc && typeof disc.euclidGeom === 'function' ? disc.euclidGeom() : null;
-    return ge && ge.ringKappa > 0 ? ge.ringKappa : RING_KAPPA;
-  };
-
-  function playPxPerUnit(m, line = null) {
-    const disc = deps.getDisc();
-    const pv = disc && typeof disc.paintView === 'function' ? disc.paintView() : null;
-    if (!pv || !m || m.kind === 'B') return 0;
-    if (m.kind === 'H') {
-      const G = pv.geom;
-      const base = G && G.originScale > 0 ? G.originScale : pv.originScale;
-      if (!(base > 0)) return 0;
-      let flow = 1;
-      if (line && line.horo && line.X) {
-        flow = Math.max(1e-4, line.X[2]);
-      } else if (line && line.orbit && line.p) {
-        flow = Math.max(0.5, Math.hypot(line.p[0], line.p[1]));
-      } else if (G && G.chartId !== 1 && line && line.F && !line.lead) {
-        const fl = flowAt(line.F, line.Fi || inv(line.F));
-        const sp = fl ? Math.hypot(fl[0], fl[1]) : 1;
-        if (Number.isFinite(sp) && sp > 1) flow = sp;
-      }
-      return base * flow;
-    }
-    if (m.kind === 'S') {
-      const Gs = pv.sphereGeom;
-      if (Gs && Gs.chartId === 2) {
-        const base = line && !line.pan ? Gs.originScale : Gs.S;
-        return base > 0 ? base : 0;
-      }
-      const base = Gs && Gs.originScale > 0 ? Gs.originScale : pv.originScale;
-      return base > 0 ? base : 0;
-    }
-    if (m.kind === 'E') {
-      const Ge = pv.euclidGeom;
-      if (line && line.orbit && line.orbitAt) {
-        const base = Ge && Ge.chartId !== 0 ? (Ge.originScale > 0 ? Ge.originScale : 0) : (pv.scaleE > 0 ? pv.scaleE : 0);
-        if (!(base > 0)) return 0;
-        return base * Math.max(0.5, Math.hypot(line.orbitAt[0], line.orbitAt[1]));
-      }
-      if (Ge && Ge.chartId !== 0) {
-        if (Ge.chartId === 3) return Ge.ringMid > 0 && Ge.ringKappa > 0 ? Ge.ringMid / Ge.ringKappa : 0;
-        if (Ge.chartId === 2 && deps.isRosette(m)) return Ge.Rpx > 0 ? 0.55 * Ge.Rpx : 0;
-        return Ge.originScale > 0 ? Ge.originScale : 0;
-      }
-      if (deps.isRosette(m)) return pv.Rpx > 0 ? 0.5 * pv.Rpx : 0;
-      return pv.scaleE > 0 ? pv.scaleE : 0;
-    }
-    return 0;
-  }
-
-  const goSpeed = (line = null) => {
-    const m = deps.page.view.m;
-    const ref = line || (state.play && state.play.kind === 'go' ? state.play : null);
-    const rate = Math.abs(exactRate(state.path.rate));
-    // Named generators traverse 1 generator period per base animation period (TC_PERIOD) at 1x,
-    // completely decoupled from zoom and viewport pixel scale (n-1216-123314, n-1217-123109).
-    if (typeof state.path.dir === 'string' && ref) {
-      const genLen = ref.genLen > 0 ? ref.genLen : ref.len;
-      if (genLen > 0 && Number.isFinite(genLen)) {
-        return (rate * genLen) / TC_PERIOD;
-      }
-    }
-    const pxPer = playPxPerUnit(m, ref);
-    if (pxPer > 0) return (rate * PLAY.PX_PER_SEC) / pxPer;
-    const chartKind = deps.page.view.chartKind;
-    const sphereChart = deps.getSphereChart();
-    const fluidy = deps.isFluidy();
-    const isRosette = deps.isRosette(m);
-    return rate * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * (
-      m && m.kind === 'H' && isHalfPlane(chartKind)
-        ? PLAY.UHP
-        : m && m.kind === 'H' && chartKind === 'band'
-          ? PLAY.BAND
-        : (m && m.kind === 'S' && sphereChart === 'peirce')
-          ? (fluidy ? 1.6 : 0.9)
-          : isRosette
-            ? 1
-            : fluidy && m && m.kind === 'E'
-              ? PLAY.INK_FLAT
-              : 1
-    );
-  };
-
-  function lookupCachedLine(m, chartKey, uhpAngle, vSig) {
-    if (!m || m.kind === 'B') return null;
-    if (m.kind === 'S' && chartKey === 'peirce') return { t: [-1, 0], len: PEIRCE_PERIOD, pan: true };
-    const axis = m.kind === 'H' && isHalfPlane(chartKey) && deps.getCatalogLine?.();
-    if (axis) return cloneCachedPlayLine(axis);
-    const ck = playCacheKey(m, chartKey, uhpAngle);
-    if (ck && prewarmCache.has(ck)) return cloneCachedPlayLine(prewarmCache.get(ck));
-    if (chartKey === 'band') return null;                                   // (the lines made with the build are the disc's and the half-plane's)
-    const staticEntry = PLAY_CACHE[encode(m)];
-    if (staticEntry && staticEntry.v === vSig) {
-      if (m.kind === 'H') {
-        const sub = isHalfPlane(chartKey) ? staticEntry.uhp : staticEntry.disc;
-        if (sub && (!isHalfPlane(chartKey) || Math.abs((sub.ang || 0) - uhpAngle) < 1e-6)) {
-          return cloneCachedPlayLine(sub);
-        }
-      } else if (m.kind === 'E' && staticEntry.plane) {
-        return cloneCachedPlayLine(staticEntry.plane);
-      } else if (m.kind === 'S' && staticEntry.globe) {
-        return cloneCachedPlayLine(staticEntry.globe);
-      }
-    }
-    return null;
-  }
-
-  function storeWarmLine(ck, out) {
-    if (!ck || !out) return;
-    if (prewarmCache.size >= 32 && !prewarmCache.has(ck)) {
-      const oldest = prewarmCache.keys().next().value;
-      if (oldest !== undefined) prewarmCache.delete(oldest);
-    }
-    prewarmCache.set(ck, cloneCachedPlayLine(out));
-  }
 
   const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
   const CANONICAL_4 = [0, 90, 180, 270];
@@ -717,61 +361,6 @@ export function createPlayController(deps) {
     }
     return ctx;
   };
-  /** A wallpaper's closed lines by direction, both ways along each: [{ t: [x, y] of length 1, len }], as the picture stands. */
-  function pathDirs() {
-    const m = deps.page.view.m;
-    if (!m || m.kind !== 'E' || deps.isRosette(m) || deps.isFrieze(m)) return [];
-    const W = weaveNow(m);
-    if (!W) return [];
-    const out = [], seen = new Set();
-    for (const l of linesOf(m, W, null, 4)) {
-      if (seen.has(l.k)) continue;
-      seen.add(l.k);
-      const c = W.classes[l.k], h = Math.hypot(l.t[0], l.t[1]);
-      if (!c || !(h > 0)) continue;
-      const len = c.glide ? 2 * c.len : c.len;
-      out.push({ t: [l.t[0] / h, l.t[1] / h], len }, { t: [-l.t[0] / h + 0, -l.t[1] / h + 0], len });
-    }
-    return out;
-  }
-  /** Closed geodesics near ORIGIN on a hyperbolic surface in disc/Klein, oriented both ways. */
-  function hypLineDirs(m) {
-    if (!m || m.kind !== 'H' || isHalfPlane(deps.page.view.chartKind)) return [];
-    if (m.st.elementary) {
-      const sc0 = scene(m, 3.2, { cache: false });
-      const fn = sc0?.funnels?.[0] || sc0?.lines?.[0];
-      if (!fn?.n) return [];
-      const fr = frameOfLine(fn.n), fl = flowAt(fr.F, fr.Fi), sp = Math.hypot(fl[0], fl[1]);
-      if (!(sp > 1e-9)) return [];
-      const rev = reversed(fr.F, fr.Fi);
-      return [
-        { t: [fl[0] / sp, fl[1] / sp], F: fr.F, Fi: fr.Fi, len: 0, d: Math.asinh(Math.abs(fn.n[2])) },
-        { t: [-fl[0] / sp + 0, -fl[1] / sp + 0], F: rev.F, Fi: rev.Fi, len: 0, d: Math.asinh(Math.abs(fn.n[2])) },
-      ];
-    }
-    const W = weaveNow(m);
-    if (!W) return [];
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    const reach = cuspReach(m, W);
-    const out = [], seenDeg = new Set();
-    for (const l of linesOf(m, W, tiles, 3.2)) {
-      const c = W.classes[l.k];
-      if (!c || !l.n || reach[l.k] > UPRIGHT.DEEP || c.len > UPRIGHT.LEN_MAX) continue;
-      const len = c.glide ? 2 * c.len : c.len;
-      const F = frameOn(l.n), Fi = inv(F), d = lineAt(F, Fi).d;
-      if (d > 0.85) continue;
-      const fl = flowAt(F, Fi), sp = Math.hypot(fl[0], fl[1]);
-      if (!(sp > 1e-9)) continue;
-      const ux = fl[0] / sp, uy = fl[1] / sp;
-      const deg = ((Math.round((Math.atan2(uy, ux) * 180) / Math.PI) % 360) + 360) % 360;
-      const key = `${l.k}:${deg}`;
-      if (seenDeg.has(key)) continue;
-      seenDeg.add(key);
-      const rev = reversed(F, Fi);
-      out.push({ t: [ux, uy], F, Fi, len, d }, { t: [-ux + 0, -uy + 0], F: rev.F, Fi: rev.Fi, len, d });
-    }
-    return out;
-  }
   const dirAngle = (d) => ((Math.atan2(d.t[1], d.t[0]) * 180) / Math.PI + 360) % 360;
   let dialCache = { key: '', dirs: null, lineTicks: [], ticks: [], tickPoints: [] };
   function computeDialData(m) {
@@ -1829,122 +1418,6 @@ export function createPlayController(deps) {
     return true;
   }
 
-  /** The closed lines of the surface as its numbers stand (the picture's weave, or one made for Play): null if it knows none. */
-  function weaveNow(m) {
-    const wv = deps.getWeave();
-    const WEAVE = deps.getWeaveOpts();
-    const atKey = encode(m);
-    let W = wv && wv.W && wv.at === atKey && wv.W.classes
-      ? wv.W
-      : cachedWeave && cachedWeave.at === atKey && cachedWeave.W && cachedWeave.W.classes
-        ? cachedWeave.W
-        : weave(m, null, WEAVE);
-    if (!(W.lmin > 0)) W = deps.looseWeave();
-    if (W && W.classes && W.classes.length) cachedWeave = { at: atKey, W };
-    if (!W.classes || !W.classes.length) return null;
-    return W;
-  }
-
-  /**
-   * The pattern's own closed line that the frame F lies along, to the last digit and in F's sense (play-keep.js,
-   * snapTo): of the lines `len` long in sight of the middle, as the disc's Play looks for them. Null if none is there.
-   */
-  function lineAlong(F, len) {
-    const m = deps.page.view.m;
-    const W = weaveNow(m);
-    if (!W) return null;
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    return snapTo(F, linesOf(m, W, tiles, 3.2).filter((l) => { const c = W.classes[l.k]; return Math.abs((c.glide ? 2 * c.len : c.len) - len) < 1e-6; }));
-  }
-
-  const chartKeyFor = (m) => (m.kind === 'S' ? deps.getSphereChart() : m.kind === 'E' ? 'plane' : deps.page.view.chartKind);
-
-  function goLine(opts = null) {
-    const m = deps.page.view.m;
-    if (!m || m.kind === 'B') return null;
-    const sphereChart = deps.getSphereChart(), chartKind = deps.page.view.chartKind, uhpAngle = deps.page.view.uhpAngle;
-    const chartKey = chartKeyFor(m), ck = playCacheKey(m, chartKey, uhpAngle);
-    if (!(opts && opts.uncached)) {
-      const hit = lookupCachedLine(m, chartKey, uhpAngle, playViewSig(m));
-      if (hit) return hit;
-    }
-    const cacheRet = (v) => { storeWarmLine(ck, v); return v; };
-    if (m.kind === 'S') {
-      if (sphereChart === 'peirce') return cacheRet({ t: [-1, 0], len: PEIRCE_PERIOD, pan: true });
-      let top = null;
-      for (const c of scene(m, 2).cones) {
-        if (c.port && !c.corner) continue;
-        const n = deps.orderAt(c.f);
-        if (!marked(n)) continue;
-        if (!top || n > top.n || (n === top.n && Math.abs(c.p[1]) > Math.abs(top.p[1]) + 1e-9)) top = { n, p: c.p };
-      }
-      const a = top ? top.p : [0, 1, 0], sg = a[1] > 0 ? -1 : 1;
-      return cacheRet({ axis: [sg * a[0], sg * a[1], sg * a[2]], len: (2 * Math.PI) / (top ? top.n : 1) });
-    }
-    // (on the band the sheet slides along the strip: by the line the picture stands on, whose repeat is the picture's)
-    if (m.kind === 'H' && chartKind === 'band') return cacheRet(bandPlayLine(m));
-    if (m.kind === 'H' && isHalfPlane(chartKind)) {
-      // High in the pointed end even the closest closed line can be several units
-      // sideways. Come back down the cusp first, then look for the upright circuit.
-      if (cusped(m.st) && cuspDepth(m) > CUSP_DEPTH_MAX) {
-        const descent = uhpHighCuspLine(m, uhpAngle);
-        if (descent) return cacheRet(descent);
-      }
-      const vLen = verticalPeriodAtOrigin(m, uhpAngle);
-      if (vLen > 0) {
-        const F = frameAt(ORIGIN, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0]);
-        return cacheRet({ F, Fi: inv(F), len: vLen });
-      }
-    }
-    if (deps.isRosette(m)) {
-      const ro = rosetteOfKey(m.st.rosette);
-      return cacheRet({ spin: true, len: (2 * Math.PI) / (ro ? ro.n : 1) });
-    }
-    if (m.kind === 'H' && standsMid(m.st, m.st.home)) {
-      const on = lineUnder(m.geo);
-      if (on) return cacheRet({ ...frameOfLine(on.n), len: on.len });
-    }
-    const W = weaveNow(m);
-    if (!W) return null;
-    if (m.kind === 'E') {
-      let k0 = 0;
-      W.classes.forEach((c, k) => { if (c.len < W.classes[k0].len - 1e-9) k0 = k; });
-      const l = linesOf(m, W, null, 4).find((q) => q.k === k0);
-      if (!l) return null;
-      const s = l.t[0] > 1e-9 || (Math.abs(l.t[0]) <= 1e-9 && l.t[1] < 0) ? -1 : 1;
-      const h = Math.hypot(l.t[0], l.t[1]) || 1;
-      return cacheRet({ t: [(s * l.t[0]) / h, (s * l.t[1]) / h], len: W.classes[k0].len });
-    }
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    if (isHalfPlane(chartKind)) {
-      const pick = uprightLine(m, W, tiles, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0], widerWeave);
-      if (pick) return cacheRet({ F: pick.F, Fi: inv(pick.F), len: pick.len });
-      return uhpHighCuspLine(m, uhpAngle, false);
-    }
-    // Disc & Klein: shortest cusp-safe closed geodesic nearest the middle (fallback within UPRIGHT.DEEP).
-    const reach = cuspReach(m, W);
-    let best = null, bestAny = null;
-    for (const l of linesOf(m, W, tiles, 3.2)) {
-      const c = W.classes[l.k], len = c.glide ? 2 * c.len : c.len, off = Math.abs(l.n[2]);
-      if (!bestAny || len < bestAny.len - 1e-6 || (len < bestAny.len + 1e-6 && off < bestAny.off)) bestAny = { len, off, n: l.n };
-      if (!(reach[l.k] > UPRIGHT.DEEP) && (!best || len < best.len - 1e-6 || (len < best.len + 1e-6 && off < best.off))) best = { len, off, n: l.n };
-    }
-    best = best || bestAny;
-    return best ? cacheRet({ ...frameOfLine(best.n), len: best.len }) : null;
-  }
-
-  function hasWarmLine() {
-    const m = deps.page.view.m;
-    if (!m || m.kind === 'B') return true;
-    return !!lookupCachedLine(m, chartKeyFor(m), deps.page.view.uhpAngle, playViewSig(m));
-  }
-
-  function prewarmPlay() {
-    const m = deps.page.view.m;
-    if (!m || m.kind === 'B' || hasWarmLine()) return false;
-    return !!goLine();
-  }
-
   function lapFrom(q) {
     const m = deps.page.view.m;
     q.anchor = null;
@@ -2305,31 +1778,6 @@ export function createPlayController(deps) {
     }
   }
 
-  function probeLineCusp(m, F, horizon = PLAY.CUSP_LOOK_HORIZON, steps = PLAY.CUSP_LOOK_STEPS) {
-    if (!m || m.kind !== 'H' || !m.geo || !F || !cusped(m.st) || !m.st.view.every(Number.isFinite)) {
-      return { d0: -Infinity, maxD: -Infinity, dEnd: -Infinity, blockedAt: Infinity };
-    }
-    const Fi = inv(F), fl = flowAt(F, Fi), sp = Math.hypot(fl[0], fl[1]);
-    const effHorizon = Math.max(0.08, Math.min(horizon, 0.75 / Math.max(1, sp)));
-    const ds = effHorizon / steps, S = mul(F, mul(tx(ds), Fi));
-    const snap = snapGeoPose(m);
-    const d0 = cuspDepth(m);
-    let maxD = d0, dEnd = d0, blockedAt = Infinity;
-    try {
-      for (let k = 1; k <= steps; k++) {
-        stepAndSettleProbe(m, S);
-        if (!m.st.view.every(Number.isFinite) || !placed(m)) { blockedAt = k * ds; maxD = Infinity; break; }
-        const dk = cuspDepth(m);
-        if (dk > maxD) maxD = dk;
-        dEnd = dk;
-        if (dk > Math.max(CUSP_DEPTH_MAX - 0.02, d0 - 1e-4)) { blockedAt = k * ds; break; }
-      }
-    } finally {
-      restoreGeoPose(m, snap);
-    }
-    return { d0, maxD, dEnd, blockedAt };
-  }
-
   function probeBlendCusp(m, F0, F1, dur, v) {
     if (!m || m.kind !== 'H' || !m.geo || !cusped(m.st)) return -Infinity;
     const F0r = refoot(F0) || { F: F0, Fi: inv(F0) };
@@ -2396,176 +1844,6 @@ export function createPlayController(deps) {
       lapFrom(q);
     }
     q.led = lead ? { turn: lead.turn, h: lead.h, ms: q.lead?.ms || 0 } : null;
-  }
-
-  function needsCuspRedirect(probe, lineDist, dNow = probe.d0) {
-    if (!probe || !(dNow > -Infinity)) return false;
-    if (probe.blockedAt < Infinity) return true;
-    if (probe.maxD >= PLAY.CUSP_HARD_LIMIT) return true;
-    if (probe.maxD > PLAY.CUSP_AVOID_DEPTH && probe.dEnd >= probe.d0 - 0.025) return true;
-    if (dNow > PLAY.CUSP_AVOID_DEPTH - 0.45 && lineDist > PLAY.CUSP_FAR_LINE) return true;
-    return false;
-  }
-
-  function pickCuspSafeLine(m, Fcur) {
-    if (!m || m.kind !== 'H') return null;
-    const W0 = weaveNow(m);
-    if (!W0) return null;
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    const curFlow = Fcur ? flowAt(Fcur, inv(Fcur)) : null;
-    const curSp = curFlow ? Math.hypot(curFlow[0], curFlow[1]) : 0;
-    const curDir = curSp > 1e-9 ? [curFlow[0] / curSp, curFlow[1] / curSp] : null;
-    const dNow = cuspDepth(m);
-
-    const gather = (W, R) => {
-      const list = [];
-      if (!W || !W.classes || !W.classes.length) return list;
-      const reach = cuspReach(m, W);
-      for (const l of linesOf(m, W, tiles, R)) {
-        const c = W.classes[l.k];
-        if (!c || !l.n) continue;
-        const len = c.glide ? 2 * c.len : c.len;
-        if (reach[l.k] > UPRIGHT.DEEP || len > UPRIGHT.LEN_MAX) continue;
-        const Fraw = frameOn(l.n);
-        const cand = Fcur ? inSenseOf({ F: Fraw, Fi: inv(Fraw), len, reach: reach[l.k] }, Fcur) : { F: Fraw, Fi: inv(Fraw), len, reach: reach[l.k] };
-        const d = lineAt(cand.F, cand.Fi).d;
-        const fl = flowAt(cand.F, cand.Fi);
-        const sp = Math.hypot(fl[0], fl[1]) || 1;
-        const dot = curDir ? (fl[0] * curDir[0] + fl[1] * curDir[1]) / sp : 1;
-        const turn = curDir ? Math.acos(Math.max(-1, Math.min(1, dot))) : 0;
-        const pre = 1.4 * d + 1.2 * turn + 0.35 * Math.max(0, reach[l.k] - 0.5) + 0.04 * len;
-        list.push({ F: cand.F, Fi: cand.Fi, len, reach: reach[l.k], d, turn, fl, pre });
-      }
-      return list;
-    };
-
-    let cands = gather(W0, 3.2);
-    const hasClose0 = cands.some((c) => c.d <= 1.25);
-    if (dNow > PLAY.CUSP_AVOID_DEPTH - 0.45 || !hasClose0) {
-      const W1 = widerWeave(3.5);
-      if (W1 && W1.classes && W1.classes.length) {
-        cands = cands.concat(gather(W1, 2.2));
-      }
-    }
-    if (!cands.length) return null;
-    cands.sort((a, b) => a.pre - b.pre);
-    const shortlist = [];
-    const seen = new Set();
-    for (const c of cands) {
-      const key = `${Math.round(c.d * 50)}:${Math.round(c.fl[0] * 30)}:${Math.round(c.fl[1] * 30)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      shortlist.push(c);
-      if (shortlist.length >= 14) break;
-    }
-
-    let bestSafe = null;
-    let bestFallback = null;
-    const evalCandidate = (cand, turnPenalty = 0) => {
-      const p = probeLineCusp(m, cand.F);
-      const isSafe = p.blockedAt === Infinity && p.maxD <= PLAY.CUSP_HARD_LIMIT && (p.maxD <= PLAY.CUSP_AVOID_DEPTH || p.dEnd < p.d0 - 0.02);
-      const farPen = cand.d > PLAY.CUSP_FAR_LINE ? 1.5 * (cand.d - PLAY.CUSP_FAR_LINE) : 0;
-      const score = 1.4 * cand.d + 1.2 * cand.turn + turnPenalty + 0.35 * Math.max(0, p.maxD - 1.2) + 0.04 * cand.len + farPen;
-      if (isSafe) {
-        if (!bestSafe || score < bestSafe.score) bestSafe = { ...cand, probe: p, score };
-      } else if (p.blockedAt === Infinity) {
-        const fbScore = (p.dEnd - p.d0) * 3 + p.maxD + 0.3 * cand.d + 0.2 * cand.turn;
-        if (!bestFallback || fbScore < bestFallback.fbScore) bestFallback = { ...cand, probe: p, fbScore };
-      }
-    };
-
-    for (const c of shortlist) evalCandidate(c, 0);
-    if (!bestSafe && curDir) {
-      for (const c of shortlist.slice(0, 8)) {
-        const rev = reversed(c.F, c.Fi);
-        const turn = Math.PI - c.turn;
-        evalCandidate({ ...c, F: rev.F, Fi: rev.Fi, turn }, 0.8);
-      }
-    }
-    const chosen = bestSafe || bestFallback;
-    return chosen ? { F: chosen.F, Fi: chosen.Fi, len: chosen.len } : null;
-  }
-
-  /**
-   * Choose a cusp-safe closed geodesic near ORIGIN aligned with a swipe's math direction `dir = [ux, uy]`
-   * (n-1214-155443). Falls back to the exact geodesic through ORIGIN along `dir` when no closed line aligns closely.
-   */
-  function pickDirectedLine(m, dir) {
-    if (!m || m.kind !== 'H' || !dir) return null;
-    const spD = Math.hypot(dir[0], dir[1]);
-    if (!(spD > 1e-9)) return null;
-    const ux = dir[0] / spD, uy = dir[1] / spD;
-    const exact = () => { const F = frameAt(ORIGIN, [ux, uy, 0]); return { F, Fi: inv(F), len: 0 }; };
-    const W0 = weaveNow(m);
-    if (!W0) return exact();
-    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
-    const isCusped = cusped(m.st);
-    const dNow = isCusped ? cuspDepth(m) : -Infinity;
-
-    const gather = (W, R) => {
-      const list = [];
-      if (!W || !W.classes || !W.classes.length) return list;
-      const reach = cuspReach(m, W);
-      for (const l of linesOf(m, W, tiles, R)) {
-        const c = W.classes[l.k];
-        if (!c || !l.n) continue;
-        const len = c.glide ? 2 * c.len : c.len;
-        if (reach[l.k] > UPRIGHT.DEEP || len > UPRIGHT.LEN_MAX) continue;
-        let F = frameOn(l.n), Fi = inv(F);
-        let fl = flowAt(F, Fi);
-        const sp = Math.hypot(fl[0], fl[1]);
-        if (!(sp > 1e-9)) continue;
-        if (fl[0] * ux + fl[1] * uy < 0) {
-          const r = reversed(F, Fi);
-          F = r.F; Fi = r.Fi;
-          fl = [-fl[0], -fl[1]];
-        }
-        const d = lineAt(F, Fi).d;
-        if (!(d <= 0.95)) continue;
-        const dot = Math.max(-1, Math.min(1, (fl[0] * ux + fl[1] * uy) / sp));
-        const angErr = Math.acos(dot);
-        const farPen = d > 0.4 ? 2.5 * (d - 0.4) : 0;
-        const score = 3.5 * angErr + 1.2 * d + 0.01 * len + farPen;
-        list.push({ F, Fi, len, d, angErr, score, fl });
-      }
-      return list;
-    };
-
-    let cands = gather(W0, 3.2);
-    const hasTight = (list, maxErr, maxD) => list.some((c) => c.angErr <= maxErr && c.d <= maxD);
-    if (!hasTight(cands, 0.10, 0.45)) {
-      const W1 = widerWeave(3.5);
-      if (W1 && W1.classes && W1.classes.length) cands = cands.concat(gather(W1, 2.2));
-    }
-    if (!hasTight(cands, 0.14, 0.45)) {
-      const W2 = widerWeave(4.5);
-      if (W2 && W2.classes && W2.classes.length) cands = cands.concat(gather(W2, 2.2));
-    }
-    if (!cands.length) return exact();
-    cands.sort((a, b) => a.score - b.score);
-
-    const shortlist = [];
-    const seen = new Set();
-    for (const c of cands) {
-      if (c.angErr > 0.38) continue;
-      const key = `${Math.round(c.d * 50)}:${Math.round(c.fl[0] * 30)}:${Math.round(c.fl[1] * 30)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      shortlist.push(c);
-      if (shortlist.length >= 10) break;
-    }
-    if (!shortlist.length) return exact();
-    if (!isCusped) return { F: shortlist[0].F, Fi: shortlist[0].Fi, len: shortlist[0].len };
-    for (const c of shortlist) {
-      const p = probeLineCusp(m, c.F);
-      const safe = p.blockedAt === Infinity && p.maxD <= PLAY.CUSP_HARD_LIMIT && (p.maxD <= PLAY.CUSP_AVOID_DEPTH || p.dEnd < p.d0 - 0.02);
-      if (safe) return { F: c.F, Fi: c.Fi, len: c.len };
-    }
-    if (dNow > PLAY.CUSP_AVOID_DEPTH - 0.45) {
-      const Fdir = frameAt(ORIGIN, [ux, uy, 0]);
-      return pickCuspSafeLine(m, Fdir) || exact();
-    }
-    return exact();
   }
 
   function startBlend(q, target, dNow = cuspDepth(deps.page.view.m), maxDur = 520) {

@@ -32,14 +32,9 @@ import { FAMOUS } from '../src/famous-data.js';
 import { installPathPop } from '../src/page-pops.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { annotateAttended, hasHand } from '../tools/jerk-daily/lib/interaction.mjs';
-import {
-  PLAY,
-  verticalPeriodAtOrigin,
-  lapAlts,
-  orthonormalize3,
-  createPlayController,
-  computePlayDirDeg,
-} from '../src/play-controller.js';
+import { lapAlts, orthonormalize3, createPlayController, computePlayDirDeg } from '../src/play-controller.js';
+import { PLAY } from '../src/play-numbers.js';
+import { verticalPeriodAtOrigin } from '../src/play-own-line.js';
 
 function makeControllerFor(sig, overrides = {}) {
   let m = makeModel(parseSignature(sig));

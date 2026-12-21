@@ -8,7 +8,7 @@ import { encode } from './model.js';
 import { playableNearH, pick } from './pattern.js';
 import { dist, unitPt, horoDist, ORIGIN } from './hyp.js';
 import { marked } from './marks.js';
-import { PLAY } from './play-controller.js';
+import { PLAY } from './play-numbers.js';
 
 export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;

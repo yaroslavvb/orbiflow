@@ -34,10 +34,10 @@ if (!fs.existsSync(TARGET)) {
     console.error('src/play-cache-data.js is missing: run node tools/build-play-cache.mjs');
     process.exit(1);
   }
-  // Bootstrap stub so ../src/play-controller.js can resolve ./play-cache-data.js on a clean checkout.
+  // Bootstrap stub so ../src/play-own-line.js can resolve ./play-cache-data.js on a clean checkout.
   fs.writeFileSync(TARGET, 'export const PLAY_CACHE = {};\n');
 }
-const { verticalPeriodAtOrigin } = await import('../src/play-controller.js');
+const { verticalPeriodAtOrigin } = await import('../src/play-own-line.js');
 
 const WEAVE_OPTS = { W0: 0.055 };
 const WEAVE_LOOSE = { simple: false, CUT: 1.4, FADE0: 1.15 };

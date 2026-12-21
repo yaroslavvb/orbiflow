@@ -1,0 +1,228 @@
+// play-own-line.js — the page's own choice of a line for Play, where the path names none: goLine().
+//
+// On the disc and in Klein's disc it is the shortest closed line near the middle that keeps clear of the cusps; in the
+// half-plane one that runs straight up, or that comes upright soonest (play-line.js); on the band the band's middle; on
+// the plane the shortest translation; on the sphere the turn about the highest point. The line is looked for in what was
+// made with the build first (play-cache-data.js) and in what was kept since (prewarmPlay makes it while the page rests).
+
+import { isHalfPlane } from './plan-pattern.js';
+import { PEIRCE_PERIOD } from './sphere-chart.js';
+import { frameOfLine, uprightLine, UPRIGHT } from './play-line.js';
+import { PLAY_CACHE } from './play-cache-data.js';
+import { rot, inv, mul, frameAt, ORIGIN, tx, apply } from './hyp.js';
+import { tilesWithin, cusped, funnelled, tileHere, standsMid, lineUnder } from './tree.js';
+import { cuspDepth, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, CUSP_DEPTH_MAX, encode } from './model.js';
+import { scene } from './pattern.js';
+import { bandPlayLine } from './band-line.js';
+import { linesOf, cuspReach } from './weave.js';
+import { marked } from './marks.js';
+import { rosetteOfKey } from './euclidean.js';
+import { snapGeoPose, stepAndSettleProbe, restoreGeoPose } from './play-cusp.js';
+import { playCacheKey, playViewSig } from './play-view.js';
+
+/**
+ * Find the shortest exact vertical periodic length L along the UHP upright ray through ORIGIN
+ * (for kaleidoscopes like *642, *238, *237, *245, *22222 and symmetric surfaces like 3333, 2f*).
+ */
+export function verticalPeriodAtOrigin(model, angle) {
+  if (!model || model.kind !== 'H' || !model.geo || model.st.elementary) return 0;
+  const R = rot(-angle), Ri = rot(angle), M0i = inv(model.st.view);
+  let best = Infinity;
+  const flips = [];
+  for (const t of tilesWithin(model.geo, 6.0)) {
+    if (t.y !== model.st.root || t.par !== 0) continue;
+    const U = mul(R, mul(mul(t.M, M0i), Ri));
+    if (Math.abs(U[2]) > 1e-4 || Math.abs(U[3]) > 1e-4) continue;
+    if (U[0] > 0.999 && U[4] > 1.001) {
+      const L = Math.abs(Math.asinh(U[5]));
+      if (L > 0.05 && L < best) best = L;
+    } else if (U[0] < -0.999 && U[4] > 1.001) {
+      const L = 2 * Math.abs(Math.asinh(U[5]));
+      if (L > 0.05 && L < best) best = L;
+    } else if (U[0] < -0.999 && U[4] < -0.999) {
+      flips.push(Math.asinh(U[5]));
+    }
+  }
+  for (let i = 0; i < flips.length; i++) {
+    for (let j = i + 1; j < flips.length; j++) {
+      const L = Math.abs(flips[i] - flips[j]);
+      if (L > 0.05 && L < best) best = L;
+    }
+  }
+  if (!(best < 5.5)) return 0;
+  if (cusped(model.st) || funnelled(model.st)) {
+    const F = frameAt(ORIGIN, [Math.sin(angle), Math.cos(angle), 0]), Fi = inv(F);
+    const snap = snapGeoPose(model);
+    let safe = true;
+    try {
+      const steps = 8, ds = best / steps, S = mul(F, mul(tx(ds), Fi));
+      for (let k = 0; k < steps; k++) {
+        stepAndSettleProbe(model, S);
+        if (!model.st.view.every(Number.isFinite) || cuspDepth(model) > CUSP_DEPTH_MAX_UHP - 0.1 || funnelDepth(model) > FUNNEL_DEPTH_MAX - 0.1) {
+          safe = false; break;
+        }
+      }
+    } finally {
+      restoreGeoPose(model, snap);
+    }
+    if (!safe) return 0;
+  }
+  return best;
+}
+
+/** Cusp-safe UHP fallback line when ORIGIN sits deep inside a cusp with no nearby closed geodesic. */
+export function uhpHighCuspLine(m, uhpAngle, preferDescent = false) {
+  if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !cusped(m.st)) return null;
+  const t = tileHere(m.geo);
+  if (!t) return null;
+  const H = m.geo.hex[t.y];
+  let bestX = null, bestD = -Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (H.end[i].kind !== 'cusp') continue;
+    const X = apply(t.M, H.end[i].X);
+    const d = -Math.log(Math.max(1e-15, X[2]));
+    if (d > bestD) { bestD = d; bestX = X; }
+  }
+  if (!bestX || !(bestD > CUSP_DEPTH_MAX - 0.5)) return null;
+  const r = Math.hypot(bestX[0], bestX[1]);
+  if (!(r > 1e-12)) return null;
+  const F = frameAt(ORIGIN, [bestX[0] / r, bestX[1] / r, 0]);
+  return { F, Fi: inv(F), len: 0 };
+}
+
+function cloneCachedPlayLine(c) {
+  if (!c) return null;
+  if (c.pan) return { t: c.t.slice(), len: c.len, pan: true };
+  if (c.axis) return { axis: c.axis.slice(), len: c.len };
+  if (c.spin) return { spin: true, len: c.len };
+  if (c.t) return { t: c.t.slice(), len: c.len };
+  if (c.F) return { F: c.F.slice(), Fi: inv(c.F), len: c.len };
+  return null;
+}
+
+export function createOwnLine({ deps, weaveNow, widerWeave }) {
+  const prewarmCache = new Map();
+
+  function lookupCachedLine(m, chartKey, uhpAngle, vSig) {
+    if (!m || m.kind === 'B') return null;
+    if (m.kind === 'S' && chartKey === 'peirce') return { t: [-1, 0], len: PEIRCE_PERIOD, pan: true };
+    const axis = m.kind === 'H' && isHalfPlane(chartKey) && deps.getCatalogLine?.();
+    if (axis) return cloneCachedPlayLine(axis);
+    const ck = playCacheKey(m, chartKey, uhpAngle);
+    if (ck && prewarmCache.has(ck)) return cloneCachedPlayLine(prewarmCache.get(ck));
+    if (chartKey === 'band') return null;                                   // (the lines made with the build are the disc's and the half-plane's)
+    const staticEntry = PLAY_CACHE[encode(m)];
+    if (staticEntry && staticEntry.v === vSig) {
+      if (m.kind === 'H') {
+        const sub = isHalfPlane(chartKey) ? staticEntry.uhp : staticEntry.disc;
+        if (sub && (!isHalfPlane(chartKey) || Math.abs((sub.ang || 0) - uhpAngle) < 1e-6)) {
+          return cloneCachedPlayLine(sub);
+        }
+      } else if (m.kind === 'E' && staticEntry.plane) {
+        return cloneCachedPlayLine(staticEntry.plane);
+      } else if (m.kind === 'S' && staticEntry.globe) {
+        return cloneCachedPlayLine(staticEntry.globe);
+      }
+    }
+    return null;
+  }
+
+  function storeWarmLine(ck, out) {
+    if (!ck || !out) return;
+    if (prewarmCache.size >= 32 && !prewarmCache.has(ck)) {
+      const oldest = prewarmCache.keys().next().value;
+      if (oldest !== undefined) prewarmCache.delete(oldest);
+    }
+    prewarmCache.set(ck, cloneCachedPlayLine(out));
+  }
+
+  const chartKeyFor = (m) => (m.kind === 'S' ? deps.getSphereChart() : m.kind === 'E' ? 'plane' : deps.page.view.chartKind);
+
+  function goLine(opts = null) {
+    const m = deps.page.view.m;
+    if (!m || m.kind === 'B') return null;
+    const sphereChart = deps.getSphereChart(), chartKind = deps.page.view.chartKind, uhpAngle = deps.page.view.uhpAngle;
+    const chartKey = chartKeyFor(m), ck = playCacheKey(m, chartKey, uhpAngle);
+    if (!(opts && opts.uncached)) {
+      const hit = lookupCachedLine(m, chartKey, uhpAngle, playViewSig(m));
+      if (hit) return hit;
+    }
+    const cacheRet = (v) => { storeWarmLine(ck, v); return v; };
+    if (m.kind === 'S') {
+      if (sphereChart === 'peirce') return cacheRet({ t: [-1, 0], len: PEIRCE_PERIOD, pan: true });
+      let top = null;
+      for (const c of scene(m, 2).cones) {
+        if (c.port && !c.corner) continue;
+        const n = deps.orderAt(c.f);
+        if (!marked(n)) continue;
+        if (!top || n > top.n || (n === top.n && Math.abs(c.p[1]) > Math.abs(top.p[1]) + 1e-9)) top = { n, p: c.p };
+      }
+      const a = top ? top.p : [0, 1, 0], sg = a[1] > 0 ? -1 : 1;
+      return cacheRet({ axis: [sg * a[0], sg * a[1], sg * a[2]], len: (2 * Math.PI) / (top ? top.n : 1) });
+    }
+    // (on the band the sheet slides along the strip: by the line the picture stands on, whose repeat is the picture's)
+    if (m.kind === 'H' && chartKind === 'band') return cacheRet(bandPlayLine(m));
+    if (m.kind === 'H' && isHalfPlane(chartKind)) {
+      // High in the pointed end even the closest closed line can be several units
+      // sideways. Come back down the cusp first, then look for the upright circuit.
+      if (cusped(m.st) && cuspDepth(m) > CUSP_DEPTH_MAX) {
+        const descent = uhpHighCuspLine(m, uhpAngle);
+        if (descent) return cacheRet(descent);
+      }
+      const vLen = verticalPeriodAtOrigin(m, uhpAngle);
+      if (vLen > 0) {
+        const F = frameAt(ORIGIN, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0]);
+        return cacheRet({ F, Fi: inv(F), len: vLen });
+      }
+    }
+    if (deps.isRosette(m)) {
+      const ro = rosetteOfKey(m.st.rosette);
+      return cacheRet({ spin: true, len: (2 * Math.PI) / (ro ? ro.n : 1) });
+    }
+    if (m.kind === 'H' && standsMid(m.st, m.st.home)) {
+      const on = lineUnder(m.geo);
+      if (on) return cacheRet({ ...frameOfLine(on.n), len: on.len });
+    }
+    const W = weaveNow(m);
+    if (!W) return null;
+    if (m.kind === 'E') {
+      let k0 = 0;
+      W.classes.forEach((c, k) => { if (c.len < W.classes[k0].len - 1e-9) k0 = k; });
+      const l = linesOf(m, W, null, 4).find((q) => q.k === k0);
+      if (!l) return null;
+      const s = l.t[0] > 1e-9 || (Math.abs(l.t[0]) <= 1e-9 && l.t[1] < 0) ? -1 : 1;
+      const h = Math.hypot(l.t[0], l.t[1]) || 1;
+      return cacheRet({ t: [(s * l.t[0]) / h, (s * l.t[1]) / h], len: W.classes[k0].len });
+    }
+    const tiles = scene(m, 3.6, { cache: false }).tiles || [];
+    if (isHalfPlane(chartKind)) {
+      const pick = uprightLine(m, W, tiles, [Math.sin(uhpAngle), Math.cos(uhpAngle), 0], widerWeave);
+      if (pick) return cacheRet({ F: pick.F, Fi: inv(pick.F), len: pick.len });
+      return uhpHighCuspLine(m, uhpAngle, false);
+    }
+    // Disc & Klein: shortest cusp-safe closed geodesic nearest the middle (fallback within UPRIGHT.DEEP).
+    const reach = cuspReach(m, W);
+    let best = null, bestAny = null;
+    for (const l of linesOf(m, W, tiles, 3.2)) {
+      const c = W.classes[l.k], len = c.glide ? 2 * c.len : c.len, off = Math.abs(l.n[2]);
+      if (!bestAny || len < bestAny.len - 1e-6 || (len < bestAny.len + 1e-6 && off < bestAny.off)) bestAny = { len, off, n: l.n };
+      if (!(reach[l.k] > UPRIGHT.DEEP) && (!best || len < best.len - 1e-6 || (len < best.len + 1e-6 && off < best.off))) best = { len, off, n: l.n };
+    }
+    best = best || bestAny;
+    return best ? cacheRet({ ...frameOfLine(best.n), len: best.len }) : null;
+  }
+
+  function hasWarmLine() {
+    const m = deps.page.view.m;
+    if (!m || m.kind === 'B') return true;
+    return !!lookupCachedLine(m, chartKeyFor(m), deps.page.view.uhpAngle, playViewSig(m));
+  }
+
+  function prewarmPlay() {
+    const m = deps.page.view.m;
+    if (!m || m.kind === 'B' || hasWarmLine()) return false;
+    return !!goLine();
+  }
+
+  return { goLine, hasWarmLine, prewarmPlay };
+}

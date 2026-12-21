@@ -11,7 +11,8 @@ import { sphereSubtype, sphereChartsFor, sphereChartGeom, projectSphere } from '
 import { projectSphereCompat } from '../src/sphere-draw.js';
 import { euclidSubtype, euclidChartsFor, euclidChartGeom, projectEuclid, defaultRiemannView, RING_KAPPA } from '../src/euclid-chart.js';
 import { flatFit, modelOfEuclid, rosetteWhole, ROSETTE_WHOLE, ROSETTE_VIEW } from '../src/euclidean.js';
-import { createPlayController, PLAY } from '../src/play-controller.js';
+import { createPlayController } from '../src/play-controller.js';
+import { PLAY } from '../src/play-numbers.js';
 import { TC_PERIOD } from '../src/tc-store.js';
 import { apply, mul, tx, ORIGIN } from '../src/hyp.js';
 import { rodrigues, apply3 } from '../src/gl-math.js';
