@@ -1,0 +1,25 @@
+// play-state.js — what Play keeps from one frame to the next: the ride it is on, the path it was given, and what it
+// remembers of its last stop. The controller (play-controller.js) makes it once and hands it to its parts as `state`.
+
+import { PATH0 } from './play-path.js';
+
+export function createPlayState() {
+  return Object.seal({
+    play: null,                             // the ride that goes, or null: a slide (kind 'go'), or one turn about a point or round a cusp ('turn', 'round')
+    // Play while the pattern is out of sight waits. Its control is sticky: his notes of Fri 4 Dec 2026, 18:04 ("if I
+    // start the play animation, that control should be sticky ... even, switching to different [orbifolds], should not
+    // turn it off"), and Sun 6 Dec 2026, 18:40 ("the play should continue playing even if I interact with it"). Until
+    // Sat 12 Dec 2026 the first frame drawn without the pattern stopped it for good: a look at the Surface and back, and
+    // Play was off, though nobody had stopped it; and so was a bad orbifold between two surfaces (its picture is a
+    // diagram, with nothing to slide). Now the slide is set aside as it stands, { q, until, speed }, and taken up from
+    // there: the same line, the same pace, the same place. `q` is null where the slide it would go on with is not made
+    // yet (the surface or the chart changed meanwhile, an address opened on the Surface): its line is chosen when the
+    // pattern is there. While it waits nothing moves, so nothing that reads `play` (the loop, the meters, the telemetry)
+    // sees a motion; the key and the address, which say what was asked for, say that Play is on (isOn).
+    held: null,
+    path: PATH0,                            // Play's path, { rate, dir }: how fast, and along what: an angle on the screen, a way of the surface, or null, the page's own choice (play-path.js)
+    lastPlayHeading: null,                  // which way the last slide went, for the record of headings that flip: { viewKey, viewSigAtStop, dirDeg, hadDrag }
+    lastStoppedLine: null,                  // the line a hyperbolic slide stopped on, for the next press: { dir, viewKey, gone, F, Fi, len, genLen, lockKind }
+    pendingStop: null,                      // what a stop outside a frame has left to do: it is done before the next thing Play does (flushPendingStop)
+  });
+}

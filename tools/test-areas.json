@@ -277,6 +277,7 @@
     "src/play-line.js": "motion",
     "src/play-motion.js": "motion",
     "src/play-path.js": "motion",
+    "src/play-state.js": "motion",
     "src/play.js": "motion",
     "src/presentation-window.js": "meters",
     "src/printed-shapes.js": "sphere3d",

@@ -6,11 +6,12 @@ import { PEIRCE_PERIOD, PEIRCE_TILE } from './sphere-chart.js';
 import { RING_KAPPA, euclidChartGeom } from './euclid-chart.js';
 import { leadUpright, lapOf, PLAY_RISE_MS, slideTime, approachTime, approachFraction } from './play.js';
 import { createPlayMotion } from './play-motion.js';
+import { createPlayState } from './play-state.js';
 import { apply3, rodrigues } from './gl-math.js';
 import { so21StepToPSU } from './vendor/motion/motion-60hz.js';
 import { uprightLine, UPRIGHT, frameOn, findLocalPatternLine, lockModelToLine, findGeodesicPeriod } from './play-line.js';
 import { PLAY_CACHE } from './play-cache-data.js';
-import { PATH0, normPath, isOwnPath, pathCan, applyPath, dirTicks, parseWayDir, pickDir, exactRate } from './play-path.js';
+import { normPath, isOwnPath, pathCan, applyPath, dirTicks, parseWayDir, pickDir, exactRate } from './play-path.js';
 import { TC_PERIOD } from './tc-store.js';
 import { refoot, snapTo, inSenseOf, lineAt, tooFar, flowAt, reversed } from './play-keep.js';
 import {
@@ -466,27 +467,13 @@ function cloneCachedPlayLine(c) {
  * Create the Play controller managing continuous geodesic/spherical/Euclidean Play & tapped turns.
  */
 export function createPlayController(deps) {
-  let play = null;
-  // Play while the pattern is out of sight waits. Its control is sticky: his notes of Fri 4 Dec 2026, 18:04 ("if I
-  // start the play animation, that control should be sticky ... even, switching to different [orbifolds], should not
-  // turn it off"), and Sun 6 Dec 2026, 18:40 ("the play should continue playing even if I interact with it"). Until
-  // Sat 12 Dec 2026 the first frame drawn without the pattern stopped it for good: a look at the Surface and back, and
-  // Play was off, though nobody had stopped it; and so was a bad orbifold between two surfaces (its picture is a
-  // diagram, with nothing to slide). Now the slide is set aside as it stands, { q, until, speed }, and taken up from
-  // there: the same line, the same pace, the same place. `q` is null where the slide it would go on with is not made
-  // yet (the surface or the chart changed meanwhile, an address opened on the Surface): its line is chosen when the
-  // pattern is there. While it waits nothing moves, so nothing that reads `play` (the loop, the meters, the telemetry)
-  // sees a motion; the key and the address, which say what was asked for, say that Play is on (isOn).
-  let held = null;
-  const isOn = () => !!held || (!!play && play.kind === 'go');
+  const state = createPlayState();
+  const isOn = () => !!state.held || (!!state.play && state.play.kind === 'go');
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   let printPaused = false;                              // (the print itself held still: Space, pausePattern)
-  let lastPlayHeading = null;
-  let lastStoppedLine = null;
-  let pendingStop = null;
   const flushPendingStop = () => {
-    const fn = pendingStop;
-    pendingStop = null;
+    const fn = state.pendingStop;
+    state.pendingStop = null;
     if (fn) fn();
   };
   const playViewKey = (m) => {
@@ -603,11 +590,11 @@ export function createPlayController(deps) {
 
   const goSpeed = (line = null) => {
     const m = deps.page.view.m;
-    const ref = line || (play && play.kind === 'go' ? play : null);
-    const rate = Math.abs(exactRate(path.rate));
+    const ref = line || (state.play && state.play.kind === 'go' ? state.play : null);
+    const rate = Math.abs(exactRate(state.path.rate));
     // Named generators traverse 1 generator period per base animation period (TC_PERIOD) at 1x,
     // completely decoupled from zoom and viewport pixel scale (n-1216-123314, n-1217-123109).
-    if (typeof path.dir === 'string' && ref) {
+    if (typeof state.path.dir === 'string' && ref) {
       const genLen = ref.genLen > 0 ? ref.genLen : ref.len;
       if (genLen > 0 && Number.isFinite(genLen)) {
         return (rate * genLen) / TC_PERIOD;
@@ -667,8 +654,6 @@ export function createPlayController(deps) {
     prewarmCache.set(ck, cloneCachedPlayLine(out));
   }
 
-  // Play's path (play-path.js): canonical directions relative to the current view plus surface-specific paths.
-  let path = PATH0;
   const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
   const CANONICAL_4 = [0, 90, 180, 270];
   let tcMemo = { key: '', base: null, grp: null };
@@ -1777,33 +1762,33 @@ export function createPlayController(deps) {
   }
   const lineNow = (opts = null) => {
     const line = goLine(opts);
-    const applied = isOwnPath(path) ? line : applyPath(line, path, pathCtx());
+    const applied = isOwnPath(state.path) ? line : applyPath(line, state.path, pathCtx());
     return riemannizeLine(applied, deps.page.view.m);
   };
   /** A hyperbolic line turned round: the same line, gone along the other way (play-path.js, applyPath). */
   const turnedRound = (line) => applyPath({ F: line.F, Fi: line.Fi || inv(line.F), len: line.len }, { rate: -1, dir: null }, { kind: 'H' });
-  const getPath = () => ({ rate: path.rate, dir: path.dir });
+  const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
   /** Set Play's path. A slide that goes on takes it at once: its pace now, its line when the picture is at rest. */
   function setPath(p, quiet = false) {
     const next = normPath(p);
-    if (next.rate === path.rate && next.dir === path.dir) return false;
+    if (next.rate === state.path.rate && next.dir === state.path.dir) return false;
     // (what of a path changes the line itself: its sense, where the picture can be turned round, and the selected
     // direction/trajectory. A pace alone is the same line gone along faster or slower.)
     const can = pathCan(pathCtx(false));
-    const prevRate = path.rate;
-    const turned = (can.reverse || (deps.page.view.m?.kind === 'H' && isHalfPlane(deps.page.view.chartKind) && next.dir !== null)) && (next.rate < 0) !== (path.rate < 0);
-    const aimed = can.dir && next.dir !== path.dir;
-    path = next;
+    const prevRate = state.path.rate;
+    const turned = (can.reverse || (deps.page.view.m?.kind === 'H' && isHalfPlane(deps.page.view.chartKind) && next.dir !== null)) && (next.rate < 0) !== (state.path.rate < 0);
+    const aimed = can.dir && next.dir !== state.path.dir;
+    state.path = next;
     // The line of a stop (a hyperbolic surface's) is kept: turned round where the path now goes the other way.
     // Until Wed 9 Dec 2026 any change of the path let it go, and so did every pace but the page's own (goOn): at
     // four times, or after the pace's slider had been touched, 433 set out another way at each press. His note of
     // Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction".
     flushPendingStop();
-    if (aimed) lastStoppedLine = null;
-    else if (lastStoppedLine && turned) lastStoppedLine = { ...lastStoppedLine, ...turnedRound(lastStoppedLine) };
+    if (aimed) state.lastStoppedLine = null;
+    else if (state.lastStoppedLine && turned) state.lastStoppedLine = { ...state.lastStoppedLine, ...turnedRound(state.lastStoppedLine) };
     // (a heading the visitor has changed himself is no flip for the record of Play's headings)
-    if (lastPlayHeading && (turned || aimed)) lastPlayHeading.dirDeg = null;
-    const q = play && play.kind === 'go' ? play : held ? held.q : null;       // (a slide that waits takes it too)
+    if (state.lastPlayHeading && (turned || aimed)) state.lastPlayHeading.dirDeg = null;
+    const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q : null;       // (a slide that waits takes it too)
     if (q) {
       if (!q.customV) {
         if (seen()) q.v = goSpeed(q);
@@ -2084,7 +2069,7 @@ export function createPlayController(deps) {
       q.preparing = true;
       deps.deferPlay(() => {
         q.preparing = false;
-        if (play !== q || m !== deps.page.view.m || q.coast || q.resync || q.blend || q.lead || q.blocked) return;
+        if (state.play !== q || m !== deps.page.view.m || q.coast || q.resync || q.blend || q.lead || q.blocked) return;
         const { F, Fi, t, axis, spin, pan, horo, X, orbit, p, orbitAt, lastMs: dt, v } = q;
         const steps = new Map(), ring = inRing(), curRk = ring ? ringKappaNow() : 0;
         const add = (ms) => {
@@ -2232,12 +2217,12 @@ export function createPlayController(deps) {
   function stopPlay() {
     flushPendingStop();
     // (a slide that waits stops as one that goes does: its line is kept for the next press)
-    if (held) { play = held.q; held = null; if (!play) { syncGo(); if (deps.deferAddress) deps.deferAddress(); else deps.address(); return; } }
-    if (!play) return;
-    const prevPlay = play;
+    if (state.held) { state.play = state.held.q; state.held = null; if (!state.play) { syncGo(); if (deps.deferAddress) deps.deferAddress(); else deps.address(); return; } }
+    if (!state.play) return;
+    const prevPlay = state.play;
     finishMotion(prevPlay);
     const m = deps.page.view.m;
-    play = null;
+    state.play = null;
     if (m && m.kind === 'E' && m.euclid) deps.fenceFlat();
     // (the picture is settled before the line is kept: it is then told from the tile under its middle, other numbers
     // for the same picture, and those are the numbers it rests with)
@@ -2246,7 +2231,7 @@ export function createPlayController(deps) {
       const liveDir = computePlayDirDeg(prevPlay, m.kind);
       const vk = playViewKey(m);
       const ps = playPoseSig(m);
-      lastPlayHeading = {
+      state.lastPlayHeading = {
         viewKey: vk,
         viewSigAtStop: ps,
         dirDeg: liveDir !== null ? liveDir : (prevPlay.dirDeg ?? null),
@@ -2258,8 +2243,8 @@ export function createPlayController(deps) {
         // picture's own numbers, root and view, read before the stop settled them: on 433 every stop told the
         // picture from another tile, the line was let go, and the next press looked for a line anew. His note of
         // Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction".)
-        lastStoppedLine = {
-          dir: path.dir,
+        state.lastStoppedLine = {
+          dir: state.path.dir,
           viewKey: vk,
           gone: deps.page.view.gone.slice(),
           F: (prevPlay.lead?.prev || prevPlay.F).slice(),
@@ -2269,10 +2254,10 @@ export function createPlayController(deps) {
           lockKind: prevPlay.lockKind || null,
         };
       } else {
-        lastStoppedLine = null;
+        state.lastStoppedLine = null;
       }
     } else {
-      lastStoppedLine = null;
+      state.lastStoppedLine = null;
     }
     syncGo();
     const finishStop = (fromTick) => {
@@ -2285,7 +2270,7 @@ export function createPlayController(deps) {
       else deps.address();
     };
     if (!deps.page.hand.inTick && deps.deferStop) {
-      pendingStop = () => {
+      state.pendingStop = () => {
         deps.panePush(false);
         deps.refreshPreview();
         deps.fluidMarkDirty();
@@ -2302,28 +2287,28 @@ export function createPlayController(deps) {
 
   function handOnPlay() {
     flushPendingStop();
-    if (lastPlayHeading) lastPlayHeading.hadDrag = true;
-    lastStoppedLine = null;
-    if (!play) return;
-    play.hadDrag = true;
-    if (play.kind !== 'go') { stopPlay(); return; }
+    if (state.lastPlayHeading) state.lastPlayHeading.hadDrag = true;
+    state.lastStoppedLine = null;
+    if (!state.play) return;
+    state.play.hadDrag = true;
+    if (state.play.kind !== 'go') { stopPlay(); return; }
     const m = deps.page.view.m;
     if (m && m.kind === 'H') {
       // (the hand finds the slide on a line this far from the middle: ride asks, at each step the hand makes)
-      if (!play.resync) { play.why = 'hand'; play.farWas = play.F && !play.lead ? lineAt(play.F, play.Fi).d : 0; }
+      if (!state.play.resync) { state.play.why = 'hand'; state.play.farWas = state.play.F && !state.play.lead ? lineAt(state.play.F, state.play.Fi).d : 0; }
       // The old target has moved. Drift out of its approach into the chart's own
       // upright slide while the hand is down. Release will choose from the new pose.
-      if (play.lead && isHalfPlane(deps.page.view.chartKind)) {
-        play.coast = coasting(play);
-        play.rise = 0;
-        play.F = play.lead.F1; play.Fi = inv(play.F);
-        play.lead = null;
+      if (state.play.lead && isHalfPlane(deps.page.view.chartKind)) {
+        state.play.coast = coasting(state.play);
+        state.play.rise = 0;
+        state.play.F = state.play.lead.F1; state.play.Fi = inv(state.play.F);
+        state.play.lead = null;
       }
-      play.blend = null;
-      play._probeSkip = 0;
-      play.lap = null;
-      play.anchor = null;
-      play.resync = true;
+      state.play.blend = null;
+      state.play._probeSkip = 0;
+      state.play.lap = null;
+      state.play.anchor = null;
+      state.play.resync = true;
     }
   }
 
@@ -2378,7 +2363,7 @@ export function createPlayController(deps) {
   }
 
   function applyUhpLeadToPlay(q, lineF, len, chartKind, uhpAngle, moving = false) {
-    if (path.dir !== null || !lineF) {
+    if (state.path.dir !== null || !lineF) {
       q.coast = null;
       q.descent = false;
       q.lead = null;
@@ -2691,7 +2676,7 @@ export function createPlayController(deps) {
    * line stays where it is on the screen, and one is looked for again when the hand lets go.
    */
   function ride(S) {
-    const q = play;
+    const q = state.play;
     if (own && q?.measuring) q.motionStep = S;
     if (own && q?.kind === 'go') q.lastS = S;
     if (own || !q || q.kind !== 'go' || q.lead || q.why !== 'hand' || q.steered || !S) return;
@@ -2771,27 +2756,27 @@ export function createPlayController(deps) {
 
   /** What was asked of Play, while it goes or waits: how far and how fast, where either was said. Null while it is off. */
   function asked() {
-    const q = play && play.kind === 'go' ? play : held ? held.q || held : null;
+    const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q || state.held : null;
     return q ? { until: q.until, speed: q.customV ? q.v : q.speed || 0 } : null;
   }
 
   /** The slide that goes on, set aside as it stands. */
   function waitNow() {
-    finishMotion(play);
-    held = { q: play, ...asked() };
-    play = null;
+    finishMotion(state.play);
+    state.held = { q: state.play, ...asked() };
+    state.play = null;
   }
 
   /** What is in sight may have changed (page.js: the pane in front, the book over it): Play waits while the pattern is not, and goes on when it is. */
   function sightChanged() {
-    if (!seen()) { if (play && play.kind === 'go' && !deps.page.layout.decomposing) waitNow(); return; }
-    if (!held) return;
-    const h = held;
-    held = null;
+    if (!seen()) { if (state.play && state.play.kind === 'go' && !deps.page.layout.decomposing) waitNow(); return; }
+    if (!state.held) return;
+    const h = state.held;
+    state.held = null;
     if (!h.q) { goOn(true, h.until, h.speed); return; }
-    play = h.q;
-    play.rise = 0; play.coast = null; play.lastS = null;                      // (it stood still: it takes up its pace as any start does)
-    watchMotion(play, 'start', isHalfPlane(deps.page.view.chartKind) ? deps.page.view.uhpAngle : 0);
+    state.play = h.q;
+    state.play.rise = 0; state.play.coast = null; state.play.lastS = null;                      // (it stood still: it takes up its pace as any start does)
+    watchMotion(state.play, 'start', isHalfPlane(deps.page.view.chartKind) ? deps.page.view.uhpAngle : 0);
     syncGo();
     deps.request();
   }
@@ -2804,7 +2789,7 @@ export function createPlayController(deps) {
   function takeUp({ until = Infinity, speed = 0 } = {}) {
     if (deps.isStill() || deps.page.layout.decomposing || !deps.page.view.m) return false;
     if (seen()) return goOn(true, until, speed);
-    held = { q: null, until, speed };
+    state.held = { q: null, until, speed };
     syncGo();
     return false;
   }
@@ -2842,9 +2827,9 @@ export function createPlayController(deps) {
   // Once the plane is at rest, Space toggles pause/resume of animated prints
   // without starting plane Play.
   function pausePattern() {
-    if (play) {
+    if (state.play) {
       if (!canPlay()) return;
-      if (play.kind === 'go') toggleByHand();
+      if (state.play.kind === 'go') toggleByHand();
       else {
         stopPlay();
         const sl = deps.getSkipLog();
@@ -2881,21 +2866,21 @@ export function createPlayController(deps) {
     const goneNow = deps.page.view.gone;
     if (
       m.kind === 'H'
-      && lastStoppedLine
-      && lastStoppedLine.dir === path.dir
-      && lastStoppedLine.viewKey === stopVk
-      && lastStoppedLine.gone.every((v, i) => v === goneNow[i])
-      && !(lastPlayHeading && lastPlayHeading.hadDrag)
+      && state.lastStoppedLine
+      && state.lastStoppedLine.dir === state.path.dir
+      && state.lastStoppedLine.viewKey === stopVk
+      && state.lastStoppedLine.gone.every((v, i) => v === goneNow[i])
+      && !(state.lastPlayHeading && state.lastPlayHeading.hadDrag)
     ) {
       line = {
-        F: lastStoppedLine.F.slice(),
-        Fi: lastStoppedLine.Fi.slice(),
-        len: lastStoppedLine.len,
-        genLen: lastStoppedLine.genLen || 0,
-        lockKind: lastStoppedLine.lockKind || null,
+        F: state.lastStoppedLine.F.slice(),
+        Fi: state.lastStoppedLine.Fi.slice(),
+        len: state.lastStoppedLine.len,
+        genLen: state.lastStoppedLine.genLen || 0,
+        lockKind: state.lastStoppedLine.lockKind || null,
       };
     }
-    lastStoppedLine = null;
+    state.lastStoppedLine = null;
     if (!line) line = lineNow() || (m.kind === 'H' ? { F: I3.slice(), Fi: I3.slice(), len: 0 } : riemannizeLine({ t: [-1, 0], len: 0 }, m));
     const chartKind = deps.page.view.chartKind;
     const uhpAngle = deps.page.view.uhpAngle;
@@ -2911,7 +2896,7 @@ export function createPlayController(deps) {
       }
     }
     const customV = speed > 0 && Number.isFinite(speed);
-    play = {
+    state.play = {
       kind: 'go',
       F: line.F,
       Fi: line.Fi,
@@ -2945,31 +2930,31 @@ export function createPlayController(deps) {
       viewWas: m.st && Array.isArray(m.st.view) ? m.st.view.slice() : null,
       riemannWas: m.kind === 'E' && line.axis ? (riemannViewOf()?.slice() || null) : null,
     };
-    if (m.kind === 'H') applyUhpLeadToPlay(play, line.F, line.len, chartKind, uhpAngle);
-    watchMotion(play, 'start', isHalfPlane(chartKind) ? uhpAngle : 0);
-    const dirDeg = computePlayDirDeg(play, m.kind);
-    play.dirDeg = dirDeg;
+    if (m.kind === 'H') applyUhpLeadToPlay(state.play, line.F, line.len, chartKind, uhpAngle);
+    watchMotion(state.play, 'start', isHalfPlane(chartKind) ? uhpAngle : 0);
+    const dirDeg = computePlayDirDeg(state.play, m.kind);
+    state.play.dirDeg = dirDeg;
     const nextViewKey = playViewKey(m);
     const nextPoseSig = playPoseSig(m);
     const sl = deps.getSkipLog();
     if (
-      lastPlayHeading
-      && lastPlayHeading.viewKey === nextViewKey
-      && lastPlayHeading.viewSigAtStop === nextPoseSig
-      && !lastPlayHeading.hadDrag
-      && lastPlayHeading.dirDeg !== null
+      state.lastPlayHeading
+      && state.lastPlayHeading.viewKey === nextViewKey
+      && state.lastPlayHeading.viewSigAtStop === nextPoseSig
+      && !state.lastPlayHeading.hadDrag
+      && state.lastPlayHeading.dirDeg !== null
       && dirDeg !== null
     ) {
-      const deltaDeg = Math.round(playAngleDeltaDeg(lastPlayHeading.dirDeg, dirDeg) * 10) / 10;
+      const deltaDeg = Math.round(playAngleDeltaDeg(state.lastPlayHeading.dirDeg, dirDeg) * 10) / 10;
       if (deltaDeg > 20) {
-        const flipDetail = { prevDirDeg: lastPlayHeading.dirDeg, nextDirDeg: dirDeg, deltaDeg };
+        const flipDetail = { prevDirDeg: state.lastPlayHeading.dirDeg, nextDirDeg: dirDeg, deltaDeg };
         if (sl && typeof sl.recordEvent === 'function') sl.recordEvent('play-dir-flip', flipDetail);
         if (typeof deps.onPlayDirFlip === 'function') deps.onPlayDirFlip(flipDetail);
       }
     }
-    lastPlayHeading = { viewKey: nextViewKey, viewSigAtStop: null, dirDeg, hadDrag: false };
+    state.lastPlayHeading = { viewKey: nextViewKey, viewSigAtStop: null, dirDeg, hadDrag: false };
     if (sl && typeof sl.recordEvent === 'function') {
-      sl.recordEvent('play', { to: 'on', startedAt, v: Number(play.v.toFixed(3)), ...(dirDeg !== null ? { dirDeg } : {}) });
+      sl.recordEvent('play', { to: 'on', startedAt, v: Number(state.play.v.toFixed(3)), ...(dirDeg !== null ? { dirDeg } : {}) });
     } else if (sl) sl.recordAction('play');
     syncGo();
     deps.address();
@@ -2988,7 +2973,7 @@ export function createPlayController(deps) {
     const disc = deps.getDisc();
     if (disc) disc.stop();
     const dur = Math.min(PLAY.MS[3], PLAY.MS[0] + PLAY.MS[1] * (hit.kind === 'turn' ? hit.total / Math.PI : 0.25) + PLAY.MS[2] * hit.swing);
-    play = {
+    state.play = {
       kind: hit.kind,
       p: hit.p,
       X: hit.X,
@@ -3032,7 +3017,7 @@ export function createPlayController(deps) {
 
   function stepPlay(t, dtMs = NaN) {
     flushPendingStop();
-    const q = play;
+    const q = state.play;
     if (!q) return false;
     if (!deps.isShown2() || deps.page.layout.decomposing) { if (q.kind === 'go' && !deps.page.layout.decomposing) waitNow(); else stopPlay(); return false; }
     const m = deps.page.view.m;
@@ -3164,7 +3149,7 @@ export function createPlayController(deps) {
           // (a line chosen anew goes the way the picture was going; one the path has just turned about goes as the
           // path says. In the half-plane the lead heads a closed line upward, and an open
           // descent must come down the cusp even if the picture had been heading up it)
-          if (why !== 'path' && !isUhp && path.dir === null) line = inSenseOf(line, q.F);
+          if (why !== 'path' && !isUhp && state.path.dir === null) line = inSenseOf(line, q.F);
           const cand = kept ? { F: kept.F, Fi: kept.Fi, len: q.len, lockKind: keptLock || q.lockKind || null } : line;
           if (flat && chartKind !== 'band' && !q.lead && cusped(m.st) && cand && cand.F) {
             const dNow = cuspDepth(m);
@@ -3452,59 +3437,59 @@ export function createPlayController(deps) {
   }
 
   return {
-    getPlay: () => play,
+    getPlay: () => state.play,
     pausePattern, togglePrintPaused, setPrintPaused, isPrintPaused: () => printPaused, syncAnimPause,
-    clearPlay: () => { pendingStop = null; play = null; held = null; lastStoppedLine = null; },
+    clearPlay: () => { state.pendingStop = null; state.play = null; state.held = null; state.lastStoppedLine = null; },
     /** Play is on: it goes, or it waits for the pattern to be in sight. */
     isOn,
-    isWaiting: () => !!held,
+    isWaiting: () => !!state.held,
     asked,
     sightChanged,
     takeUp,
     refreshSpeed: () => {
       if (!seen()) return;
-      const q = play && play.kind === 'go' ? play : held ? held.q : null;
+      const q = state.play && state.play.kind === 'go' ? state.play : state.held ? state.held.q : null;
       if (q && !q.customV) q.v = goSpeed(q);
     },
-    playSummary: () => (play ? {
-      kind: play.kind,
-      prepared: play.prepared || 0,
-      done: play.done,
-      total: play.total || 0,
-      back: !!play.back,
-      len: play.len || 0,
-      laps: play.laps || 0,
-      lead: !!play.lead,
-      motion: play.motion?.summary() ?? null,
+    playSummary: () => (state.play ? {
+      kind: state.play.kind,
+      prepared: state.play.prepared || 0,
+      done: state.play.done,
+      total: state.play.total || 0,
+      back: !!state.play.back,
+      len: state.play.len || 0,
+      laps: state.play.laps || 0,
+      lead: !!state.play.lead,
+      motion: state.play.motion?.summary() ?? null,
       // (the half-plane's lead before the slide as it now goes: the turn the screen showed, how far the line's foot
       // was from the middle, how long it took; null on another chart)
-      led: play.led ? { turn: play.led.turn, h: play.led.h, ms: play.led.ms } : null,
-      v: play.v || 0,
-      dirDeg: computePlayDirDeg(play, deps.page.view.m?.kind),
-      spin: !!play.spin,
-      pan: !!play.pan,
-      horo: !!play.horo,
-      orbit: !!play.orbit,
-      F: play.kind === 'go' && play.F ? play.F.slice() : null,
-      axis: play.axis ? play.axis.slice() : null,
-      t: play.t ? play.t.slice() : null,
-      X: play.X ? play.X.slice() : null,
-      p: play.p ? play.p.slice() : null,
-      orbitAt: play.orbitAt ? play.orbitAt.slice() : null,
-      sense: play.sense || 1,
-      resync: !!play.resync,
-      blocked: play.blocked || 0,
-      avoiding: !!play.blend,
+      led: state.play.led ? { turn: state.play.led.turn, h: state.play.led.h, ms: state.play.led.ms } : null,
+      v: state.play.v || 0,
+      dirDeg: computePlayDirDeg(state.play, deps.page.view.m?.kind),
+      spin: !!state.play.spin,
+      pan: !!state.play.pan,
+      horo: !!state.play.horo,
+      orbit: !!state.play.orbit,
+      F: state.play.kind === 'go' && state.play.F ? state.play.F.slice() : null,
+      axis: state.play.axis ? state.play.axis.slice() : null,
+      t: state.play.t ? state.play.t.slice() : null,
+      X: state.play.X ? state.play.X.slice() : null,
+      p: state.play.p ? state.play.p.slice() : null,
+      orbitAt: state.play.orbitAt ? state.play.orbitAt.slice() : null,
+      sense: state.play.sense || 1,
+      resync: !!state.play.resync,
+      blocked: state.play.blocked || 0,
+      avoiding: !!state.play.blend,
       // (under a hand: how often the slide stayed on its line, how often a line was chosen anew, and how many of the
       // hand's steps the line rode along with)
-      kept: play.kept || 0,
-      anew: play.anew || 0,
-      rode: play.rode || 0,
-      slipped: !!play.slipped,
-      dirFlips: play.dirFlips || 0,
-      lastDirFlip: play.lastDirFlip || null,
-      off: play.off === undefined ? null : play.off,                        // (the last line kept: how far the carried one was from the pattern's own; -1 if none was found)
-      lap: play.lap ? { at: play.lap.at, next: play.lap.next, miss: play.lap.miss } : null,
+      kept: state.play.kept || 0,
+      anew: state.play.anew || 0,
+      rode: state.play.rode || 0,
+      slipped: !!state.play.slipped,
+      dirFlips: state.play.dirFlips || 0,
+      lastDirFlip: state.play.lastDirFlip || null,
+      off: state.play.off === undefined ? null : state.play.off,                        // (the last line kept: how far the carried one was from the pattern's own; -1 if none was found)
+      lap: state.play.lap ? { at: state.play.lap.at, next: state.play.lap.next, miss: state.play.lap.miss } : null,
     } : null),
     goLine,
     getPath,
@@ -3520,10 +3505,10 @@ export function createPlayController(deps) {
     pathDial: () => {
       const m = deps.page.view.m;
       const d = computeDialData(m);
-      const q = play && play.kind === 'go' && !play.resync ? play : lineNow();
+      const q = state.play && state.play.kind === 'go' && !state.play.resync ? state.play : lineNow();
       const ownDeg = computePlayDirDeg({ kind: 'go', ...goLine() }, m?.kind);
       const activeDeg = computePlayDirDeg({ kind: 'go', ...q }, m?.kind);
-      const orbitDeg = play && play.kind === 'go' ? -(((play.orbitAng || 0) * 180) / Math.PI) : 0;
+      const orbitDeg = state.play && state.play.kind === 'go' ? -(((state.play.orbitAng || 0) * 180) / Math.PI) : 0;
       return {
         ticks: d.ticks,
         lineTicks: d.lineTicks,
@@ -3536,7 +3521,7 @@ export function createPlayController(deps) {
     ownDir: () => computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind),
     activeDir: () => {
       const m = deps.page.view.m;
-      const q = play && play.kind === 'go' && !play.resync ? play : lineNow();
+      const q = state.play && state.play.kind === 'go' && !state.play.resync ? state.play : lineNow();
       return computePlayDirDeg({ kind: 'go', ...q }, m?.kind);
     },
     hasWarmLine,
