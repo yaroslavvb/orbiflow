@@ -43,6 +43,196 @@ export function snapTurnAngle(raw, targets = SHIFT_SNAP_ANGLES, snapRad = SHIFT_
   return { angle: raw, snapped: false, target: NaN };
 }
 
+const maxSoftStep = previous => Math.max(4, previous * 1.5);
+const softLeadMs = (lag, vx, vy) => {
+  if (!lag) return 0;
+  const v2 = vx * vx + vy * vy;
+  return v2 > 1e-9 ? Math.max(0, Math.min(80, (lag.x * vx + lag.y * vy) / v2)) : 0;
+};
+const twinStill = (first, end, da, s) => {
+  const co = s * Math.cos(da), si = s * Math.sin(da), det = (1 - co) * (1 - co) + si * si;
+  if (!(det > 1e-9)) return null;
+  const bx = end.x - (co * first.x - si * first.y), by = end.y - (si * first.x + co * first.y);
+  return [((1 - co) * bx - si * by) / det, (si * bx + (1 - co) * by) / det];
+};
+/** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
+const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
+const fingerAt = (v) => { const d = Math.hypot(v[0], v[1]); if (d < 1e-12) return [0, 0]; const r = Math.tanh(d / 2) / d; return [v[0] * r, v[1] * r]; };
+/** Map a wheel-filter step (sx, sy) at normalized disc/klein pointer (u, v) via the chart Jacobian to a geodesic step. */
+const hypWheelStep = (chart, u, v, sx, sy) => {
+  const isKlein = chart === 'klein';
+  const maxR2 = isKlein ? 0.9998 : 0.9985;
+  let r2 = u * u + v * v;
+  if (!Number.isFinite(r2)) return null;
+  if (r2 > maxR2) {
+    const s = Math.sqrt(maxR2 / r2);
+    u *= s; v *= s; r2 = maxR2;
+  }
+  let p, vx, vy, vz;
+  if (isKlein) {
+    const inv = 1 - r2;
+    const pz = 1 / Math.sqrt(inv);
+    const pz3 = pz / inv;
+    const dot = u * sx + v * sy;
+    p = [u * pz, v * pz, pz];
+    vx = pz * sx + dot * pz3 * u;
+    vy = pz * sy + dot * pz3 * v;
+    vz = dot * pz3;
+  } else {
+    const inv = 1 - r2;
+    const inv2 = inv * inv;
+    const dot = u * sx + v * sy;
+    p = fromDisc(u, v);
+    vx = (inv * sx + 2 * u * dot) / inv2;
+    vy = (inv * sy + 2 * v * dot) / inv2;
+    vz = (2 * dot) / inv2;
+  }
+  const d2 = vx * vx + vy * vy - vz * vz;
+  if (!(d2 > 1e-24)) return null;
+  const d = Math.sqrt(d2);
+  const cap = d > 12 ? 12 / d : 1;
+  return { p, v: [vx * cap, vy * cap, vz * cap], d: d * cap, from: toDisc(p) };
+};
+
+// Straight-swipe detector (`way`): straight trackpad swipes re-anchor bearings (`anew`) to eliminate
+// rounding wiggle in H; curved rounds keep origin bearings so closed loops remain drift-free.
+const WAY_PX = 160, WAY_HAIR = 1.5, WAY_REST = 1200, WAY_MOST = 400;
+const createSwipeWay = (getRpx) => {
+  const way = { steps: [], at: -1e9, straight: false, fresh: false };
+  /** The fingers of a swipe go on by (dx, dy) px of the screen at the time t (ms). */
+  way.goes = (dx, dy, t) => {
+    const L = Math.hypot(dx, dy);
+    if (!(L > 0)) return;
+    if (t - way.at > WAY_REST) { way.steps.length = 0; way.fresh = true; }
+    way.at = t;
+    way.steps.push([dx, dy, L]);
+    const need = Math.min(WAY_PX, Math.max(60, 0.4 * getRpx()));
+    let len = 0, i = way.steps.length;
+    while (i > 0 && len < need && way.steps.length - i < WAY_MOST) { i--; len += way.steps[i][2]; }
+    if (i > 0) way.steps.splice(0, i);
+    way.straight = false;
+    if (len < need) return;
+    // (the line from where that stretch begins to where it ends, and how far from it the stretch goes; a stretch
+    // that turns back on itself has no such line)
+    let X = 0, Y = 0;
+    for (const q of way.steps) { X += q[0]; Y += q[1]; }
+    const C = Math.hypot(X, Y);
+    if (!(C > 0.5 * len)) return;
+    let x = 0, y = 0, off = 0;
+    for (const q of way.steps) { x += q[0]; y += q[1]; off = Math.max(off, Math.abs(x * Y - y * X) / C); }
+    way.straight = off <= WAY_HAIR;
+  };
+  /** A hand that is no swipe moves the picture: the swipe that follows sets out afresh. */
+  way.ends = () => { way.steps.length = 0; way.at = -1e9; way.straight = false; way.fresh = false; };
+  return way;
+};
+
+// A single missed sample must not send an entire trackpad gesture through the
+// much longer mouse filter. Identify a stepped stream by two successive gaps.
+// Once moving, crossfade *new* deltas over 300 ms so the old filter can drain
+// without a dip or surge. Each delta is counted exactly once, even on reversal.
+const WHEEL_STEPPED_MIN_MS = 22, WHEEL_STEPPED_GAP_MS = 250;
+const createSteppedShare = () => {
+  let lastWheelEvAt = -1e9, lastRoute = '', gaps = 0, prevSlow = false, stepped = 0;
+  const reset = () => { gaps = stepped = 0; lastWheelEvAt = -1e9; };
+  const share = (when, route) => {
+    const gap = when - lastWheelEvAt;
+    if (route !== lastRoute || gap < 0 || gap > WHEEL_STEPPED_GAP_MS) {
+      reset();
+    } else if (gap > 0) {
+      const slow = gap >= WHEEL_STEPPED_MIN_MS;
+      gaps++;
+      if (gaps >= 2 && slow === prevSlow) {
+        const change = gaps === 2 ? 1 : gap / 300;
+        stepped = slow ? Math.min(1, stepped + change) : Math.max(0, stepped - change);
+      }
+      prevSlow = slow;
+    }
+    lastRoute = route;
+    lastWheelEvAt = when;
+    return stepped;
+  };
+  return { share, reset };
+};
+
+const empty4 = (q) => { q.b0 = q.b1 = q.r0 = q.r1 = 0; };
+const size4 = (q) => Math.abs(q.b0) + Math.abs(q.b1) + Math.abs(q.r0) + Math.abs(q.r1);
+const createBurstBuffer = (minStallMs) => {
+  const pend = { b0: 0, b1: 0, r0: 0, r1: 0, count: 0, minT: Infinity, maxT: -Infinity, has: false };
+  const carry = { b0: 0, b1: 0, r0: 0, r1: 0, left: 0 };
+  let evAt = -1e9, recvAt = -1e9, burstGap = 0, idleFrames = 0;
+  const emptyPend = () => {
+    empty4(pend);
+    pend.count = 0; pend.minT = Infinity; pend.maxT = -Infinity; pend.has = false;
+    burstGap = 0; idleFrames = 0;
+  };
+  const reset = () => { emptyPend(); empty4(carry); carry.left = 0; };
+  const hardReset = () => { reset(); evAt = -1e9; recvAt = -1e9; };
+  const push = (b0, b1, r0, r1, evT, recvT) => {
+    const evGap = (evAt > -1e8 && evT >= evAt) ? evT - evAt : 0;
+    const recvGap = (recvAt > -1e8 && recvT >= recvAt) ? recvT - recvAt : 0;
+    if (evAt <= -1e8 || evGap >= 120 || recvGap >= 120) {
+      burstGap = 0; idleFrames = 0;
+    } else {
+      const g = Math.max(evGap, recvGap);
+      if (g > 0) burstGap = Math.max(burstGap, g);
+    }
+    evAt = evT; recvAt = recvT;
+    pend.b0 += b0; pend.b1 += b1; pend.r0 += r0; pend.r1 += r1;
+    pend.count += 1;
+    if (evT < pend.minT) pend.minT = evT;
+    if (evT > pend.maxT) pend.maxT = evT;
+    pend.has = true;
+  };
+  const hasCarry = () => carry.left > 0 || size4(carry) > 1e-9;
+  const take = (nomDt) => {
+    const carried = hasCarry();
+    if (!pend.has && !carried) { idleFrames += 1; return null; }
+    if (!pend.has) {
+      const f = carry.left > 1 ? 1 / carry.left : 1;
+      const b0 = carry.b0 * f, b1 = carry.b1 * f, r0 = carry.r0 * f, r1 = carry.r1 * f;
+      carry.b0 -= b0; carry.b1 -= b1; carry.r0 -= r0; carry.r1 -= r1;
+      carry.left = carry.left > 1 ? carry.left - 1 : 0;
+      if (carry.left === 0) empty4(carry);
+      idleFrames = 0;
+      return { b0, b1, r0, r1 };
+    }
+    const batchSpan = pend.count > 1 ? Math.max(0, pend.maxT - pend.minT) : 0;
+    const idleGap = (idleFrames > 0 && idleFrames * nomDt < 120) ? idleFrames * nomDt : 0;
+    const stall = Math.max(burstGap, batchSpan, idleGap);
+    let b0, b1, r0, r1;
+    if (stall >= Math.max(minStallMs, 1.75 * nomDt) && stall < 120) {
+      const k = Math.min(5, Math.max(2, Math.round(stall / nomDt)));
+      const totB0 = carry.b0 + pend.b0, totB1 = carry.b1 + pend.b1;
+      const totR0 = carry.r0 + pend.r0, totR1 = carry.r1 + pend.r1;
+      b0 = totB0 / k; b1 = totB1 / k; r0 = totR0 / k; r1 = totR1 / k;
+      carry.b0 = totB0 - b0; carry.b1 = totB1 - b1;
+      carry.r0 = totR0 - r0; carry.r1 = totR1 - r1;
+      carry.left = k - 1;
+    } else {
+      // Normal cadence resumed: deliver new input immediately and bleed any prior burst carry smoothly to zero lag.
+      const bleed = !carried ? 1
+        : (size4(carry) < 1e-6) ? 1
+        : (carry.b0 * pend.b0 + carry.b1 * pend.b1 + carry.r0 * pend.r0 + carry.r1 * pend.r1 < 0) ? 1
+        : 0.15;
+      const cb0 = carry.b0 * bleed, cb1 = carry.b1 * bleed, cr0 = carry.r0 * bleed, cr1 = carry.r1 * bleed;
+      carry.b0 -= cb0; carry.b1 -= cb1; carry.r0 -= cr0; carry.r1 -= cr1;
+      carry.left = size4(carry) > 1e-6 ? Math.max(1, carry.left - 1) : 0;
+      if (carry.left === 0) empty4(carry);
+      b0 = pend.b0 + cb0; b1 = pend.b1 + cb1; r0 = pend.r0 + cr0; r1 = pend.r1 + cr1;
+    }
+    emptyPend();
+    return { b0, b1, r0, r1 };
+  };
+  const drainAll = () => {
+    const out = { b0: carry.b0 + pend.b0, b1: carry.b1 + pend.b1, r0: carry.r0 + pend.r0, r1: carry.r1 + pend.r1 };
+    reset();
+    return out;
+  };
+  const active = () => pend.has || hasCarry();
+  return { push, take, drainAll, active, reset, hardReset };
+};
+
 export function attachPatternGestures(
   canvas,
   D,
@@ -67,7 +257,6 @@ export function attachPatternGestures(
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const RUN_MAX = 12;
-  const maxSoftStep = previous => Math.max(4, previous * 1.5);
   if (D.lockY === undefined) D.lockY = false;
   const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pts = new Map();
@@ -132,12 +321,6 @@ export function attachPatternGestures(
     if (sp < RUN_MIN) return null;
     if (sp > RUN_MAX) { vx *= RUN_MAX / sp; vy *= RUN_MAX / sp; }
     return { vx, vy };
-  };
-  const twinStill = (first, end, da, s) => {
-    const co = s * Math.cos(da), si = s * Math.sin(da), det = (1 - co) * (1 - co) + si * si;
-    if (!(det > 1e-9)) return null;
-    const bx = end.x - (co * first.x - si * first.y), by = end.y - (si * first.x + co * first.y);
-    return [((1 - co) * bx - si * by) / det, (si * bx + (1 - co) * by) / det];
   };
   const reachFrom = (x, y) => { const rc = getRect(), W = rc.width || 2 * getCx(), H = rc.height || 2 * getCy(); return Math.max(Math.hypot(x, y), Math.hypot(W - x, y), Math.hypot(x, H - y), Math.hypot(W - x, H - y)); };
   const onCanvas = (rc, x, y, lockY = false) => {
@@ -213,35 +396,7 @@ export function attachPatternGestures(
     swipeTrack.at = at;
   };
   const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
-  // Straight-swipe detector (`way`): straight trackpad swipes re-anchor bearings (`anew`) to eliminate
-  // rounding wiggle in H; curved rounds keep origin bearings so closed loops remain drift-free.
-  const WAY_PX = 160, WAY_HAIR = 1.5, WAY_REST = 1200, WAY_MOST = 400;
-  const way = { steps: [], at: -1e9, straight: false, fresh: false };
-  /** The fingers of a swipe go on by (dx, dy) px of the screen at the time t (ms). */
-  const wayGoes = (dx, dy, t) => {
-    const L = Math.hypot(dx, dy);
-    if (!(L > 0)) return;
-    if (t - way.at > WAY_REST) { way.steps.length = 0; way.fresh = true; }
-    way.at = t;
-    way.steps.push([dx, dy, L]);
-    const need = Math.min(WAY_PX, Math.max(60, 0.4 * getRpx()));
-    let len = 0, i = way.steps.length;
-    while (i > 0 && len < need && way.steps.length - i < WAY_MOST) { i--; len += way.steps[i][2]; }
-    if (i > 0) way.steps.splice(0, i);
-    way.straight = false;
-    if (len < need) return;
-    // (the line from where that stretch begins to where it ends, and how far from it the stretch goes; a stretch
-    // that turns back on itself has no such line)
-    let X = 0, Y = 0;
-    for (const q of way.steps) { X += q[0]; Y += q[1]; }
-    const C = Math.hypot(X, Y);
-    if (!(C > 0.5 * len)) return;
-    let x = 0, y = 0, off = 0;
-    for (const q of way.steps) { x += q[0]; y += q[1]; off = Math.max(off, Math.abs(x * Y - y * X) / C); }
-    way.straight = off <= WAY_HAIR;
-  };
-  /** A hand that is no swipe moves the picture: the swipe that follows sets out afresh. */
-  const wayEnds = () => { way.steps.length = 0; way.at = -1e9; way.straight = false; way.fresh = false; };
+  const way = createSwipeWay(getRpx), wayGoes = way.goes, wayEnds = way.ends;
   const DRAG_TAU = 22, DRAG_EPS = 1e-4;
   let dragPrev = 0, dragFresh = false, dragMissed = 0;
   const resetHardDrag = () => { dragPrev = 0; dragFresh = false; dragMissed = 0; };
@@ -340,8 +495,6 @@ export function attachPatternGestures(
   const turnOn = (at, a) => { const mid = radialNow() ? D.toPoint(getCx(), getCy()) : null; onTurn((mid || at).p, a); };
   const BAND_EDGE = 1.5;
   const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
-  /** Where the middle's point comes to that goes sx along the strip and sy up, in the plane's own unit. */
-  const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
   const activeChart = () => (D.kind === 'S' ? (D.sphereChart || 'globe') : D.kind === 'E' ? (D.euclidChart || 'plane') : D.chart);
   const coordAt = (at, x, y) => {
     if (!at) return null;
@@ -635,11 +788,6 @@ export function attachPatternGestures(
     }
     last = now;
   };
-  const softLeadMs = (lag, vx, vy) => {
-    if (!lag) return 0;
-    const v2 = vx * vx + vy * vy;
-    return v2 > 1e-9 ? Math.max(0, Math.min(80, (lag.x * vx + lag.y * vy) / v2)) : 0;
-  };
   const resolveReleaseAnchor = (end, isSoft) => {
     const pick = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -816,88 +964,10 @@ export function attachPatternGestures(
   const MOUSE_ZOOM_TAU = 52, MOUSE_ZOOM_EPS = 5e-5;
   const MOUSE_PAN_TAU = 52, MOUSE_PAN_EPS = 1e-5;
   const MOUSE_TURN_TAU = 52, MOUSE_TURN_EPS = 1e-4;
-  const WHEEL_STEPPED_MIN_MS = 22, WHEEL_STEPPED_GAP_MS = 250;
   let rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, frameMs = 8.3333, frameN = 0, lastGoodDt = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
   let wPxPerUnit = 0, wPrevPx = 0;
   let zRem = 0, zLead = 0, zm0 = 0, zm1 = 0, zm2 = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
   let tm0 = 0, tm1 = 0, tm2 = 0, tPrev = 0, turning = false, tAnchor = null;
-  const createBurstBuffer = (minStallMs = 36) => {
-    const pend = { b0: 0, b1: 0, r0: 0, r1: 0, count: 0, minT: Infinity, maxT: -Infinity, has: false };
-    const carry = { b0: 0, b1: 0, r0: 0, r1: 0, left: 0 };
-    let evAt = -1e9, recvAt = -1e9, burstGap = 0, idleFrames = 0;
-    const reset = () => {
-      pend.b0 = pend.b1 = pend.r0 = pend.r1 = 0;
-      pend.count = 0; pend.minT = Infinity; pend.maxT = -Infinity; pend.has = false;
-      carry.b0 = carry.b1 = carry.r0 = carry.r1 = 0; carry.left = 0;
-      burstGap = 0; idleFrames = 0;
-    };
-    const hardReset = () => { reset(); evAt = -1e9; recvAt = -1e9; };
-    const push = (b0, b1, r0, r1, evT, recvT) => {
-      const evGap = (evAt > -1e8 && evT >= evAt) ? evT - evAt : 0;
-      const recvGap = (recvAt > -1e8 && recvT >= recvAt) ? recvT - recvAt : 0;
-      if (evAt <= -1e8 || evGap >= 120 || recvGap >= 120) {
-        burstGap = 0; idleFrames = 0;
-      } else {
-        const g = Math.max(evGap, recvGap);
-        if (g > 0) burstGap = Math.max(burstGap, g);
-      }
-      evAt = evT; recvAt = recvT;
-      pend.b0 += b0; pend.b1 += b1; pend.r0 += r0; pend.r1 += r1;
-      pend.count += 1;
-      if (evT < pend.minT) pend.minT = evT;
-      if (evT > pend.maxT) pend.maxT = evT;
-      pend.has = true;
-    };
-    const take = (nomDt) => {
-      const hasCarry = carry.left > 0 || Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1) > 1e-9;
-      if (!pend.has && !hasCarry) { idleFrames += 1; return null; }
-      if (!pend.has) {
-        const f = carry.left > 1 ? 1 / carry.left : 1;
-        const b0 = carry.b0 * f, b1 = carry.b1 * f, r0 = carry.r0 * f, r1 = carry.r1 * f;
-        carry.b0 -= b0; carry.b1 -= b1; carry.r0 -= r0; carry.r1 -= r1;
-        carry.left = carry.left > 1 ? carry.left - 1 : 0;
-        if (carry.left === 0) carry.b0 = carry.b1 = carry.r0 = carry.r1 = 0;
-        idleFrames = 0;
-        return { b0, b1, r0, r1 };
-      }
-      const batchSpan = pend.count > 1 ? Math.max(0, pend.maxT - pend.minT) : 0;
-      const idleGap = (idleFrames > 0 && idleFrames * nomDt < 120) ? idleFrames * nomDt : 0;
-      const stall = Math.max(burstGap, batchSpan, idleGap);
-      let b0, b1, r0, r1;
-      if (stall >= Math.max(minStallMs, 1.75 * nomDt) && stall < 120) {
-        const k = Math.min(5, Math.max(2, Math.round(stall / nomDt)));
-        const totB0 = carry.b0 + pend.b0, totB1 = carry.b1 + pend.b1;
-        const totR0 = carry.r0 + pend.r0, totR1 = carry.r1 + pend.r1;
-        b0 = totB0 / k; b1 = totB1 / k; r0 = totR0 / k; r1 = totR1 / k;
-        carry.b0 = totB0 - b0; carry.b1 = totB1 - b1;
-        carry.r0 = totR0 - r0; carry.r1 = totR1 - r1;
-        carry.left = k - 1;
-      } else {
-        // Normal cadence resumed: deliver new input immediately and bleed any prior burst carry smoothly to zero lag.
-        const bleed = !hasCarry ? 1
-          : (Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1) < 1e-6) ? 1
-          : (carry.b0 * pend.b0 + carry.b1 * pend.b1 + carry.r0 * pend.r0 + carry.r1 * pend.r1 < 0) ? 1
-          : 0.15;
-        const cb0 = carry.b0 * bleed, cb1 = carry.b1 * bleed, cr0 = carry.r0 * bleed, cr1 = carry.r1 * bleed;
-        carry.b0 -= cb0; carry.b1 -= cb1; carry.r0 -= cr0; carry.r1 -= cr1;
-        const leftMag = Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1);
-        carry.left = leftMag > 1e-6 ? Math.max(1, carry.left - 1) : 0;
-        if (carry.left === 0) carry.b0 = carry.b1 = carry.r0 = carry.r1 = 0;
-        b0 = pend.b0 + cb0; b1 = pend.b1 + cb1; r0 = pend.r0 + cr0; r1 = pend.r1 + cr1;
-      }
-      pend.b0 = pend.b1 = pend.r0 = pend.r1 = 0;
-      pend.count = 0; pend.minT = Infinity; pend.maxT = -Infinity; pend.has = false;
-      burstGap = 0; idleFrames = 0;
-      return { b0, b1, r0, r1 };
-    };
-    const drainAll = () => {
-      const out = { b0: carry.b0 + pend.b0, b1: carry.b1 + pend.b1, r0: carry.r0 + pend.r0, r1: carry.r1 + pend.r1 };
-      reset();
-      return out;
-    };
-    const active = () => pend.has || carry.left > 0 || Math.abs(carry.b0) + Math.abs(carry.b1) + Math.abs(carry.r0) + Math.abs(carry.r1) > 1e-9;
-    return { push, take, drainAll, active, reset, hardReset };
-  };
   const wBurst = createBurstBuffer(36), zBurst = createBurstBuffer(36), gTurnBurst = createBurstBuffer(28);
   const clearPan = () => {
     rem = [0, 0]; lead = [0, 0];
@@ -1118,29 +1188,7 @@ export function attachPatternGestures(
     softPend.dx = 0; softPend.dy = 0;
     pushSoftDelta(ex, ey);
   };
-  // A single missed sample must not send an entire trackpad gesture through the
-  // much longer mouse filter. Identify a stepped stream by two successive gaps.
-  // Once moving, crossfade *new* deltas over 300 ms so the old filter can drain
-  // without a dip or surge. Each delta is counted exactly once, even on reversal.
-  let lastWheelEvAt = -1e9, lastRoute = '', gaps = 0, prevSlow = false, stepped = 0;
-  const resetWheelCadence = () => { gaps = stepped = 0; lastWheelEvAt = -1e9; };
-  const steppedShare = (when, route) => {
-    const gap = when - lastWheelEvAt;
-    if (route !== lastRoute || gap < 0 || gap > WHEEL_STEPPED_GAP_MS) {
-      resetWheelCadence();
-    } else if (gap > 0) {
-      const slow = gap >= WHEEL_STEPPED_MIN_MS;
-      gaps++;
-      if (gaps >= 2 && slow === prevSlow) {
-        const change = gaps === 2 ? 1 : gap / 300;
-        stepped = slow ? Math.min(1, stepped + change) : Math.max(0, stepped - change);
-      }
-      prevSlow = slow;
-    }
-    lastRoute = route;
-    lastWheelEvAt = when;
-    return stepped;
-  };
+  const { share: steppedShare, reset: resetWheelCadence } = createSteppedShare();
   // Wheel easing can continue well after the capture timeout. The
   // changing zoom is still an effect of the original wheel samples.
   let zoomSource;
@@ -1175,42 +1223,6 @@ export function attachPatternGestures(
   /** A turn asked for by a control (the view's card): played out as the wheel's turn is, about the picture's middle.
    *  A positive turn takes the picture anticlockwise on the screen. */
   D.turnBy = (dTurn, x = getCx(), y = getCy()) => queueTurn(dTurn, x, y);
-  const fingerAt = (v) => { const d = Math.hypot(v[0], v[1]); if (d < 1e-12) return [0, 0]; const r = Math.tanh(d / 2) / d; return [v[0] * r, v[1] * r]; };
-  /** Map a wheel-filter step (sx, sy) at normalized disc/klein pointer (u, v) via the chart Jacobian to a geodesic step. */
-  const hypWheelStep = (chart, u, v, sx, sy) => {
-    const isKlein = chart === 'klein';
-    const maxR2 = isKlein ? 0.9998 : 0.9985;
-    let r2 = u * u + v * v;
-    if (!Number.isFinite(r2)) return null;
-    if (r2 > maxR2) {
-      const s = Math.sqrt(maxR2 / r2);
-      u *= s; v *= s; r2 = maxR2;
-    }
-    let p, vx, vy, vz;
-    if (isKlein) {
-      const inv = 1 - r2;
-      const pz = 1 / Math.sqrt(inv);
-      const pz3 = pz / inv;
-      const dot = u * sx + v * sy;
-      p = [u * pz, v * pz, pz];
-      vx = pz * sx + dot * pz3 * u;
-      vy = pz * sy + dot * pz3 * v;
-      vz = dot * pz3;
-    } else {
-      const inv = 1 - r2;
-      const inv2 = inv * inv;
-      const dot = u * sx + v * sy;
-      p = fromDisc(u, v);
-      vx = (inv * sx + 2 * u * dot) / inv2;
-      vy = (inv * sy + 2 * v * dot) / inv2;
-      vz = (2 * dot) / inv2;
-    }
-    const d2 = vx * vx + vy * vy - vz * vz;
-    if (!(d2 > 1e-24)) return null;
-    const d = Math.sqrt(d2);
-    const cap = d > 12 ? 12 / d : 1;
-    return { p, v: [vx * cap, vy * cap, vz * cap], d: d * cap, from: toDisc(p) };
-  };
   /** A swipe goes on by (dx, dy), as a wheel tells of it (css pixels; the picture goes the other way), at the time `when`. */
   const swipe = (dx, dy, when, bridge, ax, ay, recvNow) => {
     if (D.kind === 'B') return;
