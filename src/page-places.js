@@ -19,7 +19,7 @@ import { stepSphere } from './sphere.js';
 import { picToDomMatrix } from './fluid-domain.js';
 import { tcGens } from './tc-kernel.js';
 import { describeIso, invIso, mul3 } from './tc-group.js';
-import { isoTargetOf } from './play-controller.js';
+import { isoTargetOf } from './play-way-matrix.js';
 import { aimedStep } from './page-views.js';
 import { findSpecialTarget, specialPointsOf } from './centre-pop.js';
 
