@@ -7,7 +7,8 @@
 //
 //   legacy()        is the body of draw2 as it stood on main before the move (791c7f8; the same text at df5c945 and at
 //                   7c72383), plus the generator options from d8944238, without the retired rosette strip's pan,
-//                   and with the wallpaper Weave atlas on Riemann's sphere (n-1213-094926).
+//                   and with the wallpaper Weave atlas on Riemann's sphere (n-1213-094926) and the Quotient's and the
+//                   Pants' painter (one condition of strandsOnly, 1b17372c to c1575114).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       is the body of draw2 as src/page-loop.js has it, pasted the same way: what it gathers, the stages
 //                   it asks in their order, the answers it has for the plan's questions, what it then builds and draws.
@@ -72,6 +73,7 @@ import { geoWorker as geoWorkerReal } from '../src/geo-worker-client.js';
 import { MOTIFS, isMotif as isMotifReal, usesScrollLayout as usesScrollLayoutReal } from '../src/motifs.js';
 import { CELL_PRINTS } from '../src/prints.js';
 import { isRingOrder } from '../src/marks.js';
+import { pageOf, withPage } from './support/page-of.js';
 
 // PLAN_PATTERN_DEEP=1: every walk at its full width and six million combinations at random, for a machine with minutes to spare
 const DEEP = process.env.PLAN_PATTERN_DEEP === '1';
@@ -274,6 +276,13 @@ const movedInSight = (before, cones) => `${before} ${cones.length}`;
 const isDark = () => { hear('isDark'); return X.dark; };
 const activeChart = () => { hear('activeChart'); return X.chart; };
 const setDirty2 = (v) => { hear('setDirty2'); eff('setDirty2', v); };
+// (the page's records, as draw2 reads and writes them now: each field through the getter or the setter above, so that
+// both bodies are heard asking the same things)
+const page = pageOf({
+  getModel, getFeats, getFeatAt, getSel, getActive, getPv, getProbe, getMoves, getMovedAt, getSlideUntil, getPendingSlide, getGlide, getChartKind, getUhpAngle, getRiemannView,
+  isDecomposing, setScStale, setSc, getSc, getCollarFor, getCollarFast, setCollar, setCollarFor, setCollarFast, getCollar, getSharpAnchor, setSharpAnchor, getTagsSeeded, setTagsSeeded,
+  getCutInkCached, setDirty2,
+});
 const deps = { schedulePlayWarm: (ms) => { hear('schedulePlayWarm'); eff('playWarm', ms); seen('play warmed'); } };
 const chainOf = (o = {}) => { hear('chainOf'); eff('chainOf', (o.fast ? 'fast ' : '') + (o.slider ? 'slider ' : '') + (o.outlines ? 'outlines' : '')); all('chainOf', o); return COLLAR; };
 const weaveOf = (raw, lit) => { hear('weaveOf'); eff('weaveOf.lit', lit.size); eff('weaveOf.raw', raw === CUR_SC); all('weaveOf.lit', lit); return WOVEN; };
@@ -313,6 +322,9 @@ const DISC_CAN = {
 const LOD_INFO = [{ blurPasses: 0, drsScale: 1, patScale: 1 }, null, { blurPasses: 2, drsScale: 0.5, patScale: 0.75 }, { blurPasses: 0, drsScale: 0, patScale: undefined },
   { blurPasses: 1, drsScale: 0, patScale: 1.5 }, { blurPasses: 0, drsScale: 1.5, patScale: 0 }];     // (1: the pane has no such method; 4 and 5: a scale above one, which no pane gives)
 let ASKED_OF = null, DRAWN = null;      // what the folding painter was asked about, and what a painter was last handed
+// (newer than legacy(), and off in every combination here: a print painted on the torus, which has a chart of its own,
+// and the deep zoom, which has a scale of its own: disc.deep. With both off the two bodies must agree.)
+const torusPrint = null;
 const disc = {
   kind: '', cellScale: 1,
   setChart: (c, angle) => { hear('disc.setChart'); eff('setChart', c + ' ' + angle); },
@@ -1089,27 +1101,27 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   // the plan's to say (plan-pattern.js): draw2 gathers what the page knows, asks, and carries the answer out. It
   // builds and it draws; it holds no condition that chooses.
   bareFluidRimKey = '';
-  setScStale(false);
+  page.pane.scStale = false;
   ensureGeoFresh();
-  const m = getModel();
-  const feats = getFeats();
-  const featAt = getFeatAt();
+  const m = page.view.m;
+  const feats = page.view.feats;
+  const featAt = page.view.featAt;
   const print = getPrint();
-  const sel = getSel();
-  const active = getActive();
-  const pv = getPv();
-  const probe = getProbe();
-  const moves = getMoves();
-  const movedAt = getMovedAt();
-  const slideUntil = getSlideUntil();
-  const pendingSlide = getPendingSlide();
-  const glide = getGlide();
-  const chartKind = getChartKind();
+  const sel = page.choice.sel;
+  const active = page.choice.active;
+  const pv = page.choice.pv;
+  const probe = page.hand.probe;
+  const moves = page.view.moves;
+  const movedAt = page.view.movedAt;
+  const slideUntil = page.hand.slideUntil;
+  const pendingSlide = page.hand.pendingSlide;
+  const glide = page.hand.glide;
+  const chartKind = page.view.chartKind;
   const sphereChart = getSphereChart();
-  const uhpAngle = getUhpAngle();
-  const riemannView = getRiemannView();
+  const uhpAngle = page.view.uhpAngle;
+  const riemannView = page.view.riemannView;
   const patZoom = getPatZoom();
-  const decomposing = isDecomposing();
+  const decomposing = page.layout.decomposing;
   const times = getTimes();
 
   // What the plan asks of the pane and of Play on its way: each when the plan comes to it, and only then.
@@ -1129,7 +1141,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   if (base.world === 'bad') {
     disc.kind = 'B';
     const badSc = { kind: 'B', cones: [], lines: [] };
-    setSc(badSc);
+    page.pane.sc = badSc;
     perf.startSpan(spanDiscDraw);
     try {
       disc.draw({ kind: 'B', bad: badDiagram(m.st), scene: badSc, collar: [], colors: feats.map((x) => x.color), names: [], dark: isDark(), zoom: patZoom });
@@ -1145,14 +1157,14 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     perf.startSpan(spanCollars);
     try {
       if (collarPlan.source === 'worker') {
-        setCollar(workerCollarCache.collar);
-        setCollarFor(key);
-        setCollarFast(false);
+        page.pane.collar = workerCollarCache.collar;
+        page.pane.collarFor = key;
+        page.pane.collarFast = false;
         times.collars = performance.now() - t0;
       } else {
-        setCollar(chainOf({ ...(fastCollar ? { fast: true, slider: true } : null), ...(outlineStrands ? { outlines: true } : null) }));
-        setCollarFor(key);
-        setCollarFast(fastCollar);
+        page.pane.collar = chainOf({ ...(fastCollar ? { fast: true, slider: true } : null), ...(outlineStrands ? { outlines: true } : null) });
+        page.pane.collarFor = key;
+        page.pane.collarFast = fastCollar;
         times.collars = performance.now() - t0;
         if (collarPlan.refine) {
           const starts = {};
@@ -1165,12 +1177,12 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       perf.endSpan(spanCollars, NOOP_GPU);
     }
   } else times.collars = 0;
-  if (!wantCollar) { setCollarFast(false); fstate.fastCollar = false; }
-  const collar = getCollar();
+  if (!wantCollar) { page.pane.collarFast = false; fstate.fastCollar = false; }
+  const collar = page.pane.collar;
   disc.kind = m.kind;
   const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
   if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
-  disc.setChart(activeChart(), uhpAngle);
+  disc.setChart(torusPrint?.chart() || activeChart(), torusPrint?.chart() ? 0 : uhpAngle);
   lastDrawnDark = isDark();
   if (m.kind === 'E') {
     if (disc.setRiemannView) disc.setRiemannView(riemannView);
@@ -1191,9 +1203,9 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     const skipViewScene = spherePlan.skipViewScene;
     note('sphere', spherePlan.useSphereGL, spherePlan.skipViewScene, spherePlan.painter, spherePlan.scene, spherePlan.commas, spherePlan.weave, spherePlan.kagome, spherePlan.named); // ~
     const t1 = performance.now();
-    let sc = getSc();
+    let sc = page.pane.sc;
     if (skipViewScene) {
-      setScStale(true);
+      page.pane.scStale = true;
       times.scene = 0;
     } else {
       const vS = m.st.view;
@@ -1201,13 +1213,13 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       const hitViewSc = !!(sphereViewSceneCache && sphereViewSceneCache.key === sKey && vS && cv && vS.every((v, i) => v === cv[i]));
       if (hitViewSc) {
         sc = sphereViewSceneCache.sc;
-        setSc(sc);
+        page.pane.sc = sc;
         recordConesTiming(sc, null);
       } else {
         perf.startSpan(spanScene);
         try {
           sc = scene(m, 2);
-          setSc(sc);
+          page.pane.sc = sc;
           sphereViewSceneCache = { key: sKey, view: vS ? vS.slice() : null, sc };
           recordConesTiming(sc, t1);
         } finally {
@@ -1312,7 +1324,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   note('phase', phase.movingOverlay, phase.rest); // ~
   const box2 = disc.rect();
   const dpr2 = Math.min(2, window.devicePixelRatio || 1);
-  const chartNow = activeChart();
+  const chartNow = torusPrint?.chart() || activeChart();
   const marksAnchor = marksOn();
   const omitGen = marksAnchor && typeof getOmitGen === 'function' ? getOmitGen() : null;
   const omitKey = omitGen && omitGen.omit ? '|' + omitGen.omit.key : '';
@@ -1349,12 +1361,15 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     coarse: () => disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts),
     cellArea: () => areaOfState(m.st),
   });
-  const sharpAnchor = getSharpAnchor();
+  const sharpAnchor = page.pane.sharpAnchor;
   note('painter', painter.isWallpaper, painter.askFolding, painter.domainGLSupported, painter.isDomainGLCrisp, painter.ringsAtRest, painter.ticksAtRest, painter.allowFiguredRest, painter.symPainted, painter.onePainter, painter.zoomStretchedDom, painter.cellTooLarge, painter.strandsOnly, painter.steadyVoronoi, painter.useDomainGLNow, painter.painter); // ~
   const reprojectPlan = ask(planReproject(view, phase, painter, { anchor: sharpAnchor, anchorKey, geo: m.geo, moves, builtCollars, jsEma: lodGov.jsEma }), {
     fading,
     canReproject,
-    travelPx: () => psuMaxTravel(motion.X, motion.open) * disc.Rpx(),
+    travelPx: () => {
+      const d = typeof disc.deep === 'function' ? disc.deep() : null;
+      return psuMaxTravel(motion.X, motion.open) * (d ? (d.mode === 2 ? d.scalePx : d.vRefPx) : disc.Rpx());
+    },
     mobile: () => pageFidelity.isMobileFidelityDevice(),
   });
   if (reprojectPlan.mayReproject) note('reproject', reprojectPlan.pureRot, reprojectPlan.fastDragAlt, reprojectPlan.zoomAlt, reprojectPlan.slowOrTouchReproj, reprojectPlan.reproject, reprojectPlan.why, reprojectPlan.painter); // ~
@@ -1377,7 +1392,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     }
     if (ok) {
       sharpAnchor.reused++;
-      setScStale(true);
+      page.pane.scStale = true;
       lastFrameReproj = true;
       times.scene = 0;
       times.weave = 0;
@@ -1408,13 +1423,13 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   note('scene', scenePlan.needMarkUnitsNow, scenePlan.marksOverUhp, scenePlan.needSceneForMore, scenePlan.needOverlayScene, scenePlan.marksAlone, scenePlan.skippedSceneForDomain, scenePlan.simpleMovingScrolls, scenePlan.carryNames, scenePlan.scene, scenePlan.overlay, scenePlan.useOnlyLines); // ~
   if (scenePlan.scene === 'none') {
     const emptySc = makeEmptyScene(m.kind);
-    setSc(emptySc);
+    page.pane.sc = emptySc;
     raw = emptySc;
     frames = [];
     euclidCommas = scenePlan.fixedFigures ? fixedEuclidFigures(m.st, styleOf()) : null;
     onlyLinesUsed = false;
     sceneR = 0;
-    setScStale(true);
+    page.pane.scStale = true;
     times.scene = 0;
     times.cones = 0;
     if (planTiler(scenePlan, phase, onlyLinesUsed) === 'sync') scheduleTilerEpochSyncIfNeeded(chartNow);
@@ -1430,12 +1445,12 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       const tiler = planTiler(scenePlan, phase, onlyLinesUsed);
       if (tiler === 'sync') scheduleTilerEpochSyncIfNeeded(chartNow);
       else if (tiler === 'note') noteTilerSceneBuilt(built.rBase);
-      recordConesTiming(getSc(), t1);
+      recordConesTiming(page.pane.sc, t1);
     } finally {
       perf.endSpan(spanScene, NOOP_GPU);
     }
   }
-  let scNow = getSc();
+  let scNow = page.pane.sc;
   if (probe) { const pr = probe; clearProbe(); if (shown2()) hint(pr.id, movedInSight(pr.before, scNow.cones)); }
   const t2 = performance.now();
   const drawPlan = planDraw(base, view, phase, painter, scenePlan, {
@@ -1487,7 +1502,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
   const fluidDomainNow = fluid.domain ? fluid.domain() : null;
   note('draw', drawPlan.weaving, drawPlan.bare, drawPlan.needMarkUnits, drawPlan.captureSharp, drawPlan.fullOverlay, drawPlan.commas); // ~
   const drawOptsBase = {
-    kind: m.kind, chart: chartNow, uhpAngle, scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
+    kind: m.kind, chart: chartNow, uhpAngle: torusPrint?.chart() ? 0 : uhpAngle, scene: scNow, weave: wovenGroups, woven: drawPlan.kagome,
     ...(m.kind === 'E' ? { euclidSubtype: subE || 'wallpaper', riemannView, cellScale: disc.cellScale } : null),
     collar: wantCollar ? collar : [],
     levelGap: drawPlan.ripples ? rippleStep(m) : 0,
@@ -1498,7 +1513,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
     preview: drawPlan.preview ? pv : null,
     names: feats.map((x) => (!drawPlan.named || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
     carryNames: drawPlan.carryNames,
-    rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: getCutInkCached(),
+    rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: page.pane.cutInkCached,
     motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,
     lod: drawPlan.lod,
     drsTier: drawPlan.drsTier, fluid: fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: patZoom, sceneR,
@@ -1524,7 +1539,7 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       sceneR = built.rBase || 0;
       const redraw = planRedraw(view, drawPlan, { onlyLinesUsed, markUnitsFor, markUnits: markUnitsCached });
       if (redraw.tiler === 'note') noteTilerSceneBuilt(built.rBase);
-      scNow = getSc();
+      scNow = page.pane.sc;
       recordConesTiming(scNow, t1);
       if (redraw.makeMarkUnits) {
         markUnitsCached = markUnits(scNow.cones, nF + extraCorners.length, m.kind === 'H');
@@ -1533,10 +1548,10 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
       disc.draw({ ...drawOptsBase, scene: scNow, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR, useDomainGL: redraw.useDomainGL });
       seedTags = redraw.seedTags;
     }
-    if (seedTags) setTagsSeeded(true);
+    if (seedTags) page.pane.tagsSeeded = true;
     const anchorPlan = ask(planAnchor(view, box2), { canReproject, rpx: () => disc.Rpx() });
     if (anchorPlan.keep) {
-      setSharpAnchor({
+      page.pane.sharpAnchor = {
         key: anchorKey,
         geo: m.geo,
         moves,
@@ -1545,9 +1560,9 @@ function planned(preRaw = null, motion = null, allowOnlyLines = false) {
         Rpx: anchorPlan.rpx,
         fullDisc: anchorPlan.fullDisc,
         reused: 0,
-      });
+      };
     } else {
-      setSharpAnchor(null);
+      page.pane.sharpAnchor = null;
     }
   } finally {
     perf.endSpan(spanDiscDraw, finishChainGl);
@@ -1632,7 +1647,7 @@ function plannedStage() {
     movedAt: getMovedAt,
     structuralOverlay: fluidHasStructuralOverlay,
     marks: marksOn,
-    selected: () => getSel().length,
+    selected: () => page.choice.sel.length,
     active: getActive,
     preview: getPv,
     probe: getProbe,
@@ -1642,13 +1657,13 @@ function plannedStage() {
     slideUntil: getSlideUntil,
   });
   note('skip', LAST.restNow, canSkipFluidDraw2); // ~
-  setDirty2(false);
+  page.pane.dirty2 = false;
   fluid.setOverlayDirty(false);
   if (canSkipFluidDraw2) {
-    setScStale(true);
-    scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - getMovedAt())) + 8, true);
+    page.pane.scStale = true;
+    scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - page.view.movedAt)) + 8, true);
   } else {
-    draw2(getMoves() === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
+    draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
     fstate.drewPattern2 = true;
   }
 }
@@ -1920,8 +1935,8 @@ test('the copies are their sources: planned() is draw2 as src/page-loop.js has i
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), 'ceb285fb6067931208eb4ab6d502d457a2878ff0', 'legacy() without generator options includes the Riemann Weave and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 590); assert.equal(sha1(copy('legacy')), '87af3a850ddad5788f878e8925065c5e62085dbc', 'legacy() includes the generator options of d8944238 and the Riemann Weave, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), '1226945acfd3cd39ca5e89a13ca234d0fbfaa123', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 590); assert.equal(sha1(copy('legacy')), 'd2803b151ab1cd7cb6ab698a07fbc29eb3451486', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 
@@ -2376,17 +2391,17 @@ test('the real draw2, on surfaces the page opens, does and asks what draw2 did b
     t.mock.method(loop, 'request', () => {}), t.mock.method(geoWorkerReal, 'warmUp', geoWorker.warmUp), t.mock.method(geoWorkerReal, 'submit', geoWorker.submit),
   ];
   X = Object.assign(WORK, PLAIN); X.m = decode('k=3333');
-  const page = createPageLoop({
+  const pageLoop = createPageLoop(withPage({
     disc, fluid, playCtrl, paneBridge, pageFidelity, spans: {}, finishChainGl,
     sceneCtrl: { wv, weaveOf, chainOf, buildSceneForCurrent, sceneRadius: () => 4 },
     getModel, getFeats, getFeatAt, getPrint, getSel, getActive, getPv, getProbe, clearProbe, getMoves, getMovedAt, getChartKind, getSphereChart, getUhpAngle, getRiemannView,
     getPatZoom, getSlideUntil, getPendingSlide, getGlide, getSharpAnchor, setSharpAnchor, getCollar, setCollar, getCollarFor, setCollarFor, getCollarFast, setCollarFast,
     getSc, setSc, setScStale, getTagsSeeded, setTagsSeeded, setDirty2, getCutInkCached, ensureGeoFresh, ensureCommas, figureTheta, activeChart, activeEuclidChart, isFrieze, isRosette, isDark,
     shown2, isDecomposing, fluidy, strandy, woven, figured, styleOf, marksOn, carvedSide, hint, movedInSight, getTimes, isFeat, schedulePlayWarm: deps.schedulePlayWarm,
-  });
+  }));
   const own = {
-    fstate: page.fstate, lodGov: page.lodGov, draw2: page.draw2,
-    reset() { page.setInLodStill(X.inLodStill); page.invalidateMarkUnits(); page.invalidateSphereCaches(); page.draw2.warmedKey = ''; },
+    fstate: pageLoop.fstate, lodGov: pageLoop.lodGov, draw2: pageLoop.draw2,
+    reset() { pageLoop.setInLodStill(X.inLodStill); pageLoop.invalidateMarkUnits(); pageLoop.invalidateSphereCaches(); pageLoop.draw2.warmedKey = ''; },
   };
   const models = SURFACES.map((s) => decode(s)).flatMap((m) => (m.kind === 'H' && !m.st.elementary ? [m, { ...m, st: { ...m.st, colorSym: { basis: 1 } } }] : [m]));
   for (const m of models) assert.ok(!m._tiler, 'a model fresh from its address has no list of tiles yet');
@@ -2413,9 +2428,9 @@ test('the real draw2, on surfaces the page opens, does and asks what draw2 did b
       // what cannot be set from outside: the mark units in hand (none), the worker's collar (none)
       Object.assign(x, { markUnitsSame: false, markUnitsCached: false, workerKeyCase: 3, workerCollar: false, workerFast: false });
       PHASE = 0; QS = IS.qs; QN = 0; VALS = IS.vals; N = 0;
-      x.structuralOverlay = page.fluidHasStructuralOverlay();
+      x.structuralOverlay = pageLoop.fluidHasStructuralOverlay();
       for (const [name, v] of [['domain.gl', x.flagDomainGL], ['sphere.gl', x.flagSphereGL], ['commas.glRest', x.flagCommasGlRest], ['slider.worker', x.flagSliderWorker]]) if (flags[name] !== v) { flags[name] = v; setFlags({ [name]: v }); }
-      if (!both(legacy, page.draw2, own)) assert.fail(`the real draw2, frame ${i} (${encKeys.get(m)}): it and draw2 as it stood part ways\n${tell(legacy, page.draw2, own)}`);
+      if (!both(legacy, pageLoop.draw2, own)) assert.fail(`the real draw2, frame ${i} (${encKeys.get(m)}): it and draw2 as it stood part ways\n${tell(legacy, pageLoop.draw2, own)}`);
       kinds[m.kind] = (kinds[m.kind] || 0) + 1;
       if ((i & 255) === 255) for (const fn of mocked) fn.mock.resetCalls();
     }

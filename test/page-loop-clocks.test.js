@@ -5,6 +5,7 @@ import { resolveBlurPlan, TAP_PITCH_PX } from '../src/chain-gl-geom.js';
 import { decode } from '../src/model.js';
 import { loop } from '../src/loop.js';
 import { pick } from '../tools/lib/devices.mjs';
+import { withPage } from './support/page-of.js';
 
 test('busy hyperbolic scroll layouts retain a travel-dependent shutter', () => {
   const frameT = 1 / 60;
@@ -44,7 +45,7 @@ for (const kind of ['clocks', 'scrolls']) test(`moving ${kind} skips the second 
   const full = { cones: [{ f: 0, p: [0, 0, 1] }], lines: [] };
   let state, scene, stale, builds, draws;
   const chart = () => state.model.kind === 'H' ? 'uhp' : 'plane';
-  const page = createPageLoop({
+  const page = createPageLoop(withPage({
     disc: {
       rect: () => viewport, setChart: noop, moving: () => !state.rest,
       holding: no, fading: () => !!state.fading, canCarryNames: () => !!state.settled, chainGL: no, draw: (opts) => draws.push(opts),
@@ -64,7 +65,7 @@ for (const kind of ['clocks', 'scrolls']) test(`moving ${kind} skips the second 
     getCollar: empty, setCollarFast: noop, ensureGeoFresh: noop, figureTheta: empty, getCutInkCached: nil,
     getSharpAnchor: nil, setSharpAnchor: noop, getTimes: () => times, setTagsSeeded: noop, setDirty2: noop,
     getSc: () => scene, setSc: (v) => { scene = v; }, setScStale: (v) => { stale = v; }, getTagsSeeded: () => !!state.seeded,
-  });
+  }));
   function draw(options = {}) {
     state = { model: uhp, ...options };
     builds = 0;
@@ -125,7 +126,7 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
 
   const sphere = decode('k=532');
   let printKind = 'clocks', discDraws = 0, recordedActive = [];
-  const page = createPageLoop({
+  const page = createPageLoop(withPage({
     disc: {
       rect: () => viewport, setChart: noop, setPeircePan: noop, moving: () => true,
       holding: no, fading: no, canCarryNames: no, chainGL: no, isAutonomous: no, hasHand: no,
@@ -136,7 +137,7 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     sceneCtrl: { wv: {}, buildSceneForCurrent: () => ({ raw: { cones: [], lines: [] }, frames: [] }) },
     spans: {},
     pageFidelity: {
-      meter: { noteFrameLag: noop, fillEndSkipInfo: noop },
+      meter: { noteFrameLag: noop, syncPlayPacing: noop, fillEndSkipInfo: noop },
       governor: { noteMotion: noop, snapshot: () => ({ tier: 0, gpuClass: 'desktop_high', mode: 'locked' }) },
       afterFrameFidelity: (_ctx, { activeDraw }) => { recordedActive.push(activeDraw); return { lastActiveAt: 0, idleTicks: 0 }; },
       getLastActiveAt: zero, getIdleTicks: zero, endStreak: noop,
@@ -159,7 +160,7 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     getSc: () => ({ cones: [], lines: [] }), setSc: noop, setScStale: noop, getTagsSeeded: no,
     getFlagsSnap: () => ({}), getKnobsSnap: () => ({}),
     flushSlide: nil, stepGlide: no, stepPlay: no, setInTick: noop,
-  });
+  }));
 
   const runClampedFrame = (kind) => {
     printKind = kind;

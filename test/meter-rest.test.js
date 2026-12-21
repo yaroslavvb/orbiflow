@@ -125,10 +125,10 @@ test('pinch release and coast compose once, including a stationary midpoint or a
 test('the loop: a frame that begins with nothing having moved the picture since the last one tells the meter so', () => {
   const loop = read('page-loop.js');
   assert.ok(loop.includes('let movesAtFrameEnd = -1;'), 'the count of moves at the last frame\'s end is kept');
-  const at = loop.indexOf('if (getMoves() === movesAtFrameEnd) camAcc.atRest(cam0);');
+  const at = loop.indexOf('if (page.view.moves === movesAtFrameEnd) camAcc.atRest(cam0);');
   assert.ok(at > 0, 'the view at rest is told to the meter only when no hand and no Play moved the picture between two frames');
   const begin = loop.indexOf('const hadPan = camAcc.beginFrame(cam0);');
   assert.ok(begin > at && begin - at < 120, 'and before the frame takes its own steps');
-  const after = loop.indexOf('afterFrame(ctx) {'), end = loop.indexOf('movesAtFrameEnd = getMoves();');
+  const after = loop.indexOf('afterFrame(ctx) {'), end = loop.indexOf('movesAtFrameEnd = page.view.moves;');
   assert.ok(after > 0 && end > after && end < loop.indexOf("loop.registerStage('input.step'"), 'the count is read when the frame is done, after its own steps and its own drawing');
 });

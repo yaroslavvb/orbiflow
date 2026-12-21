@@ -151,61 +151,12 @@ export function createPageLoop(deps) {
     still,
     spans,
     finishChainGl,
-    getModel,
-    getFeats,
-    getFeatAt,
     getPrint,
-    getSel,
-    getActive,
-    getPv,
-    getProbe,
     clearProbe,
-    getMoves,
-    getMovedAt,
-    getChartKind,
     getSphereChart,
-    getUhpAngle,
-    getRiemannView,
     getPatZoom,
-    getSlideUntil,
-    getPendingSlide,
-    getGlide,
-    getPhases,
-    getPhaseAt,
-    setPhaseAt,
-    getNow3,
-    setNow3,
-    setLayout,
-    setLayoutStale,
-    getSharpAnchor,
-    setSharpAnchor,
-    getCollar,
-    setCollar,
-    getCollarFor,
-    setCollarFor,
-    getCollarFast,
-    setCollarFast,
-    getSc,
-    setSc,
-    setScStale,
-    getTagsSeeded,
-    setTagsSeeded,
-    getDirty2,
-    setDirty2,
-    getDirty3,
-    setDirty3,
-    getTwisting,
-    setEyeAt,
-    getGuestFrame,
-    getGuestFigure,
     getDrawing,
-    getCuffSet,
-    setCuffSet,
-    getCutInkCached,
     getActiveTouchPtrs,
-    getLastGestureTouch,
-    getFlagsSnap,
-    getKnobsSnap,
     getOmitGen,
     ensureGeoFresh,
     ensureLayoutFresh,
@@ -219,7 +170,6 @@ export function createPageLoop(deps) {
     isDark,
     shown2,
     shown3,
-    isDecomposing,
     fluidy,
     strandy,
     woven,
@@ -236,10 +186,19 @@ export function createPageLoop(deps) {
     paneBuild,
     panePush,
     touch,
-    setInTick,
     getTimes,
     isFeat,
+    page,
   } = deps;
+
+  // What the pattern's plan and the frame's stages ask of the page's state, each when they come to it (plan-pattern.js,
+  // ask; frame-state.js): made once, so that a frame makes none.
+  const getModel = () => page.view.m, getMovedAt = () => page.view.movedAt;
+  const getActive = () => page.choice.active, getPv = () => page.choice.pv, isDecomposing = () => page.layout.decomposing;
+  const getProbe = () => page.hand.probe, getGlide = () => page.hand.glide, getPendingSlide = () => page.hand.pendingSlide, getSlideUntil = () => page.hand.slideUntil;
+  const getPhases = () => page.figure.phases;
+  const getCollarFor = () => page.pane.collarFor, getCollarFast = () => page.pane.collarFast, getTagsSeeded = () => page.pane.tagsSeeded;
+  const getDirty2 = () => page.pane.dirty2, getDirty3 = () => page.pane.dirty3;
 
   const { spanCollars, spanScene, spanWeave, spanDiscDraw, spanGl3Pose } = spans;
   const spanGl3Draw = spans.spanGl3Draw || perf.registerStage('gl3.draw');
@@ -274,21 +233,21 @@ export function createPageLoop(deps) {
   const workerCollarCache = { key: '', fast: false, collar: null };
   let geoWorkerSeq = 0;
   geoWorker.setOnResult((res) => {
-    const m = getModel();
+    const m = page.view.m;
     if (!res || !res.ok || !res.rims || !m || m.kind !== 'H') return;
     const print = getPrint();
     const curKey = (fluidy() && !fluid.hasDomain() ? 'chain' : print.kind) + '|' + encode(m);
     if (res.key !== curKey) return;
-    const converted = rimsMapToCollar(res.rims, getFeats());
+    const converted = rimsMapToCollar(res.rims, page.view.feats);
     workerCollarCache.key = res.key;
     workerCollarCache.fast = !!res.fast;
     workerCollarCache.collar = converted;
-    if (getCollarFor() === curKey && getCollarFast() && !res.fast) {
-      setCollar(converted);
-      setCollarFor(curKey);
-      setCollarFast(false);
+    if (page.pane.collarFor === curKey && page.pane.collarFast && !res.fast) {
+      page.pane.collar = converted;
+      page.pane.collarFor = curKey;
+      page.pane.collarFast = false;
       fstate.fastCollar = false;
-      if (shown2()) { setDirty2(true); request(); }
+      if (shown2()) { page.pane.dirty2 = true; request(); }
     }
   });
 
@@ -361,14 +320,14 @@ export function createPageLoop(deps) {
 
   const tilerSync = { model: null, epoch: 0, r: 4.2, cam: null };
   function noteTilerSceneBuilt(rVal) {
-    const m = getModel();
+    const m = page.view.m;
     tilerSync.model = m || null;
     tilerSync.epoch = m && m.geo ? (m.geo.camEpoch || 0) : 0;
     tilerSync.cam = m && m.geo && m.geo.cam ? m.geo.cam.slice() : null;
     if (Number.isFinite(rVal) && rVal > 0) tilerSync.r = rVal;
   }
   function tilerNeedsSync() {
-    const m = getModel();
+    const m = page.view.m;
     if (!m || m !== tilerSync.model || m.kind !== 'H' || m.st.elementary || !m.geo || !m._tiler) return false;
     if ((m.geo.camEpoch || 0) !== tilerSync.epoch) return true;                   // (Centre too, which lets the camera go: the list is made again at rest, before the next motion wants it)
     if (!m.geo.cam) return false;
@@ -379,7 +338,7 @@ export function createPageLoop(deps) {
   function scheduleTilerEpochSyncIfNeeded(chartNow) {
     if (straightRim(chartNow) || !tilerNeedsSync()) return;
     later('tiler.epochSync', () => {
-      const m = getModel();
+      const m = page.view.m;
       if (straightRim(activeChart()) || !tilerNeedsSync()) return;
       m._tiler.update(m.geo, tilerSync.r || Math.min(4.2, sceneCtrl.sceneRadius()), null, null, {
         needM: true,
@@ -394,7 +353,7 @@ export function createPageLoop(deps) {
     clearTimeout(restTimer);
     restTimer = setTimeout(() => {
       restTimer = 0;
-      setDirty2(true);
+      page.pane.dirty2 = true;
       if (overlay) fluid.setOverlayDirty(true);
       request();
     }, delayMs);
@@ -410,15 +369,15 @@ export function createPageLoop(deps) {
   }
   function finishRestTimer(restNow, tNow, fluidOn) {
     clearTimeout(restTimer); restTimer = 0;
-    if (disc.fading()) { setDirty2(true); if (fluidOn) fluid.setOverlayDirty(true); request(); }
-    else if (!restNow) scheduleRestRedraw(Math.max(16, NAME_REST - (tNow - getMovedAt())) + 8, fluidOn);
+    if (disc.fading()) { page.pane.dirty2 = true; if (fluidOn) fluid.setOverlayDirty(true); request(); }
+    else if (!restNow) scheduleRestRedraw(Math.max(16, NAME_REST - (tNow - page.view.movedAt)) + 8, fluidOn);
   }
 
   function scheduleGovRest() {
     clearTimeout(govRestTimer);
     govRestTimer = setTimeout(() => {
       govRestTimer = 0;
-      if (!getModel() || getPhases().length > 0 || !!getGlide() || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;
+      if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;
       governor.noteRest(performance.now());
     }, 680);
   }
@@ -433,7 +392,7 @@ export function createPageLoop(deps) {
       lodGov.lastTierChangeAt = performance.now();
       if (needRedraw) lodGov.justRestored = true;
       if (needRedraw && redraw) {
-        setDirty2(true);
+        page.pane.dirty2 = true;
         request();
       }
     }
@@ -481,7 +440,7 @@ export function createPageLoop(deps) {
   }
 
   function fluidHasStructuralOverlay() {
-    const m = getModel();
+    const m = page.view.m;
     if (!m || m.kind === 'B') return true;
     if (m.kind === 'H') {
       if (m.st.elementary || (m.st.F || 0) > 0 || (m.st.halfFunnels || 0) > 0) return true;
@@ -502,7 +461,7 @@ export function createPageLoop(deps) {
   }
 
   function isFluidBare() {
-    const m = getModel();
+    const m = page.view.m;
     return !!(
       fluidy() &&
       fluid &&
@@ -510,19 +469,19 @@ export function createPageLoop(deps) {
       fluid.isActive() &&
       m &&
       m.kind !== 'B' &&
-      (!marksOn() || !modelHasDrawableMarks(m, getFeats())) &&
-      !isDecomposing() &&
-      getSel().length === 0 &&
-      getActive() === null &&
-      !getPv() &&
-      !getProbe() &&
+      (!marksOn() || !modelHasDrawableMarks(m, page.view.feats)) &&
+      !page.layout.decomposing &&
+      page.choice.sel.length === 0 &&
+      page.choice.active === null &&
+      !page.choice.pv &&
+      !page.hand.probe &&
       !disc.fading() &&
       !fluidHasStructuralOverlay()
     );
   }
 
   function bareFluidRimKeyFor() {
-    const m = getModel();
+    const m = page.view.m;
     const box = disc.rect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const chartNow = torusPrint?.chart() || activeChart();
@@ -545,29 +504,29 @@ export function createPageLoop(deps) {
     } else if (m.kind === 'E' && (chartNow === 'proj' || chartNow === 'riemann')) {
       posKey = `|${cx.toFixed(1)}|${cy.toFixed(1)}`;
     }
-    return `${m.kind}|${chartNow}|${getUhpAngle()}|${zoomKey}${posKey}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
+    return `${m.kind}|${chartNow}|${page.view.uhpAngle}|${zoomKey}${posKey}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
   }
 
   function snapshotCamera() {
-    const m = getModel();
+    const m = page.view.m;
     const ec = m && m.kind === 'E' ? activeEuclidChart() : '';
     return {
       sphereView: m && m.kind === 'S' && m.st && m.st.view ? m.st.view : null,
       peircePan: m && m.kind === 'S' && getSphereChart() === 'peirce' && m.st && m.st.peircePan ? m.st.peircePan : null,
-      riemannView: m && m.kind === 'E' && ec === 'riemann' ? getRiemannView() : null,
+      riemannView: m && m.kind === 'E' && ec === 'riemann' ? page.view.riemannView : null,
     };
   }
 
   function draw2BareFluid() {
     ensureGeoFresh();
-    const m = getModel();
+    const m = page.view.m;
     const times = getTimes();
-    const chartKind = getChartKind();
+    const chartKind = page.view.chartKind;
     const sphereChart = getSphereChart();
-    const uhpAngle = getUhpAngle();
-    const riemannView = getRiemannView();
+    const uhpAngle = page.view.uhpAngle;
+    const riemannView = page.view.riemannView;
     const patZoom = getPatZoom();
-    const feats = getFeats();
+    const feats = page.view.feats;
     disc.kind = m.kind;
     const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
     if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
@@ -581,7 +540,7 @@ export function createPageLoop(deps) {
     times.collars = 0;
     times.scene = 0;
     times.weave = 0;
-    setScStale(true);
+    page.pane.scStale = true;
     if (bareFluidRimKey === rimKey) {
       times.paint = 0;
       return;
@@ -605,7 +564,7 @@ export function createPageLoop(deps) {
           collar: [], levelGap: 0, commas: EMPTY_COMMAS,
           colors: [], orders: [], markUnit: null, sel: EMPTY_SEL,
           mark: null, preview: null, names: [], rest: true, dark: isDark(), over: false,
-          cutInk: getCutInkCached(), motion: null, lod: 0, drsTier: 0, fluid: true,
+          cutInk: page.pane.cutInkCached, motion: null, lod: 0, drsTier: 0, fluid: true,
           fluidOverlaySkip: false, marks: marksOn(), zoom: patZoom,
         });
       }
@@ -628,27 +587,27 @@ export function createPageLoop(deps) {
     // the plan's to say (plan-pattern.js): draw2 gathers what the page knows, asks, and carries the answer out. It
     // builds and it draws; it holds no condition that chooses.
     bareFluidRimKey = '';
-    setScStale(false);
+    page.pane.scStale = false;
     ensureGeoFresh();
-    const m = getModel();
-    const feats = getFeats();
-    const featAt = getFeatAt();
+    const m = page.view.m;
+    const feats = page.view.feats;
+    const featAt = page.view.featAt;
     const print = getPrint();
-    const sel = getSel();
-    const active = getActive();
-    const pv = getPv();
-    const probe = getProbe();
-    const moves = getMoves();
-    const movedAt = getMovedAt();
-    const slideUntil = getSlideUntil();
-    const pendingSlide = getPendingSlide();
-    const glide = getGlide();
-    const chartKind = getChartKind();
+    const sel = page.choice.sel;
+    const active = page.choice.active;
+    const pv = page.choice.pv;
+    const probe = page.hand.probe;
+    const moves = page.view.moves;
+    const movedAt = page.view.movedAt;
+    const slideUntil = page.hand.slideUntil;
+    const pendingSlide = page.hand.pendingSlide;
+    const glide = page.hand.glide;
+    const chartKind = page.view.chartKind;
     const sphereChart = getSphereChart();
-    const uhpAngle = getUhpAngle();
-    const riemannView = getRiemannView();
+    const uhpAngle = page.view.uhpAngle;
+    const riemannView = page.view.riemannView;
     const patZoom = getPatZoom();
-    const decomposing = isDecomposing();
+    const decomposing = page.layout.decomposing;
     const times = getTimes();
 
     // What the plan asks of the pane and of Play on its way: each when the plan comes to it, and only then.
@@ -667,7 +626,7 @@ export function createPageLoop(deps) {
     if (base.world === 'bad') {
       disc.kind = 'B';
       const badSc = { kind: 'B', cones: [], lines: [] };
-      setSc(badSc);
+      page.pane.sc = badSc;
       perf.startSpan(spanDiscDraw);
       try {
         disc.draw({ kind: 'B', bad: badDiagram(m.st), scene: badSc, collar: [], colors: feats.map((x) => x.color), names: [], dark: isDark(), zoom: patZoom });
@@ -682,14 +641,14 @@ export function createPageLoop(deps) {
       perf.startSpan(spanCollars);
       try {
         if (collarPlan.source === 'worker') {
-          setCollar(workerCollarCache.collar);
-          setCollarFor(key);
-          setCollarFast(false);
+          page.pane.collar = workerCollarCache.collar;
+          page.pane.collarFor = key;
+          page.pane.collarFast = false;
           times.collars = performance.now() - t0;
         } else {
-          setCollar(chainOf({ ...(fastCollar ? { fast: true, slider: true } : null), ...(outlineStrands ? { outlines: true } : null) }));
-          setCollarFor(key);
-          setCollarFast(fastCollar);
+          page.pane.collar = chainOf({ ...(fastCollar ? { fast: true, slider: true } : null), ...(outlineStrands ? { outlines: true } : null) });
+          page.pane.collarFor = key;
+          page.pane.collarFast = fastCollar;
           times.collars = performance.now() - t0;
           if (collarPlan.refine) {
             const starts = {};
@@ -702,8 +661,8 @@ export function createPageLoop(deps) {
         perf.endSpan(spanCollars, NOOP_GPU);
       }
     } else times.collars = 0;
-    if (!wantCollar) { setCollarFast(false); fstate.fastCollar = false; }
-    const collar = getCollar();
+    if (!wantCollar) { page.pane.collarFast = false; fstate.fastCollar = false; }
+    const collar = page.pane.collar;
     disc.kind = m.kind;
     const subE = m.kind === 'E' ? (euclidSubtype(m) || 'wallpaper') : null;
     if (subE && disc.setEuclidSubtype) disc.setEuclidSubtype(subE);
@@ -727,9 +686,9 @@ export function createPageLoop(deps) {
       const spherePlan = ask(planSphere(base, { marks: marksS, decomposing, motion, glide, sphereGL: flag('sphere.gl'), print: print.kind, figured: figuredPrint, woven: woven() }), { chainGL: () => disc.chainGL(), moving, play });
       const skipViewScene = spherePlan.skipViewScene;
       const t1 = performance.now();
-      let sc = getSc();
+      let sc = page.pane.sc;
       if (skipViewScene) {
-        setScStale(true);
+        page.pane.scStale = true;
         times.scene = 0;
       } else {
         const vS = m.st.view;
@@ -737,13 +696,13 @@ export function createPageLoop(deps) {
         const hitViewSc = !!(sphereViewSceneCache && sphereViewSceneCache.key === sKey && vS && cv && vS.every((v, i) => v === cv[i]));
         if (hitViewSc) {
           sc = sphereViewSceneCache.sc;
-          setSc(sc);
+          page.pane.sc = sc;
           recordConesTiming(sc, null);
         } else {
           perf.startSpan(spanScene);
           try {
             sc = scene(m, 2);
-            setSc(sc);
+            page.pane.sc = sc;
             sphereViewSceneCache = { key: sKey, view: vS ? vS.slice() : null, sc };
             recordConesTiming(sc, t1);
           } finally {
@@ -883,7 +842,7 @@ export function createPageLoop(deps) {
       coarse: () => disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts),
       cellArea: () => areaOfState(m.st),
     });
-    const sharpAnchor = getSharpAnchor();
+    const sharpAnchor = page.pane.sharpAnchor;
     const reprojectPlan = ask(planReproject(view, phase, painter, { anchor: sharpAnchor, anchorKey, geo: m.geo, moves, builtCollars, jsEma: lodGov.jsEma }), {
       fading,
       canReproject,
@@ -912,7 +871,7 @@ export function createPageLoop(deps) {
       }
       if (ok) {
         sharpAnchor.reused++;
-        setScStale(true);
+        page.pane.scStale = true;
         lastFrameReproj = true;
         times.scene = 0;
         times.weave = 0;
@@ -941,13 +900,13 @@ export function createPageLoop(deps) {
     const { marksAlone } = scenePlan;
     if (scenePlan.scene === 'none') {
       const emptySc = makeEmptyScene(m.kind);
-      setSc(emptySc);
+      page.pane.sc = emptySc;
       raw = emptySc;
       frames = [];
       euclidCommas = scenePlan.fixedFigures ? fixedEuclidFigures(m.st, styleOf()) : null;
       onlyLinesUsed = false;
       sceneR = 0;
-      setScStale(true);
+      page.pane.scStale = true;
       times.scene = 0;
       times.cones = 0;
       if (planTiler(scenePlan, phase, onlyLinesUsed) === 'sync') scheduleTilerEpochSyncIfNeeded(chartNow);
@@ -963,12 +922,12 @@ export function createPageLoop(deps) {
         const tiler = planTiler(scenePlan, phase, onlyLinesUsed);
         if (tiler === 'sync') scheduleTilerEpochSyncIfNeeded(chartNow);
         else if (tiler === 'note') noteTilerSceneBuilt(built.rBase);
-        recordConesTiming(getSc(), t1);
+        recordConesTiming(page.pane.sc, t1);
       } finally {
         perf.endSpan(spanScene, NOOP_GPU);
       }
     }
-    let scNow = getSc();
+    let scNow = page.pane.sc;
     if (probe) { const pr = probe; clearProbe(); if (shown2()) hint(pr.id, movedInSight(pr.before, scNow.cones)); }
     const t2 = performance.now();
     const drawPlan = planDraw(base, view, phase, painter, scenePlan, {
@@ -1030,7 +989,7 @@ export function createPageLoop(deps) {
       preview: drawPlan.preview ? pv : null,
       names: feats.map((x) => (!drawPlan.named || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
       carryNames: drawPlan.carryNames,
-      rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: getCutInkCached(),
+      rest: drawPlan.rest, dark: isDark(), over: paneBridge.on, cutInk: page.pane.cutInkCached,
       motion: drawPlan.keepTent ? { ...motion, keepTent: true } : motion,
       lod: drawPlan.lod,
       drsTier: drawPlan.drsTier, fluid: fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: patZoom, sceneR,
@@ -1056,7 +1015,7 @@ export function createPageLoop(deps) {
         sceneR = built.rBase || 0;
         const redraw = planRedraw(view, drawPlan, { onlyLinesUsed, markUnitsFor, markUnits: markUnitsCached });
         if (redraw.tiler === 'note') noteTilerSceneBuilt(built.rBase);
-        scNow = getSc();
+        scNow = page.pane.sc;
         recordConesTiming(scNow, t1);
         if (redraw.makeMarkUnits) {
           markUnitsCached = markUnits(scNow.cones, nF + extraCorners.length, m.kind === 'H');
@@ -1065,10 +1024,10 @@ export function createPageLoop(deps) {
         disc.draw({ ...drawOptsBase, scene: scNow, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR, useDomainGL: redraw.useDomainGL });
         seedTags = redraw.seedTags;
       }
-      if (seedTags) setTagsSeeded(true);
+      if (seedTags) page.pane.tagsSeeded = true;
       const anchorPlan = ask(planAnchor(view, box2), { canReproject, rpx: () => disc.Rpx() });
       if (anchorPlan.keep) {
-        setSharpAnchor({
+        page.pane.sharpAnchor = {
           key: anchorKey,
           geo: m.geo,
           moves,
@@ -1077,9 +1036,9 @@ export function createPageLoop(deps) {
           Rpx: anchorPlan.rpx,
           fullDisc: anchorPlan.fullDisc,
           reused: 0,
-        });
+        };
       } else {
-        setSharpAnchor(null);
+        page.pane.sharpAnchor = null;
       }
     } finally {
       perf.endSpan(spanDiscDraw, finishChainGl);
@@ -1124,13 +1083,13 @@ export function createPageLoop(deps) {
     perf.startSpan(spanGl3Pose);
     try {
       // (guest: the figure as Unfold has it come together, where it was cut: unfold-gather.js)
-      const guest = getGuestFigure(), view = guest ? guest.view : viewOf(), now3 = guest ? guest.layout : getNow3(), P = pose(now3, view), sel = guest ? [] : getSel(), selected = new Set(sel.map(keyOf));
-      const active = getActive();
+      const guest = page.figure.guestFigure, view = guest ? guest.view : viewOf(), now3 = guest ? guest.layout : page.figure.now3, P = pose(now3, view), sel = guest ? [] : page.choice.sel, selected = new Set(sel.map(keyOf));
+      const active = page.choice.active;
       if (active !== null) selected.add('c' + active);
       let loopCap = null;
       if (sel.length === 2) {
         const eyeAt = stage.eye ? stage.eye() : null;
-        setEyeAt(eyeAt);
+        page.figure.eyeAt = eyeAt;
         const ka = keyOf(sel[0]), kb = keyOf(sel[1]), cap = capOf(now3, view, ka, kb, eyeAt), p = cap && P.byId[cap.piece];
         if (p) {
           const a = p.ends.find((e) => e.key === ka).dir, b = p.ends.find((e) => e.key === kb).dir;
@@ -1141,11 +1100,11 @@ export function createPageLoop(deps) {
           loopCap = { piece: p.id, a, b, n: [n[0] / nl, n[1] / nl, n[2] / nl], total: Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
         }
       }
-      const F = getFeats(), FA = getFeatAt(), decomposing = isDecomposing();
-      stage.setCuff(decomposing, still || !getCuffSet()); setCuffSet(true);
-      stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: getTwisting(), selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!getGuestFrame() }, { defer: true });
+      const F = page.view.feats, FA = page.view.featAt, decomposing = page.layout.decomposing;
+      stage.setCuff(decomposing, still || !page.figure.cuffSet); page.figure.cuffSet = true;
+      stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: page.hand.twisting, selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!page.figure.guestFrame }, { defer: true });
       // (other: another drawing of the whole surface is in front, in place of the figure: page-surface-views.js)
-      const guestFrame = getGuestFrame(), other = getDrawing ? getDrawing() : null;
+      const guestFrame = page.figure.guestFrame, other = getDrawing ? getDrawing() : null;
       if (other && other.pose) { stage.setPose(other.pose, null, { defer: true }); stage.frame(other.pose.centre, other.pose.radius, draw3First || other.anew, { defer: true }); }
       else if (guestFrame) stage.frame(guestFrame.c, guestFrame.r, true, { defer: true, cut: true });
       else stage.frame(P.centre, P.radius, draw3First || !!(other && other.anew), { defer: true });
@@ -1170,11 +1129,11 @@ export function createPageLoop(deps) {
     const g = o.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, o.width, o.height);
     if (paneBridge.on) { try { pane.draw(); } catch { /* as it stands */ } }
-    if (!isFluidBare() && disc.namesPending()) { disc.settleNames(); setDirty2(true); }
-    if (resetLodGov()) setDirty2(true);
+    if (!isFluidBare() && disc.namesPending()) { disc.settleNames(); page.pane.dirty2 = true; }
+    if (resetLodGov()) page.pane.dirty2 = true;
     fluid.stepForShot(box, k);
-    if (getDirty2() || preScene || lastFrameBlurred || lastFrameReproj || lastDrawnDark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
-      setDirty2(false); fluid.setOverlayDirty(false);
+    if (page.pane.dirty2 || preScene || lastFrameBlurred || lastFrameReproj || lastDrawnDark !== isDark() || (fluidy() && fluid.getOverlayDirty())) {
+      page.pane.dirty2 = false; fluid.setOverlayDirty(false);
       if (isFluidBare()) draw2BareFluid(); else draw2(preScene, null);
       if (!isFluidBare() && !fluidy()) pageFidelity.sampleNonFluidFidelity();
       lastFrameBlurred = false;
@@ -1197,7 +1156,7 @@ export function createPageLoop(deps) {
     if (!p || !(p.openSec > 0) || !(p.stepSec > 1e-6)) return null;
     const cfg = motionPacer.getConfig();
     if (cfg.shutter <= 0) return null;
-    const m = getModel();
+    const m = page.view.m;
     const fr = camAcc.frame;
     if (m.kind === 'S') {
       const omega = fr.prevSphereView && m.st && m.st.view ? sphereDeltaOmega(fr.prevSphereView, m.st.view, p.stepSec) : null;
@@ -1219,7 +1178,7 @@ export function createPageLoop(deps) {
     if (m.kind === 'E') {
       // (on Riemann's sphere Play's slide and the hand turn the sphere's view and leave the plane where it was: that
       // turn is the frame's motion there, e-chart-motion.js; until Mon 14 Dec 2026 such a frame had none, n-1214-204840)
-      const omega = activeEuclidChart() === 'riemann' && fr.prevRiemannView ? sphereDeltaOmega(fr.prevRiemannView, getRiemannView(), p.stepSec) : null;
+      const omega = activeEuclidChart() === 'riemann' && fr.prevRiemannView ? sphereDeltaOmega(fr.prevRiemannView, page.view.riemannView, p.stepSec) : null;
       const still = eIsId(fr.E) || (Math.abs(fr.E[1]) < 1e-9 && Math.hypot(fr.E[2], fr.E[3]) < 1e-9);
       if (still && !omega) return null;
       const fm = m.euclid ? modelOfEuclid(m.st) : modelOf(m.st);
@@ -1301,7 +1260,7 @@ export function createPageLoop(deps) {
       lastFrameBlurred = blurNow || fstate.fluidShutNow;
       if (!blurNow) playExposure = null;
       else if (!still && shown2() && playCtrl.getPlay()?.kind === 'go' && getPrint().kind === 'chain' && fstate.motion) {
-        playExposure = { model: getModel(), chart: activeChart(), motion: fstate.motion, t };
+        playExposure = { model: page.view.m, chart: activeChart(), motion: fstate.motion, t };
       }
 
       // (is the fluid still running, and was this a frame drawn for motion: src/frame-state.js, drawn)
@@ -1315,7 +1274,7 @@ export function createPageLoop(deps) {
         cameraSnap: snapshotCamera(),
       });
 
-      movesAtFrameEnd = getMoves();
+      movesAtFrameEnd = page.view.moves;
       const motNow = fstate.motion;
       if (shown2() && activeDraw && blurNow && motNow && motNow.kind === 'E' && motNow.X && motNow.lattice && motNow.lattice.mode > 0 && !(disc.euclidGeom?.()?.chartId > 0) && disc.renderPath?.() === '2d-blur' && pageFidelity.fidelity && edgeBandProbe.ready(t)) {
         const scNow = disc.scaleE || 0;
@@ -1326,14 +1285,14 @@ export function createPageLoop(deps) {
           if (glCanvas && glCanvas.width >= 32 && glCanvas.height >= 32 && glCanvas.style.visibility !== 'hidden') {
             const boxW = disc.rect?.()?.width || glCanvas.clientWidth || glCanvas.width;
             const dprNow = boxW > 0 ? glCanvas.width / boxW : 1;
-            const mSnap = getModel(), printKindSnap = getPrint()?.kind || '';
+            const mSnap = page.view.m, printKindSnap = getPrint()?.kind || '';
             const edge = leadingEdgeOfMotion(vxCss, vyCss);
             const bandCssPx = Math.max(4, Math.min(10, Math.round(travelCssPx)));
             edgeBandProbe.sample(t, glCanvas, {
               edge,
               dpr: dprNow,
               bandCssPx,
-              valid: () => shown2() && getModel() === mSnap && (getPrint()?.kind || '') === printKindSnap,
+              valid: () => shown2() && page.view.m === mSnap && (getPrint()?.kind || '') === printKindSnap,
               done: (hit) => {
                 pageFidelity.fidelity.recordAnomaly('edge-color-band', {
                   edge: hit.edge,
@@ -1353,52 +1312,52 @@ export function createPageLoop(deps) {
       keepIn.t = t; keepIn.blurNow = blurNow; keepIn.lastFrameReproj = lastFrameReproj; keepIn.fluidActiveNow = fluidActiveNow; keepIn.fidRes = fidRes;
       frameKeep(keepIn, keepAsk, fstate.end);
       _endInfo.keepGoing = fstate.end.keepGoing;
-      _endInfo.flags = getFlagsSnap();
-      _endInfo.knobs = getKnobsSnap();
+      _endInfo.flags = page.pane.flagsSnap;
+      _endInfo.knobs = page.pane.knobsSnap;
       meter.fillEndSkipInfo(_endInfo);
       return _endInfo;
     },
   });
 
   loop.registerStage('input.step', (ctx) => {
-    if (!getModel()) return;
+    if (!page.view.m) return;
     const t = ctx.t, p = ctx.pace, dtMs = ctx.dtMs;
     const slInput = pageFidelity.getSkipLog?.();
     fstate.consumedInputSeq = slInput && typeof slInput.getInputSeq === 'function' ? slInput.getInputSeq() : 0;
     fstate.hasConsumedInputSeq = true;
-    const phases = getPhases();
-    fstate.hadSlide = !!getPendingSlide();
+    const phases = page.figure.phases;
+    fstate.hadSlide = !!page.hand.pendingSlide;
     fstate.hadPhase = phases.length > 0;
     fstate.preScene = flushSlide(true);
     if (phases.length) {
       const ph = phases[0];
-      let phaseAt = getPhaseAt();
-      if (!phaseAt) { phaseAt = t; setPhaseAt(t); }
+      let phaseAt = page.figure.phaseAt;
+      if (!phaseAt) { phaseAt = t; page.figure.phaseAt = t; }
       const u = still || ph.seconds <= 0 ? 1 : Math.min(1, (t - phaseAt) / (1000 * ph.seconds)), e = u * u * (3 - 2 * u);
-      setNow3(mix(ph.from, ph.to, e));
+      page.figure.now3 = mix(ph.from, ph.to, e);
       if (u >= 1) {
         phases.shift();
-        setPhaseAt(0);
+        page.figure.phaseAt = 0;
         if (!phases.length) {
-          setLayoutStale(false);
+          page.figure.layoutStale = false;
           const nextL = retarget(ph.to, viewOf());
-          setLayout(nextL);
-          setNow3(nextL);
+          page.figure.L = nextL;
+          page.figure.now3 = nextL;
           touch();
         }
       }
-      setDirty3(true);
+      page.pane.dirty3 = true;
     }
     const cam0 = snapshotCamera();
     // (no hand and no Play has moved the picture since the last frame: where the view stands now is where it rests)
-    if (getMoves() === movesAtFrameEnd) camAcc.atRest(cam0);
+    if (page.view.moves === movesAtFrameEnd) camAcc.atRest(cam0);
     const hadPan = camAcc.beginFrame(cam0);
-    fstate.moved0 = getMoves();
-    setInTick(true);
+    fstate.moved0 = page.view.moves;
+    page.hand.inTick = true;
     const swiping = disc.step(t, dtMs), gliding = stepGlide(t, dtMs), playing = stepPlay(t, dtMs);
-    setInTick(false);
+    page.hand.inTick = false;
 
-    const m = getModel();
+    const m = page.view.m;
     const fr = camAcc.frame;
     fstate.zoomLogDelta = fr.zoomLogDelta;
     fstate.zoomChanged = fr.zoomLogDelta !== 0;
@@ -1414,7 +1373,7 @@ export function createPageLoop(deps) {
         Math.abs(m.st.peircePan[0] - fr.prevPeircePan[0]) + Math.abs(m.st.peircePan[1] - fr.prevPeircePan[1]) > 1e-8
       ))
     );
-    const didMove = hadPan || getMoves() !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved;
+    const didMove = hadPan || page.view.moves !== fstate.moved0 || Math.hypot(fr.E[2], fr.E[3]) > 1e-9 || sphereMoved;
     const motion = didMove && (!fstate.zoomChanged || Math.abs(fstate.zoomLogDelta) < 0.05) ? buildFrameMotion(p) : null;
     if (didMove && p.stepSec > 1e-6) {
       let vNorm = 0;
@@ -1455,7 +1414,7 @@ export function createPageLoop(deps) {
       if (motion && lodGov.jsEma > (lockDrs ? 15.0 : 13.5)) {
         limitBusyMotion(motion, getPrint().kind);
       }
-      const chartKind = getChartKind();
+      const chartKind = page.view.chartKind;
       const workloadKey = `${sigText(m)}|${activeChart()}|${getPrint().kind}`;
       const hardMotion = (
         (m.kind === 'H' && straightRim(chartKind) && (lodGov.velEma >= 0.20 || (m.st && (m.st.B || 0) > 0 && lodGov.velEma >= 0.14)))
@@ -1486,21 +1445,21 @@ export function createPageLoop(deps) {
   }, { order: 10, perfSpan: false });
 
   loop.registerStage('pane.sync', (ctx) => {
-    if (!getModel()) return;
+    if (!page.view.m) return;
     if (paneBridge.on && shown2() && (fstate.didMove || fstate.zoomChanged || fstate.restSnap)) {
       panePush(fstate.didMove || !!fstate.motion, fstate.motion, ctx.t);
       fstate.drewPattern2 = true;
     }
   }, { order: 20, perfSpan: false });
 
-  const torusPrint = createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark, onCellChange: () => { setDirty2(true); request(); } });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, getModel, getPrint, isDark, onCellChange: () => { page.pane.dirty2 = true; request(); } });
   const paintingTorus = () => getPrint()?.torusMode === 'paint';
   function renderSurface(ctx) {
-    if (!getModel() || !shown3()) return;
+    if (!page.view.m || !shown3()) return;
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
     // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera)
-    const veiled3 = !!(deps.isGuestOpaque3 && deps.isGuestOpaque3());
-    if (getDirty3() && !veiled3) { setDirty3(false); draw3(ctx.t, ctx.pace); fstate.drewSurface3 = true; }
+    const veiled3 = !!page.figure.guestOpaque3;
+    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = false; draw3(ctx.t, ctx.pace); fstate.drewSurface3 = true; }
     else if (stage.loopState(ctx.t).wantTick) {
       perf.startSpan(spanGl3Draw);
       try {
@@ -1517,13 +1476,13 @@ export function createPageLoop(deps) {
   }, { order: 30, perfSpan: false });
 
   loop.registerStage('fluid.step', (ctx) => {
-    if (!getModel()) return;
+    if (!page.view.m) return;
     fstate.fluidShutNow = false;
     fstate.generatorDraw = null;
     fstate.generatorLine = null;
     if (fluidy() && fluid.hasDomain() && fluid.isActive() && shown2()) {
-      const glide = getGlide();
-      const lastGestureTouch = getLastGestureTouch(), activeTouchPtrs = getActiveTouchPtrs();
+      const glide = page.hand.glide;
+      const lastGestureTouch = page.hand.lastGestureTouch, activeTouchPtrs = getActiveTouchPtrs();
       const playingNow = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');
       const paintingNow = !!(fluidy() && fluid.isPainting && fluid.isPainting());
       const movingTouchNow = !!(lastGestureTouch && !playingNow && !paintingNow && (activeTouchPtrs.size > 0 || disc.moving() || glide));
@@ -1554,8 +1513,8 @@ export function createPageLoop(deps) {
       fstate.fluidShutNow = fluid.wasShut();
       if (!pageFidelity.getLastGlRendererSeen()) pageFidelity.syncLateGlDevice();
     } else if (fluid.isOverlayActive?.() && shown2()) {
-      const glide = getGlide();
-      const lastGestureTouch = getLastGestureTouch(), activeTouchPtrs = getActiveTouchPtrs();
+      const glide = page.hand.glide;
+      const lastGestureTouch = page.hand.lastGestureTouch, activeTouchPtrs = getActiveTouchPtrs();
       const playingNow = !!(playCtrl.getPlay() && playCtrl.getPlay().kind === 'go');
       const paintingNow = !!(fluid.isPainting && fluid.isPainting());
       const movingTouchNow = !!(lastGestureTouch && !playingNow && !paintingNow && (activeTouchPtrs.size > 0 || disc.moving() || glide));
@@ -1579,16 +1538,16 @@ export function createPageLoop(deps) {
   }, { order: 40, perfSpan: false });
 
   loop.registerStage('pattern.render', () => {
-    if (!getModel()) return;
+    if (!page.view.m) return;
     if (fluidy() && fluid.hasDomain() && fluid.isActive()) {
       if (isFluidBare()) {
-        setDirty2(false);
+        page.pane.dirty2 = false;
         if (shown2() && (fluid.getOverlayDirty() || fstate.zoomChanged)) {
           fluid.setOverlayDirty(false);
           if (bareFluidRimKey !== bareFluidRimKeyFor()) { draw2BareFluid(); fstate.drewPattern2 = true; }
           else getTimes().paint = 0;
         } else if (fstate.didMove || fstate.hadSlide) {
-          setScStale(true);
+          page.pane.scStale = true;
         }
       } else if (shown2() && (fluid.getOverlayDirty() || fstate.didMove || fstate.zoomChanged ||
           (fstate.restSnap && marksOn()) || fstate.hadSlide || disc.fading() || !fluid.hasDomain())) {
@@ -1602,7 +1561,7 @@ export function createPageLoop(deps) {
           movedAt: getMovedAt,
           structuralOverlay: fluidHasStructuralOverlay,
           marks: marksOn,
-          selected: () => getSel().length,
+          selected: () => page.choice.sel.length,
           active: getActive,
           preview: getPv,
           probe: getProbe,
@@ -1611,23 +1570,23 @@ export function createPageLoop(deps) {
           tagsSeeded: getTagsSeeded,
           slideUntil: getSlideUntil,
         });
-        setDirty2(false);
+        page.pane.dirty2 = false;
         fluid.setOverlayDirty(false);
         if (canSkipFluidDraw2) {
-          setScStale(true);
-          scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - getMovedAt())) + 8, true);
+          page.pane.scStale = true;
+          scheduleRestRedraw(Math.max(16, NAME_REST - (performance.now() - page.view.movedAt)) + 8, true);
         } else {
-          draw2(getMoves() === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
+          draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion, true);
           fstate.drewPattern2 = true;
         }
       } else {
-        setDirty2(false);
+        page.pane.dirty2 = false;
       }
-    } else if ((getDirty2() || fstate.restSnap) && shown2()) {
-      setDirty2(false);
-      draw2(getMoves() === fstate.moved0 ? fstate.preScene : null, fstate.motion);
+    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {
+      page.pane.dirty2 = false;
+      draw2(page.view.moves === fstate.moved0 ? fstate.preScene : null, fstate.motion);
       fstate.drewPattern2 = true;
-    } else if (fstate.animating && shown2() && getModel()?.kind !== 'B' && usesScrollLayout(getPrint()?.kind) && !isMotif(getPrint()?.kind)) {
+    } else if (fstate.animating && shown2() && page.view.m?.kind !== 'B' && usesScrollLayout(getPrint()?.kind) && !isMotif(getPrint()?.kind)) {
       // Animated scroll-layout prints yield their own tick while paneAnimating() is true.
       // When a gesture hits a wall (zoom limit, cusp fence, frieze lockY) so dirty2 stays false,
       // sync them through draw2 on this frame so their animation never pauses (n-1212-195919).
@@ -1639,7 +1598,7 @@ export function createPageLoop(deps) {
   // The donut needs the just-painted layers before WebGL discards them.
   // A camera-only turn can reuse the tile already uploaded.
   loop.registerStage('surface.torus', (ctx) => {
-    if (!getModel() || !paintingTorus()) return;
+    if (!page.view.m || !paintingTorus()) return;
     if (fstate.drewPattern2) torusPrint.paint();
     renderSurface(ctx);
   }, { order: 55, perfSpan: false });

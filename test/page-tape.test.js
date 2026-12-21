@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PAGE } from '../src/page-state.js';
 import { RUNS, FSTATE_FIELDS, recordTree, firstDifference, countKinds, bagLiteralOf, pageRecordOf, closingBracket, createShow, linesRun, notRun, ranInOne, createPacerStandIn } from '../tools/lib/page-tape.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,8 +86,8 @@ const SPOILINGS = {
   // (outside a frame: the governor's rest timer, 680 ms after the last frame that moved, which read-loop edits. It goes
   //  off with Play on and no step in `globe` and `fluid`, where the short cut leaves the pane unasked)
   'a || short cut lost in a timer (the governor\'s rest)': [['page-loop.js',
-    'if (!getModel() || getPhases().length > 0 || !!getGlide() || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;',
-    'if ([!getModel(), getPhases().length > 0, !!getGlide(), !!playCtrl.getPlay(), disc.moving(), disc.holding()].some(Boolean)) return;']],
+    'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;',
+    'if ([!page.view.m, page.figure.phases.length > 0, !!page.hand.glide, !!playCtrl.getPlay(), disc.moving(), disc.holding()].some(Boolean)) return;']],
 };
 /** The run each spoiling is taped in (`plane` where none is named). */
 const RUN_OF = { 'a || short cut lost in a timer (the governor\'s rest)': 'globe' };
@@ -242,10 +243,10 @@ test('what changes nothing is one tape: the gate\'s plan kept in a record of the
   } finally { gone(dir); }
 });
 
-// The record as lane F makes it (spec-state, section 1 and section 3, F step 2) and as lane S leaves it: a page-state.js
-// with its PAGE rows and createPageState(src?) (with src each field is src's accessor, a row without one throws; else
-// its init), page.js making `page` by a façade of accessors over its `let`s or by the store, the bag handing it, and the
-// loop's getGlide() and setDirty2(v) moved onto it as read-loop moves them.
+// The record, made the two ways a page.js has made it (spec-state, section 1): by a façade, a getter and a setter over
+// each of its `let`s, or as the store, createPageState() with no argument. The copy has a page-state.js of the tree's own
+// rows (`rows`), and the call page.js makes its record by is changed to the one asked for; the loop reads and writes the
+// record itself.
 const PAGE_STATE = (rows) => `export const PAGE = Object.freeze({
 ${rows.map(([f, rec]) => `  ${f}: Object.freeze({ rec: '${rec}', from: 'src/page.js', init: null }),`).join('\n')}
 });
@@ -263,57 +264,24 @@ export function createPageState(src) {
   return Object.freeze(recs);
 }
 `;
-const ROWS = [['glide', 'hand'], ['pendingSlide', 'hand'], ['dirty2', 'pane'], ['dirty3', 'pane']];
-/** The record this tree's page.js makes (lane F's façade), or null where it makes none: pageRecordOf. */
+const ROWS = Object.entries(PAGE).map(([f, { rec }]) => [f, rec]);
+/** The record this tree's page.js makes: pageRecordOf. */
 const OWN_RECORD = pageRecordOf(fs.readFileSync(path.join(REPO, 'src', 'page.js'), 'utf8'));
 /**
- * A copy whose page.js makes `page` (`facade`: by accessors, each over the `let` of its name unless `wire` names
- * another, `'get glide'` or `'set dirty2'`; `store`: createPageState() with no façade; `none`: page.js makes none) and
- * hands it to the loop, whose getGlide() reads page.hand.glide and setDirty2(v) writes page.pane.dirty2; then each of
- * `after` (an edit of page-loop.js made where its text stands once). `rows`: page-state.js's PAGE rows; `skip`: rows
- * the façade has no accessor for. Where page.js makes its record already (lane F on: the façade, and `page` in the
- * loop's bag), the copy changes that very façade, an accessor wired to another `let` or left out, or makes it the
- * store's call, or takes it out; a second façade below it would never be reached (pageRecordOf takes the first).
+ * A copy whose page.js makes `page` by `facade` (accessors, each over the name of its field unless `wire` names another,
+ * `'get glide'` or `'set dirty2'`; `skip`: fields it has no accessor for), as the `store`, or not at all (`none`); then
+ * each of `after`, an edit of page-loop.js made where its text stands once. `rows`: page-state.js's PAGE rows.
  */
 function recordCopy({ make = 'facade', wire = {}, rows = ROWS, skip = [], after = [] } = {}) {
-  let pageEdits;
-  if (OWN_RECORD) {
-    const call = `createPageState(${OWN_RECORD.args})`;
-    pageEdits = make === 'store' ? [['page.js', call, 'createPageState()']]
-      : make === 'none' ? [['page.js', `const ${OWN_RECORD.name} = ${call};\n`, ''], ['page.js', "\nimport { createPageState } from './page-state.js';", '']]
-        : [...Object.entries(wire).map(([k, to]) => {
-          const [kind, f] = k.split(' ');
-          return kind === 'get' ? ['page.js', `get ${f}() { return ${f}; }`, `get ${f}() { return ${to}; }`] : ['page.js', `set ${f}(v) { ${f} = v; }`, `set ${f}(v) { ${to} = v; }`];
-        }), ...skip.map((f) => ['page.js', `  get ${f}() { return ${f}; }, set ${f}(v) { ${f} = v; },\n`, ''])];
-  } else {
-    const acc = rows.filter(([f]) => !skip.includes(f)).map(([f]) => `get ${f}() { return ${wire['get ' + f] || f}; }, set ${f}(v) { ${wire['set ' + f] || f} = v; }`).join(', ');
-    const decl = make === 'facade' ? `const page = createPageState({ ${acc} });\n` : make === 'store' ? 'const page = createPageState();\n' : '';
-    pageEdits = [
-      ...(make === 'none' ? [] : [['page.js', "import { createPageLoop } from './page-loop.js';", "import { createPageLoop } from './page-loop.js';\nimport { createPageState } from './page-state.js';"]]),
-      ['page.js', 'pageLoop = createPageLoop({\n  stage2,', `${decl}pageLoop = createPageLoop({\n  page, stage2,`],
-    ];
-  }
-  const dir = treeWith([
-    ...pageEdits,
-    ['page-state.js', null, PAGE_STATE(rows)],
-    ['page-loop.js', '  const {\n    stage2,', '  const {\n    page,\n    stage2,'],
-  ]);
-  const f = path.join(dir, 'src', 'page-loop.js');
-  let s = fs.readFileSync(f, 'utf8');
-  for (const [from, to] of [['getGlide()', 'page.hand.glide'], ['setDirty2(false)', '(page.pane.dirty2 = false)'], ['setDirty2(true)', '(page.pane.dirty2 = true)']]) {
-    assert.ok(s.includes(from), `page-loop.js calls ${from}`);
-    s = s.split(from).join(to);
-  }
-  for (const [from, to] of after) {
-    assert.equal(s.split(from).length - 1, 1, `page-loop.js: the text to change stands once: ${from}`);
-    s = s.replace(from, () => to);
-  }
-  fs.writeFileSync(f, s);
-  return dir;
+  const accessors = ROWS.filter(([f]) => !skip.includes(f)).map(([f]) => `get ${f}() { return ${wire['get ' + f] || f}; }, set ${f}(v) { ${wire['set ' + f] || f} = v; }`).join(', ');
+  const own = `createPageState(${OWN_RECORD.args})`, call = make === 'store' ? 'createPageState()' : `createPageState({ ${accessors} })`;
+  const pageEdits = make === 'none' ? [['page.js', `const ${OWN_RECORD.name} = ${own};\n`, ''], ['page.js', "\nimport { createPageState } from './page-state.js';", '']]
+    : own === call ? [] : [['page.js', `const ${OWN_RECORD.name} = ${own};\n`, `const ${OWN_RECORD.name} = ${call};\n`]];
+  return treeWith([...pageEdits, ['page-state.js', null, PAGE_STATE(rows)], ...after.map(([from, to]) => ['page-loop.js', from, to])]);
 }
 // (the loop's write of dirty2 where the pattern is drawn at rest; and its read of glide in the governor's rest timer)
-const WRITE_AT_REST = ["    } else if ((getDirty2() || fstate.restSnap) && shown2()) {\n      (page.pane.dirty2 = false);", "    } else if ((getDirty2() || fstate.restSnap) && shown2()) {\n      (page.pane.dirty3 = false);"];
-const GATE_READ = ['if (!getModel() || getPhases().length > 0 || !!page.hand.glide ||', 'if (!getModel() || getPhases().length > 0 || !!page.hand.pendingSlide ||'];
+const WRITE_AT_REST = ['    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {\n      page.pane.dirty2 = false;', '    } else if ((page.pane.dirty2 || fstate.restSnap) && shown2()) {\n      page.pane.dirty3 = false;'];
+const GATE_READ = ['if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide ||', 'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.pendingSlide ||'];
 
 test('the record as page.js makes it: a façade rightly wired is one tape in every run, reads and writes through it alike', async () => {
   const runs = RUNS.map((r) => r.id);
@@ -353,14 +321,14 @@ test('the record as page.js makes it: a field read or written through another ke
   assert.equal(a, 'set dirty2 ← false'); assert.equal(b, 'set dirty3 ← false');
   [a, b] = await firstOf(recordCopy({ after: [GATE_READ] }));
   assert.match(a, /^get glide → /); assert.match(b, /^get pendingSlide → /);
-  // a field read through a record its PAGE row does not name (spec-state, section 6, risk 2): the loop throws in the
+  // a field read through a record the page does not have (spec-state, section 6, risk 2): the loop throws in the
   // governor's rest timer, loop.js reports it, and the tape says so where the read stood
-  [a, b] = await firstOf(recordCopy({ after: [[GATE_READ[0], GATE_READ[0].replace('page.hand.glide', 'page.view.glide')]] }));
+  [a, b] = await firstOf(recordCopy({ after: [[GATE_READ[0], GATE_READ[0].replace('page.hand.glide', 'page.hnad.glide')]] }));
   assert.match(a, /^get glide → /);
   assert.match(b, /^✗ (threw|reported) Cannot read properties of undefined \(reading 'glide'\)$/);
   // a façade with no accessor for a row of PAGE: the tree's createPageState throws as page.js makes the record, and the
   // run ends there, a tape like any other (not one that could not be made)
-  [a, b] = await firstOf(recordCopy({ rows: [...ROWS, ['phaseAt', 'figure']], skip: ['phaseAt'] }));
+  [a, b] = await firstOf(recordCopy({ skip: ['phaseAt'] }));
   assert.match(a, /^perf\.registerStage\(/);
   assert.equal(b, '✗ threw createPageState: no accessor for phaseAt');
   // the store (lane S on): reads and writes through the record are the same lines; one write to another field is named
@@ -374,7 +342,7 @@ test('the record as page.js makes it: a field read or written through another ke
   [a, b] = await firstOf(recordCopy({ make: 'store', after: [WRITE_AT_REST] }));
   assert.equal(a, 'set dirty2 ← false'); assert.equal(b, 'set dirty3 ← false');
   // the store with glide's row in another record: the loop's read of page.hand.glide finds nothing, and says nothing
-  [a, b] = await firstOf(recordCopy({ make: 'store', rows: [['glide', 'view'], ...ROWS.slice(1)] }));
+  [a, b] = await firstOf(recordCopy({ make: 'store', rows: ROWS.map(([f, rec]) => [f, f === 'glide' ? 'view' : rec]) }));
   assert.match(a, /^get glide → /); assert.doesNotMatch(b, /^get glide/);
   // the bag hands a `page` that page.js does not make: no record is made up for it (in the page it is no name at all)
   let unknown;
