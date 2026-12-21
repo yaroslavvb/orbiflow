@@ -1,6 +1,8 @@
 // wheel-route.js — Locks a trackpad slide stream's mode at start (preventing mid-coast Ctrl zoom takeover),
 // tracks live modifier keydown/keyup state so stuck OS/Chrome modifier flags (e.g. Alt/Option) never hijack
 // two-finger trackpad navigation into zoom, and passes real browser pinches.
+import { createWheelKind } from './wheel-kind.js';
+
 export const WHEEL_ROUTE = Object.freeze({ gap: 220 });
 
 const MOD_KEYS = {
@@ -10,6 +12,7 @@ const MOD_KEYS = {
   shift: (k) => k === 'Shift',
 };
 const MOD_FLAG = { ctrl: 'ctrlKey', alt: 'altKey', meta: 'metaKey', shift: 'shiftKey' };
+const MODS = Object.keys(MOD_FLAG);
 
 /**
  * Track live modifier key presses on a window/document so trusted WheelEvents carrying a stuck OS/browser
@@ -26,27 +29,13 @@ export function createModifierTracker(
     if (watching || !win || typeof win.addEventListener !== 'function') return;
     watching = true;
     win.addEventListener('keydown', (ev) => {
-      if (!ev) return;
-      const k = ev.key;
-      if (MOD_KEYS.ctrl(k)) down.ctrl = true;
-      else if (MOD_KEYS.alt(k)) down.alt = true;
-      else if (MOD_KEYS.meta(k)) down.meta = true;
-      else if (MOD_KEYS.shift(k)) down.shift = true;
+      if (ev) for (const mod of MODS) if (MOD_KEYS[mod](ev.key)) down[mod] = true;
     }, true);
     win.addEventListener('keyup', (ev) => {
-      if (!ev) return;
-      const k = ev.key;
-      if (MOD_KEYS.ctrl(k) || !ev.ctrlKey) down.ctrl = false;
-      if (MOD_KEYS.alt(k) || !ev.altKey) down.alt = false;
-      if (MOD_KEYS.meta(k) || !ev.metaKey) down.meta = false;
-      if (MOD_KEYS.shift(k) || !ev.shiftKey) down.shift = false;
+      if (ev) for (const mod of MODS) if (MOD_KEYS[mod](ev.key) || !ev[MOD_FLAG[mod]]) down[mod] = false;
     }, true);
     win.addEventListener('pointerdown', (ev) => {
-      if (!ev || ev.isTrusted !== true) return;
-      if (!ev.ctrlKey) down.ctrl = false;
-      if (!ev.altKey) down.alt = false;
-      if (!ev.metaKey) down.meta = false;
-      if (!ev.shiftKey) down.shift = false;
+      if (ev && ev.isTrusted === true) for (const mod of MODS) if (!ev[MOD_FLAG[mod]]) down[mod] = false;
     }, { capture: true, passive: true });
     win.addEventListener('blur', clearAll);
     if (doc && typeof doc.addEventListener === 'function') {
@@ -117,4 +106,42 @@ export function createWheelRoute({ gap = WHEEL_ROUTE.gap } = {}) {
     began: (t) => (t - last <= gap ? began : ''),
     stop() { last = -1e9; began = ''; },
   };
+}
+
+/**
+ * What each wheel event over a pane asks of it, read alike by the Pattern and the Surface. read(ev, t), t the event's
+ * own time, fills the reader:
+ *   kind                    'mouse' or 'pad' (wheel-kind.js)
+ *   pinch                   the browser's own pinch
+ *   ctrl, alt, meta, shift  is that key held
+ *   keyed                   is a zoom asked for by a pinch or by a key (zoomKey(): is the pane's own key for it down)
+ *   mouse                   a mouse's wheel with nothing held: it zooms
+ *   does                    'slide', 'zoom', 'none', or with Shift alone `shifted`
+ * A slide of two fingers does what it began as, to the end of its coast (his note of Wed 9 Dec 2026, 10:31: "when I
+ * release ... the trackpad on my laptop and I press down Control, it, uh, zooms in rapidly ... If I'm not touching,
+ * the Control should not zoom it in"): a key that comes down part-way makes no zoom, and no turn, of what is left of
+ * it, and a key let go ends the zoom or the turn it began. A pinch, and a mouse's notch, are no part of a slide: each
+ * does what it asks as it comes.
+ */
+export function createWheelReader({ zoomKey = () => false, shifted = 'slide' } = {}) {
+  const kinds = createWheelKind(), route = createWheelRoute();
+  const W = {
+    kind: '', pinch: false, ctrl: false, alt: false, meta: false, shift: false, keyed: false, mouse: false, does: '',
+    read(ev, t) {
+      const pinch = W.pinch = wheelIsPinch(ev);
+      // Keep browser trackpad pinches (ctrlKey + 120-notch wheelDeltaY) from poisoning kinds into 'mouse'.
+      W.kind = pinch ? 'pad' : kinds.kind(ev, t);
+      // On trusted browser events, wheelModHeld requires an observed keydown so a stuck OS/Chrome modifier flag
+      // (e.g. Option/Alt stuck after a global hotkey or tab switch) never hijacks two-finger trackpad pan/rotation into zoom.
+      W.ctrl = wheelModHeld(ev, 'ctrl'); W.alt = wheelModHeld(ev, 'alt'); W.meta = wheelModHeld(ev, 'meta'); W.shift = wheelModHeld(ev, 'shift');
+      W.keyed = !!(pinch || W.ctrl || W.alt || W.meta || zoomKey());
+      W.mouse = W.kind === 'mouse' && !W.keyed && !W.shift;
+      const want = W.keyed || W.mouse ? 'zoom' : W.shift ? shifted : 'slide';
+      const inSlide = route.began(t) === 'slide';
+      W.does = W.kind === 'mouse' || (!(inSlide && (ctrlHeld() || zoomKey())) && pinch) ? want : route.of(want, t);
+    },
+    /** Is the event just read one small step of the browser's pinch, dy px of it? (It zooms by a measure of its own.) */
+    pinched: (ev, dy) => W.pinch && !W.alt && !W.meta && !zoomKey() && ev.deltaMode === 0 && Math.abs(dy) < 40,
+  };
+  return W;
 }

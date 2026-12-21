@@ -6,6 +6,8 @@
 // left and right". So every slider has it now: those two, the rails of Unfold and of Zip it up, the Jets' viscosity
 // and Play's pace.
 
+import { wheelUnit } from './wheel-kind.js';
+
 /**
  * Two fingers going left or right over a slider move it; going up or down they scroll the page, as anywhere.
  *   over      what the fingers may be over: by default the slider's row of a card; a rail's whole strip, keys and all
@@ -18,7 +20,7 @@ export function wheelSlide(inp, { over = (inp.closest && inp.closest('.row')) ||
   let lock = '', sx = 0, sy = 0, value = null, rest = 0, px = 0, left = { shown: null, value: 0 };
   over.addEventListener('wheel', (ev) => {
     if (ev.ctrlKey || inp.disabled) return;                                 // (a pinch is no drag)
-    const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 120 : 1, dx = ev.deltaX * unit, dy = ev.deltaY * unit;
+    const unit = wheelUnit(ev), dx = ev.deltaX * unit, dy = ev.deltaY * unit;
     clearTimeout(rest);
     rest = setTimeout(() => { const moved = value !== null; lock = ''; sx = sy = 0; value = null; px = 0; if (moved) inp.dispatchEvent(new Event('change', { bubbles: true })); }, 180);
     if (!lock) { sx += dx; sy += dy; if (Math.abs(sx) + Math.abs(sy) >= 3) lock = Math.abs(sx) > Math.abs(sy) ? 'x' : 'y'; }

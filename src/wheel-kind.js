@@ -9,6 +9,9 @@ const activeWheelDelta = (ev, shiftX) => (shiftX
   ? (Number.isFinite(ev.wheelDeltaX) && ev.wheelDeltaX ? ev.wheelDeltaX : ev.wheelDeltaY)
   : ev.wheelDeltaY);
 
+/** The px in one of the wheel's own units: a line, a page, or a px already. (The pattern's slide has longer ones of its own.) */
+export const wheelUnit = (ev) => (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 120 : 1);
+
 /** One event alone: 'mouse', 'pad', or 'either' (it could be the one or the other). */
 export function wheelLooks(ev) {
   const shiftX = isShiftSwappedX(ev);

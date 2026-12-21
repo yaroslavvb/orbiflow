@@ -8,8 +8,8 @@ import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, TWIN_SPREAD, stampOf, trimTrail, atMost,
   RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
 } from './release.js';
-import { createWheelKind, wheelLooks, wheelZoom, wheelTurn } from './wheel-kind.js';
-import { createWheelRoute, wheelIsPinch, ctrlHeld, wheelModHeld } from './wheel-route.js';
+import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
+import { createWheelReader } from './wheel-route.js';
 
 /**
  * Wire pointer, wheel, inertia, two-finger pinch/rotate, and Safari gesture listeners onto `canvas` and `D`.
@@ -1294,33 +1294,15 @@ export function attachPatternGestures(
   /** A wheel event over the disc: true if it was taken (the page then scrolls nothing). */
   // (D.stop does not end a wheel's stream: a coast that still comes after the picture was stopped, by a press or by
   //  a new surface, is the same coast, and a key that is down by then should make no zoom of it either)
-  const wheelOf = createWheelKind(), wheelRoute = createWheelRoute();
-  D.wheelKind = () => lastWheelKind;
-  let lastWheelKind = '';
+  const asked = createWheelReader({ zoomKey: isWheelZoomKey, shifted: 'turn' });
+  D.wheelKind = () => asked.kind;
   D.wheel = (ev) => {
     const r = wheeling || zooming || turning ? getWheelRect() : getRect();
     // (a mouse's wheel, or two fingers on a trackpad: every event is read, so that a swipe is one stream)
     const tRecv = performance.now();
     const tWheel = Number.isFinite(ev.timeStamp) ? ev.timeStamp : tRecv;
-    const pinch = wheelIsPinch(ev);
-    // Keep browser trackpad pinches (ctrlKey + 120-notch wheelDeltaY) from poisoning wheelOf into 'mouse'.
-    lastWheelKind = pinch ? 'pad' : wheelOf.kind(ev, tWheel);
-    const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    // A slide of two fingers does what it began as, to the end of its coast (wheel-route.js; his note of Wed 9 Dec
-    // 2026, 10:31: "when I release ... the trackpad on my laptop and I press down Control, it, uh, zooms in rapidly
-    // ... If I'm not touching, the Control should not zoom it in"): a key that comes down part-way makes no zoom, and
-    // no turn, of what is left of it, and a key let go ends the zoom or the turn it began. A pinch, and a mouse's
-    // notch, are no part of a slide: each does what it asks as it comes.
-    // On trusted browser events, wheelModHeld requires an observed keydown so a stuck OS/Chrome modifier flag
-    // (e.g. Option/Alt stuck after a global hotkey or tab switch) never hijacks two-finger trackpad pan/rotation into zoom.
-    const ctrlZoom = wheelModHeld(ev, 'ctrl');
-    const altZoom = wheelModHeld(ev, 'alt');
-    const metaZoom = wheelModHeld(ev, 'meta');
-    const shiftTurn = wheelModHeld(ev, 'shift');
-    const keyed = !!(pinch || ctrlZoom || altZoom || metaZoom || isWheelZoomKey());
-    const want = shiftTurn && !keyed ? 'turn' : (lastWheelKind === 'mouse' && !shiftTurn) || keyed ? 'zoom' : 'slide';
-    const inSlide = wheelRoute.began(tWheel) === 'slide';
-    const does = lastWheelKind === 'mouse' || (!(inSlide && (ctrlHeld() || isWheelZoomKey())) && pinch) ? want : wheelRoute.of(want, tWheel);
+    asked.read(ev, tWheel);
+    const { does, keyed, shift } = asked, x = ev.clientX - r.left, y = ev.clientY - r.top;
     if (does === 'none') {
       if (x < 0 || x > r.width || y < 0 || y > r.height) return false;
       ev.preventDefault();
@@ -1339,7 +1321,7 @@ export function attachPatternGestures(
       if (x < 0 || x > r.width || y < 0 || y > r.height) return false;
       ev.preventDefault();
       if (pts.size || D.kind === 'B' || D.lockY) return true;
-      if (lastWheelKind === 'mouse') {
+      if (asked.kind === 'mouse') {
         const dTurn = wheelTurn(ev);
         if (!dTurn) return true;
         clearTimeout(shiftRest);
@@ -1351,8 +1333,7 @@ export function attachPatternGestures(
         queueTurn(dTurn, ax, ay);
         return true;
       }
-      const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 120 : 1;
-      const d = Math.max(-240, Math.min(240, (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) * unit));
+      const d = Math.max(-240, Math.min(240, (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) * wheelUnit(ev)));
       if (!d) return true;
       gest.x = x; gest.y = y; gTurnBurst.push(0, 0, d * SHIFT_TURN, 0, tWheel, tRecv);
       clearTimeout(shiftRest);
@@ -1364,40 +1345,38 @@ export function attachPatternGestures(
     // it's scrolling up and down in the pattern view, but it should zoom in and out instead." So a mouse's wheel
     // zooms with no key held, about the point under the pointer, a notch at a time (wheel-kind.js tells it from two
     // fingers on a trackpad, which slide the picture as before).
-    const mouse = lastWheelKind === 'mouse' && !keyed && !shiftTurn;
-    const smoothMouse = lastWheelKind === 'mouse' && !pinch && !ctrlZoom;
     if (does === 'zoom') {
       const box = Number.isFinite(r.width) && Number.isFinite(r.height) ? r : getRect();
       const bx = ev.clientX - box.left, by = ev.clientY - box.top;
       const inBox = bx >= 0 && bx <= box.width && by >= 0 && by <= box.height;
       if (!inBox) return false;
       ev.preventDefault();
-      const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 120 : 1;
-      const dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
+      const dy = Math.max(-1600, Math.min(1600, ev.deltaY * wheelUnit(ev)));
       if (!dy) return true;
-      const isPinch = pinch && !altZoom && !metaZoom && !isWheelZoomKey() && ev.deltaMode === 0 && Math.abs(dy) < 40;
-      const ctrlMouse = !isPinch && ctrlZoom && wheelLooks(ev) === 'mouse';
-      const dLogZ = (mouse || ctrlMouse) ? wheelZoom(ev) : isPinch ? -dy * 0.01 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
+      const isPinch = asked.pinched(ev, dy);
+      // (notches: a mouse's wheel, with Control held or with nothing)
+      const notched = asked.mouse || (!isPinch && asked.ctrl && wheelLooks(ev) === 'mouse');
+      const dLogZ = notched ? wheelZoom(ev) : isPinch ? -dy * 0.01 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
       // Mouse-wheel zoom anchors at the pointer anywhere in the canvas for Euclidean and Hyperbolic charts (including
       // on/outside the Poincaré or Klein disc boundary for pure Euclidean zoom), along the strip centerline on band,
       // and center-only on curved spheres.
-      const rolls = (mouse || ctrlMouse) && (D.kind === 'S' && D.sphereChart !== 'peirce');
+      const rolls = notched && (D.kind === 'S' && D.sphereChart !== 'peirce');
       const freeAnchor = !rolls && (D.kind === 'E' || D.kind === 'H');
-      const [ax, ay] = (mouse || ctrlMouse) && onBand()
+      const [ax, ay] = notched && onBand()
         ? (geom().upright ? [getCx(), by] : [bx, getCy()])
         : (freeAnchor || (!rolls && D.toPoint(bx, by))) ? [bx, D.lockY ? getCy() : by] : [getCx(), getCy()];
-      if (mouse || ctrlMouse) {
+      if (notched) {
         gest.turn = 0;
         if (wheeling) { wheeling = false; clearPan(); wPrev = 0; clearSwipeTrack(); }
       }
       run = null;
-      queueZoom(dLogZ, ax, ay, (smoothMouse || ctrlMouse) ? 1 : steppedShare(tWheel, does), 'wheel', tWheel, tRecv);
+      queueZoom(dLogZ, ax, ay, notched || (asked.kind === 'mouse' && !asked.ctrl) ? 1 : steppedShare(tWheel, does), 'wheel', tWheel, tRecv);
       return true;
     }
     const at = D.toPoint(x, y);
     // (a slide that goes on under a key that came down part-way: off the picture it moves nothing, and is still
     //  kept from the browser, which would zoom the page for a wheel with Control)
-    if (!at) { if (!keyed && !shiftTurn) return false; if (x < 0 || x > r.width || y < 0 || y > r.height) return false; ev.preventDefault(); return true; }
+    if (!at) { if (!keyed && !shift) return false; if (x < 0 || x > r.width || y < 0 || y > r.height) return false; ev.preventDefault(); return true; }
     ev.preventDefault();
     const unit = ev.deltaMode === 1 ? 30 : ev.deltaMode === 2 ? 300 : 1, dx = Math.max(-2000, Math.min(2000, ev.deltaX * unit)), dy = D.lockY ? 0 : Math.max(-2000, Math.min(2000, ev.deltaY * unit));
     if (!dx && !dy) return true;
