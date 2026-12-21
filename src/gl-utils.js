@@ -96,6 +96,9 @@ float hypEdgeFade() {
   return 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z);
 }`;
 
+/** How light a globe is at the place pScreen of its face (z towards the eye): lit from the upper left. */
+export const GLOBE_SHADE_GLSL = 'mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0))';
+
 /** Whether the window's first pointer is a coarse one. */
 export const coarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 /** Whether this is a screen for fingers: a coarse pointer, or touch points and no fine pointer. */
@@ -188,7 +191,8 @@ export function stageProgramSpec(gl, [vsSrc, fsSrc, uboOpts = false]) {
   return { prog, vs, fs, usesWallUbo, usesSplatUbo, label };
 }
 
-function bindUbo(gl, prog, name, slot) {
+/** The program's block of that name, if it has one, reads the buffer at `slot`. */
+export function bindUbo(gl, prog, name, slot) {
   if (typeof gl.getUniformBlockIndex !== 'function' || typeof gl.uniformBlockBinding !== 'function') return;
   const idx = gl.getUniformBlockIndex(prog, name);
   if (idx !== gl.INVALID_INDEX && idx !== undefined) gl.uniformBlockBinding(prog, idx, slot);

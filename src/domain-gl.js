@@ -20,7 +20,7 @@ import { bandMaxTravelPx, blurOnsetRamp, parseCssColor, rampedMotion, rgbaOverGr
 import { mirrorInk4 } from './marks.js';
 import { apply3, rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
-  GLSL_HEAD, QUAD_VS, SRGB_GLSL,
+  GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL,
   compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, touchScreen,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
@@ -445,7 +445,7 @@ void main() {
       }
       float pz = sqrt(max(1e-5, 1.0 - r2));
       vec3 pScreen = vec3(u, pz);
-      globeShade = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));
+      globeShade = ${GLOBE_SHADE_GLSL};
       vec3 q = uRiemannT * pScreen;
       float denom = riemannDenom(q);
       float invD = 1.0 / denom;

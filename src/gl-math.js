@@ -119,6 +119,12 @@ export function invIso(kind, M) {
   return [d * k, -b * k, -(d * x - b * y) * k, -c * k, a * k, -(a * y - c * x) * k, 0, 0, 1];
 }
 
+/** The angle of the turn between two rotations (row-major 3x3), two views of a globe, in [0, pi]. */
+export function turnBetween(A, B) {
+  const tr = A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3] + A[4] * B[4] + A[5] * B[5] + A[6] * B[6] + A[7] * B[7] + A[8] * B[8];
+  return Math.acos(Math.max(-1, Math.min(1, 0.5 * (tr - 1))));
+}
+
 /** The rotation by |w| radians about the axis w (Rodrigues: exp([w]x)), as a new row-major 3x3 array; the identity when |w| is not above 1e-12. */
 export function rodrigues(wx, wy, wz) {
   const th = Math.hypot(wx, wy, wz);

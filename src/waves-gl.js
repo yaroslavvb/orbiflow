@@ -24,10 +24,10 @@ import { BAND_ID } from './chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
-import { inv3, mul3, toColMajor3 } from './gl-math.js';
+import { inv3, mul3, toColMajor3, turnBetween } from './gl-math.js';
 import {
-  GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer,
-  createColorTex, attachTex2D, coarsePointer,
+  GLSL_HEAD, QUAD_VS, SRGB_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
+  createGlBuffer, createColorTex, attachTex2D, coarsePointer,
 } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
@@ -154,6 +154,18 @@ vec4 water(vec4 acc, float cov, float soft, float globe) {
   col = mix(ground, col, soft);
   return vec4(col * cov, cov);
 }`;
+
+// A chart whose picture is a disc: how much of the pixel is inside, and how its colour comes up behind the rim.
+const LIMB_GLSL = `    float distRim = length(pos - uCenter) - uRpx;
+    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
+    if (cov <= 0.002) discard;
+    soft = smoothstep(0.0, 2.0, -distRim * uDpr);
+`;
+// Its place there as uv and r2, one on the rim or past it brought inside.
+const INSIDE_GLSL = `    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+    float r2 = dot(uv, uv);
+    if (r2 >= 1.0) { uv *= inversesqrt(r2) * 0.9999; r2 = dot(uv, uv); }
+`;
 
 const HYP_SCREEN_TO_Q_GLSL = DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `vec3 fromDisc(vec2 z) {
   float r2 = dot(z, z);
@@ -313,11 +325,7 @@ void main() {
   if (uEuclidChart == 0) {
     wp = vec2((pos.x - uCenter.x) / uScaleE, -(pos.y - uCenter.y) / uScaleE);
   } else if (uEuclidChart == 1) {
-    float distRim = length(pos - uCenter) - uRpx;
-    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-    if (cov <= 0.002) discard;
-    soft = smoothstep(0.0, 2.0, -distRim * uDpr);
-    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+${LIMB_GLSL}    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(u, u);
     if (r2 > 0.9994) {
       u *= inversesqrt(r2) * sqrt(0.9994);
@@ -328,18 +336,14 @@ void main() {
     scale = (uRpx / max(1e-3, uEuclidParam.x)) * left;
     if (left < 0.03) far = smoothstep(0.002, 0.030, left);
   } else if (uEuclidChart == 2) {
-    float distRim = length(pos - uCenter) - uRpx;
-    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-    if (cov <= 0.002) discard;
-    soft = smoothstep(0.0, 2.0, -distRim * uDpr);
-    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+${LIMB_GLSL}    vec2 u = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(u, u);
     if (r2 >= 1.0) {
       u *= inversesqrt(r2) * 0.9999;
       r2 = dot(u, u);
     }
     vec3 pScreen = vec3(u, sqrt(max(0.0, 1.0 - r2)));
-    globe = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));
+    globe = ${GLOBE_SHADE_GLSL};
     vec3 qRiem = uRiemannT * pScreen;
     float denom = riemannDenom(qRiem);
     wp = uEuclidParam.x * riemannPlane(qRiem, denom);
@@ -408,11 +412,7 @@ void main() {
   float upp = 1.0;
   vec3 pScreen;
   if (uSphereChart == 0 || uSphereChart == 3 || uSphereChart == 4) {
-    float distRim = length(pos - uCenter) - uRpx;
-    cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
-    if (cov <= 0.002) discard;
-    soft = smoothstep(0.0, 2.0, -distRim * uDpr);
-    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+${LIMB_GLSL}    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
     float r2 = dot(uv, uv);
     if (r2 >= 1.0) {
       uv *= inversesqrt(r2) * 0.9999;
@@ -420,7 +420,7 @@ void main() {
     }
     if (uSphereChart == 0) {
       pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
-      globe = mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0));
+      globe = ${GLOBE_SHADE_GLSL};
       // (a globe is seen edge on at its limb: a pixel there is a long way round)
       upp = 1.0 / (uRpx * uDpr * max(0.04, pScreen.z));
     } else if (uSphereChart == 3) {
@@ -605,24 +605,15 @@ uniform mat3 uPrevFromNow;
   setup: `  vec3 pScreen;
   vec2 baseZ = vec2(0.0);
   if (uSphereChart == 0) {
-    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
-    float r2 = dot(uv, uv);
-    if (r2 >= 1.0) { uv *= inversesqrt(r2) * 0.9999; r2 = dot(uv, uv); }
-    pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
+${INSIDE_GLSL}    pScreen = vec3(uv, sqrt(max(0.0, 1.0 - r2)));
   } else if (uSphereChart == 1) {
     vec2 uv = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     float r2 = dot(uv, uv);
     pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
   } else if (uSphereChart == 3) {
-    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
-    float r2 = dot(uv, uv);
-    if (r2 >= 1.0) { uv *= inversesqrt(r2) * 0.9999; r2 = dot(uv, uv); }
-    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
+${INSIDE_GLSL}    pScreen = vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
   } else if (uSphereChart == 4) {
-    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
-    float r2 = dot(uv, uv);
-    if (r2 >= 1.0) { uv *= inversesqrt(r2) * 0.9999; r2 = dot(uv, uv); }
-    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
+${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2);
   } else {
     baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
     pScreen = peirceToS2(baseZ - uPeircePan);
@@ -689,6 +680,9 @@ export function shortGlobeTaps(step) {
   return step > 0 && step <= 6 ? Math.max(4, Math.ceil(1.5 * step)) : 0;
 }
 
+/** How many moments the first of two passes lays along a step of so many px. */
+const tentTaps = (travel, slow) => (slow ? (travel <= 24 ? 5 : travel <= 54 ? 7 : 9) : travel <= 12 ? 5 : travel <= 28 ? 7 : travel <= 52 ? 9 : travel <= 84 ? 11 : 13);
+
 const SOURCES = { H: FS_H, E: FS_E, S: FS_S };
 const BLUR_SOURCES = { H: BLUR_H, E: BLUR_E, S: BLUR_S };
 const DEFAULT_RIEMANN = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -742,11 +736,16 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       }
     }
   }
-  function bindMainBlocks(p) {
-    const srcAt = gl.getUniformBlockIndex(p.prog, 'SrcBlock');
-    if (srcAt !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, srcAt, 1);
-    const frameAt = gl.getUniformBlockIndex(p.prog, 'SrcFrameBlock');
-    if (frameAt !== gl.INVALID_INDEX) gl.uniformBlockBinding(p.prog, frameAt, 2);
+  function keepProgram(kind, cache, p, isMain) {
+    frameCompiles++; log.totalCompiles++;
+    if (isMain) { bindUbo(gl, p.prog, 'SrcBlock', 1); bindUbo(gl, p.prog, 'SrcFrameBlock', 2); }
+    cache[kind] = p;
+  }
+  function tellUnbuilt(kind, err, isMain) {
+    if (isMain) log.failed = `${kind}: ${String(err && err.message ? err.message : err).slice(0, 300)}`;
+    if (typeof console === 'undefined') return;
+    if (isMain) console.warn('The Ripples\' shader did not build:', log.failed);
+    else console.warn('The Ripples blur shader did not build:', err);
   }
   function stageBlur(kind) {
     if (!gl || !BLUR_SOURCES[kind] || blurProgs[kind] !== undefined || stagedBlur[kind] || compilingBlur[kind]) return;
@@ -775,20 +774,13 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         onDone([p]) {
           delete cmap[kind];
           if (lost || !gl || !ready) return;
-          frameCompiles++; log.totalCompiles++;
-          if (isMain) bindMainBlocks(p);
-          cache[kind] = p;
+          keepProgram(kind, cache, p, isMain);
           if (isMain && onShadersReady) onShadersReady();
         },
         onError(err) {
           delete cmap[kind];
           cache[kind] = null;
-          if (isMain) {
-            log.failed = `${kind}: ${String(err && err.message ? err.message : err).slice(0, 300)}`;
-            if (typeof console !== 'undefined') console.warn('The Ripples\' shader did not build:', log.failed);
-          } else if (typeof console !== 'undefined') {
-            console.warn('The Ripples blur shader did not build:', err);
-          }
+          tellUnbuilt(kind, err, isMain);
         },
         onCancel() {
           delete cmap[kind];
@@ -796,32 +788,14 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       });
       return null;
     }
-    if (!isMain && stagedBlur[kind]) {
-      const st = stagedBlur[kind];
-      delete stagedBlur[kind];
-      cache[kind] = null;
-      try {
-        cache[kind] = finalizeStagedProgram(gl, st);
-        frameCompiles++; log.totalCompiles++;
-      } catch (err) {
-        cleanupStagedPrograms(gl, [st]);
-        if (typeof console !== 'undefined') console.warn('The Ripples blur shader did not build:', err);
-      }
-      return cache[kind];
-    }
+    const staged = isMain ? null : stagedBlur[kind];
+    if (staged) delete stagedBlur[kind];
     cache[kind] = null;
     try {
-      const p = compileProgramWithUniforms(gl, VS, srcText, { wall: isMain && kind === 'H', label: 'waves-gl' });
-      frameCompiles++; log.totalCompiles++;
-      if (isMain) bindMainBlocks(p);
-      cache[kind] = p;
+      keepProgram(kind, cache, staged ? finalizeStagedProgram(gl, staged) : compileProgramWithUniforms(gl, VS, srcText, { wall: isMain && kind === 'H', label: 'waves-gl' }), isMain);
     } catch (err) {
-      if (isMain) {
-        log.failed = `${kind}: ${String(err && err.message ? err.message : err).slice(0, 300)}`;
-        if (typeof console !== 'undefined') console.warn('The Ripples\' shader did not build:', log.failed);
-      } else if (typeof console !== 'undefined') {
-        console.warn('The Ripples blur shader did not build:', err);
-      }
+      if (staged) cleanupStagedPrograms(gl, [staged]);
+      tellUnbuilt(kind, err, isMain);
     }
     return cache[kind];
   }
@@ -904,9 +878,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     cancelWarm(); cancelCompiles();
     lost = false; tried = false; ready = false; vao = null; wallUbo = null; srcUbo = null; frameUbo = null; wallsOf = null; shutFbo = null; shutTmpFbo = null;
     shutPool.length = 0; shutTmpPool.length = 0;
-    for (const k of Object.keys(progs)) delete progs[k];
-    for (const k of Object.keys(blurProgs)) delete blurProgs[k];
-    for (const k of Object.keys(stagedBlur)) delete stagedBlur[k];
+    for (const map of [progs, blurProgs, stagedBlur]) for (const k of Object.keys(map)) delete map[k];
     if (active && init() && last) api.render(last);
   });
 
@@ -952,6 +924,140 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     else gl.uniform4f(u.uEuclidParam, 0, 0, 0, 0);
     mat.set((Ge && Ge.riemannView) || DEFAULT_RIEMANN);
     gl.uniformMatrix3fv(u.uRiemannT, false, mat);
+  }
+
+  /**
+   * This moment's rings in the card's two blocks. -> how many there are.
+   * On a globe (`globeView`: its view; null in any other chart) only the front hemisphere enters the source texture.
+   * Even a shutter sample near the rim reads that same texture. Cull an annulus only when its entire padded support
+   * lies on the far side.
+   */
+  function uploadRings(packed, globeView) {
+    let count = 0;
+    for (let i = 0; i < packed; i++) {
+      const j = 4 * i;
+      if (globeView) {
+        const z = globeView[6] * A[j] + globeView[7] * A[j + 1] + globeView[8] * A[j + 2];
+        if (behindGlobe(z, B[j], B[j + 1])) continue;
+      }
+      const o = 4 * count++;
+      src[o] = A[j]; src[o + 1] = A[j + 1]; src[o + 2] = A[j + 2]; src[o + 3] = A[j + 3];
+      const b = 4 * WAVE_ROOM + o;
+      src[b] = B[j]; src[b + 1] = B[j + 1]; src[b + 2] = B[j + 2]; src[b + 3] = B[j + 3];
+      srcFrame[o] = C[j]; srcFrame[o + 1] = C[j + 1]; srcFrame[o + 2] = C[j + 2]; srcFrame[o + 3] = C[j + 3];
+      srcFrame[b] = D[j]; srcFrame[b + 1] = D[j + 1]; srcFrame[b + 2] = D[j + 2]; srcFrame[b + 3] = D[j + 3];
+    }
+    if (count > 0) {
+      const n4 = 4 * count, halfOff = 4 * WAVE_ROOM;
+      gl.bindBuffer(gl.UNIFORM_BUFFER, srcUbo);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, src.subarray(0, n4));
+      gl.bufferSubData(gl.UNIFORM_BUFFER, halfOff * 4, src.subarray(halfOff, halfOff + n4));
+      gl.bindBuffer(gl.UNIFORM_BUFFER, frameUbo);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, srcFrame.subarray(0, n4));
+      gl.bufferSubData(gl.UNIFORM_BUFFER, halfOff * 4, srcFrame.subarray(halfOff, halfOff + n4));
+      gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+    }
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, srcUbo);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, frameUbo);
+    return count;
+  }
+  /** The rings' measures, their inks, and how strong and how fine they are drawn. */
+  function setLook(u, set, dark, drawDpr) {
+    gl.uniform4f(u.uRing, set.gap, set.width, Math.max(1, Math.round(WAVE_TUNE.crests)), WAVE_TUNE.fall);
+    // (on a dark ground the brighter of an ink's two tones, on a light one the deeper)
+    if (inkDark !== dark) {
+      inkDark = dark;
+      for (let i = 0; i < INKS; i++) { const c = dark ? JET_INKS[i].b : JET_INKS[i].a; inkBuf[3 * i] = c[0]; inkBuf[3 * i + 1] = c[1]; inkBuf[3 * i + 2] = c[2]; }
+    }
+    gl.uniform3fv(u.uInk, inkBuf);
+    gl.uniform1f(u.uDark, dark ? 1 : 0);
+    gl.uniform4f(u.uLook, Math.max(0.5, Number(WAVE_TUNE.px) || 3.2) * drawDpr, Math.max(0, Number(WAVE_TUNE.wake) || 0), Number.isFinite(WAVE_TUNE.gain) ? WAVE_TUNE.gain : 1, WAVE_TUNE.spiral > 0.5 ? 1 : 0);
+    gl.uniform1f(u.uDpr, drawDpr);
+  }
+  function setHypUniforms(u, G) {
+    gl.uniform2f(u.uCenter, G.cx, G.cy);
+    gl.uniform1f(u.uRpx, G.deep ? 1 : G.Rpx);
+    gl.uniform1i(u.uChart, G.chartId);
+    gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
+  }
+  function setSphereUniforms(u, Gs) {
+    gl.uniform2f(u.uCenter, Gs.cx, Gs.cy);
+    gl.uniform1f(u.uRpx, Gs.Rpx);
+    gl.uniform1i(u.uSphereChart, Gs.chartId);
+    gl.uniform1f(u.uSphereScale, Gs.S);
+    gl.uniform2f(u.uPeircePan, Gs.ox, Gs.oy);
+  }
+  /** Where a pixel is on the surface: the chart, and the ground. */
+  function setGround(u, domain, picToDom, view) {
+    if (domain.kind === 'H') {
+      packWalls(domain);
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
+      setHypUniforms(u, view.geom);
+      bindDeepUniforms(gl, u, view.geom);
+      gl.uniformMatrix3fv(u.uPicToDom, false, colMajor(picToDom.M));
+      gl.uniform1i(u.uWallCount, wallCount);
+      gl.uniform1i(u.uMaxFoldSteps, maxFoldSteps);
+      gl.uniform1f(u.uInradiusCosh, inradiusCosh);
+    } else if (domain.kind === 'E') {
+      const Vi = picToDom.Vi;
+      setEuclidUniforms(u, view, view.euclidGeom);
+      gl.uniform4f(u.uVi0, Vi[0], Vi[1], Vi[2], 0);
+      gl.uniform4f(u.uVi1, Vi[3], Vi[4], Vi[5], 0);
+      gl.uniform4f(u.uInv, domain.inv[0], domain.inv[1], domain.inv[2], domain.inv[3]);
+      gl.uniform2f(u.uE1, domain.e1[0], domain.e1[1]);
+      gl.uniform2f(u.uE2, domain.e2[0], domain.e2[1]);
+      gl.uniform1i(u.uFrieze, domain.frieze ? 1 : 0);
+      gl.uniform1f(u.uStripHalf, domain.stripHalf || 0);
+      gl.uniform1f(u.uRosette, domain.rosette ? 1 : 0);
+    } else {
+      setSphereUniforms(u, view.sphereGeom);
+      // (the picture's view takes the sphere to the screen; its transpose brings a point of the screen back)
+      mat.set(picToDom.view);
+      gl.uniformMatrix3fv(u.uPicToDom, false, mat);
+    }
+  }
+  /** The picture's step since the frame before (`bef`), told to the blur's program. -> how far it goes on the screen, CSS px. */
+  function setStep(bu, { W, H, domain, picToDom, view }, bef) {
+    if (domain.kind === 'H') {
+      const G = view.geom;
+      setHypUniforms(bu, G);
+      // The shutter looks back: at a place it wants what stood there on the way from the frame before, and that
+      // is now farther on, where the step carried it. So the map given is the step itself (before -> now), and the
+      // taps walk from the place along it. (Until Sat 12 Dec 2026 the map was its inverse and the taps took what
+      // was still to come: the smear lay ahead of the picture by a frame, tools/perf/motion-naturalness.mjs.)
+      const P = bef.M || picToDom.M, Q = picToDom.M;
+      mul3(inv3(Q, scratchA), P, scratchB);
+      gl.uniformMatrix3fv(bu.uPrevFromNow, false, colMajor(scratchB));
+      const d0 = Math.acosh(Math.max(1, scratchB[8]));
+      const dRot = Math.abs(Math.atan2(scratchB[3] - scratchB[1], scratchB[0] + scratchB[4]));
+      return (d0 + dRot) * (G.chartId === 1 || G.chartId === BAND_ID ? G.S : G.Rpx);
+    }
+    if (domain.kind === 'E') {
+      const Ge = view.euclidGeom, Vi = picToDom.Vi, Vb = bef.Vi || Vi;
+      setEuclidUniforms(bu, view, Ge);
+      // (the step itself, before -> now, as on the hyperbolic plane above: inv(Vi) Vb)
+      const dV = (Vi[0] * Vi[4] - Vi[1] * Vi[3]) || 1;
+      const iv0 = Vi[4] / dV, iv1 = -Vi[1] / dV, iv3 = -Vi[3] / dV, iv4 = Vi[0] / dV;
+      const iDx = -(iv0 * Vi[2] + iv1 * Vi[5]), iDy = -(iv3 * Vi[2] + iv4 * Vi[5]);
+      gl.uniform4f(bu.uPrevVi0, iv0 * Vb[0] + iv1 * Vb[3], iv0 * Vb[1] + iv1 * Vb[4], iv0 * Vb[2] + iv1 * Vb[5] + iDx, 0);
+      gl.uniform4f(bu.uPrevVi1, iv3 * Vb[0] + iv4 * Vb[3], iv3 * Vb[1] + iv4 * Vb[4], iv3 * Vb[2] + iv4 * Vb[5] + iDy, 0);
+      const rvPrev = bef.riemannView || DEFAULT_RIEMANN;
+      gl.uniformMatrix3fv(bu.uPrevRiemannT, false, toColMajor3(rvPrev, mat2));
+      const scE = (Ge && Ge.chartId === 2 && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
+      const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
+      const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
+      return Math.max(dPan + dRot, turnBetween((Ge && Ge.riemannView) || DEFAULT_RIEMANN, rvPrev) * ((Ge && Ge.Rpx) || view.Rpx || 0));
+    }
+    const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
+    setSphereUniforms(bu, Gs);
+    const prevPan = bef.peircePan || [Gs.ox, Gs.oy];
+    // (the step itself here too: the square's slide carried on by as much again, and the turn before -> now)
+    gl.uniform2f(bu.uPrevPeircePan, 2 * Gs.ox - prevPan[0], 2 * Gs.oy - prevPan[1]);
+    // mat = Vb * V^T so GLSL mat * pScreen computes V * Vb^T * pScreen: where what stood at pScreen a frame ago stands now
+    mul3(Vb, toColMajor3(V, scratchA), mat);
+    gl.uniformMatrix3fv(bu.uPrevFromNow, false, mat);
+    const panPx = Math.hypot(Gs.ox - prevPan[0], Gs.oy - prevPan[1]) * Gs.S;
+    return Math.max(turnBetween(V, Vb) * (Gs.chartId === 0 ? Gs.Rpx : (Gs.chartId === 3 || Gs.chartId === 4 ? 0.5 * Gs.Rpx : Gs.S)), panPx);
   }
 
   const api = {
@@ -1013,181 +1119,37 @@ export function createWavesGL(overlayCanvas, opts = {}) {
 
       // ---- this moment's rings
       const packed = packWaves(set, args.t === undefined ? null : args.t, A, B, C, D);
-      // On a globe only the front hemisphere enters the source texture.
-      // Even a shutter sample near the rim reads that same texture. Cull an
-      // annulus only when its entire padded support lies on the far side.
       const globeView = K === 'S' && view.sphereGeom.chartId === 0 ? picToDom.view : null;
-      let count = 0;
-      for (let i = 0; i < packed; i++) {
-        const j = 4 * i;
-        if (globeView) {
-          const z = globeView[6] * A[j] + globeView[7] * A[j + 1] + globeView[8] * A[j + 2];
-          if (behindGlobe(z, B[j], B[j + 1])) continue;
-        }
-        const o = 4 * count++;
-        src[o] = A[j]; src[o + 1] = A[j + 1]; src[o + 2] = A[j + 2]; src[o + 3] = A[j + 3];
-        const b = 4 * WAVE_ROOM + o;
-        src[b] = B[j]; src[b + 1] = B[j + 1]; src[b + 2] = B[j + 2]; src[b + 3] = B[j + 3];
-        srcFrame[o] = C[j]; srcFrame[o + 1] = C[j + 1]; srcFrame[o + 2] = C[j + 2]; srcFrame[o + 3] = C[j + 3];
-        srcFrame[b] = D[j]; srcFrame[b + 1] = D[j + 1]; srcFrame[b + 2] = D[j + 2]; srcFrame[b + 3] = D[j + 3];
-      }
-      if (count > 0) {
-        const n4 = 4 * count, halfOff = 4 * WAVE_ROOM;
-        gl.bindBuffer(gl.UNIFORM_BUFFER, srcUbo);
-        gl.bufferSubData(gl.UNIFORM_BUFFER, 0, src.subarray(0, n4));
-        gl.bufferSubData(gl.UNIFORM_BUFFER, halfOff * 4, src.subarray(halfOff, halfOff + n4));
-        gl.bindBuffer(gl.UNIFORM_BUFFER, frameUbo);
-        gl.bufferSubData(gl.UNIFORM_BUFFER, 0, srcFrame.subarray(0, n4));
-        gl.bufferSubData(gl.UNIFORM_BUFFER, halfOff * 4, srcFrame.subarray(halfOff, halfOff + n4));
-        gl.bindBuffer(gl.UNIFORM_BUFFER, null);
-      }
-      gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, srcUbo);
-      gl.bindBufferBase(gl.UNIFORM_BUFFER, 2, frameUbo);
+      const count = uploadRings(packed, globeView);
       gl.uniform1i(u.uCount, count);
-      gl.uniform4f(u.uRing, set.gap, set.width, Math.max(1, Math.round(WAVE_TUNE.crests)), WAVE_TUNE.fall);
-      // (on a dark ground the brighter of an ink's two tones, on a light one the deeper)
-      if (inkDark !== dark) {
-        inkDark = dark;
-        for (let i = 0; i < INKS; i++) { const c = dark ? JET_INKS[i].b : JET_INKS[i].a; inkBuf[3 * i] = c[0]; inkBuf[3 * i + 1] = c[1]; inkBuf[3 * i + 2] = c[2]; }
-      }
-      gl.uniform3fv(u.uInk, inkBuf);
-      gl.uniform1f(u.uDark, dark ? 1 : 0);
       const drawDpr = drawW / W;
-      gl.uniform4f(u.uLook, Math.max(0.5, Number(WAVE_TUNE.px) || 3.2) * drawDpr, Math.max(0, Number(WAVE_TUNE.wake) || 0), Number.isFinite(WAVE_TUNE.gain) ? WAVE_TUNE.gain : 1, WAVE_TUNE.spiral > 0.5 ? 1 : 0);
-      gl.uniform1f(u.uDpr, drawDpr);
+      setLook(u, set, dark, drawDpr);
       gl.uniform2f(u.uSize, W, H);
       gl.uniform2f(u.uInvPxScale, W / drawW, H / drawH);
-
-      // ---- where a pixel is on the surface: the chart, and the ground
-      let chart = view.chart || '';
-      if (K === 'H') {
-        const G = view.geom;
-        packWalls(domain);
-        gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
-        gl.uniform2f(u.uCenter, G.cx, G.cy);
-        gl.uniform1f(u.uRpx, G.deep ? 1 : G.Rpx);
-        gl.uniform1i(u.uChart, G.chartId);
-        gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
-        bindDeepUniforms(gl, u, G);
-        gl.uniformMatrix3fv(u.uPicToDom, false, colMajor(picToDom.M));
-        gl.uniform1i(u.uWallCount, wallCount);
-        gl.uniform1i(u.uMaxFoldSteps, maxFoldSteps);
-        gl.uniform1f(u.uInradiusCosh, inradiusCosh);
-      } else if (K === 'E') {
-        const Ge = view.euclidGeom, Vi = picToDom && picToDom.Vi;
-        if (!Vi) return false;
-        setEuclidUniforms(u, view, Ge);
-        gl.uniform4f(u.uVi0, Vi[0], Vi[1], Vi[2], 0);
-        gl.uniform4f(u.uVi1, Vi[3], Vi[4], Vi[5], 0);
-        gl.uniform4f(u.uInv, domain.inv[0], domain.inv[1], domain.inv[2], domain.inv[3]);
-        gl.uniform2f(u.uE1, domain.e1[0], domain.e1[1]);
-        gl.uniform2f(u.uE2, domain.e2[0], domain.e2[1]);
-        gl.uniform1i(u.uFrieze, domain.frieze ? 1 : 0);
-        gl.uniform1f(u.uStripHalf, domain.stripHalf || 0);
-        gl.uniform1f(u.uRosette, domain.rosette ? 1 : 0);
-      } else {
-        const Gs = view.sphereGeom, V = picToDom && picToDom.view;
-        if (!Gs || !V) return false;
-        gl.uniform2f(u.uCenter, Gs.cx, Gs.cy);
-        gl.uniform1f(u.uRpx, Gs.Rpx);
-        gl.uniform1i(u.uSphereChart, Gs.chartId);
-        gl.uniform1f(u.uSphereScale, Gs.S);
-        gl.uniform2f(u.uPeircePan, Gs.ox, Gs.oy);
-        // (the picture's view takes the sphere to the screen; its transpose brings a point of the screen back)
-        mat.set(V);
-        gl.uniformMatrix3fv(u.uPicToDom, false, mat);
-        chart = Gs.chart;
-      }
+      setGround(u, domain, picToDom, view);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       let shutTaps = 0, shutN1 = 0, shutN2 = 0, blurPasses = 0, blurJitter = false;
-      const deepSkipBlur = K === 'H' && view.geom && view.geom.deep;
-      if (fbo && !deepSkipBlur) {
+      if (fbo && !(K === 'H' && view.geom.deep)) {
         const bp = blurProgramFor(K);
         const bu = bp.u;
-        const bef = shut.before;
         shutTurn = (shutTurn + 1) % 1024;
         // The part of the step this frame is exposed over: the whole of it, and less only under a shutter set shorter
         // than a frame or where a late frame's exposure is cut (the loop's `exposed`; `open` alone does not say it).
         const tentT = Number.isFinite(shut.exposed) ? shut.exposed : (shut.open > 1.25 ? 0.5 * shut.open : shut.open);
-        let travelPx = 0;
 
         gl.useProgram(bp.prog);
         gl.uniform1i(bu.uShutTex, 0);
         gl.uniform1f(bu.uTurn, shutTurn);
         gl.uniform2f(bu.uSize, W, H);
         gl.uniform2f(bu.uInvPxScale, W / drawW, H / drawH);
-        if (K === 'H') {
-          const G = view.geom;
-          gl.uniform2f(bu.uCenter, G.cx, G.cy);
-          gl.uniform1f(bu.uRpx, G.Rpx);
-          gl.uniform1i(bu.uChart, G.chartId);
-          gl.uniform4f(bu.uUhp, G.y0, G.S, G.cosA, G.sinA);
-          // The shutter looks back: at a place it wants what stood there on the way from the frame before, and that
-          // is now farther on, where the step carried it. So the map given is the step itself (before -> now), and the
-          // taps walk from the place along it. (Until Sat 12 Dec 2026 the map was its inverse and the taps took what
-          // was still to come: the smear lay ahead of the picture by a frame, tools/perf/motion-naturalness.mjs.)
-          const P = bef.M || picToDom.M, Q = picToDom.M;
-          mul3(inv3(Q, scratchA), P, scratchB);
-          gl.uniformMatrix3fv(bu.uPrevFromNow, false, colMajor(scratchB));
-          const d0 = Math.acosh(Math.max(1, scratchB[8]));
-          const dRot = Math.abs(Math.atan2(scratchB[3] - scratchB[1], scratchB[0] + scratchB[4]));
-          travelPx = (d0 + dRot) * (G.chartId === 1 || G.chartId === BAND_ID ? G.S : G.Rpx) * tentT;
-        } else if (K === 'E') {
-          const Ge = view.euclidGeom, Vi = picToDom.Vi, Vb = bef.Vi || Vi;
-          setEuclidUniforms(bu, view, Ge);
-          // (the step itself, before -> now, as on the hyperbolic plane above: inv(Vi) Vb)
-          const dV = (Vi[0] * Vi[4] - Vi[1] * Vi[3]) || 1;
-          const iv0 = Vi[4] / dV, iv1 = -Vi[1] / dV, iv3 = -Vi[3] / dV, iv4 = Vi[0] / dV;
-          const iDx = -(iv0 * Vi[2] + iv1 * Vi[5]), iDy = -(iv3 * Vi[2] + iv4 * Vi[5]);
-          gl.uniform4f(bu.uPrevVi0, iv0 * Vb[0] + iv1 * Vb[3], iv0 * Vb[1] + iv1 * Vb[4], iv0 * Vb[2] + iv1 * Vb[5] + iDx, 0);
-          gl.uniform4f(bu.uPrevVi1, iv3 * Vb[0] + iv4 * Vb[3], iv3 * Vb[1] + iv4 * Vb[4], iv3 * Vb[2] + iv4 * Vb[5] + iDy, 0);
-          const rvNow = (Ge && Ge.riemannView) || DEFAULT_RIEMANN;
-          const rvPrev = bef.riemannView || DEFAULT_RIEMANN;
-          toColMajor3(rvPrev, mat2);
-          gl.uniformMatrix3fv(bu.uPrevRiemannT, false, mat2);
-          const scE = (Ge && Ge.chartId === 2 && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
-          const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
-          const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
-          const rTr = rvNow[0] * rvPrev[0] + rvNow[1] * rvPrev[1] + rvNow[2] * rvPrev[2] + rvNow[3] * rvPrev[3] + rvNow[4] * rvPrev[4] + rvNow[5] * rvPrev[5] + rvNow[6] * rvPrev[6] + rvNow[7] * rvPrev[7] + rvNow[8] * rvPrev[8];
-          const rAng = Math.acos(Math.max(-1, Math.min(1, 0.5 * (rTr - 1)))) * ((Ge && Ge.Rpx) || view.Rpx || 0);
-          travelPx = Math.max(dPan + dRot, rAng) * tentT;
-        } else {
-          const Gs = view.sphereGeom, V = picToDom.view, Vb = bef.view || V;
-          gl.uniform2f(bu.uCenter, Gs.cx, Gs.cy);
-          gl.uniform1f(bu.uRpx, Gs.Rpx);
-          gl.uniform1i(bu.uSphereChart, Gs.chartId);
-          gl.uniform1f(bu.uSphereScale, Gs.S);
-          gl.uniform2f(bu.uPeircePan, Gs.ox, Gs.oy);
-          const prevPan = bef.peircePan || [Gs.ox, Gs.oy];
-          // (the step itself here too: the square's slide carried on by as much again, and the turn before -> now)
-          gl.uniform2f(bu.uPrevPeircePan, 2 * Gs.ox - prevPan[0], 2 * Gs.oy - prevPan[1]);
-          // mat = Vb * V^T so GLSL mat * pScreen computes V * Vb^T * pScreen: where what stood at pScreen a frame ago stands now
-          mul3(Vb, toColMajor3(V, scratchA), mat);
-          gl.uniformMatrix3fv(bu.uPrevFromNow, false, mat);
-          const tr = V[0] * Vb[0] + V[1] * Vb[1] + V[2] * Vb[2] + V[3] * Vb[3] + V[4] * Vb[4] + V[5] * Vb[5] + V[6] * Vb[6] + V[7] * Vb[7] + V[8] * Vb[8];
-          const ang = Math.acos(Math.max(-1, Math.min(1, 0.5 * (tr - 1))));
-          const panPx = Math.hypot(Gs.ox - prevPan[0], Gs.oy - prevPan[1]) * Gs.S;
-          travelPx = Math.max(ang * (Gs.chartId === 0 ? Gs.Rpx : (Gs.chartId === 3 || Gs.chartId === 4 ? 0.5 * Gs.Rpx : Gs.S)), panPx) * tentT;
-        }
+        const travelPx = setStep(bu, args, shut.before) * tentT;
 
         const effTravel = Math.max(travelPx, (shut.taps || 0) * 2.0);
         const shortTaps = globeView ? shortGlobeTaps(travelPx * drawDpr) : 0;
         const useTwoPass = !shortTaps && !!shutTmpFbo;
-        let n1, n2;
-        if (useTwoPass) {
-          if (tier >= 2) {
-            n1 = effTravel <= 24 ? 5 : effTravel <= 54 ? 7 : 9;
-          } else if (effTravel <= 12) n1 = 5;
-          else if (effTravel <= 28) n1 = 7;
-          else if (effTravel <= 52) n1 = 9;
-          else if (effTravel <= 84) n1 = 11;
-          else n1 = 13;
-          n2 = n1 + 1;
-        } else {
-          n1 = shortTaps || Math.max(2, Math.min(16, Math.ceil(effTravel / 2)));
-          n2 = 0;
-        }
+        const n1 = useTwoPass ? tentTaps(effTravel, tier >= 2) : shortTaps || Math.max(2, Math.min(16, Math.ceil(effTravel / 2)));
+        const n2 = useTwoPass ? n1 + 1 : 0;
         // One frame's way, evenly: the first pass lays n1 moments along the step, a pitch of step / n1 apart, and the
         // second fills one pitch with n2 more, so the n1 * n2 moments stand at equal distances and reach over the whole
         // step: the next frame's begin where this one's end, with no gap and none shown twice. (Two passes of the
@@ -1228,7 +1190,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       // (for measuring: a pixel read back makes the frame's time the time the graphics card took over it)
       if (WAVE_TUNE.time) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePx);
       const fullW = Math.max(1, W * dpr);
-      log.frames++; log.count = count; log.culled = packed - count; log.w = wPx; log.h = hPx; log.kind = K; log.chart = chart;
+      log.frames++; log.count = count; log.culled = packed - count; log.w = wPx; log.h = hPx; log.kind = K; log.chart = K === 'S' ? view.sphereGeom.chart : view.chart || '';
       log.scale = +(wPx / fullW).toFixed(3);
       log.ppt = +(fullW / Math.max(1, wPx)).toFixed(3);
       log.ms = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
