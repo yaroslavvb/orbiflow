@@ -27,7 +27,7 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, createGlBuffer,
-  createColorTex, attachTex2D,
+  createColorTex, attachTex2D, coarsePointer,
 } from './gl-utils.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { worstWallGLSL, overWallXYGLSL, RIEMANN_GLSL } from './fluid-shaders-common.js';
@@ -695,8 +695,7 @@ const DEFAULT_RIEMANN = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /** How many pixels a frame may have (a phone's picture is drawn smaller than a desk's, as the fluid's is). */
 function areaMost() {
-  const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  return coarse ? 2.2e6 : 4.2e6;
+  return coarsePointer() ? 2.2e6 : 4.2e6;
 }
 
 /**

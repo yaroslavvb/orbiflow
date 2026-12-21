@@ -96,6 +96,12 @@ float hypEdgeFade() {
   return 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z);
 }`;
 
+/** Whether the window's first pointer is a coarse one. */
+export const coarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+/** Whether this is a screen for fingers: a coarse pointer, or touch points and no fine pointer. */
+export const touchScreen = () => coarsePointer()
+  || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints | 0) > 0 && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches);
+
 /** Delete a GL object by the context's own method, if there is one. */
 export function safeDel(gl, method, obj) {
   if (!gl || !obj || typeof gl[method] !== 'function') return;

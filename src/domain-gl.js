@@ -21,7 +21,7 @@ import { mirrorInk4 } from './marks.js';
 import { apply3, rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL,
-  compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat,
+  compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, touchScreen,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
@@ -1026,8 +1026,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   let maxAniso = 1;
   let maxTexSize = 2048;
   let srgbFboCap = null;
-  const defaultIsTouch = (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
-    || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints | 0) > 0 && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches);
+  const defaultIsTouch = touchScreen();
 
   function canRenderSrgbFbo() {
     if (srgbFboCap === null) srgbFboCap = probeFormat(gl, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE);

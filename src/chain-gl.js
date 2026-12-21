@@ -14,7 +14,7 @@ import { createChainGpuTimer } from './gpu-monitor.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
   SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool,
-  probeFormat, safeDel,
+  probeFormat, safeDel, touchScreen,
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import {
@@ -529,8 +529,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  const isTouchDevice = (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
-    || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints | 0) > 0 && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches);
+  const isTouchDevice = touchScreen();
 
   // (`spanPx`: the picture's shorter side, CSS px, by which the soft end's two sizes go: exposure.js)
   const blurPlanFor = (motion, travelPx, spanPx) => {
