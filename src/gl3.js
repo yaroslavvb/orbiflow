@@ -1872,127 +1872,94 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const isHeld = () => pts.size > 0 && moved > 5;
   const isAnim = () => wheeling || !!run || isEasing() || isHeld();
 
+  const endPoseGrace = () => { lastPoseAt = 0; poseIdleTicks = 0; };
   const idleSurface = () => {
-    lastPoseAt = 0; poseIdleTicks = 0;
+    endPoseGrace();
     if (onIdle) onIdle();
   };
 
-  function draw(now, fromRaf = false, extPace = null) {
-    wantTick = false;
-    const at = Number.isFinite(now) ? now : performance.now();
-    let dtOverrideMs = NaN, pace = extPace;
-    if (fromRaf) {
-      const easing = isEasing();
-      // (a hand that is down and has begun to drag: the frames keep to their grid for as long as it is down)
-      const held = isHeld();
-      const anim = wheeling || !!run || easing || held;
-      const poseGrace = poseGraceActive(at);
-      // (every frame waits for its turn on the page's grid, the sharp one that follows a smeared one too: the pace that
-      //  the page's loop hands S.tick)
-      const p = extPace;
-      if (!p.draw) {
-        if (anim || dirty || smeared || poseGrace) alive();
-        else idleSurface();
-        return;
-      }
-      if (!dirty && !wheeling && !run && !easing && !smeared) {              // (a hand that holds still: its turn passes, and nothing is drawn)
-        if (held) {
-          if (onIdle) onIdle();
-          alive();
-        } else if (poseGrace) {
-          poseIdleTicks++;
-          if (onStill) onStill(at);                                       // (the frame clock came, and nothing was drawn: the frame after it is not late for that)
-          alive();
-        } else {
-          idleSurface();
-        }
-        return;
-      }
-      dtOverrideMs = p.stepSec * 1000;
-      // (did this frame come on time after a smeared one?)
-      // (and how many frames of the grid after it: the guard tells a slow card from frames late whatever is drawn)
-      if (before && !p.fresh) guard.heed(before, p.gap > p.div, p.gap / p.div);
+  /** Is a picture drawn in this turn of the loop, whose pace is p? Where it is not, another turn is asked for while there is a reason to. */
+  function drawnIn(at, p) {
+    const easing = isEasing();
+    // (a hand that is down and has begun to drag: the frames keep to their grid for as long as it is down)
+    const held = isHeld();
+    const anim = wheeling || !!run || easing || held;
+    const poseGrace = poseGraceActive(at);
+    // (every frame waits for its turn on the page's grid, the sharp one that follows a smeared one too: the pace that
+    //  the page's loop hands S.tick)
+    if (!p.draw) {
+      if (anim || dirty || smeared || poseGrace) alive();
+      else idleSurface();
+      return false;
     }
-    before = null;
-    dirty = false;
-    lastRenderedAt = at;
-    ensureSize();
-    const wasMoving = isAnim();
-    stepRun(now, dtOverrideMs);
-    const stillWheeling = stepWheel(now, dtOverrideMs);
-    // ease the frame
+    if (!dirty && !wheeling && !run && !easing && !smeared) {              // (a hand that holds still: its turn passes, and nothing is drawn)
+      if (held) {
+        if (onIdle) onIdle();
+        alive();
+      } else if (poseGrace) {
+        poseIdleTicks++;
+        if (onStill) onStill(at);                                       // (the frame clock came, and nothing was drawn: the frame after it is not late for that)
+        alive();
+      } else {
+        idleSurface();
+      }
+      return false;
+    }
+    // (did this frame come on time after a smeared one?)
+    // (and how many frames of the grid after it: the guard tells a slow card from frames late whatever is drawn)
+    if (before && !p.fresh) guard.heed(before, p.gap > p.div, p.gap / p.div);
+    return true;
+  }
+  /** The frame a step nearer to where it is to stand. True while it is on its way. */
+  function easeFrame() {
     const k = 0.18;
-    let moving = stillWheeling || !!run;
+    let moving = false;
     for (let i = 0; i < 3; i++) { const d = goal.c[i] - target[i]; if (Math.abs(d) > 1e-4) { target[i] += d * k; moving = true; } else target[i] = goal.c[i]; }
     { const d = goal.r - radius; if (Math.abs(d) > 1e-4) { radius += d * k; moving = true; } else radius = goal.r; }
-    cam = matrices();
-    if (veiled) {
-      // (the sheet over the figure is seen through this camera: unfoldview.js, syncEye. It is told where the eye
-      // stands now (onChange), and the figure is left as it was last drawn: no mesh, no drawing, no marks. A mesh
-      // that is stale stays so until the figure is seen again, and that frame is drawn sharp, with no smear from
-      // where the eye was.)
-      veiledFrames++;
-      last = ref = null; smeared = coarse = false; probe = null; viewSet = true;
-      S.times.meshMs = 0; S.times.drawMs = 0; S.times.labelMs = 0;
-      onChange();
-      if ((fromRaf || extPace) && (wasMoving || moving) && onFrame) onFrame(at, pace);
-      if (moving) { lastPoseAt = 0; poseIdleTicks = 0; request(); }
-      else if (pts.size > 0 && moved > 5) alive();
-      else idleSurface();
-      return;
-    }
-    if (!ensureGl()) {
-      last = ref = null; smeared = coarse = false; probe = null;
-      S.times.meshMs = 0; S.times.drawMs = 0; S.times.labelMs = 0;
-      idleSurface();
-      return;
-    }
-    if (!progsReady) {
-      idleSurface();
-      return;
-    }
-    if (!S.pose) {
-      if (perfHooks) perfHooks.startSpan(spanDraw);
-      try { paint(cam); } finally { if (perfHooks) perfHooks.endSpan(spanDraw, gl3Finish); }
-      last = ref = null; smeared = coarse = false; probe = null;
-      S.times.meshMs = 0; S.times.drawMs = 0; S.times.labelMs = 0;
-      idleSurface(false);
-      return;
-    }
-    if (cuff !== cuffTo) {
-      if (cuffAt < 0) cuffAt = at;
-      const u = Math.min(1, Math.max(0, (at - cuffAt) / CUFF_MS));
-      cuff = u >= 1 ? cuffTo : cuffFrom + (cuffTo - cuffFrom) * u * u * (3 - 2 * u);
-      meshDirty = true;
-      if (cuff !== cuffTo) request();
-    }
+    return moving;
+  }
+  /** A frame with no figure drawn in it: the next to have one is sharp, with no smear from where the eye was. */
+  function noFigure() {
+    last = ref = null; smeared = coarse = false; probe = null;
+    S.times.meshMs = 0; S.times.drawMs = 0; S.times.labelMs = 0;
+  }
+  /** The figure sharp on the canvas, as the eye stands now. */
+  function paintSharp() {
+    if (perfHooks) perfHooks.startSpan(spanDraw);
+    try { paint(cam); } finally { if (perfHooks) perfHooks.endSpan(spanDraw, gl3Finish); }
+  }
+  /** The mesh, where it is stale: coarse for as long as a slider goes on changing it, and fine 150 ms after. True where it was built anew. */
+  function freshMesh(at, pace) {
     const knobCoarse = knob('gl3.meshLod') === 'coarse';
     const allowFastSlider = stage3GpuClass !== 'desktop_high';
-    const wantCoarse = knobCoarse || (allowFastSlider && !!flag('gl3.fastSliderMesh') && meshDirty && (fromRaf || !!extPace) && lastPoseChangeAt > 0 && at >= lastPoseChangeAt && (at - lastPoseChangeAt) < 120);
-    const hadMesh = meshDirty || (meshBuiltCoarse !== wantCoarse && !meshDirty && (knobCoarse || (!fromRaf && !extPace)));
-    const tMesh0 = hadMesh ? performance.now() : 0;
-    if (hadMesh) {
-      if (meshDirty) lastPoseChangeAt = at;
-      if (meshSnapTimer) { clearTimeout(meshSnapTimer); meshSnapTimer = 0; }
-      if (perfHooks) perfHooks.startSpan(spanMesh);
-      try {
-        rebuildMesh(wantCoarse);
-        S.times.meshMs = performance.now() - tMesh0;
-      } finally {
-        if (perfHooks) perfHooks.endSpan(spanMesh, gl3Finish);
-      }
-      if (wantCoarse && !knobCoarse) {
-        meshSnapTimer = setTimeout(() => {
-          meshSnapTimer = 0;
-          lastPoseChangeAt = 0;
-          if (meshBuiltCoarse && knob('gl3.meshLod') !== 'coarse') { meshDirty = true; request(); }
-        }, 150);
-      }
-    } else {
-      S.times.meshMs = 0;
+    const wantCoarse = knobCoarse || (allowFastSlider && !!flag('gl3.fastSliderMesh') && meshDirty && !!pace && lastPoseChangeAt > 0 && at >= lastPoseChangeAt && (at - lastPoseChangeAt) < 120);
+    if (!meshDirty && !(meshBuiltCoarse !== wantCoarse && (knobCoarse || !pace))) { S.times.meshMs = 0; return false; }
+    const t0 = performance.now();
+    if (meshDirty) lastPoseChangeAt = at;
+    if (meshSnapTimer) { clearTimeout(meshSnapTimer); meshSnapTimer = 0; }
+    if (perfHooks) perfHooks.startSpan(spanMesh);
+    try {
+      rebuildMesh(wantCoarse);
+      S.times.meshMs = performance.now() - t0;
+    } finally {
+      if (perfHooks) perfHooks.endSpan(spanMesh, gl3Finish);
     }
-    const tDraw0 = performance.now();
-    // the shutter: from where the eye was at the frame before, if nothing but the eye has moved since
+    if (wantCoarse && !knobCoarse) {
+      meshSnapTimer = setTimeout(() => {
+        meshSnapTimer = 0;
+        lastPoseChangeAt = 0;
+        if (meshBuiltCoarse && knob('gl3.meshLod') !== 'coarse') { meshDirty = true; request(); }
+      }, 150);
+    }
+    return true;
+  }
+  // What the shutter sees of a frame, in one object that each frame fills anew: from which eye (start; null for a sharp
+  // picture), how far anything goes meanwhile (far, canvas px), in how many moments and taps, drawn small or not; posed:
+  // the figure's own shape has moved, not the eye alone; steps: how many of the eye's steps it is open for; warming: the
+  // first frame of all, that goes through every pass; w, h: the canvas.
+  const shut = { start: null, far: 0, K: 1, taps: 12, small: false, posed: false, steps: 1, warming: false, w: 0, h: 0 };
+  /** The shutter: from where the eye was at the frame before, if nothing but the eye has moved since. */
+  function openShutter(at, pace, hadMesh, moving) {
     const w = canvas.width, h = canvas.height, cfg = pacer.getConfig();
     if (blur.w && (blur.w !== w || blur.h !== h)) guard.reset();
     if (last && at - last.t > 2) ref = last;                                // (a frame drawn twice over is measured from the frame before it both times)
@@ -2004,7 +1971,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (canStartBlur || (!hadMesh && !isThumb && (warm || (blur.w > 0 && (blur.w !== w || blur.h !== h))))) {
       blur.size(w, h, rectW, rectH);
     }
-    let start = null, taps = 12, far = 0, K = 1, small = false, usePosePrev = false, steps = 1;
+    let start = null, taps = 12, far = 0, K = 1, small = false, posed = false, steps = 1;
     const warming = warm && !probe && !hadMesh && !isThumb && blur.ok;
     if (warm && hadMesh && !isThumb && !moving && !isAnim()) {
       setTimeout(() => { if (warm && !dirty && !moving && !isAnim() && S.pose && Math.min(rectW, rectH) >= 350) request(); }, 180);
@@ -2021,32 +1988,21 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         const s0 = camMoved ? eyeBetween(cam, ref, steps, cam.P, _camStart) : cam;
         const pFar = poseChangedBlur ? poseTravel(cam) * (openSec / stepSec) : 0;
         far = Math.max(camMoved ? travel(cam, s0) : 0, pFar);
-        if (far >= SMEAR_MIN) { start = s0; usePosePrev = poseChangedBlur; }
+        if (far >= SMEAR_MIN) { start = s0; posed = poseChangedBlur; }
       }
     }
     if (start) {
       // (one moment for every STEP css px that anything goes, where moments can be added up at all; and small ones)
       const step = STEP * Math.max(1, w / Math.max(1, rectW));
-      K = !usePosePrev && blur.many ? Math.max(1, Math.min(guard.most, Math.ceil(far / step))) : 1;
-      small = coarse = !usePosePrev && blur.small && (K >= 2 || !guard.fine || (coarse && far >= 0.6 * step));
+      K = !posed && blur.many ? Math.max(1, Math.min(guard.most, Math.ceil(far / step))) : 1;
+      small = coarse = !posed && blur.small && (K >= 2 || !guard.fine || (coarse && far >= 0.6 * step));
       taps = gatherTapCount(taps, far, K, small, blur.mw, w);
     } else coarse = false;
-    gpuFence.poll();
-    if (warming) {
-      // (the first frame goes through every pass, with no way to go, and ends as the sharp frame it is: all is made ready before the first swipe)
-      if (blur.small) expose(cam, blur.many ? 2 : 1, 12, true);
-      expose(cam, 1, 12, false);
-      warm = false;
-    } else if (start) {
-      expose(start, K, taps, small, usePosePrev);
-    } else {
-      if (perfHooks) perfHooks.startSpan(spanDraw);
-      try { paint(cam); } finally { if (perfHooks) perfHooks.endSpan(spanDraw, gl3Finish); }
-    }
-    gpuFence.push();
-    gpuFrameSeq += 1;
-    smeared = !!start;
-    if (smeared && pace) before = { K, small };
+    shut.start = start; shut.far = far; shut.K = K; shut.taps = taps; shut.small = small; shut.posed = posed; shut.steps = steps; shut.warming = warming; shut.w = w; shut.h = h;
+    return shut;
+  }
+  /** What the frame drawn at `at` leaves to the next one, and to those who ask how it was drawn. */
+  function keepFrame(at, { start, far, K, taps, small, steps, w, h }) {
     probe = null; viewSet = false;
     const nextLast = ref === _lastA ? _lastB : _lastA;
     nextLast.q = cam.q; nextLast.dist = cam.dist;
@@ -2059,6 +2015,64 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // no geometry in the motion pass the gather can only repeat that picture.
     lastSteps = start ? steps : 0;
     lastSamples = lastK * (printMotion || pi || cachedBallDraws.length || cachedBeads.length ? taps : 1);
+  }
+
+  /** One frame. pace: the loop's for this turn, or null (a frame that something outside the loop asks for at once). */
+  function draw(now, fromRaf = false, pace = null) {
+    wantTick = false;
+    const at = Number.isFinite(now) ? now : performance.now();
+    if (fromRaf && !drawnIn(at, pace)) return;
+    const dtOverrideMs = fromRaf ? pace.stepSec * 1000 : NaN;
+    before = null;
+    dirty = false;
+    lastRenderedAt = at;
+    ensureSize();
+    const wasMoving = isAnim();
+    stepRun(now, dtOverrideMs);
+    const stillWheeling = stepWheel(now, dtOverrideMs);
+    const moving = easeFrame() || stillWheeling || !!run;
+    cam = matrices();
+    if (veiled) {
+      // (the sheet over the figure is seen through this camera: unfoldview.js, syncEye. It is told where the eye
+      // stands now (onChange), and the figure is left as it was last drawn: no mesh, no drawing, no marks. A mesh
+      // that is stale stays so until the figure is seen again, and that frame is drawn sharp, with no smear from
+      // where the eye was.)
+      veiledFrames++;
+      noFigure(); viewSet = true;
+      onChange();
+      if (pace && (wasMoving || moving) && onFrame) onFrame(at, pace);
+      if (moving) { endPoseGrace(); request(); }
+      else if (isHeld()) alive();
+      else idleSurface();
+      return;
+    }
+    if (!ensureGl()) { noFigure(); idleSurface(); return; }
+    if (!progsReady) { idleSurface(); return; }
+    if (!S.pose) { paintSharp(); noFigure(); idleSurface(); return; }
+    if (cuff !== cuffTo) {
+      if (cuffAt < 0) cuffAt = at;
+      const u = Math.min(1, Math.max(0, (at - cuffAt) / CUFF_MS));
+      cuff = u >= 1 ? cuffTo : cuffFrom + (cuffTo - cuffFrom) * u * u * (3 - 2 * u);
+      meshDirty = true;
+      if (cuff !== cuffTo) request();
+    }
+    const hadMesh = freshMesh(at, pace);
+    const tDraw0 = performance.now();
+    const { start, K, taps, small, posed, warming } = openShutter(at, pace, hadMesh, moving);
+    gpuFence.poll();
+    if (warming) {
+      // (the first frame goes through every pass, with no way to go, and ends as the sharp frame it is: all is made ready before the first swipe)
+      if (blur.small) expose(cam, blur.many ? 2 : 1, 12, true);
+      expose(cam, 1, 12, false);
+      warm = false;
+    } else if (start) {
+      expose(start, K, taps, small, posed);
+    } else paintSharp();
+    gpuFence.push();
+    gpuFrameSeq += 1;
+    smeared = !!start;
+    if (smeared && pace) before = { K, small };
+    keepFrame(at, shut);
     const tLabel0 = performance.now();
     S.times.drawMs = tLabel0 - tDraw0;
     if (perfHooks) perfHooks.startSpan(spanLabels);
@@ -2073,12 +2087,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     tileDirty = false;
     onChange();
     const activeMotion = wasMoving || moving || smeared || hadMesh || hadTile;
-    if ((fromRaf || extPace) && activeMotion && onFrame) onFrame(at, pace);
+    if (pace && activeMotion && onFrame) onFrame(at, pace);
     if (hadMesh || hadTile) { lastPoseAt = at; poseIdleTicks = 0; }
-    else if (moving || smeared) { lastPoseAt = 0; poseIdleTicks = 0; }
+    else if (moving || smeared) endPoseGrace();
     if (moving || smeared) request();
-    else if (pts.size > 0 && moved > 5) alive();
-    else if (poseGraceActive(at)) alive();
+    else if (isHeld() || poseGraceActive(at)) alive();
     else idleSurface();
   }
   /** A frame is asked for: alive() one more turn of the loop (a hand is down, and the grid is kept); request() one in which there is something to draw. */
