@@ -272,6 +272,7 @@ const defaultPrintOf = (model) => (isRosette(model) ? (rosetteFlows(model) ? 'je
 const noPrintOn = (model, kind) => (kind === 'pants' && !hasPants(model)) || (isRosette(model) && kind !== 'scrolls' && !isDrawPrint(kind) &&
   !figured(kind) && (!(kind === 'fluid' || jetsLike(kind) || isClocksPrint(kind)) || !rosetteFlows(model)));
 const HOME_PRINT = 'jets';
+const SURFACE_PRINT = 'quotient';
 const HOME_HASH = 'k=*642&p=k0-k1-k2&c=&tc=c2.0.0.1_t2.0.0.1';
 const FN_PRINT = 'pebbles';
 let printWant = HOME_PRINT;
@@ -1096,7 +1097,7 @@ function setDecompose(on, quiet = false) {
   if (decBtn) { decBtn.setAttribute('aria-pressed', String(on)); syncDecOff(); }
   if (!changed) return;
   if (on && workEl) closeGuests();
-  syncTorus();
+  syncTorus(false, false);
   setToy(toyDue(), { quiet: true });
   standReset();
   fidelity.suppress(450);
@@ -1249,8 +1250,8 @@ const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to u
 function unfoldUp(at = null, quiet = false) {
   const root = $('unfview'), key = unfoldKey();
   if (!root || !key || !workEl) return false;
-  if (key === 'h:oo' && surfaceViews.now() === 'double' && !print.unpainted && !printExplicit && print.kind !== 'chain') {
-    setPrint('chain', false, { explicit: false, quiet: true });
+  if (printedShape(m) && surfaceViews.now() === printedShape(m) && !print.unpainted && !printExplicit && !noPrintOn(m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+    setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
   }
   closePopups();
   if (zipView && zipView.isOpen()) hushed(() => zipView.close({ focus: false, now: true }));
@@ -2571,10 +2572,15 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
   print.scrollFrame = look?.scrollFrame || null;
   print.theta = look ? look.theta : new Array(n).fill(0);
   print.cut = look && look.cut ? look.cut : 'own';                          // (the Pants layer's cut: an address's, or the surface's own)
+  const targetTab = look ? look.tab : (tabForBad && m.kind !== 'B' ? 'pattern' : mainTab);
   if (look && look.named) {
     print.kind = noPrintOn(m, look.print) ? defaultPrintOf(m) : look.print;
     printWant = entryOf(look.print);
     printExplicit = true;
+  } else if (targetTab === 'surface' && printedShape(m) && !print.unpainted && !noPrintOn(m, SURFACE_PRINT)) {
+    // 3D view defaults newly opened surfaces to Quotient without mutating sticky 2D printWant (n-1220-112153).
+    printExplicit = false;
+    print.kind = SURFACE_PRINT;
   } else {
     const fnOpen = look ? look.dec : decomposing;
     const want = (!printExplicit && fnOpen && canUseFnPrint(m)) ? FN_PRINT : printWant;
@@ -2633,10 +2639,10 @@ function load(model, { keepField = false, look = null, card = null, saved = fals
 
 // Shape borrows the existing Pattern renderer while the flat stage is away.
 // Plain ('plane' in URL/state) is a coating choice. It never replaces a print or its saved assignment.
-function syncTorus(force = false) {
+function syncTorus(force = false, allowDefault = true) {
   const available = mainTab === 'surface' && surfaceViews.front() === printedShape(m);
-  if (available && !print.unpainted && !printExplicit && printedShape(m) === 'double' && print.kind !== 'chain') {
-    setPrint('chain', false, { explicit: false, quiet: true });
+  if (allowDefault && available && !print.unpainted && !printExplicit && !decomposing && printedShape(m) && !noPrintOn(m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+    setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
   }
   const mode = !available ? '' : print.unpainted ? 'plane' : pageLoop.torusPrint.tiled ? 'tiled' : 'paint';
   if (mode === print.torusMode && (!mode || !force)) return;

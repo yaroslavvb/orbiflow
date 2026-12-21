@@ -54,8 +54,10 @@ async function pickPrintMenu(page, kind) {
     const pickBtn = document.getElementById('print-pick');
     if (!pickBtn || pickBtn.offsetParent === null) document.getElementById('tab-pattern')?.click();
   });
-  await page.locator('#print-pick').click();
-  await page.locator(`#print-menu .print-opt[data-print="${kind}"]`).click();
+  const opt = page.locator(`#print-menu .print-opt[data-print="${kind}"]`);
+  const more = (await opt.getAttribute('data-more')) === '1' && (await opt.getAttribute('aria-checked')) !== 'true';
+  await page.locator('#print-pick').click(more ? { button: 'right' } : undefined);
+  await opt.click();
   await page.waitForFunction((k) => window.orbiflow.state().print === k, kind);
 }
 

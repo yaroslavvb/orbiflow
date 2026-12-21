@@ -199,9 +199,14 @@ async function twoSidePixels(page) {
   }, png.toString('base64'));
 }
 
-section('oo defaults to Voronoi (chain) in unfolding views while keeping explicit overrides (n-1216-102810)', async () => {
+section('3D view defaults newly opened printed shapes to Quotient while keeping explicit overrides and 2D printWant (n-1220-112153)', async () => {
   const bad = [];
   for (const hash of [
+    'k=o&tab=surface',
+    'k=**&tab=surface',
+    'k=333&tab=surface',
+    'k=3333&tab=surface',
+    'k=ooo&tab=surface',
     'k=oo&tab=surface&sv=double',
     'k=oo&tab=surface&unf=0',
     'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&marks=0&eye=-0.151_-0.239_1_-0.058&sv=double&tab=surface&unf=0',
@@ -211,20 +216,20 @@ section('oo defaults to Voronoi (chain) in unfolding views while keeping explici
       await rest(page);
       const st = await state(page);
       const unf = await page.evaluate(() => window.orbiflow.unfold?.state?.() || null);
-      if (st.print !== 'chain' || st.surfacePrint !== 'chain' || (unf?.open && unf.print !== 'chain')) {
+      if (st.print !== 'quotient' || st.surfacePrint !== 'quotient' || (unf?.open && unf.print !== 'quotient')) {
         bad.push(`${hash}: print=${st.print} surfacePrint=${st.surfacePrint} unf=${unf?.print}`);
       }
     } finally { await ctx.close(); }
   }
-  ok(bad.length === 0, 'oo unfolding URLs without print= default to chain', bad.join(' | '));
+  ok(bad.length === 0, '3D surface URLs without print= default to quotient across o, **, 333, 3333, oo, ooo', bad.join(' | '));
 
-  // Explicit URL override & manual menu switch & printWant isolation
+  // Explicit URL override & manual menu switch & switching to a new 3D surface resets to quotient
   const { ctx, page } = await openBare(contextOf(pick('laptop')[0]), 'k=oo&tab=surface&sv=double');
   try {
     await rest(page);
     let st = await state(page);
-    ok(st.print === 'chain', 'oo starts on chain in sv=double', st.print);
-    // Manual switch to Jets sticks across Pattern/Surface and Unfold
+    ok(st.print === 'quotient', 'oo starts on quotient in sv=double', st.print);
+    // Manual switch to Jets sticks on the same surface across Pattern/Surface
     await page.click('#print-pick');
     await waitFrames(page, 3);
     await page.click('#print-menu .print-opt[data-print="jets"]');
@@ -234,7 +239,14 @@ section('oo defaults to Voronoi (chain) in unfolding views while keeping explici
     await page.click('#tab-surface');
     await rest(page);
     st = await state(page);
-    ok(st.print === 'jets' && st.surfacePrint === 'jets', 'manual print switch overrides chain default and stays sticky', st.address);
+    ok(st.print === 'jets' && st.surfacePrint === 'jets', 'manual print switch overrides quotient default on the same surface', st.address);
+    // Opening a new surface while in 3D view resets the new 3D surface to quotient
+    await page.fill('#custom-in', '3333');
+    await page.press('#custom-in', 'Enter');
+    await page.waitForFunction(() => window.orbiflow?.state?.().sig === '3333' && !window.orbiflow.state().moving);
+    await rest(page);
+    const next3d = await state(page);
+    ok(next3d.print === 'quotient' && next3d.surfacePrint === 'quotient', 'opening a new surface in 3D view defaults it to quotient even after manual switch on previous surface', next3d.address);
   } finally { await ctx.close(); }
 
   const { ctx: ctx2, page: page2 } = await openBare(contextOf(pick('laptop')[0]), 'k=oo&tab=surface&sv=double&print=jets');
@@ -244,19 +256,21 @@ section('oo defaults to Voronoi (chain) in unfolding views while keeping explici
     ok(st.print === 'jets' && st.surfacePrint === 'jets', 'explicit print=jets URL override is respected', st.address);
   } finally { await ctx2.close(); }
 
-  // Pattern -> Surface tab on oo switches to chain without polluting printWant for other surfaces
+  // Pattern -> Surface tab on oo switches to quotient without polluting sticky 2D printWant
   const { ctx: ctx3, page: page3 } = await openBare(contextOf(pick('laptop')[0]), 'k=oo');
   try {
     await rest(page3);
     await page3.click('#tab-surface');
     await rest(page3);
     const onOO = await state(page3);
+    await page3.click('#tab-pattern');
+    await rest(page3);
     await page3.fill('#custom-in', '2345');
     await page3.press('#custom-in', 'Enter');
     await page3.waitForFunction(() => window.orbiflow?.state?.().sig === '2345' && !window.orbiflow.state().moving);
     await rest(page3);
     const onOther = await state(page3);
-    ok(onOO.print === 'chain' && onOther.print === 'jets', 'oo tab-surface selects chain without changing HOME_PRINT for 2345', `${onOO.print} -> ${onOther.print}`);
+    ok(onOO.print === 'quotient' && onOther.print === 'jets', 'oo tab-surface selects quotient without changing 2D printWant (jets) for 2345', `${onOO.print} -> ${onOther.print}`);
   } finally { await ctx3.close(); }
 });
 
