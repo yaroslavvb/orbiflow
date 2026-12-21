@@ -155,6 +155,30 @@ const createSteppedShare = () => {
   return { share, reset };
 };
 
+// Discrete mouse wheel notches arrive 40-100 ms apart; a 3-stage C1 critically-damped
+// filter bridges rapid notches or stepped trackpad bursts (inter-arrival >= 22 ms) into a
+// continuous exponential glide without sawtooth jerks, while crisp trackpad gestures stay on 2-stage.
+// (play(dt, step): `step` with what one frame of dt ms lets out, and with all of it once less than eps is left)
+const createNotchGlide = (tau, eps) => {
+  let a = 0, b = 0, c = 0;
+  const on = () => Math.abs(a) + Math.abs(b) + Math.abs(c) >= eps;
+  return {
+    on,
+    add(d) { a += d; },
+    clear() { a = b = c = 0; },
+    plus: (d) => d + a + b + c,
+    play(dt, step) {
+      if (!(a || b || c)) return step;
+      const k = 1 - Math.exp(-dt / tau);
+      const m0 = a * k; a -= m0; b += m0;
+      const m1 = b * k; b -= m1; c += m1;
+      const s = c * k; c -= s; step += s;
+      if (!on()) { step += a + b + c; a = b = c = 0; }
+      return step;
+    },
+  };
+};
+
 const empty4 = (q) => { q.b0 = q.b1 = q.r0 = q.r1 = 0; };
 const size4 = (q) => Math.abs(q.b0) + Math.abs(q.b1) + Math.abs(q.r0) + Math.abs(q.r1);
 const createBurstBuffer = (minStallMs) => {
@@ -935,16 +959,15 @@ export function attachPatternGestures(
   // 2-stage exponential tangent-space filter (24 ms per stage), seeding frame-1 dt from prior rAF intervals.
   const WHEEL_TAU = 24, WHEEL_EPS = 1e-5;
   const ZOOM_TAU = 24, ZOOM_EPS = 1e-4;
-  // Discrete mouse wheel notches arrive 40-100 ms apart; a 3-stage C1 critically-damped
-  // filter bridges rapid notches or stepped trackpad bursts (inter-arrival >= 22 ms) into a
-  // continuous exponential glide without sawtooth jerks, while crisp trackpad gestures stay on 2-stage.
+  // (a mouse's notches are played out by createNotchGlide; a slide's, along and across together, in stepWheel)
   const MOUSE_ZOOM_TAU = 52, MOUSE_ZOOM_EPS = 5e-5;
   const MOUSE_PAN_TAU = 52, MOUSE_PAN_EPS = 1e-5;
   const MOUSE_TURN_TAU = 52, MOUSE_TURN_EPS = 1e-4;
+  const zNotch = createNotchGlide(MOUSE_ZOOM_TAU, MOUSE_ZOOM_EPS), tNotch = createNotchGlide(MOUSE_TURN_TAU, MOUSE_TURN_EPS);
   let rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
   let wPxPerUnit = 0, wPrevPx = 0;
-  let zRem = 0, zLead = 0, zm0 = 0, zm1 = 0, zm2 = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
-  let tm0 = 0, tm1 = 0, tm2 = 0, tPrev = 0, turning = false, tAnchor = null;
+  let zRem = 0, zLead = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
+  let tPrev = 0, turning = false, tAnchor = null;
   const wBurst = createBurstBuffer(36), zBurst = createBurstBuffer(36), gTurnBurst = createBurstBuffer(28);
   const clearPan = () => {
     rem = [0, 0]; lead = [0, 0];
@@ -956,10 +979,10 @@ export function attachPatternGestures(
   /** Something else than a slide is asked of the wheel: what the slide had still to go is let go. */
   const dropSwipe = () => { if (!wheeling) return; wheeling = false; clearPan(); wPrev = 0; clearSwipeTrack(); };
   const endZoom = () => { zooming = false; zPrev = 0; zPrevLog = 0; zAnchor = null; zBurst.reset(); };
-  const dropZoom = () => { zRem = zLead = zm0 = zm1 = zm2 = 0; endZoom(); };
+  const dropZoom = () => { zRem = zLead = 0; zNotch.clear(); endZoom(); };
   const clearTurn = () => {
     turning = false;
-    tm0 = tm1 = tm2 = 0;
+    tNotch.clear();
     tPrev = 0;
     tAnchor = null;
   };
@@ -1170,7 +1193,7 @@ export function attachPatternGestures(
       const tR = Number.isFinite(recvNow) ? recvNow : performance.now();
       zBurst.push(dLogZ * bridge, 0, dLogZ * (1 - bridge), 0, tW, tR);
     } else {
-      zm0 += dLogZ * bridge;
+      zNotch.add(dLogZ * bridge);
       zRem += dLogZ * (1 - bridge);
     }
     zAnchor = [x, y];
@@ -1184,7 +1207,7 @@ export function attachPatternGestures(
     run = null;
     clearSwipeTrack();
     wayEnds();
-    tm0 += dTurn;
+    tNotch.add(dTurn);
     tAnchor = [x, y];
     if (!turning) { turning = true; tPrev = 0; }
     onMotion();
@@ -1915,22 +1938,15 @@ export function attachPatternGestures(
     const dt = clock.step(now, zPrev, dtOverrideMs);
     zPrev = now;
     const fed = zBurst.take(nominalFrameMs(dt));
-    if (fed) { zm0 += fed.b0; zRem += fed.r0; }
+    if (fed) { zNotch.add(fed.b0); zRem += fed.r0; }
     let step = 0;
     if (zRem || zLead) {
       const a = 1 - Math.exp(-dt / ZOOM_TAU);
       const m = zRem * a; zRem -= m; zLead += m;
       const s = zLead * a; zLead -= s; step += s;
     }
-    let moreMouse = Math.abs(zm0) + Math.abs(zm1) + Math.abs(zm2) >= MOUSE_ZOOM_EPS;
-    if (zm0 || zm1 || zm2) {
-      const am = 1 - Math.exp(-dt / MOUSE_ZOOM_TAU);
-      const m0 = zm0 * am; zm0 -= m0; zm1 += m0;
-      const m1 = zm1 * am; zm1 -= m1; zm2 += m1;
-      const s = zm2 * am; zm2 -= s; step += s;
-      moreMouse = Math.abs(zm0) + Math.abs(zm1) + Math.abs(zm2) >= MOUSE_ZOOM_EPS;
-      if (!moreMouse) { step += zm0 + zm1 + zm2; zm0 = zm1 = zm2 = 0; }
-    }
+    step = zNotch.play(dt, step);
+    const moreMouse = zNotch.on();
     if (!moreMouse && zPrevLog > 0) {
       const cap = Math.max(0.025, zPrevLog * 2.0);
       if (Math.abs(step) > cap) {
@@ -1955,7 +1971,7 @@ export function attachPatternGestures(
         // queued zoom pushing into the same wall so zooming does not hold D.moving()/paneAnimating() true
         // across frames that draw nothing and freeze Clocks/Draw animation (n-1212-195919).
         const restZ = zBurst.active() ? zBurst.drainAll() : null;
-        const rest = zRem + zLead + zm0 + zm1 + zm2 + (restZ ? restZ.b0 + restZ.r0 : 0);
+        const rest = zNotch.plus(zRem + zLead) + (restZ ? restZ.b0 + restZ.r0 : 0);
         if (step * rest >= 0) {
           dropZoom(); onPanEnd();
           return false;
@@ -1971,16 +1987,7 @@ export function attachPatternGestures(
     if (!turning) return false;
     const dt = clock.step(now, tPrev, dtOverrideMs);
     tPrev = now;
-    let step = 0;
-    let more = Math.abs(tm0) + Math.abs(tm1) + Math.abs(tm2) >= MOUSE_TURN_EPS;
-    if (tm0 || tm1 || tm2) {
-      const am = 1 - Math.exp(-dt / MOUSE_TURN_TAU);
-      const m0 = tm0 * am; tm0 -= m0; tm1 += m0;
-      const m1 = tm1 * am; tm1 -= m1; tm2 += m1;
-      const s = tm2 * am; tm2 -= s; step += s;
-      more = Math.abs(tm0) + Math.abs(tm1) + Math.abs(tm2) >= MOUSE_TURN_EPS;
-      if (!more) { step += tm0 + tm1 + tm2; tm0 = tm1 = tm2 = 0; }
-    }
+    const step = tNotch.play(dt, 0), more = tNotch.on();
     if (step) {
       const ax = tAnchor ? tAnchor[0] : getCx();
       const ay = tAnchor ? tAnchor[1] : getCy();
@@ -2070,7 +2077,17 @@ export function attachPatternGestures(
     return g || w || z || tr || tw || gs || hd || sp || !!pend || softCarry.left > 0 || softPos.active || twinCarry.left > 0 || twinPend.has || !!(twin && twin.mask) || gTurnBurst.active() || wBurst.active() || zBurst.active() || ((pts.size === 1 || !!twin) && performance.now() - heldAt < HOLD_MS);
   };
   /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). */
-  D.stop = () => { pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null; run = null; twinGo = null; shiftDrag = null; wheeling = false; resetWheelCadence(); clearPan(); wBurst.hardReset(); wPrev = 0; zooming = false; zRem = 0; zLead = 0; zm0 = 0; zm1 = 0; zm2 = 0; zPrev = 0; zPrevLog = 0; zBurst.hardReset(); zAnchor = null; zoomWall = 0; clearTurn(); clearTimeout(shiftRest); resetSoftDrag(); resetTwinCadence(); clearSwipeTrack(); if (twin) { twin.mask = 0; twin.solo = 0; } gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false; wayEnds(); };
+  D.stop = () => {
+    pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null;
+    run = null; twinGo = null; shiftDrag = null;
+    wheeling = false; resetWheelCadence(); clearPan(); wBurst.hardReset(); wPrev = 0;
+    dropZoom(); zBurst.hardReset(); zoomWall = 0;
+    clearTurn(); clearTimeout(shiftRest);
+    resetSoftDrag(); resetTwinCadence(); clearSwipeTrack();
+    if (twin) { twin.mask = 0; twin.solo = 0; }
+    gReset(); gTurnBurst.hardReset(); gest.turn = 0; gest.made = false; gest.over = false;
+    wayEnds();
+  };
   /** For the checks: are two fingers holding the picture? */
   D.twin = () => !!twin;
   /** For the checks: current Shift-drag rotation state, or null. */
