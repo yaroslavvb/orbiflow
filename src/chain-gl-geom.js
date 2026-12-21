@@ -6,6 +6,7 @@ import { srgbChanToLin, parseHexRgb } from './gl-math.js';
 import { softEnd } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { subdivideH2 } from './smooth.js';
+import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
 
 // ---- the exposure of a moving frame
 // The contract (Sat 12 Dec 2026). A frame whose pose came from the pose of the frame drawn before it by a step shows
@@ -438,8 +439,6 @@ export function uhpMaxTravelPx(G, gW, gH, X, open) {
   return best;
 }
 
-const DISC_PROBE_PTS = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9], [0.96, 0], [-0.96, 0], [0, 0.96], [0, -0.96], [0.5, 0.5], [0.68, 0.68], [-0.68, 0.68], [0.68, -0.68], [-0.68, -0.68]];
-
 /**
  * Max screen travel (in CSS pixels) across the visible portion of the Disc or Klein chart over `open`.
  * Clips probe points to `[0, gW] x [0, gH]` so deep zoom (`Rpx >> W`) never measures off-screen rotation travel.
@@ -478,8 +477,8 @@ export function discMaxTravelPx(G, gW, gH, X, open) {
     const dist = Math.hypot(x2 - qx, y2 - qy) * G.Rpx;
     if (dist > best && Number.isFinite(dist)) best = dist;
   };
-  for (let i = 0; i < DISC_PROBE_PTS.length; i++) {
-    const [px, py] = DISC_PROBE_PTS[i];
+  for (let i = 0; i < PROBE_DISC_PTS.length; i++) {
+    const [px, py] = PROBE_DISC_PTS[i];
     if (px >= qx0 && px <= qx1 && py >= qy0 && py <= qy1) probe(px, py);
   }
   for (let ix = 0; ix <= 4; ix++) {
