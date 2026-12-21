@@ -29,7 +29,7 @@ import { createFidelityGL } from '../src/fidelity-gl.js';
 import { computeMeshSanity } from '../src/gl3.js';
 import { checkBalanced as _checkBalanced } from './_gl-mock.js';
 import { withPage } from './support/page-of.js';
-import { pageSrc } from './support/page-src.js';
+import { pageSrc, loopSrc } from './support/page-src.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('regional pitch keeps independent episode peaks and skips unsampled regions', () => {
@@ -3305,7 +3305,7 @@ test('R2 fixes: clean monotonic wheel flick onset, steady-Play chroma-pop, nativ
     assert.equal(redrawCount, 1, 'triggerImmediateProbe on Surface must request Surface redraw instead of reading cleared canvas');
 
     const fs = await import('node:fs');
-    const src = pageSrc() + '\n' + ['../src/page-loop.js', '../src/page-fidelity.js']
+    const src = pageSrc() + '\n' + loopSrc() + '\n' + ['../src/page-fidelity.js']
       .map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
     // (Until Sun 13 Dec 2026 a line here read draw2's text for the order of two of its lines: `cones`, what is chosen,
     // before `needMarkUnitsNow`, which is decided from their count. The second is the plan's now (src/plan-pattern.js,

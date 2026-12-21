@@ -1,6 +1,6 @@
 // page-loop.js — Coordinated frame loop stages, camera accumulators, LOD/DRS governor, and 2D/3D draw orchestration.
 
-import { loop, request, later } from './loop.js';
+import { loop, request } from './loop.js';
 import { isRadialChart } from './radial-chart.js';
 import { perf } from './perf.js';
 import { flag } from './flags.js';
@@ -30,12 +30,12 @@ import { ask, planCanvas, planBase, planCollar, planSphere, planSphereRest, plan
 import { createCameraAccumulator } from './camera-accumulator.js';
 import { createPageMotion } from './page-motion.js';
 import { createPageLod, limitBusyMotion, NAME_REST, DRS_REST_MS } from './page-lod.js';
+import { createPageTiler } from './page-tiler.js';
 
 const NOOP_GPU = () => {};
 const EMPTY_SEL = { cones: new Set(), cuts: new Set() };
 const EMPTY_COMMAS = { polys: [], frames: [], size: [], usesRims: [] };
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const TILER_SYNC_COSH = Math.cosh(0.12);
 
 export function createPageLoop(deps) {
   const {
@@ -110,6 +110,7 @@ export function createPageLoop(deps) {
   const { lodGov, scheduleRestRedraw, finishRestTimer, scheduleGovRest, resetLodGov, stepLodDrsTier, scheduleDrsSnap } = createPageLod({
     page, fluid, disc, playCtrl, governor,
   });
+  const { noteTilerSceneBuilt, scheduleTilerEpochSyncIfNeeded } = createPageTiler({ page, activeChart, sceneCtrl });
   const { snapshotCamera, buildFrameMotion } = createPageMotion({
     page, activeEuclidChart, getSphereChart, motionPacer, disc, camAcc,
   });
@@ -207,37 +208,6 @@ export function createPageLoop(deps) {
     lateKind: '',
     cause: '',
   };
-
-  const tilerSync = { model: null, epoch: 0, r: 4.2, cam: null };
-  function noteTilerSceneBuilt(rVal) {
-    const m = page.view.m;
-    tilerSync.model = m || null;
-    tilerSync.epoch = m && m.geo ? (m.geo.camEpoch || 0) : 0;
-    tilerSync.cam = m && m.geo && m.geo.cam ? m.geo.cam.slice() : null;
-    if (Number.isFinite(rVal) && rVal > 0) tilerSync.r = rVal;
-  }
-  function tilerNeedsSync() {
-    const m = page.view.m;
-    if (!m || m !== tilerSync.model || m.kind !== 'H' || m.st.elementary || !m.geo || !m._tiler) return false;
-    if ((m.geo.camEpoch || 0) !== tilerSync.epoch) return true;                   // (Centre too, which lets the camera go: the list is made again at rest, before the next motion wants it)
-    if (!m.geo.cam) return false;
-    const p = tilerSync.cam, c = m.geo.cam;
-    if (!p) return true;
-    return (p[8] * c[8] - p[6] * c[6] - p[7] * c[7]) > TILER_SYNC_COSH;
-  }
-  function scheduleTilerEpochSyncIfNeeded(chartNow) {
-    if (straightRim(chartNow) || !tilerNeedsSync()) return;
-    later('tiler.epochSync', () => {
-      const m = page.view.m;
-      if (straightRim(activeChart()) || !tilerNeedsSync()) return;
-      m._tiler.update(m.geo, tilerSync.r || Math.min(4.2, sceneCtrl.sceneRadius()), null, null, {
-        needM: true,
-        defer: (fn) => later('scene.ahead', fn, 1.4),
-      });
-      tilerSync.epoch = m.geo.camEpoch || 0;
-      tilerSync.cam = m.geo.cam ? m.geo.cam.slice() : null;
-    }, 2.0);
-  }
   function makeEmptyScene(kind) {
     return { kind, cones: [], lines: [], segs: [], glides: [], ideal: [], funnels: [], rims: [], rungs: [] };
   }
