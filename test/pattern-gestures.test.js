@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { attachPatternGestures } from '../src/pattern-gestures.js';
+import { attachPatternGestures, snapTurnAngle, SHIFT_SNAP_ANGLES, SHIFT_SNAP_RAD } from '../src/pattern-gestures.js';
 import { CUSP_DEPTH_MAX_UHP } from '../src/model.js';
 import { dispatchUiNoop } from '../src/page-ui-input.js';
 import { makeModel, parseSignature, shift, settle, restand, cuspDepth, CUSP_DEPTH_MAX } from '../src/model.js';
@@ -73,6 +73,7 @@ function makeGestureRig(opts = {}) {
       onTurn: (p, angle) => { turns.push({ p, angle }); events.push({ type: 'turn', p, angle }); },
       // (opts.zoomTakes: the page says of the n-th zoom whether the picture took it; false where it is as large as it gets)
       onZoom: (factor, x, y) => { zooms.push({ factor, x, y }); events.push({ type: 'zoom', factor, x, y }); return opts.zoomTakes ? opts.zoomTakes(zooms.length, factor, x, y) : undefined; },
+      getSnapAngles: opts.getSnapAngles,
       onMotion: () => { motions++; },
       isWheelZoomKey: () => !!opts.wheelZoomKey,
       isPainting: () => !!opts.painting,
@@ -174,6 +175,81 @@ test('painting forwards localXY coordinates on start and move', () => {
   canvas.emit('pointermove', { pointerId: 7, pointerType: 'pen', button: 0, clientX: 190, clientY: 210, target: canvas });
   assert.equal(paintMoves.length, 1);
   assert.deepEqual(paintMoves[0].localXY, [180, 190]);
+});
+
+test('snapTurnAngle snaps within SHIFT_SNAP_RAD, preserves winding, and honors custom targets', () => {
+  const deg = Math.PI / 180;
+  assert.ok(SHIFT_SNAP_ANGLES.length >= 12);
+  const near90 = snapTurnAngle(92 * deg);
+  assert.equal(near90.snapped, true);
+  assert.ok(Math.abs(near90.angle - 90 * deg) < 1e-12);
+  const free = snapTurnAngle(52 * deg);
+  assert.equal(free.snapped, false);
+  assert.equal(free.angle, 52 * deg);
+  // Winding preserved past 2π
+  const fullPlus = snapTurnAngle(360 * deg + 2 * deg);
+  assert.equal(fullPlus.snapped, true);
+  assert.ok(Math.abs(fullPlus.angle - 360 * deg) < 1e-12);
+  // Custom targets (e.g. surface symmetry directions)
+  const custom = snapTurnAngle(38 * deg, [36 * deg], SHIFT_SNAP_RAD);
+  assert.equal(custom.snapped, true);
+  assert.ok(Math.abs(custom.angle - 36 * deg) < 1e-12);
+  assert.equal(snapTurnAngle(90 * deg, [36 * deg], SHIFT_SNAP_RAD).snapped, false);
+});
+
+test('Shift-drag rotates about centre without panning, snaps to symmetry angles, and has no fling', () => {
+  const deg = Math.PI / 180;
+  // Rig rect is { left: 10, top: 20 }, centre is (200, 200) -> client centre (210, 220)
+  const atAngle = (aDeg, r = 120) => ({
+    clientX: 210 + r * Math.cos(aDeg * deg),
+    clientY: 220 + r * Math.sin(aDeg * deg),
+  });
+  for (const [kind, chart] of [['H', 'disc'], ['H', 'klein'], ['H', 'log'], ['H', 'uhp'], ['E', 'plane'], ['S', 'globe']]) {
+    const rig = makeGestureRig({ kind, chart });
+    const { canvas, D, pans, turns } = rig;
+    const p0 = atAngle(0);
+    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p0, target: canvas });
+    // Drag clockwise by 43° (within 4.5° of -45° -> should snap to -45° anticlockwise sign = -45°!)
+    const p1 = atAngle(43);
+    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p1, target: canvas });
+    assert.equal(pans.length, 0, `${kind}/${chart}: Shift-drag must not pan`);
+    const total = turns.reduce((s, t) => s + t.angle, 0);
+    assert.ok(Math.abs(total - (-45 * deg)) < 1e-9, `${kind}/${chart}: expected snap to -45°, got ${total / deg}°`);
+    assert.equal(D.shiftDrag()?.snapped, true, `${kind}/${chart}: shiftDrag reports snapped`);
+    // Release must not leave any fling running
+    canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p1, target: canvas });
+    assert.equal(D.shiftDrag(), null, `${kind}/${chart}: cleared on release`);
+    assert.equal(rig.panEnds, 1, `${kind}/${chart}: onPanEnd called`);
+    assert.equal(D.moving(), false, `${kind}/${chart}: no coast/fling after Shift-drag`);
+  }
+  // Free angle between 45° and 60° stays unsnapped, then snaps at 60°
+  {
+    const { canvas, D, turns } = makeGestureRig({ kind: 'H', chart: 'disc' });
+    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(0), target: canvas });
+    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(-52), target: canvas });
+    assert.equal(D.shiftDrag()?.snapped, false);
+    assert.ok(Math.abs(turns.reduce((s, t) => s + t.angle, 0) - 52 * deg) < 1e-9);
+    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(-58), target: canvas });
+    assert.equal(D.shiftDrag()?.snapped, true);
+    assert.ok(Math.abs(turns.reduce((s, t) => s + t.angle, 0) - 60 * deg) < 1e-9);
+  }
+  // Band and lockY friezes keep Shift-drag from turning
+  for (const opts of [{ kind: 'H', chart: 'band' }, { kind: 'E', lockY: true }, { kind: 'B', chart: 'disc' }]) {
+    const { canvas, D, turns } = makeGestureRig(opts);
+    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(0), target: canvas });
+    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(45), target: canvas });
+    assert.equal(D.shiftDrag(), null);
+    assert.equal(turns.length, 0);
+  }
+  // Shift-click without moving fires tap, not turn
+  {
+    const { canvas, turns, taps } = makeGestureRig({ kind: 'H', chart: 'disc' });
+    const p0 = atAngle(0);
+    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p0, target: canvas });
+    canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p0, target: canvas });
+    assert.equal(turns.length, 0);
+    assert.equal(taps.length, 1);
+  }
 });
 
 test('22*∞ long-running Play relap with orientation-flipped standing tile stays drift- and cusp-free over 150 units', () => {

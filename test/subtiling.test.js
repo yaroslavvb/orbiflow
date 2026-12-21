@@ -449,3 +449,24 @@ test('the list names the layer\'s line for the surface: "Fan" where it is the fa
   // (the name is of the line alone: the print is `quotient` in the page's state and in its address on every surface)
   assert.doesNotMatch(page, /print=fan|'fan'/);
 });
+
+test('every non-cut line in the Quotient and Fan layers uses look edge so no seam disappears into the deep fill', () => {
+  // His note of Sat 19 Dec 2026, 18:13 (n-1219-181300): "Some of the edges are missing ... not true that always three
+  // edges have highlighting." seamLine used look: 'plain' with raw `deep`, disappearing on deep fills (∗23∞, 23∞, ∞∞∞, 22f).
+  const allSigs = [...new Set([...HYPERBOLIC, ...FLAT, ...ROUND, ...TUBES])];
+  let checked = 0;
+  for (const sig of allSigs) {
+    const out = subtilingOf(makeModel(sig));
+    for (const entry of entriesOf(out)) {
+      for (const ln of linesOf(entry)) {
+        checked++;
+        if (ln.look === 'plain') {
+          assert.equal(ln.color, PANTS_INK, `${sig}: look 'plain' line must be PANTS_INK, got ${ln.color}`);
+        } else {
+          assert.equal(ln.look, 'edge', `${sig}: non-cut line must use look 'edge', got ${ln.look}`);
+        }
+      }
+    }
+  }
+  assert.ok(checked > 500, `checked ${checked} line strands across ${allSigs.length} surfaces`);
+});

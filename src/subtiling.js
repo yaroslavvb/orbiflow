@@ -42,7 +42,9 @@ export const BOUND_RIB = 0.014, BOUND_WMAX = 2.6;
 
 const segsOf = (a, b) => Math.max(2, Math.min(16, Math.ceil(dist(a, b) / 0.4)));
 const thinLine = (a, b, color) => hypLineStrand(a, b, { look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color, segs: segsOf(a, b) });
-const seamLine = (a, b, color) => hypLineStrand(a, b, { look: 'plain', rib: BOUND_RIB, wmax: BOUND_WMAX, color, segs: segsOf(a, b) });
+// Use look: 'edge' so every painter mixes seam lines with edge ink (like thinLine and kaleido.js);
+// look: 'plain' drew raw `deep`, disappearing against the deep fill on ∗23∞, 23∞, ∞∞∞, and 22f.
+const seamLine = (a, b, color) => hypLineStrand(a, b, { look: 'edge', rib: BOUND_RIB, wmax: BOUND_WMAX, color, segs: segsOf(a, b) });
 const cutLine = (a, b) => { const s = hypLineStrand(a, b, { look: 'plain', rib: CUT_RIB, wmax: CUT_WMAX, color: PANTS_INK, segs: segsOf(a, b) }); if (s) s.flipColor = PANTS_INK; return s; };
 const entryOf = (strands) => {
   let reach = 0;
