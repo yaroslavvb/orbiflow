@@ -21,7 +21,7 @@ import { marked, markPath } from './marks.js';
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
-import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
+import { calmMotion, stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
@@ -2231,7 +2231,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const pts = new Map();
   const TURN = SPIN_TURN, TWIST_SLACK = 0.12, TWIST_APART = 48, PINCH_SLACK = 0.045, PINCH_SLACK_TWIST = 0.08;
   const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
-  const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = calmMotion();
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
   stopMotion = () => { run = null; twinGo = null; wStop(); if (onIdle) onIdle(); };
   canvas.addEventListener('pointerdown', (ev) => {

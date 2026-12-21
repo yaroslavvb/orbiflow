@@ -5,7 +5,7 @@ import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import {
-  flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
+  calmMotion, flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
   RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
 } from './release.js';
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
@@ -282,7 +282,7 @@ export function attachPatternGestures(
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const RUN_MAX = 12;
   if (D.lockY === undefined) D.lockY = false;
-  const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = calmMotion();
   const pts = new Map();
   let contactSeq = 0, wheelInput = 0;
   let moved = 0, last = null, pend = null, trail = [], run = null, caught = false;

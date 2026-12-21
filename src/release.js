@@ -8,6 +8,8 @@
 export const RUN_TAU = 500, ZOOM_RUN_TAU = 250, RUN_MIN = 0.08, RUN_END = 0.02, CATCH_SPEED = 0.15, CATCH_LEFT = 12;
 /** The most a turn runs on at (radians a ms: once round in all), and a zoom (log scale a ms: twice the size in all). */
 export const TURN_RUN_MAX = (2 * Math.PI) / RUN_TAU, ZOOM_RUN_MAX = Math.LN2 / ZOOM_RUN_TAU;
+/** No run where the reader asks for less motion. */
+export const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The last of a trail that a release is measured over, ms. */
 const SPAN = 90;
 export const REST_SLACK = 1.25, REST_RAMP = 30, SLOW_SLACK = 0.85, STEP_MIN = 4, STEP_MAX = 20, FIT_MIN = 4, FIT_SPAN = 30;
