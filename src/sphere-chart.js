@@ -4,6 +4,7 @@
 
 import { defineFlag, flag } from './flags.js';
 import { QUAD_VS, linkProgram } from './gl-utils.js';
+import { chartMeant, chartNamed } from './chart-common.js';
 
 defineFlag('peirce.lut', true, { desc: 'Pre-baked 512x512 RGBA16F periodic lookup table for inverse Peirce Quincuncial projection' });
 //   View-space unit vectors p = [x, y, z] on S^2 have +z toward the viewer, +x right, +y up.
@@ -33,8 +34,6 @@ export const SPHERE_CHART_IDS = {
   projdisc: 3,
   lambert: 4,
 };
-
-const SPHERE_CHART_BY_ID = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert'];
 
 // (a view's name has a capital for its first letter and for a person's name, and no other: in chart.js and
 // euclid-chart.js as here. test/views-note.test.js)
@@ -106,33 +105,14 @@ export function isSphereDiscChart(chart) {
 }
 
 export function normSphereChart(chart, subtype = null) {
-  let c = null;
-  if (typeof chart === 'number' && Number.isInteger(chart) && chart >= 0 && chart < SPHERE_CHART_BY_ID.length) {
-    c = SPHERE_CHART_BY_ID[chart];
-  } else if (typeof chart === 'string') {
-    const s = chart.trim().toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(SPHERE_CHART_IDS, s)) c = s;
-  }
-  const allowed = subtype === 'centro' || subtype === 'noncentro' ? sphereChartsFor(subtype) : SPHERE_CHARTS;
-  return c && allowed.includes(c) ? c : 'globe';
+  const c = chartMeant(SPHERE_CHARTS, chart);
+  return sphereChartsFor(subtype).includes(c) ? c : 'globe';
 }
 
 /**
  * Parse `chart=...` for a spherical orbifold from URL search/hash text, validating against `subtype`, defaulting to `'globe'`.
  */
-export function sphereChartOf(text, subtype = null) {
-  const raw = String(text || '').trim();
-  if (!raw) return 'globe';
-  const parts = raw.includes('?') || raw.includes('#') ? raw.split(/[?#]/).slice(1) : [raw];
-  for (let i = parts.length - 1; i >= 0; i--) {
-    if (!parts[i]) continue;
-    let q;
-    try { q = new URLSearchParams(parts[i]); } catch { continue; }
-    const v = (q.get('chart') || '').toLowerCase();
-    if (v) return normSphereChart(v, subtype);
-  }
-  return 'globe';
-}
+export const sphereChartOf = (text, subtype = null) => chartNamed(text, (v) => v && normSphereChart(v, subtype)) || 'globe';
 
 /**
  * Wrap a 2D Peirce plane pan offset [ox, oy] into [-2K, 2K)^2 (an exact identity of the 4K-periodic map).
@@ -354,14 +334,6 @@ const _pqBuf = [0, 0];
  * For Peirce Quincuncial this projects into the base tile (0, 0) shifted by G.ox, G.oy.
  */
 export function projectSphereInto(G, p, out) {
-  if (G.chartId === 1) {
-    const den = Math.max(1e-6, 1 + p[2]);
-    const k = G.S / den;
-    out[0] = G.cx + k * p[0];
-    out[1] = G.cy - k * p[1];
-    out[2] = k;
-    return out;
-  }
   if (G.chartId === 2) {
     s2ToPeirce(p, _pqBuf);
     out[0] = G.cx + G.S * (_pqBuf[0] + G.ox);
@@ -369,25 +341,13 @@ export function projectSphereInto(G, p, out) {
     out[2] = G.S * peirceConformalScale(p);
     return out;
   }
-  if (G.chartId === 3) {
-    const den = Math.max(1e-6, 1 + p[2]);
-    const k = G.Rpx / den;
-    out[0] = G.cx + k * p[0];
-    out[1] = G.cy - k * p[1];
-    out[2] = k;
-    return out;
-  }
-  if (G.chartId === 4) {
-    const den = Math.sqrt(Math.max(1e-12, 2 * (1 + p[2])));
-    const k = G.Rpx / den;
-    out[0] = G.cx + k * p[0];
-    out[1] = G.cy - k * p[1];
-    out[2] = G.Rpx * 0.5;
-    return out;
-  }
-  out[0] = G.cx + G.Rpx * p[0];
-  out[1] = G.cy - G.Rpx * p[1];
-  out[2] = G.Rpx;
+  let k = G.Rpx, unit = k;                                                      // (k lays the place out, unit is the scale told of it)
+  if (G.chartId === 1) unit = k = G.S / Math.max(1e-6, 1 + p[2]);
+  else if (G.chartId === 3) unit = k = G.Rpx / Math.max(1e-6, 1 + p[2]);
+  else if (G.chartId === 4) { k = G.Rpx / Math.sqrt(Math.max(1e-12, 2 * (1 + p[2]))); unit = G.Rpx * 0.5; }
+  out[0] = G.cx + k * p[0];
+  out[1] = G.cy - k * p[1];
+  out[2] = unit;
   return out;
 }
 
@@ -399,39 +359,25 @@ export function projectSphere(G, p) {
  * Unproject CSS pixel coordinates (x, y) back to { z, p, pq? } on S^2, or null outside the unit disc charts.
  */
 export function unprojectSphere(G, x, y) {
-  if (G.chartId === 1) {
-    const u = (x - G.cx) / G.S;
-    const v = -(y - G.cy) / G.S;
-    const r2 = u * u + v * v;
-    const inv = 1 / (1 + r2);
-    return { z: [u, v], p: [2 * u * inv, 2 * v * inv, (1 - r2) * inv] };
-  }
   if (G.chartId === 2) {
     const ux = (x - G.cx) / G.S;
     const vy = -(y - G.cy) / G.S;
     const p = peirceToS2(ux - G.ox, vy - G.oy);
     return { z: [ux - G.ox, vy - G.oy], pq: [ux, vy], p };
   }
-  if (G.chartId === 3) {
-    const u = (x - G.cx) / G.Rpx;
-    const v = -(y - G.cy) / G.Rpx;
-    const r2 = u * u + v * v;
-    if (r2 > 1) return null;
+  const whole = G.chartId === 1, unit = whole ? G.S : G.Rpx;                    // (the stereographic plane has no rim)
+  const u = (x - G.cx) / unit;
+  const v = -(y - G.cy) / unit;
+  const r2 = u * u + v * v;
+  if (r2 > 1 && !whole) return null;
+  if (whole || G.chartId === 3) {
     const inv = 1 / (1 + r2);
     return { z: [u, v], p: [2 * u * inv, 2 * v * inv, (1 - r2) * inv] };
   }
   if (G.chartId === 4) {
-    const u = (x - G.cx) / G.Rpx;
-    const v = -(y - G.cy) / G.Rpx;
-    const r2 = u * u + v * v;
-    if (r2 > 1) return null;
     const s = 2 * Math.sqrt(Math.max(0, 1 - r2));
     return { z: [u, v], p: [s * u, s * v, 1 - 2 * r2] };
   }
-  const u = (x - G.cx) / G.Rpx;
-  const v = -(y - G.cy) / G.Rpx;
-  const r2 = u * u + v * v;
-  if (r2 > 1) return null;
   return { z: [u, v], p: [u, v, Math.sqrt(Math.max(0, 1 - r2))] };
 }
 
@@ -441,12 +387,8 @@ export function unprojectSphere(G, x, y) {
  */
 export function markAngleSphere(G, T, p) {
   const v0 = T ? T[0] : 1, v1 = T ? T[3] : 0, v2 = T ? T[6] : 0;
-  if (G.chartId === 1 || G.chartId === 3) {
-    const w = 1 + p[2];
-    return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
-  }
-  if (G.chartId === 4) {
-    const w = 2 * (1 + p[2]);
+  if (G.chartId === 1 || G.chartId === 3 || G.chartId === 4) {
+    const w = G.chartId === 4 ? 2 * (1 + p[2]) : 1 + p[2];
     return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
   }
   if (G.chartId === 2) {

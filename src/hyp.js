@@ -78,6 +78,11 @@ export const tx = (d) => { const c = Math.cosh(d), s = Math.sinh(d); return [c, 
 export const horo = (u) => { const h = (u * u) / 2; return [1, u, u, -u, 1 - h, -h, u, h, 1 + h]; };
 /** The slide by h along the y axis (up, for h > 0). */
 export const ty = (h) => { const c = Math.cosh(h), s = Math.sinh(h); return [1, 0, 0, 0, c, s, 0, s, c]; };
+/** The slide of the half-plane to the right by beta (w -> w + beta): the parabolic motion that keeps the ideal point (0, 1, 1). */
+export function uhpTranslate(beta) {
+  const h = 0.5 * beta * beta;
+  return [1, -beta, beta, beta, 1 - h, h, beta, -h, 1 + h];
+}
 /** The mirror in the line with unit normal n. */
 export function reflect(n) {
   const a = n[0], b = n[1], c = n[2];
@@ -264,6 +269,8 @@ export function slideRound(X, s) {
 // ---- the Poincare disc
 export const toDisc = (p) => { const k = 1 / (1 + p[2]); return [p[0] * k, p[1] * k]; };
 export function fromDisc(x, y) { const r2 = x * x + y * y, k = 1 / (1 - r2); return [2 * x * k, 2 * y * k, (1 + r2) * k]; }
+/** The plane's point at the band's place (x, y): x along the x axis, and y = atan(sinh d), d how far above it (chart.js). */
+export const bandPoint = (x, y) => { const k = 1 / Math.cos(y); return [Math.sinh(x) * k, Math.sin(y) * k, Math.cosh(x) * k]; };
 /** The motion that carries the point p to the origin, sliding along the line that joins them. */
 export function toOrigin(p) {
   const x = p[0], y = p[1], z = p[2], k = 1 / (z + 1);

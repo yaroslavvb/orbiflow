@@ -11,7 +11,7 @@
 // line it is on every surface). In the coordinates of the picture the line is the x axis: it has no angle of its own, as
 // the half-plane has (uhpAngle); a picture that is to be seen on the band is turned so that its line lies level.
 
-import { mul, rot, ty, fromDisc, toDisc } from './hyp.js';
+import { mul, rot, ty, fromDisc, toDisc, uhpTranslate, bandPoint } from './hyp.js';
 import { makeModel, sigOf, sigText } from './model.js';
 import { scene } from './pattern.js';
 import {
@@ -20,6 +20,7 @@ import {
 import {
   RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds,
 } from './radial-chart.js';
+import { chartNamed, clampZoom, farCorner, ZOOM_MIN, ZOOM_MAX } from './chart-common.js';
 
 const HALF_PI = Math.PI / 2;
 export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
@@ -55,14 +56,11 @@ export const CHART_NAMES = {
 export const BAND_ID = 4;
 /** The radial charts' number there, all four: which of them, and its number, are G.rk and G.ra (the shaders' uRadial). */
 export const RADIAL_ID = 5;
-export { isRadialChart };
+export { isRadialChart, uhpTranslate, bandPoint, ZOOM_MIN, ZOOM_MAX, clampZoom };
 /** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
 export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
 
-export const ZOOM_MIN = 0.35;
-export const ZOOM_MAX = 8.0;
 export const HYP_ZOOM_MAX = Infinity;
-export const clampZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) : 1);
 export const clampHypZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(HYP_ZOOM_MAX, z)) : 1);
 /** UHP minimum zoom = 1 keeps the real-axis boundary at the viewport floor (avoids blank region below the rim). */
 export const UHP_ZOOM_MIN = 1;
@@ -93,27 +91,7 @@ export const normChart = (chart) => (chart === 'uhp' || chart === 1 ? 'uhp' : ch
 /**
  * Parse `chart=...` from URL search/hash text, defaulting to `'disc'`.
  */
-export function chartOf(text) {
-  const raw = String(text || '').trim();
-  if (!raw) return 'disc';
-  const parts = raw.includes('?') || raw.includes('#') ? raw.split(/[?#]/).slice(1) : [raw];
-  for (let i = parts.length - 1; i >= 0; i--) {
-    if (!parts[i]) continue;
-    let q;
-    try { q = new URLSearchParams(parts[i]); } catch { continue; }
-    const v = (q.get('chart') || '').toLowerCase();
-    if (isHypChart(v)) return v;
-  }
-  return 'disc';
-}
-
-/**
- * Parabolic horizontal translation w -> w + beta in the upper half-plane (fixing (0, 1, 1)).
- */
-export function uhpTranslate(beta) {
-  const h = 0.5 * beta * beta;
-  return [1, -beta, beta, beta, 1 - h, h, beta, -h, 1 + h];
-}
+export const chartOf = (text) => chartNamed(text, (v) => isHypChart(v) && v) || 'disc';
 
 /**
  * Exact Borel subgroup motion S = R_{-theta} T_beta ty(ln lambda) R_theta carrying fromUV to toUV
@@ -177,8 +155,6 @@ export function alongLine(depth, t) {
   // (e = (1, 0, 0) along the line, F = (0, -s, c) its point under the middle: the two span the plane the slide acts in)
   return [1 + ch1, sh * s, sh * c, -s * sh, 1 - s * s * ch1, -s * c * ch1, c * sh, c * s * ch1, 1 + c * c * ch1];
 }
-/** The plane's point at the band's place (x, y). */
-export const bandPoint = (x, y) => { const k = 1 / Math.cos(y); return [Math.sinh(x) * k, Math.sin(y) * k, Math.cosh(x) * k]; };
 /**
  * A line of the plane as the band draws it, or a curve beside it: the places [x, y] in CSS px, from one end to the other,
  * of the points at the distance `far` from the line with the unit normal n, on the side the normal shows (0: the line). As
@@ -485,21 +461,24 @@ export function toUhp(G, p) {
   return [rx / den, 1 / den];
 }
 
+/** What stands at the half-plane's place (u, v): toUhp undone, as unproject gives it. */
+function atUhp(G, u, v) {
+  const r2 = u * u + v * v;
+  const rx = u / v;
+  const ry = (r2 - 1) / (2 * v);
+  const pz = (r2 + 1) / (2 * v);
+  const p = [G.cosA * rx + G.sinA * ry, -G.sinA * rx + G.cosA * ry, pz];
+  return { z: toDisc(p), p };
+}
+
 /**
  * Unproject CSS pixel coordinates (x, y) back to { z, p } (Poincaré disc z and hyperboloid p), or null outside chart.
  */
 export function unproject(G, x, y) {
   if (G.deep) return deepUnproject(G.deep, G.W, G.H, x, y, false);
   if (G.chartId === 1) {
-    const u = (x - G.cx) / G.S;
     const v = (G.y0 - y) / G.S;
-    if (!(v > 0.004)) return null;
-    const r2 = u * u + v * v;
-    const rx = u / v;
-    const ry = (r2 - 1) / (2 * v);
-    const pz = (r2 + 1) / (2 * v);
-    const p = [G.cosA * rx + G.sinA * ry, -G.sinA * rx + G.cosA * ry, pz];
-    return { z: toDisc(p), p };
+    return v > 0.004 ? atUhp(G, (x - G.cx) / G.S, v) : null;
   }
   if (G.chartId === 2) {
     const kx = (x - G.cx) / G.Rpx;
@@ -544,16 +523,8 @@ export function unprojectNearRim(G, x, y, padPx = 8) {
   if (G.deep) return deepUnproject(G.deep, G.W, G.H, x, y, true);
   if (G.chartId === 1) {
     if (!(G.S > 0) || x < -padPx || x > G.W + padPx) return null;
-    const u = (x - G.cx) / G.S;
     const v = (G.y0 - y) / G.S;
-    if (v > 0.004 || v < -padPx / G.S) return null;
-    const vc = 0.005;
-    const r2 = u * u + vc * vc;
-    const rx = u / vc;
-    const ry = (r2 - 1) / (2 * vc);
-    const pz = (r2 + 1) / (2 * vc);
-    const p = [G.cosA * rx + G.sinA * ry, -G.sinA * rx + G.cosA * ry, pz];
-    return { z: toDisc(p), p };
+    return v > 0.004 || v < -padPx / G.S ? null : atUhp(G, (x - G.cx) / G.S, 0.005);
   }
   if (G.chartId === BAND_ID) {
     if (!(G.S > 0)) return null;
@@ -601,7 +572,7 @@ export function projectIdeal(G, X) {
     const ry = G.sinA * X[0] + G.cosA * X[1];
     const den = X[2] - ry;
     if (den <= 1e-6 * X[2]) {
-      return { x: G.cx, y: G.y0 - G.S * X[2], atInf: true, rad: Infinity, horoV: X[2], u: 0 };
+      return { x: G.cx, y: G.y0 - G.S * X[2], atInf: true, rad: Infinity, u: 0 };
     }
     const u = rx / den;
     return { x: G.cx + G.S * u, y: G.y0, atInf: false, rad: G.S / den, u };
@@ -635,11 +606,11 @@ export function projectIdeal(G, X) {
  * Screen angle (radians, y down) of the crystallographic mark's heading (first column of T * C) at p.
  */
 export function markAngleChart(chart, uhpAngle, T, C, p, upright = false, deep = null) {
-  if (deep) return deepMarkAngle(deep, T, C, p);
   const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0, c6 = C ? C[6] : 0;
   const v0 = T[0] * c0 + T[1] * c3 + T[2] * c6;
   const v1 = T[3] * c0 + T[4] * c3 + T[5] * c6;
   const v2 = T[6] * c0 + T[7] * c3 + T[8] * c6;
+  if (deep) return deepMarkAngle(deep, v0, v1, v2, p);
   const c = normChart(chart);
   if (c === 'uhp') {
     const cosA = Math.cos(uhpAngle), sinA = Math.sin(uhpAngle);
@@ -703,7 +674,7 @@ export function cornerRadius(G) {
     const x = (G.upright ? Math.max(G.cy, G.H - G.cy) : Math.max(G.cx, G.W - G.cx)) / G.S;
     return y < HALF_PI - 0.01 ? Math.acosh(Math.cosh(x) / Math.cos(y)) : Infinity;
   }
-  const r = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
+  const r = farCorner(G) / G.Rpx;
   if (G.chartId === RADIAL_ID) return r < 0.99 ? radialRho(G.rk, G.ra, r) : (radialEnds(G.rk) ? G.ra : Infinity);
   return r < 0.99 ? (G.chartId === 2 ? 1 : 2) * Math.atanh(r) : Infinity;
 }
@@ -794,7 +765,7 @@ export function viewRadius(G) {
   if (G.chartId === RADIAL_ID) {
     // (out to the picture's corner or its rim, and no farther than where a unit across the radius has under a third of
     //  a px: there nothing of a tile is told apart)
-    const rCorner = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
+    const rCorner = farCorner(G) / G.Rpx;
     let far = Math.min(radialSeen(G), rCorner < 0.99 ? radialRho(G.rk, G.ra, Math.min(0.995, rCorner + 0.04)) : Infinity);
     let lo = 0, hi = far;
     if (G.Rpx * radialAcross(G.rk, G.ra, far) < 0.32) {
@@ -805,7 +776,7 @@ export function viewRadius(G) {
   }
   if (G.chartId === 2) {
     const zRes = Math.max(1.5, G.Rpx / 3.2);
-    const kCorner = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
+    const kCorner = farCorner(G) / G.Rpx;
     if (kCorner < 0.96) {
       const kVis = Math.min(0.995, kCorner + 0.08);
       const zCorner = Math.max(Math.cosh(1.8), 1 / Math.sqrt(Math.max(1e-4, 1 - kVis * kVis)));
@@ -814,7 +785,7 @@ export function viewRadius(G) {
     return Math.min(5.2, Math.acosh(zRes));
   }
   const rRes = Math.max(0.5, 1 - 3.2 / G.Rpx);
-  const rCorner = Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.Rpx;
+  const rCorner = farCorner(G) / G.Rpx;
   if (rCorner < 0.99) {
     const rVis = Math.min(rRes, Math.min(0.995, rCorner + 0.08));
     return Math.min(6.6, Math.max(1.8, 2 * Math.atanh(Math.max(0.5, rVis))));
@@ -859,37 +830,24 @@ export function sightOf(G, half, bandMin = 0.6) {
  * Allocates nothing.
  */
 export function funnelView(G, n, Rpx, out) {
+  const onBand = !G.deep && G.chartId === BAND_ID;
+  let a = n[2], rho;
   if (G.deep) {
     // In local deep UHP coordinates, act as a UHP view with scale = vRefPx
-    const a = n[2] - n[1], rho = Math.max(1, G.deep.vRefPx) / Math.max(1e-9, Math.abs(a));
-    out[0] = a < 0 && rho < 1.5 ? 1 : 0;
-    out[1] = rho >= 30 || a >= 0 ? 1 : 0;
-    out[2] = rho;
-    return out;
-  }
-  if (G.chartId === 1) {
-    const a = n[2] - (G.sinA * n[0] + G.cosA * n[1]), rho = G.S / Math.max(1e-9, Math.abs(a));
-    out[0] = a < 0 && rho < 1.5 ? 1 : 0;
-    out[1] = rho >= 30 || a >= 0 ? 1 : 0;
-    out[2] = rho;
-  } else if (G.chartId === BAND_ID) {
-    const rho = G.S / Math.max(1, Math.abs(n[1]));
-    out[0] = (rho < 1.5 && n[2] < 0) || (n[2] < 0 && !bandLineScale(G, n)) ? 1 : 0;
-    out[1] = rho >= 30 || n[2] >= 0 ? 1 : 0;
-    out[2] = rho;
-  } else if (G.chartId === RADIAL_ID) {
+    a = n[2] - n[1];
+    rho = Math.max(1, G.deep.vRefPx) / Math.max(1e-9, Math.abs(a));
+  } else if (G.chartId === 1) {
+    a = n[2] - (G.sinA * n[0] + G.cosA * n[1]);
+    rho = G.S / Math.max(1e-9, Math.abs(a));
+  } else if (onBand) rho = G.S / Math.max(1, Math.abs(n[1]));
+  else if (G.chartId === RADIAL_ID) {
     // (the cuff's line comes as near the middle as asinh |n z|: what lies beyond it of the radius is its size here, and
     //  nothing where it lies beyond a rim that ends the picture)
     const near = Math.asinh(Math.abs(n[2]));
-    const rho = near < radialSeen(G) || !radialEnds(G.rk) ? Rpx * Math.max(0, 1 - Math.min(1, radialR(G.rk, G.ra, near))) : 0;
-    out[0] = rho < 1.5 && n[2] < 0 ? 1 : 0;
-    out[1] = rho >= 30 || n[2] >= 0 ? 1 : 0;
-    out[2] = rho;
-  } else {
-    const rho = Rpx / Math.max(1e-9, G.chartId === 2 ? Math.hypot(n[0], n[1]) : Math.abs(n[2]));
-    out[0] = rho < 1.5 && n[2] < 0 ? 1 : 0;
-    out[1] = rho >= 30 || n[2] >= 0 ? 1 : 0;
-    out[2] = rho;
-  }
+    rho = near < radialSeen(G) || !radialEnds(G.rk) ? Rpx * Math.max(0, 1 - Math.min(1, radialR(G.rk, G.ra, near))) : 0;
+  } else rho = Rpx / Math.max(1e-9, G.chartId === 2 ? Math.hypot(n[0], n[1]) : Math.abs(n[2]));
+  out[0] = a < 0 && (rho < 1.5 || (onBand && !bandLineScale(G, n))) ? 1 : 0;
+  out[1] = rho >= 30 || a >= 0 ? 1 : 0;
+  out[2] = rho;
   return out;
 }

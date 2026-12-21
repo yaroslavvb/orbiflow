@@ -14,17 +14,9 @@
 // Every incremental zoom/pan step multiplies m.st.view only by an O(1) matrix and re-folds via settleAll(),
 // so matrices never overflow or lose digits, and Time+Color / colorSym permutations stay exact forever.
 
-import { I3, mul, inv, rot, ty, tidy } from './hyp.js';
+import { I3, mul, inv, rot, tx as slideX, ty, tidy, toDisc, fromDisc, uhpTranslate, bandPoint } from './hyp.js';
 
 const BAND_ID = 4;
-const uhpTranslate = (beta) => {
-  const h = 0.5 * beta * beta;
-  return [1, -beta, beta, beta, 1 - h, h, beta, -h, 1 + h];
-};
-const bandPoint = (x, y) => {
-  const k = 1 / Math.cos(y);
-  return [Math.sinh(x) * k, Math.sin(y) * k, Math.cosh(x) * k];
-};
 
 export const DEEP_ENTER_ZOOM = 16.0;
 export const DEEP_EXIT_ZOOM = 15.5;
@@ -78,24 +70,8 @@ function rationalRimHeight(tx, eps, kap) {
   return (2 * numer) / (1 + denSqrt);
 }
 
-/** Clone a deep camera descriptor (without cloning its checkpoint stack unless requested). */
-export function cloneDeep(d, withStack = false) {
-  if (!d) return null;
-  const out = {
-    mode: d.mode,
-    chartId: d.chartId,
-    nx: d.nx,
-    ny: d.ny,
-    h0Px: d.h0Px,
-    kap: d.kap,
-    vRefPx: d.vRefPx,
-    logZ: d.logZ,
-    logScalePx: d.logScalePx,
-    scalePx: d.scalePx,
-  };
-  if (withStack && d.checkpoints) out.checkpoints = d.checkpoints.slice();
-  return out;
-}
+/** CSS px per unit in mode 2. */
+const interiorScale = (d) => (d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx));
 
 /**
  * Signed rim distance (CSS px; < 0 inside, 0 on rim, > 0 outside) at CSS pixel (px, py).
@@ -111,6 +87,13 @@ export function deepDistRim(d, W, H, px, py) {
   return -rationalRimHeight(tx, eps, d.kap);
 }
 
+/** What stands at the place (u, v) of the local half-plane: the point p, and z, where the disc shows it. */
+function atLocalUhp(u, v) {
+  const r2 = u * u + v * v;
+  const p = [u / v, (r2 - 1) / (2 * v), (r2 + 1) / (2 * v)];
+  return { z: toDisc(p), p };
+}
+
 /**
  * Convert CSS pixel (px, py) to local canonical hyperboloid point p = [x, y, z] (or null outside chart).
  * When allowRim is true, clamps near the rim instead of returning null.
@@ -119,7 +102,7 @@ export function deepUnproject(d, W, H, px, py, allowRim = false) {
   if (!d) return null;
   const dx = px - 0.5 * W, dy = py - 0.5 * H;
   if (d.mode === 2) {
-    const s = d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx);
+    const s = interiorScale(d);
     const u = dx / (2 * s), v = -dy / (2 * s);
     const r2 = u * u + v * v;
     if (r2 >= 0.999) {
@@ -127,8 +110,7 @@ export function deepUnproject(d, W, H, px, py, allowRim = false) {
       const uc = u * sc, vc = v * sc, kc = 1 / 0.001;
       return { z: [uc, vc], p: [2 * uc * kc, 2 * vc * kc, 1.999 * kc] };
     }
-    const k = 1 / (1 - r2);
-    return { z: [u, v], p: [2 * u * k, 2 * v * k, (1 + r2) * k] };
+    return { z: [u, v], p: fromDisc(u, v) };
   }
   const tx = dx * d.ny - dy * d.nx;
   const eps = d.h0Px - (dx * d.nx + dy * d.ny);
@@ -144,11 +126,7 @@ export function deepUnproject(d, W, H, px, py, allowRim = false) {
     const uRaw = tx / (d2 * vRef);
     const vRaw = numer / (d2 * vRef);
     if (!allowRim && !(vRaw > 1e-4)) return null;
-    const v = Math.max(1e-4, vRaw);
-    const ur2 = uRaw * uRaw + v * v;
-    const p = [uRaw / v, (ur2 - 1) / (2 * v), (ur2 + 1) / (2 * v)];
-    const k = 1 / (1 + p[2]);
-    return { z: [p[0] * k, p[1] * k], p };
+    return atLocalUhp(uRaw, Math.max(1e-4, vRaw));
   }
   if (d.mode === 3) {
     // Klein disc near-rim projective UHP: 1 - |k|^2 = 2 * kap * numer
@@ -161,11 +139,7 @@ export function deepUnproject(d, W, H, px, py, allowRim = false) {
     if (!(denK > 1e-6)) return null;
     const sqR = Math.sqrt(Math.max(1, vRef));
     const u = (Math.sqrt(2 * kap) * tx) / (denK * sqR);
-    const v = Math.max(1e-4, (2 * Math.sqrt(numC)) / (denK * sqR));
-    const ur2 = u * u + v * v;
-    const p = [u / v, (ur2 - 1) / (2 * v), (ur2 + 1) / (2 * v)];
-    const k = 1 / (1 + p[2]);
-    return { z: [p[0] * k, p[1] * k], p };
+    return atLocalUhp(u, Math.max(1e-4, (2 * Math.sqrt(numC)) / (denK * sqR)));
   }
   if (d.mode === 4) {
     // Band near-rim rationalized sinh/sin -> local UHP
@@ -180,11 +154,7 @@ export function deepUnproject(d, W, H, px, py, allowRim = false) {
     const sincX = Math.abs(xk) < 1e-5 ? (1 + (xk * xk) / 6) : Math.sinh(xk) / xk;
     const sincE = Math.abs(ek) < 1e-5 ? (1 - (ek * ek) / 6) : Math.sin(ek) / ek;
     const u = (2 * tx * sincX) / (denom * vRef);
-    const v = Math.max(1e-4, (2 * epsC * sincE) / (denom * vRef));
-    const ur2 = u * u + v * v;
-    const p = [u / v, (ur2 - 1) / (2 * v), (ur2 + 1) / (2 * v)];
-    const k = 1 / (1 + p[2]);
-    return { z: [p[0] * k, p[1] * k], p };
+    return atLocalUhp(u, Math.max(1e-4, (2 * epsC * sincE) / (denom * vRef)));
   }
   return null;
 }
@@ -195,8 +165,7 @@ export function deepUnproject(d, W, H, px, py, allowRim = false) {
 export function deepProjectInto(d, W, H, p, out) {
   if (!d) return out;
   if (d.mode === 2) {
-    const s = d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx);
-    const k = (2 * s) / Math.max(1, 1 + p[2]);
+    const k = (2 * interiorScale(d)) / Math.max(1, 1 + p[2]);
     out[0] = 0.5 * W + k * p[0];
     out[1] = 0.5 * H - k * p[1];
     out[2] = k;
@@ -220,21 +189,18 @@ export function deepProjectInto(d, W, H, p, out) {
     scale = Math.max(0, Uy * invM);
   } else if (d.mode === 3) {
     const sqR = Math.sqrt(Math.max(1, vRef));
-    const U = u * sqR, V = v * sqR;
     // Inverse of Klein projective UHP:
     //   p_x = U * sqrt(2/kap) / den, ... simpler: solve using q_uhp = ty(ln(sqrt(kap/2) * sqR)) * p
     const sk = Math.sqrt(0.5 * kap) * sqR;
     const us = u * sk, vs = v * sk;
     const r2 = us * us + vs * vs;
     const kx = (2 * us) / (1 + r2);
-    const ky = (r2 - 1) / (1 + r2);
     // In Klein, k = (kap*tx, -1 + kap*eps) => tx = kx/kap, eps = (1 + ky)/kap = 2*r2 / (kap*(1+r2)).
     const invK = kap > 0 ? 1 / kap : 1;
     tx = kx * invK;
     eps = (2 * r2 * invK) / (1 + r2);
     // Scale estimate (geometric mean of directional scales):
-    scale = Math.max(0, (Math.sqrt(2 * kap) * V * sqR) / Math.max(1e-6, 1 + r2));
-    void U;
+    scale = Math.max(0, (Math.sqrt(2 * kap) * (v * sqR) * sqR) / Math.max(1e-6, 1 + r2));
   } else if (d.mode === 4) {
     const Ux = u * vRef, Uy = v * vRef;
     // Inverse of band edge UHP:
@@ -267,7 +233,7 @@ export function deepProjectInto(d, W, H, p, out) {
 /** Local CSS pixels per hyperbolic unit at CSS pixel (px, py). */
 export function deepPixelScale(d, W, H, px, py) {
   if (!d) return 1;
-  if (d.mode === 2) return d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx);
+  if (d.mode === 2) return interiorScale(d);
   const dx = px - 0.5 * W, dy = py - 0.5 * H;
   const tx = dx * d.ny - dy * d.nx;
   const eps = d.h0Px - (dx * d.nx + dy * d.ny);
@@ -287,10 +253,7 @@ export function deepPixelScale(d, W, H, px, py) {
 /** Hyperbolic radius needed to walk visible tiles in deep mode (always bounded O(1)!). */
 export function deepViewRadius(d, W, H) {
   if (!d) return 4;
-  if (d.mode === 2) {
-    const s = d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx);
-    return Math.min(5.0, Math.max(0.6, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, s) + 0.5));
-  }
+  if (d.mode === 2) return Math.min(5.0, Math.max(0.6, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, interiorScale(d)) + 0.5));
   const vRef = Math.max(1, d.vRefPx);
   const uSpan = Math.max(W, H) / vRef;
   const vMin = Math.max(3.2 / vRef, 0.004);
@@ -302,20 +265,11 @@ export function deepViewRadius(d, W, H) {
 
 /** Corner radius in deep mode (Infinity if rim is in view). */
 export function deepCornerRadius(d, W, H) {
-  if (!d) return Infinity;
-  if (d.mode === 2) {
-    const s = d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx);
-    return Math.min(6.0, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, s));
-  }
-  return Infinity;
+  return d && d.mode === 2 ? Math.min(6.0, Math.hypot(0.5 * W, 0.5 * H) / Math.max(1, interiorScale(d))) : Infinity;
 }
 
-/** Screen angle (radians, y-down) of frame tangent column T*C at local hyperboloid point p. */
-export function deepMarkAngle(d, T, C, p) {
-  const c0 = C ? C[0] : 1, c3 = C ? C[3] : 0, c6 = C ? C[6] : 0;
-  const v0 = T[0] * c0 + T[1] * c3 + T[2] * c6;
-  const v1 = T[3] * c0 + T[4] * c3 + T[5] * c6;
-  const v2 = T[6] * c0 + T[7] * c3 + T[8] * c6;
+/** Screen angle (radians, y-down) of the tangent (v0, v1, v2) at local hyperboloid point p. */
+export function deepMarkAngle(d, v0, v1, v2, p) {
   if (d.mode === 2) {
     const w = 1 + p[2];
     return Math.atan2(-(v1 * w - p[1] * v2), v0 * w - p[0] * v2);
@@ -336,6 +290,13 @@ export function deepMarkAngle(d, T, C, p) {
   return angU + Math.atan2(-d.nx, d.ny);
 }
 
+/** The point that the disc, or Klein's (chartId 2), shows at (u, v), its u^2 + v^2 held in at r2. */
+function interiorPoint(chartId, u, v, r2) {
+  if (chartId === 2) { const pz = 1 / Math.sqrt(1 - r2); return [u * pz, v * pz, pz]; }
+  const k = 1 / (1 - r2);
+  return [2 * u * k, 2 * v * k, (1 + r2) * k];
+}
+
 /**
  * Compute exact deep state and picture->old-picture matrix T_enter so that:
  *   q_old = T_enter * q_loc
@@ -347,61 +308,45 @@ export function enterDeepFromChart(G, W, H, logZ) {
   if (G.chartId === 1) {
     const h0Px = G.y0 - 0.5 * H;
     const S = G.SBase * Math.exp(logZ);
-    if (h0Px > DEEP_RIM_FACTOR * mw) {
-      const v0 = h0Px / S;
-      const T = mul(rot(-G.uhpAngle), mul(uhpTranslate((0.5 * W - G.cx) / S), ty(Math.log(v0))));
-      const scalePx = h0Px;
-      return {
-        deep: {
-          mode: 2, chartId: 1, nx: 0, ny: 1, h0Px, kap: 0, vRefPx: vRefBase,
-          logZ, logScalePx: Math.log(scalePx), scalePx,
-        },
-        T_enter: T,
-      };
-    }
-    const T = mul(rot(-G.uhpAngle), mul(uhpTranslate((0.5 * W - G.cx) / S), ty(Math.log(vRefBase / S))));
+    const interior = h0Px > DEEP_RIM_FACTOR * mw;
     return {
       deep: {
-        mode: 1, chartId: 1, nx: 0, ny: 1, h0Px, kap: 0, vRefPx: vRefBase,
+        mode: interior ? 2 : 1, chartId: 1, nx: 0, ny: 1, h0Px, kap: 0, vRefPx: vRefBase,
         logZ, logScalePx: Math.log(Math.max(1, h0Px)), scalePx: Math.max(1, h0Px),
       },
-      T_enter: T,
+      T_enter: mul(rot(-G.uhpAngle), mul(uhpTranslate((0.5 * W - G.cx) / S), ty(Math.log((interior ? h0Px : vRefBase) / S)))),
     };
   }
   if (G.chartId === BAND_ID) {
     // Band: nearest of top/bottom (landscape) or left/right (portrait)
     const S = G.SBase * Math.exp(logZ);
-    const halfW = 0.5 * Math.PI * S;
     const dTop = G.upright ? (0.5 * W - G.xLeft) : (0.5 * H - G.yTop);
     const dBot = G.upright ? (G.xRight - 0.5 * W) : (G.y0 - 0.5 * H);
     const nearBot = dBot <= dTop;
     const h0Px = nearBot ? dBot : dTop;
     const kap = 1 / S;
+    const nx = G.upright ? (nearBot ? 1 : -1) : 0;
+    const ny = G.upright ? 0 : (nearBot ? 1 : -1);
+    const bx0 = G.upright ? (G.cy - 0.5 * H) / S : (0.5 * W - G.cx) / S;
     if (h0Px > DEEP_RIM_FACTOR * mw) {
-      const bx0 = G.upright ? (G.cy - 0.5 * H) / S : (0.5 * W - G.cx) / S;
       const by0 = G.upright ? (G.cx - 0.5 * W) / S : (G.cy - 0.5 * H) / S;
       const p0 = bandPoint(bx0, Math.max(-1.568, Math.min(1.568, by0)));
       const scalePx = S * Math.cos(by0);
       // Tangent frame aligned with band orientation:
       const bRot = G.upright ? Math.PI * 0.5 : 0;
-      const T = mul(fromPointAlignBand(p0, bRot), I3);
+      const T_enter = mul(mul(fromOriginNoTurn(p0), rot(bRot)), I3);
       return {
         deep: {
-          mode: 2, chartId: BAND_ID, nx: G.upright ? (nearBot ? 1 : -1) : 0, ny: G.upright ? 0 : (nearBot ? 1 : -1),
+          mode: 2, chartId: BAND_ID, nx, ny,
           h0Px, kap, vRefPx: vRefBase, logZ, logScalePx: Math.log(Math.max(1, scalePx)), scalePx: Math.max(1, scalePx),
         },
-        T_enter: T,
+        T_enter,
       };
     }
-    const nx = G.upright ? (nearBot ? 1 : -1) : 0;
-    const ny = G.upright ? 0 : (nearBot ? 1 : -1);
-    const bx0 = G.upright ? (G.cy - 0.5 * H) / S : (0.5 * W - G.cx) / S;
     // Align band edge to local UHP (same angle convention as disc: south pole -> (nx, -ny))
     const phi = Math.atan2(nx, ny);
-    const T_shift = bandTranslateX(bx0);
     // In band coords, p_edge(x, y) maps to UHP rotated by phi and scaled by (kap * vRefBase / 2)
-    const T_enter = mul(T_shift, mul(rot(phi), ty(Math.log((kap * vRefBase) / 2))));
-    void halfW;
+    const T_enter = mul(slideX(bx0), mul(rot(phi), ty(Math.log((kap * vRefBase) / 2))));
     return {
       deep: {
         mode: 4, chartId: BAND_ID, nx, ny, h0Px, kap, vRefPx: vRefBase,
@@ -422,16 +367,8 @@ export function enterDeepFromChart(G, W, H, logZ) {
     // Strictly interior: move viewport center to local origin (0, 0, 1).
     const u0 = dxc / Rpx, v0 = -dyc / Rpx;
     const r2 = Math.min(0.999999, u0 * u0 + v0 * v0);
-    let p0;
     const scalePx = G.chartId === 2 ? Rpx * (1 - r2) : 0.5 * Rpx * (1 - r2);
-    if (G.chartId === 2) {
-      const pz = 1 / Math.sqrt(1 - r2);
-      p0 = [u0 * pz, v0 * pz, pz];
-    } else {
-      const k = 1 / (1 - r2);
-      p0 = [2 * u0 * k, 2 * v0 * k, (1 + r2) * k];
-    }
-    const T_enter = fromOriginNoTurn(p0);
+    const T_enter = fromOriginNoTurn(interiorPoint(G.chartId, u0, v0, r2));
     return {
       deep: {
         mode: 2, chartId: G.chartId, nx, ny, h0Px, kap, vRefPx: vRefBase,
@@ -473,15 +410,6 @@ function fromOriginNoTurn(p) {
   ];
 }
 
-function bandTranslateX(bx) {
-  const c = Math.cosh(bx), s = Math.sinh(bx);
-  return [c, 0, s, 0, 1, 0, s, 0, c];
-}
-
-function fromPointAlignBand(p, bRot) {
-  return mul(fromOriginNoTurn(p), rot(bRot));
-}
-
 /**
  * Convert deep camera back to standard (viewOffX, viewOffY, T_exit) when logZ <= DEEP_EXIT_LOG_Z.
  * `q_old = T_exit * q_new` (so caller shifts m by inv(T_exit)).
@@ -489,13 +417,7 @@ function fromPointAlignBand(p, bRot) {
 export function exitDeepToChart(d, W, H, RpxBase, SBase) {
   const z = Math.exp(d.logZ);
   if (d.chartId === 1) {
-    const S = SBase * z;
-    const y0 = 0.5 * H + d.h0Px;
-    void y0;
-    const vRef = Math.max(1, d.vRefPx);
-    const T_exit = d.mode === 2
-      ? ty(Math.log(S / Math.max(1, d.h0Px)))
-      : ty(Math.log(S / vRef));
+    const T_exit = ty(Math.log((SBase * z) / Math.max(1, d.mode === 2 ? d.h0Px : d.vRefPx)));
     return { logZ: d.logZ, zoom: z, viewOffX: 0, viewOffY: 0, T_exit };
   }
   const Rpx = RpxBase * z;
@@ -506,33 +428,23 @@ export function exitDeepToChart(d, W, H, RpxBase, SBase) {
   const viewOffY = (cy - 0.5 * H) / RpxBase;
   if (d.mode === 2) {
     const u0 = (0.5 * W - cx) / Rpx, v0 = -(0.5 * H - cy) / Rpx;
-    const r2 = Math.min(0.99999, u0 * u0 + v0 * v0);
-    const p0 = d.chartId === 2
-      ? (() => { const pz = 1 / Math.sqrt(1 - r2); return [u0 * pz, v0 * pz, pz]; })()
-      : (() => { const k = 1 / (1 - r2); return [2 * u0 * k, 2 * v0 * k, (1 + r2) * k]; })();
+    const p0 = interiorPoint(d.chartId, u0, v0, Math.min(0.99999, u0 * u0 + v0 * v0));
     return { logZ: d.logZ, zoom: z, viewOffX, viewOffY, T_exit: inv(fromOriginNoTurn(p0)) };
   }
-  const phi = Math.atan2(d.nx, d.ny);
-  const vRef = Math.max(1, d.vRefPx);
-  if (d.chartId === 2) {
-    const sk = Math.sqrt(0.5 * (1 / Rpx) * vRef);
-    return { logZ: d.logZ, zoom: z, viewOffX, viewOffY, T_exit: inv(mul(rot(phi), ty(Math.log(sk)))) };
-  }
-  if (d.chartId === BAND_ID) {
-    const S = SBase * z;
-    return { logZ: d.logZ, zoom: z, viewOffX: 0, viewOffY: 0, T_exit: inv(mul(rot(phi), ty(Math.log(vRef / (2 * S))))) };
-  }
-  return { logZ: d.logZ, zoom: z, viewOffX, viewOffY, T_exit: inv(mul(rot(phi), ty(Math.log(vRef / (2 * Rpx))))) };
+  const vRef = Math.max(1, d.vRefPx), onBand = d.chartId === BAND_ID;
+  const k = d.chartId === 2 ? Math.sqrt(0.5 * (1 / Rpx) * vRef) : vRef / (2 * (onBand ? SBase * z : Rpx));
+  const T_exit = inv(mul(rot(Math.atan2(d.nx, d.ny)), ty(Math.log(k))));
+  return { logZ: d.logZ, zoom: z, viewOffX: onBand ? 0 : viewOffX, viewOffY: onBand ? 0 : viewOffY, T_exit };
 }
 
 /**
  * Step deep camera by incremental `dLogZ` around CSS pixel `(ax, ay)`.
- * Returns `{ deep, S_picToOld, zoomShiftPx }` where `q_old = S_picToOld * q_new`
+ * Returns `{ deep, S_picToOld }` where `q_old = S_picToOld * q_new`
  * (caller calls `shift(m, inv(S_picToOld))` and `settleAll()`).
  */
 export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
   if (!d || !Number.isFinite(dLogZ) || Math.abs(dLogZ) < 1e-12) {
-    return { deep: d, S_picToOld: I3.slice(), zoomShiftPx: [0, 0] };
+    return { deep: d, S_picToOld: I3.slice() };
   }
   const f = Math.exp(dLogZ);
   const nextLogZ = d.logZ + dLogZ;
@@ -548,7 +460,7 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
     // Strictly interior conformal tangent/disc frame: anchor at (dx, dy), scale by f.
     const nextLogScale = d.logScalePx + dLogZ;
     const nextScale = Math.exp(Math.min(DEEP_MAX_LOG_Z_EXP, nextLogScale));
-    const sOld = d.scalePx > 0 ? d.scalePx : Math.exp(d.logScalePx);
+    const sOld = interiorScale(d);
     const uShift = (1 - 1 / f) * (dx / (2 * sOld));
     const vShift = (1 - 1 / f) * (-dy / (2 * sOld));
     const r2S = uShift * uShift + vShift * vShift;
@@ -569,7 +481,7 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
     if (dLogZ < 0 && nextH0 <= DEEP_RIM_EXIT_FACTOR * mw && Number.isFinite(nextH0)) {
       return promoteMode2To1(next, W, H, S_picToOld);
     }
-    return { deep: next, S_picToOld, zoomShiftPx: [(f - 1) * -dx, (f - 1) * -dy] };
+    return { deep: next, S_picToOld };
   }
 
   // Modes 1 (disc/uhp), 3 (klein), 4 (band)
@@ -590,8 +502,6 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
       nyNew = nny / nl;
       hNew = rationalRimHeight(tShift, hRaw, kapNew);
     }
-  } else if (d.mode === 4) {
-    hNew = hRaw;
   }
 
   // Compute exact O(1) hyperbolic motion S_picToOld mapping q_new -> q_old
@@ -620,8 +530,7 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
     S_picToOld = tidy(mul(uhpTranslate(beta), ty(-0.5 * dLogZ)));
   } else {
     // Band mode 4: horizontal band slide by tShift * kapNew, vertical dilation by f
-    const bx = tShift * kapNew;
-    S_picToOld = tidy(mul(bandTranslateX(bx), ty(-dLogZ)));
+    S_picToOld = tidy(mul(slideX(tShift * kapNew), ty(-dLogZ)));
   }
 
   const next = {
@@ -639,7 +548,7 @@ export function stepDeepZoom(d, W, H, dLogZ, ax, ay, RpxBase, SBase) {
   if (dLogZ > 0 && hNew > DEEP_RIM_FACTOR * mw) {
     return promoteMode1To2(next, W, H, S_picToOld);
   }
-  return { deep: next, S_picToOld, zoomShiftPx: [(f - 1) * -dx, (f - 1) * -dy] };
+  return { deep: next, S_picToOld };
 }
 
 function promoteMode1To2(d, W, H, S_soFar) {
@@ -654,7 +563,6 @@ function promoteMode1To2(d, W, H, S_soFar) {
       scalePx,
     },
     S_picToOld: tidy(mul(S_soFar, T)),
-    zoomShiftPx: [0, 0],
   };
 }
 
@@ -666,38 +574,7 @@ function promoteMode2To1(d, W, H, S_soFar) {
   return {
     deep: cand,
     S_picToOld: tidy(mul(S_soFar, T)),
-    zoomShiftPx: [0, 0],
   };
-}
-
-/**
- * Step deep camera under a pure hyperbolic motion `S_loc` (e.g. panning via uhpBorelMotion / dragging / Play)
- * while keeping the deep rim coordinates consistent. Only updates `m.st.view` externally via `shift(m, S_loc)`.
- */
-export function deepPanUnitStep(d) {
-  if (!d) return 1;
-  return d.mode === 2 ? Math.max(1, d.scalePx) : Math.max(1, d.vRefPx);
-}
-
-/**
- * Encode deep zoom shader uniforms for all hyperbolic WebGL renderers.
- * When `d` is null, returns zeroed sentinel arrays (`uDeepAxis.z == 0` disables deep mode).
- */
-export function packDeepUniforms(d, axisOut, rimOut) {
-  if (!d) {
-    axisOut[0] = 0; axisOut[1] = 1; axisOut[2] = 0; axisOut[3] = 0;
-    rimOut[0] = 0; rimOut[1] = 0; rimOut[2] = 0; rimOut[3] = 0;
-    return false;
-  }
-  axisOut[0] = d.nx;
-  axisOut[1] = d.ny;
-  axisOut[2] = d.mode;
-  axisOut[3] = 0;
-  rimOut[0] = d.h0Px;
-  rimOut[1] = d.kap;
-  rimOut[2] = Math.max(1, d.vRefPx);
-  rimOut[3] = d.mode === 2 ? Math.max(1, d.scalePx) : 0;
-  return true;
 }
 
 /**
@@ -845,6 +722,7 @@ vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
 }
 `;
 
+/** Hand a renderer the deep camera; where there is none, zeros (`uDeepAxis.z == 0` disables deep mode). */
 export function bindDeepUniforms(gl, u, G) {
   if (!u || (u.uDeepAxis == null && u.uDeepRim == null)) return false;
   const d = G && G.deep ? G.deep : null;

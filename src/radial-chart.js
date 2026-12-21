@@ -139,8 +139,6 @@ export function radialAcross(kind, a, rho) {
   if (rho < 1e-6) return radialDr(kind, a, 0);
   return radialR(kind, a, rho) / Math.sinh(rho);
 }
-/** How far from the middle the picture goes: the reach of a chart that ends at a rim, Infinity for the soft one. */
-export const radialReach = (kind, a) => (radialEnds(kind) ? a : Infinity);
 
 /**
  * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,

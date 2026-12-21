@@ -4,6 +4,7 @@
 
 import { I3, mul as mul3 } from './hyp.js';
 import { dot3, cross3, unit3 as norm3 } from './tc-group.js';
+import { chartMeant, chartNamed, clampZoom, farCorner } from './chart-common.js';
 
 export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann'];
 // Friezes open in their flat strip, with the conformal ring as the second view: his note of Fri 11 Dec 2026, 11:41,
@@ -49,11 +50,7 @@ export function ringPeriodOf(domain) {
   return Number.isFinite(p) && p >= 1 ? Math.round(p) : 1;
 }
 
-const ZOOM_MIN = 0.35;
-const ZOOM_MAX = 8.0;
 const DEG = Math.PI / 180;
-
-const clampZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) : 1);
 
 /**
  * Classify a model into its Euclidean chart subtype: 'rosette' | 'frieze' | 'wallpaper' | null.
@@ -91,15 +88,8 @@ export function defaultEuclidChart(subtype = 'wallpaper') {
  * own first chart (defaultEuclidChart).
  */
 export function normEuclidChart(chart, subtype = 'wallpaper') {
-  const allowed = euclidChartsFor(subtype);
-  let c = null;
-  if (typeof chart === 'number' && Number.isInteger(chart) && chart >= 0 && chart < EUCLID_CHARTS.length) {
-    c = EUCLID_CHARTS[chart];
-  } else if (typeof chart === 'string') {
-    const s = chart.trim().toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(EUCLID_CHART_IDS, s)) c = s;
-  }
-  return c && allowed.includes(c) ? c : allowed[0];
+  const allowed = euclidChartsFor(subtype), c = chartMeant(EUCLID_CHARTS, chart);
+  return allowed.includes(c) ? c : allowed[0];
 }
 
 /**
@@ -116,18 +106,8 @@ export function nextEuclidChart(chart, subtype = 'wallpaper') {
  * subtype's own first chart (defaultEuclidChart).
  */
 export function euclidChartOf(text, subtype = 'wallpaper') {
-  const raw = String(text || '').trim();
   const allowed = euclidChartsFor(subtype);
-  if (!raw) return allowed[0];
-  const parts = raw.includes('?') || raw.includes('#') ? raw.split(/[?#]/).slice(1) : [raw];
-  for (let i = parts.length - 1; i >= 0; i--) {
-    if (!parts[i]) continue;
-    let q;
-    try { q = new URLSearchParams(parts[i]); } catch { continue; }
-    const v = (q.get('chart') || '').trim().toLowerCase();
-    if (allowed.includes(v)) return v;
-  }
-  return allowed[0];
+  return chartNamed(text, (v) => allowed.includes(v.trim()) && v.trim()) || allowed[0];
 }
 
 /**
@@ -485,31 +465,30 @@ export function euclidViewRadius(G) {
   if (id === 1) return Math.min(18, G.projR * 4.5);
   if (id === 2) return Math.min(18, G.stereoR * 4.5);
   if (id === 3) return (G.ringHalf || EUCLID_RING_COPIES) + 0.5;
-  return Math.hypot(Math.max(G.cx, G.W - G.cx), Math.max(G.cy, G.H - G.cy)) / G.scaleE + 0.5;
+  return farCorner(G) / G.scaleE + 0.5;
+}
+
+/**
+ * How far out on the Riemann sphere what is `unit` wide in the plane is still minPx wide in the picture: no nearer than
+ * the view's own radius, and no farther than `most` (which goes with the size of the cells).
+ */
+function riemannReach(G, unit, minPx, most) {
+  if (!G || G.chartId !== 2 || G.subtype !== 'wallpaper') return euclidViewRadius(G);
+  const stereoR = Math.max(1e-6, G.stereoR);
+  const ratio = (2 * G.Rpx * unit) / (stereoR * minPx);
+  const r = stereoR * Math.sqrt(Math.max(0, ratio - 1));
+  const cap = most / Math.max(0.25, G.cellScale || 1);
+  return Math.min(cap, Math.max(euclidViewRadius(G), r));
 }
 
 /**
  * Maximum Euclidean world radius for Riemann-sphere generator cone marks so marks stay
  * drawn until their raw screen radius falls below `minPx` (faded cleanly before vanishing).
  */
-export function riemannConeRadius(G, unit = 0.08, minPx = 0.35) {
-  if (!G || G.chartId !== 2 || G.subtype !== 'wallpaper') return euclidViewRadius(G);
-  const stereoR = Math.max(1e-6, G.stereoR);
-  const ratio = (2 * G.Rpx * Math.max(0.01, unit)) / (stereoR * Math.max(0.05, minPx));
-  const r = stereoR * Math.sqrt(Math.max(0, ratio - 1));
-  const cap = 40 / Math.max(0.25, G.cellScale || 1);
-  return Math.min(cap, Math.max(euclidViewRadius(G), r));
-}
+export const riemannConeRadius = (G, unit = 0.08, minPx = 0.35) => riemannReach(G, Math.max(0.01, unit), Math.max(0.05, minPx), 40);
 
 /**
  * Maximum Euclidean world distance from origin for periodic Riemann-sphere generator lines
  * so parallel families remain drawn until adjacent lines narrow to `minStepPx` on screen.
  */
-export function riemannLineRadius(G, step = 1.8, minStepPx = 0.9) {
-  if (!G || G.chartId !== 2 || G.subtype !== 'wallpaper') return euclidViewRadius(G);
-  const stereoR = Math.max(1e-6, G.stereoR);
-  const ratio = (2 * G.Rpx * Math.max(0.2, step)) / (stereoR * Math.max(0.2, minStepPx));
-  const r = stereoR * Math.sqrt(Math.max(0, ratio - 1));
-  const cap = 72 / Math.max(0.25, G.cellScale || 1);
-  return Math.min(cap, Math.max(euclidViewRadius(G), r));
-}
+export const riemannLineRadius = (G, step = 1.8, minStepPx = 0.9) => riemannReach(G, Math.max(0.2, step), Math.max(0.2, minStepPx), 72);
