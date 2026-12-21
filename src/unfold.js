@@ -632,6 +632,10 @@ const PLANE_U = [-1, 0, 0], PLANE_V = [0, 0, 1], PLANE_N = [0, 1, 0];
 export const LEAD_SECONDS = 2.4, FADE_SECONDS = 1.5;
 /** The first leg's length for a place (0 with none: the journey is The Folding's, as it was). */
 export const leadSecondsOf = (place) => (!place ? 0 : place.kind === 'fade' && !place.sets ? FADE_SECONDS : LEAD_SECONDS);
+/** Whether a still kaleidoscope plate starts straight on its painted tile, skipping the plain leftover figure leg (his note of Sat 19 Dec 2026, 13:00, on ∗238). */
+export const skipsLead = (scene, place) => !!(scene && scene.fold && scene.fold.still && scene.group && scene.group.fold === 'disc' && place && place.kind === 'plate' && !place.exact);
+/** The first leg's length for a scene and place: 0 when skipsLead holds, else leadSecondsOf(place). */
+export const leadSecondsFor = (scene, place) => (skipsLead(scene, place) ? 0 : leadSecondsOf(place));
 /** Of the page's frame, the share that a surface standing in for the figure fills (a figure the fold cannot be matched to). */
 export const STAND_IN = 0.8;
 /**

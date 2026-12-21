@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   UNFOLD_IDS, canUnfold, buildUnfold, mapUnfold, unfoldLines, unfoldPoints, unfoldMarkers, paperOf, pageLook, seenTop, creaseAlpha,
   tilingOf, mapTiling, tilingLines, tilingMarkers, layoutOf, stateWithLead, stopOf, wordsAt,
-  placeOnFigure, mapLead, leadLook, leadSecondsOf, frameFor, frameOverPattern, eyeFor, HORN_LOG, HORN_TOP, HORN_BLEND,
+  placeOnFigure, mapLead, leadLook, leadSecondsOf, leadSecondsFor, skipsLead, frameFor, frameOverPattern, eyeFor, HORN_LOG, HORN_TOP, HORN_BLEND,
 } from '../src/unfold.js';
 import { hypUnfoldKey, canUnfoldHyp, buildUnfoldHyp, patternDisc, DENSITY, HORN_MOUTH } from '../src/unfold-hyp.js';
 import { makeModel, parseSignature, sigOf, piecesOf, cutsOf, featuresOf } from '../src/model.js';
@@ -1087,5 +1087,40 @@ test('Klein chart (n-1213-144039): compacts, cusps, funnels, and crosscaps fold,
       assert.ok(finite(sk.pos), `${s} lead w=${w}: finite pos`);
     }
     mapUnfold(sk, 1);
+  }
+});
+
+test('still kaleidoscope plates skip the leftover plain figure leg and open directly on the painted tile (n-1219-130019)', () => {
+  const PLATES = [
+    '*238', '*237', '*245', '*248', '*642', '*3333', '*552', '*288', '*433', '*335',
+    '*23i', '*iii', '*|*|*', '*22222', '*222222', '*2223', '*2225', '*2233',
+    '*632', '*442', '*333', '*2222',
+  ];
+  for (const s of PLATES) {
+    const m = makeModel(parseSignature(s));
+    const key = m.kind === 'H' ? keyOf(s) : s;
+    const sc = buildUnfold(key);
+    const fig = { pose: pose(build({ orders: m.st.orders || [], pieces: piecesOf(m), cuts: cutsOf(m) }), { orders: m.st.orders || [], pieces: piecesOf(m), cuts: cutsOf(m) }), feats: featuresOf(m) };
+    const pl = placeOnFigure(sc, fig);
+    assert.ok(sc && pl, `${s}: scene and place`);
+    assert.equal(skipsLead(sc, pl), true, `${s}: skips leftover plain plate`);
+    assert.equal(leadSecondsFor(sc, pl), 0, `${s}: 0 s lead`);
+    const L = layoutOf(sc, leadSecondsFor(sc, pl));
+    assert.equal(L.lam, 0, `${s}: lam=0`);
+    assert.equal(L.lay.a, 0, `${s}: tile=surface at j=0`);
+    assert.deepEqual(stateWithLead(L, 0), { t: 0, tile: 0, w: 1 }, `${s}: opens on painted tile`);
+    assert.equal(leadLook(pl, 1).guest, 1, `${s}: painted sheet fully shown`);
+    assert.equal(leadLook(pl, 1).page, 0, `${s}: plain page figure hidden`);
+    assert.equal(L.stops[0].label, 'tile = surface', `${s}: first stop label`);
+  }
+  // Hinge pillows still keep their smooth morph lead leg.
+  for (const s of ['238', '237', '3333', '2222']) {
+    const m = makeModel(parseSignature(s));
+    const key = m.kind === 'H' ? keyOf(s) : s;
+    const sc = buildUnfold(key);
+    const fig = { pose: pose(build({ orders: m.st.orders || [], pieces: piecesOf(m), cuts: cutsOf(m) }), { orders: m.st.orders || [], pieces: piecesOf(m), cuts: cutsOf(m) }), feats: featuresOf(m) };
+    const pl = placeOnFigure(sc, fig);
+    assert.equal(skipsLead(sc, pl), false, `${s}: hinge pillow keeps lead`);
+    assert.equal(leadSecondsFor(sc, pl), 2.4, `${s}: 2.4 s morph`);
   }
 });

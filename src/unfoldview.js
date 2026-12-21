@@ -11,7 +11,7 @@ import { defineFlag, flag } from './flags.js';
 import { pageShutter } from './api.js';
 import {
   buildUnfold, mapUnfold, mapLead, unfoldLines, unfoldPoints, paperOf, pageLook, mapTiling, tilingLines, layoutOf, stateWithLead,
-  placeOnFigure, sheetIsSolid, crossShown, leadLook, leadSecondsOf, frameFor, frameOverPattern, eyeFor, wordsAt, lineScale, stopOf, nextTarget, segmentSeconds, AT_STOP,
+  placeOnFigure, sheetIsSolid, crossShown, leadLook, leadSecondsFor, frameFor, frameOverPattern, eyeFor, wordsAt, lineScale, stopOf, nextTarget, segmentSeconds, AT_STOP,
 } from './unfold.js';
 import { crossLines } from './unfold-cross.js';
 import { smooth } from './unfold-handle.js';
@@ -325,7 +325,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     els.root.dataset.stop = stop || '';
   }
   function applyJourney(j) {
-    const now = stateWithLead(L, j), part = gather ? gather.seconds / (gather.seconds + leadSecondsOf(place)) : 0;
+    const now = stateWithLead(L, j), part = gather ? gather.seconds / (gather.seconds + leadSecondsFor(scene, place)) : 0;
     state.t = now.t; state.tile = now.tile;
     state.g = part > 0 ? Math.min(1, now.w / part) : 1; state.w = part > 0 ? Math.max(0, (now.w - part) / (1 - part)) : now.w;
     draw();
@@ -597,7 +597,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         L = { lay: trip, stops: journeyStops(trip, next.drawing === 'torus' ? [{t: 0.5, label: 'tube'}] : []), lam: 0 };
         points = []; crossNow = null; shownFrame = null;
         if (host.frame) host.frame(null, true);
-      } else L = layoutOf(scene, leadSecondsOf(place) + (gather ? gather.seconds : 0));
+      } else L = layoutOf(scene, leadSecondsFor(scene, place) + (gather ? gather.seconds : 0));
       lay = L.lay;
       timeline.setStops(L.stops);
       els.scrub.style.setProperty('--a', String(lay.a));
@@ -690,7 +690,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         const g = host.gather(), whole = g ? placeOnFigure(scene, { pose: g.pose, feats }) : null;
         if (whole && !fades(whole)) { place = whole; gather = g; }
       }
-      L = layoutOf(scene, leadSecondsOf(place) + (gather ? gather.seconds : 0));
+      L = layoutOf(scene, leadSecondsFor(scene, place) + (gather ? gather.seconds : 0));
       lay = L.lay;
       timeline.setStops(L.stops);
       els.scrub.style.setProperty('--a', String(lay.a));
@@ -715,7 +715,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
         open, id, j, t: state.t, tile: state.tile, w: state.w, a: lay.a, lam: L.lam, lead: scene.printed ? scene.drawing : place ? place.kind : 'none', fit: place ? place.err : 0, stop: stopOf(lay, j), playing: timeline.isPlaying(), holding: !!holdTimer, resting, through: !!flag('unfold.through'), going, plays, draws,
         fold: els.fold ? word(els.fold.dataset.state) : '', next: word(els.next.dataset.state),
         foldOff: els.fold ? !!els.fold.disabled : true, foldQuiet: els.fold ? els.fold.hasAttribute('data-quiet') : true, nextQuiet: els.next.hasAttribute('data-quiet'),
-        shape: scene.group.shape, foldType: scene.group.fold, chart: scene.printed ? (host.chart?.() || 'disc') : isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '', seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsOf(place), leadExact: !!(place && place.exact), gather: gather ? state.g : 1, gatherSeconds: gather ? gather.seconds : 0,
+        shape: scene.group.shape, foldType: scene.group.fold, chart: scene.printed ? (host.chart?.() || 'disc') : isHypChartScene(scene) ? (scene.hyp.chart || 'disc') : '', seconds: lay.seconds, foldSeconds: lay.fold, tileSeconds: lay.tile, leadSeconds: leadSecondsFor(scene, place), leadExact: !!(place && place.exact), gather: gather ? state.g : 1, gatherSeconds: gather ? gather.seconds : 0,
         print: scene.printed ? host.torus() : scene.print ? scene.print.kind : '', nonFinite: scene.printed ? 0 : scene.nonFinite, vertices: scene.n,
         edges: scene.edges.length, mirrors: scene.edges.filter((e) => e.mirror).length, cones: scene.cones.length,
         copies: T ? T.copies.length : 0, shown: T && state.t === 0 && state.tile > 0 ? T.shown : 0, layers: T ? T.layers : 0,
