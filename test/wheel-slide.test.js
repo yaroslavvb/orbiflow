@@ -86,8 +86,8 @@ test('every slider of the page has it', () => {
   has('src/unfoldview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: handOn });");
   has('src/zipview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: grab });");
   has('src/path-pop.js', 'wheelSlide(rate, { over: rate.parentElement || rate });');
-  has('src/view-pop.js', 'wheelSlide(zoomIn, { over: zoomIn.parentElement || zoomIn });');
-  has('src/view-pop.js', 'wheelSlide(paramIn, { over: paramIn.parentElement || paramIn });');
+  has('src/view-pop-rows.js', 'wheelSlide(zoomIn, { over: zoomIn.parentElement || zoomIn });');
+  has('src/view-pop-rows.js', 'wheelSlide(paramIn, { over: paramIn.parentElement || paramIn });');
   has('src/page-print-menu.js', 'wheelSlide(viscRangeEl, { over: printViscEl || viscRangeEl, onStart: () => setPrintTuning(true) });');
   has('src/page-print-menu.js', 'wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });');
   has('src/page-print-menu.js', 'wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });');

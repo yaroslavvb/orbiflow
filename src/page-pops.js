@@ -7,6 +7,75 @@ import { createCentrePop, specialPointsOf } from './centre-pop.js';
 import { createViewPop } from './view-pop.js';
 import { dispatchUiNoop, showKeyNote } from './key-note.js';
 
+/** The surface an address names ('' where it names none that can be read). */
+function sigOfAddress(fullAddress) {
+  try {
+    const kv = String(fullAddress() || '').split('&').find((p) => p.startsWith('k='));
+    return kv ? decodeURIComponent(kv.slice(2)) : '';
+  } catch { return ''; }
+}
+
+/**
+ * Play's key and Reload's: a press does one thing, and a hold (PATH.hold), the right button or the menu key another.
+ * The hold that was answered is marked on the key (data-<mark>, which the Pencil's ring reads too, page-pen.js) until
+ * its click has come, or a moment after the finger has gone where none comes, and that click is no press.
+ *   busy()   a press that comes down now begins no hold
+ *   can()    a hold, or the menu's own press, is for the page to answer
+ *   open({ settle, answered })   the hold's answer. settle(): the hold's timer has nothing more to say; answered: the
+ *            timer has spoken already, and this is the browser's own word for the same press
+ *   press()  a plain press
+ */
+function holdKey(key, mark, { busy, can = () => true, open, press }) {
+  let holdTimer = 0, heldOpen = false, holding = false, holdPtr = null, clearHeldTimer = 0;
+  const settle = () => { clearTimeout(holdTimer); holdTimer = 0; };
+  const markHeld = () => { heldOpen = true; if (key.dataset) key.dataset[mark] = '1'; };
+  const clearHeld = () => { heldOpen = false; if (key.dataset) delete key.dataset[mark]; };
+  const clearHeldSoon = () => {
+    clearTimeout(clearHeldTimer);
+    clearHeldTimer = setTimeout(() => { if (!holding) clearHeld(); }, 50);
+  };
+  key.addEventListener('pointerdown', (ev) => {
+    clearTimeout(clearHeldTimer);
+    clearHeld();
+    if (ev.isPrimary === false || busy()) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    holding = true;
+    holdPtr = ev.pointerId;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      holdTimer = 0;
+      if (!can()) return;
+      markHeld();
+      open({ settle, answered: false });
+    }, PATH.hold);
+  });
+  const letGo = (ev) => {
+    if (holdPtr !== null && ev && ev.pointerId !== undefined && ev.pointerId !== holdPtr) return;
+    holding = false;
+    holdPtr = null;
+    settle();
+    if (heldOpen) clearHeldSoon();
+  };
+  key.addEventListener('pointerup', letGo);
+  key.addEventListener('pointerleave', letGo);
+  key.addEventListener('pointercancel', letGo);
+  key.addEventListener('contextmenu', (ev) => {
+    if (!can()) return;
+    ev.preventDefault();
+    const answered = heldOpen;
+    if (ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen') {
+      markHeld();
+      if (!holding) clearHeldSoon();
+    }
+    open({ settle, answered });
+  });
+  key.addEventListener('click', (ev) => {
+    clearTimeout(clearHeldTimer);
+    if (heldOpen) { clearHeld(); ev.preventDefault(); return; }
+    press();
+  });
+}
+
 export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, overlay = null, getBase = null, onWayChosen = null, onOpen = null }) {
   function shareLink() {
     const parts = fullAddress().split('&').filter((w) => w && w !== 'play=1' && w !== 'paused=1' && !w.startsWith('time='));
@@ -52,62 +121,18 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
   const key = $('go2');
   if (key) {
     key.hidden = still;
-    let holdTimer = 0, heldOpen = false, holding = false, holdPtr = null, clearHeldTimer = 0;
-    const clearHeld = () => {
-      heldOpen = false;
-      if (key.dataset) delete key.dataset.pathHold;
-    };
-    const clearHeldSoon = () => {
-      clearTimeout(clearHeldTimer);
-      clearHeldTimer = setTimeout(() => { if (!holding) clearHeld(); }, 50);
-    };
-    const openPath = () => { clearTimeout(holdTimer); holdTimer = 0; if (pathPop.isOpen()) return; pathPop.open(); };
-    key.addEventListener('pointerdown', (ev) => {
-      clearTimeout(clearHeldTimer);
-      clearHeld();
-      if (ev.isPrimary === false || pathPop.isOpen()) return;
-      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-      holding = true;
-      holdPtr = ev.pointerId;
-      clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => { holdTimer = 0; heldOpen = true; if (key.dataset) key.dataset.pathHold = '1'; openPath(); }, PATH.hold);
-    });
-    const letGo = (ev) => {
-      if (holdPtr !== null && ev && ev.pointerId !== undefined && ev.pointerId !== holdPtr) return;
-      holding = false;
-      holdPtr = null;
-      clearTimeout(holdTimer); holdTimer = 0;
-      if (heldOpen) clearHeldSoon();
-    };
-    key.addEventListener('pointerup', letGo);
-    key.addEventListener('pointerleave', letGo);
-    key.addEventListener('pointercancel', letGo);
-    key.addEventListener('contextmenu', (ev) => {
-      ev.preventDefault();
-      if (ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen') {
-        heldOpen = true;
-        if (key.dataset) key.dataset.pathHold = '1';
-        if (!holding) clearHeldSoon();
-      }
-      openPath();
-    });
-    key.addEventListener('click', (ev) => {
-      clearTimeout(clearHeldTimer);
-      if (heldOpen) { clearHeld(); ev.preventDefault(); return; }
-      const wasPopOpen = pathPop.isOpen();
-      const isPlaying = () => !!playCtrl.getPlay() || playCtrl.isOn();
-      const wasPlaying = isPlaying();
-      playCtrl.toggleByHand();
-      const nowPlaying = isPlaying();
-      if (wasPopOpen) pathPop.close(false);
-      if (!wasPlaying && !nowPlaying) {
-        let sig = '';
-        try {
-          const kv = String(fullAddress() || '').split('&').find((p) => p.startsWith('k='));
-          sig = kv ? decodeURIComponent(kv.slice(2)) : '';
-        } catch { sig = ''; }
-        dispatchUiNoop('go2', sig, 'no-play-path');
-      }
+    holdKey(key, 'pathHold', {
+      busy: () => pathPop.isOpen(),
+      open: ({ settle }) => { settle(); if (!pathPop.isOpen()) pathPop.open(); },
+      press: () => {
+        const wasPopOpen = pathPop.isOpen();
+        const isPlaying = () => !!playCtrl.getPlay() || playCtrl.isOn();
+        const wasPlaying = isPlaying();
+        playCtrl.toggleByHand();
+        const nowPlaying = isPlaying();
+        if (wasPopOpen) pathPop.close(false);
+        if (!wasPlaying && !nowPlaying) dispatchUiNoop('go2', sigOfAddress(fullAddress), 'no-play-path');
+      },
     });
   }
   return { pathPop, shareLink };
@@ -118,7 +143,7 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
  * and a plain press as it did before. One press, one answer: the click that ends a hold that was answered is taken
  * away before the key's own listeners hear it. `find(target)`: the element of `root` the press is on (root itself,
  * or one of its lines), or null; `can(el)`: whether a hold on it opens anything now.
- * (Play's key and Reload's have this each in their own words, above and below: a third hand of it is written once.)
+ * (Play's key and Reload's have a hold of their own, holdKey.)
  */
 export function holdOpens(root, { find = () => root, can = () => true, open, hold = PATH.hold }) {
   if (!root) return () => {};
@@ -222,74 +247,20 @@ export function installCentrePop({ $, page, figureAlone, resetFigure, centre, ce
     onHover: (pt) => { if (typeof lightPlace === 'function') lightPlace(pt); },
     onOpen: closeOthers,
   });
-  if (key) {
-    let holdTimer = 0, heldOpen = false, holding = false, holdPtr = null, clearHeldTimer = 0;
-    const clearHeld = () => {
-      heldOpen = false;
-      if (key.dataset) delete key.dataset.centreHold;
-    };
-    const clearHeldSoon = () => {
-      clearTimeout(clearHeldTimer);
-      clearHeldTimer = setTimeout(() => { if (!holding) clearHeld(); }, 50);
-    };
-    const openMenu = () => {
-      clearTimeout(holdTimer);
-      holdTimer = 0;
-      if (centrePop.isOpen() || figureAlone()) return;
-      centrePop.open();
-    };
-    key.addEventListener('pointerdown', (ev) => {
-      clearTimeout(clearHeldTimer);
-      clearHeld();
-      if (ev.isPrimary === false || centrePop.isOpen() || figureAlone()) return;
-      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-      holding = true;
-      holdPtr = ev.pointerId;
-      clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => {
-        holdTimer = 0;
-        if (figureAlone()) return;
-        const m = page.view.m;
-        if (!m || m.kind === 'B') return;
-        heldOpen = true;
-        if (key.dataset) key.dataset.centreHold = '1';
-        // (no place to list: the long press does what the press does, there and then, and is not a dead one)
-        if (hasPlaces()) openMenu(); else home();
-      }, PATH.hold);
-    });
-    const letGo = (ev) => {
-      if (holdPtr !== null && ev && ev.pointerId !== undefined && ev.pointerId !== holdPtr) return;
-      holding = false;
-      holdPtr = null;
-      clearTimeout(holdTimer);
-      holdTimer = 0;
-      if (heldOpen) clearHeldSoon();
-    };
-    key.addEventListener('pointerup', letGo);
-    key.addEventListener('pointerleave', letGo);
-    key.addEventListener('pointercancel', letGo);
-    key.addEventListener('contextmenu', (ev) => {
-      if (figureAlone()) return;
-      const m = page.view.m;
-      if (!m || m.kind === 'B') return;
-      ev.preventDefault();
-      const byHold = ev.button === 0 || ev.pointerType === 'touch' || ev.pointerType === 'pen';
-      // (the hold's own timer may have answered already: one press, one answer)
-      const answered = heldOpen;
-      if (byHold) {
-        heldOpen = true;
-        if (key.dataset) key.dataset.centreHold = '1';
-        if (!holding) clearHeldSoon();
-      }
-      if (hasPlaces()) openMenu(); else if (!answered) home();
-    });
-    key.addEventListener('click', (ev) => {
-      clearTimeout(clearHeldTimer);
-      if (heldOpen || key.dataset?.centreHold === '1') { clearHeld(); ev.preventDefault(); return; }
+  if (key) holdKey(key, 'centreHold', {
+    busy: () => centrePop.isOpen() || figureAlone(),
+    can: canList,
+    // (no place to list: the long press does what the press does, there and then, and is not a dead one; the hold's own
+    //  timer may have answered already: one press, one answer)
+    open: ({ settle, answered }) => {
+      if (hasPlaces()) { settle(); if (!centrePop.isOpen() && !figureAlone()) centrePop.open(); }
+      else if (!answered) home();
+    },
+    press: () => {
       if (centrePop.isOpen()) centrePop.close(false);
       if (figureAlone()) resetFigure();
       else home();
-    });
-  }
+    },
+  });
   return { centrePop };
 }

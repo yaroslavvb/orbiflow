@@ -6,6 +6,8 @@ import { CHARTS_OFFERED, CHART_NAMES, chartsListed } from './chart.js';
 import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsFor, normSphereChart } from './sphere-chart.js';
 import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from './euclid-chart.js';
 import { afterTap, dismissOutside, onKey } from './float-place.js';
+import { focusQuiet, walkList } from './pop-card.js';
+import { fillViews, markViews, takeView, viewLineOf } from './view-list.js';
 
 export { AIM, isAimedModel, aimedStep, funnelDragStep, createFunnelAim } from './funnel-aim.js';
 
@@ -50,7 +52,6 @@ export function createViewsUI(deps) {
   /** Has the note a strip to be where the list has no room: on a phone held upright (page.css). */
   const viewsStrip = () => getComputedStyle(viewsNote).getPropertyValue('--views-strip').trim() === '1';
   const hostFoot = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--host-foot')) || 0;
-  const focusQuiet = (el) => { if (!el) return; try { el.focus({ preventScroll: true }); } catch { /* ignore */ } };
 
   /** The views of the surface on the page, in the order the key goes through them, and the one in front. */
   function viewsNow() {
@@ -170,6 +171,19 @@ export function createViewsUI(deps) {
     if (restoreFocus) focusQuiet(viewsKey);
   }
 
+  /** A view's line in the note: its drawing, its name, and the room for the tick. */
+  function viewRow(v, id) {
+    const mk = (tag, cls, text = null) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== null) e.textContent = text; return e; };
+    const b = mk('button', 'views-row');
+    b.type = 'button'; b.dataset.view = id; b.setAttribute('role', 'radio');
+    const ic = mk('span', 'views-ic'); ic.setAttribute('aria-hidden', 'true');
+    const pic = viewPic(v.family, id); if (pic) ic.append(pic);
+    const tx = mk('span', 'views-text'); tx.append(mk('span', 'views-name', v.nameOf(id)));
+    const chk = mk('span', 'views-chk'); chk.setAttribute('aria-hidden', 'true');
+    b.append(ic, tx, chk);
+    return b;
+  }
+
   function syncViewsNote() {
     if (!viewsKey || !viewsNote) return;
     const v = viewsNow();
@@ -177,34 +191,13 @@ export function createViewsUI(deps) {
     if (!v.family) { closeViewsNote(false); return; }
     if (!viewsOpen) return;
     const rows = viewRows(v.ids, v.nameOf, v.now), sig = v.family + ':' + rows.map((r) => r.id).join();
-    const mk = (tag, cls, text = null) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== null) e.textContent = text; return e; };
     if (viewsFor !== sig) {
       viewsFor = sig;
-      const had = viewsRowsEl.contains(document.activeElement);
-      viewsRowsEl.textContent = '';
-      for (const r of rows) {
-        const b = mk('button', 'views-row');
-        b.type = 'button'; b.dataset.view = r.id; b.setAttribute('role', 'radio');
-        const ic = mk('span', 'views-ic'); ic.setAttribute('aria-hidden', 'true');
-        const pic = viewPic(v.family, r.id); if (pic) ic.append(pic);
-        const tx = mk('span', 'views-text'); tx.append(mk('span', 'views-name', r.name));
-        const chk = mk('span', 'views-chk'); chk.setAttribute('aria-hidden', 'true');
-        b.append(ic, tx, chk);
-        viewsRowsEl.append(b);
-      }
-      if (had) focusQuiet(viewsRowsEl.querySelector('[data-view="' + v.now + '"]') || viewsRowsEl.firstElementChild);
+      fillViews(viewsRowsEl, v, (id) => viewRow(v, id));
       viewsAt = '';                                          // (another surface's views: a list of another length)
     }
     if (viewsHeadEl) viewsHeadEl.textContent = viewsHead(rows.length);
-    const whyNot = (id) => (typeof deps.whyNot === 'function' ? deps.whyNot(id) || '' : '');
-    for (const b of viewsRowsEl.children) {
-      const on = b.dataset.view === v.now, why = on ? '' : whyNot(b.dataset.view), name = v.nameOf(b.dataset.view) || b.dataset.view;
-      b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
-      if ((b.dataset.why || '') !== why) {
-        if (why) { b.dataset.why = why; b.dataset.none = '1'; b.setAttribute('aria-disabled', 'true'); b.title = name + ': ' + why; }
-        else { delete b.dataset.why; delete b.dataset.none; b.removeAttribute('aria-disabled'); b.title = name; }
-      }
-    }
+    markViews(viewsRowsEl, v, deps.whyNot);
     const cur = rows.find((r) => r.now);
     if (viewsNowName) viewsNowName.textContent = cur ? cur.name : '';
     placeViewsNote();
@@ -230,29 +223,18 @@ export function createViewsUI(deps) {
   if (viewsKey && viewsNote) {
     viewsKey.addEventListener('click', (ev) => { ev.stopPropagation(); if (viewsOpen) closeViewsNote(false); else openViewsNote(); });
     viewsRowsEl.addEventListener('click', (ev) => {
-      const b = ev.target instanceof Element ? ev.target.closest('.views-row') : null;
-      if (!b || !b.dataset.view) return;
-      if (b.dataset.why) { if (typeof deps.onWhy === 'function') deps.onWhy(b, b.dataset.why); return; }
-      // (the row of the view in front does nothing: putting a view in front anew would take the picture home)
-      if (b.dataset.view !== viewsNow().now) deps.setChart(b.dataset.view);   // (syncChartUI moves the tick)
+      const b = viewLineOf(ev, '.views-row');
+      if (b) takeView(b, { now: () => viewsNow().now, onWhy: deps.onWhy, setView: deps.setChart });   // (syncChartUI moves the tick)
     });
     // (the keys, as in any group of choices of which one holds: an arrow goes to the next row and puts its view in
     //  front, Home and End go to the first and the last; Escape puts the note away and hands the keyboard back to the
     //  key. Nothing of it reaches the page, whose own arrows slide the picture.)
     viewsNote.addEventListener('keydown', (ev) => {
-      const rows = [...viewsRowsEl.children], i = rows.indexOf(document.activeElement), n = rows.length;
-      const to = (j) => {
-        ev.preventDefault(); ev.stopPropagation();
-        if (!n) return;
-        const b = rows[((j % n) + n) % n];
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeViewsNote(true); return; }
+      walkList(ev, [...viewsRowsEl.children], (b) => {
         b.focus();
         if (b.dataset.view && b.dataset.view !== viewsNow().now) deps.setChart(b.dataset.view);
-      };
-      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeViewsNote(true); }
-      else if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') to(i + 1);
-      else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') to(i < 0 ? n - 1 : i - 1);
-      else if (ev.key === 'Home') to(0);
-      else if (ev.key === 'End') to(n - 1);
+      });
     });
     // (a tap anywhere else puts it away: a press that comes up within 8 px of where it went down. A drag does not: on
     //  the picture it slides or turns the view that was chosen, and elsewhere a finger's drag scrolls the page, which a

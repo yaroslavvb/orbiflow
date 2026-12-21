@@ -12,6 +12,8 @@
 export const overlaps = (a, b, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 
 const at = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
+/** An element's rectangle in the window, as the rules here speak of one. */
+export const boxOf = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
 const held = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
@@ -83,13 +85,13 @@ export function roomOf(doc) {
  * stands under the bar, where the picture stays in sight, and not over the picture. Returns { left, top, room }.
  */
 export function placeUnderBar(card, { key = null, least = 300 } = {}) {
-  const doc = card.ownerDocument, box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+  const doc = card.ownerDocument;
   const win = roomOf(doc), w = card.offsetWidth, h = card.scrollHeight + 2, right = win.r - 8 - w;
-  const bar = doc.querySelector('.win-foot'), row = doc.getElementById('ctrl-bar'), B = bar ? box(bar) : null, places = [];
-  const own = key ? box(key) : null, left = own ? (own.l + own.r - w) / 2 : right;
+  const bar = doc.querySelector('.win-foot'), row = doc.getElementById('ctrl-bar'), B = bar ? boxOf(bar) : null, places = [];
+  const own = key ? boxOf(key) : null, left = own ? (own.l + own.r - w) / 2 : right;
   if (own) places.push({ left, top: own.b + 8 });
   if (B) places.push({ left, top: B.b + 14 }, { left: B.l - 16 - w, top: B.t }, { left: B.l - 16 - w, top: win.t });
-  if (row) places.push({ left: right, top: box(row).b + 8 }, { left: win.l, top: box(row).b + 8 });
+  if (row) places.push({ left: right, top: boxOf(row).b + 8 }, { left: win.l, top: boxOf(row).b + 8 });
   if (!places.length) places.push({ left: right, top: win.t });
   return cardSpot({ w, h, win, keys: keysInSight(doc, { skip: card }), places, least });
 }
@@ -114,8 +116,17 @@ export function menuSpot({ key, w, h, win, gap = 8, least = 132 }) {
 
 /** Where the menu of a key opens (menuSpot), measured as placeUnderBar measures a card. Returns { left, top, room }. */
 export function placeAtKey(menu, key) {
-  const doc = menu.ownerDocument, b = key.getBoundingClientRect();
-  return menuSpot({ key: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: menu.offsetWidth, h: menu.scrollHeight + 2, win: roomOf(doc) });
+  return menuSpot({ key: boxOf(key), w: menu.offsetWidth, h: menu.scrollHeight + 2, win: roomOf(menu.ownerDocument) });
+}
+
+/** A floating thing is put where the rule says, on whole pixels. spot: { left, top }. */
+export function putAt(el, spot) {
+  el.style.left = Math.round(spot.left) + 'px';
+  el.style.top = Math.round(spot.top) + 'px';
+}
+/** Where the window is too short for all of it, it is as tall as the room there, `least` pixels at least, and the rest of it scrolls. */
+export function capTo(el, room, least) {
+  if (room > 0 && room < el.scrollHeight + 2) el.style.maxHeight = Math.max(least, Math.floor(room)) + 'px';
 }
 
 const barListeners = new Set();

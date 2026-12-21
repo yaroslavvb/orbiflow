@@ -26,6 +26,7 @@ import { modelPose } from './gl3-model.js';
 import { thumbOf } from './surface-thumb.js';
 import { mirrorCol } from './gl3-mesh.js';
 import { dismissOutside } from './float-place.js';
+import { focusQuiet, walkList } from './pop-card.js';
 import { registerApi } from './api.js';
 
 const KEY_PX = 26, TILE_PX = 64;
@@ -174,7 +175,6 @@ export function createSurfaceViews(deps) {
     }
     for (const b of board.children) { const on = b.dataset.sv === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
   }
-  const focusQuiet = (el) => { if (!el) return; try { el.focus({ preventScroll: true }); } catch { /* ignore */ } };
 
   function openBoard() {
     if (!key || !board || open || key.hidden) return;
@@ -253,13 +253,8 @@ export function createSurfaceViews(deps) {
       if ((b.dataset.sv || '') === now()) close(ev.detail === 0); else set(b.dataset.sv || '');
     });
     board.addEventListener('keydown', (ev) => {
-      const tiles = [...board.children], i = tiles.indexOf(document.activeElement), n = tiles.length;
-      const to = (j) => { ev.preventDefault(); ev.stopPropagation(); if (!n) return; const b = tiles[((j % n) + n) % n]; b.focus(); set(b.dataset.sv || ''); };
-      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); }
-      else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') to(i + 1);
-      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') to(i < 0 ? n - 1 : i - 1);
-      else if (ev.key === 'Home') to(0);
-      else if (ev.key === 'End') to(n - 1);
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
+      walkList(ev, [...board.children], (b) => { b.focus(); set(b.dataset.sv || ''); });
     });
     dismissOutside((ev) => (open && ev.target instanceof Element && !ev.target.closest('#sv-board') && !ev.target.closest('#sv-key') ? {} : null), () => close(false));
   }

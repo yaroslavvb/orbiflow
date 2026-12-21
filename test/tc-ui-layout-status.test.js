@@ -66,7 +66,7 @@ test('n-1214-161110: watchBar + barMoved notify all floating cards under the bar
   // Wiring check: showPad calls barMoved(), and both #tc-pop and #path-pop use watchBar
   const ui = uiSrc();
   const tc = tcSrc();
-  const pp = read('src/path-pop.js');
+  const pp = read('src/pop-card.js');
   assert.match(ui, /const showPad = \(on\) => \{[^}]*pad\.hidden = !on;\s*barMoved\(\);\s*\};/);
   assert.ok(tc.includes('watchBar(pop.ownerDocument, stand)'));
   assert.ok(pp.includes('watchBar(pop.ownerDocument, place)'));

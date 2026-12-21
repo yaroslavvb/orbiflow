@@ -1,6 +1,6 @@
 // key-note.js — a press that does nothing says why: a few words beside its key, and an event for the meters.
 
-import { keysInSight, noteSpot, roomOf } from './float-place.js';
+import { boxOf, keysInSight, noteSpot, putAt, roomOf } from './float-place.js';
 
 export function dispatchUiNoop(control, sig = '', reason = 'noop') {
   if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
@@ -20,9 +20,7 @@ export function showKeyNote(btn, text, ms = 2200) {
     document.body.append(sharedKeyNoteEl);
   }
   sharedKeyNoteEl.textContent = text;
-  const b = btn.getBoundingClientRect(), at = noteSpot({ key: { l: b.left, t: b.top, r: b.right, b: b.bottom }, w: sharedKeyNoteEl.offsetWidth, h: sharedKeyNoteEl.offsetHeight, win: roomOf(document), keys: keysInSight(document) });
-  sharedKeyNoteEl.style.left = `${Math.round(at.left)}px`;
-  sharedKeyNoteEl.style.top = `${Math.round(at.top)}px`;
+  putAt(sharedKeyNoteEl, noteSpot({ key: boxOf(btn), w: sharedKeyNoteEl.offsetWidth, h: sharedKeyNoteEl.offsetHeight, win: roomOf(document), keys: keysInSight(document) }));
   sharedKeyNoteEl.dataset.on = '0';
   void sharedKeyNoteEl.offsetWidth;
   sharedKeyNoteEl.dataset.on = '1';

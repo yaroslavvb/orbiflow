@@ -11,9 +11,9 @@
 // puts it down (as Play's list puts a path down, path-pop.js). His note of Fri 18 Dec 2026, 09:37: "it should remember
 // it, so clicking the center again should center at the same point."
 
-import { dismissOutside, outsideOf, placeAtKey, placeUnderBar, watchBar } from './float-place.js';
-import { namedPlaces, placeIcon } from './gen-names.js';
-import { genChipEl } from './gen-chip.js';
+import { capTo, dismissOutside, outsideOf, placeAtKey, placeUnderBar, putAt } from './float-place.js';
+import { namedPlaces } from './gen-names.js';
+import { createPopFrame, focusQuiet, placeChip, watchLines } from './pop-card.js';
 
 export { findSpecialTarget } from './place-target.js';
 
@@ -31,7 +31,8 @@ export function createCentrePop(deps) {
   const pop = deps.pop;
   if (!pop) return { open() {}, close() {}, isOpen: () => false, sync() {}, state: () => ({ open: false, items: [] }) };
   const doc = pop.ownerDocument;
-  let open = false, items = [], listSig = '', stopBar = null, hovered = -1, hoverKind = '', pressing = false;
+  const frame = createPopFrame({ pop, key: deps.key, place, close, keys, onOpen: deps.onOpen, onClose: deps.onClose });
+  let items = [], listSig = '';
 
   const listEl = (() => {
     let el = pop.querySelector('.centre-list');
@@ -58,11 +59,10 @@ export function createCentrePop(deps) {
       b.dataset.idx = String(i);
       b.dataset.centreId = pt.id;
       if (pt.title) { b.title = pt.title; b.setAttribute('aria-label', pt.title); }
-      // (the place's one chip, gen-chip.js: its mark and its name, as Play's list and Time + Color show its generator)
-      b.appendChild(genChipEl(doc, { label: pt.label, parts: [{ text: pt.label, color: pt.color || null }], icon: placeIcon(pt) }));
+      b.appendChild(placeChip(doc, pt));
       listEl.appendChild(b);
     }
-    setHover(-1, '');
+    lit.off();
   }
   /** The kept place's key is lit, and no other. */
   function syncKept() {
@@ -70,64 +70,33 @@ export function createCentrePop(deps) {
     for (const b of listEl.children) b.setAttribute('aria-checked', String(kept !== null && b.dataset.centreId === kept));
   }
 
-  /** The place under the pointer or the keyboard (-1: none) is told to the page, once for each change. */
-  function setHover(i, kind) {
-    const next = i >= 0 && i < items.length ? i : -1;
-    if (next === hovered) { if (next >= 0) hoverKind = kind; return; }
-    hovered = next;
-    hoverKind = next < 0 ? '' : kind;
-    if (typeof deps.onHover === 'function') deps.onHover(next < 0 ? null : items[next]);
-  }
-
   // The list is a menu at its key (float-place.js, menuSpot): right under Reload, whatever card is up and however the
   // screen is turned, and it is measured at its own height, so a height set on it earlier is taken off first.
   function place() {
-    if (!open) return;
+    if (!frame.isOpen()) return;
     pop.style.maxHeight = '';
     const p = deps.key ? placeAtKey(pop, deps.key) : placeUnderBar(pop, {});
-    pop.style.left = Math.round(p.left) + 'px';
-    pop.style.top = Math.round(p.top) + 'px';
-    if (p.room > 0 && p.room < pop.scrollHeight + 2) pop.style.maxHeight = Math.max(88, Math.floor(p.room)) + 'px';
+    putAt(pop, p);
+    capTo(pop, p.room, 88);
   }
 
   const opts = () => [...listEl.querySelectorAll('.centre-opt')];
 
-  const onKeyDown = (ev) => {
-    if (!open) return;
-    if (ev.key === 'Escape') { close(true); ev.preventDefault(); ev.stopPropagation(); return; }
+  /** The arrows go from place to place, round the ends; Tab leaves the list, and it goes. */
+  function keys(ev) {
     if (ev.key === 'Tab') { close(false); return; }
-    const bs = opts();
-    if (!bs.length) return;
+    const bs = opts(), n = bs.length;
+    if (!n) return;
     const i = bs.indexOf(doc.activeElement);
-    if (ev.key === 'ArrowDown') { ev.preventDefault(); ev.stopPropagation(); bs[(i + 1 + bs.length) % bs.length].focus(); }
-    else if (ev.key === 'ArrowUp') { ev.preventDefault(); ev.stopPropagation(); bs[(i - 1 + bs.length) % bs.length].focus(); }
-    else if (ev.key === 'Home') { ev.preventDefault(); ev.stopPropagation(); bs[0].focus(); }
-    else if (ev.key === 'End') { ev.preventDefault(); ev.stopPropagation(); bs[bs.length - 1].focus(); }
-  };
+    const to = ev.key === 'ArrowDown' ? i + 1 : ev.key === 'ArrowUp' ? i - 1 + n : ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : null;
+    if (to === null) return;
+    ev.preventDefault(); ev.stopPropagation();
+    bs[to % n].focus();
+  }
 
   // A mouse or a Pencil held over a place, or the keyboard on it, lights its generator (path-pop.js does the same for
   // Play's list, so that one hand finds both). A finger has no hover: its press chooses.
-  const idxOf = (el) => { const b = el instanceof Element ? el.closest('.centre-opt') : null; return b && listEl.contains(b) ? Number(b.dataset.idx) : -1; };
-  const hoverEvent = (ev) => {
-    if (!open || ev.buttons || (ev.pointerType !== 'mouse' && ev.pointerType !== 'pen')) return;
-    const i = idxOf(ev.target);
-    if (i < 0) { if (hoverKind !== 'key') setHover(-1, ''); return; }
-    setHover(i, ev.pointerType);
-  };
-  pop.addEventListener('pointerdown', (ev) => { pressing = true; if (ev.pointerType === 'touch') setHover(-1, ''); }, true);
-  pop.addEventListener('pointerup', () => { setTimeout(() => { pressing = false; }, 0); }, true);
-  pop.addEventListener('pointercancel', () => { pressing = false; if (hoverKind !== 'key') setHover(-1, ''); }, true);
-  pop.addEventListener('pointerover', hoverEvent);
-  pop.addEventListener('pointermove', hoverEvent);
-  pop.addEventListener('pointerleave', () => { if (hoverKind !== 'key') setHover(-1, ''); });
-  pop.addEventListener('focusin', (ev) => {
-    if (!open || pressing) return;
-    const i = idxOf(ev.target);
-    if (i >= 0) setHover(i, 'key');
-  });
-  pop.addEventListener('focusout', (ev) => {
-    if (hoverKind === 'key' && idxOf(ev.relatedTarget) < 0) setHover(-1, '');
-  });
+  const lit = watchLines(listEl, '.centre-opt', { on: pop, isOpen: frame.isOpen, valueOf: (b) => Number(b.dataset.idx), onLine: (i) => { if (typeof deps.onHover === 'function') deps.onHover(i === null ? null : items[i]); } });
 
   pop.addEventListener('contextmenu', (ev) => {
     const b = ev.target instanceof Element ? ev.target.closest('.centre-opt') : null;
@@ -137,7 +106,7 @@ export function createCentrePop(deps) {
     if (pt && typeof deps.onSelect === 'function') deps.onSelect(pt);
   });
   pop.addEventListener('click', (ev) => {
-    pressing = false;
+    lit.pressed();
     const b = ev.target instanceof Element ? ev.target.closest('.centre-opt') : null;
     if (!b) return;
     const pt = items[Number(b.dataset.idx)];
@@ -147,51 +116,39 @@ export function createCentrePop(deps) {
 
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     dismissOutside((ev) => {
-      if (!open || !(ev.target instanceof Element)) return null;
+      if (!frame.isOpen() || !(ev.target instanceof Element)) return null;
       if (outsideOf(ev.target, pop, deps.key)) close(false);
       return null;
     }, () => {});
   }
 
   function openPop() {
-    if (open) return;
+    if (frame.isOpen()) return;
     if (typeof deps.canOpen === 'function' && !deps.canOpen()) return;
     sync();
     if (!items.length) return;
     syncKept();
-    // (the other cards go first: what is up when the list is placed is what stays up beside it)
-    if (deps.onOpen) deps.onOpen();
-    open = true;
-    pop.hidden = false;
-    if (deps.key) deps.key.setAttribute('aria-expanded', 'true');
+    frame.show();
     place();
-    doc.addEventListener('keydown', onKeyDown, true);
-    stopBar = watchBar(doc, place);
+    frame.listen();
     // (the keyboard starts at the first place, and nothing is lit for that: a generator is lit when a hand goes to one)
-    pressing = true;
-    const first = opts()[0];
-    if (first) { try { first.focus({ preventScroll: true }); } catch { /* older browser */ } }
-    pressing = false;
+    lit.quietly(() => focusQuiet(opts()[0]));
   }
 
   function close(back = false) {
-    if (!open) return;
-    open = false;
-    pop.hidden = true;
+    if (!frame.isOpen()) return;
+    frame.hide();
     pop.style.maxHeight = '';
-    if (deps.key) deps.key.setAttribute('aria-expanded', 'false');
-    doc.removeEventListener('keydown', onKeyDown, true);
-    if (stopBar) { stopBar(); stopBar = null; }
-    setHover(-1, '');
-    if (back && deps.key) { try { deps.key.focus({ preventScroll: true }); } catch { /* older browser */ } }
-    if (deps.onClose) deps.onClose();
+    frame.unlisten();
+    lit.off();
+    frame.left(back);
   }
 
   return {
     open: openPop,
     close,
     sync,
-    isOpen: () => open,
-    state: () => ({ open, kept: typeof deps.kept === 'function' ? deps.kept() : null, hovered: hovered >= 0 && items[hovered] ? items[hovered].id : null, items: items.map((x) => ({ id: x.id, label: x.label, kind: x.kind })) }),
+    isOpen: frame.isOpen,
+    state: () => ({ open: frame.isOpen(), kept: typeof deps.kept === 'function' ? deps.kept() : null, hovered: lit.at() !== null && items[lit.at()] ? items[lit.at()].id : null, items: items.map((x) => ({ id: x.id, label: x.label, kind: x.kind })) }),
   };
 }
