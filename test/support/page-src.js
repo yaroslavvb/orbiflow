@@ -4,7 +4,10 @@
 import fs from 'node:fs';
 
 /** The files that hold what was page.js's own (a part that always had a file is read by its name). */
-export const PAGE_PARTS = ['src/page-ask.js', 'src/page-camera.js'];
+export const PAGE_PARTS = [
+  'src/page-ask.js', 'src/page-camera.js', 'src/page-charts.js', 'src/page-guests.js', 'src/page-layout.js',
+  'src/page-pick.js',
+];
 
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 

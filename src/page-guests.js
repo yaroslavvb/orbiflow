@@ -1,0 +1,187 @@
+// page-guests.js — the two guests of the Surface: Zip it up (zipview.js) and Unfold (unfoldview.js). Each is made when it
+// is first opened, one is open at a time, and the figure stands under it.
+//
+//   zipUp(at), unfoldUp(at)       open one, at a place on its way (null: as a press opens it); false where it cannot
+//   zipNow(), unfNow()            the guest while it is open, else null
+//   closeGuests()                 both away, and the address is not written for it
+//   unfoldKey(), unfoldWhy()      the surface's unfolding, and why it has none
+//   guestKinds                    the keys that open them (page-guest-kinds.js)
+
+import { request } from './loop.js';
+import { sigOf } from './model.js';
+import { SURFACE_PRINT, noPrintOn } from './print-kinds.js';
+import { pose } from './figure.js';
+import { describe } from './describe.js';
+import { patchOf } from './zipword.js';
+import { createZipView } from './zipview.js';
+import { createUnfoldView } from './unfoldview.js';
+import { gatherOf } from './unfold-gather.js';
+import { canUnfold } from './unfold.js';
+import { hypUnfoldKey } from './unfold-hyp.js';
+import { sphUnfoldKey } from './unfold-sph.js';
+import { openUnfoldKey } from './unfold-open.js';
+import { printedShape } from './printed-shapes.js';
+import { createGuestKinds } from './page-guest-kinds.js';
+
+export function createPageGuests({
+  page, ask, els, $, isDark, stage, getPageLoop, pageFidelity, syncMon, endStreak, getSurfaceViews, closePopups, syncChartUI,
+  closeViewsNote, setDecompose, setMain, finishMoves, address, syncTorus, setPrint,
+}) {
+  const print = page.print;
+  const { viewOf } = ask;
+  const { workEl, stage3El, decBtn } = els;
+
+  let zipView = null, unfView = null;
+  /** Zip it up and Unfold, made when each is first opened; and each while it is open, else null. */
+  const getZipView = () => zipView, getUnfView = () => unfView;
+  const zipNow = () => (zipView && zipView.isOpen() ? zipView : null), unfNow = () => (unfView && unfView.isOpen() ? unfView : null);
+  function hushed(fn) { page.figure.addrQuiet++; try { fn(); } finally { page.figure.addrQuiet--; } }
+  function closeGuests() {
+    hushed(() => {
+      zipNow()?.close({ focus: false });
+      unfNow()?.close({ focus: false });
+    });
+  }
+  function guestStage(quiet) {
+    if (page.layout.decomposing) { setDecompose(false, quiet); if (quiet && page.choice.sel.length) { page.choice.sel = []; page.choice.pv = null; page.choice.active = null; } }
+    if (page.layout.mainTab !== 'surface') setMain('surface', quiet);
+  }
+
+  // (the Surface's one key for its two guests, Unfold and Zip it up, and the key on each strip that goes to the other:
+  // page-guest-kinds.js. Which guest he chose last is its state; what a surface has is asked here)
+  const unfOpenBtn = $('unf-open');
+  const guestKinds = createGuestKinds({
+    key: unfOpenBtn, swaps: { unf: $('unf-kind'), zip: $('zip-kind') },
+    can: (k) => !!page.view.m && !!workEl && (k === 'zip' ? page.figure.zipSteps > 0 : !!unfoldKey()),
+    why: (k) => { if (k !== 'unf') return ''; const w = unfoldWhy(); return UNFOLD_NEVER.has(w) ? '' : w; },
+    isOpen: () => (zipNow() ? 'zip' : unfNow() ? 'unf' : ''),
+    open: (k) => (k === 'zip' ? zipUp(0) : unfoldUp(null)),
+    close: () => { zipNow()?.close(); unfNow()?.close(); },
+    record: (op, detail) => { const sl = pageFidelity.getSkipLog(); if (sl) sl.recordEvent(op, detail); },
+    changed: () => { if (page.view.m && !page.figure.addrQuiet) address(); },
+  });
+  function zipUp(at = 0, quiet = false) {
+    const root = $('zipview');
+    if (!root || !page.view.m || !workEl) return false;
+    closePopups();
+    if (unfNow()) hushed(() => unfView.close({ focus: false, now: true }));
+    guestStage(quiet);
+    if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark, onChange: () => { guestKinds.sync(); syncTorus(); if (page.view.m && !page.figure.addrQuiet) address(); }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onStill: (at2) => syncMon.idle(at2), onIdle: () => endStreak('surface') });
+    const patch = patchOf(page.view.feats);
+    zipView.open(patch, { name: describe(sigOf(page.view.m)).name, at, from: unfOpenBtn });
+    const skipLog = pageFidelity.getSkipLog();
+    if (skipLog) skipLog.recordEvent('zip', { to: 'open' });
+    return zipView.isOpen();
+  }
+  function unfoldKey() {
+    if (!page.view.m) return null;
+    if (page.view.m.kind === 'H') { const hk = hypUnfoldKey(sigOf(page.view.m)); return hk && canUnfold(hk) ? hk : null; }
+    if (page.view.m.kind === 'S') { const sk = sphUnfoldKey(sigOf(page.view.m)); return sk && canUnfold(sk) ? sk : null; }
+    if (page.view.m.kind !== 'E') return null;
+    // (a rosette or a frieze runs on without end: unfold-open.js opens it from the page's own figure)
+    const key = !page.view.m.euclid ? '2222' : page.view.m.st && (page.view.m.st.frieze || page.view.m.st.rosette) ? openUnfoldKey(sigOf(page.view.m)) : page.view.m.st ? page.view.m.st.key : null;
+    return key && canUnfold(key) ? key : null;
+  }
+  /**
+   * Why this surface has no unfolding, in a few words ('' where it has one). One predicate: the key's look, its press,
+   * the page's state and the checks read it.
+   *   nothing to unfold     the bare sphere and the bare plane: one tile is all of the surface, and no copy is made
+   *   no tile               a surface that is all funnel (ff, 22f): what is left of it without its funnels has no area
+   *   no tiling             a bad orbifold: no pattern has it for its surface
+   *   not made yet          the rest
+   * The first three can never have one, and no key is there for it (UNFOLD_NEVER): his note of Fri 11 Dec 2026, 20:38,
+   * on •, where the key was gray and said "No symmetry to unfold" at a press: "In such cases, you can just hide the
+   * folding button." Where an unfolding is only not made yet a key for it is gray, and a press says so (principle 6:
+   * no dead press): the Surface's key where the surface has nothing to zip either, else the key to Unfold on Zip's
+   * strip (page-guest-kinds.js, guestKeys).
+   */
+  function unfoldWhy() {
+    if (!page.view.m || unfoldKey()) return '';
+    if (page.view.m.kind === 'B') return 'No pattern to unfold into';
+    const s = sigOf(page.view.m);
+    if (s.trivial || (s.rosette && !(s.orders || []).length && !(s.mirrors || []).length)) return 'No symmetry to unfold';
+    // (all funnel: what is left of the surface inside its funnels' waists has no area. Its count, as Conway counts a
+    // surface's cost: 2, less 2 a handle, 1 a cross-cap, a funnel or a mirror, 1 − 1/n a cone point, half of that a
+    // corner, and a half for a half funnel, is not below nought)
+    if ((s.funnels | 0) + (s.halfFunnels | 0) > 0) {
+      const part = (n) => 1 - (Number.isFinite(n) && n > 0 ? 1 / n : 0);
+      let chi = 2 - 2 * (s.handles | 0) - (s.cross | 0) - (s.funnels | 0) - (s.mirrors || []).length - (s.halfFunnels | 0) / 2;
+      for (const n of s.orders || []) chi -= part(n);
+      for (const c of s.mirrors || []) for (const n of c) chi -= part(n) / 2;
+      if (chi > -1e-9) return 'All funnel: no tile to unfold';
+    }
+    return 'No unfolding yet';
+  }
+  /** The words of unfoldWhy for a surface that can never be unfolded: there the key is hidden. */
+  const UNFOLD_NEVER = new Set(['No symmetry to unfold', 'All funnel: no tile to unfold', 'No pattern to unfold into']);
+  function unfoldUp(at = null, quiet = false) {
+    const root = $('unfview'), key = unfoldKey();
+    if (!root || !key || !workEl) return false;
+    if (printedShape(page.view.m) && getSurfaceViews().now() === printedShape(page.view.m) && !print.unpainted && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
+      setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
+    }
+    closePopups();
+    if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
+    guestStage(quiet);
+    finishMoves();
+    if (!unfView) {
+      let wasUnfOpen = false;
+      unfView = createUnfoldView({ root, host: stage3El, canvas: $('unfc'), labels: $('unf-labels'), cap: $('unf-cap'), nav: $('unf-nav'), fold: $('unf-fold'), next: $('unf-next'), scrub: $('unf-scrub'), range: $('unf-range'), help: $('unf-help'), pop: $('unf-pop'), key: unfOpenBtn, bar: decBtn ? decBtn.parentElement : null, under: [$('c3'), $('labels3')] }, {
+        isDark,
+        host: {
+          chart: () => page.view.chartKind,
+          inspectSeams: pageFidelity.inspectUnfoldSeams,
+          torus: () => page.view.chartKind !== 'klein' && stage.setTorusUnfold && getSurfaceViews().now() && getSurfaceViews().now() === printedShape(page.view.m) && (print.unpainted ? 'plane' : print.kind),
+          exposure: () => stage.blurInfo?.(),
+          unroll: (journey) => {
+            getPageLoop().torusPrint.unfold(journey);
+            syncTorus();
+          },
+          figure: () => ({ pose: page.figure.now3 ? pose(page.figure.now3, viewOf()) : null, feats: page.view.feats }),
+          // (a figure that was cut comes together before its sheet opens: unfold-gather.js. The surface and its layout stay as they are)
+          gather: () => (page.view.m && page.figure.L ? gatherOf(page.view.m, page.figure.L) : null),
+          figureAt: (g) => { if (g === page.figure.guestFigure) return; page.figure.guestFigure = g; page.pane.dirty3 = true; request(); },
+          camera: () => (stage.camera ? stage.camera() : null),
+          stageBusy: () => {
+            const s = stage.loopState(performance.now());
+            return s.animating || s.wantTick || s.smeared;
+          },
+          // (the sheet is seen through the stage's camera, so the camera is given the frame at every place: drawn
+          // at once where the page's figure shows, and only held where the sheet stands over it, opaque. There the
+          // stage is veiled: its eye goes on under a hand, and the figure, which is not seen, is not drawn.)
+          frame: (f, shown) => {
+            const had = !!page.figure.guestFrame;
+            page.figure.guestFrame = f; page.figure.guestOpaque3 = !!(f && !shown);
+            if (stage.veil) stage.veil(page.figure.guestOpaque3);
+            if (f) stage.frame(f.c, f.r, true, shown ? { cut: true } : { defer: true, cut: true });
+            // (the figure is made anew as the guest comes and goes: it carries its cuts' dashes only while it stands alone)
+            if (!f || !had) { page.pane.dirty3 = true; request(); }
+          },
+          theme: () => stage.theme,
+          zoomBy: (k) => { if (stage.zoomBy) stage.zoomBy(k); },
+          resetView: () => stage.resetView(),
+        },
+        onChange: () => {
+          const nowOpen = !!unfNow();
+          guestKinds.sync();
+          syncTorus();
+          if (nowOpen !== wasUnfOpen) {
+            wasUnfOpen = nowOpen;
+            syncChartUI();
+            if (!nowOpen) closeViewsNote(false);
+          }
+          if (page.view.m && !page.figure.addrQuiet) address();
+        }, onFrame: (at2, pace) => pageFidelity.recordFrame('surface', at2, pace), onIdle: () => endStreak('surface'),
+      });
+      page.figure.guestEye = () => unfView.eye();
+    }
+    const opened = unfView.open(key, { at, from: unfOpenBtn });
+    const skipLog = pageFidelity.getSkipLog();
+    if (opened && skipLog) skipLog.recordEvent('unfold', { to: 'open', label: key });
+    return opened;
+  }
+
+  return {
+    getUnfView, getZipView, unfNow, zipNow, hushed, closeGuests, unfOpenBtn, guestKinds, zipUp, unfoldKey, unfoldWhy, unfoldUp,
+  };
+}

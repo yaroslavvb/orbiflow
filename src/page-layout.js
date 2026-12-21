@@ -1,0 +1,216 @@
+// page-layout.js — which picture is in front, and how the page is laid out round it.
+//
+//   setMain(tab)            the pattern or the surface in front; both are up on a wide page while the scissors are on
+//   setDecompose(on)        the scissors: the surface can be cut, and its cuts' cards are up
+//   setToy(on)              the phone's compact page
+//   syncOpen()              the cuts' cards: which is open, and whether they are tabs
+//   rowKeys(), standReset() the keys beside the field are those of the picture in front, and the target stands with it
+//   shown2(), shown3()      is the pattern in sight, and the surface; both(), figureAlone()
+
+import { request } from './loop.js';
+import { FN_PRINT, canUseFnPrint } from './print-kinds.js';
+import { toyOf, withoutToy } from './toy.js';
+
+export function createPageLayout({
+  page, els, $, rootEl, still, fluid, ensureGeoFresh, cutBtnEl, stage2, stage, disc, paneBridge, paneBuild, pageFidelity,
+  endStreak, fidelity, governor, getTcDialog, getCentreUI, viewsUI, closeViewsNote, getAbout, zipNow, closeGuests, drawSync,
+  getPlayCtrl, stopPlay, say, syncCards, flushSlide, address, syncTorus, closePrintMenu, setPrint, getChromeUI,
+}) {
+  const print = page.print;
+  const { barEl, workEl, stage3El, slotMain, slotSmall, decBtn } = els;
+
+  const wideMq = workEl && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null;
+  const shortSideMq = workEl && typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 5/4) and (pointer: coarse) and (max-height: 560px)') : null;
+  const shortSide = () => !!shortSideMq && shortSideMq.matches && !document.documentElement.classList.contains('toy');
+  /** The scissors are off, to a reader of the screen, where a press would open nothing: on such a surface, while they
+   *  are not on. (Scissors that are on can always be put away.) */
+  const syncDecOff = () => {
+    if (!decBtn) return;
+    const off = String(decBtn.dataset.none === '1' && !page.layout.decomposing);
+    if (decBtn.getAttribute('aria-disabled') !== off) decBtn.setAttribute('aria-disabled', off);
+  };
+  const both = () => !workEl || !wideMq || (wideMq.matches && page.layout.decomposing && !shortSide());
+  const shown2 = () => both() || page.layout.mainTab === 'pattern';
+  const shown3 = () => both() || page.layout.mainTab === 'surface';
+  const defaultTabOf = (model) => (model && model.kind === 'B' ? 'surface' : 'pattern');
+  /** The famous orbifolds' sheet lies over the pattern, as it does on a phone: a strip at its edge is no sight of it.
+   *  (The ⓘ's card lets the pattern through, by his word of Sat 5 Dec 2026, 23:40, and hides nothing.) */
+  function bookOver() {
+    const d = $('famous');
+    if (!d || !d.open) return false;
+    const p = stage2.getBoundingClientRect(), s = d.firstElementChild.getBoundingClientRect();
+    const w = Math.min(p.right, s.right) - Math.max(p.left, s.left), h = Math.min(p.bottom, s.bottom) - Math.max(p.top, s.top);
+    return w > 0 && h > 0 && w * h > 0.9 * p.width * p.height;
+  }
+  function surfaceForBad() {
+    if (!page.view.m || page.view.m.kind !== 'B' || page.layout.mainTab !== 'pattern') return;
+    setMain('surface'); page.layout.tabForBad = true;
+  }
+
+  const invalidateLayouts = () => { disc.invalidateSize(); disc.invalidateRect(); stage.invalidateRect(); fluid.invalidateSize(); };
+  const redrawAll = () => { fluid.markDirty(); page.pane.dirty2 = page.pane.dirty3 = true; request(); };
+  const onMq = (el, fn) => { if (el) (el.addEventListener ? el.addEventListener('change', fn) : el.addListener?.(fn)); };
+
+  /** The pattern's target (the key that centres it: a round arrow until Thu 17 Dec 2026, when his note of 11:48 asked for
+   *  an icon that "represent[s] centering") stands in the row of keys; with both pictures up it stands on the pattern, as the figure's
+   *  stands on the figure: the two, equal and one over the other, could not be told apart there. */
+  const resetEl = $('reset2'), patKeysEl = $('pat-keys');
+  function standReset() {
+    const on = !!workEl && both(), home = on ? stage2 : patKeysEl;
+    if (!resetEl || !home || resetEl.parentElement === home) return;
+    const held = document.activeElement === resetEl;
+    home.append(resetEl);
+    resetEl.classList.toggle('on-stage', on); resetEl.classList.toggle('bar-key', !on);
+    if (held) resetEl.focus({ preventScroll: true });
+  }
+
+  function setMain(tab, quiet = false) {
+    ensureGeoFresh();
+    if (!workEl || (tab !== 'pattern' && tab !== 'surface')) return;
+    page.layout.tabForBad = false;
+    if (tab !== 'surface') closeGuests();
+    if (tab === 'surface') { closePrintMenu(false); if (!both()) { closeViewsNote(false); getTcDialog().close(false); } }
+    const prevTab = page.layout.mainTab;
+    const big = tab === 'pattern' ? stage2 : stage3El, small = tab === 'pattern' ? stage3El : stage2;
+    const changed = tab !== page.layout.mainTab || big.parentElement !== slotMain;
+    page.layout.mainTab = tab;
+    if (tab === 'pattern') print.unpainted = false;
+    if (big.parentElement !== slotMain) { slotSmall.append(small); slotMain.append(big); }
+    if (cutBtnEl.parentElement !== big) big.prepend(cutBtnEl);
+    workEl.dataset.main = tab;
+    if (barEl) barEl.dataset.main = tab;
+    for (const b of document.querySelectorAll('.tab')) { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+    slotMain.setAttribute('aria-labelledby', 'tab-' + tab);
+    syncTorus();
+    rowKeys();
+    if (!changed) return;
+    const skipLog = pageFidelity.getSkipLog();
+    if (skipLog && !quiet) { skipLog.onViewChange('tab'); skipLog.recordEvent('tab', { from: prevTab, to: tab }); }
+    endStreak();
+    fidelity.suppress(450, { keepBlankWatch: true });
+    governor.suppressMotionAdaptation(1200);
+    governor.resetWindow();
+    if (!shown3()) stage.stop();
+    invalidateLayouts();
+    if (shown2() && paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
+    getPlayCtrl().sightChanged();                                        // (Play waits while the pattern is away, and goes on when it is back)
+    redrawAll();
+    if (!quiet) address();
+  }
+
+  /** The Surface alone is in front: its figure, Unfold or Zip it up. */
+  const figureAlone = () => !both() && page.layout.mainTab === 'surface';
+  /** The figure, or the patch of Zip it up, as it stands when it is opened. (Unfold is seen through the figure's camera.) */
+  const resetFigure = () => { (zipNow() || stage).resetView(); };
+  /**
+   * The keys beside the field are those of the picture in front, each in its one place. His words of Fri 11 Dec 2026,
+   * 16:40, of the Surface: "The pattern visualization has a play, reload, and full screen. I think I should still have
+   * the same, three buttons. the reload one just puts it in the standard location." So over the figure the target (then a round arrow)
+   * stands where the pattern's stands and puts the figure back; the one in the figure's corner, which it was until then,
+   * is there only while both pictures are up and each has its own. What Play is to do over a figure is his to say: it
+   * is not there, and its place is kept, so that no key moves.
+   */
+  const rowSays = {};
+  function rowKeys() {
+    const keys = $('pat-keys'), back = $('reset2'), own = $('reset3'), fig = figureAlone();
+    if (!keys || !back || !own) return;
+    if (!rowSays.pattern) { rowSays.pattern = [back.getAttribute('aria-label'), back.title, keys.getAttribute('aria-label')]; rowSays.surface = [own.getAttribute('aria-label'), own.title, 'The surface']; }
+    keys.style.display = fig ? 'inline-flex' : ''; keys.style.visibility = fig ? 'hidden' : '';
+    back.style.visibility = fig ? 'visible' : '';
+    const [label, title, group] = rowSays[fig ? 'surface' : 'pattern'];
+    back.setAttribute('aria-label', label); back.title = title;
+    if (fig) { back.removeAttribute('aria-haspopup'); back.removeAttribute('aria-expanded'); if (getCentreUI()) getCentreUI().centrePop.close(false); }
+    else { back.setAttribute('aria-haspopup', 'menu'); back.setAttribute('aria-expanded', String(!!(getCentreUI() && getCentreUI().centrePop.isOpen()))); }
+    keys.setAttribute('aria-label', group);                                    // (the keys' group, as a reader of the screen is told it)
+    own.hidden = !both();
+  }
+  function setDecompose(on, quiet = false) {
+    ensureGeoFresh();
+    on = !workEl || !!on;
+    const changed = on !== page.layout.decomposing;
+    page.layout.decomposing = on;
+    if (workEl) workEl.dataset.dec = on ? '1' : '0';
+    if (barEl) barEl.dataset.dec = on ? '1' : '0';
+    if (decBtn) { decBtn.setAttribute('aria-pressed', String(on)); syncDecOff(); }
+    if (!changed) return;
+    if (on && workEl) closeGuests();
+    syncTorus(false, false);
+    setToy(toyDue(), { quiet: true });
+    standReset();
+    fidelity.suppress(450);
+    const skipLog = pageFidelity.getSkipLog();
+    if (skipLog && !quiet) skipLog.recordEvent('decompose', { to: on ? 'on' : 'off' });
+    if (!shown3()) stage.stop();
+    if (on) stopPlay();
+    page.pane.tagsSeeded = false;
+    disc.resetNames();
+    rowKeys();
+    if (getAbout()) getAbout().refresh();
+    if (!on && !quiet && page.view.m) { flushSlide(false); page.choice.sel = []; page.choice.pv = null; page.choice.active = null; say(); syncCards(); }
+    invalidateLayouts();
+    if (shown2() && paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
+    stage.setCuff(on, still || !page.figure.cuffSet);
+    redrawAll();
+    if (drawSync) drawSync();
+    if (on && !page.choice.printExplicit && print.kind !== FN_PRINT && canUseFnPrint(page.view.m)) {
+      setPrint(FN_PRINT, false, { explicit: false, quiet: true });
+    }
+    if (!quiet) { address(); if (on) getChromeUI().reveal($('bench')); }
+  }
+
+  const phoneMq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 600px)') : null;
+  const toyDue = () => page.layout.toyAsked || (!!phoneMq && phoneMq.matches && page.layout.decomposing);
+  /**
+   * The cuts' cards as tabs: one card open, the others its tabs on one line. So on the phone's compact page (toy), and
+   * on every other page that has more than one cut (html.cut-tabs, page.css): his note of Fri 11 Dec 2026, 18:15, from
+   * the iPad on 333333 with three cuts, "I have to scroll to select the cuts. I want the tabbed interface like it's
+   * done on the phone, where I can switch between different controls". One cut is one card, as it was.
+   */
+  const cardsAreTabs = () => page.layout.toy || page.layout.cardTabs;
+  function syncOpen() {
+    const cards = [...$('cards').querySelectorAll('.card')];
+    const want = !page.layout.toy && cards.length >= 2;
+    if (want !== page.layout.cardTabs) { page.layout.cardTabs = want; rootEl.classList.toggle('cut-tabs', want); }
+    let at = cards.findIndex((c) => c.dataset.cut === String(page.choice.openCut));
+    if (at < 0) at = cards.length - 1;
+    cards.forEach((c, i) => {
+      const on = i === at, pickEl = c.querySelector('.card-pick');
+      c.dataset.open = on ? '1' : '0';
+      if (!pickEl.dataset.title) pickEl.dataset.title = pickEl.title;
+      if (cardsAreTabs()) { pickEl.setAttribute('aria-expanded', String(on)); pickEl.title = on ? pickEl.dataset.title : `${pickEl.getAttribute('aria-label') || 'Cut ' + (i + 1)}. Open it: its Length${c.querySelectorAll('.row').length > 1 ? ' and its Twist' : ''}`; }
+      else { pickEl.removeAttribute('aria-expanded'); pickEl.title = pickEl.dataset.title; }
+    });
+  }
+  function setToy(on, { quiet = false } = {}) {
+    on = !!workEl && !!on;
+    if (on !== page.layout.toy) {
+      page.layout.toy = on;
+      fidelity.suppress(450);
+      rootEl.classList.toggle('toy', on);
+      syncOpen();
+      try { window.scrollTo(0, 0); } catch { /* nothing to scroll */ }
+      invalidateLayouts();
+      redrawAll();
+      fitMain();
+      viewsUI.placeViewsNote();                                // (a views' note that is up: a drawer no more, or one again)
+    }
+    if (!quiet) { try { if (toyOf(location.search) !== null) history.replaceState(null, '', location.pathname + withoutToy(location.search) + location.hash); } catch { /* ignore */ } }
+    if (!quiet && page.view.m) address();
+  }
+
+  function fitMain() {
+    if (!slotMain || getChromeUI().isFull()) return;
+    const top = Math.round(slotMain.getBoundingClientRect().top + (window.scrollY || 0));
+    if (fitMain.top === top) return;
+    fitMain.top = top;
+    rootEl.style.setProperty('--main-top', top + 'px');
+    invalidateLayouts();
+    redrawAll();
+  }
+
+  return {
+    wideMq, shortSideMq, syncDecOff, both, shown2, shown3, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
+    onMq, standReset, setMain, figureAlone, resetFigure, rowKeys, setDecompose, phoneMq, toyDue, cardsAreTabs, syncOpen, setToy,
+    fitMain,
+  };
+}
