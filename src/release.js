@@ -1,4 +1,15 @@
 // release.js — Pure fling velocity retention on pointer release (quadratic endpoint slope + rest-time decay + pen lift).
+/**
+ * The run a picture let go goes on with, on the Pattern and in the 3D views: its speed falls to 1/e in RUN_TAU ms (a
+ * pinch's zoom in ZOOM_RUN_TAU), a hand slower than RUN_MIN px a ms starts none, and below RUN_END it is over. A pointer
+ * that comes down on one faster than CATCH_SPEED px a ms, or with more than CATCH_LEFT px still to go, stops it and
+ * chooses nothing.
+ */
+export const RUN_TAU = 500, ZOOM_RUN_TAU = 250, RUN_MIN = 0.08, RUN_END = 0.02, CATCH_SPEED = 0.15, CATCH_LEFT = 12;
+/** The most a turn runs on at (radians a ms: once round in all), and a zoom (log scale a ms: twice the size in all). */
+export const TURN_RUN_MAX = (2 * Math.PI) / RUN_TAU, ZOOM_RUN_MAX = Math.LN2 / ZOOM_RUN_TAU;
+/** The last of a trail that a release is measured over, ms. */
+const SPAN = 90;
 export const REST_SLACK = 1.25, REST_RAMP = 30, SLOW_SLACK = 0.85, STEP_MIN = 4, STEP_MAX = 20, FIT_MIN = 4, FIT_SPAN = 30;
 
 const sTailInt = (u) => u - u * u + (u * u * u) / 3;
@@ -34,6 +45,9 @@ const when = (q) => (Number.isFinite(q.s) ? q.s : q.t);
 export function trimTrail(trail, t, ms) {
   while (trail.length > 2 && t - trail[0].t > ms) trail.shift();
 }
+
+/** A speed held to the most it may be, the same way. */
+export const atMost = (v, most) => (Math.abs(v) > most ? Math.sign(v) * most : v);
 
 /** The oldest place of a trail's last `ms`; the one before the last where the places come further apart, as where a frame takes long. */
 function windowStart(trail, ms) {
@@ -83,16 +97,16 @@ export function releaseKeep(trail, from, up, opts = null) {
 }
 
 /**
- * The speed a hand lets go with (css px / ms): its mean over the trail's last `windowMs`, times releaseKeep's share;
+ * The speed a hand lets go with (css px / ms): its mean over the trail's last SPAN, times releaseKeep's share;
  * null below `min`, or where the places are too close in time. trail, up: as releaseKeep's. isPen: releaseKeep's 12 ms
  * step, and penThrowFrom's window below a quarter (the 3D views); lockY: nothing down the screen; tailPeak: the last
  * 35 ms where they were much faster and went the window's way (the Pattern's whip); max: the most (the Pattern clamps
  * after its chart's gain). → { vx, vy, speed, first, end, dt, keep }: the places it was taken between, the time between
  * them (the window's, or a pencil's throw), the share.
  */
-export function flingVelocity(trail, up = NaN, { isPen = false, min = 0, max = Infinity, windowMs = 90, lockY = false, tailPeak = false } = {}) {
+export function flingVelocity(trail, up = NaN, { isPen = false, min = 0, max = Infinity, lockY = false, tailPeak = false } = {}) {
   if (!trail || trail.length < 2) return null;
-  const n = trail.length, end = trail[n - 1], tEnd = when(end), from = windowStart(trail, windowMs);
+  const n = trail.length, end = trail[n - 1], tEnd = when(end), from = windowStart(trail, SPAN);
   let first = trail[from], dt = tEnd - when(first);
   if (dt < 4) return null;
   let keep = releaseKeep(trail, from, up, isPen ? { stepFloor: 12 } : null).keep;
@@ -136,13 +150,13 @@ export function penThrowFrom(trail, from, up, runMin = 0) {
 /** Virtual half-span (css px) for Safari trackpad gesture release, matching a typical 140 px two-finger touch span on iPad. */
 export const GEST_R = 70;
 
-function axisGestureVelocity(trail, up, windowMs, far) {
+function axisGestureVelocity(trail, up) {
   if (!trail || trail.length < 2) return 0;
-  const end = trail[trail.length - 1], from = windowStart(trail, windowMs), first = trail[from], dt = when(end) - when(first);
+  const end = trail[trail.length - 1], from = windowStart(trail, SPAN), first = trail[from], dt = when(end) - when(first);
   if (!(dt >= 8)) return 0;
   const keep = releaseKeep(trail, from, up).keep;
   if (!(keep > 0)) return 0;
-  const v = (keep * (end.x - first.x)) / (dt * far);
+  const v = (keep * (end.x - first.x)) / (dt * GEST_R);
   return Number.isFinite(v) ? v : 0;
 }
 
@@ -150,39 +164,21 @@ function axisGestureVelocity(trail, up, windowMs, far) {
  * Release velocities for Safari two-finger trackpad gestures (rotation in CW+ rad/ms and log-scale zoom in 1/ms),
  * matching iPad two-finger twist/pinch release (`twinSpin`/`twinZoom` thresholds, `TWIN_MIX`, caps, and `releaseKeep`
  * rest/deceleration attenuation). Shared by Pattern (`pattern-gestures.js`) and Surface (`gl3.js`).
- *   rotTrail:  cumulative CW+ angle samples `{ x: rotRad * far, y: 0, t, s }` (only pushed when rotation changes)
- *   zoomTrail: cumulative log-scale samples `{ x: logScale * far, y: 0, t, s }` (only pushed when scale changes)
+ *   rotTrail:  cumulative CW+ angle samples `{ x: rotRad * GEST_R, y: 0, t, s }` (only pushed when rotation changes)
+ *   zoomTrail: cumulative log-scale samples `{ x: logScale * GEST_R, y: 0, t, s }` (only pushed when scale changes)
  *   up:        `gestureend` timestamp (ms)
  * → `{ w, z, r }` or `null` when both axes are at rest / below threshold.
  */
-export function gestureReleaseVelocity(
-  rotTrail,
-  zoomTrail,
-  up = NaN,
-  {
-    windowMs = 90,
-    min = 0.08,
-    far = GEST_R,
-    mix = 0.5,
-    maxSpin = (2 * Math.PI) / 500,
-    maxZoom = Math.LN2 / 250,
-    allowSpin = true,
-    allowZoom = true,
-  } = {},
-) {
-  const wRaw = allowSpin ? axisGestureVelocity(rotTrail, up, windowMs, far) : 0;
-  const zRaw = allowZoom ? axisGestureVelocity(zoomTrail, up, windowMs, far) : 0;
-  const spinSp = Math.abs(wRaw) * far, zoomSp = Math.abs(zRaw) * far;
-  let w = spinSp >= min && spinSp >= mix * zoomSp ? wRaw : 0;
-  let z = zoomSp >= min && zoomSp >= mix * spinSp ? zRaw : 0;
-  if (Math.abs(w) > maxSpin) w = Math.sign(w) * maxSpin;
-  if (Math.abs(z) > maxZoom) z = Math.sign(z) * maxZoom;
-  if (!w && !z) return null;
-  return { w, z, r: far };
+export function gestureReleaseVelocity(rotTrail, zoomTrail, up = NaN, { allowSpin = true } = {}) {
+  const wRaw = allowSpin ? axisGestureVelocity(rotTrail, up) : 0, zRaw = axisGestureVelocity(zoomTrail, up);
+  const spinSp = Math.abs(wRaw) * GEST_R, zoomSp = Math.abs(zRaw) * GEST_R;
+  const w = spinSp >= RUN_MIN && spinSp >= TWIN_MIX * zoomSp ? atMost(wRaw, TURN_RUN_MAX) : 0;
+  const z = zoomSp >= RUN_MIN && zoomSp >= TWIN_MIX * spinSp ? atMost(zRaw, ZOOM_RUN_MAX) : 0;
+  return w || z ? { w, z, r: GEST_R } : null;
 }
 
-/** Shared two-finger touch release constants for Pattern and Surface (n-1214-091547). */
-export const TWIN_LIFT = 70, TWIN_SLIDES = 1.5, TWIN_MIX = 0.5;
+/** Shared two-finger touch release constants for Pattern and Surface (n-1214-091547); TWIN_SPREAD: a pair no further apart (px) tells no turn and no zoom. */
+export const TWIN_LIFT = 70, TWIN_SLIDES = 1.5, TWIN_MIX = 0.5, TWIN_SPREAD = 24;
 
 /**
  * Whole-frame two-finger pair snapshot tracker: waits until both fingers report before stamping `trail`
@@ -213,15 +209,15 @@ export function createTwinTracker(maxSpanMs = 120) {
 }
 
 /**
- * Summarize a two-finger touch trail over its last `windowMs` (default 90 ms) for release inertia.
+ * Summarize a two-finger touch trail over its last SPAN for release inertia; null where the pair has stood 70 ms.
  * Shared by Pattern (`pattern-gestures.js`) and Surface (`gl3.js`).
  */
-export function twinWindow(tr, { now = (typeof performance !== 'undefined' ? performance.now() : 0), lockY = false, maxRestMs = 70, windowMs = 90, minDt = 8 } = {}) {
+export function twinWindow(tr, { now, lockY = false }) {
   if (!tr || tr.length < 2) return null;
   const end = tr[tr.length - 1];
-  if (now - end.t > maxRestMs) return null;
-  const first = tr[windowStart(tr, windowMs)], dt = end.t - first.t;
-  if (dt < minDt) return null;
+  if (now - end.t > 70) return null;
+  const first = tr[windowStart(tr, SPAN)], dt = end.t - first.t;
+  if (dt < 8) return null;
   const sx = end.x - first.x, sy = lockY ? 0 : end.y - first.y;
   const da = Math.atan2(Math.sin(end.a - first.a), Math.cos(end.a - first.a));
   const parted = Math.abs(end.d - first.d) / 2, arc = (Math.abs(da) * (end.d + first.d)) / 4;
@@ -232,38 +228,19 @@ export function twinWindow(tr, { now = (typeof performance !== 'undefined' ? per
  * Two-finger touch spin (CW+ rad/ms) and zoom (log-scale/ms) release velocities for 3D views (Surface `gl3.js`),
  * matching Pattern's `twinSpin`/`twinZoom` thresholds, `TWIN_MIX`, `TWIN_SLIDES`, and velocity caps (n-1214-091547).
  */
-export function twinReleaseVelocities(
-  tr,
-  {
-    now = (typeof performance !== 'undefined' ? performance.now() : 0),
-    allowSpin = true,
-    allowZoom = true,
-    min = 0.08,
-    maxSpin = (2 * Math.PI) / 500,
-    maxZoom = Math.LN2 / 250,
-    mix = TWIN_MIX,
-    slides = TWIN_SLIDES,
-    minSpread = 24,
-  } = {},
-) {
-  const wv = twinWindow(tr, { now, lockY: false });
-  if (!wv || !(wv.end.d > minSpread && wv.first.d > minSpread)) return null;
-  if (wv.slid > slides * Math.max(wv.arc, wv.parted)) return null;
+export function twinReleaseVelocities(tr, { now, allowSpin = true, allowZoom = true }) {
+  const wv = twinWindow(tr, { now });
+  if (!wv || !(wv.end.d > TWIN_SPREAD && wv.first.d > TWIN_SPREAD)) return null;
+  if (wv.slid > TWIN_SLIDES * Math.max(wv.arc, wv.parted)) return null;
   const far = Math.max(wv.end.d / 2, 1);
   let w = 0, z = 0;
-  if (allowSpin && wv.arc >= mix * wv.parted) {
+  if (allowSpin && wv.arc >= TWIN_MIX * wv.parted) {
     const rw = wv.da / wv.dt;
-    if (Number.isFinite(rw) && Math.abs(rw) * far >= min) {
-      w = Math.abs(rw) > maxSpin ? Math.sign(rw) * maxSpin : rw;
-    }
+    if (Number.isFinite(rw) && Math.abs(rw) * far >= RUN_MIN) w = atMost(rw, TURN_RUN_MAX);
   }
-  if (allowZoom && wv.parted >= mix * wv.arc) {
-    const s = wv.end.d / wv.first.d;
-    const rz = Math.log(s) / wv.dt;
-    if (Number.isFinite(rz) && Math.abs(rz) * far >= min) {
-      z = Math.abs(rz) > maxZoom ? Math.sign(rz) * maxZoom : rz;
-    }
+  if (allowZoom && wv.parted >= TWIN_MIX * wv.arc) {
+    const rz = Math.log(wv.end.d / wv.first.d) / wv.dt;
+    if (Number.isFinite(rz) && Math.abs(rz) * far >= RUN_MIN) z = atMost(rz, ZOOM_RUN_MAX);
   }
-  if (!w && !z) return null;
-  return { w, z, r: far };
+  return w || z ? { w, z, r: far } : null;
 }

@@ -20,8 +20,8 @@
 import { marked, markPath } from './marks.js';
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
-import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TAU, SPIN_MIN, SPIN_MAX, SPIN_END, SPIN_TURN, SPIN_CATCH } from './turn.js';
-import { stampOf, stepCoastingTail, trimTrail, gestureReleaseVelocity, GEST_R, createTwinTracker, twinReleaseVelocities, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX } from './release.js';
+import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
+import { stampOf, stepCoastingTail, trimTrail, gestureReleaseVelocity, GEST_R, createTwinTracker, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
@@ -2258,14 +2258,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The run: the pointer's mean speed over its last 90 ms, by the share release.js gives of it: all where the hand
   // let go as it moved at one speed, less where it was slowing down, less the longer it had stood before it let go
   // (his note of Sun 6 Dec 2026, 13:03: "it basically stops and then starts going again"; until then the mean
-  // speed, whole, after any rest under 70 ms). None where that is slower than RUN_MIN px a ms; RUN_MAX at most. It
+  // speed, whole, after any rest under 70 ms). None where that is slower than SPIN_MIN px a ms; SPIN_MAX at most. It
   // falls to 1/e in RUN_TAU ms: 0.998 a millisecond, the rate of a scroll on the iPad. A
   // pointer that comes down stops the figure where it is, and that touch/click chooses nothing, unless the figure was
   // all but at rest (slower than CATCH_SPEED px a ms, with less than CATCH_LEFT px of its way still to be played out):
   // a tap/click on a figure that looks still chooses normally. None where motion is to be reduced.
   const pts = new Map();
-  const TURN = SPIN_TURN, RUN_TAU = SPIN_TAU, RUN_MIN = SPIN_MIN, RUN_MAX = SPIN_MAX, RUN_END = SPIN_END, CATCH_SPEED = SPIN_CATCH, CATCH_LEFT = 12, TWIST_SLACK = 0.12, TWIST_APART = 48, PINCH_SLACK = 0.045, PINCH_SLACK_TWIST = 0.08;
-  const ZOOM_RUN_TAU = 250, SPIN_MAX_W = (2 * Math.PI) / RUN_TAU, ZOOM_RUN_MAX = Math.LN2 / ZOOM_RUN_TAU;
+  const TURN = SPIN_TURN, TWIST_SLACK = 0.12, TWIST_APART = 48, PINCH_SLACK = 0.045, PINCH_SLACK_TWIST = 0.08;
   const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
   const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
@@ -2359,7 +2358,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    */
   const fling = (direct = false, up = NaN, isPen = false) => {
     if (calm) return false;
-    const fv = flingVelocity(trail, up, { isPen, min: RUN_MIN, max: RUN_MAX });
+    const fv = flingVelocity(trail, up, { isPen });
     if (!fv) return false;
     run = { vx: fv.vx, vy: fv.vy, prev: 0, direct };
     if (direct) request();
@@ -2409,10 +2408,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const lifts = ev.type === 'pointerup';
       twin.tracker.finish();
       const tv = lifts && !calm
-        ? twinReleaseVelocities(twin.tracker.trail, {
-            now: performance.now(), allowSpin: twistOn, allowZoom: pinchOn,
-            min: RUN_MIN, maxSpin: SPIN_MAX_W, maxZoom: ZOOM_RUN_MAX, mix: TWIN_MIX, slides: TWIN_SLIDES,
-          })
+        ? twinReleaseVelocities(twin.tracker.trail, { now: performance.now(), allowSpin: twistOn, allowZoom: pinchOn })
         : null;
       twinGo = tv ? { at: performance.now(), w: tv.w, z: tv.z, r: tv.r } : null;
       twin = null;
@@ -2549,11 +2545,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     ev.preventDefault();
     gRuns = Math.max(0, gRuns - 1);
     if (gRuns > 0) { gSeamZm = true; gSeamRo = true; return; }
-    const gv = !calm && pts.size < 2
-      ? gestureReleaseVelocity(gRotTrail, gZoomTrail, stampOf(ev), {
-          min: RUN_MIN, far: GEST_R, mix: TWIN_MIX, maxSpin: SPIN_MAX_W, maxZoom: ZOOM_RUN_MAX,
-        })
-      : null;
+    const gv = !calm && pts.size < 2 ? gestureReleaseVelocity(gRotTrail, gZoomTrail, stampOf(ev)) : null;
     gForget();
     if (gv) {
       if (gv.w) { wRemRo = 0; wLeadRo = 0; }

@@ -1,11 +1,11 @@
 // turn.js — Drift-free quaternion 3D surface trackball with straight-stroke anchor advance, bounded loop leash, and damped spin inertia.
 // Quaternions are [x, y, z, w]: v_eye = q v q*; composing a view-space rotation Q gives q -> Q q.
 
-import { flingVelocity as flingOf } from './release.js';
+import { flingVelocity as flingOf, RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED } from './release.js';
 
 export const STRAIGHT = 0.6, NEAR = 0.03, LEASH = 1.6, REST = 220, STORE = 0.012;
 /** Shared 3D rotational flick inertia constants (uniform across Surface, Zip It Up, and Unfold). */
-export const SPIN_TAU = 500, SPIN_MIN = 0.08, SPIN_MAX = 3, SPIN_END = 0.02, SPIN_TURN = 0.008, SPIN_CATCH = 0.15;
+export const SPIN_TAU = RUN_TAU, SPIN_MIN = RUN_MIN, SPIN_MAX = 3, SPIN_END = RUN_END, SPIN_TURN = 0.008, SPIN_CATCH = CATCH_SPEED;
 
 export const qmul = (a, b) => [
   a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
@@ -134,8 +134,8 @@ export function createTurner(q0 = [0, 0, 0, 1]) {
  * release.js flingVelocity (quadratic endpoint slope + rest decay + penThrowFrom fallback for styluses) with the 3D
  * views' least and most speed.
  */
-export function flingVelocity(trail, up = NaN, { isPen = false, min = SPIN_MIN, max = SPIN_MAX, windowMs = 90 } = {}) {
-  return flingOf(trail, up, { isPen, min, max, windowMs });
+export function flingVelocity(trail, up = NaN, { isPen = false } = {}) {
+  return flingOf(trail, up, { isPen, min: SPIN_MIN, max: SPIN_MAX });
 }
 
 /**

@@ -4,7 +4,10 @@
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
-import { flingVelocity, gestureReleaseVelocity, stepCoastingTail, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail } from './release.js';
+import {
+  flingVelocity, gestureReleaseVelocity, stepCoastingTail, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, TWIN_SPREAD, stampOf, trimTrail, atMost,
+  RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
+} from './release.js';
 import { createWheelKind, wheelLooks, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelRoute, wheelIsPinch, ctrlHeld, wheelModHeld } from './wheel-route.js';
 
@@ -63,7 +66,7 @@ export function attachPatternGestures(
   // ---- taps, drags, inertia & two-finger touch
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
-  const RUN_TAU = 500, RUN_MIN = 0.08, RUN_MAX = 12, RUN_END = 0.02, CATCH_SPEED = 0.15, CATCH_LEFT = 12;
+  const RUN_MAX = 12;
   const maxSoftStep = previous => Math.max(4, previous * 1.5);
   if (D.lockY === undefined) D.lockY = false;
   const calm = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -98,8 +101,6 @@ export function attachPatternGestures(
     tracker: createTwinTracker(),
     get trail() { return this.tracker.trail; },
   });
-  const SPIN_MAX = (2 * Math.PI) / RUN_TAU;
-  const ZOOM_RUN_TAU = 250, ZOOM_RUN_MAX = Math.LN2 / ZOOM_RUN_TAU;
   let twinGo = null;
   let handWas = null;
   const handNow = () => {
@@ -146,16 +147,15 @@ export function attachPatternGestures(
   const twinSpin = (tr) => {
     if (D.lockY || D.kind === 'B') return null;
     const wv = twinWindow(tr, false);
-    if (!wv || !(wv.end.d > 24 && wv.first.d > 24)) return null;
+    if (!wv || !(wv.end.d > TWIN_SPREAD && wv.first.d > TWIN_SPREAD)) return null;
     if (!(wv.arc >= TWIN_MIX * wv.parted) || wv.slid > TWIN_SLIDES * Math.max(wv.arc, wv.parted)) return null;
-    let w = wv.da / wv.dt;
+    const w = wv.da / wv.dt;
     const k = 1 / (2 * Math.tan(wv.da / 2)), rc = getRect();
     let cx = (wv.first.x + wv.end.x) / 2 - wv.sy * k - rc.left, cy = (wv.first.y + wv.end.y) / 2 + wv.sx * k - rc.top;
     if (!onCanvas(rc, cx, cy) || !D.toPoint(cx, cy)) { cx = wv.end.x - rc.left; cy = wv.end.y - rc.top; if (!D.toPoint(cx, cy)) return null; }
     const far = twinFar(wv.end, rc, cx, cy, false);
     if (Math.abs(w) * far < RUN_MIN) return null;
-    if (Math.abs(w) > SPIN_MAX) w = Math.sign(w) * SPIN_MAX;
-    return { w, cx, cy, r: far, reach: reachFrom(cx, cy), first: wv.first, end: wv.end, da: wv.da };
+    return { w: atMost(w, TURN_RUN_MAX), cx, cy, r: far, reach: reachFrom(cx, cy), first: wv.first, end: wv.end, da: wv.da };
   };
   const twinJoin = (spin, zoom) => {
     const c = twinStill(spin.first, spin.end, spin.da, zoom.s), rc = getRect();
@@ -167,18 +167,17 @@ export function attachPatternGestures(
   const twinZoom = (tr) => {
     if (D.kind === 'B') return null;
     const wv = twinWindow(tr, D.lockY);
-    if (!wv || !(wv.end.d > 24 && wv.first.d > 24)) return null;
+    if (!wv || !(wv.end.d > TWIN_SPREAD && wv.first.d > TWIN_SPREAD)) return null;
     if (!(wv.parted >= TWIN_MIX * wv.arc) || wv.slid > TWIN_SLIDES * Math.max(wv.arc, wv.parted)) return null;
     const s = wv.end.d / wv.first.d;
-    let z = Math.log(s) / wv.dt;
+    const z = Math.log(s) / wv.dt;
     if (!Number.isFinite(z) || !z) return null;
     const rc = getRect(), still = twinStill(wv.first, wv.end, 0, s);
     let zx = (still ? still[0] : wv.end.x) - rc.left, zy = D.lockY ? getCy() : (still ? still[1] : wv.end.y) - rc.top;
     if (!onCanvas(rc, zx, zy, D.lockY) || !D.toPoint(zx, zy)) { zx = wv.end.x - rc.left; zy = D.lockY ? getCy() : wv.end.y - rc.top; if (!D.toPoint(zx, zy)) return null; }
     const far = twinFar(wv.end, rc, zx, zy, D.lockY);
     if (Math.abs(z) * far < RUN_MIN) return null;
-    if (Math.abs(z) > ZOOM_RUN_MAX) z = Math.sign(z) * ZOOM_RUN_MAX;
-    return { z, zx, zy, zr: far, zreach: reachFrom(zx, zy), s };
+    return { z: atMost(z, ZOOM_RUN_MAX), zx, zy, zr: far, zreach: reachFrom(zx, zy), s };
   };
   const HOLD_MS = 80;
   let heldAt = -1e9;
@@ -1482,13 +1481,7 @@ export function attachPatternGestures(
       const remTurn = gTurnBurst.drainAll().r0;
       if (remTurn) gest.turn += remTurn;
       flushGestureTurn();
-      const canSpin = D.kind !== 'B' && !D.lockY;
-      const canZoom = D.kind !== 'B';
-      const gv = !calm && D.kind !== 'B'
-        ? gestureReleaseVelocity(gest.rotTrail, gest.zoomTrail, stampOf(ev), {
-            min: RUN_MIN, far: GEST_R, mix: TWIN_MIX, maxSpin: SPIN_MAX, maxZoom: ZOOM_RUN_MAX, allowSpin: canSpin, allowZoom: canZoom,
-          })
-        : null;
+      const gv = !calm && D.kind !== 'B' ? gestureReleaseVelocity(gest.rotTrail, gest.zoomTrail, stampOf(ev), { allowSpin: !D.lockY }) : null;
       let w = gv ? gv.w : 0, z = gv ? gv.z : 0;
       if (z && zoomWall && z * zoomWall > 0) z = 0;
       let cx = gest.hasPos ? gest.x : getCx(), cy = gest.hasPos ? gest.y : getCy();
