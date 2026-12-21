@@ -30,6 +30,11 @@ export const stampOf = (ev) => (ev && ev.timeStamp > 0 ? ev.timeStamp : (typeof 
 /** When a hand was at a place of its trail: by the event's own time (s); the page's (t) where the place has none, as a pair's. */
 const when = (q) => (Number.isFinite(q.s) ? q.s : q.t);
 
+/** A trail keeps its last `ms` (t: the page's time, as its places have it), and two places however far apart they stand. */
+export function trimTrail(trail, t, ms) {
+  while (trail.length > 2 && t - trail[0].t > ms) trail.shift();
+}
+
 /** The oldest place of a trail's last `ms`; the one before the last where the places come further apart, as where a frame takes long. */
 function windowStart(trail, ms) {
   const n = trail.length, tEnd = when(trail[n - 1]);
@@ -188,7 +193,7 @@ export function createTwinTracker(maxSpanMs = 120) {
   let half = null, solo = 0;
   const keep = (mk) => {
     trail.push(mk);
-    while (trail.length > 2 && mk.t - trail[0].t > maxSpanMs) trail.shift();
+    trimTrail(trail, mk.t, maxSpanMs);
   };
   return {
     trail,

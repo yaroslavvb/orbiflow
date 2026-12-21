@@ -4,7 +4,7 @@
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
-import { flingVelocity, gestureReleaseVelocity, stepCoastingTail, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf } from './release.js';
+import { flingVelocity, gestureReleaseVelocity, stepCoastingTail, GEST_R, createTwinTracker, twinWindow as sharedTwinWindow, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail } from './release.js';
 import { createWheelKind, wheelLooks, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelRoute, wheelIsPinch, ctrlHeld, wheelModHeld } from './wheel-route.js';
 
@@ -571,7 +571,7 @@ export function attachPatternGestures(
       heldAt = t;
       const ty = D.lockY && trail.length ? trail[0].y : y;
       trail.push({ x, y: ty, t, s: stampOf(ev), z: at ? coordAt(at, x, y) : null, p: at ? at.p : null });
-      while (trail.length > 2 && t - trail[0].t > 120) trail.shift();
+      trimTrail(trail, t, 120);
       // Keep the queued target anchored to exact local CSS pointer coordinates so tap-tolerance release,
       // 2->1 transitions, and rim crossings never accumulate drift.
       const queuedX = softPos.x + softPos.rx + softPos.lx + softPend.dx + softCarry.dx;
@@ -592,7 +592,7 @@ export function attachPatternGestures(
       const zNow = D.lockY ? [now.z[0], zFrom[1]] : now.z;
       const ty = D.lockY && trail.length ? trail[0].y : y;
       trail.push({ x, y: ty, t, s: stampOf(ev), z: zNow, p: now.p });
-      while (trail.length > 2 && t - trail[0].t > 120) trail.shift();
+      trimTrail(trail, t, 120);
       pend = { from: zFrom, to: zNow };
       dragFresh = true;
       dragMissed = 0;
@@ -1559,13 +1559,13 @@ export function attachPatternGestures(
     if (dZm) {
       gest.zoomAcc += dZm;
       gest.zoomTrail.push({ x: gest.zoomAcc * GEST_R, y: 0, t, s });
-      while (gest.zoomTrail.length > 2 && t - gest.zoomTrail[0].t > 140) gest.zoomTrail.shift();
+      trimTrail(gest.zoomTrail, t, 140);
       run = null; queueZoom(dZm, ax, ay, 0, 'gesture', s, t); any = true;
     }
     if (dRo) {
       gest.rotAcc += dRo * DEG;
       gest.rotTrail.push({ x: gest.rotAcc * GEST_R, y: 0, t, s });
-      while (gest.rotTrail.length > 2 && t - gest.rotTrail[0].t > 140) gest.rotTrail.shift();
+      trimTrail(gest.rotTrail, t, 140);
       gTurnBurst.push(0, 0, -dRo * DEG, 0, s, t); gest.x = x; gest.y = y; any = true;
     }
     if (any) onMotion();

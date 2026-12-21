@@ -21,7 +21,7 @@ import { marked, markPath } from './marks.js';
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
 import { createTurner, viewOf, azElRollOf, axesOf, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TAU, SPIN_MIN, SPIN_MAX, SPIN_END, SPIN_TURN, SPIN_CATCH } from './turn.js';
-import { stepCoastingTail } from './release.js';
+import { stampOf, stepCoastingTail, trimTrail, gestureReleaseVelocity, GEST_R, createTwinTracker, twinReleaseVelocities, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX } from './release.js';
 import { createBlur3, createGuard, MOST, momentHullParts, hullSegmentCount, gatherTapCount, BLUR3_PROGRAM_SPECS } from './blur3.js';
 import { shaderCompile } from './shader-compile.js';
 import { createSurfaceAliasProbe, upperTrack } from './surface-alias.js';
@@ -37,7 +37,6 @@ import { createPrintPass, emitPrintedHull, printedHullCamera, PRINTED_VERTEX, PR
 import { buildCatmull5TapGLSL } from './fluid-shaders-common.js';
 import { ROLL_VERTEX, setRollUniforms } from './torus-unfold.js';
 import { hiddenBehind } from './vendor/zipper/render3d.js';
-import { stampOf, gestureReleaseVelocity, GEST_R, createTwinTracker, twinReleaseVelocities, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX } from './release.js';
 import { createWheelKind, wheelZoom } from './wheel-kind.js';
 import { createWheelRoute, wheelIsPinch, ctrlHeld, wheelModHeld } from './wheel-route.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
@@ -2312,7 +2311,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       }
       const t = performance.now();
       trail.push({ x: p.x, y: p.y, t, s: stampOf(ev) });
-      while (trail.length > 2 && t - trail[0].t > 120) trail.shift();
+      trimTrail(trail, t, 120);
       if (p.soft) {
         wRemH += dx * TURN; wRemV += dy * TURN; kick();
       } else {
@@ -2533,13 +2532,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (dZm) {
       gZoomAcc += dZm;
       gZoomTrail.push({ x: gZoomAcc * GEST_R, y: 0, t, s });
-      while (gZoomTrail.length > 2 && t - gZoomTrail[0].t > 140) gZoomTrail.shift();
+      trimTrail(gZoomTrail, t, 140);
       wRemZm += dZm;
     }
     if (dRo) {
       gRotAcc += dRo * DEG;
       gRotTrail.push({ x: gRotAcc * GEST_R, y: 0, t, s });
-      while (gRotTrail.length > 2 && t - gRotTrail[0].t > 140) gRotTrail.shift();
+      trimTrail(gRotTrail, t, 140);
       wRemRo -= dRo * DEG;
     }
     run = null;
