@@ -52,6 +52,8 @@ export function safeHexRgb(hex, fallback) {
 export function parseHexRgb(hex) {
   return safeHexRgb(hex, [0.5, 0.5, 0.5]);
 }
+/** Feature `f`'s colour, where the colours begin again after the last. */
+export const colorAt = (colors, f) => colors[f % Math.max(1, colors.length)] || '#0072B2';
 
 /** Multiply two row-major 3x3 matrices `A * B` into `out` and return `out`. */
 export function mul3(A, B, out = new Array(9)) {

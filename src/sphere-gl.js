@@ -15,7 +15,7 @@
 
 import { markShape, markBadge, marked, isRingOrder, MARK_FADE, MARK_UNIT, MARK_BADGE_R, markRadius, mirrorInk } from './marks.js';
 import { PEIRCE_GLSL, PEIRCE_LUT_GLSL, createPeirceLut, sphereChartGeom, peirceToS2, peirceConformalScale } from './sphere-chart.js';
-import { apply3, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
+import { apply3, colorAt, det3, mul3, parseHexRgb, rgbToLin, rodrigues, toColMajor3, transpose3 } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, tapNoiseGlsl, compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms,
 } from './gl-utils.js';
@@ -1631,7 +1631,7 @@ const glideInk = (dark, fluid) => (fluid
 const edgeTint = (col, edge) => mixHex(col, edge, 0.62);
 /** A comma's colour (edge: a figure's dark edge, painted first: sphere.js, commasSphere). */
 function commaColor(p, colors, edge) {
-  const own = colors[p.colorIdx % Math.max(1, colors.length)] || '#0072B2';
+  const own = colorAt(colors, p.colorIdx);
   return p.edge ? edgeTint(own, edge) : own;
 }
 /** Which generator the page has left out, if it has. */

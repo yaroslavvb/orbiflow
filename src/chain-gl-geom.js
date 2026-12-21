@@ -1059,6 +1059,8 @@ export function parseCssColor(col, fallback) {
 export function mixRgb(a, b, t) {
   return [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t];
 }
+/** The ink of a band's rim, or of a figure's: its own colour, most of the way to the edge's. */
+export const rimRgb = (rgb, edge) => mixRgb(rgb, edge, 0.62);
 
 export function isCollapsedPoly(poly) {
   if (poly.open || poly.length < 3) return false;

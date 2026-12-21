@@ -16,7 +16,7 @@ import { atlasWeave } from './flat-weave.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, picToDomMatrix } from './fluid-domain.js';
 import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { isDiscChart, chartTravelPx } from './e-chart-motion.js';
-import { bandMaxTravelPx, blurOnsetRamp, mixRgb, parseCssColor, rampedMotion, rgbaOverGroundToLin, uhpMaxTravelPx } from './chain-gl-geom.js';
+import { bandMaxTravelPx, blurOnsetRamp, parseCssColor, rampedMotion, rgbaOverGroundToLin, rimRgb, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { mirrorInk4 } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import {
@@ -1127,7 +1127,7 @@ export function fieldBandsOf(o, tinted = false) {
     }
     if (!strands.length || out.length === BAND_MOST) return null;
     const ink = safeHexRgb(o.colors && o.colors[f], [0.5, 0.5, 0.5]);
-    out.push({ f, rib, wmax, ink, edge: mixRgb(ink, edgeRgb, 0.62) });
+    out.push({ f, rib, wmax, ink, edge: rimRgb(ink, edgeRgb) });
   }
   return out.length ? out : null;
 }
