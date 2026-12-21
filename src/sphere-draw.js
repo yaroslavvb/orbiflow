@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
-import { mixHex, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, drawNamePill, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
 import { apply3, norm3, transpose3 } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
 
@@ -25,7 +25,7 @@ export { apply3 as xform3 };
 /**
  * The colour a figure of the sphere's commas is painted in: its own, or darkened towards the theme's edge colour.
  */
-export const edgeOf = (col, isEdge, edge) => (isEdge ? mixHex(col, edge, 0.62) : col);
+export const edgeOf = (col, isEdge, edge) => (isEdge ? edgeInk(col, edge) : col);
 
 const TAU = 2 * Math.PI;
 const K0_PEIRCE = Math.SQRT1_2;
@@ -33,8 +33,6 @@ const K0_PEIRCE = Math.SQRT1_2;
 const chartMirrorInk = (dark, fluid) => (fluid ? mirrorInk(dark, true) : dark ? 'rgba(210,222,232,0.82)' : 'rgba(70,84,104,0.78)');
 const _projTmp = [0, 0, 0];
 const _peircePq = [0, 0];
-const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
-const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Collect candidates, select/track one copy per feature with hysteresis and smooth fade handoff,
@@ -679,8 +677,8 @@ function paintSphereRibbonTier(ctx, { edge, dark, hiP, hasHi, buckets }) {
     ctx.fill(hiP);
   }
   for (const [col, b] of buckets) if (b.hasFill) { ctx.fillStyle = col; ctx.fill(b.fillP); }
-  for (const [col, b] of buckets) if (b.hasMail) { ctx.fillStyle = mixHex(col, edge, 0.62); ctx.fill(b.mailEdgeP); ctx.fillStyle = col; ctx.fill(b.mailBodyP); }
-  for (const [col, b] of buckets) if (b.hasEdge) { ctx.fillStyle = mixHex(col, edge, 0.62); ctx.fill(b.edgeP); }
+  for (const [col, b] of buckets) if (b.hasMail) fillBand(ctx, b.mailEdgeP, b.mailBodyP, col, edge);
+  for (const [col, b] of buckets) if (b.hasEdge) { ctx.fillStyle = edgeInk(col, edge); ctx.fill(b.edgeP); }
   for (const [col, b] of buckets) if (b.hasPlain) { ctx.fillStyle = col; ctx.fill(b.plainP); }
 }
 
@@ -724,8 +722,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
         const haloP = bi > 0 ? new Path2D() : null, edgeP = new Path2D(), bodyP = new Path2D();
         drawStereoRibbonRuns(runs, G, (b.half || 0.03) * 1.15, 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP, 2.3);
         if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
-        ctx.fillStyle = mixHex(b.color, edge, 0.62); ctx.fill(edgeP);
-        ctx.fillStyle = b.color; ctx.fill(bodyP);
+        fillBand(ctx, edgeP, bodyP, b.color, edge);
       }
       forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, {
         bothHemispheres: true,
@@ -752,7 +749,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
           ctx.fill(pth);
         };
         paintStrip(1.0, 0, ground);
-        paintStrip(1.04, 1, mixHex(band.color, edge, 0.62));
+        paintStrip(1.04, 1, edgeInk(band.color, edge));
         paintStrip(1.08, 2, band.color);
       });
     } else {
@@ -761,8 +758,7 @@ function drawStereo(ctx, G, o, helpers, labelTracker, labelChooser) {
         if (!runs.length) continue;
         const edgeP = new Path2D(), bodyP = new Path2D();
         drawStereoRibbonRuns(runs, G, b.half || 0.03, 0.85, wMax, edgeP, bodyP, null, 0.34);
-        ctx.fillStyle = mixHex(b.color, edge, 0.62); ctx.fill(edgeP);
-        ctx.fillStyle = b.color; ctx.fill(bodyP);
+        fillBand(ctx, edgeP, bodyP, b.color, edge);
       }
     }
   }
@@ -1184,8 +1180,7 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
         const edgeP = new Path2D(), bodyP = new Path2D();
         stampPeirceRibbon(lifted, tiles, G, half, 1.0, wMax, edgeP, bodyP, null, 0.36, 0, haloP);
         if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
-        ctx.fillStyle = mixHex(band.color, edge, 0.62); ctx.fill(edgeP);
-        ctx.fillStyle = band.color; ctx.fill(bodyP);
+        fillBand(ctx, edgeP, bodyP, band.color, edge);
       }
       for (const { band, lH, lE, lB } of C.kagomePatches) {
         const half = (band.half || 0.03) * 1.15;
@@ -1194,15 +1189,13 @@ function drawPeirce(ctx, G, o, helpers, cache, labelTracker, labelChooser) {
         stampPeirceRibbon(lE, tiles, G, half, 1.0, wMax, edgeP, null, null, 0.36, 0);
         stampPeirceRibbon(lB, tiles, G, half, 1.0, wMax, null, bodyP, null, 0.36, 0);
         ctx.fillStyle = ground; ctx.fill(haloP);
-        ctx.fillStyle = mixHex(band.color, edge, 0.62); ctx.fill(edgeP);
-        ctx.fillStyle = band.color; ctx.fill(bodyP);
+        fillBand(ctx, edgeP, bodyP, band.color, edge);
       }
     } else {
       for (const { band, lifted } of C.weaveBands) {
         const edgeP = new Path2D(), bodyP = new Path2D();
         stampPeirceRibbon(lifted, tiles, G, band.half || 0.03, 0.85, wMax, edgeP, bodyP, null, 0.34);
-        ctx.fillStyle = mixHex(band.color, edge, 0.62); ctx.fill(edgeP);
-        ctx.fillStyle = band.color; ctx.fill(bodyP);
+        fillBand(ctx, edgeP, bodyP, band.color, edge);
       }
     }
   }

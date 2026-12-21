@@ -6,7 +6,7 @@ import { createSphereDrawer, paintSphereNamePills, sampleArcS2, forEachSphereKag
 import { marked, isRingOrder, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, mirrorInk, glideInk, glowInk } from './marks.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, mixHex, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim } from './disc-paint-2d.js';
+import { roundOutline, edgeInk, outlinesFirst, createCopyLabelChooser, recordMarkStat, EDGE_MIN, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { apply3, mul3 } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
 
@@ -425,7 +425,7 @@ export function createSpherePainter(labelTracker) {
           if (!traceS2(path, b.pts, viewS, true, false)) continue;
           const w = bandWidth(b), edgeW = w + Math.max(1.4, w * 0.36), haloW = edgeW + Math.max(2.2, w * 0.65);
           if (bi > 0 && globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = haloW; ctx.stroke(path); }
-          ctx.strokeStyle = mixHex(b.color, edge, 0.62); ctx.lineWidth = edgeW; ctx.stroke(path);
+          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = edgeW; ctx.stroke(path);
           ctx.strokeStyle = b.color; ctx.lineWidth = w; ctx.stroke(path);
         }
         forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, {
@@ -443,7 +443,7 @@ export function createSpherePainter(labelTracker) {
           ctx.save();
           ctx.lineCap = 'butt';
           if (globeGrad) { ctx.strokeStyle = globeGrad; ctx.lineWidth = haloW; ctx.stroke(haloP); }
-          ctx.strokeStyle = mixHex(band.color, edge, 0.62); ctx.lineWidth = edgeW; ctx.stroke(rimP);
+          ctx.strokeStyle = edgeInk(band.color, edge); ctx.lineWidth = edgeW; ctx.stroke(rimP);
           ctx.strokeStyle = band.color; ctx.lineWidth = w; ctx.stroke(bodyP);
           ctx.restore();
         });
@@ -452,7 +452,7 @@ export function createSpherePainter(labelTracker) {
           const path = new Path2D();
           if (!traceS2(path, b.pts, viewS, true, false)) continue;
           const w = Math.max(1.6, Math.min(11, (b.half || 0.03) * 2 * Rpx));
-          ctx.strokeStyle = mixHex(b.color, edge, 0.62); ctx.lineWidth = w + Math.max(1.2, w * 0.34); ctx.stroke(path);
+          ctx.strokeStyle = edgeInk(b.color, edge); ctx.lineWidth = w + Math.max(1.2, w * 0.34); ctx.stroke(path);
           ctx.strokeStyle = b.color; ctx.lineWidth = w; ctx.stroke(path);
         }
       }
@@ -560,20 +560,19 @@ export function createSpherePainter(labelTracker) {
         }
         for (const [bCol, b] of buckets) if (b.hasFill) { ctx.fillStyle = bCol; ctx.fill(b.fillP); }
         for (const [bCol, b] of buckets) if (b.hasMail) {
-          ctx.strokeStyle = mixHex(bCol, edge, 0.62);
+          ctx.strokeStyle = edgeInk(bCol, edge);
           ctx.lineWidth = b.mailW + Math.max(1.1, b.mailW * 0.34);
           ctx.stroke(b.mailP);
           ctx.strokeStyle = bCol;
           ctx.lineWidth = b.mailW;
           ctx.stroke(b.mailP);
         }
-        for (const [bCol, b] of buckets) if (b.hasEdge) { ctx.strokeStyle = mixHex(bCol, edge, 0.62); ctx.lineWidth = b.edgeW; ctx.stroke(b.edgeP); }
+        for (const [bCol, b] of buckets) if (b.hasEdge) { ctx.strokeStyle = edgeInk(bCol, edge); ctx.lineWidth = b.edgeW; ctx.stroke(b.edgeP); }
         for (const [bCol, b] of buckets) if (b.hasPlain) { ctx.strokeStyle = bCol; ctx.lineWidth = b.plainW; ctx.stroke(b.plainP); }
       }
     }
     };
-    const outlineFirstS = !!(o.collar && (o.collar.outlineOnly || (Array.isArray(o.collar) && o.collar.some((c) => c && c.outlineOnly))));
-    if (outlineFirstS) { paintSphereCollars2D(); paintSphereCommas2D(); }
+    if (outlinesFirst(o.collar)) { paintSphereCollars2D(); paintSphereCommas2D(); }
     else { paintSphereCommas2D(); paintSphereCollars2D(); }
 
     // 4. Spherical mirror arcs & antipodal glides
@@ -614,12 +613,7 @@ export function createSpherePainter(labelTracker) {
     });
 
     // 6. Subtle 3D rim shading overlay (skipped in fluid mode so WebGL2 shows through cleanly)
-    if (!isFluid) {
-      const shadeGrad = ctx.createRadialGradient(cx - 0.18 * Rpx, cy - 0.18 * Rpx, 0.55 * Rpx, cx, cy, Rpx);
-      shadeGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      shadeGrad.addColorStop(1, dark ? 'rgba(0,0,0,0.34)' : 'rgba(20,40,38,0.14)');
-      ctx.fillStyle = shadeGrad; ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
-    }
+    if (!isFluid) shadeLimb(ctx, cx, cy, Rpx, dark);
     ctx.restore();
     strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
   }

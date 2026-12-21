@@ -1,7 +1,7 @@
 // disc-paint-2d.js — Hyperbolic ('H') and Euclidean ('E') 2D canvas painting layers extracted from disc.js.
 //
 // Owns:
-//   - Shared curve/color utilities (COMMA_ROUND_PX, roundKeep, roundOutline, mixHex, EDGE_MIN, EDGE_FLOOR, BAND_MIN)
+//   - Shared curve/color utilities (COMMA_ROUND_PX, roundKeep, roundOutline, edgeInk, EDGE_MIN, EDGE_FLOOR, BAND_MIN)
 //   - Per-disc subdivision caches and zero-allocation scratch buffers
 //   - Pattern layers: open funnels, frieze tint, commas, plain & Kagome weave bands, tier collars,
 //     cone marks & ring badges, funnel cuffs, mirrors/crosscaps/arcs/rungs/glides, crown segments with fade fans
@@ -25,6 +25,9 @@ import { createKagomeCells } from './kagome-geom.js';
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
 const TAU = 2 * Math.PI;
+export const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
+/** Does the visitor's machine ask for less motion? (names then change without a fade) */
+export const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The rim's ink, in the dark theme and the light. */
 export const RIM_INK = Object.freeze({ dark: '#5d6b68', light: '#7d8a87' });
@@ -44,6 +47,14 @@ export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, 
   else if (Rpx > 1e6) return;
   else ctx.arc(cx, cy, Rpx, 0, TAU);
   ctx.lineWidth = width; ctx.strokeStyle = dark ? RIM_INK.dark : RIM_INK.light; ctx.stroke();
+}
+
+/** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. */
+export function shadeLimb(ctx, cx, cy, Rpx, dark) {
+  const shade = ctx.createRadialGradient(cx - 0.18 * Rpx, cy - 0.18 * Rpx, 0.55 * Rpx, cx, cy, Rpx);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, dark ? 'rgba(0,0,0,0.34)' : 'rgba(20,40,38,0.14)');
+  ctx.fillStyle = shade; ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
 }
 
 // A comma is an outline of some thirty points (commas.js), and drawn with straight sides the round of its head shows
@@ -273,12 +284,19 @@ export function createCopyLabelChooser() {
   return { clear, beginFrame, pick };
 }
 
-export const mixHex = (a, b, t) => {
+const mixHex = (a, b, t) => {
   if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return a;
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
   const ch = (s) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
 };
+/** The ink of a coloured shape's dark edge: its colour, most of the way to the theme's edge colour. */
+export const edgeInk = (col, edge) => mixHex(col, edge, 0.62);
+/** A band laid as two shapes: its dark edge, then the band in its colour. */
+export function fillBand(ctx, rim, body, col, edge) {
+  ctx.fillStyle = edgeInk(col, edge); ctx.fill(rim);
+  ctx.fillStyle = col; ctx.fill(body);
+}
 
 export function recordMarkStat(markStats, ord, x, y, r, ang, corner) {
   markStats.n[ord] = (markStats.n[ord] || 0) + 1;
@@ -307,6 +325,9 @@ export function drawNamePill(ctx, text, px, py, plate, color, widthCache, labelT
   labelTracker?.place(f, text, px, py);
 }
 
+/** Do these collars lie under the commas (a print whose collar is an outline alone: prints.js), and not over them? */
+export const outlinesFirst = (collar) => !!(collar && (collar.outlineOnly || (Array.isArray(collar) && collar.some((c) => c && c.outlineOnly))));
+
 export function bucketInMap(map, w, invLn2, bucketStep) {
   const b = Math.round(Math.log(w) * invLn2);
   let entry = map.get(b);
@@ -324,7 +345,7 @@ export function paintCollarTierPaths(ctx, { sel, col, flipCol, edge, dark, bucke
   }
   if (body) { ctx.fillStyle = col; ctx.fill(body); }
   if (bodyFlip && flipCol) { ctx.fillStyle = flipCol; ctx.fill(bodyFlip); }
-  ctx.strokeStyle = mixHex(col, edge, 0.62);
+  ctx.strokeStyle = edgeInk(col, edge);
   let curAlpha = 1;
   const setAlpha = (a) => { if (a !== curAlpha) { curAlpha = a; ctx.globalAlpha = a; } };
   for (const bp of buckets.values()) {
@@ -339,7 +360,7 @@ export function paintCollarTierPaths(ctx, { sel, col, flipCol, edge, dark, bucke
     ctx.stroke(bp.d);
   }
   if (linesFlip && linesFlip.size && flipCol) {
-    ctx.strokeStyle = mixHex(flipCol, edge, 0.62);
+    ctx.strokeStyle = edgeInk(flipCol, edge);
     for (const bp of linesFlip.values()) {
       ctx.lineWidth = Math.max(EDGE_MIN, bp.w);
       setAlpha(Math.min(1, bp.w / EDGE_MIN));
@@ -447,7 +468,7 @@ export function createDiscPaint2D() {
   const kagomeCells = createKagomeCells();
   let X2Buf = new Float64Array(128), Y2Buf = new Float64Array(128), K2Buf = new Float64Array(128);
   const seen = { k: 0, kMax: 0, xlo: 0, xhi: 0, ylo: 0, yhi: 0 };
-  const calmNames = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calmNames = calmMotion();
 
   const getSubE2 = (poly) => subE2.getPts(poly);
   const getSubE2Rad = (sp) => subE2.getRad(sp);
@@ -760,7 +781,7 @@ export function createDiscPaint2D() {
             path.closePath();
           }
         }
-        if (!layer) { ctx.fillStyle = mixHex(o.colors[f], edge, 0.62); ctx.fill(path); continue; }
+        if (!layer) { ctx.fillStyle = edgeInk(o.colors[f], edge); ctx.fill(path); continue; }
         if (selC.has(f)) { ctx.strokeStyle = markGlowInk(dark); ctx.lineWidth = over ? 3.2 : 5; ctx.stroke(path); }
         if (!over) { ctx.fillStyle = o.colors[f]; ctx.fill(path); }
       }
@@ -918,7 +939,7 @@ export function createDiscPaint2D() {
         lay(rim, rimSlow, l, l.half * 1.34 + (o.kind === 'H' ? 0 : 0.55 / scaleE)); lay(body, bodySlow, l, l.half);
       }
       if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); for (const q of glowSlow) ctx.fill(q); }
-      ctx.fillStyle = mixHex(g.color, edge, 0.62); ctx.fill(rim); for (const q of rimSlow) ctx.fill(q);
+      ctx.fillStyle = edgeInk(g.color, edge); ctx.fill(rim); for (const q of rimSlow) ctx.fill(q);
       ctx.fillStyle = g.color; ctx.fill(body); for (const q of bodySlow) ctx.fill(q);
     }
   }
@@ -1024,7 +1045,7 @@ export function createDiscPaint2D() {
         layW(q.rim, l, rim); layW(q.body, l, l.half); q.any = true;
       }
     }
-    const paint = (q, rim = q.rim, body = q.body) => { ctx.fillStyle = mixHex(q.g.color, edge, 0.62); ctx.fill(rim); ctx.fillStyle = q.g.color; ctx.fill(body); };
+    const paint = (q, rim = q.rim, body = q.body) => fillBand(ctx, rim, body, q.g.color, edge);
     let below = false;
     for (const q of P) {
       if (q.g.on || !q.any) continue;
@@ -1973,7 +1994,6 @@ export function createDiscPaint2D() {
       drawNamePill(ctx, o.names[t.f], x, y, plate, selC.has(t.f) ? ink : o.colors[t.f], textWidths);
       ctx.globalAlpha = 1;
     };
-    const ramp = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
     const k0 = !hyp ? 1 : isUhp || isBand ? 0.14 * baseS : 0.07 * baseR;
     for (const t of tags.list) {
       if (!freezeTags) {
@@ -1989,7 +2009,7 @@ export function createDiscPaint2D() {
         const px = _proj[0], py = _proj[1], k = _proj[2];
         if ((isUhp || isBand) && (px < (isBand && G.upright ? G.xLeft + 8 : -20) || px > (isBand && G.upright ? G.xRight - 8 : W + 20) || py < (isBand && !G.upright ? G.yTop + 8 : 8) || py > (isBand && G.upright ? H - 8 : G.y0 - 4))) continue;
         const ringOff = ords && isRingOrder(ords[t.f]) ? 22 : (over ? 19 : 13);
-        put(t, px, py - ringOff, ramp((k - k0) / (0.3 * k0)));
+        put(t, px, py - ringOff, clamp01((k - k0) / (0.3 * k0)));
       } else if (t.kind === 'x') {
         const vx = freezeTags ? t.v : (c ? (t.v = [c.X[0], c.X[1], c.X[2]]) : t.v);
         if (!vx) continue;
@@ -2000,21 +2020,21 @@ export function createDiscPaint2D() {
             put(t, G.cx, ly, pt.y >= 12 && pt.y <= G.y0 - 8 ? 1 : 0);
           } else if (isBand && G.upright) {
             if (pt.y >= -pt.rad && pt.y <= H + pt.rad) {
-              put(t, pt.up > 0 ? G.xLeft + pt.rad : G.xRight - pt.rad, pt.y, ramp((pt.rad - 15) / 5));
+              put(t, pt.up > 0 ? G.xLeft + pt.rad : G.xRight - pt.rad, pt.y, clamp01((pt.rad - 15) / 5));
             }
           } else if (pt.x >= -pt.rad && pt.x <= W + pt.rad) {
-            put(t, pt.x, isBand && pt.up > 0 ? G.yTop + pt.rad : G.y0 - pt.rad, ramp((pt.rad - 15) / 5));
+            put(t, pt.x, isBand && pt.up > 0 ? G.yTop + pt.rad : G.y0 - pt.rad, clamp01((pt.rad - 15) / 5));
           }
         } else if (isRadial) {
           // (a radial view: in the middle of what the cusp's horodisc takes of the radius, as in the disc)
           const pt = projectIdeal(G, vx), rc = 1 - pt.rad / Rpx, dl = Math.hypot(vx[0], vx[1]) || 1;
-          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, ramp((pt.rad - 15) / 5));
+          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, clamp01((pt.rad - 15) / 5));
         } else if (isKlein) {
           const z = vx[2], r0 = (z * z - 1) / (z * z + 1), rad = (Rpx * (1 - r0)) / 2, dl = Math.hypot(vx[0], vx[1]) || 1, rc = (1 + r0) / 2;
-          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, ramp((rad - 15) / 5));
+          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, clamp01((rad - 15) / 5));
         } else {
           const z = vx[2], r0 = (z - 1) / (z + 1), rad = (Rpx * (1 - r0)) / 2, dl = Math.hypot(vx[0], vx[1]) || 1, rc = (1 + r0) / 2;
-          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, ramp((rad - 15) / 5));
+          put(t, cx + (Rpx * rc * vx[0]) / dl, cy - (Rpx * rc * vx[1]) / dl, clamp01((rad - 15) / 5));
         }
       } else if (c) {
         // an open funnel's name: in its largest copy, a little beyond the cuff, where the middle's foot on it is
@@ -2121,7 +2141,7 @@ export function createDiscPaint2D() {
 
     const funnelArt = paintFunnels(ctx, p);
     paintFriezeTint(ctx, p);
-    const outlineFirst = !!(o.collar && (o.collar.outlineOnly || (Array.isArray(o.collar) && o.collar.some((c) => c && c.outlineOnly))));
+    const outlineFirst = outlinesFirst(o.collar);
     if (outlineFirst) paintCollars(ctx, p);
     paintCommas(ctx, p);
     paintWeave(ctx, p);

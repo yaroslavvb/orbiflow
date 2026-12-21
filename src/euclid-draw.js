@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { clipS2Runs } from './sphere-draw.js';
 import { apply3 } from './gl-math.js';
-import { mixHex, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, paintCollarTierPaths, EDGE_FLOOR, strokeRim } from './disc-paint-2d.js';
+import { clamp01, calmMotion, edgeInk, fillBand, outlinesFirst, roundKeep, roundOutline, COMMA_ROUND_PX, drawNamePill, createCopyLabelChooser, recordMarkStat, bucketInMap, paintCollarTierPaths, EDGE_FLOOR, strokeRim, shadeLimb } from './disc-paint-2d.js';
 import { createSubE2Cache } from './smooth.js';
 
 const TAU = 2 * Math.PI;
@@ -22,8 +22,6 @@ const PROJ_MAX_R = 18;
 const RING_HALF = 8; // Math.PI * (8 / Math.PI)
 const NAME_LEAST = 40;      // a feature's name stands only where a unit of the plane is drawn this many css pixels long or longer
 const NONE = Object.freeze([]);
-const clamp01 = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u);
-const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Reusable scratch buffers
 let scX = new Float64Array(256), scY = new Float64Array(256), scK = new Float64Array(256);
@@ -581,10 +579,7 @@ export function createEuclidDrawer(labelTracker) {
             q.any = true;
           }
         }
-        const paintGroup = (q, rimP = q.rim, bodyP = q.body) => {
-          ctx.fillStyle = mixHex(q.g.color, edge, 0.62); ctx.fill(rimP);
-          ctx.fillStyle = q.g.color; ctx.fill(bodyP);
-        };
+        const paintGroup = (q, rimP = q.rim, bodyP = q.body) => fillBand(ctx, rimP, bodyP, q.g.color, edge);
         let below = false;
         for (const q of P) {
           if (q.g.on || !q.any) continue;
@@ -689,8 +684,7 @@ export function createEuclidDrawer(labelTracker) {
             traceBandItem(body, l, l.half);
           }
           if (glow) { ctx.fillStyle = glowInk(dark); ctx.fill(glow); }
-          ctx.fillStyle = mixHex(g.color, edge, 0.62); ctx.fill(rim);
-          ctx.fillStyle = g.color; ctx.fill(body);
+          fillBand(ctx, rim, body, g.color, edge);
         }
       }
     }
@@ -845,7 +839,7 @@ export function createEuclidDrawer(labelTracker) {
           }
           const col = colors[f] || '#0072B2';
           if (!layer) {
-            ctx.fillStyle = mixHex(col, edge, 0.62);
+            ctx.fillStyle = edgeInk(col, edge);
             ctx.fill(path);
             continue;
           }
@@ -1032,18 +1026,11 @@ export function createEuclidDrawer(labelTracker) {
       }
     }
     };
-    const outlineFirstE = !!(o.collar && (o.collar.outlineOnly || (Array.isArray(o.collar) && o.collar.some((c) => c && c.outlineOnly))));
-    if (outlineFirstE) { paintCollarsEuclid(); paintCommasEuclid(); }
+    if (outlinesFirst(o.collar)) { paintCollarsEuclid(); paintCommasEuclid(); }
     else { paintCommasEuclid(); paintCollarsEuclid(); }
 
     // ---- 5. Subtle 3D Riemann limb gradient (non-fluid only) ----
-    if (chartId === 2 && !isFluid && !overlayOnly && !over) {
-      const shadeGrad = ctx.createRadialGradient(cx - 0.18 * Rpx, cy - 0.18 * Rpx, 0.55 * Rpx, cx, cy, Rpx);
-      shadeGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      shadeGrad.addColorStop(1, dark ? 'rgba(0,0,0,0.34)' : 'rgba(20,40,38,0.14)');
-      ctx.fillStyle = shadeGrad;
-      ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
-    }
+    if (chartId === 2 && !isFluid && !overlayOnly && !over) shadeLimb(ctx, cx, cy, Rpx, dark);
 
     // ---- 6. Mirrors, Crosscaps, Translations, Open-band dashed lines, Segs, and Glides ----
     const arrowOptsE = markArrowOpts('E', G, G.scaleE);
