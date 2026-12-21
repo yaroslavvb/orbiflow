@@ -25299,3 +25299,10 @@ Typed in session `745a4b97` at 18:41 PT, 25 minutes after build `c64a8c0` (the f
 - **Built (`d4a284e1`)**: Upgraded `simRes >= 224` when `tcMaxH >= 0.44` and `dyeRes >= 1024` when `tcMaxH >= 0.55` (bypassing `dyeResUnderChild`). On `344` (`1376×894@2`): `c2.1.1`/`c4.2.2` `sim 160 → 224`; `c4.1.3` `dye 512 → 1024`, `sim 160 → 224`, `wPpt 2.57 → 1.28 (sharp)`.
 - **Not tried**: physical iPad/Safari.
 - **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=344&print=jets&tc=c4.2.2 and https://yaroslavvb.github.io/orbiflow/#k=344&print=jets&tc=c4.1.3 (iPad).
+
+### Sun 20 Dec 2026, 11:21 (`n-1220-112153`, answered "only in 3d view") — Default newly opened 3D printed surfaces to Quotient
+- **His words**: *"When I turn on a new surface, the default visualization should be quotient."* (Follow-up decision: **"only in 3d view"**.)
+- **Class**: All `printedShape(m)` surfaces (`o`, `**`, `333`, `3333`, `oo`, `ooo`, and the 17+ hyperbolic pillows) opened in 3D view (`tab=surface`).
+- **Built (`0655b4ce`)**: Added `SURFACE_PRINT = 'quotient'` in `src/page.js`. In `load()`, when no explicit `print=` URL param is given and `targetTab === 'surface' && printedShape(m) && !print.unpainted && !noPrintOn(m, SURFACE_PRINT)`, resets `printExplicit = false` and sets `print.kind = SURFACE_PRINT` without mutating sticky 2D `printWant`. Generalized `unfoldUp()` and `syncTorus(force, allowDefault)` from the old `oo`-only `'chain'` rule to all `printedShape(m)`, keeping `#dec` `FN_PRINT` (`pebbles`) untouched (`allowDefault = false` from `setDecompose()`). Updated `test/unfold-surface-polish.test.js`, `test/fn-pebbles-default.test.js`, and `tools/check/ui/torus-print.mjs`.
+- **Not tried**: physical iPad/M5/Safari hardware.
+- **Waiting for his look**: https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=double, https://yaroslavvb.github.io/orbiflow/#k=3333&tab=surface, and https://yaroslavvb.github.io/orbiflow/#k=o&tab=surface (desktop/iPad/phone).
