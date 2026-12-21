@@ -51,10 +51,10 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
     });
     const kal = want === 'plate';
     const okA = a.id === key && corner.key === key && !!corner.unf && corner.unf.hit && a.stop === 'pattern' && a.shown === a.copies && a.copies >= 60 && a.nonFinite === 0 && a.print === 'shapes' && !!a.stats && a.stats.triangles > 0 && a.page === 0 && a.guest === 1;
-    const okB = r.b.j === 0 && r.b.bad === 0 && r.b.page === 1 && r.b.guest === 0 && r.sameHome && r.b.stop === 'surface';
-    const okM = r.m.bad === 0 && (kal ? r.m.w > 0.55 && r.m.w < 0.65 && r.m.t === 0 : r.m.w === 1 && r.m.t > 0 && r.m.t < 1) && r.tile.stop === 'tile' && r.tile.bad === 0 && r.mid.shown > 1 && r.mid.shown < a.copies && r.end.stop === 'pattern' && r.end.bad === 0 && r.end.shown === a.copies;
+    const okB = r.b.j === 0 && r.b.bad === 0 && (kal ? r.b.page === 0 && r.b.guest === 1 && r.b.stop === 'tile' : r.b.page === 1 && r.b.guest === 0 && r.b.stop === 'surface') && r.sameHome;
+    const okM = r.m.bad === 0 && (kal ? r.m.w === 1 && r.m.t === 0 && r.m.tile > 0 : r.m.w === 1 && r.m.t > 0 && r.m.t < 1) && r.tile.stop === 'tile' && r.tile.bad === 0 && r.mid.shown > 1 && r.mid.shown < a.copies && r.end.stop === 'pattern' && r.end.bad === 0 && r.end.shown === a.copies;
     if (!(okA && okB && okM)) bad.push(`${sig}${okA ? '' : ` (at the pattern: key ${corner.key}, ${a.shown} of ${a.copies} copies, print ${a.print}, ${a.nonFinite} bad)`}${okB ? '' : ' (on its figure)'}${okM ? '' : ' (between)'}`);
-    if (!(r.lead === want && Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'h' && r.far === '1' && r.fold === (kal ? 'disc' : 'hinge') && r.marks.every((o) => Number.isFinite(o)))) kinds.push(`${sig}: ${r.lead}, the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}, far ${r.far}, marks ${r.marks.join(' ')}`);
+    if (!(r.lead === want && (kal ? r.a === 0 && r.lam === 0 && r.ticks === 'tile = surface | pattern' : Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern') && r.geo === 'h' && r.far === '1' && r.fold === (kal ? 'disc' : 'hinge') && r.marks.every((o) => Number.isFinite(o)))) kinds.push(`${sig}: ${r.lead}, the tile at ${r.a}, lam ${r.lam}, ${r.ticks}, ${r.geo}/${r.fold}, far ${r.far}, marks ${r.marks.join(' ')}`);
     worstJump = Math.max(worstJump, r.jump);
     if (!(r.jump < 2e-3 && r.back < 1e-9 && r.step < 0.12)) jumps.push(`${sig} ${(100 * r.jump).toFixed(2)} % at a seam of the journey, ${(100 * r.back).toExponential(1)} % back, ${(100 * r.step).toFixed(1)} % at a step`);
     if (!(r.b.held && r.m.held && r.tile.held && r.mid.held && r.end.held)) loose.push(sig);

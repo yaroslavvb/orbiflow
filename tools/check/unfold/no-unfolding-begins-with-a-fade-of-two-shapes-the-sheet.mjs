@@ -36,7 +36,7 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
         const last = U.state();
         U.to(0);
         const fig = both + bare;
-        return { lead: s.lead, exact: !!s.leadExact, secs: s.leadSeconds, fig, shared: both / Math.max(1, fig + beyond), bare: bare / Math.max(1, fig), rail: rail / Math.max(1, fig), beyond: beyond / Math.max(1, both + beyond), most, bad, at0: whole.page === 1 && whole.guest === 0, up: up.guest, at1: last.page === 0 && last.guest === 1 };
+        return { lead: s.lead, exact: !!s.leadExact, foldType: s.foldType, secs: s.leadSeconds, a: s.a, lam: s.lam, skipped: s.lead === 'plate' && !s.leadExact && s.foldType === 'disc' && s.leadSeconds === 0 && s.a === 0 && s.lam === 0, fig, shared: both / Math.max(1, fig + beyond), bare: bare / Math.max(1, fig), rail: rail / Math.max(1, fig), beyond: beyond / Math.max(1, both + beyond), most, bad, at0: whole.page === 1 && whole.guest === 0, at0Skipped: whole.page === 0 && whole.guest === 1, up: up.guest, at1: last.page === 0 && last.guest === 1 };
       },
     };
   });
@@ -58,6 +58,12 @@ section('his notes of Fri 11 Dec 2026, 20:54 ("The transition is clunky. I need 
   // a motion by its name, 46 and 56 %.
   const faults = (sig, r) => {
     const out = [];
+    // (a still kaleidoscope plate skips the leftover plain first shape and opens straight on its painted tile, page === 0: n-1219-130019)
+    if (r.skipped) {
+      if (!(r.lead === 'plate' && !r.exact && r.foldType === 'disc' && r.secs === 0 && r.a === 0 && r.lam === 0)) out.push(`unexpected skipped lead (${r.lead}, ${r.foldType}, ${r.secs} s, a=${r.a}, lam=${r.lam})`);
+      if (!(r.bad === 0 && r.at0Skipped && r.up === 1 && r.at1)) out.push(`${r.bad} bad points; skipped lead straight on painted tile: ${r.at0Skipped}, the sheet ${r.up.toFixed(2)} in, alone at the end: ${r.at1}`);
+      return out.map((x) => `${sig}: ${x}`);
+    }
     if (r.exact ? !(r.lead === 'fade') : !(r.lead !== 'none' && Math.abs(r.secs - 2.4) < 1e-9)) out.push(`begins with a fade of two shapes (${r.lead}, ${r.secs} s)`);
     if (!(r.fig > 1500)) out.push(`no figure: ${r.fig} px`);
     if (!(r.bare - r.rail < 0.03 && r.rail < 0.15 && r.beyond < 0.03)) out.push(`the sheet comes up beside the figure: ${pc(r.bare)} % of it bare (${pc(r.rail)} % its rail), ${pc(r.beyond)} % of the sheet beyond it`);

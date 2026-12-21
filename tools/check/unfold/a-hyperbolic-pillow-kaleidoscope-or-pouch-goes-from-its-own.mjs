@@ -45,14 +45,15 @@ section('his note of Tue 8 Dec 2026, 13:54 ("get the unfolding for the hyperboli
       for (let i = 1; i <= 100; i++) { const f = at(A + ((1 - A) * i) / 100); back = Math.max(back, (prev.r - f.r) / prev.r); step = Math.max(step, Math.abs(Math.log(f.r / prev.r))); prev = f; }
       const m = at(0.3), tile = at(A), mid = at(0.75), end = at(1);
       const note = [...document.querySelectorAll('#unf-pop p')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.textContent.trim());
-      return { b, sameHome, jump, back, step, m, tile, mid, end, a: A, lam: u0.lam, lead: u0.lead, geo: el('unfview').dataset.geo, fold: el('unfview').dataset.fold, note, ticks: u0.ticks.filter((t) => t.main).map((t) => t.label).join(' | ') };
+      return { b, sameHome, homeR: u0.home.r, jump, back, step, m, tile, mid, end, a: A, lam: u0.lam, lead: u0.lead, geo: el('unfview').dataset.geo, fold: el('unfview').dataset.fold, note, ticks: u0.ticks.filter((t) => t.main).map((t) => t.label).join(' | ') };
     });
     const kal = want === 'plate';
     const okA = a.id === key && corner.key === key && !!corner.unf && corner.unf.hit && a.stop === 'pattern' && a.shown === a.copies && a.copies >= 80 && a.nonFinite === 0 && a.print === 'shapes' && !!a.stats && a.stats.triangles > 0 && a.page === 0 && a.guest === 1;
-    const okB = r.b.j === 0 && r.b.bad === 0 && r.b.page === 1 && r.b.guest === 0 && r.sameHome && r.b.stop === 'surface';
-    const okM = r.m.bad === 0 && (kal ? r.m.w > 0.55 && r.m.w < 0.65 && r.m.t === 0 : r.m.w === 1 && r.m.t > 0 && r.m.t < 1) && r.tile.stop === 'tile' && r.tile.bad === 0 && r.mid.shown > 1 && r.mid.shown < a.copies && r.end.stop === 'pattern' && r.end.bad === 0 && r.end.shown === a.copies;
+    // (a still kaleidoscope plate opens at tile = surface with roomWanted() padding so frameFor matches frameOverPattern without a jump)
+    const okB = r.b.j === 0 && r.b.bad === 0 && (kal ? r.b.page === 0 && r.b.guest === 1 && r.b.stop === 'tile' && r.b.r >= r.homeR - 1e-9 * r.homeR : r.b.page === 1 && r.b.guest === 0 && r.b.stop === 'surface' && r.sameHome);
+    const okM = r.m.bad === 0 && (kal ? r.m.w === 1 && r.m.t === 0 && r.m.tile > 0 : r.m.w === 1 && r.m.t > 0 && r.m.t < 1) && r.tile.stop === 'tile' && r.tile.bad === 0 && r.mid.shown > 1 && r.mid.shown < a.copies && r.end.stop === 'pattern' && r.end.bad === 0 && r.end.shown === a.copies;
     if (!(okA && okB && okM)) bad.push(`${sig}${okA ? '' : ` (at the pattern: key ${corner.key}, ${a.shown} of ${a.copies} copies, print ${a.print})`}${okB ? '' : ' (on its figure)'}${okM ? '' : ' (between)'}`);
-    if (!(r.lead === want && Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'h' && r.fold === (kal ? 'disc' : 'hinge'))) kinds.push(`${sig}: ${r.lead}, the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}`);
+    if (!(r.lead === want && (kal ? r.a === 0 && r.lam === 0 && r.ticks === 'tile = surface | pattern' : Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern') && r.geo === 'h' && r.fold === (kal ? 'disc' : 'hinge'))) kinds.push(`${sig}: ${r.lead}, the tile at ${r.a}, lam ${r.lam}, ${r.ticks}, ${r.geo}/${r.fold}`);
     worstJump = Math.max(worstJump, r.jump);
     if (!(r.jump < 2e-3 && r.back < 1e-9 && r.step < stepMost)) jumps.push(`${sig} ${(100 * r.jump).toFixed(2)} % at a seam of the journey, ${(100 * r.back).toExponential(1)} % back, ${(100 * r.step).toFixed(1)} % at a step`);
     if (!(r.b.held && r.m.held && r.tile.held && r.mid.held && r.end.held)) loose.push(sig);
