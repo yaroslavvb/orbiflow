@@ -1,0 +1,80 @@
+// page-draw3.js — a frame of the Surface: the figure is posed as the page has it now, and the stage draws it; or the
+// stage takes a step of its own, for what moves there by itself.
+
+import { perf } from './perf.js';
+import { pose, capOf } from './figure.js';
+import { keyOf } from './tree.js';
+
+const NOOP_GPU = () => {};
+
+export function createPageDraw3({
+  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, pageFidelity, fstate,
+}) {
+  const { spanGl3Pose } = spans;
+  const spanGl3Draw = perf.registerStage('gl3.draw');
+  let draw3First = true;
+
+  function setDraw3First(v) { draw3First = !!v; }
+
+  function draw3(now, pace = null) {
+    ensureLayoutFresh();
+    perf.startSpan(spanGl3Pose);
+    try {
+      // (guest: the figure as Unfold has it come together, where it was cut: unfold-gather.js)
+      const guest = page.figure.guestFigure, view = guest ? guest.view : viewOf(), now3 = guest ? guest.layout : page.figure.now3, P = pose(now3, view), sel = guest ? [] : page.choice.sel, selected = new Set(sel.map(keyOf));
+      const active = page.choice.active;
+      if (active !== null) selected.add('c' + active);
+      let loopCap = null;
+      if (sel.length === 2) {
+        const eyeAt = stage.eye ? stage.eye() : null;
+        page.figure.eyeAt = eyeAt;
+        const ka = keyOf(sel[0]), kb = keyOf(sel[1]), cap = capOf(now3, view, ka, kb, eyeAt), p = cap && P.byId[cap.piece];
+        if (p) {
+          const a = p.ends.find((e) => e.key === ka).dir, b = p.ends.find((e) => e.key === kb).dir;
+          const cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+          let n = cr(a, b);
+          if (Math.hypot(n[0], n[1], n[2]) < 0.06) n = cr(a, cap.u);
+          const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+          loopCap = { piece: p.id, a, b, n: [n[0] / nl, n[1] / nl, n[2] / nl], total: Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
+        }
+      }
+      const F = page.view.feats, FA = page.view.featAt, decomposing = page.layout.decomposing;
+      stage.setCuff(decomposing, still || !page.figure.cuffSet); page.figure.cuffSet = true;
+      stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: page.hand.twisting, selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!page.figure.guestFrame }, { defer: true });
+      // (other: another drawing of the whole surface is in front, in place of the figure: page-surface-views.js)
+      const guestFrame = page.figure.guestFrame, other = getDrawing ? getDrawing() : null;
+      if (other && other.pose) { stage.setPose(other.pose, null, { defer: true }); stage.frame(other.pose.centre, other.pose.radius, draw3First || other.anew, { defer: true }); }
+      else if (guestFrame) stage.frame(guestFrame.c, guestFrame.r, true, { defer: true, cut: true });
+      else stage.frame(P.centre, P.radius, draw3First || !!(other && other.anew), { defer: true });
+      draw3First = false;
+    } finally {
+      perf.endSpan(spanGl3Pose, NOOP_GPU);
+    }
+    perf.startSpan(spanGl3Draw);
+    try {
+      stage.render(now, pace);
+    } finally {
+      perf.endSpan(spanGl3Draw, NOOP_GPU);
+    }
+  }
+
+  function renderSurface(ctx) {
+    if (!page.view.m || !shown3()) return;
+    // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
+    // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera)
+    const veiled3 = !!page.figure.guestOpaque3;
+    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = false; draw3(ctx.t, ctx.pace); fstate.drewSurface3 = true; }
+    else if (stage.loopState(ctx.t).wantTick) {
+      perf.startSpan(spanGl3Draw);
+      try {
+        stage.tick(ctx.t, ctx.pace);
+        fstate.drewSurface3 = true;
+      } finally {
+        perf.endSpan(spanGl3Draw, NOOP_GPU);
+      }
+    }
+    if (!pageFidelity.getLastGlRendererSeen()) pageFidelity.syncLateGlDevice();
+  }
+
+  return { setDraw3First, renderSurface };
+}

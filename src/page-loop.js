@@ -9,7 +9,7 @@ import { scene, ribOf, protoStats as sceneStats } from './pattern.js';
 import { rippleStep } from './prints.js';
 import { weave } from './weave.js';
 import { fixedEuclidFigures, commasSphere, CORNER_SIZE, usesRimsFor } from './commas.js';
-import { pose, capOf, retarget, mix } from './figure.js';
+import { retarget, mix } from './figure.js';
 import { isSphereDiscChart } from './sphere-chart.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { straightRim } from './chart.js';
@@ -31,6 +31,7 @@ import { createCameraAccumulator } from './camera-accumulator.js';
 import { createPageMotion } from './page-motion.js';
 import { createPageLod, limitBusyMotion, NAME_REST, DRS_REST_MS } from './page-lod.js';
 import { createPageTiler } from './page-tiler.js';
+import { createPageDraw3 } from './page-draw3.js';
 
 const NOOP_GPU = () => {};
 const EMPTY_SEL = { cones: new Set(), cuts: new Set() };
@@ -100,9 +101,13 @@ export function createPageLoop(deps) {
   const getCollarFor = () => page.pane.collarFor, getCollarFast = () => page.pane.collarFast, getTagsSeeded = () => page.pane.tagsSeeded;
   const getDirty2 = () => page.pane.dirty2, getDirty3 = () => page.pane.dirty3;
 
-  const { spanCollars, spanScene, spanWeave, spanDiscDraw, spanGl3Pose } = spans;
-  const spanGl3Draw = spans.spanGl3Draw || perf.registerStage('gl3.draw');
-  const spanWavesRender = spans.spanWavesRender || perf.registerStage('waves.render');
+  const { spanCollars, spanScene, spanWeave, spanDiscDraw } = spans;
+  // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
+  const fstate = createFrameState();
+  const { setDraw3First, renderSurface } = createPageDraw3({
+    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, pageFidelity, fstate,
+  });
+  const spanWavesRender = perf.registerStage('waves.render');
   const { meter, governor, afterFrameFidelity } = pageFidelity;
   const { wv, weaveOf, chainOf, buildSceneForCurrent } = sceneCtrl;
 
@@ -133,7 +138,6 @@ export function createPageLoop(deps) {
   let sphereViewSceneCache = null;
   let markUnitsFor = '';
   let markUnitsCached = null;
-  let draw3First = true;
 
   const workerCollarCache = { key: '', fast: false, collar: null };
   let geoWorkerSeq = 0;
@@ -188,8 +192,6 @@ export function createPageLoop(deps) {
     },
   };
 
-  // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
-  const fstate = createFrameState();
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
   const gateIn = { t: 0, lastFrameBlurred: false, lastFrameReproj: false, lodGov };
   const gateAsk = { fluid, getPhases, getGlide, playCtrl, disc, getPendingSlide, fluidy, getDirty2, getDirty3, shown2, shown3, stage };
@@ -847,48 +849,6 @@ export function createPageLoop(deps) {
     if (ask(planPlayWarm({ rest, kind: m.kind }), { warmLine: () => playCtrl.hasWarmLine() }).warm) deps.schedulePlayWarm(380);
   }
 
-  function draw3(now, pace = null) {
-    ensureLayoutFresh();
-    perf.startSpan(spanGl3Pose);
-    try {
-      // (guest: the figure as Unfold has it come together, where it was cut: unfold-gather.js)
-      const guest = page.figure.guestFigure, view = guest ? guest.view : viewOf(), now3 = guest ? guest.layout : page.figure.now3, P = pose(now3, view), sel = guest ? [] : page.choice.sel, selected = new Set(sel.map(keyOf));
-      const active = page.choice.active;
-      if (active !== null) selected.add('c' + active);
-      let loopCap = null;
-      if (sel.length === 2) {
-        const eyeAt = stage.eye ? stage.eye() : null;
-        page.figure.eyeAt = eyeAt;
-        const ka = keyOf(sel[0]), kb = keyOf(sel[1]), cap = capOf(now3, view, ka, kb, eyeAt), p = cap && P.byId[cap.piece];
-        if (p) {
-          const a = p.ends.find((e) => e.key === ka).dir, b = p.ends.find((e) => e.key === kb).dir;
-          const cr = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-          let n = cr(a, b);
-          if (Math.hypot(n[0], n[1], n[2]) < 0.06) n = cr(a, cap.u);
-          const nl = Math.hypot(n[0], n[1], n[2]) || 1;
-          loopCap = { piece: p.id, a, b, n: [n[0] / nl, n[1] / nl, n[2] / nl], total: Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))), cap: cap.still ? [cap.u[0], cap.u[1], cap.u[2], cap.alpha] : null };
-        }
-      }
-      const F = page.view.feats, FA = page.view.featAt, decomposing = page.layout.decomposing;
-      stage.setCuff(decomposing, still || !page.figure.cuffSet); page.figure.cuffSet = true;
-      stage.setPose(P, { color: (f) => RGB[f % RGB.length], name: (f) => (decomposing && F[f] ? F[f].name : ''), order: (f) => (F[f] ? F[f].order : 0), port: (key) => { const x = FA.get(key); return x ? { name: decomposing ? x.name : '', color: RGB[x.i % RGB.length], order: x.order } : null; }, twisting: page.hand.twisting, selected, loop: loopCap, cutNo: (id) => (decomposing ? cutNo(id) : ''), cutSide: (c) => (now3.cuts[c] ? now3.cuts[c].a : -1), guest: !!page.figure.guestFrame }, { defer: true });
-      // (other: another drawing of the whole surface is in front, in place of the figure: page-surface-views.js)
-      const guestFrame = page.figure.guestFrame, other = getDrawing ? getDrawing() : null;
-      if (other && other.pose) { stage.setPose(other.pose, null, { defer: true }); stage.frame(other.pose.centre, other.pose.radius, draw3First || other.anew, { defer: true }); }
-      else if (guestFrame) stage.frame(guestFrame.c, guestFrame.r, true, { defer: true, cut: true });
-      else stage.frame(P.centre, P.radius, draw3First || !!(other && other.anew), { defer: true });
-      draw3First = false;
-    } finally {
-      perf.endSpan(spanGl3Pose, NOOP_GPU);
-    }
-    perf.startSpan(spanGl3Draw);
-    try {
-      stage.render(now, pace);
-    } finally {
-      perf.endSpan(spanGl3Draw, NOOP_GPU);
-    }
-  }
-
   function shot() {
     const preScene = flushSlide(false);
     ensureGeoFresh();
@@ -1175,23 +1135,6 @@ export function createPageLoop(deps) {
 
   const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange: () => { page.pane.dirty2 = true; request(); } });
   const paintingTorus = () => page.print.torusMode === 'paint';
-  function renderSurface(ctx) {
-    if (!page.view.m || !shown3()) return;
-    // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
-    // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera)
-    const veiled3 = !!page.figure.guestOpaque3;
-    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = false; draw3(ctx.t, ctx.pace); fstate.drewSurface3 = true; }
-    else if (stage.loopState(ctx.t).wantTick) {
-      perf.startSpan(spanGl3Draw);
-      try {
-        stage.tick(ctx.t, ctx.pace);
-        fstate.drewSurface3 = true;
-      } finally {
-        perf.endSpan(spanGl3Draw, NOOP_GPU);
-      }
-    }
-    if (!pageFidelity.getLastGlRendererSeen()) pageFidelity.syncLateGlDevice();
-  }
   loop.registerStage('surface.render', (ctx) => {
     if (!paintingTorus()) renderSurface(ctx);
   }, { order: 30, perfSpan: false });
@@ -1338,7 +1281,7 @@ export function createPageLoop(deps) {
     invalidateBareFluidRimKey: () => { bareFluidRimKey = ''; },
     invalidateMarkUnits: () => { markUnitsFor = ''; markUnitsCached = null; },
     invalidateSphereCaches: () => { sphereCanonCache = null; sphereViewSceneCache = null; },
-    setDraw3First: (v) => { draw3First = !!v; },
+    setDraw3First,
     getSlideSettleFrames: () => slideSettleFrames,
     setSlideSettleFrames: (n) => { slideSettleFrames = n; },
     decSlideSettleFrames: () => { if (slideSettleFrames > 0) slideSettleFrames -= 1; },
