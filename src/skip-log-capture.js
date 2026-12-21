@@ -8,6 +8,7 @@ import { readReleaseTurn } from './release-turn.js';
 import { ringWrapForView } from './ring-wrap.js';
 import { recordedRiemannPole } from './riemann-pole.js';
 import { recordedUnfoldSeams } from './unfold-seams.js';
+import { GHOST_COUNTED } from './meter-words.js';
 import { MAX_TOUCH_POINTS } from '../collector/src/touch-path.js';
 
 import {
@@ -274,7 +275,7 @@ export function createGestureCaptureController({
     const pops = Math.max(0, (fid ? (Number(fid.pops) || 0) : (b.startPops || 0)) - (b.startPops || 0));
     const tierChanges = Math.max(0, getTierEventCount() - (b.startTierEventsIdx || 0));
 
-    if ((ghostMax >= 0.40 || skips > 0 || pops > 0) && getSwipeCount() < MAX_SWIPES_PER_EPISODE) {
+    if ((ghostMax >= GHOST_COUNTED || skips > 0 || pops > 0) && getSwipeCount() < MAX_SWIPES_PER_EPISODE) {
       if (!st && skips > 0) st = getSync();
       let handedMaxMs = 0;
       for (const ev of (Array.isArray(st?.events) ? st.events : [])) {

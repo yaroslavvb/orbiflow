@@ -8,8 +8,8 @@ import { recordedRiemannPole } from './riemann-pole.js';
 import { readUnfoldSeams } from './unfold-seams.js';
 import {
   SKIP_LOG_DEVICE_ID_KEY, SKIP_LOG_DEVICE_NAME_KEY, SKIP_LOG_MAX_ENTRIES,
-  METRIC_VERSION, INTERACTION_ACTIONS, paneForAction, PRIMARY_CAUSES,
-  MAX_ACTIONS_PER_EPISODE, MAX_TRACE_STEPS, MAX_SWIPES_PER_EPISODE, MAX_TIER_EVENTS, GRADE_RANK,
+  METRIC_VERSION, INTERACTION_ACTIONS, paneForAction,
+  MAX_ACTIONS_PER_EPISODE, MAX_TRACE_STEPS, MAX_SWIPES_PER_EPISODE, MAX_TIER_EVENTS,
   safeStorageGet, safeStorageSet, readParam, normalizeEndpoint, classifyHost, randomToken,
   episodeProducer, eligibleForCollector,
   round1, round2, round3, round2OrNull, shortGpuLabel, collectDeviceInfo, deviceViewport, normalizeViewSnapshot,
@@ -17,6 +17,7 @@ import {
   createSlowNotesCollector, formatSkipEventsBatch, formatSkipAccount, formatPopAndNearMissBatch, gpuSkipTimerMs,
   formatAnomaliesBatch, resolutionWindow, formatFidelityAndDiagnostics, summarizeSkipReports, limitWheelPaths,
 } from './skip-log-format.js';
+import { PRIMARY_CAUSES, GRADE_RANK, GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
 import { createTelemetryTransport, createGestureCaptureController, quietTimer } from './skip-log-capture.js';
 import { limitTouchPaths } from '../collector/src/touch-path.js';
 import { createGpuEpisode } from './episode-fields.js';
@@ -841,7 +842,7 @@ export function createSkipLogger(deps = {}) {
       samples: deltaFrames,
       ghostFrames: deltaFrames,
       maxScore: score,
-      grade: fid.ghost.grade || (score >= 0.70 ? 'severe' : score >= 0.40 ? 'moderate' : score >= 0.15 ? 'mild' : 'none'),
+      grade: fid.ghost.grade || ghostGradeOf(score),
       stepPx: Number(fid.ghost.stepPx) || 0,
       copies: Number(fid.ghost.copies) || 1,
       mprtBlurPx: Number(fid.ghost.mprtBlurPx) || 0,
@@ -1028,10 +1029,10 @@ export function createSkipLogger(deps = {}) {
       let hasGhosting = false;
       if (typeof deps.getGhostWindowMax === 'function') {
         const gwPeek = readGhostWindow(true);
-        if (gwPeek && gwPeek.samples > 0 && (Number(gwPeek.maxScore) || 0) >= 0.40) hasGhosting = true;
+        if (gwPeek && gwPeek.samples > 0 && (Number(gwPeek.maxScore) || 0) >= GHOST_COUNTED) hasGhosting = true;
       } else {
         const gFb = readGhostFallbackWindow(fid);
-        if (gFb && gFb.samples > 0 && (Number(gFb.maxScore) || 0) >= 0.40) hasGhosting = true;
+        if (gFb && gFb.samples > 0 && (Number(gFb.maxScore) || 0) >= GHOST_COUNTED) hasGhosting = true;
       }
       if (deltaSkips > 0 || deltaPops > 0 || episodeTierEvents.length > 0 || hasEvidence || episodeSwipes.length > 0 || hasGhosting || hasTimingIssue(st) || hasDrawGap(deltaFrames) || pendingPresentationIssue() || hasCounterCompletion()) {
         consecutiveSmoothPeriodic = 0; flush('periodic');
@@ -1161,7 +1162,7 @@ export function createSkipLogger(deps = {}) {
     const ghostFromSerial = lastReportedGhostSerial;
     const gw = hasGhostWindowFn ? readGhostWindow(false) : readGhostFallbackWindow(fid);
     const ghostSamplesNow = gw ? Math.max(0, Math.round(Number(gw.samples) || 0)) : 0;
-    const hasGhosting = Boolean(gw && ghostSamplesNow > 0 && (Number(gw.maxScore) || 0) >= 0.40);
+    const hasGhosting = Boolean(gw && ghostSamplesNow > 0 && (Number(gw.maxScore) || 0) >= GHOST_COUNTED);
 
     const deltaSkips = Math.max(0, totalSkips - lastReportedSkips), deltaFrames = Math.max(0, totalFrames - lastReportedFrames), deltaPops = Math.max(0, totalPops - lastReportedPops);
     const tNow = now(), liveView = snapshotView(), view = viewOverride || liveView;
@@ -1965,7 +1966,7 @@ export function createSkipLogger(deps = {}) {
       // can fire after the switch and attach this input to the next view.
       gestureCapture.flushWheelBatch(st, episodeZoomEnd);
       const gwPeek = typeof deps.getGhostWindowMax === 'function' ? readGhostWindow(true) : readGhostFallbackWindow(fid);
-      const hasDeltaGhost = Boolean(gwPeek && gwPeek.samples > 0 && (Number(gwPeek.maxScore) || 0) >= 0.40);
+      const hasDeltaGhost = Boolean(gwPeek && gwPeek.samples > 0 && (Number(gwPeek.maxScore) || 0) >= GHOST_COUNTED);
       const syncGenReset = Boolean(st && Number.isFinite(st.generation) && lastReportedSyncGen !== null && st.generation !== lastReportedSyncGen);
       const fidGenReset = Boolean(fid && Number.isFinite(fid.generation) && lastReportedFidGen !== null && fid.generation !== lastReportedFidGen);
       const deltaSkips = syncGenReset ? (Number(st?.skips) || 0) : Math.max(0, (Number(st?.skips) || 0) - lastReportedSkips);

@@ -7,6 +7,7 @@
 // are still what the governor lowers the level of detail by (governor.js), so nothing is drawn otherwise than before.
 
 import { createSkipAccount, wholeRate, normalizeCause } from './skip-account.js';
+import { SIXTIETH, PRIMARY_CAUSES, emptyCauseCounts } from './meter-words.js';
 import { createPresentationWindow } from './presentation-window.js';
 import { begunLate, createRhythm } from './rhythm.js';
 import { RESCUE_INPUT_TYPES } from './ahead.js';
@@ -56,15 +57,6 @@ export function defaultMaxClockHz(nav = typeof navigator !== 'undefined' ? navig
 export function defaultSlowScreens(nav = typeof navigator !== 'undefined' ? navigator : null) {
   return !nav || !(defaultMaxClockHz(nav) < Infinity || /Android/i.test(String(nav.userAgent || '')) || /Apple/.test(String(nav.vendor || '')));
 }
-
-const PRIMARY_CAUSES = Object.freeze([
-  'shown-lost', 'shown-held', 'screen', 'gpu', 'work-overrun', 'handover', 'clock',
-  'drag-cadence', 'wheel-cadence', 'zoom-cadence', 'play-cadence', 'coast-cadence', 'unknown',
-]);
-const emptyCauseCounts = () => ({
-  'shown-lost': 0, 'shown-held': 0, screen: 0, gpu: 0, 'work-overrun': 0, handover: 0, clock: 0,
-  'drag-cadence': 0, 'wheel-cadence': 0, 'zoom-cadence': 0, 'play-cadence': 0, 'coast-cadence': 0, unknown: 0,
-});
 
 export const classifySyncCause = (e) => normalizeCause(e, '', { waitOnlyClock: true });
 
@@ -949,7 +941,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   // WebGL finishes queries asynchronously. A late result from before
   // rest belongs to the old motion. Two modest overruns count only when
   // the same timer reports both in this run, even if it samples sparsely.
-  function noteGpuOverrun(t, gpuMs, budgetMs = 1000 / 60, timer = defaultTimer, issuedAt) {
+  function noteGpuOverrun(t, gpuMs, budgetMs = SIXTIETH, timer = defaultTimer, issuedAt) {
     if (!(gpuMs > 0) || !(budgetMs > 0) || serial < 0 || !inStreak) return false;
     budgetMs = Math.max(floorMs, budgetMs);
     if (Number.isFinite(issuedAt) && issuedAt < gpuRunStart) return false;
@@ -964,7 +956,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     return commitGpuSkip(gpuMs, { gpuMs, why: `GPU took ${gpuMs.toFixed(1)} ms (budget ${budgetMs.toFixed(1)} ms)` });
   }
 
-  function noteGpuQueue(t, inFlight, oldestAgeMs, budgetMs = 1000 / 60, pending = null) {
+  function noteGpuQueue(t, inFlight, oldestAgeMs, budgetMs = SIXTIETH, pending = null) {
     if (!(inFlight >= 0) || !(oldestAgeMs >= 0) || !(budgetMs > 0) || serial < 0 || !inStreak) return false;
     budgetMs = Math.max(floorMs, budgetMs);
     if (pos[serial % ring] <= GRACE_FRAMES || inFlight < 1 || oldestAgeMs <= budgetMs * 1.15) { gpuQueueStreak = 0; return false; }
@@ -1039,7 +1031,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     dragActiveFrames = prevActive + 1;
     if (serial < 0 || !inStreak || pos[serial % ring] <= GRACE_FRAMES || prevActive < 1) return false;
     const T = 1000 / (hz > 0 ? hz : 60);
-    const effBeat = Math.max(floorMs > 0 ? floorMs : 1000 / 60, Math.max(1, div) * T);
+    const effBeat = Math.max(floorMs > 0 ? floorMs : SIXTIETH, Math.max(1, div) * T);
     const minGap = Math.max(26, 1.55 * effBeat);
     const dtDraw = prevDrawT > 0 ? t - prevDrawT : 0;
     const dtMove = t - prevMoveT;

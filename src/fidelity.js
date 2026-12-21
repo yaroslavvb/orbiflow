@@ -6,6 +6,7 @@ import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { appendSample, sampleKey } from './visual-samples.js';
 import { createScaleReversalTracker } from './scale-reversals.js';
 import { GAP_SEEN_PX } from './ghost-model.js';
+import { GRADE_RANK, GHOST_COUNTED, ghostGradeOf } from './meter-words.js';
 import { readRegionPpt } from './region-ppt.js';
 import { readUhpFold } from './uhp-fold.js';
 
@@ -63,7 +64,6 @@ function shutterWindow(movingFrames, shutterCoveredFrames) {
   return { movingFrames, shutterCoveredFrames,
     shutterCoveredPct: movingFrames ? Math.round(shutterCoveredFrames * 10000 / movingFrames) / 100 : null };
 }
-const GRADE_RANK = { sharp: 0, soft: 1, blurry: 2 };
 /** The height of the picture, in device pixels, that the limit on how fine its finest steps are was set at. */
 const FINE_AT_PX = 1600;
 const IDLE_CADENCE = Object.freeze({ active: false, jerk: false, cv: 0, zeroFrac: 0, meanStepPx: 0, maxStepPx: 0, streak: 0 });
@@ -82,8 +82,6 @@ function makeDefaultSpatial() {
   for (const k of SPATIAL_NUMERIC_KEYS) s[k] = 0;
   return s;
 }
-
-const ghostGradeOf = (score) => (score >= 0.70 ? 'severe' : score >= 0.40 ? 'moderate' : score >= 0.15 ? 'mild' : 'none');
 
 function gradeWithHysteresis(curGrade, v, hadValid) {
   if (!hadValid) return v <= SHARP_MAX ? 'sharp' : v <= SOFT_MAX ? 'soft' : 'blurry';
@@ -1153,7 +1151,7 @@ export function createFidelityTracker({
     prevGhostStep = step; lastGhostSampleAt = ghostT;
 
     const effScore = activeMotion ? score : Math.min(score, 0.25);
-    const effGrade = ghostGradeOf(effScore), counted = activeMotion && effScore >= 0.40;
+    const effGrade = ghostGradeOf(effScore), counted = activeMotion && effScore >= GHOST_COUNTED;
     if (ghostT >= ghostSuppressUntil) ghostScore += 0.25 * (effScore - ghostScore);
     if (measuredStep > ghostStepPx) ghostStepPx = measuredStep;
     if (activeMotion) {
@@ -1264,7 +1262,7 @@ export function createFidelityTracker({
         for (let i = 0; i < GHOST_RING; i++) {
           const s = gSerialBuf[i];
           if (s <= 0) continue;
-          if (gScoreBuf[i] >= 0.40) gFrames += 1;
+          if (gScoreBuf[i] >= GHOST_COUNTED) gFrames += 1;
           if (gScoreBuf[i] > maxSc) maxSc = gScoreBuf[i];
           if (gStepBuf[i] > maxSt) maxSt = gStepBuf[i];
           if (gCopiesBuf[i] > maxCp) maxCp = gCopiesBuf[i];
@@ -1312,7 +1310,7 @@ export function createFidelityTracker({
       if (s <= effSince) continue;
       if (gShutBuf[i] & GEN_ON) addGeneratorSample(generators, gShutBuf[i]);
       samples += 1;
-      if (gScoreBuf[i] >= 0.40) gFrames += 1;
+      if (gScoreBuf[i] >= GHOST_COUNTED) gFrames += 1;
       if (gScoreBuf[i] > maxSc) maxSc = gScoreBuf[i];
       if (gStepBuf[i] > maxSt) maxSt = gStepBuf[i];
       if (gCopiesBuf[i] > maxCp) maxCp = gCopiesBuf[i];
@@ -1931,7 +1929,7 @@ export function fidelityMark(st, now = performance.now()) {
   const ghostScore = Number.isFinite(g?.score) ? g.score : 0, ghostMax = Number.isFinite(g?.maxScore) ? g.maxScore : 0;
   const lastGhostAt = typeof g?.lastGhostAt === 'number' && !Number.isNaN(g.lastGhostAt) ? g.lastGhostAt : (typeof st?.lastGhostAt === 'number' && !Number.isNaN(st.lastGhostAt) ? st.lastGhostAt : -Infinity);
   const ghostGrade = g?.grade || ghostGradeOf(ghostMax);
-  const ghostFrames = Number.isFinite(g?.ghostFrames) ? Math.max(0, Math.round(g.ghostFrames)) : (ghostMax >= 0.40 ? 1 : 0);
+  const ghostFrames = Number.isFinite(g?.ghostFrames) ? Math.max(0, Math.round(g.ghostFrames)) : (ghostMax >= GHOST_COUNTED ? 1 : 0);
   const hasGhost = ghostFrames > 0, ghostSevere = ghostGrade === 'severe' || ghostMax >= 0.70;
   const cad = st?.cadence && typeof st.cadence === 'object' ? st.cadence : null;
   const cadDrop = Boolean(cad?.cadenceDrop && Number.isFinite(cad?.effectiveFps));
@@ -1979,7 +1977,7 @@ export function fidelityTitle(st) {
   else if (childStr) parts.push(childStr === 'child' ? 'child active' : childStr.replace('child ', 'child active '));
   if (Number.isFinite(st.filamentSharpness)) parts.push(`filament ${st.filamentSharpness.toFixed(2)}`);
   const gFrames = Number.isFinite(st.ghost?.ghostFrames) ? Math.max(0, Math.round(st.ghost.ghostFrames)) : 0;
-  if (st.ghost && (gFrames > 0 || st.ghost.maxScore >= 0.40)) {
+  if (st.ghost && (gFrames > 0 || st.ghost.maxScore >= GHOST_COUNTED)) {
     const countPart = gFrames > 0 ? `${gFrames === 1 ? '1 ghost' : `${gFrames} ghosts`}, ` : '';
     const stepStr = Number.isFinite(st.ghost.stepPx) ? `, ${st.ghost.stepPx.toFixed(1)}px` : '';
     parts.push(`ghost: ${countPart}${st.ghost.grade || 'moderate'} (${st.ghost.maxScore.toFixed(2)}${stepStr})`);

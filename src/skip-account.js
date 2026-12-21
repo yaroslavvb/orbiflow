@@ -22,7 +22,8 @@
 // This file is the arithmetic. vsync.js has the witnesses (the frame clock, the handover, the browser's own times, the
 // GPU, the hand) and says which of them counts.
 
-const SIXTIETH = 1000 / 60;
+import { SIXTIETH } from './meter-words.js';
+
 const WINDOW_MS = 1000;
 const LATE_SHARE = 0.32;             // a picture may come this share of its time late and still be in time (the handover's share too)
 const FOLLOW = 0.3;                  // how fast the grid follows the clock's phase

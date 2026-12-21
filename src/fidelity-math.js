@@ -10,6 +10,7 @@ import { euclidChartGeom, projectEuclidInto, unprojectEuclid } from './euclid-ch
 import { apply } from './hyp.js';
 import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motion/motion-60hz.js';
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
+import { ghostGradeOf } from './meter-words.js';
 
 export const QUAD_VS = `#version 300 es
 precision highp float;
@@ -269,9 +270,8 @@ export function computePerceptualGhosting({
     ? exposureGhost({ stepPx: step, steps: effSteps, perStep: effTaps, box: blurBox, ppd, hz: effHz, spanPx: span, contrast: contrastW * effEdges })
     : null;
   const score = exposed ? Math.min(Math.max(exposedScore, leak.score), sharpScore) : exposedScore;
-  const grade = score >= 0.70 ? 'severe' : score >= 0.40 ? 'moderate' : score >= 0.15 ? 'mild' : 'none';
   return {
-    score, grade, stepPx: step, stepArcmin, copies, mprtBlurPx: step, velPxPerSec, velDegPerSec,
+    score, grade: ghostGradeOf(score), stepPx: step, stepArcmin, copies, mprtBlurPx: step, velPxPerSec, velDegPerSec,
     shutterActive, shutterAtten, combTerm, drawHz: effHz,
     leakScore: leak ? leak.score : 0, leakJnd: leak ? leak.jnd : 0, follow: leak ? leak.follow : null, exposureSteps: exposed ? effSteps : 0,
     screenHz: Number.isFinite(screenHz) && screenHz > 0 ? screenHz : effHz,

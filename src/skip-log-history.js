@@ -20,6 +20,7 @@ import { readReleaseTurn } from './release-turn.js';
 import { ringWrapForView, ringWrapJump } from './ring-wrap.js';
 import { recordedRiemannPole, riemannPoleGap } from './riemann-pole.js';
 import { recordedUnfoldSeams, unfoldSeamGap } from './unfold-seams.js';
+import { GRADE_RANK, GHOST_RANK, GHOST_COUNTED } from './meter-words.js';
 
 // Keep in step with the named picture alerts in the daily report. The
 // anomaly stream also includes slow startup, no-op clicks and GL errors.
@@ -33,7 +34,7 @@ const pictureAlerts = new Set([
 ]);
 export const isPictureAlert = a => pictureAlerts.has(a?.kind);
 
-const grade = value => ['sharp', 'soft', 'blurry'].includes(value);
+const grade = value => Object.keys(GRADE_RANK).includes(value);
 const count = value => Number.isSafeInteger(value) && value >= 0 && value <= 1e9;
 const within = (value, max) => Number.isFinite(value) && value >= 0 && value <= max;
 // computePerceptualGhosting caps the score at 2 on both sharp and exposed frames.
@@ -70,7 +71,7 @@ export function hasVisualWarning(r) {
   if (readBands(d.jetMotion?.bands)?.longestSpanPx >= BAND_SPAN_LIMIT) return true;
   if (ribsFlagged(d.jetMotion?.ribs)) return true;
   if (readGround(d.jetMotion?.ground)?.raised >= GROUND_LIMIT) return true;
-  return (validGhostScore(r.ghostMax) && r.ghostMax >= 0.4)
+  return (validGhostScore(r.ghostMax) && r.ghostMax >= GHOST_COUNTED)
     || [r.fidGrade, r.fidWorstGrade].some(g => g === 'soft' || g === 'blurry')
     || !!sanitizeGeneratorMarks(r.generatorMarks, r)?.empty;
 }
@@ -106,7 +107,7 @@ export function historyReadings(r) {
   for (const k of ['fidGrade', 'fidWorstGrade']) if (grade(r[k])) out[k] = r[k];
   if (grade(d.topbarGrade)) out.topbarGrade = d.topbarGrade;
   if (validGhostScore(r.ghostMax)) out.ghostMax = r.ghostMax;
-  if (['none', 'mild', 'moderate', 'severe'].includes(r.ghostGrade)) out.ghostGrade = r.ghostGrade;
+  if (Object.keys(GHOST_RANK).includes(r.ghostGrade)) out.ghostGrade = r.ghostGrade;
   if (r.ghostLostDetail === true) out.ghostLostDetail = true;
   for (const k of ['ghostFrames', 'ghostSamples', 'ghostMovingFrames', 'ghostShutterFrames', 'anomalyCount', 'popReadbacks'])
     if (count(r[k])) out[k] = r[k];

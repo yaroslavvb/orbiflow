@@ -8,6 +8,7 @@ import { createScaleReversalTracker } from './scale-reversals.js';
 import { regionReadings } from './region-ppt.js';
 import { hasExternalSchedLagEvent, hasExternalSchedLagNote } from '../collector/src/load-context.js';
 import { normalizeCause } from './skip-account.js';
+import { GRADE_RANK, GHOST_RANK, ghostGradeOf } from './meter-words.js';
 export { normalizeCause };
 
 export const DEFAULT_TELEMETRY_ENDPOINT = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
@@ -43,10 +44,6 @@ export function paneForAction(op = '', target = '') {
   if (op === 'surface-drag' || op === 'surface-turn') return 'surface';
   return 'pattern';
 }
-export const PRIMARY_CAUSES = Object.freeze([
-  'shown-lost', 'shown-held', 'screen', 'gpu', 'work-overrun', 'handover', 'clock',
-  'drag-cadence', 'wheel-cadence', 'zoom-cadence', 'play-cadence', 'coast-cadence', 'unknown',
-]);
 export const MAX_ACTIONS_PER_EPISODE = 16;
 export const MAX_TRACE_STEPS = 48;
 export const MAX_SWIPES_PER_EPISODE = 24;
@@ -58,8 +55,6 @@ const MAX_ANOMALIES = 16;
 const MAX_SLOW_NOTES = 4;
 const MAX_TOP_STAGES = 6;
 const CADENCE_JERK_KINDS = new Set(['drag-cadence-jerk', 'wheel-cadence-jerk', 'motion-cadence-jerk', 'zoom-cadence-jerk']);
-export const GRADE_RANK = { sharp: 0, soft: 1, blurry: 2 };
-const GHOST_RANK = { none: 0, mild: 1, moderate: 2, severe: 3 };
 export const AUTO_HOST_RE = /^(yaroslavvb\.github\.io|(?:[a-z0-9-]+\.)?spacesheep\.(?:dev|app))$/i;
 
 export const safeStorageGet = (storage, key) => { try { return storage ? storage.getItem(key) : null; } catch { return null; } };
@@ -1028,7 +1023,7 @@ export function formatFidelityAndDiagnostics({
   const ghostFrames = useGhost ? Math.max(0, Math.round(Number(useGhost.ghostFrames) || 0)) : 0;
   const ghostMaxNum = ghostMax !== null ? ghostMax : 0;
   const ghostGrade = useGhost
-    ? String(useGhost.grade || (ghostMaxNum >= 0.70 ? 'severe' : ghostMaxNum >= 0.40 ? 'moderate' : ghostMaxNum >= 0.15 ? 'mild' : 'none')).slice(0, 16)
+    ? String(useGhost.grade || ghostGradeOf(ghostMaxNum)).slice(0, 16)
     : 'none';
   const ghostStepPx = useGhost ? round2(useGhost.stepPx ?? 0) : 0;
   const ghostLostDetail = Boolean(hasWindowGhost && gw.lostDetail);
